@@ -55,6 +55,52 @@ public class PropertyMeta<T extends PropertyMeta<T>> {
     }
 
     /**
+     * Gets a boolean property value.
+     *
+     * @param key The property name.
+     * @return The boolean property value, or `null` if it does not exist.
+     */
+    public Boolean getBoolean(String key) {
+        return BooleanKit.toBoolean(getProp(key));
+    }
+
+    /**
+     * Gets a boolean property value, with support for a default value.
+     *
+     * @param key          The property name.
+     * @param defaultValue The default value.
+     * @return The boolean property value, or the default value if it does not exist.
+     */
+    public Boolean getBoolean(String key, Boolean defaultValue) {
+        final String value = getProp(key);
+        if (value == null) {
+            return defaultValue;
+        }
+        return BooleanKit.toBoolean(value);
+    }
+
+    /**
+     * Gets an integer property value.
+     *
+     * @param prop The property name.
+     * @return The integer property value, or `null` if it does not exist or cannot be parsed.
+     */
+    public Integer getInt(String prop) {
+        return Convert.toInt(getProp(prop));
+    }
+
+    /**
+     * Gets an integer property value, with support for a default value.
+     *
+     * @param key          The property name.
+     * @param defaultValue The default value.
+     * @return The integer property value, or the default value if it does not exist or cannot be parsed.
+     */
+    public Integer getInt(String key, Integer defaultValue) {
+        return Convert.toInt(getInt(key), defaultValue);
+    }
+
+    /**
      * Gets a property value.
      *
      * @param key The property name.
@@ -81,52 +127,6 @@ public class PropertyMeta<T extends PropertyMeta<T>> {
      */
     public String getProp(String key, String defaultValue) {
         return ObjectKit.defaultIfNull(getProp(key), defaultValue);
-    }
-
-    /**
-     * Gets an integer property value.
-     *
-     * @param prop The property name.
-     * @return The integer property value, or `null` if it does not exist or cannot be parsed.
-     */
-    public Integer getInt(String prop) {
-        return Convert.toInt(getProp(prop));
-    }
-
-    /**
-     * Gets an integer property value, with support for a default value.
-     *
-     * @param key          The property name.
-     * @param defaultValue The default value.
-     * @return The integer property value, or the default value if it does not exist or cannot be parsed.
-     */
-    public Integer getInt(String key, Integer defaultValue) {
-        return Convert.toInt(getInt(key), defaultValue);
-    }
-
-    /**
-     * Gets a boolean property value.
-     *
-     * @param key The property name.
-     * @return The boolean property value, or `null` if it does not exist.
-     */
-    public Boolean getBoolean(String key) {
-        return BooleanKit.toBoolean(getProp(key));
-    }
-
-    /**
-     * Gets a boolean property value, with support for a default value.
-     *
-     * @param key          The property name.
-     * @param defaultValue The default value.
-     * @return The boolean property value, or the default value if it does not exist.
-     */
-    public Boolean getBoolean(String key, Boolean defaultValue) {
-        final String value = getProp(key);
-        if (value == null) {
-            return defaultValue;
-        }
-        return BooleanKit.toBoolean(value);
     }
 
     /**

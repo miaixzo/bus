@@ -157,6 +157,17 @@ public class Note implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the attachment.
      *
      * @return the result
@@ -164,16 +175,6 @@ public class Note implements Serializable {
 
     public String getAttachment() {
         return attachment;
-    }
-
-    /**
-     * Sets the attachment.
-     *
-     * @param attachment the attachment value
-     */
-
-    public void setAttachment(String attachment) {
-        this.attachment = attachment;
     }
 
     /**
@@ -187,16 +188,6 @@ public class Note implements Serializable {
     }
 
     /**
-     * Sets the author.
-     *
-     * @param author the author value
-     */
-
-    public void setAuthor(Author author) {
-        this.author = author;
-    }
-
-    /**
      * Returns the body.
      *
      * @return the result
@@ -204,16 +195,6 @@ public class Note implements Serializable {
 
     public String getBody() {
         return body;
-    }
-
-    /**
-     * Sets the body.
-     *
-     * @param body the body value
-     */
-
-    public void setBody(String body) {
-        this.body = body;
     }
 
     /**
@@ -227,16 +208,6 @@ public class Note implements Serializable {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
      * Returns the downvote.
      *
      * @return the result
@@ -244,16 +215,6 @@ public class Note implements Serializable {
 
     public Boolean getDownvote() {
         return downvote;
-    }
-
-    /**
-     * Sets the downvote.
-     *
-     * @param downvote the downvote value
-     */
-
-    public void setDownvote(Boolean downvote) {
-        this.downvote = downvote;
     }
 
     /**
@@ -267,16 +228,6 @@ public class Note implements Serializable {
     }
 
     /**
-     * Sets the expires at.
-     *
-     * @param expiresAt the expires at value
-     */
-
-    public void setExpiresAt(Date expiresAt) {
-        this.expiresAt = expiresAt;
-    }
-
-    /**
      * Returns the file name.
      *
      * @return the result
@@ -284,16 +235,6 @@ public class Note implements Serializable {
 
     public String getFileName() {
         return fileName;
-    }
-
-    /**
-     * Sets the file name.
-     *
-     * @param fileName the file name value
-     */
-
-    public void setFileName(String fileName) {
-        this.fileName = fileName;
     }
 
     /**
@@ -307,13 +248,13 @@ public class Note implements Serializable {
     }
 
     /**
-     * Sets the id.
+     * Returns the internal.
      *
-     * @param id the id value
+     * @return the result
      */
 
-    public void setId(Long id) {
-        this.id = id;
+    public Boolean getInternal() {
+        return internal;
     }
 
     /**
@@ -327,13 +268,13 @@ public class Note implements Serializable {
     }
 
     /**
-     * Sets the noteable id.
+     * Returns the noteable iid.
      *
-     * @param noteableId the noteable id value
+     * @return the result
      */
 
-    public void setNoteableId(Long noteableId) {
-        this.noteableId = noteableId;
+    public Long getNoteableIid() {
+        return noteableIid;
     }
 
     /**
@@ -347,133 +288,13 @@ public class Note implements Serializable {
     }
 
     /**
-     * Sets the noteable type.
-     *
-     * @param noteableType the noteable type value
-     */
-
-    public void setNoteableType(String noteableType) {
-        this.noteableType = noteableType;
-    }
-
-    /**
-     * Returns the noteable iid.
+     * Returns the position.
      *
      * @return the result
      */
 
-    public Long getNoteableIid() {
-        return noteableIid;
-    }
-
-    /**
-     * Sets the noteable iid.
-     *
-     * @param noteableIid the noteable iid value
-     */
-
-    public void setNoteableIid(Long noteableIid) {
-        this.noteableIid = noteableIid;
-    }
-
-    /**
-     * Returns the system.
-     *
-     * @return the result
-     */
-
-    public Boolean getSystem() {
-        return system;
-    }
-
-    /**
-     * Sets the system.
-     *
-     * @param system the system value
-     */
-
-    public void setSystem(Boolean system) {
-        this.system = system;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
-     * Returns the upvote.
-     *
-     * @return the result
-     */
-
-    public Boolean getUpvote() {
-        return upvote;
-    }
-
-    /**
-     * Sets the upvote.
-     *
-     * @param upvote the upvote value
-     */
-
-    public void setUpvote(Boolean upvote) {
-        this.upvote = upvote;
-    }
-
-    /**
-     * Returns the resolved.
-     *
-     * @return the result
-     */
-
-    public Boolean getResolved() {
-        return resolved;
-    }
-
-    /**
-     * Sets the resolved.
-     *
-     * @param resolved the resolved value
-     */
-
-    public void setResolved(Boolean resolved) {
-        this.resolved = resolved;
+    public Position getPosition() {
+        return position;
     }
 
     /**
@@ -487,33 +308,13 @@ public class Note implements Serializable {
     }
 
     /**
-     * Sets the resolvable.
-     *
-     * @param resolvable the resolvable value
-     */
-
-    public void setResolvable(Boolean resolvable) {
-        this.resolvable = resolvable;
-    }
-
-    /**
-     * Returns the resolved by.
+     * Returns the resolved.
      *
      * @return the result
      */
 
-    public Participant getResolvedBy() {
-        return resolvedBy;
-    }
-
-    /**
-     * Sets the resolved by.
-     *
-     * @param resolvedBy the resolved by value
-     */
-
-    public void setResolvedBy(Participant resolvedBy) {
-        this.resolvedBy = resolvedBy;
+    public Boolean getResolved() {
+        return resolved;
     }
 
     /**
@@ -527,13 +328,33 @@ public class Note implements Serializable {
     }
 
     /**
-     * Sets the resolved at.
+     * Returns the resolved by.
      *
-     * @param resolvedAt the resolved at value
+     * @return the result
      */
 
-    public void setResolvedAt(Date resolvedAt) {
-        this.resolvedAt = resolvedAt;
+    public Participant getResolvedBy() {
+        return resolvedBy;
+    }
+
+    /**
+     * Returns the system.
+     *
+     * @return the result
+     */
+
+    public Boolean getSystem() {
+        return system;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return title;
     }
 
     /**
@@ -547,43 +368,103 @@ public class Note implements Serializable {
     }
 
     /**
-     * Sets the type.
-     *
-     * @param type the type value
-     */
-
-    public void setType(Type type) {
-        this.type = type;
-    }
-
-    /**
-     * Returns the position.
+     * Returns the updated at.
      *
      * @return the result
      */
 
-    public Position getPosition() {
-        return position;
+    public Date getUpdatedAt() {
+        return updatedAt;
     }
 
     /**
-     * Sets the position.
-     *
-     * @param position the position value
-     */
-
-    public void setPosition(Position position) {
-        this.position = position;
-    }
-
-    /**
-     * Returns the internal.
+     * Returns the upvote.
      *
      * @return the result
      */
 
-    public Boolean getInternal() {
-        return internal;
+    public Boolean getUpvote() {
+        return upvote;
+    }
+
+    /**
+     * Sets the attachment.
+     *
+     * @param attachment the attachment value
+     */
+
+    public void setAttachment(String attachment) {
+        this.attachment = attachment;
+    }
+
+    /**
+     * Sets the author.
+     *
+     * @param author the author value
+     */
+
+    public void setAuthor(Author author) {
+        this.author = author;
+    }
+
+    /**
+     * Sets the body.
+     *
+     * @param body the body value
+     */
+
+    public void setBody(String body) {
+        this.body = body;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the downvote.
+     *
+     * @param downvote the downvote value
+     */
+
+    public void setDownvote(Boolean downvote) {
+        this.downvote = downvote;
+    }
+
+    /**
+     * Sets the expires at.
+     *
+     * @param expiresAt the expires at value
+     */
+
+    public void setExpiresAt(Date expiresAt) {
+        this.expiresAt = expiresAt;
+    }
+
+    /**
+     * Sets the file name.
+     *
+     * @param fileName the file name value
+     */
+
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     /**
@@ -597,20 +478,137 @@ public class Note implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the noteable id.
      *
-     * @return the result
+     * @param noteableId the noteable id value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setNoteableId(Long noteableId) {
+        this.noteableId = noteableId;
+    }
+
+    /**
+     * Sets the noteable iid.
+     *
+     * @param noteableIid the noteable iid value
+     */
+
+    public void setNoteableIid(Long noteableIid) {
+        this.noteableIid = noteableIid;
+    }
+
+    /**
+     * Sets the noteable type.
+     *
+     * @param noteableType the noteable type value
+     */
+
+    public void setNoteableType(String noteableType) {
+        this.noteableType = noteableType;
+    }
+
+    /**
+     * Sets the position.
+     *
+     * @param position the position value
+     */
+
+    public void setPosition(Position position) {
+        this.position = position;
+    }
+
+    /**
+     * Sets the resolvable.
+     *
+     * @param resolvable the resolvable value
+     */
+
+    public void setResolvable(Boolean resolvable) {
+        this.resolvable = resolvable;
+    }
+
+    /**
+     * Sets the resolved.
+     *
+     * @param resolved the resolved value
+     */
+
+    public void setResolved(Boolean resolved) {
+        this.resolved = resolved;
+    }
+
+    /**
+     * Sets the resolved at.
+     *
+     * @param resolvedAt the resolved at value
+     */
+
+    public void setResolvedAt(Date resolvedAt) {
+        this.resolvedAt = resolvedAt;
+    }
+
+    /**
+     * Sets the resolved by.
+     *
+     * @param resolvedBy the resolved by value
+     */
+
+    public void setResolvedBy(Participant resolvedBy) {
+        this.resolvedBy = resolvedBy;
+    }
+
+    /**
+     * Sets the system.
+     *
+     * @param system the system value
+     */
+
+    public void setSystem(Boolean system) {
+        this.system = system;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    /**
+     * Sets the type.
+     *
+     * @param type the type value
+     */
+
+    public void setType(Type type) {
+        this.type = type;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Sets the upvote.
+     *
+     * @param upvote the upvote value
+     */
+
+    public void setUpvote(Boolean upvote) {
+        this.upvote = upvote;
     }
 
     /**
      * Enum to use for ordering the results.
-     *
-     * @author Kimi Liu
      */
     public static enum OrderBy {
 
@@ -627,6 +625,17 @@ public class Note implements Serializable {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<OrderBy> enumCodec = new JacksonJsonEnumCodec<>(OrderBy.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -651,23 +660,10 @@ public class Note implements Serializable {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * The noteable type enum.
-     *
-     * @author Kimi Liu
      */
     public static enum NoteableType {
 
@@ -699,6 +695,17 @@ public class Note implements Serializable {
                 true, true);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -721,23 +728,10 @@ public class Note implements Serializable {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
-     * The type enum.
-     *
-     * @author Kimi Liu
+     * Distinguishes discussion notes from notes attached to a code diff.
      */
     public static enum Type {
 
@@ -754,6 +748,17 @@ public class Note implements Serializable {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<Type> enumCodec = new JacksonJsonEnumCodec<>(Type.class, true, true);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -775,17 +780,6 @@ public class Note implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

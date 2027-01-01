@@ -83,67 +83,23 @@ public class SixtyCycleDay extends Loops {
     }
 
     /**
-     * Creates a {@code SixtyCycleDay} instance from a {@link SolarDay}.
-     *
-     * @param solarDay The Gregorian day.
-     * @return A new {@code SixtyCycleDay} instance.
-     */
-    public static SixtyCycleDay fromSolarDay(SolarDay solarDay) {
-        return new SixtyCycleDay(solarDay);
-    }
-
-    /**
-     * Gets the Gregorian day associated with this Sixty-Year Cycle Day.
-     *
-     * @return The {@link SolarDay} instance.
-     */
-    public SolarDay getSolarDay() {
-        return solarDay;
-    }
-
-    /**
-     * Gets the Sixty-Year Cycle Month associated with this day.
-     *
-     * @return The {@link SixtyCycleMonth} instance.
-     */
-    public SixtyCycleMonth getSixtyCycleMonth() {
-        return month;
-    }
-
-    /**
-     * Gets the year pillar.
-     *
-     * @return The {@link SixtyCycle} instance representing the year pillar.
-     */
-    public SixtyCycle getYear() {
-        return month.getYear();
-    }
-
-    /**
-     * Gets the month pillar.
-     *
-     * @return The {@link SixtyCycle} instance representing the month pillar.
-     */
-    public SixtyCycle getMonth() {
-        return month.getSixtyCycle();
-    }
-
-    /**
-     * Gets the day pillar.
-     *
-     * @return The {@link SixtyCycle} instance representing the day pillar.
-     */
-    public SixtyCycle getSixtyCycle() {
-        return day;
-    }
-
-    /**
      * Gets the name of this Sixty-Year Cycle Day.
      *
      * @return The name of the day as a formatted string.
      */
     public String getName() {
         return day + "日";
+    }
+
+    /**
+     * Gets the next {@code SixtyCycleDay} by adding a specified number of days.
+     *
+     * @param n The number of days to add.
+     * @return The next {@code SixtyCycleDay} instance.
+     */
+    @Override
+    public SixtyCycleDay next(int n) {
+        return fromSolarDay(solarDay.next(n));
     }
 
     /**
@@ -157,6 +113,25 @@ public class SixtyCycleDay extends Loops {
     }
 
     /**
+     * Creates a {@code SixtyCycleDay} instance from a {@link SolarDay}.
+     *
+     * @param solarDay The Gregorian day.
+     * @return A new {@code SixtyCycleDay} instance.
+     */
+    public static SixtyCycleDay fromSolarDay(SolarDay solarDay) {
+        return new SixtyCycleDay(solarDay);
+    }
+
+    /**
+     * Gets the list of activities to avoid for this day.
+     *
+     * @return A list of {@link Taboo} objects representing activities to avoid.
+     */
+    public List<Taboo> getAvoids() {
+        return Taboo.getDayAvoids(getMonth(), day);
+    }
+
+    /**
      * Gets the duty deity associated with this day.
      *
      * @return The {@link Duty} instance.
@@ -166,13 +141,57 @@ public class SixtyCycleDay extends Loops {
     }
 
     /**
-     * Gets the twelve-star marker associated with this day.
+     * Gets the daily Fetus God for this day.
      *
-     * @return The {@link TwelveStar} instance.
+     * @return The {@link FetusDay} instance.
      */
-    public TwelveStar getTwelveStar() {
-        return TwelveStar
-                .fromIndex(day.getEarthBranch().getIndex() + (8 - getMonth().getEarthBranch().getIndex() % 6) * 2);
+    public FetusDay getFetusDay() {
+        return FetusDay.fromSixtyCycleDay(this);
+    }
+
+    /**
+     * Gets the list of auspicious and inauspicious markers associated with this day.
+     *
+     * @return A list of {@link God} objects.
+     */
+    public List<God> getGods() {
+        return God.getDayGods(getMonth(), day);
+    }
+
+    /**
+     * Gets all Sixty-Year Cycle hours belonging to this day.
+     *
+     * @return A list of {@link SixtyCycleHour} objects.
+     */
+    public List<SixtyCycleHour> getHours() {
+        List<SixtyCycleHour> l = new ArrayList<>();
+        SolarDay d = solarDay.next(-1);
+        SixtyCycleHour h = SixtyCycleHour
+                .fromSolarTime(SolarTime.fromYmdHms(d.getYear(), d.getMonth(), d.getDay(), 23, 0, 0));
+        l.add(h);
+        for (int i = 0; i < 11; i++) {
+            h = h.next(7200);
+            l.add(h);
+        }
+        return l;
+    }
+
+    /**
+     * Gets the Jupiter direction for this day.
+     *
+     * @return The {@link Direction} of Jupiter.
+     */
+    public Direction getJupiterDirection() {
+        return Direction.dayJupiter(month.getSixtyCycleYear().getJupiterDirection(), day);
+    }
+
+    /**
+     * Gets the month pillar.
+     *
+     * @return The {@link SixtyCycle} instance representing the month pillar.
+     */
+    public SixtyCycle getMonth() {
+        return month.getSixtyCycle();
     }
 
     /**
@@ -198,45 +217,6 @@ public class SixtyCycleDay extends Loops {
     }
 
     /**
-     * Gets the Jupiter direction for this day.
-     *
-     * @return The {@link Direction} of Jupiter.
-     */
-    public Direction getJupiterDirection() {
-        int index = day.getIndex();
-        return index % 12 < 6 ? Element.fromIndex(index / 12).getDirection()
-                : month.getSixtyCycleYear().getJupiterDirection();
-    }
-
-    /**
-     * Gets the daily Fetus God for this day.
-     *
-     * @return The {@link FetusDay} instance.
-     */
-    public FetusDay getFetusDay() {
-        return FetusDay.fromSixtyCycleDay(this);
-    }
-
-    /**
-     * Gets the Twenty-Eight Mansions associated with this day.
-     *
-     * @return The {@link TwentyEightStar} instance.
-     */
-    public TwentyEightStar getTwentyEightStar() {
-        return TwentyEightStar.fromIndex(10 + 8 * solarDay.getWeek().getIndex())
-                .next(-7 * day.getEarthBranch().getIndex());
-    }
-
-    /**
-     * Gets the list of auspicious and inauspicious markers associated with this day.
-     *
-     * @return A list of {@link God} objects.
-     */
-    public List<God> getGods() {
-        return God.getDayGods(getMonth(), day);
-    }
-
-    /**
      * Gets the list of recommended activities for this day.
      *
      * @return A list of {@link Taboo} objects representing recommended activities.
@@ -246,41 +226,30 @@ public class SixtyCycleDay extends Loops {
     }
 
     /**
-     * Gets the list of activities to avoid for this day.
+     * Gets the day pillar.
      *
-     * @return A list of {@link Taboo} objects representing activities to avoid.
+     * @return The {@link SixtyCycle} instance representing the day pillar.
      */
-    public List<Taboo> getAvoids() {
-        return Taboo.getDayAvoids(getMonth(), day);
+    public SixtyCycle getSixtyCycle() {
+        return day;
     }
 
     /**
-     * Gets the next {@code SixtyCycleDay} by adding a specified number of days.
+     * Gets the Sixty-Year Cycle Month associated with this day.
      *
-     * @param n The number of days to add.
-     * @return The next {@code SixtyCycleDay} instance.
+     * @return The {@link SixtyCycleMonth} instance.
      */
-    @Override
-    public SixtyCycleDay next(int n) {
-        return fromSolarDay(solarDay.next(n));
+    public SixtyCycleMonth getSixtyCycleMonth() {
+        return month;
     }
 
     /**
-     * Gets all Sixty-Year Cycle hours belonging to this day.
+     * Gets the Gregorian day associated with this Sixty-Year Cycle Day.
      *
-     * @return A list of {@link SixtyCycleHour} objects.
+     * @return The {@link SolarDay} instance.
      */
-    public List<SixtyCycleHour> getHours() {
-        List<SixtyCycleHour> l = new ArrayList<>();
-        SolarDay d = solarDay.next(-1);
-        SixtyCycleHour h = SixtyCycleHour
-                .fromSolarTime(SolarTime.fromYmdHms(d.getYear(), d.getMonth(), d.getDay(), 23, 0, 0));
-        l.add(h);
-        for (int i = 0; i < 11; i++) {
-            h = h.next(7200);
-            l.add(h);
-        }
-        return l;
+    public SolarDay getSolarDay() {
+        return solarDay;
     }
 
     /**
@@ -290,6 +259,33 @@ public class SixtyCycleDay extends Loops {
      */
     public ThreePillars getThreePillars() {
         return new ThreePillars(getYear(), getMonth(), getSixtyCycle());
+    }
+
+    /**
+     * Gets the twelve-star marker associated with this day.
+     *
+     * @return The {@link TwelveStar} instance.
+     */
+    public TwelveStar getTwelveStar() {
+        return TwelveStar.fromDay(getMonth(), day);
+    }
+
+    /**
+     * Gets the Twenty-Eight Mansions associated with this day.
+     *
+     * @return The {@link TwentyEightStar} instance.
+     */
+    public TwentyEightStar getTwentyEightStar() {
+        return TwentyEightStar.fromDay(day, solarDay.getWeek());
+    }
+
+    /**
+     * Gets the year pillar.
+     *
+     * @return The {@link SixtyCycle} instance representing the year pillar.
+     */
+    public SixtyCycle getYear() {
+        return month.getYear();
     }
 
 }

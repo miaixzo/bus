@@ -38,7 +38,6 @@ public interface IdentityLoader extends Loader<Identity, IdentityLoader.Record> 
      * @param key        stable subject key established by the project
      * @param reference  protocol-neutral subject reference
      * @param attributes detached project-owned subject attributes
-     * @author Kimi Liu
      */
     record Record(Subject.Key key, Subject.Reference reference, JsonValue.ObjectValue attributes) {
 

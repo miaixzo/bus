@@ -21,6 +21,11 @@ package org.miaixz.bus.opencv.core;
 
 /**
  * Native parameters that configure matrix reduction operations.
+ * <p>
+ * Destination depth, dimension selection and NaN handling are stored in a native parameter object. The wrapper
+ * registers its handle for cleanup; the reduction operation determines which combinations are supported.
+ *
+ * @author Kimi Liu
  */
 public class ReduceParams {
 
@@ -38,26 +43,6 @@ public class ReduceParams {
         nativeObj = addr;
         long nativeObjCopy = nativeObj;
         org.miaixz.bus.opencv.core.Mat.cleaner.register(this, () -> delete(nativeObjCopy));
-    }
-
-    /**
-     * Returns the opaque native handle associated with this Java wrapper.
-     *
-     * @return the opaque native handle
-     */
-    public long getNativeObjAddr() {
-        return nativeObj;
-    }
-
-    /**
-     * Creates a Java wrapper for an existing native handle. This bridge is intended for binding and subclass
-     * integration; the address must identify the native handle expected by this wrapper.
-     *
-     * @param addr native binding handle to retain; the caller must supply a handle of the exact native wrapper type
-     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
-     */
-    public static ReduceParams __fromPtr__(long addr) {
-        return new ReduceParams(addr);
     }
 
     /**
@@ -123,21 +108,14 @@ public class ReduceParams {
     }
 
     /**
-     * Returns reduction operation code.
+     * Creates a Java wrapper for an existing native handle. This bridge is intended for binding and subclass
+     * integration; the address must identify the native handle expected by this wrapper.
      *
-     * @return reduction operation code
+     * @param addr native binding handle to retain; the caller must supply a handle of the exact native wrapper type
+     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
      */
-    public int get_rtype() {
-        return get_rtype_0(nativeObj);
-    }
-
-    /**
-     * Sets reduction operation code.
-     *
-     * @param rtype desired result type or depth code
-     */
-    public void set_rtype(int rtype) {
-        set_rtype_0(nativeObj, rtype);
+    public static ReduceParams __fromPtr__(long addr) {
+        return new ReduceParams(addr);
     }
 
     /**
@@ -147,6 +125,42 @@ public class ReduceParams {
      */
     public MatOfInt get_axes() {
         return MatOfInt.fromNativeAddr(get_axes_0(nativeObj));
+    }
+
+    /**
+     * Returns output channel depth; a negative value keeps the source depth.
+     *
+     * @return output channel depth; a negative value keeps the source depth
+     */
+    public int get_dtype() {
+        return get_dtype_0(nativeObj);
+    }
+
+    /**
+     * Returns true if reduced axes remain as singleton dimensions.
+     *
+     * @return true if reduced axes remain as singleton dimensions
+     */
+    public boolean get_keepdims() {
+        return get_keepdims_0(nativeObj);
+    }
+
+    /**
+     * Returns reduction operation code.
+     *
+     * @return reduction operation code
+     */
+    public int get_rtype() {
+        return get_rtype_0(nativeObj);
+    }
+
+    /**
+     * Returns the opaque native handle associated with this Java wrapper.
+     *
+     * @return the opaque native handle
+     */
+    public long getNativeObjAddr() {
+        return nativeObj;
     }
 
     /**
@@ -160,12 +174,12 @@ public class ReduceParams {
     }
 
     /**
-     * Returns true if reduced axes remain as singleton dimensions.
+     * Sets output channel depth; a negative value keeps the source depth.
      *
-     * @return true if reduced axes remain as singleton dimensions
+     * @param dtype desired output depth; a negative value keeps the source depth when supported
      */
-    public boolean get_keepdims() {
-        return get_keepdims_0(nativeObj);
+    public void set_dtype(int dtype) {
+        set_dtype_0(nativeObj, dtype);
     }
 
     /**
@@ -178,22 +192,52 @@ public class ReduceParams {
     }
 
     /**
-     * Returns output channel depth; a negative value keeps the source depth.
+     * Sets reduction operation code.
      *
-     * @return output channel depth; a negative value keeps the source depth
+     * @param rtype desired result type or depth code
      */
-    public int get_dtype() {
-        return get_dtype_0(nativeObj);
+    public void set_rtype(int rtype) {
+        set_rtype_0(nativeObj, rtype);
     }
 
     /**
-     * Sets output channel depth; a negative value keeps the source depth.
+     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
      *
-     * @param dtype desired output depth; a negative value keeps the source depth when supported
+     * @param nativeObj native binding handle of this {@code ReduceParams} instance
      */
-    public void set_dtype(int dtype) {
-        set_dtype_0(nativeObj, dtype);
-    }
+    private static native void delete(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#get_axes()}.
+     *
+     * @param nativeObj native binding handle of this {@code ReduceParams} instance
+     * @return native binding handle for matrix of dimension indices to reduce
+     */
+    private static native long get_axes_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#get_dtype()}.
+     *
+     * @param nativeObj native binding handle of this {@code ReduceParams} instance
+     * @return output channel depth; a negative value keeps the source depth
+     */
+    private static native int get_dtype_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#get_keepdims()}.
+     *
+     * @param nativeObj native binding handle of this {@code ReduceParams} instance
+     * @return true if reduced axes remain as singleton dimensions
+     */
+    private static native boolean get_keepdims_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#get_rtype()}.
+     *
+     * @param nativeObj native binding handle of this {@code ReduceParams} instance
+     * @return reduction operation code
+     */
+    private static native int get_rtype_0(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#ReduceParams(int,MatOfInt,boolean,int)}.
@@ -241,60 +285,12 @@ public class ReduceParams {
     private static native long ReduceParams_4();
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#get_rtype()}.
-     *
-     * @param nativeObj native binding handle of this {@code ReduceParams} instance
-     * @return reduction operation code
-     */
-    private static native int get_rtype_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#set_rtype(int)}.
-     *
-     * @param nativeObj native binding handle of this {@code ReduceParams} instance
-     * @param rtype     desired result type or depth code
-     */
-    private static native void set_rtype_0(long nativeObj, int rtype);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#get_axes()}.
-     *
-     * @param nativeObj native binding handle of this {@code ReduceParams} instance
-     * @return native binding handle for matrix of dimension indices to reduce
-     */
-    private static native long get_axes_0(long nativeObj);
-
-    /**
      * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#set_axes(MatOfInt)}.
      *
      * @param nativeObj          native binding handle of this {@code ReduceParams} instance
      * @param axes_mat_nativeObj native matrix or object handle for {@code axes_mat}; ellipse axis lengths
      */
     private static native void set_axes_0(long nativeObj, long axes_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#get_keepdims()}.
-     *
-     * @param nativeObj native binding handle of this {@code ReduceParams} instance
-     * @return true if reduced axes remain as singleton dimensions
-     */
-    private static native boolean get_keepdims_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#set_keepdims(boolean)}.
-     *
-     * @param nativeObj native binding handle of this {@code ReduceParams} instance
-     * @param keepdims  whether keepdims is enabled
-     */
-    private static native void set_keepdims_0(long nativeObj, boolean keepdims);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#get_dtype()}.
-     *
-     * @param nativeObj native binding handle of this {@code ReduceParams} instance
-     * @return output channel depth; a negative value keeps the source depth
-     */
-    private static native int get_dtype_0(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#set_dtype(int)}.
@@ -305,10 +301,19 @@ public class ReduceParams {
     private static native void set_dtype_0(long nativeObj, int dtype);
 
     /**
-     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#set_keepdims(boolean)}.
      *
      * @param nativeObj native binding handle of this {@code ReduceParams} instance
+     * @param keepdims  whether keepdims is enabled
      */
-    private static native void delete(long nativeObj);
+    private static native void set_keepdims_0(long nativeObj, boolean keepdims);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.core.ReduceParams#set_rtype(int)}.
+     *
+     * @param nativeObj native binding handle of this {@code ReduceParams} instance
+     * @param rtype     desired result type or depth code
+     */
+    private static native void set_rtype_0(long nativeObj, int rtype);
 
 }

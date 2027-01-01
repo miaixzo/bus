@@ -54,7 +54,7 @@ public class SeekableInMemoryByteChannel implements SeekableByteChannel {
     private byte[] data;
 
     /**
-     * Constants for the position, size values.
+     * Current channel position and logical size, both in bytes.
      */
     private int position, size;
 
@@ -88,6 +88,24 @@ public class SeekableInMemoryByteChannel implements SeekableByteChannel {
     }
 
     /**
+     * Executes the close operation.
+     */
+    @Override
+    public void close() {
+        closed.set(true);
+    }
+
+    /**
+     * Determines whether open.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isOpen() {
+        return !closed.get();
+    }
+
+    /**
      * Returns this channel's position. This method violates the contract of {@link SeekableByteChannel#position()} as
      * it will not throw any exception when invoked on a closed channel. Instead it will return the position the channel
      * had when close has been called.
@@ -114,6 +132,29 @@ public class SeekableInMemoryByteChannel implements SeekableByteChannel {
         }
         position = (int) newPosition;
         return this;
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @param buf the buf.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int read(ByteBuffer buf) throws IOException {
+        ensureOpen();
+        int wanted = buf.remaining();
+        int possible = size - position;
+        if (possible <= 0) {
+            return -1;
+        }
+        if (wanted > possible) {
+            wanted = possible;
+        }
+        buf.put(data, position, wanted);
+        position += wanted;
+        return wanted;
     }
 
     /**
@@ -150,47 +191,6 @@ public class SeekableInMemoryByteChannel implements SeekableByteChannel {
     }
 
     /**
-     * Executes the read operation.
-     *
-     * @param buf the buf.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int read(ByteBuffer buf) throws IOException {
-        ensureOpen();
-        int wanted = buf.remaining();
-        int possible = size - position;
-        if (possible <= 0) {
-            return -1;
-        }
-        if (wanted > possible) {
-            wanted = possible;
-        }
-        buf.put(data, position, wanted);
-        position += wanted;
-        return wanted;
-    }
-
-    /**
-     * Executes the close operation.
-     */
-    @Override
-    public void close() {
-        closed.set(true);
-    }
-
-    /**
-     * Determines whether open.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isOpen() {
-        return !closed.get();
-    }
-
-    /**
      * Executes the write operation.
      *
      * @param b the b.
@@ -220,6 +220,17 @@ public class SeekableInMemoryByteChannel implements SeekableByteChannel {
     }
 
     /**
+     * Executes the ensure open operation.
+     *
+     * @throws ClosedChannelException if the operation cannot be completed.
+     */
+    private void ensureOpen() throws ClosedChannelException {
+        if (!isOpen()) {
+            throw new ClosedChannelException();
+        }
+    }
+
+    /**
      * Executes the resize operation.
      *
      * @param newLength the new length.
@@ -237,17 +248,6 @@ public class SeekableInMemoryByteChannel implements SeekableByteChannel {
             len = newLength;
         }
         data = Arrays.copyOf(data, len);
-    }
-
-    /**
-     * Executes the ensure open operation.
-     *
-     * @throws ClosedChannelException if the operation cannot be completed.
-     */
-    private void ensureOpen() throws ClosedChannelException {
-        if (!isOpen()) {
-            throw new ClosedChannelException();
-        }
     }
 
 }

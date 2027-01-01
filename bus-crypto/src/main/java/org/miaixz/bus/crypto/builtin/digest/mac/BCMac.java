@@ -44,17 +44,43 @@ public class BCMac extends SimpleWrapper<org.bouncycastle.crypto.Mac> implements
     }
 
     /**
-     * Initializes the BouncyCastle MAC instance with the given parameters.
+     * Completes the MAC calculation and returns the result. The MAC is reset after this operation.
      *
-     * @param mac    The BouncyCastle {@link org.bouncycastle.crypto.Mac} instance.
-     * @param params The {@link CipherParameters} for initialization.
-     * @return The initialized BouncyCastle {@link org.bouncycastle.crypto.Mac} instance.
+     * @return The calculated MAC value as a byte array.
      */
-    private static org.bouncycastle.crypto.Mac initMac(
-            final org.bouncycastle.crypto.Mac mac,
-            final CipherParameters params) {
-        mac.init(params);
-        return mac;
+    @Override
+    public byte[] doFinal() {
+        final byte[] result = new byte[getMacLength()];
+        this.raw.doFinal(result, 0);
+        return result;
+    }
+
+    /**
+     * Retrieves the name of the MAC algorithm.
+     *
+     * @return The algorithm name.
+     */
+    @Override
+    public String getAlgorithm() {
+        return this.raw.getAlgorithmName();
+    }
+
+    /**
+     * Retrieves the length of the MAC in bytes.
+     *
+     * @return The MAC length in bytes.
+     */
+    @Override
+    public int getMacLength() {
+        return this.raw.getMacSize();
+    }
+
+    /**
+     * Resets the MAC to its initial state, discarding all processed data.
+     */
+    @Override
+    public void reset() {
+        this.raw.reset();
     }
 
     /**
@@ -70,43 +96,17 @@ public class BCMac extends SimpleWrapper<org.bouncycastle.crypto.Mac> implements
     }
 
     /**
-     * Completes the MAC calculation and returns the result. The MAC is reset after this operation.
+     * Initializes the BouncyCastle MAC instance with the given parameters.
      *
-     * @return The calculated MAC value as a byte array.
+     * @param mac    The BouncyCastle {@link org.bouncycastle.crypto.Mac} instance.
+     * @param params The {@link CipherParameters} for initialization.
+     * @return The initialized BouncyCastle {@link org.bouncycastle.crypto.Mac} instance.
      */
-    @Override
-    public byte[] doFinal() {
-        final byte[] result = new byte[getMacLength()];
-        this.raw.doFinal(result, 0);
-        return result;
-    }
-
-    /**
-     * Resets the MAC to its initial state, discarding all processed data.
-     */
-    @Override
-    public void reset() {
-        this.raw.reset();
-    }
-
-    /**
-     * Retrieves the length of the MAC in bytes.
-     *
-     * @return The MAC length in bytes.
-     */
-    @Override
-    public int getMacLength() {
-        return this.raw.getMacSize();
-    }
-
-    /**
-     * Retrieves the name of the MAC algorithm.
-     *
-     * @return The algorithm name.
-     */
-    @Override
-    public String getAlgorithm() {
-        return this.raw.getAlgorithmName();
+    private static org.bouncycastle.crypto.Mac initMac(
+            final org.bouncycastle.crypto.Mac mac,
+            final CipherParameters params) {
+        mac.init(params);
+        return mac;
     }
 
 }

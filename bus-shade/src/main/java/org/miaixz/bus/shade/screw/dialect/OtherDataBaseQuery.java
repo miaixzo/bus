@@ -62,11 +62,12 @@ public class OtherDataBaseQuery extends AbstractDatabaseQuery {
     /**
      * This method is not supported for this database type.
      *
+     * @param table The name of the table.
      * @return Never returns, always throws an exception.
      * @throws InternalException always, as this database type is not supported.
      */
     @Override
-    public List<Table> getTables() {
+    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
         throw new InternalException(Builder.NOT_SUPPORTED);
     }
 
@@ -97,12 +98,11 @@ public class OtherDataBaseQuery extends AbstractDatabaseQuery {
     /**
      * This method is not supported for this database type.
      *
-     * @param table The name of the table.
      * @return Never returns, always throws an exception.
      * @throws InternalException always, as this database type is not supported.
      */
     @Override
-    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
+    public List<Table> getTables() {
         throw new InternalException(Builder.NOT_SUPPORTED);
     }
 

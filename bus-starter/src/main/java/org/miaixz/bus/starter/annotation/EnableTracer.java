@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.tracer.TracerConfiguration;
 
@@ -37,7 +37,7 @@ import org.miaixz.bus.starter.tracer.TracerConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE })
-@Import({ TracerConfiguration.class })
+@ImportAutoConfiguration(TracerConfiguration.class)
 public @interface EnableTracer {
 
 }

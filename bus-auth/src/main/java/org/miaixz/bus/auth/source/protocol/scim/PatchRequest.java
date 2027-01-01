@@ -58,24 +58,6 @@ public record PatchRequest(ResourceTarget target, PatchOp patch, Optional<String
     }
 
     /**
-     * Validates the weak or strong entity-tag lexical form accepted by If-Match.
-     *
-     * @param value complete entity-tag candidate
-     */
-    private static void validateEntityTag(final String value) {
-        final int quote = value.startsWith("W/\"") ? 2 : value.startsWith(Symbol.DOUBLE_QUOTES) ? 0 : -1;
-        if (quote < 0 || value.length() <= quote + 1 || value.charAt(value.length() - 1) != Symbol.C_DOUBLE_QUOTES) {
-            throw new ValidateException("SCIM patch If-Match must be a complete HTTP entity-tag");
-        }
-        for (int index = quote + 1; index < value.length() - 1; index++) {
-            final char character = value.charAt(index);
-            if (character == Symbol.C_DOUBLE_QUOTES || character <= 0x20 || character == 0x7f) {
-                throw new ValidateException("SCIM patch If-Match contains an invalid entity-tag character");
-            }
-        }
-    }
-
-    /**
      * Closes the owned PatchOp and erases any password SecretLease values.
      */
     @Override
@@ -91,6 +73,24 @@ public record PatchRequest(ResourceTarget target, PatchOp patch, Optional<String
     @Override
     public String toString() {
         return "PatchRequest[target=[REDACTED],patch=[REDACTED],ifMatch=[REDACTED]]";
+    }
+
+    /**
+     * Validates the weak or strong entity-tag lexical form accepted by If-Match.
+     *
+     * @param value complete entity-tag candidate
+     */
+    private static void validateEntityTag(final String value) {
+        final int quote = value.startsWith("W/\"") ? 2 : value.startsWith(Symbol.DOUBLE_QUOTES) ? 0 : -1;
+        if (quote < 0 || value.length() <= quote + 1 || value.charAt(value.length() - 1) != Symbol.C_DOUBLE_QUOTES) {
+            throw new ValidateException("SCIM patch If-Match must be a complete HTTP entity-tag");
+        }
+        for (int index = quote + 1; index < value.length() - 1; index++) {
+            final char character = value.charAt(index);
+            if (character == Symbol.C_DOUBLE_QUOTES || character <= 0x20 || character == 0x7f) {
+                throw new ValidateException("SCIM patch If-Match contains an invalid entity-tag character");
+            }
+        }
     }
 
 }

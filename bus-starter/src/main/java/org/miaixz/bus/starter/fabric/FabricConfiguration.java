@@ -70,6 +70,29 @@ public class FabricConfiguration {
     }
 
     /**
+     * Creates and starts the optional Fabric DNS server.
+     *
+     * @param provider    external DNS snapshot provider
+     * @param tlsPolicies optional TLS policies for DNS over TLS
+     * @param listeners   optional snapshot lifecycle listeners
+     * @param updateSinks optional Dynamic Update sinks
+     * @param tsigKeys    optional TSIG keys
+     * @return configured DNS server
+     */
+    @Bean(initMethod = "start", destroyMethod = "close")
+    @ConditionalOnMissingBean(DnsServer.class)
+    @ConditionalOnProperty(prefix = GeniusBuilder.FABRIC
+            + ".dns", name = "enabled", havingValue = "true", matchIfMissing = false)
+    public DnsServer dnsServer(
+            final DnsSnapshotProvider provider,
+            final ObjectProvider<TlsPolicy> tlsPolicies,
+            final ObjectProvider<DnsSnapshotListener> listeners,
+            final ObjectProvider<DnsDynamicUpdateSink> updateSinks,
+            final ObjectProvider<DnsTsigKey> tsigKeys) {
+        return DnsServer.create(dnsOptions(provider, tlsPolicies, listeners, updateSinks, tsigKeys));
+    }
+
+    /**
      * Creates the {@link SocketQuickService} bean.
      * <p>
      * This bean starts and stops the configured fabric socket server with the Spring application context. The bean is
@@ -104,26 +127,29 @@ public class FabricConfiguration {
     }
 
     /**
-     * Creates and starts the optional Fabric DNS server.
+     * Parses DNS starter CIDR strings.
      *
-     * @param provider    external DNS snapshot provider
-     * @param tlsPolicies optional TLS policies for DNS over TLS
-     * @param listeners   optional snapshot lifecycle listeners
-     * @param updateSinks optional Dynamic Update sinks
-     * @param tsigKeys    optional TSIG keys
-     * @return configured DNS server
+     * @param values CIDR strings
+     * @return immutable CIDR blocks
      */
-    @Bean(initMethod = "start", destroyMethod = "close")
-    @ConditionalOnMissingBean(DnsServer.class)
-    @ConditionalOnProperty(prefix = GeniusBuilder.FABRIC
-            + ".dns", name = "enabled", havingValue = "true", matchIfMissing = false)
-    public DnsServer dnsServer(
-            final DnsSnapshotProvider provider,
-            final ObjectProvider<TlsPolicy> tlsPolicies,
-            final ObjectProvider<DnsSnapshotListener> listeners,
-            final ObjectProvider<DnsDynamicUpdateSink> updateSinks,
-            final ObjectProvider<DnsTsigKey> tsigKeys) {
-        return DnsServer.create(dnsOptions(provider, tlsPolicies, listeners, updateSinks, tsigKeys));
+    private List<CidrBlock> cidrs(final List<String> values) {
+        return values.stream().map(CidrBlock::parse).toList();
+    }
+
+    /**
+     * Creates the transport-specific DNS listener endpoint.
+     *
+     * @param dns bound DNS transport and network settings
+     * @return configured DNS endpoint
+     */
+    private DnsEndpoint dnsEndpoint(final FabricProperties.Dns dns) {
+        return switch (dns.getTransport()) {
+            case UDP -> DnsEndpoint.udp(dns.getHost(), dns.getPort());
+            case TCP -> DnsEndpoint.tcp(dns.getHost(), dns.getPort());
+            case DOH -> DnsEndpoint.doh(dns.getHost(), dns.getPort());
+            case DOQ -> DnsEndpoint.doq(dns.getHost(), dns.getPort());
+            case DOT -> DnsEndpoint.dot(dns.getHost(), dns.getPort());
+        };
     }
 
     /**
@@ -172,32 +198,6 @@ public class FabricConfiguration {
             options = options.withQueryLog(DnsQueryLog.create());
         }
         return options;
-    }
-
-    /**
-     * Parses DNS starter CIDR strings.
-     *
-     * @param values CIDR strings
-     * @return immutable CIDR blocks
-     */
-    private List<CidrBlock> cidrs(final List<String> values) {
-        return values.stream().map(CidrBlock::parse).toList();
-    }
-
-    /**
-     * Creates the transport-specific DNS listener endpoint.
-     *
-     * @param dns bound DNS transport and network settings
-     * @return configured DNS endpoint
-     */
-    private DnsEndpoint dnsEndpoint(final FabricProperties.Dns dns) {
-        return switch (dns.getTransport()) {
-            case UDP -> DnsEndpoint.udp(dns.getHost(), dns.getPort());
-            case TCP -> DnsEndpoint.tcp(dns.getHost(), dns.getPort());
-            case DOH -> DnsEndpoint.doh(dns.getHost(), dns.getPort());
-            case DOQ -> DnsEndpoint.doq(dns.getHost(), dns.getPort());
-            case DOT -> DnsEndpoint.dot(dns.getHost(), dns.getPort());
-        };
     }
 
 }

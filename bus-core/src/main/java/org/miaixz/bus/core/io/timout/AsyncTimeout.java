@@ -84,67 +84,241 @@ public class AsyncTimeout extends Timeout {
     }
 
     /**
-     * Schedules a timeout to be enforced by the watchdog thread. This method adds the given {@code node} to the sorted
-     * linked list of pending timeouts.
+     * Enters the timeout. This method should be called before a blocking operation that is subject to this timeout. If
+     * a timeout or deadline is set, this timeout will be scheduled with the watchdog thread.
      *
-     * @param node         The {@code AsyncTimeout} instance to schedule.
-     * @param timeoutNanos The timeout duration in nanoseconds.
-     * @param hasDeadline  {@code true} if a deadline is set for this timeout, {@code false} otherwise.
+     * @throws IllegalStateException If this timeout is already in the queue (unbalanced enter/exit calls).
      */
-    private static synchronized void scheduleTimeout(AsyncTimeout node, long timeoutNanos, boolean hasDeadline) {
-        // Start the watchdog thread and create the head node if this is the first timeout being scheduled.
-        if (head == null) {
-            head = new AsyncTimeout();
-            new Watchdog().start();
+    public void enter() {
+        if (inQueue)
+            throw new IllegalStateException("Unbalanced enter/exit");
+        long timeoutNanos = timeoutNanos();
+        boolean hasDeadline = hasDeadline();
+        if (timeoutNanos == 0 && !hasDeadline) {
+            // No timeout and no deadline? No need to queue.
+            return;
         }
-
-        long now = System.nanoTime();
-        if (timeoutNanos != 0 && hasDeadline) {
-            // Compute the earliest event: either the timeout or the deadline.
-            // Since nanoTime can wrap around, Math.min() is undefined for absolute values,
-            // but it is meaningful for relative values.
-            node.timeoutAt = now + Math.min(timeoutNanos, node.deadlineNanoTime() - now);
-        } else if (timeoutNanos != 0) {
-            node.timeoutAt = now + timeoutNanos;
-        } else if (hasDeadline) {
-            node.timeoutAt = node.deadlineNanoTime();
-        } else {
-            throw new AssertionError(); // Should not happen if timeoutNanos or hasDeadline is true.
-        }
-
-        // Insert the node in sorted order.
-        long remainingNanos = node.remainingNanos(now);
-        for (AsyncTimeout prev = head; true; prev = prev.next) {
-            if (prev.next == null || remainingNanos < prev.next.remainingNanos(now)) {
-                node.next = prev.next;
-                prev.next = node;
-                if (prev == head) {
-                    // If inserted at the front, wake up the watchdog thread.
-                    AsyncTimeout.class.notify();
-                }
-                break;
-            }
-        }
+        inQueue = true;
+        scheduleTimeout(this, timeoutNanos, hasDeadline);
     }
 
     /**
-     * Cancels a scheduled timeout. This method removes the given {@code node} from the linked list of pending timeouts.
+     * Exits the timeout. This method should be called after a blocking operation that was subject to this timeout. It
+     * removes this timeout from the watchdog thread's queue.
      *
-     * @param node The {@code AsyncTimeout} instance to cancel.
-     * @return {@code true} if the node was found in the list and successfully cancelled before it timed out,
-     *         {@code false} if the node was not found (meaning it has already timed out).
+     * @return {@code true} if the timeout elapsed before the operation completed, {@code false} otherwise.
      */
-    private static synchronized boolean cancelScheduledTimeout(AsyncTimeout node) {
-        // Remove the node from the linked list.
-        for (AsyncTimeout prev = head; prev != null; prev = prev.next) {
-            if (prev.next == node) {
-                prev.next = node.next;
-                node.next = null;
-                return false;
+    public boolean exit() {
+        if (!inQueue)
+            return false;
+        inQueue = false;
+        return cancelScheduledTimeout(this);
+    }
+
+    /**
+     * Returns a new {@link Sink} that delegates to {@code sink} and enforces this timeout. This is most effective if
+     * {@link #timedOut()} is overridden to interrupt the current operation of the {@code sink}.
+     *
+     * @param sink The underlying {@link Sink} to wrap.
+     * @return A new {@link Sink} that applies this timeout.
+     */
+    public Sink sink(final Sink sink) {
+        return new Sink() {
+
+            /**
+             * Close method.
+             *
+             * @throws IOException if an underlying input or output operation fails
+             */
+            @Override
+            public void close() throws IOException {
+                boolean throwOnTimeout = false;
+                enter();
+                try {
+                    sink.close();
+                    throwOnTimeout = true;
+                } catch (IOException e) {
+                    throw exit(e);
+                } finally {
+                    exit(throwOnTimeout);
+                }
             }
+
+            /**
+             * Flush method.
+             *
+             * @throws IOException if an underlying input or output operation fails
+             */
+            @Override
+            public void flush() throws IOException {
+                boolean throwOnTimeout = false;
+                enter();
+                try {
+                    sink.flush();
+                    throwOnTimeout = true;
+                } catch (IOException e) {
+                    throw exit(e);
+                } finally {
+                    exit(throwOnTimeout);
+                }
+            }
+
+            /**
+             * Returns the timeout for cache entries in milliseconds.
+             *
+             * @return the timeout in milliseconds
+             */
+            @Override
+            public Timeout timeout() {
+                return AsyncTimeout.this;
+            }
+
+            /**
+             * Returns the string representation of this object.
+             *
+             * @return the string representation
+             */
+            @Override
+            public String toString() {
+                return "AsyncTimeout.sink(" + sink + Symbol.PARENTHESE_RIGHT;
+            }
+
+            /**
+             * Write method.
+             *
+             * @param source    the source buffer to read from
+             * @param byteCount the number of bytes to write
+             * @throws IOException if an underlying input or output operation fails
+             */
+            @Override
+            public void write(Buffer source, long byteCount) throws IOException {
+                IoKit.checkOffsetAndCount(source.size, 0, byteCount);
+                while (byteCount > 0L) {
+                    // Compute the number of bytes to write. This loop ensures we split on segment boundaries.
+                    long toWrite = 0L;
+                    for (Segment s = source.head; toWrite < TIMEOUT_WRITE_SIZE; s = s.next) {
+                        int segmentSize = s.limit - s.pos;
+                        toWrite += segmentSize;
+                        if (toWrite >= byteCount) {
+                            toWrite = byteCount;
+                            break;
+                        }
+                    }
+
+                    // Perform a single write. Only this part is subject to the timeout.
+                    boolean throwOnTimeout = false;
+                    enter();
+                    try {
+                        sink.write(source, toWrite);
+                        byteCount -= toWrite;
+                        throwOnTimeout = true;
+                    } catch (IOException e) {
+                        throw exit(e);
+                    } finally {
+                        exit(throwOnTimeout);
+                    }
+                }
+            }
+
+        };
+    }
+
+    /**
+     * Returns a new {@link Source} that delegates to {@code source} and enforces this timeout. This is most effective
+     * if {@link #timedOut()} is overridden to interrupt the current operation of the {@code source}.
+     *
+     * @param source The underlying {@link Source} to wrap.
+     * @return A new {@link Source} that applies this timeout.
+     */
+    public Source source(final Source source) {
+        return new Source() {
+
+            /**
+             * Close method.
+             *
+             * @throws IOException if an underlying input or output operation fails
+             */
+            @Override
+            public void close() throws IOException {
+                boolean throwOnTimeout = false;
+                enter();
+                try {
+                    source.close();
+                    throwOnTimeout = true;
+                } catch (IOException e) {
+                    throw exit(e);
+                } finally {
+                    exit(throwOnTimeout);
+                }
+            }
+
+            /**
+             * Read method.
+             *
+             * @param sink      the sink buffer to write to
+             * @param byteCount the number of bytes to read
+             * @return the long value
+             * @throws IOException if an underlying input or output operation fails
+             */
+            @Override
+            public long read(Buffer sink, long byteCount) throws IOException {
+                boolean throwOnTimeout = false;
+                enter();
+                try {
+                    long result = source.read(sink, byteCount);
+                    throwOnTimeout = true;
+                    return result;
+                } catch (IOException e) {
+                    throw exit(e);
+                } finally {
+                    exit(throwOnTimeout);
+                }
+            }
+
+            /**
+             * Returns the timeout for cache entries in milliseconds.
+             *
+             * @return the timeout in milliseconds
+             */
+            @Override
+            public Timeout timeout() {
+                return AsyncTimeout.this;
+            }
+
+            /**
+             * Returns the string representation of this object.
+             *
+             * @return the string representation
+             */
+            @Override
+            public String toString() {
+                return "AsyncTimeout.source(" + source + Symbol.PARENTHESE_RIGHT;
+            }
+
+        };
+    }
+
+    /**
+     * Returns an {@link IOException} to indicate a timeout. By default, this method returns an
+     * {@link InterruptedIOException}. If {@code cause} is non-null, it is set as the cause of the returned exception.
+     *
+     * @param cause The original {@link IOException} that led to the timeout, or {@code null}.
+     * @return An {@link InterruptedIOException} representing the timeout.
+     */
+    protected IOException newTimeoutException(IOException cause) {
+        InterruptedIOException e = new InterruptedIOException("timeout");
+        if (cause != null) {
+            e.initCause(cause);
         }
-        // Node not found in the linked list: it must have already timed out!
-        return true;
+        return e;
+    }
+
+    /**
+     * Called by the watchdog thread when the time between {@link #enter()} and {@link #exit()} exceeds the timeout.
+     * Subclasses should override this method to implement custom timeout handling, such as interrupting the current
+     * operation.
+     */
+    protected void timedOut() {
     }
 
     /**
@@ -189,240 +363,6 @@ public class AsyncTimeout extends Timeout {
     }
 
     /**
-     * Enters the timeout. This method should be called before a blocking operation that is subject to this timeout. If
-     * a timeout or deadline is set, this timeout will be scheduled with the watchdog thread.
-     *
-     * @throws IllegalStateException If this timeout is already in the queue (unbalanced enter/exit calls).
-     */
-    public void enter() {
-        if (inQueue)
-            throw new IllegalStateException("Unbalanced enter/exit");
-        long timeoutNanos = timeoutNanos();
-        boolean hasDeadline = hasDeadline();
-        if (timeoutNanos == 0 && !hasDeadline) {
-            // No timeout and no deadline? No need to queue.
-            return;
-        }
-        inQueue = true;
-        scheduleTimeout(this, timeoutNanos, hasDeadline);
-    }
-
-    /**
-     * Exits the timeout. This method should be called after a blocking operation that was subject to this timeout. It
-     * removes this timeout from the watchdog thread's queue.
-     *
-     * @return {@code true} if the timeout elapsed before the operation completed, {@code false} otherwise.
-     */
-    public boolean exit() {
-        if (!inQueue)
-            return false;
-        inQueue = false;
-        return cancelScheduledTimeout(this);
-    }
-
-    /**
-     * Returns the remaining time in nanoseconds until this timeout expires. If the timeout has already passed, the
-     * value will be negative.
-     *
-     * @param now The current time in nanoseconds, typically from {@link System#nanoTime()}.
-     * @return The remaining time in nanoseconds.
-     */
-    private long remainingNanos(long now) {
-        return timeoutAt - now;
-    }
-
-    /**
-     * Called by the watchdog thread when the time between {@link #enter()} and {@link #exit()} exceeds the timeout.
-     * Subclasses should override this method to implement custom timeout handling, such as interrupting the current
-     * operation.
-     */
-    protected void timedOut() {
-    }
-
-    /**
-     * Returns a new {@link Sink} that delegates to {@code sink} and enforces this timeout. This is most effective if
-     * {@link #timedOut()} is overridden to interrupt the current operation of the {@code sink}.
-     *
-     * @param sink The underlying {@link Sink} to wrap.
-     * @return A new {@link Sink} that applies this timeout.
-     */
-    public Sink sink(final Sink sink) {
-        return new Sink() {
-
-            /**
-             * Write method.
-             *
-             * @param source    the source buffer to read from
-             * @param byteCount the number of bytes to write
-             * @throws IOException if an underlying input or output operation fails
-             */
-            @Override
-            public void write(Buffer source, long byteCount) throws IOException {
-                IoKit.checkOffsetAndCount(source.size, 0, byteCount);
-                while (byteCount > 0L) {
-                    // Compute the number of bytes to write. This loop ensures we split on segment boundaries.
-                    long toWrite = 0L;
-                    for (Segment s = source.head; toWrite < TIMEOUT_WRITE_SIZE; s = s.next) {
-                        int segmentSize = s.limit - s.pos;
-                        toWrite += segmentSize;
-                        if (toWrite >= byteCount) {
-                            toWrite = byteCount;
-                            break;
-                        }
-                    }
-
-                    // Perform a single write. Only this part is subject to the timeout.
-                    boolean throwOnTimeout = false;
-                    enter();
-                    try {
-                        sink.write(source, toWrite);
-                        byteCount -= toWrite;
-                        throwOnTimeout = true;
-                    } catch (IOException e) {
-                        throw exit(e);
-                    } finally {
-                        exit(throwOnTimeout);
-                    }
-                }
-            }
-
-            /**
-             * Flush method.
-             *
-             * @throws IOException if an underlying input or output operation fails
-             */
-            @Override
-            public void flush() throws IOException {
-                boolean throwOnTimeout = false;
-                enter();
-                try {
-                    sink.flush();
-                    throwOnTimeout = true;
-                } catch (IOException e) {
-                    throw exit(e);
-                } finally {
-                    exit(throwOnTimeout);
-                }
-            }
-
-            /**
-             * Close method.
-             *
-             * @throws IOException if an underlying input or output operation fails
-             */
-            @Override
-            public void close() throws IOException {
-                boolean throwOnTimeout = false;
-                enter();
-                try {
-                    sink.close();
-                    throwOnTimeout = true;
-                } catch (IOException e) {
-                    throw exit(e);
-                } finally {
-                    exit(throwOnTimeout);
-                }
-            }
-
-            /**
-             * Returns the timeout for cache entries in milliseconds.
-             *
-             * @return the timeout in milliseconds
-             */
-            @Override
-            public Timeout timeout() {
-                return AsyncTimeout.this;
-            }
-
-            /**
-             * Returns the string representation of this object.
-             *
-             * @return the string representation
-             */
-            @Override
-            public String toString() {
-                return "AsyncTimeout.sink(" + sink + Symbol.PARENTHESE_RIGHT;
-            }
-
-        };
-    }
-
-    /**
-     * Returns a new {@link Source} that delegates to {@code source} and enforces this timeout. This is most effective
-     * if {@link #timedOut()} is overridden to interrupt the current operation of the {@code source}.
-     *
-     * @param source The underlying {@link Source} to wrap.
-     * @return A new {@link Source} that applies this timeout.
-     */
-    public Source source(final Source source) {
-        return new Source() {
-
-            /**
-             * Read method.
-             *
-             * @param sink      the sink buffer to write to
-             * @param byteCount the number of bytes to read
-             * @return the long value
-             * @throws IOException if an underlying input or output operation fails
-             */
-            @Override
-            public long read(Buffer sink, long byteCount) throws IOException {
-                boolean throwOnTimeout = false;
-                enter();
-                try {
-                    long result = source.read(sink, byteCount);
-                    throwOnTimeout = true;
-                    return result;
-                } catch (IOException e) {
-                    throw exit(e);
-                } finally {
-                    exit(throwOnTimeout);
-                }
-            }
-
-            /**
-             * Close method.
-             *
-             * @throws IOException if an underlying input or output operation fails
-             */
-            @Override
-            public void close() throws IOException {
-                boolean throwOnTimeout = false;
-                enter();
-                try {
-                    source.close();
-                    throwOnTimeout = true;
-                } catch (IOException e) {
-                    throw exit(e);
-                } finally {
-                    exit(throwOnTimeout);
-                }
-            }
-
-            /**
-             * Returns the timeout for cache entries in milliseconds.
-             *
-             * @return the timeout in milliseconds
-             */
-            @Override
-            public Timeout timeout() {
-                return AsyncTimeout.this;
-            }
-
-            /**
-             * Returns the string representation of this object.
-             *
-             * @return the string representation
-             */
-            @Override
-            public String toString() {
-                return "AsyncTimeout.source(" + source + Symbol.PARENTHESE_RIGHT;
-            }
-
-        };
-    }
-
-    /**
      * Throws an {@link IOException} if {@code throwOnTimeout} is {@code true} and a timeout occurred. See
      * {@link #newTimeoutException(IOException)} for the type of exception thrown.
      *
@@ -451,25 +391,83 @@ public class AsyncTimeout extends Timeout {
     }
 
     /**
-     * Returns an {@link IOException} to indicate a timeout. By default, this method returns an
-     * {@link InterruptedIOException}. If {@code cause} is non-null, it is set as the cause of the returned exception.
+     * Cancels a scheduled timeout. This method removes the given {@code node} from the linked list of pending timeouts.
      *
-     * @param cause The original {@link IOException} that led to the timeout, or {@code null}.
-     * @return An {@link InterruptedIOException} representing the timeout.
+     * @param node The {@code AsyncTimeout} instance to cancel.
+     * @return {@code true} if the node was found in the list and successfully cancelled before it timed out,
+     *         {@code false} if the node was not found (meaning it has already timed out).
      */
-    protected IOException newTimeoutException(IOException cause) {
-        InterruptedIOException e = new InterruptedIOException("timeout");
-        if (cause != null) {
-            e.initCause(cause);
+    private static synchronized boolean cancelScheduledTimeout(AsyncTimeout node) {
+        // Remove the node from the linked list.
+        for (AsyncTimeout prev = head; prev != null; prev = prev.next) {
+            if (prev.next == node) {
+                prev.next = node.next;
+                node.next = null;
+                return false;
+            }
         }
-        return e;
+        // Node not found in the linked list: it must have already timed out!
+        return true;
+    }
+
+    /**
+     * Returns the remaining time in nanoseconds until this timeout expires. If the timeout has already passed, the
+     * value will be negative.
+     *
+     * @param now The current time in nanoseconds, typically from {@link System#nanoTime()}.
+     * @return The remaining time in nanoseconds.
+     */
+    private long remainingNanos(long now) {
+        return timeoutAt - now;
+    }
+
+    /**
+     * Schedules a timeout to be enforced by the watchdog thread. This method adds the given {@code node} to the sorted
+     * linked list of pending timeouts.
+     *
+     * @param node         The {@code AsyncTimeout} instance to schedule.
+     * @param timeoutNanos The timeout duration in nanoseconds.
+     * @param hasDeadline  {@code true} if a deadline is set for this timeout, {@code false} otherwise.
+     */
+    private static synchronized void scheduleTimeout(AsyncTimeout node, long timeoutNanos, boolean hasDeadline) {
+        // Start the watchdog thread and create the head node if this is the first timeout being scheduled.
+        if (head == null) {
+            head = new AsyncTimeout();
+            new Watchdog().start();
+        }
+
+        long now = System.nanoTime();
+        if (timeoutNanos != 0 && hasDeadline) {
+            // Compute the earliest event: either the timeout or the deadline.
+            // Since nanoTime can wrap around, Math.min() is undefined for absolute values,
+            // but it is meaningful for relative values.
+            node.timeoutAt = now + Math.min(timeoutNanos, node.deadlineNanoTime() - now);
+        } else if (timeoutNanos != 0) {
+            node.timeoutAt = now + timeoutNanos;
+        } else if (hasDeadline) {
+            node.timeoutAt = node.deadlineNanoTime();
+        } else {
+            throw new AssertionError(); // Should not happen if timeoutNanos or hasDeadline is true.
+        }
+
+        // Insert the node in sorted order.
+        long remainingNanos = node.remainingNanos(now);
+        for (AsyncTimeout prev = head; true; prev = prev.next) {
+            if (prev.next == null || remainingNanos < prev.next.remainingNanos(now)) {
+                node.next = prev.next;
+                prev.next = node;
+                if (prev == head) {
+                    // If inserted at the front, wake up the watchdog thread.
+                    AsyncTimeout.class.notify();
+                }
+                break;
+            }
+        }
     }
 
     /**
      * A daemon thread that monitors scheduled {@link AsyncTimeout} instances and calls their {@link #timedOut()} method
      * when their timeout expires.
-     *
-     * @author Kimi Liu
      */
     private static final class Watchdog extends Thread {
 

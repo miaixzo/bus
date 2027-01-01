@@ -25,7 +25,10 @@ import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
+import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.errors.internal.ErrorIncident;
 import org.miaixz.bus.errors.internal.ThrowableNormalizer;
 import org.miaixz.bus.errors.policy.ErrorLogPolicy;
@@ -78,6 +81,7 @@ public final class ErrorBoundary {
      * Classifies original failures and projects approved fields before observation.
      */
     private final ErrorEngine engine;
+
     /**
      * Observer attached to this boundary.
      */
@@ -92,40 +96,6 @@ public final class ErrorBoundary {
     public ErrorBoundary(ErrorEngine engine, ErrorObserver observer) {
         this.engine = Objects.requireNonNull(engine, "engine");
         this.observer = Objects.requireNonNull(observer, "observer");
-    }
-
-    /**
-     * Returns the shared boundary used by built-in adapters and component integrations.
-     *
-     * @return standard boundary shared by built-in compatibility adapters
-     */
-    public static ErrorBoundary standard() {
-        return STANDARD;
-    }
-
-    /**
-     * Registers a sink for built-in component boundaries. The caller owns the subscription and should close it when its
-     * logging, tracing or metrics lifecycle ends.
-     *
-     * @param observer sink receiving safe failure events on the reporting thread
-     * @return idempotent subscription for this registration
-     */
-    public static Subscription subscribeStandard(ErrorObserver observer) {
-        var registration = new Registration(Objects.requireNonNull(observer, "observer"));
-        OBSERVERS.add(registration);
-        return registration;
-    }
-
-    /**
-     * Registers a log backend for both primary failures and isolated handler diagnostics.
-     *
-     * @param sink backend receiving policy-selected log records
-     * @return independently closeable registration
-     */
-    public static Subscription subscribeLogging(ErrorLogSink sink) {
-        var registration = new LogRegistration(Objects.requireNonNull(sink, "sink"));
-        LOGS.add(registration);
-        return () -> LOGS.removeIf(candidate -> candidate == registration);
     }
 
     /**
@@ -152,6 +122,85 @@ public final class ErrorBoundary {
     }
 
     /**
+     * Creates error handling state for a single operation.
+     *
+     * @return a new operation with independent terminal action and observation claims
+     */
+    public Operation open() {
+        return new Operation();
+    }
+
+    /**
+     * Executes a handler callback whose recoverable failure must leave the original operation available.
+     *
+     * @param context   context of the original operation
+     * @param stage     stable handler stage
+     * @param requestId server-generated correlation identifier, or null
+     * @param callback  handler side effect
+     */
+    public static void runCallback(ErrorContext context, String stage, String requestId, RunnableX callback) {
+        try {
+            FunctionKit.runUnwrapped(callback);
+        } catch (RuntimeException | Error failure) {
+            diagnose(context, stage, failure, requestId);
+        }
+    }
+
+    /**
+     * Returns the shared boundary used by built-in adapters and component integrations.
+     *
+     * @return standard boundary shared by built-in compatibility adapters
+     */
+    public static ErrorBoundary standard() {
+        return STANDARD;
+    }
+
+    /**
+     * Registers a log backend for both primary failures and isolated handler diagnostics.
+     *
+     * @param sink backend receiving policy-selected log records
+     * @return independently closeable registration
+     */
+    public static Subscription subscribeLogging(ErrorLogSink sink) {
+        var registration = new LogRegistration(Objects.requireNonNull(sink, "sink"));
+        LOGS.add(registration);
+        return () -> LOGS.removeIf(candidate -> candidate == registration);
+    }
+
+    /**
+     * Registers a sink for built-in component boundaries. The caller owns the subscription and should close it when its
+     * logging, tracing or metrics lifecycle ends.
+     *
+     * @param observer sink receiving safe failure events on the reporting thread
+     * @return idempotent subscription for this registration
+     */
+    public static Subscription subscribeStandard(ErrorObserver observer) {
+        var registration = new Registration(Objects.requireNonNull(observer, "observer"));
+        OBSERVERS.add(registration);
+        return registration;
+    }
+
+    /**
+     * Projects a failure and correlation data to bounded diagnostic fields.
+     *
+     * @param decision  classification and disposition
+     * @param failure   original exception, or null
+     * @param requestId server-generated correlation identifier, or null
+     * @param outcome   response write signal, or null
+     * @param limit     maximum number of stack entries to examine
+     * @return diagnostic data without raw request content or exception messages
+     */
+    private static ErrorObserver.Details details(
+            ErrorDecision decision,
+            Throwable failure,
+            String requestId,
+            String outcome,
+            int limit) {
+        return new ErrorObserver.Details(decision.action(), decision.basis(), safeToken(requestId), safeToken(outcome),
+                failure == null ? null : safeToken(failure.getClass().getName()), stackFrames(failure, limit));
+    }
+
+    /**
      * Dispatches a secondary failure outside the observer pipeline and excludes a failing log backend when applicable.
      *
      * @param context    context of the original operation
@@ -175,10 +224,10 @@ public final class ErrorBoundary {
         DIAGNOSING.set(true);
         try {
             var diagnostic = new ErrorContext(context.listener(), stage, context.phase(), context.policyVersion());
-            var event = new ErrorObserver.Event(diagnostic, ErrorType.CALLBACK_FAILURE, 0, true);
+            var event = new ErrorObserver.Event(diagnostic, Errors.Type.CALLBACK_FAILURE, 0, true);
             var decision = new ErrorDecision(ErrorDecision.Action.PROPAGATE,
-                    ErrorEngine.descriptor(ErrorType.CALLBACK_FAILURE), 0, ErrorDecision.Basis.VERIFIED_FACT,
-                    diagnostic.policyVersion());
+                    Errors.Entry.of(Errors.Type.CALLBACK_FAILURE), 0, ErrorDecision.Basis.VERIFIED_FACT,
+                    diagnostic.policyVersion(), Errors.Entry.of(Errors.Type.CALLBACK_FAILURE));
             boolean accepted = false;
             for (var registration : LOGS) {
                 if (configured && registration.sink() != excluded) {
@@ -190,34 +239,6 @@ public final class ErrorBoundary {
             }
         } finally {
             DIAGNOSING.remove();
-        }
-    }
-
-    /**
-     * Emits one policy-selected log record and isolates a recoverable failure of its backend.
-     *
-     * @param sink      selected log backend
-     * @param event     structured failure event
-     * @param decision  classification and disposition
-     * @param failure   original error for bounded stack extraction, or null
-     * @param requestId server-generated correlation identifier, or null
-     * @param outcome   response write signal, or null
-     * @return whether the backend handled the event, including applying its threshold
-     */
-    private static boolean writeLog(
-            ErrorLogSink sink,
-            ErrorObserver.Event event,
-            ErrorDecision decision,
-            Throwable failure,
-            String requestId,
-            String outcome) {
-        try {
-            int limit = failure == null ? 0 : ErrorLogPolicy.stackFrameLimit(sink, event);
-            ErrorLogPolicy.write(sink, event, details(decision, failure, requestId, outcome, limit));
-            return true;
-        } catch (RuntimeException | Error backendFailure) {
-            diagnose(event.context(), "log-sink", backendFailure, requestId, sink, true);
-            return false;
         }
     }
 
@@ -248,23 +269,13 @@ public final class ErrorBoundary {
     }
 
     /**
-     * Projects a failure and correlation data to bounded diagnostic fields.
+     * Accepts one bounded identifier suitable for diagnostic logs.
      *
-     * @param decision  classification and disposition
-     * @param failure   original exception, or null
-     * @param requestId server-generated correlation identifier, or null
-     * @param outcome   response write signal, or null
-     * @param limit     maximum number of stack entries to examine
-     * @return diagnostic data without raw request content or exception messages
+     * @param value candidate identifier
+     * @return approved value, or null
      */
-    private static ErrorObserver.Details details(
-            ErrorDecision decision,
-            Throwable failure,
-            String requestId,
-            String outcome,
-            int limit) {
-        return new ErrorObserver.Details(decision.action(), decision.basis(), safeToken(requestId), safeToken(outcome),
-                failure == null ? null : safeToken(failure.getClass().getName()), stackFrames(failure, limit));
+    private static String safeToken(String value) {
+        return value != null && value.length() <= 192 && SAFE_TOKEN.matcher(value).matches() ? value : null;
     }
 
     /**
@@ -303,19 +314,43 @@ public final class ErrorBoundary {
     }
 
     /**
-     * Accepts one bounded identifier suitable for diagnostic logs.
+     * Emits one policy-selected log record and isolates a recoverable failure of its backend.
      *
-     * @param value candidate identifier
-     * @return approved value, or null
+     * @param sink      selected log backend
+     * @param event     structured failure event
+     * @param decision  classification and disposition
+     * @param failure   original error for bounded stack extraction, or null
+     * @param requestId server-generated correlation identifier, or null
+     * @param outcome   response write signal, or null
+     * @return whether the backend handled the event, including applying its threshold
      */
-    private static String safeToken(String value) {
-        return value != null && value.length() <= 192 && SAFE_TOKEN.matcher(value).matches() ? value : null;
+    private static boolean writeLog(
+            ErrorLogSink sink,
+            ErrorObserver.Event event,
+            ErrorDecision decision,
+            Throwable failure,
+            String requestId,
+            String outcome) {
+        try {
+            int limit = failure == null ? 0 : ErrorLogPolicy.stackFrameLimit(sink, event);
+            ErrorLogPolicy.write(sink, event, details(decision, failure, requestId, outcome, limit));
+            return true;
+        } catch (RuntimeException | Error backendFailure) {
+            diagnose(event.context(), "log-sink", backendFailure, requestId, sink, true);
+            return false;
+        }
+    }
+
+    /**
+     * Stores one independent log backend subscription.
+     *
+     * @param sink registered log backend
+     */
+    private record LogRegistration(ErrorLogSink sink) {
     }
 
     /**
      * Lifecycle of a standard error observer.
-     *
-     * @author Kimi Liu
      */
     public interface Subscription extends AutoCloseable {
 
@@ -329,8 +364,6 @@ public final class ErrorBoundary {
 
     /**
      * Represents one observer registration and removes it by identity on close.
-     *
-     * @author Kimi Liu
      */
     private static final class Registration implements Subscription {
 
@@ -359,18 +392,7 @@ public final class ErrorBoundary {
     }
 
     /**
-     * Stores one independent log backend subscription.
-     *
-     * @param sink registered log backend
-     * @author Kimi Liu
-     */
-    private record LogRegistration(ErrorLogSink sink) {
-    }
-
-    /**
      * Writes diagnostics even if the configured logging backend is unavailable.
-     *
-     * @author Kimi Liu
      */
     private static final class SystemErrorLogSink implements ErrorLogSink {
 
@@ -431,27 +453,10 @@ public final class ErrorBoundary {
     }
 
     /**
-     * Executes a handler callback whose recoverable failure must leave the original operation available.
-     *
-     * @param context   context of the original operation
-     * @param stage     stable handler stage
-     * @param requestId server-generated correlation identifier, or null
-     * @param callback  handler side effect
-     */
-    public static void runCallback(ErrorContext context, String stage, String requestId, Runnable callback) {
-        try {
-            callback.run();
-        } catch (RuntimeException | Error failure) {
-            diagnose(context, stage, failure, requestId);
-        }
-    }
-
-    /**
      * Executes a transport or response effect that may raise a checked failure.
      *
      * @param <T> transport result
      * @param <X> checked exception preserved for the caller
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface Effect<T, X extends Exception> {
@@ -467,18 +472,7 @@ public final class ErrorBoundary {
     }
 
     /**
-     * Creates error handling state for a single operation.
-     *
-     * @return a new operation with independent terminal action and observation claims
-     */
-    public Operation open() {
-        return new Operation();
-    }
-
-    /**
      * Operation-local processing state. Keep one instance per request, message, or task.
-     *
-     * @author Kimi Liu
      */
     public final class Operation {
 
@@ -486,28 +480,28 @@ public final class ErrorBoundary {
          * Operation-local claims for terminal actions and final observation.
          */
         private final ErrorIncident incident = new ErrorIncident();
+        /**
+         * Throwable identity associated with the cached decision.
+         */
+        private Throwable decidedFailure;
+        /**
+         * Boundary and phase used for the cached decision.
+         */
+        private ErrorContext decidedContext;
+        /**
+         * Verified facts used for the cached decision.
+         */
+        private FailureFacts decidedFacts;
+        /**
+         * Most recent decision for a throwable handled by this operation.
+         */
+        private ErrorDecision decision;
 
         /**
          * Creates independent claims for one operation.
          */
         private Operation() {
             // No initialization required.
-        }
-
-        /**
-         * Evaluates one signal, without claiming a transport write or observing the result.
-         *
-         * @param context current phase and boundary
-         * @param facts   verified facts
-         * @param failure original failure, possibly {@code null}
-         * @return classified decision
-         */
-        public ErrorDecision decide(ErrorContext context, FailureFacts facts, Throwable failure) {
-            return engine.decide(
-                    context,
-                    facts,
-                    failure,
-                    secondary -> diagnose(context, "error-classifier", secondary, null));
         }
 
         /**
@@ -546,6 +540,33 @@ public final class ErrorBoundary {
             } finally {
                 observe(context, decision, true, failure, requestId);
             }
+        }
+
+        /**
+         * Evaluates one signal, without claiming a transport write or observing the result.
+         *
+         * @param context current phase and boundary
+         * @param facts   verified facts
+         * @param failure original failure, possibly {@code null}
+         * @return classified decision
+         */
+        public synchronized ErrorDecision decide(ErrorContext context, FailureFacts facts, Throwable failure) {
+            if (failure != null && failure == decidedFailure && context.equals(decidedContext)
+                    && facts.equals(decidedFacts)) {
+                return decision;
+            }
+            var result = engine.decide(
+                    context,
+                    facts,
+                    failure,
+                    secondary -> diagnose(context, "error-classifier", secondary, null));
+            if (failure != null) {
+                decidedFailure = failure;
+                decidedContext = context;
+                decidedFacts = facts;
+                decision = result;
+            }
+            return result;
         }
 
         /**
@@ -602,8 +623,8 @@ public final class ErrorBoundary {
             }
             PUBLISHING.set(true);
             try {
-                var event = new ErrorObserver.Event(context, engine.publicError(decision.error()).type(),
-                        decision.status(), terminal);
+                var event = new ErrorObserver.Event(context, decision.publicError().getType(), decision.status(),
+                        terminal);
                 var logBackends = LOGS.iterator();
                 if (logBackends.hasNext()) {
                     boolean accepted = false;

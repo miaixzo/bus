@@ -60,42 +60,6 @@ public class CtyunSmsProvider extends AbstractProvider<CtyunNotice, Context> {
     }
 
     /**
-     * Generates the signed headers required for CTYUN API requests.
-     *
-     * @param body   The request body as a string.
-     * @param key    The application key (AccessKeyId).
-     * @param secret The application secret (AccessKeySecret).
-     * @return A map of HTTP headers including authorization and date information.
-     */
-    private static Map<String, String> signHeader(String body, String key, String secret) {
-        Map<String, String> map = new ConcurrentHashMap<>(4);
-        // Construct timestamp
-        Date now = new Date();
-        String signatureDate = DateKit.format(now, Formatter.PURE_DATE_FORMATTER);
-        String signatureTime = DateKit.format(now, Fields.PURE_DATE + "'T'" + Fields.PURE_TIME + "'Z'");
-        // Construct request serial number
-        String uuid = UUID.randomUUID().toString();
-
-        String calculateContentHash = Builder.sha256(body);
-
-        byte[] kTime = Builder.hmacSha256(secret.getBytes()).digest(signatureTime.getBytes());
-        byte[] kAk = Builder.hmacSha256(key.getBytes()).digest(kTime);
-        byte[] kDate = Builder.hmacSha256(signatureDate.getBytes()).digest(kAk);
-
-        // SHA256 digest of the original message body
-        String signatureStr = String.format("ctyun-eop-request-id:%s\neop-date:%s\n", uuid, signatureTime) + "\n\n"
-                + calculateContentHash;
-        // Construct signature
-        String signature = Base64.encode(Builder.hmacSha256(signatureStr.getBytes(Charset.UTF_8)).digest(kDate));
-        String signHeader = String.format("%s Headers=ctyun-eop-request-id;eop-date Signature=%s", key, signature);
-        map.put(Http.Header.CONTENT_TYPE, MediaType.APPLICATION_JSON);
-        map.put("ctyun-eop-request-id", uuid);
-        map.put("Eop-date", signatureTime);
-        map.put("Eop-Authorization", signHeader);
-        return map;
-    }
-
-    /**
      * Sends an SMS notification using China Telecom Cloud (CTYUN) SMS service.
      *
      * @param entity The {@link CtyunNotice} containing SMS details like recipient, signature, template, and parameters.
@@ -140,6 +104,42 @@ public class CtyunSmsProvider extends AbstractProvider<CtyunNotice, Context> {
                 result.getCode(),
                 response == null ? 0 : response.length());
         return result;
+    }
+
+    /**
+     * Generates the signed headers required for CTYUN API requests.
+     *
+     * @param body   The request body as a string.
+     * @param key    The application key (AccessKeyId).
+     * @param secret The application secret (AccessKeySecret).
+     * @return A map of HTTP headers including authorization and date information.
+     */
+    private static Map<String, String> signHeader(String body, String key, String secret) {
+        Map<String, String> map = new ConcurrentHashMap<>(4);
+        // Construct timestamp
+        Date now = new Date();
+        String signatureDate = DateKit.format(now, Formatter.PURE_DATE_FORMATTER);
+        String signatureTime = DateKit.format(now, Fields.PURE_DATE + "'T'" + Fields.PURE_TIME + "'Z'");
+        // Construct request serial number
+        String uuid = UUID.randomUUID().toString();
+
+        String calculateContentHash = Builder.sha256(body);
+
+        byte[] kTime = Builder.hmacSha256(secret.getBytes()).digest(signatureTime.getBytes());
+        byte[] kAk = Builder.hmacSha256(key.getBytes()).digest(kTime);
+        byte[] kDate = Builder.hmacSha256(signatureDate.getBytes()).digest(kAk);
+
+        // SHA256 digest of the original message body
+        String signatureStr = String.format("ctyun-eop-request-id:%s\neop-date:%s\n", uuid, signatureTime) + "\n\n"
+                + calculateContentHash;
+        // Construct signature
+        String signature = Base64.encode(Builder.hmacSha256(signatureStr.getBytes(Charset.UTF_8)).digest(kDate));
+        String signHeader = String.format("%s Headers=ctyun-eop-request-id;eop-date Signature=%s", key, signature);
+        map.put(Http.Header.CONTENT_TYPE, MediaType.APPLICATION_JSON);
+        map.put("ctyun-eop-request-id", uuid);
+        map.put("Eop-date", signatureTime);
+        map.put("Eop-Authorization", signHeader);
+        return map;
     }
 
 }

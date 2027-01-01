@@ -48,8 +48,6 @@ public @interface Named {
      * A concrete, serializable implementation of the {@link Named} annotation. This class allows for the programmatic
      * creation of {@code Named} annotation instances, which is useful for frameworks that operate on annotations at
      * runtime.
-     *
-     * @author Kimi Liu
      */
     class Names implements Named, Serializable {
 
@@ -71,41 +69,13 @@ public @interface Named {
         }
 
         /**
-         * A method to check for null references, similar to {@code java.util.Objects.requireNonNull}.
+         * Returns the annotation type of this instance.
          *
-         * @param reference    The reference to check.
-         * @param errorMessage The error message to use if the reference is null.
-         * @param <T>          The type of the reference.
-         * @return The non-null reference.
-         * @throws NullPointerException if the reference is null.
-         */
-        public static <T> T checkNotNull(T reference, Object errorMessage) {
-            if (null == reference) {
-                throw new NullPointerException(String.valueOf(errorMessage));
-            } else {
-                return reference;
-            }
-        }
-
-        /**
-         * Returns the name associated with this annotation instance.
-         *
-         * @return The name value.
+         * @return The {@code Named.class} type.
          */
         @Override
-        public String value() {
-            return this.value;
-        }
-
-        /**
-         * Computes the hash code for this annotation instance.
-         *
-         * @return The hash code.
-         */
-        @Override
-        public int hashCode() {
-            // This calculation is specified in the Annotation.hashCode() documentation.
-            return (127 * "value".hashCode()) ^ value.hashCode();
+        public Class<? extends Annotation> annotationType() {
+            return Named.class;
         }
 
         /**
@@ -125,13 +95,41 @@ public @interface Named {
         }
 
         /**
-         * Returns the annotation type of this instance.
+         * Computes the hash code for this annotation instance.
          *
-         * @return The {@code Named.class} type.
+         * @return The hash code.
          */
         @Override
-        public Class<? extends Annotation> annotationType() {
-            return Named.class;
+        public int hashCode() {
+            // This calculation is specified in the Annotation.hashCode() documentation.
+            return (127 * "value".hashCode()) ^ value.hashCode();
+        }
+
+        /**
+         * Returns the name associated with this annotation instance.
+         *
+         * @return The name value.
+         */
+        @Override
+        public String value() {
+            return this.value;
+        }
+
+        /**
+         * A method to check for null references, similar to {@code java.util.Objects.requireNonNull}.
+         *
+         * @param reference    The reference to check.
+         * @param errorMessage The error message to use if the reference is null.
+         * @param <T>          The type of the reference.
+         * @return The non-null reference.
+         * @throws NullPointerException if the reference is null.
+         */
+        public static <T> T checkNotNull(T reference, Object errorMessage) {
+            if (null == reference) {
+                throw new NullPointerException(String.valueOf(errorMessage));
+            } else {
+                return reference;
+            }
         }
 
     }

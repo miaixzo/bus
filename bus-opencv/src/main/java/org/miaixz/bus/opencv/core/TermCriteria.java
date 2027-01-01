@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * Termination criteria based on an iteration limit, an accuracy threshold, or both.
+ * <p>
+ * The type field combines COUNT and EPS flags. maxCount and epsilon supply the corresponding limits; validation and the
+ * interpretation of convergence are defined by the iterative algorithm receiving this object.
+ *
+ * @author Kimi Liu
  */
 public class TermCriteria {
 
@@ -30,10 +35,12 @@ public class TermCriteria {
      * The maximum number of iterations or elements to compute.
      */
     public static final int COUNT = 1;
+
     /**
      * Alias of the COUNT option code.
      */
     public static final int MAX_ITER = COUNT;
+
     /**
      * The desired accuracy or change in parameters at which the iterative algorithm stops.
      */
@@ -43,10 +50,12 @@ public class TermCriteria {
      * Combination of iteration-count and convergence-tolerance criteria.
      */
     public int type;
+
     /**
      * Maximum iteration count.
      */
     public int maxCount;
+
     /**
      * Convergence tolerance.
      */
@@ -75,29 +84,11 @@ public class TermCriteria {
     /**
      * Creates a configured TermCriteria value using the supplied values.
      *
-     * @param vals component values in the order used by {@code TermCriteria}; missing array entries are initialized by
-     *             this implementation
+     * @param vals termination settings in the order type, maxCount, epsilon; null or missing entries are interpreted as
+     *             zero
      */
     public TermCriteria(double[] vals) {
         set(vals);
-    }
-
-    /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals component values in the order used by {@code TermCriteria}; missing array entries are initialized by
-     *             this implementation
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            type = vals.length > 0 ? (int) vals[0] : 0;
-            maxCount = vals.length > 1 ? (int) vals[1] : 0;
-            epsilon = vals.length > 2 ? (double) vals[2] : 0;
-        } else {
-            type = 0;
-            maxCount = 0;
-            epsilon = 0;
-        }
     }
 
     /**
@@ -107,6 +98,22 @@ public class TermCriteria {
      */
     public TermCriteria clone() {
         return new TermCriteria(type, maxCount, epsilon);
+    }
+
+    /**
+     * Compares this value with another object for value equality.
+     *
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof TermCriteria))
+            return false;
+        TermCriteria it = (TermCriteria) obj;
+        return type == it.type && maxCount == it.maxCount && epsilon == it.epsilon;
     }
 
     /**
@@ -129,19 +136,21 @@ public class TermCriteria {
     }
 
     /**
-     * Compares this value with another object for value equality.
+     * Updates this object from the supplied values.
      *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
+     * @param vals termination settings in the order type, maxCount, epsilon; null or missing entries are interpreted as
+     *             zero
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof TermCriteria))
-            return false;
-        TermCriteria it = (TermCriteria) obj;
-        return type == it.type && maxCount == it.maxCount && epsilon == it.epsilon;
+    public void set(double[] vals) {
+        if (vals != null) {
+            type = vals.length > 0 ? (int) vals[0] : 0;
+            maxCount = vals.length > 1 ? (int) vals[1] : 0;
+            epsilon = vals.length > 2 ? (double) vals[2] : 0;
+        } else {
+            type = 0;
+            maxCount = 0;
+            epsilon = 0;
+        }
     }
 
     /**

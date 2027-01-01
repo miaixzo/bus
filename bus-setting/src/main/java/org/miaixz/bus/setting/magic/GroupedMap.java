@@ -56,11 +56,6 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
     private final WriteLock writeLock = cacheLock.writeLock();
 
     /**
-     * Cached size of all key-value pairs across all groups. -1 indicates it needs recalculation.
-     */
-    private int size = -1;
-
-    /**
      * Constructs a new GroupedMap instance.
      */
     public GroupedMap() {
@@ -68,123 +63,31 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
     }
 
     /**
-     * Gets a value for a given key within a specific group.
+     * Returns the entries of this {@code GroupedMap}.
      *
-     * @param group The group name.
-     * @param key   The key within the group.
-     * @return The value, or null if the group or key does not exist.
+     * @return the entries
      */
-    public String get(final CharSequence group, final CharSequence key) {
+    @Override
+    public Set<Entry<String, LinkedHashMap<String, String>>> entrySet() {
         readLock.lock();
         try {
-            final LinkedHashMap<String, String> map = this.get(StringKit.toStringOrEmpty(group));
-            if (MapKit.isNotEmpty(map)) {
-                return map.get(StringKit.toStringOrNull(key));
-            }
+            return super.entrySet();
         } finally {
             readLock.unlock();
         }
-        return null;
     }
 
+    /**
+     * Returns the group values associated with the given key.
+     *
+     * @param key the key
+     * @return the group values, or {@code null} when absent
+     */
     @Override
     public LinkedHashMap<String, String> get(final Object key) {
         readLock.lock();
         try {
             return super.get(key);
-        } finally {
-            readLock.unlock();
-        }
-    }
-
-    /**
-     * Returns the total number of key-value pairs across all groups.
-     *
-     * @return The total size.
-     */
-    @Override
-    public int size() {
-        writeLock.lock();
-        try {
-            if (this.size < 0) {
-                this.size = 0;
-                for (final LinkedHashMap<String, String> value : this.values()) {
-                    this.size += value.size();
-                }
-            }
-        } finally {
-            writeLock.unlock();
-        }
-        return this.size;
-    }
-
-    /**
-     * Puts a key-value pair into a specific group.
-     *
-     * @param group The group name. If null or empty, the default group is used.
-     * @param key   The key.
-     * @param value The value.
-     * @return The previous value associated with the key, or null if there was none.
-     */
-    public String put(String group, final String key, final String value) {
-        group = StringKit.toStringOrEmpty(group).trim();
-        writeLock.lock();
-        try {
-            final LinkedHashMap<String, String> valueMap = this.computeIfAbsent(group, k -> new LinkedHashMap<>());
-            this.size = -1; // Invalidate cached size
-            return valueMap.put(key, value);
-        } finally {
-            writeLock.unlock();
-        }
-    }
-
-    /**
-     * Puts all key-value pairs from a map into a specific group.
-     *
-     * @param group The group name.
-     * @param m     The map of key-value pairs to add.
-     * @return This {@code GroupedMap} instance.
-     */
-    public GroupedMap putAll(final String group, final Map<? extends String, ? extends String> m) {
-        for (final Entry<? extends String, ? extends String> entry : m.entrySet()) {
-            this.put(group, entry.getKey(), entry.getValue());
-        }
-        return this;
-    }
-
-    /**
-     * Removes a key-value pair from a specific group.
-     *
-     * @param group The group name.
-     * @param key   The key to remove.
-     * @return The value that was removed, or null if the key was not found.
-     */
-    public String remove(String group, final String key) {
-        group = StringKit.toStringOrEmpty(group).trim();
-        writeLock.lock();
-        try {
-            final LinkedHashMap<String, String> valueMap = this.get(group);
-            if (MapKit.isNotEmpty(valueMap)) {
-                return valueMap.remove(key);
-            }
-        } finally {
-            writeLock.unlock();
-        }
-        return null;
-    }
-
-    /**
-     * Checks if a specific group is empty.
-     *
-     * @param group The group name.
-     * @return {@code true} if the group does not exist or has no entries.
-     */
-    public boolean isEmpty(String group) {
-        group = StringKit.toStringOrEmpty(group).trim();
-        readLock.lock();
-        try {
-            final LinkedHashMap<String, String> valueMap = this.get(group);
-            return MapKit.isEmpty(valueMap);
         } finally {
             readLock.unlock();
         }
@@ -198,6 +101,75 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
     @Override
     public boolean isEmpty() {
         return this.size() == 0;
+    }
+
+    /**
+     * Returns the keys of this {@code GroupedMap}.
+     *
+     * @return the keys
+     */
+    @Override
+    public Set<String> keySet() {
+        readLock.lock();
+        try {
+            return super.keySet();
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
+     * Recounts the key-value pairs across all groups, including changes made directly through group maps.
+     *
+     * @return The total size.
+     */
+    @Override
+    public int size() {
+        readLock.lock();
+        try {
+            int size = 0;
+            for (final LinkedHashMap<String, String> value : super.values()) {
+                size += value.size();
+            }
+            return size;
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
+     * Returns a string representation of this {@code GroupedMap}.
+     *
+     * @return a string representation of this {@code GroupedMap}
+     */
+    @Override
+    public String toString() {
+        readLock.lock();
+        try {
+            return super.toString();
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
+     * Clears all key-value pairs from a specific group.
+     *
+     * @param group The group name to clear.
+     * @return This {@code GroupedMap} instance.
+     */
+    public GroupedMap clear(String group) {
+        group = StringKit.toStringOrEmpty(group).trim();
+        writeLock.lock();
+        try {
+            final LinkedHashMap<String, String> valueMap = this.get(group);
+            if (MapKit.isNotEmpty(valueMap)) {
+                valueMap.clear();
+            }
+        } finally {
+            writeLock.unlock();
+        }
+        return this;
     }
 
     /**
@@ -243,30 +215,57 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
     }
 
     /**
-     * Clears all key-value pairs from a specific group.
+     * Returns a set of all key-value entries within a specific group.
      *
-     * @param group The group name to clear.
-     * @return This {@code GroupedMap} instance.
+     * @param group The group name.
+     * @return The set of entries.
      */
-    public GroupedMap clear(String group) {
+    public Set<Entry<String, String>> entrySet(String group) {
         group = StringKit.toStringOrEmpty(group).trim();
-        writeLock.lock();
+        readLock.lock();
         try {
             final LinkedHashMap<String, String> valueMap = this.get(group);
             if (MapKit.isNotEmpty(valueMap)) {
-                valueMap.clear();
+                return valueMap.entrySet();
             }
         } finally {
-            writeLock.unlock();
+            readLock.unlock();
         }
-        return this;
+        return Collections.emptySet();
     }
 
-    @Override
-    public Set<String> keySet() {
+    /**
+     * Gets a value for a given key within a specific group.
+     *
+     * @param group The group name.
+     * @param key   The key within the group.
+     * @return The value, or null if the group or key does not exist.
+     */
+    public String get(final CharSequence group, final CharSequence key) {
         readLock.lock();
         try {
-            return super.keySet();
+            final LinkedHashMap<String, String> map = this.get(StringKit.toStringOrEmpty(group));
+            if (MapKit.isNotEmpty(map)) {
+                return map.get(StringKit.toStringOrNull(key));
+            }
+        } finally {
+            readLock.unlock();
+        }
+        return null;
+    }
+
+    /**
+     * Checks if a specific group is empty.
+     *
+     * @param group The group name.
+     * @return {@code true} if the group does not exist or has no entries.
+     */
+    public boolean isEmpty(String group) {
+        group = StringKit.toStringOrEmpty(group).trim();
+        readLock.lock();
+        try {
+            final LinkedHashMap<String, String> valueMap = this.get(group);
+            return MapKit.isEmpty(valueMap);
         } finally {
             readLock.unlock();
         }
@@ -293,6 +292,60 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
     }
 
     /**
+     * Puts a key-value pair into a specific group.
+     *
+     * @param group The group name. If null or empty, the default group is used.
+     * @param key   The key.
+     * @param value The value.
+     * @return The previous value associated with the key, or null if there was none.
+     */
+    public String put(String group, final String key, final String value) {
+        group = StringKit.toStringOrEmpty(group).trim();
+        writeLock.lock();
+        try {
+            final LinkedHashMap<String, String> valueMap = this.computeIfAbsent(group, k -> new LinkedHashMap<>());
+            return valueMap.put(key, value);
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    /**
+     * Puts all key-value pairs from a map into a specific group.
+     *
+     * @param group The group name.
+     * @param m     The map of key-value pairs to add.
+     * @return This {@code GroupedMap} instance.
+     */
+    public GroupedMap putAll(final String group, final Map<? extends String, ? extends String> m) {
+        for (final Entry<? extends String, ? extends String> entry : m.entrySet()) {
+            this.put(group, entry.getKey(), entry.getValue());
+        }
+        return this;
+    }
+
+    /**
+     * Removes a key-value pair from a specific group.
+     *
+     * @param group The group name.
+     * @param key   The key to remove.
+     * @return The value that was removed, or null if the key was not found.
+     */
+    public String remove(String group, final String key) {
+        group = StringKit.toStringOrEmpty(group).trim();
+        writeLock.lock();
+        try {
+            final LinkedHashMap<String, String> valueMap = this.get(group);
+            if (MapKit.isNotEmpty(valueMap)) {
+                return valueMap.remove(key);
+            }
+        } finally {
+            writeLock.unlock();
+        }
+        return null;
+    }
+
+    /**
      * Returns a collection of all values within a specific group.
      *
      * @param group The group name.
@@ -310,46 +363,6 @@ public class GroupedMap extends LinkedHashMap<String, LinkedHashMap<String, Stri
             readLock.unlock();
         }
         return Collections.emptyList();
-    }
-
-    @Override
-    public Set<Entry<String, LinkedHashMap<String, String>>> entrySet() {
-        readLock.lock();
-        try {
-            return super.entrySet();
-        } finally {
-            readLock.unlock();
-        }
-    }
-
-    /**
-     * Returns a set of all key-value entries within a specific group.
-     *
-     * @param group The group name.
-     * @return The set of entries.
-     */
-    public Set<Entry<String, String>> entrySet(String group) {
-        group = StringKit.toStringOrEmpty(group).trim();
-        readLock.lock();
-        try {
-            final LinkedHashMap<String, String> valueMap = this.get(group);
-            if (MapKit.isNotEmpty(valueMap)) {
-                return valueMap.entrySet();
-            }
-        } finally {
-            readLock.unlock();
-        }
-        return Collections.emptySet();
-    }
-
-    @Override
-    public String toString() {
-        readLock.lock();
-        try {
-            return super.toString();
-        } finally {
-            readLock.unlock();
-        }
     }
 
 }

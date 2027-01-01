@@ -79,24 +79,6 @@ public class BodyCacheOptions {
     }
 
     /**
-     * Returns whether request caching is enabled.
-     *
-     * @return request-cache flag
-     */
-    public boolean isRequestCacheEnabled() {
-        return this.requestCacheEnabled;
-    }
-
-    /**
-     * Returns whether response caching is enabled.
-     *
-     * @return response-cache flag
-     */
-    public boolean isResponseCacheEnabled() {
-        return this.responseCacheEnabled;
-    }
-
-    /**
      * Returns the maximum cached request size.
      *
      * @return request limit in bytes
@@ -124,6 +106,24 @@ public class BodyCacheOptions {
     }
 
     /**
+     * Returns whether request caching is enabled.
+     *
+     * @return request-cache flag
+     */
+    public boolean isRequestCacheEnabled() {
+        return this.requestCacheEnabled;
+    }
+
+    /**
+     * Returns whether response caching is enabled.
+     *
+     * @return response-cache flag
+     */
+    public boolean isResponseCacheEnabled() {
+        return this.responseCacheEnabled;
+    }
+
+    /**
      * Returns whether the request is a bounded, cacheable body request.
      *
      * @param request current HTTP request
@@ -135,7 +135,7 @@ public class BodyCacheOptions {
         }
         String method = request.getMethod();
         if (!Http.Method.POST.value().equals(method) && !Http.Method.PUT.value().equals(method)
-                && !Http.Method.PATCH.value().equals(method)) {
+                && !Http.Method.PATCH.value().equals(method) && !Http.Method.DELETE.value().equals(method)) {
             return false;
         }
         String contentType = request.getContentType();

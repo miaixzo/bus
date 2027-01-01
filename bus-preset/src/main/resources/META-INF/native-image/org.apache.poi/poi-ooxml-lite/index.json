@@ -4,8 +4,8 @@
     "metadata-version": "6.0.0",
     "source-code-url": "https://repo.maven.apache.org/maven2/org/apache/poi/poi-ooxml-lite/$version$/poi-ooxml-lite-$version$-sources.jar",
     "repository-url": "https://github.com/apache/poi",
-    "documentation-url": "https://repo.maven.apache.org/maven2/org/apache/poi/poi-ooxml-lite/$version$/poi-ooxml-lite-$version$-javadoc.jar",
-    "description": "Apache POI - Java API To Access Microsoft Format Files",
+    "documentation-url": "https://poi.apache.org/help/faq.html",
+    "description": "XMLBeans classes and schema resources for the commonly used subset of Office Open XML.",
     "tested-versions": [
       "6.0.0"
     ],

@@ -101,6 +101,193 @@ public class ImageAdapter {
     }
 
     /**
+     * Gets the stored bit count.
+     *
+     * @return Stored bit count.
+     */
+    public int getBitsStored() {
+        return bitsStored;
+    }
+
+    /**
+     * Gets the default window level.
+     *
+     * @param wlp Window and level presentation.
+     * @return Default window level.
+     */
+    public double getDefaultLevel(WlPresentation wlp) {
+        PresetWindowLevel defaultPreset = getDefaultPreset(wlp);
+        if (defaultPreset != null) {
+            return defaultPreset.getLevel();
+        }
+        if (minMax != null) {
+            return minMax.minVal + (minMax.maxVal - minMax.minVal) / 2.0;
+        }
+        return 0.0f;
+    }
+
+    /**
+     * Returns the default preset as the first preset list element.
+     *
+     * @param wlp Window and level presentation.
+     * @return The default preset as the first preset list element. This should never be null because at least one auto
+     *         preset exists.
+     */
+    public PresetWindowLevel getDefaultPreset(WlPresentation wlp) {
+        List<PresetWindowLevel> presetList = getPresetList(wlp);
+        return (presetList != null && !presetList.isEmpty()) ? presetList.get(0) : null;
+    }
+
+    /**
+     * Gets the default LUT shape.
+     *
+     * @param wlp Window and level presentation.
+     * @return Default LUT shape.
+     */
+    public LutShape getDefaultShape(WlPresentation wlp) {
+        PresetWindowLevel defaultPreset = getDefaultPreset(wlp);
+        return (defaultPreset != null) ? defaultPreset.getLutShape() : LutShape.LINEAR;
+    }
+
+    /**
+     * Gets the default window width.
+     *
+     * @param wlp Window and level presentation.
+     * @return Default window width.
+     */
+    public double getDefaultWindow(WlPresentation wlp) {
+        PresetWindowLevel defaultPreset = getDefaultPreset(wlp);
+        return (defaultPreset != null) ? defaultPreset.getWindow()
+                : minMax == null ? 0.0 : minMax.maxVal - minMax.minVal;
+    }
+
+    /**
+     * Gets the frame index.
+     *
+     * @return Frame index.
+     */
+    public int getFrameIndex() {
+        return frameIndex;
+    }
+
+    /**
+     * Gets the full dynamic range center.
+     *
+     * @param wl Window and level presentation.
+     * @return Full dynamic range center.
+     */
+    public double getFullDynamicCenter(WlPresentation wl) {
+        double minValue = getMinValue(wl);
+        double maxValue = getMaxValue(wl);
+        return minValue + (maxValue - minValue) / 2.f;
+    }
+
+    /**
+     * Gets the full dynamic range width.
+     *
+     * @param wl Window and level presentation.
+     * @return Full dynamic range width.
+     */
+    public double getFullDynamicWidth(WlPresentation wl) {
+        return getMaxValue(wl) - getMinValue(wl);
+    }
+
+    /**
+     * Gets the image descriptor.
+     *
+     * @return Image descriptor.
+     */
+    public ImageDescriptor getImageDescriptor() {
+        return desc;
+    }
+
+    /**
+     * Gets the LUT parameters.
+     *
+     * @param pixelPadding       Whether pixel padding is enabled.
+     * @param mLUTSeq            Modality LUT sequence.
+     * @param inversePaddingMLUT Whether to invert the padded modality LUT.
+     * @param pr                 Presentation LUT object.
+     * @return LUT parameters.
+     */
+    public LutParameters getLutParameters(
+            boolean pixelPadding,
+            LookupTableCV mLUTSeq,
+            boolean inversePaddingMLUT,
+            PresentationLutObject pr) {
+        Integer paddingValue = desc.getPixelPaddingValue();
+        boolean isSigned = desc.isSigned();
+        double intercept = getRescaleIntercept(pr);
+        double slope = getRescaleSlope(pr);
+        // No modality lookup table needed
+        if (bitsStored > 16
+                || (MathKit.isEqual(slope, 1.0) && MathKit.isEqualToZero(intercept) && paddingValue == null)) {
+            return null;
+        }
+        Integer paddingLimit = desc.getPixelPaddingRangeLimit();
+        boolean outputSigned = false;
+        int bitsOutputLut;
+        if (mLUTSeq == null) {
+            double minValue = minMax.minVal * slope + intercept;
+            double maxValue = minMax.maxVal * slope + intercept;
+            bitsOutputLut = Integer.SIZE - Integer.numberOfLeadingZeros((int) Math.round(maxValue - minValue));
+            outputSigned = minValue < 0 || isSigned;
+            if (outputSigned && bitsOutputLut <= 8) {
+                // Allow 8-bit images to handle negative values
+                bitsOutputLut = 9;
+            }
+        } else {
+            bitsOutputLut = mLUTSeq.getDataType() == DataBuffer.TYPE_BYTE ? 8 : 16;
+        }
+        return new LutParameters(intercept, slope, pixelPadding, paddingValue, paddingLimit, bitsStored, isSigned,
+                outputSigned, bitsOutputLut, inversePaddingMLUT);
+    }
+
+    /**
+     * Gets the maximum allocated value.
+     *
+     * @param wl Window and level presentation.
+     * @return Maximum allocated value.
+     */
+    public int getMaxAllocatedValue(WlPresentation wl) {
+        boolean signed = isModalityLutOutSigned(wl);
+        int bitsAllocated = desc.getBitsAllocated();
+        return signed ? (1 << (bitsAllocated - 1)) - 1 : ((1 << bitsAllocated) - 1);
+    }
+
+    /**
+     * Returns the maximum value after modality pixel transformation and pixel padding when present.
+     *
+     * @param wl Window and level presentation.
+     * @return The maximum value after modality pixel transformation and pixel padding when present.
+     */
+    public double getMaxValue(WlPresentation wl) {
+        return minMaxValue(false, wl);
+    }
+
+    /**
+     * Gets the minimum allocated value.
+     *
+     * @param wl Window and level presentation.
+     * @return Minimum allocated value.
+     */
+    public int getMinAllocatedValue(WlPresentation wl) {
+        boolean signed = isModalityLutOutSigned(wl);
+        int bitsAllocated = desc.getBitsAllocated();
+        int maxValue = signed ? (1 << (bitsAllocated - 1)) - 1 : ((1 << bitsAllocated) - 1);
+        return signed ? -(maxValue + 1) : 0;
+    }
+
+    /**
+     * Gets the minimum and maximum value result.
+     *
+     * @return Minimum and maximum value result.
+     */
+    public MinMaxLocResult getMinMax() {
+        return minMax;
+    }
+
+    /**
      * Gets the image minimum and maximum values.
      *
      * @param image      Planar image.
@@ -131,143 +318,6 @@ public class ImageAdapter {
     }
 
     /**
-     * Computes the image minimum and maximum values while excluding the supplied padding range.
-     *
-     * @param paddingValueMin Padding value excluded from the minimum value search.
-     * @param paddingValueMax Padding value excluded from the maximum value search.
-     * @return Minimum and maximum value result.
-     * @param image the image to process
-     */
-    private static MinMaxLocResult findMinMaxValues(
-            PlanarImage image,
-            Integer paddingValueMin,
-            Integer paddingValueMax) {
-        MinMaxLocResult val;
-        if (CvType.depth(image.type()) <= CvType.CV_8S) {
-            val = new MinMaxLocResult();
-            val.minVal = 0.0;
-            val.maxVal = 255.0;
-        } else {
-            val = ImageAnalyzer.findMinMaxValues(image.toMat(), paddingValueMin, paddingValueMax);
-            // Handle case where minimum and maximum are equal, e.g., black image
-            // Maximum value+1 to display correct value
-            if (val != null && val.minVal == val.maxVal) {
-                val.maxVal += 1.0;
-            }
-        }
-        return val;
-    }
-
-    /**
-     * Finds the image minimum and maximum values.
-     *
-     * @param image      Planar image.
-     * @param frameIndex Frame index.
-     * @return Minimum and maximum value result.
-     */
-    private MinMaxLocResult findMinMaxValues(PlanarImage image, int frameIndex) {
-        // This function can be called multiple times from inner class Load. min and max will only be calculated once.
-        MinMaxLocResult val = getMinMaxValues(image, desc, frameIndex);
-        // Cannot trust SmallestImagePixelValue and LargestImagePixelValue values! So need to search for minimum and
-        // maximum values
-        int bitsAllocated = desc.getBitsAllocated();
-        if (bitsStored < bitsAllocated) {
-            boolean isSigned = desc.isSigned();
-            int minInValue = isSigned ? -(1 << (bitsStored - 1)) : 0;
-            int maxInValue = isSigned ? (1 << (bitsStored - 1)) - 1 : (1 << bitsStored) - 1;
-            if (val.minVal < minInValue || val.maxVal > maxInValue) {
-                // When image contains values outside the stored bits, bits stored will be replaced by bits allocated,
-                // to have a LUT that can handle all values.
-                // Before finding minimum and maximum values, overlays in pixel data should be masked.
-                setBitsStored(bitsAllocated);
-            }
-        }
-        return val;
-    }
-
-    /**
-     * Gets the stored bit count.
-     *
-     * @return Stored bit count.
-     */
-    public int getBitsStored() {
-        return bitsStored;
-    }
-
-    /**
-     * Sets the stored bit count.
-     *
-     * @param bitsStored Stored bit count.
-     */
-    public void setBitsStored(int bitsStored) {
-        this.bitsStored = bitsStored;
-    }
-
-    /**
-     * Gets the minimum and maximum value result.
-     *
-     * @return Minimum and maximum value result.
-     */
-    public MinMaxLocResult getMinMax() {
-        return minMax;
-    }
-
-    /**
-     * Gets the image descriptor.
-     *
-     * @return Image descriptor.
-     */
-    public ImageDescriptor getImageDescriptor() {
-        return desc;
-    }
-
-    /**
-     * Gets the frame index.
-     *
-     * @return Frame index.
-     */
-    public int getFrameIndex() {
-        return frameIndex;
-    }
-
-    /**
-     * Gets the minimum allocated value.
-     *
-     * @param wl Window and level presentation.
-     * @return Minimum allocated value.
-     */
-    public int getMinAllocatedValue(WlPresentation wl) {
-        boolean signed = isModalityLutOutSigned(wl);
-        int bitsAllocated = desc.getBitsAllocated();
-        int maxValue = signed ? (1 << (bitsAllocated - 1)) - 1 : ((1 << bitsAllocated) - 1);
-        return signed ? -(maxValue + 1) : 0;
-    }
-
-    /**
-     * Gets the maximum allocated value.
-     *
-     * @param wl Window and level presentation.
-     * @return Maximum allocated value.
-     */
-    public int getMaxAllocatedValue(WlPresentation wl) {
-        boolean signed = isModalityLutOutSigned(wl);
-        int bitsAllocated = desc.getBitsAllocated();
-        return signed ? (1 << (bitsAllocated - 1)) - 1 : ((1 << bitsAllocated) - 1);
-    }
-
-    /**
-     * When modality pixel transformation uses rescale slope and intercept, the output range can be signed even when the
-     * pixel representation is unsigned.
-     *
-     * @param wl Window and level presentation.
-     * @return true if the modality pixel transformation output can be signed.
-     */
-    public boolean isModalityLutOutSigned(WlPresentation wl) {
-        boolean signed = desc.isSigned();
-        return getMinValue(wl) < 0 || signed;
-    }
-
-    /**
      * Returns the minimum value after modality pixel transformation and pixel padding when present.
      *
      * @param wl Window and level presentation.
@@ -275,217 +325,6 @@ public class ImageAdapter {
      */
     public double getMinValue(WlPresentation wl) {
         return minMaxValue(true, wl);
-    }
-
-    /**
-     * Returns the maximum value after modality pixel transformation and pixel padding when present.
-     *
-     * @param wl Window and level presentation.
-     * @return The maximum value after modality pixel transformation and pixel padding when present.
-     */
-    public double getMaxValue(WlPresentation wl) {
-        return minMaxValue(false, wl);
-    }
-
-    /**
-     * Computes the minimum or maximum value.
-     *
-     * @param minVal Whether to compute the minimum value.
-     * @param wl     Window and level presentation.
-     * @return Minimum or maximum value.
-     */
-    private double minMaxValue(boolean minVal, WlPresentation wl) {
-        Number min = pixelToRealValue(minMax.minVal, wl);
-        Number max = pixelToRealValue(minMax.maxVal, wl);
-        if (min == null || max == null) {
-            return 0;
-        }
-        // Calculate minimum and maximum values, because slope may be negative
-        if (minVal) {
-            return Math.min(min.doubleValue(), max.doubleValue());
-        }
-        return Math.max(min.doubleValue(), max.doubleValue());
-    }
-
-    /**
-     * Gets the rescale intercept.
-     *
-     * @param dcm DICOM object.
-     * @return Rescale intercept.
-     */
-    public double getRescaleIntercept(PresentationLutObject dcm) {
-        return getRescaleValue(
-                dcm,
-                ModalityLutModule::getRescaleIntercept,
-                desc.getModalityLutForFrame(frameIndex).getRescaleIntercept(),
-                0.0);
-    }
-
-    /**
-     * Gets the rescale slope.
-     *
-     * @param dcm DICOM object.
-     * @return Rescale slope.
-     */
-    public double getRescaleSlope(PresentationLutObject dcm) {
-        return getRescaleValue(
-                dcm,
-                ModalityLutModule::getRescaleSlope,
-                desc.getModalityLutForFrame(frameIndex).getRescaleSlope(),
-                1.0);
-    }
-
-    /**
-     * Gets a rescale value from the presentation state or descriptor.
-     *
-     * @param dcm             DICOM object.
-     * @param extractor       Modality LUT value extractor.
-     * @param descriptorValue Descriptor value.
-     * @param defaultValue    Default value.
-     * @return Rescale value.
-     */
-    private double getRescaleValue(
-            PresentationLutObject dcm,
-            FunctionX<ModalityLutModule, OptionalDouble> extractor,
-            OptionalDouble descriptorValue,
-            double defaultValue) {
-        if (dcm != null) {
-            OptionalDouble prValue = extractor.apply(dcm.getModalityLutModule());
-            if (prValue.isPresent()) {
-                return prValue.getAsDouble();
-            }
-        }
-        return descriptorValue.orElse(defaultValue);
-    }
-
-    /**
-     * Gets the full dynamic range width.
-     *
-     * @param wl Window and level presentation.
-     * @return Full dynamic range width.
-     */
-    public double getFullDynamicWidth(WlPresentation wl) {
-        return getMaxValue(wl) - getMinValue(wl);
-    }
-
-    /**
-     * Gets the full dynamic range center.
-     *
-     * @param wl Window and level presentation.
-     * @return Full dynamic range center.
-     */
-    public double getFullDynamicCenter(WlPresentation wl) {
-        double minValue = getMinValue(wl);
-        double maxValue = getMaxValue(wl);
-        return minValue + (maxValue - minValue) / 2.f;
-    }
-
-    /**
-     * Returns the default preset as the first preset list element.
-     *
-     * @param wlp Window and level presentation.
-     * @return The default preset as the first preset list element. This should never be null because at least one auto
-     *         preset exists.
-     */
-    public PresetWindowLevel getDefaultPreset(WlPresentation wlp) {
-        List<PresetWindowLevel> presetList = getPresetList(wlp);
-        return (presetList != null && !presetList.isEmpty()) ? presetList.get(0) : null;
-    }
-
-    /**
-     * Gets the preset list.
-     *
-     * @param wl Window and level presentation.
-     * @return Preset list.
-     */
-    public synchronized List<PresetWindowLevel> getPresetList(WlPresentation wl) {
-        return getPresetList(wl, false);
-    }
-
-    /**
-     * Gets the preset list.
-     *
-     * @param wl     Window and level presentation.
-     * @param reload Whether to reload the preset list.
-     * @return Preset list.
-     */
-    public synchronized List<PresetWindowLevel> getPresetList(WlPresentation wl, boolean reload) {
-        if (minMax != null && (windowingPresetCollection == null || reload)) {
-            windowingPresetCollection = PresetWindowLevel.getPresetCollection(this, "[DICOM]", wl);
-        }
-        return windowingPresetCollection;
-    }
-
-    /**
-     * Gets the preset collection size.
-     *
-     * @return Preset collection size.
-     */
-    public int getPresetCollectionSize() {
-        if (windowingPresetCollection == null) {
-            return 0;
-        }
-        return windowingPresetCollection.size();
-    }
-
-    /**
-     * Gets the default LUT shape.
-     *
-     * @param wlp Window and level presentation.
-     * @return Default LUT shape.
-     */
-    public LutShape getDefaultShape(WlPresentation wlp) {
-        PresetWindowLevel defaultPreset = getDefaultPreset(wlp);
-        return (defaultPreset != null) ? defaultPreset.getLutShape() : LutShape.LINEAR;
-    }
-
-    /**
-     * Gets the default window width.
-     *
-     * @param wlp Window and level presentation.
-     * @return Default window width.
-     */
-    public double getDefaultWindow(WlPresentation wlp) {
-        PresetWindowLevel defaultPreset = getDefaultPreset(wlp);
-        return (defaultPreset != null) ? defaultPreset.getWindow()
-                : minMax == null ? 0.0 : minMax.maxVal - minMax.minVal;
-    }
-
-    /**
-     * Gets the default window level.
-     *
-     * @param wlp Window and level presentation.
-     * @return Default window level.
-     */
-    public double getDefaultLevel(WlPresentation wlp) {
-        PresetWindowLevel defaultPreset = getDefaultPreset(wlp);
-        if (defaultPreset != null) {
-            return defaultPreset.getLevel();
-        }
-        if (minMax != null) {
-            return minMax.minVal + (minMax.maxVal - minMax.minVal) / 2.0;
-        }
-        return 0.0f;
-    }
-
-    /**
-     * Converts a pixel value to a real value.
-     *
-     * @param pixelValue Pixel value.
-     * @param wlp        Window and level presentation.
-     * @return Real value.
-     */
-    public Number pixelToRealValue(Number pixelValue, WlPresentation wlp) {
-        if (pixelValue != null) {
-            LookupTableCV lookup = getModalityLookup(wlp, false);
-            if (lookup != null) {
-                int val = pixelValue.intValue();
-                if (val >= lookup.getOffset() && val < lookup.getOffset() + lookup.getNumEntries()) {
-                    return lookup.lookup(0, val);
-                }
-            }
-        }
-        return pixelValue;
     }
 
     /**
@@ -564,57 +403,67 @@ public class ImageAdapter {
     }
 
     /**
-     * Determines whether the photometric interpretation must be inverted.
+     * Gets the preset collection size.
      *
-     * @param pr Presentation state LUT.
-     * @return true if inversion is required; otherwise false.
+     * @return Preset collection size.
      */
-    public boolean isPhotometricInterpretationInverse(PresentationStateLut pr) {
-        Optional<String> prLUTShape = pr == null ? Optional.empty() : pr.getPrLutShapeMode();
-        Photometric p = desc.getPhotometricInterpretation();
-        return prLUTShape.map("INVERSE"::equals).orElseGet(() -> p == Photometric.MONOCHROME1);
+    public int getPresetCollectionSize() {
+        if (windowingPresetCollection == null) {
+            return 0;
+        }
+        return windowingPresetCollection.size();
     }
 
     /**
-     * Gets the LUT parameters.
+     * Gets the preset list.
      *
-     * @param pixelPadding       Whether pixel padding is enabled.
-     * @param mLUTSeq            Modality LUT sequence.
-     * @param inversePaddingMLUT Whether to invert the padded modality LUT.
-     * @param pr                 Presentation LUT object.
-     * @return LUT parameters.
+     * @param wl Window and level presentation.
+     * @return Preset list.
      */
-    public LutParameters getLutParameters(
-            boolean pixelPadding,
-            LookupTableCV mLUTSeq,
-            boolean inversePaddingMLUT,
-            PresentationLutObject pr) {
-        Integer paddingValue = desc.getPixelPaddingValue();
-        boolean isSigned = desc.isSigned();
-        double intercept = getRescaleIntercept(pr);
-        double slope = getRescaleSlope(pr);
-        // No modality lookup table needed
-        if (bitsStored > 16
-                || (MathKit.isEqual(slope, 1.0) && MathKit.isEqualToZero(intercept) && paddingValue == null)) {
-            return null;
+    public synchronized List<PresetWindowLevel> getPresetList(WlPresentation wl) {
+        return getPresetList(wl, false);
+    }
+
+    /**
+     * Gets the preset list.
+     *
+     * @param wl     Window and level presentation.
+     * @param reload Whether to reload the preset list.
+     * @return Preset list.
+     */
+    public synchronized List<PresetWindowLevel> getPresetList(WlPresentation wl, boolean reload) {
+        if (minMax != null && (windowingPresetCollection == null || reload)) {
+            windowingPresetCollection = PresetWindowLevel.getPresetCollection(this, "[DICOM]", wl);
         }
-        Integer paddingLimit = desc.getPixelPaddingRangeLimit();
-        boolean outputSigned = false;
-        int bitsOutputLut;
-        if (mLUTSeq == null) {
-            double minValue = minMax.minVal * slope + intercept;
-            double maxValue = minMax.maxVal * slope + intercept;
-            bitsOutputLut = Integer.SIZE - Integer.numberOfLeadingZeros((int) Math.round(maxValue - minValue));
-            outputSigned = minValue < 0 || isSigned;
-            if (outputSigned && bitsOutputLut <= 8) {
-                // Allow 8-bit images to handle negative values
-                bitsOutputLut = 9;
-            }
-        } else {
-            bitsOutputLut = mLUTSeq.getDataType() == DataBuffer.TYPE_BYTE ? 8 : 16;
-        }
-        return new LutParameters(intercept, slope, pixelPadding, paddingValue, paddingLimit, bitsStored, isSigned,
-                outputSigned, bitsOutputLut, inversePaddingMLUT);
+        return windowingPresetCollection;
+    }
+
+    /**
+     * Gets the rescale intercept.
+     *
+     * @param dcm DICOM object.
+     * @return Rescale intercept.
+     */
+    public double getRescaleIntercept(PresentationLutObject dcm) {
+        return getRescaleValue(
+                dcm,
+                ModalityLutModule::getRescaleIntercept,
+                desc.getModalityLutForFrame(frameIndex).getRescaleIntercept(),
+                0.0);
+    }
+
+    /**
+     * Gets the rescale slope.
+     *
+     * @param dcm DICOM object.
+     * @return Rescale slope.
+     */
+    public double getRescaleSlope(PresentationLutObject dcm) {
+        return getRescaleValue(
+                dcm,
+                ModalityLutModule::getRescaleSlope,
+                desc.getModalityLutForFrame(frameIndex).getRescaleSlope(),
+                1.0);
     }
 
     /**
@@ -651,6 +500,59 @@ public class ImageAdapter {
     }
 
     /**
+     * When modality pixel transformation uses rescale slope and intercept, the output range can be signed even when the
+     * pixel representation is unsigned.
+     *
+     * @param wl Window and level presentation.
+     * @return true if the modality pixel transformation output can be signed.
+     */
+    public boolean isModalityLutOutSigned(WlPresentation wl) {
+        boolean signed = desc.isSigned();
+        return getMinValue(wl) < 0 || signed;
+    }
+
+    /**
+     * Determines whether the photometric interpretation must be inverted.
+     *
+     * @param pr Presentation state LUT.
+     * @return true if inversion is required; otherwise false.
+     */
+    public boolean isPhotometricInterpretationInverse(PresentationStateLut pr) {
+        Optional<String> prLUTShape = pr == null ? Optional.empty() : pr.getPrLutShapeMode();
+        Photometric p = desc.getPhotometricInterpretation();
+        return prLUTShape.map("INVERSE"::equals).orElseGet(() -> p == Photometric.MONOCHROME1);
+    }
+
+    /**
+     * Converts a pixel value to a real value.
+     *
+     * @param pixelValue Pixel value.
+     * @param wlp        Window and level presentation.
+     * @return Real value.
+     */
+    public Number pixelToRealValue(Number pixelValue, WlPresentation wlp) {
+        if (pixelValue != null) {
+            LookupTableCV lookup = getModalityLookup(wlp, false);
+            if (lookup != null) {
+                int val = pixelValue.intValue();
+                if (val >= lookup.getOffset() && val < lookup.getOffset() + lookup.getNumEntries()) {
+                    return lookup.lookup(0, val);
+                }
+            }
+        }
+        return pixelValue;
+    }
+
+    /**
+     * Sets the stored bit count.
+     *
+     * @param bitsStored Stored bit count.
+     */
+    public void setBitsStored(int bitsStored) {
+        this.bitsStored = bitsStored;
+    }
+
+    /**
      * Returns the VOI output depth, retaining byte indices for an explicit presentation LUT.
      *
      * @param wl the window and level parameters
@@ -660,6 +562,104 @@ public class ImageAdapter {
         boolean presentationLut = wl.getPresentationState() instanceof PresentationLutObject pr
                 && pr.getPrLut().isPresent();
         return presentationLut ? 8 : wl.getOutputBits();
+    }
+
+    /**
+     * Computes the image minimum and maximum values while excluding the supplied padding range.
+     *
+     * @param paddingValueMin Padding value excluded from the minimum value search.
+     * @param paddingValueMax Padding value excluded from the maximum value search.
+     * @return Minimum and maximum value result.
+     * @param image the image to process
+     */
+    private static MinMaxLocResult findMinMaxValues(
+            PlanarImage image,
+            Integer paddingValueMin,
+            Integer paddingValueMax) {
+        MinMaxLocResult val;
+        if (CvType.depth(image.type()) <= CvType.CV_8S) {
+            val = new MinMaxLocResult();
+            val.minVal = 0.0;
+            val.maxVal = 255.0;
+        } else {
+            val = ImageAnalyzer.findMinMaxValues(image.toMat(), paddingValueMin, paddingValueMax);
+            // Handle case where minimum and maximum are equal, e.g., black image
+            // Maximum value+1 to display correct value
+            if (val != null && val.minVal == val.maxVal) {
+                val.maxVal += 1.0;
+            }
+        }
+        return val;
+    }
+
+    /**
+     * Finds the image minimum and maximum values.
+     *
+     * @param image      Planar image.
+     * @param frameIndex Frame index.
+     * @return Minimum and maximum value result.
+     */
+    private MinMaxLocResult findMinMaxValues(PlanarImage image, int frameIndex) {
+        // This function can be called multiple times from inner class Load. min and max will only be calculated once.
+        MinMaxLocResult val = getMinMaxValues(image, desc, frameIndex);
+        // Cannot trust SmallestImagePixelValue and LargestImagePixelValue values! So need to search for minimum and
+        // maximum values
+        int bitsAllocated = desc.getBitsAllocated();
+        if (bitsStored < bitsAllocated) {
+            boolean isSigned = desc.isSigned();
+            int minInValue = isSigned ? -(1 << (bitsStored - 1)) : 0;
+            int maxInValue = isSigned ? (1 << (bitsStored - 1)) - 1 : (1 << bitsStored) - 1;
+            if (val.minVal < minInValue || val.maxVal > maxInValue) {
+                // When image contains values outside the stored bits, bits stored will be replaced by bits allocated,
+                // to have a LUT that can handle all values.
+                // Before finding minimum and maximum values, overlays in pixel data should be masked.
+                setBitsStored(bitsAllocated);
+            }
+        }
+        return val;
+    }
+
+    /**
+     * Gets a rescale value from the presentation state or descriptor.
+     *
+     * @param dcm             DICOM object.
+     * @param extractor       Modality LUT value extractor.
+     * @param descriptorValue Descriptor value.
+     * @param defaultValue    Default value.
+     * @return Rescale value.
+     */
+    private double getRescaleValue(
+            PresentationLutObject dcm,
+            FunctionX<ModalityLutModule, OptionalDouble> extractor,
+            OptionalDouble descriptorValue,
+            double defaultValue) {
+        if (dcm != null) {
+            OptionalDouble prValue = extractor.apply(dcm.getModalityLutModule());
+            if (prValue.isPresent()) {
+                return prValue.getAsDouble();
+            }
+        }
+        return descriptorValue.orElse(defaultValue);
+    }
+
+    /**
+     * Computes the minimum or maximum value.
+     *
+     * @param minVal Whether to compute the minimum value.
+     * @param wl     Window and level presentation.
+     * @return Minimum or maximum value.
+     */
+    private double minMaxValue(boolean minVal, WlPresentation wl) {
+        Number min = pixelToRealValue(minMax.minVal, wl);
+        Number max = pixelToRealValue(minMax.maxVal, wl);
+        if (min == null || max == null) {
+            return 0;
+        }
+        // Calculate minimum and maximum values, because slope may be negative
+        if (minVal) {
+            return Math.min(min.doubleValue(), max.doubleValue());
+        }
+        return Math.max(min.doubleValue(), max.doubleValue());
     }
 
 }

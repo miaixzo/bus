@@ -85,28 +85,6 @@ public enum AxisDirection {
     }
 
     /**
-     * Creates a value from the supplied input.
-     *
-     * @param plane the plane.
-     * @return the operation result.
-     */
-    public static AxisDirection of(String plane) {
-        if (plane == null || plane.isBlank()) {
-            throw new IllegalArgumentException("plane cannot be blank");
-        }
-        return AxisDirection.valueOf(StringKit.toUpperCase(plane.trim()));
-    }
-
-    /**
-     * Gets the label.
-     *
-     * @return the label.
-     */
-    public String getLabel() {
-        return label;
-    }
-
-    /**
      * Gets the axis x.
      *
      * @return the axis x.
@@ -134,12 +112,34 @@ public enum AxisDirection {
     }
 
     /**
+     * Gets the label.
+     *
+     * @return the label.
+     */
+    public String getLabel() {
+        return label;
+    }
+
+    /**
      * Determines whether inverted direction.
      *
      * @return true if the condition is met; otherwise false.
      */
     public boolean isInvertedDirection() {
         return invertedDirection;
+    }
+
+    /**
+     * Creates a value from the supplied input.
+     *
+     * @param plane the plane.
+     * @return the operation result.
+     */
+    public static AxisDirection of(String plane) {
+        if (plane == null || plane.isBlank()) {
+            throw new IllegalArgumentException("plane cannot be blank");
+        }
+        return AxisDirection.valueOf(StringKit.toUpperCase(plane.trim()));
     }
 
 }

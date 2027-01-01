@@ -66,6 +66,152 @@ public class CitizenIdKit {
     }
 
     /**
+     * Gets the age from the ID card number based on the current date. Only supports 15 or 18-digit ID numbers.
+     *
+     * @param idcard The ID card number.
+     * @return The age.
+     */
+    public static int getAge(final String idcard) {
+        return getAge(idcard, DateKit.now());
+    }
+
+    /**
+     * Gets the age from the ID card number as of a specified date. Only supports 15 or 18-digit ID numbers.
+     *
+     * @param idcard        The ID card number.
+     * @param dateToCompare The date to compare against to calculate age.
+     * @return The age.
+     */
+    public static int getAge(final String idcard, final Date dateToCompare) {
+        return DateKit.age(getBirthDate(idcard), dateToCompare);
+    }
+
+    /**
+     * Gets the birthday string (yyyyMMdd) from the ID card number. Only supports 15 or 18-digit ID numbers.
+     *
+     * @param idCard The ID card number.
+     * @return The birthday string (yyyyMMdd).
+     */
+    public static String getBirth(final String idCard) {
+        return getCIN(idCard).getBirth();
+    }
+
+    /**
+     * Gets the birth date as a DateTime object from the ID card number. Only supports 15 or 18-digit ID numbers.
+     *
+     * @param idCard The ID card number.
+     * @return The birth date.
+     */
+    public static DateTime getBirthDate(final String idCard) {
+        return getCIN(idCard).getBirthDate();
+    }
+
+    /**
+     * Gets the birth day from the ID card number. Only supports 15 or 18-digit ID numbers.
+     *
+     * @param idcard The ID card number.
+     * @return The birth day (dd).
+     */
+    public static Short getBirthDay(final String idcard) {
+        return getCIN(idcard).getBirthDay();
+    }
+
+    /**
+     * Gets the birth month from the ID card number. Only supports 15 or 18-digit ID numbers.
+     *
+     * @param idcard The ID card number.
+     * @return The birth month (MM).
+     */
+    public static Short getBirthMonth(final String idcard) {
+        return getCIN(idcard).getBirthMonth();
+    }
+
+    /**
+     * Gets the birth year from the ID card number. Only supports 15 or 18-digit ID numbers.
+     *
+     * @param idcard The ID card number.
+     * @return The birth year (yyyy).
+     */
+    public static Short getBirthYear(final String idcard) {
+        return getCIN(idcard).getBirthYear();
+    }
+
+    /**
+     * Gets the Citizen ID (CIN) information object, which includes province, city code, birthday, gender, etc.
+     *
+     * @param idcard The 15 or 18-digit ID card number.
+     * @return A {@link CIN} object.
+     */
+    public static CIN getCIN(final String idcard) {
+        return CIN.of(idcard);
+    }
+
+    /**
+     * Gets the city-level code from the ID card number. Only supports 15 or 18-digit ID numbers. The code is 4 digits
+     * long.
+     *
+     * @param idcard The ID card number.
+     * @return The city-level code.
+     */
+    public static String getCityCode(final String idcard) {
+        return getCIN(idcard).getCityCode();
+    }
+
+    /**
+     * Gets the district/county-level code from the ID card number. Only supports 15 or 18-digit ID numbers. The code is
+     * 6 digits long.
+     *
+     * @param idcard The ID card number.
+     * @return The district/county-level code.
+     */
+    public static String getDistrictCode(final String idcard) {
+        return getCIN(idcard).getDistrictCode();
+    }
+
+    /**
+     * Gets the gender from the ID card number. Only supports 15 or 18-digit ID numbers.
+     *
+     * @param idcard The ID card number.
+     * @return Gender (1 for male, 0 for female).
+     */
+    public static int getGender(final String idcard) {
+        return getCIN(idcard).getGender();
+    }
+
+    /**
+     * Gets the province name from the ID card number. Only supports 15 or 18-digit ID numbers.
+     *
+     * @param idcard The ID card number.
+     * @return The province name.
+     */
+    public static String getProvince(final String idcard) {
+        return getCIN(idcard).getProvince();
+    }
+
+    /**
+     * Gets the province code from the ID card number. Only supports 15 or 18-digit ID numbers.
+     *
+     * @param idcard The ID card number.
+     * @return The province code.
+     */
+    public static String getProvinceCode(final String idcard) {
+        return getCIN(idcard).getProvinceCode();
+    }
+
+    /**
+     * Hides a portion of the ID card number with asterisks (*).
+     *
+     * @param idcard       The ID card number.
+     * @param startInclude The starting index (inclusive).
+     * @param endExclude   The ending index (exclusive).
+     * @return The hidden ID card number.
+     * @see StringKit#hide(CharSequence, int, int)
+     */
+    public static String hide(final String idcard, final int startInclude, final int endExclude) {
+        return StringKit.hide(idcard, startInclude, endExclude);
+    }
+
+    /**
      * Checks if the given ID card number is valid, ignoring the case of 'X'. Returns {@code false} if the ID card
      * number contains any whitespace.
      *
@@ -93,6 +239,21 @@ public class CitizenIdKit {
 
             default:
                 return false;
+        }
+    }
+
+    /**
+     * Checks if the 10-digit ID card number is valid. This is generally used for ID cards from Taiwan, Macau, and Hong
+     * Kong.
+     *
+     * @param idcard The 10-digit ID card number.
+     * @return {@code true} if the ID card number is valid.
+     */
+    public static boolean isValidCard10(final String idcard) {
+        try {
+            return CIN10.of(idcard).isVerified();
+        } catch (final IllegalArgumentException e) {
+            return false;
         }
     }
 
@@ -136,167 +297,6 @@ public class CitizenIdKit {
      */
     public static boolean isValidCard18(final String idcard, final boolean ignoreCase) {
         return CIN.verify(idcard, ignoreCase);
-    }
-
-    /**
-     * Checks if the 10-digit ID card number is valid. This is generally used for ID cards from Taiwan, Macau, and Hong
-     * Kong.
-     *
-     * @param idcard The 10-digit ID card number.
-     * @return {@code true} if the ID card number is valid.
-     */
-    public static boolean isValidCard10(final String idcard) {
-        try {
-            return CIN10.of(idcard).isVerified();
-        } catch (final IllegalArgumentException e) {
-            return false;
-        }
-    }
-
-    /**
-     * Gets the birthday string (yyyyMMdd) from the ID card number. Only supports 15 or 18-digit ID numbers.
-     *
-     * @param idCard The ID card number.
-     * @return The birthday string (yyyyMMdd).
-     */
-    public static String getBirth(final String idCard) {
-        return getCIN(idCard).getBirth();
-    }
-
-    /**
-     * Gets the birth date as a DateTime object from the ID card number. Only supports 15 or 18-digit ID numbers.
-     *
-     * @param idCard The ID card number.
-     * @return The birth date.
-     */
-    public static DateTime getBirthDate(final String idCard) {
-        return getCIN(idCard).getBirthDate();
-    }
-
-    /**
-     * Gets the age from the ID card number based on the current date. Only supports 15 or 18-digit ID numbers.
-     *
-     * @param idcard The ID card number.
-     * @return The age.
-     */
-    public static int getAge(final String idcard) {
-        return getAge(idcard, DateKit.now());
-    }
-
-    /**
-     * Gets the age from the ID card number as of a specified date. Only supports 15 or 18-digit ID numbers.
-     *
-     * @param idcard        The ID card number.
-     * @param dateToCompare The date to compare against to calculate age.
-     * @return The age.
-     */
-    public static int getAge(final String idcard, final Date dateToCompare) {
-        return DateKit.age(getBirthDate(idcard), dateToCompare);
-    }
-
-    /**
-     * Gets the birth year from the ID card number. Only supports 15 or 18-digit ID numbers.
-     *
-     * @param idcard The ID card number.
-     * @return The birth year (yyyy).
-     */
-    public static Short getBirthYear(final String idcard) {
-        return getCIN(idcard).getBirthYear();
-    }
-
-    /**
-     * Gets the birth month from the ID card number. Only supports 15 or 18-digit ID numbers.
-     *
-     * @param idcard The ID card number.
-     * @return The birth month (MM).
-     */
-    public static Short getBirthMonth(final String idcard) {
-        return getCIN(idcard).getBirthMonth();
-    }
-
-    /**
-     * Gets the birth day from the ID card number. Only supports 15 or 18-digit ID numbers.
-     *
-     * @param idcard The ID card number.
-     * @return The birth day (dd).
-     */
-    public static Short getBirthDay(final String idcard) {
-        return getCIN(idcard).getBirthDay();
-    }
-
-    /**
-     * Gets the gender from the ID card number. Only supports 15 or 18-digit ID numbers.
-     *
-     * @param idcard The ID card number.
-     * @return Gender (1 for male, 0 for female).
-     */
-    public static int getGender(final String idcard) {
-        return getCIN(idcard).getGender();
-    }
-
-    /**
-     * Gets the province code from the ID card number. Only supports 15 or 18-digit ID numbers.
-     *
-     * @param idcard The ID card number.
-     * @return The province code.
-     */
-    public static String getProvinceCode(final String idcard) {
-        return getCIN(idcard).getProvinceCode();
-    }
-
-    /**
-     * Gets the province name from the ID card number. Only supports 15 or 18-digit ID numbers.
-     *
-     * @param idcard The ID card number.
-     * @return The province name.
-     */
-    public static String getProvince(final String idcard) {
-        return getCIN(idcard).getProvince();
-    }
-
-    /**
-     * Gets the city-level code from the ID card number. Only supports 15 or 18-digit ID numbers. The code is 4 digits
-     * long.
-     *
-     * @param idcard The ID card number.
-     * @return The city-level code.
-     */
-    public static String getCityCode(final String idcard) {
-        return getCIN(idcard).getCityCode();
-    }
-
-    /**
-     * Gets the district/county-level code from the ID card number. Only supports 15 or 18-digit ID numbers. The code is
-     * 6 digits long.
-     *
-     * @param idcard The ID card number.
-     * @return The district/county-level code.
-     */
-    public static String getDistrictCode(final String idcard) {
-        return getCIN(idcard).getDistrictCode();
-    }
-
-    /**
-     * Hides a portion of the ID card number with asterisks (*).
-     *
-     * @param idcard       The ID card number.
-     * @param startInclude The starting index (inclusive).
-     * @param endExclude   The ending index (exclusive).
-     * @return The hidden ID card number.
-     * @see StringKit#hide(CharSequence, int, int)
-     */
-    public static String hide(final String idcard, final int startInclude, final int endExclude) {
-        return StringKit.hide(idcard, startInclude, endExclude);
-    }
-
-    /**
-     * Gets the Citizen ID (CIN) information object, which includes province, city code, birthday, gender, etc.
-     *
-     * @param idcard The 15 or 18-digit ID card number.
-     * @return A {@link CIN} object.
-     */
-    public static CIN getCIN(final String idcard) {
-        return CIN.of(idcard);
     }
 
     /**

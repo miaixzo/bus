@@ -47,6 +47,13 @@ public class Registry {
     }
 
     /**
+     * Removes all Sentinel flow rules registered by the limiter runtime.
+     */
+    public static void clear() {
+        FlowRuleManager.loadRules(List.of());
+    }
+
+    /**
      * Registers a downgrade rule based on the provided {@link Downgrade} annotation. If a flow rule for the given
      * resource key does not already exist, a new {@link FlowRule} is created with the specified grade and count, and
      * then loaded into Sentinel's {@link FlowRuleManager}.
@@ -160,13 +167,6 @@ public class Registry {
                     rule.getLimitApp(),
                     1);
         }
-    }
-
-    /**
-     * Removes all Sentinel flow rules registered by the limiter runtime.
-     */
-    public static void clear() {
-        FlowRuleManager.loadRules(List.of());
     }
 
 }

@@ -41,16 +41,6 @@ public class CodingConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Coding platform key.
-     *
-     * @return stable Coding platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return CodingManifest.ID;
-    }
-
-    /**
      * Binds the Coding manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -65,6 +55,16 @@ public class CodingConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(CodingManifest.class, CodingSourceAdapter::new, CodingManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Coding platform key.
+     *
+     * @return stable Coding platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return CodingManifest.ID;
     }
 
 }

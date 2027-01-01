@@ -77,6 +77,17 @@ public class SearchBlob implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the basename.
      *
      * @return the result
@@ -84,16 +95,6 @@ public class SearchBlob implements Serializable {
 
     public String getBasename() {
         return basename;
-    }
-
-    /**
-     * Sets the basename.
-     *
-     * @param basename the basename value
-     */
-
-    public void setBasename(String basename) {
-        this.basename = basename;
     }
 
     /**
@@ -107,16 +108,6 @@ public class SearchBlob implements Serializable {
     }
 
     /**
-     * Sets the data.
-     *
-     * @param data the data value
-     */
-
-    public void setData(String data) {
-        this.data = data;
-    }
-
-    /**
      * Returns the filename.
      *
      * @return the result
@@ -124,16 +115,6 @@ public class SearchBlob implements Serializable {
 
     public String getFilename() {
         return filename;
-    }
-
-    /**
-     * Sets the filename.
-     *
-     * @param filename the filename value
-     */
-
-    public void setFilename(String filename) {
-        this.filename = filename;
     }
 
     /**
@@ -147,13 +128,13 @@ public class SearchBlob implements Serializable {
     }
 
     /**
-     * Sets the id.
+     * Returns the project id.
      *
-     * @param id the id value
+     * @return the result
      */
 
-    public void setId(String id) {
-        this.id = id;
+    public Long getProjectId() {
+        return projectId;
     }
 
     /**
@@ -167,16 +148,6 @@ public class SearchBlob implements Serializable {
     }
 
     /**
-     * Sets the ref.
-     *
-     * @param ref the ref value
-     */
-
-    public void setRef(String ref) {
-        this.ref = ref;
-    }
-
-    /**
      * Returns the startline.
      *
      * @return the result
@@ -187,23 +158,43 @@ public class SearchBlob implements Serializable {
     }
 
     /**
-     * Sets the startline.
+     * Sets the basename.
      *
-     * @param startline the startline value
+     * @param basename the basename value
      */
 
-    public void setStartline(Integer startline) {
-        this.startline = startline;
+    public void setBasename(String basename) {
+        this.basename = basename;
     }
 
     /**
-     * Returns the project id.
+     * Sets the data.
      *
-     * @return the result
+     * @param data the data value
      */
 
-    public Long getProjectId() {
-        return projectId;
+    public void setData(String data) {
+        this.data = data;
+    }
+
+    /**
+     * Sets the filename.
+     *
+     * @param filename the filename value
+     */
+
+    public void setFilename(String filename) {
+        this.filename = filename;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(String id) {
+        this.id = id;
     }
 
     /**
@@ -217,14 +208,23 @@ public class SearchBlob implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the ref.
      *
-     * @return the result
+     * @param ref the ref value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setRef(String ref) {
+        this.ref = ref;
+    }
+
+    /**
+     * Sets the startline.
+     *
+     * @param startline the startline value
+     */
+
+    public void setStartline(Integer startline) {
+        this.startline = startline;
     }
 
 }

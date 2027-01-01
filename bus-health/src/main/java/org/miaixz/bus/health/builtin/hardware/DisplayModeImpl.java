@@ -99,24 +99,23 @@ public final class DisplayModeImpl implements DisplayMode {
     }
 
     /**
-     * Normalizes a rotation to the nearest quarter turn in the range 0 through 270 degrees.
+     * Compares this mode with another {@code DisplayModeImpl} using all stored mode fields.
      *
-     * @param degrees the clockwise rotation in degrees
-     * @return 0, 90, 180, or 270
-     */
-    static int normalizeRotation(int degrees) {
-        int quarterTurns = Math.round(degrees / (float) Normal._90) % Normal._4;
-        return (quarterTurns < Normal._0 ? quarterTurns + Normal._4 : quarterTurns) * Normal._90;
-    }
-
-    /**
-     * Returns the stored logical width in desktop coordinates.
-     *
-     * @return the logical width in the current display orientation
+     * @param object the object to compare with this mode
+     * @return {@code true} when both objects have equal dimensions, refresh rate, rotation, and desktop position
      */
     @Override
-    public int getWidth() {
-        return this.width;
+    public boolean equals(Object object) {
+        if (this == object) {
+            return true;
+        }
+        if (!(object instanceof DisplayModeImpl)) {
+            return false;
+        }
+        DisplayModeImpl other = (DisplayModeImpl) object;
+        return this.width == other.width && this.height == other.height && this.pixelWidth == other.pixelWidth
+                && this.pixelHeight == other.pixelHeight && Double.compare(this.refreshRate, other.refreshRate) == 0
+                && this.rotation == other.rotation && this.x == other.x && this.y == other.y;
     }
 
     /**
@@ -130,16 +129,6 @@ public final class DisplayModeImpl implements DisplayMode {
     }
 
     /**
-     * Returns the stored native pixel width driven to the display.
-     *
-     * @return the native pixel width in the current display orientation
-     */
-    @Override
-    public int getPixelWidth() {
-        return this.pixelWidth;
-    }
-
-    /**
      * Returns the stored native pixel height driven to the display.
      *
      * @return the native pixel height in the current display orientation
@@ -147,6 +136,16 @@ public final class DisplayModeImpl implements DisplayMode {
     @Override
     public int getPixelHeight() {
         return this.pixelHeight;
+    }
+
+    /**
+     * Returns the stored native pixel width driven to the display.
+     *
+     * @return the native pixel width in the current display orientation
+     */
+    @Override
+    public int getPixelWidth() {
+        return this.pixelWidth;
     }
 
     /**
@@ -170,6 +169,16 @@ public final class DisplayModeImpl implements DisplayMode {
     }
 
     /**
+     * Returns the stored logical width in desktop coordinates.
+     *
+     * @return the logical width in the current display orientation
+     */
+    @Override
+    public int getWidth() {
+        return this.width;
+    }
+
+    /**
      * Returns the horizontal desktop position of the display's top-left corner.
      *
      * @return the x coordinate in logical desktop units
@@ -187,26 +196,6 @@ public final class DisplayModeImpl implements DisplayMode {
     @Override
     public int getY() {
         return this.y;
-    }
-
-    /**
-     * Compares this mode with another {@code DisplayModeImpl} using all stored mode fields.
-     *
-     * @param object the object to compare with this mode
-     * @return {@code true} when both objects have equal dimensions, refresh rate, rotation, and desktop position
-     */
-    @Override
-    public boolean equals(Object object) {
-        if (this == object) {
-            return true;
-        }
-        if (!(object instanceof DisplayModeImpl)) {
-            return false;
-        }
-        DisplayModeImpl other = (DisplayModeImpl) object;
-        return this.width == other.width && this.height == other.height && this.pixelWidth == other.pixelWidth
-                && this.pixelHeight == other.pixelHeight && Double.compare(this.refreshRate, other.refreshRate) == 0
-                && this.rotation == other.rotation && this.x == other.x && this.y == other.y;
     }
 
     /**
@@ -248,6 +237,17 @@ public final class DisplayModeImpl implements DisplayMode {
         }
         builder.append(" at (").append(this.x).append(Symbol.C_COMMA).append(this.y).append(Symbol.C_PARENTHESE_RIGHT);
         return builder.toString();
+    }
+
+    /**
+     * Normalizes a rotation to the nearest quarter turn in the range 0 through 270 degrees.
+     *
+     * @param degrees the clockwise rotation in degrees
+     * @return 0, 90, 180, or 270
+     */
+    static int normalizeRotation(int degrees) {
+        int quarterTurns = Math.round(degrees / (float) Normal._90) % Normal._4;
+        return (quarterTurns < Normal._0 ? quarterTurns + Normal._4 : quarterTurns) * Normal._90;
     }
 
 }

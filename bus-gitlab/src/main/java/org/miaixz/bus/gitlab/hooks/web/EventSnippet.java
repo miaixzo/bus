@@ -94,43 +94,13 @@ public class EventSnippet {
     }
 
     /**
-     * Returns the id.
+     * Returns the author id.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return this.id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return this.title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
+    public Long getAuthorId() {
+        return this.authorId;
     }
 
     /**
@@ -144,56 +114,6 @@ public class EventSnippet {
     }
 
     /**
-     * Sets the content.
-     *
-     * @param content the content value
-     */
-
-    public void setContent(String content) {
-        this.content = content;
-    }
-
-    /**
-     * Returns the author id.
-     *
-     * @return the result
-     */
-
-    public Long getAuthorId() {
-        return this.authorId;
-    }
-
-    /**
-     * Sets the author id.
-     *
-     * @param authorId the author id value
-     */
-
-    public void setAuthorId(Long authorId) {
-        this.authorId = authorId;
-    }
-
-    /**
-     * Returns the project id.
-     *
-     * @return the result
-     */
-
-    public Long getProjectId() {
-        return this.projectId;
-    }
-
-    /**
-     * Sets the project id.
-     *
-     * @param projectId the project id value
-     */
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
-    }
-
-    /**
      * Returns the created at.
      *
      * @return the result
@@ -201,56 +121,6 @@ public class EventSnippet {
 
     public Date getCreatedAt() {
         return this.createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return this.updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
-     * Returns the file name.
-     *
-     * @return the result
-     */
-
-    public String getFileName() {
-        return fileName;
-    }
-
-    /**
-     * Sets the file name.
-     *
-     * @param fileName the file name value
-     */
-
-    public void setFileName(String fileName) {
-        this.fileName = fileName;
     }
 
     /**
@@ -264,13 +134,43 @@ public class EventSnippet {
     }
 
     /**
-     * Sets the expires at.
+     * Returns the file name.
      *
-     * @param expiresAt the expires at value
+     * @return the result
      */
 
-    public void setExpiresAt(Date expiresAt) {
-        this.expiresAt = expiresAt;
+    public String getFileName() {
+        return fileName;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return this.id;
+    }
+
+    /**
+     * Returns the project id.
+     *
+     * @return the result
+     */
+
+    public Long getProjectId() {
+        return this.projectId;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return this.title;
     }
 
     /**
@@ -284,13 +184,13 @@ public class EventSnippet {
     }
 
     /**
-     * Sets the type.
+     * Returns the updated at.
      *
-     * @param type the type value
+     * @return the result
      */
 
-    public void setType(String type) {
-        this.type = type;
+    public Date getUpdatedAt() {
+        return this.updatedAt;
     }
 
     /**
@@ -301,6 +201,106 @@ public class EventSnippet {
 
     public AccessLevel getVisibilityLevel() {
         return visibilityLevel;
+    }
+
+    /**
+     * Sets the author id.
+     *
+     * @param authorId the author id value
+     */
+
+    public void setAuthorId(Long authorId) {
+        this.authorId = authorId;
+    }
+
+    /**
+     * Sets the content.
+     *
+     * @param content the content value
+     */
+
+    public void setContent(String content) {
+        this.content = content;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the expires at.
+     *
+     * @param expiresAt the expires at value
+     */
+
+    public void setExpiresAt(Date expiresAt) {
+        this.expiresAt = expiresAt;
+    }
+
+    /**
+     * Sets the file name.
+     *
+     * @param fileName the file name value
+     */
+
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the project id.
+     *
+     * @param projectId the project id value
+     */
+
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    /**
+     * Sets the type.
+     *
+     * @param type the type value
+     */
+
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
     }
 
     /**

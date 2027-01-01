@@ -48,14 +48,13 @@ public class Win32Processor {
     }
 
     /**
-     * Returns processor voltage.
+     * Returns address width.
      *
-     * @return Current voltage of the processor. If the eighth bit is set, bits 0-6 contain the voltage multiplied by
-     *         10. If the eighth bit is not set, then the bit setting in VoltageCaps represents the voltage value.
+     * @return On a 32-bit operating system, the value is 32 and on a 64-bit operating system it is 64.
      */
-    public static WmiResult<VoltProperty> queryVoltage() {
-        WmiQuery<VoltProperty> voltQuery = new WmiQuery<>(WIN32_PROCESSOR, VoltProperty.class);
-        return Objects.requireNonNull(WmiQueryHandler.createInstance()).queryWMI(voltQuery);
+    public static WmiResult<BitnessProperty> queryBitness() {
+        WmiQuery<BitnessProperty> bitnessQuery = new WmiQuery<>(WIN32_PROCESSOR, BitnessProperty.class);
+        return Objects.requireNonNull(WmiQueryHandler.createInstance()).queryWMI(bitnessQuery);
     }
 
     /**
@@ -75,19 +74,18 @@ public class Win32Processor {
     }
 
     /**
-     * Returns address width.
+     * Returns processor voltage.
      *
-     * @return On a 32-bit operating system, the value is 32 and on a 64-bit operating system it is 64.
+     * @return Current voltage of the processor. If the eighth bit is set, bits 0-6 contain the voltage multiplied by
+     *         10. If the eighth bit is not set, then the bit setting in VoltageCaps represents the voltage value.
      */
-    public static WmiResult<BitnessProperty> queryBitness() {
-        WmiQuery<BitnessProperty> bitnessQuery = new WmiQuery<>(WIN32_PROCESSOR, BitnessProperty.class);
-        return Objects.requireNonNull(WmiQueryHandler.createInstance()).queryWMI(bitnessQuery);
+    public static WmiResult<VoltProperty> queryVoltage() {
+        WmiQuery<VoltProperty> voltQuery = new WmiQuery<>(WIN32_PROCESSOR, VoltProperty.class);
+        return Objects.requireNonNull(WmiQueryHandler.createInstance()).queryWMI(voltQuery);
     }
 
     /**
      * Processor voltage properties.
-     *
-     * @author Kimi Liu
      */
     public enum VoltProperty {
         /**
@@ -103,8 +101,6 @@ public class Win32Processor {
 
     /**
      * Processor ID property
-     *
-     * @author Kimi Liu
      */
     public enum ProcessorIdProperty {
         /**
@@ -116,8 +112,6 @@ public class Win32Processor {
 
     /**
      * Processor bitness property
-     *
-     * @author Kimi Liu
      */
     public enum BitnessProperty {
         /**

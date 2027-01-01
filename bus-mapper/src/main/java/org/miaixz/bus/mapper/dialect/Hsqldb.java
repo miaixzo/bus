@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.mapper.dialect;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.EnumSet;
 
 import org.miaixz.bus.mapper.Charter.Behavior;
@@ -26,6 +28,7 @@ import org.miaixz.bus.mapper.Charter.Modify;
 import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
 import org.miaixz.bus.mapper.parsing.ColumnMeta;
+import org.miaixz.bus.mapper.parsing.IndexMeta;
 import org.miaixz.bus.mapper.parsing.TableMeta;
 
 /**
@@ -41,10 +44,31 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
 public class Hsqldb extends AbstractDialect {
 
     /**
+     * Looks up physical index ownership in the HSQLDB catalogue.
+     */
+    private static final String INDEX_OWNER = """
+            SELECT TABLE_SCHEM, TABLE_NAME
+              FROM INFORMATION_SCHEMA.SYSTEM_INDEXINFO
+             WHERE TABLE_SCHEM = ? AND INDEX_NAME = ? AND TYPE <> 0
+            """;
+
+    /**
      * Creates the HSQLDB dialect.
      */
     public Hsqldb() {
         super("HSQLDB", "jdbc:hsqldb:");
+    }
+
+    /**
+     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
+     *
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
+     */
+    @Override
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return buildPaginatedSql(originalSql, pageable);
     }
 
     /**
@@ -58,23 +82,26 @@ public class Hsqldb extends AbstractDialect {
     }
 
     /**
-     * Returns the database behavior set advertised by this dialect.
+     * Recognizes HSQLDB's duplicate schema-object error for index creation.
      *
-     * @return the supported behavior set
+     * @param failure index DDL failure
+     * @return whether the name may have been concurrently occupied
      */
     @Override
-    public EnumSet<Behavior> types() {
-        return schemaTypes(getUpsertType());
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return "42504".equals(failure.getSQLState()) && failure.getErrorCode() == -5504
+                || super.isDuplicateIndexName(failure);
     }
 
     /**
-     * Reports the native column default removal supported by this dialect.
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
      *
-     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
      */
     @Override
-    protected boolean supportsStandardColumnDefault() {
-        return true;
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return commonType(column, "INTEGER", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE", "BLOB", "CLOB", "DECIMAL");
     }
 
     /**
@@ -91,14 +118,26 @@ public class Hsqldb extends AbstractDialect {
     }
 
     /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     * Returns the database behavior set advertised by this dialect.
      *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
+     * @return the supported behavior set
      */
     @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return commonType(column, "INTEGER", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE", "BLOB", "CLOB", "DECIMAL");
+    public EnumSet<Behavior> types() {
+        return schemaTypes(getUpsertType());
+    }
+
+    /**
+     * Checks HSQLDB's schema-wide index namespace before DDL.
+     *
+     * @param connection active HSQLDB connection
+     * @param table      index target
+     * @param index      expected index
+     * @throws SQLException when another table owns the name
+     */
+    @Override
+    public void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        validateIndexOwner(connection, table, index, INDEX_OWNER, true);
     }
 
     /**
@@ -114,15 +153,13 @@ public class Hsqldb extends AbstractDialect {
     }
 
     /**
-     * Builds paginated SQL using standard {@code LIMIT/OFFSET} syntax.
+     * Reports the native column default removal supported by this dialect.
      *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
+     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
      */
     @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return buildPaginatedSql(originalSql, pageable);
+    protected boolean supportsStandardColumnDefault() {
+        return true;
     }
 
 }

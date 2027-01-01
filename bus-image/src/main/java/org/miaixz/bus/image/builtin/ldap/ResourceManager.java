@@ -29,7 +29,7 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.ResourceKit;
 
 /**
- * Represents the ResourceManager type.
+ * Loads initial JNDI environment properties and caches class-loader-specific resource properties.
  *
  * @author Kimi Liu
  */
@@ -44,15 +44,6 @@ final class ResourceManager {
      * The properties cache value.
      */
     private static final WeakHashMap<ClassLoader, Properties> propertiesCache = new WeakHashMap<>(11);
-
-    /**
-     * Gets the context class loader.
-     *
-     * @return the context class loader.
-     */
-    private static ClassLoader getContextClassLoader() {
-        return Thread.currentThread().getContextClassLoader();
-    }
 
     /**
      * Gets the initial environment.
@@ -80,6 +71,15 @@ final class ResourceManager {
             propertiesCache.put(cl, props);
             return props;
         }
+    }
+
+    /**
+     * Gets the context class loader.
+     *
+     * @return the context class loader.
+     */
+    private static ClassLoader getContextClassLoader() {
+        return Thread.currentThread().getContextClassLoader();
     }
 
 }

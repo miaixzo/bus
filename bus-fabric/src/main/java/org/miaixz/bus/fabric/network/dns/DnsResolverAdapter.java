@@ -49,13 +49,17 @@ public class DnsResolverAdapter implements Resolver {
     }
 
     /**
-     * Wraps a lookup function as a Resolver.
+     * Resolves a normalized host through the wrapped lookup function.
      *
-     * @param lookup lookup function
-     * @return resolver
+     * @param host host name
+     * @return immutable resolved address list
      */
-    public static Resolver resolver(final FunctionX<String, List<InetAddress>> lookup) {
-        return new DnsResolverAdapter(lookup);
+    @Override
+    public List<InetAddress> resolve(final String host) {
+        final String normalized = NetKit.normalizeHost(host, "DNS host");
+        final List<InetAddress> addresses = Assert
+                .notNull(lookup.apply(normalized), () -> new ValidateException("DNS lookup must not return null"));
+        return List.copyOf(addresses);
     }
 
     /**
@@ -69,17 +73,13 @@ public class DnsResolverAdapter implements Resolver {
     }
 
     /**
-     * Resolves a normalized host through the wrapped lookup function.
+     * Wraps a lookup function as a Resolver.
      *
-     * @param host host name
-     * @return immutable resolved address list
+     * @param lookup lookup function
+     * @return resolver
      */
-    @Override
-    public List<InetAddress> resolve(final String host) {
-        final String normalized = NetKit.normalizeHost(host, "DNS host");
-        final List<InetAddress> addresses = Assert
-                .notNull(lookup.apply(normalized), () -> new ValidateException("DNS lookup must not return null"));
-        return List.copyOf(addresses);
+    public static Resolver resolver(final FunctionX<String, List<InetAddress>> lookup) {
+        return new DnsResolverAdapter(lookup);
     }
 
 }

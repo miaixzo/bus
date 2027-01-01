@@ -21,13 +21,13 @@ package org.miaixz.bus.auth.source.protocol.scim.codec;
 
 import java.net.URI;
 import java.util.*;
-import java.util.function.Function;
 
 import org.miaixz.bus.auth.FabricX.Body;
 import org.miaixz.bus.auth.FabricX.Headers;
 import org.miaixz.bus.auth.FabricX.Request;
 import org.miaixz.bus.auth.FabricX.Response;
 import org.miaixz.bus.auth.source.protocol.scim.*;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Optional;
@@ -69,7 +69,7 @@ public class ScimBulkCodec {
     /**
      * Resolves a registered resource type from its standard collection endpoint.
      */
-    private final Function<String, ResourceType> resourceTypeResolver;
+    private final FunctionX<String, ResourceType> resourceTypeResolver;
 
     /**
      * Maximum accepted or emitted encoded body bytes.
@@ -89,7 +89,7 @@ public class ScimBulkCodec {
      * @param maximumDepth         positive maximum JSON container depth
      * @throws ValidateException if a limit is not positive
      */
-    public ScimBulkCodec(final Function<String, ResourceType> resourceTypeResolver, final long maximumBytes,
+    public ScimBulkCodec(final FunctionX<String, ResourceType> resourceTypeResolver, final long maximumBytes,
             final int maximumDepth) {
         this.resourceTypeResolver = Assert
                 .notNull(resourceTypeResolver, "SCIM Bulk resource-type resolver must not be null");
@@ -98,224 +98,6 @@ public class ScimBulkCodec {
         }
         this.maximumBytes = maximumBytes;
         this.maximumDepth = maximumDepth;
-    }
-
-    /**
-     * Decodes typed User, Group, or PatchOp operation data for the selected method and path.
-     *
-     * @param method  standard Bulk operation method
-     * @param target  parsed SCIM resource target
-     * @param version optional conditional entity-tag
-     * @param object  parsed data object
-     * @return typed sensitive-data owner
-     */
-    private static BulkRequest.Data data(
-            final Http.Method method,
-            final ResourceTarget target,
-            final String version,
-            final JsonValue.ObjectValue object) {
-        if (method == Http.Method.DELETE) {
-            throw new ValidateException("SCIM Bulk DELETE prohibits data");
-        }
-        final Resource.Reference reference = method == Http.Method.POST ? null : reference(target, version);
-        if (method == Http.Method.PATCH) {
-            return new BulkRequest.PatchData(ScimPatchCodec.decode(object));
-        }
-        final Class<? extends Resource> resourceClass = resourceClass(target);
-        final Resource resource = ScimResourceCodec.decodeResource(object, resourceClass);
-        if (method == Http.Method.PUT) {
-            final Resource.Common common = resource instanceof User user ? user.common() : ((Group) resource).common();
-            if (common.id().isEmpty() || !common.id().getOrThrow().equals(reference.id())) {
-                if (resource instanceof User user) {
-                    user.close();
-                }
-                throw new ValidateException("SCIM Bulk PUT data id must match the operation path id");
-            }
-        }
-        return new BulkRequest.ResourceData(resource);
-    }
-
-    /**
-     * Requires the standard HTTP POST Bulk endpoint without query or fragment components.
-     *
-     * @param request candidate Bulk HTTP request
-     */
-    private static void requireBulkEndpoint(final Request request) {
-        if (request.method() != Http.Method.POST) {
-            throw new ValidateException("SCIM BulkRequest requires HTTP POST");
-        }
-        final String path = request.url().toUri().getRawPath();
-        if (path == null || !(Scim.Paths.BULK.equals(path) || path.endsWith(Scim.Paths.BULK))
-                || !request.url().query().isEmpty() || request.url().fragment() != null) {
-            throw new ValidateException("SCIM BulkRequest must target the Bulk endpoint without query or fragment");
-        }
-    }
-
-    /**
-     * Returns the writable resource class selected by a standard Bulk operation path.
-     *
-     * @param target parsed standard resource target
-     * @return User or Group model class
-     */
-    private static Class<? extends Resource> resourceClass(final ResourceTarget target) {
-        if (Scim.USER_SCHEMA.equals(target.resourceType().schema())) {
-            return User.class;
-        }
-        if (Scim.GROUP_SCHEMA.equals(target.resourceType().schema())) {
-            return Group.class;
-        }
-        throw new ValidateException("SCIM Bulk operation path must select Users or Groups");
-    }
-
-    /**
-     * Creates the typed resource reference required by the PatchOp model.
-     *
-     * @param target  typed resource target
-     * @param version optional operation entity-tag
-     * @return typed resource reference
-     */
-    private static Resource.Reference reference(final ResourceTarget target, final String version) {
-        return new Resource.Reference(target.resourceType().name(), target.resourceId().getOrThrow(),
-                Optional.ofNullable(version));
-    }
-
-    /**
-     * Converts an exact uppercase RFC 7644 operation method to the shared HTTP method constant.
-     *
-     * @param value decoded method token
-     * @return POST, PUT, PATCH, or DELETE
-     */
-    private static Http.Method method(final String value) {
-        final Http.Method method;
-        try {
-            method = Http.Method.of(value);
-        } catch (IllegalArgumentException cause) {
-            throw new ValidateException("SCIM Bulk method must be POST, PUT, PATCH, or DELETE", cause);
-        }
-        if (!method.value().equals(value)
-                || !Set.of(Http.Method.POST, Http.Method.PUT, Http.Method.PATCH, Http.Method.DELETE).contains(method)) {
-            throw new ValidateException("SCIM Bulk method must be POST, PUT, PATCH, or DELETE");
-        }
-        return method;
-    }
-
-    /**
-     * Reads an optional exact positive JSON integer.
-     *
-     * @param values parsed object members
-     * @param name   exact member name
-     * @return positive integer or {@code null}
-     */
-    private static Integer optionalPositiveInteger(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.NumberValue number) || number.value().stripTrailingZeros().scale() > 0
-                || number.value().signum() <= 0) {
-            throw new ValidateException("SCIM BulkRequest failOnErrors must be a positive integer");
-        }
-        try {
-            return number.value().intValueExact();
-        } catch (ArithmeticException exception) {
-            throw new ValidateException("SCIM BulkRequest failOnErrors exceeds the supported range", exception);
-        }
-    }
-
-    /**
-     * Adds a present optional text value to an ordered JSON object.
-     *
-     * @param values target JSON members
-     * @param name   exact wire member name
-     * @param value  optional text value
-     */
-    private static void put(final Map<String, JsonValue> values, final String name, final Optional<String> value) {
-        if (!value.isEmpty()) {
-            values.put(name, new JsonValue.StringValue(value.getOrThrow()));
-        }
-    }
-
-    /**
-     * Erases all sensitive operation payloads accumulated before a decode failure.
-     *
-     * @param operations partially decoded operations
-     */
-    private static void close(final List<BulkRequest.Operation> operations) {
-        for (BulkRequest.Operation operation : operations) {
-            final BulkRequest.Data data = operation.data().getOrNull();
-            if (data != null) {
-                data.close();
-            }
-        }
-    }
-
-    /**
-     * Decodes one method-specific BulkRequest operation and closes its payload if validation fails.
-     *
-     * @param object parsed operation object
-     * @return typed operation
-     */
-    private BulkRequest.Operation decodeOperation(final JsonValue.ObjectValue object) {
-        OPERATION_VERIFIER.validate(object);
-        final Http.Method method = method(ScimResourceCodec.requiredString(object.values(), Scim.Attributes.METHOD));
-        final String bulkId = ScimResourceCodec.optionalString(object.values(), Scim.Attributes.BULK_ID);
-        final String path = ScimResourceCodec.requiredString(object.values(), Scim.Attributes.PATH);
-        final ResourceTarget target = target(path);
-        final String version = ScimResourceCodec.optionalString(object.values(), Scim.Attributes.VERSION);
-        final JsonValue encodedData = object.values().get(Scim.Attributes.DATA);
-        final BulkRequest.Data data;
-        if (encodedData == null) {
-            data = null;
-        } else if (!(encodedData instanceof JsonValue.ObjectValue dataObject)) {
-            throw new ValidateException("SCIM BulkRequest operation data must be an object");
-        } else {
-            data = data(method, target, version, dataObject);
-        }
-        try {
-            return new BulkRequest.Operation(method, Optional.ofNullable(bulkId), target, Optional.ofNullable(version),
-                    Optional.ofNullable(data));
-        } catch (RuntimeException exception) {
-            if (data != null) {
-                data.close();
-            }
-            throw exception;
-        }
-    }
-
-    /**
-     * Resolves an exact mutation target from a two-segment relative Bulk path.
-     *
-     * @param path relative resource path
-     * @return typed target reference
-     */
-    private ResourceTarget target(final String path) {
-        final URI uri;
-        try {
-            uri = URI.create(path);
-        } catch (IllegalArgumentException exception) {
-            throw new ValidateException("SCIM Bulk operation path is invalid", exception);
-        }
-        final String rawPath = uri.getRawPath();
-        if (rawPath == null || !rawPath.startsWith(Symbol.SLASH) || uri.isAbsolute() || uri.getAuthority() != null
-                || uri.getQuery() != null || uri.getFragment() != null) {
-            throw new ValidateException("SCIM Bulk operation path must be a relative absolute-path");
-        }
-        final int separator = rawPath.indexOf(Symbol.C_SLASH, 1);
-        final String endpoint = separator < 0 ? rawPath : rawPath.substring(0, separator);
-        final ResourceType resourceType = Assert.notNull(
-                resourceTypeResolver.apply(endpoint),
-                "SCIM Bulk operation endpoint must resolve to a registered ResourceType");
-        if (!endpoint.equals(resourceType.endpoint())) {
-            throw new ValidateException("SCIM Bulk ResourceType endpoint does not match the operation path");
-        }
-        if (separator < 0) {
-            return new ResourceTarget(resourceType, Optional.empty());
-        }
-        if (separator == rawPath.length() - 1 || rawPath.indexOf(Symbol.C_SLASH, separator + 1) >= 0) {
-            throw new ValidateException("SCIM Bulk operation path may identify at most one resource");
-        }
-        final String id = UrlDecoder.decodeStrictForPath(rawPath.substring(separator + 1), Charset.UTF_8);
-        return new ResourceTarget(resourceType, Optional.of(id));
     }
 
     /**
@@ -394,12 +176,229 @@ public class ScimBulkCodec {
     }
 
     /**
+     * Erases all sensitive operation payloads accumulated before a decode failure.
+     *
+     * @param operations partially decoded operations
+     */
+    private static void close(final List<BulkRequest.Operation> operations) {
+        for (BulkRequest.Operation operation : operations) {
+            final BulkRequest.Data data = operation.data().getOrNull();
+            if (data != null) {
+                data.close();
+            }
+        }
+    }
+
+    /**
+     * Decodes typed User, Group, or PatchOp operation data for the selected method and path.
+     *
+     * @param method  standard Bulk operation method
+     * @param target  parsed SCIM resource target
+     * @param version optional conditional entity-tag
+     * @param object  parsed data object
+     * @return typed sensitive-data owner
+     */
+    private static BulkRequest.Data data(
+            final Http.Method method,
+            final ResourceTarget target,
+            final String version,
+            final JsonValue.ObjectValue object) {
+        if (method == Http.Method.DELETE) {
+            throw new ValidateException("SCIM Bulk DELETE prohibits data");
+        }
+        final Resource.Reference reference = method == Http.Method.POST ? null : reference(target, version);
+        if (method == Http.Method.PATCH) {
+            return new BulkRequest.PatchData(ScimPatchCodec.decode(object));
+        }
+        final Class<? extends Resource> resourceClass = resourceClass(target);
+        final Resource resource = ScimResourceCodec.decodeResource(object, resourceClass);
+        if (method == Http.Method.PUT) {
+            final Resource.Common common = resource instanceof User user ? user.common() : ((Group) resource).common();
+            if (common.id().isEmpty() || !common.id().getOrThrow().equals(reference.id())) {
+                if (resource instanceof User user) {
+                    user.close();
+                }
+                throw new ValidateException("SCIM Bulk PUT data id must match the operation path id");
+            }
+        }
+        return new BulkRequest.ResourceData(resource);
+    }
+
+    /**
+     * Decodes one method-specific BulkRequest operation and closes its payload if validation fails.
+     *
+     * @param object parsed operation object
+     * @return typed operation
+     */
+    private BulkRequest.Operation decodeOperation(final JsonValue.ObjectValue object) {
+        OPERATION_VERIFIER.validate(object);
+        final Http.Method method = method(ScimResourceCodec.requiredString(object.values(), Scim.Attributes.METHOD));
+        final String bulkId = ScimResourceCodec.optionalString(object.values(), Scim.Attributes.BULK_ID);
+        final String path = ScimResourceCodec.requiredString(object.values(), Scim.Attributes.PATH);
+        final ResourceTarget target = target(path);
+        final String version = ScimResourceCodec.optionalString(object.values(), Scim.Attributes.VERSION);
+        final JsonValue encodedData = object.values().get(Scim.Attributes.DATA);
+        final BulkRequest.Data data;
+        if (encodedData == null) {
+            data = null;
+        } else if (!(encodedData instanceof JsonValue.ObjectValue dataObject)) {
+            throw new ValidateException("SCIM BulkRequest operation data must be an object");
+        } else {
+            data = data(method, target, version, dataObject);
+        }
+        try {
+            return new BulkRequest.Operation(method, Optional.ofNullable(bulkId), target, Optional.ofNullable(version),
+                    Optional.ofNullable(data));
+        } catch (RuntimeException exception) {
+            if (data != null) {
+                data.close();
+            }
+            throw exception;
+        }
+    }
+
+    /**
+     * Converts an exact uppercase RFC 7644 operation method to the shared HTTP method constant.
+     *
+     * @param value decoded method token
+     * @return POST, PUT, PATCH, or DELETE
+     */
+    private static Http.Method method(final String value) {
+        final Http.Method method;
+        try {
+            method = Http.Method.of(value);
+        } catch (IllegalArgumentException cause) {
+            throw new ValidateException("SCIM Bulk method must be POST, PUT, PATCH, or DELETE", cause);
+        }
+        if (!method.value().equals(value)
+                || !Set.of(Http.Method.POST, Http.Method.PUT, Http.Method.PATCH, Http.Method.DELETE).contains(method)) {
+            throw new ValidateException("SCIM Bulk method must be POST, PUT, PATCH, or DELETE");
+        }
+        return method;
+    }
+
+    /**
+     * Reads an optional exact positive JSON integer.
+     *
+     * @param values parsed object members
+     * @param name   exact member name
+     * @return positive integer or {@code null}
+     */
+    private static Integer optionalPositiveInteger(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.NumberValue number) || number.value().stripTrailingZeros().scale() > 0
+                || number.value().signum() <= 0) {
+            throw new ValidateException("SCIM BulkRequest failOnErrors must be a positive integer");
+        }
+        try {
+            return number.value().intValueExact();
+        } catch (ArithmeticException exception) {
+            throw new ValidateException("SCIM BulkRequest failOnErrors exceeds the supported range", exception);
+        }
+    }
+
+    /**
+     * Adds a present optional text value to an ordered JSON object.
+     *
+     * @param values target JSON members
+     * @param name   exact wire member name
+     * @param value  optional text value
+     */
+    private static void put(final Map<String, JsonValue> values, final String name, final Optional<String> value) {
+        if (!value.isEmpty()) {
+            values.put(name, new JsonValue.StringValue(value.getOrThrow()));
+        }
+    }
+
+    /**
+     * Creates the typed resource reference required by the PatchOp model.
+     *
+     * @param target  typed resource target
+     * @param version optional operation entity-tag
+     * @return typed resource reference
+     */
+    private static Resource.Reference reference(final ResourceTarget target, final String version) {
+        return new Resource.Reference(target.resourceType().name(), target.resourceId().getOrThrow(),
+                Optional.ofNullable(version));
+    }
+
+    /**
+     * Requires the standard HTTP POST Bulk endpoint without query or fragment components.
+     *
+     * @param request candidate Bulk HTTP request
+     */
+    private static void requireBulkEndpoint(final Request request) {
+        if (request.method() != Http.Method.POST) {
+            throw new ValidateException("SCIM BulkRequest requires HTTP POST");
+        }
+        final String path = request.url().toUri().getRawPath();
+        if (path == null || !(Scim.Paths.BULK.equals(path) || path.endsWith(Scim.Paths.BULK))
+                || !request.url().query().isEmpty() || request.url().fragment() != null) {
+            throw new ValidateException("SCIM BulkRequest must target the Bulk endpoint without query or fragment");
+        }
+    }
+
+    /**
+     * Returns the writable resource class selected by a standard Bulk operation path.
+     *
+     * @param target parsed standard resource target
+     * @return User or Group model class
+     */
+    private static Class<? extends Resource> resourceClass(final ResourceTarget target) {
+        if (Scim.USER_SCHEMA.equals(target.resourceType().schema())) {
+            return User.class;
+        }
+        if (Scim.GROUP_SCHEMA.equals(target.resourceType().schema())) {
+            return Group.class;
+        }
+        throw new ValidateException("SCIM Bulk operation path must select Users or Groups");
+    }
+
+    /**
+     * Resolves an exact mutation target from a two-segment relative Bulk path.
+     *
+     * @param path relative resource path
+     * @return typed target reference
+     */
+    private ResourceTarget target(final String path) {
+        final URI uri;
+        try {
+            uri = URI.create(path);
+        } catch (IllegalArgumentException exception) {
+            throw new ValidateException("SCIM Bulk operation path is invalid", exception);
+        }
+        final String rawPath = uri.getRawPath();
+        if (rawPath == null || !rawPath.startsWith(Symbol.SLASH) || uri.isAbsolute() || uri.getAuthority() != null
+                || uri.getQuery() != null || uri.getFragment() != null) {
+            throw new ValidateException("SCIM Bulk operation path must be a relative absolute-path");
+        }
+        final int separator = rawPath.indexOf(Symbol.C_SLASH, 1);
+        final String endpoint = separator < 0 ? rawPath : rawPath.substring(0, separator);
+        final ResourceType resourceType = Assert.notNull(
+                resourceTypeResolver.apply(endpoint),
+                "SCIM Bulk operation endpoint must resolve to a registered ResourceType");
+        if (!endpoint.equals(resourceType.endpoint())) {
+            throw new ValidateException("SCIM Bulk ResourceType endpoint does not match the operation path");
+        }
+        if (separator < 0) {
+            return new ResourceTarget(resourceType, Optional.empty());
+        }
+        if (separator == rawPath.length() - 1 || rawPath.indexOf(Symbol.C_SLASH, separator + 1) >= 0) {
+            throw new ValidateException("SCIM Bulk operation path may identify at most one resource");
+        }
+        final String id = UrlDecoder.decodeStrictForPath(rawPath.substring(separator + 1), Charset.UTF_8);
+        return new ResourceTarget(resourceType, Optional.of(id));
+    }
+
+    /**
      * Defines the exact top-level BulkRequest JSON shape for structural verification.
      *
      * @param schemas      standard message schemas
      * @param failOnErrors optional failure threshold
      * @param Operations   ordered operation array
-     * @author Kimi Liu
      */
     private record BulkDocument(JsonValue schemas, JsonValue failOnErrors, JsonValue Operations) {
 
@@ -413,7 +412,6 @@ public class ScimBulkCodec {
      * @param path    relative resource target
      * @param version optional entity-tag
      * @param data    optional method-specific payload
-     * @author Kimi Liu
      */
     private record OperationDocument(JsonValue method, JsonValue bulkId, JsonValue path, JsonValue version,
             JsonValue data) {
@@ -427,7 +425,6 @@ public class ScimBulkCodec {
      * @param status   HTTP status text
      * @param scimType optional SCIM error keyword
      * @param detail   optional human-readable detail
-     * @author Kimi Liu
      */
     private record ErrorDocument(JsonValue schemas, JsonValue status, JsonValue scimType, JsonValue detail) {
 

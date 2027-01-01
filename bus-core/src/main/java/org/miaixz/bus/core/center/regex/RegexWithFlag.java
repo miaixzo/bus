@@ -50,20 +50,6 @@ public class RegexWithFlag {
     }
 
     /**
-     * Returns the hash code value for this object.
-     *
-     * @return the hash code value
-     */
-    @Override
-    public int hashCode() {
-        final int prime = 31;
-        int result = 1;
-        result = prime * result + flag;
-        result = prime * result + ((regex == null) ? 0 : regex.hashCode());
-        return result;
-    }
-
-    /**
      * Checks if this object equals another object.
      *
      * @param object the object to compare with
@@ -89,6 +75,20 @@ public class RegexWithFlag {
         } else {
             return regex.equals(other.regex);
         }
+    }
+
+    /**
+     * Returns the hash code value for this object.
+     *
+     * @return the hash code value
+     */
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + flag;
+        result = prime * result + ((regex == null) ? 0 : regex.hashCode());
+        return result;
     }
 
 }

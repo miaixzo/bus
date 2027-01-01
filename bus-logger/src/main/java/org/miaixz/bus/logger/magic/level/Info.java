@@ -27,13 +27,6 @@ package org.miaixz.bus.logger.magic.level;
 public interface Info {
 
     /**
-     * Checks if logging at the INFO level is enabled.
-     *
-     * @return {@code true} if INFO level is enabled, {@code false} otherwise.
-     */
-    boolean isInfoEnabled();
-
-    /**
      * Logs a throwable at the INFO level.
      *
      * @param t the throwable to log.
@@ -66,5 +59,12 @@ public interface Info {
      * @param args   the arguments for the message format.
      */
     void info(String fqcn, Throwable t, String format, Object... args);
+
+    /**
+     * Checks if logging at the INFO level is enabled.
+     *
+     * @return {@code true} if INFO level is enabled, {@code false} otherwise.
+     */
+    boolean isInfoEnabled();
 
 }

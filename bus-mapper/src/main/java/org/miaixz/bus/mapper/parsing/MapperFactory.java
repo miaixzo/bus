@@ -39,8 +39,7 @@ import org.miaixz.bus.mapper.builder.TableSchemaBuilder;
  * A factory for creating and managing entity class metadata.
  *
  * <p>
- * This factory uses bus-core utilities (FieldKit, ModifierKit) for high-performance reflection operations with built-in
- * caching.
+ * This factory uses {@code FieldKit} and {@code ModifierKit} for reflection and caches entity metadata.
  * </p>
  *
  * @author Kimi Liu
@@ -138,6 +137,19 @@ public abstract class MapperFactory {
     }
 
     /**
+     * Reverses the order of an array.
+     *
+     * @param array The array to reverse.
+     */
+    protected static void reverse(Object[] array) {
+        for (int i = 0; i < array.length / 2; i++) {
+            Object temp = array[i];
+            array[i] = array[array.length - i - 1];
+            array[array.length - i - 1] = temp;
+        }
+    }
+
+    /**
      * Validates effective overrides after the complete column SPI chain has run. The nearest declaration owns each
      * property; declarations at the same hierarchy level cannot duplicate a property, and an effective override must
      * identify exactly one column rather than guessing how to apply it to a zero- or multi-column SPI result.
@@ -163,19 +175,6 @@ public abstract class MapperFactory {
                     }
                 }
             }
-        }
-    }
-
-    /**
-     * Reverses the order of an array.
-     *
-     * @param array The array to reverse.
-     */
-    protected static void reverse(Object[] array) {
-        for (int i = 0; i < array.length / 2; i++) {
-            Object temp = array[i];
-            array[i] = array[array.length - i - 1];
-            array[array.length - i - 1] = temp;
         }
     }
 

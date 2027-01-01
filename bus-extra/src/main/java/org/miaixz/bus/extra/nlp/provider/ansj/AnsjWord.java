@@ -50,13 +50,13 @@ public class AnsjWord implements NLPWord {
     }
 
     /**
-     * Gets the text of the word.
+     * Gets the end offset of the word in the original text.
      *
-     * @return The text of the word.
+     * @return The end offset.
      */
     @Override
-    public String getText() {
-        return term.getName();
+    public int getEndOffset() {
+        return getStartOffset() + getText().length();
     }
 
     /**
@@ -70,13 +70,13 @@ public class AnsjWord implements NLPWord {
     }
 
     /**
-     * Gets the end offset of the word in the original text.
+     * Gets the text of the word.
      *
-     * @return The end offset.
+     * @return The text of the word.
      */
     @Override
-    public int getEndOffset() {
-        return getStartOffset() + getText().length();
+    public String getText() {
+        return term.getName();
     }
 
     /**

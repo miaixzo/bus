@@ -41,30 +41,6 @@ import org.miaixz.bus.validate.nimble.LengthMatcher;
 public @interface Length {
 
     /**
-     * The minimum length (inclusive).
-     *
-     * @return the minimum allowed length.
-     */
-    @Filler("min")
-    int min() default Integer.MIN_VALUE;
-
-    /**
-     * The maximum length (inclusive).
-     *
-     * @return the maximum allowed length.
-     */
-    @Filler("max")
-    int max() default Integer.MAX_VALUE;
-
-    /**
-     * Specifies whether a length of zero is permissible. Defaults to {@code false}. If {@code true}, a length of zero
-     * will pass validation. If {@code false}, a length of zero is still subject to the length validation rules.
-     *
-     * @return {@code true} if a length of zero is allowed, {@code false} otherwise.
-     */
-    boolean zeroAble() default false;
-
-    /**
      * The error code to be used when validation fails.
      *
      * @return the error code.
@@ -79,6 +55,13 @@ public @interface Length {
     String desc() default ErrorCode._LENGTH_VALUE;
 
     /**
+     * The name of the field being validated.
+     *
+     * @return the field name.
+     */
+    String field() default Builder.DEFAULT_FIELD;
+
+    /**
      * The validation groups this constraint belongs to.
      *
      * @return an array of group names.
@@ -86,10 +69,27 @@ public @interface Length {
     String[] group() default {};
 
     /**
-     * The name of the field being validated.
+     * The maximum length (inclusive).
      *
-     * @return the field name.
+     * @return the maximum allowed length.
      */
-    String field() default Builder.DEFAULT_FIELD;
+    @Filler("max")
+    int max() default Integer.MAX_VALUE;
+
+    /**
+     * The minimum length (inclusive).
+     *
+     * @return the minimum allowed length.
+     */
+    @Filler("min")
+    int min() default Integer.MIN_VALUE;
+
+    /**
+     * Specifies whether a length of zero is permissible. Defaults to {@code false}. If {@code true}, a length of zero
+     * will pass validation. If {@code false}, a length of zero is still subject to the length validation rules.
+     *
+     * @return {@code true} if a length of zero is allowed, {@code false} otherwise.
+     */
+    boolean zeroAble() default false;
 
 }

@@ -153,143 +153,14 @@ public class Pipeline implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the iid.
-     *
-     * @return the result
-     */
-
-    public Long getIid() {
-        return iid;
-    }
-
-    /**
-     * Sets the iid.
-     *
-     * @param iid the iid value
-     */
-
-    public void setIid(Long iid) {
-        this.iid = iid;
-    }
-
-    /**
-     * Returns the project id.
-     *
-     * @return the result
-     */
-
-    public Long getProjectId() {
-        return projectId;
-    }
-
-    /**
-     * Sets the project id.
-     *
-     * @param projectId the project id value
-     */
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
-    }
-
-    /**
-     * Returns the status.
-     *
-     * @return the result
-     */
-
-    public PipelineStatus getStatus() {
-        return status;
-    }
-
-    /**
-     * Sets the status.
-     *
-     * @param status the status value
-     */
-
-    public void setStatus(PipelineStatus status) {
-        this.status = status;
-    }
-
-    /**
-     * Returns the source.
-     *
-     * @return the result
-     */
-
-    public String getSource() {
-        return source;
-    }
-
-    /**
-     * Sets the source.
-     *
-     * @param source the source value
-     */
-
-    public void setSource(String source) {
-        this.source = source;
-    }
-
-    /**
-     * Returns the ref.
-     *
-     * @return the result
-     */
-
-    public String getRef() {
-        return ref;
-    }
-
-    /**
-     * Sets the ref.
-     *
-     * @param ref the ref value
-     */
-
-    public void setRef(String ref) {
-        this.ref = ref;
-    }
-
-    /**
-     * Returns the sha.
-     *
-     * @return the result
-     */
-
-    public String getSha() {
-        return sha;
-    }
-
-    /**
-     * Sets the sha.
-     *
-     * @param sha the sha value
-     */
-
-    public void setSha(String sha) {
-        this.sha = sha;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -303,156 +174,6 @@ public class Pipeline implements Serializable {
     }
 
     /**
-     * Sets the before sha.
-     *
-     * @param beforeSha the before sha value
-     */
-
-    public void setBeforeSha(String beforeSha) {
-        this.beforeSha = beforeSha;
-    }
-
-    /**
-     * Returns the tag.
-     *
-     * @return the result
-     */
-
-    public Boolean getTag() {
-        return tag;
-    }
-
-    /**
-     * Sets the tag.
-     *
-     * @param tag the tag value
-     */
-
-    public void setTag(Boolean tag) {
-        this.tag = tag;
-    }
-
-    /**
-     * Returns the yaml errors.
-     *
-     * @return the result
-     */
-
-    public String getYamlErrors() {
-        return yamlErrors;
-    }
-
-    /**
-     * Sets the yaml errors.
-     *
-     * @param yamlErrors the yaml errors value
-     */
-
-    public void setYamlErrors(String yamlErrors) {
-        this.yamlErrors = yamlErrors;
-    }
-
-    /**
-     * Returns the user.
-     *
-     * @return the result
-     */
-
-    public User getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the user.
-     *
-     * @param user the user value
-     */
-
-    public void setUser(User user) {
-        this.user = user;
-    }
-
-    /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
-     * Returns the started at.
-     *
-     * @return the result
-     */
-
-    public Date getStartedAt() {
-        return startedAt;
-    }
-
-    /**
-     * Sets the started at.
-     *
-     * @param startedAt the started at value
-     */
-
-    public void setStartedAt(Date startedAt) {
-        this.startedAt = startedAt;
-    }
-
-    /**
-     * Returns the finished at.
-     *
-     * @return the result
-     */
-
-    public Date getFinishedAt() {
-        return finishedAt;
-    }
-
-    /**
-     * Sets the finished at.
-     *
-     * @param finishedAt the finished at value
-     */
-
-    public void setFinishedAt(Date finishedAt) {
-        this.finishedAt = finishedAt;
-    }
-
-    /**
      * Returns the committed at.
      *
      * @return the result
@@ -460,16 +181,6 @@ public class Pipeline implements Serializable {
 
     public Date getCommittedAt() {
         return committedAt;
-    }
-
-    /**
-     * Sets the committed at.
-     *
-     * @param committedAt the committed at value
-     */
-
-    public void setCommittedAt(Date committedAt) {
-        this.committedAt = committedAt;
     }
 
     /**
@@ -483,73 +194,13 @@ public class Pipeline implements Serializable {
     }
 
     /**
-     * Sets the coverage.
-     *
-     * @param coverage the coverage value
-     */
-
-    public void setCoverage(String coverage) {
-        this.coverage = coverage;
-    }
-
-    /**
-     * Returns the duration.
+     * Returns the created at.
      *
      * @return the result
      */
 
-    public Integer getDuration() {
-        return duration;
-    }
-
-    /**
-     * Sets the duration.
-     *
-     * @param duration the duration value
-     */
-
-    public void setDuration(Integer duration) {
-        this.duration = duration;
-    }
-
-    /**
-     * Returns the queued duration.
-     *
-     * @return the result
-     */
-
-    public Float getQueuedDuration() {
-        return queuedDuration;
-    }
-
-    /**
-     * Sets the queued duration.
-     *
-     * @param queuedDuration the queued duration value
-     */
-
-    public void setQueuedDuration(Float queuedDuration) {
-        this.queuedDuration = queuedDuration;
-    }
-
-    /**
-     * Returns the web url.
-     *
-     * @return the result
-     */
-
-    public String getWebUrl() {
-        return webUrl;
-    }
-
-    /**
-     * Sets the web url.
-     *
-     * @param webUrl the web url value
-     */
-
-    public void setWebUrl(String webUrl) {
-        this.webUrl = webUrl;
+    public Date getCreatedAt() {
+        return createdAt;
     }
 
     /**
@@ -563,13 +214,43 @@ public class Pipeline implements Serializable {
     }
 
     /**
-     * Sets the detailed status.
+     * Returns the duration.
      *
-     * @param detailedStatus the detailed status value
+     * @return the result
      */
 
-    public void setDetailedStatus(DetailedStatus detailedStatus) {
-        this.detailedStatus = detailedStatus;
+    public Integer getDuration() {
+        return duration;
+    }
+
+    /**
+     * Returns the finished at.
+     *
+     * @return the result
+     */
+
+    public Date getFinishedAt() {
+        return finishedAt;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the iid.
+     *
+     * @return the result
+     */
+
+    public Long getIid() {
+        return iid;
     }
 
     /**
@@ -583,6 +264,216 @@ public class Pipeline implements Serializable {
     }
 
     /**
+     * Returns the project id.
+     *
+     * @return the result
+     */
+
+    public Long getProjectId() {
+        return projectId;
+    }
+
+    /**
+     * Returns the queued duration.
+     *
+     * @return the result
+     */
+
+    public Float getQueuedDuration() {
+        return queuedDuration;
+    }
+
+    /**
+     * Returns the ref.
+     *
+     * @return the result
+     */
+
+    public String getRef() {
+        return ref;
+    }
+
+    /**
+     * Returns the sha.
+     *
+     * @return the result
+     */
+
+    public String getSha() {
+        return sha;
+    }
+
+    /**
+     * Returns the source.
+     *
+     * @return the result
+     */
+
+    public String getSource() {
+        return source;
+    }
+
+    /**
+     * Returns the started at.
+     *
+     * @return the result
+     */
+
+    public Date getStartedAt() {
+        return startedAt;
+    }
+
+    /**
+     * Returns the status.
+     *
+     * @return the result
+     */
+
+    public PipelineStatus getStatus() {
+        return status;
+    }
+
+    /**
+     * Returns the tag.
+     *
+     * @return the result
+     */
+
+    public Boolean getTag() {
+        return tag;
+    }
+
+    /**
+     * Returns the updated at.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public User getUser() {
+        return user;
+    }
+
+    /**
+     * Returns the web url.
+     *
+     * @return the result
+     */
+
+    public String getWebUrl() {
+        return webUrl;
+    }
+
+    /**
+     * Returns the yaml errors.
+     *
+     * @return the result
+     */
+
+    public String getYamlErrors() {
+        return yamlErrors;
+    }
+
+    /**
+     * Sets the before sha.
+     *
+     * @param beforeSha the before sha value
+     */
+
+    public void setBeforeSha(String beforeSha) {
+        this.beforeSha = beforeSha;
+    }
+
+    /**
+     * Sets the committed at.
+     *
+     * @param committedAt the committed at value
+     */
+
+    public void setCommittedAt(Date committedAt) {
+        this.committedAt = committedAt;
+    }
+
+    /**
+     * Sets the coverage.
+     *
+     * @param coverage the coverage value
+     */
+
+    public void setCoverage(String coverage) {
+        this.coverage = coverage;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the detailed status.
+     *
+     * @param detailedStatus the detailed status value
+     */
+
+    public void setDetailedStatus(DetailedStatus detailedStatus) {
+        this.detailedStatus = detailedStatus;
+    }
+
+    /**
+     * Sets the duration.
+     *
+     * @param duration the duration value
+     */
+
+    public void setDuration(Integer duration) {
+        this.duration = duration;
+    }
+
+    /**
+     * Sets the finished at.
+     *
+     * @param finishedAt the finished at value
+     */
+
+    public void setFinishedAt(Date finishedAt) {
+        this.finishedAt = finishedAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the iid.
+     *
+     * @param iid the iid value
+     */
+
+    public void setIid(Long iid) {
+        this.iid = iid;
+    }
+
+    /**
      * Sets the name.
      *
      * @param name the name value
@@ -593,14 +484,123 @@ public class Pipeline implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the project id.
      *
-     * @return the result
+     * @param projectId the project id value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
+     * Sets the queued duration.
+     *
+     * @param queuedDuration the queued duration value
+     */
+
+    public void setQueuedDuration(Float queuedDuration) {
+        this.queuedDuration = queuedDuration;
+    }
+
+    /**
+     * Sets the ref.
+     *
+     * @param ref the ref value
+     */
+
+    public void setRef(String ref) {
+        this.ref = ref;
+    }
+
+    /**
+     * Sets the sha.
+     *
+     * @param sha the sha value
+     */
+
+    public void setSha(String sha) {
+        this.sha = sha;
+    }
+
+    /**
+     * Sets the source.
+     *
+     * @param source the source value
+     */
+
+    public void setSource(String source) {
+        this.source = source;
+    }
+
+    /**
+     * Sets the started at.
+     *
+     * @param startedAt the started at value
+     */
+
+    public void setStartedAt(Date startedAt) {
+        this.startedAt = startedAt;
+    }
+
+    /**
+     * Sets the status.
+     *
+     * @param status the status value
+     */
+
+    public void setStatus(PipelineStatus status) {
+        this.status = status;
+    }
+
+    /**
+     * Sets the tag.
+     *
+     * @param tag the tag value
+     */
+
+    public void setTag(Boolean tag) {
+        this.tag = tag;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Sets the user.
+     *
+     * @param user the user value
+     */
+
+    public void setUser(User user) {
+        this.user = user;
+    }
+
+    /**
+     * Sets the web url.
+     *
+     * @param webUrl the web url value
+     */
+
+    public void setWebUrl(String webUrl) {
+        this.webUrl = webUrl;
+    }
+
+    /**
+     * Sets the yaml errors.
+     *
+     * @param yamlErrors the yaml errors value
+     */
+
+    public void setYamlErrors(String yamlErrors) {
+        this.yamlErrors = yamlErrors;
     }
 
 }

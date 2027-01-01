@@ -2,9 +2,15 @@
   {
     "latest": true,
     "metadata-version": "7.1.0",
-    "description": "Ultimate JDBC Connection Pool",
+    "source-code-url": "https://repo.maven.apache.org/maven2/com/zaxxer/HikariCP/$version$/HikariCP-$version$-sources.jar",
+    "repository-url": "https://github.com/brettwooldridge/HikariCP",
+    "documentation-url": "https://repo.maven.apache.org/maven2/com/zaxxer/HikariCP/$version$/HikariCP-$version$-javadoc.jar",
+    "description": "HikariCP manages JDBC connection pools and data source configuration.",
     "tested-versions": [
       "7.1.0"
+    ],
+    "allowed-packages": [
+      "com.zaxxer.hikari"
     ]
   }
 ]

@@ -30,11 +30,119 @@ import org.miaixz.bus.image.metric.net.ApplicationEntity;
 import org.miaixz.bus.image.metric.net.ApplicationEntityInfo;
 
 /**
- * Defines the DicomConfiguration contract.
+ * Persistence and discovery contract for DICOM devices, application entities, web applications and registered names.
  *
  * @author Kimi Liu
  */
 public interface DicomConfiguration extends Closeable {
+
+    /**
+     * Executes the close operation.
+     */
+    void close();
+
+    /**
+     * Executes the configuration exists operation.
+     *
+     * @return true if the condition is met; otherwise false.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    boolean configurationExists() throws InternalException;
+
+    /**
+     * Executes the device ref operation.
+     *
+     * @param name the name.
+     * @return the operation result.
+     */
+    String deviceRef(String name);
+
+    /**
+     * Finds the application entity.
+     *
+     * @param aet the aet.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    ApplicationEntity findApplicationEntity(String aet) throws InternalException;
+
+    /**
+     * Finds the certificates.
+     *
+     * @param dn the dn.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    X509Certificate[] findCertificates(String dn) throws InternalException;
+
+    /**
+     * Finds the device.
+     *
+     * @param name the name.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    Device findDevice(String name) throws InternalException;
+
+    /**
+     * Finds the web application.
+     *
+     * @param name the name.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    WebApplication findWebApplication(String name) throws InternalException;
+
+    /**
+     * Gets the dicom configuration extension.
+     *
+     * @param <T>   the extension type
+     * @param clazz the clazz.
+     * @return the dicom configuration extension.
+     */
+    <T> T getDicomConfigurationExtension(Class<T> clazz);
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param keys the keys.
+     * @return the result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    ApplicationEntityInfo[] listAETInfos(ApplicationEntityInfo keys) throws InternalException;
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param keys the keys.
+     * @return the result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    Device[] listDeviceInfos(Device keys) throws InternalException;
+
+    /**
+     * Executes the list device names operation.
+     *
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    String[] listDeviceNames() throws InternalException;
+
+    /**
+     * Executes the list registered ae titles operation.
+     *
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    String[] listRegisteredAETitles() throws InternalException;
+
+    /**
+     * Executes the list registered web app names operation.
+     *
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    String[] listRegisteredWebAppNames() throws InternalException;
 
     /**
      * Executes the list web application infos operation.
@@ -46,12 +154,42 @@ public interface DicomConfiguration extends Closeable {
     WebApplication[] listWebApplicationInfos(WebApplication keys) throws InternalException;
 
     /**
-     * Executes the configuration exists operation.
+     * Loads the device vendor data.
      *
-     * @return true if the condition is met; otherwise false.
+     * @param deviceName the device name.
+     * @return the operation result.
      * @throws InternalException if the operation cannot be completed.
      */
-    boolean configurationExists() throws InternalException;
+    byte[][] loadDeviceVendorData(String deviceName) throws InternalException;
+
+    /**
+     * Executes the merge operation.
+     *
+     * @param device  the device.
+     * @param options the options.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    ConfigurationChanges merge(Device device, EnumSet<Option> options) throws InternalException;
+
+    /**
+     * Executes the persist operation.
+     *
+     * @param device  the device.
+     * @param options the options.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    ConfigurationChanges persist(Device device, EnumSet<Option> options) throws InternalException;
+
+    /**
+     * Executes the persist certificates operation.
+     *
+     * @param ref   the ref.
+     * @param certs the certs.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    void persistCertificates(String ref, X509Certificate... certs) throws InternalException;
 
     /**
      * Executes the purge configuration operation.
@@ -80,6 +218,31 @@ public interface DicomConfiguration extends Closeable {
     boolean registerWebAppName(String webAppName) throws InternalException;
 
     /**
+     * Removes the certificates.
+     *
+     * @param ref the ref.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    void removeCertificates(String ref) throws InternalException;
+
+    /**
+     * Removes the device.
+     *
+     * @param name    the name.
+     * @param options the options.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    ConfigurationChanges removeDevice(String name, EnumSet<Option> options) throws InternalException;
+
+    /**
+     * Executes the sync operation.
+     *
+     * @throws InternalException if the operation cannot be completed.
+     */
+    void sync() throws InternalException;
+
+    /**
      * Executes the unregister ae title operation.
      *
      * @param aet the aet.
@@ -96,114 +259,6 @@ public interface DicomConfiguration extends Closeable {
     void unregisterWebAppName(String webAppName) throws InternalException;
 
     /**
-     * Finds the application entity.
-     *
-     * @param aet the aet.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    ApplicationEntity findApplicationEntity(String aet) throws InternalException;
-
-    /**
-     * Finds the web application.
-     *
-     * @param name the name.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    WebApplication findWebApplication(String name) throws InternalException;
-
-    /**
-     * Finds the device.
-     *
-     * @param name the name.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    Device findDevice(String name) throws InternalException;
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param keys the keys.
-     * @return the result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    Device[] listDeviceInfos(Device keys) throws InternalException;
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param keys the keys.
-     * @return the result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    ApplicationEntityInfo[] listAETInfos(ApplicationEntityInfo keys) throws InternalException;
-
-    /**
-     * Executes the list device names operation.
-     *
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    String[] listDeviceNames() throws InternalException;
-
-    /**
-     * Executes the list registered ae titles operation.
-     *
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    String[] listRegisteredAETitles() throws InternalException;
-
-    /**
-     * Executes the list registered web app names operation.
-     *
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    String[] listRegisteredWebAppNames() throws InternalException;
-
-    /**
-     * Executes the persist operation.
-     *
-     * @param device  the device.
-     * @param options the options.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    ConfigurationChanges persist(Device device, EnumSet<Option> options) throws InternalException;
-
-    /**
-     * Executes the merge operation.
-     *
-     * @param device  the device.
-     * @param options the options.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    ConfigurationChanges merge(Device device, EnumSet<Option> options) throws InternalException;
-
-    /**
-     * Removes the device.
-     *
-     * @param name    the name.
-     * @param options the options.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    ConfigurationChanges removeDevice(String name, EnumSet<Option> options) throws InternalException;
-
-    /**
-     * Loads the device vendor data.
-     *
-     * @param deviceName the device name.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    byte[][] loadDeviceVendorData(String deviceName) throws InternalException;
-
-    /**
      * Updates the device vendor data.
      *
      * @param deviceName the device name.
@@ -214,64 +269,7 @@ public interface DicomConfiguration extends Closeable {
     ConfigurationChanges updateDeviceVendorData(String deviceName, byte[]... vendorData) throws InternalException;
 
     /**
-     * Executes the device ref operation.
-     *
-     * @param name the name.
-     * @return the operation result.
-     */
-    String deviceRef(String name);
-
-    /**
-     * Executes the persist certificates operation.
-     *
-     * @param ref   the ref.
-     * @param certs the certs.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    void persistCertificates(String ref, X509Certificate... certs) throws InternalException;
-
-    /**
-     * Removes the certificates.
-     *
-     * @param ref the ref.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    void removeCertificates(String ref) throws InternalException;
-
-    /**
-     * Finds the certificates.
-     *
-     * @param dn the dn.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    X509Certificate[] findCertificates(String dn) throws InternalException;
-
-    /**
-     * Executes the close operation.
-     */
-    void close();
-
-    /**
-     * Executes the sync operation.
-     *
-     * @throws InternalException if the operation cannot be completed.
-     */
-    void sync() throws InternalException;
-
-    /**
-     * Gets the dicom configuration extension.
-     *
-     * @param <T>   the extension type
-     * @param clazz the clazz.
-     * @return the dicom configuration extension.
-     */
-    <T> T getDicomConfigurationExtension(Class<T> clazz);
-
-    /**
-     * Defines the Option values.
-     *
-     * @author Kimi Liu
+     * Options controlling registration, preservation of existing data and the detail of reported configuration changes.
      */
     enum Option {
         /**

@@ -95,49 +95,21 @@ public class ErrorBudget {
     }
 
     /**
-     * Creates the fixed bucket ring.
+     * Burn rate = (actual error rate) / (allowed error rate). Value > 1 means budget is burning faster than allowed.
      *
-     * @return initialized buckets
+     * @return the current error budget burn rate
      */
-    private static Bucket[] buckets() {
-        Bucket[] result = new Bucket[BUCKET_COUNT];
-        for (int index = 0; index < result.length; index++) {
-            result[index] = new Bucket();
+    public synchronized double burnRate() {
+        Totals totals = totals();
+        if (totals.total == 0) {
+            return 0.0;
         }
-        return result;
-    }
-
-    /**
-     * Record one good (successful) request.
-     */
-    public synchronized void recordGood() {
-        record(true);
-    }
-
-    /**
-     * Record one bad (failed) request.
-     */
-    public synchronized void recordBad() {
-        record(false);
-    }
-
-    /**
-     * Records one observation in the current time bucket.
-     *
-     * @param good whether the observation satisfied the SLO
-     */
-    private void record(boolean good) {
-        long generation = generation(now());
-        Bucket bucket = buckets[Math.floorMod(generation, buckets.length)];
-        if (bucket.generation != generation) {
-            bucket.generation = generation;
-            bucket.good = 0;
-            bucket.total = 0;
+        double allowed = 1.0 - target;
+        double actual = 1.0 - (double) totals.good / totals.total;
+        if (allowed <= 0) {
+            return actual > 0 ? Double.POSITIVE_INFINITY : 0.0;
         }
-        if (good) {
-            bucket.good++;
-        }
-        bucket.total++;
+        return actual / allowed;
     }
 
     /**
@@ -170,21 +142,17 @@ public class ErrorBudget {
     }
 
     /**
-     * Burn rate = (actual error rate) / (allowed error rate). Value > 1 means budget is burning faster than allowed.
-     *
-     * @return the current error budget burn rate
+     * Record one bad (failed) request.
      */
-    public synchronized double burnRate() {
-        Totals totals = totals();
-        if (totals.total == 0) {
-            return 0.0;
-        }
-        double allowed = 1.0 - target;
-        double actual = 1.0 - (double) totals.good / totals.total;
-        if (allowed <= 0) {
-            return actual > 0 ? Double.POSITIVE_INFINITY : 0.0;
-        }
-        return actual / allowed;
+    public synchronized void recordBad() {
+        record(false);
+    }
+
+    /**
+     * Record one good (successful) request.
+     */
+    public synchronized void recordGood() {
+        record(true);
     }
 
     /**
@@ -206,13 +174,16 @@ public class ErrorBudget {
     }
 
     /**
-     * Returns a non-decreasing wall-clock value.
+     * Creates the fixed bucket ring.
      *
-     * @return current effective time in milliseconds
+     * @return initialized buckets
      */
-    private long now() {
-        lastObservedMillis = Math.max(lastObservedMillis, clock.getAsLong());
-        return lastObservedMillis;
+    private static Bucket[] buckets() {
+        Bucket[] result = new Bucket[BUCKET_COUNT];
+        for (int index = 0; index < result.length; index++) {
+            result[index] = new Bucket();
+        }
+        return result;
     }
 
     /**
@@ -223,6 +194,35 @@ public class ErrorBudget {
      */
     private long generation(long timestamp) {
         return Math.floorDiv(timestamp, bucketWidthMillis);
+    }
+
+    /**
+     * Returns a non-decreasing wall-clock value.
+     *
+     * @return current effective time in milliseconds
+     */
+    private long now() {
+        lastObservedMillis = Math.max(lastObservedMillis, clock.getAsLong());
+        return lastObservedMillis;
+    }
+
+    /**
+     * Records one observation in the current time bucket.
+     *
+     * @param good whether the observation satisfied the SLO
+     */
+    private void record(boolean good) {
+        long generation = generation(now());
+        Bucket bucket = buckets[Math.floorMod(generation, buckets.length)];
+        if (bucket.generation != generation) {
+            bucket.generation = generation;
+            bucket.good = 0;
+            bucket.total = 0;
+        }
+        if (good) {
+            bucket.good++;
+        }
+        bucket.total++;
     }
 
     /**
@@ -245,6 +245,15 @@ public class ErrorBudget {
     }
 
     /**
+     * Immutable aggregate of the live buckets.
+     *
+     * @param good  good observation count
+     * @param total total observation count
+     */
+    private record Totals(long good, long total) {
+    }
+
+    /**
      * Mutable bucket guarded by the enclosing budget monitor.
      */
     private static final class Bucket {
@@ -264,15 +273,6 @@ public class ErrorBudget {
          */
         private long total;
 
-    }
-
-    /**
-     * Immutable aggregate of the live buckets.
-     *
-     * @param good  good observation count
-     * @param total total observation count
-     */
-    private record Totals(long good, long total) {
     }
 
 }

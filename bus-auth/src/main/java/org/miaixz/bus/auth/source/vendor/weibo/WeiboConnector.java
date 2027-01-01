@@ -41,16 +41,6 @@ public class WeiboConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Weibo platform key.
-     *
-     * @return stable Weibo platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return WeiboManifest.ID;
-    }
-
-    /**
      * Binds the Weibo manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -61,6 +51,16 @@ public class WeiboConnector implements VendorConnector {
                 new WeiboManifest(),
                 VendorRegistry.options(WeiboOptions::new),
                 List.of(VendorRegistry.adapter(WeiboManifest.class, WeiboSourceAdapter::new, WeiboManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Weibo platform key.
+     *
+     * @return stable Weibo platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return WeiboManifest.ID;
     }
 
 }

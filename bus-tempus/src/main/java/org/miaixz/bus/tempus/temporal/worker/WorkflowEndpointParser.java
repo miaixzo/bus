@@ -93,44 +93,125 @@ public class WorkflowEndpointParser {
     }
 
     /**
-     * Resolves an HTTP or HTTPS URI endpoint.
+     * Counts matching characters.
      *
-     * @param rawEndpoint raw URI endpoint
-     * @return endpoint metadata
+     * @param value  source value
+     * @param target target character
+     * @return number of matches
      */
-    private static Endpoint resolveUri(String rawEndpoint) {
-        URI uri = URI.create(rawEndpoint);
-        String scheme = uri.getScheme();
-        if (StringKit.isBlank(scheme)) {
-            throw invalidEndpoint(rawEndpoint, "missing URI scheme");
+    private static int count(String value, char target) {
+        int count = 0;
+        for (int i = 0; i < value.length(); i++) {
+            if (value.charAt(i) == target) {
+                count++;
+            }
         }
-        scheme = StringKit.toLowerCase(scheme);
-        if (!HTTP_SCHEME.equals(scheme) && !HTTPS_SCHEME.equals(scheme)) {
-            throw invalidEndpoint(rawEndpoint, "unsupported URI scheme: " + scheme);
+        return count;
+    }
+
+    /**
+     * Extracts a host value from a normalized target.
+     *
+     * @param target normalized target
+     * @return host value
+     */
+    private static String extractHost(String target) {
+        if (StringKit.isBlank(target)) {
+            return null;
         }
-        if (StringKit.isNotBlank(uri.getRawUserInfo())) {
-            throw invalidEndpoint(rawEndpoint, "user info is not supported");
+        if (target.startsWith(Symbol.BRACKET_LEFT)) {
+            int closeBracket = target.indexOf(Symbol.C_BRACKET_RIGHT);
+            return closeBracket > 0 ? target.substring(1, closeBracket) : null;
         }
-        if (StringKit.isNotBlank(uri.getRawQuery()) || StringKit.isNotBlank(uri.getRawFragment())) {
-            throw invalidEndpoint(rawEndpoint, "query and fragment are not supported");
+        int colon = target.lastIndexOf(Symbol.C_COLON);
+        return colon > 0 ? target.substring(0, colon) : target;
+    }
+
+    /**
+     * Formats a gRPC target.
+     *
+     * @param target normalized host-port target
+     * @return gRPC target
+     */
+    private static String formatGrpcTarget(String target) {
+        return isIpTarget(target) ? target : DNS_TARGET_PREFIX + target;
+    }
+
+    /**
+     * Formats a host-port pair.
+     *
+     * @param host host value
+     * @param port port value
+     * @return formatted target
+     */
+    private static String formatHostPort(String host, int port) {
+        String formattedHost = host.contains(Symbol.COLON) && !host.startsWith(Symbol.BRACKET_LEFT)
+                ? Symbol.BRACKET_LEFT + host + Symbol.BRACKET_RIGHT
+                : host;
+        return formattedHost + Symbol.COLON + port;
+    }
+
+    /**
+     * Builds an invalid endpoint exception.
+     *
+     * @param endpoint endpoint value
+     * @param reason   failure reason
+     * @return invalid endpoint exception
+     */
+    private static IllegalArgumentException invalidEndpoint(String endpoint, String reason) {
+        return new IllegalArgumentException("Invalid Temporal endpoint '" + endpoint + "': " + reason);
+    }
+
+    /**
+     * Checks whether the target points to an IP literal.
+     *
+     * @param target normalized target
+     * @return {@code true} when the host is an IP literal
+     */
+    private static boolean isIpTarget(String target) {
+        String host = extractHost(target);
+        if (StringKit.isBlank(host)) {
+            return false;
         }
-        String path = uri.getRawPath();
-        if (StringKit.isNotBlank(path) && !Symbol.SLASH.equals(path)) {
-            throw invalidEndpoint(rawEndpoint, "path is not supported");
+        if (host.indexOf(Symbol.C_COLON) >= 0) {
+            return true;
         }
-        String authority = uri.getRawAuthority();
-        if (StringKit.isBlank(authority) || authority.endsWith(Symbol.COLON)) {
-            throw invalidEndpoint(rawEndpoint, "missing host or port");
+        for (int i = 0; i < host.length(); i++) {
+            char value = host.charAt(i);
+            if ((value < Symbol.C_ZERO || value > Symbol.C_NINE) && value != Symbol.C_DOT) {
+                return false;
+            }
         }
-        String host = uri.getHost();
+        return host.indexOf(Symbol.C_DOT) > 0;
+    }
+
+    /**
+     * Resolves a bracketed IPv6 target.
+     *
+     * @param target      raw target
+     * @param rawEndpoint original endpoint value used for errors
+     * @return normalized target
+     */
+    private static Target resolveBracketedHost(String target, String rawEndpoint) {
+        int closeBracket = target.indexOf(Symbol.C_BRACKET_RIGHT);
+        if (closeBracket < 0) {
+            throw invalidEndpoint(rawEndpoint, "invalid IPv6 endpoint");
+        }
+        String host = target.substring(1, closeBracket);
         if (StringKit.isBlank(host)) {
             throw invalidEndpoint(rawEndpoint, "missing host");
         }
-        int port = uri.getPort() > 0 ? uri.getPort() : DEFAULT_TEMPORAL_PORT;
-        String target = formatHostPort(host, port);
-        boolean tls = HTTPS_SCHEME.equals(scheme);
-        return new Endpoint(rawEndpoint, scheme + Symbol.COLON + Symbol.FORWARDSLASH + target, formatGrpcTarget(target),
-                host, port, tls);
+        String suffix = target.substring(closeBracket + 1);
+        if (suffix.isEmpty()) {
+            return new Target(host, DEFAULT_TEMPORAL_PORT, formatHostPort(host, DEFAULT_TEMPORAL_PORT));
+        }
+        if (!suffix.startsWith(Symbol.COLON)) {
+            throw invalidEndpoint(rawEndpoint, "invalid IPv6 endpoint");
+        }
+        String port = suffix.substring(1);
+        validatePort(port, rawEndpoint);
+        int parsedPort = Integer.parseInt(port);
+        return new Target(host, parsedPort, formatHostPort(host, parsedPort));
     }
 
     /**
@@ -173,97 +254,44 @@ public class WorkflowEndpointParser {
     }
 
     /**
-     * Resolves a bracketed IPv6 target.
+     * Resolves an HTTP or HTTPS URI endpoint.
      *
-     * @param target      raw target
-     * @param rawEndpoint original endpoint value used for errors
-     * @return normalized target
+     * @param rawEndpoint raw URI endpoint
+     * @return endpoint metadata
      */
-    private static Target resolveBracketedHost(String target, String rawEndpoint) {
-        int closeBracket = target.indexOf(Symbol.C_BRACKET_RIGHT);
-        if (closeBracket < 0) {
-            throw invalidEndpoint(rawEndpoint, "invalid IPv6 endpoint");
+    private static Endpoint resolveUri(String rawEndpoint) {
+        URI uri = URI.create(rawEndpoint);
+        String scheme = uri.getScheme();
+        if (StringKit.isBlank(scheme)) {
+            throw invalidEndpoint(rawEndpoint, "missing URI scheme");
         }
-        String host = target.substring(1, closeBracket);
+        scheme = StringKit.toLowerCase(scheme);
+        if (!HTTP_SCHEME.equals(scheme) && !HTTPS_SCHEME.equals(scheme)) {
+            throw invalidEndpoint(rawEndpoint, "unsupported URI scheme: " + scheme);
+        }
+        if (StringKit.isNotBlank(uri.getRawUserInfo())) {
+            throw invalidEndpoint(rawEndpoint, "user info is not supported");
+        }
+        if (StringKit.isNotBlank(uri.getRawQuery()) || StringKit.isNotBlank(uri.getRawFragment())) {
+            throw invalidEndpoint(rawEndpoint, "query and fragment are not supported");
+        }
+        String path = uri.getRawPath();
+        if (StringKit.isNotBlank(path) && !Symbol.SLASH.equals(path)) {
+            throw invalidEndpoint(rawEndpoint, "path is not supported");
+        }
+        String authority = uri.getRawAuthority();
+        if (StringKit.isBlank(authority) || authority.endsWith(Symbol.COLON)) {
+            throw invalidEndpoint(rawEndpoint, "missing host or port");
+        }
+        String host = uri.getHost();
         if (StringKit.isBlank(host)) {
             throw invalidEndpoint(rawEndpoint, "missing host");
         }
-        String suffix = target.substring(closeBracket + 1);
-        if (suffix.isEmpty()) {
-            return new Target(host, DEFAULT_TEMPORAL_PORT, formatHostPort(host, DEFAULT_TEMPORAL_PORT));
-        }
-        if (!suffix.startsWith(Symbol.COLON)) {
-            throw invalidEndpoint(rawEndpoint, "invalid IPv6 endpoint");
-        }
-        String port = suffix.substring(1);
-        validatePort(port, rawEndpoint);
-        int parsedPort = Integer.parseInt(port);
-        return new Target(host, parsedPort, formatHostPort(host, parsedPort));
-    }
-
-    /**
-     * Formats a host-port pair.
-     *
-     * @param host host value
-     * @param port port value
-     * @return formatted target
-     */
-    private static String formatHostPort(String host, int port) {
-        String formattedHost = host.contains(Symbol.COLON) && !host.startsWith(Symbol.BRACKET_LEFT)
-                ? Symbol.BRACKET_LEFT + host + Symbol.BRACKET_RIGHT
-                : host;
-        return formattedHost + Symbol.COLON + port;
-    }
-
-    /**
-     * Formats a gRPC target.
-     *
-     * @param target normalized host-port target
-     * @return gRPC target
-     */
-    private static String formatGrpcTarget(String target) {
-        return isIpTarget(target) ? target : DNS_TARGET_PREFIX + target;
-    }
-
-    /**
-     * Checks whether the target points to an IP literal.
-     *
-     * @param target normalized target
-     * @return {@code true} when the host is an IP literal
-     */
-    private static boolean isIpTarget(String target) {
-        String host = extractHost(target);
-        if (StringKit.isBlank(host)) {
-            return false;
-        }
-        if (host.indexOf(Symbol.C_COLON) >= 0) {
-            return true;
-        }
-        for (int i = 0; i < host.length(); i++) {
-            char value = host.charAt(i);
-            if ((value < Symbol.C_ZERO || value > Symbol.C_NINE) && value != Symbol.C_DOT) {
-                return false;
-            }
-        }
-        return host.indexOf(Symbol.C_DOT) > 0;
-    }
-
-    /**
-     * Extracts a host value from a normalized target.
-     *
-     * @param target normalized target
-     * @return host value
-     */
-    private static String extractHost(String target) {
-        if (StringKit.isBlank(target)) {
-            return null;
-        }
-        if (target.startsWith(Symbol.BRACKET_LEFT)) {
-            int closeBracket = target.indexOf(Symbol.C_BRACKET_RIGHT);
-            return closeBracket > 0 ? target.substring(1, closeBracket) : null;
-        }
-        int colon = target.lastIndexOf(Symbol.C_COLON);
-        return colon > 0 ? target.substring(0, colon) : target;
+        int port = uri.getPort() > 0 ? uri.getPort() : DEFAULT_TEMPORAL_PORT;
+        String target = formatHostPort(host, port);
+        boolean tls = HTTPS_SCHEME.equals(scheme);
+        return new Endpoint(rawEndpoint, scheme + Symbol.COLON + Symbol.FORWARDSLASH + target, formatGrpcTarget(target),
+                host, port, tls);
     }
 
     /**
@@ -284,34 +312,6 @@ public class WorkflowEndpointParser {
         } catch (NumberFormatException e) {
             throw invalidEndpoint(rawEndpoint, "invalid port: " + port);
         }
-    }
-
-    /**
-     * Counts matching characters.
-     *
-     * @param value  source value
-     * @param target target character
-     * @return number of matches
-     */
-    private static int count(String value, char target) {
-        int count = 0;
-        for (int i = 0; i < value.length(); i++) {
-            if (value.charAt(i) == target) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    /**
-     * Builds an invalid endpoint exception.
-     *
-     * @param endpoint endpoint value
-     * @param reason   failure reason
-     * @return invalid endpoint exception
-     */
-    private static IllegalArgumentException invalidEndpoint(String endpoint, String reason) {
-        return new IllegalArgumentException("Invalid Temporal endpoint '" + endpoint + "': " + reason);
     }
 
     /**

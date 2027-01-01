@@ -47,6 +47,17 @@ public class SolarYear extends AbstractYear {
     }
 
     /**
+     * Gets the Chinese name of this year.
+     *
+     * @param n The number of units to advance.
+     * @return the localized display name of this year
+     */
+    @Override
+    public SolarYear next(int n) {
+        return fromYear(year + n);
+    }
+
+    /**
      * Creates a SolarYear from a year value.
      *
      * @param year the year (supports 1 to 9999)
@@ -54,16 +65,6 @@ public class SolarYear extends AbstractYear {
      */
     public static SolarYear fromYear(int year) {
         return new SolarYear(year);
-    }
-
-    /**
-     * Validates that the given solar year falls within the supported range (1–9999).
-     *
-     * @param year solar year to validate
-     * @throws IllegalArgumentException if the year is out of range
-     */
-    public static void validate(int year) {
-        validateRange(year, 1, 9999, "solar year");
     }
 
     /**
@@ -90,6 +91,42 @@ public class SolarYear extends AbstractYear {
     }
 
     /**
+     * Gets the list of half-years in this year. Each year has 2 half-years.
+     *
+     * @return a list of 2 SolarHalfYear objects
+     */
+    public List<SolarHalfYear> getHalfYears() {
+        return buildList(2, i -> SolarHalfYear.fromIndex(year, i));
+    }
+
+    /**
+     * Gets the list of months in this year. Each year has 12 months.
+     *
+     * @return a list of 12 SolarMonth objects
+     */
+    public List<SolarMonth> getMonths() {
+        return buildMonths(i -> SolarMonth.fromYm(year, i));
+    }
+
+    /**
+     * Gets the list of quarters in this year. Each year has 4 quarters.
+     *
+     * @return a list of 4 SolarQuarter objects
+     */
+    public List<SolarQuarter> getQuarters() {
+        return buildList(4, i -> SolarQuarter.fromIndex(year, i));
+    }
+
+    /**
+     * Gets the Tibetan calendar (Rabjung) year corresponding to this solar year.
+     *
+     * @return the corresponding RabjungYear
+     */
+    public RabjungYear getRabByungYear() {
+        return RabjungYear.fromYear(year);
+    }
+
+    /**
      * Checks if this is a leap year. Before 1600 (Julian calendar): leap year if divisible by 4. After 1600 (Gregorian
      * calendar): leap year if divisible by 4 but not by 100, unless also divisible by 400.
      *
@@ -113,50 +150,13 @@ public class SolarYear extends AbstractYear {
     }
 
     /**
-     * Gets the Chinese name of this year.
+     * Validates that the given solar year falls within the supported range (1–9999).
      *
-     * @param n The number of units to advance.
-     * @return the localized display name of this year
+     * @param year solar year to validate
+     * @throws IllegalArgumentException if the year is out of range
      */
-    @Override
-    public SolarYear next(int n) {
-        return fromYear(year + n);
-    }
-
-    /**
-     * Gets the list of months in this year. Each year has 12 months.
-     *
-     * @return a list of 12 SolarMonth objects
-     */
-    public List<SolarMonth> getMonths() {
-        return buildMonths(i -> SolarMonth.fromYm(year, i));
-    }
-
-    /**
-     * Gets the list of quarters in this year. Each year has 4 quarters.
-     *
-     * @return a list of 4 SolarQuarter objects
-     */
-    public List<SolarQuarter> getQuarters() {
-        return buildList(4, i -> SolarQuarter.fromIndex(year, i));
-    }
-
-    /**
-     * Gets the list of half-years in this year. Each year has 2 half-years.
-     *
-     * @return a list of 2 SolarHalfYear objects
-     */
-    public List<SolarHalfYear> getHalfYears() {
-        return buildList(2, i -> SolarHalfYear.fromIndex(year, i));
-    }
-
-    /**
-     * Gets the Tibetan calendar (Rabjung) year corresponding to this solar year.
-     *
-     * @return the corresponding RabjungYear
-     */
-    public RabjungYear getRabByungYear() {
-        return RabjungYear.fromYear(year);
+    public static void validate(int year) {
+        validateRange(year, 1, 9999, "solar year");
     }
 
 }

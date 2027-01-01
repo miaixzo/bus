@@ -77,33 +77,6 @@ public class ArrayWrapper<A, E> implements Wrapper<A>, Iterable<E> {
     }
 
     /**
-     * Creates an {@code ArrayWrapper} with a new empty array of the specified component type and length.
-     *
-     * @param componentType The element type of the array.
-     * @param length        The length of the new array.
-     * @param <A>           The type of the array.
-     * @param <E>           The type of elements in the array.
-     * @return A new {@code ArrayWrapper} instance.
-     */
-    public static <A, E> ArrayWrapper<A, E> of(final Class<E> componentType, final int length) {
-        return (ArrayWrapper<A, E>) of(Array.newInstance(componentType, length));
-    }
-
-    /**
-     * Wraps an existing array into an {@code ArrayWrapper}.
-     *
-     * @param array The array to wrap (must not be {@code null}).
-     * @param <A>   The type of the array.
-     * @param <E>   The type of elements in the array.
-     * @return A new {@code ArrayWrapper} instance.
-     * @throws IllegalArgumentException if the provided object is not an array.
-     * @throws NullPointerException     if the provided array is {@code null}.
-     */
-    public static <A, E> ArrayWrapper<A, E> of(final A array) {
-        return new ArrayWrapper<>(array);
-    }
-
-    /**
      * Gets the raw wrapped object.
      *
      * @return the raw object
@@ -114,276 +87,23 @@ public class ArrayWrapper<A, E> implements Wrapper<A>, Iterable<E> {
     }
 
     /**
-     * Gets the length of the wrapped array.
+     * Returns an iterator over elements of type T.
      *
-     * @return The length of the array.
+     * @return an Iterator
      */
-    public int length() {
-        return length;
+    @Override
+    public Iterator<E> iterator() {
+        return new ArrayIterator<>(this.array);
     }
 
     /**
-     * Checks if the wrapped array is a primitive type array.
+     * Returns the string representation of this object.
      *
-     * @return {@code true} if the array is a primitive type array, {@code false} otherwise.
+     * @return the string representation
      */
-    public boolean isPrimitive() {
-        return this.componentType.isPrimitive();
-    }
-
-    /**
-     * Gets the component type of the array. Examples:
-     * <ul>
-     * <li>{@code Object[]} returns {@code Object.class}</li>
-     * <li>{@code String[]} returns {@code String.class}</li>
-     * <li>{@code int[]} returns {@code int.class}</li>
-     * <li>{@code Integer[]} returns {@code Integer.class}</li>
-     * <li>{@code null} returns {@code null}</li>
-     * <li>{@code String} (non-array) returns {@code null}</li>
-     * </ul>
-     *
-     * @return The component type of the array.
-     */
-    public Class<?> getComponentType() {
-        return this.componentType;
-    }
-
-    /**
-     * Gets the class type of the wrapped array.
-     *
-     * @return The class type of the array.
-     */
-    public Class<?> getArrayType() {
-        return array.getClass();
-    }
-
-    /**
-     * Checks if the wrapped array is empty.
-     *
-     * @return {@code true} if the array has a length of 0, {@code false} otherwise.
-     */
-    public boolean isEmpty() {
-        return 0 == length;
-    }
-
-    /**
-     * Gets the element at the specified index in the array. Supports negative indices, where -1 refers to the last
-     * element. If the index is out of bounds, {@code null} is returned.
-     *
-     * @param index The index of the element to retrieve. Supports negative values (e.g., -1 for the last element).
-     * @return The element at the specified index, or {@code null} if the index is out of bounds.
-     */
-    public E get(int index) {
-        final int length = this.length;
-        if (index < 0) {
-            index += length;
-        }
-        if (index < 0 || index >= length) {
-            return null;
-        }
-        return (E) Array.get(array, index);
-    }
-
-    /**
-     * Returns the first non-{@code null} element in the array.
-     *
-     * @return The first non-{@code null} element, or {@code null} if no non-{@code null} elements are found or the
-     *         array is empty.
-     */
-    public E firstNonNull() {
-        return firstMatch(ObjectKit::isNotNull);
-    }
-
-    /**
-     * Returns the first element in the array that matches the given predicate.
-     *
-     * @param matcher The predicate to use for matching.
-     * @return The first matching element, or {@code null} if no matching element is found or the array is empty.
-     */
-    public E firstMatch(final PredicateX<E> matcher) {
-        final int index = matchIndex(matcher);
-        if (index == Normal.__1) {
-            return null;
-        }
-
-        return get(index);
-    }
-
-    /**
-     * Returns the index of the first occurrence of the specified value in the array.
-     *
-     * @param value The element to search for.
-     * @return The index of the first occurrence of the value, or {@link Normal#__1} if not found.
-     */
-    public int indexOf(final Object value) {
-        return matchIndex((object) -> ObjectKit.equals(value, object));
-    }
-
-    /**
-     * Returns the index of the first element in the array that matches the given predicate.
-     *
-     * @param matcher The predicate to use for matching.
-     * @return The index of the first matching element, or {@link Normal#__1} if not found.
-     */
-    public int matchIndex(final PredicateX<E> matcher) {
-        return matchIndex(0, matcher);
-    }
-
-    /**
-     * Returns the index of the first occurrence of the specified value in the array, starting the search from a
-     * specified offset.
-     *
-     * @param value  The element to search for.
-     * @param offset The starting index (inclusive) to begin the search.
-     * @return The index of the first occurrence of the value, or {@link Normal#__1} if not found.
-     */
-    public int indexOf(final Object value, final int offset) {
-        return matchIndex(offset, (object) -> ObjectKit.equals(value, object));
-    }
-
-    /**
-     * Returns the index of the first element in the array that matches the given predicate, starting the search from a
-     * specified offset.
-     *
-     * @param offset  The starting index (inclusive) to begin the search. Must not be negative.
-     * @param matcher The predicate to use for matching.
-     * @return The index of the first matching element, or {@link Normal#__1} if not found.
-     */
-    public int matchIndex(final int offset, final PredicateX<E> matcher) {
-        if (null == matcher && offset < this.length) {
-            return offset;
-        }
-        for (int i = offset; i < length; i++) {
-            if (matcher.test(get(i))) {
-                return i;
-            }
-        }
-
-        return Normal.__1;
-    }
-
-    /**
-     * Returns the index of the last occurrence of the specified value in the array.
-     *
-     * @param value The element to search for.
-     * @return The index of the last occurrence of the value, or {@link Normal#__1} if not found.
-     */
-    public int lastIndexOf(final Object value) {
-        return matchLastIndex((object) -> ObjectKit.equals(value, object));
-    }
-
-    /**
-     * Returns the index of the last element in the array that matches the given predicate (searching backward).
-     *
-     * @param matcher The predicate to use for matching.
-     * @return The index of the last matching element, or {@link Normal#__1} if not found.
-     */
-    public int matchLastIndex(final PredicateX<E> matcher) {
-        return matchLastIndex(length - 1, matcher);
-    }
-
-    /**
-     * Returns the index of the last element in the array that matches the given predicate (searching backward),
-     * starting the search from a specified offset.
-     *
-     * @param offset  The starting index (inclusive) for the backward search, typically {@code array.length - 1}.
-     * @param matcher The predicate to use for matching.
-     * @return The index of the last matching element, or {@link Normal#__1} if not found.
-     */
-    public int matchLastIndex(final int offset, final PredicateX<E> matcher) {
-        if (null == matcher && offset >= 0) {
-            return offset;
-        }
-        for (int i = Math.min(offset, length - 1); i >= 0; i--) {
-            if (matcher.test(get(i))) {
-                return i;
-            }
-        }
-
-        return Normal.__1;
-    }
-
-    /**
-     * Sets the element at the specified index in the array. If the index is less than the current array length, the
-     * element at that position is replaced. If the index is greater than or equal to the current array length, the
-     * array is padded with default values ({@code null} for object types, {@code 0} for primitive types) until the
-     * index is reached, and then the new value is appended.
-     *
-     * @param index The index at which to set the element.
-     * @param value The new element to set.
-     * @return This {@code ArrayWrapper} instance.
-     */
-    public ArrayWrapper<A, E> setOrPadding(final int index, final E value) {
-        return setOrPadding(index, value, (E) ClassKit.getDefaultValue(this.componentType));
-    }
-
-    /**
-     * Sets the element at the specified index in the array. If the index is less than the current array length, the
-     * element at that position is replaced. If the index is greater than or equal to the current array length, the
-     * array is padded with the specified {@code paddingElement} until the index is reached, and then the new value is
-     * appended.
-     *
-     * @param index          The index at which to set the element.
-     * @param value          The new element to set.
-     * @param paddingElement The element to use for padding if the index is beyond the current array length.
-     * @return This {@code ArrayWrapper} instance.
-     */
-    public ArrayWrapper<A, E> setOrPadding(final int index, final E value, final E paddingElement) {
-        return setOrPadding(index, value, paddingElement, (this.length + 1) * 10);
-    }
-
-    /**
-     * Sets the element at the specified index in the array. If the index is less than the current array length, the
-     * element at that position is replaced. If the index is greater than or equal to the current array length, the
-     * array is padded with the specified {@code paddingElement} until the index is reached, and then the new value is
-     * appended. A limit is imposed on how far the index can exceed the current length to prevent excessive memory
-     * allocation.
-     *
-     * @param index          The index at which to set the element.
-     * @param value          The new element to set.
-     * @param paddingElement The element to use for padding if the index is beyond the current array length.
-     * @param indexLimit     The maximum allowed index, used for safety checks to prevent excessively large arrays.
-     * @return This {@code ArrayWrapper} instance.
-     * @throws IndexOutOfBoundsException if the index exceeds the {@code indexLimit}.
-     */
-    public ArrayWrapper<A, E> setOrPadding(
-            final int index,
-            final E value,
-            final E paddingElement,
-            final int indexLimit) {
-        if (index < this.length) {
-            Array.set(array, index, value);
-        } else {
-            // Add a safety check, maximum 10 times the current length
-            Validator.checkIndexLimit(index, indexLimit);
-
-            for (int i = length; i < index; i++) {
-                append(paddingElement);
-            }
-            append(value);
-        }
-
-        return this;
-    }
-
-    /**
-     * Sets the element at the specified index in the array. If the index is less than the current array length, the
-     * element at that position is replaced. If the index is greater than or equal to the current array length, the new
-     * value is appended to the end of the array.
-     *
-     * @param index The index at which to set the element. If greater than or equal to the current length, the element
-     *              is appended.
-     * @param value The new element to set or append.
-     * @return This {@code ArrayWrapper} instance.
-     */
-    public ArrayWrapper<A, E> setOrAppend(final int index, final E value) {
-        if (index < this.length) {
-            Array.set(array, index, value);
-        } else {
-            append(value);
-        }
-
-        return this;
+    @Override
+    public String toString() {
+        return ArrayKit.toString(this.array);
     }
 
     /**
@@ -409,114 +129,6 @@ public class ArrayWrapper<A, E> implements Wrapper<A>, Iterable<E> {
     }
 
     /**
-     * Inserts a new element into the array at a specified position. If the insertion position is negative, it is
-     * counted from the end of the original array. If the insertion position is greater than the original array's
-     * length, the gap is filled with default values.
-     *
-     * @param index   The insertion position. Supports negative values (e.g., -1 inserts before the last element). This
-     *                position refers to the gap *before* the element at that index.
-     * @param element The element to insert.
-     * @return A new {@code ArrayWrapper} instance with the element inserted.
-     */
-    public ArrayWrapper<A, E> insert(final int index, final E element) {
-        return insertArray(index, ArrayKit.wrapSingle(element, this.componentType));
-    }
-
-    /**
-     * Inserts a new array into the current array at a specified position. If the insertion position is negative, it is
-     * counted from the end of the original array. If the insertion position is greater than the original array's
-     * length, the gap is filled with default values.
-     *
-     * @param index         The insertion position. Supports negative values.
-     * @param arrayToInsert The new array to insert.
-     * @return A new {@code ArrayWrapper} instance with the array inserted.
-     */
-    public ArrayWrapper<A, E> insertArray(int index, A arrayToInsert) {
-        final int appendLength = ArrayKit.length(arrayToInsert);
-        if (0 == appendLength) {
-            return this;
-        }
-        if (isEmpty()) {
-            setNewArray((A) Convert.convert(array.getClass(), arrayToInsert));
-            return this;
-        }
-
-        final int len = this.length;
-        if (index < 0) {
-            index = (index % len) + len;
-        }
-
-        // Component type of the existing array
-        // If the component type of the existing array is primitive,
-        // the new array must be converted to that type to avoid ArrayStoreException.
-        if (this.componentType.isPrimitive()) {
-            arrayToInsert = (A) Convert.convert(array.getClass(), arrayToInsert);
-        }
-
-        final A result = (A) Array.newInstance(this.componentType, Math.max(len, index) + appendLength);
-        // Copy original array up to the insertion point
-        System.arraycopy(array, 0, result, 0, Math.min(len, index));
-        // Append the new array
-        System.arraycopy(arrayToInsert, 0, result, index, appendLength);
-        if (index < len) {
-            // Copy remaining part of the original array
-            System.arraycopy(array, index, result, index + appendLength, len - index);
-        }
-        setNewArray(result);
-
-        return this;
-    }
-
-    /**
-     * Replaces elements in the array starting from a specified position with new values.
-     * <ul>
-     * <li>If {@code index} is negative, a new array is generated with the new elements placed at the beginning.</li>
-     * <li>If {@code index} is greater than or equal to the old array's length, a new array is generated with the new
-     * elements appended to the end.</li>
-     * <li>If {@code index + new_elements_count} is greater than the old array's length, a new array is generated where
-     * elements before {@code index} are from the old array, and elements from {@code index} onwards are the new
-     * elements.</li>
-     * <li>Otherwise, elements from the specified {@code index} in the existing array are replaced with the new
-     * elements, and the original array (modified) is returned.</li>
-     * </ul>
-     *
-     * @param index  The starting position for replacement.
-     * @param values The new values or new array to insert.
-     * @return This {@code ArrayWrapper} instance with elements replaced.
-     */
-    public ArrayWrapper<A, E> replace(final int index, final A values) {
-        final int valuesLength = ArrayKit.length(values);
-        if (0 == valuesLength) {
-            return this;
-        }
-        if (isEmpty()) {
-            setNewArray((A) Convert.convert(array.getClass(), values));
-        }
-        if (index < 0) {
-            // Prepend to the beginning
-            return insertArray(0, values);
-        }
-        if (index >= length) {
-            // Out of bounds, append to the end
-            return appendArray(values);
-        }
-
-        // Within the original array's bounds
-        if (length >= valuesLength + index) {
-            System.arraycopy(values, 0, this.array, index, valuesLength);
-            return this;
-        }
-
-        // Out of bounds, replacement length is greater than original array length, create new array
-        final A result = (A) Array.newInstance(this.componentType, index + valuesLength);
-        System.arraycopy(this.array, 0, result, 0, index);
-        System.arraycopy(values, 0, result, index, valuesLength);
-        setNewArray(result);
-
-        return this;
-    }
-
-    /**
      * Applies a specified operation to each element of the array, replacing the element with the modified result.
      *
      * @param editor The editor interface ({@link UnaryOperatorX}) to apply to each element. If {@code null}, the
@@ -532,6 +144,75 @@ public class ArrayWrapper<A, E> implements Wrapper<A>, Iterable<E> {
             setOrAppend(i, editor.apply(get(i)));
         }
         return this;
+    }
+
+    /**
+     * Returns the first element in the array that matches the given predicate.
+     *
+     * @param matcher The predicate to use for matching.
+     * @return The first matching element, or {@code null} if no matching element is found or the array is empty.
+     */
+    public E firstMatch(final PredicateX<E> matcher) {
+        final int index = matchIndex(matcher);
+        if (index == Normal.__1) {
+            return null;
+        }
+
+        return get(index);
+    }
+
+    /**
+     * Returns the first non-{@code null} element in the array.
+     *
+     * @return The first non-{@code null} element, or {@code null} if no non-{@code null} elements are found or the
+     *         array is empty.
+     */
+    public E firstNonNull() {
+        return firstMatch(ObjectKit::isNotNull);
+    }
+
+    /**
+     * Gets the element at the specified index in the array. Supports negative indices, where -1 refers to the last
+     * element. If the index is out of bounds, {@code null} is returned.
+     *
+     * @param index The index of the element to retrieve. Supports negative values (e.g., -1 for the last element).
+     * @return The element at the specified index, or {@code null} if the index is out of bounds.
+     */
+    public E get(int index) {
+        final int length = this.length;
+        if (index < 0) {
+            index += length;
+        }
+        if (index < 0 || index >= length) {
+            return null;
+        }
+        return (E) Array.get(array, index);
+    }
+
+    /**
+     * Gets the class type of the wrapped array.
+     *
+     * @return The class type of the array.
+     */
+    public Class<?> getArrayType() {
+        return array.getClass();
+    }
+
+    /**
+     * Gets the component type of the array. Examples:
+     * <ul>
+     * <li>{@code Object[]} returns {@code Object.class}</li>
+     * <li>{@code String[]} returns {@code String.class}</li>
+     * <li>{@code int[]} returns {@code int.class}</li>
+     * <li>{@code Integer[]} returns {@code Integer.class}</li>
+     * <li>{@code null} returns {@code null}</li>
+     * <li>{@code String} (non-array) returns {@code null}</li>
+     * </ul>
+     *
+     * @return The component type of the array.
+     */
+    public Class<?> getComponentType() {
+        return this.componentType;
     }
 
     /**
@@ -610,6 +291,105 @@ public class ArrayWrapper<A, E> implements Wrapper<A>, Iterable<E> {
     }
 
     /**
+     * Returns the index of the first occurrence of the specified value in the array.
+     *
+     * @param value The element to search for.
+     * @return The index of the first occurrence of the value, or {@link Normal#__1} if not found.
+     */
+    public int indexOf(final Object value) {
+        return matchIndex((object) -> ObjectKit.equals(value, object));
+    }
+
+    /**
+     * Returns the index of the first occurrence of the specified value in the array, starting the search from a
+     * specified offset.
+     *
+     * @param value  The element to search for.
+     * @param offset The starting index (inclusive) to begin the search.
+     * @return The index of the first occurrence of the value, or {@link Normal#__1} if not found.
+     */
+    public int indexOf(final Object value, final int offset) {
+        return matchIndex(offset, (object) -> ObjectKit.equals(value, object));
+    }
+
+    /**
+     * Inserts a new element into the array at a specified position. If the insertion position is negative, it is
+     * counted from the end of the original array. If the insertion position is greater than the original array's
+     * length, the gap is filled with default values.
+     *
+     * @param index   The insertion position. Supports negative values (e.g., -1 inserts before the last element). This
+     *                position refers to the gap *before* the element at that index.
+     * @param element The element to insert.
+     * @return A new {@code ArrayWrapper} instance with the element inserted.
+     */
+    public ArrayWrapper<A, E> insert(final int index, final E element) {
+        return insertArray(index, ArrayKit.wrapSingle(element, this.componentType));
+    }
+
+    /**
+     * Inserts a new array into the current array at a specified position. If the insertion position is negative, it is
+     * counted from the end of the original array. If the insertion position is greater than the original array's
+     * length, the gap is filled with default values.
+     *
+     * @param index         The insertion position. Supports negative values.
+     * @param arrayToInsert The new array to insert.
+     * @return A new {@code ArrayWrapper} instance with the array inserted.
+     */
+    public ArrayWrapper<A, E> insertArray(int index, A arrayToInsert) {
+        final int appendLength = ArrayKit.length(arrayToInsert);
+        if (0 == appendLength) {
+            return this;
+        }
+        if (isEmpty()) {
+            setNewArray((A) Convert.convert(array.getClass(), arrayToInsert));
+            return this;
+        }
+
+        final int len = this.length;
+        if (index < 0) {
+            index = (index % len) + len;
+        }
+
+        // Component type of the existing array
+        // If the component type of the existing array is primitive,
+        // the new array must be converted to that type to avoid ArrayStoreException.
+        if (this.componentType.isPrimitive()) {
+            arrayToInsert = (A) Convert.convert(array.getClass(), arrayToInsert);
+        }
+
+        final A result = (A) Array.newInstance(this.componentType, Math.max(len, index) + appendLength);
+        // Copy original array up to the insertion point
+        System.arraycopy(array, 0, result, 0, Math.min(len, index));
+        // Append the new array
+        System.arraycopy(arrayToInsert, 0, result, index, appendLength);
+        if (index < len) {
+            // Copy remaining part of the original array
+            System.arraycopy(array, index, result, index + appendLength, len - index);
+        }
+        setNewArray(result);
+
+        return this;
+    }
+
+    /**
+     * Checks if the wrapped array is empty.
+     *
+     * @return {@code true} if the array has a length of 0, {@code false} otherwise.
+     */
+    public boolean isEmpty() {
+        return 0 == length;
+    }
+
+    /**
+     * Checks if the wrapped array is a primitive type array.
+     *
+     * @return {@code true} if the array is a primitive type array, {@code false} otherwise.
+     */
+    public boolean isPrimitive() {
+        return this.componentType.isPrimitive();
+    }
+
+    /**
      * Checks if the array is sorted in ascending or descending order using the specified comparator.
      * <p>
      * If an empty array is provided, it returns {@code false}.
@@ -676,23 +456,243 @@ public class ArrayWrapper<A, E> implements Wrapper<A>, Iterable<E> {
     }
 
     /**
-     * Returns an iterator over elements of type T.
+     * Returns the index of the last occurrence of the specified value in the array.
      *
-     * @return an Iterator
+     * @param value The element to search for.
+     * @return The index of the last occurrence of the value, or {@link Normal#__1} if not found.
      */
-    @Override
-    public Iterator<E> iterator() {
-        return new ArrayIterator<>(this.array);
+    public int lastIndexOf(final Object value) {
+        return matchLastIndex((object) -> ObjectKit.equals(value, object));
     }
 
     /**
-     * Returns the string representation of this object.
+     * Gets the length of the wrapped array.
      *
-     * @return the string representation
+     * @return The length of the array.
      */
-    @Override
-    public String toString() {
-        return ArrayKit.toString(this.array);
+    public int length() {
+        return length;
+    }
+
+    /**
+     * Returns the index of the first element in the array that matches the given predicate.
+     *
+     * @param matcher The predicate to use for matching.
+     * @return The index of the first matching element, or {@link Normal#__1} if not found.
+     */
+    public int matchIndex(final PredicateX<E> matcher) {
+        return matchIndex(0, matcher);
+    }
+
+    /**
+     * Returns the index of the first element in the array that matches the given predicate, starting the search from a
+     * specified offset.
+     *
+     * @param offset  The starting index (inclusive) to begin the search. Must not be negative.
+     * @param matcher The predicate to use for matching.
+     * @return The index of the first matching element, or {@link Normal#__1} if not found.
+     */
+    public int matchIndex(final int offset, final PredicateX<E> matcher) {
+        if (null == matcher && offset < this.length) {
+            return offset;
+        }
+        for (int i = offset; i < length; i++) {
+            if (matcher.test(get(i))) {
+                return i;
+            }
+        }
+
+        return Normal.__1;
+    }
+
+    /**
+     * Returns the index of the last element in the array that matches the given predicate (searching backward).
+     *
+     * @param matcher The predicate to use for matching.
+     * @return The index of the last matching element, or {@link Normal#__1} if not found.
+     */
+    public int matchLastIndex(final PredicateX<E> matcher) {
+        return matchLastIndex(length - 1, matcher);
+    }
+
+    /**
+     * Returns the index of the last element in the array that matches the given predicate (searching backward),
+     * starting the search from a specified offset.
+     *
+     * @param offset  The starting index (inclusive) for the backward search, typically {@code array.length - 1}.
+     * @param matcher The predicate to use for matching.
+     * @return The index of the last matching element, or {@link Normal#__1} if not found.
+     */
+    public int matchLastIndex(final int offset, final PredicateX<E> matcher) {
+        if (null == matcher && offset >= 0) {
+            return offset;
+        }
+        for (int i = Math.min(offset, length - 1); i >= 0; i--) {
+            if (matcher.test(get(i))) {
+                return i;
+            }
+        }
+
+        return Normal.__1;
+    }
+
+    /**
+     * Creates an {@code ArrayWrapper} with a new empty array of the specified component type and length.
+     *
+     * @param componentType The element type of the array.
+     * @param length        The length of the new array.
+     * @param <A>           The type of the array.
+     * @param <E>           The type of elements in the array.
+     * @return A new {@code ArrayWrapper} instance.
+     */
+    public static <A, E> ArrayWrapper<A, E> of(final Class<E> componentType, final int length) {
+        return (ArrayWrapper<A, E>) of(Array.newInstance(componentType, length));
+    }
+
+    /**
+     * Wraps an existing array into an {@code ArrayWrapper}.
+     *
+     * @param array The array to wrap (must not be {@code null}).
+     * @param <A>   The type of the array.
+     * @param <E>   The type of elements in the array.
+     * @return A new {@code ArrayWrapper} instance.
+     * @throws IllegalArgumentException if the provided object is not an array.
+     * @throws NullPointerException     if the provided array is {@code null}.
+     */
+    public static <A, E> ArrayWrapper<A, E> of(final A array) {
+        return new ArrayWrapper<>(array);
+    }
+
+    /**
+     * Replaces elements in the array starting from a specified position with new values.
+     * <ul>
+     * <li>If {@code index} is negative, a new array is generated with the new elements placed at the beginning.</li>
+     * <li>If {@code index} is greater than or equal to the old array's length, a new array is generated with the new
+     * elements appended to the end.</li>
+     * <li>If {@code index + new_elements_count} is greater than the old array's length, a new array is generated where
+     * elements before {@code index} are from the old array, and elements from {@code index} onwards are the new
+     * elements.</li>
+     * <li>Otherwise, elements from the specified {@code index} in the existing array are replaced with the new
+     * elements, and the original array (modified) is returned.</li>
+     * </ul>
+     *
+     * @param index  The starting position for replacement.
+     * @param values The new values or new array to insert.
+     * @return This {@code ArrayWrapper} instance with elements replaced.
+     */
+    public ArrayWrapper<A, E> replace(final int index, final A values) {
+        final int valuesLength = ArrayKit.length(values);
+        if (0 == valuesLength) {
+            return this;
+        }
+        if (isEmpty()) {
+            setNewArray((A) Convert.convert(array.getClass(), values));
+        }
+        if (index < 0) {
+            // Prepend to the beginning
+            return insertArray(0, values);
+        }
+        if (index >= length) {
+            // Out of bounds, append to the end
+            return appendArray(values);
+        }
+
+        // Within the original array's bounds
+        if (length >= valuesLength + index) {
+            System.arraycopy(values, 0, this.array, index, valuesLength);
+            return this;
+        }
+
+        // Out of bounds, replacement length is greater than original array length, create new array
+        final A result = (A) Array.newInstance(this.componentType, index + valuesLength);
+        System.arraycopy(this.array, 0, result, 0, index);
+        System.arraycopy(values, 0, result, index, valuesLength);
+        setNewArray(result);
+
+        return this;
+    }
+
+    /**
+     * Sets the element at the specified index in the array. If the index is less than the current array length, the
+     * element at that position is replaced. If the index is greater than or equal to the current array length, the new
+     * value is appended to the end of the array.
+     *
+     * @param index The index at which to set the element. If greater than or equal to the current length, the element
+     *              is appended.
+     * @param value The new element to set or append.
+     * @return This {@code ArrayWrapper} instance.
+     */
+    public ArrayWrapper<A, E> setOrAppend(final int index, final E value) {
+        if (index < this.length) {
+            Array.set(array, index, value);
+        } else {
+            append(value);
+        }
+
+        return this;
+    }
+
+    /**
+     * Sets the element at the specified index in the array. If the index is less than the current array length, the
+     * element at that position is replaced. If the index is greater than or equal to the current array length, the
+     * array is padded with default values ({@code null} for object types, {@code 0} for primitive types) until the
+     * index is reached, and then the new value is appended.
+     *
+     * @param index The index at which to set the element.
+     * @param value The new element to set.
+     * @return This {@code ArrayWrapper} instance.
+     */
+    public ArrayWrapper<A, E> setOrPadding(final int index, final E value) {
+        return setOrPadding(index, value, (E) ClassKit.getDefaultValue(this.componentType));
+    }
+
+    /**
+     * Sets the element at the specified index in the array. If the index is less than the current array length, the
+     * element at that position is replaced. If the index is greater than or equal to the current array length, the
+     * array is padded with the specified {@code paddingElement} until the index is reached, and then the new value is
+     * appended.
+     *
+     * @param index          The index at which to set the element.
+     * @param value          The new element to set.
+     * @param paddingElement The element to use for padding if the index is beyond the current array length.
+     * @return This {@code ArrayWrapper} instance.
+     */
+    public ArrayWrapper<A, E> setOrPadding(final int index, final E value, final E paddingElement) {
+        return setOrPadding(index, value, paddingElement, (this.length + 1) * 10);
+    }
+
+    /**
+     * Sets the element at the specified index in the array. If the index is less than the current array length, the
+     * element at that position is replaced. If the index is greater than or equal to the current array length, the
+     * array is padded with the specified {@code paddingElement} until the index is reached, and then the new value is
+     * appended. A limit is imposed on how far the index can exceed the current length to prevent excessive memory
+     * allocation.
+     *
+     * @param index          The index at which to set the element.
+     * @param value          The new element to set.
+     * @param paddingElement The element to use for padding if the index is beyond the current array length.
+     * @param indexLimit     The maximum allowed index, used for safety checks to prevent excessively large arrays.
+     * @return This {@code ArrayWrapper} instance.
+     * @throws IndexOutOfBoundsException if the index exceeds the {@code indexLimit}.
+     */
+    public ArrayWrapper<A, E> setOrPadding(
+            final int index,
+            final E value,
+            final E paddingElement,
+            final int indexLimit) {
+        if (index < this.length) {
+            Array.set(array, index, value);
+        } else {
+            // Add a safety check, maximum 10 times the current length
+            Validator.checkIndexLimit(index, indexLimit);
+
+            for (int i = length; i < index; i++) {
+                append(paddingElement);
+            }
+            append(value);
+        }
+
+        return this;
     }
 
     /**

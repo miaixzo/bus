@@ -80,26 +80,6 @@ public record MeasurementsAdapter(double calibrationRatio, int offsetX, int offs
     }
 
     /**
-     * Returns the x uncalibrated value.
-     *
-     * @param xVal the x val.
-     * @return the x uncalibrated value.
-     */
-    public double getXUncalibratedValue(double xVal) {
-        return xVal + offsetX;
-    }
-
-    /**
-     * Returns the y uncalibrated value.
-     *
-     * @param yVal the y val.
-     * @return the y uncalibrated value.
-     */
-    public double getYUncalibratedValue(double yVal) {
-        return (upYAxis ? imageHeight - yVal : yVal) + offsetY;
-    }
-
-    /**
      * Returns the x calibrated value.
      *
      * @param xVal the x val.
@@ -110,6 +90,16 @@ public record MeasurementsAdapter(double calibrationRatio, int offsetX, int offs
     }
 
     /**
+     * Returns the x uncalibrated value.
+     *
+     * @param xVal the x val.
+     * @return the x uncalibrated value.
+     */
+    public double getXUncalibratedValue(double xVal) {
+        return xVal + offsetX;
+    }
+
+    /**
      * Returns the y calibrated value.
      *
      * @param yVal the y val.
@@ -117,6 +107,16 @@ public record MeasurementsAdapter(double calibrationRatio, int offsetX, int offs
      */
     public double getYCalibratedValue(double yVal) {
         return calibrationRatio * getYUncalibratedValue(yVal);
+    }
+
+    /**
+     * Returns the y uncalibrated value.
+     *
+     * @param yVal the y val.
+     * @return the y uncalibrated value.
+     */
+    public double getYUncalibratedValue(double yVal) {
+        return (upYAxis ? imageHeight - yVal : yVal) + offsetY;
     }
 
     /**

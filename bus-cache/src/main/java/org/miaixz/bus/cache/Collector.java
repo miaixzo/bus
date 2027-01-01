@@ -36,20 +36,21 @@ import org.miaixz.bus.core.lang.Symbol;
 public interface Collector {
 
     /**
-     * Increments the total number of requests for a specific cache pattern.
+     * Retrieves the current cache hit rate statistics.
      * <p>
-     * This is used to track how frequently a cached method or group is accessed. Example code:
+     * Returns a map where the keys are the cache pattern names and the values are {@link Snapshot} objects containing
+     * the statistics for that pattern. Example code:
      * </p>
      *
      * <pre>{@code
      * Collector collector = new SomeCollectorImpl();
-     * collector.reqIncr("userCache", 1);
+     * Map<String, Snapshot> stats = collector.getHitting();
+     * stats.forEach((pattern, snapshot) -> System.out.println(pattern + ": Hit Rate " + snapshot.getRate()));
      * }</pre>
      *
-     * @param pattern The name of the cache pattern or group.
-     * @param count   The number of requests to add.
+     * @return A map containing the cache patterns and their corresponding hit rate data.
      */
-    void reqIncr(String pattern, int count);
+    Map<String, Snapshot> getHitting();
 
     /**
      * Increments the number of cache hits for a specific cache pattern.
@@ -68,21 +69,20 @@ public interface Collector {
     void hitIncr(String pattern, int count);
 
     /**
-     * Retrieves the current cache hit rate statistics.
+     * Increments the total number of requests for a specific cache pattern.
      * <p>
-     * Returns a map where the keys are the cache pattern names and the values are {@link Snapshot} objects containing
-     * the statistics for that pattern. Example code:
+     * This is used to track how frequently a cached method or group is accessed. Example code:
      * </p>
      *
      * <pre>{@code
      * Collector collector = new SomeCollectorImpl();
-     * Map<String, Snapshot> stats = collector.getHitting();
-     * stats.forEach((pattern, snapshot) -> System.out.println(pattern + ": Hit Rate " + snapshot.getRate()));
+     * collector.reqIncr("userCache", 1);
      * }</pre>
      *
-     * @return A map containing the cache patterns and their corresponding hit rate data.
+     * @param pattern The name of the cache pattern or group.
+     * @param count   The number of requests to add.
      */
-    Map<String, Snapshot> getHitting();
+    void reqIncr(String pattern, int count);
 
     /**
      * Resets the statistics for a specific cache pattern.
@@ -136,8 +136,6 @@ public interface Collector {
      * <p>
      * It stores the number of hits, total requests, and the calculated hit rate percentage.
      * </p>
-     *
-     * @author Kimi Liu
      */
     class Snapshot {
 
@@ -170,24 +168,33 @@ public interface Collector {
         }
 
         /**
-         * Creates a new {@link Snapshot} instance from hit and request counts.
+         * Gets the number of cache hits.
+         *
+         * @return The hit count.
+         */
+        public long getHit() {
+            return hit;
+        }
+
+        /**
+         * Gets the hit rate as a formatted string.
          * <p>
-         * This factory method calculates the hit rate and formats it as a string. Example code:
+         * The format is typically "xx.x%".
          * </p>
          *
-         * <pre>{@code
-         * Snapshot snapshot = Snapshot.newInstance(50, 100);
-         * System.out.println("Hit Rate: " + snapshot.getRate());
-         * }</pre>
-         *
-         * @param hit      The number of cache hits.
-         * @param required The total number of cache requests.
-         * @return A new {@link Snapshot} instance.
+         * @return The formatted hit rate string.
          */
-        public static Snapshot newInstance(long hit, long required) {
-            double rate = (required == 0 ? 0.0 : hit * 100.0 / required);
-            String rateStr = String.format("%.1f%s", rate, Symbol.PERCENT);
-            return new Snapshot(hit, required, rateStr);
+        public String getRate() {
+            return rate;
+        }
+
+        /**
+         * Gets the total number of cache requests.
+         *
+         * @return The request count.
+         */
+        public long getRequired() {
+            return required;
         }
 
         /**
@@ -212,33 +219,24 @@ public interface Collector {
         }
 
         /**
-         * Gets the number of cache hits.
-         *
-         * @return The hit count.
-         */
-        public long getHit() {
-            return hit;
-        }
-
-        /**
-         * Gets the total number of cache requests.
-         *
-         * @return The request count.
-         */
-        public long getRequired() {
-            return required;
-        }
-
-        /**
-         * Gets the hit rate as a formatted string.
+         * Creates a new {@link Snapshot} instance from hit and request counts.
          * <p>
-         * The format is typically "xx.x%".
+         * This factory method calculates the hit rate and formats it as a string. Example code:
          * </p>
          *
-         * @return The formatted hit rate string.
+         * <pre>{@code
+         * Snapshot snapshot = Snapshot.newInstance(50, 100);
+         * System.out.println("Hit Rate: " + snapshot.getRate());
+         * }</pre>
+         *
+         * @param hit      The number of cache hits.
+         * @param required The total number of cache requests.
+         * @return A new {@link Snapshot} instance.
          */
-        public String getRate() {
-            return rate;
+        public static Snapshot newInstance(long hit, long required) {
+            double rate = (required == 0 ? 0.0 : hit * 100.0 / required);
+            String rateStr = String.format("%.1f%s", rate, Symbol.PERCENT);
+            return new Snapshot(hit, required, rateStr);
         }
 
     }

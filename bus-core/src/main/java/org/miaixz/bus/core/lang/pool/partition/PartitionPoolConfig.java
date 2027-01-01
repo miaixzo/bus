@@ -47,21 +47,21 @@ public class PartitionPoolConfig extends PoolConfig {
     }
 
     /**
-     * Creates a new {@code PartitionPoolConfig} instance with default settings.
-     *
-     * @return a new {@code PartitionPoolConfig} instance
-     */
-    public static PartitionPoolConfig of() {
-        return new PartitionPoolConfig();
-    }
-
-    /**
      * Retrieves the number of partitions configured for the object pool.
      *
      * @return the partition size
      */
     public int getPartitionSize() {
         return partitionSize;
+    }
+
+    /**
+     * Creates a new {@code PartitionPoolConfig} instance with default settings.
+     *
+     * @return a new {@code PartitionPoolConfig} instance
+     */
+    public static PartitionPoolConfig of() {
+        return new PartitionPoolConfig();
     }
 
     /**

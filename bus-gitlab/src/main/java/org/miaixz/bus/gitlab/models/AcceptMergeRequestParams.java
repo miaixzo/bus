@@ -70,6 +70,18 @@ public class AcceptMergeRequestParams implements Serializable {
     }
 
     /**
+     * Get the form params specified by this instance.
+     *
+     * @return a GitLabApiForm instance holding the form parameters for this AcceptMergeRequestParams instance
+     */
+    public GitLabForm getForm() {
+        return new GitLabForm().withParam("merge_commit_message", mergeCommitMessage)
+                .withParam("merge_when_pipeline_succeeds", mergeWhenPipelineSucceeds).withParam("sha", sha)
+                .withParam("should_remove_source_branch", shouldRemoveSourceBranch).withParam("squash", squash)
+                .withParam("squash_commit_message", squashCommitMessage);
+    }
+
+    /**
      * Custom merge commit message.
      *
      * @param mergeCommitMessage Custom merge commit message
@@ -133,18 +145,6 @@ public class AcceptMergeRequestParams implements Serializable {
     public AcceptMergeRequestParams withSquashCommitMessage(String squashCommitMessage) {
         this.squashCommitMessage = squashCommitMessage;
         return this;
-    }
-
-    /**
-     * Get the form params specified by this instance.
-     *
-     * @return a GitLabApiForm instance holding the form parameters for this AcceptMergeRequestParams instance
-     */
-    public GitLabForm getForm() {
-        return new GitLabForm().withParam("merge_commit_message", mergeCommitMessage)
-                .withParam("merge_when_pipeline_succeeds", mergeWhenPipelineSucceeds).withParam("sha", sha)
-                .withParam("should_remove_source_branch", shouldRemoveSourceBranch).withParam("squash", squash)
-                .withParam("squash_commit_message", squashCommitMessage);
     }
 
 }

@@ -55,30 +55,6 @@ public class PkceMethod {
     }
 
     /**
-     * Returns a canonical registered value or preserves an unknown extension.
-     *
-     * @param value exact case-sensitive wire value
-     * @return immutable method value
-     */
-    public static PkceMethod of(final String value) {
-        Assert.notBlank(value, "PKCE method must not be blank");
-        return switch (value) {
-            case "S256" -> S256;
-            case "plain" -> PLAIN;
-            default -> new PkceMethod(value);
-        };
-    }
-
-    /**
-     * Returns the exact case-sensitive wire value.
-     *
-     * @return method registration or extension
-     */
-    public String value() {
-        return value;
-    }
-
-    /**
      * Compares this exact method value with another object.
      *
      * @param other candidate object
@@ -100,12 +76,36 @@ public class PkceMethod {
     }
 
     /**
+     * Returns a canonical registered value or preserves an unknown extension.
+     *
+     * @param value exact case-sensitive wire value
+     * @return immutable method value
+     */
+    public static PkceMethod of(final String value) {
+        Assert.notBlank(value, "PKCE method must not be blank");
+        return switch (value) {
+            case "S256" -> S256;
+            case "plain" -> PLAIN;
+            default -> new PkceMethod(value);
+        };
+    }
+
+    /**
      * Returns the non-sensitive wire value for diagnostics.
      *
      * @return exact method value
      */
     @Override
     public String toString() {
+        return value;
+    }
+
+    /**
+     * Returns the exact case-sensitive wire value.
+     *
+     * @return method registration or extension
+     */
+    public String value() {
         return value;
     }
 

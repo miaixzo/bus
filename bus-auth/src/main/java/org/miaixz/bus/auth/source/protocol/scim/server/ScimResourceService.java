@@ -71,82 +71,6 @@ public class ScimResourceService {
     }
 
     /**
-     * Returns the supported standard resource type name.
-     *
-     * @param resource resource candidate
-     * @return User, Group, or {@code null}
-     */
-    private static String type(final Resource resource) {
-        return resource instanceof User ? Scim.ResourceTypes.USER
-                : resource instanceof Group ? Scim.ResourceTypes.GROUP : null;
-    }
-
-    /**
-     * Returns common attributes from a supported resource.
-     *
-     * @param resource User or Group resource
-     * @return common attributes
-     */
-    private static Resource.Common common(final Resource resource) {
-        return resource instanceof User user ? user.common() : ((Group) resource).common();
-    }
-
-    /**
-     * Requires non-null invocation arguments.
-     *
-     * @param request operation request
-     * @param context invocation context
-     * @param timeout shared operation timeout
-     */
-    private static void require(final Object request, final Context context, final Timeout timeout) {
-        Assert.notNull(request, "SCIM operation request must not be null");
-        Assert.notNull(context, "SCIM operation context must not be null");
-        Assert.notNull(timeout, "SCIM operation timeout must not be null");
-    }
-
-    /**
-     * Creates a safe shared Bus failure.
-     *
-     * @param code        shared error code
-     * @param description safe description
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a timeout failure.
-     *
-     * @param operation operation name
-     * @return timeout failure
-     */
-    private static Outcome.Failure timeoutFailure(final String operation) {
-        return failure(ErrorCode._408, "SCIM " + operation + " has no remaining timeout");
-    }
-
-    /**
-     * Creates a store contract failure.
-     *
-     * @param operation operation name
-     * @return store failure
-     */
-    private static Outcome.Failure storeFailure(final String operation) {
-        return failure(ErrorCode._500, "SCIM " + operation + " resource store failed");
-    }
-
-    /**
-     * Creates a completed asynchronous outcome.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Creates one User or Group from its standard request body.
      *
      * @param resource inbound resource body
@@ -180,29 +104,71 @@ public class ScimResourceService {
     }
 
     /**
-     * Retrieves one resource selected by a registered individual target.
+     * Deletes one resource with a separately modeled If-Match header.
      *
      * @param target  route-derived individual target
+     * @param ifMatch optional If-Match entity-tag
      * @param context invocation context
      * @param timeout end-to-end timeout
-     * @return current resource or framework failure
+     * @return empty success or framework failure
      */
-    public CompletionStage<Outcome<Resource>> retrieve(
+    public CompletionStage<Outcome<Void>> delete(
             final ResourceTarget target,
+            final Optional<String> ifMatch,
             final Context context,
             final Timeout timeout) {
         require(target, context, timeout);
-        final Outcome.Failure invalid = target(target, true);
+        final Outcome.Failure invalid = mutation(target, ifMatch);
         if (invalid != null) {
             return completed(Outcome.rejected(invalid));
         }
         if (timeout.expired()) {
-            return completed(Outcome.failed(timeoutFailure("retrieve")));
+            return completed(Outcome.failed(timeoutFailure("delete")));
         }
         try {
-            return resourceResult(store.retrieve(sourceId, target, context, timeout), target.resourceType().name());
+            final CompletionStage<Outcome<Void>> stage = store.delete(sourceId, target, ifMatch, context, timeout);
+            return stage == null ? completed(Outcome.failed(storeFailure("delete")))
+                    : stage.handle(
+                            (outcome, thrown) -> thrown == null && outcome != null ? outcome
+                                    : Outcome.failed(storeFailure("delete")));
         } catch (RuntimeException failure) {
-            return completed(Outcome.failed(storeFailure("retrieve")));
+            return completed(Outcome.failed(storeFailure("delete")));
+        }
+    }
+
+    /**
+     * Applies one atomic PatchOp with its separately modeled target and If-Match header.
+     *
+     * @param request typed patch request association
+     * @param context invocation context
+     * @param timeout end-to-end timeout
+     * @return patched resource or framework failure
+     */
+    public CompletionStage<Outcome<Resource>> patch(
+            final PatchRequest request,
+            final Context context,
+            final Timeout timeout) {
+        require(request, context, timeout);
+        if (!options.serviceProviderConfig().patch().supported()) {
+            return completed(Outcome.rejected(failure(ErrorCode._400, "SCIM PATCH is disabled")));
+        }
+        final Outcome.Failure invalid = mutation(request.target(), request.ifMatch());
+        if (invalid != null) {
+            return completed(Outcome.rejected(invalid));
+        }
+        if (!options.serviceProviderConfig().changePassword().supported() && request.patch().operations().stream()
+                .anyMatch(operation -> operation.value().getOrNull() instanceof PatchOperation.SecretData)) {
+            return completed(Outcome.rejected(failure(ErrorCode._400, "SCIM password change is disabled")));
+        }
+        if (timeout.expired()) {
+            return completed(Outcome.failed(timeoutFailure("patch")));
+        }
+        try {
+            return resourceResult(
+                    store.patch(sourceId, request, context, timeout),
+                    request.target().resourceType().name());
+        } catch (RuntimeException failure) {
+            return completed(Outcome.failed(storeFailure("patch")));
         }
     }
 
@@ -248,71 +214,29 @@ public class ScimResourceService {
     }
 
     /**
-     * Applies one atomic PatchOp with its separately modeled target and If-Match header.
-     *
-     * @param request typed patch request association
-     * @param context invocation context
-     * @param timeout end-to-end timeout
-     * @return patched resource or framework failure
-     */
-    public CompletionStage<Outcome<Resource>> patch(
-            final PatchRequest request,
-            final Context context,
-            final Timeout timeout) {
-        require(request, context, timeout);
-        if (!options.serviceProviderConfig().patch().supported()) {
-            return completed(Outcome.rejected(failure(ErrorCode._400, "SCIM PATCH is disabled")));
-        }
-        final Outcome.Failure invalid = mutation(request.target(), request.ifMatch());
-        if (invalid != null) {
-            return completed(Outcome.rejected(invalid));
-        }
-        if (!options.serviceProviderConfig().changePassword().supported() && request.patch().operations().stream()
-                .anyMatch(operation -> operation.value().getOrNull() instanceof PatchOperation.SecretData)) {
-            return completed(Outcome.rejected(failure(ErrorCode._400, "SCIM password change is disabled")));
-        }
-        if (timeout.expired()) {
-            return completed(Outcome.failed(timeoutFailure("patch")));
-        }
-        try {
-            return resourceResult(
-                    store.patch(sourceId, request, context, timeout),
-                    request.target().resourceType().name());
-        } catch (RuntimeException failure) {
-            return completed(Outcome.failed(storeFailure("patch")));
-        }
-    }
-
-    /**
-     * Deletes one resource with a separately modeled If-Match header.
+     * Retrieves one resource selected by a registered individual target.
      *
      * @param target  route-derived individual target
-     * @param ifMatch optional If-Match entity-tag
      * @param context invocation context
      * @param timeout end-to-end timeout
-     * @return empty success or framework failure
+     * @return current resource or framework failure
      */
-    public CompletionStage<Outcome<Void>> delete(
+    public CompletionStage<Outcome<Resource>> retrieve(
             final ResourceTarget target,
-            final Optional<String> ifMatch,
             final Context context,
             final Timeout timeout) {
         require(target, context, timeout);
-        final Outcome.Failure invalid = mutation(target, ifMatch);
+        final Outcome.Failure invalid = target(target, true);
         if (invalid != null) {
             return completed(Outcome.rejected(invalid));
         }
         if (timeout.expired()) {
-            return completed(Outcome.failed(timeoutFailure("delete")));
+            return completed(Outcome.failed(timeoutFailure("retrieve")));
         }
         try {
-            final CompletionStage<Outcome<Void>> stage = store.delete(sourceId, target, ifMatch, context, timeout);
-            return stage == null ? completed(Outcome.failed(storeFailure("delete")))
-                    : stage.handle(
-                            (outcome, thrown) -> thrown == null && outcome != null ? outcome
-                                    : Outcome.failed(storeFailure("delete")));
+            return resourceResult(store.retrieve(sourceId, target, context, timeout), target.resourceType().name());
         } catch (RuntimeException failure) {
-            return completed(Outcome.failed(storeFailure("delete")));
+            return completed(Outcome.failed(storeFailure("retrieve")));
         }
     }
 
@@ -384,134 +308,35 @@ public class ScimResourceService {
     }
 
     /**
-     * Executes one validated search through the Bus pagination contract and maps it to ListResponse.
+     * Returns common attributes from a supported resource.
      *
-     * @param request validated collection target and common search parameters
-     * @param context invocation context
-     * @param timeout end-to-end timeout
-     * @return standard list response stage
+     * @param resource User or Group resource
+     * @return common attributes
      */
-    private CompletionStage<Outcome<ListResponse>> searchValidated(
-            final SearchQuery request,
-            final Context context,
-            final Timeout timeout) {
-        final ResourceTarget target = request.target();
-        final SearchParameters parameters = request.parameters();
-        final Outcome.Failure invalid = searchParameters(parameters);
-        if (invalid != null) {
-            return completed(Outcome.rejected(invalid));
-        }
-        if (timeout.expired()) {
-            return completed(Outcome.failed(timeoutFailure("search")));
-        }
-        try {
-            final CompletionStage<Outcome<Result<Resource>>> stage = store.search(sourceId, request, context, timeout);
-            if (stage == null) {
-                return completed(Outcome.failed(storeFailure("search")));
-            }
-            return stage.handle((outcome, thrown) -> listOutcome(outcome, thrown, target, parameters));
-        } catch (RuntimeException failure) {
-            return completed(Outcome.failed(storeFailure("search")));
-        }
+    private static Resource.Common common(final Resource resource) {
+        return resource instanceof User user ? user.common() : ((Group) resource).common();
     }
 
     /**
-     * Validates shared standard search limits before invoking the external store.
+     * Creates a completed asynchronous outcome.
      *
-     * @param parameters common GET or POST search parameters
-     * @return validation failure, or {@code null} when valid
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
      */
-    private Outcome.Failure searchParameters(final SearchParameters parameters) {
-        if (!parameters.sortBy().isEmpty() && !options.serviceProviderConfig().sort().supported()) {
-            return failure(ErrorCode._400, "SCIM sorting is disabled");
-        }
-        if (!parameters.count().isEmpty()
-                && parameters.count().getOrThrow() > options.serviceProviderConfig().filter().maxResults()) {
-            return failure(ErrorCode._400, "SCIM search count exceeds the advertised limit");
-        }
-        return null;
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
-     * Validates a registered collection or individual target.
+     * Creates a safe shared Bus failure.
      *
-     * @param value      target candidate
-     * @param individual whether a resource id is required
-     * @return validation failure or {@code null}
+     * @param code        shared error code
+     * @param description safe description
+     * @return closed failure value
      */
-    private Outcome.Failure target(final ResourceTarget value, final boolean individual) {
-        if (value == null || !options.resourceTypes().contains(value.resourceType())) {
-            return failure(ErrorCode._404, "SCIM resource type is not enabled");
-        }
-        if (individual != value.resourceId().isPresent()) {
-            return failure(
-                    ErrorCode._400,
-                    individual ? "SCIM operation requires an individual resource target"
-                            : "SCIM search requires a collection target");
-        }
-        return null;
-    }
-
-    /**
-     * Validates one mutation target and optional conditional header.
-     *
-     * @param target  individual target
-     * @param ifMatch optional If-Match entity-tag
-     * @return validation failure or {@code null}
-     */
-    private Outcome.Failure mutation(final ResourceTarget target, final Optional<String> ifMatch) {
-        final Outcome.Failure invalid = target(target, true);
-        if (invalid != null) {
-            return invalid;
-        }
-        Assert.notNull(ifMatch, "SCIM If-Match container must not be null");
-        if (!options.serviceProviderConfig().etag().supported() && !ifMatch.isEmpty()) {
-            return failure(ErrorCode._412, "SCIM entity-tag preconditions are disabled");
-        }
-        return null;
-    }
-
-    /**
-     * Validates one writable resource body.
-     *
-     * @param resource resource body
-     * @param type     resolved type name
-     * @return validation failure or {@code null}
-     */
-    private Outcome.Failure writable(final Resource resource, final String type) {
-        if (type == null || !options.supports(type)) {
-            return failure(ErrorCode._404, "SCIM resource type is not enabled");
-        }
-        if (resource instanceof User user && !user.password().isEmpty()
-                && !options.serviceProviderConfig().changePassword().supported()) {
-            return failure(ErrorCode._400, "SCIM password change is disabled");
-        }
-        return null;
-    }
-
-    /**
-     * Validates an asynchronous resource result.
-     *
-     * @param stage        external store stage
-     * @param expectedType expected resource type
-     * @return validated outcome stage
-     */
-    private CompletionStage<Outcome<Resource>> resourceResult(
-            final CompletionStage<Outcome<Resource>> stage,
-            final String expectedType) {
-        if (stage == null) {
-            return completed(Outcome.failed(storeFailure("resource")));
-        }
-        return stage.handle((outcome, thrown) -> {
-            if (thrown != null || outcome == null) {
-                return Outcome.failed(storeFailure("resource"));
-            }
-            if (outcome instanceof Outcome.Succeeded<Resource> succeeded
-                    && !validResult(succeeded.value(), expectedType)) {
-                return Outcome.failed(storeFailure("resource"));
-            }
-            return outcome;
-        });
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**
@@ -552,6 +377,163 @@ public class ScimResourceService {
     }
 
     /**
+     * Validates one mutation target and optional conditional header.
+     *
+     * @param target  individual target
+     * @param ifMatch optional If-Match entity-tag
+     * @return validation failure or {@code null}
+     */
+    private Outcome.Failure mutation(final ResourceTarget target, final Optional<String> ifMatch) {
+        final Outcome.Failure invalid = target(target, true);
+        if (invalid != null) {
+            return invalid;
+        }
+        Assert.notNull(ifMatch, "SCIM If-Match container must not be null");
+        if (!options.serviceProviderConfig().etag().supported() && !ifMatch.isEmpty()) {
+            return failure(ErrorCode._412, "SCIM entity-tag preconditions are disabled");
+        }
+        return null;
+    }
+
+    /**
+     * Requires non-null invocation arguments.
+     *
+     * @param request operation request
+     * @param context invocation context
+     * @param timeout shared operation timeout
+     */
+    private static void require(final Object request, final Context context, final Timeout timeout) {
+        Assert.notNull(request, "SCIM operation request must not be null");
+        Assert.notNull(context, "SCIM operation context must not be null");
+        Assert.notNull(timeout, "SCIM operation timeout must not be null");
+    }
+
+    /**
+     * Validates an asynchronous resource result.
+     *
+     * @param stage        external store stage
+     * @param expectedType expected resource type
+     * @return validated outcome stage
+     */
+    private CompletionStage<Outcome<Resource>> resourceResult(
+            final CompletionStage<Outcome<Resource>> stage,
+            final String expectedType) {
+        if (stage == null) {
+            return completed(Outcome.failed(storeFailure("resource")));
+        }
+        return stage.handle((outcome, thrown) -> {
+            if (thrown != null || outcome == null) {
+                return Outcome.failed(storeFailure("resource"));
+            }
+            if (outcome instanceof Outcome.Succeeded<Resource> succeeded
+                    && !validResult(succeeded.value(), expectedType)) {
+                return Outcome.failed(storeFailure("resource"));
+            }
+            return outcome;
+        });
+    }
+
+    /**
+     * Validates shared standard search limits before invoking the external store.
+     *
+     * @param parameters common GET or POST search parameters
+     * @return validation failure, or {@code null} when valid
+     */
+    private Outcome.Failure searchParameters(final SearchParameters parameters) {
+        if (!parameters.sortBy().isEmpty() && !options.serviceProviderConfig().sort().supported()) {
+            return failure(ErrorCode._400, "SCIM sorting is disabled");
+        }
+        if (!parameters.count().isEmpty()
+                && parameters.count().getOrThrow() > options.serviceProviderConfig().filter().maxResults()) {
+            return failure(ErrorCode._400, "SCIM search count exceeds the advertised limit");
+        }
+        return null;
+    }
+
+    /**
+     * Executes one validated search through the Bus pagination contract and maps it to ListResponse.
+     *
+     * @param request validated collection target and common search parameters
+     * @param context invocation context
+     * @param timeout end-to-end timeout
+     * @return standard list response stage
+     */
+    private CompletionStage<Outcome<ListResponse>> searchValidated(
+            final SearchQuery request,
+            final Context context,
+            final Timeout timeout) {
+        final ResourceTarget target = request.target();
+        final SearchParameters parameters = request.parameters();
+        final Outcome.Failure invalid = searchParameters(parameters);
+        if (invalid != null) {
+            return completed(Outcome.rejected(invalid));
+        }
+        if (timeout.expired()) {
+            return completed(Outcome.failed(timeoutFailure("search")));
+        }
+        try {
+            final CompletionStage<Outcome<Result<Resource>>> stage = store.search(sourceId, request, context, timeout);
+            if (stage == null) {
+                return completed(Outcome.failed(storeFailure("search")));
+            }
+            return stage.handle((outcome, thrown) -> listOutcome(outcome, thrown, target, parameters));
+        } catch (RuntimeException failure) {
+            return completed(Outcome.failed(storeFailure("search")));
+        }
+    }
+
+    /**
+     * Creates a store contract failure.
+     *
+     * @param operation operation name
+     * @return store failure
+     */
+    private static Outcome.Failure storeFailure(final String operation) {
+        return failure(ErrorCode._500, "SCIM " + operation + " resource store failed");
+    }
+
+    /**
+     * Validates a registered collection or individual target.
+     *
+     * @param value      target candidate
+     * @param individual whether a resource id is required
+     * @return validation failure or {@code null}
+     */
+    private Outcome.Failure target(final ResourceTarget value, final boolean individual) {
+        if (value == null || !options.resourceTypes().contains(value.resourceType())) {
+            return failure(ErrorCode._404, "SCIM resource type is not enabled");
+        }
+        if (individual != value.resourceId().isPresent()) {
+            return failure(
+                    ErrorCode._400,
+                    individual ? "SCIM operation requires an individual resource target"
+                            : "SCIM search requires a collection target");
+        }
+        return null;
+    }
+
+    /**
+     * Creates a timeout failure.
+     *
+     * @param operation operation name
+     * @return timeout failure
+     */
+    private static Outcome.Failure timeoutFailure(final String operation) {
+        return failure(ErrorCode._408, "SCIM " + operation + " has no remaining timeout");
+    }
+
+    /**
+     * Returns the supported standard resource type name.
+     *
+     * @param resource resource candidate
+     * @return User, Group, or {@code null}
+     */
+    private static String type(final Resource resource) {
+        return resource instanceof User ? Scim.ResourceTypes.USER
+                : resource instanceof Group ? Scim.ResourceTypes.GROUP : null;
+    }
+
+    /**
      * Tests one successful resource result against its protocol invariants.
      *
      * @param resource     returned resource
@@ -572,6 +554,24 @@ public class ScimResourceService {
             return false;
         }
         return common.meta().isEmpty() || expectedType.equals(common.meta().getOrThrow().resourceType());
+    }
+
+    /**
+     * Validates one writable resource body.
+     *
+     * @param resource resource body
+     * @param type     resolved type name
+     * @return validation failure or {@code null}
+     */
+    private Outcome.Failure writable(final Resource resource, final String type) {
+        if (type == null || !options.supports(type)) {
+            return failure(ErrorCode._404, "SCIM resource type is not enabled");
+        }
+        if (resource instanceof User user && !user.password().isEmpty()
+                && !options.serviceProviderConfig().changePassword().supported()) {
+            return failure(ErrorCode._400, "SCIM password change is disabled");
+        }
+        return null;
     }
 
 }

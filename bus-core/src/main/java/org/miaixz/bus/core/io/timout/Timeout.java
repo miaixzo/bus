@@ -40,18 +40,6 @@ public class Timeout {
     public static final Timeout NONE = new Timeout() {
 
         /**
-         * Returns the timeout for cache entries in milliseconds.
-         *
-         * @param timeout The maximum time to wait.
-         * @param unit    The time unit of the {@code timeout} argument.
-         * @return the timeout in milliseconds
-         */
-        @Override
-        public Timeout timeout(long timeout, TimeUnit unit) {
-            return this;
-        }
-
-        /**
          * Deadlinenanotime method.
          *
          * @param deadlineNanoTime The deadline in nanoseconds.
@@ -68,6 +56,18 @@ public class Timeout {
          */
         @Override
         public void throwIfReached() {
+        }
+
+        /**
+         * Returns the timeout for cache entries in milliseconds.
+         *
+         * @param timeout The maximum time to wait.
+         * @param unit    The time unit of the {@code timeout} argument.
+         * @return the timeout in milliseconds
+         */
+        @Override
+        public Timeout timeout(long timeout, TimeUnit unit) {
+            return this;
         }
 
     };
@@ -92,6 +92,109 @@ public class Timeout {
      */
     public Timeout() {
         // No initialization required.
+    }
+
+    /**
+     * Clears any deadline set for this instance.
+     *
+     * @return This {@code Timeout} instance for method chaining.
+     */
+    public Timeout clearDeadline() {
+        this.hasDeadline = false;
+        return this;
+    }
+
+    /**
+     * Clears any timeout set for this instance.
+     *
+     * @return This {@code Timeout} instance for method chaining.
+     */
+    public Timeout clearTimeout() {
+        this.timeoutNanos = 0;
+        return this;
+    }
+
+    /**
+     * Copies the operation timeout duration from another policy. A source without a timeout clears this policy.
+     *
+     * @param source The source policy; {@code null} leaves this policy unchanged.
+     * @return This {@code Timeout} instance for method chaining.
+     */
+    public Timeout copyFrom(Timeout source) {
+        if (source == null) {
+            return this;
+        }
+        long nanos = source.timeoutNanos();
+        return nanos == 0L ? clearTimeout() : timeout(nanos, TimeUnit.NANOSECONDS);
+    }
+
+    /**
+     * Sets the deadline to be {@code duration} from now.
+     *
+     * @param duration The duration from now until the deadline.
+     * @param unit     The time unit of the {@code duration} argument.
+     * @return This {@code Timeout} instance for method chaining.
+     * @throws IllegalArgumentException If {@code duration} is less than or equal to 0, or {@code unit} is null.
+     */
+    public Timeout deadline(long duration, TimeUnit unit) {
+        if (duration <= 0)
+            throw new IllegalArgumentException("duration <= 0: " + duration);
+        if (unit == null)
+            throw new IllegalArgumentException("unit == null");
+        return deadlineNanoTime(System.nanoTime() + unit.toNanos(duration));
+    }
+
+    /**
+     * Returns the deadline in {@linkplain System#nanoTime()} units.
+     *
+     * @return The deadline in nanoseconds.
+     * @throws IllegalStateException If no deadline has been set.
+     */
+    public long deadlineNanoTime() {
+        if (!hasDeadline)
+            throw new IllegalStateException("No deadline");
+        return deadlineNanoTime;
+    }
+
+    /**
+     * Sets the deadline in {@linkplain System#nanoTime()} units. All operations must complete before this time. Use a
+     * deadline to set an upper bound on the total time spent for a sequence of operations.
+     *
+     * @param deadlineNanoTime The deadline in nanoseconds.
+     * @return This {@code Timeout} instance for method chaining.
+     */
+    public Timeout deadlineNanoTime(long deadlineNanoTime) {
+        this.hasDeadline = true;
+        this.deadlineNanoTime = deadlineNanoTime;
+        return this;
+    }
+
+    /**
+     * Returns {@code true} if a deadline is enabled for this timeout.
+     *
+     * @return {@code true} if a deadline is set, {@code false} otherwise.
+     */
+    public boolean hasDeadline() {
+        return hasDeadline;
+    }
+
+    /**
+     * Throws an {@link InterruptedIOException} if the deadline has been reached or if the current thread has been
+     * interrupted. This method does not detect timeouts; timeouts should be implemented to abort ongoing operations
+     * asynchronously.
+     *
+     * @throws IOException If the deadline is reached or the thread is interrupted.
+     */
+    public void throwIfReached() throws IOException {
+        if (Thread.interrupted()) {
+            // Preserve the interrupted status
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("interrupted");
+        }
+
+        if (hasDeadline && deadlineNanoTime - System.nanoTime() <= 0) {
+            throw new InterruptedIOException("deadline reached");
+        }
     }
 
     /**
@@ -133,115 +236,12 @@ public class Timeout {
     }
 
     /**
-     * Copies the operation timeout duration from another policy. A source without a timeout clears this policy.
-     *
-     * @param source The source policy; {@code null} leaves this policy unchanged.
-     * @return This {@code Timeout} instance for method chaining.
-     */
-    public Timeout copyFrom(Timeout source) {
-        if (source == null) {
-            return this;
-        }
-        long nanos = source.timeoutNanos();
-        return nanos == 0L ? clearTimeout() : timeout(nanos, TimeUnit.NANOSECONDS);
-    }
-
-    /**
      * Returns the timeout duration in nanoseconds, or {@code 0} if no timeout is set.
      *
      * @return The timeout duration in nanoseconds.
      */
     public long timeoutNanos() {
         return timeoutNanos;
-    }
-
-    /**
-     * Returns {@code true} if a deadline is enabled for this timeout.
-     *
-     * @return {@code true} if a deadline is set, {@code false} otherwise.
-     */
-    public boolean hasDeadline() {
-        return hasDeadline;
-    }
-
-    /**
-     * Returns the deadline in {@linkplain System#nanoTime()} units.
-     *
-     * @return The deadline in nanoseconds.
-     * @throws IllegalStateException If no deadline has been set.
-     */
-    public long deadlineNanoTime() {
-        if (!hasDeadline)
-            throw new IllegalStateException("No deadline");
-        return deadlineNanoTime;
-    }
-
-    /**
-     * Sets the deadline in {@linkplain System#nanoTime()} units. All operations must complete before this time. Use a
-     * deadline to set an upper bound on the total time spent for a sequence of operations.
-     *
-     * @param deadlineNanoTime The deadline in nanoseconds.
-     * @return This {@code Timeout} instance for method chaining.
-     */
-    public Timeout deadlineNanoTime(long deadlineNanoTime) {
-        this.hasDeadline = true;
-        this.deadlineNanoTime = deadlineNanoTime;
-        return this;
-    }
-
-    /**
-     * Sets the deadline to be {@code duration} from now.
-     *
-     * @param duration The duration from now until the deadline.
-     * @param unit     The time unit of the {@code duration} argument.
-     * @return This {@code Timeout} instance for method chaining.
-     * @throws IllegalArgumentException If {@code duration} is less than or equal to 0, or {@code unit} is null.
-     */
-    public Timeout deadline(long duration, TimeUnit unit) {
-        if (duration <= 0)
-            throw new IllegalArgumentException("duration <= 0: " + duration);
-        if (unit == null)
-            throw new IllegalArgumentException("unit == null");
-        return deadlineNanoTime(System.nanoTime() + unit.toNanos(duration));
-    }
-
-    /**
-     * Clears any timeout set for this instance.
-     *
-     * @return This {@code Timeout} instance for method chaining.
-     */
-    public Timeout clearTimeout() {
-        this.timeoutNanos = 0;
-        return this;
-    }
-
-    /**
-     * Clears any deadline set for this instance.
-     *
-     * @return This {@code Timeout} instance for method chaining.
-     */
-    public Timeout clearDeadline() {
-        this.hasDeadline = false;
-        return this;
-    }
-
-    /**
-     * Throws an {@link InterruptedIOException} if the deadline has been reached or if the current thread has been
-     * interrupted. This method does not detect timeouts; timeouts should be implemented to abort ongoing operations
-     * asynchronously.
-     *
-     * @throws IOException If the deadline is reached or the thread is interrupted.
-     */
-    public void throwIfReached() throws IOException {
-        if (Thread.interrupted()) {
-            // Preserve the interrupted status
-            Thread.currentThread().interrupt();
-            throw new InterruptedIOException("interrupted");
-        }
-
-        if (hasDeadline && deadlineNanoTime - System.nanoTime() <= 0) {
-            throw new InterruptedIOException("deadline reached");
-        }
     }
 
     /**

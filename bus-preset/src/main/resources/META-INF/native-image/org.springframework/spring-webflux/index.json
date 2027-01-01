@@ -1,0 +1,16 @@
+[
+  {
+    "latest": true,
+    "metadata-version": "7.1.0",
+    "source-code-url": "https://repo.maven.apache.org/maven2/org/springframework/spring-webflux/$version$/spring-webflux-$version$-sources.jar",
+    "repository-url": "https://github.com/spring-projects/spring-framework",
+    "documentation-url": "https://repo.maven.apache.org/maven2/org/springframework/spring-webflux/$version$/spring-webflux-$version$-javadoc.jar",
+    "description": "Spring reactive HTTP request handling and annotated web controllers.",
+    "tested-versions": [
+      "7.1.0"
+    ],
+    "allowed-packages": [
+      "org.springframework.web.reactive"
+    ]
+  }
+]

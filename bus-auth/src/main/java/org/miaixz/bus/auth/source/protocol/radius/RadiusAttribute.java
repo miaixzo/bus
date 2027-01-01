@@ -54,16 +54,6 @@ public record RadiusAttribute(Type type, byte[] value) {
     }
 
     /**
-     * Returns a detached copy of the raw Attribute Value.
-     *
-     * @return copied Value octets
-     */
-    @Override
-    public byte[] value() {
-        return value.clone();
-    }
-
-    /**
      * Compares the unsigned Type and raw Value contents.
      *
      * @param other candidate object
@@ -96,6 +86,16 @@ public record RadiusAttribute(Type type, byte[] value) {
     }
 
     /**
+     * Returns a detached copy of the raw Attribute Value.
+     *
+     * @return copied Value octets
+     */
+    @Override
+    public byte[] value() {
+        return value.clone();
+    }
+
+    /**
      * Represents one open IANA RADIUS Attribute Type registry value.
      * <p>
      * Values not named by {@link Radius.Attributes} remain valid so extensions and Vendor-Specific content can pass
@@ -103,7 +103,6 @@ public record RadiusAttribute(Type type, byte[] value) {
      * </p>
      *
      * @param value unsigned one-octet Type value
-     * @author Kimi Liu
      */
     public record Type(int value) {
 

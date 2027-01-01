@@ -59,66 +59,47 @@ public class LookupKit {
     }
 
     /**
-     * Gets a {@link MethodHandles.Lookup} instance with appropriate permissions. This provides a cross-JDK solution to
-     * the permission issues with `findSpecial` and `unreflectSpecial`.
+     * Finds a constructor handle.
      *
-     * @return A {@link MethodHandles.Lookup} instance.
+     * @param callerClass The class.
+     * @param argTypes    The parameter types.
+     * @return The constructor's method handle.
      */
-    public static MethodHandles.Lookup lookup() {
-        return lookup(CallerKit.getCaller());
+    public static MethodHandle findConstructor(final Class<?> callerClass, final Class<?>... argTypes) {
+        final Constructor<?> constructor = ReflectKit.getConstructor(callerClass, argTypes);
+        if (null != constructor) {
+            return LookupKit.unreflect(constructor);
+        }
+        return null;
     }
 
     /**
-     * Gets a {@link MethodHandles.Lookup} instance for a specific class with appropriate permissions.
+     * Finds a constructor handle.
      *
-     * @param callerClass The class or interface to look up from.
-     * @return A {@link MethodHandles.Lookup} instance.
+     * @param callerClass The class.
+     * @param type        The constructor's method type (return type must be `void.class`).
+     * @return The constructor's method handle.
      */
-    public static MethodHandles.Lookup lookup(final Class<?> callerClass) {
-        return factory.lookup(callerClass);
-    }
-
-    /**
-     * Wraps a {@link Method} or {@link Constructor} into a {@link MethodHandle}.
-     *
-     * @param methodOrConstructor The {@link Method} or {@link Constructor}.
-     * @return The corresponding {@link MethodHandle}.
-     * @throws InternalException wrapping {@link IllegalAccessException}.
-     */
-    public static MethodHandle unreflect(final Member methodOrConstructor) throws InternalException {
+    public static MethodHandle findConstructor(final Class<?> callerClass, final MethodType type) {
+        final MethodHandles.Lookup lookup = lookup(callerClass);
         try {
-            if (methodOrConstructor instanceof Method) {
-                return unreflectMethod((Method) methodOrConstructor);
-            } else {
-                return lookup().unreflectConstructor((Constructor<?>) methodOrConstructor);
-            }
+            return lookup.findConstructor(callerClass, type);
+        } catch (final NoSuchMethodException e) {
+            return null;
         } catch (final IllegalAccessException e) {
             throw new InternalException(e);
         }
     }
 
     /**
-     * Converts a {@link Method} into a {@link MethodHandle}.
+     * Finds a constructor handle with exact parameter type matching.
      *
-     * @param method The {@link Method}.
-     * @return The {@link MethodHandle}.
-     * @throws IllegalAccessException if access is denied.
+     * @param callerClass The class.
+     * @param argTypes    The exact parameter types.
+     * @return The constructor's method handle.
      */
-    public static MethodHandle unreflectMethod(final Method method) throws IllegalAccessException {
-        final Class<?> caller = method.getDeclaringClass();
-        final MethodHandles.Lookup lookup = lookup(caller);
-        if (ModifierKit.isDefault(method)) {
-            // For default methods, especially on proxy objects, use unreflectSpecial
-            // to avoid stack overflow from recursive invocation.
-            return lookup.unreflectSpecial(method, caller);
-        }
-
-        try {
-            return lookup.unreflect(method);
-        } catch (final Exception ignore) {
-            // In some cases where direct unreflection fails due to permissions, try unreflectSpecial.
-            return lookup.unreflectSpecial(method, caller);
-        }
+    public static MethodHandle findConstructorExact(final Class<?> callerClass, final Class<?>... argTypes) {
+        return findConstructor(callerClass, MethodType.methodType(void.class, argTypes));
     }
 
     /**
@@ -189,46 +170,65 @@ public class LookupKit {
     }
 
     /**
-     * Finds a constructor handle.
+     * Gets a {@link MethodHandles.Lookup} instance with appropriate permissions. This provides a cross-JDK solution to
+     * the permission issues with `findSpecial` and `unreflectSpecial`.
      *
-     * @param callerClass The class.
-     * @param argTypes    The parameter types.
-     * @return The constructor's method handle.
+     * @return A {@link MethodHandles.Lookup} instance.
      */
-    public static MethodHandle findConstructor(final Class<?> callerClass, final Class<?>... argTypes) {
-        final Constructor<?> constructor = ReflectKit.getConstructor(callerClass, argTypes);
-        if (null != constructor) {
-            return LookupKit.unreflect(constructor);
-        }
-        return null;
+    public static MethodHandles.Lookup lookup() {
+        return lookup(CallerKit.getCaller());
     }
 
     /**
-     * Finds a constructor handle with exact parameter type matching.
+     * Gets a {@link MethodHandles.Lookup} instance for a specific class with appropriate permissions.
      *
-     * @param callerClass The class.
-     * @param argTypes    The exact parameter types.
-     * @return The constructor's method handle.
+     * @param callerClass The class or interface to look up from.
+     * @return A {@link MethodHandles.Lookup} instance.
      */
-    public static MethodHandle findConstructorExact(final Class<?> callerClass, final Class<?>... argTypes) {
-        return findConstructor(callerClass, MethodType.methodType(void.class, argTypes));
+    public static MethodHandles.Lookup lookup(final Class<?> callerClass) {
+        return factory.lookup(callerClass);
     }
 
     /**
-     * Finds a constructor handle.
+     * Wraps a {@link Method} or {@link Constructor} into a {@link MethodHandle}.
      *
-     * @param callerClass The class.
-     * @param type        The constructor's method type (return type must be `void.class`).
-     * @return The constructor's method handle.
+     * @param methodOrConstructor The {@link Method} or {@link Constructor}.
+     * @return The corresponding {@link MethodHandle}.
+     * @throws InternalException wrapping {@link IllegalAccessException}.
      */
-    public static MethodHandle findConstructor(final Class<?> callerClass, final MethodType type) {
-        final MethodHandles.Lookup lookup = lookup(callerClass);
+    public static MethodHandle unreflect(final Member methodOrConstructor) throws InternalException {
         try {
-            return lookup.findConstructor(callerClass, type);
-        } catch (final NoSuchMethodException e) {
-            return null;
+            if (methodOrConstructor instanceof Method) {
+                return unreflectMethod((Method) methodOrConstructor);
+            } else {
+                return lookup().unreflectConstructor((Constructor<?>) methodOrConstructor);
+            }
         } catch (final IllegalAccessException e) {
             throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Converts a {@link Method} into a {@link MethodHandle}.
+     *
+     * @param method The {@link Method}.
+     * @return The {@link MethodHandle}.
+     * @throws IllegalAccessException if access is denied.
+     */
+    public static MethodHandle unreflectMethod(final Method method) throws IllegalAccessException {
+        final Class<?> caller = method.getDeclaringClass();
+        final MethodHandles.Lookup lookup = lookup(caller);
+        if (ModifierKit.isDefault(method)) {
+            // For default methods, especially on proxy objects, use unreflectSpecial
+            // to avoid stack overflow from recursive invocation.
+            return lookup.unreflectSpecial(method, caller);
+        }
+
+        try {
+            return lookup.unreflect(method);
+        } catch (final Exception ignore) {
+            // In some cases where direct unreflection fails due to permissions, try unreflectSpecial.
+            return lookup.unreflectSpecial(method, caller);
         }
     }
 

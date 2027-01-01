@@ -46,30 +46,37 @@ public class CortexExporter implements AutoCloseable {
      * Provider supplying structured snapshots.
      */
     private final Provider provider;
+
     /**
      * Cache-backed transport receiving serialized families.
      */
     private final CacheX<String, String> store;
+
     /**
      * Logical Cortex namespace.
      */
     private final String space;
+
     /**
      * Service identifier included in every storage key.
      */
     private final String serviceId;
+
     /**
      * Period between snapshot exports.
      */
     private final long intervalMillis;
+
     /**
      * Single daemon scheduler owned by this exporter.
      */
     private final ScheduledExecutorService scheduler;
+
     /**
      * One-shot start state.
      */
     private final AtomicBoolean started = new AtomicBoolean();
+
     /**
      * Idempotent close state.
      */
@@ -113,44 +120,59 @@ public class CortexExporter implements AutoCloseable {
     }
 
     /**
-     * Appends one typed metric point to a JSON buffer.
-     *
-     * @param json  destination buffer
-     * @param point metric point
+     * Closes this {@code CortexExporter} and releases any resources it holds.
      */
-    private static void point(StringBuilder json, MetricPoint point) {
-        json.append(Symbol.C_BRACE_LEFT).append("\"attributes\":{");
-        int attributeIndex = 0;
-        for (Attributes.Value<?> attribute : point.attributes().values()) {
-            if (attributeIndex++ > 0)
-                json.append(Symbol.C_COMMA);
-            json.append(Symbol.C_DOUBLE_QUOTES).append(escape(attribute.descriptor().key())).append("\":");
-            Object value = attribute.value();
-            if (value instanceof Number || value instanceof Boolean) {
-                json.append(value);
-            } else {
-                json.append(Symbol.C_DOUBLE_QUOTES).append(escape(String.valueOf(value)))
-                        .append(Symbol.C_DOUBLE_QUOTES);
-            }
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
         }
-        json.append(Symbol.C_BRACE_RIGHT);
-        if (point instanceof LongMetricPoint value) {
-            json.append(",\"value\":").append(value.value());
-        } else if (point instanceof DoubleMetricPoint value) {
-            json.append(",\"value\":").append(value.value());
-        } else if (point instanceof DistributionMetricPoint value) {
-            json.append(",\"count\":").append(value.count()).append(",\"sum\":").append(value.sum()).append(",\"max\":")
-                    .append(value.max()).append(",\"buckets\":[");
-            for (int i = 0; i < value.buckets().size(); i++) {
-                if (i > 0)
-                    json.append(Symbol.C_COMMA);
-                json.append(Symbol.C_BRACE_LEFT).append("\"le\":").append(value.buckets().get(i).upperBound())
-                        .append(",\"count\":").append(value.buckets().get(i).cumulativeCount())
-                        .append(Symbol.C_BRACE_RIGHT);
-            }
-            json.append(Symbol.C_BRACKET_RIGHT);
+        ScheduledFuture<?> scheduled = future;
+        if (scheduled != null) {
+            scheduled.cancel(false);
         }
-        json.append(Symbol.C_BRACE_RIGHT);
+        scheduler.shutdown();
+    }
+
+    /**
+     * Performs one complete snapshot push. Collection failures do not terminate the scheduler.
+     */
+    public void push() {
+        try {
+            MetricSnapshot snapshot = provider.capabilities().snapshot().orElseThrow().snapshot();
+            long ttlMillis = saturatedMultiply(intervalMillis, Builder.CORTEX_TTL_MULTIPLIER);
+            String key = Builder.CORTEX_KEY_PREFIX + space + Symbol.COLON + serviceId + Symbol.COLON + "snapshot";
+            store.write(key, serialize(snapshot), ttlMillis);
+        } catch (RuntimeException exception) {
+            Logger.warn(
+                    false,
+                    "Metrics",
+                    exception,
+                    "Cortex metrics export failed: exception={}",
+                    exception.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Starts periodic export exactly once.
+     *
+     * @throws IllegalStateException if this exporter is closed or was already started
+     */
+    public void start() {
+        if (closed.get()) {
+            throw new IllegalStateException("Cortex exporter is closed");
+        }
+        if (!started.compareAndSet(false, true)) {
+            throw new IllegalStateException("Cortex exporter is already started");
+        }
+        future = scheduler.scheduleAtFixedRate(this::push, intervalMillis, intervalMillis, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * Stops the exporter and its owned scheduler.
+     */
+    public void stop() {
+        close();
     }
 
     /**
@@ -195,14 +217,44 @@ public class CortexExporter implements AutoCloseable {
     }
 
     /**
-     * Multiplies two non-negative values without overflowing.
+     * Appends one typed metric point to a JSON buffer.
      *
-     * @param value      source value
-     * @param multiplier multiplier
-     * @return product, or {@link Long#MAX_VALUE} when it would overflow
+     * @param json  destination buffer
+     * @param point metric point
      */
-    private static long saturatedMultiply(long value, long multiplier) {
-        return value > Long.MAX_VALUE / multiplier ? Long.MAX_VALUE : value * multiplier;
+    private static void point(StringBuilder json, MetricPoint point) {
+        json.append(Symbol.C_BRACE_LEFT).append("\"attributes\":{");
+        int attributeIndex = 0;
+        for (Attributes.Value<?> attribute : point.attributes().values()) {
+            if (attributeIndex++ > 0)
+                json.append(Symbol.C_COMMA);
+            json.append(Symbol.C_DOUBLE_QUOTES).append(escape(attribute.descriptor().key())).append("\":");
+            Object value = attribute.value();
+            if (value instanceof Number || value instanceof Boolean) {
+                json.append(value);
+            } else {
+                json.append(Symbol.C_DOUBLE_QUOTES).append(escape(String.valueOf(value)))
+                        .append(Symbol.C_DOUBLE_QUOTES);
+            }
+        }
+        json.append(Symbol.C_BRACE_RIGHT);
+        if (point instanceof LongMetricPoint value) {
+            json.append(",\"value\":").append(value.value());
+        } else if (point instanceof DoubleMetricPoint value) {
+            json.append(",\"value\":").append(value.value());
+        } else if (point instanceof DistributionMetricPoint value) {
+            json.append(",\"count\":").append(value.count()).append(",\"sum\":").append(value.sum()).append(",\"max\":")
+                    .append(value.max()).append(",\"buckets\":[");
+            for (int i = 0; i < value.buckets().size(); i++) {
+                if (i > 0)
+                    json.append(Symbol.C_COMMA);
+                json.append(Symbol.C_BRACE_LEFT).append("\"le\":").append(value.buckets().get(i).upperBound())
+                        .append(",\"count\":").append(value.buckets().get(i).cumulativeCount())
+                        .append(Symbol.C_BRACE_RIGHT);
+            }
+            json.append(Symbol.C_BRACKET_RIGHT);
+        }
+        json.append(Symbol.C_BRACE_RIGHT);
     }
 
     /**
@@ -217,6 +269,17 @@ public class CortexExporter implements AutoCloseable {
         } catch (ArithmeticException exception) {
             return Long.MAX_VALUE;
         }
+    }
+
+    /**
+     * Multiplies two non-negative values without overflowing.
+     *
+     * @param value      source value
+     * @param multiplier multiplier
+     * @return product, or {@link Long#MAX_VALUE} when it would overflow
+     */
+    private static long saturatedMultiply(long value, long multiplier) {
+        return value > Long.MAX_VALUE / multiplier ? Long.MAX_VALUE : value * multiplier;
     }
 
     /**
@@ -247,59 +310,6 @@ public class CortexExporter implements AutoCloseable {
             json.append("]}");
         }
         return json.append("]}").toString();
-    }
-
-    /**
-     * Starts periodic export exactly once.
-     *
-     * @throws IllegalStateException if this exporter is closed or was already started
-     */
-    public void start() {
-        if (closed.get()) {
-            throw new IllegalStateException("Cortex exporter is closed");
-        }
-        if (!started.compareAndSet(false, true)) {
-            throw new IllegalStateException("Cortex exporter is already started");
-        }
-        future = scheduler.scheduleAtFixedRate(this::push, intervalMillis, intervalMillis, TimeUnit.MILLISECONDS);
-    }
-
-    /**
-     * Stops the exporter and its owned scheduler.
-     */
-    public void stop() {
-        close();
-    }
-
-    /**
-     * Performs one complete snapshot push. Collection failures do not terminate the scheduler.
-     */
-    public void push() {
-        try {
-            MetricSnapshot snapshot = provider.capabilities().snapshot().orElseThrow().snapshot();
-            long ttlMillis = saturatedMultiply(intervalMillis, Builder.CORTEX_TTL_MULTIPLIER);
-            String key = Builder.CORTEX_KEY_PREFIX + space + Symbol.COLON + serviceId + Symbol.COLON + "snapshot";
-            store.write(key, serialize(snapshot), ttlMillis);
-        } catch (RuntimeException exception) {
-            Logger.warn(
-                    false,
-                    "Metrics",
-                    exception,
-                    "Cortex metrics export failed: exception={}",
-                    exception.getClass().getSimpleName());
-        }
-    }
-
-    @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        ScheduledFuture<?> scheduled = future;
-        if (scheduled != null) {
-            scheduled.cancel(false);
-        }
-        scheduler.shutdown();
     }
 
 }

@@ -48,6 +48,71 @@ public class PersonalAccessTokenApi extends AbstractApi {
     }
 
     /**
+     * Get information about the personal access token used in the request header. Only working with GitLab 16.0 and
+     * above.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /personal_access_tokens/self</code>
+     * </pre>
+     *
+     * @return the specified PersonalAccessToken.
+     * @throws RelevantException if any exception occurs
+     */
+    public PersonalAccessToken getPersonalAccessToken() throws RelevantException {
+        return getPersonalAccessToken("self");
+    }
+
+    /**
+     * Get a specific personal access token. Only working with GitLab 16.0 and above.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /personal_access_tokens/:id</code>
+     * </pre>
+     *
+     * @param id ID of the personal access token
+     * @return the specified PersonalAccessToken.
+     * @throws RelevantException if any exception occurs
+     */
+    public PersonalAccessToken getPersonalAccessToken(String id) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "personal_access_tokens", id);
+        return (response.readEntity(PersonalAccessToken.class));
+    }
+
+    /**
+     * Get information about the personal access token used in the request header. Only working with GitLab 16.0 and
+     * above.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /personal_access_tokens</code>
+     * </pre>
+     *
+     * @return the specified PersonalAccessToken.
+     * @throws RelevantException if any exception occurs
+     */
+    public List<PersonalAccessToken> getPersonalAccessTokens() throws RelevantException {
+        Response response = get(Response.Status.OK, null, "personal_access_tokens");
+        return response.readEntity(new GenericType<>() {
+        });
+    }
+
+    /**
+     * Revokes a personal access token. Available only for admin users.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /personal_access_tokens/:token_id</code>
+     * </pre>
+     *
+     * @param tokenId the personal access token ID to revoke
+     * @throws RelevantException if any exception occurs
+     */
+    public void revokePersonalAccessToken(Long tokenId) throws RelevantException {
+        if (tokenId == null) {
+            throw new RuntimeException("tokenId cannot be null");
+        }
+        delete(Response.Status.NO_CONTENT, null, "personal_access_tokens", tokenId);
+    }
+
+    /**
      * Rotates the given personal access token. The token is revoked and a new one which will expire in one week is
      * created to replace it. Only working with GitLab 16.0 and above.
      *
@@ -96,71 +161,6 @@ public class PersonalAccessTokenApi extends AbstractApi {
 
         Response response = post(Response.Status.OK, formData, "personal_access_tokens", id, "rotate");
         return (response.readEntity(PersonalAccessToken.class));
-    }
-
-    /**
-     * Get information about the personal access token used in the request header. Only working with GitLab 16.0 and
-     * above.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /personal_access_tokens</code>
-     * </pre>
-     *
-     * @return the specified PersonalAccessToken.
-     * @throws RelevantException if any exception occurs
-     */
-    public List<PersonalAccessToken> getPersonalAccessTokens() throws RelevantException {
-        Response response = get(Response.Status.OK, null, "personal_access_tokens");
-        return response.readEntity(new GenericType<>() {
-        });
-    }
-
-    /**
-     * Get information about the personal access token used in the request header. Only working with GitLab 16.0 and
-     * above.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /personal_access_tokens/self</code>
-     * </pre>
-     *
-     * @return the specified PersonalAccessToken.
-     * @throws RelevantException if any exception occurs
-     */
-    public PersonalAccessToken getPersonalAccessToken() throws RelevantException {
-        return getPersonalAccessToken("self");
-    }
-
-    /**
-     * Get a specific personal access token. Only working with GitLab 16.0 and above.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /personal_access_tokens/:id</code>
-     * </pre>
-     *
-     * @param id ID of the personal access token
-     * @return the specified PersonalAccessToken.
-     * @throws RelevantException if any exception occurs
-     */
-    public PersonalAccessToken getPersonalAccessToken(String id) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "personal_access_tokens", id);
-        return (response.readEntity(PersonalAccessToken.class));
-    }
-
-    /**
-     * Revokes a personal access token. Available only for admin users.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /personal_access_tokens/:token_id</code>
-     * </pre>
-     *
-     * @param tokenId the personal access token ID to revoke
-     * @throws RelevantException if any exception occurs
-     */
-    public void revokePersonalAccessToken(Long tokenId) throws RelevantException {
-        if (tokenId == null) {
-            throw new RuntimeException("tokenId cannot be null");
-        }
-        delete(Response.Status.NO_CONTENT, null, "personal_access_tokens", tokenId);
     }
 
 }

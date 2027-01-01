@@ -65,178 +65,89 @@ public class AnyTrustManager extends X509ExtendedTrustManager {
     }
 
     /**
-     * Gets the default {@link X509TrustManager} (SunX509). This method is mainly used to get the
-     * {@link X509TrustManager} for self-signed certificates.
+     * Checks that the client certificate chain is trusted. This implementation trusts all clients.
      *
-     * @return The default {@link X509TrustManager}, or {@code null} if not found.
+     * @param chain    the peer certificate chain.
+     * @param authType the authentication type.
      */
-    public static X509TrustManager getDefaultTrustManager() {
-        return getTrustManager(null, null);
+    @Override
+    public void checkClientTrusted(final X509Certificate[] chain, final String authType) {
+        // Trust all clients
     }
 
     /**
-     * Gets the specified {@link X509TrustManager}. This method is mainly used to get the {@link X509TrustManager} for
-     * self-signed certificates.
+     * Checks that the client certificate chain is trusted. This implementation trusts all clients.
      *
-     * @param keyStore The {@link KeyStore}.
-     * @param provider The algorithm provider (e.g., Bouncy Castle), or {@code null} for the default.
-     * @return The specified {@link X509TrustManager}, or {@code null} if not found.
+     * @param x509Certificates the peer certificate chain.
+     * @param s                the authentication type.
+     * @param socket           the socket for the connection.
      */
-    public static X509TrustManager getTrustManager(final KeyStore keyStore, final Provider provider) {
-        return getTrustManager(keyStore, null, provider);
+    @Override
+    public void checkClientTrusted(final X509Certificate[] x509Certificates, final String s, final Socket socket) {
+        // Trust all clients
     }
 
     /**
-     * Gets the specified {@link X509TrustManager}. This method is mainly used to get the {@link X509TrustManager} for
-     * self-signed certificates.
+     * Checks that the client certificate chain is trusted. This implementation trusts all clients.
      *
-     * @param keyStore  The {@link KeyStore}.
-     * @param algorithm The algorithm name (e.g., "SunX509"), or {@code null} for the default.
-     * @param provider  The algorithm provider (e.g., Bouncy Castle), or {@code null} for the default (SunJSSE).
-     * @return The specified {@link X509TrustManager}, or {@code null} if not found.
+     * @param x509Certificates the peer certificate chain.
+     * @param s                the authentication type.
+     * @param sslEngine        the engine for the connection.
      */
-    public static X509TrustManager getTrustManager(
-            final KeyStore keyStore,
-            final String algorithm,
-            final Provider provider) {
-        final TrustManager[] tms = getTrustManagers(keyStore, algorithm, provider);
-        for (final TrustManager tm : tms) {
-            if (tm instanceof X509TrustManager) {
-                return (X509TrustManager) tm;
-            }
-        }
-
-        return null;
+    @Override
+    public void checkClientTrusted(
+            final X509Certificate[] x509Certificates,
+            final String s,
+            final SSLEngine sslEngine) {
+        // Trust all clients
     }
 
     /**
-     * Gets the default {@link TrustManager}s (SunX509). This method is mainly used to get the {@link TrustManager}s for
-     * self-signed certificates.
+     * Checks that the server certificate chain is trusted. This implementation trusts all servers.
      *
-     * @return An array of default {@link TrustManager}s.
+     * @param chain    the peer certificate chain.
+     * @param authType the authentication type.
      */
-    public static TrustManager[] getDefaultTrustManagers() {
-        return getTrustManagers(null);
+    @Override
+    public void checkServerTrusted(final X509Certificate[] chain, final String authType) {
+        // Trust all servers
     }
 
     /**
-     * Gets the specified {@link TrustManager}s. This method is mainly used to get the {@link TrustManager}s for
-     * self-signed certificates.
+     * Checks that the server certificate chain is trusted. This implementation trusts all servers.
      *
-     * @param keyStore The {@link KeyStore}.
-     * @return An array of {@link TrustManager}s.
+     * @param x509Certificates the peer certificate chain.
+     * @param s                the authentication type.
+     * @param socket           the socket for the connection.
      */
-    public static TrustManager[] getTrustManagers(final KeyStore keyStore) {
-        return getTrustManagers(keyStore, null, null);
+    @Override
+    public void checkServerTrusted(final X509Certificate[] x509Certificates, final String s, final Socket socket) {
+        // Trust all servers
     }
 
     /**
-     * Gets the specified {@link TrustManager}s. This method is mainly used to get the {@link TrustManager}s for
-     * self-signed certificates.
+     * Checks that the server certificate chain is trusted. This implementation trusts all servers.
      *
-     * @param keyStore  The {@link KeyStore}.
-     * @param algorithm The algorithm name (e.g., "SunX509"), or {@code null} for the default.
-     * @param provider  The algorithm provider (e.g., Bouncy Castle), or {@code null} for the default (SunJSSE).
-     * @return An array of {@link TrustManager}s.
+     * @param x509Certificates the peer certificate chain.
+     * @param s                the authentication type.
+     * @param sslEngine        the engine for the connection.
      */
-    public static TrustManager[] getTrustManagers(
-            final KeyStore keyStore,
-            final String algorithm,
-            final Provider provider) {
-        return getTrustManagerFactory(keyStore, algorithm, provider).getTrustManagers();
+    @Override
+    public void checkServerTrusted(
+            final X509Certificate[] x509Certificates,
+            final String s,
+            final SSLEngine sslEngine) {
+        // Trust all servers
     }
 
     /**
-     * Gets the specified {@link TrustManagerFactory}.
+     * Returns an empty array of accepted issuers since all certificates are trusted.
      *
-     * @param keyStore  The {@link KeyStore}.
-     * @param algorithm The algorithm name (e.g., "SunX509"), or {@code null} for the default.
-     * @param provider  The algorithm provider (e.g., Bouncy Castle), or {@code null} for the default (SunJSSE).
-     * @return The specified {@link TrustManagerFactory}.
-     * @throws CryptoException if the algorithm is not found or the factory cannot be initialized.
+     * @return an empty array of {@link X509Certificate}.
      */
-    public static TrustManagerFactory getTrustManagerFactory(
-            final KeyStore keyStore,
-            String algorithm,
-            final Provider provider) {
-        final TrustManagerFactory tmf;
-
-        if (StringKit.isEmpty(algorithm)) {
-            algorithm = TrustManagerFactory.getDefaultAlgorithm();
-        }
-        try {
-            if (null == provider) {
-                tmf = TrustManagerFactory.getInstance(algorithm);
-            } else {
-                tmf = TrustManagerFactory.getInstance(algorithm, provider);
-            }
-        } catch (final NoSuchAlgorithmException e) {
-            throw new CryptoException(e);
-        }
-        try {
-            tmf.init(keyStore);
-        } catch (final KeyStoreException e) {
-            throw new CryptoException(e);
-        }
-
-        return tmf;
-    }
-
-    /**
-     * Creates a {@link KeyStore} from the given certificates.
-     *
-     * @param certs The certificates.
-     * @return The created {@link KeyStore}.
-     * @throws KeyStoreException if the KeyStore cannot be created.
-     */
-    public static KeyStore createKeyStore(X509Certificate... certs) throws KeyStoreException {
-        KeyStore ks = KeyStore.getInstance("PKCS12");
-        try {
-            ks.load(null);
-        } catch (IOException | CertificateException | NoSuchAlgorithmException e) {
-            throw new AssertionError(e);
-        }
-        for (X509Certificate cert : certs)
-            ks.setCertificateEntry(cert.getSubjectX500Principal().getName(), cert);
-        return ks;
-    }
-
-    /**
-     * Loads a {@link KeyStore} from a URL.
-     *
-     * @param type     The type of the KeyStore.
-     * @param url      The URL of the KeyStore.
-     * @param password The password for the KeyStore.
-     * @return The loaded {@link KeyStore}.
-     * @throws IOException              if an I/O error occurs.
-     * @throws KeyStoreException        if the KeyStore cannot be loaded.
-     * @throws NoSuchAlgorithmException if the algorithm used to check the integrity of the keystore cannot be found.
-     * @throws CertificateException     if any of the certificates in the keystore could not be loaded.
-     */
-    public static KeyStore loadKeyStore(String type, String url, String password)
-            throws IOException, KeyStoreException, NoSuchAlgorithmException, CertificateException {
-        return loadKeyStore(type, url, password.toCharArray());
-    }
-
-    /**
-     * Loads a {@link KeyStore} from a URL.
-     *
-     * @param type     The type of the KeyStore.
-     * @param url      The URL of the KeyStore.
-     * @param password The password for the KeyStore.
-     * @return The loaded {@link KeyStore}.
-     * @throws IOException              if an I/O error occurs.
-     * @throws KeyStoreException        if the KeyStore cannot be loaded.
-     * @throws NoSuchAlgorithmException if the algorithm used to check the integrity of the keystore cannot be found.
-     * @throws CertificateException     if any of the certificates in the keystore could not be loaded.
-     */
-    public static KeyStore loadKeyStore(String type, String url, char[] password)
-            throws IOException, KeyStoreException, NoSuchAlgorithmException, CertificateException {
-        KeyStore ks = KeyStore.getInstance(type);
-        try (InputStream in = IoKit.openFileOrURL(url)) {
-            ks.load(in, password);
-        }
-        return ks;
+    @Override
+    public X509Certificate[] getAcceptedIssuers() {
+        return EMPTY_X509_CERTIFICATE_ARRAY;
     }
 
     /**
@@ -315,6 +226,25 @@ public class AnyTrustManager extends X509ExtendedTrustManager {
     }
 
     /**
+     * Creates a {@link KeyStore} from the given certificates.
+     *
+     * @param certs The certificates.
+     * @return The created {@link KeyStore}.
+     * @throws KeyStoreException if the KeyStore cannot be created.
+     */
+    public static KeyStore createKeyStore(X509Certificate... certs) throws KeyStoreException {
+        KeyStore ks = KeyStore.getInstance("PKCS12");
+        try {
+            ks.load(null);
+        } catch (IOException | CertificateException | NoSuchAlgorithmException e) {
+            throw new AssertionError(e);
+        }
+        for (X509Certificate cert : certs)
+            ks.setCertificateEntry(cert.getSubjectX500Principal().getName(), cert);
+        return ks;
+    }
+
+    /**
      * Creates a {@link TrustManager}.
      *
      * @param ks The {@link KeyStore}.
@@ -378,89 +308,159 @@ public class AnyTrustManager extends X509ExtendedTrustManager {
     }
 
     /**
-     * Returns an empty array of accepted issuers since all certificates are trusted.
+     * Gets the default {@link X509TrustManager} (SunX509). This method is mainly used to get the
+     * {@link X509TrustManager} for self-signed certificates.
      *
-     * @return an empty array of {@link X509Certificate}.
+     * @return The default {@link X509TrustManager}, or {@code null} if not found.
      */
-    @Override
-    public X509Certificate[] getAcceptedIssuers() {
-        return EMPTY_X509_CERTIFICATE_ARRAY;
+    public static X509TrustManager getDefaultTrustManager() {
+        return getTrustManager(null, null);
     }
 
     /**
-     * Checks that the client certificate chain is trusted. This implementation trusts all clients.
+     * Gets the default {@link TrustManager}s (SunX509). This method is mainly used to get the {@link TrustManager}s for
+     * self-signed certificates.
      *
-     * @param chain    the peer certificate chain.
-     * @param authType the authentication type.
+     * @return An array of default {@link TrustManager}s.
      */
-    @Override
-    public void checkClientTrusted(final X509Certificate[] chain, final String authType) {
-        // Trust all clients
+    public static TrustManager[] getDefaultTrustManagers() {
+        return getTrustManagers(null);
     }
 
     /**
-     * Checks that the server certificate chain is trusted. This implementation trusts all servers.
+     * Gets the specified {@link X509TrustManager}. This method is mainly used to get the {@link X509TrustManager} for
+     * self-signed certificates.
      *
-     * @param chain    the peer certificate chain.
-     * @param authType the authentication type.
+     * @param keyStore The {@link KeyStore}.
+     * @param provider The algorithm provider (e.g., Bouncy Castle), or {@code null} for the default.
+     * @return The specified {@link X509TrustManager}, or {@code null} if not found.
      */
-    @Override
-    public void checkServerTrusted(final X509Certificate[] chain, final String authType) {
-        // Trust all servers
+    public static X509TrustManager getTrustManager(final KeyStore keyStore, final Provider provider) {
+        return getTrustManager(keyStore, null, provider);
     }
 
     /**
-     * Checks that the client certificate chain is trusted. This implementation trusts all clients.
+     * Gets the specified {@link X509TrustManager}. This method is mainly used to get the {@link X509TrustManager} for
+     * self-signed certificates.
      *
-     * @param x509Certificates the peer certificate chain.
-     * @param s                the authentication type.
-     * @param socket           the socket for the connection.
+     * @param keyStore  The {@link KeyStore}.
+     * @param algorithm The algorithm name (e.g., "SunX509"), or {@code null} for the default.
+     * @param provider  The algorithm provider (e.g., Bouncy Castle), or {@code null} for the default (SunJSSE).
+     * @return The specified {@link X509TrustManager}, or {@code null} if not found.
      */
-    @Override
-    public void checkClientTrusted(final X509Certificate[] x509Certificates, final String s, final Socket socket) {
-        // Trust all clients
+    public static X509TrustManager getTrustManager(
+            final KeyStore keyStore,
+            final String algorithm,
+            final Provider provider) {
+        final TrustManager[] tms = getTrustManagers(keyStore, algorithm, provider);
+        for (final TrustManager tm : tms) {
+            if (tm instanceof X509TrustManager) {
+                return (X509TrustManager) tm;
+            }
+        }
+
+        return null;
     }
 
     /**
-     * Checks that the server certificate chain is trusted. This implementation trusts all servers.
+     * Gets the specified {@link TrustManagerFactory}.
      *
-     * @param x509Certificates the peer certificate chain.
-     * @param s                the authentication type.
-     * @param socket           the socket for the connection.
+     * @param keyStore  The {@link KeyStore}.
+     * @param algorithm The algorithm name (e.g., "SunX509"), or {@code null} for the default.
+     * @param provider  The algorithm provider (e.g., Bouncy Castle), or {@code null} for the default (SunJSSE).
+     * @return The specified {@link TrustManagerFactory}.
+     * @throws CryptoException if the algorithm is not found or the factory cannot be initialized.
      */
-    @Override
-    public void checkServerTrusted(final X509Certificate[] x509Certificates, final String s, final Socket socket) {
-        // Trust all servers
+    public static TrustManagerFactory getTrustManagerFactory(
+            final KeyStore keyStore,
+            String algorithm,
+            final Provider provider) {
+        final TrustManagerFactory tmf;
+
+        if (StringKit.isEmpty(algorithm)) {
+            algorithm = TrustManagerFactory.getDefaultAlgorithm();
+        }
+        try {
+            if (null == provider) {
+                tmf = TrustManagerFactory.getInstance(algorithm);
+            } else {
+                tmf = TrustManagerFactory.getInstance(algorithm, provider);
+            }
+        } catch (final NoSuchAlgorithmException e) {
+            throw new CryptoException(e);
+        }
+        try {
+            tmf.init(keyStore);
+        } catch (final KeyStoreException e) {
+            throw new CryptoException(e);
+        }
+
+        return tmf;
     }
 
     /**
-     * Checks that the client certificate chain is trusted. This implementation trusts all clients.
+     * Gets the specified {@link TrustManager}s. This method is mainly used to get the {@link TrustManager}s for
+     * self-signed certificates.
      *
-     * @param x509Certificates the peer certificate chain.
-     * @param s                the authentication type.
-     * @param sslEngine        the engine for the connection.
+     * @param keyStore The {@link KeyStore}.
+     * @return An array of {@link TrustManager}s.
      */
-    @Override
-    public void checkClientTrusted(
-            final X509Certificate[] x509Certificates,
-            final String s,
-            final SSLEngine sslEngine) {
-        // Trust all clients
+    public static TrustManager[] getTrustManagers(final KeyStore keyStore) {
+        return getTrustManagers(keyStore, null, null);
     }
 
     /**
-     * Checks that the server certificate chain is trusted. This implementation trusts all servers.
+     * Gets the specified {@link TrustManager}s. This method is mainly used to get the {@link TrustManager}s for
+     * self-signed certificates.
      *
-     * @param x509Certificates the peer certificate chain.
-     * @param s                the authentication type.
-     * @param sslEngine        the engine for the connection.
+     * @param keyStore  The {@link KeyStore}.
+     * @param algorithm The algorithm name (e.g., "SunX509"), or {@code null} for the default.
+     * @param provider  The algorithm provider (e.g., Bouncy Castle), or {@code null} for the default (SunJSSE).
+     * @return An array of {@link TrustManager}s.
      */
-    @Override
-    public void checkServerTrusted(
-            final X509Certificate[] x509Certificates,
-            final String s,
-            final SSLEngine sslEngine) {
-        // Trust all servers
+    public static TrustManager[] getTrustManagers(
+            final KeyStore keyStore,
+            final String algorithm,
+            final Provider provider) {
+        return getTrustManagerFactory(keyStore, algorithm, provider).getTrustManagers();
+    }
+
+    /**
+     * Loads a {@link KeyStore} from a URL.
+     *
+     * @param type     The type of the KeyStore.
+     * @param url      The URL of the KeyStore.
+     * @param password The password for the KeyStore.
+     * @return The loaded {@link KeyStore}.
+     * @throws IOException              if an I/O error occurs.
+     * @throws KeyStoreException        if the KeyStore cannot be loaded.
+     * @throws NoSuchAlgorithmException if the algorithm used to check the integrity of the keystore cannot be found.
+     * @throws CertificateException     if any of the certificates in the keystore could not be loaded.
+     */
+    public static KeyStore loadKeyStore(String type, String url, String password)
+            throws IOException, KeyStoreException, NoSuchAlgorithmException, CertificateException {
+        return loadKeyStore(type, url, password.toCharArray());
+    }
+
+    /**
+     * Loads a {@link KeyStore} from a URL.
+     *
+     * @param type     The type of the KeyStore.
+     * @param url      The URL of the KeyStore.
+     * @param password The password for the KeyStore.
+     * @return The loaded {@link KeyStore}.
+     * @throws IOException              if an I/O error occurs.
+     * @throws KeyStoreException        if the KeyStore cannot be loaded.
+     * @throws NoSuchAlgorithmException if the algorithm used to check the integrity of the keystore cannot be found.
+     * @throws CertificateException     if any of the certificates in the keystore could not be loaded.
+     */
+    public static KeyStore loadKeyStore(String type, String url, char[] password)
+            throws IOException, KeyStoreException, NoSuchAlgorithmException, CertificateException {
+        KeyStore ks = KeyStore.getInstance(type);
+        try (InputStream in = IoKit.openFileOrURL(url)) {
+            ks.load(in, password);
+        }
+        return ks;
     }
 
 }

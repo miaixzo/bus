@@ -110,8 +110,6 @@ public class JarLoader extends ResourceLoader implements Loader {
 
     /**
      * An {@link Enumeration} implementation for iterating over resources within a JAR file.
-     *
-     * @author Kimi Liu
      */
     private static class Enumerator extends ResourceEnumerator implements Enumeration<Resource> {
 

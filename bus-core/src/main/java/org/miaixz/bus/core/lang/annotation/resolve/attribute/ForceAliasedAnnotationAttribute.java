@@ -38,6 +38,16 @@ public class ForceAliasedAnnotationAttribute extends AbstractWrappedAnnotationAt
     }
 
     /**
+     * Always returns the value of {@link #linked}'s {@link AnnotationAttribute#getAttributeType()}.
+     *
+     * @return The return value of {@link #linked}'s {@link AnnotationAttribute#getAttributeType()}
+     */
+    @Override
+    public Class<?> getAttributeType() {
+        return linked.getAttributeType();
+    }
+
+    /**
      * Always returns the value of {@link #linked}'s {@link AnnotationAttribute#getValue()}.
      *
      * @return The return value of {@link #linked}'s {@link AnnotationAttribute#getValue()}
@@ -55,16 +65,6 @@ public class ForceAliasedAnnotationAttribute extends AbstractWrappedAnnotationAt
     @Override
     public boolean isValueEquivalentToDefaultValue() {
         return linked.isValueEquivalentToDefaultValue();
-    }
-
-    /**
-     * Always returns the value of {@link #linked}'s {@link AnnotationAttribute#getAttributeType()}.
-     *
-     * @return The return value of {@link #linked}'s {@link AnnotationAttribute#getAttributeType()}
-     */
-    @Override
-    public Class<?> getAttributeType() {
-        return linked.getAttributeType();
     }
 
 }

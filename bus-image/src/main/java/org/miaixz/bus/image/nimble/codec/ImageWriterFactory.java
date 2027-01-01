@@ -39,7 +39,7 @@ import org.miaixz.bus.image.nimble.codec.jpeg.PatchJPEGLS;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the ImageWriterFactory type.
+ * Maps DICOM transfer syntaxes to configured ImageIO writers, writer properties and optional JPEG-LS patches.
  *
  * @author Kimi Liu
  */
@@ -71,13 +71,20 @@ public class ImageWriterFactory implements Serializable {
     }
 
     /**
-     * Executes the nullify operation.
+     * Executes the clear operation.
+     */
+    public void clear() {
+        map.clear();
+    }
+
+    /**
+     * Executes the get operation.
      *
-     * @param s the s.
+     * @param tsuid the tsuid.
      * @return the operation result.
      */
-    private static String nullify(String s) {
-        return null == s || s.isEmpty() || s.equals(Symbol.STAR) ? null : s;
+    public ImageWriterParam get(String tsuid) {
+        return map.get(tsuid);
     }
 
     /**
@@ -93,56 +100,12 @@ public class ImageWriterFactory implements Serializable {
     }
 
     /**
-     * Sets the default.
+     * Gets the entries.
      *
-     * @param factory the factory.
+     * @return the entries.
      */
-    public static void setDefault(ImageWriterFactory factory) {
-        if (factory == null)
-            throw new NullPointerException();
-
-        defaultFactory = factory;
-    }
-
-    /**
-     * Resets the default.
-     */
-    public static void resetDefault() {
-        defaultFactory = null;
-    }
-
-    /**
-     * Executes the init operation.
-     *
-     * @return the operation result.
-     */
-    public static ImageWriterFactory init() {
-        ImageWriterFactory factory = new ImageWriterFactory();
-        URL url = ResourceKit.getResourceUrl("ImageWriterFactory.properties", ImageWriterFactory.class);
-        try {
-            Properties props = new Properties();
-            props.load(url.openStream());
-            for (Entry<Object, Object> entry : props.entrySet()) {
-                String[] ss = Builder.split((String) entry.getValue(), Symbol.C_COLON);
-                factory.map.put(
-                        (String) entry.getKey(),
-                        new ImageWriterParam(ss[0], ss[1], ss[2],
-                                ss.length > 3 ? Builder.split(ss[3], Symbol.C_SEMICOLON) : Normal.EMPTY_STRING_ARRAY));
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to load Image Reader Factory configuration from: " + url.toString(), e);
-        }
-        return factory;
-    }
-
-    /**
-     * Gets the image writer param.
-     *
-     * @param tsuid the tsuid.
-     * @return the image writer param.
-     */
-    public static ImageWriterParam getImageWriterParam(String tsuid) {
-        return getDefault().get(tsuid);
+    public Set<Entry<String, ImageWriterParam>> getEntries() {
+        return Collections.unmodifiableMap(map).entrySet();
     }
 
     /**
@@ -203,6 +166,98 @@ public class ImageWriterFactory implements Serializable {
     }
 
     /**
+     * Gets the image writer param.
+     *
+     * @param tsuid the tsuid.
+     * @return the image writer param.
+     */
+    public static ImageWriterParam getImageWriterParam(String tsuid) {
+        return getDefault().get(tsuid);
+    }
+
+    /**
+     * Gets the patch jpegls.
+     *
+     * @return the patch jpegls.
+     */
+    public PatchJPEGLS getPatchJPEGLS() {
+        return patchJPEGLS;
+    }
+
+    /**
+     * Executes the init operation.
+     *
+     * @return the operation result.
+     */
+    public static ImageWriterFactory init() {
+        ImageWriterFactory factory = new ImageWriterFactory();
+        URL url = ResourceKit.getResourceUrl("ImageWriterFactory.properties", ImageWriterFactory.class);
+        try {
+            Properties props = new Properties();
+            props.load(url.openStream());
+            for (Entry<Object, Object> entry : props.entrySet()) {
+                String[] ss = Builder.split((String) entry.getValue(), Symbol.C_COLON);
+                factory.map.put(
+                        (String) entry.getKey(),
+                        new ImageWriterParam(ss[0], ss[1], ss[2],
+                                ss.length > 3 ? Builder.split(ss[3], Symbol.C_SEMICOLON) : Normal.EMPTY_STRING_ARRAY));
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to load Image Reader Factory configuration from: " + url.toString(), e);
+        }
+        return factory;
+    }
+
+    /**
+     * Executes the put operation.
+     *
+     * @param tsuid the tsuid.
+     * @param param the param.
+     * @return the operation result.
+     */
+    public ImageWriterParam put(String tsuid, ImageWriterParam param) {
+        return map.put(tsuid, param);
+    }
+
+    /**
+     * Executes the remove operation.
+     *
+     * @param tsuid the tsuid.
+     * @return the operation result.
+     */
+    public ImageWriterParam remove(String tsuid) {
+        return map.remove(tsuid);
+    }
+
+    /**
+     * Resets the default.
+     */
+    public static void resetDefault() {
+        defaultFactory = null;
+    }
+
+    /**
+     * Sets the default.
+     *
+     * @param factory the factory.
+     */
+    public static void setDefault(ImageWriterFactory factory) {
+        if (factory == null)
+            throw new NullPointerException();
+
+        defaultFactory = factory;
+    }
+
+    /**
+     * Sets the patch jpegls.
+     *
+     * @param patchJPEGLS the patch jpegls.
+     */
+    public void setPatchJPEGLS(PatchJPEGLS patchJPEGLS) {
+        this.patchJPEGLS = patchJPEGLS;
+    }
+
+    /**
      * Gets the image writer spi.
      *
      * @param param the param.
@@ -235,74 +290,17 @@ public class ImageWriterFactory implements Serializable {
     }
 
     /**
-     * Gets the patch jpegls.
+     * Executes the nullify operation.
      *
-     * @return the patch jpegls.
-     */
-    public PatchJPEGLS getPatchJPEGLS() {
-        return patchJPEGLS;
-    }
-
-    /**
-     * Sets the patch jpegls.
-     *
-     * @param patchJPEGLS the patch jpegls.
-     */
-    public void setPatchJPEGLS(PatchJPEGLS patchJPEGLS) {
-        this.patchJPEGLS = patchJPEGLS;
-    }
-
-    /**
-     * Executes the get operation.
-     *
-     * @param tsuid the tsuid.
+     * @param s the s.
      * @return the operation result.
      */
-    public ImageWriterParam get(String tsuid) {
-        return map.get(tsuid);
+    private static String nullify(String s) {
+        return null == s || s.isEmpty() || s.equals(Symbol.STAR) ? null : s;
     }
 
     /**
-     * Executes the put operation.
-     *
-     * @param tsuid the tsuid.
-     * @param param the param.
-     * @return the operation result.
-     */
-    public ImageWriterParam put(String tsuid, ImageWriterParam param) {
-        return map.put(tsuid, param);
-    }
-
-    /**
-     * Executes the remove operation.
-     *
-     * @param tsuid the tsuid.
-     * @return the operation result.
-     */
-    public ImageWriterParam remove(String tsuid) {
-        return map.remove(tsuid);
-    }
-
-    /**
-     * Gets the entries.
-     *
-     * @return the entries.
-     */
-    public Set<Entry<String, ImageWriterParam>> getEntries() {
-        return Collections.unmodifiableMap(map).entrySet();
-    }
-
-    /**
-     * Executes the clear operation.
-     */
-    public void clear() {
-        map.clear();
-    }
-
-    /**
-     * Represents the ImageWriterParam type.
-     *
-     * @author Kimi Liu
+     * Writer format, provider class, codec properties and JPEG-LS patch selection for one transfer syntax.
      */
     public static class ImageWriterParam implements Serializable {
 
@@ -360,15 +358,6 @@ public class ImageWriterFactory implements Serializable {
         }
 
         /**
-         * Gets the image write params.
-         *
-         * @return the image write params.
-         */
-        public Property[] getImageWriteParams() {
-            return imageWriteParams;
-        }
-
-        /**
          * Compares this instance with another object for equality.
          *
          * @param o the o.
@@ -417,6 +406,15 @@ public class ImageWriterFactory implements Serializable {
             return "ImageWriterParam{" + "formatName='" + formatName + Symbol.C_SINGLE_QUOTE + ", className='"
                     + className + Symbol.C_SINGLE_QUOTE + ", patchJPEGLS=" + patchJPEGLS + ", imageWriteParams="
                     + Arrays.toString(imageWriteParams) + Symbol.C_BRACE_RIGHT;
+        }
+
+        /**
+         * Gets the image write params.
+         *
+         * @return the image write params.
+         */
+        public Property[] getImageWriteParams() {
+            return imageWriteParams;
         }
 
     }

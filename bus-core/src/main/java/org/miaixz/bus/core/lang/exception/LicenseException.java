@@ -74,7 +74,7 @@ public class LicenseException extends UncheckedException {
      * @param desc   The detail message.
      */
     public LicenseException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

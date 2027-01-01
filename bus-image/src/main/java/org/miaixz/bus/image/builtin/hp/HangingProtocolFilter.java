@@ -69,63 +69,12 @@ public enum HangingProtocolFilter {
     private static final double EPSILON = 1e-8;
 
     /**
-     * Executes the value of code operation.
+     * Gets the code string.
      *
-     * @param codeString the code string.
-     * @return the operation result.
+     * @return the code string.
      */
-    public static HangingProtocolFilter valueOfCode(String codeString) {
-        return HangingProtocolFilter.valueOf(codeString);
-    }
-
-    /**
-     * Executes the contains operation.
-     *
-     * @param params the params.
-     * @param value  the value.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean contains(String[] params, String value) {
-        return Arrays.asList(params).contains(value);
-    }
-
-    /**
-     * Executes the contains operation.
-     *
-     * @param params the params.
-     * @param value  the value.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean contains(double[] params, double value) {
-        return Arrays.stream(params).anyMatch(param -> Math.abs(param - value) <= EPSILON);
-    }
-
-    /**
-     * Executes the selected operation.
-     *
-     * @param values      the values.
-     * @param valueNumber the value number.
-     * @return the operation result.
-     */
-    private static Stream<String> selected(String[] values, int valueNumber) {
-        if (valueNumber > 0) {
-            return Stream.of(values[valueNumber - 1]);
-        }
-        return Arrays.stream(values);
-    }
-
-    /**
-     * Executes the selected operation.
-     *
-     * @param values      the values.
-     * @param valueNumber the value number.
-     * @return the operation result.
-     */
-    private static DoubleStream selected(double[] values, int valueNumber) {
-        if (valueNumber > 0) {
-            return DoubleStream.of(values[valueNumber - 1]);
-        }
-        return Arrays.stream(values);
+    public String getCodeString() {
+        return name();
     }
 
     /**
@@ -183,12 +132,63 @@ public enum HangingProtocolFilter {
     }
 
     /**
-     * Gets the code string.
+     * Executes the value of code operation.
      *
-     * @return the code string.
+     * @param codeString the code string.
+     * @return the operation result.
      */
-    public String getCodeString() {
-        return name();
+    public static HangingProtocolFilter valueOfCode(String codeString) {
+        return HangingProtocolFilter.valueOf(codeString);
+    }
+
+    /**
+     * Executes the contains operation.
+     *
+     * @param params the params.
+     * @param value  the value.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean contains(String[] params, String value) {
+        return Arrays.asList(params).contains(value);
+    }
+
+    /**
+     * Executes the contains operation.
+     *
+     * @param params the params.
+     * @param value  the value.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean contains(double[] params, double value) {
+        return Arrays.stream(params).anyMatch(param -> Math.abs(param - value) <= EPSILON);
+    }
+
+    /**
+     * Executes the selected operation.
+     *
+     * @param values      the values.
+     * @param valueNumber the value number.
+     * @return the operation result.
+     */
+    private static Stream<String> selected(String[] values, int valueNumber) {
+        if (valueNumber > 0) {
+            return Stream.of(values[valueNumber - 1]);
+        }
+        return Arrays.stream(values);
+    }
+
+    /**
+     * Executes the selected operation.
+     *
+     * @param values      the values.
+     * @param valueNumber the value number.
+     * @return the operation result.
+     */
+    private static DoubleStream selected(double[] values, int valueNumber) {
+        if (valueNumber > 0) {
+            return DoubleStream.of(values[valueNumber - 1]);
+        }
+        return Arrays.stream(values);
     }
 
 }

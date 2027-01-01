@@ -75,15 +75,6 @@ public class RelativeTime {
     }
 
     /**
-     * Gets the start.
-     *
-     * @return the start.
-     */
-    public int getStart() {
-        return values[0];
-    }
-
-    /**
      * Gets the end.
      *
      * @return the end.
@@ -93,40 +84,12 @@ public class RelativeTime {
     }
 
     /**
-     * Gets the values.
-     *
-     * @return the values.
-     */
-    public int[] getValues() {
-        return values.clone();
-    }
-
-    /**
-     * Gets the start date.
-     *
-     * @return the start date.
-     */
-    public LocalDateTime getStartDate() {
-        return toDate(values[0], Clock.system(ZoneId.of("CET")));
-    }
-
-    /**
      * Gets the end date.
      *
      * @return the end date.
      */
     public LocalDateTime getEndDate() {
         return toDate(values[1], Clock.system(ZoneId.of("CET")));
-    }
-
-    /**
-     * Gets the start date.
-     *
-     * @param clock the clock.
-     * @return the start date.
-     */
-    public LocalDateTime getStartDate(Clock clock) {
-        return toDate(values[0], clock);
     }
 
     /**
@@ -140,12 +103,31 @@ public class RelativeTime {
     }
 
     /**
-     * Determines whether current time.
+     * Gets the start.
      *
-     * @return true if the condition is met; otherwise false.
+     * @return the start.
      */
-    public boolean isCurrentTime() {
-        return values[0] == 0 && values[1] == 0;
+    public int getStart() {
+        return values[0];
+    }
+
+    /**
+     * Gets the start date.
+     *
+     * @return the start date.
+     */
+    public LocalDateTime getStartDate() {
+        return toDate(values[0], Clock.system(ZoneId.of("CET")));
+    }
+
+    /**
+     * Gets the start date.
+     *
+     * @param clock the clock.
+     * @return the start date.
+     */
+    public LocalDateTime getStartDate(Clock clock) {
+        return toDate(values[0], clock);
     }
 
     /**
@@ -155,6 +137,24 @@ public class RelativeTime {
      */
     public Units getUnits() {
         return units;
+    }
+
+    /**
+     * Gets the values.
+     *
+     * @return the values.
+     */
+    public int[] getValues() {
+        return values.clone();
+    }
+
+    /**
+     * Determines whether current time.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isCurrentTime() {
+        return values[0] == 0 && values[1] == 0;
     }
 
     /**
@@ -169,9 +169,7 @@ public class RelativeTime {
     }
 
     /**
-     * Defines the Units values.
-     *
-     * @author Kimi Liu
+     * Time units for prior-study selection intervals, with DICOM codes and Java temporal units.
      */
     public enum Units {
 
@@ -226,21 +224,21 @@ public class RelativeTime {
         }
 
         /**
-         * Gets the code string.
-         *
-         * @return the code string.
-         */
-        public String getCodeString() {
-            return codeString;
-        }
-
-        /**
          * Gets the chrono unit.
          *
          * @return the chrono unit.
          */
         public ChronoUnit getChronoUnit() {
             return chronoUnit;
+        }
+
+        /**
+         * Gets the code string.
+         *
+         * @return the code string.
+         */
+        public String getCodeString() {
+            return codeString;
         }
 
     }

@@ -45,6 +45,24 @@ public class AlwaysOutputStream extends OutputStream {
     }
 
     /**
+     * Does nothing. This method is overridden to prevent the underlying stream from being closed.
+     */
+    @Override
+    public void close() {
+        // Do nothing, intentionally left blank to prevent closing the underlying stream.
+    }
+
+    /**
+     * Flushes this output stream and forces any buffered output bytes to be written out.
+     *
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    public void flush() throws IOException {
+        out.flush();
+    }
+
+    /**
      * Writes the specified byte to this output stream.
      *
      * @param b The byte to be written.
@@ -77,24 +95,6 @@ public class AlwaysOutputStream extends OutputStream {
     @Override
     public void write(byte[] b, int off, int len) throws IOException {
         out.write(b, off, len);
-    }
-
-    /**
-     * Flushes this output stream and forces any buffered output bytes to be written out.
-     *
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    public void flush() throws IOException {
-        out.flush();
-    }
-
-    /**
-     * Does nothing. This method is overridden to prevent the underlying stream from being closed.
-     */
-    @Override
-    public void close() {
-        // Do nothing, intentionally left blank to prevent closing the underlying stream.
     }
 
 }

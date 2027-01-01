@@ -23,41 +23,34 @@ import java.io.IOException;
 import java.io.Serial;
 import java.lang.reflect.InvocationTargetException;
 
-import lombok.Getter;
-import lombok.Setter;
-
 import org.miaixz.bus.core.basic.normal.Errors;
 
 /**
  * Represents an exception related to I/O operations or other relevant system issues.
  *
- * Serialized objects using the former response fields are rejected by the changed serialization version. Rebuild
- * callers against the code/desc API and migrate persisted objects before upgrading.
- *
  * @author Kimi Liu
  */
-@Getter
-@Setter
 public class RelevantException extends IOException {
 
     @Serial
     private static final long serialVersionUID = 2536880001830L;
 
     /**
-     * The error code associated with this exception.
+     * Shared entry for failures created without an application code or description.
      */
-    protected String code;
+    private static final Errors.Entry EMPTY_ERROR = Errors.Entry.of(null, null);
 
     /**
-     * The error message associated with this exception.
+     * Immutable error data captured when the exception was created.
      */
-    protected String desc;
+    private final Errors.Entry error;
 
     /**
      * Constructs a new RelevantException with no detail message.
      */
     protected RelevantException() {
         super();
+        this.error = EMPTY_ERROR;
     }
 
     /**
@@ -67,6 +60,7 @@ public class RelevantException extends IOException {
      */
     protected RelevantException(final Throwable cause) {
         super(cause);
+        this.error = EMPTY_ERROR;
     }
 
     /**
@@ -76,7 +70,7 @@ public class RelevantException extends IOException {
      */
     protected RelevantException(final String desc) {
         super(desc);
-        this.desc = desc;
+        this.error = Errors.Entry.of(null, desc);
     }
 
     /**
@@ -85,9 +79,7 @@ public class RelevantException extends IOException {
      * @param errors The error object containing error code and message.
      */
     protected RelevantException(final Errors errors) {
-        super(errors.getValue());
-        this.code = errors.getKey();
-        this.desc = errors.getValue();
+        this(Errors.Entry.of(errors));
     }
 
     /**
@@ -108,7 +100,7 @@ public class RelevantException extends IOException {
      */
     protected RelevantException(final String desc, final Throwable cause) {
         super(desc, cause);
-        this.desc = desc;
+        this.error = Errors.Entry.of(null, desc);
     }
 
     /**
@@ -119,8 +111,7 @@ public class RelevantException extends IOException {
      */
     protected RelevantException(final String code, final String desc) {
         super(desc);
-        this.code = code;
-        this.desc = desc;
+        this.error = Errors.Entry.of(code, desc);
     }
 
     /**
@@ -132,8 +123,7 @@ public class RelevantException extends IOException {
      */
     protected RelevantException(final String code, final String desc, final Throwable cause) {
         super(desc, cause);
-        this.code = code;
-        this.desc = desc;
+        this.error = Errors.Entry.of(code, desc);
     }
 
     /**
@@ -142,8 +132,29 @@ public class RelevantException extends IOException {
      * @param errors The error object containing error code and message.
      * @param cause  The cause (which is saved for later retrieval by the {@link Throwable#getCause()} method).
      */
-    protected RelevantException(final Errors errors, final Throwable cause) {
-        this(errors.getKey(), errors.getValue(), cause);
+    public RelevantException(final Errors errors, final Throwable cause) {
+        this(Errors.Entry.of(errors), cause);
+    }
+
+    /**
+     * Creates an I/O failure using the stored error entry.
+     *
+     * @param error error information supplied by the caller
+     */
+    private RelevantException(Errors.Entry error) {
+        super(error.getValue() != null ? error.getValue() : error.getReference());
+        this.error = error;
+    }
+
+    /**
+     * Creates an I/O failure using the stored error entry.
+     *
+     * @param error error information supplied by the caller
+     * @param cause original diagnostic failure
+     */
+    private RelevantException(Errors.Entry error, Throwable cause) {
+        super(error.getValue() != null ? error.getValue() : error.getReference(), cause);
+        this.error = error;
     }
 
     /**
@@ -179,12 +190,32 @@ public class RelevantException extends IOException {
     }
 
     /**
-     * Creates a new RelevantException indicating an unimplemented feature.
+     * Returns the localized exception message.
      *
-     * @return A new RelevantException instance.
+     * @return The localized exception message.
      */
-    protected static RelevantException noImplement() {
-        return new RelevantException("Not implement yet!");
+    @Override
+    public String getLocalizedMessage() {
+        return Errors.localizedMessage(error.getKey(), error.getValue(), super.getLocalizedMessage());
+    }
+
+    /**
+     * Returns the resolved exception message.
+     *
+     * @return The resolved exception message.
+     */
+    @Override
+    public String getMessage() {
+        return Errors.message(error.getKey(), error.getValue(), super.getMessage());
+    }
+
+    /**
+     * Returns the immutable error entry.
+     *
+     * @return the immutable error entry
+     */
+    public Errors.Entry getError() {
+        return error;
     }
 
     /**
@@ -194,6 +225,31 @@ public class RelevantException extends IOException {
      */
     protected static RelevantException impossible() {
         return new RelevantException("r u kidding me?! It is impossible!");
+    }
+
+    /**
+     * Checks if the given throwable or any of its causes is of the specified cause type.
+     *
+     * @param e         The throwable to check.
+     * @param causeType The class of the cause type to look for.
+     * @return True if the throwable or any of its causes is of the specified type, false otherwise.
+     */
+    protected static boolean isCauseBy(final Throwable e, final Class<? extends Throwable> causeType) {
+        if (e.getClass() == causeType)
+            return true;
+        Throwable cause = e.getCause();
+        if (null == cause)
+            return false;
+        return isCauseBy(cause, causeType);
+    }
+
+    /**
+     * Creates a new RelevantException indicating an unimplemented feature.
+     *
+     * @return A new RelevantException instance.
+     */
+    protected static RelevantException noImplement() {
+        return new RelevantException("Not implement yet!");
     }
 
     /**
@@ -216,42 +272,6 @@ public class RelevantException extends IOException {
             return unwrapThrow(e.getCause());
         }
         return e;
-    }
-
-    /**
-     * Checks if the given throwable or any of its causes is of the specified cause type.
-     *
-     * @param e         The throwable to check.
-     * @param causeType The class of the cause type to look for.
-     * @return True if the throwable or any of its causes is of the specified type, false otherwise.
-     */
-    protected static boolean isCauseBy(final Throwable e, final Class<? extends Throwable> causeType) {
-        if (e.getClass() == causeType)
-            return true;
-        Throwable cause = e.getCause();
-        if (null == cause)
-            return false;
-        return isCauseBy(cause, causeType);
-    }
-
-    /**
-     * Returns the resolved exception message.
-     *
-     * @return The resolved exception message.
-     */
-    @Override
-    public String getMessage() {
-        return Errors.message(this.code, this.desc, super.getMessage());
-    }
-
-    /**
-     * Returns the localized exception message.
-     *
-     * @return The localized exception message.
-     */
-    @Override
-    public String getLocalizedMessage() {
-        return Errors.localizedMessage(this.code, this.desc, super.getLocalizedMessage());
     }
 
 }

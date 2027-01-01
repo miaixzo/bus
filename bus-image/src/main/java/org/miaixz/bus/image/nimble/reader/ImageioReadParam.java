@@ -24,7 +24,7 @@ import javax.imageio.ImageReadParam;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Represents the ImageioReadParam type.
+ * Java ImageIO DICOM rendering options for windowing, VOI LUT selection, overlays and presentation state.
  *
  * @author Kimi Liu
  */
@@ -98,6 +98,60 @@ public class ImageioReadParam extends ImageReadParam {
     }
 
     /**
+     * Gets the overlay activation mask.
+     *
+     * @return the overlay activation mask.
+     */
+    public int getOverlayActivationMask() {
+        return overlayActivationMask;
+    }
+
+    /**
+     * Gets the overlay grayscale value.
+     *
+     * @return the overlay grayscale value.
+     */
+    public int getOverlayGrayscaleValue() {
+        return overlayGrayscaleValue;
+    }
+
+    /**
+     * Gets the overlay rgb pixel value.
+     *
+     * @return the overlay rgb pixel value.
+     */
+    public int[] getOverlayRGBPixelValue() {
+        return new int[] { (overlayRGBValue >> 16) & 0xff, (overlayRGBValue >> 8) & 0xff, overlayRGBValue & 0xff };
+    }
+
+    /**
+     * Gets the overlay rgb value.
+     *
+     * @return the overlay rgb value.
+     */
+    public int getOverlayRGBValue() {
+        return overlayRGBValue;
+    }
+
+    /**
+     * Gets the presentation state.
+     *
+     * @return the presentation state.
+     */
+    public Attributes getPresentationState() {
+        return presentationState;
+    }
+
+    /**
+     * Gets the voilut index.
+     *
+     * @return the voilut index.
+     */
+    public int getVOILUTIndex() {
+        return voiLUTIndex;
+    }
+
+    /**
      * Gets the window center.
      *
      * @return the window center.
@@ -107,12 +161,12 @@ public class ImageioReadParam extends ImageReadParam {
     }
 
     /**
-     * Sets the window center.
+     * Gets the window index.
      *
-     * @param windowCenter the window center.
+     * @return the window index.
      */
-    public void setWindowCenter(float windowCenter) {
-        this.windowCenter = windowCenter;
+    public int getWindowIndex() {
+        return windowIndex;
     }
 
     /**
@@ -125,12 +179,12 @@ public class ImageioReadParam extends ImageReadParam {
     }
 
     /**
-     * Sets the window width.
+     * Specifies if the calculated Window Center/Width shall be added to the metadata.
      *
-     * @param windowWidth the window width.
+     * @return {@code true} if the calculated Window Center/Width will be added to the metadata.
      */
-    public void setWindowWidth(float windowWidth) {
-        this.windowWidth = windowWidth;
+    public boolean isAddAutoWindow() {
+        return addAutoWindow;
     }
 
     /**
@@ -143,21 +197,21 @@ public class ImageioReadParam extends ImageReadParam {
     }
 
     /**
-     * Sets the auto windowing.
+     * Determines whether ignore presentation lut shape.
      *
-     * @param autoWindowing the auto windowing.
+     * @return true if the condition is met; otherwise false.
      */
-    public void setAutoWindowing(boolean autoWindowing) {
-        this.autoWindowing = autoWindowing;
+    public boolean isIgnorePresentationLUTShape() {
+        return ignorePresentationLUTShape;
     }
 
     /**
-     * Specifies if the calculated Window Center/Width shall be added to the metadata.
+     * Determines whether prefer window.
      *
-     * @return {@code true} if the calculated Window Center/Width will be added to the metadata.
+     * @return true if the condition is met; otherwise false.
      */
-    public boolean isAddAutoWindow() {
-        return addAutoWindow;
+    public boolean isPreferWindow() {
+        return preferWindow;
     }
 
     /**
@@ -171,30 +225,12 @@ public class ImageioReadParam extends ImageReadParam {
     }
 
     /**
-     * Determines whether prefer window.
+     * Sets the auto windowing.
      *
-     * @return true if the condition is met; otherwise false.
+     * @param autoWindowing the auto windowing.
      */
-    public boolean isPreferWindow() {
-        return preferWindow;
-    }
-
-    /**
-     * Sets the prefer window.
-     *
-     * @param preferWindow the prefer window.
-     */
-    public void setPreferWindow(boolean preferWindow) {
-        this.preferWindow = preferWindow;
-    }
-
-    /**
-     * Determines whether ignore presentation lut shape.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isIgnorePresentationLUTShape() {
-        return ignorePresentationLUTShape;
+    public void setAutoWindowing(boolean autoWindowing) {
+        this.autoWindowing = autoWindowing;
     }
 
     /**
@@ -207,84 +243,12 @@ public class ImageioReadParam extends ImageReadParam {
     }
 
     /**
-     * Gets the window index.
-     *
-     * @return the window index.
-     */
-    public int getWindowIndex() {
-        return windowIndex;
-    }
-
-    /**
-     * Sets the window index.
-     *
-     * @param windowIndex the window index.
-     */
-    public void setWindowIndex(int windowIndex) {
-        this.windowIndex = Math.max(windowIndex, 0);
-    }
-
-    /**
-     * Gets the voilut index.
-     *
-     * @return the voilut index.
-     */
-    public int getVOILUTIndex() {
-        return voiLUTIndex;
-    }
-
-    /**
-     * Sets the voilut index.
-     *
-     * @param voiLUTIndex the voi lut index.
-     */
-    public void setVOILUTIndex(int voiLUTIndex) {
-        this.voiLUTIndex = Math.max(voiLUTIndex, 0);
-    }
-
-    /**
-     * Gets the presentation state.
-     *
-     * @return the presentation state.
-     */
-    public Attributes getPresentationState() {
-        return presentationState;
-    }
-
-    /**
-     * Sets the presentation state.
-     *
-     * @param presentationState the presentation state.
-     */
-    public void setPresentationState(Attributes presentationState) {
-        this.presentationState = presentationState;
-    }
-
-    /**
-     * Gets the overlay activation mask.
-     *
-     * @return the overlay activation mask.
-     */
-    public int getOverlayActivationMask() {
-        return overlayActivationMask;
-    }
-
-    /**
      * Sets the overlay activation mask.
      *
      * @param overlayActivationMask the overlay activation mask.
      */
     public void setOverlayActivationMask(int overlayActivationMask) {
         this.overlayActivationMask = overlayActivationMask;
-    }
-
-    /**
-     * Gets the overlay grayscale value.
-     *
-     * @return the overlay grayscale value.
-     */
-    public int getOverlayGrayscaleValue() {
-        return overlayGrayscaleValue;
     }
 
     /**
@@ -297,15 +261,6 @@ public class ImageioReadParam extends ImageReadParam {
     }
 
     /**
-     * Gets the overlay rgb value.
-     *
-     * @return the overlay rgb value.
-     */
-    public int getOverlayRGBValue() {
-        return overlayRGBValue;
-    }
-
-    /**
      * Sets the overlay rgb value.
      *
      * @param overlayRGBValue the overlay rgb value.
@@ -315,12 +270,57 @@ public class ImageioReadParam extends ImageReadParam {
     }
 
     /**
-     * Gets the overlay rgb pixel value.
+     * Sets the prefer window.
      *
-     * @return the overlay rgb pixel value.
+     * @param preferWindow the prefer window.
      */
-    public int[] getOverlayRGBPixelValue() {
-        return new int[] { (overlayRGBValue >> 16) & 0xff, (overlayRGBValue >> 8) & 0xff, overlayRGBValue & 0xff };
+    public void setPreferWindow(boolean preferWindow) {
+        this.preferWindow = preferWindow;
+    }
+
+    /**
+     * Sets the presentation state.
+     *
+     * @param presentationState the presentation state.
+     */
+    public void setPresentationState(Attributes presentationState) {
+        this.presentationState = presentationState;
+    }
+
+    /**
+     * Sets the voilut index.
+     *
+     * @param voiLUTIndex the voi lut index.
+     */
+    public void setVOILUTIndex(int voiLUTIndex) {
+        this.voiLUTIndex = Math.max(voiLUTIndex, 0);
+    }
+
+    /**
+     * Sets the window center.
+     *
+     * @param windowCenter the window center.
+     */
+    public void setWindowCenter(float windowCenter) {
+        this.windowCenter = windowCenter;
+    }
+
+    /**
+     * Sets the window index.
+     *
+     * @param windowIndex the window index.
+     */
+    public void setWindowIndex(int windowIndex) {
+        this.windowIndex = Math.max(windowIndex, 0);
+    }
+
+    /**
+     * Sets the window width.
+     *
+     * @param windowWidth the window width.
+     */
+    public void setWindowWidth(float windowWidth) {
+        this.windowWidth = windowWidth;
     }
 
 }

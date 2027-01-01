@@ -42,7 +42,6 @@ public interface ResourceLoader extends Loader<ResourceLoader.Request, ResourceL
      * @param tenantId owning Library tenant identifier, independent of the Source Blueprint entry identifier
      * @param audience requested token audiences
      * @param resource requested resource indicators
-     * @author Kimi Liu
      */
     record Request(Blueprint.SourceEntry source, String tenantId, List<String> audience, List<String> resource) {
 
@@ -88,7 +87,6 @@ public interface ResourceLoader extends Loader<ResourceLoader.Request, ResourceL
      * @param audience   authorized token audiences
      * @param scopes     scopes allowed for the resource
      * @param attributes protocol-specific non-secret resource attributes
-     * @author Kimi Liu
      */
     record Record(String sourceId, Request request, String id, List<String> audience, List<String> scopes,
             JsonValue.ObjectValue attributes) {

@@ -22,6 +22,7 @@ package org.miaixz.bus.health.linux.driver;
 import java.util.List;
 
 import org.miaixz.bus.core.center.regex.Pattern;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
@@ -45,6 +46,15 @@ public class Dmidecode {
     }
 
     /**
+     * Query the name and revision from dmidecode
+     *
+     * @return The a pair containing the name and revision if available, null values in the pair otherwise
+     */
+    public static Pair<String, String> queryBiosNameRev() {
+        return queryBiosNameRev(Executor.runPrivilegedNative("dmidecode -t bios"));
+    }
+
+    /**
      * Query the serial number from dmidecode
      *
      * @return The serial number if available, null otherwise
@@ -54,53 +64,12 @@ public class Dmidecode {
     }
 
     /**
-     * Parse the serial number from dmidecode output.
-     *
-     * @param lines output of {@code dmidecode -t system}
-     * @return The serial number if available, null otherwise
-     */
-    static String querySerialNumber(List<String> lines) {
-        String marker = "Serial Number:";
-        for (String checkLine : lines) {
-            if (checkLine.contains(marker)) {
-                return Parsing.getTextAfterString(checkLine, marker).trim();
-            }
-        }
-        return null;
-    }
-
-    /**
      * Query the UUID from dmidecode
      *
      * @return The UUID if available, null otherwise
      */
     public static String queryUUID() {
         return queryUUID(Executor.runPrivilegedNative("dmidecode -t system"));
-    }
-
-    /**
-     * Parse the UUID from dmidecode output.
-     *
-     * @param lines output of {@code dmidecode -t system}
-     * @return The UUID if available, null otherwise
-     */
-    static String queryUUID(List<String> lines) {
-        String marker = "UUID:";
-        for (String checkLine : lines) {
-            if (checkLine.contains(marker)) {
-                return Parsing.getTextAfterString(checkLine, marker).trim();
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Query the name and revision from dmidecode
-     *
-     * @return The a pair containing the name and revision if available, null values in the pair otherwise
-     */
-    public static Pair<String, String> queryBiosNameRev() {
-        return queryBiosNameRev(Executor.runPrivilegedNative("dmidecode -t bios"));
     }
 
     /**
@@ -131,6 +100,39 @@ public class Dmidecode {
             }
         }
         return Pair.of(biosName, revision);
+    }
+
+    /**
+     * Parse the serial number from dmidecode output.
+     *
+     * @param lines output of {@code dmidecode -t system}
+     * @return The serial number if available, null otherwise
+     */
+    static String querySerialNumber(List<String> lines) {
+        String marker = "Serial Number:";
+        for (String checkLine : lines) {
+            if (checkLine.contains(marker)) {
+                return Parsing.getTextAfterString(checkLine, marker).trim();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Parse the UUID from dmidecode output.
+     *
+     * @param lines output of {@code dmidecode -t system}
+     * @return The UUID if available, null otherwise
+     */
+    static String queryUUID(List<String> lines) {
+        String marker = "UUID:";
+        for (String checkLine : lines) {
+            if (checkLine.contains(marker)) {
+                String uuid = Parsing.getTextAfterString(checkLine, marker).trim();
+                return Parsing.parseUuidOrDefault(uuid, Normal.EMPTY).isEmpty() ? null : uuid;
+            }
+        }
+        return null;
     }
 
 }

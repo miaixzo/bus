@@ -29,6 +29,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.fabric.network.dns.cache.DnsValidationCache;
 import org.miaixz.bus.fabric.network.dns.cache.DnsValidationCache.Kind;
 import org.miaixz.bus.fabric.network.dns.message.*;
@@ -51,21 +52,6 @@ public class DnsNsec3ProofValidator {
      * NSEC3 opt-out flag.
      */
     private static final int OPT_OUT_FLAG = 0x01;
-
-    /**
-     * RRSIG RDATA byte offset of the signature expiration field.
-     */
-    private static final int RRSIG_EXPIRATION_OFFSET = 8;
-
-    /**
-     * RRSIG RDATA byte offset of the signature inception field.
-     */
-    private static final int RRSIG_INCEPTION_OFFSET = 12;
-
-    /**
-     * Minimum RRSIG fixed RDATA length.
-     */
-    private static final int RRSIG_FIXED_BYTES = 18;
 
     /**
      * Maximum bitmap window length in one NSEC3 type bitmap block.
@@ -95,71 +81,197 @@ public class DnsNsec3ProofValidator {
     }
 
     /**
-     * Returns whether closest-encloser NSEC3 proof validates NXDOMAIN.
+     * Returns whether a decoded response is a negative response that needs NSEC3 proof validation.
      *
-     * @param question original question
-     * @param proofs   parsed NSEC3 proofs
-     * @return true when the proof validates
+     * @param decoded decoded response
+     * @return true when the response is NXDOMAIN or NOERROR without answers
      */
-    private static boolean provesClosestEncloserNxDomain(final DnsQuestion question, final List<Nsec3Data> proofs) {
-        for (final String closest : closestEncloserCandidates(question.name())) {
-            if (exactHashExists(closest, proofs) && coversNextCloser(question.name(), closest, proofs)
-                    && provesWildcardAbsence(closest, question.typeCode(), proofs)) {
-                return true;
-            }
+    public boolean negativeResponse(final DnsDecodedResponse decoded) {
+        if (decoded == null) {
+            throw new ValidateException("DNSSEC NSEC3 response must not be null");
+        }
+        return decoded.responseCode() == DnsResponseCode.NXDOMAIN
+                || decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty();
+    }
+
+    /**
+     * Returns whether a decoded DS response proves insecure delegation with NSEC3.
+     *
+     * @param decoded decoded response
+     * @param now     current instant
+     * @return true when a DS NODATA or opt-out NSEC3 proof exists
+     */
+    public boolean provesInsecureDelegation(final DnsDecodedResponse decoded, final Instant now) {
+        if (decoded == null) {
+            throw new ValidateException("DNSSEC NSEC3 response must not be null");
+        }
+        return decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty()
+                && decoded.question().typeCode() == DnsRecordType.DS.code()
+                && (provesNoData(decoded.question(), decoded.authorities(), now)
+                        || provesOptOutDelegation(decoded.question(), decoded.authorities(), now));
+    }
+
+    /**
+     * Returns whether the decoded negative response carries a valid NSEC3 proof.
+     *
+     * @param decoded decoded response
+     * @param now     current instant
+     * @return true when the NSEC3 proof validates
+     */
+    public boolean provesNegative(final DnsDecodedResponse decoded, final Instant now) {
+        if (decoded == null) {
+            throw new ValidateException("DNSSEC NSEC3 response must not be null");
+        }
+        if (decoded.responseCode() == DnsResponseCode.NXDOMAIN) {
+            return provesNxDomain(decoded.question(), decoded.authorities(), now);
+        }
+        if (decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty()) {
+            return provesNoData(decoded.question(), decoded.authorities(), now);
         }
         return false;
     }
 
     /**
-     * Returns whether closest-encloser NSEC3 proof validates NODATA.
+     * Returns whether NSEC3 records prove a NOERROR/NODATA response.
      *
-     * @param question original question
-     * @param proofs   parsed NSEC3 proofs
-     * @return true when the proof validates
+     * @param question    original question
+     * @param authorities authority-section records
+     * @param now         current instant
+     * @return true when exact-name or closest-encloser NODATA proof validates
      */
-    private static boolean provesClosestEncloserNoData(final DnsQuestion question, final List<Nsec3Data> proofs) {
-        for (final String closest : closestEncloserCandidates(question.name())) {
-            if (exactHashExists(closest, proofs) && coversNextCloser(question.name(), closest, proofs)
-                    && provesWildcardAbsence(closest, question.typeCode(), proofs)) {
-                return true;
-            }
+    public boolean provesNoData(final DnsQuestion question, final List<DnsRecord> authorities, final Instant now) {
+        validateQuestion(question);
+        final List<DnsRecord> proofRecords = proofRecords(authorities);
+        if (!proofRecords.isEmpty() && validationCache
+                .contains(Kind.NSEC3, question.name(), question.typeCode(), proofRecords, validateNow(now))) {
+            return true;
         }
-        return false;
+        final List<Nsec3Data> proofs = signedProofs(authorities, now);
+        final List<Nsec3Param> parameters = parameters(authorities);
+        final boolean result = parametersMatch(proofs, parameters)
+                && (provesExactNoData(question, proofs) || provesClosestEncloserNoData(question, proofs));
+        if (result && !proofRecords.isEmpty()) {
+            validationCache.putSuccess(
+                    Kind.NSEC3,
+                    question.name(),
+                    question.typeCode(),
+                    proofRecords,
+                    nearestRrsigExpiration(proofRecords),
+                    now);
+        }
+        return result;
     }
 
     /**
-     * Returns whether exact hashed owner NODATA proof exists.
+     * Returns whether NSEC3 records prove an NXDOMAIN response.
      *
-     * @param question original question
-     * @param proofs   parsed NSEC3 proofs
-     * @return true when an exact owner lacks the queried type and CNAME
+     * @param question    original question
+     * @param authorities authority-section records
+     * @param now         current instant
+     * @return true when the closest-encloser, next-closer, and wildcard proofs validate
      */
-    private static boolean provesExactNoData(final DnsQuestion question, final List<Nsec3Data> proofs) {
-        for (final Nsec3Data proof : proofs) {
-            if (inZone(question.name(), proof) && proof.ownerHash().equals(hashName(question.name(), proof))
-                    && !proof.types().contains(question.typeCode())
-                    && !proof.types().contains(DnsRecordType.CNAME.code())) {
-                return true;
-            }
+    public boolean provesNxDomain(final DnsQuestion question, final List<DnsRecord> authorities, final Instant now) {
+        validateQuestion(question);
+        final List<DnsRecord> proofRecords = proofRecords(authorities);
+        if (!proofRecords.isEmpty() && validationCache
+                .contains(Kind.NSEC3, question.name(), question.typeCode(), proofRecords, validateNow(now))) {
+            return true;
         }
-        return false;
+        final List<Nsec3Data> proofs = signedProofs(authorities, now);
+        final List<Nsec3Param> parameters = parameters(authorities);
+        final boolean result = parametersMatch(proofs, parameters) && provesClosestEncloserNxDomain(question, proofs);
+        if (result && !proofRecords.isEmpty()) {
+            validationCache.putSuccess(
+                    Kind.NSEC3,
+                    question.name(),
+                    question.typeCode(),
+                    proofRecords,
+                    nearestRrsigExpiration(proofRecords),
+                    now);
+        }
+        return result;
     }
 
     /**
-     * Returns whether an opt-out NSEC3 interval covers a delegation name.
+     * Returns whether NSEC3 records prove an opt-out insecure delegation.
      *
-     * @param name   delegation name
-     * @param proofs parsed NSEC3 proofs
-     * @return true when an opt-out interval covers the name hash
+     * @param question    original DS question
+     * @param authorities authority-section records
+     * @param now         current instant
+     * @return true when an opt-out NSEC3 interval covers the child delegation
      */
-    private static boolean coversOptOut(final String name, final List<Nsec3Data> proofs) {
-        for (final Nsec3Data proof : proofs) {
-            if (proof.optOut() && inZone(name, proof) && coversHash(proof, hashName(name, proof))) {
-                return true;
+    public boolean provesOptOutDelegation(
+            final DnsQuestion question,
+            final List<DnsRecord> authorities,
+            final Instant now) {
+        validateQuestion(question);
+        if (question.typeCode() != DnsRecordType.DS.code()) {
+            return false;
+        }
+        final List<Nsec3Data> proofs = signedProofs(authorities, now);
+        final List<Nsec3Param> parameters = parameters(authorities);
+        return parametersMatch(proofs, parameters) && coversOptOut(question.name(), proofs);
+    }
+
+    /**
+     * Encodes bytes with unpadded base32hex.
+     *
+     * @param data source bytes
+     * @return lowercase base32hex string
+     */
+    private static String base32Hex(final byte[] data) {
+        final StringBuilder output = new StringBuilder((data.length * 8 + 4) / 5);
+        int buffer = 0;
+        int bits = 0;
+        for (final byte value : data) {
+            buffer = (buffer << 8) | (value & 0xff);
+            bits += 8;
+            while (bits >= 5) {
+                bits -= 5;
+                output.append(BASE32_HEX[(buffer >>> bits) & 0x1f]);
             }
         }
-        return false;
+        if (bits > 0) {
+            output.append(BASE32_HEX[(buffer << (5 - bits)) & 0x1f]);
+        }
+        return StringKit.toLowerCase(output.toString());
+    }
+
+    /**
+     * Returns closest-encloser candidates from nearest suffix to root.
+     *
+     * @param name queried owner name
+     * @return candidate closest enclosers
+     */
+    private static List<String> closestEncloserCandidates(final String name) {
+        final String normalized = DnsName.normalize(name);
+        if (DnsName.ROOT.equals(normalized)) {
+            return List.of(DnsName.ROOT);
+        }
+        final String[] labels = DnsName.labels(normalized);
+        final ArrayList<String> candidates = new ArrayList<>();
+        for (int index = 1; index < labels.length; index++) {
+            candidates.add(DnsName.fromLabels(labels, index, labels.length));
+        }
+        candidates.add(DnsName.ROOT);
+        return List.copyOf(candidates);
+    }
+
+    /**
+     * Returns whether one NSEC3 interval covers a hashed owner label.
+     *
+     * @param proof      parsed NSEC3 proof
+     * @param targetHash target owner hash label
+     * @return true when the target hash is inside the interval
+     */
+    private static boolean coversHash(final Nsec3Data proof, final String targetHash) {
+        final int ownerToNext = proof.ownerHash().compareTo(proof.nextHash());
+        final int ownerToTarget = proof.ownerHash().compareTo(targetHash);
+        final int targetToNext = targetHash.compareTo(proof.nextHash());
+        if (ownerToNext < 0) {
+            return ownerToTarget < 0 && targetToNext < 0;
+        }
+        return ownerToTarget < 0 || targetToNext < 0;
     }
 
     /**
@@ -184,27 +296,16 @@ public class DnsNsec3ProofValidator {
     }
 
     /**
-     * Returns whether wildcard absence is proven under the closest encloser.
+     * Returns whether an opt-out NSEC3 interval covers a delegation name.
      *
-     * @param closest  closest encloser name
-     * @param typeCode queried type code
-     * @param proofs   parsed NSEC3 proofs
-     * @return true when wildcard is covered or exists without the requested type
+     * @param name   delegation name
+     * @param proofs parsed NSEC3 proofs
+     * @return true when an opt-out interval covers the name hash
      */
-    private static boolean provesWildcardAbsence(
-            final String closest,
-            final int typeCode,
-            final List<Nsec3Data> proofs) {
-        final String normalizedClosest = DnsName.normalize(closest);
-        final String wildcard = DnsName.ROOT.equals(normalizedClosest) ? DnsName.WILDCARD
-                : DnsName.normalize(DnsName.WILDCARD + normalizedClosest);
+    private static boolean coversOptOut(final String name, final List<Nsec3Data> proofs) {
         for (final Nsec3Data proof : proofs) {
-            if (inZone(wildcard, proof)) {
-                final String wildcardHash = hashName(wildcard, proof);
-                if (coversHash(proof, wildcardHash) || proof.ownerHash().equals(wildcardHash)
-                        && !proof.types().contains(typeCode) && !proof.types().contains(DnsRecordType.CNAME.code())) {
-                    return true;
-                }
+            if (proof.optOut() && inZone(name, proof) && coversHash(proof, hashName(name, proof))) {
+                return true;
             }
         }
         return false;
@@ -227,20 +328,111 @@ public class DnsNsec3ProofValidator {
     }
 
     /**
-     * Returns signed and parsed NSEC3 proof records.
+     * Hashes a name using one NSEC3 proof's parameters.
      *
-     * @param records authority-section records
-     * @param now     current instant
-     * @return parsed signed NSEC3 proof data
+     * @param name  owner name
+     * @param proof parsed NSEC3 proof
+     * @return base32hex encoded lowercase hash label
      */
-    private static List<Nsec3Data> signedProofs(final List<DnsRecord> records, final Instant now) {
-        final ArrayList<Nsec3Data> proofs = new ArrayList<>();
-        for (final DnsRecord record : validateRecords(records)) {
-            if (record.typeCode() == DnsRecordType.NSEC3.code() && signed(record, records, now)) {
-                proofs.add(parseNsec3(record));
+    private static String hashName(final String name, final Nsec3Data proof) {
+        if (proof.hashAlgorithm() != HASH_SHA1) {
+            throw new ProtocolException("Unsupported DNSSEC NSEC3 hash algorithm: " + proof.hashAlgorithm());
+        }
+        try {
+            byte[] current = DnsName.wire(name);
+            for (int round = 0; round <= proof.iterations(); round++) {
+                final MessageDigest digest = Holder.getMessageDigest("SHA-1");
+                digest.update(current);
+                digest.update(proof.salt());
+                current = digest.digest();
+            }
+            return base32Hex(current);
+        } catch (final GeneralSecurityException e) {
+            throw new ProtocolException("Unable to compute DNSSEC NSEC3 SHA-1 hash", e);
+        }
+    }
+
+    /**
+     * Returns whether a candidate name belongs to one NSEC3 proof's zone.
+     *
+     * @param name  candidate name
+     * @param proof parsed NSEC3 proof
+     * @return true when the name is at or below the proof zone
+     */
+    private static boolean inZone(final String name, final Nsec3Data proof) {
+        return DnsName.inZone(name, proof.zone());
+    }
+
+    /**
+     * Finds the nearest RRSIG expiration among proof records.
+     *
+     * @param records proof records
+     * @return nearest RRSIG expiration, or {@code null}
+     */
+    private static Instant nearestRrsigExpiration(final List<DnsRecord> records) {
+        Instant nearest = null;
+        for (final DnsRecord record : records) {
+            if (record.typeCode() == DnsRecordType.RRSIG.code()) {
+                final Instant expiration = Instant.ofEpochSecond(
+                        DnsCodec.readUnsignedInt(record.wireData(), DnsDnssecValidator.RRSIG_EXPIRATION_OFFSET));
+                nearest = nearest == null || expiration.isBefore(nearest) ? expiration : nearest;
             }
         }
-        return List.copyOf(proofs);
+        return nearest;
+    }
+
+    /**
+     * Returns the next-closer name for a query and closest encloser.
+     *
+     * @param queried queried owner name
+     * @param closest closest encloser name
+     * @return next-closer name, or {@code null} when unavailable
+     */
+    private static String nextCloser(final String queried, final String closest) {
+        final String normalizedQuery = DnsName.normalize(queried);
+        final String normalizedClosest = DnsName.normalize(closest);
+        if (!DnsName.inZone(normalizedQuery, normalizedClosest) || normalizedQuery.equals(normalizedClosest)) {
+            return null;
+        }
+        final String queryWithoutRoot = normalizedQuery.substring(0, normalizedQuery.length() - 1);
+        final String closestWithoutRoot = DnsName.ROOT.equals(normalizedClosest) ? Normal.EMPTY
+                : normalizedClosest.substring(0, normalizedClosest.length() - 1);
+        final String prefix = closestWithoutRoot.isEmpty() ? queryWithoutRoot
+                : queryWithoutRoot.substring(0, queryWithoutRoot.length() - closestWithoutRoot.length() - 1);
+        final int dot = prefix.lastIndexOf(Symbol.C_DOT);
+        final String label = dot < 0 ? prefix : prefix.substring(dot + 1);
+        return closestWithoutRoot.isEmpty() ? DnsName.normalize(label)
+                : DnsName.normalize(label + DnsName.ROOT + closestWithoutRoot);
+    }
+
+    /**
+     * Normalizes a base32hex hash label.
+     *
+     * @param value hash label
+     * @return lowercase hash label
+     */
+    private static String normalizeHash(final String value) {
+        if (value == null || value.isBlank()) {
+            throw new ProtocolException("DNSSEC NSEC3 hash label must not be blank");
+        }
+        return StringKit.toLowerCase(value);
+    }
+
+    /**
+     * Returns whether one proof matches any NSEC3PARAM.
+     *
+     * @param proof      parsed NSEC3 proof
+     * @param parameters parsed NSEC3PARAM values
+     * @return true when a matching parameter exists
+     */
+    private static boolean parameterMatches(final Nsec3Data proof, final List<Nsec3Param> parameters) {
+        for (final Nsec3Param parameter : parameters) {
+            if (proof.zone().equals(parameter.owner()) && proof.hashAlgorithm() == parameter.hashAlgorithm()
+                    && proof.iterations() == parameter.iterations() && Arrays.equals(proof.salt(), parameter.salt())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -276,23 +468,6 @@ public class DnsNsec3ProofValidator {
             }
         }
         return true;
-    }
-
-    /**
-     * Returns whether one proof matches any NSEC3PARAM.
-     *
-     * @param proof      parsed NSEC3 proof
-     * @param parameters parsed NSEC3PARAM values
-     * @return true when a matching parameter exists
-     */
-    private static boolean parameterMatches(final Nsec3Data proof, final List<Nsec3Param> parameters) {
-        for (final Nsec3Param parameter : parameters) {
-            if (proof.zone().equals(parameter.owner()) && proof.hashAlgorithm() == parameter.hashAlgorithm()
-                    && proof.iterations() == parameter.iterations() && Arrays.equals(proof.salt(), parameter.salt())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -349,6 +524,139 @@ public class DnsNsec3ProofValidator {
     }
 
     /**
+     * Returns records that participate in an NSEC3 proof cache key.
+     *
+     * @param records authority-section records
+     * @return NSEC3, NSEC3-covering RRSIG, and NSEC3PARAM records
+     */
+    private static List<DnsRecord> proofRecords(final List<DnsRecord> records) {
+        final ArrayList<DnsRecord> proofRecords = new ArrayList<>();
+        for (final DnsRecord record : validateRecords(records)) {
+            if (record.typeCode() == DnsRecordType.NSEC3.code() || record.typeCode() == DnsRecordType.NSEC3PARAM.code()
+                    || record.typeCode() == DnsRecordType.RRSIG.code()
+                            && DnsDnssecValidator.typeCovered(record) == DnsRecordType.NSEC3.code()) {
+                proofRecords.add(record);
+            }
+        }
+        return List.copyOf(proofRecords);
+    }
+
+    /**
+     * Returns whether closest-encloser NSEC3 proof validates NODATA.
+     *
+     * @param question original question
+     * @param proofs   parsed NSEC3 proofs
+     * @return true when the proof validates
+     */
+    private static boolean provesClosestEncloserNoData(final DnsQuestion question, final List<Nsec3Data> proofs) {
+        for (final String closest : closestEncloserCandidates(question.name())) {
+            if (exactHashExists(closest, proofs) && coversNextCloser(question.name(), closest, proofs)
+                    && provesWildcardAbsence(closest, question.typeCode(), proofs)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns whether closest-encloser NSEC3 proof validates NXDOMAIN.
+     *
+     * @param question original question
+     * @param proofs   parsed NSEC3 proofs
+     * @return true when the proof validates
+     */
+    private static boolean provesClosestEncloserNxDomain(final DnsQuestion question, final List<Nsec3Data> proofs) {
+        for (final String closest : closestEncloserCandidates(question.name())) {
+            if (exactHashExists(closest, proofs) && coversNextCloser(question.name(), closest, proofs)
+                    && provesWildcardAbsence(closest, question.typeCode(), proofs)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns whether exact hashed owner NODATA proof exists.
+     *
+     * @param question original question
+     * @param proofs   parsed NSEC3 proofs
+     * @return true when an exact owner lacks the queried type and CNAME
+     */
+    private static boolean provesExactNoData(final DnsQuestion question, final List<Nsec3Data> proofs) {
+        for (final Nsec3Data proof : proofs) {
+            if (inZone(question.name(), proof) && proof.ownerHash().equals(hashName(question.name(), proof))
+                    && !proof.types().contains(question.typeCode())
+                    && !proof.types().contains(DnsRecordType.CNAME.code())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns whether wildcard absence is proven under the closest encloser.
+     *
+     * @param closest  closest encloser name
+     * @param typeCode queried type code
+     * @param proofs   parsed NSEC3 proofs
+     * @return true when wildcard is covered or exists without the requested type
+     */
+    private static boolean provesWildcardAbsence(
+            final String closest,
+            final int typeCode,
+            final List<Nsec3Data> proofs) {
+        final String normalizedClosest = DnsName.normalize(closest);
+        final String wildcard = DnsName.ROOT.equals(normalizedClosest) ? DnsName.WILDCARD
+                : DnsName.normalize(DnsName.WILDCARD + normalizedClosest);
+        for (final Nsec3Data proof : proofs) {
+            if (inZone(wildcard, proof)) {
+                final String wildcardHash = hashName(wildcard, proof);
+                if (coversHash(proof, wildcardHash) || proof.ownerHash().equals(wildcardHash)
+                        && !proof.types().contains(typeCode) && !proof.types().contains(DnsRecordType.CNAME.code())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns whether one NSEC3 record has a current same-owner NSEC3 RRSIG.
+     *
+     * @param nsec3   NSEC3 record
+     * @param records authority-section records
+     * @param now     current instant
+     * @return true when a usable RRSIG covers the NSEC3 record
+     */
+    private static boolean signed(final DnsRecord nsec3, final List<DnsRecord> records, final Instant now) {
+        for (final DnsRecord signature : validateRecords(records)) {
+            if (signature.typeCode() == DnsRecordType.RRSIG.code() && signature.name().equals(nsec3.name())
+                    && DnsDnssecValidator.typeCovered(signature) == DnsRecordType.NSEC3.code()
+                    && DnsDnssecValidator.signatureCurrent(signature, validateNow(now))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns signed and parsed NSEC3 proof records.
+     *
+     * @param records authority-section records
+     * @param now     current instant
+     * @return parsed signed NSEC3 proof data
+     */
+    private static List<Nsec3Data> signedProofs(final List<DnsRecord> records, final Instant now) {
+        final ArrayList<Nsec3Data> proofs = new ArrayList<>();
+        for (final DnsRecord record : validateRecords(records)) {
+            if (record.typeCode() == DnsRecordType.NSEC3.code() && signed(record, records, now)) {
+                proofs.add(parseNsec3(record));
+            }
+        }
+        return List.copyOf(proofs);
+    }
+
+    /**
      * Parses an NSEC3 type bitmap.
      *
      * @param data   NSEC3 RDATA bytes
@@ -384,210 +692,41 @@ public class DnsNsec3ProofValidator {
     }
 
     /**
-     * Returns whether one NSEC3 record has a current same-owner NSEC3 RRSIG.
+     * Validates a byte array.
      *
-     * @param nsec3   NSEC3 record
-     * @param records authority-section records
-     * @param now     current instant
-     * @return true when a usable RRSIG covers the NSEC3 record
+     * @param data byte array
+     * @param name diagnostic name
+     * @return validated byte array
      */
-    private static boolean signed(final DnsRecord nsec3, final List<DnsRecord> records, final Instant now) {
-        for (final DnsRecord signature : validateRecords(records)) {
-            if (signature.typeCode() == DnsRecordType.RRSIG.code() && signature.name().equals(nsec3.name())
-                    && typeCovered(signature) == DnsRecordType.NSEC3.code() && signatureCurrent(signature, now)) {
-                return true;
-            }
+    private static byte[] validateBytes(final byte[] data, final String name) {
+        if (data == null) {
+            throw new ValidateException(name + " must not be null");
         }
-        return false;
+        return data;
     }
 
     /**
-     * Returns whether one NSEC3 interval covers a hashed owner label.
+     * Validates an NSEC3 hash algorithm.
      *
-     * @param proof      parsed NSEC3 proof
-     * @param targetHash target owner hash label
-     * @return true when the target hash is inside the interval
+     * @param hashAlgorithm hash algorithm code
      */
-    private static boolean coversHash(final Nsec3Data proof, final String targetHash) {
-        final int ownerToNext = proof.ownerHash().compareTo(proof.nextHash());
-        final int ownerToTarget = proof.ownerHash().compareTo(targetHash);
-        final int targetToNext = targetHash.compareTo(proof.nextHash());
-        if (ownerToNext < 0) {
-            return ownerToTarget < 0 && targetToNext < 0;
-        }
-        return ownerToTarget < 0 || targetToNext < 0;
-    }
-
-    /**
-     * Hashes a name using one NSEC3 proof's parameters.
-     *
-     * @param name  owner name
-     * @param proof parsed NSEC3 proof
-     * @return base32hex encoded lowercase hash label
-     */
-    private static String hashName(final String name, final Nsec3Data proof) {
-        if (proof.hashAlgorithm() != HASH_SHA1) {
-            throw new ProtocolException("Unsupported DNSSEC NSEC3 hash algorithm: " + proof.hashAlgorithm());
-        }
-        try {
-            byte[] current = DnsName.wire(name);
-            for (int round = 0; round <= proof.iterations(); round++) {
-                final MessageDigest digest = MessageDigest.getInstance("SHA-1");
-                digest.update(current);
-                digest.update(proof.salt());
-                current = digest.digest();
-            }
-            return base32Hex(current);
-        } catch (final GeneralSecurityException e) {
-            throw new ProtocolException("Unable to compute DNSSEC NSEC3 SHA-1 hash", e);
+    private static void validateHashAlgorithm(final int hashAlgorithm) {
+        if (hashAlgorithm != HASH_SHA1) {
+            throw new ProtocolException("Unsupported DNSSEC NSEC3 hash algorithm: " + hashAlgorithm);
         }
     }
 
     /**
-     * Encodes bytes with unpadded base32hex.
+     * Validates a current instant.
      *
-     * @param data source bytes
-     * @return lowercase base32hex string
+     * @param now current instant
+     * @return validated instant
      */
-    private static String base32Hex(final byte[] data) {
-        final StringBuilder output = new StringBuilder((data.length * 8 + 4) / 5);
-        int buffer = 0;
-        int bits = 0;
-        for (final byte value : data) {
-            buffer = (buffer << 8) | (value & 0xff);
-            bits += 8;
-            while (bits >= 5) {
-                bits -= 5;
-                output.append(BASE32_HEX[(buffer >>> bits) & 0x1f]);
-            }
+    private static Instant validateNow(final Instant now) {
+        if (now == null) {
+            throw new ValidateException("DNSSEC NSEC3 validation instant must not be null");
         }
-        if (bits > 0) {
-            output.append(BASE32_HEX[(buffer << (5 - bits)) & 0x1f]);
-        }
-        return StringKit.toLowerCase(output.toString());
-    }
-
-    /**
-     * Returns closest-encloser candidates from nearest suffix to root.
-     *
-     * @param name queried owner name
-     * @return candidate closest enclosers
-     */
-    private static List<String> closestEncloserCandidates(final String name) {
-        final String normalized = DnsName.normalize(name);
-        if (DnsName.ROOT.equals(normalized)) {
-            return List.of(DnsName.ROOT);
-        }
-        final String[] labels = DnsName.labels(normalized);
-        final ArrayList<String> candidates = new ArrayList<>();
-        for (int index = 1; index < labels.length; index++) {
-            candidates.add(DnsName.fromLabels(labels, index, labels.length));
-        }
-        candidates.add(DnsName.ROOT);
-        return List.copyOf(candidates);
-    }
-
-    /**
-     * Returns the next-closer name for a query and closest encloser.
-     *
-     * @param queried queried owner name
-     * @param closest closest encloser name
-     * @return next-closer name, or {@code null} when unavailable
-     */
-    private static String nextCloser(final String queried, final String closest) {
-        final String normalizedQuery = DnsName.normalize(queried);
-        final String normalizedClosest = DnsName.normalize(closest);
-        if (!DnsName.inZone(normalizedQuery, normalizedClosest) || normalizedQuery.equals(normalizedClosest)) {
-            return null;
-        }
-        final String queryWithoutRoot = normalizedQuery.substring(0, normalizedQuery.length() - 1);
-        final String closestWithoutRoot = DnsName.ROOT.equals(normalizedClosest) ? Normal.EMPTY
-                : normalizedClosest.substring(0, normalizedClosest.length() - 1);
-        final String prefix = closestWithoutRoot.isEmpty() ? queryWithoutRoot
-                : queryWithoutRoot.substring(0, queryWithoutRoot.length() - closestWithoutRoot.length() - 1);
-        final int dot = prefix.lastIndexOf(Symbol.C_DOT);
-        final String label = dot < 0 ? prefix : prefix.substring(dot + 1);
-        return closestWithoutRoot.isEmpty() ? DnsName.normalize(label)
-                : DnsName.normalize(label + DnsName.ROOT + closestWithoutRoot);
-    }
-
-    /**
-     * Returns records that participate in an NSEC3 proof cache key.
-     *
-     * @param records authority-section records
-     * @return NSEC3, NSEC3-covering RRSIG, and NSEC3PARAM records
-     */
-    private static List<DnsRecord> proofRecords(final List<DnsRecord> records) {
-        final ArrayList<DnsRecord> proofRecords = new ArrayList<>();
-        for (final DnsRecord record : validateRecords(records)) {
-            if (record.typeCode() == DnsRecordType.NSEC3.code() || record.typeCode() == DnsRecordType.NSEC3PARAM.code()
-                    || record.typeCode() == DnsRecordType.RRSIG.code()
-                            && typeCovered(record) == DnsRecordType.NSEC3.code()) {
-                proofRecords.add(record);
-            }
-        }
-        return List.copyOf(proofRecords);
-    }
-
-    /**
-     * Finds the nearest RRSIG expiration among proof records.
-     *
-     * @param records proof records
-     * @return nearest RRSIG expiration, or {@code null}
-     */
-    private static Instant nearestRrsigExpiration(final List<DnsRecord> records) {
-        Instant nearest = null;
-        for (final DnsRecord record : records) {
-            if (record.typeCode() == DnsRecordType.RRSIG.code()) {
-                final Instant expiration = Instant
-                        .ofEpochSecond(DnsCodec.readUnsignedInt(record.wireData(), RRSIG_EXPIRATION_OFFSET));
-                nearest = nearest == null || expiration.isBefore(nearest) ? expiration : nearest;
-            }
-        }
-        return nearest;
-    }
-
-    /**
-     * Returns whether a candidate name belongs to one NSEC3 proof's zone.
-     *
-     * @param name  candidate name
-     * @param proof parsed NSEC3 proof
-     * @return true when the name is at or below the proof zone
-     */
-    private static boolean inZone(final String name, final Nsec3Data proof) {
-        return DnsName.inZone(name, proof.zone());
-    }
-
-    /**
-     * Returns whether one RRSIG is inside its validity window.
-     *
-     * @param record RRSIG record
-     * @param now    current instant
-     * @return true when current
-     */
-    private static boolean signatureCurrent(final DnsRecord record, final Instant now) {
-        final byte[] data = record.wireData();
-        if (data.length < RRSIG_FIXED_BYTES) {
-            throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
-        }
-        final long expiration = DnsCodec.readUnsignedInt(data, RRSIG_EXPIRATION_OFFSET);
-        final long inception = DnsCodec.readUnsignedInt(data, RRSIG_INCEPTION_OFFSET);
-        final long epoch = validateNow(now).getEpochSecond();
-        return inception <= epoch && epoch <= expiration;
-    }
-
-    /**
-     * Reads the covered type from one RRSIG.
-     *
-     * @param signature RRSIG record
-     * @return covered type code
-     */
-    private static int typeCovered(final DnsRecord signature) {
-        final byte[] data = signature.wireData();
-        if (data.length < RRSIG_FIXED_BYTES) {
-            throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
-        }
-        return DnsCodec.readUnsignedShort(data, 0);
+        return now;
     }
 
     /**
@@ -620,190 +759,6 @@ public class DnsNsec3ProofValidator {
     }
 
     /**
-     * Validates a current instant.
-     *
-     * @param now current instant
-     * @return validated instant
-     */
-    private static Instant validateNow(final Instant now) {
-        if (now == null) {
-            throw new ValidateException("DNSSEC NSEC3 validation instant must not be null");
-        }
-        return now;
-    }
-
-    /**
-     * Validates an NSEC3 hash algorithm.
-     *
-     * @param hashAlgorithm hash algorithm code
-     */
-    private static void validateHashAlgorithm(final int hashAlgorithm) {
-        if (hashAlgorithm != HASH_SHA1) {
-            throw new ProtocolException("Unsupported DNSSEC NSEC3 hash algorithm: " + hashAlgorithm);
-        }
-    }
-
-    /**
-     * Validates a byte array.
-     *
-     * @param data byte array
-     * @param name diagnostic name
-     * @return validated byte array
-     */
-    private static byte[] validateBytes(final byte[] data, final String name) {
-        if (data == null) {
-            throw new ValidateException(name + " must not be null");
-        }
-        return data;
-    }
-
-    /**
-     * Normalizes a base32hex hash label.
-     *
-     * @param value hash label
-     * @return lowercase hash label
-     */
-    private static String normalizeHash(final String value) {
-        if (value == null || value.isBlank()) {
-            throw new ProtocolException("DNSSEC NSEC3 hash label must not be blank");
-        }
-        return StringKit.toLowerCase(value);
-    }
-
-    /**
-     * Returns whether a decoded response is a negative response that needs NSEC3 proof validation.
-     *
-     * @param decoded decoded response
-     * @return true when the response is NXDOMAIN or NOERROR without answers
-     */
-    public boolean negativeResponse(final DnsDecodedResponse decoded) {
-        if (decoded == null) {
-            throw new ValidateException("DNSSEC NSEC3 response must not be null");
-        }
-        return decoded.responseCode() == DnsResponseCode.NXDOMAIN
-                || decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty();
-    }
-
-    /**
-     * Returns whether the decoded negative response carries a valid NSEC3 proof.
-     *
-     * @param decoded decoded response
-     * @param now     current instant
-     * @return true when the NSEC3 proof validates
-     */
-    public boolean provesNegative(final DnsDecodedResponse decoded, final Instant now) {
-        if (decoded == null) {
-            throw new ValidateException("DNSSEC NSEC3 response must not be null");
-        }
-        if (decoded.responseCode() == DnsResponseCode.NXDOMAIN) {
-            return provesNxDomain(decoded.question(), decoded.authorities(), now);
-        }
-        if (decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty()) {
-            return provesNoData(decoded.question(), decoded.authorities(), now);
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether NSEC3 records prove an NXDOMAIN response.
-     *
-     * @param question    original question
-     * @param authorities authority-section records
-     * @param now         current instant
-     * @return true when the closest-encloser, next-closer, and wildcard proofs validate
-     */
-    public boolean provesNxDomain(final DnsQuestion question, final List<DnsRecord> authorities, final Instant now) {
-        validateQuestion(question);
-        final List<DnsRecord> proofRecords = proofRecords(authorities);
-        if (!proofRecords.isEmpty() && validationCache
-                .contains(Kind.NSEC3, question.name(), question.typeCode(), proofRecords, validateNow(now))) {
-            return true;
-        }
-        final List<Nsec3Data> proofs = signedProofs(authorities, now);
-        final List<Nsec3Param> parameters = parameters(authorities);
-        final boolean result = parametersMatch(proofs, parameters) && provesClosestEncloserNxDomain(question, proofs);
-        if (result && !proofRecords.isEmpty()) {
-            validationCache.putSuccess(
-                    Kind.NSEC3,
-                    question.name(),
-                    question.typeCode(),
-                    proofRecords,
-                    nearestRrsigExpiration(proofRecords),
-                    now);
-        }
-        return result;
-    }
-
-    /**
-     * Returns whether NSEC3 records prove a NOERROR/NODATA response.
-     *
-     * @param question    original question
-     * @param authorities authority-section records
-     * @param now         current instant
-     * @return true when exact-name or closest-encloser NODATA proof validates
-     */
-    public boolean provesNoData(final DnsQuestion question, final List<DnsRecord> authorities, final Instant now) {
-        validateQuestion(question);
-        final List<DnsRecord> proofRecords = proofRecords(authorities);
-        if (!proofRecords.isEmpty() && validationCache
-                .contains(Kind.NSEC3, question.name(), question.typeCode(), proofRecords, validateNow(now))) {
-            return true;
-        }
-        final List<Nsec3Data> proofs = signedProofs(authorities, now);
-        final List<Nsec3Param> parameters = parameters(authorities);
-        final boolean result = parametersMatch(proofs, parameters)
-                && (provesExactNoData(question, proofs) || provesClosestEncloserNoData(question, proofs));
-        if (result && !proofRecords.isEmpty()) {
-            validationCache.putSuccess(
-                    Kind.NSEC3,
-                    question.name(),
-                    question.typeCode(),
-                    proofRecords,
-                    nearestRrsigExpiration(proofRecords),
-                    now);
-        }
-        return result;
-    }
-
-    /**
-     * Returns whether NSEC3 records prove an opt-out insecure delegation.
-     *
-     * @param question    original DS question
-     * @param authorities authority-section records
-     * @param now         current instant
-     * @return true when an opt-out NSEC3 interval covers the child delegation
-     */
-    public boolean provesOptOutDelegation(
-            final DnsQuestion question,
-            final List<DnsRecord> authorities,
-            final Instant now) {
-        validateQuestion(question);
-        if (question.typeCode() != DnsRecordType.DS.code()) {
-            return false;
-        }
-        final List<Nsec3Data> proofs = signedProofs(authorities, now);
-        final List<Nsec3Param> parameters = parameters(authorities);
-        return parametersMatch(proofs, parameters) && coversOptOut(question.name(), proofs);
-    }
-
-    /**
-     * Returns whether a decoded DS response proves insecure delegation with NSEC3.
-     *
-     * @param decoded decoded response
-     * @param now     current instant
-     * @return true when a DS NODATA or opt-out NSEC3 proof exists
-     */
-    public boolean provesInsecureDelegation(final DnsDecodedResponse decoded, final Instant now) {
-        if (decoded == null) {
-            throw new ValidateException("DNSSEC NSEC3 response must not be null");
-        }
-        return decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty()
-                && decoded.question().typeCode() == DnsRecordType.DS.code()
-                && (provesNoData(decoded.question(), decoded.authorities(), now)
-                        || provesOptOutDelegation(decoded.question(), decoded.authorities(), now));
-    }
-
-    /**
      * Immutable parsed NSEC3 data.
      *
      * @param owner         owner name
@@ -813,7 +768,6 @@ public class DnsNsec3ProofValidator {
      * @param salt          NSEC3 salt bytes
      * @param nextHash      next hashed owner label
      * @param types         present type codes
-     * @author Kimi Liu
      */
     private record Nsec3Data(String owner, int hashAlgorithm, int flags, int iterations, byte[] salt, String nextHash,
             Set<Integer> types) {
@@ -844,6 +798,24 @@ public class DnsNsec3ProofValidator {
         }
 
         /**
+         * Returns a defensive copy of the NSEC3 salt.
+         *
+         * @return salt bytes
+         */
+        public byte[] salt() {
+            return Arrays.copyOf(salt, salt.length);
+        }
+
+        /**
+         * Returns whether the opt-out flag is set.
+         *
+         * @return true when opt-out is enabled
+         */
+        private boolean optOut() {
+            return (flags & OPT_OUT_FLAG) != 0;
+        }
+
+        /**
          * Returns the NSEC3 owner hash label.
          *
          * @return owner hash label
@@ -871,24 +843,6 @@ public class DnsNsec3ProofValidator {
             return DnsName.normalize(withoutRoot.substring(dot + 1));
         }
 
-        /**
-         * Returns whether the opt-out flag is set.
-         *
-         * @return true when opt-out is enabled
-         */
-        private boolean optOut() {
-            return (flags & OPT_OUT_FLAG) != 0;
-        }
-
-        /**
-         * Returns a defensive copy of the NSEC3 salt.
-         *
-         * @return salt bytes
-         */
-        public byte[] salt() {
-            return Arrays.copyOf(salt, salt.length);
-        }
-
     }
 
     /**
@@ -898,7 +852,6 @@ public class DnsNsec3ProofValidator {
      * @param hashAlgorithm NSEC3 hash algorithm
      * @param iterations    NSEC3 hash iterations
      * @param salt          NSEC3 salt bytes
-     * @author Kimi Liu
      */
     private record Nsec3Param(String owner, int hashAlgorithm, int iterations, byte[] salt) {
 

@@ -21,6 +21,11 @@ package org.miaixz.bus.opencv.core;
 
 /**
  * A width and height pair represented by double-precision values.
+ * <p>
+ * Width and height are mutable values, not an allocation of image or matrix storage. Consumers decide whether the
+ * dimensions must be positive and whether fractional values are meaningful.
+ *
+ * @author Kimi Liu
  */
 public class Size {
 
@@ -37,7 +42,7 @@ public class Size {
     /**
      * Creates a configured Size value using the supplied values.
      *
-     * @param width  width in pixels or the output line-width estimates
+     * @param width  width in the same coordinate units as the other dimensions
      * @param height height of the size or rectangle
      */
     public Size(double width, double height) {
@@ -55,7 +60,7 @@ public class Size {
     /**
      * Creates a configured Size value using the supplied values.
      *
-     * @param p p coordinates
+     * @param p point whose x and y values supply width and height
      * @throws NullPointerException if p is null
      */
     public Size(Point p) {
@@ -66,27 +71,10 @@ public class Size {
     /**
      * Creates a configured Size value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Size}; missing array entries are initialized by this
-     *             implementation
+     * @param vals dimensions in the order width, height; null or missing entries are interpreted as zero
      */
     public Size(double[] vals) {
         set(vals);
-    }
-
-    /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals component values in the order used by {@code Size}; missing array entries are initialized by this
-     *             implementation
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            width = vals.length > 0 ? vals[0] : 0;
-            height = vals.length > 1 ? vals[1] : 0;
-        } else {
-            width = 0;
-            height = 0;
-        }
     }
 
     /**
@@ -99,6 +87,15 @@ public class Size {
     }
 
     /**
+     * Returns an independent value copy of this object.
+     *
+     * @return an independent {@code Size} value with copies of this object's components
+     */
+    public Size clone() {
+        return new Size(width, height);
+    }
+
+    /**
      * Reports whether this object has no usable contents.
      *
      * @return true if no usable contents are present; false otherwise
@@ -108,12 +105,19 @@ public class Size {
     }
 
     /**
-     * Returns an independent value copy of this object.
+     * Compares this value with another object for value equality.
      *
-     * @return an independent {@code Size} value with copies of this object's components
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
      */
-    public Size clone() {
-        return new Size(width, height);
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Size))
+            return false;
+        Size it = (Size) obj;
+        return width == it.width && height == it.height;
     }
 
     /**
@@ -134,19 +138,18 @@ public class Size {
     }
 
     /**
-     * Compares this value with another object for value equality.
+     * Updates this object from the supplied values.
      *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
+     * @param vals dimensions in the order width, height; null or missing entries are interpreted as zero
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Size))
-            return false;
-        Size it = (Size) obj;
-        return width == it.width && height == it.height;
+    public void set(double[] vals) {
+        if (vals != null) {
+            width = vals.length > 0 ? vals[0] : 0;
+            height = vals.length > 1 ? vals[1] : 0;
+        } else {
+            width = 0;
+            height = 0;
+        }
     }
 
     /**

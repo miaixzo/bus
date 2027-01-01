@@ -103,65 +103,6 @@ public class RecyclableBatchThreadPoolExecutor {
     }
 
     /**
-     * Splits a list of data into smaller batches.
-     *
-     * @param <T>       The type of data elements.
-     * @param data      The original list of data.
-     * @param batchSize The maximum number of elements in each batch.
-     * @return A list of lists, where each inner list represents a batch of data.
-     */
-    private static <T> List<List<T>> splitData(final List<T> data, final int batchSize) {
-        final int batchCount = (data.size() + batchSize - 1) / batchSize;
-        return new AbstractList<>() {
-
-            /**
-             * Returns the value to which the specified key is mapped, or null if this cache contains no mapping for the
-             * key.
-             *
-             * @param index index of the reusable batch slot
-             * @return the value associated with the key, or null if no mapping
-             */
-            @Override
-            public List<T> get(final int index) {
-                final int from = index * batchSize;
-                final int to = Math.min((index + 1) * batchSize, data.size());
-                return data.subList(from, to);
-            }
-
-            /**
-             * Returns the number of elements in this collection.
-             *
-             * @return the number of elements
-             */
-            @Override
-            public int size() {
-                return batchCount;
-            }
-
-        };
-    }
-
-    /**
-     * Processes a single batch of data using the provided processor function.
-     *
-     * @param <T>       The type of input data elements in the batch.
-     * @param <R>       The type of output data elements.
-     * @param batch     The list representing a single batch of data.
-     * @param processor The function to apply to each element in the batch.
-     * @return A list of processed results for the batch, with nulls filtered out.
-     */
-    private static <T, R> List<R> processBatch(final List<T> batch, final FunctionX<T, R> processor) {
-        return batch.stream().map(processor).filter(Objects::nonNull).collect(Collectors.toList());
-    }
-
-    /**
-     * Shuts down the thread pool, rejecting any new tasks. Previously submitted tasks will be executed.
-     */
-    public void shutdown() {
-        executor.shutdown();
-    }
-
-    /**
      * Retrieves the underlying {@link ExecutorService} used by this batch executor.
      *
      * @return The {@link ExecutorService} instance.
@@ -218,6 +159,56 @@ public class RecyclableBatchThreadPoolExecutor {
     }
 
     /**
+     * Processes an array of {@link Warp} objects concurrently.
+     * <p>
+     * Example:
+     *
+     * <pre>{@code
+     * Warp<String> warp1 = Warp.of(this::select1);
+     * Warp<List<String>> warp2 = Warp.of(this::select2);
+     * executor.processByWarp(warp1, warp2);
+     * String r1 = warp1.get();
+     * List<String> r2 = warp2.get();
+     * }</pre>
+     *
+     * @param warps An array of {@link Warp} objects to be processed.
+     * @return A list of {@link Warp} objects, where null results are not filtered out.
+     */
+    public List<Warp<?>> processByWarp(final Warp<?>... warps) {
+        return processByWarp(Arrays.asList(warps));
+    }
+
+    /**
+     * Processes a collection of {@link Warp} objects concurrently.
+     *
+     * @param warps A list of {@link Warp} objects to be processed.
+     * @return A list of {@link Warp} objects, where null results are not filtered out.
+     */
+    public List<Warp<?>> processByWarp(final List<Warp<?>> warps) {
+        return process(warps, 1, Warp::execute);
+    }
+
+    /**
+     * Shuts down the thread pool, rejecting any new tasks. Previously submitted tasks will be executed.
+     */
+    public void shutdown() {
+        executor.shutdown();
+    }
+
+    /**
+     * Processes a single batch of data using the provided processor function.
+     *
+     * @param <T>       The type of input data elements in the batch.
+     * @param <R>       The type of output data elements.
+     * @param batch     The list representing a single batch of data.
+     * @param processor The function to apply to each element in the batch.
+     * @return A list of processed results for the batch, with nulls filtered out.
+     */
+    private static <T, R> List<R> processBatch(final List<T> batch, final FunctionX<T, R> processor) {
+        return batch.stream().map(processor).filter(Objects::nonNull).collect(Collectors.toList());
+    }
+
+    /**
      * Processes any remaining tasks in the queue and collects their results. The main thread attempts to execute tasks
      * from the queue. Any tasks already submitted to the executor will have their results retrieved from their
      * respective {@link Future}s.
@@ -264,33 +255,42 @@ public class RecyclableBatchThreadPoolExecutor {
     }
 
     /**
-     * Processes an array of {@link Warp} objects concurrently.
-     * <p>
-     * Example:
+     * Splits a list of data into smaller batches.
      *
-     * <pre>{@code
-     * Warp<String> warp1 = Warp.of(this::select1);
-     * Warp<List<String>> warp2 = Warp.of(this::select2);
-     * executor.processByWarp(warp1, warp2);
-     * String r1 = warp1.get();
-     * List<String> r2 = warp2.get();
-     * }</pre>
-     *
-     * @param warps An array of {@link Warp} objects to be processed.
-     * @return A list of {@link Warp} objects, where null results are not filtered out.
+     * @param <T>       The type of data elements.
+     * @param data      The original list of data.
+     * @param batchSize The maximum number of elements in each batch.
+     * @return A list of lists, where each inner list represents a batch of data.
      */
-    public List<Warp<?>> processByWarp(final Warp<?>... warps) {
-        return processByWarp(Arrays.asList(warps));
-    }
+    private static <T> List<List<T>> splitData(final List<T> data, final int batchSize) {
+        final int batchCount = (data.size() + batchSize - 1) / batchSize;
+        return new AbstractList<>() {
 
-    /**
-     * Processes a collection of {@link Warp} objects concurrently.
-     *
-     * @param warps A list of {@link Warp} objects to be processed.
-     * @return A list of {@link Warp} objects, where null results are not filtered out.
-     */
-    public List<Warp<?>> processByWarp(final List<Warp<?>> warps) {
-        return process(warps, 1, Warp::execute);
+            /**
+             * Returns the value to which the specified key is mapped, or null if this cache contains no mapping for the
+             * key.
+             *
+             * @param index index of the reusable batch slot
+             * @return the value associated with the key, or null if no mapping
+             */
+            @Override
+            public List<T> get(final int index) {
+                final int from = index * batchSize;
+                final int to = Math.min((index + 1) * batchSize, data.size());
+                return data.subList(from, to);
+            }
+
+            /**
+             * Returns the number of elements in this collection.
+             *
+             * @return the number of elements
+             */
+            @Override
+            public int size() {
+                return batchCount;
+            }
+
+        };
     }
 
     /**
@@ -298,7 +298,6 @@ public class RecyclableBatchThreadPoolExecutor {
      * submitted to a thread pool but also potentially executed by the main thread if it becomes idle.
      *
      * @param <R> The type of the result returned by the task.
-     * @author Kimi Liu
      */
     private static class IdempotentTask<R> implements Callable<TaskResult<R>> {
 
@@ -350,7 +349,6 @@ public class RecyclableBatchThreadPoolExecutor {
      * executed).
      *
      * @param <R> The type of the result.
-     * @author Kimi Liu
      */
     private static class TaskResult<R> {
 
@@ -383,7 +381,6 @@ public class RecyclableBatchThreadPoolExecutor {
      * execution and retrieval of results.
      *
      * @param <R> The type of the result produced by the encapsulated logic.
-     * @author Kimi Liu
      */
     public static class Warp<R> {
 
@@ -409,14 +406,13 @@ public class RecyclableBatchThreadPoolExecutor {
         }
 
         /**
-         * Creates a new {@code Warp} instance with the specified {@link SupplierX}.
+         * Executes the encapsulated processing logic (the {@link SupplierX}) and stores its result.
          *
-         * @param <R>      The type of the result.
-         * @param supplier The execution logic.
-         * @return A new {@code Warp} instance.
+         * @return This {@code Warp} instance for method chaining.
          */
-        public static <R> Warp<R> of(final SupplierX<R> supplier) {
-            return new Warp<>(supplier);
+        public Warp<R> execute() {
+            result = supplier.get();
+            return this;
         }
 
         /**
@@ -430,13 +426,14 @@ public class RecyclableBatchThreadPoolExecutor {
         }
 
         /**
-         * Executes the encapsulated processing logic (the {@link SupplierX}) and stores its result.
+         * Creates a new {@code Warp} instance with the specified {@link SupplierX}.
          *
-         * @return This {@code Warp} instance for method chaining.
+         * @param <R>      The type of the result.
+         * @param supplier The execution logic.
+         * @return A new {@code Warp} instance.
          */
-        public Warp<R> execute() {
-            result = supplier.get();
-            return this;
+        public static <R> Warp<R> of(final SupplierX<R> supplier) {
+            return new Warp<>(supplier);
         }
 
     }

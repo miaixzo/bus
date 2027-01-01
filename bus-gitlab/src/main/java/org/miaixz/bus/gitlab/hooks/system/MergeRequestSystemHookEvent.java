@@ -57,17 +57,6 @@ public class MergeRequestSystemHookEvent extends MergeRequestEvent implements Sy
     }
 
     /**
-     * Returns the object kind.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String getObjectKind() {
-        return (MERGE_REQUEST_EVENT);
-    }
-
-    /**
      * Returns the event name.
      *
      * @return the result
@@ -76,6 +65,17 @@ public class MergeRequestSystemHookEvent extends MergeRequestEvent implements Sy
     @Override
     public String getEventName() {
         return eventName;
+    }
+
+    /**
+     * Returns the object kind.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String getObjectKind() {
+        return (MERGE_REQUEST_EVENT);
     }
 
     /**

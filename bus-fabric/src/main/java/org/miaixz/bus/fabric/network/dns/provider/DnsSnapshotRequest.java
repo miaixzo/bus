@@ -56,12 +56,12 @@ public class DnsSnapshotRequest {
     }
 
     /**
-     * Creates a startup load request.
+     * Returns the active snapshot visible before the load request.
      *
-     * @return startup load request
+     * @return active snapshot, or {@code null} during startup
      */
-    public static DnsSnapshotRequest startup() {
-        return new DnsSnapshotRequest(null, Instant.now());
+    public DnsSnapshot activeSnapshot() {
+        return activeSnapshot;
     }
 
     /**
@@ -78,12 +78,21 @@ public class DnsSnapshotRequest {
     }
 
     /**
-     * Returns the active snapshot visible before the load request.
+     * Returns the request creation time.
      *
-     * @return active snapshot, or {@code null} during startup
+     * @return request creation time
      */
-    public DnsSnapshot activeSnapshot() {
-        return activeSnapshot;
+    public Instant requestedAt() {
+        return requestedAt;
+    }
+
+    /**
+     * Creates a startup load request.
+     *
+     * @return startup load request
+     */
+    public static DnsSnapshotRequest startup() {
+        return new DnsSnapshotRequest(null, Instant.now());
     }
 
     /**
@@ -93,15 +102,6 @@ public class DnsSnapshotRequest {
      */
     public boolean startupRequest() {
         return activeSnapshot == null;
-    }
-
-    /**
-     * Returns the request creation time.
-     *
-     * @return request creation time
-     */
-    public Instant requestedAt() {
-        return requestedAt;
     }
 
 }

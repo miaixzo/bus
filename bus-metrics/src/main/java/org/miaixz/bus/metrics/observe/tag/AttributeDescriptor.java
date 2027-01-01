@@ -47,45 +47,24 @@ public record AttributeDescriptor<T>(String key, AttributeType type, boolean str
     }
 
     /**
-     * Creates a non-strict string attribute.
+     * Creates a non-strict boolean attribute.
      *
      * @param key attribute key
      * @return descriptor
      */
-    public static AttributeDescriptor<String> string(String key) {
-        return string(key, false);
+    public static AttributeDescriptor<Boolean> bool(String key) {
+        return bool(key, false);
     }
 
     /**
-     * Creates a string attribute.
+     * Creates a boolean attribute.
      *
      * @param key            attribute key
      * @param strictIdentity strict identity flag
      * @return descriptor
      */
-    public static AttributeDescriptor<String> string(String key, boolean strictIdentity) {
-        return new AttributeDescriptor<>(key, AttributeType.STRING, strictIdentity);
-    }
-
-    /**
-     * Creates a non-strict long attribute.
-     *
-     * @param key attribute key
-     * @return descriptor
-     */
-    public static AttributeDescriptor<Long> longValue(String key) {
-        return longValue(key, false);
-    }
-
-    /**
-     * Creates a long attribute.
-     *
-     * @param key            attribute key
-     * @param strictIdentity strict identity flag
-     * @return descriptor
-     */
-    public static AttributeDescriptor<Long> longValue(String key, boolean strictIdentity) {
-        return new AttributeDescriptor<>(key, AttributeType.LONG, strictIdentity);
+    public static AttributeDescriptor<Boolean> bool(String key, boolean strictIdentity) {
+        return new AttributeDescriptor<>(key, AttributeType.BOOLEAN, strictIdentity);
     }
 
     /**
@@ -110,24 +89,45 @@ public record AttributeDescriptor<T>(String key, AttributeType type, boolean str
     }
 
     /**
-     * Creates a non-strict boolean attribute.
+     * Creates a non-strict long attribute.
      *
      * @param key attribute key
      * @return descriptor
      */
-    public static AttributeDescriptor<Boolean> bool(String key) {
-        return bool(key, false);
+    public static AttributeDescriptor<Long> longValue(String key) {
+        return longValue(key, false);
     }
 
     /**
-     * Creates a boolean attribute.
+     * Creates a long attribute.
      *
      * @param key            attribute key
      * @param strictIdentity strict identity flag
      * @return descriptor
      */
-    public static AttributeDescriptor<Boolean> bool(String key, boolean strictIdentity) {
-        return new AttributeDescriptor<>(key, AttributeType.BOOLEAN, strictIdentity);
+    public static AttributeDescriptor<Long> longValue(String key, boolean strictIdentity) {
+        return new AttributeDescriptor<>(key, AttributeType.LONG, strictIdentity);
+    }
+
+    /**
+     * Creates a non-strict string attribute.
+     *
+     * @param key attribute key
+     * @return descriptor
+     */
+    public static AttributeDescriptor<String> string(String key) {
+        return string(key, false);
+    }
+
+    /**
+     * Creates a string attribute.
+     *
+     * @param key            attribute key
+     * @param strictIdentity strict identity flag
+     * @return descriptor
+     */
+    public static AttributeDescriptor<String> string(String key, boolean strictIdentity) {
+        return new AttributeDescriptor<>(key, AttributeType.STRING, strictIdentity);
     }
 
     /**

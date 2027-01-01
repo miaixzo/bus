@@ -116,6 +116,17 @@ public class CopyVisitor extends SimpleFileVisitor<Path> {
     }
 
     /**
+     * Initializes the target file or directory. This method ensures that the target directory exists before any copy
+     * operations.
+     */
+    private void initTargetDir() {
+        if (!this.isTargetCreated) {
+            PathResolve.mkdir(this.target);
+            this.isTargetCreated = true;
+        }
+    }
+
+    /**
      * Generates the target file or directory path based on the source file or directory path. The principle is to first
      * truncate the source path to get the relative path, and then concatenate it with the target path.
      *
@@ -129,17 +140,6 @@ public class CopyVisitor extends SimpleFileVisitor<Path> {
      */
     private Path resolveTarget(final Path file) {
         return target.resolve(source.relativize(file));
-    }
-
-    /**
-     * Initializes the target file or directory. This method ensures that the target directory exists before any copy
-     * operations.
-     */
-    private void initTargetDir() {
-        if (!this.isTargetCreated) {
-            PathResolve.mkdir(this.target);
-            this.isTargetCreated = true;
-        }
     }
 
 }

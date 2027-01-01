@@ -25,7 +25,6 @@ import java.util.Set;
 import org.miaixz.bus.auth.Capability;
 import org.miaixz.bus.auth.Credential;
 import org.miaixz.bus.auth.Endpoint;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.Scheme;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.vendor.Vendor;
@@ -36,7 +35,6 @@ import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Afdian creator authorization Vendor manifest.
@@ -67,10 +65,11 @@ public class AfdianManifest implements VendorManifest<AfdianOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.HTTPS,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("basic"),
-            new VendorTargets(Optional
-                    .of(fixed("https://afdian.net/oauth2/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
+            new VendorTargets(Optional.of(
+                    VendorTargets.Fixed
+                            .of("https://afdian.net/oauth2/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://afdian.net/api/oauth2/access_token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
@@ -86,32 +85,6 @@ public class AfdianManifest implements VendorManifest<AfdianOptions> {
     }
 
     /**
-     * Creates one fixed public HTTPS endpoint.
-     *
-     * @param value          endpoint URL
-     * @param method         HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable fixed Vendor endpoint
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
-    }
-
-    /**
-     * Returns the stable Afdian platform identifier.
-     *
-     * @return Afdian identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
      * Returns Afdian management presentation metadata.
      *
      * @return immutable Afdian metadata
@@ -119,16 +92,6 @@ public class AfdianManifest implements VendorManifest<AfdianOptions> {
     @Override
     public Scheme.Metadata metadata() {
         return new Scheme.Metadata("Afdian", "Afdian creator account authorization", "afdian");
-    }
-
-    /**
-     * Returns the sole frozen Afdian authorization variant.
-     *
-     * @return immutable variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
     }
 
     /**
@@ -144,6 +107,26 @@ public class AfdianManifest implements VendorManifest<AfdianOptions> {
             throw new ValidateException("Afdian Vendor variant is not supported");
         }
         return VARIANT;
+    }
+
+    /**
+     * Returns the sole frozen Afdian authorization variant.
+     *
+     * @return immutable variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Afdian platform identifier.
+     *
+     * @return Afdian identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
 }

@@ -60,16 +60,6 @@ public class CustomAttribute implements Serializable {
     }
 
     /**
-     * Sets the key.
-     *
-     * @param key the key value
-     */
-
-    public void setKey(String key) {
-        this.key = key;
-    }
-
-    /**
      * Returns the value.
      *
      * @return the result
@@ -77,6 +67,16 @@ public class CustomAttribute implements Serializable {
 
     public String getValue() {
         return value;
+    }
+
+    /**
+     * Sets the key.
+     *
+     * @param key the key value
+     */
+
+    public void setKey(String key) {
+        this.key = key;
     }
 
     /**

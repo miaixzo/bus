@@ -92,18 +92,18 @@ public interface ClusterSynchronizer<T> {
     Collection<T> getChanged(long lastSyncTime);
 
     /**
+     * Retrieves current synchronization status.
+     *
+     * @return synchronization status
+     */
+    Object getStatus();
+
+    /**
      * Triggers synchronization.
      * <p>
      * Called when local data changes to notify other gateway instances to synchronize.
      * </p>
      */
     void trigger();
-
-    /**
-     * Retrieves current synchronization status.
-     *
-     * @return synchronization status
-     */
-    Object getStatus();
 
 }

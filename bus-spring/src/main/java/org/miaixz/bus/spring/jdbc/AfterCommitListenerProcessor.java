@@ -45,10 +45,10 @@ import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalApplicationListenerAdapter;
-import org.springframework.util.Assert;
-import org.springframework.util.ObjectUtils;
 
+import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.annotation.AfterCommit;
+import org.miaixz.bus.core.xyz.ArrayKit;
 
 /**
  * Discovers Core commit listeners and connects them to Spring's transactional event synchronization.
@@ -71,33 +71,6 @@ public class AfterCommitListenerProcessor
      */
     public AfterCommitListenerProcessor() {
         // No initialization required.
-    }
-
-    /**
-     * Finds direct, inherited, and composed Core listener declarations on a target type.
-     *
-     * @param type bean target type
-     * @return listener methods and their merged declarations
-     */
-    private static Map<Method, AfterCommit> methods(Class<?> type) {
-        if (!AnnotationUtils.isCandidateClass(type, AfterCommit.class)) {
-            return Map.of();
-        }
-        return MethodIntrospector.selectMethods(
-                type,
-                (MethodIntrospector.MetadataLookup<AfterCommit>) method -> AnnotatedElementUtils
-                        .findMergedAnnotation(method, AfterCommit.class));
-    }
-
-    /**
-     * Stores the context used for listener registration and deferred bean lookup.
-     *
-     * @param applicationContext owning Spring application context
-     */
-    @Override
-    public void setApplicationContext(ApplicationContext applicationContext) {
-        Assert.isInstanceOf(ConfigurableApplicationContext.class, applicationContext);
-        this.applicationContext = (ConfigurableApplicationContext) applicationContext;
     }
 
     /**
@@ -129,6 +102,16 @@ public class AfterCommitListenerProcessor
     }
 
     /**
+     * Keeps runtime discovery available when the application uses generated AOT bean registrations.
+     *
+     * @return false because this processor also registers runtime event listeners
+     */
+    @Override
+    public boolean isBeanExcludedFromAotProcessing() {
+        return false;
+    }
+
+    /**
      * Registers listener invocation metadata for the native image without instantiating listener beans.
      *
      * @param registeredBean bean definition being processed
@@ -145,19 +128,34 @@ public class AfterCommitListenerProcessor
     }
 
     /**
-     * Keeps runtime discovery available when the application uses generated AOT bean registrations.
+     * Stores the context used for listener registration and deferred bean lookup.
      *
-     * @return false because this processor also registers runtime event listeners
+     * @param applicationContext owning Spring application context
      */
     @Override
-    public boolean isBeanExcludedFromAotProcessing() {
-        return false;
+    public void setApplicationContext(ApplicationContext applicationContext) {
+        Assert.isInstanceOf(ConfigurableApplicationContext.class, applicationContext);
+        this.applicationContext = (ConfigurableApplicationContext) applicationContext;
+    }
+
+    /**
+     * Finds direct, inherited, and composed Core listener declarations on a target type.
+     *
+     * @param type bean target type
+     * @return listener methods and their merged declarations
+     */
+    private static Map<Method, AfterCommit> methods(Class<?> type) {
+        if (!AnnotationUtils.isCandidateClass(type, AfterCommit.class)) {
+            return Map.of();
+        }
+        return MethodIntrospector.selectMethods(
+                type,
+                (MethodIntrospector.MetadataLookup<AfterCommit>) method -> AnnotatedElementUtils
+                        .findMergedAnnotation(method, AfterCommit.class));
     }
 
     /**
      * Adapts one Core listener to Spring event matching and transaction completion callbacks.
-     *
-     * @author Kimi Liu
      */
     private static final class Listener extends ApplicationListenerMethodAdapter {
 
@@ -195,16 +193,6 @@ public class AfterCommitListenerProcessor
         }
 
         /**
-         * Keeps synchronization registration on the publishing transaction's thread.
-         *
-         * @return false so an asynchronous multicaster cannot lose the transaction context
-         */
-        @Override
-        public boolean supportsAsyncExecution() {
-            return false;
-        }
-
-        /**
          * Delegates registration and transaction outcome handling to Spring.
          *
          * @param event matching event published by the application
@@ -212,6 +200,16 @@ public class AfterCommitListenerProcessor
         @Override
         public void onApplicationEvent(ApplicationEvent event) {
             transactional.onApplicationEvent(event);
+        }
+
+        /**
+         * Keeps synchronization registration on the publishing transaction's thread.
+         *
+         * @return false so an asynchronous multicaster cannot lose the transaction context
+         */
+        @Override
+        public boolean supportsAsyncExecution() {
+            return false;
         }
 
         /**
@@ -254,7 +252,7 @@ public class AfterCommitListenerProcessor
                 return;
             }
             if (result.getClass().isArray()) {
-                for (Object event : ObjectUtils.toObjectArray(result)) {
+                for (Object event : ArrayKit.wrap(result)) {
                     context.publishEvent(event);
                 }
             } else if (result instanceof Collection<?> events) {

@@ -32,66 +32,6 @@ import org.miaixz.bus.core.xyz.CompareKit;
 public interface Node<T> extends Comparable<Node<T>>, Serializable {
 
     /**
-     * Retrieves the unique identifier of the node.
-     *
-     * @return The ID of the node.
-     */
-    T getId();
-
-    /**
-     * Sets the unique identifier of the node.
-     *
-     * @param id The ID to be set for the node.
-     * @return The current node instance for chaining.
-     */
-    Node<T> setId(T id);
-
-    /**
-     * Retrieves the identifier of the parent node.
-     *
-     * @return The parent node's ID.
-     */
-    T getParentId();
-
-    /**
-     * Sets the identifier of the parent node.
-     *
-     * @param parentId The ID of the parent node.
-     * @return The current node instance for chaining.
-     */
-    Node<T> setParentId(T parentId);
-
-    /**
-     * Retrieves the name or label of the node.
-     *
-     * @return The name of the node.
-     */
-    CharSequence getName();
-
-    /**
-     * Sets the name or label of the node.
-     *
-     * @param name The name to be set for the node.
-     * @return The current node instance for chaining.
-     */
-    Node<T> setName(CharSequence name);
-
-    /**
-     * Retrieves the weight of the node, used for ordering.
-     *
-     * @return The weight of the node.
-     */
-    Comparable<?> getWeight();
-
-    /**
-     * Sets the weight of the node, used for ordering.
-     *
-     * @param weight The weight to be set for the node.
-     * @return The current node instance for chaining.
-     */
-    Node<T> setWeight(Comparable<?> weight);
-
-    /**
      * Compares this node with another node for ordering. The comparison is based on the nodes' weights.
      *
      * @param node The node to be compared.
@@ -107,5 +47,65 @@ public interface Node<T> extends Comparable<Node<T>>, Serializable {
         final Comparable weightOther = node.getWeight();
         return CompareKit.compare(weight, weightOther);
     }
+
+    /**
+     * Retrieves the unique identifier of the node.
+     *
+     * @return The ID of the node.
+     */
+    T getId();
+
+    /**
+     * Retrieves the name or label of the node.
+     *
+     * @return The name of the node.
+     */
+    CharSequence getName();
+
+    /**
+     * Retrieves the identifier of the parent node.
+     *
+     * @return The parent node's ID.
+     */
+    T getParentId();
+
+    /**
+     * Retrieves the weight of the node, used for ordering.
+     *
+     * @return The weight of the node.
+     */
+    Comparable<?> getWeight();
+
+    /**
+     * Sets the unique identifier of the node.
+     *
+     * @param id The ID to be set for the node.
+     * @return The current node instance for chaining.
+     */
+    Node<T> setId(T id);
+
+    /**
+     * Sets the name or label of the node.
+     *
+     * @param name The name to be set for the node.
+     * @return The current node instance for chaining.
+     */
+    Node<T> setName(CharSequence name);
+
+    /**
+     * Sets the identifier of the parent node.
+     *
+     * @param parentId The ID of the parent node.
+     * @return The current node instance for chaining.
+     */
+    Node<T> setParentId(T parentId);
+
+    /**
+     * Sets the weight of the node, used for ordering.
+     *
+     * @param weight The weight to be set for the node.
+     * @return The current node instance for chaining.
+     */
+    Node<T> setWeight(Comparable<?> weight);
 
 }

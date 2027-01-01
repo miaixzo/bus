@@ -65,19 +65,6 @@ public record ProxySelection(ProxyPlan requested, ProxyPlan effective, Source so
     }
 
     /**
-     * Validates a required selection component.
-     *
-     * @param value component value
-     * @param name  component name used in the validation message
-     * @param <T>   component type
-     * @return validated non-null component
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    private static <T> T required(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
      * Reports a failed system-selected proxy candidate back to its originating selector.
      * <p>
      * Fixed request or context policies have no selector and therefore require no callback. Selector callback failures
@@ -101,6 +88,19 @@ public record ProxySelection(ProxyPlan requested, ProxyPlan effective, Source so
         } catch (final RuntimeException callbackFailure) {
             routeFailure.addSuppressed(callbackFailure);
         }
+    }
+
+    /**
+     * Validates a required selection component.
+     *
+     * @param value component value
+     * @param name  component name used in the validation message
+     * @param <T>   component type
+     * @return validated non-null component
+     * @throws ValidateException if {@code value} is {@code null}
+     */
+    private static <T> T required(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**

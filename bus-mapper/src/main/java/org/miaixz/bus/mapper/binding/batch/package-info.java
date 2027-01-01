@@ -19,8 +19,6 @@
 */
 /**
  * Provides batch operation bindings for the mapper framework.
- * <p>
- * This package contains classes and utilities for performing batch database operations efficiently.
  *
  * @author Kimi Liu
  */

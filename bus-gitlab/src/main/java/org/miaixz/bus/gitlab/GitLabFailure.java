@@ -28,11 +28,11 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.RelevantException;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.gitlab.support.JacksonJson;
 import org.miaixz.bus.logger.Logger;
 
@@ -110,18 +110,45 @@ public class GitLabFailure {
      * @return global exception
      */
     private static RelevantException failure(String message, int httpStatus, Throwable cause) {
-        RelevantException failure = new RelevantException(ErrorCode._FAILURE, message, cause);
-        if (httpStatus > 0) {
-            failure.setCode(Integer.toString(httpStatus));
-        }
-        ErrorType type = switch (httpStatus) {
-            case 401 -> ErrorType.UNAUTHENTICATED;
-            case 403 -> ErrorType.FORBIDDEN;
-            case 429 -> ErrorType.RATE_LIMITED;
-            default -> httpStatus >= 500 ? ErrorType.DEPENDENCY_UNAVAILABLE : ErrorType.EXECUTION_FAILURE;
+        String code = httpStatus > 0 ? Integer.toString(httpStatus) : ErrorCode._FAILURE.getKey();
+        var error = httpStatus >= 400 && httpStatus <= 599 ? Errors.Entry.of(httpStatus, code, message)
+                : Errors.Entry.of(code, message);
+        RelevantException failure = new RelevantException(error, cause);
+        Errors.Type type = switch (httpStatus) {
+            case 401 -> Errors.Type.UNAUTHENTICATED;
+            case 403 -> Errors.Type.FORBIDDEN;
+            case 429 -> Errors.Type.RATE_LIMITED;
+            default -> httpStatus >= 500 ? Errors.Type.DEPENDENCY_UNAVAILABLE : Errors.Type.EXECUTION_FAILURE;
         };
         FAILURES.failed(type, httpStatus >= 400 && httpStatus <= 599 ? httpStatus : 0, cause);
         return failure;
+    }
+
+    /**
+     * Resolves GitLab's supported JSON error representations.
+     *
+     * @param content raw JSON response content
+     * @return resolved message, or the original content when no known field exists
+     * @throws IOException if the GitLab response cannot be read as a supported JSON error representation
+     */
+    private static String resolveJsonMessage(String content) throws IOException {
+        JsonNode json = JacksonJson.toJsonNode(content);
+        JsonNode message = json.get("message");
+        if (message == null) {
+            JsonNode error = json.get("error");
+            return error != null ? error.asString() : content;
+        }
+        if (message.isObject()) {
+            return resolveValidationMessage(message, content);
+        }
+        if (message.isArray()) {
+            List<String> values = new ArrayList<>();
+            for (JsonNode value : message) {
+                values.add(value.asString());
+            }
+            return values.isEmpty() ? content : String.join(Symbol.LF, values);
+        }
+        return message.isString() ? message.asString() : message.toString();
     }
 
     /**
@@ -140,7 +167,7 @@ public class GitLabFailure {
                     message = resolveJsonMessage(message);
                 }
             } catch (Exception ignore) {
-                FAILURES.attempt(ErrorType.INVALID_DATA, ignore);
+                FAILURES.attempt(Errors.Type.INVALID_DATA, ignore);
                 Logger.debug(
                         false,
                         "GitLab",
@@ -151,33 +178,6 @@ public class GitLabFailure {
             }
         }
         return message != null ? message : response.getStatusInfo().getReasonPhrase();
-    }
-
-    /**
-     * Resolves GitLab's supported JSON error representations.
-     *
-     * @param content raw JSON response content
-     * @return resolved message, or the original content when no known field exists
-     * @throws IOException if the GitLab response cannot be read as a supported JSON error representation
-     */
-    private static String resolveJsonMessage(String content) throws IOException {
-        JsonNode json = JacksonJson.toJsonNode(content);
-        JsonNode message = json.get("message");
-        if (message == null) {
-            JsonNode error = json.get("error");
-            return error != null ? error.asText() : content;
-        }
-        if (message.isObject()) {
-            return resolveValidationMessage(message, content);
-        }
-        if (message.isArray()) {
-            List<String> values = new ArrayList<>();
-            for (JsonNode value : message) {
-                values.add(value.asText());
-            }
-            return values.isEmpty() ? content : String.join(Symbol.LF, values);
-        }
-        return message.isTextual() ? message.asText() : message.toString();
     }
 
     /**
@@ -195,7 +195,7 @@ public class GitLabFailure {
             List<String> values = new ArrayList<>();
             validationErrors.put(field.getKey(), values);
             for (JsonNode value : field.getValue()) {
-                values.add(value.asText());
+                values.add(value.asString());
             }
         }
         if (validationErrors.isEmpty()) {

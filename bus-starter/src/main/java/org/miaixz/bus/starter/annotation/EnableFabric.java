@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.fabric.FabricConfiguration;
 import org.miaixz.bus.starter.fabric.SocketQuickService;
@@ -39,7 +39,7 @@ import org.miaixz.bus.starter.fabric.WebSocketQuickService;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE })
-@Import({ FabricConfiguration.class })
+@ImportAutoConfiguration(FabricConfiguration.class)
 public @interface EnableFabric {
 
 }

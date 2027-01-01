@@ -24,6 +24,11 @@ import org.miaixz.bus.opencv.core.MatOfInt;
 
 /**
  * A native font face used by text measurement and rendering operations.
+ * <p>
+ * A face is loaded from a font file or an available built-in slot, then used for native text measurement and rendering.
+ * Slot availability depends on the native build. The wrapper registers its font handle for cleanup.
+ *
+ * @author Kimi Liu
  */
 public class FontFace {
 
@@ -41,26 +46,6 @@ public class FontFace {
         nativeObj = addr;
         long nativeObjCopy = nativeObj;
         org.miaixz.bus.opencv.core.Mat.cleaner.register(this, () -> delete(nativeObjCopy));
-    }
-
-    /**
-     * Returns the opaque native handle associated with this Java wrapper.
-     *
-     * @return the opaque native handle
-     */
-    public long getNativeObjAddr() {
-        return nativeObj;
-    }
-
-    /**
-     * Creates a Java wrapper for an existing native handle. This bridge is intended for binding and subclass
-     * integration; the address must identify the native handle expected by this wrapper.
-     *
-     * @param addr native binding handle to retain; the caller must supply a handle of the exact native wrapper type
-     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
-     */
-    public static FontFace __fromPtr__(long addr) {
-        return new FontFace(addr);
     }
 
     /**
@@ -92,33 +77,14 @@ public class FontFace {
     }
 
     /**
-     * Loads new font face.
+     * Creates a Java wrapper for an existing native handle. This bridge is intended for binding and subclass
+     * integration; the address must identify the native handle expected by this wrapper.
      *
-     * @param fontPathOrName font-file path or built-in font-slot name; an empty string selects the default font
-     * @return true if the requested font face is loaded successfully
+     * @param addr native binding handle to retain; the caller must supply a handle of the exact native wrapper type
+     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
      */
-    public boolean set(String fontPathOrName) {
-        return set_0(nativeObj, fontPathOrName);
-    }
-
-    /**
-     * Returns the name of the loaded font face.
-     *
-     * @return the name of the loaded font face
-     */
-    public String getName() {
-        return getName_0(nativeObj);
-    }
-
-    /**
-     * Sets the current variable font instance.
-     *
-     * @param params axis-tag and 16.16 fixed-point value pairs selecting a variable-font instance
-     * @return true if the variable-font instance settings are applied successfully
-     */
-    public boolean setInstance(MatOfInt params) {
-        Mat params_mat = params;
-        return setInstance_0(nativeObj, params_mat.nativeObj);
+    public static FontFace __fromPtr__(long addr) {
+        return new FontFace(addr);
     }
 
     /**
@@ -133,6 +99,34 @@ public class FontFace {
     }
 
     /**
+     * Returns the name of the loaded font face.
+     *
+     * @return the name of the loaded font face
+     */
+    public String getName() {
+        return getName_0(nativeObj);
+    }
+
+    /**
+     * Returns the opaque native handle associated with this Java wrapper.
+     *
+     * @return the opaque native handle
+     */
+    public long getNativeObjAddr() {
+        return nativeObj;
+    }
+
+    /**
+     * Loads new font face.
+     *
+     * @param fontPathOrName font-file path or built-in font-slot name; an empty string selects the default font
+     * @return true if the requested font face is loaded successfully
+     */
+    public boolean set(String fontPathOrName) {
+        return set_0(nativeObj, fontPathOrName);
+    }
+
+    /**
      * Provides or replaces one of the built-in font slots with an external font file.
      *
      * @param fontName the slot: "sans", "italic" or "uni"
@@ -143,6 +137,24 @@ public class FontFace {
     public static boolean setBuiltinFont(String fontName, String fontPath) {
         return setBuiltinFont_0(fontName, fontPath);
     }
+
+    /**
+     * Sets the current variable font instance.
+     *
+     * @param params axis-tag and 16.16 fixed-point value pairs selecting a variable-font instance
+     * @return true if the variable-font instance settings are applied successfully
+     */
+    public boolean setInstance(MatOfInt params) {
+        Mat params_mat = params;
+        return setInstance_0(nativeObj, params_mat.nativeObj);
+    }
+
+    /**
+     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
+     *
+     * @param nativeObj native binding handle of this {@code FontFace} instance
+     */
+    private static native void delete(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.FontFace#FontFace()}.
@@ -168,13 +180,14 @@ public class FontFace {
     private static native long FontFace_1(String fontPathOrName);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.FontFace#set(String)}.
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.FontFace#getInstance(MatOfInt)}.
      *
-     * @param nativeObj      native binding handle of this {@code FontFace} instance
-     * @param fontPathOrName font-file path or built-in font-slot name; an empty string selects the default font
-     * @return true if the requested font face is loaded successfully
+     * @param nativeObj            native binding handle of this {@code FontFace} instance
+     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; axis-tag and 16.16 fixed-point
+     *                             value pairs receiving the current variable-font settings
+     * @return true if variable-font instance settings are returned in params
      */
-    private static native boolean set_0(long nativeObj, String fontPathOrName);
+    private static native boolean getInstance_0(long nativeObj, long params_mat_nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.FontFace#getName()}.
@@ -185,24 +198,13 @@ public class FontFace {
     private static native String getName_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.FontFace#setInstance(MatOfInt)}.
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.FontFace#set(String)}.
      *
-     * @param nativeObj            native binding handle of this {@code FontFace} instance
-     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; axis-tag and 16.16 fixed-point
-     *                             value pairs selecting a variable-font instance
-     * @return true if the variable-font instance settings are applied successfully
+     * @param nativeObj      native binding handle of this {@code FontFace} instance
+     * @param fontPathOrName font-file path or built-in font-slot name; an empty string selects the default font
+     * @return true if the requested font face is loaded successfully
      */
-    private static native boolean setInstance_0(long nativeObj, long params_mat_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.FontFace#getInstance(MatOfInt)}.
-     *
-     * @param nativeObj            native binding handle of this {@code FontFace} instance
-     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; axis-tag and 16.16 fixed-point
-     *                             value pairs receiving the current variable-font settings
-     * @return true if variable-font instance settings are returned in params
-     */
-    private static native boolean getInstance_0(long nativeObj, long params_mat_nativeObj);
+    private static native boolean set_0(long nativeObj, String fontPathOrName);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.imgproc.FontFace#setBuiltinFont(String,String)}.
@@ -215,10 +217,13 @@ public class FontFace {
     private static native boolean setBuiltinFont_0(String fontName, String fontPath);
 
     /**
-     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
+     * Native implementation of {@link org.miaixz.bus.opencv.imgproc.FontFace#setInstance(MatOfInt)}.
      *
-     * @param nativeObj native binding handle of this {@code FontFace} instance
+     * @param nativeObj            native binding handle of this {@code FontFace} instance
+     * @param params_mat_nativeObj native matrix or object handle for {@code params_mat}; axis-tag and 16.16 fixed-point
+     *                             value pairs selecting a variable-font instance
+     * @return true if the variable-font instance settings are applied successfully
      */
-    private static native void delete(long nativeObj);
+    private static native boolean setInstance_0(long nativeObj, long params_mat_nativeObj);
 
 }

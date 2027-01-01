@@ -28,10 +28,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
- * Provides DICOM processing details.
- * <p>
- * Gets the related value.
- * </p>
+ * Serializable name/value property supporting textual value parsing, typed lookup and reflective setter application.
  *
  * @author Kimi Liu
  */
@@ -81,31 +78,41 @@ public class Property implements Serializable {
     }
 
     /**
-     * Provides DICOM processing details.
+     * Determines whether the condition is met.
      *
-     * @param s the s.
-     * @return the result.
+     * @param object the object.
+     * @return true if the condition is met; otherwise false.
      */
-    private static Object valueOf(String s) {
-        try {
-            return Double.valueOf(s);
-        } catch (NumberFormatException e) {
-            return s.equalsIgnoreCase("true") ? Boolean.TRUE : s.equalsIgnoreCase("false") ? Boolean.FALSE : s;
-        }
+    @Override
+    public boolean equals(Object object) {
+        if (this == object)
+            return true;
+        if (object == null)
+            return false;
+        if (getClass() != object.getClass())
+            return false;
+        Property other = (Property) object;
+        return name.equals(other.name) && value.equals(other.value);
     }
 
     /**
      * Provides DICOM processing details.
      *
-     * @param ss the ss.
      * @return the result.
      */
-    public static Property[] valueOf(String[] ss) {
-        Property[] properties = new Property[ss.length];
-        for (int i = 0; i < properties.length; i++) {
-            properties[i] = new Property(ss[i]);
-        }
-        return properties;
+    @Override
+    public int hashCode() {
+        return 31 * name.hashCode() + value.hashCode();
+    }
+
+    /**
+     * Returns the related value.
+     *
+     * @return the result.
+     */
+    @Override
+    public String toString() {
+        return name + Symbol.C_EQUAL + value;
     }
 
     /**
@@ -143,44 +150,6 @@ public class Property implements Serializable {
     }
 
     /**
-     * Provides DICOM processing details.
-     *
-     * @return the result.
-     */
-    @Override
-    public int hashCode() {
-        return 31 * name.hashCode() + value.hashCode();
-    }
-
-    /**
-     * Determines whether the condition is met.
-     *
-     * @param object the object.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean equals(Object object) {
-        if (this == object)
-            return true;
-        if (object == null)
-            return false;
-        if (getClass() != object.getClass())
-            return false;
-        Property other = (Property) object;
-        return name.equals(other.name) && value.equals(other.value);
-    }
-
-    /**
-     * Returns the related value.
-     *
-     * @return the result.
-     */
-    @Override
-    public String toString() {
-        return name + Symbol.C_EQUAL + value;
-    }
-
-    /**
      * Sets the related value.
      *
      * @param o the o.
@@ -211,6 +180,34 @@ public class Property implements Serializable {
             }
         } catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
             throw new IllegalArgumentException(e.getMessage());
+        }
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param ss the ss.
+     * @return the result.
+     */
+    public static Property[] valueOf(String[] ss) {
+        Property[] properties = new Property[ss.length];
+        for (int i = 0; i < properties.length; i++) {
+            properties[i] = new Property(ss[i]);
+        }
+        return properties;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param s the s.
+     * @return the result.
+     */
+    private static Object valueOf(String s) {
+        try {
+            return Double.valueOf(s);
+        } catch (NumberFormatException e) {
+            return s.equalsIgnoreCase("true") ? Boolean.TRUE : s.equalsIgnoreCase("false") ? Boolean.FALSE : s;
         }
     }
 

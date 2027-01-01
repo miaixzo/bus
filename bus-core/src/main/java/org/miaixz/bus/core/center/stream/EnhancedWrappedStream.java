@@ -50,13 +50,14 @@ public abstract class EnhancedWrappedStream<T, S extends EnhancedWrappedStream<T
     }
 
     /**
-     * Retrieves the underlying stream instance wrapped by this object.
+     * Indicates whether some other object is "equal to" this one.
      *
-     * @return the stream instance wrapped by this object
+     * @param object the reference object with which to compare
+     * @return {@code true} if this object is the same as the obj argument; {@code false} otherwise
      */
     @Override
-    public Stream<T> unwrap() {
-        return stream;
+    public boolean equals(final Object object) {
+        return object instanceof Stream && stream.equals(object);
     }
 
     /**
@@ -70,17 +71,6 @@ public abstract class EnhancedWrappedStream<T, S extends EnhancedWrappedStream<T
     }
 
     /**
-     * Indicates whether some other object is "equal to" this one.
-     *
-     * @param object the reference object with which to compare
-     * @return {@code true} if this object is the same as the obj argument; {@code false} otherwise
-     */
-    @Override
-    public boolean equals(final Object object) {
-        return object instanceof Stream && stream.equals(object);
-    }
-
-    /**
      * Returns a string representation of the object.
      *
      * @return a string representation of the object
@@ -88,6 +78,16 @@ public abstract class EnhancedWrappedStream<T, S extends EnhancedWrappedStream<T
     @Override
     public String toString() {
         return stream.toString();
+    }
+
+    /**
+     * Retrieves the underlying stream instance wrapped by this object.
+     *
+     * @return the stream instance wrapped by this object
+     */
+    @Override
+    public Stream<T> unwrap() {
+        return stream;
     }
 
     /**

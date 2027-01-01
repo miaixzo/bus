@@ -52,11 +52,6 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
             .map(name -> StringKit.toLowerCase(name)).collect(Collectors.joining(Symbol.COMMA));
 
     /**
-     * The BOOTTIME constant.
-     */
-    private static final long BOOTTIME = querySystemBootTime();
-
-    /**
      * Creates a new OpenBsdOperatingSystem instance.
      */
     public OpenBsdOperatingSystem() {
@@ -64,61 +59,16 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Queries the system boot time.
+     * Returns the current thread.
      *
-     * @return the query system boot time result
-     */
-    private static long querySystemBootTime() {
-        // Boot time will be the first consecutive string of digits.
-        return Parsing.parseLongOrDefault(
-                Executor.getFirstAnswer("sysctl -n kern.boottime").split(Symbol.COMMA)[0]
-                        .replaceAll("\\D", Normal.EMPTY),
-                System.currentTimeMillis() / 1000);
-    }
-
-    /**
-     * Queries the manufacturer.
-     *
-     * @return the query manufacturer result
+     * @return the get current thread result
      */
     @Override
-    public String queryManufacturer() {
-        return "Unix/BSD";
-    }
-
-    /**
-     * Queries the family version info.
-     *
-     * @return the query family version info result
-     */
-    @Override
-    public Pair<String, OperatingSystem.OSVersionInfo> queryFamilyVersionInfo() {
-        int[] mib = new int[2];
-        mib[0] = OpenBsdLibc.CTL_KERN;
-        mib[1] = OpenBsdLibc.KERN_OSTYPE;
-        String family = OpenBsdSysctlKit.sysctl(mib, "OpenBSD");
-        mib[1] = OpenBsdLibc.KERN_OSRELEASE;
-        String version = OpenBsdSysctlKit.sysctl(mib, Normal.EMPTY);
-        mib[1] = OpenBsdLibc.KERN_VERSION;
-        String versionInfo = OpenBsdSysctlKit.sysctl(mib, Normal.EMPTY);
-        String buildNumber = versionInfo.split(Symbol.COLON)[0].replace(family, Normal.EMPTY)
-                .replace(version, Normal.EMPTY).trim();
-
-        return Pair.of(family, new OperatingSystem.OSVersionInfo(version, null, buildNumber));
-    }
-
-    /**
-     * Queries the bitness.
-     *
-     * @param jvmBitness the jvm bitness
-     * @return the query bitness result
-     */
-    @Override
-    protected int queryBitness(int jvmBitness) {
-        if (jvmBitness < 64 && Executor.getFirstAnswer("uname -m").indexOf("64") == -1) {
-            return jvmBitness;
-        }
-        return 64;
+    public OSThread getCurrentThread() {
+        OSProcess proc = getCurrentProcess();
+        final int tid = getThreadId();
+        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
+                .orElseGet(() -> new OpenBsdOSThread(proc.getProcessID(), tid));
     }
 
     /**
@@ -142,39 +92,13 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Queries the all processes.
+     * Returns the network params.
      *
-     * @return the query all processes result
+     * @return the get network params result
      */
     @Override
-    public List<OSProcess> queryAllProcesses() {
-        return getProcessListFromPS(-1);
-    }
-
-    /**
-     * Queries the child processes.
-     *
-     * @param parentPid the parent pid
-     * @return the query child processes result
-     */
-    @Override
-    public List<OSProcess> queryChildProcesses(int parentPid) {
-        List<OSProcess> allProcs = queryAllProcesses();
-        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, false);
-        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
-    }
-
-    /**
-     * Queries the descendant processes.
-     *
-     * @param parentPid the parent pid
-     * @return the query descendant processes result
-     */
-    @Override
-    public List<OSProcess> queryDescendantProcesses(int parentPid) {
-        List<OSProcess> allProcs = queryAllProcesses();
-        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, true);
-        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
+    public NetworkParams getNetworkParams() {
+        return new OpenBsdNetworkParams();
     }
 
     /**
@@ -196,50 +120,6 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the process list from ps.
-     *
-     * @param pid the pid
-     * @return the get process list from ps result
-     */
-    private List<OSProcess> getProcessListFromPS(int pid) {
-        List<OSProcess> procs = new ArrayList<>();
-        // https://man.openbsd.org/ps#KEYWORDS
-        // missing are threadCount and kernelTime which is included in cputime
-        String psCommand = "ps -awwxo " + PS_COMMAND_ARGS;
-        if (pid >= 0) {
-            psCommand += " -p " + pid;
-        }
-        List<String> procList = Executor.runNative(psCommand);
-        if (procList.isEmpty() || procList.size() < 2) {
-            return procs;
-        }
-
-        // remove header row
-        procList.remove(0);
-        // Fill list
-        for (String proc : procList) {
-            Map<PsKeywords, String> psMap = Parsing.stringToEnumMap(PsKeywords.class, proc.trim(), Symbol.C_SPACE);
-            // Check if last (thus all) value populated
-            if (psMap.containsKey(PsKeywords.ARGS)) {
-                procs.add(
-                        new OpenBsdOSProcess(pid < 0 ? Parsing.parseIntOrDefault(psMap.get(PsKeywords.PID), 0) : pid,
-                                psMap, this));
-            }
-        }
-        return procs;
-    }
-
-    /**
-     * Returns the process id.
-     *
-     * @return the get process id result
-     */
-    @Override
-    public int getProcessId() {
-        return OpenBsdLibc.INSTANCE.getpid();
-    }
-
-    /**
      * Returns the process count.
      *
      * @return the get process count result
@@ -255,74 +135,13 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the thread id.
+     * Returns the process id.
      *
-     * @return the get thread id result
+     * @return the get process id result
      */
     @Override
-    public int getThreadId() {
-        return OpenBsdLibc.INSTANCE.getthrid();
-    }
-
-    /**
-     * Returns the current thread.
-     *
-     * @return the get current thread result
-     */
-    @Override
-    public OSThread getCurrentThread() {
-        OSProcess proc = getCurrentProcess();
-        final int tid = getThreadId();
-        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
-                .orElse(new OpenBsdOSThread(proc.getProcessID(), tid));
-    }
-
-    /**
-     * Returns the thread count.
-     *
-     * @return the get thread count result
-     */
-    @Override
-    public int getThreadCount() {
-        // -H "Also display information about kernel visible threads"
-        // -k "Also display information about kernel threads"
-        // column TID holds thread ID
-        List<String> threadList = Executor.runNative("ps -axHo tid");
-        if (!threadList.isEmpty()) {
-            // Subtract 1 for header
-            return threadList.size() - 1;
-        }
-        return 0;
-    }
-
-    /**
-     * Returns the system uptime.
-     *
-     * @return the get system uptime result
-     */
-    @Override
-    public long getSystemUptime() {
-        return System.currentTimeMillis() / 1000 - BOOTTIME;
-    }
-
-    /**
-     * Returns the system boot time.
-     *
-     * @return the get system boot time result
-     */
-    @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
-    }
-
-    /**
-     * Returns the network params.
-     *
-     * @return the get network params result
-     */
-    @Override
-    public NetworkParams getNetworkParams() {
-        return new OpenBsdNetworkParams();
+    public int getProcessId() {
+        return OpenBsdLibc.INSTANCE.getpid();
     }
 
     /**
@@ -362,9 +181,186 @@ public class OpenBsdOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Package-private for use by OpenBsdOSProcess
+     * Returns the thread count.
      *
-     * @author Kimi Liu
+     * @return the get thread count result
+     */
+    @Override
+    public int getThreadCount() {
+        // -H "Also display information about kernel visible threads"
+        // -k "Also display information about kernel threads"
+        // column TID holds thread ID
+        List<String> threadList = Executor.runNative("ps -axHo tid");
+        if (!threadList.isEmpty()) {
+            // Subtract 1 for header
+            return threadList.size() - 1;
+        }
+        return 0;
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the get thread id result
+     */
+    @Override
+    public int getThreadId() {
+        return OpenBsdLibc.INSTANCE.getthrid();
+    }
+
+    /**
+     * Queries the all processes.
+     *
+     * @return the query all processes result
+     */
+    @Override
+    public List<OSProcess> queryAllProcesses() {
+        return getProcessListFromPS(-1);
+    }
+
+    /**
+     * Queries the child processes.
+     *
+     * @param parentPid the parent pid
+     * @return the query child processes result
+     */
+    @Override
+    public List<OSProcess> queryChildProcesses(int parentPid) {
+        List<OSProcess> allProcs = queryAllProcesses();
+        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, false);
+        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
+    }
+
+    /**
+     * Queries the descendant processes.
+     *
+     * @param parentPid the parent pid
+     * @return the query descendant processes result
+     */
+    @Override
+    public List<OSProcess> queryDescendantProcesses(int parentPid) {
+        List<OSProcess> allProcs = queryAllProcesses();
+        Set<Integer> descendantPids = getChildrenOrDescendants(allProcs, parentPid, true);
+        return allProcs.stream().filter(p -> descendantPids.contains(p.getProcessID())).collect(Collectors.toList());
+    }
+
+    /**
+     * Queries the family version info.
+     *
+     * @return the query family version info result
+     */
+    @Override
+    public Pair<String, OperatingSystem.OSVersionInfo> queryFamilyVersionInfo() {
+        int[] mib = new int[2];
+        mib[0] = OpenBsdLibc.CTL_KERN;
+        mib[1] = OpenBsdLibc.KERN_OSTYPE;
+        String family = OpenBsdSysctlKit.sysctl(mib, "OpenBSD");
+        mib[1] = OpenBsdLibc.KERN_OSRELEASE;
+        String version = OpenBsdSysctlKit.sysctl(mib, Normal.EMPTY);
+        mib[1] = OpenBsdLibc.KERN_VERSION;
+        String versionInfo = OpenBsdSysctlKit.sysctl(mib, Normal.EMPTY);
+        String buildNumber = versionInfo.split(Symbol.COLON)[0].replace(family, Normal.EMPTY)
+                .replace(version, Normal.EMPTY).trim();
+
+        return Pair.of(family, new OperatingSystem.OSVersionInfo(version, null, buildNumber));
+    }
+
+    /**
+     * Queries the manufacturer.
+     *
+     * @return the query manufacturer result
+     */
+    @Override
+    public String queryManufacturer() {
+        return "Unix/BSD";
+    }
+
+    /**
+     * Queries the bitness.
+     *
+     * @param jvmBitness the jvm bitness
+     * @return the query bitness result
+     */
+    @Override
+    protected int queryBitness(int jvmBitness) {
+        if (jvmBitness < 64 && Executor.getFirstAnswer("uname -m").indexOf("64") == -1) {
+            return jvmBitness;
+        }
+        return 64;
+    }
+
+    /**
+     * Queries the packages installed on this operating system.
+     *
+     * @return the installed applications
+     */
+    @Override
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return OpenBsdInstalledApps.queryInstalledApps();
+    }
+
+    /**
+     * Counts the threads of each process from a single system-wide listing.
+     *
+     * @param rows the rows emitted by ps, including the header
+     * @return the thread counts keyed by process ID
+     */
+    static Map<String, Integer> countThreadsByPid(List<String> rows) {
+        Map<String, Integer> counts = new HashMap<>();
+        rows.stream().skip(Normal._1).map(String::trim).filter(row -> !row.isEmpty())
+                .forEach(row -> counts.merge(row, Normal._1, Integer::sum));
+        return counts;
+    }
+
+    /**
+     * Returns the process list from ps.
+     *
+     * @param pid the pid
+     * @return the get process list from ps result
+     */
+    private List<OSProcess> getProcessListFromPS(int pid) {
+        List<OSProcess> procs = new ArrayList<>();
+        // https://man.openbsd.org/ps#KEYWORDS
+        // missing are threadCount and kernelTime which is included in cputime
+        String psCommand = pid < Normal._0 ? "ps -awwxo " + PS_COMMAND_ARGS
+                : "ps -wwxo " + PS_COMMAND_ARGS + " -p " + pid;
+        List<String> procList = Executor.runNative(psCommand);
+        if (procList.isEmpty() || procList.size() < 2) {
+            return procs;
+        }
+
+        // remove header row
+        Map<String, Integer> counts = pid < Normal._0 ? countThreadsByPid(Executor.runNative("ps -axHo pid"))
+                : Collections.emptyMap();
+        procList.remove(0);
+        // Fill list
+        for (String proc : procList) {
+            Map<PsKeywords, String> psMap = Parsing.stringToEnumMap(PsKeywords.class, proc.trim(), Symbol.C_SPACE);
+            // Check if last (thus all) value populated
+            if (psMap.containsKey(PsKeywords.ARGS)) {
+                procs.add(
+                        new OpenBsdOSProcess(pid < 0 ? Parsing.parseIntOrDefault(psMap.get(PsKeywords.PID), 0) : pid,
+                                psMap, this,
+                                counts.getOrDefault(
+                                        psMap.get(PsKeywords.PID),
+                                        counts.isEmpty() ? Normal._0 : Normal._1)));
+            }
+        }
+        return procs;
+    }
+
+    /**
+     * Queries the system boot time.
+     *
+     * @return the query system boot time result
+     */
+    @Override
+    protected long queryBootTime() {
+        return queryKernBootTime();
+    }
+
+    /**
+     * Package-private for use by OpenBsdOSProcess
      */
     enum PsKeywords {
         /**

@@ -32,22 +32,22 @@ package org.miaixz.bus.tempus.temporal.notifier;
 public interface CallbackNotifier<R> {
 
     /**
-     * Notifies a successful activity execution.
-     *
-     * @param request the activity input
-     * @param result  the execution result
-     */
-    default void success(R request, Object result) {
-
-    }
-
-    /**
      * Notifies a failed activity execution.
      *
      * @param request  the activity input
      * @param errorMsg the failure message
      */
     default void failure(R request, String errorMsg) {
+
+    }
+
+    /**
+     * Notifies a successful activity execution.
+     *
+     * @param request the activity input
+     * @param result  the execution result
+     */
+    default void success(R request, Object result) {
 
     }
 

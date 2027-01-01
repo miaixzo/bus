@@ -81,6 +81,26 @@ public class FabricX {
     }
 
     /**
+     * Creates one HTTP Basic authorization header value.
+     *
+     * @param username HTTP Basic username
+     * @param password HTTP Basic password
+     * @return complete Authorization header value
+     */
+    public static String basic(final String username, final String password) {
+        return HttpAuth.basic(username, password).value();
+    }
+
+    /**
+     * Returns the Fabric clock shared by every static authentication transport entry point.
+     *
+     * @return shared monotonic-aware Fabric clock
+     */
+    public static Clock clock() {
+        return new Clock(CONTEXT.clock());
+    }
+
+    /**
      * Creates one guarded outbound HTTP request builder for the selected authentication protocol.
      * <p>
      * The caller retains responsibility for the exact URL, method, headers, query, body, credential use, response
@@ -104,35 +124,6 @@ public class FabricX {
         }
         return new Http(Fabric.http(CONTEXT).timeout(transportTimeout(remaining))
                 .addressPolicy(rules.require(selected).addressPolicy().unwrap()));
-    }
-
-    /**
-     * Creates one internal timeout-bound Fabric socket builder.
-     *
-     * @param timeout remaining end-to-end operation timeout
-     * @return internal Fabric socket builder with the remaining timeout already applied
-     * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws TimeoutException         if the operation timeout has already expired
-     */
-    private static SocketX.Builder socketBuilder(final Timeout timeout) {
-        final Timeout remaining = Assert.notNull(timeout, "Authentication socket timeout must not be null");
-        if (remaining.expired()) {
-            throw new TimeoutException("Authentication socket timeout has expired");
-        }
-        return Fabric.socket(CONTEXT).timeout(transportTimeout(remaining));
-    }
-
-    /**
-     * Converts the remaining authentication timeout into the internal Fabric transport representation.
-     *
-     * @param timeout remaining authentication operation timeout
-     * @return internal Fabric timeout
-     */
-    private static org.miaixz.bus.fabric.Timeout transportTimeout(final Timeout timeout) {
-        final Timeout.Settings settings = Assert.notNull(timeout, "Authentication timeout must not be null")
-                .effective();
-        return new org.miaixz.bus.fabric.Timeout(settings.connect(), settings.read(), settings.write(), settings.call(),
-                settings.ping(), settings.close());
     }
 
     /**
@@ -168,25 +159,6 @@ public class FabricX {
     }
 
     /**
-     * Returns the Fabric clock shared by every static authentication transport entry point.
-     *
-     * @return shared monotonic-aware Fabric clock
-     */
-    public static Clock clock() {
-        return new Clock(CONTEXT.clock());
-    }
-
-    /**
-     * Resolves the TLS policy inherited by socket authentication protocols.
-     *
-     * @return explicit socket TLS policy or the policy resolved from the shared Fabric context
-     */
-    private static TlsPolicy socketTlsPolicy() {
-        final TlsPolicy policy = CONTEXT.options().get(SocketOptions.TLS_POLICY);
-        return policy == null ? TlsPolicy.resolve(CONTEXT.options()) : policy;
-    }
-
-    /**
      * Waits for one Fabric operation within the remaining authentication timeout.
      *
      * @param call    single-use Fabric call
@@ -204,14 +176,65 @@ public class FabricX {
     }
 
     /**
-     * Creates one HTTP Basic authorization header value.
+     * Creates one internal timeout-bound Fabric socket builder.
      *
-     * @param username HTTP Basic username
-     * @param password HTTP Basic password
-     * @return complete Authorization header value
+     * @param timeout remaining end-to-end operation timeout
+     * @return internal Fabric socket builder with the remaining timeout already applied
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws TimeoutException         if the operation timeout has already expired
      */
-    public static String basic(final String username, final String password) {
-        return HttpAuth.basic(username, password).value();
+    private static SocketX.Builder socketBuilder(final Timeout timeout) {
+        final Timeout remaining = Assert.notNull(timeout, "Authentication socket timeout must not be null");
+        if (remaining.expired()) {
+            throw new TimeoutException("Authentication socket timeout has expired");
+        }
+        return Fabric.socket(CONTEXT).timeout(transportTimeout(remaining));
+    }
+
+    /**
+     * Resolves the TLS policy inherited by socket authentication protocols.
+     *
+     * @return explicit socket TLS policy or the policy resolved from the shared Fabric context
+     */
+    private static TlsPolicy socketTlsPolicy() {
+        final TlsPolicy policy = CONTEXT.options().get(SocketOptions.TLS_POLICY);
+        return policy == null ? TlsPolicy.resolve(CONTEXT.options()) : policy;
+    }
+
+    /**
+     * Converts the remaining authentication timeout into the internal Fabric transport representation.
+     *
+     * @param timeout remaining authentication operation timeout
+     * @return internal Fabric timeout
+     */
+    private static org.miaixz.bus.fabric.Timeout transportTimeout(final Timeout timeout) {
+        final Timeout.Settings settings = Assert.notNull(timeout, "Authentication timeout must not be null")
+                .effective();
+        return new org.miaixz.bus.fabric.Timeout(settings.connect(), settings.read(), settings.write(), settings.call(),
+                settings.ping(), settings.close());
+    }
+
+    /**
+     * Authentication-owned parsed HTTP authentication challenge.
+     *
+     * @param scheme     authentication scheme
+     * @param realm      optional realm
+     * @param parameters immutable authentication parameters
+     */
+    public record Challenge(String scheme, String realm, Map<String, String> parameters) {
+
+        /**
+         * Parses one HTTP authentication challenge.
+         *
+         * @param value challenge header value
+         * @return parsed immutable challenge
+         */
+        public static Challenge parse(final String value) {
+            final org.miaixz.bus.fabric.protocol.http.auth.Challenge parsed = org.miaixz.bus.fabric.protocol.http.auth.Challenge
+                    .parse(value);
+            return new Challenge(parsed.scheme(), parsed.realm(), parsed.parameters());
+        }
+
     }
 
     /**
@@ -219,8 +242,6 @@ public class FabricX {
      * <p>
      * Protocol packages implement this contract without depending on Fabric frame or socket APIs. FabricX adapts each
      * implementation to the transport-specific codec internally when opening the connection.
-     *
-     * @author Kimi Liu
      */
     public interface Framer {
 
@@ -261,8 +282,6 @@ public class FabricX {
      * Fabric session, message model, payload ownership, call lifecycle, and TLS policy never cross the FabricX
      * boundary.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public static class Socket implements AutoCloseable {
 
@@ -281,13 +300,11 @@ public class FabricX {
         }
 
         /**
-         * Sends one protocol frame.
-         *
-         * @param payload complete encoded protocol frame
-         * @param timeout remaining end-to-end operation timeout
+         * Closes the backing Fabric session.
          */
-        public void send(final byte[] payload, final Timeout timeout) {
-            await(session.send(Payload.of(Assert.notNull(payload, "Socket payload must not be null"))), timeout);
+        @Override
+        public void close() {
+            session.close();
         }
 
         /**
@@ -304,6 +321,16 @@ public class FabricX {
         }
 
         /**
+         * Sends one protocol frame.
+         *
+         * @param payload complete encoded protocol frame
+         * @param timeout remaining end-to-end operation timeout
+         */
+        public void send(final byte[] payload, final Timeout timeout) {
+            await(session.send(Payload.of(Assert.notNull(payload, "Socket payload must not be null"))), timeout);
+        }
+
+        /**
          * Upgrades this existing plaintext connection to TLS.
          *
          * @param timeout remaining end-to-end operation timeout
@@ -312,20 +339,10 @@ public class FabricX {
             await(session.upgradeTls(socketTlsPolicy()), timeout);
         }
 
-        /**
-         * Closes the backing Fabric session.
-         */
-        @Override
-        public void close() {
-            session.close();
-        }
-
     }
 
     /**
      * Adapts the authentication-owned framer contract to Fabric internally.
-     *
-     * @author Kimi Liu
      */
     private static final class FrameCodecAdapter implements FrameCodec {
 
@@ -390,8 +407,6 @@ public class FabricX {
 
     /**
      * Authentication-owned time source backed internally by the Fabric Runtime clock.
-     *
-     * @author Kimi Liu
      */
     public static class Clock {
 
@@ -410,15 +425,6 @@ public class FabricX {
         }
 
         /**
-         * Creates a system time source.
-         *
-         * @return shared-system-backed authentication clock
-         */
-        public static Clock system() {
-            return new Clock(org.miaixz.bus.fabric.Clock.system());
-        }
-
-        /**
          * Creates a fixed time source.
          *
          * @param instant fixed instant
@@ -426,15 +432,6 @@ public class FabricX {
          */
         public static Clock fixed(final Instant instant) {
             return new Clock(org.miaixz.bus.fabric.Clock.fixed(instant));
-        }
-
-        /**
-         * Returns the current instant.
-         *
-         * @return current instant
-         */
-        public Instant now() {
-            return delegate.now();
         }
 
         /**
@@ -455,12 +452,28 @@ public class FabricX {
             return delegate.nanos();
         }
 
+        /**
+         * Returns the current instant.
+         *
+         * @return current instant
+         */
+        public Instant now() {
+            return delegate.now();
+        }
+
+        /**
+         * Creates a system time source.
+         *
+         * @return shared-system-backed authentication clock
+         */
+        public static Clock system() {
+            return new Clock(org.miaixz.bus.fabric.Clock.system());
+        }
+
     }
 
     /**
      * Authentication-owned immutable URL value.
-     *
-     * @author Kimi Liu
      */
     public static class Url {
 
@@ -479,23 +492,12 @@ public class FabricX {
         }
 
         /**
-         * Wraps a nullable normalized URL at an internal adapter boundary.
+         * Creates an empty URL builder.
          *
-         * @param value backing normalized URL
-         * @return wrapped URL or {@code null}
+         * @return authentication URL builder
          */
-        private static Url wrap(final UnoUrl value) {
-            return value == null ? null : new Url(value);
-        }
-
-        /**
-         * Parses one absolute URL.
-         *
-         * @param value absolute URL text
-         * @return normalized authentication URL
-         */
-        public static Url parse(final String value) {
-            return new Url(UnoUrl.parse(value));
+        public static UrlBuilder builder() {
+            return new UrlBuilder(UnoUrl.builder());
         }
 
         /**
@@ -509,66 +511,23 @@ public class FabricX {
         }
 
         /**
-         * Creates an empty URL builder.
+         * Returns the encoded URL text.
          *
-         * @return authentication URL builder
+         * @return encoded URL
          */
-        public static UrlBuilder builder() {
-            return new UrlBuilder(UnoUrl.builder());
+        public String encoded() {
+            return delegate.encoded();
         }
 
         /**
-         * Returns the normalized scheme.
+         * Compares normalized URL values.
          *
-         * @return URL scheme
+         * @param object comparison candidate
+         * @return whether both URLs are equal
          */
-        public String scheme() {
-            return delegate.scheme();
-        }
-
-        /**
-         * Returns the normalized host.
-         *
-         * @return URL host
-         */
-        public String host() {
-            return delegate.host();
-        }
-
-        /**
-         * Returns the effective port.
-         *
-         * @return URL port
-         */
-        public int port() {
-            return delegate.port();
-        }
-
-        /**
-         * Returns the normalized path.
-         *
-         * @return URL path
-         */
-        public String path() {
-            return delegate.path();
-        }
-
-        /**
-         * Returns decoded URL user information username.
-         *
-         * @return username or an empty value
-         */
-        public String username() {
-            return delegate.username();
-        }
-
-        /**
-         * Returns decoded URL user information password.
-         *
-         * @return password or an empty value
-         */
-        public String password() {
-            return delegate.password();
+        @Override
+        public boolean equals(final Object object) {
+            return this == object || object instanceof Url other && delegate.equals(other.delegate);
         }
 
         /**
@@ -581,41 +540,79 @@ public class FabricX {
         }
 
         /**
-         * Returns the flattened query value count.
+         * Returns the normalized URL hash.
          *
-         * @return query value count
+         * @return URL hash code
          */
-        public int querySize() {
-            return delegate.querySize();
+        @Override
+        public int hashCode() {
+            return delegate.hashCode();
         }
 
         /**
-         * Returns the decoded query name at one flattened index.
+         * Returns the normalized host.
          *
-         * @param index zero-based query index
-         * @return decoded query name
+         * @return URL host
          */
-        public String queryParameterName(final int index) {
-            return delegate.queryParameterName(index);
+        public String host() {
+            return delegate.host();
         }
 
         /**
-         * Returns the decoded query value at one flattened index.
+         * Returns a builder initialized from this URL.
          *
-         * @param index zero-based query index
-         * @return decoded query value or {@code null}
+         * @return initialized URL builder
          */
-        public String queryParameterValue(final int index) {
-            return delegate.queryParameterValue(index);
+        public UrlBuilder newBuilder() {
+            return new UrlBuilder(delegate.newBuilder());
         }
 
         /**
-         * Returns the normalized URL with sensitive components redacted.
+         * Returns a builder initialized from a resolved reference.
          *
-         * @return redacted URL text
+         * @param link reference text
+         * @return initialized URL builder or {@code null}
          */
-        public String redact() {
-            return delegate.redact();
+        public UrlBuilder newBuilder(final String link) {
+            final UnoUrl.Builder builder = delegate.newBuilder(link);
+            return builder == null ? null : new UrlBuilder(builder);
+        }
+
+        /**
+         * Parses one absolute URL.
+         *
+         * @param value absolute URL text
+         * @return normalized authentication URL
+         */
+        public static Url parse(final String value) {
+            return new Url(UnoUrl.parse(value));
+        }
+
+        /**
+         * Returns decoded URL user information password.
+         *
+         * @return password or an empty value
+         */
+        public String password() {
+            return delegate.password();
+        }
+
+        /**
+         * Returns the normalized path.
+         *
+         * @return URL path
+         */
+        public String path() {
+            return delegate.path();
+        }
+
+        /**
+         * Returns the effective port.
+         *
+         * @return URL port
+         */
+        public int port() {
+            return delegate.port();
         }
 
         /**
@@ -648,24 +645,60 @@ public class FabricX {
         }
 
         /**
-         * Returns a copy containing one additional query value.
+         * Returns the decoded query name at one flattened index.
          *
-         * @param name  query name
-         * @param value query value
-         * @return updated immutable URL
+         * @param index zero-based query index
+         * @return decoded query name
          */
-        public Url withQuery(final String name, final String value) {
-            return new Url(delegate.withQuery(name, value));
+        public String queryParameterName(final int index) {
+            return delegate.queryParameterName(index);
         }
 
         /**
-         * Returns a copy without one query name.
+         * Returns query parameter names.
+         *
+         * @return immutable names
+         */
+        public Set<String> queryParameterNames() {
+            return delegate.queryParameterNames();
+        }
+
+        /**
+         * Returns the decoded query value at one flattened index.
+         *
+         * @param index zero-based query index
+         * @return decoded query value or {@code null}
+         */
+        public String queryParameterValue(final int index) {
+            return delegate.queryParameterValue(index);
+        }
+
+        /**
+         * Returns decoded values for one query name.
          *
          * @param name query name
-         * @return updated immutable URL
+         * @return immutable values
          */
-        public Url withoutQuery(final String name) {
-            return new Url(delegate.withoutQuery(name));
+        public List<String> queryParameterValues(final String name) {
+            return delegate.queryParameterValues(name);
+        }
+
+        /**
+         * Returns the flattened query value count.
+         *
+         * @return query value count
+         */
+        public int querySize() {
+            return delegate.querySize();
+        }
+
+        /**
+         * Returns the normalized URL with sensitive components redacted.
+         *
+         * @return redacted URL text
+         */
+        public String redact() {
+            return delegate.redact();
         }
 
         /**
@@ -680,60 +713,12 @@ public class FabricX {
         }
 
         /**
-         * Returns a builder initialized from this URL.
+         * Returns the normalized scheme.
          *
-         * @return initialized URL builder
+         * @return URL scheme
          */
-        public UrlBuilder newBuilder() {
-            return new UrlBuilder(delegate.newBuilder());
-        }
-
-        /**
-         * Returns a builder initialized from a resolved reference.
-         *
-         * @param link reference text
-         * @return initialized URL builder or {@code null}
-         */
-        public UrlBuilder newBuilder(final String link) {
-            final UnoUrl.Builder builder = delegate.newBuilder(link);
-            return builder == null ? null : new UrlBuilder(builder);
-        }
-
-        /**
-         * Returns this URL as a URI.
-         *
-         * @return normalized URI
-         */
-        public URI toUri() {
-            return delegate.toUri();
-        }
-
-        /**
-         * Returns the encoded URL text.
-         *
-         * @return encoded URL
-         */
-        public String encoded() {
-            return delegate.encoded();
-        }
-
-        /**
-         * Returns query parameter names.
-         *
-         * @return immutable names
-         */
-        public Set<String> queryParameterNames() {
-            return delegate.queryParameterNames();
-        }
-
-        /**
-         * Returns decoded values for one query name.
-         *
-         * @param name query name
-         * @return immutable values
-         */
-        public List<String> queryParameterValues(final String name) {
-            return delegate.queryParameterValues(name);
+        public String scheme() {
+            return delegate.scheme();
         }
 
         /**
@@ -747,32 +732,58 @@ public class FabricX {
         }
 
         /**
-         * Compares normalized URL values.
+         * Returns this URL as a URI.
          *
-         * @param object comparison candidate
-         * @return whether both URLs are equal
+         * @return normalized URI
          */
-        @Override
-        public boolean equals(final Object object) {
-            return this == object || object instanceof Url other && delegate.equals(other.delegate);
+        public URI toUri() {
+            return delegate.toUri();
         }
 
         /**
-         * Returns the normalized URL hash.
+         * Returns decoded URL user information username.
          *
-         * @return URL hash code
+         * @return username or an empty value
          */
-        @Override
-        public int hashCode() {
-            return delegate.hashCode();
+        public String username() {
+            return delegate.username();
+        }
+
+        /**
+         * Returns a copy without one query name.
+         *
+         * @param name query name
+         * @return updated immutable URL
+         */
+        public Url withoutQuery(final String name) {
+            return new Url(delegate.withoutQuery(name));
+        }
+
+        /**
+         * Returns a copy containing one additional query value.
+         *
+         * @param name  query name
+         * @param value query value
+         * @return updated immutable URL
+         */
+        public Url withQuery(final String name, final String value) {
+            return new Url(delegate.withQuery(name, value));
+        }
+
+        /**
+         * Wraps a nullable normalized URL at an internal adapter boundary.
+         *
+         * @param value backing normalized URL
+         * @return wrapped URL or {@code null}
+         */
+        private static Url wrap(final UnoUrl value) {
+            return value == null ? null : new Url(value);
         }
 
     }
 
     /**
      * Mutable authentication URL builder.
-     *
-     * @author Kimi Liu
      */
     public static class UrlBuilder {
 
@@ -791,13 +802,22 @@ public class FabricX {
         }
 
         /**
-         * Sets the URL scheme.
+         * Builds the normalized immutable URL.
          *
-         * @param value scheme value
+         * @return immutable URL
+         */
+        public Url build() {
+            return new Url(delegate.build());
+        }
+
+        /**
+         * Sets the URL fragment.
+         *
+         * @param value fragment value
          * @return this builder
          */
-        public UrlBuilder scheme(final String value) {
-            delegate.scheme(value);
+        public UrlBuilder fragment(final String value) {
+            delegate.fragment(value);
             return this;
         }
 
@@ -813,17 +833,6 @@ public class FabricX {
         }
 
         /**
-         * Sets the URL port.
-         *
-         * @param value destination port
-         * @return this builder
-         */
-        public UrlBuilder port(final int value) {
-            delegate.port(value);
-            return this;
-        }
-
-        /**
          * Sets the encoded or decoded URL path accepted by Fabric.
          *
          * @param value path value
@@ -831,6 +840,17 @@ public class FabricX {
          */
         public UrlBuilder path(final String value) {
             delegate.path(value);
+            return this;
+        }
+
+        /**
+         * Sets the URL port.
+         *
+         * @param value destination port
+         * @return this builder
+         */
+        public UrlBuilder port(final int value) {
+            delegate.port(value);
             return this;
         }
 
@@ -847,31 +867,20 @@ public class FabricX {
         }
 
         /**
-         * Sets the URL fragment.
+         * Sets the URL scheme.
          *
-         * @param value fragment value
+         * @param value scheme value
          * @return this builder
          */
-        public UrlBuilder fragment(final String value) {
-            delegate.fragment(value);
+        public UrlBuilder scheme(final String value) {
+            delegate.scheme(value);
             return this;
-        }
-
-        /**
-         * Builds the normalized immutable URL.
-         *
-         * @return immutable URL
-         */
-        public Url build() {
-            return new Url(delegate.build());
         }
 
     }
 
     /**
      * Authentication-owned immutable HTTP headers.
-     *
-     * @author Kimi Liu
      */
     public static class Headers {
 
@@ -890,12 +899,78 @@ public class FabricX {
         }
 
         /**
+         * Returns an immutable multi-value header map.
+         *
+         * @return header values keyed by normalized name
+         */
+        public Map<String, List<String>> asMap() {
+            return delegate.asMap();
+        }
+
+        /**
+         * Creates an empty mutable header builder.
+         *
+         * @return new header builder
+         */
+        public static HeadersBuilder builder() {
+            return new HeadersBuilder(org.miaixz.bus.fabric.Headers.builder());
+        }
+
+        /**
+         * Reports whether a header name is present.
+         *
+         * @param name header name
+         * @return whether the name is present
+         */
+        public boolean contains(final String name) {
+            return delegate.contains(name);
+        }
+
+        /**
+         * Returns the parsed Content-Length value.
+         *
+         * @return content length or the Fabric absence marker
+         */
+        public long contentLength() {
+            return delegate.contentLength();
+        }
+
+        /**
          * Returns an empty immutable header view.
          *
          * @return empty headers
          */
         public static Headers empty() {
             return new Headers(org.miaixz.bus.fabric.Headers.empty());
+        }
+
+        /**
+         * Returns the first value for a case-insensitive header name.
+         *
+         * @param name header name
+         * @return first value or {@code null}
+         */
+        public String get(final String name) {
+            return delegate.get(name);
+        }
+
+        /**
+         * Returns the header name at one flattened entry index.
+         *
+         * @param index zero-based entry index
+         * @return header name
+         */
+        public String name(final int index) {
+            return delegate.name(index);
+        }
+
+        /**
+         * Returns a builder initialized from these headers.
+         *
+         * @return initialized header builder
+         */
+        public HeadersBuilder newBuilder() {
+            return new HeadersBuilder(delegate.newBuilder());
         }
 
         /**
@@ -919,70 +994,12 @@ public class FabricX {
         }
 
         /**
-         * Creates an empty mutable header builder.
-         *
-         * @return new header builder
-         */
-        public static HeadersBuilder builder() {
-            return new HeadersBuilder(org.miaixz.bus.fabric.Headers.builder());
-        }
-
-        /**
-         * Returns the backing Fabric headers inside the facade boundary.
-         *
-         * @return backing immutable headers
-         */
-        private org.miaixz.bus.fabric.Headers unwrap() {
-            return delegate;
-        }
-
-        /**
-         * Returns the first value for a case-insensitive header name.
-         *
-         * @param name header name
-         * @return first value or {@code null}
-         */
-        public String get(final String name) {
-            return delegate.get(name);
-        }
-
-        /**
-         * Returns every value for a case-insensitive header name.
-         *
-         * @param name header name
-         * @return immutable header values
-         */
-        public List<String> values(final String name) {
-            return delegate.values(name);
-        }
-
-        /**
-         * Reports whether a header name is present.
-         *
-         * @param name header name
-         * @return whether the name is present
-         */
-        public boolean contains(final String name) {
-            return delegate.contains(name);
-        }
-
-        /**
          * Returns the flattened header entry count.
          *
          * @return header entry count
          */
         public int size() {
             return delegate.size();
-        }
-
-        /**
-         * Returns the header name at one flattened entry index.
-         *
-         * @param index zero-based entry index
-         * @return header name
-         */
-        public String name(final int index) {
-            return delegate.name(index);
         }
 
         /**
@@ -996,12 +1013,13 @@ public class FabricX {
         }
 
         /**
-         * Returns the parsed Content-Length value.
+         * Returns every value for a case-insensitive header name.
          *
-         * @return content length or the Fabric absence marker
+         * @param name header name
+         * @return immutable header values
          */
-        public long contentLength() {
-            return delegate.contentLength();
+        public List<String> values(final String name) {
+            return delegate.values(name);
         }
 
         /**
@@ -1026,29 +1044,18 @@ public class FabricX {
         }
 
         /**
-         * Returns a builder initialized from these headers.
+         * Returns the backing Fabric headers inside the facade boundary.
          *
-         * @return initialized header builder
+         * @return backing immutable headers
          */
-        public HeadersBuilder newBuilder() {
-            return new HeadersBuilder(delegate.newBuilder());
-        }
-
-        /**
-         * Returns an immutable multi-value header map.
-         *
-         * @return header values keyed by normalized name
-         */
-        public Map<String, List<String>> asMap() {
-            return delegate.asMap();
+        private org.miaixz.bus.fabric.Headers unwrap() {
+            return delegate;
         }
 
     }
 
     /**
      * Mutable authentication HTTP-header builder.
-     *
-     * @author Kimi Liu
      */
     public static class HeadersBuilder {
 
@@ -1079,15 +1086,12 @@ public class FabricX {
         }
 
         /**
-         * Replaces all values for one header name.
+         * Freezes the accumulated header values.
          *
-         * @param name  header name
-         * @param value replacement value
-         * @return this builder
+         * @return immutable headers
          */
-        public HeadersBuilder set(final String name, final String value) {
-            delegate.set(name, value);
-            return this;
+        public Headers build() {
+            return new Headers(delegate.build());
         }
 
         /**
@@ -1102,20 +1106,21 @@ public class FabricX {
         }
 
         /**
-         * Freezes the accumulated header values.
+         * Replaces all values for one header name.
          *
-         * @return immutable headers
+         * @param name  header name
+         * @param value replacement value
+         * @return this builder
          */
-        public Headers build() {
-            return new Headers(delegate.build());
+        public HeadersBuilder set(final String name, final String value) {
+            delegate.set(name, value);
+            return this;
         }
 
     }
 
     /**
      * Authentication-owned closeable HTTP payload body.
-     *
-     * @author Kimi Liu
      */
     public static class Body implements AutoCloseable {
 
@@ -1134,13 +1139,30 @@ public class FabricX {
         }
 
         /**
-         * Wraps a nullable Fabric body at an internal adapter boundary.
-         *
-         * @param value backing Fabric body
-         * @return wrapped body or {@code null}
+         * Closes the backing payload body.
          */
-        private static Body wrap(final PayloadBody value) {
-            return value == null ? null : new Body(value);
+        @Override
+        public void close() {
+            delegate.close();
+        }
+
+        /**
+         * Materializes the complete body using the Fabric default boundary.
+         *
+         * @return body bytes
+         */
+        public byte[] bytes() {
+            return delegate.bytes();
+        }
+
+        /**
+         * Materializes at most the explicitly bounded document size.
+         *
+         * @param maximumBytes maximum accepted body bytes
+         * @return bounded body bytes
+         */
+        public byte[] bytes(final long maximumBytes) {
+            return delegate.bytes(maximumBytes);
         }
 
         /**
@@ -1150,6 +1172,24 @@ public class FabricX {
          */
         public static Body empty() {
             return new Body(PayloadBody.empty());
+        }
+
+        /**
+         * Returns the declared body length when available.
+         *
+         * @return body length or the Fabric absence marker
+         */
+        public long length() {
+            return delegate.length();
+        }
+
+        /**
+         * Returns the declared media type.
+         *
+         * @return body media type
+         */
+        public MediaType media() {
+            return delegate.media();
         }
 
         /**
@@ -1175,48 +1215,12 @@ public class FabricX {
         }
 
         /**
-         * Returns the backing Fabric body inside the facade boundary.
-         *
-         * @return backing payload body
-         */
-        private PayloadBody unwrap() {
-            return delegate;
-        }
-
-        /**
          * Returns an owned immutable byte-string representation.
          *
          * @return owned body bytes
          */
         public ByteString ownedBytes() {
             return delegate.ownedBytes();
-        }
-
-        /**
-         * Returns the declared media type.
-         *
-         * @return body media type
-         */
-        public MediaType media() {
-            return delegate.media();
-        }
-
-        /**
-         * Returns the declared body length when available.
-         *
-         * @return body length or the Fabric absence marker
-         */
-        public long length() {
-            return delegate.length();
-        }
-
-        /**
-         * Reports whether the payload may be consumed more than once.
-         *
-         * @return whether the body is repeatable
-         */
-        public boolean repeatable() {
-            return delegate.repeatable();
         }
 
         /**
@@ -1233,22 +1237,12 @@ public class FabricX {
         }
 
         /**
-         * Materializes the complete body using the Fabric default boundary.
+         * Reports whether the payload may be consumed more than once.
          *
-         * @return body bytes
+         * @return whether the body is repeatable
          */
-        public byte[] bytes() {
-            return delegate.bytes();
-        }
-
-        /**
-         * Materializes at most the explicitly bounded document size.
-         *
-         * @param maximumBytes maximum accepted body bytes
-         * @return bounded body bytes
-         */
-        public byte[] bytes(final long maximumBytes) {
-            return delegate.bytes(maximumBytes);
+        public boolean repeatable() {
+            return delegate.repeatable();
         }
 
         /**
@@ -1273,19 +1267,28 @@ public class FabricX {
         }
 
         /**
-         * Closes the backing payload body.
+         * Returns the backing Fabric body inside the facade boundary.
+         *
+         * @return backing payload body
          */
-        @Override
-        public void close() {
-            delegate.close();
+        private PayloadBody unwrap() {
+            return delegate;
+        }
+
+        /**
+         * Wraps a nullable Fabric body at an internal adapter boundary.
+         *
+         * @param value backing Fabric body
+         * @return wrapped body or {@code null}
+         */
+        private static Body wrap(final PayloadBody value) {
+            return value == null ? null : new Body(value);
         }
 
     }
 
     /**
      * Authentication-owned outbound HTTP builder and execution boundary.
-     *
-     * @author Kimi Liu
      */
     public static class Http {
 
@@ -1304,13 +1307,101 @@ public class FabricX {
         }
 
         /**
-         * Sets the absolute request URL.
+         * Sets a text request body using Fabric defaults.
          *
-         * @param value absolute URL text
+         * @param value body text
          * @return this builder
          */
-        public Http url(final String value) {
-            delegate.url(value);
+        public Http body(final String value) {
+            delegate.body(value);
+            return this;
+        }
+
+        /**
+         * Sets a text request body and media type.
+         *
+         * @param value body text
+         * @param media body media type
+         * @return this builder
+         */
+        public Http body(final String value, final MediaType media) {
+            delegate.body(value, media);
+            return this;
+        }
+
+        /**
+         * Sets a binary request body and media type.
+         *
+         * @param value body bytes
+         * @param media body media type
+         * @return this builder
+         */
+        public Http body(final byte[] value, final MediaType media) {
+            delegate.body(value, media);
+            return this;
+        }
+
+        /**
+         * Sets a lifecycle-bound authentication body.
+         *
+         * @param body request body
+         * @return this builder
+         */
+        public Http body(final Body body) {
+            delegate.body(Assert.notNull(body, "Authentication HTTP body must not be null").unwrap());
+            return this;
+        }
+
+        /**
+         * Executes the configured request.
+         *
+         * @return closeable HTTP response
+         */
+        public Response execute() {
+            return Response.wrap(delegate.execute());
+        }
+
+        /**
+         * Executes the configured request and decodes its response text.
+         *
+         * @return response text
+         */
+        public String executeText() {
+            return delegate.executeText();
+        }
+
+        /**
+         * Adds one string form value.
+         *
+         * @param name  form name
+         * @param value form value
+         * @return this builder
+         */
+        public Http form(final String name, final String value) {
+            delegate.form(name, value);
+            return this;
+        }
+
+        /**
+         * Adds one object form value using Fabric conversion.
+         *
+         * @param name  form name
+         * @param value form value
+         * @return this builder
+         */
+        public Http form(final String name, final Object value) {
+            delegate.form(name, value);
+            return this;
+        }
+
+        /**
+         * Adds map-backed form values using Fabric conversion.
+         *
+         * @param values form values keyed by name
+         * @return this builder
+         */
+        public Http form(final Map<String, ?> values) {
+            delegate.form(values);
             return this;
         }
 
@@ -1332,49 +1423,6 @@ public class FabricX {
          */
         public Http get(final String value) {
             delegate.get(value);
-            return this;
-        }
-
-        /**
-         * Selects HTTP POST for the configured URL.
-         *
-         * @return this builder
-         */
-        public Http post() {
-            delegate.post();
-            return this;
-        }
-
-        /**
-         * Sets the request URL and selects HTTP POST.
-         *
-         * @param value absolute URL text
-         * @return this builder
-         */
-        public Http post(final String value) {
-            delegate.post(value);
-            return this;
-        }
-
-        /**
-         * Sets the registered HTTP method.
-         *
-         * @param method HTTP method
-         * @return this builder
-         */
-        public Http method(final Method method) {
-            delegate.method(method);
-            return this;
-        }
-
-        /**
-         * Sets an HTTP method by its registered text.
-         *
-         * @param method HTTP method text
-         * @return this builder
-         */
-        public Http method(final String method) {
-            delegate.method(method);
             return this;
         }
 
@@ -1425,6 +1473,60 @@ public class FabricX {
         }
 
         /**
+         * Sets the request media type.
+         *
+         * @param media media type
+         * @return this builder
+         */
+        public Http media(final MediaType media) {
+            delegate.media(media);
+            return this;
+        }
+
+        /**
+         * Sets the registered HTTP method.
+         *
+         * @param method HTTP method
+         * @return this builder
+         */
+        public Http method(final Method method) {
+            delegate.method(method);
+            return this;
+        }
+
+        /**
+         * Sets an HTTP method by its registered text.
+         *
+         * @param method HTTP method text
+         * @return this builder
+         */
+        public Http method(final String method) {
+            delegate.method(method);
+            return this;
+        }
+
+        /**
+         * Selects HTTP POST for the configured URL.
+         *
+         * @return this builder
+         */
+        public Http post() {
+            delegate.post();
+            return this;
+        }
+
+        /**
+         * Sets the request URL and selects HTTP POST.
+         *
+         * @param value absolute URL text
+         * @return this builder
+         */
+        public Http post(final String value) {
+            delegate.post(value);
+            return this;
+        }
+
+        /**
          * Adds one string query value.
          *
          * @param name  query name
@@ -1460,121 +1562,20 @@ public class FabricX {
         }
 
         /**
-         * Adds one string form value.
+         * Sets the absolute request URL.
          *
-         * @param name  form name
-         * @param value form value
+         * @param value absolute URL text
          * @return this builder
          */
-        public Http form(final String name, final String value) {
-            delegate.form(name, value);
+        public Http url(final String value) {
+            delegate.url(value);
             return this;
-        }
-
-        /**
-         * Adds one object form value using Fabric conversion.
-         *
-         * @param name  form name
-         * @param value form value
-         * @return this builder
-         */
-        public Http form(final String name, final Object value) {
-            delegate.form(name, value);
-            return this;
-        }
-
-        /**
-         * Adds map-backed form values using Fabric conversion.
-         *
-         * @param values form values keyed by name
-         * @return this builder
-         */
-        public Http form(final Map<String, ?> values) {
-            delegate.form(values);
-            return this;
-        }
-
-        /**
-         * Sets a text request body using Fabric defaults.
-         *
-         * @param value body text
-         * @return this builder
-         */
-        public Http body(final String value) {
-            delegate.body(value);
-            return this;
-        }
-
-        /**
-         * Sets a text request body and media type.
-         *
-         * @param value body text
-         * @param media body media type
-         * @return this builder
-         */
-        public Http body(final String value, final MediaType media) {
-            delegate.body(value, media);
-            return this;
-        }
-
-        /**
-         * Sets a binary request body and media type.
-         *
-         * @param value body bytes
-         * @param media body media type
-         * @return this builder
-         */
-        public Http body(final byte[] value, final MediaType media) {
-            delegate.body(value, media);
-            return this;
-        }
-
-        /**
-         * Sets a lifecycle-bound authentication body.
-         *
-         * @param body request body
-         * @return this builder
-         */
-        public Http body(final Body body) {
-            delegate.body(Assert.notNull(body, "Authentication HTTP body must not be null").unwrap());
-            return this;
-        }
-
-        /**
-         * Sets the request media type.
-         *
-         * @param media media type
-         * @return this builder
-         */
-        public Http media(final MediaType media) {
-            delegate.media(media);
-            return this;
-        }
-
-        /**
-         * Executes the configured request.
-         *
-         * @return closeable HTTP response
-         */
-        public Response execute() {
-            return Response.wrap(delegate.execute());
-        }
-
-        /**
-         * Executes the configured request and decodes its response text.
-         *
-         * @return response text
-         */
-        public String executeText() {
-            return delegate.executeText();
         }
 
     }
 
     /**
      * Authentication-owned immutable HTTP request.
-     *
-     * @author Kimi Liu
      */
     public static class Request {
 
@@ -1593,67 +1594,12 @@ public class FabricX {
         }
 
         /**
-         * Wraps a nullable Fabric request at an internal adapter boundary.
+         * Returns the normalized request authority.
          *
-         * @param value backing Fabric request
-         * @return wrapped request or {@code null}
+         * @return request authority
          */
-        private static Request wrap(final HttpRequest value) {
-            return value == null ? null : new Request(value);
-        }
-
-        /**
-         * Creates an empty mutable request builder.
-         *
-         * @return new request builder
-         */
-        public static RequestBuilder builder() {
-            return new RequestBuilder(HttpRequest.builder());
-        }
-
-        /**
-         * Returns the backing Fabric request inside the facade boundary.
-         *
-         * @return backing immutable request
-         */
-        private HttpRequest unwrap() {
-            return delegate;
-        }
-
-        /**
-         * Returns a builder initialized from this request.
-         *
-         * @return initialized request builder
-         */
-        public RequestBuilder toBuilder() {
-            return new RequestBuilder(delegate.toBuilder());
-        }
-
-        /**
-         * Returns the registered HTTP method.
-         *
-         * @return HTTP method
-         */
-        public Method method() {
-            return delegate.method();
-        }
-
-        /**
-         * Returns the immutable request URL.
-         *
-         * @return request URL
-         */
-        public Url url() {
-            return Url.wrap(delegate.url());
-        }
-
-        /**
-         * Returns immutable request headers.
-         *
-         * @return request headers
-         */
-        public Headers headers() {
-            return new Headers(delegate.headers());
+        public String authority() {
+            return delegate.authority();
         }
 
         /**
@@ -1666,33 +1612,6 @@ public class FabricX {
         }
 
         /**
-         * Returns the exact HTTP method text.
-         *
-         * @return method text
-         */
-        public String methodText() {
-            return delegate.methodText();
-        }
-
-        /**
-         * Returns the normalized request authority.
-         *
-         * @return request authority
-         */
-        public String authority() {
-            return delegate.authority();
-        }
-
-        /**
-         * Returns the encoded request target.
-         *
-         * @return request target
-         */
-        public String requestTarget() {
-            return delegate.requestTarget();
-        }
-
-        /**
          * Returns the declared request body length.
          *
          * @return body length or the Fabric absence marker
@@ -1702,12 +1621,66 @@ public class FabricX {
         }
 
         /**
+         * Creates an empty mutable request builder.
+         *
+         * @return new request builder
+         */
+        public static RequestBuilder builder() {
+            return new RequestBuilder(HttpRequest.builder());
+        }
+
+        /**
+         * Returns immutable request headers.
+         *
+         * @return request headers
+         */
+        public Headers headers() {
+            return new Headers(delegate.headers());
+        }
+
+        /**
+         * Reports whether the request URL uses HTTPS.
+         *
+         * @return whether the request uses HTTPS
+         */
+        public boolean isHttps() {
+            return delegate.isHttps();
+        }
+
+        /**
+         * Returns the registered HTTP method.
+         *
+         * @return HTTP method
+         */
+        public Method method() {
+            return delegate.method();
+        }
+
+        /**
+         * Returns the exact HTTP method text.
+         *
+         * @return method text
+         */
+        public String methodText() {
+            return delegate.methodText();
+        }
+
+        /**
          * Reports whether the complete request can be replayed.
          *
          * @return whether the request is replayable
          */
         public boolean replayable() {
             return delegate.replayable();
+        }
+
+        /**
+         * Returns the encoded request target.
+         *
+         * @return request target
+         */
+        public String requestTarget() {
+            return delegate.requestTarget();
         }
 
         /**
@@ -1731,20 +1704,46 @@ public class FabricX {
         }
 
         /**
-         * Reports whether the request URL uses HTTPS.
+         * Returns a builder initialized from this request.
          *
-         * @return whether the request uses HTTPS
+         * @return initialized request builder
          */
-        public boolean isHttps() {
-            return delegate.isHttps();
+        public RequestBuilder toBuilder() {
+            return new RequestBuilder(delegate.toBuilder());
+        }
+
+        /**
+         * Returns the immutable request URL.
+         *
+         * @return request URL
+         */
+        public Url url() {
+            return Url.wrap(delegate.url());
+        }
+
+        /**
+         * Returns the backing Fabric request inside the facade boundary.
+         *
+         * @return backing immutable request
+         */
+        private HttpRequest unwrap() {
+            return delegate;
+        }
+
+        /**
+         * Wraps a nullable Fabric request at an internal adapter boundary.
+         *
+         * @param value backing Fabric request
+         * @return wrapped request or {@code null}
+         */
+        private static Request wrap(final HttpRequest value) {
+            return value == null ? null : new Request(value);
         }
 
     }
 
     /**
      * Mutable authentication HTTP-request builder.
-     *
-     * @author Kimi Liu
      */
     public static class RequestBuilder {
 
@@ -1763,25 +1762,23 @@ public class FabricX {
         }
 
         /**
-         * Sets the HTTP method.
+         * Sets the request body.
          *
-         * @param method HTTP method
+         * @param body request body
          * @return this builder
          */
-        public RequestBuilder method(final Method method) {
-            delegate.method(method);
+        public RequestBuilder body(final Body body) {
+            delegate.body(Assert.notNull(body, "Authentication HTTP body must not be null").unwrap());
             return this;
         }
 
         /**
-         * Sets the immutable request URL.
+         * Builds the immutable request.
          *
-         * @param url request URL
-         * @return this builder
+         * @return immutable request
          */
-        public RequestBuilder url(final Url url) {
-            delegate.url(Assert.notNull(url, "Authentication URL must not be null").delegate);
-            return this;
+        public Request build() {
+            return new Request(delegate.build());
         }
 
         /**
@@ -1796,24 +1793,24 @@ public class FabricX {
         }
 
         /**
-         * Sets the User-Agent header.
+         * Sets the HTTP method.
          *
-         * @param value user-agent value
+         * @param method HTTP method
          * @return this builder
          */
-        public RequestBuilder userAgent(final String value) {
-            delegate.userAgent(value);
+        public RequestBuilder method(final Method method) {
+            delegate.method(method);
             return this;
         }
 
         /**
-         * Sets the request body.
+         * Sets an application request tag.
          *
-         * @param body request body
+         * @param tag request tag
          * @return this builder
          */
-        public RequestBuilder body(final Body body) {
-            delegate.body(Assert.notNull(body, "Authentication HTTP body must not be null").unwrap());
+        public RequestBuilder tag(final Object tag) {
+            delegate.tag(tag);
             return this;
         }
 
@@ -1841,31 +1838,31 @@ public class FabricX {
         }
 
         /**
-         * Sets an application request tag.
+         * Sets the immutable request URL.
          *
-         * @param tag request tag
+         * @param url request URL
          * @return this builder
          */
-        public RequestBuilder tag(final Object tag) {
-            delegate.tag(tag);
+        public RequestBuilder url(final Url url) {
+            delegate.url(Assert.notNull(url, "Authentication URL must not be null").delegate);
             return this;
         }
 
         /**
-         * Builds the immutable request.
+         * Sets the User-Agent header.
          *
-         * @return immutable request
+         * @param value user-agent value
+         * @return this builder
          */
-        public Request build() {
-            return new Request(delegate.build());
+        public RequestBuilder userAgent(final String value) {
+            delegate.userAgent(value);
+            return this;
         }
 
     }
 
     /**
      * Authentication-owned closeable HTTP response.
-     *
-     * @author Kimi Liu
      */
     public static class Response implements AutoCloseable {
 
@@ -1884,76 +1881,11 @@ public class FabricX {
         }
 
         /**
-         * Wraps a nullable Fabric response at an internal adapter boundary.
-         *
-         * @param value backing Fabric response
-         * @return wrapped response or {@code null}
+         * Closes the response and its body.
          */
-        private static Response wrap(final HttpResponse value) {
-            return value == null ? null : new Response(value);
-        }
-
-        /**
-         * Creates an empty mutable response builder.
-         *
-         * @return new response builder
-         */
-        public static ResponseBuilder builder() {
-            return new ResponseBuilder(HttpResponse.builder());
-        }
-
-        /**
-         * Returns the backing Fabric response inside the facade boundary.
-         *
-         * @return backing response
-         */
-        private HttpResponse unwrap() {
-            return delegate;
-        }
-
-        /**
-         * Returns a builder initialized from this response.
-         *
-         * @return initialized response builder
-         */
-        public ResponseBuilder toBuilder() {
-            return new ResponseBuilder(delegate.toBuilder());
-        }
-
-        /**
-         * Returns the request that produced this response.
-         *
-         * @return originating request or {@code null}
-         */
-        public Request request() {
-            return Request.wrap(delegate.request());
-        }
-
-        /**
-         * Returns the HTTP status code.
-         *
-         * @return response status code
-         */
-        public int code() {
-            return delegate.code();
-        }
-
-        /**
-         * Returns the HTTP status message.
-         *
-         * @return response status message
-         */
-        public String message() {
-            return delegate.message();
-        }
-
-        /**
-         * Returns immutable response headers.
-         *
-         * @return response headers
-         */
-        public Headers headers() {
-            return new Headers(delegate.headers());
+        @Override
+        public void close() {
+            delegate.close();
         }
 
         /**
@@ -1966,30 +1898,12 @@ public class FabricX {
         }
 
         /**
-         * Reports whether the status code is successful.
+         * Creates an empty mutable response builder.
          *
-         * @return whether the response is successful
+         * @return new response builder
          */
-        public boolean successful() {
-            return delegate.successful();
-        }
-
-        /**
-         * Returns the parsed response cache-control directives.
-         *
-         * @return cache-control view
-         */
-        public CacheControl cacheControl() {
-            return new CacheControl(delegate.cacheControl());
-        }
-
-        /**
-         * Decodes the response body as text using Fabric defaults.
-         *
-         * @return response body text
-         */
-        public String text() {
-            return delegate.text();
+        public static ResponseBuilder builder() {
+            return new ResponseBuilder(HttpResponse.builder());
         }
 
         /**
@@ -2012,19 +1926,100 @@ public class FabricX {
         }
 
         /**
-         * Closes the response and its body.
+         * Returns the parsed response cache-control directives.
+         *
+         * @return cache-control view
          */
-        @Override
-        public void close() {
-            delegate.close();
+        public CacheControl cacheControl() {
+            return new CacheControl(delegate.cacheControl());
+        }
+
+        /**
+         * Returns the HTTP status code.
+         *
+         * @return response status code
+         */
+        public int code() {
+            return delegate.code();
+        }
+
+        /**
+         * Returns immutable response headers.
+         *
+         * @return response headers
+         */
+        public Headers headers() {
+            return new Headers(delegate.headers());
+        }
+
+        /**
+         * Returns the HTTP status message.
+         *
+         * @return response status message
+         */
+        public String message() {
+            return delegate.message();
+        }
+
+        /**
+         * Returns the request that produced this response.
+         *
+         * @return originating request or {@code null}
+         */
+        public Request request() {
+            return Request.wrap(delegate.request());
+        }
+
+        /**
+         * Reports whether the status code is successful.
+         *
+         * @return whether the response is successful
+         */
+        public boolean successful() {
+            return delegate.successful();
+        }
+
+        /**
+         * Decodes the response body as text using Fabric defaults.
+         *
+         * @return response body text
+         */
+        public String text() {
+            return delegate.text();
+        }
+
+        /**
+         * Returns a builder initialized from this response.
+         *
+         * @return initialized response builder
+         */
+        public ResponseBuilder toBuilder() {
+            return new ResponseBuilder(delegate.toBuilder());
+        }
+
+        /**
+         * Returns the backing Fabric response inside the facade boundary.
+         *
+         * @return backing response
+         */
+        private HttpResponse unwrap() {
+            return delegate;
+        }
+
+        /**
+         * Wraps a nullable Fabric response at an internal adapter boundary.
+         *
+         * @param value backing Fabric response
+         * @return wrapped response or {@code null}
+         */
+        private static Response wrap(final HttpResponse value) {
+            return value == null ? null : new Response(value);
         }
 
     }
 
     /**
      * Authentication-owned HTTP cache-control view.
-     *
-     * @author Kimi Liu
      */
     public static class CacheControl {
 
@@ -2040,6 +2035,15 @@ public class FabricX {
          */
         public CacheControl(final HttpCacheControl delegate) {
             this.delegate = Assert.notNull(delegate, "Fabric cache control must not be null");
+        }
+
+        /**
+         * Returns the parsed maximum age in seconds.
+         *
+         * @return maximum age or the Fabric absence marker
+         */
+        public int maxAgeSeconds() {
+            return delegate.maxAgeSeconds();
         }
 
         /**
@@ -2060,45 +2064,10 @@ public class FabricX {
             return delegate.noStore();
         }
 
-        /**
-         * Returns the parsed maximum age in seconds.
-         *
-         * @return maximum age or the Fabric absence marker
-         */
-        public int maxAgeSeconds() {
-            return delegate.maxAgeSeconds();
-        }
-
-    }
-
-    /**
-     * Authentication-owned parsed HTTP authentication challenge.
-     *
-     * @param scheme     authentication scheme
-     * @param realm      optional realm
-     * @param parameters immutable authentication parameters
-     * @author Kimi Liu
-     */
-    public record Challenge(String scheme, String realm, Map<String, String> parameters) {
-
-        /**
-         * Parses one HTTP authentication challenge.
-         *
-         * @param value challenge header value
-         * @return parsed immutable challenge
-         */
-        public static Challenge parse(final String value) {
-            final org.miaixz.bus.fabric.protocol.http.auth.Challenge parsed = org.miaixz.bus.fabric.protocol.http.auth.Challenge
-                    .parse(value);
-            return new Challenge(parsed.scheme(), parsed.realm(), parsed.parameters());
-        }
-
     }
 
     /**
      * Authentication-owned immutable outbound network address policy.
-     *
-     * @author Kimi Liu
      */
     public static class AddressPolicy {
 
@@ -2122,21 +2091,12 @@ public class FabricX {
         }
 
         /**
-         * Returns the backing Fabric address policy inside the facade boundary.
+         * Returns allowed connected peer network ranges.
          *
-         * @return backing address policy
+         * @return immutable peer CIDRs
          */
-        private org.miaixz.bus.fabric.guard.route.AddressPolicy unwrap() {
-            return delegate;
-        }
-
-        /**
-         * Returns allowed transport schemes.
-         *
-         * @return immutable allowed schemes
-         */
-        public Set<Protocol> allowedSchemes() {
-            return delegate.allowedSchemes();
+        public Set<String> allowedPeerCidrs() {
+            return delegate.allowedPeerCidrs();
         }
 
         /**
@@ -2149,6 +2109,15 @@ public class FabricX {
         }
 
         /**
+         * Returns allowed transport schemes.
+         *
+         * @return immutable allowed schemes
+         */
+        public Set<Protocol> allowedSchemes() {
+            return delegate.allowedSchemes();
+        }
+
+        /**
          * Returns allowed resolved target network ranges.
          *
          * @return immutable target CIDRs
@@ -2158,20 +2127,18 @@ public class FabricX {
         }
 
         /**
-         * Returns allowed connected peer network ranges.
+         * Returns the backing Fabric address policy inside the facade boundary.
          *
-         * @return immutable peer CIDRs
+         * @return backing address policy
          */
-        public Set<String> allowedPeerCidrs() {
-            return delegate.allowedPeerCidrs();
+        private org.miaixz.bus.fabric.guard.route.AddressPolicy unwrap() {
+            return delegate;
         }
 
     }
 
     /**
      * Mutable authentication HTTP-response builder.
-     *
-     * @author Kimi Liu
      */
     public static class ResponseBuilder {
 
@@ -2190,13 +2157,33 @@ public class FabricX {
         }
 
         /**
-         * Sets the originating request.
+         * Sets the response body.
          *
-         * @param request originating request
+         * @param body response body
          * @return this builder
          */
-        public ResponseBuilder request(final Request request) {
-            delegate.request(Assert.notNull(request, "Authentication HTTP request must not be null").unwrap());
+        public ResponseBuilder body(final Body body) {
+            delegate.body(Assert.notNull(body, "Authentication HTTP body must not be null").unwrap());
+            return this;
+        }
+
+        /**
+         * Builds the immutable response.
+         *
+         * @return immutable response
+         */
+        public Response build() {
+            return new Response(delegate.build());
+        }
+
+        /**
+         * Sets the nested cache response.
+         *
+         * @param response cache response or {@code null}
+         * @return this builder
+         */
+        public ResponseBuilder cacheResponse(final Response response) {
+            delegate.cacheResponse(response == null ? null : response.unwrap());
             return this;
         }
 
@@ -2212,17 +2199,6 @@ public class FabricX {
         }
 
         /**
-         * Sets the HTTP status message.
-         *
-         * @param message status message
-         * @return this builder
-         */
-        public ResponseBuilder message(final String message) {
-            delegate.message(message);
-            return this;
-        }
-
-        /**
          * Sets immutable response headers.
          *
          * @param headers response headers
@@ -2234,13 +2210,13 @@ public class FabricX {
         }
 
         /**
-         * Sets the response body.
+         * Sets the HTTP status message.
          *
-         * @param body response body
+         * @param message status message
          * @return this builder
          */
-        public ResponseBuilder body(final Body body) {
-            delegate.body(Assert.notNull(body, "Authentication HTTP body must not be null").unwrap());
+        public ResponseBuilder message(final String message) {
+            delegate.message(message);
             return this;
         }
 
@@ -2256,17 +2232,6 @@ public class FabricX {
         }
 
         /**
-         * Sets the nested cache response.
-         *
-         * @param response cache response or {@code null}
-         * @return this builder
-         */
-        public ResponseBuilder cacheResponse(final Response response) {
-            delegate.cacheResponse(response == null ? null : response.unwrap());
-            return this;
-        }
-
-        /**
          * Sets the preceding response in a redirect or authentication chain.
          *
          * @param response prior response or {@code null}
@@ -2274,17 +2239,6 @@ public class FabricX {
          */
         public ResponseBuilder priorResponse(final Response response) {
             delegate.priorResponse(response == null ? null : response.unwrap());
-            return this;
-        }
-
-        /**
-         * Sets the request-send timestamp.
-         *
-         * @param value epoch millisecond timestamp
-         * @return this builder
-         */
-        public ResponseBuilder sentRequestAtMillis(final long value) {
-            delegate.sentRequestAtMillis(value);
             return this;
         }
 
@@ -2300,12 +2254,25 @@ public class FabricX {
         }
 
         /**
-         * Builds the immutable response.
+         * Sets the originating request.
          *
-         * @return immutable response
+         * @param request originating request
+         * @return this builder
          */
-        public Response build() {
-            return new Response(delegate.build());
+        public ResponseBuilder request(final Request request) {
+            delegate.request(Assert.notNull(request, "Authentication HTTP request must not be null").unwrap());
+            return this;
+        }
+
+        /**
+         * Sets the request-send timestamp.
+         *
+         * @param value epoch millisecond timestamp
+         * @return this builder
+         */
+        public ResponseBuilder sentRequestAtMillis(final long value) {
+            delegate.sentRequestAtMillis(value);
+            return this;
         }
 
     }

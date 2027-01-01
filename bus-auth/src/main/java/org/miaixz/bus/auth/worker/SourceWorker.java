@@ -42,11 +42,17 @@ import org.miaixz.bus.auth.*;
 public interface SourceWorker extends AutoCloseable {
 
     /**
-     * Returns the immutable capabilities implemented by this compiled Source entry.
-     *
-     * @return exact immutable capability manifest
+     * Releases resources owned exclusively by this compiled Source worker.
+     * <p>
+     * Stateless workers use the default no-op implementation. A worker that owns a connection pool, remote client, or
+     * another container-scoped resource overrides this method. Caller-owned execution services and project workers must
+     * never be closed here.
+     * </p>
      */
-    Capability.Manifest manifest();
+    @Override
+    default void close() {
+        // Most compiled workers are immutable and stateless.
+    }
 
     /**
      * Executes one declared strongly typed capability within the caller's existing timeout.
@@ -62,16 +68,10 @@ public interface SourceWorker extends AutoCloseable {
     <Q, S> CompletionStage<Outcome<S>> invoke(Capability<Q, S> capability, Q request, Context context, Timeout timeout);
 
     /**
-     * Releases resources owned exclusively by this compiled Source worker.
-     * <p>
-     * Stateless workers use the default no-op implementation. A worker that owns a connection pool, remote client, or
-     * another container-scoped resource overrides this method. Caller-owned execution services and project workers must
-     * never be closed here.
-     * </p>
+     * Returns the immutable capabilities implemented by this compiled Source entry.
+     *
+     * @return exact immutable capability manifest
      */
-    @Override
-    default void close() {
-        // Most compiled workers are immutable and stateless.
-    }
+    Capability.Manifest manifest();
 
 }

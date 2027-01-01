@@ -148,22 +148,124 @@ public class Crockford {
     }
 
     /**
-     * Checks if a byte value is whitespace or not. Whitespace is taken to mean: space, tab, CR, LF
+     * Appends a long value as a Crockford Base32 string to the given {@link StringBuilder}.
      *
-     * @param byteToCheck the byte to check
-     * @return true if byte is whitespace, false otherwise
+     * @param builder The {@link StringBuilder} to append to.
+     * @param value   The long value to encode.
+     * @param count   The number of characters to append.
      */
-    protected static boolean isWhiteSpace(final byte byteToCheck) {
-        switch (byteToCheck) {
-            case Symbol.C_SPACE:
-            case Symbol.C_LF:
-            case Symbol.C_CR:
-            case Symbol.C_TAB:
-                return true;
-
-            default:
-                return false;
+    public static void appendCrockford(final StringBuilder builder, final long value, final int count) {
+        for (int i = count - 1; i >= 0; i--) {
+            final int index = (int) ((value >>> (i * BITS_PER_ENCODED_BYTE)) & MASK_5BITS);
+            builder.append(ENCODE_TABLE[index]);
         }
+    }
+
+    /**
+     * Decodes a Base32 String into its binary representation.
+     *
+     * @param pArray A String containing Base32 character data
+     * @return a byte array containing binary data
+     */
+    public byte[] decode(final String pArray) {
+        return decode(pArray.getBytes(DEFAULT_CHARSET));
+    }
+
+    /**
+     * Decodes a byte array of Base32 characters into its binary representation.
+     *
+     * @param pArray A byte array containing Base32 character data
+     * @return a byte array containing binary data
+     */
+    public byte[] decode(final byte[] pArray) {
+        reset();
+        if (pArray == null || pArray.length == 0) {
+            return pArray;
+        }
+        decode(pArray, 0, pArray.length);
+        decode(pArray, 0, -1); // Notify decoder of EOF.
+        final byte[] result = new byte[pos];
+        readResults(result);
+        return result;
+    }
+
+    /**
+     * Decodes a Base32 String into a UTF-8 String.
+     *
+     * @param pArray A String containing Base32 character data
+     * @return A UTF-8 decoded String
+     */
+    public String decodeToString(final String pArray) {
+        return decodeToString(pArray.getBytes(DEFAULT_CHARSET));
+    }
+
+    /**
+     * Decodes a byte array of Base32 characters into a UTF-8 String.
+     *
+     * @param pArray a byte array containing Base32 character data
+     * @return A UTF-8 decoded String
+     */
+    public String decodeToString(final byte[] pArray) {
+        return new String(decode(pArray), DEFAULT_CHARSET);
+    }
+
+    /**
+     * Encodes a String into a Base32 byte array.
+     *
+     * @param pArray A String to be encoded.
+     * @return a byte array containing Base32 character data
+     */
+    public byte[] encode(final String pArray) {
+        return encode(pArray.getBytes(DEFAULT_CHARSET));
+    }
+
+    /**
+     * Encodes a byte array into a Base32 byte array.
+     *
+     * @param pArray a byte array containing binary data
+     * @return A byte array containing Base32 character data
+     */
+    public byte[] encode(final byte[] pArray) {
+        reset();
+        if (pArray == null || pArray.length == 0) {
+            return pArray;
+        }
+        encode(pArray, 0, pArray.length);
+        encode(pArray, 0, -1); // Notify encoder of EOF.
+        final byte[] buf = new byte[pos];
+        readResults(buf);
+        return buf;
+    }
+
+    /**
+     * Encodes a String into a Base32 String.
+     *
+     * @param pArray A String to be encoded.
+     * @return A String containing Base32 characters.
+     */
+    public String encodeToString(final String pArray) {
+        return encodeToString(pArray.getBytes(DEFAULT_CHARSET));
+    }
+
+    /**
+     * Encodes a byte array into a Base32 String.
+     *
+     * @param pArray a byte array containing binary data
+     * @return A String containing Base32 characters.
+     */
+    public String encodeToString(final byte[] pArray) {
+        return new String(encode(pArray), DEFAULT_CHARSET);
+    }
+
+    /**
+     * Calculates the amount of space needed to encode the supplied array.
+     *
+     * @param pArray byte[] array which will later be encoded
+     * @return amount of space needed to encode the supplied array.
+     */
+    public long getEncodedLength(final byte[] pArray) {
+        return ((pArray.length + BYTES_PER_UNENCODED_BLOCK - 1) / BYTES_PER_UNENCODED_BLOCK)
+                * (long) BYTES_PER_ENCODED_BLOCK;
     }
 
     /**
@@ -208,35 +310,6 @@ public class Crockford {
     }
 
     /**
-     * Writes a long value as a Crockford Base32 string to the given character buffer.
-     *
-     * @param buffer The character buffer to write to.
-     * @param value  The long value to encode.
-     * @param count  The number of characters to write.
-     * @param offset The starting position in the buffer.
-     */
-    public static void writeCrockford(final char[] buffer, final long value, final int count, final int offset) {
-        for (int i = 0; i < count; i++) {
-            final int index = (int) ((value >>> ((count - i - 1) * BITS_PER_ENCODED_BYTE)) & MASK_5BITS);
-            buffer[offset + i] = (char) ENCODE_TABLE[index];
-        }
-    }
-
-    /**
-     * Appends a long value as a Crockford Base32 string to the given {@link StringBuilder}.
-     *
-     * @param builder The {@link StringBuilder} to append to.
-     * @param value   The long value to encode.
-     * @param count   The number of characters to append.
-     */
-    public static void appendCrockford(final StringBuilder builder, final long value, final int count) {
-        for (int i = count - 1; i >= 0; i--) {
-            final int index = (int) ((value >>> (i * BITS_PER_ENCODED_BYTE)) & MASK_5BITS);
-            builder.append(ENCODE_TABLE[index]);
-        }
-    }
-
-    /**
      * Parses a Crockford Base32 string into a long value.
      *
      * @param input The Crockford Base32 string.
@@ -262,69 +335,17 @@ public class Crockford {
     }
 
     /**
-     * Maps one Crockford Base32 character to its five-bit value.
+     * Writes a long value as a Crockford Base32 string to the given character buffer.
      *
-     * @param octet encoded ASCII character
-     * @return decoded value, or {@code -1} for an invalid character
+     * @param buffer The character buffer to write to.
+     * @param value  The long value to encode.
+     * @param count  The number of characters to write.
+     * @param offset The starting position in the buffer.
      */
-    private static byte decode(final byte octet) {
-        return switch (octet) {
-            case Symbol.C_ZERO, 'O', 'o' -> 0;
-            case Symbol.C_ONE, 'I', 'i', Symbol.C_L, 'l' -> 1;
-            case Symbol.C_TWO -> 2;
-            case Symbol.C_THREE -> 3;
-            case Symbol.C_FOUR -> 4;
-            case Symbol.C_FIVE -> 5;
-            case Symbol.C_SIX -> 6;
-            case Symbol.C_SEVEN -> 7;
-            case Symbol.C_EIGHT -> 8;
-            case Symbol.C_NINE -> 9;
-            case 'A', 'a' -> 10;
-            case 'B', 'b' -> 11;
-            case 'C', 'c' -> 12;
-            case 'D', 'd' -> 13;
-            case 'E', 'e' -> 14;
-            case 'F', 'f' -> 15;
-            case 'G', 'g' -> 16;
-            case 'H', 'h' -> 17;
-            case 'J', 'j' -> 18;
-            case 'K', 'k' -> 19;
-            case 'M', 'm' -> 20;
-            case 'N', 'n' -> 21;
-            case 'P', 'p' -> 22;
-            case 'Q', 'q' -> 23;
-            case 'R', 'r' -> 24;
-            case 'S', 's' -> 25;
-            case 'T', 't' -> 26;
-            case 'U', Symbol.C_U, 'V', 'v' -> 27;
-            case 'W', 'w' -> 28;
-            case Symbol.C_X, 'x' -> 29;
-            case 'Y', 'y' -> 30;
-            case 'Z', 'z' -> 31;
-            default -> -1;
-        };
-    }
-
-    /**
-     * Returns the amount of buffered data available for reading.
-     *
-     * @return The amount of buffered data available for reading.
-     */
-    int available() { // package protected for access from I/O streams
-        return buffer != null ? pos : 0;
-    }
-
-    /**
-     * Increases our buffer by the {@link #DEFAULT_BUFFER_RESIZE_FACTOR}.
-     */
-    private void resizeBuffer() {
-        if (buffer == null) {
-            buffer = new byte[Normal._8192];
-            pos = 0;
-        } else {
-            final byte[] b = new byte[buffer.length * DEFAULT_BUFFER_RESIZE_FACTOR];
-            System.arraycopy(buffer, 0, b, 0, buffer.length);
-            buffer = b;
+    public static void writeCrockford(final char[] buffer, final long value, final int count, final int offset) {
+        for (int i = 0; i < count; i++) {
+            final int index = (int) ((value >>> ((count - i - 1) * BITS_PER_ENCODED_BYTE)) & MASK_5BITS);
+            buffer[offset + i] = (char) ENCODE_TABLE[index];
         }
     }
 
@@ -340,136 +361,31 @@ public class Crockford {
     }
 
     /**
-     * Extracts buffered data into the provided byte[] array. Returns how many bytes were actually extracted.
+     * Checks if a byte value is whitespace or not. Whitespace is taken to mean: space, tab, CR, LF
      *
-     * @param b byte[] array to extract the buffered data into.
-     * @return The number of bytes successfully extracted.
+     * @param byteToCheck the byte to check
+     * @return true if byte is whitespace, false otherwise
      */
-    int readResults(final byte[] b) { // package protected for access from I/O streams
-        if (buffer != null) {
-            final int len = available();
-            System.arraycopy(buffer, 0, b, 0, len);
-            buffer = null; // so hasData() will return false
-            return len;
+    protected static boolean isWhiteSpace(final byte byteToCheck) {
+        switch (byteToCheck) {
+            case Symbol.C_SPACE:
+            case Symbol.C_LF:
+            case Symbol.C_CR:
+            case Symbol.C_TAB:
+                return true;
+
+            default:
+                return false;
         }
-        return eof ? -1 : 0;
     }
 
     /**
-     * Resets this object to its initial state.
-     */
-    private void reset() {
-        buffer = null;
-        pos = 0;
-        modulus = 0;
-        eof = false;
-    }
-
-    /**
-     * Encodes a String into a Base32 String.
+     * Returns the amount of buffered data available for reading.
      *
-     * @param pArray A String to be encoded.
-     * @return A String containing Base32 characters.
+     * @return The amount of buffered data available for reading.
      */
-    public String encodeToString(final String pArray) {
-        return encodeToString(pArray.getBytes(DEFAULT_CHARSET));
-    }
-
-    /**
-     * Encodes a byte array into a Base32 String.
-     *
-     * @param pArray a byte array containing binary data
-     * @return A String containing Base32 characters.
-     */
-    public String encodeToString(final byte[] pArray) {
-        return new String(encode(pArray), DEFAULT_CHARSET);
-    }
-
-    /**
-     * Decodes a Base32 String into a UTF-8 String.
-     *
-     * @param pArray A String containing Base32 character data
-     * @return A UTF-8 decoded String
-     */
-    public String decodeToString(final String pArray) {
-        return decodeToString(pArray.getBytes(DEFAULT_CHARSET));
-    }
-
-    /**
-     * Decodes a byte array of Base32 characters into a UTF-8 String.
-     *
-     * @param pArray a byte array containing Base32 character data
-     * @return A UTF-8 decoded String
-     */
-    public String decodeToString(final byte[] pArray) {
-        return new String(decode(pArray), DEFAULT_CHARSET);
-    }
-
-    /**
-     * Decodes a Base32 String into its binary representation.
-     *
-     * @param pArray A String containing Base32 character data
-     * @return a byte array containing binary data
-     */
-    public byte[] decode(final String pArray) {
-        return decode(pArray.getBytes(DEFAULT_CHARSET));
-    }
-
-    /**
-     * Encodes a String into a Base32 byte array.
-     *
-     * @param pArray A String to be encoded.
-     * @return a byte array containing Base32 character data
-     */
-    public byte[] encode(final String pArray) {
-        return encode(pArray.getBytes(DEFAULT_CHARSET));
-    }
-
-    /**
-     * Decodes a byte array of Base32 characters into its binary representation.
-     *
-     * @param pArray A byte array containing Base32 character data
-     * @return a byte array containing binary data
-     */
-    public byte[] decode(final byte[] pArray) {
-        reset();
-        if (pArray == null || pArray.length == 0) {
-            return pArray;
-        }
-        decode(pArray, 0, pArray.length);
-        decode(pArray, 0, -1); // Notify decoder of EOF.
-        final byte[] result = new byte[pos];
-        readResults(result);
-        return result;
-    }
-
-    /**
-     * Encodes a byte array into a Base32 byte array.
-     *
-     * @param pArray a byte array containing binary data
-     * @return A byte array containing Base32 character data
-     */
-    public byte[] encode(final byte[] pArray) {
-        reset();
-        if (pArray == null || pArray.length == 0) {
-            return pArray;
-        }
-        encode(pArray, 0, pArray.length);
-        encode(pArray, 0, -1); // Notify encoder of EOF.
-        final byte[] buf = new byte[pos];
-        readResults(buf);
-        return buf;
-    }
-
-    /**
-     * Calculates the amount of space needed to encode the supplied array.
-     *
-     * @param pArray byte[] array which will later be encoded
-     * @return amount of space needed to encode the supplied array.
-     */
-    public long getEncodedLength(final byte[] pArray) {
-        return ((pArray.length + BYTES_PER_UNENCODED_BLOCK - 1) / BYTES_PER_UNENCODED_BLOCK)
-                * (long) BYTES_PER_ENCODED_BLOCK;
+    int available() { // package protected for access from I/O streams
+        return buffer != null ? pos : 0;
     }
 
     /**
@@ -627,6 +543,90 @@ public class Crockford {
                     buffer[pos++] = ENCODE_TABLE[(int) bitWorkArea & MASK_5BITS];
                 }
             }
+        }
+    }
+
+    /**
+     * Extracts buffered data into the provided byte[] array. Returns how many bytes were actually extracted.
+     *
+     * @param b byte[] array to extract the buffered data into.
+     * @return The number of bytes successfully extracted.
+     */
+    int readResults(final byte[] b) { // package protected for access from I/O streams
+        if (buffer != null) {
+            final int len = available();
+            System.arraycopy(buffer, 0, b, 0, len);
+            buffer = null; // so hasData() will return false
+            return len;
+        }
+        return eof ? -1 : 0;
+    }
+
+    /**
+     * Maps one Crockford Base32 character to its five-bit value.
+     *
+     * @param octet encoded ASCII character
+     * @return decoded value, or {@code -1} for an invalid character
+     */
+    private static byte decode(final byte octet) {
+        return switch (octet) {
+            case Symbol.C_ZERO, 'O', 'o' -> 0;
+            case Symbol.C_ONE, 'I', 'i', Symbol.C_L, 'l' -> 1;
+            case Symbol.C_TWO -> 2;
+            case Symbol.C_THREE -> 3;
+            case Symbol.C_FOUR -> 4;
+            case Symbol.C_FIVE -> 5;
+            case Symbol.C_SIX -> 6;
+            case Symbol.C_SEVEN -> 7;
+            case Symbol.C_EIGHT -> 8;
+            case Symbol.C_NINE -> 9;
+            case 'A', 'a' -> 10;
+            case 'B', 'b' -> 11;
+            case 'C', 'c' -> 12;
+            case 'D', 'd' -> 13;
+            case 'E', 'e' -> 14;
+            case 'F', 'f' -> 15;
+            case 'G', 'g' -> 16;
+            case 'H', 'h' -> 17;
+            case 'J', 'j' -> 18;
+            case 'K', 'k' -> 19;
+            case 'M', 'm' -> 20;
+            case 'N', 'n' -> 21;
+            case 'P', 'p' -> 22;
+            case 'Q', 'q' -> 23;
+            case 'R', 'r' -> 24;
+            case 'S', 's' -> 25;
+            case 'T', 't' -> 26;
+            case 'U', Symbol.C_U, 'V', 'v' -> 27;
+            case 'W', 'w' -> 28;
+            case Symbol.C_X, 'x' -> 29;
+            case 'Y', 'y' -> 30;
+            case 'Z', 'z' -> 31;
+            default -> -1;
+        };
+    }
+
+    /**
+     * Resets this object to its initial state.
+     */
+    private void reset() {
+        buffer = null;
+        pos = 0;
+        modulus = 0;
+        eof = false;
+    }
+
+    /**
+     * Increases our buffer by the {@link #DEFAULT_BUFFER_RESIZE_FACTOR}.
+     */
+    private void resizeBuffer() {
+        if (buffer == null) {
+            buffer = new byte[Normal._8192];
+            pos = 0;
+        } else {
+            final byte[] b = new byte[buffer.length * DEFAULT_BUFFER_RESIZE_FACTOR];
+            System.arraycopy(buffer, 0, b, 0, buffer.length);
+            buffer = b;
         }
     }
 

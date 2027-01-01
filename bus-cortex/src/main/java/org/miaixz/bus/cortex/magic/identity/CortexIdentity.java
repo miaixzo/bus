@@ -36,6 +36,29 @@ public class CortexIdentity {
     }
 
     /**
+     * Returns the canonical application identifier.
+     *
+     * @param app_id raw application identifier
+     * @return canonical application identifier or {@code null} when blank
+     */
+    public static String applicationId(String app_id) {
+        return app_id == null || app_id.isBlank() ? null : app_id;
+    }
+
+    /**
+     * Rejects a payload outside the explicitly selected tenant.
+     *
+     * @param expected tenant required by the caller
+     * @param actual   tenant carried by the returned or supplied entity
+     * @throws IllegalArgumentException if tenant identifiers are missing or do not match
+     */
+    public static void requireTenant(String expected, String actual) {
+        if (!tenantId(expected).equals(tenantId(actual))) {
+            throw new IllegalArgumentException("Tenant identity mismatch");
+        }
+    }
+
+    /**
      * Requires an explicit tenant identifier. There is no default tenant.
      *
      * @param tenantId raw tenantId value
@@ -58,29 +81,6 @@ public class CortexIdentity {
     public static String tenantKey(String tenantId) {
         String value = tenantId(tenantId);
         return value.length() + Symbol.COLON + value;
-    }
-
-    /**
-     * Rejects a payload outside the explicitly selected tenant.
-     *
-     * @param expected tenant required by the caller
-     * @param actual   tenant carried by the returned or supplied entity
-     * @throws IllegalArgumentException if tenant identifiers are missing or do not match
-     */
-    public static void requireTenant(String expected, String actual) {
-        if (!tenantId(expected).equals(tenantId(actual))) {
-            throw new IllegalArgumentException("Tenant identity mismatch");
-        }
-    }
-
-    /**
-     * Returns the canonical application identifier.
-     *
-     * @param app_id raw application identifier
-     * @return canonical application identifier or {@code null} when blank
-     */
-    public static String applicationId(String app_id) {
-        return app_id == null || app_id.isBlank() ? null : app_id;
     }
 
 }

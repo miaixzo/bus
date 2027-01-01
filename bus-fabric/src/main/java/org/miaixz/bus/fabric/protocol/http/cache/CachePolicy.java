@@ -31,6 +31,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.xyz.MathKit;
 import org.miaixz.bus.fabric.*;
 import org.miaixz.bus.fabric.protocol.http.HttpRequest;
 import org.miaixz.bus.fabric.protocol.http.HttpResponse;
@@ -55,12 +56,120 @@ public class CachePolicy implements Policy {
     }
 
     /**
+     * Adds this policy to an immutable option snapshot.
+     *
+     * @param options option source
+     * @return updated option snapshot
+     */
+    @Override
+    public Options from(final Options options) {
+        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
+    }
+
+    /**
+     * Returns whether a response may be cached.
+     *
+     * @param request  request associated with the candidate response
+     * @param response response whose method, status, Vary, and directives are evaluated
+     * @return true when cacheable
+     */
+    public boolean cacheable(final HttpRequest request, final HttpResponse response) {
+        require(request, "HTTP request");
+        require(response, "HTTP response");
+        final HttpCacheControl requestControl = request.cacheControl();
+        final HttpCacheControl responseControl = response.cacheControl();
+        if (request.method() != Http.Method.GET && request.method() != Http.Method.HEAD) {
+            return false;
+        }
+        if (!Builder.CACHE_POLICY_CACHEABLE.contains(response.code())
+                && !explicitlyCacheable(response, responseControl)) {
+            return false;
+        }
+        if (HttpCacheKey.varyStar(response.headers().get(Http.Header.VARY))) {
+            return false;
+        }
+        return !requestControl.noStore() && !responseControl.noStore();
+    }
+
+    /**
+     * Creates a conditional request.
+     *
+     * @param request request to conditionally revalidate
+     * @param cached  cached response
+     * @return request carrying the strongest available validator, or the original request
+     */
+    public HttpRequest conditional(final HttpRequest request, final HttpResponse cached) {
+        require(request, "HTTP request");
+        require(cached, "Cached response");
+        final String etag = cached.headers().get(Http.Header.ETAG);
+        if (etag != null) {
+            return copy(request, request.headers().with(Http.Header.IF_NONE_MATCH, etag));
+        }
+        final String modified = cached.headers().get(Http.Header.LAST_MODIFIED);
+        if (modified != null) {
+            return copy(request, request.headers().with(Http.Header.IF_MODIFIED_SINCE, modified));
+        }
+        return request;
+    }
+
+    /**
      * Returns the default policy.
      *
      * @return shared stateless cache policy instance
      */
     public static CachePolicy defaults() {
         return Instances.get(CachePolicy.class.getName() + ".defaults", CachePolicy::new);
+    }
+
+    /**
+     * Returns whether a response is fresh.
+     *
+     * @param response cached response evaluated against its originating request
+     * @param clock    runtime clock supplying the current instant
+     * @return true when fresh
+     */
+    public boolean fresh(final HttpResponse response, final Clock clock) {
+        require(response, "HTTP response");
+        return fresh(response.request(), response, clock);
+    }
+
+    /**
+     * Returns whether a cached response is fresh enough for a request.
+     *
+     * @param request  current request whose cache directives constrain reuse
+     * @param response cached response whose age and freshness lifetime are evaluated
+     * @param clock    runtime clock supplying the current instant
+     * @return true when fresh
+     */
+    public boolean fresh(final HttpRequest request, final HttpResponse response, final Clock clock) {
+        require(request, "HTTP request");
+        require(response, "HTTP response");
+        require(clock, "Runtime clock");
+        try {
+            final HttpCacheControl requestControl = request.cacheControl();
+            final HttpCacheControl responseControl = response.cacheControl();
+            if (requestControl.noCache() || responseControl.noCache() || responseControl.noStore()) {
+                return false;
+            }
+            final Instant now = clock.now();
+            final Instant date = headerInstant(response.headers(), Http.Header.DATE);
+            final Instant expires = headerInstant(response.headers(), Http.Header.EXPIRES);
+            final Instant lastModified = headerInstant(response.headers(), Http.Header.LAST_MODIFIED);
+            final long age = currentAgeSeconds(response.headers(), date, now);
+            long lifetime = freshnessLifetime(responseControl, date, expires, lastModified);
+            if (responseControl.immutable()) {
+                return true;
+            }
+            if (requestControl.maxAgeSeconds() >= 0) {
+                lifetime = Math.min(lifetime, requestControl.maxAgeSeconds());
+            }
+            final long minFresh = Math.max(0L, requestControl.minFreshSeconds());
+            final long maxStale = responseControl.mustRevalidate() || requestControl.maxStaleSeconds() < 0 ? 0L
+                    : requestControl.maxStaleSeconds();
+            return MathKit.saturatedAdd(age, minFresh) < MathKit.saturatedAdd(lifetime, maxStale);
+        } catch (final ProtocolException | ArithmeticException e) {
+            return false;
+        }
     }
 
     /**
@@ -73,6 +182,62 @@ public class CachePolicy implements Policy {
         final Options current = Assert.notNull(options, () -> new ValidateException("Options must not be null"));
         final CachePolicy configured = current.get(OPTION);
         return configured == null ? defaults() : configured;
+    }
+
+    /**
+     * Returns age seconds.
+     *
+     * @param headers response headers containing the optional Age field
+     * @return age seconds
+     */
+    private static long ageSeconds(final Headers headers) {
+        final var values = headers.values(Http.Header.AGE);
+        if (values.isEmpty()) {
+            return 0L;
+        }
+        if (values.size() != 1) {
+            throw new ProtocolException("HTTP Age must be unique");
+        }
+        final String value = values.getFirst();
+        if (value.isEmpty()) {
+            throw new ProtocolException("Invalid HTTP Age");
+        }
+        for (int index = 0; index < value.length(); index++) {
+            final char current = value.charAt(index);
+            if (current < Symbol.C_ZERO || current > Symbol.C_NINE) {
+                throw new ProtocolException("Invalid HTTP Age");
+            }
+        }
+        try {
+            final long seconds = Long.parseLong(value);
+            return seconds;
+        } catch (final NumberFormatException e) {
+            throw new ProtocolException("Invalid HTTP Age", e);
+        }
+    }
+
+    /**
+     * Copies a request with headers.
+     *
+     * @param request source request whose non-header fields are retained
+     * @param headers replacement immutable header snapshot
+     * @return rebuilt request with the replacement headers
+     */
+    private static HttpRequest copy(final HttpRequest request, final Headers headers) {
+        return request.toBuilder().headers(headers).build();
+    }
+
+    /**
+     * Returns current response age.
+     *
+     * @param headers response headers containing the optional Age field
+     * @param date    Date header instant or null
+     * @param now     current evaluation instant
+     * @return age seconds
+     */
+    private static long currentAgeSeconds(final Headers headers, final Instant date, final Instant now) {
+        final long apparentAge = date == null ? 0L : Math.max(0L, Duration.between(date, now).getSeconds());
+        return Math.max(apparentAge, ageSeconds(headers));
     }
 
     /**
@@ -122,17 +287,6 @@ public class CachePolicy implements Policy {
     }
 
     /**
-     * Copies a request with headers.
-     *
-     * @param request source request whose non-header fields are retained
-     * @param headers replacement immutable header snapshot
-     * @return rebuilt request with the replacement headers
-     */
-    private static HttpRequest copy(final HttpRequest request, final Headers headers) {
-        return request.toBuilder().headers(headers).build();
-    }
-
-    /**
      * Returns header instant.
      *
      * @param headers response headers containing the date field
@@ -155,62 +309,6 @@ public class CachePolicy implements Policy {
     }
 
     /**
-     * Returns age seconds.
-     *
-     * @param headers response headers containing the optional Age field
-     * @return age seconds
-     */
-    private static long ageSeconds(final Headers headers) {
-        final var values = headers.values(Http.Header.AGE);
-        if (values.isEmpty()) {
-            return 0L;
-        }
-        if (values.size() != 1) {
-            throw new ProtocolException("HTTP Age must be unique");
-        }
-        final String value = values.getFirst();
-        if (value.isEmpty()) {
-            throw new ProtocolException("Invalid HTTP Age");
-        }
-        for (int index = 0; index < value.length(); index++) {
-            final char current = value.charAt(index);
-            if (current < Symbol.C_ZERO || current > Symbol.C_NINE) {
-                throw new ProtocolException("Invalid HTTP Age");
-            }
-        }
-        try {
-            final long seconds = Long.parseLong(value);
-            return seconds;
-        } catch (final NumberFormatException e) {
-            throw new ProtocolException("Invalid HTTP Age", e);
-        }
-    }
-
-    /**
-     * Returns current response age.
-     *
-     * @param headers response headers containing the optional Age field
-     * @param date    Date header instant or null
-     * @param now     current evaluation instant
-     * @return age seconds
-     */
-    private static long currentAgeSeconds(final Headers headers, final Instant date, final Instant now) {
-        final long apparentAge = date == null ? 0L : Math.max(0L, Duration.between(date, now).getSeconds());
-        return Math.max(apparentAge, ageSeconds(headers));
-    }
-
-    /**
-     * Adds non-negative cache durations without wrapping.
-     *
-     * @param left  left duration
-     * @param right right duration
-     * @return saturated sum
-     */
-    private static long saturatedAdd(final long left, final long right) {
-        return left > Long.MAX_VALUE - right ? Long.MAX_VALUE : left + right;
-    }
-
-    /**
      * Validates required value.
      *
      * @param value reference to validate
@@ -220,114 +318,6 @@ public class CachePolicy implements Policy {
      */
     private static <T> T require(final T value, final String name) {
         return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Adds this policy to an immutable option snapshot.
-     *
-     * @param options option source
-     * @return updated option snapshot
-     */
-    @Override
-    public Options from(final Options options) {
-        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
-    }
-
-    /**
-     * Returns whether a response may be cached.
-     *
-     * @param request  request associated with the candidate response
-     * @param response response whose method, status, Vary, and directives are evaluated
-     * @return true when cacheable
-     */
-    public boolean cacheable(final HttpRequest request, final HttpResponse response) {
-        require(request, "HTTP request");
-        require(response, "HTTP response");
-        final HttpCacheControl requestControl = request.cacheControl();
-        final HttpCacheControl responseControl = response.cacheControl();
-        if (request.method() != Http.Method.GET && request.method() != Http.Method.HEAD) {
-            return false;
-        }
-        if (!Builder.CACHE_POLICY_CACHEABLE.contains(response.code())
-                && !explicitlyCacheable(response, responseControl)) {
-            return false;
-        }
-        if (HttpCacheKey.varyStar(response.headers().get(Http.Header.VARY))) {
-            return false;
-        }
-        return !requestControl.noStore() && !responseControl.noStore();
-    }
-
-    /**
-     * Returns whether a response is fresh.
-     *
-     * @param response cached response evaluated against its originating request
-     * @param clock    runtime clock supplying the current instant
-     * @return true when fresh
-     */
-    public boolean fresh(final HttpResponse response, final Clock clock) {
-        require(response, "HTTP response");
-        return fresh(response.request(), response, clock);
-    }
-
-    /**
-     * Returns whether a cached response is fresh enough for a request.
-     *
-     * @param request  current request whose cache directives constrain reuse
-     * @param response cached response whose age and freshness lifetime are evaluated
-     * @param clock    runtime clock supplying the current instant
-     * @return true when fresh
-     */
-    public boolean fresh(final HttpRequest request, final HttpResponse response, final Clock clock) {
-        require(request, "HTTP request");
-        require(response, "HTTP response");
-        require(clock, "Runtime clock");
-        try {
-            final HttpCacheControl requestControl = request.cacheControl();
-            final HttpCacheControl responseControl = response.cacheControl();
-            if (requestControl.noCache() || responseControl.noCache() || responseControl.noStore()) {
-                return false;
-            }
-            final Instant now = clock.now();
-            final Instant date = headerInstant(response.headers(), Http.Header.DATE);
-            final Instant expires = headerInstant(response.headers(), Http.Header.EXPIRES);
-            final Instant lastModified = headerInstant(response.headers(), Http.Header.LAST_MODIFIED);
-            final long age = currentAgeSeconds(response.headers(), date, now);
-            long lifetime = freshnessLifetime(responseControl, date, expires, lastModified);
-            if (responseControl.immutable()) {
-                return true;
-            }
-            if (requestControl.maxAgeSeconds() >= 0) {
-                lifetime = Math.min(lifetime, requestControl.maxAgeSeconds());
-            }
-            final long minFresh = Math.max(0L, requestControl.minFreshSeconds());
-            final long maxStale = responseControl.mustRevalidate() || requestControl.maxStaleSeconds() < 0 ? 0L
-                    : requestControl.maxStaleSeconds();
-            return saturatedAdd(age, minFresh) < saturatedAdd(lifetime, maxStale);
-        } catch (final ProtocolException | ArithmeticException e) {
-            return false;
-        }
-    }
-
-    /**
-     * Creates a conditional request.
-     *
-     * @param request request to conditionally revalidate
-     * @param cached  cached response
-     * @return request carrying the strongest available validator, or the original request
-     */
-    public HttpRequest conditional(final HttpRequest request, final HttpResponse cached) {
-        require(request, "HTTP request");
-        require(cached, "Cached response");
-        final String etag = cached.headers().get(Http.Header.ETAG);
-        if (etag != null) {
-            return copy(request, request.headers().with(Http.Header.IF_NONE_MATCH, etag));
-        }
-        final String modified = cached.headers().get(Http.Header.LAST_MODIFIED);
-        if (modified != null) {
-            return copy(request, request.headers().with(Http.Header.IF_MODIFIED_SINCE, modified));
-        }
-        return request;
     }
 
 }

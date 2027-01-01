@@ -22,7 +22,7 @@ package org.miaixz.bus.image.metric.pdu;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Represents the AAssociateRQ type.
+ * An A-ASSOCIATE-RQ message containing proposed presentation contexts and user-identity negotiation.
  *
  * @author Kimi Liu
  */
@@ -36,13 +36,19 @@ public class AAssociateRQ extends AAssociateRQAC {
     }
 
     /**
-     * Sets the identity ac.
+     * Adds the presentation context for.
      *
-     * @param identityAC the identity ac.
+     * @param as the as.
+     * @param ts the ts.
+     * @return true if the condition is met; otherwise false.
      */
-    @Override
-    public void setIdentityAC(IdentityAC identityAC) {
-        throw new UnsupportedOperationException();
+    public boolean addPresentationContextFor(String as, String ts) {
+        if (containsPresentationContextFor(as, ts))
+            return false;
+
+        int pcid = getNumberOfPresentationContexts() * 2 + 1;
+        addPresentationContext(new PresentationContext(pcid, as, ts));
+        return true;
     }
 
     /**
@@ -73,19 +79,13 @@ public class AAssociateRQ extends AAssociateRQAC {
     }
 
     /**
-     * Adds the presentation context for.
+     * Sets the identity ac.
      *
-     * @param as the as.
-     * @param ts the ts.
-     * @return true if the condition is met; otherwise false.
+     * @param identityAC the identity ac.
      */
-    public boolean addPresentationContextFor(String as, String ts) {
-        if (containsPresentationContextFor(as, ts))
-            return false;
-
-        int pcid = getNumberOfPresentationContexts() * 2 + 1;
-        addPresentationContext(new PresentationContext(pcid, as, ts));
-        return true;
+    @Override
+    public void setIdentityAC(IdentityAC identityAC) {
+        throw new UnsupportedOperationException();
     }
 
     /**

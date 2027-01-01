@@ -30,11 +30,16 @@ import org.miaixz.bus.core.lang.annotation.Immutable;
 public interface GraphicsCard {
 
     /**
-     * Retrieves the full name of the card.
+     * Opens a new {@link GpuStats} session for sampling dynamic GPU metrics. The caller is responsible for closing the
+     * session when done, preferably via try-with-resources.
      *
-     * @return The name of the card.
+     * <p>
+     * Never returns null and never throws. Platforms that do not support a native session return a no-op instance whose
+     * metric methods return sentinel values. Metric reads on a closed session throw {@link IllegalStateException}.
+     *
+     * @return a new, open {@link GpuStats} session
      */
-    String getName();
+    GpuStats createStatsSession();
 
     /**
      * Retrieves the card's Device ID
@@ -42,6 +47,13 @@ public interface GraphicsCard {
      * @return The Device ID of the card
      */
     String getDeviceId();
+
+    /**
+     * Retrieves the full name of the card.
+     *
+     * @return The name of the card.
+     */
+    String getName();
 
     /**
      * Retrieves the card's manufacturer/vendor
@@ -64,17 +76,5 @@ public interface GraphicsCard {
      * @return Total number of bytes.
      */
     long getVRam();
-
-    /**
-     * Opens a new {@link GpuStats} session for sampling dynamic GPU metrics. The caller is responsible for closing the
-     * session when done, preferably via try-with-resources.
-     *
-     * <p>
-     * Never returns null and never throws. Platforms that do not support a native session return a no-op instance whose
-     * metric methods return sentinel values.
-     *
-     * @return a new, open {@link GpuStats} session
-     */
-    GpuStats createStatsSession();
 
 }

@@ -43,20 +43,44 @@ enum BinaryValueType implements ValueType {
      */
     BYTE(1, 1) {
 
+        /**
+         * Returns the byte array with the byte order of each value reversed.
+         *
+         * @param b        the byte array whose byte order is reversed
+         * @param preserve whether the byte order is preserved
+         * @return the byte array with reversed byte order
+         */
         @Override
         public byte[] toggleEndian(byte[] b, boolean preserve) {
             return b;
         }
 
-        @Override
-        protected int toInt(byte[] b, int off, boolean bigEndian) {
-            return b[off];
-        }
-
+        /**
+         * Encodes the given integer into the destination byte array.
+         *
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(int i, byte[] b, int off, boolean bigEndian) {
             b[off] = (byte) i;
             return b;
+        }
+
+        /**
+         * Decodes the value as a signed integer.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded integer
+         */
+        @Override
+        protected int toInt(byte[] b, int off, boolean bigEndian) {
+            return b[off];
         }
 
     },
@@ -65,34 +89,80 @@ enum BinaryValueType implements ValueType {
      */
     SHORT(2, 2) {
 
+        /**
+         * Returns whether this value type is represented as an integer.
+         *
+         * @return {@code true} if the value type is integral
+         */
         @Override
         public boolean isIntValue() {
             return true;
         }
 
+        /**
+         * Returns the byte array with the byte order of each value reversed.
+         *
+         * @param b        the byte array whose byte order is reversed
+         * @param preserve whether the byte order is preserved
+         * @return the byte array with reversed byte order
+         */
         @Override
         public byte[] toggleEndian(byte[] b, boolean preserve) {
             return ByteKit.swapShorts(preserve ? b.clone() : b, 0, b.length);
         }
 
-        @Override
-        protected int toInt(byte[] b, int off, boolean bigEndian) {
-            return ByteKit.bytesToShort(b, off, bigEndian);
-        }
-
-        @Override
-        protected long toLong(byte[] b, int off, boolean bigEndian) {
-            return toInt(b, off, bigEndian);
-        }
-
+        /**
+         * Encodes the given integer into the destination byte array.
+         *
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(int i, byte[] b, int off, boolean bigEndian) {
             return ByteKit.shortToBytes(i, b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given long into the destination byte array.
+         *
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(long l, byte[] b, int off, boolean bigEndian) {
             return toBytes((int) l, b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a signed integer.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded integer
+         */
+        @Override
+        protected int toInt(byte[] b, int off, boolean bigEndian) {
+            return ByteKit.bytesToShort(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a signed long.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded long
+         */
+        @Override
+        protected long toLong(byte[] b, int off, boolean bigEndian) {
+            return toInt(b, off, bigEndian);
         }
 
     },
@@ -101,34 +171,80 @@ enum BinaryValueType implements ValueType {
      */
     USHORT(2, 2) {
 
+        /**
+         * Returns whether this value type is represented as an integer.
+         *
+         * @return {@code true} if the value type is integral
+         */
         @Override
         public boolean isIntValue() {
             return true;
         }
 
+        /**
+         * Returns the byte array with the byte order of each value reversed.
+         *
+         * @param b        the byte array whose byte order is reversed
+         * @param preserve whether the byte order is preserved
+         * @return the byte array with reversed byte order
+         */
         @Override
         public byte[] toggleEndian(byte[] b, boolean preserve) {
             return ByteKit.swapShorts(preserve ? b.clone() : b, 0, b.length);
         }
 
-        @Override
-        protected int toInt(byte[] b, int off, boolean bigEndian) {
-            return ByteKit.bytesToUShort(b, off, bigEndian);
-        }
-
-        @Override
-        protected long toLong(byte[] b, int off, boolean bigEndian) {
-            return toInt(b, off, bigEndian);
-        }
-
+        /**
+         * Encodes the given integer into the destination byte array.
+         *
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(int i, byte[] b, int off, boolean bigEndian) {
             return ByteKit.shortToBytes(i, b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given long into the destination byte array.
+         *
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(long l, byte[] b, int off, boolean bigEndian) {
             return toBytes((int) l, b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a signed integer.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded integer
+         */
+        @Override
+        protected int toInt(byte[] b, int off, boolean bigEndian) {
+            return ByteKit.bytesToUShort(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a signed long.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded long
+         */
+        @Override
+        protected long toLong(byte[] b, int off, boolean bigEndian) {
+            return toInt(b, off, bigEndian);
         }
 
     },
@@ -137,34 +253,80 @@ enum BinaryValueType implements ValueType {
      */
     INT(4, 4) {
 
+        /**
+         * Returns whether this value type is represented as an integer.
+         *
+         * @return {@code true} if the value type is integral
+         */
         @Override
         public boolean isIntValue() {
             return true;
         }
 
+        /**
+         * Returns the byte array with the byte order of each value reversed.
+         *
+         * @param b        the byte array whose byte order is reversed
+         * @param preserve whether the byte order is preserved
+         * @return the byte array with reversed byte order
+         */
         @Override
         public byte[] toggleEndian(byte[] b, boolean preserve) {
             return ByteKit.swapInts(preserve ? b.clone() : b, 0, b.length);
         }
 
-        @Override
-        protected int toInt(byte[] b, int off, boolean bigEndian) {
-            return ByteKit.bytesToInt(b, off, bigEndian);
-        }
-
-        @Override
-        protected long toLong(byte[] b, int off, boolean bigEndian) {
-            return toInt(b, off, bigEndian);
-        }
-
+        /**
+         * Encodes the given integer into the destination byte array.
+         *
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(int i, byte[] b, int off, boolean bigEndian) {
             return ByteKit.intToBytes(i, b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given long into the destination byte array.
+         *
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(long l, byte[] b, int off, boolean bigEndian) {
             return toBytes((int) l, b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a signed integer.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded integer
+         */
+        @Override
+        protected int toInt(byte[] b, int off, boolean bigEndian) {
+            return ByteKit.bytesToInt(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a signed long.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded long
+         */
+        @Override
+        protected long toLong(byte[] b, int off, boolean bigEndian) {
+            return toInt(b, off, bigEndian);
         }
 
     },
@@ -173,36 +335,90 @@ enum BinaryValueType implements ValueType {
      */
     UINT(4, 4) {
 
+        /**
+         * Returns whether this value type is represented as an integer.
+         *
+         * @return {@code true} if the value type is integral
+         */
         @Override
         public boolean isIntValue() {
             return true;
         }
 
+        /**
+         * Returns the byte array with the byte order of each value reversed.
+         *
+         * @param b        the byte array whose byte order is reversed
+         * @param preserve whether the byte order is preserved
+         * @return the byte array with reversed byte order
+         */
         @Override
         public byte[] toggleEndian(byte[] b, boolean preserve) {
             return ByteKit.swapInts(preserve ? b.clone() : b, 0, b.length);
         }
 
-        @Override
-        protected int toInt(byte[] b, int off, boolean bigEndian) {
-            return ByteKit.bytesToInt(b, off, bigEndian);
-        }
-
-        @Override
-        protected long toLong(byte[] b, int off, boolean bigEndian) {
-            return toInt(b, off, bigEndian);
-        }
-
+        /**
+         * Encodes the given integer into the destination byte array.
+         *
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(int i, byte[] b, int off, boolean bigEndian) {
             return ByteKit.intToBytes(i, b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given long into the destination byte array.
+         *
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(long l, byte[] b, int off, boolean bigEndian) {
             return toBytes((int) l, b, off, bigEndian);
         }
 
+        /**
+         * Decodes the value as a signed integer.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded integer
+         */
+        @Override
+        protected int toInt(byte[] b, int off, boolean bigEndian) {
+            return ByteKit.bytesToInt(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a signed long.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded long
+         */
+        @Override
+        protected long toLong(byte[] b, int off, boolean bigEndian) {
+            return toInt(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the byte array into a string.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded string
+         */
         @Override
         protected String toString(byte[] b, int off, boolean bigEndian) {
             return Integer.toUnsignedString(toInt(b, off, bigEndian));
@@ -214,29 +430,70 @@ enum BinaryValueType implements ValueType {
      */
     TAG(4, 2) {
 
+        /**
+         * Returns the byte array with the byte order of each value reversed.
+         *
+         * @param b        the byte array whose byte order is reversed
+         * @param preserve whether the byte order is preserved
+         * @return the byte array with reversed byte order
+         */
         @Override
         public byte[] toggleEndian(byte[] b, boolean preserve) {
             return ByteKit.swapShorts(preserve ? b.clone() : b, 0, b.length);
         }
 
-        @Override
-        protected String toString(byte[] b, int off, boolean bigEndian) {
-            return Tag.toHexString(toInt(b, off, bigEndian));
-        }
-
-        @Override
-        protected int toInt(byte[] b, int off, boolean bigEndian) {
-            return ByteKit.bytesToTag(b, off, bigEndian);
-        }
-
+        /**
+         * Encodes the given string into the destination byte array.
+         *
+         * @param s         the string value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(String s, byte[] b, int off, boolean bigEndian) {
             return toBytes(Integer.parseInt(s, 16), b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given integer into the destination byte array.
+         *
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(int i, byte[] b, int off, boolean bigEndian) {
             return ByteKit.tagToBytes(i, b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a signed integer.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded integer
+         */
+        @Override
+        protected int toInt(byte[] b, int off, boolean bigEndian) {
+            return ByteKit.bytesToTag(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the byte array into a string.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded string
+         */
+        @Override
+        protected String toString(byte[] b, int off, boolean bigEndian) {
+            return Tag.toHexString(toInt(b, off, bigEndian));
         }
 
     },
@@ -245,34 +502,80 @@ enum BinaryValueType implements ValueType {
      */
     LONG(8, 8) {
 
+        /**
+         * Returns whether this value type is represented as an integer.
+         *
+         * @return {@code true} if the value type is integral
+         */
         @Override
         public boolean isIntValue() {
             return true;
         }
 
+        /**
+         * Returns the byte array with the byte order of each value reversed.
+         *
+         * @param b        the byte array whose byte order is reversed
+         * @param preserve whether the byte order is preserved
+         * @return the byte array with reversed byte order
+         */
         @Override
         public byte[] toggleEndian(byte[] b, boolean preserve) {
             return ByteKit.swapLongs(preserve ? b.clone() : b, 0, b.length);
         }
 
-        @Override
-        protected int toInt(byte[] b, int off, boolean bigEndian) {
-            return (int) toLong(b, off, bigEndian);
-        }
-
-        @Override
-        protected long toLong(byte[] b, int off, boolean bigEndian) {
-            return ByteKit.bytesToLong(b, off, bigEndian);
-        }
-
+        /**
+         * Encodes the given integer into the destination byte array.
+         *
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(int i, byte[] b, int off, boolean bigEndian) {
             return toBytes((long) i, b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given long into the destination byte array.
+         *
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(long l, byte[] b, int off, boolean bigEndian) {
             return ByteKit.longToBytes(l, b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a signed integer.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded integer
+         */
+        @Override
+        protected int toInt(byte[] b, int off, boolean bigEndian) {
+            return (int) toLong(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a signed long.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded long
+         */
+        @Override
+        protected long toLong(byte[] b, int off, boolean bigEndian) {
+            return ByteKit.bytesToLong(b, off, bigEndian);
         }
 
     },
@@ -281,41 +584,104 @@ enum BinaryValueType implements ValueType {
      */
     ULONG(8, 8) {
 
+        /**
+         * Returns whether this value type is represented as an integer.
+         *
+         * @return {@code true} if the value type is integral
+         */
         @Override
         public boolean isIntValue() {
             return true;
         }
 
+        /**
+         * Returns the byte array with the byte order of each value reversed.
+         *
+         * @param b        the byte array whose byte order is reversed
+         * @param preserve whether the byte order is preserved
+         * @return the byte array with reversed byte order
+         */
         @Override
         public byte[] toggleEndian(byte[] b, boolean preserve) {
             return ByteKit.swapLongs(preserve ? b.clone() : b, 0, b.length);
         }
 
-        @Override
-        protected int toInt(byte[] b, int off, boolean bigEndian) {
-            return (int) toLong(b, off, bigEndian);
-        }
-
-        @Override
-        protected long toLong(byte[] b, int off, boolean bigEndian) {
-            return ByteKit.bytesToLong(b, off, bigEndian);
-        }
-
+        /**
+         * Encodes the given string into the destination byte array.
+         *
+         * @param s         the string value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(String s, byte[] b, int off, boolean bigEndian) {
             return toBytes(Builder.parseUV(s), b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given integer into the destination byte array.
+         *
+         * @param i         the integer value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(int i, byte[] b, int off, boolean bigEndian) {
             return toBytes((long) i, b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given long into the destination byte array.
+         *
+         * @param l         the long value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(long l, byte[] b, int off, boolean bigEndian) {
             return ByteKit.longToBytes(l, b, off, bigEndian);
         }
 
+        /**
+         * Decodes the value as a signed integer.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded integer
+         */
+        @Override
+        protected int toInt(byte[] b, int off, boolean bigEndian) {
+            return (int) toLong(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a signed long.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded long
+         */
+        @Override
+        protected long toLong(byte[] b, int off, boolean bigEndian) {
+            return ByteKit.bytesToLong(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the byte array into a string.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded string
+         */
         @Override
         protected String toString(byte[] b, int off, boolean bigEndian) {
             return Long.toUnsignedString(toLong(b, off, bigEndian));
@@ -327,39 +693,97 @@ enum BinaryValueType implements ValueType {
      */
     FLOAT(4, 4) {
 
+        /**
+         * Returns the byte array with the byte order of each value reversed.
+         *
+         * @param b        the byte array whose byte order is reversed
+         * @param preserve whether the byte order is preserved
+         * @return the byte array with reversed byte order
+         */
         @Override
         public byte[] toggleEndian(byte[] b, boolean preserve) {
             return ByteKit.swapInts(preserve ? b.clone() : b, 0, b.length);
         }
 
-        @Override
-        protected String toString(byte[] b, int off, boolean bigEndian) {
-            return Builder.formatDS(ByteKit.bytesToFloat(b, off, bigEndian));
-        }
-
-        @Override
-        protected float toFloat(byte[] b, int off, boolean bigEndian) {
-            return ByteKit.bytesToFloat(b, off, bigEndian);
-        }
-
-        @Override
-        protected double toDouble(byte[] b, int off, boolean bigEndian) {
-            return ByteKit.bytesToFloat(b, off, bigEndian);
-        }
-
+        /**
+         * Encodes the given string into the destination byte array.
+         *
+         * @param s         the string value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(String s, byte[] b, int off, boolean bigEndian) {
             return toBytes(Float.parseFloat(s), b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given float into the destination byte array.
+         *
+         * @param f         the float value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(float f, byte[] b, int off, boolean bigEndian) {
             return ByteKit.floatToBytes(f, b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given double into the destination byte array.
+         *
+         * @param d         the double value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(double d, byte[] b, int off, boolean bigEndian) {
             return ByteKit.floatToBytes((float) d, b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a double.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded double
+         */
+        @Override
+        protected double toDouble(byte[] b, int off, boolean bigEndian) {
+            return ByteKit.bytesToFloat(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a float.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded float
+         */
+        @Override
+        protected float toFloat(byte[] b, int off, boolean bigEndian) {
+            return ByteKit.bytesToFloat(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the byte array into a string.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded string
+         */
+        @Override
+        protected String toString(byte[] b, int off, boolean bigEndian) {
+            return Builder.formatDS(ByteKit.bytesToFloat(b, off, bigEndian));
         }
 
     },
@@ -368,39 +792,97 @@ enum BinaryValueType implements ValueType {
      */
     DOUBLE(8, 8) {
 
+        /**
+         * Returns the byte array with the byte order of each value reversed.
+         *
+         * @param b        the byte array whose byte order is reversed
+         * @param preserve whether the byte order is preserved
+         * @return the byte array with reversed byte order
+         */
         @Override
         public byte[] toggleEndian(byte[] b, boolean preserve) {
             return ByteKit.swapLongs(preserve ? b.clone() : b, 0, b.length);
         }
 
-        @Override
-        protected String toString(byte[] b, int off, boolean bigEndian) {
-            return Builder.formatDS(ByteKit.bytesToDouble(b, off, bigEndian));
-        }
-
-        @Override
-        protected float toFloat(byte[] b, int off, boolean bigEndian) {
-            return (float) ByteKit.bytesToDouble(b, off, bigEndian);
-        }
-
-        @Override
-        protected double toDouble(byte[] b, int off, boolean bigEndian) {
-            return ByteKit.bytesToDouble(b, off, bigEndian);
-        }
-
+        /**
+         * Encodes the given string into the destination byte array.
+         *
+         * @param s         the string value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(String s, byte[] b, int off, boolean bigEndian) {
             return toBytes(Double.parseDouble(s), b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given float into the destination byte array.
+         *
+         * @param f         the float value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(float f, byte[] b, int off, boolean bigEndian) {
             return ByteKit.doubleToBytes(f, b, off, bigEndian);
         }
 
+        /**
+         * Encodes the given double into the destination byte array.
+         *
+         * @param d         the double value
+         * @param b         the destination byte array
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the destination byte array
+         */
         @Override
         protected byte[] toBytes(double d, byte[] b, int off, boolean bigEndian) {
             return ByteKit.doubleToBytes(d, b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a double.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded double
+         */
+        @Override
+        protected double toDouble(byte[] b, int off, boolean bigEndian) {
+            return ByteKit.bytesToDouble(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the value as a float.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded float
+         */
+        @Override
+        protected float toFloat(byte[] b, int off, boolean bigEndian) {
+            return (float) ByteKit.bytesToDouble(b, off, bigEndian);
+        }
+
+        /**
+         * Decodes the byte array into a string.
+         *
+         * @param b         the byte array to decode
+         * @param off       the offset into the byte array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the decoded string
+         */
+        @Override
+        protected String toString(byte[] b, int off, boolean bigEndian) {
+            return Builder.formatDS(ByteKit.bytesToDouble(b, off, bigEndian));
         }
 
     };
@@ -447,16 +929,6 @@ enum BinaryValueType implements ValueType {
     }
 
     /**
-     * Executes the use specific character set operation.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean useSpecificCharacterSet() {
-        return false;
-    }
-
-    /**
      * Determines whether temporal type.
      *
      * @return true if the condition is met; otherwise false.
@@ -477,137 +949,21 @@ enum BinaryValueType implements ValueType {
     }
 
     /**
-     * Converts a byte array segment to its string representation.
+     * Executes the prompt operation.
      *
-     * @param b         The byte array.
-     * @param off       The offset in the byte array.
-     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
-     * @return The string representation.
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @param cs        the cs.
+     * @param maxChars  the max chars.
+     * @param sb        the sb.
+     * @return true if the condition is met; otherwise false.
      */
-    protected String toString(byte[] b, int off, boolean bigEndian) {
-        return Long.toString(toLong(b, off, bigEndian));
-    }
+    @Override
+    public boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb) {
+        if (val instanceof byte[])
+            return prompt((byte[]) val, bigEndian, maxChars, sb);
 
-    /**
-     * Converts a byte array segment to an integer.
-     *
-     * @param b         The byte array.
-     * @param off       The offset in the byte array.
-     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
-     * @return The integer value.
-     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
-     */
-    protected int toInt(byte[] b, int off, boolean bigEndian) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts a byte array segment to a long.
-     *
-     * @param b         The byte array.
-     * @param off       The offset in the byte array.
-     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
-     * @return The long value.
-     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
-     */
-    protected long toLong(byte[] b, int off, boolean bigEndian) {
-        return toInt(b, off, bigEndian);
-    }
-
-    /**
-     * Converts a byte array segment to a float.
-     *
-     * @param b         The byte array.
-     * @param off       The offset in the byte array.
-     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
-     * @return The float value.
-     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
-     */
-    protected float toFloat(byte[] b, int off, boolean bigEndian) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts a byte array segment to a double.
-     *
-     * @param b         The byte array.
-     * @param off       The offset in the byte array.
-     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
-     * @return The double value.
-     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
-     */
-    protected double toDouble(byte[] b, int off, boolean bigEndian) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts a string to a byte array segment.
-     *
-     * @param s         The string to convert.
-     * @param b         The target byte array.
-     * @param off       The offset in the byte array.
-     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
-     * @return The modified byte array.
-     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
-     */
-    protected byte[] toBytes(String s, byte[] b, int off, boolean bigEndian) {
-        return toBytes(Builder.parseIS(s), b, off, bigEndian);
-    }
-
-    /**
-     * Converts an integer to a byte array segment.
-     *
-     * @param i         The integer to convert.
-     * @param b         The target byte array.
-     * @param off       The offset in the byte array.
-     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
-     * @return The modified byte array.
-     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
-     */
-    protected byte[] toBytes(int i, byte[] b, int off, boolean bigEndian) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts a long to a byte array segment.
-     *
-     * @param l         The long to convert.
-     * @param b         The target byte array.
-     * @param off       The offset in the byte array.
-     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
-     * @return The modified byte array.
-     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
-     */
-    protected byte[] toBytes(long l, byte[] b, int off, boolean bigEndian) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts a float to a byte array segment.
-     *
-     * @param f         The float to convert.
-     * @param b         The target byte array.
-     * @param off       The offset in the byte array.
-     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
-     * @return The modified byte array.
-     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
-     */
-    protected byte[] toBytes(float f, byte[] b, int off, boolean bigEndian) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts a double to a byte array segment.
-     *
-     * @param d         The double to convert.
-     * @param b         The target byte array.
-     * @param off       The offset in the byte array.
-     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
-     * @return The modified byte array.
-     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
-     */
-    protected byte[] toBytes(double d, byte[] b, int off, boolean bigEndian) {
-        throw new UnsupportedOperationException();
+        return StringValueType.prompt(val.toString(), maxChars, sb);
     }
 
     /**
@@ -626,57 +982,111 @@ enum BinaryValueType implements ValueType {
     }
 
     /**
-     * Returns the string representation.
+     * Converts this value to date.
+     *
+     * @param val        the val.
+     * @param tz         the tz.
+     * @param valueIndex the value index.
+     * @param ceil       the ceil.
+     * @param defVal     the def val.
+     * @param precision  the precision.
+     * @return the operation result.
+     */
+    @Override
+    public Date toDate(Object val, TimeZone tz, int valueIndex, boolean ceil, Date defVal, DatePrecision precision) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to date.
+     *
+     * @param val       the val.
+     * @param tz        the tz.
+     * @param ceil      the ceil.
+     * @param precision the precision.
+     * @return the operation result.
+     */
+    @Override
+    public Date[] toDate(Object val, TimeZone tz, boolean ceil, DatePrecision precision) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to double.
      *
      * @param val        the val.
      * @param bigEndian  the big endian.
      * @param valueIndex the value index.
      * @param defVal     the def val.
-     * @return the string representation.
+     * @return the operation result.
      */
     @Override
-    public String toString(Object val, boolean bigEndian, int valueIndex, String defVal) {
+    public double toDouble(Object val, boolean bigEndian, int valueIndex, double defVal) {
         if (!(val instanceof byte[] b))
             throw new UnsupportedOperationException();
 
         int len = b.length;
         int off = valueIndex * numBytes;
-        return off + numBytes <= len ? toString(b, off, bigEndian) : defVal;
+        return off + numBytes <= len ? toDouble(b, off, bigEndian) : defVal;
     }
 
     /**
-     * Checks if the given length is a multiple of the number of bytes for this value type.
-     *
-     * @param len The length to check.
-     * @throws IllegalArgumentException if the length is not a multiple of {@code numBytes}.
-     */
-    private void checkLength(int len) {
-        if (len % numBytes != 0)
-            throw new IllegalArgumentException("length: " + len);
-    }
-
-    /**
-     * Converts this value to strings.
+     * Converts this value to doubles.
      *
      * @param val       the val.
      * @param bigEndian the big endian.
-     * @param cs        the cs.
      * @return the operation result.
      */
     @Override
-    public Object toStrings(Object val, boolean bigEndian, SpecificCharacterSet cs) {
+    public double[] toDoubles(Object val, boolean bigEndian) {
         if (!(val instanceof byte[] b))
             throw new UnsupportedOperationException();
 
         int len = b.length;
         checkLength(len);
-        if (len == numBytes)
-            return toString(b, 0, bigEndian);
+        double[] ds = new double[len / numBytes];
+        for (int i = 0, off = 0; i < ds.length; i++, off += numBytes)
+            ds[i] = toDouble(b, off, bigEndian);
+        return ds;
+    }
 
-        String[] ss = new String[len / numBytes];
-        for (int i = 0, off = 0; i < ss.length; i++, off += numBytes)
-            ss[i] = toString(b, off, bigEndian);
-        return ss;
+    /**
+     * Converts this value to float.
+     *
+     * @param val        the val.
+     * @param bigEndian  the big endian.
+     * @param valueIndex the value index.
+     * @param defVal     the def val.
+     * @return the operation result.
+     */
+    @Override
+    public float toFloat(Object val, boolean bigEndian, int valueIndex, float defVal) {
+        if (!(val instanceof byte[] b))
+            throw new UnsupportedOperationException();
+
+        int len = b.length;
+        int off = valueIndex * numBytes;
+        return off + numBytes <= len ? toFloat(b, off, bigEndian) : defVal;
+    }
+
+    /**
+     * Converts this value to floats.
+     *
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @return the operation result.
+     */
+    @Override
+    public float[] toFloats(Object val, boolean bigEndian) {
+        if (!(val instanceof byte[] b))
+            throw new UnsupportedOperationException();
+
+        int len = b.length;
+        checkLength(len);
+        float[] fs = new float[len / numBytes];
+        for (int i = 0, off = 0; i < fs.length; i++, off += numBytes)
+            fs[i] = toFloat(b, off, bigEndian);
+        return fs;
     }
 
     /**
@@ -758,81 +1168,46 @@ enum BinaryValueType implements ValueType {
     }
 
     /**
-     * Converts this value to float.
+     * Returns the string representation.
      *
      * @param val        the val.
      * @param bigEndian  the big endian.
      * @param valueIndex the value index.
      * @param defVal     the def val.
-     * @return the operation result.
+     * @return the string representation.
      */
     @Override
-    public float toFloat(Object val, boolean bigEndian, int valueIndex, float defVal) {
+    public String toString(Object val, boolean bigEndian, int valueIndex, String defVal) {
         if (!(val instanceof byte[] b))
             throw new UnsupportedOperationException();
 
         int len = b.length;
         int off = valueIndex * numBytes;
-        return off + numBytes <= len ? toFloat(b, off, bigEndian) : defVal;
+        return off + numBytes <= len ? toString(b, off, bigEndian) : defVal;
     }
 
     /**
-     * Converts this value to floats.
+     * Converts this value to strings.
      *
      * @param val       the val.
      * @param bigEndian the big endian.
+     * @param cs        the cs.
      * @return the operation result.
      */
     @Override
-    public float[] toFloats(Object val, boolean bigEndian) {
+    public Object toStrings(Object val, boolean bigEndian, SpecificCharacterSet cs) {
         if (!(val instanceof byte[] b))
             throw new UnsupportedOperationException();
 
         int len = b.length;
         checkLength(len);
-        float[] fs = new float[len / numBytes];
-        for (int i = 0, off = 0; i < fs.length; i++, off += numBytes)
-            fs[i] = toFloat(b, off, bigEndian);
-        return fs;
-    }
+        if (len == numBytes)
+            return toString(b, 0, bigEndian);
 
-    /**
-     * Converts this value to double.
-     *
-     * @param val        the val.
-     * @param bigEndian  the big endian.
-     * @param valueIndex the value index.
-     * @param defVal     the def val.
-     * @return the operation result.
-     */
-    @Override
-    public double toDouble(Object val, boolean bigEndian, int valueIndex, double defVal) {
-        if (!(val instanceof byte[] b))
-            throw new UnsupportedOperationException();
-
-        int len = b.length;
-        int off = valueIndex * numBytes;
-        return off + numBytes <= len ? toDouble(b, off, bigEndian) : defVal;
-    }
-
-    /**
-     * Converts this value to doubles.
-     *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @return the operation result.
-     */
-    @Override
-    public double[] toDoubles(Object val, boolean bigEndian) {
-        if (!(val instanceof byte[] b))
-            throw new UnsupportedOperationException();
-
-        int len = b.length;
-        checkLength(len);
-        double[] ds = new double[len / numBytes];
-        for (int i = 0, off = 0; i < ds.length; i++, off += numBytes)
-            ds[i] = toDouble(b, off, bigEndian);
-        return ds;
+        String[] ss = new String[len / numBytes];
+        for (int i = 0, off = 0; i < ss.length; i++, off += numBytes)
+            ss[i] = toString(b, off, bigEndian);
+        return ss;
     }
 
     /**
@@ -845,36 +1220,6 @@ enum BinaryValueType implements ValueType {
      */
     @Override
     public Temporal toTemporal(Object val, int valueIndex, DatePrecision precision) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to date.
-     *
-     * @param val        the val.
-     * @param tz         the tz.
-     * @param valueIndex the value index.
-     * @param ceil       the ceil.
-     * @param defVal     the def val.
-     * @param precision  the precision.
-     * @return the operation result.
-     */
-    @Override
-    public Date toDate(Object val, TimeZone tz, int valueIndex, boolean ceil, Date defVal, DatePrecision precision) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to date.
-     *
-     * @param val       the val.
-     * @param tz        the tz.
-     * @param ceil      the ceil.
-     * @param precision the precision.
-     * @return the operation result.
-     */
-    @Override
-    public Date[] toDate(Object val, TimeZone tz, boolean ceil, DatePrecision precision) {
         throw new UnsupportedOperationException();
     }
 
@@ -1016,21 +1361,172 @@ enum BinaryValueType implements ValueType {
     }
 
     /**
-     * Executes the prompt operation.
+     * Executes the use specific character set operation.
      *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @param cs        the cs.
-     * @param maxChars  the max chars.
-     * @param sb        the sb.
      * @return true if the condition is met; otherwise false.
      */
     @Override
-    public boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb) {
-        if (val instanceof byte[])
-            return prompt((byte[]) val, bigEndian, maxChars, sb);
+    public boolean useSpecificCharacterSet() {
+        return false;
+    }
 
-        return StringValueType.prompt(val.toString(), maxChars, sb);
+    /**
+     * Executes the vm of operation.
+     *
+     * @param val the val.
+     * @return the operation result.
+     */
+    @Override
+    public int vmOf(Object val) {
+        if (val instanceof byte[]) {
+            return ((byte[]) val).length / numBytes;
+        }
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts a string to a byte array segment.
+     *
+     * @param s         The string to convert.
+     * @param b         The target byte array.
+     * @param off       The offset in the byte array.
+     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
+     * @return The modified byte array.
+     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
+     */
+    protected byte[] toBytes(String s, byte[] b, int off, boolean bigEndian) {
+        return toBytes(Builder.parseIS(s), b, off, bigEndian);
+    }
+
+    /**
+     * Converts an integer to a byte array segment.
+     *
+     * @param i         The integer to convert.
+     * @param b         The target byte array.
+     * @param off       The offset in the byte array.
+     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
+     * @return The modified byte array.
+     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
+     */
+    protected byte[] toBytes(int i, byte[] b, int off, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts a long to a byte array segment.
+     *
+     * @param l         The long to convert.
+     * @param b         The target byte array.
+     * @param off       The offset in the byte array.
+     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
+     * @return The modified byte array.
+     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
+     */
+    protected byte[] toBytes(long l, byte[] b, int off, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts a float to a byte array segment.
+     *
+     * @param f         The float to convert.
+     * @param b         The target byte array.
+     * @param off       The offset in the byte array.
+     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
+     * @return The modified byte array.
+     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
+     */
+    protected byte[] toBytes(float f, byte[] b, int off, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts a double to a byte array segment.
+     *
+     * @param d         The double to convert.
+     * @param b         The target byte array.
+     * @param off       The offset in the byte array.
+     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
+     * @return The modified byte array.
+     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
+     */
+    protected byte[] toBytes(double d, byte[] b, int off, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts a byte array segment to a double.
+     *
+     * @param b         The byte array.
+     * @param off       The offset in the byte array.
+     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
+     * @return The double value.
+     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
+     */
+    protected double toDouble(byte[] b, int off, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts a byte array segment to a float.
+     *
+     * @param b         The byte array.
+     * @param off       The offset in the byte array.
+     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
+     * @return The float value.
+     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
+     */
+    protected float toFloat(byte[] b, int off, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts a byte array segment to an integer.
+     *
+     * @param b         The byte array.
+     * @param off       The offset in the byte array.
+     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
+     * @return The integer value.
+     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
+     */
+    protected int toInt(byte[] b, int off, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts a byte array segment to a long.
+     *
+     * @param b         The byte array.
+     * @param off       The offset in the byte array.
+     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
+     * @return The long value.
+     * @throws UnsupportedOperationException if this operation is not supported by the specific enum constant.
+     */
+    protected long toLong(byte[] b, int off, boolean bigEndian) {
+        return toInt(b, off, bigEndian);
+    }
+
+    /**
+     * Converts a byte array segment to its string representation.
+     *
+     * @param b         The byte array.
+     * @param off       The offset in the byte array.
+     * @param bigEndian {@code true} if big-endian, {@code false} if little-endian.
+     * @return The string representation.
+     */
+    protected String toString(byte[] b, int off, boolean bigEndian) {
+        return Long.toString(toLong(b, off, bigEndian));
+    }
+
+    /**
+     * Checks if the given length is a multiple of the number of bytes for this value type.
+     *
+     * @param len The length to check.
+     * @throws IllegalArgumentException if the length is not a multiple of {@code numBytes}.
+     */
+    private void checkLength(int len) {
+        if (len % numBytes != 0)
+            throw new IllegalArgumentException("length: " + len);
     }
 
     /**
@@ -1054,20 +1550,6 @@ enum BinaryValueType implements ValueType {
                 sb.append(Symbol.C_BACKSLASH);
         }
         return true;
-    }
-
-    /**
-     * Executes the vm of operation.
-     *
-     * @param val the val.
-     * @return the operation result.
-     */
-    @Override
-    public int vmOf(Object val) {
-        if (val instanceof byte[]) {
-            return ((byte[]) val).length / numBytes;
-        }
-        throw new UnsupportedOperationException();
     }
 
 }

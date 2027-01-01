@@ -82,6 +82,33 @@ public class DnsResolution {
     }
 
     /**
+     * Returns answer records.
+     *
+     * @return immutable answer records
+     */
+    public List<DnsRecord> answers() {
+        return answers;
+    }
+
+    /**
+     * Returns whether the answer is authoritative.
+     *
+     * @return true when AA should be set
+     */
+    public boolean authoritative() {
+        return authoritative;
+    }
+
+    /**
+     * Returns authority records.
+     *
+     * @return immutable authority records
+     */
+    public List<DnsRecord> authorities() {
+        return authorities;
+    }
+
+    /**
      * Creates an empty response.
      *
      * @param code          response code
@@ -94,6 +121,15 @@ public class DnsResolution {
             final boolean authoritative,
             final List<DnsRecord> authorities) {
         return new DnsResolution(code, authoritative, List.of(), authorities);
+    }
+
+    /**
+     * Returns the response code.
+     *
+     * @return response code
+     */
+    public DnsResponseCode responseCode() {
+        return responseCode;
     }
 
     /**
@@ -113,42 +149,6 @@ public class DnsResolution {
             }
         }
         return List.copyOf(records);
-    }
-
-    /**
-     * Returns the response code.
-     *
-     * @return response code
-     */
-    public DnsResponseCode responseCode() {
-        return responseCode;
-    }
-
-    /**
-     * Returns whether the answer is authoritative.
-     *
-     * @return true when AA should be set
-     */
-    public boolean authoritative() {
-        return authoritative;
-    }
-
-    /**
-     * Returns answer records.
-     *
-     * @return immutable answer records
-     */
-    public List<DnsRecord> answers() {
-        return answers;
-    }
-
-    /**
-     * Returns authority records.
-     *
-     * @return immutable authority records
-     */
-    public List<DnsRecord> authorities() {
-        return authorities;
     }
 
 }

@@ -114,138 +114,6 @@ public class BoxProvider extends AbstractProvider {
     }
 
     /**
-     * Reads metadata for a file in the default Box folder.
-     *
-     * @param fileName The file name or Box file ID to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String fileName) {
-        return stat(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Reads metadata for a file in the specified Box folder.
-     *
-     * @param bucket   The folder ID in Box.
-     * @param fileName The file name or Box file ID to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String bucket, String fileName) {
-        return statKey(bucket, fileName);
-    }
-
-    /**
-     * Reads metadata for an exact Box object key. The key may be a Box file ID or a file name in the folder.
-     *
-     * @param bucket    The folder ID in Box.
-     * @param objectKey The Box file ID or file name.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> statKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-            Map<String, Object> metadata = resolveFileMetadata(bucket, objectKey);
-            if (metadata == null) {
-                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
-                        .build();
-            }
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(toBlob(bucket, objectKey, metadata, null)).build();
-        } catch (Exception e) {
-            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        }
-    }
-
-    /**
-     * Opens a stream for a file in the default Box folder.
-     *
-     * @param fileName The file name or Box file ID to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String fileName) {
-        return stream(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Opens a stream for a file in the specified Box folder.
-     *
-     * @param bucket   The folder ID in Box.
-     * @param fileName The file name or Box file ID to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String bucket, String fileName) {
-        return streamKey(bucket, fileName);
-    }
-
-    /**
-     * Opens a stream for an exact Box object key. The key may be a Box file ID or a file name in the folder.
-     *
-     * @param bucket    The folder ID in Box.
-     * @param objectKey The Box file ID or file name.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> streamKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-            Map<String, Object> metadata = resolveFileMetadata(bucket, objectKey);
-            if (metadata == null) {
-                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
-                        .build();
-            }
-
-            String fileId = (String) metadata.get("id");
-            String url = API_BASE + "/files/" + fileId + "/content";
-            Response response = get(
-                    url,
-                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + context.getExtension()));
-            if (!response.successful()) {
-                Errors error = toError(response.code());
-                response.close();
-                return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-            }
-
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(toBlob(bucket, objectKey, metadata, stream(response))).build();
-        } catch (Exception e) {
-            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        }
-    }
-
-    /**
      * Downloads a file from the specified storage bucket and returns its content as a byte array.
      *
      * @param bucket   The folder ID in Box.
@@ -407,6 +275,85 @@ public class BoxProvider extends AbstractProvider {
     }
 
     /**
+     * Removes a file from the default storage bucket.
+     *
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String fileName) {
+        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket.
+     *
+     * @param bucket   The folder ID in Box.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String fileName) {
+        return remove(bucket, Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket.
+     *
+     * @param bucket   The folder ID in Box.
+     * @param path     The storage path where the file is located (not used in Box).
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String path, String fileName) {
+        try {
+            String fileId = findFileByName(fileName, bucket);
+            if (fileId == null) {
+                return Message.<Void>builder().code(ErrorCode._100405.getKey()).desc(ErrorCode._100405.getValue())
+                        .build();
+            }
+
+            String url = API_BASE + "/files/" + fileId;
+
+            try (Response response = delete(
+                    url,
+                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + context.getExtension()))) {
+                if (!response.successful()) {
+                    throw new IOException("Delete failed: " + response.code());
+                }
+
+                return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                        .build();
+            }
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage remove failed; provider={}, bucket={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Removes a file from the specified storage bucket based on its path.
+     *
+     * @param bucket The folder ID in Box.
+     * @param path   The target path of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, Path path) {
+        return remove(bucket, path.toString(), Normal.EMPTY);
+    }
+
+    /**
      * Renames a file in the default storage bucket.
      *
      * @param oldName The current name of the file.
@@ -479,6 +426,138 @@ public class BoxProvider extends AbstractProvider {
                     e);
             return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
                     .build();
+        }
+    }
+
+    /**
+     * Reads metadata for a file in the default Box folder.
+     *
+     * @param fileName The file name or Box file ID to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String fileName) {
+        return stat(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Reads metadata for a file in the specified Box folder.
+     *
+     * @param bucket   The folder ID in Box.
+     * @param fileName The file name or Box file ID to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String bucket, String fileName) {
+        return statKey(bucket, fileName);
+    }
+
+    /**
+     * Reads metadata for an exact Box object key. The key may be a Box file ID or a file name in the folder.
+     *
+     * @param bucket    The folder ID in Box.
+     * @param objectKey The Box file ID or file name.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> statKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+            Map<String, Object> metadata = resolveFileMetadata(bucket, objectKey);
+            if (metadata == null) {
+                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
+                        .build();
+            }
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(toBlob(bucket, objectKey, metadata, null)).build();
+        } catch (Exception e) {
+            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+        }
+    }
+
+    /**
+     * Opens a stream for a file in the default Box folder.
+     *
+     * @param fileName The file name or Box file ID to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String fileName) {
+        return stream(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Opens a stream for a file in the specified Box folder.
+     *
+     * @param bucket   The folder ID in Box.
+     * @param fileName The file name or Box file ID to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String bucket, String fileName) {
+        return streamKey(bucket, fileName);
+    }
+
+    /**
+     * Opens a stream for an exact Box object key. The key may be a Box file ID or a file name in the folder.
+     *
+     * @param bucket    The folder ID in Box.
+     * @param objectKey The Box file ID or file name.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> streamKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+            Map<String, Object> metadata = resolveFileMetadata(bucket, objectKey);
+            if (metadata == null) {
+                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
+                        .build();
+            }
+
+            String fileId = (String) metadata.get("id");
+            String url = API_BASE + "/files/" + fileId + "/content";
+            Response response = get(
+                    url,
+                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + context.getExtension()));
+            if (!response.successful()) {
+                Errors error = toError(response.code());
+                response.close();
+                return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+            }
+
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(toBlob(bucket, objectKey, metadata, stream(response))).build();
+        } catch (Exception e) {
+            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
         }
     }
 
@@ -630,85 +709,6 @@ public class BoxProvider extends AbstractProvider {
     }
 
     /**
-     * Removes a file from the default storage bucket.
-     *
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String fileName) {
-        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket.
-     *
-     * @param bucket   The folder ID in Box.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String fileName) {
-        return remove(bucket, Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket.
-     *
-     * @param bucket   The folder ID in Box.
-     * @param path     The storage path where the file is located (not used in Box).
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String path, String fileName) {
-        try {
-            String fileId = findFileByName(fileName, bucket);
-            if (fileId == null) {
-                return Message.<Void>builder().code(ErrorCode._100405.getKey()).desc(ErrorCode._100405.getValue())
-                        .build();
-            }
-
-            String url = API_BASE + "/files/" + fileId;
-
-            try (Response response = delete(
-                    url,
-                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + context.getExtension()))) {
-                if (!response.successful()) {
-                    throw new IOException("Delete failed: " + response.code());
-                }
-
-                return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                        .build();
-            }
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage remove failed; provider={}, bucket={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Removes a file from the specified storage bucket based on its path.
-     *
-     * @param bucket The folder ID in Box.
-     * @param path   The target path of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, Path path) {
-        return remove(bucket, path.toString(), Normal.EMPTY);
-    }
-
-    /**
      * Searches for a file by name in the specified folder.
      *
      * @param fileName The file name to search for.
@@ -742,23 +742,6 @@ public class BoxProvider extends AbstractProvider {
     }
 
     /**
-     * Resolves file metadata by treating the key as a file ID first, then as a file name in the folder.
-     *
-     * @param bucket    The folder ID in Box.
-     * @param objectKey The Box file ID or file name.
-     * @return The file metadata, or {@code null} if not found.
-     * @throws IOException If the metadata request fails.
-     */
-    private Map<String, Object> resolveFileMetadata(String bucket, String objectKey) throws IOException {
-        Map<String, Object> metadata = getFileMetadata(objectKey);
-        if (metadata != null) {
-            return metadata;
-        }
-        String fileId = findFileByName(nameOf(objectKey), bucket);
-        return fileId == null ? null : getFileMetadata(fileId);
-    }
-
-    /**
      * Reads Box file metadata by file ID.
      *
      * @param fileId The Box file ID.
@@ -780,6 +763,34 @@ public class BoxProvider extends AbstractProvider {
             Map<String, Object> metadata = JsonKit.toMap(response.text());
             return "file".equals(metadata.get("type")) ? metadata : null;
         }
+    }
+
+    /**
+     * Extracts a file name from a key or path.
+     *
+     * @param objectKey The object key.
+     * @return The file name.
+     */
+    private String nameOf(String objectKey) {
+        int index = objectKey.lastIndexOf(Symbol.SLASH);
+        return index < 0 ? objectKey : objectKey.substring(index + 1);
+    }
+
+    /**
+     * Resolves file metadata by treating the key as a file ID first, then as a file name in the folder.
+     *
+     * @param bucket    The folder ID in Box.
+     * @param objectKey The Box file ID or file name.
+     * @return The file metadata, or {@code null} if not found.
+     * @throws IOException If the metadata request fails.
+     */
+    private Map<String, Object> resolveFileMetadata(String bucket, String objectKey) throws IOException {
+        Map<String, Object> metadata = getFileMetadata(objectKey);
+        if (metadata != null) {
+            return metadata;
+        }
+        String fileId = findFileByName(nameOf(objectKey), bucket);
+        return fileId == null ? null : getFileMetadata(fileId);
     }
 
     /**
@@ -817,17 +828,6 @@ public class BoxProvider extends AbstractProvider {
             return ErrorCode._113008;
         }
         return ErrorCode._113010;
-    }
-
-    /**
-     * Extracts a file name from a key or path.
-     *
-     * @param objectKey The object key.
-     * @return The file name.
-     */
-    private String nameOf(String objectKey) {
-        int index = objectKey.lastIndexOf(Symbol.SLASH);
-        return index < 0 ? objectKey : objectKey.substring(index + 1);
     }
 
 }

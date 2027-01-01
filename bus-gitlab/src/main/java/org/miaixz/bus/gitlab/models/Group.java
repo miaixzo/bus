@@ -149,223 +149,14 @@ public class Group extends AbstractGroup<Group> {
     }
 
     /**
-     * Returns the path.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getPath() {
-        return this.path;
-    }
-
-    /**
-     * Sets the path.
-     *
-     * @param path the path value
-     */
-
-    public void setPath(String path) {
-        this.path = path;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns the visibility.
-     *
-     * @return the result
-     */
-
-    public Visibility getVisibility() {
-        return visibility;
-    }
-
-    /**
-     * Sets the visibility.
-     *
-     * @param visibility the visibility value
-     */
-
-    public void setVisibility(Visibility visibility) {
-        this.visibility = visibility;
-    }
-
-    /**
-     * Returns the lfs enabled.
-     *
-     * @return the result
-     */
-
-    public Boolean getLfsEnabled() {
-        return lfsEnabled;
-    }
-
-    /**
-     * Sets the lfs enabled.
-     *
-     * @param lfsEnabled the lfs enabled value
-     */
-
-    public void setLfsEnabled(Boolean lfsEnabled) {
-        this.lfsEnabled = lfsEnabled;
-    }
-
-    /**
-     * Returns the request access enabled.
-     *
-     * @return the result
-     */
-
-    public Boolean getRequestAccessEnabled() {
-        return requestAccessEnabled;
-    }
-
-    /**
-     * Sets the request access enabled.
-     *
-     * @param requestAccessEnabled the request access enabled value
-     */
-
-    public void setRequestAccessEnabled(Boolean requestAccessEnabled) {
-        this.requestAccessEnabled = requestAccessEnabled;
-    }
-
-    /**
-     * Returns the parent id.
-     *
-     * @return the result
-     */
-
-    public Long getParentId() {
-        return parentId;
-    }
-
-    /**
-     * Sets the parent id.
-     *
-     * @param parentId the parent id value
-     */
-
-    public void setParentId(Long parentId) {
-        this.parentId = parentId;
-    }
-
-    /**
-     * Returns the shared runners minutes limit.
-     *
-     * @return the result
-     */
-
-    public Integer getSharedRunnersMinutesLimit() {
-        return sharedRunnersMinutesLimit;
-    }
-
-    /**
-     * Sets the shared runners minutes limit.
-     *
-     * @param sharedRunnersMinutesLimit the shared runners minutes limit value
-     */
-
-    public void setSharedRunnersMinutesLimit(Integer sharedRunnersMinutesLimit) {
-        this.sharedRunnersMinutesLimit = sharedRunnersMinutesLimit;
-    }
-
-    /**
-     * Returns the statistics.
-     *
-     * @return the result
-     */
-
-    public Statistics getStatistics() {
-        return statistics;
-    }
-
-    /**
-     * Sets the statistics.
-     *
-     * @param statistics the statistics value
-     */
-
-    public void setStatistics(Statistics statistics) {
-        this.statistics = statistics;
-    }
-
-    /**
-     * Returns the projects.
-     *
-     * @return the result
-     */
-
-    public List<Project> getProjects() {
-        return (projects);
-    }
-
-    /**
-     * Sets the projects.
-     *
-     * @param projects the projects value
-     */
-
-    public void setProjects(List<Project> projects) {
-        this.projects = projects;
-    }
-
-    /**
-     * Returns the shared projects.
-     *
-     * @return the result
-     */
-
-    public List<Project> getSharedProjects() {
-        return (sharedProjects);
-    }
-
-    /**
-     * Sets the shared projects.
-     *
-     * @param sharedProjects the shared projects value
-     */
-
-    public void setSharedProjects(List<Project> sharedProjects) {
-        this.sharedProjects = sharedProjects;
-    }
-
-    /**
-     * Returns the marked for deletion on.
-     *
-     * @return the result
-     */
-
-    public Date getMarkedForDeletionOn() {
-        return markedForDeletionOn;
-    }
-
-    /**
-     * Sets the marked for deletion on.
-     *
-     * @param markedForDeletionOn the marked for deletion on value
-     */
-
-    public void setMarkedForDeletionOn(Date markedForDeletionOn) {
-        this.markedForDeletionOn = markedForDeletionOn;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -379,133 +170,13 @@ public class Group extends AbstractGroup<Group> {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the shared with groups.
+     * Returns the custom attributes.
      *
      * @return the result
      */
 
-    public List<SharedGroup> getSharedWithGroups() {
-        return sharedWithGroups;
-    }
-
-    /**
-     * Sets the shared with groups.
-     *
-     * @param sharedWithGroups the shared with groups value
-     */
-
-    public void setSharedWithGroups(List<SharedGroup> sharedWithGroups) {
-        this.sharedWithGroups = sharedWithGroups;
-    }
-
-    /**
-     * Returns the runners token.
-     *
-     * @return the result
-     */
-
-    public String getRunnersToken() {
-        return runnersToken;
-    }
-
-    /**
-     * Sets the runners token.
-     *
-     * @param runnersToken the runners token value
-     */
-
-    public void setRunnersToken(String runnersToken) {
-        this.runnersToken = runnersToken;
-    }
-
-    /**
-     * Returns the prevent sharing groups outside hierarchy.
-     *
-     * @return the result
-     */
-
-    public Boolean getPreventSharingGroupsOutsideHierarchy() {
-        return preventSharingGroupsOutsideHierarchy;
-    }
-
-    /**
-     * Sets the prevent sharing groups outside hierarchy.
-     *
-     * @param preventSharingGroupsOutsideHierarchy the prevent sharing groups outside hierarchy value
-     */
-
-    public void setPreventSharingGroupsOutsideHierarchy(Boolean preventSharingGroupsOutsideHierarchy) {
-        this.preventSharingGroupsOutsideHierarchy = preventSharingGroupsOutsideHierarchy;
-    }
-
-    /**
-     * Returns the prevent forking outside group.
-     *
-     * @return the result
-     */
-
-    public Boolean getPreventForkingOutsideGroup() {
-        return preventForkingOutsideGroup;
-    }
-
-    /**
-     * Sets the prevent forking outside group.
-     *
-     * @param preventForkingOutsideGroup the prevent forking outside group value
-     */
-
-    public void setPreventForkingOutsideGroup(Boolean preventForkingOutsideGroup) {
-        this.preventForkingOutsideGroup = preventForkingOutsideGroup;
-    }
-
-    /**
-     * Returns the project creation level.
-     *
-     * @return the result
-     */
-
-    public ProjectCreationLevel getProjectCreationLevel() {
-        return this.projectCreationLevel;
-    }
-
-    /**
-     * Sets the project creation level.
-     *
-     * @param projectCreationLevel the project creation level value
-     */
-
-    public void setProjectCreationLevel(ProjectCreationLevel projectCreationLevel) {
-        this.projectCreationLevel = projectCreationLevel;
-    }
-
-    /**
-     * Returns the subgroup creation level.
-     *
-     * @return the result
-     */
-
-    public SubgroupCreationLevel getSubgroupCreationLevel() {
-        return this.subgroupCreationLevel;
-    }
-
-    /**
-     * Sets the subgroup creation level.
-     *
-     * @param subgroupCreationLevel the subgroup creation level value
-     */
-
-    public void setSubgroupCreationLevel(SubgroupCreationLevel subgroupCreationLevel) {
-        this.subgroupCreationLevel = subgroupCreationLevel;
+    public List<CustomAttribute> getCustomAttributes() {
+        return customAttributes;
     }
 
     /**
@@ -519,23 +190,183 @@ public class Group extends AbstractGroup<Group> {
     }
 
     /**
-     * Sets the default branch protection.
-     *
-     * @param defaultBranchProtection the default branch protection value
-     */
-
-    public void setDefaultBranchProtection(DefaultBranchProtectionLevel defaultBranchProtection) {
-        this.defaultBranchProtection = defaultBranchProtection;
-    }
-
-    /**
-     * Returns the custom attributes.
+     * Returns the description.
      *
      * @return the result
      */
 
-    public List<CustomAttribute> getCustomAttributes() {
-        return customAttributes;
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Returns the lfs enabled.
+     *
+     * @return the result
+     */
+
+    public Boolean getLfsEnabled() {
+        return lfsEnabled;
+    }
+
+    /**
+     * Returns the marked for deletion on.
+     *
+     * @return the result
+     */
+
+    public Date getMarkedForDeletionOn() {
+        return markedForDeletionOn;
+    }
+
+    /**
+     * Returns the parent id.
+     *
+     * @return the result
+     */
+
+    public Long getParentId() {
+        return parentId;
+    }
+
+    /**
+     * Returns the path.
+     *
+     * @return the result
+     */
+
+    public String getPath() {
+        return this.path;
+    }
+
+    /**
+     * Returns the prevent forking outside group.
+     *
+     * @return the result
+     */
+
+    public Boolean getPreventForkingOutsideGroup() {
+        return preventForkingOutsideGroup;
+    }
+
+    /**
+     * Returns the prevent sharing groups outside hierarchy.
+     *
+     * @return the result
+     */
+
+    public Boolean getPreventSharingGroupsOutsideHierarchy() {
+        return preventSharingGroupsOutsideHierarchy;
+    }
+
+    /**
+     * Returns the project creation level.
+     *
+     * @return the result
+     */
+
+    public ProjectCreationLevel getProjectCreationLevel() {
+        return this.projectCreationLevel;
+    }
+
+    /**
+     * Returns the projects.
+     *
+     * @return the result
+     */
+
+    public List<Project> getProjects() {
+        return (projects);
+    }
+
+    /**
+     * Returns the request access enabled.
+     *
+     * @return the result
+     */
+
+    public Boolean getRequestAccessEnabled() {
+        return requestAccessEnabled;
+    }
+
+    /**
+     * Returns the runners token.
+     *
+     * @return the result
+     */
+
+    public String getRunnersToken() {
+        return runnersToken;
+    }
+
+    /**
+     * Returns the shared projects.
+     *
+     * @return the result
+     */
+
+    public List<Project> getSharedProjects() {
+        return (sharedProjects);
+    }
+
+    /**
+     * Returns the shared runners minutes limit.
+     *
+     * @return the result
+     */
+
+    public Integer getSharedRunnersMinutesLimit() {
+        return sharedRunnersMinutesLimit;
+    }
+
+    /**
+     * Returns the shared with groups.
+     *
+     * @return the result
+     */
+
+    public List<SharedGroup> getSharedWithGroups() {
+        return sharedWithGroups;
+    }
+
+    /**
+     * Returns the statistics.
+     *
+     * @return the result
+     */
+
+    public Statistics getStatistics() {
+        return statistics;
+    }
+
+    /**
+     * Returns the subgroup creation level.
+     *
+     * @return the result
+     */
+
+    public SubgroupCreationLevel getSubgroupCreationLevel() {
+        return this.subgroupCreationLevel;
+    }
+
+    /**
+     * Returns the visibility.
+     *
+     * @return the result
+     */
+
+    public Visibility getVisibility() {
+        return visibility;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
     }
 
     /**
@@ -549,14 +380,206 @@ public class Group extends AbstractGroup<Group> {
     }
 
     /**
-     * Sets the path and returns this instance.
+     * Sets the default branch protection.
+     *
+     * @param defaultBranchProtection the default branch protection value
+     */
+
+    public void setDefaultBranchProtection(DefaultBranchProtectionLevel defaultBranchProtection) {
+        this.defaultBranchProtection = defaultBranchProtection;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the lfs enabled.
+     *
+     * @param lfsEnabled the lfs enabled value
+     */
+
+    public void setLfsEnabled(Boolean lfsEnabled) {
+        this.lfsEnabled = lfsEnabled;
+    }
+
+    /**
+     * Sets the marked for deletion on.
+     *
+     * @param markedForDeletionOn the marked for deletion on value
+     */
+
+    public void setMarkedForDeletionOn(Date markedForDeletionOn) {
+        this.markedForDeletionOn = markedForDeletionOn;
+    }
+
+    /**
+     * Sets the parent id.
+     *
+     * @param parentId the parent id value
+     */
+
+    public void setParentId(Long parentId) {
+        this.parentId = parentId;
+    }
+
+    /**
+     * Sets the path.
      *
      * @param path the path value
+     */
+
+    public void setPath(String path) {
+        this.path = path;
+    }
+
+    /**
+     * Sets the prevent forking outside group.
+     *
+     * @param preventForkingOutsideGroup the prevent forking outside group value
+     */
+
+    public void setPreventForkingOutsideGroup(Boolean preventForkingOutsideGroup) {
+        this.preventForkingOutsideGroup = preventForkingOutsideGroup;
+    }
+
+    /**
+     * Sets the prevent sharing groups outside hierarchy.
+     *
+     * @param preventSharingGroupsOutsideHierarchy the prevent sharing groups outside hierarchy value
+     */
+
+    public void setPreventSharingGroupsOutsideHierarchy(Boolean preventSharingGroupsOutsideHierarchy) {
+        this.preventSharingGroupsOutsideHierarchy = preventSharingGroupsOutsideHierarchy;
+    }
+
+    /**
+     * Sets the project creation level.
+     *
+     * @param projectCreationLevel the project creation level value
+     */
+
+    public void setProjectCreationLevel(ProjectCreationLevel projectCreationLevel) {
+        this.projectCreationLevel = projectCreationLevel;
+    }
+
+    /**
+     * Sets the projects.
+     *
+     * @param projects the projects value
+     */
+
+    public void setProjects(List<Project> projects) {
+        this.projects = projects;
+    }
+
+    /**
+     * Sets the request access enabled.
+     *
+     * @param requestAccessEnabled the request access enabled value
+     */
+
+    public void setRequestAccessEnabled(Boolean requestAccessEnabled) {
+        this.requestAccessEnabled = requestAccessEnabled;
+    }
+
+    /**
+     * Sets the runners token.
+     *
+     * @param runnersToken the runners token value
+     */
+
+    public void setRunnersToken(String runnersToken) {
+        this.runnersToken = runnersToken;
+    }
+
+    /**
+     * Sets the shared projects.
+     *
+     * @param sharedProjects the shared projects value
+     */
+
+    public void setSharedProjects(List<Project> sharedProjects) {
+        this.sharedProjects = sharedProjects;
+    }
+
+    /**
+     * Sets the shared runners minutes limit.
+     *
+     * @param sharedRunnersMinutesLimit the shared runners minutes limit value
+     */
+
+    public void setSharedRunnersMinutesLimit(Integer sharedRunnersMinutesLimit) {
+        this.sharedRunnersMinutesLimit = sharedRunnersMinutesLimit;
+    }
+
+    /**
+     * Sets the shared with groups.
+     *
+     * @param sharedWithGroups the shared with groups value
+     */
+
+    public void setSharedWithGroups(List<SharedGroup> sharedWithGroups) {
+        this.sharedWithGroups = sharedWithGroups;
+    }
+
+    /**
+     * Sets the statistics.
+     *
+     * @param statistics the statistics value
+     */
+
+    public void setStatistics(Statistics statistics) {
+        this.statistics = statistics;
+    }
+
+    /**
+     * Sets the subgroup creation level.
+     *
+     * @param subgroupCreationLevel the subgroup creation level value
+     */
+
+    public void setSubgroupCreationLevel(SubgroupCreationLevel subgroupCreationLevel) {
+        this.subgroupCreationLevel = subgroupCreationLevel;
+    }
+
+    /**
+     * Sets the visibility.
+     *
+     * @param visibility the visibility value
+     */
+
+    public void setVisibility(Visibility visibility) {
+        this.visibility = visibility;
+    }
+
+    /**
+     * Sets the custom attributes and returns this instance.
+     *
+     * @param customAttributes the custom attributes value
      * @return the result
      */
 
-    public Group withPath(String path) {
-        this.path = path;
+    public Group withCustomAttributes(List<CustomAttribute> customAttributes) {
+        this.customAttributes = customAttributes;
+        return this;
+    }
+
+    /**
+     * Sets the default branch protection and returns this instance.
+     *
+     * @param defaultBranchProtection the default branch protection value
+     * @return the result
+     */
+
+    public Group withDefaultBranchProtection(DefaultBranchProtectionLevel defaultBranchProtection) {
+        this.defaultBranchProtection = defaultBranchProtection;
         return this;
     }
 
@@ -573,18 +596,6 @@ public class Group extends AbstractGroup<Group> {
     }
 
     /**
-     * Sets the visibility and returns this instance.
-     *
-     * @param visibility the visibility value
-     * @return the result
-     */
-
-    public Group withVisibility(Visibility visibility) {
-        this.visibility = visibility;
-        return this;
-    }
-
-    /**
      * Sets the lfs enabled and returns this instance.
      *
      * @param lfsEnabled the lfs enabled value
@@ -593,6 +604,78 @@ public class Group extends AbstractGroup<Group> {
 
     public Group withlfsEnabled(boolean lfsEnabled) {
         this.lfsEnabled = lfsEnabled;
+        return this;
+    }
+
+    /**
+     * Sets the parent id and returns this instance.
+     *
+     * @param parentId the parent id value
+     * @return the result
+     */
+
+    public Group withParentId(Long parentId) {
+        this.parentId = parentId;
+        return this;
+    }
+
+    /**
+     * Sets the path and returns this instance.
+     *
+     * @param path the path value
+     * @return the result
+     */
+
+    public Group withPath(String path) {
+        this.path = path;
+        return this;
+    }
+
+    /**
+     * Sets the prevent forking outside group and returns this instance.
+     *
+     * @param preventForkingOutsideGroup the prevent forking outside group value
+     * @return the result
+     */
+
+    public Group withPreventForkingOutsideGroup(Boolean preventForkingOutsideGroup) {
+        this.preventForkingOutsideGroup = preventForkingOutsideGroup;
+        return this;
+    }
+
+    /**
+     * Sets the prevent sharing groups outside hierarchy and returns this instance.
+     *
+     * @param preventSharingGroupsOutsideHierarchy the prevent sharing groups outside hierarchy value
+     * @return the result
+     */
+
+    public Group withPreventSharingGroupsOutsideHierarchy(Boolean preventSharingGroupsOutsideHierarchy) {
+        this.preventSharingGroupsOutsideHierarchy = preventSharingGroupsOutsideHierarchy;
+        return this;
+    }
+
+    /**
+     * Sets the project creation level and returns this instance.
+     *
+     * @param projectCreationLevel the project creation level value
+     * @return the result
+     */
+
+    public Group withProjectCreationLevel(ProjectCreationLevel projectCreationLevel) {
+        this.projectCreationLevel = projectCreationLevel;
+        return this;
+    }
+
+    /**
+     * Sets the projects and returns this instance.
+     *
+     * @param projects the projects value
+     * @return the result
+     */
+
+    public Group withProjects(List<Project> projects) {
+        this.projects = projects;
         return this;
     }
 
@@ -609,14 +692,14 @@ public class Group extends AbstractGroup<Group> {
     }
 
     /**
-     * Sets the parent id and returns this instance.
+     * Sets the shared projects and returns this instance.
      *
-     * @param parentId the parent id value
+     * @param sharedProjects the shared projects value
      * @return the result
      */
 
-    public Group withParentId(Long parentId) {
-        this.parentId = parentId;
+    public Group withSharedProjects(List<Project> sharedProjects) {
+        this.sharedProjects = sharedProjects;
         return this;
     }
 
@@ -645,66 +728,6 @@ public class Group extends AbstractGroup<Group> {
     }
 
     /**
-     * Sets the projects and returns this instance.
-     *
-     * @param projects the projects value
-     * @return the result
-     */
-
-    public Group withProjects(List<Project> projects) {
-        this.projects = projects;
-        return this;
-    }
-
-    /**
-     * Sets the shared projects and returns this instance.
-     *
-     * @param sharedProjects the shared projects value
-     * @return the result
-     */
-
-    public Group withSharedProjects(List<Project> sharedProjects) {
-        this.sharedProjects = sharedProjects;
-        return this;
-    }
-
-    /**
-     * Sets the prevent sharing groups outside hierarchy and returns this instance.
-     *
-     * @param preventSharingGroupsOutsideHierarchy the prevent sharing groups outside hierarchy value
-     * @return the result
-     */
-
-    public Group withPreventSharingGroupsOutsideHierarchy(Boolean preventSharingGroupsOutsideHierarchy) {
-        this.preventSharingGroupsOutsideHierarchy = preventSharingGroupsOutsideHierarchy;
-        return this;
-    }
-
-    /**
-     * Sets the prevent forking outside group and returns this instance.
-     *
-     * @param preventForkingOutsideGroup the prevent forking outside group value
-     * @return the result
-     */
-
-    public Group withPreventForkingOutsideGroup(Boolean preventForkingOutsideGroup) {
-        this.preventForkingOutsideGroup = preventForkingOutsideGroup;
-        return this;
-    }
-
-    /**
-     * Sets the project creation level and returns this instance.
-     *
-     * @param projectCreationLevel the project creation level value
-     * @return the result
-     */
-
-    public Group withProjectCreationLevel(ProjectCreationLevel projectCreationLevel) {
-        this.projectCreationLevel = projectCreationLevel;
-        return this;
-    }
-
-    /**
      * Sets the subgroup creation level and returns this instance.
      *
      * @param subgroupCreationLevel the subgroup creation level value
@@ -717,38 +740,15 @@ public class Group extends AbstractGroup<Group> {
     }
 
     /**
-     * Sets the default branch protection and returns this instance.
+     * Sets the visibility and returns this instance.
      *
-     * @param defaultBranchProtection the default branch protection value
+     * @param visibility the visibility value
      * @return the result
      */
 
-    public Group withDefaultBranchProtection(DefaultBranchProtectionLevel defaultBranchProtection) {
-        this.defaultBranchProtection = defaultBranchProtection;
+    public Group withVisibility(Visibility visibility) {
+        this.visibility = visibility;
         return this;
-    }
-
-    /**
-     * Sets the custom attributes and returns this instance.
-     *
-     * @param customAttributes the custom attributes value
-     * @return the result
-     */
-
-    public Group withCustomAttributes(List<CustomAttribute> customAttributes) {
-        this.customAttributes = customAttributes;
-        return this;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -758,8 +758,6 @@ public class Group extends AbstractGroup<Group> {
      * information about resource usage across the group's projects. Statistics include storage sizes for repositories,
      * LFS objects, and job artifacts.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public class Statistics {
 
@@ -808,43 +806,13 @@ public class Group extends AbstractGroup<Group> {
         }
 
         /**
-         * Returns the storage size.
+         * Returns the job artifacts size.
          *
          * @return the result
          */
 
-        public Long getStorageSize() {
-            return storageSize;
-        }
-
-        /**
-         * Sets the storage size.
-         *
-         * @param storageSize the storage size value
-         */
-
-        public void setStorageSize(Long storageSize) {
-            this.storageSize = storageSize;
-        }
-
-        /**
-         * Returns the repository size.
-         *
-         * @return the result
-         */
-
-        public Long getRepositorySize() {
-            return repositorySize;
-        }
-
-        /**
-         * Sets the repository size.
-         *
-         * @param repositorySize the repository size value
-         */
-
-        public void setRepositorySize(Long repositorySize) {
-            this.repositorySize = repositorySize;
+        public Long getJobArtifactsSize() {
+            return jobArtifactsSize;
         }
 
         /**
@@ -858,23 +826,23 @@ public class Group extends AbstractGroup<Group> {
         }
 
         /**
-         * Sets the lfs objects size.
-         *
-         * @param lfsObjectsSize the lfs objects size value
-         */
-
-        public void setLfsObjectsSize(Long lfsObjectsSize) {
-            this.lfsObjectsSize = lfsObjectsSize;
-        }
-
-        /**
-         * Returns the job artifacts size.
+         * Returns the repository size.
          *
          * @return the result
          */
 
-        public Long getJobArtifactsSize() {
-            return jobArtifactsSize;
+        public Long getRepositorySize() {
+            return repositorySize;
+        }
+
+        /**
+         * Returns the storage size.
+         *
+         * @return the result
+         */
+
+        public Long getStorageSize() {
+            return storageSize;
         }
 
         /**
@@ -885,6 +853,36 @@ public class Group extends AbstractGroup<Group> {
 
         public void setJobArtifactsSize(Long jobArtifactsSize) {
             this.jobArtifactsSize = jobArtifactsSize;
+        }
+
+        /**
+         * Sets the lfs objects size.
+         *
+         * @param lfsObjectsSize the lfs objects size value
+         */
+
+        public void setLfsObjectsSize(Long lfsObjectsSize) {
+            this.lfsObjectsSize = lfsObjectsSize;
+        }
+
+        /**
+         * Sets the repository size.
+         *
+         * @param repositorySize the repository size value
+         */
+
+        public void setRepositorySize(Long repositorySize) {
+            this.repositorySize = repositorySize;
+        }
+
+        /**
+         * Sets the storage size.
+         *
+         * @param storageSize the storage size value
+         */
+
+        public void setStorageSize(Long storageSize) {
+            this.storageSize = storageSize;
         }
 
     }

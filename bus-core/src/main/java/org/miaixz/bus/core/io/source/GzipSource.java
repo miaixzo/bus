@@ -123,6 +123,20 @@ public class GzipSource implements Source {
     }
 
     /**
+     * Closes this GZIP source and releases any resources held by it. This also closes the underlying
+     * {@link InflaterSource}.
+     *
+     * @throws IOException If an I/O error occurs during closing.
+     */
+    @Override
+    public void close() throws IOException {
+        if (closed)
+            return;
+        closed = true;
+        inflaterSource.close();
+    }
+
+    /**
      * Reads at least 1 byte and at most {@code byteCount} bytes from this GZIP source and appends them to {@code sink}.
      * Returns the number of bytes read, or -1 if this source has been exhausted.
      *
@@ -180,6 +194,30 @@ public class GzipSource implements Source {
         }
 
         return -1;
+    }
+
+    /**
+     * Returns the timeout for this GZIP source.
+     *
+     * @return The timeout instance associated with the underlying source.
+     */
+    @Override
+    public Timeout timeout() {
+        return source.timeout();
+    }
+
+    /**
+     * Checks if the actual value equals the expected value, throwing an {@link IOException} if they are not equal.
+     *
+     * @param name     The name of the value being checked (for error message).
+     * @param expected The expected integer value.
+     * @param actual   The actual integer value.
+     * @throws IOException If {@code actual} does not equal {@code expected}.
+     */
+    private void checkEqual(String name, int expected, int actual) throws IOException {
+        if (actual != expected) {
+            throw new IOException(String.format("%s: actual 0x%08x != expected 0x%08x", name, actual, expected));
+        }
     }
 
     /**
@@ -257,30 +295,6 @@ public class GzipSource implements Source {
     }
 
     /**
-     * Returns the timeout for this GZIP source.
-     *
-     * @return The timeout instance associated with the underlying source.
-     */
-    @Override
-    public Timeout timeout() {
-        return source.timeout();
-    }
-
-    /**
-     * Closes this GZIP source and releases any resources held by it. This also closes the underlying
-     * {@link InflaterSource}.
-     *
-     * @throws IOException If an I/O error occurs during closing.
-     */
-    @Override
-    public void close() throws IOException {
-        if (closed)
-            return;
-        closed = true;
-        inflaterSource.close();
-    }
-
-    /**
      * Updates the CRC32 checksum with the given bytes from the buffer.
      *
      * @param buffer    The buffer containing the data to update the CRC with.
@@ -301,20 +315,6 @@ public class GzipSource implements Source {
             crc.update(s.data, pos, toUpdate);
             byteCount -= toUpdate;
             offset = 0;
-        }
-    }
-
-    /**
-     * Checks if the actual value equals the expected value, throwing an {@link IOException} if they are not equal.
-     *
-     * @param name     The name of the value being checked (for error message).
-     * @param expected The expected integer value.
-     * @param actual   The actual integer value.
-     * @throws IOException If {@code actual} does not equal {@code expected}.
-     */
-    private void checkEqual(String name, int expected, int actual) throws IOException {
-        if (actual != expected) {
-            throw new IOException(String.format("%s: actual 0x%08x != expected 0x%08x", name, actual, expected));
         }
     }
 

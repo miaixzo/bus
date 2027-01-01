@@ -123,81 +123,12 @@ public final class ColorMapSampler {
     }
 
     /**
-     * Extracts the positions from an ordered stop list.
-     *
-     * @param stops stops whose positions are required
-     * @return stop positions in the same order
-     */
-    private static double[] positions(List<ColorStop> stops) {
-        return stops.stream().mapToDouble(ColorStop::position).toArray();
-    }
-
-    /**
-     * Computes the interpolation fraction within one adjacent-position interval.
-     *
-     * @param positions ordered positions
-     * @param i         index of the interval's lower position
-     * @param v         value being interpolated
-     * @return relative fraction between positions {@code i} and {@code i + 1}
-     */
-    private static double fraction(double[] positions, int i, double v) {
-        return (v - positions[i]) / (positions[i + 1] - positions[i]);
-    }
-
-    /**
-     * Finds the last position not greater than a value, so duplicate positions resolve to the later stop.
-     *
-     * @param positions ordered positions to search
-     * @param v         value to locate
-     * @return matching segment index, or {@code -1} when the value precedes every position
-     */
-    private static int segment(double[] positions, double v) {
-        int lo = 0;
-        int hi = positions.length - 1;
-        int found = -1;
-        while (lo <= hi) {
-            int mid = (lo + hi) >>> 1;
-            if (positions[mid] <= v) {
-                found = mid;
-                lo = mid + 1;
-            } else {
-                hi = mid - 1;
-            }
-        }
-        return found;
-    }
-
-    /**
      * Returns the sampled color map.
      *
      * @return sampled color map
      */
     public ColorMap map() {
         return map;
-    }
-
-    /**
-     * Returns the color and opacity at a domain value. NaN and out-of-range values follow the map's outside colors.
-     *
-     * @param value domain value to sample
-     * @return sampled color and opacity
-     */
-    public Rgba sample(double value) {
-        if (Double.isNaN(value)) {
-            Rgba nan = map.outside().nan();
-            return nan != null ? nan : Rgba.TRANSPARENT;
-        }
-        if (cyclic) {
-            double v = wrap(value);
-            return colorAt(v).withAlpha(alphaAt(v));
-        }
-        if (value < first && map.outside().low() != null) {
-            return map.outside().low();
-        }
-        if (value > last && map.outside().high() != null) {
-            return map.outside().high();
-        }
-        return colorAt(value).withAlpha(alphaAt(value));
     }
 
     /**
@@ -226,42 +157,27 @@ public final class ColorMapSampler {
     }
 
     /**
-     * Wraps a value into the map domain.
+     * Returns the color and opacity at a domain value. NaN and out-of-range values follow the map's outside colors.
      *
-     * @param value value to wrap
-     * @return equivalent value within the domain
+     * @param value domain value to sample
+     * @return sampled color and opacity
      */
-    private double wrap(double value) {
-        ColorMapDomain d = map.domain();
-        double offset = (value - d.min()) % d.span();
-        if (offset < 0) {
-            offset += d.span();
+    public Rgba sample(double value) {
+        if (Double.isNaN(value)) {
+            Rgba nan = map.outside().nan();
+            return nan != null ? nan : Rgba.TRANSPARENT;
         }
-        return d.min() + offset;
-    }
-
-    /**
-     * Evaluates the color curve at an in-domain value.
-     *
-     * @param v domain value
-     * @return interpolated or stepped color
-     */
-    private Rgba colorAt(double v) {
-        if (colors.length == 0) {
-            return Rgba.WHITE;
+        if (cyclic) {
+            double v = wrap(value);
+            return colorAt(v).withAlpha(alphaAt(v));
         }
-        int i = segment(colorPositions, v);
-        int n = colors.length;
-        if (isAcrossSeam(i, n)) {
-            return step ? colors[n - 1] : map.space().mix(colors[n - 1], colors[0], seam(colorPositions, v));
+        if (value < first && map.outside().low() != null) {
+            return map.outside().low();
         }
-        if (i < 0) {
-            return colors[0];
+        if (value > last && map.outside().high() != null) {
+            return map.outside().high();
         }
-        if (step || i == n - 1) {
-            return colors[i];
-        }
-        return map.space().mix(colors[i], colors[i + 1], fraction(colorPositions, i, v));
+        return colorAt(value).withAlpha(alphaAt(value));
     }
 
     /**
@@ -291,6 +207,42 @@ public final class ColorMapSampler {
     }
 
     /**
+     * Evaluates the color curve at an in-domain value.
+     *
+     * @param v domain value
+     * @return interpolated or stepped color
+     */
+    private Rgba colorAt(double v) {
+        if (colors.length == 0) {
+            return Rgba.WHITE;
+        }
+        int i = segment(colorPositions, v);
+        int n = colors.length;
+        if (isAcrossSeam(i, n)) {
+            return step ? colors[n - 1] : map.space().mix(colors[n - 1], colors[0], seam(colorPositions, v));
+        }
+        if (i < 0) {
+            return colors[0];
+        }
+        if (step || i == n - 1) {
+            return colors[i];
+        }
+        return map.space().mix(colors[i], colors[i + 1], fraction(colorPositions, i, v));
+    }
+
+    /**
+     * Computes the interpolation fraction within one adjacent-position interval.
+     *
+     * @param positions ordered positions
+     * @param i         index of the interval's lower position
+     * @param v         value being interpolated
+     * @return relative fraction between positions {@code i} and {@code i + 1}
+     */
+    private static double fraction(double[] positions, int i, double v) {
+        return (v - positions[i]) / (positions[i + 1] - positions[i]);
+    }
+
+    /**
      * Tests whether a segment crosses the cyclic boundary from the last stop to the first.
      *
      * @param segmentIndex current segment index
@@ -299,6 +251,16 @@ public final class ColorMapSampler {
      */
     private boolean isAcrossSeam(int segmentIndex, int stopCount) {
         return cyclic && stopCount > 1 && (segmentIndex < 0 || segmentIndex == stopCount - 1);
+    }
+
+    /**
+     * Extracts the positions from an ordered stop list.
+     *
+     * @param stops stops whose positions are required
+     * @return stop positions in the same order
+     */
+    private static double[] positions(List<ColorStop> stops) {
+        return stops.stream().mapToDouble(ColorStop::position).toArray();
     }
 
     /**
@@ -314,6 +276,44 @@ public final class ColorMapSampler {
         double gap = positions[0] + span - lastPosition;
         double offset = v >= lastPosition ? v - lastPosition : v + span - lastPosition;
         return gap > 0 ? offset / gap : 0.0;
+    }
+
+    /**
+     * Finds the last position not greater than a value, so duplicate positions resolve to the later stop.
+     *
+     * @param positions ordered positions to search
+     * @param v         value to locate
+     * @return matching segment index, or {@code -1} when the value precedes every position
+     */
+    private static int segment(double[] positions, double v) {
+        int lo = 0;
+        int hi = positions.length - 1;
+        int found = -1;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1;
+            if (positions[mid] <= v) {
+                found = mid;
+                lo = mid + 1;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Wraps a value into the map domain.
+     *
+     * @param value value to wrap
+     * @return equivalent value within the domain
+     */
+    private double wrap(double value) {
+        ColorMapDomain d = map.domain();
+        double offset = (value - d.min()) % d.span();
+        if (offset < 0) {
+            offset += d.span();
+        }
+        return d.min() + offset;
     }
 
 }

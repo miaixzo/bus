@@ -39,6 +39,40 @@ import org.miaixz.bus.extra.json.JsonValue;
 public interface Resource {
 
     /**
+     * Returns service-provider-maintained resource metadata when assigned.
+     *
+     * @return immutable optional resource metadata
+     */
+    Optional<Meta> meta();
+
+    /**
+     * Returns the standard schema identifiers present in this resource representation.
+     *
+     * @return immutable schema URI list in wire order
+     */
+    List<String> schemas();
+
+    /**
+     * Tests the complete weak or strong HTTP entity-tag lexical shape required by SCIM version values.
+     *
+     * @param value candidate entity-tag
+     * @return {@code true} when the value has a valid quoted HTTP entity-tag shape
+     */
+    private static boolean isEntityTag(final String value) {
+        final int quote = value.startsWith("W/\"") ? 2 : value.startsWith(Symbol.DOUBLE_QUOTES) ? 0 : -1;
+        if (quote < 0 || value.length() <= quote + 1 || value.charAt(value.length() - 1) != Symbol.C_DOUBLE_QUOTES) {
+            return false;
+        }
+        for (int index = quote + 1; index < value.length() - 1; index++) {
+            final char character = value.charAt(index);
+            if (character == Symbol.C_DOUBLE_QUOTES || character <= 0x20 || character == 0x7f) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Normalizes a required Bus Optional containing non-blank text.
      *
      * @param value required optional container
@@ -74,40 +108,6 @@ public interface Resource {
     }
 
     /**
-     * Tests the complete weak or strong HTTP entity-tag lexical shape required by SCIM version values.
-     *
-     * @param value candidate entity-tag
-     * @return {@code true} when the value has a valid quoted HTTP entity-tag shape
-     */
-    private static boolean isEntityTag(final String value) {
-        final int quote = value.startsWith("W/\"") ? 2 : value.startsWith(Symbol.DOUBLE_QUOTES) ? 0 : -1;
-        if (quote < 0 || value.length() <= quote + 1 || value.charAt(value.length() - 1) != Symbol.C_DOUBLE_QUOTES) {
-            return false;
-        }
-        for (int index = quote + 1; index < value.length() - 1; index++) {
-            final char character = value.charAt(index);
-            if (character == Symbol.C_DOUBLE_QUOTES || character <= 0x20 || character == 0x7f) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Returns the standard schema identifiers present in this resource representation.
-     *
-     * @return immutable schema URI list in wire order
-     */
-    List<String> schemas();
-
-    /**
-     * Returns service-provider-maintained resource metadata when assigned.
-     *
-     * @return immutable optional resource metadata
-     */
-    Optional<Meta> meta();
-
-    /**
      * Carries the common RFC 7643 resource attributes and top-level schema extension objects.
      *
      * @param schemas    non-empty unique schema URI list in wire order
@@ -115,7 +115,6 @@ public interface Resource {
      * @param externalId provisioning-client correlation identifier when present
      * @param meta       service-provider-maintained resource metadata when assigned
      * @param extensions extension objects keyed by their declared schema URIs
-     * @author Kimi Liu
      */
     record Common(List<String> schemas, Optional<String> id, Optional<String> externalId, Optional<Meta> meta,
             JsonValue.ObjectValue extensions) {
@@ -176,7 +175,6 @@ public interface Resource {
      * @param lastModified most recent modification time when known
      * @param version      complete HTTP entity-tag lexical value when versioning is enabled
      * @param location     absolute resource URI when assigned
-     * @author Kimi Liu
      */
     record Meta(String resourceType, Optional<Instant> created, Optional<Instant> lastModified,
             Optional<String> version, Optional<String> location) {
@@ -220,7 +218,6 @@ public interface Resource {
      * @param resourceType exact resource type name
      * @param id           service-provider-issued resource identifier
      * @param version      complete If-Match entity-tag when conditional mutation is requested
-     * @author Kimi Liu
      */
     record Reference(String resourceType, String id, Optional<String> version) {
 

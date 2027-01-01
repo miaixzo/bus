@@ -179,55 +179,118 @@ public record OpenIdProviderMetadata(AuthorizationServerMetadata authorizationSe
     }
 
     /**
-     * Identifies OAuth and OpenID Provider metadata members represented by the composed model.
+     * Returns the composed OAuth authorization endpoint.
      *
-     * @param name exact metadata member name
-     * @return {@code true} for a typed OAuth or OpenID Connect metadata component
+     * @return optional authorization endpoint
      */
-    private static boolean registered(final String name) {
-        return switch (name) {
-            case OAuth2.Metadata.ISSUER, OAuth2.Metadata.AUTHORIZATION_ENDPOINT, OAuth2.Metadata.TOKEN_ENDPOINT, OAuth2.Metadata.JWKS_URI, OAuth2.Metadata.REGISTRATION_ENDPOINT, OAuth2.Metadata.SCOPES_SUPPORTED, OAuth2.Metadata.RESPONSE_TYPES_SUPPORTED, OAuth2.Metadata.RESPONSE_MODES_SUPPORTED, OAuth2.Metadata.GRANT_TYPES_SUPPORTED, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, OAuth2.Metadata.SERVICE_DOCUMENTATION, OAuth2.Metadata.UI_LOCALES_SUPPORTED, OAuth2.Metadata.OP_POLICY_URI, OAuth2.Metadata.OP_TOS_URI, OpenIdConnect.Metadata.USERINFO_ENDPOINT, OpenIdConnect.Metadata.ACR_VALUES_SUPPORTED, OpenIdConnect.Metadata.SUBJECT_TYPES_SUPPORTED, OpenIdConnect.Metadata.ID_TOKEN_SIGNING_ALGORITHMS_SUPPORTED, OpenIdConnect.Metadata.ID_TOKEN_ENCRYPTION_ALGORITHMS_SUPPORTED, OpenIdConnect.Metadata.ID_TOKEN_ENCRYPTION_METHODS_SUPPORTED, OpenIdConnect.Metadata.USERINFO_SIGNING_ALGORITHMS_SUPPORTED, OpenIdConnect.Metadata.USERINFO_ENCRYPTION_ALGORITHMS_SUPPORTED, OpenIdConnect.Metadata.USERINFO_ENCRYPTION_METHODS_SUPPORTED, OpenIdConnect.Metadata.DISPLAY_VALUES_SUPPORTED, OpenIdConnect.Metadata.CLAIM_TYPES_SUPPORTED, OpenIdConnect.Metadata.CLAIMS_SUPPORTED, OpenIdConnect.Metadata.CLAIMS_LOCALES_SUPPORTED, OpenIdConnect.Metadata.CLAIMS_PARAMETER_SUPPORTED, OpenIdConnect.Metadata.REQUEST_PARAMETER_SUPPORTED, OpenIdConnect.Metadata.REQUEST_URI_PARAMETER_SUPPORTED, OpenIdConnect.Metadata.REQUIRE_REQUEST_URI_REGISTRATION, OpenIdConnect.Metadata.END_SESSION_ENDPOINT -> true;
-            default -> false;
-        };
+    public Optional<String> authorizationEndpoint() {
+        return authorizationServerMetadata.authorizationEndpoint();
     }
 
     /**
-     * Validates a mandatory HTTPS protocol URL.
+     * Returns the composed authorization-server issuer.
      *
-     * @param value        URL wire value
-     * @param queryAllowed whether query parameters are permitted
-     * @param label        safe diagnostic label
-     * @return unchanged validated URL
-     * @throws ValidateException if the URL is insecure or has forbidden components
+     * @return issuer identifier
      */
-    private static String secureUrl(final String value, final boolean queryAllowed, final String label) {
-        Assert.notBlank(value, label + " must not be blank");
-        final Url url;
-        try {
-            url = Url.parse(value);
-        } catch (RuntimeException cause) {
-            throw new ValidateException(label + " must be a valid URL", cause);
-        }
-        if (!value.equals(value.trim()) || !Protocol.HTTPS.name.equals(url.scheme()) || url.host().isEmpty()
-                || !url.username().isEmpty() || !url.password().isEmpty() || url.fragment() != null
-                || !queryAllowed && !url.query().isEmpty()) {
-            throw new ValidateException(label + " must be an HTTPS URL without userinfo or fragment"
-                    + (queryAllowed ? Normal.EMPTY : " or query"));
-        }
-        return value;
+    public String issuer() {
+        return authorizationServerMetadata.issuer();
     }
 
     /**
-     * Normalizes an optional HTTPS protocol URL.
+     * Returns the composed JWK Set endpoint.
      *
-     * @param value optional URL container
+     * @return optional JWK Set URI
+     */
+    public Optional<String> jwksUri() {
+        return authorizationServerMetadata.jwksUri();
+    }
+
+    /**
+     * Returns the composed supported response modes.
+     *
+     * @return immutable supported response modes
+     */
+    public List<String> responseModesSupported() {
+        return authorizationServerMetadata.responseModesSupported();
+    }
+
+    /**
+     * Returns the composed supported response types.
+     *
+     * @return immutable supported response types
+     */
+    public List<ResponseType> responseTypesSupported() {
+        return authorizationServerMetadata.responseTypesSupported();
+    }
+
+    /**
+     * Returns the composed supported scopes.
+     *
+     * @return immutable supported scopes
+     */
+    public List<String> scopesSupported() {
+        return authorizationServerMetadata.scopesSupported();
+    }
+
+    /**
+     * Returns the composed OAuth token endpoint.
+     *
+     * @return optional token endpoint
+     */
+    public Optional<String> tokenEndpoint() {
+        return authorizationServerMetadata.tokenEndpoint();
+    }
+
+    /**
+     * Returns the composed token-endpoint client authentication methods.
+     *
+     * @return immutable client authentication methods
+     */
+    public List<ClientAuthenticationMethod> tokenEndpointAuthMethodsSupported() {
+        return authorizationServerMetadata.tokenEndpointAuthMethodsSupported();
+    }
+
+    /**
+     * Returns a diagnostic summary without extension values.
+     *
+     * @return non-sensitive metadata summary
+     */
+    @Override
+    public String toString() {
+        return "OpenIdProviderMetadata[authorizationServerMetadata=" + authorizationServerMetadata
+                + ", userInfoEndpoint=" + userInfoEndpoint + ", subjectTypesSupported=" + subjectTypesSupported
+                + ", endSessionEndpoint=" + endSessionEndpoint + ", extensions=[REDACTED]]";
+    }
+
+    /**
+     * Validates and freezes BCP 47 language tags.
+     *
+     * @param values source language tags
+     * @param label  safe item label
+     * @return immutable ordered language tags
+     */
+    private static List<String> localeList(final List<String> values, final String label) {
+        final List<String> frozen = textList(values, label, false);
+        for (String value : frozen) {
+            try {
+                new Locale.Builder().setLanguageTag(value).build();
+            } catch (IllformedLocaleException cause) {
+                throw new ValidateException(label + " must be a valid BCP 47 tag", cause);
+            }
+        }
+        return frozen;
+    }
+
+    /**
+     * Normalizes one optional Boolean metadata member.
+     *
+     * @param value optional Boolean container
      * @param label safe diagnostic label
-     * @return normalized optional URL
+     * @return normalized Bus optional
      */
-    private static Optional<String> optionalSecureUrl(final Optional<String> value, final String label) {
+    private static Optional<Boolean> optionalBoolean(final Optional<Boolean> value, final String label) {
         Assert.notNull(value, label + " container must not be null");
-        final String present = value.getOrNull();
-        return Optional.ofNullable(present == null ? null : secureUrl(present, true, label));
+        return Optional.ofNullable(value.getOrNull());
     }
 
     /**
@@ -257,40 +320,91 @@ public record OpenIdProviderMetadata(AuthorizationServerMetadata authorizationSe
     }
 
     /**
-     * Normalizes one optional Boolean metadata member.
+     * Normalizes an optional HTTPS protocol URL.
      *
-     * @param value optional Boolean container
+     * @param value optional URL container
      * @param label safe diagnostic label
-     * @return normalized Bus optional
+     * @return normalized optional URL
      */
-    private static Optional<Boolean> optionalBoolean(final Optional<Boolean> value, final String label) {
+    private static Optional<String> optionalSecureUrl(final Optional<String> value, final String label) {
         Assert.notNull(value, label + " container must not be null");
-        return Optional.ofNullable(value.getOrNull());
+        final String present = value.getOrNull();
+        return Optional.ofNullable(present == null ? null : secureUrl(present, true, label));
     }
 
     /**
-     * Freezes a unique ordered list of typed metadata values.
+     * Identifies OAuth and OpenID Provider metadata members represented by the composed model.
      *
-     * @param <T>      immutable metadata value type
-     * @param values   source values
-     * @param label    safe item label
-     * @param required whether at least one value is required
-     * @return immutable ordered values
-     * @throws ValidateException if the list is empty when required or contains duplicates
+     * @param name exact metadata member name
+     * @return {@code true} for a typed OAuth or OpenID Connect metadata component
      */
-    private static <T> List<T> uniqueList(final List<T> values, final String label, final boolean required) {
-        Assert.notNull(values, label + " list must not be null");
-        if (required && values.isEmpty()) {
-            throw new ValidateException(label + " list must not be empty");
+    private static boolean registered(final String name) {
+        return switch (name) {
+            case OAuth2.Metadata.ISSUER, OAuth2.Metadata.AUTHORIZATION_ENDPOINT, OAuth2.Metadata.TOKEN_ENDPOINT, OAuth2.Metadata.JWKS_URI, OAuth2.Metadata.REGISTRATION_ENDPOINT, OAuth2.Metadata.SCOPES_SUPPORTED, OAuth2.Metadata.RESPONSE_TYPES_SUPPORTED, OAuth2.Metadata.RESPONSE_MODES_SUPPORTED, OAuth2.Metadata.GRANT_TYPES_SUPPORTED, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED, OAuth2.Metadata.TOKEN_ENDPOINT_AUTH_SIGNING_ALGORITHMS_SUPPORTED, OAuth2.Metadata.SERVICE_DOCUMENTATION, OAuth2.Metadata.UI_LOCALES_SUPPORTED, OAuth2.Metadata.OP_POLICY_URI, OAuth2.Metadata.OP_TOS_URI, OpenIdConnect.Metadata.USERINFO_ENDPOINT, OpenIdConnect.Metadata.ACR_VALUES_SUPPORTED, OpenIdConnect.Metadata.SUBJECT_TYPES_SUPPORTED, OpenIdConnect.Metadata.ID_TOKEN_SIGNING_ALGORITHMS_SUPPORTED, OpenIdConnect.Metadata.ID_TOKEN_ENCRYPTION_ALGORITHMS_SUPPORTED, OpenIdConnect.Metadata.ID_TOKEN_ENCRYPTION_METHODS_SUPPORTED, OpenIdConnect.Metadata.USERINFO_SIGNING_ALGORITHMS_SUPPORTED, OpenIdConnect.Metadata.USERINFO_ENCRYPTION_ALGORITHMS_SUPPORTED, OpenIdConnect.Metadata.USERINFO_ENCRYPTION_METHODS_SUPPORTED, OpenIdConnect.Metadata.DISPLAY_VALUES_SUPPORTED, OpenIdConnect.Metadata.CLAIM_TYPES_SUPPORTED, OpenIdConnect.Metadata.CLAIMS_SUPPORTED, OpenIdConnect.Metadata.CLAIMS_LOCALES_SUPPORTED, OpenIdConnect.Metadata.CLAIMS_PARAMETER_SUPPORTED, OpenIdConnect.Metadata.REQUEST_PARAMETER_SUPPORTED, OpenIdConnect.Metadata.REQUEST_URI_PARAMETER_SUPPORTED, OpenIdConnect.Metadata.REQUIRE_REQUEST_URI_REGISTRATION, OpenIdConnect.Metadata.END_SESSION_ENDPOINT -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Requires one exact value in a metadata list.
+     *
+     * @param <T>      metadata value type
+     * @param values   immutable source list
+     * @param required metadata value mandated by the applicable OpenID Connect profile
+     * @param label    safe list label
+     * @throws ValidateException if the required value is absent
+     */
+    private static <T> void requireContains(final List<T> values, final T required, final String label) {
+        if (!values.contains(required)) {
+            throw new ValidateException(label + " must contain " + required);
         }
-        final Set<T> unique = new HashSet<>(values.size());
-        for (T value : values) {
-            Assert.notNull(value, label + " must not be null");
-            if (!unique.add(value)) {
-                throw new ValidateException(label + " list must not contain duplicates");
+    }
+
+    /**
+     * Validates a mandatory HTTPS protocol URL.
+     *
+     * @param value        URL wire value
+     * @param queryAllowed whether query parameters are permitted
+     * @param label        safe diagnostic label
+     * @return unchanged validated URL
+     * @throws ValidateException if the URL is insecure or has forbidden components
+     */
+    private static String secureUrl(final String value, final boolean queryAllowed, final String label) {
+        Assert.notBlank(value, label + " must not be blank");
+        final Url url;
+        try {
+            url = Url.parse(value);
+        } catch (RuntimeException cause) {
+            throw new ValidateException(label + " must be a valid URL", cause);
+        }
+        if (!value.equals(value.trim()) || !Protocol.HTTPS.name.equals(url.scheme()) || url.host().isEmpty()
+                || !url.username().isEmpty() || !url.password().isEmpty() || url.fragment() != null
+                || !queryAllowed && !url.query().isEmpty()) {
+            throw new ValidateException(label + " must be an HTTPS URL without userinfo or fragment"
+                    + (queryAllowed ? Normal.EMPTY : " or query"));
+        }
+        return value;
+    }
+
+    /**
+     * Freezes a unique ordered list of JWT StringOrURI values.
+     *
+     * @param values source values
+     * @param label  safe item label
+     * @return immutable ordered values
+     */
+    private static List<String> stringOrUriList(final List<String> values, final String label) {
+        final List<String> frozen = textList(values, label, false);
+        for (String value : frozen) {
+            if (value.indexOf(Symbol.C_COLON) >= 0) {
+                try {
+                    new URI(value);
+                } catch (URISyntaxException cause) {
+                    throw new ValidateException(label + " must satisfy JWT StringOrURI syntax", cause);
+                }
             }
         }
-        return List.copyOf(values);
+        return frozen;
     }
 
     /**
@@ -317,142 +431,28 @@ public record OpenIdProviderMetadata(AuthorizationServerMetadata authorizationSe
     }
 
     /**
-     * Freezes a unique ordered list of JWT StringOrURI values.
+     * Freezes a unique ordered list of typed metadata values.
      *
-     * @param values source values
-     * @param label  safe item label
+     * @param <T>      immutable metadata value type
+     * @param values   source values
+     * @param label    safe item label
+     * @param required whether at least one value is required
      * @return immutable ordered values
+     * @throws ValidateException if the list is empty when required or contains duplicates
      */
-    private static List<String> stringOrUriList(final List<String> values, final String label) {
-        final List<String> frozen = textList(values, label, false);
-        for (String value : frozen) {
-            if (value.indexOf(Symbol.C_COLON) >= 0) {
-                try {
-                    new URI(value);
-                } catch (URISyntaxException cause) {
-                    throw new ValidateException(label + " must satisfy JWT StringOrURI syntax", cause);
-                }
+    private static <T> List<T> uniqueList(final List<T> values, final String label, final boolean required) {
+        Assert.notNull(values, label + " list must not be null");
+        if (required && values.isEmpty()) {
+            throw new ValidateException(label + " list must not be empty");
+        }
+        final Set<T> unique = new HashSet<>(values.size());
+        for (T value : values) {
+            Assert.notNull(value, label + " must not be null");
+            if (!unique.add(value)) {
+                throw new ValidateException(label + " list must not contain duplicates");
             }
         }
-        return frozen;
-    }
-
-    /**
-     * Validates and freezes BCP 47 language tags.
-     *
-     * @param values source language tags
-     * @param label  safe item label
-     * @return immutable ordered language tags
-     */
-    private static List<String> localeList(final List<String> values, final String label) {
-        final List<String> frozen = textList(values, label, false);
-        for (String value : frozen) {
-            try {
-                new Locale.Builder().setLanguageTag(value).build();
-            } catch (IllformedLocaleException cause) {
-                throw new ValidateException(label + " must be a valid BCP 47 tag", cause);
-            }
-        }
-        return frozen;
-    }
-
-    /**
-     * Requires one exact value in a metadata list.
-     *
-     * @param <T>      metadata value type
-     * @param values   immutable source list
-     * @param required metadata value mandated by the applicable OpenID Connect profile
-     * @param label    safe list label
-     * @throws ValidateException if the required value is absent
-     */
-    private static <T> void requireContains(final List<T> values, final T required, final String label) {
-        if (!values.contains(required)) {
-            throw new ValidateException(label + " must contain " + required);
-        }
-    }
-
-    /**
-     * Returns the composed authorization-server issuer.
-     *
-     * @return issuer identifier
-     */
-    public String issuer() {
-        return authorizationServerMetadata.issuer();
-    }
-
-    /**
-     * Returns the composed OAuth authorization endpoint.
-     *
-     * @return optional authorization endpoint
-     */
-    public Optional<String> authorizationEndpoint() {
-        return authorizationServerMetadata.authorizationEndpoint();
-    }
-
-    /**
-     * Returns the composed OAuth token endpoint.
-     *
-     * @return optional token endpoint
-     */
-    public Optional<String> tokenEndpoint() {
-        return authorizationServerMetadata.tokenEndpoint();
-    }
-
-    /**
-     * Returns the composed JWK Set endpoint.
-     *
-     * @return optional JWK Set URI
-     */
-    public Optional<String> jwksUri() {
-        return authorizationServerMetadata.jwksUri();
-    }
-
-    /**
-     * Returns the composed supported scopes.
-     *
-     * @return immutable supported scopes
-     */
-    public List<String> scopesSupported() {
-        return authorizationServerMetadata.scopesSupported();
-    }
-
-    /**
-     * Returns the composed supported response types.
-     *
-     * @return immutable supported response types
-     */
-    public List<ResponseType> responseTypesSupported() {
-        return authorizationServerMetadata.responseTypesSupported();
-    }
-
-    /**
-     * Returns the composed supported response modes.
-     *
-     * @return immutable supported response modes
-     */
-    public List<String> responseModesSupported() {
-        return authorizationServerMetadata.responseModesSupported();
-    }
-
-    /**
-     * Returns the composed token-endpoint client authentication methods.
-     *
-     * @return immutable client authentication methods
-     */
-    public List<ClientAuthenticationMethod> tokenEndpointAuthMethodsSupported() {
-        return authorizationServerMetadata.tokenEndpointAuthMethodsSupported();
-    }
-
-    /**
-     * Returns a diagnostic summary without extension values.
-     *
-     * @return non-sensitive metadata summary
-     */
-    @Override
-    public String toString() {
-        return "OpenIdProviderMetadata[authorizationServerMetadata=" + authorizationServerMetadata
-                + ", userInfoEndpoint=" + userInfoEndpoint + ", subjectTypesSupported=" + subjectTypesSupported
-                + ", endSessionEndpoint=" + endSessionEndpoint + ", extensions=[REDACTED]]";
+        return List.copyOf(values);
     }
 
 }

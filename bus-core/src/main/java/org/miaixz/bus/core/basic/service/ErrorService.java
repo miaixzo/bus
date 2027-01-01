@@ -42,22 +42,22 @@ package org.miaixz.bus.core.basic.service;
 public interface ErrorService {
 
     /**
-     * Called before the main request processing.
-     *
-     * @param ex The exception object.
-     * @return {@code true} if the execution chain should continue, {@code false} otherwise.
-     */
-    default boolean before(Exception ex) {
-        return true;
-    }
-
-    /**
      * Callback invoked after the main request processing is complete.
      *
      * @param ex The exception object.
      * @return {@code true} if the execution chain should continue, {@code false} otherwise.
      */
     default boolean after(Exception ex) {
+        return true;
+    }
+
+    /**
+     * Called before the main request processing.
+     *
+     * @param ex The exception object.
+     * @return {@code true} if the execution chain should continue, {@code false} otherwise.
+     */
+    default boolean before(Exception ex) {
         return true;
     }
 

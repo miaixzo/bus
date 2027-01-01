@@ -20,6 +20,7 @@
 package org.miaixz.bus.extra.mq.provider.kafka;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -66,45 +67,6 @@ public class KafkaProducer implements Producer {
     }
 
     /**
-     * Sends a {@link Message} to the specified Kafka topic. The message's topic and content are used to create a
-     * {@link ProducerRecord} which is then sent by the underlying Kafka producer.
-     *
-     * @param message The {@link Message} object to send, containing the topic and content.
-     */
-    @Override
-    public void send(final Message message) {
-        final long startedAt = System.nanoTime();
-        final byte[] content = message.content();
-        Logger.debug(
-                true,
-                "Extra",
-                "Kafka send started: topic={}, messageBytes={}",
-                message.topic(),
-                content == null ? 0 : content.length);
-        try {
-            this.producer.send(new ProducerRecord<>(message.topic(), content));
-            Logger.debug(
-                    false,
-                    "Extra",
-                    "Kafka send dispatched: topic={}, messageBytes={}, elapsedMs={}",
-                    message.topic(),
-                    content == null ? 0 : content.length,
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-        } catch (RuntimeException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "Kafka send failed: topic={}, messageBytes={}, exception={}, elapsedMs={}",
-                    message.topic(),
-                    content == null ? 0 : content.length,
-                    e.getClass().getSimpleName(),
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-            throw e;
-        }
-    }
-
-    /**
      * Closes the underlying Kafka producer and releases all associated resources. This method ensures that all buffered
      * records are sent and the producer is properly shut down.
      *
@@ -128,6 +90,58 @@ public class KafkaProducer implements Producer {
                     "Extra",
                     e,
                     "Kafka producer close failed: exception={}, elapsedMs={}",
+                    e.getClass().getSimpleName(),
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+            throw e;
+        }
+    }
+
+    /**
+     * Reports support for native message headers.
+     *
+     * @return true because this adapter maps headers to broker metadata
+     */
+    @Override
+    public boolean headers() {
+        return true;
+    }
+
+    /**
+     * Sends a {@link Message} to the specified Kafka topic. The message's topic and content are used to create a
+     * {@link ProducerRecord} which is then sent by the underlying Kafka producer.
+     *
+     * @param message The {@link Message} object to send, containing the topic and content.
+     */
+    @Override
+    public void send(final Message message) {
+        final long startedAt = System.nanoTime();
+        final byte[] content = message.content();
+        Logger.debug(
+                true,
+                "Extra",
+                "Kafka send started: topic={}, messageBytes={}",
+                message.topic(),
+                content == null ? 0 : content.length);
+        try {
+            var record = new ProducerRecord<String, byte[]>(message.topic(), content);
+            message.headers()
+                    .forEach((name, value) -> record.headers().add(name, value.getBytes(StandardCharsets.UTF_8)));
+            this.producer.send(record);
+            Logger.debug(
+                    false,
+                    "Extra",
+                    "Kafka send dispatched: topic={}, messageBytes={}, elapsedMs={}",
+                    message.topic(),
+                    content == null ? 0 : content.length,
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+        } catch (RuntimeException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "Kafka send failed: topic={}, messageBytes={}, exception={}, elapsedMs={}",
+                    message.topic(),
+                    content == null ? 0 : content.length,
                     e.getClass().getSimpleName(),
                     (System.nanoTime() - startedAt) / 1_000_000L);
             throw e;

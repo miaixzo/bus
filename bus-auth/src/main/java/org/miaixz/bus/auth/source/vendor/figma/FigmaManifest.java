@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.shared.jwt.JwtClaims;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -122,15 +121,21 @@ public class FigmaManifest implements VendorManifest<FigmaOptions> {
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.REQUIRED, Credential.Type.CLIENT_SECRET, List.of("current_user:read"),
             new VendorTargets(
-                    Optional.of(fixed("https://www.figma.com/oauth", Http.Method.GET, Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed
+                                    .of("https://www.figma.com/oauth", Http.Method.GET, Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://api.figma.com/v1/oauth/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_BASIC)),
-                    Optional.of(fixed("https://api.figma.com/v1/me", Http.Method.GET, Endpoint.Authentication.BEARER)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://api.figma.com/v1/me",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.BEARER)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://api.figma.com/v1/oauth/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_BASIC)),
@@ -156,12 +161,84 @@ public class FigmaManifest implements VendorManifest<FigmaOptions> {
     }
 
     /**
+     * Returns non-sensitive Figma presentation metadata.
+     *
+     * @return immutable management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Figma", "Figma OAuth app and current user login", "figma");
+    }
+
+    /**
+     * Returns one exact supported Figma manifest.
+     *
+     * @param variant requested variant
+     * @return exact immutable manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        if (SCIM.equals(variant)) {
+            return SCIM_VARIANT;
+        }
+        throw new ValidateException("Figma Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the login Variant followed by the administrator SCIM Variant.
+     *
+     * @return immutable two-Variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT, SCIM_VARIANT);
+    }
+
+    /**
+     * Returns the stable Figma routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Returns the frozen Figma administrator SCIM description.
      *
      * @return immutable SCIM description
      */
     static Realm.Description realmDescription() {
         return REALM_DESCRIPTION;
+    }
+
+    /**
+     * Creates one immutable registered Figma wire deviation.
+     *
+     * @param operation    affected Source operation
+     * @param location     exact wire location
+     * @param vendorName   exact Figma field name
+     * @param standardName corresponding standard field, or {@code null}
+     * @param mediaType    exact representation when applicable
+     * @param method       exact HTTP method
+     * @param enveloped    whether Figma wraps the response
+     * @return immutable deviation declaration
+     */
+    private static VendorDeviation deviation(
+            final String operation,
+            final VendorDeviation.Location location,
+            final String vendorName,
+            final String standardName,
+            final Optional<MediaType> mediaType,
+            final Http.Method method,
+            final boolean enveloped) {
+        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
+                method, enveloped);
     }
 
     /**
@@ -211,94 +288,6 @@ public class FigmaManifest implements VendorManifest<FigmaOptions> {
             final Http.Method method,
             final Endpoint.Authentication authentication) {
         return new VendorTargets.Template(value, method, Set.of(authentication), Optional.empty(), TlsClientAuth.NONE);
-    }
-
-    /**
-     * Creates one fixed credential-free HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
-    }
-
-    /**
-     * Creates one immutable registered Figma wire deviation.
-     *
-     * @param operation    affected Source operation
-     * @param location     exact wire location
-     * @param vendorName   exact Figma field name
-     * @param standardName corresponding standard field, or {@code null}
-     * @param mediaType    exact representation when applicable
-     * @param method       exact HTTP method
-     * @param enveloped    whether Figma wraps the response
-     * @return immutable deviation declaration
-     */
-    private static VendorDeviation deviation(
-            final String operation,
-            final VendorDeviation.Location location,
-            final String vendorName,
-            final String standardName,
-            final Optional<MediaType> mediaType,
-            final Http.Method method,
-            final boolean enveloped) {
-        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
-                method, enveloped);
-    }
-
-    /**
-     * Returns the stable Figma routing identifier.
-     *
-     * @return stable platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Figma presentation metadata.
-     *
-     * @return immutable management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Figma", "Figma OAuth app and current user login", "figma");
-    }
-
-    /**
-     * Returns the login Variant followed by the administrator SCIM Variant.
-     *
-     * @return immutable two-Variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT, SCIM_VARIANT);
-    }
-
-    /**
-     * Returns one exact supported Figma manifest.
-     *
-     * @param variant requested variant
-     * @return exact immutable manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        if (SCIM.equals(variant)) {
-            return SCIM_VARIANT;
-        }
-        throw new ValidateException("Figma Vendor variant is not supported");
     }
 
 }

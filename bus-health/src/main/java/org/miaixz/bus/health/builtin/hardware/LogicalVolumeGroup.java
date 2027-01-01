@@ -35,6 +35,16 @@ import org.miaixz.bus.core.lang.annotation.Immutable;
 public interface LogicalVolumeGroup {
 
     /**
+     * Gets a map containing information about the logical volumes in the logical volume group, represented to the file
+     * system as block devices. The keyset for the map represents a collection of the logical volumes, while the values
+     * associated with these keys represent the physical volumes mapped to each logical volume (if known).
+     *
+     * @return A map with the logical volume names as the key, and a set of associated physical volume names as the
+     *         value.
+     */
+    Map<String, Set<String>> getLogicalVolumes();
+
+    /**
      * Gets the logical volume group name.
      *
      * @return The name of the logical volume group.
@@ -47,15 +57,5 @@ public interface LogicalVolumeGroup {
      * @return A set with the names of the physical volumes.
      */
     Set<String> getPhysicalVolumes();
-
-    /**
-     * Gets a map containing information about the logical volumes in the logical volume group, represented to the file
-     * system as block devices. The keyset for the map represents a collection of the logical volumes, while the values
-     * associated with these keys represent the physical volumes mapped to each logical volume (if known).
-     *
-     * @return A map with the logical volume names as the key, and a set of associated physical volume names as the
-     *         value.
-     */
-    Map<String, Set<String>> getLogicalVolumes();
 
 }

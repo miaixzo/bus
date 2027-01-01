@@ -187,6 +187,70 @@ public class BigExcelWriter extends ExcelWriter {
     }
 
     /**
+     * Auto-sizes the specified column width for SXSSF sheets.
+     *
+     * @param columnIndex    The 0-based column index to auto-size.
+     * @param useMergedCells Whether to consider merged cells when calculating width.
+     * @param widthRatio     The width ratio multiplier to apply after auto-sizing.
+     * @return This {@code BigExcelWriter} instance for chaining.
+     */
+    @Override
+    public BigExcelWriter autoSizeColumn(final int columnIndex, final boolean useMergedCells, final float widthRatio) {
+        final SXSSFSheet sheet = (SXSSFSheet) this.sheet;
+        sheet.trackColumnForAutoSizing(columnIndex);
+        super.autoSizeColumn(columnIndex, useMergedCells, widthRatio);
+        sheet.untrackColumnForAutoSizing(columnIndex);
+        return this;
+    }
+
+    /**
+     * Auto-sizes all columns in the sheet for SXSSF sheets.
+     *
+     * @param useMergedCells Whether to consider merged cells when calculating width.
+     * @param widthRatio     The width ratio multiplier to apply after auto-sizing.
+     * @return This {@code BigExcelWriter} instance for chaining.
+     */
+    @Override
+    public BigExcelWriter autoSizeColumnAll(final boolean useMergedCells, final float widthRatio) {
+        final SXSSFSheet sheet = (SXSSFSheet) this.sheet;
+        sheet.trackAllColumnsForAutoSizing();
+        super.autoSizeColumnAll(useMergedCells, widthRatio);
+        sheet.untrackAllColumnsForAutoSizing();
+        return this;
+    }
+
+    /**
+     * Closes the writer, flushing to the target file if set and cleaning up temporary files.
+     */
+    @Override
+    public void close() {
+        if (null != this.targetFile && !isFlushed) {
+            flush();
+        }
+
+        // Clean up temporary files.
+        IoKit.close(this.workbook);
+        super.closeWithoutFlush();
+    }
+
+    /**
+     * Flushes the Excel workbook to the output stream. This method can only be called once.
+     *
+     * @param out        The output stream to write to.
+     * @param isCloseOut Whether to close the output stream after writing.
+     * @return This {@code ExcelWriter} instance for chaining.
+     * @throws InternalException If an I/O error occurs during writing.
+     */
+    @Override
+    public ExcelWriter flush(final OutputStream out, final boolean isCloseOut) throws InternalException {
+        if (!isFlushed) {
+            isFlushed = true;
+            return super.flush(out, isCloseOut);
+        }
+        return this;
+    }
+
+    /**
      * Implements the behavior defined by the supertype.
      *
      * @param config the Excel write configuration
@@ -198,6 +262,46 @@ public class BigExcelWriter extends ExcelWriter {
         if (config.isBigDataMode()) {
             disableDefaultStyle();
         }
+        return this;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param rowIndex row number.
+     * @return this.
+     */
+    @Override
+    public BigExcelWriter setCurrentRow(final int rowIndex) {
+        super.setCurrentRow(rowIndex);
+        return this;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param sheetIndex the zero-based sheet index
+     * @return this writer instance for chaining
+     */
+    @Override
+    public BigExcelWriter setSheet(final int sheetIndex) {
+        super.setSheet(sheetIndex);
+        reset();
+        setCurrentRow(0);
+        return this;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param sheetName the sheet name
+     * @return this writer instance for chaining
+     */
+    @Override
+    public BigExcelWriter setSheet(final String sheetName) {
+        super.setSheet(sheetName);
+        reset();
+        setCurrentRow(0);
         return this;
     }
 
@@ -242,110 +346,6 @@ public class BigExcelWriter extends ExcelWriter {
     }
 
     /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param sheetIndex the zero-based sheet index
-     * @return this writer instance for chaining
-     */
-    @Override
-    public BigExcelWriter setSheet(final int sheetIndex) {
-        super.setSheet(sheetIndex);
-        reset();
-        setCurrentRow(0);
-        return this;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param sheetName the sheet name
-     * @return this writer instance for chaining
-     */
-    @Override
-    public BigExcelWriter setSheet(final String sheetName) {
-        super.setSheet(sheetName);
-        reset();
-        setCurrentRow(0);
-        return this;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param rowIndex row number.
-     * @return this.
-     */
-    @Override
-    public BigExcelWriter setCurrentRow(final int rowIndex) {
-        super.setCurrentRow(rowIndex);
-        return this;
-    }
-
-    /**
-     * Auto-sizes the specified column width for SXSSF sheets.
-     *
-     * @param columnIndex    The 0-based column index to auto-size.
-     * @param useMergedCells Whether to consider merged cells when calculating width.
-     * @param widthRatio     The width ratio multiplier to apply after auto-sizing.
-     * @return This {@code BigExcelWriter} instance for chaining.
-     */
-    @Override
-    public BigExcelWriter autoSizeColumn(final int columnIndex, final boolean useMergedCells, final float widthRatio) {
-        final SXSSFSheet sheet = (SXSSFSheet) this.sheet;
-        sheet.trackColumnForAutoSizing(columnIndex);
-        super.autoSizeColumn(columnIndex, useMergedCells, widthRatio);
-        sheet.untrackColumnForAutoSizing(columnIndex);
-        return this;
-    }
-
-    /**
-     * Auto-sizes all columns in the sheet for SXSSF sheets.
-     *
-     * @param useMergedCells Whether to consider merged cells when calculating width.
-     * @param widthRatio     The width ratio multiplier to apply after auto-sizing.
-     * @return This {@code BigExcelWriter} instance for chaining.
-     */
-    @Override
-    public BigExcelWriter autoSizeColumnAll(final boolean useMergedCells, final float widthRatio) {
-        final SXSSFSheet sheet = (SXSSFSheet) this.sheet;
-        sheet.trackAllColumnsForAutoSizing();
-        super.autoSizeColumnAll(useMergedCells, widthRatio);
-        sheet.untrackAllColumnsForAutoSizing();
-        return this;
-    }
-
-    /**
-     * Flushes the Excel workbook to the output stream. This method can only be called once.
-     *
-     * @param out        The output stream to write to.
-     * @param isCloseOut Whether to close the output stream after writing.
-     * @return This {@code ExcelWriter} instance for chaining.
-     * @throws InternalException If an I/O error occurs during writing.
-     */
-    @Override
-    public ExcelWriter flush(final OutputStream out, final boolean isCloseOut) throws InternalException {
-        if (!isFlushed) {
-            isFlushed = true;
-            return super.flush(out, isCloseOut);
-        }
-        return this;
-    }
-
-    /**
-     * Closes the writer, flushing to the target file if set and cleaning up temporary files.
-     */
-    @Override
-    public void close() {
-        if (null != this.targetFile && !isFlushed) {
-            flush();
-        }
-
-        // Clean up temporary files.
-        IoKit.close(this.workbook);
-        super.closeWithoutFlush();
-    }
-
-    /**
      * Ensures there is enough capacity for the next rows.
      *
      * @param rowsToWrite rows that will be written next.
@@ -361,6 +361,53 @@ public class BigExcelWriter extends ExcelWriter {
             throw new IllegalStateException("autoSplitSheet is not supported in template mode");
         }
         switchToNextSheetIfNeeded(rowsToWrite);
+    }
+
+    /**
+     * Estimates how many rows a writeRow call will consume.
+     *
+     * @param rowBean          row object.
+     * @param isWriteKeyAsHead whether map/bean header row is written.
+     * @return estimated rows to write.
+     */
+    private int estimateRowsForWriteRow(final Object rowBean, final boolean isWriteKeyAsHead) {
+        if (!isWriteKeyAsHead || null == rowBean) {
+            return 1;
+        }
+        return rowBean instanceof Iterable ? 1 : 2;
+    }
+
+    /**
+     * Formats sheet name by configured pattern.
+     *
+     * @param sheetSeq sheet sequence.
+     * @return Formatted sheet name.
+     */
+    private String formatSheetName(final int sheetSeq) {
+        final String pattern = this.config.getSheetNamePattern();
+        try {
+            return String.format(pattern, sheetSeq);
+        } catch (final IllegalFormatException e) {
+            return StringKit.format("sheet_{}", sheetSeq);
+        }
+    }
+
+    /**
+     * Gets configured max rows per sheet.
+     *
+     * @return max rows per sheet.
+     */
+    private int getMaxRowsPerSheet() {
+        return this.config.getMaxRowsPerSheet();
+    }
+
+    /**
+     * Returns whether auto split is enabled.
+     *
+     * @return {@code true} if auto split enabled, {@code false} otherwise.
+     */
+    private boolean isAutoSplitEnabled() {
+        return this.config.isAutoSplitSheet();
     }
 
     /**
@@ -381,53 +428,6 @@ public class BigExcelWriter extends ExcelWriter {
 
         super.setSheet(nextSheetName);
         super.setCurrentRow(0);
-    }
-
-    /**
-     * Formats sheet name by configured pattern.
-     *
-     * @param sheetSeq sheet sequence.
-     * @return Formatted sheet name.
-     */
-    private String formatSheetName(final int sheetSeq) {
-        final String pattern = this.config.getSheetNamePattern();
-        try {
-            return String.format(pattern, sheetSeq);
-        } catch (final IllegalFormatException e) {
-            return StringKit.format("sheet_{}", sheetSeq);
-        }
-    }
-
-    /**
-     * Returns whether auto split is enabled.
-     *
-     * @return {@code true} if auto split enabled, {@code false} otherwise.
-     */
-    private boolean isAutoSplitEnabled() {
-        return this.config.isAutoSplitSheet();
-    }
-
-    /**
-     * Gets configured max rows per sheet.
-     *
-     * @return max rows per sheet.
-     */
-    private int getMaxRowsPerSheet() {
-        return this.config.getMaxRowsPerSheet();
-    }
-
-    /**
-     * Estimates how many rows a writeRow call will consume.
-     *
-     * @param rowBean          row object.
-     * @param isWriteKeyAsHead whether map/bean header row is written.
-     * @return estimated rows to write.
-     */
-    private int estimateRowsForWriteRow(final Object rowBean, final boolean isWriteKeyAsHead) {
-        if (!isWriteKeyAsHead || null == rowBean) {
-            return 1;
-        }
-        return rowBean instanceof Iterable ? 1 : 2;
     }
 
 }

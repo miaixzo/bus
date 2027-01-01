@@ -38,6 +38,17 @@ public class SetKit {
     }
 
     /**
+     * Returns an empty, unmodifiable {@link Set}.
+     *
+     * @param <T> The type of elements.
+     * @return An empty, unmodifiable {@link Set}.
+     * @see Collections#emptySet()
+     */
+    public static <T> Set<T> empty() {
+        return Collections.emptySet();
+    }
+
+    /**
      * Creates a new {@link HashSet} or {@link LinkedHashSet}. If the provided initial array is empty, a default initial
      * capacity is used.
      *
@@ -60,18 +71,6 @@ public class SetKit {
     @SafeVarargs
     public static <T> HashSet<T> of(final T... ts) {
         return _of(false, ts);
-    }
-
-    /**
-     * Creates a new {@link LinkedHashSet} from an array of elements.
-     *
-     * @param <T> The type of elements in the set.
-     * @param ts  The array of elements.
-     * @return A new {@link LinkedHashSet} object.
-     */
-    @SafeVarargs
-    public static <T> LinkedHashSet<T> ofLinked(final T... ts) {
-        return (LinkedHashSet<T>) _of(true, ts);
     }
 
     /**
@@ -156,6 +155,44 @@ public class SetKit {
     }
 
     /**
+     * Creates a new {@link LinkedHashSet} from an array of elements.
+     *
+     * @param <T> The type of elements in the set.
+     * @param ts  The array of elements.
+     * @return A new {@link LinkedHashSet} object.
+     */
+    @SafeVarargs
+    public static <T> LinkedHashSet<T> ofLinked(final T... ts) {
+        return (LinkedHashSet<T>) _of(true, ts);
+    }
+
+    /**
+     * Returns an unmodifiable {@link Set} containing only the specified element.
+     *
+     * @param <T>     The type of the element.
+     * @param element The single element to be contained in the set.
+     * @return An unmodifiable {@link Set} containing only the specified element.
+     */
+    public static <T> Set<T> singleton(final T element) {
+        return Collections.singleton(element);
+    }
+
+    /**
+     * Returns an unmodifiable view of the specified set.
+     *
+     * @param <T> The type of elements.
+     * @param c   The set for which an unmodifiable view is to be returned.
+     * @return An unmodifiable view of the specified set. If the input set is {@code null}, {@code null} is returned.
+     * @see Collections#unmodifiableSet(Set)
+     */
+    public static <T> Set<T> unmodifiable(final Set<? extends T> c) {
+        if (null == c) {
+            return null;
+        }
+        return Collections.unmodifiableSet(c);
+    }
+
+    /**
      * Converts an array of elements into an unmodifiable {@link Set}. Similar to Java 9's {@code Set.of} method.
      *
      * @param ts  The array of elements.
@@ -183,17 +220,6 @@ public class SetKit {
     }
 
     /**
-     * Returns an empty, unmodifiable {@link Set}.
-     *
-     * @param <T> The type of elements.
-     * @return An empty, unmodifiable {@link Set}.
-     * @see Collections#emptySet()
-     */
-    public static <T> Set<T> empty() {
-        return Collections.emptySet();
-    }
-
-    /**
      * Returns a new, mutable {@link HashSet} with an initial capacity of 0.
      *
      * @param <T> The type of elements.
@@ -204,17 +230,6 @@ public class SetKit {
     }
 
     /**
-     * Returns an unmodifiable {@link Set} containing only the specified element.
-     *
-     * @param <T>     The type of the element.
-     * @param element The single element to be contained in the set.
-     * @return An unmodifiable {@link Set} containing only the specified element.
-     */
-    public static <T> Set<T> singleton(final T element) {
-        return Collections.singleton(element);
-    }
-
-    /**
      * Returns a new, mutable {@link LinkedHashSet} with an initial capacity of 0.
      *
      * @param <T> The type of elements.
@@ -222,21 +237,6 @@ public class SetKit {
      */
     public static <T> Set<T> zeroLinked() {
         return new LinkedHashSet<>(0, 1);
-    }
-
-    /**
-     * Returns an unmodifiable view of the specified set.
-     *
-     * @param <T> The type of elements.
-     * @param c   The set for which an unmodifiable view is to be returned.
-     * @return An unmodifiable view of the specified set. If the input set is {@code null}, {@code null} is returned.
-     * @see Collections#unmodifiableSet(Set)
-     */
-    public static <T> Set<T> unmodifiable(final Set<? extends T> c) {
-        if (null == c) {
-            return null;
-        }
-        return Collections.unmodifiableSet(c);
     }
 
     /**

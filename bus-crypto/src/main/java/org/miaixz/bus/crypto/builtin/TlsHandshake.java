@@ -20,9 +20,8 @@
 package org.miaixz.bus.crypto.builtin;
 
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
-import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.net.tls.TlsParameters;
 
 /**
  * Immutable TLS handshake metadata.
@@ -42,9 +41,19 @@ public record TlsHandshake(String protocol, String cipher, CertificateChain peer
      * @param peer     peer certificate chain
      */
     public TlsHandshake {
-        protocol = validateToken(protocol, "TLS protocol");
-        cipher = validateToken(cipher, "TLS cipher");
+        protocol = TlsParameters.validateToken(protocol, "TLS protocol");
+        cipher = TlsParameters.validateToken(cipher, "TLS cipher");
         peer = Assert.notNull(peer, () -> new ValidateException("Peer certificate chain must not be null"));
+    }
+
+    /**
+     * Returns the negotiated cipher.
+     *
+     * @return cipher
+     */
+    @Override
+    public String cipher() {
+        return cipher;
     }
 
     /**
@@ -60,17 +69,13 @@ public record TlsHandshake(String protocol, String cipher, CertificateChain peer
     }
 
     /**
-     * Validates a single-line token.
+     * Returns the peer certificate chain.
      *
-     * @param value value
-     * @param name  field name
-     * @return token
+     * @return peer chain
      */
-    private static String validateToken(final String value, final String name) {
-        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException(name + " must be non-blank and single-line");
-        }
-        return value.trim();
+    @Override
+    public CertificateChain peer() {
+        return peer;
     }
 
     /**
@@ -81,26 +86,6 @@ public record TlsHandshake(String protocol, String cipher, CertificateChain peer
     @Override
     public String protocol() {
         return protocol;
-    }
-
-    /**
-     * Returns the negotiated cipher.
-     *
-     * @return cipher
-     */
-    @Override
-    public String cipher() {
-        return cipher;
-    }
-
-    /**
-     * Returns the peer certificate chain.
-     *
-     * @return peer chain
-     */
-    @Override
-    public CertificateChain peer() {
-        return peer;
     }
 
     /**

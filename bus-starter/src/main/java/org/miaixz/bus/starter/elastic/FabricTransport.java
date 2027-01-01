@@ -91,6 +91,36 @@ final class FabricTransport implements ElasticsearchTransport {
     }
 
     /**
+     * Closes the SDK transport and its underlying Fabric HTTP client.
+     *
+     * @throws IOException if the SDK transport cannot be closed
+     */
+    @Override
+    public void close() throws IOException {
+        this.delegate.close();
+    }
+
+    /**
+     * Returns the mapper used for Elasticsearch JSON payloads.
+     *
+     * @return mapper used by the SDK transport delegate
+     */
+    @Override
+    public JsonpMapper jsonpMapper() {
+        return this.delegate.jsonpMapper();
+    }
+
+    /**
+     * Returns the options used when a request supplies no override.
+     *
+     * @return default SDK transport options
+     */
+    @Override
+    public TransportOptions options() {
+        return this.delegate.options();
+    }
+
+    /**
      * Executes a typed Elasticsearch request synchronously using the applicable replay policy.
      *
      * @param <RequestT>  endpoint request type
@@ -136,6 +166,29 @@ final class FabricTransport implements ElasticsearchTransport {
     }
 
     /**
+     * Returns the HTTP client used by the SDK transport delegate.
+     *
+     * @return underlying Fabric HTTP transport client
+     */
+    public TransportHttpClient httpClient() {
+        return this.delegate.httpClient();
+    }
+
+    /**
+     * Copies this transport with replacement options, mapper or instrumentation.
+     *
+     * @param options         replacement options, or {@code null} to keep the current ones
+     * @param mapper          replacement mapper, or {@code null} to keep the current one
+     * @param instrumentation replacement instrumentation, or {@code null} to keep the current one
+     * @return copied transport
+     */
+    protected FabricTransport cloneWith(TransportOptions options, JsonpMapper mapper, Instrumentation instrumentation) {
+        return new FabricTransport(httpClient(), options == null ? options() : options,
+                mapper == null ? jsonpMapper() : mapper,
+                instrumentation == null ? this.instrumentation : instrumentation);
+    }
+
+    /**
      * Disables SDK replay for writes before the SDK can install its retry wrapper. The HTTP adapter still permits
      * switching nodes when authoritative delivery facts establish that the write was not processed.
      *
@@ -158,59 +211,6 @@ final class FabricTransport implements ElasticsearchTransport {
             return options;
         }
         return effective.toBuilder().retryConfig(RetryConfig.disabled()).build();
-    }
-
-    /**
-     * Returns the mapper used for Elasticsearch JSON payloads.
-     *
-     * @return mapper used by the SDK transport delegate
-     */
-    @Override
-    public JsonpMapper jsonpMapper() {
-        return this.delegate.jsonpMapper();
-    }
-
-    /**
-     * Returns the options used when a request supplies no override.
-     *
-     * @return default SDK transport options
-     */
-    @Override
-    public TransportOptions options() {
-        return this.delegate.options();
-    }
-
-    /**
-     * Returns the HTTP client used by the SDK transport delegate.
-     *
-     * @return underlying Fabric HTTP transport client
-     */
-    public TransportHttpClient httpClient() {
-        return this.delegate.httpClient();
-    }
-
-    /**
-     * Closes the SDK transport and its underlying Fabric HTTP client.
-     *
-     * @throws IOException if the SDK transport cannot be closed
-     */
-    @Override
-    public void close() throws IOException {
-        this.delegate.close();
-    }
-
-    /**
-     * Copies this transport with replacement options, mapper or instrumentation.
-     *
-     * @param options         replacement options, or {@code null} to keep the current ones
-     * @param mapper          replacement mapper, or {@code null} to keep the current one
-     * @param instrumentation replacement instrumentation, or {@code null} to keep the current one
-     * @return copied transport
-     */
-    protected FabricTransport cloneWith(TransportOptions options, JsonpMapper mapper, Instrumentation instrumentation) {
-        return new FabricTransport(httpClient(), options == null ? options() : options,
-                mapper == null ? jsonpMapper() : mapper,
-                instrumentation == null ? this.instrumentation : instrumentation);
     }
 
 }

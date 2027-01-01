@@ -44,6 +44,17 @@ public class McpProcessManager {
     }
 
     /**
+     * Returns whether the process with the given ID is alive.
+     *
+     * @param id process identifier
+     * @return true if running
+     */
+    public boolean isAlive(String id) {
+        Process p = processes.get(id);
+        return p != null && p.isAlive();
+    }
+
+    /**
      * Starts a subprocess when its identifier does not already belong to a running process.
      *
      * @param id      process identifier
@@ -84,17 +95,6 @@ public class McpProcessManager {
             process.destroyForcibly();
             return null;
         });
-    }
-
-    /**
-     * Returns whether the process with the given ID is alive.
-     *
-     * @param id process identifier
-     * @return true if running
-     */
-    public boolean isAlive(String id) {
-        Process p = processes.get(id);
-        return p != null && p.isAlive();
     }
 
 }

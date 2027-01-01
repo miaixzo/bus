@@ -29,26 +29,11 @@ import org.miaixz.bus.metrics.magic.TimerSnapshot;
 public interface Histogram {
 
     /**
-     * Record a single observed value.
-     *
-     * @param value finite observed value, such as a response size in bytes
-     * @throws IllegalArgumentException when the value is not finite
-     */
-    void record(double value);
-
-    /**
      * Returns the total number of recorded values.
      *
      * @return recorded value count
      */
     long count();
-
-    /**
-     * Returns the sum of all recorded values.
-     *
-     * @return sum of recorded values
-     */
-    double totalAmount();
 
     /**
      * Returns the maximum recorded value.
@@ -67,10 +52,25 @@ public interface Histogram {
     double percentile(double p);
 
     /**
+     * Record a single observed value.
+     *
+     * @param value finite observed value, such as a response size in bytes
+     * @throws IllegalArgumentException when the value is not finite
+     */
+    void record(double value);
+
+    /**
      * Returns an atomic snapshot for cross-instance aggregation.
      *
      * @return timer snapshot
      */
     TimerSnapshot snapshot();
+
+    /**
+     * Returns the sum of all recorded values.
+     *
+     * @return sum of recorded values
+     */
+    double totalAmount();
 
 }

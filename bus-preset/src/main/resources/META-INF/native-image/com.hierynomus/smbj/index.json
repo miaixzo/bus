@@ -1,0 +1,17 @@
+[
+  {
+    "latest": true,
+    "metadata-version": "0.15.0",
+    "source-code-url": "https://repo.maven.apache.org/maven2/com/hierynomus/smbj/$version$/smbj-$version$-sources.jar",
+    "repository-url": "https://github.com/hierynomus/smbj",
+    "documentation-url": "https://repo.maven.apache.org/maven2/com/hierynomus/smbj/$version$/smbj-$version$-javadoc.jar",
+    "description": "SMBJ provides an SMB 2 and 3 client and a Java NIO file system provider.",
+    "tested-versions": [
+      "0.15.0"
+    ],
+    "allowed-packages": [
+      "com.hierynomus.smbfs",
+      "com.hierynomus.smbj"
+    ]
+  }
+]

@@ -107,7 +107,6 @@ public class JwtIssuer {
      * @param audiences       non-empty, duplicate-free audiences in output order
      * @param lifetime        positive validity duration
      * @param subjectRequired whether caller claims must contain {@code sub}
-     * @author Kimi Liu
      */
     public record Profile(String issuer, List<String> audiences, Duration lifetime, boolean subjectRequired) {
 
@@ -146,7 +145,6 @@ public class JwtIssuer {
      * @param profile immutable generated-claim profile
      * @param header  JOSE Header containing an allowed protected signing algorithm
      * @param claims  subject, optional not-before, and protocol/application extension claims
-     * @author Kimi Liu
      */
     public record Request(Profile profile, JoseHeader header, JsonValue.ObjectValue claims) {
 

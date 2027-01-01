@@ -108,49 +108,6 @@ public class MapperClassPathScanner extends ClassPathBeanDefinitionScanner {
     }
 
     /**
-     * Configures the scanning filters. It sets up rules to search for interfaces based on annotations or a marker
-     * interface. By default, it scans all interfaces and excludes package-info.java.
-     */
-    public void registerFilters() {
-        boolean acceptAllInterfaces = true;
-
-        // Add annotation filter if specified.
-        if (this.annotationClass != null) {
-            addIncludeFilter(new AnnotationTypeFilter(this.annotationClass));
-            acceptAllInterfaces = false;
-        }
-
-        // Add marker interface filter, ignoring the marker interface itself.
-        if (this.markerInterface != null) {
-            addIncludeFilter(new AssignableTypeFilter(this.markerInterface) {
-
-                /**
-                 * Prevents the marker interface itself from matching the assignable-type filter.
-                 *
-                 * @param className candidate class name
-                 * @return always {@code false}
-                 */
-                @Override
-                protected boolean matchClassName(String className) {
-                    return false;
-                }
-
-            });
-            acceptAllInterfaces = false;
-        }
-
-        // If no specific filters are set, include all interfaces.
-        if (acceptAllInterfaces) {
-            addIncludeFilter((metadataReader, metadataReaderFactory) -> true);
-        }
-
-        // Exclude package-info.java files.
-        addExcludeFilter(
-                (metadataReader, metadataReaderFactory) -> metadataReader.getClassMetadata().getClassName()
-                        .endsWith("package-info"));
-    }
-
-    /**
      * Scans the specified base packages for mapper interfaces and registers them as beans. It logs a warning if no
      * mappers are found.
      *
@@ -285,81 +242,6 @@ public class MapperClassPathScanner extends ClassPathBeanDefinitionScanner {
     }
 
     /**
-     * Processes the scanned bean definitions, configuring them as {@link MapperFactoryBean} instances. It sets the
-     * mapper interface, SqlSessionFactory/SqlSessionTemplate, and other properties.
-     *
-     * @param beanDefinitions The set of scanned bean definitions.
-     */
-    private void processBeanDefinitions(Set<BeanDefinitionHolder> beanDefinitions) {
-        GenericBeanDefinition definition;
-        for (BeanDefinitionHolder holder : beanDefinitions) {
-            definition = (GenericBeanDefinition) holder.getBeanDefinition();
-            String beanClassName = definition.getBeanClassName();
-            Class<?> mapperInterface;
-            try {
-                mapperInterface = Resources.classForName(beanClassName);
-            } catch (ClassNotFoundException e) {
-                throw new BeanDefinitionStoreException("Failed to load mapper interface " + beanClassName, e);
-            }
-
-            // Preserve the mapper product type before replacing the interface definition with its FactoryBean.
-            definition.getConstructorArgumentValues().addGenericArgumentValue(mapperInterface);
-            definition.setAttribute(FactoryBean.OBJECT_TYPE_ATTRIBUTE, mapperInterface);
-            definition.setBeanClass(this.mapperFactoryBeanClass);
-            definition.getPropertyValues().add("mapperInterface", mapperInterface);
-
-            boolean explicitFactoryUsed = false;
-            if (StringKit.hasText(this.sqlSessionFactoryBeanName)) {
-                definition.getPropertyValues()
-                        .add("sqlSessionFactory", new RuntimeBeanReference(this.sqlSessionFactoryBeanName));
-                explicitFactoryUsed = true;
-            } else if (this.sqlSessionFactory != null) {
-                definition.getPropertyValues().add("sqlSessionFactory", this.sqlSessionFactory);
-                explicitFactoryUsed = true;
-            }
-
-            if (StringKit.hasText(this.sqlSessionTemplateBeanName)) {
-                if (explicitFactoryUsed) {
-                    Logger.warn(
-                            false,
-                            "Starter",
-                            "Cannot use both sqlSessionTemplate and sqlSessionFactory together. sqlSessionFactory is ignored");
-                }
-                definition.getPropertyValues()
-                        .add("sqlSessionTemplate", new RuntimeBeanReference(this.sqlSessionTemplateBeanName));
-                explicitFactoryUsed = true;
-            } else if (this.sqlSessionTemplate != null) {
-                if (explicitFactoryUsed) {
-                    Logger.warn(
-                            false,
-                            "Starter",
-                            "Cannot use both sqlSessionTemplate and sqlSessionFactory together. sqlSessionFactory is ignored");
-                }
-                definition.getPropertyValues().add("sqlSessionTemplate", this.sqlSessionTemplate);
-                explicitFactoryUsed = true;
-            }
-
-            // Use the framework session so default mappers share its exception translation and executor policy.
-            // Keep an explicit bean reference for AOT compatibility.
-            if (!explicitFactoryUsed) {
-                definition.getPropertyValues()
-                        .add("sqlSessionTemplate", new RuntimeBeanReference("sqlSessionTemplate"));
-            }
-        }
-    }
-
-    /**
-     * Determines if a bean definition is a candidate for a mapper. It must be an interface and independent.
-     *
-     * @param beanDefinition The bean definition to check.
-     * @return {@code true} if it is a candidate component, {@code false} otherwise.
-     */
-    @Override
-    protected boolean isCandidateComponent(AnnotatedBeanDefinition beanDefinition) {
-        return beanDefinition.getMetadata().isInterface() && beanDefinition.getMetadata().isIndependent();
-    }
-
-    /**
      * Checks if a bean with the given name is already defined to prevent duplicates.
      *
      * @param beanName       The name of the bean.
@@ -379,6 +261,60 @@ public class MapperClassPathScanner extends ClassPathBeanDefinitionScanner {
                     beanDefinition.getBeanClassName());
             return false;
         }
+    }
+
+    /**
+     * Determines if a bean definition is a candidate for a mapper. It must be an interface and independent.
+     *
+     * @param beanDefinition The bean definition to check.
+     * @return {@code true} if it is a candidate component, {@code false} otherwise.
+     */
+    @Override
+    protected boolean isCandidateComponent(AnnotatedBeanDefinition beanDefinition) {
+        return beanDefinition.getMetadata().isInterface() && beanDefinition.getMetadata().isIndependent();
+    }
+
+    /**
+     * Configures the scanning filters. It sets up rules to search for interfaces based on annotations or a marker
+     * interface. By default, it scans all interfaces and excludes package-info.java.
+     */
+    public void registerFilters() {
+        boolean acceptAllInterfaces = true;
+
+        // Add annotation filter if specified.
+        if (this.annotationClass != null) {
+            addIncludeFilter(new AnnotationTypeFilter(this.annotationClass));
+            acceptAllInterfaces = false;
+        }
+
+        // Add marker interface filter, ignoring the marker interface itself.
+        if (this.markerInterface != null) {
+            addIncludeFilter(new AssignableTypeFilter(this.markerInterface) {
+
+                /**
+                 * Prevents the marker interface itself from matching the assignable-type filter.
+                 *
+                 * @param className candidate class name
+                 * @return always {@code false}
+                 */
+                @Override
+                protected boolean matchClassName(String className) {
+                    return false;
+                }
+
+            });
+            acceptAllInterfaces = false;
+        }
+
+        // If no specific filters are set, include all interfaces.
+        if (acceptAllInterfaces) {
+            addIncludeFilter((metadataReader, metadataReaderFactory) -> true);
+        }
+
+        // Exclude package-info.java files.
+        addExcludeFilter(
+                (metadataReader, metadataReaderFactory) -> metadataReader.getClassMetadata().getClassName()
+                        .endsWith("package-info"));
     }
 
     /**
@@ -442,6 +378,70 @@ public class MapperClassPathScanner extends ClassPathBeanDefinitionScanner {
      */
     public void setSqlSessionTemplateBeanName(String sqlSessionTemplateBeanName) {
         this.sqlSessionTemplateBeanName = sqlSessionTemplateBeanName;
+    }
+
+    /**
+     * Processes the scanned bean definitions, configuring them as {@link MapperFactoryBean} instances. It sets the
+     * mapper interface, SqlSessionFactory/SqlSessionTemplate, and other properties.
+     *
+     * @param beanDefinitions The set of scanned bean definitions.
+     */
+    private void processBeanDefinitions(Set<BeanDefinitionHolder> beanDefinitions) {
+        GenericBeanDefinition definition;
+        for (BeanDefinitionHolder holder : beanDefinitions) {
+            definition = (GenericBeanDefinition) holder.getBeanDefinition();
+            String beanClassName = definition.getBeanClassName();
+            Class<?> mapperInterface;
+            try {
+                mapperInterface = Resources.classForName(beanClassName);
+            } catch (ClassNotFoundException e) {
+                throw new BeanDefinitionStoreException("Failed to load mapper interface " + beanClassName, e);
+            }
+
+            // Preserve the mapper product type before replacing the interface definition with its FactoryBean.
+            definition.getConstructorArgumentValues().addGenericArgumentValue(mapperInterface);
+            definition.setAttribute(FactoryBean.OBJECT_TYPE_ATTRIBUTE, mapperInterface);
+            definition.setBeanClass(this.mapperFactoryBeanClass);
+            definition.getPropertyValues().add("mapperInterface", mapperInterface);
+
+            boolean explicitFactoryUsed = false;
+            if (StringKit.hasText(this.sqlSessionFactoryBeanName)) {
+                definition.getPropertyValues()
+                        .add("sqlSessionFactory", new RuntimeBeanReference(this.sqlSessionFactoryBeanName));
+                explicitFactoryUsed = true;
+            } else if (this.sqlSessionFactory != null) {
+                definition.getPropertyValues().add("sqlSessionFactory", this.sqlSessionFactory);
+                explicitFactoryUsed = true;
+            }
+
+            if (StringKit.hasText(this.sqlSessionTemplateBeanName)) {
+                if (explicitFactoryUsed) {
+                    Logger.warn(
+                            false,
+                            "Starter",
+                            "Cannot use both sqlSessionTemplate and sqlSessionFactory together. sqlSessionFactory is ignored");
+                }
+                definition.getPropertyValues()
+                        .add("sqlSessionTemplate", new RuntimeBeanReference(this.sqlSessionTemplateBeanName));
+                explicitFactoryUsed = true;
+            } else if (this.sqlSessionTemplate != null) {
+                if (explicitFactoryUsed) {
+                    Logger.warn(
+                            false,
+                            "Starter",
+                            "Cannot use both sqlSessionTemplate and sqlSessionFactory together. sqlSessionFactory is ignored");
+                }
+                definition.getPropertyValues().add("sqlSessionTemplate", this.sqlSessionTemplate);
+                explicitFactoryUsed = true;
+            }
+
+            // Use the framework session so default mappers share its exception translation and executor policy.
+            // Keep an explicit bean reference for AOT compatibility.
+            if (!explicitFactoryUsed) {
+                definition.getPropertyValues()
+                        .add("sqlSessionTemplate", new RuntimeBeanReference("sqlSessionTemplate"));
+            }
+        }
     }
 
 }

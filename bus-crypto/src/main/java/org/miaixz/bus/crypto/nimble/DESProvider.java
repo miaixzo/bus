@@ -41,13 +41,21 @@ public class DESProvider implements Provider {
     }
 
     /**
-     * Returns the stable DES algorithm name used to register this provider.
+     * Decrypts the given content using DES with the provided key.
      *
-     * @return {@link Algorithm#DES} algorithm value
+     * @param key     The decryption key as a string. It will be converted to bytes using the platform's default
+     *                charset.
+     * @param content The content to be decrypted as a byte array.
+     * @return The decrypted content as a byte array.
+     * @throws InternalException if the key is null or empty.
      */
     @Override
-    public String type() {
-        return Algorithm.DES.getValue();
+    public byte[] decrypt(String key, byte[] content) {
+        if (StringKit.isEmpty(key)) {
+            throw new InternalException("key is null!");
+        }
+        DES des = new DES(key.getBytes());
+        return des.decrypt(content);
     }
 
     /**
@@ -69,21 +77,13 @@ public class DESProvider implements Provider {
     }
 
     /**
-     * Decrypts the given content using DES with the provided key.
+     * Returns the stable DES algorithm name used to register this provider.
      *
-     * @param key     The decryption key as a string. It will be converted to bytes using the platform's default
-     *                charset.
-     * @param content The content to be decrypted as a byte array.
-     * @return The decrypted content as a byte array.
-     * @throws InternalException if the key is null or empty.
+     * @return {@link Algorithm#DES} algorithm value
      */
     @Override
-    public byte[] decrypt(String key, byte[] content) {
-        if (StringKit.isEmpty(key)) {
-            throw new InternalException("key is null!");
-        }
-        DES des = new DES(key.getBytes());
-        return des.decrypt(content);
+    public String type() {
+        return Algorithm.DES.getValue();
     }
 
 }

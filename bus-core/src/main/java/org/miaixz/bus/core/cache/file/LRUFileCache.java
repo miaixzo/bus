@@ -76,7 +76,7 @@ public class LRUFileCache extends AbstractFileCache {
     protected Cache<File, byte[]> initCache() {
         // The cache capacity is managed by the parent class in terms of byte size,
         // while the underlying LRUCache manages the number of items.
-        return new LRUCache<>(this.capacity, super.timeout) {
+        return new LRUCache<>(0, super.timeout) {
 
             @Serial
             private static final long serialVersionUID = 2535385500001L;
@@ -88,7 +88,25 @@ public class LRUFileCache extends AbstractFileCache {
              */
             @Override
             public boolean isFull() {
-                return LRUFileCache.this.usedSize > this.capacity;
+                return (long) LRUFileCache.this.usedSize + LRUFileCache.this.pendingSize > LRUFileCache.this.capacity;
+            }
+
+            /**
+             * Removes expired entries and then the least recently used files until the byte capacity is met.
+             *
+             * @return the number of removed files
+             */
+            @Override
+            protected int pruneCache() {
+                int count = super.pruneCache();
+                final java.util.Iterator<org.miaixz.bus.core.cache.provider.CacheObject<File, byte[]>> values = cacheObjIter();
+                while (isFull() && values.hasNext()) {
+                    final org.miaixz.bus.core.cache.provider.CacheObject<File, byte[]> entry = values.next();
+                    values.remove();
+                    onRemove(entry.getKey(), entry.getValue());
+                    count++;
+                }
+                return count;
             }
 
             /**

@@ -105,19 +105,16 @@ public class AioServer implements AutoCloseable {
     }
 
     /**
-     * Closes a partially transferred channel.
-     *
-     * @param channel closeable channel
+     * Closes the listener and accepted channels.
      */
-    private static void closeOpened(final AutoCloseable channel) {
-        if (channel == null) {
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
             return;
         }
-        try {
-            channel.close();
-        } catch (final Exception ignored) {
-            // The start or accept failure remains authoritative.
-        }
+        lifecycle.close(this);
+        server = null;
+        consumer = null;
     }
 
     /**
@@ -159,6 +156,29 @@ public class AioServer implements AutoCloseable {
      */
     public State state() {
         return lifecycle.state();
+    }
+
+    /**
+     * Wraps and publishes an accepted native channel.
+     *
+     * @param channel accepted channel
+     */
+    private void accepted(final AsynchronousSocketChannel channel) {
+        if (closed.get()) {
+            closeOpened(channel);
+            return;
+        }
+        AioChannel accepted = null;
+        try {
+            accepted = AioChannel.accepted(channel, group.dispatcher(), lifecycle, options);
+            consumer.accept(accepted);
+        } catch (final RuntimeException e) {
+            if (accepted != null) {
+                accepted.close();
+            } else {
+                closeOpened(channel);
+            }
+        }
     }
 
     /**
@@ -209,39 +229,19 @@ public class AioServer implements AutoCloseable {
     }
 
     /**
-     * Wraps and publishes an accepted native channel.
+     * Closes a partially transferred channel.
      *
-     * @param channel accepted channel
+     * @param channel closeable channel
      */
-    private void accepted(final AsynchronousSocketChannel channel) {
-        if (closed.get()) {
-            closeOpened(channel);
+    private static void closeOpened(final AutoCloseable channel) {
+        if (channel == null) {
             return;
         }
-        AioChannel accepted = null;
         try {
-            accepted = AioChannel.accepted(channel, group.dispatcher(), lifecycle, options);
-            consumer.accept(accepted);
-        } catch (final RuntimeException e) {
-            if (accepted != null) {
-                accepted.close();
-            } else {
-                closeOpened(channel);
-            }
+            channel.close();
+        } catch (final Exception ignored) {
+            // The start or accept failure remains authoritative.
         }
-    }
-
-    /**
-     * Closes the listener and accepted channels.
-     */
-    @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        lifecycle.close(this);
-        server = null;
-        consumer = null;
     }
 
 }

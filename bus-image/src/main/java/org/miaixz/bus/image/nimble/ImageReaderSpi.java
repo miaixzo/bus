@@ -29,7 +29,7 @@ import org.miaixz.bus.image.nimble.stream.BytesWithImageDescriptor;
 import org.miaixz.bus.image.nimble.stream.ImageFileInputStream;
 
 /**
- * Represents the ImageReaderSpi type.
+ * ImageIO service-provider descriptor that recognizes DICOM inputs and creates the DICOM image reader.
  *
  * @author Kimi Liu
  */
@@ -74,17 +74,6 @@ public class ImageReaderSpi extends javax.imageio.spi.ImageReaderSpi {
     }
 
     /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "DICOM Image Reader";
-    }
-
-    /**
      * Determines whether decode input.
      *
      * @param source the source.
@@ -113,6 +102,17 @@ public class ImageReaderSpi extends javax.imageio.spi.ImageReaderSpi {
     @Override
     public javax.imageio.ImageReader createReaderInstance(Object extension) {
         return new ImageReader(this);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "DICOM Image Reader";
     }
 
 }

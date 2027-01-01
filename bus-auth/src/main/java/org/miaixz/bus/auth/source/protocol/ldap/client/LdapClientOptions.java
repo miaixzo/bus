@@ -104,18 +104,38 @@ public record LdapClientOptions(String host, int port, SecurityMode securityMode
     }
 
     /**
-     * Normalizes one single-line remote host without attempting DNS resolution.
+     * Returns this already immutable LDAP client configuration snapshot.
      *
-     * @param value configured host name or address
-     * @return trimmed single-line host
-     * @throws ValidateException if the host is blank or contains a line break
+     * @return this immutable options value
      */
-    private static String normalizeHost(final String value) {
-        final String current = Assert.notBlank(value, "LDAP Source host must not be blank").trim();
-        if (current.indexOf(Symbol.C_CR) >= 0 || current.indexOf(Symbol.C_LF) >= 0) {
-            throw new ValidateException("LDAP Source host must be a single-line value");
-        }
-        return current;
+    @Override
+    public LdapClientOptions snapshot() {
+        return this;
+    }
+
+    /**
+     * Returns a diagnostic representation that never exposes the external service credential identifier.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "LdapClientOptions[host=" + host + ", port=" + port + ", securityMode=" + securityMode + ", searchBase="
+                + searchBase + ", usernameAttribute=" + usernameAttribute + ", attributes=" + attributes + ", bindDn="
+                + (bindDn.isPresent() ? "[PRESENT]" : Builder.ABSENT_VALUE) + ", bindCredential="
+                + (bindCredential.isPresent() ? Builder.REDACTED_VALUE : Builder.ABSENT_VALUE) + ", timeLimitSeconds="
+                + timeLimitSeconds + ", maximumMessageBytes=" + maximumMessageBytes + ", maximumBerDepth="
+                + maximumBerDepth + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<LdapClientOptions> type() {
+        return LdapClientOptions.class;
     }
 
     /**
@@ -161,44 +181,22 @@ public record LdapClientOptions(String host, int port, SecurityMode securityMode
     }
 
     /**
-     * Returns this immutable configuration implementation type.
+     * Normalizes one single-line remote host without attempting DNS resolution.
      *
-     * @return exact Options implementation class
+     * @param value configured host name or address
+     * @return trimmed single-line host
+     * @throws ValidateException if the host is blank or contains a line break
      */
-    @Override
-    public Class<LdapClientOptions> type() {
-        return LdapClientOptions.class;
-    }
-
-    /**
-     * Returns this already immutable LDAP client configuration snapshot.
-     *
-     * @return this immutable options value
-     */
-    @Override
-    public LdapClientOptions snapshot() {
-        return this;
-    }
-
-    /**
-     * Returns a diagnostic representation that never exposes the external service credential identifier.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "LdapClientOptions[host=" + host + ", port=" + port + ", securityMode=" + securityMode + ", searchBase="
-                + searchBase + ", usernameAttribute=" + usernameAttribute + ", attributes=" + attributes + ", bindDn="
-                + (bindDn.isPresent() ? "[PRESENT]" : Builder.ABSENT_VALUE) + ", bindCredential="
-                + (bindCredential.isPresent() ? Builder.REDACTED_VALUE : Builder.ABSENT_VALUE) + ", timeLimitSeconds="
-                + timeLimitSeconds + ", maximumMessageBytes=" + maximumMessageBytes + ", maximumBerDepth="
-                + maximumBerDepth + Symbol.BRACKET_RIGHT;
+    private static String normalizeHost(final String value) {
+        final String current = Assert.notBlank(value, "LDAP Source host must not be blank").trim();
+        if (current.indexOf(Symbol.C_CR) >= 0 || current.indexOf(Symbol.C_LF) >= 0) {
+            throw new ValidateException("LDAP Source host must be a single-line value");
+        }
+        return current;
     }
 
     /**
      * Enumerates the two protected LDAP transport establishment modes supported by the Source.
-     *
-     * @author Kimi Liu
      */
     public enum SecurityMode {
 

@@ -242,111 +242,14 @@ public abstract class NotificationService implements Serializable {
     }
 
     /**
-     * Executes the service properties form operation.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public abstract GitLabForm servicePropertiesForm();
-
-    /**
-     * Returns the id.
-     *
-     * @return the result
-     */
-
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the slug.
-     *
-     * @return the result
-     */
-
-    public String getSlug() {
-        return slug;
-    }
-
-    /**
-     * Sets the slug.
-     *
-     * @param slug the slug value
-     */
-
-    public void setSlug(String slug) {
-        this.slug = slug;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -360,16 +263,6 @@ public abstract class NotificationService implements Serializable {
     }
 
     /**
-     * Sets the active.
-     *
-     * @param active the active value
-     */
-
-    public void setActive(Boolean active) {
-        this.active = active;
-    }
-
-    /**
      * Returns the commit events.
      *
      * @return the result
@@ -377,98 +270,6 @@ public abstract class NotificationService implements Serializable {
 
     public Boolean getCommitEvents() {
         return commitEvents;
-    }
-
-    /**
-     * Sets the commit events.
-     *
-     * @param commitEvents the commit events value
-     */
-
-    public void setCommitEvents(Boolean commitEvents) {
-        this.commitEvents = commitEvents;
-    }
-
-    /**
-     * Sets the commit events and returns this instance.
-     *
-     * @param <T>             the type of the derived instance
-     * @param commitEvents    the commit events value
-     * @param derivedInstance the derived instance value
-     * @return the result
-     */
-
-    protected <T> T withCommitEvents(Boolean commitEvents, T derivedInstance) {
-        this.commitEvents = commitEvents;
-        return (derivedInstance);
-    }
-
-    /**
-     * Returns the push events.
-     *
-     * @return the result
-     */
-
-    public Boolean getPushEvents() {
-        return pushEvents;
-    }
-
-    /**
-     * Sets the push events.
-     *
-     * @param pushEvents the push events value
-     */
-
-    public void setPushEvents(Boolean pushEvents) {
-        this.pushEvents = pushEvents;
-    }
-
-    /**
-     * Sets the push events and returns this instance.
-     *
-     * @param <T>             the type of the derived instance
-     * @param pushEvents      the push events value
-     * @param derivedInstance the derived instance value
-     * @return the result
-     */
-
-    protected <T> T withPushEvents(Boolean pushEvents, T derivedInstance) {
-        this.pushEvents = pushEvents;
-        return (derivedInstance);
-    }
-
-    /**
-     * Returns the issues events.
-     *
-     * @return the result
-     */
-
-    public Boolean getIssuesEvents() {
-        return issuesEvents;
-    }
-
-    /**
-     * Sets the issues events.
-     *
-     * @param issuesEvents the issues events value
-     */
-
-    public void setIssuesEvents(Boolean issuesEvents) {
-        this.issuesEvents = issuesEvents;
-    }
-
-    /**
-     * Sets the issues events and returns this instance.
-     *
-     * @param <T>             the type of the derived instance
-     * @param issuesEvents    the issues events value
-     * @param derivedInstance the derived instance value
-     * @return the result
-     */
-
-    protected <T> T withIssuesEvents(Boolean issuesEvents, T derivedInstance) {
-        this.issuesEvents = issuesEvents;
-        return (derivedInstance);
     }
 
     /**
@@ -482,132 +283,6 @@ public abstract class NotificationService implements Serializable {
     }
 
     /**
-     * Sets the confidential issues events.
-     *
-     * @param confidentialIssuesEvents the confidential issues events value
-     */
-
-    public void setConfidentialIssuesEvents(Boolean confidentialIssuesEvents) {
-        this.confidentialIssuesEvents = confidentialIssuesEvents;
-    }
-
-    /**
-     * Sets the confidential issues events and returns this instance.
-     *
-     * @param <T>                      the type of the derived instance
-     * @param confidentialIssuesEvents the confidential issues events value
-     * @param derivedInstance          the derived instance value
-     * @return the result
-     */
-
-    protected <T> T withConfidentialIssuesEvents(Boolean confidentialIssuesEvents, T derivedInstance) {
-        this.confidentialIssuesEvents = confidentialIssuesEvents;
-        return (derivedInstance);
-    }
-
-    /**
-     * Returns the merge requests events.
-     *
-     * @return the result
-     */
-
-    public Boolean getMergeRequestsEvents() {
-        return mergeRequestsEvents;
-    }
-
-    /**
-     * Sets the merge requests events.
-     *
-     * @param mergeRequestsEvents the merge requests events value
-     */
-
-    public void setMergeRequestsEvents(Boolean mergeRequestsEvents) {
-        this.mergeRequestsEvents = mergeRequestsEvents;
-    }
-
-    /**
-     * Sets the merge requests events and returns this instance.
-     *
-     * @param <T>                 the type of the derived instance
-     * @param mergeRequestsEvents the merge requests events value
-     * @param derivedInstance     the derived instance value
-     * @return the result
-     */
-
-    protected <T> T withMergeRequestsEvents(Boolean mergeRequestsEvents, T derivedInstance) {
-        this.mergeRequestsEvents = mergeRequestsEvents;
-        return (derivedInstance);
-    }
-
-    /**
-     * Returns the tag push events.
-     *
-     * @return the result
-     */
-
-    public Boolean getTagPushEvents() {
-        return tagPushEvents;
-    }
-
-    /**
-     * Sets the tag push events.
-     *
-     * @param tagPushEvents the tag push events value
-     */
-
-    public void setTagPushEvents(Boolean tagPushEvents) {
-        this.tagPushEvents = tagPushEvents;
-    }
-
-    /**
-     * Sets the tag push events and returns this instance.
-     *
-     * @param <T>             the type of the derived instance
-     * @param tagPushEvents   the tag push events value
-     * @param derivedInstance the derived instance value
-     * @return the result
-     */
-
-    protected <T> T withTagPushEvents(Boolean tagPushEvents, T derivedInstance) {
-        this.tagPushEvents = tagPushEvents;
-        return (derivedInstance);
-    }
-
-    /**
-     * Returns the note events.
-     *
-     * @return the result
-     */
-
-    public Boolean getNoteEvents() {
-        return noteEvents;
-    }
-
-    /**
-     * Sets the note events.
-     *
-     * @param noteEvents the note events value
-     */
-
-    public void setNoteEvents(Boolean noteEvents) {
-        this.noteEvents = noteEvents;
-    }
-
-    /**
-     * Sets the note events and returns this instance.
-     *
-     * @param <T>             the type of the derived instance
-     * @param noteEvents      the note events value
-     * @param derivedInstance the derived instance value
-     * @return the result
-     */
-
-    protected <T> T withNoteEvents(Boolean noteEvents, T derivedInstance) {
-        this.noteEvents = noteEvents;
-        return (derivedInstance);
-    }
-
-    /**
      * Returns the confidential note events.
      *
      * @return the result
@@ -618,95 +293,33 @@ public abstract class NotificationService implements Serializable {
     }
 
     /**
-     * Sets the confidential note events.
-     *
-     * @param confidentialNoteEvents the confidential note events value
-     */
-
-    public void setConfidentialNoteEvents(Boolean confidentialNoteEvents) {
-        this.confidentialNoteEvents = confidentialNoteEvents;
-    }
-
-    /**
-     * Sets the confidential note events and returns this instance.
-     *
-     * @param <T>                    the type of the derived instance
-     * @param confidentialNoteEvents the confidential note events value
-     * @param derivedInstance        the derived instance value
-     * @return the result
-     */
-
-    protected <T> T withConfidentialNoteEvents(Boolean confidentialNoteEvents, T derivedInstance) {
-        this.confidentialNoteEvents = confidentialNoteEvents;
-        return (derivedInstance);
-    }
-
-    /**
-     * Returns the pipeline events.
+     * Returns the created at.
      *
      * @return the result
      */
 
-    public Boolean getPipelineEvents() {
-        return pipelineEvents;
+    public Date getCreatedAt() {
+        return createdAt;
     }
 
     /**
-     * Sets the pipeline events.
-     *
-     * @param pipelineEvents the pipeline events value
-     */
-
-    public void setPipelineEvents(Boolean pipelineEvents) {
-        this.pipelineEvents = pipelineEvents;
-    }
-
-    /**
-     * Sets the pipeline events and returns this instance.
-     *
-     * @param <T>             the type of the derived instance
-     * @param pipelineEvents  the pipeline events value
-     * @param derivedInstance the derived instance value
-     * @return the result
-     */
-
-    protected <T> T withPipelineEvents(Boolean pipelineEvents, T derivedInstance) {
-        this.pipelineEvents = pipelineEvents;
-        return (derivedInstance);
-    }
-
-    /**
-     * Returns the wiki page events.
+     * Returns the id.
      *
      * @return the result
      */
 
-    public Boolean getWikiPageEvents() {
-        return wikiPageEvents;
+    public Long getId() {
+        return id;
     }
 
     /**
-     * Sets the wiki page events.
+     * Returns the issues events.
      *
-     * @param wikiPageEvents the wiki page events value
-     */
-
-    public void setWikiPageEvents(Boolean wikiPageEvents) {
-        this.wikiPageEvents = wikiPageEvents;
-    }
-
-    /**
-     * Sets the wiki page events and returns this instance.
-     *
-     * @param <T>             the type of the derived instance
-     * @param wikiPageEvents  the wiki page events value
-     * @param derivedInstance the derived instance value
      * @return the result
      */
 
-    protected <T> T withWikiPageEvents(Boolean wikiPageEvents, T derivedInstance) {
-        this.wikiPageEvents = wikiPageEvents;
-        return (derivedInstance);
+    public Boolean getIssuesEvents() {
+        return issuesEvents;
     }
 
     /**
@@ -720,27 +333,33 @@ public abstract class NotificationService implements Serializable {
     }
 
     /**
-     * Sets the job events.
+     * Returns the merge requests events.
      *
-     * @param jobEvents the job events value
-     */
-
-    public void setJobEvents(Boolean jobEvents) {
-        this.jobEvents = jobEvents;
-    }
-
-    /**
-     * Sets the job events and returns this instance.
-     *
-     * @param <T>             the type of the derived instance
-     * @param jobEvents       the job events value
-     * @param derivedInstance the derived instance value
      * @return the result
      */
 
-    protected <T> T withJobEvents(Boolean jobEvents, T derivedInstance) {
-        this.jobEvents = jobEvents;
-        return (derivedInstance);
+    public Boolean getMergeRequestsEvents() {
+        return mergeRequestsEvents;
+    }
+
+    /**
+     * Returns the note events.
+     *
+     * @return the result
+     */
+
+    public Boolean getNoteEvents() {
+        return noteEvents;
+    }
+
+    /**
+     * Returns the pipeline events.
+     *
+     * @return the result
+     */
+
+    public Boolean getPipelineEvents() {
+        return pipelineEvents;
     }
 
     /**
@@ -754,6 +373,184 @@ public abstract class NotificationService implements Serializable {
     }
 
     /**
+     * Returns the push events.
+     *
+     * @return the result
+     */
+
+    public Boolean getPushEvents() {
+        return pushEvents;
+    }
+
+    /**
+     * Returns the slug.
+     *
+     * @return the result
+     */
+
+    public String getSlug() {
+        return slug;
+    }
+
+    /**
+     * Returns the tag push events.
+     *
+     * @return the result
+     */
+
+    public Boolean getTagPushEvents() {
+        return tagPushEvents;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return title;
+    }
+
+    /**
+     * Returns the updated at.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /**
+     * Returns the wiki page events.
+     *
+     * @return the result
+     */
+
+    public Boolean getWikiPageEvents() {
+        return wikiPageEvents;
+    }
+
+    /**
+     * Executes the service properties form operation.
+     *
+     * @return the result
+     */
+
+    public abstract GitLabForm servicePropertiesForm();
+
+    /**
+     * Sets the active.
+     *
+     * @param active the active value
+     */
+
+    public void setActive(Boolean active) {
+        this.active = active;
+    }
+
+    /**
+     * Sets the commit events.
+     *
+     * @param commitEvents the commit events value
+     */
+
+    public void setCommitEvents(Boolean commitEvents) {
+        this.commitEvents = commitEvents;
+    }
+
+    /**
+     * Sets the confidential issues events.
+     *
+     * @param confidentialIssuesEvents the confidential issues events value
+     */
+
+    public void setConfidentialIssuesEvents(Boolean confidentialIssuesEvents) {
+        this.confidentialIssuesEvents = confidentialIssuesEvents;
+    }
+
+    /**
+     * Sets the confidential note events.
+     *
+     * @param confidentialNoteEvents the confidential note events value
+     */
+
+    public void setConfidentialNoteEvents(Boolean confidentialNoteEvents) {
+        this.confidentialNoteEvents = confidentialNoteEvents;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the issues events.
+     *
+     * @param issuesEvents the issues events value
+     */
+
+    public void setIssuesEvents(Boolean issuesEvents) {
+        this.issuesEvents = issuesEvents;
+    }
+
+    /**
+     * Sets the job events.
+     *
+     * @param jobEvents the job events value
+     */
+
+    public void setJobEvents(Boolean jobEvents) {
+        this.jobEvents = jobEvents;
+    }
+
+    /**
+     * Sets the merge requests events.
+     *
+     * @param mergeRequestsEvents the merge requests events value
+     */
+
+    public void setMergeRequestsEvents(Boolean mergeRequestsEvents) {
+        this.mergeRequestsEvents = mergeRequestsEvents;
+    }
+
+    /**
+     * Sets the note events.
+     *
+     * @param noteEvents the note events value
+     */
+
+    public void setNoteEvents(Boolean noteEvents) {
+        this.noteEvents = noteEvents;
+    }
+
+    /**
+     * Sets the pipeline events.
+     *
+     * @param pipelineEvents the pipeline events value
+     */
+
+    public void setPipelineEvents(Boolean pipelineEvents) {
+        this.pipelineEvents = pipelineEvents;
+    }
+
+    /**
      * Sets the properties.
      *
      * @param properties the properties value
@@ -761,6 +558,66 @@ public abstract class NotificationService implements Serializable {
 
     public void setProperties(Map<String, Object> properties) {
         this.properties = properties;
+    }
+
+    /**
+     * Sets the push events.
+     *
+     * @param pushEvents the push events value
+     */
+
+    public void setPushEvents(Boolean pushEvents) {
+        this.pushEvents = pushEvents;
+    }
+
+    /**
+     * Sets the slug.
+     *
+     * @param slug the slug value
+     */
+
+    public void setSlug(String slug) {
+        this.slug = slug;
+    }
+
+    /**
+     * Sets the tag push events.
+     *
+     * @param tagPushEvents the tag push events value
+     */
+
+    public void setTagPushEvents(Boolean tagPushEvents) {
+        this.tagPushEvents = tagPushEvents;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Sets the wiki page events.
+     *
+     * @param wikiPageEvents the wiki page events value
+     */
+
+    public void setWikiPageEvents(Boolean wikiPageEvents) {
+        this.wikiPageEvents = wikiPageEvents;
     }
 
     /**
@@ -817,20 +674,161 @@ public abstract class NotificationService implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the commit events and returns this instance.
      *
+     * @param <T>             the type of the derived instance
+     * @param commitEvents    the commit events value
+     * @param derivedInstance the derived instance value
      * @return the result
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    protected <T> T withCommitEvents(Boolean commitEvents, T derivedInstance) {
+        this.commitEvents = commitEvents;
+        return (derivedInstance);
+    }
+
+    /**
+     * Sets the confidential issues events and returns this instance.
+     *
+     * @param <T>                      the type of the derived instance
+     * @param confidentialIssuesEvents the confidential issues events value
+     * @param derivedInstance          the derived instance value
+     * @return the result
+     */
+
+    protected <T> T withConfidentialIssuesEvents(Boolean confidentialIssuesEvents, T derivedInstance) {
+        this.confidentialIssuesEvents = confidentialIssuesEvents;
+        return (derivedInstance);
+    }
+
+    /**
+     * Sets the confidential note events and returns this instance.
+     *
+     * @param <T>                    the type of the derived instance
+     * @param confidentialNoteEvents the confidential note events value
+     * @param derivedInstance        the derived instance value
+     * @return the result
+     */
+
+    protected <T> T withConfidentialNoteEvents(Boolean confidentialNoteEvents, T derivedInstance) {
+        this.confidentialNoteEvents = confidentialNoteEvents;
+        return (derivedInstance);
+    }
+
+    /**
+     * Sets the issues events and returns this instance.
+     *
+     * @param <T>             the type of the derived instance
+     * @param issuesEvents    the issues events value
+     * @param derivedInstance the derived instance value
+     * @return the result
+     */
+
+    protected <T> T withIssuesEvents(Boolean issuesEvents, T derivedInstance) {
+        this.issuesEvents = issuesEvents;
+        return (derivedInstance);
+    }
+
+    /**
+     * Sets the job events and returns this instance.
+     *
+     * @param <T>             the type of the derived instance
+     * @param jobEvents       the job events value
+     * @param derivedInstance the derived instance value
+     * @return the result
+     */
+
+    protected <T> T withJobEvents(Boolean jobEvents, T derivedInstance) {
+        this.jobEvents = jobEvents;
+        return (derivedInstance);
+    }
+
+    /**
+     * Sets the merge requests events and returns this instance.
+     *
+     * @param <T>                 the type of the derived instance
+     * @param mergeRequestsEvents the merge requests events value
+     * @param derivedInstance     the derived instance value
+     * @return the result
+     */
+
+    protected <T> T withMergeRequestsEvents(Boolean mergeRequestsEvents, T derivedInstance) {
+        this.mergeRequestsEvents = mergeRequestsEvents;
+        return (derivedInstance);
+    }
+
+    /**
+     * Sets the note events and returns this instance.
+     *
+     * @param <T>             the type of the derived instance
+     * @param noteEvents      the note events value
+     * @param derivedInstance the derived instance value
+     * @return the result
+     */
+
+    protected <T> T withNoteEvents(Boolean noteEvents, T derivedInstance) {
+        this.noteEvents = noteEvents;
+        return (derivedInstance);
+    }
+
+    /**
+     * Sets the pipeline events and returns this instance.
+     *
+     * @param <T>             the type of the derived instance
+     * @param pipelineEvents  the pipeline events value
+     * @param derivedInstance the derived instance value
+     * @return the result
+     */
+
+    protected <T> T withPipelineEvents(Boolean pipelineEvents, T derivedInstance) {
+        this.pipelineEvents = pipelineEvents;
+        return (derivedInstance);
+    }
+
+    /**
+     * Sets the push events and returns this instance.
+     *
+     * @param <T>             the type of the derived instance
+     * @param pushEvents      the push events value
+     * @param derivedInstance the derived instance value
+     * @return the result
+     */
+
+    protected <T> T withPushEvents(Boolean pushEvents, T derivedInstance) {
+        this.pushEvents = pushEvents;
+        return (derivedInstance);
+    }
+
+    /**
+     * Sets the tag push events and returns this instance.
+     *
+     * @param <T>             the type of the derived instance
+     * @param tagPushEvents   the tag push events value
+     * @param derivedInstance the derived instance value
+     * @return the result
+     */
+
+    protected <T> T withTagPushEvents(Boolean tagPushEvents, T derivedInstance) {
+        this.tagPushEvents = tagPushEvents;
+        return (derivedInstance);
+    }
+
+    /**
+     * Sets the wiki page events and returns this instance.
+     *
+     * @param <T>             the type of the derived instance
+     * @param wikiPageEvents  the wiki page events value
+     * @param derivedInstance the derived instance value
+     * @return the result
+     */
+
+    protected <T> T withWikiPageEvents(Boolean wikiPageEvents, T derivedInstance) {
+        this.wikiPageEvents = wikiPageEvents;
+        return (derivedInstance);
     }
 
     /**
      * The branches to be notified enum.
-     *
-     * @author Kimi Liu
      */
     public enum BranchesToBeNotified {
 

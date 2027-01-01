@@ -49,6 +49,79 @@ public class AccessHandler extends AbstractHandler {
     }
 
     /**
+     * Asynchronous completion method, executed after the request is fully completed (whether successfully or with an
+     * exception).
+     * <p>
+     * This method is typically used for cleanup, resource release, or final logging. It records request completion and
+     * leaves exception diagnostics to the gateway error boundary.
+     * </p>
+     *
+     * @param exchange  The current {@link ServerWebExchange} object, containing the HTTP request and response.
+     * @param service   The service instance, may be {@code null}.
+     * @param args      Method arguments, may be {@code null}.
+     * @param result    The final response result, may be {@code null}.
+     * @param exception The exception object (if any) that occurred during request processing, may be {@code null}.
+     * @return {@code Mono<Void>} indicating the asynchronous completion of the after-completion processing.
+     */
+    @Override
+    public Mono<Void> afterCompletion(
+            ServerWebExchange exchange,
+            Object service,
+            Object args,
+            Object result,
+            Throwable exception) {
+        return Mono.fromRunnable(() -> {
+            Context context = exchange.getAttribute(Context.$);
+            String ip = (context != null) ? context.getX_request_ip() : "N/A";
+
+            ServerHttpRequest request = exchange.getRequest();
+            String path = request.getPath().value();
+            String method = request.getMethod() != null ? request.getMethod().name() : "UNKNOWN";
+
+            Logger.info(
+                    false,
+                    "Vortex",
+                    "Request completed: clientIp={}, method={}, path={}, event=ACCESS_COMPLETION, failed={}",
+                    ip,
+                    method,
+                    path,
+                    exception != null);
+        });
+    }
+
+    /**
+     * Asynchronous post-processing method, typically used to process response data.
+     * <p>
+     * This method logs basic request information after the main request handling has completed.
+     * </p>
+     *
+     * @param exchange The current {@link ServerWebExchange} object, containing the HTTP request and response.
+     * @param service  The service instance, may be {@code null}.
+     * @param args     Method arguments, may be {@code null}.
+     * @param result   The result returned by the interface method, may be {@code null}.
+     * @return {@code Mono<Void>} indicating the asynchronous completion of post-processing.
+     */
+    @Override
+    public Mono<Void> postHandle(ServerWebExchange exchange, Object service, Object args, Object result) {
+        return Mono.fromRunnable(() -> {
+            Context context = exchange.getAttribute(Context.$);
+            String ip = (context != null) ? context.getX_request_ip() : "N/A";
+
+            ServerHttpRequest request = exchange.getRequest();
+            String path = request.getPath().value();
+            String method = request.getMethod() != null ? request.getMethod().name() : "UNKNOWN";
+
+            Logger.info(
+                    false,
+                    "Vortex",
+                    "Response post-processing completed: clientIp={}, method={}, path={}, event=ACCESS_POSTHANDLE",
+                    ip,
+                    method,
+                    path);
+        });
+    }
+
+    /**
      * Asynchronous pre-processing method, typically used for permission validation or initial setup.
      * <p>
      * This method logs basic request information (HTTP method and path) and then proceeds. Currently, it assumes
@@ -93,79 +166,6 @@ public class AccessHandler extends AbstractHandler {
                     request.getQueryParams().keySet());
 
             return true;
-        });
-    }
-
-    /**
-     * Asynchronous post-processing method, typically used to process response data.
-     * <p>
-     * This method logs basic request information after the main request handling has completed.
-     * </p>
-     *
-     * @param exchange The current {@link ServerWebExchange} object, containing the HTTP request and response.
-     * @param service  The service instance, may be {@code null}.
-     * @param args     Method arguments, may be {@code null}.
-     * @param result   The result returned by the interface method, may be {@code null}.
-     * @return {@code Mono<Void>} indicating the asynchronous completion of post-processing.
-     */
-    @Override
-    public Mono<Void> postHandle(ServerWebExchange exchange, Object service, Object args, Object result) {
-        return Mono.fromRunnable(() -> {
-            Context context = exchange.getAttribute(Context.$);
-            String ip = (context != null) ? context.getX_request_ip() : "N/A";
-
-            ServerHttpRequest request = exchange.getRequest();
-            String path = request.getPath().value();
-            String method = request.getMethod() != null ? request.getMethod().name() : "UNKNOWN";
-
-            Logger.info(
-                    false,
-                    "Vortex",
-                    "Response post-processing completed: clientIp={}, method={}, path={}, event=ACCESS_POSTHANDLE",
-                    ip,
-                    method,
-                    path);
-        });
-    }
-
-    /**
-     * Asynchronous completion method, executed after the request is fully completed (whether successfully or with an
-     * exception).
-     * <p>
-     * This method is typically used for cleanup, resource release, or final logging. It records request completion and
-     * leaves exception diagnostics to the gateway error boundary.
-     * </p>
-     *
-     * @param exchange  The current {@link ServerWebExchange} object, containing the HTTP request and response.
-     * @param service   The service instance, may be {@code null}.
-     * @param args      Method arguments, may be {@code null}.
-     * @param result    The final response result, may be {@code null}.
-     * @param exception The exception object (if any) that occurred during request processing, may be {@code null}.
-     * @return {@code Mono<Void>} indicating the asynchronous completion of the after-completion processing.
-     */
-    @Override
-    public Mono<Void> afterCompletion(
-            ServerWebExchange exchange,
-            Object service,
-            Object args,
-            Object result,
-            Throwable exception) {
-        return Mono.fromRunnable(() -> {
-            Context context = exchange.getAttribute(Context.$);
-            String ip = (context != null) ? context.getX_request_ip() : "N/A";
-
-            ServerHttpRequest request = exchange.getRequest();
-            String path = request.getPath().value();
-            String method = request.getMethod() != null ? request.getMethod().name() : "UNKNOWN";
-
-            Logger.info(
-                    false,
-                    "Vortex",
-                    "Request completed: clientIp={}, method={}, path={}, event=ACCESS_COMPLETION, failed={}",
-                    ip,
-                    method,
-                    path,
-                    exception != null);
         });
     }
 

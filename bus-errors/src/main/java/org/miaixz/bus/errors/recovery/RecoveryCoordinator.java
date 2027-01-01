@@ -34,10 +34,12 @@ public final class RecoveryCoordinator {
      * Owner, retry allowance and elapsed-time budget for this operation.
      */
     private final RecoveryPlan plan;
+
     /**
      * Monotonic start time used to compute elapsed recovery time.
      */
     private final long started = System.nanoTime();
+
     /**
      * Additional attempts still available to the designated owner.
      */

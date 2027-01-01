@@ -46,15 +46,6 @@ public enum TlsClientAuth {
     REQUIRE;
 
     /**
-     * Returns whether this mode requests or requires a client certificate.
-     *
-     * @return true when client authentication is enabled
-     */
-    public boolean enabled() {
-        return this != NONE;
-    }
-
-    /**
      * Applies this client authentication mode to an SSL engine.
      *
      * @param engine SSL engine
@@ -69,6 +60,15 @@ public enum TlsClientAuth {
                 checkedEngine.setWantClientAuth(false);
             }
         }
+    }
+
+    /**
+     * Returns whether this mode requests or requires a client certificate.
+     *
+     * @return true when client authentication is enabled
+     */
+    public boolean enabled() {
+        return this != NONE;
     }
 
 }

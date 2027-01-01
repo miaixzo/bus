@@ -26,7 +26,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the AAssociateRJ type.
+ * DICOM association-rejection exception carrying the result, rejecting source and diagnostic reason.
  *
  * @author Kimi Liu
  */
@@ -164,31 +164,20 @@ public class AAssociateRJ extends IOException {
     /**
      * Returns the string representation.
      *
-     * @param ss the ss.
-     * @param i  the i.
      * @return the string representation.
      */
-    private static String toString(String[] ss, int i) {
-        try {
-            return ss[i];
-        } catch (IndexOutOfBoundsException e) {
-            return Integer.toString(i);
-        }
+    @Override
+    public String toString() {
+        return getMessage();
     }
 
     /**
-     * Converts this value to reason.
+     * Gets the reason.
      *
-     * @param source the source.
-     * @param reason the reason.
-     * @return the operation result.
+     * @return the reason.
      */
-    private static String toReason(int source, int reason) {
-        try {
-            return toString(REASONS[source], reason);
-        } catch (IndexOutOfBoundsException e) {
-            return Integer.toString(reason);
-        }
+    public int getReason() {
+        return reason;
     }
 
     /**
@@ -210,22 +199,33 @@ public class AAssociateRJ extends IOException {
     }
 
     /**
-     * Gets the reason.
+     * Converts this value to reason.
      *
-     * @return the reason.
+     * @param source the source.
+     * @param reason the reason.
+     * @return the operation result.
      */
-    public int getReason() {
-        return reason;
+    private static String toReason(int source, int reason) {
+        try {
+            return toString(REASONS[source], reason);
+        } catch (IndexOutOfBoundsException e) {
+            return Integer.toString(reason);
+        }
     }
 
     /**
      * Returns the string representation.
      *
+     * @param ss the ss.
+     * @param i  the i.
      * @return the string representation.
      */
-    @Override
-    public String toString() {
-        return getMessage();
+    private static String toString(String[] ss, int i) {
+        try {
+            return ss[i];
+        } catch (IndexOutOfBoundsException e) {
+            return Integer.toString(i);
+        }
     }
 
 }

@@ -113,53 +113,6 @@ public class WebSocketRunner {
     }
 
     /**
-     * Closes a connection lease retained by a failed open attempt.
-     *
-     * @param lease connection lease to close, or {@code null} when ownership was not acquired
-     */
-    private static void closeLease(final ConnectionLease lease) {
-        if (lease != null) {
-            lease.close();
-        }
-    }
-
-    /**
-     * Closes an upgrade result retained by a failed open attempt.
-     *
-     * @param upgrade upgrade result to close, or {@code null} when no result was returned
-     */
-    private static void closeUpgrade(final HttpRunner.Upgrade upgrade) {
-        if (upgrade != null) {
-            upgrade.close();
-        }
-    }
-
-    /**
-     * Preserves runtime failures and wraps checked failures as socket exceptions.
-     *
-     * @param cause opening failure to normalize
-     * @return the original runtime exception, or a socket exception wrapping a checked failure
-     */
-    private static RuntimeException socketFailure(final Throwable cause) {
-        if (cause instanceof RuntimeException runtime) {
-            return runtime;
-        }
-        return new SocketException("Unable to open WebSocket", cause);
-    }
-
-    /**
-     * Validates and returns a required reference.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
      * Opens the WebSocket synchronously with a new cancellation scope.
      *
      * @return client session created from a validated HTTP upgrade
@@ -273,6 +226,46 @@ public class WebSocketRunner {
     }
 
     /**
+     * Closes a connection lease retained by a failed open attempt.
+     *
+     * @param lease connection lease to close, or {@code null} when ownership was not acquired
+     */
+    private static void closeLease(final ConnectionLease lease) {
+        if (lease != null) {
+            lease.close();
+        }
+    }
+
+    /**
+     * Closes an upgrade result retained by a failed open attempt.
+     *
+     * @param upgrade upgrade result to close, or {@code null} when no result was returned
+     */
+    private static void closeUpgrade(final HttpRunner.Upgrade upgrade) {
+        if (upgrade != null) {
+            upgrade.close();
+        }
+    }
+
+    /**
+     * Emits a WebSocket exchange event.
+     *
+     * @param marker      lifecycle marker recorded by the event
+     * @param cause       failure associated with the event, or {@code null} for a successful stage
+     * @param operationId stable identifier for this open lifecycle
+     */
+    private void emit(final ObservationMarker marker, final Throwable cause, final String operationId) {
+        final FabricEvent.Builder event = FabricEvent.builder(marker, spec.context().clock())
+                .tag(Builder.TAG_OPERATION_ID, operationId).tag(Builder.TAG_PROTOCOL, spec.address().scheme())
+                .tag(Builder.HOST, spec.address().host())
+                .tag(Builder.TAG_PORT, Integer.toString(spec.address().port()));
+        if (cause != null) {
+            event.cause(cause);
+        }
+        spec.observer().emit(event.build());
+    }
+
+    /**
      * Creates the opening message, applies configured filters, and checks the optional WebSocket guard.
      *
      * @return filtered opening message accepted by the guard, or the filtered message when no guard is configured
@@ -301,21 +294,28 @@ public class WebSocketRunner {
     }
 
     /**
-     * Emits a WebSocket exchange event.
+     * Validates and returns a required reference.
      *
-     * @param marker      lifecycle marker recorded by the event
-     * @param cause       failure associated with the event, or {@code null} for a successful stage
-     * @param operationId stable identifier for this open lifecycle
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
      */
-    private void emit(final ObservationMarker marker, final Throwable cause, final String operationId) {
-        final FabricEvent.Builder event = FabricEvent.builder(marker, spec.context().clock())
-                .tag(Builder.TAG_OPERATION_ID, operationId).tag(Builder.TAG_PROTOCOL, spec.address().scheme())
-                .tag(Builder.HOST, spec.address().host())
-                .tag(Builder.TAG_PORT, Integer.toString(spec.address().port()));
-        if (cause != null) {
-            event.cause(cause);
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Preserves runtime failures and wraps checked failures as socket exceptions.
+     *
+     * @param cause opening failure to normalize
+     * @return the original runtime exception, or a socket exception wrapping a checked failure
+     */
+    private static RuntimeException socketFailure(final Throwable cause) {
+        if (cause instanceof RuntimeException runtime) {
+            return runtime;
         }
-        spec.observer().emit(event.build());
+        return new SocketException("Unable to open WebSocket", cause);
     }
 
 }

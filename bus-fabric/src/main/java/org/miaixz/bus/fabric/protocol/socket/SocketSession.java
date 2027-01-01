@@ -610,6 +610,73 @@ public class SocketSession implements Session {
     }
 
     /**
+     * Returns address.
+     *
+     * @return address
+     */
+    public Address address() {
+        return address;
+    }
+
+    /**
+     * Returns attributes snapshot.
+     *
+     * @return attributes
+     */
+    public Map<String, Object> attributes() {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(attributes));
+    }
+
+    /**
+     * Cancels this session.
+     *
+     * @return true when state changed
+     */
+    public boolean cancel() {
+        return terminate(Termination.CANCEL, new StatefulException("Socket session was cancelled"));
+    }
+
+    /**
+     * Closes this session.
+     *
+     * @return true when state changed
+     */
+    public boolean close() {
+        return terminate(Termination.CLOSE, null);
+    }
+
+    /**
+     * Sends payload.
+     *
+     * @param payload payload to encode and send
+     * @return send call
+     */
+    public Call<Void> send(final Payload payload) {
+        final Payload current = require(payload, "Socket payload");
+        if (exclusiveReader && directDataPlane) {
+            return directSend.call(current);
+        }
+        return MonoCall.<Void>create(
+                "socket-session-send",
+                "socket:session:send",
+                dispatcher,
+                observer,
+                null,
+                timeout,
+                () -> sendNow(current),
+                this::cancel);
+    }
+
+    /**
+     * Returns lifecycle state.
+     *
+     * @return state
+     */
+    public State state() {
+        return scope.state();
+    }
+
+    /**
      * Creates a current connection-backed socket session for framework integrations.
      *
      * @param address             peer address represented by the session
@@ -635,6 +702,87 @@ public class SocketSession implements Session {
             final SocketOptions socketOptions) {
         return new SocketSession(address, connection, codec, handler, attributes, owner, listener, materializeMaxBytes,
                 socketOptions);
+    }
+
+    /**
+     * Receives the next message.
+     *
+     * @return receive call
+     */
+    public Call<Message> receive() {
+        return MonoCall.create(
+                "socket-session-receive",
+                "socket:session:receive",
+                dispatcher,
+                observer,
+                null,
+                timeout,
+                this::receiveNow,
+                this::cancel);
+    }
+
+    /**
+     * Sends a socket body.
+     *
+     * @param body socket body to send
+     * @return send call
+     */
+    public Call<Void> send(final SocketBody body) {
+        return send(require(body, "Socket body").payload());
+    }
+
+    /**
+     * Sends a shared frame.
+     *
+     * @param frame pre-encoded frame to send
+     * @return send call
+     */
+    public Call<Void> send(final Frame frame) {
+        return send(Payload.of(require(frame, "Frame").payload()));
+    }
+
+    /**
+     * Returns socket tuning options.
+     *
+     * @return socket options
+     */
+    public SocketOptions socketOptions() {
+        return socketOptions;
+    }
+
+    /**
+     * Upgrades this open plaintext TCP session to TLS exactly once.
+     *
+     * <p>
+     * The upgrade requires exclusive ownership of the transport and rejects a datagram session, an existing TLS
+     * boundary, an active read or write, a started completion data plane, or unconsumed plaintext. Every rejected,
+     * cancelled, timed-out, or failed upgrade closes the session because the wire boundary can no longer be reused
+     * safely.
+     * </p>
+     *
+     * @param policy complete TLS context and handshake settings
+     * @return single-execution call containing the completed TLS handshake
+     */
+    public Call<TlsHandshake> upgradeTls(final TlsPolicy policy) {
+        final TlsPolicy current = require(policy, "TLS policy");
+        return MonoCall.create(
+                "socket-session-upgrade-tls",
+                "socket:session:upgrade-tls",
+                dispatcher,
+                observer,
+                null,
+                timeout,
+                () -> upgradeTlsNow(current),
+                this::cancel);
+    }
+
+    /**
+     * Writes immediately on the serialized server data plane.
+     *
+     * @param payload payload to send
+     */
+    public void write(final Payload payload) {
+        sendNow(require(payload, "Socket payload"));
     }
 
     /**
@@ -672,173 +820,6 @@ public class SocketSession implements Session {
     }
 
     /**
-     * Cancels and clears one owned dispatch handle.
-     *
-     * @param reference handle reference
-     */
-    private static void cancelHandle(final AtomicReference<DispatchHandle> reference) {
-        final DispatchHandle handle = reference.getAndSet(null);
-        if (handle != null) {
-            handle.cancel();
-        }
-    }
-
-    /**
-     * Converts a duration to nanoseconds while treating an overflowing positive duration as effectively unbounded.
-     *
-     * @param duration duration to convert
-     * @return duration nanoseconds
-     */
-    private static long durationNanos(final Duration duration) {
-        try {
-            return duration.toNanos();
-        } catch (final ArithmeticException ignored) {
-            return Long.MAX_VALUE;
-        }
-    }
-
-    /**
-     * Appends a cleanup failure without discarding the first failure.
-     *
-     * @param current first recorded failure, or {@code null}
-     * @param next    additional cleanup failure to append
-     * @return aggregate failure
-     */
-    private static RuntimeException append(final RuntimeException current, final RuntimeException next) {
-        if (current == null) {
-            return next;
-        }
-        if (current != next) {
-            current.addSuppressed(next);
-        }
-        return current;
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  field name
-     * @param <T>   value type
-     * @return the validated reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns address.
-     *
-     * @return address
-     */
-    public Address address() {
-        return address;
-    }
-
-    /**
-     * Returns lifecycle state.
-     *
-     * @return state
-     */
-    public State state() {
-        return scope.state();
-    }
-
-    /**
-     * Sends payload.
-     *
-     * @param payload payload to encode and send
-     * @return send call
-     */
-    public Call<Void> send(final Payload payload) {
-        final Payload current = require(payload, "Socket payload");
-        if (exclusiveReader && directDataPlane) {
-            return directSend.call(current);
-        }
-        return MonoCall.<Void>create(
-                "socket-session-send",
-                "socket:session:send",
-                dispatcher,
-                observer,
-                null,
-                timeout,
-                () -> sendNow(current),
-                this::cancel);
-    }
-
-    /**
-     * Writes immediately on the serialized server data plane.
-     *
-     * @param payload payload to send
-     */
-    public void write(final Payload payload) {
-        sendNow(require(payload, "Socket payload"));
-    }
-
-    /**
-     * Sends a socket body.
-     *
-     * @param body socket body to send
-     * @return send call
-     */
-    public Call<Void> send(final SocketBody body) {
-        return send(require(body, "Socket body").payload());
-    }
-
-    /**
-     * Sends a shared frame.
-     *
-     * @param frame pre-encoded frame to send
-     * @return send call
-     */
-    public Call<Void> send(final Frame frame) {
-        return send(Payload.of(require(frame, "Frame").payload()));
-    }
-
-    /**
-     * Receives the next message.
-     *
-     * @return receive call
-     */
-    public Call<Message> receive() {
-        return MonoCall.create(
-                "socket-session-receive",
-                "socket:session:receive",
-                dispatcher,
-                observer,
-                null,
-                timeout,
-                this::receiveNow,
-                this::cancel);
-    }
-
-    /**
-     * Upgrades this open plaintext TCP session to TLS exactly once.
-     *
-     * <p>
-     * The upgrade requires exclusive ownership of the transport and rejects a datagram session, an existing TLS
-     * boundary, an active read or write, a started completion data plane, or unconsumed plaintext. Every rejected,
-     * cancelled, timed-out, or failed upgrade closes the session because the wire boundary can no longer be reused
-     * safely.
-     * </p>
-     *
-     * @param policy complete TLS context and handshake settings
-     * @return single-execution call containing the completed TLS handshake
-     */
-    public Call<TlsHandshake> upgradeTls(final TlsPolicy policy) {
-        final TlsPolicy current = require(policy, "TLS policy");
-        return MonoCall.create(
-                "socket-session-upgrade-tls",
-                "socket:session:upgrade-tls",
-                dispatcher,
-                observer,
-                null,
-                timeout,
-                () -> upgradeTlsNow(current),
-                this::cancel);
-    }
-
-    /**
      * Reads one message for the server-owned reader.
      *
      * <p>
@@ -850,177 +831,6 @@ public class SocketSession implements Session {
      */
     Message readDataPlane() {
         return directDataPlane ? receiveNow(exclusiveReader) : receive().execute();
-    }
-
-    /**
-     * Closes this session.
-     *
-     * @return true when state changed
-     */
-    public boolean close() {
-        return terminate(Termination.CLOSE, null);
-    }
-
-    /**
-     * Cancels this session.
-     *
-     * @return true when state changed
-     */
-    public boolean cancel() {
-        return terminate(Termination.CANCEL, new StatefulException("Socket session was cancelled"));
-    }
-
-    /**
-     * Returns attributes snapshot.
-     *
-     * @return attributes
-     */
-    public Map<String, Object> attributes() {
-        return Collections.unmodifiableMap(new LinkedHashMap<>(attributes));
-    }
-
-    /**
-     * Returns socket tuning options.
-     *
-     * @return socket options
-     */
-    public SocketOptions socketOptions() {
-        return socketOptions;
-    }
-
-    /**
-     * Runs one complete outbound socket pipeline.
-     *
-     * @param source application payload
-     * @return null after a complete write
-     */
-    private Void sendNow(final Payload source) {
-        final Lock operation = enterTransportOperation("Socket write cannot run during TLS upgrade");
-        try {
-            ensureOpen();
-            final Payload outgoing;
-            if (messageFilter == null && messageGuard == null) {
-                outgoing = source;
-            } else {
-                final Message message = filter(source, "socket-write");
-                checkGuard(message);
-                outgoing = message.payload();
-            }
-            final ByteString bytes = snapshot(outgoing, "SocketSession.send(Payload)");
-            final DataPlane activePlane = ACTIVE_DATA_PLANE.get();
-            if (activePlane != null && activePlane.session() == this) {
-                activePlane.write(bytes);
-                return null;
-            }
-            if (connection != null) {
-                writeEncodedStream(bytes);
-                return null;
-            }
-            final Buffer encoded = new Buffer();
-            synchronized (codec) {
-                codec.encodeOwned(bytes, encoded);
-            }
-            final long wireBytes = encoded.size();
-            Logger.debug(
-                    true,
-                    "Fabric",
-                    "Socket send started: scheme={}, host={}, port={}, bytes={}",
-                    address.scheme(),
-                    address.host(),
-                    address.port(),
-                    wireBytes);
-            final byte[] datagramBytes = encoded.readByteArray();
-            if (kcp == null) {
-                sendPacket(Payload.of(datagramBytes));
-            } else {
-                sendKcpPackets(kcp.encode(Payload.of(datagramBytes)));
-                scheduleRetransmission();
-            }
-            emit(ObservationMarker.SOCKET_WRITE, wireBytes, null);
-            touch();
-            Logger.debug(
-                    false,
-                    "Fabric",
-                    "Socket send completed: scheme={}, host={}, port={}, bytes={}",
-                    address.scheme(),
-                    address.host(),
-                    address.port(),
-                    wireBytes);
-            return null;
-        } catch (final RuntimeException e) {
-            operationFailed(e);
-            throw e;
-        } catch (final Error e) {
-            operationFailed(e);
-            throw e;
-        } finally {
-            operation.unlock();
-        }
-    }
-
-    /**
-     * Encodes and writes one owned stream payload, reusing the session buffer when serialization permits.
-     *
-     * @param payload immutable payload bytes
-     */
-    private void writeEncodedStream(final ByteString payload) {
-        if (streamWriteBuffer == null) {
-            final Buffer encoded = new Buffer();
-            synchronized (codec) {
-                codec.encodeOwned(payload, encoded);
-            }
-            writeEncodedBuffer(encoded);
-            return;
-        }
-        synchronized (streamWriteBuffer) {
-            codec.encodeOwned(payload, streamWriteBuffer);
-            writeEncodedBuffer(streamWriteBuffer);
-        }
-    }
-
-    /**
-     * Writes an already encoded stream frame and publishes traffic events.
-     *
-     * @param encoded encoded frame bytes
-     */
-    private void writeEncodedBuffer(final Buffer encoded) {
-        final long wireBytes = encoded.size();
-        Logger.debug(
-                true,
-                "Fabric",
-                "Socket send started: scheme={}, host={}, port={}, bytes={}",
-                address.scheme(),
-                address.host(),
-                address.port(),
-                wireBytes);
-        writeStream(encoded, wireBytes);
-        emit(ObservationMarker.SOCKET_WRITE, wireBytes, null);
-        touch();
-    }
-
-    /**
-     * Writes one encoded frame through the complete Conduit contract.
-     *
-     * @param encoded   encoded frame bytes to write
-     * @param byteCount encoded byte count
-     */
-    private void writeStream(final Buffer encoded, final long byteCount) {
-        final Conduit conduit = streamConduit();
-        if (exclusiveReader && dataPlane == null && conduit instanceof Ingress) {
-            try {
-                final long written = conduit.writeSynchronously(encoded, byteCount);
-                if (written != byteCount || encoded.size() != Normal._0) {
-                    throw new SocketException("Socket Conduit did not fully consume the encoded frame");
-                }
-                return;
-            } catch (final IOException e) {
-                throw new SocketException("Unable to write socket frame", e);
-            }
-        }
-        final long written = await(conduit.write(encoded, byteCount), timeout.write(), "Unable to write socket frame");
-        if (written != byteCount || encoded.size() != Normal._0) {
-            throw new SocketException("Socket Conduit did not fully consume the encoded frame");
-        }
     }
 
     /**
@@ -1057,553 +867,20 @@ public class SocketSession implements Session {
     }
 
     /**
-     * Sends one UDP datagram Call and verifies the accepted byte count.
+     * Appends a cleanup failure without discarding the first failure.
      *
-     * @param payload datagram payload
+     * @param current first recorded failure, or {@code null}
+     * @param next    additional cleanup failure to append
+     * @return aggregate failure
      */
-    private void sendPacket(final Payload payload) {
-        final int expected = Math.toIntExact(payload.length());
-        final int written = datagram.sendDatagram(payload).execute();
-        if (written != expected) {
-            throw new SocketException("UDP session did not accept the complete socket datagram");
-        }
-    }
-
-    /**
-     * Sends all KCP packets currently released by the congestion window.
-     *
-     * @param packets outbound packets
-     */
-    private void sendKcpPackets(final List<KcpPacket> packets) {
-        for (final KcpPacket packet : packets) {
-            sendPacket(Payload.of(kcp.pack(packet)));
-        }
-    }
-
-    /**
-     * Runs one complete inbound socket pipeline.
-     *
-     * @return received message
-     */
-    private Message receiveNow() {
-        return receiveNow(false);
-    }
-
-    /**
-     * Runs the inbound pipeline, optionally returning the first decoded stream frame without queueing it.
-     *
-     * @param directFrame true only for the framework-owned exclusive server reader
-     * @return received message
-     */
-    private Message receiveNow(final boolean directFrame) {
-        final Lock operation = enterTransportOperation("Socket read cannot run during TLS upgrade");
-        try {
-            ensureOpen();
-            PendingFrame pending = pollPending();
-            if (pending == null) {
-                if (connection != null) {
-                    pending = readStreamFrames(directFrame);
-                } else if (kcp == null) {
-                    readPlainDatagram();
-                } else {
-                    awaitKcpFrame();
-                }
-                if (pending == null) {
-                    pending = pollPending();
-                }
-            }
-            if (pending == null) {
-                throw new SocketException("Socket receive completed without a frame");
-            }
-            return deliver(pending);
-        } catch (final RuntimeException e) {
-            operationFailed(e);
-            throw e;
-        } catch (final Error e) {
-            operationFailed(e);
-            throw e;
-        } finally {
-            operation.unlock();
-        }
-    }
-
-    /**
-     * Reads stream chunks until the stateful codec produces at least one frame.
-     *
-     * @param directFrame true to return the first decoded frame directly
-     * @return first decoded frame for direct mode, otherwise {@code null} after frames are queued
-     */
-    private PendingFrame readStreamFrames(final boolean directFrame) {
-        long wireBytes = Normal._0;
-        while (active()) {
-            final Buffer input = streamReadBuffer == null ? new Buffer() : streamReadBuffer;
-            final long read;
-            final Conduit conduit = streamConduit();
-            if (exclusiveReader && dataPlane == null && conduit instanceof Ingress) {
-                try {
-                    read = conduit.readSynchronously(input, socketOptions.readBufferSize());
-                } catch (final IOException e) {
-                    throw new SocketException("Unable to read socket frame", e);
-                }
-            } else {
-                read = await(
-                        conduit.read(input, socketOptions.readBufferSize()),
-                        timeout.read(),
-                        "Unable to read socket frame");
-            }
-            if (read < Normal._0) {
-                throw new SocketException("Socket stream closed");
-            }
-            if (read == Normal._0) {
-                if (!ThreadKit.sleep(Normal._1)) {
-                    throw new CancellationException("Socket stream read interrupted");
-                }
-                continue;
-            }
-            wireBytes += read;
-            if (directFrame) {
-                if (decodeOwnedInto(input) > Normal._0) {
-                    final ByteString first = decodedPayloads.removeFirst();
-                    while (!decodedPayloads.isEmpty()) {
-                        pendingFrames.addLast(new PendingFrame(decodedPayloads.removeFirst(), null, Normal.LONG_ZERO));
-                    }
-                    return new PendingFrame(first, null, wireBytes);
-                }
-                continue;
-            }
-            final List<Frame> frames = decode(input);
-            if (!frames.isEmpty()) {
-                enqueuePending(frames, null, wireBytes);
-                return null;
-            }
-        }
-        throw new StatefulException("Socket session closed while reading");
-    }
-
-    /**
-     * Reads and decodes one plain UDP datagram.
-     */
-    private void readPlainDatagram() {
-        final Message packet = datagram.receive().execute();
-        final byte[] bytes = materialize(packet.payload(), "SocketSession.receive(UDP)");
-        final List<Frame> frames = decode(new Buffer().write(bytes));
-        if (frames.isEmpty()) {
-            throw new SocketException("Socket datagram did not contain a complete frame");
-        }
-        enqueuePending(frames, packet.tag(), bytes.length);
-    }
-
-    /**
-     * Waits for the KCP Pump to publish a complete decoded frame.
-     */
-    private void awaitKcpFrame() {
-        while (active()) {
-            if (hasPending()) {
-                return;
-            }
-            cancellation.throwIfCancelled();
-            if (!ThreadKit.sleep(Normal._1)) {
-                throw new CancellationException("KCP receive interrupted");
-            }
-        }
-        throw new StatefulException("Socket session closed while waiting for KCP");
-    }
-
-    /**
-     * Decodes one input buffer under the stateful codec lock.
-     *
-     * @param input encoded input
-     * @return decoded frames
-     */
-    private List<Frame> decode(final Buffer input) {
-        synchronized (codec) {
-            return codec.decodeFrames(input);
-        }
-    }
-
-    /**
-     * Decodes owned payloads into the reusable exclusive-reader queue.
-     *
-     * @param input newly received encoded bytes
-     * @return number of complete payloads decoded
-     */
-    private int decodeOwnedInto(final Buffer input) {
-        // Server data planes have exactly one serialized reader per session.
-        return codec.decodeOwned(input, decodedPayloads);
-    }
-
-    /**
-     * Delivers one decoded frame through the inbound Filter and Handler once.
-     *
-     * @param pending decoded frame awaiting delivery
-     * @return delivered message
-     */
-    private Message deliver(final PendingFrame pending) {
-        final Object tag = pending.tag() == null ? "socket-read" : pending.tag();
-        final Message received = filter(Payload.owned(pending.payload()), tag);
-        checkGuard(received);
-        handler.message(this, received);
-        if (pending.wireBytes() > Normal._0) {
-            emit(ObservationMarker.SOCKET_READ, pending.wireBytes(), null);
-        }
-        touch();
-        Logger.debug(
-                false,
-                "Fabric",
-                "Socket receive completed: scheme={}, host={}, port={}, bytes={}",
-                address.scheme(),
-                address.host(),
-                address.port(),
-                pending.wireBytes());
-        return received;
-    }
-
-    /**
-     * Starts the single KCP receive Pump.
-     */
-    private void startKcpPump() {
-        if (kcp == null) {
-            return;
-        }
-        final DispatchHandle created = dispatcher
-                .background("socket:kcp:pump", this, Activity.of("socket:kcp:pump", this::pumpKcp));
-        if (!kcpHandle.compareAndSet(null, created)) {
-            created.cancel();
-            throw new StatefulException("KCP Pump can only be started once");
-        }
-        created.future().whenComplete((ignored, cause) -> kcpHandle.compareAndSet(created, null));
-    }
-
-    /**
-     * Receives KCP datagrams, sends protocol outbound packets, and publishes complete frames.
-     */
-    private void pumpKcp() {
-        try {
-            while (active() && !cancellation.cancelled()) {
-                final Message packetMessage = datagram.receive().execute();
-                final KcpPacket packet = kcp.unpack(packetMessage.payload(), materializeMaxBytes);
-                final KcpNetwork.Inbound inbound = kcp.receive(packet);
-                sendKcpPackets(inbound.outbound());
-                for (final Payload delivered : inbound.delivered()) {
-                    final byte[] bytes = materialize(delivered, "SocketSession.kcpPump(Payload)");
-                    final List<Frame> frames = decode(new Buffer().write(bytes));
-                    if (frames.isEmpty()) {
-                        throw new SocketException("KCP payload did not contain a complete socket frame");
-                    }
-                    enqueuePending(frames, packetMessage.tag(), bytes.length);
-                }
-                touch();
-                scheduleRetransmission();
-            }
-        } catch (final RuntimeException e) {
-            if (active()) {
-                operationFailed(e);
-            }
-        } catch (final Error e) {
-            if (active()) {
-                operationFailed(e);
-            }
-            throw e;
-        }
-    }
-
-    /**
-     * Schedules one KCP retransmission pass while packets remain pending.
-     */
-    private void scheduleRetransmission() {
-        if (kcp == null || kcp.pending() == Normal._0 || !active() || retransmitHandle.get() != null) {
-            return;
-        }
-        final DispatchHandle created = dispatcher.schedule(
-                "socket:kcp:retransmit",
-                Builder.KCP_NETWORK_DEFAULT_RETRANSMIT_DELAY,
-                Activity.of("socket:kcp:retransmit", this::retransmitKcp));
-        if (!retransmitHandle.compareAndSet(null, created)) {
-            created.cancel();
-            return;
-        }
-        created.future().whenComplete((ignored, cause) -> retransmitHandle.compareAndSet(created, null));
-    }
-
-    /**
-     * Sends due KCP packets and reschedules while the send window is non-empty.
-     */
-    private void retransmitKcp() {
-        retransmitHandle.set(null);
-        try {
-            if (active()) {
-                sendKcpPackets(kcp.retransmitDue());
-                scheduleRetransmission();
-            }
-        } catch (final RuntimeException e) {
-            operationFailed(e);
-        } catch (final Error e) {
-            operationFailed(e);
-            throw e;
-        }
-    }
-
-    /**
-     * Builds a received message.
-     *
-     * @param payload received payload bytes
-     * @param tag     direction or protocol tag attached to the message
-     * @return message
-     */
-    private Message message(final Payload payload, final Object tag) {
-        return Message
-                .of(connection == null ? address.protocol() : Protocol.SOCKET, address, Headers.empty(), payload, tag);
-    }
-
-    /**
-     * Checks the optional session guard against a socket message.
-     *
-     * @param message socket message to validate
-     */
-    private void checkGuard(final Message message) {
-        if (messageGuard != null) {
-            messageGuard.check(message).throwIfRejected();
-        }
-    }
-
-    /**
-     * Applies the optional session filter to a socket payload.
-     *
-     * @param payload socket payload to filter
-     * @param tag     direction tag
-     * @return filtered message
-     */
-    private Message filter(final Payload payload, final Object tag) {
-        final Message message = message(payload, tag);
-        return messageFilter == null ? message : FilterChain.apply(message, messageFilter);
-    }
-
-    /**
-     * Emits a session observation event with a measured byte count.
-     *
-     * @param marker observation marker identifying the emitted event
-     * @param bytes  measured bytes, or negative when absent
-     * @param cause  failure cause
-     */
-    private void emit(final ObservationMarker marker, final long bytes, final Throwable cause) {
-        if (!observationEnabled) {
-            return;
-        }
-        if (bytes < Normal._0) {
-            scope.emit(marker, cause);
-            return;
-        }
-        trafficBytes.set(bytes);
-        try {
-            scope.emit(marker, cause);
-        } finally {
-            trafficBytes.remove();
-        }
-    }
-
-    /**
-     * Adds the current encoded-wire byte count without replacing lifecycle tags or timestamps.
-     *
-     * @param event lifecycle event
-     * @return event carrying the current wire byte count when present
-     */
-    private FabricEvent withTrafficBytes(final FabricEvent event) {
-        final Long bytes = trafficBytes.get();
-        if (bytes == null || (event.marker() != ObservationMarker.SOCKET_READ
-                && event.marker() != ObservationMarker.SOCKET_WRITE)) {
-            return event;
-        }
-        return new FabricEvent(event.marker(), event.time(), event.tags().with(Builder.TAG_BYTES, Long.toString(bytes)),
-                event.cause());
-    }
-
-    /**
-     * Ensures session is open.
-     */
-    private void ensureOpen() {
-        if (!active()) {
-            throw new StatefulException("Socket session is not open");
-        }
-        cancellation.throwIfCancelled();
-    }
-
-    /**
-     * Acquires shared transport ownership for one ordinary stream or datagram operation.
-     *
-     * @param message failure message used when an upgrade owns the transport
-     * @return acquired shared lock that the caller must release
-     */
-    private Lock enterTransportOperation(final String message) {
-        final Lock operation = transportLock.readLock();
-        if (!operation.tryLock()) {
-            final StatefulException failure = new StatefulException(message);
-            operationFailed(failure);
-            throw failure;
-        }
-        if (tlsUpgradeState.get() == TlsUpgradeState.UPGRADING) {
-            operation.unlock();
-            final StatefulException failure = new StatefulException(message);
-            operationFailed(failure);
-            throw failure;
-        }
-        return operation;
-    }
-
-    /**
-     * Performs the exclusive one-shot TLS upgrade.
-     *
-     * @param policy validated TLS policy
-     * @return completed handshake metadata
-     */
-    private TlsHandshake upgradeTlsNow(final TlsPolicy policy) {
-        final Lock upgrade = transportLock.writeLock();
-        if (!upgrade.tryLock()) {
-            throw rejectTlsUpgrade("TLS upgrade requires an idle transport");
-        }
-        TlsChannel channel = null;
-        try {
-            ensureOpen();
-            if (!tlsUpgradeState.compareAndSet(TlsUpgradeState.PLAIN, TlsUpgradeState.UPGRADING)) {
-                throw rejectTlsUpgrade("TLS upgrade is unavailable or has already been attempted");
-            }
-            requirePlaintextBoundary();
-            final TlsEngine engine = exclusiveReader
-                    ? TlsEngine.createServer(policy.context(), address, policy.settings())
-                    : TlsEngine.create(policy.context(), address, policy.settings());
-            channel = TlsChannel.wrap(streamConduit(), engine, null, dispatcher, timeout);
-            upgradeChannel = channel;
-            final TlsHandshake handshake = await(channel.handshake(), timeout.connect(), "Socket TLS upgrade failed");
-            streamConduit = channel;
-            tlsUpgradeState.set(TlsUpgradeState.SECURE);
-            touch();
-            return handshake;
-        } catch (final RuntimeException | Error failure) {
-            tlsUpgradeState.set(TlsUpgradeState.FAILED);
-            if (channel != null && active()) {
-                try {
-                    channel.abort();
-                } catch (final RuntimeException cleanup) {
-                    failure.addSuppressed(cleanup);
-                }
-            }
-            operationFailed(failure);
-            throw failure;
-        } finally {
-            upgrade.unlock();
-        }
-    }
-
-    /**
-     * Rejects plaintext buffered beyond the protocol-approved StartTLS boundary.
-     */
-    private void requirePlaintextBoundary() {
-        final boolean pending;
-        synchronized (pendingFrames) {
-            pending = !pendingFrames.isEmpty();
-        }
-        final boolean decoded;
-        synchronized (decodedPayloads) {
-            decoded = !decodedPayloads.isEmpty();
-        }
-        final boolean retainedRead = streamReadBuffer != null && streamReadBuffer.size() > Normal._0;
-        final boolean retainedWrite = streamWriteBuffer != null && streamWriteBuffer.size() > Normal._0;
-        if (dataPlane != null || pending || decoded || retainedRead || retainedWrite) {
-            throw new StatefulException("TLS upgrade rejected unconsumed plaintext");
-        }
-    }
-
-    /**
-     * Returns the current stream conduit.
-     *
-     * @return active plaintext or TLS conduit
-     */
-    private Conduit streamConduit() {
-        final Conduit current = streamConduit;
+    private static RuntimeException append(final RuntimeException current, final RuntimeException next) {
         if (current == null) {
-            throw new StatefulException("Socket stream conduit is unavailable");
+            return next;
+        }
+        if (current != next) {
+            current.addSuppressed(next);
         }
         return current;
-    }
-
-    /**
-     * Creates an upgrade rejection and closes the session before returning it.
-     *
-     * @param message rejection detail
-     * @return terminal upgrade failure
-     */
-    private StatefulException rejectTlsUpgrade(final String message) {
-        final StatefulException failure = new StatefulException(message);
-        operationFailed(failure);
-        return failure;
-    }
-
-    /**
-     * Records socket activity.
-     */
-    private void touch() {
-        if (!idleTrackingEnabled) {
-            return;
-        }
-        lastActivityNanos = clock.nanos();
-        scheduleIdle();
-    }
-
-    /**
-     * Replaces the active idle deadline with one measured from the latest successful traffic.
-     */
-    private void scheduleIdle() {
-        final Duration idle = socketOptions.idleTimeout();
-        if (idle.isZero() || terminating.get() || !active()) {
-            return;
-        }
-        scheduleIdle(idle, lastActivityNanos);
-    }
-
-    /**
-     * Installs one idle deadline for an activity timestamp.
-     *
-     * @param delay         idle delay before checking the captured activity time
-     * @param activityNanos activity timestamp guarded by the deadline
-     */
-    private void scheduleIdle(final Duration delay, final long activityNanos) {
-        final DispatchHandle created = dispatcher.schedule(
-                "socket:session:idle",
-                delay,
-                Activity.of("socket:session:idle", () -> idleExpired(activityNanos)));
-        final DispatchHandle previous = idleHandle.getAndSet(created);
-        if (previous != null) {
-            previous.cancel();
-        }
-        created.future().whenComplete((ignored, cause) -> idleHandle.compareAndSet(created, null));
-        if (terminating.get() || !active()) {
-            cancelHandle(idleHandle);
-        }
-    }
-
-    /**
-     * Actively closes an idle session or rechecks a deadline reached early by a custom clock.
-     *
-     * @param activityNanos activity timestamp guarded by this check
-     */
-    private void idleExpired(final long activityNanos) {
-        if (!active() || activityNanos != lastActivityNanos) {
-            return;
-        }
-        final long idleNanos = durationNanos(socketOptions.idleTimeout());
-        final long elapsed = Math.max(Normal.LONG_ZERO, clock.nanos() - activityNanos);
-        if (elapsed < idleNanos) {
-            scheduleIdle(Duration.ofNanos(idleNanos - elapsed), activityNanos);
-            return;
-        }
-        Logger.debug(
-                false,
-                "Fabric",
-                "Socket idle timeout reached: scheme={}, host={}, port={}, idleTimeout={}",
-                address.scheme(),
-                address.host(),
-                address.port(),
-                socketOptions.idleTimeout());
-        terminate(Termination.CLOSE, null);
     }
 
     /**
@@ -1653,91 +930,50 @@ public class SocketSession implements Session {
     }
 
     /**
-     * Terminates the session after cancelling background work and unblocking the active transport operation.
-     *
-     * @param termination requested terminal state
-     * @param cause       terminal cause when cancelling or failing
-     * @return true when this invocation owned termination
+     * Waits for the KCP Pump to publish a complete decoded frame.
      */
-    private boolean terminate(final Termination termination, final Throwable cause) {
-        if (!terminating.compareAndSet(false, true)) {
-            return false;
-        }
-        scope.closing();
-        final Throwable terminalCause = cause == null ? new CancellationException("Socket session closed") : cause;
-        cancellation.cancel(terminalCause);
-        cancelHandle(kcpHandle);
-        cancelHandle(retransmitHandle);
-        cancelHandle(idleHandle);
-
-        RuntimeException cleanupFailure = null;
-        try {
-            closeResources(termination == Termination.CLOSE && upgradeChannel == null);
-        } catch (final RuntimeException e) {
-            cleanupFailure = e;
-        }
-        if (ownsDispatcher) {
-            try {
-                ThreadKit.execute(this::closeDispatcher);
-            } catch (final RuntimeException e) {
-                cleanupFailure = append(cleanupFailure, e);
+    private void awaitKcpFrame() {
+        while (active()) {
+            if (hasPending()) {
+                return;
+            }
+            cancellation.throwIfCancelled();
+            if (!ThreadKit.sleep(Normal._1)) {
+                throw new CancellationException("KCP receive interrupted");
             }
         }
-
-        final Termination effective = cleanupFailure != null && termination == Termination.CLOSE ? Termination.FAIL
-                : termination;
-        final Throwable effectiveCause = cause == null && cleanupFailure != null ? cleanupFailure : terminalCause;
-        final boolean changed;
-        if (effective == Termination.CLOSE) {
-            changed = scope.close(this);
-            notifyClosed();
-        } else if (effective == Termination.CANCEL) {
-            changed = scope.cancel(effectiveCause);
-            notifyFailure(effectiveCause);
-        } else {
-            changed = scope.fail(effectiveCause);
-            notifyFailure(effectiveCause);
-        }
-        if (cleanupFailure != null && cleanupFailure != effectiveCause) {
-            effectiveCause.addSuppressed(cleanupFailure);
-        }
-        return changed;
+        throw new StatefulException("Socket session closed while waiting for KCP");
     }
 
     /**
-     * Fails the session without allowing cleanup errors to replace the operation failure.
+     * Cancels and clears one owned dispatch handle.
      *
-     * @param cause operation failure
+     * @param reference handle reference
      */
-    private void operationFailed(final Throwable cause) {
-        try {
-            terminate(Termination.FAIL, cause);
-        } catch (final RuntimeException cleanup) {
-            cause.addSuppressed(cleanup);
+    private static void cancelHandle(final AtomicReference<DispatchHandle> reference) {
+        final DispatchHandle handle = reference.getAndSet(null);
+        if (handle != null) {
+            handle.cancel();
         }
     }
 
     /**
-     * Notifies the message handler about a terminal failure without destabilizing cleanup.
+     * Checks the optional session guard against a socket message.
      *
-     * @param cause terminal failure
+     * @param message socket message to validate
      */
-    private void notifyFailure(final Throwable cause) {
-        try {
-            handler.failure(this, cause);
-        } catch (final RuntimeException e) {
-            scope.emit(ObservationMarker.LISTENER_FAILED, e);
+    private void checkGuard(final Message message) {
+        if (messageGuard != null) {
+            messageGuard.check(message).throwIfRejected();
         }
     }
 
     /**
-     * Notifies the message handler about normal close without destabilizing cleanup.
+     * Clears locally decoded but undelivered frames.
      */
-    private void notifyClosed() {
-        try {
-            handler.closed(this);
-        } catch (final RuntimeException e) {
-            scope.emit(ObservationMarker.LISTENER_FAILED, e);
+    private void clearPendingFrames() {
+        synchronized (pendingFrames) {
+            pendingFrames.clear();
         }
     }
 
@@ -1839,6 +1075,92 @@ public class SocketSession implements Session {
     }
 
     /**
+     * Decodes one input buffer under the stateful codec lock.
+     *
+     * @param input encoded input
+     * @return decoded frames
+     */
+    private List<Frame> decode(final Buffer input) {
+        synchronized (codec) {
+            return codec.decodeFrames(input);
+        }
+    }
+
+    /**
+     * Decodes owned payloads into the reusable exclusive-reader queue.
+     *
+     * @param input newly received encoded bytes
+     * @return number of complete payloads decoded
+     */
+    private int decodeOwnedInto(final Buffer input) {
+        // Server data planes have exactly one serialized reader per session.
+        return codec.decodeOwned(input, decodedPayloads);
+    }
+
+    /**
+     * Delivers one decoded frame through the inbound Filter and Handler once.
+     *
+     * @param pending decoded frame awaiting delivery
+     * @return delivered message
+     */
+    private Message deliver(final PendingFrame pending) {
+        final Object tag = pending.tag() == null ? "socket-read" : pending.tag();
+        final Message received = filter(Payload.owned(pending.payload()), tag);
+        checkGuard(received);
+        handler.message(this, received);
+        if (pending.wireBytes() > Normal._0) {
+            emit(ObservationMarker.SOCKET_READ, pending.wireBytes(), null);
+        }
+        touch();
+        Logger.debug(
+                false,
+                "Fabric",
+                "Socket receive completed: scheme={}, host={}, port={}, bytes={}",
+                address.scheme(),
+                address.host(),
+                address.port(),
+                pending.wireBytes());
+        return received;
+    }
+
+    /**
+     * Converts a duration to nanoseconds while treating an overflowing positive duration as effectively unbounded.
+     *
+     * @param duration duration to convert
+     * @return duration nanoseconds
+     */
+    private static long durationNanos(final Duration duration) {
+        try {
+            return duration.toNanos();
+        } catch (final ArithmeticException ignored) {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    /**
+     * Emits a session observation event with a measured byte count.
+     *
+     * @param marker observation marker identifying the emitted event
+     * @param bytes  measured bytes, or negative when absent
+     * @param cause  failure cause
+     */
+    private void emit(final ObservationMarker marker, final long bytes, final Throwable cause) {
+        if (!observationEnabled) {
+            return;
+        }
+        if (bytes < Normal._0) {
+            scope.emit(marker, cause);
+            return;
+        }
+        trafficBytes.set(bytes);
+        try {
+            scope.emit(marker, cause);
+        } finally {
+            trafficBytes.remove();
+        }
+    }
+
+    /**
      * Caches decoded frames that do not yet have a matching receive Call.
      *
      * @param frames    decoded frames
@@ -1864,14 +1186,47 @@ public class SocketSession implements Session {
     }
 
     /**
-     * Removes the next decoded frame.
-     *
-     * @return pending frame or null
+     * Ensures session is open.
      */
-    private PendingFrame pollPending() {
-        synchronized (pendingFrames) {
-            return pendingFrames.pollFirst();
+    private void ensureOpen() {
+        if (!active()) {
+            throw new StatefulException("Socket session is not open");
         }
+        cancellation.throwIfCancelled();
+    }
+
+    /**
+     * Acquires shared transport ownership for one ordinary stream or datagram operation.
+     *
+     * @param message failure message used when an upgrade owns the transport
+     * @return acquired shared lock that the caller must release
+     */
+    private Lock enterTransportOperation(final String message) {
+        final Lock operation = transportLock.readLock();
+        if (!operation.tryLock()) {
+            final StatefulException failure = new StatefulException(message);
+            operationFailed(failure);
+            throw failure;
+        }
+        if (tlsUpgradeState.get() == TlsUpgradeState.UPGRADING) {
+            operation.unlock();
+            final StatefulException failure = new StatefulException(message);
+            operationFailed(failure);
+            throw failure;
+        }
+        return operation;
+    }
+
+    /**
+     * Applies the optional session filter to a socket payload.
+     *
+     * @param payload socket payload to filter
+     * @param tag     direction tag
+     * @return filtered message
+     */
+    private Message filter(final Payload payload, final Object tag) {
+        final Message message = message(payload, tag);
+        return messageFilter == null ? message : FilterChain.apply(message, messageFilter);
     }
 
     /**
@@ -1886,12 +1241,29 @@ public class SocketSession implements Session {
     }
 
     /**
-     * Clears locally decoded but undelivered frames.
+     * Actively closes an idle session or rechecks a deadline reached early by a custom clock.
+     *
+     * @param activityNanos activity timestamp guarded by this check
      */
-    private void clearPendingFrames() {
-        synchronized (pendingFrames) {
-            pendingFrames.clear();
+    private void idleExpired(final long activityNanos) {
+        if (!active() || activityNanos != lastActivityNanos) {
+            return;
         }
+        final long idleNanos = durationNanos(socketOptions.idleTimeout());
+        final long elapsed = Math.max(Normal.LONG_ZERO, clock.nanos() - activityNanos);
+        if (elapsed < idleNanos) {
+            scheduleIdle(Duration.ofNanos(idleNanos - elapsed), activityNanos);
+            return;
+        }
+        Logger.debug(
+                false,
+                "Fabric",
+                "Socket idle timeout reached: scheme={}, host={}, port={}, idleTimeout={}",
+                address.scheme(),
+                address.host(),
+                address.port(),
+                socketOptions.idleTimeout());
+        terminate(Termination.CLOSE, null);
     }
 
     /**
@@ -1906,6 +1278,417 @@ public class SocketSession implements Session {
             return Payload.materialize(payload, materializeMaxBytes, operation);
         } catch (final RuntimeException e) {
             throw new SocketException("Unable to materialize socket payload for " + operation, e);
+        }
+    }
+
+    /**
+     * Builds a received message.
+     *
+     * @param payload received payload bytes
+     * @param tag     direction or protocol tag attached to the message
+     * @return message
+     */
+    private Message message(final Payload payload, final Object tag) {
+        return Message
+                .of(connection == null ? address.protocol() : Protocol.SOCKET, address, Headers.empty(), payload, tag);
+    }
+
+    /**
+     * Notifies the message handler about normal close without destabilizing cleanup.
+     */
+    private void notifyClosed() {
+        try {
+            handler.closed(this);
+        } catch (final RuntimeException e) {
+            scope.emit(ObservationMarker.LISTENER_FAILED, e);
+        }
+    }
+
+    /**
+     * Notifies the message handler about a terminal failure without destabilizing cleanup.
+     *
+     * @param cause terminal failure
+     */
+    private void notifyFailure(final Throwable cause) {
+        try {
+            handler.failure(this, cause);
+        } catch (final RuntimeException e) {
+            scope.emit(ObservationMarker.LISTENER_FAILED, e);
+        }
+    }
+
+    /**
+     * Fails the session without allowing cleanup errors to replace the operation failure.
+     *
+     * @param cause operation failure
+     */
+    private void operationFailed(final Throwable cause) {
+        try {
+            terminate(Termination.FAIL, cause);
+        } catch (final RuntimeException cleanup) {
+            cause.addSuppressed(cleanup);
+        }
+    }
+
+    /**
+     * Removes the next decoded frame.
+     *
+     * @return pending frame or null
+     */
+    private PendingFrame pollPending() {
+        synchronized (pendingFrames) {
+            return pendingFrames.pollFirst();
+        }
+    }
+
+    /**
+     * Receives KCP datagrams, sends protocol outbound packets, and publishes complete frames.
+     */
+    private void pumpKcp() {
+        try {
+            while (active() && !cancellation.cancelled()) {
+                final Message packetMessage = datagram.receive().execute();
+                final KcpPacket packet = kcp.unpack(packetMessage.payload(), materializeMaxBytes);
+                final KcpNetwork.Inbound inbound = kcp.receive(packet);
+                sendKcpPackets(inbound.outbound());
+                for (final Payload delivered : inbound.delivered()) {
+                    final byte[] bytes = materialize(delivered, "SocketSession.kcpPump(Payload)");
+                    final List<Frame> frames = decode(new Buffer().write(bytes));
+                    if (frames.isEmpty()) {
+                        throw new SocketException("KCP payload did not contain a complete socket frame");
+                    }
+                    enqueuePending(frames, packetMessage.tag(), bytes.length);
+                }
+                touch();
+                scheduleRetransmission();
+            }
+        } catch (final RuntimeException e) {
+            if (active()) {
+                operationFailed(e);
+            }
+        } catch (final Error e) {
+            if (active()) {
+                operationFailed(e);
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Reads and decodes one plain UDP datagram.
+     */
+    private void readPlainDatagram() {
+        final Message packet = datagram.receive().execute();
+        final byte[] bytes = materialize(packet.payload(), "SocketSession.receive(UDP)");
+        final List<Frame> frames = decode(new Buffer().write(bytes));
+        if (frames.isEmpty()) {
+            throw new SocketException("Socket datagram did not contain a complete frame");
+        }
+        enqueuePending(frames, packet.tag(), bytes.length);
+    }
+
+    /**
+     * Reads stream chunks until the stateful codec produces at least one frame.
+     *
+     * @param directFrame true to return the first decoded frame directly
+     * @return first decoded frame for direct mode, otherwise {@code null} after frames are queued
+     */
+    private PendingFrame readStreamFrames(final boolean directFrame) {
+        long wireBytes = Normal._0;
+        while (active()) {
+            final Buffer input = streamReadBuffer == null ? new Buffer() : streamReadBuffer;
+            final long read;
+            final Conduit conduit = streamConduit();
+            if (exclusiveReader && dataPlane == null && conduit instanceof Ingress) {
+                try {
+                    read = conduit.readSynchronously(input, socketOptions.readBufferSize());
+                } catch (final IOException e) {
+                    throw new SocketException("Unable to read socket frame", e);
+                }
+            } else {
+                read = await(
+                        conduit.read(input, socketOptions.readBufferSize()),
+                        timeout.read(),
+                        "Unable to read socket frame");
+            }
+            if (read < Normal._0) {
+                throw new SocketException("Socket stream closed");
+            }
+            if (read == Normal._0) {
+                if (!ThreadKit.sleep(Normal._1)) {
+                    throw new CancellationException("Socket stream read interrupted");
+                }
+                continue;
+            }
+            wireBytes += read;
+            if (directFrame) {
+                if (decodeOwnedInto(input) > Normal._0) {
+                    final ByteString first = decodedPayloads.removeFirst();
+                    while (!decodedPayloads.isEmpty()) {
+                        pendingFrames.addLast(new PendingFrame(decodedPayloads.removeFirst(), null, Normal.LONG_ZERO));
+                    }
+                    return new PendingFrame(first, null, wireBytes);
+                }
+                continue;
+            }
+            final List<Frame> frames = decode(input);
+            if (!frames.isEmpty()) {
+                enqueuePending(frames, null, wireBytes);
+                return null;
+            }
+        }
+        throw new StatefulException("Socket session closed while reading");
+    }
+
+    /**
+     * Runs one complete inbound socket pipeline.
+     *
+     * @return received message
+     */
+    private Message receiveNow() {
+        return receiveNow(false);
+    }
+
+    /**
+     * Runs the inbound pipeline, optionally returning the first decoded stream frame without queueing it.
+     *
+     * @param directFrame true only for the framework-owned exclusive server reader
+     * @return received message
+     */
+    private Message receiveNow(final boolean directFrame) {
+        final Lock operation = enterTransportOperation("Socket read cannot run during TLS upgrade");
+        try {
+            ensureOpen();
+            PendingFrame pending = pollPending();
+            if (pending == null) {
+                if (connection != null) {
+                    pending = readStreamFrames(directFrame);
+                } else if (kcp == null) {
+                    readPlainDatagram();
+                } else {
+                    awaitKcpFrame();
+                }
+                if (pending == null) {
+                    pending = pollPending();
+                }
+            }
+            if (pending == null) {
+                throw new SocketException("Socket receive completed without a frame");
+            }
+            return deliver(pending);
+        } catch (final RuntimeException e) {
+            operationFailed(e);
+            throw e;
+        } catch (final Error e) {
+            operationFailed(e);
+            throw e;
+        } finally {
+            operation.unlock();
+        }
+    }
+
+    /**
+     * Creates an upgrade rejection and closes the session before returning it.
+     *
+     * @param message rejection detail
+     * @return terminal upgrade failure
+     */
+    private StatefulException rejectTlsUpgrade(final String message) {
+        final StatefulException failure = new StatefulException(message);
+        operationFailed(failure);
+        return failure;
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  field name
+     * @param <T>   value type
+     * @return the validated reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Rejects plaintext buffered beyond the protocol-approved StartTLS boundary.
+     */
+    private void requirePlaintextBoundary() {
+        final boolean pending;
+        synchronized (pendingFrames) {
+            pending = !pendingFrames.isEmpty();
+        }
+        final boolean decoded;
+        synchronized (decodedPayloads) {
+            decoded = !decodedPayloads.isEmpty();
+        }
+        final boolean retainedRead = streamReadBuffer != null && streamReadBuffer.size() > Normal._0;
+        final boolean retainedWrite = streamWriteBuffer != null && streamWriteBuffer.size() > Normal._0;
+        if (dataPlane != null || pending || decoded || retainedRead || retainedWrite) {
+            throw new StatefulException("TLS upgrade rejected unconsumed plaintext");
+        }
+    }
+
+    /**
+     * Sends due KCP packets and reschedules while the send window is non-empty.
+     */
+    private void retransmitKcp() {
+        retransmitHandle.set(null);
+        try {
+            if (active()) {
+                sendKcpPackets(kcp.retransmitDue());
+                scheduleRetransmission();
+            }
+        } catch (final RuntimeException e) {
+            operationFailed(e);
+        } catch (final Error e) {
+            operationFailed(e);
+            throw e;
+        }
+    }
+
+    /**
+     * Replaces the active idle deadline with one measured from the latest successful traffic.
+     */
+    private void scheduleIdle() {
+        final Duration idle = socketOptions.idleTimeout();
+        if (idle.isZero() || terminating.get() || !active()) {
+            return;
+        }
+        scheduleIdle(idle, lastActivityNanos);
+    }
+
+    /**
+     * Installs one idle deadline for an activity timestamp.
+     *
+     * @param delay         idle delay before checking the captured activity time
+     * @param activityNanos activity timestamp guarded by the deadline
+     */
+    private void scheduleIdle(final Duration delay, final long activityNanos) {
+        final DispatchHandle created = dispatcher.schedule(
+                "socket:session:idle",
+                delay,
+                Activity.of("socket:session:idle", () -> idleExpired(activityNanos)));
+        final DispatchHandle previous = idleHandle.getAndSet(created);
+        if (previous != null) {
+            previous.cancel();
+        }
+        created.future().whenComplete((ignored, cause) -> idleHandle.compareAndSet(created, null));
+        if (terminating.get() || !active()) {
+            cancelHandle(idleHandle);
+        }
+    }
+
+    /**
+     * Schedules one KCP retransmission pass while packets remain pending.
+     */
+    private void scheduleRetransmission() {
+        if (kcp == null || kcp.pending() == Normal._0 || !active() || retransmitHandle.get() != null) {
+            return;
+        }
+        final DispatchHandle created = dispatcher.schedule(
+                "socket:kcp:retransmit",
+                Builder.KCP_NETWORK_DEFAULT_RETRANSMIT_DELAY,
+                Activity.of("socket:kcp:retransmit", this::retransmitKcp));
+        if (!retransmitHandle.compareAndSet(null, created)) {
+            created.cancel();
+            return;
+        }
+        created.future().whenComplete((ignored, cause) -> retransmitHandle.compareAndSet(created, null));
+    }
+
+    /**
+     * Sends all KCP packets currently released by the congestion window.
+     *
+     * @param packets outbound packets
+     */
+    private void sendKcpPackets(final List<KcpPacket> packets) {
+        for (final KcpPacket packet : packets) {
+            sendPacket(Payload.of(kcp.pack(packet)));
+        }
+    }
+
+    /**
+     * Runs one complete outbound socket pipeline.
+     *
+     * @param source application payload
+     * @return null after a complete write
+     */
+    private Void sendNow(final Payload source) {
+        final Lock operation = enterTransportOperation("Socket write cannot run during TLS upgrade");
+        try {
+            ensureOpen();
+            final Payload outgoing;
+            if (messageFilter == null && messageGuard == null) {
+                outgoing = source;
+            } else {
+                final Message message = filter(source, "socket-write");
+                checkGuard(message);
+                outgoing = message.payload();
+            }
+            final ByteString bytes = snapshot(outgoing, "SocketSession.send(Payload)");
+            final DataPlane activePlane = ACTIVE_DATA_PLANE.get();
+            if (activePlane != null && activePlane.session() == this) {
+                activePlane.write(bytes);
+                return null;
+            }
+            if (connection != null) {
+                writeEncodedStream(bytes);
+                return null;
+            }
+            final Buffer encoded = new Buffer();
+            synchronized (codec) {
+                codec.encodeOwned(bytes, encoded);
+            }
+            final long wireBytes = encoded.size();
+            Logger.debug(
+                    true,
+                    "Fabric",
+                    "Socket send started: scheme={}, host={}, port={}, bytes={}",
+                    address.scheme(),
+                    address.host(),
+                    address.port(),
+                    wireBytes);
+            final byte[] datagramBytes = encoded.readByteArray();
+            if (kcp == null) {
+                sendPacket(Payload.of(datagramBytes));
+            } else {
+                sendKcpPackets(kcp.encode(Payload.of(datagramBytes)));
+                scheduleRetransmission();
+            }
+            emit(ObservationMarker.SOCKET_WRITE, wireBytes, null);
+            touch();
+            Logger.debug(
+                    false,
+                    "Fabric",
+                    "Socket send completed: scheme={}, host={}, port={}, bytes={}",
+                    address.scheme(),
+                    address.host(),
+                    address.port(),
+                    wireBytes);
+            return null;
+        } catch (final RuntimeException e) {
+            operationFailed(e);
+            throw e;
+        } catch (final Error e) {
+            operationFailed(e);
+            throw e;
+        } finally {
+            operation.unlock();
+        }
+    }
+
+    /**
+     * Sends one UDP datagram Call and verifies the accepted byte count.
+     *
+     * @param payload datagram payload
+     */
+    private void sendPacket(final Payload payload) {
+        final int expected = Math.toIntExact(payload.length());
+        final int written = datagram.sendDatagram(payload).execute();
+        if (written != expected) {
+            throw new SocketException("UDP session did not accept the complete socket datagram");
         }
     }
 
@@ -1926,6 +1709,248 @@ public class SocketSession implements Session {
             }
         }
         return ByteString.of(materialize(payload, operation));
+    }
+
+    /**
+     * Starts the single KCP receive Pump.
+     */
+    private void startKcpPump() {
+        if (kcp == null) {
+            return;
+        }
+        final DispatchHandle created = dispatcher
+                .background("socket:kcp:pump", this, Activity.of("socket:kcp:pump", this::pumpKcp));
+        if (!kcpHandle.compareAndSet(null, created)) {
+            created.cancel();
+            throw new StatefulException("KCP Pump can only be started once");
+        }
+        created.future().whenComplete((ignored, cause) -> kcpHandle.compareAndSet(created, null));
+    }
+
+    /**
+     * Returns the current stream conduit.
+     *
+     * @return active plaintext or TLS conduit
+     */
+    private Conduit streamConduit() {
+        final Conduit current = streamConduit;
+        if (current == null) {
+            throw new StatefulException("Socket stream conduit is unavailable");
+        }
+        return current;
+    }
+
+    /**
+     * Terminates the session after cancelling background work and unblocking the active transport operation.
+     *
+     * @param termination requested terminal state
+     * @param cause       terminal cause when cancelling or failing
+     * @return true when this invocation owned termination
+     */
+    private boolean terminate(final Termination termination, final Throwable cause) {
+        if (!terminating.compareAndSet(false, true)) {
+            return false;
+        }
+        scope.closing();
+        final Throwable terminalCause = cause == null ? new CancellationException("Socket session closed") : cause;
+        cancellation.cancel(terminalCause);
+        cancelHandle(kcpHandle);
+        cancelHandle(retransmitHandle);
+        cancelHandle(idleHandle);
+
+        RuntimeException cleanupFailure = null;
+        try {
+            closeResources(termination == Termination.CLOSE && upgradeChannel == null);
+        } catch (final RuntimeException e) {
+            cleanupFailure = e;
+        }
+        if (ownsDispatcher) {
+            try {
+                ThreadKit.execute(this::closeDispatcher);
+            } catch (final RuntimeException e) {
+                cleanupFailure = append(cleanupFailure, e);
+            }
+        }
+
+        final Termination effective = cleanupFailure != null && termination == Termination.CLOSE ? Termination.FAIL
+                : termination;
+        final Throwable effectiveCause = cause == null && cleanupFailure != null ? cleanupFailure : terminalCause;
+        final boolean changed;
+        if (effective == Termination.CLOSE) {
+            changed = scope.close(this);
+            notifyClosed();
+        } else if (effective == Termination.CANCEL) {
+            changed = scope.cancel(effectiveCause);
+            notifyFailure(effectiveCause);
+        } else {
+            changed = scope.fail(effectiveCause);
+            notifyFailure(effectiveCause);
+        }
+        if (cleanupFailure != null && cleanupFailure != effectiveCause) {
+            effectiveCause.addSuppressed(cleanupFailure);
+        }
+        return changed;
+    }
+
+    /**
+     * Records socket activity.
+     */
+    private void touch() {
+        if (!idleTrackingEnabled) {
+            return;
+        }
+        lastActivityNanos = clock.nanos();
+        scheduleIdle();
+    }
+
+    /**
+     * Performs the exclusive one-shot TLS upgrade.
+     *
+     * @param policy validated TLS policy
+     * @return completed handshake metadata
+     */
+    private TlsHandshake upgradeTlsNow(final TlsPolicy policy) {
+        final Lock upgrade = transportLock.writeLock();
+        if (!upgrade.tryLock()) {
+            throw rejectTlsUpgrade("TLS upgrade requires an idle transport");
+        }
+        TlsChannel channel = null;
+        try {
+            ensureOpen();
+            if (!tlsUpgradeState.compareAndSet(TlsUpgradeState.PLAIN, TlsUpgradeState.UPGRADING)) {
+                throw rejectTlsUpgrade("TLS upgrade is unavailable or has already been attempted");
+            }
+            requirePlaintextBoundary();
+            final TlsEngine engine = exclusiveReader
+                    ? TlsEngine.createServer(policy.context(), address, policy.settings())
+                    : TlsEngine.create(policy.context(), address, policy.settings());
+            channel = TlsChannel.wrap(streamConduit(), engine, null, dispatcher, timeout);
+            upgradeChannel = channel;
+            final TlsHandshake handshake = await(channel.handshake(), timeout.connect(), "Socket TLS upgrade failed");
+            streamConduit = channel;
+            tlsUpgradeState.set(TlsUpgradeState.SECURE);
+            touch();
+            return handshake;
+        } catch (final RuntimeException | Error failure) {
+            tlsUpgradeState.set(TlsUpgradeState.FAILED);
+            if (channel != null && active()) {
+                try {
+                    channel.abort();
+                } catch (final RuntimeException cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+            }
+            operationFailed(failure);
+            throw failure;
+        } finally {
+            upgrade.unlock();
+        }
+    }
+
+    /**
+     * Adds the current encoded-wire byte count without replacing lifecycle tags or timestamps.
+     *
+     * @param event lifecycle event
+     * @return event carrying the current wire byte count when present
+     */
+    private FabricEvent withTrafficBytes(final FabricEvent event) {
+        final Long bytes = trafficBytes.get();
+        if (bytes == null || (event.marker() != ObservationMarker.SOCKET_READ
+                && event.marker() != ObservationMarker.SOCKET_WRITE)) {
+            return event;
+        }
+        return new FabricEvent(event.marker(), event.time(), event.tags().with(Builder.TAG_BYTES, Long.toString(bytes)),
+                event.cause());
+    }
+
+    /**
+     * Writes an already encoded stream frame and publishes traffic events.
+     *
+     * @param encoded encoded frame bytes
+     */
+    private void writeEncodedBuffer(final Buffer encoded) {
+        final long wireBytes = encoded.size();
+        Logger.debug(
+                true,
+                "Fabric",
+                "Socket send started: scheme={}, host={}, port={}, bytes={}",
+                address.scheme(),
+                address.host(),
+                address.port(),
+                wireBytes);
+        writeStream(encoded, wireBytes);
+        emit(ObservationMarker.SOCKET_WRITE, wireBytes, null);
+        touch();
+    }
+
+    /**
+     * Encodes and writes one owned stream payload, reusing the session buffer when serialization permits.
+     *
+     * @param payload immutable payload bytes
+     */
+    private void writeEncodedStream(final ByteString payload) {
+        if (streamWriteBuffer == null) {
+            final Buffer encoded = new Buffer();
+            synchronized (codec) {
+                codec.encodeOwned(payload, encoded);
+            }
+            writeEncodedBuffer(encoded);
+            return;
+        }
+        synchronized (streamWriteBuffer) {
+            codec.encodeOwned(payload, streamWriteBuffer);
+            writeEncodedBuffer(streamWriteBuffer);
+        }
+    }
+
+    /**
+     * Writes one encoded frame through the complete Conduit contract.
+     *
+     * @param encoded   encoded frame bytes to write
+     * @param byteCount encoded byte count
+     */
+    private void writeStream(final Buffer encoded, final long byteCount) {
+        final Conduit conduit = streamConduit();
+        if (exclusiveReader && dataPlane == null && conduit instanceof Ingress) {
+            try {
+                final long written = conduit.writeSynchronously(encoded, byteCount);
+                if (written != byteCount || encoded.size() != Normal._0) {
+                    throw new SocketException("Socket Conduit did not fully consume the encoded frame");
+                }
+                return;
+            } catch (final IOException e) {
+                throw new SocketException("Unable to write socket frame", e);
+            }
+        }
+        final long written = await(conduit.write(encoded, byteCount), timeout.write(), "Unable to write socket frame");
+        if (written != byteCount || encoded.size() != Normal._0) {
+            throw new SocketException("Socket Conduit did not fully consume the encoded frame");
+        }
+    }
+
+    /**
+     * Decoded frame plus its original transport metadata and encoded byte count.
+     *
+     * @param payload   decoded frame payload
+     * @param tag       transport tag
+     * @param wireBytes encoded bytes attributed to this frame
+     */
+    private record PendingFrame(ByteString payload, Object tag, long wireBytes) {
+
+        /**
+         * Creates a validated pending frame.
+         *
+         * @param payload   decoded frame payload
+         * @param tag       transport tag
+         * @param wireBytes encoded bytes attributed to this frame
+         */
+        private PendingFrame {
+            payload = require(payload, "Pending socket frame payload");
+            if (wireBytes < Normal.LONG_ZERO) {
+                throw new ValidateException("Pending socket wire bytes must be non-negative");
+            }
+        }
+
     }
 
     /**
@@ -1979,31 +2004,6 @@ public class SocketSession implements Session {
          * Failure with non-reusable ownership.
          */
         FAIL
-
-    }
-
-    /**
-     * Decoded frame plus its original transport metadata and encoded byte count.
-     *
-     * @param payload   decoded frame payload
-     * @param tag       transport tag
-     * @param wireBytes encoded bytes attributed to this frame
-     */
-    private record PendingFrame(ByteString payload, Object tag, long wireBytes) {
-
-        /**
-         * Creates a validated pending frame.
-         *
-         * @param payload   decoded frame payload
-         * @param tag       transport tag
-         * @param wireBytes encoded bytes attributed to this frame
-         */
-        private PendingFrame {
-            payload = require(payload, "Pending socket frame payload");
-            if (wireBytes < Normal.LONG_ZERO) {
-                throw new ValidateException("Pending socket wire bytes must be non-negative");
-            }
-        }
 
     }
 
@@ -2076,12 +2076,25 @@ public class SocketSession implements Session {
         }
 
         /**
-         * Returns the enclosing session for thread-local ownership checks.
+         * Terminates the data plane and notifies the handler exactly once.
          *
-         * @return enclosing socket session
+         * @param cause terminal transport or handler failure
          */
-        private SocketSession session() {
-            return SocketSession.this;
+        private void fail(final Throwable cause) {
+            synchronized (this) {
+                if (failed) {
+                    return;
+                }
+                failed = true;
+            }
+            final Throwable failure = cause == null ? new SocketException("Socket completion data plane failed")
+                    : cause;
+            operationFailed(failure);
+            try {
+                target.failure(SocketSession.this, failure);
+            } catch (final RuntimeException ignored) {
+                // The transport failure remains authoritative.
+            }
         }
 
         /**
@@ -2142,6 +2155,15 @@ public class SocketSession implements Session {
         }
 
         /**
+         * Returns the enclosing session for thread-local ownership checks.
+         *
+         * @return enclosing socket session
+         */
+        private SocketSession session() {
+            return SocketSession.this;
+        }
+
+        /**
          * Encodes and submits one serialized handler response.
          *
          * @param payload immutable response payload
@@ -2198,28 +2220,6 @@ public class SocketSession implements Session {
             touch();
             if (resume) {
                 read();
-            }
-        }
-
-        /**
-         * Terminates the data plane and notifies the handler exactly once.
-         *
-         * @param cause terminal transport or handler failure
-         */
-        private void fail(final Throwable cause) {
-            synchronized (this) {
-                if (failed) {
-                    return;
-                }
-                failed = true;
-            }
-            final Throwable failure = cause == null ? new SocketException("Socket completion data plane failed")
-                    : cause;
-            operationFailed(failure);
-            try {
-                target.failure(SocketSession.this, failure);
-            } catch (final RuntimeException ignored) {
-                // The transport failure remains authoritative.
             }
         }
 

@@ -64,193 +64,6 @@ public class RadiusAuthenticator {
     }
 
     /**
-     * Extracts a short-lived UTF-8 byte representation without creating an immutable secret String.
-     *
-     * @param lease active character-secret lease
-     * @return caller-owned byte array that must be erased
-     */
-    private static byte[] secret(final SecretLease lease) {
-        final ByteBuffer encoded = Charset.UTF_8.encode(CharBuffer.wrap(lease.material()));
-        final byte[] secret = new byte[encoded.remaining()];
-        encoded.get(secret);
-        if (encoded.hasArray()) {
-            Arrays.fill(encoded.array(), (byte) 0);
-        }
-        return secret;
-    }
-
-    /**
-     * Appends a shared secret to standard packet digest input.
-     *
-     * @param packet encoded packet bytes
-     * @param secret shared-secret bytes
-     * @return new combined digest input
-     */
-    private static byte[] append(final byte[] packet, final byte[] secret) {
-        final byte[] combined = Arrays.copyOf(packet, packet.length + secret.length);
-        System.arraycopy(secret, 0, combined, packet.length, secret.length);
-        return combined;
-    }
-
-    /**
-     * Counts Type 80 and retains its first raw value.
-     *
-     * @param attributes ordered packet Attributes
-     * @return occurrence summary
-     */
-    private static MessageAttribute messageAttribute(final List<RadiusAttribute> attributes) {
-        int count = 0;
-        byte[] value = Normal.EMPTY_BYTE_ARRAY;
-        for (RadiusAttribute attribute : attributes) {
-            if (attribute.type().value() == Radius.Attributes.MESSAGE_AUTHENTICATOR) {
-                count++;
-                if (count == 1) {
-                    value = attribute.value();
-                }
-            }
-        }
-        return new MessageAttribute(count, value);
-    }
-
-    /**
-     * Replaces every Type 80 value with the sixteen zero octets required for HMAC calculation.
-     *
-     * @param attributes ordered packet Attributes
-     * @return immutable zeroed sequence
-     */
-    private static List<RadiusAttribute> zeroMessageAuthenticator(final List<RadiusAttribute> attributes) {
-        return attributes.stream().map(
-                attribute -> attribute.type().value() == Radius.Attributes.MESSAGE_AUTHENTICATOR
-                        ? new RadiusAttribute(new RadiusAttribute.Type(Radius.Attributes.MESSAGE_AUTHENTICATOR),
-                                new byte[Normal._16])
-                        : attribute)
-                .toList();
-    }
-
-    /**
-     * Replaces the single Type 80 value with its calculated HMAC.
-     *
-     * @param attributes ordered packet Attributes
-     * @param mac        calculated sixteen-octet HMAC
-     * @return immutable authenticated sequence
-     */
-    private static List<RadiusAttribute> setMessageAuthenticator(
-            final List<RadiusAttribute> attributes,
-            final byte[] mac) {
-        return attributes.stream().map(
-                attribute -> attribute.type().value() == Radius.Attributes.MESSAGE_AUTHENTICATOR
-                        ? new RadiusAttribute(new RadiusAttribute.Type(Radius.Attributes.MESSAGE_AUTHENTICATOR), mac)
-                        : attribute)
-                .toList();
-    }
-
-    /**
-     * Rebuilds a packet with unchanged header and replacement Attributes.
-     *
-     * @param packet     source packet kind
-     * @param attributes replacement Attributes
-     * @return rebuilt packet of the same concrete kind
-     */
-    private static RadiusPacket replaceAttributes(final RadiusPacket packet, final List<RadiusAttribute> attributes) {
-        return replaceHeaderAndAttributes(packet, packet.header(), attributes);
-    }
-
-    /**
-     * Rebuilds one supported packet while preserving its Code-bearing concrete type.
-     *
-     * @param packet     source packet kind
-     * @param header     replacement header
-     * @param attributes replacement Attributes
-     * @return rebuilt packet of the same concrete kind
-     */
-    private static RadiusPacket replaceHeaderAndAttributes(
-            final RadiusPacket packet,
-            final RadiusPacket.Header header,
-            final List<RadiusAttribute> attributes) {
-        return switch (packet) {
-            case AccessRequest ignored -> new AccessRequest(header, attributes);
-            case AccessAccept ignored -> new AccessAccept(header, attributes);
-            case AccessReject ignored -> new AccessReject(header, attributes);
-            case AccessChallenge ignored -> new AccessChallenge(header, attributes);
-            case AccountingRequest ignored -> new AccountingRequest(header, attributes);
-            case AccountingResponse ignored -> new AccountingResponse(header, attributes);
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
-    }
-
-    /**
-     * Enforces the request and response Code pairs implemented by the authentication service.
-     *
-     * @param response candidate response packet
-     * @param request  matching request packet
-     * @throws ProtocolException if the pair is not Access or Accounting
-     */
-    private static void ensureResponsePair(final RadiusPacket response, final RadiusPacket request) {
-        final boolean access = request instanceof AccessRequest && (response instanceof AccessAccept
-                || response instanceof AccessReject || response instanceof AccessChallenge);
-        final boolean accounting = request instanceof AccountingRequest && response instanceof AccountingResponse;
-        if (!access && !accounting) {
-            throw new ProtocolException("RADIUS response Code does not match the request operation");
-        }
-    }
-
-    /**
-     * Verifies the optional or required Access-Request Message-Authenticator.
-     *
-     * @param request  historic Access-Request
-     * @param lease    active shared-secret lease
-     * @param required whether Type 80 is mandatory for this packet
-     * @return {@code true} only when Type 80 occurrence, length, and HMAC are valid
-     */
-    boolean verifyAccessRequest(final AccessRequest request, final SecretLease lease, final boolean required) {
-        Assert.notNull(request, "RADIUS Access-Request must not be null");
-        Assert.notNull(lease, "RADIUS shared-secret lease must not be null");
-        if (!(request.header() instanceof RadiusPacket.LegacyHeader)) {
-            return false;
-        }
-        final MessageAttribute message = messageAttribute(request.attributes());
-        if (message.count() == 0) {
-            return !required;
-        }
-        if (message.count() != 1 || message.value().length != Normal._16) {
-            return false;
-        }
-        final RadiusPacket zeroed = replaceAttributes(request, zeroMessageAuthenticator(request.attributes()));
-        final byte[] secret = secret(lease);
-        try {
-            final HMac hmac = Builder.hmacMd5(secret);
-            return hmac.verify(hmac.digest(packetEncoder.encode(zeroed)), message.value());
-        } finally {
-            Arrays.fill(secret, (byte) 0);
-        }
-    }
-
-    /**
-     * Verifies the RFC 2866 Accounting-Request Authenticator.
-     *
-     * @param request historic Accounting-Request without EAP or Type 80
-     * @param lease   active shared-secret lease
-     * @return {@code true} only when the Request Authenticator matches
-     */
-    boolean verifyAccountingRequest(final AccountingRequest request, final SecretLease lease) {
-        Assert.notNull(request, "RADIUS Accounting-Request must not be null");
-        Assert.notNull(lease, "RADIUS shared-secret lease must not be null");
-        if (!(request.header() instanceof RadiusPacket.LegacyHeader legacy)) {
-            return false;
-        }
-        final RadiusPacket zeroed = new AccountingRequest(
-                new RadiusPacket.LegacyHeader(legacy.identifier(), new byte[Normal._16]), request.attributes());
-        final byte[] secret = secret(lease);
-        final byte[] digestInput = append(packetEncoder.encode(zeroed), secret);
-        try {
-            return MessageDigest.isEqual(Builder.md5().digest(digestInput), legacy.authenticator());
-        } finally {
-            Arrays.fill(secret, (byte) 0);
-            Arrays.fill(digestInput, (byte) 0);
-        }
-    }
-
-    /**
      * Generates applicable response Message-Authenticator and the historic Response Authenticator.
      *
      * @param response handler-produced Access or Accounting response
@@ -333,11 +146,197 @@ public class RadiusAuthenticator {
     }
 
     /**
+     * Verifies the optional or required Access-Request Message-Authenticator.
+     *
+     * @param request  historic Access-Request
+     * @param lease    active shared-secret lease
+     * @param required whether Type 80 is mandatory for this packet
+     * @return {@code true} only when Type 80 occurrence, length, and HMAC are valid
+     */
+    boolean verifyAccessRequest(final AccessRequest request, final SecretLease lease, final boolean required) {
+        Assert.notNull(request, "RADIUS Access-Request must not be null");
+        Assert.notNull(lease, "RADIUS shared-secret lease must not be null");
+        if (!(request.header() instanceof RadiusPacket.LegacyHeader)) {
+            return false;
+        }
+        final MessageAttribute message = messageAttribute(request.attributes());
+        if (message.count() == 0) {
+            return !required;
+        }
+        if (message.count() != 1 || message.value().length != Normal._16) {
+            return false;
+        }
+        final RadiusPacket zeroed = replaceAttributes(request, zeroMessageAuthenticator(request.attributes()));
+        final byte[] secret = secret(lease);
+        try {
+            final HMac hmac = Builder.hmacMd5(secret);
+            return hmac.verify(hmac.digest(packetEncoder.encode(zeroed)), message.value());
+        } finally {
+            Arrays.fill(secret, (byte) 0);
+        }
+    }
+
+    /**
+     * Verifies the RFC 2866 Accounting-Request Authenticator.
+     *
+     * @param request historic Accounting-Request without EAP or Type 80
+     * @param lease   active shared-secret lease
+     * @return {@code true} only when the Request Authenticator matches
+     */
+    boolean verifyAccountingRequest(final AccountingRequest request, final SecretLease lease) {
+        Assert.notNull(request, "RADIUS Accounting-Request must not be null");
+        Assert.notNull(lease, "RADIUS shared-secret lease must not be null");
+        if (!(request.header() instanceof RadiusPacket.LegacyHeader legacy)) {
+            return false;
+        }
+        final RadiusPacket zeroed = new AccountingRequest(
+                new RadiusPacket.LegacyHeader(legacy.identifier(), new byte[Normal._16]), request.attributes());
+        final byte[] secret = secret(lease);
+        final byte[] digestInput = append(packetEncoder.encode(zeroed), secret);
+        try {
+            return MessageDigest.isEqual(Builder.md5().digest(digestInput), legacy.authenticator());
+        } finally {
+            Arrays.fill(secret, (byte) 0);
+            Arrays.fill(digestInput, (byte) 0);
+        }
+    }
+
+    /**
+     * Appends a shared secret to standard packet digest input.
+     *
+     * @param packet encoded packet bytes
+     * @param secret shared-secret bytes
+     * @return new combined digest input
+     */
+    private static byte[] append(final byte[] packet, final byte[] secret) {
+        final byte[] combined = Arrays.copyOf(packet, packet.length + secret.length);
+        System.arraycopy(secret, 0, combined, packet.length, secret.length);
+        return combined;
+    }
+
+    /**
+     * Enforces the request and response Code pairs implemented by the authentication service.
+     *
+     * @param response candidate response packet
+     * @param request  matching request packet
+     * @throws ProtocolException if the pair is not Access or Accounting
+     */
+    private static void ensureResponsePair(final RadiusPacket response, final RadiusPacket request) {
+        final boolean access = request instanceof AccessRequest && (response instanceof AccessAccept
+                || response instanceof AccessReject || response instanceof AccessChallenge);
+        final boolean accounting = request instanceof AccountingRequest && response instanceof AccountingResponse;
+        if (!access && !accounting) {
+            throw new ProtocolException("RADIUS response Code does not match the request operation");
+        }
+    }
+
+    /**
+     * Counts Type 80 and retains its first raw value.
+     *
+     * @param attributes ordered packet Attributes
+     * @return occurrence summary
+     */
+    private static MessageAttribute messageAttribute(final List<RadiusAttribute> attributes) {
+        int count = 0;
+        byte[] value = Normal.EMPTY_BYTE_ARRAY;
+        for (RadiusAttribute attribute : attributes) {
+            if (attribute.type().value() == Radius.Attributes.MESSAGE_AUTHENTICATOR) {
+                count++;
+                if (count == 1) {
+                    value = attribute.value();
+                }
+            }
+        }
+        return new MessageAttribute(count, value);
+    }
+
+    /**
+     * Rebuilds a packet with unchanged header and replacement Attributes.
+     *
+     * @param packet     source packet kind
+     * @param attributes replacement Attributes
+     * @return rebuilt packet of the same concrete kind
+     */
+    private static RadiusPacket replaceAttributes(final RadiusPacket packet, final List<RadiusAttribute> attributes) {
+        return replaceHeaderAndAttributes(packet, packet.header(), attributes);
+    }
+
+    /**
+     * Rebuilds one supported packet while preserving its Code-bearing concrete type.
+     *
+     * @param packet     source packet kind
+     * @param header     replacement header
+     * @param attributes replacement Attributes
+     * @return rebuilt packet of the same concrete kind
+     */
+    private static RadiusPacket replaceHeaderAndAttributes(
+            final RadiusPacket packet,
+            final RadiusPacket.Header header,
+            final List<RadiusAttribute> attributes) {
+        return switch (packet) {
+            case AccessRequest ignored -> new AccessRequest(header, attributes);
+            case AccessAccept ignored -> new AccessAccept(header, attributes);
+            case AccessReject ignored -> new AccessReject(header, attributes);
+            case AccessChallenge ignored -> new AccessChallenge(header, attributes);
+            case AccountingRequest ignored -> new AccountingRequest(header, attributes);
+            case AccountingResponse ignored -> new AccountingResponse(header, attributes);
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
+     * Extracts a short-lived UTF-8 byte representation without creating an immutable secret String.
+     *
+     * @param lease active character-secret lease
+     * @return caller-owned byte array that must be erased
+     */
+    private static byte[] secret(final SecretLease lease) {
+        final ByteBuffer encoded = Charset.UTF_8.encode(CharBuffer.wrap(lease.material()));
+        final byte[] secret = new byte[encoded.remaining()];
+        encoded.get(secret);
+        if (encoded.hasArray()) {
+            Arrays.fill(encoded.array(), (byte) 0);
+        }
+        return secret;
+    }
+
+    /**
+     * Replaces the single Type 80 value with its calculated HMAC.
+     *
+     * @param attributes ordered packet Attributes
+     * @param mac        calculated sixteen-octet HMAC
+     * @return immutable authenticated sequence
+     */
+    private static List<RadiusAttribute> setMessageAuthenticator(
+            final List<RadiusAttribute> attributes,
+            final byte[] mac) {
+        return attributes.stream().map(
+                attribute -> attribute.type().value() == Radius.Attributes.MESSAGE_AUTHENTICATOR
+                        ? new RadiusAttribute(new RadiusAttribute.Type(Radius.Attributes.MESSAGE_AUTHENTICATOR), mac)
+                        : attribute)
+                .toList();
+    }
+
+    /**
+     * Replaces every Type 80 value with the sixteen zero octets required for HMAC calculation.
+     *
+     * @param attributes ordered packet Attributes
+     * @return immutable zeroed sequence
+     */
+    private static List<RadiusAttribute> zeroMessageAuthenticator(final List<RadiusAttribute> attributes) {
+        return attributes.stream().map(
+                attribute -> attribute.type().value() == Radius.Attributes.MESSAGE_AUTHENTICATOR
+                        ? new RadiusAttribute(new RadiusAttribute.Type(Radius.Attributes.MESSAGE_AUTHENTICATOR),
+                                new byte[Normal._16])
+                        : attribute)
+                .toList();
+    }
+
+    /**
      * Carries internal Type 80 occurrence state without exposing secret material.
      *
      * @param count number of Type 80 Attributes
      * @param value copied first Type 80 value or an empty array
-     * @author Kimi Liu
      */
     private record MessageAttribute(int count, byte[] value) {
 

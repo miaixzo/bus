@@ -107,6 +107,45 @@ public class DnsSigningKey {
     }
 
     /**
+     * Returns whether the key is active at a given instant.
+     *
+     * @param instant instant to test
+     * @return true when instant is inside the key validity window
+     */
+    public boolean activeAt(final Instant instant) {
+        final Instant checked = validateInstant(instant, "DNSSEC signing key active instant");
+        return !checked.isBefore(notBefore) && checked.isBefore(notAfter);
+    }
+
+    /**
+     * Returns the DNSSEC algorithm code.
+     *
+     * @return unsigned 8-bit algorithm code
+     */
+    public int algorithm() {
+        return algorithm;
+    }
+
+    /**
+     * Converts this key into a DNSKEY record.
+     *
+     * @param ttl unsigned 32-bit DNSKEY TTL
+     * @return DNSKEY record
+     */
+    public DnsRecord dnskeyRecord(final long ttl) {
+        return DnsRecord.raw(keyName, DnsRecordType.DNSKEY.code(), DnsRecord.CLASS_IN, ttl, publicDnskeyRdata());
+    }
+
+    /**
+     * Returns the DNSKEY owner name.
+     *
+     * @return canonical key owner name
+     */
+    public String keyName() {
+        return keyName;
+    }
+
+    /**
      * Computes the DNSKEY key tag defined for DNSSEC key material.
      *
      * @param rdata DNSKEY RDATA bytes
@@ -123,6 +162,51 @@ public class DnsSigningKey {
         }
         sum += (sum >> Short.SIZE) & Normal._65535;
         return (int) (sum & Normal._65535);
+    }
+
+    /**
+     * Returns the DNSSEC key tag.
+     *
+     * @return unsigned 16-bit key tag
+     */
+    public int keyTag() {
+        return keyTag;
+    }
+
+    /**
+     * Returns the first instant after which the key must not be used.
+     *
+     * @return first invalid instant
+     */
+    public Instant notAfter() {
+        return notAfter;
+    }
+
+    /**
+     * Returns the first instant at which the key may be used.
+     *
+     * @return first valid instant
+     */
+    public Instant notBefore() {
+        return notBefore;
+    }
+
+    /**
+     * Returns a defensive copy of private key bytes.
+     *
+     * @return private key bytes
+     */
+    public byte[] privateKeyBytes() {
+        return Arrays.copyOf(privateKeyBytes, privateKeyBytes.length);
+    }
+
+    /**
+     * Returns a defensive copy of public DNSKEY RDATA bytes.
+     *
+     * @return DNSKEY RDATA bytes
+     */
+    public byte[] publicDnskeyRdata() {
+        return Arrays.copyOf(publicDnskeyRdata, publicDnskeyRdata.length);
     }
 
     /**
@@ -153,19 +237,6 @@ public class DnsSigningKey {
     }
 
     /**
-     * Validates private key bytes.
-     *
-     * @param privateKeyBytes private key bytes
-     * @return copied private key bytes
-     */
-    private static byte[] validatePrivateKey(final byte[] privateKeyBytes) {
-        if (privateKeyBytes == null || privateKeyBytes.length == 0) {
-            throw new ValidateException("DNSSEC signing key private key bytes must not be empty");
-        }
-        return Arrays.copyOf(privateKeyBytes, privateKeyBytes.length);
-    }
-
-    /**
      * Validates an instant.
      *
      * @param instant instant to validate
@@ -180,87 +251,16 @@ public class DnsSigningKey {
     }
 
     /**
-     * Returns the DNSKEY owner name.
+     * Validates private key bytes.
      *
-     * @return canonical key owner name
+     * @param privateKeyBytes private key bytes
+     * @return copied private key bytes
      */
-    public String keyName() {
-        return keyName;
-    }
-
-    /**
-     * Returns the DNSSEC algorithm code.
-     *
-     * @return unsigned 8-bit algorithm code
-     */
-    public int algorithm() {
-        return algorithm;
-    }
-
-    /**
-     * Returns the DNSSEC key tag.
-     *
-     * @return unsigned 16-bit key tag
-     */
-    public int keyTag() {
-        return keyTag;
-    }
-
-    /**
-     * Returns a defensive copy of public DNSKEY RDATA bytes.
-     *
-     * @return DNSKEY RDATA bytes
-     */
-    public byte[] publicDnskeyRdata() {
-        return Arrays.copyOf(publicDnskeyRdata, publicDnskeyRdata.length);
-    }
-
-    /**
-     * Returns a defensive copy of private key bytes.
-     *
-     * @return private key bytes
-     */
-    public byte[] privateKeyBytes() {
+    private static byte[] validatePrivateKey(final byte[] privateKeyBytes) {
+        if (privateKeyBytes == null || privateKeyBytes.length == 0) {
+            throw new ValidateException("DNSSEC signing key private key bytes must not be empty");
+        }
         return Arrays.copyOf(privateKeyBytes, privateKeyBytes.length);
-    }
-
-    /**
-     * Returns the first instant at which the key may be used.
-     *
-     * @return first valid instant
-     */
-    public Instant notBefore() {
-        return notBefore;
-    }
-
-    /**
-     * Returns the first instant after which the key must not be used.
-     *
-     * @return first invalid instant
-     */
-    public Instant notAfter() {
-        return notAfter;
-    }
-
-    /**
-     * Returns whether the key is active at a given instant.
-     *
-     * @param instant instant to test
-     * @return true when instant is inside the key validity window
-     */
-    public boolean activeAt(final Instant instant) {
-        final Instant checked = validateInstant(instant, "DNSSEC signing key active instant");
-        return !checked.isBefore(notBefore) && checked.isBefore(notAfter);
-    }
-
-    /**
-     * Converts this key into a DNSKEY record.
-     *
-     * @param ttl unsigned 32-bit DNSKEY TTL
-     * @return DNSKEY record
-     */
-    public DnsRecord dnskeyRecord(final long ttl) {
-        return DnsRecord.raw(keyName, DnsRecordType.DNSKEY.code(), DnsRecord.CLASS_IN, ttl, publicDnskeyRdata());
     }
 
 }

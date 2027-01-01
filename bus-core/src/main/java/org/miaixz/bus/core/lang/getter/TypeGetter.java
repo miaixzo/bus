@@ -68,25 +68,6 @@ import org.miaixz.bus.core.convert.Converter;
 public interface TypeGetter<K> {
 
     /**
-     * Retrieves an Object property value.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as an Object, or the default value if not found.
-     */
-    Object getObject(K key, Object defaultValue);
-
-    /**
-     * Retrieves an Object property value without any type conversion or validation.
-     *
-     * @param key The key of the property.
-     * @return The property value as an Object, or null if not found.
-     */
-    default Object getObject(final K key) {
-        return getObject(key, null);
-    }
-
-    /**
      * Retrieves a value of the specified type, with automatic type conversion.
      *
      * @param <T>  The target type.
@@ -123,226 +104,6 @@ public interface TypeGetter<K> {
      */
     default <T> T get(final K key, final Type type, final Converter converter, final T defaultValue) {
         return converter.convert(type, getObject(key), defaultValue);
-    }
-
-    /**
-     * Retrieves a String property value. If the retrieved value is an invisible character, the default value is used.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
-     *                     character.
-     * @return The property value as a String, or the default value.
-     */
-    default String getString(final K key, final String defaultValue) {
-        return get(key, String.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a String property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as a String, or null if not found.
-     */
-    default String getString(final K key) {
-        return getString(key, null);
-    }
-
-    /**
-     * Retrieves an Integer property value. If the retrieved value is an invisible character, the default value is used.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
-     *                     character.
-     * @return The property value as an Integer, or the default value.
-     */
-    default Integer getInt(final K key, final Integer defaultValue) {
-        return get(key, Integer.class, defaultValue);
-    }
-
-    /**
-     * Retrieves an Integer property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as an Integer, or null if not found.
-     */
-    default Integer getInt(final K key) {
-        return getInt(key, null);
-    }
-
-    /**
-     * Retrieves a Short property value. If the retrieved value is an invisible character, the default value is used.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
-     *                     character.
-     * @return The property value as a Short, or the default value.
-     */
-    default Short getShort(final K key, final Short defaultValue) {
-        return get(key, Short.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a Short property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as a Short, or null if not found.
-     */
-    default Short getShort(final K key) {
-        return getShort(key, null);
-    }
-
-    /**
-     * Retrieves a Boolean property value. If the retrieved value is an invisible character, the default value is used.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
-     *                     character.
-     * @return The property value as a Boolean, or the default value.
-     */
-    default Boolean getBoolean(final K key, final Boolean defaultValue) {
-        return get(key, Boolean.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a Boolean property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as a Boolean, or null if not found.
-     */
-    default Boolean getBoolean(final K key) {
-        return getBoolean(key, null);
-    }
-
-    /**
-     * Retrieves a Long property value. If the retrieved value is an invisible character, the default value is used.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
-     *                     character.
-     * @return The property value as a Long, or the default value.
-     */
-    default Long getLong(final K key, final Long defaultValue) {
-        return get(key, Long.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a Long property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as a Long, or null if not found.
-     */
-    default Long getLong(final K key) {
-        return getLong(key, null);
-    }
-
-    /**
-     * Retrieves a Character property value. If the retrieved value is an invisible character, the default value is
-     * used.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
-     *                     character.
-     * @return The property value as a Character, or the default value.
-     */
-    default Character getChar(final K key, final Character defaultValue) {
-        return get(key, Character.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a Character property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as a Character, or null if not found.
-     */
-    default Character getChar(final K key) {
-        return getChar(key, null);
-    }
-
-    /**
-     * Retrieves a Float property value. If the retrieved value is an invisible character, the default value is used.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
-     *                     character.
-     * @return The property value as a Float, or the default value.
-     */
-    default Float getFloat(final K key, final Float defaultValue) {
-        return get(key, Float.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a Float property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as a Float, or null if not found.
-     */
-    default Float getFloat(final K key) {
-        return getFloat(key, null);
-    }
-
-    /**
-     * Retrieves a Double property value. If the retrieved value is an invisible character, the default value is used.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
-     *                     character.
-     * @return The property value as a Double, or the default value.
-     */
-    default Double getDouble(final K key, final Double defaultValue) {
-        return get(key, Double.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a Double property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as a Double, or null if not found.
-     */
-    default Double getDouble(final K key) {
-        return getDouble(key, null);
-    }
-
-    /**
-     * Retrieves a Byte property value.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
-     *                     character.
-     * @return The property value as a Byte, or the default value.
-     */
-    default Byte getByte(final K key, final Byte defaultValue) {
-        return get(key, Byte.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a Byte property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as a Byte, or null if not found.
-     */
-    default Byte getByte(final K key) {
-        return getByte(key, null);
-    }
-
-    /**
-     * Retrieves a byte array property value.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a byte array, or the default value.
-     */
-    default byte[] getBytes(final K key, final byte[] defaultValue) {
-        return get(key, byte[].class, defaultValue);
-    }
-
-    /**
-     * Retrieves a byte array property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as a byte array, or null if not found.
-     */
-    default byte[] getBytes(final K key) {
-        return getBytes(key, null);
     }
 
     /**
@@ -392,6 +153,137 @@ public interface TypeGetter<K> {
     }
 
     /**
+     * Retrieves a Boolean property value. If the retrieved value is an invisible character, the default value is used.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
+     *                     character.
+     * @return The property value as a Boolean, or the default value.
+     */
+    default Boolean getBoolean(final K key, final Boolean defaultValue) {
+        return get(key, Boolean.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a Boolean property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as a Boolean, or null if not found.
+     */
+    default Boolean getBoolean(final K key) {
+        return getBoolean(key, null);
+    }
+
+    /**
+     * Retrieves a Byte property value.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
+     *                     character.
+     * @return The property value as a Byte, or the default value.
+     */
+    default Byte getByte(final K key, final Byte defaultValue) {
+        return get(key, Byte.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a Byte property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as a Byte, or null if not found.
+     */
+    default Byte getByte(final K key) {
+        return getByte(key, null);
+    }
+
+    /**
+     * Retrieves a byte array property value.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found or is null.
+     * @return The property value as a byte array, or the default value.
+     */
+    default byte[] getBytes(final K key, final byte[] defaultValue) {
+        return get(key, byte[].class, defaultValue);
+    }
+
+    /**
+     * Retrieves a byte array property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as a byte array, or null if not found.
+     */
+    default byte[] getBytes(final K key) {
+        return getBytes(key, null);
+    }
+
+    /**
+     * Retrieves a Character property value. If the retrieved value is an invisible character, the default value is
+     * used.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
+     *                     character.
+     * @return The property value as a Character, or the default value.
+     */
+    default Character getChar(final K key, final Character defaultValue) {
+        return get(key, Character.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a Character property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as a Character, or null if not found.
+     */
+    default Character getChar(final K key) {
+        return getChar(key, null);
+    }
+
+    /**
+     * Retrieves a Date property value.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found or is null.
+     * @return The property value as a Date, or the default value.
+     */
+    default Date getDate(final K key, final Date defaultValue) {
+        return get(key, Date.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a Date property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as a Date, or null if not found.
+     */
+    default Date getDate(final K key) {
+        return getDate(key, null);
+    }
+
+    /**
+     * Retrieves a Double property value. If the retrieved value is an invisible character, the default value is used.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
+     *                     character.
+     * @return The property value as a Double, or the default value.
+     */
+    default Double getDouble(final K key, final Double defaultValue) {
+        return get(key, Double.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a Double property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as a Double, or null if not found.
+     */
+    default Double getDouble(final K key) {
+        return getDouble(key, null);
+    }
+
+    /**
      * Retrieves an Enum value of the specified enum class.
      *
      * @param <E>          The enum type.
@@ -417,6 +309,135 @@ public interface TypeGetter<K> {
     }
 
     /**
+     * Retrieves a Float property value. If the retrieved value is an invisible character, the default value is used.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
+     *                     character.
+     * @return The property value as a Float, or the default value.
+     */
+    default Float getFloat(final K key, final Float defaultValue) {
+        return get(key, Float.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a Float property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as a Float, or null if not found.
+     */
+    default Float getFloat(final K key) {
+        return getFloat(key, null);
+    }
+
+    /**
+     * Retrieves an Integer property value. If the retrieved value is an invisible character, the default value is used.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
+     *                     character.
+     * @return The property value as an Integer, or the default value.
+     */
+    default Integer getInt(final K key, final Integer defaultValue) {
+        return get(key, Integer.class, defaultValue);
+    }
+
+    /**
+     * Retrieves an Integer property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as an Integer, or null if not found.
+     */
+    default Integer getInt(final K key) {
+        return getInt(key, null);
+    }
+
+    /**
+     * Retrieves a LocalDate property value.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found or is null.
+     * @return The property value as a LocalDate, or the default value.
+     */
+    default LocalDate getLocalDate(final K key, final LocalDate defaultValue) {
+        return get(key, LocalDate.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a LocalDate property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as a LocalDate, or null if not found.
+     */
+    default LocalDate getLocalDate(final K key) {
+        return getLocalDate(key, null);
+    }
+
+    /**
+     * Retrieves a LocalDateTime property value.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found or is null.
+     * @return The property value as a LocalDateTime, or the default value.
+     */
+    default LocalDateTime getLocalDateTime(final K key, final LocalDateTime defaultValue) {
+        return get(key, LocalDateTime.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a LocalDateTime property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as a LocalDateTime, or null if not found.
+     */
+    default LocalDateTime getLocalDateTime(final K key) {
+        return getLocalDateTime(key, null);
+    }
+
+    /**
+     * Retrieves a LocalTime property value.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found or is null.
+     * @return The property value as a LocalTime, or the default value.
+     */
+    default LocalTime getLocalTime(final K key, final LocalTime defaultValue) {
+        return get(key, LocalTime.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a LocalTime property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as a LocalTime, or null if not found.
+     */
+    default LocalTime getLocalTime(final K key) {
+        return getLocalTime(key, null);
+    }
+
+    /**
+     * Retrieves a Long property value. If the retrieved value is an invisible character, the default value is used.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
+     *                     character.
+     * @return The property value as a Long, or the default value.
+     */
+    default Long getLong(final K key, final Long defaultValue) {
+        return get(key, Long.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a Long property value.
+     *
+     * @param key The key of the property.
+     * @return The property value as a Long, or null if not found.
+     */
+    default Long getLong(final K key) {
+        return getLong(key, null);
+    }
+
+    /**
      * Retrieves a Number property value.
      *
      * @param key          The key of the property.
@@ -438,24 +459,44 @@ public interface TypeGetter<K> {
     }
 
     /**
-     * Retrieves a Date property value.
+     * Retrieves an Object property value.
      *
      * @param key          The key of the property.
      * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a Date, or the default value.
+     * @return The property value as an Object, or the default value if not found.
      */
-    default Date getDate(final K key, final Date defaultValue) {
-        return get(key, Date.class, defaultValue);
+    Object getObject(K key, Object defaultValue);
+
+    /**
+     * Retrieves an Object property value without any type conversion or validation.
+     *
+     * @param key The key of the property.
+     * @return The property value as an Object, or null if not found.
+     */
+    default Object getObject(final K key) {
+        return getObject(key, null);
     }
 
     /**
-     * Retrieves a Date property value.
+     * Retrieves a Short property value. If the retrieved value is an invisible character, the default value is used.
+     *
+     * @param key          The key of the property.
+     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
+     *                     character.
+     * @return The property value as a Short, or the default value.
+     */
+    default Short getShort(final K key, final Short defaultValue) {
+        return get(key, Short.class, defaultValue);
+    }
+
+    /**
+     * Retrieves a Short property value.
      *
      * @param key The key of the property.
-     * @return The property value as a Date, or null if not found.
+     * @return The property value as a Short, or null if not found.
      */
-    default Date getDate(final K key) {
-        return getDate(key, null);
+    default Short getShort(final K key) {
+        return getShort(key, null);
     }
 
     /**
@@ -501,66 +542,25 @@ public interface TypeGetter<K> {
     }
 
     /**
-     * Retrieves a LocalDateTime property value.
+     * Retrieves a String property value. If the retrieved value is an invisible character, the default value is used.
      *
      * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a LocalDateTime, or the default value.
+     * @param defaultValue The default value to return if the property is not found, is null, or is an invisible
+     *                     character.
+     * @return The property value as a String, or the default value.
      */
-    default LocalDateTime getLocalDateTime(final K key, final LocalDateTime defaultValue) {
-        return get(key, LocalDateTime.class, defaultValue);
+    default String getString(final K key, final String defaultValue) {
+        return get(key, String.class, defaultValue);
     }
 
     /**
-     * Retrieves a LocalDateTime property value.
+     * Retrieves a String property value.
      *
      * @param key The key of the property.
-     * @return The property value as a LocalDateTime, or null if not found.
+     * @return The property value as a String, or null if not found.
      */
-    default LocalDateTime getLocalDateTime(final K key) {
-        return getLocalDateTime(key, null);
-    }
-
-    /**
-     * Retrieves a LocalDate property value.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a LocalDate, or the default value.
-     */
-    default LocalDate getLocalDate(final K key, final LocalDate defaultValue) {
-        return get(key, LocalDate.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a LocalDate property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as a LocalDate, or null if not found.
-     */
-    default LocalDate getLocalDate(final K key) {
-        return getLocalDate(key, null);
-    }
-
-    /**
-     * Retrieves a LocalTime property value.
-     *
-     * @param key          The key of the property.
-     * @param defaultValue The default value to return if the property is not found or is null.
-     * @return The property value as a LocalTime, or the default value.
-     */
-    default LocalTime getLocalTime(final K key, final LocalTime defaultValue) {
-        return get(key, LocalTime.class, defaultValue);
-    }
-
-    /**
-     * Retrieves a LocalTime property value.
-     *
-     * @param key The key of the property.
-     * @return The property value as a LocalTime, or null if not found.
-     */
-    default LocalTime getLocalTime(final K key) {
-        return getLocalTime(key, null);
+    default String getString(final K key) {
+        return getString(key, null);
     }
 
 }

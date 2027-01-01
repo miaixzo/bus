@@ -135,6 +135,58 @@ public class ShearProvider extends AbstractProvider {
     }
 
     /**
+     * Draws an interference line.
+     *
+     * @param g         The {@link Graphics} object.
+     * @param x1        The x-coordinate of the start point.
+     * @param y1        The y-coordinate of the start point.
+     * @param x2        The x-coordinate of the end point.
+     * @param y2        The y-coordinate of the end point.
+     * @param thickness The thickness of the line.
+     * @param c         The color of the line.
+     */
+    private void drawInterfere(
+            final Graphics g,
+            final int x1,
+            final int y1,
+            final int x2,
+            final int y2,
+            final int thickness,
+            final Color c) {
+        // The thick line is in fact a filled polygon
+        g.setColor(c);
+        final int dX = x2 - x1;
+        final int dY = y2 - y1;
+        // line length
+        final double lineLength = Math.sqrt(dX * dX + dY * dY);
+
+        final double scale = (double) (thickness) / (2 * lineLength);
+
+        // The x and y increments from an endpoint needed to create a rectangle...
+        double ddx = -scale * (double) dY;
+        double ddy = scale * (double) dX;
+        ddx += (ddx > 0) ? 0.5 : -0.5;
+        ddy += (ddy > 0) ? 0.5 : -0.5;
+        final int dx = (int) ddx;
+        final int dy = (int) ddy;
+
+        // Now we can compute the corner points...
+        final int[] xPoints = new int[4];
+        final int[] yPoints = new int[4];
+
+        xPoints[0] = x1 + dx;
+        yPoints[0] = y1 + dy;
+        xPoints[1] = x1 - dx;
+        yPoints[1] = y1 - dy;
+        xPoints[2] = x2 - dx;
+        yPoints[2] = y2 - dy;
+        xPoints[3] = x2 + dx;
+        yPoints[3] = y2 + dy;
+
+        g.fillPolygon(xPoints, yPoints, 4);
+    }
+
+    /**
      * Draws the string.
      *
      * @param g    The {@link Graphics2D} object.
@@ -206,58 +258,6 @@ public class ShearProvider extends AbstractProvider {
             g.drawLine(i, (int) d, i, 0);
             g.drawLine(i, (int) d + h1, i, h1);
         }
-    }
-
-    /**
-     * Draws an interference line.
-     *
-     * @param g         The {@link Graphics} object.
-     * @param x1        The x-coordinate of the start point.
-     * @param y1        The y-coordinate of the start point.
-     * @param x2        The x-coordinate of the end point.
-     * @param y2        The y-coordinate of the end point.
-     * @param thickness The thickness of the line.
-     * @param c         The color of the line.
-     */
-    private void drawInterfere(
-            final Graphics g,
-            final int x1,
-            final int y1,
-            final int x2,
-            final int y2,
-            final int thickness,
-            final Color c) {
-        // The thick line is in fact a filled polygon
-        g.setColor(c);
-        final int dX = x2 - x1;
-        final int dY = y2 - y1;
-        // line length
-        final double lineLength = Math.sqrt(dX * dX + dY * dY);
-
-        final double scale = (double) (thickness) / (2 * lineLength);
-
-        // The x and y increments from an endpoint needed to create a rectangle...
-        double ddx = -scale * (double) dY;
-        double ddy = scale * (double) dX;
-        ddx += (ddx > 0) ? 0.5 : -0.5;
-        ddy += (ddy > 0) ? 0.5 : -0.5;
-        final int dx = (int) ddx;
-        final int dy = (int) ddy;
-
-        // Now we can compute the corner points...
-        final int[] xPoints = new int[4];
-        final int[] yPoints = new int[4];
-
-        xPoints[0] = x1 + dx;
-        yPoints[0] = y1 + dy;
-        xPoints[1] = x1 - dx;
-        yPoints[1] = y1 - dy;
-        xPoints[2] = x2 - dx;
-        yPoints[2] = y2 - dy;
-        xPoints[3] = x2 + dx;
-        yPoints[3] = y2 + dy;
-
-        g.fillPolygon(xPoints, yPoints, 4);
     }
 
 }

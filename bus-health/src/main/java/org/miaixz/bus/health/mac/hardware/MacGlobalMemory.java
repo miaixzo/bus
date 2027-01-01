@@ -69,27 +69,53 @@ final class MacGlobalMemory extends AbstractGlobalMemory {
     private final SupplierX<VirtualMemory> vm = Memoizer.memoize(this::createVirtualMemory);
 
     /**
-     * Queries the phys mem.
+     * Returns the available.
      *
-     * @return the query phys mem result
+     * @return the get available result
      */
-    private static long queryPhysMem() {
-        return SysctlKit.sysctl("hw.memsize", 0L);
+    @Override
+    public long getAvailable() {
+        return available.get();
     }
 
     /**
-     * Queries the page size.
+     * Returns the page size.
      *
-     * @return the query page size result
+     * @return the get page size result
      */
-    private static long queryPageSize() {
-        try (ByRef.CloseableNativeLongByReference pPageSize = new ByRef.CloseableNativeLongByReference()) {
-            if (0 == SystemB.INSTANCE.host_page_size(SystemB.INSTANCE.mach_host_self(), pPageSize)) {
-                return pPageSize.getValue().longValue();
-            }
-        }
-        Logger.error(false, "Health", "Failed to get host page size. Error code: {}", Native.getLastError());
-        return 4098L;
+    @Override
+    public long getPageSize() {
+        return pageSize.get();
+    }
+
+    /**
+     * Returns the physical memory.
+     *
+     * @return the get physical memory result
+     */
+    @Override
+    public List<PhysicalMemory> getPhysicalMemory() {
+        return parseSystemProfilerMemory(Executor.runNative("system_profiler SPMemoryDataType"));
+    }
+
+    /**
+     * Returns the total.
+     *
+     * @return the get total result
+     */
+    @Override
+    public long getTotal() {
+        return total.get();
+    }
+
+    /**
+     * Returns the virtual memory.
+     *
+     * @return the get virtual memory result
+     */
+    @Override
+    public VirtualMemory getVirtualMemory() {
+        return vm.get();
     }
 
     /**
@@ -207,43 +233,36 @@ final class MacGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Returns the available.
+     * Creates the virtual memory.
      *
-     * @return the get available result
+     * @return the create virtual memory result
      */
-    @Override
-    public long getAvailable() {
-        return available.get();
+    private VirtualMemory createVirtualMemory() {
+        return new MacVirtualMemory(this);
     }
 
     /**
-     * Returns the total.
+     * Queries the page size.
      *
-     * @return the get total result
+     * @return the query page size result
      */
-    @Override
-    public long getTotal() {
-        return total.get();
+    private static long queryPageSize() {
+        try (ByRef.CloseableNativeLongByReference pPageSize = new ByRef.CloseableNativeLongByReference()) {
+            if (0 == SystemB.INSTANCE.host_page_size(SystemB.INSTANCE.mach_host_self(), pPageSize)) {
+                return pPageSize.getValue().longValue();
+            }
+        }
+        Logger.error(false, "Health", "Failed to get host page size. Error code: {}", Native.getLastError());
+        return 4098L;
     }
 
     /**
-     * Returns the page size.
+     * Queries the phys mem.
      *
-     * @return the get page size result
+     * @return the query phys mem result
      */
-    @Override
-    public long getPageSize() {
-        return pageSize.get();
-    }
-
-    /**
-     * Returns the virtual memory.
-     *
-     * @return the get virtual memory result
-     */
-    @Override
-    public VirtualMemory getVirtualMemory() {
-        return vm.get();
+    private static long queryPhysMem() {
+        return SysctlKit.sysctl("hw.memsize", 0L);
     }
 
     /**
@@ -262,25 +281,6 @@ final class MacGlobalMemory extends AbstractGlobalMemory {
             }
             return (vmStats.free_count + vmStats.inactive_count) * getPageSize();
         }
-    }
-
-    /**
-     * Returns the physical memory.
-     *
-     * @return the get physical memory result
-     */
-    @Override
-    public List<PhysicalMemory> getPhysicalMemory() {
-        return parseSystemProfilerMemory(Executor.runNative("system_profiler SPMemoryDataType"));
-    }
-
-    /**
-     * Creates the virtual memory.
-     *
-     * @return the create virtual memory result
-     */
-    private VirtualMemory createVirtualMemory() {
-        return new MacVirtualMemory(this);
     }
 
 }

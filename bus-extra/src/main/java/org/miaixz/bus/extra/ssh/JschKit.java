@@ -46,70 +46,25 @@ public class JschKit {
     }
 
     /**
-     * Opens an SSH session with the specified connection details. This method configures the session with the host,
-     * port, user, password, and timeout from the provided {@link Connector}. It also sets default configurations for
-     * host key checking and authentication methods.
+     * Closes the specified SSH session if it is not null and is currently connected.
      *
-     * @param connector The {@link Connector} object containing connection information (host, port, user, password,
-     *                  timeout).
-     * @return An initialized JSch {@link Session} object, not yet connected.
-     * @throws InternalException if a {@link JSchException} occurs during session creation.
+     * @param session The SSH {@link Session} to close.
      */
-    public static Session openSession(final Connector connector) {
-        final JSch jsch = new JSch();
-        final Session session;
-        try {
-            session = jsch.getSession(connector.getUser(), connector.getHost(), connector.getPort());
-            session.setTimeout((int) connector.getTimeout());
-        } catch (final JSchException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "JSch session creation failed: hostPresent={}, port={}, timeoutMs={}, exception={}",
-                    connector.getHost() != null,
-                    connector.getPort(),
-                    connector.getTimeout(),
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
+    public static void close(final Session session) {
+        if (session != null && session.isConnected()) {
+            session.disconnect();
         }
-
-        session.setPassword(ByteKit.toBytes(connector.getPassword(), Charset.UTF_8));
-        // Set prompt for first login, possible values: (ask | yes | no)
-        session.setConfig("StrictHostKeyChecking", "no");
-
-        // Set preferred authentication methods, skipping Kerberos authentication for broader compatibility
-        session.setConfig("PreferredAuthentications", "publickey,keyboard-interactive,password");
-
-        return session;
     }
 
     /**
-     * Opens and connects an SSH channel of a specified type. This method first creates the channel and then connects it
-     * with the given timeout.
+     * Closes the specified SSH channel if it is not null and is currently connected.
      *
-     * @param session     The active SSH {@link Session}.
-     * @param channelType The type of channel to open (e.g., shell, sftp), as defined in {@link ChannelType}.
-     * @param timeout     The connection timeout duration in milliseconds.
-     * @return A connected JSch {@link Channel} object.
-     * @throws InternalException if a {@link JSchException} occurs during channel connection.
+     * @param channel The SSH {@link Channel} to close.
      */
-    public static Channel openChannel(final Session session, final ChannelType channelType, final long timeout) {
-        final Channel channel = createChannel(session, channelType, timeout);
-        try {
-            channel.connect((int) Math.max(timeout, 0));
-        } catch (final JSchException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "JSch channel connect failed: channelType={}, timeoutMs={}, exception={}",
-                    channelType,
-                    timeout,
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
+    public static void close(final Channel channel) {
+        if (channel != null && channel.isConnected()) {
+            channel.disconnect();
         }
-        return channel;
     }
 
     /**
@@ -146,25 +101,73 @@ public class JschKit {
     }
 
     /**
-     * Closes the specified SSH session if it is not null and is currently connected.
+     * Opens and connects an SSH channel of a specified type. This method first creates the channel and then connects it
+     * with the given timeout.
      *
-     * @param session The SSH {@link Session} to close.
+     * @param session     The active SSH {@link Session}.
+     * @param channelType The type of channel to open (e.g., shell, sftp), as defined in {@link ChannelType}.
+     * @param timeout     The connection timeout duration in milliseconds.
+     * @return A connected JSch {@link Channel} object.
+     * @throws InternalException if a {@link JSchException} occurs during channel connection.
      */
-    public static void close(final Session session) {
-        if (session != null && session.isConnected()) {
-            session.disconnect();
+    public static Channel openChannel(final Session session, final ChannelType channelType, final long timeout) {
+        final Channel channel = createChannel(session, channelType, timeout);
+        try {
+            channel.connect((int) Math.max(timeout, 0));
+        } catch (final JSchException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "JSch channel connect failed: channelType={}, timeoutMs={}, exception={}",
+                    channelType,
+                    timeout,
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
         }
+        return channel;
     }
 
     /**
-     * Closes the specified SSH channel if it is not null and is currently connected.
+     * Opens an SSH session with the specified connection details. This method configures the session with the host,
+     * port, user, password, and timeout from the provided {@link Connector}. It also sets default configurations for
+     * host key checking and authentication methods.
      *
-     * @param channel The SSH {@link Channel} to close.
+     * @param connector The {@link Connector} object containing connection information (host, port, user, password,
+     *                  timeout).
+     * @return An initialized JSch {@link Session} object, not yet connected.
+     * @throws InternalException if a {@link JSchException} occurs during session creation.
      */
-    public static void close(final Channel channel) {
-        if (channel != null && channel.isConnected()) {
-            channel.disconnect();
+    public static Session openSession(final Connector connector) {
+        final var hosts = Connector.knownHosts(connector.getKnownHosts());
+        final JSch jsch = new JSch();
+        final Session session;
+        try {
+            if (hosts != null) {
+                jsch.setKnownHosts(hosts.getPath());
+            }
+            session = jsch.getSession(connector.getUser(), connector.getHost(), connector.getPort());
+            session.setTimeout((int) connector.getTimeout());
+        } catch (final JSchException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "JSch session creation failed: hostPresent={}, port={}, timeoutMs={}, exception={}",
+                    connector.getHost() != null,
+                    connector.getPort(),
+                    connector.getTimeout(),
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
         }
+
+        session.setPassword(ByteKit.toBytes(connector.getPassword(), Charset.UTF_8));
+        session.setConfig("StrictHostKeyChecking", hosts == null ? "no" : "yes");
+
+        // Set preferred authentication methods, skipping Kerberos authentication for broader compatibility
+        session.setConfig("PreferredAuthentications", "publickey,keyboard-interactive,password");
+
+        return session;
     }
 
 }

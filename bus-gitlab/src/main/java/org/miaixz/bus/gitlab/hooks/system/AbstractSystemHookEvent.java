@@ -56,29 +56,6 @@ public abstract class AbstractSystemHookEvent implements SystemHookEvent {
     }
 
     /**
-     * Returns the request url.
-     *
-     * @return the result
-     */
-
-    @Override
-    @JsonIgnore
-    public String getRequestUrl() {
-        return (requestUrl);
-    }
-
-    /**
-     * Sets the request url.
-     *
-     * @param requestUrl the request url value
-     */
-
-    @Override
-    public void setRequestUrl(String requestUrl) {
-        this.requestUrl = requestUrl;
-    }
-
-    /**
      * Returns the request query string.
      *
      * @return the result
@@ -88,17 +65,6 @@ public abstract class AbstractSystemHookEvent implements SystemHookEvent {
     @JsonIgnore
     public String getRequestQueryString() {
         return (requestQueryString);
-    }
-
-    /**
-     * Sets the request query string.
-     *
-     * @param requestQueryString the request query string value
-     */
-
-    @Override
-    public void setRequestQueryString(String requestQueryString) {
-        this.requestQueryString = requestQueryString;
     }
 
     /**
@@ -114,6 +80,29 @@ public abstract class AbstractSystemHookEvent implements SystemHookEvent {
     }
 
     /**
+     * Returns the request url.
+     *
+     * @return the result
+     */
+
+    @Override
+    @JsonIgnore
+    public String getRequestUrl() {
+        return (requestUrl);
+    }
+
+    /**
+     * Sets the request query string.
+     *
+     * @param requestQueryString the request query string value
+     */
+
+    @Override
+    public void setRequestQueryString(String requestQueryString) {
+        this.requestQueryString = requestQueryString;
+    }
+
+    /**
      * Sets the request secret token.
      *
      * @param requestSecretToken the request secret token value
@@ -122,6 +111,17 @@ public abstract class AbstractSystemHookEvent implements SystemHookEvent {
     @Override
     public void setRequestSecretToken(String requestSecretToken) {
         this.requestSecretToken = requestSecretToken;
+    }
+
+    /**
+     * Sets the request url.
+     *
+     * @param requestUrl the request url value
+     */
+
+    @Override
+    public void setRequestUrl(String requestUrl) {
+        this.requestUrl = requestUrl;
     }
 
 }

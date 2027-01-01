@@ -148,97 +148,83 @@ public class FigmaSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Reads one required non-blank JSON string member.
+     * Routes Source authentication and the registered standard OAuth authorization operation.
      *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return non-blank string value
-     * @throws ValidateException if absent, blank, or another JSON type
+     * @param capability exact runtime-selected capability
+     * @param request    capability-specific standard or Source request
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @param <Q>        request type
+     * @param <S>        successful response type
+     * @return typed outcome without exposing Figma-private response models
      */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
-            throw new ValidateException("Figma requires a non-blank string member");
+    @Override
+    public <Q, S> CompletionStage<Outcome<S>> invoke(
+            final Capability<Q, S> capability,
+            final Q request,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(capability, "Figma capability must not be null");
+        Assert.notNull(context, "Figma invocation context must not be null");
+        Assert.notNull(timeout, "Figma invocation timeout must not be null");
+        if (!manifest().capabilities().contains(capability)) {
+            return missing();
         }
-        return text.value();
+        if (capability.key().equals(SourceWorkflow.INITIATE.key())
+                && request instanceof SourceWorkflow.Request.BrowserStart start) {
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
+        }
+        if (capability.key().equals(SourceWorkflow.COMPLETE.key())
+                && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
+            return Outcome.narrow(
+                    redirectManager.complete(callback, this::state, this::identity, context, timeout),
+                    capability.responseType());
+        }
+        if (capability.equals(OAuth2ClientScheme.AUTHORIZATION) && request instanceof AuthorizationRequest authorization
+                && valid(authorization)) {
+            return standardAdapter.invoke(capability, request, context, timeout);
+        }
+        return mismatch();
     }
 
     /**
-     * Verifies the private Figma token-success vocabulary.
+     * Returns the exact capability manifest frozen by the selected Figma manifest.
      *
-     * @param token decoded token response
-     * @return whether every member belongs to the documented success response
+     * @return immutable Source authentication and OAuth authorization manifest
      */
-    private static boolean tokenMembers(final JsonValue.ObjectValue token) {
-        for (String member : token.values().keySet()) {
-            switch (member) {
-                case "user_id_string", "user_id", OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.TOKEN_TYPE -> {
-                    // Registered Figma token member.
-                }
-                default -> {
-                    return false;
-                }
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Executes the private Figma token and profile requests under one owned secret lease.
+     *
+     * @param code     consumed authorization code
+     * @param verifier consumed RFC 7636 verifier
+     * @param secret   owned Client Secret lease closed by this asynchronous operation
+     * @param timeout  shared end-to-end timeout
+     * @return verified external identity
+     */
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final String code,
+            final String verifier,
+            final SecretLease secret,
+            final Timeout timeout) {
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                return switch (token(code, verifier, secret, timeout)) {
+                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
+                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                };
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Figma authentication completion failed");
             }
-        }
-        return true;
-    }
-
-    /**
-     * Verifies the exact private Figma current-user shape.
-     *
-     * @param user decoded current-user response
-     * @return whether all four required members are present without unknown members
-     */
-    private static boolean userMembers(final JsonValue.ObjectValue user) {
-        return user.values().size() == 4 && user.values().containsKey("id") && user.values().containsKey("handle")
-                && user.values().containsKey("img_url") && user.values().containsKey("email");
-    }
-
-    /**
-     * Reads one required positive exact integral JSON number.
-     *
-     * @param object decoded object
-     * @param name   exact member name
-     * @return positive long value
-     * @throws ValidateException if absent, non-integral, out of range, or not positive
-     */
-    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("Figma requires an integral numeric member");
-        }
-        try {
-            final long result = number.value().longValueExact();
-            if (result <= 0L) {
-                throw new ValidateException("Figma token lifetime must be positive");
-            }
-            return result;
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("Figma token lifetime must be an exact long", cause);
-        }
-    }
-
-    /**
-     * Classifies one Figma HTTP status without parsing its undocumented error body.
-     *
-     * @param status      exact response status
-     * @param description non-sensitive operation description
-     * @param <T>         expected success type
-     * @return rejected client condition or failed upstream condition
-     */
-    private static <T> Outcome<T> status(final int status, final String description) {
-        final Map<String, JsonValue> details = Map.of("status", new JsonValue.NumberValue(BigDecimal.valueOf(status)));
-        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(
-                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
-                    description,
-                    details);
-        }
-        if (status >= Http.Status.BAD_REQUEST && status < Http.Status.INTERNAL_SERVER_ERROR) {
-            return Outcome
-                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
-        }
-        return failed(ErrorCode._502, description, details);
+        }, services.executor());
     }
 
     /**
@@ -259,22 +245,39 @@ public class FigmaSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Narrows one delegated outcome through the declared capability response type.
+     * Validates and indexes the exact Figma GET success callback.
      *
-     * @param stage        delegated outcome stage
-     * @param responseType declared response class
-     * @param <S>          expected successful response type
-     * @return type-safe delegated outcome
+     * @param callback raw inbound callback
+     * @return typed exact success callback
+     * @throws ValidateException if target, transport, names, or values violate the frozen contract
      */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
+    private CallbackWire callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "Figma callback must not be null");
+        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("Figma callback transport or target is invalid");
+        }
+        String code = null;
+        String state = null;
+        for (Callback.Parameter parameter : callback.parameters()) {
+            final String value = Assert.notBlank(parameter.value(), "Figma callback value must not be blank");
+            switch (parameter.name()) {
+                case OAuth2.Parameters.CODE -> code = unique(code, value);
+                case OAuth2.Parameters.STATE -> state = unique(state, value);
+                default -> throw new ValidateException("Figma callback contains an unsupported parameter");
+            }
+        }
+        return new CallbackWire(code, state);
+    }
+
+    /**
+     * Erases one optional mutable byte array.
+     *
+     * @param value mutable sensitive bytes, or {@code null}
+     */
+    private static void clear(final byte[] value) {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
+        }
     }
 
     /**
@@ -286,37 +289,6 @@ public class FigmaSourceAdapter implements VendorAdapter {
      */
     private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
         return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe missing-capability rejection stage.
-     *
-     * @param <T> expected success type
-     * @return completed rejected stage
-     */
-    private static <T> CompletionStage<Outcome<T>> missing() {
-        return completed(rejected("Figma capability is not declared by the selected manifest"));
-    }
-
-    /**
-     * Creates a safe request-contract rejection stage.
-     *
-     * @param <T> expected success type
-     * @return completed rejected stage
-     */
-    private static <T> CompletionStage<Outcome<T>> mismatch() {
-        return completed(rejected("Figma request does not match the selected capability contract"));
-    }
-
-    /**
-     * Creates a safe expected rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected success type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
     }
 
     /**
@@ -345,114 +317,6 @@ public class FigmaSourceAdapter implements VendorAdapter {
             final String description,
             final Map<String, JsonValue> details) {
         return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Erases one optional mutable byte array.
-     *
-     * @param value mutable sensitive bytes, or {@code null}
-     */
-    private static void clear(final byte[] value) {
-        if (value != null) {
-            Arrays.fill(value, (byte) 0);
-        }
-    }
-
-    /**
-     * Returns the exact capability manifest frozen by the selected Figma manifest.
-     *
-     * @return immutable Source authentication and OAuth authorization manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
-     * Routes Source authentication and the registered standard OAuth authorization operation.
-     *
-     * @param capability exact runtime-selected capability
-     * @param request    capability-specific standard or Source request
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @param <Q>        request type
-     * @param <S>        successful response type
-     * @return typed outcome without exposing Figma-private response models
-     */
-    @Override
-    public <Q, S> CompletionStage<Outcome<S>> invoke(
-            final Capability<Q, S> capability,
-            final Q request,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(capability, "Figma capability must not be null");
-        Assert.notNull(context, "Figma invocation context must not be null");
-        Assert.notNull(timeout, "Figma invocation timeout must not be null");
-        if (!manifest().capabilities().contains(capability)) {
-            return missing();
-        }
-        if (capability.key().equals(SourceWorkflow.INITIATE.key())
-                && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
-        }
-        if (capability.key().equals(SourceWorkflow.COMPLETE.key())
-                && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
-                    redirectManager.complete(callback, this::state, this::identity, context, timeout),
-                    capability.responseType());
-        }
-        if (capability.equals(OAuth2ClientScheme.AUTHORIZATION) && request instanceof AuthorizationRequest authorization
-                && valid(authorization)) {
-            return standardAdapter.invoke(capability, request, context, timeout);
-        }
-        return mismatch();
-    }
-
-    /**
-     * Builds the exact Figma authorization redirect from generated state and S256 challenge.
-     *
-     * @param initiation generated browser correlation and PKCE challenge
-     * @param context    immutable invocation context retained for operation consistency
-     * @param timeout    shared end-to-end timeout
-     * @return exact redirect and state correlation
-     */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(context, "Figma authorization context must not be null");
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "Figma authorization has no remaining timeout"));
-        }
-        try {
-            final var challenge = initiation.codeChallenge().getOrNull();
-            if (initiation.nonce().isPresent() || challenge == null || !PkceMethod.S256.equals(challenge.method())) {
-                return completed(
-                        failed(ErrorCode._500, "Figma browser flow did not generate the required S256 PKCE material"));
-            }
-            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
-            final String redirect = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, options.scopes()))
-                    .query(OAuth2.Parameters.STATE, initiation.state())
-                    .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
-                    .query(OAuth2.Parameters.CODE_CHALLENGE, challenge.value())
-                    .query(OAuth2.Parameters.CODE_CHALLENGE_METHOD, PkceMethod.S256.value()).build().toString();
-            return completed(Outcome.succeeded(new RedirectManager.Prepared(redirect, initiation.state())));
-        } catch (RuntimeException cause) {
-            return completed(rejected("Figma authorization request is invalid"));
-        }
-    }
-
-    /**
-     * Extracts the unique state from the exact Figma success callback.
-     *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return unique non-blank state
-     * @throws ValidateException if callback transport, target, values, or multiplicity is invalid
-     */
-    private String state(final Callback.Inbound callback) {
-        return callback(callback).state();
     }
 
     /**
@@ -494,31 +358,224 @@ public class FigmaSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes the private Figma token and profile requests under one owned secret lease.
+     * Creates a safe request-contract rejection stage.
      *
-     * @param code     consumed authorization code
-     * @param verifier consumed RFC 7636 verifier
-     * @param secret   owned Client Secret lease closed by this asynchronous operation
-     * @param timeout  shared end-to-end timeout
+     * @param <T> expected success type
+     * @return completed rejected stage
+     */
+    private static <T> CompletionStage<Outcome<T>> mismatch() {
+        return completed(rejected("Figma request does not match the selected capability contract"));
+    }
+
+    /**
+     * Creates a safe missing-capability rejection stage.
+     *
+     * @param <T> expected success type
+     * @return completed rejected stage
+     */
+    private static <T> CompletionStage<Outcome<T>> missing() {
+        return completed(rejected("Figma capability is not declared by the selected manifest"));
+    }
+
+    /**
+     * Decodes one bounded Figma JSON object.
+     *
+     * @param response  response whose body remains open
+     * @param operation safe operation label used only in validation messages
+     * @return strict implementation-neutral JSON object
+     * @throws ValidateException if media, JSON shape, depth, or duplicate members are invalid
+     */
+    private JsonValue.ObjectValue object(final Response response, final String operation) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Figma " + operation + " response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Figma " + operation + " response root must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Builds the exact Figma authorization redirect from generated state and S256 challenge.
+     *
+     * @param initiation generated browser correlation and PKCE challenge
+     * @param context    immutable invocation context retained for operation consistency
+     * @param timeout    shared end-to-end timeout
+     * @return exact redirect and state correlation
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "Figma authorization context must not be null");
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "Figma authorization has no remaining timeout"));
+        }
+        try {
+            final var challenge = initiation.codeChallenge().getOrNull();
+            if (initiation.nonce().isPresent() || challenge == null || !PkceMethod.S256.equals(challenge.method())) {
+                return completed(
+                        failed(ErrorCode._500, "Figma browser flow did not generate the required S256 PKCE material"));
+            }
+            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
+            final String redirect = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, options.scopes()))
+                    .query(OAuth2.Parameters.STATE, initiation.state())
+                    .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
+                    .query(OAuth2.Parameters.CODE_CHALLENGE, challenge.value())
+                    .query(OAuth2.Parameters.CODE_CHALLENGE_METHOD, PkceMethod.S256.value()).build().toString();
+            return completed(Outcome.succeeded(new RedirectManager.Prepared(redirect, initiation.state())));
+        } catch (RuntimeException cause) {
+            return completed(rejected("Figma authorization request is invalid"));
+        }
+    }
+
+    /**
+     * Retrieves and validates the Figma current user.
+     *
+     * @param access  private access-token result carrying the token user identifier
+     * @param timeout shared end-to-end timeout
      * @return verified external identity
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final String code,
-            final String verifier,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                return switch (token(code, verifier, secret, timeout)) {
-                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
-                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                };
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Figma authentication completion failed");
+    private Outcome<Identity> profile(final Access access, final Timeout timeout) {
+        try {
+            if (timeout.expired()) {
+                return failed(ErrorCode._408, "Figma profile request has no remaining timeout");
             }
-        }, services.executor());
+            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.GET)
+                    .header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + access.accessToken()).execute()) {
+                return profile(response, access.userId(), timeout);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Figma profile request failed");
+        }
+    }
+
+    /**
+     * Strictly decodes the Figma current user and verifies token-to-user binding.
+     *
+     * @param response    owned current-user response
+     * @param tokenUserId exact user identifier returned by the token endpoint
+     * @param timeout     shared clock used for evidence verification time
+     * @return verified identity or safely classified Figma failure
+     */
+    private Outcome<Identity> profile(final Response response, final String tokenUserId, final Timeout timeout) {
+        if (response.code() != Http.Status.OK) {
+            return status(response.code(), "Figma current-user endpoint rejected or failed the request");
+        }
+        try {
+            final JsonValue.ObjectValue object = object(response, "profile");
+            if (!userMembers(object)) {
+                return failed(ErrorCode._502, "Figma current-user response is invalid");
+            }
+            final String subject = requiredString(object, "id");
+            if (!subject.equals(tokenUserId)) {
+                return failed(ErrorCode._502, "Figma token and current-user identifiers do not match");
+            }
+            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+            requiredString(object, "handle");
+            requiredString(object, "img_url");
+            requiredString(object, "email");
+            attributes.put("handle", object.values().get("handle"));
+            attributes.put("img_url", object.values().get("img_url"));
+            attributes.put("email", object.values().get("email"));
+            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                    new Evidence.Claim("figma_user_id", new JsonValue.StringValue(subject), AUTHORITY,
+                            timeout.clock().now()));
+            return Outcome.succeeded(
+                    new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Figma current-user endpoint returned an invalid response");
+        }
+    }
+
+    /**
+     * Creates a safe expected rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected success type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Reads one required positive exact integral JSON number.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return positive long value
+     * @throws ValidateException if absent, non-integral, out of range, or not positive
+     */
+    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("Figma requires an integral numeric member");
+        }
+        try {
+            final long result = number.value().longValueExact();
+            if (result <= 0L) {
+                throw new ValidateException("Figma token lifetime must be positive");
+            }
+            return result;
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("Figma token lifetime must be an exact long", cause);
+        }
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded object
+     * @param name   exact member name
+     * @return non-blank string value
+     * @throws ValidateException if absent, blank, or another JSON type
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue text) || text.value().isBlank()) {
+            throw new ValidateException("Figma requires a non-blank string member");
+        }
+        return text.value();
+    }
+
+    /**
+     * Extracts the unique state from the exact Figma success callback.
+     *
+     * @param callback raw inbound callback captured by the external Web project
+     * @return unique non-blank state
+     * @throws ValidateException if callback transport, target, values, or multiplicity is invalid
+     */
+    private String state(final Callback.Inbound callback) {
+        return callback(callback).state();
+    }
+
+    /**
+     * Classifies one Figma HTTP status without parsing its undocumented error body.
+     *
+     * @param status      exact response status
+     * @param description non-sensitive operation description
+     * @param <T>         expected success type
+     * @return rejected client condition or failed upstream condition
+     */
+    private static <T> Outcome<T> status(final int status, final String description) {
+        final Map<String, JsonValue> details = Map.of("status", new JsonValue.NumberValue(BigDecimal.valueOf(status)));
+        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(
+                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
+                    description,
+                    details);
+        }
+        if (status >= Http.Status.BAD_REQUEST && status < Http.Status.INTERNAL_SERVER_ERROR) {
+            return Outcome
+                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
+        }
+        return failed(ErrorCode._502, description, details);
     }
 
     /**
@@ -601,64 +658,49 @@ public class FigmaSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Retrieves and validates the Figma current user.
+     * Verifies the private Figma token-success vocabulary.
      *
-     * @param access  private access-token result carrying the token user identifier
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
+     * @param token decoded token response
+     * @return whether every member belongs to the documented success response
      */
-    private Outcome<Identity> profile(final Access access, final Timeout timeout) {
-        try {
-            if (timeout.expired()) {
-                return failed(ErrorCode._408, "Figma profile request has no remaining timeout");
+    private static boolean tokenMembers(final JsonValue.ObjectValue token) {
+        for (String member : token.values().keySet()) {
+            switch (member) {
+                case "user_id_string", "user_id", OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.TOKEN_TYPE -> {
+                    // Registered Figma token member.
+                }
+                default -> {
+                    return false;
+                }
             }
-            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.GET)
-                    .header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + access.accessToken()).execute()) {
-                return profile(response, access.userId(), timeout);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Figma profile request failed");
         }
+        return true;
     }
 
     /**
-     * Strictly decodes the Figma current user and verifies token-to-user binding.
+     * Accepts one callback value only once.
      *
-     * @param response    owned current-user response
-     * @param tokenUserId exact user identifier returned by the token endpoint
-     * @param timeout     shared clock used for evidence verification time
-     * @return verified identity or safely classified Figma failure
+     * @param current previously decoded value, or {@code null}
+     * @param value   newly decoded non-blank value
+     * @return newly decoded value
+     * @throws ValidateException if the callback repeats a parameter
      */
-    private Outcome<Identity> profile(final Response response, final String tokenUserId, final Timeout timeout) {
-        if (response.code() != Http.Status.OK) {
-            return status(response.code(), "Figma current-user endpoint rejected or failed the request");
+    private String unique(final String current, final String value) {
+        if (current != null) {
+            throw new ValidateException("Figma callback parameter names must be unique");
         }
-        try {
-            final JsonValue.ObjectValue object = object(response, "profile");
-            if (!userMembers(object)) {
-                return failed(ErrorCode._502, "Figma current-user response is invalid");
-            }
-            final String subject = requiredString(object, "id");
-            if (!subject.equals(tokenUserId)) {
-                return failed(ErrorCode._502, "Figma token and current-user identifiers do not match");
-            }
-            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-            requiredString(object, "handle");
-            requiredString(object, "img_url");
-            requiredString(object, "email");
-            attributes.put("handle", object.values().get("handle"));
-            attributes.put("img_url", object.values().get("img_url"));
-            attributes.put("email", object.values().get("email"));
-            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                    new Evidence.Claim("figma_user_id", new JsonValue.StringValue(subject), AUTHORITY,
-                            timeout.clock().now()));
-            return Outcome.succeeded(
-                    new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Figma current-user endpoint returned an invalid response");
-        }
+        return value;
+    }
+
+    /**
+     * Verifies the exact private Figma current-user shape.
+     *
+     * @param user decoded current-user response
+     * @return whether all four required members are present without unknown members
+     */
+    private static boolean userMembers(final JsonValue.ObjectValue user) {
+        return user.values().size() == 4 && user.values().containsKey("id") && user.values().containsKey("handle")
+                && user.values().containsKey("img_url") && user.values().containsKey("email");
     }
 
     /**
@@ -678,70 +720,10 @@ public class FigmaSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates and indexes the exact Figma GET success callback.
-     *
-     * @param callback raw inbound callback
-     * @return typed exact success callback
-     * @throws ValidateException if target, transport, names, or values violate the frozen contract
-     */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "Figma callback must not be null");
-        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("Figma callback transport or target is invalid");
-        }
-        String code = null;
-        String state = null;
-        for (Callback.Parameter parameter : callback.parameters()) {
-            final String value = Assert.notBlank(parameter.value(), "Figma callback value must not be blank");
-            switch (parameter.name()) {
-                case OAuth2.Parameters.CODE -> code = unique(code, value);
-                case OAuth2.Parameters.STATE -> state = unique(state, value);
-                default -> throw new ValidateException("Figma callback contains an unsupported parameter");
-            }
-        }
-        return new CallbackWire(code, state);
-    }
-
-    /**
-     * Accepts one callback value only once.
-     *
-     * @param current previously decoded value, or {@code null}
-     * @param value   newly decoded non-blank value
-     * @return newly decoded value
-     * @throws ValidateException if the callback repeats a parameter
-     */
-    private String unique(final String current, final String value) {
-        if (current != null) {
-            throw new ValidateException("Figma callback parameter names must be unique");
-        }
-        return value;
-    }
-
-    /**
-     * Decodes one bounded Figma JSON object.
-     *
-     * @param response  response whose body remains open
-     * @param operation safe operation label used only in validation messages
-     * @return strict implementation-neutral JSON object
-     * @throws ValidateException if media, JSON shape, depth, or duplicate members are invalid
-     */
-    private JsonValue.ObjectValue object(final Response response, final String operation) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Figma " + operation + " response must use application/json");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Figma " + operation + " response root must be a JSON object");
-        }
-        return object;
-    }
-
-    /**
      * Carries the exact Figma authorization success callback.
      *
      * @param code  authorization code
      * @param state browser correlation value
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state) {
 
@@ -765,7 +747,6 @@ public class FigmaSourceAdapter implements VendorAdapter {
      * @param userId      durable Figma user identifier returned with the token
      * @param accessToken sensitive access token
      * @param expiresIn   positive access-token lifetime in seconds
-     * @author Kimi Liu
      */
     private record Access(String userId, String accessToken, long expiresIn) {
 

@@ -19,9 +19,11 @@
 */
 package org.miaixz.bus.mapper.feature.tenant;
 
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
 
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.xyz.FunctionKit;
 
 /**
  * Tenant context holder.
@@ -78,122 +80,23 @@ public class TenantContext {
     }
 
     /**
-     * Get the current tenant ID.
-     *
-     * @return the current tenant ID, or null if not set
-     */
-    public static String getTenantId() {
-        return TENANT_ID.get();
-    }
-
-    /**
-     * Set the current tenant ID.
-     *
-     * @param tenantId the tenant ID
-     * @throws IllegalArgumentException if the tenant ID is null or empty
-     */
-    public static void setTenantId(String tenantId) {
-        TENANT_ID.set(Assert.notBlank(tenantId, "Tenant ID cannot be null or empty").trim());
-    }
-
-    /**
-     * Clear the current tenant ID.
+     * Execute an operation while ignoring tenant filtering (with return value).
      *
      * <p>
-     * It is recommended to call this method in a finally block to ensure resource cleanup.
-     * </p>
-     */
-    public static void clear() {
-        TENANT_ID.remove();
-        IGNORE.remove();
-    }
-
-    /**
-     * Captures the current tenant identifier without propagating privileged ignore state.
-     *
-     * @return immutable non-privileged tenant snapshot
-     */
-    public static Snapshot capture() {
-        String tenantId = getTenantId();
-        return tenantId == null ? EMPTY : new Snapshot(tenantId);
-    }
-
-    /**
-     * Installs a tenant snapshot and restores the exact parent context when the returned scope is closed.
-     * <p>
-     * Installation always clears tenant-filter bypass state. The bypass flag is private to the current thread and is
-     * restored only when this lexical scope closes.
-     *
-     * @param snapshot snapshot to install; {@code null} installs an empty tenant context
-     * @return installed tenant scope
-     */
-    public static Scope install(Snapshot snapshot) {
-        return new Scope(snapshot);
-    }
-
-    /**
-     * Applies only the tenant identifier carried by a snapshot.
-     *
-     * @param snapshot snapshot to apply; {@code null} clears the tenant identifier
-     */
-    private static void applyTenant(Snapshot snapshot) {
-        Snapshot target = snapshot == null ? EMPTY : snapshot;
-        if (target.tenantId() == null) {
-            TENANT_ID.remove();
-        } else {
-            TENANT_ID.set(target.tenantId());
-        }
-    }
-
-    /**
-     * Check if tenant ID is set.
-     *
-     * @return true if set, false otherwise
-     */
-    public static boolean hasTenantId() {
-        String tenantId = TENANT_ID.get();
-        return tenantId != null && !tenantId.isEmpty();
-    }
-
-    /**
-     * Check if tenant filtering should be ignored.
-     *
-     * @return true if ignored, false otherwise
-     */
-    public static boolean isIgnore() {
-        return Boolean.TRUE.equals(IGNORE.get());
-    }
-
-    /**
-     * Set whether to ignore tenant filtering.
-     *
-     * @param ignore true to ignore, false otherwise
-     */
-    public static void setIgnore(boolean ignore) {
-        IGNORE.set(ignore);
-    }
-
-    /**
-     * Execute an operation in the specified tenant context (no return value).
-     *
-     * <p>
-     * Automatically sets and clears the tenant ID.
+     * Temporarily ignores tenant filtering during execution.
      * </p>
      *
-     * @param tenantId the tenant ID
-     * @param runnable the operation to execute
+     * @param supplier the operation to execute
+     * @param <T>      the return value type
+     * @return the operation result
      */
-    public static void runWith(String tenantId, Runnable runnable) {
-        String originalTenantId = getTenantId();
+    public static <T> T callIgnore(SupplierX<T> supplier) {
+        boolean originalIgnore = isIgnore();
         try {
-            setTenantId(tenantId);
-            runnable.run();
+            setIgnore(true);
+            return supplier.get();
         } finally {
-            if (originalTenantId != null) {
-                setTenantId(originalTenantId);
-            } else {
-                clear();
-            }
+            setIgnore(originalIgnore);
         }
     }
 
@@ -224,6 +127,69 @@ public class TenantContext {
     }
 
     /**
+     * Captures the current tenant identifier without propagating privileged ignore state.
+     *
+     * @return immutable non-privileged tenant snapshot
+     */
+    public static Snapshot capture() {
+        String tenantId = getTenantId();
+        return tenantId == null ? EMPTY : new Snapshot(tenantId);
+    }
+
+    /**
+     * Clear the current tenant ID.
+     *
+     * <p>
+     * It is recommended to call this method in a finally block to ensure resource cleanup.
+     * </p>
+     */
+    public static void clear() {
+        TENANT_ID.remove();
+        IGNORE.remove();
+    }
+
+    /**
+     * Get the current tenant ID.
+     *
+     * @return the current tenant ID, or null if not set
+     */
+    public static String getTenantId() {
+        return TENANT_ID.get();
+    }
+
+    /**
+     * Check if tenant ID is set.
+     *
+     * @return true if set, false otherwise
+     */
+    public static boolean hasTenantId() {
+        String tenantId = TENANT_ID.get();
+        return tenantId != null && !tenantId.isEmpty();
+    }
+
+    /**
+     * Installs a tenant snapshot and restores the exact parent context when the returned scope is closed.
+     * <p>
+     * Installation always clears tenant-filter bypass state. The bypass flag is private to the current thread and is
+     * restored only when this lexical scope closes.
+     *
+     * @param snapshot snapshot to install; {@code null} installs an empty tenant context
+     * @return installed tenant scope
+     */
+    public static Scope install(Snapshot snapshot) {
+        return new Scope(snapshot);
+    }
+
+    /**
+     * Check if tenant filtering should be ignored.
+     *
+     * @return true if ignored, false otherwise
+     */
+    public static boolean isIgnore() {
+        return Boolean.TRUE.equals(IGNORE.get());
+    }
+
+    /**
      * Execute an operation while ignoring tenant filtering (no return value).
      *
      * <p>
@@ -232,34 +198,70 @@ public class TenantContext {
      *
      * @param runnable the operation to execute
      */
-    public static void runIgnore(Runnable runnable) {
+    public static void runIgnore(RunnableX runnable) {
         boolean originalIgnore = isIgnore();
         try {
             setIgnore(true);
-            runnable.run();
+            FunctionKit.runUnwrapped(runnable);
         } finally {
             setIgnore(originalIgnore);
         }
     }
 
     /**
-     * Execute an operation while ignoring tenant filtering (with return value).
+     * Execute an operation in the specified tenant context (no return value).
      *
      * <p>
-     * Temporarily ignores tenant filtering during execution.
+     * Automatically sets and clears the tenant ID.
      * </p>
      *
-     * @param supplier the operation to execute
-     * @param <T>      the return value type
-     * @return the operation result
+     * @param tenantId the tenant ID
+     * @param runnable the operation to execute
      */
-    public static <T> T callIgnore(SupplierX<T> supplier) {
-        boolean originalIgnore = isIgnore();
+    public static void runWith(String tenantId, RunnableX runnable) {
+        String originalTenantId = getTenantId();
         try {
-            setIgnore(true);
-            return supplier.get();
+            setTenantId(tenantId);
+            FunctionKit.runUnwrapped(runnable);
         } finally {
-            setIgnore(originalIgnore);
+            if (originalTenantId != null) {
+                setTenantId(originalTenantId);
+            } else {
+                clear();
+            }
+        }
+    }
+
+    /**
+     * Set whether to ignore tenant filtering.
+     *
+     * @param ignore true to ignore, false otherwise
+     */
+    public static void setIgnore(boolean ignore) {
+        IGNORE.set(ignore);
+    }
+
+    /**
+     * Set the current tenant ID.
+     *
+     * @param tenantId the tenant ID
+     * @throws IllegalArgumentException if the tenant ID is null or empty
+     */
+    public static void setTenantId(String tenantId) {
+        TENANT_ID.set(Assert.notBlank(tenantId, "Tenant ID cannot be null or empty").trim());
+    }
+
+    /**
+     * Applies only the tenant identifier carried by a snapshot.
+     *
+     * @param snapshot snapshot to apply; {@code null} clears the tenant identifier
+     */
+    private static void applyTenant(Snapshot snapshot) {
+        Snapshot target = snapshot == null ? EMPTY : snapshot;
+        if (target.tenantId() == null) {
+            TENANT_ID.remove();
+        } else {
+            TENANT_ID.set(target.tenantId());
         }
     }
 

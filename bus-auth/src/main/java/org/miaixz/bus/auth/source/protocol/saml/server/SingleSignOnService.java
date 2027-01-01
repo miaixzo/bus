@@ -99,25 +99,18 @@ public class SingleSignOnService {
     }
 
     /**
-     * Creates a non-sensitive framework failure.
+     * Returns a NoPassive error after validating the request and its registered response route.
      *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic description
-     * @return immutable closed failure
+     * @param request original Authentication Request verified at the binding boundary
+     * @param context invocation context without an authenticated subject or session
+     * @param timeout shared end-to-end timeout
+     * @return stage containing the error response or a closed framework failure
      */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a type-inferred completed stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success value type
-     * @return completed asynchronous stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
+    public CompletionStage<Outcome<Response>> passiveFailure(
+            final AuthnRequest request,
+            final Context context,
+            final Timeout timeout) {
+        return respond(request, context, timeout, true);
     }
 
     /**
@@ -137,105 +130,25 @@ public class SingleSignOnService {
     }
 
     /**
-     * Returns a NoPassive error after validating the request and its registered response route.
+     * Creates a type-inferred completed stage.
      *
-     * @param request original Authentication Request verified at the binding boundary
-     * @param context invocation context without an authenticated subject or session
-     * @param timeout shared end-to-end timeout
-     * @return stage containing the error response or a closed framework failure
+     * @param outcome completed outcome
+     * @param <T>     success value type
+     * @return completed asynchronous stage
      */
-    public CompletionStage<Outcome<Response>> passiveFailure(
-            final AuthnRequest request,
-            final Context context,
-            final Timeout timeout) {
-        return respond(request, context, timeout, true);
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
-     * Resolves the exact requester and registered ACS before producing a protocol response.
+     * Creates a non-sensitive framework failure.
      *
-     * @param request        original Authentication Request verified at the binding boundary
-     * @param context        immutable invocation context
-     * @param timeout        shared end-to-end timeout
-     * @param passiveFailure whether this invocation can only produce a NoPassive error
-     * @return stage containing the response or a closed framework failure
+     * @param code        shared Bus error code
+     * @param description safe diagnostic description
+     * @return immutable closed failure
      */
-    private CompletionStage<Outcome<Response>> respond(
-            final AuthnRequest request,
-            final Context context,
-            final Timeout timeout,
-            final boolean passiveFailure) {
-        Assert.notNull(request, "SAML Authentication Request must not be null");
-        Assert.notNull(context, "SAML Single Sign-On context must not be null");
-        Assert.notNull(timeout, "SAML Single Sign-On timeout must not be null");
-        if (passiveFailure && (!Boolean.TRUE.equals(request.passive().getOrNull())
-                || context.authenticatedSubject().isPresent() || context.authentication().isPresent())) {
-            return completed(Outcome.rejected(failure(ErrorCode._400, "Expected an unauthenticated passive request")));
-        }
-        final Outcome<String> requester = requester(request, timeout);
-        return switch (requester) {
-            case Outcome.Succeeded<String> success -> Outcome.mapStage(
-                    () -> services.consumerLoader()
-                            .load(new ConsumerLoader.Request(services.entry(), success.value()), context, timeout),
-                    loaded -> services.consumerParser().parse(services.entry(), success.value(), loaded))
-                    .thenCompose(resolved -> switch (resolved) {
-                        case Outcome.Succeeded<ConsumerMetadata> client -> issue(
-                                request,
-                                client.value(),
-                                context,
-                                timeout,
-                                passiveFailure);
-                        case Outcome.Rejected<ConsumerMetadata> rejected -> completed(
-                                Outcome.rejected(rejected.failure()));
-                        case Outcome.Failed<ConsumerMetadata> failed -> completed(Outcome.failed(failed.failure()));
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-            case Outcome.Rejected<String> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<String> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        };
-    }
-
-    /**
-     * Validates request fields that must be trusted before resolving the registered service provider.
-     *
-     * @param request standard Authentication Request
-     * @param timeout operation timeout
-     * @return registered requester entityID candidate or a failure that must not be returned to an untrusted ACS
-     */
-    private Outcome<String> requester(final AuthnRequest request, final Timeout timeout) {
-        if (timeout.expired()) {
-            return Outcome.failed(failure(ErrorCode._408, "SAML Authentication Request has no remaining timeout"));
-        }
-        if (!options.singleSignOnServiceEndpoint().url().toString().equals(request.destination().getOrNull())) {
-            return Outcome.rejected(failure(ErrorCode._400, "SAML Authentication Request Destination is invalid"));
-        }
-        final var issuer = request.issuer().getOrNull();
-        if (issuer == null) {
-            return Outcome.rejected(failure(ErrorCode._400, "SAML Authentication Request Issuer is required"));
-        }
-        final var issuerName = issuer.nameId();
-        final String format = issuerName.format().getOrNull();
-        if ((format != null && !Saml.NameIdFormats.ENTITY.equals(format)) || issuerName.nameQualifier().isPresent()
-                || issuerName.spNameQualifier().isPresent() || issuerName.spProvidedId().isPresent()) {
-            return Outcome.rejected(
-                    failure(ErrorCode._400, "SAML Authentication Request Issuer is not an entity identifier"));
-        }
-        final Instant now = timeout.clock().now();
-        if (request.issueInstant().isBefore(now.minus(options.clockSkew()))
-                || request.issueInstant().isAfter(now.plus(options.clockSkew()))) {
-            return Outcome.rejected(
-                    failure(
-                            ErrorCode._400,
-                            "SAML Authentication Request IssueInstant is outside the accepted interval"));
-        }
-        if (!SamlBinding.HTTP_POST.equals(request.protocolBinding().getOrNull())
-                || request.assertionConsumerServiceIndex().isPresent()
-                || request.assertionConsumerServiceUrl().isEmpty()) {
-            return Outcome.rejected(
-                    failure(ErrorCode._400, "SAML Authentication Request must select an explicit HTTP-POST ACS URL"));
-        }
-        return Outcome.succeeded(issuerName.value());
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**
@@ -290,6 +203,93 @@ public class SingleSignOnService {
             case Outcome.Failed<Void> failed -> completed(Outcome.failed(failed.failure()));
             default -> throw new IllegalStateException("Unsupported Outcome implementation");
         });
+    }
+
+    /**
+     * Validates request fields that must be trusted before resolving the registered service provider.
+     *
+     * @param request standard Authentication Request
+     * @param timeout operation timeout
+     * @return registered requester entityID candidate or a failure that must not be returned to an untrusted ACS
+     */
+    private Outcome<String> requester(final AuthnRequest request, final Timeout timeout) {
+        if (timeout.expired()) {
+            return Outcome.failed(failure(ErrorCode._408, "SAML Authentication Request has no remaining timeout"));
+        }
+        if (!options.singleSignOnServiceEndpoint().url().toString().equals(request.destination().getOrNull())) {
+            return Outcome.rejected(failure(ErrorCode._400, "SAML Authentication Request Destination is invalid"));
+        }
+        final var issuer = request.issuer().getOrNull();
+        if (issuer == null) {
+            return Outcome.rejected(failure(ErrorCode._400, "SAML Authentication Request Issuer is required"));
+        }
+        final var issuerName = issuer.nameId();
+        final String format = issuerName.format().getOrNull();
+        if ((format != null && !Saml.NameIdFormats.ENTITY.equals(format)) || issuerName.nameQualifier().isPresent()
+                || issuerName.spNameQualifier().isPresent() || issuerName.spProvidedId().isPresent()) {
+            return Outcome.rejected(
+                    failure(ErrorCode._400, "SAML Authentication Request Issuer is not an entity identifier"));
+        }
+        final Instant now = timeout.clock().now();
+        if (request.issueInstant().isBefore(now.minus(options.clockSkew()))
+                || request.issueInstant().isAfter(now.plus(options.clockSkew()))) {
+            return Outcome.rejected(
+                    failure(
+                            ErrorCode._400,
+                            "SAML Authentication Request IssueInstant is outside the accepted interval"));
+        }
+        if (!SamlBinding.HTTP_POST.equals(request.protocolBinding().getOrNull())
+                || request.assertionConsumerServiceIndex().isPresent()
+                || request.assertionConsumerServiceUrl().isEmpty()) {
+            return Outcome.rejected(
+                    failure(ErrorCode._400, "SAML Authentication Request must select an explicit HTTP-POST ACS URL"));
+        }
+        return Outcome.succeeded(issuerName.value());
+    }
+
+    /**
+     * Resolves the exact requester and registered ACS before producing a protocol response.
+     *
+     * @param request        original Authentication Request verified at the binding boundary
+     * @param context        immutable invocation context
+     * @param timeout        shared end-to-end timeout
+     * @param passiveFailure whether this invocation can only produce a NoPassive error
+     * @return stage containing the response or a closed framework failure
+     */
+    private CompletionStage<Outcome<Response>> respond(
+            final AuthnRequest request,
+            final Context context,
+            final Timeout timeout,
+            final boolean passiveFailure) {
+        Assert.notNull(request, "SAML Authentication Request must not be null");
+        Assert.notNull(context, "SAML Single Sign-On context must not be null");
+        Assert.notNull(timeout, "SAML Single Sign-On timeout must not be null");
+        if (passiveFailure && (!Boolean.TRUE.equals(request.passive().getOrNull())
+                || context.authenticatedSubject().isPresent() || context.authentication().isPresent())) {
+            return completed(Outcome.rejected(failure(ErrorCode._400, "Expected an unauthenticated passive request")));
+        }
+        final Outcome<String> requester = requester(request, timeout);
+        return switch (requester) {
+            case Outcome.Succeeded<String> success -> Outcome.mapStage(
+                    () -> services.consumerLoader()
+                            .load(new ConsumerLoader.Request(services.entry(), success.value()), context, timeout),
+                    loaded -> services.consumerParser().parse(services.entry(), success.value(), loaded))
+                    .thenCompose(resolved -> switch (resolved) {
+                        case Outcome.Succeeded<ConsumerMetadata> client -> issue(
+                                request,
+                                client.value(),
+                                context,
+                                timeout,
+                                passiveFailure);
+                        case Outcome.Rejected<ConsumerMetadata> rejected -> completed(
+                                Outcome.rejected(rejected.failure()));
+                        case Outcome.Failed<ConsumerMetadata> failed -> completed(Outcome.failed(failed.failure()));
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+            case Outcome.Rejected<String> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<String> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        };
     }
 
 }

@@ -51,6 +51,16 @@ public class Land extends Samsara {
     }
 
     /**
+     * Gets the next {@code Land} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Land} instance.
+     */
+    public Land next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Land} instance from its index.
      *
      * @param index The index of the Land.
@@ -68,16 +78,6 @@ public class Land extends Samsara {
      */
     public static Land fromName(String name) {
         return new Land(name);
-    }
-
-    /**
-     * Gets the next {@code Land} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Land} instance.
-     */
-    public Land next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
     /**

@@ -32,11 +32,31 @@ import org.miaixz.bus.core.Binder;
 public interface PropertySource {
 
     /**
-     * Retrieves the collection of properties.
+     * Checks if any property in this source starts with the given prefix.
      *
-     * @return A {@link Properties} object containing all properties.
+     * @param prefix The prefix to check for.
+     * @return {@code true} if at least one property key starts with the prefix, {@code false} otherwise.
      */
-    Properties props();
+    default boolean containPrefix(String prefix) {
+        Properties properties = props();
+        for (Object key : properties.keySet()) {
+            if (key.toString().startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Resolves placeholders within a given string using the properties in this source. Placeholders are expected in the
+     * format {@code ${key}}.
+     *
+     * @param placeholder The string potentially containing placeholders.
+     * @return The string with all placeholders resolved.
+     */
+    default String getPlaceholderProperty(String placeholder) {
+        return Binder.DEFAULT_BINDER.replacePlaceholders(placeholder, props());
+    }
 
     /**
      * Retrieves the property value associated with the given key. If the value contains placeholders (e.g., ${key}),
@@ -70,30 +90,10 @@ public interface PropertySource {
     }
 
     /**
-     * Resolves placeholders within a given string using the properties in this source. Placeholders are expected in the
-     * format {@code ${key}}.
+     * Retrieves the collection of properties.
      *
-     * @param placeholder The string potentially containing placeholders.
-     * @return The string with all placeholders resolved.
+     * @return A {@link Properties} object containing all properties.
      */
-    default String getPlaceholderProperty(String placeholder) {
-        return Binder.DEFAULT_BINDER.replacePlaceholders(placeholder, props());
-    }
-
-    /**
-     * Checks if any property in this source starts with the given prefix.
-     *
-     * @param prefix The prefix to check for.
-     * @return {@code true} if at least one property key starts with the prefix, {@code false} otherwise.
-     */
-    default boolean containPrefix(String prefix) {
-        Properties properties = props();
-        for (Object key : properties.keySet()) {
-            if (key.toString().startsWith(prefix)) {
-                return true;
-            }
-        }
-        return false;
-    }
+    Properties props();
 
 }

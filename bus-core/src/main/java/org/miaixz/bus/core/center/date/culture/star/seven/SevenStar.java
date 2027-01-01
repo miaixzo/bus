@@ -54,6 +54,16 @@ public class SevenStar extends Samsara {
     }
 
     /**
+     * Gets the next {@code SevenStar} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code SevenStar} instance.
+     */
+    public SevenStar next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code SevenStar} instance from its index.
      *
      * @param index The index of the luminary.
@@ -71,16 +81,6 @@ public class SevenStar extends Samsara {
      */
     public static SevenStar fromName(String name) {
         return new SevenStar(name);
-    }
-
-    /**
-     * Gets the next {@code SevenStar} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code SevenStar} instance.
-     */
-    public SevenStar next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
     /**

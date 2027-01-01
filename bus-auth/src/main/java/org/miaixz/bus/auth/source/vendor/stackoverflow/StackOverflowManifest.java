@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -37,7 +36,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the Stack Overflow OAuth 2.0 browser Vendor manifest.
@@ -125,16 +123,16 @@ public class StackOverflowManifest implements VendorManifest<StackOverflowOption
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("read_inbox"),
-            new VendorTargets(
+            new VendorTargets(Optional.of(
+                    VendorTargets.Fixed
+                            .of("https://stackoverflow.com/oauth", Http.Method.GET, Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed("https://stackoverflow.com/oauth", Http.Method.GET, Endpoint.Authentication.NONE)),
-                    Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://stackoverflow.com/oauth/access_token/json",
                                     Http.Method.POST,
                                     CLIENT_SECRET_QUERY)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://api.stackexchange.com/2.2/me",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
@@ -147,23 +145,67 @@ public class StackOverflowManifest implements VendorManifest<StackOverflowOption
      */
     public StackOverflowManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**
-     * Creates one fixed Stack Overflow HTTPS endpoint.
+     * Returns the one-time Stack Overflow client form including public API selectors.
      *
-     * @param value          exact credential-free endpoint URL
-     * @param method         operation HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
+     * @param variant exact Stack Overflow variant whose form is requested
+     * @return immutable Stack Overflow client configuration form
      */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        return VendorManifest.Forms.extended(
+                selected,
+                List.of(
+                        VendorManifest.Forms.field("key", "Stack Apps API key", Scheme.Form.Type.TEXT, true),
+                        VendorManifest.Forms.field("siteId", "Stack Exchange site", Scheme.Form.Type.TEXT, true)));
+    }
+
+    /**
+     * Returns non-sensitive Stack Overflow presentation metadata.
+     *
+     * @return immutable Stack Overflow management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Stack Overflow", "Stack Overflow account authorization", "stackoverflow");
+    }
+
+    /**
+     * Resolves the exact default Stack Overflow manifest.
+     *
+     * @param variant requested Stack Overflow variant
+     * @return immutable default manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Stack Overflow Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Stack Overflow variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Stack Overflow routing identifier.
+     *
+     * @return Stack Overflow platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -188,67 +230,6 @@ public class StackOverflowManifest implements VendorManifest<StackOverflowOption
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the one-time Stack Overflow client form including public API selectors.
-     *
-     * @param variant exact Stack Overflow variant whose form is requested
-     * @return immutable Stack Overflow client configuration form
-     */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        return VendorManifest.Forms.extended(
-                selected,
-                List.of(
-                        VendorManifest.Forms.field("key", "Stack Apps API key", Scheme.Form.Type.TEXT, true),
-                        VendorManifest.Forms.field("siteId", "Stack Exchange site", Scheme.Form.Type.TEXT, true)));
-    }
-
-    /**
-     * Returns the stable Stack Overflow routing identifier.
-     *
-     * @return Stack Overflow platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Stack Overflow presentation metadata.
-     *
-     * @return immutable Stack Overflow management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Stack Overflow", "Stack Overflow account authorization", "stackoverflow");
-    }
-
-    /**
-     * Returns the sole supported Stack Overflow variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact default Stack Overflow manifest.
-     *
-     * @param variant requested Stack Overflow variant
-     * @return immutable default manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Stack Overflow Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

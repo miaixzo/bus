@@ -33,20 +33,6 @@ import org.miaixz.bus.cortex.registry.RegistryChange;
 public interface Change<T> {
 
     /**
-     * Returns the tenantId affected by this change notification.
-     *
-     * @return affected tenantId
-     */
-    String getTenant_id();
-
-    /**
-     * Returns the asset type affected by this change notification when known.
-     *
-     * @return affected asset type, or {@code null} when the change spans multiple types
-     */
-    Type getType();
-
-    /**
      * Returns the ordering sequence assigned to this change.
      *
      * @return change ordering sequence
@@ -54,10 +40,24 @@ public interface Change<T> {
     long getSequence();
 
     /**
+     * Returns the tenantId affected by this change notification.
+     *
+     * @return affected tenantId
+     */
+    String getTenant_id();
+
+    /**
      * Returns the creation time of this change in epoch milliseconds.
      *
      * @return change creation timestamp
      */
     long getTimestamp();
+
+    /**
+     * Returns the asset type affected by this change notification when known.
+     *
+     * @return affected asset type, or {@code null} when the change spans multiple types
+     */
+    Type getType();
 
 }

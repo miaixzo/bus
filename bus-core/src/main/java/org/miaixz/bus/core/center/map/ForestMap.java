@@ -43,6 +43,133 @@ import org.miaixz.bus.core.xyz.SetKit;
 public interface ForestMap<K, V> extends Map<K, TreeEntry<K, V>> {
 
     /**
+     * Checks if a node is a descendant of another node.
+     *
+     * @param parentKey The key of the potential ancestor node.
+     * @param childKey  The key of the potential descendant node.
+     * @return {@code true} if the node identified by {@code childKey} is a descendant of the node identified by
+     *         {@code parentKey}.
+     */
+    default boolean containsChildNode(final K parentKey, final K childKey) {
+        return Optional.ofNullable(get(parentKey)).map(m -> m.containsChild(childKey)).orElse(false);
+    }
+
+    /**
+     * Checks if a node is an ancestor of another node.
+     *
+     * @param key       The key of the potential descendant node.
+     * @param parentKey The key of the potential ancestor node.
+     * @return {@code true} if the node identified by {@code parentKey} is an ancestor of the node identified by
+     *         {@code key}.
+     */
+    default boolean containsParentNode(final K key, final K parentKey) {
+        return Optional.ofNullable(get(key)).map(m -> m.containsParent(parentKey)).orElse(false);
+    }
+
+    /**
+     * Retrieves all descendant nodes (children, grandchildren, etc.) of the specified node. For example, in a tree
+     * {@code a -> b -> c}, providing {@code a} will return a collection containing nodes {@code b} and {@code c}.
+     *
+     * @param key The key of the parent node.
+     * @return A {@link Collection} of all descendant {@link TreeEntry} objects, or an empty collection if none exist.
+     */
+    default Collection<TreeEntry<K, V>> getChildNodes(final K key) {
+        return Optional.ofNullable(get(key)).map(TreeEntry::getChildren).map(Map::values)
+                .orElseGet(Collections::emptyList);
+    }
+
+    /**
+     * Retrieves all direct children of the specified node. For example, in a tree {@code a -> b -> c}, providing
+     * {@code a} will return a collection containing only node {@code b}.
+     *
+     * @param key The key of the parent node.
+     * @return A {@link Collection} of the direct child {@link TreeEntry} objects, or an empty collection if none exist.
+     */
+    default Collection<TreeEntry<K, V>> getDeclaredChildNodes(final K key) {
+        return Optional.ofNullable(get(key)).map(TreeEntry::getDeclaredChildren).map(Map::values)
+                .orElseGet(Collections::emptyList);
+    }
+
+    /**
+     * Retrieves the direct parent of the specified node. For example, in a tree {@code a -> b -> c}, providing
+     * {@code c} will return node {@code b}.
+     *
+     * @param key The key of the node whose parent is to be retrieved.
+     * @return The direct parent {@link TreeEntry}, or {@code null} if the node has no parent or is not found.
+     */
+    default TreeEntry<K, V> getDeclaredParentNode(final K key) {
+        return Optional.ofNullable(get(key)).map(TreeEntry::getDeclaredParent).orElse(null);
+    }
+
+    /**
+     * Retrieves the value of the specified node.
+     *
+     * @param key The key of the node.
+     * @return The value of the node, or {@code null} if the node does not exist or its value is {@code null}.
+     */
+    default V getNodeValue(final K key) {
+        return Optional.ofNullable(get(key)).map(TreeEntry::getValue).getOrNull();
+    }
+
+    /**
+     * Retrieves a specific ancestor node from the hierarchy above the specified node.
+     *
+     * @param key       The key of the starting node.
+     * @param parentKey The key of the ancestor node to find.
+     * @return The ancestor {@link TreeEntry}, or {@code null} if it is not an ancestor or is not found.
+     */
+    default TreeEntry<K, V> getParentNode(final K key, final K parentKey) {
+        return Optional.ofNullable(get(key)).map(t -> t.getParent(parentKey)).orElse(null);
+    }
+
+    /**
+     * Retrieves the root node of the tree to which the specified node belongs. For example, in a tree
+     * {@code a -> b -> c}, providing {@code b} or {@code c} will return node {@code a}.
+     *
+     * @param key The key of a node within the tree.
+     * @return The root {@link TreeEntry} of the tree, or {@code null} if the key is not found.
+     */
+    default TreeEntry<K, V> getRootNode(final K key) {
+        return Optional.ofNullable(get(key)).map(TreeEntry::getRoot).orElse(null);
+    }
+
+    /**
+     * Retrieves all nodes belonging to the same tree as the node with the specified key. For example, in a tree
+     * {@code a -> b -> c}, providing {@code a}, {@code b}, or {@code c} will return all three nodes.
+     *
+     * @param key The key of a node within the desired tree.
+     * @return A {@link Set} of all {@link TreeEntry} objects in the tree, or an empty set if the key is not found.
+     */
+    default Set<TreeEntry<K, V>> getTreeNodes(final K key) {
+        final TreeEntry<K, V> target = get(key);
+        if (ObjectKit.isNull(target)) {
+            return Collections.emptySet();
+        }
+        final Set<TreeEntry<K, V>> results = SetKit.ofLinked(target.getRoot());
+        CollKit.addAll(results, target.getRoot().getChildren().values());
+        return results;
+    }
+
+    /**
+     * Establishes a parent-child relationship between two nodes that are presumed to exist in the forest.
+     *
+     * @param parentKey The key of the parent node.
+     * @param childKey  The key of the child node.
+     */
+    default void linkNodes(final K parentKey, final K childKey) {
+        linkNodes(parentKey, childKey, null);
+    }
+
+    /**
+     * Establishes a parent-child relationship between two nodes and provides a consumer to perform actions on them.
+     *
+     * @param parentKey The key of the parent node.
+     * @param childKey  The key of the child node.
+     * @param consumer  An optional {@link BiConsumerX} to process the parent and child nodes after linking.
+     */
+    void linkNodes(K parentKey, K childKey, BiConsumerX<TreeEntry<K, V>, TreeEntry<K, V>> consumer);
+
+    /**
      * Adds or updates a node in the forest using the provided {@link TreeEntry}. If a node with the same key already
      * exists, its value is updated. This is a convenience method that delegates to {@link #putNode(Object, Object)}.
      *
@@ -113,16 +240,6 @@ public interface ForestMap<K, V> extends Map<K, TreeEntry<K, V>> {
     }
 
     /**
-     * Adds or updates a single node in the forest. If a node with the given key does not exist, a new one is created.
-     * If a node with the given key already exists, its value is updated.
-     *
-     * @param key   The key of the node.
-     * @param value The value of the node.
-     * @return The {@link TreeEntry} associated with the key (either existing or newly created).
-     */
-    TreeEntry<K, V> putNode(K key, V value);
-
-    /**
      * Adds or updates both a parent and a child node and establishes a parent-child link between them. This is a
      * convenience method equivalent to:
      *
@@ -154,23 +271,14 @@ public interface ForestMap<K, V> extends Map<K, TreeEntry<K, V>> {
     void putLinkedNodes(K parentKey, K childKey, V childValue);
 
     /**
-     * Establishes a parent-child relationship between two nodes that are presumed to exist in the forest.
+     * Adds or updates a single node in the forest. If a node with the given key does not exist, a new one is created.
+     * If a node with the given key already exists, its value is updated.
      *
-     * @param parentKey The key of the parent node.
-     * @param childKey  The key of the child node.
+     * @param key   The key of the node.
+     * @param value The value of the node.
+     * @return The {@link TreeEntry} associated with the key (either existing or newly created).
      */
-    default void linkNodes(final K parentKey, final K childKey) {
-        linkNodes(parentKey, childKey, null);
-    }
-
-    /**
-     * Establishes a parent-child relationship between two nodes and provides a consumer to perform actions on them.
-     *
-     * @param parentKey The key of the parent node.
-     * @param childKey  The key of the child node.
-     * @param consumer  An optional {@link BiConsumerX} to process the parent and child nodes after linking.
-     */
-    void linkNodes(K parentKey, K childKey, BiConsumerX<TreeEntry<K, V>, TreeEntry<K, V>> consumer);
+    TreeEntry<K, V> putNode(K key, V value);
 
     /**
      * Removes the direct link between a parent and its immediate child node.
@@ -179,113 +287,5 @@ public interface ForestMap<K, V> extends Map<K, TreeEntry<K, V>> {
      * @param childKey  The key of the child node to unlink.
      */
     void unlinkNode(K parentKey, K childKey);
-
-    /**
-     * Retrieves all nodes belonging to the same tree as the node with the specified key. For example, in a tree
-     * {@code a -> b -> c}, providing {@code a}, {@code b}, or {@code c} will return all three nodes.
-     *
-     * @param key The key of a node within the desired tree.
-     * @return A {@link Set} of all {@link TreeEntry} objects in the tree, or an empty set if the key is not found.
-     */
-    default Set<TreeEntry<K, V>> getTreeNodes(final K key) {
-        final TreeEntry<K, V> target = get(key);
-        if (ObjectKit.isNull(target)) {
-            return Collections.emptySet();
-        }
-        final Set<TreeEntry<K, V>> results = SetKit.ofLinked(target.getRoot());
-        CollKit.addAll(results, target.getRoot().getChildren().values());
-        return results;
-    }
-
-    /**
-     * Retrieves the root node of the tree to which the specified node belongs. For example, in a tree
-     * {@code a -> b -> c}, providing {@code b} or {@code c} will return node {@code a}.
-     *
-     * @param key The key of a node within the tree.
-     * @return The root {@link TreeEntry} of the tree, or {@code null} if the key is not found.
-     */
-    default TreeEntry<K, V> getRootNode(final K key) {
-        return Optional.ofNullable(get(key)).map(TreeEntry::getRoot).orElse(null);
-    }
-
-    /**
-     * Retrieves the direct parent of the specified node. For example, in a tree {@code a -> b -> c}, providing
-     * {@code c} will return node {@code b}.
-     *
-     * @param key The key of the node whose parent is to be retrieved.
-     * @return The direct parent {@link TreeEntry}, or {@code null} if the node has no parent or is not found.
-     */
-    default TreeEntry<K, V> getDeclaredParentNode(final K key) {
-        return Optional.ofNullable(get(key)).map(TreeEntry::getDeclaredParent).orElse(null);
-    }
-
-    /**
-     * Retrieves a specific ancestor node from the hierarchy above the specified node.
-     *
-     * @param key       The key of the starting node.
-     * @param parentKey The key of the ancestor node to find.
-     * @return The ancestor {@link TreeEntry}, or {@code null} if it is not an ancestor or is not found.
-     */
-    default TreeEntry<K, V> getParentNode(final K key, final K parentKey) {
-        return Optional.ofNullable(get(key)).map(t -> t.getParent(parentKey)).orElse(null);
-    }
-
-    /**
-     * Checks if a node is an ancestor of another node.
-     *
-     * @param key       The key of the potential descendant node.
-     * @param parentKey The key of the potential ancestor node.
-     * @return {@code true} if the node identified by {@code parentKey} is an ancestor of the node identified by
-     *         {@code key}.
-     */
-    default boolean containsParentNode(final K key, final K parentKey) {
-        return Optional.ofNullable(get(key)).map(m -> m.containsParent(parentKey)).orElse(false);
-    }
-
-    /**
-     * Retrieves the value of the specified node.
-     *
-     * @param key The key of the node.
-     * @return The value of the node, or {@code null} if the node does not exist or its value is {@code null}.
-     */
-    default V getNodeValue(final K key) {
-        return Optional.ofNullable(get(key)).map(TreeEntry::getValue).getOrNull();
-    }
-
-    /**
-     * Checks if a node is a descendant of another node.
-     *
-     * @param parentKey The key of the potential ancestor node.
-     * @param childKey  The key of the potential descendant node.
-     * @return {@code true} if the node identified by {@code childKey} is a descendant of the node identified by
-     *         {@code parentKey}.
-     */
-    default boolean containsChildNode(final K parentKey, final K childKey) {
-        return Optional.ofNullable(get(parentKey)).map(m -> m.containsChild(childKey)).orElse(false);
-    }
-
-    /**
-     * Retrieves all direct children of the specified node. For example, in a tree {@code a -> b -> c}, providing
-     * {@code a} will return a collection containing only node {@code b}.
-     *
-     * @param key The key of the parent node.
-     * @return A {@link Collection} of the direct child {@link TreeEntry} objects, or an empty collection if none exist.
-     */
-    default Collection<TreeEntry<K, V>> getDeclaredChildNodes(final K key) {
-        return Optional.ofNullable(get(key)).map(TreeEntry::getDeclaredChildren).map(Map::values)
-                .orElseGet(Collections::emptyList);
-    }
-
-    /**
-     * Retrieves all descendant nodes (children, grandchildren, etc.) of the specified node. For example, in a tree
-     * {@code a -> b -> c}, providing {@code a} will return a collection containing nodes {@code b} and {@code c}.
-     *
-     * @param key The key of the parent node.
-     * @return A {@link Collection} of all descendant {@link TreeEntry} objects, or an empty collection if none exist.
-     */
-    default Collection<TreeEntry<K, V>> getChildNodes(final K key) {
-        return Optional.ofNullable(get(key)).map(TreeEntry::getChildren).map(Map::values)
-                .orElseGet(Collections::emptyList);
-    }
 
 }

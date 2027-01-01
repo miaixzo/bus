@@ -24,7 +24,6 @@ import java.time.Clock;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.function.Supplier;
 
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.regex.Pattern;
@@ -57,30 +56,36 @@ public final class AliyunSecretProvider implements SecretProvider {
      * Validated fixed HTTPS root; never selected from an untrusted Secret reference.
      */
     private final URI endpoint;
+
     /**
      * Cloud region included in protocol routing or signature scope.
      */
     private final String region;
+
     /**
      * Connection configuration generation attached to every returned material.
      */
     private final long generation;
+
     /**
      * Fresh AK/SK source used separately for each actual HTTP attempt.
      */
     private final CloudCredentials.Source credentials;
+
     /**
      * Trusted factory of one native Fabric builder per attempt; does not own its runtime.
      */
     private final SupplierX<HttpX.Builder> http;
+
     /**
      * Clock used to produce deterministic UTC signing timestamps.
      */
     private final Clock clock;
+
     /**
      * Generator of a new Aliyun signature nonce on every actual attempt.
      */
-    private final Supplier<String> nonce;
+    private final SupplierX<String> nonce;
 
     /**
      * Creates a connection-bound AliyunSecretProvider. The provider borrows its Fabric runtime and obtains fresh
@@ -116,7 +121,7 @@ public final class AliyunSecretProvider implements SecretProvider {
      * @throws IllegalArgumentException if configuration values violate the documented constraints
      */
     public AliyunSecretProvider(String region, URI endpoint, long generation, CloudCredentials.Source credentials,
-            Context fabricContext, Clock clock, Supplier<String> nonce) {
+            Context fabricContext, Clock clock, SupplierX<String> nonce) {
         this(region, endpoint, generation, credentials, CloudProtocol.http(fabricContext), clock, nonce);
     }
 
@@ -152,7 +157,7 @@ public final class AliyunSecretProvider implements SecretProvider {
      * @throws IllegalArgumentException if configuration values violate the documented constraints
      */
     AliyunSecretProvider(String region, URI endpoint, long generation, CloudCredentials.Source credentials,
-            SupplierX<HttpX.Builder> http, Clock clock, Supplier<String> nonce) {
+            SupplierX<HttpX.Builder> http, Clock clock, SupplierX<String> nonce) {
         if (region == null || !PatternKit.isMatch(Pattern.get("[a-z0-9-]+", 0), region) || generation < 0) {
             throw new IllegalArgumentException("Invalid Alibaba connection");
         }
@@ -163,56 +168,6 @@ public final class AliyunSecretProvider implements SecretProvider {
         this.http = Objects.requireNonNull(http);
         this.clock = Objects.requireNonNull(clock);
         this.nonce = Objects.requireNonNull(nonce);
-    }
-
-    /**
-     * Computes the Aliyun RPC HMAC-SHA1 signature over sorted RFC 3986 form parameters. The protocol appends an
-     * ampersand to the secret key; derived key bytes are erased before return.
-     *
-     * @param parameters unsigned RPC form parameters sorted and encoded by the signing protocol
-     * @param identity   live caller-owned signing credentials; this operation does not close them
-     * @return Base64-encoded signature text
-     */
-    static String signature(Map<String, String> parameters, CloudCredentials identity) {
-        byte[] key = identity.signingKey(Normal.EMPTY, Symbol.AND);
-        try {
-            return Base64.encode(
-                    CloudProtocol.hmac(
-                            Algorithm.HMACSHA1,
-                            key,
-                            "POST&%2F&" + CloudProtocol.encode(CloudProtocol.query(parameters))));
-        } finally {
-            Arrays.fill(key, (byte) 0);
-        }
-    }
-
-    /**
-     * Selects response retries from native cloud error fields and transient HTTP status, never exception messages.
-     * Invalid references and missing resources are terminal even if a service returns an unusual server status.
-     *
-     * @param status native HTTP status
-     * @param body   native decoded error response
-     * @return true only for explicit throttling or temporary service failures
-     */
-    private static boolean retryable(int status, Map<?, ?> body) {
-        Object raw = body.containsKey("Code") ? body.get("Code") : body.get("__type");
-        String code = raw instanceof String text ? text : Normal.EMPTY;
-        if (code.contains("NotFound") || code.contains("InvalidParameter") || code.contains("InvalidArgument")
-                || code.contains("InvalidRequest")) {
-            return false;
-        }
-        return CloudProtocol.retryableStatus(status) || code.contains("Throttl") || code.contains("LimitExceeded")
-                || code.contains("InternalError") || code.contains("InternalServiceError")
-                || code.contains("ServiceUnavailable") || code.contains("SystemBusy");
-    }
-
-    /**
-     * Returns the stable provider identifier used to validate connection bindings.
-     *
-     * @return provider type identifier
-     */
-    public String type() {
-        return "ALIYUN";
     }
 
     /**
@@ -252,6 +207,36 @@ public final class AliyunSecretProvider implements SecretProvider {
             throw new CryptoException("Requested secret version was not returned");
         }
         return CloudProtocol.material(CloudProtocol.required(body, "SecretData"), version, generation);
+    }
+
+    /**
+     * Returns the stable provider identifier used to validate connection bindings.
+     *
+     * @return provider type identifier
+     */
+    public String type() {
+        return "ALIYUN";
+    }
+
+    /**
+     * Computes the Aliyun RPC HMAC-SHA1 signature over sorted RFC 3986 form parameters. The protocol appends an
+     * ampersand to the secret key; derived key bytes are erased before return.
+     *
+     * @param parameters unsigned RPC form parameters sorted and encoded by the signing protocol
+     * @param identity   live caller-owned signing credentials; this operation does not close them
+     * @return Base64-encoded signature text
+     */
+    static String signature(Map<String, String> parameters, CloudCredentials identity) {
+        byte[] key = identity.signingKey(Normal.EMPTY, Symbol.AND);
+        try {
+            return Base64.encode(
+                    CloudProtocol.hmac(
+                            Algorithm.HMACSHA1,
+                            key,
+                            "POST&%2F&" + CloudProtocol.encode(CloudProtocol.query(parameters))));
+        } finally {
+            Arrays.fill(key, (byte) 0);
+        }
     }
 
     /**
@@ -297,6 +282,26 @@ public final class AliyunSecretProvider implements SecretProvider {
                     .header(Http.Header.CONTENT_TYPE, MediaType.APPLICATION_FORM_URLENCODED).post()
                     .body(CloudProtocol.query(parameters));
         }
+    }
+
+    /**
+     * Selects response retries from native cloud error fields and transient HTTP status, never exception messages.
+     * Invalid references and missing resources are terminal even if a service returns an unusual server status.
+     *
+     * @param status native HTTP status
+     * @param body   native decoded error response
+     * @return true only for explicit throttling or temporary service failures
+     */
+    private static boolean retryable(int status, Map<?, ?> body) {
+        Object raw = body.containsKey("Code") ? body.get("Code") : body.get("__type");
+        String code = raw instanceof String text ? text : Normal.EMPTY;
+        if (code.contains("NotFound") || code.contains("InvalidParameter") || code.contains("InvalidArgument")
+                || code.contains("InvalidRequest")) {
+            return false;
+        }
+        return CloudProtocol.retryableStatus(status) || code.contains("Throttl") || code.contains("LimitExceeded")
+                || code.contains("InternalError") || code.contains("InternalServiceError")
+                || code.contains("ServiceUnavailable") || code.contains("SystemBusy");
     }
 
 }

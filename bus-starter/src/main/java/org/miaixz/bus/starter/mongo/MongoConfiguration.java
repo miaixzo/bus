@@ -66,51 +66,6 @@ public class MongoConfiguration {
     }
 
     /**
-     * Customizer for general socket settings.
-     *
-     * @return A {@link MongoClientSettingsBuilderCustomizer} for socket settings.
-     */
-    @Bean(name = "busMongoSocketSettings")
-    @Order(100)
-    @ConditionalOnMissingBean(name = "busMongoSocketSettings")
-    public MongoClientSettingsBuilderCustomizer socketSettings() {
-        return builder -> Optional.ofNullable(properties.getSocket()).ifPresent(
-                socketSettings -> builder.applyToSocketSettings(
-                        socket -> socket
-                                .readTimeout((int) socketSettings.getReadTimeoutMilliSeconds(), TimeUnit.MILLISECONDS)
-                                .connectTimeout(
-                                        (int) socketSettings.getConnectTimeoutMilliSeconds(),
-                                        TimeUnit.MILLISECONDS)
-                                .receiveBufferSize(socketSettings.getReceiveBufferSize())
-                                .sendBufferSize(socketSettings.getSendBufferSize())));
-    }
-
-    /**
-     * Customizer for heartbeat socket settings.
-     *
-     * @return A {@link MongoClientSettingsBuilderCustomizer} for heartbeat socket settings.
-     */
-    @Bean(name = "busMongoHeartbeatSocketSettings")
-    @Order(200)
-    @ConditionalOnMissingBean(name = "busMongoHeartbeatSocketSettings")
-    public MongoClientSettingsBuilderCustomizer heartbeatSocketSettings() {
-        return builder -> Optional
-                .ofNullable(
-                        properties.getHeartbeatSocket())
-                .ifPresent(
-                        heartbeatSocketSettings -> builder.applyToSocketSettings(
-                                heartBeatSocket -> heartBeatSocket
-                                        .readTimeout(
-                                                (int) heartbeatSocketSettings.getReadTimeoutMilliSeconds(),
-                                                TimeUnit.MILLISECONDS)
-                                        .connectTimeout(
-                                                (int) heartbeatSocketSettings.getConnectTimeoutMilliSeconds(),
-                                                TimeUnit.MILLISECONDS)
-                                        .receiveBufferSize(heartbeatSocketSettings.getReceiveBufferSize())
-                                        .sendBufferSize(heartbeatSocketSettings.getSendBufferSize())));
-    }
-
-    /**
      * Customizer for cluster settings.
      *
      * @return A {@link MongoClientSettingsBuilderCustomizer} for cluster settings.
@@ -132,27 +87,6 @@ public class MongoConfiguration {
                                     clusterSettings.getServerSelectionTimeoutMilliSeconds(),
                                     TimeUnit.MILLISECONDS);
                 }));
-    }
-
-    /**
-     * Customizer for server settings.
-     *
-     * @return A {@link MongoClientSettingsBuilderCustomizer} for server settings.
-     */
-    @Bean(name = "busMongoServerSettings")
-    @Order(400)
-    @ConditionalOnMissingBean(name = "busMongoServerSettings")
-    public MongoClientSettingsBuilderCustomizer serverSettings() {
-        return builder -> Optional
-                .ofNullable(
-                        properties.getServer())
-                .ifPresent(
-                        serverSettings -> builder.applyToServerSettings(
-                                server -> server.heartbeatFrequency(
-                                        serverSettings.getHeartbeatFrequencyMilliSeconds(),
-                                        TimeUnit.MILLISECONDS).minHeartbeatFrequency(
-                                                serverSettings.getMinHeartbeatFrequencyMilliSeconds(),
-                                                TimeUnit.MILLISECONDS)));
     }
 
     /**
@@ -181,6 +115,72 @@ public class MongoConfiguration {
                                 .maintenanceInitialDelay(
                                         connectionSettings.getMaintenanceInitialDelayMilliSeconds(),
                                         TimeUnit.MILLISECONDS)));
+    }
+
+    /**
+     * Customizer for heartbeat socket settings.
+     *
+     * @return A {@link MongoClientSettingsBuilderCustomizer} for heartbeat socket settings.
+     */
+    @Bean(name = "busMongoHeartbeatSocketSettings")
+    @Order(200)
+    @ConditionalOnMissingBean(name = "busMongoHeartbeatSocketSettings")
+    public MongoClientSettingsBuilderCustomizer heartbeatSocketSettings() {
+        return builder -> Optional
+                .ofNullable(
+                        properties.getHeartbeatSocket())
+                .ifPresent(
+                        heartbeatSocketSettings -> builder.applyToSocketSettings(
+                                heartBeatSocket -> heartBeatSocket
+                                        .readTimeout(
+                                                (int) heartbeatSocketSettings.getReadTimeoutMilliSeconds(),
+                                                TimeUnit.MILLISECONDS)
+                                        .connectTimeout(
+                                                (int) heartbeatSocketSettings.getConnectTimeoutMilliSeconds(),
+                                                TimeUnit.MILLISECONDS)
+                                        .receiveBufferSize(heartbeatSocketSettings.getReceiveBufferSize())
+                                        .sendBufferSize(heartbeatSocketSettings.getSendBufferSize())));
+    }
+
+    /**
+     * Customizer for server settings.
+     *
+     * @return A {@link MongoClientSettingsBuilderCustomizer} for server settings.
+     */
+    @Bean(name = "busMongoServerSettings")
+    @Order(400)
+    @ConditionalOnMissingBean(name = "busMongoServerSettings")
+    public MongoClientSettingsBuilderCustomizer serverSettings() {
+        return builder -> Optional
+                .ofNullable(
+                        properties.getServer())
+                .ifPresent(
+                        serverSettings -> builder.applyToServerSettings(
+                                server -> server.heartbeatFrequency(
+                                        serverSettings.getHeartbeatFrequencyMilliSeconds(),
+                                        TimeUnit.MILLISECONDS).minHeartbeatFrequency(
+                                                serverSettings.getMinHeartbeatFrequencyMilliSeconds(),
+                                                TimeUnit.MILLISECONDS)));
+    }
+
+    /**
+     * Customizer for general socket settings.
+     *
+     * @return A {@link MongoClientSettingsBuilderCustomizer} for socket settings.
+     */
+    @Bean(name = "busMongoSocketSettings")
+    @Order(100)
+    @ConditionalOnMissingBean(name = "busMongoSocketSettings")
+    public MongoClientSettingsBuilderCustomizer socketSettings() {
+        return builder -> Optional.ofNullable(properties.getSocket()).ifPresent(
+                socketSettings -> builder.applyToSocketSettings(
+                        socket -> socket
+                                .readTimeout((int) socketSettings.getReadTimeoutMilliSeconds(), TimeUnit.MILLISECONDS)
+                                .connectTimeout(
+                                        (int) socketSettings.getConnectTimeoutMilliSeconds(),
+                                        TimeUnit.MILLISECONDS)
+                                .receiveBufferSize(socketSettings.getReceiveBufferSize())
+                                .sendBufferSize(socketSettings.getSendBufferSize())));
     }
 
     /**

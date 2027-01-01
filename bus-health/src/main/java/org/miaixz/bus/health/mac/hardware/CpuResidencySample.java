@@ -57,17 +57,13 @@ public class CpuResidencySample {
     }
 
     /**
-     * Copies a nested map into insertion-ordered, unmodifiable maps.
+     * Gets the residency of CPU complexes.
      *
-     * @param states the source states
-     * @return the copied states
+     * @return the residency keyed by complex channel name
+     * @see CpuFrequencyResidency#realizedComplexStates(Map)
      */
-    private static Map<String, Map<String, Long>> copy(Map<String, Map<String, Long>> states) {
-        Map<String, Map<String, Long>> copy = new LinkedHashMap<>();
-        for (Map.Entry<String, Map<String, Long>> channel : states.entrySet()) {
-            copy.put(channel.getKey(), Collections.unmodifiableMap(new LinkedHashMap<>(channel.getValue())));
-        }
-        return Collections.unmodifiableMap(copy);
+    public Map<String, Map<String, Long>> getComplexStates() {
+        return complexStates;
     }
 
     /**
@@ -80,16 +76,6 @@ public class CpuResidencySample {
     }
 
     /**
-     * Gets the residency of CPU complexes.
-     *
-     * @return the residency keyed by complex channel name
-     * @see CpuFrequencyResidency#realizedComplexStates(Map)
-     */
-    public Map<String, Map<String, Long>> getComplexStates() {
-        return complexStates;
-    }
-
-    /**
      * Returns a string representation of this sample.
      *
      * @return a string representation of this sample
@@ -98,6 +84,20 @@ public class CpuResidencySample {
     public String toString() {
         return "CpuResidencySample{cores=" + coreStates.keySet() + ", complexes=" + complexStates.keySet()
                 + Symbol.C_BRACE_RIGHT;
+    }
+
+    /**
+     * Copies a nested map into insertion-ordered, unmodifiable maps.
+     *
+     * @param states the source states
+     * @return the copied states
+     */
+    private static Map<String, Map<String, Long>> copy(Map<String, Map<String, Long>> states) {
+        Map<String, Map<String, Long>> copy = new LinkedHashMap<>();
+        for (Map.Entry<String, Map<String, Long>> channel : states.entrySet()) {
+            copy.put(channel.getKey(), Collections.unmodifiableMap(new LinkedHashMap<>(channel.getValue())));
+        }
+        return Collections.unmodifiableMap(copy);
     }
 
 }

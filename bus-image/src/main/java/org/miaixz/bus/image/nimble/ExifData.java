@@ -57,6 +57,7 @@ public final class ExifData {
      * TIFF tag pointing to the EXIF subdirectory.
      */
     static final int EXIF_IFD_POINTER = 0x8769;
+
     /**
      * TIFF tag pointing to the GPS subdirectory.
      */
@@ -66,30 +67,37 @@ public final class ExifData {
      * Required TIFF header identifier.
      */
     private static final int TIFF_MAGIC = 42;
+
     /**
      * Size in bytes of one TIFF image file directory entry.
      */
     private static final int ENTRY_SIZE = 12;
+
     /**
      * Upper bound on entries read from an untrusted TIFF directory.
      */
     private static final int MAX_ENTRIES = 1000;
+
     /**
      * JPEG marker opening an image stream.
      */
     private static final int JPEG_SOI = 0xFFD8;
+
     /**
      * JPEG application marker carrying EXIF metadata.
      */
     private static final int JPEG_APP1 = 0xE1;
+
     /**
      * JPEG marker starting the compressed scan.
      */
     private static final int JPEG_SOS = 0xDA;
+
     /**
      * JPEG marker terminating an image stream.
      */
     private static final int JPEG_EOI = 0xD9;
+
     /**
      * EXIF signature preceding the TIFF payload in a JPEG APP1 segment.
      */
@@ -99,6 +107,7 @@ public final class ExifData {
      * Decoded TIFF and EXIF tags keyed by tag identifier.
      */
     private final Map<Integer, ExifValue> tags;
+
     /**
      * Decoded GPS subdirectory tags keyed by tag identifier.
      */
@@ -113,6 +122,35 @@ public final class ExifData {
     private ExifData(Map<Integer, ExifValue> tags, Map<Integer, ExifValue> gpsTags) {
         this.tags = tags;
         this.gpsTags = gpsTags;
+    }
+
+    /**
+     * Returns a standard TIFF or EXIF subdirectory tag.
+     *
+     * @param tag the tag number, from IFD0 or the Exif sub-IFD
+     * @return the value of the tag
+     */
+    public Optional<ExifValue> get(int tag) {
+        return Optional.ofNullable(tags.get(tag));
+    }
+
+    /**
+     * Returns a GPS subdirectory tag.
+     *
+     * @param tag the tag number in the GPS sub-IFD
+     * @return the value of the tag
+     */
+    public Optional<ExifValue> getGps(int tag) {
+        return Optional.ofNullable(gpsTags.get(tag));
+    }
+
+    /**
+     * Tests whether neither standard nor GPS EXIF tags were decoded.
+     *
+     * @return whether both tag maps are empty
+     */
+    public boolean isEmpty() {
+        return tags.isEmpty() && gpsTags.isEmpty();
     }
 
     /**
@@ -197,27 +235,6 @@ public final class ExifData {
     }
 
     /**
-     * Follows a validated EXIF or GPS subdirectory pointer without revisiting directories.
-     *
-     * @param buf     the TIFF buffer with the source byte order
-     * @param pointer the TIFF value pointing to a subdirectory
-     * @param target  the map receiving valid EXIF tags
-     * @param visited the directory offsets already traversed to prevent cycles
-     */
-    private static void readSubIfd(
-            ByteBuffer buf,
-            ExifValue pointer,
-            Map<Integer, ExifValue> target,
-            Set<Long> visited) {
-        if (pointer != null) {
-            long[] offset = pointer.asLongs();
-            if (offset.length > 0) {
-                readIfd(buf, offset[0], target, visited);
-            }
-        }
-    }
-
-    /**
      * Parses bounded TIFF directory entries and preserves valid raw tag values.
      *
      * @param buf     the TIFF buffer with the source byte order
@@ -256,32 +273,24 @@ public final class ExifData {
     }
 
     /**
-     * Returns a standard TIFF or EXIF subdirectory tag.
+     * Follows a validated EXIF or GPS subdirectory pointer without revisiting directories.
      *
-     * @param tag the tag number, from IFD0 or the Exif sub-IFD
-     * @return the value of the tag
+     * @param buf     the TIFF buffer with the source byte order
+     * @param pointer the TIFF value pointing to a subdirectory
+     * @param target  the map receiving valid EXIF tags
+     * @param visited the directory offsets already traversed to prevent cycles
      */
-    public Optional<ExifValue> get(int tag) {
-        return Optional.ofNullable(tags.get(tag));
-    }
-
-    /**
-     * Returns a GPS subdirectory tag.
-     *
-     * @param tag the tag number in the GPS sub-IFD
-     * @return the value of the tag
-     */
-    public Optional<ExifValue> getGps(int tag) {
-        return Optional.ofNullable(gpsTags.get(tag));
-    }
-
-    /**
-     * Tests whether neither standard nor GPS EXIF tags were decoded.
-     *
-     * @return whether both tag maps are empty
-     */
-    public boolean isEmpty() {
-        return tags.isEmpty() && gpsTags.isEmpty();
+    private static void readSubIfd(
+            ByteBuffer buf,
+            ExifValue pointer,
+            Map<Integer, ExifValue> target,
+            Set<Long> visited) {
+        if (pointer != null) {
+            long[] offset = pointer.asLongs();
+            if (offset.length > 0) {
+                readIfd(buf, offset[0], target, visited);
+            }
+        }
     }
 
 }

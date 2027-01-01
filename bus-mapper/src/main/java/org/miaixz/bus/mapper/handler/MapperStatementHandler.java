@@ -49,42 +49,6 @@ public class MapperStatementHandler {
     }
 
     /**
-     * Gets the parameter handler.
-     *
-     * @return The {@link ParameterHandler} object.
-     */
-    public ParameterHandler parameterHandler() {
-        return get("parameterHandler");
-    }
-
-    /**
-     * Gets the mapped statement.
-     *
-     * @return The {@link MappedStatement} object.
-     */
-    public MappedStatement mappedStatement() {
-        return get("mappedStatement");
-    }
-
-    /**
-     * Gets the executor.
-     *
-     * @return The {@link Executor} object.
-     */
-    public Executor executor() {
-        return get("executor");
-    }
-
-    /**
-     * Gets the {@link MapperBoundSql} object.
-     *
-     * @return The {@link MapperBoundSql} object.
-     */
-    public MapperBoundSql mapperBoundSql() {
-        return new MapperBoundSql(boundSql());
-    }
-
-    /**
      * Gets the {@link BoundSql} object.
      *
      * @return The {@link BoundSql} object.
@@ -100,6 +64,42 @@ public class MapperStatementHandler {
      */
     public Configuration configuration() {
         return get("configuration");
+    }
+
+    /**
+     * Gets the executor.
+     *
+     * @return The {@link Executor} object.
+     */
+    public Executor executor() {
+        return get("executor");
+    }
+
+    /**
+     * Gets the mapped statement.
+     *
+     * @return The {@link MappedStatement} object.
+     */
+    public MappedStatement mappedStatement() {
+        return get("mappedStatement");
+    }
+
+    /**
+     * Gets the {@link MapperBoundSql} object.
+     *
+     * @return The {@link MapperBoundSql} object.
+     */
+    public MapperBoundSql mapperBoundSql() {
+        return new MapperBoundSql(boundSql());
+    }
+
+    /**
+     * Gets the parameter handler.
+     *
+     * @return The {@link ParameterHandler} object.
+     */
+    public ParameterHandler parameterHandler() {
+        return get("parameterHandler");
     }
 
     /**

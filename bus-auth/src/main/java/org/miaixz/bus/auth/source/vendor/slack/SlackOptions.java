@@ -117,6 +117,27 @@ public record SlackOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
     }
 
     /**
+     * Returns a diagnostic representation without client, credential-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "SlackOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<SlackOptions> type() {
+        return SlackOptions.class;
+    }
+
+    /**
      * Validates one absolute credential-free fragmentless Slack callback.
      *
      * @param value callback URI registered with Slack
@@ -137,27 +158,6 @@ public record SlackOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
         } catch (URISyntaxException cause) {
             throw new ValidateException("Slack redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<SlackOptions> type() {
-        return SlackOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "SlackOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

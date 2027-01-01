@@ -32,14 +32,6 @@ import org.miaixz.bus.core.net.Protocol;
 public interface ProtocolDriver<O extends Options<?>> extends SourceDriver<O> {
 
     /**
-     * Returns the exact single-protocol scheme owned by this driver.
-     *
-     * @return protocol scheme
-     */
-    @Override
-    ProtocolScheme<O> scheme();
-
-    /**
      * Returns the protocol used as the connector registration key.
      *
      * @return exact protocol
@@ -47,5 +39,13 @@ public interface ProtocolDriver<O extends Options<?>> extends SourceDriver<O> {
     default Protocol protocol() {
         return scheme().protocol();
     }
+
+    /**
+     * Returns the exact single-protocol scheme owned by this driver.
+     *
+     * @return protocol scheme
+     */
+    @Override
+    ProtocolScheme<O> scheme();
 
 }

@@ -32,11 +32,29 @@ import org.miaixz.bus.core.io.sink.Sink;
 public interface CacheWriter extends AutoCloseable {
 
     /**
+     * Aborts the written body.
+     */
+    void abort();
+
+    /**
      * Returns the writable sink.
      *
      * @return sink
      */
     Sink body();
+
+    /**
+     * Aborts unfinished writes by default.
+     */
+    @Override
+    default void close() {
+        abort();
+    }
+
+    /**
+     * Commits the written body.
+     */
+    void commit();
 
     /**
      * Writes a bus-core buffer to the cache body.
@@ -46,23 +64,5 @@ public interface CacheWriter extends AutoCloseable {
      * @throws IOException when writing fails
      */
     void write(Buffer source, long byteCount) throws IOException;
-
-    /**
-     * Commits the written body.
-     */
-    void commit();
-
-    /**
-     * Aborts the written body.
-     */
-    void abort();
-
-    /**
-     * Aborts unfinished writes by default.
-     */
-    @Override
-    default void close() {
-        abort();
-    }
 
 }

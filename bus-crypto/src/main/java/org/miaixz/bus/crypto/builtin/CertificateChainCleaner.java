@@ -59,50 +59,6 @@ public class CertificateChainCleaner {
     }
 
     /**
-     * Creates a chain cleaner.
-     *
-     * @param trustRootIndex trust root index
-     * @return cleaner
-     */
-    public static CertificateChainCleaner of(final TrustRootIndex trustRootIndex) {
-        return new CertificateChainCleaner(trustRootIndex);
-    }
-
-    /**
-     * Creates a chain cleaner from CA certificates.
-     *
-     * @param caCerts CA certificates
-     * @return cleaner
-     */
-    public static CertificateChainCleaner of(final X509Certificate... caCerts) {
-        return new CertificateChainCleaner(TrustRootIndex.of(caCerts));
-    }
-
-    /**
-     * Casts to X509 certificate.
-     *
-     * @param certificate certificate
-     * @return X509 certificate
-     */
-    private static X509Certificate x509(final Certificate certificate) {
-        if (certificate instanceof X509Certificate x509) {
-            return x509;
-        }
-        throw new ProtocolException("Certificate chain must contain X509 certificates");
-    }
-
-    /**
-     * Validates host.
-     *
-     * @param host host
-     */
-    private static void validateHost(final String host) {
-        if (StringKit.isBlank(host) || StringKit.containsAny(host, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("Certificate host must be non-blank and single-line");
-        }
-    }
-
-    /**
      * Cleans a raw chain by following issuer signatures up to a trusted root.
      *
      * @param chain raw peer chain
@@ -145,6 +101,50 @@ public class CertificateChainCleaner {
             throw new ProtocolException("Failed to find a trusted cert that signed " + toVerify);
         }
         throw new ProtocolException("Certificate chain too long: " + result);
+    }
+
+    /**
+     * Creates a chain cleaner.
+     *
+     * @param trustRootIndex trust root index
+     * @return cleaner
+     */
+    public static CertificateChainCleaner of(final TrustRootIndex trustRootIndex) {
+        return new CertificateChainCleaner(trustRootIndex);
+    }
+
+    /**
+     * Creates a chain cleaner from CA certificates.
+     *
+     * @param caCerts CA certificates
+     * @return cleaner
+     */
+    public static CertificateChainCleaner of(final X509Certificate... caCerts) {
+        return new CertificateChainCleaner(TrustRootIndex.of(caCerts));
+    }
+
+    /**
+     * Validates host.
+     *
+     * @param host host
+     */
+    private static void validateHost(final String host) {
+        if (StringKit.isBlank(host) || StringKit.containsAny(host, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException("Certificate host must be non-blank and single-line");
+        }
+    }
+
+    /**
+     * Casts to X509 certificate.
+     *
+     * @param certificate certificate
+     * @return X509 certificate
+     */
+    private static X509Certificate x509(final Certificate certificate) {
+        if (certificate instanceof X509Certificate x509) {
+            return x509;
+        }
+        throw new ProtocolException("Certificate chain must contain X509 certificates");
     }
 
 }

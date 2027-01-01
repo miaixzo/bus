@@ -77,6 +77,17 @@ public class StringTrimer implements UnaryOperatorX<CharSequence>, Serializable 
     }
 
     /**
+     * Applies this trimmer while preserving the concrete {@link String} return type.
+     *
+     * @param text The text to trim.
+     * @return The trimmed string.
+     */
+    @Override
+    public String apply(final CharSequence text) {
+        return applying(text);
+    }
+
+    /**
      * Apply method.
      *
      * @param text The character sequence to be processed.
@@ -116,20 +127,7 @@ public class StringTrimer implements UnaryOperatorX<CharSequence>, Serializable 
     }
 
     /**
-     * Applies this trimmer while preserving the concrete {@link String} return type.
-     *
-     * @param text The text to trim.
-     * @return The trimmed string.
-     */
-    @Override
-    public String apply(final CharSequence text) {
-        return applying(text);
-    }
-
-    /**
      * Trimming mode enumeration.
-     *
-     * @author Kimi Liu
      */
     public enum TrimMode {
         /**

@@ -48,26 +48,32 @@ public final class RolloutService {
      * Workflow transaction boundary.
      */
     private final RolloutStore store;
+
     /**
      * Consistent current-state graph.
      */
     private final SettingStore settings;
+
     /**
      * Formal baseline authority.
      */
     private final ReleaseStore releases;
+
     /**
      * Exact published fixed-content reads.
      */
     private final RevisionStore revisions;
+
     /**
      * Source integrity and protected content decoding.
      */
     private final ItemEditor editor;
+
     /**
      * Unique relation parser.
      */
     private final ReferenceCodec references;
+
     /**
      * Host flow store used to validate rollout policies.
      */
@@ -111,34 +117,6 @@ public final class RolloutService {
                 Rollout.builder().tenant_id(context.tenant()).id(ID.objectId()).title(title).description(description)
                         .status(Rollout.State.DRAFT.key()).manifest(Plan.selection(selection)).build(),
                 null);
-    }
-
-    /**
-     * Updates only an editable draft.
-     *
-     * @param context     operation coordinates
-     * @param rollout     workflow
-     * @param edition     expected CAS
-     * @param title       name
-     * @param description purpose
-     * @param selection   apps
-     * @return draft
-     */
-    public Rollout update(
-            SettingProvider.Context context,
-            String rollout,
-            long edition,
-            String title,
-            String description,
-            Plan.Selection selection) {
-        context.requireRequest();
-        Rollout next = draft(context, rollout, edition);
-        flowStore.validatePolicy(context, selection.policy());
-        next.setTitle(title);
-        next.setDescription(description);
-        next.setManifest(Plan.selection(selection));
-        next.setChecksum(null);
-        return store.saveDraft(next, edition);
     }
 
     /**
@@ -302,6 +280,34 @@ public final class RolloutService {
                         100000);
             }
         return store.submit(context, rollout, edition, frozen, view.readSet());
+    }
+
+    /**
+     * Updates only an editable draft.
+     *
+     * @param context     operation coordinates
+     * @param rollout     workflow
+     * @param edition     expected CAS
+     * @param title       name
+     * @param description purpose
+     * @param selection   apps
+     * @return draft
+     */
+    public Rollout update(
+            SettingProvider.Context context,
+            String rollout,
+            long edition,
+            String title,
+            String description,
+            Plan.Selection selection) {
+        context.requireRequest();
+        Rollout next = draft(context, rollout, edition);
+        flowStore.validatePolicy(context, selection.policy());
+        next.setTitle(title);
+        next.setDescription(description);
+        next.setManifest(Plan.selection(selection));
+        next.setChecksum(null);
+        return store.saveDraft(next, edition);
     }
 
     /**

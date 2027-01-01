@@ -41,16 +41,6 @@ public class RedNoteConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable RedNote platform key.
-     *
-     * @return stable RedNote platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return RedNoteManifest.ID;
-    }
-
-    /**
      * Binds the RedNote manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class RedNoteConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(RedNoteManifest.class, RedNoteSourceAdapter::new, RedNoteManifest.MARKETING)));
+    }
+
+    /**
+     * Returns the stable RedNote platform key.
+     *
+     * @return stable RedNote platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return RedNoteManifest.ID;
     }
 
 }

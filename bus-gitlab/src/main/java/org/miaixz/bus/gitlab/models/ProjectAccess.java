@@ -52,6 +52,17 @@ public class ProjectAccess implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the access level.
      *
      * @return the result
@@ -59,16 +70,6 @@ public class ProjectAccess implements Serializable {
 
     public AccessLevel getAccessLevel() {
         return (accessLevel);
-    }
-
-    /**
-     * Sets the access level.
-     *
-     * @param accessLevel the access level value
-     */
-
-    public void setAccessLevel(AccessLevel accessLevel) {
-        this.accessLevel = accessLevel;
     }
 
     /**
@@ -82,6 +83,16 @@ public class ProjectAccess implements Serializable {
     }
 
     /**
+     * Sets the access level.
+     *
+     * @param accessLevel the access level value
+     */
+
+    public void setAccessLevel(AccessLevel accessLevel) {
+        this.accessLevel = accessLevel;
+    }
+
+    /**
      * Sets the notification level.
      *
      * @param notificationLevel the notification level value
@@ -89,17 +100,6 @@ public class ProjectAccess implements Serializable {
 
     public void setNotificationLevel(int notificationLevel) {
         this.notificationLevel = notificationLevel;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

@@ -33,11 +33,15 @@ import org.miaixz.bus.auth.source.vendor.Vendor;
 import org.miaixz.bus.auth.source.vendor.VendorOptions;
 import org.miaixz.bus.core.data.id.UUID;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.net.ip.IPv4;
+import org.miaixz.bus.core.net.ip.IPv6;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.xyz.UrlKit;
 
 /**
  * Carries externally managed Microsoft OAuth login, directory or Entra OIDC registration values.
@@ -152,6 +156,37 @@ public record MicrosoftOptions(Vendor.Id vendor, Vendor.Variant variant, String 
     }
 
     /**
+     * Returns the tenant value consumed by manifest-owned endpoint templates.
+     *
+     * @return present validated tenant path segment
+     */
+    @Override
+    public Optional<String> templateTenant() {
+        return Optional.of(tenant);
+    }
+
+    /**
+     * Returns a diagnostic representation without application, credential, or callback values.
+     *
+     * @return redacted options description
+     */
+    @Override
+    public String toString() {
+        return "MicrosoftOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<MicrosoftOptions> type() {
+        return MicrosoftOptions.class;
+    }
+
+    /**
      * Validates and canonicalizes one Microsoft Application ID UUID.
      *
      * @param value externally loaded Application ID
@@ -170,6 +205,43 @@ public record MicrosoftOptions(Vendor.Id vendor, Vendor.Variant variant, String 
         } catch (IllegalArgumentException cause) {
             throw new ValidateException("Microsoft Application ID must be a UUID", cause);
         }
+    }
+
+    /**
+     * Validates one ASCII tenant domain without performing DNS resolution.
+     *
+     * @param value tenant domain text
+     * @return canonical lowercase ASCII domain
+     * @throws ValidateException if labels violate DNS host syntax or the input is not already ASCII
+     */
+    private static String domain(final String value) {
+        final String ascii;
+        try {
+            ascii = StringKit.toLowerCase(IDN.toASCII(value, IDN.USE_STD3_ASCII_RULES));
+        } catch (IllegalArgumentException cause) {
+            throw new ValidateException("Microsoft tenant must be an alias, UUID, or DNS domain", cause);
+        }
+        if (!value.equalsIgnoreCase(ascii) || ascii.length() > 253 || ascii.indexOf(Symbol.C_DOT) < 1) {
+            throw new ValidateException("Microsoft tenant domain must use canonical ASCII DNS syntax");
+        }
+        for (String label : ascii.split("\\.", -1)) {
+            if (label.isEmpty() || label.length() > 63 || label.charAt(0) == Symbol.C_MINUS
+                    || label.charAt(label.length() - 1) == Symbol.C_MINUS) {
+                throw new ValidateException("Microsoft tenant domain contains an invalid DNS label");
+            }
+        }
+        return ascii;
+    }
+
+    /**
+     * Reports whether a parsed callback host is a literal local-development loopback.
+     *
+     * @param host parsed URI host
+     * @return {@code true} for localhost, IPv4 loopback, or IPv6 loopback
+     */
+    private static boolean loopback(final String host) {
+        return host != null && (Normal.LOCALHOST.equalsIgnoreCase(host) || IPv4.LOOPBACK_ADDRESS.equals(host)
+                || IPv6.LOOPBACK_ADDRESS.equals(UrlKit.stripIpv6HostBrackets(host)));
     }
 
     /**
@@ -198,17 +270,6 @@ public record MicrosoftOptions(Vendor.Id vendor, Vendor.Variant variant, String 
         } catch (URISyntaxException cause) {
             throw new ValidateException("Microsoft redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Reports whether a parsed callback host is a literal local-development loopback.
-     *
-     * @param host parsed URI host
-     * @return {@code true} for localhost, IPv4 loopback, or IPv6 loopback
-     */
-    private static boolean loopback(final String host) {
-        return host != null && (Protocol.HOST_LOCAL.equalsIgnoreCase(host) || Protocol.HOST_IPV4.equals(host)
-                || Protocol.HOST_IPV6.equals(host) || Protocol.HOST_IPV6_BRACKETED.equals(host));
     }
 
     /**
@@ -247,63 +308,6 @@ public record MicrosoftOptions(Vendor.Id vendor, Vendor.Variant variant, String 
      */
     private static boolean tenantAlias(final String value) {
         return "common".equals(value) || "organizations".equals(value) || "consumers".equals(value);
-    }
-
-    /**
-     * Validates one ASCII tenant domain without performing DNS resolution.
-     *
-     * @param value tenant domain text
-     * @return canonical lowercase ASCII domain
-     * @throws ValidateException if labels violate DNS host syntax or the input is not already ASCII
-     */
-    private static String domain(final String value) {
-        final String ascii;
-        try {
-            ascii = StringKit.toLowerCase(IDN.toASCII(value, IDN.USE_STD3_ASCII_RULES));
-        } catch (IllegalArgumentException cause) {
-            throw new ValidateException("Microsoft tenant must be an alias, UUID, or DNS domain", cause);
-        }
-        if (!value.equalsIgnoreCase(ascii) || ascii.length() > 253 || ascii.indexOf(Symbol.C_DOT) < 1) {
-            throw new ValidateException("Microsoft tenant domain must use canonical ASCII DNS syntax");
-        }
-        for (String label : ascii.split("\\.", -1)) {
-            if (label.isEmpty() || label.length() > 63 || label.charAt(0) == Symbol.C_MINUS
-                    || label.charAt(label.length() - 1) == Symbol.C_MINUS) {
-                throw new ValidateException("Microsoft tenant domain contains an invalid DNS label");
-            }
-        }
-        return ascii;
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<MicrosoftOptions> type() {
-        return MicrosoftOptions.class;
-    }
-
-    /**
-     * Returns the tenant value consumed by manifest-owned endpoint templates.
-     *
-     * @return present validated tenant path segment
-     */
-    @Override
-    public Optional<String> templateTenant() {
-        return Optional.of(tenant);
-    }
-
-    /**
-     * Returns a diagnostic representation without application, credential, or callback values.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "MicrosoftOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

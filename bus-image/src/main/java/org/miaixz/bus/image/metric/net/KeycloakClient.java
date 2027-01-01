@@ -23,7 +23,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.Device;
 
 /**
- * Represents the KeycloakClient type.
+ * Device-associated Keycloak client settings, including endpoint, credentials, grant type and TLS options.
  *
  * @author Kimi Liu
  */
@@ -96,190 +96,6 @@ public class KeycloakClient {
     }
 
     /**
-     * Gets the device.
-     *
-     * @return the device.
-     */
-    public Device getDevice() {
-        return device;
-    }
-
-    /**
-     * Sets the device.
-     *
-     * @param device the device.
-     */
-    public void setDevice(Device device) {
-        if (device != null) {
-            if (this.device != null)
-                throw new IllegalStateException("already owned by " + this.device.getDeviceName());
-        }
-        this.device = device;
-    }
-
-    /**
-     * Gets the keycloak client id.
-     *
-     * @return the keycloak client id.
-     */
-    public String getKeycloakClientID() {
-        return keycloakClientID;
-    }
-
-    /**
-     * Sets the keycloak client id.
-     *
-     * @param keycloakClientID the keycloak client id.
-     */
-    public void setKeycloakClientID(String keycloakClientID) {
-        this.keycloakClientID = keycloakClientID;
-    }
-
-    /**
-     * Gets the keycloak server url.
-     *
-     * @return the keycloak server url.
-     */
-    public String getKeycloakServerURL() {
-        return keycloakServerURL;
-    }
-
-    /**
-     * Sets the keycloak server url.
-     *
-     * @param keycloakServerURL the keycloak server url.
-     */
-    public void setKeycloakServerURL(String keycloakServerURL) {
-        this.keycloakServerURL = keycloakServerURL;
-    }
-
-    /**
-     * Gets the keycloak realm.
-     *
-     * @return the keycloak realm.
-     */
-    public String getKeycloakRealm() {
-        return keycloakRealm;
-    }
-
-    /**
-     * Sets the keycloak realm.
-     *
-     * @param keycloakRealm the keycloak realm.
-     */
-    public void setKeycloakRealm(String keycloakRealm) {
-        this.keycloakRealm = keycloakRealm;
-    }
-
-    /**
-     * Gets the keycloak grant type.
-     *
-     * @return the keycloak grant type.
-     */
-    public GrantType getKeycloakGrantType() {
-        return keycloakGrantType;
-    }
-
-    /**
-     * Sets the keycloak grant type.
-     *
-     * @param keycloakGrantType the keycloak grant type.
-     */
-    public void setKeycloakGrantType(GrantType keycloakGrantType) {
-        this.keycloakGrantType = keycloakGrantType;
-    }
-
-    /**
-     * Gets the keycloak client secret.
-     *
-     * @return the keycloak client secret.
-     */
-    public String getKeycloakClientSecret() {
-        return keycloakClientSecret;
-    }
-
-    /**
-     * Sets the keycloak client secret.
-     *
-     * @param keycloakClientSecret the keycloak client secret.
-     */
-    public void setKeycloakClientSecret(String keycloakClientSecret) {
-        this.keycloakClientSecret = keycloakClientSecret;
-    }
-
-    /**
-     * Gets the user id.
-     *
-     * @return the user id.
-     */
-    public String getUserID() {
-        return userID;
-    }
-
-    /**
-     * Sets the user id.
-     *
-     * @param userID the user id.
-     */
-    public void setUserID(String userID) {
-        this.userID = userID;
-    }
-
-    /**
-     * Gets the password.
-     *
-     * @return the password.
-     */
-    public String getPassword() {
-        return password;
-    }
-
-    /**
-     * Sets the password.
-     *
-     * @param password the password.
-     */
-    public void setPassword(String password) {
-        this.password = password;
-    }
-
-    /**
-     * Determines whether tls allow any hostname.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isTLSAllowAnyHostname() {
-        return tlsAllowAnyHostname;
-    }
-
-    /**
-     * Sets the tls allow any hostname.
-     *
-     * @param tlsAllowAnyHostname the tls allow any hostname.
-     */
-    public void setTLSAllowAnyHostname(boolean tlsAllowAnyHostname) {
-        this.tlsAllowAnyHostname = tlsAllowAnyHostname;
-    }
-
-    /**
-     * Determines whether tls disable trust manager.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isTLSDisableTrustManager() {
-        return tlsDisableTrustManager;
-    }
-
-    /**
-     * Sets the tls disable trust manager.
-     *
-     * @param tlsDisableTrustManager the tls disable trust manager.
-     */
-    public void setTLSDisableTrustManager(boolean tlsDisableTrustManager) {
-        this.tlsDisableTrustManager = tlsDisableTrustManager;
-    }
-
-    /**
      * Executes the clone operation.
      *
      * @return the operation result.
@@ -300,6 +116,96 @@ public class KeycloakClient {
     }
 
     /**
+     * Gets the device.
+     *
+     * @return the device.
+     */
+    public Device getDevice() {
+        return device;
+    }
+
+    /**
+     * Gets the keycloak client id.
+     *
+     * @return the keycloak client id.
+     */
+    public String getKeycloakClientID() {
+        return keycloakClientID;
+    }
+
+    /**
+     * Gets the keycloak client secret.
+     *
+     * @return the keycloak client secret.
+     */
+    public String getKeycloakClientSecret() {
+        return keycloakClientSecret;
+    }
+
+    /**
+     * Gets the keycloak grant type.
+     *
+     * @return the keycloak grant type.
+     */
+    public GrantType getKeycloakGrantType() {
+        return keycloakGrantType;
+    }
+
+    /**
+     * Gets the keycloak realm.
+     *
+     * @return the keycloak realm.
+     */
+    public String getKeycloakRealm() {
+        return keycloakRealm;
+    }
+
+    /**
+     * Gets the keycloak server url.
+     *
+     * @return the keycloak server url.
+     */
+    public String getKeycloakServerURL() {
+        return keycloakServerURL;
+    }
+
+    /**
+     * Gets the password.
+     *
+     * @return the password.
+     */
+    public String getPassword() {
+        return password;
+    }
+
+    /**
+     * Gets the user id.
+     *
+     * @return the user id.
+     */
+    public String getUserID() {
+        return userID;
+    }
+
+    /**
+     * Determines whether tls allow any hostname.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isTLSAllowAnyHostname() {
+        return tlsAllowAnyHostname;
+    }
+
+    /**
+     * Determines whether tls disable trust manager.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isTLSDisableTrustManager() {
+        return tlsDisableTrustManager;
+    }
+
+    /**
      * Executes the reconfigure operation.
      *
      * @param src the src.
@@ -313,6 +219,100 @@ public class KeycloakClient {
         password = src.password;
         tlsAllowAnyHostname = src.tlsAllowAnyHostname;
         tlsDisableTrustManager = src.tlsDisableTrustManager;
+    }
+
+    /**
+     * Sets the device.
+     *
+     * @param device the device.
+     */
+    public void setDevice(Device device) {
+        if (device != null) {
+            if (this.device != null)
+                throw new IllegalStateException("already owned by " + this.device.getDeviceName());
+        }
+        this.device = device;
+    }
+
+    /**
+     * Sets the keycloak client id.
+     *
+     * @param keycloakClientID the keycloak client id.
+     */
+    public void setKeycloakClientID(String keycloakClientID) {
+        this.keycloakClientID = keycloakClientID;
+    }
+
+    /**
+     * Sets the keycloak client secret.
+     *
+     * @param keycloakClientSecret the keycloak client secret.
+     */
+    public void setKeycloakClientSecret(String keycloakClientSecret) {
+        this.keycloakClientSecret = keycloakClientSecret;
+    }
+
+    /**
+     * Sets the keycloak grant type.
+     *
+     * @param keycloakGrantType the keycloak grant type.
+     */
+    public void setKeycloakGrantType(GrantType keycloakGrantType) {
+        this.keycloakGrantType = keycloakGrantType;
+    }
+
+    /**
+     * Sets the keycloak realm.
+     *
+     * @param keycloakRealm the keycloak realm.
+     */
+    public void setKeycloakRealm(String keycloakRealm) {
+        this.keycloakRealm = keycloakRealm;
+    }
+
+    /**
+     * Sets the keycloak server url.
+     *
+     * @param keycloakServerURL the keycloak server url.
+     */
+    public void setKeycloakServerURL(String keycloakServerURL) {
+        this.keycloakServerURL = keycloakServerURL;
+    }
+
+    /**
+     * Sets the password.
+     *
+     * @param password the password.
+     */
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    /**
+     * Sets the tls allow any hostname.
+     *
+     * @param tlsAllowAnyHostname the tls allow any hostname.
+     */
+    public void setTLSAllowAnyHostname(boolean tlsAllowAnyHostname) {
+        this.tlsAllowAnyHostname = tlsAllowAnyHostname;
+    }
+
+    /**
+     * Sets the tls disable trust manager.
+     *
+     * @param tlsDisableTrustManager the tls disable trust manager.
+     */
+    public void setTLSDisableTrustManager(boolean tlsDisableTrustManager) {
+        this.tlsDisableTrustManager = tlsDisableTrustManager;
+    }
+
+    /**
+     * Sets the user id.
+     *
+     * @param userID the user id.
+     */
+    public void setUserID(String userID) {
+        this.userID = userID;
     }
 
     /**
@@ -330,9 +330,7 @@ public class KeycloakClient {
     }
 
     /**
-     * Defines the GrantType values.
-     *
-     * @author Kimi Liu
+     * OAuth grant types supported by the configured Keycloak client credentials.
      */
     public enum GrantType {
         /**

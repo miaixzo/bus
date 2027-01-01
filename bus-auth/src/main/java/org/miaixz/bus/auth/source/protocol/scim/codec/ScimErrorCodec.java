@@ -77,19 +77,6 @@ public class ScimErrorCodec {
     }
 
     /**
-     * Adds a present optional string to the Error JSON object.
-     *
-     * @param values target members
-     * @param name   exact standard wire member name
-     * @param value  optional text value
-     */
-    private static void put(final Map<String, JsonValue> values, final String name, final Optional<String> value) {
-        if (!value.isEmpty()) {
-            values.put(name, new JsonValue.StringValue(value.getOrThrow()));
-        }
-    }
-
-    /**
      * Decodes one already parsed RFC 7644 Error object into the typed protocol model.
      *
      * @param object implementation-neutral Error JSON object
@@ -141,13 +128,25 @@ public class ScimErrorCodec {
     }
 
     /**
+     * Adds a present optional string to the Error JSON object.
+     *
+     * @param values target members
+     * @param name   exact standard wire member name
+     * @param value  optional text value
+     */
+    private static void put(final Map<String, JsonValue> values, final String name, final Optional<String> value) {
+        if (!value.isEmpty()) {
+            values.put(name, new JsonValue.StringValue(value.getOrThrow()));
+        }
+    }
+
+    /**
      * Defines the exact RFC 7644 Error JSON shape for structural verification.
      *
      * @param schemas  singleton Error schema array
      * @param status   decimal HTTP status string
      * @param scimType optional registered SCIM error keyword
      * @param detail   optional human-readable detail
-     * @author Kimi Liu
      */
     private record ErrorDocument(JsonValue schemas, JsonValue status, JsonValue scimType, JsonValue detail) {
 

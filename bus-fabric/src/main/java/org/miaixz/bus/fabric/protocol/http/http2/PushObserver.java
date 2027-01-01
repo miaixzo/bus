@@ -40,14 +40,15 @@ public interface PushObserver {
         return Instances.get(PushObserver.class.getName() + ".canceling", () -> new PushObserver() {
 
             /**
-             * Cancels a pushed request.
+             * Cancels pushed data.
              *
-             * @param streamId pushed stream id
-             * @param headers  request headers
+             * @param streamId  pushed stream id
+             * @param data      data snapshot
+             * @param endStream true when the stream ends with this event
              * @return true to cancel the stream
              */
             @Override
-            public boolean onRequest(final int streamId, final List<Http2Header> headers) {
+            public boolean onData(final int streamId, final ByteString data, final boolean endStream) {
                 return true;
             }
 
@@ -65,15 +66,14 @@ public interface PushObserver {
             }
 
             /**
-             * Cancels pushed data.
+             * Cancels a pushed request.
              *
-             * @param streamId  pushed stream id
-             * @param data      data snapshot
-             * @param endStream true when the stream ends with this event
+             * @param streamId pushed stream id
+             * @param headers  request headers
              * @return true to cancel the stream
              */
             @Override
-            public boolean onData(final int streamId, final ByteString data, final boolean endStream) {
+            public boolean onRequest(final int streamId, final List<Http2Header> headers) {
                 return true;
             }
 
@@ -92,23 +92,14 @@ public interface PushObserver {
     }
 
     /**
-     * Handles a pushed request.
+     * Handles an advisory ALTSVC frame. The default behavior is to ignore it safely.
      *
-     * @param streamId pushed stream id
-     * @param headers  request headers
-     * @return true to cancel the pushed stream
+     * @param streamId         stream id, 0 for connection scoped ALTSVC
+     * @param alternateService alternate service metadata
      */
-    boolean onRequest(int streamId, List<Http2Header> headers);
-
-    /**
-     * Handles pushed response headers.
-     *
-     * @param streamId  pushed stream id
-     * @param headers   response headers
-     * @param endStream true when the stream ends with this event
-     * @return true to cancel the pushed stream
-     */
-    boolean onHeaders(int streamId, List<Http2Header> headers, boolean endStream);
+    default void onAlternateService(final int streamId, final Http2AlternateService alternateService) {
+        // ALTSVC is advisory and does not alter routing unless an observer opts in.
+    }
 
     /**
      * Handles pushed data.
@@ -123,21 +114,30 @@ public interface PushObserver {
     }
 
     /**
+     * Handles pushed response headers.
+     *
+     * @param streamId  pushed stream id
+     * @param headers   response headers
+     * @param endStream true when the stream ends with this event
+     * @return true to cancel the pushed stream
+     */
+    boolean onHeaders(int streamId, List<Http2Header> headers, boolean endStream);
+
+    /**
+     * Handles a pushed request.
+     *
+     * @param streamId pushed stream id
+     * @param headers  request headers
+     * @return true to cancel the pushed stream
+     */
+    boolean onRequest(int streamId, List<Http2Header> headers);
+
+    /**
      * Handles a pushed stream reset.
      *
      * @param streamId  pushed stream id
      * @param errorCode HTTP/2 error code
      */
     void onReset(int streamId, int errorCode);
-
-    /**
-     * Handles an advisory ALTSVC frame. The default behavior is to ignore it safely.
-     *
-     * @param streamId         stream id, 0 for connection scoped ALTSVC
-     * @param alternateService alternate service metadata
-     */
-    default void onAlternateService(final int streamId, final Http2AlternateService alternateService) {
-        // ALTSVC is advisory and does not alter routing unless an observer opts in.
-    }
 
 }

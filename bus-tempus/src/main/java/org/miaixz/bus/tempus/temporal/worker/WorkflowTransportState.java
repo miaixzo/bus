@@ -71,6 +71,16 @@ public enum WorkflowTransportState {
     }
 
     /**
+     * Checks whether the state matches the given value.
+     *
+     * @param value transport state value
+     * @return {@code true} when values match
+     */
+    public boolean matches(String value) {
+        return this.value.equals(value);
+    }
+
+    /**
      * Resolves a raw transport state value.
      *
      * @param value raw transport state value
@@ -92,16 +102,6 @@ public enum WorkflowTransportState {
      */
     public String value() {
         return value;
-    }
-
-    /**
-     * Checks whether the state matches the given value.
-     *
-     * @param value transport state value
-     * @return {@code true} when values match
-     */
-    public boolean matches(String value) {
-        return this.value.equals(value);
     }
 
 }

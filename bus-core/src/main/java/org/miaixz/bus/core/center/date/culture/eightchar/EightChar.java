@@ -77,21 +77,31 @@ public class EightChar extends Tradition {
     }
 
     /**
-     * Gets the Year Pillar.
+     * Gets the string representation of the Eight Characters.
      *
-     * @return The Year Pillar.
+     * @return The Eight Characters as a formatted string.
      */
-    public SixtyCycle getYear() {
-        return threePillars.getYear();
+    public String getName() {
+        return String.format("%s %s", threePillars, hour);
     }
 
     /**
-     * Gets the Month Pillar.
+     * Gets the Body Sign (Shen Gong), or Body Palace.
      *
-     * @return The Month Pillar.
+     * @return The Body Sign.
      */
-    public SixtyCycle getMonth() {
-        return threePillars.getMonth();
+    public SixtyCycle getBodySign() {
+        int offset = getMonth().getEarthBranch().getIndex() - 1;
+        if (offset < 1) {
+            offset += 12;
+        }
+        offset += hour.getEarthBranch().getIndex() + 1;
+        if (offset > 12) {
+            offset -= 12;
+        }
+        return SixtyCycle.fromName(
+                HeavenStem.fromIndex((getYear().getHeavenStem().getIndex() + 1) * 2 + offset - 1).getName()
+                        + EarthBranch.fromIndex(offset + 1).getName());
     }
 
     /**
@@ -104,12 +114,15 @@ public class EightChar extends Tradition {
     }
 
     /**
-     * Gets the Hour Pillar.
+     * Gets the Fetal Breath (Tai Xi).
      *
-     * @return The Hour Pillar.
+     * @return The Fetal Breath.
      */
-    public SixtyCycle getHour() {
-        return hour;
+    public SixtyCycle getFetalBreath() {
+        SixtyCycle d = getDay();
+        return SixtyCycle.fromName(
+                d.getHeavenStem().next(5).getName()
+                        + EarthBranch.fromIndex(13 - d.getEarthBranch().getIndex()).getName());
     }
 
     /**
@@ -123,15 +136,21 @@ public class EightChar extends Tradition {
     }
 
     /**
-     * Gets the Fetal Breath (Tai Xi).
+     * Gets the Hour Pillar.
      *
-     * @return The Fetal Breath.
+     * @return The Hour Pillar.
      */
-    public SixtyCycle getFetalBreath() {
-        SixtyCycle d = getDay();
-        return SixtyCycle.fromName(
-                d.getHeavenStem().next(5).getName()
-                        + EarthBranch.fromIndex(13 - d.getEarthBranch().getIndex()).getName());
+    public SixtyCycle getHour() {
+        return hour;
+    }
+
+    /**
+     * Gets the Month Pillar.
+     *
+     * @return The Month Pillar.
+     */
+    public SixtyCycle getMonth() {
+        return threePillars.getMonth();
     }
 
     /**
@@ -150,25 +169,6 @@ public class EightChar extends Tradition {
         }
         int offset = m + h;
         offset = (offset >= 14 ? 26 : 14) - offset;
-        return SixtyCycle.fromName(
-                HeavenStem.fromIndex((getYear().getHeavenStem().getIndex() + 1) * 2 + offset - 1).getName()
-                        + EarthBranch.fromIndex(offset + 1).getName());
-    }
-
-    /**
-     * Gets the Body Sign (Shen Gong), or Body Palace.
-     *
-     * @return The Body Sign.
-     */
-    public SixtyCycle getBodySign() {
-        int offset = getMonth().getEarthBranch().getIndex() - 1;
-        if (offset < 1) {
-            offset += 12;
-        }
-        offset += hour.getEarthBranch().getIndex() + 1;
-        if (offset > 12) {
-            offset -= 12;
-        }
         return SixtyCycle.fromName(
                 HeavenStem.fromIndex((getYear().getHeavenStem().getIndex() + 1) * 2 + offset - 1).getName()
                         + EarthBranch.fromIndex(offset + 1).getName());
@@ -246,12 +246,12 @@ public class EightChar extends Tradition {
     }
 
     /**
-     * Gets the string representation of the Eight Characters.
+     * Gets the Year Pillar.
      *
-     * @return The Eight Characters as a formatted string.
+     * @return The Year Pillar.
      */
-    public String getName() {
-        return String.format("%s %s", threePillars, hour);
+    public SixtyCycle getYear() {
+        return threePillars.getYear();
     }
 
 }

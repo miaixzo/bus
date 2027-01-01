@@ -22,7 +22,6 @@ package org.miaixz.bus.image.plugin;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
-import java.net.URL;
 
 import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Transformer;
@@ -34,6 +33,7 @@ import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.image.galaxy.io.BasicBulkDataDescriptor;
 import org.miaixz.bus.image.galaxy.io.ImageInputStream;
 import org.miaixz.bus.image.galaxy.io.SAXWriter;
@@ -119,130 +119,6 @@ public class Dcm2Xml {
     }
 
     /**
-     * Converts a file path or URL string into a URL string.
-     *
-     * @param fileOrURL The file path or URL string.
-     * @return A valid URL string.
-     */
-    private static String toURL(String fileOrURL) {
-        try {
-            new URL(fileOrURL);
-            return fileOrURL;
-        } catch (MalformedURLException e) {
-            return new File(fileOrURL).toURI().toString();
-        }
-    }
-
-    /**
-     * Sets the URL of an XSLT stylesheet to be applied to the generated XML.
-     *
-     * @param xsltURL The URL of the XSLT stylesheet.
-     */
-    public void setXSLTURL(String xsltURL) {
-        this.xsltURL = xsltURL;
-    }
-
-    /**
-     * Sets whether to indent the XML output for pretty-printing.
-     *
-     * @param indent {@code true} to enable indentation, {@code false} otherwise.
-     */
-    public void setIndent(boolean indent) {
-        this.indent = indent;
-    }
-
-    /**
-     * Sets whether to include the DICOM keyword as an attribute in the XML elements.
-     *
-     * @param includeKeyword {@code true} to include keywords, {@code false} otherwise.
-     */
-    public void setIncludeKeyword(boolean includeKeyword) {
-        this.includeKeyword = includeKeyword;
-    }
-
-    /**
-     * Sets whether to include the XML namespace declaration in the root element.
-     *
-     * @param includeNamespaceDeclaration {@code true} to include the namespace, {@code false} otherwise.
-     */
-    public void setIncludeNamespaceDeclaration(boolean includeNamespaceDeclaration) {
-        this.includeNamespaceDeclaration = includeNamespaceDeclaration;
-    }
-
-    /**
-     * Sets the mode for including bulk data in the XML output.
-     *
-     * @param includeBulkData The bulk data inclusion mode (e.g., URI, inline).
-     * @see ImageInputStream.IncludeBulkData
-     */
-    public void setIncludeBulkData(ImageInputStream.IncludeBulkData includeBulkData) {
-        this.includeBulkData = includeBulkData;
-    }
-
-    /**
-     * Sets whether to concatenate all bulk data into a single file.
-     *
-     * @param catBlkFiles {@code true} to concatenate, {@code false} to create separate files.
-     */
-    public void setConcatenateBulkDataFiles(boolean catBlkFiles) {
-        this.catBlkFiles = catBlkFiles;
-    }
-
-    /**
-     * Sets the prefix for generated bulk data file names.
-     *
-     * @param blkFilePrefix The file prefix.
-     */
-    public void setBulkDataFilePrefix(String blkFilePrefix) {
-        this.blkFilePrefix = blkFilePrefix;
-    }
-
-    /**
-     * Sets the suffix for generated bulk data file names.
-     *
-     * @param blkFileSuffix The file suffix.
-     */
-    public void setBulkDataFileSuffix(String blkFileSuffix) {
-        this.blkFileSuffix = blkFileSuffix;
-    }
-
-    /**
-     * Sets the directory where bulk data files will be stored.
-     *
-     * @param blkDirectory The directory for bulk data files.
-     */
-    public void setBulkDataDirectory(File blkDirectory) {
-        this.blkDirectory = blkDirectory;
-    }
-
-    /**
-     * Sets whether to exclude default VRs from the bulk data descriptor.
-     *
-     * @param excludeDefaults {@code true} to exclude defaults, {@code false} otherwise.
-     */
-    public void setBulkDataNoDefaults(boolean excludeDefaults) {
-        bulkDataDescriptor.excludeDefaults(excludeDefaults);
-    }
-
-    /**
-     * Sets the length thresholds for treating data as bulk data from an array of strings.
-     *
-     * @param thresholds An array of strings representing the thresholds.
-     */
-    public void setBulkDataLengthsThresholdsFromStrings(String[] thresholds) {
-        bulkDataDescriptor.setLengthsThresholdsFromStrings(thresholds);
-    }
-
-    /**
-     * Sets the XML version for the output document.
-     *
-     * @param xmlVersion The XML version string (e.g., "1.0" or "1.1").
-     */
-    public void setXMLVersion(String xmlVersion) {
-        this.xmlVersion = xmlVersion;
-    }
-
-    /**
      * Parses a DICOM input stream and writes the corresponding XML representation to standard output.
      *
      * @param dis The DICOM input stream to parse.
@@ -272,6 +148,115 @@ public class Dcm2Xml {
     }
 
     /**
+     * Sets the directory where bulk data files will be stored.
+     *
+     * @param blkDirectory The directory for bulk data files.
+     */
+    public void setBulkDataDirectory(File blkDirectory) {
+        this.blkDirectory = blkDirectory;
+    }
+
+    /**
+     * Sets the prefix for generated bulk data file names.
+     *
+     * @param blkFilePrefix The file prefix.
+     */
+    public void setBulkDataFilePrefix(String blkFilePrefix) {
+        this.blkFilePrefix = blkFilePrefix;
+    }
+
+    /**
+     * Sets the suffix for generated bulk data file names.
+     *
+     * @param blkFileSuffix The file suffix.
+     */
+    public void setBulkDataFileSuffix(String blkFileSuffix) {
+        this.blkFileSuffix = blkFileSuffix;
+    }
+
+    /**
+     * Sets the length thresholds for treating data as bulk data from an array of strings.
+     *
+     * @param thresholds An array of strings representing the thresholds.
+     */
+    public void setBulkDataLengthsThresholdsFromStrings(String[] thresholds) {
+        bulkDataDescriptor.setLengthsThresholdsFromStrings(thresholds);
+    }
+
+    /**
+     * Sets whether to exclude default VRs from the bulk data descriptor.
+     *
+     * @param excludeDefaults {@code true} to exclude defaults, {@code false} otherwise.
+     */
+    public void setBulkDataNoDefaults(boolean excludeDefaults) {
+        bulkDataDescriptor.excludeDefaults(excludeDefaults);
+    }
+
+    /**
+     * Sets whether to concatenate all bulk data into a single file.
+     *
+     * @param catBlkFiles {@code true} to concatenate, {@code false} to create separate files.
+     */
+    public void setConcatenateBulkDataFiles(boolean catBlkFiles) {
+        this.catBlkFiles = catBlkFiles;
+    }
+
+    /**
+     * Sets the mode for including bulk data in the XML output.
+     *
+     * @param includeBulkData The bulk data inclusion mode (e.g., URI, inline).
+     * @see ImageInputStream.IncludeBulkData
+     */
+    public void setIncludeBulkData(ImageInputStream.IncludeBulkData includeBulkData) {
+        this.includeBulkData = includeBulkData;
+    }
+
+    /**
+     * Sets whether to include the DICOM keyword as an attribute in the XML elements.
+     *
+     * @param includeKeyword {@code true} to include keywords, {@code false} otherwise.
+     */
+    public void setIncludeKeyword(boolean includeKeyword) {
+        this.includeKeyword = includeKeyword;
+    }
+
+    /**
+     * Sets whether to include the XML namespace declaration in the root element.
+     *
+     * @param includeNamespaceDeclaration {@code true} to include the namespace, {@code false} otherwise.
+     */
+    public void setIncludeNamespaceDeclaration(boolean includeNamespaceDeclaration) {
+        this.includeNamespaceDeclaration = includeNamespaceDeclaration;
+    }
+
+    /**
+     * Sets whether to indent the XML output for pretty-printing.
+     *
+     * @param indent {@code true} to enable indentation, {@code false} otherwise.
+     */
+    public void setIndent(boolean indent) {
+        this.indent = indent;
+    }
+
+    /**
+     * Sets the XML version for the output document.
+     *
+     * @param xmlVersion The XML version string (e.g., "1.0" or "1.1").
+     */
+    public void setXMLVersion(String xmlVersion) {
+        this.xmlVersion = xmlVersion;
+    }
+
+    /**
+     * Sets the URL of an XSLT stylesheet to be applied to the generated XML.
+     *
+     * @param xsltURL The URL of the XSLT stylesheet.
+     */
+    public void setXSLTURL(String xsltURL) {
+        this.xsltURL = xsltURL;
+    }
+
+    /**
      * Creates and configures a {@link TransformerHandler} for SAX-based XML processing. If an XSLT URL is provided, the
      * handler is configured to apply the transformation.
      *
@@ -285,6 +270,21 @@ public class Dcm2Xml {
             return tf.newTransformerHandler();
 
         return tf.newTransformerHandler(new StreamSource(xsltURL));
+    }
+
+    /**
+     * Converts a file path or URL string into a URL string.
+     *
+     * @param fileOrURL The file path or URL string.
+     * @return A valid URL string.
+     */
+    private static String toURL(String fileOrURL) {
+        try {
+            UrlKit.parseURL(fileOrURL);
+            return fileOrURL;
+        } catch (MalformedURLException e) {
+            return new File(fileOrURL).toURI().toString();
+        }
     }
 
 }

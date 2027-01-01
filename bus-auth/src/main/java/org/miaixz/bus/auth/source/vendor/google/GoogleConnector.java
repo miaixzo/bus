@@ -42,16 +42,6 @@ public class GoogleConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Google platform key.
-     *
-     * @return stable Google platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return GoogleManifest.ID;
-    }
-
-    /**
      * Binds the Google manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -68,6 +58,16 @@ public class GoogleConnector implements VendorConnector {
                         VendorRegistry.adapter(GoogleManifest.class, GoogleSourceAdapter::new, GoogleManifest.DEFAULT),
                         VendorRegistry
                                 .adapter(GoogleManifest.class, GoogleRealmAdapter::new, GoogleManifest.WORKSPACE)));
+    }
+
+    /**
+     * Returns the stable Google platform key.
+     *
+     * @return stable Google platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return GoogleManifest.ID;
     }
 
 }

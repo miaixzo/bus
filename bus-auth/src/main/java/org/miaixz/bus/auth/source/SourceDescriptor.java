@@ -38,6 +38,20 @@ import org.miaixz.bus.core.net.Protocol;
 public interface SourceDescriptor {
 
     /**
+     * Returns the verified formal standard basis of this selection, when one exists.
+     *
+     * @return conformance declaration or empty
+     */
+    Optional<Conformance> conformance();
+
+    /**
+     * Returns the exact external management form for this selection.
+     *
+     * @return immutable management form
+     */
+    Scheme.Form form();
+
+    /**
      * Returns the globally unique and stable management selection identifier.
      *
      * @return stable descriptor identifier
@@ -45,18 +59,26 @@ public interface SourceDescriptor {
     String id();
 
     /**
-     * Returns the Source type written to persistence and used for driver lookup.
-     *
-     * @return stable Source type
-     */
-    String type();
-
-    /**
      * Returns the management grouping of this exact selection.
      *
      * @return descriptor kind
      */
     Kind kind();
+
+    /**
+     * Returns only the capabilities implemented by this exact selection.
+     *
+     * @return immutable capability manifest
+     */
+    Capability.Manifest manifest();
+
+    /**
+     * Tests whether a persisted Source is represented by this descriptor without reading secret material.
+     *
+     * @param source persisted Source candidate
+     * @return whether the Source follows this descriptor's routing identity
+     */
+    boolean matches(Source source);
 
     /**
      * Returns presentation metadata for this exact selection.
@@ -73,38 +95,14 @@ public interface SourceDescriptor {
     Protocol protocol();
 
     /**
-     * Returns only the capabilities implemented by this exact selection.
+     * Returns the Source type written to persistence and used for driver lookup.
      *
-     * @return immutable capability manifest
+     * @return stable Source type
      */
-    Capability.Manifest manifest();
-
-    /**
-     * Returns the verified formal standard basis of this selection, when one exists.
-     *
-     * @return conformance declaration or empty
-     */
-    Optional<Conformance> conformance();
-
-    /**
-     * Returns the exact external management form for this selection.
-     *
-     * @return immutable management form
-     */
-    Scheme.Form form();
-
-    /**
-     * Tests whether a persisted Source is represented by this descriptor without reading secret material.
-     *
-     * @param source persisted Source candidate
-     * @return whether the Source follows this descriptor's routing identity
-     */
-    boolean matches(Source source);
+    String type();
 
     /**
      * Classifies an exact Source selection without relying on package names or identifier prefixes.
-     *
-     * @author Kimi Liu
      */
     enum Kind {
 

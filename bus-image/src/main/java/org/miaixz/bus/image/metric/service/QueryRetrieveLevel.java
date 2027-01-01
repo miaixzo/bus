@@ -27,7 +27,7 @@ import org.miaixz.bus.image.galaxy.data.VR;
 import org.miaixz.bus.image.galaxy.data.ValidationResult;
 
 /**
- * Defines the QueryRetrieveLevel values.
+ * Query/retrieve hierarchy levels and their IOD-based query-key and retrieve-key validation rules.
  *
  * @author Kimi Liu
  */
@@ -38,6 +38,13 @@ public enum QueryRetrieveLevel {
      */
     PATIENT {
 
+        /**
+         * Returns the query key information object for the given root level.
+         *
+         * @param rootLevel  the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the query key information object
+         */
         @Override
         protected IOD queryKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = new IOD();
@@ -47,6 +54,13 @@ public enum QueryRetrieveLevel {
             return iod;
         }
 
+        /**
+         * Returns the retrieve key information object for the given root level.
+         *
+         * @param rootLevel  the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the retrieve key information object
+         */
         @Override
         protected IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = queryKeysIOD(rootLevel, relational);
@@ -60,6 +74,13 @@ public enum QueryRetrieveLevel {
      */
     STUDY {
 
+        /**
+         * Returns the query key information object for the given root level.
+         *
+         * @param rootLevel  the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the query key information object
+         */
         @Override
         protected IOD queryKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = new IOD();
@@ -73,6 +94,13 @@ public enum QueryRetrieveLevel {
             return iod;
         }
 
+        /**
+         * Returns the retrieve key information object for the given root level.
+         *
+         * @param rootLevel  the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the retrieve key information object
+         */
         @Override
         protected IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = queryKeysIOD(rootLevel, relational);
@@ -86,6 +114,13 @@ public enum QueryRetrieveLevel {
      */
     SERIES {
 
+        /**
+         * Returns the query key information object for the given root level.
+         *
+         * @param rootLevel  the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the query key information object
+         */
         @Override
         protected IOD queryKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = new IOD();
@@ -101,6 +136,13 @@ public enum QueryRetrieveLevel {
             return iod;
         }
 
+        /**
+         * Returns the retrieve key information object for the given root level.
+         *
+         * @param rootLevel  the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the retrieve key information object
+         */
         @Override
         protected IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = queryKeysIOD(rootLevel, relational);
@@ -114,6 +156,13 @@ public enum QueryRetrieveLevel {
      */
     IMAGE {
 
+        /**
+         * Returns the query key information object for the given root level.
+         *
+         * @param rootLevel  the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the query key information object
+         */
         @Override
         protected IOD queryKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = new IOD();
@@ -131,6 +180,13 @@ public enum QueryRetrieveLevel {
             return iod;
         }
 
+        /**
+         * Returns the retrieve key information object for the given root level.
+         *
+         * @param rootLevel  the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the retrieve key information object
+         */
         @Override
         protected IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             IOD iod = queryKeysIOD(rootLevel, relational);
@@ -144,47 +200,31 @@ public enum QueryRetrieveLevel {
      */
     FRAME {
 
+        /**
+         * Returns the query key information object for the given root level.
+         *
+         * @param rootLevel  the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the query key information object
+         */
         @Override
         protected IOD queryKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             throw new UnsupportedOperationException();
         }
 
+        /**
+         * Returns the retrieve key information object for the given root level.
+         *
+         * @param rootLevel  the root query/retrieve level
+         * @param relational whether a relational query is requested
+         * @return the retrieve key information object
+         */
         @Override
         protected IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational) {
             return IMAGE.retrieveKeysIOD(rootLevel, relational);
         }
 
     };
-
-    /**
-     * Executes the value of operation.
-     *
-     * @param attrs    the attrs.
-     * @param qrLevels the qr levels.
-     * @return the operation result.
-     * @throws ImageServiceException if the operation cannot be completed.
-     */
-    public static QueryRetrieveLevel valueOf(Attributes attrs, String[] qrLevels) throws ImageServiceException {
-        ValidationResult result = new ValidationResult();
-        attrs.validate(
-                new IOD.DataElement(Tag.QueryRetrieveLevel, VR.LO, IOD.DataElementType.TYPE_1, 1, 1, 0)
-                        .setValues(qrLevels),
-                result);
-        check(result);
-        return QueryRetrieveLevel.valueOf(attrs.getString(Tag.QueryRetrieveLevel));
-    }
-
-    /**
-     * Executes the check operation.
-     *
-     * @param result the result.
-     * @throws ImageServiceException if the operation cannot be completed.
-     */
-    private static void check(ValidationResult result) throws ImageServiceException {
-        if (!result.isValid())
-            throw new ImageServiceException(Status.IdentifierDoesNotMatchSOPClass, result.getErrorComment())
-                    .setOffendingElements(result.getOffendingElements());
-    }
 
     /**
      * Validates the query keys.
@@ -213,6 +253,24 @@ public enum QueryRetrieveLevel {
     }
 
     /**
+     * Executes the value of operation.
+     *
+     * @param attrs    the attrs.
+     * @param qrLevels the qr levels.
+     * @return the operation result.
+     * @throws ImageServiceException if the operation cannot be completed.
+     */
+    public static QueryRetrieveLevel valueOf(Attributes attrs, String[] qrLevels) throws ImageServiceException {
+        ValidationResult result = new ValidationResult();
+        attrs.validate(
+                new IOD.DataElement(Tag.QueryRetrieveLevel, VR.LO, IOD.DataElementType.TYPE_1, 1, 1, 0)
+                        .setValues(qrLevels),
+                result);
+        check(result);
+        return QueryRetrieveLevel.valueOf(attrs.getString(Tag.QueryRetrieveLevel));
+    }
+
+    /**
      * Executes the query keys iod operation.
      *
      * @param rootLevel  the root level.
@@ -229,5 +287,17 @@ public enum QueryRetrieveLevel {
      * @return the operation result.
      */
     protected abstract IOD retrieveKeysIOD(QueryRetrieveLevel rootLevel, boolean relational);
+
+    /**
+     * Executes the check operation.
+     *
+     * @param result the result.
+     * @throws ImageServiceException if the operation cannot be completed.
+     */
+    private static void check(ValidationResult result) throws ImageServiceException {
+        if (!result.isValid())
+            throw new ImageServiceException(Status.IdentifierDoesNotMatchSOPClass, result.getErrorComment())
+                    .setOffendingElements(result.getOffendingElements());
+    }
 
 }

@@ -48,19 +48,11 @@ public @interface ConditionalOnEnabled {
     Class<? extends Annotation> annotation();
 
     /**
-     * Returns the property prefix whose {@code enabled} member provides secondary activation.
+     * Returns whether a missing secondary property activates the feature when the explicit annotation is absent.
      *
-     * @return feature property prefix
+     * @return {@code true} when a missing property should match
      */
-    String prefix();
-
-    /**
-     * Returns the property name appended to {@link #prefix()} for secondary activation. An empty name disables
-     * property-based activation.
-     *
-     * @return feature property name
-     */
-    String name() default Normal.ENABLED;
+    boolean matchIfMissing() default false;
 
     /**
      * Returns the annotation member that must be {@code true}. An empty value keeps presence-only semantics, and an
@@ -71,10 +63,18 @@ public @interface ConditionalOnEnabled {
     String member() default Normal.EMPTY;
 
     /**
-     * Returns whether a missing secondary property activates the feature when the explicit annotation is absent.
+     * Returns the property name appended to {@link #prefix()} for secondary activation. An empty name disables
+     * property-based activation.
      *
-     * @return {@code true} when a missing property should match
+     * @return feature property name
      */
-    boolean matchIfMissing() default false;
+    String name() default Normal.ENABLED;
+
+    /**
+     * Returns the property prefix whose {@code enabled} member provides secondary activation.
+     *
+     * @return feature property prefix
+     */
+    String prefix();
 
 }

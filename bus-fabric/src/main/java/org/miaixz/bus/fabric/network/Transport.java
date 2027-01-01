@@ -106,6 +106,15 @@ public enum Transport {
     }
 
     /**
+     * Returns whether this transport is connection-oriented.
+     *
+     * @return {@code true} for TCP and TLS; {@code false} for UDP and KCP
+     */
+    public boolean connectionOriented() {
+        return connectionOriented;
+    }
+
+    /**
      * Maps a scheme to a transport.
      *
      * @param scheme transport-native or supported protocol-alias scheme
@@ -122,6 +131,33 @@ public enum Transport {
     }
 
     /**
+     * Returns the bus-core protocol.
+     *
+     * @return lower-level protocol used by this transport, including UDP for KCP
+     */
+    public Protocol protocol() {
+        return protocol;
+    }
+
+    /**
+     * Returns the default scheme.
+     *
+     * @return canonical lower-case scheme for this transport
+     */
+    public String scheme() {
+        return scheme;
+    }
+
+    /**
+     * Returns whether this transport is secure.
+     *
+     * @return {@code true} only for the TLS transport family
+     */
+    public boolean secure() {
+        return secure;
+    }
+
+    /**
      * Normalizes a scheme.
      *
      * @param scheme candidate scheme to trim and validate
@@ -135,42 +171,6 @@ public enum Transport {
                 () -> new ValidateException("Network transport scheme must be non-blank and single-line"));
         // Single-line normalization keeps the lookup table deterministic.
         return StringKit.toLowerCase(normalized);
-    }
-
-    /**
-     * Returns the default scheme.
-     *
-     * @return canonical lower-case scheme for this transport
-     */
-    public String scheme() {
-        return scheme;
-    }
-
-    /**
-     * Returns whether this transport is connection-oriented.
-     *
-     * @return {@code true} for TCP and TLS; {@code false} for UDP and KCP
-     */
-    public boolean connectionOriented() {
-        return connectionOriented;
-    }
-
-    /**
-     * Returns whether this transport is secure.
-     *
-     * @return {@code true} only for the TLS transport family
-     */
-    public boolean secure() {
-        return secure;
-    }
-
-    /**
-     * Returns the bus-core protocol.
-     *
-     * @return lower-level protocol used by this transport, including UDP for KCP
-     */
-    public Protocol protocol() {
-        return protocol;
     }
 
 }

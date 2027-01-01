@@ -168,79 +168,22 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
     }
 
     /**
-     * Creates a new {@code ResolvedAnnotationMapping} object for a root annotation.
+     * Compares this instance with the specified object for equality. Two {@code ResolvedAnnotationMapping} instances
+     * are considered equal if their wrapped annotations and resolved status are equal.
      *
-     * @param annotation                 The annotation object to wrap.
-     * @param resolveAnnotationAttribute Whether to resolve annotation attributes (apply aliasing and overriding).
-     * @return A new {@code ResolvedAnnotationMapping} instance.
-     */
-    public static ResolvedAnnotationMapping of(final Annotation annotation, final boolean resolveAnnotationAttribute) {
-        return of(null, annotation, resolveAnnotationAttribute);
-    }
-
-    /**
-     * Creates a new {@code ResolvedAnnotationMapping} object, where attributes from child annotations (and their
-     * children) will override same-named and same-typed attributes in the current annotation. When multiple child
-     * annotations can override an attribute, the one closest to the root annotation takes precedence.
-     *
-     * @param source                     The child annotation mapping. Can be {@code null} if this is a root annotation.
-     * @param annotation                 The annotation object to wrap.
-     * @param resolveAnnotationAttribute Whether to resolve annotation attributes (apply aliasing and overriding).
-     * @return A new {@code ResolvedAnnotationMapping} instance.
-     */
-    public static ResolvedAnnotationMapping of(
-            final ResolvedAnnotationMapping source,
-            final Annotation annotation,
-            final boolean resolveAnnotationAttribute) {
-        return new ResolvedAnnotationMapping(source, annotation, resolveAnnotationAttribute);
-    }
-
-    /**
-     * Resolves the attributes of the annotation, applying aliasing and overriding rules.
-     *
-     * @return {@code true} if any attributes were resolved, {@code false} otherwise.
-     */
-    private boolean resolveAttributes() {
-        // TODO Support @Ignore: attributes marked with @Ignore cannot be overridden or aliased.
-        // Resolve aliases within the same annotation.
-        resolveAliasAttributes();
-        // Use child annotations to override attributes in the current annotation.
-        resolveOverwriteAttributes();
-        // Check if any attribute resolution occurred.
-        return IntStream.of(resolvedAttributes).anyMatch(idx -> NOT_FOUND_INDEX != idx);
-    }
-
-    /**
-     * Checks whether the current annotation is a root annotation (i.e., has no child annotation).
-     *
-     * @return {@code true} if this is a root annotation, {@code false} otherwise.
+     * @param o The object to compare with.
+     * @return {@code true} if the objects are equal, {@code false} otherwise.
      */
     @Override
-    public boolean isRoot() {
-        return Objects.isNull(source);
-    }
-
-    /**
-     * Retrieves the root annotation mapping in the hierarchy.
-     *
-     * @return The {@code ResolvedAnnotationMapping} instance representing the root annotation.
-     */
-    public ResolvedAnnotationMapping getRoot() {
-        ResolvedAnnotationMapping mapping = this;
-        while (Objects.nonNull(mapping.source)) {
-            mapping = mapping.source;
+    public boolean equals(final Object o) {
+        if (this == o) {
+            return true;
         }
-        return mapping;
-    }
-
-    /**
-     * Retrieves the methods representing the attributes of the annotation.
-     *
-     * @return An array of {@link Method} objects representing the annotation's attributes.
-     */
-    @Override
-    public Method[] getAttributes() {
-        return attributes;
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        final ResolvedAnnotationMapping that = (ResolvedAnnotationMapping) o;
+        return resolved == that.resolved && annotation.equals(that.annotation);
     }
 
     /**
@@ -254,15 +197,26 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
     }
 
     /**
-     * Indicates whether the attributes of this annotation have been resolved (i.e., aliasing and overriding applied).
-     * If this value is {@code false}, then {@code getResolvedAttributeValue} will return the original attribute values,
-     * and {@link #getResolvedAnnotation()} will return the original annotation object.
+     * Retrieves the methods representing the attributes of the annotation.
      *
-     * @return {@code true} if annotation attributes have been resolved, {@code false} otherwise.
+     * @return An array of {@link Method} objects representing the annotation's attributes.
      */
     @Override
-    public boolean isResolved() {
-        return resolved;
+    public Method[] getAttributes() {
+        return attributes;
+    }
+
+    /**
+     * Retrieves the value of a specific attribute from the original annotation.
+     *
+     * @param attributeName The name of the attribute.
+     * @param attributeType The expected type of the attribute's value.
+     * @param <R>           The return type of the attribute value.
+     * @return The attribute value, or {@code null} if the attribute is not found or its type is incompatible.
+     */
+    @Override
+    public <R> R getAttributeValue(final String attributeName, final Class<R> attributeType) {
+        return getAttributeValue(getAttributeIndex(attributeName, attributeType));
     }
 
     /**
@@ -295,24 +249,58 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
     }
 
     /**
-     * Checks if the annotation has a specific attribute by name and type.
+     * Retrieves the resolved value of a specific attribute, applying aliasing and overriding rules.
      *
      * @param attributeName The name of the attribute.
-     * @param attributeType The type of the attribute.
-     * @return {@code true} if the attribute exists, {@code false} otherwise.
+     * @param attributeType The expected type of the attribute's value.
+     * @param <R>           The return type of the attribute value.
+     * @return The resolved attribute value, or {@code null} if the attribute is not found or its type is incompatible.
      */
-    public boolean hasAttribute(final String attributeName, final Class<?> attributeType) {
-        return getAttributeIndex(attributeName, attributeType) != NOT_FOUND_INDEX;
+    @Override
+    public <R> R getResolvedAttributeValue(final String attributeName, final Class<R> attributeType) {
+        return getResolvedAttributeValue(getAttributeIndex(attributeName, attributeType));
     }
 
     /**
-     * Checks if an attribute exists at the given index.
+     * Returns a hash code value for the object.
+     *
+     * @return A hash code value for this object.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(annotation, resolved);
+    }
+
+    /**
+     * Indicates whether the attributes of this annotation have been resolved (i.e., aliasing and overriding applied).
+     * If this value is {@code false}, then {@code getResolvedAttributeValue} will return the original attribute values,
+     * and {@link #getResolvedAnnotation()} will return the original annotation object.
+     *
+     * @return {@code true} if annotation attributes have been resolved, {@code false} otherwise.
+     */
+    @Override
+    public boolean isResolved() {
+        return resolved;
+    }
+
+    /**
+     * Checks whether the current annotation is a root annotation (i.e., has no child annotation).
+     *
+     * @return {@code true} if this is a root annotation, {@code false} otherwise.
+     */
+    @Override
+    public boolean isRoot() {
+        return Objects.isNull(source);
+    }
+
+    /**
+     * Retrieves an annotation attribute (method) by its index.
      *
      * @param index The index of the attribute.
-     * @return {@code true} if an attribute exists at the index, {@code false} otherwise.
+     * @return The {@link Method} representing the attribute, or {@code null} if the index is out of bounds.
      */
-    public boolean hasAttribute(final int index) {
-        return index != NOT_FOUND_INDEX && Objects.nonNull(ArrayKit.get(attributes, index));
+    public Method getAttribute(final int index) {
+        return ArrayKit.get(attributes, index);
     }
 
     /**
@@ -334,29 +322,6 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
     }
 
     /**
-     * Retrieves an annotation attribute (method) by its index.
-     *
-     * @param index The index of the attribute.
-     * @return The {@link Method} representing the attribute, or {@code null} if the index is out of bounds.
-     */
-    public Method getAttribute(final int index) {
-        return ArrayKit.get(attributes, index);
-    }
-
-    /**
-     * Retrieves the value of a specific attribute from the original annotation.
-     *
-     * @param attributeName The name of the attribute.
-     * @param attributeType The expected type of the attribute's value.
-     * @param <R>           The return type of the attribute value.
-     * @return The attribute value, or {@code null} if the attribute is not found or its type is incompatible.
-     */
-    @Override
-    public <R> R getAttributeValue(final String attributeName, final Class<R> attributeType) {
-        return getAttributeValue(getAttributeIndex(attributeName, attributeType));
-    }
-
-    /**
      * Retrieves the value of an attribute by its index from the original annotation.
      *
      * @param index The index of the attribute.
@@ -365,19 +330,6 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
      */
     public <R> R getAttributeValue(final int index) {
         return hasAttribute(index) ? MethodKit.invoke(annotation, attributes[index]) : null;
-    }
-
-    /**
-     * Retrieves the resolved value of a specific attribute, applying aliasing and overriding rules.
-     *
-     * @param attributeName The name of the attribute.
-     * @param attributeType The expected type of the attribute's value.
-     * @param <R>           The return type of the attribute value.
-     * @return The resolved attribute value, or {@code null} if the attribute is not found or its type is incompatible.
-     */
-    @Override
-    public <R> R getResolvedAttributeValue(final String attributeName, final Class<R> attributeType) {
-        return getResolvedAttributeValue(getAttributeIndex(attributeName, attributeType));
     }
 
     /**
@@ -408,56 +360,110 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
     }
 
     /**
-     * Overrides attributes in the current annotation with attributes from a child annotation (specified by
-     * {@code annotationAttributes}) that have the same name and type. This step must be performed after
-     * {@link #resolveAliasAttributes()}.
+     * Retrieves the root annotation mapping in the hierarchy.
+     *
+     * @return The {@code ResolvedAnnotationMapping} instance representing the root annotation.
      */
-    private void resolveOverwriteAttributes() {
-        if (Objects.isNull(source)) {
-            return;
+    public ResolvedAnnotationMapping getRoot() {
+        ResolvedAnnotationMapping mapping = this;
+        while (Objects.nonNull(mapping.source)) {
+            mapping = mapping.source;
         }
-        // Get all child annotations except itself.
-        final Deque<ResolvedAnnotationMapping> sources = new LinkedList<>();
-        final Set<Class<? extends Annotation>> accessed = new HashSet<>();
-        accessed.add(this.annotationType());
-        ResolvedAnnotationMapping sourceMapping = this.source;
-        while (Objects.nonNull(sourceMapping)) {
-            // Check for circular dependencies.
-            Assert.isFalse(
-                    accessed.contains(sourceMapping.annotationType()),
-                    "circular dependency between [{}] and [{}]",
-                    annotationType(),
-                    sourceMapping.annotationType());
-            sources.addFirst(sourceMapping);
-            accessed.add(sourceMapping.annotationType());
-            sourceMapping = sourceMapping.source;
-        }
-        // Starting from the root annotation, child annotations successively override values in the current annotation.
-        for (final ResolvedAnnotationMapping mapping : sources) {
-            updateResolvedAttributesByOverwrite(mapping);
-        }
+        return mapping;
     }
 
     /**
-     * Uses attributes from {@code annotationAttributes} to overwrite matching attributes on the current annotation when
-     * they share the same name and type and have not already been overwritten.
+     * Checks if the annotation has a specific attribute by name and type.
      *
-     * @param overwriteMapping aggregated annotation attribute mapping
+     * @param attributeName The name of the attribute.
+     * @param attributeType The type of the attribute.
+     * @return {@code true} if the attribute exists, {@code false} otherwise.
      */
-    private void updateResolvedAttributesByOverwrite(final ResolvedAnnotationMapping overwriteMapping) {
-        for (int overwriteIndex = 0; overwriteIndex < overwriteMapping.getAttributes().length; overwriteIndex++) {
-            final Method overwrite = overwriteMapping.getAttribute(overwriteIndex);
-            for (int targetIndex = 0; targetIndex < attributes.length; targetIndex++) {
-                final Method attribute = attributes[targetIndex];
-                // The overriding and overridden attributes must share the same name and type.
-                if (!CharsBacker.equals(attribute.getName(), overwrite.getName())
-                        || !ClassKit.isAssignable(attribute.getReturnType(), overwrite.getReturnType())) {
-                    continue;
-                }
-                // Overwrite the target attribute only when it has not already been replaced.
-                overwriteAttribute(overwriteMapping, overwriteIndex, targetIndex, true);
-            }
-        }
+    public boolean hasAttribute(final String attributeName, final Class<?> attributeType) {
+        return getAttributeIndex(attributeName, attributeType) != NOT_FOUND_INDEX;
+    }
+
+    /**
+     * Checks if an attribute exists at the given index.
+     *
+     * @param index The index of the attribute.
+     * @return {@code true} if an attribute exists at the index, {@code false} otherwise.
+     */
+    public boolean hasAttribute(final int index) {
+        return index != NOT_FOUND_INDEX && Objects.nonNull(ArrayKit.get(attributes, index));
+    }
+
+    /**
+     * Creates a new {@code ResolvedAnnotationMapping} object for a root annotation.
+     *
+     * @param annotation                 The annotation object to wrap.
+     * @param resolveAnnotationAttribute Whether to resolve annotation attributes (apply aliasing and overriding).
+     * @return A new {@code ResolvedAnnotationMapping} instance.
+     */
+    public static ResolvedAnnotationMapping of(final Annotation annotation, final boolean resolveAnnotationAttribute) {
+        return of(null, annotation, resolveAnnotationAttribute);
+    }
+
+    /**
+     * Creates a new {@code ResolvedAnnotationMapping} object, where attributes from child annotations (and their
+     * children) will override same-named and same-typed attributes in the current annotation. When multiple child
+     * annotations can override an attribute, the one closest to the root annotation takes precedence.
+     *
+     * @param source                     The child annotation mapping. Can be {@code null} if this is a root annotation.
+     * @param annotation                 The annotation object to wrap.
+     * @param resolveAnnotationAttribute Whether to resolve annotation attributes (apply aliasing and overriding).
+     * @return A new {@code ResolvedAnnotationMapping} instance.
+     */
+    public static ResolvedAnnotationMapping of(
+            final ResolvedAnnotationMapping source,
+            final Annotation annotation,
+            final boolean resolveAnnotationAttribute) {
+        return new ResolvedAnnotationMapping(source, annotation, resolveAnnotationAttribute);
+    }
+
+    /**
+     * Retrieves and performs basic validation on an aliased attribute.
+     *
+     * @param attribute           The attribute method that has the {@link Alias} annotation.
+     * @param attributeAnnotation The {@link Alias} annotation itself.
+     * @return The {@link Method} representing the aliased attribute.
+     * @throws IllegalArgumentException if the aliased attribute cannot be found, aliases itself, or has an incompatible
+     *                                  return type.
+     */
+    private Method getAliasAttribute(final Method attribute, final Alias attributeAnnotation) {
+        // Get the index of the aliased attribute. It must exist in the current annotation.
+        final int aliasAttributeIndex = getAttributeIndex(attributeAnnotation.value(), attribute.getReturnType());
+        Assert.isTrue(
+                hasAttribute(aliasAttributeIndex),
+                "can not find alias attribute [{}] in [{}]",
+                attributeAnnotation.value(),
+                this.annotation.annotationType());
+
+        // Get the specific aliased attribute. It cannot be the attribute itself.
+        final Method aliasAttribute = getAttribute(aliasAttributeIndex);
+        Assert.notEquals(aliasAttribute, attribute, "attribute [{}] can not alias for itself", attribute);
+
+        // Aliased attributes must have compatible return types.
+        Assert.isAssignable(
+                attribute.getReturnType(),
+                aliasAttribute.getReturnType(),
+                "aliased attributes [{}] and [{}] must have same return type",
+                attribute,
+                aliasAttribute);
+        return aliasAttribute;
+    }
+
+    /**
+     * Checks if the attribute at the given index has been overridden.
+     *
+     * @param index The index of the attribute.
+     * @return {@code true} if the attribute has been overridden, {@code false} otherwise.
+     */
+    private boolean isOverwrittenAttribute(final int index) {
+        // If the attribute has not been resolved, it has not been overridden.
+        return NOT_FOUND_INDEX != resolvedAttributes[index]
+                // If the attribute has been resolved and points to another instance, it has been overridden.
+                && Objects.nonNull(resolvedAttributeSources[index]);
     }
 
     /**
@@ -487,19 +493,6 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
             aliasSets[targetIndex]
                     .forEach(aliasIndex -> overwriteAttribute(overwriteMapping, overwriteIndex, aliasIndex, false));
         }
-    }
-
-    /**
-     * Checks if the attribute at the given index has been overridden.
-     *
-     * @param index The index of the attribute.
-     * @return {@code true} if the attribute has been overridden, {@code false} otherwise.
-     */
-    private boolean isOverwrittenAttribute(final int index) {
-        // If the attribute has not been resolved, it has not been overridden.
-        return NOT_FOUND_INDEX != resolvedAttributes[index]
-                // If the attribute has been resolved and points to another instance, it has been overridden.
-                && Objects.nonNull(resolvedAttributeSources[index]);
     }
 
     /**
@@ -559,35 +552,49 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
     }
 
     /**
-     * Retrieves and performs basic validation on an aliased attribute.
+     * Resolves the attributes of the annotation, applying aliasing and overriding rules.
      *
-     * @param attribute           The attribute method that has the {@link Alias} annotation.
-     * @param attributeAnnotation The {@link Alias} annotation itself.
-     * @return The {@link Method} representing the aliased attribute.
-     * @throws IllegalArgumentException if the aliased attribute cannot be found, aliases itself, or has an incompatible
-     *                                  return type.
+     * @return {@code true} if any attributes were resolved, {@code false} otherwise.
      */
-    private Method getAliasAttribute(final Method attribute, final Alias attributeAnnotation) {
-        // Get the index of the aliased attribute. It must exist in the current annotation.
-        final int aliasAttributeIndex = getAttributeIndex(attributeAnnotation.value(), attribute.getReturnType());
-        Assert.isTrue(
-                hasAttribute(aliasAttributeIndex),
-                "can not find alias attribute [{}] in [{}]",
-                attributeAnnotation.value(),
-                this.annotation.annotationType());
+    private boolean resolveAttributes() {
+        // TODO Support @Ignore: attributes marked with @Ignore cannot be overridden or aliased.
+        // Resolve aliases within the same annotation.
+        resolveAliasAttributes();
+        // Use child annotations to override attributes in the current annotation.
+        resolveOverwriteAttributes();
+        // Check if any attribute resolution occurred.
+        return IntStream.of(resolvedAttributes).anyMatch(idx -> NOT_FOUND_INDEX != idx);
+    }
 
-        // Get the specific aliased attribute. It cannot be the attribute itself.
-        final Method aliasAttribute = getAttribute(aliasAttributeIndex);
-        Assert.notEquals(aliasAttribute, attribute, "attribute [{}] can not alias for itself", attribute);
-
-        // Aliased attributes must have compatible return types.
-        Assert.isAssignable(
-                attribute.getReturnType(),
-                aliasAttribute.getReturnType(),
-                "aliased attributes [{}] and [{}] must have same return type",
-                attribute,
-                aliasAttribute);
-        return aliasAttribute;
+    /**
+     * Overrides attributes in the current annotation with attributes from a child annotation (specified by
+     * {@code annotationAttributes}) that have the same name and type. This step must be performed after
+     * {@link #resolveAliasAttributes()}.
+     */
+    private void resolveOverwriteAttributes() {
+        if (Objects.isNull(source)) {
+            return;
+        }
+        // Get all child annotations except itself.
+        final Deque<ResolvedAnnotationMapping> sources = new LinkedList<>();
+        final Set<Class<? extends Annotation>> accessed = new HashSet<>();
+        accessed.add(this.annotationType());
+        ResolvedAnnotationMapping sourceMapping = this.source;
+        while (Objects.nonNull(sourceMapping)) {
+            // Check for circular dependencies.
+            Assert.isFalse(
+                    accessed.contains(sourceMapping.annotationType()),
+                    "circular dependency between [{}] and [{}]",
+                    annotationType(),
+                    sourceMapping.annotationType());
+            sources.addFirst(sourceMapping);
+            accessed.add(sourceMapping.annotationType());
+            sourceMapping = sourceMapping.source;
+        }
+        // Starting from the root annotation, child annotations successively override values in the current annotation.
+        for (final ResolvedAnnotationMapping mapping : sources) {
+            updateResolvedAttributesByOverwrite(mapping);
+        }
     }
 
     /**
@@ -603,38 +610,29 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
     }
 
     /**
-     * Compares this instance with the specified object for equality. Two {@code ResolvedAnnotationMapping} instances
-     * are considered equal if their wrapped annotations and resolved status are equal.
+     * Uses attributes from {@code annotationAttributes} to overwrite matching attributes on the current annotation when
+     * they share the same name and type and have not already been overwritten.
      *
-     * @param o The object to compare with.
-     * @return {@code true} if the objects are equal, {@code false} otherwise.
+     * @param overwriteMapping aggregated annotation attribute mapping
      */
-    @Override
-    public boolean equals(final Object o) {
-        if (this == o) {
-            return true;
+    private void updateResolvedAttributesByOverwrite(final ResolvedAnnotationMapping overwriteMapping) {
+        for (int overwriteIndex = 0; overwriteIndex < overwriteMapping.getAttributes().length; overwriteIndex++) {
+            final Method overwrite = overwriteMapping.getAttribute(overwriteIndex);
+            for (int targetIndex = 0; targetIndex < attributes.length; targetIndex++) {
+                final Method attribute = attributes[targetIndex];
+                // The overriding and overridden attributes must share the same name and type.
+                if (!CharsBacker.equals(attribute.getName(), overwrite.getName())
+                        || !ClassKit.isAssignable(attribute.getReturnType(), overwrite.getReturnType())) {
+                    continue;
+                }
+                // Overwrite the target attribute only when it has not already been replaced.
+                overwriteAttribute(overwriteMapping, overwriteIndex, targetIndex, true);
+            }
         }
-        if (o == null || getClass() != o.getClass()) {
-            return false;
-        }
-        final ResolvedAnnotationMapping that = (ResolvedAnnotationMapping) o;
-        return resolved == that.resolved && annotation.equals(that.annotation);
-    }
-
-    /**
-     * Returns a hash code value for the object.
-     *
-     * @return A hash code value for this object.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(annotation, resolved);
     }
 
     /**
      * Represents a set of aliased attributes. All attributes in a group share the same instance of this class.
-     *
-     * @author Kimi Liu
      */
     private class AliasSet {
 
@@ -650,6 +648,17 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
          */
         AliasSet(final int[] indexes) {
             this.indexes = indexes;
+        }
+
+        /**
+         * Performs the given action for each index in this set.
+         *
+         * @param consumer The action to be performed for each index.
+         */
+        void forEach(final IntConsumer consumer) {
+            for (final int index : indexes) {
+                consumer.accept(index);
+            }
         }
 
         /**
@@ -726,17 +735,6 @@ public class ResolvedAnnotationMapping implements AnnotationMapping<Annotation> 
                     "can not resolve aliased attributes from [{}]",
                     annotation);
             return resolvedIndex;
-        }
-
-        /**
-         * Performs the given action for each index in this set.
-         *
-         * @param consumer The action to be performed for each index.
-         */
-        void forEach(final IntConsumer consumer) {
-            for (final int index : indexes) {
-                consumer.accept(index);
-            }
         }
 
     }

@@ -104,30 +104,6 @@ public class StreamArchiver implements Archiver {
     }
 
     /**
-     * Creates an archiver.
-     *
-     * @param charset      The character encoding.
-     * @param archiverName The name of the archive format, see {@link ArchiveStreamFactory}.
-     * @param file         The output archive file.
-     * @return A new StreamArchiver instance.
-     */
-    public static StreamArchiver of(final Charset charset, final String archiverName, final File file) {
-        return new StreamArchiver(charset, archiverName, file);
-    }
-
-    /**
-     * Creates an archiver.
-     *
-     * @param charset      The character encoding.
-     * @param archiverName The name of the archive format, see {@link ArchiveStreamFactory}.
-     * @param out          The output stream for the archive.
-     * @return A new StreamArchiver instance.
-     */
-    public static StreamArchiver of(final Charset charset, final String archiverName, final OutputStream out) {
-        return new StreamArchiver(charset, archiverName, out);
-    }
-
-    /**
      * Adds a file or directory to the archive with optional filtering and path editing. Directories are processed
      * recursively.
      * <p>
@@ -157,6 +133,22 @@ public class StreamArchiver implements Archiver {
     }
 
     /**
+     * Closes the archive stream, ensuring all data is flushed. This method suppresses any exceptions that may occur.
+     * <p>
+     * Closes the archive stream, ensuring all data is flushed. This method suppresses any exceptions that may occur.
+     * </p>
+     */
+    @Override
+    public void close() {
+        try {
+            finish();
+        } catch (final Exception ignore) {
+            // ignore
+        }
+        IoKit.closeQuietly(this.out);
+    }
+
+    /**
      * Finishes archiving the added files. This method does not close the archive stream, allowing more files to be
      * added.
      *
@@ -173,19 +165,27 @@ public class StreamArchiver implements Archiver {
     }
 
     /**
-     * Closes the archive stream, ensuring all data is flushed. This method suppresses any exceptions that may occur.
-     * <p>
-     * Closes the archive stream, ensuring all data is flushed. This method suppresses any exceptions that may occur.
-     * </p>
+     * Creates an archiver.
+     *
+     * @param charset      The character encoding.
+     * @param archiverName The name of the archive format, see {@link ArchiveStreamFactory}.
+     * @param file         The output archive file.
+     * @return A new StreamArchiver instance.
      */
-    @Override
-    public void close() {
-        try {
-            finish();
-        } catch (final Exception ignore) {
-            // ignore
-        }
-        IoKit.closeQuietly(this.out);
+    public static StreamArchiver of(final Charset charset, final String archiverName, final File file) {
+        return new StreamArchiver(charset, archiverName, file);
+    }
+
+    /**
+     * Creates an archiver.
+     *
+     * @param charset      The character encoding.
+     * @param archiverName The name of the archive format, see {@link ArchiveStreamFactory}.
+     * @param out          The output stream for the archive.
+     * @return A new StreamArchiver instance.
+     */
+    public static StreamArchiver of(final Charset charset, final String archiverName, final OutputStream out) {
+        return new StreamArchiver(charset, archiverName, out);
     }
 
     /**

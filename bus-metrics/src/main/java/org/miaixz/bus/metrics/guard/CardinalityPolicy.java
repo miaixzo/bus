@@ -35,6 +35,24 @@ import java.util.concurrent.atomic.AtomicLong;
 public interface CardinalityPolicy {
 
     /**
+     * Create a {@link Deny} policy that strips this tag key from all metrics.
+     *
+     * @return the singleton Deny instance
+     */
+    static CardinalityPolicy deny() {
+        return Deny.INSTANCE;
+    }
+
+    /**
+     * Evaluate a tag value. Returns the value that should be used (original, "__overflow__", "__other__", or empty for
+     * denied).
+     *
+     * @param value the incoming tag value
+     * @return allowed value, or sentinel if overflow/deny
+     */
+    String evaluate(String value);
+
+    /**
      * Create a {@link FirstN} policy that accepts the first {@code n} distinct values.
      *
      * @param n maximum number of distinct values to allow
@@ -56,27 +74,7 @@ public interface CardinalityPolicy {
     }
 
     /**
-     * Create a {@link Deny} policy that strips this tag key from all metrics.
-     *
-     * @return the singleton Deny instance
-     */
-    static CardinalityPolicy deny() {
-        return Deny.INSTANCE;
-    }
-
-    /**
-     * Evaluate a tag value. Returns the value that should be used (original, "__overflow__", "__other__", or empty for
-     * denied).
-     *
-     * @param value the incoming tag value
-     * @return allowed value, or sentinel if overflow/deny
-     */
-    String evaluate(String value);
-
-    /**
      * Accept the first N distinct values; replace subsequent novel values with "__overflow__".
-     *
-     * @author Kimi Liu
      */
     class FirstN implements CardinalityPolicy {
 
@@ -129,8 +127,6 @@ public interface CardinalityPolicy {
      * Retains a bounded set of directly exported values and maps every value outside that admitted set to
      * {@code "__other__"}. Frequencies are tracked only for admitted values, so the policy never creates more than
      * {@code N + 1} exported values over its lifetime.
-     *
-     * @author Kimi Liu
      */
     class TopN implements CardinalityPolicy {
 
@@ -183,8 +179,6 @@ public interface CardinalityPolicy {
 
     /**
      * Deny this tag key entirely; it is stripped from all metrics.
-     *
-     * @author Kimi Liu
      */
     class Deny implements CardinalityPolicy {
 

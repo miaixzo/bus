@@ -172,199 +172,27 @@ public class MaskingLoggingFilter implements ClientRequestFilter, ClientResponse
     }
 
     /**
-     * Set the list of header names to mask values for. If null, will clear the header names to mask.
+     * Executes the around write to operation.
      *
-     * @param maskedHeaderNames a list of header names that should have the values masked, if null, will clear the
-     *                          header names to mask
-     */
-    public void setMaskedHeaderNames(final List<String> maskedHeaderNames) {
-        this.maskedHeaderNames.clear();
-        if (maskedHeaderNames != null) {
-            maskedHeaderNames.forEach(h -> {
-                addMaskedHeaderName(h);
-            });
-        }
-    }
-
-    /**
-     * Add a header name to the list of masked header names.
-     *
-     * @param maskedHeaderName the masked header name to add
-     */
-    public void addMaskedHeaderName(String maskedHeaderName) {
-        if (maskedHeaderName != null) {
-            maskedHeaderName = maskedHeaderName.trim();
-            if (maskedHeaderName.length() > 0) {
-                maskedHeaderNames.add(StringKit.toLowerCase(maskedHeaderName));
-            }
-        }
-    }
-
-    /**
-     * Executes the log operation.
-     *
-     * @param sb the sb value
+     * @param context the context value
+     * @throws IOException             if the operation fails
+     * @throws WebApplicationException if the operation fails
      */
 
-    protected void log(final StringBuilder sb) {
-        if (logger != null) {
-            logger.log(level, sb.toString());
-        }
-    }
+    @Override
+    public void aroundWriteTo(WriterInterceptorContext context) throws IOException, WebApplicationException {
 
-    /**
-     * Executes the append id operation.
-     *
-     * @param sb the sb value
-     * @param id the id value
-     * @return the result
-     */
-
-    protected StringBuilder appendId(final StringBuilder sb, final long id) {
-        sb.append(Long.toString(id)).append(Symbol.C_SPACE);
-        return (sb);
-    }
-
-    /**
-     * Executes the print request line operation.
-     *
-     * @param sb     the sb value
-     * @param note   the note value
-     * @param id     the id value
-     * @param method the method value
-     * @param uri    the uri value
-     */
-
-    protected void printRequestLine(
-            final StringBuilder sb,
-            final String note,
-            final long id,
-            final String method,
-            final URI uri) {
-        appendId(sb, id).append(SECTION_PREFIX).append(note).append(" on thread ")
-                .append(Thread.currentThread().getName()).append(Symbol.C_LF);
-        appendId(sb, id).append(REQUEST_PREFIX).append(method).append(Symbol.C_SPACE).append(uri.toASCIIString())
-                .append(Symbol.C_LF);
-    }
-
-    /**
-     * Executes the print response line operation.
-     *
-     * @param sb     the sb value
-     * @param note   the note value
-     * @param id     the id value
-     * @param status the status value
-     */
-
-    protected void printResponseLine(final StringBuilder sb, final String note, final long id, final int status) {
-        appendId(sb, id).append(SECTION_PREFIX).append(note).append(" on thread ")
-                .append(Thread.currentThread().getName()).append(Symbol.C_LF);
-        appendId(sb, id).append(RESPONSE_PREFIX).append(Integer.toString(status)).append(Symbol.C_LF);
-    }
-
-    /**
-     * Returns the sorted headers.
-     *
-     * @param headers the headers value
-     * @return the result
-     */
-
-    protected Set<Entry<String, List<String>>> getSortedHeaders(final Set<Entry<String, List<String>>> headers) {
-        final TreeSet<Entry<String, List<String>>> sortedHeaders = new TreeSet<Entry<String, List<String>>>(
-                (Entry<String, List<String>> o1, Entry<String, List<String>> o2) -> o1.getKey()
-                        .compareToIgnoreCase(o2.getKey()));
-        sortedHeaders.addAll(headers);
-        return sortedHeaders;
-    }
-
-    /**
-     * Logs each of the HTTP headers, masking the value of the header if the header key is in the list of masked header
-     * names.
-     *
-     * @param sb      the StringBuilder to build up the logging info in
-     * @param id      the ID for the logging line
-     * @param prefix  the logging line prefix character
-     * @param headers a MultiValue map holding the header keys and values
-     * @throws NullPointerException if a processed header name is null
-     */
-    protected void printHeaders(
-            final StringBuilder sb,
-            final long id,
-            final String prefix,
-            final MultivaluedMap<String, String> headers) {
-
-        getSortedHeaders(headers.entrySet()).forEach(h -> {
-            final List<?> values = h.getValue();
-            final String header = h.getKey();
-            Objects.requireNonNull(header, "HTTP header name must not be null");
-            final boolean isMaskedHeader = maskedHeaderNames.contains(StringKit.toLowerCase(header));
-
-            if (values.size() == 1) {
-                String value = (isMaskedHeader ? "********" : values.get(0).toString());
-                appendId(sb, id).append(prefix).append(header).append(Symbol.COLON).append(Symbol.SPACE).append(value)
-                        .append(Symbol.C_LF);
-            } else {
-
-                final StringBuilder headerBuf = new StringBuilder();
-                for (final Object value : values) {
-                    if (headerBuf.length() == 0) {
-                        headerBuf.append(Symbol.COMMA).append(Symbol.SPACE);
-                    }
-
-                    headerBuf.append(isMaskedHeader ? "********" : value.toString());
-                }
-
-                appendId(sb, id).append(prefix).append(header).append(Symbol.COLON).append(Symbol.SPACE)
-                        .append(headerBuf.toString()).append(Symbol.C_LF);
-            }
-        });
-    }
-
-    /**
-     * Executes the build entity log string operation.
-     *
-     * @param sb         the sb value
-     * @param entity     the entity value
-     * @param entitySize the entity size value
-     * @param charset    the charset value
-     */
-
-    protected void buildEntityLogString(StringBuilder sb, byte[] entity, int entitySize, Charset charset) {
-
-        sb.append(new String(entity, 0, Math.min(entitySize, maxEntitySize), charset));
-        if (entitySize > maxEntitySize) {
-            sb.append("...more...");
+        final LoggingStream stream = (LoggingStream) context.getProperty(ENTITY_STREAM_PROPERTY);
+        context.proceed();
+        if (stream == null) {
+            return;
         }
 
-        sb.append(Symbol.C_LF);
-    }
-
-    /**
-     * Reads and logs a bounded response prefix while resetting the stream for its consumer.
-     *
-     * @param sb      destination for the formatted log
-     * @param stream  response entity stream
-     * @param charset response charset
-     * @return resettable stream positioned at its original start
-     * @throws IOException if the entity cannot be read or reset
-     */
-    private InputStream logResponseEntity(final StringBuilder sb, InputStream stream, final Charset charset)
-            throws IOException {
-
-        if (maxEntitySize <= 0) {
-            return (stream);
+        MediaType mediaType = context.getMediaType();
+        if (org.miaixz.bus.core.net.MediaType.isJson(mediaType.toString())
+                || mediaType.isCompatible(MediaType.APPLICATION_FORM_URLENCODED_TYPE)) {
+            log(stream.getStringBuilder(MessageUtils.getCharset(mediaType)));
         }
-
-        if (!stream.markSupported()) {
-            stream = new BufferedInputStream(stream);
-        }
-
-        stream.mark(maxEntitySize + 1);
-        final byte[] entity = new byte[maxEntitySize + 1];
-        final int entitySize = stream.read(entity);
-        buildEntityLogString(sb, entity, entitySize, charset);
-        stream.reset();
-        return stream;
     }
 
     /**
@@ -431,34 +259,204 @@ public class MaskingLoggingFilter implements ClientRequestFilter, ClientResponse
     }
 
     /**
-     * Executes the around write to operation.
+     * Add a header name to the list of masked header names.
      *
-     * @param context the context value
-     * @throws IOException             if the operation fails
-     * @throws WebApplicationException if the operation fails
+     * @param maskedHeaderName the masked header name to add
+     */
+    public void addMaskedHeaderName(String maskedHeaderName) {
+        if (maskedHeaderName != null) {
+            maskedHeaderName = maskedHeaderName.trim();
+            if (maskedHeaderName.length() > 0) {
+                maskedHeaderNames.add(StringKit.toLowerCase(maskedHeaderName));
+            }
+        }
+    }
+
+    /**
+     * Set the list of header names to mask values for. If null, will clear the header names to mask.
+     *
+     * @param maskedHeaderNames a list of header names that should have the values masked, if null, will clear the
+     *                          header names to mask
+     */
+    public void setMaskedHeaderNames(final List<String> maskedHeaderNames) {
+        this.maskedHeaderNames.clear();
+        if (maskedHeaderNames != null) {
+            maskedHeaderNames.forEach(h -> {
+                addMaskedHeaderName(h);
+            });
+        }
+    }
+
+    /**
+     * Executes the append id operation.
+     *
+     * @param sb the sb value
+     * @param id the id value
+     * @return the result
      */
 
-    @Override
-    public void aroundWriteTo(WriterInterceptorContext context) throws IOException, WebApplicationException {
+    protected StringBuilder appendId(final StringBuilder sb, final long id) {
+        sb.append(Long.toString(id)).append(Symbol.C_SPACE);
+        return (sb);
+    }
 
-        final LoggingStream stream = (LoggingStream) context.getProperty(ENTITY_STREAM_PROPERTY);
-        context.proceed();
-        if (stream == null) {
-            return;
+    /**
+     * Executes the build entity log string operation.
+     *
+     * @param sb         the sb value
+     * @param entity     the entity value
+     * @param entitySize the entity size value
+     * @param charset    the charset value
+     */
+
+    protected void buildEntityLogString(StringBuilder sb, byte[] entity, int entitySize, Charset charset) {
+
+        sb.append(new String(entity, 0, Math.min(entitySize, maxEntitySize), charset));
+        if (entitySize > maxEntitySize) {
+            sb.append("...more...");
         }
 
-        MediaType mediaType = context.getMediaType();
-        if (org.miaixz.bus.core.net.MediaType.isJson(mediaType.toString())
-                || mediaType.isCompatible(MediaType.APPLICATION_FORM_URLENCODED_TYPE)) {
-            log(stream.getStringBuilder(MessageUtils.getCharset(mediaType)));
+        sb.append(Symbol.C_LF);
+    }
+
+    /**
+     * Returns the sorted headers.
+     *
+     * @param headers the headers value
+     * @return the result
+     */
+
+    protected Set<Entry<String, List<String>>> getSortedHeaders(final Set<Entry<String, List<String>>> headers) {
+        final TreeSet<Entry<String, List<String>>> sortedHeaders = new TreeSet<Entry<String, List<String>>>(
+                (Entry<String, List<String>> o1, Entry<String, List<String>> o2) -> o1.getKey()
+                        .compareToIgnoreCase(o2.getKey()));
+        sortedHeaders.addAll(headers);
+        return sortedHeaders;
+    }
+
+    /**
+     * Executes the log operation.
+     *
+     * @param sb the sb value
+     */
+
+    protected void log(final StringBuilder sb) {
+        if (logger != null) {
+            logger.log(level, sb.toString());
         }
+    }
+
+    /**
+     * Logs each of the HTTP headers, masking the value of the header if the header key is in the list of masked header
+     * names.
+     *
+     * @param sb      the StringBuilder to build up the logging info in
+     * @param id      the ID for the logging line
+     * @param prefix  the logging line prefix character
+     * @param headers a MultiValue map holding the header keys and values
+     * @throws NullPointerException if a processed header name is null
+     */
+    protected void printHeaders(
+            final StringBuilder sb,
+            final long id,
+            final String prefix,
+            final MultivaluedMap<String, String> headers) {
+
+        getSortedHeaders(headers.entrySet()).forEach(h -> {
+            final List<?> values = h.getValue();
+            final String header = h.getKey();
+            Objects.requireNonNull(header, "HTTP header name must not be null");
+            final boolean isMaskedHeader = maskedHeaderNames.contains(StringKit.toLowerCase(header));
+
+            if (values.size() == 1) {
+                String value = (isMaskedHeader ? "********" : values.get(0).toString());
+                appendId(sb, id).append(prefix).append(header).append(Symbol.COLON).append(Symbol.SPACE).append(value)
+                        .append(Symbol.C_LF);
+            } else {
+
+                final StringBuilder headerBuf = new StringBuilder();
+                for (final Object value : values) {
+                    if (headerBuf.length() == 0) {
+                        headerBuf.append(Symbol.COMMA).append(Symbol.SPACE);
+                    }
+
+                    headerBuf.append(isMaskedHeader ? "********" : value.toString());
+                }
+
+                appendId(sb, id).append(prefix).append(header).append(Symbol.COLON).append(Symbol.SPACE)
+                        .append(headerBuf.toString()).append(Symbol.C_LF);
+            }
+        });
+    }
+
+    /**
+     * Executes the print request line operation.
+     *
+     * @param sb     the sb value
+     * @param note   the note value
+     * @param id     the id value
+     * @param method the method value
+     * @param uri    the uri value
+     */
+
+    protected void printRequestLine(
+            final StringBuilder sb,
+            final String note,
+            final long id,
+            final String method,
+            final URI uri) {
+        appendId(sb, id).append(SECTION_PREFIX).append(note).append(" on thread ")
+                .append(Thread.currentThread().getName()).append(Symbol.C_LF);
+        appendId(sb, id).append(REQUEST_PREFIX).append(method).append(Symbol.C_SPACE).append(uri.toASCIIString())
+                .append(Symbol.C_LF);
+    }
+
+    /**
+     * Executes the print response line operation.
+     *
+     * @param sb     the sb value
+     * @param note   the note value
+     * @param id     the id value
+     * @param status the status value
+     */
+
+    protected void printResponseLine(final StringBuilder sb, final String note, final long id, final int status) {
+        appendId(sb, id).append(SECTION_PREFIX).append(note).append(" on thread ")
+                .append(Thread.currentThread().getName()).append(Symbol.C_LF);
+        appendId(sb, id).append(RESPONSE_PREFIX).append(Integer.toString(status)).append(Symbol.C_LF);
+    }
+
+    /**
+     * Reads and logs a bounded response prefix while resetting the stream for its consumer.
+     *
+     * @param sb      destination for the formatted log
+     * @param stream  response entity stream
+     * @param charset response charset
+     * @return resettable stream positioned at its original start
+     * @throws IOException if the entity cannot be read or reset
+     */
+    private InputStream logResponseEntity(final StringBuilder sb, InputStream stream, final Charset charset)
+            throws IOException {
+
+        if (maxEntitySize <= 0) {
+            return (stream);
+        }
+
+        if (!stream.markSupported()) {
+            stream = new BufferedInputStream(stream);
+        }
+
+        stream.mark(maxEntitySize + 1);
+        final byte[] entity = new byte[maxEntitySize + 1];
+        final int entitySize = stream.read(entity);
+        buildEntityLogString(sb, entity, entitySize, charset);
+        stream.reset();
+        return stream;
     }
 
     /**
      * This class is responsible for logging the request entities, it will truncate at maxEntitySize and add
      * "...more..." to the end of the entity log string.
-     *
-     * @author Kimi Liu
      */
     protected class LoggingStream extends FilterOutputStream {
 
@@ -484,18 +482,6 @@ public class MaskingLoggingFilter implements ClientRequestFilter, ClientResponse
         }
 
         /**
-         * Appends captured entity bytes to the log buffer.
-         *
-         * @param charset entity charset
-         * @return populated log buffer
-         */
-        StringBuilder getStringBuilder(Charset charset) {
-            final byte[] entity = outputStream.toByteArray();
-            buildEntityLogString(sb, entity, entity.length, charset);
-            return (sb);
-        }
-
-        /**
          * Executes the write operation.
          *
          * @param i the i value
@@ -510,6 +496,18 @@ public class MaskingLoggingFilter implements ClientRequestFilter, ClientResponse
             }
 
             out.write(i);
+        }
+
+        /**
+         * Appends captured entity bytes to the log buffer.
+         *
+         * @param charset entity charset
+         * @return populated log buffer
+         */
+        StringBuilder getStringBuilder(Charset charset) {
+            final byte[] entity = outputStream.toByteArray();
+            buildEntityLogString(sb, entity, entity.length, charset);
+            return (sb);
         }
 
     }

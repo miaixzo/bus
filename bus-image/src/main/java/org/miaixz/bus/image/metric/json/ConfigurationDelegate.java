@@ -23,7 +23,7 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.image.Device;
 
 /**
- * Defines the ConfigurationDelegate contract.
+ * Resolves referenced device configurations while loading JSON configuration objects.
  *
  * @author Kimi Liu
  */

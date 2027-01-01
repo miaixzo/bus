@@ -243,6 +243,26 @@ public record OAuth2ServerOptions(String issuer, Optional<Endpoint> authorizatio
     }
 
     /**
+     * Returns this already immutable OAuth 2.x server configuration snapshot.
+     *
+     * @return this immutable options value
+     */
+    @Override
+    public OAuth2ServerOptions snapshot() {
+        return this;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<OAuth2ServerOptions> type() {
+        return OAuth2ServerOptions.class;
+    }
+
+    /**
      * Creates a secure-default mutable builder for one immutable authorization-server configuration.
      *
      * @param issuer exact HTTPS authorization-server issuer
@@ -250,6 +270,100 @@ public record OAuth2ServerOptions(String issuer, Optional<Endpoint> authorizatio
      */
     public static Builder builder(final String issuer) {
         return new Builder(issuer);
+    }
+
+    /**
+     * Validates and freezes actively implemented token endpoint authentication methods.
+     *
+     * @param values configured authentication methods
+     * @return immutable non-empty authentication set when a token endpoint exists
+     */
+    private static Set<ClientAuthenticationMethod> authentication(final Set<ClientAuthenticationMethod> values) {
+        Assert.notNull(values, "OAuth 2.x token authentication methods must not be null");
+        for (ClientAuthenticationMethod value : values) {
+            if (!IMPLEMENTED_AUTHENTICATION
+                    .contains(Assert.notNull(value, "OAuth 2.x token authentication method must not be null"))) {
+                throw new ValidateException(
+                        "OAuth 2.x authorization server enables client authentication not implemented by this version");
+            }
+        }
+        return Set.copyOf(values);
+    }
+
+    /**
+     * Validates and freezes actively implemented grant types.
+     *
+     * @param values configured grant types
+     * @return immutable grant set
+     */
+    private static Set<GrantType> grants(final Set<GrantType> values) {
+        Assert.notNull(values, "OAuth 2.x supported grant types must not be null");
+        for (GrantType value : values) {
+            if (!IMPLEMENTED_GRANTS.contains(Assert.notNull(value, "OAuth 2.x grant type must not be null"))) {
+                throw new ValidateException(
+                        "OAuth 2.x authorization server enables a grant not implemented by this version");
+            }
+        }
+        return Set.copyOf(values);
+    }
+
+    /**
+     * Requires a whole-second protocol lifetime suitable for expires_in and millisecond Store TTLs.
+     *
+     * @param value configured lifetime
+     * @param label safe duration label
+     * @return unchanged validated lifetime
+     */
+    private static Duration lifetime(final Duration value, final String label) {
+        positive(value, label);
+        if (value.compareTo(MINIMUM_TOKEN_LIFETIME) < 0) {
+            throw new ValidateException(label + " must be at least one second");
+        }
+        return value;
+    }
+
+    /**
+     * Normalizes one Bus optional endpoint container.
+     *
+     * @param value optional endpoint container
+     * @param label safe endpoint label
+     * @return normalized optional endpoint
+     */
+    private static Optional<Endpoint> normalize(final Optional<Endpoint> value, final String label) {
+        Assert.notNull(value, "OAuth 2.x " + label + " container must not be null");
+        return Optional.ofNullable(value.getOrNull());
+    }
+
+    /**
+     * Requires a positive duration.
+     *
+     * @param value configured duration
+     * @param label safe duration label
+     * @return unchanged positive duration
+     */
+    private static Duration positive(final Duration value, final String label) {
+        Assert.notNull(value, label + " must not be null");
+        if (value.isZero() || value.isNegative()) {
+            throw new ValidateException(label + " must be positive");
+        }
+        return value;
+    }
+
+    /**
+     * Requires a present endpoint to use fragment-free HTTPS and the exact method.
+     *
+     * @param endpoint optional endpoint value
+     * @param method   required HTTP method
+     * @param label    safe endpoint label
+     */
+    private static void requireEndpoint(final Endpoint endpoint, final Http.Method method, final String label) {
+        if (endpoint == null) {
+            return;
+        }
+        if (endpoint.transport() != Endpoint.Transport.HTTPS || endpoint.method().isEmpty()
+                || endpoint.method().getOrNull() != method || endpoint.url().toUri().getRawFragment() != null) {
+            throw new ValidateException(label + " must be a fragment-free HTTPS " + method.name() + " endpoint");
+        }
     }
 
     /**
@@ -269,15 +383,32 @@ public record OAuth2ServerOptions(String issuer, Optional<Endpoint> authorizatio
     }
 
     /**
-     * Normalizes one Bus optional endpoint container.
+     * Validates and freezes supported scope tokens.
      *
-     * @param value optional endpoint container
-     * @param label safe endpoint label
-     * @return normalized optional endpoint
+     * @param values supported scope strings
+     * @return immutable ordered set
      */
-    private static Optional<Endpoint> normalize(final Optional<Endpoint> value, final String label) {
-        Assert.notNull(value, "OAuth 2.x " + label + " container must not be null");
-        return Optional.ofNullable(value.getOrNull());
+    private static Set<String> scopes(final Set<String> values) {
+        Assert.notNull(values, "OAuth 2.x supported scopes must not be null");
+        if (!values.isEmpty()) {
+            new Scope(List.copyOf(values));
+        }
+        return Set.copyOf(new LinkedHashSet<>(values));
+    }
+
+    /**
+     * Parses a standards URI lexical value.
+     *
+     * @param value URI lexical value
+     * @param label safe value label
+     * @return parsed URI
+     */
+    private static URI uri(final String value, final String label) {
+        try {
+            return new URI(value);
+        } catch (URISyntaxException exception) {
+            throw new ValidateException(label + " is not a valid URI", exception);
+        }
     }
 
     /**
@@ -306,140 +437,7 @@ public record OAuth2ServerOptions(String issuer, Optional<Endpoint> authorizatio
     }
 
     /**
-     * Requires a present endpoint to use fragment-free HTTPS and the exact method.
-     *
-     * @param endpoint optional endpoint value
-     * @param method   required HTTP method
-     * @param label    safe endpoint label
-     */
-    private static void requireEndpoint(final Endpoint endpoint, final Http.Method method, final String label) {
-        if (endpoint == null) {
-            return;
-        }
-        if (endpoint.transport() != Endpoint.Transport.HTTPS || endpoint.method().isEmpty()
-                || endpoint.method().getOrNull() != method || endpoint.url().toUri().getRawFragment() != null) {
-            throw new ValidateException(label + " must be a fragment-free HTTPS " + method.name() + " endpoint");
-        }
-    }
-
-    /**
-     * Validates and freezes supported scope tokens.
-     *
-     * @param values supported scope strings
-     * @return immutable ordered set
-     */
-    private static Set<String> scopes(final Set<String> values) {
-        Assert.notNull(values, "OAuth 2.x supported scopes must not be null");
-        if (!values.isEmpty()) {
-            new Scope(List.copyOf(values));
-        }
-        return Set.copyOf(new LinkedHashSet<>(values));
-    }
-
-    /**
-     * Validates and freezes actively implemented grant types.
-     *
-     * @param values configured grant types
-     * @return immutable grant set
-     */
-    private static Set<GrantType> grants(final Set<GrantType> values) {
-        Assert.notNull(values, "OAuth 2.x supported grant types must not be null");
-        for (GrantType value : values) {
-            if (!IMPLEMENTED_GRANTS.contains(Assert.notNull(value, "OAuth 2.x grant type must not be null"))) {
-                throw new ValidateException(
-                        "OAuth 2.x authorization server enables a grant not implemented by this version");
-            }
-        }
-        return Set.copyOf(values);
-    }
-
-    /**
-     * Validates and freezes actively implemented token endpoint authentication methods.
-     *
-     * @param values configured authentication methods
-     * @return immutable non-empty authentication set when a token endpoint exists
-     */
-    private static Set<ClientAuthenticationMethod> authentication(final Set<ClientAuthenticationMethod> values) {
-        Assert.notNull(values, "OAuth 2.x token authentication methods must not be null");
-        for (ClientAuthenticationMethod value : values) {
-            if (!IMPLEMENTED_AUTHENTICATION
-                    .contains(Assert.notNull(value, "OAuth 2.x token authentication method must not be null"))) {
-                throw new ValidateException(
-                        "OAuth 2.x authorization server enables client authentication not implemented by this version");
-            }
-        }
-        return Set.copyOf(values);
-    }
-
-    /**
-     * Requires a positive duration.
-     *
-     * @param value configured duration
-     * @param label safe duration label
-     * @return unchanged positive duration
-     */
-    private static Duration positive(final Duration value, final String label) {
-        Assert.notNull(value, label + " must not be null");
-        if (value.isZero() || value.isNegative()) {
-            throw new ValidateException(label + " must be positive");
-        }
-        return value;
-    }
-
-    /**
-     * Requires a whole-second protocol lifetime suitable for expires_in and millisecond Store TTLs.
-     *
-     * @param value configured lifetime
-     * @param label safe duration label
-     * @return unchanged validated lifetime
-     */
-    private static Duration lifetime(final Duration value, final String label) {
-        positive(value, label);
-        if (value.compareTo(MINIMUM_TOKEN_LIFETIME) < 0) {
-            throw new ValidateException(label + " must be at least one second");
-        }
-        return value;
-    }
-
-    /**
-     * Parses a standards URI lexical value.
-     *
-     * @param value URI lexical value
-     * @param label safe value label
-     * @return parsed URI
-     */
-    private static URI uri(final String value, final String label) {
-        try {
-            return new URI(value);
-        } catch (URISyntaxException exception) {
-            throw new ValidateException(label + " is not a valid URI", exception);
-        }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<OAuth2ServerOptions> type() {
-        return OAuth2ServerOptions.class;
-    }
-
-    /**
-     * Returns this already immutable OAuth 2.x server configuration snapshot.
-     *
-     * @return this immutable options value
-     */
-    @Override
-    public OAuth2ServerOptions snapshot() {
-        return this;
-    }
-
-    /**
      * Collects server configuration without moving validation out of the immutable record.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 
@@ -548,6 +546,17 @@ public record OAuth2ServerOptions(String issuer, Optional<Endpoint> authorizatio
         }
 
         /**
+         * Replaces the supported client-authentication methods.
+         *
+         * @param values supported client-authentication methods
+         * @return this builder
+         */
+        public Builder authenticationMethods(final Set<ClientAuthenticationMethod> values) {
+            this.authenticationMethods = Set.copyOf(Assert.notNull(values, "Authentication methods must not be null"));
+            return this;
+        }
+
+        /**
          * Selects the authorization endpoint.
          *
          * @param value immutable authorization endpoint
@@ -559,35 +568,30 @@ public record OAuth2ServerOptions(String issuer, Optional<Endpoint> authorizatio
         }
 
         /**
-         * Selects the token endpoint.
+         * Builds and validates immutable server options.
          *
-         * @param value immutable token endpoint
-         * @return this builder
+         * @return validated immutable OAuth server options
          */
-        public Builder tokenEndpoint(final Endpoint value) {
-            this.tokenEndpoint = Assert.notNull(value, "Token endpoint must not be null");
-            return this;
+        public OAuth2ServerOptions build() {
+            return new OAuth2ServerOptions(issuer, Optional.ofNullable(authorizationEndpoint),
+                    Optional.ofNullable(tokenEndpoint), Optional.ofNullable(introspectionEndpoint),
+                    Optional.ofNullable(revocationEndpoint), Optional.ofNullable(deviceAuthorizationEndpoint),
+                    Optional.ofNullable(deviceVerificationUri), Optional.ofNullable(metadataEndpoint), scopes, grants,
+                    authenticationMethods, authorizationCodeLifetime, accessTokenLifetime, refreshTokenLifetime,
+                    deviceCodeLifetime, devicePollingInterval, pkceRequired, refreshTokenRotationRequired, false,
+                    federatedJwtEnabled);
         }
 
         /**
-         * Selects the token introspection endpoint.
+         * Replaces device-code lifetime and polling interval.
          *
-         * @param value immutable introspection endpoint
+         * @param lifetime        device-code lifetime
+         * @param pollingInterval minimum polling interval
          * @return this builder
          */
-        public Builder introspectionEndpoint(final Endpoint value) {
-            this.introspectionEndpoint = Assert.notNull(value, "Introspection endpoint must not be null");
-            return this;
-        }
-
-        /**
-         * Selects the token revocation endpoint.
-         *
-         * @param value immutable revocation endpoint
-         * @return this builder
-         */
-        public Builder revocationEndpoint(final Endpoint value) {
-            this.revocationEndpoint = Assert.notNull(value, "Revocation endpoint must not be null");
+        public Builder device(final Duration lifetime, final Duration pollingInterval) {
+            this.deviceCodeLifetime = Assert.notNull(lifetime, "Device code lifetime must not be null");
+            this.devicePollingInterval = Assert.notNull(pollingInterval, "Device polling interval must not be null");
             return this;
         }
 
@@ -605,24 +609,13 @@ public record OAuth2ServerOptions(String issuer, Optional<Endpoint> authorizatio
         }
 
         /**
-         * Selects the authorization-server metadata endpoint.
+         * Configures federated JWT client authentication.
          *
-         * @param value immutable metadata endpoint
+         * @param value whether the federated profile is enabled
          * @return this builder
          */
-        public Builder metadataEndpoint(final Endpoint value) {
-            this.metadataEndpoint = Assert.notNull(value, "Metadata endpoint must not be null");
-            return this;
-        }
-
-        /**
-         * Replaces the supported scope set.
-         *
-         * @param values supported OAuth scopes
-         * @return this builder
-         */
-        public Builder scopes(final Set<String> values) {
-            this.scopes = Set.copyOf(Assert.notNull(values, "OAuth scopes must not be null"));
+        public Builder federatedJwtEnabled(final boolean value) {
+            this.federatedJwtEnabled = value;
             return this;
         }
 
@@ -638,13 +631,13 @@ public record OAuth2ServerOptions(String issuer, Optional<Endpoint> authorizatio
         }
 
         /**
-         * Replaces the supported client-authentication methods.
+         * Selects the token introspection endpoint.
          *
-         * @param values supported client-authentication methods
+         * @param value immutable introspection endpoint
          * @return this builder
          */
-        public Builder authenticationMethods(final Set<ClientAuthenticationMethod> values) {
-            this.authenticationMethods = Set.copyOf(Assert.notNull(values, "Authentication methods must not be null"));
+        public Builder introspectionEndpoint(final Endpoint value) {
+            this.introspectionEndpoint = Assert.notNull(value, "Introspection endpoint must not be null");
             return this;
         }
 
@@ -664,15 +657,13 @@ public record OAuth2ServerOptions(String issuer, Optional<Endpoint> authorizatio
         }
 
         /**
-         * Replaces device-code lifetime and polling interval.
+         * Selects the authorization-server metadata endpoint.
          *
-         * @param lifetime        device-code lifetime
-         * @param pollingInterval minimum polling interval
+         * @param value immutable metadata endpoint
          * @return this builder
          */
-        public Builder device(final Duration lifetime, final Duration pollingInterval) {
-            this.deviceCodeLifetime = Assert.notNull(lifetime, "Device code lifetime must not be null");
-            this.devicePollingInterval = Assert.notNull(pollingInterval, "Device polling interval must not be null");
+        public Builder metadataEndpoint(final Endpoint value) {
+            this.metadataEndpoint = Assert.notNull(value, "Metadata endpoint must not be null");
             return this;
         }
 
@@ -699,29 +690,36 @@ public record OAuth2ServerOptions(String issuer, Optional<Endpoint> authorizatio
         }
 
         /**
-         * Configures federated JWT client authentication.
+         * Selects the token revocation endpoint.
          *
-         * @param value whether the federated profile is enabled
+         * @param value immutable revocation endpoint
          * @return this builder
          */
-        public Builder federatedJwtEnabled(final boolean value) {
-            this.federatedJwtEnabled = value;
+        public Builder revocationEndpoint(final Endpoint value) {
+            this.revocationEndpoint = Assert.notNull(value, "Revocation endpoint must not be null");
             return this;
         }
 
         /**
-         * Builds and validates immutable server options.
+         * Replaces the supported scope set.
          *
-         * @return validated immutable OAuth server options
+         * @param values supported OAuth scopes
+         * @return this builder
          */
-        public OAuth2ServerOptions build() {
-            return new OAuth2ServerOptions(issuer, Optional.ofNullable(authorizationEndpoint),
-                    Optional.ofNullable(tokenEndpoint), Optional.ofNullable(introspectionEndpoint),
-                    Optional.ofNullable(revocationEndpoint), Optional.ofNullable(deviceAuthorizationEndpoint),
-                    Optional.ofNullable(deviceVerificationUri), Optional.ofNullable(metadataEndpoint), scopes, grants,
-                    authenticationMethods, authorizationCodeLifetime, accessTokenLifetime, refreshTokenLifetime,
-                    deviceCodeLifetime, devicePollingInterval, pkceRequired, refreshTokenRotationRequired, false,
-                    federatedJwtEnabled);
+        public Builder scopes(final Set<String> values) {
+            this.scopes = Set.copyOf(Assert.notNull(values, "OAuth scopes must not be null"));
+            return this;
+        }
+
+        /**
+         * Selects the token endpoint.
+         *
+         * @param value immutable token endpoint
+         * @return this builder
+         */
+        public Builder tokenEndpoint(final Endpoint value) {
+            this.tokenEndpoint = Assert.notNull(value, "Token endpoint must not be null");
+            return this;
         }
 
     }

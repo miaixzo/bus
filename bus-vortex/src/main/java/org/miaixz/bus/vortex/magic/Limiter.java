@@ -79,6 +79,20 @@ public class Limiter {
     }
 
     /**
+     * Attempts to acquire a permit from the rate limiter in a non-blocking manner.
+     * <p>
+     * This method uses {@code tryAcquire()}, which returns immediately. If no permit is available, it does not wait.
+     * Instead, it throws a {@link ValidateException}, signaling that the request has been rate-limited.
+     *
+     * @throws ValidateException with error code {@link ErrorCode#_LIMITER} if no permit is available.
+     */
+    public void acquire() {
+        if (!fetchRateLimiter().tryAcquire()) {
+            throw new RouteFailure(ErrorCode._LIMITER, HttpStatus.TOO_MANY_REQUESTS, HttpHeaders.EMPTY);
+        }
+    }
+
+    /**
      * Lazily initializes and retrieves the underlying {@link RateLimiter} instance using thread-safe double-checked
      * locking.
      *
@@ -96,27 +110,11 @@ public class Limiter {
     }
 
     /**
-     * Attempts to acquire a permit from the rate limiter in a non-blocking manner.
-     * <p>
-     * This method uses {@code tryAcquire()}, which returns immediately. If no permit is available, it does not wait.
-     * Instead, it throws a {@link ValidateException}, signaling that the request has been rate-limited.
-     *
-     * @throws ValidateException with error code {@link ErrorCode#_LIMITER} if no permit is available.
-     */
-    public void acquire() {
-        if (!fetchRateLimiter().tryAcquire()) {
-            throw new RouteFailure(ErrorCode._LIMITER, HttpStatus.TOO_MANY_REQUESTS, HttpHeaders.EMPTY);
-        }
-    }
-
-    /**
      * Lightweight token bucket rate limiter for per-minute request quotas.
      * <p>
      * The limiter stores up to one second of permits, matching the previous smooth-burst behavior closely while
      * avoiding a direct Guava dependency. The implementation is synchronized because each limiter instance is shared by
      * concurrent requests and the critical section contains only a few arithmetic operations.
-     *
-     * @author Kimi Liu
      */
     public static class RateLimiter {
 

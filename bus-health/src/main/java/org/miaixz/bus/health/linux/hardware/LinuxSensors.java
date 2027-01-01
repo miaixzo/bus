@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.nio.file.Paths;
 import java.util.*;
 import java.util.function.ToIntFunction;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -154,6 +155,11 @@ final class LinuxSensors extends AbstractSensors {
     private final Map<String, String> sensorsMap = new HashMap<>();
 
     /**
+     * Matches a numbered fan input in hwmon.
+     */
+    private static final Pattern FAN_INPUT = Pattern.compile(FAN + "(\\d+)" + INPUT_SUFFIX);
+
+    /**
      * <p>
      * Constructor for LinuxSensors.
      * </p>
@@ -174,7 +180,8 @@ final class LinuxSensors extends AbstractSensors {
         this.hwmonPath = hwmonBasePath;
         this.thermalZonePath = thermalZoneBasePath;
         this.vcgencmd = vcgencmd;
-        this.hasVcgencmd = Memoizer.memoize(() -> queryCpuTemperatureFromVcGenCmd() > 0);
+        this.hasVcgencmd = Memoizer
+                .memoize(() -> FunctionKit.applyUnaryUnwrapped(vcgencmd, "measure_temp").startsWith("temp="));
         populateSensorsMapFromHwmon();
         // if no temperature sensor is found in hwmon, try thermal_zone
         if (!this.sensorsMap.containsKey(TEMP)) {
@@ -183,31 +190,68 @@ final class LinuxSensors extends AbstractSensors {
     }
 
     /**
-     * Retrieves temperature from Raspberry Pi
+     * Queries the cpu temperature.
      *
-     * @return The temperature on a Pi, 0 otherwise
+     * @return the query cpu temperature result
      */
-    private double queryCpuTemperatureFromVcGenCmd() {
-        String tempStr = FunctionKit.applyUnaryUnwrapped(vcgencmd, "measure_temp");
-        // temp=50.8'C
-        if (tempStr.startsWith("temp=")) {
-            return Parsing.parseDoubleOrDefault(tempStr.replaceAll("[^\\d|\\.]+", Normal.EMPTY), 0d);
+    @Override
+    public double queryCpuTemperature() {
+        double temperature = queryCpuTemperatureFromSysfs();
+        if (temperature <= 0 && Boolean.TRUE.equals(hasVcgencmd.get())) {
+            return queryCpuTemperatureFromVcGenCmd();
         }
-        return 0d;
+        return temperature;
     }
 
     /**
-     * Retrieves voltage from Raspberry Pi
+     * Queries the cpu voltage.
      *
-     * @return The temperature on a Pi, 0 otherwise
+     * @return the query cpu voltage result
      */
-    private double queryCpuVoltageFromVcGenCmd() {
-        String voltageStr = FunctionKit.applyUnaryUnwrapped(vcgencmd, "measure_volts core");
-        // volt=1.20V
-        if (voltageStr.startsWith("volt=")) {
-            return Parsing.parseDoubleOrDefault(voltageStr.replaceAll("[^\\d|\\.]+", Normal.EMPTY), 0d);
+    @Override
+    public double queryCpuVoltage() {
+        String voltageStr = this.sensorsMap.get(VOLTAGE);
+        if (voltageStr != null) {
+            // Should return a single line of millivolt
+            for (int index = Normal._1; index >= Normal._0; index--) {
+                double volts = Builder.getIntFromFile(voltageStr + index + INPUT_SUFFIX) / (double) Normal._1000;
+                if (volts > Normal._0) {
+                    return volts;
+                }
+            }
         }
-        return 0d;
+        return Boolean.TRUE.equals(hasVcgencmd.get()) ? queryCpuVoltageFromVcGenCmd() : 0d;
+    }
+
+    /**
+     * Queries the fan speeds.
+     *
+     * @return the query fan speeds result
+     */
+    @Override
+    public int[] queryFanSpeeds() {
+        String fanStr = this.sensorsMap.get(FAN);
+        if (fanStr != null) {
+            File parent = new File(fanStr).getParentFile();
+            File[] fans = parent == null ? null : parent.listFiles((dir, name) -> FAN_INPUT.matcher(name).matches());
+            if (fans != null) {
+                // Fan numbers can have gaps; each available input provides one RPM reading.
+                return Stream.of(fans).sorted(Comparator.comparingInt(LinuxSensors::fanNumber))
+                        .mapToInt(f -> Builder.getIntFromFile(f.getPath())).toArray();
+            }
+        }
+        return Normal.EMPTY_INT_ARRAY;
+    }
+
+    /**
+     * Extracts a fan input index for numeric ordering.
+     *
+     * @param file the fan input
+     * @return the fan index
+     */
+    private static int fanNumber(File file) {
+        Matcher match = FAN_INPUT.matcher(file.getName());
+        return match.matches() ? Parsing.parseIntOrDefault(match.group(Normal._1), Normal._0) : Normal._0;
     }
 
     /**
@@ -312,35 +356,15 @@ final class LinuxSensors extends AbstractSensors {
         }
     }
 
-    /*
-     * Iterate over all thermal_zone* directories and look for sensor files, e.g., /sys/class/thermal/thermal_zone0/temp
-     */
-
     /**
-     * Handles the populate sensors map from thermal zone operation.
+     * Scans the numbered thermal zone directories and records the highest-priority zone's {@code temp} path.
      */
     private void populateSensorsMapFromThermalZone() {
         getSensorFilesFromPath(
                 thermalZonePath,
                 TEMP,
                 f -> f.getName().equals(TYPE) || f.getName().equals(TEMP),
-                files -> Stream.of(files).filter(f -> TYPE.equals(f.getName())).findFirst().map(File::getPath)
-                        .map(Builder::getStringFromFile).map(THERMAL_ZONE_TYPE_PRIORITY::indexOf)
-                        .filter(index -> index >= 0).orElse(THERMAL_ZONE_TYPE_PRIORITY.size()));
-    }
-
-    /**
-     * Queries the cpu temperature.
-     *
-     * @return the query cpu temperature result
-     */
-    @Override
-    public double queryCpuTemperature() {
-        double temperature = queryCpuTemperatureFromSysfs();
-        if (temperature <= 0 && hasVcgencmd.get()) {
-            return queryCpuTemperatureFromVcGenCmd();
-        }
-        return temperature;
+                LinuxSensors::thermalZonePriority);
     }
 
     /**
@@ -387,52 +411,53 @@ final class LinuxSensors extends AbstractSensors {
     }
 
     /**
-     * Queries the fan speeds.
+     * Retrieves temperature from Raspberry Pi
      *
-     * @return the query fan speeds result
+     * @return The temperature on a Pi, 0 otherwise
      */
-    @Override
-    public int[] queryFanSpeeds() {
-        String fanStr = this.sensorsMap.get(FAN);
-        if (fanStr != null) {
-            List<Integer> speeds = new ArrayList<>();
-            int fan = 1;
-            for (;;) {
-                String fanPath = String.format(Locale.ROOT, "%s%d%s", fanStr, fan, INPUT_SUFFIX);
-                if (!new File(fanPath).exists()) {
-                    // No file found, we've reached max fans
-                    break;
-                }
-                // Should return a single line of RPM
-                speeds.add(Builder.getIntFromFile(fanPath));
-                // Done reading data for current fan, read next fan
-                fan++;
-            }
-            int[] fanSpeeds = new int[speeds.size()];
-            for (int i = 0; i < speeds.size(); i++) {
-                fanSpeeds[i] = speeds.get(i);
-            }
-            return fanSpeeds;
+    private double queryCpuTemperatureFromVcGenCmd() {
+        String tempStr = FunctionKit.applyUnaryUnwrapped(vcgencmd, "measure_temp");
+        // temp=50.8'C
+        if (tempStr.startsWith("temp=")) {
+            return Parsing.parseDoubleOrDefault(tempStr.replaceAll("[^\\d.-]+", Normal.EMPTY), 0d);
         }
-        return Normal.EMPTY_INT_ARRAY;
+        return 0d;
     }
 
     /**
-     * Queries the cpu voltage.
+     * Retrieves voltage from Raspberry Pi
      *
-     * @return the query cpu voltage result
+     * @return The temperature on a Pi, 0 otherwise
      */
-    @Override
-    public double queryCpuVoltage() {
-        String voltageStr = this.sensorsMap.get(VOLTAGE);
-        if (voltageStr != null) {
-            // Should return a single line of millivolt
-            double volts = Builder.getIntFromFile(voltageStr + Normal._1 + INPUT_SUFFIX) / 1000d;
-            if (volts > 0) {
-                return volts;
+    private double queryCpuVoltageFromVcGenCmd() {
+        String voltageStr = FunctionKit.applyUnaryUnwrapped(vcgencmd, "measure_volts core");
+        // volt=1.20V
+        if (voltageStr.startsWith("volt=")) {
+            return Parsing.parseDoubleOrDefault(voltageStr.replaceAll("[^\\d.-]+", Normal.EMPTY), 0d);
+        }
+        return 0d;
+    }
+
+    /**
+     * Ranks readable thermal zones ahead of zones with no current temperature.
+     *
+     * @param files the zone's type and temperature files
+     * @return the selection priority, lowest first
+     */
+    private static int thermalZonePriority(File[] files) {
+        String type = Normal.EMPTY;
+        long temperature = Normal._0;
+        for (File file : files) {
+            if (TYPE.equals(file.getName())) {
+                type = Builder.getStringFromFile(file.getPath());
+            } else if (TEMP.equals(file.getName())) {
+                temperature = Builder.getLongFromFile(file.getPath());
             }
         }
-        return hasVcgencmd.get() ? queryCpuVoltageFromVcGenCmd() : 0d;
+        int last = THERMAL_ZONE_TYPE_PRIORITY.size();
+        int index = THERMAL_ZONE_TYPE_PRIORITY.indexOf(type);
+        int priority = index < Normal._0 ? last : index;
+        return temperature > Normal._0 ? priority : priority + last + Normal._1;
     }
 
 }

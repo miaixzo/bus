@@ -171,81 +171,40 @@ public class SseSession implements Session {
     }
 
     /**
-     * Cancels an optional Call.
-     *
-     * @param call call to cancel, or {@code null} when none is owned
-     */
-    private static void cancel(final Call<?> call) {
-        if (call != null) {
-            call.cancel();
-        }
-    }
-
-    /**
-     * Cancels an optional dispatcher handle.
-     *
-     * @param handle dispatcher handle to cancel, or {@code null} when none is owned
-     */
-    private static void cancel(final DispatchHandle handle) {
-        if (handle != null) {
-            handle.cancel();
-        }
-    }
-
-    /**
-     * Closes an optional resource.
-     *
-     * @param resource resource to close, or {@code null} when none is owned
-     */
-    private static void close(final AutoCloseable resource) {
-        if (resource == null) {
-            return;
-        }
-        try {
-            resource.close();
-        } catch (final Exception e) {
-            Logger.warn(
-                    false,
-                    "Fabric",
-                    e,
-                    "Unable to close an SSE session resource: type={}",
-                    resource.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Replaces LifecycleScope's generated operation tag with the runner-owned identifier.
-     *
-     * @param event       lifecycle event whose marker, time, tags, and cause are preserved
-     * @param operationId runner-owned identifier replacing the generated operation tag
-     * @return event carrying the shared identifier
-     * @throws ValidateException if {@code event} is {@code null}
-     */
-    private static FabricEvent withOperationId(final FabricEvent event, final String operationId) {
-        final FabricEvent current = require(event, "SSE lifecycle event");
-        return new FabricEvent(current.marker(), current.time(),
-                current.tags().with(Builder.TAG_OPERATION_ID, operationId), current.cause());
-    }
-
-    /**
-     * Validates and returns a required reference.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
      * Returns the session address.
      *
      * @return remote SSE endpoint address
      */
     public Address address() {
         return address;
+    }
+
+    /**
+     * Returns session attributes.
+     *
+     * @return immutable map containing the stable operation identifier
+     */
+    @Override
+    public Map<String, Object> attributes() {
+        return attributes;
+    }
+
+    /**
+     * Cancels the shared scope with a session-cancelled failure and releases owned stream resources.
+     *
+     * @return {@code true} if this invocation owned termination and changed the lifecycle state
+     */
+    public boolean cancel() {
+        return terminate(Termination.CANCEL, new StatefulException("SSE session was cancelled"));
+    }
+
+    /**
+     * Runs the normal-close terminal path and releases owned stream resources.
+     *
+     * @return {@code true} if this invocation owned termination and changed the lifecycle state
+     */
+    public boolean close() {
+        return terminate(Termination.CLOSE, null);
     }
 
     /**
@@ -267,21 +226,12 @@ public class SseSession implements Session {
     }
 
     /**
-     * Runs the normal-close terminal path and releases owned stream resources.
+     * Returns the shared cancellation scope.
      *
-     * @return {@code true} if this invocation owned termination and changed the lifecycle state
+     * @return cancellation scope shared by this session and all reconnect attempts
      */
-    public boolean close() {
-        return terminate(Termination.CLOSE, null);
-    }
-
-    /**
-     * Cancels the shared scope with a session-cancelled failure and releases owned stream resources.
-     *
-     * @return {@code true} if this invocation owned termination and changed the lifecycle state
-     */
-    public boolean cancel() {
-        return terminate(Termination.CANCEL, new StatefulException("SSE session was cancelled"));
+    Cancellation cancellation() {
+        return cancellation;
     }
 
     /**
@@ -296,22 +246,26 @@ public class SseSession implements Session {
     }
 
     /**
-     * Returns session attributes.
+     * Replaces the factory-removal hook that terminal cleanup invokes once.
+     * <p>
+     * A hook registered after termination runs immediately. The post-installation check closes the race with concurrent
+     * termination.
+     * </p>
      *
-     * @return immutable map containing the stable operation identifier
+     * @param hook callback that removes this session from its factory registry
+     * @throws ValidateException if {@code hook} is {@code null}
      */
-    @Override
-    public Map<String, Object> attributes() {
-        return attributes;
-    }
-
-    /**
-     * Returns the shared cancellation scope.
-     *
-     * @return cancellation scope shared by this session and all reconnect attempts
-     */
-    Cancellation cancellation() {
-        return cancellation;
+    void onClose(final RunnableX hook) {
+        final RunnableX current = require(hook, "SSE close hook");
+        if (terminated.get()) {
+            FunctionKit.runUnwrapped(current);
+            return;
+        }
+        onClose.set(current);
+        if (terminated.get() && onClose.compareAndSet(current, () -> {
+        })) {
+            FunctionKit.runUnwrapped(current);
+        }
     }
 
     /**
@@ -389,25 +343,55 @@ public class SseSession implements Session {
     }
 
     /**
-     * Replaces the factory-removal hook that terminal cleanup invokes once.
-     * <p>
-     * A hook registered after termination runs immediately. The post-installation check closes the race with concurrent
-     * termination.
-     * </p>
+     * Cancels an optional Call.
      *
-     * @param hook callback that removes this session from its factory registry
-     * @throws ValidateException if {@code hook} is {@code null}
+     * @param call call to cancel, or {@code null} when none is owned
      */
-    void onClose(final RunnableX hook) {
-        final RunnableX current = require(hook, "SSE close hook");
-        if (terminated.get()) {
-            FunctionKit.runUnwrapped(current);
+    private static void cancel(final Call<?> call) {
+        if (call != null) {
+            call.cancel();
+        }
+    }
+
+    /**
+     * Cancels an optional dispatcher handle.
+     *
+     * @param handle dispatcher handle to cancel, or {@code null} when none is owned
+     */
+    private static void cancel(final DispatchHandle handle) {
+        if (handle != null) {
+            handle.cancel();
+        }
+    }
+
+    /**
+     * Closes an optional resource.
+     *
+     * @param resource resource to close, or {@code null} when none is owned
+     */
+    private static void close(final AutoCloseable resource) {
+        if (resource == null) {
             return;
         }
-        onClose.set(current);
-        if (terminated.get() && onClose.compareAndSet(current, () -> {
-        })) {
-            FunctionKit.runUnwrapped(current);
+        try {
+            resource.close();
+        } catch (final Exception e) {
+            Logger.warn(
+                    false,
+                    "Fabric",
+                    e,
+                    "Unable to close an SSE session resource: type={}",
+                    resource.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Atomically consumes and runs the current factory-removal hook, if one is installed.
+     */
+    private void notifyClose() {
+        final RunnableX hook = onClose.getAndSet(null);
+        if (hook != null) {
+            FunctionKit.runUnwrapped(hook);
         }
     }
 
@@ -423,6 +407,18 @@ public class SseSession implements Session {
             return;
         }
         cancel(reference.getAndSet(next));
+    }
+
+    /**
+     * Validates and returns a required reference.
+     *
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
@@ -464,13 +460,17 @@ public class SseSession implements Session {
     }
 
     /**
-     * Atomically consumes and runs the current factory-removal hook, if one is installed.
+     * Replaces LifecycleScope's generated operation tag with the runner-owned identifier.
+     *
+     * @param event       lifecycle event whose marker, time, tags, and cause are preserved
+     * @param operationId runner-owned identifier replacing the generated operation tag
+     * @return event carrying the shared identifier
+     * @throws ValidateException if {@code event} is {@code null}
      */
-    private void notifyClose() {
-        final RunnableX hook = onClose.getAndSet(null);
-        if (hook != null) {
-            FunctionKit.runUnwrapped(hook);
-        }
+    private static FabricEvent withOperationId(final FabricEvent event, final String operationId) {
+        final FabricEvent current = require(event, "SSE lifecycle event");
+        return new FabricEvent(current.marker(), current.time(),
+                current.tags().with(Builder.TAG_OPERATION_ID, operationId), current.cause());
     }
 
     /**

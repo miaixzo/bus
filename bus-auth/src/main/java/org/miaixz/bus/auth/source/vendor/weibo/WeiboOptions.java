@@ -104,6 +104,27 @@ public record WeiboOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
     }
 
     /**
+     * Returns a diagnostic representation without App Key, credential-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "WeiboOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<WeiboOptions> type() {
+        return WeiboOptions.class;
+    }
+
+    /**
      * Requires one exact credential-free absolute HTTP(S) callback without fragment.
      *
      * @param redirectUri registered callback container
@@ -126,27 +147,6 @@ public record WeiboOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
         } catch (URISyntaxException cause) {
             throw new ValidateException("Weibo redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<WeiboOptions> type() {
-        return WeiboOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without App Key, credential-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "WeiboOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

@@ -72,6 +72,33 @@ public class FileBody implements RequestBody {
     }
 
     /**
+     * Returns the saved file length.
+     *
+     * @return length
+     */
+    public long length() {
+        return length;
+    }
+
+    /**
+     * Returns the media type.
+     *
+     * @return media type
+     */
+    public MediaType media() {
+        return media;
+    }
+
+    /**
+     * Returns the lazy file payload.
+     *
+     * @return payload
+     */
+    public Payload payload() {
+        return payload;
+    }
+
+    /**
      * Creates a file body.
      *
      * @param path  file path
@@ -97,33 +124,6 @@ public class FileBody implements RequestBody {
      */
     public Path path() {
         return path;
-    }
-
-    /**
-     * Returns the media type.
-     *
-     * @return media type
-     */
-    public MediaType media() {
-        return media;
-    }
-
-    /**
-     * Returns the saved file length.
-     *
-     * @return length
-     */
-    public long length() {
-        return length;
-    }
-
-    /**
-     * Returns the lazy file payload.
-     *
-     * @return payload
-     */
-    public Payload payload() {
-        return payload;
     }
 
 }

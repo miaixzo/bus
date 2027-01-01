@@ -22,6 +22,9 @@ package org.miaixz.bus.spring.context;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 
+import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.spring.context.resolver.ContextResolver.Request;
+
 /**
  * Explicit capture, installation, and cross-boundary context transfer operations.
  *
@@ -30,7 +33,7 @@ import java.util.concurrent.Callable;
 public final class ContextTransfer {
 
     /**
-     * Prevents instantiation of the static context transfer utility.
+     * Private constructor for static context transfer operations.
      */
     private ContextTransfer() {
         // No initialization required.
@@ -57,6 +60,25 @@ public final class ContextTransfer {
     }
 
     /**
+     * Carries the current dispatch to a framework-managed web worker. Background tasks use {@link #wrap(Runnable)}.
+     *
+     * @param task request continuation
+     * @return scoped work, or the original task outside a web request
+     */
+    public static Runnable dispatch(Runnable task) {
+        var request = ContextCarrier.request();
+        if (request == null) {
+            return task;
+        }
+        ContextState state = capture();
+        return () -> {
+            try (var ignored = install(request.get() == Request.EMPTY ? ContextState.empty() : state, request)) {
+                task.run();
+            }
+        };
+    }
+
+    /**
      * Installs an immutable state on the current thread.
      *
      * @param state state to install; {@code null} installs the shared empty state
@@ -64,6 +86,17 @@ public final class ContextTransfer {
      */
     public static ContextScope install(ContextState state) {
         return ContextCarrier.install(state);
+    }
+
+    /**
+     * Installs the request only for a framework-managed HTTP continuation.
+     *
+     * @param state   execution snapshot
+     * @param request scoped request lookup
+     * @return scope to close on the installing thread
+     */
+    public static ContextScope install(ContextState state, SupplierX<Request> request) {
+        return ContextCarrier.install(state, request);
     }
 
     /**
@@ -128,8 +161,6 @@ public final class ContextTransfer {
 
     /**
      * Selects which parts of a captured context may cross an execution boundary.
-     *
-     * @author Kimi Liu
      */
     public enum Mode {
 

@@ -18,8 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides encapsulation related to {@link java.lang.reflect.Method}. This package contains utilities for working with
- * methods, including method invocation and reflection.
+ * Looks up, matches, and invokes {@link java.lang.reflect.Method} instances through reflection.
  *
  * @author Kimi Liu
  */

@@ -94,20 +94,12 @@ public class DnsRecordSet {
     }
 
     /**
-     * Creates an Internet-class DNS RRSet.
+     * Returns record-data values.
      *
-     * @param name owner name
-     * @param type DNS record type
-     * @param ttl  unsigned 32-bit TTL
-     * @param data record-data values
-     * @return immutable RRSet
+     * @return immutable record-data values
      */
-    public static DnsRecordSet of(
-            final String name,
-            final DnsRecordType type,
-            final long ttl,
-            final List<DnsRecordData> data) {
-        return new DnsRecordSet(name, type, ttl, data);
+    public List<DnsRecordData> data() {
+        return data;
     }
 
     /**
@@ -139,34 +131,60 @@ public class DnsRecordSet {
     }
 
     /**
-     * Validates and copies record-data values.
-     *
-     * @param data     source data values
-     * @param typeCode expected type code
-     * @return immutable data values
-     */
-    private static List<DnsRecordData> immutableData(final List<DnsRecordData> data, final int typeCode) {
-        if (data == null || data.isEmpty()) {
-            throw new ValidateException("DNS RRSet data must not be empty");
-        }
-        for (final DnsRecordData value : data) {
-            if (value == null) {
-                throw new ValidateException("DNS RRSet data must not contain null");
-            }
-            if (value.typeCode() != typeCode) {
-                throw new ValidateException("DNS RRSet data type must match the RRSet type");
-            }
-        }
-        return List.copyOf(data);
-    }
-
-    /**
      * Returns the owner name.
      *
      * @return canonical owner name
      */
     public String name() {
         return name;
+    }
+
+    /**
+     * Creates an Internet-class DNS RRSet.
+     *
+     * @param name owner name
+     * @param type DNS record type
+     * @param ttl  unsigned 32-bit TTL
+     * @param data record-data values
+     * @return immutable RRSet
+     */
+    public static DnsRecordSet of(
+            final String name,
+            final DnsRecordType type,
+            final long ttl,
+            final List<DnsRecordData> data) {
+        return new DnsRecordSet(name, type, ttl, data);
+    }
+
+    /**
+     * Returns the numeric DNS record class.
+     *
+     * @return unsigned 16-bit class code
+     */
+    public int recordClass() {
+        return recordClass;
+    }
+
+    /**
+     * Converts this RRSet into runtime DNS records.
+     *
+     * @return immutable DNS records
+     */
+    public List<DnsRecord> toRecords() {
+        final ArrayList<DnsRecord> records = new ArrayList<>(data.size());
+        for (final DnsRecordData value : data) {
+            records.add(value.toRecord(name, recordClass, ttl));
+        }
+        return List.copyOf(records);
+    }
+
+    /**
+     * Returns the RRSet TTL.
+     *
+     * @return unsigned 32-bit TTL
+     */
+    public long ttl() {
+        return ttl;
     }
 
     /**
@@ -188,43 +206,25 @@ public class DnsRecordSet {
     }
 
     /**
-     * Returns the numeric DNS record class.
+     * Validates and copies record-data values.
      *
-     * @return unsigned 16-bit class code
+     * @param data     source data values
+     * @param typeCode expected type code
+     * @return immutable data values
      */
-    public int recordClass() {
-        return recordClass;
-    }
-
-    /**
-     * Returns the RRSet TTL.
-     *
-     * @return unsigned 32-bit TTL
-     */
-    public long ttl() {
-        return ttl;
-    }
-
-    /**
-     * Returns record-data values.
-     *
-     * @return immutable record-data values
-     */
-    public List<DnsRecordData> data() {
-        return data;
-    }
-
-    /**
-     * Converts this RRSet into runtime DNS records.
-     *
-     * @return immutable DNS records
-     */
-    public List<DnsRecord> toRecords() {
-        final ArrayList<DnsRecord> records = new ArrayList<>(data.size());
-        for (final DnsRecordData value : data) {
-            records.add(value.toRecord(name, recordClass, ttl));
+    private static List<DnsRecordData> immutableData(final List<DnsRecordData> data, final int typeCode) {
+        if (data == null || data.isEmpty()) {
+            throw new ValidateException("DNS RRSet data must not be empty");
         }
-        return List.copyOf(records);
+        for (final DnsRecordData value : data) {
+            if (value == null) {
+                throw new ValidateException("DNS RRSet data must not contain null");
+            }
+            if (value.typeCode() != typeCode) {
+                throw new ValidateException("DNS RRSet data type must match the RRSet type");
+            }
+        }
+        return List.copyOf(data);
     }
 
 }

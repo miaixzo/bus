@@ -25,11 +25,20 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.nimble.codec.mp4.MP4FileType;
 
 /**
- * Defines the XPEGParser contract.
+ * Extracts DICOM metadata, code-stream locations and transfer-syntax identifiers from compressed image or video
+ * streams.
  *
  * @author Kimi Liu
  */
 public interface XPEGParser {
+
+    /**
+     * Gets the attributes.
+     *
+     * @param attrs the attrs.
+     * @return the attributes.
+     */
+    Attributes getAttributes(Attributes attrs);
 
     /**
      * Gets the code stream position.
@@ -39,13 +48,6 @@ public interface XPEGParser {
     long getCodeStreamPosition();
 
     /**
-     * Gets the position after app segments.
-     *
-     * @return the position after app segments.
-     */
-    long getPositionAfterAPPSegments();
-
-    /**
      * Gets the mp4 file type.
      *
      * @return the mp4 file type.
@@ -53,12 +55,11 @@ public interface XPEGParser {
     MP4FileType getMP4FileType();
 
     /**
-     * Gets the attributes.
+     * Gets the position after app segments.
      *
-     * @param attrs the attrs.
-     * @return the attributes.
+     * @return the position after app segments.
      */
-    Attributes getAttributes(Attributes attrs);
+    long getPositionAfterAPPSegments();
 
     /**
      * Gets the transfer syntax uid.

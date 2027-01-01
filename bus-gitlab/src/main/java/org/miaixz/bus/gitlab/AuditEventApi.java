@@ -49,6 +49,22 @@ public class AuditEventApi extends AbstractApi {
     }
 
     /**
+     * Get a specific instance audit event.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /audit_events/:id</code>
+     * </pre>
+     *
+     * @param auditEventId the auditEventId, required
+     * @return the group Audit event
+     * @throws RelevantException if any exception occurs
+     */
+    public AuditEvent getAuditEvent(Long auditEventId) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "audit_events", auditEventId);
+        return (response.readEntity(AuditEvent.class));
+    }
+
+    /**
      * Get a List of the group audit events viewable by Maintainer or an Owner of the group.
      *
      * <pre>
@@ -114,22 +130,6 @@ public class AuditEventApi extends AbstractApi {
             String entityType,
             Long entityId) throws RelevantException {
         return (getAuditEvents(createdAfter, createdBefore, entityType, entityId, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a specific instance audit event.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /audit_events/:id</code>
-     * </pre>
-     *
-     * @param auditEventId the auditEventId, required
-     * @return the group Audit event
-     * @throws RelevantException if any exception occurs
-     */
-    public AuditEvent getAuditEvent(Long auditEventId) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "audit_events", auditEventId);
-        return (response.readEntity(AuditEvent.class));
     }
 
 }

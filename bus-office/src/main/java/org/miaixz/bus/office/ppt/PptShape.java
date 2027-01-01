@@ -49,77 +49,6 @@ public class PptShape {
     }
 
     /**
-     * Gets the underlying {@link XSLFShape}.
-     *
-     * @return The wrapped shape.
-     */
-    public XSLFShape getShape() {
-        return this.shape;
-    }
-
-    /**
-     * Sets the anchor (position and size) of this shape. Only applies to {@link XSLFSimpleShape} subclasses.
-     *
-     * @param x      The x position in points.
-     * @param y      The y position in points.
-     * @param width  The width in points.
-     * @param height The height in points.
-     * @return This {@code PptShape} instance, for chaining.
-     */
-    public PptShape setAnchor(final double x, final double y, final double width, final double height) {
-        if (this.shape instanceof XSLFSimpleShape simpleShape) {
-            simpleShape.setAnchor(new Rectangle2D.Double(x, y, width, height));
-        }
-        return this;
-    }
-
-    /**
-     * Gets the anchor rectangle of this shape.
-     *
-     * @return The anchor as a {@link Rectangle2D}, or {@code null} if not a simple shape.
-     */
-    public Rectangle2D getAnchor() {
-        if (this.shape instanceof XSLFSimpleShape simpleShape) {
-            return simpleShape.getAnchor();
-        }
-        return null;
-    }
-
-    /**
-     * Sets the rotation angle of this shape. Only applies to {@link XSLFSimpleShape} subclasses.
-     *
-     * @param angle The rotation angle in degrees.
-     * @return This {@code PptShape} instance, for chaining.
-     */
-    public PptShape setRotation(final double angle) {
-        if (this.shape instanceof XSLFSimpleShape simpleShape) {
-            simpleShape.setRotation(angle);
-        }
-        return this;
-    }
-
-    /**
-     * Sets text content if this shape is a text shape. Clears existing text and adds new content with optional style.
-     *
-     * @param text  The text content.
-     * @param style The style to apply. May be {@code null} for default styling.
-     * @return This {@code PptShape} instance, for chaining.
-     */
-    public PptShape setText(final String text, final PptStyle style) {
-        if (this.shape instanceof XSLFTextShape textShape) {
-            textShape.clearText();
-            final XSLFTextParagraph paragraph = textShape.addNewTextParagraph();
-            final XSLFTextRun run = paragraph.addNewTextRun();
-            run.setText(text);
-            if (null != style) {
-                style.fill(run);
-                style.fill(paragraph);
-            }
-        }
-        return this;
-    }
-
-    /**
      * Adds a text paragraph to this shape if it is a text shape.
      *
      * @param text  The text content.
@@ -135,6 +64,135 @@ public class PptShape {
                 style.fill(run);
                 style.fill(paragraph);
             }
+        }
+        return this;
+    }
+
+    /**
+     * Returns the shape as an auto shape, or {@code null} if it is not one.
+     *
+     * @return The {@link XSLFAutoShape}, or {@code null}.
+     */
+    public XSLFAutoShape asAutoShape() {
+        return this.shape instanceof XSLFAutoShape as ? as : null;
+    }
+
+    /**
+     * Returns the shape as a picture shape, or {@code null} if it is not one.
+     *
+     * @return The {@link XSLFPictureShape}, or {@code null}.
+     */
+    public XSLFPictureShape asPictureShape() {
+        return this.shape instanceof XSLFPictureShape ps ? ps : null;
+    }
+
+    /**
+     * Returns the shape as a table, or {@code null} if it is not one.
+     *
+     * @return The {@link XSLFTable}, or {@code null}.
+     */
+    public XSLFTable asTable() {
+        return this.shape instanceof XSLFTable t ? t : null;
+    }
+
+    /**
+     * Returns the shape as a text shape, or {@code null} if it is not one.
+     *
+     * @return The {@link XSLFTextShape}, or {@code null}.
+     */
+    public XSLFTextShape asTextShape() {
+        return this.shape instanceof XSLFTextShape ts ? ts : null;
+    }
+
+    /**
+     * Gets the anchor rectangle of this shape.
+     *
+     * @return The anchor as a {@link Rectangle2D}, or {@code null} if not a simple shape.
+     */
+    public Rectangle2D getAnchor() {
+        if (this.shape instanceof XSLFSimpleShape simpleShape) {
+            return simpleShape.getAnchor();
+        }
+        return null;
+    }
+
+    /**
+     * Gets the underlying {@link XSLFShape}.
+     *
+     * @return The wrapped shape.
+     */
+    public XSLFShape getShape() {
+        return this.shape;
+    }
+
+    /**
+     * Gets the {@link Type} of this shape.
+     *
+     * @return The shape type.
+     */
+    public Type getType() {
+        if (this.shape instanceof XSLFTable) {
+            return Type.TABLE;
+        } else if (this.shape instanceof XSLFPictureShape) {
+            return Type.PICTURE;
+        } else if (this.shape instanceof XSLFAutoShape) {
+            return Type.AUTO_SHAPE;
+        } else if (this.shape instanceof XSLFGroupShape) {
+            return Type.GROUP;
+        } else if (this.shape instanceof XSLFTextShape) {
+            return Type.TEXT;
+        }
+        return Type.OTHER;
+    }
+
+    /**
+     * Checks if this shape is an auto shape.
+     *
+     * @return {@code true} if the shape is an auto shape.
+     */
+    public boolean isAutoShape() {
+        return this.shape instanceof XSLFAutoShape;
+    }
+
+    /**
+     * Checks if this shape is a picture shape.
+     *
+     * @return {@code true} if the shape is a picture shape.
+     */
+    public boolean isPictureShape() {
+        return this.shape instanceof XSLFPictureShape;
+    }
+
+    /**
+     * Checks if this shape is a table.
+     *
+     * @return {@code true} if the shape is a table.
+     */
+    public boolean isTable() {
+        return this.shape instanceof XSLFTable;
+    }
+
+    /**
+     * Checks if this shape is a text shape.
+     *
+     * @return {@code true} if the shape is a text shape.
+     */
+    public boolean isTextShape() {
+        return this.shape instanceof XSLFTextShape;
+    }
+
+    /**
+     * Sets the anchor (position and size) of this shape. Only applies to {@link XSLFSimpleShape} subclasses.
+     *
+     * @param x      The x position in points.
+     * @param y      The y position in points.
+     * @param width  The width in points.
+     * @param height The height in points.
+     * @return This {@code PptShape} instance, for chaining.
+     */
+    public PptShape setAnchor(final double x, final double y, final double width, final double height) {
+        if (this.shape instanceof XSLFSimpleShape simpleShape) {
+            simpleShape.setAnchor(new Rectangle2D.Double(x, y, width, height));
         }
         return this;
     }
@@ -179,95 +237,37 @@ public class PptShape {
     }
 
     /**
-     * Gets the {@link Type} of this shape.
+     * Sets the rotation angle of this shape. Only applies to {@link XSLFSimpleShape} subclasses.
      *
-     * @return The shape type.
+     * @param angle The rotation angle in degrees.
+     * @return This {@code PptShape} instance, for chaining.
      */
-    public Type getType() {
-        if (this.shape instanceof XSLFTable) {
-            return Type.TABLE;
-        } else if (this.shape instanceof XSLFPictureShape) {
-            return Type.PICTURE;
-        } else if (this.shape instanceof XSLFAutoShape) {
-            return Type.AUTO_SHAPE;
-        } else if (this.shape instanceof XSLFGroupShape) {
-            return Type.GROUP;
-        } else if (this.shape instanceof XSLFTextShape) {
-            return Type.TEXT;
+    public PptShape setRotation(final double angle) {
+        if (this.shape instanceof XSLFSimpleShape simpleShape) {
+            simpleShape.setRotation(angle);
         }
-        return Type.OTHER;
+        return this;
     }
 
     /**
-     * Checks if this shape is a text shape.
+     * Sets text content if this shape is a text shape. Clears existing text and adds new content with optional style.
      *
-     * @return {@code true} if the shape is a text shape.
+     * @param text  The text content.
+     * @param style The style to apply. May be {@code null} for default styling.
+     * @return This {@code PptShape} instance, for chaining.
      */
-    public boolean isTextShape() {
-        return this.shape instanceof XSLFTextShape;
-    }
-
-    /**
-     * Checks if this shape is a picture shape.
-     *
-     * @return {@code true} if the shape is a picture shape.
-     */
-    public boolean isPictureShape() {
-        return this.shape instanceof XSLFPictureShape;
-    }
-
-    /**
-     * Checks if this shape is a table.
-     *
-     * @return {@code true} if the shape is a table.
-     */
-    public boolean isTable() {
-        return this.shape instanceof XSLFTable;
-    }
-
-    /**
-     * Checks if this shape is an auto shape.
-     *
-     * @return {@code true} if the shape is an auto shape.
-     */
-    public boolean isAutoShape() {
-        return this.shape instanceof XSLFAutoShape;
-    }
-
-    /**
-     * Returns the shape as a text shape, or {@code null} if it is not one.
-     *
-     * @return The {@link XSLFTextShape}, or {@code null}.
-     */
-    public XSLFTextShape asTextShape() {
-        return this.shape instanceof XSLFTextShape ts ? ts : null;
-    }
-
-    /**
-     * Returns the shape as a picture shape, or {@code null} if it is not one.
-     *
-     * @return The {@link XSLFPictureShape}, or {@code null}.
-     */
-    public XSLFPictureShape asPictureShape() {
-        return this.shape instanceof XSLFPictureShape ps ? ps : null;
-    }
-
-    /**
-     * Returns the shape as a table, or {@code null} if it is not one.
-     *
-     * @return The {@link XSLFTable}, or {@code null}.
-     */
-    public XSLFTable asTable() {
-        return this.shape instanceof XSLFTable t ? t : null;
-    }
-
-    /**
-     * Returns the shape as an auto shape, or {@code null} if it is not one.
-     *
-     * @return The {@link XSLFAutoShape}, or {@code null}.
-     */
-    public XSLFAutoShape asAutoShape() {
-        return this.shape instanceof XSLFAutoShape as ? as : null;
+    public PptShape setText(final String text, final PptStyle style) {
+        if (this.shape instanceof XSLFTextShape textShape) {
+            textShape.clearText();
+            final XSLFTextParagraph paragraph = textShape.addNewTextParagraph();
+            final XSLFTextRun run = paragraph.addNewTextRun();
+            run.setText(text);
+            if (null != style) {
+                style.fill(run);
+                style.fill(paragraph);
+            }
+        }
+        return this;
     }
 
     /**
@@ -317,8 +317,6 @@ public class PptShape {
 
     /**
      * Shape type enumeration.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
         /**
@@ -351,8 +349,6 @@ public class PptShape {
     /**
      * Structured data extracted from a single shape, including type, position, text content, table data, and picture
      * metadata.
-     *
-     * @author Kimi Liu
      */
     public static class Data {
 
@@ -399,21 +395,12 @@ public class PptShape {
         }
 
         /**
-         * Gets the shape type.
+         * Gets the anchor rectangle.
          *
-         * @return The {@link Type}.
+         * @return The anchor as a {@link Rectangle2D}.
          */
-        public Type getType() {
-            return type;
-        }
-
-        /**
-         * Sets the shape type.
-         *
-         * @param type The shape type.
-         */
-        public void setType(final Type type) {
-            this.type = type;
+        public Rectangle2D getAnchor() {
+            return anchor;
         }
 
         /**
@@ -426,84 +413,12 @@ public class PptShape {
         }
 
         /**
-         * Sets the shape name.
-         *
-         * @param name The shape name.
-         */
-        public void setName(final String name) {
-            this.name = name;
-        }
-
-        /**
-         * Gets the text content.
-         *
-         * @return The text content, or {@code null} if not a text shape.
-         */
-        public String getText() {
-            return text;
-        }
-
-        /**
-         * Sets the text content.
-         *
-         * @param text The text content.
-         */
-        public void setText(final String text) {
-            this.text = text;
-        }
-
-        /**
-         * Gets the anchor rectangle.
-         *
-         * @return The anchor as a {@link Rectangle2D}.
-         */
-        public Rectangle2D getAnchor() {
-            return anchor;
-        }
-
-        /**
-         * Sets the anchor rectangle.
-         *
-         * @param anchor The anchor rectangle.
-         */
-        public void setAnchor(final Rectangle2D anchor) {
-            this.anchor = anchor;
-        }
-
-        /**
-         * Gets the table data.
-         *
-         * @return A 2D string array, or {@code null} if not a table shape.
-         */
-        public String[][] getTableData() {
-            return tableData;
-        }
-
-        /**
-         * Sets the table data.
-         *
-         * @param tableData The 2D string array.
-         */
-        public void setTableData(final String[][] tableData) {
-            this.tableData = tableData;
-        }
-
-        /**
          * Gets the picture content type.
          *
          * @return The content type string, or {@code null} if not a picture shape.
          */
         public String getPictureContentType() {
             return pictureContentType;
-        }
-
-        /**
-         * Sets the picture content type.
-         *
-         * @param pictureContentType The content type string.
-         */
-        public void setPictureContentType(final String pictureContentType) {
-            this.pictureContentType = pictureContentType;
         }
 
         /**
@@ -516,12 +431,93 @@ public class PptShape {
         }
 
         /**
+         * Gets the table data.
+         *
+         * @return A 2D string array, or {@code null} if not a table shape.
+         */
+        public String[][] getTableData() {
+            return tableData;
+        }
+
+        /**
+         * Gets the text content.
+         *
+         * @return The text content, or {@code null} if not a text shape.
+         */
+        public String getText() {
+            return text;
+        }
+
+        /**
+         * Gets the shape type.
+         *
+         * @return The {@link Type}.
+         */
+        public Type getType() {
+            return type;
+        }
+
+        /**
+         * Sets the anchor rectangle.
+         *
+         * @param anchor The anchor rectangle.
+         */
+        public void setAnchor(final Rectangle2D anchor) {
+            this.anchor = anchor;
+        }
+
+        /**
+         * Sets the shape name.
+         *
+         * @param name The shape name.
+         */
+        public void setName(final String name) {
+            this.name = name;
+        }
+
+        /**
+         * Sets the picture content type.
+         *
+         * @param pictureContentType The content type string.
+         */
+        public void setPictureContentType(final String pictureContentType) {
+            this.pictureContentType = pictureContentType;
+        }
+
+        /**
          * Sets the picture file name.
          *
          * @param pictureFileName The file name.
          */
         public void setPictureFileName(final String pictureFileName) {
             this.pictureFileName = pictureFileName;
+        }
+
+        /**
+         * Sets the table data.
+         *
+         * @param tableData The 2D string array.
+         */
+        public void setTableData(final String[][] tableData) {
+            this.tableData = tableData;
+        }
+
+        /**
+         * Sets the text content.
+         *
+         * @param text The text content.
+         */
+        public void setText(final String text) {
+            this.text = text;
+        }
+
+        /**
+         * Sets the shape type.
+         *
+         * @param type The shape type.
+         */
+        public void setType(final Type type) {
+            this.type = type;
         }
 
     }

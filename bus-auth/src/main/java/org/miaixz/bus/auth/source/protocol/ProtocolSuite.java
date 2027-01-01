@@ -84,16 +84,6 @@ public class ProtocolSuite implements ProtocolRegistry {
     }
 
     /**
-     * Loads every visible protocol connector from the unified Source SPI in stable protocol order.
-     *
-     * @return mutable suite containing all visible protocol registrations
-     * @throws ValidateException if no connector is visible or registrations conflict
-     */
-    public static ProtocolSuite load() {
-        return (ProtocolSuite) new ProtocolSuite().registerAll(SourceDiscovery.load().requireProtocols());
-    }
-
-    /**
      * Binds one Source driver to the active protocol registration.
      *
      * @param driver Source driver to bind
@@ -129,6 +119,17 @@ public class ProtocolSuite implements ProtocolRegistry {
             emitted.add(driver);
         }
         return this;
+    }
+
+    /**
+     * Reports whether a protocol registration is currently registered.
+     *
+     * @param key protocol registration key
+     * @return {@code true} when registered
+     */
+    @Override
+    public synchronized boolean contains(final Protocol key) {
+        return registrations.containsKey(Assert.notNull(key, "Protocol connector key must not be null"));
     }
 
     /**
@@ -201,17 +202,6 @@ public class ProtocolSuite implements ProtocolRegistry {
     }
 
     /**
-     * Reports whether a protocol registration is currently registered.
-     *
-     * @param key protocol registration key
-     * @return {@code true} when registered
-     */
-    @Override
-    public synchronized boolean contains(final Protocol key) {
-        return registrations.containsKey(Assert.notNull(key, "Protocol connector key must not be null"));
-    }
-
-    /**
      * Freezes this suite and returns all configured Source drivers in deterministic registration order.
      *
      * @return immutable Source driver list
@@ -230,6 +220,16 @@ public class ProtocolSuite implements ProtocolRegistry {
                 registrations.size(),
                 drivers.size());
         return new ProtocolModule(drivers);
+    }
+
+    /**
+     * Loads every visible protocol connector from the unified Source SPI in stable protocol order.
+     *
+     * @return mutable suite containing all visible protocol registrations
+     * @throws ValidateException if no connector is visible or registrations conflict
+     */
+    public static ProtocolSuite load() {
+        return (ProtocolSuite) new ProtocolSuite().registerAll(SourceDiscovery.load().requireProtocols());
     }
 
     /**
@@ -276,6 +276,15 @@ public class ProtocolSuite implements ProtocolRegistry {
     }
 
     /**
+     * Rejects mutation after this suite has frozen its driver registrations.
+     */
+    private void mutable() {
+        if (frozen) {
+            throw new ValidateException("Protocol registry is already frozen");
+        }
+    }
+
+    /**
      * Commits detached staging state after a complete successful operation.
      *
      * @param staged successfully mutated staging suite
@@ -285,15 +294,6 @@ public class ProtocolSuite implements ProtocolRegistry {
         registrations.putAll(staged.registrations);
         schemes.clear();
         schemes.addAll(staged.schemes);
-    }
-
-    /**
-     * Rejects mutation after this suite has frozen its driver registrations.
-     */
-    private void mutable() {
-        if (frozen) {
-            throw new ValidateException("Protocol registry is already frozen");
-        }
     }
 
 }

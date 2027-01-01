@@ -58,6 +58,28 @@ class PagerSpliterator<T> implements Spliterator<T> {
     }
 
     /**
+     * Executes the characteristics operation.
+     *
+     * @return the result
+     */
+
+    @Override
+    public int characteristics() {
+        return SIZED | NONNULL;
+    }
+
+    /**
+     * Executes the estimate size operation.
+     *
+     * @return the result
+     */
+
+    @Override
+    public long estimateSize() {
+        return pager.getTotalItems();
+    }
+
+    /**
      * Executes the try advance operation.
      *
      * @param action the action value
@@ -91,28 +113,6 @@ class PagerSpliterator<T> implements Spliterator<T> {
     @Override
     public Spliterator<T> trySplit() {
         return null;
-    }
-
-    /**
-     * Executes the estimate size operation.
-     *
-     * @return the result
-     */
-
-    @Override
-    public long estimateSize() {
-        return pager.getTotalItems();
-    }
-
-    /**
-     * Executes the characteristics operation.
-     *
-     * @return the result
-     */
-
-    @Override
-    public int characteristics() {
-        return SIZED | NONNULL;
     }
 
 }

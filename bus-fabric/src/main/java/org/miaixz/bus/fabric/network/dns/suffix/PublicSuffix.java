@@ -88,16 +88,6 @@ public class PublicSuffix {
     }
 
     /**
-     * Returns whether a host lacks a registrable owner-domain boundary.
-     *
-     * @param domain host name or address literal to normalize and inspect
-     * @return {@code true} when the host is itself a public suffix or is an address literal
-     */
-    public static boolean isPublic(final String domain) {
-        return effectiveTldPlusOne(domain) == null;
-    }
-
-    /**
      * Returns the effective top-level domain plus one.
      *
      * @param domain host name or address literal to normalize and inspect
@@ -113,6 +103,16 @@ public class PublicSuffix {
     }
 
     /**
+     * Returns whether a host lacks a registrable owner-domain boundary.
+     *
+     * @param domain host name or address literal to normalize and inspect
+     * @return {@code true} when the host is itself a public suffix or is an address literal
+     */
+    public static boolean isPublic(final String domain) {
+        return effectiveTldPlusOne(domain) == null;
+    }
+
+    /**
      * Returns the matching public suffix rule for a domain.
      *
      * @param domain host name or address literal to normalize and inspect
@@ -125,39 +125,6 @@ public class PublicSuffix {
             return null;
         }
         return String.join(Symbol.DOT, instance().findMatchingRule(IDN.toUnicode(normalized).split("\\.")));
-    }
-
-    /**
-     * Returns the shared public suffix list.
-     *
-     * @return process-wide lazily created public-suffix matcher
-     */
-    private static PublicSuffix instance() {
-        return Instances.get(PublicSuffix.class.getName(), PublicSuffix::new);
-    }
-
-    /**
-     * Normalizes a domain for suffix checks.
-     *
-     * @param domain host value from which leading dots are removed
-     * @return normalized ASCII host representation suitable for suffix matching
-     */
-    private static String normalize(final String domain) {
-        String normalized = domain;
-        while (normalized != null && normalized.startsWith(Symbol.DOT)) {
-            normalized = normalized.substring(Normal._1);
-        }
-        return NetKit.normalizeHost(normalized, "Public suffix domain");
-    }
-
-    /**
-     * Returns whether a domain is an address literal.
-     *
-     * @param domain normalized host to classify
-     * @return {@code true} for an IPv4 match or any colon-containing IPv6-style literal
-     */
-    private static boolean isAddressLiteral(final String domain) {
-        return domain.indexOf(Symbol.C_COLON) >= Normal._0 || Pattern.IPV4_PATTERN.matcher(domain).matches();
     }
 
     /**
@@ -246,36 +213,6 @@ public class PublicSuffix {
     }
 
     /**
-     * Returns the effective top-level domain plus one by referencing the public suffix list.
-     *
-     * @param domain normalized punycode domain to evaluate
-     * @return registrable punycode domain, or {@code null} when the input consists only of a public suffix
-     */
-    private String getEffectiveTldPlusOne(final String domain) {
-        final String unicodeDomain = IDN.toUnicode(domain);
-        final String[] domainLabels = unicodeDomain.split("\\.");
-        final String[] rule = findMatchingRule(domainLabels);
-        if (domainLabels.length == rule.length && rule[Normal._0].charAt(Normal._0) != Symbol.C_NOT) {
-            return null;
-        }
-
-        final int firstLabelOffset;
-        if (rule[Normal._0].charAt(Normal._0) == Symbol.C_NOT) {
-            firstLabelOffset = domainLabels.length - rule.length;
-        } else {
-            firstLabelOffset = domainLabels.length - (rule.length + Normal._1);
-        }
-
-        final StringBuilder effectiveTldPlusOne = new StringBuilder();
-        final String[] punycodeLabels = domain.split("\\.");
-        for (int i = firstLabelOffset; i < punycodeLabels.length; i++) {
-            effectiveTldPlusOne.append(punycodeLabels[i]).append(Symbol.C_DOT);
-        }
-        effectiveTldPlusOne.deleteCharAt(effectiveTldPlusOne.length() - Normal._1);
-        return effectiveTldPlusOne.toString();
-    }
-
-    /**
      * Finds the matching public suffix rule.
      *
      * @param domainLabels Unicode domain labels ordered from leftmost to rightmost
@@ -354,31 +291,66 @@ public class PublicSuffix {
     }
 
     /**
-     * Loads the list, retrying interrupted reads and restoring the thread's interrupted status before returning.
-     * <p>
-     * Non-interruption I/O failures terminate the attempt; callers subsequently detect the missing byte arrays.
-     * </p>
+     * Returns the effective top-level domain plus one by referencing the public suffix list.
+     *
+     * @param domain normalized punycode domain to evaluate
+     * @return registrable punycode domain, or {@code null} when the input consists only of a public suffix
      */
-    private void readTheListUninterruptibly() {
-        boolean interrupted = false;
-        try {
-            while (true) {
-                try {
-                    readTheList();
-                    return;
-                } catch (final InterruptedIOException e) {
-                    Thread.interrupted();
-                    interrupted = true;
-                } catch (final IOException e) {
-                    return;
-                }
-            }
-        } finally {
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
-            readCompleteLatch.countDown();
+    private String getEffectiveTldPlusOne(final String domain) {
+        final String unicodeDomain = IDN.toUnicode(domain);
+        final String[] domainLabels = unicodeDomain.split("\\.");
+        final String[] rule = findMatchingRule(domainLabels);
+        if (domainLabels.length == rule.length && rule[Normal._0].charAt(Normal._0) != Symbol.C_NOT) {
+            return null;
         }
+
+        final int firstLabelOffset;
+        if (rule[Normal._0].charAt(Normal._0) == Symbol.C_NOT) {
+            firstLabelOffset = domainLabels.length - rule.length;
+        } else {
+            firstLabelOffset = domainLabels.length - (rule.length + Normal._1);
+        }
+
+        final StringBuilder effectiveTldPlusOne = new StringBuilder();
+        final String[] punycodeLabels = domain.split("\\.");
+        for (int i = firstLabelOffset; i < punycodeLabels.length; i++) {
+            effectiveTldPlusOne.append(punycodeLabels[i]).append(Symbol.C_DOT);
+        }
+        effectiveTldPlusOne.deleteCharAt(effectiveTldPlusOne.length() - Normal._1);
+        return effectiveTldPlusOne.toString();
+    }
+
+    /**
+     * Returns the shared public suffix list.
+     *
+     * @return process-wide lazily created public-suffix matcher
+     */
+    private static PublicSuffix instance() {
+        return Instances.get(PublicSuffix.class.getName(), PublicSuffix::new);
+    }
+
+    /**
+     * Returns whether a domain is an address literal.
+     *
+     * @param domain normalized host to classify
+     * @return {@code true} for an IPv4 match or any colon-containing IPv6-style literal
+     */
+    private static boolean isAddressLiteral(final String domain) {
+        return domain.indexOf(Symbol.C_COLON) >= Normal._0 || Pattern.IPV4_PATTERN.matcher(domain).matches();
+    }
+
+    /**
+     * Normalizes a domain for suffix checks.
+     *
+     * @param domain host value from which leading dots are removed
+     * @return normalized ASCII host representation suitable for suffix matching
+     */
+    private static String normalize(final String domain) {
+        String normalized = domain;
+        while (normalized != null && normalized.startsWith(Symbol.DOT)) {
+            normalized = normalized.substring(Normal._1);
+        }
+        return NetKit.normalizeHost(normalized, "Public suffix domain");
     }
 
     /**
@@ -407,6 +379,34 @@ public class PublicSuffix {
         synchronized (this) {
             publicSuffixListBytes = publicSuffixBytes;
             publicSuffixExceptionListBytes = publicSuffixExceptionBytes;
+        }
+    }
+
+    /**
+     * Loads the list, retrying interrupted reads and restoring the thread's interrupted status before returning.
+     * <p>
+     * Non-interruption I/O failures terminate the attempt; callers subsequently detect the missing byte arrays.
+     * </p>
+     */
+    private void readTheListUninterruptibly() {
+        boolean interrupted = false;
+        try {
+            while (true) {
+                try {
+                    readTheList();
+                    return;
+                } catch (final InterruptedIOException e) {
+                    Thread.interrupted();
+                    interrupted = true;
+                } catch (final IOException e) {
+                    return;
+                }
+            }
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            readCompleteLatch.countDown();
         }
     }
 

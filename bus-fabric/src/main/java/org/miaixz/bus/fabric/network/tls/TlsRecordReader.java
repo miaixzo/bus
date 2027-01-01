@@ -96,21 +96,12 @@ final class TlsRecordReader {
     }
 
     /**
-     * Grows a direct buffer while preserving bytes currently stored in write mode.
+     * Returns whether a clean TLS close was observed.
      *
-     * @param current direct buffer in write mode whose stored bytes are preserved
-     * @param hint    provider-reported minimum capacity candidate
-     * @return larger direct buffer in write mode with preserved bytes preceding its position
+     * @return true after the engine reports CLOSED
      */
-    private static ByteBuffer grow(final ByteBuffer current, final int hint) {
-        final int capacity = Math.max(hint, current.capacity() << 1);
-        if (capacity <= current.capacity()) {
-            throw new ProtocolException("TLS buffer cannot grow safely");
-        }
-        current.flip();
-        final ByteBuffer grown = ByteBuffer.allocateDirect(capacity);
-        grown.put(current);
-        return grown;
+    boolean closed() {
+        return closed;
     }
 
     /**
@@ -174,15 +165,6 @@ final class TlsRecordReader {
     }
 
     /**
-     * Returns the number of engine unwrap operations.
-     *
-     * @return engine unwrap call count
-     */
-    long unwrapCount() {
-        return unwrapCount;
-    }
-
-    /**
      * Returns the number of productive encrypted transport reads.
      *
      * @return encrypted transport read count
@@ -192,12 +174,12 @@ final class TlsRecordReader {
     }
 
     /**
-     * Returns whether a clean TLS close was observed.
+     * Returns the number of engine unwrap operations.
      *
-     * @return true after the engine reports CLOSED
+     * @return engine unwrap call count
      */
-    boolean closed() {
-        return closed;
+    long unwrapCount() {
+        return unwrapCount;
     }
 
     /**
@@ -221,6 +203,24 @@ final class TlsRecordReader {
         }
         encrypted.flip();
         return read >= 0L && encrypted.hasRemaining();
+    }
+
+    /**
+     * Grows a direct buffer while preserving bytes currently stored in write mode.
+     *
+     * @param current direct buffer in write mode whose stored bytes are preserved
+     * @param hint    provider-reported minimum capacity candidate
+     * @return larger direct buffer in write mode with preserved bytes preceding its position
+     */
+    private static ByteBuffer grow(final ByteBuffer current, final int hint) {
+        final int capacity = Math.max(hint, current.capacity() << 1);
+        if (capacity <= current.capacity()) {
+            throw new ProtocolException("TLS buffer cannot grow safely");
+        }
+        current.flip();
+        final ByteBuffer grown = ByteBuffer.allocateDirect(capacity);
+        grown.put(current);
+        return grown;
     }
 
 }

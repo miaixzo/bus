@@ -155,55 +155,14 @@ public class JobEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the object kind.
-     *
-     * @param objectKind the object kind value
-     */
-
-    public void setObjectKind(String objectKind) {
-        if (!OBJECT_KIND.equals(objectKind))
-            throw new RuntimeException(
-                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
-    }
-
-    /**
-     * Returns the ref.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getRef() {
-        return ref;
-    }
-
-    /**
-     * Sets the ref.
-     *
-     * @param ref the ref value
-     */
-
-    public void setRef(String ref) {
-        this.ref = ref;
-    }
-
-    /**
-     * Returns the tag.
-     *
-     * @return the result
-     */
-
-    public Boolean getTag() {
-        return tag;
-    }
-
-    /**
-     * Sets the tag.
-     *
-     * @param tag the tag value
-     */
-
-    public void setTag(Boolean tag) {
-        this.tag = tag;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -217,173 +176,13 @@ public class JobEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the before sha.
-     *
-     * @param beforeSha the before sha value
-     */
-
-    public void setBeforeSha(String beforeSha) {
-        this.beforeSha = beforeSha;
-    }
-
-    /**
-     * Returns the sha.
+     * Returns the commit.
      *
      * @return the result
      */
 
-    public String getSha() {
-        return sha;
-    }
-
-    /**
-     * Sets the sha.
-     *
-     * @param sha the sha value
-     */
-
-    public void setSha(String sha) {
-        this.sha = sha;
-    }
-
-    /**
-     * Returns the job id.
-     *
-     * @return the result
-     */
-
-    public Long getJobId() {
-        return jobId;
-    }
-
-    /**
-     * Sets the job id.
-     *
-     * @param jobId the job id value
-     */
-
-    public void setJobId(Long jobId) {
-        this.jobId = jobId;
-    }
-
-    /**
-     * Returns the job name.
-     *
-     * @return the result
-     */
-
-    public String getJobName() {
-        return jobName;
-    }
-
-    /**
-     * Sets the job name.
-     *
-     * @param jobName the job name value
-     */
-
-    public void setJobName(String jobName) {
-        this.jobName = jobName;
-    }
-
-    /**
-     * Returns the job stage.
-     *
-     * @return the result
-     */
-
-    public String getJobStage() {
-        return jobStage;
-    }
-
-    /**
-     * Sets the job stage.
-     *
-     * @param jobStage the job stage value
-     */
-
-    public void setJobStage(String jobStage) {
-        this.jobStage = jobStage;
-    }
-
-    /**
-     * Returns the job status.
-     *
-     * @return the result
-     */
-
-    public String getJobStatus() {
-        return jobStatus;
-    }
-
-    /**
-     * Sets the job status.
-     *
-     * @param jobStatus the job status value
-     */
-
-    public void setJobStatus(String jobStatus) {
-        this.jobStatus = jobStatus;
-    }
-
-    /**
-     * Returns the job started at.
-     *
-     * @return the result
-     */
-
-    public Date getJobStartedAt() {
-        return jobStartedAt;
-    }
-
-    /**
-     * Sets the job started at.
-     *
-     * @param jobStartedAt the job started at value
-     */
-
-    public void setJobStartedAt(Date jobStartedAt) {
-        this.jobStartedAt = jobStartedAt;
-    }
-
-    /**
-     * Returns the job finished at.
-     *
-     * @return the result
-     */
-
-    public Date getJobFinishedAt() {
-        return jobFinishedAt;
-    }
-
-    /**
-     * Sets the job finished at.
-     *
-     * @param jobFinishedAt the job finished at value
-     */
-
-    public void setJobFinishedAt(Date jobFinishedAt) {
-        this.jobFinishedAt = jobFinishedAt;
-    }
-
-    /**
-     * Returns the job duration.
-     *
-     * @return the result
-     */
-
-    public Integer getJobDuration() {
-        return jobDuration;
-    }
-
-    /**
-     * Sets the job duration.
-     *
-     * @param jobDuration the job duration value
-     */
-
-    public void setJobDuration(Integer jobDuration) {
-        this.jobDuration = jobDuration;
+    public BuildCommit getCommit() {
+        return commit;
     }
 
     /**
@@ -397,13 +196,13 @@ public class JobEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the job allow failure.
+     * Returns the job duration.
      *
-     * @param jobAllowFailure the job allow failure value
+     * @return the result
      */
 
-    public void setJobAllowFailure(Boolean jobAllowFailure) {
-        this.jobAllowFailure = jobAllowFailure;
+    public Integer getJobDuration() {
+        return jobDuration;
     }
 
     /**
@@ -417,13 +216,63 @@ public class JobEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the job failure reason.
+     * Returns the job finished at.
      *
-     * @param jobFailureReason the job failure reason value
+     * @return the result
      */
 
-    public void setJobFailureReason(String jobFailureReason) {
-        this.jobFailureReason = jobFailureReason;
+    public Date getJobFinishedAt() {
+        return jobFinishedAt;
+    }
+
+    /**
+     * Returns the job id.
+     *
+     * @return the result
+     */
+
+    public Long getJobId() {
+        return jobId;
+    }
+
+    /**
+     * Returns the job name.
+     *
+     * @return the result
+     */
+
+    public String getJobName() {
+        return jobName;
+    }
+
+    /**
+     * Returns the job stage.
+     *
+     * @return the result
+     */
+
+    public String getJobStage() {
+        return jobStage;
+    }
+
+    /**
+     * Returns the job started at.
+     *
+     * @return the result
+     */
+
+    public Date getJobStartedAt() {
+        return jobStartedAt;
+    }
+
+    /**
+     * Returns the job status.
+     *
+     * @return the result
+     */
+
+    public String getJobStatus() {
+        return jobStatus;
     }
 
     /**
@@ -437,16 +286,6 @@ public class JobEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the project id.
-     *
-     * @param projectId the project id value
-     */
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
-    }
-
-    /**
      * Returns the project name.
      *
      * @return the result
@@ -457,53 +296,13 @@ public class JobEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the project name.
-     *
-     * @param projectName the project name value
-     */
-
-    public void setProjectName(String projectName) {
-        this.projectName = projectName;
-    }
-
-    /**
-     * Returns the user.
+     * Returns the ref.
      *
      * @return the result
      */
 
-    public EventUser getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the user.
-     *
-     * @param user the user value
-     */
-
-    public void setUser(EventUser user) {
-        this.user = user;
-    }
-
-    /**
-     * Returns the commit.
-     *
-     * @return the result
-     */
-
-    public BuildCommit getCommit() {
-        return commit;
-    }
-
-    /**
-     * Sets the commit.
-     *
-     * @param commit the commit value
-     */
-
-    public void setCommit(BuildCommit commit) {
-        this.commit = commit;
+    public String getRef() {
+        return ref;
     }
 
     /**
@@ -517,6 +316,188 @@ public class JobEvent extends AbstractEvent {
     }
 
     /**
+     * Returns the sha.
+     *
+     * @return the result
+     */
+
+    public String getSha() {
+        return sha;
+    }
+
+    /**
+     * Returns the tag.
+     *
+     * @return the result
+     */
+
+    public Boolean getTag() {
+        return tag;
+    }
+
+    /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public EventUser getUser() {
+        return user;
+    }
+
+    /**
+     * Sets the before sha.
+     *
+     * @param beforeSha the before sha value
+     */
+
+    public void setBeforeSha(String beforeSha) {
+        this.beforeSha = beforeSha;
+    }
+
+    /**
+     * Sets the commit.
+     *
+     * @param commit the commit value
+     */
+
+    public void setCommit(BuildCommit commit) {
+        this.commit = commit;
+    }
+
+    /**
+     * Sets the job allow failure.
+     *
+     * @param jobAllowFailure the job allow failure value
+     */
+
+    public void setJobAllowFailure(Boolean jobAllowFailure) {
+        this.jobAllowFailure = jobAllowFailure;
+    }
+
+    /**
+     * Sets the job duration.
+     *
+     * @param jobDuration the job duration value
+     */
+
+    public void setJobDuration(Integer jobDuration) {
+        this.jobDuration = jobDuration;
+    }
+
+    /**
+     * Sets the job failure reason.
+     *
+     * @param jobFailureReason the job failure reason value
+     */
+
+    public void setJobFailureReason(String jobFailureReason) {
+        this.jobFailureReason = jobFailureReason;
+    }
+
+    /**
+     * Sets the job finished at.
+     *
+     * @param jobFinishedAt the job finished at value
+     */
+
+    public void setJobFinishedAt(Date jobFinishedAt) {
+        this.jobFinishedAt = jobFinishedAt;
+    }
+
+    /**
+     * Sets the job id.
+     *
+     * @param jobId the job id value
+     */
+
+    public void setJobId(Long jobId) {
+        this.jobId = jobId;
+    }
+
+    /**
+     * Sets the job name.
+     *
+     * @param jobName the job name value
+     */
+
+    public void setJobName(String jobName) {
+        this.jobName = jobName;
+    }
+
+    /**
+     * Sets the job stage.
+     *
+     * @param jobStage the job stage value
+     */
+
+    public void setJobStage(String jobStage) {
+        this.jobStage = jobStage;
+    }
+
+    /**
+     * Sets the job started at.
+     *
+     * @param jobStartedAt the job started at value
+     */
+
+    public void setJobStartedAt(Date jobStartedAt) {
+        this.jobStartedAt = jobStartedAt;
+    }
+
+    /**
+     * Sets the job status.
+     *
+     * @param jobStatus the job status value
+     */
+
+    public void setJobStatus(String jobStatus) {
+        this.jobStatus = jobStatus;
+    }
+
+    /**
+     * Sets the object kind.
+     *
+     * @param objectKind the object kind value
+     */
+
+    public void setObjectKind(String objectKind) {
+        if (!OBJECT_KIND.equals(objectKind))
+            throw new RuntimeException(
+                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
+    }
+
+    /**
+     * Sets the project id.
+     *
+     * @param projectId the project id value
+     */
+
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
+     * Sets the project name.
+     *
+     * @param projectName the project name value
+     */
+
+    public void setProjectName(String projectName) {
+        this.projectName = projectName;
+    }
+
+    /**
+     * Sets the ref.
+     *
+     * @param ref the ref value
+     */
+
+    public void setRef(String ref) {
+        this.ref = ref;
+    }
+
+    /**
      * Sets the repository.
      *
      * @param repository the repository value
@@ -527,14 +508,33 @@ public class JobEvent extends AbstractEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the sha.
      *
-     * @return the result
+     * @param sha the sha value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setSha(String sha) {
+        this.sha = sha;
+    }
+
+    /**
+     * Sets the tag.
+     *
+     * @param tag the tag value
+     */
+
+    public void setTag(Boolean tag) {
+        this.tag = tag;
+    }
+
+    /**
+     * Sets the user.
+     *
+     * @param user the user value
+     */
+
+    public void setUser(EventUser user) {
+        this.user = user;
     }
 
 }

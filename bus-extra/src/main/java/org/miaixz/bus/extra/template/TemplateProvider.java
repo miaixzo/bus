@@ -31,12 +31,14 @@ import org.miaixz.bus.core.lang.Wrapper;
 public interface TemplateProvider extends Wrapper<Object>, Provider<String> {
 
     /**
-     * Returns the stable template-engine name used to identify this provider after SPI or configured-class discovery.
+     * Retrieves a {@link Template} object based on the provided resource. The interpretation of the resource string
+     * depends on the specific template engine implementation; it could be the template content itself or a relative
+     * path to the template file.
      *
-     * @return non-blank template-engine name
+     * @param resource The resource identifier for the template.
+     * @return A {@link Template} instance ready for rendering.
      */
-    @Override
-    String type();
+    Template getTemplate(String resource);
 
     /**
      * Initializes the template engine with the specified configuration.
@@ -47,13 +49,11 @@ public interface TemplateProvider extends Wrapper<Object>, Provider<String> {
     TemplateProvider init(TemplateConfig config);
 
     /**
-     * Retrieves a {@link Template} object based on the provided resource. The interpretation of the resource string
-     * depends on the specific template engine implementation; it could be the template content itself or a relative
-     * path to the template file.
+     * Returns the stable template-engine name used to identify this provider after SPI or configured-class discovery.
      *
-     * @param resource The resource identifier for the template.
-     * @return A {@link Template} instance ready for rendering.
+     * @return non-blank template-engine name
      */
-    Template getTemplate(String resource);
+    @Override
+    String type();
 
 }

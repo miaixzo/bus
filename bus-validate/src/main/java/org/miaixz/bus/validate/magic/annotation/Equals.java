@@ -40,14 +40,6 @@ import org.miaixz.bus.validate.nimble.EqualsMatcher;
 public @interface Equals {
 
     /**
-     * The string value to compare against.
-     *
-     * @return the target string.
-     */
-    @Filler("value")
-    String value();
-
-    /**
      * The error code to be used when validation fails.
      *
      * @return the error code.
@@ -62,6 +54,13 @@ public @interface Equals {
     String desc() default ErrorCode._EQUALS_VALUE;
 
     /**
+     * The name of the field being validated.
+     *
+     * @return the field name.
+     */
+    String field() default Builder.DEFAULT_FIELD;
+
+    /**
      * The validation groups this constraint belongs to.
      *
      * @return an array of group names.
@@ -69,10 +68,11 @@ public @interface Equals {
     String[] group() default {};
 
     /**
-     * The name of the field being validated.
+     * The string value to compare against.
      *
-     * @return the field name.
+     * @return the target string.
      */
-    String field() default Builder.DEFAULT_FIELD;
+    @Filler("value")
+    String value();
 
 }

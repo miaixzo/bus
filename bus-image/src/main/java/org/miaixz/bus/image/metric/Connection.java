@@ -372,889 +372,6 @@ public class Connection implements Serializable {
     }
 
     /**
-     * Executes the register tcp protocol handler operation.
-     *
-     * @param protocol the protocol.
-     * @param handler  the handler.
-     * @return the operation result.
-     */
-    public static TCPProtocolHandler registerTCPProtocolHandler(Protocol protocol, TCPProtocolHandler handler) {
-        return tcpHandlers.put(protocol, handler);
-    }
-
-    /**
-     * Executes the unregister tcp protocol handler operation.
-     *
-     * @param protocol the protocol.
-     * @return the operation result.
-     */
-    public static TCPProtocolHandler unregisterTCPProtocolHandler(Protocol protocol) {
-        return tcpHandlers.remove(protocol);
-    }
-
-    /**
-     * Executes the register udp protocol handler operation.
-     *
-     * @param protocol the protocol.
-     * @param handler  the handler.
-     * @return the operation result.
-     */
-    public static UDPProtocolHandler registerUDPProtocolHandler(Protocol protocol, UDPProtocolHandler handler) {
-        return udpHandlers.put(protocol, handler);
-    }
-
-    /**
-     * Executes the unregister udp protocol handler operation.
-     *
-     * @param protocol the protocol.
-     * @return the operation result.
-     */
-    public static UDPProtocolHandler unregisterUDPProtocolHandler(Protocol protocol) {
-        return udpHandlers.remove(protocol);
-    }
-
-    /**
-     * Executes the intersect operation.
-     *
-     * @param ss1 the ss1.
-     * @param ss2 the ss2.
-     * @return the operation result.
-     */
-    private static String[] intersect(String[] ss1, String[] ss2) {
-        String[] ss = new String[Math.min(ss1.length, ss2.length)];
-        int len = 0;
-        for (String s1 : ss1)
-            for (String s2 : ss2)
-                if (s1.equals(s2)) {
-                    ss[len++] = s1;
-                    break;
-                }
-        if (len == ss.length)
-            return ss;
-
-        String[] dest = new String[len];
-        System.arraycopy(ss, 0, dest, 0, len);
-        return dest;
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @return the result.
-     */
-    public Device getDevice() {
-        return device;
-    }
-
-    /**
-     * Sets the related value.
-     *
-     * @param device the device.
-     */
-    public void setDevice(Device device) {
-        if (device != null && this.device != null)
-            throw new IllegalStateException("already owned by " + device);
-        this.device = device;
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @return the result.
-     */
-    public String getHostname() {
-        return hostname;
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @param hostname the hostname.
-     */
-    public void setHostname(String hostname) {
-        if (Objects.equals(hostname, this.hostname))
-            return;
-
-        this.hostname = hostname;
-        needRebind();
-    }
-
-    /**
-     * Binds the related value.
-     *
-     * @return the result.
-     */
-    public String getBindAddress() {
-        return bindAddress;
-    }
-
-    /**
-     * Binds the related value.
-     *
-     * @param bindAddress the bind address.
-     */
-    public void setBindAddress(String bindAddress) {
-        if (Objects.equals(bindAddress, this.bindAddress))
-            return;
-
-        this.bindAddress = bindAddress;
-        this.bindAddr = null;
-        needRebind();
-    }
-
-    /**
-     * Binds the related value. {@link #getHostname()}
-     *
-     * @return the result.
-     */
-    public String getClientBindAddress() {
-        return clientBindAddress;
-    }
-
-    /**
-     * Binds the related value. {@link #getHostname()}
-     *
-     * @param bindAddress the bind address.
-     */
-    public void setClientBindAddress(String bindAddress) {
-        if (Objects.equals(bindAddress, this.clientBindAddress))
-            return;
-
-        this.clientBindAddress = bindAddress;
-        this.clientBindAddr = null;
-    }
-
-    /**
-     * Gets the protocol.
-     *
-     * @return the protocol.
-     */
-    public Protocol getProtocol() {
-        return protocol;
-    }
-
-    /**
-     * Sets the protocol.
-     *
-     * @param protocol the protocol.
-     */
-    public void setProtocol(Protocol protocol) {
-        if (protocol == null)
-            throw new NullPointerException();
-
-        if (this.protocol == protocol)
-            return;
-
-        this.protocol = protocol;
-        needRebind();
-    }
-
-    /**
-     * Gets the tls endpoint identification algorithm.
-     *
-     * @return the tls endpoint identification algorithm.
-     */
-    public EndpointIdentificationAlgorithm getTlsEndpointIdentificationAlgorithm() {
-        return tlsEndpointIdentificationAlgorithm;
-    }
-
-    /**
-     * Sets the tls endpoint identification algorithm.
-     *
-     * @param tlsEndpointIdentificationAlgorithm the tls endpoint identification algorithm.
-     */
-    public void setTlsEndpointIdentificationAlgorithm(
-            EndpointIdentificationAlgorithm tlsEndpointIdentificationAlgorithm) {
-        this.tlsEndpointIdentificationAlgorithm = tlsEndpointIdentificationAlgorithm;
-    }
-
-    /**
-     * Determines whether rebind needed.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isRebindNeeded() {
-        return rebindNeeded;
-    }
-
-    /**
-     * Executes the need rebind operation.
-     */
-    public void needRebind() {
-        this.rebindNeeded = true;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @return the result.
-     */
-    public String getCommonName() {
-        return commonName;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param name the name.
-     */
-    public void setCommonName(String name) {
-        this.commonName = name;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @return the result.
-     */
-    public int getPort() {
-        return port;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param port the port.
-     */
-    public void setPort(int port) {
-        if (this.port == port)
-            return;
-
-        if ((port <= 0 || port > 0xFFFF) && port != NOT_LISTENING)
-            throw new IllegalArgumentException("port out of range:" + port);
-
-        this.port = port;
-        needRebind();
-    }
-
-    /**
-     * Gets the http proxy.
-     *
-     * @return the http proxy.
-     */
-    public String getHttpProxy() {
-        return httpProxy;
-    }
-
-    /**
-     * Sets the http proxy.
-     *
-     * @param proxy the proxy.
-     */
-    public void setHttpProxy(String proxy) {
-        this.httpProxy = proxy;
-    }
-
-    /**
-     * Executes the use http proxy operation.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean useHttpProxy() {
-        return httpProxy != null;
-    }
-
-    /**
-     * Determines whether server.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isServer() {
-        return port > 0;
-    }
-
-    /**
-     * Gets the backlog.
-     *
-     * @return the backlog.
-     */
-    public int getBacklog() {
-        return backlog;
-    }
-
-    /**
-     * Sets the backlog.
-     *
-     * @param backlog the backlog.
-     */
-    public void setBacklog(int backlog) {
-        if (this.backlog == backlog)
-            return;
-
-        if (backlog < 1)
-            throw new IllegalArgumentException("backlog: " + backlog);
-
-        this.backlog = backlog;
-        needRebind();
-    }
-
-    /**
-     * Gets the connect timeout.
-     *
-     * @return the connect timeout.
-     */
-    public int getConnectTimeout() {
-        return connectTimeout;
-    }
-
-    /**
-     * Sets the connect timeout.
-     *
-     * @param timeout the timeout.
-     */
-    public void setConnectTimeout(int timeout) {
-        if (timeout < 0)
-            throw new IllegalArgumentException("timeout: " + timeout);
-        this.connectTimeout = timeout;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @return the int
-     */
-    public int getRequestTimeout() {
-        return requestTimeout;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param timeout the timeout.
-     */
-    public void setRequestTimeout(int timeout) {
-        if (timeout < 0)
-            throw new IllegalArgumentException("timeout: " + timeout);
-        this.requestTimeout = timeout;
-    }
-
-    /**
-     * Gets the accept timeout.
-     *
-     * @return the accept timeout.
-     */
-    public int getAcceptTimeout() {
-        return acceptTimeout;
-    }
-
-    /**
-     * Sets the accept timeout.
-     *
-     * @param timeout the timeout.
-     */
-    public void setAcceptTimeout(int timeout) {
-        if (timeout < 0)
-            throw new IllegalArgumentException("timeout: " + timeout);
-        this.acceptTimeout = timeout;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @return the result.
-     */
-    public int getReleaseTimeout() {
-        return releaseTimeout;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param timeout the timeout.
-     */
-    public void setReleaseTimeout(int timeout) {
-        if (timeout < 0)
-            throw new IllegalArgumentException("timeout: " + timeout);
-        this.releaseTimeout = timeout;
-    }
-
-    /**
-     * Gets the abort timeout.
-     *
-     * @return the abort timeout.
-     */
-    public int getAbortTimeout() {
-        return abortTimeout;
-    }
-
-    /**
-     * Sets the abort timeout.
-     *
-     * @param delay the delay.
-     */
-    public void setAbortTimeout(int delay) {
-        if (delay < 0)
-            throw new IllegalArgumentException("delay: " + delay);
-        this.abortTimeout = delay;
-    }
-
-    /**
-     * Sends the related message.
-     *
-     * @return the result.
-     */
-    public int getSocketCloseDelay() {
-        return socketCloseDelay;
-    }
-
-    /**
-     * Sends the related message.
-     *
-     * @param delay the delay.
-     */
-    public void setSocketCloseDelay(int delay) {
-        if (delay < 0)
-            throw new IllegalArgumentException("delay: " + delay);
-        this.socketCloseDelay = delay;
-    }
-
-    /**
-     * Timeout in ms for sending other DIMSE RQs than C STORE-RQs.
-     *
-     * @return Timeout in ms or {@code 0} (= no timeout).
-     */
-    public int getSendTimeout() {
-        return sendTimeout;
-    }
-
-    /**
-     * Timeout in ms for sending other DIMSE RQs than C-STORE RQs.
-     *
-     * @param timeout Timeout in ms or {@code 0} (= no timeout).
-     */
-    public void setSendTimeout(int timeout) {
-        this.sendTimeout = timeout;
-    }
-
-    /**
-     * Timeout in ms for sending C-STORE RQs.
-     *
-     * @return Timeout in ms or {@code 0} (= no timeout).
-     */
-    public int getStoreTimeout() {
-        return storeTimeout;
-    }
-
-    /**
-     * Timeout in ms for sending C-STORE RQs.
-     *
-     * @param timeout Timeout in ms or {@code 0} (= no timeout).
-     */
-    public void setStoreTimeout(int timeout) {
-        this.storeTimeout = timeout;
-    }
-
-    /**
-     * Timeout in ms for receiving other outstanding DIMSE RSPs than C-MOVE or C-GET RSPs.
-     *
-     * @return Timeout in ms or {@code 0} (= no timeout).
-     */
-    public int getResponseTimeout() {
-        return responseTimeout;
-    }
-
-    /**
-     * Timeout in ms for receiving other outstanding DIMSE RSPs than C-MOVE or C-GET RSPs.
-     *
-     * @param timeout Timeout in ms or {@code 0} (= no timeout).
-     */
-    public void setResponseTimeout(int timeout) {
-        this.responseTimeout = timeout;
-    }
-
-    /**
-     * Timeout in ms for receiving outstanding C-MOVE or C-GET RSPs.
-     *
-     * @return Timeout in ms or {@code 0} (= no timeout).
-     */
-    public int getRetrieveTimeout() {
-        return retrieveTimeout;
-    }
-
-    /**
-     * Timeout in ms for receiving outstanding C-MOVE or C-GET RSPs.
-     *
-     * @param timeout Timeout in ms or {@code 0} (= no timeout).
-     */
-    public void setRetrieveTimeout(int timeout) {
-        this.retrieveTimeout = timeout;
-    }
-
-    /**
-     * Indicates if the timer with the specified timeout for outstanding C-GET and C-MOVE RSPs shall be restarted on
-     * receive of pending RSPs.
-     *
-     * @return if {@code false}, restart the timer with the specified timeout for outstanding C-GET and C-MOVE RSPs on
-     *         receive of pending RSPs, otherwise not.
-     */
-    public boolean isRetrieveTimeoutTotal() {
-        return retrieveTimeoutTotal;
-    }
-
-    /**
-     * Indicates if the timer with the specified timeout for outstanding C-GET and C-MOVE RSPs shall be restarted on
-     * receive of pending RSPs.
-     *
-     * @param total if {@code false}, restart the timer with the specified timeout for outstanding C-GET and C-MOVE RSPs
-     *              on receive of pending RSPs, otherwise not.
-     */
-    public void setRetrieveTimeoutTotal(boolean total) {
-        this.retrieveTimeoutTotal = total;
-    }
-
-    /**
-     * Timeout in ms for aborting of idle Associations.
-     *
-     * @return Timeout in ms or {@code 0} (= no timeout).
-     */
-    public int getIdleTimeout() {
-        return idleTimeout;
-    }
-
-    /**
-     * Timeout in ms for aborting of idle Associations.
-     *
-     * @param timeout Timeout in ms or {@code 0} (= no timeout).
-     */
-    public void setIdleTimeout(int timeout) {
-        this.idleTimeout = timeout;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @return the result.
-     */
-    public String[] getTlsCipherSuites() {
-        return tlsCipherSuites;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param tlsCipherSuites the tls cipher suites.
-     */
-    public void setTlsCipherSuites(String... tlsCipherSuites) {
-        if (Arrays.equals(this.tlsCipherSuites, tlsCipherSuites))
-            return;
-
-        this.tlsCipherSuites = tlsCipherSuites;
-        needRebind();
-    }
-
-    /**
-     * Determines whether tls.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isTls() {
-        return tlsCipherSuites.length > 0;
-    }
-
-    /**
-     * Gets the tls protocols.
-     *
-     * @return the tls protocols.
-     */
-    public String[] getTlsProtocols() {
-        return tlsProtocols;
-    }
-
-    /**
-     * Sets the tls protocols.
-     *
-     * @param tlsProtocols the tls protocols.
-     */
-    public void setTlsProtocols(String... tlsProtocols) {
-        if (Arrays.equals(this.tlsProtocols, tlsProtocols))
-            return;
-
-        this.tlsProtocols = tlsProtocols;
-        needRebind();
-    }
-
-    /**
-     * Determines whether tls need client auth.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isTlsNeedClientAuth() {
-        return tlsNeedClientAuth;
-    }
-
-    /**
-     * Sets the tls need client auth.
-     *
-     * @param tlsNeedClientAuth the tls need client auth.
-     */
-    public void setTlsNeedClientAuth(boolean tlsNeedClientAuth) {
-        if (this.tlsNeedClientAuth == tlsNeedClientAuth)
-            return;
-
-        this.tlsNeedClientAuth = tlsNeedClientAuth;
-        needRebind();
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @return the result.
-     */
-    public int getReceiveBufferSize() {
-        return receiveBufferSize;
-    }
-
-    /**
-     * Sets the related value.
-     *
-     * @param size the size.
-     */
-    public void setReceiveBufferSize(int size) {
-        if (size < 0)
-            throw new IllegalArgumentException("size: " + size);
-        this.receiveBufferSize = size;
-    }
-
-    /**
-     * Sets the receive buffer size.
-     *
-     * @param s the s.
-     * @throws SocketException if the operation cannot be completed.
-     */
-    private void setReceiveBufferSize(Socket s) throws SocketException {
-        int size = s.getReceiveBufferSize();
-        if (receiveBufferSize == 0) {
-            receiveBufferSize = size;
-        } else if (receiveBufferSize != size) {
-            s.setReceiveBufferSize(receiveBufferSize);
-            receiveBufferSize = s.getReceiveBufferSize();
-        }
-    }
-
-    /**
-     * Sets the receive buffer size.
-     *
-     * @param ss the ss.
-     * @throws SocketException if the operation cannot be completed.
-     */
-    public void setReceiveBufferSize(ServerSocket ss) throws SocketException {
-        int size = ss.getReceiveBufferSize();
-        if (receiveBufferSize == 0) {
-            receiveBufferSize = size;
-        } else if (receiveBufferSize != size) {
-            ss.setReceiveBufferSize(receiveBufferSize);
-            receiveBufferSize = ss.getReceiveBufferSize();
-        }
-    }
-
-    /**
-     * Sets the receive buffer size.
-     *
-     * @param ds the ds.
-     * @throws SocketException if the operation cannot be completed.
-     */
-    public void setReceiveBufferSize(DatagramSocket ds) throws SocketException {
-        int size = ds.getReceiveBufferSize();
-        if (receiveBufferSize == 0) {
-            receiveBufferSize = size;
-        } else if (receiveBufferSize != size) {
-            ds.setReceiveBufferSize(receiveBufferSize);
-            receiveBufferSize = ds.getReceiveBufferSize();
-        }
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @return the result.
-     */
-    public int getSendBufferSize() {
-        return sendBufferSize;
-    }
-
-    /**
-     * Sets the related value.
-     *
-     * @param size the size.
-     */
-    public void setSendBufferSize(int size) {
-        if (size < 0)
-            throw new IllegalArgumentException("size: " + size);
-        this.sendBufferSize = size;
-    }
-
-    /**
-     * Gets the send pdu length.
-     *
-     * @return the send pdu length.
-     */
-    public int getSendPDULength() {
-        return sendPDULength;
-    }
-
-    /**
-     * Sets the send pdu length.
-     *
-     * @param sendPDULength the send pdu length.
-     */
-    public void setSendPDULength(int sendPDULength) {
-        this.sendPDULength = sendPDULength;
-    }
-
-    /**
-     * Gets the receive pdu length.
-     *
-     * @return the receive pdu length.
-     */
-    public int getReceivePDULength() {
-        return receivePDULength;
-    }
-
-    /**
-     * Sets the receive pdu length.
-     *
-     * @param receivePDULength the receive pdu length.
-     */
-    public void setReceivePDULength(int receivePDULength) {
-        this.receivePDULength = receivePDULength;
-    }
-
-    /**
-     * Gets the max ops performed.
-     *
-     * @return the max ops performed.
-     */
-    public int getMaxOpsPerformed() {
-        return maxOpsPerformed;
-    }
-
-    /**
-     * Sets the max ops performed.
-     *
-     * @param maxOpsPerformed the max ops performed.
-     */
-    public void setMaxOpsPerformed(int maxOpsPerformed) {
-        this.maxOpsPerformed = maxOpsPerformed;
-    }
-
-    /**
-     * Gets the max ops invoked.
-     *
-     * @return the max ops invoked.
-     */
-    public int getMaxOpsInvoked() {
-        return maxOpsInvoked;
-    }
-
-    /**
-     * Sets the max ops invoked.
-     *
-     * @param maxOpsInvoked the max ops invoked.
-     */
-    public void setMaxOpsInvoked(int maxOpsInvoked) {
-        this.maxOpsInvoked = maxOpsInvoked;
-    }
-
-    /**
-     * Determines whether pack pdv.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isPackPDV() {
-        return packPDV;
-    }
-
-    /**
-     * Sets the pack pdv.
-     *
-     * @param packPDV the pack pdv.
-     */
-    public void setPackPDV(boolean packPDV) {
-        this.packPDV = packPDV;
-    }
-
-    /**
-     * Determines whether the condition is met.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isTcpNoDelay() {
-        return tcpNoDelay;
-    }
-
-    /**
-     * Sets the related value.
-     *
-     * @param tcpNoDelay the tcp no delay.
-     */
-    public void setTcpNoDelay(boolean tcpNoDelay) {
-        this.tcpNoDelay = tcpNoDelay;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isInstalled() {
-        return device != null && device.isInstalled() && (installed == null || installed.booleanValue());
-    }
-
-    /**
-     * Gets the installed.
-     *
-     * @return the installed.
-     */
-    public Boolean getInstalled() {
-        return installed;
-    }
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param installed the installed.
-     */
-    public void setInstalled(Boolean installed) {
-        if (this.installed == installed)
-            return;
-
-        boolean prev = isInstalled();
-        this.installed = installed;
-        if (isInstalled() != prev)
-            needRebind();
-    }
-
-    /**
-     * Executes the rebind operation.
-     *
-     * @throws IOException              if the operation cannot be completed.
-     * @throws GeneralSecurityException if the operation cannot be completed.
-     */
-    public synchronized void rebind() throws IOException, GeneralSecurityException {
-        unbind();
-        bind();
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @return the result.
-     */
-    public String[] getBlacklist() {
-        return blacklist;
-    }
-
-    /**
-     * Sets the related value.
-     *
-     * @param blacklist the blacklist.
-     */
-    public void setBlacklist(String[] blacklist) {
-        this.blacklist = blacklist;
-        this.blacklistAddrs = null;
-    }
-
-    /**
      * Returns the string representation.
      *
      * @return the string representation.
@@ -1262,154 +379,6 @@ public class Connection implements Serializable {
     @Override
     public String toString() {
         return promptTo(new StringBuilder(), Normal.EMPTY).toString();
-    }
-
-    /**
-     * Executes the prompt to operation.
-     *
-     * @param sb     the sb.
-     * @param indent the indent.
-     * @return the operation result.
-     */
-    public StringBuilder promptTo(StringBuilder sb, String indent) {
-        String indent2 = indent + Symbol.SPACE;
-        Builder.appendLine(sb, indent, "Connection[cn: ", commonName);
-        Builder.appendLine(sb, indent2, "host: ", hostname);
-        Builder.appendLine(sb, indent2, "port: ", port);
-        Builder.appendLine(sb, indent2, "ciphers: ", Arrays.toString(tlsCipherSuites));
-        Builder.appendLine(sb, indent2, "installed: ", getInstalled());
-        return sb.append(indent).append(Symbol.C_BRACKET_RIGHT);
-    }
-
-    /**
-     * Sets the socket send options.
-     *
-     * @param s the s.
-     * @throws SocketException if the operation cannot be completed.
-     */
-    public void setSocketSendOptions(Socket s) throws SocketException {
-        int size = s.getSendBufferSize();
-        if (sendBufferSize == 0) {
-            sendBufferSize = size;
-        } else if (sendBufferSize != size) {
-            s.setSendBufferSize(sendBufferSize);
-            sendBufferSize = s.getSendBufferSize();
-        }
-        if (s.getTcpNoDelay() != tcpNoDelay) {
-            s.setTcpNoDelay(tcpNoDelay);
-        }
-    }
-
-    /**
-     * Executes the host addr operation.
-     *
-     * @return the operation result.
-     * @throws UnknownHostException if the operation cannot be completed.
-     */
-    private InetAddress hostAddr() throws UnknownHostException {
-        if (hostAddr == null && hostname != null)
-            hostAddr = InetAddress.getByName(hostname);
-
-        return hostAddr;
-    }
-
-    /**
-     * Executes the bind addr operation.
-     *
-     * @return the operation result.
-     * @throws UnknownHostException if the operation cannot be completed.
-     */
-    private InetAddress bindAddr() throws UnknownHostException {
-        if (bindAddress == null)
-            return hostAddr();
-
-        if (bindAddr == null)
-            bindAddr = InetAddress.getByName(bindAddress);
-
-        return bindAddr;
-    }
-
-    /**
-     * Executes the client bind addr operation.
-     *
-     * @return the operation result.
-     * @throws UnknownHostException if the operation cannot be completed.
-     */
-    private InetAddress clientBindAddr() throws UnknownHostException {
-        if (clientBindAddress == null)
-            return hostAddr();
-
-        if (clientBindAddr == null)
-            clientBindAddr = InetAddress.getByName(clientBindAddress);
-
-        return clientBindAddr;
-    }
-
-    /**
-     * Executes the blacklist addrs operation.
-     *
-     * @return the operation result.
-     */
-    private List<InetAddress> blacklistAddrs() {
-        if (blacklistAddrs == null) {
-            blacklistAddrs = new ArrayList<>(blacklist.length);
-            for (String hostname : blacklist)
-                try {
-                    blacklistAddrs.add(InetAddress.getByName(hostname));
-                } catch (UnknownHostException e) {
-                    Logger.warn(false, "Image", "Failed to lookup InetAddress of " + hostname, e);
-                }
-        }
-        return blacklistAddrs;
-    }
-
-    /**
-     * Gets the end point.
-     *
-     * @return the end point.
-     * @throws UnknownHostException if the operation cannot be completed.
-     */
-    public InetSocketAddress getEndPoint() throws UnknownHostException {
-        return new InetSocketAddress(hostAddr(), port);
-    }
-
-    /**
-     * Gets the bind point.
-     *
-     * @return the bind point.
-     * @throws UnknownHostException if the operation cannot be completed.
-     */
-    public InetSocketAddress getBindPoint() throws UnknownHostException {
-        return new InetSocketAddress(bindAddr(), port);
-    }
-
-    /**
-     * Gets the client bind point.
-     *
-     * @return the client bind point.
-     * @throws UnknownHostException if the operation cannot be completed.
-     */
-    public InetSocketAddress getClientBindPoint() throws UnknownHostException {
-        return new InetSocketAddress(clientBindAddr(), 0);
-    }
-
-    /**
-     * Executes the check installed operation.
-     */
-    private void checkInstalled() {
-        if (!isInstalled())
-            throw new IllegalStateException("Not installed");
-    }
-
-    /**
-     * Executes the check compatible operation.
-     *
-     * @param remoteConn the remote conn.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    private void checkCompatible(Connection remoteConn) throws InternalException {
-        if (!isCompatible(remoteConn))
-            throw new InternalException(remoteConn.toString());
     }
 
     /**
@@ -1448,44 +417,13 @@ public class Connection implements Serializable {
     }
 
     /**
-     * Determines whether listening.
+     * Executes the close operation.
      *
-     * @return true if the condition is met; otherwise false.
+     * @param s the s.
      */
-    public boolean isListening() {
-        return listener != null;
-    }
-
-    /**
-     * Determines whether black listed.
-     *
-     * @param ia the ia.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isBlackListed(InetAddress ia) {
-        return blacklistAddrs().contains(ia);
-    }
-
-    /**
-     * Executes the unbind operation.
-     */
-    public synchronized void unbind() {
-        Closeable tmp = listener;
-        if (tmp == null)
-            return;
-        listener = null;
-        try {
-            tmp.close();
-        } catch (Throwable e) {
-            Logger.error(
-                    false,
-                    "Image",
-                    e,
-                    "Connection unbind close failed: protocol={}, exception={}",
-                    protocol,
-                    e.getClass().getSimpleName());
-            // Ignore errors while closing the server socket.
-        }
+    public void close(Socket s) {
+        Logger.info(true, "Image", "Close connection {}", s);
+        IoKit.close(s);
     }
 
     /**
@@ -1574,6 +512,165 @@ public class Connection implements Serializable {
     }
 
     /**
+     * Executes the equals rdn operation.
+     *
+     * @param other the other.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean equalsRDN(Connection other) {
+        return commonName != null ? commonName.equals(other.commonName)
+                : other.commonName == null && hostname.equals(other.hostname) && port == other.port
+                        && protocol == other.protocol;
+    }
+
+    /**
+     * Gets the abort timeout.
+     *
+     * @return the abort timeout.
+     */
+    public int getAbortTimeout() {
+        return abortTimeout;
+    }
+
+    /**
+     * Gets the accept timeout.
+     *
+     * @return the accept timeout.
+     */
+    public int getAcceptTimeout() {
+        return acceptTimeout;
+    }
+
+    /**
+     * Gets the backlog.
+     *
+     * @return the backlog.
+     */
+    public int getBacklog() {
+        return backlog;
+    }
+
+    /**
+     * Binds the related value.
+     *
+     * @return the result.
+     */
+    public String getBindAddress() {
+        return bindAddress;
+    }
+
+    /**
+     * Gets the bind point.
+     *
+     * @return the bind point.
+     * @throws UnknownHostException if the operation cannot be completed.
+     */
+    public InetSocketAddress getBindPoint() throws UnknownHostException {
+        return new InetSocketAddress(bindAddr(), port);
+    }
+
+    /**
+     * Gets the related value.
+     *
+     * @return the result.
+     */
+    public String[] getBlacklist() {
+        return blacklist;
+    }
+
+    /**
+     * Binds the related value. {@link #getHostname()}
+     *
+     * @return the result.
+     */
+    public String getClientBindAddress() {
+        return clientBindAddress;
+    }
+
+    /**
+     * Gets the client bind point.
+     *
+     * @return the client bind point.
+     * @throws UnknownHostException if the operation cannot be completed.
+     */
+    public InetSocketAddress getClientBindPoint() throws UnknownHostException {
+        return new InetSocketAddress(clientBindAddr(), 0);
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @return the result.
+     */
+    public String getCommonName() {
+        return commonName;
+    }
+
+    /**
+     * Gets the connect timeout.
+     *
+     * @return the connect timeout.
+     */
+    public int getConnectTimeout() {
+        return connectTimeout;
+    }
+
+    /**
+     * Gets the related value.
+     *
+     * @return the result.
+     */
+    public Device getDevice() {
+        return device;
+    }
+
+    /**
+     * Gets the end point.
+     *
+     * @return the end point.
+     * @throws UnknownHostException if the operation cannot be completed.
+     */
+    public InetSocketAddress getEndPoint() throws UnknownHostException {
+        return new InetSocketAddress(hostAddr(), port);
+    }
+
+    /**
+     * Gets the related value.
+     *
+     * @return the result.
+     */
+    public String getHostname() {
+        return hostname;
+    }
+
+    /**
+     * Gets the http proxy.
+     *
+     * @return the http proxy.
+     */
+    public String getHttpProxy() {
+        return httpProxy;
+    }
+
+    /**
+     * Timeout in ms for aborting of idle Associations.
+     *
+     * @return Timeout in ms or {@code 0} (= no timeout).
+     */
+    public int getIdleTimeout() {
+        return idleTimeout;
+    }
+
+    /**
+     * Gets the installed.
+     *
+     * @return the installed.
+     */
+    public Boolean getInstalled() {
+        return installed;
+    }
+
+    /**
      * Gets the listener.
      *
      * @return the listener.
@@ -1583,72 +680,175 @@ public class Connection implements Serializable {
     }
 
     /**
-     * Executes the do proxy handshake operation.
+     * Gets the max ops invoked.
      *
-     * @param s              the s.
-     * @param hostname       the hostname.
-     * @param port           the port.
-     * @param userauth       the userauth.
-     * @param connectTimeout the connect timeout.
-     * @throws IOException if the operation cannot be completed.
+     * @return the max ops invoked.
      */
-    private void doProxyHandshake(Socket s, String hostname, int port, String userauth, int connectTimeout)
-            throws IOException {
-        StringBuilder request = new StringBuilder(Normal._128);
-        request.append("CONNECT ").append(hostname).append(Symbol.C_COLON).append(port).append(" HTTP/1.1\r\nHost: ")
-                .append(hostname).append(Symbol.C_COLON).append(port);
-        if (userauth != null) {
-            byte[] b = userauth.getBytes(Charset.UTF_8);
-            char[] base64 = new char[(b.length + 2) / 3 * 4];
-            Builder.encode(b, 0, b.length, base64, 0);
-            request.append("\r\nProxy-Authorization: basic ").append(base64);
-        }
-        request.append("\r\n\r\n");
-        OutputStream out = s.getOutputStream();
-        out.write(request.toString().getBytes(Charset.US_ASCII));
-        out.flush();
-
-        s.setSoTimeout(connectTimeout);
-        String response = new HTTPResponse(s).toString();
-        s.setSoTimeout(0);
-        if (!response.startsWith("HTTP/1.1 2"))
-            throw new IOException(
-                    "Unable to tunnel through " + s + ". Proxy returns \"" + response + Symbol.C_DOUBLE_QUOTES);
+    public int getMaxOpsInvoked() {
+        return maxOpsInvoked;
     }
 
     /**
-     * Creates the tls socket.
+     * Gets the max ops performed.
      *
-     * @param s          the s.
-     * @param remoteConn the remote conn.
-     * @return the operation result.
-     * @throws GeneralSecurityException if the operation cannot be completed.
-     * @throws IOException              if the operation cannot be completed.
+     * @return the max ops performed.
      */
-    private SSLSocket createTLSSocket(Socket s, Connection remoteConn) throws GeneralSecurityException, IOException {
-        SSLContext sslContext = device.sslContext();
-        SSLSocketFactory sf = sslContext.getSocketFactory();
-        SSLSocket ssl = (SSLSocket) sf.createSocket(s, remoteConn.getHostname(), remoteConn.getPort(), true);
-        ssl.setEnabledProtocols(intersect(remoteConn.getTlsProtocols(), getTlsProtocols()));
-        ssl.setEnabledCipherSuites(intersect(remoteConn.getTlsCipherSuites(), getTlsCipherSuites()));
-
-        if (tlsEndpointIdentificationAlgorithm != null) {
-            SSLParameters parameters = ssl.getSSLParameters();
-            parameters.setEndpointIdentificationAlgorithm(tlsEndpointIdentificationAlgorithm.name());
-            ssl.setSSLParameters(parameters);
-        }
-        ssl.startHandshake();
-        return ssl;
+    public int getMaxOpsPerformed() {
+        return maxOpsPerformed;
     }
 
     /**
-     * Executes the close operation.
+     * Provides DICOM processing details.
      *
-     * @param s the s.
+     * @return the result.
      */
-    public void close(Socket s) {
-        Logger.info(true, "Image", "Close connection {}", s);
-        IoKit.close(s);
+    public int getPort() {
+        return port;
+    }
+
+    /**
+     * Gets the protocol.
+     *
+     * @return the protocol.
+     */
+    public Protocol getProtocol() {
+        return protocol;
+    }
+
+    /**
+     * Gets the related value.
+     *
+     * @return the result.
+     */
+    public int getReceiveBufferSize() {
+        return receiveBufferSize;
+    }
+
+    /**
+     * Gets the receive pdu length.
+     *
+     * @return the receive pdu length.
+     */
+    public int getReceivePDULength() {
+        return receivePDULength;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @return the result.
+     */
+    public int getReleaseTimeout() {
+        return releaseTimeout;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @return the int
+     */
+    public int getRequestTimeout() {
+        return requestTimeout;
+    }
+
+    /**
+     * Timeout in ms for receiving other outstanding DIMSE RSPs than C-MOVE or C-GET RSPs.
+     *
+     * @return Timeout in ms or {@code 0} (= no timeout).
+     */
+    public int getResponseTimeout() {
+        return responseTimeout;
+    }
+
+    /**
+     * Timeout in ms for receiving outstanding C-MOVE or C-GET RSPs.
+     *
+     * @return Timeout in ms or {@code 0} (= no timeout).
+     */
+    public int getRetrieveTimeout() {
+        return retrieveTimeout;
+    }
+
+    /**
+     * Gets the related value.
+     *
+     * @return the result.
+     */
+    public int getSendBufferSize() {
+        return sendBufferSize;
+    }
+
+    /**
+     * Gets the send pdu length.
+     *
+     * @return the send pdu length.
+     */
+    public int getSendPDULength() {
+        return sendPDULength;
+    }
+
+    /**
+     * Timeout in ms for sending other DIMSE RQs than C STORE-RQs.
+     *
+     * @return Timeout in ms or {@code 0} (= no timeout).
+     */
+    public int getSendTimeout() {
+        return sendTimeout;
+    }
+
+    /**
+     * Sends the related message.
+     *
+     * @return the result.
+     */
+    public int getSocketCloseDelay() {
+        return socketCloseDelay;
+    }
+
+    /**
+     * Timeout in ms for sending C-STORE RQs.
+     *
+     * @return Timeout in ms or {@code 0} (= no timeout).
+     */
+    public int getStoreTimeout() {
+        return storeTimeout;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @return the result.
+     */
+    public String[] getTlsCipherSuites() {
+        return tlsCipherSuites;
+    }
+
+    /**
+     * Gets the tls endpoint identification algorithm.
+     *
+     * @return the tls endpoint identification algorithm.
+     */
+    public EndpointIdentificationAlgorithm getTlsEndpointIdentificationAlgorithm() {
+        return tlsEndpointIdentificationAlgorithm;
+    }
+
+    /**
+     * Gets the tls protocols.
+     *
+     * @return the tls protocols.
+     */
+    public String[] getTlsProtocols() {
+        return tlsProtocols;
+    }
+
+    /**
+     * Determines whether black listed.
+     *
+     * @param ia the ia.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isBlackListed(InetAddress ia) {
+        return blacklistAddrs().contains(ia);
     }
 
     /**
@@ -1672,30 +872,121 @@ public class Connection implements Serializable {
     }
 
     /**
-     * Determines whether common.
+     * Provides DICOM processing details.
      *
-     * @param ss1 the ss1.
-     * @param ss2 the ss2.
      * @return true if the condition is met; otherwise false.
      */
-    private boolean hasCommon(String[] ss1, String[] ss2) {
-        for (String s1 : ss1)
-            for (String s2 : ss2)
-                if (s1.equals(s2))
-                    return true;
-        return false;
+    public boolean isInstalled() {
+        return device != null && device.isInstalled() && (installed == null || installed.booleanValue());
     }
 
     /**
-     * Executes the equals rdn operation.
+     * Determines whether listening.
      *
-     * @param other the other.
      * @return true if the condition is met; otherwise false.
      */
-    public boolean equalsRDN(Connection other) {
-        return commonName != null ? commonName.equals(other.commonName)
-                : other.commonName == null && hostname.equals(other.hostname) && port == other.port
-                        && protocol == other.protocol;
+    public boolean isListening() {
+        return listener != null;
+    }
+
+    /**
+     * Determines whether pack pdv.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isPackPDV() {
+        return packPDV;
+    }
+
+    /**
+     * Determines whether rebind needed.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isRebindNeeded() {
+        return rebindNeeded;
+    }
+
+    /**
+     * Indicates if the timer with the specified timeout for outstanding C-GET and C-MOVE RSPs shall be restarted on
+     * receive of pending RSPs.
+     *
+     * @return if {@code false}, restart the timer with the specified timeout for outstanding C-GET and C-MOVE RSPs on
+     *         receive of pending RSPs, otherwise not.
+     */
+    public boolean isRetrieveTimeoutTotal() {
+        return retrieveTimeoutTotal;
+    }
+
+    /**
+     * Determines whether server.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isServer() {
+        return port > 0;
+    }
+
+    /**
+     * Determines whether the condition is met.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isTcpNoDelay() {
+        return tcpNoDelay;
+    }
+
+    /**
+     * Determines whether tls.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isTls() {
+        return tlsCipherSuites.length > 0;
+    }
+
+    /**
+     * Determines whether tls need client auth.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isTlsNeedClientAuth() {
+        return tlsNeedClientAuth;
+    }
+
+    /**
+     * Executes the need rebind operation.
+     */
+    public void needRebind() {
+        this.rebindNeeded = true;
+    }
+
+    /**
+     * Executes the prompt to operation.
+     *
+     * @param sb     the sb.
+     * @param indent the indent.
+     * @return the operation result.
+     */
+    public StringBuilder promptTo(StringBuilder sb, String indent) {
+        String indent2 = indent + Symbol.SPACE;
+        Builder.appendLine(sb, indent, "Connection[cn: ", commonName);
+        Builder.appendLine(sb, indent2, "host: ", hostname);
+        Builder.appendLine(sb, indent2, "port: ", port);
+        Builder.appendLine(sb, indent2, "ciphers: ", Arrays.toString(tlsCipherSuites));
+        Builder.appendLine(sb, indent2, "installed: ", getInstalled());
+        return sb.append(indent).append(Symbol.C_BRACKET_RIGHT);
+    }
+
+    /**
+     * Executes the rebind operation.
+     *
+     * @throws IOException              if the operation cannot be completed.
+     * @throws GeneralSecurityException if the operation cannot be completed.
+     */
+    public synchronized void rebind() throws IOException, GeneralSecurityException {
+        unbind();
+        bind();
     }
 
     /**
@@ -1740,9 +1031,716 @@ public class Connection implements Serializable {
     }
 
     /**
-     * Defines the Protocol values.
+     * Executes the register tcp protocol handler operation.
      *
-     * @author Kimi Liu
+     * @param protocol the protocol.
+     * @param handler  the handler.
+     * @return the operation result.
+     */
+    public static TCPProtocolHandler registerTCPProtocolHandler(Protocol protocol, TCPProtocolHandler handler) {
+        return tcpHandlers.put(protocol, handler);
+    }
+
+    /**
+     * Executes the register udp protocol handler operation.
+     *
+     * @param protocol the protocol.
+     * @param handler  the handler.
+     * @return the operation result.
+     */
+    public static UDPProtocolHandler registerUDPProtocolHandler(Protocol protocol, UDPProtocolHandler handler) {
+        return udpHandlers.put(protocol, handler);
+    }
+
+    /**
+     * Sets the abort timeout.
+     *
+     * @param delay the delay.
+     */
+    public void setAbortTimeout(int delay) {
+        if (delay < 0)
+            throw new IllegalArgumentException("delay: " + delay);
+        this.abortTimeout = delay;
+    }
+
+    /**
+     * Sets the accept timeout.
+     *
+     * @param timeout the timeout.
+     */
+    public void setAcceptTimeout(int timeout) {
+        if (timeout < 0)
+            throw new IllegalArgumentException("timeout: " + timeout);
+        this.acceptTimeout = timeout;
+    }
+
+    /**
+     * Sets the backlog.
+     *
+     * @param backlog the backlog.
+     */
+    public void setBacklog(int backlog) {
+        if (this.backlog == backlog)
+            return;
+
+        if (backlog < 1)
+            throw new IllegalArgumentException("backlog: " + backlog);
+
+        this.backlog = backlog;
+        needRebind();
+    }
+
+    /**
+     * Binds the related value.
+     *
+     * @param bindAddress the bind address.
+     */
+    public void setBindAddress(String bindAddress) {
+        if (Objects.equals(bindAddress, this.bindAddress))
+            return;
+
+        this.bindAddress = bindAddress;
+        this.bindAddr = null;
+        needRebind();
+    }
+
+    /**
+     * Sets the related value.
+     *
+     * @param blacklist the blacklist.
+     */
+    public void setBlacklist(String[] blacklist) {
+        this.blacklist = blacklist;
+        this.blacklistAddrs = null;
+    }
+
+    /**
+     * Binds the related value. {@link #getHostname()}
+     *
+     * @param bindAddress the bind address.
+     */
+    public void setClientBindAddress(String bindAddress) {
+        if (Objects.equals(bindAddress, this.clientBindAddress))
+            return;
+
+        this.clientBindAddress = bindAddress;
+        this.clientBindAddr = null;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param name the name.
+     */
+    public void setCommonName(String name) {
+        this.commonName = name;
+    }
+
+    /**
+     * Sets the connect timeout.
+     *
+     * @param timeout the timeout.
+     */
+    public void setConnectTimeout(int timeout) {
+        if (timeout < 0)
+            throw new IllegalArgumentException("timeout: " + timeout);
+        this.connectTimeout = timeout;
+    }
+
+    /**
+     * Sets the related value.
+     *
+     * @param device the device.
+     */
+    public void setDevice(Device device) {
+        if (device != null && this.device != null)
+            throw new IllegalStateException("already owned by " + device);
+        this.device = device;
+    }
+
+    /**
+     * Gets the related value.
+     *
+     * @param hostname the hostname.
+     */
+    public void setHostname(String hostname) {
+        if (Objects.equals(hostname, this.hostname))
+            return;
+
+        this.hostname = hostname;
+        needRebind();
+    }
+
+    /**
+     * Sets the http proxy.
+     *
+     * @param proxy the proxy.
+     */
+    public void setHttpProxy(String proxy) {
+        this.httpProxy = proxy;
+    }
+
+    /**
+     * Timeout in ms for aborting of idle Associations.
+     *
+     * @param timeout Timeout in ms or {@code 0} (= no timeout).
+     */
+    public void setIdleTimeout(int timeout) {
+        this.idleTimeout = timeout;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param installed the installed.
+     */
+    public void setInstalled(Boolean installed) {
+        if (this.installed == installed)
+            return;
+
+        boolean prev = isInstalled();
+        this.installed = installed;
+        if (isInstalled() != prev)
+            needRebind();
+    }
+
+    /**
+     * Sets the max ops invoked.
+     *
+     * @param maxOpsInvoked the max ops invoked.
+     */
+    public void setMaxOpsInvoked(int maxOpsInvoked) {
+        this.maxOpsInvoked = maxOpsInvoked;
+    }
+
+    /**
+     * Sets the max ops performed.
+     *
+     * @param maxOpsPerformed the max ops performed.
+     */
+    public void setMaxOpsPerformed(int maxOpsPerformed) {
+        this.maxOpsPerformed = maxOpsPerformed;
+    }
+
+    /**
+     * Sets the pack pdv.
+     *
+     * @param packPDV the pack pdv.
+     */
+    public void setPackPDV(boolean packPDV) {
+        this.packPDV = packPDV;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param port the port.
+     */
+    public void setPort(int port) {
+        if (this.port == port)
+            return;
+
+        if ((port <= 0 || port > 0xFFFF) && port != NOT_LISTENING)
+            throw new IllegalArgumentException("port out of range:" + port);
+
+        this.port = port;
+        needRebind();
+    }
+
+    /**
+     * Sets the protocol.
+     *
+     * @param protocol the protocol.
+     */
+    public void setProtocol(Protocol protocol) {
+        if (protocol == null)
+            throw new NullPointerException();
+
+        if (this.protocol == protocol)
+            return;
+
+        this.protocol = protocol;
+        needRebind();
+    }
+
+    /**
+     * Sets the related value.
+     *
+     * @param size the size.
+     */
+    public void setReceiveBufferSize(int size) {
+        if (size < 0)
+            throw new IllegalArgumentException("size: " + size);
+        this.receiveBufferSize = size;
+    }
+
+    /**
+     * Sets the receive buffer size.
+     *
+     * @param ss the ss.
+     * @throws SocketException if the operation cannot be completed.
+     */
+    public void setReceiveBufferSize(ServerSocket ss) throws SocketException {
+        int size = ss.getReceiveBufferSize();
+        if (receiveBufferSize == 0) {
+            receiveBufferSize = size;
+        } else if (receiveBufferSize != size) {
+            ss.setReceiveBufferSize(receiveBufferSize);
+            receiveBufferSize = ss.getReceiveBufferSize();
+        }
+    }
+
+    /**
+     * Sets the receive buffer size.
+     *
+     * @param ds the ds.
+     * @throws SocketException if the operation cannot be completed.
+     */
+    public void setReceiveBufferSize(DatagramSocket ds) throws SocketException {
+        int size = ds.getReceiveBufferSize();
+        if (receiveBufferSize == 0) {
+            receiveBufferSize = size;
+        } else if (receiveBufferSize != size) {
+            ds.setReceiveBufferSize(receiveBufferSize);
+            receiveBufferSize = ds.getReceiveBufferSize();
+        }
+    }
+
+    /**
+     * Sets the receive pdu length.
+     *
+     * @param receivePDULength the receive pdu length.
+     */
+    public void setReceivePDULength(int receivePDULength) {
+        this.receivePDULength = receivePDULength;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param timeout the timeout.
+     */
+    public void setReleaseTimeout(int timeout) {
+        if (timeout < 0)
+            throw new IllegalArgumentException("timeout: " + timeout);
+        this.releaseTimeout = timeout;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param timeout the timeout.
+     */
+    public void setRequestTimeout(int timeout) {
+        if (timeout < 0)
+            throw new IllegalArgumentException("timeout: " + timeout);
+        this.requestTimeout = timeout;
+    }
+
+    /**
+     * Timeout in ms for receiving other outstanding DIMSE RSPs than C-MOVE or C-GET RSPs.
+     *
+     * @param timeout Timeout in ms or {@code 0} (= no timeout).
+     */
+    public void setResponseTimeout(int timeout) {
+        this.responseTimeout = timeout;
+    }
+
+    /**
+     * Timeout in ms for receiving outstanding C-MOVE or C-GET RSPs.
+     *
+     * @param timeout Timeout in ms or {@code 0} (= no timeout).
+     */
+    public void setRetrieveTimeout(int timeout) {
+        this.retrieveTimeout = timeout;
+    }
+
+    /**
+     * Indicates if the timer with the specified timeout for outstanding C-GET and C-MOVE RSPs shall be restarted on
+     * receive of pending RSPs.
+     *
+     * @param total if {@code false}, restart the timer with the specified timeout for outstanding C-GET and C-MOVE RSPs
+     *              on receive of pending RSPs, otherwise not.
+     */
+    public void setRetrieveTimeoutTotal(boolean total) {
+        this.retrieveTimeoutTotal = total;
+    }
+
+    /**
+     * Sets the related value.
+     *
+     * @param size the size.
+     */
+    public void setSendBufferSize(int size) {
+        if (size < 0)
+            throw new IllegalArgumentException("size: " + size);
+        this.sendBufferSize = size;
+    }
+
+    /**
+     * Sets the send pdu length.
+     *
+     * @param sendPDULength the send pdu length.
+     */
+    public void setSendPDULength(int sendPDULength) {
+        this.sendPDULength = sendPDULength;
+    }
+
+    /**
+     * Timeout in ms for sending other DIMSE RQs than C-STORE RQs.
+     *
+     * @param timeout Timeout in ms or {@code 0} (= no timeout).
+     */
+    public void setSendTimeout(int timeout) {
+        this.sendTimeout = timeout;
+    }
+
+    /**
+     * Sends the related message.
+     *
+     * @param delay the delay.
+     */
+    public void setSocketCloseDelay(int delay) {
+        if (delay < 0)
+            throw new IllegalArgumentException("delay: " + delay);
+        this.socketCloseDelay = delay;
+    }
+
+    /**
+     * Sets the socket send options.
+     *
+     * @param s the s.
+     * @throws SocketException if the operation cannot be completed.
+     */
+    public void setSocketSendOptions(Socket s) throws SocketException {
+        int size = s.getSendBufferSize();
+        if (sendBufferSize == 0) {
+            sendBufferSize = size;
+        } else if (sendBufferSize != size) {
+            s.setSendBufferSize(sendBufferSize);
+            sendBufferSize = s.getSendBufferSize();
+        }
+        if (s.getTcpNoDelay() != tcpNoDelay) {
+            s.setTcpNoDelay(tcpNoDelay);
+        }
+    }
+
+    /**
+     * Timeout in ms for sending C-STORE RQs.
+     *
+     * @param timeout Timeout in ms or {@code 0} (= no timeout).
+     */
+    public void setStoreTimeout(int timeout) {
+        this.storeTimeout = timeout;
+    }
+
+    /**
+     * Sets the related value.
+     *
+     * @param tcpNoDelay the tcp no delay.
+     */
+    public void setTcpNoDelay(boolean tcpNoDelay) {
+        this.tcpNoDelay = tcpNoDelay;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param tlsCipherSuites the tls cipher suites.
+     */
+    public void setTlsCipherSuites(String... tlsCipherSuites) {
+        if (Arrays.equals(this.tlsCipherSuites, tlsCipherSuites))
+            return;
+
+        this.tlsCipherSuites = tlsCipherSuites;
+        needRebind();
+    }
+
+    /**
+     * Sets the tls endpoint identification algorithm.
+     *
+     * @param tlsEndpointIdentificationAlgorithm the tls endpoint identification algorithm.
+     */
+    public void setTlsEndpointIdentificationAlgorithm(
+            EndpointIdentificationAlgorithm tlsEndpointIdentificationAlgorithm) {
+        this.tlsEndpointIdentificationAlgorithm = tlsEndpointIdentificationAlgorithm;
+    }
+
+    /**
+     * Sets the tls need client auth.
+     *
+     * @param tlsNeedClientAuth the tls need client auth.
+     */
+    public void setTlsNeedClientAuth(boolean tlsNeedClientAuth) {
+        if (this.tlsNeedClientAuth == tlsNeedClientAuth)
+            return;
+
+        this.tlsNeedClientAuth = tlsNeedClientAuth;
+        needRebind();
+    }
+
+    /**
+     * Sets the tls protocols.
+     *
+     * @param tlsProtocols the tls protocols.
+     */
+    public void setTlsProtocols(String... tlsProtocols) {
+        if (Arrays.equals(this.tlsProtocols, tlsProtocols))
+            return;
+
+        this.tlsProtocols = tlsProtocols;
+        needRebind();
+    }
+
+    /**
+     * Executes the unbind operation.
+     */
+    public synchronized void unbind() {
+        Closeable tmp = listener;
+        if (tmp == null)
+            return;
+        listener = null;
+        try {
+            tmp.close();
+        } catch (Throwable e) {
+            Logger.error(
+                    false,
+                    "Image",
+                    e,
+                    "Connection unbind close failed: protocol={}, exception={}",
+                    protocol,
+                    e.getClass().getSimpleName());
+            // Ignore errors while closing the server socket.
+        }
+    }
+
+    /**
+     * Executes the unregister tcp protocol handler operation.
+     *
+     * @param protocol the protocol.
+     * @return the operation result.
+     */
+    public static TCPProtocolHandler unregisterTCPProtocolHandler(Protocol protocol) {
+        return tcpHandlers.remove(protocol);
+    }
+
+    /**
+     * Executes the unregister udp protocol handler operation.
+     *
+     * @param protocol the protocol.
+     * @return the operation result.
+     */
+    public static UDPProtocolHandler unregisterUDPProtocolHandler(Protocol protocol) {
+        return udpHandlers.remove(protocol);
+    }
+
+    /**
+     * Executes the use http proxy operation.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean useHttpProxy() {
+        return httpProxy != null;
+    }
+
+    /**
+     * Executes the bind addr operation.
+     *
+     * @return the operation result.
+     * @throws UnknownHostException if the operation cannot be completed.
+     */
+    private InetAddress bindAddr() throws UnknownHostException {
+        if (bindAddress == null)
+            return hostAddr();
+
+        if (bindAddr == null)
+            bindAddr = InetAddress.getByName(bindAddress);
+
+        return bindAddr;
+    }
+
+    /**
+     * Executes the blacklist addrs operation.
+     *
+     * @return the operation result.
+     */
+    private List<InetAddress> blacklistAddrs() {
+        if (blacklistAddrs == null) {
+            blacklistAddrs = new ArrayList<>(blacklist.length);
+            for (String hostname : blacklist)
+                try {
+                    blacklistAddrs.add(InetAddress.getByName(hostname));
+                } catch (UnknownHostException e) {
+                    Logger.warn(false, "Image", "Failed to lookup InetAddress of " + hostname, e);
+                }
+        }
+        return blacklistAddrs;
+    }
+
+    /**
+     * Executes the check compatible operation.
+     *
+     * @param remoteConn the remote conn.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    private void checkCompatible(Connection remoteConn) throws InternalException {
+        if (!isCompatible(remoteConn))
+            throw new InternalException(remoteConn.toString());
+    }
+
+    /**
+     * Executes the check installed operation.
+     */
+    private void checkInstalled() {
+        if (!isInstalled())
+            throw new IllegalStateException("Not installed");
+    }
+
+    /**
+     * Executes the client bind addr operation.
+     *
+     * @return the operation result.
+     * @throws UnknownHostException if the operation cannot be completed.
+     */
+    private InetAddress clientBindAddr() throws UnknownHostException {
+        if (clientBindAddress == null)
+            return hostAddr();
+
+        if (clientBindAddr == null)
+            clientBindAddr = InetAddress.getByName(clientBindAddress);
+
+        return clientBindAddr;
+    }
+
+    /**
+     * Creates the tls socket.
+     *
+     * @param s          the s.
+     * @param remoteConn the remote conn.
+     * @return the operation result.
+     * @throws GeneralSecurityException if the operation cannot be completed.
+     * @throws IOException              if the operation cannot be completed.
+     */
+    private SSLSocket createTLSSocket(Socket s, Connection remoteConn) throws GeneralSecurityException, IOException {
+        SSLContext sslContext = device.sslContext();
+        SSLSocketFactory sf = sslContext.getSocketFactory();
+        SSLSocket ssl = (SSLSocket) sf.createSocket(s, remoteConn.getHostname(), remoteConn.getPort(), true);
+        ssl.setEnabledProtocols(intersect(remoteConn.getTlsProtocols(), getTlsProtocols()));
+        ssl.setEnabledCipherSuites(intersect(remoteConn.getTlsCipherSuites(), getTlsCipherSuites()));
+
+        if (tlsEndpointIdentificationAlgorithm != null) {
+            SSLParameters parameters = ssl.getSSLParameters();
+            parameters.setEndpointIdentificationAlgorithm(tlsEndpointIdentificationAlgorithm.name());
+            ssl.setSSLParameters(parameters);
+        }
+        ssl.startHandshake();
+        return ssl;
+    }
+
+    /**
+     * Executes the do proxy handshake operation.
+     *
+     * @param s              the s.
+     * @param hostname       the hostname.
+     * @param port           the port.
+     * @param userauth       the userauth.
+     * @param connectTimeout the connect timeout.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void doProxyHandshake(Socket s, String hostname, int port, String userauth, int connectTimeout)
+            throws IOException {
+        StringBuilder request = new StringBuilder(Normal._128);
+        request.append("CONNECT ").append(hostname).append(Symbol.C_COLON).append(port).append(" HTTP/1.1\r\nHost: ")
+                .append(hostname).append(Symbol.C_COLON).append(port);
+        if (userauth != null) {
+            byte[] b = userauth.getBytes(Charset.UTF_8);
+            char[] base64 = new char[(b.length + 2) / 3 * 4];
+            Builder.encode(b, 0, b.length, base64, 0);
+            request.append("\r\nProxy-Authorization: basic ").append(base64);
+        }
+        request.append("\r\n\r\n");
+        OutputStream out = s.getOutputStream();
+        out.write(request.toString().getBytes(Charset.US_ASCII));
+        out.flush();
+
+        s.setSoTimeout(connectTimeout);
+        String response = new HTTPResponse(s).toString();
+        s.setSoTimeout(0);
+        if (!response.startsWith("HTTP/1.1 2"))
+            throw new IOException(
+                    "Unable to tunnel through " + s + ". Proxy returns \"" + response + Symbol.C_DOUBLE_QUOTES);
+    }
+
+    /**
+     * Determines whether common.
+     *
+     * @param ss1 the ss1.
+     * @param ss2 the ss2.
+     * @return true if the condition is met; otherwise false.
+     */
+    private boolean hasCommon(String[] ss1, String[] ss2) {
+        for (String s1 : ss1)
+            for (String s2 : ss2)
+                if (s1.equals(s2))
+                    return true;
+        return false;
+    }
+
+    /**
+     * Executes the host addr operation.
+     *
+     * @return the operation result.
+     * @throws UnknownHostException if the operation cannot be completed.
+     */
+    private InetAddress hostAddr() throws UnknownHostException {
+        if (hostAddr == null && hostname != null)
+            hostAddr = InetAddress.getByName(hostname);
+
+        return hostAddr;
+    }
+
+    /**
+     * Executes the intersect operation.
+     *
+     * @param ss1 the ss1.
+     * @param ss2 the ss2.
+     * @return the operation result.
+     */
+    private static String[] intersect(String[] ss1, String[] ss2) {
+        String[] ss = new String[Math.min(ss1.length, ss2.length)];
+        int len = 0;
+        for (String s1 : ss1)
+            for (String s2 : ss2)
+                if (s1.equals(s2)) {
+                    ss[len++] = s1;
+                    break;
+                }
+        if (len == ss.length)
+            return ss;
+
+        String[] dest = new String[len];
+        System.arraycopy(ss, 0, dest, 0, len);
+        return dest;
+    }
+
+    /**
+     * Sets the receive buffer size.
+     *
+     * @param s the s.
+     * @throws SocketException if the operation cannot be completed.
+     */
+    private void setReceiveBufferSize(Socket s) throws SocketException {
+        int size = s.getReceiveBufferSize();
+        if (receiveBufferSize == 0) {
+            receiveBufferSize = size;
+        } else if (receiveBufferSize != size) {
+            s.setReceiveBufferSize(receiveBufferSize);
+            receiveBufferSize = s.getReceiveBufferSize();
+        }
+    }
+
+    /**
+     * Supported application protocols and their TCP, HL7 and syslog transport classifications.
      */
     public enum Protocol {
 
@@ -1772,15 +1770,6 @@ public class Connection implements Serializable {
         HTTP;
 
         /**
-         * Determines whether tcp.
-         *
-         * @return true if the condition is met; otherwise false.
-         */
-        public boolean isTCP() {
-            return this != SYSLOG_UDP;
-        }
-
-        /**
          * Determines whether hl7.
          *
          * @return true if the condition is met; otherwise false.
@@ -1798,12 +1787,19 @@ public class Connection implements Serializable {
             return this == SYSLOG_TLS || this == SYSLOG_UDP;
         }
 
+        /**
+         * Determines whether tcp.
+         *
+         * @return true if the condition is met; otherwise false.
+         */
+        public boolean isTCP() {
+            return this != SYSLOG_UDP;
+        }
+
     }
 
     /**
-     * Defines the EndpointIdentificationAlgorithm values.
-     *
-     * @author Kimi Liu
+     * TLS peer-name verification algorithms supported for HTTPS and LDAP connections.
      */
     public enum EndpointIdentificationAlgorithm {
         /**
@@ -1818,9 +1814,7 @@ public class Connection implements Serializable {
     }
 
     /**
-     * Represents the HTTPResponse type.
-     *
-     * @author Kimi Liu
+     * Textual HTTP response received from a socket during connection setup.
      */
     private static class HTTPResponse extends ByteArrayOutputStream {
 

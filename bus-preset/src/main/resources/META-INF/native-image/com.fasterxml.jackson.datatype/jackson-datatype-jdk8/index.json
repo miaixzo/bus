@@ -4,7 +4,8 @@
     "metadata-version": "2.21.0",
     "source-code-url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/$version$/jackson-datatype-jdk8-$version$-sources.jar",
     "repository-url": "https://github.com/FasterXML/jackson-modules-java8",
-    "description": "Add-on module for Jackson (https://github.com/FasterXML/jackson) to support JDK 8 data types.",
+    "documentation-url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-jdk8/$version$/jackson-datatype-jdk8-$version$-javadoc.jar",
+    "description": "Jackson 2 data binding support for Java 8 optional types.",
     "tested-versions": [
       "2.21.0",
       "2.21.5",

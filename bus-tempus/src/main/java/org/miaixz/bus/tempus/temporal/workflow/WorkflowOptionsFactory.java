@@ -35,14 +35,6 @@ import io.temporal.worker.WorkerOptions;
 public interface WorkflowOptionsFactory {
 
     /**
-     * Creates workflow options for the specified workflow binding options.
-     *
-     * @param options workflow binding options
-     * @return the workflow options
-     */
-    WorkflowOptions createWorkflowOptions(WorkflowBindingOptions options);
-
-    /**
      * Creates activity options for the specified activity.
      *
      * @param options      workflow binding options
@@ -65,6 +57,14 @@ public interface WorkflowOptionsFactory {
             Integer maxDurationHours);
 
     /**
+     * Creates worker factory options.
+     *
+     * @param options workflow binding options
+     * @return the worker factory options
+     */
+    WorkerFactoryOptions createWorkerFactoryOptions(WorkflowBindingOptions options);
+
+    /**
      * Creates worker options for the specified concurrency limit.
      *
      * @param options       workflow binding options
@@ -74,11 +74,11 @@ public interface WorkflowOptionsFactory {
     WorkerOptions createWorkerOptions(WorkflowBindingOptions options, int maxConcurrent);
 
     /**
-     * Creates worker factory options.
+     * Creates workflow options for the specified workflow binding options.
      *
      * @param options workflow binding options
-     * @return the worker factory options
+     * @return the workflow options
      */
-    WorkerFactoryOptions createWorkerFactoryOptions(WorkflowBindingOptions options);
+    WorkflowOptions createWorkflowOptions(WorkflowBindingOptions options);
 
 }

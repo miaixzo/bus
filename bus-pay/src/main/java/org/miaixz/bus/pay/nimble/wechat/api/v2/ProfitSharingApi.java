@@ -96,16 +96,6 @@ public enum ProfitSharingApi implements Matcher {
     }
 
     /**
-     * Gets the transaction type.
-     *
-     * @return The transaction type.
-     */
-    @Override
-    public String type() {
-        return this.name();
-    }
-
-    /**
      * Gets the type description.
      *
      * @return The type description.
@@ -123,6 +113,16 @@ public enum ProfitSharingApi implements Matcher {
     @Override
     public String method() {
         return this.method;
+    }
+
+    /**
+     * Gets the transaction type.
+     *
+     * @return The transaction type.
+     */
+    @Override
+    public String type() {
+        return this.name();
     }
 
 }

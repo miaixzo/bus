@@ -303,6 +303,74 @@ public class SocketLease {
     }
 
     /**
+     * Closes this lease.
+     *
+     * @return {@code true} when this call first closed the session and lease
+     */
+    public boolean close() {
+        if (!released.compareAndSet(false, true)) {
+            return false;
+        }
+        if (session != null) {
+            session.close();
+        }
+        lease.close();
+        return true;
+    }
+
+    /**
+     * Creates an owner handle for a socket session.
+     *
+     * @return closeable owner handle delegating to this lease
+     */
+    public Owner owner() {
+        return new Owner(this);
+    }
+
+    /**
+     * Releases this lease.
+     *
+     * @return {@code true} when this call first released the lease to the pool
+     */
+    public boolean release() {
+        if (!released.compareAndSet(false, true)) {
+            return false;
+        }
+        return lease.release();
+    }
+
+    /**
+     * Returns whether released.
+     *
+     * @return {@code true} after either release or close has claimed the lease
+     */
+    public boolean released() {
+        return released.get();
+    }
+
+    /**
+     * Returns the session.
+     *
+     * @return initialized socket session backed by the leased connection
+     */
+    public SocketSession session() {
+        return Assert.notNull(session, () -> new ValidateException("Socket session has not been initialized"));
+    }
+
+    /**
+     * Adds socket options to session attributes.
+     *
+     * @param socketOptions socket options
+     * @param source        source attributes
+     * @return immutable attribute map containing socket options when not already supplied
+     */
+    private static Map<String, Object> attributes(final SocketOptions socketOptions, final Map<String, Object> source) {
+        final LinkedHashMap<String, Object> values = new LinkedHashMap<>(source == null ? Map.of() : source);
+        values.putIfAbsent(Builder.ATTRIBUTE_SOCKET_OPTIONS, socketOptions);
+        return Map.copyOf(values);
+    }
+
+    /**
      * Opens a pooled connection.
      *
      * @param destination connection destination
@@ -417,6 +485,18 @@ public class SocketLease {
     }
 
     /**
+     * Validates required values.
+     *
+     * @param value reference to validate
+     * @param name  field name included in the validation failure
+     * @param <T>   reference type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
      * Creates a session for a leased connection.
      *
      * @param destination         connection destination
@@ -487,86 +567,6 @@ public class SocketLease {
     }
 
     /**
-     * Adds socket options to session attributes.
-     *
-     * @param socketOptions socket options
-     * @param source        source attributes
-     * @return immutable attribute map containing socket options when not already supplied
-     */
-    private static Map<String, Object> attributes(final SocketOptions socketOptions, final Map<String, Object> source) {
-        final LinkedHashMap<String, Object> values = new LinkedHashMap<>(source == null ? Map.of() : source);
-        values.putIfAbsent(Builder.ATTRIBUTE_SOCKET_OPTIONS, socketOptions);
-        return Map.copyOf(values);
-    }
-
-    /**
-     * Validates required values.
-     *
-     * @param value reference to validate
-     * @param name  field name included in the validation failure
-     * @param <T>   reference type
-     * @return validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns the session.
-     *
-     * @return initialized socket session backed by the leased connection
-     */
-    public SocketSession session() {
-        return Assert.notNull(session, () -> new ValidateException("Socket session has not been initialized"));
-    }
-
-    /**
-     * Releases this lease.
-     *
-     * @return {@code true} when this call first released the lease to the pool
-     */
-    public boolean release() {
-        if (!released.compareAndSet(false, true)) {
-            return false;
-        }
-        return lease.release();
-    }
-
-    /**
-     * Closes this lease.
-     *
-     * @return {@code true} when this call first closed the session and lease
-     */
-    public boolean close() {
-        if (!released.compareAndSet(false, true)) {
-            return false;
-        }
-        if (session != null) {
-            session.close();
-        }
-        lease.close();
-        return true;
-    }
-
-    /**
-     * Returns whether released.
-     *
-     * @return {@code true} after either release or close has claimed the lease
-     */
-    public boolean released() {
-        return released.get();
-    }
-
-    /**
-     * Creates an owner handle for a socket session.
-     *
-     * @return closeable owner handle delegating to this lease
-     */
-    public Owner owner() {
-        return new Owner(this);
-    }
-
-    /**
      * Auto-closeable owner handle used by socket sessions.
      */
     public static class Owner implements AutoCloseable {
@@ -586,18 +586,18 @@ public class SocketLease {
         }
 
         /**
-         * Releases the lease back to the pool.
-         */
-        public void release() {
-            lease.release();
-        }
-
-        /**
          * Closes the lease and its connection.
          */
         @Override
         public void close() {
             lease.close();
+        }
+
+        /**
+         * Releases the lease back to the pool.
+         */
+        public void release() {
+            lease.release();
         }
 
     }
@@ -637,13 +637,28 @@ public class SocketLease {
         }
 
         /**
-         * Returns the delegated connection destination.
-         *
-         * @return destination of the delegated pooled connection
+         * Closes the delegated connection and its owning AIO network once.
          */
         @Override
-        public Destination destination() {
-            return delegate.destination();
+        public void close() {
+            if (closed.compareAndSet(false, true)) {
+                RuntimeException failure = null;
+                try {
+                    delegate.close();
+                } catch (final RuntimeException e) {
+                    failure = e;
+                }
+                try {
+                    owner.close();
+                } catch (final RuntimeException e) {
+                    if (failure == null) {
+                        failure = e;
+                    }
+                }
+                if (failure != null) {
+                    throw failure;
+                }
+            }
         }
 
         /**
@@ -657,33 +672,13 @@ public class SocketLease {
         }
 
         /**
-         * Returns the delegated connection state.
+         * Returns the delegated connection destination.
          *
-         * @return lifecycle state of the delegated pooled connection
+         * @return destination of the delegated pooled connection
          */
         @Override
-        public State state() {
-            return delegate.state();
-        }
-
-        /**
-         * Returns the delegated source view.
-         *
-         * @return source view
-         */
-        @Override
-        public Source source() {
-            return delegate.source();
-        }
-
-        /**
-         * Returns the delegated sink view.
-         *
-         * @return sink view
-         */
-        @Override
-        public Sink sink() {
-            return delegate.sink();
+        public Destination destination() {
+            return delegate.destination();
         }
 
         /**
@@ -707,28 +702,33 @@ public class SocketLease {
         }
 
         /**
-         * Closes the delegated connection and its owning AIO network once.
+         * Returns the delegated sink view.
+         *
+         * @return sink view
          */
         @Override
-        public void close() {
-            if (closed.compareAndSet(false, true)) {
-                RuntimeException failure = null;
-                try {
-                    delegate.close();
-                } catch (final RuntimeException e) {
-                    failure = e;
-                }
-                try {
-                    owner.close();
-                } catch (final RuntimeException e) {
-                    if (failure == null) {
-                        failure = e;
-                    }
-                }
-                if (failure != null) {
-                    throw failure;
-                }
-            }
+        public Sink sink() {
+            return delegate.sink();
+        }
+
+        /**
+         * Returns the delegated source view.
+         *
+         * @return source view
+         */
+        @Override
+        public Source source() {
+            return delegate.source();
+        }
+
+        /**
+         * Returns the delegated connection state.
+         *
+         * @return lifecycle state of the delegated pooled connection
+         */
+        @Override
+        public State state() {
+            return delegate.state();
         }
 
     }

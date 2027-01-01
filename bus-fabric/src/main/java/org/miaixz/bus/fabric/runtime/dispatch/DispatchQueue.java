@@ -95,15 +95,48 @@ public class DispatchQueue implements AutoCloseable {
     }
 
     /**
-     * Validates and returns a required reference.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
+     * Permanently closes this queue, cancels every retained task, and clears all counts.
      */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    @Override
+    public void close() {
+        final List<DispatchHandle> handles;
+        synchronized (this) {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            handles = new ArrayList<>(queuedEntries.size() + running.size());
+            handles.addAll(queuedEntries.keySet());
+            handles.addAll(running.keySet());
+            queuedEntries.clear();
+            buckets.clear();
+            ready.clear();
+            running.clear();
+            runningByKey.clear();
+        }
+        for (final DispatchHandle handle : handles) {
+            handle.cancel();
+        }
+    }
+
+    /**
+     * Removes a retained handle and asks it to transition to the cancelled state.
+     *
+     * @param handle retained handle to cancel
+     * @return {@code true} if the handle was retained and its cancellation transition succeeded
+     */
+    public boolean cancel(final DispatchHandle handle) {
+        require(handle, "Dispatch handle");
+        final boolean present;
+        synchronized (this) {
+            final boolean queuedRemoved = removeQueued(handle);
+            final boolean runningRemoved = running.remove(handle) != null;
+            if (runningRemoved) {
+                decrement(handle.key());
+            }
+            present = queuedRemoved || runningRemoved;
+        }
+        return present && handle.cancel();
     }
 
     /**
@@ -115,6 +148,71 @@ public class DispatchQueue implements AutoCloseable {
     public synchronized boolean enqueue(final DispatchHandle handle) {
         final DispatchHandle current = require(handle, "Dispatch handle");
         return enqueue(current.tag(), current, current.activity(), current.activity().cancellation(), current);
+    }
+
+    /**
+     * Removes a completed handle from the running partition and releases its per-key capacity.
+     *
+     * @param handle completed handle whose reservation is released
+     */
+    public synchronized void finish(final DispatchHandle handle) {
+        require(handle, "Dispatch handle");
+        if (running.remove(handle) != null) {
+            final String key = handle.key();
+            final int count = runningByKey.getOrDefault(key, Normal._0);
+            if (count <= Normal._1) {
+                runningByKey.remove(key);
+            } else {
+                runningByKey.put(key, count - Normal._1);
+            }
+        }
+    }
+
+    /**
+     * Returns whether this queue is idle.
+     *
+     * @return {@code true} when neither queue partition retains a handle
+     */
+    public synchronized boolean idle() {
+        return queuedEntries.isEmpty() && running.isEmpty();
+    }
+
+    /**
+     * Reserves ready handles that fit the dispatch limits and moves them to the running partition.
+     *
+     * @return immutable list of handles reserved during this pass, in reservation order
+     */
+    public synchronized List<DispatchHandle> promote() {
+        final List<Entry> entries = reserveEntries();
+        final ArrayList<DispatchHandle> handles = new ArrayList<>(entries.size());
+        for (final Entry entry : entries) {
+            handles.add(entry.handle());
+        }
+        return List.copyOf(handles);
+    }
+
+    /**
+     * Returns a ready-handle snapshot in original enqueue order.
+     *
+     * @return immutable snapshot of handles currently awaiting reservation
+     */
+    public synchronized List<DispatchHandle> queued() {
+        final ArrayList<Entry> entries = new ArrayList<>(queuedEntries.values());
+        entries.sort((left, right) -> Long.compare(left.sequence, right.sequence));
+        final ArrayList<DispatchHandle> handles = new ArrayList<>(entries.size());
+        for (final Entry entry : entries) {
+            handles.add(entry.handle());
+        }
+        return List.copyOf(handles);
+    }
+
+    /**
+     * Returns a snapshot of handles in reservation order from the running partition.
+     *
+     * @return immutable snapshot of reserved or running handles
+     */
+    public synchronized List<DispatchHandle> running() {
+        return List.copyOf(running.keySet());
     }
 
     /**
@@ -147,20 +245,6 @@ public class DispatchQueue implements AutoCloseable {
     }
 
     /**
-     * Reserves ready handles that fit the dispatch limits and moves them to the running partition.
-     *
-     * @return immutable list of handles reserved during this pass, in reservation order
-     */
-    public synchronized List<DispatchHandle> promote() {
-        final List<Entry> entries = reserveEntries();
-        final ArrayList<DispatchHandle> handles = new ArrayList<>(entries.size());
-        for (final Entry entry : entries) {
-            handles.add(entry.handle());
-        }
-        return List.copyOf(handles);
-    }
-
-    /**
      * Reserves ready short tasks that fit the dispatch limits for a worker.
      * <p>
      * The consuming worker must successfully call {@link DispatchHandle#markRunning()} before invoking each returned
@@ -170,6 +254,92 @@ public class DispatchQueue implements AutoCloseable {
      */
     synchronized List<Entry> promoteEntries() {
         return reserveEntries();
+    }
+
+    /**
+     * Returns whether either queue partition already contains a handle.
+     *
+     * @param handle handle identity to locate
+     * @return {@code true} if either partition retains the handle
+     */
+    private boolean contains(final DispatchHandle handle) {
+        return running.containsKey(handle) || queuedEntries.containsKey(handle);
+    }
+
+    /**
+     * Decrements running count for a key.
+     *
+     * @param key dispatch key whose running count is released
+     */
+    private void decrement(final String key) {
+        final int count = runningByKey.getOrDefault(key, Normal._0);
+        if (count <= Normal._1) {
+            runningByKey.remove(key);
+        } else {
+            runningByKey.put(key, count - Normal._1);
+        }
+    }
+
+    /**
+     * Publishes a non-empty bucket once.
+     *
+     * @param bucket per-key bucket to append to the ready queue
+     */
+    private void publish(final ReadyBucket bucket) {
+        if (!bucket.ready && !bucket.entries.isEmpty()) {
+            bucket.ready = true;
+            ready.addLast(bucket);
+        }
+    }
+
+    /**
+     * Republishes non-empty work or removes an empty bucket.
+     *
+     * @param bucket per-key bucket whose remaining work is reconciled
+     */
+    private void publishOrRemove(final ReadyBucket bucket) {
+        if (bucket.entries.isEmpty()) {
+            buckets.remove(bucket.key, bucket);
+        } else {
+            publish(bucket);
+        }
+    }
+
+    /**
+     * Removes one queued entry by handle identity.
+     *
+     * @param handle handle identity to remove
+     * @return {@code true} if a ready entry was removed
+     */
+    private boolean removeQueued(final DispatchHandle handle) {
+        final Entry entry = queuedEntries.remove(handle);
+        if (entry == null) {
+            return false;
+        }
+        final ReadyBucket bucket = buckets.get(handle.key());
+        if (bucket != null) {
+            bucket.entries.remove(entry);
+            if (bucket.entries.isEmpty()) {
+                buckets.remove(bucket.key, bucket);
+                if (bucket.ready) {
+                    ready.remove(bucket);
+                    bucket.ready = false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Validates and returns a required reference.
+     *
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
@@ -207,176 +377,6 @@ public class DispatchQueue implements AutoCloseable {
             publishOrRemove(bucket);
         }
         return promoted;
-    }
-
-    /**
-     * Removes a completed handle from the running partition and releases its per-key capacity.
-     *
-     * @param handle completed handle whose reservation is released
-     */
-    public synchronized void finish(final DispatchHandle handle) {
-        require(handle, "Dispatch handle");
-        if (running.remove(handle) != null) {
-            final String key = handle.key();
-            final int count = runningByKey.getOrDefault(key, Normal._0);
-            if (count <= Normal._1) {
-                runningByKey.remove(key);
-            } else {
-                runningByKey.put(key, count - Normal._1);
-            }
-        }
-    }
-
-    /**
-     * Removes a retained handle and asks it to transition to the cancelled state.
-     *
-     * @param handle retained handle to cancel
-     * @return {@code true} if the handle was retained and its cancellation transition succeeded
-     */
-    public boolean cancel(final DispatchHandle handle) {
-        require(handle, "Dispatch handle");
-        final boolean present;
-        synchronized (this) {
-            final boolean queuedRemoved = removeQueued(handle);
-            final boolean runningRemoved = running.remove(handle) != null;
-            if (runningRemoved) {
-                decrement(handle.key());
-            }
-            present = queuedRemoved || runningRemoved;
-        }
-        return present && handle.cancel();
-    }
-
-    /**
-     * Returns a ready-handle snapshot in original enqueue order.
-     *
-     * @return immutable snapshot of handles currently awaiting reservation
-     */
-    public synchronized List<DispatchHandle> queued() {
-        final ArrayList<Entry> entries = new ArrayList<>(queuedEntries.values());
-        entries.sort((left, right) -> Long.compare(left.sequence, right.sequence));
-        final ArrayList<DispatchHandle> handles = new ArrayList<>(entries.size());
-        for (final Entry entry : entries) {
-            handles.add(entry.handle());
-        }
-        return List.copyOf(handles);
-    }
-
-    /**
-     * Returns a snapshot of handles in reservation order from the running partition.
-     *
-     * @return immutable snapshot of reserved or running handles
-     */
-    public synchronized List<DispatchHandle> running() {
-        return List.copyOf(running.keySet());
-    }
-
-    /**
-     * Returns whether this queue is idle.
-     *
-     * @return {@code true} when neither queue partition retains a handle
-     */
-    public synchronized boolean idle() {
-        return queuedEntries.isEmpty() && running.isEmpty();
-    }
-
-    /**
-     * Permanently closes this queue, cancels every retained task, and clears all counts.
-     */
-    @Override
-    public void close() {
-        final List<DispatchHandle> handles;
-        synchronized (this) {
-            if (closed) {
-                return;
-            }
-            closed = true;
-            handles = new ArrayList<>(queuedEntries.size() + running.size());
-            handles.addAll(queuedEntries.keySet());
-            handles.addAll(running.keySet());
-            queuedEntries.clear();
-            buckets.clear();
-            ready.clear();
-            running.clear();
-            runningByKey.clear();
-        }
-        for (final DispatchHandle handle : handles) {
-            handle.cancel();
-        }
-    }
-
-    /**
-     * Returns whether either queue partition already contains a handle.
-     *
-     * @param handle handle identity to locate
-     * @return {@code true} if either partition retains the handle
-     */
-    private boolean contains(final DispatchHandle handle) {
-        return running.containsKey(handle) || queuedEntries.containsKey(handle);
-    }
-
-    /**
-     * Removes one queued entry by handle identity.
-     *
-     * @param handle handle identity to remove
-     * @return {@code true} if a ready entry was removed
-     */
-    private boolean removeQueued(final DispatchHandle handle) {
-        final Entry entry = queuedEntries.remove(handle);
-        if (entry == null) {
-            return false;
-        }
-        final ReadyBucket bucket = buckets.get(handle.key());
-        if (bucket != null) {
-            bucket.entries.remove(entry);
-            if (bucket.entries.isEmpty()) {
-                buckets.remove(bucket.key, bucket);
-                if (bucket.ready) {
-                    ready.remove(bucket);
-                    bucket.ready = false;
-                }
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Publishes a non-empty bucket once.
-     *
-     * @param bucket per-key bucket to append to the ready queue
-     */
-    private void publish(final ReadyBucket bucket) {
-        if (!bucket.ready && !bucket.entries.isEmpty()) {
-            bucket.ready = true;
-            ready.addLast(bucket);
-        }
-    }
-
-    /**
-     * Republishes non-empty work or removes an empty bucket.
-     *
-     * @param bucket per-key bucket whose remaining work is reconciled
-     */
-    private void publishOrRemove(final ReadyBucket bucket) {
-        if (bucket.entries.isEmpty()) {
-            buckets.remove(bucket.key, bucket);
-        } else {
-            publish(bucket);
-        }
-    }
-
-    /**
-     * Decrements running count for a key.
-     *
-     * @param key dispatch key whose running count is released
-     */
-    private void decrement(final String key) {
-        final int count = runningByKey.getOrDefault(key, Normal._0);
-        if (count <= Normal._1) {
-            runningByKey.remove(key);
-        } else {
-            runningByKey.put(key, count - Normal._1);
-        }
     }
 
     /**
@@ -444,24 +444,6 @@ public class DispatchQueue implements AutoCloseable {
         }
 
         /**
-         * Returns the cancellation tag.
-         *
-         * @return cancellation tag, or {@code null} when no tag was assigned
-         */
-        Object tag() {
-            return tag;
-        }
-
-        /**
-         * Returns the task owner.
-         *
-         * @return object that owns this task
-         */
-        Object owner() {
-            return owner;
-        }
-
-        /**
          * Returns the short activity.
          *
          * @return short activity to execute
@@ -486,6 +468,24 @@ public class DispatchQueue implements AutoCloseable {
          */
         DispatchHandle handle() {
             return handle;
+        }
+
+        /**
+         * Returns the task owner.
+         *
+         * @return object that owns this task
+         */
+        Object owner() {
+            return owner;
+        }
+
+        /**
+         * Returns the cancellation tag.
+         *
+         * @return cancellation tag, or {@code null} when no tag was assigned
+         */
+        Object tag() {
+            return tag;
         }
 
     }

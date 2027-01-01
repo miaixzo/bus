@@ -55,10 +55,167 @@ public class ImageConversion {
     private static final int[] BANDED_RGB_OFFSETS = { 0, 0, 0 };
 
     /**
-     * Creates an image conversion utility.
+     * Creates an image converter with no per-instance state.
      */
     public ImageConversion() {
         // No initialization required.
+    }
+
+    /**
+     * Copies a boolean matrix to unsigned byte depth so its zero and one samples can be read through the Java bindings.
+     * Other depths and null are returned unchanged. The caller owns and must release the result only when it differs
+     * from the input; the input is never modified or released.
+     *
+     * @param matrix source matrix, or null
+     * @return an unsigned byte copy for boolean depth, otherwise the supplied matrix
+     */
+    public static Mat boolToByteDepth(Mat matrix) {
+        if (matrix == null || CvType.depth(matrix.type()) != CvType.CV_Bool) {
+            return matrix;
+        }
+        Mat converted = new Mat();
+        try {
+            matrix.convertTo(converted, CvType.CV_8UC(matrix.channels()));
+            return converted;
+        } catch (RuntimeException | Error failure) {
+            converted.release();
+            throw failure;
+        }
+    }
+
+    /**
+     * Returns the image itself when it is a BufferedImage, otherwise copies it into one.
+     *
+     * @param img the rendered image to convert
+     * @return the original buffered image or a converted copy
+     */
+    public static BufferedImage convertRenderedImage(RenderedImage img) {
+        if (img == null) {
+            return null;
+        }
+        if (img instanceof BufferedImage bufferedImage) {
+            return bufferedImage;
+        }
+        ColorModel cm = img.getColorModel();
+        WritableRaster raster = cm.createCompatibleWritableRaster(img.getWidth(), img.getHeight());
+        var result = new BufferedImage(cm, raster, cm.isAlphaPremultiplied(), createImageProperties(img));
+        img.copyData(raster);
+        return result;
+    }
+
+    /**
+     * Renders a RenderedImage into a new BufferedImage of the given type.
+     *
+     * @param src       the source image
+     * @param imageType the target {@link BufferedImage} type
+     * @return the rendered buffered image
+     */
+    public static BufferedImage convertTo(RenderedImage src, int imageType) {
+        var dst = new BufferedImage(src.getWidth(), src.getHeight(), imageType);
+        var g2d = dst.createGraphics();
+        try {
+            g2d.drawRenderedImage(src, new AffineTransform());
+        } finally {
+            g2d.dispose();
+        }
+        return dst;
+    }
+
+    /**
+     * Converts an OpenCV type to the corresponding DataBuffer type.
+     *
+     * @param cvType the OpenCV matrix type
+     * @return the corresponding {@link DataBuffer} type constant
+     * @throws UnsupportedOperationException if the depth is not supported
+     */
+    public static int convertToDataType(int cvType) {
+        return switch (CvType.depth(cvType)) {
+            case CvType.CV_8U, CvType.CV_8S, CvType.CV_Bool -> DataBuffer.TYPE_BYTE;
+            case CvType.CV_16U -> DataBuffer.TYPE_USHORT;
+            case CvType.CV_16S -> DataBuffer.TYPE_SHORT;
+            case CvType.CV_32S -> DataBuffer.TYPE_INT;
+            case CvType.CV_32F -> DataBuffer.TYPE_FLOAT;
+            case CvType.CV_64F -> DataBuffer.TYPE_DOUBLE;
+            default -> throw new UnsupportedOperationException("Unsupported CvType value: " + cvType);
+        };
+    }
+
+    /**
+     * Returns the bounds of a planar image.
+     *
+     * @param img the image whose bounds are requested
+     * @return a rectangle covering the complete image
+     */
+    public static Rectangle getBounds(PlanarImage img) {
+        return new Rectangle(0, 0, img.width(), img.height());
+    }
+
+    /**
+     * Unpacks 1-bit pixels into one byte per pixel (0 or 1).
+     *
+     * @param raster the binary raster
+     * @param rect   the region to unpack
+     * @return unpacked pixel values
+     * @throws IllegalArgumentException if the raster is not binary
+     */
+    public static byte[] getUnpackedBinaryData(Raster raster, Rectangle rect) {
+        SampleModel sm = raster.getSampleModel();
+        if (!isBinary(sm)) {
+            throw new IllegalArgumentException("Not a binary raster!");
+        }
+        var mpp = (MultiPixelPackedSampleModel) sm;
+        DataBuffer dataBuffer = raster.getDataBuffer();
+
+        int dx = rect.x - raster.getSampleModelTranslateX();
+        int dy = rect.y - raster.getSampleModelTranslateY();
+        int lineStride = mpp.getScanlineStride();
+        int eltOffset = dataBuffer.getOffset() + mpp.getOffset(dx, dy);
+        int bitOffset = mpp.getBitOffset(dx);
+
+        byte[] result = new byte[rect.width * rect.height];
+        if (dataBuffer instanceof DataBufferByte buffer) {
+            unpackBits(buffer.getData(), rect, eltOffset, bitOffset, lineStride, result);
+        } else if (dataBuffer instanceof DataBufferShort buffer) {
+            unpackBits(buffer.getData(), rect, eltOffset, bitOffset, lineStride, result);
+        } else if (dataBuffer instanceof DataBufferUShort buffer) {
+            unpackBits(buffer.getData(), rect, eltOffset, bitOffset, lineStride, result);
+        } else if (dataBuffer instanceof DataBufferInt buffer) {
+            unpackBits(buffer.getData(), rect, eltOffset, bitOffset, lineStride, result);
+        }
+        return result;
+    }
+
+    /**
+     * True for 1 bit per pixel, single band sample models.
+     *
+     * @param sm the sample model to inspect
+     * @return {@code true} when the model represents one-bit single-band pixels
+     */
+    public static boolean isBinary(SampleModel sm) {
+        return sm instanceof MultiPixelPackedSampleModel model && model.getPixelBitStride() == 1
+                && sm.getNumBands() == 1;
+    }
+
+    /**
+     * Releases the native memory of a Mat, ignoring null.
+     *
+     * @param mat the matrix to release, or {@code null}
+     */
+    public static void releaseMat(Mat mat) {
+        if (mat != null) {
+            mat.release();
+        }
+    }
+
+    /**
+     * Releases the native memory of a PlanarImage, ignoring null.
+     *
+     * @param img the planar image to release, or {@code null}
+     */
+    public static void releasePlanarImage(PlanarImage img) {
+        if (img != null) {
+            img.release();
+        }
     }
 
     /**
@@ -93,47 +250,6 @@ public class ImageConversion {
      */
     public static BufferedImage toBufferedImage(PlanarImage matrix) {
         return matrix == null ? null : toBufferedImage(matrix.toMat());
-    }
-
-    /**
-     * Releases the native memory of a Mat, ignoring null.
-     *
-     * @param mat the matrix to release, or {@code null}
-     */
-    public static void releaseMat(Mat mat) {
-        if (mat != null) {
-            mat.release();
-        }
-    }
-
-    /**
-     * Releases the native memory of a PlanarImage, ignoring null.
-     *
-     * @param img the planar image to release, or {@code null}
-     */
-    public static void releasePlanarImage(PlanarImage img) {
-        if (img != null) {
-            img.release();
-        }
-    }
-
-    /**
-     * Converts an OpenCV type to the corresponding DataBuffer type.
-     *
-     * @param cvType the OpenCV matrix type
-     * @return the corresponding {@link DataBuffer} type constant
-     * @throws UnsupportedOperationException if the depth is not supported
-     */
-    public static int convertToDataType(int cvType) {
-        return switch (CvType.depth(cvType)) {
-            case CvType.CV_8U, CvType.CV_8S -> DataBuffer.TYPE_BYTE;
-            case CvType.CV_16U -> DataBuffer.TYPE_USHORT;
-            case CvType.CV_16S -> DataBuffer.TYPE_SHORT;
-            case CvType.CV_32S -> DataBuffer.TYPE_INT;
-            case CvType.CV_32F -> DataBuffer.TYPE_FLOAT;
-            case CvType.CV_64F -> DataBuffer.TYPE_DOUBLE;
-            default -> throw new UnsupportedOperationException("Unsupported CvType value: " + cvType);
-        };
     }
 
     /**
@@ -192,97 +308,55 @@ public class ImageConversion {
     }
 
     /**
-     * Returns the bounds of a planar image.
+     * Swaps red and blue when the source band offsets differ from the requested channel order.
      *
-     * @param img the image whose bounds are requested
-     * @return a rectangle covering the complete image
+     * @param mat     source matrix
+     * @param offsets source band offsets
+     * @param toBGR   whether BGR output is requested
+     * @return original or channel-swapped matrix
      */
-    public static Rectangle getBounds(PlanarImage img) {
-        return new Rectangle(0, 0, img.width(), img.height());
+    private static ImageCV applyColorConversion(ImageCV mat, int[] offsets, boolean toBGR) {
+        boolean swap = Arrays.equals(offsets, toBGR ? RGB_OFFSETS : BGR_OFFSETS);
+        return swap ? swapRedBlue(mat) : mat;
     }
 
     /**
-     * Renders a RenderedImage into a new BufferedImage of the given type.
+     * Merges three byte banks from a planar RGB raster into an interleaved matrix.
      *
-     * @param src       the source image
-     * @param imageType the target {@link BufferedImage} type
-     * @return the rendered buffered image
+     * @param bufferByte planar byte buffer
+     * @param rows       image height
+     * @param cols       image width
+     * @param toBGR      whether output channels should be ordered BGR
+     * @return interleaved three-channel matrix
      */
-    public static BufferedImage convertTo(RenderedImage src, int imageType) {
-        var dst = new BufferedImage(src.getWidth(), src.getHeight(), imageType);
-        var g2d = dst.createGraphics();
+    private static ImageCV createBandedRGBMat(DataBufferByte bufferByte, int rows, int cols, boolean toBGR) {
+        var b = new Mat(rows, cols, CvType.CV_8UC1);
+        var g = new Mat(rows, cols, CvType.CV_8UC1);
+        var r = new Mat(rows, cols, CvType.CV_8UC1);
         try {
-            g2d.drawRenderedImage(src, new AffineTransform());
+            b.put(0, 0, bufferByte.getData(2));
+            g.put(0, 0, bufferByte.getData(1));
+            r.put(0, 0, bufferByte.getData(0));
+            var result = new ImageCV(rows, cols, CvType.CV_8UC3);
+            Core.merge(toBGR ? List.of(b, g, r) : List.of(r, g, b), result);
+            return result;
         } finally {
-            g2d.dispose();
+            b.release();
+            g.release();
+            r.release();
         }
-        return dst;
     }
 
     /**
-     * True for 1 bit per pixel, single band sample models.
+     * Expands a one-bit raster into an eight-bit single-channel matrix.
      *
-     * @param sm the sample model to inspect
-     * @return {@code true} when the model represents one-bit single-band pixels
+     * @param raster binary raster
+     * @return unpacked matrix
      */
-    public static boolean isBinary(SampleModel sm) {
-        return sm instanceof MultiPixelPackedSampleModel model && model.getPixelBitStride() == 1
-                && sm.getNumBands() == 1;
-    }
-
-    /**
-     * Returns the image itself when it is a BufferedImage, otherwise copies it into one.
-     *
-     * @param img the rendered image to convert
-     * @return the original buffered image or a converted copy
-     */
-    public static BufferedImage convertRenderedImage(RenderedImage img) {
-        if (img == null) {
-            return null;
-        }
-        if (img instanceof BufferedImage bufferedImage) {
-            return bufferedImage;
-        }
-        ColorModel cm = img.getColorModel();
-        WritableRaster raster = cm.createCompatibleWritableRaster(img.getWidth(), img.getHeight());
-        var result = new BufferedImage(cm, raster, cm.isAlphaPremultiplied(), createImageProperties(img));
-        img.copyData(raster);
-        return result;
-    }
-
-    /**
-     * Unpacks 1-bit pixels into one byte per pixel (0 or 1).
-     *
-     * @param raster the binary raster
-     * @param rect   the region to unpack
-     * @return unpacked pixel values
-     * @throws IllegalArgumentException if the raster is not binary
-     */
-    public static byte[] getUnpackedBinaryData(Raster raster, Rectangle rect) {
-        SampleModel sm = raster.getSampleModel();
-        if (!isBinary(sm)) {
-            throw new IllegalArgumentException("Not a binary raster!");
-        }
-        var mpp = (MultiPixelPackedSampleModel) sm;
-        DataBuffer dataBuffer = raster.getDataBuffer();
-
-        int dx = rect.x - raster.getSampleModelTranslateX();
-        int dy = rect.y - raster.getSampleModelTranslateY();
-        int lineStride = mpp.getScanlineStride();
-        int eltOffset = dataBuffer.getOffset() + mpp.getOffset(dx, dy);
-        int bitOffset = mpp.getBitOffset(dx);
-
-        byte[] result = new byte[rect.width * rect.height];
-        if (dataBuffer instanceof DataBufferByte buffer) {
-            unpackBits(buffer.getData(), rect, eltOffset, bitOffset, lineStride, result);
-        } else if (dataBuffer instanceof DataBufferShort buffer) {
-            unpackBits(buffer.getData(), rect, eltOffset, bitOffset, lineStride, result);
-        } else if (dataBuffer instanceof DataBufferUShort buffer) {
-            unpackBits(buffer.getData(), rect, eltOffset, bitOffset, lineStride, result);
-        } else if (dataBuffer instanceof DataBufferInt buffer) {
-            unpackBits(buffer.getData(), rect, eltOffset, bitOffset, lineStride, result);
-        }
-        return result;
+    private static ImageCV createBinaryMat(Raster raster) {
+        var mat = new ImageCV(raster.getHeight(), raster.getWidth(), CvType.CV_8UC1);
+        mat.put(0, 0, getUnpackedBinaryData(raster, raster.getBounds()));
+        return mat;
     }
 
     /**
@@ -305,6 +379,24 @@ public class ImageConversion {
     }
 
     /**
+     * Copies defined image properties into the legacy table expected by {@link BufferedImage}.
+     *
+     * @param img source image
+     * @return copied properties, or null when none are defined
+     */
+    private static Hashtable<String, Object> createImageProperties(RenderedImage img) {
+        String[] keys = img.getPropertyNames();
+        if (keys == null || keys.length == 0) {
+            return null;
+        }
+        var properties = new Hashtable<String, Object>(keys.length);
+        for (String key : keys) {
+            properties.put(key, img.getProperty(key));
+        }
+        return properties;
+    }
+
+    /**
      * Creates a writable raster whose memory layout matches the source matrix.
      *
      * @param colorModel compatible color model
@@ -321,71 +413,6 @@ public class ImageConversion {
         // Interleaved BGR layout matching the OpenCV memory order, for every data type
         var sampleModel = new PixelInterleavedSampleModel(dataType, cols, rows, channels, cols * channels, BGR_OFFSETS);
         return Raster.createWritableRaster(sampleModel, null);
-    }
-
-    /**
-     * Copies matrix samples into the primitive array backing a raster.
-     *
-     * @param matrix source matrix
-     * @param raster destination raster
-     * @throws UnsupportedOperationException if the raster uses an unsupported buffer type
-     */
-    private static void populateRasterFromMat(Mat matrix, WritableRaster raster) {
-        DataBuffer buf = raster.getDataBuffer();
-        if (buf instanceof DataBufferByte buffer) {
-            matrix.get(0, 0, buffer.getData());
-        } else if (buf instanceof DataBufferUShort buffer) {
-            matrix.get(0, 0, buffer.getData());
-        } else if (buf instanceof DataBufferShort buffer) {
-            matrix.get(0, 0, buffer.getData());
-        } else if (buf instanceof DataBufferInt buffer) {
-            matrix.get(0, 0, buffer.getData());
-        } else if (buf instanceof DataBufferFloat buffer) {
-            matrix.get(0, 0, buffer.getData());
-        } else if (buf instanceof DataBufferDouble buffer) {
-            matrix.get(0, 0, buffer.getData());
-        } else {
-            throw new UnsupportedOperationException("Unsupported DataBuffer type: " + buf.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Obtains raster data for an optional region, avoiding a copy for a complete buffered image.
-     *
-     * @param img    source image
-     * @param region requested region, or null for the complete image
-     * @return source raster or copied raster data
-     */
-    private static Raster getRaster(RenderedImage img, Rectangle region) {
-        if (region != null) {
-            return img.getData(region);
-        }
-        return img instanceof BufferedImage bufferedImage ? bufferedImage.getRaster() : img.getData();
-    }
-
-    /**
-     * Tests whether raster samples are stored consecutively without origin offsets or row padding.
-     *
-     * @param raster raster to inspect
-     * @param model  component sample model
-     * @return {@code true} when the backing buffer can be copied directly
-     */
-    private static boolean isTightlyPacked(Raster raster, ComponentSampleModel model) {
-        DataBuffer buffer = raster.getDataBuffer();
-        int bands = model.getNumBands();
-        int width = raster.getWidth();
-        boolean originAtZero = raster.getMinX() == raster.getSampleModelTranslateX()
-                && raster.getMinY() == raster.getSampleModelTranslateY()
-                && Arrays.stream(buffer.getOffsets()).allMatch(offset -> offset == 0);
-        if (!originAtZero) {
-            return false;
-        }
-        if (model instanceof BandedSampleModel) {
-            return bands == 3 && buffer instanceof DataBufferByte && buffer.getNumBanks() == 3
-                    && model.getScanlineStride() == width && Arrays.equals(model.getBandOffsets(), BANDED_RGB_OFFSETS);
-        }
-        return buffer.getNumBanks() == 1 && model.getPixelStride() == bands
-                && model.getScanlineStride() == width * bands;
     }
 
     /**
@@ -478,17 +505,17 @@ public class ImageConversion {
     }
 
     /**
-     * Narrows integer samples while preserving their low 16 bits.
+     * Obtains raster data for an optional region, avoiding a copy for a complete buffered image.
      *
-     * @param pixels integer samples
-     * @return short samples
+     * @param img    source image
+     * @param region requested region, or null for the complete image
+     * @return source raster or copied raster data
      */
-    private static short[] toShorts(int[] pixels) {
-        var shorts = new short[pixels.length];
-        for (int i = 0; i < pixels.length; i++) {
-            shorts[i] = (short) pixels[i];
+    private static Raster getRaster(RenderedImage img, Rectangle region) {
+        if (region != null) {
+            return img.getData(region);
         }
-        return shorts;
+        return img instanceof BufferedImage bufferedImage ? bufferedImage.getRaster() : img.getData();
     }
 
     /**
@@ -511,55 +538,61 @@ public class ImageConversion {
     }
 
     /**
-     * Expands a one-bit raster into an eight-bit single-channel matrix.
+     * Tests whether raster samples are stored consecutively without origin offsets or row padding.
      *
-     * @param raster binary raster
-     * @return unpacked matrix
+     * @param raster raster to inspect
+     * @param model  component sample model
+     * @return {@code true} when the backing buffer can be copied directly
      */
-    private static ImageCV createBinaryMat(Raster raster) {
-        var mat = new ImageCV(raster.getHeight(), raster.getWidth(), CvType.CV_8UC1);
-        mat.put(0, 0, getUnpackedBinaryData(raster, raster.getBounds()));
-        return mat;
-    }
-
-    /**
-     * Merges three byte banks from a planar RGB raster into an interleaved matrix.
-     *
-     * @param bufferByte planar byte buffer
-     * @param rows       image height
-     * @param cols       image width
-     * @param toBGR      whether output channels should be ordered BGR
-     * @return interleaved three-channel matrix
-     */
-    private static ImageCV createBandedRGBMat(DataBufferByte bufferByte, int rows, int cols, boolean toBGR) {
-        var b = new Mat(rows, cols, CvType.CV_8UC1);
-        var g = new Mat(rows, cols, CvType.CV_8UC1);
-        var r = new Mat(rows, cols, CvType.CV_8UC1);
-        try {
-            b.put(0, 0, bufferByte.getData(2));
-            g.put(0, 0, bufferByte.getData(1));
-            r.put(0, 0, bufferByte.getData(0));
-            var result = new ImageCV(rows, cols, CvType.CV_8UC3);
-            Core.merge(toBGR ? List.of(b, g, r) : List.of(r, g, b), result);
-            return result;
-        } finally {
-            b.release();
-            g.release();
-            r.release();
+    private static boolean isTightlyPacked(Raster raster, ComponentSampleModel model) {
+        DataBuffer buffer = raster.getDataBuffer();
+        int bands = model.getNumBands();
+        int width = raster.getWidth();
+        boolean originAtZero = raster.getMinX() == raster.getSampleModelTranslateX()
+                && raster.getMinY() == raster.getSampleModelTranslateY()
+                && Arrays.stream(buffer.getOffsets()).allMatch(offset -> offset == 0);
+        if (!originAtZero) {
+            return false;
         }
+        if (model instanceof BandedSampleModel) {
+            return bands == 3 && buffer instanceof DataBufferByte && buffer.getNumBanks() == 3
+                    && model.getScanlineStride() == width && Arrays.equals(model.getBandOffsets(), BANDED_RGB_OFFSETS);
+        }
+        return buffer.getNumBanks() == 1 && model.getPixelStride() == bands
+                && model.getScanlineStride() == width * bands;
     }
 
     /**
-     * Swaps red and blue when the source band offsets differ from the requested channel order.
+     * Copies matrix samples into the primitive array backing a raster.
      *
-     * @param mat     source matrix
-     * @param offsets source band offsets
-     * @param toBGR   whether BGR output is requested
-     * @return original or channel-swapped matrix
+     * @param matrix source matrix
+     * @param raster destination raster
+     * @throws UnsupportedOperationException if the raster uses an unsupported buffer type
      */
-    private static ImageCV applyColorConversion(ImageCV mat, int[] offsets, boolean toBGR) {
-        boolean swap = Arrays.equals(offsets, toBGR ? RGB_OFFSETS : BGR_OFFSETS);
-        return swap ? swapRedBlue(mat) : mat;
+    private static void populateRasterFromMat(Mat matrix, WritableRaster raster) {
+        DataBuffer buf = raster.getDataBuffer();
+        if (buf instanceof DataBufferByte buffer) {
+            Mat bytes = boolToByteDepth(matrix);
+            try {
+                bytes.get(0, 0, buffer.getData());
+            } finally {
+                if (bytes != matrix) {
+                    bytes.release();
+                }
+            }
+        } else if (buf instanceof DataBufferUShort buffer) {
+            matrix.get(0, 0, buffer.getData());
+        } else if (buf instanceof DataBufferShort buffer) {
+            matrix.get(0, 0, buffer.getData());
+        } else if (buf instanceof DataBufferInt buffer) {
+            matrix.get(0, 0, buffer.getData());
+        } else if (buf instanceof DataBufferFloat buffer) {
+            matrix.get(0, 0, buffer.getData());
+        } else if (buf instanceof DataBufferDouble buffer) {
+            matrix.get(0, 0, buffer.getData());
+        } else {
+            throw new UnsupportedOperationException("Unsupported DataBuffer type: " + buf.getClass().getSimpleName());
+        }
     }
 
     /**
@@ -581,21 +614,17 @@ public class ImageConversion {
     }
 
     /**
-     * Copies defined image properties into the legacy table expected by {@link BufferedImage}.
+     * Narrows integer samples while preserving their low 16 bits.
      *
-     * @param img source image
-     * @return copied properties, or null when none are defined
+     * @param pixels integer samples
+     * @return short samples
      */
-    private static Hashtable<String, Object> createImageProperties(RenderedImage img) {
-        String[] keys = img.getPropertyNames();
-        if (keys == null || keys.length == 0) {
-            return null;
+    private static short[] toShorts(int[] pixels) {
+        var shorts = new short[pixels.length];
+        for (int i = 0; i < pixels.length; i++) {
+            shorts[i] = (short) pixels[i];
         }
-        var properties = new Hashtable<String, Object>(keys.length);
-        for (String key : keys) {
-            properties.put(key, img.getProperty(key));
-        }
-        return properties;
+        return shorts;
     }
 
     /**

@@ -89,37 +89,6 @@ public record PoolPolicy(int maxIdle, Duration keepAlive, int maxConnections, in
     }
 
     /**
-     * Returns default policy values.
-     *
-     * @return process-wide default policy with 14 idle, 256 total, 256 per destination, five-minute keep-alive, a
-     *         30-second acquisition timeout, and validation before every HTTP/1 connection reuse
-     */
-    public static PoolPolicy defaults() {
-        return Instances.get(PoolPolicy.class.getName() + ".defaults", () -> builder().build());
-    }
-
-    /**
-     * Resolves the connection pool policy from options.
-     *
-     * @param options option source
-     * @return configured policy or shared defaults
-     */
-    public static PoolPolicy resolve(final Options options) {
-        final Options current = Assert.notNull(options, () -> new ValidateException("Options must not be null"));
-        final PoolPolicy configured = current.get(OPTION);
-        return configured == null ? defaults() : configured;
-    }
-
-    /**
-     * Creates a policy builder.
-     *
-     * @return new builder initialized with the default policy values
-     */
-    public static Builder builder() {
-        return new Builder();
-    }
-
-    /**
      * Adds this policy to an immutable option snapshot.
      *
      * @param options option source
@@ -128,33 +97,6 @@ public record PoolPolicy(int maxIdle, Duration keepAlive, int maxConnections, in
     @Override
     public Options from(final Options options) {
         return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
-    }
-
-    /**
-     * Returns maximum idle connections.
-     *
-     * @return validated maximum number of retained idle connections
-     */
-    public int maxIdle() {
-        return maxIdle;
-    }
-
-    /**
-     * Returns idle keep-alive duration.
-     *
-     * @return non-negative idle keep-alive duration
-     */
-    public Duration keepAlive() {
-        return keepAlive;
-    }
-
-    /**
-     * Returns maximum total connections.
-     *
-     * @return positive global connection limit
-     */
-    public int maxConnections() {
-        return maxConnections;
     }
 
     /**
@@ -177,12 +119,40 @@ public record PoolPolicy(int maxIdle, Duration keepAlive, int maxConnections, in
     }
 
     /**
-     * Returns the idle age after which an exclusive HTTP/1 connection receives active validation.
+     * Returns the acquire timeout as primitive nanoseconds.
      *
-     * @return non-negative stale-check threshold
+     * @return acquire timeout nanoseconds, including zero for an immediate timeout
      */
-    public Duration staleCheckAfter() {
-        return staleCheckAfter;
+    public long acquireTimeoutNanos() {
+        return acquireTimeout.toNanos();
+    }
+
+    /**
+     * Creates a policy builder.
+     *
+     * @return new builder initialized with the default policy values
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Returns default policy values.
+     *
+     * @return process-wide default policy with 14 idle, 256 total, 256 per destination, five-minute keep-alive, a
+     *         30-second acquisition timeout, and validation before every HTTP/1 connection reuse
+     */
+    public static PoolPolicy defaults() {
+        return Instances.get(PoolPolicy.class.getName() + ".defaults", () -> builder().build());
+    }
+
+    /**
+     * Returns idle keep-alive duration.
+     *
+     * @return non-negative idle keep-alive duration
+     */
+    public Duration keepAlive() {
+        return keepAlive;
     }
 
     /**
@@ -195,18 +165,46 @@ public record PoolPolicy(int maxIdle, Duration keepAlive, int maxConnections, in
     }
 
     /**
-     * Returns the acquire timeout as primitive nanoseconds.
+     * Returns maximum total connections.
      *
-     * @return acquire timeout nanoseconds, including zero for an immediate timeout
+     * @return positive global connection limit
      */
-    public long acquireTimeoutNanos() {
-        return acquireTimeout.toNanos();
+    public int maxConnections() {
+        return maxConnections;
+    }
+
+    /**
+     * Returns maximum idle connections.
+     *
+     * @return validated maximum number of retained idle connections
+     */
+    public int maxIdle() {
+        return maxIdle;
+    }
+
+    /**
+     * Resolves the connection pool policy from options.
+     *
+     * @param options option source
+     * @return configured policy or shared defaults
+     */
+    public static PoolPolicy resolve(final Options options) {
+        final Options current = Assert.notNull(options, () -> new ValidateException("Options must not be null"));
+        final PoolPolicy configured = current.get(OPTION);
+        return configured == null ? defaults() : configured;
+    }
+
+    /**
+     * Returns the idle age after which an exclusive HTTP/1 connection receives active validation.
+     *
+     * @return non-negative stale-check threshold
+     */
+    public Duration staleCheckAfter() {
+        return staleCheckAfter;
     }
 
     /**
      * Builder for pool policies.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 
@@ -248,38 +246,30 @@ public record PoolPolicy(int maxIdle, Duration keepAlive, int maxConnections, in
         }
 
         /**
-         * Validates durations.
+         * Sets acquire timeout.
          *
-         * @param value duration to validate
-         * @param name  logical duration name used in validation messages
-         * @return the same non-null, non-negative duration after nanosecond-range validation
-         * @throws ValidateException if the duration is null, negative, or outside signed nanosecond range
+         * @param value non-negative acquisition timeout representable in nanoseconds
+         * @return this builder
+         * @throws ValidateException if {@code value} is null, negative, or outside signed nanosecond range
          */
-        private static Duration validateDuration(final Duration value, final String name) {
-            final Duration current = Assert
-                    .notNull(value, () -> new ValidateException(name + " must be non-null and non-negative"));
-            Assert.isFalse(
-                    current.isNegative(),
-                    () -> new ValidateException(name + " must be non-null and non-negative"));
-            try {
-                current.toNanos();
-            } catch (final ArithmeticException e) {
-                throw new ValidateException(name + " must fit in signed nanoseconds");
-            }
-            return current;
+        public Builder acquireTimeout(final Duration value) {
+            this.acquireTimeout = validateDuration(value, "Acquire timeout");
+            return this;
         }
 
         /**
-         * Sets maximum idle connections.
+         * Builds an immutable policy.
          *
-         * @param value non-negative maximum idle connection count
-         * @return this builder
-         * @throws ValidateException if {@code value} is negative
+         * @return immutable policy containing the current builder values
+         * @throws ValidateException if maximum idle exceeds the global limit or another policy invariant is invalid
          */
-        public Builder maxIdle(final int value) {
-            Assert.isFalse(value < 0, () -> new ValidateException("Max idle must not be negative"));
-            this.maxIdle = value;
-            return this;
+        public PoolPolicy build() {
+            Assert.isTrue(maxConnections > 0, () -> new ValidateException("Max connections must be greater than zero"));
+            Assert.isFalse(
+                    maxIdle > maxConnections,
+                    () -> new ValidateException("Max idle must not exceed max connections"));
+            return new PoolPolicy(maxIdle, keepAlive, maxConnections, maxConnectionsPerDestination, acquireTimeout,
+                    staleCheckAfter);
         }
 
         /**
@@ -325,14 +315,15 @@ public record PoolPolicy(int maxIdle, Duration keepAlive, int maxConnections, in
         }
 
         /**
-         * Sets acquire timeout.
+         * Sets maximum idle connections.
          *
-         * @param value non-negative acquisition timeout representable in nanoseconds
+         * @param value non-negative maximum idle connection count
          * @return this builder
-         * @throws ValidateException if {@code value} is null, negative, or outside signed nanosecond range
+         * @throws ValidateException if {@code value} is negative
          */
-        public Builder acquireTimeout(final Duration value) {
-            this.acquireTimeout = validateDuration(value, "Acquire timeout");
+        public Builder maxIdle(final int value) {
+            Assert.isFalse(value < 0, () -> new ValidateException("Max idle must not be negative"));
+            this.maxIdle = value;
             return this;
         }
 
@@ -348,18 +339,25 @@ public record PoolPolicy(int maxIdle, Duration keepAlive, int maxConnections, in
         }
 
         /**
-         * Builds an immutable policy.
+         * Validates durations.
          *
-         * @return immutable policy containing the current builder values
-         * @throws ValidateException if maximum idle exceeds the global limit or another policy invariant is invalid
+         * @param value duration to validate
+         * @param name  logical duration name used in validation messages
+         * @return the same non-null, non-negative duration after nanosecond-range validation
+         * @throws ValidateException if the duration is null, negative, or outside signed nanosecond range
          */
-        public PoolPolicy build() {
-            Assert.isTrue(maxConnections > 0, () -> new ValidateException("Max connections must be greater than zero"));
+        private static Duration validateDuration(final Duration value, final String name) {
+            final Duration current = Assert
+                    .notNull(value, () -> new ValidateException(name + " must be non-null and non-negative"));
             Assert.isFalse(
-                    maxIdle > maxConnections,
-                    () -> new ValidateException("Max idle must not exceed max connections"));
-            return new PoolPolicy(maxIdle, keepAlive, maxConnections, maxConnectionsPerDestination, acquireTimeout,
-                    staleCheckAfter);
+                    current.isNegative(),
+                    () -> new ValidateException(name + " must be non-null and non-negative"));
+            try {
+                current.toNanos();
+            } catch (final ArithmeticException e) {
+                throw new ValidateException(name + " must fit in signed nanoseconds");
+            }
+            return current;
         }
 
     }

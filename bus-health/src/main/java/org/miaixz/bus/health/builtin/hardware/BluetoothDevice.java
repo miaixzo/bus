@@ -33,11 +33,11 @@ import org.miaixz.bus.core.lang.annotation.Immutable;
 public interface BluetoothDevice {
 
     /**
-     * Returns the user-visible name of the Bluetooth device.
+     * Returns the name of the adapter through which this device is known.
      *
-     * @return the device name, or an empty string if unknown
+     * @return the adapter name
      */
-    String getName();
+    String getAdapterName();
 
     /**
      * Returns the MAC address of the Bluetooth device in colon-separated format.
@@ -47,6 +47,13 @@ public interface BluetoothDevice {
     String getAddress();
 
     /**
+     * Returns the battery level of the device as a percentage.
+     *
+     * @return the battery percentage, or {@code -1} if not available
+     */
+    int getBatteryLevel();
+
+    /**
      * Returns the major Bluetooth device class.
      * <p>
      * This value is derived from the Class of Device field when available.
@@ -54,6 +61,13 @@ public interface BluetoothDevice {
      * @return the major device class, or an empty string if unknown
      */
     String getMajorDeviceClass();
+
+    /**
+     * Returns the user-visible name of the Bluetooth device.
+     *
+     * @return the device name, or an empty string if unknown
+     */
+    String getName();
 
     /**
      * Returns whether the device is currently connected to this system.
@@ -68,19 +82,5 @@ public interface BluetoothDevice {
      * @return {@code true} if paired, {@code false} otherwise
      */
     boolean isPaired();
-
-    /**
-     * Returns the battery level of the device as a percentage.
-     *
-     * @return the battery percentage, or {@code -1} if not available
-     */
-    int getBatteryLevel();
-
-    /**
-     * Returns the name of the adapter through which this device is known.
-     *
-     * @return the adapter name
-     */
-    String getAdapterName();
 
 }

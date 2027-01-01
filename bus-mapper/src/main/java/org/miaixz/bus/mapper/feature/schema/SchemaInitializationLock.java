@@ -63,8 +63,6 @@ final class SchemaInitializationLock {
 
     /**
      * JVM-local schema lock handle.
-     *
-     * @author Kimi Liu
      */
     private static final class LockHandle implements AutoCloseable {
 
@@ -111,8 +109,6 @@ final class SchemaInitializationLock {
 
     /**
      * JVM-local schema lock key.
-     *
-     * @author Kimi Liu
      */
     private static final class SchemaLockKey {
 

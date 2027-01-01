@@ -33,11 +33,12 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.fabric.network.dns.record.DnsRecordType;
 import org.miaixz.bus.fabric.network.dns.server.DnsTsigKey;
 
 /**
- * TSIG verification and response-signing utilities.
+ * Verifies TSIG signatures and signs DNS responses.
  *
  * @author Kimi Liu
  */
@@ -63,26 +64,6 @@ public class DnsTsig {
      */
     public DnsTsig() {
         // No initialization required.
-    }
-
-    /**
-     * Verifies a signed query against configured keys and returns the matching key.
-     *
-     * @param query decoded query
-     * @param keys  configured TSIG keys
-     * @return verified key, or {@code null} when verification fails or no key matches
-     */
-    public static DnsTsigKey verify(final DnsQuery query, final List<DnsTsigKey> keys) {
-        if (query == null || !query.tsigPresent() || keys == null || keys.isEmpty()) {
-            return null;
-        }
-        final DnsTsigRecord record = query.tsigRecord();
-        for (final DnsTsigKey key : keys) {
-            if (key != null && key.matches(record.keyName(), record.algorithmName()) && verify(query, key)) {
-                return key;
-            }
-        }
-        return null;
     }
 
     /**
@@ -112,34 +93,102 @@ public class DnsTsig {
     }
 
     /**
-     * Verifies a query with a matched TSIG key.
+     * Verifies a signed query against configured keys and returns the matching key.
      *
      * @param query decoded query
-     * @param key   matched TSIG key
-     * @return true when the MAC, algorithm, owner, and time are valid
+     * @param keys  configured TSIG keys
+     * @return verified key, or {@code null} when verification fails or no key matches
      */
-    private static boolean verify(final DnsQuery query, final DnsTsigKey key) {
+    public static DnsTsigKey verify(final DnsQuery query, final List<DnsTsigKey> keys) {
+        if (query == null || !query.tsigPresent() || keys == null || keys.isEmpty()) {
+            return null;
+        }
         final DnsTsigRecord record = query.tsigRecord();
-        if (record.recordClass() != CLASS_ANY || record.ttl() != TSIG_TTL || record.originalId() != query.id()) {
-            return false;
+        for (final DnsTsigKey key : keys) {
+            if (key != null && key.matches(record.keyName(), record.algorithmName()) && verify(query, key)) {
+                return key;
+            }
         }
-        if (!timeValid(record)) {
-            return false;
-        }
-        final byte[] expected = requestMac(record, key);
-        return MessageDigest.isEqual(expected, record.mac());
+        return null;
     }
 
     /**
-     * Returns whether the TSIG time lies within the requested fudge window.
+     * Encodes TSIG response RDATA.
      *
-     * @param record decoded TSIG record
-     * @return true when the client time is acceptable
+     * @param key        matched TSIG key
+     * @param originalId original DNS message identifier
+     * @param timeSigned TSIG time as Unix epoch seconds
+     * @param fudge      allowed time skew seconds
+     * @param mac        response MAC bytes
+     * @return encoded TSIG RDATA
      */
-    private static boolean timeValid(final DnsTsigRecord record) {
-        final long now = Instant.now().getEpochSecond();
-        final long delta = Math.abs(now - record.timeSignedEpochSecond());
-        return delta <= record.fudgeSeconds();
+    private static byte[] encodeRdata(
+            final DnsTsigKey key,
+            final int originalId,
+            final long timeSigned,
+            final int fudge,
+            final byte[] mac) {
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            DnsName.write(output, key.algorithmName());
+            writeTime(output, timeSigned);
+            output.writeShort(fudge);
+            output.writeShort(mac.length);
+            output.write(mac);
+            output.writeShort(originalId);
+            output.writeShort(DnsResponseCode.NOERROR.code());
+            output.writeShort(0);
+        } catch (final IOException e) {
+            throw new ProtocolException("Unable to encode DNS TSIG response RDATA", e);
+        }
+        return bytes.toByteArray();
+    }
+
+    /**
+     * Encodes the trailing TSIG pseudo-record for a response.
+     *
+     * @param key        matched TSIG key
+     * @param originalId original DNS message identifier
+     * @param timeSigned TSIG time as Unix epoch seconds
+     * @param fudge      allowed time skew seconds
+     * @param mac        response MAC bytes
+     * @return encoded TSIG pseudo-record
+     */
+    private static byte[] encodeRecord(
+            final DnsTsigKey key,
+            final int originalId,
+            final long timeSigned,
+            final int fudge,
+            final byte[] mac) {
+        final byte[] rdata = encodeRdata(key, originalId, timeSigned, fudge, mac);
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            DnsName.write(output, key.name());
+            output.writeShort(DnsRecordType.TSIG.code());
+            output.writeShort(CLASS_ANY);
+            output.writeInt(0);
+            output.writeShort(rdata.length);
+            output.write(rdata);
+        } catch (final IOException e) {
+            throw new ProtocolException("Unable to encode DNS TSIG response record", e);
+        }
+        return bytes.toByteArray();
+    }
+
+    /**
+     * Creates a MAC instance initialized with the TSIG key.
+     *
+     * @param key TSIG key
+     * @return initialized MAC
+     */
+    private static Mac mac(final DnsTsigKey key) {
+        try {
+            final Mac mac = Holder.createMac(key.macAlgorithm(), null);
+            mac.init(new SecretKeySpec(key.secret(), key.macAlgorithm()));
+            return mac;
+        } catch (final GeneralSecurityException e) {
+            throw new ProtocolException("Unable to initialize DNS TSIG MAC", e);
+        }
     }
 
     /**
@@ -198,15 +247,26 @@ public class DnsTsig {
     }
 
     /**
-     * Writes a previous message MAC in TSIG chained-MAC format.
+     * Returns whether the TSIG time lies within the requested fudge window.
      *
-     * @param mac      active MAC instance
-     * @param previous previous message MAC bytes
+     * @param record decoded TSIG record
+     * @return true when the client time is acceptable
      */
-    private static void writeMacPrefix(final Mac mac, final byte[] previous) {
-        mac.update((byte) ((previous.length >>> Byte.SIZE) & DnsCodec.UNSIGNED_BYTE_MAX));
-        mac.update((byte) (previous.length & DnsCodec.UNSIGNED_BYTE_MAX));
-        mac.update(previous);
+    private static boolean timeValid(final DnsTsigRecord record) {
+        final long now = Instant.now().getEpochSecond();
+        final long delta = Math.abs(now - record.timeSignedEpochSecond());
+        return delta <= record.fudgeSeconds();
+    }
+
+    /**
+     * Truncates a MAC to the algorithm wire length.
+     *
+     * @param mac       full MAC
+     * @param maxLength maximum wire length
+     * @return truncated or original MAC
+     */
+    private static byte[] truncate(final byte[] mac, final int maxLength) {
+        return mac.length > maxLength ? Arrays.copyOf(mac, maxLength) : mac;
     }
 
     /**
@@ -249,66 +309,34 @@ public class DnsTsig {
     }
 
     /**
-     * Encodes the trailing TSIG pseudo-record for a response.
+     * Verifies a query with a matched TSIG key.
      *
-     * @param key        matched TSIG key
-     * @param originalId original DNS message identifier
-     * @param timeSigned TSIG time as Unix epoch seconds
-     * @param fudge      allowed time skew seconds
-     * @param mac        response MAC bytes
-     * @return encoded TSIG pseudo-record
+     * @param query decoded query
+     * @param key   matched TSIG key
+     * @return true when the MAC, algorithm, owner, and time are valid
      */
-    private static byte[] encodeRecord(
-            final DnsTsigKey key,
-            final int originalId,
-            final long timeSigned,
-            final int fudge,
-            final byte[] mac) {
-        final byte[] rdata = encodeRdata(key, originalId, timeSigned, fudge, mac);
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream output = new DataOutputStream(bytes)) {
-            DnsName.write(output, key.name());
-            output.writeShort(DnsRecordType.TSIG.code());
-            output.writeShort(CLASS_ANY);
-            output.writeInt(0);
-            output.writeShort(rdata.length);
-            output.write(rdata);
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to encode DNS TSIG response record", e);
+    private static boolean verify(final DnsQuery query, final DnsTsigKey key) {
+        final DnsTsigRecord record = query.tsigRecord();
+        if (record.recordClass() != CLASS_ANY || record.ttl() != TSIG_TTL || record.originalId() != query.id()) {
+            return false;
         }
-        return bytes.toByteArray();
+        if (!timeValid(record)) {
+            return false;
+        }
+        final byte[] expected = requestMac(record, key);
+        return MessageDigest.isEqual(expected, record.mac());
     }
 
     /**
-     * Encodes TSIG response RDATA.
+     * Writes a previous message MAC in TSIG chained-MAC format.
      *
-     * @param key        matched TSIG key
-     * @param originalId original DNS message identifier
-     * @param timeSigned TSIG time as Unix epoch seconds
-     * @param fudge      allowed time skew seconds
-     * @param mac        response MAC bytes
-     * @return encoded TSIG RDATA
+     * @param mac      active MAC instance
+     * @param previous previous message MAC bytes
      */
-    private static byte[] encodeRdata(
-            final DnsTsigKey key,
-            final int originalId,
-            final long timeSigned,
-            final int fudge,
-            final byte[] mac) {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream output = new DataOutputStream(bytes)) {
-            DnsName.write(output, key.algorithmName());
-            writeTime(output, timeSigned);
-            output.writeShort(fudge);
-            output.writeShort(mac.length);
-            output.write(mac);
-            output.writeShort(originalId);
-            output.writeShort(DnsResponseCode.NOERROR.code());
-            output.writeShort(0);
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to encode DNS TSIG response RDATA", e);
-        }
-        return bytes.toByteArray();
+    private static void writeMacPrefix(final Mac mac, final byte[] previous) {
+        mac.update((byte) ((previous.length >>> Byte.SIZE) & DnsCodec.UNSIGNED_BYTE_MAX));
+        mac.update((byte) (previous.length & DnsCodec.UNSIGNED_BYTE_MAX));
+        mac.update(previous);
     }
 
     /**
@@ -321,33 +349,6 @@ public class DnsTsig {
     private static void writeTime(final DataOutputStream output, final long timeSigned) throws IOException {
         output.writeShort((int) ((timeSigned >>> Integer.SIZE) & DnsCodec.UNSIGNED_SHORT_MAX));
         output.writeInt((int) (timeSigned & DnsCodec.UNSIGNED_INT_MAX));
-    }
-
-    /**
-     * Creates a MAC instance initialized with the TSIG key.
-     *
-     * @param key TSIG key
-     * @return initialized MAC
-     */
-    private static Mac mac(final DnsTsigKey key) {
-        try {
-            final Mac mac = Mac.getInstance(key.macAlgorithm());
-            mac.init(new SecretKeySpec(key.secret(), key.macAlgorithm()));
-            return mac;
-        } catch (final GeneralSecurityException e) {
-            throw new ProtocolException("Unable to initialize DNS TSIG MAC", e);
-        }
-    }
-
-    /**
-     * Truncates a MAC to the algorithm wire length.
-     *
-     * @param mac       full MAC
-     * @param maxLength maximum wire length
-     * @return truncated or original MAC
-     */
-    private static byte[] truncate(final byte[] mac, final int maxLength) {
-        return mac.length > maxLength ? Arrays.copyOf(mac, maxLength) : mac;
     }
 
 }

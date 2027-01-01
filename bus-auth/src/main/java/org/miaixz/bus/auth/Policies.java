@@ -69,29 +69,6 @@ public class Policies {
     }
 
     /**
-     * Tests whether every candidate network permission is contained by the required permission set.
-     *
-     * @param candidate protocol-specific address policy
-     * @param required  shared required address policy
-     * @return {@code true} when schemes, ports, target CIDRs, and peer CIDRs are all permitted by the required policy
-     */
-    private static boolean addressSubset(final AddressPolicy candidate, final AddressPolicy required) {
-        return required.allowedSchemes().containsAll(candidate.allowedSchemes())
-                && required.allowedPorts().containsAll(candidate.allowedPorts())
-                && required.allowedTargetCidrs().containsAll(candidate.allowedTargetCidrs())
-                && required.allowedPeerCidrs().containsAll(candidate.allowedPeerCidrs());
-    }
-
-    /**
-     * Returns the complete immutable protocol security rule map.
-     *
-     * @return immutable protocol security rules
-     */
-    public Map<Protocol, Rule> rules() {
-        return rules;
-    }
-
-    /**
      * Returns the required security rule for an exact protocol.
      *
      * @param protocol exact bus-core protocol
@@ -106,6 +83,15 @@ public class Policies {
             throw new NotFoundException("Security rule not found for protocol " + protocol.name());
         }
         return rule;
+    }
+
+    /**
+     * Returns the complete immutable protocol security rule map.
+     *
+     * @return immutable protocol security rules
+     */
+    public Map<Protocol, Rule> rules() {
+        return rules;
     }
 
     /**
@@ -143,6 +129,20 @@ public class Policies {
     }
 
     /**
+     * Tests whether every candidate network permission is contained by the required permission set.
+     *
+     * @param candidate protocol-specific address policy
+     * @param required  shared required address policy
+     * @return {@code true} when schemes, ports, target CIDRs, and peer CIDRs are all permitted by the required policy
+     */
+    private static boolean addressSubset(final AddressPolicy candidate, final AddressPolicy required) {
+        return required.allowedSchemes().containsAll(candidate.allowedSchemes())
+                && required.allowedPorts().containsAll(candidate.allowedPorts())
+                && required.allowedTargetCidrs().containsAll(candidate.allowedTargetCidrs())
+                && required.allowedPeerCidrs().containsAll(candidate.allowedPeerCidrs());
+    }
+
+    /**
      * Carries immutable lower bounds and upper limits for one exact authentication protocol.
      *
      * @param algorithms              exact protocol algorithm allowlist
@@ -152,7 +152,6 @@ public class Policies {
      * @param maximumMessageBytes     maximum accepted encoded message bytes
      * @param addressPolicy           immutable Fabric network address policy
      * @param secureTransportRequired whether Fabric secure-TLS guard is mandatory
-     * @author Kimi Liu
      */
     public record Rule(Set<String> algorithms, int minimumEntropyBits, Duration maximumClockSkew,
             Duration minimumReplayWindow, long maximumMessageBytes, AddressPolicy addressPolicy,

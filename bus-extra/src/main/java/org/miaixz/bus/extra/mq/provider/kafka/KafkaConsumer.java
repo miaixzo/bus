@@ -20,7 +20,9 @@
 package org.miaixz.bus.extra.mq.provider.kafka;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Properties;
 import java.util.regex.Pattern;
 
@@ -71,77 +73,6 @@ public class KafkaConsumer implements Consumer {
     }
 
     /**
-     * Subscribes this consumer to a list of specified Kafka topics.
-     *
-     * @param topics An array of topic names to subscribe to.
-     * @return This {@code KafkaConsumer} instance, allowing for method chaining.
-     */
-    public KafkaConsumer setTopics(final String... topics) {
-        Logger.info(true, "Extra", "Kafka topic subscription started: topics={}", topics == null ? 0 : topics.length);
-        this.consumer.subscribe(ListKit.of(topics));
-        Logger.info(
-                false,
-                "Extra",
-                "Kafka topic subscription registered: topics={}",
-                topics == null ? 0 : topics.length);
-        return this;
-    }
-
-    /**
-     * Subscribes this consumer to topics that match the given regular expression pattern. This allows for dynamic
-     * subscription to multiple topics based on a pattern.
-     *
-     * @param topicPattern The {@link Pattern} used to match topic names for subscription.
-     * @return This {@code KafkaConsumer} instance, allowing for method chaining.
-     */
-    public KafkaConsumer setTopicPattern(final Pattern topicPattern) {
-        Logger.info(true, "Extra", "Kafka topic pattern subscription started: patternPresent={}", topicPattern != null);
-        this.consumer.subscribe(topicPattern);
-        Logger.info(
-                false,
-                "Extra",
-                "Kafka topic pattern subscription registered: patternPresent={}",
-                topicPattern != null);
-        return this;
-    }
-
-    /**
-     * Subscribes to messages from Kafka and processes them using the provided {@link MessageHandler}. This method polls
-     * Kafka for records and converts each {@link ConsumerRecord} into an internal {@link Message} object before passing
-     * it to the handler. The polling duration is fixed at 3000 milliseconds.
-     *
-     * @param messageHandler The {@link MessageHandler} to be used for processing received messages.
-     */
-    @Override
-    public void subscribe(final MessageHandler messageHandler) {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "Kafka poll started: timeoutMs={}", 3000);
-        var records = this.consumer.poll(Duration.ofMillis(3000));
-        int batchSize = records.count();
-        try {
-            for (final ConsumerRecord<String, byte[]> record : records) {
-                messageHandler.handle(new RawMessage(record.topic(), record.value()));
-            }
-            Logger.debug(
-                    false,
-                    "Extra",
-                    "Kafka poll handled: batchSize={}, elapsedMs={}",
-                    batchSize,
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-        } catch (RuntimeException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "Kafka poll handling failed: batchSize={}, exception={}, elapsedMs={}",
-                    batchSize,
-                    e.getClass().getSimpleName(),
-                    (System.nanoTime() - startedAt) / 1_000_000L);
-            throw e;
-        }
-    }
-
-    /**
      * Closes the underlying Kafka consumer and releases all associated resources. This method ensures that the consumer
      * is properly shut down.
      *
@@ -169,6 +100,83 @@ public class KafkaConsumer implements Consumer {
                     (System.nanoTime() - startedAt) / 1_000_000L);
             throw e;
         }
+    }
+
+    /**
+     * Subscribes to messages from Kafka and processes them using the provided {@link MessageHandler}. This method polls
+     * Kafka for records and converts each {@link ConsumerRecord} into an internal {@link Message} object before passing
+     * it to the handler. The polling duration is fixed at 3000 milliseconds.
+     *
+     * @param messageHandler The {@link MessageHandler} to be used for processing received messages.
+     */
+    @Override
+    public void subscribe(final MessageHandler messageHandler) {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "Kafka poll started: timeoutMs={}", 3000);
+        var records = this.consumer.poll(Duration.ofMillis(3000));
+        int batchSize = records.count();
+        try {
+            for (final ConsumerRecord<String, byte[]> record : records) {
+                var headers = new LinkedHashMap<String, String>();
+                record.headers().forEach(header -> {
+                    if (header.value() != null) {
+                        headers.put(header.key(), new String(header.value(), StandardCharsets.UTF_8));
+                    }
+                });
+                messageHandler.handle(new RawMessage(record.topic(), record.value(), headers));
+            }
+            Logger.debug(
+                    false,
+                    "Extra",
+                    "Kafka poll handled: batchSize={}, elapsedMs={}",
+                    batchSize,
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+        } catch (RuntimeException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "Kafka poll handling failed: batchSize={}, exception={}, elapsedMs={}",
+                    batchSize,
+                    e.getClass().getSimpleName(),
+                    (System.nanoTime() - startedAt) / 1_000_000L);
+            throw e;
+        }
+    }
+
+    /**
+     * Subscribes this consumer to topics that match the given regular expression pattern. This allows for dynamic
+     * subscription to multiple topics based on a pattern.
+     *
+     * @param topicPattern The {@link Pattern} used to match topic names for subscription.
+     * @return This {@code KafkaConsumer} instance, allowing for method chaining.
+     */
+    public KafkaConsumer setTopicPattern(final Pattern topicPattern) {
+        Logger.info(true, "Extra", "Kafka topic pattern subscription started: patternPresent={}", topicPattern != null);
+        this.consumer.subscribe(topicPattern);
+        Logger.info(
+                false,
+                "Extra",
+                "Kafka topic pattern subscription registered: patternPresent={}",
+                topicPattern != null);
+        return this;
+    }
+
+    /**
+     * Subscribes this consumer to a list of specified Kafka topics.
+     *
+     * @param topics An array of topic names to subscribe to.
+     * @return This {@code KafkaConsumer} instance, allowing for method chaining.
+     */
+    public KafkaConsumer setTopics(final String... topics) {
+        Logger.info(true, "Extra", "Kafka topic subscription started: topics={}", topics == null ? 0 : topics.length);
+        this.consumer.subscribe(ListKit.of(topics));
+        Logger.info(
+                false,
+                "Extra",
+                "Kafka topic subscription registered: topics={}",
+                topics == null ? 0 : topics.length);
+        return this;
     }
 
 }

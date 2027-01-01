@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -121,16 +120,24 @@ public class GitHubManifest implements VendorManifest<GitHubOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.REQUIRED, Credential.Type.CLIENT_SECRET, List.of("read:user"),
-            new VendorTargets(Optional.of(
-                    fixed("https://github.com/login/oauth/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
+            new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://github.com/login/oauth/authorize",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://github.com/login/oauth/access_token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
-                    Optional.of(fixed("https://api.github.com/user", Http.Method.GET, Endpoint.Authentication.BEARER)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://api.github.com/user",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.BEARER)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://github.com/login/oauth/access_token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
@@ -156,62 +163,60 @@ public class GitHubManifest implements VendorManifest<GitHubOptions> {
     }
 
     /**
+     * Returns non-sensitive GitHub presentation metadata.
+     *
+     * @return immutable management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("GitHub", "GitHub.com OAuth App login", "github");
+    }
+
+    /**
+     * Returns one exact supported GitHub manifest.
+     *
+     * @param variant requested variant
+     * @return exact immutable manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        if (ENTERPRISE.equals(variant)) {
+            return REALM_VARIANT;
+        }
+        throw new ValidateException("GitHub Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the login Variant followed by the Enterprise management Variant.
+     *
+     * @return immutable two-Variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT, REALM_VARIANT);
+    }
+
+    /**
+     * Returns the stable GitHub routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Returns the frozen GitHub Enterprise management description.
      *
      * @return immutable coverage description
      */
     static Realm.Description realmDescription() {
         return REALM_DESCRIPTION;
-    }
-
-    /**
-     * Creates the exact ordered GitHub Enterprise management targets.
-     *
-     * @return immutable-by-construction management target map
-     */
-    private static Map<String, VendorTargets.Target> managementTargets() {
-        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
-        final VendorTargets.Target teams = template("https://api.github.com/enterprises/{tenant}/teams");
-        targets.put(Builder.REALM_USERS, teams);
-        targets.put(
-                Builder.REALM_USER,
-                fixed("https://api.github.com/user", Http.Method.GET, Endpoint.Authentication.BEARER));
-        targets.put(Builder.REALM_ORGANIZATIONS, teams);
-        targets.put(
-                Builder.REALM_ORGANIZATION,
-                fixed("https://api.github.com/organizations", Http.Method.GET, Endpoint.Authentication.BEARER));
-        targets.put(Builder.REALM_GROUPS, teams);
-        targets.put(Builder.REALM_GROUP, teams);
-        targets.put(Builder.REALM_GROUP_MEMBERS, teams);
-        targets.put(Builder.REALM_ORGANIZATION_ASSIGNMENTS, teams);
-        return targets;
-    }
-
-    /**
-     * Creates one constrained Enterprise-slug HTTPS target template.
-     *
-     * @param value manifest-owned endpoint template
-     * @return immutable constrained target
-     */
-    private static VendorTargets.Template template(final String value) {
-        return new VendorTargets.Template(value, Http.Method.GET, Set.of(Endpoint.Authentication.BEARER),
-                Optional.empty(), TlsClientAuth.NONE);
-    }
-
-    /**
-     * Creates one fixed credential-free HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**
@@ -239,51 +244,38 @@ public class GitHubManifest implements VendorManifest<GitHubOptions> {
     }
 
     /**
-     * Returns the stable GitHub routing identifier.
+     * Creates the exact ordered GitHub Enterprise management targets.
      *
-     * @return stable platform identifier
+     * @return immutable-by-construction management target map
      */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
+    private static Map<String, VendorTargets.Target> managementTargets() {
+        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
+        final VendorTargets.Target teams = template("https://api.github.com/enterprises/{tenant}/teams");
+        targets.put(Builder.REALM_USERS, teams);
+        targets.put(
+                Builder.REALM_USER,
+                VendorTargets.Fixed.of("https://api.github.com/user", Http.Method.GET, Endpoint.Authentication.BEARER));
+        targets.put(Builder.REALM_ORGANIZATIONS, teams);
+        targets.put(
+                Builder.REALM_ORGANIZATION,
+                VendorTargets.Fixed
+                        .of("https://api.github.com/organizations", Http.Method.GET, Endpoint.Authentication.BEARER));
+        targets.put(Builder.REALM_GROUPS, teams);
+        targets.put(Builder.REALM_GROUP, teams);
+        targets.put(Builder.REALM_GROUP_MEMBERS, teams);
+        targets.put(Builder.REALM_ORGANIZATION_ASSIGNMENTS, teams);
+        return targets;
     }
 
     /**
-     * Returns non-sensitive GitHub presentation metadata.
+     * Creates one constrained Enterprise-slug HTTPS target template.
      *
-     * @return immutable management metadata
+     * @param value manifest-owned endpoint template
+     * @return immutable constrained target
      */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("GitHub", "GitHub.com OAuth App login", "github");
-    }
-
-    /**
-     * Returns the login Variant followed by the Enterprise management Variant.
-     *
-     * @return immutable two-Variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT, REALM_VARIANT);
-    }
-
-    /**
-     * Returns one exact supported GitHub manifest.
-     *
-     * @param variant requested variant
-     * @return exact immutable manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        if (ENTERPRISE.equals(variant)) {
-            return REALM_VARIANT;
-        }
-        throw new ValidateException("GitHub Vendor variant is not supported");
+    private static VendorTargets.Template template(final String value) {
+        return new VendorTargets.Template(value, Http.Method.GET, Set.of(Endpoint.Authentication.BEARER),
+                Optional.empty(), TlsClientAuth.NONE);
     }
 
 }

@@ -62,6 +62,47 @@ public class NineStar extends Samsara {
     }
 
     /**
+     * Gets the next {@code NineStar} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code NineStar} instance.
+     */
+    public NineStar next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
+     * Returns a string representation of this Nine Star, including its name, color, and element.
+     *
+     * @return A string representation of the Nine Star.
+     */
+    @Override
+    public String toString() {
+        return getName() + getColor() + getElement();
+    }
+
+    /**
+     * Calculates the nine star for an hour.
+     *
+     * @param solarDay       the solar day containing the hour
+     * @param daySixtyCycle  the day's sixty cycle
+     * @param hourIndexInDay the hour index within the day
+     * @return the hour's nine star
+     */
+    public static NineStar fromHour(SolarDay solarDay, SixtyCycle daySixtyCycle, int hourIndexInDay) {
+        SolarTerms winterSolstice = SolarTerms.fromIndex(solarDay.getYear(), 0);
+        int earthBranchIndex = hourIndexInDay % 12;
+        int index = 8 - 3 * (daySixtyCycle.getEarthBranch().getIndex() % 3);
+        if (!solarDay.isBefore(winterSolstice.getJulianDay().getSolarDay())
+                && solarDay.isBefore(winterSolstice.next(12).getJulianDay().getSolarDay())) {
+            index = 8 + earthBranchIndex - index;
+        } else {
+            index -= earthBranchIndex;
+        }
+        return fromIndex(index);
+    }
+
+    /**
      * Creates a {@code NineStar} instance from its index.
      *
      * @param index The index of the star.
@@ -97,52 +138,12 @@ public class NineStar extends Samsara {
     }
 
     /**
-     * Calculates the nine star for an hour.
-     *
-     * @param solarDay       the solar day containing the hour
-     * @param daySixtyCycle  the day's sixty cycle
-     * @param hourIndexInDay the hour index within the day
-     * @return the hour's nine star
-     */
-    public static NineStar fromHour(SolarDay solarDay, SixtyCycle daySixtyCycle, int hourIndexInDay) {
-        SolarTerms winterSolstice = SolarTerms.fromIndex(solarDay.getYear(), 0);
-        int earthBranchIndex = hourIndexInDay % 12;
-        int index = 8 - 3 * (daySixtyCycle.getEarthBranch().getIndex() % 3);
-        if (!solarDay.isBefore(winterSolstice.getJulianDay().getSolarDay())
-                && solarDay.isBefore(winterSolstice.next(12).getJulianDay().getSolarDay())) {
-            index = 8 + earthBranchIndex - index;
-        } else {
-            index -= earthBranchIndex;
-        }
-        return fromIndex(index);
-    }
-
-    /**
-     * Gets the next {@code NineStar} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code NineStar} instance.
-     */
-    public NineStar next(int n) {
-        return fromIndex(nextIndex(n));
-    }
-
-    /**
      * Gets the color associated with this Nine Star.
      *
      * @return The color as a string.
      */
     public String getColor() {
         return Normal.COLOR[index];
-    }
-
-    /**
-     * Gets the corresponding {@link Element} for this Nine Star.
-     *
-     * @return The {@link Element} associated with this Nine Star.
-     */
-    public Element getElement() {
-        return getDirection().getElement();
     }
 
     /**
@@ -164,13 +165,12 @@ public class NineStar extends Samsara {
     }
 
     /**
-     * Returns a string representation of this Nine Star, including its name, color, and element.
+     * Gets the corresponding {@link Element} for this Nine Star.
      *
-     * @return A string representation of the Nine Star.
+     * @return The {@link Element} associated with this Nine Star.
      */
-    @Override
-    public String toString() {
-        return getName() + getColor() + getElement();
+    public Element getElement() {
+        return getDirection().getElement();
     }
 
 }

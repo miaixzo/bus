@@ -48,28 +48,6 @@ public class PredicateKit {
     }
 
     /**
-     * Coerces a {@code PredicateX<? super T>} to {@code PredicateX<T>}.
-     *
-     * @param <T>       The parameter type.
-     * @param predicate The {@link PredicateX}.
-     * @return The coerced {@link PredicateX}.
-     */
-    static <T> PredicateX<T> coerce(final PredicateX<? super T> predicate) {
-        return (PredicateX<T>) predicate;
-    }
-
-    /**
-     * Negates a predicate.
-     *
-     * @param predicate The predicate.
-     * @param <T>       The parameter type.
-     * @return The negated {@link PredicateX}.
-     */
-    public static <T> PredicateX<T> negate(final PredicateX<T> predicate) {
-        return predicate.negate();
-    }
-
-    /**
      * Combines multiple predicates with a logical AND.
      *
      * @param <T>        The type of the object being tested.
@@ -90,6 +68,29 @@ public class PredicateKit {
     @SafeVarargs
     public static <T> PredicateX<T> and(final PredicateX<T>... components) {
         return StreamKit.of(components).reduce(PredicateX::and).orElseGet(() -> o -> true);
+    }
+
+    /**
+     * Negates a predicate.
+     *
+     * @param predicate The predicate.
+     * @param <T>       The parameter type.
+     * @return The negated {@link PredicateX}.
+     */
+    public static <T> PredicateX<T> negate(final PredicateX<T> predicate) {
+        return predicate.negate();
+    }
+
+    /**
+     * Creates a predicate that returns `true` only if none of the component predicates match.
+     *
+     * @param <T>        The type of the object being tested.
+     * @param components The predicates to combine.
+     * @return The composite predicate.
+     */
+    @SafeVarargs
+    public static <T> PredicateX<T> none(final PredicateX<T>... components) {
+        return t -> Stream.of(components).noneMatch(matcher -> matcher.test(t));
     }
 
     /**
@@ -116,15 +117,14 @@ public class PredicateKit {
     }
 
     /**
-     * Creates a predicate that returns `true` only if none of the component predicates match.
+     * Coerces a {@code PredicateX<? super T>} to {@code PredicateX<T>}.
      *
-     * @param <T>        The type of the object being tested.
-     * @param components The predicates to combine.
-     * @return The composite predicate.
+     * @param <T>       The parameter type.
+     * @param predicate The {@link PredicateX}.
+     * @return The coerced {@link PredicateX}.
      */
-    @SafeVarargs
-    public static <T> PredicateX<T> none(final PredicateX<T>... components) {
-        return t -> Stream.of(components).noneMatch(matcher -> matcher.test(t));
+    static <T> PredicateX<T> coerce(final PredicateX<? super T> predicate) {
+        return (PredicateX<T>) predicate;
     }
 
 }

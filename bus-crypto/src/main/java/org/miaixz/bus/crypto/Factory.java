@@ -27,20 +27,6 @@ package org.miaixz.bus.crypto;
 public interface Factory {
 
     /**
-     * Encrypts data using the specified key. This method supports two main scenarios for encryption:
-     * <ol>
-     * <li>Private key encryption</li>
-     * <li>Public key encryption</li>
-     * </ol>
-     *
-     * @param key     The key used for encryption, provided as a comma-separated string. Example format:
-     *                "privateKey,publicKey,type".
-     * @param content The data to be encrypted.
-     * @return The encrypted data as a byte array.
-     */
-    byte[] encrypt(String key, byte[] content);
-
-    /**
      * Decrypts data using the specified key. This method supports two main scenarios for decryption:
      * <ol>
      * <li>Public key decryption (when data was encrypted with a private key)</li>
@@ -54,5 +40,19 @@ public interface Factory {
      * @return The decrypted data as a byte array.
      */
     byte[] decrypt(String key, byte[] content);
+
+    /**
+     * Encrypts data using the specified key. This method supports two main scenarios for encryption:
+     * <ol>
+     * <li>Private key encryption</li>
+     * <li>Public key encryption</li>
+     * </ol>
+     *
+     * @param key     The key used for encryption, provided as a comma-separated string. Example format:
+     *                "privateKey,publicKey,type".
+     * @param content The data to be encrypted.
+     * @return The encrypted data as a byte array.
+     */
+    byte[] encrypt(String key, byte[] content);
 
 }

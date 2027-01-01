@@ -113,58 +113,6 @@ public class CompareKit {
     }
 
     /**
-     * Returns a comparator that imposes the natural ordering on a {@code Comparable} object.
-     * <p>
-     * For null-friendly operations, use:
-     *
-     * <ul>
-     * <li>{@code Comparator.nullsLast(CompareKit.natural())}</li>
-     * <li>{@code Comparator.nullsFirst(CompareKit.natural())}</li>
-     * </ul>
-     *
-     * @param <E> The type of the comparable object.
-     * @return The natural order comparator.
-     */
-    public static <E extends Comparable<? super E>> Comparator<E> natural() {
-        return Comparator.naturalOrder();
-    }
-
-    /**
-     * Returns a comparator that imposes the reverse of the natural ordering.
-     * <p>
-     * For null-friendly operations, use:
-     *
-     * <ul>
-     * <li>{@code Comparator.nullsLast(CompareKit.naturalReverse())}</li>
-     * <li>{@code Comparator.nullsFirst(CompareKit.naturalReverse())}</li>
-     * </ul>
-     *
-     * @param <E> The type of the comparable object.
-     * @return The reverse natural order comparator.
-     */
-    public static <E extends Comparable<? super E>> Comparator<E> naturalReverse() {
-        return Comparator.reverseOrder();
-    }
-
-    /**
-     * Returns a comparator that imposes the reverse of the specified {@code Comparator}.
-     * <p>
-     * For null-friendly operations, use:
-     *
-     * <ul>
-     * <li>{@code Comparator.nullsLast(CompareKit.reverse(comparator))}</li>
-     * <li>{@code Comparator.nullsFirst(CompareKit.reverse(comparator))}</li>
-     * </ul>
-     *
-     * @param <E>        The type of the comparable object.
-     * @param comparator The comparator to be reversed.
-     * @return The reversed comparator.
-     */
-    public static <E extends Comparable<? super E>> Comparator<E> reverse(final Comparator<E> comparator) {
-        return null == comparator ? naturalReverse() : comparator.reversed();
-    }
-
-    /**
      * Compares two objects using the given {@code Comparator}. If the comparator is null, the default comparison rule
      * is used (the objects must implement {@code Comparable}).
      *
@@ -260,34 +208,6 @@ public class CompareKit {
     }
 
     /**
-     * Returns a `Comparator` that compares `String`s based on their Pinyin (Chinese phonetic) order.
-     *
-     * @param keyExtractor A function to extract the string to be compared from an object.
-     * @param <T>          The type of the object.
-     * @return A Pinyin-based comparator.
-     */
-    public static <T> Comparator<T> comparingPinyin(final FunctionX<T, String> keyExtractor) {
-        return comparingPinyin(keyExtractor, false);
-    }
-
-    /**
-     * Returns a `Comparator` that compares `String`s based on their Pinyin (Chinese phonetic) order.
-     *
-     * @param keyExtractor A function to extract the string to be compared from an object.
-     * @param reverse      If true, the comparator imposes the reverse ordering.
-     * @param <T>          The type of the object.
-     * @return A Pinyin-based comparator.
-     */
-    public static <T> Comparator<T> comparingPinyin(final FunctionX<T, String> keyExtractor, final boolean reverse) {
-        Objects.requireNonNull(keyExtractor);
-        final PinyinCompare pinyinComparator = new PinyinCompare();
-        if (reverse) {
-            return (o1, o2) -> pinyinComparator.compare(keyExtractor.apply(o2), keyExtractor.apply(o1));
-        }
-        return (o1, o2) -> pinyinComparator.compare(keyExtractor.apply(o1), keyExtractor.apply(o2));
-    }
-
-    /**
      * Returns a `Comparator` that sorts objects based on their position in a given array.
      *
      * @param keyExtractor A function to extract the key to be compared.
@@ -341,27 +261,31 @@ public class CompareKit {
     }
 
     /**
-     * Returns the smaller of two `Comparable` objects. If they are equal, the first one is returned.
+     * Returns a `Comparator` that compares `String`s based on their Pinyin (Chinese phonetic) order.
      *
-     * @param <T> The type of the objects.
-     * @param t1  The first object.
-     * @param t2  The second object.
-     * @return The minimum value.
+     * @param keyExtractor A function to extract the string to be compared from an object.
+     * @param <T>          The type of the object.
+     * @return A Pinyin-based comparator.
      */
-    public static <T extends Comparable<? super T>> T min(final T t1, final T t2) {
-        return compare(t1, t2) <= 0 ? t1 : t2;
+    public static <T> Comparator<T> comparingPinyin(final FunctionX<T, String> keyExtractor) {
+        return comparingPinyin(keyExtractor, false);
     }
 
     /**
-     * Returns the greater of two `Comparable` objects. If they are equal, the first one is returned.
+     * Returns a `Comparator` that compares `String`s based on their Pinyin (Chinese phonetic) order.
      *
-     * @param <T> The type of the objects.
-     * @param t1  The first object.
-     * @param t2  The second object.
-     * @return The maximum value.
+     * @param keyExtractor A function to extract the string to be compared from an object.
+     * @param reverse      If true, the comparator imposes the reverse ordering.
+     * @param <T>          The type of the object.
+     * @return A Pinyin-based comparator.
      */
-    public static <T extends Comparable<? super T>> T max(final T t1, final T t2) {
-        return compare(t1, t2) >= 0 ? t1 : t2;
+    public static <T> Comparator<T> comparingPinyin(final FunctionX<T, String> keyExtractor, final boolean reverse) {
+        Objects.requireNonNull(keyExtractor);
+        final PinyinCompare pinyinComparator = new PinyinCompare();
+        if (reverse) {
+            return (o1, o2) -> pinyinComparator.compare(keyExtractor.apply(o2), keyExtractor.apply(o1));
+        }
+        return (o1, o2) -> pinyinComparator.compare(keyExtractor.apply(o1), keyExtractor.apply(o2));
     }
 
     /**
@@ -377,18 +301,6 @@ public class CompareKit {
     }
 
     /**
-     * Checks if `c1` is greater than `c2`.
-     *
-     * @param <T> The type of the objects.
-     * @param c1  The first object.
-     * @param c2  The second object.
-     * @return `true` if `c1` > `c2`.
-     */
-    public static <T extends Comparable<? super T>> boolean gt(final T c1, final T c2) {
-        return compare(c1, c2) > 0;
-    }
-
-    /**
      * Checks if `c1` is greater than or equal to `c2`.
      *
      * @param <T> The type of the objects.
@@ -401,27 +313,15 @@ public class CompareKit {
     }
 
     /**
-     * Checks if `c1` is less than `c2`.
+     * Checks if `c1` is greater than `c2`.
      *
      * @param <T> The type of the objects.
      * @param c1  The first object.
      * @param c2  The second object.
-     * @return `true` if `c1` &lt; `c2`.
+     * @return `true` if `c1` > `c2`.
      */
-    public static <T extends Comparable<? super T>> boolean lt(final T c1, final T c2) {
-        return compare(c1, c2) < 0;
-    }
-
-    /**
-     * Checks if `c1` is less than or equal to `c2`.
-     *
-     * @param <T> The type of the objects.
-     * @param c1  The first object.
-     * @param c2  The second object.
-     * @return `true` if `c1` &lt;= `c2`.
-     */
-    public static <T extends Comparable<? super T>> boolean le(final T c1, final T c2) {
-        return compare(c1, c2) <= 0;
+    public static <T extends Comparable<? super T>> boolean gt(final T c1, final T c2) {
+        return compare(c1, c2) > 0;
     }
 
     /**
@@ -448,6 +348,106 @@ public class CompareKit {
      */
     public static <T extends Comparable<? super T>> boolean isInExclusive(final T value, final T c1, final T c2) {
         return gt(value, min(c1, c2)) && lt(value, max(c1, c2));
+    }
+
+    /**
+     * Checks if `c1` is less than or equal to `c2`.
+     *
+     * @param <T> The type of the objects.
+     * @param c1  The first object.
+     * @param c2  The second object.
+     * @return `true` if `c1` &lt;= `c2`.
+     */
+    public static <T extends Comparable<? super T>> boolean le(final T c1, final T c2) {
+        return compare(c1, c2) <= 0;
+    }
+
+    /**
+     * Checks if `c1` is less than `c2`.
+     *
+     * @param <T> The type of the objects.
+     * @param c1  The first object.
+     * @param c2  The second object.
+     * @return `true` if `c1` &lt; `c2`.
+     */
+    public static <T extends Comparable<? super T>> boolean lt(final T c1, final T c2) {
+        return compare(c1, c2) < 0;
+    }
+
+    /**
+     * Returns the greater of two `Comparable` objects. If they are equal, the first one is returned.
+     *
+     * @param <T> The type of the objects.
+     * @param t1  The first object.
+     * @param t2  The second object.
+     * @return The maximum value.
+     */
+    public static <T extends Comparable<? super T>> T max(final T t1, final T t2) {
+        return compare(t1, t2) >= 0 ? t1 : t2;
+    }
+
+    /**
+     * Returns the smaller of two `Comparable` objects. If they are equal, the first one is returned.
+     *
+     * @param <T> The type of the objects.
+     * @param t1  The first object.
+     * @param t2  The second object.
+     * @return The minimum value.
+     */
+    public static <T extends Comparable<? super T>> T min(final T t1, final T t2) {
+        return compare(t1, t2) <= 0 ? t1 : t2;
+    }
+
+    /**
+     * Returns a comparator that imposes the natural ordering on a {@code Comparable} object.
+     * <p>
+     * For null-friendly operations, use:
+     *
+     * <ul>
+     * <li>{@code Comparator.nullsLast(CompareKit.natural())}</li>
+     * <li>{@code Comparator.nullsFirst(CompareKit.natural())}</li>
+     * </ul>
+     *
+     * @param <E> The type of the comparable object.
+     * @return The natural order comparator.
+     */
+    public static <E extends Comparable<? super E>> Comparator<E> natural() {
+        return Comparator.naturalOrder();
+    }
+
+    /**
+     * Returns a comparator that imposes the reverse of the natural ordering.
+     * <p>
+     * For null-friendly operations, use:
+     *
+     * <ul>
+     * <li>{@code Comparator.nullsLast(CompareKit.naturalReverse())}</li>
+     * <li>{@code Comparator.nullsFirst(CompareKit.naturalReverse())}</li>
+     * </ul>
+     *
+     * @param <E> The type of the comparable object.
+     * @return The reverse natural order comparator.
+     */
+    public static <E extends Comparable<? super E>> Comparator<E> naturalReverse() {
+        return Comparator.reverseOrder();
+    }
+
+    /**
+     * Returns a comparator that imposes the reverse of the specified {@code Comparator}.
+     * <p>
+     * For null-friendly operations, use:
+     *
+     * <ul>
+     * <li>{@code Comparator.nullsLast(CompareKit.reverse(comparator))}</li>
+     * <li>{@code Comparator.nullsFirst(CompareKit.reverse(comparator))}</li>
+     * </ul>
+     *
+     * @param <E>        The type of the comparable object.
+     * @param comparator The comparator to be reversed.
+     * @return The reversed comparator.
+     */
+    public static <E extends Comparable<? super E>> Comparator<E> reverse(final Comparator<E> comparator) {
+        return null == comparator ? naturalReverse() : comparator.reversed();
     }
 
 }

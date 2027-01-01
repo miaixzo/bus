@@ -139,44 +139,82 @@ public class ImageCV extends Mat implements PlanarImage {
     }
 
     /**
-     * Executes the from mat operation.
+     * Executes the close operation.
+     */
+    @Override
+    public void close() {
+        release();
+    }
+
+    /**
+     * Checks whether the released condition is true.
      *
-     * @param source the source.
+     * @return true if the released condition is true; otherwise false.
+     */
+    @Override
+    public boolean isReleased() {
+        return released;
+    }
+
+    /**
+     * Checks whether the released after processing condition is true.
+     *
+     * @return true if the released after processing condition is true; otherwise false.
+     */
+    @Override
+    public boolean isReleasedAfterProcessing() {
+        return releasedAfterProcessing;
+    }
+
+    /**
+     * Executes the physical bytes operation.
+     *
      * @return the operation result.
      */
-    public static ImageCV fromMat(Mat source) {
-        Objects.requireNonNull(source, "Source Mat cannot be null");
-        if (source instanceof ImageCV imageCV) {
-            return imageCV;
+    @Override
+    public long physicalBytes() {
+        return total() * elemSize();
+    }
+
+    /**
+     * Executes the release operation.
+     */
+    @Override
+    public synchronized void release() {
+        if (!released) {
+            super.release();
+            this.released = true;
         }
-        var result = new ImageCV();
-        source.assignTo(result);
-        return result;
     }
 
     /**
-     * Executes the to mat operation.
+     * Sets the released after processing.
      *
-     * @param source the source.
-     * @return the operation result.
+     * @param releasedAfterProcessing the released after processing.
      */
-    public static Mat toMat(PlanarImage source) {
-        Objects.requireNonNull(source, "Source PlanarImage cannot be null");
-        return source.toMat();
+    @Override
+    public void setReleasedAfterProcessing(boolean releasedAfterProcessing) {
+        this.releasedAfterProcessing = releasedAfterProcessing;
     }
 
     /**
-     * Executes the run garbage collector and wait operation.
+     * Executes the accumulate float stack operation.
      *
-     * @param ms the ms.
+     * @param image       the image.
+     * @param reference   the reference.
+     * @param accumulator the accumulator.
      */
-    public static void runGarbageCollectorAndWait(long ms) {
-        System.gc();
-        System.gc();
-        try {
-            TimeUnit.MILLISECONDS.sleep(ms);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+    public static void accumulateFloatStack(PlanarImage image, PlanarImage reference, Mat accumulator) {
+        if (image == null || reference == null || accumulator == null || !hasSameDimensions(image, reference)) {
+            return;
+        }
+        Mat mat = image.toMat();
+        if (CvType.depth(image.type()) == CvType.CV_16S) {
+            Mat floatImage = new Mat(reference.height(), reference.width(), CvType.CV_32F);
+            mat.convertTo(floatImage, CvType.CV_32F);
+            Imgproc.accumulate(floatImage, accumulator);
+        } else {
+            Imgproc.accumulate(mat, accumulator);
         }
     }
 
@@ -195,6 +233,35 @@ public class ImageCV extends Mat implements PlanarImage {
         ImageCV result = new ImageCV();
         Imgproc.filter2D(source, result, DEFAULT_DEPTH, kernelMatrix);
         return result;
+    }
+
+    /**
+     * Executes the from mat operation.
+     *
+     * @param source the source.
+     * @return the operation result.
+     */
+    public static ImageCV fromMat(Mat source) {
+        Objects.requireNonNull(source, "Source Mat cannot be null");
+        if (source instanceof ImageCV imageCV) {
+            return imageCV;
+        }
+        var result = new ImageCV();
+        source.assignTo(result);
+        return result;
+    }
+
+    /**
+     * Executes the max stack operation.
+     *
+     * @param sources the sources.
+     * @return the operation result.
+     */
+    public static ImageCV maxStack(List<PlanarImage> sources) {
+        return processStackOperation(sources, (result, image) -> {
+            Core.max(result, image, result);
+            return result;
+        });
     }
 
     /**
@@ -235,37 +302,51 @@ public class ImageCV extends Mat implements PlanarImage {
     }
 
     /**
-     * Executes the max stack operation.
+     * Executes the run garbage collector and wait operation.
      *
-     * @param sources the sources.
-     * @return the operation result.
+     * @param ms the ms.
      */
-    public static ImageCV maxStack(List<PlanarImage> sources) {
-        return processStackOperation(sources, (result, image) -> {
-            Core.max(result, image, result);
-            return result;
-        });
+    public static void runGarbageCollectorAndWait(long ms) {
+        System.gc();
+        System.gc();
+        try {
+            TimeUnit.MILLISECONDS.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /**
-     * Executes the accumulate float stack operation.
+     * Executes the to mat operation.
      *
-     * @param image       the image.
-     * @param reference   the reference.
-     * @param accumulator the accumulator.
+     * @param source the source.
+     * @return the operation result.
      */
-    public static void accumulateFloatStack(PlanarImage image, PlanarImage reference, Mat accumulator) {
-        if (image == null || reference == null || accumulator == null || !hasSameDimensions(image, reference)) {
-            return;
-        }
-        Mat mat = image.toMat();
-        if (CvType.depth(image.type()) == CvType.CV_16S) {
-            Mat floatImage = new Mat(reference.height(), reference.width(), CvType.CV_32F);
-            mat.convertTo(floatImage, CvType.CV_32F);
-            Imgproc.accumulate(floatImage, accumulator);
-        } else {
-            Imgproc.accumulate(mat, accumulator);
-        }
+    public static Mat toMat(PlanarImage source) {
+        Objects.requireNonNull(source, "Source PlanarImage cannot be null");
+        return source.toMat();
+    }
+
+    /**
+     * Checks whether the same dimensions condition is true.
+     *
+     * @param image     the image.
+     * @param reference the reference.
+     * @return true if the same dimensions condition is true; otherwise false.
+     */
+    private static boolean hasSameDimensions(PlanarImage image, PlanarImage reference) {
+        return image.width() == reference.width() && image.height() == reference.height()
+                && image.type() == reference.type();
+    }
+
+    /**
+     * Checks whether the invalid stack size condition is true.
+     *
+     * @param sources the sources.
+     * @return true if the invalid stack size condition is true; otherwise false.
+     */
+    private static boolean isInvalidStackSize(List<PlanarImage> sources) {
+        return sources == null || sources.size() < MIN_STACK_SIZE;
     }
 
     /**
@@ -290,87 +371,6 @@ public class ImageCV extends Mat implements PlanarImage {
             }
         }
         return result;
-    }
-
-    /**
-     * Checks whether the invalid stack size condition is true.
-     *
-     * @param sources the sources.
-     * @return true if the invalid stack size condition is true; otherwise false.
-     */
-    private static boolean isInvalidStackSize(List<PlanarImage> sources) {
-        return sources == null || sources.size() < MIN_STACK_SIZE;
-    }
-
-    /**
-     * Checks whether the same dimensions condition is true.
-     *
-     * @param image     the image.
-     * @param reference the reference.
-     * @return true if the same dimensions condition is true; otherwise false.
-     */
-    private static boolean hasSameDimensions(PlanarImage image, PlanarImage reference) {
-        return image.width() == reference.width() && image.height() == reference.height()
-                && image.type() == reference.type();
-    }
-
-    /**
-     * Executes the physical bytes operation.
-     *
-     * @return the operation result.
-     */
-    @Override
-    public long physicalBytes() {
-        return total() * elemSize();
-    }
-
-    /**
-     * Executes the release operation.
-     */
-    @Override
-    public synchronized void release() {
-        if (!released) {
-            super.release();
-            this.released = true;
-        }
-    }
-
-    /**
-     * Checks whether the released condition is true.
-     *
-     * @return true if the released condition is true; otherwise false.
-     */
-    @Override
-    public boolean isReleased() {
-        return released;
-    }
-
-    /**
-     * Checks whether the released after processing condition is true.
-     *
-     * @return true if the released after processing condition is true; otherwise false.
-     */
-    @Override
-    public boolean isReleasedAfterProcessing() {
-        return releasedAfterProcessing;
-    }
-
-    /**
-     * Sets the released after processing.
-     *
-     * @param releasedAfterProcessing the released after processing.
-     */
-    @Override
-    public void setReleasedAfterProcessing(boolean releasedAfterProcessing) {
-        this.releasedAfterProcessing = releasedAfterProcessing;
-    }
-
-    /**
-     * Executes the close operation.
-     */
-    @Override
-    public void close() {
-        release();
     }
 
 }

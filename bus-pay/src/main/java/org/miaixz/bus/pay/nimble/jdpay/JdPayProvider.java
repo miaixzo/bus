@@ -67,13 +67,37 @@ public class JdPayProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Unified order.
+     * Cancel user relationship.
      *
      * @param xml The request parameters in XML format.
      * @return The result of the request.
      */
-    public static String uniOrder(String xml) {
-        return doPost(JdPayApi.UNI_ORDER_URL.method(), xml);
+    public static String cancelUserRelation(String xml) {
+        return doPost(JdPayApi.GET_USER_RELATION_URL.method(), xml);
+    }
+
+    /**
+     * Performs a POST request.
+     *
+     * @param url    The request URL.
+     * @param reqXml The request XML.
+     * @return The response from the server.
+     */
+    public static String doPost(String url, String reqXml) {
+        Logger.info(
+                true,
+                "Pay",
+                "JD Pay request started: url={}, requestBytes={}",
+                url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
+                reqXml == null ? 0 : reqXml.length());
+        String response = post(url, reqXml);
+        Logger.info(
+                false,
+                "Pay",
+                "JD Pay request completed: url={}, responseBytes={}",
+                url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
+                response == null ? 0 : response.length());
+        return response;
     }
 
     /**
@@ -84,6 +108,35 @@ public class JdPayProvider extends AbstractProvider<Voucher, Context> {
      */
     public static String fkmPay(String xml) {
         return doPost(JdPayApi.FKM_PAY_URL.method(), xml);
+    }
+
+    /**
+     * Gets the complete URL for the API request.
+     *
+     * @return The complete URL.
+     */
+    public String getUrl() {
+        return getUrl(this.complex);
+    }
+
+    /**
+     * Gets the complete URL for the API request.
+     *
+     * @param complex The payment API interface enumeration.
+     * @return The complete URL.
+     */
+    public String getUrl(Complex complex) {
+        return (complex.isSandbox() ? Registry.JDPAY.sandbox() : Registry.JDPAY.service()).concat(complex.method());
+    }
+
+    /**
+     * Query user relationship.
+     *
+     * @param xml The request parameters in XML format.
+     * @return The result of the request.
+     */
+    public static String getUserRelation(String xml) {
+        return doPost(JdPayApi.GET_USER_RELATION_URL.method(), xml);
     }
 
     /**
@@ -127,66 +180,13 @@ public class JdPayProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Query user relationship.
+     * Unified order.
      *
      * @param xml The request parameters in XML format.
      * @return The result of the request.
      */
-    public static String getUserRelation(String xml) {
-        return doPost(JdPayApi.GET_USER_RELATION_URL.method(), xml);
-    }
-
-    /**
-     * Cancel user relationship.
-     *
-     * @param xml The request parameters in XML format.
-     * @return The result of the request.
-     */
-    public static String cancelUserRelation(String xml) {
-        return doPost(JdPayApi.GET_USER_RELATION_URL.method(), xml);
-    }
-
-    /**
-     * Performs a POST request.
-     *
-     * @param url    The request URL.
-     * @param reqXml The request XML.
-     * @return The response from the server.
-     */
-    public static String doPost(String url, String reqXml) {
-        Logger.info(
-                true,
-                "Pay",
-                "JD Pay request started: url={}, requestBytes={}",
-                url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
-                reqXml == null ? 0 : reqXml.length());
-        String response = post(url, reqXml);
-        Logger.info(
-                false,
-                "Pay",
-                "JD Pay request completed: url={}, responseBytes={}",
-                url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
-                response == null ? 0 : response.length());
-        return response;
-    }
-
-    /**
-     * Gets the complete URL for the API request.
-     *
-     * @return The complete URL.
-     */
-    public String getUrl() {
-        return getUrl(this.complex);
-    }
-
-    /**
-     * Gets the complete URL for the API request.
-     *
-     * @param complex The payment API interface enumeration.
-     * @return The complete URL.
-     */
-    public String getUrl(Complex complex) {
-        return (complex.isSandbox() ? Registry.JDPAY.sandbox() : Registry.JDPAY.service()).concat(complex.method());
+    public static String uniOrder(String xml) {
+        return doPost(JdPayApi.UNI_ORDER_URL.method(), xml);
     }
 
 }

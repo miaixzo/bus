@@ -90,13 +90,99 @@ public class MethodInvoker implements Invoker {
     }
 
     /**
-     * Creates a new {@code MethodInvoker} instance for the given method.
+     * Gets the name of this object.
      *
-     * @param method The method to be invoked.
-     * @return A new {@code MethodInvoker} instance, or {@code null} if the provided method is {@code null}.
+     * @return the name
      */
-    public static MethodInvoker of(final Method method) {
-        return null == method ? null : new MethodInvoker(method);
+    @Override
+    public String getName() {
+        return this.method.getName();
+    }
+
+    /**
+     * Gettype method.
+     *
+     * @return the Type value
+     */
+    @Override
+    public Type getType() {
+        return this.type;
+    }
+
+    /**
+     * Gettypeclass method.
+     *
+     * @return the Class&lt;?&gt; value
+     */
+    @Override
+    public Class<?> getTypeClass() {
+        return this.typeClass;
+    }
+
+    /**
+     * Invokes the method on the specified target object with the given arguments. If {@code checkArgs} is enabled,
+     * arguments will be validated and potentially converted.
+     *
+     * @param target The target object on which the method is to be invoked. For static methods, this can be
+     *               {@code null}.
+     * @param args   The arguments to be passed to the method.
+     * @param <T>    The expected return type of the method.
+     * @return The result of the method invocation.
+     * @throws InternalException If an error occurs during method invocation.
+     */
+    @Override
+    public <T> T invoke(Object target, final Object... args) throws InternalException {
+        if (this.checkArgs) {
+            checkArgs(args);
+        }
+
+        final Method method = this.method;
+        // For static method calls, the target object should be null.
+        if (ModifierKit.isStatic(method)) {
+            target = null;
+        }
+        // Normalize and convert arguments based on the method's defined parameter types.
+        final Object[] actualArgs = MethodKit.actualArgs(method, args);
+        try {
+            // Using MethodHandle for invocation.
+            // Note: The strategy for lambda generation has been changed; dynamically generated lambdas
+            // are not released from metaspace, leading to high resource consumption.
+            return invokeExact(target, method, actualArgs);
+        } catch (final Exception e) {
+            // Fallback to traditional reflection if MethodHandle invocation fails.
+            try {
+                return (T) method.invoke(target, actualArgs);
+            } catch (final IllegalAccessException | InvocationTargetException ex) {
+                throw new InternalException(ex);
+            }
+        }
+    }
+
+    /**
+     * Retrieves the underlying {@link Method} object.
+     *
+     * @return The {@link Method} object associated with this invoker.
+     */
+    public Method getMethod() {
+        return this.method;
+    }
+
+    /**
+     * Retrieves the generic parameter types of the method.
+     *
+     * @return An array of {@link Type} objects representing the generic parameter types.
+     */
+    public Type[] getParamTypes() {
+        return this.paramTypes;
+    }
+
+    /**
+     * Retrieves the return type of the method.
+     *
+     * @return The {@link Type} object representing the return type.
+     */
+    public Type getReturnType() {
+        return this.method.getReturnType();
     }
 
     /**
@@ -196,60 +282,25 @@ public class MethodInvoker implements Invoker {
     }
 
     /**
-     * Retrieves the underlying {@link Method} object.
+     * Invokes a static method with the given arguments.
      *
-     * @return The {@link Method} object associated with this invoker.
+     * @param <T>  The expected return type of the method.
+     * @param args The arguments for the static method call.
+     * @return The result of the static method invocation.
+     * @throws InternalException If an error occurs during method invocation.
      */
-    public Method getMethod() {
-        return this.method;
+    public <T> T invokeStatic(final Object... args) throws InternalException {
+        return invoke(null, args);
     }
 
     /**
-     * Retrieves the generic parameter types of the method.
+     * Creates a new {@code MethodInvoker} instance for the given method.
      *
-     * @return An array of {@link Type} objects representing the generic parameter types.
+     * @param method The method to be invoked.
+     * @return A new {@code MethodInvoker} instance, or {@code null} if the provided method is {@code null}.
      */
-    public Type[] getParamTypes() {
-        return this.paramTypes;
-    }
-
-    /**
-     * Retrieves the return type of the method.
-     *
-     * @return The {@link Type} object representing the return type.
-     */
-    public Type getReturnType() {
-        return this.method.getReturnType();
-    }
-
-    /**
-     * Gets the name of this object.
-     *
-     * @return the name
-     */
-    @Override
-    public String getName() {
-        return this.method.getName();
-    }
-
-    /**
-     * Gettype method.
-     *
-     * @return the Type value
-     */
-    @Override
-    public Type getType() {
-        return this.type;
-    }
-
-    /**
-     * Gettypeclass method.
-     *
-     * @return the Class&lt;?&gt; value
-     */
-    @Override
-    public Class<?> getTypeClass() {
-        return this.typeClass;
+    public static MethodInvoker of(final Method method) {
+        return null == method ? null : new MethodInvoker(method);
     }
 
     /**
@@ -269,57 +320,6 @@ public class MethodInvoker implements Invoker {
     public MethodInvoker setCheckArgs(final boolean checkArgs) {
         this.checkArgs = checkArgs;
         return this;
-    }
-
-    /**
-     * Invokes the method on the specified target object with the given arguments. If {@code checkArgs} is enabled,
-     * arguments will be validated and potentially converted.
-     *
-     * @param target The target object on which the method is to be invoked. For static methods, this can be
-     *               {@code null}.
-     * @param args   The arguments to be passed to the method.
-     * @param <T>    The expected return type of the method.
-     * @return The result of the method invocation.
-     * @throws InternalException If an error occurs during method invocation.
-     */
-    @Override
-    public <T> T invoke(Object target, final Object... args) throws InternalException {
-        if (this.checkArgs) {
-            checkArgs(args);
-        }
-
-        final Method method = this.method;
-        // For static method calls, the target object should be null.
-        if (ModifierKit.isStatic(method)) {
-            target = null;
-        }
-        // Normalize and convert arguments based on the method's defined parameter types.
-        final Object[] actualArgs = MethodKit.actualArgs(method, args);
-        try {
-            // Using MethodHandle for invocation.
-            // Note: The strategy for lambda generation has been changed; dynamically generated lambdas
-            // are not released from metaspace, leading to high resource consumption.
-            return invokeExact(target, method, actualArgs);
-        } catch (final Exception e) {
-            // Fallback to traditional reflection if MethodHandle invocation fails.
-            try {
-                return (T) method.invoke(target, actualArgs);
-            } catch (final IllegalAccessException | InvocationTargetException ex) {
-                throw new InternalException(ex);
-            }
-        }
-    }
-
-    /**
-     * Invokes a static method with the given arguments.
-     *
-     * @param <T>  The expected return type of the method.
-     * @param args The arguments for the static method call.
-     * @return The result of the static method invocation.
-     * @throws InternalException If an error occurs during method invocation.
-     */
-    public <T> T invokeStatic(final Object... args) throws InternalException {
-        return invoke(null, args);
     }
 
     /**

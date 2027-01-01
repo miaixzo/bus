@@ -99,19 +99,6 @@ public record ConsumerMetadata(String id, String name, Optional<String> applicat
     }
 
     /**
-     * Normalizes an optional non-blank Consumer metadata value.
-     *
-     * @param value optional external value
-     * @param label safe semantic label used in validation messages
-     * @return normalized optional value
-     */
-    private static Optional<String> normalized(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String present = value.getOrNull();
-        return present == null ? Optional.empty() : Optional.of(Assert.notBlank(present, label + " must not be blank"));
-    }
-
-    /**
      * Validates and freezes an ordered unique list of protocol text values.
      *
      * @param values values to validate and copy
@@ -149,6 +136,19 @@ public record ConsumerMetadata(String id, String name, Optional<String> applicat
             }
         }
         return Set.copyOf(values);
+    }
+
+    /**
+     * Normalizes an optional non-blank Consumer metadata value.
+     *
+     * @param value optional external value
+     * @param label safe semantic label used in validation messages
+     * @return normalized optional value
+     */
+    private static Optional<String> normalized(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String present = value.getOrNull();
+        return present == null ? Optional.empty() : Optional.of(Assert.notBlank(present, label + " must not be blank"));
     }
 
 }

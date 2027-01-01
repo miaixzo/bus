@@ -57,21 +57,12 @@ public class SeriesInstanceReference extends DicomModule {
     }
 
     /**
-     * Gets the series instance uid.
+     * Gets the referenced sop instances.
      *
-     * @return the series instance uid.
+     * @return the referenced sop instances.
      */
-    public String getSeriesInstanceUID() {
-        return dcmItems.getString(Tag.SeriesInstanceUID);
-    }
-
-    /**
-     * Sets the series instance uid.
-     *
-     * @param seriesUID the series uid.
-     */
-    public void setSeriesInstanceUID(String seriesUID) {
-        dcmItems.setString(Tag.SeriesInstanceUID, VR.UI, seriesUID);
+    public Collection<SopInstanceReferenceAndMac> getReferencedSOPInstances() {
+        return SopInstanceReferenceAndMac.fromMacSequence(dcmItems.getSequence(Tag.ReferencedSOPSequence));
     }
 
     /**
@@ -84,12 +75,12 @@ public class SeriesInstanceReference extends DicomModule {
     }
 
     /**
-     * Sets the retrieve ae title.
+     * Gets the series instance uid.
      *
-     * @param aeTitle the ae title.
+     * @return the series instance uid.
      */
-    public void setRetrieveAETitle(String aeTitle) {
-        dcmItems.setString(Tag.RetrieveAETitle, VR.AE, aeTitle);
+    public String getSeriesInstanceUID() {
+        return dcmItems.getString(Tag.SeriesInstanceUID);
     }
 
     /**
@@ -102,15 +93,6 @@ public class SeriesInstanceReference extends DicomModule {
     }
 
     /**
-     * Sets the storage media file set id.
-     *
-     * @param fileSetId the file set id.
-     */
-    public void setStorageMediaFileSetID(String fileSetId) {
-        dcmItems.setString(Tag.StorageMediaFileSetID, VR.SH, fileSetId);
-    }
-
-    /**
      * Gets the storage media file set uid.
      *
      * @return the storage media file set uid.
@@ -120,30 +102,48 @@ public class SeriesInstanceReference extends DicomModule {
     }
 
     /**
-     * Sets the storage media file set uid.
-     *
-     * @param fileSetUID the file set uid.
-     */
-    public void setStorageMediaFileSetUID(String fileSetUID) {
-        dcmItems.setString(Tag.StorageMediaFileSetUID, VR.UI, fileSetUID);
-    }
-
-    /**
-     * Gets the referenced sop instances.
-     *
-     * @return the referenced sop instances.
-     */
-    public Collection<SopInstanceReferenceAndMac> getReferencedSOPInstances() {
-        return SopInstanceReferenceAndMac.fromMacSequence(dcmItems.getSequence(Tag.ReferencedSOPSequence));
-    }
-
-    /**
      * Sets the referenced sop instances.
      *
      * @param referencedInstances the referenced instances.
      */
     public void setReferencedSOPInstances(Collection<SopInstanceReferenceAndMac> referencedInstances) {
         updateSequence(Tag.ReferencedSOPSequence, referencedInstances);
+    }
+
+    /**
+     * Sets the retrieve ae title.
+     *
+     * @param aeTitle the ae title.
+     */
+    public void setRetrieveAETitle(String aeTitle) {
+        dcmItems.setString(Tag.RetrieveAETitle, VR.AE, aeTitle);
+    }
+
+    /**
+     * Sets the series instance uid.
+     *
+     * @param seriesUID the series uid.
+     */
+    public void setSeriesInstanceUID(String seriesUID) {
+        dcmItems.setString(Tag.SeriesInstanceUID, VR.UI, seriesUID);
+    }
+
+    /**
+     * Sets the storage media file set id.
+     *
+     * @param fileSetId the file set id.
+     */
+    public void setStorageMediaFileSetID(String fileSetId) {
+        dcmItems.setString(Tag.StorageMediaFileSetID, VR.SH, fileSetId);
+    }
+
+    /**
+     * Sets the storage media file set uid.
+     *
+     * @param fileSetUID the file set uid.
+     */
+    public void setStorageMediaFileSetUID(String fileSetUID) {
+        dcmItems.setString(Tag.StorageMediaFileSetUID, VR.UI, fileSetUID);
     }
 
 }

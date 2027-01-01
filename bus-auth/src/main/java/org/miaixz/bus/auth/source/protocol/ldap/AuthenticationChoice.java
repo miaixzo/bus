@@ -39,7 +39,6 @@ public interface AuthenticationChoice {
      * Represents the context-specific simple password authentication alternative.
      *
      * @param password exact password OCTET STRING, which may be empty for an unauthenticated bind
-     * @author Kimi Liu
      */
     record Simple(byte[] password) implements AuthenticationChoice {
 
@@ -51,16 +50,6 @@ public interface AuthenticationChoice {
          */
         public Simple {
             password = Assert.notNull(password, "LDAP simple-bind password must not be null").clone();
-        }
-
-        /**
-         * Returns a defensive copy of the password octets.
-         *
-         * @return newly allocated password bytes
-         */
-        @Override
-        public byte[] password() {
-            return password.clone();
         }
 
         /**
@@ -85,6 +74,16 @@ public interface AuthenticationChoice {
         }
 
         /**
+         * Returns a defensive copy of the password octets.
+         *
+         * @return newly allocated password bytes
+         */
+        @Override
+        public byte[] password() {
+            return password.clone();
+        }
+
+        /**
          * Returns a redacted authentication description.
          *
          * @return description containing only the credential length
@@ -100,7 +99,6 @@ public interface AuthenticationChoice {
      * Represents the context-specific SASL authentication alternative.
      *
      * @param credentials SASL mechanism and optional mechanism credentials
-     * @author Kimi Liu
      */
     record Sasl(SaslCredentials credentials) implements AuthenticationChoice {
 

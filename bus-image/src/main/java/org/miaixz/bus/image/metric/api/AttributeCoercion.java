@@ -31,7 +31,8 @@ import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.metric.TransferCapability;
 
 /**
- * Compares related values. Provides DICOM processing details.
+ * Selectable attribute-coercion configuration combining an identifying name, matching conditions and transformation
+ * URI.
  *
  * @author Kimi Liu
  */
@@ -79,37 +80,33 @@ public class AttributeCoercion implements Serializable, Comparable<AttributeCoer
     }
 
     /**
-     * Adds the related value.
+     * Compares related values.
      *
-     * @param sb     the sb.
-     * @param indent the indent.
-     * @param cuids  the cuids.
+     * @param o the o.
+     * @return true if the condition is met; otherwise false.
      */
-    private static void promptCUIDsTo(StringBuilder sb, String indent, String[] cuids) {
-        if (cuids.length == 0)
-            return;
-        sb.append(indent).append("cuids: ");
-        for (String cuid : cuids)
-            UID.promptTo(cuid, sb).append(Symbol.C_COMMA);
-        sb.setLength(sb.length() - 1);
-        sb.append(Builder.LINE_SEPARATOR);
+    @Override
+    public int compareTo(AttributeCoercion o) {
+        return condition.compareTo(o.condition);
     }
 
     /**
-     * Adds the related value.
+     * Returns the related value.
      *
-     * @param sb     the sb.
-     * @param indent the indent.
-     * @param aets   the aets.
+     * @return the result.
      */
-    private static void promptAETsTo(StringBuilder sb, String indent, String[] aets) {
-        if (aets.length == 0)
-            return;
-        sb.append(indent).append("aets: ");
-        for (String aet : aets)
-            sb.append(aet).append(Symbol.C_COMMA);
-        sb.setLength(sb.length() - 1);
-        sb.append(Builder.LINE_SEPARATOR);
+    @Override
+    public String toString() {
+        return promptTo(new StringBuilder(Normal._64), Normal.EMPTY).toString();
+    }
+
+    /**
+     * Gets the related value.
+     *
+     * @return the result.
+     */
+    public String[] getAETitles() {
+        return condition.aeTitles;
     }
 
     /**
@@ -119,15 +116,6 @@ public class AttributeCoercion implements Serializable, Comparable<AttributeCoer
      */
     public String getCommonName() {
         return commonName;
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @return the result.
-     */
-    public String[] getSOPClasses() {
-        return condition.sopClasses;
     }
 
     /**
@@ -153,8 +141,8 @@ public class AttributeCoercion implements Serializable, Comparable<AttributeCoer
      *
      * @return the result.
      */
-    public String[] getAETitles() {
-        return condition.aeTitles;
+    public String[] getSOPClasses() {
+        return condition.sopClasses;
     }
 
     /**
@@ -180,27 +168,6 @@ public class AttributeCoercion implements Serializable, Comparable<AttributeCoer
     }
 
     /**
-     * Compares related values.
-     *
-     * @param o the o.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public int compareTo(AttributeCoercion o) {
-        return condition.compareTo(o.condition);
-    }
-
-    /**
-     * Returns the related value.
-     *
-     * @return the result.
-     */
-    @Override
-    public String toString() {
-        return promptTo(new StringBuilder(Normal._64), Normal.EMPTY).toString();
-    }
-
-    /**
      * Adds the related value.
      *
      * @param sb     the sb.
@@ -221,9 +188,41 @@ public class AttributeCoercion implements Serializable, Comparable<AttributeCoer
     }
 
     /**
-     * Provides DICOM processing details.
+     * Adds the related value.
      *
-     * @author Kimi Liu
+     * @param sb     the sb.
+     * @param indent the indent.
+     * @param aets   the aets.
+     */
+    private static void promptAETsTo(StringBuilder sb, String indent, String[] aets) {
+        if (aets.length == 0)
+            return;
+        sb.append(indent).append("aets: ");
+        for (String aet : aets)
+            sb.append(aet).append(Symbol.C_COMMA);
+        sb.setLength(sb.length() - 1);
+        sb.append(Builder.LINE_SEPARATOR);
+    }
+
+    /**
+     * Adds the related value.
+     *
+     * @param sb     the sb.
+     * @param indent the indent.
+     * @param cuids  the cuids.
+     */
+    private static void promptCUIDsTo(StringBuilder sb, String indent, String[] cuids) {
+        if (cuids.length == 0)
+            return;
+        sb.append(indent).append("cuids: ");
+        for (String cuid : cuids)
+            UID.promptTo(cuid, sb).append(Symbol.C_COMMA);
+        sb.setLength(sb.length() - 1);
+        sb.append(Builder.LINE_SEPARATOR);
+    }
+
+    /**
+     * Weighted matching criteria for a coercion rule, including SOP Class, DIMSE operation, transfer role and AE title.
      */
     private static class Condition implements Serializable, Comparable<Condition> {
 
@@ -277,22 +276,6 @@ public class AttributeCoercion implements Serializable, Comparable<AttributeCoer
         }
 
         /**
-         * Determines whether the condition is met.
-         *
-         * @param a the a.
-         * @param o the o.
-         * @return true if the condition is met; otherwise false.
-         */
-        private static boolean isEmptyOrContains(Object[] a, Object o) {
-            if (o == null || a.length == 0)
-                return true;
-            for (Object object : a)
-                if (o.equals(object))
-                    return true;
-            return false;
-        }
-
-        /**
          * Compares related values.
          *
          * @param o the o.
@@ -315,6 +298,22 @@ public class AttributeCoercion implements Serializable, Comparable<AttributeCoer
         public boolean matches(String sopClass, Dimse dimse, TransferCapability.Role role, String aeTitle) {
             return this.dimse == dimse && this.role == role && isEmptyOrContains(this.aeTitles, aeTitle)
                     && isEmptyOrContains(this.sopClasses, sopClass);
+        }
+
+        /**
+         * Determines whether the condition is met.
+         *
+         * @param a the a.
+         * @param o the o.
+         * @return true if the condition is met; otherwise false.
+         */
+        private static boolean isEmptyOrContains(Object[] a, Object o) {
+            if (o == null || a.length == 0)
+                return true;
+            for (Object object : a)
+                if (o.equals(object))
+                    return true;
+            return false;
         }
 
     }

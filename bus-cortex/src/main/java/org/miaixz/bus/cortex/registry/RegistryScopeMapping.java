@@ -65,20 +65,6 @@ public class RegistryScopeMapping {
     }
 
     /**
-     * Converts a public vector into a registry watch scope.
-     *
-     * @param vector       public compatibility vector
-     * @param fallbackType managed registry type
-     * @return registry watch scope
-     */
-    public static RegistryWatchScope watch(Vector vector, Type fallbackType) {
-        RegistryWatchScope scope = new RegistryWatchScope();
-        scope.setQuery(query(vector, fallbackType));
-        scope.setRequestId(vector == null ? null : vector.getRequestId());
-        return scope;
-    }
-
-    /**
      * Converts a public vector into a registry refresh scope.
      *
      * @param vector       public compatibility vector
@@ -157,6 +143,43 @@ public class RegistryScopeMapping {
         vector.setWatch(true);
         if (scope != null) {
             vector.setRequestId(scope.getRequestId());
+        }
+        return vector;
+    }
+
+    /**
+     * Converts a public vector into a registry watch scope.
+     *
+     * @param vector       public compatibility vector
+     * @param fallbackType managed registry type
+     * @return registry watch scope
+     */
+    public static RegistryWatchScope watch(Vector vector, Type fallbackType) {
+        RegistryWatchScope scope = new RegistryWatchScope();
+        scope.setQuery(query(vector, fallbackType));
+        scope.setRequestId(vector == null ? null : vector.getRequestId());
+        return scope;
+    }
+
+    /**
+     * Copies common query coordinates and raw paging values, leaving status filters to the control service.
+     *
+     * @param scope original request or {@code null} for an empty scope
+     * @return an independent vector preserving the original label and selector references
+     */
+    static Vector copyScope(Vector scope) {
+        Vector vector = new Vector();
+        if (scope != null) {
+            vector.setTenant_id(scope.getTenant_id());
+            vector.setApp_id(scope.getApp_id());
+            vector.setType(scope.getType());
+            vector.setId(scope.getId());
+            vector.setMethod(scope.getMethod());
+            vector.setVersion(scope.getVersion());
+            vector.setLabels(scope.getLabels());
+            vector.setSelectors(scope.getSelectors());
+            vector.setLimit(scope.getLimit());
+            vector.setOffset(scope.getOffset());
         }
         return vector;
     }

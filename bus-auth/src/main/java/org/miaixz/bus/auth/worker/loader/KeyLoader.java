@@ -55,7 +55,6 @@ public interface KeyLoader extends Loader<KeyLoader.Request, KeyLoader.Record> {
      * @param use       expected protocol use
      * @param algorithm expected registered algorithm
      * @param at        required validity instant
-     * @author Kimi Liu
      */
     record Request(Blueprint.SourceEntry source, String issuer, Optional<String> keyId, String use, String algorithm,
             Instant at) {
@@ -93,7 +92,6 @@ public interface KeyLoader extends Loader<KeyLoader.Request, KeyLoader.Record> {
      * @param issuer expected key issuer
      * @param use    expected protocol use
      * @param at     required validity instant
-     * @author Kimi Liu
      */
     record Criteria(Blueprint.SourceEntry source, String issuer, String use, Instant at) {
 
@@ -125,7 +123,6 @@ public interface KeyLoader extends Loader<KeyLoader.Request, KeyLoader.Record> {
      * @param key       returned key material
      * @param notBefore inclusive validity start
      * @param notAfter  exclusive validity end
-     * @author Kimi Liu
      */
     record Record(String sourceId, String issuer, String keyId, String use, String algorithm, Key key,
             Instant notBefore, Instant notAfter) {
@@ -139,7 +136,6 @@ public interface KeyLoader extends Loader<KeyLoader.Request, KeyLoader.Record> {
      * @param issuer   returned issuer
      * @param use      returned protocol use
      * @param keys     public-only JSON Web Key set
-     * @author Kimi Liu
      */
     record Listing(String sourceId, String issuer, String use, JwkSet keys) {
 

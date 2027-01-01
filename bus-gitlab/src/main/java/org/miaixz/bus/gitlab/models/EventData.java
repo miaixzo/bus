@@ -83,6 +83,17 @@ public class EventData implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the after.
      *
      * @return the result
@@ -90,16 +101,6 @@ public class EventData implements Serializable {
 
     public String getAfter() {
         return this.after;
-    }
-
-    /**
-     * Sets the after.
-     *
-     * @param after the after value
-     */
-
-    public void setAfter(String after) {
-        this.after = after;
     }
 
     /**
@@ -113,16 +114,6 @@ public class EventData implements Serializable {
     }
 
     /**
-     * Sets the before.
-     *
-     * @param before the before value
-     */
-
-    public void setBefore(String before) {
-        this.before = before;
-    }
-
-    /**
      * Returns the commits.
      *
      * @return the result
@@ -130,16 +121,6 @@ public class EventData implements Serializable {
 
     public List<Commit> getCommits() {
         return this.commits;
-    }
-
-    /**
-     * Sets the commits.
-     *
-     * @param commits the commits value
-     */
-
-    public void setCommits(List<Commit> commits) {
-        this.commits = commits;
     }
 
     /**
@@ -153,16 +134,6 @@ public class EventData implements Serializable {
     }
 
     /**
-     * Sets the ref.
-     *
-     * @param ref the ref value
-     */
-
-    public void setRef(String ref) {
-        this.ref = ref;
-    }
-
-    /**
      * Returns the repository.
      *
      * @return the result
@@ -170,16 +141,6 @@ public class EventData implements Serializable {
 
     public Repository getRepository() {
         return this.repository;
-    }
-
-    /**
-     * Sets the repository.
-     *
-     * @param repository the repository value
-     */
-
-    public void setRepository(Repository repository) {
-        this.repository = repository;
     }
 
     /**
@@ -193,16 +154,6 @@ public class EventData implements Serializable {
     }
 
     /**
-     * Sets the total commits count.
-     *
-     * @param totalCommitsCount the total commits count value
-     */
-
-    public void setTotalCommitsCount(Integer totalCommitsCount) {
-        this.totalCommitsCount = totalCommitsCount;
-    }
-
-    /**
      * Returns the user id.
      *
      * @return the result
@@ -213,16 +164,6 @@ public class EventData implements Serializable {
     }
 
     /**
-     * Sets the user id.
-     *
-     * @param userId the user id value
-     */
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    /**
      * Returns the user name.
      *
      * @return the result
@@ -230,6 +171,76 @@ public class EventData implements Serializable {
 
     public String getUserName() {
         return this.userName;
+    }
+
+    /**
+     * Sets the after.
+     *
+     * @param after the after value
+     */
+
+    public void setAfter(String after) {
+        this.after = after;
+    }
+
+    /**
+     * Sets the before.
+     *
+     * @param before the before value
+     */
+
+    public void setBefore(String before) {
+        this.before = before;
+    }
+
+    /**
+     * Sets the commits.
+     *
+     * @param commits the commits value
+     */
+
+    public void setCommits(List<Commit> commits) {
+        this.commits = commits;
+    }
+
+    /**
+     * Sets the ref.
+     *
+     * @param ref the ref value
+     */
+
+    public void setRef(String ref) {
+        this.ref = ref;
+    }
+
+    /**
+     * Sets the repository.
+     *
+     * @param repository the repository value
+     */
+
+    public void setRepository(Repository repository) {
+        this.repository = repository;
+    }
+
+    /**
+     * Sets the total commits count.
+     *
+     * @param totalCommitsCount the total commits count value
+     */
+
+    public void setTotalCommitsCount(Integer totalCommitsCount) {
+        this.totalCommitsCount = totalCommitsCount;
+    }
+
+    /**
+     * Sets the user id.
+     *
+     * @param userId the user id value
+     */
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
     /**
@@ -336,17 +347,6 @@ public class EventData implements Serializable {
     public EventData withUserName(String userName) {
         this.userName = userName;
         return this;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

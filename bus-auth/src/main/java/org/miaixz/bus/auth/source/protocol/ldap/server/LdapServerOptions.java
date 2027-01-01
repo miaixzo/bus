@@ -84,16 +84,6 @@ public record LdapServerOptions(boolean anonymousBindSupported, boolean simpleBi
     }
 
     /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<LdapServerOptions> type() {
-        return LdapServerOptions.class;
-    }
-
-    /**
      * Returns this already immutable LDAP server configuration snapshot.
      *
      * @return this immutable options value
@@ -101,6 +91,16 @@ public record LdapServerOptions(boolean anonymousBindSupported, boolean simpleBi
     @Override
     public LdapServerOptions snapshot() {
         return this;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<LdapServerOptions> type() {
+        return LdapServerOptions.class;
     }
 
 }

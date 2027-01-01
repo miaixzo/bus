@@ -31,23 +31,12 @@ import java.util.List;
 public interface ServiceLoader<S> extends Iterable<S> {
 
     /**
-     * Loads the services.
-     */
-    void load();
-
-    /**
-     * Gets the total number of services.
+     * Gets the service corresponding to the specified name.
      *
-     * @return The total number of services.
+     * @param serviceName The name of the service.
+     * @return The service object.
      */
-    int size();
-
-    /**
-     * Gets the list of service names.
-     *
-     * @return The list of service names.
-     */
-    List<String> getServiceNames();
+    S getService(String serviceName);
 
     /**
      * Gets the implementation class for the specified service.
@@ -58,11 +47,22 @@ public interface ServiceLoader<S> extends Iterable<S> {
     Class<S> getServiceClass(String serviceName);
 
     /**
-     * Gets the service corresponding to the specified name.
+     * Gets the list of service names.
      *
-     * @param serviceName The name of the service.
-     * @return The service object.
+     * @return The list of service names.
      */
-    S getService(String serviceName);
+    List<String> getServiceNames();
+
+    /**
+     * Loads the services.
+     */
+    void load();
+
+    /**
+     * Gets the total number of services.
+     *
+     * @return The total number of services.
+     */
+    int size();
 
 }

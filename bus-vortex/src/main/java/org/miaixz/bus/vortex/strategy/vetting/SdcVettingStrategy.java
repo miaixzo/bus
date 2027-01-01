@@ -20,7 +20,7 @@
 package org.miaixz.bus.vortex.strategy.vetting;
 
 import org.miaixz.bus.core.Order;
-import org.miaixz.bus.vortex.Args;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.strategy.VettingStrategy;
 
 /**
@@ -38,7 +38,7 @@ public class SdcVettingStrategy extends VettingStrategy {
      */
     @Override
     public Integer protocol() {
-        return Args.ROUTE_SDC;
+        return Family.SDC.code();
     }
 
 }

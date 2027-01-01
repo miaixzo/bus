@@ -25,7 +25,7 @@ import java.io.InputStream;
 import java.util.Objects;
 
 /**
- * Represents the LimitedInputStream type.
+ * Restricts reads and skips to a configured byte limit while optionally closing the underlying input stream.
  *
  * @author Kimi Liu
  */
@@ -59,6 +59,39 @@ public class LimitedInputStream extends FilterInputStream {
             throw new IllegalArgumentException("limit must be > 0");
         this.remaining = limit;
         this.closeSource = closeSource;
+    }
+
+    /**
+     * Executes the available operation.
+     *
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int available() throws IOException {
+        return (int) Math.min(in.available(), remaining);
+    }
+
+    /**
+     * Executes the close operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void close() throws IOException {
+        if (closeSource)
+            in.close();
+    }
+
+    /**
+     * Executes the mark operation.
+     *
+     * @param readlimit the readlimit.
+     */
+    @Override
+    public synchronized void mark(int readlimit) {
+        in.mark(readlimit);
+        mark = remaining;
     }
 
     /**
@@ -99,42 +132,6 @@ public class LimitedInputStream extends FilterInputStream {
     }
 
     /**
-     * Executes the skip operation.
-     *
-     * @param n the n.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public long skip(long n) throws IOException {
-        long result = in.skip(Math.min(n, remaining));
-        remaining -= result;
-        return result;
-    }
-
-    /**
-     * Executes the available operation.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int available() throws IOException {
-        return (int) Math.min(in.available(), remaining);
-    }
-
-    /**
-     * Executes the mark operation.
-     *
-     * @param readlimit the readlimit.
-     */
-    @Override
-    public synchronized void mark(int readlimit) {
-        in.mark(readlimit);
-        mark = remaining;
-    }
-
-    /**
      * Executes the reset operation.
      *
      * @throws IOException if the operation cannot be completed.
@@ -146,14 +143,17 @@ public class LimitedInputStream extends FilterInputStream {
     }
 
     /**
-     * Executes the close operation.
+     * Executes the skip operation.
      *
+     * @param n the n.
+     * @return the operation result.
      * @throws IOException if the operation cannot be completed.
      */
     @Override
-    public void close() throws IOException {
-        if (closeSource)
-            in.close();
+    public long skip(long n) throws IOException {
+        long result = in.skip(Math.min(n, remaining));
+        remaining -= result;
+        return result;
     }
 
     /**

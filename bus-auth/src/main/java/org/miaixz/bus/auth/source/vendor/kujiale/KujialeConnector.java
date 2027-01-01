@@ -41,16 +41,6 @@ public class KujialeConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Kujiale platform key.
-     *
-     * @return stable Kujiale platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return KujialeManifest.ID;
-    }
-
-    /**
      * Binds the Kujiale manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class KujialeConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(KujialeManifest.class, KujialeSourceAdapter::new, KujialeManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Kujiale platform key.
+     *
+     * @return stable Kujiale platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return KujialeManifest.ID;
     }
 
 }

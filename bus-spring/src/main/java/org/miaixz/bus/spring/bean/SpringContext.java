@@ -50,6 +50,24 @@ public class SpringContext implements ApplicationListener<ContextClosedEvent>, A
     }
 
     /**
+     * Releases the owned reference without refreshing or closing the application context itself.
+     */
+    @Override
+    public void close() {
+        this.context.set(null);
+    }
+
+    /**
+     * Releases the reference only when the closing event belongs to the owned context.
+     *
+     * @param event application event to process
+     */
+    @Override
+    public void onApplicationEvent(ContextClosedEvent event) {
+        this.context.compareAndSet(event.getApplicationContext(), null);
+    }
+
+    /**
      * Returns the owned active context.
      *
      * @return the owned application context
@@ -77,24 +95,6 @@ public class SpringContext implements ApplicationListener<ContextClosedEvent>, A
         } else {
             get().publishEvent(event);
         }
-    }
-
-    /**
-     * Releases the reference only when the closing event belongs to the owned context.
-     *
-     * @param event application event to process
-     */
-    @Override
-    public void onApplicationEvent(ContextClosedEvent event) {
-        this.context.compareAndSet(event.getApplicationContext(), null);
-    }
-
-    /**
-     * Releases the owned reference without refreshing or closing the application context itself.
-     */
-    @Override
-    public void close() {
-        this.context.set(null);
     }
 
 }

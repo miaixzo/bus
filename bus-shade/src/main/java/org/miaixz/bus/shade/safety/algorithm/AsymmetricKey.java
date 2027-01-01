@@ -27,17 +27,17 @@ package org.miaixz.bus.shade.safety.algorithm;
 public interface AsymmetricKey extends Key {
 
     /**
-     * Retrieves the public key component of this asymmetric key.
-     *
-     * @return The public key as a byte array.
-     */
-    byte[] getPublicKey();
-
-    /**
      * Retrieves the private key component of this asymmetric key.
      *
      * @return The private key as a byte array.
      */
     byte[] getPrivateKey();
+
+    /**
+     * Retrieves the public key component of this asymmetric key.
+     *
+     * @return The public key as a byte array.
+     */
+    byte[] getPublicKey();
 
 }

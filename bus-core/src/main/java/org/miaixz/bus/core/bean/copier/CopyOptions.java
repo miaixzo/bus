@@ -136,6 +136,24 @@ public class CopyOptions implements Serializable {
     }
 
     /**
+     * A convenience method to enable case-insensitive property matching.
+     *
+     * @return This {@code CopyOptions} instance for chaining.
+     */
+    public CopyOptions ignoreCase() {
+        return setIgnoreCase(true);
+    }
+
+    /**
+     * A convenience method to enable ignoring errors.
+     *
+     * @return This {@code CopyOptions} instance for chaining.
+     */
+    public CopyOptions ignoreError() {
+        return setIgnoreError(true);
+    }
+
+    /**
      * Creates new default {@code CopyOptions}.
      *
      * @return A new {@code CopyOptions} instance.
@@ -160,6 +178,28 @@ public class CopyOptions implements Serializable {
     }
 
     /**
+     * Sets whether to automatically convert non-camelCase property names to camelCase for matching.
+     *
+     * @param autoTransCamelCase If true, enables automatic conversion.
+     * @return This {@code CopyOptions} instance for chaining.
+     */
+    public CopyOptions setAutoTransCamelCase(final boolean autoTransCamelCase) {
+        this.autoTransCamelCase = autoTransCamelCase;
+        return this;
+    }
+
+    /**
+     * Sets a custom type converter.
+     *
+     * @param converter The custom converter.
+     * @return This {@code CopyOptions} instance for chaining.
+     */
+    public CopyOptions setConverter(final Converter converter) {
+        this.converter = converter;
+        return this;
+    }
+
+    /**
      * Sets the class or interface to restrict the copy to.
      *
      * @param editable The class or interface.
@@ -171,6 +211,54 @@ public class CopyOptions implements Serializable {
     }
 
     /**
+     * Sets a field editor to customize property name and value transformations.
+     *
+     * @param editor A function that edits a mutable entry of (key, value).
+     * @return This {@code CopyOptions} instance for chaining.
+     */
+    public CopyOptions setFieldEditor(final UnaryOperatorX<MutableEntry<Object, Object>> editor) {
+        this.fieldEditor = editor;
+        return this;
+    }
+
+    /**
+     * Sets a mapping between source and destination property names.
+     *
+     * @param fieldMapping A map where keys are source property names and values are destination property names.
+     * @return This {@code CopyOptions} instance for chaining.
+     */
+    public CopyOptions setFieldMapping(final Map<?, ?> fieldMapping) {
+        return setFieldEditor(entry -> {
+            final Object key = entry.getKey();
+            final Object keyMapped = fieldMapping.get(key);
+            entry.setKey(null == keyMapped ? key : keyMapped);
+            return entry;
+        });
+    }
+
+    /**
+     * Sets whether to ignore case when matching property names.
+     *
+     * @param ignoreCase If true, property names are matched case-insensitively.
+     * @return This {@code CopyOptions} instance for chaining.
+     */
+    public CopyOptions setIgnoreCase(final boolean ignoreCase) {
+        this.ignoreCase = ignoreCase;
+        return this;
+    }
+
+    /**
+     * Sets whether to ignore errors that occur during property setting.
+     *
+     * @param ignoreError If true, errors are ignored.
+     * @return This {@code CopyOptions} instance for chaining.
+     */
+    public CopyOptions setIgnoreError(final boolean ignoreError) {
+        this.ignoreError = ignoreError;
+        return this;
+    }
+
+    /**
      * Sets whether to ignore null values from the source.
      *
      * @param ignoreNullValue If true, null values are not copied.
@@ -178,17 +266,6 @@ public class CopyOptions implements Serializable {
      */
     public CopyOptions setIgnoreNullValue(final boolean ignoreNullValue) {
         this.ignoreNullValue = ignoreNullValue;
-        return this;
-    }
-
-    /**
-     * Sets a filter to determine which properties should be copied.
-     *
-     * @param propertiesFilter The property filter predicate.
-     * @return This {@code CopyOptions} instance for chaining.
-     */
-    public CopyOptions setPropertiesFilter(final BiPredicateX<Field, Object> propertiesFilter) {
-        this.propertiesFilter = propertiesFilter;
         return this;
     }
 
@@ -221,95 +298,6 @@ public class CopyOptions implements Serializable {
     }
 
     /**
-     * Sets whether to ignore errors that occur during property setting.
-     *
-     * @param ignoreError If true, errors are ignored.
-     * @return This {@code CopyOptions} instance for chaining.
-     */
-    public CopyOptions setIgnoreError(final boolean ignoreError) {
-        this.ignoreError = ignoreError;
-        return this;
-    }
-
-    /**
-     * A convenience method to enable ignoring errors.
-     *
-     * @return This {@code CopyOptions} instance for chaining.
-     */
-    public CopyOptions ignoreError() {
-        return setIgnoreError(true);
-    }
-
-    /**
-     * Sets whether to ignore case when matching property names.
-     *
-     * @param ignoreCase If true, property names are matched case-insensitively.
-     * @return This {@code CopyOptions} instance for chaining.
-     */
-    public CopyOptions setIgnoreCase(final boolean ignoreCase) {
-        this.ignoreCase = ignoreCase;
-        return this;
-    }
-
-    /**
-     * A convenience method to enable case-insensitive property matching.
-     *
-     * @return This {@code CopyOptions} instance for chaining.
-     */
-    public CopyOptions ignoreCase() {
-        return setIgnoreCase(true);
-    }
-
-    /**
-     * Sets a mapping between source and destination property names.
-     *
-     * @param fieldMapping A map where keys are source property names and values are destination property names.
-     * @return This {@code CopyOptions} instance for chaining.
-     */
-    public CopyOptions setFieldMapping(final Map<?, ?> fieldMapping) {
-        return setFieldEditor(entry -> {
-            final Object key = entry.getKey();
-            final Object keyMapped = fieldMapping.get(key);
-            entry.setKey(null == keyMapped ? key : keyMapped);
-            return entry;
-        });
-    }
-
-    /**
-     * Sets a field editor to customize property name and value transformations.
-     *
-     * @param editor A function that edits a mutable entry of (key, value).
-     * @return This {@code CopyOptions} instance for chaining.
-     */
-    public CopyOptions setFieldEditor(final UnaryOperatorX<MutableEntry<Object, Object>> editor) {
-        this.fieldEditor = editor;
-        return this;
-    }
-
-    /**
-     * Edits a field's key and value using the configured editor.
-     *
-     * @param key   The field name.
-     * @param value The field value.
-     * @return The edited entry.
-     */
-    protected MutableEntry<Object, Object> editField(final Object key, final Object value) {
-        final MutableEntry<Object, Object> entry = new MutableEntry<>(key, value);
-        return (null != this.fieldEditor) ? this.fieldEditor.apply(entry) : entry;
-    }
-
-    /**
-     * Sets whether to support the {@code transient} keyword and {@code @Transient} annotation.
-     *
-     * @param transientSupport If true, transient fields will be ignored.
-     * @return This {@code CopyOptions} instance for chaining.
-     */
-    public CopyOptions setTransientSupport(final boolean transientSupport) {
-        this.transientSupport = transientSupport;
-        return this;
-    }
-
-    /**
      * Sets whether to override existing values in the destination object.
      *
      * @param override If false, values are only copied if the destination property is null.
@@ -321,24 +309,24 @@ public class CopyOptions implements Serializable {
     }
 
     /**
-     * Sets whether to automatically convert non-camelCase property names to camelCase for matching.
+     * Sets a filter to determine which properties should be copied.
      *
-     * @param autoTransCamelCase If true, enables automatic conversion.
+     * @param propertiesFilter The property filter predicate.
      * @return This {@code CopyOptions} instance for chaining.
      */
-    public CopyOptions setAutoTransCamelCase(final boolean autoTransCamelCase) {
-        this.autoTransCamelCase = autoTransCamelCase;
+    public CopyOptions setPropertiesFilter(final BiPredicateX<Field, Object> propertiesFilter) {
+        this.propertiesFilter = propertiesFilter;
         return this;
     }
 
     /**
-     * Sets a custom type converter.
+     * Sets whether to support the {@code transient} keyword and {@code @Transient} annotation.
      *
-     * @param converter The custom converter.
+     * @param transientSupport If true, transient fields will be ignored.
      * @return This {@code CopyOptions} instance for chaining.
      */
-    public CopyOptions setConverter(final Converter converter) {
-        this.converter = converter;
+    public CopyOptions setTransientSupport(final boolean transientSupport) {
+        this.transientSupport = transientSupport;
         return this;
     }
 
@@ -354,14 +342,15 @@ public class CopyOptions implements Serializable {
     }
 
     /**
-     * Tests if a property should be copied based on the configured filter.
+     * Edits a field's key and value using the configured editor.
      *
-     * @param field The field being considered.
-     * @param value The value of the field.
-     * @return {@code true} if the property should be copied, {@code false} otherwise.
+     * @param key   The field name.
+     * @param value The field value.
+     * @return The edited entry.
      */
-    protected boolean testPropertyFilter(final Field field, final Object value) {
-        return null == this.propertiesFilter || this.propertiesFilter.test(field, value);
+    protected MutableEntry<Object, Object> editField(final Object key, final Object value) {
+        final MutableEntry<Object, Object> entry = new MutableEntry<>(key, value);
+        return (null != this.fieldEditor) ? this.fieldEditor.apply(entry) : entry;
     }
 
     /**
@@ -382,6 +371,17 @@ public class CopyOptions implements Serializable {
             }
         }
         return propDesc;
+    }
+
+    /**
+     * Tests if a property should be copied based on the configured filter.
+     *
+     * @param field The field being considered.
+     * @param value The value of the field.
+     * @return {@code true} if the property should be copied, {@code false} otherwise.
+     */
+    protected boolean testPropertyFilter(final Field field, final Object value) {
+        return null == this.propertiesFilter || this.propertiesFilter.test(field, value);
     }
 
 }

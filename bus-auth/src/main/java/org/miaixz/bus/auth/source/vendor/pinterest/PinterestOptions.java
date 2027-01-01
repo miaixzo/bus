@@ -95,6 +95,27 @@ public record PinterestOptions(Vendor.Id vendor, Vendor.Variant variant, String 
     }
 
     /**
+     * Returns a diagnostic representation without client, credential-reference, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "PinterestOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
+                + scopes + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<PinterestOptions> type() {
+        return PinterestOptions.class;
+    }
+
+    /**
      * Determines whether one requested value belongs to Pinterest's preserved scope vocabulary.
      *
      * @param value validated non-blank scope value
@@ -128,27 +149,6 @@ public record PinterestOptions(Vendor.Id vendor, Vendor.Variant variant, String 
         } catch (URISyntaxException cause) {
             throw new ValidateException("Pinterest redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<PinterestOptions> type() {
-        return PinterestOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential-reference, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "PinterestOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
-                + scopes + Symbol.C_BRACKET_RIGHT;
     }
 
 }

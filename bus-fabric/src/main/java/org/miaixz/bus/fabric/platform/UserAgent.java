@@ -101,6 +101,78 @@ public class UserAgent {
     }
 
     /**
+     * Returns the browser.
+     *
+     * @return selected browser classifier, possibly the shared unknown classifier
+     */
+    public Browser browser() {
+        return browser;
+    }
+
+    /**
+     * Returns the browser version.
+     *
+     * @return extracted browser version, or {@code null} when unavailable
+     */
+    public String browserVersion() {
+        return browserVersion;
+    }
+
+    /**
+     * Returns the device.
+     *
+     * @return selected device classifier, possibly the shared unknown classifier
+     */
+    public Device device() {
+        return device;
+    }
+
+    /**
+     * Returns the engine.
+     *
+     * @return selected rendering-engine classifier, possibly the shared unknown classifier
+     */
+    public EngineClassifier engine() {
+        return engine;
+    }
+
+    /**
+     * Returns the engine version.
+     *
+     * @return extracted rendering-engine version, or {@code null} when unavailable
+     */
+    public String engineVersion() {
+        return engineVersion;
+    }
+
+    /**
+     * Returns whether this User-Agent is mobile.
+     *
+     * @return {@code true} when the device or browser is mobile and the operating system is not classified as macOS
+     */
+    public boolean mobile() {
+        return mobile;
+    }
+
+    /**
+     * Returns the operating-system family.
+     *
+     * @return selected operating-system family, possibly the shared unknown family
+     */
+    public OsFamily osFamily() {
+        return osFamily;
+    }
+
+    /**
+     * Returns the operating-system version.
+     *
+     * @return extracted operating-system version, or {@code null} when unavailable
+     */
+    public String osVersion() {
+        return osVersion;
+    }
+
+    /**
      * Classifies a non-blank User-Agent value and extracts available component versions.
      *
      * @param text User-Agent text to classify
@@ -120,6 +192,16 @@ public class UserAgent {
     }
 
     /**
+     * Returns the original User-Agent value.
+     *
+     * @return User-Agent value
+     */
+    @Override
+    public String toString() {
+        return value;
+    }
+
+    /**
      * Returns the original value.
      *
      * @return original non-blank User-Agent text
@@ -129,94 +211,12 @@ public class UserAgent {
     }
 
     /**
-     * Returns the browser.
-     *
-     * @return selected browser classifier, possibly the shared unknown classifier
-     */
-    public Browser browser() {
-        return browser;
-    }
-
-    /**
-     * Returns the device.
-     *
-     * @return selected device classifier, possibly the shared unknown classifier
-     */
-    public Device device() {
-        return device;
-    }
-
-    /**
-     * Returns the operating-system family.
-     *
-     * @return selected operating-system family, possibly the shared unknown family
-     */
-    public OsFamily osFamily() {
-        return osFamily;
-    }
-
-    /**
-     * Returns the engine.
-     *
-     * @return selected rendering-engine classifier, possibly the shared unknown classifier
-     */
-    public EngineClassifier engine() {
-        return engine;
-    }
-
-    /**
-     * Returns the browser version.
-     *
-     * @return extracted browser version, or {@code null} when unavailable
-     */
-    public String browserVersion() {
-        return browserVersion;
-    }
-
-    /**
      * Returns the browser version through the compatibility alias.
      *
      * @return same value as {@link #browserVersion()}
      */
     public String version() {
         return browserVersion;
-    }
-
-    /**
-     * Returns the engine version.
-     *
-     * @return extracted rendering-engine version, or {@code null} when unavailable
-     */
-    public String engineVersion() {
-        return engineVersion;
-    }
-
-    /**
-     * Returns the operating-system version.
-     *
-     * @return extracted operating-system version, or {@code null} when unavailable
-     */
-    public String osVersion() {
-        return osVersion;
-    }
-
-    /**
-     * Returns whether this User-Agent is mobile.
-     *
-     * @return {@code true} when the device or browser is mobile and the operating system is not classified as macOS
-     */
-    public boolean mobile() {
-        return mobile;
-    }
-
-    /**
-     * Returns the original User-Agent value.
-     *
-     * @return User-Agent value
-     */
-    @Override
-    public String toString() {
-        return value;
     }
 
 }

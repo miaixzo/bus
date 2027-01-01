@@ -31,7 +31,7 @@ import org.miaixz.bus.core.xyz.StringKit;
 /**
  * A class for handling combinations, noted as C(n, m).
  * <p>
- * This class provides utilities for calculating combination counts and generating specific combinations from a dataset.
+ * Counts and generates combinations of a dataset.
  * </p>
  *
  * @author Kimi Liu
@@ -66,6 +66,22 @@ public class Combination implements Serializable {
     public static long count(final int n, final int m) throws ArithmeticException {
         final BigInteger big = countBig(n, m);
         return big.longValueExact();
+    }
+
+    /**
+     * Calculates the total number of non-empty combinations (subsets), i.e., C(n, 1) + C(n, 2) + ... + C(n, n). This is
+     * equivalent to $2^n - 1$.
+     *
+     * @param n The total number of elements.
+     * @return The total number of combinations.
+     * @throws IllegalArgumentException If n is not between 0 and 63.
+     */
+    public static long countAll(final int n) {
+        if (n < 0 || n > 63) {
+            throw new IllegalArgumentException(
+                    StringKit.format("countAll must have n >= 0 and n <= 63, but got n={}", n));
+        }
+        return n == 63 ? Long.MAX_VALUE : (1L << n) - 1;
     }
 
     /**
@@ -109,22 +125,6 @@ public class Combination implements Serializable {
         }
 
         return result;
-    }
-
-    /**
-     * Calculates the total number of non-empty combinations (subsets), i.e., C(n, 1) + C(n, 2) + ... + C(n, n). This is
-     * equivalent to $2^n - 1$.
-     *
-     * @param n The total number of elements.
-     * @return The total number of combinations.
-     * @throws IllegalArgumentException If n is not between 0 and 63.
-     */
-    public static long countAll(final int n) {
-        if (n < 0 || n > 63) {
-            throw new IllegalArgumentException(
-                    StringKit.format("countAll must have n >= 0 and n <= 63, but got n={}", n));
-        }
-        return n == 63 ? Long.MAX_VALUE : (1L << n) - 1;
     }
 
     /**

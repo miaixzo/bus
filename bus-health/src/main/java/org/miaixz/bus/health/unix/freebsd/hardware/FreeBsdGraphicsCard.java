@@ -150,8 +150,6 @@ final class FreeBsdGraphicsCard extends AbstractGraphicsCard {
 
     /**
      * Fields collected for one PCI device.
-     *
-     * @author Kimi Liu
      */
     private static final class PciDevice {
 
@@ -159,22 +157,27 @@ final class FreeBsdGraphicsCard extends AbstractGraphicsCard {
          * Whether the device belongs to the display class.
          */
         private boolean display;
+
         /**
          * Vendor identifier.
          */
         private String vendorId = Normal.UNKNOWN;
+
         /**
          * Device identifier.
          */
         private String deviceId = Normal.UNKNOWN;
+
         /**
          * Revision information.
          */
         private String versionInfo = Normal.UNKNOWN;
+
         /**
          * Vendor name.
          */
         private String vendorName = Normal.EMPTY;
+
         /**
          * Device name.
          */

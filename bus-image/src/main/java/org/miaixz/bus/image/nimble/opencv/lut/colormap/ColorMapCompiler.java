@@ -44,7 +44,7 @@ public final class ColorMapCompiler {
     public static final int MAX_LOOKUP_ENTRIES = 1 << ColorMap.MAX_BITS;
 
     /**
-     * Prevents utility class instantiation.
+     * Private constructor for static color map compilation operations.
      */
     private ColorMapCompiler() {
         // No initialization required.
@@ -89,30 +89,14 @@ public final class ColorMapCompiler {
     }
 
     /**
-     * Linear mapping of a display window onto the map's default range.
+     * {@code [4][entries]} planes in A, B, G, R order, the layout of 4-byte ABGR images.
      *
-     * @param map       color map to sample or transform
-     * @param windowMin lower bound of the display window
-     * @param windowMax upper bound of the display window
-     * @return linear mapping from the display window to the color-map domain
+     * @param map     color map to sample or transform
+     * @param entries number of evenly spaced color samples to compile
+     * @return alpha, blue, green and red channel planes
      */
-    public static DoubleUnaryOperator windowToDomain(ColorMap map, double windowMin, double windowMax) {
-        if (!(windowMax > windowMin)) {
-            throw new IllegalArgumentException("Window must have max > min");
-        }
-        ColorMapDomain domain = map.domain();
-        double scale = domain.span() / (windowMax - windowMin);
-        return v -> domain.min() + (v - windowMin) * scale;
-    }
-
-    /**
-     * 256-entry table that remembers {@code map} as its {@link ByteLut#source()}.
-     *
-     * @param map color map to sample or transform
-     * @return 256-entry BGR byte lookup table retaining its source color map
-     */
-    public static ByteLut toByteLut(ColorMap map) {
-        return new ByteLut(map.name(), toBgr(map, BYTE_LUT_ENTRIES), map);
+    public static byte[][] toAbgr(ColorMap map, int entries) {
+        return pack(sample(map, entries), true);
     }
 
     /**
@@ -127,38 +111,13 @@ public final class ColorMapCompiler {
     }
 
     /**
-     * {@code [4][entries]} planes in A, B, G, R order, the layout of 4-byte ABGR images.
+     * 256-entry table that remembers {@code map} as its {@link ByteLut#source()}.
      *
-     * @param map     color map to sample or transform
-     * @param entries number of evenly spaced color samples to compile
-     * @return alpha, blue, green and red channel planes
+     * @param map color map to sample or transform
+     * @return 256-entry BGR byte lookup table retaining its source color map
      */
-    public static byte[][] toAbgr(ColorMap map, int entries) {
-        return pack(sample(map, entries), true);
-    }
-
-    /**
-     * Interleaved RGBA8 bytes, the layout of a 1D GPU texture.
-     *
-     * @param map     color map to sample or transform
-     * @param entries number of evenly spaced color samples to compile
-     * @return interleaved RGBA8 color bytes
-     */
-    public static byte[] toRgba(ColorMap map, int entries) {
-        return interleave(sample(map, entries));
-    }
-
-    /**
-     * Interleaved RGBA8 bytes with one texel per input value.
-     *
-     * @param map           color map to sample or transform
-     * @param minInput      inclusive minimum stored pixel value
-     * @param maxInput      inclusive maximum stored pixel value
-     * @param inputToDomain mapping from a stored pixel value to the color-map domain
-     * @return interleaved RGBA8 color bytes
-     */
-    public static byte[] toRgba(ColorMap map, int minInput, int maxInput, DoubleUnaryOperator inputToDomain) {
-        return interleave(sample(map, minInput, maxInput, inputToDomain));
+    public static ByteLut toByteLut(ColorMap map) {
+        return new ByteLut(map.name(), toBgr(map, BYTE_LUT_ENTRIES), map);
     }
 
     /**
@@ -186,6 +145,66 @@ public final class ColorMapCompiler {
     }
 
     /**
+     * Interleaved RGBA8 bytes, the layout of a 1D GPU texture.
+     *
+     * @param map     color map to sample or transform
+     * @param entries number of evenly spaced color samples to compile
+     * @return interleaved RGBA8 color bytes
+     */
+    public static byte[] toRgba(ColorMap map, int entries) {
+        return interleave(sample(map, entries));
+    }
+
+    /**
+     * Interleaved RGBA8 bytes with one texel per input value.
+     *
+     * @param map           color map to sample or transform
+     * @param minInput      inclusive minimum stored pixel value
+     * @param maxInput      inclusive maximum stored pixel value
+     * @param inputToDomain mapping from a stored pixel value to the color-map domain
+     * @return interleaved RGBA8 color bytes
+     */
+    public static byte[] toRgba(ColorMap map, int minInput, int maxInput, DoubleUnaryOperator inputToDomain) {
+        return interleave(sample(map, minInput, maxInput, inputToDomain));
+    }
+
+    /**
+     * Linear mapping of a display window onto the map's default range.
+     *
+     * @param map       color map to sample or transform
+     * @param windowMin lower bound of the display window
+     * @param windowMax upper bound of the display window
+     * @return linear mapping from the display window to the color-map domain
+     */
+    public static DoubleUnaryOperator windowToDomain(ColorMap map, double windowMin, double windowMax) {
+        if (!(windowMax > windowMin)) {
+            throw new IllegalArgumentException("Window must have max > min");
+        }
+        ColorMapDomain domain = map.domain();
+        double scale = domain.span() / (windowMax - windowMin);
+        return v -> domain.min() + (v - windowMin) * scale;
+    }
+
+    /**
+     * Packs samples into interleaved RGBA8 bytes.
+     *
+     * @param samples colors to pack
+     * @return interleaved channel data
+     */
+    private static byte[] interleave(Rgba[] samples) {
+        var data = new byte[samples.length * 4];
+        for (int i = 0; i < samples.length; i++) {
+            Rgba s = samples[i];
+            int o = i << 2;
+            data[o] = (byte) s.red8();
+            data[o + 1] = (byte) s.green8();
+            data[o + 2] = (byte) s.blue8();
+            data[o + 3] = (byte) s.alpha8();
+        }
+        return data;
+    }
+
+    /**
      * Computes and validates the inclusive size of an input range.
      *
      * @param minInput lowest stored input value
@@ -200,18 +219,6 @@ public final class ColorMapCompiler {
                     "Input range must hold 1 to %d values: [%d, %d]".formatted(MAX_LOOKUP_ENTRIES, minInput, maxInput));
         }
         return (int) entries;
-    }
-
-    /**
-     * Ensures an evenly sampled table contains both domain endpoints.
-     *
-     * @param entries requested entry count
-     * @throws IllegalArgumentException if fewer than two entries are requested
-     */
-    private static void requireEntries(int entries) {
-        if (entries < 2) {
-            throw new IllegalArgumentException("At least 2 entries are needed: " + entries);
-        }
     }
 
     /**
@@ -238,22 +245,15 @@ public final class ColorMapCompiler {
     }
 
     /**
-     * Packs samples into interleaved RGBA8 bytes.
+     * Ensures an evenly sampled table contains both domain endpoints.
      *
-     * @param samples colors to pack
-     * @return interleaved channel data
+     * @param entries requested entry count
+     * @throws IllegalArgumentException if fewer than two entries are requested
      */
-    private static byte[] interleave(Rgba[] samples) {
-        var data = new byte[samples.length * 4];
-        for (int i = 0; i < samples.length; i++) {
-            Rgba s = samples[i];
-            int o = i << 2;
-            data[o] = (byte) s.red8();
-            data[o + 1] = (byte) s.green8();
-            data[o + 2] = (byte) s.blue8();
-            data[o + 3] = (byte) s.alpha8();
+    private static void requireEntries(int entries) {
+        if (entries < 2) {
+            throw new IllegalArgumentException("At least 2 entries are needed: " + entries);
         }
-        return data;
     }
 
 }

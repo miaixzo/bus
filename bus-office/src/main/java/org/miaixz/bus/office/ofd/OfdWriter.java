@@ -86,21 +86,39 @@ public class OfdWriter implements Serializable, Closeable {
     }
 
     /**
-     * Adds text content to the OFD document.
+     * Implements the behavior defined by the supertype.
+     */
+    @Override
+    public void close() {
+        IoKit.closeQuietly(this.doc);
+    }
+
+    /**
+     * Adds a Div element to the OFD document.
      *
-     * @param font  The font to use for the text. May be {@code null} to use the default font.
-     * @param texts An array of text strings to add.
+     * @param div The Div element to add, which can be a paragraph, Canvas, Img, or fill.
      * @return This {@code OfdWriter} instance, for chaining.
      */
-    public OfdWriter addText(final Font font, final String... texts) {
-        final Paragraph paragraph = new Paragraph();
-        if (null != font) {
-            paragraph.setDefaultFont(font);
+    public OfdWriter add(final Div div) {
+        this.doc.add(div);
+        return this;
+    }
+
+    /**
+     * Adds an annotation, such as a watermark, to a specific page.
+     *
+     * @param page       The page number to add the annotation to.
+     * @param annotation The annotation element to add, which can be a paragraph, Canvas, Img, or fill.
+     * @return This {@code OfdWriter} instance, for chaining.
+     * @throws InternalException if an I/O error occurs while adding the annotation.
+     */
+    public OfdWriter add(final int page, final Annotation annotation) {
+        try {
+            this.doc.addAnnotation(page, annotation);
+        } catch (final IOException e) {
+            throw new InternalException(e);
         }
-        for (final String text : texts) {
-            paragraph.add(text);
-        }
-        return add(paragraph);
+        return this;
     }
 
     /**
@@ -135,39 +153,21 @@ public class OfdWriter implements Serializable, Closeable {
     }
 
     /**
-     * Adds a Div element to the OFD document.
+     * Adds text content to the OFD document.
      *
-     * @param div The Div element to add, which can be a paragraph, Canvas, Img, or fill.
+     * @param font  The font to use for the text. May be {@code null} to use the default font.
+     * @param texts An array of text strings to add.
      * @return This {@code OfdWriter} instance, for chaining.
      */
-    public OfdWriter add(final Div div) {
-        this.doc.add(div);
-        return this;
-    }
-
-    /**
-     * Adds an annotation, such as a watermark, to a specific page.
-     *
-     * @param page       The page number to add the annotation to.
-     * @param annotation The annotation element to add, which can be a paragraph, Canvas, Img, or fill.
-     * @return This {@code OfdWriter} instance, for chaining.
-     * @throws InternalException if an I/O error occurs while adding the annotation.
-     */
-    public OfdWriter add(final int page, final Annotation annotation) {
-        try {
-            this.doc.addAnnotation(page, annotation);
-        } catch (final IOException e) {
-            throw new InternalException(e);
+    public OfdWriter addText(final Font font, final String... texts) {
+        final Paragraph paragraph = new Paragraph();
+        if (null != font) {
+            paragraph.setDefaultFont(font);
         }
-        return this;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     */
-    @Override
-    public void close() {
-        IoKit.closeQuietly(this.doc);
+        for (final String text : texts) {
+            paragraph.add(text);
+        }
+        return add(paragraph);
     }
 
 }

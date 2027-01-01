@@ -41,16 +41,6 @@ public class TwitterConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Twitter platform key.
-     *
-     * @return stable Twitter platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return TwitterManifest.ID;
-    }
-
-    /**
      * Binds the Twitter manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class TwitterConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(TwitterManifest.class, TwitterSourceAdapter::new, TwitterManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Twitter platform key.
+     *
+     * @return stable Twitter platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return TwitterManifest.ID;
     }
 
 }

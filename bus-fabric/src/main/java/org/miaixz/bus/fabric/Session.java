@@ -39,11 +39,11 @@ public interface Session extends Lifecycle {
     Address address();
 
     /**
-     * Closes the session normally.
+     * Returns session attributes.
      *
-     * @return true when this invocation changed the session to closed
+     * @return immutable snapshot of protocol-specific session attributes
      */
-    boolean close();
+    Map<String, Object> attributes();
 
     /**
      * Cancels the session forcefully.
@@ -53,11 +53,11 @@ public interface Session extends Lifecycle {
     boolean cancel();
 
     /**
-     * Returns session attributes.
+     * Closes the session normally.
      *
-     * @return immutable snapshot of protocol-specific session attributes
+     * @return true when this invocation changed the session to closed
      */
-    Map<String, Object> attributes();
+    boolean close();
 
     /**
      * Sends a payload through this session when the protocol supports outbound messages.

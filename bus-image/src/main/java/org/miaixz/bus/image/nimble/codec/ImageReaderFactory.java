@@ -39,7 +39,7 @@ import org.miaixz.bus.image.nimble.codec.jpeg.PatchJPEGLS;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the ImageReaderFactory type.
+ * Maps DICOM transfer syntaxes to configured ImageIO readers, reader properties and optional JPEG-LS patches.
  *
  * @author Kimi Liu
  */
@@ -66,13 +66,40 @@ public class ImageReaderFactory implements Serializable {
     }
 
     /**
-     * Executes the nullify operation.
+     * Determines whether decompress.
      *
-     * @param s the s.
+     * @param tsuid the tsuid.
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean canDecompress(String tsuid) {
+        return getDefault().contains(tsuid);
+    }
+
+    /**
+     * Executes the clear operation.
+     */
+    public void clear() {
+        map.clear();
+    }
+
+    /**
+     * Executes the contains operation.
+     *
+     * @param tsuid the tsuid.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean contains(String tsuid) {
+        return map.containsKey(tsuid);
+    }
+
+    /**
+     * Executes the get operation.
+     *
+     * @param tsuid the tsuid.
      * @return the operation result.
      */
-    private static String nullify(String s) {
-        return null == s || s.isEmpty() || s.equals(Symbol.STAR) ? null : s;
+    public ImageReaderParam get(String tsuid) {
+        return map.get(tsuid);
     }
 
     /**
@@ -88,42 +115,12 @@ public class ImageReaderFactory implements Serializable {
     }
 
     /**
-     * Sets the default.
+     * Gets the entries.
      *
-     * @param factory the factory.
+     * @return the entries.
      */
-    public static void setDefault(ImageReaderFactory factory) {
-        if (factory == null)
-            throw new NullPointerException();
-
-        defaultFactory = factory;
-    }
-
-    /**
-     * Resets the default.
-     */
-    public static void resetDefault() {
-        defaultFactory = null;
-    }
-
-    /**
-     * Gets the image reader param.
-     *
-     * @param tsuid the tsuid.
-     * @return the image reader param.
-     */
-    public static ImageReaderParam getImageReaderParam(String tsuid) {
-        return getDefault().get(tsuid);
-    }
-
-    /**
-     * Determines whether decompress.
-     *
-     * @param tsuid the tsuid.
-     * @return true if the condition is met; otherwise false.
-     */
-    public static boolean canDecompress(String tsuid) {
-        return getDefault().contains(tsuid);
+    public Set<Entry<String, ImageReaderParam>> getEntries() {
+        return Collections.unmodifiableMap(map).entrySet();
     }
 
     /**
@@ -184,6 +181,80 @@ public class ImageReaderFactory implements Serializable {
     }
 
     /**
+     * Gets the image reader param.
+     *
+     * @param tsuid the tsuid.
+     * @return the image reader param.
+     */
+    public static ImageReaderParam getImageReaderParam(String tsuid) {
+        return getDefault().get(tsuid);
+    }
+
+    /**
+     * Executes the init operation.
+     *
+     * @return the operation result.
+     */
+    public static ImageReaderFactory init() {
+        ImageReaderFactory factory = new ImageReaderFactory();
+        URL url = ResourceKit.getResourceUrl("ImageReaderFactory.properties", ImageReaderFactory.class);
+        try {
+            Properties props = new Properties();
+            props.load(url.openStream());
+            for (Entry<Object, Object> entry : props.entrySet()) {
+                String[] ss = Builder.split((String) entry.getValue(), Symbol.C_COLON);
+                factory.map.put(
+                        (String) entry.getKey(),
+                        new ImageReaderParam(ss[0], ss[1], ss[2],
+                                ss.length > 3 ? Builder.split(ss[3], Symbol.C_SEMICOLON) : Normal.EMPTY_STRING_ARRAY));
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to load Image Reader Factory configuration from: " + url.toString(), e);
+        }
+        return factory;
+    }
+
+    /**
+     * Executes the put operation.
+     *
+     * @param tsuid the tsuid.
+     * @param param the param.
+     * @return the operation result.
+     */
+    public ImageReaderParam put(String tsuid, ImageReaderParam param) {
+        return map.put(tsuid, param);
+    }
+
+    /**
+     * Executes the remove operation.
+     *
+     * @param tsuid the tsuid.
+     * @return the operation result.
+     */
+    public ImageReaderParam remove(String tsuid) {
+        return map.remove(tsuid);
+    }
+
+    /**
+     * Resets the default.
+     */
+    public static void resetDefault() {
+        defaultFactory = null;
+    }
+
+    /**
+     * Sets the default.
+     *
+     * @param factory the factory.
+     */
+    public static void setDefault(ImageReaderFactory factory) {
+        if (factory == null)
+            throw new NullPointerException();
+
+        defaultFactory = factory;
+    }
+
+    /**
      * Gets the image reader spi.
      *
      * @param param the param.
@@ -216,90 +287,17 @@ public class ImageReaderFactory implements Serializable {
     }
 
     /**
-     * Executes the init operation.
+     * Executes the nullify operation.
      *
+     * @param s the s.
      * @return the operation result.
      */
-    public static ImageReaderFactory init() {
-        ImageReaderFactory factory = new ImageReaderFactory();
-        URL url = ResourceKit.getResourceUrl("ImageReaderFactory.properties", ImageReaderFactory.class);
-        try {
-            Properties props = new Properties();
-            props.load(url.openStream());
-            for (Entry<Object, Object> entry : props.entrySet()) {
-                String[] ss = Builder.split((String) entry.getValue(), Symbol.C_COLON);
-                factory.map.put(
-                        (String) entry.getKey(),
-                        new ImageReaderParam(ss[0], ss[1], ss[2],
-                                ss.length > 3 ? Builder.split(ss[3], Symbol.C_SEMICOLON) : Normal.EMPTY_STRING_ARRAY));
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to load Image Reader Factory configuration from: " + url.toString(), e);
-        }
-        return factory;
+    private static String nullify(String s) {
+        return null == s || s.isEmpty() || s.equals(Symbol.STAR) ? null : s;
     }
 
     /**
-     * Executes the get operation.
-     *
-     * @param tsuid the tsuid.
-     * @return the operation result.
-     */
-    public ImageReaderParam get(String tsuid) {
-        return map.get(tsuid);
-    }
-
-    /**
-     * Executes the contains operation.
-     *
-     * @param tsuid the tsuid.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean contains(String tsuid) {
-        return map.containsKey(tsuid);
-    }
-
-    /**
-     * Executes the put operation.
-     *
-     * @param tsuid the tsuid.
-     * @param param the param.
-     * @return the operation result.
-     */
-    public ImageReaderParam put(String tsuid, ImageReaderParam param) {
-        return map.put(tsuid, param);
-    }
-
-    /**
-     * Executes the remove operation.
-     *
-     * @param tsuid the tsuid.
-     * @return the operation result.
-     */
-    public ImageReaderParam remove(String tsuid) {
-        return map.remove(tsuid);
-    }
-
-    /**
-     * Gets the entries.
-     *
-     * @return the entries.
-     */
-    public Set<Entry<String, ImageReaderParam>> getEntries() {
-        return Collections.unmodifiableMap(map).entrySet();
-    }
-
-    /**
-     * Executes the clear operation.
-     */
-    public void clear() {
-        map.clear();
-    }
-
-    /**
-     * Represents the ImageReaderParam type.
-     *
-     * @author Kimi Liu
+     * Reader format, provider class, codec properties and JPEG-LS patch selection for one transfer syntax.
      */
     public static class ImageReaderParam implements Serializable {
 
@@ -357,15 +355,6 @@ public class ImageReaderFactory implements Serializable {
         }
 
         /**
-         * Gets the image read params.
-         *
-         * @return the image read params.
-         */
-        public Property[] getImageReadParams() {
-            return imageReadParams;
-        }
-
-        /**
          * Compares this instance with another object for equality.
          *
          * @param o the o.
@@ -414,6 +403,15 @@ public class ImageReaderFactory implements Serializable {
             return "ImageReaderParam{" + "formatName='" + formatName + Symbol.C_SINGLE_QUOTE + ", className='"
                     + className + Symbol.C_SINGLE_QUOTE + ", patchJPEGLS=" + patchJPEGLS + ", imageReadParams="
                     + Arrays.toString(imageReadParams) + Symbol.C_BRACE_RIGHT;
+        }
+
+        /**
+         * Gets the image read params.
+         *
+         * @return the image read params.
+         */
+        public Property[] getImageReadParams() {
+            return imageReadParams;
         }
 
     }

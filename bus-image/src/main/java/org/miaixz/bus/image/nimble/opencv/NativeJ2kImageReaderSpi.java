@@ -29,7 +29,7 @@ import javax.imageio.stream.ImageInputStream;
 import org.miaixz.bus.core.Version;
 
 /**
- * Represents the NativeJ2kImageReaderSpi type.
+ * ImageIO service provider for detecting JPEG 2000 inputs and creating the native image reader.
  *
  * @author Kimi Liu
  */
@@ -62,17 +62,6 @@ public class NativeJ2kImageReaderSpi extends ImageReaderSpi {
                 null, // extraStreamMetadataFormatClassNames
                 false, // supportsStandardImageMetadataFormat
                 null, null, null, null);
-    }
-
-    /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "Natively-accelerated JPEG2000 Image Reader (OpenJPEG based)";
     }
 
     /**
@@ -130,6 +119,17 @@ public class NativeJ2kImageReaderSpi extends ImageReaderSpi {
     @Override
     public ImageReader createReaderInstance(Object extension) {
         return new NativeImageReader(this, true);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "Natively-accelerated JPEG2000 Image Reader (OpenJPEG based)";
     }
 
 }

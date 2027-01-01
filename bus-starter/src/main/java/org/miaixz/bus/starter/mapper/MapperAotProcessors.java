@@ -45,7 +45,6 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.RegisteredBean;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.core.ResolvableType;
-import org.springframework.core.env.Environment;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 import org.miaixz.bus.core.center.function.FunctionX;
@@ -55,8 +54,6 @@ import org.miaixz.bus.core.xyz.ClassKit;
 import org.miaixz.bus.core.xyz.MethodKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.mapper.builder.MapperMethodTypeResolver;
-import org.miaixz.bus.spring.annotation.PlaceholderBinder;
-import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
  * MyBatis mapper AOT and bean-definition processors.
@@ -78,8 +75,6 @@ public class MapperAotProcessors {
 
     /**
      * AOT processor that discovers {@link MapperFactoryBean} beans and registers runtime hints for native compilation.
-     *
-     * @author Kimi Liu
      */
     public static class MyBatisBeanFactoryInitializationAotProcessor
             implements BeanFactoryInitializationAotProcessor, BeanRegistrationExcludeFilter {
@@ -90,49 +85,18 @@ public class MapperAotProcessors {
         private final Set<Class<?>> excludeClasses = new HashSet<>();
 
         /**
-         * Spring environment used to bind mapper locations before regular configuration property beans are available.
+         * Mapper settings bound before the runtime session factory is initialized.
          */
-        private final Environment environment;
+        private final MapperProperties properties;
 
         /**
          * Constructs the AOT processor and records infrastructure beans that should be excluded from AOT processing.
          *
-         * @param environment Spring environment used for early mapper property binding
+         * @param properties mapper settings used for resource and package discovery
          */
-        public MyBatisBeanFactoryInitializationAotProcessor(Environment environment) {
-            this.environment = environment;
+        public MyBatisBeanFactoryInitializationAotProcessor(MapperProperties properties) {
+            this.properties = properties;
             excludeClasses.add(MapperScannerConfigurer.class);
-        }
-
-        /**
-         * Normalizes the base packages.
-         *
-         * @param configuredPackages configured packages
-         * @return normalized, de-duplicated mapper packages in declaration order
-         */
-        private static List<String> normalizeBasePackages(String[] configuredPackages) {
-            if (configuredPackages == null || configuredPackages.length == 0) {
-                return List.of();
-            }
-            return Arrays.stream(configuredPackages)
-                    .filter(packageName -> packageName != null && !packageName.isBlank()).map(String::trim).distinct()
-                    .toList();
-        }
-
-        /**
-         * Tests whether the candidate type is a mapper explicitly included by Starter configuration.
-         *
-         * @param type         candidate mapper interface
-         * @param basePackages base packages
-         * @return whether configured mapper
-         */
-        private static boolean isConfiguredMapper(Class<?> type, List<String> basePackages) {
-            if (type == null || !type.isInterface()) {
-                return false;
-            }
-            String packageName = type.getPackageName();
-            return basePackages.stream().anyMatch(
-                    basePackage -> packageName.equals(basePackage) || packageName.startsWith(basePackage + Symbol.DOT));
         }
 
         /**
@@ -156,11 +120,6 @@ public class MapperAotProcessors {
         @Override
         public BeanFactoryInitializationAotContribution processAheadOfTime(
                 ConfigurableListableBeanFactory beanFactory) {
-            MapperProperties properties = PlaceholderBinder
-                    .bind(this.environment, MapperProperties.class, GeniusBuilder.MAPPER);
-            if (properties == null) {
-                properties = new MapperProperties();
-            }
             List<String> basePackages = normalizeBasePackages(properties.getBasePackage());
             if (basePackages.isEmpty()) {
                 return null;
@@ -197,30 +156,34 @@ public class MapperAotProcessors {
         }
 
         /**
-         * Resolves the mapper interface class stored on a mapper factory bean definition.
+         * Tests whether the candidate type is a mapper explicitly included by Starter configuration.
          *
-         * @param mapperInterfaceValue mapper interface represented as a Class or fully qualified class name
-         * @return mapper interface class, or {@code null} when it cannot be loaded
+         * @param type         candidate mapper interface
+         * @param basePackages base packages
+         * @return whether configured mapper
          */
-        private Class<?> resolveMapperInterface(Object mapperInterfaceValue) {
-            if (mapperInterfaceValue instanceof Class) {
-                return (Class<?>) mapperInterfaceValue;
+        private static boolean isConfiguredMapper(Class<?> type, List<String> basePackages) {
+            if (type == null || !type.isInterface()) {
+                return false;
             }
-            if (mapperInterfaceValue instanceof String) {
-                try {
-                    return Class.forName((String) mapperInterfaceValue);
-                } catch (ClassNotFoundException e) {
-                    Logger.debug(false, "Starter", "Failed to load mapper interface class: {}", mapperInterfaceValue);
-                    Logger.warn(
-                            false,
-                            "Starter",
-                            e,
-                            "Mapper interface class loading failed: mapperInterface={}, exception={}",
-                            mapperInterfaceValue,
-                            e.getClass().getSimpleName());
-                }
+            String packageName = type.getPackageName();
+            return basePackages.stream().anyMatch(
+                    basePackage -> packageName.equals(basePackage) || packageName.startsWith(basePackage + Symbol.DOT));
+        }
+
+        /**
+         * Normalizes the base packages.
+         *
+         * @param configuredPackages configured packages
+         * @return normalized, de-duplicated mapper packages in declaration order
+         */
+        private static List<String> normalizeBasePackages(String[] configuredPackages) {
+            if (configuredPackages == null || configuredPackages.length == 0) {
+                return List.of();
             }
-            return null;
+            return Arrays.stream(configuredPackages)
+                    .filter(packageName -> packageName != null && !packageName.isBlank()).map(String::trim).distinct()
+                    .toList();
         }
 
         /**
@@ -275,28 +238,6 @@ public class MapperAotProcessors {
         }
 
         /**
-         * Registers SQL provider classes referenced by provider annotations on a mapper method.
-         *
-         * @param method                mapper method being inspected
-         * @param hints                 runtime hints to update
-         * @param annotationType        provider annotation type
-         * @param providerTypeResolvers functions extracting provider classes from the annotation
-         * @param <T>                   provider annotation type
-         */
-        @SafeVarargs
-        private <T extends Annotation> void registerSqlProviderTypes(
-                Method method,
-                RuntimeHints hints,
-                Class<T> annotationType,
-                FunctionX<T, Class<?>>... providerTypeResolvers) {
-            for (T annotation : method.getAnnotationsByType(annotationType)) {
-                for (FunctionX<T, Class<?>> providerTypeResolver : providerTypeResolvers) {
-                    registerReflectionTypeIfNecessary(providerTypeResolver.apply(annotation), hints);
-                }
-            }
-        }
-
-        /**
          * Registers a type for reflection when it is an application type.
          * <p>
          * Primitive and {@code java.*} types are intentionally skipped because they do not require explicit runtime
@@ -324,14 +265,61 @@ public class MapperAotProcessors {
             }
         }
 
+        /**
+         * Registers SQL provider classes referenced by provider annotations on a mapper method.
+         *
+         * @param method                mapper method being inspected
+         * @param hints                 runtime hints to update
+         * @param annotationType        provider annotation type
+         * @param providerTypeResolvers functions extracting provider classes from the annotation
+         * @param <T>                   provider annotation type
+         */
+        @SafeVarargs
+        private <T extends Annotation> void registerSqlProviderTypes(
+                Method method,
+                RuntimeHints hints,
+                Class<T> annotationType,
+                FunctionX<T, Class<?>>... providerTypeResolvers) {
+            for (T annotation : method.getAnnotationsByType(annotationType)) {
+                for (FunctionX<T, Class<?>> providerTypeResolver : providerTypeResolvers) {
+                    registerReflectionTypeIfNecessary(providerTypeResolver.apply(annotation), hints);
+                }
+            }
+        }
+
+        /**
+         * Resolves the mapper interface class stored on a mapper factory bean definition.
+         *
+         * @param mapperInterfaceValue mapper interface represented as a Class or fully qualified class name
+         * @return mapper interface class, or {@code null} when it cannot be loaded
+         */
+        private Class<?> resolveMapperInterface(Object mapperInterfaceValue) {
+            if (mapperInterfaceValue instanceof Class) {
+                return (Class<?>) mapperInterfaceValue;
+            }
+            if (mapperInterfaceValue instanceof String) {
+                try {
+                    return Class.forName((String) mapperInterfaceValue);
+                } catch (ClassNotFoundException e) {
+                    Logger.debug(false, "Starter", "Failed to load mapper interface class: {}", mapperInterfaceValue);
+                    Logger.warn(
+                            false,
+                            "Starter",
+                            e,
+                            "Mapper interface class loading failed: mapperInterface={}, exception={}",
+                            mapperInterfaceValue,
+                            e.getClass().getSimpleName());
+                }
+            }
+            return null;
+        }
+
     }
 
     /**
      * Converts String-based mapperInterface properties to Class objects in MapperFactoryBean definitions.
      * <p>
      * This adapter is necessary because AOT-generated bean definitions can store {@code mapperInterface} as a string.
-     *
-     * @author Kimi Liu
      */
     public static class MapperInterfaceStringToClassConverter implements BeanFactoryPostProcessor {
 

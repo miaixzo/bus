@@ -45,6 +45,7 @@ public final class ContainerHostMetrics implements MetricBinder {
      * Cached optional container snapshot source.
      */
     private final SnapshotCache<Optional<ContainerSnapshot>> cache;
+
     /**
      * Registrations owned by this binder.
      */
@@ -60,18 +61,10 @@ public final class ContainerHostMetrics implements MetricBinder {
     }
 
     /**
-     * Creates a container metric descriptor.
+     * Binds this {@code ContainerHostMetrics} to the given provider.
      *
-     * @param name   metric name
-     * @param kind   instrument kind
-     * @param number numeric representation
-     * @param unit   metric unit
-     * @return metric descriptor
+     * @param provider the provider
      */
-    private static MetricDescriptor descriptor(String name, InstrumentKind kind, NumberKind number, String unit) {
-        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, List.of());
-    }
-
     @Override
     public synchronized void bind(Provider provider) {
         if (registrations != null) {
@@ -99,6 +92,17 @@ public final class ContainerHostMetrics implements MetricBinder {
     }
 
     /**
+     * Closes this {@code ContainerHostMetrics} and releases any resources it holds.
+     */
+    @Override
+    public synchronized void close() {
+        if (registrations != null) {
+            registrations.close();
+            registrations = null;
+        }
+    }
+
+    /**
      * Returns the cached container snapshot.
      *
      * @return container data when the process is containerized
@@ -107,12 +111,17 @@ public final class ContainerHostMetrics implements MetricBinder {
         return cache.get().flatMap(value -> value);
     }
 
-    @Override
-    public synchronized void close() {
-        if (registrations != null) {
-            registrations.close();
-            registrations = null;
-        }
+    /**
+     * Creates a container metric descriptor.
+     *
+     * @param name   metric name
+     * @param kind   instrument kind
+     * @param number numeric representation
+     * @param unit   metric unit
+     * @return metric descriptor
+     */
+    private static MetricDescriptor descriptor(String name, InstrumentKind kind, NumberKind number, String unit) {
+        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, List.of());
     }
 
 }

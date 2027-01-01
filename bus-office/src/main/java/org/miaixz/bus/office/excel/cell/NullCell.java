@@ -58,6 +58,87 @@ public class NullCell implements Cell {
     }
 
     /**
+     * Returns no address object for this null cell.
+     *
+     * @return {@code null} always.
+     */
+    @Override
+    public CellAddress getAddress() {
+        return null;
+    }
+
+    /**
+     * Returns no array-formula range for this null cell.
+     *
+     * @return {@code null} always.
+     */
+    @Override
+    public CellRangeAddress getArrayFormulaRange() {
+        return null;
+    }
+
+    /**
+     * This operation is not supported for a NullCell.
+     *
+     * @return nothing, always throws UnsupportedOperationException
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public boolean getBooleanCellValue() {
+        throw new UnsupportedOperationException("Cell value is null!");
+    }
+
+    /**
+     * Returns no cached formula result type for this null cell.
+     *
+     * @return {@code null} always.
+     */
+    @Override
+    public CellType getCachedFormulaResultType() {
+        return null;
+    }
+
+    /**
+     * Returns no comment for this null cell.
+     *
+     * @return {@code null} always.
+     */
+    @Override
+    public Comment getCellComment() {
+        return null;
+    }
+
+    /**
+     * Returns no formula for this null cell.
+     *
+     * @return {@code null} always.
+     */
+    @Override
+    public String getCellFormula() {
+        return null;
+    }
+
+    /**
+     * Returns no style for this null cell.
+     *
+     * @return {@code null} always.
+     */
+    @Override
+    public CellStyle getCellStyle() {
+        return null;
+    }
+
+    /**
+     * Returns no cell type for this null cell.
+     *
+     * @return {@code null} always.
+     */
+    @Override
+    public CellType getCellType() {
+        return null;
+    }
+
+    /**
      * Returns the zero-based column index of this null cell.
      *
      * @return The 0-based column index.
@@ -65,6 +146,78 @@ public class NullCell implements Cell {
     @Override
     public int getColumnIndex() {
         return this.columnIndex;
+    }
+
+    /**
+     * Returns no date value for this null cell.
+     *
+     * @return {@code null} always.
+     */
+    @Override
+    public Date getDateCellValue() {
+        return null;
+    }
+
+    /**
+     * This operation is not supported for a NullCell.
+     *
+     * @return nothing, always throws UnsupportedOperationException
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public byte getErrorCellValue() {
+        throw new UnsupportedOperationException("Cell value is null!");
+    }
+
+    /**
+     * Returns no hyperlink for this null cell.
+     *
+     * @return {@code null} always.
+     */
+    @Override
+    public Hyperlink getHyperlink() {
+        return null;
+    }
+
+    /**
+     * Returns no local date-time value for this null cell.
+     *
+     * @return {@code null} always.
+     */
+    @Override
+    public LocalDateTime getLocalDateTimeCellValue() {
+        return null;
+    }
+
+    /**
+     * This operation is not supported for a NullCell.
+     *
+     * @return nothing, always throws UnsupportedOperationException
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public double getNumericCellValue() {
+        throw new UnsupportedOperationException("Cell value is null!");
+    }
+
+    /**
+     * Returns no rich-text value for this null cell.
+     *
+     * @return {@code null} always.
+     */
+    @Override
+    public RichTextString getRichStringCellValue() {
+        return null;
+    }
+
+    /**
+     * Returns the containing row.
+     *
+     * @return The row this cell belongs to.
+     */
+    @Override
+    public Row getRow() {
+        return this.row;
     }
 
     /**
@@ -88,13 +241,66 @@ public class NullCell implements Cell {
     }
 
     /**
-     * Returns the containing row.
+     * Returns no string value for this null cell.
      *
-     * @return The row this cell belongs to.
+     * @return {@code null} always.
      */
     @Override
-    public Row getRow() {
-        return this.row;
+    public String getStringCellValue() {
+        return null;
+    }
+
+    /**
+     * This operation is not supported for a NullCell.
+     *
+     * @return nothing, always throws UnsupportedOperationException
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public boolean isPartOfArrayFormulaGroup() {
+        throw new UnsupportedOperationException("Cell value is null!");
+    }
+
+    /**
+     * This operation is not supported for a NullCell.
+     *
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void removeCellComment() {
+        throw new UnsupportedOperationException("Can not set any thing to null cell!");
+    }
+
+    /**
+     * This operation is not supported for a NullCell.
+     *
+     * @throws UnsupportedOperationException always
+     * @throws IllegalStateException         not thrown by this implementation because the operation always raises
+     *                                       UnsupportedOperationException
+     */
+    @Override
+    public void removeFormula() throws IllegalStateException {
+        throw new UnsupportedOperationException("Can not set any thing to null cell!");
+    }
+
+    /**
+     * This operation is not supported for a NullCell.
+     *
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void removeHyperlink() {
+        throw new UnsupportedOperationException("Can not set any thing to null cell!");
+    }
+
+    /**
+     * This operation is not supported for a NullCell.
+     *
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void setAsActiveCell() {
+        throw new UnsupportedOperationException("Can not set any thing to null cell!");
     }
 
     /**
@@ -108,34 +314,62 @@ public class NullCell implements Cell {
     }
 
     /**
-     * Returns no cell type for this null cell.
+     * This operation is not supported for a NullCell.
      *
-     * @return {@code null} always.
+     * @param comment The comment to set.
+     * @throws UnsupportedOperationException always
      */
     @Override
-    public CellType getCellType() {
-        return null;
+    public void setCellComment(final Comment comment) {
+        throw new UnsupportedOperationException("Can not set any thing to null cell!");
     }
 
     /**
      * This operation is not supported for a NullCell.
      *
-     * @param cellType The type to set.
+     * @param value The value to set.
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void setCellErrorValue(final byte value) {
+        throw new UnsupportedOperationException("Can not set any thing to null cell!");
+    }
+
+    /**
+     * This operation is not supported for a NullCell.
+     *
+     * @param formula The formula to set.
+     * @throws UnsupportedOperationException always
+     * @throws FormulaParseException         not thrown by this implementation because the operation always raises
+     *                                       UnsupportedOperationException
+     * @throws IllegalStateException         not thrown by this implementation because the operation always raises
+     *                                       UnsupportedOperationException
+     */
+    @Override
+    public void setCellFormula(final String formula) throws FormulaParseException, IllegalStateException {
+        throw new UnsupportedOperationException("Can not set any thing to null cell!");
+    }
+
+    /**
+     * This operation is not supported for a NullCell.
+     *
+     * @param style The style to set.
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void setCellStyle(final CellStyle style) {
+        throw new UnsupportedOperationException("Can not set any thing to null cell!");
+    }
+
+    /**
+     * Implements the legacy POI cell contract. A null cell cannot be assigned a type.
+     *
+     * @param cellType the requested cell type
      * @throws UnsupportedOperationException always
      */
     @Override
     public void setCellType(final CellType cellType) {
         throw new UnsupportedOperationException("Can not set any thing to null cell!");
-    }
-
-    /**
-     * Returns no cached formula result type for this null cell.
-     *
-     * @return {@code null} always.
-     */
-    @Override
-    public CellType getCachedFormulaResultType() {
-        return null;
     }
 
     /**
@@ -207,94 +441,6 @@ public class NullCell implements Cell {
     /**
      * This operation is not supported for a NullCell.
      *
-     * @throws UnsupportedOperationException always
-     * @throws IllegalStateException         not thrown by this implementation because the operation always raises
-     *                                       UnsupportedOperationException
-     */
-    @Override
-    public void removeFormula() throws IllegalStateException {
-        throw new UnsupportedOperationException("Can not set any thing to null cell!");
-    }
-
-    /**
-     * Returns no formula for this null cell.
-     *
-     * @return {@code null} always.
-     */
-    @Override
-    public String getCellFormula() {
-        return null;
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
-     * @param formula The formula to set.
-     * @throws UnsupportedOperationException always
-     * @throws FormulaParseException         not thrown by this implementation because the operation always raises
-     *                                       UnsupportedOperationException
-     * @throws IllegalStateException         not thrown by this implementation because the operation always raises
-     *                                       UnsupportedOperationException
-     */
-    @Override
-    public void setCellFormula(final String formula) throws FormulaParseException, IllegalStateException {
-        throw new UnsupportedOperationException("Can not set any thing to null cell!");
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
-     * @return nothing, always throws UnsupportedOperationException
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public double getNumericCellValue() {
-        throw new UnsupportedOperationException("Cell value is null!");
-    }
-
-    /**
-     * Returns no date value for this null cell.
-     *
-     * @return {@code null} always.
-     */
-    @Override
-    public Date getDateCellValue() {
-        return null;
-    }
-
-    /**
-     * Returns no local date-time value for this null cell.
-     *
-     * @return {@code null} always.
-     */
-    @Override
-    public LocalDateTime getLocalDateTimeCellValue() {
-        return null;
-    }
-
-    /**
-     * Returns no rich-text value for this null cell.
-     *
-     * @return {@code null} always.
-     */
-    @Override
-    public RichTextString getRichStringCellValue() {
-        return null;
-    }
-
-    /**
-     * Returns no string value for this null cell.
-     *
-     * @return {@code null} always.
-     */
-    @Override
-    public String getStringCellValue() {
-        return null;
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
      * @param value The value to set.
      * @throws UnsupportedOperationException always
      */
@@ -306,158 +452,12 @@ public class NullCell implements Cell {
     /**
      * This operation is not supported for a NullCell.
      *
-     * @param value The value to set.
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public void setCellErrorValue(final byte value) {
-        throw new UnsupportedOperationException("Can not set any thing to null cell!");
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
-     * @return nothing, always throws UnsupportedOperationException
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public boolean getBooleanCellValue() {
-        throw new UnsupportedOperationException("Cell value is null!");
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
-     * @return nothing, always throws UnsupportedOperationException
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public byte getErrorCellValue() {
-        throw new UnsupportedOperationException("Cell value is null!");
-    }
-
-    /**
-     * Returns no style for this null cell.
-     *
-     * @return {@code null} always.
-     */
-    @Override
-    public CellStyle getCellStyle() {
-        return null;
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
-     * @param style The style to set.
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public void setCellStyle(final CellStyle style) {
-        throw new UnsupportedOperationException("Can not set any thing to null cell!");
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public void setAsActiveCell() {
-        throw new UnsupportedOperationException("Can not set any thing to null cell!");
-    }
-
-    /**
-     * Returns no address object for this null cell.
-     *
-     * @return {@code null} always.
-     */
-    @Override
-    public CellAddress getAddress() {
-        return null;
-    }
-
-    /**
-     * Returns no comment for this null cell.
-     *
-     * @return {@code null} always.
-     */
-    @Override
-    public Comment getCellComment() {
-        return null;
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
-     * @param comment The comment to set.
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public void setCellComment(final Comment comment) {
-        throw new UnsupportedOperationException("Can not set any thing to null cell!");
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public void removeCellComment() {
-        throw new UnsupportedOperationException("Can not set any thing to null cell!");
-    }
-
-    /**
-     * Returns no hyperlink for this null cell.
-     *
-     * @return {@code null} always.
-     */
-    @Override
-    public Hyperlink getHyperlink() {
-        return null;
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
      * @param link The hyperlink to set.
      * @throws UnsupportedOperationException always
      */
     @Override
     public void setHyperlink(final Hyperlink link) {
         throw new UnsupportedOperationException("Can not set any thing to null cell!");
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public void removeHyperlink() {
-        throw new UnsupportedOperationException("Can not set any thing to null cell!");
-    }
-
-    /**
-     * Returns no array-formula range for this null cell.
-     *
-     * @return {@code null} always.
-     */
-    @Override
-    public CellRangeAddress getArrayFormulaRange() {
-        return null;
-    }
-
-    /**
-     * This operation is not supported for a NullCell.
-     *
-     * @return nothing, always throws UnsupportedOperationException
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public boolean isPartOfArrayFormulaGroup() {
-        throw new UnsupportedOperationException("Cell value is null!");
     }
 
 }

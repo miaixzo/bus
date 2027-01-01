@@ -40,6 +40,13 @@ import org.miaixz.bus.logger.Logger;
 public interface Broker<T> {
 
     /**
+     * Removes expired archived bundles.
+     *
+     * @return number of removed handles
+     */
+    int clear();
+
+    /**
      * Creates an archived bundle for the supplied segments.
      *
      * @param segments    ordered segment list
@@ -77,17 +84,9 @@ public interface Broker<T> {
     boolean release(String handleId);
 
     /**
-     * Removes expired archived bundles.
-     *
-     * @return number of removed handles
-     */
-    int clear();
-
-    /**
      * File-backed {@link Broker} implementation.
      *
      * @param <T> item type
-     * @author Kimi Liu
      */
     class FileBroker<T> implements Broker<T> {
 
@@ -111,192 +110,54 @@ public interface Broker<T> {
         }
 
         /**
-         * Opens a new streaming archive session.
+         * Removes expired archived bundles from the local file system.
          *
-         * @param previewRows preview row limit
-         * @param ttlMillis   handle time to live in milliseconds
-         * @return opened session
+         * @return number of removed handles
          */
-        public Session<T> open(final int previewRows, final long ttlMillis) {
-            final String handleId = ID.objectId();
-            final File handleDir = resolveHandleDir(handleId);
-            final long expiresAt = Instant.now().plusMillis(Math.max(ttlMillis, 0L)).toEpochMilli();
-            try {
-                Logger.debug(
-                        true,
-                        "Office",
-                        "Archived bundle session opening: handleId={}, previewRows={}, ttlMs={}",
-                        handleId,
-                        previewRows,
-                        ttlMillis);
-                Archive.Writer writer = new Archive.Writer(handleDir, handleId, expiresAt, previewRows);
+        @Override
+        public int clear() {
+            int removed = 0;
+            long now = System.currentTimeMillis();
+            File rootDir = resolveRootDir();
+            File[] dirs = rootDir.listFiles(File::isDirectory);
+            if (null == dirs) {
                 Logger.debug(
                         false,
                         "Office",
-                        "Archived bundle session opened: handleId={}, handleDir={}",
-                        handleId,
-                        handleDir.getName());
-                return new Session<>(handleId, handleDir, expiresAt, Math.max(previewRows, 0), writer,
-                        new LinkedHashMap<>(), 0L, 0L, false);
-            } catch (Exception e) {
-                Logger.error(
-                        false,
-                        "Office",
-                        e,
-                        "Archived bundle session open failed: handleId={}, handleDir={}, exception={}",
-                        handleId,
-                        handleDir.getName(),
-                        e.getClass().getSimpleName());
-                deleteRecursively(handleDir);
-                throw new IllegalStateException("Failed to open archived bundle session", e);
+                        "Archived bundle cleanup skipped: rootDir={}, reason=noDirectories",
+                        rootDir.getName());
+                return 0;
             }
-        }
-
-        /**
-         * Appends a single item to the target segment.
-         *
-         * @param session      streaming session
-         * @param segmentIndex segment index
-         * @param segmentName  segment name
-         * @param attributes   segment attributes
-         * @param item         item to append
-         */
-        public void append(
-                final Session<T> session,
-                final int segmentIndex,
-                final String segmentName,
-                final Map<String, String> attributes,
-                final T item) {
-            if (item == null) {
-                return;
-            }
-            try {
-                ensureWritable(session);
-                SessionSegmentState segmentState = resolveSegmentState(session, segmentIndex, segmentName, attributes);
-                byte[] payload = this.codec.encode(item);
-                session.writer().append(segmentIndex, segmentName, segmentState.totalItems(), payload, attributes);
-                segmentState.increment(1L, payload != null ? payload.length : 0L);
-                session.increment(1L, payload != null ? payload.length : 0L);
-            } catch (Exception e) {
-                Logger.error(
-                        false,
-                        "Office",
-                        e,
-                        "Archived bundle item append failed: handleId={}, segmentIndex={}, attributes={}, itemPresent={}, exception={}",
-                        session == null ? null : session.handleId(),
-                        segmentIndex,
-                        attributes == null ? 0 : attributes.size(),
-                        item != null,
-                        e.getClass().getSimpleName());
-                throw new IllegalStateException("Failed to append archived bundle item", e);
-            }
-        }
-
-        /**
-         * Appends multiple items to the target segment.
-         *
-         * @param session      streaming session
-         * @param segmentIndex segment index
-         * @param segmentName  segment name
-         * @param attributes   segment attributes
-         * @param items        items to append
-         */
-        public void appendAll(
-                final Session<T> session,
-                final int segmentIndex,
-                final String segmentName,
-                final Map<String, String> attributes,
-                final List<T> items) {
-            if (items == null || items.isEmpty()) {
-                return;
-            }
-            try {
-                ensureWritable(session);
-                SessionSegmentState segmentState = resolveSegmentState(session, segmentIndex, segmentName, attributes);
-                List<byte[]> payloads = new ArrayList<>(items.size());
-                long writtenBytes = 0L;
-                for (T item : items) {
-                    byte[] payload = this.codec.encode(item);
-                    payloads.add(payload);
-                    writtenBytes += payload != null ? payload.length : 0L;
+            Logger.debug(
+                    true,
+                    "Office",
+                    "Archived bundle cleanup started: rootDir={}, candidates={}",
+                    rootDir.getName(),
+                    dirs.length);
+            for (File dir : dirs) {
+                try {
+                    Archive.Manifest manifest = this.reader.readManifest(dir);
+                    if (manifest.expiresAt() > 0 && manifest.expiresAt() < now) {
+                        deleteRecursively(dir);
+                        removed++;
+                    }
+                } catch (Exception ignored) {
+                    Logger.warn(
+                            false,
+                            "Office",
+                            ignored,
+                            "Archived bundle cleanup skipped broken handle: handleDir={}, exception={}",
+                            dir.getName(),
+                            ignored.getClass().getSimpleName());
                 }
-                session.writer().appendAll(segmentIndex, segmentName, segmentState.totalItems(), payloads, attributes);
-                segmentState.increment(items.size(), writtenBytes);
-                session.increment(items.size(), writtenBytes);
-            } catch (Exception e) {
-                Logger.error(
-                        false,
-                        "Office",
-                        e,
-                        "Archived bundle items append failed: handleId={}, segmentIndex={}, itemCount={}, attributes={}, exception={}",
-                        session == null ? null : session.handleId(),
-                        segmentIndex,
-                        items == null ? 0 : items.size(),
-                        attributes == null ? 0 : attributes.size(),
-                        e.getClass().getSimpleName());
-                throw new IllegalStateException("Failed to append archived bundle items", e);
             }
-        }
-
-        /**
-         * Finishes the current session and returns the handle descriptor.
-         *
-         * @param session streaming session
-         * @return handle descriptor
-         */
-        public Bundle.Paged<T> finish(final Session<T> session) {
-            try {
-                ensureWritable(session);
-                Archive.Manifest manifest = session.writer().finish();
-                session.markFinished();
-                Logger.debug(
-                        false,
-                        "Office",
-                        "Archived bundle session finished: handleId={}, segments={}, items={}, bytes={}",
-                        session.handleId(),
-                        manifest.segments().size(),
-                        session.writtenItems(),
-                        session.writtenBytes());
-                return Bundle.Paged.<T>builder().handleId(session.handleId()).segmentCount(manifest.segments().size())
-                        .totalItems(session.writtenItems()).expiresAt(manifest.expiresAt())
-                        .previewRows(manifest.previewRows()).total(session.writtenItems()).items(List.of()).build();
-            } catch (Exception e) {
-                Logger.error(
-                        false,
-                        "Office",
-                        e,
-                        "Archived bundle session finish failed: handleId={}, exception={}",
-                        session == null ? null : session.handleId(),
-                        e.getClass().getSimpleName());
-                abort(session);
-                throw new IllegalStateException("Failed to finish archived bundle session", e);
-            }
-        }
-
-        /**
-         * Aborts the session and removes temporary files.
-         *
-         * @param session streaming session
-         */
-        public void abort(final Session<T> session) {
-            if (session == null) {
-                return;
-            }
-            try {
-                if (session.writer() != null) {
-                    session.writer().close();
-                }
-            } catch (Exception ignored) {
-                Logger.warn(
-                        false,
-                        "Office",
-                        ignored,
-                        "Archived bundle abort close failed: handleId={}, exception={}",
-                        session.handleId(),
-                        ignored.getClass().getSimpleName());
-            }
-            session.markFinished();
-            deleteRecursively(session.handleDir());
+            Logger.debug(
+                    false,
+                    "Office",
+                    "Archived bundle cleanup completed: rootDir={}, removed={}",
+                    rootDir.getName(),
+                    removed);
+            return removed;
         }
 
         /**
@@ -477,77 +338,192 @@ public interface Broker<T> {
         }
 
         /**
-         * Removes expired archived bundles from the local file system.
+         * Aborts the session and removes temporary files.
          *
-         * @return number of removed handles
+         * @param session streaming session
          */
-        @Override
-        public int clear() {
-            int removed = 0;
-            long now = System.currentTimeMillis();
-            File rootDir = resolveRootDir();
-            File[] dirs = rootDir.listFiles(File::isDirectory);
-            if (null == dirs) {
+        public void abort(final Session<T> session) {
+            if (session == null) {
+                return;
+            }
+            try {
+                if (session.writer() != null) {
+                    session.writer().close();
+                }
+            } catch (Exception ignored) {
+                Logger.warn(
+                        false,
+                        "Office",
+                        ignored,
+                        "Archived bundle abort close failed: handleId={}, exception={}",
+                        session.handleId(),
+                        ignored.getClass().getSimpleName());
+            }
+            session.markFinished();
+            deleteRecursively(session.handleDir());
+        }
+
+        /**
+         * Appends a single item to the target segment.
+         *
+         * @param session      streaming session
+         * @param segmentIndex segment index
+         * @param segmentName  segment name
+         * @param attributes   segment attributes
+         * @param item         item to append
+         */
+        public void append(
+                final Session<T> session,
+                final int segmentIndex,
+                final String segmentName,
+                final Map<String, String> attributes,
+                final T item) {
+            if (item == null) {
+                return;
+            }
+            try {
+                ensureWritable(session);
+                SessionSegmentState segmentState = resolveSegmentState(session, segmentIndex, segmentName, attributes);
+                byte[] payload = this.codec.encode(item);
+                session.writer().append(segmentIndex, segmentName, segmentState.totalItems(), payload, attributes);
+                segmentState.increment(1L, payload != null ? payload.length : 0L);
+                session.increment(1L, payload != null ? payload.length : 0L);
+            } catch (Exception e) {
+                Logger.error(
+                        false,
+                        "Office",
+                        e,
+                        "Archived bundle item append failed: handleId={}, segmentIndex={}, attributes={}, itemPresent={}, exception={}",
+                        session == null ? null : session.handleId(),
+                        segmentIndex,
+                        attributes == null ? 0 : attributes.size(),
+                        item != null,
+                        e.getClass().getSimpleName());
+                throw new IllegalStateException("Failed to append archived bundle item", e);
+            }
+        }
+
+        /**
+         * Appends multiple items to the target segment.
+         *
+         * @param session      streaming session
+         * @param segmentIndex segment index
+         * @param segmentName  segment name
+         * @param attributes   segment attributes
+         * @param items        items to append
+         */
+        public void appendAll(
+                final Session<T> session,
+                final int segmentIndex,
+                final String segmentName,
+                final Map<String, String> attributes,
+                final List<T> items) {
+            if (items == null || items.isEmpty()) {
+                return;
+            }
+            try {
+                ensureWritable(session);
+                SessionSegmentState segmentState = resolveSegmentState(session, segmentIndex, segmentName, attributes);
+                List<byte[]> payloads = new ArrayList<>(items.size());
+                long writtenBytes = 0L;
+                for (T item : items) {
+                    byte[] payload = this.codec.encode(item);
+                    payloads.add(payload);
+                    writtenBytes += payload != null ? payload.length : 0L;
+                }
+                session.writer().appendAll(segmentIndex, segmentName, segmentState.totalItems(), payloads, attributes);
+                segmentState.increment(items.size(), writtenBytes);
+                session.increment(items.size(), writtenBytes);
+            } catch (Exception e) {
+                Logger.error(
+                        false,
+                        "Office",
+                        e,
+                        "Archived bundle items append failed: handleId={}, segmentIndex={}, itemCount={}, attributes={}, exception={}",
+                        session == null ? null : session.handleId(),
+                        segmentIndex,
+                        items == null ? 0 : items.size(),
+                        attributes == null ? 0 : attributes.size(),
+                        e.getClass().getSimpleName());
+                throw new IllegalStateException("Failed to append archived bundle items", e);
+            }
+        }
+
+        /**
+         * Finishes the current session and returns the handle descriptor.
+         *
+         * @param session streaming session
+         * @return handle descriptor
+         */
+        public Bundle.Paged<T> finish(final Session<T> session) {
+            try {
+                ensureWritable(session);
+                Archive.Manifest manifest = session.writer().finish();
+                session.markFinished();
                 Logger.debug(
                         false,
                         "Office",
-                        "Archived bundle cleanup skipped: rootDir={}, reason=noDirectories",
-                        rootDir.getName());
-                return 0;
+                        "Archived bundle session finished: handleId={}, segments={}, items={}, bytes={}",
+                        session.handleId(),
+                        manifest.segments().size(),
+                        session.writtenItems(),
+                        session.writtenBytes());
+                return Bundle.Paged.<T>builder().handleId(session.handleId()).segmentCount(manifest.segments().size())
+                        .totalItems(session.writtenItems()).expiresAt(manifest.expiresAt())
+                        .previewRows(manifest.previewRows()).total(session.writtenItems()).items(List.of()).build();
+            } catch (Exception e) {
+                Logger.error(
+                        false,
+                        "Office",
+                        e,
+                        "Archived bundle session finish failed: handleId={}, exception={}",
+                        session == null ? null : session.handleId(),
+                        e.getClass().getSimpleName());
+                abort(session);
+                throw new IllegalStateException("Failed to finish archived bundle session", e);
             }
-            Logger.debug(
-                    true,
-                    "Office",
-                    "Archived bundle cleanup started: rootDir={}, candidates={}",
-                    rootDir.getName(),
-                    dirs.length);
-            for (File dir : dirs) {
-                try {
-                    Archive.Manifest manifest = this.reader.readManifest(dir);
-                    if (manifest.expiresAt() > 0 && manifest.expiresAt() < now) {
-                        deleteRecursively(dir);
-                        removed++;
-                    }
-                } catch (Exception ignored) {
-                    Logger.warn(
-                            false,
-                            "Office",
-                            ignored,
-                            "Archived bundle cleanup skipped broken handle: handleDir={}, exception={}",
-                            dir.getName(),
-                            ignored.getClass().getSimpleName());
-                }
-            }
-            Logger.debug(
-                    false,
-                    "Office",
-                    "Archived bundle cleanup completed: rootDir={}, removed={}",
-                    rootDir.getName(),
-                    removed);
-            return removed;
         }
 
         /**
-         * Resolves the archive root directory.
+         * Opens a new streaming archive session.
          *
-         * @return archive root directory
+         * @param previewRows preview row limit
+         * @param ttlMillis   handle time to live in milliseconds
+         * @return opened session
          */
-        private File resolveRootDir() {
-            File rootDir = new File(System.getProperty("java.io.tmpdir"), "page-store");
-            if (!rootDir.exists()) {
-                rootDir.mkdirs();
+        public Session<T> open(final int previewRows, final long ttlMillis) {
+            final String handleId = ID.objectId();
+            final File handleDir = resolveHandleDir(handleId);
+            final long expiresAt = Instant.now().plusMillis(Math.max(ttlMillis, 0L)).toEpochMilli();
+            try {
+                Logger.debug(
+                        true,
+                        "Office",
+                        "Archived bundle session opening: handleId={}, previewRows={}, ttlMs={}",
+                        handleId,
+                        previewRows,
+                        ttlMillis);
+                Archive.Writer writer = new Archive.Writer(handleDir, handleId, expiresAt, previewRows);
+                Logger.debug(
+                        false,
+                        "Office",
+                        "Archived bundle session opened: handleId={}, handleDir={}",
+                        handleId,
+                        handleDir.getName());
+                return new Session<>(handleId, handleDir, expiresAt, Math.max(previewRows, 0), writer,
+                        new LinkedHashMap<>(), 0L, 0L, false);
+            } catch (Exception e) {
+                Logger.error(
+                        false,
+                        "Office",
+                        e,
+                        "Archived bundle session open failed: handleId={}, handleDir={}, exception={}",
+                        handleId,
+                        handleDir.getName(),
+                        e.getClass().getSimpleName());
+                deleteRecursively(handleDir);
+                throw new IllegalStateException("Failed to open archived bundle session", e);
             }
-            return rootDir;
-        }
-
-        /**
-         * Resolves the handle directory inside the archive root directory.
-         *
-         * @param handleId handle identifier
-         * @return handle directory
-         */
-        private File resolveHandleDir(final String handleId) {
-            return new File(resolveRootDir(), handleId);
         }
 
         /**
@@ -600,6 +576,29 @@ public interface Broker<T> {
         }
 
         /**
+         * Resolves the handle directory inside the archive root directory.
+         *
+         * @param handleId handle identifier
+         * @return handle directory
+         */
+        private File resolveHandleDir(final String handleId) {
+            return new File(resolveRootDir(), handleId);
+        }
+
+        /**
+         * Resolves the archive root directory.
+         *
+         * @return archive root directory
+         */
+        private File resolveRootDir() {
+            File rootDir = new File(System.getProperty("java.io.tmpdir"), "page-store");
+            if (!rootDir.exists()) {
+                rootDir.mkdirs();
+            }
+            return rootDir;
+        }
+
+        /**
          * Resolves or creates mutable state for the target segment.
          *
          * @param session      streaming session
@@ -623,7 +622,6 @@ public interface Broker<T> {
          * Streaming archive session.
          *
          * @param <T> item type
-         * @author Kimi Liu
          */
         public static class Session<T> {
 
@@ -700,12 +698,21 @@ public interface Broker<T> {
             }
 
             /**
-             * Returns the handle identifier.
+             * Returns the expiration timestamp.
              *
-             * @return handle identifier
+             * @return expiration timestamp
              */
-            public String handleId() {
-                return this.handleId;
+            public long expiresAt() {
+                return this.expiresAt;
+            }
+
+            /**
+             * Returns whether the session has been finished.
+             *
+             * @return {@code true} when finished
+             */
+            public boolean finished() {
+                return this.finished;
             }
 
             /**
@@ -718,12 +725,12 @@ public interface Broker<T> {
             }
 
             /**
-             * Returns the expiration timestamp.
+             * Returns the handle identifier.
              *
-             * @return expiration timestamp
+             * @return handle identifier
              */
-            public long expiresAt() {
-                return this.expiresAt;
+            public String handleId() {
+                return this.handleId;
             }
 
             /**
@@ -736,15 +743,6 @@ public interface Broker<T> {
             }
 
             /**
-             * Returns the archive writer.
-             *
-             * @return archive writer
-             */
-            public Archive.Writer writer() {
-                return this.writer;
-            }
-
-            /**
              * Returns mutable segment states.
              *
              * @return segment states
@@ -754,12 +752,12 @@ public interface Broker<T> {
             }
 
             /**
-             * Returns the written item count.
+             * Returns the archive writer.
              *
-             * @return written item count
+             * @return archive writer
              */
-            public long writtenItems() {
-                return this.writtenItems;
+            public Archive.Writer writer() {
+                return this.writer;
             }
 
             /**
@@ -772,12 +770,12 @@ public interface Broker<T> {
             }
 
             /**
-             * Returns whether the session has been finished.
+             * Returns the written item count.
              *
-             * @return {@code true} when finished
+             * @return written item count
              */
-            public boolean finished() {
-                return this.finished;
+            public long writtenItems() {
+                return this.writtenItems;
             }
 
             /**
@@ -802,8 +800,6 @@ public interface Broker<T> {
 
         /**
          * Mutable session segment state.
-         *
-         * @author Kimi Liu
          */
         private static final class SessionSegmentState {
 
@@ -847,15 +843,6 @@ public interface Broker<T> {
             }
 
             /**
-             * Returns the written item count.
-             *
-             * @return written item count
-             */
-            private long totalItems() {
-                return this.totalItems;
-            }
-
-            /**
              * Increments segment statistics.
              *
              * @param items item count delta
@@ -864,6 +851,15 @@ public interface Broker<T> {
             private void increment(final long items, final long bytes) {
                 this.totalItems += Math.max(items, 0L);
                 this.totalBytes += Math.max(bytes, 0L);
+            }
+
+            /**
+             * Returns the written item count.
+             *
+             * @return written item count
+             */
+            private long totalItems() {
+                return this.totalItems;
             }
 
         }

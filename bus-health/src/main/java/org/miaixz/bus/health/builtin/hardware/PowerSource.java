@@ -32,6 +32,95 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 public interface PowerSource {
 
     /**
+     * Amperage of the battery, in milliAmperes (mA).
+     *
+     * @return the battery amperage. If positive, charging the battery. If negative, discharging the battery.
+     */
+    double getAmperage();
+
+    /**
+     * Reports =the units of {@link #getCurrentCapacity()}, {@link #getMaxCapacity()}, and {@link #getDesignCapacity()}
+     *
+     * @return The units of battery capacity.
+     */
+    CapacityUnits getCapacityUnits();
+
+    /**
+     * The battery chemistry (e.g., Lithium Ion).
+     *
+     * @return the battery chemistry.
+     */
+    String getChemistry();
+
+    /**
+     * The current (remaining) capacity of the battery.
+     *
+     * @return The current capacity. Units are defined by {@link #getCapacityUnits()}.
+     */
+    int getCurrentCapacity();
+
+    /**
+     * The cycle count of the battery, if known.
+     *
+     * @return The cycle count of the battery, or -1 if unknown.
+     */
+    int getCycleCount();
+
+    /**
+     * The design (original) capacity of the battery. When compared to maximum capacity, permits a measure of battery
+     * state of health. It is possible for max capacity to exceed design capacity.
+     *
+     * @return The design capacity. Units are defined by {@link #getCapacityUnits()}.
+     */
+    int getDesignCapacity();
+
+    /**
+     * Name of the power source at the device level.
+     *
+     * @return The power source name, as reported by the device itself.
+     */
+    String getDeviceName();
+
+    /**
+     * The battery's date of manufacture.
+     * <p>
+     * Some battery manufacturers encode the manufacture date in the serial number. Parsing this value is operating
+     * system and battery manufacturer dependent, and is left to the user.
+     *
+     * @return the manufacture date, if available. May be {@code null}.
+     */
+    LocalDate getManufactureDate();
+
+    /**
+     * The name of the battery's manufacturer.
+     *
+     * @return the manufacturer name.
+     */
+    String getManufacturer();
+
+    /**
+     * The maximum capacity of the battery. When compared to design capacity, permits a measure of battery state of
+     * health. It is possible for max capacity to exceed design capacity.
+     *
+     * @return The maximum capacity. Units are defined by {@link #getCapacityUnits()}.
+     */
+    int getMaxCapacity();
+
+    /**
+     * Name of the power source at the Operating System level.
+     *
+     * @return The power source name, as reported by the operating system.
+     */
+    String getName();
+
+    /**
+     * Power Usage Rate of the battery, in milliWatts (mW).
+     *
+     * @return If positive, the charge rate. If negative, the discharge rate.
+     */
+    double getPowerUsageRate();
+
+    /**
      * Estimated remaining capacity as a fraction of max capacity.
      * <p>
      * This is an estimated/smoothed value which should correspond to the Operating System's "percent power" display,
@@ -42,18 +131,21 @@ public interface PowerSource {
     double getRemainingCapacityPercent();
 
     /**
-     * Name of the power source at the Operating System level.
+     * The battery's serial number.
+     * <p>
+     * Some battery manufacturers encode the manufacture date in the serial number. Parsing this value is operating
+     * system and battery manufacturer dependent, and is left to the user.
      *
-     * @return The power source name, as reported by the operating system.
+     * @return the serial number.
      */
-    String getName();
+    String getSerialNumber();
 
     /**
-     * Name of the power source at the device level.
+     * The battery's temperature, in degrees Celsius.
      *
-     * @return The power source name, as reported by the device itself.
+     * @return the battery's temperature, or 0 if uknown.
      */
-    String getDeviceName();
+    double getTemperature();
 
     /**
      * Estimated time remaining on the power source, in seconds, as reported by the operating system.
@@ -78,39 +170,11 @@ public interface PowerSource {
     double getTimeRemainingInstant();
 
     /**
-     * Amperage of the battery, in milliAmperes (mA).
-     *
-     * @return the battery amperage. If positive, charging the battery. If negative, discharging the battery.
-     */
-    double getAmperage();
-
-    /**
-     * Power Usage Rate of the battery, in milliWatts (mW).
-     *
-     * @return If positive, the charge rate. If negative, the discharge rate.
-     */
-    double getPowerUsageRate();
-
-    /**
      * Voltage of the battery, in Volts.
      *
      * @return the battery voltage, or -1 if unknown.
      */
     double getVoltage();
-
-    /**
-     * Reports =the units of {@link #getCurrentCapacity()}, {@link #getMaxCapacity()}, and {@link #getDesignCapacity()}
-     *
-     * @return The units of battery capacity.
-     */
-    CapacityUnits getCapacityUnits();
-
-    /**
-     * Reports whether the device is plugged in to an external power source.
-     *
-     * @return {@code true} if plugged in, {@code false} otherwise.
-     */
-    boolean isPowerOnLine();
 
     /**
      * Reports whether the battery is charging.
@@ -127,68 +191,11 @@ public interface PowerSource {
     boolean isDischarging();
 
     /**
-     * The current (remaining) capacity of the battery.
+     * Reports whether the device is plugged in to an external power source.
      *
-     * @return The current capacity. Units are defined by {@link #getCapacityUnits()}.
+     * @return {@code true} if plugged in, {@code false} otherwise.
      */
-    int getCurrentCapacity();
-
-    /**
-     * The maximum capacity of the battery. When compared to design capacity, permits a measure of battery state of
-     * health. It is possible for max capacity to exceed design capacity.
-     *
-     * @return The maximum capacity. Units are defined by {@link #getCapacityUnits()}.
-     */
-    int getMaxCapacity();
-
-    /**
-     * The design (original) capacity of the battery. When compared to maximum capacity, permits a measure of battery
-     * state of health. It is possible for max capacity to exceed design capacity.
-     *
-     * @return The design capacity. Units are defined by {@link #getCapacityUnits()}.
-     */
-    int getDesignCapacity();
-
-    /**
-     * The battery's date of manufacture.
-     * <p>
-     * Some battery manufacturers encode the manufacture date in the serial number. Parsing this value is operating
-     * system and battery manufacturer dependent, and is left to the user.
-     *
-     * @return the manufacture date, if available. May be {@code null}.
-     */
-    LocalDate getManufactureDate();
-
-    /**
-     * The cycle count of the battery, if known.
-     *
-     * @return The cycle count of the battery, or -1 if unknown.
-     */
-    int getCycleCount();
-
-    /**
-     * The battery chemistry (e.g., Lithium Ion).
-     *
-     * @return the battery chemistry.
-     */
-    String getChemistry();
-
-    /**
-     * The battery's serial number.
-     * <p>
-     * Some battery manufacturers encode the manufacture date in the serial number. Parsing this value is operating
-     * system and battery manufacturer dependent, and is left to the user.
-     *
-     * @return the serial number.
-     */
-    String getSerialNumber();
-
-    /**
-     * The name of the battery's manufacturer.
-     *
-     * @return the manufacturer name.
-     */
-    String getManufacturer();
+    boolean isPowerOnLine();
 
     /**
      * Updates statistics on this battery.
@@ -198,16 +205,7 @@ public interface PowerSource {
     boolean updateAttributes();
 
     /**
-     * The battery's temperature, in degrees Celsius.
-     *
-     * @return the battery's temperature, or 0 if uknown.
-     */
-    double getTemperature();
-
-    /**
      * Units of Battery Capacity
-     *
-     * @author Kimi Liu
      */
     enum CapacityUnits {
         /**

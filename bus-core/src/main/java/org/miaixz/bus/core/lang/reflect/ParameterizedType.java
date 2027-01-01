@@ -67,37 +67,6 @@ public class ParameterizedType implements java.lang.reflect.ParameterizedType, S
     }
 
     /**
-     * Appends the string representation of types to a `StringBuilder`, separated by a separator.
-     *
-     * @param buf   The target `StringBuilder`.
-     * @param sep   The separator.
-     * @param types The types to append.
-     * @return The `StringBuilder`.
-     */
-    private static StringBuilder appendAllTo(final StringBuilder buf, final String sep, final Type... types) {
-        if (ArrayKit.isNotEmpty(types)) {
-            boolean isFirst = true;
-            for (final Type type : types) {
-                if (isFirst) {
-                    isFirst = false;
-                } else {
-                    buf.append(sep);
-                }
-
-                final String typeStr;
-                if (type instanceof Class) {
-                    typeStr = ((Class<?>) type).getName();
-                } else {
-                    typeStr = StringKit.toString(type);
-                }
-
-                buf.append(typeStr);
-            }
-        }
-        return buf;
-    }
-
-    /**
      * Returns the actual type arguments for this parameterized type.
      *
      * @return An array of the actual type arguments.
@@ -157,6 +126,37 @@ public class ParameterizedType implements java.lang.reflect.ParameterizedType, S
 
         appendAllTo(buf.append(Symbol.C_LT), Symbol.COMMA + Symbol.SPACE, this.actualTypeArguments).append(Symbol.C_GT);
         return buf.toString();
+    }
+
+    /**
+     * Appends the string representation of types to a `StringBuilder`, separated by a separator.
+     *
+     * @param buf   The target `StringBuilder`.
+     * @param sep   The separator.
+     * @param types The types to append.
+     * @return The `StringBuilder`.
+     */
+    private static StringBuilder appendAllTo(final StringBuilder buf, final String sep, final Type... types) {
+        if (ArrayKit.isNotEmpty(types)) {
+            boolean isFirst = true;
+            for (final Type type : types) {
+                if (isFirst) {
+                    isFirst = false;
+                } else {
+                    buf.append(sep);
+                }
+
+                final String typeStr;
+                if (type instanceof Class) {
+                    typeStr = ((Class<?>) type).getName();
+                } else {
+                    typeStr = StringKit.toString(type);
+                }
+
+                buf.append(typeStr);
+            }
+        }
+        return buf;
     }
 
 }

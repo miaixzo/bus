@@ -180,6 +180,32 @@ final class Http2WriteScheduler implements AutoCloseable {
     }
 
     /**
+     * Refuses new commands and wakes the writer so it can drain both rings and stop.
+     */
+    @Override
+    public void close() {
+        if (closed.compareAndSet(false, true)) {
+            final Thread currentWriter = writer;
+            if (currentWriter != null) {
+                LockSupport.unpark(currentWriter);
+            }
+        }
+    }
+
+    /**
+     * Stops the writer without draining commands after the owning physical connection is terminal.
+     */
+    void abort() {
+        aborted.set(true);
+        closed.set(true);
+        final Thread currentWriter = writer;
+        if (currentWriter != null) {
+            currentWriter.interrupt();
+            LockSupport.unpark(currentWriter);
+        }
+    }
+
+    /**
      * Publishes a command. Payload ownership transfers only after successful publication.
      *
      * @param type     command type from {@link #DATA} through {@link #DATA_FRAME}
@@ -305,35 +331,21 @@ final class Http2WriteScheduler implements AutoCloseable {
     }
 
     /**
-     * Refuses new commands and wakes the writer so it can drain both rings and stop.
-     */
-    @Override
-    public void close() {
-        if (closed.compareAndSet(false, true)) {
-            final Thread currentWriter = writer;
-            if (currentWriter != null) {
-                LockSupport.unpark(currentWriter);
-            }
-        }
-    }
-
-    /**
-     * Stops the writer without draining commands after the owning physical connection is terminal.
-     */
-    void abort() {
-        aborted.set(true);
-        closed.set(true);
-        final Thread currentWriter = writer;
-        if (currentWriter != null) {
-            currentWriter.interrupt();
-            LockSupport.unpark(currentWriter);
-        }
-    }
-
-    /**
      * Sole-writer callback contract for acquired commands and batch lifecycle events.
      */
     interface Handler {
+
+        /**
+         * Receives a runtime failure thrown while handling an acquired command.
+         *
+         * @param failure command-handler failure
+         */
+        void failed(RuntimeException failure);
+
+        /**
+         * Flushes a non-empty completed writer batch or the final drained writer state.
+         */
+        void flush();
 
         /**
          * Handles one acquired command before its slot is released.
@@ -345,18 +357,6 @@ final class Http2WriteScheduler implements AutoCloseable {
          * @param payload  transferred payload buffer, or null
          */
         void handle(int type, int streamId, int flags, long value, Buffer payload);
-
-        /**
-         * Flushes a non-empty completed writer batch or the final drained writer state.
-         */
-        void flush();
-
-        /**
-         * Receives a runtime failure thrown while handling an acquired command.
-         *
-         * @param failure command-handler failure
-         */
-        void failed(RuntimeException failure);
 
     }
 
@@ -390,6 +390,15 @@ final class Http2WriteScheduler implements AutoCloseable {
             for (int index = 0; index < capacity; index++) {
                 slots[index] = new Slot(index);
             }
+        }
+
+        /**
+         * Returns whether the next consumer slot is not currently published.
+         *
+         * @return true when no command is immediately available
+         */
+        private boolean isEmpty() {
+            return slots[(int) (consumer % slots.length)].sequenceAcquire() != consumer + 1L;
         }
 
         /**
@@ -450,15 +459,6 @@ final class Http2WriteScheduler implements AutoCloseable {
             slot.payload = null;
             slot.sequenceRelease(consumer + slots.length);
             consumer++;
-        }
-
-        /**
-         * Returns whether the next consumer slot is not currently published.
-         *
-         * @return true when no command is immediately available
-         */
-        private boolean isEmpty() {
-            return slots[(int) (consumer % slots.length)].sequenceAcquire() != consumer + 1L;
         }
 
     }

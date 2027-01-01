@@ -98,6 +98,84 @@ public class GeometryOfSlice {
     }
 
     /**
+     * Executes the equals operation.
+     *
+     * @param obj the obj.
+     * @return true if the equals condition is true; otherwise false.
+     */
+    @Override
+    public boolean equals(Object obj) {
+        return this == obj || (obj instanceof GeometryOfSlice geometry && row.equals(geometry.row)
+                && column.equals(geometry.column) && tlhc.equals(geometry.tlhc)
+                && voxelSpacing.equals(geometry.voxelSpacing)
+                && Double.compare(sliceThickness, geometry.sliceThickness) == 0
+                && dimensions.equals(geometry.dimensions));
+    }
+
+    /**
+     * Returns the column.
+     *
+     * @return the column.
+     */
+    public Vector3 getColumn() {
+        return column;
+    }
+
+    /**
+     * Returns the column orientation.
+     *
+     * @param quadruped the quadruped.
+     * @return the column orientation.
+     */
+    public String getColumnOrientation(boolean quadruped) {
+        return getOrientation(column, quadruped);
+    }
+
+    /**
+     * Returns the column orientation.
+     *
+     * @return the column orientation.
+     */
+    public String getColumnOrientation() {
+        return getColumnOrientation(false);
+    }
+
+    /**
+     * Returns the dimensions.
+     *
+     * @return the dimensions.
+     */
+    public Vector3 getDimensions() {
+        return dimensions;
+    }
+
+    /**
+     * Returns the image position.
+     *
+     * @param position the position.
+     * @return the image position.
+     */
+    public Point2D getImagePosition(Vector3 position) {
+        if (voxelSpacing.x() < MIN_SPACING || voxelSpacing.y() < MIN_SPACING) {
+            return null;
+        }
+        double ix = ((position.x() - tlhc.x()) * row.x() + (position.y() - tlhc.y()) * row.y()
+                + (position.z() - tlhc.z()) * row.z()) / voxelSpacing.x();
+        double iy = ((position.x() - tlhc.x()) * column.x() + (position.y() - tlhc.y()) * column.y()
+                + (position.z() - tlhc.z()) * column.z()) / voxelSpacing.y();
+        return new Point2D.Double(ix, iy);
+    }
+
+    /**
+     * Returns the normal.
+     *
+     * @return the normal.
+     */
+    public Vector3 getNormal() {
+        return Vector3.computeNormalOfSurface(row, column);
+    }
+
+    /**
      * Returns the orientation.
      *
      * @param orientation the orientation.
@@ -131,51 +209,6 @@ public class GeometryOfSlice {
     }
 
     /**
-     * Returns the row.
-     *
-     * @return the row.
-     */
-    public Vector3 getRow() {
-        return row;
-    }
-
-    /**
-     * Returns the column.
-     *
-     * @return the column.
-     */
-    public Vector3 getColumn() {
-        return column;
-    }
-
-    /**
-     * Returns the normal.
-     *
-     * @return the normal.
-     */
-    public Vector3 getNormal() {
-        return Vector3.computeNormalOfSurface(row, column);
-    }
-
-    /**
-     * Returns the tlhc.
-     *
-     * @return the tlhc.
-     */
-    public Vector3 getTLHC() {
-        return tlhc;
-    }
-
-    /**
-     * Checks whether the row column orthogonal condition is true.
-     *
-     * @return true if the row column orthogonal condition is true; otherwise false.
-     */
-    public boolean isRowColumnOrthogonal() {
-        return Math.abs(row.dot(column)) <= 0.005;
-    }
-
-    /**
      * Returns the position.
      *
      * @param point the point.
@@ -189,47 +222,12 @@ public class GeometryOfSlice {
     }
 
     /**
-     * Returns the image position.
+     * Returns the row.
      *
-     * @param position the position.
-     * @return the image position.
+     * @return the row.
      */
-    public Point2D getImagePosition(Vector3 position) {
-        if (voxelSpacing.x() < MIN_SPACING || voxelSpacing.y() < MIN_SPACING) {
-            return null;
-        }
-        double ix = ((position.x() - tlhc.x()) * row.x() + (position.y() - tlhc.y()) * row.y()
-                + (position.z() - tlhc.z()) * row.z()) / voxelSpacing.x();
-        double iy = ((position.x() - tlhc.x()) * column.x() + (position.y() - tlhc.y()) * column.y()
-                + (position.z() - tlhc.z()) * column.z()) / voxelSpacing.y();
-        return new Point2D.Double(ix, iy);
-    }
-
-    /**
-     * Returns the voxel spacing.
-     *
-     * @return the voxel spacing.
-     */
-    public Vector3 getVoxelSpacing() {
-        return voxelSpacing;
-    }
-
-    /**
-     * Returns the slice thickness.
-     *
-     * @return the slice thickness.
-     */
-    public double getSliceThickness() {
-        return sliceThickness;
-    }
-
-    /**
-     * Returns the dimensions.
-     *
-     * @return the dimensions.
-     */
-    public Vector3 getDimensions() {
-        return dimensions;
+    public Vector3 getRow() {
+        return row;
     }
 
     /**
@@ -243,31 +241,12 @@ public class GeometryOfSlice {
     }
 
     /**
-     * Returns the column orientation.
-     *
-     * @param quadruped the quadruped.
-     * @return the column orientation.
-     */
-    public String getColumnOrientation(boolean quadruped) {
-        return getOrientation(column, quadruped);
-    }
-
-    /**
      * Returns the row orientation.
      *
      * @return the row orientation.
      */
     public String getRowOrientation() {
         return getRowOrientation(false);
-    }
-
-    /**
-     * Returns the column orientation.
-     *
-     * @return the column orientation.
-     */
-    public String getColumnOrientation() {
-        return getColumnOrientation(false);
     }
 
     /**
@@ -281,6 +260,24 @@ public class GeometryOfSlice {
     }
 
     /**
+     * Returns the slice thickness.
+     *
+     * @return the slice thickness.
+     */
+    public double getSliceThickness() {
+        return sliceThickness;
+    }
+
+    /**
+     * Returns the tlhc.
+     *
+     * @return the tlhc.
+     */
+    public Vector3 getTLHC() {
+        return tlhc;
+    }
+
+    /**
      * Returns the volume outline on localizer.
      *
      * @param sourceGeometry the source geometry.
@@ -291,18 +288,12 @@ public class GeometryOfSlice {
     }
 
     /**
-     * Executes the equals operation.
+     * Returns the voxel spacing.
      *
-     * @param obj the obj.
-     * @return true if the equals condition is true; otherwise false.
+     * @return the voxel spacing.
      */
-    @Override
-    public boolean equals(Object obj) {
-        return this == obj || (obj instanceof GeometryOfSlice geometry && row.equals(geometry.row)
-                && column.equals(geometry.column) && tlhc.equals(geometry.tlhc)
-                && voxelSpacing.equals(geometry.voxelSpacing)
-                && Double.compare(sliceThickness, geometry.sliceThickness) == 0
-                && dimensions.equals(geometry.dimensions));
+    public Vector3 getVoxelSpacing() {
+        return voxelSpacing;
     }
 
     /**
@@ -313,6 +304,15 @@ public class GeometryOfSlice {
     @Override
     public int hashCode() {
         return Objects.hash(row, column, tlhc, voxelSpacing, sliceThickness, dimensions);
+    }
+
+    /**
+     * Checks whether the row column orthogonal condition is true.
+     *
+     * @return true if the row column orthogonal condition is true; otherwise false.
+     */
+    public boolean isRowColumnOrthogonal() {
+        return Math.abs(row.dot(column)) <= 0.005;
     }
 
 }

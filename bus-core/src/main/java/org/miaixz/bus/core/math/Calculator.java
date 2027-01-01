@@ -23,7 +23,6 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.Stack;
 
-import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.CharKit;
 import org.miaixz.bus.core.xyz.MathKit;
@@ -39,11 +38,6 @@ import org.miaixz.bus.core.xyz.StringKit;
  * @author Kimi Liu
  */
 public class Calculator {
-
-    /**
-     * The stack used to store the postfix expression (Reverse Polish Notation).
-     */
-    private final Stack<String> postfixStack = new Stack<>();
 
     /**
      * Operator priorities, indexed by the operator's ASCII value minus 40.
@@ -70,113 +64,6 @@ public class Calculator {
     }
 
     /**
-     * Calculates the value of a given mathematical expression.
-     *
-     * @param expression The expression to evaluate (e.g., "3 + 4 * 2").
-     * @return The result of the calculation as a double.
-     */
-    public static double conversion(final String expression) {
-        return (new Calculator()).calculate(expression);
-    }
-
-    /**
-     * Transforms the expression by preparing negative numbers and unary operators for parsing.
-     * <p>
-     * For example, it converts {@code -2+-1*(-3E-2)-(-1)} to {@code ~2+~1*(~3E~2)-(~1)}, where '~' represents a unary
-     * minus to distinguish it from the binary subtraction operator.
-     *
-     * @param expression The expression to transform.
-     * @return The transformed string.
-     */
-    private static String transform(String expression) {
-        expression = StringKit.cleanBlank(expression);
-        expression = StringKit.removeSuffix(expression, Symbol.EQUAL);
-        final char[] arr = expression.toCharArray();
-
-        final StringBuilder out = new StringBuilder(arr.length);
-        for (int i = 0; i < arr.length; i++) {
-            final char c = arr[i];
-
-            // Treat 'x' or 'X' as multiplication operator '*'
-            if (CharKit.equals(c, 'x', true)) {
-                out.append(Symbol.C_STAR);
-                continue;
-            }
-
-            // If it's '+' or '-', determine if it's a sign (scientific notation), a binary operator, or a unary
-            // operator
-            if (c == Symbol.C_PLUS || c == Symbol.C_MINUS) {
-                // If the previous character written was 'e' or 'E', treat this as a sign for scientific notation
-                final int outLen = out.length();
-                if (outLen > 0) {
-                    final char prevOut = out.charAt(outLen - 1);
-                    if (prevOut == 'e' || prevOut == 'E') {
-                        // After e/E:
-                        // '+' can be safely discarded (1e+3 == 1e3)
-                        // '-' must be kept but should not be treated as a binary operator, so replace with '~'
-                        // temporarily
-                        if (c == Symbol.C_MINUS) {
-                            out.append(Symbol.C_TILDE);
-                        }
-                        continue;
-                    }
-                }
-
-                // Find the previous non-whitespace character in the original string to check for unary context
-                int j = i - 1;
-                while (j >= 0 && Character.isWhitespace(arr[j]))
-                    j--;
-                final boolean unaryContext = (j < 0) || isPrevCharOperatorOrLeftParen(arr[j]);
-
-                if (unaryContext) {
-                    // Collect consecutive unary + or - (e.g., --+ - -> merge into a single net sign)
-                    int k = i;
-                    int minusCount = 0;
-                    while (k < arr.length && (arr[k] == Symbol.C_PLUS || arr[k] == Symbol.C_MINUS)) {
-                        if (arr[k] == Symbol.C_MINUS)
-                            minusCount++;
-                        k++;
-                    }
-                    final boolean netNegative = (minusCount % 2 == 1);
-                    if (netNegative) {
-                        // Mark unary minus with '~' (compatible with original implementation)
-                        out.append(Symbol.C_TILDE);
-                    }
-                    i = k - 1;
-                } else {
-                    // Binary operator, write + or - directly
-                    out.append(c);
-                }
-                continue;
-            }
-            // Append other characters (digits, letters, parentheses, e, E, decimal points, etc.) directly
-            out.append(c);
-        }
-
-        // Special handling: if it starts with "~(", convert it to "0-(" (handled as 0 minus group)
-        final String result = out.toString();
-        final char[] resArr = result.toCharArray();
-        if (resArr.length >= 2 && resArr[0] == Symbol.C_TILDE && resArr[1] == Symbol.C_PARENTHESE_LEFT) {
-            resArr[0] = Symbol.C_MINUS;
-            return Symbol.ZERO + new String(resArr);
-        } else {
-            return result;
-        }
-    }
-
-    /**
-     * Checks if the character preceding the current position is an operator or a left parenthesis. This is used to
-     * determine if a subsequent '+' or '-' is a unary operator.
-     *
-     * @param c The character to check.
-     * @return {@code true} if the character indicates a unary context.
-     */
-    private static boolean isPrevCharOperatorOrLeftParen(final char c) {
-        return c == Symbol.C_PERCENT || c == Symbol.C_PLUS || c == Symbol.C_MINUS || c == Symbol.C_STAR
-                || c == Symbol.C_SLASH || c == Symbol.C_PARENTHESE_LEFT;
-    }
-
-    /**
      * Calculates the result of the given expression.
      * <p>
      * Example: {@code 5+12*(3+5)/7}
@@ -185,117 +72,42 @@ public class Calculator {
      * @return The result of the calculation.
      */
     public double calculate(final String expression) {
-        prepare(transform(expression));
+        final Stack<String> postfixStack = prepare(transform(expression));
 
         final Stack<String> resultStack = new Stack<>();
-        Collections.reverse(postfixStack); // Reverse the list view to process from start to end (Shunting Yard output)
+        Collections.reverse(postfixStack);
         String firstValue, secondValue, currentOp;
         while (!postfixStack.isEmpty()) {
             currentOp = postfixStack.pop();
-            if (!isOperator(currentOp.charAt(0))) {
-                // If it's not an operator, push it onto the operand stack
-                currentOp = currentOp.replace(Symbol.TILDE, Symbol.MINUS);
+            if ("~".equals(currentOp)) {
+                resultStack.push(MathKit.toBigDecimal(resultStack.pop().replace("~", "-")).negate().toString());
+            } else if (!isOperator(currentOp.charAt(0))) {
+                currentOp = currentOp.replace("~", "-");
                 resultStack.push(currentOp);
             } else {
-                // If it's an operator, pop two values from the operand stack for calculation
                 secondValue = resultStack.pop();
                 firstValue = resultStack.pop();
 
-                // Change the temporary negative sign marker back to a standard minus sign
-                firstValue = firstValue.replace(Symbol.TILDE, Symbol.MINUS);
-                secondValue = secondValue.replace(Symbol.TILDE, Symbol.MINUS);
+                firstValue = firstValue.replace("~", "-");
+                secondValue = secondValue.replace("~", "-");
 
                 final BigDecimal tempResult = calculate(firstValue, secondValue, currentOp.charAt(0));
                 resultStack.push(tempResult.toString());
             }
         }
 
-        // If multiple numbers remain, it may be due to omitted multiplication, e.g., (1+2)3 -> 3 * 3
-        return MathKit.mul(resultStack.toArray(Normal.EMPTY_STRING_ARRAY)).doubleValue();
+        return MathKit.mul(resultStack.toArray(new String[0])).doubleValue();
+
     }
 
     /**
-     * Prepares the data by converting the infix expression to a postfix stack (Shunting Yard Algorithm).
+     * Calculates the value of a given mathematical expression.
      *
-     * @param expression The expression to prepare.
+     * @param expression The expression to evaluate (e.g., "3 + 4 * 2").
+     * @return The result of the calculation as a double.
      */
-    private void prepare(final String expression) {
-        final Stack<Character> opStack = new Stack<>();
-        opStack.push(Symbol.C_COMMA); // Push a comma sentinel to the stack bottom (lowest priority)
-        final char[] arr = expression.toCharArray();
-        int currentIndex = 0; // Start index of the current number substring
-        int count = 0; // Length of the current number substring
-        char currentOp, peekOp;
-        for (int i = 0; i < arr.length; i++) {
-            currentOp = arr[i];
-            if (isOperator(currentOp)) { // If current char is an operator
-                if (count > 0) {
-                    // Push the number preceding the operator to the output stack
-                    postfixStack.push(new String(arr, currentIndex, count));
-                }
-                peekOp = opStack.peek();
-                if (currentOp == Symbol.C_PARENTHESE_RIGHT) {
-                    // Pop operators to output until a left parenthesis is found
-                    while (opStack.peek() != Symbol.C_PARENTHESE_LEFT) {
-                        postfixStack.push(String.valueOf(opStack.pop()));
-                    }
-                    opStack.pop(); // Discard the left parenthesis
-                } else {
-                    // Push operators with higher or equal precedence from opStack to output
-                    while (currentOp != Symbol.C_PARENTHESE_LEFT && peekOp != Symbol.C_COMMA
-                            && compare(currentOp, peekOp)) {
-                        postfixStack.push(String.valueOf(opStack.pop()));
-                        peekOp = opStack.peek();
-                    }
-                    opStack.push(currentOp);
-                }
-                count = 0;
-                currentIndex = i + 1;
-            } else {
-                count++;
-            }
-        }
-        // Push the last number if exists
-        if (count > 1 || (count == 1 && currentIndex < arr.length && !isOperator(arr[currentIndex]))) {// 最后一个字符不是括号或者其他运算符的则加入后缀式栈中
-            postfixStack.push(new String(arr, currentIndex, count));
-        }
-
-        // Pop remaining operators
-        while (opStack.peek() != Symbol.C_COMMA) {
-            postfixStack.push(String.valueOf(opStack.pop()));
-        }
-    }
-
-    /**
-     * Checks if a character is a supported arithmetic operator.
-     *
-     * @param c The character to check.
-     * @return {@code true} if it is an arithmetic operator, {@code false} otherwise.
-     */
-    private boolean isOperator(final char c) {
-        return c == Symbol.C_PLUS || c == Symbol.C_MINUS || c == Symbol.C_STAR || c == Symbol.C_SLASH
-                || c == Symbol.C_PARENTHESE_LEFT || c == Symbol.C_PARENTHESE_RIGHT || c == Symbol.C_PERCENT;
-    }
-
-    /**
-     * Compares the priority of two operators.
-     *
-     * @param cur  The current operator.
-     * @param peek The operator at the top of the stack.
-     * @return {@code true} if {@code peek} has higher or equal priority than {@code cur}, {@code false} otherwise.
-     */
-    private boolean compare(char cur, char peek) {
-        final int offset = 40;
-        if (cur == Symbol.C_PERCENT) {
-            // Map '%' to the same priority index as '/' (47)
-            cur = 47;
-        }
-        if (peek == Symbol.C_PERCENT) {
-            // The '%' operator has the highest priority.
-            peek = 47;
-        }
-
-        return operatPriority[peek - offset] >= operatPriority[cur - offset];
+    public static double conversion(final String expression) {
+        return (new Calculator()).calculate(expression);
     }
 
     /**
@@ -323,6 +135,176 @@ public class Calculator {
             case Symbol.C_PERCENT -> first.remainder(second);
             default -> throw new IllegalStateException("Unexpected value: " + currentOp);
         };
+    }
+
+    /**
+     * Compares the priority of two operators.
+     *
+     * @param cur  The current operator.
+     * @param peek The operator at the top of the stack.
+     * @return {@code true} if {@code peek} has higher or equal priority than {@code cur}, {@code false} otherwise.
+     */
+    private boolean compare(char cur, char peek) {
+        final int offset = 40;
+        if (cur == Symbol.C_PERCENT) {
+            // Map '%' to the same priority index as '/' (47)
+            cur = 47;
+        }
+        if (peek == Symbol.C_PERCENT) {
+            // The '%' operator has the highest priority.
+            peek = 47;
+        }
+
+        return operatPriority[peek - offset] >= operatPriority[cur - offset];
+    }
+
+    /**
+     * Checks if a character is a supported arithmetic operator.
+     *
+     * @param c The character to check.
+     * @return {@code true} if it is an arithmetic operator, {@code false} otherwise.
+     */
+    private boolean isOperator(final char c) {
+        return c == Symbol.C_PLUS || c == Symbol.C_MINUS || c == Symbol.C_STAR || c == Symbol.C_SLASH
+                || c == Symbol.C_PARENTHESE_LEFT || c == Symbol.C_PARENTHESE_RIGHT || c == Symbol.C_PERCENT;
+    }
+
+    /**
+     * Checks if the character preceding the current position is an operator or a left parenthesis. This is used to
+     * determine if a subsequent '+' or '-' is a unary operator.
+     *
+     * @param c The character to check.
+     * @return {@code true} if the character indicates a unary context.
+     */
+    private static boolean isPrevCharOperatorOrLeftParen(final char c) {
+        return c == Symbol.C_PERCENT || c == Symbol.C_PLUS || c == Symbol.C_MINUS || c == Symbol.C_STAR
+                || c == Symbol.C_SLASH || c == Symbol.C_PARENTHESE_LEFT;
+    }
+
+    /**
+     * Prepares the data by converting the infix expression to a postfix stack (Shunting Yard Algorithm).
+     *
+     * @param expression The expression to prepare.
+     * @return A call-local postfix stack, never shared across evaluations.
+     */
+    private Stack<String> prepare(final String expression) {
+        final Stack<String> postfixStack = new Stack<>();
+        final Stack<Character> opStack = new Stack<>();
+        opStack.push(',');
+        final char[] arr = expression.toCharArray();
+        int currentIndex = 0;
+        int count = 0;
+        char currentOp, peekOp;
+        for (int i = 0; i < arr.length; i++) {
+            currentOp = arr[i];
+            if (currentOp == '~' && count == 0 && i + 1 < arr.length && arr[i + 1] == '(') {
+                opStack.push(currentOp);
+                currentIndex = i + 1;
+            } else if (isOperator(currentOp)) {
+                if (count > 0) {
+                    postfixStack.push(new String(arr, currentIndex, count));
+                }
+                peekOp = opStack.peek();
+                if (currentOp == ')') {
+                    while (opStack.peek() != '(') {
+                        postfixStack.push(String.valueOf(opStack.pop()));
+                    }
+                    opStack.pop();
+                    if (opStack.peek() == '~') {
+                        postfixStack.push(String.valueOf(opStack.pop()));
+                    }
+                } else {
+                    while (currentOp != '(' && peekOp != ',' && compare(currentOp, peekOp)) {
+                        postfixStack.push(String.valueOf(opStack.pop()));
+                        peekOp = opStack.peek();
+                    }
+                    opStack.push(currentOp);
+                }
+                count = 0;
+                currentIndex = i + 1;
+            } else {
+                count++;
+            }
+        }
+
+        if (count > 1 || (count == 1 && currentIndex < arr.length && !isOperator(arr[currentIndex]))) {
+            postfixStack.push(new String(arr, currentIndex, count));
+        }
+
+        while (opStack.peek() != ',') {
+            postfixStack.push(String.valueOf(opStack.pop()));
+        }
+        return postfixStack;
+    }
+
+    /**
+     * Transforms the expression by preparing negative numbers and unary operators for parsing.
+     * <p>
+     * For example, it converts {@code -2+-1*(-3E-2)-(-1)} to {@code ~2+~1*(~3E~2)-(~1)}, where '~' represents a unary
+     * minus to distinguish it from the binary subtraction operator.
+     *
+     * @param expression The expression to transform.
+     * @return The transformed string.
+     */
+    private static String transform(String expression) {
+        expression = StringKit.cleanBlank(expression);
+        expression = StringKit.removeSuffix(expression, "=");
+        final char[] arr = expression.toCharArray();
+
+        final StringBuilder out = new StringBuilder(arr.length);
+        for (int i = 0; i < arr.length; i++) {
+            final char c = arr[i];
+
+            if (CharKit.equals(c, 'x', true)) {
+                out.append('*');
+                continue;
+            }
+
+            if (c == '+' || c == '-') {
+
+                final int outLen = out.length();
+                if (outLen > 0) {
+                    final char prevOut = out.charAt(outLen - 1);
+                    if (prevOut == 'e' || prevOut == 'E') {
+
+                        if (c == '-') {
+                            out.append('~');
+                        }
+                        continue;
+                    }
+                }
+
+                int j = i - 1;
+                while (j >= 0 && Character.isWhitespace(arr[j]))
+                    j--;
+                final boolean unaryContext = (j < 0) || isPrevCharOperatorOrLeftParen(arr[j]);
+
+                if (unaryContext) {
+
+                    int k = i;
+                    int minusCount = 0;
+                    while (k < arr.length && (arr[k] == '+' || arr[k] == '-')) {
+                        if (arr[k] == '-')
+                            minusCount++;
+                        k++;
+                    }
+                    final boolean netNegative = (minusCount % 2 == 1);
+                    if (netNegative) {
+
+                        out.append('~');
+                    }
+                    i = k - 1;
+                } else {
+
+                    out.append(c);
+                }
+                continue;
+            }
+
+            out.append(c);
+        }
+
+        return out.toString();
     }
 
 }

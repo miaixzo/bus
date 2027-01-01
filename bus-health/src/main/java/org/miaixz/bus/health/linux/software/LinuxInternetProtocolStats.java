@@ -70,85 +70,30 @@ public class LinuxInternetProtocolStats extends AbstractInternetProtocolStats {
     }
 
     /**
-     * Queries the connections.
+     * Returns the connections.
      *
-     * @param protocol the protocol
-     * @param ipver    the ipver
-     * @param pidMap   the pid map
-     * @return the query connections result
+     * @return the get connections result
      */
-    private static List<IPConnection> queryConnections(String protocol, int ipver, Map<Long, Integer> pidMap) {
-        return parseConnections(
-                protocol + ipver,
-                Builder.readFile(ProcPath.NET + Symbol.SLASH + protocol + (ipver == 6 ? Symbol.SIX : Normal.EMPTY)),
-                pidMap,
-                ByteOrder.nativeOrder());
+    @Override
+    public List<InternetProtocolStats.IPConnection> getConnections() {
+        return getConnections(true);
     }
 
     /**
-     * Parses Linux socket table lines.
+     * Lists IPv4 and IPv6 TCP and UDP connections from the Linux procfs socket tables.
      *
-     * @param type   The connection type, such as {@code tcp4}.
-     * @param lines  The socket table lines.
-     * @param pidMap A map from socket inode to process ID.
-     * @param order  The byte order of the host that wrote the lines.
-     * @return The parsed connections.
+     * @param includeOwningProcess whether to map socket inodes to owning process IDs
+     * @return the connections, with an owning process ID of {@code -1} when omitted or unknown
      */
-    static List<IPConnection> parseConnections(
-            String type,
-            List<String> lines,
-            Map<Long, Integer> pidMap,
-            ByteOrder order) {
-        List<IPConnection> conns = new ArrayList<>();
-        for (String s : lines) {
-            if (s.indexOf(Symbol.C_COLON) >= 0) {
-                String[] split = Pattern.SPACES_PATTERN.split(s.trim());
-                if (split.length > 9) {
-                    Pair<byte[], Integer> lAddr = parseIpAddr(split[1], order);
-                    Pair<byte[], Integer> fAddr = parseIpAddr(split[2], order);
-                    TcpState state = TcpState.fromLinuxState(Parsing.hexStringToInt(split[3], 0));
-                    Pair<Integer, Integer> txQrxQ = parseHexColonHex(split[4]);
-                    long inode = Parsing.parseLongOrDefault(split[9], 0);
-                    conns.add(
-                            new IPConnection(type, lAddr.getLeft(), lAddr.getRight(), fAddr.getLeft(), fAddr.getRight(),
-                                    state, txQrxQ.getLeft(), txQrxQ.getRight(), pidMap.getOrDefault(inode, -1)));
-                }
-            }
-        }
+    @Override
+    public List<InternetProtocolStats.IPConnection> getConnections(boolean includeOwningProcess) {
+        List<InternetProtocolStats.IPConnection> conns = new ArrayList<>();
+        Map<Long, Integer> pidMap = includeOwningProcess ? ProcessStat.querySocketToPidMap() : Map.of();
+        conns.addAll(queryConnections(Protocol.TCP.name, 4, pidMap));
+        conns.addAll(queryConnections(Protocol.TCP.name, 6, pidMap));
+        conns.addAll(queryConnections(Protocol.UDP.name, 4, pidMap));
+        conns.addAll(queryConnections(Protocol.UDP.name, 6, pidMap));
         return conns;
-    }
-
-    /**
-     * Parses the ip addr.
-     *
-     * @param s     the encoded address and port
-     * @param order the byte order of the host that wrote the address
-     * @return the parse ip addr result
-     */
-    private static Pair<byte[], Integer> parseIpAddr(String s, ByteOrder order) {
-        int colon = s.indexOf(Symbol.C_COLON);
-        if (colon > 0 && colon < s.length()) {
-            byte[] first = Parsing.hexWordsToByteArray(s.substring(0, colon), order);
-            int second = Parsing.hexStringToInt(s.substring(colon + 1), 0);
-            return new Pair<>(first, second);
-        }
-        return new Pair<>(Normal.EMPTY_BYTE_ARRAY, 0);
-    }
-
-    /**
-     * Parses the hex colon hex.
-     *
-     * @param s the s
-     * @return the parse hex colon hex result
-     */
-    private static Pair<Integer, Integer> parseHexColonHex(String s) {
-        int colon = s.indexOf(Symbol.C_COLON);
-        if (colon > 0 && colon < s.length()) {
-            int first = Parsing.hexStringToInt(s.substring(0, colon), 0);
-            int second = Parsing.hexStringToInt(s.substring(colon + 1), 0);
-            return new Pair<>(first, second);
-        }
-        return new Pair<>(0, 0);
     }
 
     /**
@@ -247,6 +192,72 @@ public class LinuxInternetProtocolStats extends AbstractInternetProtocolStats {
     }
 
     /**
+     * Parses Linux socket table lines.
+     *
+     * @param type   The connection type, such as {@code tcp4}.
+     * @param lines  The socket table lines.
+     * @param pidMap A map from socket inode to process ID.
+     * @param order  The byte order of the host that wrote the lines.
+     * @return The parsed connections.
+     */
+    static List<IPConnection> parseConnections(
+            String type,
+            List<String> lines,
+            Map<Long, Integer> pidMap,
+            ByteOrder order) {
+        List<IPConnection> conns = new ArrayList<>();
+        for (String s : lines) {
+            if (s.indexOf(Symbol.C_COLON) >= 0) {
+                String[] split = Pattern.SPACES_PATTERN.split(s.trim());
+                if (split.length > 9) {
+                    Pair<byte[], Integer> lAddr = parseIpAddr(split[1], order);
+                    Pair<byte[], Integer> fAddr = parseIpAddr(split[2], order);
+                    TcpState state = TcpState.fromLinuxState(Parsing.hexStringToInt(split[3], 0));
+                    Pair<Integer, Integer> txQrxQ = parseHexColonHex(split[4]);
+                    long inode = Parsing.parseLongOrDefault(split[9], 0);
+                    conns.add(
+                            new IPConnection(type, lAddr.getLeft(), lAddr.getRight(), fAddr.getLeft(), fAddr.getRight(),
+                                    state, txQrxQ.getLeft(), txQrxQ.getRight(), pidMap.getOrDefault(inode, -1)));
+                }
+            }
+        }
+        return conns;
+    }
+
+    /**
+     * Parses the hex colon hex.
+     *
+     * @param s the s
+     * @return the parse hex colon hex result
+     */
+    private static Pair<Integer, Integer> parseHexColonHex(String s) {
+        int colon = s.indexOf(Symbol.C_COLON);
+        if (colon > 0 && colon < s.length()) {
+            int first = Parsing.hexStringToInt(s.substring(0, colon), 0);
+            int second = Parsing.hexStringToInt(s.substring(colon + 1), 0);
+            return new Pair<>(first, second);
+        }
+        return new Pair<>(0, 0);
+    }
+
+    /**
+     * Parses the ip addr.
+     *
+     * @param s     the encoded address and port
+     * @param order the byte order of the host that wrote the address
+     * @return the parse ip addr result
+     */
+    private static Pair<byte[], Integer> parseIpAddr(String s, ByteOrder order) {
+        int colon = s.indexOf(Symbol.C_COLON);
+        if (colon > 0 && colon < s.length()) {
+            byte[] first = Parsing.hexWordsToByteArray(s.substring(0, colon), order);
+            int second = Parsing.hexStringToInt(s.substring(colon + 1), 0);
+            return new Pair<>(first, second);
+        }
+        return new Pair<>(Normal.EMPTY_BYTE_ARRAY, 0);
+    }
+
+    /**
      * Parses one paired heading and value section from {@code /proc/net/snmp} by counter name.
      *
      * @param lines  the file contents
@@ -269,25 +280,23 @@ public class LinuxInternetProtocolStats extends AbstractInternetProtocolStats {
     }
 
     /**
-     * Returns the connections.
+     * Queries the connections.
      *
-     * @return the get connections result
+     * @param protocol the protocol
+     * @param ipver    the ipver
+     * @param pidMap   the pid map
+     * @return the query connections result
      */
-    @Override
-    public List<InternetProtocolStats.IPConnection> getConnections() {
-        List<InternetProtocolStats.IPConnection> conns = new ArrayList<>();
-        Map<Long, Integer> pidMap = ProcessStat.querySocketToPidMap();
-        conns.addAll(queryConnections(Protocol.TCP.name, 4, pidMap));
-        conns.addAll(queryConnections(Protocol.TCP.name, 6, pidMap));
-        conns.addAll(queryConnections(Protocol.UDP.name, 4, pidMap));
-        conns.addAll(queryConnections(Protocol.UDP.name, 6, pidMap));
-        return conns;
+    private static List<IPConnection> queryConnections(String protocol, int ipver, Map<Long, Integer> pidMap) {
+        return parseConnections(
+                protocol + ipver,
+                Builder.readFile(ProcPath.NET + Symbol.SLASH + protocol + (ipver == 6 ? Symbol.SIX : Normal.EMPTY)),
+                pidMap,
+                ByteOrder.nativeOrder());
     }
 
     /**
-     * The TcpStat enum.
-     *
-     * @author Kimi Liu
+     * Identifies the TCP fields read from the Linux protocol statistics table.
      */
     private enum TcpStat {
         /**

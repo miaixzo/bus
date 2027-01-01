@@ -92,6 +92,47 @@ public class MaskingProcessor {
     }
 
     /**
+     * Applies a masking rule.
+     *
+     * @param text The text content.
+     * @param rule The masking rule.
+     * @return The masked text.
+     */
+    private String applyMaskingRule(final String text, final TextMaskingRule rule) {
+        if (StringKit.isBlank(text) || StringKit.isBlank(rule.getPattern())) {
+            return text;
+        }
+
+        final Pattern pattern = Pattern.compile(rule.getPattern());
+        final Matcher matcher = pattern.matcher(text);
+
+        final StringBuilder sb = new StringBuilder();
+
+        while (matcher.find()) {
+            final String matched = matcher.group();
+            final String replacement = switch (rule.getMasking()) {
+                case FULL ->
+                        // Full masking: replace the entire matched content with the mask character
+                        StringKit.repeat(rule.getMaskChar(), matched.length());
+                case PARTIAL ->
+                        // Partial masking: preserve some of the original content
+                        partialMask(matched, rule.getPreserveLeft(), rule.getPreserveRight(), rule.getMaskChar());
+                case REPLACE ->
+                        // Replacement masking: replace with the specified text
+                        rule.getReplacement();
+                default -> matched;
+            };
+
+            // Handle special characters in the regular expression
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+        }
+
+        matcher.appendTail(sb);
+
+        return sb.toString();
+    }
+
+    /**
      * Checks if the text is HTML content.
      *
      * @param text The text content.
@@ -168,41 +209,6 @@ public class MaskingProcessor {
     }
 
     /**
-     * Processes text content based on the context.
-     *
-     * @param text    The text content.
-     * @param tagName The name of the current tag.
-     * @return The processed text.
-     */
-    private String processTextContentWithContext(final String text, final String tagName) {
-        if (StringKit.isBlank(text)) {
-            return text;
-        }
-
-        String result = text;
-
-        for (final TextMaskingRule rule : rules) {
-            // Check if filtering by tag is needed
-            if (tagName != null) {
-                // If only specific tags are included and the current tag is not in the list, skip
-                if (!rule.getIncludeTags().isEmpty() && !rule.getIncludeTags().contains(tagName)) {
-                    continue;
-                }
-
-                // If the current tag is in the exclude list, skip
-                if (rule.getExcludeTags().contains(tagName)) {
-                    continue;
-                }
-            }
-
-            // Apply the masking rule
-            result = applyMaskingRule(result, rule);
-        }
-
-        return result;
-    }
-
-    /**
      * Masks plain text.
      *
      * @param text The text content.
@@ -216,47 +222,6 @@ public class MaskingProcessor {
         }
 
         return result;
-    }
-
-    /**
-     * Applies a masking rule.
-     *
-     * @param text The text content.
-     * @param rule The masking rule.
-     * @return The masked text.
-     */
-    private String applyMaskingRule(final String text, final TextMaskingRule rule) {
-        if (StringKit.isBlank(text) || StringKit.isBlank(rule.getPattern())) {
-            return text;
-        }
-
-        final Pattern pattern = Pattern.compile(rule.getPattern());
-        final Matcher matcher = pattern.matcher(text);
-
-        final StringBuilder sb = new StringBuilder();
-
-        while (matcher.find()) {
-            final String matched = matcher.group();
-            final String replacement = switch (rule.getMasking()) {
-                case FULL ->
-                        // Full masking: replace the entire matched content with the mask character
-                        StringKit.repeat(rule.getMaskChar(), matched.length());
-                case PARTIAL ->
-                        // Partial masking: preserve some of the original content
-                        partialMask(matched, rule.getPreserveLeft(), rule.getPreserveRight(), rule.getMaskChar());
-                case REPLACE ->
-                        // Replacement masking: replace with the specified text
-                        rule.getReplacement();
-                default -> matched;
-            };
-
-            // Handle special characters in the regular expression
-            matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
-        }
-
-        matcher.appendTail(sb);
-
-        return sb.toString();
     }
 
     /**
@@ -302,6 +267,41 @@ public class MaskingProcessor {
         }
 
         return sb.toString();
+    }
+
+    /**
+     * Processes text content based on the context.
+     *
+     * @param text    The text content.
+     * @param tagName The name of the current tag.
+     * @return The processed text.
+     */
+    private String processTextContentWithContext(final String text, final String tagName) {
+        if (StringKit.isBlank(text)) {
+            return text;
+        }
+
+        String result = text;
+
+        for (final TextMaskingRule rule : rules) {
+            // Check if filtering by tag is needed
+            if (tagName != null) {
+                // If only specific tags are included and the current tag is not in the list, skip
+                if (!rule.getIncludeTags().isEmpty() && !rule.getIncludeTags().contains(tagName)) {
+                    continue;
+                }
+
+                // If the current tag is in the exclude list, skip
+                if (rule.getExcludeTags().contains(tagName)) {
+                    continue;
+                }
+            }
+
+            // Apply the masking rule
+            result = applyMaskingRule(result, rule);
+        }
+
+        return result;
     }
 
 }

@@ -54,25 +54,6 @@ public class LlmPriceTable {
     }
 
     /**
-     * Register or override the per-token price for a model.
-     *
-     * @param model               model identifier, e.g. "gpt-4o"
-     * @param inputUsdPerMillion  input token price in USD per million tokens
-     * @param outputUsdPerMillion output token price in USD per million tokens
-     * @throws IllegalArgumentException if the model is blank or either price is negative or non-finite
-     */
-    public static void register(String model, double inputUsdPerMillion, double outputUsdPerMillion) {
-        if (model == null || model.isBlank()) {
-            throw new IllegalArgumentException("LLM model must not be blank");
-        }
-        if (!Double.isFinite(inputUsdPerMillion) || inputUsdPerMillion < 0 || !Double.isFinite(outputUsdPerMillion)
-                || outputUsdPerMillion < 0) {
-            throw new IllegalArgumentException("LLM prices must be finite and non-negative");
-        }
-        PRICES.put(model, new double[] { inputUsdPerMillion, outputUsdPerMillion });
-    }
-
-    /**
      * Estimate cost in USD for the given model and token counts. Returns 0 if the model is not in the price table.
      *
      * @param model        model name
@@ -93,6 +74,25 @@ public class LlmPriceTable {
             return 0.0;
         }
         return (inputTokens * p[0] + outputTokens * p[1]) / 1_000_000.0;
+    }
+
+    /**
+     * Register or override the per-token price for a model.
+     *
+     * @param model               model identifier, e.g. "gpt-4o"
+     * @param inputUsdPerMillion  input token price in USD per million tokens
+     * @param outputUsdPerMillion output token price in USD per million tokens
+     * @throws IllegalArgumentException if the model is blank or either price is negative or non-finite
+     */
+    public static void register(String model, double inputUsdPerMillion, double outputUsdPerMillion) {
+        if (model == null || model.isBlank()) {
+            throw new IllegalArgumentException("LLM model must not be blank");
+        }
+        if (!Double.isFinite(inputUsdPerMillion) || inputUsdPerMillion < 0 || !Double.isFinite(outputUsdPerMillion)
+                || outputUsdPerMillion < 0) {
+            throw new IllegalArgumentException("LLM prices must be finite and non-negative");
+        }
+        PRICES.put(model, new double[] { inputUsdPerMillion, outputUsdPerMillion });
     }
 
 }

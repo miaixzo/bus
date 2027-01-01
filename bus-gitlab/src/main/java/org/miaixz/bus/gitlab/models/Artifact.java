@@ -66,63 +66,14 @@ public class Artifact implements Serializable {
     }
 
     /**
-     * Returns the file type.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public FileType getFileType() {
-        return fileType;
-    }
-
-    /**
-     * Sets the file type.
-     *
-     * @param fileType the file type value
-     */
-
-    public void setFileType(FileType fileType) {
-        this.fileType = fileType;
-    }
-
-    /**
-     * Returns the size.
-     *
-     * @return the result
-     */
-
-    public Long getSize() {
-        return size;
-    }
-
-    /**
-     * Sets the size.
-     *
-     * @param size the size value
-     */
-
-    public void setSize(Long size) {
-        this.size = size;
-    }
-
-    /**
-     * Returns the filename.
-     *
-     * @return the result
-     */
-
-    public String getFilename() {
-        return filename;
-    }
-
-    /**
-     * Sets the filename.
-     *
-     * @param filename the filename value
-     */
-
-    public void setFilename(String filename) {
-        this.filename = filename;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -136,6 +87,36 @@ public class Artifact implements Serializable {
     }
 
     /**
+     * Returns the filename.
+     *
+     * @return the result
+     */
+
+    public String getFilename() {
+        return filename;
+    }
+
+    /**
+     * Returns the file type.
+     *
+     * @return the result
+     */
+
+    public FileType getFileType() {
+        return fileType;
+    }
+
+    /**
+     * Returns the size.
+     *
+     * @return the result
+     */
+
+    public Long getSize() {
+        return size;
+    }
+
+    /**
      * Sets the file format.
      *
      * @param fileFormat the file format value
@@ -146,20 +127,37 @@ public class Artifact implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the filename.
      *
-     * @return the result
+     * @param filename the filename value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setFilename(String filename) {
+        this.filename = filename;
+    }
+
+    /**
+     * Sets the file type.
+     *
+     * @param fileType the file type value
+     */
+
+    public void setFileType(FileType fileType) {
+        this.fileType = fileType;
+    }
+
+    /**
+     * Sets the size.
+     *
+     * @param size the size value
+     */
+
+    public void setSize(Long size) {
+        this.size = size;
     }
 
     /**
      * The file type enum.
-     *
-     * @author Kimi Liu
      */
     public enum FileType {
 
@@ -186,6 +184,17 @@ public class Artifact implements Serializable {
         private static JacksonJsonEnumCodec<FileType> enumCodec = new JacksonJsonEnumCodec<>(FileType.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Executes the for value operation.
          *
          * @param value the value value
@@ -205,17 +214,6 @@ public class Artifact implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

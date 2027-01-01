@@ -83,21 +83,6 @@ public class EngineClassifier {
     }
 
     /**
-     * Parses a browser engine.
-     *
-     * @param text User-Agent text to classify, or null
-     * @return first registered matching classifier, or the shared unknown classifier when none matches
-     */
-    public static EngineClassifier parse(final String text) {
-        for (final EngineClassifier engine : ENGINES) {
-            if (engine.matches(text)) {
-                return engine;
-            }
-        }
-        return UNKNOWN;
-    }
-
-    /**
      * Adds a custom browser-engine classifier.
      *
      * @param name non-blank engine name used to derive the version pattern
@@ -114,44 +99,6 @@ public class EngineClassifier {
      */
     public static List<EngineClassifier> engines() {
         return List.copyOf(ENGINES);
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return non-blank engine name
-     */
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Returns whether this browser engine matches the text.
-     *
-     * @param text User-Agent text to search, or null
-     * @return true when the recognition pattern occurs in the supplied text
-     */
-    public boolean matches(final String text) {
-        return PlatformMatcher.contains(rule, text);
-    }
-
-    /**
-     * Returns the parsed browser-engine version.
-     *
-     * @param text User-Agent text from which to extract a version, or null
-     * @return first capture of the name-derived version pattern, or null for an unknown classifier or absent match
-     */
-    public String version(final String text) {
-        return unknown() ? null : PlatformMatcher.group1(versionRule, text);
-    }
-
-    /**
-     * Returns whether this classifier is unknown.
-     *
-     * @return true when unknown
-     */
-    public boolean unknown() {
-        return Normal.UNKNOWN.equals(name);
     }
 
     /**
@@ -176,6 +123,40 @@ public class EngineClassifier {
     }
 
     /**
+     * Returns whether this browser engine matches the text.
+     *
+     * @param text User-Agent text to search, or null
+     * @return true when the recognition pattern occurs in the supplied text
+     */
+    public boolean matches(final String text) {
+        return PlatformMatcher.contains(rule, text);
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return non-blank engine name
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
+     * Parses a browser engine.
+     *
+     * @param text User-Agent text to classify, or null
+     * @return first registered matching classifier, or the shared unknown classifier when none matches
+     */
+    public static EngineClassifier parse(final String text) {
+        for (final EngineClassifier engine : ENGINES) {
+            if (engine.matches(text)) {
+                return engine;
+            }
+        }
+        return UNKNOWN;
+    }
+
+    /**
      * Returns the rendering engine name.
      *
      * @return rendering engine name
@@ -183,6 +164,25 @@ public class EngineClassifier {
     @Override
     public String toString() {
         return name;
+    }
+
+    /**
+     * Returns whether this classifier is unknown.
+     *
+     * @return true when unknown
+     */
+    public boolean unknown() {
+        return Normal.UNKNOWN.equals(name);
+    }
+
+    /**
+     * Returns the parsed browser-engine version.
+     *
+     * @param text User-Agent text from which to extract a version, or null
+     * @return first capture of the name-derived version pattern, or null for an unknown classifier or absent match
+     */
+    public String version(final String text) {
+        return unknown() ? null : PlatformMatcher.group1(versionRule, text);
     }
 
 }

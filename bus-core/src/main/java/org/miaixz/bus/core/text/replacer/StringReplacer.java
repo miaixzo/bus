@@ -44,19 +44,6 @@ public abstract class StringReplacer implements UnaryOperatorX<CharSequence>, Se
     }
 
     /**
-     * Abstract method to perform a partial string replacement. This method defines the logic for replacing a portion of
-     * the input text.
-     *
-     * @param text The character sequence being processed.
-     * @param pos  The current position in the character sequence.
-     * @param out  The {@code StringBuilder} to which the replaced or original characters are appended.
-     * @return The number of characters consumed from the input {@code text} by this replacement operation. Return 0 to
-     *         indicate that no replacement occurred at the current position, and the original character at {@code pos}
-     *         should be appended.
-     */
-    protected abstract int replace(CharSequence text, int pos, StringBuilder out);
-
-    /**
      * Executes the replacement operation on the given character sequence. It iterates through the input text, applying
      * the replacement logic defined in {@link #replace(CharSequence, int, StringBuilder)} to relevant parts, and
      * keeping other parts unchanged.
@@ -85,5 +72,18 @@ public abstract class StringReplacer implements UnaryOperatorX<CharSequence>, Se
         }
         return builder;
     }
+
+    /**
+     * Abstract method to perform a partial string replacement. This method defines the logic for replacing a portion of
+     * the input text.
+     *
+     * @param text The character sequence being processed.
+     * @param pos  The current position in the character sequence.
+     * @param out  The {@code StringBuilder} to which the replaced or original characters are appended.
+     * @return The number of characters consumed from the input {@code text} by this replacement operation. Return 0 to
+     *         indicate that no replacement occurred at the current position, and the original character at {@code pos}
+     *         should be appended.
+     */
+    protected abstract int replace(CharSequence text, int pos, StringBuilder out);
 
 }

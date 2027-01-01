@@ -50,13 +50,25 @@ public class NumberValidator {
     }
 
     /**
-     * Checks if a float value is equal to zero within a small tolerance.
+     * Checks if two float values are not equal within a small tolerance.
      *
-     * @param val The float value.
-     * @return {@code true} if the value is close to zero.
+     * @param a The first float value.
+     * @param b The second float value.
+     * @return {@code true} if the values are not close to each other.
      */
-    public static boolean isEqualToZero(float val) {
-        return Math.copySign(val, 1.0) < FLOAT_EPSILON;
+    public static boolean isDifferent(float a, float b) {
+        return Math.copySign(a - b, 1.0) >= FLOAT_EPSILON;
+    }
+
+    /**
+     * Checks if two double values are not equal within a small tolerance.
+     *
+     * @param a The first double value.
+     * @param b The second double value.
+     * @return {@code true} if the values are not close to each other.
+     */
+    public static boolean isDifferent(double a, double b) {
+        return Math.copySign(a - b, 1.0) >= DOUBLE_EPSILON;
     }
 
     /**
@@ -67,6 +79,34 @@ public class NumberValidator {
      */
     public static boolean isDifferentFromZero(float val) {
         return Math.copySign(val, 1.0) > FLOAT_EPSILON;
+    }
+
+    /**
+     * Checks if a double value is not equal to zero within a small tolerance.
+     *
+     * @param val The double value.
+     * @return {@code true} if the value is not close to zero.
+     */
+    public static boolean isDifferentFromZero(double val) {
+        return Math.copySign(val, 1.0) > DOUBLE_EPSILON;
+    }
+
+    /**
+     * Checks if the string is a floating-point number.
+     *
+     * @param s The string to check.
+     * @return {@code true} if the string is a {@link Double}, {@code false} otherwise.
+     */
+    public static boolean isDouble(final String s) {
+        if (StringKit.isBlank(s)) {
+            return false;
+        }
+        try {
+            Double.parseDouble(s);
+        } catch (final NumberFormatException ignore) {
+            return false;
+        }
+        return s.contains(Symbol.DOT);
     }
 
     /**
@@ -81,14 +121,24 @@ public class NumberValidator {
     }
 
     /**
-     * Checks if two float values are not equal within a small tolerance.
+     * Checks if two double values are equal within a small tolerance.
      *
-     * @param a The first float value.
-     * @param b The second float value.
-     * @return {@code true} if the values are not close to each other.
+     * @param a The first double value.
+     * @param b The second double value.
+     * @return {@code true} if the values are close to each other.
      */
-    public static boolean isDifferent(float a, float b) {
-        return Math.copySign(a - b, 1.0) >= FLOAT_EPSILON;
+    public static boolean isEqual(double a, double b) {
+        return Math.copySign(a - b, 1.0) <= DOUBLE_EPSILON || (a == b) || (Double.isNaN(a) && Double.isNaN(b));
+    }
+
+    /**
+     * Checks if a float value is equal to zero within a small tolerance.
+     *
+     * @param val The float value.
+     * @return {@code true} if the value is close to zero.
+     */
+    public static boolean isEqualToZero(float val) {
+        return Math.copySign(val, 1.0) < FLOAT_EPSILON;
     }
 
     /**
@@ -102,35 +152,60 @@ public class NumberValidator {
     }
 
     /**
-     * Checks if a double value is not equal to zero within a small tolerance.
+     * Checks if the string is an integer.
      *
-     * @param val The double value.
-     * @return {@code true} if the value is not close to zero.
+     * <p>
+     * Supported formats:
+     * <ol>
+     * <li>Decimal, cannot contain leading zeros.</li>
+     * <li>Octal (starting with 0).</li>
+     * <li>Hexadecimal (starting with 0x or 0X).</li>
+     * </ol>
+     *
+     * @param s The string to validate. It can only contain signs, digits, and {@literal X/x}.
+     * @return {@code true} if the string is an {@link Integer}, {@code false} otherwise.
+     * @see Integer#decode(String)
      */
-    public static boolean isDifferentFromZero(double val) {
-        return Math.copySign(val, 1.0) > DOUBLE_EPSILON;
+    public static boolean isInteger(final String s) {
+        if (!isNumber(s)) {
+            return false;
+        }
+        try {
+            Integer.decode(s);
+        } catch (final NumberFormatException e) {
+            return false;
+        }
+        return true;
     }
 
     /**
-     * Checks if two double values are equal within a small tolerance.
+     * Checks if the string is a Long.
+     * <p>
+     * Supported formats:
+     * <ol>
+     * <li>Decimal, cannot contain leading zeros.</li>
+     * <li>Octal (starting with 0).</li>
+     * <li>Hexadecimal (starting with 0x or 0X).</li>
+     * </ol>
      *
-     * @param a The first double value.
-     * @param b The second double value.
-     * @return {@code true} if the values are close to each other.
+     * @param s The string to validate. It can only contain signs, digits, {@literal X/x}, and the suffix
+     *          {@literal L/l}.
+     * @return {@code true} if the string is a {@link Long}, {@code false} otherwise.
      */
-    public static boolean isEqual(double a, double b) {
-        return Math.copySign(a - b, 1.0) <= DOUBLE_EPSILON || (a == b) || (Double.isNaN(a) && Double.isNaN(b));
-    }
-
-    /**
-     * Checks if two double values are not equal within a small tolerance.
-     *
-     * @param a The first double value.
-     * @param b The second double value.
-     * @return {@code true} if the values are not close to each other.
-     */
-    public static boolean isDifferent(double a, double b) {
-        return Math.copySign(a - b, 1.0) >= DOUBLE_EPSILON;
+    public static boolean isLong(final String s) {
+        if (!isNumber(s)) {
+            return false;
+        }
+        final char lastChar = s.charAt(s.length() - 1);
+        if (lastChar == 'l' || lastChar == Symbol.C_L) {
+            return true;
+        }
+        try {
+            Long.decode(s);
+        } catch (final NumberFormatException e) {
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -256,81 +331,6 @@ public class NumberValidator {
         // allowSigns is true iff the val ends in 'E'
         // found digit it to make sure weird stuff like '.' and '1E-' doesn't pass
         return !allowSigns && foundDigit;
-    }
-
-    /**
-     * Checks if the string is an integer.
-     *
-     * <p>
-     * Supported formats:
-     * <ol>
-     * <li>Decimal, cannot contain leading zeros.</li>
-     * <li>Octal (starting with 0).</li>
-     * <li>Hexadecimal (starting with 0x or 0X).</li>
-     * </ol>
-     *
-     * @param s The string to validate. It can only contain signs, digits, and {@literal X/x}.
-     * @return {@code true} if the string is an {@link Integer}, {@code false} otherwise.
-     * @see Integer#decode(String)
-     */
-    public static boolean isInteger(final String s) {
-        if (!isNumber(s)) {
-            return false;
-        }
-        try {
-            Integer.decode(s);
-        } catch (final NumberFormatException e) {
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * Checks if the string is a Long.
-     * <p>
-     * Supported formats:
-     * <ol>
-     * <li>Decimal, cannot contain leading zeros.</li>
-     * <li>Octal (starting with 0).</li>
-     * <li>Hexadecimal (starting with 0x or 0X).</li>
-     * </ol>
-     *
-     * @param s The string to validate. It can only contain signs, digits, {@literal X/x}, and the suffix
-     *          {@literal L/l}.
-     * @return {@code true} if the string is a {@link Long}, {@code false} otherwise.
-     */
-    public static boolean isLong(final String s) {
-        if (!isNumber(s)) {
-            return false;
-        }
-        final char lastChar = s.charAt(s.length() - 1);
-        if (lastChar == 'l' || lastChar == Symbol.C_L) {
-            return true;
-        }
-        try {
-            Long.decode(s);
-        } catch (final NumberFormatException e) {
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * Checks if the string is a floating-point number.
-     *
-     * @param s The string to check.
-     * @return {@code true} if the string is a {@link Double}, {@code false} otherwise.
-     */
-    public static boolean isDouble(final String s) {
-        if (StringKit.isBlank(s)) {
-            return false;
-        }
-        try {
-            Double.parseDouble(s);
-        } catch (final NumberFormatException ignore) {
-            return false;
-        }
-        return s.contains(Symbol.DOT);
     }
 
     /**

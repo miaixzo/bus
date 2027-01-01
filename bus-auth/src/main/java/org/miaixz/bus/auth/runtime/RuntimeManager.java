@@ -96,21 +96,36 @@ public class RuntimeManager implements Lifecycle, AutoCloseable {
     }
 
     /**
-     * Returns the read-only Blueprint state gateway.
-     *
-     * @return runtime Roster
+     * Idempotently rejects new authentication and reload operations without closing externally owned dependencies. The
+     * Roster remains readable and continues to expose the last successfully committed immutable snapshot.
      */
-    public Roster roster() {
-        return roster;
+    @Override
+    public void close() {
+        Logger.info(
+                true,
+                "Auth",
+                "Authentication runtime close started: revision={}, state={}",
+                roster.revision().value(),
+                lifecycle.state());
+        lifecycle.close();
+        containers.current().retire();
+        reloadService.close();
+        Logger.info(
+                false,
+                "Auth",
+                "Authentication runtime close completed: revision={}, state={}",
+                roster.revision().value(),
+                lifecycle.state());
     }
 
     /**
-     * Returns the capability dispatch gateway.
+     * Returns the current externally observable runtime lifecycle state.
      *
-     * @return runtime capability dispatcher
+     * @return RUNNING before close, CLOSING during close, or CLOSED afterward
      */
-    public Dispatcher dispatcher() {
-        return dispatcher;
+    @Override
+    public Lifecycle.State state() {
+        return lifecycle.state();
     }
 
     /**
@@ -120,6 +135,15 @@ public class RuntimeManager implements Lifecycle, AutoCloseable {
      */
     public RuntimeDescriptor descriptor() {
         return descriptor;
+    }
+
+    /**
+     * Returns the capability dispatch gateway.
+     *
+     * @return runtime capability dispatcher
+     */
+    public Dispatcher dispatcher() {
+        return dispatcher;
     }
 
     /**
@@ -151,36 +175,12 @@ public class RuntimeManager implements Lifecycle, AutoCloseable {
     }
 
     /**
-     * Returns the current externally observable runtime lifecycle state.
+     * Returns the read-only Blueprint state gateway.
      *
-     * @return RUNNING before close, CLOSING during close, or CLOSED afterward
+     * @return runtime Roster
      */
-    @Override
-    public Lifecycle.State state() {
-        return lifecycle.state();
-    }
-
-    /**
-     * Idempotently rejects new authentication and reload operations without closing externally owned dependencies. The
-     * Roster remains readable and continues to expose the last successfully committed immutable snapshot.
-     */
-    @Override
-    public void close() {
-        Logger.info(
-                true,
-                "Auth",
-                "Authentication runtime close started: revision={}, state={}",
-                roster.revision().value(),
-                lifecycle.state());
-        lifecycle.close();
-        containers.current().retire();
-        reloadService.close();
-        Logger.info(
-                false,
-                "Auth",
-                "Authentication runtime close completed: revision={}, state={}",
-                roster.revision().value(),
-                lifecycle.state());
+    public Roster roster() {
+        return roster;
     }
 
 }

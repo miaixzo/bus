@@ -71,6 +71,144 @@ public class AffixRewriteHandler extends ScopedProviderHandler<Object, AffixRule
     }
 
     /**
+     * Returns the handler order used to rewrite table names before later SQL handlers execute.
+     *
+     * @return an order immediately after the minimum handler order
+     */
+    @Override
+    public int getOrder() {
+        return MIN_VALUE + 1;
+    }
+
+    /**
+     * Rewrites physical table references before a Mapper query is executed.
+     *
+     * @param result        invocation result placeholder supplied by the interceptor
+     * @param executor      MyBatis executor handling the query
+     * @param ms            mapped statement being executed
+     * @param parameter     query parameter object
+     * @param rowBounds     query row bounds
+     * @param resultHandler optional MyBatis result handler
+     * @param boundSql      bound SQL produced for the current query
+     */
+    @Override
+    public void query(
+            Object result,
+            Executor executor,
+            MappedStatement ms,
+            Object parameter,
+            RowBounds rowBounds,
+            ResultHandler resultHandler,
+            BoundSql boundSql) {
+        AffixRuleConfig currentConfig = current();
+        if (currentConfig == null || currentConfig.getProvider() == null) {
+            Logger.trace(true, "Mapper", "Affix rule config not found, skipping: method={}", ms.getId());
+            return;
+        }
+        processSqlInMappedStatement(ms, boundSql, parameter, currentConfig);
+    }
+
+    /**
+     * Rewrites physical table references before a Mapper insert, update, or delete is executed.
+     *
+     * @param executor  MyBatis executor handling the statement
+     * @param ms        mapped statement being executed
+     * @param parameter statement parameter object
+     */
+    @Override
+    public void update(Executor executor, MappedStatement ms, Object parameter) {
+        AffixRuleConfig currentConfig = current();
+        if (currentConfig == null || currentConfig.getProvider() == null) {
+            Logger.trace(true, "Mapper", "Affix rule config not found, skipping: method={}", ms.getId());
+            return;
+        }
+        processSqlInMappedStatement(ms, null, parameter, currentConfig);
+    }
+
+    /**
+     * Captures thread-local affix rules from the current Mapper context.
+     *
+     * @return context-specific affix rules, or {@code null} when none are configured
+     */
+    @Override
+    protected AffixRuleConfig capture() {
+        Context.MapperConfig contextConfig = Context.getMapperConfig();
+        return contextConfig != null ? contextConfig.getAffix() : null;
+    }
+
+    /**
+     * Resolves whether affix rewriting is enabled for a datasource scope.
+     *
+     * @param datasourceKey effective datasource key
+     * @param properties    flattened Mapper properties
+     * @return {@code true} when affix rewriting is enabled
+     */
+    @Override
+    protected boolean enabled(String datasourceKey, Properties properties) {
+        if (properties == null) {
+            return true;
+        }
+        String key = StringKit.isNotEmpty(datasourceKey) ? datasourceKey : getDatasourceKey();
+        String datasourceEnabledKey = key + Symbol.DOT + Args.AFFIX_KEY + Symbol.DOT + Args.PROP_ENABLED;
+        String sharedEnabledKey = Args.SHARED_KEY + Symbol.DOT + Args.AFFIX_KEY + Symbol.DOT + Args.PROP_ENABLED;
+        String defaultEnabledKey = Normal.DEFAULT + Symbol.DOT + Args.AFFIX_KEY + Symbol.DOT + Args.PROP_ENABLED;
+        return Boolean.parseBoolean(
+                properties.getProperty(
+                        datasourceEnabledKey,
+                        properties.getProperty(
+                                sharedEnabledKey,
+                                properties.getProperty(defaultEnabledKey, Normal.TRUE))));
+    }
+
+    /**
+     * Tests whether flattened Mapper properties contain an affix configuration scope.
+     *
+     * @param properties flattened Mapper properties
+     * @return {@code true} when at least one {@code affix.*} property is present
+     */
+    @Override
+    protected boolean hasScopeConfiguration(Properties properties) {
+        if (properties == null) {
+            return false;
+        }
+        String affixMarker = Symbol.DOT + Args.AFFIX_KEY + Symbol.DOT;
+        return properties.stringPropertyNames().stream().anyMatch(key -> key.contains(affixMarker));
+    }
+
+    /**
+     * Resolves effective affix rules for a datasource scope.
+     *
+     * @param datasourceKey effective datasource key
+     * @param properties    flattened Mapper properties
+     * @param provider      optional dynamic affix value provider
+     * @return resolved affix rules, or {@code null} when the feature is not configured
+     */
+    @Override
+    protected AffixRuleConfig resolve(String datasourceKey, Properties properties, AffixValueProvider provider) {
+        return resolveConfig(datasourceKey, properties, provider);
+    }
+
+    /**
+     * Returns the flattened property scope used to configure affix rewriting.
+     *
+     * @return the {@code affix} property scope
+     */
+    @Override
+    protected String scope() {
+        return Args.AFFIX_KEY;
+    }
+
+    /**
+     * Returns the provider contract accepted by this handler.
+     *
+     * @return affix value provider type
+     */
+    @Override
+    protected Class<AffixValueProvider> type() {
+        return AffixValueProvider.class;
+    }
+
+    /**
      * Resolves datasource, shared, and default affix settings into executable rules.
      * <p>
      * Datasource values take precedence over shared values, which take precedence over default values. A supplied
@@ -144,11 +282,21 @@ public class AffixRewriteHandler extends ScopedProviderHandler<Object, AffixRule
             String configuredSuffix = suffixValue;
             resolvedProvider = new AffixValueProvider() {
 
+                /**
+                 * Returns the configured table-name prefix.
+                 *
+                 * @return the table-name prefix
+                 */
                 @Override
                 public String getPrefix() {
                     return configuredPrefix;
                 }
 
+                /**
+                 * Returns the configured table-name suffix.
+                 *
+                 * @return the table-name suffix
+                 */
                 @Override
                 public String getSuffix() {
                     return configuredSuffix;
@@ -161,141 +309,19 @@ public class AffixRewriteHandler extends ScopedProviderHandler<Object, AffixRule
     }
 
     /**
-     * Returns the flattened property scope used to configure affix rewriting.
+     * Resolves the SQL text used as the next affix rewrite input.
      *
-     * @return the {@code affix} property scope
-     */
-    @Override
-    protected String scope() {
-        return Args.AFFIX_KEY;
-    }
-
-    /**
-     * Captures thread-local affix rules from the current Mapper context.
-     *
-     * @return context-specific affix rules, or {@code null} when none are configured
-     */
-    @Override
-    protected AffixRuleConfig capture() {
-        Context.MapperConfig contextConfig = Context.getMapperConfig();
-        return contextConfig != null ? contextConfig.getAffix() : null;
-    }
-
-    /**
-     * Returns the handler order used to rewrite table names before later SQL handlers execute.
-     *
-     * @return an order immediately after the minimum handler order
-     */
-    @Override
-    public int getOrder() {
-        return MIN_VALUE + 1;
-    }
-
-    /**
-     * Rewrites physical table references before a Mapper query is executed.
-     *
-     * @param result        invocation result placeholder supplied by the interceptor
-     * @param executor      MyBatis executor handling the query
-     * @param ms            mapped statement being executed
-     * @param parameter     query parameter object
-     * @param rowBounds     query row bounds
-     * @param resultHandler optional MyBatis result handler
-     * @param boundSql      bound SQL produced for the current query
-     */
-    @Override
-    public void query(
-            Object result,
-            Executor executor,
-            MappedStatement ms,
-            Object parameter,
-            RowBounds rowBounds,
-            ResultHandler resultHandler,
-            BoundSql boundSql) {
-        AffixRuleConfig currentConfig = current();
-        if (currentConfig == null || currentConfig.getProvider() == null) {
-            Logger.trace(true, "Mapper", "Affix rule config not found, skipping: method={}", ms.getId());
-            return;
-        }
-        processSqlInMappedStatement(ms, boundSql, parameter, currentConfig);
-    }
-
-    /**
-     * Rewrites physical table references before a Mapper insert, update, or delete is executed.
-     *
-     * @param executor  MyBatis executor handling the statement
-     * @param ms        mapped statement being executed
+     * @param ms        mapped statement whose SQL is being processed
      * @param parameter statement parameter object
+     * @param boundSql  current bound SQL, or {@code null} when unavailable
+     * @return current SQL text, including any rewrite produced by an earlier handler
      */
-    @Override
-    public void update(Executor executor, MappedStatement ms, Object parameter) {
-        AffixRuleConfig currentConfig = current();
-        if (currentConfig == null || currentConfig.getProvider() == null) {
-            Logger.trace(true, "Mapper", "Affix rule config not found, skipping: method={}", ms.getId());
-            return;
+    private String currentSql(MappedStatement ms, Object parameter, BoundSql boundSql) {
+        if (boundSql != null) {
+            return boundSql.getSql();
         }
-        processSqlInMappedStatement(ms, null, parameter, currentConfig);
-    }
-
-    /**
-     * Returns the provider contract accepted by this handler.
-     *
-     * @return affix value provider type
-     */
-    @Override
-    protected Class<AffixValueProvider> type() {
-        return AffixValueProvider.class;
-    }
-
-    /**
-     * Resolves effective affix rules for a datasource scope.
-     *
-     * @param datasourceKey effective datasource key
-     * @param properties    flattened Mapper properties
-     * @param provider      optional dynamic affix value provider
-     * @return resolved affix rules, or {@code null} when the feature is not configured
-     */
-    @Override
-    protected AffixRuleConfig resolve(String datasourceKey, Properties properties, AffixValueProvider provider) {
-        return resolveConfig(datasourceKey, properties, provider);
-    }
-
-    /**
-     * Resolves whether affix rewriting is enabled for a datasource scope.
-     *
-     * @param datasourceKey effective datasource key
-     * @param properties    flattened Mapper properties
-     * @return {@code true} when affix rewriting is enabled
-     */
-    @Override
-    protected boolean enabled(String datasourceKey, Properties properties) {
-        if (properties == null) {
-            return true;
-        }
-        String key = StringKit.isNotEmpty(datasourceKey) ? datasourceKey : getDatasourceKey();
-        String datasourceEnabledKey = key + Symbol.DOT + Args.AFFIX_KEY + Symbol.DOT + Args.PROP_ENABLED;
-        String sharedEnabledKey = Args.SHARED_KEY + Symbol.DOT + Args.AFFIX_KEY + Symbol.DOT + Args.PROP_ENABLED;
-        String defaultEnabledKey = Normal.DEFAULT + Symbol.DOT + Args.AFFIX_KEY + Symbol.DOT + Args.PROP_ENABLED;
-        return Boolean.parseBoolean(
-                properties.getProperty(
-                        datasourceEnabledKey,
-                        properties.getProperty(
-                                sharedEnabledKey,
-                                properties.getProperty(defaultEnabledKey, Normal.TRUE))));
-    }
-
-    /**
-     * Tests whether flattened Mapper properties contain an affix configuration scope.
-     *
-     * @param properties flattened Mapper properties
-     * @return {@code true} when at least one {@code affix.*} property is present
-     */
-    @Override
-    protected boolean hasScopeConfiguration(Properties properties) {
-        if (properties == null) {
-            return false;
-        }
-        String affixMarker = Symbol.DOT + Args.AFFIX_KEY + Symbol.DOT;
-        return properties.stringPropertyNames().stream().anyMatch(key -> key.contains(affixMarker));
+        String rewrittenSql = getSqlRewrite(ms);
+        return rewrittenSql != null ? rewrittenSql : getFreshBoundSql(ms, parameter).getSql();
     }
 
     /**
@@ -347,22 +373,6 @@ public class AffixRewriteHandler extends ScopedProviderHandler<Object, AffixRule
                     ms.getId(),
                     e.getClass().getSimpleName());
         }
-    }
-
-    /**
-     * Resolves the SQL text used as the next affix rewrite input.
-     *
-     * @param ms        mapped statement whose SQL is being processed
-     * @param parameter statement parameter object
-     * @param boundSql  current bound SQL, or {@code null} when unavailable
-     * @return current SQL text, including any rewrite produced by an earlier handler
-     */
-    private String currentSql(MappedStatement ms, Object parameter, BoundSql boundSql) {
-        if (boundSql != null) {
-            return boundSql.getSql();
-        }
-        String rewrittenSql = getSqlRewrite(ms);
-        return rewrittenSql != null ? rewrittenSql : getFreshBoundSql(ms, parameter).getSql();
     }
 
 }

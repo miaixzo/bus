@@ -25,6 +25,7 @@ import javax.crypto.spec.IvParameterSpec;
 
 import org.miaixz.bus.core.lang.Algorithm;
 import org.miaixz.bus.core.xyz.RandomKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.crypto.builtin.symmetric.Crypto;
 
@@ -59,7 +60,7 @@ public class ChaCha20 extends Crypto {
      */
     private static IvParameterSpec generateIvParam(byte[] iv) {
         if (null == iv) {
-            iv = RandomKit.randomBytes(12);
+            iv = RandomKit.randomBytes(12, Holder.getSecureRandom());
         }
         return new IvParameterSpec(iv);
     }

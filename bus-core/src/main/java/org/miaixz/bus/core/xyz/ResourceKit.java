@@ -51,63 +51,6 @@ public class ResourceKit {
     }
 
     /**
-     * Reads a classpath resource as a string using UTF-8 encoding.
-     *
-     * @param resource The path to the resource, relative to the classpath root.
-     * @return The resource content as a string.
-     */
-    public static String readString(final String resource) {
-        return getResource(resource).readString();
-    }
-
-    /**
-     * Reads a classpath resource as a string using a specified charset.
-     *
-     * @param resource The path to the resource.
-     * @param charset  The charset.
-     * @return The resource content as a string.
-     */
-    public static String readString(final String resource, final java.nio.charset.Charset charset) {
-        return getResource(resource).readString(charset);
-    }
-
-    /**
-     * Reads a classpath resource into a byte array.
-     *
-     * @param resource The path to the resource.
-     * @return The resource content as a byte array.
-     */
-    public static byte[] readBytes(final String resource) {
-        return getResource(resource).readBytes();
-    }
-
-    /**
-     * Gets an `InputStream` for a classpath resource.
-     *
-     * @param resource The classpath resource path.
-     * @return An `InputStream`.
-     * @throws InternalException if the resource is not found.
-     */
-    public static InputStream getStream(final String resource) throws InternalException {
-        return getResource(resource).getStream();
-    }
-
-    /**
-     * Gets an `InputStream` for a classpath resource, returning `null` if not found.
-     *
-     * @param resource The classpath resource path.
-     * @return An `InputStream`, or `null`.
-     */
-    public static InputStream getStreamSafe(final String resource) {
-        try {
-            return getResource(resource).getStream();
-        } catch (final InternalException e) {
-            // ignore
-        }
-        return null;
-    }
-
-    /**
      * Gets a `BufferedReader` for a classpath resource using UTF-8 encoding.
      *
      * @param resource The classpath resource path.
@@ -126,77 +69,6 @@ public class ResourceKit {
      */
     public static BufferedReader getReader(final String resource, final java.nio.charset.Charset charset) {
         return getResource(resource).getReader(charset);
-    }
-
-    /**
-     * Gets the URL for a resource.
-     *
-     * @param resource The resource path relative to the classpath.
-     * @return The resource URL.
-     * @throws InternalException if an IO error occurs.
-     */
-    public static URL getResourceUrl(final String resource) throws InternalException {
-        return getResourceUrl(resource, null);
-    }
-
-    /**
-     * Gets a list of URLs for all resources with a given name.
-     *
-     * @param resource The resource path.
-     * @return A list of resource URLs.
-     */
-    public static List<URL> getResourceUrls(final String resource) {
-        return getResourceUrls(resource, null);
-    }
-
-    /**
-     * Gets a filtered list of URLs for all resources with a given name.
-     *
-     * @param resource The resource path.
-     * @param filter   A predicate to filter the resources.
-     * @return A list of resource URLs.
-     */
-    public static List<URL> getResourceUrls(final String resource, final PredicateX<URL> filter) {
-        return IteratorKit.filterToList(getResourceUrlIter(resource), filter);
-    }
-
-    /**
-     * Gets an iterator for all resource URLs with a given name.
-     *
-     * @param resource The resource path.
-     * @return An iterator of resource URLs.
-     */
-    public static EnumerationIterator<URL> getResourceUrlIter(final String resource) {
-        return getResourceUrlIter(resource, null);
-    }
-
-    /**
-     * Gets an iterator for all resource URLs with a given name.
-     *
-     * @param resource    The resource path.
-     * @param classLoader The `ClassLoader`.
-     * @return An iterator of resource URLs.
-     */
-    public static EnumerationIterator<URL> getResourceUrlIter(final String resource, final ClassLoader classLoader) {
-        final Enumeration<URL> resources;
-        try {
-            resources = ObjectKit.defaultIfNull(classLoader, ClassKit::getClassLoader).getResources(resource);
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-        return new EnumerationIterator<>(resources);
-    }
-
-    /**
-     * Gets the URL for a resource relative to a base class or the classpath root.
-     *
-     * @param resource  The resource path.
-     * @param baseClass The base class for relative paths.
-     * @return The resource URL.
-     */
-    public static URL getResourceUrl(String resource, final Class<?> baseClass) {
-        resource = StringKit.toStringOrEmpty(resource);
-        return (null != baseClass) ? baseClass.getResource(resource) : ClassKit.getClassLoader().getResource(resource);
     }
 
     /**
@@ -267,32 +139,100 @@ public class ResourceKit {
     }
 
     /**
-     * Loads the content of a resource into a `Properties` object.
+     * Gets the URL for a resource.
      *
-     * @param properties The `Properties` object.
-     * @param resource   The resource.
-     * @param charset    The charset (ignored for XML files).
+     * @param resource The resource path relative to the classpath.
+     * @return The resource URL.
+     * @throws InternalException if an IO error occurs.
      */
-    public static void loadTo(
-            final Properties properties,
-            final Resource resource,
-            final java.nio.charset.Charset charset) {
-        Assert.notNull(properties);
-        Assert.notNull(resource);
-        final String filename = resource.getName();
-        if (filename != null && StringKit.endWithIgnoreCase(filename, ".xml")) {
-            try (final InputStream in = resource.getStream()) {
-                properties.loadFromXML(in);
-            } catch (final IOException e) {
-                throw new InternalException(e);
-            }
-        } else {
-            try (final BufferedReader reader = resource.getReader(ObjectKit.defaultIfNull(charset, Charset.UTF_8))) {
-                properties.load(reader);
-            } catch (final IOException e) {
-                throw new InternalException(e);
-            }
+    public static URL getResourceUrl(final String resource) throws InternalException {
+        return getResourceUrl(resource, null);
+    }
+
+    /**
+     * Gets the URL for a resource relative to a base class or the classpath root.
+     *
+     * @param resource  The resource path.
+     * @param baseClass The base class for relative paths.
+     * @return The resource URL.
+     */
+    public static URL getResourceUrl(String resource, final Class<?> baseClass) {
+        resource = StringKit.toStringOrEmpty(resource);
+        return (null != baseClass) ? baseClass.getResource(resource) : ClassKit.getClassLoader().getResource(resource);
+    }
+
+    /**
+     * Gets an iterator for all resource URLs with a given name.
+     *
+     * @param resource The resource path.
+     * @return An iterator of resource URLs.
+     */
+    public static EnumerationIterator<URL> getResourceUrlIter(final String resource) {
+        return getResourceUrlIter(resource, null);
+    }
+
+    /**
+     * Gets an iterator for all resource URLs with a given name.
+     *
+     * @param resource    The resource path.
+     * @param classLoader The `ClassLoader`.
+     * @return An iterator of resource URLs.
+     */
+    public static EnumerationIterator<URL> getResourceUrlIter(final String resource, final ClassLoader classLoader) {
+        final Enumeration<URL> resources;
+        try {
+            resources = ObjectKit.defaultIfNull(classLoader, ClassKit::getClassLoader).getResources(resource);
+        } catch (final IOException e) {
+            throw new InternalException(e);
         }
+        return new EnumerationIterator<>(resources);
+    }
+
+    /**
+     * Gets a list of URLs for all resources with a given name.
+     *
+     * @param resource The resource path.
+     * @return A list of resource URLs.
+     */
+    public static List<URL> getResourceUrls(final String resource) {
+        return getResourceUrls(resource, null);
+    }
+
+    /**
+     * Gets a filtered list of URLs for all resources with a given name.
+     *
+     * @param resource The resource path.
+     * @param filter   A predicate to filter the resources.
+     * @return A list of resource URLs.
+     */
+    public static List<URL> getResourceUrls(final String resource, final PredicateX<URL> filter) {
+        return IteratorKit.filterToList(getResourceUrlIter(resource), filter);
+    }
+
+    /**
+     * Gets an `InputStream` for a classpath resource.
+     *
+     * @param resource The classpath resource path.
+     * @return An `InputStream`.
+     * @throws InternalException if the resource is not found.
+     */
+    public static InputStream getStream(final String resource) throws InternalException {
+        return getResource(resource).getStream();
+    }
+
+    /**
+     * Gets an `InputStream` for a classpath resource, returning `null` if not found.
+     *
+     * @param resource The classpath resource path.
+     * @return An `InputStream`, or `null`.
+     */
+    public static InputStream getStreamSafe(final String resource) {
+        try {
+            return getResource(resource).getStream();
+        } catch (final InternalException e) {
+            // ignore
+        }
+        return null;
     }
 
     /**
@@ -326,6 +266,66 @@ public class ResourceKit {
                 }
             });
         }
+    }
+
+    /**
+     * Loads the content of a resource into a `Properties` object.
+     *
+     * @param properties The `Properties` object.
+     * @param resource   The resource.
+     * @param charset    The charset (ignored for XML files).
+     */
+    public static void loadTo(
+            final Properties properties,
+            final Resource resource,
+            final java.nio.charset.Charset charset) {
+        Assert.notNull(properties);
+        Assert.notNull(resource);
+        final String filename = resource.getName();
+        if (filename != null && StringKit.endWithIgnoreCase(filename, ".xml")) {
+            try (final InputStream in = resource.getStream()) {
+                properties.loadFromXML(in);
+            } catch (final IOException e) {
+                throw new InternalException(e);
+            }
+        } else {
+            try (final BufferedReader reader = resource.getReader(ObjectKit.defaultIfNull(charset, Charset.UTF_8))) {
+                properties.load(reader);
+            } catch (final IOException e) {
+                throw new InternalException(e);
+            }
+        }
+    }
+
+    /**
+     * Reads a classpath resource into a byte array.
+     *
+     * @param resource The path to the resource.
+     * @return The resource content as a byte array.
+     */
+    public static byte[] readBytes(final String resource) {
+        return getResource(resource).readBytes();
+    }
+
+    /**
+     * Reads a classpath resource as a string using UTF-8 encoding.
+     *
+     * @param resource The path to the resource, relative to the classpath root.
+     * @return The resource content as a string.
+     */
+    public static String readString(final String resource) {
+        return getResource(resource).readString();
+    }
+
+    /**
+     * Reads a classpath resource as a string using a specified charset.
+     *
+     * @param resource The path to the resource.
+     * @param charset  The charset.
+     * @return The resource content as a string.
+     */
+    public static String readString(final String resource, final java.nio.charset.Charset charset) {
+        return getResource(resource).readString(charset);
     }
 
 }

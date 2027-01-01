@@ -45,6 +45,32 @@ public class EmailProvider extends AbstractProvider {
     }
 
     /**
+     * Applies email-specific desensitization logic to the provided value.
+     *
+     * @param object  The object containing the email string to be desensitized.
+     * @param context The current desensitization context.
+     * @return The desensitized email string, or null if the input is empty.
+     */
+    @Override
+    public Object build(Object object, Context context) {
+        if (ObjectKit.isEmpty(object)) {
+            return null;
+        }
+        final Shield shield = context.getShield();
+        return email(ObjectKit.isNull(object) ? Normal.EMPTY : object.toString(), shield.shadow());
+    }
+
+    /**
+     * Returns the masking strategy used to register this email provider.
+     *
+     * @return {@link EnumValue.Masking#EMAIL}
+     */
+    @Override
+    public EnumValue.Masking type() {
+        return EnumValue.Masking.EMAIL;
+    }
+
+    /**
      * Masks the given email address.
      *
      * @param email  The email address to mask.
@@ -66,32 +92,6 @@ public class EmailProvider extends AbstractProvider {
             middle = StringKit.repeat(shadow, middleLength);
         }
         return StringKit.build(email, middle, prefixLength);
-    }
-
-    /**
-     * Returns the masking strategy used to register this email provider.
-     *
-     * @return {@link EnumValue.Masking#EMAIL}
-     */
-    @Override
-    public EnumValue.Masking type() {
-        return EnumValue.Masking.EMAIL;
-    }
-
-    /**
-     * Applies email-specific desensitization logic to the provided value.
-     *
-     * @param object  The object containing the email string to be desensitized.
-     * @param context The current desensitization context.
-     * @return The desensitized email string, or null if the input is empty.
-     */
-    @Override
-    public Object build(Object object, Context context) {
-        if (ObjectKit.isEmpty(object)) {
-            return null;
-        }
-        final Shield shield = context.getShield();
-        return email(ObjectKit.isNull(object) ? Normal.EMPTY : object.toString(), shield.shadow());
     }
 
 }

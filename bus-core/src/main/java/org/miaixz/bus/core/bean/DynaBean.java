@@ -77,24 +77,82 @@ public class DynaBean implements Cloneable, Serializable {
     }
 
     /**
-     * Creates a {@code DynaBean} from a given class, instantiating it with provided arguments.
+     * Creates and returns a copy of this object.
      *
-     * @param beanClass The class of the bean to create.
-     * @param args      Arguments required for constructing the bean.
-     * @return A new {@code DynaBean} instance.
+     * @return A clone of this instance.
+     * @throws CloneException If the object's class does not support the {@code Cloneable} interface.
      */
-    public static DynaBean of(final Class<?> beanClass, final Object... args) {
-        return of(ReflectKit.newInstance(beanClass, args));
+    @Override
+    public DynaBean clone() {
+        try {
+            return (DynaBean) super.clone();
+        } catch (final CloneNotSupportedException e) {
+            throw new CloneException(e);
+        }
     }
 
     /**
-     * Creates a {@code DynaBean} from an existing object.
+     * Compares this {@code DynaBean} to the specified object for equality. Two {@code DynaBean} instances are
+     * considered equal if they wrap the same bean object.
      *
-     * @param bean The object to wrap as a {@code DynaBean}.
-     * @return A new {@code DynaBean} instance.
+     * @param object The object to compare with.
+     * @return {@code true} if the objects are equal, {@code false} otherwise.
      */
-    public static DynaBean of(final Object bean) {
-        return new DynaBean(bean);
+    @Override
+    public boolean equals(final Object object) {
+        if (this == object) {
+            return true;
+        }
+        if (object == null) {
+            return false;
+        }
+        if (getClass() != object.getClass()) {
+            return false;
+        }
+        final DynaBean other = (DynaBean) object;
+        if (bean == null) {
+            return other.bean == null;
+        } else
+            return bean.equals(other.bean);
+    }
+
+    /**
+     * Computes the hash code for this {@code DynaBean} based on its wrapped bean.
+     *
+     * @return A hash code value for this object.
+     */
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + ((bean == null) ? 0 : bean.hashCode());
+        return result;
+    }
+
+    /**
+     * Returns a string representation of the wrapped bean.
+     *
+     * @return A string representation of the object.
+     */
+    @Override
+    public String toString() {
+        return this.bean.toString();
+    }
+
+    /**
+     * Checks if the wrapped bean contains a property with the specified name.
+     *
+     * @param fieldName The name of the field or property.
+     * @return {@code true} if the bean has the property, {@code false} otherwise.
+     */
+    public boolean containsProp(final String fieldName) {
+        if (Map.class.isAssignableFrom(beanClass)) {
+            return ((Map<?, ?>) bean).containsKey(fieldName);
+        } else if (bean instanceof Collection) {
+            return CollKit.size(bean) > Integer.parseInt(fieldName);
+        } else {
+            return null != BeanKit.getBeanDesc(beanClass).getProp(fieldName);
+        }
     }
 
     /**
@@ -135,19 +193,55 @@ public class DynaBean implements Cloneable, Serializable {
     }
 
     /**
-     * Checks if the wrapped bean contains a property with the specified name.
+     * Retrieves the original wrapped bean object.
      *
-     * @param fieldName The name of the field or property.
-     * @return {@code true} if the bean has the property, {@code false} otherwise.
+     * @param <T> The type of the bean.
+     * @return The original bean object.
      */
-    public boolean containsProp(final String fieldName) {
-        if (Map.class.isAssignableFrom(beanClass)) {
-            return ((Map<?, ?>) bean).containsKey(fieldName);
-        } else if (bean instanceof Collection) {
-            return CollKit.size(bean) > Integer.parseInt(fieldName);
-        } else {
-            return null != BeanKit.getBeanDesc(beanClass).getProp(fieldName);
-        }
+    public <T> T getBean() {
+        return (T) this.bean;
+    }
+
+    /**
+     * Retrieves the class of the original wrapped bean.
+     *
+     * @param <T> The type of the bean.
+     * @return The class of the bean.
+     */
+    public <T> Class<T> getBeanClass() {
+        return (Class<T>) this.beanClass;
+    }
+
+    /**
+     * Invokes a method on the original wrapped bean.
+     *
+     * @param methodName The name of the method to invoke.
+     * @param args       Arguments to pass to the method.
+     * @return The result of the method invocation, which may be {@code null}.
+     */
+    public Object invoke(final String methodName, final Object... args) {
+        return MethodKit.invoke(this.bean, methodName, args);
+    }
+
+    /**
+     * Creates a {@code DynaBean} from a given class, instantiating it with provided arguments.
+     *
+     * @param beanClass The class of the bean to create.
+     * @param args      Arguments required for constructing the bean.
+     * @return A new {@code DynaBean} instance.
+     */
+    public static DynaBean of(final Class<?> beanClass, final Object... args) {
+        return of(ReflectKit.newInstance(beanClass, args));
+    }
+
+    /**
+     * Creates a {@code DynaBean} from an existing object.
+     *
+     * @param bean The object to wrap as a {@code DynaBean}.
+     * @return A new {@code DynaBean} instance.
+     */
+    public static DynaBean of(final Object bean) {
+        return new DynaBean(bean);
     }
 
     /**
@@ -192,100 +286,6 @@ public class DynaBean implements Cloneable, Serializable {
             prop.setValue(bean, value, false, false);
         }
         return this;
-    }
-
-    /**
-     * Invokes a method on the original wrapped bean.
-     *
-     * @param methodName The name of the method to invoke.
-     * @param args       Arguments to pass to the method.
-     * @return The result of the method invocation, which may be {@code null}.
-     */
-    public Object invoke(final String methodName, final Object... args) {
-        return MethodKit.invoke(this.bean, methodName, args);
-    }
-
-    /**
-     * Retrieves the original wrapped bean object.
-     *
-     * @param <T> The type of the bean.
-     * @return The original bean object.
-     */
-    public <T> T getBean() {
-        return (T) this.bean;
-    }
-
-    /**
-     * Retrieves the class of the original wrapped bean.
-     *
-     * @param <T> The type of the bean.
-     * @return The class of the bean.
-     */
-    public <T> Class<T> getBeanClass() {
-        return (Class<T>) this.beanClass;
-    }
-
-    /**
-     * Computes the hash code for this {@code DynaBean} based on its wrapped bean.
-     *
-     * @return A hash code value for this object.
-     */
-    @Override
-    public int hashCode() {
-        final int prime = 31;
-        int result = 1;
-        result = prime * result + ((bean == null) ? 0 : bean.hashCode());
-        return result;
-    }
-
-    /**
-     * Compares this {@code DynaBean} to the specified object for equality. Two {@code DynaBean} instances are
-     * considered equal if they wrap the same bean object.
-     *
-     * @param object The object to compare with.
-     * @return {@code true} if the objects are equal, {@code false} otherwise.
-     */
-    @Override
-    public boolean equals(final Object object) {
-        if (this == object) {
-            return true;
-        }
-        if (object == null) {
-            return false;
-        }
-        if (getClass() != object.getClass()) {
-            return false;
-        }
-        final DynaBean other = (DynaBean) object;
-        if (bean == null) {
-            return other.bean == null;
-        } else
-            return bean.equals(other.bean);
-    }
-
-    /**
-     * Returns a string representation of the wrapped bean.
-     *
-     * @return A string representation of the object.
-     */
-    @Override
-    public String toString() {
-        return this.bean.toString();
-    }
-
-    /**
-     * Creates and returns a copy of this object.
-     *
-     * @return A clone of this instance.
-     * @throws CloneException If the object's class does not support the {@code Cloneable} interface.
-     */
-    @Override
-    public DynaBean clone() {
-        try {
-            return (DynaBean) super.clone();
-        } catch (final CloneNotSupportedException e) {
-            throw new CloneException(e);
-        }
     }
 
 }

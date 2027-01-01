@@ -25,7 +25,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Represents the TeeInputStream type.
+ * Copies bytes consumed from an input stream to a secondary output stream.
  *
  * @author Kimi Liu
  */

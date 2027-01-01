@@ -28,12 +28,11 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
-import org.springframework.util.ClassUtils;
 
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Collector;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.xyz.ClassKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.metrics.Metrics;
@@ -66,12 +65,6 @@ import org.miaixz.bus.starter.annotation.EnableMetrics;
 @EnableConfigurationProperties(MetricsProperties.class)
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnEnabled(annotation = EnableMetrics.class, prefix = GeniusBuilder.METRICS)
-@Import({ MetricsConfiguration.NativeBackendConfiguration.class,
-        MetricsConfiguration.MicrometerBackendConfiguration.class,
-        MetricsConfiguration.OpenTelemetryBackendConfiguration.class,
-        MetricsConfiguration.PrometheusBackendConfiguration.class, MetricsConfiguration.JvmBinderConfiguration.class,
-        MetricsConfiguration.HostBinderConfiguration.class, MetricsConfiguration.EndpointConfiguration.class,
-        MetricsConfiguration.CortexConfiguration.class })
 public class MetricsConfiguration {
 
     /**
@@ -105,16 +98,32 @@ public class MetricsConfiguration {
     }
 
     /**
-     * Finds beans for an optional integration type without exposing that type in an auto-configuration signature. Bean
-     * initialization is deliberately disabled so an unselected backend remains lazy.
+     * Supplies the existing bus-cache adapter without introducing a second metrics registry.
      *
-     * @param applicationContext current application context
-     * @param typeName           optional integration type name
-     * @return matching bean names without creating the beans
+     * @return cache metrics adapter
      */
-    private static String[] beanNamesForType(ApplicationContext applicationContext, String typeName) {
-        Class<?> type = ClassUtils.resolveClassName(typeName, applicationContext.getClassLoader());
-        return applicationContext.getBeanNamesForType(type, true, false);
+    @Bean
+    @ConditionalOnClass(name = "org.miaixz.bus.cache.Collector")
+    @ConditionalOnMissingBean(Collector.class)
+    public CacheMetricsAdapter cacheMetricsAdapter() {
+        return new CacheMetricsAdapter();
+    }
+
+    /**
+     * Evaluates host dependencies immediately when metrics configuration is created.
+     *
+     * @return host integration availability
+     */
+    @Bean
+    public HostMetricsAvailability hostMetricsAvailability() {
+        HostMetricsAvailability availability = HostMetricsAvailability.evaluate(
+                properties.getHost().enabled(),
+                properties.getHost().required(),
+                MetricsConfiguration.class.getClassLoader());
+        if (availability.status() == HostMetricsAvailability.Status.FAILED) {
+            Logger.warn(false, "Metrics", availability.reason());
+        }
+        return availability;
     }
 
     /**
@@ -139,23 +148,6 @@ public class MetricsConfiguration {
             scope.policy(rule.tag(), policy);
         }
         return scope;
-    }
-
-    /**
-     * Evaluates host dependencies immediately when metrics configuration is created.
-     *
-     * @return host integration availability
-     */
-    @Bean
-    public HostMetricsAvailability hostMetricsAvailability() {
-        HostMetricsAvailability availability = HostMetricsAvailability.evaluate(
-                properties.getHost().enabled(),
-                properties.getHost().required(),
-                MetricsConfiguration.class.getClassLoader());
-        if (availability.status() == HostMetricsAvailability.Status.FAILED) {
-            Logger.warn(false, "Metrics", availability.reason());
-        }
-        return availability;
     }
 
     /**
@@ -199,15 +191,16 @@ public class MetricsConfiguration {
     }
 
     /**
-     * Supplies the existing bus-cache adapter without introducing a second metrics registry.
+     * Finds beans for an optional integration type without exposing that type in an auto-configuration signature. Bean
+     * initialization is deliberately disabled so an unselected backend remains lazy.
      *
-     * @return cache metrics adapter
+     * @param applicationContext current application context
+     * @param typeName           optional integration type name
+     * @return matching bean names without creating the beans
      */
-    @Bean
-    @ConditionalOnClass(name = "org.miaixz.bus.cache.Collector")
-    @ConditionalOnMissingBean(Collector.class)
-    public CacheMetricsAdapter cacheMetricsAdapter() {
-        return new CacheMetricsAdapter();
+    private static String[] beanNamesForType(ApplicationContext applicationContext, String typeName) {
+        Class<?> type = ClassKit.loadClass(typeName, false, applicationContext.getClassLoader());
+        return applicationContext.getBeanNamesForType(type, true, false);
     }
 
     /**
@@ -216,8 +209,6 @@ public class MetricsConfiguration {
      * @param status         host integration status
      * @param missingClasses required classes that could not be linked
      * @param reason         stable diagnostic explanation
-     *
-     * @author Kimi Liu
      */
     static record HostMetricsAvailability(Status status, List<String> missingClasses, String reason) {
 
@@ -231,6 +222,15 @@ public class MetricsConfiguration {
         HostMetricsAvailability {
             missingClasses = List.copyOf(missingClasses == null ? List.of() : missingClasses);
             reason = reason == null ? Normal.EMPTY : reason;
+        }
+
+        /**
+         * Reports whether host binders may be created.
+         *
+         * @return whether host binders may be created
+         */
+        boolean available() {
+            return status == Status.AVAILABLE;
         }
 
         /**
@@ -268,24 +268,13 @@ public class MetricsConfiguration {
          * @param missing   destination for missing class names
          */
         private static void check(ClassLoader loader, String className, List<String> missing) {
-            if (!ClassUtils.isPresent(className, loader)) {
+            if (!ClassKit.isPresent(className, loader)) {
                 missing.add(className);
             }
         }
 
         /**
-         * Reports whether host binders may be created.
-         *
-         * @return whether host binders may be created
-         */
-        boolean available() {
-            return status == Status.AVAILABLE;
-        }
-
-        /**
          * Host integration state.
-         *
-         * @author Kimi Liu
          */
         enum Status {
             /**
@@ -307,8 +296,6 @@ public class MetricsConfiguration {
 
     /**
      * Always contributes the lazy native candidate.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     static class NativeBackendConfiguration {
@@ -328,8 +315,6 @@ public class MetricsConfiguration {
 
     /**
      * Isolates Micrometer linkage in one nested configuration class.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = MICROMETER_REGISTRY_TYPE)
@@ -363,8 +348,6 @@ public class MetricsConfiguration {
 
     /**
      * Isolates OpenTelemetry API linkage and keeps SDK ownership external.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = OPEN_TELEMETRY_TYPE)
@@ -398,8 +381,6 @@ public class MetricsConfiguration {
 
     /**
      * Isolates Prometheus core linkage and registry ownership.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = PROMETHEUS_REGISTRY_TYPE)
@@ -445,8 +426,6 @@ public class MetricsConfiguration {
 
     /**
      * Independently binds JVM metrics.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnProperty(prefix = GeniusBuilder.METRICS, name = "jvm", havingValue = "true", matchIfMissing = true)
@@ -469,36 +448,11 @@ public class MetricsConfiguration {
 
     /**
      * Isolates bus-health and JNA linkage from the root configuration.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = { "org.miaixz.bus.health.Collector", "com.sun.jna.Native",
             "com.sun.jna.platform.FileUtils" })
     static class HostBinderConfiguration {
-
-        /**
-         * Maps starter properties to the dependency-neutral host binder options.
-         *
-         * @param host structured host properties
-         * @return host binder options
-         */
-        private static HostMetricsOptions hostOptions(MetricsProperties.Host host) {
-            MetricsProperties.Categories categories = host.categories();
-            return new HostMetricsOptions(host.required(), "OTEL_1_44", host.cacheTtl(),
-                    host.process().stateCountsCacheTtl(),
-                    new HostMetricsOptions.Categories(categories.general(), categories.cpu(), categories.memory(),
-                            categories.paging(), categories.disk(), categories.filesystem(), categories.network(),
-                            categories.process(), categories.container()),
-                    new HostMetricsOptions.Cpu(host.cpu().maxLogicalCpus()),
-                    new HostMetricsOptions.Process(host.process().currentOnly(), host.process().stateCounts()),
-                    new HostMetricsOptions.Disk(host.disk().includeVirtual(), host.disk().maxDevices()),
-                    new HostMetricsOptions.FileSystem(host.filesystem().localOnly(),
-                            StringKit.toUpperCase(host.filesystem().mountpointMode()),
-                            host.filesystem().maxFilesystems()),
-                    new HostMetricsOptions.Network(host.network().includeLoopback(), host.network().includeVirtual(),
-                            host.network().connections(), host.network().maxInterfaces()));
-        }
 
         /**
          * Creates host metrics only after the dependency decision and provider lease are available.
@@ -538,12 +492,33 @@ public class MetricsConfiguration {
             }
         }
 
+        /**
+         * Maps starter properties to the dependency-neutral host binder options.
+         *
+         * @param host structured host properties
+         * @return host binder options
+         */
+        private static HostMetricsOptions hostOptions(MetricsProperties.Host host) {
+            MetricsProperties.Categories categories = host.categories();
+            return new HostMetricsOptions(host.required(), "OTEL_1_44", host.cacheTtl(),
+                    host.process().stateCountsCacheTtl(),
+                    new HostMetricsOptions.Categories(categories.general(), categories.cpu(), categories.memory(),
+                            categories.paging(), categories.disk(), categories.filesystem(), categories.network(),
+                            categories.process(), categories.container()),
+                    new HostMetricsOptions.Cpu(host.cpu().maxLogicalCpus()),
+                    new HostMetricsOptions.Process(host.process().currentOnly(), host.process().stateCounts()),
+                    new HostMetricsOptions.Disk(host.disk().includeVirtual(), host.disk().maxDevices()),
+                    new HostMetricsOptions.FileSystem(host.filesystem().localOnly(),
+                            StringKit.toUpperCase(host.filesystem().mountpointMode()),
+                            host.filesystem().maxFilesystems()),
+                    new HostMetricsOptions.Network(host.network().includeLoopback(), host.network().includeVirtual(),
+                            host.network().connections(), host.network().maxInterfaces()));
+        }
+
     }
 
     /**
      * Independently exposes the servlet scrape endpoint.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -569,8 +544,6 @@ public class MetricsConfiguration {
 
     /**
      * Independently starts and closes the Cortex snapshot exporter.
-     *
-     * @author Kimi Liu
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.miaixz.bus.cache.CacheX")

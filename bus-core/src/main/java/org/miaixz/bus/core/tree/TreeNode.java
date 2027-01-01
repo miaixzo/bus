@@ -86,6 +86,24 @@ public class TreeNode<T> implements Node<T> {
     }
 
     /**
+     * Checks if this node is equal to another object. Two nodes are considered equal if they have the same ID.
+     *
+     * @param o The object to compare with.
+     * @return {@code true} if the objects are equal, {@code false} otherwise.
+     */
+    @Override
+    public boolean equals(final Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        final TreeNode<?> treeNode = (TreeNode<?>) o;
+        return Objects.equals(id, treeNode.id);
+    }
+
+    /**
      * Gets the unique identifier of the node.
      *
      * @return The node ID.
@@ -93,6 +111,46 @@ public class TreeNode<T> implements Node<T> {
     @Override
     public T getId() {
         return id;
+    }
+
+    /**
+     * Gets the name or label of the node.
+     *
+     * @return The node name.
+     */
+    @Override
+    public CharSequence getName() {
+        return name;
+    }
+
+    /**
+     * Gets the identifier of the parent node.
+     *
+     * @return The parent node ID.
+     */
+    @Override
+    public T getParentId() {
+        return this.parentId;
+    }
+
+    /**
+     * Gets the weight or order priority of the node.
+     *
+     * @return The node weight. A smaller value indicates a higher priority.
+     */
+    @Override
+    public Comparable<?> getWeight() {
+        return weight;
+    }
+
+    /**
+     * Returns the hash code of this node based on its ID.
+     *
+     * @return The hash code.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
     }
 
     /**
@@ -108,38 +166,6 @@ public class TreeNode<T> implements Node<T> {
     }
 
     /**
-     * Gets the identifier of the parent node.
-     *
-     * @return The parent node ID.
-     */
-    @Override
-    public T getParentId() {
-        return this.parentId;
-    }
-
-    /**
-     * Sets the identifier of the parent node.
-     *
-     * @param parentId The new parent node ID.
-     * @return This node instance for method chaining.
-     */
-    @Override
-    public TreeNode<T> setParentId(final T parentId) {
-        this.parentId = parentId;
-        return this;
-    }
-
-    /**
-     * Gets the name or label of the node.
-     *
-     * @return The node name.
-     */
-    @Override
-    public CharSequence getName() {
-        return name;
-    }
-
-    /**
      * Sets the name or label of the node.
      *
      * @param name The new node name.
@@ -152,13 +178,15 @@ public class TreeNode<T> implements Node<T> {
     }
 
     /**
-     * Gets the weight or order priority of the node.
+     * Sets the identifier of the parent node.
      *
-     * @return The node weight. A smaller value indicates a higher priority.
+     * @param parentId The new parent node ID.
+     * @return This node instance for method chaining.
      */
     @Override
-    public Comparable<?> getWeight() {
-        return weight;
+    public TreeNode<T> setParentId(final T parentId) {
+        this.parentId = parentId;
+        return this;
     }
 
     /**
@@ -191,34 +219,6 @@ public class TreeNode<T> implements Node<T> {
     public TreeNode<T> setExtra(final Map<String, Object> extra) {
         this.extra = extra;
         return this;
-    }
-
-    /**
-     * Checks if this node is equal to another object. Two nodes are considered equal if they have the same ID.
-     *
-     * @param o The object to compare with.
-     * @return {@code true} if the objects are equal, {@code false} otherwise.
-     */
-    @Override
-    public boolean equals(final Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (o == null || getClass() != o.getClass()) {
-            return false;
-        }
-        final TreeNode<?> treeNode = (TreeNode<?>) o;
-        return Objects.equals(id, treeNode.id);
-    }
-
-    /**
-     * Returns the hash code of this node based on its ID.
-     *
-     * @return The hash code.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(id);
     }
 
 }

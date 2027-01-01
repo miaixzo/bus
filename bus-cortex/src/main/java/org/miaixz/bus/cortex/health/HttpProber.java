@@ -60,20 +60,6 @@ public class HttpProber implements Prober {
     }
 
     /**
-     * Returns whether this prober can probe the supplied instance through HTTP.
-     *
-     * @param instance candidate instance
-     * @return true for a SERVICE listener explicitly using HTTP/HTTPS; legacy instance kinds retain their non-TCP
-     *         eligibility check. Complete endpoint validity is checked before probing a SERVICE listener.
-     */
-    @Override
-    public boolean supports(Instance instance) {
-        return instance != null && instance.getHost() != null
-                && (Builder.INSTANCE_KIND_SERVICE.equals(instance.getKind())
-                        || !Protocol.TCP.name.equalsIgnoreCase(instance.healthView().getScheme()));
-    }
-
-    /**
      * Probes SERVICE instances using their explicit listener scheme and port, including the deployment context in the
      * default health path. A separate health.scheme cannot downgrade a SERVICE listener. Other legacy instance kinds
      * retain their existing health.scheme, port-80 and /health defaults.
@@ -149,6 +135,20 @@ public class HttpProber implements Prober {
                 latency);
         return Status.fail("HTTP status " + response.statusCode() + " from " + url, name()).detail("url", url)
                 .detail("statusCode", Integer.toString(response.statusCode()));
+    }
+
+    /**
+     * Returns whether this prober can probe the supplied instance through HTTP.
+     *
+     * @param instance candidate instance
+     * @return true for a SERVICE listener explicitly using HTTP/HTTPS; legacy instance kinds retain their non-TCP
+     *         eligibility check. Complete endpoint validity is checked before probing a SERVICE listener.
+     */
+    @Override
+    public boolean supports(Instance instance) {
+        return instance != null && instance.getHost() != null
+                && (Builder.INSTANCE_KIND_SERVICE.equals(instance.getKind())
+                        || !Protocol.TCP.name.equalsIgnoreCase(instance.healthView().getScheme()));
     }
 
 }

@@ -1,11 +1,1456 @@
 {
   "reflection": [
     {
+      "type": "org.miaixz.bus.mapper.annotation.ColumnOrder",
+      "methods": [
+        {
+          "name": "first",
+          "parameterTypes": []
+        },
+        {
+          "name": "last",
+          "parameterTypes": []
+        },
+        {
+          "name": "value",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.mapper.Args",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.behavior.OptionsBehavior",
+      "methods": [
+        {
+          "name": "requiresGeneratedKeyColumns",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.behavior.SchemaBehavior",
+      "methods": [
+        {
+          "name": "acquireSchemaInitializationLock",
+          "parameterTypes": [
+            "java.sql.Connection",
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        },
+        {
+          "name": "addColumn",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.ColumnMeta"
+          ]
+        },
+        {
+          "name": "column",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "compareDecimal",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor",
+            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor"
+          ]
+        },
+        {
+          "name": "compareLength",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor",
+            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor"
+          ]
+        },
+        {
+          "name": "compareType",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor",
+            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor"
+          ]
+        },
+        {
+          "name": "createForeignKey",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.ForeignKeyMeta"
+          ]
+        },
+        {
+          "name": "createIndex",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.IndexMeta"
+          ]
+        },
+        {
+          "name": "createPrimaryKey",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.PrimaryKeyMeta"
+          ]
+        },
+        {
+          "name": "createTable",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        },
+        {
+          "name": "createUnique",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.IndexMeta"
+          ]
+        },
+        {
+          "name": "dropColumn",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.feature.schema.ColumnSnapshot"
+          ]
+        },
+        {
+          "name": "dropForeignKey",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.ForeignKeyMeta"
+          ]
+        },
+        {
+          "name": "dropIndex",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.IndexMeta"
+          ]
+        },
+        {
+          "name": "dropPrimaryKey",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.PrimaryKeyMeta"
+          ]
+        },
+        {
+          "name": "dropUnique",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.IndexMeta"
+          ]
+        },
+        {
+          "name": "existsTable",
+          "parameterTypes": [
+            "java.sql.Connection",
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        },
+        {
+          "name": "inlinePrimaryKey",
+          "parameterTypes": []
+        },
+        {
+          "name": "modifyColumnComment",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.ColumnMeta"
+          ]
+        },
+        {
+          "name": "modifyColumnDecimal",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.ColumnMeta",
+            "org.miaixz.bus.mapper.feature.schema.ColumnSnapshot"
+          ]
+        },
+        {
+          "name": "modifyColumnLength",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.ColumnMeta",
+            "org.miaixz.bus.mapper.feature.schema.ColumnSnapshot"
+          ]
+        },
+        {
+          "name": "modifyColumnNullable",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.ColumnMeta",
+            "org.miaixz.bus.mapper.feature.schema.ColumnSnapshot"
+          ]
+        },
+        {
+          "name": "modifyColumnType",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.ColumnMeta",
+            "org.miaixz.bus.mapper.feature.schema.ColumnSnapshot"
+          ]
+        },
+        {
+          "name": "modifyTableComment",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        },
+        {
+          "name": "readColumns",
+          "parameterTypes": [
+            "java.sql.Connection",
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        },
+        {
+          "name": "readForeignKeys",
+          "parameterTypes": [
+            "java.sql.Connection",
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        },
+        {
+          "name": "readIndexes",
+          "parameterTypes": [
+            "java.sql.Connection",
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        },
+        {
+          "name": "readPrimaryKey",
+          "parameterTypes": [
+            "java.sql.Connection",
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        },
+        {
+          "name": "readTable",
+          "parameterTypes": [
+            "java.sql.Connection",
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        },
+        {
+          "name": "renameColumn",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "java.lang.String",
+            "org.miaixz.bus.mapper.parsing.ColumnMeta"
+          ]
+        },
+        {
+          "name": "rendersColumns",
+          "parameterTypes": []
+        },
+        {
+          "name": "resolveType",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.ColumnMeta"
+          ]
+        },
+        {
+          "name": "sameIdentifier",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.feature.schema.TableSnapshot",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "unsupportedSchema",
+          "parameterTypes": [
+            "java.lang.String",
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        }
+      ],
+      "condition": {
+        "typeReached": "org.miaixz.bus.mapper.behavior.SchemaBehavior"
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.binding.basic.ClassMapper"
+        ]
+      }
+    },
+    {
+      "type": "org.miaixz.bus.mapper.binding.basic.ClassMapper$CachingEntityClass",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "getEntityClass",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        }
+      ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.binding.basic.EntityMapper"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.binding.BasicMapper"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.binding.batch.BatchMapper"
+        ]
+      }
+    },
+    {
+      "type": "org.miaixz.bus.mapper.binding.condition.Condition",
+      "fields": [
+        {
+          "name": "distinct"
+        },
+        {
+          "name": "endSql"
+        },
+        {
+          "name": "orderByClause"
+        },
+        {
+          "name": "oredCriteria"
+        },
+        {
+          "name": "selectColumns"
+        },
+        {
+          "name": "setValues"
+        },
+        {
+          "name": "simpleSelectColumns"
+        },
+        {
+          "name": "startSql"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.binding.condition.Condition$ConditionBuilder"
+          ]
+        },
+        {
+          "name": "assignmentColumns",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "assigns",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.ColumnMeta"
+          ]
+        },
+        {
+          "name": "builder",
+          "parameterTypes": []
+        },
+        {
+          "name": "clear",
+          "parameterTypes": []
+        },
+        {
+          "name": "createCriteria",
+          "parameterTypes": []
+        },
+        {
+          "name": "createCriteriaInternal",
+          "parameterTypes": []
+        },
+        {
+          "name": "createCriteriaSelective",
+          "parameterTypes": []
+        },
+        {
+          "name": "excludeColumns",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.binding.function.Fn[]"
+          ]
+        },
+        {
+          "name": "getEndSql",
+          "parameterTypes": []
+        },
+        {
+          "name": "getOrderByClause",
+          "parameterTypes": []
+        },
+        {
+          "name": "getOredCriteria",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSelectColumns",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSetValues",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSimpleSelectColumns",
+          "parameterTypes": []
+        },
+        {
+          "name": "getStartSql",
+          "parameterTypes": []
+        },
+        {
+          "name": "isDistinct",
+          "parameterTypes": []
+        },
+        {
+          "name": "isEmpty",
+          "parameterTypes": []
+        },
+        {
+          "name": "of",
+          "parameterTypes": []
+        },
+        {
+          "name": "or",
+          "parameterTypes": []
+        },
+        {
+          "name": "or",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.criteria.Criteria"
+          ]
+        },
+        {
+          "name": "orderBy",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "orderBy",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.function.SupplierX"
+          ]
+        },
+        {
+          "name": "orderBy",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.binding.function.Fn",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "orderByAsc",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.binding.function.Fn[]"
+          ]
+        },
+        {
+          "name": "orderByDesc",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.binding.function.Fn[]"
+          ]
+        },
+        {
+          "name": "orPart",
+          "parameterTypes": []
+        },
+        {
+          "name": "selectColumns",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "selectColumns",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.binding.function.Fn[]"
+          ]
+        },
+        {
+          "name": "set",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "set",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.binding.function.Fn",
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "setDistinct",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "setEndSql",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setOrderByClause",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setOredCriteria",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "setSelectColumns",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setSetValues",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "setSimpleSelectColumns",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setStartSql",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.binding.condition.Condition$ConditionBuilder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "distinct",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "endSql",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "orderByClause",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "oredCriteria",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "selectColumns",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setValues",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "simpleSelectColumns",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "startSql",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.binding.condition.Condition$ConditionBuilderImpl",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "build",
+          "parameterTypes": []
+        },
+        {
+          "name": "self",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.binding.condition.ConditionMapper"
+        ]
+      }
+    },
+    {
+      "type": "org.miaixz.bus.mapper.binding.condition.ConditionWrapper",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.binding.BasicMapper",
+            "org.miaixz.bus.mapper.binding.condition.Condition"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.binding.BasicMapper",
+            "org.miaixz.bus.mapper.binding.condition.Condition",
+            "org.miaixz.bus.core.center.function.BiFunctionX",
+            "org.miaixz.bus.core.center.function.BiFunctionX",
+            "org.miaixz.bus.core.center.function.FunctionX",
+            "org.miaixz.bus.core.center.function.FunctionX"
+          ]
+        },
+        {
+          "name": "writes",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.function.BiFunctionX",
+            "org.miaixz.bus.core.center.function.BiFunctionX",
+            "org.miaixz.bus.core.center.function.FunctionX",
+            "org.miaixz.bus.core.center.function.FunctionX"
+          ]
+        }
+      ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.binding.cursor.CursorMapper"
+        ]
+      }
+    },
+    {
+      "type": "org.miaixz.bus.mapper.binding.function.Fn",
+      "methods": [
+        {
+          "name": "column",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "field",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "field",
+          "parameterTypes": [
+            "java.lang.Class",
+            "org.miaixz.bus.mapper.binding.function.Fn"
+          ]
+        },
+        {
+          "name": "of",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.String[]"
+          ]
+        },
+        {
+          "name": "of",
+          "parameterTypes": [
+            "java.lang.Class",
+            "org.miaixz.bus.mapper.binding.function.Fn[]"
+          ]
+        },
+        {
+          "name": "of",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.binding.function.Fn[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.binding.function.Fn$FnName",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.String",
+            "boolean"
+          ]
+        },
+        {
+          "name": "equals",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "hashCode",
+          "parameterTypes": []
+        },
+        {
+          "name": "in",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.binding.function.Fn$FnType",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.binding.function.Fn",
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "equals",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "hashCode",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.binding.function.FunctionMapper"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.binding.list.ListMapper"
+        ]
+      }
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.binding.logical.LogicalMapper"
+        ]
+      }
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.CachingTableSchemaBuilder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "createTable",
+          "parameterTypes": [
+            "java.lang.Class",
+            "org.miaixz.bus.mapper.builder.TableSchemaBuilder$Chain"
+          ]
+        },
+        {
+          "name": "order",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.ClassMetaResolver",
+      "methods": [
+        {
+          "name": "find",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.reflect.Method"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.ClassMetaResolver$ClassFinderInstance",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "getInstances",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.ClassMetaResolver$ClassFinderInstance$ClassMetaResolverHolder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.ClassMetaResolver$MapperTypeMethod",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.reflect.Method"
+          ]
+        },
+        {
+          "name": "equals",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "hashCode",
+          "parameterTypes": []
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.ColumnAnnotationBuilder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "createColumn",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.FieldMeta",
+            "org.miaixz.bus.mapper.builder.ColumnSchemaBuilder$Chain"
+          ]
+        },
+        {
+          "name": "foreignKeyName",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.FieldMeta",
+            "jakarta.persistence.JoinColumn[]"
+          ]
+        },
+        {
+          "name": "hasJoinColumn",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.FieldMeta"
+          ]
+        },
+        {
+          "name": "joinColumns",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.FieldMeta"
+          ]
+        },
+        {
+          "name": "processAnnotations",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.ColumnMeta",
+            "org.miaixz.bus.mapper.parsing.FieldMeta"
+          ]
+        },
+        {
+          "name": "processForeignKeys",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.FieldMeta"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.ColumnSchemaChain",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List",
+            "int"
+          ]
+        },
+        {
+          "name": "createColumn",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.parsing.FieldMeta"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.EntityClassBuilder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "getAnnotationsFromColumnMetas",
+          "parameterTypes": [
+            "java.util.List",
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "getAnnotationsFromTableMeta",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "getColumnAnnotations",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "getColumnAnnotations",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "getColumnMeta",
+          "parameterTypes": []
+        },
+        {
+          "name": "getColumnMeta",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "getTableAnnotations",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "getTableAnnotations",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "getTableLogicColumn",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTableMeta",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTableMeta",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "setColumnMeta",
+          "parameterTypes": [
+            "java.lang.Class",
+            "org.miaixz.bus.mapper.parsing.ColumnMeta"
+          ]
+        },
+        {
+          "name": "setTableMeta",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.GenericTypeResolver",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "collectBindings",
+          "parameterTypes": [
+            "java.lang.reflect.Type",
+            "java.util.Map",
+            "java.util.Set"
+          ]
+        },
+        {
+          "name": "getReturnType",
+          "parameterTypes": [
+            "java.lang.reflect.Method",
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "lambda$resolveFieldType$0",
+          "parameterTypes": [
+            "java.lang.reflect.Field"
+          ]
+        },
+        {
+          "name": "lambda$resolveFieldType$1",
+          "parameterTypes": [
+            "java.lang.reflect.Field",
+            "java.lang.reflect.Type"
+          ]
+        },
+        {
+          "name": "lambda$resolveMapperTypes$0",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "lambda$resolveMapperTypes$1",
+          "parameterTypes": [
+            "java.lang.reflect.Method"
+          ]
+        },
+        {
+          "name": "lambda$resolveMapperTypes$2",
+          "parameterTypes": [
+            "java.lang.reflect.Method",
+            "java.lang.reflect.Type",
+            "java.lang.reflect.Type"
+          ]
+        },
+        {
+          "name": "lambda$resolveParamTypes$0",
+          "parameterTypes": [
+            "java.lang.reflect.Method"
+          ]
+        },
+        {
+          "name": "lambda$resolveParamTypes$1",
+          "parameterTypes": [
+            "java.lang.reflect.Method",
+            "java.lang.reflect.Type",
+            "java.lang.reflect.Type"
+          ]
+        },
+        {
+          "name": "lambda$resolveReturnType$0",
+          "parameterTypes": [
+            "java.lang.reflect.Method"
+          ]
+        },
+        {
+          "name": "lambda$resolveReturnType$1",
+          "parameterTypes": [
+            "java.lang.reflect.Method",
+            "java.lang.reflect.Type",
+            "java.lang.reflect.Type"
+          ]
+        },
+        {
+          "name": "resolveFieldClass",
+          "parameterTypes": [
+            "java.lang.reflect.Field",
+            "java.lang.reflect.Type"
+          ]
+        },
+        {
+          "name": "resolveFieldType",
+          "parameterTypes": [
+            "java.lang.reflect.Field",
+            "java.lang.reflect.Type"
+          ]
+        },
+        {
+          "name": "resolveMapperTypes",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "resolveMapperTypes",
+          "parameterTypes": [
+            "java.lang.reflect.Method",
+            "java.lang.reflect.Type"
+          ]
+        },
+        {
+          "name": "resolveParamTypes",
+          "parameterTypes": [
+            "java.lang.reflect.Method",
+            "java.lang.reflect.Type"
+          ]
+        },
+        {
+          "name": "resolveReturnType",
+          "parameterTypes": [
+            "java.lang.reflect.Method",
+            "java.lang.reflect.Type"
+          ]
+        },
+        {
+          "name": "resolveType",
+          "parameterTypes": [
+            "java.lang.reflect.Type",
+            "java.lang.reflect.Type",
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "resolveTypeToClass",
+          "parameterTypes": [
+            "java.lang.reflect.Type"
+          ]
+        },
+        {
+          "name": "resolveTypeToClass",
+          "parameterTypes": [
+            "java.lang.reflect.Type",
+            "java.util.Set"
+          ]
+        },
+        {
+          "name": "substitute",
+          "parameterTypes": [
+            "java.lang.reflect.Type",
+            "java.util.Map",
+            "java.util.Set",
+            "boolean"
+          ]
+        },
+        {
+          "name": "substitute",
+          "parameterTypes": [
+            "java.lang.reflect.Type[]",
+            "java.util.Map",
+            "java.util.Set",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.GenericTypeResolver$GenericArrayTypes",
+      "fields": [
+        {
+          "name": "genericComponentType"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.reflect.Type"
+          ]
+        },
+        {
+          "name": "getGenericComponentType",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.GenericTypeResolver$ParameterizedTypes",
+      "fields": [
+        {
+          "name": "actualTypeArguments"
+        },
+        {
+          "name": "ownerType"
+        },
+        {
+          "name": "rawType"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.reflect.Type",
+            "java.lang.reflect.Type[]"
+          ]
+        },
+        {
+          "name": "getActualTypeArguments",
+          "parameterTypes": []
+        },
+        {
+          "name": "getOwnerType",
+          "parameterTypes": []
+        },
+        {
+          "name": "getRawType",
+          "parameterTypes": []
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.GenericTypeResolver$WildcardTypes",
+      "fields": [
+        {
+          "name": "lowerBounds"
+        },
+        {
+          "name": "upperBounds"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.reflect.Type[]",
+            "java.lang.reflect.Type[]"
+          ]
+        },
+        {
+          "name": "getLowerBounds",
+          "parameterTypes": []
+        },
+        {
+          "name": "getUpperBounds",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.MapperEntityResolver",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "resolve",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.MapperMethodTypeResolver",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "resolveParameterClasses",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.reflect.Method"
+          ]
+        },
+        {
+          "name": "resolveReturnClass",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.reflect.Method"
+          ]
+        },
+        {
+          "name": "typeToClass",
+          "parameterTypes": [
+            "java.lang.reflect.Type",
+            "java.lang.Class"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.SchemaSqlBuilder",
+      "fields": [
+        {
+          "name": "annotations"
+        },
+        {
+          "name": "target"
+        },
+        {
+          "name": "type"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Object",
+            "java.lang.annotation.ElementType",
+            "java.lang.annotation.Annotation[]"
+          ]
+        },
+        {
+          "name": "equals",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "getAnnotations",
+          "parameterTypes": []
+        },
+        {
+          "name": "getParameterName",
+          "parameterTypes": [
+            "java.lang.reflect.Parameter"
+          ]
+        },
+        {
+          "name": "getTarget",
+          "parameterTypes": []
+        },
+        {
+          "name": "getType",
+          "parameterTypes": []
+        },
+        {
+          "name": "hashCode",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.SchemaSqlScriptBuilder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.TableAnnotationBuilder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "createTable",
+          "parameterTypes": [
+            "java.lang.Class",
+            "org.miaixz.bus.mapper.builder.TableSchemaBuilder$Chain"
+          ]
+        },
+        {
+          "name": "processTableAnnotations",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "splitColumns",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "splitColumns",
+          "parameterTypes": [
+            "java.lang.String[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.builder.TableSchemaChain",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List",
+            "int"
+          ]
+        },
+        {
+          "name": "createTable",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
         }
       ]
     },
@@ -98,6 +1543,9 @@
           "name": "DROP_UNIQUE"
         },
         {
+          "name": "group"
+        },
+        {
           "name": "INSERT_ON_CONFLICT"
         },
         {
@@ -116,6 +1564,9 @@
           "name": "MERGE_USING_VALUES"
         },
         {
+          "name": "MODIFY_COLUMN_COMMENT"
+        },
+        {
           "name": "MODIFY_COLUMN_DECIMAL"
         },
         {
@@ -126,6 +1577,9 @@
         },
         {
           "name": "MODIFY_COLUMN_TYPE"
+        },
+        {
+          "name": "MODIFY_TABLE_COMMENT"
         },
         {
           "name": "NONE"
@@ -150,15 +1604,6 @@
         },
         {
           "name": "UPDATE_OR_INSERT"
-        },
-        {
-          "name": "MODIFY_TABLE_COMMENT"
-        },
-        {
-          "name": "MODIFY_COLUMN_COMMENT"
-        },
-        {
-          "name": "group"
         }
       ],
       "methods": [
@@ -442,7 +1887,7 @@
           "name": "runWith",
           "parameterTypes": [
             "org.miaixz.bus.mapper.Context$MapperConfig",
-            "java.lang.Runnable"
+            "org.miaixz.bus.core.center.function.RunnableX"
           ]
         },
         {
@@ -450,12 +1895,6 @@
           "parameterTypes": [
             "org.miaixz.bus.mapper.Context$MapperConfig",
             "org.miaixz.bus.core.center.function.SupplierX"
-          ]
-        },
-        {
-          "name": "setMapperConfig",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.Context$MapperConfig"
           ]
         },
         {
@@ -473,6 +1912,12 @@
             "java.util.List",
             "java.lang.String",
             "java.util.List"
+          ]
+        },
+        {
+          "name": "setMapperConfig",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.Context$MapperConfig"
           ]
         },
         {
@@ -603,1533 +2048,6 @@
           "name": "visible",
           "parameterTypes": [
             "org.miaixz.bus.mapper.feature.visible.VisibleConfig"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.OGNL",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.OGNL$CacheStats",
-      "fields": [
-        {
-          "name": "classCacheSize"
-        },
-        {
-          "name": "lambdaCacheSize"
-        },
-        {
-          "name": "methodCacheSize"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "getClassCacheSize",
-          "parameterTypes": []
-        },
-        {
-          "name": "getLambdaCacheSize",
-          "parameterTypes": []
-        },
-        {
-          "name": "getMethodCacheSize",
-          "parameterTypes": []
-        },
-        {
-          "name": "getTotalSize",
-          "parameterTypes": []
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.Order",
-      "methods": [
-        {
-          "name": "ascending",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "descending",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "directionOnly",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "of",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "of",
-          "parameterTypes": [
-            "java.lang.String",
-            "org.miaixz.bus.core.lang.EnumValue$Sort"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.Order$SimpleOrder",
-      "fields": [
-        {
-          "name": "direction"
-        },
-        {
-          "name": "property"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.lang.EnumValue$Sort",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "getDirection",
-          "parameterTypes": []
-        },
-        {
-          "name": "getDirectionCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "getProperty",
-          "parameterTypes": []
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "hasProperty",
-          "parameterTypes": []
-        },
-        {
-          "name": "isAscending",
-          "parameterTypes": []
-        },
-        {
-          "name": "isDescending",
-          "parameterTypes": []
-        },
-        {
-          "name": "order",
-          "parameterTypes": []
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        },
-        {
-          "name": "withDirection",
-          "parameterTypes": [
-            "org.miaixz.bus.core.lang.EnumValue$Sort"
-          ]
-        },
-        {
-          "name": "withProperty",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.annotation.ColumnOrder",
-      "methods": [
-        {
-          "name": "first",
-          "parameterTypes": []
-        },
-        {
-          "name": "last",
-          "parameterTypes": []
-        },
-        {
-          "name": "value",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.behavior.SchemaBehavior",
-      "methods": [
-        {
-          "name": "sameIdentifier",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.feature.schema.TableSnapshot",
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "compareType",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor",
-            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor"
-          ]
-        },
-        {
-          "name": "compareLength",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor",
-            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor"
-          ]
-        },
-        {
-          "name": "compareDecimal",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor",
-            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor"
-          ]
-        },
-        {
-          "name": "inlinePrimaryKey",
-          "parameterTypes": []
-        },
-        {
-          "name": "existsTable",
-          "parameterTypes": [
-            "java.sql.Connection",
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
-        },
-        {
-          "name": "readTable",
-          "parameterTypes": [
-            "java.sql.Connection",
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
-        },
-        {
-          "name": "readColumns",
-          "parameterTypes": [
-            "java.sql.Connection",
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
-        },
-        {
-          "name": "readIndexes",
-          "parameterTypes": [
-            "java.sql.Connection",
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
-        },
-        {
-          "name": "readPrimaryKey",
-          "parameterTypes": [
-            "java.sql.Connection",
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
-        },
-        {
-          "name": "readForeignKeys",
-          "parameterTypes": [
-            "java.sql.Connection",
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
-        },
-        {
-          "name": "acquireSchemaInitializationLock",
-          "parameterTypes": [
-            "java.sql.Connection",
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
-        },
-        {
-          "name": "resolveType",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.ColumnMeta"
-          ]
-        },
-        {
-          "name": "createTable",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
-        },
-        {
-          "name": "modifyTableComment",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
-        },
-        {
-          "name": "addColumn",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.ColumnMeta"
-          ]
-        },
-        {
-          "name": "modifyColumnComment",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.ColumnMeta"
-          ]
-        },
-        {
-          "name": "modifyColumnType",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.ColumnMeta",
-            "org.miaixz.bus.mapper.feature.schema.ColumnSnapshot"
-          ]
-        },
-        {
-          "name": "modifyColumnLength",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.ColumnMeta",
-            "org.miaixz.bus.mapper.feature.schema.ColumnSnapshot"
-          ]
-        },
-        {
-          "name": "modifyColumnDecimal",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.ColumnMeta",
-            "org.miaixz.bus.mapper.feature.schema.ColumnSnapshot"
-          ]
-        },
-        {
-          "name": "modifyColumnNullable",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.ColumnMeta",
-            "org.miaixz.bus.mapper.feature.schema.ColumnSnapshot"
-          ]
-        },
-        {
-          "name": "renameColumn",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "java.lang.String",
-            "org.miaixz.bus.mapper.parsing.ColumnMeta"
-          ]
-        },
-        {
-          "name": "dropColumn",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.feature.schema.ColumnSnapshot"
-          ]
-        },
-        {
-          "name": "createIndex",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.IndexMeta"
-          ]
-        },
-        {
-          "name": "dropIndex",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.IndexMeta"
-          ]
-        },
-        {
-          "name": "createUnique",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.IndexMeta"
-          ]
-        },
-        {
-          "name": "dropUnique",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.IndexMeta"
-          ]
-        },
-        {
-          "name": "createPrimaryKey",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.PrimaryKeyMeta"
-          ]
-        },
-        {
-          "name": "dropPrimaryKey",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.PrimaryKeyMeta"
-          ]
-        },
-        {
-          "name": "createForeignKey",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.ForeignKeyMeta"
-          ]
-        },
-        {
-          "name": "dropForeignKey",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.ForeignKeyMeta"
-          ]
-        },
-        {
-          "name": "unsupportedSchema",
-          "parameterTypes": [
-            "java.lang.String",
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
-        }
-      ],
-      "condition": {
-        "typeReached": "org.miaixz.bus.mapper.behavior.SchemaBehavior"
-      }
-    },
-    {
-      "type": "org.miaixz.bus.mapper.binding.basic.ClassMapper$CachingEntityClass",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "getEntityClass",
-          "parameterTypes": [
-            "java.lang.Class"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.binding.condition.Condition",
-      "fields": [
-        {
-          "name": "distinct"
-        },
-        {
-          "name": "endSql"
-        },
-        {
-          "name": "orderByClause"
-        },
-        {
-          "name": "oredCriteria"
-        },
-        {
-          "name": "selectColumns"
-        },
-        {
-          "name": "setValues"
-        },
-        {
-          "name": "simpleSelectColumns"
-        },
-        {
-          "name": "startSql"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.binding.condition.Condition$ConditionBuilder"
-          ]
-        },
-        {
-          "name": "assignmentColumns",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "assigns",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.ColumnMeta"
-          ]
-        },
-        {
-          "name": "builder",
-          "parameterTypes": []
-        },
-        {
-          "name": "clear",
-          "parameterTypes": []
-        },
-        {
-          "name": "createCriteria",
-          "parameterTypes": []
-        },
-        {
-          "name": "createCriteriaInternal",
-          "parameterTypes": []
-        },
-        {
-          "name": "createCriteriaSelective",
-          "parameterTypes": []
-        },
-        {
-          "name": "excludeColumns",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.binding.function.Fn[]"
-          ]
-        },
-        {
-          "name": "getEndSql",
-          "parameterTypes": []
-        },
-        {
-          "name": "getOrderByClause",
-          "parameterTypes": []
-        },
-        {
-          "name": "getOredCriteria",
-          "parameterTypes": []
-        },
-        {
-          "name": "getSelectColumns",
-          "parameterTypes": []
-        },
-        {
-          "name": "getSetValues",
-          "parameterTypes": []
-        },
-        {
-          "name": "getSimpleSelectColumns",
-          "parameterTypes": []
-        },
-        {
-          "name": "getStartSql",
-          "parameterTypes": []
-        },
-        {
-          "name": "isDistinct",
-          "parameterTypes": []
-        },
-        {
-          "name": "isEmpty",
-          "parameterTypes": []
-        },
-        {
-          "name": "of",
-          "parameterTypes": []
-        },
-        {
-          "name": "or",
-          "parameterTypes": []
-        },
-        {
-          "name": "or",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.criteria.Criteria"
-          ]
-        },
-        {
-          "name": "orPart",
-          "parameterTypes": []
-        },
-        {
-          "name": "orderBy",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "orderBy",
-          "parameterTypes": [
-            "org.miaixz.bus.core.center.function.SupplierX"
-          ]
-        },
-        {
-          "name": "orderBy",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.binding.function.Fn",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "orderByAsc",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.binding.function.Fn[]"
-          ]
-        },
-        {
-          "name": "orderByDesc",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.binding.function.Fn[]"
-          ]
-        },
-        {
-          "name": "selectColumns",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "selectColumns",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.binding.function.Fn[]"
-          ]
-        },
-        {
-          "name": "set",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "set",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.binding.function.Fn",
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "setDistinct",
-          "parameterTypes": [
-            "boolean"
-          ]
-        },
-        {
-          "name": "setEndSql",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setOrderByClause",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setOredCriteria",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "setSelectColumns",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setSetValues",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "setSimpleSelectColumns",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setStartSql",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.binding.condition.Condition$ConditionBuilder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "distinct",
-          "parameterTypes": [
-            "boolean"
-          ]
-        },
-        {
-          "name": "endSql",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "orderByClause",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "oredCriteria",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "selectColumns",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setValues",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "simpleSelectColumns",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "startSql",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.binding.condition.Condition$ConditionBuilderImpl",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "build",
-          "parameterTypes": []
-        },
-        {
-          "name": "self",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.binding.condition.ConditionWrapper",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.binding.BasicMapper",
-            "org.miaixz.bus.mapper.binding.condition.Condition"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.binding.BasicMapper",
-            "org.miaixz.bus.mapper.binding.condition.Condition",
-            "org.miaixz.bus.core.center.function.BiFunctionX",
-            "org.miaixz.bus.core.center.function.BiFunctionX",
-            "org.miaixz.bus.core.center.function.FunctionX",
-            "org.miaixz.bus.core.center.function.FunctionX"
-          ]
-        },
-        {
-          "name": "writes",
-          "parameterTypes": [
-            "org.miaixz.bus.core.center.function.BiFunctionX",
-            "org.miaixz.bus.core.center.function.BiFunctionX",
-            "org.miaixz.bus.core.center.function.FunctionX",
-            "org.miaixz.bus.core.center.function.FunctionX"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.binding.function.Fn",
-      "methods": [
-        {
-          "name": "column",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "field",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "field",
-          "parameterTypes": [
-            "java.lang.Class",
-            "org.miaixz.bus.mapper.binding.function.Fn"
-          ]
-        },
-        {
-          "name": "of",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.String[]"
-          ]
-        },
-        {
-          "name": "of",
-          "parameterTypes": [
-            "java.lang.Class",
-            "org.miaixz.bus.mapper.binding.function.Fn[]"
-          ]
-        },
-        {
-          "name": "of",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.binding.function.Fn[]"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.binding.function.Fn$FnName",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.String",
-            "boolean"
-          ]
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "in",
-          "parameterTypes": [
-            "java.lang.Class"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.binding.function.Fn$FnType",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.binding.function.Fn",
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.CachingTableSchemaBuilder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "createTable",
-          "parameterTypes": [
-            "java.lang.Class",
-            "org.miaixz.bus.mapper.builder.TableSchemaBuilder$Chain"
-          ]
-        },
-        {
-          "name": "order",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.ClassMetaResolver",
-      "methods": [
-        {
-          "name": "find",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.reflect.Method"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.ClassMetaResolver$ClassFinderInstance",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "getInstances",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.ClassMetaResolver$ClassFinderInstance$ClassMetaResolverHolder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.ClassMetaResolver$MapperTypeMethod",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.reflect.Method"
-          ]
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.ColumnAnnotationBuilder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "createColumn",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.FieldMeta",
-            "org.miaixz.bus.mapper.builder.ColumnSchemaBuilder$Chain"
-          ]
-        },
-        {
-          "name": "foreignKeyName",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.FieldMeta",
-            "jakarta.persistence.JoinColumn[]"
-          ]
-        },
-        {
-          "name": "hasJoinColumn",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.FieldMeta"
-          ]
-        },
-        {
-          "name": "joinColumns",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.FieldMeta"
-          ]
-        },
-        {
-          "name": "processAnnotations",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.ColumnMeta",
-            "org.miaixz.bus.mapper.parsing.FieldMeta"
-          ]
-        },
-        {
-          "name": "processForeignKeys",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.FieldMeta"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.ColumnSchemaChain",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.List",
-            "int"
-          ]
-        },
-        {
-          "name": "createColumn",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.parsing.FieldMeta"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.EntityClassBuilder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "getAnnotationsFromColumnMetas",
-          "parameterTypes": [
-            "java.util.List",
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "getAnnotationsFromTableMeta",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "getColumnAnnotations",
-          "parameterTypes": [
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "getColumnAnnotations",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "getColumnMeta",
-          "parameterTypes": []
-        },
-        {
-          "name": "getColumnMeta",
-          "parameterTypes": [
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "getTableAnnotations",
-          "parameterTypes": [
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "getTableAnnotations",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "getTableLogicColumn",
-          "parameterTypes": []
-        },
-        {
-          "name": "getTableMeta",
-          "parameterTypes": []
-        },
-        {
-          "name": "getTableMeta",
-          "parameterTypes": [
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "setColumnMeta",
-          "parameterTypes": [
-            "java.lang.Class",
-            "org.miaixz.bus.mapper.parsing.ColumnMeta"
-          ]
-        },
-        {
-          "name": "setTableMeta",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.GenericTypeResolver",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "getReturnType",
-          "parameterTypes": [
-            "java.lang.reflect.Method",
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "resolveMapperTypes",
-          "parameterTypes": [
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "resolveMapperTypes",
-          "parameterTypes": [
-            "java.lang.reflect.Method",
-            "java.lang.reflect.Type"
-          ]
-        },
-        {
-          "name": "resolveFieldType",
-          "parameterTypes": [
-            "java.lang.reflect.Field",
-            "java.lang.reflect.Type"
-          ]
-        },
-        {
-          "name": "resolveFieldClass",
-          "parameterTypes": [
-            "java.lang.reflect.Field",
-            "java.lang.reflect.Type"
-          ]
-        },
-        {
-          "name": "resolveTypeToClass",
-          "parameterTypes": [
-            "java.lang.reflect.Type"
-          ]
-        },
-        {
-          "name": "resolveTypeToClass",
-          "parameterTypes": [
-            "java.lang.reflect.Type",
-            "java.util.Set"
-          ]
-        },
-        {
-          "name": "resolveReturnType",
-          "parameterTypes": [
-            "java.lang.reflect.Method",
-            "java.lang.reflect.Type"
-          ]
-        },
-        {
-          "name": "resolveParamTypes",
-          "parameterTypes": [
-            "java.lang.reflect.Method",
-            "java.lang.reflect.Type"
-          ]
-        },
-        {
-          "name": "resolveType",
-          "parameterTypes": [
-            "java.lang.reflect.Type",
-            "java.lang.reflect.Type",
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "collectBindings",
-          "parameterTypes": [
-            "java.lang.reflect.Type",
-            "java.util.Map",
-            "java.util.Set"
-          ]
-        },
-        {
-          "name": "substitute",
-          "parameterTypes": [
-            "java.lang.reflect.Type",
-            "java.util.Map",
-            "java.util.Set",
-            "boolean"
-          ]
-        },
-        {
-          "name": "substitute",
-          "parameterTypes": [
-            "java.lang.reflect.Type[]",
-            "java.util.Map",
-            "java.util.Set",
-            "boolean"
-          ]
-        },
-        {
-          "name": "lambda$resolveParamTypes$1",
-          "parameterTypes": [
-            "java.lang.reflect.Method",
-            "java.lang.reflect.Type",
-            "java.lang.reflect.Type"
-          ]
-        },
-        {
-          "name": "lambda$resolveParamTypes$0",
-          "parameterTypes": [
-            "java.lang.reflect.Method"
-          ]
-        },
-        {
-          "name": "lambda$resolveReturnType$1",
-          "parameterTypes": [
-            "java.lang.reflect.Method",
-            "java.lang.reflect.Type",
-            "java.lang.reflect.Type"
-          ]
-        },
-        {
-          "name": "lambda$resolveReturnType$0",
-          "parameterTypes": [
-            "java.lang.reflect.Method"
-          ]
-        },
-        {
-          "name": "lambda$resolveFieldType$1",
-          "parameterTypes": [
-            "java.lang.reflect.Field",
-            "java.lang.reflect.Type"
-          ]
-        },
-        {
-          "name": "lambda$resolveFieldType$0",
-          "parameterTypes": [
-            "java.lang.reflect.Field"
-          ]
-        },
-        {
-          "name": "lambda$resolveMapperTypes$2",
-          "parameterTypes": [
-            "java.lang.reflect.Method",
-            "java.lang.reflect.Type",
-            "java.lang.reflect.Type"
-          ]
-        },
-        {
-          "name": "lambda$resolveMapperTypes$1",
-          "parameterTypes": [
-            "java.lang.reflect.Method"
-          ]
-        },
-        {
-          "name": "lambda$resolveMapperTypes$0",
-          "parameterTypes": [
-            "java.lang.Class"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.GenericTypeResolver$GenericArrayTypes",
-      "fields": [
-        {
-          "name": "genericComponentType"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.reflect.Type"
-          ]
-        },
-        {
-          "name": "getGenericComponentType",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.GenericTypeResolver$ParameterizedTypes",
-      "fields": [
-        {
-          "name": "actualTypeArguments"
-        },
-        {
-          "name": "ownerType"
-        },
-        {
-          "name": "rawType"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.reflect.Type",
-            "java.lang.reflect.Type[]"
-          ]
-        },
-        {
-          "name": "getActualTypeArguments",
-          "parameterTypes": []
-        },
-        {
-          "name": "getOwnerType",
-          "parameterTypes": []
-        },
-        {
-          "name": "getRawType",
-          "parameterTypes": []
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.GenericTypeResolver$WildcardTypes",
-      "fields": [
-        {
-          "name": "lowerBounds"
-        },
-        {
-          "name": "upperBounds"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.reflect.Type[]",
-            "java.lang.reflect.Type[]"
-          ]
-        },
-        {
-          "name": "getLowerBounds",
-          "parameterTypes": []
-        },
-        {
-          "name": "getUpperBounds",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.MapperEntityResolver",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "resolve",
-          "parameterTypes": [
-            "java.lang.Class"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.MapperMethodTypeResolver",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "resolveParameterClasses",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.reflect.Method"
-          ]
-        },
-        {
-          "name": "resolveReturnClass",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.reflect.Method"
-          ]
-        },
-        {
-          "name": "typeToClass",
-          "parameterTypes": [
-            "java.lang.reflect.Type",
-            "java.lang.Class"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.SchemaSqlBuilder",
-      "fields": [
-        {
-          "name": "annotations"
-        },
-        {
-          "name": "target"
-        },
-        {
-          "name": "type"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object",
-            "java.lang.annotation.ElementType",
-            "java.lang.annotation.Annotation[]"
-          ]
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "getAnnotations",
-          "parameterTypes": []
-        },
-        {
-          "name": "getParameterName",
-          "parameterTypes": [
-            "java.lang.reflect.Parameter"
-          ]
-        },
-        {
-          "name": "getTarget",
-          "parameterTypes": []
-        },
-        {
-          "name": "getType",
-          "parameterTypes": []
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.SchemaSqlScriptBuilder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.TableAnnotationBuilder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "createTable",
-          "parameterTypes": [
-            "java.lang.Class",
-            "org.miaixz.bus.mapper.builder.TableSchemaBuilder$Chain"
-          ]
-        },
-        {
-          "name": "processTableAnnotations",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "java.lang.Class"
-          ]
-        },
-        {
-          "name": "splitColumns",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "splitColumns",
-          "parameterTypes": [
-            "java.lang.String[]"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.builder.TableSchemaChain",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.List",
-            "int"
-          ]
-        },
-        {
-          "name": "createTable",
-          "parameterTypes": [
-            "java.lang.Class"
           ]
         }
       ]
@@ -2623,6 +2541,10 @@
           "parameterTypes": []
         },
         {
+          "name": "isGroupedList",
+          "parameterTypes": []
+        },
+        {
           "name": "isListValue",
           "parameterTypes": []
         },
@@ -2697,10 +2619,6 @@
           "parameterTypes": [
             "java.lang.String"
           ]
-        },
-        {
-          "name": "isGroupedList",
-          "parameterTypes": []
         }
       ]
     },
@@ -3234,6 +3152,22 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.mapper.dialect.AbstractDialect",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "getDatabase",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.mapper.dialect.AS400",
       "methods": [
         {
@@ -3275,18 +3209,6 @@
         {
           "name": "types",
           "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.dialect.AbstractDialect",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
         }
       ]
     },
@@ -3387,6 +3309,12 @@
           ]
         },
         {
+          "name": "column",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
           "name": "getLimitKeyword",
           "parameterTypes": []
         },
@@ -3400,6 +3328,14 @@
             "org.miaixz.bus.mapper.parsing.TableMeta",
             "org.miaixz.bus.mapper.parsing.ColumnMeta"
           ]
+        },
+        {
+          "name": "rendersColumns",
+          "parameterTypes": []
+        },
+        {
+          "name": "requiresGeneratedKeyColumns",
+          "parameterTypes": []
         },
         {
           "name": "resolveType",
@@ -3485,6 +3421,15 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.mapper.dialect.Dialect",
+      "methods": [
+        {
+          "name": "getDatabase",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.mapper.dialect.DialectRegistry",
       "methods": [
         {
@@ -3534,6 +3479,12 @@
           "parameterTypes": []
         },
         {
+          "name": "registerDialect",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.dialect.Dialect"
+          ]
+        },
+        {
           "name": "removeDialect",
           "parameterTypes": [
             "javax.sql.DataSource"
@@ -3546,16 +3497,10 @@
           ]
         },
         {
-          "name": "registerDialect",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.dialect.Dialect"
-          ]
-        },
-        {
           "name": "setDialectProvider",
           "parameterTypes": [
             "org.apache.ibatis.session.Configuration",
-            "java.util.function.Supplier"
+            "org.miaixz.bus.core.center.function.SupplierX"
           ]
         }
       ]
@@ -3898,6 +3843,13 @@
           ]
         },
         {
+          "name": "readColumns",
+          "parameterTypes": [
+            "java.sql.Connection",
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        },
+        {
           "name": "resolveType",
           "parameterTypes": [
             "org.miaixz.bus.mapper.parsing.ColumnMeta"
@@ -3906,13 +3858,6 @@
         {
           "name": "types",
           "parameterTypes": []
-        },
-        {
-          "name": "readColumns",
-          "parameterTypes": [
-            "java.sql.Connection",
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
         }
       ]
     },
@@ -4262,6 +4207,12 @@
           ]
         },
         {
+          "name": "createTable",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta"
+          ]
+        },
+        {
           "name": "dropForeignKey",
           "parameterTypes": [
             "org.miaixz.bus.mapper.parsing.TableMeta",
@@ -4270,6 +4221,10 @@
         },
         {
           "name": "getUpsertType",
+          "parameterTypes": []
+        },
+        {
+          "name": "inlinePrimaryKey",
           "parameterTypes": []
         },
         {
@@ -4296,16 +4251,6 @@
         {
           "name": "types",
           "parameterTypes": []
-        },
-        {
-          "name": "inlinePrimaryKey",
-          "parameterTypes": []
-        },
-        {
-          "name": "createTable",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta"
-          ]
         }
       ]
     },
@@ -4556,6 +4501,13 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.feature.affix.AffixValueProvider"
+        ]
+      }
+    },
+    {
       "type": "org.miaixz.bus.mapper.feature.audit.AuditBuilder",
       "methods": [
         {
@@ -4780,7 +4732,7 @@
         {
           "name": "runIgnore",
           "parameterTypes": [
-            "java.lang.Runnable"
+            "org.miaixz.bus.core.center.function.RunnableX"
           ]
         },
         {
@@ -4803,6 +4755,13 @@
           ]
         }
       ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.feature.audit.AuditProvider"
+        ]
+      }
     },
     {
       "type": "org.miaixz.bus.mapper.feature.audit.AuditRecord",
@@ -4993,6 +4952,25 @@
           ]
         },
         {
+          "name": "metadataRules",
+          "parameterTypes": [
+            "java.sql.DatabaseMetaData"
+          ]
+        },
+        {
+          "name": "metadataRules",
+          "parameterTypes": [
+            "java.sql.DatabaseMetaData",
+            "boolean"
+          ]
+        },
+        {
+          "name": "unquoteIdentifier",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
           "name": "validate",
           "parameterTypes": [
             "javax.sql.DataSource",
@@ -5008,18 +4986,6 @@
             "java.lang.String",
             "org.miaixz.bus.mapper.feature.paging.Sort"
           ]
-        },
-        {
-          "name": "metadataRules",
-          "parameterTypes": [
-            "java.sql.DatabaseMetaData"
-          ]
-        },
-        {
-          "name": "unquoteIdentifier",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
         }
       ]
     },
@@ -5027,7 +4993,7 @@
       "type": "org.miaixz.bus.mapper.feature.identifier.IdentifierValidator$MetadataRules",
       "methods": [
         {
-          "name": "parts",
+          "name": "actualKey",
           "parameterTypes": [
             "java.lang.String"
           ]
@@ -5039,15 +5005,15 @@
           ]
         },
         {
-          "name": "actualKey",
+          "name": "matches",
           "parameterTypes": [
+            "java.lang.String",
             "java.lang.String"
           ]
         },
         {
-          "name": "matches",
+          "name": "parts",
           "parameterTypes": [
-            "java.lang.String",
             "java.lang.String"
           ]
         }
@@ -5336,6 +5302,133 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.mapper.feature.paging.Pageable",
+      "methods": [
+        {
+          "name": "of",
+          "parameterTypes": [
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "of",
+          "parameterTypes": [
+            "int",
+            "int",
+            "org.miaixz.bus.mapper.feature.paging.Sort"
+          ]
+        },
+        {
+          "name": "unpaged",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.feature.paging.Pageable$PageRequest",
+      "fields": [
+        {
+          "name": "pageNo"
+        },
+        {
+          "name": "pageSize"
+        },
+        {
+          "name": "sort"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int",
+            "org.miaixz.bus.mapper.feature.paging.Sort"
+          ]
+        },
+        {
+          "name": "equals",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "first",
+          "parameterTypes": []
+        },
+        {
+          "name": "getPageNo",
+          "parameterTypes": []
+        },
+        {
+          "name": "getPageSize",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSort",
+          "parameterTypes": []
+        },
+        {
+          "name": "hashCode",
+          "parameterTypes": []
+        },
+        {
+          "name": "isUnpaged",
+          "parameterTypes": []
+        },
+        {
+          "name": "next",
+          "parameterTypes": []
+        },
+        {
+          "name": "of",
+          "parameterTypes": [
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "of",
+          "parameterTypes": [
+            "int",
+            "int",
+            "org.miaixz.bus.mapper.feature.paging.Sort"
+          ]
+        },
+        {
+          "name": "previous",
+          "parameterTypes": []
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        },
+        {
+          "name": "unpaged",
+          "parameterTypes": []
+        },
+        {
+          "name": "withPage",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "withPageSize",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "withSort",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.feature.paging.Sort"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.mapper.feature.paging.PageBuilder",
       "methods": [
         {
@@ -5356,42 +5449,9 @@
           ]
         },
         {
-          "name": "identifierPart",
-          "parameterTypes": [
-            "char"
-          ]
-        },
-        {
-          "name": "indexOfTopLevelOrderBy",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isKeywordAt",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "removeExistingOrderBy",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "removeSort",
           "parameterTypes": [
             "java.lang.String"
-          ]
-        },
-        {
-          "name": "skipWhitespace",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
           ]
         }
       ]
@@ -5610,133 +5670,6 @@
         {
           "name": "hashCode",
           "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.feature.paging.Pageable",
-      "methods": [
-        {
-          "name": "of",
-          "parameterTypes": [
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "of",
-          "parameterTypes": [
-            "int",
-            "int",
-            "org.miaixz.bus.mapper.feature.paging.Sort"
-          ]
-        },
-        {
-          "name": "unpaged",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.feature.paging.Pageable$PageRequest",
-      "fields": [
-        {
-          "name": "pageNo"
-        },
-        {
-          "name": "pageSize"
-        },
-        {
-          "name": "sort"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "int",
-            "org.miaixz.bus.mapper.feature.paging.Sort"
-          ]
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "first",
-          "parameterTypes": []
-        },
-        {
-          "name": "getPageNo",
-          "parameterTypes": []
-        },
-        {
-          "name": "getPageSize",
-          "parameterTypes": []
-        },
-        {
-          "name": "getSort",
-          "parameterTypes": []
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "isUnpaged",
-          "parameterTypes": []
-        },
-        {
-          "name": "next",
-          "parameterTypes": []
-        },
-        {
-          "name": "of",
-          "parameterTypes": [
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "of",
-          "parameterTypes": [
-            "int",
-            "int",
-            "org.miaixz.bus.mapper.feature.paging.Sort"
-          ]
-        },
-        {
-          "name": "previous",
-          "parameterTypes": []
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        },
-        {
-          "name": "unpaged",
-          "parameterTypes": []
-        },
-        {
-          "name": "withPage",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "withPageSize",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "withSort",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.feature.paging.Sort"
-          ]
         }
       ]
     },
@@ -6047,6 +5980,13 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.feature.populate.PopulateProvider"
+        ]
+      }
+    },
+    {
       "type": "org.miaixz.bus.mapper.feature.schema.ColumnOrderResolver",
       "methods": [
         {
@@ -6137,6 +6077,21 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "affixedTable",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.feature.affix.AffixRuleConfig"
+          ]
+        },
+        {
+          "name": "affixQualifiedTable",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String"
+          ]
         },
         {
           "name": "allowed",
@@ -6241,21 +6196,6 @@
           ]
         },
         {
-          "name": "affixedTable",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.TableMeta",
-            "org.miaixz.bus.mapper.feature.affix.AffixRuleConfig"
-          ]
-        },
-        {
-          "name": "affixQualifiedTable",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "simpleTableName",
           "parameterTypes": [
             "java.lang.String"
@@ -6288,25 +6228,25 @@
       "type": "org.miaixz.bus.mapper.feature.schema.EntitySchemaInitializer$SchemaPhase",
       "fields": [
         {
+          "name": "COMMENT"
+        },
+        {
           "name": "FOREIGN_KEY"
         },
         {
+          "name": "FOREIGN_KEY_REMOVAL"
+        },
+        {
           "name": "INDEX"
+        },
+        {
+          "name": "INDEX_REMOVAL"
         },
         {
           "name": "STRUCTURE"
         },
         {
           "name": "TABLE"
-        },
-        {
-          "name": "COMMENT"
-        },
-        {
-          "name": "FOREIGN_KEY_REMOVAL"
-        },
-        {
-          "name": "INDEX_REMOVAL"
         }
       ],
       "methods": [
@@ -6906,6 +6846,7 @@
           "name": "primaryKeyIndex",
           "parameterTypes": [
             "org.miaixz.bus.mapper.parsing.TableMeta",
+            "org.miaixz.bus.mapper.feature.schema.TableSnapshot",
             "org.miaixz.bus.mapper.parsing.IndexMeta"
           ]
         },
@@ -6914,7 +6855,7 @@
           "parameterTypes": [
             "org.miaixz.bus.mapper.parsing.TableMeta",
             "org.miaixz.bus.mapper.feature.schema.TableSnapshot",
-            "org.miaixz.bus.mapper.parsing.ColumnMeta"
+            "java.lang.String"
           ]
         },
         {
@@ -6995,41 +6936,18 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.feature.schema.SchemaProvider"
+        ]
+      }
+    },
+    {
       "type": "org.miaixz.bus.mapper.feature.schema.SchemaReport",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
-        },
-        {
-          "name": "executedSqls",
-          "parameterTypes": []
-        },
-        {
-          "name": "executedSqls",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "failedDiffs",
-          "parameterTypes": []
-        },
-        {
-          "name": "failedDiffs",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "skippedSqls",
-          "parameterTypes": []
-        },
-        {
-          "name": "skippedSqls",
-          "parameterTypes": [
-            "java.util.List"
-          ]
         },
         {
           "name": "diagnose",
@@ -7042,38 +6960,68 @@
           ]
         },
         {
-          "name": "unresolvedDiffs",
+          "name": "diagnostics",
           "parameterTypes": []
+        },
+        {
+          "name": "diagnostics",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "executedSqls",
+          "parameterTypes": []
+        },
+        {
+          "name": "executedSqls",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "failedDiffs",
+          "parameterTypes": []
+        },
+        {
+          "name": "failedDiffs",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "skippedSqls",
+          "parameterTypes": []
+        },
+        {
+          "name": "skippedSqls",
+          "parameterTypes": [
+            "java.util.List"
+          ]
         },
         {
           "name": "unknowns",
           "parameterTypes": []
         },
         {
-          "name": "diagnostics",
+          "name": "unknowns",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "unresolvedDiffs",
           "parameterTypes": []
+        },
+        {
+          "name": "unresolvedDiffs",
+          "parameterTypes": [
+            "java.util.List"
+          ]
         },
         {
           "name": "verified",
           "parameterTypes": []
-        },
-        {
-          "name": "unresolvedDiffs",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "unknowns",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "diagnostics",
-          "parameterTypes": [
-            "java.util.List"
-          ]
         },
         {
           "name": "verified",
@@ -7084,25 +7032,25 @@
       ],
       "fields": [
         {
-          "name": "unresolvedDiffs"
-        },
-        {
-          "name": "unknowns"
-        },
-        {
           "name": "diagnostics"
-        },
-        {
-          "name": "verified"
         },
         {
           "name": "executedSqls"
         },
         {
+          "name": "failedDiffs"
+        },
+        {
           "name": "skippedSqls"
         },
         {
-          "name": "failedDiffs"
+          "name": "unknowns"
+        },
+        {
+          "name": "unresolvedDiffs"
+        },
+        {
+          "name": "verified"
         }
       ]
     },
@@ -7110,10 +7058,10 @@
       "type": "org.miaixz.bus.mapper.feature.schema.SchemaReport$Diagnostic",
       "fields": [
         {
-          "name": "table"
+          "name": "operation"
         },
         {
-          "name": "operation"
+          "name": "reason"
         },
         {
           "name": "stage"
@@ -7122,7 +7070,7 @@
           "name": "status"
         },
         {
-          "name": "reason"
+          "name": "table"
         }
       ],
       "methods": [
@@ -7137,11 +7085,11 @@
           ]
         },
         {
-          "name": "table",
+          "name": "operation",
           "parameterTypes": []
         },
         {
-          "name": "operation",
+          "name": "reason",
           "parameterTypes": []
         },
         {
@@ -7153,7 +7101,7 @@
           "parameterTypes": []
         },
         {
-          "name": "reason",
+          "name": "table",
           "parameterTypes": []
         }
       ],
@@ -7165,13 +7113,13 @@
       "type": "org.miaixz.bus.mapper.feature.schema.SchemaReport$Stage",
       "fields": [
         {
-          "name": "READ"
+          "name": "EXECUTE"
         },
         {
           "name": "PREPARE"
         },
         {
-          "name": "EXECUTE"
+          "name": "READ"
         },
         {
           "name": "VERIFY"
@@ -7179,14 +7127,14 @@
       ],
       "methods": [
         {
-          "name": "values",
-          "parameterTypes": []
-        },
-        {
           "name": "valueOf",
           "parameterTypes": [
             "java.lang.String"
           ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
         }
       ],
       "condition": {
@@ -7197,49 +7145,49 @@
       "type": "org.miaixz.bus.mapper.feature.schema.SchemaReport$Status",
       "fields": [
         {
-          "name": "EXCLUDED"
-        },
-        {
-          "name": "NOT_CHECKED"
-        },
-        {
-          "name": "VALIDATED"
-        },
-        {
-          "name": "PROPOSED"
+          "name": "APPLIED"
         },
         {
           "name": "CONFIGURATION_BLOCKED"
         },
         {
-          "name": "UNSUPPORTED"
-        },
-        {
           "name": "DEPENDENCY_BLOCKED"
         },
         {
-          "name": "UNRESOLVED"
+          "name": "EXCLUDED"
         },
         {
           "name": "FAILED"
         },
         {
-          "name": "APPLIED"
+          "name": "NOT_CHECKED"
+        },
+        {
+          "name": "PROPOSED"
         },
         {
           "name": "UNKNOWN"
+        },
+        {
+          "name": "UNRESOLVED"
+        },
+        {
+          "name": "UNSUPPORTED"
+        },
+        {
+          "name": "VALIDATED"
         }
       ],
       "methods": [
-        {
-          "name": "values",
-          "parameterTypes": []
-        },
         {
           "name": "valueOf",
           "parameterTypes": [
             "java.lang.String"
           ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
         }
       ],
       "condition": {
@@ -7254,9 +7202,89 @@
           "parameterTypes": []
         },
         {
+          "name": "definition",
+          "parameterTypes": []
+        },
+        {
+          "name": "equivalent",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor"
+          ]
+        },
+        {
+          "name": "jdbcType",
+          "parameterTypes": []
+        },
+        {
+          "name": "jdbcType",
+          "parameterTypes": [
+            "org.apache.ibatis.type.JdbcType"
+          ]
+        },
+        {
+          "name": "length",
+          "parameterTypes": []
+        },
+        {
+          "name": "length",
+          "parameterTypes": [
+            "java.lang.Integer"
+          ]
+        },
+        {
+          "name": "lengthUnit",
+          "parameterTypes": []
+        },
+        {
+          "name": "lengthUnit",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor$LengthUnit"
+          ]
+        },
+        {
+          "name": "nativeDefinition",
+          "parameterTypes": []
+        },
+        {
+          "name": "nativeDefinition",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "normalizedTypeName",
+          "parameterTypes": []
+        },
+        {
+          "name": "normalizeTypeName",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
           "name": "of",
           "parameterTypes": [
             "java.lang.String"
+          ]
+        },
+        {
+          "name": "precision",
+          "parameterTypes": []
+        },
+        {
+          "name": "precision",
+          "parameterTypes": [
+            "java.lang.Integer"
+          ]
+        },
+        {
+          "name": "scale",
+          "parameterTypes": []
+        },
+        {
+          "name": "scale",
+          "parameterTypes": [
+            "java.lang.Integer"
           ]
         },
         {
@@ -7272,91 +7300,11 @@
           ]
         },
         {
-          "name": "normalizeTypeName",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "definition",
-          "parameterTypes": []
-        },
-        {
-          "name": "normalizedTypeName",
-          "parameterTypes": []
-        },
-        {
-          "name": "equivalent",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor"
-          ]
-        },
-        {
-          "name": "jdbcType",
-          "parameterTypes": []
-        },
-        {
           "name": "typeName",
           "parameterTypes": []
         },
         {
-          "name": "length",
-          "parameterTypes": []
-        },
-        {
-          "name": "lengthUnit",
-          "parameterTypes": []
-        },
-        {
-          "name": "precision",
-          "parameterTypes": []
-        },
-        {
-          "name": "scale",
-          "parameterTypes": []
-        },
-        {
-          "name": "nativeDefinition",
-          "parameterTypes": []
-        },
-        {
-          "name": "jdbcType",
-          "parameterTypes": [
-            "org.apache.ibatis.type.JdbcType"
-          ]
-        },
-        {
           "name": "typeName",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "length",
-          "parameterTypes": [
-            "java.lang.Integer"
-          ]
-        },
-        {
-          "name": "lengthUnit",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor$LengthUnit"
-          ]
-        },
-        {
-          "name": "precision",
-          "parameterTypes": [
-            "java.lang.Integer"
-          ]
-        },
-        {
-          "name": "scale",
-          "parameterTypes": [
-            "java.lang.Integer"
-          ]
-        },
-        {
-          "name": "nativeDefinition",
           "parameterTypes": [
             "java.lang.String"
           ]
@@ -7367,13 +7315,13 @@
           "name": "jdbcType"
         },
         {
-          "name": "typeName"
-        },
-        {
           "name": "length"
         },
         {
           "name": "lengthUnit"
+        },
+        {
+          "name": "nativeDefinition"
         },
         {
           "name": "precision"
@@ -7382,7 +7330,7 @@
           "name": "scale"
         },
         {
-          "name": "nativeDefinition"
+          "name": "typeName"
         }
       ]
     },
@@ -7390,10 +7338,10 @@
       "type": "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor$Comparison",
       "fields": [
         {
-          "name": "SAME"
+          "name": "DIFFERENT"
         },
         {
-          "name": "DIFFERENT"
+          "name": "SAME"
         },
         {
           "name": "UNKNOWN"
@@ -7401,14 +7349,14 @@
       ],
       "methods": [
         {
-          "name": "values",
-          "parameterTypes": []
-        },
-        {
           "name": "valueOf",
           "parameterTypes": [
             "java.lang.String"
           ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
         }
       ],
       "condition": {
@@ -7419,25 +7367,25 @@
       "type": "org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor$LengthUnit",
       "fields": [
         {
-          "name": "UNKNOWN"
+          "name": "BYTE"
         },
         {
           "name": "CHARACTER"
         },
         {
-          "name": "BYTE"
+          "name": "UNKNOWN"
         }
       ],
       "methods": [
-        {
-          "name": "values",
-          "parameterTypes": []
-        },
         {
           "name": "valueOf",
           "parameterTypes": [
             "java.lang.String"
           ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
         }
       ],
       "condition": {
@@ -7450,6 +7398,22 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "actualKey",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "catalog",
+          "parameterTypes": []
+        },
+        {
+          "name": "catalog",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
         },
         {
           "name": "column",
@@ -7465,6 +7429,16 @@
           "name": "columns",
           "parameterTypes": [
             "java.util.List"
+          ]
+        },
+        {
+          "name": "comment",
+          "parameterTypes": []
+        },
+        {
+          "name": "comment",
+          "parameterTypes": [
+            "java.lang.String"
           ]
         },
         {
@@ -7506,6 +7480,26 @@
           ]
         },
         {
+          "name": "identifierRules",
+          "parameterTypes": []
+        },
+        {
+          "name": "identifierRules",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.feature.identifier.IdentifierValidator$MetadataRules"
+          ]
+        },
+        {
+          "name": "incompleteIndexes",
+          "parameterTypes": []
+        },
+        {
+          "name": "incompleteIndexes",
+          "parameterTypes": [
+            "java.util.Set"
+          ]
+        },
+        {
           "name": "index",
           "parameterTypes": [
             "java.lang.String"
@@ -7519,6 +7513,52 @@
           "name": "indexes",
           "parameterTypes": [
             "java.util.List"
+          ]
+        },
+        {
+          "name": "issues",
+          "parameterTypes": []
+        },
+        {
+          "name": "issues",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "key",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "matches",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "matchesColumns",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List",
+            "org.miaixz.bus.core.center.function.UnaryOperatorX"
+          ]
+        },
+        {
+          "name": "matchesIndex",
+          "parameterTypes": [
+            "org.miaixz.bus.mapper.parsing.IndexMeta",
+            "org.miaixz.bus.mapper.parsing.IndexMeta",
+            "org.miaixz.bus.core.center.function.UnaryOperatorX"
+          ]
+        },
+        {
+          "name": "matchesTable",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
           ]
         },
         {
@@ -7583,101 +7623,11 @@
           ]
         },
         {
-          "name": "key",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "actualKey",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "matches",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "matchesColumns",
-          "parameterTypes": [
-            "java.util.List",
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "matchesIndex",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.parsing.IndexMeta",
-            "org.miaixz.bus.mapper.parsing.IndexMeta"
-          ]
-        },
-        {
-          "name": "matchesTable",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "catalog",
-          "parameterTypes": []
-        },
-        {
           "name": "schema",
           "parameterTypes": []
         },
         {
-          "name": "identifierRules",
-          "parameterTypes": []
-        },
-        {
-          "name": "issues",
-          "parameterTypes": []
-        },
-        {
-          "name": "incompleteIndexes",
-          "parameterTypes": []
-        },
-        {
-          "name": "comment",
-          "parameterTypes": []
-        },
-        {
-          "name": "catalog",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "schema",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "identifierRules",
-          "parameterTypes": [
-            "org.miaixz.bus.mapper.feature.identifier.IdentifierValidator$MetadataRules"
-          ]
-        },
-        {
-          "name": "issues",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "incompleteIndexes",
-          "parameterTypes": [
-            "java.util.Set"
-          ]
-        },
-        {
-          "name": "comment",
           "parameterTypes": [
             "java.lang.String"
           ]
@@ -7694,67 +7644,8 @@
           ]
         },
         {
-          "name": "aliasStopWord",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "buildTenantCondition",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "buildTenantCondition",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "clear",
           "parameterTypes": []
-        },
-        {
-          "name": "doHandleSql",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "escapeSql",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "extractSelectColumns",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "handleDelete",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "handleInsert",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "handleSelect",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
         },
         {
           "name": "handleSql",
@@ -7762,131 +7653,18 @@
             "java.lang.String",
             "java.lang.String"
           ]
-        },
-        {
-          "name": "handleUpdate",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "identifierPart",
-          "parameterTypes": [
-            "char"
-          ]
-        },
-        {
-          "name": "ignoredTable",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "indexOfTopLevelWhere",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "indexOfTrailingClause",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isKeywordAt",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "isTrailingClauseAt",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        },
-        {
-          "name": "nextToken",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        },
-        {
-          "name": "simpleTableName",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "splitSelectCondition",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "tableAlias",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "tableReference",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "whereEnd",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.feature.tenant.TenantBuilder$SelectCondition",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "condition",
-          "parameterTypes": []
-        },
-        {
-          "name": "equals",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "hashCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "tail",
-          "parameterTypes": []
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
         }
       ]
     },
     {
       "type": "org.miaixz.bus.mapper.feature.tenant.TenantConfig",
       "fields": [
+        {
+          "name": "affixPrefix"
+        },
+        {
+          "name": "affixSuffix"
+        },
         {
           "name": "column"
         },
@@ -7906,16 +7684,18 @@
           "name": "provider"
         },
         {
-          "name": "affixPrefix"
-        },
-        {
-          "name": "affixSuffix"
-        },
-        {
           "name": "required"
         }
       ],
       "methods": [
+        {
+          "name": "$default$affixPrefix",
+          "parameterTypes": []
+        },
+        {
+          "name": "$default$affixSuffix",
+          "parameterTypes": []
+        },
         {
           "name": "$default$enableSqlCache",
           "parameterTypes": []
@@ -7933,14 +7713,6 @@
           "parameterTypes": []
         },
         {
-          "name": "$default$affixPrefix",
-          "parameterTypes": []
-        },
-        {
-          "name": "$default$affixSuffix",
-          "parameterTypes": []
-        },
-        {
           "name": "<init>",
           "parameterTypes": [
             "org.miaixz.bus.mapper.feature.tenant.TenantConfig$TenantConfigBuilder"
@@ -7948,6 +7720,14 @@
         },
         {
           "name": "builder",
+          "parameterTypes": []
+        },
+        {
+          "name": "getAffixPrefix",
+          "parameterTypes": []
+        },
+        {
+          "name": "getAffixSuffix",
           "parameterTypes": []
         },
         {
@@ -7971,14 +7751,6 @@
           "parameterTypes": []
         },
         {
-          "name": "getAffixPrefix",
-          "parameterTypes": []
-        },
-        {
-          "name": "getAffixSuffix",
-          "parameterTypes": []
-        },
-        {
           "name": "isEnableSqlCache",
           "parameterTypes": []
         },
@@ -7995,6 +7767,10 @@
           ]
         },
         {
+          "name": "isRequired",
+          "parameterTypes": []
+        },
+        {
           "name": "of",
           "parameterTypes": [
             "org.miaixz.bus.mapper.feature.tenant.TenantProvider"
@@ -8005,10 +7781,6 @@
           "parameterTypes": [
             "java.lang.String"
           ]
-        },
-        {
-          "name": "isRequired",
-          "parameterTypes": []
         },
         {
           "name": "setRequired",
@@ -8024,6 +7796,18 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "affixPrefix",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "affixSuffix",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
         },
         {
           "name": "column",
@@ -8059,18 +7843,6 @@
           "name": "provider",
           "parameterTypes": [
             "org.miaixz.bus.mapper.feature.tenant.TenantProvider"
-          ]
-        },
-        {
-          "name": "affixPrefix",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "affixSuffix",
-          "parameterTypes": [
-            "java.lang.String"
           ]
         },
         {
@@ -8135,14 +7907,14 @@
         {
           "name": "runIgnore",
           "parameterTypes": [
-            "java.lang.Runnable"
+            "org.miaixz.bus.core.center.function.RunnableX"
           ]
         },
         {
           "name": "runWith",
           "parameterTypes": [
             "java.lang.String",
-            "java.lang.Runnable"
+            "org.miaixz.bus.core.center.function.RunnableX"
           ]
         },
         {
@@ -8160,19 +7932,19 @@
       ]
     },
     {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.feature.tenant.TenantProvider"
+        ]
+      }
+    },
+    {
       "type": "org.miaixz.bus.mapper.feature.visible.VisibleBuilder",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
             "org.miaixz.bus.mapper.feature.visible.VisibleConfig"
-          ]
-        },
-        {
-          "name": "addConditionToSql",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
           ]
         },
         {
@@ -8186,67 +7958,15 @@
           "parameterTypes": []
         },
         {
-          "name": "extractTableInfo",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "findInsertPosition",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "firstTopLevelKeyword",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String[]"
-          ]
-        },
-        {
           "name": "hasVisibleAnnotation",
           "parameterTypes": [
             "java.lang.Class"
           ]
         },
         {
-          "name": "identifierPart",
-          "parameterTypes": [
-            "char"
-          ]
-        },
-        {
           "name": "identifierStart",
           "parameterTypes": [
             "char"
-          ]
-        },
-        {
-          "name": "ignoredTable",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "indexOfTopLevelKeyword",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "keywordAt",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "normalizeAlias",
-          "parameterTypes": [
-            "java.lang.String"
           ]
         },
         {
@@ -8267,31 +7987,6 @@
           "name": "requiresVisibility",
           "parameterTypes": [
             "java.lang.Class"
-          ]
-        },
-        {
-          "name": "simpleTableName",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "skipWhitespace",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.mapper.feature.visible.VisibleBuilder$TableInfo",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
           ]
         }
       ]
@@ -8414,7 +8109,7 @@
         {
           "name": "runIgnore",
           "parameterTypes": [
-            "java.lang.Runnable"
+            "org.miaixz.bus.core.center.function.RunnableX"
           ]
         },
         {
@@ -8442,6 +8137,13 @@
           ]
         }
       ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.feature.visible.VisibleProvider"
+        ]
+      }
     },
     {
       "type": "org.miaixz.bus.mapper.handler.AbstractSqlHandler",
@@ -8796,6 +8498,177 @@
           "name": "put",
           "parameterTypes": [
             "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": {
+        "proxy": [
+          "org.miaixz.bus.mapper.Mapper"
+        ]
+      }
+    },
+    {
+      "type": "org.miaixz.bus.mapper.OGNL",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.OGNL$CacheStats",
+      "fields": [
+        {
+          "name": "classCacheSize"
+        },
+        {
+          "name": "lambdaCacheSize"
+        },
+        {
+          "name": "methodCacheSize"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "getClassCacheSize",
+          "parameterTypes": []
+        },
+        {
+          "name": "getLambdaCacheSize",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMethodCacheSize",
+          "parameterTypes": []
+        },
+        {
+          "name": "getTotalSize",
+          "parameterTypes": []
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.Order",
+      "methods": [
+        {
+          "name": "ascending",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "descending",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "directionOnly",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "of",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "of",
+          "parameterTypes": [
+            "java.lang.String",
+            "org.miaixz.bus.core.lang.EnumValue$Sort"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.mapper.Order$SimpleOrder",
+      "fields": [
+        {
+          "name": "direction"
+        },
+        {
+          "name": "property"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.lang.EnumValue$Sort",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "equals",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "getDirection",
+          "parameterTypes": []
+        },
+        {
+          "name": "getDirectionCode",
+          "parameterTypes": []
+        },
+        {
+          "name": "getProperty",
+          "parameterTypes": []
+        },
+        {
+          "name": "hashCode",
+          "parameterTypes": []
+        },
+        {
+          "name": "hasProperty",
+          "parameterTypes": []
+        },
+        {
+          "name": "isAscending",
+          "parameterTypes": []
+        },
+        {
+          "name": "isDescending",
+          "parameterTypes": []
+        },
+        {
+          "name": "order",
+          "parameterTypes": []
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        },
+        {
+          "name": "withDirection",
+          "parameterTypes": [
+            "org.miaixz.bus.core.lang.EnumValue$Sort"
+          ]
+        },
+        {
+          "name": "withProperty",
+          "parameterTypes": [
             "java.lang.String"
           ]
         }
@@ -9362,14 +9235,6 @@
           ]
         },
         {
-          "name": "lambda$getBoundSql$0",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.Class",
-            "org.miaixz.bus.mapper.parsing.SqlSource$DynamicSqlSourceKey"
-          ]
-        },
-        {
           "name": "resolveDialect",
           "parameterTypes": []
         }
@@ -9415,7 +9280,10 @@
           "name": "hashCode",
           "parameterTypes": []
         }
-      ]
+      ],
+      "condition": {
+        "typeReached": "org.miaixz.bus.mapper.parsing.SqlSource"
+      }
     },
     {
       "type": "org.miaixz.bus.mapper.parsing.TableNameParser",
@@ -10376,6 +10244,9 @@
           "name": "allowExpandLength"
         },
         {
+          "name": "allowModifyComment"
+        },
+        {
           "name": "allowModifyNullable"
         },
         {
@@ -10431,9 +10302,6 @@
         },
         {
           "name": "scriptLocation"
-        },
-        {
-          "name": "allowModifyComment"
         }
       ],
       "methods": [
@@ -10531,6 +10399,10 @@
         },
         {
           "name": "isAllowExpandLength",
+          "parameterTypes": []
+        },
+        {
+          "name": "isAllowModifyComment",
           "parameterTypes": []
         },
         {
@@ -10658,6 +10530,12 @@
           ]
         },
         {
+          "name": "setAllowModifyComment",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
           "name": "setAllowModifyNullable",
           "parameterTypes": [
             "boolean"
@@ -10770,16 +10648,6 @@
           "parameterTypes": [
             "java.lang.String"
           ]
-        },
-        {
-          "name": "isAllowModifyComment",
-          "parameterTypes": []
-        },
-        {
-          "name": "setAllowModifyComment",
-          "parameterTypes": [
-            "boolean"
-          ]
         }
       ]
     },
@@ -10793,19 +10661,19 @@
           "name": "enabled"
         },
         {
+          "name": "enableSqlCache"
+        },
+        {
           "name": "ignore"
         },
         {
           "name": "ignoreMappers"
         },
         {
-          "name": "required"
-        },
-        {
           "name": "mode"
         },
         {
-          "name": "enableSqlCache"
+          "name": "required"
         }
       ],
       "methods": [
@@ -10826,7 +10694,19 @@
           "parameterTypes": []
         },
         {
+          "name": "getMode",
+          "parameterTypes": []
+        },
+        {
           "name": "isEnabled",
+          "parameterTypes": []
+        },
+        {
+          "name": "isEnableSqlCache",
+          "parameterTypes": []
+        },
+        {
+          "name": "isRequired",
           "parameterTypes": []
         },
         {
@@ -10837,6 +10717,12 @@
         },
         {
           "name": "setEnabled",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "setEnableSqlCache",
           "parameterTypes": [
             "boolean"
           ]
@@ -10854,31 +10740,13 @@
           ]
         },
         {
-          "name": "isRequired",
-          "parameterTypes": []
-        },
-        {
-          "name": "getMode",
-          "parameterTypes": []
-        },
-        {
-          "name": "isEnableSqlCache",
-          "parameterTypes": []
-        },
-        {
-          "name": "setRequired",
-          "parameterTypes": [
-            "boolean"
-          ]
-        },
-        {
           "name": "setMode",
           "parameterTypes": [
             "org.miaixz.bus.mapper.Charter$Isolation"
           ]
         },
         {
-          "name": "setEnableSqlCache",
+          "name": "setRequired",
           "parameterTypes": [
             "boolean"
           ]
@@ -11105,7 +10973,7 @@
         {
           "name": "setDatasourceKeyProvider",
           "parameterTypes": [
-            "java.util.function.Supplier"
+            "org.miaixz.bus.core.center.function.SupplierX"
           ]
         },
         {
@@ -11133,124 +11001,9 @@
           ]
         }
       ]
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.Mapper"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.binding.BasicMapper"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.binding.basic.ClassMapper"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.binding.basic.EntityMapper"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.binding.batch.BatchMapper"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.binding.condition.ConditionMapper"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.binding.cursor.CursorMapper"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.binding.function.FunctionMapper"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.binding.list.ListMapper"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.binding.logical.LogicalMapper"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.feature.affix.AffixValueProvider"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.feature.audit.AuditProvider"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.feature.populate.PopulateProvider"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.feature.schema.SchemaProvider"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.feature.tenant.TenantProvider"
-        ]
-      }
-    },
-    {
-      "type": {
-        "proxy": [
-          "org.miaixz.bus.mapper.feature.visible.VisibleProvider"
-        ]
-      }
     }
   ],
   "resources": [
-    {
-      "glob": "META-INF/services/org.miaixz.bus.mapper.Registry"
-    },
     {
       "glob": "META-INF/services/org.miaixz.bus.mapper.builder.ClassMetaResolver"
     },
@@ -11265,6 +11018,9 @@
     },
     {
       "glob": "META-INF/services/org.miaixz.bus.mapper.parsing.SqlSourceEnhancer"
+    },
+    {
+      "glob": "META-INF/services/org.miaixz.bus.mapper.Registry"
     }
   ]
 }

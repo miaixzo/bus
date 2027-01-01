@@ -109,6 +109,144 @@ public class Cookie {
     }
 
     /**
+     * Creates a cookie builder.
+     *
+     * @param name  non-blank cookie name without line breaks or semicolons
+     * @param value non-blank cookie value without line breaks or semicolons
+     * @return new builder initialized with the validated name and value
+     */
+    public static Builder builder(final String name, final String value) {
+        return new Builder(validateToken(name, "Cookie name"), validateToken(value, "Cookie value"));
+    }
+
+    /**
+     * Returns the cookie domain, or null for host-only cookies.
+     *
+     * @return normalized domain suffix, or null for a host-only cookie
+     */
+    public String domain() {
+        return domain;
+    }
+
+    /**
+     * Returns the cookie expiration time.
+     *
+     * @return explicit expiration time, or null for a session cookie
+     */
+    public Instant expires() {
+        return expires;
+    }
+
+    /**
+     * Returns the expiration timestamp in epoch milliseconds.
+     *
+     * @return expiration time in milliseconds, or a far-future value for session cookies
+     */
+    public long expiresAt() {
+        return expires == null ? org.miaixz.bus.fabric.Builder.COOKIE_MAX_DATE_MILLIS : expires.toEpochMilli();
+    }
+
+    /**
+     * Returns a Set-Cookie header value.
+     *
+     * @return Set-Cookie-compatible header value containing this cookie's configured attributes
+     */
+    public String header() {
+        final StringBuilder builder = new StringBuilder();
+        builder.append(name).append(Symbol.C_EQUAL).append(value);
+        if (domain != null) {
+            builder.append("; Domain=").append(domain);
+        }
+        builder.append("; Path=").append(path);
+        if (expires != null) {
+            builder.append(Symbol.SEMICOLON).append(Symbol.SPACE).append(Http.Header.EXPIRES).append(Symbol.C_EQUAL)
+                    .append(DateTimeFormatter.RFC_1123_DATE_TIME.format(expires.atZone(ZoneOffset.UTC)));
+        }
+        if (secure) {
+            builder.append("; Secure");
+        }
+        if (httpOnly) {
+            builder.append("; HttpOnly");
+        }
+        return builder.toString();
+    }
+
+    /**
+     * Returns the source host for host-only cookies.
+     *
+     * @return source host, or null for domain cookies
+     */
+    public String host() {
+        return host;
+    }
+
+    /**
+     * Returns whether this cookie is host-only.
+     *
+     * @return true for host-only cookies
+     */
+    public boolean hostOnly() {
+        return domain == null;
+    }
+
+    /**
+     * Returns whether the cookie is HTTP-only.
+     *
+     * @return true when HTTP-only
+     */
+    public boolean httpOnly() {
+        return httpOnly;
+    }
+
+    /**
+     * Returns whether this cookie matches a URL.
+     *
+     * @param url candidate request URL
+     * @return true if the cookie is unexpired and its security, host, domain, and path constraints match the URL
+     */
+    public boolean matches(final UnoUrl url) {
+        return matches(url, Instant.now());
+    }
+
+    /**
+     * Returns whether this cookie matches a URL at an explicit current time.
+     *
+     * @param url candidate request URL
+     * @param now current time used for expiration
+     * @return true if all expiration, security, host, domain, and path constraints match
+     */
+    public boolean matches(final UnoUrl url, final Instant now) {
+        final UnoUrl checkedUrl = Assert.notNull(url, () -> new ValidateException("URL must not be null"));
+        final Instant currentTime = Assert.notNull(now, () -> new ValidateException("Current time must not be null"));
+        if (expires != null && !currentTime.isBefore(expires)) {
+            return false;
+        }
+        if (secure && !checkedUrl.address().secure()) {
+            return false;
+        }
+        final String urlHost = validateHost(checkedUrl.address().host());
+        if (domain == null) {
+            if (host != null && !host.equals(urlHost)) {
+                return false;
+            }
+        } else if (!urlHost.equals(domain) && !urlHost.endsWith(Symbol.C_DOT + domain)) {
+            return false;
+        }
+        final String urlPath = checkedUrl.path();
+        return Symbol.SLASH.equals(path) || urlPath.equals(path)
+                || urlPath.startsWith(path.endsWith(Symbol.SLASH) ? path : path + Symbol.SLASH);
+    }
+
+    /**
+     * Returns the cookie name.
+     *
+     * @return cookie name
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
      * Parses a Set-Cookie header value for a URL.
      *
      * @param header Set-Cookie header value to parse
@@ -180,14 +318,115 @@ public class Cookie {
     }
 
     /**
-     * Creates a cookie builder.
+     * Returns the cookie path.
      *
-     * @param name  non-blank cookie name without line breaks or semicolons
-     * @param value non-blank cookie value without line breaks or semicolons
-     * @return new builder initialized with the validated name and value
+     * @return cookie path
      */
-    public static Builder builder(final String name, final String value) {
-        return new Builder(validateToken(name, "Cookie name"), validateToken(value, "Cookie value"));
+    public String path() {
+        return path;
+    }
+
+    /**
+     * Returns whether this cookie has an explicit expiration.
+     *
+     * @return true when persistent
+     */
+    public boolean persistent() {
+        return expires != null;
+    }
+
+    /**
+     * Returns a redacted Set-Cookie header value for logs and metrics.
+     *
+     * @return Set-Cookie-compatible header value with the cookie value redacted
+     */
+    public String redactedHeader() {
+        final StringBuilder builder = new StringBuilder();
+        builder.append(name).append(Symbol.C_EQUAL).append(Tags.redact(value));
+        if (domain != null) {
+            builder.append("; Domain=").append(domain);
+        }
+        builder.append("; Path=").append(path);
+        if (expires != null) {
+            builder.append(Symbol.SEMICOLON).append(Symbol.SPACE).append(Http.Header.EXPIRES).append(Symbol.C_EQUAL)
+                    .append(DateTimeFormatter.RFC_1123_DATE_TIME.format(expires.atZone(ZoneOffset.UTC)));
+        }
+        if (secure) {
+            builder.append("; Secure");
+        }
+        if (httpOnly) {
+            builder.append("; HttpOnly");
+        }
+        return builder.toString();
+    }
+
+    /**
+     * Returns whether the cookie is secure.
+     *
+     * @return true when secure
+     */
+    public boolean secure() {
+        return secure;
+    }
+
+    /**
+     * Returns the cookie value.
+     *
+     * @return cookie value
+     */
+    public String value() {
+        return value;
+    }
+
+    /**
+     * Derives a default cookie path from a URL path.
+     *
+     * @param value request URL path
+     * @return containing directory path, or {@code /} when the path has no containing directory
+     */
+    private static String defaultPath(final String value) {
+        final String normalized = normalizePath(value);
+        final int slash = normalized.lastIndexOf(Symbol.SLASH);
+        if (slash <= 0) {
+            return Symbol.SLASH;
+        }
+        return normalized.substring(0, slash);
+    }
+
+    /**
+     * Returns whether a Domain attribute belongs to a source host.
+     *
+     * @param host   normalized source host
+     * @param domain normalized cookie domain
+     * @return true if the host equals the domain or is one of its subdomains
+     */
+    private static boolean domainMatches(final String host, final String domain) {
+        return host.equals(domain) || host.endsWith(Symbol.C_DOT + domain);
+    }
+
+    /**
+     * Returns whether a normalized domain is an address literal.
+     *
+     * @param value normalized domain
+     * @return true when address literal
+     */
+    private static boolean isAddressLiteral(final String value) {
+        return value.indexOf(Symbol.C_COLON) >= 0 || Pattern.IPV4_PATTERN.matcher(value).matches();
+    }
+
+    /**
+     * Normalizes a cookie path.
+     *
+     * @param value non-blank, single-line cookie path
+     * @return path with a leading slash
+     */
+    private static String normalizePath(final String value) {
+        final String checked = Assert
+                .notBlank(value, () -> new ValidateException("Cookie path must be non-blank and single-line"));
+        Assert.isFalse(
+                StringKit.containsAny(checked, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException("Cookie path must be non-blank and single-line"));
+        return checked.startsWith(Symbol.SLASH) ? checked : Symbol.SLASH + checked;
     }
 
     /**
@@ -220,33 +459,17 @@ public class Cookie {
     }
 
     /**
-     * Derives a default cookie path from a URL path.
+     * Validates and normalizes a Domain attribute.
      *
-     * @param value request URL path
-     * @return containing directory path, or {@code /} when the path has no containing directory
+     * @param value Domain attribute value
+     * @return normalized non-public domain suffix
      */
-    private static String defaultPath(final String value) {
-        final String normalized = normalizePath(value);
-        final int slash = normalized.lastIndexOf(Symbol.SLASH);
-        if (slash <= 0) {
-            return Symbol.SLASH;
+    private static String validateCookieDomain(final String value) {
+        final String normalized = validateDomain(value);
+        if (isAddressLiteral(normalized) || PublicSuffix.isPublic(normalized)) {
+            throw new ValidateException("Cookie domain must not be a public suffix");
         }
-        return normalized.substring(0, slash);
-    }
-
-    /**
-     * Normalizes a cookie path.
-     *
-     * @param value non-blank, single-line cookie path
-     * @return path with a leading slash
-     */
-    private static String normalizePath(final String value) {
-        final String checked = Assert
-                .notBlank(value, () -> new ValidateException("Cookie path must be non-blank and single-line"));
-        Assert.isFalse(
-                StringKit.containsAny(checked, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException("Cookie path must be non-blank and single-line"));
-        return checked.startsWith(Symbol.SLASH) ? checked : Symbol.SLASH + checked;
+        return normalized;
     }
 
     /**
@@ -283,41 +506,6 @@ public class Cookie {
     }
 
     /**
-     * Validates and normalizes a Domain attribute.
-     *
-     * @param value Domain attribute value
-     * @return normalized non-public domain suffix
-     */
-    private static String validateCookieDomain(final String value) {
-        final String normalized = validateDomain(value);
-        if (isAddressLiteral(normalized) || PublicSuffix.isPublic(normalized)) {
-            throw new ValidateException("Cookie domain must not be a public suffix");
-        }
-        return normalized;
-    }
-
-    /**
-     * Returns whether a normalized domain is an address literal.
-     *
-     * @param value normalized domain
-     * @return true when address literal
-     */
-    private static boolean isAddressLiteral(final String value) {
-        return value.indexOf(Symbol.C_COLON) >= 0 || Pattern.IPV4_PATTERN.matcher(value).matches();
-    }
-
-    /**
-     * Returns whether a Domain attribute belongs to a source host.
-     *
-     * @param host   normalized source host
-     * @param domain normalized cookie domain
-     * @return true if the host equals the domain or is one of its subdomains
-     */
-    private static boolean domainMatches(final String host, final String domain) {
-        return host.equals(domain) || host.endsWith(Symbol.C_DOT + domain);
-    }
-
-    /**
      * Validates a cookie name or value token.
      *
      * @param value cookie name or value to validate
@@ -335,197 +523,7 @@ public class Cookie {
     }
 
     /**
-     * Returns the cookie name.
-     *
-     * @return cookie name
-     */
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Returns the cookie value.
-     *
-     * @return cookie value
-     */
-    public String value() {
-        return value;
-    }
-
-    /**
-     * Returns the cookie domain, or null for host-only cookies.
-     *
-     * @return normalized domain suffix, or null for a host-only cookie
-     */
-    public String domain() {
-        return domain;
-    }
-
-    /**
-     * Returns the source host for host-only cookies.
-     *
-     * @return source host, or null for domain cookies
-     */
-    public String host() {
-        return host;
-    }
-
-    /**
-     * Returns the cookie path.
-     *
-     * @return cookie path
-     */
-    public String path() {
-        return path;
-    }
-
-    /**
-     * Returns the cookie expiration time.
-     *
-     * @return explicit expiration time, or null for a session cookie
-     */
-    public Instant expires() {
-        return expires;
-    }
-
-    /**
-     * Returns the expiration timestamp in epoch milliseconds.
-     *
-     * @return expiration time in milliseconds, or a far-future value for session cookies
-     */
-    public long expiresAt() {
-        return expires == null ? org.miaixz.bus.fabric.Builder.COOKIE_MAX_DATE_MILLIS : expires.toEpochMilli();
-    }
-
-    /**
-     * Returns whether this cookie has an explicit expiration.
-     *
-     * @return true when persistent
-     */
-    public boolean persistent() {
-        return expires != null;
-    }
-
-    /**
-     * Returns whether this cookie is host-only.
-     *
-     * @return true for host-only cookies
-     */
-    public boolean hostOnly() {
-        return domain == null;
-    }
-
-    /**
-     * Returns whether the cookie is secure.
-     *
-     * @return true when secure
-     */
-    public boolean secure() {
-        return secure;
-    }
-
-    /**
-     * Returns whether the cookie is HTTP-only.
-     *
-     * @return true when HTTP-only
-     */
-    public boolean httpOnly() {
-        return httpOnly;
-    }
-
-    /**
-     * Returns whether this cookie matches a URL.
-     *
-     * @param url candidate request URL
-     * @return true if the cookie is unexpired and its security, host, domain, and path constraints match the URL
-     */
-    public boolean matches(final UnoUrl url) {
-        return matches(url, Instant.now());
-    }
-
-    /**
-     * Returns whether this cookie matches a URL at an explicit current time.
-     *
-     * @param url candidate request URL
-     * @param now current time used for expiration
-     * @return true if all expiration, security, host, domain, and path constraints match
-     */
-    public boolean matches(final UnoUrl url, final Instant now) {
-        final UnoUrl checkedUrl = Assert.notNull(url, () -> new ValidateException("URL must not be null"));
-        final Instant currentTime = Assert.notNull(now, () -> new ValidateException("Current time must not be null"));
-        if (expires != null && !currentTime.isBefore(expires)) {
-            return false;
-        }
-        if (secure && !checkedUrl.address().secure()) {
-            return false;
-        }
-        final String urlHost = validateHost(checkedUrl.address().host());
-        if (domain == null) {
-            if (host != null && !host.equals(urlHost)) {
-                return false;
-            }
-        } else if (!urlHost.equals(domain) && !urlHost.endsWith(Symbol.C_DOT + domain)) {
-            return false;
-        }
-        final String urlPath = checkedUrl.path();
-        return Symbol.SLASH.equals(path) || urlPath.equals(path)
-                || urlPath.startsWith(path.endsWith(Symbol.SLASH) ? path : path + Symbol.SLASH);
-    }
-
-    /**
-     * Returns a Set-Cookie header value.
-     *
-     * @return Set-Cookie-compatible header value containing this cookie's configured attributes
-     */
-    public String header() {
-        final StringBuilder builder = new StringBuilder();
-        builder.append(name).append(Symbol.C_EQUAL).append(value);
-        if (domain != null) {
-            builder.append("; Domain=").append(domain);
-        }
-        builder.append("; Path=").append(path);
-        if (expires != null) {
-            builder.append(Symbol.SEMICOLON).append(Symbol.SPACE).append(Http.Header.EXPIRES).append(Symbol.C_EQUAL)
-                    .append(DateTimeFormatter.RFC_1123_DATE_TIME.format(expires.atZone(ZoneOffset.UTC)));
-        }
-        if (secure) {
-            builder.append("; Secure");
-        }
-        if (httpOnly) {
-            builder.append("; HttpOnly");
-        }
-        return builder.toString();
-    }
-
-    /**
-     * Returns a redacted Set-Cookie header value for logs and metrics.
-     *
-     * @return Set-Cookie-compatible header value with the cookie value redacted
-     */
-    public String redactedHeader() {
-        final StringBuilder builder = new StringBuilder();
-        builder.append(name).append(Symbol.C_EQUAL).append(Tags.redact(value));
-        if (domain != null) {
-            builder.append("; Domain=").append(domain);
-        }
-        builder.append("; Path=").append(path);
-        if (expires != null) {
-            builder.append(Symbol.SEMICOLON).append(Symbol.SPACE).append(Http.Header.EXPIRES).append(Symbol.C_EQUAL)
-                    .append(DateTimeFormatter.RFC_1123_DATE_TIME.format(expires.atZone(ZoneOffset.UTC)));
-        }
-        if (secure) {
-            builder.append("; Secure");
-        }
-        if (httpOnly) {
-            builder.append("; HttpOnly");
-        }
-        return builder.toString();
-    }
-
-    /**
      * Cookie builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 
@@ -577,6 +575,15 @@ public class Cookie {
         }
 
         /**
+         * Builds an immutable cookie.
+         *
+         * @return immutable cookie without a parser-supplied source-host binding
+         */
+        public Cookie build() {
+            return buildWithHost(null);
+        }
+
+        /**
          * Sets the cookie domain.
          *
          * @param domain non-public cookie domain suffix to normalize and store
@@ -584,17 +591,6 @@ public class Cookie {
          */
         public Builder domain(final String domain) {
             this.domain = validateCookieDomain(domain);
-            return this;
-        }
-
-        /**
-         * Sets the cookie path.
-         *
-         * @param path non-blank, single-line cookie path
-         * @return this builder
-         */
-        public Builder path(final String path) {
-            this.path = normalizePath(path);
             return this;
         }
 
@@ -623,26 +619,6 @@ public class Cookie {
         }
 
         /**
-         * Sets the secure flag.
-         *
-         * @param secure secure flag
-         * @return this builder
-         */
-        public Builder secure(final boolean secure) {
-            this.secure = secure;
-            return this;
-        }
-
-        /**
-         * Enables the secure flag.
-         *
-         * @return this builder
-         */
-        public Builder secure() {
-            return secure(true);
-        }
-
-        /**
          * Sets the HTTP-only flag.
          *
          * @param httpOnly HTTP-only flag
@@ -663,12 +639,34 @@ public class Cookie {
         }
 
         /**
-         * Builds an immutable cookie.
+         * Sets the cookie path.
          *
-         * @return immutable cookie without a parser-supplied source-host binding
+         * @param path non-blank, single-line cookie path
+         * @return this builder
          */
-        public Cookie build() {
-            return buildWithHost(null);
+        public Builder path(final String path) {
+            this.path = normalizePath(path);
+            return this;
+        }
+
+        /**
+         * Sets the secure flag.
+         *
+         * @param secure secure flag
+         * @return this builder
+         */
+        public Builder secure(final boolean secure) {
+            this.secure = secure;
+            return this;
+        }
+
+        /**
+         * Enables the secure flag.
+         *
+         * @return this builder
+         */
+        public Builder secure() {
+            return secure(true);
         }
 
         /**

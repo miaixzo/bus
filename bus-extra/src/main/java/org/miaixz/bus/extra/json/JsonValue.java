@@ -57,7 +57,6 @@ public interface JsonValue extends Serializable {
      * Represents a JSON object while preserving the insertion order of its members.
      *
      * @param values member names and provider-neutral values; neither keys nor values may be {@code null}
-     * @author Kimi Liu
      */
     record ObjectValue(Map<String, JsonValue> values) implements JsonValue {
 
@@ -83,7 +82,6 @@ public interface JsonValue extends Serializable {
      * Represents an ordered JSON array.
      *
      * @param values array elements in wire order; elements may use {@link NullValue} but may not be Java {@code null}
-     * @author Kimi Liu
      */
     record ArrayValue(List<JsonValue> values) implements JsonValue {
 
@@ -108,7 +106,6 @@ public interface JsonValue extends Serializable {
      * Represents a JSON string without applying provider-specific escaping outside serialization.
      *
      * @param value decoded Unicode string value
-     * @author Kimi Liu
      */
     record StringValue(String value) implements JsonValue {
 
@@ -128,7 +125,6 @@ public interface JsonValue extends Serializable {
      * Represents an RFC 8259 JSON number with arbitrary decimal precision.
      *
      * @param value exact decimal value supplied by the JSON provider
-     * @author Kimi Liu
      */
     record NumberValue(BigDecimal value) implements JsonValue {
 
@@ -148,7 +144,6 @@ public interface JsonValue extends Serializable {
      * Represents an RFC 8259 JSON boolean.
      *
      * @param value boolean value
-     * @author Kimi Liu
      */
     record BooleanValue(boolean value) implements JsonValue {
 
@@ -159,8 +154,6 @@ public interface JsonValue extends Serializable {
      * <p>
      * {@link #instance()} provides the shared value, and serialization replacement canonicalizes deserialized values.
      * </p>
-     *
-     * @author Kimi Liu
      */
     class NullValue implements JsonValue {
 
@@ -177,15 +170,6 @@ public interface JsonValue extends Serializable {
          */
         public NullValue() {
             // No initialization required.
-        }
-
-        /**
-         * Returns the shared JSON null value.
-         *
-         * @return singleton JSON null instance
-         */
-        public static NullValue instance() {
-            return INSTANCE;
         }
 
         /**
@@ -210,16 +194,6 @@ public interface JsonValue extends Serializable {
         }
 
         /**
-         * Restores singleton identity after Java deserialization.
-         *
-         * @return shared JSON null instance
-         */
-        @Serial
-        private Object readResolve() {
-            return INSTANCE;
-        }
-
-        /**
          * Returns the RFC 8259 literal represented by this value without exposing provider state.
          *
          * @return the literal {@code null}
@@ -227,6 +201,25 @@ public interface JsonValue extends Serializable {
         @Override
         public String toString() {
             return Normal.NULL;
+        }
+
+        /**
+         * Returns the shared JSON null value.
+         *
+         * @return singleton JSON null instance
+         */
+        public static NullValue instance() {
+            return INSTANCE;
+        }
+
+        /**
+         * Restores singleton identity after Java deserialization.
+         *
+         * @return shared JSON null instance
+         */
+        @Serial
+        private Object readResolve() {
+            return INSTANCE;
         }
 
     }

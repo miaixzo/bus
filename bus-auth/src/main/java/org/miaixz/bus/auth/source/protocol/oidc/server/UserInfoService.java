@@ -98,90 +98,6 @@ public class UserInfoService {
     }
 
     /**
-     * Reads the individual {@code userinfo} claim request bound to the authorization code.
-     *
-     * @param binding validated OpenID authorization binding
-     * @return immutable requested claim map, or an empty map when absent
-     */
-    private static Map<String, JsonValue> requestedUserInfoClaims(final AuthorizationCodeCache.OpenIdBinding binding) {
-        final JsonValue.ObjectValue root = binding.requestedClaims().getOrNull();
-        if (root == null || root.values().get(OpenIdConnect.Claims.USERINFO) == null) {
-            return Map.of();
-        }
-        final JsonValue value = root.values().get(OpenIdConnect.Claims.USERINFO);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            return Map.of();
-        }
-        return Map.copyOf(object.values());
-    }
-
-    /**
-     * Reports whether an individual claim request requires the claim.
-     *
-     * @param request individual claim request or {@code null}
-     * @return whether the request contains boolean {@code essential=true}
-     */
-    private static boolean essential(final JsonValue request) {
-        return request instanceof JsonValue.ObjectValue object
-                && object.values().get(OpenIdConnect.Claims.ESSENTIAL) instanceof JsonValue.BooleanValue value
-                && value.value();
-    }
-
-    /**
-     * Creates a safe protocol failure containing one registered OAuth bearer error code.
-     *
-     * @param error       shared Bus error definition
-     * @param oauthError  registered OAuth error code
-     * @param description non-sensitive diagnostic description
-     * @return immutable failure
-     */
-    private static Outcome.Failure failure(
-            final Errors error,
-            final OAuth2ErrorCode oauthError,
-            final String description) {
-        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(
-                Map.of(org.miaixz.bus.auth.Builder.OAUTH_ERROR, new JsonValue.StringValue(oauthError.value()))));
-    }
-
-    /**
-     * Creates an already completed outcome stage.
-     *
-     * @param <T>     success value type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Identifies protocol claims that subject attributes may never replace.
-     *
-     * @param name exact claim name
-     * @return {@code true} when protocol processing owns the claim
-     */
-    private static boolean reservedClaim(final String name) {
-        return switch (name) {
-            case JwtClaims.SUBJECT, JwtClaims.ISSUER, JwtClaims.AUDIENCE, JwtClaims.EXPIRATION, JwtClaims.ISSUED_AT, JwtClaims.NOT_BEFORE, JwtClaims.JWT_ID, OpenIdConnect.Claims.NONCE, OpenIdConnect.Claims.AUTH_TIME, OpenIdConnect.Claims.ACR, OpenIdConnect.Claims.AMR, OpenIdConnect.Claims.AUTHORIZED_PARTY, OpenIdConnect.Claims.ACCESS_TOKEN_HASH, OpenIdConnect.Claims.CODE_HASH, OpenIdConnect.Claims.STATE_HASH, OpenIdConnect.Claims.SESSION_ID -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Expands standard OIDC scope values into their registered UserInfo claim sets.
-     *
-     * @param entry validated access-token state
-     * @return mutable ordered claim-name set
-     */
-    private LinkedHashSet<String> claimsForScopes(final AccessTokenCache.Entry entry) {
-        final LinkedHashSet<String> claims = new LinkedHashSet<>();
-        for (String scope : entry.scope()) {
-            claims.addAll(options.scopeClaims().getOrDefault(scope, Set.of()));
-        }
-        return claims;
-    }
-
-    /**
      * Returns current claims authorized by an active OpenID Connect access token.
      *
      * @param request decoded UserInfo request containing the sensitive bearer token
@@ -220,59 +136,119 @@ public class UserInfoService {
     }
 
     /**
-     * Validates stored token state and resolves the bound current attributes.
+     * Expands standard OIDC scope values into their registered UserInfo claim sets.
      *
-     * @param result  completed cache lookup result
-     * @param context immutable invocation context
-     * @param timeout shared operation timeout
-     * @return asynchronously completed UserInfo outcome
+     * @param entry validated access-token state
+     * @return mutable ordered claim-name set
      */
-    private CompletionStage<Outcome<UserInfoResponse>> validateAndResolve(
-            final CacheResult result,
-            final Context context,
-            final Timeout timeout) {
-        if (result.failure() != null) {
-            return completed(
-                    Outcome.failed(
+    private LinkedHashSet<String> claimsForScopes(final AccessTokenCache.Entry entry) {
+        final LinkedHashSet<String> claims = new LinkedHashSet<>();
+        for (String scope : entry.scope()) {
+            claims.addAll(options.scopeClaims().getOrDefault(scope, Set.of()));
+        }
+        return claims;
+    }
+
+    /**
+     * Creates an already completed outcome stage.
+     *
+     * @param <T>     success value type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Reports whether an individual claim request requires the claim.
+     *
+     * @param request individual claim request or {@code null}
+     * @return whether the request contains boolean {@code essential=true}
+     */
+    private static boolean essential(final JsonValue request) {
+        return request instanceof JsonValue.ObjectValue object
+                && object.values().get(OpenIdConnect.Claims.ESSENTIAL) instanceof JsonValue.BooleanValue value
+                && value.value();
+    }
+
+    /**
+     * Creates a safe protocol failure containing one registered OAuth bearer error code.
+     *
+     * @param error       shared Bus error definition
+     * @param oauthError  registered OAuth error code
+     * @param description non-sensitive diagnostic description
+     * @return immutable failure
+     */
+    private static Outcome.Failure failure(
+            final Errors error,
+            final OAuth2ErrorCode oauthError,
+            final String description) {
+        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(
+                Map.of(org.miaixz.bus.auth.Builder.OAUTH_ERROR, new JsonValue.StringValue(oauthError.value()))));
+    }
+
+    /**
+     * Converts the external attribute outcome into a protocol response outcome.
+     *
+     * @param outcome attribute-resolution outcome
+     * @param entry   validated access-token state
+     * @return standard UserInfo outcome
+     */
+    private Outcome<UserInfoResponse> mapAttributes(
+            final Outcome<JsonValue.ObjectValue> outcome,
+            final AccessTokenCache.Entry entry) {
+        return switch (outcome) {
+            case Outcome.Succeeded<JsonValue.ObjectValue> success -> success.value() == null
+                    ? Outcome.failed(
                             failure(
                                     ErrorCode._500,
                                     OAuth2ErrorCode.SERVER_ERROR,
-                                    "OpenID Connect UserInfo access token lookup failed")));
+                                    "OpenID Connect UserInfo attribute resolution returned no value"))
+                    : response(entry, success.value());
+            case Outcome.Rejected<JsonValue.ObjectValue> rejected -> Outcome.rejected(
+                    failure(
+                            rejected.failure().error(),
+                            OAuth2ErrorCode.INVALID_TOKEN,
+                            "OpenID Connect UserInfo subject is unavailable"));
+            case Outcome.Failed<JsonValue.ObjectValue> failed -> Outcome.failed(
+                    failure(
+                            failed.failure().error(),
+                            OAuth2ErrorCode.SERVER_ERROR,
+                            "OpenID Connect UserInfo subject attribute resolution failed"));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        };
+    }
+
+    /**
+     * Reads the individual {@code userinfo} claim request bound to the authorization code.
+     *
+     * @param binding validated OpenID authorization binding
+     * @return immutable requested claim map, or an empty map when absent
+     */
+    private static Map<String, JsonValue> requestedUserInfoClaims(final AuthorizationCodeCache.OpenIdBinding binding) {
+        final JsonValue.ObjectValue root = binding.requestedClaims().getOrNull();
+        if (root == null || root.values().get(OpenIdConnect.Claims.USERINFO) == null) {
+            return Map.of();
         }
-        final ExpiringValue<AccessTokenCache.Entry> stored = result.value();
-        final Instant now = timeout.clock().now();
-        if (stored == null || stored.value() == null || !stored.expiresAt().isAfter(now)
-                || !sourceId.equals(stored.value().sourceId())) {
-            return completed(
-                    Outcome.rejected(
-                            failure(
-                                    ErrorCode._401,
-                                    OAuth2ErrorCode.INVALID_TOKEN,
-                                    "OpenID Connect UserInfo bearer token is invalid or expired")));
+        final JsonValue value = root.values().get(OpenIdConnect.Claims.USERINFO);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            return Map.of();
         }
-        final AccessTokenCache.Entry entry = stored.value();
-        if (!entry.scope().contains(OpenIdConnect.Scopes.OPENID) || entry.openIdBinding().isEmpty()) {
-            return completed(
-                    Outcome.rejected(
-                            failure(
-                                    ErrorCode._401,
-                                    OAuth2ErrorCode.INVALID_TOKEN,
-                                    "OpenID Connect UserInfo bearer token has no OpenID authorization binding")));
-        }
-        final CompletionStage<ExpiringValue<AuthorizationCache.Entry>> authorization;
-        try {
-            authorization = services.authorizationCache()
-                    .find(AuthorizationCache.key(sourceId, entry.authorizationId()));
-        } catch (RuntimeException exception) {
-            return completed(
-                    Outcome.failed(
-                            failure(
-                                    ErrorCode._500,
-                                    OAuth2ErrorCode.SERVER_ERROR,
-                                    "OpenID Connect UserInfo authorization lookup failed")));
-        }
-        return authorization.handle((value, thrown) -> new AuthorizationResult(value, thrown))
-                .thenCompose(authorizationResult -> resolveAuthorized(authorizationResult, entry, context, timeout));
+        return Map.copyOf(object.values());
+    }
+
+    /**
+     * Identifies protocol claims that subject attributes may never replace.
+     *
+     * @param name exact claim name
+     * @return {@code true} when protocol processing owns the claim
+     */
+    private static boolean reservedClaim(final String name) {
+        return switch (name) {
+            case JwtClaims.SUBJECT, JwtClaims.ISSUER, JwtClaims.AUDIENCE, JwtClaims.EXPIRATION, JwtClaims.ISSUED_AT, JwtClaims.NOT_BEFORE, JwtClaims.JWT_ID, OpenIdConnect.Claims.NONCE, OpenIdConnect.Claims.AUTH_TIME, OpenIdConnect.Claims.ACR, OpenIdConnect.Claims.AMR, OpenIdConnect.Claims.AUTHORIZED_PARTY, OpenIdConnect.Claims.ACCESS_TOKEN_HASH, OpenIdConnect.Claims.CODE_HASH, OpenIdConnect.Claims.STATE_HASH, OpenIdConnect.Claims.SESSION_ID -> true;
+            default -> false;
+        };
     }
 
     /**
@@ -335,38 +311,6 @@ public class UserInfoService {
                                                 OAuth2ErrorCode.SERVER_ERROR,
                                                 "OpenID Connect UserInfo subject attribute resolution failed")))
                 .thenApply(outcome -> mapAttributes(outcome, entry));
-    }
-
-    /**
-     * Converts the external attribute outcome into a protocol response outcome.
-     *
-     * @param outcome attribute-resolution outcome
-     * @param entry   validated access-token state
-     * @return standard UserInfo outcome
-     */
-    private Outcome<UserInfoResponse> mapAttributes(
-            final Outcome<JsonValue.ObjectValue> outcome,
-            final AccessTokenCache.Entry entry) {
-        return switch (outcome) {
-            case Outcome.Succeeded<JsonValue.ObjectValue> success -> success.value() == null
-                    ? Outcome.failed(
-                            failure(
-                                    ErrorCode._500,
-                                    OAuth2ErrorCode.SERVER_ERROR,
-                                    "OpenID Connect UserInfo attribute resolution returned no value"))
-                    : response(entry, success.value());
-            case Outcome.Rejected<JsonValue.ObjectValue> rejected -> Outcome.rejected(
-                    failure(
-                            rejected.failure().error(),
-                            OAuth2ErrorCode.INVALID_TOKEN,
-                            "OpenID Connect UserInfo subject is unavailable"));
-            case Outcome.Failed<JsonValue.ObjectValue> failed -> Outcome.failed(
-                    failure(
-                            failed.failure().error(),
-                            OAuth2ErrorCode.SERVER_ERROR,
-                            "OpenID Connect UserInfo subject attribute resolution failed"));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        };
     }
 
     /**
@@ -435,11 +379,66 @@ public class UserInfoService {
     }
 
     /**
+     * Validates stored token state and resolves the bound current attributes.
+     *
+     * @param result  completed cache lookup result
+     * @param context immutable invocation context
+     * @param timeout shared operation timeout
+     * @return asynchronously completed UserInfo outcome
+     */
+    private CompletionStage<Outcome<UserInfoResponse>> validateAndResolve(
+            final CacheResult result,
+            final Context context,
+            final Timeout timeout) {
+        if (result.failure() != null) {
+            return completed(
+                    Outcome.failed(
+                            failure(
+                                    ErrorCode._500,
+                                    OAuth2ErrorCode.SERVER_ERROR,
+                                    "OpenID Connect UserInfo access token lookup failed")));
+        }
+        final ExpiringValue<AccessTokenCache.Entry> stored = result.value();
+        final Instant now = timeout.clock().now();
+        if (stored == null || stored.value() == null || !stored.expiresAt().isAfter(now)
+                || !sourceId.equals(stored.value().sourceId())) {
+            return completed(
+                    Outcome.rejected(
+                            failure(
+                                    ErrorCode._401,
+                                    OAuth2ErrorCode.INVALID_TOKEN,
+                                    "OpenID Connect UserInfo bearer token is invalid or expired")));
+        }
+        final AccessTokenCache.Entry entry = stored.value();
+        if (!entry.scope().contains(OpenIdConnect.Scopes.OPENID) || entry.openIdBinding().isEmpty()) {
+            return completed(
+                    Outcome.rejected(
+                            failure(
+                                    ErrorCode._401,
+                                    OAuth2ErrorCode.INVALID_TOKEN,
+                                    "OpenID Connect UserInfo bearer token has no OpenID authorization binding")));
+        }
+        final CompletionStage<ExpiringValue<AuthorizationCache.Entry>> authorization;
+        try {
+            authorization = services.authorizationCache()
+                    .find(AuthorizationCache.key(sourceId, entry.authorizationId()));
+        } catch (RuntimeException exception) {
+            return completed(
+                    Outcome.failed(
+                            failure(
+                                    ErrorCode._500,
+                                    OAuth2ErrorCode.SERVER_ERROR,
+                                    "OpenID Connect UserInfo authorization lookup failed")));
+        }
+        return authorization.handle((value, thrown) -> new AuthorizationResult(value, thrown))
+                .thenCompose(authorizationResult -> resolveAuthorized(authorizationResult, entry, context, timeout));
+    }
+
+    /**
      * Carries a cache result without allowing exceptional completion to escape protocol mapping.
      *
      * @param value   stored access-token state or {@code null}
      * @param failure asynchronous cache failure or {@code null}
-     * @author Kimi Liu
      */
     private record CacheResult(ExpiringValue<AccessTokenCache.Entry> value, Throwable failure) {
 
@@ -450,7 +449,6 @@ public class UserInfoService {
      *
      * @param value   stored authorization state or {@code null}
      * @param failure asynchronous failure or {@code null}
-     * @author Kimi Liu
      */
     private record AuthorizationResult(ExpiringValue<AuthorizationCache.Entry> value, Throwable failure) {
 

@@ -56,41 +56,6 @@ public class NativeJXLImageWriter extends AbstractNativeImageWriter {
     }
 
     /**
-     * Gets the codec name.
-     *
-     * @return the codec name.
-     */
-    @Override
-    String codecName() {
-        return "JPEG XL";
-    }
-
-    /**
-     * Validates the write parameters.
-     *
-     * @param param the write param.
-     * @param desc  the image descriptor.
-     */
-    @Override
-    void validate(ImageWriteParam param, ImageDescriptor desc) {
-        rejectChromaSubsampledLossless(param.isCompressionLossless(), desc.getPhotometricInterpretation());
-    }
-
-    /**
-     * Converts the image to a native matrix.
-     *
-     * @param image the image.
-     * @param param the write param.
-     * @param desc  the image descriptor.
-     * @return the native matrix.
-     */
-    @Override
-    ImageCV toMat(RenderedImage image, ImageWriteParam param, ImageDescriptor desc) {
-        // JXL codec requires BGR or Gray.
-        return ImageConversion.toMat(image, param.getSourceRegion(), true);
-    }
-
-    /**
      * Builds the native DICOM parameters.
      *
      * @param mat   the native matrix.
@@ -120,6 +85,41 @@ public class NativeJXLImageWriter extends AbstractNativeImageWriter {
         params[Imgcodecs.DICOM_PARAM_JXL_EFFORT] = jxlParams.getEffort(); // Effort (1-9)
         params[Imgcodecs.DICOM_PARAM_JXL_DECODING_SPEED] = jxlParams.getDecodingSpeed();
         return new MatOfInt(params);
+    }
+
+    /**
+     * Gets the codec name.
+     *
+     * @return the codec name.
+     */
+    @Override
+    String codecName() {
+        return "JPEG XL";
+    }
+
+    /**
+     * Converts the image to a native matrix.
+     *
+     * @param image the image.
+     * @param param the write param.
+     * @param desc  the image descriptor.
+     * @return the native matrix.
+     */
+    @Override
+    ImageCV toMat(RenderedImage image, ImageWriteParam param, ImageDescriptor desc) {
+        // JXL codec requires BGR or Gray.
+        return ImageConversion.toMat(image, param.getSourceRegion(), true);
+    }
+
+    /**
+     * Validates the write parameters.
+     *
+     * @param param the write param.
+     * @param desc  the image descriptor.
+     */
+    @Override
+    void validate(ImageWriteParam param, ImageDescriptor desc) {
+        rejectChromaSubsampledLossless(param.isCompressionLossless(), desc.getPhotometricInterpretation());
     }
 
 }

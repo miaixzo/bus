@@ -116,6 +116,19 @@ public record TokenExchangeGrant(List<String> resource, List<String> audience, S
     }
 
     /**
+     * Returns a diagnostic representation without subject or actor token material.
+     *
+     * @return redacted token-exchange grant summary
+     */
+    @Override
+    public String toString() {
+        return "TokenExchangeGrant[resource=" + resource + ", audience=" + audience
+                + ", subjectToken=[REDACTED], subjectTokenType=" + subjectTokenType + ", requestedTokenType="
+                + requestedTokenType + ", actorToken=[REDACTED], actorTokenType=" + actorTokenType + ", scope=" + scope
+                + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
      * Validates one absolute URI and its fragment policy.
      *
      * @param value           URI wire value
@@ -133,19 +146,6 @@ public record TokenExchangeGrant(List<String> resource, List<String> audience, S
         } catch (URISyntaxException exception) {
             throw new ValidateException(label + " must be a valid absolute URI", exception);
         }
-    }
-
-    /**
-     * Returns a diagnostic representation without subject or actor token material.
-     *
-     * @return redacted token-exchange grant summary
-     */
-    @Override
-    public String toString() {
-        return "TokenExchangeGrant[resource=" + resource + ", audience=" + audience
-                + ", subjectToken=[REDACTED], subjectTokenType=" + subjectTokenType + ", requestedTokenType="
-                + requestedTokenType + ", actorToken=[REDACTED], actorTokenType=" + actorTokenType + ", scope=" + scope
-                + Symbol.BRACKET_RIGHT;
     }
 
 }

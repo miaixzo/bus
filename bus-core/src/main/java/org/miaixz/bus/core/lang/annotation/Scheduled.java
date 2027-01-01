@@ -35,6 +35,15 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface Scheduled {
 
     /**
+     * Specifies whether the {@code onApplicationStart} execution should be asynchronous. If {@code true}, the task will
+     * run in a separate thread, allowing the application startup to proceed without waiting for it to complete. This
+     * setting only applies if {@link #onApplicationStart()} is {@code true}.
+     *
+     * @return {@code true} for asynchronous execution, {@code false} for synchronous.
+     */
+    boolean async() default false;
+
+    /**
      * A cron-like expression for scheduling the task. The specific syntax may depend on the underlying scheduling
      * framework (e.g., Quartz).
      *
@@ -73,14 +82,5 @@ public @interface Scheduled {
      * @return {@code true} to execute on application startup, {@code false} otherwise.
      */
     boolean onApplicationStart() default false;
-
-    /**
-     * Specifies whether the {@code onApplicationStart} execution should be asynchronous. If {@code true}, the task will
-     * run in a separate thread, allowing the application startup to proceed without waiting for it to complete. This
-     * setting only applies if {@link #onApplicationStart()} is {@code true}.
-     *
-     * @return {@code true} for asynchronous execution, {@code false} for synchronous.
-     */
-    boolean async() default false;
 
 }

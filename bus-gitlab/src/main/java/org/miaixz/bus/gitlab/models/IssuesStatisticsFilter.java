@@ -118,50 +118,34 @@ public class IssuesStatisticsFilter implements Serializable {
     }
 
     /**
-     * Sets the labels and returns this instance.
+     * Returns the query params.
      *
-     * @param labels the labels value
      * @return the result
      */
 
-    public IssuesStatisticsFilter withLabels(List<String> labels) {
-        this.labels = labels;
-        return (this);
+    @JsonIgnore
+    public GitLabForm getQueryParams() {
+
+        return (new GitLabForm().withParam("labels", (labels != null ? String.join(Symbol.COMMA, labels) : null))
+                .withParam("iids", iids).withParam("milestone", milestone).withParam("scope", scope)
+                .withParam("author_id", authorId).withParam("assignee_id", assigneeId)
+                .withParam("my_reaction_emoji", myReactionEmoji).withParam("search", search).withParam("in", in)
+                .withParam("created_after", ISO8601.toString(createdAfter, false))
+                .withParam("created_before", ISO8601.toString(createdBefore, false))
+                .withParam("updated_after", ISO8601.toString(updatedAfter, false))
+                .withParam("updated_before", ISO8601.toString(updatedBefore, false))
+                .withParam("confidential", confidential));
     }
 
     /**
-     * Sets the iids and returns this instance.
+     * Sets the assignee id and returns this instance.
      *
-     * @param iids the iids value
+     * @param assigneeId the assignee id value
      * @return the result
      */
 
-    public IssuesStatisticsFilter withIids(List<Long> iids) {
-        this.iids = iids;
-        return (this);
-    }
-
-    /**
-     * Sets the milestone and returns this instance.
-     *
-     * @param milestone the milestone value
-     * @return the result
-     */
-
-    public IssuesStatisticsFilter withMilestone(String milestone) {
-        this.milestone = milestone;
-        return (this);
-    }
-
-    /**
-     * Sets the scope and returns this instance.
-     *
-     * @param scope the scope value
-     * @return the result
-     */
-
-    public IssuesStatisticsFilter withScope(IssueScope scope) {
-        this.scope = scope;
+    public IssuesStatisticsFilter withAssigneeId(Long assigneeId) {
+        this.assigneeId = assigneeId;
         return (this);
     }
 
@@ -178,50 +162,14 @@ public class IssuesStatisticsFilter implements Serializable {
     }
 
     /**
-     * Sets the assignee id and returns this instance.
+     * Sets the confidential and returns this instance.
      *
-     * @param assigneeId the assignee id value
+     * @param confidential the confidential value
      * @return the result
      */
 
-    public IssuesStatisticsFilter withAssigneeId(Long assigneeId) {
-        this.assigneeId = assigneeId;
-        return (this);
-    }
-
-    /**
-     * Sets the my reaction emoji and returns this instance.
-     *
-     * @param myReactionEmoji the my reaction emoji value
-     * @return the result
-     */
-
-    public IssuesStatisticsFilter withMyReactionEmoji(String myReactionEmoji) {
-        this.myReactionEmoji = myReactionEmoji;
-        return (this);
-    }
-
-    /**
-     * Sets the search and returns this instance.
-     *
-     * @param search the search value
-     * @return the result
-     */
-
-    public IssuesStatisticsFilter withSearch(String search) {
-        this.search = search;
-        return (this);
-    }
-
-    /**
-     * Sets the in and returns this instance.
-     *
-     * @param in the in value
-     * @return the result
-     */
-
-    public IssuesStatisticsFilter withIn(String in) {
-        this.in = in;
+    public IssuesStatisticsFilter withConfidential(Boolean confidential) {
+        this.confidential = confidential;
         return (this);
     }
 
@@ -250,6 +198,90 @@ public class IssuesStatisticsFilter implements Serializable {
     }
 
     /**
+     * Sets the iids and returns this instance.
+     *
+     * @param iids the iids value
+     * @return the result
+     */
+
+    public IssuesStatisticsFilter withIids(List<Long> iids) {
+        this.iids = iids;
+        return (this);
+    }
+
+    /**
+     * Sets the in and returns this instance.
+     *
+     * @param in the in value
+     * @return the result
+     */
+
+    public IssuesStatisticsFilter withIn(String in) {
+        this.in = in;
+        return (this);
+    }
+
+    /**
+     * Sets the labels and returns this instance.
+     *
+     * @param labels the labels value
+     * @return the result
+     */
+
+    public IssuesStatisticsFilter withLabels(List<String> labels) {
+        this.labels = labels;
+        return (this);
+    }
+
+    /**
+     * Sets the milestone and returns this instance.
+     *
+     * @param milestone the milestone value
+     * @return the result
+     */
+
+    public IssuesStatisticsFilter withMilestone(String milestone) {
+        this.milestone = milestone;
+        return (this);
+    }
+
+    /**
+     * Sets the my reaction emoji and returns this instance.
+     *
+     * @param myReactionEmoji the my reaction emoji value
+     * @return the result
+     */
+
+    public IssuesStatisticsFilter withMyReactionEmoji(String myReactionEmoji) {
+        this.myReactionEmoji = myReactionEmoji;
+        return (this);
+    }
+
+    /**
+     * Sets the scope and returns this instance.
+     *
+     * @param scope the scope value
+     * @return the result
+     */
+
+    public IssuesStatisticsFilter withScope(IssueScope scope) {
+        this.scope = scope;
+        return (this);
+    }
+
+    /**
+     * Sets the search and returns this instance.
+     *
+     * @param search the search value
+     * @return the result
+     */
+
+    public IssuesStatisticsFilter withSearch(String search) {
+        this.search = search;
+        return (this);
+    }
+
+    /**
      * Sets the updated after and returns this instance.
      *
      * @param updatedAfter the updated after value
@@ -271,38 +303,6 @@ public class IssuesStatisticsFilter implements Serializable {
     public IssuesStatisticsFilter withUpdatedBefore(Date updatedBefore) {
         this.updatedBefore = updatedBefore;
         return (this);
-    }
-
-    /**
-     * Sets the confidential and returns this instance.
-     *
-     * @param confidential the confidential value
-     * @return the result
-     */
-
-    public IssuesStatisticsFilter withConfidential(Boolean confidential) {
-        this.confidential = confidential;
-        return (this);
-    }
-
-    /**
-     * Returns the query params.
-     *
-     * @return the result
-     */
-
-    @JsonIgnore
-    public GitLabForm getQueryParams() {
-
-        return (new GitLabForm().withParam("labels", (labels != null ? String.join(Symbol.COMMA, labels) : null))
-                .withParam("iids", iids).withParam("milestone", milestone).withParam("scope", scope)
-                .withParam("author_id", authorId).withParam("assignee_id", assigneeId)
-                .withParam("my_reaction_emoji", myReactionEmoji).withParam("search", search).withParam("in", in)
-                .withParam("created_after", ISO8601.toString(createdAfter, false))
-                .withParam("created_before", ISO8601.toString(createdBefore, false))
-                .withParam("updated_after", ISO8601.toString(updatedAfter, false))
-                .withParam("updated_before", ISO8601.toString(updatedBefore, false))
-                .withParam("confidential", confidential));
     }
 
 }

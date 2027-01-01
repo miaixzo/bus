@@ -91,6 +91,9 @@ public class PartitionIterator<T> implements IterableIterator<List<T>>, Serializ
      */
     @Override
     public List<T> next() {
+        if (!hasNext()) {
+            throw new java.util.NoSuchElementException("No more elements");
+        }
         final List<T> list = new ArrayList<>(this.partitionSize);
         for (int i = 0; i < this.partitionSize; i++) {
             if (!iterator.hasNext()) {

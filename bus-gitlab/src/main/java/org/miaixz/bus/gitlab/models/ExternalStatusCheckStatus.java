@@ -66,43 +66,14 @@ public class ExternalStatusCheckStatus implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -116,13 +87,23 @@ public class ExternalStatusCheckStatus implements Serializable {
     }
 
     /**
-     * Sets the external url.
+     * Returns the id.
      *
-     * @param externalUrl the external url value
+     * @return the result
      */
 
-    public void setExternalUrl(String externalUrl) {
-        this.externalUrl = externalUrl;
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
     }
 
     /**
@@ -136,6 +117,36 @@ public class ExternalStatusCheckStatus implements Serializable {
     }
 
     /**
+     * Sets the external url.
+     *
+     * @param externalUrl the external url value
+     */
+
+    public void setExternalUrl(String externalUrl) {
+        this.externalUrl = externalUrl;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
      * Sets the status.
      *
      * @param status the status value
@@ -146,20 +157,7 @@ public class ExternalStatusCheckStatus implements Serializable {
     }
 
     /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
-    }
-
-    /**
-     * The status enum.
-     *
-     * @author Kimi Liu
+     * Represents the outcome or pending state of an external merge request check.
      */
     public enum Status {
 
@@ -182,6 +180,17 @@ public class ExternalStatusCheckStatus implements Serializable {
         private static JacksonJsonEnumCodec<Status> enumCodec = new JacksonJsonEnumCodec<>(Status.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -201,17 +210,6 @@ public class ExternalStatusCheckStatus implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

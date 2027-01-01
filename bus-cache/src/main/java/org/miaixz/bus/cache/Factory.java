@@ -75,6 +75,31 @@ public class Factory {
     }
 
     /**
+     * Initializes the only cache backends that prove the asynchronous atomic state contract. Backend selection is an
+     * exact match and never falls back to memory or the regular {@link CacheX} contract. The caller retains ownership
+     * of the executor and must close the returned cache before shutting that executor down.
+     *
+     * @param options  non-null cache options with an exact atomic backend type
+     * @param executor non-null caller-owned executor used by blocking Redis implementations
+     * @return memory, Redis, or Redis Cluster atomic object cache
+     * @throws ProtocolException when the type is not {@code memory}, {@code redis}, or {@code redis-cluster}
+     */
+    public CacheX<String, Object> initialize(Options options, Executor executor) throws ProtocolException {
+        if (options == null) {
+            throw new IllegalArgumentException("options must not be null");
+        }
+        if (executor == null) {
+            throw new IllegalArgumentException("executor must not be null");
+        }
+        return switch (options.getType()) {
+            case "memory" -> new MemoryCache<>(System::currentTimeMillis);
+            case "redis" -> RedisBackends.redisCache(options, executor);
+            case "redis-cluster" -> RedisBackends.redisClusterCache(options, executor);
+            case null, default -> throw new ProtocolException(ErrorCode._100801);
+        };
+    }
+
+    /**
      * Initializes a cache backend plus the extra runtime semantics required by modules such as Cortex.
      *
      * @param options cache options
@@ -85,6 +110,31 @@ public class Factory {
         CacheX<String, Object> mirror = backend.mirror() ? new MemoryCache<>(backend.maximumSize(), backend.expireMs())
                 : null;
         return new Hybrid(backend.cache(), backend.scan(), backend.counter(), mirror);
+    }
+
+    /**
+     * Creates a Caffeine backend and falls back to memory when the optional dependency is unavailable.
+     *
+     * @param options      cache options
+     * @param extendedMode whether capability compensation is required
+     * @return backend descriptor
+     */
+    private Backend caffeineBackend(Options options, boolean extendedMode) {
+        try {
+            return new Backend(new CaffeineCache<>(maxSize(options), expireMs(options)), true, !extendedMode,
+                    extendedMode, maxSize(options), expireMs(options));
+        } catch (Throwable e) {
+            Logger.warn(
+                    false,
+                    "Cache",
+                    e,
+                    "Caffeine cache initialization failed; falling back to memory: maxSize={}, expireMs={}, extendedMode={}, exception={}",
+                    maxSize(options),
+                    expireMs(options),
+                    extendedMode,
+                    e.getClass().getSimpleName());
+            return new Backend(memoryCache(options), true, true, false, maxSize(options), expireMs(options));
+        }
     }
 
     /**
@@ -148,28 +198,13 @@ public class Factory {
     }
 
     /**
-     * Creates a Caffeine backend and falls back to memory when the optional dependency is unavailable.
+     * Returns the effective expiration time, falling back to the module default when absent or invalid.
      *
-     * @param options      cache options
-     * @param extendedMode whether capability compensation is required
-     * @return backend descriptor
+     * @param options cache options
+     * @return effective expiration in milliseconds
      */
-    private Backend caffeineBackend(Options options, boolean extendedMode) {
-        try {
-            return new Backend(new CaffeineCache<>(maxSize(options), expireMs(options)), true, !extendedMode,
-                    extendedMode, maxSize(options), expireMs(options));
-        } catch (Throwable e) {
-            Logger.warn(
-                    false,
-                    "Cache",
-                    e,
-                    "Caffeine cache initialization failed; falling back to memory: maxSize={}, expireMs={}, extendedMode={}, exception={}",
-                    maxSize(options),
-                    expireMs(options),
-                    extendedMode,
-                    e.getClass().getSimpleName());
-            return new Backend(memoryCache(options), true, true, false, maxSize(options), expireMs(options));
-        }
+    private long expireMs(Options options) {
+        return options.getExpire() > 0L ? options.getExpire() : DEFAULT_CACHE_EXPIRE_MS;
     }
 
     /**
@@ -195,6 +230,16 @@ public class Factory {
                     e.getClass().getSimpleName());
             return new Backend(memoryCache(options), true, true, false, maxSize(options), expireMs(options));
         }
+    }
+
+    /**
+     * Returns the effective maximum size, falling back to the module default when absent or invalid.
+     *
+     * @param options cache options
+     * @return effective maximum size
+     */
+    private long maxSize(Options options) {
+        return options.getMaxSize() > 0L ? options.getMaxSize() : DEFAULT_CACHE_MAX_SIZE;
     }
 
     /**
@@ -263,34 +308,6 @@ public class Factory {
     }
 
     /**
-     * Creates a single-node Redis backend without loading Jedis unless Redis is selected.
-     *
-     * @param options cache options
-     * @return Redis cache
-     */
-    private CacheX<String, Object> redisCache(Options options) {
-        try {
-            return RedisBackends.redisCache(options);
-        } catch (NoClassDefFoundError e) {
-            throw missingOptionalDependency("redis", "redis.clients:jedis", e);
-        }
-    }
-
-    /**
-     * Creates a Redis cluster backend without loading Jedis unless Redis Cluster is selected.
-     *
-     * @param options cache options
-     * @return Redis cluster cache
-     */
-    private CacheX<String, Object> redisClusterCache(Options options) {
-        try {
-            return RedisBackends.redisClusterCache(options);
-        } catch (NoClassDefFoundError e) {
-            throw missingOptionalDependency("redis-cluster", "redis.clients:jedis", e);
-        }
-    }
-
-    /**
      * Creates an exception for a selected backend whose optional client library is absent.
      *
      * @param type       backend type
@@ -325,48 +342,31 @@ public class Factory {
     }
 
     /**
-     * Returns the effective maximum size, falling back to the module default when absent or invalid.
+     * Creates a single-node Redis backend without loading Jedis unless Redis is selected.
      *
      * @param options cache options
-     * @return effective maximum size
+     * @return Redis cache
      */
-    private long maxSize(Options options) {
-        return options.getMaxSize() > 0L ? options.getMaxSize() : DEFAULT_CACHE_MAX_SIZE;
+    private CacheX<String, Object> redisCache(Options options) {
+        try {
+            return RedisBackends.redisCache(options);
+        } catch (NoClassDefFoundError e) {
+            throw missingOptionalDependency("redis", "redis.clients:jedis", e);
+        }
     }
 
     /**
-     * Returns the effective expiration time, falling back to the module default when absent or invalid.
+     * Creates a Redis cluster backend without loading Jedis unless Redis Cluster is selected.
      *
      * @param options cache options
-     * @return effective expiration in milliseconds
+     * @return Redis cluster cache
      */
-    private long expireMs(Options options) {
-        return options.getExpire() > 0L ? options.getExpire() : DEFAULT_CACHE_EXPIRE_MS;
-    }
-
-    /**
-     * Initializes the only cache backends that prove the asynchronous atomic state contract. Backend selection is an
-     * exact match and never falls back to memory or the regular {@link CacheX} contract. The caller retains ownership
-     * of the executor and must close the returned cache before shutting that executor down.
-     *
-     * @param options  non-null cache options with an exact atomic backend type
-     * @param executor non-null caller-owned executor used by blocking Redis implementations
-     * @return memory, Redis, or Redis Cluster atomic object cache
-     * @throws ProtocolException when the type is not {@code memory}, {@code redis}, or {@code redis-cluster}
-     */
-    public CacheX<String, Object> initialize(Options options, Executor executor) throws ProtocolException {
-        if (options == null) {
-            throw new IllegalArgumentException("options must not be null");
+    private CacheX<String, Object> redisClusterCache(Options options) {
+        try {
+            return RedisBackends.redisClusterCache(options);
+        } catch (NoClassDefFoundError e) {
+            throw missingOptionalDependency("redis-cluster", "redis.clients:jedis", e);
         }
-        if (executor == null) {
-            throw new IllegalArgumentException("executor must not be null");
-        }
-        return switch (options.getType()) {
-            case "memory" -> new MemoryCache<>(System::currentTimeMillis);
-            case "redis" -> RedisBackends.redisCache(options, executor);
-            case "redis-cluster" -> RedisBackends.redisClusterCache(options, executor);
-            case null, default -> throw new ProtocolException(ErrorCode._100801);
-        };
     }
 
     /**
@@ -378,7 +378,6 @@ public class Factory {
      * @param mirror      whether an in-memory mirror is required
      * @param maximumSize mirror capacity
      * @param expireMs    mirror TTL
-     * @author Kimi Liu
      */
     private record Backend(CacheX<String, Object> cache, boolean scan, boolean counter, boolean mirror,
             long maximumSize, long expireMs) {

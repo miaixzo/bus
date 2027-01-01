@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.storage.StorageConfiguration;
 
@@ -38,7 +38,7 @@ import org.miaixz.bus.starter.storage.StorageConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE })
-@Import({ StorageConfiguration.class })
+@ImportAutoConfiguration(StorageConfiguration.class)
 public @interface EnableStorage {
 
 }

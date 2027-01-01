@@ -70,222 +70,243 @@ public class PatternKit extends RegexValidator {
     }
 
     /**
-     * Gets the matched string for group 0.
+     * Finds all `MatchResult`s for a regex.
      *
      * @param regex   The regex.
-     * @param content The content to match against.
-     * @return The matched string, or `null` if no match.
+     * @param content The content.
+     * @return A list of `MatchResult`s.
      */
-    public static String getGroup0(final String regex, final CharSequence content) {
-        return get(regex, content, 0);
-    }
-
-    /**
-     * Gets the matched string for group 1.
-     *
-     * @param regex   The regex.
-     * @param content The content to match against.
-     * @return The matched string, or `null` if no match.
-     */
-    public static String getGroup1(final String regex, final CharSequence content) {
-        return get(regex, content, 1);
-    }
-
-    /**
-     * Gets the matched string for a specific group.
-     *
-     * @param regex      The regex.
-     * @param content    The content to match against.
-     * @param groupIndex The group index.
-     * @return The matched string, or `null` if no match.
-     */
-    public static String get(final String regex, final CharSequence content, final int groupIndex) {
-        if (null == content || null == regex) {
+    public static List<MatchResult> allIndexOf(String regex, CharSequence content) {
+        if (null == regex || null == content) {
             return null;
         }
 
         final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
-        return get(pattern, content, groupIndex);
+        return allIndexOf(pattern, content);
     }
 
     /**
-     * Gets the matched string for a specific named group.
+     * Finds all `MatchResult`s for a pattern.
      *
-     * @param regex     The regex.
-     * @param content   The content to match against.
-     * @param groupName The name of the group.
-     * @return The matched string, or `null` if no match.
+     * @param pattern The compiled pattern.
+     * @param content The content.
+     * @return A list of `MatchResult`s.
      */
-    public static String get(final String regex, final CharSequence content, final String groupName) {
-        if (null == content || null == regex) {
-            return null;
+    public static List<MatchResult> allIndexOf(java.util.regex.Pattern pattern, CharSequence content) {
+        List<MatchResult> results = null;
+        if (null != pattern && null != content) {
+            final Matcher matcher = pattern.matcher(content);
+            while (matcher.find()) {
+                if (results == null) {
+                    results = new ArrayList<>();
+                }
+                results.add(matcher.toMatchResult());
+            }
+        }
+
+        return results;
+    }
+
+    /**
+     * Counts the number of matches of a regex in a string.
+     *
+     * @param regex   The regex.
+     * @param content The content.
+     * @return The number of matches.
+     */
+    public static int count(final String regex, final CharSequence content) {
+        if (null == regex || null == content) {
+            return 0;
         }
 
         final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
-        return get(pattern, content, groupName);
+        return count(pattern, content);
     }
 
     /**
-     * Gets the matched string for group 0 from a compiled pattern.
+     * Counts the number of matches of a pattern in a string.
      *
-     * @param pattern The compiled regex pattern.
-     * @param content The content to match against.
-     * @return The matched string, or `null` if no match.
+     * @param pattern The compiled pattern.
+     * @param content The content.
+     * @return The number of matches.
      */
-    public static String getGroup0(final java.util.regex.Pattern pattern, final CharSequence content) {
-        return get(pattern, content, 0);
-    }
-
-    /**
-     * Gets the matched string for group 1 from a compiled pattern.
-     *
-     * @param pattern The compiled regex pattern.
-     * @param content The content to match against.
-     * @return The matched string, or `null` if no match.
-     */
-    public static String getGroup1(final java.util.regex.Pattern pattern, final CharSequence content) {
-        return get(pattern, content, 1);
-    }
-
-    /**
-     * Gets the matched string for a specific group index from a compiled pattern.
-     *
-     * @param pattern    The compiled regex pattern.
-     * @param content    The content to match against.
-     * @param groupIndex The group index (0 for the full match).
-     * @return The matched string, or `null` if no match.
-     */
-    public static String get(final java.util.regex.Pattern pattern, final CharSequence content, final int groupIndex) {
-        if (null == content || null == pattern) {
-            return null;
+    public static int count(final java.util.regex.Pattern pattern, final CharSequence content) {
+        if (null == pattern || null == content) {
+            return 0;
         }
 
-        final MutableObject<String> result = new MutableObject<>();
-        get(pattern, content, matcher -> result.set(matcher.group(groupIndex)));
-        return result.get();
-    }
-
-    /**
-     * Gets the matched string for a specific named group from a compiled pattern.
-     *
-     * @param pattern   The compiled regex pattern.
-     * @param content   The content to match against.
-     * @param groupName The name of the group.
-     * @return The matched string, or `null` if no match.
-     */
-    public static String get(
-            final java.util.regex.Pattern pattern,
-            final CharSequence content,
-            final String groupName) {
-        if (null == content || null == pattern || null == groupName) {
-            return null;
-        }
-
-        final MutableObject<String> result = new MutableObject<>();
-        get(pattern, content, matcher -> result.set(matcher.group(groupName)));
-        return result.get();
-    }
-
-    /**
-     * Finds the first match and processes it with a consumer.
-     *
-     * @param pattern  The compiled regex pattern.
-     * @param content  The content to match against.
-     * @param consumer The consumer for the `Matcher`.
-     */
-    public static void get(
-            final java.util.regex.Pattern pattern,
-            final CharSequence content,
-            final ConsumerX<Matcher> consumer) {
-        if (null == content || null == pattern || null == consumer) {
-            return;
-        }
-        final Matcher m = pattern.matcher(content);
-        if (m.find()) {
-            consumer.accept(m);
-        }
-    }
-
-    /**
-     * Gets all captured groups from the first match.
-     *
-     * @param pattern The compiled regex pattern.
-     * @param content The content to match against.
-     * @return A list of all captured groups.
-     */
-    public static List<String> getAllGroups(final java.util.regex.Pattern pattern, final CharSequence content) {
-        return getAllGroups(pattern, content, true);
-    }
-
-    /**
-     * Gets all captured groups from the first match.
-     *
-     * @param pattern    The compiled regex pattern.
-     * @param content    The content to match against.
-     * @param withGroup0 If `true`, includes group 0 (the full match).
-     * @return A list of all captured groups.
-     */
-    public static List<String> getAllGroups(
-            final java.util.regex.Pattern pattern,
-            final CharSequence content,
-            final boolean withGroup0) {
-        return getAllGroups(pattern, content, withGroup0, false);
-    }
-
-    /**
-     * Gets all captured groups from all matches.
-     *
-     * @param pattern    The compiled regex pattern.
-     * @param content    The content to match against.
-     * @param withGroup0 If `true`, includes group 0.
-     * @param findAll    If `true`, finds all matches, not just the first one.
-     * @return A list of all captured groups.
-     */
-    public static List<String> getAllGroups(
-            final java.util.regex.Pattern pattern,
-            final CharSequence content,
-            final boolean withGroup0,
-            final boolean findAll) {
-        if (null == content || null == pattern) {
-            return null;
-        }
-
-        final ArrayList<String> result = new ArrayList<>();
+        int count = 0;
         final Matcher matcher = pattern.matcher(content);
         while (matcher.find()) {
-            final int startGroup = withGroup0 ? 0 : 1;
-            final int groupCount = matcher.groupCount();
-            for (int i = startGroup; i <= groupCount; i++) {
-                result.add(matcher.group(i));
-            }
-
-            if (!findAll) {
-                break;
-            }
+            count++;
         }
-        return result;
+
+        return count;
     }
 
     /**
-     * Finds all named capture groups and their values from the first match.
+     * Deletes all occurrences of a regex match.
      *
-     * @param pattern The compiled regex pattern.
-     * @param content The content to match against.
-     * @return A map of group names to their captured values.
+     * @param regex   The regex.
+     * @param content The content.
+     * @return The content with all matches removed.
      */
-    public static Map<String, String> getAllGroupNames(
-            final java.util.regex.Pattern pattern,
-            final CharSequence content) {
-        if (null == content || null == pattern) {
-            return null;
+    public static String delAll(final String regex, final CharSequence content) {
+        if (StringKit.hasEmpty(regex, content)) {
+            return StringKit.toStringOrNull(content);
         }
-        final Matcher m = pattern.matcher(content);
-        final Map<String, String> result = MapKit.newHashMap(m.groupCount());
-        if (m.find()) {
-            final Map<String, Integer> map = MethodKit.invoke(pattern, "namedGroups");
-            map.forEach((key, value) -> result.put(key, m.group(value)));
+
+        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
+        return delAll(pattern, content);
+    }
+
+    /**
+     * Deletes all occurrences of a pattern match.
+     *
+     * @param pattern The compiled pattern.
+     * @param content The content.
+     * @return The content with all matches removed.
+     */
+    public static String delAll(final java.util.regex.Pattern pattern, final CharSequence content) {
+        if (null == pattern || StringKit.isEmpty(content)) {
+            return StringKit.toStringOrNull(content);
         }
-        return result;
+
+        return pattern.matcher(content).replaceAll(Normal.EMPTY);
+    }
+
+    /**
+     * Deletes the first occurrence of a regex match.
+     *
+     * @param regex   The regex.
+     * @param content The content.
+     * @return The content with the first match removed.
+     */
+    public static String delFirst(final String regex, final CharSequence content) {
+        if (StringKit.hasEmpty(regex, content)) {
+            return StringKit.toStringOrNull(content);
+        }
+
+        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
+        return delFirst(pattern, content);
+    }
+
+    /**
+     * Deletes the first occurrence of a pattern match.
+     *
+     * @param pattern The compiled pattern.
+     * @param content The content.
+     * @return The content with the first match removed.
+     */
+    public static String delFirst(final java.util.regex.Pattern pattern, final CharSequence content) {
+        return replaceFirst(pattern, content, Normal.EMPTY);
+    }
+
+    /**
+     * Deletes the last occurrence of a regex match.
+     *
+     * @param regex The regex.
+     * @param text  The content.
+     * @return The content with the last match removed.
+     */
+    public static String delLast(final String regex, final CharSequence text) {
+        if (StringKit.isEmpty(regex) || StringKit.isEmpty(text)) {
+            return StringKit.toStringOrNull(text);
+        }
+
+        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
+        return delLast(pattern, text);
+    }
+
+    /**
+     * Deletes the last occurrence of a pattern match.
+     *
+     * @param pattern The compiled pattern.
+     * @param text    The content.
+     * @return The content with the last match removed.
+     */
+    public static String delLast(final java.util.regex.Pattern pattern, final CharSequence text) {
+        if (null != pattern && StringKit.isNotEmpty(text)) {
+            final MatchResult matchResult = lastIndexOf(pattern, text);
+            if (null != matchResult) {
+                return StringKit.subPre(text, matchResult.start()) + StringKit.subSuf(text, matchResult.end());
+            }
+        }
+
+        return StringKit.toStringOrNull(text);
+    }
+
+    /**
+     * Deletes the content before the first regex match.
+     *
+     * @param regex   The regex.
+     * @param content The content.
+     * @return The content after the first match.
+     */
+    public static String delPre(final String regex, final CharSequence content) {
+        if (null == content || null == regex) {
+            return StringKit.toStringOrNull(content);
+        }
+
+        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
+        return delPre(pattern, content);
+    }
+
+    /**
+     * Deletes the content before the first pattern match.
+     *
+     * @param pattern The compiled pattern.
+     * @param content The content.
+     * @return The content after the first match.
+     */
+    public static String delPre(final java.util.regex.Pattern pattern, final CharSequence content) {
+        if (null != pattern && StringKit.isNotEmpty(content)) {
+            final Matcher matcher = pattern.matcher(content);
+            if (matcher.find()) {
+                return StringKit.sub(content, matcher.end(), content.length());
+            }
+        }
+
+        return StringKit.toStringOrNull(content);
+    }
+
+    /**
+     * Escapes a single special character for use in a regex.
+     *
+     * @param c The character.
+     * @return The escaped character as a string.
+     */
+    public static String escape(final char c) {
+        final StringBuilder builder = new StringBuilder();
+        if (RE_KEYS.contains(c)) {
+            builder.append(Symbol.C_BACKSLASH);
+        }
+        builder.append(c);
+        return builder.toString();
+    }
+
+    /**
+     * Escapes special characters in a string for use in a regex.
+     *
+     * @param content The content.
+     * @return The escaped string.
+     */
+    public static String escape(final CharSequence content) {
+        if (StringKit.isBlank(content)) {
+            return StringKit.toStringOrNull(content);
+        }
+
+        final StringBuilder builder = new StringBuilder();
+        final int len = content.length();
+        char current;
+        for (int i = 0; i < len; i++) {
+            current = content.charAt(i);
+            if (RE_KEYS.contains(current)) {
+                builder.append(Symbol.C_BACKSLASH);
+            }
+            builder.append(current);
+        }
+        return builder.toString();
     }
 
     /**
@@ -389,173 +410,6 @@ public class PatternKit extends RegexValidator {
     }
 
     /**
-     * Deletes the first occurrence of a regex match.
-     *
-     * @param regex   The regex.
-     * @param content The content.
-     * @return The content with the first match removed.
-     */
-    public static String delFirst(final String regex, final CharSequence content) {
-        if (StringKit.hasEmpty(regex, content)) {
-            return StringKit.toStringOrNull(content);
-        }
-
-        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
-        return delFirst(pattern, content);
-    }
-
-    /**
-     * Deletes the first occurrence of a pattern match.
-     *
-     * @param pattern The compiled pattern.
-     * @param content The content.
-     * @return The content with the first match removed.
-     */
-    public static String delFirst(final java.util.regex.Pattern pattern, final CharSequence content) {
-        return replaceFirst(pattern, content, Normal.EMPTY);
-    }
-
-    /**
-     * Replaces the first occurrence of a pattern match.
-     *
-     * @param pattern     The compiled pattern.
-     * @param content     The content.
-     * @param replacement The replacement string.
-     * @return The modified content.
-     */
-    public static String replaceFirst(
-            final java.util.regex.Pattern pattern,
-            final CharSequence content,
-            final String replacement) {
-        if (null == pattern || StringKit.isEmpty(content)) {
-            return StringKit.toStringOrNull(content);
-        }
-
-        return pattern.matcher(content).replaceFirst(replacement);
-    }
-
-    /**
-     * Deletes the last occurrence of a regex match.
-     *
-     * @param regex The regex.
-     * @param text  The content.
-     * @return The content with the last match removed.
-     */
-    public static String delLast(final String regex, final CharSequence text) {
-        if (StringKit.isEmpty(regex) || StringKit.isEmpty(text)) {
-            return StringKit.toStringOrNull(text);
-        }
-
-        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
-        return delLast(pattern, text);
-    }
-
-    /**
-     * Deletes the last occurrence of a pattern match.
-     *
-     * @param pattern The compiled pattern.
-     * @param text    The content.
-     * @return The content with the last match removed.
-     */
-    public static String delLast(final java.util.regex.Pattern pattern, final CharSequence text) {
-        if (null != pattern && StringKit.isNotEmpty(text)) {
-            final MatchResult matchResult = lastIndexOf(pattern, text);
-            if (null != matchResult) {
-                return StringKit.subPre(text, matchResult.start()) + StringKit.subSuf(text, matchResult.end());
-            }
-        }
-
-        return StringKit.toStringOrNull(text);
-    }
-
-    /**
-     * Deletes all occurrences of a regex match.
-     *
-     * @param regex   The regex.
-     * @param content The content.
-     * @return The content with all matches removed.
-     */
-    public static String delAll(final String regex, final CharSequence content) {
-        if (StringKit.hasEmpty(regex, content)) {
-            return StringKit.toStringOrNull(content);
-        }
-
-        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
-        return delAll(pattern, content);
-    }
-
-    /**
-     * Deletes all occurrences of a pattern match.
-     *
-     * @param pattern The compiled pattern.
-     * @param content The content.
-     * @return The content with all matches removed.
-     */
-    public static String delAll(final java.util.regex.Pattern pattern, final CharSequence content) {
-        if (null == pattern || StringKit.isEmpty(content)) {
-            return StringKit.toStringOrNull(content);
-        }
-
-        return pattern.matcher(content).replaceAll(Normal.EMPTY);
-    }
-
-    /**
-     * Deletes the content before the first regex match.
-     *
-     * @param regex   The regex.
-     * @param content The content.
-     * @return The content after the first match.
-     */
-    public static String delPre(final String regex, final CharSequence content) {
-        if (null == content || null == regex) {
-            return StringKit.toStringOrNull(content);
-        }
-
-        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
-        return delPre(pattern, content);
-    }
-
-    /**
-     * Deletes the content before the first pattern match.
-     *
-     * @param pattern The compiled pattern.
-     * @param content The content.
-     * @return The content after the first match.
-     */
-    public static String delPre(final java.util.regex.Pattern pattern, final CharSequence content) {
-        if (null != pattern && StringKit.isNotEmpty(content)) {
-            final Matcher matcher = pattern.matcher(content);
-            if (matcher.find()) {
-                return StringKit.sub(content, matcher.end(), content.length());
-            }
-        }
-
-        return StringKit.toStringOrNull(content);
-    }
-
-    /**
-     * Finds all matches and returns a list of the captured group 0.
-     *
-     * @param regex   The regex.
-     * @param content The content.
-     * @return A list of results.
-     */
-    public static List<String> findAllGroup0(final String regex, final CharSequence content) {
-        return findAll(regex, content, 0);
-    }
-
-    /**
-     * Finds all matches and returns a list of the captured group 1.
-     *
-     * @param regex   The regex.
-     * @param content The content.
-     * @return A list of results.
-     */
-    public static List<String> findAllGroup1(final String regex, final CharSequence content) {
-        return findAll(regex, content, 1);
-    }
-
-    /**
      * Finds all matches for a specific group.
      *
      * @param regex   The regex.
@@ -587,28 +441,6 @@ public class PatternKit extends RegexValidator {
         }
 
         return findAll(Pattern.get(regex, java.util.regex.Pattern.DOTALL), content, group, collection);
-    }
-
-    /**
-     * Finds all matches for group 0 from a compiled pattern.
-     *
-     * @param pattern The compiled pattern.
-     * @param content The content.
-     * @return A list of results.
-     */
-    public static List<String> findAllGroup0(final java.util.regex.Pattern pattern, final CharSequence content) {
-        return findAll(pattern, content, 0);
-    }
-
-    /**
-     * Finds all matches for group 1 from a compiled pattern.
-     *
-     * @param pattern The compiled pattern.
-     * @param content The content.
-     * @return A list of results.
-     */
-    public static List<String> findAllGroup1(final java.util.regex.Pattern pattern, final CharSequence content) {
-        return findAll(pattern, content, 1);
     }
 
     /**
@@ -672,40 +504,291 @@ public class PatternKit extends RegexValidator {
     }
 
     /**
-     * Counts the number of matches of a regex in a string.
+     * Finds all matches and returns a list of the captured group 0.
      *
      * @param regex   The regex.
      * @param content The content.
-     * @return The number of matches.
+     * @return A list of results.
      */
-    public static int count(final String regex, final CharSequence content) {
-        if (null == regex || null == content) {
-            return 0;
-        }
-
-        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
-        return count(pattern, content);
+    public static List<String> findAllGroup0(final String regex, final CharSequence content) {
+        return findAll(regex, content, 0);
     }
 
     /**
-     * Counts the number of matches of a pattern in a string.
+     * Finds all matches for group 0 from a compiled pattern.
      *
      * @param pattern The compiled pattern.
      * @param content The content.
-     * @return The number of matches.
+     * @return A list of results.
      */
-    public static int count(final java.util.regex.Pattern pattern, final CharSequence content) {
-        if (null == pattern || null == content) {
-            return 0;
+    public static List<String> findAllGroup0(final java.util.regex.Pattern pattern, final CharSequence content) {
+        return findAll(pattern, content, 0);
+    }
+
+    /**
+     * Finds all matches and returns a list of the captured group 1.
+     *
+     * @param regex   The regex.
+     * @param content The content.
+     * @return A list of results.
+     */
+    public static List<String> findAllGroup1(final String regex, final CharSequence content) {
+        return findAll(regex, content, 1);
+    }
+
+    /**
+     * Finds all matches for group 1 from a compiled pattern.
+     *
+     * @param pattern The compiled pattern.
+     * @param content The content.
+     * @return A list of results.
+     */
+    public static List<String> findAllGroup1(final java.util.regex.Pattern pattern, final CharSequence content) {
+        return findAll(pattern, content, 1);
+    }
+
+    /**
+     * Gets the matched string for a specific group.
+     *
+     * @param regex      The regex.
+     * @param content    The content to match against.
+     * @param groupIndex The group index.
+     * @return The matched string, or `null` if no match.
+     */
+    public static String get(final String regex, final CharSequence content, final int groupIndex) {
+        if (null == content || null == regex) {
+            return null;
         }
 
-        int count = 0;
+        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
+        return get(pattern, content, groupIndex);
+    }
+
+    /**
+     * Gets the matched string for a specific named group.
+     *
+     * @param regex     The regex.
+     * @param content   The content to match against.
+     * @param groupName The name of the group.
+     * @return The matched string, or `null` if no match.
+     */
+    public static String get(final String regex, final CharSequence content, final String groupName) {
+        if (null == content || null == regex) {
+            return null;
+        }
+
+        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
+        return get(pattern, content, groupName);
+    }
+
+    /**
+     * Gets the matched string for a specific group index from a compiled pattern.
+     *
+     * @param pattern    The compiled regex pattern.
+     * @param content    The content to match against.
+     * @param groupIndex The group index (0 for the full match).
+     * @return The matched string, or `null` if no match.
+     */
+    public static String get(final java.util.regex.Pattern pattern, final CharSequence content, final int groupIndex) {
+        if (null == content || null == pattern) {
+            return null;
+        }
+
+        final MutableObject<String> result = new MutableObject<>();
+        get(pattern, content, matcher -> result.set(matcher.group(groupIndex)));
+        return result.get();
+    }
+
+    /**
+     * Gets the matched string for a specific named group from a compiled pattern.
+     *
+     * @param pattern   The compiled regex pattern.
+     * @param content   The content to match against.
+     * @param groupName The name of the group.
+     * @return The matched string, or `null` if no match.
+     */
+    public static String get(
+            final java.util.regex.Pattern pattern,
+            final CharSequence content,
+            final String groupName) {
+        if (null == content || null == pattern || null == groupName) {
+            return null;
+        }
+
+        final MutableObject<String> result = new MutableObject<>();
+        get(pattern, content, matcher -> result.set(matcher.group(groupName)));
+        return result.get();
+    }
+
+    /**
+     * Finds the first match and processes it with a consumer.
+     *
+     * @param pattern  The compiled regex pattern.
+     * @param content  The content to match against.
+     * @param consumer The consumer for the `Matcher`.
+     */
+    public static void get(
+            final java.util.regex.Pattern pattern,
+            final CharSequence content,
+            final ConsumerX<Matcher> consumer) {
+        if (null == content || null == pattern || null == consumer) {
+            return;
+        }
+        final Matcher m = pattern.matcher(content);
+        if (m.find()) {
+            consumer.accept(m);
+        }
+    }
+
+    /**
+     * Finds all named capture groups and their values from the first match.
+     *
+     * @param pattern The compiled regex pattern.
+     * @param content The content to match against.
+     * @return A map of group names to their captured values.
+     */
+    public static Map<String, String> getAllGroupNames(
+            final java.util.regex.Pattern pattern,
+            final CharSequence content) {
+        if (null == content || null == pattern) {
+            return null;
+        }
+        final Matcher m = pattern.matcher(content);
+        final Map<String, String> result = MapKit.newHashMap(m.groupCount());
+        if (m.find()) {
+            final Map<String, Integer> map = MethodKit.invoke(pattern, "namedGroups");
+            map.forEach((key, value) -> result.put(key, m.group(value)));
+        }
+        return result;
+    }
+
+    /**
+     * Gets all captured groups from the first match.
+     *
+     * @param pattern The compiled regex pattern.
+     * @param content The content to match against.
+     * @return A list of all captured groups.
+     */
+    public static List<String> getAllGroups(final java.util.regex.Pattern pattern, final CharSequence content) {
+        return getAllGroups(pattern, content, true);
+    }
+
+    /**
+     * Gets all captured groups from the first match.
+     *
+     * @param pattern    The compiled regex pattern.
+     * @param content    The content to match against.
+     * @param withGroup0 If `true`, includes group 0 (the full match).
+     * @return A list of all captured groups.
+     */
+    public static List<String> getAllGroups(
+            final java.util.regex.Pattern pattern,
+            final CharSequence content,
+            final boolean withGroup0) {
+        return getAllGroups(pattern, content, withGroup0, false);
+    }
+
+    /**
+     * Gets all captured groups from all matches.
+     *
+     * @param pattern    The compiled regex pattern.
+     * @param content    The content to match against.
+     * @param withGroup0 If `true`, includes group 0.
+     * @param findAll    If `true`, finds all matches, not just the first one.
+     * @return A list of all captured groups.
+     */
+    public static List<String> getAllGroups(
+            final java.util.regex.Pattern pattern,
+            final CharSequence content,
+            final boolean withGroup0,
+            final boolean findAll) {
+        if (null == content || null == pattern) {
+            return null;
+        }
+
+        final ArrayList<String> result = new ArrayList<>();
         final Matcher matcher = pattern.matcher(content);
         while (matcher.find()) {
-            count++;
-        }
+            final int startGroup = withGroup0 ? 0 : 1;
+            final int groupCount = matcher.groupCount();
+            for (int i = startGroup; i <= groupCount; i++) {
+                result.add(matcher.group(i));
+            }
 
-        return count;
+            if (!findAll) {
+                break;
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Gets the first integer found in a string.
+     *
+     * @param stringWithNumber The string containing a number.
+     * @return The integer, or `null` if not found.
+     */
+    public static Integer getFirstNumber(final CharSequence stringWithNumber) {
+        return Convert.toInt(get(Pattern.NUMBERS_PATTERN, stringWithNumber, 0), null);
+    }
+
+    /**
+     * Gets the matched string for group 0.
+     *
+     * @param regex   The regex.
+     * @param content The content to match against.
+     * @return The matched string, or `null` if no match.
+     */
+    public static String getGroup0(final String regex, final CharSequence content) {
+        return get(regex, content, 0);
+    }
+
+    /**
+     * Gets the matched string for group 0 from a compiled pattern.
+     *
+     * @param pattern The compiled regex pattern.
+     * @param content The content to match against.
+     * @return The matched string, or `null` if no match.
+     */
+    public static String getGroup0(final java.util.regex.Pattern pattern, final CharSequence content) {
+        return get(pattern, content, 0);
+    }
+
+    /**
+     * Gets the matched string for group 1.
+     *
+     * @param regex   The regex.
+     * @param content The content to match against.
+     * @return The matched string, or `null` if no match.
+     */
+    public static String getGroup1(final String regex, final CharSequence content) {
+        return get(regex, content, 1);
+    }
+
+    /**
+     * Gets the matched string for group 1 from a compiled pattern.
+     *
+     * @param pattern The compiled regex pattern.
+     * @param content The content to match against.
+     * @return The matched string, or `null` if no match.
+     */
+    public static String getGroup1(final java.util.regex.Pattern pattern, final CharSequence content) {
+        return get(pattern, content, 1);
+    }
+
+    /**
+     * Safely gets a matched group by name from a `Matcher`.
+     *
+     * @param matcher The matcher object.
+     * @param name    The name of the group.
+     * @return The matched string for the named group, or `null` if the group does not exist.
+     */
+    public static String group(final Matcher matcher, final String name) {
+        try {
+            return matcher.group(name);
+        } catch (final IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /**
@@ -778,51 +861,38 @@ public class PatternKit extends RegexValidator {
     }
 
     /**
-     * Finds all `MatchResult`s for a regex.
+     * Matches an entire value against a case-sensitive pattern where only {@code *} is a wildcard.
      *
-     * @param regex   The regex.
-     * @param content The content.
-     * @return A list of `MatchResult`s.
+     * @param pattern pattern with zero or more wildcards
+     * @param value   value to match
+     * @return true when the whole value matches the pattern
      */
-    public static List<MatchResult> allIndexOf(String regex, CharSequence content) {
-        if (null == regex || null == content) {
-            return null;
+    public static boolean matchWildcard(final CharSequence pattern, final CharSequence value) {
+        if (pattern == null || value == null) {
+            return false;
         }
-
-        final java.util.regex.Pattern pattern = Pattern.get(regex, java.util.regex.Pattern.DOTALL);
-        return allIndexOf(pattern, content);
-    }
-
-    /**
-     * Finds all `MatchResult`s for a pattern.
-     *
-     * @param pattern The compiled pattern.
-     * @param content The content.
-     * @return A list of `MatchResult`s.
-     */
-    public static List<MatchResult> allIndexOf(java.util.regex.Pattern pattern, CharSequence content) {
-        List<MatchResult> results = null;
-        if (null != pattern && null != content) {
-            final Matcher matcher = pattern.matcher(content);
-            while (matcher.find()) {
-                if (results == null) {
-                    results = new ArrayList<>();
-                }
-                results.add(matcher.toMatchResult());
+        int patternIndex = 0;
+        int valueIndex = 0;
+        int lastStar = -1;
+        int starEnd = 0;
+        while (valueIndex < value.length()) {
+            if (patternIndex < pattern.length() && pattern.charAt(patternIndex) == Symbol.C_STAR) {
+                lastStar = patternIndex++;
+                starEnd = valueIndex;
+            } else if (patternIndex < pattern.length() && pattern.charAt(patternIndex) == value.charAt(valueIndex)) {
+                patternIndex++;
+                valueIndex++;
+            } else if (lastStar >= 0) {
+                patternIndex = lastStar + 1;
+                valueIndex = ++starEnd;
+            } else {
+                return false;
             }
         }
-
-        return results;
-    }
-
-    /**
-     * Gets the first integer found in a string.
-     *
-     * @param stringWithNumber The string containing a number.
-     * @return The integer, or `null` if not found.
-     */
-    public static Integer getFirstNumber(final CharSequence stringWithNumber) {
-        return Convert.toInt(get(Pattern.NUMBERS_PATTERN, stringWithNumber, 0), null);
+        while (patternIndex < pattern.length() && pattern.charAt(patternIndex) == Symbol.C_STAR) {
+            patternIndex++;
+        }
+        return patternIndex == pattern.length();
     }
 
     /**
@@ -929,57 +999,22 @@ public class PatternKit extends RegexValidator {
     }
 
     /**
-     * Escapes a single special character for use in a regex.
+     * Replaces the first occurrence of a pattern match.
      *
-     * @param c The character.
-     * @return The escaped character as a string.
+     * @param pattern     The compiled pattern.
+     * @param content     The content.
+     * @param replacement The replacement string.
+     * @return The modified content.
      */
-    public static String escape(final char c) {
-        final StringBuilder builder = new StringBuilder();
-        if (RE_KEYS.contains(c)) {
-            builder.append(Symbol.C_BACKSLASH);
-        }
-        builder.append(c);
-        return builder.toString();
-    }
-
-    /**
-     * Escapes special characters in a string for use in a regex.
-     *
-     * @param content The content.
-     * @return The escaped string.
-     */
-    public static String escape(final CharSequence content) {
-        if (StringKit.isBlank(content)) {
+    public static String replaceFirst(
+            final java.util.regex.Pattern pattern,
+            final CharSequence content,
+            final String replacement) {
+        if (null == pattern || StringKit.isEmpty(content)) {
             return StringKit.toStringOrNull(content);
         }
 
-        final StringBuilder builder = new StringBuilder();
-        final int len = content.length();
-        char current;
-        for (int i = 0; i < len; i++) {
-            current = content.charAt(i);
-            if (RE_KEYS.contains(current)) {
-                builder.append(Symbol.C_BACKSLASH);
-            }
-            builder.append(current);
-        }
-        return builder.toString();
-    }
-
-    /**
-     * Safely gets a matched group by name from a `Matcher`.
-     *
-     * @param matcher The matcher object.
-     * @param name    The name of the group.
-     * @return The matched string for the named group, or `null` if the group does not exist.
-     */
-    public static String group(final Matcher matcher, final String name) {
-        try {
-            return matcher.group(name);
-        } catch (final IllegalArgumentException e) {
-            return null;
-        }
+        return pattern.matcher(content).replaceFirst(replacement);
     }
 
 }

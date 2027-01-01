@@ -59,61 +59,33 @@ final class WindowsComputerSystem extends AbstractComputerSystem {
             .memoize(WindowsComputerSystem::querySystemSerialNumberUUID);
 
     /**
-     * Queries the manufacturer model.
+     * Creates the baseboard.
      *
-     * @return the query manufacturer model result
+     * @return the create baseboard result
      */
-    private static Pair<String, String> queryManufacturerModel() {
-        String manufacturer = null;
-        String model = null;
-        WmiResult<ComputerSystemProperty> win32ComputerSystem = Win32ComputerSystem.queryComputerSystem();
-        if (win32ComputerSystem.getResultCount() > 0) {
-            manufacturer = WmiKit.getString(win32ComputerSystem, ComputerSystemProperty.MANUFACTURER, 0);
-            model = WmiKit.getString(win32ComputerSystem, ComputerSystemProperty.MODEL, 0);
-        }
-        return Pair.of(
-                StringKit.isBlank(manufacturer) ? Normal.UNKNOWN : manufacturer,
-                StringKit.isBlank(model) ? Normal.UNKNOWN : model);
+    @Override
+    public Baseboard createBaseboard() {
+        return new WindowsBaseboard();
     }
 
     /**
-     * Queries the system serial number uuid.
+     * Creates the firmware.
      *
-     * @return the query system serial number uuid result
+     * @return the create firmware result
      */
-    private static Pair<String, String> querySystemSerialNumberUUID() {
-        String serialNumber = null;
-        String uuid = null;
-        WmiResult<ComputerSystemProductProperty> win32ComputerSystemProduct = Win32ComputerSystemProduct
-                .queryIdentifyingNumberUUID();
-        if (win32ComputerSystemProduct.getResultCount() > 0) {
-            serialNumber = WmiKit
-                    .getString(win32ComputerSystemProduct, ComputerSystemProductProperty.IDENTIFYINGNUMBER, 0);
-            uuid = WmiKit.getString(win32ComputerSystemProduct, ComputerSystemProductProperty.UUID, 0);
-        }
-        if (StringKit.isBlank(serialNumber)) {
-            serialNumber = querySerialFromBios();
-        }
-        if (StringKit.isBlank(serialNumber)) {
-            serialNumber = Normal.UNKNOWN;
-        }
-        if (StringKit.isBlank(uuid)) {
-            uuid = Normal.UNKNOWN;
-        }
-        return Pair.of(serialNumber, uuid);
+    @Override
+    public Firmware createFirmware() {
+        return new WindowsFirmware();
     }
 
     /**
-     * Queries the serial from bios.
+     * Returns the hardware uuid.
      *
-     * @return the query serial from bios result
+     * @return the get hardware uuid result
      */
-    private static String querySerialFromBios() {
-        WmiResult<BiosSerialProperty> serialNum = Win32Bios.querySerialNumber();
-        if (serialNum.getResultCount() > 0) {
-            return WmiKit.getString(serialNum, BiosSerialProperty.SERIALNUMBER, 0);
-        }
-        return null;
+    @Override
+    public String getHardwareUUID() {
+        return serialNumberUUID.get().getRight();
     }
 
     /**
@@ -147,33 +119,61 @@ final class WindowsComputerSystem extends AbstractComputerSystem {
     }
 
     /**
-     * Returns the hardware uuid.
+     * Queries the manufacturer model.
      *
-     * @return the get hardware uuid result
+     * @return the query manufacturer model result
      */
-    @Override
-    public String getHardwareUUID() {
-        return serialNumberUUID.get().getRight();
+    private static Pair<String, String> queryManufacturerModel() {
+        String manufacturer = null;
+        String model = null;
+        WmiResult<ComputerSystemProperty> win32ComputerSystem = Win32ComputerSystem.queryComputerSystem();
+        if (win32ComputerSystem.getResultCount() > 0) {
+            manufacturer = WmiKit.getString(win32ComputerSystem, ComputerSystemProperty.MANUFACTURER, 0);
+            model = WmiKit.getString(win32ComputerSystem, ComputerSystemProperty.MODEL, 0);
+        }
+        return Pair.of(
+                StringKit.isBlank(manufacturer) ? Normal.UNKNOWN : manufacturer,
+                StringKit.isBlank(model) ? Normal.UNKNOWN : model);
     }
 
     /**
-     * Creates the firmware.
+     * Queries the serial from bios.
      *
-     * @return the create firmware result
+     * @return the query serial from bios result
      */
-    @Override
-    public Firmware createFirmware() {
-        return new WindowsFirmware();
+    private static String querySerialFromBios() {
+        WmiResult<BiosSerialProperty> serialNum = Win32Bios.querySerialNumber();
+        if (serialNum.getResultCount() > 0) {
+            return WmiKit.getString(serialNum, BiosSerialProperty.SERIALNUMBER, 0);
+        }
+        return null;
     }
 
     /**
-     * Creates the baseboard.
+     * Queries the system serial number uuid.
      *
-     * @return the create baseboard result
+     * @return the query system serial number uuid result
      */
-    @Override
-    public Baseboard createBaseboard() {
-        return new WindowsBaseboard();
+    private static Pair<String, String> querySystemSerialNumberUUID() {
+        String serialNumber = null;
+        String uuid = null;
+        WmiResult<ComputerSystemProductProperty> win32ComputerSystemProduct = Win32ComputerSystemProduct
+                .queryIdentifyingNumberUUID();
+        if (win32ComputerSystemProduct.getResultCount() > 0) {
+            serialNumber = WmiKit
+                    .getString(win32ComputerSystemProduct, ComputerSystemProductProperty.IDENTIFYINGNUMBER, 0);
+            uuid = WmiKit.getString(win32ComputerSystemProduct, ComputerSystemProductProperty.UUID, 0);
+        }
+        if (StringKit.isBlank(serialNumber)) {
+            serialNumber = querySerialFromBios();
+        }
+        if (StringKit.isBlank(serialNumber)) {
+            serialNumber = Normal.UNKNOWN;
+        }
+        if (StringKit.isBlank(uuid)) {
+            uuid = Normal.UNKNOWN;
+        }
+        return Pair.of(serialNumber, uuid);
     }
 
 }

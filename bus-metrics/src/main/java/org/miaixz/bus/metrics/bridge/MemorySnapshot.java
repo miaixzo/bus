@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.metrics.bridge;
 
+import org.miaixz.bus.core.xyz.MathKit;
+
 /**
  * Immutable physical-memory snapshot.
  *
@@ -37,20 +39,10 @@ public record MemorySnapshot(long totalBytes, long usedBytes, long freeBytes) {
      * @param freeBytes  available physical memory in bytes
      */
     public MemorySnapshot {
-        if (totalBytes < 0 || usedBytes < 0 || freeBytes < 0 || saturatedAdd(usedBytes, freeBytes) != totalBytes) {
+        if (totalBytes < 0 || usedBytes < 0 || freeBytes < 0
+                || MathKit.saturatedAdd(usedBytes, freeBytes) != totalBytes) {
             throw new IllegalArgumentException("Memory values must be non-negative and used + free must equal total");
         }
-    }
-
-    /**
-     * Adds two non-negative values without overflowing.
-     *
-     * @param left  left operand
-     * @param right right operand
-     * @return the sum, or {@link Long#MAX_VALUE} when it would overflow
-     */
-    private static long saturatedAdd(long left, long right) {
-        return left > Long.MAX_VALUE - right ? Long.MAX_VALUE : left + right;
     }
 
 }

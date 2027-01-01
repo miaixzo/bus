@@ -59,6 +59,48 @@ public class SnapshotValidator {
     }
 
     /**
+     * Validates a complete desired snapshot and returns safe resource-addressable faults.
+     *
+     * @param snapshot complete desired Blueprint snapshot
+     * @return report for the supplied revision
+     * @throws IllegalArgumentException if the snapshot is {@code null}
+     */
+    public Roster.Report validate(final Roster.Snapshot snapshot) {
+        Assert.notNull(snapshot, "Roster snapshot must not be null");
+        final List<Roster.Fault> faults = new ArrayList<>();
+        final Map<String, Blueprint.Entry> libraries = new HashMap<>();
+        final Map<String, Blueprint.Entry> providers = new HashMap<>();
+        final Map<String, Blueprint.Entry> sources = new HashMap<>();
+        final Set<String> identities = new HashSet<>();
+        for (Blueprint.Entry entry : snapshot.entries()) {
+            final Entity resource = entry.resource();
+            final String id = resource.getId();
+            if (StringKit.isBlank(id)) {
+                fault(faults, entry, "id", ErrorCode._100100, "Blueprint resource identifier must not be blank");
+                continue;
+            }
+            final String identity = entry.kind().name() + Symbol.C_COLON + id;
+            if (!identities.add(identity)) {
+                fault(faults, entry, "id", ErrorCode._409, "Duplicate Blueprint resource identifier");
+                continue;
+            }
+            switch (entry.kind()) {
+                case LIBRARY -> {
+                    if (StringKit.isBlank(((Library) resource).getTenant_id())) {
+                        fault(faults, entry, "tenant_id", ErrorCode._100100, "Library tenant id must not be blank");
+                    }
+                    libraries.put(id, entry);
+                }
+                case PROVIDER -> providers.put(id, entry);
+                case SOURCE -> sources.put(id, entry);
+            }
+        }
+        validateProviders(providers, libraries, faults);
+        validateSources(sources, providers, faults);
+        return new Roster.Report(snapshot.revision(), faults);
+    }
+
+    /**
      * Adds one safe validation fault without including options or credential material.
      *
      * @param faults      mutable fault accumulator
@@ -77,22 +119,6 @@ public class SnapshotValidator {
         faults.add(
                 Roster.Fault
                         .entry(entry.kind(), id, Roster.Fault.Stage.VALIDATE, Optional.of(field), error, description));
-    }
-
-    /**
-     * Converts field violations into structured snapshot faults.
-     *
-     * @param faults     destination fault list
-     * @param entry      Blueprint entry being validated
-     * @param violations field violations to convert
-     */
-    private static void violations(
-            final List<Roster.Fault> faults,
-            final Blueprint.Entry entry,
-            final List<FieldViolation> violations) {
-        for (FieldViolation violation : violations) {
-            fault(faults, entry, violation.field(), violation.error(), violation.description());
-        }
     }
 
     /**
@@ -159,45 +185,19 @@ public class SnapshotValidator {
     }
 
     /**
-     * Validates a complete desired snapshot and returns safe resource-addressable faults.
+     * Converts field violations into structured snapshot faults.
      *
-     * @param snapshot complete desired Blueprint snapshot
-     * @return report for the supplied revision
-     * @throws IllegalArgumentException if the snapshot is {@code null}
+     * @param faults     destination fault list
+     * @param entry      Blueprint entry being validated
+     * @param violations field violations to convert
      */
-    public Roster.Report validate(final Roster.Snapshot snapshot) {
-        Assert.notNull(snapshot, "Roster snapshot must not be null");
-        final List<Roster.Fault> faults = new ArrayList<>();
-        final Map<String, Blueprint.Entry> libraries = new HashMap<>();
-        final Map<String, Blueprint.Entry> providers = new HashMap<>();
-        final Map<String, Blueprint.Entry> sources = new HashMap<>();
-        final Set<String> identities = new HashSet<>();
-        for (Blueprint.Entry entry : snapshot.entries()) {
-            final Entity resource = entry.resource();
-            final String id = resource.getId();
-            if (StringKit.isBlank(id)) {
-                fault(faults, entry, "id", ErrorCode._100100, "Blueprint resource identifier must not be blank");
-                continue;
-            }
-            final String identity = entry.kind().name() + Symbol.C_COLON + id;
-            if (!identities.add(identity)) {
-                fault(faults, entry, "id", ErrorCode._409, "Duplicate Blueprint resource identifier");
-                continue;
-            }
-            switch (entry.kind()) {
-                case LIBRARY -> {
-                    if (StringKit.isBlank(((Library) resource).getTenant_id())) {
-                        fault(faults, entry, "tenant_id", ErrorCode._100100, "Library tenant id must not be blank");
-                    }
-                    libraries.put(id, entry);
-                }
-                case PROVIDER -> providers.put(id, entry);
-                case SOURCE -> sources.put(id, entry);
-            }
+    private static void violations(
+            final List<Roster.Fault> faults,
+            final Blueprint.Entry entry,
+            final List<FieldViolation> violations) {
+        for (FieldViolation violation : violations) {
+            fault(faults, entry, violation.field(), violation.error(), violation.description());
         }
-        validateProviders(providers, libraries, faults);
-        validateSources(sources, providers, faults);
-        return new Roster.Report(snapshot.revision(), faults);
     }
 
 }

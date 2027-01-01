@@ -57,78 +57,6 @@ public class UrlPath {
     }
 
     /**
-     * Creates a new {@link UrlPath} instance.
-     *
-     * @return A new {@link UrlPath} instance.
-     */
-    public static UrlPath of() {
-        return new UrlPath();
-    }
-
-    /**
-     * Creates a new {@link UrlPath} instance from a path string.
-     *
-     * @param pathStr The initial path string.
-     * @param charset The charset for decoding the path string; if {@code null}, no decoding is performed.
-     * @return A new {@link UrlPath} instance.
-     */
-    public static UrlPath of(final CharSequence pathStr, final Charset charset) {
-        return of().parse(pathStr, charset);
-    }
-
-    /**
-     * Cleans up the path segment by removing leading/trailing slashes and whitespace.
-     *
-     * @param path The path segment or full path string.
-     * @return The cleaned path segment.
-     */
-    private static String fixPath(final CharSequence path) {
-        Assert.notNull(path, "Path segment must be not null!");
-        if (Symbol.SLASH.contentEquals(path)) {
-            return Normal.EMPTY;
-        }
-
-        String segmentStr = StringKit.trim(path);
-        segmentStr = StringKit.removePrefix(segmentStr, Symbol.SLASH);
-        segmentStr = StringKit.removeSuffix(segmentStr, Symbol.SLASH);
-        segmentStr = StringKit.trim(segmentStr);
-        return segmentStr;
-    }
-
-    /**
-     * Sets whether to append a trailing slash ({@code /}) to the path.
-     *
-     * @param withEngTag {@code true} to append a trailing slash, {@code false} otherwise.
-     * @return This {@link UrlPath} instance for method chaining.
-     */
-    public UrlPath setWithEndTag(final boolean withEngTag) {
-        this.withEngTag = withEngTag;
-        return this;
-    }
-
-    /**
-     * Returns the list of path segments. If the list is empty, it returns an empty list.
-     *
-     * @return The list of path segments.
-     */
-    public List<CharSequence> getSegments() {
-        return ObjectKit.defaultIfNull(this.segments, ListKit.empty());
-    }
-
-    /**
-     * Retrieves the segment at the specified index.
-     *
-     * @param index The index of the segment to retrieve.
-     * @return The segment at the specified index, or {@code null} if the index is out of bounds.
-     */
-    public CharSequence getSegment(final int index) {
-        if (null == this.segments || index >= this.segments.size()) {
-            return null;
-        }
-        return this.segments.get(index);
-    }
-
-    /**
      * Adds a segment to the end of the path.
      *
      * @param segment The path segment to add.
@@ -148,44 +76,6 @@ public class UrlPath {
     public UrlPath addBefore(final CharSequence segment) {
         addInternal(fixPath(segment), true);
         return this;
-    }
-
-    /**
-     * Parses a path string and populates this {@link UrlPath} instance.
-     *
-     * @param path    The path string, such as {@code aaa/bb/ccc} or {@code /aaa/bbb/ccc}.
-     * @param charset The charset for decoding the path; if {@code null}, no decoding is performed.
-     * @return This {@link UrlPath} instance for method chaining.
-     */
-    public UrlPath parse(CharSequence path, final Charset charset) {
-        if (StringKit.isNotEmpty(path)) {
-            // Preserve the trailing slash rule if the original URL ends with '/'
-            if (StringKit.endWith(path, Symbol.C_SLASH)) {
-                this.withEngTag = true;
-            }
-
-            path = fixPath(path);
-            if (StringKit.isNotEmpty(path)) {
-                final List<String> split = CharsBacker.split(path, Symbol.SLASH);
-                for (final String seg : split) {
-                    addInternal(UrlDecoder.decodeForPath(seg, charset), false);
-                }
-            }
-        }
-
-        return this;
-    }
-
-    /**
-     * Returns the path string representation of this {@link UrlPath}.
-     * <p>
-     * This is equivalent to calling {@code build(null)}.
-     *
-     * @return The constructed path string.
-     */
-    @Override
-    public String toString() {
-        return build(null);
     }
 
     /**
@@ -219,6 +109,97 @@ public class UrlPath {
     }
 
     /**
+     * Retrieves the segment at the specified index.
+     *
+     * @param index The index of the segment to retrieve.
+     * @return The segment at the specified index, or {@code null} if the index is out of bounds.
+     */
+    public CharSequence getSegment(final int index) {
+        if (null == this.segments || index >= this.segments.size()) {
+            return null;
+        }
+        return this.segments.get(index);
+    }
+
+    /**
+     * Returns the list of path segments. If the list is empty, it returns an empty list.
+     *
+     * @return The list of path segments.
+     */
+    public List<CharSequence> getSegments() {
+        return ObjectKit.defaultIfNull(this.segments, ListKit.empty());
+    }
+
+    /**
+     * Creates a new {@link UrlPath} instance.
+     *
+     * @return A new {@link UrlPath} instance.
+     */
+    public static UrlPath of() {
+        return new UrlPath();
+    }
+
+    /**
+     * Creates a new {@link UrlPath} instance from a path string.
+     *
+     * @param pathStr The initial path string.
+     * @param charset The charset for decoding the path string; if {@code null}, no decoding is performed.
+     * @return A new {@link UrlPath} instance.
+     */
+    public static UrlPath of(final CharSequence pathStr, final Charset charset) {
+        return of().parse(pathStr, charset);
+    }
+
+    /**
+     * Parses a path string and populates this {@link UrlPath} instance.
+     *
+     * @param path    The path string, such as {@code aaa/bb/ccc} or {@code /aaa/bbb/ccc}.
+     * @param charset The charset for decoding the path; if {@code null}, no decoding is performed.
+     * @return This {@link UrlPath} instance for method chaining.
+     */
+    public UrlPath parse(CharSequence path, final Charset charset) {
+        if (StringKit.isNotEmpty(path)) {
+            // Preserve the trailing slash rule if the original URL ends with '/'
+            if (StringKit.endWith(path, Symbol.C_SLASH)) {
+                this.withEngTag = true;
+            }
+
+            path = fixPath(path);
+            if (StringKit.isNotEmpty(path)) {
+                final List<String> split = CharsBacker.split(path, Symbol.SLASH);
+                for (final String seg : split) {
+                    addInternal(UrlDecoder.decodeForPath(seg, charset), false);
+                }
+            }
+        }
+
+        return this;
+    }
+
+    /**
+     * Sets whether to append a trailing slash ({@code /}) to the path.
+     *
+     * @param withEngTag {@code true} to append a trailing slash, {@code false} otherwise.
+     * @return This {@link UrlPath} instance for method chaining.
+     */
+    public UrlPath setWithEndTag(final boolean withEngTag) {
+        this.withEngTag = withEngTag;
+        return this;
+    }
+
+    /**
+     * Returns the path string representation of this {@link UrlPath}.
+     * <p>
+     * This is equivalent to calling {@code build(null)}.
+     *
+     * @return The constructed path string.
+     */
+    @Override
+    public String toString() {
+        return build(null);
+    }
+
+    /**
      * Adds a segment to the path.
      *
      * @param segment The segment to add.
@@ -234,6 +215,25 @@ public class UrlPath {
         } else {
             this.segments.add(segment);
         }
+    }
+
+    /**
+     * Cleans up the path segment by removing leading/trailing slashes and whitespace.
+     *
+     * @param path The path segment or full path string.
+     * @return The cleaned path segment.
+     */
+    private static String fixPath(final CharSequence path) {
+        Assert.notNull(path, "Path segment must be not null!");
+        if (Symbol.SLASH.contentEquals(path)) {
+            return Normal.EMPTY;
+        }
+
+        String segmentStr = StringKit.trim(path);
+        segmentStr = StringKit.removePrefix(segmentStr, Symbol.SLASH);
+        segmentStr = StringKit.removeSuffix(segmentStr, Symbol.SLASH);
+        segmentStr = StringKit.trim(segmentStr);
+        return segmentStr;
     }
 
 }

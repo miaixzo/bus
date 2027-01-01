@@ -37,7 +37,7 @@ import org.miaixz.bus.logger.Logger;
  * <p>
  * This class traverses a file tree, reads each file, and searches for LO attributes with lengths that appear to be
  * truncated. It corrects this by changing the VR to Unknown (UN) and writing the proper 32-bit length. This is a
- * heuristic-based fix for a known issue with certain DICOM creation toolkits.
+ * heuristic-based fix for malformed attributes produced by some DICOM writers.
  * </p>
  *
  * @author Kimi Liu
@@ -161,6 +161,21 @@ public class FixLO2UN extends SimpleFileVisitor<Path> {
     }
 
     /**
+     * Corrects the length by iteratively adding 65536 until the position after the element points to what appears to be
+     * a valid VR code.
+     *
+     * @param mbb    The memory-mapped byte buffer.
+     * @param length The initial 16-bit length.
+     * @return The corrected 32-bit length.
+     */
+    private int correctLength(MappedByteBuffer mbb, int length) {
+        do {
+            length += 0x10000;
+        } while (!isVRCode(mbb.getShort(mbb.position() + 6 + length)));
+        return length;
+    }
+
+    /**
      * Checks if a 2-byte integer represents a valid DICOM VR code. This is used as a heuristic to determine the end of
      * a data element.
      *
@@ -206,25 +221,8 @@ public class FixLO2UN extends SimpleFileVisitor<Path> {
     }
 
     /**
-     * Corrects the length by iteratively adding 65536 until the position after the element points to what appears to be
-     * a valid VR code.
-     *
-     * @param mbb    The memory-mapped byte buffer.
-     * @param length The initial 16-bit length.
-     * @return The corrected 32-bit length.
-     */
-    private int correctLength(MappedByteBuffer mbb, int length) {
-        do {
-            length += 0x10000;
-        } while (!isVRCode(mbb.getShort(mbb.position() + 6 + length)));
-        return length;
-    }
-
-    /**
      * An enum to handle the logic for determining the destination path, which can be either a single file or a
      * directory, preserving the source's subdirectory structure.
-     *
-     * @author Kimi Liu
      */
     private enum Dest {
 
@@ -237,22 +235,20 @@ public class FixLO2UN extends SimpleFileVisitor<Path> {
          */
         DIRECTORY {
 
+            /**
+             * Resolves the destination file for the given source file.
+             *
+             * @param srcFile  the source file
+             * @param srcPath  the source path
+             * @param destPath the destination path
+             * @return the destination file
+             */
             @Override
             Path dstFile(Path srcFile, Path srcPath, Path destPath) {
                 return destPath.resolve(srcFile == srcPath ? srcFile.getFileName() : srcPath.relativize(srcFile));
             }
 
         };
-
-        /**
-         * Determines the destination type based on the path.
-         *
-         * @param destPath The destination path.
-         * @return {@code DIRECTORY} if the path is a directory, {@code FILE} otherwise.
-         */
-        static Dest of(Path destPath) {
-            return Files.isDirectory(destPath) ? DIRECTORY : FILE;
-        }
 
         /**
          * Calculates the destination file path.
@@ -264,6 +260,16 @@ public class FixLO2UN extends SimpleFileVisitor<Path> {
          */
         Path dstFile(Path srcFile, Path srcPath, Path destPath) {
             return destPath;
+        }
+
+        /**
+         * Determines the destination type based on the path.
+         *
+         * @param destPath The destination path.
+         * @return {@code DIRECTORY} if the path is a directory, {@code FILE} otherwise.
+         */
+        static Dest of(Path destPath) {
+            return Files.isDirectory(destPath) ? DIRECTORY : FILE;
         }
 
     }

@@ -70,6 +70,14 @@ public abstract class PatternLoader extends DelegateLoader implements Loader {
     }
 
     /**
+     * Derives a resource filter based on the pattern expression.
+     *
+     * @param pattern The pattern expression.
+     * @return A {@link Filter} instance derived from the pattern.
+     */
+    protected abstract Filter filter(String pattern);
+
+    /**
      * Derives the root path for resources based on the pattern expression.
      *
      * @param pattern The pattern expression.
@@ -84,13 +92,5 @@ public abstract class PatternLoader extends DelegateLoader implements Loader {
      * @return {@code true} if resources should be loaded recursively, {@code false} otherwise.
      */
     protected abstract boolean recursively(String pattern);
-
-    /**
-     * Derives a resource filter based on the pattern expression.
-     *
-     * @param pattern The pattern expression.
-     * @return A {@link Filter} instance derived from the pattern.
-     */
-    protected abstract Filter filter(String pattern);
 
 }

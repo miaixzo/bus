@@ -117,47 +117,22 @@ public final class CpuFrequencyResidency {
     }
 
     /**
-     * Collects realized CPU complex states by core type rank.
+     * Aligns available items to efficiency classes at the highest-performing end.
      *
-     * @param complexStates the complex states keyed by channel name
-     * @return the summed state residency keyed by CPU core type rank
+     * @param itemCount  the number of items available
+     * @param classCount the number of efficiency classes
+     * @return an item index for each efficiency class, or an empty array when no item exists
      */
-    public static Map<Integer, Map<String, Long>> realizedComplexStates(Map<String, Map<String, Long>> complexStates) {
-        Map<Integer, Map<String, Long>> byRank = new TreeMap<>();
-        for (Map.Entry<String, Map<String, Long>> channel : complexStates.entrySet()) {
-            Matcher matcher = REALIZED_COMPLEX_CHANNEL.matcher(channel.getKey());
-            if (!matcher.matches()) {
-                continue;
-            }
-            int letter = CHANNEL_PREFIX_ORDER.indexOf(matcher.group(2));
-            int rank = letter < Normal._0 ? Normal._4 : letter;
-            Map<String, Long> summed = byRank.get(rank);
-            if (summed == null) {
-                byRank.put(rank, ticksByState(channel.getValue()));
-            } else if (summed.keySet().equals(channel.getValue().keySet())) {
-                for (Map.Entry<String, Long> state : ticksByState(channel.getValue()).entrySet()) {
-                    summed.merge(state.getKey(), state.getValue(), Long::sum);
-                }
-            } else {
-                byRank.put(rank, Collections.emptyMap());
-            }
+    public static int[] alignAtTop(int itemCount, int classCount) {
+        if (itemCount == Normal._0) {
+            return Normal.EMPTY_INT_ARRAY;
         }
-        return Collections.unmodifiableMap(byRank);
-    }
-
-    /**
-     * Copies a channel's residency in state order.
-     *
-     * @param states the source states
-     * @return the copied states
-     */
-    private static Map<String, Long> ticksByState(Map<String, Long> states) {
-        Map<String, Long> ticksByState = new LinkedHashMap<>();
-        for (Map.Entry<String, Long> state : states.entrySet()) {
-            Long ticks = state.getValue();
-            ticksByState.put(state.getKey(), ticks == null ? Normal._0 : ticks);
+        int[] indices = new int[Math.max(classCount, Normal._1)];
+        for (int i = Normal._0; i < indices.length; i++) {
+            int index = itemCount - indices.length + i;
+            indices[i] = Math.min(Math.max(index, Normal._0), itemCount - Normal._1);
         }
-        return ticksByState;
+        return indices;
     }
 
     /**
@@ -193,6 +168,35 @@ public final class CpuFrequencyResidency {
     }
 
     /**
+     * Collects realized CPU complex states by core type rank.
+     *
+     * @param complexStates the complex states keyed by channel name
+     * @return the summed state residency keyed by CPU core type rank
+     */
+    public static Map<Integer, Map<String, Long>> realizedComplexStates(Map<String, Map<String, Long>> complexStates) {
+        Map<Integer, Map<String, Long>> byRank = new TreeMap<>();
+        for (Map.Entry<String, Map<String, Long>> channel : complexStates.entrySet()) {
+            Matcher matcher = REALIZED_COMPLEX_CHANNEL.matcher(channel.getKey());
+            if (!matcher.matches()) {
+                continue;
+            }
+            int letter = CHANNEL_PREFIX_ORDER.indexOf(matcher.group(2));
+            int rank = letter < Normal._0 ? Normal._4 : letter;
+            Map<String, Long> summed = byRank.get(rank);
+            if (summed == null) {
+                byRank.put(rank, ticksByState(channel.getValue()));
+            } else if (summed.keySet().equals(channel.getValue().keySet())) {
+                for (Map.Entry<String, Long> state : ticksByState(channel.getValue()).entrySet()) {
+                    summed.merge(state.getKey(), state.getValue(), Long::sum);
+                }
+            } else {
+                byRank.put(rank, Collections.emptyMap());
+            }
+        }
+        return Collections.unmodifiableMap(byRank);
+    }
+
+    /**
      * Builds a sortable key for a channel name.
      *
      * @param channelName the channel name
@@ -210,22 +214,18 @@ public final class CpuFrequencyResidency {
     }
 
     /**
-     * Aligns available items to efficiency classes at the highest-performing end.
+     * Copies a channel's residency in state order.
      *
-     * @param itemCount  the number of items available
-     * @param classCount the number of efficiency classes
-     * @return an item index for each efficiency class, or an empty array when no item exists
+     * @param states the source states
+     * @return the copied states
      */
-    public static int[] alignAtTop(int itemCount, int classCount) {
-        if (itemCount == Normal._0) {
-            return Normal.EMPTY_INT_ARRAY;
+    private static Map<String, Long> ticksByState(Map<String, Long> states) {
+        Map<String, Long> ticksByState = new LinkedHashMap<>();
+        for (Map.Entry<String, Long> state : states.entrySet()) {
+            Long ticks = state.getValue();
+            ticksByState.put(state.getKey(), ticks == null ? Normal._0 : ticks);
         }
-        int[] indices = new int[Math.max(classCount, Normal._1)];
-        for (int i = Normal._0; i < indices.length; i++) {
-            int index = itemCount - indices.length + i;
-            indices[i] = Math.min(Math.max(index, Normal._0), itemCount - Normal._1);
-        }
-        return indices;
+        return ticksByState;
     }
 
 }

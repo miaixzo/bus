@@ -39,6 +39,16 @@ public abstract class AbstractInternetProtocolStats implements InternetProtocolS
     }
 
     /**
+     * Returns the connections.
+     *
+     * @return the get connections result
+     */
+    @Override
+    public List<IPConnection> getConnections() {
+        return NetStat.queryNetstat();
+    }
+
+    /**
      * Returns the tc pv6 stats.
      *
      * @return the get tc pv6 stats result
@@ -58,16 +68,6 @@ public abstract class AbstractInternetProtocolStats implements InternetProtocolS
     public UdpStats getUDPv6Stats() {
         // Default when OS doesn't have separate UDPv6 stats
         return new UdpStats(0L, 0L, 0L, 0L);
-    }
-
-    /**
-     * Returns the connections.
-     *
-     * @return the get connections result
-     */
-    @Override
-    public List<IPConnection> getConnections() {
-        return NetStat.queryNetstat();
     }
 
 }

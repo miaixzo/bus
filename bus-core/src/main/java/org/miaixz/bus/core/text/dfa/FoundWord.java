@@ -55,12 +55,13 @@ public class FoundWord extends DefaultSegment<Integer> {
     }
 
     /**
-     * Retrieves the effective word from the dictionary.
+     * Returns the matched keyword as a string.
      *
-     * @return The effective word.
+     * @return The matched keyword.
      */
-    public String getWord() {
-        return word;
+    @Override
+    public String toString() {
+        return this.foundWord;
     }
 
     /**
@@ -73,13 +74,12 @@ public class FoundWord extends DefaultSegment<Integer> {
     }
 
     /**
-     * Returns the matched keyword as a string.
+     * Retrieves the effective word from the dictionary.
      *
-     * @return The matched keyword.
+     * @return The effective word.
      */
-    @Override
-    public String toString() {
-        return this.foundWord;
+    public String getWord() {
+        return word;
     }
 
 }

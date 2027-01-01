@@ -32,11 +32,42 @@ import org.miaixz.bus.core.net.Protocol;
 public interface Connection extends AutoCloseable, Lifecycle {
 
     /**
-     * Returns the connection destination.
-     *
-     * @return immutable destination and route metadata used to establish this connection
+     * Aborts a connection that cannot be reused.
+     * <p>
+     * Plain transports have no separate abort protocol, so the compatibility default delegates to {@link #close()}.
+     * Layered transports may override this method to skip graceful shutdown handshakes after a protocol error,
+     * cancellation, or an explicit {@code Connection: close} exchange.
+     * </p>
      */
-    Destination destination();
+    default void abort() {
+        close();
+    }
+
+    /**
+     * Returns the number of additional logical leases currently available.
+     *
+     * @return number of additional logical leases currently available; one by default
+     */
+    default int capacity() {
+        return 1;
+    }
+
+    /**
+     * Closes this connection.
+     */
+    @Override
+    void close();
+
+    /**
+     * Atomically installs a connection-local sequential protocol session.
+     *
+     * @param expected currently expected session
+     * @param update   replacement session
+     * @return true when the attachment was updated; false when unsupported or concurrently changed
+     */
+    default boolean compareAndSetProtocolAttachment(final Object expected, final Object update) {
+        return false;
+    }
 
     /**
      * Returns the underlying conduit.
@@ -46,18 +77,20 @@ public interface Connection extends AutoCloseable, Lifecycle {
     Conduit conduit();
 
     /**
-     * Returns the protocol-layer read view.
+     * Returns the connection destination.
      *
-     * @return source exposed to the negotiated protocol, after any transport wrapping
+     * @return immutable destination and route metadata used to establish this connection
      */
-    Source source();
+    Destination destination();
 
     /**
-     * Returns the protocol-layer write view.
+     * Returns whether this connection refuses new logical leases while existing work drains.
      *
-     * @return sink exposed to the negotiated protocol, after any transport wrapping
+     * @return true when existing logical work may finish but new leases must be refused
      */
-    Sink sink();
+    default boolean draining() {
+        return false;
+    }
 
     /**
      * Returns whether the connection is healthy.
@@ -74,6 +107,24 @@ public interface Connection extends AutoCloseable, Lifecycle {
     boolean idle();
 
     /**
+     * Returns whether this physical connection supports concurrent logical leases.
+     *
+     * @return true when multiple logical operations may share this physical connection
+     */
+    default boolean multiplex() {
+        return false;
+    }
+
+    /**
+     * Returns the multiplex state bridge, if supported.
+     *
+     * @return protocol-neutral multiplex state bridge, or null when multiplexing is unsupported
+     */
+    default MultiplexAttachment multiplexAttachment() {
+        return null;
+    }
+
+    /**
      * Returns the protocol established on this physical connection.
      *
      * <p>
@@ -85,65 +136,6 @@ public interface Connection extends AutoCloseable, Lifecycle {
      */
     default Protocol protocol() {
         return Protocol.HTTP_1_1;
-    }
-
-    /**
-     * Returns whether this physical connection supports concurrent logical leases.
-     *
-     * @return true when multiple logical operations may share this physical connection
-     */
-    default boolean multiplex() {
-        return false;
-    }
-
-    /**
-     * Returns the number of additional logical leases currently available.
-     *
-     * @return number of additional logical leases currently available; one by default
-     */
-    default int capacity() {
-        return 1;
-    }
-
-    /**
-     * Returns whether this connection can accept at least one new logical lease using only lightweight state reads.
-     *
-     * @return true when the connection is healthy, not draining, and reports positive capacity
-     */
-    default boolean reusable() {
-        return healthy() && !draining() && capacity() > 0;
-    }
-
-    /**
-     * Actively validates an exclusively idle physical connection before it is leased again.
-     *
-     * <p>
-     * The default remains a lightweight state check. A transport may override this method only when it can safely
-     * detect a peer close without blocking or competing with another logical reader.
-     * </p>
-     *
-     * @return true when the idle connection can still be reused
-     */
-    default boolean validateIdle() {
-        return reusable();
-    }
-
-    /**
-     * Returns whether this connection refuses new logical leases while existing work drains.
-     *
-     * @return true when existing logical work may finish but new leases must be refused
-     */
-    default boolean draining() {
-        return false;
-    }
-
-    /**
-     * Returns the multiplex state bridge, if supported.
-     *
-     * @return protocol-neutral multiplex state bridge, or null when multiplexing is unsupported
-     */
-    default MultiplexAttachment multiplexAttachment() {
-        return null;
     }
 
     /**
@@ -161,32 +153,40 @@ public interface Connection extends AutoCloseable, Lifecycle {
     }
 
     /**
-     * Atomically installs a connection-local sequential protocol session.
+     * Returns whether this connection can accept at least one new logical lease using only lightweight state reads.
      *
-     * @param expected currently expected session
-     * @param update   replacement session
-     * @return true when the attachment was updated; false when unsupported or concurrently changed
+     * @return true when the connection is healthy, not draining, and reports positive capacity
      */
-    default boolean compareAndSetProtocolAttachment(final Object expected, final Object update) {
-        return false;
+    default boolean reusable() {
+        return healthy() && !draining() && capacity() > 0;
     }
 
     /**
-     * Closes this connection.
+     * Returns the protocol-layer write view.
+     *
+     * @return sink exposed to the negotiated protocol, after any transport wrapping
      */
-    @Override
-    void close();
+    Sink sink();
 
     /**
-     * Aborts a connection that cannot be reused.
-     * <p>
-     * Plain transports have no separate abort protocol, so the compatibility default delegates to {@link #close()}.
-     * Layered transports may override this method to skip graceful shutdown handshakes after a protocol error,
-     * cancellation, or an explicit {@code Connection: close} exchange.
-     * </p>
+     * Returns the protocol-layer read view.
+     *
+     * @return source exposed to the negotiated protocol, after any transport wrapping
      */
-    default void abort() {
-        close();
+    Source source();
+
+    /**
+     * Actively validates an exclusively idle physical connection before it is leased again.
+     *
+     * <p>
+     * The default remains a lightweight state check. A transport may override this method only when it can safely
+     * detect a peer close without blocking or competing with another logical reader.
+     * </p>
+     *
+     * @return true when the idle connection can still be reused
+     */
+    default boolean validateIdle() {
+        return reusable();
     }
 
     /**
@@ -230,11 +230,11 @@ public interface Connection extends AutoCloseable, Lifecycle {
     interface MultiplexAttachment {
 
         /**
-         * Returns the currently attached protocol session, or {@code null} before installation.
+         * Returns the latest usable logical stream capacity.
          *
-         * @return currently attached protocol-session object, or null before installation
+         * @return latest number of additional logical streams that may be opened
          */
-        Object session();
+        int capacity();
 
         /**
          * Atomically changes the attached protocol session.
@@ -244,13 +244,6 @@ public interface Connection extends AutoCloseable, Lifecycle {
          * @return true when the attached reference matched and was replaced atomically
          */
         boolean compareAndSetSession(Object expected, Object update);
-
-        /**
-         * Returns the latest usable logical stream capacity.
-         *
-         * @return latest number of additional logical streams that may be opened
-         */
-        int capacity();
 
         /**
          * Returns whether the protocol session is draining.
@@ -274,6 +267,13 @@ public interface Connection extends AutoCloseable, Lifecycle {
          * @param draining true when the connection must refuse new streams
          */
         void publish(int capacity, boolean draining);
+
+        /**
+         * Returns the currently attached protocol session, or {@code null} before installation.
+         *
+         * @return currently attached protocol-session object, or null before installation
+         */
+        Object session();
 
     }
 

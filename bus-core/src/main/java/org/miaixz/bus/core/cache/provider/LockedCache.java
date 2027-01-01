@@ -62,17 +62,40 @@ public abstract class LockedCache<K, V> extends AbstractCache<K, V> {
     }
 
     /**
-     * Adds a value to the cache with the specified timeout.
+     * Returns an iterator over the cache objects. The backing traversal is copied while holding the configured lock,
+     * then expired entries are filtered.
      *
-     * @param key     cache key
-     * @param object  value to store, including {@code null} when permitted by the concrete cache
-     * @param timeout entry timeout in milliseconds; {@code 0} disables expiration
+     * @return an iterator over the captured, unexpired cache objects
      */
     @Override
-    public void put(final K key, final V object, final long timeout) {
+    public Iterator<CacheObject<K, V>> cacheObjIterator() {
+        CopiedIterator<CacheObject<K, V>> copiedIterator;
         lock.lock();
         try {
-            putWithoutLock(key, object, timeout);
+            // Create a copy of the iterator to prevent ConcurrentModificationException.
+            copiedIterator = CopiedIterator.copyOf(cacheObjIter());
+        } finally {
+            lock.unlock();
+        }
+        return new CacheObjectIterator<>(copiedIterator);
+    }
+
+    /**
+     * Removes all of the elements from this cache.
+     */
+    @Override
+    public void clear() {
+        lock.lock();
+        try {
+            // Create a copy of the key set to iterate over.
+            final Set<Mutable<K>> keys = SetKit.of(cacheMap.keySet());
+            for (final Mutable<K> key : keys) {
+                CacheObject<K, V> co = removeWithoutLock(key.get());
+                if (null != co) {
+                    // Trigger resource release or listener notification.
+                    onRemove(co.key, co.object);
+                }
+            }
         } finally {
             lock.unlock();
         }
@@ -145,25 +168,6 @@ public abstract class LockedCache<K, V> extends AbstractCache<K, V> {
     }
 
     /**
-     * Returns an iterator over the cache objects. The backing traversal is copied while holding the configured lock,
-     * then expired entries are filtered.
-     *
-     * @return an iterator over the captured, unexpired cache objects
-     */
-    @Override
-    public Iterator<CacheObject<K, V>> cacheObjIterator() {
-        CopiedIterator<CacheObject<K, V>> copiedIterator;
-        lock.lock();
-        try {
-            // Create a copy of the iterator to prevent ConcurrentModificationException.
-            copiedIterator = CopiedIterator.copyOf(cacheObjIter());
-        } finally {
-            lock.unlock();
-        }
-        return new CacheObjectIterator<>(copiedIterator);
-    }
-
-    /**
      * Runs the concrete eviction strategy while holding the configured lock.
      *
      * @return the number of entries removed by that strategy
@@ -173,6 +177,23 @@ public abstract class LockedCache<K, V> extends AbstractCache<K, V> {
         lock.lock();
         try {
             return pruneCache();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Adds a value to the cache with the specified timeout.
+     *
+     * @param key     cache key
+     * @param object  value to store, including {@code null} when permitted by the concrete cache
+     * @param timeout entry timeout in milliseconds; {@code 0} disables expiration
+     */
+    @Override
+    public void put(final K key, final V object, final long timeout) {
+        lock.lock();
+        try {
+            putWithoutLock(key, object, timeout);
         } finally {
             lock.unlock();
         }
@@ -194,27 +215,6 @@ public abstract class LockedCache<K, V> extends AbstractCache<K, V> {
         }
         if (null != co) {
             onRemove(co.key, co.object);
-        }
-    }
-
-    /**
-     * Removes all of the elements from this cache.
-     */
-    @Override
-    public void clear() {
-        lock.lock();
-        try {
-            // Create a copy of the key set to iterate over.
-            final Set<Mutable<K>> keys = SetKit.of(cacheMap.keySet());
-            for (final Mutable<K> key : keys) {
-                CacheObject<K, V> co = removeWithoutLock(key.get());
-                if (null != co) {
-                    // Trigger resource release or listener notification.
-                    onRemove(co.key, co.object);
-                }
-            }
-        } finally {
-            lock.unlock();
         }
     }
 

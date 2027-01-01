@@ -57,54 +57,6 @@ public class LdapServerDriver implements ProtocolDriver<LdapServerOptions> {
     }
 
     /**
-     * Returns the LDAP server scheme bound to this driver.
-     *
-     * @return immutable LDAP server scheme
-     */
-    @Override
-    public LdapServerScheme scheme() {
-        return new LdapServerScheme();
-    }
-
-    /**
-     * Narrows generic Source options to LDAP server options.
-     *
-     * @param options generic Source options
-     * @return validated LDAP server options
-     */
-    @Override
-    public LdapServerOptions require(final Options<?> options) {
-        if (options instanceof LdapServerOptions value) {
-            return value;
-        }
-        throw new ValidateException("LDAP server driver requires LdapServerOptions");
-    }
-
-    /**
-     * Declares the directory binding slot required by the LDAP server.
-     *
-     * @param source  Source configuration
-     * @param options validated LDAP server options
-     * @return exact project integration slots
-     */
-    @Override
-    public WorkerSlots slots(final Source source, final LdapServerOptions options) {
-        return WorkerSlots.of(WorkerSlots.Slot.BINDING);
-    }
-
-    /**
-     * Declares the security rule required by the LDAP server.
-     *
-     * @param source  Source configuration
-     * @param options validated LDAP server options
-     * @return exact framework dependencies
-     */
-    @Override
-    public Dependencies dependencies(final Source source, final LdapServerOptions options) {
-        return Dependencies.of(Dependencies.Service.POLICIES);
-    }
-
-    /**
      * Validates typed options, enforces the shared message rule, resolves DirectoryStore, and assembles all services.
      *
      * @param prepared one-time validated Source graph, Options and dependency declaration
@@ -144,9 +96,55 @@ public class LdapServerDriver implements ProtocolDriver<LdapServerOptions> {
     }
 
     /**
-     * Routes exact LDAP capabilities to immutable operation services.
+     * Declares the security rule required by the LDAP server.
      *
-     * @author Kimi Liu
+     * @param source  Source configuration
+     * @param options validated LDAP server options
+     * @return exact framework dependencies
+     */
+    @Override
+    public Dependencies dependencies(final Source source, final LdapServerOptions options) {
+        return Dependencies.of(Dependencies.Service.POLICIES);
+    }
+
+    /**
+     * Narrows generic Source options to LDAP server options.
+     *
+     * @param options generic Source options
+     * @return validated LDAP server options
+     */
+    @Override
+    public LdapServerOptions require(final Options<?> options) {
+        if (options instanceof LdapServerOptions value) {
+            return value;
+        }
+        throw new ValidateException("LDAP server driver requires LdapServerOptions");
+    }
+
+    /**
+     * Returns the LDAP server scheme bound to this driver.
+     *
+     * @return immutable LDAP server scheme
+     */
+    @Override
+    public LdapServerScheme scheme() {
+        return new LdapServerScheme();
+    }
+
+    /**
+     * Declares the directory binding slot required by the LDAP server.
+     *
+     * @param source  Source configuration
+     * @param options validated LDAP server options
+     * @return exact project integration slots
+     */
+    @Override
+    public WorkerSlots slots(final Source source, final LdapServerOptions options) {
+        return WorkerSlots.of(WorkerSlots.Slot.BINDING);
+    }
+
+    /**
+     * Routes exact LDAP capabilities to immutable operation services.
      */
     private static final class CompiledServer implements SourceWorker {
 
@@ -238,76 +236,6 @@ public class LdapServerDriver implements ProtocolDriver<LdapServerOptions> {
         }
 
         /**
-         * Narrows a delegated outcome through the exact declared response class.
-         *
-         * @param stage        delegated operation stage
-         * @param responseType exact capability response type
-         * @param <S>          expected success type
-         * @return type-safe delegated outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> narrow(
-                final CompletionStage<? extends Outcome<?>> stage,
-                final Class<S> responseType) {
-            return stage.thenApply(outcome -> switch (outcome) {
-                case Outcome.Succeeded<?> success -> Outcome
-                        .succeeded(success.value() == null ? null : responseType.cast(success.value()));
-                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-                default -> Outcome.failed(
-                        new Outcome.Failure(ErrorCode._500, "LDAP server returned an unsupported outcome",
-                                new JsonValue.ObjectValue(Map.of())));
-            });
-        }
-
-        /**
-         * Returns a safe rejection for an undeclared capability.
-         *
-         * @param <S> expected success type
-         * @return completed not-found outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> missing() {
-            return completed(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._404, "LDAP server capability is not available",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Returns a safe rejection for a request or response type mismatch.
-         *
-         * @param <S> expected success type
-         * @return completed bad-request outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> mismatch() {
-            return completed(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._400,
-                                    "LDAP server capability type does not match the request",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Creates an already completed stage.
-         *
-         * @param outcome completed outcome
-         * @param <T>     success type
-         * @return completed stage
-         */
-        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-            return CompletableFuture.completedFuture(outcome);
-        }
-
-        /**
-         * Returns the exact LDAP server manifest.
-         *
-         * @return immutable capability manifest
-         */
-        @Override
-        public Capability.Manifest manifest() {
-            return manifest;
-        }
-
-        /**
          * Routes one exact complete-message capability to its operation service.
          *
          * @param capability exact declared capability
@@ -357,6 +285,76 @@ public class LdapServerDriver implements ProtocolDriver<LdapServerOptions> {
             else
                 return missing();
             return narrow(stage, capability.responseType());
+        }
+
+        /**
+         * Returns the exact LDAP server manifest.
+         *
+         * @return immutable capability manifest
+         */
+        @Override
+        public Capability.Manifest manifest() {
+            return manifest;
+        }
+
+        /**
+         * Creates an already completed stage.
+         *
+         * @param outcome completed outcome
+         * @param <T>     success type
+         * @return completed stage
+         */
+        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+            return CompletableFuture.completedFuture(outcome);
+        }
+
+        /**
+         * Returns a safe rejection for a request or response type mismatch.
+         *
+         * @param <S> expected success type
+         * @return completed bad-request outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> mismatch() {
+            return completed(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._400,
+                                    "LDAP server capability type does not match the request",
+                                    new JsonValue.ObjectValue(Map.of()))));
+        }
+
+        /**
+         * Returns a safe rejection for an undeclared capability.
+         *
+         * @param <S> expected success type
+         * @return completed not-found outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> missing() {
+            return completed(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._404, "LDAP server capability is not available",
+                                    new JsonValue.ObjectValue(Map.of()))));
+        }
+
+        /**
+         * Narrows a delegated outcome through the exact declared response class.
+         *
+         * @param stage        delegated operation stage
+         * @param responseType exact capability response type
+         * @param <S>          expected success type
+         * @return type-safe delegated outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> narrow(
+                final CompletionStage<? extends Outcome<?>> stage,
+                final Class<S> responseType) {
+            return stage.thenApply(outcome -> switch (outcome) {
+                case Outcome.Succeeded<?> success -> Outcome
+                        .succeeded(success.value() == null ? null : responseType.cast(success.value()));
+                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
+                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
+                default -> Outcome.failed(
+                        new Outcome.Failure(ErrorCode._500, "LDAP server returned an unsupported outcome",
+                                new JsonValue.ObjectValue(Map.of())));
+            });
         }
 
     }

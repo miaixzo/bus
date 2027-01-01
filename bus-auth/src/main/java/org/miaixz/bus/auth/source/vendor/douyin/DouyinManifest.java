@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.vendor.Vendor;
@@ -35,7 +34,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares Douyin's open-platform browser flow and ordinary mini-program code-to-session flow.
@@ -164,22 +162,22 @@ public class DouyinManifest implements VendorManifest<DouyinOptions> {
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("user_info"),
             new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://open.douyin.com/platform/oauth/connect/",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://open.douyin.com/oauth/access_token/",
                                     Http.Method.POST,
                                     CLIENT_KEY_SECRET_FORM)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://open.douyin.com/oauth/userinfo/",
                                     Http.Method.POST,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://open.douyin.com/oauth/refresh_token/",
                                     Http.Method.POST,
                                     Endpoint.Authentication.NONE)),
@@ -194,7 +192,7 @@ public class DouyinManifest implements VendorManifest<DouyinOptions> {
             Protocol.HTTPS, VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
             new VendorTargets(Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://developer.toutiao.com/api/apps/v2/jscode2session",
                                     Http.Method.POST,
                                     Endpoint.Authentication.NONE)),
@@ -207,23 +205,54 @@ public class DouyinManifest implements VendorManifest<DouyinOptions> {
      */
     public DouyinManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**
-     * Creates one fixed credential-free HTTPS endpoint.
+     * Returns non-sensitive Douyin presentation metadata.
      *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
+     * @return immutable management metadata
      */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Douyin", "Douyin open-platform and mini-program login", "douyin");
+    }
+
+    /**
+     * Returns the unique selected variant manifest.
+     *
+     * @param variant requested variant
+     * @return exact immutable manifest
+     * @throws ValidateException if the variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (OPEN.equals(variant)) {
+            return OPEN_VARIANT;
+        }
+        if (MINI_PROGRAM.equals(variant)) {
+            return MINI_VARIANT;
+        }
+        throw new ValidateException("Douyin Vendor variant is not supported");
+    }
+
+    /**
+     * Returns both variants in stable management order.
+     *
+     * @return open then mini-program manifests
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(OPEN_VARIANT, MINI_VARIANT);
+    }
+
+    /**
+     * Returns the stable Douyin routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -248,54 +277,6 @@ public class DouyinManifest implements VendorManifest<DouyinOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Douyin routing identifier.
-     *
-     * @return stable platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Douyin presentation metadata.
-     *
-     * @return immutable management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Douyin", "Douyin open-platform and mini-program login", "douyin");
-    }
-
-    /**
-     * Returns both variants in stable management order.
-     *
-     * @return open then mini-program manifests
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(OPEN_VARIANT, MINI_VARIANT);
-    }
-
-    /**
-     * Returns the unique selected variant manifest.
-     *
-     * @param variant requested variant
-     * @return exact immutable manifest
-     * @throws ValidateException if the variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (OPEN.equals(variant)) {
-            return OPEN_VARIANT;
-        }
-        if (MINI_PROGRAM.equals(variant)) {
-            return MINI_VARIANT;
-        }
-        throw new ValidateException("Douyin Vendor variant is not supported");
     }
 
 }

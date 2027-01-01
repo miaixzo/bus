@@ -35,9 +35,7 @@ public interface Kernel32 extends com.sun.jna.platform.win32.Kernel32 {
     Kernel32 INSTANCE = Native.load("Kernel32", Kernel32.class);
 
     /**
-     * The ProcessorFeature enum.
-     *
-     * @author Kimi Liu
+     * Maps Windows processor feature identifiers used to query support through {@code IsProcessorFeaturePresent}.
      */
     enum ProcessorFeature {
 

@@ -61,23 +61,14 @@ public class NotificationSettings implements Serializable {
     }
 
     /**
-     * Returns the level.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Level getLevel() {
-        return level;
-    }
-
-    /**
-     * Sets the level.
-     *
-     * @param level the level value
-     */
-
-    public void setLevel(Level level) {
-        this.level = level;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -91,16 +82,6 @@ public class NotificationSettings implements Serializable {
     }
 
     /**
-     * Sets the email.
-     *
-     * @param email the email value
-     */
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    /**
      * Returns the events.
      *
      * @return the result
@@ -108,6 +89,26 @@ public class NotificationSettings implements Serializable {
 
     public Events getEvents() {
         return events;
+    }
+
+    /**
+     * Returns the level.
+     *
+     * @return the result
+     */
+
+    public Level getLevel() {
+        return level;
+    }
+
+    /**
+     * Sets the email.
+     *
+     * @param email the email value
+     */
+
+    public void setEmail(String email) {
+        this.email = email;
     }
 
     /**
@@ -121,20 +122,17 @@ public class NotificationSettings implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the level.
      *
-     * @return the result
+     * @param level the level value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setLevel(Level level) {
+        this.level = level;
     }
 
     /**
      * Notification level
-     *
-     * @author Kimi Liu
      */
     public static enum Level {
 
@@ -169,6 +167,17 @@ public class NotificationSettings implements Serializable {
         private static JacksonJsonEnumCodec<Level> enumCodec = new JacksonJsonEnumCodec<>(Level.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -191,23 +200,10 @@ public class NotificationSettings implements Serializable {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
-     * The events class.
-     *
-     * @author Kimi Liu
+     * Controls which events trigger notifications when the custom notification level is selected.
      */
     public static class Events implements Serializable {
 
@@ -282,63 +278,14 @@ public class NotificationSettings implements Serializable {
         }
 
         /**
-         * Returns the new note.
+         * Returns the string.
          *
          * @return the result
          */
 
-        public Boolean getNewNote() {
-            return newNote;
-        }
-
-        /**
-         * Sets the new note.
-         *
-         * @param newNote the new note value
-         */
-
-        public void setNewNote(Boolean newNote) {
-            this.newNote = newNote;
-        }
-
-        /**
-         * Returns the new issue.
-         *
-         * @return the result
-         */
-
-        public Boolean getNewIssue() {
-            return newIssue;
-        }
-
-        /**
-         * Sets the new issue.
-         *
-         * @param newIssue the new issue value
-         */
-
-        public void setNewIssue(Boolean newIssue) {
-            this.newIssue = newIssue;
-        }
-
-        /**
-         * Returns the reopen issue.
-         *
-         * @return the result
-         */
-
-        public Boolean getReopenIssue() {
-            return reopenIssue;
-        }
-
-        /**
-         * Sets the reopen issue.
-         *
-         * @param reopenIssue the reopen issue value
-         */
-
-        public void setReopenIssue(Boolean reopenIssue) {
-            this.reopenIssue = reopenIssue;
+        @Override
+        public String toString() {
+            return (JacksonJson.toJsonString(this));
         }
 
         /**
@@ -352,76 +299,6 @@ public class NotificationSettings implements Serializable {
         }
 
         /**
-         * Sets the close issue.
-         *
-         * @param closeIssue the close issue value
-         */
-
-        public void setCloseIssue(Boolean closeIssue) {
-            this.closeIssue = closeIssue;
-        }
-
-        /**
-         * Returns the reassign issue.
-         *
-         * @return the result
-         */
-
-        public Boolean getReassignIssue() {
-            return reassignIssue;
-        }
-
-        /**
-         * Sets the reassign issue.
-         *
-         * @param reassignIssue the reassign issue value
-         */
-
-        public void setReassignIssue(Boolean reassignIssue) {
-            this.reassignIssue = reassignIssue;
-        }
-
-        /**
-         * Returns the new merge request.
-         *
-         * @return the result
-         */
-
-        public Boolean getNewMergeRequest() {
-            return newMergeRequest;
-        }
-
-        /**
-         * Sets the new merge request.
-         *
-         * @param newMergeRequest the new merge request value
-         */
-
-        public void setNewMergeRequest(Boolean newMergeRequest) {
-            this.newMergeRequest = newMergeRequest;
-        }
-
-        /**
-         * Returns the reopen merge request.
-         *
-         * @return the result
-         */
-
-        public Boolean getReopenMergeRequest() {
-            return reopenMergeRequest;
-        }
-
-        /**
-         * Sets the reopen merge request.
-         *
-         * @param reopenMergeRequest the reopen merge request value
-         */
-
-        public void setReopenMergeRequest(Boolean reopenMergeRequest) {
-            this.reopenMergeRequest = reopenMergeRequest;
-        }
-
-        /**
          * Returns the close merge request.
          *
          * @return the result
@@ -429,56 +306,6 @@ public class NotificationSettings implements Serializable {
 
         public Boolean getCloseMergeRequest() {
             return closeMergeRequest;
-        }
-
-        /**
-         * Sets the close merge request.
-         *
-         * @param closeMergeRequest the close merge request value
-         */
-
-        public void setCloseMergeRequest(Boolean closeMergeRequest) {
-            this.closeMergeRequest = closeMergeRequest;
-        }
-
-        /**
-         * Returns the reassign merge request.
-         *
-         * @return the result
-         */
-
-        public Boolean getReassignMergeRequest() {
-            return reassignMergeRequest;
-        }
-
-        /**
-         * Sets the reassign merge request.
-         *
-         * @param reassignMergeRequest the reassign merge request value
-         */
-
-        public void setReassignMergeRequest(Boolean reassignMergeRequest) {
-            this.reassignMergeRequest = reassignMergeRequest;
-        }
-
-        /**
-         * Returns the merge merge request.
-         *
-         * @return the result
-         */
-
-        public Boolean getMergeMergeRequest() {
-            return mergeMergeRequest;
-        }
-
-        /**
-         * Sets the merge merge request.
-         *
-         * @param mergeMergeRequest the merge merge request value
-         */
-
-        public void setMergeMergeRequest(Boolean mergeMergeRequest) {
-            this.mergeMergeRequest = mergeMergeRequest;
         }
 
         /**
@@ -492,13 +319,83 @@ public class NotificationSettings implements Serializable {
         }
 
         /**
-         * Sets the failed pipeline.
+         * Returns the merge merge request.
          *
-         * @param failedPipeline the failed pipeline value
+         * @return the result
          */
 
-        public void setFailedPipeline(Boolean failedPipeline) {
-            this.failedPipeline = failedPipeline;
+        public Boolean getMergeMergeRequest() {
+            return mergeMergeRequest;
+        }
+
+        /**
+         * Returns the new issue.
+         *
+         * @return the result
+         */
+
+        public Boolean getNewIssue() {
+            return newIssue;
+        }
+
+        /**
+         * Returns the new merge request.
+         *
+         * @return the result
+         */
+
+        public Boolean getNewMergeRequest() {
+            return newMergeRequest;
+        }
+
+        /**
+         * Returns the new note.
+         *
+         * @return the result
+         */
+
+        public Boolean getNewNote() {
+            return newNote;
+        }
+
+        /**
+         * Returns the reassign issue.
+         *
+         * @return the result
+         */
+
+        public Boolean getReassignIssue() {
+            return reassignIssue;
+        }
+
+        /**
+         * Returns the reassign merge request.
+         *
+         * @return the result
+         */
+
+        public Boolean getReassignMergeRequest() {
+            return reassignMergeRequest;
+        }
+
+        /**
+         * Returns the reopen issue.
+         *
+         * @return the result
+         */
+
+        public Boolean getReopenIssue() {
+            return reopenIssue;
+        }
+
+        /**
+         * Returns the reopen merge request.
+         *
+         * @return the result
+         */
+
+        public Boolean getReopenMergeRequest() {
+            return reopenMergeRequest;
         }
 
         /**
@@ -512,6 +409,116 @@ public class NotificationSettings implements Serializable {
         }
 
         /**
+         * Sets the close issue.
+         *
+         * @param closeIssue the close issue value
+         */
+
+        public void setCloseIssue(Boolean closeIssue) {
+            this.closeIssue = closeIssue;
+        }
+
+        /**
+         * Sets the close merge request.
+         *
+         * @param closeMergeRequest the close merge request value
+         */
+
+        public void setCloseMergeRequest(Boolean closeMergeRequest) {
+            this.closeMergeRequest = closeMergeRequest;
+        }
+
+        /**
+         * Sets the failed pipeline.
+         *
+         * @param failedPipeline the failed pipeline value
+         */
+
+        public void setFailedPipeline(Boolean failedPipeline) {
+            this.failedPipeline = failedPipeline;
+        }
+
+        /**
+         * Sets the merge merge request.
+         *
+         * @param mergeMergeRequest the merge merge request value
+         */
+
+        public void setMergeMergeRequest(Boolean mergeMergeRequest) {
+            this.mergeMergeRequest = mergeMergeRequest;
+        }
+
+        /**
+         * Sets the new issue.
+         *
+         * @param newIssue the new issue value
+         */
+
+        public void setNewIssue(Boolean newIssue) {
+            this.newIssue = newIssue;
+        }
+
+        /**
+         * Sets the new merge request.
+         *
+         * @param newMergeRequest the new merge request value
+         */
+
+        public void setNewMergeRequest(Boolean newMergeRequest) {
+            this.newMergeRequest = newMergeRequest;
+        }
+
+        /**
+         * Sets the new note.
+         *
+         * @param newNote the new note value
+         */
+
+        public void setNewNote(Boolean newNote) {
+            this.newNote = newNote;
+        }
+
+        /**
+         * Sets the reassign issue.
+         *
+         * @param reassignIssue the reassign issue value
+         */
+
+        public void setReassignIssue(Boolean reassignIssue) {
+            this.reassignIssue = reassignIssue;
+        }
+
+        /**
+         * Sets the reassign merge request.
+         *
+         * @param reassignMergeRequest the reassign merge request value
+         */
+
+        public void setReassignMergeRequest(Boolean reassignMergeRequest) {
+            this.reassignMergeRequest = reassignMergeRequest;
+        }
+
+        /**
+         * Sets the reopen issue.
+         *
+         * @param reopenIssue the reopen issue value
+         */
+
+        public void setReopenIssue(Boolean reopenIssue) {
+            this.reopenIssue = reopenIssue;
+        }
+
+        /**
+         * Sets the reopen merge request.
+         *
+         * @param reopenMergeRequest the reopen merge request value
+         */
+
+        public void setReopenMergeRequest(Boolean reopenMergeRequest) {
+            this.reopenMergeRequest = reopenMergeRequest;
+        }
+
+        /**
          * Sets the success pipeline.
          *
          * @param successPipeline the success pipeline value
@@ -519,17 +526,6 @@ public class NotificationSettings implements Serializable {
 
         public void setSuccessPipeline(Boolean successPipeline) {
             this.successPipeline = successPipeline;
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (JacksonJson.toJsonString(this));
         }
 
     }

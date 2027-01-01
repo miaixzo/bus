@@ -34,7 +34,7 @@ import org.miaixz.bus.auth.Timeout;
 import org.miaixz.bus.auth.cache.AuthorizationCache;
 import org.miaixz.bus.auth.cache.ExpiringValue;
 import org.miaixz.bus.auth.cache.RefreshTokenCache;
-import org.miaixz.bus.auth.guard.ScopeValidator;
+import org.miaixz.bus.auth.guard.verify.ScopeValidator;
 import org.miaixz.bus.auth.resolver.ConsumerMetadata;
 import org.miaixz.bus.auth.source.SourceServices;
 import org.miaixz.bus.auth.source.protocol.oauth2.*;
@@ -108,64 +108,6 @@ public class RefreshTokenRotator {
     }
 
     /**
-     * Computes a positive remaining TTL without extending the absolute family expiration.
-     *
-     * @param expiresAt fixed family expiration
-     * @param now       current shared-clock instant
-     * @return remaining milliseconds, or zero when expired
-     */
-    private static long remainingTtl(final Instant expiresAt, final Instant now) {
-        final long milliseconds = Duration.between(now, expiresAt).toMillis();
-        return Math.max(0L, milliseconds);
-    }
-
-    /**
-     * Creates a standard invalid-grant rejection without exposing token or family material.
-     *
-     * @param description safe diagnostic description
-     * @return rejected token outcome
-     */
-    private static Outcome<TokenResponse> invalidGrant(final String description) {
-        return Outcome.rejected(failure(ErrorCode._400, OAuth2ErrorCode.INVALID_GRANT, description));
-    }
-
-    /**
-     * Creates a normalized operational failure.
-     *
-     * @param description safe diagnostic description
-     * @return failed token outcome
-     */
-    private static Outcome<TokenResponse> storeFailure(final String description) {
-        return Outcome.failed(failure(ErrorCode._500, OAuth2ErrorCode.SERVER_ERROR, description));
-    }
-
-    /**
-     * Creates a safe framework failure carrying one registered OAuth error identifier.
-     *
-     * @param error       existing Bus error definition
-     * @param oauthError  registered OAuth error code
-     * @param description non-sensitive diagnostic description
-     * @return immutable safe failure
-     */
-    private static Outcome.Failure failure(
-            final Errors error,
-            final OAuth2ErrorCode oauthError,
-            final String description) {
-        return new Outcome.Failure(error, description,
-                new JsonValue.ObjectValue(Map.of(Builder.OAUTH_ERROR, new JsonValue.StringValue(oauthError.value()))));
-    }
-
-    /**
-     * Creates an already-completed token outcome stage.
-     *
-     * @param outcome token outcome
-     * @return completed stage
-     */
-    private static CompletionStage<Outcome<TokenResponse>> completed(final Outcome<TokenResponse> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Validates and rotates one standard refresh-token grant.
      *
      * @param request standard token request containing a refresh-token grant
@@ -221,6 +163,322 @@ public class RefreshTokenRotator {
     }
 
     /**
+     * Checks the authoritative authorization family before permitting an active sequence to rotate.
+     *
+     * @param grant   standard refresh-token grant
+     * @param client  resolved client registration
+     * @param oldKey  isolated current refresh-token digest
+     * @param stored  current expiring state
+     * @param entry   active current sequence
+     * @param context immutable invocation context
+     * @param timeout shared operation timeout
+     * @return asynchronous token outcome
+     */
+    private CompletionStage<Outcome<TokenResponse>> checkFamily(
+            final RefreshTokenGrant grant,
+            final ConsumerMetadata client,
+            final String oldKey,
+            final ExpiringValue<RefreshTokenCache.Entry> stored,
+            final RefreshTokenCache.Entry entry,
+            final Context context,
+            final Timeout timeout) {
+        final CompletionStage<ExpiringValue<AuthorizationCache.Entry>> lookup;
+        try {
+            lookup = services.authorizationCache().find(AuthorizationCache.key(sourceId, entry.familyId()));
+        } catch (RuntimeException exception) {
+            return completed(storeFailure("OAuth 2.x refresh family state lookup failed"));
+        }
+        return lookup.handle((family, thrown) -> new FamilyResult(family, thrown)).thenCompose(result -> {
+            if (result.failure() != null) {
+                return completed(storeFailure("OAuth 2.x refresh family state lookup failed"));
+            }
+            final ExpiringValue<AuthorizationCache.Entry> family = result.family();
+            if (family == null || !family.expiresAt().isAfter(timeout.clock().now())
+                    || !sourceId.equals(family.value().sourceId()) || !client.id().equals(family.value().clientId())) {
+                return completed(invalidGrant("OAuth 2.x refresh token authorization is invalid or expired"));
+            }
+            if (family.value().status() != AuthorizationCache.Status.ACTIVE) {
+                return revokeCompromised(oldKey, stored, entry, timeout);
+            }
+            if (issuer.strict() && (entry.scope().isEmpty() || !issuer.validResources(client, entry.audience())
+                    || entry.openIdBinding().isPresent()
+                    || !issuer.validScope(entry.scope(), client.scopes(), options.scopesSupported()))) {
+                return completed(invalidGrant("OAuth refresh authorization is no longer valid"));
+            }
+            final List<String> scope = grant.scope().isEmpty() ? entry.scope() : grant.scope().getOrNull().values();
+            if (issuer.strict() && scope.isEmpty()
+                    || !validScope(scope, entry.scope(), client.scopes(), options.scopesSupported())) {
+                return completed(
+                        Outcome.rejected(
+                                failure(
+                                        ErrorCode._400,
+                                        OAuth2ErrorCode.INVALID_SCOPE,
+                                        "OAuth 2.x refreshed scope exceeds the original authorization")));
+            }
+            if (entry.sequence() == Long.MAX_VALUE) {
+                return completed(storeFailure("OAuth 2.x refresh token sequence is exhausted"));
+            }
+            final Instant deadline = issuer.strict() && family.expiresAt().isBefore(stored.expiresAt())
+                    ? family.expiresAt()
+                    : stored.expiresAt();
+            final Instant accessExpiry = issuer.strict() ? issuer.accessExpiry(timeout.clock().now(), deadline) : null;
+            return createSuccessor(client, oldKey, stored, entry, scope, context, timeout, 1, deadline, accessExpiry);
+        });
+    }
+
+    /**
+     * Cleans both unreturned successor credentials after the old-token CAS cannot publish them.
+     *
+     * @param refreshKey  isolated successor refresh-token digest
+     * @param accessToken unreturned opaque access token
+     * @param outcome     rejection or failure to preserve
+     * @return asynchronous original outcome after both cleanup attempts
+     */
+    private CompletionStage<Outcome<TokenResponse>> cleanupIssued(
+            final String refreshKey,
+            final String accessToken,
+            final Outcome<TokenResponse> outcome) {
+        final CompletionStage<Boolean> refreshDelete;
+        final CompletionStage<Boolean> accessDelete;
+        try {
+            refreshDelete = services.refreshTokenCache().revoke(refreshKey);
+            accessDelete = services.accessTokenCache().revoke(tokenMaterial.key(accessToken));
+        } catch (RuntimeException exception) {
+            return completed(outcome);
+        }
+        return refreshDelete.handle((ignored, thrown) -> null)
+                .thenCombine(accessDelete.handle((ignored, thrown) -> null), (first, second) -> outcome);
+    }
+
+    /**
+     * Cleans an unreturned successor refresh token while preserving the original issuer outcome.
+     *
+     * @param refreshKey isolated successor refresh-token digest
+     * @param outcome    original access-token issuance outcome
+     * @return asynchronous original outcome after cleanup
+     */
+    private CompletionStage<Outcome<TokenResponse>> cleanupRefresh(
+            final String refreshKey,
+            final Outcome<TokenResponse> outcome) {
+        try {
+            return services.refreshTokenCache().revoke(refreshKey).handle((ignored, thrown) -> outcome);
+        } catch (RuntimeException exception) {
+            return completed(outcome);
+        }
+    }
+
+    /**
+     * Creates an already-completed token outcome stage.
+     *
+     * @param outcome token outcome
+     * @return completed stage
+     */
+    private static CompletionStage<Outcome<TokenResponse>> completed(final Outcome<TokenResponse> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates an unreturned successor token before issuing its corresponding access token.
+     *
+     * @param client       resolved client registration
+     * @param oldKey       isolated current refresh-token digest
+     * @param stored       current expiring refresh state
+     * @param entry        active current sequence
+     * @param scope        effective non-expanding scope
+     * @param context      immutable invocation context
+     * @param timeout      shared operation timeout
+     * @param attempt      one-based successor digest create attempt
+     * @param deadline     earlier of the family and refresh-token expirations for OAuth 2.1
+     * @param accessExpiry fixed access-token deadline shared by all retries, or {@code null} for OAuth 2.0
+     * @return asynchronous token outcome
+     */
+    private CompletionStage<Outcome<TokenResponse>> createSuccessor(
+            final ConsumerMetadata client,
+            final String oldKey,
+            final ExpiringValue<RefreshTokenCache.Entry> stored,
+            final RefreshTokenCache.Entry entry,
+            final List<String> scope,
+            final Context context,
+            final Timeout timeout,
+            final int attempt,
+            final Instant deadline,
+            final Instant accessExpiry) {
+        final long ttlMillis = remainingTtl(deadline, timeout.clock().now());
+        if (ttlMillis <= 0L) {
+            return completed(invalidGrant("OAuth 2.x refresh token is expired"));
+        }
+        final String refreshToken = tokenMaterial.create();
+        final String refreshKey = tokenMaterial.key(refreshToken);
+        final RefreshTokenCache.Entry successor = new RefreshTokenCache.Entry(sourceId, client.id(), entry.subjectId(),
+                entry.familyId(), entry.sequence() + 1L, issuer.strict() ? entry.scope() : scope, entry.audience(),
+                entry.confirmation(), entry.openIdBinding(), RefreshTokenCache.Status.ACTIVE);
+        final CompletionStage<Boolean> creation;
+        try {
+            creation = services.refreshTokenCache().issue(refreshKey, new ExpiringValue<>(successor, deadline));
+        } catch (RuntimeException exception) {
+            return completed(storeFailure("OAuth 2.x refresh successor persistence failed"));
+        }
+        return creation.handle((created, thrown) -> new CreateResult(Boolean.TRUE.equals(created), thrown))
+                .thenCompose(result -> {
+                    if (result.failure() != null) {
+                        return completed(storeFailure("OAuth 2.x refresh successor persistence failed"));
+                    }
+                    if (!result.created() && attempt < Builder.MAXIMUM_RETRY_ATTEMPTS) {
+                        return createSuccessor(
+                                client,
+                                oldKey,
+                                stored,
+                                entry,
+                                scope,
+                                context,
+                                timeout,
+                                attempt + 1,
+                                deadline,
+                                accessExpiry);
+                    }
+                    if (!result.created()) {
+                        return completed(storeFailure("OAuth 2.x refresh successor allocation failed"));
+                    }
+                    final AccessTokenIssuer.Grant accessGrant = new AccessTokenIssuer.Grant(client, entry.subjectId(),
+                            scope, entry.audience(), GrantType.REFRESH_TOKEN, false, Optional.empty(), Optional.empty(),
+                            entry.confirmation(), entry.openIdBinding(), Optional.of(entry.familyId()));
+                    return issuer.issue(accessGrant, context, timeout, accessExpiry)
+                            .thenCompose(accessOutcome -> switch (accessOutcome) {
+                                case Outcome.Succeeded<TokenEndpointResponse> success -> success
+                                        .value() instanceof TokenResponse response
+                                                ? rotateOld(
+                                                        oldKey,
+                                                        stored,
+                                                        entry,
+                                                        refreshToken,
+                                                        refreshKey,
+                                                        response,
+                                                        accessExpiry,
+                                                        timeout)
+                                                : cleanupRefresh(
+                                                        refreshKey,
+                                                        storeFailure(
+                                                                "OAuth 2.x refresh issuance returned a non-core response"));
+                                case Outcome.Rejected<TokenEndpointResponse> rejected -> cleanupRefresh(
+                                        refreshKey,
+                                        Outcome.rejected(rejected.failure()));
+                                case Outcome.Failed<TokenEndpointResponse> failed -> cleanupRefresh(
+                                        refreshKey,
+                                        Outcome.failed(failed.failure()));
+                                default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                            });
+                });
+    }
+
+    /**
+     * Creates a safe framework failure carrying one registered OAuth error identifier.
+     *
+     * @param error       existing Bus error definition
+     * @param oauthError  registered OAuth error code
+     * @param description non-sensitive diagnostic description
+     * @return immutable safe failure
+     */
+    private static Outcome.Failure failure(
+            final Errors error,
+            final OAuth2ErrorCode oauthError,
+            final String description) {
+        return new Outcome.Failure(error, description,
+                new JsonValue.ObjectValue(Map.of(Builder.OAUTH_ERROR, new JsonValue.StringValue(oauthError.value()))));
+    }
+
+    /**
+     * Creates a standard invalid-grant rejection without exposing token or family material.
+     *
+     * @param description safe diagnostic description
+     * @return rejected token outcome
+     */
+    private static Outcome<TokenResponse> invalidGrant(final String description) {
+        return Outcome.rejected(failure(ErrorCode._400, OAuth2ErrorCode.INVALID_GRANT, description));
+    }
+
+    /**
+     * Marks the authoritative authorization compromised and records reuse on the presented token sequence.
+     *
+     * @param oldKey  isolated reused token digest
+     * @param stored  current reused sequence state
+     * @param entry   reused sequence entry
+     * @param timeout shared operation timeout
+     * @return asynchronous invalid-grant outcome after authoritative family-state persistence
+     */
+    private CompletionStage<Outcome<TokenResponse>> markReuse(
+            final String oldKey,
+            final ExpiringValue<RefreshTokenCache.Entry> stored,
+            final RefreshTokenCache.Entry entry,
+            final Timeout timeout) {
+        final long ttlMillis = remainingTtl(stored.expiresAt(), timeout.clock().now());
+        if (ttlMillis <= 0L) {
+            return completed(invalidGrant("OAuth 2.x refresh token is expired"));
+        }
+        return services.authorizationCache().compromiseFamily(sourceId, entry.clientId(), entry.familyId(), timeout)
+                .handle((confirmed, thrown) -> thrown).thenCompose(thrown -> {
+                    if (thrown != null) {
+                        return completed(storeFailure("OAuth 2.x refresh family reuse persistence failed"));
+                    }
+                    if (entry.status() == RefreshTokenCache.Status.ROTATED) {
+                        final RefreshTokenCache.Entry reused = new RefreshTokenCache.Entry(entry.sourceId(),
+                                entry.clientId(), entry.subjectId(), entry.familyId(), entry.sequence(), entry.scope(),
+                                entry.audience(), entry.confirmation(), entry.openIdBinding(),
+                                RefreshTokenCache.Status.REUSED);
+                        try {
+                            return services.refreshTokenCache()
+                                    .rotate(oldKey, stored, new ExpiringValue<>(reused, stored.expiresAt())).handle(
+                                            (ignored, failure) -> invalidGrant(
+                                                    "OAuth 2.x refresh token reuse was detected"));
+                        } catch (RuntimeException exception) {
+                            return completed(invalidGrant("OAuth 2.x refresh token reuse was detected"));
+                        }
+                    }
+                    return completed(invalidGrant("OAuth 2.x refresh token reuse was detected"));
+                });
+    }
+
+    /**
+     * Computes a positive remaining TTL without extending the absolute family expiration.
+     *
+     * @param expiresAt fixed family expiration
+     * @param now       current shared-clock instant
+     * @return remaining milliseconds, or zero when expired
+     */
+    private static long remainingTtl(final Instant expiresAt, final Instant now) {
+        final long milliseconds = Duration.between(now, expiresAt).toMillis();
+        return Math.max(0L, milliseconds);
+    }
+
+    /**
+     * Best-effort revokes an active sequence belonging to a family already marked as reused.
+     *
+     * @param oldKey  isolated active token digest
+     * @param stored  current active sequence state
+     * @param entry   active sequence entry
+     * @param timeout shared operation timeout
+     * @return asynchronous invalid-grant outcome
+     */
+    private CompletionStage<Outcome<TokenResponse>> revokeCompromised(
+            final String oldKey,
+            final ExpiringValue<RefreshTokenCache.Entry> stored,
+            final RefreshTokenCache.Entry entry,
+            final Timeout timeout) {
+        final RefreshTokenCache.Entry revoked = new RefreshTokenCache.Entry(entry.sourceId(), entry.clientId(),
+                entry.subjectId(), entry.familyId(), entry.sequence(), entry.scope(), entry.audience(),
+                entry.confirmation(), entry.openIdBinding(), RefreshTokenCache.Status.REVOKED);
+        final long ttlMillis = remainingTtl(stored.expiresAt(), timeout.clock().now());
+        if (ttlMillis <= 0L) {
+            return completed(invalidGrant("OAuth 2.x refresh token family is expired"));
+        }
+        try {
+            return services.refreshTokenCache().rotate(oldKey, stored, new ExpiringValue<>(revoked, stored.expiresAt()))
+                    .handle((ignored, thrown) -> invalidGrant("OAuth 2.x refresh token family reuse was detected"));
+        } catch (RuntimeException exception) {
+            return completed(invalidGrant("OAuth 2.x refresh token family reuse was detected"));
+        }
+    }
+
+    /**
      * Reads one refresh-token sequence and selects active rotation or reuse handling.
      *
      * @param grant   standard refresh-token grant
@@ -263,139 +521,6 @@ public class RefreshTokenRotator {
     }
 
     /**
-     * Checks the authoritative authorization family before permitting an active sequence to rotate.
-     *
-     * @param grant   standard refresh-token grant
-     * @param client  resolved client registration
-     * @param oldKey  isolated current refresh-token digest
-     * @param stored  current expiring state
-     * @param entry   active current sequence
-     * @param context immutable invocation context
-     * @param timeout shared operation timeout
-     * @return asynchronous token outcome
-     */
-    private CompletionStage<Outcome<TokenResponse>> checkFamily(
-            final RefreshTokenGrant grant,
-            final ConsumerMetadata client,
-            final String oldKey,
-            final ExpiringValue<RefreshTokenCache.Entry> stored,
-            final RefreshTokenCache.Entry entry,
-            final Context context,
-            final Timeout timeout) {
-        final CompletionStage<ExpiringValue<AuthorizationCache.Entry>> lookup;
-        try {
-            lookup = services.authorizationCache().find(AuthorizationCache.key(sourceId, entry.familyId()));
-        } catch (RuntimeException exception) {
-            return completed(storeFailure("OAuth 2.x refresh family state lookup failed"));
-        }
-        return lookup.handle((family, thrown) -> new FamilyResult(family, thrown)).thenCompose(result -> {
-            if (result.failure() != null) {
-                return completed(storeFailure("OAuth 2.x refresh family state lookup failed"));
-            }
-            final ExpiringValue<AuthorizationCache.Entry> family = result.family();
-            if (family == null || !family.expiresAt().isAfter(timeout.clock().now())
-                    || !sourceId.equals(family.value().sourceId()) || !client.id().equals(family.value().clientId())) {
-                return completed(invalidGrant("OAuth 2.x refresh token authorization is invalid or expired"));
-            }
-            if (family.value().status() != AuthorizationCache.Status.ACTIVE) {
-                return revokeCompromised(oldKey, stored, entry, timeout);
-            }
-            final List<String> scope = grant.scope().isEmpty() ? entry.scope() : grant.scope().getOrNull().values();
-            if (!validScope(scope, entry.scope(), client.scopes(), options.scopesSupported())) {
-                return completed(
-                        Outcome.rejected(
-                                failure(
-                                        ErrorCode._400,
-                                        OAuth2ErrorCode.INVALID_SCOPE,
-                                        "OAuth 2.x refreshed scope exceeds the original authorization")));
-            }
-            if (entry.sequence() == Long.MAX_VALUE) {
-                return completed(storeFailure("OAuth 2.x refresh token sequence is exhausted"));
-            }
-            return createSuccessor(client, oldKey, stored, entry, scope, context, timeout, 1);
-        });
-    }
-
-    /**
-     * Creates an unreturned successor token before issuing its corresponding access token.
-     *
-     * @param client  resolved client registration
-     * @param oldKey  isolated current refresh-token digest
-     * @param stored  current expiring refresh state
-     * @param entry   active current sequence
-     * @param scope   effective non-expanding scope
-     * @param context immutable invocation context
-     * @param timeout shared operation timeout
-     * @param attempt one-based successor digest create attempt
-     * @return asynchronous token outcome
-     */
-    private CompletionStage<Outcome<TokenResponse>> createSuccessor(
-            final ConsumerMetadata client,
-            final String oldKey,
-            final ExpiringValue<RefreshTokenCache.Entry> stored,
-            final RefreshTokenCache.Entry entry,
-            final List<String> scope,
-            final Context context,
-            final Timeout timeout,
-            final int attempt) {
-        final long ttlMillis = remainingTtl(stored.expiresAt(), timeout.clock().now());
-        if (ttlMillis <= 0L) {
-            return completed(invalidGrant("OAuth 2.x refresh token is expired"));
-        }
-        final String refreshToken = tokenMaterial.create();
-        final String refreshKey = tokenMaterial.key(refreshToken);
-        final RefreshTokenCache.Entry successor = new RefreshTokenCache.Entry(sourceId, client.id(), entry.subjectId(),
-                entry.familyId(), entry.sequence() + 1L, scope, entry.audience(), entry.confirmation(),
-                entry.openIdBinding(), RefreshTokenCache.Status.ACTIVE);
-        final CompletionStage<Boolean> creation;
-        try {
-            creation = services.refreshTokenCache()
-                    .issue(refreshKey, new ExpiringValue<>(successor, stored.expiresAt()));
-        } catch (RuntimeException exception) {
-            return completed(storeFailure("OAuth 2.x refresh successor persistence failed"));
-        }
-        return creation.handle((created, thrown) -> new CreateResult(Boolean.TRUE.equals(created), thrown))
-                .thenCompose(result -> {
-                    if (result.failure() != null) {
-                        return completed(storeFailure("OAuth 2.x refresh successor persistence failed"));
-                    }
-                    if (!result.created() && attempt < Builder.MAXIMUM_RETRY_ATTEMPTS) {
-                        return createSuccessor(client, oldKey, stored, entry, scope, context, timeout, attempt + 1);
-                    }
-                    if (!result.created()) {
-                        return completed(storeFailure("OAuth 2.x refresh successor allocation failed"));
-                    }
-                    final AccessTokenIssuer.Grant accessGrant = new AccessTokenIssuer.Grant(client, entry.subjectId(),
-                            scope, entry.audience(), GrantType.REFRESH_TOKEN, false, Optional.empty(), Optional.empty(),
-                            entry.confirmation(), entry.openIdBinding(), Optional.of(entry.familyId()));
-                    return issuer.issue(accessGrant, context, timeout)
-                            .thenCompose(accessOutcome -> switch (accessOutcome) {
-                                case Outcome.Succeeded<TokenEndpointResponse> success -> success
-                                        .value() instanceof TokenResponse response
-                                                ? rotateOld(
-                                                        oldKey,
-                                                        stored,
-                                                        entry,
-                                                        refreshToken,
-                                                        refreshKey,
-                                                        response,
-                                                        timeout)
-                                                : cleanupRefresh(
-                                                        refreshKey,
-                                                        storeFailure(
-                                                                "OAuth 2.x refresh issuance returned a non-core response"));
-                                case Outcome.Rejected<TokenEndpointResponse> rejected -> cleanupRefresh(
-                                        refreshKey,
-                                        Outcome.rejected(rejected.failure()));
-                                case Outcome.Failed<TokenEndpointResponse> failed -> cleanupRefresh(
-                                        refreshKey,
-                                        Outcome.failed(failed.failure()));
-                                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                            });
-                });
-    }
-
-    /**
      * Atomically marks the prior token rotated and publishes the already persisted successor values.
      *
      * @param oldKey         isolated prior refresh-token digest
@@ -404,6 +529,8 @@ public class RefreshTokenRotator {
      * @param refreshToken   unreturned successor refresh token
      * @param refreshKey     isolated successor digest
      * @param accessResponse unreturned persisted access-token response
+     * @param accessExpiry   fixed access-token expiration for OAuth 2.1, or {@code null} for legacy lifetime
+     *                       calculation
      * @param timeout        shared operation timeout
      * @return asynchronous complete token response or cleaned failure
      */
@@ -414,6 +541,7 @@ public class RefreshTokenRotator {
             final String refreshToken,
             final String refreshKey,
             final TokenResponse accessResponse,
+            final Instant accessExpiry,
             final Timeout timeout) {
         final RefreshTokenCache.Entry rotated = new RefreshTokenCache.Entry(entry.sourceId(), entry.clientId(),
                 entry.subjectId(), entry.familyId(), entry.sequence(), entry.scope(), entry.audience(),
@@ -450,205 +578,30 @@ public class RefreshTokenRotator {
                                 invalidGrant("OAuth 2.x refresh token was concurrently consumed"))
                                         .thenCompose(ignored -> markReuse(oldKey, stored, entry, timeout));
                     }
+                    if (issuer.strict() && (timeout.expired() || !accessExpiry.isAfter(timeout.clock().now()))) {
+                        return cleanupIssued(
+                                refreshKey,
+                                accessResponse.accessToken(),
+                                storeFailure("OAuth refresh rotation expired"));
+                    }
                     return completed(
                             Outcome.succeeded(
                                     new TokenResponse(accessResponse.accessToken(), accessResponse.tokenType(),
-                                            accessResponse.expiresIn(), Optional.of(refreshToken),
-                                            accessResponse.scope(), accessResponse.extensions())));
+                                            issuer.strict() ? Optional.of(issuer.remaining(accessExpiry, timeout))
+                                                    : accessResponse.expiresIn(),
+                                            Optional.of(refreshToken), accessResponse.scope(),
+                                            accessResponse.extensions())));
                 });
     }
 
     /**
-     * Marks the authoritative authorization compromised and records reuse on the presented token sequence.
+     * Creates a normalized operational failure.
      *
-     * @param oldKey  isolated reused token digest
-     * @param stored  current reused sequence state
-     * @param entry   reused sequence entry
-     * @param timeout shared operation timeout
-     * @return asynchronous invalid-grant outcome after authoritative family-state persistence
+     * @param description safe diagnostic description
+     * @return failed token outcome
      */
-    private CompletionStage<Outcome<TokenResponse>> markReuse(
-            final String oldKey,
-            final ExpiringValue<RefreshTokenCache.Entry> stored,
-            final RefreshTokenCache.Entry entry,
-            final Timeout timeout) {
-        final long ttlMillis = remainingTtl(stored.expiresAt(), timeout.clock().now());
-        if (ttlMillis <= 0L) {
-            return completed(invalidGrant("OAuth 2.x refresh token is expired"));
-        }
-        return compromiseFamily(entry, timeout, 1).handle((confirmed, thrown) -> thrown).thenCompose(thrown -> {
-            if (thrown != null) {
-                return completed(storeFailure("OAuth 2.x refresh family reuse persistence failed"));
-            }
-            if (entry.status() == RefreshTokenCache.Status.ROTATED) {
-                final RefreshTokenCache.Entry reused = new RefreshTokenCache.Entry(entry.sourceId(), entry.clientId(),
-                        entry.subjectId(), entry.familyId(), entry.sequence(), entry.scope(), entry.audience(),
-                        entry.confirmation(), entry.openIdBinding(), RefreshTokenCache.Status.REUSED);
-                try {
-                    return services.refreshTokenCache()
-                            .rotate(oldKey, stored, new ExpiringValue<>(reused, stored.expiresAt()))
-                            .handle((ignored, failure) -> invalidGrant("OAuth 2.x refresh token reuse was detected"));
-                } catch (RuntimeException exception) {
-                    return completed(invalidGrant("OAuth 2.x refresh token reuse was detected"));
-                }
-            }
-            return completed(invalidGrant("OAuth 2.x refresh token reuse was detected"));
-        });
-    }
-
-    /**
-     * Conclusively transitions an active authorization family to compromised or observes an already non-active state.
-     *
-     * @param entry   reused refresh-token sequence identifying the authorization family
-     * @param timeout shared operation timeout
-     * @param attempt one-based compare-and-set attempt
-     * @return stage completed with a conclusive non-active family state
-     */
-    private CompletionStage<Boolean> compromiseFamily(
-            final RefreshTokenCache.Entry entry,
-            final Timeout timeout,
-            final int attempt) {
-        if (timeout.expired()) {
-            return CompletableFuture.failedFuture(
-                    new IllegalStateException("OAuth 2.x refresh family transition exhausted its timeout"));
-        }
-        final String key = AuthorizationCache.key(sourceId, entry.familyId());
-        final CompletionStage<ExpiringValue<AuthorizationCache.Entry>> lookup;
-        try {
-            lookup = services.authorizationCache().find(key);
-        } catch (RuntimeException exception) {
-            return CompletableFuture.failedFuture(exception);
-        }
-        if (lookup == null) {
-            return CompletableFuture
-                    .failedFuture(new IllegalStateException("OAuth 2.x refresh family lookup returned no stage"));
-        }
-        return lookup.thenCompose(family -> {
-            if (family == null || !family.expiresAt().isAfter(timeout.clock().now())
-                    || !sourceId.equals(family.value().sourceId())
-                    || !entry.clientId().equals(family.value().clientId())) {
-                return CompletableFuture
-                        .failedFuture(new IllegalStateException("OAuth 2.x refresh family binding is invalid"));
-            }
-            if (family.value().status() != AuthorizationCache.Status.ACTIVE) {
-                return CompletableFuture.completedFuture(true);
-            }
-            final AuthorizationCache.Entry compromised = new AuthorizationCache.Entry(sourceId, entry.clientId(),
-                    AuthorizationCache.Status.COMPROMISED);
-            final CompletionStage<Boolean> transition;
-            try {
-                transition = services.authorizationCache()
-                        .update(key, family, new ExpiringValue<>(compromised, family.expiresAt()));
-            } catch (RuntimeException exception) {
-                return CompletableFuture.failedFuture(exception);
-            }
-            if (transition == null) {
-                return CompletableFuture.failedFuture(
-                        new IllegalStateException("OAuth 2.x refresh family transition returned no stage"));
-            }
-            return transition.thenCompose(updated -> {
-                if (Boolean.TRUE.equals(updated)) {
-                    return CompletableFuture.completedFuture(true);
-                }
-                if (attempt >= Builder.MAXIMUM_RETRY_ATTEMPTS) {
-                    return confirmFamilyInactive(key, entry, timeout);
-                }
-                return compromiseFamily(entry, timeout, attempt + 1);
-            });
-        });
-    }
-
-    /**
-     * Confirms that the final failed family CAS observed another completed non-active transition.
-     *
-     * @param key     Source-isolated authorization family key
-     * @param entry   reused refresh-token sequence
-     * @param timeout shared operation timeout
-     * @return stage completed when the family is conclusively non-active
-     */
-    private CompletionStage<Boolean> confirmFamilyInactive(
-            final String key,
-            final RefreshTokenCache.Entry entry,
-            final Timeout timeout) {
-        return services.authorizationCache().find(key).thenCompose(family -> {
-            if (family != null && family.expiresAt().isAfter(timeout.clock().now())
-                    && sourceId.equals(family.value().sourceId()) && entry.clientId().equals(family.value().clientId())
-                    && family.value().status() != AuthorizationCache.Status.ACTIVE) {
-                return CompletableFuture.completedFuture(true);
-            }
-            return CompletableFuture
-                    .failedFuture(new IllegalStateException("OAuth 2.x refresh family changed concurrently"));
-        });
-    }
-
-    /**
-     * Best-effort revokes an active sequence belonging to a family already marked as reused.
-     *
-     * @param oldKey  isolated active token digest
-     * @param stored  current active sequence state
-     * @param entry   active sequence entry
-     * @param timeout shared operation timeout
-     * @return asynchronous invalid-grant outcome
-     */
-    private CompletionStage<Outcome<TokenResponse>> revokeCompromised(
-            final String oldKey,
-            final ExpiringValue<RefreshTokenCache.Entry> stored,
-            final RefreshTokenCache.Entry entry,
-            final Timeout timeout) {
-        final RefreshTokenCache.Entry revoked = new RefreshTokenCache.Entry(entry.sourceId(), entry.clientId(),
-                entry.subjectId(), entry.familyId(), entry.sequence(), entry.scope(), entry.audience(),
-                entry.confirmation(), entry.openIdBinding(), RefreshTokenCache.Status.REVOKED);
-        final long ttlMillis = remainingTtl(stored.expiresAt(), timeout.clock().now());
-        if (ttlMillis <= 0L) {
-            return completed(invalidGrant("OAuth 2.x refresh token family is expired"));
-        }
-        try {
-            return services.refreshTokenCache().rotate(oldKey, stored, new ExpiringValue<>(revoked, stored.expiresAt()))
-                    .handle((ignored, thrown) -> invalidGrant("OAuth 2.x refresh token family reuse was detected"));
-        } catch (RuntimeException exception) {
-            return completed(invalidGrant("OAuth 2.x refresh token family reuse was detected"));
-        }
-    }
-
-    /**
-     * Cleans an unreturned successor refresh token while preserving the original issuer outcome.
-     *
-     * @param refreshKey isolated successor refresh-token digest
-     * @param outcome    original access-token issuance outcome
-     * @return asynchronous original outcome after cleanup
-     */
-    private CompletionStage<Outcome<TokenResponse>> cleanupRefresh(
-            final String refreshKey,
-            final Outcome<TokenResponse> outcome) {
-        try {
-            return services.refreshTokenCache().revoke(refreshKey).handle((ignored, thrown) -> outcome);
-        } catch (RuntimeException exception) {
-            return completed(outcome);
-        }
-    }
-
-    /**
-     * Cleans both unreturned successor credentials after the old-token CAS cannot publish them.
-     *
-     * @param refreshKey  isolated successor refresh-token digest
-     * @param accessToken unreturned opaque access token
-     * @param outcome     rejection or failure to preserve
-     * @return asynchronous original outcome after both cleanup attempts
-     */
-    private CompletionStage<Outcome<TokenResponse>> cleanupIssued(
-            final String refreshKey,
-            final String accessToken,
-            final Outcome<TokenResponse> outcome) {
-        final CompletionStage<Boolean> refreshDelete;
-        final CompletionStage<Boolean> accessDelete;
-        try {
-            refreshDelete = services.refreshTokenCache().revoke(refreshKey);
-            accessDelete = services.accessTokenCache().revoke(tokenMaterial.key(accessToken));
-        } catch (RuntimeException exception) {
-            return completed(outcome);
-        }
-        return refreshDelete.handle((ignored, thrown) -> null)
-                .thenCombine(accessDelete.handle((ignored, thrown) -> null), (first, second) -> outcome);
+    private static Outcome<TokenResponse> storeFailure(final String description) {
+        return Outcome.failed(failure(ErrorCode._500, OAuth2ErrorCode.SERVER_ERROR, description));
     }
 
     /**
@@ -667,9 +620,7 @@ public class RefreshTokenRotator {
             final Set<String> server) {
         try {
             scopeValidator.validateReduced(scope, original);
-            scopeValidator.validateRequested(scope, client);
-            scopeValidator.validateRequested(scope, server);
-            return true;
+            return issuer.validScope(scope, client, server);
         } catch (RuntimeException exception) {
             return false;
         }
@@ -680,7 +631,6 @@ public class RefreshTokenRotator {
      *
      * @param value   returned refresh state
      * @param failure completion failure, or {@code null}
-     * @author Kimi Liu
      */
     private record CacheResult(ExpiringValue<RefreshTokenCache.Entry> value, Throwable failure) {
 
@@ -691,7 +641,6 @@ public class RefreshTokenRotator {
      *
      * @param family  returned authorization-family state
      * @param failure completion failure, or {@code null}
-     * @author Kimi Liu
      */
     private record FamilyResult(ExpiringValue<AuthorizationCache.Entry> family, Throwable failure) {
 
@@ -702,7 +651,6 @@ public class RefreshTokenRotator {
      *
      * @param created whether the atomic operation succeeded
      * @param failure completion failure, or {@code null}
-     * @author Kimi Liu
      */
     private record CreateResult(boolean created, Throwable failure) {
 

@@ -80,6 +80,16 @@ public class BytesResource implements Resource, Serializable {
     }
 
     /**
+     * Returns an input stream for this byte array resource.
+     *
+     * @return A new {@link ByteArrayInputStream} that reads from the byte array.
+     */
+    @Override
+    public InputStream getStream() {
+        return new ByteArrayInputStream(this.bytes);
+    }
+
+    /**
      * Returns the URL of this byte array resource.
      * <p>
      * Returns {@code null} since a byte array resource does not have a URL.
@@ -92,23 +102,14 @@ public class BytesResource implements Resource, Serializable {
     }
 
     /**
-     * Returns the size of this byte array resource.
+     * Reads the content of this byte array resource as a byte array.
      *
-     * @return The size of the byte array in bytes.
+     * @return A copy of the underlying byte array.
+     * @throws InternalException This implementation does not throw this exception.
      */
     @Override
-    public long size() {
-        return this.bytes.length;
-    }
-
-    /**
-     * Returns an input stream for this byte array resource.
-     *
-     * @return A new {@link ByteArrayInputStream} that reads from the byte array.
-     */
-    @Override
-    public InputStream getStream() {
-        return new ByteArrayInputStream(this.bytes);
+    public byte[] readBytes() throws InternalException {
+        return this.bytes;
     }
 
     /**
@@ -124,14 +125,13 @@ public class BytesResource implements Resource, Serializable {
     }
 
     /**
-     * Reads the content of this byte array resource as a byte array.
+     * Returns the size of this byte array resource.
      *
-     * @return A copy of the underlying byte array.
-     * @throws InternalException This implementation does not throw this exception.
+     * @return The size of the byte array in bytes.
      */
     @Override
-    public byte[] readBytes() throws InternalException {
-        return this.bytes;
+    public long size() {
+        return this.bytes.length;
     }
 
 }

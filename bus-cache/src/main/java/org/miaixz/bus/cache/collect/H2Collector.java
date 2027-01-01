@@ -62,6 +62,19 @@ public class H2Collector extends AbstractCollector {
     }
 
     /**
+     * Lifecycle callback invoked before this bean is destroyed.
+     * <p>
+     * Delegates to {@link AbstractCollector#close()} to allow the background write thread to drain its queue before the
+     * JVM shuts down.
+     * </p>
+     */
+    @Override
+    @PreDestroy
+    public void close() {
+        super.close();
+    }
+
+    /**
      * Provides a {@link SupplierX} for a {@link JdbcRunner} configured for an H2 database.
      * <p>
      * Uses {@link JdbcRunner#forSingleConnection} to open a persistent connection so that the in-memory H2 database is
@@ -106,19 +119,6 @@ public class H2Collector extends AbstractCollector {
             tally.setVersion((long) map.get("VERSION"));
             return tally;
         });
-    }
-
-    /**
-     * Lifecycle callback invoked before this bean is destroyed.
-     * <p>
-     * Delegates to {@link AbstractCollector#close()} to allow the background write thread to drain its queue before the
-     * JVM shuts down.
-     * </p>
-     */
-    @Override
-    @PreDestroy
-    public void close() {
-        super.close();
     }
 
 }

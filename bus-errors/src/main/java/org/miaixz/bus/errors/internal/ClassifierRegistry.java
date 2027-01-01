@@ -22,12 +22,11 @@ package org.miaixz.bus.errors.internal;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.function.Consumer;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.errors.ErrorContext;
-import org.miaixz.bus.errors.ErrorDescriptor;
 import org.miaixz.bus.errors.FailureFacts;
 import org.miaixz.bus.errors.spi.ErrorClassifier;
 
@@ -67,11 +66,11 @@ public final class ClassifierRegistry {
      * @param diagnostics recipient of isolated classifier failures
      * @return classified error, or {@code null} if none applies
      */
-    public ErrorDescriptor classify(
+    public Errors.Entry classify(
             ErrorContext context,
             FailureFacts facts,
             Throwable failure,
-            Consumer<Throwable> diagnostics) {
+            ConsumerX<Throwable> diagnostics) {
         return classifyUnwrapped(context, facts, failure, secondary -> diagnostics.accept(secondary));
     }
 
@@ -84,14 +83,14 @@ public final class ClassifierRegistry {
      * @param diagnostics recipient of isolated classifier failures
      * @return classified error, or {@code null} if none applies
      */
-    public ErrorDescriptor classifyUnwrapped(
+    public Errors.Entry classifyUnwrapped(
             ErrorContext context,
             FailureFacts facts,
             Throwable failure,
             ConsumerX<Throwable> diagnostics) {
         for (ErrorClassifier classifier : this.classifiers) {
             try {
-                ErrorDescriptor result = classifier.classify(context, facts, failure);
+                Errors.Entry result = classifier.classify(context, facts, failure);
                 if (result != null) {
                     return result;
                 }

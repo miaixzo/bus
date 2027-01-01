@@ -46,79 +46,6 @@ public class ListWrapper<E> extends SimpleWrapper<List<E>> implements List<E> {
     }
 
     /**
-     * Returns the number of elements in the wrapped list.
-     *
-     * @return the number of elements in the wrapped list
-     */
-    @Override
-    public int size() {
-        return raw.size();
-    }
-
-    /**
-     * Returns whether the wrapped list contains no elements.
-     *
-     * @return {@code true} if the wrapped list contains no elements
-     */
-    @Override
-    public boolean isEmpty() {
-        return raw.isEmpty();
-    }
-
-    /**
-     * Returns whether the wrapped list contains the specified element.
-     *
-     * @param o the element whose presence is tested
-     * @return {@code true} if the wrapped list contains the specified element
-     */
-    @Override
-    public boolean contains(final Object o) {
-        return raw.contains(o);
-    }
-
-    /**
-     * Returns an iterator over the wrapped list.
-     *
-     * @return an iterator over the wrapped list
-     */
-    @Override
-    public Iterator<E> iterator() {
-        return raw.iterator();
-    }
-
-    /**
-     * Performs the given action for each element in the wrapped list.
-     *
-     * @param action the action to perform
-     */
-    @Override
-    public void forEach(final Consumer<? super E> action) {
-        raw.forEach(action);
-    }
-
-    /**
-     * Returns an array containing all elements in the wrapped list.
-     *
-     * @return an array containing all elements in the wrapped list
-     */
-    @Override
-    public Object[] toArray() {
-        return raw.toArray();
-    }
-
-    /**
-     * Returns an array containing all elements in the wrapped list.
-     *
-     * @param a   the destination array
-     * @param <T> the runtime type of the array
-     * @return an array containing all elements in the wrapped list
-     */
-    @Override
-    public <T> T[] toArray(final T[] a) {
-        return raw.toArray(a);
-    }
-
-    /**
      * Adds the specified element to the wrapped list.
      *
      * @param e the element to add
@@ -130,25 +57,14 @@ public class ListWrapper<E> extends SimpleWrapper<List<E>> implements List<E> {
     }
 
     /**
-     * Removes the specified element from the wrapped list.
+     * Inserts the specified element at the specified index.
      *
-     * @param o the element to remove
-     * @return {@code true} if the wrapped list changed
+     * @param index   the insertion index
+     * @param element the element to insert
      */
     @Override
-    public boolean remove(final Object o) {
-        return raw.remove(o);
-    }
-
-    /**
-     * Returns whether the wrapped list contains all elements in the specified collection.
-     *
-     * @param c the collection whose elements are tested
-     * @return {@code true} if the wrapped list contains all elements in the collection
-     */
-    @Override
-    public boolean containsAll(final Collection<?> c) {
-        return raw.containsAll(c);
+    public void add(final int index, final E element) {
+        raw.add(index, element);
     }
 
     /**
@@ -175,64 +91,54 @@ public class ListWrapper<E> extends SimpleWrapper<List<E>> implements List<E> {
     }
 
     /**
-     * Removes all elements in the specified collection from the wrapped list.
-     *
-     * @param c the collection containing elements to remove
-     * @return {@code true} if the wrapped list changed
-     */
-    @Override
-    public boolean removeAll(final Collection<?> c) {
-        return raw.removeAll(c);
-    }
-
-    /**
-     * Removes all elements that satisfy the specified predicate.
-     *
-     * @param filter the predicate used to select elements for removal
-     * @return {@code true} if the wrapped list changed
-     */
-    @Override
-    public boolean removeIf(final Predicate<? super E> filter) {
-        return raw.removeIf(filter);
-    }
-
-    /**
-     * Retains only the elements contained in the specified collection.
-     *
-     * @param c the collection containing elements to retain
-     * @return {@code true} if the wrapped list changed
-     */
-    @Override
-    public boolean retainAll(final Collection<?> c) {
-        return raw.retainAll(c);
-    }
-
-    /**
-     * Replaces each element in the wrapped list with the result of the specified operator.
-     *
-     * @param operator the operator applied to each element
-     */
-    @Override
-    public void replaceAll(final UnaryOperator<E> operator) {
-        raw.replaceAll(operator);
-    }
-
-    /**
-     * Sorts the wrapped list with the specified comparator.
-     *
-     * @param c the comparator used to order the wrapped list
-     */
-    @Override
-    public void sort(final Comparator<? super E> c) {
-        raw.sort(c);
-    }
-
-    /**
      * Removes all elements from the wrapped list.
      */
     @Override
     public void clear() {
         raw.clear();
+    }
+
+    /**
+     * Returns whether the wrapped list contains the specified element.
+     *
+     * @param o the element whose presence is tested
+     * @return {@code true} if the wrapped list contains the specified element
+     */
+    @Override
+    public boolean contains(final Object o) {
+        return raw.contains(o);
+    }
+
+    /**
+     * Returns whether the wrapped list contains all elements in the specified collection.
+     *
+     * @param c the collection whose elements are tested
+     * @return {@code true} if the wrapped list contains all elements in the collection
+     */
+    @Override
+    public boolean containsAll(final Collection<?> c) {
+        return raw.containsAll(c);
+    }
+
+    /**
+     * Compares the specified object with the wrapped list for equality.
+     *
+     * @param object the object to compare
+     * @return {@code true} if the specified object is equal to the wrapped list
+     */
+    @Override
+    public boolean equals(final Object object) {
+        return raw.equals(object);
+    }
+
+    /**
+     * Performs the given action for each element in the wrapped list.
+     *
+     * @param action the action to perform
+     */
+    @Override
+    public void forEach(final Consumer<? super E> action) {
+        raw.forEach(action);
     }
 
     /**
@@ -247,37 +153,13 @@ public class ListWrapper<E> extends SimpleWrapper<List<E>> implements List<E> {
     }
 
     /**
-     * Replaces the element at the specified index.
+     * Returns the hash code of the wrapped list.
      *
-     * @param index   the index of the element to replace
-     * @param element the element to store
-     * @return the previous element at the specified index
+     * @return the hash code of the wrapped list
      */
     @Override
-    public E set(final int index, final E element) {
-        return raw.set(index, element);
-    }
-
-    /**
-     * Inserts the specified element at the specified index.
-     *
-     * @param index   the insertion index
-     * @param element the element to insert
-     */
-    @Override
-    public void add(final int index, final E element) {
-        raw.add(index, element);
-    }
-
-    /**
-     * Removes the element at the specified index.
-     *
-     * @param index the index of the element to remove
-     * @return the removed element
-     */
-    @Override
-    public E remove(final int index) {
-        return raw.remove(index);
+    public int hashCode() {
+        return this.raw.hashCode();
     }
 
     /**
@@ -289,6 +171,26 @@ public class ListWrapper<E> extends SimpleWrapper<List<E>> implements List<E> {
     @Override
     public int indexOf(final Object o) {
         return raw.indexOf(o);
+    }
+
+    /**
+     * Returns whether the wrapped list contains no elements.
+     *
+     * @return {@code true} if the wrapped list contains no elements
+     */
+    @Override
+    public boolean isEmpty() {
+        return raw.isEmpty();
+    }
+
+    /**
+     * Returns an iterator over the wrapped list.
+     *
+     * @return an iterator over the wrapped list
+     */
+    @Override
+    public Iterator<E> iterator() {
+        return raw.iterator();
     }
 
     /**
@@ -324,15 +226,110 @@ public class ListWrapper<E> extends SimpleWrapper<List<E>> implements List<E> {
     }
 
     /**
-     * Returns a view of the wrapped list between the specified indexes.
+     * Returns a parallel stream over the wrapped list.
      *
-     * @param fromIndex the start index, inclusive
-     * @param toIndex   the end index, exclusive
-     * @return a view of the requested range
+     * @return a parallel stream over the wrapped list
      */
     @Override
-    public List<E> subList(final int fromIndex, final int toIndex) {
-        return raw.subList(fromIndex, toIndex);
+    public Stream<E> parallelStream() {
+        return raw.parallelStream();
+    }
+
+    /**
+     * Removes the specified element from the wrapped list.
+     *
+     * @param o the element to remove
+     * @return {@code true} if the wrapped list changed
+     */
+    @Override
+    public boolean remove(final Object o) {
+        return raw.remove(o);
+    }
+
+    /**
+     * Removes the element at the specified index.
+     *
+     * @param index the index of the element to remove
+     * @return the removed element
+     */
+    @Override
+    public E remove(final int index) {
+        return raw.remove(index);
+    }
+
+    /**
+     * Removes all elements in the specified collection from the wrapped list.
+     *
+     * @param c the collection containing elements to remove
+     * @return {@code true} if the wrapped list changed
+     */
+    @Override
+    public boolean removeAll(final Collection<?> c) {
+        return raw.removeAll(c);
+    }
+
+    /**
+     * Removes all elements that satisfy the specified predicate.
+     *
+     * @param filter the predicate used to select elements for removal
+     * @return {@code true} if the wrapped list changed
+     */
+    @Override
+    public boolean removeIf(final Predicate<? super E> filter) {
+        return raw.removeIf(filter);
+    }
+
+    /**
+     * Replaces each element in the wrapped list with the result of the specified operator.
+     *
+     * @param operator the operator applied to each element
+     */
+    @Override
+    public void replaceAll(final UnaryOperator<E> operator) {
+        raw.replaceAll(operator);
+    }
+
+    /**
+     * Retains only the elements contained in the specified collection.
+     *
+     * @param c the collection containing elements to retain
+     * @return {@code true} if the wrapped list changed
+     */
+    @Override
+    public boolean retainAll(final Collection<?> c) {
+        return raw.retainAll(c);
+    }
+
+    /**
+     * Replaces the element at the specified index.
+     *
+     * @param index   the index of the element to replace
+     * @param element the element to store
+     * @return the previous element at the specified index
+     */
+    @Override
+    public E set(final int index, final E element) {
+        return raw.set(index, element);
+    }
+
+    /**
+     * Returns the number of elements in the wrapped list.
+     *
+     * @return the number of elements in the wrapped list
+     */
+    @Override
+    public int size() {
+        return raw.size();
+    }
+
+    /**
+     * Sorts the wrapped list with the specified comparator.
+     *
+     * @param c the comparator used to order the wrapped list
+     */
+    @Override
+    public void sort(final Comparator<? super E> c) {
+        raw.sort(c);
     }
 
     /**
@@ -356,34 +353,37 @@ public class ListWrapper<E> extends SimpleWrapper<List<E>> implements List<E> {
     }
 
     /**
-     * Returns a parallel stream over the wrapped list.
+     * Returns a view of the wrapped list between the specified indexes.
      *
-     * @return a parallel stream over the wrapped list
+     * @param fromIndex the start index, inclusive
+     * @param toIndex   the end index, exclusive
+     * @return a view of the requested range
      */
     @Override
-    public Stream<E> parallelStream() {
-        return raw.parallelStream();
+    public List<E> subList(final int fromIndex, final int toIndex) {
+        return raw.subList(fromIndex, toIndex);
     }
 
     /**
-     * Returns the hash code of the wrapped list.
+     * Returns an array containing all elements in the wrapped list.
      *
-     * @return the hash code of the wrapped list
+     * @return an array containing all elements in the wrapped list
      */
     @Override
-    public int hashCode() {
-        return this.raw.hashCode();
+    public Object[] toArray() {
+        return raw.toArray();
     }
 
     /**
-     * Compares the specified object with the wrapped list for equality.
+     * Returns an array containing all elements in the wrapped list.
      *
-     * @param object the object to compare
-     * @return {@code true} if the specified object is equal to the wrapped list
+     * @param a   the destination array
+     * @param <T> the runtime type of the array
+     * @return an array containing all elements in the wrapped list
      */
     @Override
-    public boolean equals(final Object object) {
-        return raw.equals(object);
+    public <T> T[] toArray(final T[] a) {
+        return raw.toArray(a);
     }
 
 }

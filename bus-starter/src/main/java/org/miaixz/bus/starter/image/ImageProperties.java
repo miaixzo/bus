@@ -120,8 +120,6 @@ public class ImageProperties {
      * @param sopClasses    sop classes
      * @param sopClassesUID sop classes uid
      * @param sopClassesTCS sop classes tcs
-     *
-     * @author Kimi Liu
      */
     public record Node(String host, int port, String aeTitle, boolean negociation, String sopClasses,
             String sopClassesUID, String sopClassesTCS) {
@@ -131,6 +129,15 @@ public class ImageProperties {
          */
         public Node() {
             this(null, 0, null, false, null, null, null);
+        }
+
+        /**
+         * Exposes the DICOM application entity title used for association negotiation.
+         *
+         * @return application entity title
+         */
+        public String getAeTitle() {
+            return aeTitle;
         }
 
         /**
@@ -152,15 +159,6 @@ public class ImageProperties {
         }
 
         /**
-         * Exposes the DICOM application entity title used for association negotiation.
-         *
-         * @return application entity title
-         */
-        public String getAeTitle() {
-            return aeTitle;
-        }
-
-        /**
          * Returns the configured DICOM service-object pair class names.
          *
          * @return SOP classes resource
@@ -170,21 +168,21 @@ public class ImageProperties {
         }
 
         /**
-         * Returns the configured DICOM service-object pair class UIDs.
-         *
-         * @return SOP class UID resource
-         */
-        public String getSopClassesUID() {
-            return sopClassesUID;
-        }
-
-        /**
          * Returns the configured transfer syntaxes for the service-object pair classes.
          *
          * @return SOP transfer capabilities resource
          */
         public String getSopClassesTCS() {
             return sopClassesTCS;
+        }
+
+        /**
+         * Returns the configured DICOM service-object pair class UIDs.
+         *
+         * @return SOP class UID resource
+         */
+        public String getSopClassesUID() {
+            return sopClassesUID;
         }
 
     }

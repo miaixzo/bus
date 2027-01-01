@@ -114,6 +114,89 @@ public abstract class AuthCache<V> {
     }
 
     /**
+     * Delegates atomic read-and-remove to bus-cache.
+     *
+     * @param key purpose-local one-time cache key
+     * @return stage containing the consumed value or {@code null}
+     */
+    protected CompletionStage<ExpiringValue<V>> doConsume(final String key) {
+        return cache.take(key(key)).thenApply(this::value);
+    }
+
+    /**
+     * Delegates one linearizable read to bus-cache.
+     *
+     * @param key purpose-local cache key
+     * @return stage containing the stored value or {@code null}
+     */
+    protected CompletionStage<ExpiringValue<V>> doFind(final String key) {
+        return cache.get(key(key)).thenApply(this::value);
+    }
+
+    /**
+     * Delegates atomic create-if-absent to bus-cache.
+     *
+     * @param key   purpose-local cache key
+     * @param value immutable authentication value
+     * @return stage containing whether the value was created
+     */
+    protected CompletionStage<Boolean> doIssue(final String key, final ExpiringValue<V> value) {
+        return cache.create(key(key), envelope(value), ttl(value));
+    }
+
+    /**
+     * Delegates atomic removal to bus-cache.
+     *
+     * @param key purpose-local cache key
+     * @return stage containing whether a value was removed
+     */
+    protected CompletionStage<Boolean> doRevoke(final String key) {
+        return cache.delete(key(key));
+    }
+
+    /**
+     * Delegates atomic compare-and-replace to bus-cache.
+     *
+     * @param key      purpose-local cache key
+     * @param expected exact value required for replacement
+     * @param update   replacement value
+     * @return stage containing whether the value was replaced
+     */
+    protected CompletionStage<Boolean> doUpdate(
+            final String key,
+            final ExpiringValue<V> expected,
+            final ExpiringValue<V> update) {
+        return cache.replace(key(key), envelope(expected), envelope(update), ttl(update));
+    }
+
+    /**
+     * Restores the exact value type owned by the purpose-specific wrapper.
+     *
+     * @param value value returned by the shared object cache
+     * @return typed value or {@code null}
+     */
+    private Envelope envelope(final ExpiringValue<V> value) {
+        Assert.notNull(value, "Authentication cache value must not be null");
+        Assert.isTrue(valueType.isInstance(value.value()), "Authentication cache entry has an incompatible type");
+        return new Envelope(Normal._1, keyPrefix, valueType.getName(),
+                Assert.notNull(value, "Authentication cache value must not be null"));
+    }
+
+    /**
+     * Adds the immutable authentication-purpose prefix to a caller key.
+     *
+     * @param key purpose-local key
+     * @return isolated bus-cache key
+     */
+    private String key(final String key) {
+        final String localKey = Assert.notBlank(key, "Authentication cache key must not be blank");
+        Assert.isFalse(
+                localKey.indexOf(Symbol.C_BRACE_LEFT) >= 0 || localKey.indexOf(Symbol.C_BRACE_RIGHT) >= 0,
+                "Authentication cache key must not contain Redis hash-tag braces");
+        return keyPrefix + localKey;
+    }
+
+    /**
      * Builds either the public purpose prefix or a Source-epoch-isolated runtime prefix.
      *
      * @param deployment deployment-unique cache scope
@@ -144,89 +227,6 @@ public abstract class AuthCache<V> {
         final String sourceKey = Builder.sha256Hex(source);
         return deploymentName + ":auth:source:" + sourceKey + ":epoch:" + epoch + Symbol.COLON + purposeName
                 + Symbol.COLON;
-    }
-
-    /**
-     * Delegates atomic create-if-absent to bus-cache.
-     *
-     * @param key   purpose-local cache key
-     * @param value immutable authentication value
-     * @return stage containing whether the value was created
-     */
-    protected CompletionStage<Boolean> doIssue(final String key, final ExpiringValue<V> value) {
-        return cache.create(key(key), envelope(value), ttl(value));
-    }
-
-    /**
-     * Delegates one linearizable read to bus-cache.
-     *
-     * @param key purpose-local cache key
-     * @return stage containing the stored value or {@code null}
-     */
-    protected CompletionStage<ExpiringValue<V>> doFind(final String key) {
-        return cache.get(key(key)).thenApply(this::value);
-    }
-
-    /**
-     * Delegates atomic read-and-remove to bus-cache.
-     *
-     * @param key purpose-local one-time cache key
-     * @return stage containing the consumed value or {@code null}
-     */
-    protected CompletionStage<ExpiringValue<V>> doConsume(final String key) {
-        return cache.take(key(key)).thenApply(this::value);
-    }
-
-    /**
-     * Delegates atomic compare-and-replace to bus-cache.
-     *
-     * @param key      purpose-local cache key
-     * @param expected exact value required for replacement
-     * @param update   replacement value
-     * @return stage containing whether the value was replaced
-     */
-    protected CompletionStage<Boolean> doUpdate(
-            final String key,
-            final ExpiringValue<V> expected,
-            final ExpiringValue<V> update) {
-        return cache.replace(key(key), envelope(expected), envelope(update), ttl(update));
-    }
-
-    /**
-     * Delegates atomic removal to bus-cache.
-     *
-     * @param key purpose-local cache key
-     * @return stage containing whether a value was removed
-     */
-    protected CompletionStage<Boolean> doRevoke(final String key) {
-        return cache.delete(key(key));
-    }
-
-    /**
-     * Adds the immutable authentication-purpose prefix to a caller key.
-     *
-     * @param key purpose-local key
-     * @return isolated bus-cache key
-     */
-    private String key(final String key) {
-        final String localKey = Assert.notBlank(key, "Authentication cache key must not be blank");
-        Assert.isFalse(
-                localKey.indexOf(Symbol.C_BRACE_LEFT) >= 0 || localKey.indexOf(Symbol.C_BRACE_RIGHT) >= 0,
-                "Authentication cache key must not contain Redis hash-tag braces");
-        return keyPrefix + localKey;
-    }
-
-    /**
-     * Restores the exact value type owned by the purpose-specific wrapper.
-     *
-     * @param value value returned by the shared object cache
-     * @return typed value or {@code null}
-     */
-    private Envelope envelope(final ExpiringValue<V> value) {
-        Assert.notNull(value, "Authentication cache value must not be null");
-        Assert.isTrue(valueType.isInstance(value.value()), "Authentication cache entry has an incompatible type");
-        return new Envelope(Normal._1, keyPrefix, valueType.getName(),
-                Assert.notNull(value, "Authentication cache value must not be null"));
     }
 
     /**
@@ -271,7 +271,6 @@ public abstract class AuthCache<V> {
      * @param purpose   complete purpose prefix that owns the entry
      * @param valueType fully qualified immutable value type name
      * @param value     expiring authentication value serialized by bus-cache
-     * @author Kimi Liu
      */
     public record Envelope(int version, String purpose, String valueType, Object value) implements Serializable {
 

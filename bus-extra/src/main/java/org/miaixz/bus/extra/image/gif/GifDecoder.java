@@ -30,7 +30,7 @@ import java.net.URL;
 import java.util.ArrayList;
 
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.xyz.UrlKit;
 
 /**
  * Class GifDecoder - Decodes a GIF file into one or more frames.
@@ -91,86 +91,107 @@ public class GifDecoder {
      * The full image width.
      */
     protected int width;
+
     /**
      * The full image height.
      */
     protected int height;
+
     /**
      * Flag indicating if a global color table is used.
      */
     protected boolean gctFlag;
+
     /**
      * Size of the global color table.
      */
     protected int gctSize;
+
     /**
      * Number of iterations; 0 means repeat forever.
      */
     protected int loopCount = 1;
+
     /**
      * The global color table.
      */
     protected int[] gct;
+
     /**
      * The local color table.
      */
     protected int[] lct;
+
     /**
      * The active color table.
      */
     protected int[] act;
+
     /**
      * The background color index.
      */
     protected int bgIndex;
+
     /**
      * The background color.
      */
     protected int bgColor;
+
     /**
      * The previous background color.
      */
     protected int lastBgColor;
+
     /**
      * Encoded pixel-aspect-ratio value read from the logical screen descriptor.
      */
     protected int pixelAspect;
+
     /**
      * Flag indicating if a local color table is used.
      */
     protected boolean lctFlag;
+
     /**
      * Flag indicating if the image is interlaced.
      */
     protected boolean interlace;
+
     /**
      * The size of the local color table.
      */
     protected int lctSize;
+
     /**
      * The current image rectangle coordinates and dimensions.
      */
     protected int ix, iy, iw, ih;
+
     /**
      * The last image rectangle.
      */
     protected Rectangle lastRect;
+
     /**
      * The current frame image.
      */
     protected BufferedImage image;
+
     /**
      * The previous frame image.
      */
     protected BufferedImage lastImage;
+
     /**
      * The current data block.
      */
     protected byte[] block = new byte[256];
+
     /**
      * The size of the current block.
      */
     protected int blockSize = 0;
+
     /**
      * The disposal method for the last graphic control extension.
      */
@@ -185,14 +206,17 @@ public class GifDecoder {
      * Flag indicating if a transparent color is used.
      */
     protected boolean transparency = false;
+
     /**
      * The delay in milliseconds.
      */
     protected int delay = 0;
+
     /**
      * The transparent color index.
      */
     protected int transIndex;
+
     /**
      * LZW decoder working array.
      */
@@ -217,6 +241,7 @@ public class GifDecoder {
      * List of frames read from the current file.
      */
     protected ArrayList<GifFrame> frames;
+
     /**
      * The total number of frames.
      */
@@ -245,12 +270,35 @@ public class GifDecoder {
     }
 
     /**
+     * Gets the image contents of frame n.
+     *
+     * @param n the frame index.
+     * @return BufferedImage representation of frame, or null if n is invalid.
+     */
+    public BufferedImage getFrame(int n) {
+        BufferedImage im = null;
+        if ((n >= 0) && (n < frameCount)) {
+            im = frames.get(n).image;
+        }
+        return im;
+    }
+
+    /**
      * Gets the number of frames read from file.
      *
      * @return frame count
      */
     public int getFrameCount() {
         return frameCount;
+    }
+
+    /**
+     * Gets image size.
+     *
+     * @return GIF image dimensions
+     */
+    public Dimension getFrameSize() {
+        return new Dimension(width, height);
     }
 
     /**
@@ -269,119 +317,6 @@ public class GifDecoder {
      */
     public int getLoopCount() {
         return loopCount;
-    }
-
-    /**
-     * Creates new frame image from current data (and previous frames as specified by their disposition codes).
-     */
-    protected void setPixels() {
-        // expose destination image's pixels as int array
-        int[] dest = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
-
-        // fill in starting image contents based on last image's dispose code
-        if (lastDispose > 0) {
-            if (lastDispose == 3) {
-                // use image before last
-                int n = frameCount - 2;
-                if (n > 0) {
-                    lastImage = getFrame(n - 1);
-                } else {
-                    lastImage = null;
-                }
-            }
-
-            if (lastImage != null) {
-                int[] prev = ((DataBufferInt) lastImage.getRaster().getDataBuffer()).getData();
-                System.arraycopy(prev, 0, dest, 0, width * height);
-                // copy pixels
-
-                if (lastDispose == 2) {
-                    // fill last image rect area with background color
-                    Graphics2D g = image.createGraphics();
-                    Color c = null;
-                    if (transparency) {
-                        c = new Color(0, 0, 0, 0); // assume background is transparent
-                    } else {
-                        c = new Color(lastBgColor); // use given background color
-                    }
-                    g.setColor(c);
-                    g.setComposite(AlphaComposite.Src); // replace area
-                    g.fill(lastRect);
-                    g.dispose();
-                }
-            }
-        }
-
-        // copy each source line to the appropriate place in the destination
-        int pass = 1;
-        int inc = 8;
-        int iline = 0;
-        for (int i = 0; i < ih; i++) {
-            int line = i;
-            if (interlace) {
-                if (iline >= ih) {
-                    pass++;
-                    switch (pass) {
-                        case 2:
-                            iline = 4;
-                            break;
-
-                        case 3:
-                            iline = 2;
-                            inc = 4;
-                            break;
-
-                        case 4:
-                            iline = 1;
-                            inc = 2;
-                    }
-                }
-                line = iline;
-                iline += inc;
-            }
-            line += iy;
-            if (line < height) {
-                int k = line * width;
-                int dx = k + ix; // start of line in dest
-                int dlim = dx + iw; // end of dest line
-                if ((k + width) < dlim) {
-                    dlim = k + width; // past dest edge
-                }
-                int sx = i * iw; // start of line in source
-                while (dx < dlim) {
-                    // map color and insert in destination
-                    int index = ((int) pixels[sx++]) & 0xff;
-                    int c = act[index];
-                    if (c != 0) {
-                        dest[dx] = c;
-                    }
-                    dx++;
-                }
-            }
-        }
-    }
-
-    /**
-     * Gets the image contents of frame n.
-     *
-     * @param n the frame index.
-     * @return BufferedImage representation of frame, or null if n is invalid.
-     */
-    public BufferedImage getFrame(int n) {
-        BufferedImage im = null;
-        if ((n >= 0) && (n < frameCount)) {
-            im = frames.get(n).image;
-        }
-        return im;
-    }
-
-    /**
-     * Gets image size.
-     *
-     * @return GIF image dimensions
-     */
-    public Dimension getFrameSize() {
-        return new Dimension(width, height);
     }
 
     /**
@@ -449,9 +384,9 @@ public class GifDecoder {
     public int read(String name) {
         status = STATUS_OK;
         try {
-            name = StringKit.toLowerCase(name.trim());
-            if ((name.indexOf("file:") >= 0) || (name.indexOf(":/") > 0)) {
-                URL url = new URL(name);
+            name = name.trim();
+            if (name.regionMatches(true, 0, "file:", 0, 5) || name.indexOf(":/") > 1) {
+                URL url = UrlKit.parseURL(name);
                 in = new BufferedInputStream(url.openStream());
             } else {
                 in = new BufferedInputStream(new FileInputStream(name));
@@ -883,6 +818,96 @@ public class GifDecoder {
     }
 
     /**
+     * Creates new frame image from current data (and previous frames as specified by their disposition codes).
+     */
+    protected void setPixels() {
+        // expose destination image's pixels as int array
+        int[] dest = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+
+        // fill in starting image contents based on last image's dispose code
+        if (lastDispose > 0) {
+            if (lastDispose == 3) {
+                // use image before last
+                int n = frameCount - 2;
+                if (n > 0) {
+                    lastImage = getFrame(n - 1);
+                } else {
+                    lastImage = null;
+                }
+            }
+
+            if (lastImage != null) {
+                int[] prev = ((DataBufferInt) lastImage.getRaster().getDataBuffer()).getData();
+                System.arraycopy(prev, 0, dest, 0, width * height);
+                // copy pixels
+
+                if (lastDispose == 2) {
+                    // fill last image rect area with background color
+                    Graphics2D g = image.createGraphics();
+                    Color c = null;
+                    if (transparency) {
+                        c = new Color(0, 0, 0, 0); // assume background is transparent
+                    } else {
+                        c = new Color(lastBgColor); // use given background color
+                    }
+                    g.setColor(c);
+                    g.setComposite(AlphaComposite.Src); // replace area
+                    g.fill(lastRect);
+                    g.dispose();
+                }
+            }
+        }
+
+        // copy each source line to the appropriate place in the destination
+        int pass = 1;
+        int inc = 8;
+        int iline = 0;
+        for (int i = 0; i < ih; i++) {
+            int line = i;
+            if (interlace) {
+                if (iline >= ih) {
+                    pass++;
+                    switch (pass) {
+                        case 2:
+                            iline = 4;
+                            break;
+
+                        case 3:
+                            iline = 2;
+                            inc = 4;
+                            break;
+
+                        case 4:
+                            iline = 1;
+                            inc = 2;
+                    }
+                }
+                line = iline;
+                iline += inc;
+            }
+            line += iy;
+            if (line < height) {
+                int k = line * width;
+                int dx = k + ix; // start of line in dest
+                int dlim = dx + iw; // end of dest line
+                if ((k + width) < dlim) {
+                    dlim = k + width; // past dest edge
+                }
+                int sx = i * iw; // start of line in source
+                while (dx < dlim) {
+                    // map color and insert in destination
+                    int index = ((int) pixels[sx++]) & 0xff;
+                    int c = act[index];
+                    if (c != 0) {
+                        dest[dx] = c;
+                    }
+                    dx++;
+                }
+            }
+        }
+    }
+
+    /**
      * Skips variable length blocks up to and including next zero length block.
      */
     protected void skip() {
@@ -893,8 +918,6 @@ public class GifDecoder {
 
     /**
      * A frame as part of a GIF animation.
-     *
-     * @author Kimi Liu
      */
     static class GifFrame {
 

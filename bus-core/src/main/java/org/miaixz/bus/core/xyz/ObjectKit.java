@@ -44,57 +44,97 @@ public class ObjectKit extends ObjectValidator {
     }
 
     /**
-     * Calculates the length of an object. Supported types include:
-     * <ul>
-     * <li>{@code null}: returns {@code 0} by default.</li>
-     * <li>Array: returns the array length.</li>
-     * <li>{@link CharSequence}: returns {@link CharSequence#length()}.</li>
-     * <li>{@link Collection}: returns {@link Collection#size()}.</li>
-     * <li>{@link Map}: returns {@link Map#size()}.</li>
-     * <li>{@link Iterator} or {@link Iterable}: returns the count of iterable elements. Side effect: {@link Iterator}
-     * can only be iterated once.</li>
-     * <li>{@link Enumeration}: returns the count of iterable elements. Side effect: {@link Enumeration} can only be
-     * iterated once.</li>
-     * </ul>
+     * If the specified object is not `null`, executes the {@link ConsumerX} on it.
      *
-     * @param object The object whose length is to be calculated.
-     * @return The length of the object, or -1 if the type is not supported.
+     * @param source   The object to check.
+     * @param consumer The logic to execute on the source object.
+     * @param <T>      The type of the input object.
      */
-    public static int length(final Object object) {
-        if (object == null) {
-            return 0;
+    public static <T> void accept(final T source, final ConsumerX<T> consumer) {
+        if (null != source) {
+            consumer.accept(source);
         }
-        if (object instanceof CharSequence) {
-            return ((CharSequence) object).length();
-        }
-        if (object instanceof Collection) {
-            return ((Collection<?>) object).size();
-        }
-        if (object instanceof Map) {
-            return ((Map<?, ?>) object).size();
+    }
+
+    /**
+     * If the specified object is not `null`, applies the provided mapping function and returns the result, otherwise
+     * returns `null`.
+     *
+     * @param source  The object to check.
+     * @param handler The mapping function to apply.
+     * @param <T>     The type of the input object.
+     * @param <R>     The return type of the mapping function.
+     * @return The result of the mapping function, or `null` if the input object is `null`.
+     */
+    public static <T, R> R apply(final T source, final FunctionX<T, R> handler) {
+        return defaultIfNull(source, handler, (R) null);
+    }
+
+    /**
+     * Clones an object.
+     * <ol>
+     * <li>If the object is an array, it is cloned using {@link ArrayKit#clone(Object)}.</li>
+     * <li>If the object implements {@link Cloneable}, `Object.clone()` is called.</li>
+     * <li>If the object implements {@link Serializable}, a deep clone is performed via serialization.</li>
+     * <li>Otherwise, returns `null`.</li>
+     * </ol>
+     *
+     * @param <T>    The type of the object.
+     * @param object The object to be cloned.
+     * @return The cloned object.
+     */
+    public static <T> T clone(final T object) {
+        final T result = ArrayKit.clone(object);
+        if (null != result) {
+            // Array
+            return result;
         }
 
-        int count = 0;
-        if (object instanceof Iterator || object instanceof Iterable) {
-            final Iterator<?> iter = (object instanceof Iterator) ? (Iterator<?>) object
-                    : ((Iterable<?>) object).iterator();
-            while (iter.hasNext()) {
-                count++;
-                iter.next();
+        if (object instanceof Cloneable) {
+            try {
+                return MethodKit.invoke(object, "clone");
+            } catch (final InternalException e) {
+                // In JDK9+, access may be denied.
+                if (e.getCause() instanceof IllegalAccessException) {
+                    return cloneByStream(object);
+                } else {
+                    throw e;
+                }
             }
-            return count;
         }
-        if (object.getClass().isArray()) {
-            return Array.getLength(object);
+
+        return cloneByStream(object);
+    }
+
+    /**
+     * Clones an object via serialization. Returns `null` if the object does not implement {@link Serializable}.
+     *
+     * @param <T>    The type of the object.
+     * @param object The object to be cloned.
+     * @return The cloned object.
+     * @throws InternalException wrapping IOExceptions and ClassNotFoundExceptions.
+     * @see SerializeKit#clone(Object)
+     */
+    public static <T> T cloneByStream(final T object) {
+        return SerializeKit.clone(object);
+    }
+
+    /**
+     * Returns a clone of the object if possible, otherwise returns the original object.
+     *
+     * @param <T>    The type of the object.
+     * @param object The object.
+     * @return The cloned object or the original object if cloning fails.
+     * @see #clone(Object)
+     */
+    public static <T> T cloneIfPossible(final T object) {
+        T clone = null;
+        try {
+            clone = clone(object);
+        } catch (final Exception e) {
+            // pass
         }
-        if (object instanceof final Enumeration<?> enumeration) {
-            while (enumeration.hasMoreElements()) {
-                count++;
-                enumeration.nextElement();
-            }
-            return count;
-        }
-        return -1;
+        return clone == null ? object : clone;
     }
 
     /**
@@ -172,100 +212,6 @@ public class ObjectKit extends ObjectValidator {
     }
 
     /**
-     * If the specified object is not `null`, applies the provided mapping function and returns the result, otherwise
-     * returns `null`.
-     *
-     * @param source  The object to check.
-     * @param handler The mapping function to apply.
-     * @param <T>     The type of the input object.
-     * @param <R>     The return type of the mapping function.
-     * @return The result of the mapping function, or `null` if the input object is `null`.
-     */
-    public static <T, R> R apply(final T source, final FunctionX<T, R> handler) {
-        return defaultIfNull(source, handler, (R) null);
-    }
-
-    /**
-     * If the specified object is not `null`, executes the {@link ConsumerX} on it.
-     *
-     * @param source   The object to check.
-     * @param consumer The logic to execute on the source object.
-     * @param <T>      The type of the input object.
-     */
-    public static <T> void accept(final T source, final ConsumerX<T> consumer) {
-        if (null != source) {
-            consumer.accept(source);
-        }
-    }
-
-    /**
-     * Clones an object.
-     * <ol>
-     * <li>If the object is an array, it is cloned using {@link ArrayKit#clone(Object)}.</li>
-     * <li>If the object implements {@link Cloneable}, `Object.clone()` is called.</li>
-     * <li>If the object implements {@link Serializable}, a deep clone is performed via serialization.</li>
-     * <li>Otherwise, returns `null`.</li>
-     * </ol>
-     *
-     * @param <T>    The type of the object.
-     * @param object The object to be cloned.
-     * @return The cloned object.
-     */
-    public static <T> T clone(final T object) {
-        final T result = ArrayKit.clone(object);
-        if (null != result) {
-            // Array
-            return result;
-        }
-
-        if (object instanceof Cloneable) {
-            try {
-                return MethodKit.invoke(object, "clone");
-            } catch (final InternalException e) {
-                // In JDK9+, access may be denied.
-                if (e.getCause() instanceof IllegalAccessException) {
-                    return cloneByStream(object);
-                } else {
-                    throw e;
-                }
-            }
-        }
-
-        return cloneByStream(object);
-    }
-
-    /**
-     * Returns a clone of the object if possible, otherwise returns the original object.
-     *
-     * @param <T>    The type of the object.
-     * @param object The object.
-     * @return The cloned object or the original object if cloning fails.
-     * @see #clone(Object)
-     */
-    public static <T> T cloneIfPossible(final T object) {
-        T clone = null;
-        try {
-            clone = clone(object);
-        } catch (final Exception e) {
-            // pass
-        }
-        return clone == null ? object : clone;
-    }
-
-    /**
-     * Clones an object via serialization. Returns `null` if the object does not implement {@link Serializable}.
-     *
-     * @param <T>    The type of the object.
-     * @param object The object to be cloned.
-     * @return The cloned object.
-     * @throws InternalException wrapping IOExceptions and ClassNotFoundExceptions.
-     * @see SerializeKit#clone(Object)
-     */
-    public static <T> T cloneByStream(final T object) {
-        return SerializeKit.clone(object);
-    }
-
-    /**
      * Gets the first generic type argument of the given object's class.
      *
      * @param object The object to inspect.
@@ -285,6 +231,60 @@ public class ObjectKit extends ObjectValidator {
      */
     public static Class<?> getTypeArgument(final Object object, final int index) {
         return ClassKit.getTypeArgument(object.getClass(), index);
+    }
+
+    /**
+     * Calculates the length of an object. Supported types include:
+     * <ul>
+     * <li>{@code null}: returns {@code 0} by default.</li>
+     * <li>Array: returns the array length.</li>
+     * <li>{@link CharSequence}: returns {@link CharSequence#length()}.</li>
+     * <li>{@link Collection}: returns {@link Collection#size()}.</li>
+     * <li>{@link Map}: returns {@link Map#size()}.</li>
+     * <li>{@link Iterator} or {@link Iterable}: returns the count of iterable elements. Side effect: {@link Iterator}
+     * can only be iterated once.</li>
+     * <li>{@link Enumeration}: returns the count of iterable elements. Side effect: {@link Enumeration} can only be
+     * iterated once.</li>
+     * </ul>
+     *
+     * @param object The object whose length is to be calculated.
+     * @return The length of the object, or -1 if the type is not supported.
+     */
+    public static int length(final Object object) {
+        if (object == null) {
+            return 0;
+        }
+        if (object instanceof CharSequence) {
+            return ((CharSequence) object).length();
+        }
+        if (object instanceof Collection) {
+            return ((Collection<?>) object).size();
+        }
+        if (object instanceof Map) {
+            return ((Map<?, ?>) object).size();
+        }
+
+        int count = 0;
+        if (object instanceof Iterator || object instanceof Iterable) {
+            final Iterator<?> iter = (object instanceof Iterator) ? (Iterator<?>) object
+                    : ((Iterable<?>) object).iterator();
+            while (iter.hasNext()) {
+                count++;
+                iter.next();
+            }
+            return count;
+        }
+        if (object.getClass().isArray()) {
+            return Array.getLength(object);
+        }
+        if (object instanceof final Enumeration<?> enumeration) {
+            while (enumeration.hasMoreElements()) {
+                count++;
+                enumeration.nextElement();
+            }
+            return count;
+        }
+        return -1;
     }
 
     /**

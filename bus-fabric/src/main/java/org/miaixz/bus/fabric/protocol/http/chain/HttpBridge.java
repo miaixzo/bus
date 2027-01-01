@@ -100,169 +100,6 @@ public class HttpBridge implements HttpStage {
     }
 
     /**
-     * Returns the default User-Agent.
-     *
-     * @return product name followed by the package implementation version when available
-     */
-    public static String defaultUserAgent() {
-        final Package source = HttpBridge.class.getPackage();
-        final String version = source == null ? null : source.getImplementationVersion();
-        return version == null || version.isBlank() ? Keys.BUS : Keys.BUS + Symbol.SLASH + version;
-    }
-
-    /**
-     * Parses declared Content-Length.
-     *
-     * @param headers request headers to inspect
-     * @return non-negative declared byte length, or {@code -1} when absent
-     * @throws ProtocolException if the header is not a non-negative decimal integer
-     */
-    private static long declaredLength(final Headers headers) {
-        final String value = headers.get(Http.Header.CONTENT_LENGTH);
-        if (value == null) {
-            return Normal.__1;
-        }
-        try {
-            final long length = Long.parseLong(value);
-            if (length < Normal._0) {
-                throw new ProtocolException("Content-Length must be non-negative");
-            }
-            return length;
-        } catch (final NumberFormatException e) {
-            throw new ProtocolException("Invalid Content-Length", e);
-        }
-    }
-
-    /**
-     * Returns whether response headers declare gzip.
-     *
-     * @param headers response headers to inspect
-     * @return {@code true} when any {@code Content-Encoding} field contains the {@code gzip} token
-     */
-    private static boolean gzip(final Headers headers) {
-        for (int index = 0; index < headers.size(); index++) {
-            if (Http.Header.CONTENT_ENCODING.equalsIgnoreCase(headers.name(index))
-                    && containsToken(headers.value(index), Http.Header.CONTENT_CODING_GZIP)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether a comma-separated header contains a token.
-     *
-     * @param value comma-separated header field value
-     * @param token case-insensitive token to locate
-     * @return {@code true} when a complete token matches
-     */
-    private static boolean containsToken(final String value, final String token) {
-        int start = 0;
-        while (start < value.length()) {
-            int end = value.indexOf(Symbol.C_COMMA, start);
-            if (end < 0) {
-                end = value.length();
-            }
-            while (start < end && value.charAt(start) == Symbol.C_SPACE) {
-                start++;
-            }
-            while (end > start && value.charAt(end - 1) == Symbol.C_SPACE) {
-                end--;
-            }
-            if (end - start == token.length() && value.regionMatches(true, start, token, 0, token.length())) {
-                return true;
-            }
-            start = end + 1;
-        }
-        return false;
-    }
-
-    /**
-     * Formats the request Host header.
-     *
-     * @param url request URL supplying host, port, and scheme
-     * @return RFC-compatible Host header value
-     * @throws ProtocolException if the URL does not use HTTP or HTTPS
-     * @throws ValidateException if the URL host is blank
-     */
-    private static String hostValue(final UnoUrl url) {
-        final String scheme = url.address().scheme();
-        final String host = url.address().host();
-        if (host.isBlank()) {
-            throw new ValidateException("Host must be non-blank");
-        }
-        final int defaultPort = Protocol.HTTP.name.equals(scheme) ? Port._80.getPort()
-                : Protocol.HTTPS.name.equals(scheme) ? Port._443.getPort() : throwUnsupportedScheme(scheme);
-        final String formatted = host.indexOf(Symbol.COLON) >= 0 && !host.startsWith(Symbol.BRACKET_LEFT)
-                ? Symbol.BRACKET_LEFT + host + Symbol.BRACKET_RIGHT
-                : host;
-        return url.address().port() == defaultPort ? formatted : formatted + Symbol.COLON + url.address().port();
-    }
-
-    /**
-     * Throws for an unsupported HTTP scheme while retaining expression form.
-     *
-     * @param scheme unsupported URL scheme
-     * @return never returns
-     */
-    private static int throwUnsupportedScheme(final String scheme) {
-        throw new ProtocolException("Unsupported HTTP scheme: " + scheme);
-    }
-
-    /**
-     * Formats matching cookies without creating an intermediate Headers value.
-     *
-     * @param url       request URL used for cookie matching
-     * @param available cookies available in the jar
-     * @return Cookie header value, or {@code null} when none match
-     */
-    private static String cookieValue(final UnoUrl url, final List<Cookie> available) {
-        final List<Cookie> matched = HttpCookie.match(url, available);
-        if (matched.isEmpty()) {
-            return null;
-        }
-        final StringBuilder value = new StringBuilder();
-        for (int index = 0; index < matched.size(); index++) {
-            if (index > 0) {
-                value.append(Symbol.SEMICOLON).append(Symbol.SPACE);
-            }
-            final Cookie cookie = matched.get(index);
-            value.append(cookie.name()).append(Symbol.C_EQUAL).append(cookie.value());
-        }
-        return value.toString();
-    }
-
-    /**
-     * Validates a default User-Agent value.
-     *
-     * @param value fallback {@code User-Agent} text to validate
-     * @return trimmed, non-blank, single-line user-agent text
-     * @throws ValidateException if the text is blank or contains a line break
-     */
-    private static String validateUserAgent(final String value) {
-        Assert.isFalse(
-                StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException("User-Agent must be non-blank and single-line"));
-        return value.trim();
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  logical field name included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    private static <T> T require(final T value, final String name) {
-        if (value == null) {
-            throw new ValidateException(name + " must not be null");
-        }
-        return value;
-    }
-
-    /**
      * Prepares request headers, proceeds, and receives the response.
      *
      * @param request request whose protocol headers are prepared
@@ -276,6 +113,27 @@ public class HttpBridge implements HttpStage {
         final HttpResponse response = receive(require(chain, "HTTP chain").proceed(prepared));
         save(response);
         return response;
+    }
+
+    /**
+     * Returns stage name.
+     *
+     * @return stable bridge-stage identifier
+     */
+    @Override
+    public String name() {
+        return name;
+    }
+
+    /**
+     * Returns the default User-Agent.
+     *
+     * @return product name followed by the package implementation version when available
+     */
+    public static String defaultUserAgent() {
+        final Package source = HttpBridge.class.getPackage();
+        final String version = source == null ? null : source.getImplementationVersion();
+        return version == null || version.isBlank() ? Keys.BUS : Keys.BUS + Symbol.SLASH + version;
     }
 
     /**
@@ -359,13 +217,131 @@ public class HttpBridge implements HttpStage {
     }
 
     /**
-     * Returns stage name.
+     * Returns whether a comma-separated header contains a token.
      *
-     * @return stable bridge-stage identifier
+     * @param value comma-separated header field value
+     * @param token case-insensitive token to locate
+     * @return {@code true} when a complete token matches
      */
-    @Override
-    public String name() {
-        return name;
+    private static boolean containsToken(final String value, final String token) {
+        int start = 0;
+        while (start < value.length()) {
+            int end = value.indexOf(Symbol.C_COMMA, start);
+            if (end < 0) {
+                end = value.length();
+            }
+            while (start < end && value.charAt(start) == Symbol.C_SPACE) {
+                start++;
+            }
+            while (end > start && value.charAt(end - 1) == Symbol.C_SPACE) {
+                end--;
+            }
+            if (end - start == token.length() && value.regionMatches(true, start, token, 0, token.length())) {
+                return true;
+            }
+            start = end + 1;
+        }
+        return false;
+    }
+
+    /**
+     * Formats matching cookies without creating an intermediate Headers value.
+     *
+     * @param url       request URL used for cookie matching
+     * @param available cookies available in the jar
+     * @return Cookie header value, or {@code null} when none match
+     */
+    private static String cookieValue(final UnoUrl url, final List<Cookie> available) {
+        final List<Cookie> matched = HttpCookie.match(url, available);
+        if (matched.isEmpty()) {
+            return null;
+        }
+        final StringBuilder value = new StringBuilder();
+        for (int index = 0; index < matched.size(); index++) {
+            if (index > 0) {
+                value.append(Symbol.SEMICOLON).append(Symbol.SPACE);
+            }
+            final Cookie cookie = matched.get(index);
+            value.append(cookie.name()).append(Symbol.C_EQUAL).append(cookie.value());
+        }
+        return value.toString();
+    }
+
+    /**
+     * Parses declared Content-Length.
+     *
+     * @param headers request headers to inspect
+     * @return non-negative declared byte length, or {@code -1} when absent
+     * @throws ProtocolException if the header is not a non-negative decimal integer
+     */
+    private static long declaredLength(final Headers headers) {
+        final String value = headers.get(Http.Header.CONTENT_LENGTH);
+        if (value == null) {
+            return Normal.__1;
+        }
+        try {
+            final long length = Long.parseLong(value);
+            if (length < Normal._0) {
+                throw new ProtocolException("Content-Length must be non-negative");
+            }
+            return length;
+        } catch (final NumberFormatException e) {
+            throw new ProtocolException("Invalid Content-Length", e);
+        }
+    }
+
+    /**
+     * Returns whether response headers declare gzip.
+     *
+     * @param headers response headers to inspect
+     * @return {@code true} when any {@code Content-Encoding} field contains the {@code gzip} token
+     */
+    private static boolean gzip(final Headers headers) {
+        for (int index = 0; index < headers.size(); index++) {
+            if (Http.Header.CONTENT_ENCODING.equalsIgnoreCase(headers.name(index))
+                    && containsToken(headers.value(index), Http.Header.CONTENT_CODING_GZIP)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Formats the request Host header.
+     *
+     * @param url request URL supplying host, port, and scheme
+     * @return RFC-compatible Host header value
+     * @throws ProtocolException if the URL does not use HTTP or HTTPS
+     * @throws ValidateException if the URL host is blank
+     */
+    private static String hostValue(final UnoUrl url) {
+        final String scheme = url.address().scheme();
+        final String host = url.address().host();
+        if (host.isBlank()) {
+            throw new ValidateException("Host must be non-blank");
+        }
+        final int defaultPort = Protocol.HTTP.name.equals(scheme) ? Port._80.getPort()
+                : Protocol.HTTPS.name.equals(scheme) ? Port._443.getPort() : throwUnsupportedScheme(scheme);
+        final String formatted = host.indexOf(Symbol.COLON) >= 0 && !host.startsWith(Symbol.BRACKET_LEFT)
+                ? Symbol.BRACKET_LEFT + host + Symbol.BRACKET_RIGHT
+                : host;
+        return url.address().port() == defaultPort ? formatted : formatted + Symbol.COLON + url.address().port();
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  logical field name included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
+     */
+    private static <T> T require(final T value, final String name) {
+        if (value == null) {
+            throw new ValidateException(name + " must not be null");
+        }
+        return value;
     }
 
     /**
@@ -380,12 +356,49 @@ public class HttpBridge implements HttpStage {
     }
 
     /**
+     * Throws for an unsupported HTTP scheme while retaining expression form.
+     *
+     * @param scheme unsupported URL scheme
+     * @return never returns
+     */
+    private static int throwUnsupportedScheme(final String scheme) {
+        throw new ProtocolException("Unsupported HTTP scheme: " + scheme);
+    }
+
+    /**
+     * Validates a default User-Agent value.
+     *
+     * @param value fallback {@code User-Agent} text to validate
+     * @return trimmed, non-blank, single-line user-agent text
+     * @throws ValidateException if the text is blank or contains a line break
+     */
+    private static String validateUserAgent(final String value) {
+        Assert.isFalse(
+                StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException("User-Agent must be non-blank and single-line"));
+        return value.trim();
+    }
+
+    /**
      * One immutable request-shape cache entry for repeated cookie-free calls.
      *
      * @param source   source request shape
      * @param prepared fully prepared immutable request
      */
     private record PreparedRequest(HttpRequest source, HttpRequest prepared) {
+
+        /**
+         * Returns whether a request is value-identical for all fields changed or observed by this bridge.
+         *
+         * @param candidate request to compare with the prepared request
+         * @return whether the request matches the values captured by this prepared request
+         */
+        private boolean matches(final HttpRequest candidate) {
+            return source.method() == candidate.method() && source.url().toString().equals(candidate.url().toString())
+                    && source.bodyLength() == Normal._0 && candidate.bodyLength() == Normal._0
+                    && source.proxy().equals(candidate.proxy()) && sameTimeout(source.timeout(), candidate.timeout())
+                    && candidate.tag() == null && sameHeaders(source.headers(), candidate.headers());
+        }
 
         /**
          * Compares ordered header pairs without materializing map views.
@@ -418,19 +431,6 @@ public class HttpBridge implements HttpStage {
             return left.connect().equals(right.connect()) && left.read().equals(right.read())
                     && left.write().equals(right.write()) && left.call().equals(right.call())
                     && left.ping().equals(right.ping()) && left.close().equals(right.close());
-        }
-
-        /**
-         * Returns whether a request is value-identical for all fields changed or observed by this bridge.
-         *
-         * @param candidate request to compare with the prepared request
-         * @return whether the request matches the values captured by this prepared request
-         */
-        private boolean matches(final HttpRequest candidate) {
-            return source.method() == candidate.method() && source.url().toString().equals(candidate.url().toString())
-                    && source.bodyLength() == Normal._0 && candidate.bodyLength() == Normal._0
-                    && source.proxy().equals(candidate.proxy()) && sameTimeout(source.timeout(), candidate.timeout())
-                    && candidate.tag() == null && sameHeaders(source.headers(), candidate.headers());
         }
 
     }

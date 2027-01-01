@@ -43,44 +43,6 @@ public class RadixKit {
     }
 
     /**
-     * Encodes an integer into a custom radix string. The length of the `radixs` string determines the base.
-     *
-     * @param radixs The custom character set for the radix (e.g., "0123456789abcdef"). Must not contain duplicate
-     *               characters.
-     * @param num    The number to convert.
-     * @return The custom radix string.
-     */
-    public static String encode(final String radixs, final int num) {
-        final long tmpNum = (num >= 0 ? num : (0x100000000L - (~num + 1)));
-        return encode(radixs, tmpNum, 32);
-    }
-
-    /**
-     * Encodes a long into a custom radix string.
-     *
-     * @param radixs The custom character set for the radix.
-     * @param num    The number to convert.
-     * @return The custom radix string.
-     */
-    public static String encode(final String radixs, final long num) {
-        if (num < 0) {
-            throw new RuntimeException("Negative numbers are not supported yet.");
-        }
-        return encode(radixs, num, 64);
-    }
-
-    /**
-     * Decodes a custom radix string back to an integer value.
-     *
-     * @param radixs The custom character set (must be the same as used for encoding).
-     * @param encode The string to decode.
-     * @return The decoded integer.
-     */
-    public static int decodeToInt(final String radixs, final String encode) {
-        return (int) decode(radixs, encode);
-    }
-
-    /**
      * Decodes a custom radix string back to a long value.
      *
      * @param radixs The custom character set (must be the same as used for encoding).
@@ -98,9 +60,47 @@ public class RadixKit {
         for (final char c : encode.toCharArray()) {
             final int idx = radixs.indexOf(c);
             Assert.isTrue(idx >= 0, "Illegal character '" + c + "' for radixs");
-            res = res * rl + idx;
+            res = Math.addExact(Math.multiplyExact(res, rl), idx);
         }
         return res;
+    }
+
+    /**
+     * Decodes a custom radix string back to an integer value.
+     *
+     * @param radixs The custom character set (must be the same as used for encoding).
+     * @param encode The string to decode.
+     * @return The decoded integer.
+     */
+    public static int decodeToInt(final String radixs, final String encode) {
+        return (int) decode(radixs, encode);
+    }
+
+    /**
+     * Encodes an integer into a custom radix string. The length of the `radixs` string determines the base.
+     *
+     * @param radixs The custom character set for the radix (e.g., "0123456789abcdef"). Must not contain duplicate
+     *               characters.
+     * @param num    The number to convert.
+     * @return The custom radix string.
+     */
+    public static String encode(final String radixs, final int num) {
+        final long tmpNum = Integer.toUnsignedLong(num);
+        return encode(radixs, tmpNum, 32);
+    }
+
+    /**
+     * Encodes a long into a custom radix string.
+     *
+     * @param radixs The custom character set for the radix.
+     * @param num    The number to convert.
+     * @return The custom radix string.
+     */
+    public static String encode(final String radixs, final long num) {
+        if (num < 0) {
+            throw new RuntimeException("Negative numbers are not supported yet.");
+        }
+        return encode(radixs, num, 64);
     }
 
     /**

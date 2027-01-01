@@ -59,25 +59,12 @@ public class VolumeShort extends Volume<Short> {
     }
 
     /**
-     * Gets the linear value.
+     * Executes the copy data operation.
      *
-     * @param index the index.
-     * @return the linear value.
+     * @return the operation result.
      */
-    @Override
-    public Short getLinearValue(long index) {
-        return data[checkedArrayIndex(index)];
-    }
-
-    /**
-     * Sets the linear value.
-     *
-     * @param index the index.
-     * @param value the value.
-     */
-    @Override
-    public void setLinearValue(long index, Short value) {
-        data[checkedArrayIndex(index)] = value;
+    public short[] copyData() {
+        return data.clone();
     }
 
     /**
@@ -91,23 +78,14 @@ public class VolumeShort extends Volume<Short> {
     }
 
     /**
-     * Executes the native minimum operation.
+     * Gets the linear value.
      *
-     * @return the operation result.
+     * @param index the index.
+     * @return the linear value.
      */
     @Override
-    public Number nativeMinimum() {
-        return signed ? Short.MIN_VALUE : 0;
-    }
-
-    /**
-     * Executes the native maximum operation.
-     *
-     * @return the operation result.
-     */
-    @Override
-    public Number nativeMaximum() {
-        return signed ? Short.MAX_VALUE : 0xFFFF;
+    public Short getLinearValue(long index) {
+        return data[checkedArrayIndex(index)];
     }
 
     /**
@@ -124,12 +102,34 @@ public class VolumeShort extends Volume<Short> {
     }
 
     /**
-     * Executes the copy data operation.
+     * Executes the native maximum operation.
      *
      * @return the operation result.
      */
-    public short[] copyData() {
-        return data.clone();
+    @Override
+    public Number nativeMaximum() {
+        return signed ? Short.MAX_VALUE : 0xFFFF;
+    }
+
+    /**
+     * Executes the native minimum operation.
+     *
+     * @return the operation result.
+     */
+    @Override
+    public Number nativeMinimum() {
+        return signed ? Short.MIN_VALUE : 0;
+    }
+
+    /**
+     * Sets the linear value.
+     *
+     * @param index the index.
+     * @param value the value.
+     */
+    @Override
+    public void setLinearValue(long index, Short value) {
+        data[checkedArrayIndex(index)] = value;
     }
 
 }

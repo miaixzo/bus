@@ -22,14 +22,14 @@ package org.miaixz.bus.image.galaxy.data;
 import java.io.Serial;
 import java.io.Serializable;
 import java.net.MalformedURLException;
-import java.net.URL;
 import java.util.Objects;
 
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.image.Tag;
 
 /**
- * Represents the Code type.
+ * DICOM coded concept containing a code value, coding scheme, meaning and optional context-group qualifiers.
  *
  * @author Kimi Liu
  */
@@ -167,63 +167,71 @@ public class Code implements Serializable {
     } // needed for JPA
 
     /**
-     * Executes the nullify dcm01 operation.
+     * Compares this instance with another object for equality.
      *
-     * @param codingSchemeDesignator the coding scheme designator.
-     * @param codingSchemeVersion    the coding scheme version.
-     * @return the operation result.
-     */
-    private static String nullifyDCM01(String codingSchemeDesignator, String codingSchemeVersion) {
-        return "01".equals(codingSchemeVersion) && "DCM".equals(codingSchemeDesignator) ? null : codingSchemeVersion;
-    }
-
-    /**
-     * Executes the trimsubstring operation.
-     *
-     * @param s     the s.
-     * @param start the start.
-     * @param end   the end.
-     * @param empty the empty.
-     * @return the operation result.
-     */
-    private static String trimsubstring(String s, int start, int end, boolean empty) {
-        try {
-            String trim = s.substring(start, end).trim();
-            if (trim.isEmpty() == empty)
-                return trim;
-        } catch (StringIndexOutOfBoundsException e) {
-        }
-        throw new IllegalArgumentException(s);
-    }
-
-    /**
-     * Executes the code value of operation.
-     *
-     * @param item the item.
-     * @return the operation result.
-     */
-    private static String codeValueOf(Attributes item) {
-        String codeValue;
-        return (codeValue = item.getString(Tag.CodeValue)) != null ? codeValue
-                : (codeValue = item.getString(Tag.LongCodeValue)) != null ? codeValue
-                        : item.getString(Tag.URNCodeValue);
-    }
-
-    /**
-     * Determines whether urn.
-     *
-     * @param codeValue the code value.
+     * @param o the o.
      * @return true if the condition is met; otherwise false.
      */
-    private static boolean isURN(String codeValue) {
-        if (codeValue.indexOf(Symbol.C_COLON) > 0)
-            try {
-                if (!codeValue.startsWith("urn:"))
-                    new URL(codeValue);
-                return true;
-            } catch (MalformedURLException e) {
-            }
-        return false;
+    @Override
+    public boolean equals(Object o) {
+        if (o == this)
+            return true;
+        if (!(o instanceof Code other))
+            return false;
+        return equalsIgnoreMeaning(other) && Objects.equals(codeMeaning, other.getCodeMeaning());
+    }
+
+    /**
+     * Returns the hash code.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public int hashCode() {
+        return codeValue.hashCode();
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    @Override
+    public String toString() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(Symbol.C_PARENTHESE_LEFT).append(codeValue).append(Symbol.COMMA).append(Symbol.SPACE);
+        if (codingSchemeDesignator != null) {
+            sb.append(codingSchemeDesignator);
+            if (codingSchemeVersion != null)
+                sb.append(Symbol.SPACE).append(Symbol.C_BRACKET_LEFT).append(codingSchemeVersion)
+                        .append(Symbol.C_BRACKET_RIGHT);
+        }
+        sb.append(Symbol.COMMA).append(Symbol.SPACE).append(Symbol.C_DOUBLE_QUOTES).append(codeMeaning)
+                .append(Symbol.C_DOUBLE_QUOTES).append(Symbol.C_PARENTHESE_RIGHT);
+        return sb.toString();
+    }
+
+    /**
+     * Executes the equals ignore meaning operation.
+     *
+     * @param other the other.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean equalsIgnoreMeaning(Code other) {
+        if (other == this)
+            return true;
+        return Objects.equals(codeValue, other.getCodeValue())
+                && Objects.equals(codingSchemeDesignator, other.getCodingSchemeDesignator())
+                && Objects.equals(codingSchemeVersion, other.getCodingSchemeVersion());
+    }
+
+    /**
+     * Gets the code meaning.
+     *
+     * @return the code meaning.
+     */
+    public String getCodeMeaning() {
+        return codeMeaning;
     }
 
     /**
@@ -232,15 +240,6 @@ public class Code implements Serializable {
      * @return the code value.
      */
     public String getCodeValue() {
-        return codeValue;
-    }
-
-    /**
-     * Gets the existing code value.
-     *
-     * @return the existing code value.
-     */
-    public String getExistingCodeValue() {
         return codeValue;
     }
 
@@ -263,12 +262,12 @@ public class Code implements Serializable {
     }
 
     /**
-     * Gets the code meaning.
+     * Gets the context group extension creator UID.
      *
-     * @return the code meaning.
+     * @return the context group extension creator UID.
      */
-    public String getCodeMeaning() {
-        return codeMeaning;
+    public String getContextGroupExtensionCreatorUID() {
+        return contextGroupExtensionCreatorUID;
     }
 
     /**
@@ -281,48 +280,12 @@ public class Code implements Serializable {
     }
 
     /**
-     * Sets the context group extension flag.
-     *
-     * @param contextGroupExtensionFlag the context group extension flag.
-     */
-    public void setContextGroupExtensionFlag(String contextGroupExtensionFlag) {
-        this.contextGroupExtensionFlag = contextGroupExtensionFlag;
-    }
-
-    /**
-     * Gets the context group extension creator UID.
-     *
-     * @return the context group extension creator UID.
-     */
-    public String getContextGroupExtensionCreatorUID() {
-        return contextGroupExtensionCreatorUID;
-    }
-
-    /**
-     * Sets the context group extension creator UID.
-     *
-     * @param contextGroupExtensionCreatorUID the context group extension creator UID.
-     */
-    public void setContextGroupExtensionCreatorUID(String contextGroupExtensionCreatorUID) {
-        this.contextGroupExtensionCreatorUID = contextGroupExtensionCreatorUID;
-    }
-
-    /**
      * Gets the context identifier.
      *
      * @return the context identifier.
      */
     public String getContextIdentifier() {
         return contextIdentifier;
-    }
-
-    /**
-     * Sets the context identifier.
-     *
-     * @param contextIdentifier the context identifier.
-     */
-    public void setContextIdentifier(String contextIdentifier) {
-        this.contextIdentifier = contextIdentifier;
     }
 
     /**
@@ -335,71 +298,57 @@ public class Code implements Serializable {
     }
 
     /**
+     * Gets the existing code value.
+     *
+     * @return the existing code value.
+     */
+    public String getExistingCodeValue() {
+        return codeValue;
+    }
+
+    /**
+     * Executes the key operation.
+     *
+     * @return the operation result.
+     */
+    public Key key() {
+        return key;
+    }
+
+    /**
+     * Sets the context group extension creator UID.
+     *
+     * @param contextGroupExtensionCreatorUID the context group extension creator UID.
+     */
+    public void setContextGroupExtensionCreatorUID(String contextGroupExtensionCreatorUID) {
+        this.contextGroupExtensionCreatorUID = contextGroupExtensionCreatorUID;
+    }
+
+    /**
+     * Sets the context group extension flag.
+     *
+     * @param contextGroupExtensionFlag the context group extension flag.
+     */
+    public void setContextGroupExtensionFlag(String contextGroupExtensionFlag) {
+        this.contextGroupExtensionFlag = contextGroupExtensionFlag;
+    }
+
+    /**
+     * Sets the context identifier.
+     *
+     * @param contextIdentifier the context identifier.
+     */
+    public void setContextIdentifier(String contextIdentifier) {
+        this.contextIdentifier = contextIdentifier;
+    }
+
+    /**
      * Sets the context UID.
      *
      * @param contextUID the context UID.
      */
     public void setContextUID(String contextUID) {
         this.contextUID = contextUID;
-    }
-
-    /**
-     * Returns the hash code.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        return codeValue.hashCode();
-    }
-
-    /**
-     * Compares this instance with another object for equality.
-     *
-     * @param o the o.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean equals(Object o) {
-        if (o == this)
-            return true;
-        if (!(o instanceof Code other))
-            return false;
-        return equalsIgnoreMeaning(other) && Objects.equals(codeMeaning, other.getCodeMeaning());
-    }
-
-    /**
-     * Executes the equals ignore meaning operation.
-     *
-     * @param other the other.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean equalsIgnoreMeaning(Code other) {
-        if (other == this)
-            return true;
-        return Objects.equals(codeValue, other.getCodeValue())
-                && Objects.equals(codingSchemeDesignator, other.getCodingSchemeDesignator())
-                && Objects.equals(codingSchemeVersion, other.getCodingSchemeVersion());
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        StringBuilder sb = new StringBuilder();
-        sb.append(Symbol.C_PARENTHESE_LEFT).append(codeValue).append(Symbol.COMMA).append(Symbol.SPACE);
-        if (codingSchemeDesignator != null) {
-            sb.append(codingSchemeDesignator);
-            if (codingSchemeVersion != null)
-                sb.append(Symbol.SPACE).append(Symbol.C_BRACKET_LEFT).append(codingSchemeVersion)
-                        .append(Symbol.C_BRACKET_RIGHT);
-        }
-        sb.append(Symbol.COMMA).append(Symbol.SPACE).append(Symbol.C_DOUBLE_QUOTES).append(codeMeaning)
-                .append(Symbol.C_DOUBLE_QUOTES).append(Symbol.C_PARENTHESE_RIGHT);
-        return sb.toString();
     }
 
     /**
@@ -439,18 +388,67 @@ public class Code implements Serializable {
     }
 
     /**
-     * Executes the key operation.
+     * Executes the code value of operation.
      *
+     * @param item the item.
      * @return the operation result.
      */
-    public Key key() {
-        return key;
+    private static String codeValueOf(Attributes item) {
+        String codeValue;
+        return (codeValue = item.getString(Tag.CodeValue)) != null ? codeValue
+                : (codeValue = item.getString(Tag.LongCodeValue)) != null ? codeValue
+                        : item.getString(Tag.URNCodeValue);
     }
 
     /**
-     * Represents the Key type.
+     * Determines whether urn.
      *
-     * @author Kimi Liu
+     * @param codeValue the code value.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean isURN(String codeValue) {
+        if (codeValue.indexOf(Symbol.C_COLON) > 0)
+            try {
+                if (!codeValue.startsWith("urn:"))
+                    UrlKit.parseURL(codeValue);
+                return true;
+            } catch (MalformedURLException e) {
+            }
+        return false;
+    }
+
+    /**
+     * Executes the nullify dcm01 operation.
+     *
+     * @param codingSchemeDesignator the coding scheme designator.
+     * @param codingSchemeVersion    the coding scheme version.
+     * @return the operation result.
+     */
+    private static String nullifyDCM01(String codingSchemeDesignator, String codingSchemeVersion) {
+        return "01".equals(codingSchemeVersion) && "DCM".equals(codingSchemeDesignator) ? null : codingSchemeVersion;
+    }
+
+    /**
+     * Executes the trimsubstring operation.
+     *
+     * @param s     the s.
+     * @param start the start.
+     * @param end   the end.
+     * @param empty the empty.
+     * @return the operation result.
+     */
+    private static String trimsubstring(String s, int start, int end, boolean empty) {
+        try {
+            String trim = s.substring(start, end).trim();
+            if (trim.isEmpty() == empty)
+                return trim;
+        } catch (StringIndexOutOfBoundsException e) {
+        }
+        throw new IllegalArgumentException(s);
+    }
+
+    /**
+     * Equality and hash-code view of the enclosing code for use as a collection key.
      */
     public class Key {
 
@@ -459,16 +457,6 @@ public class Code implements Serializable {
          */
         public Key() {
             // No initialization required.
-        }
-
-        /**
-         * Returns the hash code.
-         *
-         * @return true if the condition is met; otherwise false.
-         */
-        @Override
-        public int hashCode() {
-            return codeValue.hashCode();
         }
 
         /**
@@ -485,6 +473,16 @@ public class Code implements Serializable {
                 return false;
 
             return equalsIgnoreMeaning(other.outer());
+        }
+
+        /**
+         * Returns the hash code.
+         *
+         * @return true if the condition is met; otherwise false.
+         */
+        @Override
+        public int hashCode() {
+            return codeValue.hashCode();
         }
 
         /**

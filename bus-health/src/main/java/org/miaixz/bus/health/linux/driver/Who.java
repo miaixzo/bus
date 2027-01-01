@@ -89,45 +89,6 @@ public class Who {
     }
 
     /**
-     * Query {@code who} to get logged in users, trying Linux date format first, then Unix format.
-     *
-     * @return A list of logged in user sessions
-     */
-    public static synchronized List<OSSession> queryWho() {
-        List<OSSession> whoList = new ArrayList<>();
-        for (String s : Executor.runNative("who")) {
-            if (!matchLinux(whoList, s)) {
-                org.miaixz.bus.health.unix.shared.driver.Who.matchUnix(whoList, s);
-            }
-        }
-        return whoList;
-    }
-
-    /**
-     * Returns the match linux result.
-     *
-     * @param whoList the who list
-     * @param s       the s
-     * @return the match linux result
-     */
-    static boolean matchLinux(List<OSSession> whoList, String s) {
-        Matcher m = WHO_FORMAT_LINUX.matcher(s);
-        if (m.matches()) {
-            try {
-                whoList.add(
-                        new OSSession(m.group(1), m.group(2),
-                                LocalDateTime.parse(m.group(3) + Symbol.SPACE + m.group(4), WHO_DATE_FORMAT_LINUX)
-                                        .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                                m.group(5) == null ? Normal.UNKNOWN : m.group(5)));
-                return true;
-            } catch (DateTimeParseException | NullPointerException e) {
-                // Shouldn't happen if regex matches and OS is producing sensible dates.
-            }
-        }
-        return false;
-    }
-
-    /**
      * Query {@code getutxent} to get logged in users.
      *
      * @return A list of logged in user sessions
@@ -179,6 +140,98 @@ public class Who {
             }
         }
         return whoList;
+    }
+
+    /**
+     * Query {@code who} to get logged in users, trying Linux date format first, then Unix format.
+     *
+     * @return A list of logged in user sessions
+     */
+    public static synchronized List<OSSession> queryWho() {
+        List<OSSession> whoList = new ArrayList<>();
+        for (String s : Executor.runNative("who")) {
+            if (!matchLinux(whoList, s)) {
+                org.miaixz.bus.health.unix.shared.driver.Who.matchUnix(whoList, s);
+            }
+        }
+        return whoList;
+    }
+
+    /**
+     * Returns the match linux result.
+     *
+     * @param whoList the who list
+     * @param s       the s
+     * @return the match linux result
+     */
+    static boolean matchLinux(List<OSSession> whoList, String s) {
+        Matcher m = WHO_FORMAT_LINUX.matcher(s);
+        if (m.matches()) {
+            try {
+                whoList.add(
+                        new OSSession(m.group(1), m.group(2),
+                                LocalDateTime.parse(m.group(3) + Symbol.SPACE + m.group(4), WHO_DATE_FORMAT_LINUX)
+                                        .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                                m.group(5) == null ? Normal.UNKNOWN : m.group(5)));
+                return true;
+            } catch (DateTimeParseException | NullPointerException e) {
+                // Shouldn't happen if regex matches and OS is producing sensible dates.
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Query systemd sessions from files in the supplied directory.
+     *
+     * @param sessionsDir The directory holding one file per session.
+     * @return A list of logged in user sessions from systemd.
+     */
+    static List<OSSession> querySystemdFiles(File sessionsDir) {
+        List<OSSession> sessionList = new ArrayList<>();
+
+        if (!sessionsDir.isDirectory()) {
+            return sessionList;
+        }
+        File[] sessionFiles = sessionsDir.listFiles(file -> Pattern.compile("\\d+").matcher(file.getName()).matches());
+        if (sessionFiles == null) {
+            return sessionList;
+        }
+        for (File sessionFile : sessionFiles) {
+            try {
+                Map<String, String> sessionMap = Builder.getKeyValueMapFromFile(sessionFile.getPath(), Symbol.EQUAL);
+
+                String user = sessionMap.get("USER");
+                if (user == null || user.isEmpty()) {
+                    continue;
+                }
+                String tty = sessionMap.getOrDefault("TTY", sessionFile.getName());
+                String remoteHost = sessionMap.getOrDefault("REMOTE_HOST", Normal.EMPTY);
+
+                // REALTIME is microseconds since the epoch; fall back to the file's own timestamp.
+                long loginTime = Parsing.parseLongOrDefault(sessionMap.get("REALTIME"), 0L) / 1000L;
+                if (loginTime == 0L) {
+                    loginTime = sessionFile.lastModified();
+                }
+
+                if (Builder.isSessionValid(user, tty, loginTime)) {
+                    sessionList.add(new OSSession(user, tty, loginTime, remoteHost));
+                }
+            } catch (Exception e) {
+                Logger.debug(false, "Health", "Skipping unreadable systemd session file {}", sessionFile, e);
+            }
+        }
+
+        return sessionList;
+    }
+
+    /**
+     * Query systemd sessions from files as fallback when native calls fail.
+     *
+     * @return A list of logged in user sessions from systemd
+     */
+    private static List<OSSession> querySystemdFiles() {
+        return querySystemdFiles(SYSTEMD_SESSIONS_DIR);
     }
 
     /**
@@ -285,59 +338,6 @@ public class Who {
             }
         } catch (Exception e) {
             // systemd calls failed, return empty list
-        }
-
-        return sessionList;
-    }
-
-    /**
-     * Query systemd sessions from files as fallback when native calls fail.
-     *
-     * @return A list of logged in user sessions from systemd
-     */
-    private static List<OSSession> querySystemdFiles() {
-        return querySystemdFiles(SYSTEMD_SESSIONS_DIR);
-    }
-
-    /**
-     * Query systemd sessions from files in the supplied directory.
-     *
-     * @param sessionsDir The directory holding one file per session.
-     * @return A list of logged in user sessions from systemd.
-     */
-    static List<OSSession> querySystemdFiles(File sessionsDir) {
-        List<OSSession> sessionList = new ArrayList<>();
-
-        if (!sessionsDir.isDirectory()) {
-            return sessionList;
-        }
-        File[] sessionFiles = sessionsDir.listFiles(file -> Pattern.compile("\\d+").matcher(file.getName()).matches());
-        if (sessionFiles == null) {
-            return sessionList;
-        }
-        for (File sessionFile : sessionFiles) {
-            try {
-                Map<String, String> sessionMap = Builder.getKeyValueMapFromFile(sessionFile.getPath(), Symbol.EQUAL);
-
-                String user = sessionMap.get("USER");
-                if (user == null || user.isEmpty()) {
-                    continue;
-                }
-                String tty = sessionMap.getOrDefault("TTY", sessionFile.getName());
-                String remoteHost = sessionMap.getOrDefault("REMOTE_HOST", Normal.EMPTY);
-
-                // REALTIME is microseconds since the epoch; fall back to the file's own timestamp.
-                long loginTime = Parsing.parseLongOrDefault(sessionMap.get("REALTIME"), 0L) / 1000L;
-                if (loginTime == 0L) {
-                    loginTime = sessionFile.lastModified();
-                }
-
-                if (Builder.isSessionValid(user, tty, loginTime)) {
-                    sessionList.add(new OSSession(user, tty, loginTime, remoteHost));
-                }
-            } catch (Exception e) {
-                Logger.debug(false, "Health", "Skipping unreadable systemd session file {}", sessionFile, e);
-            }
         }
 
         return sessionList;

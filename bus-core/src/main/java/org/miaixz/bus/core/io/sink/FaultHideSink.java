@@ -47,28 +47,19 @@ public class FaultHideSink extends AssignSink {
     }
 
     /**
-     * Writes {@code byteCount} bytes from {@code source} to the delegate sink. If an {@link IOException} occurs during
-     * the write, the error state is set, and the exception is handled by {@link #onException(IOException)}. If an error
-     * has already occurred, the bytes are skipped from the source.
+     * Closes the delegate sink and releases any system resources associated with it. If an {@link IOException} occurs
+     * during the close, the error state is set, and the exception is handled by {@link #onException(IOException)}. If
+     * an error has already occurred, this operation is skipped.
      *
-     * @param source    The buffer containing the data to write.
-     * @param byteCount The number of bytes to write.
      * @throws IOException If an I/O error occurs and no error has been previously recorded.
      */
     @Override
-    public void write(Buffer source, long byteCount) throws IOException {
-        if (source == null) {
-            throw new IllegalArgumentException("source == null");
-        }
-        if (hasErrors) {
-            source.skip(byteCount);
+    public void close() throws IOException {
+        if (hasErrors)
             return;
-        }
-        long sizeBeforeWrite = source.size();
         try {
-            super.write(source, byteCount);
+            super.close();
         } catch (IOException e) {
-            skipRemaining(source, byteCount, sizeBeforeWrite);
             hasErrors = true;
             onException(e);
         }
@@ -94,19 +85,28 @@ public class FaultHideSink extends AssignSink {
     }
 
     /**
-     * Closes the delegate sink and releases any system resources associated with it. If an {@link IOException} occurs
-     * during the close, the error state is set, and the exception is handled by {@link #onException(IOException)}. If
-     * an error has already occurred, this operation is skipped.
+     * Writes {@code byteCount} bytes from {@code source} to the delegate sink. If an {@link IOException} occurs during
+     * the write, the error state is set, and the exception is handled by {@link #onException(IOException)}. If an error
+     * has already occurred, the bytes are skipped from the source.
      *
+     * @param source    The buffer containing the data to write.
+     * @param byteCount The number of bytes to write.
      * @throws IOException If an I/O error occurs and no error has been previously recorded.
      */
     @Override
-    public void close() throws IOException {
-        if (hasErrors)
+    public void write(Buffer source, long byteCount) throws IOException {
+        if (source == null) {
+            throw new IllegalArgumentException("source == null");
+        }
+        if (hasErrors) {
+            source.skip(byteCount);
             return;
+        }
+        long sizeBeforeWrite = source.size();
         try {
-            super.close();
+            super.write(source, byteCount);
         } catch (IOException e) {
+            skipRemaining(source, byteCount, sizeBeforeWrite);
             hasErrors = true;
             onException(e);
         }

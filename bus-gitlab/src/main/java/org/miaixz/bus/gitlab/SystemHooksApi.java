@@ -46,6 +46,150 @@ public class SystemHooksApi extends AbstractApi {
     }
 
     /**
+     * Add a new system hook. This method requires admin access.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /hooks</code>
+     * </pre>
+     *
+     * @param url                   the hook URL, required
+     * @param token                 secret token to validate received payloads, optional
+     * @param pushEvents            when true, the hook will fire on push events, optional
+     * @param tagPushEvents         when true, the hook will fire on new tags being pushed, optional
+     * @param enableSslVerification do SSL verification when triggering the hook, optional
+     * @return an SystemHook instance with info on the added system hook
+     * @throws RelevantException if any exception occurs
+     */
+    public SystemHook addSystemHook(
+            String url,
+            String token,
+            Boolean pushEvents,
+            Boolean tagPushEvents,
+            Boolean enableSslVerification) throws RelevantException {
+
+        SystemHook systemHook = new SystemHook().withPushEvents(pushEvents).withTagPushEvents(tagPushEvents)
+                .withEnableSslVerification(enableSslVerification);
+
+        return addSystemHook(url, token, systemHook);
+    }
+
+    /**
+     * Add a new system hook. This method requires admin access.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /hooks</code>
+     * </pre>
+     *
+     * @param url        the hook URL, required
+     * @param token      secret token to validate received payloads, optional
+     * @param systemHook the systemHook to create
+     * @return an SystemHook instance with info on the added system hook
+     * @throws RelevantException if any exception occurs
+     */
+    public SystemHook addSystemHook(String url, String token, SystemHook systemHook) throws RelevantException {
+
+        if (url == null) {
+            throw new RuntimeException("url cannot be null");
+        }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("url", url, true).withParam("token", token)
+                .withParam("name", systemHook.getName()).withParam("description", systemHook.getDescription())
+                .withParam("push_events", systemHook.getPushEvents())
+                .withParam("tag_push_events", systemHook.getTagPushEvents())
+                .withParam("merge_requests_events", systemHook.getMergeRequestsEvents())
+                .withParam("repository_update_events", systemHook.getRepositoryUpdateEvents())
+                .withParam("enable_ssl_verification", systemHook.getEnableSslVerification());
+        Response response = post(Response.Status.CREATED, formData, "hooks");
+        return (response.readEntity(SystemHook.class));
+    }
+
+    /**
+     * Add a new URL variable.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /hooks/:hook_id/url_variables/:key</code>
+     * </pre>
+     *
+     * @param hookId the ID of the system hook
+     * @param key    Key of the URL variable
+     * @param value  Value of the URL variable.
+     * @throws RelevantException if any exception occurs
+     */
+    public void addSystemHookUrlVariable(Long hookId, String key, String value) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("value", value, true);
+        put(Response.Status.CREATED, formData.asMap(), "hooks", hookId, "url_variables", key);
+    }
+
+    /**
+     * Deletes a system hook. This method requires admin access.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /hooks/:hook_id</code>
+     * </pre>
+     *
+     * @param hook the SystemHook instance to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteSystemHook(SystemHook hook) throws RelevantException {
+
+        if (hook == null) {
+            throw new RuntimeException("hook cannot be null");
+        }
+
+        deleteSystemHook(hook.getId());
+    }
+
+    /**
+     * Deletes a system hook. This method requires admin access.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /hooks/:hook_id</code>
+     * </pre>
+     *
+     * @param hookId the ID of the system hook to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteSystemHook(Long hookId) throws RelevantException {
+
+        if (hookId == null) {
+            throw new RuntimeException("hookId cannot be null");
+        }
+
+        delete(Response.Status.NO_CONTENT, null, "hooks", hookId);
+    }
+
+    /**
+     * Delete a URL variable.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /hooks/:hook_id/url_variables/:key</code>
+     * </pre>
+     *
+     * @param hookId the ID of the system hook
+     * @param key    Key of the URL variable
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteSystemHookUrlVariable(Long hookId, String key) throws RelevantException {
+        delete(Response.Status.NO_CONTENT, null, "hooks", hookId, "url_variables", key);
+    }
+
+    /**
+     * Get a list of all system hooks. This method requires admin access.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /hooks</code>
+     * </pre>
+     *
+     * @param hookId the ID of the system hook.
+     * @return the SystemHook
+     * @throws RelevantException if any exception occurs
+     */
+    public SystemHook getSystemHook(Long hookId) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "hooks", hookId);
+        return response.readEntity(SystemHook.class);
+    }
+
+    /**
      * Get a list of all system hooks. This method requires admin access.
      *
      * <pre>
@@ -107,147 +251,6 @@ public class SystemHooksApi extends AbstractApi {
     }
 
     /**
-     * Get a list of all system hooks. This method requires admin access.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /hooks</code>
-     * </pre>
-     *
-     * @param hookId the ID of the system hook.
-     * @return the SystemHook
-     * @throws RelevantException if any exception occurs
-     */
-    public SystemHook getSystemHook(Long hookId) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "hooks", hookId);
-        return response.readEntity(SystemHook.class);
-    }
-
-    /**
-     * Add a new system hook. This method requires admin access.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /hooks</code>
-     * </pre>
-     *
-     * @param url                   the hook URL, required
-     * @param token                 secret token to validate received payloads, optional
-     * @param pushEvents            when true, the hook will fire on push events, optional
-     * @param tagPushEvents         when true, the hook will fire on new tags being pushed, optional
-     * @param enableSslVerification do SSL verification when triggering the hook, optional
-     * @return an SystemHook instance with info on the added system hook
-     * @throws RelevantException if any exception occurs
-     */
-    public SystemHook addSystemHook(
-            String url,
-            String token,
-            Boolean pushEvents,
-            Boolean tagPushEvents,
-            Boolean enableSslVerification) throws RelevantException {
-
-        SystemHook systemHook = new SystemHook().withPushEvents(pushEvents).withTagPushEvents(tagPushEvents)
-                .withEnableSslVerification(enableSslVerification);
-
-        return addSystemHook(url, token, systemHook);
-    }
-
-    /**
-     * Add a new system hook. This method requires admin access.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /hooks</code>
-     * </pre>
-     *
-     * @param url        the hook URL, required
-     * @param token      secret token to validate received payloads, optional
-     * @param systemHook the systemHook to create
-     * @return an SystemHook instance with info on the added system hook
-     * @throws RelevantException if any exception occurs
-     */
-    public SystemHook addSystemHook(String url, String token, SystemHook systemHook) throws RelevantException {
-
-        if (url == null) {
-            throw new RuntimeException("url cannot be null");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("url", url, true).withParam("token", token)
-                .withParam("name", systemHook.getName()).withParam("description", systemHook.getDescription())
-                .withParam("push_events", systemHook.getPushEvents())
-                .withParam("tag_push_events", systemHook.getTagPushEvents())
-                .withParam("merge_requests_events", systemHook.getMergeRequestsEvents())
-                .withParam("repository_update_events", systemHook.getRepositoryUpdateEvents())
-                .withParam("enable_ssl_verification", systemHook.getEnableSslVerification());
-        Response response = post(Response.Status.CREATED, formData, "hooks");
-        return (response.readEntity(SystemHook.class));
-    }
-
-    /**
-     * Add a new system hook. This method requires admin access.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /hooks/:hook_id</code>
-     * </pre>
-     *
-     * @param systemHook the systemHook to update
-     * @param token      secret token to validate received payloads, optional
-     * @return an SystemHook instance with info on the added system hook
-     * @throws RelevantException if any exception occurs
-     */
-    public SystemHook updateSystemHook(SystemHook systemHook, String token) throws RelevantException {
-
-        if (systemHook.getId() == null) {
-            throw new RuntimeException("systemHook id cannot be null");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("url", systemHook.getUrl()).withParam("token", token)
-                .withParam("name", systemHook.getName()).withParam("description", systemHook.getDescription())
-                .withParam("push_events", systemHook.getPushEvents())
-                .withParam("tag_push_events", systemHook.getTagPushEvents())
-                .withParam("merge_requests_events", systemHook.getMergeRequestsEvents())
-                .withParam("repository_update_events", systemHook.getRepositoryUpdateEvents())
-                .withParam("enable_ssl_verification", systemHook.getEnableSslVerification());
-        Response response = putWithFormData(Response.Status.OK, formData, "hooks", systemHook.getId());
-        return (response.readEntity(SystemHook.class));
-    }
-
-    /**
-     * Deletes a system hook. This method requires admin access.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /hooks/:hook_id</code>
-     * </pre>
-     *
-     * @param hook the SystemHook instance to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteSystemHook(SystemHook hook) throws RelevantException {
-
-        if (hook == null) {
-            throw new RuntimeException("hook cannot be null");
-        }
-
-        deleteSystemHook(hook.getId());
-    }
-
-    /**
-     * Deletes a system hook. This method requires admin access.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /hooks/:hook_id</code>
-     * </pre>
-     *
-     * @param hookId the ID of the system hook to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteSystemHook(Long hookId) throws RelevantException {
-
-        if (hookId == null) {
-            throw new RuntimeException("hookId cannot be null");
-        }
-
-        delete(Response.Status.NO_CONTENT, null, "hooks", hookId);
-    }
-
-    /**
      * Test a system hook. This method requires admin access.
      *
      * <pre>
@@ -286,35 +289,32 @@ public class SystemHooksApi extends AbstractApi {
     }
 
     /**
-     * Add a new URL variable.
+     * Add a new system hook. This method requires admin access.
      *
      * <pre>
-     * <code>GitLab Endpoint: PUT /hooks/:hook_id/url_variables/:key</code>
+     * <code>GitLab Endpoint: PUT /hooks/:hook_id</code>
      * </pre>
      *
-     * @param hookId the ID of the system hook
-     * @param key    Key of the URL variable
-     * @param value  Value of the URL variable.
+     * @param systemHook the systemHook to update
+     * @param token      secret token to validate received payloads, optional
+     * @return an SystemHook instance with info on the added system hook
      * @throws RelevantException if any exception occurs
      */
-    public void addSystemHookUrlVariable(Long hookId, String key, String value) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("value", value, true);
-        put(Response.Status.CREATED, formData.asMap(), "hooks", hookId, "url_variables", key);
-    }
+    public SystemHook updateSystemHook(SystemHook systemHook, String token) throws RelevantException {
 
-    /**
-     * Delete a URL variable.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /hooks/:hook_id/url_variables/:key</code>
-     * </pre>
-     *
-     * @param hookId the ID of the system hook
-     * @param key    Key of the URL variable
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteSystemHookUrlVariable(Long hookId, String key) throws RelevantException {
-        delete(Response.Status.NO_CONTENT, null, "hooks", hookId, "url_variables", key);
+        if (systemHook.getId() == null) {
+            throw new RuntimeException("systemHook id cannot be null");
+        }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("url", systemHook.getUrl()).withParam("token", token)
+                .withParam("name", systemHook.getName()).withParam("description", systemHook.getDescription())
+                .withParam("push_events", systemHook.getPushEvents())
+                .withParam("tag_push_events", systemHook.getTagPushEvents())
+                .withParam("merge_requests_events", systemHook.getMergeRequestsEvents())
+                .withParam("repository_update_events", systemHook.getRepositoryUpdateEvents())
+                .withParam("enable_ssl_verification", systemHook.getEnableSslVerification());
+        Response response = putWithFormData(Response.Status.OK, formData, "hooks", systemHook.getId());
+        return (response.readEntity(SystemHook.class));
     }
 
 }

@@ -63,6 +63,33 @@ public record Rgba(float red, float green, float blue, float alpha) {
     }
 
     /**
+     * Returns the opacity component as an unsigned eight-bit value.
+     *
+     * @return alpha value in {@code [0, 255]}
+     */
+    public int alpha8() {
+        return to8(alpha);
+    }
+
+    /**
+     * Returns the blue component as an unsigned eight-bit value.
+     *
+     * @return blue value in {@code [0, 255]}
+     */
+    public int blue8() {
+        return to8(blue);
+    }
+
+    /**
+     * Returns the green component as an unsigned eight-bit value.
+     *
+     * @return green value in {@code [0, 255]}
+     */
+    public int green8() {
+        return to8(green);
+    }
+
+    /**
      * Converts an AWT color to opaque normalized components.
      *
      * @param color source color
@@ -73,23 +100,21 @@ public record Rgba(float red, float green, float blue, float alpha) {
     }
 
     /**
-     * Quantizes a normalized component to an unsigned eight-bit value.
+     * Returns the red component as an unsigned eight-bit value.
      *
-     * @param component normalized component
-     * @return value in {@code [0, 255]}
+     * @return red value in {@code [0, 255]}
      */
-    static int to8(float component) {
-        return Math.round(clamp(component) * 255f);
+    public int red8() {
+        return to8(red);
     }
 
     /**
-     * Clamps a component to {@code [0, 1]}, treating NaN as zero.
+     * Converts this value to an AWT color.
      *
-     * @param value component value
-     * @return normalized component
+     * @return AWT color
      */
-    static float clamp(float value) {
-        return Float.isNaN(value) ? 0f : Math.max(0f, Math.min(1f, value));
+    public Color toColor() {
+        return new Color(red, green, blue, alpha);
     }
 
     /**
@@ -103,48 +128,23 @@ public record Rgba(float red, float green, float blue, float alpha) {
     }
 
     /**
-     * Converts this value to an AWT color.
+     * Clamps a component to {@code [0, 1]}, treating NaN as zero.
      *
-     * @return AWT color
+     * @param value component value
+     * @return normalized component
      */
-    public Color toColor() {
-        return new Color(red, green, blue, alpha);
+    static float clamp(float value) {
+        return Float.isNaN(value) ? 0f : Math.max(0f, Math.min(1f, value));
     }
 
     /**
-     * Returns the red component as an unsigned eight-bit value.
+     * Quantizes a normalized component to an unsigned eight-bit value.
      *
-     * @return red value in {@code [0, 255]}
+     * @param component normalized component
+     * @return value in {@code [0, 255]}
      */
-    public int red8() {
-        return to8(red);
-    }
-
-    /**
-     * Returns the green component as an unsigned eight-bit value.
-     *
-     * @return green value in {@code [0, 255]}
-     */
-    public int green8() {
-        return to8(green);
-    }
-
-    /**
-     * Returns the blue component as an unsigned eight-bit value.
-     *
-     * @return blue value in {@code [0, 255]}
-     */
-    public int blue8() {
-        return to8(blue);
-    }
-
-    /**
-     * Returns the opacity component as an unsigned eight-bit value.
-     *
-     * @return alpha value in {@code [0, 255]}
-     */
-    public int alpha8() {
-        return to8(alpha);
+    static int to8(float component) {
+        return Math.round(clamp(component) * 255f);
     }
 
 }

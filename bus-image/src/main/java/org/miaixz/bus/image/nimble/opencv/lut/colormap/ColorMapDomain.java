@@ -90,6 +90,16 @@ public record ColorMapDomain(DomainKind kind, String unit, double min, double ma
     }
 
     /**
+     * Converts a relative fraction to a domain value without clamping.
+     *
+     * @param fraction relative fraction
+     * @return corresponding domain value
+     */
+    public double denormalize(double fraction) {
+        return min + fraction * span();
+    }
+
+    /**
      * Creates a fixed-value domain that should not be rescaled automatically.
      *
      * @param unit physical unit
@@ -99,6 +109,25 @@ public record ColorMapDomain(DomainKind kind, String unit, double min, double ma
      */
     public static ColorMapDomain fixed(String unit, double min, double max) {
         return new ColorMapDomain(DomainKind.FIXED, unit, min, max, null);
+    }
+
+    /**
+     * Tests whether this is the standard relative domain.
+     *
+     * @return {@code true} for {@link DomainKind#RELATIVE}
+     */
+    public boolean isRelative() {
+        return kind == DomainKind.RELATIVE;
+    }
+
+    /**
+     * Fraction of the range at {@code value}, not clamped.
+     *
+     * @param value domain value to normalize without clamping
+     * @return fractional position in the domain range without clamping
+     */
+    public double normalize(double value) {
+        return (value - min) / span();
     }
 
     /**
@@ -120,35 +149,6 @@ public record ColorMapDomain(DomainKind kind, String unit, double min, double ma
      */
     public double span() {
         return max - min;
-    }
-
-    /**
-     * Fraction of the range at {@code value}, not clamped.
-     *
-     * @param value domain value to normalize without clamping
-     * @return fractional position in the domain range without clamping
-     */
-    public double normalize(double value) {
-        return (value - min) / span();
-    }
-
-    /**
-     * Converts a relative fraction to a domain value without clamping.
-     *
-     * @param fraction relative fraction
-     * @return corresponding domain value
-     */
-    public double denormalize(double fraction) {
-        return min + fraction * span();
-    }
-
-    /**
-     * Tests whether this is the standard relative domain.
-     *
-     * @return {@code true} for {@link DomainKind#RELATIVE}
-     */
-    public boolean isRelative() {
-        return kind == DomainKind.RELATIVE;
     }
 
 }

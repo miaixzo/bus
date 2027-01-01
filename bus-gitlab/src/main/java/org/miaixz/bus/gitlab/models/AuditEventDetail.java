@@ -97,203 +97,14 @@ public class AuditEventDetail implements Serializable {
     }
 
     /**
-     * Returns the custom message.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getCustomMessage() {
-        return customMessage;
-    }
-
-    /**
-     * Sets the custom message.
-     *
-     * @param customMessage the custom message value
-     */
-
-    public void setCustomMessage(String customMessage) {
-        this.customMessage = customMessage;
-    }
-
-    /**
-     * Returns the author name.
-     *
-     * @return the result
-     */
-
-    public String getAuthorName() {
-        return authorName;
-    }
-
-    /**
-     * Sets the author name.
-     *
-     * @param authorName the author name value
-     */
-
-    public void setAuthorName(String authorName) {
-        this.authorName = authorName;
-    }
-
-    /**
-     * Returns the target id.
-     *
-     * @return the result
-     */
-
-    public Object getTargetId() {
-        return targetId;
-    }
-
-    /**
-     * Sets the target id.
-     *
-     * @param targetId the target id value
-     */
-
-    public void setTargetId(Object targetId) {
-        this.targetId = targetId;
-    }
-
-    /**
-     * Returns the target type.
-     *
-     * @return the result
-     */
-
-    public String getTargetType() {
-        return targetType;
-    }
-
-    /**
-     * Sets the target type.
-     *
-     * @param targetType the target type value
-     */
-
-    public void setTargetType(String targetType) {
-        this.targetType = targetType;
-    }
-
-    /**
-     * Returns the target details.
-     *
-     * @return the result
-     */
-
-    public String getTargetDetails() {
-        return targetDetails;
-    }
-
-    /**
-     * Sets the target details.
-     *
-     * @param targetDetails the target details value
-     */
-
-    public void setTargetDetails(String targetDetails) {
-        this.targetDetails = targetDetails;
-    }
-
-    /**
-     * Returns the ip address.
-     *
-     * @return the result
-     */
-
-    public String getIpAddress() {
-        return ipAddress;
-    }
-
-    /**
-     * Sets the ip address.
-     *
-     * @param ipAddress the ip address value
-     */
-
-    public void setIpAddress(String ipAddress) {
-        this.ipAddress = ipAddress;
-    }
-
-    /**
-     * Returns the entity path.
-     *
-     * @return the result
-     */
-
-    public String getEntityPath() {
-        return entityPath;
-    }
-
-    /**
-     * Sets the entity path.
-     *
-     * @param entityPath the entity path value
-     */
-
-    public void setEntityPath(String entityPath) {
-        this.entityPath = entityPath;
-    }
-
-    /**
-     * Returns the change.
-     *
-     * @return the result
-     */
-
-    public String getChange() {
-        return change;
-    }
-
-    /**
-     * Sets the change.
-     *
-     * @param change the change value
-     */
-
-    public void setChange(String change) {
-        this.change = change;
-    }
-
-    /**
-     * Returns the from.
-     *
-     * @return the result
-     */
-
-    public String getFrom() {
-        return from;
-    }
-
-    /**
-     * Sets the from.
-     *
-     * @param from the from value
-     */
-
-    public void setFrom(String from) {
-        this.from = from;
-    }
-
-    /**
-     * Returns the to.
-     *
-     * @return the result
-     */
-
-    public String getTo() {
-        return to;
-    }
-
-    /**
-     * Sets the to.
-     *
-     * @param to the to value
-     */
-
-    public void setTo(String to) {
-        this.to = to;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -307,6 +118,106 @@ public class AuditEventDetail implements Serializable {
     }
 
     /**
+     * Returns the author name.
+     *
+     * @return the result
+     */
+
+    public String getAuthorName() {
+        return authorName;
+    }
+
+    /**
+     * Returns the change.
+     *
+     * @return the result
+     */
+
+    public String getChange() {
+        return change;
+    }
+
+    /**
+     * Returns the custom message.
+     *
+     * @return the result
+     */
+
+    public String getCustomMessage() {
+        return customMessage;
+    }
+
+    /**
+     * Returns the entity path.
+     *
+     * @return the result
+     */
+
+    public String getEntityPath() {
+        return entityPath;
+    }
+
+    /**
+     * Returns the from.
+     *
+     * @return the result
+     */
+
+    public String getFrom() {
+        return from;
+    }
+
+    /**
+     * Returns the ip address.
+     *
+     * @return the result
+     */
+
+    public String getIpAddress() {
+        return ipAddress;
+    }
+
+    /**
+     * Returns the target details.
+     *
+     * @return the result
+     */
+
+    public String getTargetDetails() {
+        return targetDetails;
+    }
+
+    /**
+     * Returns the target id.
+     *
+     * @return the result
+     */
+
+    public Object getTargetId() {
+        return targetId;
+    }
+
+    /**
+     * Returns the target type.
+     *
+     * @return the result
+     */
+
+    public String getTargetType() {
+        return targetType;
+    }
+
+    /**
+     * Returns the to.
+     *
+     * @return the result
+     */
+
+    public String getTo() {
+        return to;
+    }
+
+    /**
      * Sets the add.
      *
      * @param add the add value
@@ -317,14 +228,103 @@ public class AuditEventDetail implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the author name.
      *
-     * @return the result
+     * @param authorName the author name value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setAuthorName(String authorName) {
+        this.authorName = authorName;
+    }
+
+    /**
+     * Sets the change.
+     *
+     * @param change the change value
+     */
+
+    public void setChange(String change) {
+        this.change = change;
+    }
+
+    /**
+     * Sets the custom message.
+     *
+     * @param customMessage the custom message value
+     */
+
+    public void setCustomMessage(String customMessage) {
+        this.customMessage = customMessage;
+    }
+
+    /**
+     * Sets the entity path.
+     *
+     * @param entityPath the entity path value
+     */
+
+    public void setEntityPath(String entityPath) {
+        this.entityPath = entityPath;
+    }
+
+    /**
+     * Sets the from.
+     *
+     * @param from the from value
+     */
+
+    public void setFrom(String from) {
+        this.from = from;
+    }
+
+    /**
+     * Sets the ip address.
+     *
+     * @param ipAddress the ip address value
+     */
+
+    public void setIpAddress(String ipAddress) {
+        this.ipAddress = ipAddress;
+    }
+
+    /**
+     * Sets the target details.
+     *
+     * @param targetDetails the target details value
+     */
+
+    public void setTargetDetails(String targetDetails) {
+        this.targetDetails = targetDetails;
+    }
+
+    /**
+     * Sets the target id.
+     *
+     * @param targetId the target id value
+     */
+
+    public void setTargetId(Object targetId) {
+        this.targetId = targetId;
+    }
+
+    /**
+     * Sets the target type.
+     *
+     * @param targetType the target type value
+     */
+
+    public void setTargetType(String targetType) {
+        this.targetType = targetType;
+    }
+
+    /**
+     * Sets the to.
+     *
+     * @param to the to value
+     */
+
+    public void setTo(String to) {
+        this.to = to;
     }
 
 }

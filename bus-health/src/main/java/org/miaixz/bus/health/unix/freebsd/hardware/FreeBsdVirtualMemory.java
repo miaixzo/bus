@@ -21,14 +21,20 @@ package org.miaixz.bus.health.unix.freebsd.hardware;
 
 import java.util.List;
 
+import com.sun.jna.Memory;
+import com.sun.jna.platform.unix.LibCAPI.size_t;
+
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.regex.Pattern;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractVirtualMemory;
+import org.miaixz.bus.health.builtin.jna.ByRef.CloseableSizeTByReference;
 import org.miaixz.bus.health.unix.freebsd.BsdSysctlKit;
+import org.miaixz.bus.health.unix.shared.jna.FreeBsdLibc;
 
 /**
  * Memory obtained by swapinfo
@@ -46,8 +52,7 @@ final class FreeBsdVirtualMemory extends AbstractVirtualMemory {
     /**
      * The used value.
      */
-    private final SupplierX<Long> used = Memoizer
-            .memoize(FreeBsdVirtualMemory::querySwapUsed, Memoizer.defaultExpiration());
+    private final SupplierX<Long> used = Memoizer.memoize(this::querySwapUsed, Memoizer.defaultExpiration());
 
     /**
      * The total value.
@@ -77,12 +82,77 @@ final class FreeBsdVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Queries the swap used.
+     * Returns the swap pages in.
      *
-     * @return the query swap used result
+     * @return the get swap pages in result
      */
-    private static long querySwapUsed() {
-        return sumSwapUsed(Executor.runNative("swapinfo -k"));
+    @Override
+    public long getSwapPagesIn() {
+        return pagesIn.get();
+    }
+
+    /**
+     * Returns the swap pages out.
+     *
+     * @return the get swap pages out result
+     */
+    @Override
+    public long getSwapPagesOut() {
+        return pagesOut.get();
+    }
+
+    /**
+     * Returns the swap total.
+     *
+     * @return the get swap total result
+     */
+    @Override
+    public long getSwapTotal() {
+        return total.get();
+    }
+
+    /**
+     * Returns the swap used.
+     *
+     * @return the get swap used result
+     */
+    @Override
+    public long getSwapUsed() {
+        return used.get();
+    }
+
+    /**
+     * Returns the virtual in use.
+     *
+     * @return the get virtual in use result
+     */
+    @Override
+    public long getVirtualInUse() {
+        return this.global.getTotal() - this.global.getAvailable() + getSwapUsed();
+    }
+
+    /**
+     * Returns the virtual max.
+     *
+     * @return the get virtual max result
+     */
+    @Override
+    public long getVirtualMax() {
+        return this.global.getTotal() + getSwapTotal();
+    }
+
+    /**
+     * Parses the used swap column from a single swapinfo data row.
+     *
+     * @param swapInfoRow the swapinfo row
+     * @return the used swap in bytes
+     */
+    static long parseSwapUsed(String swapInfoRow) {
+        String[] split = Pattern.SPACES_PATTERN.split(swapInfoRow);
+        if (split.length < 5) {
+            return 0L;
+        }
+        return Parsing.parseLongOrDefault(split[2], 0L) << 10;
     }
 
     /**
@@ -109,29 +179,6 @@ final class FreeBsdVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Parses the used swap column from a single swapinfo data row.
-     *
-     * @param swapInfoRow the swapinfo row
-     * @return the used swap in bytes
-     */
-    static long parseSwapUsed(String swapInfoRow) {
-        String[] split = Pattern.SPACES_PATTERN.split(swapInfoRow);
-        if (split.length < 5) {
-            return 0L;
-        }
-        return Parsing.parseLongOrDefault(split[2], 0L) << 10;
-    }
-
-    /**
-     * Queries the swap total.
-     *
-     * @return the query swap total result
-     */
-    private static long querySwapTotal() {
-        return BsdSysctlKit.sysctl("vm.swap_total", 0L);
-    }
-
-    /**
      * Queries the pages in.
      *
      * @return the query pages in result
@@ -150,63 +197,56 @@ final class FreeBsdVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Returns the swap used.
+     * Sums the pages in use on each swap device through FreeBSD's vm.swap_info table.
      *
-     * @return the get swap used result
+     * @return pages in use, or {@code -1} if the table layout or lookup fails
      */
-    @Override
-    public long getSwapUsed() {
-        return used.get();
+    private static long querySwapInfoUsedPages() {
+        int[] mib = new int[Normal._3];
+        try (Memory prefix = new Memory((long) Normal._2 * Integer.BYTES);
+                CloseableSizeTByReference length = new CloseableSizeTByReference(Normal._2)) {
+            if (FreeBsdLibc.INSTANCE.sysctlnametomib("vm.swap_info", prefix, length) != Normal._0
+                    || length.getValue().intValue() != Normal._2) {
+                return -1L;
+            }
+            mib[Normal._0] = prefix.getInt(Normal._0);
+            mib[Normal._1] = prefix.getInt(Integer.BYTES);
+        }
+        long pages = Normal._0;
+        try (Memory entry = new Memory(Normal._32);
+                CloseableSizeTByReference length = new CloseableSizeTByReference(Normal._32)) {
+            for (int device = Normal._0;; device++) {
+                mib[Normal._2] = device;
+                length.setValue(new size_t(Normal._32));
+                if (FreeBsdLibc.INSTANCE.sysctl(mib, mib.length, entry, length, null, size_t.ZERO) != Normal._0) {
+                    return pages;
+                }
+                // FreeBSD's version-2 xswdev layout places the used-pages field at byte 24.
+                if (length.getValue().longValue() < Normal._32 || entry.getInt(Normal._0) != Normal._2) {
+                    return -1L;
+                }
+                pages += Integer.toUnsignedLong(entry.getInt(Normal._24));
+            }
+        }
     }
 
     /**
-     * Returns the swap total.
+     * Queries the swap total.
      *
-     * @return the get swap total result
+     * @return the query swap total result
      */
-    @Override
-    public long getSwapTotal() {
-        return total.get();
+    private static long querySwapTotal() {
+        return BsdSysctlKit.sysctl("vm.swap_total", 0L);
     }
 
     /**
-     * Returns the virtual max.
+     * Queries the swap used.
      *
-     * @return the get virtual max result
+     * @return the query swap used result
      */
-    @Override
-    public long getVirtualMax() {
-        return this.global.getTotal() + getSwapTotal();
-    }
-
-    /**
-     * Returns the virtual in use.
-     *
-     * @return the get virtual in use result
-     */
-    @Override
-    public long getVirtualInUse() {
-        return this.global.getTotal() - this.global.getAvailable() + getSwapUsed();
-    }
-
-    /**
-     * Returns the swap pages in.
-     *
-     * @return the get swap pages in result
-     */
-    @Override
-    public long getSwapPagesIn() {
-        return pagesIn.get();
-    }
-
-    /**
-     * Returns the swap pages out.
-     *
-     * @return the get swap pages out result
-     */
-    @Override
-    public long getSwapPagesOut() {
-        return pagesOut.get();
+    private long querySwapUsed() {
+        long pages = querySwapInfoUsedPages();
+        return pages < Normal._0 ? sumSwapUsed(Executor.runNative("swapinfo -k")) : pages * global.getPageSize();
     }
 
 }

@@ -20,11 +20,22 @@
 package org.miaixz.bus.image.galaxy.data;
 
 /**
- * Defines the SequenceVisitor contract.
+ * Receives callbacks when traversal enters or leaves DICOM sequences and their items.
  *
  * @author Kimi Liu
  */
 public interface SequenceVisitor extends Visitor {
+
+    /**
+     * Executes the end item operation.
+     */
+    void endItem();
+
+    /**
+     * Executes the end sequence operation.
+     */
+    default void endSequence() {
+    }
 
     /**
      * Executes the start item operation.
@@ -35,22 +46,11 @@ public interface SequenceVisitor extends Visitor {
     void startItem(int sqTag, int itemIndex);
 
     /**
-     * Executes the end item operation.
-     */
-    void endItem();
-
-    /**
      * Executes the start sequence operation.
      *
      * @param sqTag the sq tag.
      */
     default void startSequence(int sqTag) {
-    }
-
-    /**
-     * Executes the end sequence operation.
-     */
-    default void endSequence() {
     }
 
 }

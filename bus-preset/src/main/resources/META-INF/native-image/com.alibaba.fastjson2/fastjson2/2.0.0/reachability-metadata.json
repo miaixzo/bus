@@ -1,0 +1,22 @@
+{
+  "reflection": [
+    {
+      "condition": {
+        "typeReached": "com.alibaba.fastjson2.JSONFactory"
+      },
+      "type": "com.alibaba.fastjson.JSONArray"
+    },
+    {
+      "condition": {
+        "typeReached": "com.alibaba.fastjson2.JSONFactory"
+      },
+      "type": "com.alibaba.fastjson.JSONObject"
+    },
+    {
+      "condition": {
+        "typeReached": "com.alibaba.fastjson2.JSONFactory"
+      },
+      "type": "com.alibaba.fastjson2.util.DynamicClassLoader"
+    }
+  ]
+}

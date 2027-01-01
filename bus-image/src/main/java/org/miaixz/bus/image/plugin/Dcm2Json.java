@@ -90,89 +90,6 @@ public class Dcm2Json {
     }
 
     /**
-     * Sets whether to indent the JSON output for pretty-printing.
-     *
-     * @param indent {@code true} to enable indentation, {@code false} otherwise.
-     */
-    public void setIndent(boolean indent) {
-        this.indent = indent;
-    }
-
-    /**
-     * Sets whether to encode DICOM value representations (VRs) of numeric type (DS, IS, SV, UV) as JSON numbers. The
-     * default is to encode them as strings.
-     *
-     * @param encodeAsNumber {@code true} to encode as numbers, {@code false} to encode as strings.
-     */
-    public void setEncodeAsNumber(boolean encodeAsNumber) {
-        this.encodeAsNumber = encodeAsNumber;
-    }
-
-    /**
-     * Sets the mode for including bulk data in the JSON output.
-     *
-     * @param includeBulkData The bulk data inclusion mode (e.g., URI, inline).
-     * @see ImageInputStream.IncludeBulkData
-     */
-    public void setIncludeBulkData(ImageInputStream.IncludeBulkData includeBulkData) {
-        this.includeBulkData = includeBulkData;
-    }
-
-    /**
-     * Sets whether to concatenate all bulk data into a single file.
-     *
-     * @param catBlkFiles {@code true} to concatenate, {@code false} to create separate files.
-     */
-    public void setConcatenateBulkDataFiles(boolean catBlkFiles) {
-        this.catBlkFiles = catBlkFiles;
-    }
-
-    /**
-     * Sets the prefix for generated bulk data file names.
-     *
-     * @param blkFilePrefix The file prefix.
-     */
-    public void setBulkDataFilePrefix(String blkFilePrefix) {
-        this.blkFilePrefix = blkFilePrefix;
-    }
-
-    /**
-     * Sets the suffix for generated bulk data file names.
-     *
-     * @param blkFileSuffix The file suffix.
-     */
-    public void setBulkDataFileSuffix(String blkFileSuffix) {
-        this.blkFileSuffix = blkFileSuffix;
-    }
-
-    /**
-     * Sets the directory where bulk data files will be stored.
-     *
-     * @param blkDirectory The directory for bulk data files.
-     */
-    public void setBulkDataDirectory(File blkDirectory) {
-        this.blkDirectory = blkDirectory;
-    }
-
-    /**
-     * Sets whether to exclude default VRs from the bulk data descriptor.
-     *
-     * @param excludeDefaults {@code true} to exclude defaults, {@code false} otherwise.
-     */
-    public void setBulkDataNoDefaults(boolean excludeDefaults) {
-        bulkDataDescriptor.excludeDefaults(excludeDefaults);
-    }
-
-    /**
-     * Sets the length thresholds for treating data as bulk data from an array of strings.
-     *
-     * @param thresholds An array of strings representing the thresholds.
-     */
-    public void setBulkDataLengthsThresholdsFromStrings(String[] thresholds) {
-        bulkDataDescriptor.setLengthsThresholdsFromStrings(thresholds);
-    }
-
-    /**
      * Parses a DICOM input stream and writes the corresponding JSON representation to standard output.
      *
      * @param dis The DICOM input stream to parse.
@@ -196,6 +113,89 @@ public class Dcm2Json {
         dis.setDicomInputHandler(jsonWriter);
         dis.readDataset();
         jsonGen.flush();
+    }
+
+    /**
+     * Sets the directory where bulk data files will be stored.
+     *
+     * @param blkDirectory The directory for bulk data files.
+     */
+    public void setBulkDataDirectory(File blkDirectory) {
+        this.blkDirectory = blkDirectory;
+    }
+
+    /**
+     * Sets the prefix for generated bulk data file names.
+     *
+     * @param blkFilePrefix The file prefix.
+     */
+    public void setBulkDataFilePrefix(String blkFilePrefix) {
+        this.blkFilePrefix = blkFilePrefix;
+    }
+
+    /**
+     * Sets the suffix for generated bulk data file names.
+     *
+     * @param blkFileSuffix The file suffix.
+     */
+    public void setBulkDataFileSuffix(String blkFileSuffix) {
+        this.blkFileSuffix = blkFileSuffix;
+    }
+
+    /**
+     * Sets the length thresholds for treating data as bulk data from an array of strings.
+     *
+     * @param thresholds An array of strings representing the thresholds.
+     */
+    public void setBulkDataLengthsThresholdsFromStrings(String[] thresholds) {
+        bulkDataDescriptor.setLengthsThresholdsFromStrings(thresholds);
+    }
+
+    /**
+     * Sets whether to exclude default VRs from the bulk data descriptor.
+     *
+     * @param excludeDefaults {@code true} to exclude defaults, {@code false} otherwise.
+     */
+    public void setBulkDataNoDefaults(boolean excludeDefaults) {
+        bulkDataDescriptor.excludeDefaults(excludeDefaults);
+    }
+
+    /**
+     * Sets whether to concatenate all bulk data into a single file.
+     *
+     * @param catBlkFiles {@code true} to concatenate, {@code false} to create separate files.
+     */
+    public void setConcatenateBulkDataFiles(boolean catBlkFiles) {
+        this.catBlkFiles = catBlkFiles;
+    }
+
+    /**
+     * Sets whether to encode DICOM value representations (VRs) of numeric type (DS, IS, SV, UV) as JSON numbers. The
+     * default is to encode them as strings.
+     *
+     * @param encodeAsNumber {@code true} to encode as numbers, {@code false} to encode as strings.
+     */
+    public void setEncodeAsNumber(boolean encodeAsNumber) {
+        this.encodeAsNumber = encodeAsNumber;
+    }
+
+    /**
+     * Sets the mode for including bulk data in the JSON output.
+     *
+     * @param includeBulkData The bulk data inclusion mode (e.g., URI, inline).
+     * @see ImageInputStream.IncludeBulkData
+     */
+    public void setIncludeBulkData(ImageInputStream.IncludeBulkData includeBulkData) {
+        this.includeBulkData = includeBulkData;
+    }
+
+    /**
+     * Sets whether to indent the JSON output for pretty-printing.
+     *
+     * @param indent {@code true} to enable indentation, {@code false} otherwise.
+     */
+    public void setIndent(boolean indent) {
+        this.indent = indent;
     }
 
     /**

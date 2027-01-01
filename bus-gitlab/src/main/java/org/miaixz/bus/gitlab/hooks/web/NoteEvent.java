@@ -115,115 +115,14 @@ public class NoteEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the object kind.
-     *
-     * @param objectKind the object kind value
-     */
-
-    public void setObjectKind(String objectKind) {
-        if (!OBJECT_KIND.equals(objectKind))
-            throw new RuntimeException(
-                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
-    }
-
-    /**
-     * Returns the user.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public EventUser getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the user.
-     *
-     * @param user the user value
-     */
-
-    public void setUser(EventUser user) {
-        this.user = user;
-    }
-
-    /**
-     * Returns the project id.
-     *
-     * @return the result
-     */
-
-    public Long getProjectId() {
-        return this.projectId;
-    }
-
-    /**
-     * Sets the project id.
-     *
-     * @param projectId the project id value
-     */
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
-    }
-
-    /**
-     * Returns the project.
-     *
-     * @return the result
-     */
-
-    public EventProject getProject() {
-        return project;
-    }
-
-    /**
-     * Sets the project.
-     *
-     * @param project the project value
-     */
-
-    public void setProject(EventProject project) {
-        this.project = project;
-    }
-
-    /**
-     * Returns the repository.
-     *
-     * @return the result
-     */
-
-    public EventRepository getRepository() {
-        return repository;
-    }
-
-    /**
-     * Sets the repository.
-     *
-     * @param repository the repository value
-     */
-
-    public void setRepository(EventRepository repository) {
-        this.repository = repository;
-    }
-
-    /**
-     * Returns the object attributes.
-     *
-     * @return the result
-     */
-
-    public ObjectAttributes getObjectAttributes() {
-        return this.objectAttributes;
-    }
-
-    /**
-     * Sets the object attributes.
-     *
-     * @param objectAttributes the object attributes value
-     */
-
-    public void setObjectAttributes(ObjectAttributes objectAttributes) {
-        this.objectAttributes = objectAttributes;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -237,16 +136,6 @@ public class NoteEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the commit.
-     *
-     * @param commit the commit value
-     */
-
-    public void setCommit(EventCommit commit) {
-        this.commit = commit;
-    }
-
-    /**
      * Returns the issue.
      *
      * @return the result
@@ -254,16 +143,6 @@ public class NoteEvent extends AbstractEvent {
 
     public EventIssue getIssue() {
         return issue;
-    }
-
-    /**
-     * Sets the issue.
-     *
-     * @param issue the issue value
-     */
-
-    public void setIssue(EventIssue issue) {
-        this.issue = issue;
     }
 
     /**
@@ -277,13 +156,43 @@ public class NoteEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the merge request.
+     * Returns the object attributes.
      *
-     * @param mergeRequest the merge request value
+     * @return the result
      */
 
-    public void setMergeRequest(EventMergeRequest mergeRequest) {
-        this.mergeRequest = mergeRequest;
+    public ObjectAttributes getObjectAttributes() {
+        return this.objectAttributes;
+    }
+
+    /**
+     * Returns the project.
+     *
+     * @return the result
+     */
+
+    public EventProject getProject() {
+        return project;
+    }
+
+    /**
+     * Returns the project id.
+     *
+     * @return the result
+     */
+
+    public Long getProjectId() {
+        return this.projectId;
+    }
+
+    /**
+     * Returns the repository.
+     *
+     * @return the result
+     */
+
+    public EventRepository getRepository() {
+        return repository;
     }
 
     /**
@@ -297,6 +206,98 @@ public class NoteEvent extends AbstractEvent {
     }
 
     /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public EventUser getUser() {
+        return user;
+    }
+
+    /**
+     * Sets the commit.
+     *
+     * @param commit the commit value
+     */
+
+    public void setCommit(EventCommit commit) {
+        this.commit = commit;
+    }
+
+    /**
+     * Sets the issue.
+     *
+     * @param issue the issue value
+     */
+
+    public void setIssue(EventIssue issue) {
+        this.issue = issue;
+    }
+
+    /**
+     * Sets the merge request.
+     *
+     * @param mergeRequest the merge request value
+     */
+
+    public void setMergeRequest(EventMergeRequest mergeRequest) {
+        this.mergeRequest = mergeRequest;
+    }
+
+    /**
+     * Sets the object attributes.
+     *
+     * @param objectAttributes the object attributes value
+     */
+
+    public void setObjectAttributes(ObjectAttributes objectAttributes) {
+        this.objectAttributes = objectAttributes;
+    }
+
+    /**
+     * Sets the object kind.
+     *
+     * @param objectKind the object kind value
+     */
+
+    public void setObjectKind(String objectKind) {
+        if (!OBJECT_KIND.equals(objectKind))
+            throw new RuntimeException(
+                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
+    }
+
+    /**
+     * Sets the project.
+     *
+     * @param project the project value
+     */
+
+    public void setProject(EventProject project) {
+        this.project = project;
+    }
+
+    /**
+     * Sets the project id.
+     *
+     * @param projectId the project id value
+     */
+
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
+     * Sets the repository.
+     *
+     * @param repository the repository value
+     */
+
+    public void setRepository(EventRepository repository) {
+        this.repository = repository;
+    }
+
+    /**
      * Sets the snippet.
      *
      * @param snippet the snippet value
@@ -307,20 +308,17 @@ public class NoteEvent extends AbstractEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the user.
      *
-     * @return the result
+     * @param user the user value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setUser(EventUser user) {
+        this.user = user;
     }
 
     /**
      * The noteable type enum.
-     *
-     * @author Kimi Liu
      */
     public static enum NoteableType {
 
@@ -348,6 +346,17 @@ public class NoteEvent extends AbstractEvent {
                 true, true);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -370,23 +379,10 @@ public class NoteEvent extends AbstractEvent {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * The object attributes class.
-     *
-     * @author Kimi Liu
      */
     public static class ObjectAttributes {
 
@@ -478,103 +474,13 @@ public class NoteEvent extends AbstractEvent {
         }
 
         /**
-         * Returns the id.
+         * Returns the attachment.
          *
          * @return the result
          */
 
-        public Long getId() {
-            return this.id;
-        }
-
-        /**
-         * Sets the id.
-         *
-         * @param id the id value
-         */
-
-        public void setId(Long id) {
-            this.id = id;
-        }
-
-        /**
-         * Returns the note.
-         *
-         * @return the result
-         */
-
-        public String getNote() {
-            return note;
-        }
-
-        /**
-         * Sets the note.
-         *
-         * @param note the note value
-         */
-
-        public void setNote(String note) {
-            this.note = note;
-        }
-
-        /**
-         * Returns the discussion id.
-         *
-         * @return the result
-         */
-
-        public String getDiscussionId() {
-            return discussionId;
-        }
-
-        /**
-         * Sets the discussion id.
-         *
-         * @param discussionId the discussion id value
-         */
-
-        public void setDiscussionId(String discussionId) {
-            this.discussionId = discussionId;
-        }
-
-        /**
-         * Returns the type.
-         *
-         * @return the result
-         */
-
-        public String getType() {
-            return type;
-        }
-
-        /**
-         * Sets the type.
-         *
-         * @param type the type value
-         */
-
-        public void setType(String type) {
-            this.type = type;
-        }
-
-        /**
-         * Returns the noteable type.
-         *
-         * @return the result
-         */
-
-        public NoteableType getNoteableType() {
-            return noteableType;
-        }
-
-        /**
-         * Executes the noteable type operation.
-         *
-         * @param notableType the notable type value
-         */
-
-        public void NoteableType(NoteableType notableType) {
-            this.noteableType = notableType;
+        public String getAttachment() {
+            return attachment;
         }
 
         /**
@@ -588,13 +494,13 @@ public class NoteEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the author id.
+         * Returns the commit id.
          *
-         * @param authorId the author id value
+         * @return the result
          */
 
-        public void setAuthorId(Long authorId) {
-            this.authorId = authorId;
+        public String getCommitId() {
+            return commitId;
         }
 
         /**
@@ -608,73 +514,23 @@ public class NoteEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the created at.
-         *
-         * @param createdAt the created at value
-         */
-
-        public void setCreatedAt(Date createdAt) {
-            this.createdAt = createdAt;
-        }
-
-        /**
-         * Returns the updated at.
+         * Returns the discussion id.
          *
          * @return the result
          */
 
-        public Date getUpdatedAt() {
-            return this.updatedAt;
+        public String getDiscussionId() {
+            return discussionId;
         }
 
         /**
-         * Sets the updated at.
-         *
-         * @param updatedAt the updated at value
-         */
-
-        public void setUpdatedAt(Date updatedAt) {
-            this.updatedAt = updatedAt;
-        }
-
-        /**
-         * Returns the project id.
+         * Returns the id.
          *
          * @return the result
          */
 
-        public Long getProjectId() {
-            return this.projectId;
-        }
-
-        /**
-         * Sets the project id.
-         *
-         * @param projectId the project id value
-         */
-
-        public void setProjectId(Long projectId) {
-            this.projectId = projectId;
-        }
-
-        /**
-         * Returns the attachment.
-         *
-         * @return the result
-         */
-
-        public String getAttachment() {
-            return attachment;
-        }
-
-        /**
-         * Sets the attachment.
-         *
-         * @param attachment the attachment value
-         */
-
-        public void setAttachment(String attachment) {
-            this.attachment = attachment;
+        public Long getId() {
+            return this.id;
         }
 
         /**
@@ -688,33 +544,13 @@ public class NoteEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the line code.
-         *
-         * @param lineCode the line code value
-         */
-
-        public void setLineCode(String lineCode) {
-            this.lineCode = lineCode;
-        }
-
-        /**
-         * Returns the commit id.
+         * Returns the note.
          *
          * @return the result
          */
 
-        public String getCommitId() {
-            return commitId;
-        }
-
-        /**
-         * Sets the commit id.
-         *
-         * @param commitId the commit id value
-         */
-
-        public void setCommitId(String commitId) {
-            this.commitId = commitId;
+        public String getNote() {
+            return note;
         }
 
         /**
@@ -728,33 +564,23 @@ public class NoteEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the noteable id.
-         *
-         * @param noteableId the noteable id value
-         */
-
-        public void setNoteableId(Long noteableId) {
-            this.noteableId = noteableId;
-        }
-
-        /**
-         * Returns the system.
+         * Returns the noteable type.
          *
          * @return the result
          */
 
-        public Boolean getSystem() {
-            return system;
+        public NoteableType getNoteableType() {
+            return noteableType;
         }
 
         /**
-         * Sets the system.
+         * Returns the project id.
          *
-         * @param system the system value
+         * @return the result
          */
 
-        public void setSystem(Boolean system) {
-            this.system = system;
+        public Long getProjectId() {
+            return this.projectId;
         }
 
         /**
@@ -768,13 +594,33 @@ public class NoteEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the st diff.
+         * Returns the system.
          *
-         * @param stDiff the st diff value
+         * @return the result
          */
 
-        public void setStDiff(Diff stDiff) {
-            this.stDiff = stDiff;
+        public Boolean getSystem() {
+            return system;
+        }
+
+        /**
+         * Returns the type.
+         *
+         * @return the result
+         */
+
+        public String getType() {
+            return type;
+        }
+
+        /**
+         * Returns the updated at.
+         *
+         * @return the result
+         */
+
+        public Date getUpdatedAt() {
+            return this.updatedAt;
         }
 
         /**
@@ -785,6 +631,156 @@ public class NoteEvent extends AbstractEvent {
 
         public String getUrl() {
             return url;
+        }
+
+        /**
+         * Executes the noteable type operation.
+         *
+         * @param notableType the notable type value
+         */
+
+        public void NoteableType(NoteableType notableType) {
+            this.noteableType = notableType;
+        }
+
+        /**
+         * Sets the attachment.
+         *
+         * @param attachment the attachment value
+         */
+
+        public void setAttachment(String attachment) {
+            this.attachment = attachment;
+        }
+
+        /**
+         * Sets the author id.
+         *
+         * @param authorId the author id value
+         */
+
+        public void setAuthorId(Long authorId) {
+            this.authorId = authorId;
+        }
+
+        /**
+         * Sets the commit id.
+         *
+         * @param commitId the commit id value
+         */
+
+        public void setCommitId(String commitId) {
+            this.commitId = commitId;
+        }
+
+        /**
+         * Sets the created at.
+         *
+         * @param createdAt the created at value
+         */
+
+        public void setCreatedAt(Date createdAt) {
+            this.createdAt = createdAt;
+        }
+
+        /**
+         * Sets the discussion id.
+         *
+         * @param discussionId the discussion id value
+         */
+
+        public void setDiscussionId(String discussionId) {
+            this.discussionId = discussionId;
+        }
+
+        /**
+         * Sets the id.
+         *
+         * @param id the id value
+         */
+
+        public void setId(Long id) {
+            this.id = id;
+        }
+
+        /**
+         * Sets the line code.
+         *
+         * @param lineCode the line code value
+         */
+
+        public void setLineCode(String lineCode) {
+            this.lineCode = lineCode;
+        }
+
+        /**
+         * Sets the note.
+         *
+         * @param note the note value
+         */
+
+        public void setNote(String note) {
+            this.note = note;
+        }
+
+        /**
+         * Sets the noteable id.
+         *
+         * @param noteableId the noteable id value
+         */
+
+        public void setNoteableId(Long noteableId) {
+            this.noteableId = noteableId;
+        }
+
+        /**
+         * Sets the project id.
+         *
+         * @param projectId the project id value
+         */
+
+        public void setProjectId(Long projectId) {
+            this.projectId = projectId;
+        }
+
+        /**
+         * Sets the st diff.
+         *
+         * @param stDiff the st diff value
+         */
+
+        public void setStDiff(Diff stDiff) {
+            this.stDiff = stDiff;
+        }
+
+        /**
+         * Sets the system.
+         *
+         * @param system the system value
+         */
+
+        public void setSystem(Boolean system) {
+            this.system = system;
+        }
+
+        /**
+         * Sets the type.
+         *
+         * @param type the type value
+         */
+
+        public void setType(String type) {
+            this.type = type;
+        }
+
+        /**
+         * Sets the updated at.
+         *
+         * @param updatedAt the updated at value
+         */
+
+        public void setUpdatedAt(Date updatedAt) {
+            this.updatedAt = updatedAt;
         }
 
         /**

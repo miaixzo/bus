@@ -26,8 +26,10 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
  *
  * <h2>Session lifecycle</h2>
  * <p>
- * Each session may hold native resources (IOReport subscriptions, device handles, etc.) that are released when
- * {@link #close()} is called. Always close the session when done, preferably via try-with-resources:
+ * A session may hold native resources such as IOReport subscriptions, NVML library references, ADL contexts, or device
+ * handles until {@link #close()} is called. A metric read after closing throws {@link IllegalStateException}; use
+ * {@link #isClosed()} to check the session or open a new one. Always close the session when done, preferably via
+ * try-with-resources:
  *
  * <pre>{@code
  * try (GpuStats stats = card.createStatsSession()) {
@@ -84,8 +86,8 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
  * <p>
  * All metric methods return {@code -1} (or {@code -1L} for {@code long} results) when the metric is unavailable on the
  * current platform, when the session has not yet accumulated enough samples to compute a delta, or when the underlying
- * native query fails. Callers should treat any negative return value as "not available" and display it accordingly
- * (e.g. "n/a") rather than as a meaningful measurement.
+ * native query fails. A closed session throws instead. Callers should treat any negative return value as "not
+ * available" and display it accordingly (e.g. "n/a") rather than as a meaningful measurement.
  *
  * <h2>Thread safety</h2>
  * <p>
@@ -104,11 +106,22 @@ public interface GpuStats extends AutoCloseable {
     void close();
 
     /**
-     * Returns {@code true} if {@link #close()} has been called on this session. Does not throw.
+     * Returns the current GPU core clock speed.
      *
-     * @return true if this session is closed
+     * @return core clock in MHz, or -1 if unavailable
+     * @throws IllegalStateException if the session has been closed; obtain a new session via
+     *                               {@link GraphicsCard#createStatsSession()}
      */
-    boolean isClosed();
+    long getCoreClockMhz();
+
+    /**
+     * Returns the GPU fan speed as a percentage of maximum.
+     *
+     * @return fan speed in the range 0.0 to 100.0, or -1 if unavailable
+     * @throws IllegalStateException if the session has been closed; obtain a new session via
+     *                               {@link GraphicsCard#createStatsSession()}
+     */
+    double getFanSpeedPercent();
 
     /**
      * Returns a snapshot of cumulative GPU active and idle ticks in opaque, platform-native units. The counters are
@@ -117,8 +130,11 @@ public interface GpuStats extends AutoCloseable {
      * <pre>{@code
      *
      * long dActive = curr.getActiveTicks() - prev.getActiveTicks();
+     *
      * long dIdle = curr.getIdleTicks() - prev.getIdleTicks();
+     *
      * long dTotal = dActive + dIdle;
+     *
      * double usagePercentage = dTotal > 0 ? dActive * 100.0 / dTotal : -1d;
      * }</pre>
      *
@@ -155,31 +171,13 @@ public interface GpuStats extends AutoCloseable {
     double getGpuUsage();
 
     /**
-     * Returns the amount of dedicated VRAM currently in use.
+     * Returns the current GPU memory clock speed.
      *
-     * @return bytes of VRAM in use, or -1 if unavailable
+     * @return memory clock in MHz, or -1 if unavailable
      * @throws IllegalStateException if the session has been closed; obtain a new session via
      *                               {@link GraphicsCard#createStatsSession()}
      */
-    long getVramUsed();
-
-    /**
-     * Returns the amount of shared system memory currently used by this GPU.
-     *
-     * @return bytes of shared memory in use, or -1 if unavailable
-     * @throws IllegalStateException if the session has been closed; obtain a new session via
-     *                               {@link GraphicsCard#createStatsSession()}
-     */
-    long getSharedMemoryUsed();
-
-    /**
-     * Returns the GPU temperature.
-     *
-     * @return temperature in degrees Celsius, or -1 if unavailable
-     * @throws IllegalStateException if the session has been closed; obtain a new session via
-     *                               {@link GraphicsCard#createStatsSession()}
-     */
-    double getTemperature();
+    long getMemoryClockMhz();
 
     /**
      * Returns the GPU power consumption. On backends that derive power from an energy counter (e.g. macOS Apple Silicon
@@ -204,30 +202,37 @@ public interface GpuStats extends AutoCloseable {
     double getPowerDraw();
 
     /**
-     * Returns the current GPU core clock speed.
+     * Returns the amount of shared system memory currently used by this GPU.
      *
-     * @return core clock in MHz, or -1 if unavailable
+     * @return bytes of shared memory in use, or -1 if unavailable
      * @throws IllegalStateException if the session has been closed; obtain a new session via
      *                               {@link GraphicsCard#createStatsSession()}
      */
-    long getCoreClockMhz();
+    long getSharedMemoryUsed();
 
     /**
-     * Returns the current GPU memory clock speed.
+     * Returns the GPU temperature.
      *
-     * @return memory clock in MHz, or -1 if unavailable
+     * @return temperature in degrees Celsius, or -1 if unavailable
      * @throws IllegalStateException if the session has been closed; obtain a new session via
      *                               {@link GraphicsCard#createStatsSession()}
      */
-    long getMemoryClockMhz();
+    double getTemperature();
 
     /**
-     * Returns the GPU fan speed as a percentage of maximum.
+     * Returns the amount of dedicated VRAM currently in use.
      *
-     * @return fan speed in the range 0.0 to 100.0, or -1 if unavailable
+     * @return bytes of VRAM in use, or -1 if unavailable
      * @throws IllegalStateException if the session has been closed; obtain a new session via
      *                               {@link GraphicsCard#createStatsSession()}
      */
-    double getFanSpeedPercent();
+    long getVramUsed();
+
+    /**
+     * Returns {@code true} if {@link #close()} has been called on this session. Does not throw.
+     *
+     * @return true if this session is closed
+     */
+    boolean isClosed();
 
 }

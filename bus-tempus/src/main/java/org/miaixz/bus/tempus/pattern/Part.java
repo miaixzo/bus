@@ -110,43 +110,6 @@ public enum Part {
     }
 
     /**
-     * Gets the {@code Part} for the given position index.
-     *
-     * @param i The position index (0-based).
-     * @return The corresponding {@code Part}.
-     */
-    public static Part of(final int i) {
-        return ENUMS[i];
-    }
-
-    /**
-     * Gets the corresponding {@link Calendar} field constant.
-     *
-     * @return The {@link Calendar} field constant.
-     */
-    public int getCalendarField() {
-        return this.calendarField;
-    }
-
-    /**
-     * Gets the minimum allowed value for this part.
-     *
-     * @return The minimum value.
-     */
-    public int getMin() {
-        return this.min;
-    }
-
-    /**
-     * Gets the maximum allowed value for this part.
-     *
-     * @return The maximum value.
-     */
-    public int getMax() {
-        return this.max;
-    }
-
-    /**
      * Checks if a given value is within the valid range for this part.
      *
      * @param value The value to check.
@@ -160,6 +123,43 @@ public enum Part {
                 max,
                 () -> new CrontabException("{} value {} out of range: [{} , {}]", this.name(), value, min, max));
         return value;
+    }
+
+    /**
+     * Gets the corresponding {@link Calendar} field constant.
+     *
+     * @return The {@link Calendar} field constant.
+     */
+    public int getCalendarField() {
+        return this.calendarField;
+    }
+
+    /**
+     * Gets the maximum allowed value for this part.
+     *
+     * @return The maximum value.
+     */
+    public int getMax() {
+        return this.max;
+    }
+
+    /**
+     * Gets the minimum allowed value for this part.
+     *
+     * @return The minimum value.
+     */
+    public int getMin() {
+        return this.min;
+    }
+
+    /**
+     * Gets the {@code Part} for the given position index.
+     *
+     * @param i The position index (0-based).
+     * @return The corresponding {@code Part}.
+     */
+    public static Part of(final int i) {
+        return ENUMS[i];
     }
 
 }

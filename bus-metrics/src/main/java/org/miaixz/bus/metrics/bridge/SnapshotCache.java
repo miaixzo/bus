@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.LongSupplier;
-import java.util.function.Supplier;
+
+import org.miaixz.bus.core.center.function.SupplierX;
 
 /**
  * Lock-free stale-while-refresh cache for immutable host snapshots.
@@ -40,6 +41,7 @@ public final class SnapshotCache<T> {
      * Lowest supported refresh interval.
      */
     private static final long MIN_TTL_NANOS = Duration.ofMillis(100).toNanos();
+
     /**
      * Highest supported refresh interval.
      */
@@ -48,31 +50,38 @@ public final class SnapshotCache<T> {
     /**
      * Supplies a fresh immutable snapshot.
      */
-    private final Supplier<T> source;
+    private final SupplierX<T> source;
+
     /**
      * Supplies monotonic nanosecond timestamps.
      */
     private final LongSupplier clock;
+
     /**
      * Configured refresh interval in nanoseconds.
      */
     private final long ttlNanos;
+
     /**
      * Most recent successful snapshot.
      */
     private final AtomicReference<T> value = new AtomicReference<>();
+
     /**
      * Timestamp of the most recent successful refresh.
      */
     private final AtomicLong successNanos = new AtomicLong(Long.MIN_VALUE);
+
     /**
      * TTL window in which a refresh was most recently attempted.
      */
     private final AtomicLong attemptedWindow = new AtomicLong(Long.MIN_VALUE);
+
     /**
      * Ensures that only one caller performs a refresh.
      */
     private final AtomicBoolean refreshing = new AtomicBoolean();
+
     /**
      * Most recent refresh failure, cleared by a successful refresh.
      */
@@ -84,7 +93,7 @@ public final class SnapshotCache<T> {
      * @param ttl    refresh interval
      * @param source snapshot supplier
      */
-    public SnapshotCache(Duration ttl, Supplier<T> source) {
+    public SnapshotCache(Duration ttl, SupplierX<T> source) {
         this(ttl, source, System::nanoTime);
     }
 
@@ -96,7 +105,7 @@ public final class SnapshotCache<T> {
      * @param clock  monotonic nanosecond clock
      * @throws IllegalArgumentException if the TTL is outside the supported range from 100 milliseconds to 60 seconds
      */
-    public SnapshotCache(Duration ttl, Supplier<T> source, LongSupplier clock) {
+    public SnapshotCache(Duration ttl, SupplierX<T> source, LongSupplier clock) {
         Objects.requireNonNull(ttl, "Cache TTL must not be null");
         this.source = Objects.requireNonNull(source, "Snapshot source must not be null");
         this.clock = Objects.requireNonNull(clock, "Monotonic clock must not be null");

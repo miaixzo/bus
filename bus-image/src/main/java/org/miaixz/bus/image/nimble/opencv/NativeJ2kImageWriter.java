@@ -30,7 +30,7 @@ import org.miaixz.bus.opencv.core.MatOfInt;
 import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 
 /**
- * Represents the NativeJ2kImageWriter type.
+ * ImageIO writer that converts images and write parameters for native JPEG 2000 encoding.
  *
  * @author Kimi Liu
  */
@@ -53,31 +53,6 @@ public class NativeJ2kImageWriter extends AbstractNativeImageWriter {
     @Override
     public ImageWriteParam getDefaultWriteParam() {
         return new J2kImageWriteParam(getLocale());
-    }
-
-    /**
-     * Gets the codec name.
-     *
-     * @return the codec name.
-     */
-    @Override
-    String codecName() {
-        return "JPEG2000";
-    }
-
-    /**
-     * Converts the image to a native matrix.
-     *
-     * @param image the image.
-     * @param param the write param.
-     * @param desc  the image descriptor.
-     * @return the native matrix.
-     */
-    @Override
-    ImageCV toMat(RenderedImage image, ImageWriteParam param, ImageDescriptor desc) {
-        // Band interleaved mode (PlanarConfiguration = 1) is converted to pixel interleaved.
-        // The J2K codec requires BGR as input color model.
-        return ImageConversion.toMat(image, param.getSourceRegion(), true, desc.isSigned());
     }
 
     /**
@@ -107,6 +82,31 @@ public class NativeJ2kImageWriter extends AbstractNativeImageWriter {
         params[Imgcodecs.DICOM_PARAM_COLOR_MODEL] = monochromeOrRgb(channels); // Photometric interpretation
         params[Imgcodecs.DICOM_PARAM_J2K_COMPRESSION_FACTOR] = j2kParams.getCompressionRatiofactor();
         return new MatOfInt(params);
+    }
+
+    /**
+     * Gets the codec name.
+     *
+     * @return the codec name.
+     */
+    @Override
+    String codecName() {
+        return "JPEG2000";
+    }
+
+    /**
+     * Converts the image to a native matrix.
+     *
+     * @param image the image.
+     * @param param the write param.
+     * @param desc  the image descriptor.
+     * @return the native matrix.
+     */
+    @Override
+    ImageCV toMat(RenderedImage image, ImageWriteParam param, ImageDescriptor desc) {
+        // Band interleaved mode (PlanarConfiguration = 1) is converted to pixel interleaved.
+        // The J2K codec requires BGR as input color model.
+        return ImageConversion.toMat(image, param.getSourceRegion(), true, desc.isSigned());
     }
 
 }

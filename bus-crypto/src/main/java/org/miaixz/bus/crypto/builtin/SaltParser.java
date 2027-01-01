@@ -99,29 +99,6 @@ public class SaltParser {
     }
 
     /**
-     * Creates an MD5-based {@code SaltParser} with the specified key length and algorithm.
-     *
-     * @param keyLength The desired key length in bytes.
-     * @param algorithm The algorithm name.
-     * @return A new {@code SaltParser} instance using MD5 as the digest algorithm.
-     */
-    public static SaltParser ofMd5(final int keyLength, final String algorithm) {
-        return of(MD5.of().getRaw(), keyLength, algorithm);
-    }
-
-    /**
-     * Creates a {@code SaltParser} with the specified message digest, key length, and algorithm.
-     *
-     * @param digest    The {@link MessageDigest} instance to use for key derivation.
-     * @param keyLength The desired key length in bytes.
-     * @param algorithm The algorithm name.
-     * @return A new {@code SaltParser} instance.
-     */
-    public static SaltParser of(final MessageDigest digest, final int keyLength, final String algorithm) {
-        return new SaltParser(digest, keyLength, algorithm);
-    }
-
-    /**
      * Derives a key and IV (Initialization Vector) from a password and salt. This method simulates OpenSSL's key
      * derivation function.
      *
@@ -154,6 +131,29 @@ public class SaltParser {
             keyAndIvResult[1] = Arrays.copyOfRange(keyAndIv, keyLength, keyLength + ivLength);
         }
         return keyAndIvResult;
+    }
+
+    /**
+     * Creates a {@code SaltParser} with the specified message digest, key length, and algorithm.
+     *
+     * @param digest    The {@link MessageDigest} instance to use for key derivation.
+     * @param keyLength The desired key length in bytes.
+     * @param algorithm The algorithm name.
+     * @return A new {@code SaltParser} instance.
+     */
+    public static SaltParser of(final MessageDigest digest, final int keyLength, final String algorithm) {
+        return new SaltParser(digest, keyLength, algorithm);
+    }
+
+    /**
+     * Creates an MD5-based {@code SaltParser} with the specified key length and algorithm.
+     *
+     * @param keyLength The desired key length in bytes.
+     * @param algorithm The algorithm name.
+     * @return A new {@code SaltParser} instance using MD5 as the digest algorithm.
+     */
+    public static SaltParser ofMd5(final int keyLength, final String algorithm) {
+        return of(MD5.of().getRaw(), keyLength, algorithm);
     }
 
 }

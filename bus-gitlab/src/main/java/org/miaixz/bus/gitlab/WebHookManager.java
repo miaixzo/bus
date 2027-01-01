@@ -78,6 +78,16 @@ public class WebHookManager implements HookManager {
     }
 
     /**
+     * Parses and verifies an Event instance from the HTTP request and fires it off to the registered listeners.
+     *
+     * @param request the HttpServletRequest to read the Event instance from
+     * @throws RelevantException if the parsed event is not supported
+     */
+    public void handleEvent(HttpServletRequest request) throws RelevantException {
+        handleRequest(request);
+    }
+
+    /**
      * Set the secret token that received hook events should be validated against.
      *
      * @param secretToken the secret token to verify against
@@ -87,13 +97,133 @@ public class WebHookManager implements HookManager {
     }
 
     /**
-     * Parses and verifies an Event instance from the HTTP request and fires it off to the registered listeners.
+     * Adds a WebHook event listener.
      *
-     * @param request the HttpServletRequest to read the Event instance from
-     * @throws RelevantException if the parsed event is not supported
+     * @param listener the SystemHookListener to add
      */
-    public void handleEvent(HttpServletRequest request) throws RelevantException {
-        handleRequest(request);
+    public void addListener(WebHookListener listener) {
+
+        if (!webhookListeners.contains(listener)) {
+            webhookListeners.add(listener);
+        }
+    }
+
+    /**
+     * Fire the event to the registered listeners.
+     *
+     * @param event the Event instance to fire to the registered event listeners
+     * @throws RelevantException if the event is not supported
+     */
+    public void fireEvent(Event event) throws RelevantException {
+
+        switch (event.getObjectKind()) {
+            case BuildEvent.OBJECT_KIND:
+                fireBuildEvent((BuildEvent) event);
+                break;
+
+            case IssueEvent.OBJECT_KIND:
+                fireIssueEvent((IssueEvent) event);
+                break;
+
+            case JobEvent.OBJECT_KIND:
+                fireJobEvent((JobEvent) event);
+                break;
+
+            case MergeRequestEvent.OBJECT_KIND:
+                fireMergeRequestEvent((MergeRequestEvent) event);
+                break;
+
+            case NoteEvent.OBJECT_KIND:
+                fireNoteEvent((NoteEvent) event);
+                break;
+
+            case PipelineEvent.OBJECT_KIND:
+                firePipelineEvent((PipelineEvent) event);
+                break;
+
+            case PushEvent.OBJECT_KIND:
+                firePushEvent((PushEvent) event);
+                break;
+
+            case TagPushEvent.OBJECT_KIND:
+                fireTagPushEvent((TagPushEvent) event);
+                break;
+
+            case WikiPageEvent.OBJECT_KIND:
+                fireWikiPageEvent((WikiPageEvent) event);
+                break;
+
+            case ReleaseEvent.OBJECT_KIND:
+                fireReleaseEvent((ReleaseEvent) event);
+                break;
+
+            case DeploymentEvent.OBJECT_KIND:
+                fireDeploymentEvent((DeploymentEvent) event);
+                break;
+
+            case WorkItemEvent.OBJECT_KIND:
+                fireWorkItemEvent((WorkItemEvent) event);
+                break;
+
+            default:
+                String message = "Unsupported event object_kind, object_kind=" + event.getObjectKind();
+                Logger.warn(
+                        false,
+                        "GitLab",
+                        "Webhook event rejected: objectKind={}, reason={}",
+                        event.getObjectKind(),
+                        "unsupportedObjectKind");
+                throw GitLabFailure.exception(message);
+        }
+    }
+
+    /**
+     * Verifies the provided Event and fires it off to the registered listeners.
+     *
+     * @param event the Event instance to handle
+     * @throws RelevantException if the event is not supported
+     */
+    public void handleEvent(Event event) throws RelevantException {
+
+        Logger.info(
+                true,
+                "GitLab",
+                "Webhook event dispatch requested: objectKind={}, listeners={}",
+                event.getObjectKind(),
+                webhookListeners.size());
+
+        switch (event.getObjectKind()) {
+            case BuildEvent.OBJECT_KIND:
+            case IssueEvent.OBJECT_KIND:
+            case JobEvent.OBJECT_KIND:
+            case MergeRequestEvent.OBJECT_KIND:
+            case NoteEvent.OBJECT_KIND:
+            case PipelineEvent.OBJECT_KIND:
+            case PushEvent.OBJECT_KIND:
+            case TagPushEvent.OBJECT_KIND:
+            case WikiPageEvent.OBJECT_KIND:
+            case ReleaseEvent.OBJECT_KIND:
+            case DeploymentEvent.OBJECT_KIND:
+            case WorkItemEvent.OBJECT_KIND:
+                fireEvent(event);
+                break;
+
+            default:
+                String message = "Unsupported event object_kind, object_kind=" + event.getObjectKind();
+                Logger.warn(
+                        false,
+                        "GitLab",
+                        "Webhook event rejected: objectKind={}, reason={}",
+                        event.getObjectKind(),
+                        "unsupportedObjectKind");
+                throw GitLabFailure.exception(message);
+        }
+        Logger.info(
+                false,
+                "GitLab",
+                "Webhook event dispatch completed: objectKind={}, listeners={}",
+                event.getObjectKind(),
+                webhookListeners.size());
     }
 
     /**
@@ -236,142 +366,12 @@ public class WebHookManager implements HookManager {
     }
 
     /**
-     * Verifies the provided Event and fires it off to the registered listeners.
-     *
-     * @param event the Event instance to handle
-     * @throws RelevantException if the event is not supported
-     */
-    public void handleEvent(Event event) throws RelevantException {
-
-        Logger.info(
-                true,
-                "GitLab",
-                "Webhook event dispatch requested: objectKind={}, listeners={}",
-                event.getObjectKind(),
-                webhookListeners.size());
-
-        switch (event.getObjectKind()) {
-            case BuildEvent.OBJECT_KIND:
-            case IssueEvent.OBJECT_KIND:
-            case JobEvent.OBJECT_KIND:
-            case MergeRequestEvent.OBJECT_KIND:
-            case NoteEvent.OBJECT_KIND:
-            case PipelineEvent.OBJECT_KIND:
-            case PushEvent.OBJECT_KIND:
-            case TagPushEvent.OBJECT_KIND:
-            case WikiPageEvent.OBJECT_KIND:
-            case ReleaseEvent.OBJECT_KIND:
-            case DeploymentEvent.OBJECT_KIND:
-            case WorkItemEvent.OBJECT_KIND:
-                fireEvent(event);
-                break;
-
-            default:
-                String message = "Unsupported event object_kind, object_kind=" + event.getObjectKind();
-                Logger.warn(
-                        false,
-                        "GitLab",
-                        "Webhook event rejected: objectKind={}, reason={}",
-                        event.getObjectKind(),
-                        "unsupportedObjectKind");
-                throw GitLabFailure.exception(message);
-        }
-        Logger.info(
-                false,
-                "GitLab",
-                "Webhook event dispatch completed: objectKind={}, listeners={}",
-                event.getObjectKind(),
-                webhookListeners.size());
-    }
-
-    /**
-     * Adds a WebHook event listener.
-     *
-     * @param listener the SystemHookListener to add
-     */
-    public void addListener(WebHookListener listener) {
-
-        if (!webhookListeners.contains(listener)) {
-            webhookListeners.add(listener);
-        }
-    }
-
-    /**
      * Removes a WebHook event listener.
      *
      * @param listener the SystemHookListener to remove
      */
     public void removeListener(WebHookListener listener) {
         webhookListeners.remove(listener);
-    }
-
-    /**
-     * Fire the event to the registered listeners.
-     *
-     * @param event the Event instance to fire to the registered event listeners
-     * @throws RelevantException if the event is not supported
-     */
-    public void fireEvent(Event event) throws RelevantException {
-
-        switch (event.getObjectKind()) {
-            case BuildEvent.OBJECT_KIND:
-                fireBuildEvent((BuildEvent) event);
-                break;
-
-            case IssueEvent.OBJECT_KIND:
-                fireIssueEvent((IssueEvent) event);
-                break;
-
-            case JobEvent.OBJECT_KIND:
-                fireJobEvent((JobEvent) event);
-                break;
-
-            case MergeRequestEvent.OBJECT_KIND:
-                fireMergeRequestEvent((MergeRequestEvent) event);
-                break;
-
-            case NoteEvent.OBJECT_KIND:
-                fireNoteEvent((NoteEvent) event);
-                break;
-
-            case PipelineEvent.OBJECT_KIND:
-                firePipelineEvent((PipelineEvent) event);
-                break;
-
-            case PushEvent.OBJECT_KIND:
-                firePushEvent((PushEvent) event);
-                break;
-
-            case TagPushEvent.OBJECT_KIND:
-                fireTagPushEvent((TagPushEvent) event);
-                break;
-
-            case WikiPageEvent.OBJECT_KIND:
-                fireWikiPageEvent((WikiPageEvent) event);
-                break;
-
-            case ReleaseEvent.OBJECT_KIND:
-                fireReleaseEvent((ReleaseEvent) event);
-                break;
-
-            case DeploymentEvent.OBJECT_KIND:
-                fireDeploymentEvent((DeploymentEvent) event);
-                break;
-
-            case WorkItemEvent.OBJECT_KIND:
-                fireWorkItemEvent((WorkItemEvent) event);
-                break;
-
-            default:
-                String message = "Unsupported event object_kind, object_kind=" + event.getObjectKind();
-                Logger.warn(
-                        false,
-                        "GitLab",
-                        "Webhook event rejected: objectKind={}, reason={}",
-                        event.getObjectKind(),
-                        "unsupportedObjectKind");
-                throw GitLabFailure.exception(message);
-        }
     }
 
     /**
@@ -383,6 +383,18 @@ public class WebHookManager implements HookManager {
     protected void fireBuildEvent(BuildEvent buildEvent) {
         for (WebHookListener listener : webhookListeners) {
             listener.onBuildEvent(buildEvent);
+        }
+    }
+
+    /**
+     * Executes the fire deployment event operation.
+     *
+     * @param deploymentEvent the deployment event value
+     */
+
+    protected void fireDeploymentEvent(DeploymentEvent deploymentEvent) {
+        for (WebHookListener listener : webhookListeners) {
+            listener.onDeploymentEvent(deploymentEvent);
         }
     }
 
@@ -459,6 +471,18 @@ public class WebHookManager implements HookManager {
     }
 
     /**
+     * Executes the fire release event operation.
+     *
+     * @param releaseEvent the release event value
+     */
+
+    protected void fireReleaseEvent(ReleaseEvent releaseEvent) {
+        for (WebHookListener listener : webhookListeners) {
+            listener.onReleaseEvent(releaseEvent);
+        }
+    }
+
+    /**
      * Executes the fire tag push event operation.
      *
      * @param tagPushEvent the tag push event value
@@ -483,18 +507,6 @@ public class WebHookManager implements HookManager {
     }
 
     /**
-     * Executes the fire deployment event operation.
-     *
-     * @param deploymentEvent the deployment event value
-     */
-
-    protected void fireDeploymentEvent(DeploymentEvent deploymentEvent) {
-        for (WebHookListener listener : webhookListeners) {
-            listener.onDeploymentEvent(deploymentEvent);
-        }
-    }
-
-    /**
      * Executes the fire work item event operation.
      *
      * @param workItemEvent the work item event value
@@ -503,18 +515,6 @@ public class WebHookManager implements HookManager {
     protected void fireWorkItemEvent(WorkItemEvent workItemEvent) {
         for (WebHookListener listener : webhookListeners) {
             listener.onWorkItemEvent(workItemEvent);
-        }
-    }
-
-    /**
-     * Executes the fire release event operation.
-     *
-     * @param releaseEvent the release event value
-     */
-
-    protected void fireReleaseEvent(ReleaseEvent releaseEvent) {
-        for (WebHookListener listener : webhookListeners) {
-            listener.onReleaseEvent(releaseEvent);
         }
     }
 

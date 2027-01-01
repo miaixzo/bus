@@ -117,37 +117,64 @@ public class Json2Dcm {
     }
 
     /**
-     * Parses a JSON file and populates an {@link Attributes} object.
-     *
-     * @param fname The name of the JSON file, or "-" for standard input.
-     * @param attrs The {@link Attributes} object to populate.
-     * @return The {@link JSONReader} used for parsing.
-     * @throws IOException if an I/O error occurs.
+     * Deletes any temporary bulk data files that were created during the parsing process.
      */
-    private static JSONReader parseJSON(String fname, Attributes attrs) throws IOException {
-        try (InputStream in = fname.equals(Symbol.MINUS) ? System.in : new FileInputStream(fname)) {
-            JSONReader reader = new JSONReader(Json.createParser(new InputStreamReader(in, Charset.UTF_8)));
-            reader.readDataset(attrs);
-            return reader;
+    public void delBulkDataFiles() {
+        if (bulkDataFiles != null) {
+            for (File f : bulkDataFiles) {
+                if (!f.delete()) {
+                    // Log or handle the failure to delete the file
+                }
+            }
         }
     }
 
     /**
-     * Sets the mode for including bulk data.
+     * Reads a DICOM JSON file and merges its content into the current dataset.
      *
-     * @param includeBulkData The bulk data inclusion mode.
+     * @param fname The name of the JSON file.
+     * @throws Exception if an error occurs during parsing or merging.
      */
-    public void setIncludeBulkData(ImageInputStream.IncludeBulkData includeBulkData) {
-        this.includeBulkData = includeBulkData;
+    public void mergeJSON(String fname) throws Exception {
+        if (dataset == null) {
+            dataset = new Attributes();
+        }
+        JSONReader reader = parseJSON(fname, dataset);
+        Attributes fmi2 = reader.getFileMetaInformation();
+        if (fmi2 != null) {
+            if (fmi != null) {
+                fmi.addAll(fmi2);
+            } else {
+                fmi = fmi2;
+            }
+        }
     }
 
     /**
-     * Sets whether to concatenate bulk data into a single file.
+     * Parses a DICOM input stream to provide a base dataset.
      *
-     * @param catBlkFiles {@code true} to concatenate.
+     * @param dis The DICOM input stream.
+     * @throws IOException if an I/O error occurs.
      */
-    public void setConcatenateBulkDataFiles(boolean catBlkFiles) {
-        this.catBlkFiles = catBlkFiles;
+    public void parse(ImageInputStream dis) throws IOException {
+        dis.setIncludeBulkData(includeBulkData);
+        dis.setBulkDataDescriptor(bulkDataDescriptor);
+        dis.setBulkDataDirectory(blkDirectory);
+        dis.setBulkDataFilePrefix(blkFilePrefix);
+        dis.setBulkDataFileSuffix(blkFileSuffix);
+        dis.setConcatenateBulkDataFiles(catBlkFiles);
+        dataset = dis.readDataset();
+        fmi = dis.getFileMetaInformation();
+        bulkDataFiles = dis.getBulkDataFiles();
+    }
+
+    /**
+     * Sets the directory for storing bulk data files.
+     *
+     * @param blkDirectory The bulk data directory.
+     */
+    public void setBulkDataDirectory(File blkDirectory) {
+        this.blkDirectory = blkDirectory;
     }
 
     /**
@@ -169,12 +196,12 @@ public class Json2Dcm {
     }
 
     /**
-     * Sets the directory for storing bulk data files.
+     * Sets the length thresholds for treating data as bulk data.
      *
-     * @param blkDirectory The bulk data directory.
+     * @param thresholds An array of threshold strings.
      */
-    public void setBulkDataDirectory(File blkDirectory) {
-        this.blkDirectory = blkDirectory;
+    public void setBulkDataLengthsThresholdsFromStrings(String[] thresholds) {
+        bulkDataDescriptor.setLengthsThresholdsFromStrings(thresholds);
     }
 
     /**
@@ -187,12 +214,39 @@ public class Json2Dcm {
     }
 
     /**
-     * Sets the length thresholds for treating data as bulk data.
+     * Sets whether to concatenate bulk data into a single file.
      *
-     * @param thresholds An array of threshold strings.
+     * @param catBlkFiles {@code true} to concatenate.
      */
-    public void setBulkDataLengthsThresholdsFromStrings(String[] thresholds) {
-        bulkDataDescriptor.setLengthsThresholdsFromStrings(thresholds);
+    public void setConcatenateBulkDataFiles(boolean catBlkFiles) {
+        this.catBlkFiles = catBlkFiles;
+    }
+
+    /**
+     * Sets the encoding options for writing the DICOM file.
+     *
+     * @param encOpts The encoding options.
+     */
+    public void setEncodingOptions(ImageEncodingOptions encOpts) {
+        this.encOpts = encOpts;
+    }
+
+    /**
+     * Sets the mode for including bulk data.
+     *
+     * @param includeBulkData The bulk data inclusion mode.
+     */
+    public void setIncludeBulkData(ImageInputStream.IncludeBulkData includeBulkData) {
+        this.includeBulkData = includeBulkData;
+    }
+
+    /**
+     * Sets whether to exclude the File Meta Information from the output file.
+     *
+     * @param nofmi {@code true} to exclude FMI.
+     */
+    public void setNoFileMetaInformation(boolean nofmi) {
+        this.nofmi = nofmi;
     }
 
     /**
@@ -211,24 +265,6 @@ public class Json2Dcm {
      */
     public void setWithFileMetaInformation(boolean withfmi) {
         this.withfmi = withfmi;
-    }
-
-    /**
-     * Sets whether to exclude the File Meta Information from the output file.
-     *
-     * @param nofmi {@code true} to exclude FMI.
-     */
-    public void setNoFileMetaInformation(boolean nofmi) {
-        this.nofmi = nofmi;
-    }
-
-    /**
-     * Sets the encoding options for writing the DICOM file.
-     *
-     * @param encOpts The encoding options.
-     */
-    public void setEncodingOptions(ImageEncodingOptions encOpts) {
-        this.encOpts = encOpts;
     }
 
     /**
@@ -255,54 +291,18 @@ public class Json2Dcm {
     }
 
     /**
-     * Deletes any temporary bulk data files that were created during the parsing process.
-     */
-    public void delBulkDataFiles() {
-        if (bulkDataFiles != null) {
-            for (File f : bulkDataFiles) {
-                if (!f.delete()) {
-                    // Log or handle the failure to delete the file
-                }
-            }
-        }
-    }
-
-    /**
-     * Parses a DICOM input stream to provide a base dataset.
+     * Parses a JSON file and populates an {@link Attributes} object.
      *
-     * @param dis The DICOM input stream.
+     * @param fname The name of the JSON file, or "-" for standard input.
+     * @param attrs The {@link Attributes} object to populate.
+     * @return The {@link JSONReader} used for parsing.
      * @throws IOException if an I/O error occurs.
      */
-    public void parse(ImageInputStream dis) throws IOException {
-        dis.setIncludeBulkData(includeBulkData);
-        dis.setBulkDataDescriptor(bulkDataDescriptor);
-        dis.setBulkDataDirectory(blkDirectory);
-        dis.setBulkDataFilePrefix(blkFilePrefix);
-        dis.setBulkDataFileSuffix(blkFileSuffix);
-        dis.setConcatenateBulkDataFiles(catBlkFiles);
-        dataset = dis.readDataset();
-        fmi = dis.getFileMetaInformation();
-        bulkDataFiles = dis.getBulkDataFiles();
-    }
-
-    /**
-     * Reads a DICOM JSON file and merges its content into the current dataset.
-     *
-     * @param fname The name of the JSON file.
-     * @throws Exception if an error occurs during parsing or merging.
-     */
-    public void mergeJSON(String fname) throws Exception {
-        if (dataset == null) {
-            dataset = new Attributes();
-        }
-        JSONReader reader = parseJSON(fname, dataset);
-        Attributes fmi2 = reader.getFileMetaInformation();
-        if (fmi2 != null) {
-            if (fmi != null) {
-                fmi.addAll(fmi2);
-            } else {
-                fmi = fmi2;
-            }
+    private static JSONReader parseJSON(String fname, Attributes attrs) throws IOException {
+        try (InputStream in = fname.equals(Symbol.MINUS) ? System.in : new FileInputStream(fname)) {
+            JSONReader reader = new JSONReader(Json.createParser(new InputStreamReader(in, Charset.UTF_8)));
+            reader.readDataset(attrs);
+            return reader;
         }
     }
 

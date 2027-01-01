@@ -55,28 +55,6 @@ public class MemoryCollector implements Collector {
     }
 
     /**
-     * Increments the hit count for a specific cache pattern.
-     *
-     * @param pattern The name of the cache pattern or group.
-     * @param count   The number of hits to add.
-     */
-    @Override
-    public void hitIncr(String pattern, int count) {
-        hitMap.computeIfAbsent(pattern, (k) -> new AtomicLong()).addAndGet(count);
-    }
-
-    /**
-     * Increments the request count for a specific cache pattern.
-     *
-     * @param pattern The name of the cache pattern or group.
-     * @param count   The number of requests to add.
-     */
-    @Override
-    public void reqIncr(String pattern, int count) {
-        requireMap.computeIfAbsent(pattern, (k) -> new AtomicLong()).addAndGet(count);
-    }
-
-    /**
      * Retrieves a snapshot of the current cache hit rate statistics for all patterns.
      * <p>
      * It calculates the hit rate for each pattern and also provides a summary of the global hit rate.
@@ -105,6 +83,28 @@ public class MemoryCollector implements Collector {
         // Add the global hit rate statistics.
         result.put(summaryName(), Snapshot.newInstance(totalHit, totalRequired));
         return result;
+    }
+
+    /**
+     * Increments the hit count for a specific cache pattern.
+     *
+     * @param pattern The name of the cache pattern or group.
+     * @param count   The number of hits to add.
+     */
+    @Override
+    public void hitIncr(String pattern, int count) {
+        hitMap.computeIfAbsent(pattern, (k) -> new AtomicLong()).addAndGet(count);
+    }
+
+    /**
+     * Increments the request count for a specific cache pattern.
+     *
+     * @param pattern The name of the cache pattern or group.
+     * @param count   The number of requests to add.
+     */
+    @Override
+    public void reqIncr(String pattern, int count) {
+        requireMap.computeIfAbsent(pattern, (k) -> new AtomicLong()).addAndGet(count);
     }
 
     /**

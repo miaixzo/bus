@@ -30,16 +30,16 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 public interface IOReportCpuSampler extends AutoCloseable {
 
     /**
+     * Releases native resources held by the sampler.
+     */
+    @Override
+    void close();
+
+    /**
      * Samples CPU residency deltas since the previous sample.
      *
      * @return the residency delta, or {@code null} when no previous sample exists or sampling fails
      */
     CpuResidencySample sampleResidencyDelta();
-
-    /**
-     * Releases native resources held by the sampler.
-     */
-    @Override
-    void close();
 
 }

@@ -32,7 +32,7 @@ import org.miaixz.bus.image.nimble.codec.ImageWriterFactory;
 import org.miaixz.bus.image.nimble.extend.ImageWriterExtension;
 
 /**
- * Represents the JsonImageWriterConfiguration type.
+ * JSON configuration extension for device-specific image-writer factories and their parameters.
  *
  * @author Kimi Liu
  */
@@ -43,35 +43,6 @@ public class JsonImageWriterConfiguration extends JsonConfigurationExtension {
      */
     public JsonImageWriterConfiguration() {
         // No initialization required.
-    }
-
-    /**
-     * Stores the to.
-     *
-     * @param device the device.
-     * @param writer the writer.
-     */
-    @Override
-    protected void storeTo(Device device, JSONWriter writer) {
-        ImageWriterExtension ext = device.getDeviceExtension(ImageWriterExtension.class);
-        if (ext == null)
-            return;
-
-        writer.writeStartArray("dcmImageWriter");
-        for (Map.Entry<String, ImageWriterFactory.ImageWriterParam> entry : ext.getImageWriterFactory().getEntries()) {
-            writer.writeStartObject();
-            String tsuid = entry.getKey();
-            ImageWriterFactory.ImageWriterParam param = entry.getValue();
-            writer.writeNotNullOrDef("dicomTransferSyntax", tsuid, null);
-            writer.writeNotNullOrDef("dcmIIOFormatName", param.formatName, null);
-            writer.writeNotNullOrDef("dcmJavaClassName", param.className, null);
-            writer.writeNotNullOrDef("dcmPatchJPEGLS", param.patchJPEGLS, null);
-            writer.writeNotEmpty("dcmImageWriteParam", param.imageWriteParams);
-
-            writer.writeEnd();
-        }
-
-        writer.writeEnd();
     }
 
     /**
@@ -129,6 +100,35 @@ public class JsonImageWriterConfiguration extends JsonConfigurationExtension {
         }
         device.addDeviceExtension(new ImageWriterExtension(factory));
         return true;
+    }
+
+    /**
+     * Stores the to.
+     *
+     * @param device the device.
+     * @param writer the writer.
+     */
+    @Override
+    protected void storeTo(Device device, JSONWriter writer) {
+        ImageWriterExtension ext = device.getDeviceExtension(ImageWriterExtension.class);
+        if (ext == null)
+            return;
+
+        writer.writeStartArray("dcmImageWriter");
+        for (Map.Entry<String, ImageWriterFactory.ImageWriterParam> entry : ext.getImageWriterFactory().getEntries()) {
+            writer.writeStartObject();
+            String tsuid = entry.getKey();
+            ImageWriterFactory.ImageWriterParam param = entry.getValue();
+            writer.writeNotNullOrDef("dicomTransferSyntax", tsuid, null);
+            writer.writeNotNullOrDef("dcmIIOFormatName", param.formatName, null);
+            writer.writeNotNullOrDef("dcmJavaClassName", param.className, null);
+            writer.writeNotNullOrDef("dcmPatchJPEGLS", param.patchJPEGLS, null);
+            writer.writeNotEmpty("dcmImageWriteParam", param.imageWriteParams);
+
+            writer.writeEnd();
+        }
+
+        writer.writeEnd();
     }
 
 }

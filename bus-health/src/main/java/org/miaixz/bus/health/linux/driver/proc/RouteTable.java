@@ -59,6 +59,16 @@ public final class RouteTable {
     }
 
     /**
+     * Queries and parses {@code /proc/net/ipv6_route}.
+     *
+     * @param ifIndexByName Interface name to index map.
+     * @return The parsed IPv6 routes.
+     */
+    public static List<IPRoute> queryIpv6Routes(Map<String, Integer> ifIndexByName) {
+        return parseIpv6Routes(Builder.readFile(ProcPath.IPV6_ROUTE), ifIndexByName);
+    }
+
+    /**
      * Parses {@code /proc/net/route} content.
      *
      * @param lines         The file lines.
@@ -87,16 +97,6 @@ public final class RouteTable {
                             (flags & Normal._4) != Normal._0 || prefixLength == Normal._32));
         }
         return routes;
-    }
-
-    /**
-     * Queries and parses {@code /proc/net/ipv6_route}.
-     *
-     * @param ifIndexByName Interface name to index map.
-     * @return The parsed IPv6 routes.
-     */
-    public static List<IPRoute> queryIpv6Routes(Map<String, Integer> ifIndexByName) {
-        return parseIpv6Routes(Builder.readFile(ProcPath.IPV6_ROUTE), ifIndexByName);
     }
 
     /**
@@ -130,6 +130,21 @@ public final class RouteTable {
     }
 
     /**
+     * Looks up an interface index by name.
+     *
+     * @param name          The interface name.
+     * @param ifIndexByName Interface name to index map.
+     * @return The interface index, or {@code -1}.
+     */
+    private static int indexOfInterface(String name, Map<String, Integer> ifIndexByName) {
+        if (name.isEmpty()) {
+            return Normal.__1;
+        }
+        Integer index = ifIndexByName.get(name);
+        return index == null ? Normal.__1 : index;
+    }
+
+    /**
      * Tests whether a token has a fixed-length hexadecimal shape.
      *
      * @param token  The token.
@@ -148,21 +163,6 @@ public final class RouteTable {
             }
         }
         return true;
-    }
-
-    /**
-     * Looks up an interface index by name.
-     *
-     * @param name          The interface name.
-     * @param ifIndexByName Interface name to index map.
-     * @return The interface index, or {@code -1}.
-     */
-    private static int indexOfInterface(String name, Map<String, Integer> ifIndexByName) {
-        if (name.isEmpty()) {
-            return Normal.__1;
-        }
-        Integer index = ifIndexByName.get(name);
-        return index == null ? Normal.__1 : index;
     }
 
 }

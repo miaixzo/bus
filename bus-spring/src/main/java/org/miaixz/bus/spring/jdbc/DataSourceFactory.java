@@ -74,6 +74,26 @@ public class DataSourceFactory {
     }
 
     /**
+     * Creates and binds one concrete datasource.
+     *
+     * @param definition normalized datasource definition
+     * @return configured datasource instance
+     */
+    public DataSource create(DataSourceDefinition definition) {
+        String typeName = StringKit.isEmpty(definition.getType()) ? this.defaultType : definition.getType();
+        try {
+            Class<? extends DataSource> type = Class.forName(typeName).asSubclass(DataSource.class);
+            Map<String, Object> properties = properties(definition);
+            ConfigurationPropertySource source = new MapConfigurationPropertySource(properties);
+            Binder binder = new Binder(source.withAliases(ALIASES));
+            return binder.bind(ConfigurationPropertyName.EMPTY, Bindable.of(type)).get();
+        } catch (Exception e) {
+            throw new IllegalArgumentException(
+                    "Cannot create datasource '" + definition.getName() + "' with type: " + typeName, e);
+        }
+    }
+
+    /**
      * Converts one definition to canonical bindable pool properties.
      *
      * @param definition normalized datasource definition
@@ -99,26 +119,6 @@ public class DataSourceFactory {
     private static void put(Map<String, Object> properties, String name, Object value) {
         if (value != null) {
             properties.put(name, value);
-        }
-    }
-
-    /**
-     * Creates and binds one concrete datasource.
-     *
-     * @param definition normalized datasource definition
-     * @return configured datasource instance
-     */
-    public DataSource create(DataSourceDefinition definition) {
-        String typeName = StringKit.isEmpty(definition.getType()) ? this.defaultType : definition.getType();
-        try {
-            Class<? extends DataSource> type = Class.forName(typeName).asSubclass(DataSource.class);
-            Map<String, Object> properties = properties(definition);
-            ConfigurationPropertySource source = new MapConfigurationPropertySource(properties);
-            Binder binder = new Binder(source.withAliases(ALIASES));
-            return binder.bind(ConfigurationPropertyName.EMPTY, Bindable.of(type)).get();
-        } catch (Exception e) {
-            throw new IllegalArgumentException(
-                    "Cannot create datasource '" + definition.getName() + "' with type: " + typeName, e);
         }
     }
 

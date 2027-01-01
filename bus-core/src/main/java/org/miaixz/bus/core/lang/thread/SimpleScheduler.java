@@ -85,7 +85,6 @@ public class SimpleScheduler<T> {
      * in the {@link #run()} method and provide a way to retrieve the current result via {@link #getResult()}.
      *
      * @param <T> The type of the result produced by the job.
-     * @author Kimi Liu
      */
     public interface Job<T> extends Runnable {
 

@@ -32,10 +32,12 @@ public final class TransactionScope {
      * Engine transaction status retained by this scope without exposing it to business callers.
      */
     private final TransactionStatus status;
+
     /**
      * Thread that created this handle and is allowed to change the transaction state.
      */
     private final Thread owner = Thread.currentThread();
+
     /**
      * Whether the owning callback has not yet released this scope.
      */
@@ -48,21 +50,6 @@ public final class TransactionScope {
      */
     TransactionScope(TransactionStatus status) {
         this.status = status;
-    }
-
-    /**
-     * Expires this handle when its owning transaction callback exits.
-     */
-    void finish() {
-        active = false;
-    }
-
-    /**
-     * Rejects a completed scope or access from a thread other than its owner.
-     */
-    private void requireActive() {
-        if (!active || owner != Thread.currentThread() || status.isCompleted())
-            throw new IllegalStateException("Transaction scope is no longer active on this thread");
     }
 
     /**
@@ -86,16 +73,6 @@ public final class TransactionScope {
     }
 
     /**
-     * Marks the current transaction for rollback without replacing the operation's result.
-     *
-     * @throws IllegalStateException if the scope has expired or the current thread is not its owner
-     */
-    public void setRollbackOnly() {
-        requireActive();
-        status.setRollbackOnly();
-    }
-
-    /**
      * Creates an automatically released savepoint in this transaction.
      *
      * @return savepoint handle owned by the current transaction scope
@@ -111,9 +88,32 @@ public final class TransactionScope {
     }
 
     /**
-     * A savepoint belongs only to its creating transaction and thread.
+     * Marks the current transaction for rollback without replacing the operation's result.
      *
-     * @author Kimi Liu
+     * @throws IllegalStateException if the scope has expired or the current thread is not its owner
+     */
+    public void setRollbackOnly() {
+        requireActive();
+        status.setRollbackOnly();
+    }
+
+    /**
+     * Expires this handle when its owning transaction callback exits.
+     */
+    void finish() {
+        active = false;
+    }
+
+    /**
+     * Rejects a completed scope or access from a thread other than its owner.
+     */
+    private void requireActive() {
+        if (!active || owner != Thread.currentThread() || status.isCompleted())
+            throw new IllegalStateException("Transaction scope is no longer active on this thread");
+    }
+
+    /**
+     * A savepoint belongs only to its creating transaction and thread.
      */
     public final class Savepoint implements AutoCloseable {
 
@@ -121,6 +121,7 @@ public final class TransactionScope {
          * Engine savepoint token belonging to the enclosing transaction scope.
          */
         private final Object value;
+
         /**
          * Whether the savepoint has already been released.
          */
@@ -133,22 +134,6 @@ public final class TransactionScope {
          */
         private Savepoint(Object value) {
             this.value = value;
-        }
-
-        /**
-         * Rolls back work since this savepoint while keeping the enclosing transaction usable.
-         *
-         * @throws IllegalStateException if the owning scope is no longer active on this thread
-         */
-        public void rollback() {
-            requireActive();
-            if (closed)
-                throw new IllegalStateException("Savepoint is already released");
-            try {
-                status.rollbackToSavepoint(value);
-            } catch (RuntimeException failure) {
-                throw JdbcErrorTranslator.translate(failure);
-            }
         }
 
         /**
@@ -166,6 +151,22 @@ public final class TransactionScope {
                 } catch (RuntimeException failure) {
                     throw JdbcErrorTranslator.translate(failure);
                 }
+            }
+        }
+
+        /**
+         * Rolls back work since this savepoint while keeping the enclosing transaction usable.
+         *
+         * @throws IllegalStateException if the owning scope is no longer active on this thread
+         */
+        public void rollback() {
+            requireActive();
+            if (closed)
+                throw new IllegalStateException("Savepoint is already released");
+            try {
+                status.rollbackToSavepoint(value);
+            } catch (RuntimeException failure) {
+                throw JdbcErrorTranslator.translate(failure);
             }
         }
 

@@ -25,6 +25,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
@@ -49,7 +50,7 @@ public class WrapperProperties {
      *
      * @param enabled whether wrapper integration is enabled
      */
-    public WrapperProperties(@DefaultValue("false") boolean enabled) {
+    public WrapperProperties(@DefaultValue(Normal.FALSE) boolean enabled) {
         this.enabled = enabled;
     }
 

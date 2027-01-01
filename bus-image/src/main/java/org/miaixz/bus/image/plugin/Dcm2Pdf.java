@@ -124,8 +124,6 @@ public class Dcm2Pdf {
 
     /**
      * An enumeration of supported encapsulated file types, mapping SOP Class UIDs to file extensions.
-     *
-     * @author Kimi Liu
      */
     enum FileType {
 
@@ -197,15 +195,6 @@ public class Dcm2Pdf {
         }
 
         /**
-         * Gets the SOP Class UID of this file type.
-         *
-         * @return The SOP Class UID.
-         */
-        private String getSOPClass() {
-            return sopClass;
-        }
-
-        /**
          * Gets the file extension of this file type.
          *
          * @return The file extension.
@@ -214,12 +203,19 @@ public class Dcm2Pdf {
             return fileExt;
         }
 
+        /**
+         * Gets the SOP Class UID of this file type.
+         *
+         * @return The SOP Class UID.
+         */
+        private String getSOPClass() {
+            return sopClass;
+        }
+
     }
 
     /**
      * A {@link SimpleFileVisitor} that walks a file tree and converts DICOM files containing encapsulated documents.
-     *
-     * @author Kimi Liu
      */
     class Dcm2PdfFileVisitor extends SimpleFileVisitor<Path> {
 

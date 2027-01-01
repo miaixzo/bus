@@ -2,12 +2,18 @@
   {
     "latest": true,
     "metadata-version": "3.3.0",
-    "description": "A high performance caching library",
+    "source-code-url": "https://repo.maven.apache.org/maven2/com/github/ben-manes/caffeine/caffeine/$version$/caffeine-$version$-sources.jar",
+    "repository-url": "https://github.com/ben-manes/caffeine",
+    "documentation-url": "https://repo.maven.apache.org/maven2/com/github/ben-manes/caffeine/caffeine/$version$/caffeine-$version$-javadoc.jar",
+    "description": "Caffeine provides in-memory caches with size limits, expiration, loading and removal notifications.",
     "tested-versions": [
       "3.2.0",
       "3.2.4",
       "3.3.0",
       "3.3.1"
+    ],
+    "allowed-packages": [
+      "com.github.benmanes.caffeine"
     ]
   }
 ]

@@ -41,16 +41,6 @@ public class MiConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Mi platform key.
-     *
-     * @return stable Mi platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return MiManifest.ID;
-    }
-
-    /**
      * Binds the Mi manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -61,6 +51,16 @@ public class MiConnector implements VendorConnector {
                 new MiManifest(),
                 VendorRegistry.options(MiOptions::new),
                 List.of(VendorRegistry.adapter(MiManifest.class, MiSourceAdapter::new, MiManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Mi platform key.
+     *
+     * @return stable Mi platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return MiManifest.ID;
     }
 
 }

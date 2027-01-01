@@ -104,33 +104,6 @@ public class BOMInputStream extends InputStream {
     }
 
     /**
-     * Returns the default character set used by this stream.
-     *
-     * @return The default character set.
-     */
-    public String getDefaultCharset() {
-        return this.defaultCharset;
-    }
-
-    /**
-     * Returns the character set detected from the BOM, or the default character set if no BOM is present. This method
-     * triggers the BOM detection and removal if it hasn't been performed yet.
-     *
-     * @return The detected or default character set.
-     * @throws InternalException If an {@link IOException} occurs during BOM detection.
-     */
-    public String getCharset() {
-        if (!this.initialized) {
-            try {
-                init();
-            } catch (final IOException ex) {
-                throw new InternalException(ex);
-            }
-        }
-        return this.charset;
-    }
-
-    /**
      * Closes the underlying input stream.
      *
      * @throws IOException If an I/O error occurs.
@@ -153,6 +126,33 @@ public class BOMInputStream extends InputStream {
     public int read() throws IOException {
         this.initialized = true;
         return in.read();
+    }
+
+    /**
+     * Returns the character set detected from the BOM, or the default character set if no BOM is present. This method
+     * triggers the BOM detection and removal if it hasn't been performed yet.
+     *
+     * @return The detected or default character set.
+     * @throws InternalException If an {@link IOException} occurs during BOM detection.
+     */
+    public String getCharset() {
+        if (!this.initialized) {
+            try {
+                init();
+            } catch (final IOException ex) {
+                throw new InternalException(ex);
+            }
+        }
+        return this.charset;
+    }
+
+    /**
+     * Returns the default character set used by this stream.
+     *
+     * @return The default character set.
+     */
+    public String getDefaultCharset() {
+        return this.defaultCharset;
     }
 
     /**

@@ -94,61 +94,13 @@ public class VirtualFile extends File {
     }
 
     /**
-     * Gets the resource representing the file's content.
-     *
-     * @return The content resource, which may be null.
-     */
-    public Resource getContent() {
-        return this.content;
-    }
-
-    /**
-     * Gets the file's content as a byte array.
-     *
-     * @return A byte array of the file's content, or null if there is no content.
-     */
-    public byte[] getBytes() {
-        return null != this.content ? this.content.readBytes() : null;
-    }
-
-    /**
-     * Tests if this file exists.
-     *
-     * @return {@code true} if the content resource is not null, {@code false} otherwise.
-     */
-    @Override
-    public boolean exists() {
-        return null != this.content;
-    }
-
-    /**
-     * Tests if this is a regular file.
-     *
-     * @return always {@code true}.
-     */
-    @Override
-    public boolean isFile() {
-        return true;
-    }
-
-    /**
-     * Tests if this is a directory.
+     * Tests if the application can execute this file.
      *
      * @return always {@code false}.
      */
     @Override
-    public boolean isDirectory() {
+    public boolean canExecute() {
         return false;
-    }
-
-    /**
-     * Gets the length of the file's content in bytes.
-     *
-     * @return The file length in bytes, or 0 if the file does not exist.
-     */
-    @Override
-    public long length() {
-        return null != this.content ? this.content.size() : 0L;
     }
 
     /**
@@ -172,13 +124,33 @@ public class VirtualFile extends File {
     }
 
     /**
-     * Tests if the application can execute this file.
+     * Tests if this file exists.
+     *
+     * @return {@code true} if the content resource is not null, {@code false} otherwise.
+     */
+    @Override
+    public boolean exists() {
+        return null != this.content;
+    }
+
+    /**
+     * Tests if this is a directory.
      *
      * @return always {@code false}.
      */
     @Override
-    public boolean canExecute() {
+    public boolean isDirectory() {
         return false;
+    }
+
+    /**
+     * Tests if this is a regular file.
+     *
+     * @return always {@code true}.
+     */
+    @Override
+    public boolean isFile() {
+        return true;
     }
 
     /**
@@ -189,6 +161,34 @@ public class VirtualFile extends File {
     @Override
     public long lastModified() {
         return System.currentTimeMillis();
+    }
+
+    /**
+     * Gets the length of the file's content in bytes.
+     *
+     * @return The file length in bytes, or 0 if the file does not exist.
+     */
+    @Override
+    public long length() {
+        return null != this.content ? this.content.size() : 0L;
+    }
+
+    /**
+     * Gets the file's content as a byte array.
+     *
+     * @return A byte array of the file's content, or null if there is no content.
+     */
+    public byte[] getBytes() {
+        return null != this.content ? this.content.readBytes() : null;
+    }
+
+    /**
+     * Gets the resource representing the file's content.
+     *
+     * @return The content resource, which may be null.
+     */
+    public Resource getContent() {
+        return this.content;
     }
 
 }

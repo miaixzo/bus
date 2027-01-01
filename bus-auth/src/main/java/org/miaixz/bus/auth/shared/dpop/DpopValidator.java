@@ -28,8 +28,8 @@ import java.util.concurrent.CompletionStage;
 import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Timeout;
-import org.miaixz.bus.auth.guard.ReplayGuard;
-import org.miaixz.bus.auth.guard.SecretGuard;
+import org.miaixz.bus.auth.guard.verify.ReplayGuard;
+import org.miaixz.bus.auth.guard.verify.SecretGuard;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Optional;
@@ -76,27 +76,6 @@ public class DpopValidator {
         this.verifier = Assert.notNull(verifier, "DPoP verifier must not be null");
         this.replayGuard = Assert.notNull(replayGuard, "DPoP replay guard must not be null");
         this.secretGuard = Assert.notNull(secretGuard, "DPoP secret guard must not be null");
-    }
-
-    /**
-     * Creates an already completed outcome stage.
-     *
-     * @param outcome completed internal outcome
-     * @param <T>     outcome success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a non-sensitive refusal using an existing Bus error definition.
-     *
-     * @param description safe generic description
-     * @return structured outcome failure
-     */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._401, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**
@@ -169,13 +148,33 @@ public class DpopValidator {
     }
 
     /**
+     * Creates an already completed outcome stage.
+     *
+     * @param outcome completed internal outcome
+     * @param <T>     outcome success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a non-sensitive refusal using an existing Bus error definition.
+     *
+     * @param description safe generic description
+     * @return structured outcome failure
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._401, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
      * Defines replay isolation and optional access-token proof-of-possession binding for one validation.
      *
      * @param tenantId               owning tenant identifier
      * @param protocol               formal protocol owning the DPoP operation
      * @param authority              stable Provider or Source authority
      * @param confirmationThumbprint optional access-token {@code cnf.jkt} value
-     * @author Kimi Liu
      */
     public record Requirements(String tenantId, Protocol protocol, String authority,
             Optional<String> confirmationThumbprint) {

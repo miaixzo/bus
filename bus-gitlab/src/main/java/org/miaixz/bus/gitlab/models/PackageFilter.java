@@ -84,6 +84,18 @@ public class PackageFilter implements Serializable {
     }
 
     /**
+     * Get the query params specified by this filter.
+     *
+     * @return a GitLabApiForm instance holding the query parameters for this ProjectFilter instance
+     */
+    public GitLabForm getQueryParams() {
+        return (new GitLabForm().withParam("order_by", orderBy).withParam("sort", sort)
+                .withParam("exclude_subgroups", excludeSubgroups).withParam("package_type", packageType)
+                .withParam("package_name", packageName).withParam("include_versionless", includeVersionless)
+                .withParam("status", status).withParam("package_version", packageVersion));
+    }
+
+    /**
      * Exclude Subgroups.
      *
      * @param excludeSubgroups if true, packages from projects from subgroups are not listed.
@@ -91,50 +103,6 @@ public class PackageFilter implements Serializable {
      */
     public PackageFilter withExcludeSubgroups(Boolean excludeSubgroups) {
         this.excludeSubgroups = excludeSubgroups;
-        return (this);
-    }
-
-    /**
-     * Return projects ordered by created_at, name, version, type, or project_path
-     *
-     * @param orderBy specifies what field to order by
-     * @return the reference to this ProjectFilter instance
-     */
-    public PackageFilter withOrderBy(PackageOrderBy orderBy) {
-        this.orderBy = orderBy;
-        return (this);
-    }
-
-    /**
-     * Return projects sorted in asc or desc order. Default is desc.
-     *
-     * @param sort sort direction, ASC or DESC
-     * @return the reference to this ProjectFilter instance
-     */
-    public PackageFilter withSortOder(SortOrder sort) {
-        this.sort = sort;
-        return (this);
-    }
-
-    /**
-     * Filter the returned packages by type.
-     *
-     * @param packageType One of conan, maven, npm, pypi, composer, nuget, helm, generic or golang
-     * @return the reference to this ProjectFilter instance
-     */
-    public PackageFilter withPackageType(PackageType packageType) {
-        this.packageType = packageType;
-        return (this);
-    }
-
-    /**
-     * Filter the project packages with a fuzzy search by name
-     *
-     * @param packageName package name to search for
-     * @return the reference to this ProjectFilter instance
-     */
-    public PackageFilter withPackageName(String packageName) {
-        this.packageName = packageName;
         return (this);
     }
 
@@ -150,13 +118,35 @@ public class PackageFilter implements Serializable {
     }
 
     /**
-     * Filter the returned packages by status.
+     * Return projects ordered by created_at, name, version, type, or project_path
      *
-     * @param status One of default (default), hidden, or processing
+     * @param orderBy specifies what field to order by
      * @return the reference to this ProjectFilter instance
      */
-    public PackageFilter withStatus(PackageStatus status) {
-        this.status = status;
+    public PackageFilter withOrderBy(PackageOrderBy orderBy) {
+        this.orderBy = orderBy;
+        return (this);
+    }
+
+    /**
+     * Filter the project packages with a fuzzy search by name
+     *
+     * @param packageName package name to search for
+     * @return the reference to this ProjectFilter instance
+     */
+    public PackageFilter withPackageName(String packageName) {
+        this.packageName = packageName;
+        return (this);
+    }
+
+    /**
+     * Filter the returned packages by type.
+     *
+     * @param packageType One of conan, maven, npm, pypi, composer, nuget, helm, generic or golang
+     * @return the reference to this ProjectFilter instance
+     */
+    public PackageFilter withPackageType(PackageType packageType) {
+        this.packageType = packageType;
         return (this);
     }
 
@@ -172,15 +162,25 @@ public class PackageFilter implements Serializable {
     }
 
     /**
-     * Get the query params specified by this filter.
+     * Return projects sorted in asc or desc order. Default is desc.
      *
-     * @return a GitLabApiForm instance holding the query parameters for this ProjectFilter instance
+     * @param sort sort direction, ASC or DESC
+     * @return the reference to this ProjectFilter instance
      */
-    public GitLabForm getQueryParams() {
-        return (new GitLabForm().withParam("order_by", orderBy).withParam("sort", sort)
-                .withParam("exclude_subgroups", excludeSubgroups).withParam("package_type", packageType)
-                .withParam("package_name", packageName).withParam("include_versionless", includeVersionless)
-                .withParam("status", status).withParam("package_version", packageVersion));
+    public PackageFilter withSortOder(SortOrder sort) {
+        this.sort = sort;
+        return (this);
+    }
+
+    /**
+     * Filter the returned packages by status.
+     *
+     * @param status One of default (default), hidden, or processing
+     * @return the reference to this ProjectFilter instance
+     */
+    public PackageFilter withStatus(PackageStatus status) {
+        this.status = status;
+        return (this);
     }
 
 }

@@ -195,6 +195,138 @@ public abstract class MonoCall<T> implements Call<T> {
     }
 
     /**
+     * Waits for this call to complete.
+     *
+     * @return completed result after starting the call when necessary
+     */
+    @Override
+    public T await() {
+        startForAwait();
+        return awaitFuture();
+    }
+
+    /**
+     * Waits for this call to complete within a timeout.
+     *
+     * @param timeout non-negative maximum wait duration
+     * @return completed result obtained within the timeout
+     */
+    @Override
+    public T await(final Duration timeout) {
+        final Duration checkedTimeout = validateTimeout(timeout);
+        final long timeoutNanos = timeoutNanos(checkedTimeout);
+        startForAwait();
+        return awaitFuture(checkedTimeout, timeoutNanos);
+    }
+
+    /**
+     * Cancels this call.
+     *
+     * @return true when this invocation changed the call state
+     */
+    @Override
+    public boolean cancel() {
+        if (scope.state().terminal()) {
+            return false;
+        }
+        return finishCancellation(new CancellationException(name + " cancelled"));
+    }
+
+    /**
+     * Returns whether this call is cancelled.
+     *
+     * @return true when cancelled
+     */
+    @Override
+    public boolean cancelled() {
+        final DispatchHandle current = handle;
+        final CompletableFuture<T> completion = future;
+        return Call.super.cancelled() || completion != null && completion.isCancelled()
+                || current != null && current.cancelled();
+    }
+
+    /**
+     * Returns whether this call has reached a terminal state.
+     *
+     * @return true when terminal
+     */
+    @Override
+    public boolean done() {
+        final CompletableFuture<T> completion = future;
+        return Call.super.done() || completion != null && completion.isDone();
+    }
+
+    /**
+     * Enqueues this call to its configured dispatcher.
+     *
+     * @return this call
+     */
+    @Override
+    public Call<T> enqueue() {
+        return enqueue(Assert.notNull(dispatcher, () -> new ValidateException("Dispatcher must not be null")));
+    }
+
+    /**
+     * Executes this call synchronously.
+     *
+     * @return synchronously produced protocol result
+     */
+    @Override
+    public T execute() {
+        if (!timeout.call().isZero()) {
+            return executeWithin(timeout);
+        }
+        claimSubmission("execute");
+        return runOnce();
+    }
+
+    /**
+     * Returns the lifecycle state.
+     *
+     * @return lifecycle state
+     */
+    @Override
+    public State state() {
+        return scope.state();
+    }
+
+    /**
+     * Starts this call through the safe public bridge, preserving protocol-specific cancellation cleanup.
+     *
+     * @param executor executor that must accept execution before the protocol operation starts
+     * @return independent future owning result delivery
+     */
+    @Override
+    public CompletableFuture<T> toFuture(final Executor executor) {
+        return toFuture(executor, this::closeAfterCancelled);
+    }
+
+    /**
+     * Registers one public future owner without exposing the internal completion holder.
+     *
+     * @param executor      execution executor
+     * @param discarded     undelivered result cleanup
+     * @param failureMapper explicit failure adaptation
+     * @return independent future owning result delivery
+     */
+    @Override
+    public CompletableFuture<T> toFuture(
+            final Executor executor,
+            final ConsumerX<? super T> discarded,
+            final FunctionX<? super Throwable, ? extends Throwable> failureMapper) {
+        Objects.requireNonNull(executor, "Executor must not be null");
+        Objects.requireNonNull(discarded, "Discard strategy must not be null");
+        Objects.requireNonNull(failureMapper, "Failure mapper must not be null");
+        synchronized (this) {
+            if (submitted != 0 || bridgeDiscarded != null) {
+                return CompletableFuture.failedFuture(new StatefulException(name + " was already submitted"));
+            }
+            bridgeDiscarded = discarded;
+        }
+        return Call.super.toFuture(executor, discarded, failureMapper);
+    }
+
+    /**
      * Creates a simple single-result call backed by an operation and cancellation action.
      *
      * @param name         call name
@@ -250,19 +382,11 @@ public abstract class MonoCall<T> implements Call<T> {
         return new MonoCall<>(name, dispatcher, observer, callback, timeout) {
 
             /**
-             * Runs the supplied operation while preserving runtime failures and errors.
-             *
-             * @return operation result
+             * Runs the supplied cancellation action.
              */
             @Override
-            protected T perform() {
-                try {
-                    return currentOperation.getting();
-                } catch (final RuntimeException | Error e) {
-                    throw e;
-                } catch (final Throwable e) {
-                    throw new InternalException("Call operation failed", e);
-                }
+            protected void cancelRunning() {
+                currentCancelAction.run();
             }
 
             /**
@@ -276,11 +400,19 @@ public abstract class MonoCall<T> implements Call<T> {
             }
 
             /**
-             * Runs the supplied cancellation action.
+             * Runs the supplied operation while preserving runtime failures and errors.
+             *
+             * @return operation result
              */
             @Override
-            protected void cancelRunning() {
-                currentCancelAction.run();
+            protected T perform() {
+                try {
+                    return currentOperation.getting();
+                } catch (final RuntimeException | Error e) {
+                    throw e;
+                } catch (final Throwable e) {
+                    throw new InternalException("Call operation failed", e);
+                }
             }
 
         };
@@ -308,45 +440,26 @@ public abstract class MonoCall<T> implements Call<T> {
     }
 
     /**
-     * Validates timeout.
+     * Enqueues this call to a dispatcher.
      *
-     * @param timeout candidate maximum wait duration
-     * @return validated timeout
+     * @param dispatcher target dispatcher used for this asynchronous submission
+     * @return this call
      */
-    private static Duration validateTimeout(final Duration timeout) {
-        final Duration checked = Assert
-                .notNull(timeout, () -> new ValidateException("Timeout must be non-null and non-negative"));
-        Assert.isFalse(checked.isNegative(), () -> new ValidateException("Timeout must be non-null and non-negative"));
-        return checked;
+    public Call<T> enqueue(final Dispatcher dispatcher) {
+        final Dispatcher target = Assert
+                .notNull(dispatcher, () -> new ValidateException("Dispatcher must not be null"));
+        claimSubmission("enqueue");
+        return enqueueClaimed(target);
     }
 
     /**
-     * Converts a timeout to nanoseconds with a stable validation failure.
+     * Returns the lifecycle cancellation scope.
      *
-     * @param timeout validated timeout
-     * @return timeout nanoseconds
+     * @return cancellation scope
      */
-    private static long timeoutNanos(final Duration timeout) {
-        try {
-            return timeout.toNanos();
-        } catch (final ArithmeticException e) {
-            throw new ValidateException("Timeout is too large");
-        }
+    protected Cancellation cancellation() {
+        return scope.cancellation();
     }
-
-    /**
-     * Performs the protocol operation.
-     *
-     * @return protocol-specific result produced by the operation
-     */
-    protected abstract T perform();
-
-    /**
-     * Returns the dispatcher key for this call.
-     *
-     * @return dispatch key
-     */
-    protected abstract String dispatchKey();
 
     /**
      * Cancels running protocol resources.
@@ -371,13 +484,11 @@ public abstract class MonoCall<T> implements Call<T> {
     }
 
     /**
-     * Returns the lifecycle cancellation scope.
+     * Returns the dispatcher key for this call.
      *
-     * @return cancellation scope
+     * @return dispatch key
      */
-    protected Cancellation cancellation() {
-        return scope.cancellation();
-    }
+    protected abstract String dispatchKey();
 
     /**
      * Returns the result future.
@@ -389,53 +500,192 @@ public abstract class MonoCall<T> implements Call<T> {
     }
 
     /**
-     * Starts this call through the safe public bridge, preserving protocol-specific cancellation cleanup.
+     * Performs the protocol operation.
      *
-     * @param executor executor that must accept execution before the protocol operation starts
-     * @return independent future owning result delivery
+     * @return protocol-specific result produced by the operation
      */
-    @Override
-    public CompletableFuture<T> toFuture(final Executor executor) {
-        return toFuture(executor, this::closeAfterCancelled);
+    protected abstract T perform();
+
+    /**
+     * Arms the logical Call deadline for asynchronous execution when configured.
+     *
+     * @param target target dispatcher
+     */
+    private void armDeadline(final Dispatcher target) {
+        final Duration callTimeout = timeout.call();
+        if (callTimeout.isZero()) {
+            return;
+        }
+        final DispatchHandle deadline = Assert.notNull(
+                target.schedule(
+                        dispatchKey() + ":deadline",
+                        callTimeout,
+                        Activity.of(name + ":deadline", () -> expire(null))),
+                () -> new ValidateException("Dispatcher returned a null deadline handle"));
+        deadlineHandle = deadline;
+        if (scope.state().terminal()) {
+            deadline.cancel();
+            deadlineHandle = null;
+        }
     }
 
     /**
-     * Registers one public future owner without exposing the internal completion holder.
+     * Waits for the future.
      *
-     * @param executor      execution executor
-     * @param discarded     undelivered result cleanup
-     * @param failureMapper explicit failure adaptation
-     * @return independent future owning result delivery
+     * @return completed future result
      */
-    @Override
-    public CompletableFuture<T> toFuture(
-            final Executor executor,
-            final ConsumerX<? super T> discarded,
-            final FunctionX<? super Throwable, ? extends Throwable> failureMapper) {
-        Objects.requireNonNull(executor, "Executor must not be null");
-        Objects.requireNonNull(discarded, "Discard strategy must not be null");
-        Objects.requireNonNull(failureMapper, "Failure mapper must not be null");
-        synchronized (this) {
-            if (submitted != 0 || bridgeDiscarded != null) {
-                return CompletableFuture.failedFuture(new StatefulException(name + " was already submitted"));
+    private T awaitFuture() {
+        final CompletableFuture<T> completion = completionFuture();
+        try {
+            return completion.get();
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InternalException("Interrupted while waiting for " + name, e);
+        } catch (final ExecutionException e) {
+            return throwExecutionFailure(e);
+        }
+    }
+
+    /**
+     * Waits for the future within a timeout.
+     *
+     * @param timeout validated maximum wait duration
+     * @param nanos   timeout nanoseconds
+     * @return completed future result obtained within the timeout
+     */
+    private T awaitFuture(final Duration timeout, final long nanos) {
+        final CompletableFuture<T> completion = completionFuture();
+        if (timeout.isZero()) {
+            if (!completion.isDone()) {
+                throw cancelForTimeout(new TimeoutException(name + " timed out"));
             }
-            bridgeDiscarded = discarded;
+            return awaitFuture();
         }
-        return Call.super.toFuture(executor, discarded, failureMapper);
+        try {
+            return completion.get(nanos, TimeUnit.NANOSECONDS);
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InternalException("Interrupted while waiting for " + name, e);
+        } catch (final ExecutionException e) {
+            return throwExecutionFailure(e);
+        } catch (final java.util.concurrent.TimeoutException e) {
+            throw cancelForTimeout(new TimeoutException(name + " timed out", e));
+        }
     }
 
     /**
-     * Executes this call synchronously.
+     * Cancels this call and retains cleanup failures on the timeout.
      *
-     * @return synchronously produced protocol result
+     * @param failure timeout failure
+     * @return timeout failure
      */
-    @Override
-    public T execute() {
-        if (!timeout.call().isZero()) {
-            return executeWithin(timeout);
+    private TimeoutException cancelForTimeout(final TimeoutException failure) {
+        try {
+            cancel();
+        } catch (final RuntimeException cleanupFailure) {
+            if (cleanupFailure != failure) {
+                failure.addSuppressed(cleanupFailure);
+            }
         }
-        claimSubmission("execute");
-        return runOnce();
+        return failure;
+    }
+
+    /**
+     * Creates a cancellation failure linked to the lifecycle cause.
+     *
+     * @return cancellation failure
+     */
+    private CancellationException cancellationFailure() {
+        final CancellationException failure = new CancellationException(name + " was cancelled");
+        final Throwable cause = scope.cancellation().cause();
+        if (cause != null && cause != failure) {
+            failure.initCause(cause);
+        }
+        return failure;
+    }
+
+    /**
+     * Claims the single submission slot for an explicit start entry.
+     *
+     * @param entry start entry name
+     */
+    private void claimSubmission(final String entry) {
+        if (!SUBMITTED.compareAndSet(this, 0, 1)) {
+            throw new StatefulException(name + " was already submitted; cannot " + entry);
+        }
+    }
+
+    /**
+     * Closes a value produced after cancellation while retaining the cancellation failure.
+     *
+     * @param value produced value
+     * @param cause cancellation failure
+     * @return cancellation failure
+     */
+    private CancellationException closeAfterCancellation(final T value, final CancellationException cause) {
+        try {
+            final ConsumerX<? super T> discarded = bridgeDiscarded;
+            if (discarded == null) {
+                closeAfterCancelled(value);
+            } else {
+                discarded.accept(value);
+            }
+        } catch (final Throwable cleanupFailure) {
+            if (cleanupFailure != cause) {
+                cause.addSuppressed(cleanupFailure);
+            }
+        }
+        return cause;
+    }
+
+    /**
+     * Creates the completion holder only when an asynchronous observer actually needs it.
+     *
+     * @return shared completion future
+     */
+    private synchronized CompletableFuture<T> completionFuture() {
+        CompletableFuture<T> completion = future;
+        if (completion != null) {
+            return completion;
+        }
+        completion = new CompletableFuture<>();
+        future = completion;
+        final State state = scope.state();
+        if (state == State.COMPLETED) {
+            completion.complete(outcome == NULL_RESULT ? null : (T) outcome);
+            outcome = PENDING;
+        } else if (state == State.CANCELLED) {
+            completion.cancel(false);
+        } else if (state == State.FAILED) {
+            completion.completeExceptionally((Throwable) outcome);
+            outcome = PENDING;
+        }
+        return completion;
+    }
+
+    /**
+     * Enqueues an already claimed call exactly once.
+     *
+     * @param target target dispatcher
+     * @return this call
+     */
+    private Call<T> enqueueClaimed(final Dispatcher target) {
+        final Activity activity = Activity.of(name, this::runDispatched, scope.cancellation());
+        try {
+            armDeadline(target);
+            final DispatchHandle enqueued = Assert.notNull(
+                    target.enqueue(dispatchKey(), activity),
+                    () -> new ValidateException("Dispatcher returned a null handle"));
+            handle = enqueued;
+            final CompletableFuture<T> completion = future;
+            if (scope.state() == State.CANCELLED || completion != null && completion.isCancelled()) {
+                enqueued.cancel();
+            }
+            return this;
+        } catch (final RuntimeException | Error e) {
+            finishFailure(e);
+            throw e;
+        }
     }
 
     /**
@@ -474,310 +724,18 @@ public abstract class MonoCall<T> implements Call<T> {
     }
 
     /**
-     * Enqueues this call to its configured dispatcher.
+     * Cancels a synchronously running call after its configured deadline.
      *
-     * @return this call
+     * @param timeoutFailure shared timeout marker observed by the executing thread
      */
-    @Override
-    public Call<T> enqueue() {
-        return enqueue(Assert.notNull(dispatcher, () -> new ValidateException("Dispatcher must not be null")));
-    }
-
-    /**
-     * Enqueues this call to a dispatcher.
-     *
-     * @param dispatcher target dispatcher used for this asynchronous submission
-     * @return this call
-     */
-    public Call<T> enqueue(final Dispatcher dispatcher) {
-        final Dispatcher target = Assert
-                .notNull(dispatcher, () -> new ValidateException("Dispatcher must not be null"));
-        claimSubmission("enqueue");
-        return enqueueClaimed(target);
-    }
-
-    /**
-     * Cancels this call.
-     *
-     * @return true when this invocation changed the call state
-     */
-    @Override
-    public boolean cancel() {
-        if (scope.state().terminal()) {
-            return false;
+    private void expire(final AtomicReference<TimeoutException> timeoutFailure) {
+        final TimeoutException failure = new TimeoutException(name + " timed out");
+        if (timeoutFailure != null) {
+            timeoutFailure.set(failure);
         }
-        return finishCancellation(new CancellationException(name + " cancelled"));
-    }
-
-    /**
-     * Returns the lifecycle state.
-     *
-     * @return lifecycle state
-     */
-    @Override
-    public State state() {
-        return scope.state();
-    }
-
-    /**
-     * Returns whether this call is cancelled.
-     *
-     * @return true when cancelled
-     */
-    @Override
-    public boolean cancelled() {
-        final DispatchHandle current = handle;
-        final CompletableFuture<T> completion = future;
-        return Call.super.cancelled() || completion != null && completion.isCancelled()
-                || current != null && current.cancelled();
-    }
-
-    /**
-     * Returns whether this call has reached a terminal state.
-     *
-     * @return true when terminal
-     */
-    @Override
-    public boolean done() {
-        final CompletableFuture<T> completion = future;
-        return Call.super.done() || completion != null && completion.isDone();
-    }
-
-    /**
-     * Waits for this call to complete.
-     *
-     * @return completed result after starting the call when necessary
-     */
-    @Override
-    public T await() {
-        startForAwait();
-        return awaitFuture();
-    }
-
-    /**
-     * Waits for this call to complete within a timeout.
-     *
-     * @param timeout non-negative maximum wait duration
-     * @return completed result obtained within the timeout
-     */
-    @Override
-    public T await(final Duration timeout) {
-        final Duration checkedTimeout = validateTimeout(timeout);
-        final long timeoutNanos = timeoutNanos(checkedTimeout);
-        startForAwait();
-        return awaitFuture(checkedTimeout, timeoutNanos);
-    }
-
-    /**
-     * Claims the single submission slot for an explicit start entry.
-     *
-     * @param entry start entry name
-     */
-    private void claimSubmission(final String entry) {
-        if (!SUBMITTED.compareAndSet(this, 0, 1)) {
-            throw new StatefulException(name + " was already submitted; cannot " + entry);
+        if (!finishTimeout(failure) && timeoutFailure != null) {
+            timeoutFailure.compareAndSet(failure, null);
         }
-    }
-
-    /**
-     * Starts this call once when await is the first entry.
-     */
-    private void startForAwait() {
-        if (!SUBMITTED.compareAndSet(this, 0, 1)) {
-            return;
-        }
-        if (scope.state().terminal()) {
-            return;
-        }
-        if (dispatcher == null) {
-            runOnce();
-        } else {
-            enqueueClaimed(dispatcher);
-        }
-    }
-
-    /**
-     * Enqueues an already claimed call exactly once.
-     *
-     * @param target target dispatcher
-     * @return this call
-     */
-    private Call<T> enqueueClaimed(final Dispatcher target) {
-        final Activity activity = Activity.of(name, this::runDispatched, scope.cancellation());
-        try {
-            armDeadline(target);
-            final DispatchHandle enqueued = Assert.notNull(
-                    target.enqueue(dispatchKey(), activity),
-                    () -> new ValidateException("Dispatcher returned a null handle"));
-            handle = enqueued;
-            final CompletableFuture<T> completion = future;
-            if (scope.state() == State.CANCELLED || completion != null && completion.isCancelled()) {
-                enqueued.cancel();
-            }
-            return this;
-        } catch (final RuntimeException | Error e) {
-            finishFailure(e);
-            throw e;
-        }
-    }
-
-    /**
-     * Arms the logical Call deadline for asynchronous execution when configured.
-     *
-     * @param target target dispatcher
-     */
-    private void armDeadline(final Dispatcher target) {
-        final Duration callTimeout = timeout.call();
-        if (callTimeout.isZero()) {
-            return;
-        }
-        final DispatchHandle deadline = Assert.notNull(
-                target.schedule(
-                        dispatchKey() + ":deadline",
-                        callTimeout,
-                        Activity.of(name + ":deadline", () -> expire(null))),
-                () -> new ValidateException("Dispatcher returned a null deadline handle"));
-        deadlineHandle = deadline;
-        if (scope.state().terminal()) {
-            deadline.cancel();
-            deadlineHandle = null;
-        }
-    }
-
-    /**
-     * Runs a dispatched operation without re-entering a public start method.
-     */
-    private void runDispatched() {
-        runOnce();
-    }
-
-    /**
-     * Runs the claimed operation and completes its lifecycle exactly once.
-     *
-     * @return protocol result after the successful terminal transition
-     */
-    private T runOnce() {
-        try {
-            if (!scope.start()) {
-                scope.cancellation().throwIfCancelled();
-                throw new StatefulException(name + " cannot run from state " + scope.state());
-            }
-            scope.cancellation().throwIfCancelled();
-            final T value = perform();
-            final CompletableFuture<T> completion = future;
-            if (scope.state() == State.CANCELLED || scope.cancellation().cancelled()
-                    || completion != null && completion.isCancelled()) {
-                throw closeAfterCancellation(value, cancellationFailure());
-            }
-            if (!finishSuccess(value)) {
-                throw closeAfterCancellation(value, cancellationFailure());
-            }
-            notifySuccess(value);
-            return value;
-        } catch (final CancellationException e) {
-            try {
-                finishCancellation(e);
-            } catch (final RuntimeException cleanupFailure) {
-                if (cleanupFailure != e) {
-                    e.addSuppressed(cleanupFailure);
-                }
-            }
-            throw e;
-        } catch (final RuntimeException | Error e) {
-            finishFailure(e);
-            throw e;
-        }
-    }
-
-    /**
-     * Closes a value produced after cancellation while retaining the cancellation failure.
-     *
-     * @param value produced value
-     * @param cause cancellation failure
-     * @return cancellation failure
-     */
-    private CancellationException closeAfterCancellation(final T value, final CancellationException cause) {
-        try {
-            final ConsumerX<? super T> discarded = bridgeDiscarded;
-            if (discarded == null) {
-                closeAfterCancelled(value);
-            } else {
-                discarded.accept(value);
-            }
-        } catch (final Throwable cleanupFailure) {
-            if (cleanupFailure != cause) {
-                cause.addSuppressed(cleanupFailure);
-            }
-        }
-        return cause;
-    }
-
-    /**
-     * Creates a cancellation failure linked to the lifecycle cause.
-     *
-     * @return cancellation failure
-     */
-    private CancellationException cancellationFailure() {
-        final CancellationException failure = new CancellationException(name + " was cancelled");
-        final Throwable cause = scope.cancellation().cause();
-        if (cause != null && cause != failure) {
-            failure.initCause(cause);
-        }
-        return failure;
-    }
-
-    /**
-     * Publishes a successful terminal outcome and completes a previously requested future.
-     *
-     * @param value successful result, including {@code null}
-     * @return {@code true} when this call won the terminal transition
-     */
-    private boolean finishSuccess(final T value) {
-        final DispatchHandle deadline;
-        synchronized (this) {
-            outcome = value == null ? NULL_RESULT : value;
-            if (!scope.complete()) {
-                outcome = PENDING;
-                return false;
-            }
-            final CompletableFuture<T> completion = future;
-            if (completion != null) {
-                completion.complete(value);
-                outcome = PENDING;
-            }
-            handle = null;
-            deadline = deadlineHandle;
-            deadlineHandle = null;
-        }
-        if (deadline != null) {
-            deadline.cancel();
-        }
-        return true;
-    }
-
-    /**
-     * Creates the completion holder only when an asynchronous observer actually needs it.
-     *
-     * @return shared completion future
-     */
-    private synchronized CompletableFuture<T> completionFuture() {
-        CompletableFuture<T> completion = future;
-        if (completion != null) {
-            return completion;
-        }
-        completion = new CompletableFuture<>();
-        future = completion;
-        final State state = scope.state();
-        if (state == State.COMPLETED) {
-            completion.complete(outcome == NULL_RESULT ? null : (T) outcome);
-            outcome = PENDING;
-        } else if (state == State.CANCELLED) {
-            completion.cancel(false);
-        } else if (state == State.FAILED) {
-            completion.completeExceptionally((Throwable) outcome);
-            outcome = PENDING;
-        }
-        return completion;
     }
 
     /**
@@ -873,64 +831,32 @@ public abstract class MonoCall<T> implements Call<T> {
     }
 
     /**
-     * Waits for the future.
+     * Publishes a successful terminal outcome and completes a previously requested future.
      *
-     * @return completed future result
+     * @param value successful result, including {@code null}
+     * @return {@code true} when this call won the terminal transition
      */
-    private T awaitFuture() {
-        final CompletableFuture<T> completion = completionFuture();
-        try {
-            return completion.get();
-        } catch (final InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new InternalException("Interrupted while waiting for " + name, e);
-        } catch (final ExecutionException e) {
-            return throwExecutionFailure(e);
-        }
-    }
-
-    /**
-     * Waits for the future within a timeout.
-     *
-     * @param timeout validated maximum wait duration
-     * @param nanos   timeout nanoseconds
-     * @return completed future result obtained within the timeout
-     */
-    private T awaitFuture(final Duration timeout, final long nanos) {
-        final CompletableFuture<T> completion = completionFuture();
-        if (timeout.isZero()) {
-            if (!completion.isDone()) {
-                throw cancelForTimeout(new TimeoutException(name + " timed out"));
+    private boolean finishSuccess(final T value) {
+        final DispatchHandle deadline;
+        synchronized (this) {
+            outcome = value == null ? NULL_RESULT : value;
+            if (!scope.complete()) {
+                outcome = PENDING;
+                return false;
             }
-            return awaitFuture();
-        }
-        try {
-            return completion.get(nanos, TimeUnit.NANOSECONDS);
-        } catch (final InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new InternalException("Interrupted while waiting for " + name, e);
-        } catch (final ExecutionException e) {
-            return throwExecutionFailure(e);
-        } catch (final java.util.concurrent.TimeoutException e) {
-            throw cancelForTimeout(new TimeoutException(name + " timed out", e));
-        }
-    }
-
-    /**
-     * Cancels this call and retains cleanup failures on the timeout.
-     *
-     * @param failure timeout failure
-     * @return timeout failure
-     */
-    private TimeoutException cancelForTimeout(final TimeoutException failure) {
-        try {
-            cancel();
-        } catch (final RuntimeException cleanupFailure) {
-            if (cleanupFailure != failure) {
-                failure.addSuppressed(cleanupFailure);
+            final CompletableFuture<T> completion = future;
+            if (completion != null) {
+                completion.complete(value);
+                outcome = PENDING;
             }
+            handle = null;
+            deadline = deadlineHandle;
+            deadlineHandle = null;
         }
-        return failure;
+        if (deadline != null) {
+            deadline.cancel();
+        }
+        return true;
     }
 
     /**
@@ -983,35 +909,20 @@ public abstract class MonoCall<T> implements Call<T> {
     }
 
     /**
-     * Cancels a synchronously running call after its configured deadline.
+     * Invokes and clears the optional callback after a failed or cancelled terminal transition.
      *
-     * @param timeoutFailure shared timeout marker observed by the executing thread
+     * @param cause terminal failure delivered to the callback
      */
-    private void expire(final AtomicReference<TimeoutException> timeoutFailure) {
-        final TimeoutException failure = new TimeoutException(name + " timed out");
-        if (timeoutFailure != null) {
-            timeoutFailure.set(failure);
+    private void notifyFailure(final Throwable cause) {
+        final Callback<? super T> current = takeCallback();
+        if (current == null) {
+            return;
         }
-        if (!finishTimeout(failure) && timeoutFailure != null) {
-            timeoutFailure.compareAndSet(failure, null);
+        try {
+            current.failure(cause);
+        } catch (final RuntimeException | Error e) {
+            scope.emit(ObservationMarker.LISTENER_FAILED, e);
         }
-    }
-
-    /**
-     * Rethrows an asynchronous failure without wrapping runtime failures or errors.
-     *
-     * @param failure execution failure
-     * @return never returns
-     */
-    private T throwExecutionFailure(final ExecutionException failure) {
-        final Throwable cause = failure.getCause();
-        if (cause instanceof RuntimeException runtime) {
-            throw runtime;
-        }
-        if (cause instanceof Error error) {
-            throw error;
-        }
-        throw new InternalException(name + " failed", cause == null ? failure : cause);
     }
 
     /**
@@ -1032,19 +943,64 @@ public abstract class MonoCall<T> implements Call<T> {
     }
 
     /**
-     * Invokes and clears the optional callback after a failed or cancelled terminal transition.
-     *
-     * @param cause terminal failure delivered to the callback
+     * Runs a dispatched operation without re-entering a public start method.
      */
-    private void notifyFailure(final Throwable cause) {
-        final Callback<? super T> current = takeCallback();
-        if (current == null) {
+    private void runDispatched() {
+        runOnce();
+    }
+
+    /**
+     * Runs the claimed operation and completes its lifecycle exactly once.
+     *
+     * @return protocol result after the successful terminal transition
+     */
+    private T runOnce() {
+        try {
+            if (!scope.start()) {
+                scope.cancellation().throwIfCancelled();
+                throw new StatefulException(name + " cannot run from state " + scope.state());
+            }
+            scope.cancellation().throwIfCancelled();
+            final T value = perform();
+            final CompletableFuture<T> completion = future;
+            if (scope.state() == State.CANCELLED || scope.cancellation().cancelled()
+                    || completion != null && completion.isCancelled()) {
+                throw closeAfterCancellation(value, cancellationFailure());
+            }
+            if (!finishSuccess(value)) {
+                throw closeAfterCancellation(value, cancellationFailure());
+            }
+            notifySuccess(value);
+            return value;
+        } catch (final CancellationException e) {
+            try {
+                finishCancellation(e);
+            } catch (final RuntimeException cleanupFailure) {
+                if (cleanupFailure != e) {
+                    e.addSuppressed(cleanupFailure);
+                }
+            }
+            throw e;
+        } catch (final RuntimeException | Error e) {
+            finishFailure(e);
+            throw e;
+        }
+    }
+
+    /**
+     * Starts this call once when await is the first entry.
+     */
+    private void startForAwait() {
+        if (!SUBMITTED.compareAndSet(this, 0, 1)) {
             return;
         }
-        try {
-            current.failure(cause);
-        } catch (final RuntimeException | Error e) {
-            scope.emit(ObservationMarker.LISTENER_FAILED, e);
+        if (scope.state().terminal()) {
+            return;
+        }
+        if (dispatcher == null) {
+            runOnce();
+        } else {
+            enqueueClaimed(dispatcher);
         }
     }
 
@@ -1055,6 +1011,50 @@ public abstract class MonoCall<T> implements Call<T> {
      */
     private Callback<? super T> takeCallback() {
         return (Callback<? super T>) CALLBACK.getAndSet(this, null);
+    }
+
+    /**
+     * Rethrows an asynchronous failure without wrapping runtime failures or errors.
+     *
+     * @param failure execution failure
+     * @return never returns
+     */
+    private T throwExecutionFailure(final ExecutionException failure) {
+        final Throwable cause = failure.getCause();
+        if (cause instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        throw new InternalException(name + " failed", cause == null ? failure : cause);
+    }
+
+    /**
+     * Converts a timeout to nanoseconds with a stable validation failure.
+     *
+     * @param timeout validated timeout
+     * @return timeout nanoseconds
+     */
+    private static long timeoutNanos(final Duration timeout) {
+        try {
+            return timeout.toNanos();
+        } catch (final ArithmeticException e) {
+            throw new ValidateException("Timeout is too large");
+        }
+    }
+
+    /**
+     * Validates timeout.
+     *
+     * @param timeout candidate maximum wait duration
+     * @return validated timeout
+     */
+    private static Duration validateTimeout(final Duration timeout) {
+        final Duration checked = Assert
+                .notNull(timeout, () -> new ValidateException("Timeout must be non-null and non-negative"));
+        Assert.isFalse(checked.isNegative(), () -> new ValidateException("Timeout must be non-null and non-negative"));
+        return checked;
     }
 
     /**
@@ -1190,113 +1190,6 @@ public abstract class MonoCall<T> implements Call<T> {
         }
 
         /**
-         * Converts an arbitrary failure into the call runtime contract.
-         *
-         * @param cause failure to propagate
-         * @return runtime failure
-         */
-        private static RuntimeException propagate(final Throwable cause) {
-            if (cause instanceof RuntimeException runtime) {
-                return runtime;
-            }
-            if (cause instanceof Error error) {
-                throw error;
-            }
-            return new InternalException("Call failed", cause);
-        }
-
-        /**
-         * Executes the operation synchronously.
-         *
-         * @return operation result
-         */
-        @Override
-        public T execute() {
-            claim();
-            return run();
-        }
-
-        /**
-         * Submits the operation through the template dispatcher.
-         *
-         * @return this call
-         */
-        @Override
-        public Call<T> enqueue() {
-            final Dispatcher target = Assert
-                    .notNull(template.dispatcher, () -> new ValidateException("Dispatcher must not be null"));
-            if (!STATE.compareAndSet(this, Lifecycle.State.QUEUED, Lifecycle.State.RUNNING)) {
-                throw new StatefulException(template.name + " was already submitted");
-            }
-            completion = new CompletableFuture<>();
-            try {
-                target.enqueue(template.dispatchKey, Activity.of(template.name, this::run));
-                return this;
-            } catch (final RuntimeException | Error cause) {
-                fail(cause);
-                throw cause;
-            }
-        }
-
-        /**
-         * Registers cleanup for a value produced after bridge cancellation wins the direct-call lifecycle race.
-         *
-         * @param executor      execution executor
-         * @param discarded     undelivered result cleanup
-         * @param failureMapper explicit failure adaptation
-         * @return independent future owning result delivery
-         */
-        @Override
-        public CompletableFuture<T> toFuture(
-                final Executor executor,
-                final ConsumerX<? super T> discarded,
-                final FunctionX<? super Throwable, ? extends Throwable> failureMapper) {
-            Objects.requireNonNull(executor, "Executor must not be null");
-            Objects.requireNonNull(discarded, "Discard strategy must not be null");
-            Objects.requireNonNull(failureMapper, "Failure mapper must not be null");
-            synchronized (this) {
-                if (this.discarded != null || state != Lifecycle.State.QUEUED) {
-                    return CompletableFuture
-                            .failedFuture(new StatefulException(template.name + " was already submitted"));
-                }
-                this.discarded = discarded;
-            }
-            return Call.super.toFuture(executor, discarded, failureMapper);
-        }
-
-        /**
-         * Cancels queued or running execution.
-         *
-         * @return true when cancellation changed the lifecycle state
-         */
-        @Override
-        public boolean cancel() {
-            Lifecycle.State current;
-            do {
-                current = state;
-                if (current.terminal()) {
-                    return false;
-                }
-            } while (!STATE.compareAndSet(this, current, Lifecycle.State.CANCELLED));
-            final CompletableFuture<T> future = completion;
-            if (future != null) {
-                future.cancel(false);
-            }
-            template.cancelAction.run();
-            return true;
-        }
-
-        /**
-         * Returns the current lifecycle state.
-         *
-         * @return current lifecycle state
-         */
-        @Override
-        public Lifecycle.State state() {
-            return state;
-        }
-
-        /**
          * Waits without an explicit deadline.
          *
          * @return operation result
@@ -1341,12 +1234,156 @@ public abstract class MonoCall<T> implements Call<T> {
         }
 
         /**
+         * Cancels queued or running execution.
+         *
+         * @return true when cancellation changed the lifecycle state
+         */
+        @Override
+        public boolean cancel() {
+            Lifecycle.State current;
+            do {
+                current = state;
+                if (current.terminal()) {
+                    return false;
+                }
+            } while (!STATE.compareAndSet(this, current, Lifecycle.State.CANCELLED));
+            final CompletableFuture<T> future = completion;
+            if (future != null) {
+                future.cancel(false);
+            }
+            template.cancelAction.run();
+            return true;
+        }
+
+        /**
+         * Submits the operation through the template dispatcher.
+         *
+         * @return this call
+         */
+        @Override
+        public Call<T> enqueue() {
+            final Dispatcher target = Assert
+                    .notNull(template.dispatcher, () -> new ValidateException("Dispatcher must not be null"));
+            if (!STATE.compareAndSet(this, Lifecycle.State.QUEUED, Lifecycle.State.RUNNING)) {
+                throw new StatefulException(template.name + " was already submitted");
+            }
+            completion = new CompletableFuture<>();
+            try {
+                target.enqueue(template.dispatchKey, Activity.of(template.name, this::run));
+                return this;
+            } catch (final RuntimeException | Error cause) {
+                fail(cause);
+                throw cause;
+            }
+        }
+
+        /**
+         * Executes the operation synchronously.
+         *
+         * @return operation result
+         */
+        @Override
+        public T execute() {
+            claim();
+            return run();
+        }
+
+        /**
+         * Returns the current lifecycle state.
+         *
+         * @return current lifecycle state
+         */
+        @Override
+        public Lifecycle.State state() {
+            return state;
+        }
+
+        /**
+         * Registers cleanup for a value produced after bridge cancellation wins the direct-call lifecycle race.
+         *
+         * @param executor      execution executor
+         * @param discarded     undelivered result cleanup
+         * @param failureMapper explicit failure adaptation
+         * @return independent future owning result delivery
+         */
+        @Override
+        public CompletableFuture<T> toFuture(
+                final Executor executor,
+                final ConsumerX<? super T> discarded,
+                final FunctionX<? super Throwable, ? extends Throwable> failureMapper) {
+            Objects.requireNonNull(executor, "Executor must not be null");
+            Objects.requireNonNull(discarded, "Discard strategy must not be null");
+            Objects.requireNonNull(failureMapper, "Failure mapper must not be null");
+            synchronized (this) {
+                if (this.discarded != null || state != Lifecycle.State.QUEUED) {
+                    return CompletableFuture
+                            .failedFuture(new StatefulException(template.name + " was already submitted"));
+                }
+                this.discarded = discarded;
+            }
+            return Call.super.toFuture(executor, discarded, failureMapper);
+        }
+
+        /**
+         * Waits on an asynchronous completion with an optional timeout.
+         *
+         * @param future  asynchronous completion
+         * @param timeout optional maximum wait
+         * @return completed result
+         */
+        private T awaitCompletion(final CompletableFuture<T> future, final Duration timeout) {
+            try {
+                return timeout == null ? future.get() : future.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
+            } catch (final InterruptedException cause) {
+                Thread.currentThread().interrupt();
+                throw new InternalException("Call wait interrupted", cause);
+            } catch (final ExecutionException cause) {
+                throw propagate(cause.getCause());
+            } catch (final java.util.concurrent.TimeoutException cause) {
+                throw new TimeoutException("Call wait timed out", cause);
+            }
+        }
+
+        /**
          * Atomically claims synchronous execution ownership.
          */
         private void claim() {
             if (!STATE.compareAndSet(this, Lifecycle.State.QUEUED, Lifecycle.State.RUNNING)) {
                 throw new StatefulException(template.name + " was already submitted");
             }
+        }
+
+        /**
+         * Records and publishes an operation failure.
+         *
+         * @param cause operation failure
+         */
+        private void fail(final Throwable cause) {
+            failure = cause;
+            if (STATE.compareAndSet(this, Lifecycle.State.RUNNING, Lifecycle.State.FAILED)) {
+                final CompletableFuture<T> future = completion;
+                if (future != null) {
+                    future.completeExceptionally(cause);
+                }
+            } else if (state != Lifecycle.State.FAILED) {
+                failure = null;
+            }
+        }
+
+        /**
+         * Converts an arbitrary failure into the call runtime contract.
+         *
+         * @param cause failure to propagate
+         * @return runtime failure
+         */
+        private static RuntimeException propagate(final Throwable cause) {
+            if (cause instanceof RuntimeException runtime) {
+                return runtime;
+            }
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            return new InternalException("Call failed", cause);
         }
 
         /**
@@ -1379,43 +1416,6 @@ public abstract class MonoCall<T> implements Call<T> {
             } catch (final RuntimeException | Error cause) {
                 fail(cause);
                 throw cause;
-            }
-        }
-
-        /**
-         * Records and publishes an operation failure.
-         *
-         * @param cause operation failure
-         */
-        private void fail(final Throwable cause) {
-            failure = cause;
-            if (STATE.compareAndSet(this, Lifecycle.State.RUNNING, Lifecycle.State.FAILED)) {
-                final CompletableFuture<T> future = completion;
-                if (future != null) {
-                    future.completeExceptionally(cause);
-                }
-            } else if (state != Lifecycle.State.FAILED) {
-                failure = null;
-            }
-        }
-
-        /**
-         * Waits on an asynchronous completion with an optional timeout.
-         *
-         * @param future  asynchronous completion
-         * @param timeout optional maximum wait
-         * @return completed result
-         */
-        private T awaitCompletion(final CompletableFuture<T> future, final Duration timeout) {
-            try {
-                return timeout == null ? future.get() : future.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
-            } catch (final InterruptedException cause) {
-                Thread.currentThread().interrupt();
-                throw new InternalException("Call wait interrupted", cause);
-            } catch (final ExecutionException cause) {
-                throw propagate(cause.getCause());
-            } catch (final java.util.concurrent.TimeoutException cause) {
-                throw new TimeoutException("Call wait timed out", cause);
             }
         }
 

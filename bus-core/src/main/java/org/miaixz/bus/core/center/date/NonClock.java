@@ -76,6 +76,15 @@ public class NonClock {
     }
 
     /**
+     * Gets the current time in milliseconds.
+     *
+     * @return The current time in milliseconds.
+     */
+    private long currentTimeMillis() {
+        return now;
+    }
+
+    /**
      * Starts the clock update thread.
      */
     private void scheduleClockUpdating() {
@@ -88,18 +97,7 @@ public class NonClock {
     }
 
     /**
-     * Gets the current time in milliseconds.
-     *
-     * @return The current time in milliseconds.
-     */
-    private long currentTimeMillis() {
-        return now;
-    }
-
-    /**
      * Singleton holder for {@code NonClock}.
-     *
-     * @author Kimi Liu
      */
     private static class InstanceHolder {
 

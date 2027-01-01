@@ -65,22 +65,6 @@ public interface SystemHookEvent extends Serializable {
     String getEventName();
 
     /**
-     * Returns the request url.
-     *
-     * @return the result
-     */
-
-    @JsonIgnore
-    String getRequestUrl();
-
-    /**
-     * Sets the request url.
-     *
-     * @param requestUrl the request url value
-     */
-    void setRequestUrl(String requestUrl);
-
-    /**
      * Returns the request query string.
      *
      * @return the result
@@ -88,13 +72,6 @@ public interface SystemHookEvent extends Serializable {
 
     @JsonIgnore
     String getRequestQueryString();
-
-    /**
-     * Sets the request query string.
-     *
-     * @param requestQueryString the request query string value
-     */
-    void setRequestQueryString(String requestQueryString);
 
     /**
      * Returns the request secret token.
@@ -106,11 +83,34 @@ public interface SystemHookEvent extends Serializable {
     String getRequestSecretToken();
 
     /**
+     * Returns the request url.
+     *
+     * @return the result
+     */
+
+    @JsonIgnore
+    String getRequestUrl();
+
+    /**
+     * Sets the request query string.
+     *
+     * @param requestQueryString the request query string value
+     */
+    void setRequestQueryString(String requestQueryString);
+
+    /**
      * Sets the request secret token.
      *
      * @param requestSecretToken the request secret token value
      */
     void setRequestSecretToken(String requestSecretToken);
+
+    /**
+     * Sets the request url.
+     *
+     * @param requestUrl the request url value
+     */
+    void setRequestUrl(String requestUrl);
 
 }
 

@@ -106,39 +106,33 @@ public class Condition<T> {
     }
 
     /**
-     * Default constructor. Initializes the criteria list and set-values list.
+     * Tests whether a mapped column is explicitly assigned by a typed SET value or a trusted native SET fragment.
+     * Qualified and delimited identifiers are recognized without treating expression values, comments, or nested
+     * function arguments as assignment targets. The original fragments are never rewritten.
+     *
+     * @param column the mapped column to locate
+     * @return whether an explicit SET target names that column
      */
-    public void of() {
-        new Condition();
+    public boolean assigns(ColumnMeta column) {
+        Set<String> targets = assignmentColumns(column.column() + " = NULL");
+        return setValues != null && setValues.stream().anyMatch(value -> {
+            String expression = value.isNoValue() ? value.getCondition() : value.getCondition() + " = NULL";
+            return assignmentColumns(expression).stream().anyMatch(targets::contains);
+        });
     }
 
     /**
-     * Adds a criteria group with an OR condition.
-     *
-     * @param criteria The criteria object to add.
+     * Clears all conditions, settings, and clauses.
      */
-    public void or(Criteria<T> criteria) {
-        oredCriteria.add(criteria);
-    }
-
-    /**
-     * Creates and adds a new criteria group with an OR condition.
-     *
-     * @return The newly created criteria object.
-     */
-    public Criteria<T> or() {
-        Criteria<T> criteria = createCriteriaInternal();
-        oredCriteria.add(criteria);
-        return criteria;
-    }
-
-    /**
-     * Creates a standalone OR criteria fragment, which is not appended to the current condition.
-     *
-     * @return An {@link OrCriteria} object.
-     */
-    public OrCriteria<T> orPart() {
-        return new OrCriteria<>();
+    public void clear() {
+        oredCriteria.clear();
+        setValues.clear();
+        orderByClause = null;
+        distinct = false;
+        selectColumns = null;
+        simpleSelectColumns = null;
+        startSql = null;
+        endSql = null;
     }
 
     /**
@@ -168,78 +162,6 @@ public class Condition<T> {
     }
 
     /**
-     * Internal method to create a new criteria object.
-     *
-     * @return The newly created criteria object.
-     */
-    protected Criteria<T> createCriteriaInternal() {
-        return new Criteria<>();
-    }
-
-    /**
-     * Clears all conditions, settings, and clauses.
-     */
-    public void clear() {
-        oredCriteria.clear();
-        setValues.clear();
-        orderByClause = null;
-        distinct = false;
-        selectColumns = null;
-        simpleSelectColumns = null;
-        startSql = null;
-        endSql = null;
-    }
-
-    /**
-     * Specifies the columns to be selected. Subsequent calls will overwrite previous selections and clear any excluded
-     * column settings.
-     *
-     * @param fns An array of method references representing the columns to select.
-     * @return The current {@link Condition} object.
-     */
-    public Condition<T> selectColumns(Fn<T, Object>... fns) {
-        selectColumns = Normal.EMPTY;
-        simpleSelectColumns = Normal.EMPTY;
-        if (fns == null || fns.length == 0) {
-            return this;
-        }
-        selectColumns(Arrays.stream(fns).map(Fn::toEntityColumn).collect(Collectors.toList()));
-        return this;
-    }
-
-    /**
-     * Internal method to set the select columns from a list of {@link ColumnMeta}.
-     *
-     * @param columns The list of columns to select.
-     */
-    private void selectColumns(List<ColumnMeta> columns) {
-        StringBuilder sb = new StringBuilder(columns.size() * 16);
-        StringBuilder simple = new StringBuilder(columns.size() * 16);
-        for (ColumnMeta entityColumn : columns) {
-            String column = entityColumn.column();
-            String field = entityColumn.fieldMeta().getName();
-            if (sb.length() != 0) {
-                sb.append(Symbol.COMMA);
-                simple.append(Symbol.COMMA);
-            }
-            if (column.equals(field) || entityColumn.tableMeta().useResultMaps()) {
-                sb.append(column);
-                simple.append(column);
-            } else {
-                Matcher matcher = DELIMITER.matcher(column);
-                simple.append(column);
-                if (matcher.find() && field.equals(matcher.group(1))) {
-                    sb.append(column);
-                } else {
-                    sb.append(column).append(" AS ").append(field);
-                }
-            }
-        }
-        selectColumns = sb.toString();
-        simpleSelectColumns = simple.toString();
-    }
-
-    /**
      * Excludes specified columns from the selection. This will clear any previously selected columns.
      *
      * @param fns An array of method references representing the columns to exclude.
@@ -260,47 +182,69 @@ public class Condition<T> {
     }
 
     /**
-     * Sets the string of selected columns.
+     * Returns the sort columns rendered for the active datasource.
      *
-     * @param selectColumns The string of columns to select.
-     * @return The current {@link Condition} object.
+     * @return order clause
      */
-    public Condition<T> setSelectColumns(String selectColumns) {
-        this.selectColumns = selectColumns;
-        return this;
+    public String getOrderByClause() {
+        return ColumnMeta.renderColumnList(orderByClause);
     }
 
     /**
-     * Sets the string of selected columns without aliases.
+     * Returns the selected columns rendered for the active datasource.
      *
-     * @param simpleSelectColumns The string of simple columns to select.
-     * @return The current {@link Condition} object.
+     * @return column projection
      */
-    public Condition<T> setSimpleSelectColumns(String simpleSelectColumns) {
-        this.simpleSelectColumns = simpleSelectColumns;
-        return this;
+    public String getSelectColumns() {
+        return ColumnMeta.renderColumnList(selectColumns);
     }
 
     /**
-     * Sets the starting SQL fragment.
+     * Returns the selected columns without aliases, rendered for the active datasource.
      *
-     * @param startSql The starting SQL string.
-     * @return The current {@link Condition} object.
+     * @return column projection without aliases
      */
-    public Condition<T> setStartSql(String startSql) {
-        this.startSql = startSql;
-        return this;
+    public String getSimpleSelectColumns() {
+        return ColumnMeta.renderColumnList(simpleSelectColumns);
     }
 
     /**
-     * Sets the ending SQL fragment.
+     * Checks if the query condition is empty.
      *
-     * @param endSql The ending SQL string.
-     * @return The current {@link Condition} object.
+     * @return {@code true} if empty, {@code false} otherwise.
      */
-    public Condition<T> setEndSql(String endSql) {
-        this.endSql = endSql;
-        return this;
+    public boolean isEmpty() {
+        if (oredCriteria.isEmpty()) {
+            return true;
+        }
+        return oredCriteria.stream().allMatch(criteria -> criteria.getCriteria().isEmpty());
+    }
+
+    /**
+     * Default constructor. Initializes the criteria list and set-values list.
+     */
+    public void of() {
+        new Condition();
+    }
+
+    /**
+     * Adds a criteria group with an OR condition.
+     *
+     * @param criteria The criteria object to add.
+     */
+    public void or(Criteria<T> criteria) {
+        oredCriteria.add(criteria);
+    }
+
+    /**
+     * Creates and adds a new criteria group with an OR condition.
+     *
+     * @return The newly created criteria object.
+     */
+    public Criteria<T> or() {
+        Criteria<T> criteria = createCriteriaInternal();
+        oredCriteria.add(criteria);
+        return criteria;
     }
 
     /**
@@ -379,26 +323,57 @@ public class Condition<T> {
     }
 
     /**
-     * Sets the Order BY clause.
+     * Creates a standalone OR criteria fragment, which is not appended to the current condition.
      *
-     * @param orderByClause The Order BY clause string.
+     * @return An {@link OrCriteria} object.
+     */
+    public OrCriteria<T> orPart() {
+        return new OrCriteria<>();
+    }
+
+    /**
+     * Specifies the columns to be selected. Subsequent calls will overwrite previous selections and clear any excluded
+     * column settings.
+     *
+     * @param fns An array of method references representing the columns to select.
      * @return The current {@link Condition} object.
      */
-    public Condition<T> setOrderByClause(String orderByClause) {
-        this.orderByClause = orderByClause;
+    public Condition<T> selectColumns(Fn<T, Object>... fns) {
+        selectColumns = Normal.EMPTY;
+        simpleSelectColumns = Normal.EMPTY;
+        if (fns == null || fns.length == 0) {
+            return this;
+        }
+        selectColumns(Arrays.stream(fns).map(Fn::toEntityColumn).collect(Collectors.toList()));
         return this;
     }
 
     /**
-     * Checks if the query condition is empty.
+     * Adds a field and value to be updated in a SET clause.
      *
-     * @return {@code true} if empty, {@code false} otherwise.
+     * @param setSql The SET clause, e.g., "column = value".
+     * @return The current {@link Condition} object.
      */
-    public boolean isEmpty() {
-        if (oredCriteria.isEmpty()) {
-            return true;
+    public Condition<T> set(String setSql) {
+        this.setValues.add(new Criterion(setSql));
+        return this;
+    }
+
+    /**
+     * Adds a field and value to be updated in a SET clause using a method reference.
+     *
+     * @param fn    A method reference to the field.
+     * @param value The value to set.
+     * @return The current {@link Condition} object.
+     * @throws IllegalArgumentException if the mapped column is not updatable
+     */
+    public Condition<T> set(Fn<T, Object> fn, Object value) {
+        ColumnMeta column = fn.toEntityColumn();
+        if (!column.updatable()) {
+            throw new IllegalArgumentException("Column is not updatable: " + column.property());
         }
-        return oredCriteria.stream().allMatch(criteria -> criteria.getCriteria().isEmpty());
+        this.setValues.add(new Criterion(column.column(), value, column));
+        return this;
     }
 
     /**
@@ -413,19 +388,67 @@ public class Condition<T> {
     }
 
     /**
-     * Tests whether a mapped column is explicitly assigned by a typed SET value or a trusted native SET fragment.
-     * Qualified and delimited identifiers are recognized without treating expression values, comments, or nested
-     * function arguments as assignment targets. The original fragments are never rewritten.
+     * Sets the ending SQL fragment.
      *
-     * @param column the mapped column to locate
-     * @return whether an explicit SET target names that column
+     * @param endSql The ending SQL string.
+     * @return The current {@link Condition} object.
      */
-    public boolean assigns(ColumnMeta column) {
-        Set<String> targets = assignmentColumns(column.column() + " = NULL");
-        return setValues != null && setValues.stream().anyMatch(value -> {
-            String expression = value.isNoValue() ? value.getCondition() : value.getCondition() + " = NULL";
-            return assignmentColumns(expression).stream().anyMatch(targets::contains);
-        });
+    public Condition<T> setEndSql(String endSql) {
+        this.endSql = endSql;
+        return this;
+    }
+
+    /**
+     * Sets the Order BY clause.
+     *
+     * @param orderByClause The Order BY clause string.
+     * @return The current {@link Condition} object.
+     */
+    public Condition<T> setOrderByClause(String orderByClause) {
+        this.orderByClause = orderByClause;
+        return this;
+    }
+
+    /**
+     * Sets the string of selected columns.
+     *
+     * @param selectColumns The string of columns to select.
+     * @return The current {@link Condition} object.
+     */
+    public Condition<T> setSelectColumns(String selectColumns) {
+        this.selectColumns = selectColumns;
+        return this;
+    }
+
+    /**
+     * Sets the string of selected columns without aliases.
+     *
+     * @param simpleSelectColumns The string of simple columns to select.
+     * @return The current {@link Condition} object.
+     */
+    public Condition<T> setSimpleSelectColumns(String simpleSelectColumns) {
+        this.simpleSelectColumns = simpleSelectColumns;
+        return this;
+    }
+
+    /**
+     * Sets the starting SQL fragment.
+     *
+     * @param startSql The starting SQL string.
+     * @return The current {@link Condition} object.
+     */
+    public Condition<T> setStartSql(String startSql) {
+        this.startSql = startSql;
+        return this;
+    }
+
+    /**
+     * Internal method to create a new criteria object.
+     *
+     * @return The newly created criteria object.
+     */
+    protected Criteria<T> createCriteriaInternal() {
+        return new Criteria<>();
     }
 
     /**
@@ -527,31 +550,35 @@ public class Condition<T> {
     }
 
     /**
-     * Adds a field and value to be updated in a SET clause.
+     * Internal method to set the select columns from a list of {@link ColumnMeta}.
      *
-     * @param setSql The SET clause, e.g., "column = value".
-     * @return The current {@link Condition} object.
+     * @param columns The list of columns to select.
      */
-    public Condition<T> set(String setSql) {
-        this.setValues.add(new Criterion(setSql));
-        return this;
-    }
-
-    /**
-     * Adds a field and value to be updated in a SET clause using a method reference.
-     *
-     * @param fn    A method reference to the field.
-     * @param value The value to set.
-     * @return The current {@link Condition} object.
-     * @throws IllegalArgumentException if the mapped column is not updatable
-     */
-    public Condition<T> set(Fn<T, Object> fn, Object value) {
-        ColumnMeta column = fn.toEntityColumn();
-        if (!column.updatable()) {
-            throw new IllegalArgumentException("Column is not updatable: " + column.property());
+    private void selectColumns(List<ColumnMeta> columns) {
+        StringBuilder sb = new StringBuilder(columns.size() * 16);
+        StringBuilder simple = new StringBuilder(columns.size() * 16);
+        for (ColumnMeta entityColumn : columns) {
+            String column = entityColumn.column();
+            String field = entityColumn.fieldMeta().getName();
+            if (sb.length() != 0) {
+                sb.append(Symbol.COMMA);
+                simple.append(Symbol.COMMA);
+            }
+            if (column.equals(field) || entityColumn.tableMeta().useResultMaps()) {
+                sb.append(column);
+                simple.append(column);
+            } else {
+                Matcher matcher = DELIMITER.matcher(column);
+                simple.append(column);
+                if (matcher.find() && field.equals(matcher.group(1))) {
+                    sb.append(column);
+                } else {
+                    sb.append(column).append(" AS ").append(field);
+                }
+            }
         }
-        this.setValues.add(new Criterion(column.column(), value, column));
-        return this;
+        selectColumns = sb.toString();
+        simpleSelectColumns = simple.toString();
     }
 
 }

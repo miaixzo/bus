@@ -44,10 +44,12 @@ public final class ItemCodec {
      * Current supported definition metadata protocol.
      */
     public static final String FORMAT = "services-extension-v2";
+
     /**
      * Maximum parsed tree depth.
      */
     private final int maximumDepth;
+
     /**
      * Maximum work within one definition operation.
      */
@@ -67,199 +69,6 @@ public final class ItemCodec {
     }
 
     /**
-     * Builds a transient definition tree from typed members, without reparsing.
-     *
-     * @param document typed definition
-     * @return exact envelope
-     */
-    private static JsonValue.ObjectValue definition(Document document) {
-        Map<String, JsonValue> result = new TreeMap<>();
-        document.properties()
-                .forEach((key, property) -> result.put(key, new JsonValue.ObjectValue(property.attributes())));
-        return new JsonValue.ObjectValue(result);
-    }
-
-    /**
-     * Parses strict bounded JSON for this domain's explicit envelopes.
-     *
-     * @param json encoded JSON
-     * @return tree or null for absence
-     */
-    public static JsonValue tree(String json) {
-        if (json == null)
-            return null;
-        JsonValue value = JsonKit.readValue(json.getBytes(Charset.UTF_8), 64, true);
-        JsonSchema.validate(new JsonValue.BooleanValue(true), value, 64, 100000);
-        return value;
-    }
-
-    /**
-     * Canonically encodes a domain tree with exact decimal values.
-     *
-     * @param value tree
-     * @return canonical JSON
-     */
-    public static String encode(JsonValue value) {
-        if (value == null)
-            return null;
-        StringBuilder out = new StringBuilder();
-        append(value, out, 0, new long[1]);
-        return out.toString();
-    }
-
-    /**
-     * Converts a literal top-level key or explicit JSON Pointer to its canonical pointer coordinate.
-     *
-     * @param key literal definition key or explicit JSON Pointer
-     * @return validated canonical property pointer
-     */
-    public static String coordinate(String key) {
-        String pointer = key.isEmpty() || key.startsWith(Symbol.SLASH) ? key : JsonSchema.pointer(Normal.EMPTY, key);
-        path(pointer);
-        return pointer;
-    }
-
-    /**
-     * Indexes definition entries by canonical pointers without interpreting business objects as envelopes.
-     *
-     * @param definition validated definition envelope
-     * @return canonical pointer-to-definition members
-     */
-    private static Map<String, JsonValue> entries(JsonValue definition) {
-        if (!(definition instanceof JsonValue.ObjectValue object))
-            throw invalid("definition");
-        Map<String, JsonValue> result = new TreeMap<>();
-        object.values().forEach((key, value) -> result.put(coordinate(key), value));
-        return result;
-    }
-
-    /**
-     * Builds one definition member layer while rejecting same-layer ancestor and descendant writes.
-     *
-     * @param definition validated definition envelope
-     * @param member     definition member or literal object property
-     * @return the exact present-member layer
-     */
-    private static JsonValue layer(JsonValue definition, String member) {
-        Map<String, JsonValue> writes = new TreeMap<>();
-        entries(definition).forEach((path, entry) -> {
-            if (!(entry instanceof JsonValue.ObjectValue fields))
-                throw invalid("definitionEntry");
-            if (fields.values().containsKey(member))
-                writes.put(path, fields.values().get(member));
-        });
-        String previous = null;
-        for (String pointer : writes.keySet()) {
-            if (previous != null && ancestor(previous, pointer))
-                throw invalid("ancestorWrite");
-            previous = pointer;
-        }
-        JsonValue result = new JsonValue.ObjectValue(Map.of());
-        for (var entry : writes.entrySet())
-            result = insert(result, JsonSchema.tokens(entry.getKey()), 0, entry.getValue());
-        return result;
-    }
-
-    /**
-     * Builds missing object containers without guessing array types from numeric tokens.
-     *
-     * @param value       immutable subtree being edited
-     * @param tokens      decoded JSON Pointer tokens
-     * @param index       current decoded path component
-     * @param replacement replacement value, absent only for explicit deletion
-     * @return the updated immutable object tree
-     */
-    private static JsonValue insert(JsonValue value, List<String> tokens, int index, JsonValue replacement) {
-        if (index == tokens.size())
-            return replacement;
-        if (!(value instanceof JsonValue.ObjectValue object))
-            throw invalid("pathContainer");
-        Map<String, JsonValue> fields = new TreeMap<>(object.values());
-        String key = tokens.get(index);
-        JsonValue child = fields.getOrDefault(key, new JsonValue.ObjectValue(Map.of()));
-        fields.put(key, insert(child, tokens, index + 1, replacement));
-        return new JsonValue.ObjectValue(fields);
-    }
-
-    /**
-     * Applies an explicit path write without sparse-array growth or scalar-container guessing.
-     *
-     * @param value       immutable subtree being edited
-     * @param path        decoded JSON Pointer tokens
-     * @param index       current decoded path component
-     * @param replacement replacement value, absent only for explicit deletion
-     * @return the exact updated immutable tree
-     */
-    private static JsonValue put(JsonValue value, List<String> path, int index, JsonValue replacement) {
-        if (index == path.size())
-            return replacement;
-        if (value instanceof JsonValue.ArrayValue array) {
-            String token = path.get(index);
-            if (!PatternKit.isMatch(Pattern.get("0|[1-9][0-9]*", 0), token))
-                throw invalid("arrayPath");
-            int position;
-            try {
-                position = Integer.parseInt(token);
-            } catch (NumberFormatException invalid) {
-                throw invalid("arrayPath");
-            }
-            if (position >= array.values().size())
-                throw invalid("sparseArray");
-            List<JsonValue> values = new ArrayList<>(array.values());
-            values.set(position, put(values.get(position), path, index + 1, replacement));
-            return new JsonValue.ArrayValue(values);
-        }
-        if (!(value instanceof JsonValue.ObjectValue object))
-            throw invalid("pathContainer");
-        Map<String, JsonValue> values = new TreeMap<>(object.values());
-        String key = path.get(index);
-        values.put(
-                key,
-                put(values.getOrDefault(key, new JsonValue.ObjectValue(Map.of())), path, index + 1, replacement));
-        return new JsonValue.ObjectValue(values);
-    }
-
-    /**
-     * Returns an immutable exact-path replacement or explicit deletion without sparse-array mutation.
-     *
-     * @param value       immutable subtree being edited
-     * @param pointer     strict canonical JSON Pointer
-     * @param replacement replacement value, absent only for explicit deletion
-     * @param remove      whether to remove the exact selected member
-     * @return the immutable edited business tree
-     */
-    public static JsonValue replace(JsonValue value, String pointer, JsonValue replacement, boolean remove) {
-        path(pointer);
-        if (pointer.isEmpty())
-            return remove ? new JsonValue.ObjectValue(Map.of()) : Objects.requireNonNull(replacement);
-        if (value == null || !remove && replacement == null)
-            throw invalid("replacement");
-        return replace(value, JsonSchema.tokens(pointer), 0, replacement, remove);
-    }
-
-    /**
-     * Validates a strict JSON Pointer and its maximum coordinate length.
-     *
-     * @param pointer strict canonical JSON Pointer
-     */
-    private static void path(String pointer) {
-        if (pointer == null || pointer.length() > 4096)
-            throw invalid("pointer");
-        JsonSchema.tokens(pointer);
-    }
-
-    /**
-     * Tests canonical pointer ancestry using member boundaries, including the root pointer.
-     *
-     * @param parent possible canonical ancestor pointer
-     * @param child  possible canonical descendant pointer
-     * @return true when the parent is the root, equals the child or is a complete ancestor pointer
-     */
-    private static boolean ancestor(String parent, String child) {
-        return parent.isEmpty() || parent.equals(child) || child.startsWith(parent + Symbol.SLASH);
-    }
-
-    /**
      * Reads an exact JSON Pointer while distinguishing missing members from JSON null.
      *
      * @param value   JSON tree to inspect
@@ -275,26 +84,6 @@ public final class ItemCodec {
         } catch (IllegalArgumentException incompatible) {
             return null;
         }
-    }
-
-    /**
-     * Creates a value-free contract error without exposing sensitive input.
-     *
-     * @param rule fixed value-free validation rule name
-     * @return a value-free definition contract failure
-     */
-    private static IllegalArgumentException invalid(String rule) {
-        return new IllegalArgumentException("Invalid configuration definition: " + rule);
-    }
-
-    /**
-     * Identifies an extensible attribute independently from the built-in business and validation members.
-     *
-     * @param name exact attribute name
-     * @return whether the name belongs to the dynamic attribute collection
-     */
-    public static boolean isAttribute(String name) {
-        return !Set.of("value", "default", "desc", "required").contains(Objects.requireNonNull(name));
     }
 
     /**
@@ -327,134 +116,44 @@ public final class ItemCodec {
     }
 
     /**
-     * Applies present explicit values over defaults; null, false, zero and empty strings never trigger fallback.
+     * Computes the protected definition digest, excluding editing and publication identity.
      *
-     * @param definition validated definition envelope
-     * @return the resolved business tree with explicit values taking priority
+     * @param item protected definition
+     * @return SHA-256 checksum
      */
-    private static JsonValue effectiveDefinition(JsonValue definition) {
-        JsonValue result = layer(definition, "default");
-        Map<String, JsonValue> explicit = new TreeMap<>();
-        entries(definition).forEach((path, entry) -> {
-            JsonValue value = ((JsonValue.ObjectValue) entry).values().get("value");
-            if (value != null)
-                explicit.put(path, value);
-        });
-        for (var write : explicit.entrySet()) {
-            if (write.getKey().isEmpty())
-                result = write.getValue();
-            else
-                result = put(result, JsonSchema.tokens(write.getKey()), 0, write.getValue());
-        }
-        return result;
+    public String checksum(Item item) {
+        Map<String, JsonValue> fields = new TreeMap<>();
+        fields.put("type", JsonKit.toValue(item.getType()));
+        fields.put("code", JsonKit.toValue(item.getCode()));
+        fields.put("format", JsonKit.toValue(item.getFormat()));
+        fields.put("content", JsonKit.toValue(item.getContent()));
+        fields.put("schema", JsonKit.toValue(item.getSchema()));
+        fields.put("encrypted", JsonKit.toValue(item.getEncrypted()));
+        fields.put("extension", JsonKit.toValue(item.getExtension()));
+        fields.put("description", JsonKit.toValue(item.getDescription()));
+        return Builder.sha256(encode(new JsonValue.ObjectValue(fields)));
     }
 
     /**
-     * Returns an immutable exact-path replacement or explicit deletion without sparse-array mutation.
+     * Encodes the canonical definition envelope.
      *
-     * @param value       immutable subtree being edited
-     * @param path        decoded JSON Pointer tokens
-     * @param index       current decoded path component
-     * @param replacement replacement value, absent only for explicit deletion
-     * @param remove      whether to remove the exact selected member
-     * @return the immutable edited business tree
+     * @param document parsed definition
+     * @return stored JSON
      */
-    private static JsonValue replace(
-            JsonValue value,
-            List<String> path,
-            int index,
-            JsonValue replacement,
-            boolean remove) {
-        String member = path.get(index);
-        boolean last = index + 1 == path.size();
-        if (value instanceof JsonValue.ObjectValue object) {
-            Map<String, JsonValue> fields = new TreeMap<>(object.values());
-            if (last) {
-                if (remove)
-                    fields.remove(member);
-                else
-                    fields.put(member, replacement);
-            } else {
-                JsonValue child = fields.get(member);
-                if (child == null && remove)
-                    return value;
-                if (child == null)
-                    throw invalid("replacementPath");
-                fields.put(member, replace(child, path, index + 1, replacement, remove));
-            }
-            return new JsonValue.ObjectValue(fields);
-        }
-        if (value instanceof JsonValue.ArrayValue array) {
-            if (last && remove)
-                throw invalid("arraySecretDelete");
-            JsonValue selected = JsonSchema.at(value, JsonSchema.pointer(Normal.EMPTY, member));
-            if (selected == null)
-                throw invalid("replacementPath");
-            int position;
-            try {
-                position = Integer.parseInt(member);
-            } catch (NumberFormatException failure) {
-                throw invalid("replacementPath");
-            }
-            List<JsonValue> values = new ArrayList<>(array.values());
-            values.set(position, last ? replacement : replace(selected, path, index + 1, replacement, remove));
-            return new JsonValue.ArrayValue(values);
-        }
-        throw invalid("replacementPath");
+    public String content(Document document) {
+        return encode(definition(document));
     }
 
     /**
-     * Writes deterministic bounded JSON using sorted object keys and exact decimal numbers.
+     * Converts a literal top-level key or explicit JSON Pointer to its canonical pointer coordinate.
      *
-     * @param value  JSON subtree to serialize
-     * @param output canonical JSON output buffer
-     * @param depth  current nesting depth, starting at zero
-     * @param steps  shared mutable counter of serialized JSON nodes
+     * @param key literal definition key or explicit JSON Pointer
+     * @return validated canonical property pointer
      */
-    private static void append(JsonValue value, StringBuilder output, int depth, long[] steps) {
-        if (depth > 64 || ++steps[0] > 100000)
-            throw new IllegalArgumentException("JSON budget exceeded");
-        if (value instanceof JsonValue.ObjectValue object) {
-            output.append(Symbol.C_BRACE_LEFT);
-            boolean first = true;
-            for (var entry : new TreeMap<>(object.values()).entrySet()) {
-                if (!first)
-                    output.append(Symbol.C_COMMA);
-                first = false;
-                output.append(new String(JsonKit.writeValue(new JsonValue.StringValue(entry.getKey())), Charset.UTF_8))
-                        .append(Symbol.C_COLON);
-                append(entry.getValue(), output, depth + 1, steps);
-            }
-            output.append(Symbol.C_BRACE_RIGHT);
-        } else if (value instanceof JsonValue.ArrayValue array) {
-            output.append(Symbol.C_BRACKET_LEFT);
-            boolean first = true;
-            for (JsonValue child : array.values()) {
-                if (!first)
-                    output.append(Symbol.C_COMMA);
-                first = false;
-                append(child, output, depth + 1, steps);
-            }
-            output.append(Symbol.C_BRACKET_RIGHT);
-        } else if (value instanceof JsonValue.NumberValue number) {
-            output.append(number.value().stripTrailingZeros().toPlainString());
-        } else {
-            output.append(new String(JsonKit.writeValue(value), Charset.UTF_8));
-        }
-    }
-
-    /**
-     * Applies a decoded definition path without guessing arrays.
-     *
-     * @param value       tree
-     * @param pointer     exact pointer
-     * @param replacement replacement or absent
-     * @param remove      explicit removal
-     * @return updated tree
-     */
-    public static JsonValue write(JsonValue value, String pointer, JsonValue replacement, boolean remove) {
-        return remove ? replace(value, pointer, null, true)
-                : put(value, JsonSchema.tokens(pointer), 0, Objects.requireNonNull(replacement));
+    public static String coordinate(String key) {
+        String pointer = key.isEmpty() || key.startsWith(Symbol.SLASH) ? key : JsonSchema.pointer(Normal.EMPTY, key);
+        path(pointer);
+        return pointer;
     }
 
     /**
@@ -539,6 +238,71 @@ public final class ItemCodec {
     }
 
     /**
+     * Canonically encodes a domain tree with exact decimal values.
+     *
+     * @param value tree
+     * @return canonical JSON
+     */
+    public static String encode(JsonValue value) {
+        if (value == null)
+            return null;
+        StringBuilder out = new StringBuilder();
+        append(value, out, 0, new long[1]);
+        return out.toString();
+    }
+
+    /**
+     * Encodes current non-relationship metadata.
+     *
+     * @param document parsed definition
+     * @return metadata JSON
+     */
+    public String extension(Document document) {
+        Map<String, JsonValue> services = new TreeMap<>(), keys = new TreeMap<>();
+        document.rules().forEach((path, rule) -> {
+            Map<String, JsonValue> attrs = new TreeMap<>();
+            attrs.put("sensitive", new JsonValue.BooleanValue(rule.sensitive()));
+            if (rule.schema() != null)
+                attrs.put("schema", rule.schema());
+            keys.put(path, new JsonValue.ObjectValue(attrs));
+        });
+        if (!keys.isEmpty())
+            services.put("keys", new JsonValue.ObjectValue(keys));
+        if (!document.management().values().isEmpty())
+            services.put("management", document.management());
+        if (document.protection() != Protection.NONE)
+            services.put("protection", new JsonValue.StringValue(document.protection().name()));
+        return encode(
+                new JsonValue.ObjectValue(Map.of(
+                        "format",
+                        new JsonValue.StringValue(FORMAT),
+                        "services",
+                        new JsonValue.ObjectValue(services))));
+    }
+
+    /**
+     * Renders final business values using supported delivery formats.
+     *
+     * @param value  effective tree
+     * @param format target format
+     * @return encoded business content
+     */
+    public String format(JsonValue value, Format format) {
+        if (format == Format.JSON || format == Format.YAML)
+            return encode(value);
+        if (format == Format.TEXT)
+            return value instanceof JsonValue.StringValue text ? text.value() : encode(value);
+        if (!(value instanceof JsonValue.ObjectValue object))
+            throw invalid("properties");
+        StringBuilder out = new StringBuilder();
+        object.values().forEach(
+                (k, v) -> out.append(k).append(Symbol.C_EQUAL)
+                        .append(v instanceof JsonValue.StringValue text ? text.value() : encode(v))
+                        .append(Symbol.C_LF));
+        return out.toString();
+    }
+
+    /**
      * Converts an explicitly supplied plain object, never guesses definition members.
      *
      * @param values ordinary business object
@@ -583,102 +347,45 @@ public final class ItemCodec {
     }
 
     /**
-     * Projects one business branch through existing property coordinates without guessing attribute envelopes.
+     * Identifies an extensible attribute independently from the built-in business and validation members.
      *
-     * @param value      explicit business subtree
-     * @param pointer    canonical business pointer
-     * @param literal    original top-level name, or null for a nested branch
-     * @param previous   authoritative plaintext definition
-     * @param names      canonical pointer-to-original-name index
-     * @param properties resulting complete properties
+     * @param name exact attribute name
+     * @return whether the name belongs to the dynamic attribute collection
      */
-    private void importValue(
-            JsonValue value,
-            String pointer,
-            String literal,
-            Document previous,
-            NavigableMap<String, String> names,
-            Map<String, Property> properties) {
-        String name = names.get(pointer), descendant = names.ceilingKey(pointer + Symbol.SLASH);
-        boolean split = descendant != null && descendant.startsWith(pointer + Symbol.SLASH);
-        Property property = name == null ? null : previous.properties().get(name);
-        if (property != null && (property.value() != null || !split)) {
-            properties.put(name, property.with("value", value));
-            return;
-        }
-        if (split && value instanceof JsonValue.ObjectValue object && !object.values().isEmpty()) {
-            object.values().forEach(
-                    (key, child) -> importValue(
-                            child,
-                            JsonSchema.pointer(pointer, key),
-                            null,
-                            previous,
-                            names,
-                            properties));
-            return;
-        }
-        if (split && value instanceof JsonValue.ArrayValue)
-            throw invalid("pathContainer");
-        String target = name != null ? name : literal != null && !literal.startsWith(Symbol.SLASH) ? literal : pointer;
-        properties.put(target, property == null ? new Property(Map.of("value", value)) : property.with("value", value));
+    public static boolean isAttribute(String name) {
+        return !Set.of("value", "default", "desc", "required").contains(Objects.requireNonNull(name));
     }
 
     /**
-     * Encodes the canonical definition envelope.
+     * Returns an immutable exact-path replacement or explicit deletion without sparse-array mutation.
      *
-     * @param document parsed definition
-     * @return stored JSON
+     * @param value       immutable subtree being edited
+     * @param pointer     strict canonical JSON Pointer
+     * @param replacement replacement value, absent only for explicit deletion
+     * @param remove      whether to remove the exact selected member
+     * @return the immutable edited business tree
      */
-    public String content(Document document) {
-        return encode(definition(document));
+    public static JsonValue replace(JsonValue value, String pointer, JsonValue replacement, boolean remove) {
+        path(pointer);
+        if (pointer.isEmpty())
+            return remove ? new JsonValue.ObjectValue(Map.of()) : Objects.requireNonNull(replacement);
+        if (value == null || !remove && replacement == null)
+            throw invalid("replacement");
+        return replace(value, JsonSchema.tokens(pointer), 0, replacement, remove);
     }
 
     /**
-     * Encodes current non-relationship metadata.
+     * Parses strict bounded JSON for this domain's explicit envelopes.
      *
-     * @param document parsed definition
-     * @return metadata JSON
+     * @param json encoded JSON
+     * @return tree or null for absence
      */
-    public String extension(Document document) {
-        Map<String, JsonValue> services = new TreeMap<>(), keys = new TreeMap<>();
-        document.rules().forEach((path, rule) -> {
-            Map<String, JsonValue> attrs = new TreeMap<>();
-            attrs.put("sensitive", new JsonValue.BooleanValue(rule.sensitive()));
-            if (rule.schema() != null)
-                attrs.put("schema", rule.schema());
-            keys.put(path, new JsonValue.ObjectValue(attrs));
-        });
-        if (!keys.isEmpty())
-            services.put("keys", new JsonValue.ObjectValue(keys));
-        if (!document.management().values().isEmpty())
-            services.put("management", document.management());
-        if (document.protection() != Protection.NONE)
-            services.put("protection", new JsonValue.StringValue(document.protection().name()));
-        return encode(
-                new JsonValue.ObjectValue(Map.of(
-                        "format",
-                        new JsonValue.StringValue(FORMAT),
-                        "services",
-                        new JsonValue.ObjectValue(services))));
-    }
-
-    /**
-     * Computes the protected definition digest, excluding editing and publication identity.
-     *
-     * @param item protected definition
-     * @return SHA-256 checksum
-     */
-    public String checksum(Item item) {
-        Map<String, JsonValue> fields = new TreeMap<>();
-        fields.put("type", JsonKit.toValue(item.getType()));
-        fields.put("code", JsonKit.toValue(item.getCode()));
-        fields.put("format", JsonKit.toValue(item.getFormat()));
-        fields.put("content", JsonKit.toValue(item.getContent()));
-        fields.put("schema", JsonKit.toValue(item.getSchema()));
-        fields.put("encrypted", JsonKit.toValue(item.getEncrypted()));
-        fields.put("extension", JsonKit.toValue(item.getExtension()));
-        fields.put("description", JsonKit.toValue(item.getDescription()));
-        return Builder.sha256(encode(new JsonValue.ObjectValue(fields)));
+    public static JsonValue tree(String json) {
+        if (json == null)
+            return null;
+        JsonValue value = JsonKit.readValue(json.getBytes(Charset.UTF_8), 64, true);
+        JsonSchema.validate(new JsonValue.BooleanValue(true), value, 64, 100000);
+        return value;
     }
 
     /**
@@ -721,6 +428,71 @@ public final class ItemCodec {
     }
 
     /**
+     * Applies a decoded definition path without guessing arrays.
+     *
+     * @param value       tree
+     * @param pointer     exact pointer
+     * @param replacement replacement or absent
+     * @param remove      explicit removal
+     * @return updated tree
+     */
+    public static JsonValue write(JsonValue value, String pointer, JsonValue replacement, boolean remove) {
+        return remove ? replace(value, pointer, null, true)
+                : put(value, JsonSchema.tokens(pointer), 0, Objects.requireNonNull(replacement));
+    }
+
+    /**
+     * Tests canonical pointer ancestry using member boundaries, including the root pointer.
+     *
+     * @param parent possible canonical ancestor pointer
+     * @param child  possible canonical descendant pointer
+     * @return true when the parent is the root, equals the child or is a complete ancestor pointer
+     */
+    private static boolean ancestor(String parent, String child) {
+        return parent.isEmpty() || parent.equals(child) || child.startsWith(parent + Symbol.SLASH);
+    }
+
+    /**
+     * Writes deterministic bounded JSON using sorted object keys and exact decimal numbers.
+     *
+     * @param value  JSON subtree to serialize
+     * @param output canonical JSON output buffer
+     * @param depth  current nesting depth, starting at zero
+     * @param steps  shared mutable counter of serialized JSON nodes
+     */
+    private static void append(JsonValue value, StringBuilder output, int depth, long[] steps) {
+        if (depth > 64 || ++steps[0] > 100000)
+            throw new IllegalArgumentException("JSON budget exceeded");
+        if (value instanceof JsonValue.ObjectValue object) {
+            output.append(Symbol.C_BRACE_LEFT);
+            boolean first = true;
+            for (var entry : new TreeMap<>(object.values()).entrySet()) {
+                if (!first)
+                    output.append(Symbol.C_COMMA);
+                first = false;
+                output.append(new String(JsonKit.writeValue(new JsonValue.StringValue(entry.getKey())), Charset.UTF_8))
+                        .append(Symbol.C_COLON);
+                append(entry.getValue(), output, depth + 1, steps);
+            }
+            output.append(Symbol.C_BRACE_RIGHT);
+        } else if (value instanceof JsonValue.ArrayValue array) {
+            output.append(Symbol.C_BRACKET_LEFT);
+            boolean first = true;
+            for (JsonValue child : array.values()) {
+                if (!first)
+                    output.append(Symbol.C_COMMA);
+                first = false;
+                append(child, output, depth + 1, steps);
+            }
+            output.append(Symbol.C_BRACKET_RIGHT);
+        } else if (value instanceof JsonValue.NumberValue number) {
+            output.append(number.value().stripTrailingZeros().toPlainString());
+        } else {
+            output.append(new String(JsonKit.writeValue(value), Charset.UTF_8));
+        }
+    }
+
+    /**
      * Validates one effective projection without values in diagnostics.
      *
      * @param document constraints
@@ -742,71 +514,255 @@ public final class ItemCodec {
     }
 
     /**
-     * Renders final business values using supported delivery formats.
+     * Builds a transient definition tree from typed members, without reparsing.
      *
-     * @param value  effective tree
-     * @param format target format
-     * @return encoded business content
+     * @param document typed definition
+     * @return exact envelope
      */
-    public String format(JsonValue value, Format format) {
-        if (format == Format.JSON || format == Format.YAML)
-            return encode(value);
-        if (format == Format.TEXT)
-            return value instanceof JsonValue.StringValue text ? text.value() : encode(value);
+    private static JsonValue.ObjectValue definition(Document document) {
+        Map<String, JsonValue> result = new TreeMap<>();
+        document.properties()
+                .forEach((key, property) -> result.put(key, new JsonValue.ObjectValue(property.attributes())));
+        return new JsonValue.ObjectValue(result);
+    }
+
+    /**
+     * Applies present explicit values over defaults; null, false, zero and empty strings never trigger fallback.
+     *
+     * @param definition validated definition envelope
+     * @return the resolved business tree with explicit values taking priority
+     */
+    private static JsonValue effectiveDefinition(JsonValue definition) {
+        JsonValue result = layer(definition, "default");
+        Map<String, JsonValue> explicit = new TreeMap<>();
+        entries(definition).forEach((path, entry) -> {
+            JsonValue value = ((JsonValue.ObjectValue) entry).values().get("value");
+            if (value != null)
+                explicit.put(path, value);
+        });
+        for (var write : explicit.entrySet()) {
+            if (write.getKey().isEmpty())
+                result = write.getValue();
+            else
+                result = put(result, JsonSchema.tokens(write.getKey()), 0, write.getValue());
+        }
+        return result;
+    }
+
+    /**
+     * Indexes definition entries by canonical pointers without interpreting business objects as envelopes.
+     *
+     * @param definition validated definition envelope
+     * @return canonical pointer-to-definition members
+     */
+    private static Map<String, JsonValue> entries(JsonValue definition) {
+        if (!(definition instanceof JsonValue.ObjectValue object))
+            throw invalid("definition");
+        Map<String, JsonValue> result = new TreeMap<>();
+        object.values().forEach((key, value) -> result.put(coordinate(key), value));
+        return result;
+    }
+
+    /**
+     * Projects one business branch through existing property coordinates without guessing attribute envelopes.
+     *
+     * @param value      explicit business subtree
+     * @param pointer    canonical business pointer
+     * @param literal    original top-level name, or null for a nested branch
+     * @param previous   authoritative plaintext definition
+     * @param names      canonical pointer-to-original-name index
+     * @param properties resulting complete properties
+     */
+    private void importValue(
+            JsonValue value,
+            String pointer,
+            String literal,
+            Document previous,
+            NavigableMap<String, String> names,
+            Map<String, Property> properties) {
+        String name = names.get(pointer), descendant = names.ceilingKey(pointer + Symbol.SLASH);
+        boolean split = descendant != null && descendant.startsWith(pointer + Symbol.SLASH);
+        Property property = name == null ? null : previous.properties().get(name);
+        if (property != null && (property.value() != null || !split)) {
+            properties.put(name, property.with("value", value));
+            return;
+        }
+        if (split && value instanceof JsonValue.ObjectValue object && !object.values().isEmpty()) {
+            object.values().forEach(
+                    (key, child) -> importValue(
+                            child,
+                            JsonSchema.pointer(pointer, key),
+                            null,
+                            previous,
+                            names,
+                            properties));
+            return;
+        }
+        if (split && value instanceof JsonValue.ArrayValue)
+            throw invalid("pathContainer");
+        String target = name != null ? name : literal != null && !literal.startsWith(Symbol.SLASH) ? literal : pointer;
+        properties.put(target, property == null ? new Property(Map.of("value", value)) : property.with("value", value));
+    }
+
+    /**
+     * Builds missing object containers without guessing array types from numeric tokens.
+     *
+     * @param value       immutable subtree being edited
+     * @param tokens      decoded JSON Pointer tokens
+     * @param index       current decoded path component
+     * @param replacement replacement value, absent only for explicit deletion
+     * @return the updated immutable object tree
+     */
+    private static JsonValue insert(JsonValue value, List<String> tokens, int index, JsonValue replacement) {
+        if (index == tokens.size())
+            return replacement;
         if (!(value instanceof JsonValue.ObjectValue object))
-            throw invalid("properties");
-        StringBuilder out = new StringBuilder();
-        object.values().forEach(
-                (k, v) -> out.append(k).append(Symbol.C_EQUAL)
-                        .append(v instanceof JsonValue.StringValue text ? text.value() : encode(v))
-                        .append(Symbol.C_LF));
-        return out.toString();
+            throw invalid("pathContainer");
+        Map<String, JsonValue> fields = new TreeMap<>(object.values());
+        String key = tokens.get(index);
+        JsonValue child = fields.getOrDefault(key, new JsonValue.ObjectValue(Map.of()));
+        fields.put(key, insert(child, tokens, index + 1, replacement));
+        return new JsonValue.ObjectValue(fields);
     }
 
     /**
-     * Storage protection, not authorization or release state.
+     * Creates a value-free contract error without exposing sensitive input.
      *
-     * @author Kimi Liu
+     * @param rule fixed value-free validation rule name
+     * @return a value-free definition contract failure
      */
-    public enum Protection {
-        /**
-         * Unprotected definition.
-         */
-        NONE,
-        /**
-         * Individually protected sensitive members.
-         */
-        KEYS,
-        /**
-         * Only sensitive value/default members are encrypted; all definition metadata remains readable.
-         */
-        VALUES,
-        /**
-         * Whole protected definition.
-         */
-        WHOLE
-
+    private static IllegalArgumentException invalid(String rule) {
+        return new IllegalArgumentException("Invalid configuration definition: " + rule);
     }
 
     /**
-     * Requested definition validation.
+     * Builds one definition member layer while rejecting same-layer ancestor and descendant writes.
      *
-     * @author Kimi Liu
+     * @param definition validated definition envelope
+     * @param member     definition member or literal object property
+     * @return the exact present-member layer
      */
-    public enum ValidationLevel {
-        /**
-         * Definition and rule syntax.
-         */
-        SYNTAX,
-        /**
-         * Effective value and Schema constraints as well.
-         */
-        FULL,
-        /**
-         * Full constraints and explicit values for properties marked required.
-         */
-        REQUIRED
+    private static JsonValue layer(JsonValue definition, String member) {
+        Map<String, JsonValue> writes = new TreeMap<>();
+        entries(definition).forEach((path, entry) -> {
+            if (!(entry instanceof JsonValue.ObjectValue fields))
+                throw invalid("definitionEntry");
+            if (fields.values().containsKey(member))
+                writes.put(path, fields.values().get(member));
+        });
+        String previous = null;
+        for (String pointer : writes.keySet()) {
+            if (previous != null && ancestor(previous, pointer))
+                throw invalid("ancestorWrite");
+            previous = pointer;
+        }
+        JsonValue result = new JsonValue.ObjectValue(Map.of());
+        for (var entry : writes.entrySet())
+            result = insert(result, JsonSchema.tokens(entry.getKey()), 0, entry.getValue());
+        return result;
+    }
 
+    /**
+     * Validates a strict JSON Pointer and its maximum coordinate length.
+     *
+     * @param pointer strict canonical JSON Pointer
+     */
+    private static void path(String pointer) {
+        if (pointer == null || pointer.length() > 4096)
+            throw invalid("pointer");
+        JsonSchema.tokens(pointer);
+    }
+
+    /**
+     * Applies an explicit path write without sparse-array growth or scalar-container guessing.
+     *
+     * @param value       immutable subtree being edited
+     * @param path        decoded JSON Pointer tokens
+     * @param index       current decoded path component
+     * @param replacement replacement value, absent only for explicit deletion
+     * @return the exact updated immutable tree
+     */
+    private static JsonValue put(JsonValue value, List<String> path, int index, JsonValue replacement) {
+        if (index == path.size())
+            return replacement;
+        if (value instanceof JsonValue.ArrayValue array) {
+            String token = path.get(index);
+            if (!PatternKit.isMatch(Pattern.get("0|[1-9][0-9]*", 0), token))
+                throw invalid("arrayPath");
+            int position;
+            try {
+                position = Integer.parseInt(token);
+            } catch (NumberFormatException invalid) {
+                throw invalid("arrayPath");
+            }
+            if (position >= array.values().size())
+                throw invalid("sparseArray");
+            List<JsonValue> values = new ArrayList<>(array.values());
+            values.set(position, put(values.get(position), path, index + 1, replacement));
+            return new JsonValue.ArrayValue(values);
+        }
+        if (!(value instanceof JsonValue.ObjectValue object))
+            throw invalid("pathContainer");
+        Map<String, JsonValue> values = new TreeMap<>(object.values());
+        String key = path.get(index);
+        values.put(
+                key,
+                put(values.getOrDefault(key, new JsonValue.ObjectValue(Map.of())), path, index + 1, replacement));
+        return new JsonValue.ObjectValue(values);
+    }
+
+    /**
+     * Returns an immutable exact-path replacement or explicit deletion without sparse-array mutation.
+     *
+     * @param value       immutable subtree being edited
+     * @param path        decoded JSON Pointer tokens
+     * @param index       current decoded path component
+     * @param replacement replacement value, absent only for explicit deletion
+     * @param remove      whether to remove the exact selected member
+     * @return the immutable edited business tree
+     */
+    private static JsonValue replace(
+            JsonValue value,
+            List<String> path,
+            int index,
+            JsonValue replacement,
+            boolean remove) {
+        String member = path.get(index);
+        boolean last = index + 1 == path.size();
+        if (value instanceof JsonValue.ObjectValue object) {
+            Map<String, JsonValue> fields = new TreeMap<>(object.values());
+            if (last) {
+                if (remove)
+                    fields.remove(member);
+                else
+                    fields.put(member, replacement);
+            } else {
+                JsonValue child = fields.get(member);
+                if (child == null && remove)
+                    return value;
+                if (child == null)
+                    throw invalid("replacementPath");
+                fields.put(member, replace(child, path, index + 1, replacement, remove));
+            }
+            return new JsonValue.ObjectValue(fields);
+        }
+        if (value instanceof JsonValue.ArrayValue array) {
+            if (last && remove)
+                throw invalid("arraySecretDelete");
+            JsonValue selected = JsonSchema.at(value, JsonSchema.pointer(Normal.EMPTY, member));
+            if (selected == null)
+                throw invalid("replacementPath");
+            int position;
+            try {
+                position = Integer.parseInt(member);
+            } catch (NumberFormatException failure) {
+                throw invalid("replacementPath");
+            }
+            List<JsonValue> values = new ArrayList<>(array.values());
+            values.set(position, last ? replacement : replace(selected, path, index + 1, replacement, remove));
+            return new JsonValue.ArrayValue(values);
+        }
+        throw invalid("replacementPath");
     }
 
     /**
@@ -815,7 +771,6 @@ public final class ItemCodec {
      * @param segments  decoded tokens
      * @param sensitive storage protection
      * @param schema    optional constraint
-     * @author Kimi Liu
      */
     public record Rule(List<String> segments, boolean sensitive, JsonValue schema) {
 
@@ -840,7 +795,6 @@ public final class ItemCodec {
      * @param schema     whole Schema
      * @param management supported management constraints
      * @param protection storage mode
-     * @author Kimi Liu
      */
     public record Document(Map<String, Property> properties, Map<String, Rule> rules, JsonValue schema,
             JsonValue.ObjectValue management, Protection protection) {
@@ -862,24 +816,6 @@ public final class ItemCodec {
         }
 
         /**
-         * Materializes explicit values without parsing.
-         *
-         * @return explicit value tree
-         */
-        public JsonValue values() {
-            return layer(definition(this), "value");
-        }
-
-        /**
-         * Materializes defaults without parsing.
-         *
-         * @return fallback tree
-         */
-        public JsonValue defaults() {
-            return layer(definition(this), "default");
-        }
-
-        /**
          * Returns default layers excluding descendants hidden by explicit ancestors.
          *
          * @return applicable fallback tree
@@ -897,6 +833,15 @@ public final class ItemCodec {
         }
 
         /**
+         * Materializes defaults without parsing.
+         *
+         * @return fallback tree
+         */
+        public JsonValue defaults() {
+            return layer(definition(this), "default");
+        }
+
+        /**
          * Applies explicit values over defaults.
          *
          * @return exact effective tree
@@ -904,6 +849,57 @@ public final class ItemCodec {
         public JsonValue effective() {
             return effectiveDefinition(definition(this));
         }
+
+        /**
+         * Materializes explicit values without parsing.
+         *
+         * @return explicit value tree
+         */
+        public JsonValue values() {
+            return layer(definition(this), "value");
+        }
+
+    }
+
+    /**
+     * Storage protection, not authorization or release state.
+     */
+    public enum Protection {
+        /**
+         * Unprotected definition.
+         */
+        NONE,
+        /**
+         * Individually protected sensitive members.
+         */
+        KEYS,
+        /**
+         * Only sensitive value/default members are encrypted; all definition metadata remains readable.
+         */
+        VALUES,
+        /**
+         * Whole protected definition.
+         */
+        WHOLE
+
+    }
+
+    /**
+     * Requested definition validation.
+     */
+    public enum ValidationLevel {
+        /**
+         * Definition and rule syntax.
+         */
+        SYNTAX,
+        /**
+         * Effective value and Schema constraints as well.
+         */
+        FULL,
+        /**
+         * Full constraints and explicit values for properties marked required.
+         */
+        REQUIRED
 
     }
 

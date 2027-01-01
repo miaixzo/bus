@@ -59,24 +59,6 @@ public abstract class AbstractFestival extends Loops {
     }
 
     /**
-     * Gets the festival index.
-     *
-     * @return festival index
-     */
-    public int getIndex() {
-        return index;
-    }
-
-    /**
-     * Gets the associated day.
-     *
-     * @return associated day
-     */
-    public DayParts getDay() {
-        return day;
-    }
-
-    /**
      * Gets the display name from the underlying festival definition.
      *
      * @return festival name
@@ -93,6 +75,24 @@ public abstract class AbstractFestival extends Loops {
     @Override
     public String toString() {
         return String.format("%s %s", day, getName());
+    }
+
+    /**
+     * Gets the associated day.
+     *
+     * @return associated day
+     */
+    public DayParts getDay() {
+        return day;
+    }
+
+    /**
+     * Gets the festival index.
+     *
+     * @return festival index
+     */
+    public int getIndex() {
+        return index;
     }
 
     /**

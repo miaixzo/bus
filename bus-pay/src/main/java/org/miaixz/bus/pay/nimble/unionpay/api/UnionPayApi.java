@@ -116,16 +116,6 @@ public enum UnionPayApi implements Matcher {
     }
 
     /**
-     * Gets the transaction type.
-     *
-     * @return The transaction type.
-     */
-    @Override
-    public String type() {
-        return this.name();
-    }
-
-    /**
      * Gets the description of the transaction type.
      *
      * @return The description of the transaction type.
@@ -143,6 +133,16 @@ public enum UnionPayApi implements Matcher {
     @Override
     public String method() {
         return this.method;
+    }
+
+    /**
+     * Gets the transaction type.
+     *
+     * @return The transaction type.
+     */
+    @Override
+    public String type() {
+        return this.name();
     }
 
 }

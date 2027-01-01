@@ -32,15 +32,6 @@ import org.miaixz.bus.core.center.date.culture.parts.AbstractTraditionalYear;
 public class SixtyCycleYear extends AbstractTraditionalYear {
 
     /**
-     * Validates the supported year range.
-     *
-     * @param year the Gregorian year
-     */
-    public static void validate(int year) {
-        validateRange(year, -1, 9999, "sixty cycle year");
-    }
-
-    /**
      * Constructs a {@code SixtyCycleYear} instance with the specified Gregorian year.
      *
      * @param year The Gregorian year, ranging from -1 to 9999.
@@ -49,16 +40,6 @@ public class SixtyCycleYear extends AbstractTraditionalYear {
     public SixtyCycleYear(int year) {
         super(year);
         validate(year);
-    }
-
-    /**
-     * Creates a {@code SixtyCycleYear} instance from a Gregorian year.
-     *
-     * @param year The Gregorian year.
-     * @return A new {@code SixtyCycleYear} instance.
-     */
-    public static SixtyCycleYear fromYear(int year) {
-        return new SixtyCycleYear(year);
     }
 
     /**
@@ -81,6 +62,16 @@ public class SixtyCycleYear extends AbstractTraditionalYear {
     }
 
     /**
+     * Creates a {@code SixtyCycleYear} instance from a Gregorian year.
+     *
+     * @param year The Gregorian year.
+     * @return A new {@code SixtyCycleYear} instance.
+     */
+    public static SixtyCycleYear fromYear(int year) {
+        return new SixtyCycleYear(year);
+    }
+
+    /**
      * Gets the first Sixty-Year Cycle month of this year. The calculation follows the traditional "Five Tigers" rule
      * used to derive the opening month stem.
      *
@@ -98,6 +89,15 @@ public class SixtyCycleYear extends AbstractTraditionalYear {
     public List<SixtyCycleMonth> getMonths() {
         SixtyCycleMonth month = getFirstMonth();
         return buildList(12, i -> i == 0 ? month : month.next(i));
+    }
+
+    /**
+     * Validates the supported year range.
+     *
+     * @param year the Gregorian year
+     */
+    public static void validate(int year) {
+        validateRange(year, -1, 9999, "sixty cycle year");
     }
 
 }

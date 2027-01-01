@@ -29,8 +29,8 @@ import org.miaixz.bus.core.lang.Symbol;
 /**
  * A class for handling arrangements (permutations), mathematically noted as $A(n, m)$ or $P(n, k)$.
  * <p>
- * This class provides utilities for calculating permutation counts and generating specific permutations from a dataset.
- * It supports both full permutations and partial permutations of a specific length.
+ * Counts and generates permutations of a dataset. It supports both full permutations and partial permutations of a
+ * specific length.
  * </p>
  *
  * @author Kimi Liu
@@ -105,6 +105,16 @@ public class Arrangement implements Serializable {
             total += count(n, i);
         }
         return total;
+    }
+
+    /**
+     * Returns an iterator for the permutations of length {@code m}.
+     *
+     * @param m The number of elements to select.
+     * @return An iterable for iterating over permutations.
+     */
+    public Iterable<String[]> iterate(final int m) {
+        return () -> new ArrangementIterator(datas, m);
     }
 
     /**
@@ -201,16 +211,6 @@ public class Arrangement implements Serializable {
     }
 
     /**
-     * Returns an iterator for the permutations of length {@code m}.
-     *
-     * @param m The number of elements to select.
-     * @return An iterable for iterating over permutations.
-     */
-    public Iterable<String[]> iterate(final int m) {
-        return () -> new ArrangementIterator(datas, m);
-    }
-
-    /**
      * Core recursive method (Backtracking algorithm) for generating permutations.
      *
      * @param current The current permutation array being built.
@@ -241,8 +241,6 @@ public class Arrangement implements Serializable {
      * Provides a non-recursive way to traverse permutations, which is memory efficient compared to generating all
      * results at once. This simulates the Depth-First Search (DFS) stack behavior using arrays.
      * </p>
-     *
-     * @author Kimi Liu
      */
     private static class ArrangementIterator implements Iterator<String[]> {
 

@@ -54,47 +54,6 @@ final class AixVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Returns the swap used.
-     *
-     * @return the get swap used result
-     */
-    @Override
-    public long getSwapUsed() {
-        perfstat_memory_total_t perfstat = perfstatMem.get();
-        return (perfstat.pgsp_total - perfstat.pgsp_free) * PAGESIZE;
-    }
-
-    /**
-     * Returns the swap total.
-     *
-     * @return the get swap total result
-     */
-    @Override
-    public long getSwapTotal() {
-        return perfstatMem.get().pgsp_total * PAGESIZE;
-    }
-
-    /**
-     * Returns the virtual max.
-     *
-     * @return the get virtual max result
-     */
-    @Override
-    public long getVirtualMax() {
-        return perfstatMem.get().virt_total * PAGESIZE;
-    }
-
-    /**
-     * Returns the virtual in use.
-     *
-     * @return the get virtual in use result
-     */
-    @Override
-    public long getVirtualInUse() {
-        return perfstatMem.get().virt_active * PAGESIZE;
-    }
-
-    /**
      * Returns the swap pages in.
      *
      * @return the get swap pages in result
@@ -112,6 +71,47 @@ final class AixVirtualMemory extends AbstractVirtualMemory {
     @Override
     public long getSwapPagesOut() {
         return perfstatMem.get().pgspouts;
+    }
+
+    /**
+     * Returns the swap total.
+     *
+     * @return the get swap total result
+     */
+    @Override
+    public long getSwapTotal() {
+        return perfstatMem.get().pgsp_total * PAGESIZE;
+    }
+
+    /**
+     * Returns the swap used.
+     *
+     * @return the get swap used result
+     */
+    @Override
+    public long getSwapUsed() {
+        perfstat_memory_total_t perfstat = perfstatMem.get();
+        return (perfstat.pgsp_total - perfstat.pgsp_free) * PAGESIZE;
+    }
+
+    /**
+     * Returns the virtual in use.
+     *
+     * @return the get virtual in use result
+     */
+    @Override
+    public long getVirtualInUse() {
+        return perfstatMem.get().virt_active * PAGESIZE;
+    }
+
+    /**
+     * Returns the virtual max.
+     *
+     * @return the get virtual max result
+     */
+    @Override
+    public long getVirtualMax() {
+        return perfstatMem.get().virt_total * PAGESIZE;
     }
 
 }

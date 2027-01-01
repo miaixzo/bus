@@ -86,7 +86,7 @@ public class StatefulException extends UncheckedException {
      * @param desc   The detail message.
      */
     public StatefulException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**
@@ -170,21 +170,21 @@ public class StatefulException extends UncheckedException {
     }
 
     /**
-     * Retrieves the status code associated with this exception.
-     *
-     * @return The status code.
-     */
-    public int getStatus() {
-        return status;
-    }
-
-    /**
      * Retrieves the original structured object associated with this exception.
      *
      * @return original object, or {@code null} when unavailable
      */
     public Object getRaw() {
         return raw;
+    }
+
+    /**
+     * Retrieves the status code associated with this exception.
+     *
+     * @return The status code.
+     */
+    public int getStatus() {
+        return status;
     }
 
     /**

@@ -21,9 +21,9 @@ package org.miaixz.bus.errors.spi;
 
 import java.util.List;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.errors.ErrorContext;
 import org.miaixz.bus.errors.ErrorDecision;
-import org.miaixz.bus.errors.ErrorType;
 
 /**
  * Receives safe attempt or terminal events from the operation boundary. Observer failures are handled by the boundary
@@ -77,7 +77,6 @@ public interface ErrorObserver {
      * @param outcome       response write signal, or null
      * @param exceptionType exception class, or null
      * @param frames        bounded list of class, method and line locations
-     * @author Kimi Liu
      */
     record Details(ErrorDecision.Action action, ErrorDecision.Basis basis, String requestId, String outcome,
             String exceptionType, List<String> frames) {
@@ -105,9 +104,8 @@ public interface ErrorObserver {
      * @param type     approved semantic type
      * @param status   verified status or zero
      * @param terminal whether this is the final operation outcome
-     * @author Kimi Liu
      */
-    record Event(ErrorContext context, ErrorType type, int status, boolean terminal) {
+    record Event(ErrorContext context, Errors.Type type, int status, boolean terminal) {
     }
 
 }

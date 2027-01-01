@@ -36,7 +36,7 @@ import org.miaixz.bus.core.xyz.ByteKit;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the RLEImageioReader type.
+ * ImageIO decoder for DICOM run-length-encoded pixel frames, reconstructing the requested raster bands and samples.
  *
  * @author Kimi Liu
  */
@@ -114,53 +114,13 @@ public class RLEImageioReader extends ImageReader {
     }
 
     /**
-     * Sets the input.
+     * Determines whether read raster.
      *
-     * @param input           the input.
-     * @param seekForwardOnly the seek forward only.
-     * @param ignoreMetadata  the ignore metadata.
+     * @return true if the condition is met; otherwise false.
      */
     @Override
-    public void setInput(Object input, boolean seekForwardOnly, boolean ignoreMetadata) {
-        super.setInput(input, seekForwardOnly, ignoreMetadata);
-        resetInternalState();
-        iis = (ImageInputStream) input;
-        try {
-            headerPos = iis.getStreamPosition();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
-     * Resets the internal state.
-     */
-    private void resetInternalState() {
-        width = 0;
-        height = 0;
-    }
-
-    /**
-     * Gets the num images.
-     *
-     * @param allowSearch the allow search.
-     * @return the num images.
-     */
-    @Override
-    public int getNumImages(boolean allowSearch) {
-        return 1;
-    }
-
-    /**
-     * Gets the width.
-     *
-     * @param imageIndex the image index.
-     * @return the width.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int getWidth(int imageIndex) throws IOException {
-        return width;
+    public boolean canReadRaster() {
+        return true;
     }
 
     /**
@@ -176,6 +136,17 @@ public class RLEImageioReader extends ImageReader {
     }
 
     /**
+     * Gets the image metadata.
+     *
+     * @param imageIndex the image index.
+     * @return the image metadata.
+     */
+    @Override
+    public IIOMetadata getImageMetadata(int imageIndex) {
+        return null;
+    }
+
+    /**
      * Gets the image types.
      *
      * @param imageIndex the image index.
@@ -184,6 +155,17 @@ public class RLEImageioReader extends ImageReader {
     @Override
     public Iterator<ImageTypeSpecifier> getImageTypes(int imageIndex) {
         return null;
+    }
+
+    /**
+     * Gets the num images.
+     *
+     * @param allowSearch the allow search.
+     * @return the num images.
+     */
+    @Override
+    public int getNumImages(boolean allowSearch) {
+        return 1;
     }
 
     /**
@@ -197,41 +179,15 @@ public class RLEImageioReader extends ImageReader {
     }
 
     /**
-     * Gets the image metadata.
+     * Gets the width.
      *
      * @param imageIndex the image index.
-     * @return the image metadata.
-     */
-    @Override
-    public IIOMetadata getImageMetadata(int imageIndex) {
-        return null;
-    }
-
-    /**
-     * Determines whether read raster.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean canReadRaster() {
-        return true;
-    }
-
-    /**
-     * Reads the raster.
-     *
-     * @param imageIndex the image index.
-     * @param param      the param.
-     * @return the operation result.
+     * @return the width.
      * @throws IOException if the operation cannot be completed.
      */
     @Override
-    public Raster readRaster(int imageIndex, ImageReadParam param) throws IOException {
-        checkIndex(imageIndex);
-
-        WritableRaster raster = getDestinationRaster(param);
-        read(raster.getDataBuffer());
-        return raster;
+    public int getWidth(int imageIndex) throws IOException {
+        return width;
     }
 
     /**
@@ -252,6 +208,42 @@ public class RLEImageioReader extends ImageReader {
     }
 
     /**
+     * Reads the raster.
+     *
+     * @param imageIndex the image index.
+     * @param param      the param.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public Raster readRaster(int imageIndex, ImageReadParam param) throws IOException {
+        checkIndex(imageIndex);
+
+        WritableRaster raster = getDestinationRaster(param);
+        read(raster.getDataBuffer());
+        return raster;
+    }
+
+    /**
+     * Sets the input.
+     *
+     * @param input           the input.
+     * @param seekForwardOnly the seek forward only.
+     * @param ignoreMetadata  the ignore metadata.
+     */
+    @Override
+    public void setInput(Object input, boolean seekForwardOnly, boolean ignoreMetadata) {
+        super.setInput(input, seekForwardOnly, ignoreMetadata);
+        resetInternalState();
+        iis = (ImageInputStream) input;
+        try {
+            headerPos = iis.getStreamPosition();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
      * Executes the check index operation.
      *
      * @param imageIndex the image index.
@@ -259,6 +251,19 @@ public class RLEImageioReader extends ImageReader {
     private void checkIndex(int imageIndex) {
         if (imageIndex != 0)
             throw new IndexOutOfBoundsException("imageIndex: " + imageIndex);
+    }
+
+    /**
+     * Executes the fill buffer operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void fillBuffer() throws IOException {
+        bufOff = iis.getStreamPosition();
+        bufPos = 0;
+        bufLen = iis.read(buf);
+        if (bufLen <= 0)
+            throw new EOFException();
     }
 
     /**
@@ -316,6 +321,19 @@ public class RLEImageioReader extends ImageReader {
     }
 
     /**
+     * Executes the next byte operation.
+     *
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private byte nextByte() throws IOException {
+        if (bufPos >= bufLen)
+            fillBuffer();
+
+        return buf[bufPos++];
+    }
+
+    /**
      * Executes the read operation.
      *
      * @param db the db.
@@ -366,19 +384,52 @@ public class RLEImageioReader extends ImageReader {
     }
 
     /**
-     * Executes the seek segment operation.
+     * Executes the read operation.
      *
-     * @param seg the seg.
+     * @param data the data.
+     * @param pos  the pos.
+     * @param len  the len.
      * @throws IOException if the operation cannot be completed.
      */
-    private void seekSegment(int seg) throws IOException {
-        long streamPos = headerPos + (header[seg] & 0xffffffffL);
-        int bufPos = (int) (streamPos - bufOff);
-        if (bufPos >= 0 && bufPos <= bufLen)
-            this.bufPos = bufPos;
-        else {
-            iis.seek(streamPos);
-            this.bufPos = bufLen; // force fillBuffer on nextByte()
+    private void read(byte[] data, int pos, int len) throws IOException {
+        int remaining = len;
+        int n;
+        while (remaining > 0) {
+            n = bufLen - bufPos;
+            if (n <= 0) {
+                fillBuffer();
+                n = bufLen - bufPos;
+            }
+            if ((remaining -= n) < 0)
+                n += remaining;
+            System.arraycopy(buf, bufPos, data, pos, n);
+            bufPos += n;
+            pos += n;
+        }
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @param data  the data.
+     * @param pos   the pos.
+     * @param len   the len.
+     * @param shift the shift.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void read(short[] data, int pos, int len, int shift) throws IOException {
+        int remaining = len;
+        int n;
+        while (remaining > 0) {
+            n = bufLen - bufPos;
+            if (n <= 0) {
+                fillBuffer();
+                n = bufLen - bufPos;
+            }
+            if ((remaining -= n) < 0)
+                n += remaining;
+            while (n-- > 0)
+                data[pos++] |= (buf[bufPos++] & 0xff) << shift;
         }
     }
 
@@ -397,6 +448,31 @@ public class RLEImageioReader extends ImageReader {
         bufPos = 64;
         if (header[0] != numSegments)
             throw new IOException(MISMATCH_NUM_RLE_SEGMENTS + header[0]);
+    }
+
+    /**
+     * Resets the internal state.
+     */
+    private void resetInternalState() {
+        width = 0;
+        height = 0;
+    }
+
+    /**
+     * Executes the seek segment operation.
+     *
+     * @param seg the seg.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void seekSegment(int seg) throws IOException {
+        long streamPos = headerPos + (header[seg] & 0xffffffffL);
+        int bufPos = (int) (streamPos - bufOff);
+        if (bufPos >= 0 && bufPos <= bufLen)
+            this.bufPos = bufPos;
+        else {
+            iis.seek(streamPos);
+            this.bufPos = bufLen; // force fillBuffer on nextByte()
+        }
     }
 
     /**
@@ -433,31 +509,6 @@ public class RLEImageioReader extends ImageReader {
     }
 
     /**
-     * Executes the read operation.
-     *
-     * @param data the data.
-     * @param pos  the pos.
-     * @param len  the len.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void read(byte[] data, int pos, int len) throws IOException {
-        int remaining = len;
-        int n;
-        while (remaining > 0) {
-            n = bufLen - bufPos;
-            if (n <= 0) {
-                fillBuffer();
-                n = bufLen - bufPos;
-            }
-            if ((remaining -= n) < 0)
-                n += remaining;
-            System.arraycopy(buf, bufPos, data, pos, n);
-            bufPos += n;
-            pos += n;
-        }
-    }
-
-    /**
      * Executes the unrle operation.
      *
      * @param seg  the seg.
@@ -489,57 +540,6 @@ public class RLEImageioReader extends ImageReader {
         } catch (IndexOutOfBoundsException e) {
             Logger.info(false, "Image", "RLE Segment #{} to long, truncate surplus bytes", seg);
         }
-    }
-
-    /**
-     * Executes the read operation.
-     *
-     * @param data  the data.
-     * @param pos   the pos.
-     * @param len   the len.
-     * @param shift the shift.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void read(short[] data, int pos, int len, int shift) throws IOException {
-        int remaining = len;
-        int n;
-        while (remaining > 0) {
-            n = bufLen - bufPos;
-            if (n <= 0) {
-                fillBuffer();
-                n = bufLen - bufPos;
-            }
-            if ((remaining -= n) < 0)
-                n += remaining;
-            while (n-- > 0)
-                data[pos++] |= (buf[bufPos++] & 0xff) << shift;
-        }
-    }
-
-    /**
-     * Executes the fill buffer operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void fillBuffer() throws IOException {
-        bufOff = iis.getStreamPosition();
-        bufPos = 0;
-        bufLen = iis.read(buf);
-        if (bufLen <= 0)
-            throw new EOFException();
-    }
-
-    /**
-     * Executes the next byte operation.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private byte nextByte() throws IOException {
-        if (bufPos >= bufLen)
-            fillBuffer();
-
-        return buf[bufPos++];
     }
 
 }

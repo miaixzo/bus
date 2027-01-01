@@ -59,8 +59,6 @@ public class Win32Fan {
 
     /**
      * Fan speed property.
-     *
-     * @author Kimi Liu
      */
     public enum SpeedProperty {
         /**

@@ -75,26 +75,14 @@ public record Vector3(double x, double y, double z) {
     }
 
     /**
-     * Create a vector from the first three entries of a coordinate array.
+     * Executes the add operation.
      *
-     * @param coordinates coordinate array
-     * @return a vector using entries 0, 1 and 2
+     * @param other vector to add
+     * @return vector sum
      */
-    public static Vector3 of(double[] coordinates) {
-        return of(coordinates, 0);
-    }
-
-    /**
-     * Create a vector from three entries in a coordinate array.
-     *
-     * @param coordinates coordinate array
-     * @param offset      start index
-     * @return a vector using entries offset, offset + 1 and offset + 2
-     */
-    public static Vector3 of(double[] coordinates, int offset) {
-        Objects.requireNonNull(coordinates, "Coordinate array cannot be null");
-        validateArrayBounds(coordinates, offset);
-        return new Vector3(coordinates[offset], coordinates[offset + 1], coordinates[offset + 2]);
+    public Vector3 add(Vector3 other) {
+        Objects.requireNonNull(other, VECTOR_REQUIRED);
+        return new Vector3(normalizeZero(x + other.x), normalizeZero(y + other.y), normalizeZero(z + other.z));
     }
 
     /**
@@ -126,6 +114,118 @@ public record Vector3(double x, double y, double z) {
     }
 
     /**
+     * Executes the vector operation.
+     *
+     * @param other other vector
+     * @return cross product
+     */
+    public Vector3 cross(Vector3 other) {
+        Objects.requireNonNull(other, VECTOR_REQUIRED);
+        return new Vector3(normalizeZero(y * other.z - z * other.y), normalizeZero(z * other.x - x * other.z),
+                normalizeZero(x * other.y - y * other.x));
+    }
+
+    /**
+     * Executes the vector operation.
+     *
+     * @param other other vector
+     * @return dot product
+     */
+    public double dot(Vector3 other) {
+        Objects.requireNonNull(other, VECTOR_REQUIRED);
+        return x * other.x + y * other.y + z * other.z;
+    }
+
+    /**
+     * Compare vector coordinates within a tolerance.
+     *
+     * @param other     other vector
+     * @param tolerance accepted coordinate difference
+     * @return true when all coordinates are within tolerance
+     */
+    public boolean equals(Vector3 other, double tolerance) {
+        Objects.requireNonNull(other, VECTOR_REQUIRED);
+        if (tolerance < 0.0) {
+            throw new IllegalArgumentException("Tolerance cannot be negative: " + tolerance);
+        }
+        return Math.abs(x - other.x) <= tolerance && Math.abs(y - other.y) <= tolerance
+                && Math.abs(z - other.z) <= tolerance;
+    }
+
+    /**
+     * Executes the magnitude operation.
+     *
+     * @return vector magnitude
+     */
+    public double magnitude() {
+        return Math.sqrt(magnitudeSquared());
+    }
+
+    /**
+     * Executes the magnitude operation.
+     *
+     * @return squared vector magnitude
+     */
+    public double magnitudeSquared() {
+        return x * x + y * y + z * z;
+    }
+
+    /**
+     * Executes the multiplier operation.
+     *
+     * @param scalar scalar multiplier
+     * @return scaled vector
+     */
+    public Vector3 multiply(double scalar) {
+        return new Vector3(normalizeZero(x * scalar), normalizeZero(y * scalar), normalizeZero(z * scalar));
+    }
+
+    /**
+     * Executes the vector operation.
+     *
+     * @return negated vector
+     */
+    public Vector3 negate() {
+        return new Vector3(normalizeZero(-x), normalizeZero(-y), normalizeZero(-z));
+    }
+
+    /**
+     * Executes the #zero} operation.
+     *
+     * @return unit vector in the same direction, or {@link #ZERO}
+     */
+    public Vector3 normalize() {
+        double magnitude = magnitude();
+        if (isZero(magnitude)) {
+            return ZERO;
+        }
+        return multiply(1.0 / magnitude);
+    }
+
+    /**
+     * Create a vector from the first three entries of a coordinate array.
+     *
+     * @param coordinates coordinate array
+     * @return a vector using entries 0, 1 and 2
+     */
+    public static Vector3 of(double[] coordinates) {
+        return of(coordinates, 0);
+    }
+
+    /**
+     * Create a vector from three entries in a coordinate array.
+     *
+     * @param coordinates coordinate array
+     * @param offset      start index
+     * @return a vector using entries offset, offset + 1 and offset + 2
+     */
+    public static Vector3 of(double[] coordinates, int offset) {
+        Objects.requireNonNull(coordinates, "Coordinate array cannot be null");
+        validateArrayBounds(coordinates, offset);
+        return new Vector3(coordinates[offset], coordinates[offset + 1], coordinates[offset + 2]);
+    }
+
+    /**
      * Executes the orient normal to dominant positive axis operation.
      *
      * @param normal the normal.
@@ -140,6 +240,46 @@ public record Vector3(double x, double y, double z) {
         double az = Math.abs(normal.z());
         double dominant = ax >= ay && ax >= az ? normal.x() : ay >= az ? normal.y() : normal.z();
         return dominant < 0.0 ? normal.negate() : normal;
+    }
+
+    /**
+     * Executes the subtract operation.
+     *
+     * @param other vector to subtract
+     * @return vector difference
+     */
+    public Vector3 subtract(Vector3 other) {
+        Objects.requireNonNull(other, VECTOR_REQUIRED);
+        return new Vector3(normalizeZero(x - other.x), normalizeZero(y - other.y), normalizeZero(z - other.z));
+    }
+
+    /**
+     * Executes the order operation.
+     *
+     * @return a new coordinate array in x, y, z order
+     */
+    public double[] toArray() {
+        return new double[] { x, y, z };
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    @Override
+    public String toString() {
+        return "Vector3(%.6f, %.6f, %.6f)".formatted(x, y, z);
+    }
+
+    /**
+     * Determines whether zero.
+     *
+     * @param value the value.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean isZero(double value) {
+        return Math.abs(value) < EPSILON;
     }
 
     /**
@@ -166,146 +306,6 @@ public record Vector3(double x, double y, double z) {
             throw new IllegalArgumentException(
                     "Array must contain at least %d elements, but has %d".formatted(offset + 3, coordinates.length));
         }
-    }
-
-    /**
-     * Determines whether zero.
-     *
-     * @param value the value.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean isZero(double value) {
-        return Math.abs(value) < EPSILON;
-    }
-
-    /**
-     * Executes the magnitude operation.
-     *
-     * @return vector magnitude
-     */
-    public double magnitude() {
-        return Math.sqrt(magnitudeSquared());
-    }
-
-    /**
-     * Executes the magnitude operation.
-     *
-     * @return squared vector magnitude
-     */
-    public double magnitudeSquared() {
-        return x * x + y * y + z * z;
-    }
-
-    /**
-     * Executes the vector operation.
-     *
-     * @param other other vector
-     * @return dot product
-     */
-    public double dot(Vector3 other) {
-        Objects.requireNonNull(other, VECTOR_REQUIRED);
-        return x * other.x + y * other.y + z * other.z;
-    }
-
-    /**
-     * Executes the #zero} operation.
-     *
-     * @return unit vector in the same direction, or {@link #ZERO}
-     */
-    public Vector3 normalize() {
-        double magnitude = magnitude();
-        if (isZero(magnitude)) {
-            return ZERO;
-        }
-        return multiply(1.0 / magnitude);
-    }
-
-    /**
-     * Executes the vector operation.
-     *
-     * @param other other vector
-     * @return cross product
-     */
-    public Vector3 cross(Vector3 other) {
-        Objects.requireNonNull(other, VECTOR_REQUIRED);
-        return new Vector3(normalizeZero(y * other.z - z * other.y), normalizeZero(z * other.x - x * other.z),
-                normalizeZero(x * other.y - y * other.x));
-    }
-
-    /**
-     * Executes the add operation.
-     *
-     * @param other vector to add
-     * @return vector sum
-     */
-    public Vector3 add(Vector3 other) {
-        Objects.requireNonNull(other, VECTOR_REQUIRED);
-        return new Vector3(normalizeZero(x + other.x), normalizeZero(y + other.y), normalizeZero(z + other.z));
-    }
-
-    /**
-     * Executes the subtract operation.
-     *
-     * @param other vector to subtract
-     * @return vector difference
-     */
-    public Vector3 subtract(Vector3 other) {
-        Objects.requireNonNull(other, VECTOR_REQUIRED);
-        return new Vector3(normalizeZero(x - other.x), normalizeZero(y - other.y), normalizeZero(z - other.z));
-    }
-
-    /**
-     * Executes the multiplier operation.
-     *
-     * @param scalar scalar multiplier
-     * @return scaled vector
-     */
-    public Vector3 multiply(double scalar) {
-        return new Vector3(normalizeZero(x * scalar), normalizeZero(y * scalar), normalizeZero(z * scalar));
-    }
-
-    /**
-     * Executes the vector operation.
-     *
-     * @return negated vector
-     */
-    public Vector3 negate() {
-        return new Vector3(normalizeZero(-x), normalizeZero(-y), normalizeZero(-z));
-    }
-
-    /**
-     * Executes the order operation.
-     *
-     * @return a new coordinate array in x, y, z order
-     */
-    public double[] toArray() {
-        return new double[] { x, y, z };
-    }
-
-    /**
-     * Compare vector coordinates within a tolerance.
-     *
-     * @param other     other vector
-     * @param tolerance accepted coordinate difference
-     * @return true when all coordinates are within tolerance
-     */
-    public boolean equals(Vector3 other, double tolerance) {
-        Objects.requireNonNull(other, VECTOR_REQUIRED);
-        if (tolerance < 0.0) {
-            throw new IllegalArgumentException("Tolerance cannot be negative: " + tolerance);
-        }
-        return Math.abs(x - other.x) <= tolerance && Math.abs(y - other.y) <= tolerance
-                && Math.abs(z - other.z) <= tolerance;
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        return "Vector3(%.6f, %.6f, %.6f)".formatted(x, y, z);
     }
 
 }

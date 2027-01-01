@@ -129,85 +129,24 @@ public class Ingress implements Connection, Conduit {
     }
 
     /**
-     * Creates an opened ingress.
-     *
-     * @param address peer address
-     * @param channel socket channel
-     * @param prefix  prefetched bytes
-     * @return ingress
-     */
-    public static Ingress of(final Address address, final SocketChannel channel, final Buffer prefix) {
-        final Address currentAddress = Assert
-                .notNull(address, () -> new ValidateException("Ingress address must not be null"));
-        final SocketChannel currentChannel = Assert
-                .notNull(channel, () -> new ValidateException("Ingress channel must not be null"));
-        final Ingress ingress = new Ingress(Destination.of(currentAddress.protocol(), currentAddress, Options.empty()),
-                currentChannel, prefix);
-        ingress.lifecycle.open(ingress);
-        return ingress;
-    }
-
-    /**
-     * Returns a bounded channel read capacity.
-     *
-     * @param byteCount requested byte count
-     * @return read capacity
-     */
-    private static int readCapacity(final long byteCount) {
-        return toIntSize(Math.min(byteCount, Normal._8192));
-    }
-
-    /**
-     * Converts a long byte count to an int size accepted by JDK buffers.
-     *
-     * @param byteCount byte count
-     * @return int size
-     */
-    private static int toIntSize(final long byteCount) {
-        return (int) Math.min(byteCount, Integer.MAX_VALUE);
-    }
-
-    /**
-     * Awaits a core IO operation and converts checked failures.
-     *
-     * @param future  operation future
-     * @param message failure message
-     * @return byte count
-     * @throws IOException when the operation fails
-     */
-    private static long await(final CompletableFuture<Long> future, final String message) throws IOException {
-        try {
-            final Long value = Assert.notNull(future, () -> new ValidateException("IO future must not be null")).get();
-            if (value == null) {
-                throw new SocketException("Ingress IO future returned a null byte count");
-            }
-            return value;
-        } catch (final InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException(message, e);
-        } catch (final ExecutionException e) {
-            final Throwable cause = e.getCause();
-            if (cause instanceof IOException io) {
-                throw io;
-            }
-            if (cause instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            if (cause instanceof Error error) {
-                throw error;
-            }
-            throw new IOException(message, cause);
-        }
-    }
-
-    /**
-     * Returns the ingress destination.
-     *
-     * @return destination
+     * Closes this ingress.
      */
     @Override
-    public Destination destination() {
-        return destination;
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
+        IOException failure = null;
+        try {
+            channel.close();
+        } catch (final IOException e) {
+            failure = e;
+        } finally {
+            lifecycle.close(this);
+        }
+        if (failure != null) {
+            throw new SocketException("Unable to close ingress", failure);
+        }
     }
 
     /**
@@ -221,33 +160,43 @@ public class Ingress implements Connection, Conduit {
     }
 
     /**
-     * Returns lifecycle state.
+     * Returns the ingress destination.
      *
-     * @return lifecycle state
+     * @return destination
      */
     @Override
-    public State state() {
-        return lifecycle.state();
+    public Destination destination() {
+        return destination;
     }
 
     /**
-     * Returns the protocol-layer source.
+     * Returns whether this ingress is healthy.
      *
-     * @return source view
+     * @return true when healthy
      */
     @Override
-    public Source source() {
-        return source;
+    public boolean healthy() {
+        return channel.isOpen() && lifecycle.state() == State.RUNNING;
     }
 
     /**
-     * Returns the protocol-layer sink.
+     * Returns whether this connection is idle.
      *
-     * @return sink view
+     * @return true when idle
      */
     @Override
-    public Sink sink() {
-        return sink;
+    public boolean idle() {
+        return healthy();
+    }
+
+    /**
+     * Returns whether this conduit is opened.
+     *
+     * @return true when opened
+     */
+    @Override
+    public boolean opened() {
+        return healthy();
     }
 
     /**
@@ -295,6 +244,36 @@ public class Ingress implements Connection, Conduit {
             lifecycle.fail(e);
             return CompletableFuture.failedFuture(new SocketException("Unable to read ingress", e));
         }
+    }
+
+    /**
+     * Returns the protocol-layer sink.
+     *
+     * @return sink view
+     */
+    @Override
+    public Sink sink() {
+        return sink;
+    }
+
+    /**
+     * Returns the protocol-layer source.
+     *
+     * @return source view
+     */
+    @Override
+    public Source source() {
+        return source;
+    }
+
+    /**
+     * Returns lifecycle state.
+     *
+     * @return lifecycle state
+     */
+    @Override
+    public State state() {
+        return lifecycle.state();
     }
 
     /**
@@ -360,54 +339,65 @@ public class Ingress implements Connection, Conduit {
     }
 
     /**
-     * Returns whether this ingress is healthy.
+     * Creates an opened ingress.
      *
-     * @return true when healthy
+     * @param address peer address
+     * @param channel socket channel
+     * @param prefix  prefetched bytes
+     * @return ingress
      */
-    @Override
-    public boolean healthy() {
-        return channel.isOpen() && lifecycle.state() == State.RUNNING;
+    public static Ingress of(final Address address, final SocketChannel channel, final Buffer prefix) {
+        final Address currentAddress = Assert
+                .notNull(address, () -> new ValidateException("Ingress address must not be null"));
+        final SocketChannel currentChannel = Assert
+                .notNull(channel, () -> new ValidateException("Ingress channel must not be null"));
+        final Ingress ingress = new Ingress(Destination.of(currentAddress.protocol(), currentAddress, Options.empty()),
+                currentChannel, prefix);
+        ingress.lifecycle.open(ingress);
+        return ingress;
     }
 
     /**
-     * Returns whether this connection is idle.
+     * Awaits a core IO operation and converts checked failures.
      *
-     * @return true when idle
+     * @param future  operation future
+     * @param message failure message
+     * @return byte count
+     * @throws IOException when the operation fails
      */
-    @Override
-    public boolean idle() {
-        return healthy();
-    }
-
-    /**
-     * Returns whether this conduit is opened.
-     *
-     * @return true when opened
-     */
-    @Override
-    public boolean opened() {
-        return healthy();
-    }
-
-    /**
-     * Closes this ingress.
-     */
-    @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        IOException failure = null;
+    private static long await(final CompletableFuture<Long> future, final String message) throws IOException {
         try {
-            channel.close();
-        } catch (final IOException e) {
-            failure = e;
-        } finally {
-            lifecycle.close(this);
+            final Long value = Assert.notNull(future, () -> new ValidateException("IO future must not be null")).get();
+            if (value == null) {
+                throw new SocketException("Ingress IO future returned a null byte count");
+            }
+            return value;
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(message, e);
+        } catch (final ExecutionException e) {
+            final Throwable cause = e.getCause();
+            if (cause instanceof IOException io) {
+                throw io;
+            }
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            throw new IOException(message, cause);
         }
-        if (failure != null) {
-            throw new SocketException("Unable to close ingress", failure);
-        }
+    }
+
+    /**
+     * Returns a bounded channel read capacity.
+     *
+     * @param byteCount requested byte count
+     * @return read capacity
+     */
+    private static int readCapacity(final long byteCount) {
+        return toIntSize(Math.min(byteCount, Normal._8192));
     }
 
     /**
@@ -433,6 +423,16 @@ public class Ingress implements Connection, Conduit {
             }
             throw failure;
         }
+    }
+
+    /**
+     * Converts a long byte count to an int size accepted by JDK buffers.
+     *
+     * @param byteCount byte count
+     * @return int size
+     */
+    private static int toIntSize(final long byteCount) {
+        return (int) Math.min(byteCount, Integer.MAX_VALUE);
     }
 
     /**
@@ -514,6 +514,14 @@ public class Ingress implements Connection, Conduit {
     private final class IngressSource implements Source {
 
         /**
+         * Closes the enclosing ingress.
+         */
+        @Override
+        public void close() {
+            Ingress.this.close();
+        }
+
+        /**
          * Reads bytes through the enclosing ingress.
          *
          * @param sink      target buffer
@@ -543,14 +551,6 @@ public class Ingress implements Connection, Conduit {
             return readTimeout;
         }
 
-        /**
-         * Closes the enclosing ingress.
-         */
-        @Override
-        public void close() {
-            Ingress.this.close();
-        }
-
     }
 
     /**
@@ -559,20 +559,11 @@ public class Ingress implements Connection, Conduit {
     private final class IngressSink implements Sink {
 
         /**
-         * Writes bytes through the enclosing ingress.
-         *
-         * @param source    source buffer
-         * @param byteCount byte count
-         * @throws IOException when writing fails
+         * Closes the enclosing ingress.
          */
         @Override
-        public void write(final Buffer source, final long byteCount) throws IOException {
-            final Buffer current = Assert.notNull(source, () -> new ValidateException("Write source must not be null"));
-            final long before = current.size();
-            final long written = await(Ingress.this.write(current, byteCount), "Unable to write ingress sink");
-            if (written != byteCount || before - current.size() != byteCount) {
-                throw new SocketException("Ingress sink did not fully consume requested bytes");
-            }
+        public void close() {
+            Ingress.this.close();
         }
 
         /**
@@ -594,11 +585,20 @@ public class Ingress implements Connection, Conduit {
         }
 
         /**
-         * Closes the enclosing ingress.
+         * Writes bytes through the enclosing ingress.
+         *
+         * @param source    source buffer
+         * @param byteCount byte count
+         * @throws IOException when writing fails
          */
         @Override
-        public void close() {
-            Ingress.this.close();
+        public void write(final Buffer source, final long byteCount) throws IOException {
+            final Buffer current = Assert.notNull(source, () -> new ValidateException("Write source must not be null"));
+            final long before = current.size();
+            final long written = await(Ingress.this.write(current, byteCount), "Unable to write ingress sink");
+            if (written != byteCount || before - current.size() != byteCount) {
+                throw new SocketException("Ingress sink did not fully consume requested bytes");
+            }
         }
 
     }

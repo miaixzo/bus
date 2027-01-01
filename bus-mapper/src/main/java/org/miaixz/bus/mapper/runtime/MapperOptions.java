@@ -197,6 +197,16 @@ public class MapperOptions {
     }
 
     /**
+     * Resolves datasource namespace names declared by flattened Mapper feature configuration.
+     *
+     * @param resolvedProperties flattened Mapper configuration
+     * @return ordered namespace names
+     */
+    public static Set<String> resolveNamespaceNames(Properties resolvedProperties) {
+        return MapperOptionsResolver.resolveNamespaceNames(resolvedProperties);
+    }
+
+    /**
      * Resolves namespace-level schema options from mapper options.
      *
      * @param options mapper options
@@ -224,21 +234,9 @@ public class MapperOptions {
     }
 
     /**
-     * Resolves datasource namespace names declared by flattened Mapper feature configuration.
-     *
-     * @param resolvedProperties flattened Mapper configuration
-     * @return ordered namespace names
-     */
-    public static Set<String> resolveNamespaceNames(Properties resolvedProperties) {
-        return MapperOptionsResolver.resolveNamespaceNames(resolvedProperties);
-    }
-
-    /**
      * Operation safety options.
      * <p>
      * These options are consumed by the mapper plugin factory when creating the operation safety handler.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -265,8 +263,6 @@ public class MapperOptions {
 
     /**
      * Pagination options with datasource-scope compatible fields.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -296,7 +292,6 @@ public class MapperOptions {
          * Creates pagination options with the documented defaults.
          */
         public PageOptions() {
-            // Default values are declared on the fields below.
             // No initialization required.
         }
 
@@ -304,8 +299,6 @@ public class MapperOptions {
 
     /**
      * Physical identifier validation options.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -330,8 +323,6 @@ public class MapperOptions {
      * <p>
      * These options provide starter-friendly defaults for the mapper tenant handler. Runtime tenant values can still be
      * supplied by a {@code TenantProvider}.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -385,8 +376,6 @@ public class MapperOptions {
      * Audit options.
      * <p>
      * These options control the mapper audit handler when no provider-specific audit configuration is supplied.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -435,8 +424,6 @@ public class MapperOptions {
      * Populate options.
      * <p>
      * These options control the mapper populate handler when no provider-specific populate configuration is supplied.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -480,8 +467,6 @@ public class MapperOptions {
      * Visible options.
      * <p>
      * These options control the mapper visible handler when no provider-specific visible configuration is supplied.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -510,8 +495,6 @@ public class MapperOptions {
      * Affix rewrite options.
      * <p>
      * These options control table prefix and suffix handling when no provider-specific configuration is supplied.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -543,8 +526,6 @@ public class MapperOptions {
 
     /**
      * One side of an affix configuration.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -574,8 +555,6 @@ public class MapperOptions {
      * <p>
      * The options describe what schema differences may be produced or executed. Spring-specific package scanning and
      * datasource lookup stay outside this class.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

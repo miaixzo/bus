@@ -64,63 +64,14 @@ public class Metadata implements Serializable {
     }
 
     /**
-     * Returns the version.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getVersion() {
-        return version;
-    }
-
-    /**
-     * Sets the version.
-     *
-     * @param version the version value
-     */
-
-    public void setVersion(String version) {
-        this.version = version;
-    }
-
-    /**
-     * Returns the revision.
-     *
-     * @return the result
-     */
-
-    public String getRevision() {
-        return revision;
-    }
-
-    /**
-     * Sets the revision.
-     *
-     * @param revision the revision value
-     */
-
-    public void setRevision(String revision) {
-        this.revision = revision;
-    }
-
-    /**
-     * Returns the kas.
-     *
-     * @return the result
-     */
-
-    public Kas getKas() {
-        return kas;
-    }
-
-    /**
-     * Sets the kas.
-     *
-     * @param kas the kas value
-     */
-
-    public void setKas(Kas kas) {
-        this.kas = kas;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -134,6 +85,36 @@ public class Metadata implements Serializable {
     }
 
     /**
+     * Returns the kas.
+     *
+     * @return the result
+     */
+
+    public Kas getKas() {
+        return kas;
+    }
+
+    /**
+     * Returns the revision.
+     *
+     * @return the result
+     */
+
+    public String getRevision() {
+        return revision;
+    }
+
+    /**
+     * Returns the version.
+     *
+     * @return the result
+     */
+
+    public String getVersion() {
+        return version;
+    }
+
+    /**
      * Sets the enterprise.
      *
      * @param enterprise the enterprise value
@@ -144,20 +125,37 @@ public class Metadata implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the kas.
      *
-     * @return the result
+     * @param kas the kas value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setKas(Kas kas) {
+        this.kas = kas;
     }
 
     /**
-     * The kas class.
+     * Sets the revision.
      *
-     * @author Kimi Liu
+     * @param revision the revision value
+     */
+
+    public void setRevision(String revision) {
+        this.revision = revision;
+    }
+
+    /**
+     * Sets the version.
+     *
+     * @param version the version value
+     */
+
+    public void setVersion(String version) {
+        this.version = version;
+    }
+
+    /**
+     * Describes the availability and external endpoints of the GitLab Kubernetes Agent Server.
      */
     public static class Kas {
 
@@ -195,16 +193,6 @@ public class Metadata implements Serializable {
         }
 
         /**
-         * Sets the enabled.
-         *
-         * @param enabled the enabled value
-         */
-
-        public void setEnabled(Boolean enabled) {
-            this.enabled = enabled;
-        }
-
-        /**
          * Returns the external url.
          *
          * @return the result
@@ -215,16 +203,6 @@ public class Metadata implements Serializable {
         }
 
         /**
-         * Sets the external url.
-         *
-         * @param externalUrl the external url value
-         */
-
-        public void setExternalUrl(String externalUrl) {
-            this.externalUrl = externalUrl;
-        }
-
-        /**
          * Returns the version.
          *
          * @return the result
@@ -232,6 +210,26 @@ public class Metadata implements Serializable {
 
         public String getVersion() {
             return version;
+        }
+
+        /**
+         * Sets the enabled.
+         *
+         * @param enabled the enabled value
+         */
+
+        public void setEnabled(Boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        /**
+         * Sets the external url.
+         *
+         * @param externalUrl the external url value
+         */
+
+        public void setExternalUrl(String externalUrl) {
+            this.externalUrl = externalUrl;
         }
 
         /**

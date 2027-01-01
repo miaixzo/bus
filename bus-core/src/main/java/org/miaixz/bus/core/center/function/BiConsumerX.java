@@ -37,6 +37,50 @@ import org.miaixz.bus.core.xyz.ExceptionKit;
 public interface BiConsumerX<T, U> extends BiConsumer<T, U>, Serializable {
 
     /**
+     * Performs this operation on the given arguments, automatically handling checked exceptions by wrapping them in a
+     * {@link RuntimeException}.
+     *
+     * @param t The first input argument.
+     * @param u The second input argument.
+     * @throws RuntimeException A wrapped runtime exception if a checked exception occurs.
+     */
+    @Override
+    default void accept(final T t, final U u) {
+        try {
+            accepting(t, u);
+        } catch (final Throwable e) {
+            throw ExceptionKit.wrapRuntime(e);
+        }
+    }
+
+    /**
+     * Performs this operation on the given arguments, potentially throwing an exception.
+     *
+     * @param t The first input argument.
+     * @param u The second input argument.
+     * @throws Throwable Any throwable exception that might occur during the operation.
+     */
+    void accepting(T t, U u) throws Throwable;
+
+    /**
+     * Returns a composed {@code BiConsumerX} that performs, in sequence, this operation followed by the {@code after}
+     * operation. If performing either operation throws an exception, it is relayed to the caller of the composed
+     * operation. If performing this operation throws an exception, the {@code after} operation will not be performed.
+     *
+     * @param after The operation to perform after this operation.
+     * @return A composed {@code BiConsumerX} that performs in sequence this operation followed by the {@code after}
+     *         operation.
+     * @throws NullPointerException If {@code after} is {@code null}.
+     */
+    default BiConsumerX<T, U> andThen(final BiConsumerX<? super T, ? super U> after) {
+        Objects.requireNonNull(after);
+        return (l, r) -> {
+            accepting(l, r);
+            after.accepting(l, r);
+        };
+    }
+
+    /**
      * Combines multiple {@code BiConsumerX} instances to be executed in sequence.
      *
      * @param consumers An array of {@code BiConsumerX} instances to combine.
@@ -59,50 +103,6 @@ public interface BiConsumerX<T, U> extends BiConsumer<T, U>, Serializable {
      */
     static <T, U> BiConsumerX<T, U> nothing() {
         return (l, r) -> {
-        };
-    }
-
-    /**
-     * Performs this operation on the given arguments, potentially throwing an exception.
-     *
-     * @param t The first input argument.
-     * @param u The second input argument.
-     * @throws Throwable Any throwable exception that might occur during the operation.
-     */
-    void accepting(T t, U u) throws Throwable;
-
-    /**
-     * Performs this operation on the given arguments, automatically handling checked exceptions by wrapping them in a
-     * {@link RuntimeException}.
-     *
-     * @param t The first input argument.
-     * @param u The second input argument.
-     * @throws RuntimeException A wrapped runtime exception if a checked exception occurs.
-     */
-    @Override
-    default void accept(final T t, final U u) {
-        try {
-            accepting(t, u);
-        } catch (final Throwable e) {
-            throw ExceptionKit.wrapRuntime(e);
-        }
-    }
-
-    /**
-     * Returns a composed {@code BiConsumerX} that performs, in sequence, this operation followed by the {@code after}
-     * operation. If performing either operation throws an exception, it is relayed to the caller of the composed
-     * operation. If performing this operation throws an exception, the {@code after} operation will not be performed.
-     *
-     * @param after The operation to perform after this operation.
-     * @return A composed {@code BiConsumerX} that performs in sequence this operation followed by the {@code after}
-     *         operation.
-     * @throws NullPointerException If {@code after} is {@code null}.
-     */
-    default BiConsumerX<T, U> andThen(final BiConsumerX<? super T, ? super U> after) {
-        Objects.requireNonNull(after);
-        return (l, r) -> {
-            accepting(l, r);
-            after.accepting(l, r);
         };
     }
 

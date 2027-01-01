@@ -133,6 +133,135 @@ public class JwtClaims {
     }
 
     /**
+     * Reports whether the audience claim uses the JSON array form.
+     *
+     * @return {@code true} only when a present {@code aud} is encoded as an array
+     */
+    public boolean audienceArray() {
+        return registered.audienceArray();
+    }
+
+    /**
+     * Returns audience values as a uniform immutable list.
+     *
+     * @return audiences in wire order
+     */
+    public List<String> audiences() {
+        return registered.audiences();
+    }
+
+    /**
+     * Looks up one exact claim without type coercion.
+     *
+     * @param name exact case-sensitive claim name
+     * @return implementation-neutral claim value when present
+     */
+    public Optional<JsonValue> claim(final String name) {
+        Assert.notBlank(name, "JWT claim name must not be blank");
+        return Optional.ofNullable(values().values().get(name));
+    }
+
+    /**
+     * Converts one exact claim to a caller-selected Java type through the shared JSON provider.
+     * <p>
+     * Registered typed accessors such as {@link #issuer()} and {@link #expiration()} remain preferred for standard
+     * claims. This method provides a compact application-facing path for extension strings, numbers, booleans,
+     * collections, maps, and public records without exposing a provider-specific JSON tree.
+     * </p>
+     *
+     * @param name exact case-sensitive claim name
+     * @param type requested Java result type
+     * @param <T>  requested result type
+     * @return converted value when the claim is present and not JSON null
+     */
+    public <T> Optional<T> claim(final String name, final Class<T> type) {
+        Assert.notNull(type, "JWT claim result type must not be null");
+        return claim(name).map(value -> {
+            if (type.isInstance(value)) {
+                return type.cast(value);
+            }
+            final String json = new String(JsonKit.writeValue(value), Charset.UTF_8);
+            return JsonKit.toPojo(json, type);
+        });
+    }
+
+    /**
+     * Compares registered and extension claims as one immutable value.
+     *
+     * @param other comparison value
+     * @return {@code true} when all claims and audience shape are equal
+     */
+    @Override
+    public boolean equals(final Object other) {
+        return this == other || other instanceof JwtClaims claims && registered.equals(claims.registered)
+                && extensions.equals(claims.extensions);
+    }
+
+    /**
+     * Returns the optional expiration NumericDate as an Instant.
+     *
+     * @return expiration instant when present
+     */
+    public Optional<Instant> expiration() {
+        return registered.expiration();
+    }
+
+    /**
+     * Returns the unregistered claims for profile-specific processing or reissuance.
+     *
+     * @return detached immutable extension claim object
+     */
+    public JsonValue.ObjectValue extensions() {
+        return new JsonValue.ObjectValue(extensions.values());
+    }
+
+    /**
+     * Returns a hash derived from registered and extension claims.
+     *
+     * @return stable value hash
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(registered, extensions);
+    }
+
+    /**
+     * Returns the optional issued-at NumericDate as an Instant.
+     *
+     * @return issued-at instant when present
+     */
+    public Optional<Instant> issuedAt() {
+        return registered.issuedAt();
+    }
+
+    /**
+     * Returns the optional issuer StringOrURI value.
+     *
+     * @return issuer when present
+     */
+    public Optional<String> issuer() {
+        return registered.issuer();
+    }
+
+    /**
+     * Returns the optional JWT identifier.
+     *
+     * @return JWT identifier when present
+     */
+    public Optional<String> jwtId() {
+        return registered.jwtId();
+    }
+
+    /**
+     * Returns the optional not-before NumericDate as an Instant.
+     *
+     * @return not-before instant when present
+     */
+    public Optional<Instant> notBefore() {
+        return registered.notBefore();
+    }
+
+    /**
      * Creates a validated JWT Claims Set from ordinary Java map values.
      * <p>
      * Registered NumericDate values supplied as {@link Instant} or {@link Date} are normalized to epoch seconds before
@@ -184,59 +313,50 @@ public class JwtClaims {
     }
 
     /**
-     * Normalizes Java temporal values used by registered NumericDate claims.
+     * Returns the optional subject StringOrURI value.
      *
-     * @param name  exact claim name
-     * @param value caller-supplied Java value
-     * @return epoch seconds for supported registered temporal values, otherwise the original value
+     * @return subject when present
      */
-    private static Object numericDate(final String name, final Object value) {
-        if (!EXPIRATION.equals(name) && !NOT_BEFORE.equals(name) && !ISSUED_AT.equals(name)) {
-            return value;
-        }
-        if (value instanceof Instant instant) {
-            return instant.getEpochSecond();
-        }
-        if (value instanceof Date date) {
-            return date.toInstant().getEpochSecond();
-        }
-        return value;
+    public Optional<String> subject() {
+        return registered.subject();
     }
 
     /**
-     * Decodes registered members without maintaining a parallel field-name collection.
+     * Returns a structural summary without rendering claim values.
      *
-     * @param values complete source Claims Set
-     * @return typed decode result
+     * @return non-sensitive Claims Set summary
      */
-    private static Decoded decode(final JsonValue.ObjectValue values) {
-        Assert.notNull(values, "JWT Claims Set must not be null");
-        final Audience audience = audience(values.values().get(AUDIENCE));
-        final Map<String, JsonValue> extensions = new LinkedHashMap<>();
-        for (Map.Entry<String, JsonValue> entry : values.values().entrySet()) {
-            Assert.notBlank(entry.getKey(), "JWT claim name must not be blank");
-            if (!registered(entry.getKey())) {
-                extensions.put(entry.getKey(), entry.getValue());
+    @Override
+    public String toString() {
+        return "JwtClaims[registered=" + values().values().keySet().stream().filter(JwtClaims::registered).toList()
+                + ",extensions=" + extensions.values().keySet() + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Encodes the typed Claims Set at the JWT JSON boundary.
+     *
+     * @return detached immutable complete Claims Set
+     */
+    public JsonValue.ObjectValue values() {
+        final Map<String, JsonValue> values = new LinkedHashMap<>();
+        registered.issuer().ifPresent(value -> values.put(ISSUER, new JsonValue.StringValue(value)));
+        registered.subject().ifPresent(value -> values.put(SUBJECT, new JsonValue.StringValue(value)));
+        if (!registered.audiences().isEmpty()) {
+            if (!registered.audienceArray()) {
+                values.put(AUDIENCE, new JsonValue.StringValue(registered.audiences().get(0)));
+            } else {
+                values.put(
+                        AUDIENCE,
+                        new JsonValue.ArrayValue(registered.audiences().stream().map(JsonValue.StringValue::new)
+                                .map(JsonValue.class::cast).toList()));
             }
         }
-        return new Decoded(
-                new Registered(optionalString(values, ISSUER), optionalString(values, SUBJECT), audience.values(),
-                        audience.array(), optionalInstant(values, EXPIRATION), optionalInstant(values, NOT_BEFORE),
-                        optionalInstant(values, ISSUED_AT), optionalString(values, JWT_ID)),
-                new JsonValue.ObjectValue(extensions));
-    }
-
-    /**
-     * Identifies RFC 7519 registered claim names without defining a field-name Set.
-     *
-     * @param name exact case-sensitive claim name
-     * @return {@code true} for an explicit registered component
-     */
-    private static boolean registered(final String name) {
-        return switch (name) {
-            case ISSUER, SUBJECT, AUDIENCE, EXPIRATION, NOT_BEFORE, ISSUED_AT, JWT_ID -> true;
-            default -> false;
-        };
+        registered.expiration().ifPresent(value -> values.put(EXPIRATION, numericDate(value)));
+        registered.notBefore().ifPresent(value -> values.put(NOT_BEFORE, numericDate(value)));
+        registered.issuedAt().ifPresent(value -> values.put(ISSUED_AT, numericDate(value)));
+        registered.jwtId().ifPresent(value -> values.put(JWT_ID, new JsonValue.StringValue(value)));
+        values.putAll(extensions.values());
+        return new JsonValue.ObjectValue(values);
     }
 
     /**
@@ -266,39 +386,46 @@ public class JwtClaims {
     }
 
     /**
-     * Returns an optional non-blank registered string claim.
+     * Decodes registered members without maintaining a parallel field-name collection.
      *
-     * @param values complete Claims Set
-     * @param name   registered claim name
-     * @return decoded string when present
+     * @param values complete source Claims Set
+     * @return typed decode result
      */
-    private static Optional<String> optionalString(final JsonValue.ObjectValue values, final String name) {
-        final JsonValue value = values.values().get(name);
-        if (value == null) {
-            return Optional.empty();
+    private static Decoded decode(final JsonValue.ObjectValue values) {
+        Assert.notNull(values, "JWT Claims Set must not be null");
+        final Audience audience = audience(values.values().get(AUDIENCE));
+        final Map<String, JsonValue> extensions = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonValue> entry : values.values().entrySet()) {
+            Assert.notBlank(entry.getKey(), "JWT claim name must not be blank");
+            if (!registered(entry.getKey())) {
+                extensions.put(entry.getKey(), entry.getValue());
+            }
         }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("JWT registered string claim must be a non-blank string");
-        }
-        return Optional.of(string.value());
+        return new Decoded(
+                new Registered(optionalString(values, ISSUER), optionalString(values, SUBJECT), audience.values(),
+                        audience.array(), optionalInstant(values, EXPIRATION), optionalInstant(values, NOT_BEFORE),
+                        optionalInstant(values, ISSUED_AT), optionalString(values, JWT_ID)),
+                new JsonValue.ObjectValue(extensions));
     }
 
     /**
-     * Returns an optional registered NumericDate claim as an Instant.
+     * Normalizes Java temporal values used by registered NumericDate claims.
      *
-     * @param values complete Claims Set
-     * @param name   registered NumericDate claim name
-     * @return decoded instant when present
+     * @param name  exact claim name
+     * @param value caller-supplied Java value
+     * @return epoch seconds for supported registered temporal values, otherwise the original value
      */
-    private static Optional<Instant> optionalInstant(final JsonValue.ObjectValue values, final String name) {
-        final JsonValue value = values.values().get(name);
-        if (value == null) {
-            return Optional.empty();
+    private static Object numericDate(final String name, final Object value) {
+        if (!EXPIRATION.equals(name) && !NOT_BEFORE.equals(name) && !ISSUED_AT.equals(name)) {
+            return value;
         }
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("JWT NumericDate claim must be a JSON number");
+        if (value instanceof Instant instant) {
+            return instant.getEpochSecond();
         }
-        return Optional.of(numericDate(number.value()));
+        if (value instanceof Date date) {
+            return date.toInstant().getEpochSecond();
+        }
+        return value;
     }
 
     /**
@@ -330,6 +457,55 @@ public class JwtClaims {
     }
 
     /**
+     * Returns an optional registered NumericDate claim as an Instant.
+     *
+     * @param values complete Claims Set
+     * @param name   registered NumericDate claim name
+     * @return decoded instant when present
+     */
+    private static Optional<Instant> optionalInstant(final JsonValue.ObjectValue values, final String name) {
+        final JsonValue value = values.values().get(name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("JWT NumericDate claim must be a JSON number");
+        }
+        return Optional.of(numericDate(number.value()));
+    }
+
+    /**
+     * Returns an optional non-blank registered string claim.
+     *
+     * @param values complete Claims Set
+     * @param name   registered claim name
+     * @return decoded string when present
+     */
+    private static Optional<String> optionalString(final JsonValue.ObjectValue values, final String name) {
+        final JsonValue value = values.values().get(name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("JWT registered string claim must be a non-blank string");
+        }
+        return Optional.of(string.value());
+    }
+
+    /**
+     * Identifies RFC 7519 registered claim names without defining a field-name Set.
+     *
+     * @param name exact case-sensitive claim name
+     * @return {@code true} for an explicit registered component
+     */
+    private static boolean registered(final String name) {
+        return switch (name) {
+            case ISSUER, SUBJECT, AUDIENCE, EXPIRATION, NOT_BEFORE, ISSUED_AT, JWT_ID -> true;
+            default -> false;
+        };
+    }
+
+    /**
      * Validates the additional URI requirement for a StringOrURI value containing a colon.
      *
      * @param value issuer or subject value
@@ -346,182 +522,6 @@ public class JwtClaims {
     }
 
     /**
-     * Encodes the typed Claims Set at the JWT JSON boundary.
-     *
-     * @return detached immutable complete Claims Set
-     */
-    public JsonValue.ObjectValue values() {
-        final Map<String, JsonValue> values = new LinkedHashMap<>();
-        registered.issuer().ifPresent(value -> values.put(ISSUER, new JsonValue.StringValue(value)));
-        registered.subject().ifPresent(value -> values.put(SUBJECT, new JsonValue.StringValue(value)));
-        if (!registered.audiences().isEmpty()) {
-            if (!registered.audienceArray()) {
-                values.put(AUDIENCE, new JsonValue.StringValue(registered.audiences().get(0)));
-            } else {
-                values.put(
-                        AUDIENCE,
-                        new JsonValue.ArrayValue(registered.audiences().stream().map(JsonValue.StringValue::new)
-                                .map(JsonValue.class::cast).toList()));
-            }
-        }
-        registered.expiration().ifPresent(value -> values.put(EXPIRATION, numericDate(value)));
-        registered.notBefore().ifPresent(value -> values.put(NOT_BEFORE, numericDate(value)));
-        registered.issuedAt().ifPresent(value -> values.put(ISSUED_AT, numericDate(value)));
-        registered.jwtId().ifPresent(value -> values.put(JWT_ID, new JsonValue.StringValue(value)));
-        values.putAll(extensions.values());
-        return new JsonValue.ObjectValue(values);
-    }
-
-    /**
-     * Looks up one exact claim without type coercion.
-     *
-     * @param name exact case-sensitive claim name
-     * @return implementation-neutral claim value when present
-     */
-    public Optional<JsonValue> claim(final String name) {
-        Assert.notBlank(name, "JWT claim name must not be blank");
-        return Optional.ofNullable(values().values().get(name));
-    }
-
-    /**
-     * Converts one exact claim to a caller-selected Java type through the shared JSON provider.
-     * <p>
-     * Registered typed accessors such as {@link #issuer()} and {@link #expiration()} remain preferred for standard
-     * claims. This method provides a compact application-facing path for extension strings, numbers, booleans,
-     * collections, maps, and public records without exposing a provider-specific JSON tree.
-     * </p>
-     *
-     * @param name exact case-sensitive claim name
-     * @param type requested Java result type
-     * @param <T>  requested result type
-     * @return converted value when the claim is present and not JSON null
-     */
-    public <T> Optional<T> claim(final String name, final Class<T> type) {
-        Assert.notNull(type, "JWT claim result type must not be null");
-        return claim(name).map(value -> {
-            if (type.isInstance(value)) {
-                return type.cast(value);
-            }
-            final String json = new String(JsonKit.writeValue(value), Charset.UTF_8);
-            return JsonKit.toPojo(json, type);
-        });
-    }
-
-    /**
-     * Returns the optional issuer StringOrURI value.
-     *
-     * @return issuer when present
-     */
-    public Optional<String> issuer() {
-        return registered.issuer();
-    }
-
-    /**
-     * Returns the optional subject StringOrURI value.
-     *
-     * @return subject when present
-     */
-    public Optional<String> subject() {
-        return registered.subject();
-    }
-
-    /**
-     * Returns audience values as a uniform immutable list.
-     *
-     * @return audiences in wire order
-     */
-    public List<String> audiences() {
-        return registered.audiences();
-    }
-
-    /**
-     * Reports whether the audience claim uses the JSON array form.
-     *
-     * @return {@code true} only when a present {@code aud} is encoded as an array
-     */
-    public boolean audienceArray() {
-        return registered.audienceArray();
-    }
-
-    /**
-     * Returns the optional expiration NumericDate as an Instant.
-     *
-     * @return expiration instant when present
-     */
-    public Optional<Instant> expiration() {
-        return registered.expiration();
-    }
-
-    /**
-     * Returns the optional not-before NumericDate as an Instant.
-     *
-     * @return not-before instant when present
-     */
-    public Optional<Instant> notBefore() {
-        return registered.notBefore();
-    }
-
-    /**
-     * Returns the optional issued-at NumericDate as an Instant.
-     *
-     * @return issued-at instant when present
-     */
-    public Optional<Instant> issuedAt() {
-        return registered.issuedAt();
-    }
-
-    /**
-     * Returns the optional JWT identifier.
-     *
-     * @return JWT identifier when present
-     */
-    public Optional<String> jwtId() {
-        return registered.jwtId();
-    }
-
-    /**
-     * Returns the unregistered claims for profile-specific processing or reissuance.
-     *
-     * @return detached immutable extension claim object
-     */
-    public JsonValue.ObjectValue extensions() {
-        return new JsonValue.ObjectValue(extensions.values());
-    }
-
-    /**
-     * Compares registered and extension claims as one immutable value.
-     *
-     * @param other comparison value
-     * @return {@code true} when all claims and audience shape are equal
-     */
-    @Override
-    public boolean equals(final Object other) {
-        return this == other || other instanceof JwtClaims claims && registered.equals(claims.registered)
-                && extensions.equals(claims.extensions);
-    }
-
-    /**
-     * Returns a hash derived from registered and extension claims.
-     *
-     * @return stable value hash
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(registered, extensions);
-    }
-
-    /**
-     * Returns a structural summary without rendering claim values.
-     *
-     * @return non-sensitive Claims Set summary
-     */
-    @Override
-    public String toString() {
-        return "JwtClaims[registered=" + values().values().keySet().stream().filter(JwtClaims::registered).toList()
-                + ",extensions=" + extensions.values().keySet() + Symbol.BRACKET_RIGHT;
-    }
-
-    /**
      * Holds the seven registered RFC 7519 claims as explicit immutable components.
      *
      * @param issuer        optional issuer StringOrURI
@@ -532,7 +532,6 @@ public class JwtClaims {
      * @param notBefore     optional not-before NumericDate
      * @param issuedAt      optional issued-at NumericDate
      * @param jwtId         optional JWT identifier
-     * @author Kimi Liu
      */
     public record Registered(Optional<String> issuer, Optional<String> subject, List<String> audiences,
             boolean audienceArray, Optional<Instant> expiration, Optional<Instant> notBefore,
@@ -590,7 +589,6 @@ public class JwtClaims {
      *
      * @param values ordered audience values
      * @param array  whether the original claim used an array
-     * @author Kimi Liu
      */
     private record Audience(List<String> values, boolean array) {
 
@@ -612,7 +610,6 @@ public class JwtClaims {
      *
      * @param registered decoded RFC 7519 claims
      * @param extensions decoded unregistered claims
-     * @author Kimi Liu
      */
     private record Decoded(Registered registered, JsonValue.ObjectValue extensions) {
 

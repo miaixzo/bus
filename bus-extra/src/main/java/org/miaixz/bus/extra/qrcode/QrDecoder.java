@@ -53,6 +53,29 @@ public class QrDecoder implements Decoder<Image, String> {
     }
 
     /**
+     * Implementation of the Decoder interface to decode image data. This method is designed to be overridden by
+     * subclasses for custom decoding logic. When overriding, ensure thread-safety and proper handling of null results.
+     *
+     * @param image The image containing the code to decode
+     * @return The decoded content string, or null if decoding fails
+     */
+    @Override
+    public String decode(final Image image) {
+        final MultiFormatReader formatReader = new MultiFormatReader();
+        formatReader.setHints(hints);
+
+        final com.google.zxing.LuminanceSource source = new LuminanceSource(
+                ImageKit.castToBufferedImage(image, ImageKit.IMAGE_TYPE_JPG));
+
+        Result result = _decode(formatReader, new HybridBinarizer(source));
+        if (null == result) {
+            result = _decode(formatReader, new GlobalHistogramBinarizer(source));
+        }
+
+        return null != result ? result.getText() : null;
+    }
+
+    /**
      * Create QR code (barcode, etc.) decoder to decode QR code (barcode, etc.) into the represented content string.
      *
      * @param isTryHarder   Whether to optimize accuracy
@@ -108,29 +131,6 @@ public class QrDecoder implements Decoder<Image, String> {
             hints.put(DecodeHintType.PURE_BARCODE, true);
         }
         return hints;
-    }
-
-    /**
-     * Implementation of the Decoder interface to decode image data. This method is designed to be overridden by
-     * subclasses for custom decoding logic. When overriding, ensure thread-safety and proper handling of null results.
-     *
-     * @param image The image containing the code to decode
-     * @return The decoded content string, or null if decoding fails
-     */
-    @Override
-    public String decode(final Image image) {
-        final MultiFormatReader formatReader = new MultiFormatReader();
-        formatReader.setHints(hints);
-
-        final com.google.zxing.LuminanceSource source = new LuminanceSource(
-                ImageKit.castToBufferedImage(image, ImageKit.IMAGE_TYPE_JPG));
-
-        Result result = _decode(formatReader, new HybridBinarizer(source));
-        if (null == result) {
-            result = _decode(formatReader, new GlobalHistogramBinarizer(source));
-        }
-
-        return null != result ? result.getText() : null;
     }
 
 }

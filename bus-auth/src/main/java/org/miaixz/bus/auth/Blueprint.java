@@ -46,20 +46,6 @@ public class Blueprint {
     }
 
     /**
-     * Copies common audit identity and timestamps into a detached entity.
-     *
-     * @param source source audit entity
-     * @param target detached target audit entity
-     */
-    private static void copyAudit(final Audit source, final Audit target) {
-        target.setId(source.getId());
-        target.setCreator(source.getCreator());
-        target.setCreated(source.getCreated());
-        target.setModifier(source.getModifier());
-        target.setModified(source.getModified());
-    }
-
-    /**
      * Creates a detached Library copy.
      *
      * @param source Blueprint Library
@@ -127,9 +113,141 @@ public class Blueprint {
     }
 
     /**
-     * Identifies the managed resource represented by a Blueprint entry.
+     * Copies common audit identity and timestamps into a detached entity.
      *
-     * @author Kimi Liu
+     * @param source source audit entity
+     * @param target detached target audit entity
+     */
+    private static void copyAudit(final Audit source, final Audit target) {
+        target.setId(source.getId());
+        target.setCreator(source.getCreator());
+        target.setCreated(source.getCreated());
+        target.setModifier(source.getModifier());
+        target.setModified(source.getModified());
+    }
+
+    /**
+     * Carries one detached Library Blueprint entry.
+     *
+     * @param enabled  whether the Library participates in the compiled view
+     * @param resource project-supplied Library or subclass
+     */
+    public record LibraryEntry(boolean enabled, Library resource) implements Entry {
+
+        /**
+         * Validates and detaches one Library Blueprint entry.
+         *
+         * @param enabled  whether the Library participates in the compiled view
+         * @param resource project-supplied Library or subclass
+         */
+        public LibraryEntry {
+            resource = copy(Assert.notNull(resource, "Library Blueprint entry must not be null"));
+        }
+
+        /**
+         * Returns the Library Blueprint category.
+         *
+         * @return Library Blueprint category
+         */
+        @Override
+        public Kind kind() {
+            return Kind.LIBRARY;
+        }
+
+        /**
+         * Returns a detached Library copy for safe caller inspection.
+         *
+         * @return detached Library
+         */
+        @Override
+        public Library resource() {
+            return copy(resource);
+        }
+
+    }
+
+    /**
+     * Carries one detached Provider Blueprint entry.
+     *
+     * @param enabled  whether the Provider participates in the compiled view
+     * @param resource project-supplied Provider or subclass
+     */
+    public record ProviderEntry(boolean enabled, Provider resource) implements Entry {
+
+        /**
+         * Validates and detaches one Provider Blueprint entry.
+         *
+         * @param enabled  whether the Provider participates in the compiled view
+         * @param resource project-supplied Provider or subclass
+         */
+        public ProviderEntry {
+            resource = copy(Assert.notNull(resource, "Provider Blueprint entry must not be null"));
+        }
+
+        /**
+         * Returns the Provider Blueprint category.
+         *
+         * @return Provider Blueprint category
+         */
+        @Override
+        public Kind kind() {
+            return Kind.PROVIDER;
+        }
+
+        /**
+         * Returns a detached Provider copy for safe caller inspection.
+         *
+         * @return detached Provider
+         */
+        @Override
+        public Provider resource() {
+            return copy(resource);
+        }
+
+    }
+
+    /**
+     * Carries one detached Source Blueprint entry.
+     *
+     * @param enabled  whether the Source participates in the compiled view
+     * @param resource project-supplied Source or subclass
+     */
+    public record SourceEntry(boolean enabled, Source resource) implements Entry {
+
+        /**
+         * Validates and detaches one Source Blueprint entry.
+         *
+         * @param enabled  whether the Source participates in the compiled view
+         * @param resource project-supplied Source or subclass
+         */
+        public SourceEntry {
+            resource = copy(Assert.notNull(resource, "Source Blueprint entry must not be null"));
+        }
+
+        /**
+         * Returns the Source Blueprint category.
+         *
+         * @return Source Blueprint category
+         */
+        @Override
+        public Kind kind() {
+            return Kind.SOURCE;
+        }
+
+        /**
+         * Returns a detached Source copy for safe caller inspection.
+         *
+         * @return detached Source
+         */
+        @Override
+        public Source resource() {
+            return copy(resource);
+        }
+
+    }
+
+    /**
+     * Identifies the managed resource represented by a Blueprint entry.
      */
     public enum Kind implements Enumers<Kind> {
 
@@ -181,17 +299,8 @@ public class Blueprint {
      * framework base type. This prevents a project subtype from being advertised after its project-owned fields have
      * intentionally been discarded.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public interface Entry {
-
-        /**
-         * Returns the exact resource category.
-         *
-         * @return Blueprint kind
-         */
-        Kind kind();
 
         /**
          * Returns whether this entry participates in the compiled runtime view.
@@ -201,134 +310,18 @@ public class Blueprint {
         boolean enabled();
 
         /**
+         * Returns the exact resource category.
+         *
+         * @return Blueprint kind
+         */
+        Kind kind();
+
+        /**
          * Returns a detached framework entity.
          *
          * @return mutable copy that cannot change this entry
          */
         Entity resource();
-
-    }
-
-    /**
-     * Carries one detached Library Blueprint entry.
-     *
-     * @param enabled  whether the Library participates in the compiled view
-     * @param resource project-supplied Library or subclass
-     * @author Kimi Liu
-     */
-    public record LibraryEntry(boolean enabled, Library resource) implements Entry {
-
-        /**
-         * Validates and detaches one Library Blueprint entry.
-         *
-         * @param enabled  whether the Library participates in the compiled view
-         * @param resource project-supplied Library or subclass
-         */
-        public LibraryEntry {
-            resource = copy(Assert.notNull(resource, "Library Blueprint entry must not be null"));
-        }
-
-        /**
-         * Returns the Library Blueprint category.
-         *
-         * @return Library Blueprint category
-         */
-        @Override
-        public Kind kind() {
-            return Kind.LIBRARY;
-        }
-
-        /**
-         * Returns a detached Library copy for safe caller inspection.
-         *
-         * @return detached Library
-         */
-        @Override
-        public Library resource() {
-            return copy(resource);
-        }
-
-    }
-
-    /**
-     * Carries one detached Provider Blueprint entry.
-     *
-     * @param enabled  whether the Provider participates in the compiled view
-     * @param resource project-supplied Provider or subclass
-     * @author Kimi Liu
-     */
-    public record ProviderEntry(boolean enabled, Provider resource) implements Entry {
-
-        /**
-         * Validates and detaches one Provider Blueprint entry.
-         *
-         * @param enabled  whether the Provider participates in the compiled view
-         * @param resource project-supplied Provider or subclass
-         */
-        public ProviderEntry {
-            resource = copy(Assert.notNull(resource, "Provider Blueprint entry must not be null"));
-        }
-
-        /**
-         * Returns the Provider Blueprint category.
-         *
-         * @return Provider Blueprint category
-         */
-        @Override
-        public Kind kind() {
-            return Kind.PROVIDER;
-        }
-
-        /**
-         * Returns a detached Provider copy for safe caller inspection.
-         *
-         * @return detached Provider
-         */
-        @Override
-        public Provider resource() {
-            return copy(resource);
-        }
-
-    }
-
-    /**
-     * Carries one detached Source Blueprint entry.
-     *
-     * @param enabled  whether the Source participates in the compiled view
-     * @param resource project-supplied Source or subclass
-     * @author Kimi Liu
-     */
-    public record SourceEntry(boolean enabled, Source resource) implements Entry {
-
-        /**
-         * Validates and detaches one Source Blueprint entry.
-         *
-         * @param enabled  whether the Source participates in the compiled view
-         * @param resource project-supplied Source or subclass
-         */
-        public SourceEntry {
-            resource = copy(Assert.notNull(resource, "Source Blueprint entry must not be null"));
-        }
-
-        /**
-         * Returns the Source Blueprint category.
-         *
-         * @return Source Blueprint category
-         */
-        @Override
-        public Kind kind() {
-            return Kind.SOURCE;
-        }
-
-        /**
-         * Returns a detached Source copy for safe caller inspection.
-         *
-         * @return detached Source
-         */
-        @Override
-        public Source resource() {
-            return copy(resource);
-        }
 
     }
 

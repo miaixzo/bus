@@ -27,7 +27,6 @@ import java.net.URISyntaxException;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.codec.binary.Base64;
@@ -49,6 +48,7 @@ import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.RandomKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.fabric.Address;
 import org.miaixz.bus.fabric.Headers;
 import org.miaixz.bus.fabric.network.Ingress;
@@ -59,11 +59,6 @@ import org.miaixz.bus.fabric.network.Ingress;
  * @author Kimi Liu
  */
 public class WebSocketUpgrade {
-
-    /**
-     * Cryptographically secure random source shared by handshake key generation.
-     */
-    private static final Random RANDOM = RandomKit.getSecureRandom();
 
     /**
      * Base64-encoded 16-byte nonce sent in this adapter's client handshake.
@@ -78,18 +73,21 @@ public class WebSocketUpgrade {
     }
 
     /**
-     * Builds WebSocket upgrade response headers.
+     * Validates a Sec-WebSocket-Accept value.
      *
-     * @param request validated opening request headers containing {@code Sec-WebSocket-Key}
-     * @return required server upgrade headers, including the computed handshake digest
-     * @throws ProtocolException if the request key does not decode to 16 bytes
-     * @throws ValidateException if the headers or request key are invalid
+     * @param key    base64-encoded client handshake key
+     * @param accept content of the server's {@code Sec-WebSocket-Accept} header
+     * @return {@code true} when the supplied accept value matches the key in constant time
+     * @throws ProtocolException if the key does not decode to 16 bytes
+     * @throws ValidateException if either header value is blank or contains a line break
      */
-    public static Headers responseHeaders(final Headers request) {
-        final Headers checked = require(request, "WebSocket request headers");
-        return Headers.empty().with(Http.Header.UPGRADE, Http.WebSocket.UPGRADE_TOKEN)
-                .with(Http.Header.CONNECTION, Http.Header.UPGRADE)
-                .with(Http.WebSocket.ACCEPT, acceptKey(checked.get(Http.WebSocket.KEY)));
+    public boolean accept(final String key, final String accept) {
+        final String checkedKey = validateHeader(key, "WebSocket key");
+        final String checkedAccept = validateHeader(accept, "WebSocket accept");
+        final String expected = acceptKey(checkedKey);
+        return MessageDigest.isEqual(
+                ByteString.encodeString(expected, Charset.ISO_8859_1).toByteArray(),
+                ByteString.encodeString(checkedAccept, Charset.ISO_8859_1).toByteArray());
     }
 
     /**
@@ -109,12 +107,80 @@ public class WebSocketUpgrade {
     }
 
     /**
-     * Creates a random WebSocket handshake key.
+     * Converts HTTP response URI to WebSocket address.
      *
-     * @return base64 handshake key
+     * @param uri HTTP response URI whose authority, path, and query are preserved
+     * @return equivalent WS or WSS protocol address without a fragment
+     * @throws ProtocolException if the converted URI or address cannot be constructed
      */
-    private static String randomKey() {
-        return Base64.encode(RandomKit.randomBytes(Http.WebSocket.KEY_BYTES, RANDOM));
+    public Address address(final URI uri) {
+        final URI checked = require(uri, "HTTP upgrade URI");
+        final String scheme = Protocol.HTTPS.name.equalsIgnoreCase(checked.getScheme()) ? Protocol.WSS.name
+                : Protocol.WS.name;
+        try {
+            return Address.from(
+                    new URI(scheme, checked.getUserInfo(), checked.getHost(), checked.getPort(), checked.getPath(),
+                            checked.getQuery(), null));
+        } catch (final URISyntaxException e) {
+            throw new ProtocolException("Unable to create WebSocket address", e);
+        }
+    }
+
+    /**
+     * Builds WebSocket upgrade request headers.
+     *
+     * @param source existing request headers to augment
+     * @return headers containing the required WebSocket upgrade fields and this adapter's handshake key
+     * @throws ValidateException if {@code source} is {@code null}
+     */
+    public Headers headers(final Headers source) {
+        final Headers checked = require(source, "WebSocket headers");
+        return checked.with(Http.Header.UPGRADE, Http.WebSocket.UPGRADE_TOKEN)
+                .with(Http.Header.CONNECTION, Http.Header.UPGRADE)
+                .with(Http.WebSocket.VERSION, Http.WebSocket.VERSION_13).with(Http.WebSocket.KEY, key);
+    }
+
+    /**
+     * Converts a WebSocket URI to HTTP.
+     *
+     * @param uri WebSocket URI whose authority, path, and query are preserved
+     * @return equivalent HTTP or HTTPS URI without a fragment
+     * @throws ProtocolException if the converted URI cannot be constructed
+     */
+    public URI httpUri(final URI uri) {
+        final URI checked = require(uri, "WebSocket URI");
+        final String scheme = Protocol.WSS.name.equalsIgnoreCase(checked.getScheme()) ? Protocol.HTTPS.name
+                : Protocol.HTTP.name;
+        try {
+            return new URI(scheme, checked.getUserInfo(), checked.getHost(), checked.getPort(), checked.getPath(),
+                    checked.getQuery(), null);
+        } catch (final URISyntaxException e) {
+            throw new ProtocolException("Unable to create HTTP upgrade URI", e);
+        }
+    }
+
+    /**
+     * Returns handshake key.
+     *
+     * @return base64-encoded client handshake key generated for this adapter
+     */
+    public String key() {
+        return key;
+    }
+
+    /**
+     * Builds WebSocket upgrade response headers.
+     *
+     * @param request validated opening request headers containing {@code Sec-WebSocket-Key}
+     * @return required server upgrade headers, including the computed handshake digest
+     * @throws ProtocolException if the request key does not decode to 16 bytes
+     * @throws ValidateException if the headers or request key are invalid
+     */
+    public static Headers responseHeaders(final Headers request) {
+        final Headers checked = require(request, "WebSocket request headers");
+        return Headers.empty().with(Http.Header.UPGRADE, Http.WebSocket.UPGRADE_TOKEN)
+                .with(Http.Header.CONNECTION, Http.Header.UPGRADE)
+                .with(Http.WebSocket.ACCEPT, acceptKey(checked.get(Http.WebSocket.KEY)));
     }
 
     /**
@@ -180,6 +246,50 @@ public class WebSocketUpgrade {
     }
 
     /**
+     * Validates an upgrade response.
+     *
+     * @param status  HTTP response status code
+     * @param headers response headers containing {@code Sec-WebSocket-Accept}
+     * @throws ProtocolException if the response is not a valid switching-protocols handshake
+     * @throws ValidateException if the headers or accept value are invalid
+     */
+    public void validate(final int status, final Headers headers) {
+        final Headers checked = require(headers, "WebSocket response headers");
+        if (status != Http.Status.SWITCHING_PROTOCOLS) {
+            throw new ProtocolException("WebSocket upgrade response must be 101");
+        }
+        final String header = checked.get(Http.WebSocket.ACCEPT);
+        if (!accept(key, header)) {
+            throw new ProtocolException("Invalid WebSocket accept header");
+        }
+    }
+
+    /**
+     * Closes one failed-upgrade resource without replacing the handshake failure.
+     *
+     * @param resource failed-upgrade transport resource to close, or {@code null}
+     */
+    private static void close(final AutoCloseable resource) {
+        if (resource == null) {
+            return;
+        }
+        try {
+            resource.close();
+        } catch (final Exception ignored) {
+            // The handshake failure remains authoritative.
+        }
+    }
+
+    /**
+     * Creates a random WebSocket handshake key.
+     *
+     * @return base64 handshake key
+     */
+    private static String randomKey() {
+        return Base64.encode(RandomKit.randomBytes(Http.WebSocket.KEY_BYTES, Holder.getSecureRandom()));
+    }
+
+    /**
      * Reads one bounded HTTP/1.1 upgrade request while retaining bytes buffered after its header terminator.
      *
      * @param source buffered transport source positioned at the request line
@@ -219,6 +329,93 @@ public class WebSocketUpgrade {
     }
 
     /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  logical reference name included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Builds and validates the server response, including a configured subprotocol selection.
+     *
+     * @param request    validated client opening headers
+     * @param configured additional response headers and optional selected subprotocol
+     * @return complete response headers with mandatory handshake fields restored
+     * @throws ProtocolException if a configured subprotocol was not offered by the client
+     */
+    private static Headers serverResponse(final Headers request, final Headers configured) {
+        Headers response = responseHeaders(request);
+        for (final Map.Entry<String, List<String>> entry : configured.asMap().entrySet()) {
+            for (final String value : entry.getValue()) {
+                response = response.with(entry.getKey(), value);
+            }
+        }
+        final String selected = response.get(Http.WebSocket.PROTOCOL);
+        if (selected != null && !token(request.get(Http.WebSocket.PROTOCOL), selected)) {
+            throw new ProtocolException("Selected WebSocket subprotocol was not requested by the client");
+        }
+        return response.with(Http.Header.UPGRADE, Http.WebSocket.UPGRADE_TOKEN)
+                .with(Http.Header.CONNECTION, Http.Header.UPGRADE)
+                .with(Http.WebSocket.ACCEPT, acceptKey(request.get(Http.WebSocket.KEY)));
+    }
+
+    /**
+     * Tests for one case-insensitive comma-separated HTTP token.
+     *
+     * @param value    comma-separated header value, or {@code null}
+     * @param expected token to locate without regard to case
+     * @return {@code true} when one trimmed field value equals the expected token
+     */
+    private static boolean token(final String value, final String expected) {
+        if (value == null) {
+            return false;
+        }
+        final String target = StringKit.toLowerCase(expected);
+        for (final String candidate : value.split(Symbol.COMMA)) {
+            if (target.equals(StringKit.toLowerCase(candidate.trim()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Validates a single-line header.
+     *
+     * @param value header or path value to validate
+     * @param name  logical value name included in the validation error
+     * @return unchanged non-blank, single-line text
+     * @throws ValidateException if the value is blank or contains a line break
+     */
+    private static String validateHeader(final String value, final String name) {
+        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException(name + " must be non-blank and single-line");
+        }
+        return value;
+    }
+
+    /**
+     * Validates the configured endpoint path.
+     *
+     * @param path endpoint path to validate
+     * @return validated non-blank, single-line path beginning with {@code /}
+     * @throws ValidateException if the path is invalid or lacks a leading slash
+     */
+    private static String validatePath(final String path) {
+        final String value = validateHeader(path, "WebSocket path");
+        if (!value.startsWith(Symbol.SLASH)) {
+            throw new ValidateException("WebSocket path must start with '/'");
+        }
+        return value;
+    }
+
+    /**
      * Validates the complete server-side WebSocket request contract.
      *
      * @param request      parsed opening request to validate
@@ -251,30 +448,6 @@ public class WebSocketUpgrade {
     }
 
     /**
-     * Builds and validates the server response, including a configured subprotocol selection.
-     *
-     * @param request    validated client opening headers
-     * @param configured additional response headers and optional selected subprotocol
-     * @return complete response headers with mandatory handshake fields restored
-     * @throws ProtocolException if a configured subprotocol was not offered by the client
-     */
-    private static Headers serverResponse(final Headers request, final Headers configured) {
-        Headers response = responseHeaders(request);
-        for (final Map.Entry<String, List<String>> entry : configured.asMap().entrySet()) {
-            for (final String value : entry.getValue()) {
-                response = response.with(entry.getKey(), value);
-            }
-        }
-        final String selected = response.get(Http.WebSocket.PROTOCOL);
-        if (selected != null && !token(request.get(Http.WebSocket.PROTOCOL), selected)) {
-            throw new ProtocolException("Selected WebSocket subprotocol was not requested by the client");
-        }
-        return response.with(Http.Header.UPGRADE, Http.WebSocket.UPGRADE_TOKEN)
-                .with(Http.Header.CONNECTION, Http.Header.UPGRADE)
-                .with(Http.WebSocket.ACCEPT, acceptKey(request.get(Http.WebSocket.KEY)));
-    }
-
-    /**
      * Writes and flushes a complete HTTP 101 response before handing transport ownership to a session.
      *
      * @param sink    transport sink that receives the serialized response
@@ -297,184 +470,6 @@ public class WebSocketUpgrade {
             sink.flush();
         } catch (final IOException e) {
             throw new SocketException("Unable to write WebSocket upgrade response", e);
-        }
-    }
-
-    /**
-     * Tests for one case-insensitive comma-separated HTTP token.
-     *
-     * @param value    comma-separated header value, or {@code null}
-     * @param expected token to locate without regard to case
-     * @return {@code true} when one trimmed field value equals the expected token
-     */
-    private static boolean token(final String value, final String expected) {
-        if (value == null) {
-            return false;
-        }
-        final String target = StringKit.toLowerCase(expected);
-        for (final String candidate : value.split(Symbol.COMMA)) {
-            if (target.equals(StringKit.toLowerCase(candidate.trim()))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Validates the configured endpoint path.
-     *
-     * @param path endpoint path to validate
-     * @return validated non-blank, single-line path beginning with {@code /}
-     * @throws ValidateException if the path is invalid or lacks a leading slash
-     */
-    private static String validatePath(final String path) {
-        final String value = validateHeader(path, "WebSocket path");
-        if (!value.startsWith(Symbol.SLASH)) {
-            throw new ValidateException("WebSocket path must start with '/'");
-        }
-        return value;
-    }
-
-    /**
-     * Closes one failed-upgrade resource without replacing the handshake failure.
-     *
-     * @param resource failed-upgrade transport resource to close, or {@code null}
-     */
-    private static void close(final AutoCloseable resource) {
-        if (resource == null) {
-            return;
-        }
-        try {
-            resource.close();
-        } catch (final Exception ignored) {
-            // The handshake failure remains authoritative.
-        }
-    }
-
-    /**
-     * Validates a single-line header.
-     *
-     * @param value header or path value to validate
-     * @param name  logical value name included in the validation error
-     * @return unchanged non-blank, single-line text
-     * @throws ValidateException if the value is blank or contains a line break
-     */
-    private static String validateHeader(final String value, final String name) {
-        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException(name + " must be non-blank and single-line");
-        }
-        return value;
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Builds WebSocket upgrade request headers.
-     *
-     * @param source existing request headers to augment
-     * @return headers containing the required WebSocket upgrade fields and this adapter's handshake key
-     * @throws ValidateException if {@code source} is {@code null}
-     */
-    public Headers headers(final Headers source) {
-        final Headers checked = require(source, "WebSocket headers");
-        return checked.with(Http.Header.UPGRADE, Http.WebSocket.UPGRADE_TOKEN)
-                .with(Http.Header.CONNECTION, Http.Header.UPGRADE)
-                .with(Http.WebSocket.VERSION, Http.WebSocket.VERSION_13).with(Http.WebSocket.KEY, key);
-    }
-
-    /**
-     * Validates an upgrade response.
-     *
-     * @param status  HTTP response status code
-     * @param headers response headers containing {@code Sec-WebSocket-Accept}
-     * @throws ProtocolException if the response is not a valid switching-protocols handshake
-     * @throws ValidateException if the headers or accept value are invalid
-     */
-    public void validate(final int status, final Headers headers) {
-        final Headers checked = require(headers, "WebSocket response headers");
-        if (status != Http.Status.SWITCHING_PROTOCOLS) {
-            throw new ProtocolException("WebSocket upgrade response must be 101");
-        }
-        final String header = checked.get(Http.WebSocket.ACCEPT);
-        if (!accept(key, header)) {
-            throw new ProtocolException("Invalid WebSocket accept header");
-        }
-    }
-
-    /**
-     * Returns handshake key.
-     *
-     * @return base64-encoded client handshake key generated for this adapter
-     */
-    public String key() {
-        return key;
-    }
-
-    /**
-     * Validates a Sec-WebSocket-Accept value.
-     *
-     * @param key    base64-encoded client handshake key
-     * @param accept content of the server's {@code Sec-WebSocket-Accept} header
-     * @return {@code true} when the supplied accept value matches the key in constant time
-     * @throws ProtocolException if the key does not decode to 16 bytes
-     * @throws ValidateException if either header value is blank or contains a line break
-     */
-    public boolean accept(final String key, final String accept) {
-        final String checkedKey = validateHeader(key, "WebSocket key");
-        final String checkedAccept = validateHeader(accept, "WebSocket accept");
-        final String expected = acceptKey(checkedKey);
-        return MessageDigest.isEqual(
-                ByteString.encodeString(expected, Charset.ISO_8859_1).toByteArray(),
-                ByteString.encodeString(checkedAccept, Charset.ISO_8859_1).toByteArray());
-    }
-
-    /**
-     * Converts a WebSocket URI to HTTP.
-     *
-     * @param uri WebSocket URI whose authority, path, and query are preserved
-     * @return equivalent HTTP or HTTPS URI without a fragment
-     * @throws ProtocolException if the converted URI cannot be constructed
-     */
-    public URI httpUri(final URI uri) {
-        final URI checked = require(uri, "WebSocket URI");
-        final String scheme = Protocol.WSS.name.equalsIgnoreCase(checked.getScheme()) ? Protocol.HTTPS.name
-                : Protocol.HTTP.name;
-        try {
-            return new URI(scheme, checked.getUserInfo(), checked.getHost(), checked.getPort(), checked.getPath(),
-                    checked.getQuery(), null);
-        } catch (final URISyntaxException e) {
-            throw new ProtocolException("Unable to create HTTP upgrade URI", e);
-        }
-    }
-
-    /**
-     * Converts HTTP response URI to WebSocket address.
-     *
-     * @param uri HTTP response URI whose authority, path, and query are preserved
-     * @return equivalent WS or WSS protocol address without a fragment
-     * @throws ProtocolException if the converted URI or address cannot be constructed
-     */
-    public Address address(final URI uri) {
-        final URI checked = require(uri, "HTTP upgrade URI");
-        final String scheme = Protocol.HTTPS.name.equalsIgnoreCase(checked.getScheme()) ? Protocol.WSS.name
-                : Protocol.WS.name;
-        try {
-            return Address.from(
-                    new URI(scheme, checked.getUserInfo(), checked.getHost(), checked.getPort(), checked.getPath(),
-                            checked.getQuery(), null));
-        } catch (final URISyntaxException e) {
-            throw new ProtocolException("Unable to create WebSocket address", e);
         }
     }
 

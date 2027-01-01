@@ -60,29 +60,6 @@ public class Weighers {
     }
 
     /**
-     * Returns an {@link EntryWeigher} where each entry has a weight of <b>1</b>. A map bounded with this weigher will
-     * evict entries when the number of key-value pairs exceeds the capacity.
-     *
-     * @param <K> The type of keys in the map entry.
-     * @param <V> The type of values in the map entry.
-     * @return An {@link EntryWeigher} where each entry contributes one unit to the total weight.
-     */
-    public static <K, V> EntryWeigher<K, V> entrySingleton() {
-        return (EntryWeigher<K, V>) SingletonEntryWeigher.INSTANCE;
-    }
-
-    /**
-     * Returns a {@link Weigher} where each value has a weight of <b>1</b>. A map bounded with this weigher will evict
-     * entries when the number of values exceeds the capacity.
-     *
-     * @param <V> The type of the value.
-     * @return A {@link Weigher} where each value contributes one unit to the total weight.
-     */
-    public static <V> Weigher<V> singleton() {
-        return (Weigher<V>) SingletonWeigher.INSTANCE;
-    }
-
-    /**
      * Returns a {@link Weigher} where the value is a byte array and its weight is the number of bytes in the array. A
      * map bounded with this weigher will evict entries when the total byte size exceeds the capacity.
      * <p>
@@ -94,22 +71,6 @@ public class Weighers {
      */
     public static Weigher<byte[]> byteArray() {
         return ByteArrayWeigher.INSTANCE;
-    }
-
-    /**
-     * Returns a {@link Weigher} where the value is an {@link Iterable} and its weight is the number of elements. This
-     * weigher should only be used when the {@link #collection()} weigher is not applicable, as evaluation takes O(n)
-     * time for non-{@code Collection} iterables.
-     * <p>
-     * A value with a weight of <b>0</b> will be rejected by the map. If a value with this weight can occur, the caller
-     * should handle it as a removal operation. Alternatively, a custom weigher may be specified to assign an empty
-     * value a positive weight.
-     *
-     * @param <E> The type of elements in the {@link Iterable}.
-     * @return A {@link Weigher} where each {@link Iterable}'s weight is its size.
-     */
-    public static <E> Weigher<? super Iterable<E>> iterable() {
-        return IterableWeigher.INSTANCE;
     }
 
     /**
@@ -129,6 +90,34 @@ public class Weighers {
     }
 
     /**
+     * Returns an {@link EntryWeigher} where each entry has a weight of <b>1</b>. A map bounded with this weigher will
+     * evict entries when the number of key-value pairs exceeds the capacity.
+     *
+     * @param <K> The type of keys in the map entry.
+     * @param <V> The type of values in the map entry.
+     * @return An {@link EntryWeigher} where each entry contributes one unit to the total weight.
+     */
+    public static <K, V> EntryWeigher<K, V> entrySingleton() {
+        return (EntryWeigher<K, V>) SingletonEntryWeigher.INSTANCE;
+    }
+
+    /**
+     * Returns a {@link Weigher} where the value is an {@link Iterable} and its weight is the number of elements. This
+     * weigher should only be used when the {@link #collection()} weigher is not applicable, as evaluation takes O(n)
+     * time for non-{@code Collection} iterables.
+     * <p>
+     * A value with a weight of <b>0</b> will be rejected by the map. If a value with this weight can occur, the caller
+     * should handle it as a removal operation. Alternatively, a custom weigher may be specified to assign an empty
+     * value a positive weight.
+     *
+     * @param <E> The type of elements in the {@link Iterable}.
+     * @return A {@link Weigher} where each {@link Iterable}'s weight is its size.
+     */
+    public static <E> Weigher<? super Iterable<E>> iterable() {
+        return IterableWeigher.INSTANCE;
+    }
+
+    /**
      * Returns a {@link Weigher} where the value is a {@link List} and its weight is the number of elements. A map
      * bounded with this weigher will evict entries when the total number of elements across all values exceeds the
      * capacity.
@@ -142,22 +131,6 @@ public class Weighers {
      */
     public static <E> Weigher<? super List<E>> list() {
         return ListWeigher.INSTANCE;
-    }
-
-    /**
-     * Returns a {@link Weigher} where the value is a {@link Set} and its weight is the number of elements. A map
-     * bounded with this weigher will evict entries when the total number of elements across all values exceeds the
-     * capacity.
-     * <p>
-     * A value with a weight of <b>0</b> will be rejected by the map. If a value with this weight can occur, the caller
-     * should handle it as a removal operation. Alternatively, a custom weigher may be specified to assign an empty
-     * value a positive weight.
-     *
-     * @param <E> The type of elements in the {@link Set}.
-     * @return A {@link Weigher} where each {@link Set}'s weight is its size.
-     */
-    public static <E> Weigher<? super Set<E>> set() {
-        return SetWeigher.INSTANCE;
     }
 
     /**
@@ -177,9 +150,34 @@ public class Weighers {
     }
 
     /**
-     * An {@link EntryWeigher} implementation that assigns a weight of 1 to every entry.
+     * Returns a {@link Weigher} where the value is a {@link Set} and its weight is the number of elements. A map
+     * bounded with this weigher will evict entries when the total number of elements across all values exceeds the
+     * capacity.
+     * <p>
+     * A value with a weight of <b>0</b> will be rejected by the map. If a value with this weight can occur, the caller
+     * should handle it as a removal operation. Alternatively, a custom weigher may be specified to assign an empty
+     * value a positive weight.
      *
-     * @author Kimi Liu
+     * @param <E> The type of elements in the {@link Set}.
+     * @return A {@link Weigher} where each {@link Set}'s weight is its size.
+     */
+    public static <E> Weigher<? super Set<E>> set() {
+        return SetWeigher.INSTANCE;
+    }
+
+    /**
+     * Returns a {@link Weigher} where each value has a weight of <b>1</b>. A map bounded with this weigher will evict
+     * entries when the number of values exceeds the capacity.
+     *
+     * @param <V> The type of the value.
+     * @return A {@link Weigher} where each value contributes one unit to the total weight.
+     */
+    public static <V> Weigher<V> singleton() {
+        return (Weigher<V>) SingletonWeigher.INSTANCE;
+    }
+
+    /**
+     * An {@link EntryWeigher} implementation that assigns a weight of 1 to every entry.
      */
     enum SingletonEntryWeigher implements EntryWeigher<Object, Object> {
 
@@ -204,8 +202,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation that assigns a weight of 1 to every value.
-     *
-     * @author Kimi Liu
      */
     enum SingletonWeigher implements Weigher<Object> {
 
@@ -229,8 +225,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for byte arrays, where the weight is the length of the array.
-     *
-     * @author Kimi Liu
      */
     enum ByteArrayWeigher implements Weigher<byte[]> {
 
@@ -254,8 +248,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for {@link Iterable} objects, where the weight is the number of elements.
-     *
-     * @author Kimi Liu
      */
     enum IterableWeigher implements Weigher<Iterable<?>> {
 
@@ -282,8 +274,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for {@link Collection} objects, where the weight is the number of elements.
-     *
-     * @author Kimi Liu
      */
     enum CollectionWeigher implements Weigher<Collection<?>> {
 
@@ -307,8 +297,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for {@link List} objects, where the weight is the number of elements.
-     *
-     * @author Kimi Liu
      */
     enum ListWeigher implements Weigher<List<?>> {
 
@@ -332,8 +320,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for {@link Set} objects, where the weight is the number of elements.
-     *
-     * @author Kimi Liu
      */
     enum SetWeigher implements Weigher<Set<?>> {
 
@@ -357,8 +343,6 @@ public class Weighers {
 
     /**
      * A {@link Weigher} implementation for {@link Map} objects, where the weight is the number of entries.
-     *
-     * @author Kimi Liu
      */
     enum MapWeigher implements Weigher<Map<?, ?>> {
 
@@ -385,7 +369,6 @@ public class Weighers {
      *
      * @param <K> The type of keys.
      * @param <V> The type of values.
-     * @author Kimi Liu
      */
     static final class EntryWeigherView<K, V> implements EntryWeigher<K, V>, Serializable {
 

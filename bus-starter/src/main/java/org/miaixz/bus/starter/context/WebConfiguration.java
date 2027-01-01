@@ -20,31 +20,30 @@
 package org.miaixz.bus.starter.context;
 
 import java.util.EnumSet;
-import java.util.List;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.Servlet;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
-import org.springframework.core.env.Environment;
-import org.springframework.util.unit.DataSize;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
-import org.miaixz.bus.spring.context.spi.ContextProvider;
+import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.spring.context.resolver.ContextResolver;
 import org.miaixz.bus.spring.context.web.ContextBindingFilter;
-import org.miaixz.bus.spring.web.RequestContext;
-import org.miaixz.bus.spring.web.converter.MessageWebMvcConfigurer;
-import org.miaixz.bus.spring.web.resolver.RequestBindingOptions;
+import org.miaixz.bus.spring.web.accessor.ServletRequestAccessor;
+import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
+import org.miaixz.bus.spring.web.configurer.MessageWebMvcConfigurer;
 import org.miaixz.bus.starter.GeniusBuilder;
 
 /**
@@ -60,24 +59,21 @@ import org.miaixz.bus.starter.GeniusBuilder;
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnClass({ Servlet.class, Filter.class, FilterRegistrationBean.class })
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@EnableConfigurationProperties(WebProperties.class)
 public class WebConfiguration {
 
     /**
-     * Initializes the configuration activated for Servlet runtime context propagation.
+     * Request size and field selection settings.
      */
-    public WebConfiguration() {
-        // No initialization required.
-    }
+    private final WebProperties properties;
 
     /**
-     * Creates the request accessor used to resolve transport values at the Servlet boundary.
+     * Configures Servlet request context binding.
      *
-     * @return stateless accessor whose derived values are stored in Servlet request attributes
+     * @param properties shared web context settings
      */
-    @Bean
-    @ConditionalOnMissingBean(RequestContext.class)
-    RequestContext requestContext() {
-        return new RequestContext();
+    public WebConfiguration(WebProperties properties) {
+        this.properties = properties;
     }
 
     /**
@@ -87,44 +83,21 @@ public class WebConfiguration {
      * The filter obtains or creates the dispatch state, installs it before invoking the filter chain, captures the
      * final state for a later dispatch, and restores the worker thread state when processing finishes.
      *
-     * @param contextProviders ordered authenticated-context providers
-     * @param requestContext   request accessor used to resolve credentials once per request
-     * @param environment      existing Servlet request-size settings; the common binding limit is the fallback
+     * @param resolver shared downstream identity resolver
+     * @param accessor request accessor used to resolve credentials once per request
+     * @param limits   optional application request binding limits
      * @return a filter that manages runtime context state around the Servlet filter chain
      */
     @Bean
     @ConditionalOnMissingBean(ContextBindingFilter.class)
-    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT, name = "web.enabled", havingValue = "true", matchIfMissing = true)
+    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT_WEB, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
     ContextBindingFilter contextBindingFilter(
-            List<ContextProvider> contextProviders,
-            RequestContext requestContext,
-            Environment environment) {
-        long limit = Binder.get(environment).bind("server.tomcat.max-http-form-post-size", DataSize.class)
-                .orElse(DataSize.ofBytes(new RequestBindingOptions().getMaxRequestBodySize())).toBytes();
-        return new ContextBindingFilter(contextProviders, requestContext, limit);
-    }
-
-    /**
-     * Registers the context binding filter with the Servlet container.
-     *
-     * <p>
-     * The registration enables asynchronous processing, applies the filter to {@link DispatcherType#REQUEST},
-     * {@link DispatcherType#ASYNC}, and {@link DispatcherType#ERROR}, and assigns the order
-     * {@code Ordered.HIGHEST_PRECEDENCE + 10}.
-     *
-     * @param contextBindingFilter filter that manages context state for every supported dispatch
-     * @return the fully configured Servlet filter registration
-     */
-    @Bean("registrationContextFilter")
-    @ConditionalOnMissingBean(name = "registrationContextFilter")
-    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT, name = "web.enabled", havingValue = "true", matchIfMissing = true)
-    FilterRegistrationBean<ContextBindingFilter> registrationContextFilter(ContextBindingFilter contextBindingFilter) {
-        FilterRegistrationBean<ContextBindingFilter> registration = new FilterRegistrationBean<>();
-        registration.setFilter(contextBindingFilter);
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
-        registration.setAsyncSupported(true);
-        registration.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR));
-        return registration;
+            ContextResolver resolver,
+            ServletRequestAccessor accessor,
+            ObjectProvider<RequestBindingOptions> limits) {
+        return new ContextBindingFilter(resolver, accessor,
+                properties.requestBodyLimit(limits.getIfAvailable(RequestBindingOptions::new)),
+                properties.getParameters(), properties.getMaxJsonDepth());
     }
 
     /**
@@ -153,6 +126,40 @@ public class WebConfiguration {
             }
 
         };
+    }
+
+    /**
+     * Registers the context binding filter with the Servlet container.
+     *
+     * <p>
+     * The registration enables asynchronous processing, applies the filter to {@link DispatcherType#REQUEST},
+     * {@link DispatcherType#ASYNC}, and {@link DispatcherType#ERROR}, and assigns the order
+     * {@code Ordered.HIGHEST_PRECEDENCE + 30}.
+     *
+     * @param contextBindingFilter filter that manages context state for every supported dispatch
+     * @return the fully configured Servlet filter registration
+     */
+    @Bean("registrationContextFilter")
+    @ConditionalOnMissingBean(name = "registrationContextFilter")
+    @ConditionalOnProperty(prefix = GeniusBuilder.CONTEXT_WEB, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
+    FilterRegistrationBean<ContextBindingFilter> registrationContextFilter(ContextBindingFilter contextBindingFilter) {
+        FilterRegistrationBean<ContextBindingFilter> registration = new FilterRegistrationBean<>();
+        registration.setFilter(contextBindingFilter);
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 30);
+        registration.setAsyncSupported(true);
+        registration.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR));
+        return registration;
+    }
+
+    /**
+     * Creates the request accessor used to resolve transport values at the Servlet boundary.
+     *
+     * @return stateless accessor whose derived values are stored in Servlet request attributes
+     */
+    @Bean
+    @ConditionalOnMissingBean(ServletRequestAccessor.class)
+    ServletRequestAccessor servletRequestAccessor() {
+        return new ServletRequestAccessor();
     }
 
 }

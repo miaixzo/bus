@@ -50,54 +50,34 @@ public class Builder {
     }
 
     /**
-     * Creates a proxy for the given target using the specified aspect class. The aspect class will be instantiated
-     * automatically.
+     * Checks if an object is a CGLIB proxy by inspecting its class name for the CGLIB naming convention (which
+     * typically contains "$$").
      *
-     * @param <T>         The type of the target object.
-     * @param target      The object to be proxied.
-     * @param aspectClass The class of the aspect to apply.
-     * @return The proxied object.
+     * @param object The object to check.
+     * @return {@code true} if the object appears to be a CGLIB proxy, {@code false} otherwise.
      */
-    public static <T> T proxy(final T target, final Class<? extends Aspect> aspectClass) {
-        Logger.debug(
-                true,
-                "Proxy",
-                "Proxy creation requested: targetClass={}, aspectClass={}",
-                target == null ? null : target.getClass().getName(),
-                aspectClass == null ? null : aspectClass.getName());
-        T proxy = getEngine().proxy(target, aspectClass);
-        Logger.debug(
-                false,
-                "Proxy",
-                "Proxy creation completed: targetClass={}, proxyClass={}",
-                target == null ? null : target.getClass().getName(),
-                proxy == null ? null : proxy.getClass().getName());
-        return proxy;
+    public static boolean isCglibProxy(final Object object) {
+        return (object.getClass().getName().contains(Symbol.DOLLAR + Symbol.DOLLAR));
     }
 
     /**
-     * Creates a proxy for the given target using the specified aspect instance.
+     * Checks if an object is a JDK dynamic proxy.
      *
-     * @param <T>    The type of the target object.
-     * @param target The object to be proxied.
-     * @param aspect The aspect instance to apply.
-     * @return The proxied object.
+     * @param object The object to check.
+     * @return {@code true} if the object is a JDK dynamic proxy, {@code false} otherwise.
      */
-    public static <T> T proxy(final T target, final Aspect aspect) {
-        Logger.debug(
-                true,
-                "Proxy",
-                "Proxy creation requested: targetClass={}, aspectClass={}",
-                target == null ? null : target.getClass().getName(),
-                aspect == null ? null : aspect.getClass().getName());
-        T proxy = getEngine().proxy(target, aspect);
-        Logger.debug(
-                false,
-                "Proxy",
-                "Proxy creation completed: targetClass={}, proxyClass={}",
-                target == null ? null : target.getClass().getName(),
-                proxy == null ? null : proxy.getClass().getName());
-        return proxy;
+    public static boolean isJdkProxy(final Object object) {
+        return Proxy.isProxyClass(object.getClass());
+    }
+
+    /**
+     * Checks if an object is a proxy created by either the JDK dynamic proxy mechanism or CGLIB.
+     *
+     * @param object The object to check.
+     * @return {@code true} if the object is a proxy, {@code false} otherwise.
+     */
+    public static boolean isProxy(final Object object) {
+        return isJdkProxy(object) || isCglibProxy(object);
     }
 
     /**
@@ -151,34 +131,54 @@ public class Builder {
     }
 
     /**
-     * Checks if an object is a proxy created by either the JDK dynamic proxy mechanism or CGLIB.
+     * Creates a proxy for the given target using the specified aspect class. The aspect class will be instantiated
+     * automatically.
      *
-     * @param object The object to check.
-     * @return {@code true} if the object is a proxy, {@code false} otherwise.
+     * @param <T>         The type of the target object.
+     * @param target      The object to be proxied.
+     * @param aspectClass The class of the aspect to apply.
+     * @return The proxied object.
      */
-    public static boolean isProxy(final Object object) {
-        return isJdkProxy(object) || isCglibProxy(object);
+    public static <T> T proxy(final T target, final Class<? extends Aspect> aspectClass) {
+        Logger.debug(
+                true,
+                "Proxy",
+                "Proxy creation requested: targetClass={}, aspectClass={}",
+                target == null ? null : target.getClass().getName(),
+                aspectClass == null ? null : aspectClass.getName());
+        T proxy = getEngine().proxy(target, aspectClass);
+        Logger.debug(
+                false,
+                "Proxy",
+                "Proxy creation completed: targetClass={}, proxyClass={}",
+                target == null ? null : target.getClass().getName(),
+                proxy == null ? null : proxy.getClass().getName());
+        return proxy;
     }
 
     /**
-     * Checks if an object is a JDK dynamic proxy.
+     * Creates a proxy for the given target using the specified aspect instance.
      *
-     * @param object The object to check.
-     * @return {@code true} if the object is a JDK dynamic proxy, {@code false} otherwise.
+     * @param <T>    The type of the target object.
+     * @param target The object to be proxied.
+     * @param aspect The aspect instance to apply.
+     * @return The proxied object.
      */
-    public static boolean isJdkProxy(final Object object) {
-        return Proxy.isProxyClass(object.getClass());
-    }
-
-    /**
-     * Checks if an object is a CGLIB proxy by inspecting its class name for the CGLIB naming convention (which
-     * typically contains "$$").
-     *
-     * @param object The object to check.
-     * @return {@code true} if the object appears to be a CGLIB proxy, {@code false} otherwise.
-     */
-    public static boolean isCglibProxy(final Object object) {
-        return (object.getClass().getName().contains(Symbol.DOLLAR + Symbol.DOLLAR));
+    public static <T> T proxy(final T target, final Aspect aspect) {
+        Logger.debug(
+                true,
+                "Proxy",
+                "Proxy creation requested: targetClass={}, aspectClass={}",
+                target == null ? null : target.getClass().getName(),
+                aspect == null ? null : aspect.getClass().getName());
+        T proxy = getEngine().proxy(target, aspect);
+        Logger.debug(
+                false,
+                "Proxy",
+                "Proxy creation completed: targetClass={}, proxyClass={}",
+                target == null ? null : target.getClass().getName(),
+                proxy == null ? null : proxy.getClass().getName());
+        return proxy;
     }
 
 }

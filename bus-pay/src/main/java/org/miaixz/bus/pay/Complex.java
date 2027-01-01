@@ -23,7 +23,7 @@ import java.util.Arrays;
 import java.util.Optional;
 
 import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.net.ip.IPv4;
 import org.miaixz.bus.pay.nimble.AbstractProvider;
 
 /**
@@ -39,15 +39,13 @@ import org.miaixz.bus.pay.nimble.AbstractProvider;
 public interface Complex {
 
     /**
-     * Gets the enum value based on the URL.
+     * The Provider implementation class corresponding to the platform, which must inherit from
+     * {@link AbstractProvider}.
      *
-     * @param <E>   The enum type.
-     * @param clazz The enum class.
-     * @param url   The URL.
-     * @return The enum value.
+     * @return The class.
      */
-    static <E extends Enum<?> & Complex> Optional<E> of(Class<E> clazz, String url) {
-        return Arrays.stream(clazz.getEnumConstants()).filter(e -> e.method().equals(url)).findFirst();
+    default Class<? extends AbstractProvider> getTargetClass() {
+        return AbstractProvider.class;
     }
 
     /**
@@ -60,24 +58,6 @@ public interface Complex {
     }
 
     /**
-     * The sandbox environment.
-     *
-     * @return The string.
-     */
-    default String sandbox() {
-        return Protocol.HOST_IPV4;
-    }
-
-    /**
-     * The production environment.
-     *
-     * @return The string.
-     */
-    default String service() {
-        return Protocol.HOST_IPV4;
-    }
-
-    /**
      * Gets the interface/method.
      *
      * @return The string.
@@ -87,13 +67,33 @@ public interface Complex {
     }
 
     /**
-     * The Provider implementation class corresponding to the platform, which must inherit from
-     * {@link AbstractProvider}.
+     * Gets the enum value based on the URL.
      *
-     * @return The class.
+     * @param <E>   The enum type.
+     * @param clazz The enum class.
+     * @param url   The URL.
+     * @return The enum value.
      */
-    default Class<? extends AbstractProvider> getTargetClass() {
-        return AbstractProvider.class;
+    static <E extends Enum<?> & Complex> Optional<E> of(Class<E> clazz, String url) {
+        return Arrays.stream(clazz.getEnumConstants()).filter(e -> e.method().equals(url)).findFirst();
+    }
+
+    /**
+     * The sandbox environment.
+     *
+     * @return The string.
+     */
+    default String sandbox() {
+        return IPv4.LOOPBACK_ADDRESS;
+    }
+
+    /**
+     * The production environment.
+     *
+     * @return The string.
+     */
+    default String service() {
+        return IPv4.LOOPBACK_ADDRESS;
     }
 
 }

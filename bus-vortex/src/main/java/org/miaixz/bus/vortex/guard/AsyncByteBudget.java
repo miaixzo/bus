@@ -77,20 +77,20 @@ public class AsyncByteBudget implements AutoCloseable {
     }
 
     /**
-     * Delivers a granted lease, returning it when cancellation won the delivery race.
-     *
-     * @param waiter pending acquisition receiving the result
-     * @param lease  capacity granted to the waiter
+     * Rejects future acquisitions and fails all queued waiters. Existing leases remain valid and may close normally.
      */
-    private static void deliver(Waiter waiter, Lease lease) {
-        if (waiter.cancelled.get()) {
-            lease.close();
-        } else {
-            Sinks.EmitResult emitted = waiter.result.tryEmitValue(lease);
-            if (emitted.isFailure()) {
-                lease.close();
-            }
+    @Override
+    public void close() {
+        List<Waiter> pending;
+        this.lock.lock();
+        try {
+            this.closed = true;
+            pending = new ArrayList<>(this.waiters);
+            this.waiters.clear();
+        } finally {
+            this.lock.unlock();
         }
+        pending.forEach(waiter -> waiter.result.tryEmitError(new IllegalStateException("byte budget is closed")));
     }
 
     /**
@@ -114,85 +114,6 @@ public class AsyncByteBudget implements AutoCloseable {
             enqueue(waiter);
             return waiter.result.asMono().doOnCancel(() -> cancel(waiter));
         });
-    }
-
-    /**
-     * Adds a waiter or grants its lease immediately while holding the state lock.
-     *
-     * @param waiter pending acquisition to enqueue or grant
-     */
-    private void enqueue(Waiter waiter) {
-        long bytes = waiter.bytes;
-        Lease immediate = null;
-        this.lock.lock();
-        try {
-            if (this.closed) {
-                waiter.result.tryEmitError(new IllegalStateException("byte budget is closed"));
-                return;
-            }
-            if (this.waiters.isEmpty() && bytes <= this.limitBytes - this.usedBytes) {
-                this.usedBytes += bytes;
-                immediate = new Lease(this, bytes);
-                waiter.lease = immediate;
-            } else {
-                this.waiters.addLast(waiter);
-            }
-        } finally {
-            this.lock.unlock();
-        }
-        if (immediate != null) {
-            deliver(waiter, immediate);
-        }
-    }
-
-    /**
-     * Removes a cancelled waiter or returns a concurrently granted lease.
-     *
-     * @param waiter acquisition cancelled by its subscriber
-     */
-    private void cancel(Waiter waiter) {
-        waiter.cancelled.set(true);
-        Lease lease = waiter.lease;
-        if (lease != null) {
-            lease.close();
-            return;
-        }
-        this.lock.lock();
-        try {
-            this.waiters.remove(waiter);
-        } finally {
-            this.lock.unlock();
-        }
-    }
-
-    /**
-     * Returns capacity and grants as many FIFO waiters as the new capacity permits.
-     *
-     * @param bytes logical bytes returned by a closed lease
-     */
-    private void release(long bytes) {
-        List<Waiter> ready = new ArrayList<>();
-        this.lock.lock();
-        try {
-            this.usedBytes -= bytes;
-            while (!this.waiters.isEmpty()) {
-                Waiter waiter = this.waiters.peekFirst();
-                if (waiter.cancelled.get()) {
-                    this.waiters.removeFirst();
-                    continue;
-                }
-                if (waiter.bytes > this.limitBytes - this.usedBytes) {
-                    break;
-                }
-                this.waiters.removeFirst();
-                this.usedBytes += waiter.bytes;
-                waiter.lease = new Lease(this, waiter.bytes);
-                ready.add(waiter);
-            }
-        } finally {
-            this.lock.unlock();
-        }
-        ready.forEach(waiter -> deliver(waiter, waiter.lease));
     }
 
     /**
@@ -233,20 +154,99 @@ public class AsyncByteBudget implements AutoCloseable {
     }
 
     /**
-     * Rejects future acquisitions and fails all queued waiters. Existing leases remain valid and may close normally.
+     * Removes a cancelled waiter or returns a concurrently granted lease.
+     *
+     * @param waiter acquisition cancelled by its subscriber
      */
-    @Override
-    public void close() {
-        List<Waiter> pending;
+    private void cancel(Waiter waiter) {
+        waiter.cancelled.set(true);
+        Lease lease = waiter.lease;
+        if (lease != null) {
+            lease.close();
+            return;
+        }
         this.lock.lock();
         try {
-            this.closed = true;
-            pending = new ArrayList<>(this.waiters);
-            this.waiters.clear();
+            this.waiters.remove(waiter);
         } finally {
             this.lock.unlock();
         }
-        pending.forEach(waiter -> waiter.result.tryEmitError(new IllegalStateException("byte budget is closed")));
+    }
+
+    /**
+     * Delivers a granted lease, returning it when cancellation won the delivery race.
+     *
+     * @param waiter pending acquisition receiving the result
+     * @param lease  capacity granted to the waiter
+     */
+    private static void deliver(Waiter waiter, Lease lease) {
+        if (waiter.cancelled.get()) {
+            lease.close();
+        } else {
+            Sinks.EmitResult emitted = waiter.result.tryEmitValue(lease);
+            if (emitted.isFailure()) {
+                lease.close();
+            }
+        }
+    }
+
+    /**
+     * Adds a waiter or grants its lease immediately while holding the state lock.
+     *
+     * @param waiter pending acquisition to enqueue or grant
+     */
+    private void enqueue(Waiter waiter) {
+        long bytes = waiter.bytes;
+        Lease immediate = null;
+        this.lock.lock();
+        try {
+            if (this.closed) {
+                waiter.result.tryEmitError(new IllegalStateException("byte budget is closed"));
+                return;
+            }
+            if (this.waiters.isEmpty() && bytes <= this.limitBytes - this.usedBytes) {
+                this.usedBytes += bytes;
+                immediate = new Lease(this, bytes);
+                waiter.lease = immediate;
+            } else {
+                this.waiters.addLast(waiter);
+            }
+        } finally {
+            this.lock.unlock();
+        }
+        if (immediate != null) {
+            deliver(waiter, immediate);
+        }
+    }
+
+    /**
+     * Returns capacity and grants as many FIFO waiters as the new capacity permits.
+     *
+     * @param bytes logical bytes returned by a closed lease
+     */
+    private void release(long bytes) {
+        List<Waiter> ready = new ArrayList<>();
+        this.lock.lock();
+        try {
+            this.usedBytes -= bytes;
+            while (!this.waiters.isEmpty()) {
+                Waiter waiter = this.waiters.peekFirst();
+                if (waiter.cancelled.get()) {
+                    this.waiters.removeFirst();
+                    continue;
+                }
+                if (waiter.bytes > this.limitBytes - this.usedBytes) {
+                    break;
+                }
+                this.waiters.removeFirst();
+                this.usedBytes += waiter.bytes;
+                waiter.lease = new Lease(this, waiter.bytes);
+                ready.add(waiter);
+            }
+        } finally {
+            this.lock.unlock();
+        }
+        ready.forEach(waiter -> deliver(waiter, waiter.lease));
     }
 
     /**
@@ -317,6 +317,23 @@ public class AsyncByteBudget implements AutoCloseable {
         }
 
         /**
+         * Returns the owned capacity to the budget exactly once.
+         */
+        @Override
+        public void close() {
+            long releasedBytes = 0;
+            synchronized (this) {
+                if (this.closed.compareAndSet(false, true)) {
+                    releasedBytes = this.bytes;
+                    this.bytes = 0;
+                }
+            }
+            if (releasedBytes > 0) {
+                this.budget.release(releasedBytes);
+            }
+        }
+
+        /**
          * Returns the capacity owned by this lease.
          *
          * @return exact logical bytes owned by this lease
@@ -345,23 +362,6 @@ public class AsyncByteBudget implements AutoCloseable {
                 }
                 releasedBytes = this.bytes - retainedBytes;
                 this.bytes = retainedBytes;
-            }
-            if (releasedBytes > 0) {
-                this.budget.release(releasedBytes);
-            }
-        }
-
-        /**
-         * Returns the owned capacity to the budget exactly once.
-         */
-        @Override
-        public void close() {
-            long releasedBytes = 0;
-            synchronized (this) {
-                if (this.closed.compareAndSet(false, true)) {
-                    releasedBytes = this.bytes;
-                    this.bytes = 0;
-                }
             }
             if (releasedBytes > 0) {
                 this.budget.release(releasedBytes);

@@ -44,13 +44,13 @@ public class HijriYear extends AbstractYear {
     }
 
     /**
-     * Validates the supported Hijri year range.
+     * Gets the year that is {@code n} years away.
      *
-     * @param year Hijri year
-     * @throws IllegalArgumentException if the year is out of range
+     * @param n number of years to move
+     * @return target Hijri year
      */
-    public static void validate(int year) {
-        validateRange(year, -640, 9666, "hijri year");
+    public HijriYear next(int n) {
+        return fromYear(year + n);
     }
 
     /**
@@ -73,24 +73,12 @@ public class HijriYear extends AbstractYear {
     }
 
     /**
-     * Checks whether this Hijri year is a leap year.
+     * Gets the first month of this year.
      *
-     * @return {@code true} if this year is leap
+     * @return first Hijri month
      */
-    public boolean isLeap() {
-        int i = Math.floorMod(year - 1, 30);
-        return i == 1 || i == 4 || i == 6 || i == 9 || i == 12 || i == 15 || i == 17 || i == 20 || i == 23 || i == 25
-                || i == 28;
-    }
-
-    /**
-     * Gets the year that is {@code n} years away.
-     *
-     * @param n number of years to move
-     * @return target Hijri year
-     */
-    public HijriYear next(int n) {
-        return fromYear(year + n);
+    public HijriMonth getFirstMonth() {
+        return HijriMonth.fromYm(year, 1);
     }
 
     /**
@@ -103,12 +91,24 @@ public class HijriYear extends AbstractYear {
     }
 
     /**
-     * Gets the first month of this year.
+     * Checks whether this Hijri year is a leap year.
      *
-     * @return first Hijri month
+     * @return {@code true} if this year is leap
      */
-    public HijriMonth getFirstMonth() {
-        return HijriMonth.fromYm(year, 1);
+    public boolean isLeap() {
+        int i = Math.floorMod(year - 1, 30);
+        return i == 1 || i == 4 || i == 6 || i == 9 || i == 12 || i == 15 || i == 17 || i == 20 || i == 23 || i == 25
+                || i == 28;
+    }
+
+    /**
+     * Validates the supported Hijri year range.
+     *
+     * @param year Hijri year
+     * @throws IllegalArgumentException if the year is out of range
+     */
+    public static void validate(int year) {
+        validateRange(year, -640, 9666, "hijri year");
     }
 
 }

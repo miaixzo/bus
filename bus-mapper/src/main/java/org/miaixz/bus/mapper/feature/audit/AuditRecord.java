@@ -115,21 +115,24 @@ public class AuditRecord {
     }
 
     /**
-     * Create audit record
+     * Sets the affected row count.
      *
-     * @return Audit record instance
+     * @param affectedRows the affected row count
+     * @return the current audit record
      */
-    public static AuditRecord of() {
-        return new AuditRecord();
+    public AuditRecord affectedRows(int affectedRows) {
+        this.affectedRows = affectedRows;
+        return this;
     }
 
     /**
-     * Mark start time
+     * Sets additional audit context values.
      *
-     * @return Current instance
+     * @param context additional audit context values
+     * @return the current audit record
      */
-    public AuditRecord start() {
-        this.startTime = LocalDateTime.now();
+    public AuditRecord context(Map<String, Object> context) {
+        this.context = context;
         return this;
     }
 
@@ -147,16 +150,6 @@ public class AuditRecord {
     }
 
     /**
-     * Mark execution as successful
-     *
-     * @return Current instance
-     */
-    public AuditRecord success() {
-        this.success = true;
-        return this;
-    }
-
-    /**
      * Mark execution as failed and record exception
      *
      * @param exception Exception information
@@ -169,36 +162,12 @@ public class AuditRecord {
     }
 
     /**
-     * Sets the mapped statement identifier.
+     * Create audit record
      *
-     * @param sqlId the mapped statement identifier
-     * @return the current audit record
+     * @return Audit record instance
      */
-    public AuditRecord sqlId(String sqlId) {
-        this.sqlId = sqlId;
-        return this;
-    }
-
-    /**
-     * Sets the SQL text.
-     *
-     * @param sql the SQL text
-     * @return the current audit record
-     */
-    public AuditRecord sql(String sql) {
-        this.sql = sql;
-        return this;
-    }
-
-    /**
-     * Sets the SQL operation type.
-     *
-     * @param sqlType the SQL operation type
-     * @return the current audit record
-     */
-    public AuditRecord sqlType(String sqlType) {
-        this.sqlType = sqlType;
-        return this;
+    public static AuditRecord of() {
+        return new AuditRecord();
     }
 
     /**
@@ -209,17 +178,6 @@ public class AuditRecord {
      */
     public AuditRecord parameter(Object parameter) {
         this.parameter = parameter;
-        return this;
-    }
-
-    /**
-     * Sets the affected row count.
-     *
-     * @param affectedRows the affected row count
-     * @return the current audit record
-     */
-    public AuditRecord affectedRows(int affectedRows) {
-        this.affectedRows = affectedRows;
         return this;
     }
 
@@ -235,13 +193,55 @@ public class AuditRecord {
     }
 
     /**
-     * Sets additional audit context values.
+     * Sets the SQL text.
      *
-     * @param context additional audit context values
+     * @param sql the SQL text
      * @return the current audit record
      */
-    public AuditRecord context(Map<String, Object> context) {
-        this.context = context;
+    public AuditRecord sql(String sql) {
+        this.sql = sql;
+        return this;
+    }
+
+    /**
+     * Sets the mapped statement identifier.
+     *
+     * @param sqlId the mapped statement identifier
+     * @return the current audit record
+     */
+    public AuditRecord sqlId(String sqlId) {
+        this.sqlId = sqlId;
+        return this;
+    }
+
+    /**
+     * Sets the SQL operation type.
+     *
+     * @param sqlType the SQL operation type
+     * @return the current audit record
+     */
+    public AuditRecord sqlType(String sqlType) {
+        this.sqlType = sqlType;
+        return this;
+    }
+
+    /**
+     * Mark start time
+     *
+     * @return Current instance
+     */
+    public AuditRecord start() {
+        this.startTime = LocalDateTime.now();
+        return this;
+    }
+
+    /**
+     * Mark execution as successful
+     *
+     * @return Current instance
+     */
+    public AuditRecord success() {
+        this.success = true;
         return this;
     }
 

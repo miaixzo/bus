@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -37,7 +36,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Baidu OAuth 2.0 browser Vendor manifest.
@@ -111,19 +109,25 @@ public class BaiduManifest implements VendorManifest<BaiduOptions> {
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("basic"),
             new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://openapi.baidu.com/oauth/2.0/authorize",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed("https://openapi.baidu.com/oauth/2.0/token", Http.Method.GET, CLIENT_SECRET_QUERY)),
+                            VendorTargets.Fixed.of(
+                                    "https://openapi.baidu.com/oauth/2.0/token",
+                                    Http.Method.GET,
+                                    CLIENT_SECRET_QUERY)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://openapi.baidu.com/rest/2.0/passport/users/getInfo",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed("https://openapi.baidu.com/oauth/2.0/token", Http.Method.GET, CLIENT_SECRET_QUERY)),
+                            VendorTargets.Fixed.of(
+                                    "https://openapi.baidu.com/oauth/2.0/token",
+                                    Http.Method.GET,
+                                    CLIENT_SECRET_QUERY)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty()),
             CAPABILITIES, DEVIATIONS);
@@ -133,23 +137,51 @@ public class BaiduManifest implements VendorManifest<BaiduOptions> {
      */
     public BaiduManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**
-     * Creates one fixed HTTPS endpoint.
+     * Returns non-sensitive Baidu presentation metadata.
      *
-     * @param value          exact credential-free endpoint URL
-     * @param method         HTTP method used by the operation
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
+     * @return immutable Baidu management metadata
      */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Baidu", "Baidu account OAuth authorization", "baidu");
+    }
+
+    /**
+     * Returns the exact default Baidu manifest.
+     *
+     * @param variant requested variant
+     * @return exact Baidu manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Baidu Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Baidu variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable platform identifier used to select this manifest.
+     *
+     * @return stable Baidu routing identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -174,51 +206,6 @@ public class BaiduManifest implements VendorManifest<BaiduOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable platform identifier used to select this manifest.
-     *
-     * @return stable Baidu routing identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Baidu presentation metadata.
-     *
-     * @return immutable Baidu management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Baidu", "Baidu account OAuth authorization", "baidu");
-    }
-
-    /**
-     * Returns the sole supported Baidu variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Returns the exact default Baidu manifest.
-     *
-     * @param variant requested variant
-     * @return exact Baidu manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Baidu Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

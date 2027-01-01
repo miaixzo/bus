@@ -41,16 +41,6 @@ public class JdConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Jd platform key.
-     *
-     * @return stable Jd platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return JdManifest.ID;
-    }
-
-    /**
      * Binds the Jd manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -61,6 +51,16 @@ public class JdConnector implements VendorConnector {
                 new JdManifest(),
                 VendorRegistry.options(JdOptions::new),
                 List.of(VendorRegistry.adapter(JdManifest.class, JdSourceAdapter::new, JdManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Jd platform key.
+     *
+     * @return stable Jd platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return JdManifest.ID;
     }
 
 }

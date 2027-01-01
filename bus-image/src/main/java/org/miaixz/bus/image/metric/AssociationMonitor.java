@@ -22,11 +22,18 @@ package org.miaixz.bus.image.metric;
 import org.miaixz.bus.image.metric.pdu.AAssociateRJ;
 
 /**
- * Defines the AssociationMonitor contract.
+ * Observes association establishment, acceptance, rejection and connection failures.
  *
  * @author Kimi Liu
  */
 public interface AssociationMonitor {
+
+    /**
+     * Executes the on association accepted operation.
+     *
+     * @param as the as.
+     */
+    void onAssociationAccepted(Association as);
 
     /**
      * Executes the on association established operation.
@@ -50,12 +57,5 @@ public interface AssociationMonitor {
      * @param aarj the aarj.
      */
     void onAssociationRejected(Association as, AAssociateRJ aarj);
-
-    /**
-     * Executes the on association accepted operation.
-     *
-     * @param as the as.
-     */
-    void onAssociationAccepted(Association as);
 
 }

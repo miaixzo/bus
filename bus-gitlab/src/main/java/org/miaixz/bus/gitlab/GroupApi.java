@@ -56,6 +56,1166 @@ public class GroupApi extends AbstractApi {
     }
 
     /**
+     * Add a badge to a group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/badges</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param linkUrl       the URL of the badge link
+     * @param imageUrl      the URL of the image link
+     * @return a Badge instance for the added badge
+     * @throws RelevantException if any exception occurs
+     */
+    public Badge addBadge(Object groupIdOrPath, String linkUrl, String imageUrl) throws RelevantException {
+        return addBadge(groupIdOrPath, null, linkUrl, imageUrl);
+    }
+
+    /**
+     * Add a badge to a group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/badges</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param name          The name to give the badge (may be null)
+     * @param linkUrl       the URL of the badge link
+     * @param imageUrl      the URL of the image link
+     * @return A Badge instance for the added badge
+     * @throws RelevantException if any exception occurs
+     */
+    public Badge addBadge(Object groupIdOrPath, String name, String linkUrl, String imageUrl) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("name", name, false).withParam("link_url", linkUrl, true)
+                .withParam("image_url", imageUrl, true);
+        Response response = post(Response.Status.OK, formData, "groups", getGroupIdOrPath(groupIdOrPath), "badges");
+        return (response.readEntity(Badge.class));
+    }
+
+    /**
+     * Creates a new project group. Available only for users who can create groups.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups</code>
+     * </pre>
+     *
+     * @param name the name of the group to add
+     * @param path the path for the group
+     * @return the created Group instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Group addGroup(String name, String path) throws RelevantException {
+
+        Form formData = new Form();
+        formData.param("name", name);
+        formData.param("path", path);
+        Response response = post(Response.Status.CREATED, formData, "groups");
+        return (response.readEntity(Group.class));
+    }
+
+    /**
+     * Adds the group.
+     *
+     * @param group the group value
+     * @return the result
+     * @throws RelevantException if the operation fails
+     */
+
+    public Group addGroup(Group group) throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("name", group.getName(), true)
+                .withParam("path", group.getPath(), true).withParam("description", group.getDescription())
+                .withParam("visibility", group.getVisibility()).withParam("lfs_enabled", group.getLfsEnabled())
+                .withParam("request_access_enabled", group.getRequestAccessEnabled())
+                .withParam("parent_id", group.getParentId());
+        Response response = post(Response.Status.CREATED, formData, "groups");
+        return (response.readEntity(Group.class));
+    }
+
+    /**
+     * Creates a new project group. Available only for users who can create groups.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups</code>
+     * </pre>
+     *
+     * @param name                 the name of the group to add
+     * @param path                 the path for the group
+     * @param description          (optional) - The group's description
+     * @param visibility           (optional) - The group's visibility. Can be private, internal, or public.
+     * @param lfsEnabled           (optional) - Enable/disable Large File Storage (LFS) for the projects in this group
+     * @param requestAccessEnabled (optional) - Allow users to request member access
+     * @param parentId             (optional) - The parent group id for creating nested group
+     * @return the created Group instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Group addGroup(
+            String name,
+            String path,
+            String description,
+            Visibility visibility,
+            Boolean lfsEnabled,
+            Boolean requestAccessEnabled,
+            Long parentId) throws RelevantException {
+
+        Form formData = new GitLabApiForm().withParam("name", name, true).withParam("path", path, true)
+                .withParam("description", description).withParam("visibility", visibility)
+                .withParam("lfs_enabled", lfsEnabled).withParam("request_access_enabled", requestAccessEnabled)
+                .withParam("parent_id", parentId);
+        Response response = post(Response.Status.CREATED, formData, "groups");
+        return (response.readEntity(Group.class));
+    }
+
+    /**
+     * Adds an LDAP group link.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/ldap_group_links</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param cn            the CN of a LDAP group
+     * @param groupAccess   the minimum access level for members of the LDAP group
+     * @param provider      the LDAP provider for the LDAP group
+     * @throws RelevantException if any exception occurs
+     */
+    public void addLdapGroupLink(Object groupIdOrPath, String cn, AccessLevel groupAccess, String provider)
+            throws RelevantException {
+
+        if (groupAccess == null) {
+            throw new RuntimeException("groupAccess cannot be null or empty");
+        }
+
+        addLdapGroupLink(groupIdOrPath, cn, groupAccess.toValue(), provider);
+    }
+
+    /**
+     * Adds an LDAP group link.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/ldap_group_links</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param cn            the CN of a LDAP group
+     * @param groupAccess   the minimum access level for members of the LDAP group
+     * @param provider      the LDAP provider for the LDAP group
+     * @throws RelevantException if any exception occurs
+     */
+    public void addLdapGroupLink(Object groupIdOrPath, String cn, Integer groupAccess, String provider)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("cn", cn, true)
+                .withParam("group_access", groupAccess, true).withParam("provider", provider, true);
+        post(Response.Status.CREATED, formData, "groups", getGroupIdOrPath(groupIdOrPath), "ldap_group_links");
+    }
+
+    /**
+     * Adds a user to the list of group members.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/members</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param userId        the user ID of the member to add, required
+     * @param accessLevel   the access level for the new member, required
+     * @return a Member instance for the added user
+     * @throws RelevantException if any exception occurs
+     */
+    public Member addMember(Object groupIdOrPath, Long userId, Integer accessLevel) throws RelevantException {
+        return (addMember(groupIdOrPath, userId, accessLevel, null));
+    }
+
+    /**
+     * Adds a user to the list of group members.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/members</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param userId        the user ID of the member to add, required
+     * @param accessLevel   the access level for the new member, required
+     * @return a Member instance for the added user
+     * @throws RelevantException if any exception occurs
+     */
+    public Member addMember(Object groupIdOrPath, Long userId, AccessLevel accessLevel) throws RelevantException {
+        return (addMember(groupIdOrPath, userId, accessLevel.toValue(), null));
+    }
+
+    /**
+     * Adds a user to the list of group members.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/members</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
+     * @param userId        the user ID of the member to add, required
+     * @param accessLevel   the access level for the new member, required
+     * @param expiresAt     the date the membership in the group will expire, optional
+     * @return a Member instance for the added user
+     * @throws RelevantException if any exception occurs
+     */
+    public Member addMember(Object groupIdOrPath, Long userId, AccessLevel accessLevel, Date expiresAt)
+            throws RelevantException {
+        return (addMember(groupIdOrPath, userId, accessLevel.toValue(), expiresAt));
+    }
+
+    /**
+     * Adds a user to the list of group members.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/members</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
+     * @param userId        the user ID of the member to add, required
+     * @param accessLevel   the access level for the new member, required
+     * @param expiresAt     the date the membership in the group will expire, optional
+     * @return a Member instance for the added user
+     * @throws RelevantException if any exception occurs
+     */
+    public Member addMember(Object groupIdOrPath, Long userId, Integer accessLevel, Date expiresAt)
+            throws RelevantException {
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("user_id", userId, true)
+                .withParam("access_level", accessLevel, true).withParam("expires_at", expiresAt, false);
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "members");
+        return (response.readEntity(Member.class));
+    }
+
+    /**
+     * Adds an SAML group link.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/saml_group_links</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param samlGroupName the name of the SAML group
+     * @param groupAccess   the minimum access level for members of the SAML group
+     * @throws RelevantException if any exception occurs
+     */
+    public void addSamlGroupLink(Object groupIdOrPath, String samlGroupName, AccessLevel groupAccess)
+            throws RelevantException {
+
+        if (groupAccess == null) {
+            throw new RuntimeException("groupAccess cannot be null or empty");
+        }
+
+        addSamlGroupLink(groupIdOrPath, samlGroupName, groupAccess.toValue());
+    }
+
+    /**
+     * Adds an SAML group link.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/saml_group_links</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param samlGroupName the name of the SAML group
+     * @param groupAccess   the minimum access level for members of the SAML group
+     * @param memberRoleId  the id of the custom member role to assign
+     * @throws RelevantException if any exception occurs
+     */
+    public void addSamlGroupLink(Object groupIdOrPath, String samlGroupName, AccessLevel groupAccess, int memberRoleId)
+            throws RelevantException {
+
+        if (groupAccess == null) {
+            throw new RuntimeException("groupAccess cannot be null or empty");
+        }
+
+        addSamlGroupLink(groupIdOrPath, samlGroupName, groupAccess.toValue(), memberRoleId);
+    }
+
+    /**
+     * Adds an SAML group link.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/saml_group_links</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param samlGroupName the name of the SAML group
+     * @param groupAccess   the minimum access level for members of the SAML group
+     * @throws RelevantException if any exception occurs
+     */
+    public void addSamlGroupLink(Object groupIdOrPath, String samlGroupName, Integer groupAccess)
+            throws RelevantException {
+        addSamlGroupLink(groupIdOrPath, samlGroupName, groupAccess, null);
+    }
+
+    /**
+     * Adds an SAML group link.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/saml_group_links</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param samlGroupName the name of the SAML group
+     * @param groupAccess   the minimum access level for members of the SAML group
+     * @param memberRoleId  the id of the custom member role to assign
+     * @throws RelevantException if any exception occurs
+     */
+    public void addSamlGroupLink(Object groupIdOrPath, String samlGroupName, Integer groupAccess, Integer memberRoleId)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("saml_group_name", samlGroupName, true)
+                .withParam("access_level", groupAccess, true).withParam("member_role_id", memberRoleId);
+        post(Response.Status.CREATED, formData, "groups", getGroupIdOrPath(groupIdOrPath), "saml_group_links");
+    }
+
+    /**
+     * Add a group hook
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/hooks</code>
+     * </pre>
+     *
+     * @param groupIdOrPath   the group in the form of an Long(ID), String(path), or Group instance
+     * @param groupHookParams webhook creation options
+     * @return the result
+     * @throws RelevantException if any exception occurs
+     */
+    public GroupHook addWebhook(Object groupIdOrPath, GroupHookParams groupHookParams) throws RelevantException {
+        Response response = post(
+                Response.Status.CREATED,
+                new GitLabApiForm(groupHookParams.getForm()),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "hooks");
+        return (response.readEntity(GroupHook.class));
+    }
+
+    /**
+     * Approve access for the specified user to the specified group.
+     *
+     * <pre>
+     * <code>PUT /groups/:id/access_requests/:user_id/approve</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param userId        the user ID to approve access for
+     * @param accessLevel   the access level the user is approved for, if null will be developer (30)
+     * @return the approved AccessRequest instance
+     * @throws RelevantException if any exception occurs
+     */
+    public AccessRequest approveAccessRequest(Object groupIdOrPath, Long userId, AccessLevel accessLevel)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("access_level", accessLevel);
+        Response response = this.putWithFormData(
+                Response.Status.CREATED,
+                formData,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "access_requests",
+                userId,
+                "approve");
+        return (response.readEntity(AccessRequest.class));
+    }
+
+    /**
+     * Creates a new project group. Available only for users who can create groups.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups</code>
+     * </pre>
+     *
+     * @param params a GroupParams instance holding the parameters for the group creation
+     * @return the created Group instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Group createGroup(GroupParams params) throws RelevantException {
+        Response response = post(Response.Status.CREATED, new GitLabApiForm(params.getForm(true)), "groups");
+        return (response.readEntity(Group.class));
+    }
+
+    /**
+     * Create a group access token. You must have the Owner role for the group to create group access tokens.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/access_tokens</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param name          the name of the group access token, required
+     * @param expiresAt     the expiration date of the group access token, optional
+     * @param scopes        an array of scopes of the group access token
+     * @param accessLevel   Access level. Valid values are {@link AccessLevel#GUEST}, {@link AccessLevel#REPORTER},
+     *                      {@link AccessLevel#DEVELOPER}, {@link AccessLevel#MAINTAINER}, and
+     *                      {@link AccessLevel#OWNER}.
+     * @param description   the description value
+     * @return the created GroupAccessToken instance
+     * @throws RelevantException if any exception occurs
+     */
+    public GroupAccessToken createGroupAccessToken(
+            Object groupIdOrPath,
+            String name,
+            String description,
+            Date expiresAt,
+            Scope[] scopes,
+            AccessLevel accessLevel) throws RelevantException {
+        if (scopes == null || scopes.length == 0) {
+            throw new RuntimeException("scopes cannot be null or empty");
+        }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("name", name, true).withParam("description", description)
+                .withParam("scopes", Arrays.asList(scopes)).withParam("expires_at", ISO8601.dateOnly(expiresAt))
+                .withParam("access_level", accessLevel);
+
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "access_tokens");
+        return (response.readEntity(GroupAccessToken.class));
+    }
+
+    /**
+     * Create a new group variable.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/variables</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
+     * @param key           the key of a variable; must have no more than 255 characters; only A-Z, a-z, 0-9, and _ are
+     *                      allowed, required
+     * @param value         the value for the variable, required
+     * @param isProtected   whether the variable is protected, optional
+     * @return a Variable instance with the newly created variable
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Variable createVariable(Object groupIdOrPath, String key, String value, Boolean isProtected)
+            throws RelevantException {
+
+        return createVariable(groupIdOrPath, key, value, isProtected, false);
+    }
+
+    /**
+     * Create a new group variable.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/variables</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
+     * @param key           the key of a variable; must have no more than 255 characters; only A-Z, a-z, 0-9, and _ are
+     *                      allowed, required
+     * @param value         the value for the variable, required
+     * @param isProtected   whether the variable is protected, optional
+     * @param masked        whether the variable is masked, optional
+     * @return a Variable instance with the newly created variable
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Variable createVariable(Object groupIdOrPath, String key, String value, Boolean isProtected, Boolean masked)
+            throws RelevantException {
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("key", key, true).withParam("value", value, true)
+                .withParam("masked", masked).withParam("protected", isProtected);
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "variables");
+        return (response.readEntity(Variable.class));
+    }
+
+    /**
+     * Delete a custom attribute for the specified group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /groups/:id/custom_attributes/:key</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param key           the key of the custom attribute to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteCustomAttribute(final Object groupIdOrPath, final String key) throws RelevantException {
+
+        if (Objects.isNull(key) || key.trim().isEmpty()) {
+            throw new IllegalArgumentException("Key can't be null or empty");
+        }
+
+        delete(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "custom_attributes", key);
+    }
+
+    /**
+     * Removes group with all projects inside.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /groups/:id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteGroup(Object groupIdOrPath) throws RelevantException {
+        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath));
+    }
+
+    /**
+     * Deletes an LDAP group link.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /groups/:id/ldap_group_links/:cn</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param cn            the CN of the LDAP group link to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteLdapGroupLink(Object groupIdOrPath, String cn) throws RelevantException {
+
+        if (cn == null || cn.trim().isEmpty()) {
+            throw new RuntimeException("cn cannot be null or empty");
+        }
+
+        delete(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "ldap_group_links", cn);
+    }
+
+    /**
+     * Deletes an LDAP group link for a specific LDAP provider.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /groups/:id/ldap_group_links/:provider/:cn</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param cn            the CN of the LDAP group link to delete
+     * @param provider      the name of the LDAP provider
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteLdapGroupLink(Object groupIdOrPath, String cn, String provider) throws RelevantException {
+
+        if (cn == null || cn.trim().isEmpty()) {
+            throw new RuntimeException("cn cannot be null or empty");
+        }
+
+        if (provider == null || provider.trim().isEmpty()) {
+            throw new RuntimeException("LDAP provider cannot be null or empty");
+        }
+
+        delete(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "ldap_group_links", provider, cn);
+    }
+
+    /**
+     * Deletes an SAML group link.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /groups/:id/saml_group_links/:cn</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param samlGroupName the name of the SAML group to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteSamlGroupLink(Object groupIdOrPath, String samlGroupName) throws RelevantException {
+
+        if (samlGroupName == null || samlGroupName.trim().isEmpty()) {
+            throw new RuntimeException("samlGroupName cannot be null or empty");
+        }
+
+        delete(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "saml_group_links", samlGroupName);
+    }
+
+    /**
+     * Deletes a group variable.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /groups/:id/variables/:key</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
+     * @param key           the key of an existing variable, required
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteVariable(Object groupIdOrPath, String key) throws RelevantException {
+        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "variables", key);
+    }
+
+    /**
+     * Deny access for the specified user to the specified group.
+     *
+     * <pre>
+     * <code>DELETE /groups/:id/access_requests/:user_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param userId        the user ID to deny access for
+     * @throws RelevantException if any exception occurs
+     */
+    public void denyAccessRequest(Object groupIdOrPath, Long userId) throws RelevantException {
+        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "access_requests", userId);
+    }
+
+    /**
+     * Edit a badge of a group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /groups/:id/badges</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param badgeId       the ID of the badge to get
+     * @param linkUrl       the URL of the badge link
+     * @param imageUrl      the URL of the image link
+     * @return a Badge instance for the editted badge
+     * @throws RelevantException if any exception occurs
+     */
+    public Badge editBadge(Object groupIdOrPath, Long badgeId, String linkUrl, String imageUrl)
+            throws RelevantException {
+        return (editBadge(groupIdOrPath, badgeId, null, linkUrl, imageUrl));
+    }
+
+    /**
+     * Edit a badge of a group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /groups/:id/badges</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param badgeId       the ID of the badge to edit
+     * @param name          The name of the badge to edit (may be null)
+     * @param linkUrl       the URL of the badge link
+     * @param imageUrl      the URL of the image link
+     * @return a Badge instance for the edited badge
+     * @throws RelevantException if any exception occurs
+     */
+    public Badge editBadge(Object groupIdOrPath, Long badgeId, String name, String linkUrl, String imageUrl)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("name", name, false)
+                .withParam("link_url", linkUrl, false).withParam("image_url", imageUrl, false);
+        Response response = putWithFormData(
+                Response.Status.OK,
+                formData,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "badges",
+                badgeId);
+        return (response.readEntity(Badge.class));
+    }
+
+    /**
+     * Get a List of the group access requests viewable by the authenticated user.
+     *
+     * <pre>
+     * <code>GET /group/:id/access_requests</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a List of project AccessRequest instances accessible by the authenticated user
+     * @throws RelevantException if any exception occurs
+     */
+    public List<AccessRequest> getAccessRequests(Object groupIdOrPath) throws RelevantException {
+        return (getAccessRequests(groupIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of the group access requests viewable by the authenticated user.
+     *
+     * <pre>
+     * <code>GET /groups/:id/access_requests</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param itemsPerPage  the number of AccessRequest instances that will be fetched per page
+     * @return a Pager of group AccessRequest instances accessible by the authenticated user
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<AccessRequest> getAccessRequests(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<AccessRequest>(this, AccessRequest.class, itemsPerPage, null, "groups",
+                getGroupIdOrPath(groupIdOrPath), "access_requests"));
+    }
+
+    /**
+     * Get a Stream of the group access requests viewable by the authenticated user.
+     *
+     * <pre>
+     * <code>GET /groups/:id/access_requests</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a Stream of group AccessRequest instances accessible by the authenticated user
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<AccessRequest> getAccessRequestsStream(Object groupIdOrPath) throws RelevantException {
+        return (getAccessRequests(groupIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Gets a list of group members viewable by the authenticated user, including inherited members through ancestor
+     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
+     * group and of one or more ancestor group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a list of group members viewable by the authenticated user, including inherited members through ancestor
+     *         groups
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Member> getAllMembers(Object groupIdOrPath) throws RelevantException {
+        return (getAllMembers(groupIdOrPath, null, null));
+    }
+
+    /**
+     * Gets a Pager of group members viewable by the authenticated user, including inherited members through ancestor
+     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
+     * group and of one or more ancestor group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param itemsPerPage  the number of Member instances that will be fetched per page
+     * @return a Pager of group members viewable by the authenticated user, including inherited members through ancestor
+     *         groups
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Member> getAllMembers(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
+        return (getAllMembers(groupIdOrPath, null, null, itemsPerPage));
+    }
+
+    /**
+     * Gets a list of group members viewable by the authenticated user, including inherited members through ancestor
+     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
+     * group and of one or more ancestor group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param query         a query string to search for members
+     * @param userIds       filter the results on the given user IDs
+     * @return the group members viewable by the authenticated user, including inherited members through ancestor groups
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Member> getAllMembers(Object groupIdOrPath, String query, List<Long> userIds) throws RelevantException {
+        return (getAllMembers(groupIdOrPath, query, userIds, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Gets a Pager of group members viewable by the authenticated user, including inherited members through ancestor
+     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
+     * group and of one or more ancestor group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param query         a query string to search for members
+     * @param userIds       filter the results on the given user IDs
+     * @param itemsPerPage  the number of Project instances that will be fetched per page
+     * @return a Pager of the group members viewable by the authenticated user, including inherited members through
+     *         ancestor groups
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Member> getAllMembers(Object groupIdOrPath, String query, List<Long> userIds, int itemsPerPage)
+            throws RelevantException {
+        GitLabApiForm form = new GitLabApiForm().withParam("query", query).withParam("user_ids", userIds);
+        return (new Pager<Member>(this, Member.class, itemsPerPage, form.asMap(), "groups",
+                getGroupIdOrPath(groupIdOrPath), "members", "all"));
+    }
+
+    /**
+     * Gets a Stream of group members viewable by the authenticated user, including inherited members through ancestor
+     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
+     * group and of one or more ancestor group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a Stream of group members viewable by the authenticated user, including inherited members through
+     *         ancestor groups
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Member> getAllMembersStream(Object groupIdOrPath) throws RelevantException {
+        return (getAllMembersStream(groupIdOrPath, null, null));
+    }
+
+    /**
+     * Gets a Stream of group members viewable by the authenticated user, including inherited members through ancestor
+     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
+     * group and of one or more ancestor group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param query         a query string to search for members
+     * @param userIds       filter the results on the given user IDs
+     * @return a Stream of the group members viewable by the authenticated user, including inherited members through
+     *         ancestor groups
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Member> getAllMembersStream(Object groupIdOrPath, String query, List<Long> userIds)
+            throws RelevantException {
+        return (getAllMembers(groupIdOrPath, query, userIds, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a specific audit event of a group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/audit_events/:id_audit_event</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param auditEventId  the auditEventId, required
+     * @return the group Audit event
+     * @throws RelevantException if any exception occurs
+     */
+    public AuditEvent getAuditEvent(Object groupIdOrPath, Long auditEventId) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "audit_events",
+                auditEventId);
+        return (response.readEntity(AuditEvent.class));
+    }
+
+    /**
+     * Get a List of the group audit events viewable by Maintainer or an Owner of the group.
+     *
+     * <pre>
+     * <code>GET /groups/:id/audit_events</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param createdAfter  Group audit events created on or after the given time.
+     * @param createdBefore Group audit events created on or before the given time.
+     * @return a List of group Audit events
+     * @throws RelevantException if any exception occurs
+     */
+    public List<AuditEvent> getAuditEvents(Object groupIdOrPath, Date createdAfter, Date createdBefore)
+            throws RelevantException {
+        return (getAuditEvents(groupIdOrPath, createdAfter, createdBefore, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of the group audit events viewable by Maintainer or an Owner of the group.
+     *
+     * <pre>
+     * <code>GET /groups/:id/audit_events</code>
+     * </pre>
+     *
+     * @param groupIdOrPath  the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param created_after  Group audit events created on or after the given time.
+     * @param created_before Group audit events created on or before the given time.
+     * @param itemsPerPage   the number of Audit Event instances that will be fetched per page
+     * @return a Pager of group Audit events
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<AuditEvent> getAuditEvents(
+            Object groupIdOrPath,
+            Date created_after,
+            Date created_before,
+            int itemsPerPage) throws RelevantException {
+        Form form = new GitLabApiForm().withParam("created_before", ISO8601.toString(created_after, false))
+                .withParam("created_after", ISO8601.toString(created_before, false));
+        return (new Pager<AuditEvent>(this, AuditEvent.class, itemsPerPage, form.asMap(), "groups",
+                getGroupIdOrPath(groupIdOrPath), "audit_events"));
+    }
+
+    /**
+     * Get a Stream of the group audit events viewable by Maintainer or an Owner of the group.
+     *
+     * <pre>
+     * <code>GET /groups/:id/audit_events</code>
+     * </pre>
+     *
+     * @param groupIdOrPath  the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param created_after  Group audit events created on or after the given time.
+     * @param created_before Group audit events created on or before the given time.
+     * @return a Stream of group Audit events
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<AuditEvent> getAuditEventsStream(Object groupIdOrPath, Date created_after, Date created_before)
+            throws RelevantException {
+        return (getAuditEvents(groupIdOrPath, created_after, created_before, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Gets the group avatar. Only working with GitLab 14.0 and above.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/avatar</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return an InputStream to read the raw file from
+     * @throws RelevantException if any exception occurs
+     */
+    public InputStream getAvatar(Object groupIdOrPath) throws RelevantException {
+
+        Response response = getWithAccepts(
+                Response.Status.OK,
+                null,
+                MediaType.WILDCARD,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "avatar");
+        return (response.readEntity(InputStream.class));
+    }
+
+    /**
+     * Gets a badge of a group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/badges/:badge_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param badgeId       the ID of the badge to get
+     * @return a Badge instance for the specified group/badge ID pair
+     * @throws RelevantException if any exception occurs
+     */
+    public Badge getBadge(Object groupIdOrPath, Long badgeId) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "badges", badgeId);
+        return (response.readEntity(Badge.class));
+    }
+
+    /**
+     * Gets a list of a group's badges and its group badges.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/badges</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a List of Badge instances for the specified group
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Badge> getBadges(Object groupIdOrPath) throws RelevantException {
+        return getBadges(groupIdOrPath, null);
+    }
+
+    /**
+     * Gets a list of a group's badges, optionally filtered by badge name.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/badges?name=:name</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param badgeName     the badge name to filter on; ignored when {@code null}
+     * @return all badges of the GitLab item filtered on name
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Badge> getBadges(Object groupIdOrPath, String badgeName) throws RelevantException {
+        Form queryParam = new GitLabApiForm().withParam("name", badgeName);
+        Response response = get(
+                Response.Status.OK,
+                queryParam.asMap(),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "badges");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a single custom attribute for the specified group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/custom_attributes/:key</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param key           the key for the custom attribute
+     * @return a CustomAttribute instance for the specified key
+     * @throws RelevantException if any exception occurs
+     */
+    public CustomAttribute getCustomAttribute(final Object groupIdOrPath, final String key) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "custom_attributes",
+                key);
+        return (response.readEntity(CustomAttribute.class));
+    }
+
+    /**
+     * Get all custom attributes for the specified group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/custom_attributes</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @return a list of group's CustomAttributes
+     * @throws RelevantException if any exception occurs
+     */
+    public List<CustomAttribute> getCustomAttributes(final Object groupIdOrPath) throws RelevantException {
+        return (getCustomAttributes(groupIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of custom attributes for the specified group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/custom_attributes</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param itemsPerPage  the number of items per page
+     * @return a Pager of group's custom attributes
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<CustomAttribute> getCustomAttributes(final Object groupIdOrPath, int itemsPerPage)
+            throws RelevantException {
+        return (new Pager<CustomAttribute>(this, CustomAttribute.class, itemsPerPage, null, "groups",
+                getGroupIdOrPath(groupIdOrPath), "custom_attributes"));
+    }
+
+    /**
+     * Get a Stream of all custom attributes for the specified group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/custom_attributes</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @return a Stream of group's custom attributes
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<CustomAttribute> getCustomAttributesStream(final Object groupIdOrPath) throws RelevantException {
+        return (getCustomAttributes(groupIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a list of visible descendant groups of a given group for the authenticated user using the provided filter.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/descendant_groups</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
+     * @param filter        the GroupFilter to match against
+     * @return a List&lt;Group&gt; of the matching groups
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Group> getDescendantGroups(Object groupIdOrPath, GroupFilter filter) throws RelevantException {
+        return (getDescendantGroups(groupIdOrPath, filter, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of visible descendant groups of a given group for the authenticated user using the provided filter.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/descendant_groups</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
+     * @param filter        the GroupFilter to match against
+     * @param itemsPerPage  the number of Group instances that will be fetched per page
+     * @return a Pager containing matching Group instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Group> getDescendantGroups(Object groupIdOrPath, GroupFilter filter, int itemsPerPage)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
+        return (new Pager<Group>(this, Group.class, itemsPerPage, formData.asMap(), "groups",
+                getGroupIdOrPath(groupIdOrPath), "descendant_groups"));
+    }
+
+    /**
+     * Get a Stream of visible descendant groups of a given group for the authenticated user using the provided filter.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/descendant_groups</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
+     * @param filter        the GroupFilter to match against
+     * @return a Stream&lt;Group&gt; of the matching groups
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Group> getDescendantGroupsStream(Object groupIdOrPath, GroupFilter filter) throws RelevantException {
+        return (getDescendantGroups(groupIdOrPath, filter, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get all details of a group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return the Group instance for the specified group path
+     * @throws RelevantException if any exception occurs
+     */
+    public Group getGroup(Object groupIdOrPath) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath));
+        return (response.readEntity(Group.class));
+    }
+
+    /**
+     * Get a group access token by ID.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/access_tokens/:token_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param tokenId       ID of the group access token
+     * @return the GroupAccessToken instance
+     * @throws RelevantException if any exception occurs
+     */
+    public GroupAccessToken getGroupAccessToken(Object groupIdOrPath, Long tokenId) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "access_tokens",
+                tokenId);
+        return (response.readEntity(GroupAccessToken.class));
+    }
+
+    /**
+     * Get a list of group access tokens.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/access_tokens</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @return the list of GroupAccessToken instances
+     * @throws RelevantException if any exception occurs
+     */
+    public List<GroupAccessToken> getGroupAccessTokens(Object groupIdOrPath) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "access_tokens");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
      * <p>
      * Get a list of groups. (As user: my groups, as admin: all groups)
      * </p>
@@ -120,20 +1280,6 @@ public class GroupApi extends AbstractApi {
     }
 
     /**
-     * Get a Stream of groups. (As user: my groups, as admin: all groups)
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups</code>
-     * </pre>
-     *
-     * @return a Stream of groups viewable by the authenticated user
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Group> getGroupsStream() throws RelevantException {
-        return (getGroups(getDefaultPerPage()).stream());
-    }
-
-    /**
      * Get all groups that match your string in their name or path.
      *
      * @param search the group name or path search criteria
@@ -175,17 +1321,6 @@ public class GroupApi extends AbstractApi {
     }
 
     /**
-     * Get all groups that match your string in their name or path as a Stream.
-     *
-     * @param search the group name or path search criteria
-     * @return a Stream containing matching Group instances
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Group> getGroupsStream(String search) throws RelevantException {
-        return (getGroups(search, getDefaultPerPage()).stream());
-    }
-
-    /**
      * Get a list of visible groups for the authenticated user using the provided filter.
      *
      * <pre>
@@ -218,6 +1353,31 @@ public class GroupApi extends AbstractApi {
     }
 
     /**
+     * Get a Stream of groups. (As user: my groups, as admin: all groups)
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups</code>
+     * </pre>
+     *
+     * @return a Stream of groups viewable by the authenticated user
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Group> getGroupsStream() throws RelevantException {
+        return (getGroups(getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get all groups that match your string in their name or path as a Stream.
+     *
+     * @param search the group name or path search criteria
+     * @return a Stream containing matching Group instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Group> getGroupsStream(String search) throws RelevantException {
+        return (getGroups(search, getDefaultPerPage()).stream());
+    }
+
+    /**
      * Get a Stream of visible groups for the authenticated user using the provided filter.
      *
      * <pre>
@@ -230,6 +1390,537 @@ public class GroupApi extends AbstractApi {
      */
     public Stream<Group> getGroupsStream(GroupFilter filter) throws RelevantException {
         return (getGroups(filter, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get the list of LDAP group links.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/ldap_group_links</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a list of LDAP group links
+     * @throws RelevantException if any exception occurs
+     */
+    public List<LdapGroupLink> getLdapGroupLinks(Object groupIdOrPath) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "ldap_group_links");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a group member viewable by the authenticated user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members/:id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param userId        the member ID of the member to get
+     * @return a member viewable by the authenticated user
+     * @throws RelevantException if any exception occurs
+     */
+    public Member getMember(Object groupIdOrPath, long userId) throws RelevantException {
+        return (getMember(groupIdOrPath, userId, false));
+    }
+
+    /**
+     * Gets a group team member, optionally including inherited member.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members/all/:user_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath    the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param userId           the user ID of the member
+     * @param includeInherited if true will the member even if inherited thru an ancestor group
+     * @return the member specified by the project ID/user ID pair
+     * @throws RelevantException if any exception occurs
+     */
+    public Member getMember(Object groupIdOrPath, Long userId, Boolean includeInherited) throws RelevantException {
+        Response response;
+        if (includeInherited) {
+            response = get(
+                    Response.Status.OK,
+                    null,
+                    "groups",
+                    getGroupIdOrPath(groupIdOrPath),
+                    "members",
+                    "all",
+                    userId);
+        } else {
+            response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "members", userId);
+        }
+        return (response.readEntity(Member.class));
+    }
+
+    /**
+     * Get a list of group members viewable by the authenticated user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a list of group members viewable by the authenticated user
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Member> getMembers(Object groupIdOrPath) throws RelevantException {
+        return (getMembers(groupIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of group members viewable by the authenticated user in the specified page range.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param page          the page to get
+     * @param perPage       the number of Member instances per page
+     * @return a list of group members viewable by the authenticated user in the specified page range
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Member> getMembers(Object groupIdOrPath, int page, int perPage) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "members");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Pager of group members viewable by the authenticated user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param itemsPerPage  the number of Member instances that will be fetched per page
+     * @return a list of group members viewable by the authenticated user
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Member> getMembers(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<Member>(this, Member.class, itemsPerPage, null, "groups", getGroupIdOrPath(groupIdOrPath),
+                "members"));
+    }
+
+    /**
+     * Get a Stream of group members viewable by the authenticated user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a Stream of group members viewable by the authenticated user
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Member> getMembersStream(Object groupIdOrPath) throws RelevantException {
+        return (getMembers(groupIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get an Optional instance with the value for the specified badge.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/badges/:badge_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param badgeId       the ID of the badge to get
+     * @return an Optional instance with the specified badge as the value
+     */
+    public Optional<Badge> getOptionalBadge(Object groupIdOrPath, Long badgeId) {
+        try {
+            return (Optional.ofNullable(getBadge(groupIdOrPath, badgeId)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get an Optional instance with the value for a single custom attribute for the specified group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/custom_attributes/:key</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance, required
+     * @param key           the key for the custom attribute, required
+     * @return an Optional instance with the value for a single custom attribute for the specified group
+     */
+    public Optional<CustomAttribute> getOptionalCustomAttribute(final Object groupIdOrPath, final String key) {
+        try {
+            return (Optional.ofNullable(getCustomAttribute(groupIdOrPath, key)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get all details of a group as an Optional instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return the Group for the specified group path as an Optional instance
+     */
+    public Optional<Group> getOptionalGroup(Object groupIdOrPath) {
+        try {
+            return (Optional.ofNullable(getGroup(groupIdOrPath)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get a group member viewable by the authenticated user as an Optional instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members/:id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param userId        the member ID of the member to get
+     * @return a member viewable by the authenticated user as an Optional instance
+     */
+    public Optional<Member> getOptionalMember(Object groupIdOrPath, long userId) {
+        try {
+            return (Optional.ofNullable(getMember(groupIdOrPath, userId, false)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Gets a group team member, optionally including inherited member.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/members/all/:user_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath    the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param userId           the user ID of the member
+     * @param includeInherited if true will the member even if inherited thru an ancestor group
+     * @return the member specified by the group ID/user ID pair as the value of an Optional
+     */
+    public Optional<Member> getOptionalMember(Object groupIdOrPath, Long userId, Boolean includeInherited) {
+        try {
+            return (Optional.ofNullable(getMember(groupIdOrPath, userId, includeInherited)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get the details of a group variable as an Optional instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/variables/:key</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param key           the key of an existing variable, required
+     * @return the Variable for the specified group variable as an Optional instance
+     */
+    public Optional<Variable> getOptionalVariable(Object groupIdOrPath, String key) {
+        try {
+            return (Optional.ofNullable(getVariable(groupIdOrPath, key)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get a list of projects belonging to the specified group ID and filter.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param filter        the GroupProjectsFilter instance holding the filter values for the query
+     * @return a List containing Project instances that belong to the group and match the provided filter
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Project> getProjects(Object groupIdOrPath, GroupProjectsFilter filter) throws RelevantException {
+        return (getProjects(groupIdOrPath, filter, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of projects belonging to the specified group ID and filter.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param filter        the GroupProjectsFilter instance holding the filter values for the query
+     * @param itemsPerPage  the number of Project instances that will be fetched per page
+     * @return a Pager containing Project instances that belong to the group and match the provided filter
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Project> getProjects(Object groupIdOrPath, GroupProjectsFilter filter, int itemsPerPage)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
+        return (new Pager<Project>(this, Project.class, itemsPerPage, formData.asMap(), "groups",
+                getGroupIdOrPath(groupIdOrPath), "projects"));
+    }
+
+    /**
+     * Get a list of projects belonging to the specified group ID.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a list of projects belonging to the specified group ID
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Project> getProjects(Object groupIdOrPath) throws RelevantException {
+        return (getProjects(groupIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of projects belonging to the specified group ID in the specified page range.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param page          the page to get
+     * @param perPage       the number of Project instances per page
+     * @return a list of projects belonging to the specified group ID in the specified page range
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Project> getProjects(Object groupIdOrPath, int page, int perPage) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "projects");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Pager of projects belonging to the specified group ID.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param itemsPerPage  the number of Project instances that will be fetched per page
+     * @return a Pager of projects belonging to the specified group ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Project> getProjects(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<Project>(this, Project.class, itemsPerPage, null, "groups", getGroupIdOrPath(groupIdOrPath),
+                "projects"));
+    }
+
+    /**
+     * Get a Stream of projects belonging to the specified group ID and filter.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param filter        the GroupProjectsFilter instance holding the filter values for the query
+     * @return a Stream containing Project instances that belong to the group and match the provided filter
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Project> getProjectsStream(Object groupIdOrPath, GroupProjectsFilter filter)
+            throws RelevantException {
+        return (getProjects(groupIdOrPath, filter, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of projects belonging to the specified group ID.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a Stream of projects belonging to the specified group ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Project> getProjectsStream(Object groupIdOrPath) throws RelevantException {
+        return (getProjects(groupIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get the list of SAML group links.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/saml_group_links</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a list of SAML group links
+     * @throws RelevantException if any exception occurs
+     */
+    public List<SamlGroupLink> getSamlGroupLinks(Object groupIdOrPath) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "saml_group_links");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Gets the groups where the specified group has been invited. When accessed without authentication, only public
+     * shared groups are returned.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param filter        the filter values for the query
+     * @return a list of groups where the specified group has been invited and that match the filter
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Group> getSharedGroups(Object groupIdOrPath, SharedGroupsFilter filter) throws RelevantException {
+        return (getSharedGroups(groupIdOrPath, filter, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Gets a pager of groups where the specified group has been invited. When accessed without authentication, only
+     * public shared groups are returned.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param filter        the filter values for the query
+     * @param itemsPerPage  the number of Group instances that will be fetched per page
+     * @return a pager of groups where the specified group has been invited and that match the filter
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Group> getSharedGroups(Object groupIdOrPath, SharedGroupsFilter filter, int itemsPerPage)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
+        return (new Pager<Group>(this, Group.class, itemsPerPage, formData.asMap(), "groups",
+                getGroupIdOrPath(groupIdOrPath), "groups", "shared"));
+    }
+
+    /**
+     * Gets the groups where the specified group has been invited. When accessed without authentication, only public
+     * shared groups are returned.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a list of groups where the specified group has been invited
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Group> getSharedGroups(Object groupIdOrPath) throws RelevantException {
+        return (getSharedGroups(groupIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Gets one page of groups where the specified group has been invited. When accessed without authentication, only
+     * public shared groups are returned.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param page          the page to get
+     * @param perPage       the number of Group instances per page
+     * @return a page of groups where the specified group has been invited
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Group> getSharedGroups(Object groupIdOrPath, int page, int perPage) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "groups",
+                "shared");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Gets a pager of groups where the specified group has been invited. When accessed without authentication, only
+     * public shared groups are returned.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param itemsPerPage  the number of Group instances that will be fetched per page
+     * @return a pager of groups where the specified group has been invited
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Group> getSharedGroups(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<Group>(this, Group.class, itemsPerPage, null, "groups", getGroupIdOrPath(groupIdOrPath),
+                "groups", "shared"));
+    }
+
+    /**
+     * Gets a stream of groups where the specified group has been invited. When accessed without authentication, only
+     * public shared groups are returned.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param filter        the filter values for the query
+     * @return a stream of groups where the specified group has been invited and that match the filter
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Group> getSharedGroupsStream(Object groupIdOrPath, SharedGroupsFilter filter)
+            throws RelevantException {
+        return (getSharedGroups(groupIdOrPath, filter, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Gets a stream of groups where the specified group has been invited. When accessed without authentication, only
+     * public shared groups are returned.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return a stream of groups where the specified group has been invited
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Group> getSharedGroupsStream(Object groupIdOrPath) throws RelevantException {
+        return (getSharedGroups(groupIdOrPath, getDefaultPerPage()).stream());
     }
 
     /**
@@ -262,21 +1953,6 @@ public class GroupApi extends AbstractApi {
     public Pager<Group> getSubGroups(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
         return (new Pager<Group>(this, Group.class, itemsPerPage, null, "groups", getGroupIdOrPath(groupIdOrPath),
                 "subgroups"));
-    }
-
-    /**
-     * Get a Stream of visible direct subgroups in this group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/subgroups</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
-     * @return a Stream&lt;Group&gt; containing the group's sub-groups
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Group> getSubGroupsStream(Object groupIdOrPath) throws RelevantException {
-        return (getSubGroups(groupIdOrPath, getDefaultPerPage()).stream());
     }
 
     /**
@@ -407,6 +2083,21 @@ public class GroupApi extends AbstractApi {
      * </pre>
      *
      * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
+     * @return a Stream&lt;Group&gt; containing the group's sub-groups
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Group> getSubGroupsStream(Object groupIdOrPath) throws RelevantException {
+        return (getSubGroups(groupIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of visible direct subgroups in this group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/subgroups</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
      * @param skipGroups    skip the group IDs passed
      * @param allAvailable  show all the groups you have access to (defaults to false for authenticated users)
      * @param search        return the list of authorized groups matching the search criteria
@@ -439,361 +2130,403 @@ public class GroupApi extends AbstractApi {
     }
 
     /**
-     * Get a list of visible descendant groups of a given group for the authenticated user using the provided filter.
+     * Get all uploads of the group sorted by created_at in descending order.
+     * <p>
+     * You must have at least the Maintainer role to use this endpoint.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/descendant_groups</code>
+     * <code>GitLab Endpoint: GET /groups/:id/uploads</code>
      * </pre>
      *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
-     * @param filter        the GroupFilter to match against
-     * @return a List&lt;Group&gt; of the matching groups
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance, required
+     * @return list of uploaded files
      * @throws RelevantException if any exception occurs
      */
-    public List<Group> getDescendantGroups(Object groupIdOrPath, GroupFilter filter) throws RelevantException {
-        return (getDescendantGroups(groupIdOrPath, filter, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of visible descendant groups of a given group for the authenticated user using the provided filter.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/descendant_groups</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
-     * @param filter        the GroupFilter to match against
-     * @param itemsPerPage  the number of Group instances that will be fetched per page
-     * @return a Pager containing matching Group instances
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Group> getDescendantGroups(Object groupIdOrPath, GroupFilter filter, int itemsPerPage)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
-        return (new Pager<Group>(this, Group.class, itemsPerPage, formData.asMap(), "groups",
-                getGroupIdOrPath(groupIdOrPath), "descendant_groups"));
-    }
-
-    /**
-     * Get a Stream of visible descendant groups of a given group for the authenticated user using the provided filter.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/descendant_groups</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
-     * @param filter        the GroupFilter to match against
-     * @return a Stream&lt;Group&gt; of the matching groups
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Group> getDescendantGroupsStream(Object groupIdOrPath, GroupFilter filter) throws RelevantException {
-        return (getDescendantGroups(groupIdOrPath, filter, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of projects belonging to the specified group ID and filter.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param filter        the GroupProjectsFilter instance holding the filter values for the query
-     * @return a List containing Project instances that belong to the group and match the provided filter
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Project> getProjects(Object groupIdOrPath, GroupProjectsFilter filter) throws RelevantException {
-        return (getProjects(groupIdOrPath, filter, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of projects belonging to the specified group ID and filter.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param filter        the GroupProjectsFilter instance holding the filter values for the query
-     * @param itemsPerPage  the number of Project instances that will be fetched per page
-     * @return a Pager containing Project instances that belong to the group and match the provided filter
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Project> getProjects(Object groupIdOrPath, GroupProjectsFilter filter, int itemsPerPage)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
-        return (new Pager<Project>(this, Project.class, itemsPerPage, formData.asMap(), "groups",
-                getGroupIdOrPath(groupIdOrPath), "projects"));
-    }
-
-    /**
-     * Get a Stream of projects belonging to the specified group ID and filter.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param filter        the GroupProjectsFilter instance holding the filter values for the query
-     * @return a Stream containing Project instances that belong to the group and match the provided filter
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Project> getProjectsStream(Object groupIdOrPath, GroupProjectsFilter filter)
-            throws RelevantException {
-        return (getProjects(groupIdOrPath, filter, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of projects belonging to the specified group ID.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a list of projects belonging to the specified group ID
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Project> getProjects(Object groupIdOrPath) throws RelevantException {
-        return (getProjects(groupIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of projects belonging to the specified group ID in the specified page range.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param page          the page to get
-     * @param perPage       the number of Project instances per page
-     * @return a list of projects belonging to the specified group ID in the specified page range
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Project> getProjects(Object groupIdOrPath, int page, int perPage) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "projects");
+    public List<UploadedFile> getUploadFiles(Object groupIdOrPath) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "uploads");
         return (response.readEntity(new GenericType<>() {
         }));
     }
 
     /**
-     * Get a Pager of projects belonging to the specified group ID.
+     * Get the details of a group variable.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
+     * <code>GitLab Endpoint: GET /groups/:id/variables/:key</code>
      * </pre>
      *
      * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param itemsPerPage  the number of Project instances that will be fetched per page
-     * @return a Pager of projects belonging to the specified group ID
+     * @param key           the key of an existing variable, required
+     * @return the Variable instance for the specified group variable
      * @throws RelevantException if any exception occurs
      */
-    public Pager<Project> getProjects(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<Project>(this, Project.class, itemsPerPage, null, "groups", getGroupIdOrPath(groupIdOrPath),
-                "projects"));
+    public Variable getVariable(Object groupIdOrPath, String key) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "variables", key);
+        return (response.readEntity(Variable.class));
     }
 
     /**
-     * Get a Stream of projects belonging to the specified group ID.
+     * Get list of a group's variables.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/projects</code>
+     * <code>GitLab Endpoint: GET /groups/:id/variables</code>
      * </pre>
      *
      * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a Stream of projects belonging to the specified group ID
+     * @return a list of variables belonging to the specified group
      * @throws RelevantException if any exception occurs
      */
-    public Stream<Project> getProjectsStream(Object groupIdOrPath) throws RelevantException {
-        return (getProjects(groupIdOrPath, getDefaultPerPage()).stream());
+    public List<Variable> getVariables(Object groupIdOrPath) throws RelevantException {
+        return (getVariables(groupIdOrPath, getDefaultPerPage()).all());
     }
 
     /**
-     * Gets the groups where the specified group has been invited. When accessed without authentication, only public
-     * shared groups are returned.
+     * Get a list of variables for the specified group in the specified page range.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param filter        the filter values for the query
-     * @return a list of groups where the specified group has been invited and that match the filter
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Group> getSharedGroups(Object groupIdOrPath, SharedGroupsFilter filter) throws RelevantException {
-        return (getSharedGroups(groupIdOrPath, filter, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Gets a pager of groups where the specified group has been invited. When accessed without authentication, only
-     * public shared groups are returned.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param filter        the filter values for the query
-     * @param itemsPerPage  the number of Group instances that will be fetched per page
-     * @return a pager of groups where the specified group has been invited and that match the filter
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Group> getSharedGroups(Object groupIdOrPath, SharedGroupsFilter filter, int itemsPerPage)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
-        return (new Pager<Group>(this, Group.class, itemsPerPage, formData.asMap(), "groups",
-                getGroupIdOrPath(groupIdOrPath), "groups", "shared"));
-    }
-
-    /**
-     * Gets a stream of groups where the specified group has been invited. When accessed without authentication, only
-     * public shared groups are returned.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param filter        the filter values for the query
-     * @return a stream of groups where the specified group has been invited and that match the filter
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Group> getSharedGroupsStream(Object groupIdOrPath, SharedGroupsFilter filter)
-            throws RelevantException {
-        return (getSharedGroups(groupIdOrPath, filter, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Gets the groups where the specified group has been invited. When accessed without authentication, only public
-     * shared groups are returned.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a list of groups where the specified group has been invited
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Group> getSharedGroups(Object groupIdOrPath) throws RelevantException {
-        return (getSharedGroups(groupIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Gets one page of groups where the specified group has been invited. When accessed without authentication, only
-     * public shared groups are returned.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
+     * <code>GitLab Endpoint: GET /groups/:id/variables</code>
      * </pre>
      *
      * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
      * @param page          the page to get
-     * @param perPage       the number of Group instances per page
-     * @return a page of groups where the specified group has been invited
+     * @param perPage       the number of Variable instances per page
+     * @return a list of variables belonging to the specified group in the specified page range
      * @throws RelevantException if any exception occurs
      */
-    public List<Group> getSharedGroups(Object groupIdOrPath, int page, int perPage) throws RelevantException {
+    public List<Variable> getVariables(Object groupIdOrPath, int page, int perPage) throws RelevantException {
         Response response = get(
                 Response.Status.OK,
                 getPageQueryParams(page, perPage),
                 "groups",
                 getGroupIdOrPath(groupIdOrPath),
-                "groups",
-                "shared");
+                "variables");
         return (response.readEntity(new GenericType<>() {
         }));
     }
 
     /**
-     * Gets a pager of groups where the specified group has been invited. When accessed without authentication, only
-     * public shared groups are returned.
+     * Get a Pager of variables belonging to the specified group.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
+     * <code>GitLab Endpoint: GET /groups/:id/variables</code>
      * </pre>
      *
      * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param itemsPerPage  the number of Group instances that will be fetched per page
-     * @return a pager of groups where the specified group has been invited
+     * @param itemsPerPage  the number of Variable instances that will be fetched per page
+     * @return a Pager of variables belonging to the specified group
      * @throws RelevantException if any exception occurs
      */
-    public Pager<Group> getSharedGroups(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<Group>(this, Group.class, itemsPerPage, null, "groups", getGroupIdOrPath(groupIdOrPath),
-                "groups", "shared"));
+    public Pager<Variable> getVariables(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<Variable>(this, Variable.class, itemsPerPage, null, "groups", getGroupIdOrPath(groupIdOrPath),
+                "variables"));
     }
 
     /**
-     * Gets a stream of groups where the specified group has been invited. When accessed without authentication, only
-     * public shared groups are returned.
+     * Get a Stream of variables belonging to the specified group.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/groups/shared</code>
+     * <code>GitLab Endpoint: GET /groups/:id/variables</code>
      * </pre>
      *
      * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a stream of groups where the specified group has been invited
+     * @return a Stream of variables belonging to the specified group
      * @throws RelevantException if any exception occurs
      */
-    public Stream<Group> getSharedGroupsStream(Object groupIdOrPath) throws RelevantException {
-        return (getSharedGroups(groupIdOrPath, getDefaultPerPage()).stream());
+    public Stream<Variable> getVariablesStream(Object groupIdOrPath) throws RelevantException {
+        return (getVariables(groupIdOrPath, getDefaultPerPage()).stream());
     }
 
     /**
-     * Get all details of a group.
+     * Syncs the group with its linked LDAP group. Only available to group owners and administrators.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id</code>
+     * <code>GitLab Endpoint: POST /groups/:id/ldap_sync</code>
      * </pre>
      *
      * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return the Group instance for the specified group path
      * @throws RelevantException if any exception occurs
      */
-    public Group getGroup(Object groupIdOrPath) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath));
-        return (response.readEntity(Group.class));
+    public void ldapSync(Object groupIdOrPath) throws RelevantException {
+        post(Response.Status.NO_CONTENT, (Form) null, "groups", getGroupIdOrPath(groupIdOrPath), "ldap_sync");
     }
 
     /**
-     * Get all details of a group as an Optional instance.
+     * Lists group iterations.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id</code>
+     * <code>GitLab Endpoint: GET /groups/:id/iterations</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param filter        the iteration filter
+     * @return the list of group iterations
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Iteration> listGroupIterations(Object groupIdOrPath, IterationFilter filter) throws RelevantException {
+        MultivaluedMap<String, String> queryParams = (filter == null) ? null
+                : new GitLabApiForm(filter.getQueryParams()).asMap();
+        Response response = get(
+                Response.Status.OK,
+                queryParams,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "iterations");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Returns how the link_url and image_url final URLs would be after resolving the placeholder interpolation.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/badges/render</code>
      * </pre>
      *
      * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return the Group for the specified group path as an Optional instance
+     * @param linkUrl       the URL of the badge link
+     * @param imageUrl      the URL of the image link
+     * @return a Badge instance for the rendered badge
+     * @throws RelevantException if any exception occurs
      */
-    public Optional<Group> getOptionalGroup(Object groupIdOrPath) {
-        try {
-            return (Optional.ofNullable(getGroup(groupIdOrPath)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
+    public Badge previewBadge(Object groupIdOrPath, String linkUrl, String imageUrl) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("link_url", linkUrl, true)
+                .withParam("image_url", imageUrl, true);
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "badges",
+                "render");
+        return (response.readEntity(Badge.class));
+    }
+
+    /**
+     * Remove a badge from a group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /groups/:id/badges/:badge_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param badgeId       the ID of the badge to remove
+     * @throws RelevantException if any exception occurs
+     */
+    public void removeBadge(Object groupIdOrPath, Long badgeId) throws RelevantException {
+        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "badges", badgeId);
+    }
+
+    /**
+     * Removes member from the group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /groups/:id/members/:user_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
+     * @param userId        the user ID of the member to remove
+     * @throws RelevantException if any exception occurs
+     */
+    public void removeMember(Object groupIdOrPath, Long userId) throws RelevantException {
+        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "members", userId);
+    }
+
+    /**
+     * Requests access for the authenticated user to the specified group.
+     *
+     * <pre>
+     * <code>POST /groups/:id/access_requests</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @return the created AccessRequest instance
+     * @throws RelevantException if any exception occurs
+     */
+    public AccessRequest requestAccess(Object groupIdOrPath) throws RelevantException {
+        Response response = post(
+                Response.Status.CREATED,
+                (Form) null,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "access_requests");
+        return (response.readEntity(AccessRequest.class));
+    }
+
+    /**
+     * Revoke a group access token.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /groups/:id/access_tokens/:token_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param tokenId       ID of the group access token
+     * @throws RelevantException if any exception occurs
+     */
+    public void revokeGroupAccessToken(Object groupIdOrPath, Long tokenId) throws RelevantException {
+        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "access_tokens", tokenId);
+    }
+
+    /**
+     * Rotate a group access token. Revokes the previous token and creates a new token that expires in one week.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/access_tokens/:token_id/rotate</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param tokenId       ID of the group access token
+     * @return the updated GroupAccessToken instance
+     * @throws RelevantException if any exception occurs
+     */
+    public GroupAccessToken rotateGroupAccessToken(Object groupIdOrPath, Long tokenId) throws RelevantException {
+        return rotateGroupAccessToken(groupIdOrPath, tokenId, null);
+    }
+
+    /**
+     * Rotate a group access token. Revokes the previous token and creates a new token that expires in one week.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/access_tokens/:token_id/rotate</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param tokenId       ID of the group access token
+     * @param expiresAt     Expiration date of the access token
+     * @return the updated GroupAccessToken instance
+     * @throws RelevantException if any exception occurs
+     */
+    public GroupAccessToken rotateGroupAccessToken(Object groupIdOrPath, Long tokenId, Date expiresAt)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("expires_at", ISO8601.dateOnly(expiresAt));
+
+        Response response = post(
+                Response.Status.OK,
+                formData,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "access_tokens",
+                tokenId,
+                "rotate");
+        return (response.readEntity(GroupAccessToken.class));
+    }
+
+    /**
+     * Set a custom attribute for the specified group. The attribute will be updated if it already exists, or newly
+     * created otherwise.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /groups/:id/custom_attributes/:key</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param key           the key for the custom attribute
+     * @param value         the value for the customAttribute
+     * @return a CustomAttribute instance for the updated or created custom attribute
+     * @throws RelevantException if any exception occurs
+     */
+    public CustomAttribute setCustomAttribute(final Object groupIdOrPath, final String key, final String value)
+            throws RelevantException {
+
+        if (Objects.isNull(key) || key.trim().isEmpty()) {
+            throw new IllegalArgumentException("Key cannot be null or empty");
         }
+        if (Objects.isNull(value) || value.trim().isEmpty()) {
+            throw new IllegalArgumentException("Value cannot be null or empty");
+        }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("value", value);
+        Response response = putWithFormData(
+                Response.Status.OK,
+                formData,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "custom_attributes",
+                key);
+        return (response.readEntity(CustomAttribute.class));
     }
 
     /**
-     * Creates a new project group. Available only for users who can create groups.
+     * Uploads and sets the project avatar for the specified group.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /groups</code>
+     * <code>GitLab Endpoint: PUT /groups/:id</code>
      * </pre>
      *
-     * @param params a GroupParams instance holding the parameters for the group creation
-     * @return the created Group instance
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param avatarFile    the File instance of the avatar file to upload
+     * @return the updated Group instance
      * @throws RelevantException if any exception occurs
      */
-    public Group createGroup(GroupParams params) throws RelevantException {
-        Response response = post(Response.Status.CREATED, new GitLabApiForm(params.getForm(true)), "groups");
+    public Group setGroupAvatar(Object groupIdOrPath, File avatarFile) throws RelevantException {
+        Response response = putUpload(
+                Response.Status.OK,
+                "avatar",
+                avatarFile,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath));
         return (response.readEntity(Group.class));
+    }
+
+    /**
+     * Share group with another group. Returns 200 and the group details on success.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/share</code>
+     * </pre>
+     *
+     * @param groupIdOrPath    the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param shareWithGroupId the ID of the group to share with, required
+     * @param groupAccess      the access level to grant the group, required
+     * @param expiresAt        expiration date of the share, optional
+     * @return a Group instance holding the details of the shared group
+     * @throws RelevantException if any exception occurs
+     */
+    public Group shareGroup(Object groupIdOrPath, Long shareWithGroupId, AccessLevel groupAccess, Date expiresAt)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("group_id", shareWithGroupId, true)
+                .withParam("group_access", groupAccess, true).withParam("expires_at", expiresAt);
+        Response response = post(Response.Status.OK, formData, "groups", getGroupIdOrPath(groupIdOrPath), "share");
+        return (response.readEntity(Group.class));
+    }
+
+    /**
+     * Transfer a project to the Group namespace. Available only for admin users.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/projects/:project_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath   the group ID, path of the group, or a Group instance holding the group ID or path,
+     *                        required
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
+     * @return the transferred Project instance
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Project transferProject(Object groupIdOrPath, Object projectIdOrPath) throws RelevantException {
+        Response response = post(
+                Response.Status.CREATED,
+                (Form) null,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath));
+        return (response.readEntity(Project.class));
+    }
+
+    /**
+     * Unshare the group from another group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /groups/:id/share/:group_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath     the group ID, path of the group, or a Group instance holding the group ID or path
+     * @param sharedWithGroupId the ID of the group to unshare with, required
+     * @throws RelevantException if any exception occurs
+     */
+    public void unshareGroup(Object groupIdOrPath, Long sharedWithGroupId) throws RelevantException {
+        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "share", sharedWithGroupId);
     }
 
     /**
@@ -814,79 +2547,6 @@ public class GroupApi extends AbstractApi {
                 new GitLabApiForm(params.getForm(false)),
                 "groups",
                 getGroupIdOrPath(groupIdOrPath));
-        return (response.readEntity(Group.class));
-    }
-
-    /**
-     * Creates a new project group. Available only for users who can create groups.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups</code>
-     * </pre>
-     *
-     * @param name the name of the group to add
-     * @param path the path for the group
-     * @return the created Group instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Group addGroup(String name, String path) throws RelevantException {
-
-        Form formData = new Form();
-        formData.param("name", name);
-        formData.param("path", path);
-        Response response = post(Response.Status.CREATED, formData, "groups");
-        return (response.readEntity(Group.class));
-    }
-
-    /**
-     * Adds the group.
-     *
-     * @param group the group value
-     * @return the result
-     * @throws RelevantException if the operation fails
-     */
-
-    public Group addGroup(Group group) throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("name", group.getName(), true)
-                .withParam("path", group.getPath(), true).withParam("description", group.getDescription())
-                .withParam("visibility", group.getVisibility()).withParam("lfs_enabled", group.getLfsEnabled())
-                .withParam("request_access_enabled", group.getRequestAccessEnabled())
-                .withParam("parent_id", group.getParentId());
-        Response response = post(Response.Status.CREATED, formData, "groups");
-        return (response.readEntity(Group.class));
-    }
-
-    /**
-     * Creates a new project group. Available only for users who can create groups.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups</code>
-     * </pre>
-     *
-     * @param name                 the name of the group to add
-     * @param path                 the path for the group
-     * @param description          (optional) - The group's description
-     * @param visibility           (optional) - The group's visibility. Can be private, internal, or public.
-     * @param lfsEnabled           (optional) - Enable/disable Large File Storage (LFS) for the projects in this group
-     * @param requestAccessEnabled (optional) - Allow users to request member access
-     * @param parentId             (optional) - The parent group id for creating nested group
-     * @return the created Group instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Group addGroup(
-            String name,
-            String path,
-            String description,
-            Visibility visibility,
-            Boolean lfsEnabled,
-            Boolean requestAccessEnabled,
-            Long parentId) throws RelevantException {
-
-        Form formData = new GitLabApiForm().withParam("name", name, true).withParam("path", path, true)
-                .withParam("description", description).withParam("visibility", visibility)
-                .withParam("lfs_enabled", lfsEnabled).withParam("request_access_enabled", requestAccessEnabled)
-                .withParam("parent_id", parentId);
-        Response response = post(Response.Status.CREATED, formData, "groups");
         return (response.readEntity(Group.class));
     }
 
@@ -945,376 +2605,6 @@ public class GroupApi extends AbstractApi {
                 .withParam("parent_id", parentId);
         Response response = put(Response.Status.OK, formData.asMap(), "groups", getGroupIdOrPath(groupIdOrPath));
         return (response.readEntity(Group.class));
-    }
-
-    /**
-     * Removes group with all projects inside.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /groups/:id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteGroup(Object groupIdOrPath) throws RelevantException {
-        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath));
-    }
-
-    /**
-     * Get a list of group members viewable by the authenticated user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a list of group members viewable by the authenticated user
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Member> getMembers(Object groupIdOrPath) throws RelevantException {
-        return (getMembers(groupIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of group members viewable by the authenticated user in the specified page range.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param page          the page to get
-     * @param perPage       the number of Member instances per page
-     * @return a list of group members viewable by the authenticated user in the specified page range
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Member> getMembers(Object groupIdOrPath, int page, int perPage) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "members");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a Pager of group members viewable by the authenticated user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param itemsPerPage  the number of Member instances that will be fetched per page
-     * @return a list of group members viewable by the authenticated user
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Member> getMembers(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<Member>(this, Member.class, itemsPerPage, null, "groups", getGroupIdOrPath(groupIdOrPath),
-                "members"));
-    }
-
-    /**
-     * Get a Stream of group members viewable by the authenticated user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a Stream of group members viewable by the authenticated user
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Member> getMembersStream(Object groupIdOrPath) throws RelevantException {
-        return (getMembers(groupIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a group member viewable by the authenticated user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members/:id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param userId        the member ID of the member to get
-     * @return a member viewable by the authenticated user
-     * @throws RelevantException if any exception occurs
-     */
-    public Member getMember(Object groupIdOrPath, long userId) throws RelevantException {
-        return (getMember(groupIdOrPath, userId, false));
-    }
-
-    /**
-     * Get a group member viewable by the authenticated user as an Optional instance.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members/:id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param userId        the member ID of the member to get
-     * @return a member viewable by the authenticated user as an Optional instance
-     */
-    public Optional<Member> getOptionalMember(Object groupIdOrPath, long userId) {
-        try {
-            return (Optional.ofNullable(getMember(groupIdOrPath, userId, false)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Gets a group team member, optionally including inherited member.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members/all/:user_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath    the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param userId           the user ID of the member
-     * @param includeInherited if true will the member even if inherited thru an ancestor group
-     * @return the member specified by the project ID/user ID pair
-     * @throws RelevantException if any exception occurs
-     */
-    public Member getMember(Object groupIdOrPath, Long userId, Boolean includeInherited) throws RelevantException {
-        Response response;
-        if (includeInherited) {
-            response = get(
-                    Response.Status.OK,
-                    null,
-                    "groups",
-                    getGroupIdOrPath(groupIdOrPath),
-                    "members",
-                    "all",
-                    userId);
-        } else {
-            response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "members", userId);
-        }
-        return (response.readEntity(Member.class));
-    }
-
-    /**
-     * Gets a group team member, optionally including inherited member.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members/all/:user_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath    the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param userId           the user ID of the member
-     * @param includeInherited if true will the member even if inherited thru an ancestor group
-     * @return the member specified by the group ID/user ID pair as the value of an Optional
-     */
-    public Optional<Member> getOptionalMember(Object groupIdOrPath, Long userId, Boolean includeInherited) {
-        try {
-            return (Optional.ofNullable(getMember(groupIdOrPath, userId, includeInherited)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Gets a list of group members viewable by the authenticated user, including inherited members through ancestor
-     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
-     * group and of one or more ancestor group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a list of group members viewable by the authenticated user, including inherited members through ancestor
-     *         groups
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Member> getAllMembers(Object groupIdOrPath) throws RelevantException {
-        return (getAllMembers(groupIdOrPath, null, null));
-    }
-
-    /**
-     * Gets a Pager of group members viewable by the authenticated user, including inherited members through ancestor
-     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
-     * group and of one or more ancestor group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param itemsPerPage  the number of Member instances that will be fetched per page
-     * @return a Pager of group members viewable by the authenticated user, including inherited members through ancestor
-     *         groups
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Member> getAllMembers(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
-        return (getAllMembers(groupIdOrPath, null, null, itemsPerPage));
-    }
-
-    /**
-     * Gets a Stream of group members viewable by the authenticated user, including inherited members through ancestor
-     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
-     * group and of one or more ancestor group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a Stream of group members viewable by the authenticated user, including inherited members through
-     *         ancestor groups
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Member> getAllMembersStream(Object groupIdOrPath) throws RelevantException {
-        return (getAllMembersStream(groupIdOrPath, null, null));
-    }
-
-    /**
-     * Gets a list of group members viewable by the authenticated user, including inherited members through ancestor
-     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
-     * group and of one or more ancestor group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param query         a query string to search for members
-     * @param userIds       filter the results on the given user IDs
-     * @return the group members viewable by the authenticated user, including inherited members through ancestor groups
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Member> getAllMembers(Object groupIdOrPath, String query, List<Long> userIds) throws RelevantException {
-        return (getAllMembers(groupIdOrPath, query, userIds, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Gets a Pager of group members viewable by the authenticated user, including inherited members through ancestor
-     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
-     * group and of one or more ancestor group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param query         a query string to search for members
-     * @param userIds       filter the results on the given user IDs
-     * @param itemsPerPage  the number of Project instances that will be fetched per page
-     * @return a Pager of the group members viewable by the authenticated user, including inherited members through
-     *         ancestor groups
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Member> getAllMembers(Object groupIdOrPath, String query, List<Long> userIds, int itemsPerPage)
-            throws RelevantException {
-        GitLabApiForm form = new GitLabApiForm().withParam("query", query).withParam("user_ids", userIds);
-        return (new Pager<Member>(this, Member.class, itemsPerPage, form.asMap(), "groups",
-                getGroupIdOrPath(groupIdOrPath), "members", "all"));
-    }
-
-    /**
-     * Gets a Stream of group members viewable by the authenticated user, including inherited members through ancestor
-     * groups. Returns multiple times the same user (with different member attributes) when the user is a member of the
-     * group and of one or more ancestor group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/members/all</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param query         a query string to search for members
-     * @param userIds       filter the results on the given user IDs
-     * @return a Stream of the group members viewable by the authenticated user, including inherited members through
-     *         ancestor groups
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Member> getAllMembersStream(Object groupIdOrPath, String query, List<Long> userIds)
-            throws RelevantException {
-        return (getAllMembers(groupIdOrPath, query, userIds, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Adds a user to the list of group members.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/members</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param userId        the user ID of the member to add, required
-     * @param accessLevel   the access level for the new member, required
-     * @return a Member instance for the added user
-     * @throws RelevantException if any exception occurs
-     */
-    public Member addMember(Object groupIdOrPath, Long userId, Integer accessLevel) throws RelevantException {
-        return (addMember(groupIdOrPath, userId, accessLevel, null));
-    }
-
-    /**
-     * Adds a user to the list of group members.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/members</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param userId        the user ID of the member to add, required
-     * @param accessLevel   the access level for the new member, required
-     * @return a Member instance for the added user
-     * @throws RelevantException if any exception occurs
-     */
-    public Member addMember(Object groupIdOrPath, Long userId, AccessLevel accessLevel) throws RelevantException {
-        return (addMember(groupIdOrPath, userId, accessLevel.toValue(), null));
-    }
-
-    /**
-     * Adds a user to the list of group members.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/members</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
-     * @param userId        the user ID of the member to add, required
-     * @param accessLevel   the access level for the new member, required
-     * @param expiresAt     the date the membership in the group will expire, optional
-     * @return a Member instance for the added user
-     * @throws RelevantException if any exception occurs
-     */
-    public Member addMember(Object groupIdOrPath, Long userId, AccessLevel accessLevel, Date expiresAt)
-            throws RelevantException {
-        return (addMember(groupIdOrPath, userId, accessLevel.toValue(), expiresAt));
-    }
-
-    /**
-     * Adds a user to the list of group members.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/members</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
-     * @param userId        the user ID of the member to add, required
-     * @param accessLevel   the access level for the new member, required
-     * @param expiresAt     the date the membership in the group will expire, optional
-     * @return a Member instance for the added user
-     * @throws RelevantException if any exception occurs
-     */
-    public Member addMember(Object groupIdOrPath, Long userId, Integer accessLevel, Date expiresAt)
-            throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("user_id", userId, true)
-                .withParam("access_level", accessLevel, true).withParam("expires_at", expiresAt, false);
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "members");
-        return (response.readEntity(Member.class));
     }
 
     /**
@@ -1399,427 +2689,6 @@ public class GroupApi extends AbstractApi {
     }
 
     /**
-     * Removes member from the group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /groups/:id/members/:user_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
-     * @param userId        the user ID of the member to remove
-     * @throws RelevantException if any exception occurs
-     */
-    public void removeMember(Object groupIdOrPath, Long userId) throws RelevantException {
-        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "members", userId);
-    }
-
-    /**
-     * Syncs the group with its linked LDAP group. Only available to group owners and administrators.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/ldap_sync</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @throws RelevantException if any exception occurs
-     */
-    public void ldapSync(Object groupIdOrPath) throws RelevantException {
-        post(Response.Status.NO_CONTENT, (Form) null, "groups", getGroupIdOrPath(groupIdOrPath), "ldap_sync");
-    }
-
-    /**
-     * Get the list of LDAP group links.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/ldap_group_links</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a list of LDAP group links
-     * @throws RelevantException if any exception occurs
-     */
-    public List<LdapGroupLink> getLdapGroupLinks(Object groupIdOrPath) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "ldap_group_links");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Adds an LDAP group link.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/ldap_group_links</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param cn            the CN of a LDAP group
-     * @param groupAccess   the minimum access level for members of the LDAP group
-     * @param provider      the LDAP provider for the LDAP group
-     * @throws RelevantException if any exception occurs
-     */
-    public void addLdapGroupLink(Object groupIdOrPath, String cn, AccessLevel groupAccess, String provider)
-            throws RelevantException {
-
-        if (groupAccess == null) {
-            throw new RuntimeException("groupAccess cannot be null or empty");
-        }
-
-        addLdapGroupLink(groupIdOrPath, cn, groupAccess.toValue(), provider);
-    }
-
-    /**
-     * Adds an LDAP group link.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/ldap_group_links</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param cn            the CN of a LDAP group
-     * @param groupAccess   the minimum access level for members of the LDAP group
-     * @param provider      the LDAP provider for the LDAP group
-     * @throws RelevantException if any exception occurs
-     */
-    public void addLdapGroupLink(Object groupIdOrPath, String cn, Integer groupAccess, String provider)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("cn", cn, true)
-                .withParam("group_access", groupAccess, true).withParam("provider", provider, true);
-        post(Response.Status.CREATED, formData, "groups", getGroupIdOrPath(groupIdOrPath), "ldap_group_links");
-    }
-
-    /**
-     * Deletes an LDAP group link.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /groups/:id/ldap_group_links/:cn</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param cn            the CN of the LDAP group link to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteLdapGroupLink(Object groupIdOrPath, String cn) throws RelevantException {
-
-        if (cn == null || cn.trim().isEmpty()) {
-            throw new RuntimeException("cn cannot be null or empty");
-        }
-
-        delete(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "ldap_group_links", cn);
-    }
-
-    /**
-     * Deletes an LDAP group link for a specific LDAP provider.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /groups/:id/ldap_group_links/:provider/:cn</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param cn            the CN of the LDAP group link to delete
-     * @param provider      the name of the LDAP provider
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteLdapGroupLink(Object groupIdOrPath, String cn, String provider) throws RelevantException {
-
-        if (cn == null || cn.trim().isEmpty()) {
-            throw new RuntimeException("cn cannot be null or empty");
-        }
-
-        if (provider == null || provider.trim().isEmpty()) {
-            throw new RuntimeException("LDAP provider cannot be null or empty");
-        }
-
-        delete(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "ldap_group_links", provider, cn);
-    }
-
-    /**
-     * Get the list of SAML group links.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/saml_group_links</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a list of SAML group links
-     * @throws RelevantException if any exception occurs
-     */
-    public List<SamlGroupLink> getSamlGroupLinks(Object groupIdOrPath) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "saml_group_links");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Adds an SAML group link.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/saml_group_links</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param samlGroupName the name of the SAML group
-     * @param groupAccess   the minimum access level for members of the SAML group
-     * @throws RelevantException if any exception occurs
-     */
-    public void addSamlGroupLink(Object groupIdOrPath, String samlGroupName, AccessLevel groupAccess)
-            throws RelevantException {
-
-        if (groupAccess == null) {
-            throw new RuntimeException("groupAccess cannot be null or empty");
-        }
-
-        addSamlGroupLink(groupIdOrPath, samlGroupName, groupAccess.toValue());
-    }
-
-    /**
-     * Adds an SAML group link.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/saml_group_links</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param samlGroupName the name of the SAML group
-     * @param groupAccess   the minimum access level for members of the SAML group
-     * @param memberRoleId  the id of the custom member role to assign
-     * @throws RelevantException if any exception occurs
-     */
-    public void addSamlGroupLink(Object groupIdOrPath, String samlGroupName, AccessLevel groupAccess, int memberRoleId)
-            throws RelevantException {
-
-        if (groupAccess == null) {
-            throw new RuntimeException("groupAccess cannot be null or empty");
-        }
-
-        addSamlGroupLink(groupIdOrPath, samlGroupName, groupAccess.toValue(), memberRoleId);
-    }
-
-    /**
-     * Adds an SAML group link.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/saml_group_links</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param samlGroupName the name of the SAML group
-     * @param groupAccess   the minimum access level for members of the SAML group
-     * @throws RelevantException if any exception occurs
-     */
-    public void addSamlGroupLink(Object groupIdOrPath, String samlGroupName, Integer groupAccess)
-            throws RelevantException {
-        addSamlGroupLink(groupIdOrPath, samlGroupName, groupAccess, null);
-    }
-
-    /**
-     * Adds an SAML group link.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/saml_group_links</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param samlGroupName the name of the SAML group
-     * @param groupAccess   the minimum access level for members of the SAML group
-     * @param memberRoleId  the id of the custom member role to assign
-     * @throws RelevantException if any exception occurs
-     */
-    public void addSamlGroupLink(Object groupIdOrPath, String samlGroupName, Integer groupAccess, Integer memberRoleId)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("saml_group_name", samlGroupName, true)
-                .withParam("access_level", groupAccess, true).withParam("member_role_id", memberRoleId);
-        post(Response.Status.CREATED, formData, "groups", getGroupIdOrPath(groupIdOrPath), "saml_group_links");
-    }
-
-    /**
-     * Deletes an SAML group link.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /groups/:id/saml_group_links/:cn</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param samlGroupName the name of the SAML group to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteSamlGroupLink(Object groupIdOrPath, String samlGroupName) throws RelevantException {
-
-        if (samlGroupName == null || samlGroupName.trim().isEmpty()) {
-            throw new RuntimeException("samlGroupName cannot be null or empty");
-        }
-
-        delete(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "saml_group_links", samlGroupName);
-    }
-
-    /**
-     * Get list of a group's variables.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/variables</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a list of variables belonging to the specified group
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Variable> getVariables(Object groupIdOrPath) throws RelevantException {
-        return (getVariables(groupIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of variables for the specified group in the specified page range.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/variables</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param page          the page to get
-     * @param perPage       the number of Variable instances per page
-     * @return a list of variables belonging to the specified group in the specified page range
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Variable> getVariables(Object groupIdOrPath, int page, int perPage) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "variables");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a Pager of variables belonging to the specified group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/variables</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param itemsPerPage  the number of Variable instances that will be fetched per page
-     * @return a Pager of variables belonging to the specified group
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Variable> getVariables(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<Variable>(this, Variable.class, itemsPerPage, null, "groups", getGroupIdOrPath(groupIdOrPath),
-                "variables"));
-    }
-
-    /**
-     * Get a Stream of variables belonging to the specified group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/variables</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a Stream of variables belonging to the specified group
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Variable> getVariablesStream(Object groupIdOrPath) throws RelevantException {
-        return (getVariables(groupIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get the details of a group variable.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/variables/:key</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param key           the key of an existing variable, required
-     * @return the Variable instance for the specified group variable
-     * @throws RelevantException if any exception occurs
-     */
-    public Variable getVariable(Object groupIdOrPath, String key) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "variables", key);
-        return (response.readEntity(Variable.class));
-    }
-
-    /**
-     * Get the details of a group variable as an Optional instance.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/variables/:key</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param key           the key of an existing variable, required
-     * @return the Variable for the specified group variable as an Optional instance
-     */
-    public Optional<Variable> getOptionalVariable(Object groupIdOrPath, String key) {
-        try {
-            return (Optional.ofNullable(getVariable(groupIdOrPath, key)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Create a new group variable.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/variables</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
-     * @param key           the key of a variable; must have no more than 255 characters; only A-Z, a-z, 0-9, and _ are
-     *                      allowed, required
-     * @param value         the value for the variable, required
-     * @param isProtected   whether the variable is protected, optional
-     * @return a Variable instance with the newly created variable
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Variable createVariable(Object groupIdOrPath, String key, String value, Boolean isProtected)
-            throws RelevantException {
-
-        return createVariable(groupIdOrPath, key, value, isProtected, false);
-    }
-
-    /**
-     * Create a new group variable.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/variables</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
-     * @param key           the key of a variable; must have no more than 255 characters; only A-Z, a-z, 0-9, and _ are
-     *                      allowed, required
-     * @param value         the value for the variable, required
-     * @param isProtected   whether the variable is protected, optional
-     * @param masked        whether the variable is masked, optional
-     * @return a Variable instance with the newly created variable
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Variable createVariable(Object groupIdOrPath, String key, String value, Boolean isProtected, Boolean masked)
-            throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("key", key, true).withParam("value", value, true)
-                .withParam("masked", masked).withParam("protected", isProtected);
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "variables");
-        return (response.readEntity(Variable.class));
-    }
-
-    /**
      * Update a group variable.
      *
      * <pre>
@@ -1867,875 +2736,6 @@ public class GroupApi extends AbstractApi {
                 "variables",
                 key);
         return (response.readEntity(Variable.class));
-    }
-
-    /**
-     * Deletes a group variable.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /groups/:id/variables/:key</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
-     * @param key           the key of an existing variable, required
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteVariable(Object groupIdOrPath, String key) throws RelevantException {
-        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "variables", key);
-    }
-
-    /**
-     * Transfer a project to the Group namespace. Available only for admin users.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/projects/:project_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath   the group ID, path of the group, or a Group instance holding the group ID or path,
-     *                        required
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
-     * @return the transferred Project instance
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Project transferProject(Object groupIdOrPath, Object projectIdOrPath) throws RelevantException {
-        Response response = post(
-                Response.Status.CREATED,
-                (Form) null,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath));
-        return (response.readEntity(Project.class));
-    }
-
-    /**
-     * Get a List of the group audit events viewable by Maintainer or an Owner of the group.
-     *
-     * <pre>
-     * <code>GET /groups/:id/audit_events</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param createdAfter  Group audit events created on or after the given time.
-     * @param createdBefore Group audit events created on or before the given time.
-     * @return a List of group Audit events
-     * @throws RelevantException if any exception occurs
-     */
-    public List<AuditEvent> getAuditEvents(Object groupIdOrPath, Date createdAfter, Date createdBefore)
-            throws RelevantException {
-        return (getAuditEvents(groupIdOrPath, createdAfter, createdBefore, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of the group audit events viewable by Maintainer or an Owner of the group.
-     *
-     * <pre>
-     * <code>GET /groups/:id/audit_events</code>
-     * </pre>
-     *
-     * @param groupIdOrPath  the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param created_after  Group audit events created on or after the given time.
-     * @param created_before Group audit events created on or before the given time.
-     * @param itemsPerPage   the number of Audit Event instances that will be fetched per page
-     * @return a Pager of group Audit events
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<AuditEvent> getAuditEvents(
-            Object groupIdOrPath,
-            Date created_after,
-            Date created_before,
-            int itemsPerPage) throws RelevantException {
-        Form form = new GitLabApiForm().withParam("created_before", ISO8601.toString(created_after, false))
-                .withParam("created_after", ISO8601.toString(created_before, false));
-        return (new Pager<AuditEvent>(this, AuditEvent.class, itemsPerPage, form.asMap(), "groups",
-                getGroupIdOrPath(groupIdOrPath), "audit_events"));
-    }
-
-    /**
-     * Get a Stream of the group audit events viewable by Maintainer or an Owner of the group.
-     *
-     * <pre>
-     * <code>GET /groups/:id/audit_events</code>
-     * </pre>
-     *
-     * @param groupIdOrPath  the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param created_after  Group audit events created on or after the given time.
-     * @param created_before Group audit events created on or before the given time.
-     * @return a Stream of group Audit events
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<AuditEvent> getAuditEventsStream(Object groupIdOrPath, Date created_after, Date created_before)
-            throws RelevantException {
-        return (getAuditEvents(groupIdOrPath, created_after, created_before, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a specific audit event of a group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/audit_events/:id_audit_event</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param auditEventId  the auditEventId, required
-     * @return the group Audit event
-     * @throws RelevantException if any exception occurs
-     */
-    public AuditEvent getAuditEvent(Object groupIdOrPath, Long auditEventId) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "audit_events",
-                auditEventId);
-        return (response.readEntity(AuditEvent.class));
-    }
-
-    /**
-     * Get a List of the group access requests viewable by the authenticated user.
-     *
-     * <pre>
-     * <code>GET /group/:id/access_requests</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a List of project AccessRequest instances accessible by the authenticated user
-     * @throws RelevantException if any exception occurs
-     */
-    public List<AccessRequest> getAccessRequests(Object groupIdOrPath) throws RelevantException {
-        return (getAccessRequests(groupIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of the group access requests viewable by the authenticated user.
-     *
-     * <pre>
-     * <code>GET /groups/:id/access_requests</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param itemsPerPage  the number of AccessRequest instances that will be fetched per page
-     * @return a Pager of group AccessRequest instances accessible by the authenticated user
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<AccessRequest> getAccessRequests(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<AccessRequest>(this, AccessRequest.class, itemsPerPage, null, "groups",
-                getGroupIdOrPath(groupIdOrPath), "access_requests"));
-    }
-
-    /**
-     * Get a Stream of the group access requests viewable by the authenticated user.
-     *
-     * <pre>
-     * <code>GET /groups/:id/access_requests</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a Stream of group AccessRequest instances accessible by the authenticated user
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<AccessRequest> getAccessRequestsStream(Object groupIdOrPath) throws RelevantException {
-        return (getAccessRequests(groupIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Requests access for the authenticated user to the specified group.
-     *
-     * <pre>
-     * <code>POST /groups/:id/access_requests</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return the created AccessRequest instance
-     * @throws RelevantException if any exception occurs
-     */
-    public AccessRequest requestAccess(Object groupIdOrPath) throws RelevantException {
-        Response response = post(
-                Response.Status.CREATED,
-                (Form) null,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "access_requests");
-        return (response.readEntity(AccessRequest.class));
-    }
-
-    /**
-     * Approve access for the specified user to the specified group.
-     *
-     * <pre>
-     * <code>PUT /groups/:id/access_requests/:user_id/approve</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param userId        the user ID to approve access for
-     * @param accessLevel   the access level the user is approved for, if null will be developer (30)
-     * @return the approved AccessRequest instance
-     * @throws RelevantException if any exception occurs
-     */
-    public AccessRequest approveAccessRequest(Object groupIdOrPath, Long userId, AccessLevel accessLevel)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("access_level", accessLevel);
-        Response response = this.putWithFormData(
-                Response.Status.CREATED,
-                formData,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "access_requests",
-                userId,
-                "approve");
-        return (response.readEntity(AccessRequest.class));
-    }
-
-    /**
-     * Deny access for the specified user to the specified group.
-     *
-     * <pre>
-     * <code>DELETE /groups/:id/access_requests/:user_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param userId        the user ID to deny access for
-     * @throws RelevantException if any exception occurs
-     */
-    public void denyAccessRequest(Object groupIdOrPath, Long userId) throws RelevantException {
-        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "access_requests", userId);
-    }
-
-    /**
-     * Gets a list of a group's badges and its group badges.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/badges</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return a List of Badge instances for the specified group
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Badge> getBadges(Object groupIdOrPath) throws RelevantException {
-        return getBadges(groupIdOrPath, null);
-    }
-
-    /**
-     * Gets a list of a group's badges, optionally filtered by badge name.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/badges?name=:name</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param badgeName     the badge name to filter on; ignored when {@code null}
-     * @return all badges of the GitLab item filtered on name
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Badge> getBadges(Object groupIdOrPath, String badgeName) throws RelevantException {
-        Form queryParam = new GitLabApiForm().withParam("name", badgeName);
-        Response response = get(
-                Response.Status.OK,
-                queryParam.asMap(),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "badges");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Gets a badge of a group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/badges/:badge_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param badgeId       the ID of the badge to get
-     * @return a Badge instance for the specified group/badge ID pair
-     * @throws RelevantException if any exception occurs
-     */
-    public Badge getBadge(Object groupIdOrPath, Long badgeId) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "badges", badgeId);
-        return (response.readEntity(Badge.class));
-    }
-
-    /**
-     * Get an Optional instance with the value for the specified badge.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/badges/:badge_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param badgeId       the ID of the badge to get
-     * @return an Optional instance with the specified badge as the value
-     */
-    public Optional<Badge> getOptionalBadge(Object groupIdOrPath, Long badgeId) {
-        try {
-            return (Optional.ofNullable(getBadge(groupIdOrPath, badgeId)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Add a badge to a group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/badges</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param linkUrl       the URL of the badge link
-     * @param imageUrl      the URL of the image link
-     * @return a Badge instance for the added badge
-     * @throws RelevantException if any exception occurs
-     */
-    public Badge addBadge(Object groupIdOrPath, String linkUrl, String imageUrl) throws RelevantException {
-        return addBadge(groupIdOrPath, null, linkUrl, imageUrl);
-    }
-
-    /**
-     * Add a badge to a group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/badges</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param name          The name to give the badge (may be null)
-     * @param linkUrl       the URL of the badge link
-     * @param imageUrl      the URL of the image link
-     * @return A Badge instance for the added badge
-     * @throws RelevantException if any exception occurs
-     */
-    public Badge addBadge(Object groupIdOrPath, String name, String linkUrl, String imageUrl) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("name", name, false).withParam("link_url", linkUrl, true)
-                .withParam("image_url", imageUrl, true);
-        Response response = post(Response.Status.OK, formData, "groups", getGroupIdOrPath(groupIdOrPath), "badges");
-        return (response.readEntity(Badge.class));
-    }
-
-    /**
-     * Edit a badge of a group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /groups/:id/badges</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param badgeId       the ID of the badge to get
-     * @param linkUrl       the URL of the badge link
-     * @param imageUrl      the URL of the image link
-     * @return a Badge instance for the editted badge
-     * @throws RelevantException if any exception occurs
-     */
-    public Badge editBadge(Object groupIdOrPath, Long badgeId, String linkUrl, String imageUrl)
-            throws RelevantException {
-        return (editBadge(groupIdOrPath, badgeId, null, linkUrl, imageUrl));
-    }
-
-    /**
-     * Edit a badge of a group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /groups/:id/badges</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param badgeId       the ID of the badge to edit
-     * @param name          The name of the badge to edit (may be null)
-     * @param linkUrl       the URL of the badge link
-     * @param imageUrl      the URL of the image link
-     * @return a Badge instance for the edited badge
-     * @throws RelevantException if any exception occurs
-     */
-    public Badge editBadge(Object groupIdOrPath, Long badgeId, String name, String linkUrl, String imageUrl)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("name", name, false)
-                .withParam("link_url", linkUrl, false).withParam("image_url", imageUrl, false);
-        Response response = putWithFormData(
-                Response.Status.OK,
-                formData,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "badges",
-                badgeId);
-        return (response.readEntity(Badge.class));
-    }
-
-    /**
-     * Remove a badge from a group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /groups/:id/badges/:badge_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param badgeId       the ID of the badge to remove
-     * @throws RelevantException if any exception occurs
-     */
-    public void removeBadge(Object groupIdOrPath, Long badgeId) throws RelevantException {
-        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "badges", badgeId);
-    }
-
-    /**
-     * Returns how the link_url and image_url final URLs would be after resolving the placeholder interpolation.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/badges/render</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param linkUrl       the URL of the badge link
-     * @param imageUrl      the URL of the image link
-     * @return a Badge instance for the rendered badge
-     * @throws RelevantException if any exception occurs
-     */
-    public Badge previewBadge(Object groupIdOrPath, String linkUrl, String imageUrl) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("link_url", linkUrl, true)
-                .withParam("image_url", imageUrl, true);
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "badges",
-                "render");
-        return (response.readEntity(Badge.class));
-    }
-
-    /**
-     * Uploads and sets the project avatar for the specified group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /groups/:id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param avatarFile    the File instance of the avatar file to upload
-     * @return the updated Group instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Group setGroupAvatar(Object groupIdOrPath, File avatarFile) throws RelevantException {
-        Response response = putUpload(
-                Response.Status.OK,
-                "avatar",
-                avatarFile,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath));
-        return (response.readEntity(Group.class));
-    }
-
-    /**
-     * Gets the group avatar. Only working with GitLab 14.0 and above.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/avatar</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path
-     * @return an InputStream to read the raw file from
-     * @throws RelevantException if any exception occurs
-     */
-    public InputStream getAvatar(Object groupIdOrPath) throws RelevantException {
-
-        Response response = getWithAccepts(
-                Response.Status.OK,
-                null,
-                MediaType.WILDCARD,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "avatar");
-        return (response.readEntity(InputStream.class));
-    }
-
-    /**
-     * Share group with another group. Returns 200 and the group details on success.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/share</code>
-     * </pre>
-     *
-     * @param groupIdOrPath    the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param shareWithGroupId the ID of the group to share with, required
-     * @param groupAccess      the access level to grant the group, required
-     * @param expiresAt        expiration date of the share, optional
-     * @return a Group instance holding the details of the shared group
-     * @throws RelevantException if any exception occurs
-     */
-    public Group shareGroup(Object groupIdOrPath, Long shareWithGroupId, AccessLevel groupAccess, Date expiresAt)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("group_id", shareWithGroupId, true)
-                .withParam("group_access", groupAccess, true).withParam("expires_at", expiresAt);
-        Response response = post(Response.Status.OK, formData, "groups", getGroupIdOrPath(groupIdOrPath), "share");
-        return (response.readEntity(Group.class));
-    }
-
-    /**
-     * Unshare the group from another group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /groups/:id/share/:group_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath     the group ID, path of the group, or a Group instance holding the group ID or path
-     * @param sharedWithGroupId the ID of the group to unshare with, required
-     * @throws RelevantException if any exception occurs
-     */
-    public void unshareGroup(Object groupIdOrPath, Long sharedWithGroupId) throws RelevantException {
-        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "share", sharedWithGroupId);
-    }
-
-    /**
-     * Get all custom attributes for the specified group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/custom_attributes</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @return a list of group's CustomAttributes
-     * @throws RelevantException if any exception occurs
-     */
-    public List<CustomAttribute> getCustomAttributes(final Object groupIdOrPath) throws RelevantException {
-        return (getCustomAttributes(groupIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of custom attributes for the specified group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/custom_attributes</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param itemsPerPage  the number of items per page
-     * @return a Pager of group's custom attributes
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<CustomAttribute> getCustomAttributes(final Object groupIdOrPath, int itemsPerPage)
-            throws RelevantException {
-        return (new Pager<CustomAttribute>(this, CustomAttribute.class, itemsPerPage, null, "groups",
-                getGroupIdOrPath(groupIdOrPath), "custom_attributes"));
-    }
-
-    /**
-     * Get a Stream of all custom attributes for the specified group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/custom_attributes</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @return a Stream of group's custom attributes
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<CustomAttribute> getCustomAttributesStream(final Object groupIdOrPath) throws RelevantException {
-        return (getCustomAttributes(groupIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a single custom attribute for the specified group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/custom_attributes/:key</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param key           the key for the custom attribute
-     * @return a CustomAttribute instance for the specified key
-     * @throws RelevantException if any exception occurs
-     */
-    public CustomAttribute getCustomAttribute(final Object groupIdOrPath, final String key) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "custom_attributes",
-                key);
-        return (response.readEntity(CustomAttribute.class));
-    }
-
-    /**
-     * Get an Optional instance with the value for a single custom attribute for the specified group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/custom_attributes/:key</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance, required
-     * @param key           the key for the custom attribute, required
-     * @return an Optional instance with the value for a single custom attribute for the specified group
-     */
-    public Optional<CustomAttribute> getOptionalCustomAttribute(final Object groupIdOrPath, final String key) {
-        try {
-            return (Optional.ofNullable(getCustomAttribute(groupIdOrPath, key)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Set a custom attribute for the specified group. The attribute will be updated if it already exists, or newly
-     * created otherwise.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /groups/:id/custom_attributes/:key</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param key           the key for the custom attribute
-     * @param value         the value for the customAttribute
-     * @return a CustomAttribute instance for the updated or created custom attribute
-     * @throws RelevantException if any exception occurs
-     */
-    public CustomAttribute setCustomAttribute(final Object groupIdOrPath, final String key, final String value)
-            throws RelevantException {
-
-        if (Objects.isNull(key) || key.trim().isEmpty()) {
-            throw new IllegalArgumentException("Key cannot be null or empty");
-        }
-        if (Objects.isNull(value) || value.trim().isEmpty()) {
-            throw new IllegalArgumentException("Value cannot be null or empty");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("value", value);
-        Response response = putWithFormData(
-                Response.Status.OK,
-                formData,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "custom_attributes",
-                key);
-        return (response.readEntity(CustomAttribute.class));
-    }
-
-    /**
-     * Delete a custom attribute for the specified group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /groups/:id/custom_attributes/:key</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param key           the key of the custom attribute to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteCustomAttribute(final Object groupIdOrPath, final String key) throws RelevantException {
-
-        if (Objects.isNull(key) || key.trim().isEmpty()) {
-            throw new IllegalArgumentException("Key can't be null or empty");
-        }
-
-        delete(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "custom_attributes", key);
-    }
-
-    /**
-     * Lists group iterations.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/iterations</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param filter        the iteration filter
-     * @return the list of group iterations
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Iteration> listGroupIterations(Object groupIdOrPath, IterationFilter filter) throws RelevantException {
-        MultivaluedMap<String, String> queryParams = (filter == null) ? null
-                : new GitLabApiForm(filter.getQueryParams()).asMap();
-        Response response = get(
-                Response.Status.OK,
-                queryParams,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "iterations");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a list of group access tokens.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/access_tokens</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @return the list of GroupAccessToken instances
-     * @throws RelevantException if any exception occurs
-     */
-    public List<GroupAccessToken> getGroupAccessTokens(Object groupIdOrPath) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "access_tokens");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a group access token by ID.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/access_tokens/:token_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param tokenId       ID of the group access token
-     * @return the GroupAccessToken instance
-     * @throws RelevantException if any exception occurs
-     */
-    public GroupAccessToken getGroupAccessToken(Object groupIdOrPath, Long tokenId) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "access_tokens",
-                tokenId);
-        return (response.readEntity(GroupAccessToken.class));
-    }
-
-    /**
-     * Create a group access token. You must have the Owner role for the group to create group access tokens.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/access_tokens</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param name          the name of the group access token, required
-     * @param expiresAt     the expiration date of the group access token, optional
-     * @param scopes        an array of scopes of the group access token
-     * @param accessLevel   Access level. Valid values are {@link AccessLevel#GUEST}, {@link AccessLevel#REPORTER},
-     *                      {@link AccessLevel#DEVELOPER}, {@link AccessLevel#MAINTAINER}, and
-     *                      {@link AccessLevel#OWNER}.
-     * @param description   the description value
-     * @return the created GroupAccessToken instance
-     * @throws RelevantException if any exception occurs
-     */
-    public GroupAccessToken createGroupAccessToken(
-            Object groupIdOrPath,
-            String name,
-            String description,
-            Date expiresAt,
-            Scope[] scopes,
-            AccessLevel accessLevel) throws RelevantException {
-        if (scopes == null || scopes.length == 0) {
-            throw new RuntimeException("scopes cannot be null or empty");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("name", name, true).withParam("description", description)
-                .withParam("scopes", Arrays.asList(scopes)).withParam("expires_at", ISO8601.dateOnly(expiresAt))
-                .withParam("access_level", accessLevel);
-
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "access_tokens");
-        return (response.readEntity(GroupAccessToken.class));
-    }
-
-    /**
-     * Rotate a group access token. Revokes the previous token and creates a new token that expires in one week.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/access_tokens/:token_id/rotate</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param tokenId       ID of the group access token
-     * @return the updated GroupAccessToken instance
-     * @throws RelevantException if any exception occurs
-     */
-    public GroupAccessToken rotateGroupAccessToken(Object groupIdOrPath, Long tokenId) throws RelevantException {
-        return rotateGroupAccessToken(groupIdOrPath, tokenId, null);
-    }
-
-    /**
-     * Rotate a group access token. Revokes the previous token and creates a new token that expires in one week.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/access_tokens/:token_id/rotate</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param tokenId       ID of the group access token
-     * @param expiresAt     Expiration date of the access token
-     * @return the updated GroupAccessToken instance
-     * @throws RelevantException if any exception occurs
-     */
-    public GroupAccessToken rotateGroupAccessToken(Object groupIdOrPath, Long tokenId, Date expiresAt)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("expires_at", ISO8601.dateOnly(expiresAt));
-
-        Response response = post(
-                Response.Status.OK,
-                formData,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "access_tokens",
-                tokenId,
-                "rotate");
-        return (response.readEntity(GroupAccessToken.class));
-    }
-
-    /**
-     * Revoke a group access token.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /groups/:id/access_tokens/:token_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param tokenId       ID of the group access token
-     * @throws RelevantException if any exception occurs
-     */
-    public void revokeGroupAccessToken(Object groupIdOrPath, Long tokenId) throws RelevantException {
-        delete(Response.Status.NO_CONTENT, null, "groups", getGroupIdOrPath(groupIdOrPath), "access_tokens", tokenId);
-    }
-
-    /**
-     * Add a group hook
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/hooks</code>
-     * </pre>
-     *
-     * @param groupIdOrPath   the group in the form of an Long(ID), String(path), or Group instance
-     * @param groupHookParams webhook creation options
-     * @return the result
-     * @throws RelevantException if any exception occurs
-     */
-    public GroupHook addWebhook(Object groupIdOrPath, GroupHookParams groupHookParams) throws RelevantException {
-        Response response = post(
-                Response.Status.CREATED,
-                new GitLabApiForm(groupHookParams.getForm()),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "hooks");
-        return (response.readEntity(GroupHook.class));
-    }
-
-    /**
-     * Get all uploads of the group sorted by created_at in descending order.
-     * <p>
-     * You must have at least the Maintainer role to use this endpoint.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/uploads</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance, required
-     * @return list of uploaded files
-     * @throws RelevantException if any exception occurs
-     */
-    public List<UploadedFile> getUploadFiles(Object groupIdOrPath) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "groups", getGroupIdOrPath(groupIdOrPath), "uploads");
-        return (response.readEntity(new GenericType<>() {
-        }));
     }
 
 }

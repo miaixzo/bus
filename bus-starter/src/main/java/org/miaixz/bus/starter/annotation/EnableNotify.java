@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.notify.NotifyConfiguration;
 
@@ -37,7 +37,7 @@ import org.miaixz.bus.starter.notify.NotifyConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE })
-@Import({ NotifyConfiguration.class })
+@ImportAutoConfiguration(NotifyConfiguration.class)
 public @interface EnableNotify {
 
 }

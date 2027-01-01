@@ -95,163 +95,14 @@ public class ExternalStatusCheckEvent implements Serializable {
     }
 
     /**
-     * Returns the object kind.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getObjectKind() {
-        return objectKind;
-    }
-
-    /**
-     * Sets the object kind.
-     *
-     * @param objectKind the object kind value
-     */
-
-    public void setObjectKind(String objectKind) {
-        this.objectKind = objectKind;
-    }
-
-    /**
-     * Returns the event type.
-     *
-     * @return the result
-     */
-
-    public String getEventType() {
-        return eventType;
-    }
-
-    /**
-     * Sets the event type.
-     *
-     * @param eventType the event type value
-     */
-
-    public void setEventType(String eventType) {
-        this.eventType = eventType;
-    }
-
-    /**
-     * Returns the user.
-     *
-     * @return the result
-     */
-
-    public EventUser getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the user.
-     *
-     * @param user the user value
-     */
-
-    public void setUser(EventUser user) {
-        this.user = user;
-    }
-
-    /**
-     * Returns the project.
-     *
-     * @return the result
-     */
-
-    public EventProject getProject() {
-        return project;
-    }
-
-    /**
-     * Sets the project.
-     *
-     * @param project the project value
-     */
-
-    public void setProject(EventProject project) {
-        this.project = project;
-    }
-
-    /**
-     * Returns the repository.
-     *
-     * @return the result
-     */
-
-    public EventRepository getRepository() {
-        return repository;
-    }
-
-    /**
-     * Sets the repository.
-     *
-     * @param repository the repository value
-     */
-
-    public void setRepository(EventRepository repository) {
-        this.repository = repository;
-    }
-
-    /**
-     * Returns the object attributes.
-     *
-     * @return the result
-     */
-
-    public ObjectAttributes getObjectAttributes() {
-        return this.objectAttributes;
-    }
-
-    /**
-     * Sets the object attributes.
-     *
-     * @param objectAttributes the object attributes value
-     */
-
-    public void setObjectAttributes(ObjectAttributes objectAttributes) {
-        this.objectAttributes = objectAttributes;
-    }
-
-    /**
-     * Returns the labels.
-     *
-     * @return the result
-     */
-
-    public List<EventLabel> getLabels() {
-        return labels;
-    }
-
-    /**
-     * Sets the labels.
-     *
-     * @param labels the labels value
-     */
-
-    public void setLabels(List<EventLabel> labels) {
-        this.labels = labels;
-    }
-
-    /**
-     * Returns the changes.
-     *
-     * @return the result
-     */
-
-    public MergeRequestChanges getChanges() {
-        return changes;
-    }
-
-    /**
-     * Sets the changes.
-     *
-     * @param changes the changes value
-     */
-
-    public void setChanges(MergeRequestChanges changes) {
-        this.changes = changes;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -265,13 +116,23 @@ public class ExternalStatusCheckEvent implements Serializable {
     }
 
     /**
-     * Sets the assignees.
+     * Returns the changes.
      *
-     * @param assignees the assignees value
+     * @return the result
      */
 
-    public void setAssignees(List<Assignee> assignees) {
-        this.assignees = assignees;
+    public MergeRequestChanges getChanges() {
+        return changes;
+    }
+
+    /**
+     * Returns the event type.
+     *
+     * @return the result
+     */
+
+    public String getEventType() {
+        return eventType;
     }
 
     /**
@@ -285,6 +146,96 @@ public class ExternalStatusCheckEvent implements Serializable {
     }
 
     /**
+     * Returns the labels.
+     *
+     * @return the result
+     */
+
+    public List<EventLabel> getLabels() {
+        return labels;
+    }
+
+    /**
+     * Returns the object attributes.
+     *
+     * @return the result
+     */
+
+    public ObjectAttributes getObjectAttributes() {
+        return this.objectAttributes;
+    }
+
+    /**
+     * Returns the object kind.
+     *
+     * @return the result
+     */
+
+    public String getObjectKind() {
+        return objectKind;
+    }
+
+    /**
+     * Returns the project.
+     *
+     * @return the result
+     */
+
+    public EventProject getProject() {
+        return project;
+    }
+
+    /**
+     * Returns the repository.
+     *
+     * @return the result
+     */
+
+    public EventRepository getRepository() {
+        return repository;
+    }
+
+    /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public EventUser getUser() {
+        return user;
+    }
+
+    /**
+     * Sets the assignees.
+     *
+     * @param assignees the assignees value
+     */
+
+    public void setAssignees(List<Assignee> assignees) {
+        this.assignees = assignees;
+    }
+
+    /**
+     * Sets the changes.
+     *
+     * @param changes the changes value
+     */
+
+    public void setChanges(MergeRequestChanges changes) {
+        this.changes = changes;
+    }
+
+    /**
+     * Sets the event type.
+     *
+     * @param eventType the event type value
+     */
+
+    public void setEventType(String eventType) {
+        this.eventType = eventType;
+    }
+
+    /**
      * Sets the external approval rule.
      *
      * @param externalApprovalRule the external approval rule value
@@ -295,14 +246,63 @@ public class ExternalStatusCheckEvent implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the labels.
      *
-     * @return the result
+     * @param labels the labels value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setLabels(List<EventLabel> labels) {
+        this.labels = labels;
+    }
+
+    /**
+     * Sets the object attributes.
+     *
+     * @param objectAttributes the object attributes value
+     */
+
+    public void setObjectAttributes(ObjectAttributes objectAttributes) {
+        this.objectAttributes = objectAttributes;
+    }
+
+    /**
+     * Sets the object kind.
+     *
+     * @param objectKind the object kind value
+     */
+
+    public void setObjectKind(String objectKind) {
+        this.objectKind = objectKind;
+    }
+
+    /**
+     * Sets the project.
+     *
+     * @param project the project value
+     */
+
+    public void setProject(EventProject project) {
+        this.project = project;
+    }
+
+    /**
+     * Sets the repository.
+     *
+     * @param repository the repository value
+     */
+
+    public void setRepository(EventRepository repository) {
+        this.repository = repository;
+    }
+
+    /**
+     * Sets the user.
+     *
+     * @param user the user value
+     */
+
+    public void setUser(EventUser user) {
+        this.user = user;
     }
 
 }

@@ -44,6 +44,16 @@ public enum ElementName {
     f;
 
     /**
+     * Checks if the given element name matches the current enum instance.
+     *
+     * @param elementName The element name string to match.
+     * @return {@code true} if the element name matches, {@code false} otherwise.
+     */
+    public boolean match(final String elementName) {
+        return this.name().equals(elementName);
+    }
+
+    /**
      * Parses the given element name string into an {@code ElementName} enum.
      *
      * @param elementName The element name string.
@@ -55,16 +65,6 @@ public enum ElementName {
         } catch (final Exception ignore) {
         }
         return null;
-    }
-
-    /**
-     * Checks if the given element name matches the current enum instance.
-     *
-     * @param elementName The element name string to match.
-     * @return {@code true} if the element name matches, {@code false} otherwise.
-     */
-    public boolean match(final String elementName) {
-        return this.name().equals(elementName);
     }
 
 }

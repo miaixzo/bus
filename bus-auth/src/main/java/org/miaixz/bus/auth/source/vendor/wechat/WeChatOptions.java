@@ -156,35 +156,24 @@ public record WeChatOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
-     * Reports whether a variant belongs to the closed WeChat profile set.
+     * Returns a diagnostic representation without client, credential-reference, callback, or organization values.
      *
-     * @param variant candidate variant
-     * @return {@code true} only for one of the seven frozen variants
+     * @return redacted immutable options summary
      */
-    private static boolean supported(final Vendor.Variant variant) {
-        return WeChatManifest.OPEN.equals(variant) || WeChatManifest.MP.equals(variant)
-                || WeChatManifest.MINI.equals(variant) || WeChatManifest.EE.equals(variant)
-                || WeChatManifest.EE_QRCODE.equals(variant) || WeChatManifest.EE_WEB.equals(variant)
-                || WeChatManifest.EE_ENTERPRISE.equals(variant);
+    @Override
+    public String toString() {
+        return "WeChatOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
+                + Builder.REDACTED_VALUE + Symbol.C_BRACKET_RIGHT;
     }
 
     /**
-     * Copies and validates caller-supplied scope strings without changing their order.
+     * Returns this immutable configuration implementation type.
      *
-     * @param values caller-supplied scope values
-     * @return immutable unique scope values
-     * @throws ValidateException if a scope is blank or duplicated
+     * @return exact Options implementation class
      */
-    private static List<String> scopes(final List<String> values) {
-        final List<String> copy = new ArrayList<>(values.size());
-        for (String value : values) {
-            final String scope = Assert.notBlank(value, "WeChat scope must not be blank");
-            if (copy.contains(scope)) {
-                throw new ValidateException("WeChat scopes must be unique");
-            }
-            copy.add(scope);
-        }
-        return List.copyOf(copy);
+    @Override
+    public Class<WeChatOptions> type() {
+        return WeChatOptions.class;
     }
 
     /**
@@ -250,25 +239,6 @@ public record WeChatOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
-     * Normalizes and validates a variant that accepts exactly one scope value.
-     *
-     * @param scopes   immutable explicit scopes
-     * @param required sole allowed and default scope
-     * @param label    variant validation label
-     * @return immutable singleton scope list
-     * @throws ValidateException if explicit scopes differ from the required value
-     */
-    private static List<String> singleScope(final List<String> scopes, final String required, final String label) {
-        if (scopes.isEmpty()) {
-            return List.of(required);
-        }
-        if (scopes.size() != 1 || !required.equals(scopes.get(0))) {
-            throw new ValidateException(label + " scope must be exactly " + required);
-        }
-        return scopes;
-    }
-
-    /**
      * Normalizes Official Account scope to exactly one documented identity mode.
      *
      * @param scopes immutable explicit scopes
@@ -283,19 +253,6 @@ public record WeChatOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
             throw new ValidateException("WeChat Official Account scope must be snsapi_userinfo or snsapi_base");
         }
         return scopes;
-    }
-
-    /**
-     * Requires a proprietary variant to carry no protocol scope.
-     *
-     * @param scopes selected variant scopes
-     * @param label  variant validation label
-     * @throws ValidateException if a scope is present
-     */
-    private static void requireNoScopes(final List<String> scopes, final String label) {
-        if (!scopes.isEmpty()) {
-            throw new ValidateException(label + " options prohibit scope values");
-        }
     }
 
     /**
@@ -317,6 +274,91 @@ public record WeChatOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
         if (!loginType.isEmpty() || !agentId.isEmpty() || !language.isEmpty() || !userType.isEmpty()) {
             throw new ValidateException(label + " options prohibit WeCom variant selectors");
         }
+    }
+
+    /**
+     * Requires a proprietary variant to carry no protocol scope.
+     *
+     * @param scopes selected variant scopes
+     * @param label  variant validation label
+     * @throws ValidateException if a scope is present
+     */
+    private static void requireNoScopes(final List<String> scopes, final String label) {
+        if (!scopes.isEmpty()) {
+            throw new ValidateException(label + " options prohibit scope values");
+        }
+    }
+
+    /**
+     * Copies and validates caller-supplied scope strings without changing their order.
+     *
+     * @param values caller-supplied scope values
+     * @return immutable unique scope values
+     * @throws ValidateException if a scope is blank or duplicated
+     */
+    private static List<String> scopes(final List<String> values) {
+        final List<String> copy = new ArrayList<>(values.size());
+        for (String value : values) {
+            final String scope = Assert.notBlank(value, "WeChat scope must not be blank");
+            if (copy.contains(scope)) {
+                throw new ValidateException("WeChat scopes must be unique");
+            }
+            copy.add(scope);
+        }
+        return List.copyOf(copy);
+    }
+
+    /**
+     * Normalizes and validates a variant that accepts exactly one scope value.
+     *
+     * @param scopes   immutable explicit scopes
+     * @param required sole allowed and default scope
+     * @param label    variant validation label
+     * @return immutable singleton scope list
+     * @throws ValidateException if explicit scopes differ from the required value
+     */
+    private static List<String> singleScope(final List<String> scopes, final String required, final String label) {
+        if (scopes.isEmpty()) {
+            return List.of(required);
+        }
+        if (scopes.size() != 1 || !required.equals(scopes.get(0))) {
+            throw new ValidateException(label + " scope must be exactly " + required);
+        }
+        return scopes;
+    }
+
+    /**
+     * Reports whether a variant belongs to the closed WeChat profile set.
+     *
+     * @param variant candidate variant
+     * @return {@code true} only for one of the seven frozen variants
+     */
+    private static boolean supported(final Vendor.Variant variant) {
+        return WeChatManifest.OPEN.equals(variant) || WeChatManifest.MP.equals(variant)
+                || WeChatManifest.MINI.equals(variant) || WeChatManifest.EE.equals(variant)
+                || WeChatManifest.EE_QRCODE.equals(variant) || WeChatManifest.EE_WEB.equals(variant)
+                || WeChatManifest.EE_ENTERPRISE.equals(variant);
+    }
+
+    /**
+     * Validates WeCom service-provider QR-code selector ownership.
+     *
+     * @param loginType forbidden corporate login type
+     * @param agentId   forbidden agent identifier
+     * @param language  forbidden corporate language
+     * @param userType  required official service-provider user type
+     * @throws IllegalArgumentException if {@code userType} is blank
+     * @throws ValidateException        if another WeCom variant selector is present
+     */
+    private static void thirdParty(
+            final String loginType,
+            final String agentId,
+            final String language,
+            final String userType) {
+        if (!loginType.isEmpty() || !agentId.isEmpty() || !language.isEmpty()) {
+            throw new ValidateException("WeCom service-provider QR options prohibit corporate selectors");
+        }
+        Assert.notBlank(userType, "WeCom service-provider QR usertype must not be blank");
     }
 
     /**
@@ -346,27 +388,6 @@ public record WeChatOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
-     * Validates WeCom service-provider QR-code selector ownership.
-     *
-     * @param loginType forbidden corporate login type
-     * @param agentId   forbidden agent identifier
-     * @param language  forbidden corporate language
-     * @param userType  required official service-provider user type
-     * @throws IllegalArgumentException if {@code userType} is blank
-     * @throws ValidateException        if another WeCom variant selector is present
-     */
-    private static void thirdParty(
-            final String loginType,
-            final String agentId,
-            final String language,
-            final String userType) {
-        if (!loginType.isEmpty() || !agentId.isEmpty() || !language.isEmpty()) {
-            throw new ValidateException("WeCom service-provider QR options prohibit corporate selectors");
-        }
-        Assert.notBlank(userType, "WeCom service-provider QR usertype must not be blank");
-    }
-
-    /**
      * Validates WeCom web authorization selector ownership.
      *
      * @param loginType forbidden QR login type
@@ -385,27 +406,6 @@ public record WeChatOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
             throw new ValidateException("WeCom web options prohibit QR-only selectors");
         }
         Assert.notBlank(agentId, "WeCom web options require agentid");
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<WeChatOptions> type() {
-        return WeChatOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential-reference, callback, or organization values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "WeChatOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
-                + Builder.REDACTED_VALUE + Symbol.C_BRACKET_RIGHT;
     }
 
 }

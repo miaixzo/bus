@@ -22,29 +22,51 @@ package org.miaixz.bus.auth.guard;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
-import org.miaixz.bus.auth.guard.inbound.InboundDecision;
-import org.miaixz.bus.auth.guard.inbound.InboundEvaluator;
-import org.miaixz.bus.auth.guard.inbound.InboundEvaluator.Received;
-import org.miaixz.bus.auth.guard.inbound.InboundPolicy;
-import org.miaixz.bus.auth.guard.outbound.OutboundIssuer;
-import org.miaixz.bus.auth.guard.outbound.OutboundPolicy;
-import org.miaixz.bus.auth.guard.token.DerivedKeyProvider;
-import org.miaixz.bus.auth.guard.token.Hs256TokenProvider;
-import org.miaixz.bus.auth.guard.token.ServiceKeyProvider;
-import org.miaixz.bus.auth.guard.token.ServiceTokenProvider;
+import org.miaixz.bus.auth.Outcome;
+import org.miaixz.bus.auth.guard.access.AccessClaims;
+import org.miaixz.bus.auth.guard.access.AccessGrant;
+import org.miaixz.bus.auth.guard.access.AccessRequest;
+import org.miaixz.bus.auth.guard.access.AccessRequest.Policy;
+import org.miaixz.bus.auth.guard.access.ApiKeyResolver;
+import org.miaixz.bus.auth.guard.access.AuthorizeProvider;
+import org.miaixz.bus.auth.guard.access.BearerResolver;
+import org.miaixz.bus.auth.guard.service.DerivedKeyProvider;
+import org.miaixz.bus.auth.guard.service.Hs256TokenProvider;
+import org.miaixz.bus.auth.guard.service.ServiceKeyProvider;
+import org.miaixz.bus.auth.guard.service.ServiceTokenProvider;
+import org.miaixz.bus.auth.guard.service.ServiceTokenResolver;
+import org.miaixz.bus.auth.guard.service.inbound.InboundDecision;
+import org.miaixz.bus.auth.guard.service.inbound.InboundPolicy;
+import org.miaixz.bus.auth.guard.service.outbound.OutboundPolicy;
+import org.miaixz.bus.auth.guard.verify.CallerValidator;
+import org.miaixz.bus.auth.guard.verify.SignValidator;
+import org.miaixz.bus.core.basic.entity.Authorize;
+import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.center.function.BiConsumerX;
+import org.miaixz.bus.core.center.function.BiFunctionX;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.exception.AuthorizedException;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.xyz.BeanKit;
+import org.miaixz.bus.core.xyz.MapKit;
+import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.extra.json.JsonValue.ObjectValue;
 
 /**
- * Coordinates inbound service identity, outbound token issuance, and shared HTTP header handling.
+ * Coordinates service admission, client authorization and outbound issuance for one application. Client authorization
+ * uses the immutable request supplied to {@link #authorize(AccessRequest)}. Validating a service credential alone never
+ * authenticates the end user.
  *
  * @author Kimi Liu
  */
@@ -59,6 +81,11 @@ public final class GuardEvaluator {
      * Resolves the next-hop policy and issues the outbound token.
      */
     private final OutboundIssuer outbound;
+
+    /**
+     * Shared client policy and provider bindings.
+     */
+    private final Access access;
 
     /**
      * Creates a shared identity configured for one or both directions.
@@ -85,6 +112,27 @@ public final class GuardEvaluator {
      */
     public GuardEvaluator(InboundPolicy inbound, OutboundPolicy outbound, ServiceKeyProvider keys,
             ServiceTokenProvider tokens) {
+        this(inbound, outbound, keys, tokens, new GuardConfig(), () -> AuthorizeProvider.DENY, true, List::of);
+    }
+
+    /**
+     * Initializes the service policies and normalized client options together.
+     *
+     * @param inbound   inbound service policy
+     * @param outbound  outbound service policy
+     * @param keys      service keys
+     * @param tokens    service token provider
+     * @param config    normalized options
+     * @param provider  application provider supplier
+     * @param available effective component availability
+     * @param local     ordered local identity adapters
+     * @throws IllegalStateException when an enabled direction lacks an active key
+     */
+    GuardEvaluator(InboundPolicy inbound, OutboundPolicy outbound, ServiceKeyProvider keys, ServiceTokenProvider tokens,
+            GuardConfig config, SupplierX<AuthorizeProvider> provider, boolean available,
+            SupplierX<List<BiFunctionX<String, Http.Auth.Credential, Authorize>>> local) {
+        this.access = new Access(config.getBearer(), config.getApiKey(), config.getSigning(), available,
+                Objects.requireNonNull(provider), Objects.requireNonNull(local));
         this.inbound = new InboundEvaluator(inbound, keys, tokens);
         this.outbound = new OutboundIssuer(outbound, keys, tokens);
         if (inbound.enabled() || outbound.enabled()) {
@@ -97,105 +145,7 @@ public final class GuardEvaluator {
     }
 
     /**
-     * Creates an identity with both direction policies inactive.
-     *
-     * @return identity suitable for an application without configured service trust
-     */
-    public static GuardEvaluator disabled() {
-        return new GuardEvaluator(null, Normal._1, null,
-                new InboundPolicy(false, null, Set.of(), Duration.ZERO, List.of()),
-                new OutboundPolicy(false, null, Duration.ZERO, List.of()));
-    }
-
-    /**
-     * Collects the standard header values needed before a gateway can resolve the effective asset policy. For an
-     * unresolved asset, supplied values are retained so its effective requirement can be evaluated after routing.
-     *
-     * @param path         context-relative ingress path
-     * @param fixed        fixed route requirement, or null for configurable paths
-     * @param assetPending whether a resolved asset can change the effective identity mode
-     * @param read         case-insensitive transport header lookup
-     * @return header presence for sanitization and the values needed by the later authentication stage
-     */
-    public Received receive(String path, Mode fixed, boolean assetPending, FunctionX<String, List<String>> read) {
-        if (!inboundEnabled())
-            return new Received(false, List.of());
-        List<String> values = read.apply(Http.Auth.SERVICE_TOKEN_HEADER);
-        if (values == null)
-            return new Received(false, List.of());
-        boolean retain = assetPending || inbound.mode(path, fixed) != Mode.OFF;
-        return new Received(true, retain ? values : List.of());
-    }
-
-    /**
-     * Reads the configured ingress header and authenticates it against an application-relative path.
-     *
-     * @param path   context-relative ingress path
-     * @param header configured header name, or null for the standard header
-     * @param read   case-insensitive transport header lookup
-     * @return the effective authentication decision
-     */
-    public InboundDecision acceptHeaders(String path, String header, FunctionX<String, List<String>> read) {
-        if (!inboundEnabled())
-            return new InboundDecision(InboundDecision.Status.ACCEPTED, null);
-        List<String> values = read.apply(headerName(header));
-        return accept(path, values == null ? List.of() : values, null, null);
-    }
-
-    /**
-     * Identifies the header names an adapter must hide from downstream handlers.
-     *
-     * @param header configured header name, or null for the standard header
-     * @param name   candidate header name
-     * @return whether the name is reserved for service identity
-     */
-    public boolean reservesHeader(String header, String name) {
-        return Http.Auth.SERVICE_TOKEN_HEADER.equalsIgnoreCase(name) || headerName(header).equalsIgnoreCase(name);
-    }
-
-    /**
-     * Removes incoming service identity headers from a mutable transport view.
-     *
-     * @param header configured header name, or null for the standard header
-     * @param names  current names in the transport
-     * @param remove transport header removal
-     */
-    public void clearHeaders(String header, Collection<String> names, Consumer<String> remove) {
-        names.stream().filter(candidate -> reservesHeader(header, candidate)).toList().forEach(remove);
-    }
-
-    /**
-     * Clears any reserved values and writes the credential issued for the next hop, if one was needed.
-     *
-     * @param header configured header name, or null for the standard header
-     * @param token  newly signed next-hop token, or null to leave headers clear
-     * @param names  current names in the transport
-     * @param remove transport header removal
-     * @param set    transport's single-value header writer
-     */
-    public void forwardHeaders(
-            String header,
-            String token,
-            Collection<String> names,
-            ConsumerX<String> remove,
-            BiConsumerX<String, String> set) {
-        clearHeaders(header, names, remove);
-        if (token != null)
-            set.accept(headerName(header), token);
-    }
-
-    /**
-     * Resolves the active service token header name.
-     *
-     * @param header configured name, or null to use the standard name
-     * @return active header name
-     */
-    private static String headerName(String header) {
-        return header == null ? Http.Auth.SERVICE_TOKEN_HEADER : header;
-    }
-
-    /**
-     * Evaluates configured inbound caller identity before business authorization.
+     * Evaluates downstream service identity. Unmatched paths require a token when verification is enabled.
      *
      * @param path   effective context-relative route path
      * @param tokens every instance of the service identity header
@@ -208,156 +158,58 @@ public final class GuardEvaluator {
     }
 
     /**
-     * Evaluates inbound identity for a route that may require a verified caller at the application's request.
+     * Evaluates inbound service identity using the route requirement, asset policy, and path rule.
      *
-     * @param path           context-relative route path
-     * @param tokens         all supplied values of the service identity header
-     * @param fixed          route requirement, or null for configured policy selection
-     * @param asset          identity policy of the matched asset, if available
-     * @param callerRequired whether the application requires verification for the matched asset
-     * @return effective decision including the caller when verified
+     * @param path   context-relative request path
+     * @param tokens all collected service token header values
+     * @param fixed  fixed route mode, or {@code null} to use the applicable policy
+     * @param asset  service identity policy of the matched asset
+     * @param caller whether caller authentication is required
+     * @return inbound decision
      */
-    public InboundDecision accept(String path, List<String> tokens, Mode fixed, Asset asset, boolean callerRequired) {
-        return inboundEnabled() ? inbound.evaluate(path, tokens, callerRequired ? Mode.REQUIRED : fixed, asset)
-                : new InboundDecision(InboundDecision.Status.ACCEPTED, null);
+    public InboundDecision accept(String path, List<String> tokens, Mode fixed, Asset asset, boolean caller) {
+        return inbound.evaluate(path, tokens, caller ? Mode.REQUIRED : fixed, asset);
     }
 
     /**
-     * Decides whether to forward service identity, resolving the target only when the channel and asset may use it.
-     * Fixed required channels need an asset identifier and, when inbound verification is enabled, a verified caller.
+     * Evaluates service identity at the gateway. Public channels have no implicit service requirement. Fixed channels,
+     * restricted assets and configured rules can still require a verified service caller.
      *
-     * @param route           original gateway path
-     * @param fixed           fixed channel requirement, or null for configured policy selection
-     * @param assetSelected   whether routing resolved an asset
-     * @param assetControlled whether issuance requires explicit asset opt-in
-     * @param assetPolicy     supplier of the selected identity policy
-     * @param target          supplier of the trusted target coordinates
-     * @param caller          verified inbound caller, if any
-     * @param assetId         identifier of the selected asset, if any
-     * @return forwarding disposition and the optional newly issued credential
+     * @param path                  context-relative request path or full RPC path
+     * @param tokens                all collected service token header values
+     * @param fixed                 fixed channel mode, or {@code null} to use the applicable policy
+     * @param asset                 service identity policy of the matched asset
+     * @param visible               asset visibility ({@code 0} private, {@code 1} public, {@code null} unspecified)
+     * @param restrictedCaller      whether the asset must restrict callers explicitly
+     * @param separateAssetSubjects whether to check the asset subject allowlist separately after token verification
+     * @return inbound decision
      */
-    public OutboundDecision forward(
-            String route,
-            Mode fixed,
-            boolean assetSelected,
-            boolean assetControlled,
-            Supplier<Asset> assetPolicy,
-            Supplier<Target> target,
-            Verified caller,
-            String assetId) {
-        if (!outboundEnabled() || fixed == Mode.OFF || !assetSelected && fixed == null) {
-            return new OutboundDecision(OutboundDecision.Status.READY, null);
-        }
-        Asset asset = assetPolicy.get();
-        Mode mode = asset == null ? null : asset.outbound();
-        if (assetControlled && mode != Mode.REQUIRED) {
-            return new OutboundDecision(OutboundDecision.Status.READY, null);
-        }
-        try {
-            Target destination = target.get();
-            if (fixed == Mode.REQUIRED && inboundEnabled() && caller == null) {
-                return new OutboundDecision(OutboundDecision.Status.REJECTED, null);
-            }
-            if (fixed == Mode.REQUIRED && StringKit.isBlank(assetId)) {
-                return new OutboundDecision(OutboundDecision.Status.UNAVAILABLE, null);
-            }
-            String token = outbound.issue(
-                    route,
-                    destination.audience(),
-                    destination.path(),
-                    fixed,
-                    mode,
-                    assetControlled,
-                    caller,
-                    caller == null ? null : assetId);
-            return new OutboundDecision(OutboundDecision.Status.READY, token);
-        } catch (IllegalArgumentException | IllegalStateException unavailable) {
-            return new OutboundDecision(OutboundDecision.Status.UNAVAILABLE, null);
-        }
-    }
-
-    /**
-     * Evaluates an outbound target and issues only when required for that target.
-     *
-     * @param route           original gateway route, or null for a direct client
-     * @param audience        trusted destination service code
-     * @param path            context-relative destination path
-     * @param fixed           fixed channel requirement, or null
-     * @param asset           outbound mode declared by the asset, or null
-     * @param assetControlled whether only opted-in assets may receive tokens on this route
-     * @return newly scoped token or null when the request does not use a service token
-     * @throws IllegalStateException when a required token cannot be issued
-     */
-    public String outbound(
-            String route,
-            String audience,
+    public InboundDecision acceptGateway(
             String path,
+            List<String> tokens,
             Mode fixed,
-            Mode asset,
-            boolean assetControlled) {
-        return outbound(route, audience, path, fixed, asset, assetControlled, null);
+            Asset asset,
+            Integer visible,
+            boolean restrictedCaller,
+            boolean separateAssetSubjects) {
+        Mode boundary = fixed == null ? Mode.OFF : fixed;
+        return inbound.evaluate(path, tokens, boundary, asset, visible, restrictedCaller, separateAssetSubjects);
     }
 
     /**
-     * Evaluates outbound rules and preserves the subject authenticated to this hop when forwarding.
+     * Reads the inbound service token header and evaluates authentication for the context-relative path.
      *
-     * @param route           original gateway route, or null for a direct client
-     * @param audience        trusted destination service code
-     * @param path            context-relative destination path
-     * @param fixed           fixed channel requirement, or null
-     * @param asset           outbound mode declared by the asset, or null
-     * @param assetControlled whether this route requires an explicit asset opt-in
-     * @param caller          service identity already verified at this hop, or null for a direct client
-     * @return newly scoped token or null when the request does not use a service token
-     * @throws IllegalStateException when a required token cannot be issued
+     * @param path   context-relative request path
+     * @param header service token header name, or {@code null} for the standard header
+     * @param read   case-insensitive header lookup
+     * @return inbound decision
      */
-    public String outbound(
-            String route,
-            String audience,
-            String path,
-            Mode fixed,
-            Mode asset,
-            boolean assetControlled,
-            Verified caller) {
-        return outbound(route, audience, path, fixed, asset, assetControlled, caller, null);
-    }
-
-    /**
-     * Signs the authenticated caller and selected route together for the destination service.
-     *
-     * @param route           original gateway route, or null for a direct client
-     * @param audience        trusted destination service code
-     * @param path            context-relative destination path
-     * @param fixed           fixed channel requirement, or null
-     * @param asset           outbound mode declared by the asset, or null
-     * @param assetControlled whether this route requires an explicit asset opt-in
-     * @param caller          service identity verified at this hop, or null for a direct client
-     * @param assetId         identifier selected by the forwarding hop, or null when omitted
-     * @return compact token or null when the route does not use service identity
-     * @throws IllegalStateException when a required token cannot be issued
-     */
-    public String outbound(
-            String route,
-            String audience,
-            String path,
-            Mode fixed,
-            Mode asset,
-            boolean assetControlled,
-            Verified caller,
-            String assetId) {
-        return outboundEnabled() ? outbound.issue(route, audience, path, fixed, asset, assetControlled, caller, assetId)
-                : null;
-    }
-
-    /**
-     * Issues an identity for a previously selected trusted destination. Entry adapters should use
-     * {@link #outbound(String, String, String, Mode, Mode, boolean)} to select that destination.
-     *
-     * @param audience verified destination service code
-     * @return compact service token, or null when outbound issuance is disabled
-     */
-    public String issue(String audience) {
-        return outboundEnabled() ? outbound.issue(audience) : null;
+    public InboundDecision acceptHeaders(String path, String header, FunctionX<String, List<String>> read) {
+        if (!inboundEnabled()) {
+            return new InboundDecision(InboundDecision.Status.ACCEPTED, null);
+        }
+        List<String> values = read.apply(headerName(header));
+        return accept(path, values == null ? List.of() : serviceValues(values), null, null);
     }
 
     /**
@@ -389,6 +241,123 @@ public final class GuardEvaluator {
     }
 
     /**
+     * Evaluates client policy once using the application provider bound at construction.
+     *
+     * @param request immutable operation and client facts
+     * @return asynchronous grant, denial or operational failure
+     */
+    public CompletionStage<Outcome<AccessGrant>> authorize(AccessRequest request) {
+        return access.evaluate(request, select(request.credential()));
+    }
+
+    /**
+     * Removes incoming service identity headers from a mutable transport view.
+     *
+     * @param header configured header name, or null for the standard header
+     * @param names  current names in the transport
+     * @param remove transport header removal
+     */
+    public void clearHeaders(String header, Collection<String> names, ConsumerX<String> remove) {
+        names.stream().filter(candidate -> reservesHeader(header, candidate)).toList().forEach(remove);
+    }
+
+    /**
+     * Creates an identity with both direction policies inactive.
+     *
+     * @return identity suitable for an application without configured service trust
+     */
+    public static GuardEvaluator disabled() {
+        return new GuardEvaluator(null, Normal._1, null,
+                new InboundPolicy(false, null, Set.of(), Duration.ZERO, List.of()),
+                new OutboundPolicy(false, null, Duration.ZERO, List.of()));
+    }
+
+    /**
+     * Resolves the destination and applies the configured forwarding policy. Fixed required channels need an asset
+     * identifier and, when inbound verification is enabled, a verified caller.
+     *
+     * @param route    original gateway path
+     * @param fixed    fixed channel requirement, or null for configured policy selection
+     * @param selected whether routing resolved an asset
+     * @param policy   supplier of the selected identity policy
+     * @param target   supplier of the trusted target coordinates
+     * @param caller   verified inbound caller, if any
+     * @param assetId  identifier of the selected asset, if any
+     * @return forwarding disposition and the optional newly issued credential
+     */
+    public OutboundDecision forward(
+            String route,
+            Mode fixed,
+            boolean selected,
+            SupplierX<Asset> policy,
+            SupplierX<Target> target,
+            Verified caller,
+            String assetId) {
+        if (!outboundEnabled()) {
+            return new OutboundDecision(OutboundDecision.Status.READY, null);
+        }
+        try {
+            Asset asset = selected ? policy.get() : null;
+            Target destination = target.get();
+            if (fixed == Mode.REQUIRED && inboundEnabled() && caller == null) {
+                return new OutboundDecision(OutboundDecision.Status.REJECTED, null);
+            }
+            if (fixed == Mode.REQUIRED && StringKit.isBlank(assetId)) {
+                return new OutboundDecision(OutboundDecision.Status.UNAVAILABLE, null);
+            }
+            String token = outbound.issue(
+                    route,
+                    destination == null ? null : destination.audience(),
+                    destination == null ? null : destination.path(),
+                    fixed,
+                    asset == null ? null : asset.outbound(),
+                    caller,
+                    caller == null ? null : assetId);
+            return new OutboundDecision(OutboundDecision.Status.READY, token);
+        } catch (IllegalArgumentException | IllegalStateException unavailable) {
+            return new OutboundDecision(OutboundDecision.Status.UNAVAILABLE, null);
+        }
+    }
+
+    /**
+     * Clears any reserved values and writes the credential issued for the next hop, if one was needed.
+     *
+     * @param header configured header name, or null for the standard header
+     * @param token  newly signed next-hop token, or null to leave headers clear
+     * @param names  current names in the transport
+     * @param remove transport header removal
+     * @param set    transport's single-value header writer
+     */
+    public void forwardHeaders(
+            String header,
+            String token,
+            Collection<String> names,
+            ConsumerX<String> remove,
+            BiConsumerX<String, String> set) {
+        clearHeaders(header, names, remove);
+        if (token != null)
+            set.accept(headerName(header), token);
+    }
+
+    /**
+     * Checks for local providers only after the caller excludes delegated identity sources.
+     *
+     * @return whether local authentication is available
+     */
+    public boolean hasLocalProviders() {
+        return access.available && !access.local.get().isEmpty();
+    }
+
+    /**
+     * Checks whether any configured inbound path rule requires service token verification.
+     *
+     * @return whether any inbound rule uses {@link Mode#REQUIRED}
+     */
+    public boolean hasRequiredInboundRules() {
+        return inbound.hasRequiredRules();
+    }
+
+    /**
      * Reports the global verification switch independently of route policy.
      *
      * @return whether inbound service token verification is enabled
@@ -398,12 +367,266 @@ public final class GuardEvaluator {
     }
 
     /**
+     * Checks whether the asset is explicitly marked private.
+     *
+     * @param visible asset visibility
+     * @return whether the asset is private
+     */
+    public static boolean isPrivateAsset(Integer visible) {
+        return visible != null && visible == Normal._0;
+    }
+
+    /**
+     * Issues an identity for a previously selected trusted destination. Entry adapters should use
+     * {@link #outbound(String, String, String, Mode, Mode)} to select that destination.
+     *
+     * @param audience verified destination service code
+     * @return compact service token, or null when outbound issuance is disabled
+     */
+    public String issue(String audience) {
+        return outboundEnabled() ? outbound.issue(audience) : null;
+    }
+
+    /**
+     * Returns the configured credential length for signature verification.
+     *
+     * @param bearer whether the credential is a bearer token
+     * @return the maximum accepted character count
+     */
+    public int limit(boolean bearer) {
+        return bearer ? access.bearer.maxLength() : access.apiKey.maxLength();
+    }
+
+    /**
+     * Resolves an independent application's local identity without consulting the gateway.
+     *
+     * @param requestId request correlation identifier
+     * @param candidate client credential, if present
+     * @return the detached identity or null when no provider recognizes the request
+     * @throws AuthorizedException for a disabled credential or conflicting subjects
+     */
+    public Authorize local(String requestId, Http.Auth.Credential candidate) {
+        if (!access.available) {
+            return null;
+        }
+        if (candidate != null && select(candidate) == null) {
+            throw new AuthorizedException(ErrorCode._401);
+        }
+        Authorize selected = null;
+        for (var provider : access.local.get()) {
+            var user = provider.apply(requestId, candidate);
+            if (user != null) {
+                if (selected == null) {
+                    selected = ObjectKit.clone(user);
+                } else if (!equivalent(selected, user)) {
+                    throw new AuthorizedException(ErrorCode._401);
+                }
+            }
+        }
+        return selected;
+    }
+
+    /**
+     * Evaluates an outbound target and issues only when required for that target.
+     *
+     * @param route    original gateway route, or null for a direct client
+     * @param audience trusted destination service code
+     * @param path     context-relative destination path
+     * @param fixed    fixed channel requirement, or null
+     * @param asset    outbound mode declared by the asset, or null
+     * @return newly scoped token or null when the request does not use a service token
+     * @throws IllegalStateException when a required token cannot be issued
+     */
+    public String outbound(String route, String audience, String path, Mode fixed, Mode asset) {
+        return outbound(route, audience, path, fixed, asset, null);
+    }
+
+    /**
+     * Evaluates outbound rules and preserves the subject authenticated to this hop when forwarding.
+     *
+     * @param route    original gateway route, or null for a direct client
+     * @param audience trusted destination service code
+     * @param path     context-relative destination path
+     * @param fixed    fixed channel requirement, or null
+     * @param asset    outbound mode declared by the asset, or null
+     * @param caller   service identity already verified at this hop, or null for a direct client
+     * @return newly scoped token or null when the request does not use a service token
+     * @throws IllegalStateException when a required token cannot be issued
+     */
+    public String outbound(String route, String audience, String path, Mode fixed, Mode asset, Verified caller) {
+        return outbound(route, audience, path, fixed, asset, caller, null);
+    }
+
+    /**
+     * Signs the authenticated caller and selected route together for the destination service.
+     *
+     * @param route    original gateway route, or null for a direct client
+     * @param audience trusted destination service code
+     * @param path     context-relative destination path
+     * @param fixed    fixed channel requirement, or null
+     * @param asset    outbound mode declared by the asset, or null
+     * @param caller   service identity verified at this hop, or null for a direct client
+     * @param assetId  identifier selected by the forwarding hop, or null when omitted
+     * @return compact token or null when the route does not use service identity
+     * @throws IllegalStateException when a required token cannot be issued
+     */
+    public String outbound(
+            String route,
+            String audience,
+            String path,
+            Mode fixed,
+            Mode asset,
+            Verified caller,
+            String assetId) {
+        return outbound.issue(route, audience, path, fixed, asset, caller, assetId);
+    }
+
+    /**
      * Reports the global issuance switch independently of destination policy.
      *
      * @return whether outbound service token issuance is enabled
      */
     public boolean outboundEnabled() {
         return outbound.enabled();
+    }
+
+    /**
+     * Collects the standard header values needed before a gateway can resolve the effective asset policy. For an
+     * unresolved asset, supplied values are retained so its effective requirement can be evaluated after routing.
+     *
+     * @param path         context-relative ingress path
+     * @param fixed        fixed route requirement, or null for configurable paths
+     * @param assetPending whether a resolved asset can change the effective identity mode
+     * @param read         case-insensitive transport header lookup
+     * @return header presence for sanitization and the values needed by the later authentication stage
+     */
+    public Received receive(String path, Mode fixed, boolean assetPending, FunctionX<String, List<String>> read) {
+        if (!inboundEnabled())
+            return new Received(false, List.of());
+        List<String> values = read.apply(Http.Auth.SERVICE_TOKEN_HEADER);
+        if (values == null)
+            return new Received(false, List.of());
+        boolean retain = assetPending || inbound.mode(path, fixed) != Mode.OFF;
+        return new Received(true, retain ? serviceValues(values) : List.of());
+    }
+
+    /**
+     * Selects the signature profile required by the registered asset.
+     *
+     * @param signing    validated protocol signing key
+     * @param supportsV1 whether credential-bound signatures are supported
+     * @return the required mode, including disabled for a required but unavailable verifier
+     */
+    public SignValidator.RequestMode requestMode(String signing, boolean supportsV1) {
+        var mode = SignValidator.requestMode(true, () -> signing, supportsV1);
+        return mode == SignValidator.RequestMode.SKIP || access.available && access.signing.enabled() ? mode
+                : SignValidator.RequestMode.DISABLED;
+    }
+
+    /**
+     * Identifies the header names an adapter must hide from downstream handlers.
+     *
+     * @param header configured header name, or null for the standard header
+     * @param name   candidate header name
+     * @return whether the name is reserved for service identity
+     */
+    public boolean reservesHeader(String header, String name) {
+        return Http.Auth.SERVICE_TOKEN_HEADER.equalsIgnoreCase(name) || headerName(header).equalsIgnoreCase(name);
+    }
+
+    /**
+     * Extracts the only client credential before a transport flattens its headers.
+     *
+     * @param headers unmodified client headers
+     * @return the parsed candidate, or null when absent or malformed
+     * @throws IllegalArgumentException for ambiguous or missing header maps
+     */
+    public Http.Auth.Credential resolve(Map<String, ? extends List<String>> headers) {
+        CallerValidator.validate(headers);
+        return headers.keySet().stream().anyMatch(BearerResolver.INSTANCE::supports)
+                ? BearerResolver.INSTANCE.resolve(headers)
+                : ApiKeyResolver.INSTANCE.resolve(headers);
+    }
+
+    /**
+     * Applies the configured authentication channels and limits to a frozen candidate.
+     *
+     * @param candidate parsed credential
+     * @return the usable credential or null
+     */
+    public Http.Auth.Credential select(Http.Auth.Credential candidate) {
+        return access.available ? CallerValidator.select(
+                candidate,
+                access.bearer.enabled(),
+                access.apiKey.enabled(),
+                access.bearer.maxLength(),
+                access.apiKey.maxLength()) : null;
+    }
+
+    /**
+     * Preserves original signing material on anonymous routes and applies channel limits on protected routes.
+     *
+     * @param policy    selected client policy
+     * @param candidate original credential
+     * @return eligible signing material or null
+     */
+    public Http.Auth.Credential signingCredential(Policy policy, Http.Auth.Credential candidate) {
+        return policy == Policy.ANONYMOUS ? candidate : select(candidate);
+    }
+
+    /**
+     * Compares only the declared identity fields projected by the binder.
+     *
+     * @param left  subject selected from an earlier provider
+     * @param right subject returned by the current provider
+     * @return whether the normalized identity fields agree
+     */
+    private static boolean equivalent(Authorize left, Authorize right) {
+        for (var property : BeanKit.getBeanDesc(Authorize.class).getProps()) {
+            if (property.getField() == null || property.getField().getDeclaringClass() != Authorize.class) {
+                continue;
+            }
+            if (!Objects.deepEquals(
+                    normalizedValue(property.getValue(left, false)),
+                    normalizedValue(property.getValue(right, false)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Resolves the active service token header name.
+     *
+     * @param header configured name, or null to use the standard name
+     * @return active header name
+     */
+    private static String headerName(String header) {
+        return header == null ? Http.Auth.SERVICE_TOKEN_HEADER : header;
+    }
+
+    /**
+     * Reads the mode from one optional direction object.
+     *
+     * @param direction registered direction fields
+     * @return configured mode or null when the direction is absent
+     */
+    private static Mode mode(Map<?, ?> direction) {
+        if (direction == null)
+            return null;
+        if (direction.get("mode") instanceof String text)
+            return Mode.valueOf(text.toUpperCase(Locale.ROOT));
+        throw new IllegalArgumentException("Invalid asset service identity mode");
+    }
+
+    /**
+     * Normalizes text before provider-result comparison while retaining non-text values unchanged.
+     *
+     * @param value field value to normalize
+     * @return normalized comparison value
+     */
+    private static Object normalizedValue(Object value) {
+        return value instanceof String string ? StringKit.trimToNull(string) : value;
     }
 
     /**
@@ -422,17 +645,13 @@ public final class GuardEvaluator {
     }
 
     /**
-     * Reads the mode from one optional direction object.
+     * Preserves the service header values under the canonical header name.
      *
-     * @param direction registered direction fields
-     * @return configured mode or null when the direction is absent
+     * @param values original multi-value header
+     * @return all values without joining tokens
      */
-    private static Mode mode(Map<?, ?> direction) {
-        if (direction == null)
-            return null;
-        if (direction.get("mode") instanceof String text)
-            return Mode.valueOf(text.toUpperCase(Locale.ROOT));
-        throw new IllegalArgumentException("Invalid asset service identity mode");
+    private static List<String> serviceValues(List<String> values) {
+        return ServiceTokenResolver.INSTANCE.resolve(Map.of(Http.Auth.SERVICE_TOKEN_HEADER, values));
     }
 
     /**
@@ -532,30 +751,13 @@ public final class GuardEvaluator {
     }
 
     /**
-     * Service identity requirement for a direction.
-     */
-    public enum Mode {
-        /**
-         * Pass through without using a service identity.
-         */
-        OFF,
-        /**
-         * Check an inbound identity when supplied.
-         */
-        OPTIONAL,
-        /**
-         * Require service identity for the request.
-         */
-        REQUIRED
-    }
-
-    /**
      * Path condition shared by the two service identity directions.
      *
      * @param path    context-relative path or descendant pattern
      * @param route   optional source route for outbound rules
      * @param mode    requested service identity handling
-     * @param codes   allowed callers or destinations depending on direction
+     * @param codes   allowed callers or destinations. A single {@code *} on an exact required inbound rule adds no
+     *                caller restriction to the default and asset policies.
      * @param origins allowed original callers for forwarded requests
      */
     public record Rule(String path, String route, Mode mode, Set<String> codes, Set<String> origins) {
@@ -566,47 +768,10 @@ public final class GuardEvaluator {
         private static final String DESCENDANTS = Symbol.SLASH + Symbol.STAR + Symbol.STAR;
 
         /**
-         * Finds the highest-priority rule for an address.
-         *
-         * @param rules    applicable rules
-         * @param route    original gateway route
-         * @param audience trusted destination code for outbound selection
-         * @param path     context-relative HTTP path
-         * @return matching rule or null if none
+         * Orders matching rules by source route and then destination path.
          */
-        public static Rule match(List<Rule> rules, String route, String audience, String path) {
-            return rules.stream().filter(rule -> rule.matches(route, path))
-                    .filter(rule -> audience == null || rule.codes().isEmpty() || rule.codes().contains(audience))
-                    .max(
-                            Comparator.comparingInt((Rule rule) -> priority(rule.route()))
-                                    .thenComparingInt(rule -> priority(rule.path())))
-                    .orElse(null);
-        }
-
-        /**
-         * Rejects indistinguishable rule coordinates with conflicting effects.
-         *
-         * @param rules    rules for one direction
-         * @param outbound whether codes designate disjoint targets
-         * @return immutable rule list
-         * @throws IllegalArgumentException if a rule is invalid for this direction or conflicts with another rule
-         */
-        public static List<Rule> validateRules(List<Rule> rules, boolean outbound) {
-            List<Rule> copy = List.copyOf(rules);
-            for (int i = 0; i < copy.size(); i++) {
-                Rule rule = copy.get(i);
-                if (outbound && (rule.mode() == Mode.OPTIONAL || rule.mode() == Mode.REQUIRED && rule.codes().isEmpty())
-                        || !outbound && (rule.path() == null || rule.route() != null))
-                    throw new IllegalArgumentException("Invalid service identity rule");
-                for (Rule other : copy.subList(i + 1, copy.size())) {
-                    if (Objects.equals(rule.path(), other.path()) && Objects.equals(rule.route(), other.route())
-                            && !rule.equals(other) && (!outbound || rule.codes().isEmpty() || other.codes().isEmpty()
-                                    || rule.codes().stream().anyMatch(other.codes()::contains)))
-                        throw new IllegalArgumentException("Conflicting service identity rules");
-                }
-            }
-            return copy;
-        }
+        private static final Comparator<Rule> SPECIFICITY = Comparator
+                .comparingInt((Rule rule) -> priority(rule.route())).thenComparingInt(rule -> priority(rule.path()));
 
         /**
          * Validates a rule and takes immutable copies of its caller or destination codes.
@@ -644,15 +809,76 @@ public final class GuardEvaluator {
         }
 
         /**
-         * Assigns exact paths precedence over descendant patterns and unspecified coordinates.
+         * Finds the highest-priority rule for an address.
          *
-         * @param pattern rule path or route
-         * @return comparison priority
+         * @param rules    applicable rules
+         * @param route    original gateway route
+         * @param audience trusted destination code for outbound selection
+         * @param path     context-relative HTTP path
+         * @return matching rule or null if none
          */
-        private static int priority(String pattern) {
-            if (pattern == null)
-                return 0;
-            return pattern.endsWith(DESCENDANTS) ? pattern.length() : Integer.MAX_VALUE;
+        public static Rule match(List<Rule> rules, String route, String audience, String path) {
+            return rules.stream().filter(rule -> rule.matches(route, path))
+                    .filter(rule -> audience == null || rule.codes().isEmpty() || rule.codes().contains(audience))
+                    .max(SPECIFICITY).orElse(null);
+        }
+
+        /**
+         * Matches the route and target path coordinates.
+         *
+         * @param actualRoute gateway route when applicable
+         * @param actualPath  concrete context-relative path
+         * @return whether the rule matches both coordinates
+         */
+        public boolean matches(String actualRoute, String actualPath) {
+            return matchesCoordinate(route, actualRoute) && matchesCoordinate(path, actualPath);
+        }
+
+        /**
+         * Finds the highest matching outbound coordinates before filtering by destination code.
+         *
+         * @param rules configured outbound rules
+         * @param route original gateway route
+         * @param path  context-relative destination path
+         * @return rules at the highest matching specificity
+         */
+        public static List<Rule> outboundTier(List<Rule> rules, String route, String path) {
+            List<Rule> matching = rules.stream()
+                    .filter(
+                            rule -> rule.matches(route, path) || StringKit.isBlank(path) && rule.route() != null
+                                    && matchesCoordinate(rule.route(), route))
+                    .toList();
+            Rule greatest = matching.stream().max(SPECIFICITY).orElse(null);
+            return greatest == null ? List.of()
+                    : matching.stream().filter(rule -> SPECIFICITY.compare(rule, greatest) == 0).toList();
+        }
+
+        /**
+         * Rejects indistinguishable rule coordinates with conflicting effects.
+         *
+         * @param rules    rules for one direction
+         * @param outbound whether codes designate disjoint targets
+         * @return immutable rule list
+         * @throws IllegalArgumentException if a rule is invalid for this direction or conflicts with another rule
+         */
+        public static List<Rule> validateRules(List<Rule> rules, boolean outbound) {
+            List<Rule> copy = List.copyOf(rules);
+            for (int i = 0; i < copy.size(); i++) {
+                Rule rule = copy.get(i);
+                if (outbound && (rule.mode() == Mode.OPTIONAL || rule.mode() == Mode.REQUIRED && rule.codes().isEmpty())
+                        || !outbound && (rule.path() == null || rule.route() != null))
+                    throw new IllegalArgumentException("Invalid service identity rule");
+                if (!outbound && rule.codes().contains(Symbol.STAR) && (rule.mode() != Mode.REQUIRED
+                        || rule.codes().size() != Normal._1 || rule.path().endsWith(DESCENDANTS)))
+                    throw new IllegalArgumentException("A wildcard subject requires an exact inbound rule");
+                for (Rule other : copy.subList(i + 1, copy.size())) {
+                    if (Objects.equals(rule.path(), other.path()) && Objects.equals(rule.route(), other.route())
+                            && !rule.equals(other) && (!outbound || rule.codes().isEmpty() || other.codes().isEmpty()
+                                    || rule.codes().stream().anyMatch(other.codes()::contains)))
+                        throw new IllegalArgumentException("Conflicting service identity rules");
+                }
+            }
+            return copy;
         }
 
         /**
@@ -674,6 +900,18 @@ public final class GuardEvaluator {
         }
 
         /**
+         * Assigns exact paths precedence over descendant patterns and unspecified coordinates.
+         *
+         * @param pattern rule path or route
+         * @return comparison priority
+         */
+        private static int priority(String pattern) {
+            if (pattern == null)
+                return 0;
+            return pattern.endsWith(DESCENDANTS) ? pattern.length() : Integer.MAX_VALUE;
+        }
+
+        /**
          * Validates a supported absolute path pattern.
          *
          * @param pattern configured path or route
@@ -688,17 +926,6 @@ public final class GuardEvaluator {
                     || base.contains(Symbol.BACKSLASH) || base.contains(Symbol.PERCENT)
                     || base.contains(Symbol.SEMICOLON) || base.contains(Symbol.DOUBLE_DOT))
                 throw new IllegalArgumentException("Invalid service identity path pattern");
-        }
-
-        /**
-         * Matches the route and target path coordinates.
-         *
-         * @param actualRoute gateway route when applicable
-         * @param actualPath  concrete context-relative path
-         * @return whether the rule matches both coordinates
-         */
-        public boolean matches(String actualRoute, String actualPath) {
-            return matchesCoordinate(route, actualRoute) && matchesCoordinate(path, actualPath);
         }
 
     }
@@ -734,6 +961,196 @@ public final class GuardEvaluator {
             this(subject, audience, origin, null);
         }
 
+    }
+
+    /**
+     * Request-local result of collecting the gateway's ingress service header.
+     *
+     * @param present whether the transport supplied the reserved header
+     * @param values  preserved credential values for the identity check
+     */
+    public record Received(boolean present, List<String> values) {
+
+        /**
+         * Copies the values before the adapter changes its HTTP header view.
+         *
+         * @param present whether the transport supplied the reserved header
+         * @param values  credential values to preserve
+         */
+        public Received {
+            values = List.copyOf(values);
+        }
+
+        /**
+         * Returns a safe description for diagnostics.
+         *
+         * @return header presence without credential values
+         */
+        @Override
+        public String toString() {
+            return "Received[present=" + present + Symbol.BRACKET_RIGHT;
+        }
+
+    }
+
+    /**
+     * Evaluates one credential against the selected target under a shared deadline.
+     *
+     * @param bearer    bearer options
+     * @param apiKey    API key options
+     * @param signing   request signature options
+     * @param available component availability
+     * @param issuer    selected application provider
+     * @param local     independent application adapters
+     */
+    private record Access(GuardConfig.Bearer bearer, GuardConfig.ApiKey apiKey, GuardConfig.Signing signing,
+            boolean available, SupplierX<AuthorizeProvider> issuer,
+            SupplierX<List<BiFunctionX<String, Http.Auth.Credential, Authorize>>> local) {
+
+        /**
+         * Discards issuer diagnostics and verifies that the returned grant applies to this route.
+         *
+         * @param request selected route
+         * @param outcome untrusted provider response
+         * @return normalized result
+         */
+        private static Outcome<AccessGrant> check(AccessRequest request, Outcome<AccessGrant> outcome) {
+            if (outcome instanceof Outcome.Rejected<AccessGrant> rejection) {
+                String code = rejection.failure().error().getKey();
+                if (ErrorCode._401.getKey().equals(code)) {
+                    return AccessGrant.unauthenticated();
+                }
+                if (ErrorCode._403.getKey().equals(code)) {
+                    return forbidden();
+                }
+                return unavailable();
+            }
+            if (!(outcome instanceof Outcome.Succeeded<AccessGrant> success) || success.value() == null) {
+                return unavailable();
+            }
+            var grant = success.value();
+            var user = grant.subject();
+            if (!AccessClaims.complete(user)) {
+                return unavailable();
+            }
+            var target = request.target();
+            if (StringKit.isNotBlank(target.tenantId()) && !target.tenantId().equals(user.getX_tenant_id())) {
+                return forbidden();
+            }
+            if (grant.approvedTarget() == null) {
+                return target.policy() == Policy.CREDENTIAL ? success : forbidden();
+            }
+            return target.complete() && target.equals(grant.approvedTarget()) ? success : forbidden();
+        }
+
+        /**
+         * Evaluates one immutable request. A timeout or cancellation closes the result before cancelling the source.
+         *
+         * @param request    frozen route and credential
+         * @param credential candidate accepted by the configured channel
+         * @return bounded decision with no fallback to another credential
+         */
+        private CompletionStage<Outcome<AccessGrant>> evaluate(AccessRequest request, Http.Auth.Credential credential) {
+            var target = request.target();
+            if (target.policy() == null || request.timeout().expired()) {
+                return CompletableFuture.completedFuture(unavailable());
+            }
+            if (target.policy() == Policy.ANONYMOUS) {
+                return CompletableFuture.completedFuture(Outcome.succeeded(AccessGrant.anonymous()));
+            }
+            if (!available) {
+                return CompletableFuture.completedFuture(unavailable());
+            }
+            if (credential == null) {
+                return CompletableFuture.completedFuture(AccessGrant.unauthenticated());
+            }
+            if (target.policy() != Policy.CREDENTIAL && !target.complete()) {
+                return CompletableFuture.completedFuture(forbidden());
+            }
+            try {
+                var provider = issuer.get();
+                if (request.timeout().expired()) {
+                    return CompletableFuture.completedFuture(unavailable());
+                }
+                var stage = switch (credential.type()) {
+                    case TOKEN -> provider.token(request);
+                    case API_KEY -> provider.apiKey(request);
+                    default -> null;
+                };
+                if (stage == null) {
+                    return CompletableFuture.completedFuture(unavailable());
+                }
+                var result = new CompletableFuture<Outcome<AccessGrant>>();
+                var timeout = unavailable();
+                result.whenComplete((decision, error) -> {
+                    if ((result.isCancelled() || decision == timeout) && stage instanceof Future<?> source) {
+                        source.cancel(true);
+                    }
+                });
+                result.completeOnTimeout(timeout, request.timeout().remaining().toMillis(), TimeUnit.MILLISECONDS);
+                stage.whenComplete((outcome, error) -> {
+                    if (!result.isDone()) {
+                        try {
+                            var decision = error == null && !request.timeout().expired() ? check(request, outcome)
+                                    : unavailable();
+                            result.complete(request.timeout().expired() ? unavailable() : decision);
+                        } catch (RuntimeException invalid) {
+                            result.complete(unavailable());
+                        }
+                    }
+                });
+                return result;
+            } catch (RuntimeException failure) {
+                return CompletableFuture.completedFuture(unavailable());
+            }
+        }
+
+        /**
+         * Builds a failure using only public framework values.
+         *
+         * @param error public error
+         * @return safe description without issuer data
+         */
+        private static Outcome.Failure failure(Errors error) {
+            return new Outcome.Failure(error, error.getValue(), new ObjectValue(MapKit.empty()));
+        }
+
+        /**
+         * Denies access to a resource without exposing policy details.
+         *
+         * @return permission rejection
+         */
+        private static Outcome<AccessGrant> forbidden() {
+            return Outcome.rejected(failure(ErrorCode._403));
+        }
+
+        /**
+         * Reports a failed or inconsistent issuer call.
+         *
+         * @return operational failure
+         */
+        private static Outcome<AccessGrant> unavailable() {
+            return Outcome.failed(failure(ErrorCode._503));
+        }
+
+    }
+
+    /**
+     * Service identity requirement for a direction.
+     */
+    public enum Mode {
+        /**
+         * Pass through without using a service identity.
+         */
+        OFF,
+        /**
+         * Check an inbound identity when supplied.
+         */
+        OPTIONAL,
+        /**
+         * Require service identity for the request.
+         */
+        REQUIRED
     }
 
 }

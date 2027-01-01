@@ -128,6 +128,62 @@ public class BeanTree<T, R extends Comparable<R>> {
     }
 
     /**
+     * Filters the tree. A node is kept if it or any of its descendants match the given condition. This is useful for
+     * scenarios like finding an employee's department and all its parent departments. If a child node matches, its
+     * parent nodes will be kept to preserve the path from the root.
+     *
+     * @param tree      The tree to filter.
+     * @param condition The condition to test on each node. If a node returns {@code true}, it is kept.
+     * @return The filtered tree.
+     */
+    public List<T> filter(final List<T> tree, final PredicateX<T> condition) {
+        Objects.requireNonNull(condition, "filter condition must be not null");
+        final AtomicReference<PredicateX<T>> recursiveRef = new AtomicReference<>();
+        final PredicateX<T> recursive = PredicateX.multiOr(
+                condition::test,
+                e -> Optional.ofEmptyAble(childrenGetter.apply(e))
+                        .map(children -> EasyStream.of(children).filter(recursiveRef.get()).toList())
+                        .ifPresent(children -> childrenSetter.accept(e, children)).filter(s -> !s.isEmpty())
+                        .isPresent());
+        recursiveRef.set(recursive);
+        return EasyStream.of(tree).filter(recursive).toList();
+    }
+
+    /**
+     * Flattens a tree structure into a single list of nodes. This method will set the children list of each node to
+     * {@code null}.
+     *
+     * @param tree The tree structure (list of root nodes).
+     * @return The flattened list of all nodes in the tree.
+     */
+    public List<T> flat(final List<T> tree) {
+        final AtomicReference<FunctionX<T, EasyStream<T>>> recursiveRef = new AtomicReference<>();
+        final FunctionX<T, EasyStream<T>> recursive = e -> EasyStream.of(childrenGetter.apply(e))
+                .flat(recursiveRef.get()).unshift(e);
+        recursiveRef.set(recursive);
+        return EasyStream.of(tree).flat(recursive).peek(e -> childrenSetter.accept(e, null)).toList();
+    }
+
+    /**
+     * Performs an action on each node in the tree (depth-first).
+     *
+     * @param tree   The tree to iterate over.
+     * @param action The action to perform on each node.
+     * @return The original tree.
+     */
+    public List<T> forEach(final List<T> tree, final ConsumerX<T> action) {
+        Objects.requireNonNull(action, "action must be not null");
+        final AtomicReference<ConsumerX<T>> recursiveRef = new AtomicReference<>();
+        final ConsumerX<T> recursive = ConsumerX.multi(
+                action::accept,
+                e -> Optional.ofEmptyAble(childrenGetter.apply(e))
+                        .ifPresent(children -> EasyStream.of(children).forEach(recursiveRef.get())));
+        recursiveRef.set(recursive);
+        EasyStream.of(tree).forEach(recursive);
+        return tree;
+    }
+
+    /**
      * Creates a {@code BeanTree} instance.
      *
      * @param idGetter       The getter for the primary key (e.g., {@code JavaBean::getId}).
@@ -198,62 +254,6 @@ public class BeanTree<T, R extends Comparable<R>> {
         }).group(pidGetter);
         findChildren(list, pIdValuesMap);
         return parents;
-    }
-
-    /**
-     * Flattens a tree structure into a single list of nodes. This method will set the children list of each node to
-     * {@code null}.
-     *
-     * @param tree The tree structure (list of root nodes).
-     * @return The flattened list of all nodes in the tree.
-     */
-    public List<T> flat(final List<T> tree) {
-        final AtomicReference<FunctionX<T, EasyStream<T>>> recursiveRef = new AtomicReference<>();
-        final FunctionX<T, EasyStream<T>> recursive = e -> EasyStream.of(childrenGetter.apply(e))
-                .flat(recursiveRef.get()).unshift(e);
-        recursiveRef.set(recursive);
-        return EasyStream.of(tree).flat(recursive).peek(e -> childrenSetter.accept(e, null)).toList();
-    }
-
-    /**
-     * Filters the tree. A node is kept if it or any of its descendants match the given condition. This is useful for
-     * scenarios like finding an employee's department and all its parent departments. If a child node matches, its
-     * parent nodes will be kept to preserve the path from the root.
-     *
-     * @param tree      The tree to filter.
-     * @param condition The condition to test on each node. If a node returns {@code true}, it is kept.
-     * @return The filtered tree.
-     */
-    public List<T> filter(final List<T> tree, final PredicateX<T> condition) {
-        Objects.requireNonNull(condition, "filter condition must be not null");
-        final AtomicReference<PredicateX<T>> recursiveRef = new AtomicReference<>();
-        final PredicateX<T> recursive = PredicateX.multiOr(
-                condition::test,
-                e -> Optional.ofEmptyAble(childrenGetter.apply(e))
-                        .map(children -> EasyStream.of(children).filter(recursiveRef.get()).toList())
-                        .ifPresent(children -> childrenSetter.accept(e, children)).filter(s -> !s.isEmpty())
-                        .isPresent());
-        recursiveRef.set(recursive);
-        return EasyStream.of(tree).filter(recursive).toList();
-    }
-
-    /**
-     * Performs an action on each node in the tree (depth-first).
-     *
-     * @param tree   The tree to iterate over.
-     * @param action The action to perform on each node.
-     * @return The original tree.
-     */
-    public List<T> forEach(final List<T> tree, final ConsumerX<T> action) {
-        Objects.requireNonNull(action, "action must be not null");
-        final AtomicReference<ConsumerX<T>> recursiveRef = new AtomicReference<>();
-        final ConsumerX<T> recursive = ConsumerX.multi(
-                action::accept,
-                e -> Optional.ofEmptyAble(childrenGetter.apply(e))
-                        .ifPresent(children -> EasyStream.of(children).forEach(recursiveRef.get())));
-        recursiveRef.set(recursive);
-        EasyStream.of(tree).forEach(recursive);
-        return tree;
     }
 
     /**

@@ -122,33 +122,6 @@ public class Vector extends Nature {
     }
 
     /**
-     * Creates a new vector builder.
-     *
-     * @return a new builder instance
-     */
-    public static Builder newBuilder() {
-        return new Builder();
-    }
-
-    /**
-     * Returns an unmodifiable view of the current label criteria; changes to the backing map remain visible.
-     *
-     * @return unmodifiable label-map view, or an empty map
-     */
-    public Map<String, String> labelView() {
-        return labels == null ? Collections.emptyMap() : Collections.unmodifiableMap(labels);
-    }
-
-    /**
-     * Returns an unmodifiable snapshot of the selector list; selector objects are not copied.
-     *
-     * @return unmodifiable selector-list snapshot, or an empty list
-     */
-    public List<Selector> selectorView() {
-        return selectors == null ? List.of() : List.copyOf(selectors);
-    }
-
-    /**
      * Returns management-facing label items converted from runtime labels.
      *
      * @return label items
@@ -167,9 +140,34 @@ public class Vector extends Nature {
     }
 
     /**
-     * Fluent builder for {@link Vector}.
+     * Returns an unmodifiable view of the current label criteria; changes to the backing map remain visible.
      *
-     * @author Kimi Liu
+     * @return unmodifiable label-map view, or an empty map
+     */
+    public Map<String, String> labelView() {
+        return labels == null ? Collections.emptyMap() : Collections.unmodifiableMap(labels);
+    }
+
+    /**
+     * Creates a new vector builder.
+     *
+     * @return a new builder instance
+     */
+    public static Builder newBuilder() {
+        return new Builder();
+    }
+
+    /**
+     * Returns an unmodifiable snapshot of the selector list; selector objects are not copied.
+     *
+     * @return unmodifiable selector-list snapshot, or an empty list
+     */
+    public List<Selector> selectorView() {
+        return selectors == null ? List.of() : List.copyOf(selectors);
+    }
+
+    /**
+     * Fluent builder for {@link Vector}.
      */
     public static class Builder {
 
@@ -186,25 +184,23 @@ public class Vector extends Nature {
         }
 
         /**
-         * Sets tenantId.
+         * Sets application identifier.
          *
-         * @param tenant_id query tenantId
+         * @param app_id query application identifier
          * @return current builder
          */
-        public Builder tenant_id(String tenant_id) {
-            vector.setTenant_id(tenant_id);
+        public Builder app_id(String app_id) {
+            vector.setApp_id(app_id);
             return this;
         }
 
         /**
-         * Sets type.
+         * Builds the vector.
          *
-         * @param type query type key
-         * @return current builder
+         * @return configured vector instance
          */
-        public Builder type(Integer type) {
-            vector.setType(type);
-            return this;
+        public Vector build() {
+            return vector;
         }
 
         /**
@@ -219,35 +215,13 @@ public class Vector extends Nature {
         }
 
         /**
-         * Sets application identifier.
+         * Sets whether disabled entries should be included.
          *
-         * @param app_id query application identifier
+         * @param includeDisabled include-disabled flag
          * @return current builder
          */
-        public Builder app_id(String app_id) {
-            vector.setApp_id(app_id);
-            return this;
-        }
-
-        /**
-         * Sets method.
-         *
-         * @param method vector method
-         * @return current builder
-         */
-        public Builder method(String method) {
-            vector.setMethod(method);
-            return this;
-        }
-
-        /**
-         * Sets version.
-         *
-         * @param version vector version
-         * @return current builder
-         */
-        public Builder version(String version) {
-            vector.setVersion(version);
+        public Builder includeDisabled(boolean includeDisabled) {
+            vector.setIncludeDisabled(includeDisabled);
             return this;
         }
 
@@ -263,24 +237,35 @@ public class Vector extends Nature {
         }
 
         /**
-         * Sets advanced metadata selectors.
+         * Sets result limit.
          *
-         * @param selectors selector expressions
+         * @param limit max results
          * @return current builder
          */
-        public Builder selectors(List<Selector> selectors) {
-            vector.setSelectors(selectors);
+        public Builder limit(int limit) {
+            vector.setLimit(limit);
             return this;
         }
 
         /**
-         * Sets the desired instance status.
+         * Sets method.
          *
-         * @param status inherited instance status
+         * @param method vector method
          * @return current builder
          */
-        public Builder status(Integer status) {
-            vector.setStatus(status);
+        public Builder method(String method) {
+            vector.setMethod(method);
+            return this;
+        }
+
+        /**
+         * Sets result offset.
+         *
+         * @param offset skip count
+         * @return current builder
+         */
+        public Builder offset(int offset) {
+            vector.setOffset(offset);
             return this;
         }
 
@@ -292,17 +277,6 @@ public class Vector extends Nature {
          */
         public Builder purpose(String purpose) {
             vector.setPurpose(purpose);
-            return this;
-        }
-
-        /**
-         * Sets watch mode.
-         *
-         * @param watch watch mode flag
-         * @return current builder
-         */
-        public Builder watch(boolean watch) {
-            vector.setWatch(watch);
             return this;
         }
 
@@ -329,45 +303,69 @@ public class Vector extends Nature {
         }
 
         /**
-         * Sets whether disabled entries should be included.
+         * Sets advanced metadata selectors.
          *
-         * @param includeDisabled include-disabled flag
+         * @param selectors selector expressions
          * @return current builder
          */
-        public Builder includeDisabled(boolean includeDisabled) {
-            vector.setIncludeDisabled(includeDisabled);
+        public Builder selectors(List<Selector> selectors) {
+            vector.setSelectors(selectors);
             return this;
         }
 
         /**
-         * Sets result limit.
+         * Sets the desired instance status.
          *
-         * @param limit max results
+         * @param status inherited instance status
          * @return current builder
          */
-        public Builder limit(int limit) {
-            vector.setLimit(limit);
+        public Builder status(Integer status) {
+            vector.setStatus(status);
             return this;
         }
 
         /**
-         * Sets result offset.
+         * Sets tenantId.
          *
-         * @param offset skip count
+         * @param tenant_id query tenantId
          * @return current builder
          */
-        public Builder offset(int offset) {
-            vector.setOffset(offset);
+        public Builder tenant_id(String tenant_id) {
+            vector.setTenant_id(tenant_id);
             return this;
         }
 
         /**
-         * Builds the vector.
+         * Sets type.
          *
-         * @return configured vector instance
+         * @param type query type key
+         * @return current builder
          */
-        public Vector build() {
-            return vector;
+        public Builder type(Integer type) {
+            vector.setType(type);
+            return this;
+        }
+
+        /**
+         * Sets version.
+         *
+         * @param version vector version
+         * @return current builder
+         */
+        public Builder version(String version) {
+            vector.setVersion(version);
+            return this;
+        }
+
+        /**
+         * Sets watch mode.
+         *
+         * @param watch watch mode flag
+         * @return current builder
+         */
+        public Builder watch(boolean watch) {
+            vector.setWatch(watch);
+            return this;
         }
 
     }

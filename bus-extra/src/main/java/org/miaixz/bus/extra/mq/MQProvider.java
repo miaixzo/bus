@@ -28,13 +28,12 @@ package org.miaixz.bus.extra.mq;
 public interface MQProvider {
 
     /**
-     * Initializes the MQ provider with the given configuration. This method should be called before any producer or
-     * consumer operations are performed.
+     * Retrieves a {@link Consumer} instance associated with this MQ provider. The consumer is used for receiving
+     * messages from the MQ system.
      *
-     * @param config The {@link MQConfig} containing the necessary configuration details for the MQ provider.
-     * @return This {@code MQProvider} instance, initialized and ready for use.
+     * @return A {@link Consumer} instance for receiving messages.
      */
-    MQProvider init(MQConfig config);
+    Consumer getConsumer();
 
     /**
      * Retrieves a {@link Producer} instance associated with this MQ provider. The producer is used for sending messages
@@ -45,11 +44,22 @@ public interface MQProvider {
     Producer getProducer();
 
     /**
-     * Retrieves a {@link Consumer} instance associated with this MQ provider. The consumer is used for receiving
-     * messages from the MQ system.
+     * Gets a producer for one destination when the broker binds the destination at producer creation.
      *
-     * @return A {@link Consumer} instance for receiving messages.
+     * @param topic configured message destination
+     * @return producer for the selected destination or the broker's dynamically routed producer
      */
-    Consumer getConsumer();
+    default Producer getProducer(String topic) {
+        return getProducer();
+    }
+
+    /**
+     * Initializes the MQ provider with the given configuration. This method should be called before any producer or
+     * consumer operations are performed.
+     *
+     * @param config The {@link MQConfig} containing the necessary configuration details for the MQ provider.
+     * @return This {@code MQProvider} instance, initialized and ready for use.
+     */
+    MQProvider init(MQConfig config);
 
 }

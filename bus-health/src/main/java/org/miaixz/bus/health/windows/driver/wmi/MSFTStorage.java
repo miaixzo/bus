@@ -93,15 +93,47 @@ public class MSFTStorage {
     }
 
     /**
-     * Query the storage pools.
+     * Queries disks in the Storage namespace.
+     *
+     * @param h An initialized WMI query handler.
+     * @return The disk data.
+     */
+    public static WmiResult<DiskProperty> queryDisks(WmiQueryHandler h) {
+        return h.queryWMI(new WmiQuery<>(STORAGE_NAMESPACE, MSFT_DISK, DiskProperty.class), false);
+    }
+
+    /**
+     * Queries physical disk identities.
+     *
+     * @param h An initialized WMI query handler.
+     * @return The physical disk identities.
+     */
+    public static WmiResult<PhysicalDiskIdProperty> queryPhysicalDiskIds(WmiQueryHandler h) {
+        return h.queryWMI(new WmiQuery<>(STORAGE_NAMESPACE, MSFT_PHYSICAL_DISK, PhysicalDiskIdProperty.class), false);
+    }
+
+    /**
+     * Queries physical disk media types.
+     *
+     * @param h An initialized WMI query handler.
+     * @return The physical disk media type data.
+     */
+    public static WmiResult<PhysicalDiskMediaTypeProperty> queryPhysicalDiskMediaTypes(WmiQueryHandler h) {
+        WmiQuery<PhysicalDiskMediaTypeProperty> query = new WmiQuery<>(STORAGE_NAMESPACE, MSFT_PHYSICAL_DISK,
+                PhysicalDiskMediaTypeProperty.class);
+        return h.queryWMI(query, false);
+    }
+
+    /**
+     * Query the physical disks.
      *
      * @param h An instantiated {@link WmiQueryHandler}. User should have already initialized COM.
-     * @return Storage pools that are not primordial (raw disks not added to a storage space).
+     * @return The physical disks.
      */
-    public static WmiResult<StoragePoolProperty> queryStoragePools(WmiQueryHandler h) {
-        WmiQuery<StoragePoolProperty> storagePoolQuery = new WmiQuery<>(STORAGE_NAMESPACE,
-                MSFT_STORAGE_POOL_WHERE_IS_PRIMORDIAL_FALSE, StoragePoolProperty.class);
-        return h.queryWMI(storagePoolQuery, false);
+    public static WmiResult<PhysicalDiskProperty> queryPhysicalDisks(WmiQueryHandler h) {
+        WmiQuery<PhysicalDiskProperty> physicalDiskQuery = new WmiQuery<>(STORAGE_NAMESPACE, MSFT_PHYSICAL_DISK,
+                PhysicalDiskProperty.class);
+        return h.queryWMI(physicalDiskQuery, false);
     }
 
     /**
@@ -118,27 +150,25 @@ public class MSFTStorage {
     }
 
     /**
-     * Query the physical disks.
+     * Query the storage pools.
      *
      * @param h An instantiated {@link WmiQueryHandler}. User should have already initialized COM.
-     * @return The physical disks.
+     * @return Storage pools that are not primordial (raw disks not added to a storage space).
      */
-    public static WmiResult<PhysicalDiskProperty> queryPhysicalDisks(WmiQueryHandler h) {
-        WmiQuery<PhysicalDiskProperty> physicalDiskQuery = new WmiQuery<>(STORAGE_NAMESPACE, MSFT_PHYSICAL_DISK,
-                PhysicalDiskProperty.class);
-        return h.queryWMI(physicalDiskQuery, false);
+    public static WmiResult<StoragePoolProperty> queryStoragePools(WmiQueryHandler h) {
+        WmiQuery<StoragePoolProperty> storagePoolQuery = new WmiQuery<>(STORAGE_NAMESPACE,
+                MSFT_STORAGE_POOL_WHERE_IS_PRIMORDIAL_FALSE, StoragePoolProperty.class);
+        return h.queryWMI(storagePoolQuery, false);
     }
 
     /**
-     * Queries physical disk media types.
+     * Queries virtual disk identities.
      *
      * @param h An initialized WMI query handler.
-     * @return The physical disk media type data.
+     * @return The virtual disk identities.
      */
-    public static WmiResult<PhysicalDiskMediaTypeProperty> queryPhysicalDiskMediaTypes(WmiQueryHandler h) {
-        WmiQuery<PhysicalDiskMediaTypeProperty> query = new WmiQuery<>(STORAGE_NAMESPACE, MSFT_PHYSICAL_DISK,
-                PhysicalDiskMediaTypeProperty.class);
-        return h.queryWMI(query, false);
+    public static WmiResult<VirtualDiskIdProperty> queryVirtualDiskIds(WmiQueryHandler h) {
+        return h.queryWMI(new WmiQuery<>(STORAGE_NAMESPACE, MSFT_VIRTUAL_DISK, VirtualDiskIdProperty.class), false);
     }
 
     /**
@@ -151,26 +181,6 @@ public class MSFTStorage {
         WmiQuery<VirtualDiskProperty> virtualDiskQuery = new WmiQuery<>(STORAGE_NAMESPACE, MSFT_VIRTUAL_DISK,
                 VirtualDiskProperty.class);
         return h.queryWMI(virtualDiskQuery, false);
-    }
-
-    /**
-     * Queries disks in the Storage namespace.
-     *
-     * @param h An initialized WMI query handler.
-     * @return The disk data.
-     */
-    public static WmiResult<DiskProperty> queryDisks(WmiQueryHandler h) {
-        return h.queryWMI(new WmiQuery<>(STORAGE_NAMESPACE, MSFT_DISK, DiskProperty.class), false);
-    }
-
-    /**
-     * Queries virtual disk identities.
-     *
-     * @param h An initialized WMI query handler.
-     * @return The virtual disk identities.
-     */
-    public static WmiResult<VirtualDiskIdProperty> queryVirtualDiskIds(WmiQueryHandler h) {
-        return h.queryWMI(new WmiQuery<>(STORAGE_NAMESPACE, MSFT_VIRTUAL_DISK, VirtualDiskIdProperty.class), false);
     }
 
     /**
@@ -187,19 +197,7 @@ public class MSFTStorage {
     }
 
     /**
-     * Queries physical disk identities.
-     *
-     * @param h An initialized WMI query handler.
-     * @return The physical disk identities.
-     */
-    public static WmiResult<PhysicalDiskIdProperty> queryPhysicalDiskIds(WmiQueryHandler h) {
-        return h.queryWMI(new WmiQuery<>(STORAGE_NAMESPACE, MSFT_PHYSICAL_DISK, PhysicalDiskIdProperty.class), false);
-    }
-
-    /**
      * Properties to identify the storage pool. The Object ID uniquely defines the pool.
-     *
-     * @author Kimi Liu
      */
     public enum StoragePoolProperty {
         /**
@@ -215,8 +213,6 @@ public class MSFTStorage {
     /**
      * Properties to link a storage pool with a physical disk. OSHI parses these references to strings that can match
      * the object IDs.
-     *
-     * @author Kimi Liu
      */
     public enum StoragePoolToPhysicalDiskProperty {
         /**
@@ -231,8 +227,6 @@ public class MSFTStorage {
 
     /**
      * Properties for a physical disk. The Object ID uniquely defines the disk.
-     *
-     * @author Kimi Liu
      */
     public enum PhysicalDiskProperty {
         /**
@@ -251,8 +245,6 @@ public class MSFTStorage {
 
     /**
      * Properties describing a physical disk's media technology.
-     *
-     * @author Kimi Liu
      */
     public enum PhysicalDiskMediaTypeProperty {
         /**
@@ -271,8 +263,6 @@ public class MSFTStorage {
 
     /**
      * Properties identifying a physical disk.
-     *
-     * @author Kimi Liu
      */
     public enum PhysicalDiskIdProperty {
         /**
@@ -287,8 +277,6 @@ public class MSFTStorage {
 
     /**
      * Properties linking a virtual disk to a physical disk.
-     *
-     * @author Kimi Liu
      */
     public enum VirtualDiskToPhysicalDiskProperty {
         /**
@@ -303,8 +291,6 @@ public class MSFTStorage {
 
     /**
      * Properties describing a disk and its backing storage.
-     *
-     * @author Kimi Liu
      */
     public enum DiskProperty {
         /**
@@ -327,8 +313,6 @@ public class MSFTStorage {
 
     /**
      * Properties identifying a virtual disk.
-     *
-     * @author Kimi Liu
      */
     public enum VirtualDiskIdProperty {
         /**
@@ -343,8 +327,6 @@ public class MSFTStorage {
 
     /**
      * Properties for a virtual disk. The Object ID uniquely defines the disk.
-     *
-     * @author Kimi Liu
      */
     public enum VirtualDiskProperty {
         /**

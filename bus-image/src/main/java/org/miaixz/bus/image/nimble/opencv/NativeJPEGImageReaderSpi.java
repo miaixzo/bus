@@ -29,7 +29,7 @@ import javax.imageio.stream.ImageInputStream;
 import org.miaixz.bus.core.Version;
 
 /**
- * Represents the NativeJPEGImageReaderSpi type.
+ * ImageIO service provider for detecting JPEG-family inputs and creating the native image reader.
  *
  * @author Kimi Liu
  */
@@ -62,37 +62,6 @@ public class NativeJPEGImageReaderSpi extends ImageReaderSpi {
                 null, // extraStreamMetadataFormatClassNames
                 false, // supportsStandardImageMetadataFormat
                 null, null, null, null);
-    }
-
-    /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "Natively-accelerated JPEG Image Reader (8/12/16 bits, IJG 6b based)";
-    }
-
-    /**
-     * Gets the file suffixes.
-     *
-     * @return the file suffixes.
-     */
-    @Override
-    public String[] getFileSuffixes() {
-        return SUFFIXES;
-    }
-
-    /**
-     * Gets the mime types.
-     *
-     * @return the mime types.
-     */
-    @Override
-    public String[] getMIMETypes() {
-        return MIMES;
     }
 
     /**
@@ -160,6 +129,37 @@ public class NativeJPEGImageReaderSpi extends ImageReaderSpi {
     @Override
     public ImageReader createReaderInstance(Object extension) {
         return new NativeImageReader(this, false);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "Natively-accelerated JPEG Image Reader (8/12/16 bits, IJG 6b based)";
+    }
+
+    /**
+     * Gets the file suffixes.
+     *
+     * @return the file suffixes.
+     */
+    @Override
+    public String[] getFileSuffixes() {
+        return SUFFIXES;
+    }
+
+    /**
+     * Gets the mime types.
+     *
+     * @return the mime types.
+     */
+    @Override
+    public String[] getMIMETypes() {
+        return MIMES;
     }
 
 }

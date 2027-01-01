@@ -65,6 +65,22 @@ public class Fabric {
     }
 
     /**
+     * Closes and removes the shared default context when it has been created; otherwise does nothing.
+     */
+    public static void shutdown() {
+        synchronized (DefaultRuntime.class) {
+            if (!Instances.exists(DefaultRuntime.class)) {
+                return;
+            }
+            try {
+                Instances.get(DefaultRuntime.class.getName(), DefaultRuntime::new).context.close();
+            } finally {
+                Instances.remove(DefaultRuntime.class);
+            }
+        }
+    }
+
+    /**
      * Creates a SOAP exchange using a default context.
      *
      * @param url target URL text accepted by the SOAP exchange
@@ -145,44 +161,6 @@ public class Fabric {
     }
 
     /**
-     * Creates a WebSocket exchange builder using a default context.
-     *
-     * @return new WebSocket builder bound to the lazily shared default context
-     */
-    public static WebSocketX.Builder websocket() {
-        return websocket(defaultContext());
-    }
-
-    /**
-     * Creates a WebSocket exchange builder using the supplied context.
-     *
-     * @param context non-null context to share with the exchange
-     * @return new WebSocket builder bound to the supplied context
-     */
-    public static WebSocketX.Builder websocket(final Context context) {
-        return WebSocketX.builder(require(context, "Context"));
-    }
-
-    /**
-     * Creates a WebSocket server builder using a default context.
-     *
-     * @return new WebSocket-server builder bound to the lazily shared default context
-     */
-    public static WebSocketServer.Builder websocketServer() {
-        return websocketServer(defaultContext());
-    }
-
-    /**
-     * Creates a WebSocket server builder using the supplied context.
-     *
-     * @param context non-null context to share with the server
-     * @return new WebSocket-server builder bound to the supplied context
-     */
-    public static WebSocketServer.Builder websocketServer(final Context context) {
-        return WebSocketServer.builder(require(context, "Context"));
-    }
-
-    /**
      * Creates an SSE exchange builder using a default context.
      *
      * @return new SSE builder bound to the lazily shared default context
@@ -221,19 +199,41 @@ public class Fabric {
     }
 
     /**
-     * Closes and removes the shared default context when it has been created; otherwise does nothing.
+     * Creates a WebSocket exchange builder using a default context.
+     *
+     * @return new WebSocket builder bound to the lazily shared default context
      */
-    public static void shutdown() {
-        synchronized (DefaultRuntime.class) {
-            if (!Instances.exists(DefaultRuntime.class)) {
-                return;
-            }
-            try {
-                Instances.get(DefaultRuntime.class.getName(), DefaultRuntime::new).context.close();
-            } finally {
-                Instances.remove(DefaultRuntime.class);
-            }
-        }
+    public static WebSocketX.Builder websocket() {
+        return websocket(defaultContext());
+    }
+
+    /**
+     * Creates a WebSocket exchange builder using the supplied context.
+     *
+     * @param context non-null context to share with the exchange
+     * @return new WebSocket builder bound to the supplied context
+     */
+    public static WebSocketX.Builder websocket(final Context context) {
+        return WebSocketX.builder(require(context, "Context"));
+    }
+
+    /**
+     * Creates a WebSocket server builder using a default context.
+     *
+     * @return new WebSocket-server builder bound to the lazily shared default context
+     */
+    public static WebSocketServer.Builder websocketServer() {
+        return websocketServer(defaultContext());
+    }
+
+    /**
+     * Creates a WebSocket server builder using the supplied context.
+     *
+     * @param context non-null context to share with the server
+     * @return new WebSocket-server builder bound to the supplied context
+     */
+    public static WebSocketServer.Builder websocketServer(final Context context) {
+        return WebSocketServer.builder(require(context, "Context"));
     }
 
     /**
@@ -271,8 +271,6 @@ public class Fabric {
 
     /**
      * Holder managed by {@link Instances} for the default runtime Context.
-     *
-     * @author Kimi Liu
      */
     private static final class DefaultRuntime {
 

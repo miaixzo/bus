@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.core.lang.selector;
 
+import java.io.Serial;
+
 /**
  * Represents an object with a weight for use in smooth weighted round-robin selection.
  * <p>
@@ -29,6 +31,9 @@ package org.miaixz.bus.core.lang.selector;
  * @author Kimi Liu
  */
 public class SmoothWeightObject<T> extends WeightObject<T> {
+
+    @Serial
+    private static final long serialVersionUID = 2538103151501L;
 
     /**
      * The current, dynamic weight of the object.

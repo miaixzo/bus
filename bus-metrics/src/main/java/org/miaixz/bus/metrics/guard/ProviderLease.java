@@ -22,6 +22,8 @@ package org.miaixz.bus.metrics.guard;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.miaixz.bus.core.center.function.RunnableX;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.metrics.Provider;
 
 /**
@@ -37,18 +39,22 @@ public final class ProviderLease implements AutoCloseable {
      * Identity token of the installation owner.
      */
     private final Object owner;
+
     /**
      * Provider installed by the owner.
      */
     private final Provider provider;
+
     /**
      * Opaque facade state retained until release.
      */
     private final Object previousState;
+
     /**
      * Compare-and-restore action supplied by the facade.
      */
-    private final Runnable releaser;
+    private final RunnableX releaser;
+
     /**
      * Idempotent close state.
      */
@@ -62,7 +68,7 @@ public final class ProviderLease implements AutoCloseable {
      * @param previousState opaque state to retain until release
      * @param releaser      compare-and-restore action
      */
-    public ProviderLease(Object owner, Provider provider, Object previousState, Runnable releaser) {
+    public ProviderLease(Object owner, Provider provider, Object previousState, RunnableX releaser) {
         this.owner = Objects.requireNonNull(owner, "Provider owner must not be null");
         this.provider = Objects.requireNonNull(provider, "Provider must not be null");
         this.previousState = Objects.requireNonNull(previousState, "Previous provider state must not be null");
@@ -70,12 +76,22 @@ public final class ProviderLease implements AutoCloseable {
     }
 
     /**
-     * Returns the installed provider.
-     *
-     * @return provider instance
+     * Closes this {@code ProviderLease} and releases any resources it holds.
      */
-    public Provider provider() {
-        return provider;
+    @Override
+    public void close() {
+        if (closed.compareAndSet(false, true)) {
+            FunctionKit.runUnwrapped(releaser);
+        }
+    }
+
+    /**
+     * Returns whether this lease has already been closed.
+     *
+     * @return close state
+     */
+    public boolean isClosed() {
+        return closed.get();
     }
 
     /**
@@ -90,19 +106,12 @@ public final class ProviderLease implements AutoCloseable {
     }
 
     /**
-     * Returns whether this lease has already been closed.
+     * Returns the installed provider.
      *
-     * @return close state
+     * @return provider instance
      */
-    public boolean isClosed() {
-        return closed.get();
-    }
-
-    @Override
-    public void close() {
-        if (closed.compareAndSet(false, true)) {
-            releaser.run();
-        }
+    public Provider provider() {
+        return provider;
     }
 
 }

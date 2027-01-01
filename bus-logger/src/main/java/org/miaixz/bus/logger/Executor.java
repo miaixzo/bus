@@ -48,40 +48,6 @@ public class Executor {
     }
 
     /**
-     * Registers an operator by instance identity and retains repeated context registrations.
-     *
-     * @param operator operator to register
-     */
-    public static synchronized void register(Operator operator) {
-        Operator required = Objects.requireNonNull(operator, "operator");
-        Integer count = REGISTRATIONS.get(required);
-        REGISTRATIONS.put(required, count == null ? 1 : count + 1);
-        if (count == null) {
-            List<Operator> updated = new ArrayList<>(OPERATORS);
-            updated.add(required);
-            OPERATORS = List.copyOf(updated);
-        }
-    }
-
-    /**
-     * Unregisters a previously registered operator.
-     *
-     * @param operator operator to unregister
-     */
-    public static synchronized void unregister(Operator operator) {
-        Integer count = operator == null ? null : REGISTRATIONS.get(operator);
-        if (count == null) {
-            return;
-        }
-        if (count > 1) {
-            REGISTRATIONS.put(operator, count - 1);
-        } else {
-            REGISTRATIONS.remove(operator);
-            OPERATORS = OPERATORS.stream().filter(candidate -> candidate != operator).toList();
-        }
-    }
-
-    /**
      * Applies every registered operator while preserving logging availability when an extension fails.
      *
      * @param loggable original loggable data
@@ -120,6 +86,40 @@ public class Executor {
             }
         }
         return current;
+    }
+
+    /**
+     * Registers an operator by instance identity and retains repeated context registrations.
+     *
+     * @param operator operator to register
+     */
+    public static synchronized void register(Operator operator) {
+        Operator required = Objects.requireNonNull(operator, "operator");
+        Integer count = REGISTRATIONS.get(required);
+        REGISTRATIONS.put(required, count == null ? 1 : count + 1);
+        if (count == null) {
+            List<Operator> updated = new ArrayList<>(OPERATORS);
+            updated.add(required);
+            OPERATORS = List.copyOf(updated);
+        }
+    }
+
+    /**
+     * Unregisters a previously registered operator.
+     *
+     * @param operator operator to unregister
+     */
+    public static synchronized void unregister(Operator operator) {
+        Integer count = operator == null ? null : REGISTRATIONS.get(operator);
+        if (count == null) {
+            return;
+        }
+        if (count > 1) {
+            REGISTRATIONS.put(operator, count - 1);
+        } else {
+            REGISTRATIONS.remove(operator);
+            OPERATORS = OPERATORS.stream().filter(candidate -> candidate != operator).toList();
+        }
     }
 
 }

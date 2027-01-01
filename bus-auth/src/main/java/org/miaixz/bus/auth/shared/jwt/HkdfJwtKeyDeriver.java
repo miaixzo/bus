@@ -22,7 +22,6 @@ package org.miaixz.bus.auth.shared.jwt;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
 
-import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -32,6 +31,7 @@ import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.crypto.Holder;
 
 /**
  * Implements the version-one deterministic String-key profile using RFC 5869 HKDF-SHA-256.
@@ -83,23 +83,6 @@ public final class HkdfJwtKeyDeriver implements JwtKeyDeriver {
     }
 
     /**
-     * Computes one dependency-free HMAC-SHA-256 step through the mandatory JCA algorithm.
-     *
-     * @param key  HMAC key bytes
-     * @param data input bytes
-     * @return newly allocated MAC result
-     */
-    private static byte[] hmac(final byte[] key, final byte[] data) {
-        try {
-            final Mac mac = Mac.getInstance(Algorithm.HMACSHA256.getValue());
-            mac.init(new SecretKeySpec(key, Algorithm.HMACSHA256.getValue()));
-            return mac.doFinal(data);
-        } catch (GeneralSecurityException cause) {
-            throw new CryptoException("JWT HKDF-SHA-256 key derivation is unavailable", cause);
-        }
-    }
-
-    /**
      * Derives one 256-bit HS256 key from exact UTF-8 String material.
      *
      * @param algorithm exact trusted JWT algorithm; this profile accepts HS256 only
@@ -139,6 +122,22 @@ public final class HkdfJwtKeyDeriver implements JwtKeyDeriver {
     @Override
     public String version() {
         return VERSION;
+    }
+
+    /**
+     * Computes one HMAC-SHA-256 step using the configured Bus provider policy.
+     *
+     * @param key  HMAC key bytes
+     * @param data input bytes
+     * @return newly allocated MAC result
+     */
+    private static byte[] hmac(final byte[] key, final byte[] data) {
+        try {
+            final String algorithm = Algorithm.HMACSHA256.getValue();
+            return Holder.mac(algorithm, new SecretKeySpec(key, algorithm), data);
+        } catch (GeneralSecurityException cause) {
+            throw new CryptoException("JWT HKDF-SHA-256 key derivation is unavailable", cause);
+        }
     }
 
 }

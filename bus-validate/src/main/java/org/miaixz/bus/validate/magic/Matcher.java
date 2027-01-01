@@ -32,17 +32,6 @@ import org.miaixz.bus.validate.Context;
 public interface Matcher<T, K> {
 
     /**
-     * Converts a {@link Validator} to a {@link Matcher}.
-     *
-     * @param <T>       The generic type of the Validator.
-     * @param validator The Validator object.
-     * @return A {@code Matcher} object.
-     */
-    static <T> Matcher<T, ?> of(Validator<T> validator) {
-        return (object, annotation, context) -> validator.on(object, context);
-    }
-
-    /**
      * Creates a new validator that is the logical negation of the given validator.
      *
      * @param <T>     The generic type of the object to be validated.
@@ -52,6 +41,17 @@ public interface Matcher<T, K> {
      */
     static <T, K> Matcher<T, K> not(Matcher<T, K> matcher) {
         return (object, anno, context) -> !matcher.on(object, anno, context);
+    }
+
+    /**
+     * Converts a {@link Validator} to a {@link Matcher}.
+     *
+     * @param <T>       The generic type of the Validator.
+     * @param validator The Validator object.
+     * @return A {@code Matcher} object.
+     */
+    static <T> Matcher<T, ?> of(Validator<T> validator) {
+        return (object, annotation, context) -> validator.on(object, context);
     }
 
     /**

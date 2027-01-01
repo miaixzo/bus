@@ -19,7 +19,11 @@
 */
 package org.miaixz.bus.extra.ssh;
 
+import java.io.File;
+
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.FileKit;
+import org.miaixz.bus.logger.Logger;
 
 /**
  * Represents a connector object that provides basic connection information for services like SSH, FTP, etc. This class
@@ -62,6 +66,11 @@ public class Connector {
     private long timeout;
 
     /**
+     * Optional OpenSSH known_hosts file shared by both SSH clients.
+     */
+    private String knownHosts;
+
+    /**
      * Constructs a new, empty {@code Connector} instance.
      */
     public Connector() {
@@ -83,6 +92,60 @@ public class Connector {
         this.user = user;
         this.password = password;
         this.timeout = timeout;
+    }
+
+    /**
+     * Retrieves the hostname or IP address of the server.
+     *
+     * @return The hostname as a {@link String}.
+     */
+    public String getHost() {
+        return host;
+    }
+
+    /**
+     * Returns the host key trust file for new SSH connections.
+     *
+     * @return the file name, or {@code null} for the legacy host key policy
+     */
+    public String getKnownHosts() {
+        return knownHosts;
+    }
+
+    /**
+     * Retrieves the password for authentication.
+     *
+     * @return The password as a {@link String}.
+     */
+    public String getPassword() {
+        return password;
+    }
+
+    /**
+     * Retrieves the port number for the connection.
+     *
+     * @return The port number.
+     */
+    public int getPort() {
+        return port;
+    }
+
+    /**
+     * Retrieves the connection timeout duration in milliseconds.
+     *
+     * @return The connection timeout duration.
+     */
+    public long getTimeout() {
+        return timeout;
+    }
+
+    /**
+     * Retrieves the username for authentication.
+     *
+     * @return The username as a {@link String}.
+     */
+    public String getUser() {
+        return user;
     }
 
     /**
@@ -129,15 +192,6 @@ public class Connector {
     }
 
     /**
-     * Retrieves the hostname or IP address of the server.
-     *
-     * @return The hostname as a {@link String}.
-     */
-    public String getHost() {
-        return host;
-    }
-
-    /**
      * Sets the hostname or IP address of the server.
      *
      * @param host The hostname to set.
@@ -149,52 +203,14 @@ public class Connector {
     }
 
     /**
-     * Retrieves the port number for the connection.
+     * Requires the server key to match an entry in the supplied OpenSSH known_hosts file.
      *
-     * @return The port number.
+     * @param knownHosts file name, or {@code null} to retain legacy behavior
+     * @return this connector
      */
-    public int getPort() {
-        return port;
-    }
-
-    /**
-     * Sets the port number for the connection.
-     *
-     * @param port The port number to set.
-     * @return This {@code Connector} instance, allowing for method chaining.
-     */
-    public Connector setPort(final int port) {
-        this.port = port;
+    public Connector setKnownHosts(final String knownHosts) {
+        this.knownHosts = knownHosts;
         return this;
-    }
-
-    /**
-     * Retrieves the username for authentication.
-     *
-     * @return The username as a {@link String}.
-     */
-    public String getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the username for authentication.
-     *
-     * @param name The username to set.
-     * @return This {@code Connector} instance, allowing for method chaining.
-     */
-    public Connector setUser(final String name) {
-        this.user = name;
-        return this;
-    }
-
-    /**
-     * Retrieves the password for authentication.
-     *
-     * @return The password as a {@link String}.
-     */
-    public String getPassword() {
-        return password;
     }
 
     /**
@@ -209,12 +225,14 @@ public class Connector {
     }
 
     /**
-     * Retrieves the connection timeout duration in milliseconds.
+     * Sets the port number for the connection.
      *
-     * @return The connection timeout duration.
+     * @param port The port number to set.
+     * @return This {@code Connector} instance, allowing for method chaining.
      */
-    public long getTimeout() {
-        return timeout;
+    public Connector setPort(final int port) {
+        this.port = port;
+        return this;
     }
 
     /**
@@ -229,6 +247,17 @@ public class Connector {
     }
 
     /**
+     * Sets the username for authentication.
+     *
+     * @param name The username to set.
+     * @return This {@code Connector} instance, allowing for method chaining.
+     */
+    public Connector setUser(final String name) {
+        this.user = name;
+        return this;
+    }
+
+    /**
      * Returns a string representation of the connector object. This method is intended for logging and debugging
      * purposes only.
      *
@@ -239,6 +268,25 @@ public class Connector {
         return "Connector{" + "host='" + host + Symbol.C_SINGLE_QUOTE + ", port=" + port + ", user='" + user
                 + Symbol.C_SINGLE_QUOTE + ", password='" + password + Symbol.C_SINGLE_QUOTE + ", timeout=" + timeout
                 + Symbol.C_BRACE_RIGHT;
+    }
+
+    /**
+     * Resolves the SSH trust store before opening a connection. Only an omitted path requests the legacy permissive
+     * mode. A configured but unreadable or empty file must never select that mode.
+     *
+     * @param path configured known hosts file, or {@code null} for legacy clients
+     * @return readable host key file, or {@code null} when verification was explicitly omitted
+     * @throws IllegalArgumentException if the configured file is unavailable
+     */
+    static File knownHosts(final String path) {
+        if (path == null) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    "SSH host key verification is disabled because no known hosts file was supplied");
+            return null;
+        }
+        return FileKit.requireReadableFile(path, "SSH known hosts file must be readable and non-empty");
     }
 
 }

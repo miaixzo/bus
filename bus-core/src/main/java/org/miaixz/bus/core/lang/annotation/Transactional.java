@@ -36,20 +36,6 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface Transactional {
 
     /**
-     * Selects an existing transaction manager by bean name; empty uses the default manager.
-     *
-     * @return transaction manager bean name, or an empty value for the default manager
-     */
-    String transactionManager() default Normal.EMPTY;
-
-    /**
-     * Defines whether this operation joins, creates, suspends, or requires a transaction.
-     *
-     * @return participation rule for this transaction declaration
-     */
-    Propagation propagation() default Propagation.REQUIRED;
-
-    /**
      * Defines the isolation of a newly created transaction; DEFAULT keeps the manager default.
      *
      * @return isolation level requested by this transaction declaration
@@ -57,11 +43,18 @@ public @interface Transactional {
     Isolation isolation() default Isolation.DEFAULT;
 
     /**
-     * Limits a new transaction in seconds; -1 uses the manager default.
+     * Adds exception types whose failures may preserve the transaction changes.
      *
-     * @return transaction timeout in seconds, or -1 for the manager default
+     * @return exception classes whose failures are excluded from rollback
      */
-    int timeout() default Normal.__1;
+    Class<? extends Throwable>[] noRollbackFor() default {};
+
+    /**
+     * Defines whether this operation joins, creates, suspends, or requires a transaction.
+     *
+     * @return participation rule for this transaction declaration
+     */
+    Propagation propagation() default Propagation.REQUIRED;
 
     /**
      * Requests read-only handling for a newly created transaction.
@@ -78,16 +71,21 @@ public @interface Transactional {
     Class<? extends Throwable>[] rollbackFor() default {};
 
     /**
-     * Adds exception types whose failures may preserve the transaction changes.
+     * Limits a new transaction in seconds; -1 uses the manager default.
      *
-     * @return exception classes whose failures are excluded from rollback
+     * @return transaction timeout in seconds, or -1 for the manager default
      */
-    Class<? extends Throwable>[] noRollbackFor() default {};
+    int timeout() default Normal.__1;
+
+    /**
+     * Selects an existing transaction manager by bean name; empty uses the default manager.
+     *
+     * @return transaction manager bean name, or an empty value for the default manager
+     */
+    String transactionManager() default Normal.EMPTY;
 
     /**
      * Transaction participation rules, independent of the underlying transaction engine.
-     *
-     * @author Kimi Liu
      */
     public enum Propagation {
 
@@ -147,8 +145,6 @@ public @interface Transactional {
 
     /**
      * Standard JDBC transaction isolation levels.
-     *
-     * @author Kimi Liu
      */
     public enum Isolation {
 
@@ -188,15 +184,6 @@ public @interface Transactional {
         }
 
         /**
-         * Returns the standard isolation code used by the transaction adapter.
-         *
-         * @return standard JDBC isolation code
-         */
-        public int value() {
-            return value;
-        }
-
-        /**
          * Resolves transaction metadata; no declared isolation is represented by DEFAULT.
          *
          * @param value value to validate, normalize, or project under this method's contract
@@ -209,6 +196,15 @@ public @interface Transactional {
                 if (level.value == value)
                     return level;
             throw new IllegalArgumentException("Unsupported isolation level: " + value);
+        }
+
+        /**
+         * Returns the standard isolation code used by the transaction adapter.
+         *
+         * @return standard JDBC isolation code
+         */
+        public int value() {
+            return value;
         }
 
     }

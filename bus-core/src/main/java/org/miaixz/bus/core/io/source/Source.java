@@ -35,6 +35,15 @@ import org.miaixz.bus.core.io.timout.Timeout;
 public interface Source extends Closeable {
 
     /**
+     * Closes this source and releases any resources held by it. It is an error to read from a closed source. It is safe
+     * to close a source multiple times.
+     *
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    void close() throws IOException;
+
+    /**
      * Removes at least 1 byte and at most {@code byteCount} bytes from this source and appends them to {@code sink}.
      * Returns 0 only when {@code byteCount} is 0, and returns -1 only after this source is exhausted.
      *
@@ -52,14 +61,5 @@ public interface Source extends Closeable {
      * @return The timeout instance.
      */
     Timeout timeout();
-
-    /**
-     * Closes this source and releases any resources held by it. It is an error to read from a closed source. It is safe
-     * to close a source multiple times.
-     *
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    void close() throws IOException;
 
 }

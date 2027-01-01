@@ -118,6 +118,55 @@ public record DingTalkOptions(Vendor.Id vendor, Vendor.Variant variant, String c
     }
 
     /**
+     * Returns a diagnostic description without client, credential, callback, or organization identifiers.
+     *
+     * @return redacted options description
+     */
+    @Override
+    public String toString() {
+        return "DingTalkOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
+                + Builder.REDACTED_VALUE + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<DingTalkOptions> type() {
+        return DingTalkOptions.class;
+    }
+
+    /**
+     * Validates proprietary account-login credential, scope, and selector rules.
+     *
+     * @param credential      external credential reference
+     * @param scopes          immutable requested scopes
+     * @param orgType         forbidden organization type
+     * @param corpId          forbidden organization identifier
+     * @param exclusiveLogin  forbidden exclusive-login selector
+     * @param exclusiveCorpId forbidden exclusive organization identifier
+     */
+    private static void account(
+            final Credential.Reference credential,
+            final List<String> scopes,
+            final Optional<String> orgType,
+            final Optional<String> corpId,
+            final boolean exclusiveLogin,
+            final Optional<String> exclusiveCorpId) {
+        if (credential.type() != Credential.Type.SHARED_SECRET) {
+            throw new ValidateException("DingTalk account credential must reference a shared secret");
+        }
+        if (scopes.size() > 1 || !scopes.isEmpty() && !"snsapi_login".equals(scopes.get(0))) {
+            throw new ValidateException("DingTalk account scope may contain only snsapi_login");
+        }
+        if (orgType.isPresent() || corpId.isPresent() || exclusiveLogin || exclusiveCorpId.isPresent()) {
+            throw new ValidateException("DingTalk account options prohibit delegated organization selectors");
+        }
+    }
+
+    /**
      * Requires the registered callback shared by both browser login variants.
      *
      * @param redirectUri normalized callback container
@@ -128,6 +177,34 @@ public record DingTalkOptions(Vendor.Id vendor, Vendor.Variant variant, String c
             throw new ValidateException("DingTalk browser options require a registered redirect URI");
         }
         Assert.notBlank(redirectUri.getOrNull(), "DingTalk redirect URI must not be blank");
+    }
+
+    /**
+     * Validates the enterprise App Secret reference and prohibits every login-only value.
+     *
+     * @param credential      external App Secret reference
+     * @param redirectUri     forbidden browser callback
+     * @param scopes          forbidden browser scopes
+     * @param orgType         forbidden login organization type
+     * @param corpId          forbidden login organization identifier
+     * @param exclusiveLogin  forbidden exclusive-login selector
+     * @param exclusiveCorpId forbidden exclusive organization identifier
+     */
+    private static void enterprise(
+            final Credential.Reference credential,
+            final Optional<String> redirectUri,
+            final List<String> scopes,
+            final Optional<String> orgType,
+            final Optional<String> corpId,
+            final boolean exclusiveLogin,
+            final Optional<String> exclusiveCorpId) {
+        if (credential.type() != Credential.Type.CLIENT_SECRET) {
+            throw new ValidateException("DingTalk enterprise credential must reference an App Secret");
+        }
+        if (redirectUri.isPresent() || !scopes.isEmpty() || orgType.isPresent() || corpId.isPresent() || exclusiveLogin
+                || exclusiveCorpId.isPresent()) {
+            throw new ValidateException("DingTalk enterprise options prohibit browser login selectors");
+        }
     }
 
     /**
@@ -160,62 +237,6 @@ public record DingTalkOptions(Vendor.Id vendor, Vendor.Variant variant, String c
     }
 
     /**
-     * Validates proprietary account-login credential, scope, and selector rules.
-     *
-     * @param credential      external credential reference
-     * @param scopes          immutable requested scopes
-     * @param orgType         forbidden organization type
-     * @param corpId          forbidden organization identifier
-     * @param exclusiveLogin  forbidden exclusive-login selector
-     * @param exclusiveCorpId forbidden exclusive organization identifier
-     */
-    private static void account(
-            final Credential.Reference credential,
-            final List<String> scopes,
-            final Optional<String> orgType,
-            final Optional<String> corpId,
-            final boolean exclusiveLogin,
-            final Optional<String> exclusiveCorpId) {
-        if (credential.type() != Credential.Type.SHARED_SECRET) {
-            throw new ValidateException("DingTalk account credential must reference a shared secret");
-        }
-        if (scopes.size() > 1 || !scopes.isEmpty() && !"snsapi_login".equals(scopes.get(0))) {
-            throw new ValidateException("DingTalk account scope may contain only snsapi_login");
-        }
-        if (orgType.isPresent() || corpId.isPresent() || exclusiveLogin || exclusiveCorpId.isPresent()) {
-            throw new ValidateException("DingTalk account options prohibit delegated organization selectors");
-        }
-    }
-
-    /**
-     * Validates the enterprise App Secret reference and prohibits every login-only value.
-     *
-     * @param credential      external App Secret reference
-     * @param redirectUri     forbidden browser callback
-     * @param scopes          forbidden browser scopes
-     * @param orgType         forbidden login organization type
-     * @param corpId          forbidden login organization identifier
-     * @param exclusiveLogin  forbidden exclusive-login selector
-     * @param exclusiveCorpId forbidden exclusive organization identifier
-     */
-    private static void enterprise(
-            final Credential.Reference credential,
-            final Optional<String> redirectUri,
-            final List<String> scopes,
-            final Optional<String> orgType,
-            final Optional<String> corpId,
-            final boolean exclusiveLogin,
-            final Optional<String> exclusiveCorpId) {
-        if (credential.type() != Credential.Type.CLIENT_SECRET) {
-            throw new ValidateException("DingTalk enterprise credential must reference an App Secret");
-        }
-        if (redirectUri.isPresent() || !scopes.isEmpty() || orgType.isPresent() || corpId.isPresent() || exclusiveLogin
-                || exclusiveCorpId.isPresent()) {
-            throw new ValidateException("DingTalk enterprise options prohibit browser login selectors");
-        }
-    }
-
-    /**
      * Normalizes one optional non-blank official selector.
      *
      * @param value optional selector container
@@ -228,27 +249,6 @@ public record DingTalkOptions(Vendor.Id vendor, Vendor.Variant variant, String c
             Assert.notBlank(normalized.getOrNull(), label + " must not be blank");
         }
         return normalized;
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<DingTalkOptions> type() {
-        return DingTalkOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic description without client, credential, callback, or organization identifiers.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "DingTalkOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
-                + Builder.REDACTED_VALUE + Symbol.C_BRACKET_RIGHT;
     }
 
 }

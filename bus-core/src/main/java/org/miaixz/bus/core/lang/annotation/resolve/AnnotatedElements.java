@@ -121,31 +121,39 @@ public class AnnotatedElements {
     }
 
     /**
-     * Checks if an annotation of the specified type is present on the element or within its hierarchy, including on
-     * meta-annotations.
+     * Creates an {@link AnnotatedElement} from a given array of annotations.
      *
-     * @param element        The {@link AnnotatedElement}.
-     * @param annotationType The type of the annotation.
-     * @return {@code true} if the annotation is present.
+     * @param annotations The annotations to include in the element.
+     * @return A new {@link AnnotatedElement} instance.
      */
-    public static boolean isAnnotated(
-            final AnnotatedElement element,
-            final Class<? extends Annotation> annotationType) {
-        return toHierarchyMetaElement(element, false).isAnnotationPresent(annotationType);
+    public static AnnotatedElement asElement(Annotation... annotations) {
+        annotations = ArrayKit.filter(annotations, Objects::nonNull);
+        return ArrayKit.isEmpty(annotations) ? emptyElement() : new ConstantElement(annotations);
     }
 
     /**
-     * Finds the first annotation of the specified type on the element or within its hierarchy.
+     * Clears all related annotation caches. This includes caches in this class, {@link AnnoKit}, and
+     * {@link RepeatableAnnotationCollector}.
      *
-     * @param <T>            The type of the annotation.
-     * @param element        The {@link AnnotatedElement}.
-     * @param annotationType The type of the annotation.
-     * @return The annotation instance, or null if not found.
+     * @see AnnoKit#clearCaches()
+     * @see RepeatableAnnotationCollector#clearSingletonCaches()
      */
-    public static <T extends Annotation> T findAnnotation(
-            final AnnotatedElement element,
-            final Class<T> annotationType) {
-        return toHierarchyMetaElement(element, false).getAnnotation(annotationType);
+    public static void clearCaches() {
+        ELEMENT_CACHE.clear();
+        RESOLVED_ELEMENT_CACHE.clear();
+        REPEATABLE_ELEMENT_CACHE.clear();
+        RESOLVED_REPEATABLE_ELEMENT_CACHE.clear();
+        RepeatableAnnotationCollector.clearSingletonCaches();
+        AnnoKit.clearCaches();
+    }
+
+    /**
+     * Gets a singleton {@link AnnotatedElement} that has no annotations.
+     *
+     * @return An empty {@link AnnotatedElement} instance.
+     */
+    public static AnnotatedElement emptyElement() {
+        return EmptyElement.INSTANCE;
     }
 
     /**
@@ -164,39 +172,33 @@ public class AnnotatedElements {
     }
 
     /**
-     * Finds all annotations and meta-annotations on the element and within its hierarchy.
-     *
-     * @param element The {@link AnnotatedElement}.
-     * @return An array of all found annotations.
-     */
-    public static Annotation[] findAnnotations(final AnnotatedElement element) {
-        return toHierarchyMetaElement(element, false).getAnnotations();
-    }
-
-    /**
-     * Finds the first annotation of the specified type on the element or within its hierarchy, applying attribute alias
-     * and override rules.
+     * Finds all directly present annotations of the specified type on the element and its hierarchy, including
+     * repeatable annotations (no meta-annotation search).
      *
      * @param <T>            The type of the annotation.
      * @param element        The {@link AnnotatedElement}.
      * @param annotationType The type of the annotation.
-     * @return The resolved annotation instance, or null if not found.
+     * @return An array of found annotations.
      */
-    public static <T extends Annotation> T findResolvedAnnotation(
+    public static <T extends Annotation> T[] findAllDirectlyAnnotations(
             final AnnotatedElement element,
             final Class<T> annotationType) {
-        return toHierarchyMetaElement(element, true).getAnnotation(annotationType);
+        return toHierarchyRepeatableMetaElement(element, false).getDeclaredAnnotationsByType(annotationType);
     }
 
     /**
-     * Finds all annotations and meta-annotations on the element and within its hierarchy, applying attribute alias and
-     * override rules.
+     * Finds all directly present annotations of the specified type on the element and its hierarchy, including
+     * repeatable annotations, and applies attribute alias and override rules.
      *
-     * @param element The {@link AnnotatedElement}.
-     * @return An array of all found and resolved annotations.
+     * @param <T>            The type of the annotation.
+     * @param element        The {@link AnnotatedElement}.
+     * @param annotationType The type of the annotation.
+     * @return An array of found and resolved annotations.
      */
-    public static Annotation[] findResolvedAnnotations(final AnnotatedElement element) {
-        return toHierarchyMetaElement(element, true).getAnnotations();
+    public static <T extends Annotation> T[] findAllDirectlyResolvedAnnotations(
+            final AnnotatedElement element,
+            final Class<T> annotationType) {
+        return toHierarchyRepeatableMetaElement(element, true).getDeclaredAnnotationsByType(annotationType);
     }
 
     /**
@@ -215,6 +217,30 @@ public class AnnotatedElements {
     }
 
     /**
+     * Finds the first annotation of the specified type on the element or within its hierarchy.
+     *
+     * @param <T>            The type of the annotation.
+     * @param element        The {@link AnnotatedElement}.
+     * @param annotationType The type of the annotation.
+     * @return The annotation instance, or null if not found.
+     */
+    public static <T extends Annotation> T findAnnotation(
+            final AnnotatedElement element,
+            final Class<T> annotationType) {
+        return toHierarchyMetaElement(element, false).getAnnotation(annotationType);
+    }
+
+    /**
+     * Finds all annotations and meta-annotations on the element and within its hierarchy.
+     *
+     * @param element The {@link AnnotatedElement}.
+     * @return An array of all found annotations.
+     */
+    public static Annotation[] findAnnotations(final AnnotatedElement element) {
+        return toHierarchyMetaElement(element, false).getAnnotations();
+    }
+
+    /**
      * Finds the first annotation of the specified type that is directly present on the element or any element in its
      * hierarchy (no meta-annotation search).
      *
@@ -227,21 +253,6 @@ public class AnnotatedElements {
             final AnnotatedElement element,
             final Class<T> annotationType) {
         return toHierarchyMetaElement(element, false).getDeclaredAnnotation(annotationType);
-    }
-
-    /**
-     * Finds all directly present annotations of the specified type on the element and its hierarchy, including
-     * repeatable annotations (no meta-annotation search).
-     *
-     * @param <T>            The type of the annotation.
-     * @param element        The {@link AnnotatedElement}.
-     * @param annotationType The type of the annotation.
-     * @return An array of found annotations.
-     */
-    public static <T extends Annotation> T[] findAllDirectlyAnnotations(
-            final AnnotatedElement element,
-            final Class<T> annotationType) {
-        return toHierarchyRepeatableMetaElement(element, false).getDeclaredAnnotationsByType(annotationType);
     }
 
     /**
@@ -281,31 +292,88 @@ public class AnnotatedElements {
     }
 
     /**
-     * Finds all directly present annotations of the specified type on the element and its hierarchy, including
-     * repeatable annotations, and applies attribute alias and override rules.
+     * Finds the first annotation of the specified type on the element or within its hierarchy, applying attribute alias
+     * and override rules.
      *
      * @param <T>            The type of the annotation.
      * @param element        The {@link AnnotatedElement}.
      * @param annotationType The type of the annotation.
-     * @return An array of found and resolved annotations.
+     * @return The resolved annotation instance, or null if not found.
      */
-    public static <T extends Annotation> T[] findAllDirectlyResolvedAnnotations(
+    public static <T extends Annotation> T findResolvedAnnotation(
             final AnnotatedElement element,
             final Class<T> annotationType) {
-        return toHierarchyRepeatableMetaElement(element, true).getDeclaredAnnotationsByType(annotationType);
+        return toHierarchyMetaElement(element, true).getAnnotation(annotationType);
     }
 
     /**
-     * Checks if an annotation of the specified type is present on the element itself or as a meta-annotation.
+     * Finds all annotations and meta-annotations on the element and within its hierarchy, applying attribute alias and
+     * override rules.
      *
+     * @param element The {@link AnnotatedElement}.
+     * @return An array of all found and resolved annotations.
+     */
+    public static Annotation[] findResolvedAnnotations(final AnnotatedElement element) {
+        return toHierarchyMetaElement(element, true).getAnnotations();
+    }
+
+    /**
+     * Gets all annotations of the specified type from the element, including repeatable annotations and
+     * meta-annotations.
+     *
+     * @param <T>            The type of the annotation.
      * @param element        The {@link AnnotatedElement}.
      * @param annotationType The type of the annotation.
-     * @return {@code true} if the annotation is present.
+     * @return An array of all found annotations.
      */
-    public static boolean isAnnotationPresent(
+    public static <T extends Annotation> T[] getAllAnnotations(
             final AnnotatedElement element,
-            final Class<? extends Annotation> annotationType) {
-        return toMetaElement(element, false).isAnnotationPresent(annotationType);
+            final Class<T> annotationType) {
+        return toRepeatableMetaElement(element, false).getAnnotationsByType(annotationType);
+    }
+
+    /**
+     * Gets all directly present annotations of the specified type, including repeatable annotations.
+     *
+     * @param <T>            The type of the annotation.
+     * @param element        The {@link AnnotatedElement}.
+     * @param annotationType The type of the annotation.
+     * @return An array of all directly present annotations.
+     */
+    public static <T extends Annotation> T[] getAllDirectlyAnnotations(
+            final AnnotatedElement element,
+            final Class<T> annotationType) {
+        return toRepeatableMetaElement(element, false).getDeclaredAnnotationsByType(annotationType);
+    }
+
+    /**
+     * Gets all directly present annotations of the specified type, including repeatable annotations, and applies
+     * attribute alias and override rules.
+     *
+     * @param <T>            The type of the annotation.
+     * @param element        The {@link AnnotatedElement}.
+     * @param annotationType The type of the annotation.
+     * @return An array of resolved annotations.
+     */
+    public static <T extends Annotation> T[] getAllDirectlyResolvedAnnotations(
+            final AnnotatedElement element,
+            final Class<T> annotationType) {
+        return toRepeatableMetaElement(element, true).getDeclaredAnnotationsByType(annotationType);
+    }
+
+    /**
+     * Gets all annotations of the specified type from the element, including repeatable and meta-annotations, and
+     * applies attribute alias and override rules.
+     *
+     * @param <T>            The type of the annotation.
+     * @param element        The {@link AnnotatedElement}.
+     * @param annotationType The type of the annotation.
+     * @return An array of all found and resolved annotations.
+     */
+    public static <T extends Annotation> T[] getAllResolvedAnnotations(
+            final AnnotatedElement element,
+            final Class<T> annotationType) {
+        return toRepeatableMetaElement(element, true).getAnnotationsByType(annotationType);
     }
 
     /**
@@ -333,61 +401,6 @@ public class AnnotatedElements {
     }
 
     /**
-     * Gets all annotations of the specified type from the element, including repeatable annotations and
-     * meta-annotations.
-     *
-     * @param <T>            The type of the annotation.
-     * @param element        The {@link AnnotatedElement}.
-     * @param annotationType The type of the annotation.
-     * @return An array of all found annotations.
-     */
-    public static <T extends Annotation> T[] getAllAnnotations(
-            final AnnotatedElement element,
-            final Class<T> annotationType) {
-        return toRepeatableMetaElement(element, false).getAnnotationsByType(annotationType);
-    }
-
-    /**
-     * Gets an annotation of the specified type from the element, searching meta-annotations and applying attribute
-     * alias and override rules.
-     *
-     * @param <T>            The type of the annotation.
-     * @param element        The {@link AnnotatedElement}.
-     * @param annotationType The type of the annotation.
-     * @return The resolved annotation instance, or null if not found.
-     */
-    public static <T extends Annotation> T getResolvedAnnotation(
-            final AnnotatedElement element,
-            final Class<T> annotationType) {
-        return toMetaElement(element, true).getAnnotation(annotationType);
-    }
-
-    /**
-     * Gets all annotations and meta-annotations on the element, applying attribute alias and override rules.
-     *
-     * @param element The {@link AnnotatedElement}.
-     * @return An array of all resolved annotations.
-     */
-    public static Annotation[] getResolvedAnnotations(final AnnotatedElement element) {
-        return toMetaElement(element, true).getAnnotations();
-    }
-
-    /**
-     * Gets all annotations of the specified type from the element, including repeatable and meta-annotations, and
-     * applies attribute alias and override rules.
-     *
-     * @param <T>            The type of the annotation.
-     * @param element        The {@link AnnotatedElement}.
-     * @param annotationType The type of the annotation.
-     * @return An array of all found and resolved annotations.
-     */
-    public static <T extends Annotation> T[] getAllResolvedAnnotations(
-            final AnnotatedElement element,
-            final Class<T> annotationType) {
-        return toRepeatableMetaElement(element, true).getAnnotationsByType(annotationType);
-    }
-
-    /**
      * Gets an annotation that is directly present on the element (no meta-annotation search).
      *
      * @param <T>            The type of the annotation.
@@ -399,20 +412,6 @@ public class AnnotatedElements {
             final AnnotatedElement element,
             final Class<T> annotationType) {
         return toMetaElement(element, false).getDeclaredAnnotation(annotationType);
-    }
-
-    /**
-     * Gets all directly present annotations of the specified type, including repeatable annotations.
-     *
-     * @param <T>            The type of the annotation.
-     * @param element        The {@link AnnotatedElement}.
-     * @param annotationType The type of the annotation.
-     * @return An array of all directly present annotations.
-     */
-    public static <T extends Annotation> T[] getAllDirectlyAnnotations(
-            final AnnotatedElement element,
-            final Class<T> annotationType) {
-        return toRepeatableMetaElement(element, false).getDeclaredAnnotationsByType(annotationType);
     }
 
     /**
@@ -450,18 +449,128 @@ public class AnnotatedElements {
     }
 
     /**
-     * Gets all directly present annotations of the specified type, including repeatable annotations, and applies
-     * attribute alias and override rules.
+     * Gets a cached (or creates a new) {@link MetaAnnotatedElement} for the given element, without attribute
+     * resolution.
+     *
+     * @param element The {@link AnnotatedElement}.
+     * @return A {@link MetaAnnotatedElement} instance.
+     */
+    public static MetaAnnotatedElement<GenericAnnotationMapping> getMetaElementCache(final AnnotatedElement element) {
+        return ELEMENT_CACHE.computeIfAbsent(
+                element,
+                ele -> MetaAnnotatedElement.of(
+                        element,
+                        (source, annotation) -> GenericAnnotationMapping.of(annotation, Objects.isNull(source))));
+    }
+
+    /**
+     * Gets a cached (or creates a new) {@link RepeatableMetaAnnotatedElement} for the given element, without attribute
+     * resolution.
+     *
+     * @param element The {@link AnnotatedElement}.
+     * @return A {@link RepeatableMetaAnnotatedElement} instance.
+     */
+    public static RepeatableMetaAnnotatedElement<GenericAnnotationMapping> getRepeatableMetaElementCache(
+            final AnnotatedElement element) {
+        return REPEATABLE_ELEMENT_CACHE.computeIfAbsent(
+                element,
+                ele -> RepeatableMetaAnnotatedElement.of(
+                        element,
+                        (source, annotation) -> GenericAnnotationMapping.of(annotation, Objects.isNull(source))));
+    }
+
+    /**
+     * Gets an annotation of the specified type from the element, searching meta-annotations and applying attribute
+     * alias and override rules.
      *
      * @param <T>            The type of the annotation.
      * @param element        The {@link AnnotatedElement}.
      * @param annotationType The type of the annotation.
-     * @return An array of resolved annotations.
+     * @return The resolved annotation instance, or null if not found.
      */
-    public static <T extends Annotation> T[] getAllDirectlyResolvedAnnotations(
+    public static <T extends Annotation> T getResolvedAnnotation(
             final AnnotatedElement element,
             final Class<T> annotationType) {
-        return toRepeatableMetaElement(element, true).getDeclaredAnnotationsByType(annotationType);
+        return toMetaElement(element, true).getAnnotation(annotationType);
+    }
+
+    /**
+     * Gets all annotations and meta-annotations on the element, applying attribute alias and override rules.
+     *
+     * @param element The {@link AnnotatedElement}.
+     * @return An array of all resolved annotations.
+     */
+    public static Annotation[] getResolvedAnnotations(final AnnotatedElement element) {
+        return toMetaElement(element, true).getAnnotations();
+    }
+
+    /**
+     * Gets a cached (or creates a new) {@link MetaAnnotatedElement} for the given element, with attribute resolution
+     * enabled.
+     *
+     * @param element The {@link AnnotatedElement}.
+     * @return A {@link MetaAnnotatedElement} instance.
+     */
+    public static MetaAnnotatedElement<ResolvedAnnotationMapping> getResolvedMetaElementCache(
+            final AnnotatedElement element) {
+        return RESOLVED_ELEMENT_CACHE.computeIfAbsent(
+                element,
+                ele -> MetaAnnotatedElement
+                        .of(element, (source, annotation) -> ResolvedAnnotationMapping.of(source, annotation, true)));
+    }
+
+    /**
+     * Gets a cached (or creates a new) {@link RepeatableMetaAnnotatedElement} for the given element, with attribute
+     * resolution enabled.
+     *
+     * @param element The {@link AnnotatedElement}.
+     * @return A {@link RepeatableMetaAnnotatedElement} instance.
+     */
+    public static RepeatableMetaAnnotatedElement<ResolvedAnnotationMapping> getResolvedRepeatableMetaElementCache(
+            final AnnotatedElement element) {
+        return RESOLVED_REPEATABLE_ELEMENT_CACHE.computeIfAbsent(
+                element,
+                ele -> RepeatableMetaAnnotatedElement
+                        .of(element, (source, annotation) -> ResolvedAnnotationMapping.of(source, annotation, true)));
+    }
+
+    /**
+     * Checks if an annotation of the specified type is present on the element or within its hierarchy, including on
+     * meta-annotations.
+     *
+     * @param element        The {@link AnnotatedElement}.
+     * @param annotationType The type of the annotation.
+     * @return {@code true} if the annotation is present.
+     */
+    public static boolean isAnnotated(
+            final AnnotatedElement element,
+            final Class<? extends Annotation> annotationType) {
+        return toHierarchyMetaElement(element, false).isAnnotationPresent(annotationType);
+    }
+
+    /**
+     * Checks if an annotation of the specified type is present on the element itself or as a meta-annotation.
+     *
+     * @param element        The {@link AnnotatedElement}.
+     * @param annotationType The type of the annotation.
+     * @return {@code true} if the annotation is present.
+     */
+    public static boolean isAnnotationPresent(
+            final AnnotatedElement element,
+            final Class<? extends Annotation> annotationType) {
+        return toMetaElement(element, false).isAnnotationPresent(annotationType);
+    }
+
+    /**
+     * Scans the hierarchy of the given element and combines them into a {@link HierarchicalAnnotatedElements}. This
+     * version does not perform meta-annotation searches.
+     *
+     * @param element The element to scan.
+     * @return A {@link HierarchicalAnnotatedElements} instance.
+     */
+    public static AnnotatedElement toHierarchyElement(final AnnotatedElement element) {
+        return ObjectKit
+                .defaultIfNull(element, ele -> HierarchicalAnnotatedElements.of(ele, (es, e) -> e), emptyElement());
     }
 
     /**
@@ -500,18 +609,6 @@ public class AnnotatedElements {
             return HierarchicalAnnotatedElements.of(element, (es, e) -> getResolvedRepeatableMetaElementCache(e));
         }
         return HierarchicalAnnotatedElements.of(element, (es, e) -> getRepeatableMetaElementCache(e));
-    }
-
-    /**
-     * Scans the hierarchy of the given element and combines them into a {@link HierarchicalAnnotatedElements}. This
-     * version does not perform meta-annotation searches.
-     *
-     * @param element The element to scan.
-     * @return A {@link HierarchicalAnnotatedElements} instance.
-     */
-    public static AnnotatedElement toHierarchyElement(final AnnotatedElement element) {
-        return ObjectKit
-                .defaultIfNull(element, ele -> HierarchicalAnnotatedElements.of(ele, (es, e) -> e), emptyElement());
     }
 
     /**
@@ -574,106 +671,7 @@ public class AnnotatedElements {
     }
 
     /**
-     * Creates an {@link AnnotatedElement} from a given array of annotations.
-     *
-     * @param annotations The annotations to include in the element.
-     * @return A new {@link AnnotatedElement} instance.
-     */
-    public static AnnotatedElement asElement(Annotation... annotations) {
-        annotations = ArrayKit.filter(annotations, Objects::nonNull);
-        return ArrayKit.isEmpty(annotations) ? emptyElement() : new ConstantElement(annotations);
-    }
-
-    /**
-     * Gets a singleton {@link AnnotatedElement} that has no annotations.
-     *
-     * @return An empty {@link AnnotatedElement} instance.
-     */
-    public static AnnotatedElement emptyElement() {
-        return EmptyElement.INSTANCE;
-    }
-
-    /**
-     * Gets a cached (or creates a new) {@link MetaAnnotatedElement} for the given element, with attribute resolution
-     * enabled.
-     *
-     * @param element The {@link AnnotatedElement}.
-     * @return A {@link MetaAnnotatedElement} instance.
-     */
-    public static MetaAnnotatedElement<ResolvedAnnotationMapping> getResolvedMetaElementCache(
-            final AnnotatedElement element) {
-        return RESOLVED_ELEMENT_CACHE.computeIfAbsent(
-                element,
-                ele -> MetaAnnotatedElement
-                        .of(element, (source, annotation) -> ResolvedAnnotationMapping.of(source, annotation, true)));
-    }
-
-    /**
-     * Gets a cached (or creates a new) {@link MetaAnnotatedElement} for the given element, without attribute
-     * resolution.
-     *
-     * @param element The {@link AnnotatedElement}.
-     * @return A {@link MetaAnnotatedElement} instance.
-     */
-    public static MetaAnnotatedElement<GenericAnnotationMapping> getMetaElementCache(final AnnotatedElement element) {
-        return ELEMENT_CACHE.computeIfAbsent(
-                element,
-                ele -> MetaAnnotatedElement.of(
-                        element,
-                        (source, annotation) -> GenericAnnotationMapping.of(annotation, Objects.isNull(source))));
-    }
-
-    /**
-     * Gets a cached (or creates a new) {@link RepeatableMetaAnnotatedElement} for the given element, with attribute
-     * resolution enabled.
-     *
-     * @param element The {@link AnnotatedElement}.
-     * @return A {@link RepeatableMetaAnnotatedElement} instance.
-     */
-    public static RepeatableMetaAnnotatedElement<ResolvedAnnotationMapping> getResolvedRepeatableMetaElementCache(
-            final AnnotatedElement element) {
-        return RESOLVED_REPEATABLE_ELEMENT_CACHE.computeIfAbsent(
-                element,
-                ele -> RepeatableMetaAnnotatedElement
-                        .of(element, (source, annotation) -> ResolvedAnnotationMapping.of(source, annotation, true)));
-    }
-
-    /**
-     * Gets a cached (or creates a new) {@link RepeatableMetaAnnotatedElement} for the given element, without attribute
-     * resolution.
-     *
-     * @param element The {@link AnnotatedElement}.
-     * @return A {@link RepeatableMetaAnnotatedElement} instance.
-     */
-    public static RepeatableMetaAnnotatedElement<GenericAnnotationMapping> getRepeatableMetaElementCache(
-            final AnnotatedElement element) {
-        return REPEATABLE_ELEMENT_CACHE.computeIfAbsent(
-                element,
-                ele -> RepeatableMetaAnnotatedElement.of(
-                        element,
-                        (source, annotation) -> GenericAnnotationMapping.of(annotation, Objects.isNull(source))));
-    }
-
-    /**
-     * Clears all related annotation caches. This includes caches in this class, {@link AnnoKit}, and
-     * {@link RepeatableAnnotationCollector}.
-     *
-     * @see AnnoKit#clearCaches()
-     * @see RepeatableAnnotationCollector#clearSingletonCaches()
-     */
-    public static void clearCaches() {
-        ELEMENT_CACHE.clear();
-        RESOLVED_ELEMENT_CACHE.clear();
-        REPEATABLE_ELEMENT_CACHE.clear();
-        RESOLVED_REPEATABLE_ELEMENT_CACHE.clear();
-        RepeatableAnnotationCollector.clearSingletonCaches();
-        AnnoKit.clearCaches();
-    }
-
-    /**
      * An {@link AnnotatedElement} implementation backed by a constant array of annotations.
-     *
-     * @author Kimi Liu
      */
     private static class ConstantElement implements AnnotatedElement {
 
@@ -729,8 +727,6 @@ public class AnnotatedElements {
 
     /**
      * An {@link AnnotatedElement} implementation that contains no annotations.
-     *
-     * @author Kimi Liu
      */
     private static class EmptyElement implements AnnotatedElement {
 

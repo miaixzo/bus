@@ -51,6 +51,57 @@ public class SolarWeek extends AbstractWeek {
     }
 
     /**
+     * Checks if this object equals another object.
+     *
+     * @param o the object to compare with
+     * @return true if the objects are equal, false otherwise
+     */
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof SolarWeek && getFirstDay().equals(((SolarWeek) o).getFirstDay());
+    }
+
+    /**
+     * Gets the abstract month containing this week.
+     *
+     * @return the abstract month
+     */
+    @Override
+    public AbstractMonth getAbstractMonth() {
+        return getSolarMonth();
+    }
+
+    /**
+     * Gets the Chinese name of this week (e.g., "第一周", "第二周").
+     *
+     * @return the Chinese week name
+     */
+    public String getName() {
+        return NAMES[index];
+    }
+
+    /**
+     * Returns a hash consistent with first-day equality.
+     *
+     * @return the hash of the first day
+     */
+    @Override
+    public int hashCode() {
+        return getFirstDay().hashCode();
+    }
+
+    /**
+     * Gets the next or previous week.
+     *
+     * @param n the number of weeks to move (positive for forward, negative for backward)
+     * @return the SolarWeek n weeks from this one
+     */
+    public SolarWeek next(int n) {
+        AbstractWeek w = super.next(n);
+        return fromYm(w.getYear(), w.getMonth(), w.getIndex(), start);
+    }
+
+    /**
      * Creates a SolarWeek from year, month, index, and start day.
      *
      * @param year  the year (1-9999)
@@ -64,39 +115,23 @@ public class SolarWeek extends AbstractWeek {
     }
 
     /**
-     * Validates the week parameters.
+     * Gets the list of days in this week.
      *
-     * @param year  the year
-     * @param month the month
-     * @param index the week index
-     * @param start the start day of week
-     * @throws IllegalArgumentException if validation fails
+     * @return a list of 7 SolarDay objects in this week
      */
-    public static void validate(int year, int month, int index, int start) {
-        WeekParts.validate(index, start);
-        SolarMonth m = SolarMonth.fromYm(year, month);
-        if (index >= m.getWeekCount(start)) {
-            throw new IllegalArgumentException(String.format("illegal solar week index: %d in month: %s", index, m));
-        }
+    public List<SolarDay> getDays() {
+        SolarDay day = getFirstDay();
+        return buildList(7, i -> i == 0 ? day : day.next(i));
     }
 
     /**
-     * Gets the solar month containing this week.
+     * Gets the first day of this week.
      *
-     * @return the SolarMonth
+     * @return the first SolarDay of this week
      */
-    public SolarMonth getSolarMonth() {
-        return SolarMonth.fromYm(year, month);
-    }
-
-    /**
-     * Gets the abstract month containing this week.
-     *
-     * @return the abstract month
-     */
-    @Override
-    public AbstractMonth getAbstractMonth() {
-        return getSolarMonth();
+    public SolarDay getFirstDay() {
+        SolarDay firstDay = SolarDay.fromYmd(year, month, 1);
+        return firstDay.next(index * 7 - indexOf(firstDay.getWeek().getIndex() - start, 7));
     }
 
     /**
@@ -117,54 +152,29 @@ public class SolarWeek extends AbstractWeek {
     }
 
     /**
-     * Gets the Chinese name of this week (e.g., "第一周", "第二周").
+     * Gets the solar month containing this week.
      *
-     * @return the Chinese week name
+     * @return the SolarMonth
      */
-    public String getName() {
-        return NAMES[index];
+    public SolarMonth getSolarMonth() {
+        return SolarMonth.fromYm(year, month);
     }
 
     /**
-     * Gets the next or previous week.
+     * Validates the week parameters.
      *
-     * @param n the number of weeks to move (positive for forward, negative for backward)
-     * @return the SolarWeek n weeks from this one
+     * @param year  the year
+     * @param month the month
+     * @param index the week index
+     * @param start the start day of week
+     * @throws IllegalArgumentException if validation fails
      */
-    public SolarWeek next(int n) {
-        AbstractWeek w = super.next(n);
-        return fromYm(w.getYear(), w.getMonth(), w.getIndex(), start);
-    }
-
-    /**
-     * Gets the first day of this week.
-     *
-     * @return the first SolarDay of this week
-     */
-    public SolarDay getFirstDay() {
-        SolarDay firstDay = SolarDay.fromYmd(year, month, 1);
-        return firstDay.next(index * 7 - indexOf(firstDay.getWeek().getIndex() - start, 7));
-    }
-
-    /**
-     * Gets the list of days in this week.
-     *
-     * @return a list of 7 SolarDay objects in this week
-     */
-    public List<SolarDay> getDays() {
-        SolarDay day = getFirstDay();
-        return buildList(7, i -> i == 0 ? day : day.next(i));
-    }
-
-    /**
-     * Checks if this object equals another object.
-     *
-     * @param o the object to compare with
-     * @return true if the objects are equal, false otherwise
-     */
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof SolarWeek && getFirstDay().equals(((SolarWeek) o).getFirstDay());
+    public static void validate(int year, int month, int index, int start) {
+        WeekParts.validate(index, start);
+        SolarMonth m = SolarMonth.fromYm(year, month);
+        if (index >= m.getWeekCount(start)) {
+            throw new IllegalArgumentException(String.format("illegal solar week index: %d in month: %s", index, m));
+        }
     }
 
 }

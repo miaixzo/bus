@@ -27,9 +27,10 @@ import org.miaixz.bus.auth.*;
 import org.miaixz.bus.auth.FabricX.Request;
 import org.miaixz.bus.auth.FabricX.Response;
 import org.miaixz.bus.auth.Scheme.Options;
-import org.miaixz.bus.auth.guard.RedirectUriValidator;
-import org.miaixz.bus.auth.guard.ScopeValidator;
-import org.miaixz.bus.auth.guard.SecretGuard;
+import org.miaixz.bus.auth.guard.verify.RedirectUriValidator;
+import org.miaixz.bus.auth.guard.verify.ScopeValidator;
+import org.miaixz.bus.auth.guard.verify.SecretGuard;
+import org.miaixz.bus.auth.shared.jose.JwaAlgorithm;
 import org.miaixz.bus.auth.shared.pkce.PkceValidator;
 import org.miaixz.bus.auth.source.SourceServices;
 import org.miaixz.bus.auth.source.protocol.ProtocolDriver;
@@ -41,9 +42,11 @@ import org.miaixz.bus.auth.source.protocol.oauth2.grant.TokenMaterial;
 import org.miaixz.bus.auth.source.protocol.oauth2.server.*;
 import org.miaixz.bus.auth.worker.SourceWorker;
 import org.miaixz.bus.auth.worker.WorkerSlots;
+import org.miaixz.bus.core.Version;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -63,6 +66,216 @@ public class OAuth2ServerDriver implements ProtocolDriver<OAuth2ServerOptions> {
      */
     public OAuth2ServerDriver() {
         this.scheme = new OAuth2ServerScheme();
+    }
+
+    /**
+     * Consumes typed options and assembles one endpoint-accurate OAuth 2.x server-role Source runtime.
+     *
+     * @param prepared one-time validated Source graph, Options and dependency declaration
+     * @param services capability-limited Source services
+     * @return executable immutable Source worker
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws ValidateException        if the Source routing fields do not match this driver
+     */
+    @Override
+    public SourceWorker compile(final Prepared<OAuth2ServerOptions> prepared, final SourceServices services) {
+        return compile(prepared, services, OAuth2.Options.VERSION_2_0);
+    }
+
+    /**
+     * Derives the framework caches and services used by enabled OAuth server endpoints.
+     *
+     * @param source  Source configuration
+     * @param options validated OAuth 2.x server options
+     * @return exact framework dependencies
+     */
+    @Override
+    public Dependencies dependencies(final Source source, final OAuth2ServerOptions options) {
+        final Set<Dependencies.Service> dependencies = new LinkedHashSet<>(List.of(
+                Dependencies.Service.AUTHORIZATION_CODE_CACHE,
+                Dependencies.Service.DEVICE_CODE_CACHE,
+                Dependencies.Service.AUTHORIZATION_CACHE,
+                Dependencies.Service.ACCESS_TOKEN_CACHE,
+                Dependencies.Service.REFRESH_TOKEN_CACHE,
+                Dependencies.Service.POLICIES));
+        if (options.federatedJwtEnabled()
+                || options.tokenEndpointAuthMethodsSupported().contains(ClientAuthenticationMethod.PRIVATE_KEY_JWT)) {
+            dependencies.add(Dependencies.Service.REPLAY_CACHE);
+        }
+        return new Dependencies(Set.copyOf(dependencies));
+    }
+
+    /**
+     * Narrows generic Source options to OAuth 2.x server options.
+     *
+     * @param options generic Source options
+     * @return validated OAuth 2.x server options
+     */
+    @Override
+    public OAuth2ServerOptions require(final Options<?> options) {
+        if (options instanceof OAuth2ServerOptions value) {
+            return value;
+        }
+        throw new ValidateException("OAuth 2.x server driver requires OAuth2ServerOptions");
+    }
+
+    /**
+     * Returns the OAuth 2.x server scheme bound to this driver.
+     *
+     * @return immutable OAuth 2.x authorization server scheme
+     */
+    @Override
+    public OAuth2ServerScheme scheme() {
+        return scheme;
+    }
+
+    /**
+     * Derives only the project slots used by enabled OAuth server endpoints.
+     *
+     * @param source  Source configuration
+     * @param options validated OAuth 2.x server options
+     * @return exact project integration slots
+     */
+    @Override
+    public WorkerSlots slots(final Source source, final OAuth2ServerOptions options) {
+        WorkerSlots slots = WorkerSlots.none();
+        if (options.authorizationEndpoint().isPresent()) {
+            slots = slots.with(WorkerSlots.Slot.CONSUMER, WorkerSlots.Slot.CONSENT);
+        }
+        if (options.tokenEndpoint().isPresent()) {
+            slots = slots.with(WorkerSlots.Slot.CONSUMER, WorkerSlots.Slot.RESOURCE);
+        }
+        if (options.introspectionEndpoint().isPresent() || options.revocationEndpoint().isPresent()
+                || options.deviceAuthorizationEndpoint().isPresent()) {
+            slots = slots.with(WorkerSlots.Slot.CONSUMER);
+        }
+        if (usesClientSecret(options.tokenEndpoint().getOrNull())
+                || usesClientSecret(options.introspectionEndpoint().getOrNull())
+                || usesClientSecret(options.revocationEndpoint().getOrNull())
+                || usesClientSecret(options.deviceAuthorizationEndpoint().getOrNull())) {
+            slots = slots.with(WorkerSlots.Slot.CONSUMER_VERIFIER);
+        }
+        if (options.tokenEndpointAuthMethodsSupported().contains(ClientAuthenticationMethod.PRIVATE_KEY_JWT)) {
+            slots = slots.with(WorkerSlots.Slot.KEY);
+        }
+        if (options.federatedJwtEnabled()) {
+            slots = slots.with(WorkerSlots.Slot.KEY, WorkerSlots.Slot.FEDERATION);
+        }
+        return slots;
+    }
+
+    /**
+     * Compiles one source under its trusted OAuth version. The version is never inferred from the request.
+     *
+     * @param prepared validated Source graph, options, worker slots and dependencies
+     * @param services capability-limited services for this Source
+     * @param version  trusted protocol version, exactly {@code 2.0} or {@code 2.1}
+     * @return a server worker whose handlers share the selected protocol version
+     * @throws ValidateException if the version, Source graph, endpoints or required authentication capabilities are
+     *                           invalid
+     */
+    public SourceWorker compile(
+            final Prepared<OAuth2ServerOptions> prepared,
+            final SourceServices services,
+            final Version version) {
+        final boolean strict = OAuth2.Options.strict(version);
+        Assert.notNull(prepared, "OAuth 2.x authorization server preparation must not be null");
+        Assert.notNull(services, "OAuth 2.x authorization server execution services must not be null");
+        final Blueprint.SourceEntry entry = prepared.entry();
+        final Provider provider = prepared.provider();
+        final Library library = prepared.library();
+        final Source source = entry.resource();
+        if (!scheme().id().equals(source.getType()) || !supports(source.getProtocol())
+                || !provider.getId().equals(source.getProvider_id())
+                || !library.getId().equals(provider.getLibrary_id())) {
+            throw new ValidateException("OAuth 2.x server driver requires a matching Source configuration");
+        }
+        final OAuth2ServerOptions options = prepared.options();
+
+        final List<JwaAlgorithm> signing;
+        if (strict) {
+            if (options.authorizationEndpoint().isPresent() != options.grantTypesSupported()
+                    .contains(GrantType.AUTHORIZATION_CODE) || options.deviceAuthorizationEndpoint().isPresent()
+                    || options.grantTypesSupported().contains(GrantType.DEVICE_CODE)) {
+                throw new ValidateException("OAuth endpoint and supported grants do not match the selected profile");
+            }
+            options.authorizationEndpoint().ifPresent(OAuth2.Parameters::validateEndpoint);
+            options.authorizationServerMetadataEndpoint().ifPresent(OAuth2.Parameters::validateEndpoint);
+            options.tokenEndpoint().ifPresent(endpoint -> {
+                OAuth2.Parameters.validateEndpoint(endpoint);
+                if (options.grantTypesSupported().contains(GrantType.CLIENT_CREDENTIALS)
+                        && !options.federatedJwtEnabled() && options.tokenEndpointAuthMethodsSupported()
+                                .equals(Set.of(ClientAuthenticationMethod.NONE))) {
+                    throw new ValidateException("Client credentials require a confidential authentication method");
+                }
+                if (endpoint.authentication().size() != options.tokenEndpointAuthMethodsSupported().size()) {
+                    throw new ValidateException("OAuth token authentication must match the published methods");
+                }
+            });
+            options.introspectionEndpoint().ifPresent(endpoint -> validateControl(endpoint, false));
+            options.revocationEndpoint().ifPresent(endpoint -> validateControl(endpoint, true));
+        }
+        if (strict
+                && options.tokenEndpointAuthMethodsSupported().contains(ClientAuthenticationMethod.PRIVATE_KEY_JWT)) {
+            signing = services.policies().require(Protocol.OAUTH2).algorithms().stream().sorted().map(JwaAlgorithm::of)
+                    .filter(JwtClientAuthenticator::signingAlgorithm).toList();
+            if (signing.isEmpty() || services.keyLoader() == null || services.keyParser() == null
+                    || services.replayCache() == null) {
+                throw new ValidateException(
+                        "Private key JWT requires signature algorithms, key resolution and replay protection");
+            }
+        } else {
+            signing = List.of();
+        }
+        final ScopeValidator scopeValidator = new ScopeValidator();
+        final OAuth2ErrorMapper errorMapper = new OAuth2ErrorMapper(strict ? options.issuer() : null);
+        final Map<Capability<?, ?>, EndpointHandler> endpoints = new LinkedHashMap<>();
+        if (options.authorizationEndpoint().isPresent()) {
+            final AuthorizationCodeIssuer issuer = new AuthorizationCodeIssuer(source.getId(), options, services,
+                    new RedirectUriValidator(), scopeValidator, strict);
+            final AuthorizationEndpoint endpoint = new AuthorizationEndpoint(
+                    new AuthorizationRequestDecoder(strict ? options.authorizationEndpoint().getOrNull() : null),
+                    new AuthorizationService(issuer), new AuthorizationResponseEncoder(), errorMapper);
+            endpoints.put(OAuth2ServerScheme.AUTHORIZATION, endpoint::handle);
+        }
+        if (options.tokenEndpoint().isPresent()) {
+            final TokenMaterial tokenMaterial = new TokenMaterial(source.getId(), services);
+            final AccessTokenIssuer issuer = new AccessTokenIssuer(source.getId(), library.getTenant_id(), options,
+                    services, scopeValidator, PkceValidator.strict(new SecretGuard()),
+                    AccessTokenIssuer.Augmenter.passThrough(), tokenMaterial, strict);
+            final RefreshTokenRotator rotator = new RefreshTokenRotator(source.getId(), options, services,
+                    scopeValidator, issuer, tokenMaterial);
+            final TokenEndpoint endpoint = new TokenEndpoint(
+                    new TokenRequestDecoder(strict ? options.tokenEndpoint().getOrNull() : null),
+                    new OAuth2ClientAuthenticator(library.getTenant_id(), options, services, strict),
+                    new TokenService(issuer, rotator), new TokenResponseEncoder(strict), errorMapper);
+            endpoints.put(OAuth2ServerScheme.TOKEN, endpoint::handle);
+        }
+        if (options.introspectionEndpoint().isPresent()) {
+            final IntrospectionEndpoint endpoint = new IntrospectionEndpoint(new IntrospectionCodec(),
+                    new OAuth2ClientAuthenticator(options.introspectionEndpoint().getOrNull(), services, strict),
+                    new IntrospectionService(source.getId(), options, services), errorMapper);
+            endpoints.put(OAuth2ServerScheme.INTROSPECTION, endpoint::handle);
+        }
+        if (options.revocationEndpoint().isPresent()) {
+            final RevocationEndpoint endpoint = new RevocationEndpoint(new RevocationRequestDecoder(),
+                    new OAuth2ClientAuthenticator(options.revocationEndpoint().getOrNull(), services, strict),
+                    new RevocationService(source.getId(), services), errorMapper);
+            endpoints.put(OAuth2ServerScheme.REVOCATION, endpoint::handle);
+        }
+        if (options.deviceAuthorizationEndpoint().isPresent()) {
+            final DeviceAuthorizationEndpoint endpoint = new DeviceAuthorizationEndpoint(new DeviceAuthorizationCodec(),
+                    new OAuth2ClientAuthenticator(options.deviceAuthorizationEndpoint().getOrNull(), services),
+                    new DeviceAuthorizationService(source.getId(), options, services, scopeValidator), errorMapper);
+            endpoints.put(OAuth2ServerScheme.DEVICE_AUTHORIZATION, endpoint::handle);
+        }
+        if (options.authorizationServerMetadataEndpoint().isPresent()) {
+            final AuthorizationServerMetadataEndpoint endpoint = new AuthorizationServerMetadataEndpoint(
+                    new AuthorizationServerMetadataCodec(), new AuthorizationServerMetadataService(options, signing),
+                    errorMapper);
+            endpoints.put(OAuth2ServerScheme.AUTHORIZATION_SERVER_METADATA, endpoint::handle);
+        }
+        return new CompiledServer(manifest(options), endpoints);
     }
 
     /**
@@ -106,164 +319,28 @@ public class OAuth2ServerDriver implements ProtocolDriver<OAuth2ServerOptions> {
     }
 
     /**
-     * Returns the OAuth 2.x server scheme bound to this driver.
+     * Checks the endpoint transport and the authentication methods supported by its control handler.
      *
-     * @return immutable OAuth 2.x authorization server scheme
+     * @param endpoint     configured introspection or revocation endpoint
+     * @param publicClient whether the control endpoint permits the registered public client method
+     * @throws ValidateException if the handler cannot enforce the endpoint authentication policy
      */
-    @Override
-    public OAuth2ServerScheme scheme() {
-        return scheme;
-    }
-
-    /**
-     * Narrows generic Source options to OAuth 2.x server options.
-     *
-     * @param options generic Source options
-     * @return validated OAuth 2.x server options
-     */
-    @Override
-    public OAuth2ServerOptions require(final Options<?> options) {
-        if (options instanceof OAuth2ServerOptions value) {
-            return value;
+    private static void validateControl(final Endpoint endpoint, final boolean publicClient) {
+        OAuth2.Parameters.validateEndpoint(endpoint);
+        if (endpoint.authentication().isEmpty()) {
+            throw new ValidateException("OAuth control endpoint requires an authentication policy");
         }
-        throw new ValidateException("OAuth 2.x server driver requires OAuth2ServerOptions");
-    }
-
-    /**
-     * Derives only the project slots used by enabled OAuth server endpoints.
-     *
-     * @param source  Source configuration
-     * @param options validated OAuth 2.x server options
-     * @return exact project integration slots
-     */
-    @Override
-    public WorkerSlots slots(final Source source, final OAuth2ServerOptions options) {
-        WorkerSlots slots = WorkerSlots.none();
-        if (options.authorizationEndpoint().isPresent()) {
-            slots = slots.with(WorkerSlots.Slot.CONSUMER, WorkerSlots.Slot.CONSENT);
+        for (final var method : endpoint.authentication()) {
+            if (!Endpoint.Authentication.CLIENT_SECRET_BASIC.equals(method)
+                    && !Endpoint.Authentication.CLIENT_SECRET_POST.equals(method)
+                    && !(publicClient && Endpoint.Authentication.NONE.equals(method))) {
+                throw new ValidateException("Unsupported OAuth control endpoint authentication");
+            }
         }
-        if (options.tokenEndpoint().isPresent()) {
-            slots = slots.with(WorkerSlots.Slot.CONSUMER, WorkerSlots.Slot.RESOURCE);
-        }
-        if (options.introspectionEndpoint().isPresent() || options.revocationEndpoint().isPresent()
-                || options.deviceAuthorizationEndpoint().isPresent()) {
-            slots = slots.with(WorkerSlots.Slot.CONSUMER);
-        }
-        if (usesClientSecret(options.tokenEndpoint().getOrNull())
-                || usesClientSecret(options.introspectionEndpoint().getOrNull())
-                || usesClientSecret(options.revocationEndpoint().getOrNull())
-                || usesClientSecret(options.deviceAuthorizationEndpoint().getOrNull())) {
-            slots = slots.with(WorkerSlots.Slot.CONSUMER_VERIFIER);
-        }
-        if (options.tokenEndpointAuthMethodsSupported().contains(ClientAuthenticationMethod.PRIVATE_KEY_JWT)) {
-            slots = slots.with(WorkerSlots.Slot.KEY);
-        }
-        if (options.federatedJwtEnabled()) {
-            slots = slots.with(WorkerSlots.Slot.KEY, WorkerSlots.Slot.FEDERATION);
-        }
-        return slots;
-    }
-
-    /**
-     * Derives the framework caches and services used by enabled OAuth server endpoints.
-     *
-     * @param source  Source configuration
-     * @param options validated OAuth 2.x server options
-     * @return exact framework dependencies
-     */
-    @Override
-    public Dependencies dependencies(final Source source, final OAuth2ServerOptions options) {
-        final Set<Dependencies.Service> dependencies = new LinkedHashSet<>(List.of(
-                Dependencies.Service.AUTHORIZATION_CODE_CACHE,
-                Dependencies.Service.DEVICE_CODE_CACHE,
-                Dependencies.Service.AUTHORIZATION_CACHE,
-                Dependencies.Service.ACCESS_TOKEN_CACHE,
-                Dependencies.Service.REFRESH_TOKEN_CACHE,
-                Dependencies.Service.POLICIES));
-        if (options.federatedJwtEnabled()
-                || options.tokenEndpointAuthMethodsSupported().contains(ClientAuthenticationMethod.PRIVATE_KEY_JWT)) {
-            dependencies.add(Dependencies.Service.REPLAY_CACHE);
-        }
-        return new Dependencies(Set.copyOf(dependencies));
-    }
-
-    /**
-     * Consumes typed options and assembles one endpoint-accurate OAuth 2.x server-role Source runtime.
-     *
-     * @param prepared one-time validated Source graph, Options and dependency declaration
-     * @param services capability-limited Source services
-     * @return executable immutable Source worker
-     * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws ValidateException        if the Source routing fields do not match this driver
-     */
-    @Override
-    public SourceWorker compile(final Prepared<OAuth2ServerOptions> prepared, final SourceServices services) {
-        Assert.notNull(prepared, "OAuth 2.x authorization server preparation must not be null");
-        Assert.notNull(services, "OAuth 2.x authorization server execution services must not be null");
-        final Blueprint.SourceEntry entry = prepared.entry();
-        final Provider provider = prepared.provider();
-        final Library library = prepared.library();
-        final Source source = entry.resource();
-        if (!scheme().id().equals(source.getType()) || !supports(source.getProtocol())
-                || !provider.getId().equals(source.getProvider_id())
-                || !library.getId().equals(provider.getLibrary_id())) {
-            throw new ValidateException("OAuth 2.x server driver requires a matching Source configuration");
-        }
-        final OAuth2ServerOptions options = prepared.options();
-
-        final ScopeValidator scopeValidator = new ScopeValidator();
-        final OAuth2ErrorMapper errorMapper = new OAuth2ErrorMapper();
-        final Map<Capability<?, ?>, EndpointHandler> endpoints = new LinkedHashMap<>();
-        if (options.authorizationEndpoint().isPresent()) {
-            final AuthorizationCodeIssuer issuer = new AuthorizationCodeIssuer(source.getId(), options, services,
-                    new RedirectUriValidator(), scopeValidator);
-            final AuthorizationEndpoint endpoint = new AuthorizationEndpoint(new AuthorizationRequestDecoder(),
-                    new AuthorizationService(issuer), new AuthorizationResponseEncoder(), errorMapper);
-            endpoints.put(OAuth2ServerScheme.AUTHORIZATION, endpoint::handle);
-        }
-        if (options.tokenEndpoint().isPresent()) {
-            final TokenMaterial tokenMaterial = new TokenMaterial(source.getId(), services);
-            final AccessTokenIssuer issuer = new AccessTokenIssuer(source.getId(), library.getTenant_id(), options,
-                    services, scopeValidator, PkceValidator.strict(new SecretGuard()),
-                    AccessTokenIssuer.Augmenter.passThrough(), tokenMaterial);
-            final RefreshTokenRotator rotator = new RefreshTokenRotator(source.getId(), options, services,
-                    scopeValidator, issuer, tokenMaterial);
-            final TokenEndpoint endpoint = new TokenEndpoint(new TokenRequestDecoder(),
-                    new OAuth2ClientAuthenticator(library.getTenant_id(), options, services),
-                    new TokenService(issuer, rotator), new TokenResponseEncoder(), errorMapper);
-            endpoints.put(OAuth2ServerScheme.TOKEN, endpoint::handle);
-        }
-        if (options.introspectionEndpoint().isPresent()) {
-            final IntrospectionEndpoint endpoint = new IntrospectionEndpoint(new IntrospectionCodec(),
-                    new OAuth2ClientAuthenticator(options.introspectionEndpoint().getOrNull(), services),
-                    new IntrospectionService(source.getId(), options, services), errorMapper);
-            endpoints.put(OAuth2ServerScheme.INTROSPECTION, endpoint::handle);
-        }
-        if (options.revocationEndpoint().isPresent()) {
-            final RevocationEndpoint endpoint = new RevocationEndpoint(new RevocationRequestDecoder(),
-                    new OAuth2ClientAuthenticator(options.revocationEndpoint().getOrNull(), services),
-                    new RevocationService(source.getId(), services), errorMapper);
-            endpoints.put(OAuth2ServerScheme.REVOCATION, endpoint::handle);
-        }
-        if (options.deviceAuthorizationEndpoint().isPresent()) {
-            final DeviceAuthorizationEndpoint endpoint = new DeviceAuthorizationEndpoint(new DeviceAuthorizationCodec(),
-                    new OAuth2ClientAuthenticator(options.deviceAuthorizationEndpoint().getOrNull(), services),
-                    new DeviceAuthorizationService(source.getId(), options, services, scopeValidator), errorMapper);
-            endpoints.put(OAuth2ServerScheme.DEVICE_AUTHORIZATION, endpoint::handle);
-        }
-        if (options.authorizationServerMetadataEndpoint().isPresent()) {
-            final AuthorizationServerMetadataEndpoint endpoint = new AuthorizationServerMetadataEndpoint(
-                    new AuthorizationServerMetadataCodec(), new AuthorizationServerMetadataService(options),
-                    errorMapper);
-            endpoints.put(OAuth2ServerScheme.AUTHORIZATION_SERVER_METADATA, endpoint::handle);
-        }
-        return new CompiledServer(manifest(options), endpoints);
     }
 
     /**
      * Adapts one compiled HTTP endpoint to the common Source-worker invocation shape.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     private interface EndpointHandler {
@@ -282,8 +359,6 @@ public class OAuth2ServerDriver implements ProtocolDriver<OAuth2ServerOptions> {
 
     /**
      * Routes the exact enabled OAuth 2.x authorization server capabilities to compiled HTTP endpoints.
-     *
-     * @author Kimi Liu
      */
     private static final class CompiledServer implements SourceWorker {
 
@@ -307,30 +382,6 @@ public class OAuth2ServerDriver implements ProtocolDriver<OAuth2ServerOptions> {
                 final Map<Capability<?, ?>, EndpointHandler> endpoints) {
             this.manifest = Assert.notNull(manifest, "OAuth 2.x authorization server manifest must not be null");
             this.endpoints = Map.copyOf(Assert.notNull(endpoints, "OAuth 2.x endpoints must not be null"));
-        }
-
-        /**
-         * Creates an already completed rejection for an undeclared or mismatched capability.
-         *
-         * @param <S> expected success type
-         * @return completed rejected outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> rejected() {
-            return CompletableFuture.completedFuture(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._400,
-                                    "OAuth 2.x authorization server does not implement the requested capability",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Returns the exact capabilities backed by configured endpoints.
-         *
-         * @return immutable capability manifest
-         */
-        @Override
-        public Capability.Manifest manifest() {
-            return manifest;
         }
 
         /**
@@ -362,6 +413,30 @@ public class OAuth2ServerDriver implements ProtocolDriver<OAuth2ServerOptions> {
             }
             return endpoint.handle(httpRequest, context, timeout)
                     .thenApply(response -> Outcome.succeeded(capability.responseType().cast(response)));
+        }
+
+        /**
+         * Returns the exact capabilities backed by configured endpoints.
+         *
+         * @return immutable capability manifest
+         */
+        @Override
+        public Capability.Manifest manifest() {
+            return manifest;
+        }
+
+        /**
+         * Creates an already completed rejection for an undeclared or mismatched capability.
+         *
+         * @param <S> expected success type
+         * @return completed rejected outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> rejected() {
+            return CompletableFuture.completedFuture(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._400,
+                                    "OAuth 2.x authorization server does not implement the requested capability",
+                                    new JsonValue.ObjectValue(Map.of()))));
         }
 
     }

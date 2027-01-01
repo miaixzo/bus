@@ -48,6 +48,16 @@ public record WorkerSlots(Set<Slot> slots) {
     }
 
     /**
+     * Returns whether this Source declared one project integration slot.
+     *
+     * @param slot project integration slot
+     * @return {@code true} when the slot is present
+     */
+    public boolean contains(final Slot slot) {
+        return slots.contains(Assert.notNull(slot, "Worker slot must not be null"));
+    }
+
+    /**
      * Returns an empty slot set.
      *
      * @return no required project integration slots
@@ -68,16 +78,6 @@ public record WorkerSlots(Set<Slot> slots) {
     }
 
     /**
-     * Returns whether this Source declared one project integration slot.
-     *
-     * @param slot project integration slot
-     * @return {@code true} when the slot is present
-     */
-    public boolean contains(final Slot slot) {
-        return slots.contains(Assert.notNull(slot, "Worker slot must not be null"));
-    }
-
-    /**
      * Returns a new slot set containing the current slots and the supplied slots.
      *
      * @param additions additional exact slots
@@ -94,8 +94,6 @@ public record WorkerSlots(Set<Slot> slots) {
 
     /**
      * Identifies one project integration slot visible through {@link WorkerSet}.
-     *
-     * @author Kimi Liu
      */
     public enum Slot {
         /**

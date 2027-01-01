@@ -62,57 +62,6 @@ public class DefaultWorkflowOptionsFactory implements WorkflowOptionsFactory {
     }
 
     /**
-     * Resolves null workflow binding options to defaults.
-     *
-     * @param options workflow binding options
-     * @return effective workflow binding options
-     */
-    private static WorkflowBindingOptions effective(WorkflowBindingOptions options) {
-        return options == null ? WorkflowBindingOptions.defaults() : options;
-    }
-
-    /**
-     * Creates workflow options from unified workflow binding options.
-     *
-     * @param options workflow binding options
-     * @return workflow options
-     */
-    @Override
-    public WorkflowOptions createWorkflowOptions(WorkflowBindingOptions options) {
-        WorkflowBindingOptions effective = effective(options);
-        Assert.isTrue(StringKit.hasText(effective.getTaskQueue()), "taskQueue must not be blank");
-        Assert.isTrue(StringKit.hasText(effective.getWorkflowType()), "workflowType must not be blank");
-        Logger.debug(
-                true,
-                "Tempus",
-                "Workflow options creation started: workflowType={}, taskQueue={}, workflowIdPresent={}, stableKeyPresent={}",
-                effective.getWorkflowType(),
-                effective.getTaskQueue(),
-                StringKit.hasText(effective.getWorkflowId()),
-                StringKit.hasText(effective.getStableKey()));
-        String workflowId = effective.getWorkflowId();
-        if (!StringKit.hasText(workflowId)) {
-            workflowId = generator.workflowId(effective.getWorkflowType(), effective.getStableKey());
-        }
-        WorkflowOptions workflowOptions = WorkflowOptions.newBuilder().setTaskQueue(effective.getTaskQueue())
-                .setWorkflowId(workflowId)
-                .setWorkflowExecutionTimeout(Duration.ofDays(effective.resolveWorkflowExecutionTimeoutDays()))
-                .setWorkflowRunTimeout(Duration.ofHours(effective.resolveWorkflowRunTimeoutHours()))
-                .setWorkflowTaskTimeout(Duration.ofMinutes(effective.resolveWorkflowTaskTimeoutMinutes())).build();
-        Logger.debug(
-                false,
-                "Tempus",
-                "Workflow options creation completed: workflowType={}, taskQueue={}, workflowId={}, executionTimeoutDays={}, runTimeoutHours={}, taskTimeoutMinutes={}",
-                effective.getWorkflowType(),
-                effective.getTaskQueue(),
-                workflowId,
-                effective.resolveWorkflowExecutionTimeoutDays(),
-                effective.resolveWorkflowRunTimeoutHours(),
-                effective.resolveWorkflowTaskTimeoutMinutes());
-        return workflowOptions;
-    }
-
-    /**
      * Creates activity options from unified workflow binding options.
      *
      * @param options      workflow binding options
@@ -162,6 +111,33 @@ public class DefaultWorkflowOptionsFactory implements WorkflowOptionsFactory {
     }
 
     /**
+     * Creates worker factory options from unified workflow binding options.
+     *
+     * @param options workflow binding options
+     * @return worker factory options
+     */
+    @Override
+    public WorkerFactoryOptions createWorkerFactoryOptions(WorkflowBindingOptions options) {
+        WorkflowBindingOptions effective = effective(options);
+        Logger.debug(
+                true,
+                "Tempus",
+                "Worker factory options creation started: workflowCacheSize={}, maxWorkflowThreadCount={}",
+                effective.resolveWorkflowCacheSize(),
+                effective.resolveMaxWorkflowThreadCount());
+        WorkerFactoryOptions factoryOptions = WorkerFactoryOptions.newBuilder()
+                .setWorkflowCacheSize(effective.resolveWorkflowCacheSize())
+                .setMaxWorkflowThreadCount(effective.resolveMaxWorkflowThreadCount()).validateAndBuildWithDefaults();
+        Logger.debug(
+                false,
+                "Tempus",
+                "Worker factory options creation completed: workflowCacheSize={}, maxWorkflowThreadCount={}",
+                effective.resolveWorkflowCacheSize(),
+                effective.resolveMaxWorkflowThreadCount());
+        return factoryOptions;
+    }
+
+    /**
      * Creates worker options from unified workflow binding options.
      *
      * @param options       workflow binding options
@@ -205,30 +181,54 @@ public class DefaultWorkflowOptionsFactory implements WorkflowOptionsFactory {
     }
 
     /**
-     * Creates worker factory options from unified workflow binding options.
+     * Creates workflow options from unified workflow binding options.
      *
      * @param options workflow binding options
-     * @return worker factory options
+     * @return workflow options
      */
     @Override
-    public WorkerFactoryOptions createWorkerFactoryOptions(WorkflowBindingOptions options) {
+    public WorkflowOptions createWorkflowOptions(WorkflowBindingOptions options) {
         WorkflowBindingOptions effective = effective(options);
+        Assert.isTrue(StringKit.hasText(effective.getTaskQueue()), "taskQueue must not be blank");
+        Assert.isTrue(StringKit.hasText(effective.getWorkflowType()), "workflowType must not be blank");
         Logger.debug(
                 true,
                 "Tempus",
-                "Worker factory options creation started: workflowCacheSize={}, maxWorkflowThreadCount={}",
-                effective.resolveWorkflowCacheSize(),
-                effective.resolveMaxWorkflowThreadCount());
-        WorkerFactoryOptions factoryOptions = WorkerFactoryOptions.newBuilder()
-                .setWorkflowCacheSize(effective.resolveWorkflowCacheSize())
-                .setMaxWorkflowThreadCount(effective.resolveMaxWorkflowThreadCount()).validateAndBuildWithDefaults();
+                "Workflow options creation started: workflowType={}, taskQueue={}, workflowIdPresent={}, stableKeyPresent={}",
+                effective.getWorkflowType(),
+                effective.getTaskQueue(),
+                StringKit.hasText(effective.getWorkflowId()),
+                StringKit.hasText(effective.getStableKey()));
+        String workflowId = effective.getWorkflowId();
+        if (!StringKit.hasText(workflowId)) {
+            workflowId = generator.workflowId(effective.getWorkflowType(), effective.getStableKey());
+        }
+        WorkflowOptions workflowOptions = WorkflowOptions.newBuilder().setTaskQueue(effective.getTaskQueue())
+                .setWorkflowId(workflowId)
+                .setWorkflowExecutionTimeout(Duration.ofDays(effective.resolveWorkflowExecutionTimeoutDays()))
+                .setWorkflowRunTimeout(Duration.ofHours(effective.resolveWorkflowRunTimeoutHours()))
+                .setWorkflowTaskTimeout(Duration.ofMinutes(effective.resolveWorkflowTaskTimeoutMinutes())).build();
         Logger.debug(
                 false,
                 "Tempus",
-                "Worker factory options creation completed: workflowCacheSize={}, maxWorkflowThreadCount={}",
-                effective.resolveWorkflowCacheSize(),
-                effective.resolveMaxWorkflowThreadCount());
-        return factoryOptions;
+                "Workflow options creation completed: workflowType={}, taskQueue={}, workflowId={}, executionTimeoutDays={}, runTimeoutHours={}, taskTimeoutMinutes={}",
+                effective.getWorkflowType(),
+                effective.getTaskQueue(),
+                workflowId,
+                effective.resolveWorkflowExecutionTimeoutDays(),
+                effective.resolveWorkflowRunTimeoutHours(),
+                effective.resolveWorkflowTaskTimeoutMinutes());
+        return workflowOptions;
+    }
+
+    /**
+     * Resolves null workflow binding options to defaults.
+     *
+     * @param options workflow binding options
+     * @return effective workflow binding options
+     */
+    private static WorkflowBindingOptions effective(WorkflowBindingOptions options) {
+        return options == null ? WorkflowBindingOptions.defaults() : options;
     }
 
 }

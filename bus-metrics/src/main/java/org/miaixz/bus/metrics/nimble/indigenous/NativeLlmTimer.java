@@ -101,18 +101,6 @@ public class NativeLlmTimer implements LlmTimer {
     }
 
     /**
-     * Combines immutable base tags with per-call semantic tags.
-     *
-     * @param dynamicTags semantic tags for one derived metric
-     * @return combined tag array
-     */
-    private Tag[] tags(Tag... dynamicTags) {
-        Tag[] combined = Arrays.copyOf(baseTags, baseTags.length + dynamicTags.length);
-        System.arraycopy(dynamicTags, 0, combined, baseTags.length, dynamicTags.length);
-        return combined;
-    }
-
-    /**
      * Start timing an LLM call.
      *
      * @param model     model identifier, e.g. "claude-sonnet-4-6"
@@ -131,9 +119,19 @@ public class NativeLlmTimer implements LlmTimer {
     }
 
     /**
-     * The native llm sample class.
+     * Combines immutable base tags with per-call semantic tags.
      *
-     * @author Kimi Liu
+     * @param dynamicTags semantic tags for one derived metric
+     * @return combined tag array
+     */
+    private Tag[] tags(Tag... dynamicTags) {
+        Tag[] combined = Arrays.copyOf(baseTags, baseTags.length + dynamicTags.length);
+        System.arraycopy(dynamicTags, 0, combined, baseTags.length, dynamicTags.length);
+        return combined;
+    }
+
+    /**
+     * The native llm sample class.
      */
     private class NativeLlmSample implements LlmSample {
 
@@ -180,6 +178,28 @@ public class NativeLlmTimer implements LlmTimer {
             this.model = model;
             this.providerName = providerName;
             this.operation = operation;
+        }
+
+        /**
+         * Records an error counter and delegates to {@link #stop} with zero tokens.
+         *
+         * @param t the throwable that caused the error
+         */
+        @Override
+        public void error(Throwable t) {
+            Throwable checked = Objects.requireNonNull(t, "LLM error must not be null");
+            if (!terminated.compareAndSet(false, true)) {
+                return;
+            }
+            provider.counter(
+                    name + Builder.LLM_SUFFIX_ERRORS,
+                    tags(
+                            Tag.of(Builder.TAG_MODEL, model),
+                            Tag.of(Builder.TAG_PROVIDER, providerName),
+                            Tag.of(Builder.TAG_OPERATION, operation),
+                            Tag.of(Builder.TAG_ERROR_TYPE, checked.getClass().getSimpleName())))
+                    .increment();
+            finish(0, 0, "error");
         }
 
         /**
@@ -282,28 +302,6 @@ public class NativeLlmTimer implements LlmTimer {
                                 Tag.of(Builder.TAG_OPERATION, operation)))
                         .increment(scaledCost);
             }
-        }
-
-        /**
-         * Records an error counter and delegates to {@link #stop} with zero tokens.
-         *
-         * @param t the throwable that caused the error
-         */
-        @Override
-        public void error(Throwable t) {
-            Throwable checked = Objects.requireNonNull(t, "LLM error must not be null");
-            if (!terminated.compareAndSet(false, true)) {
-                return;
-            }
-            provider.counter(
-                    name + Builder.LLM_SUFFIX_ERRORS,
-                    tags(
-                            Tag.of(Builder.TAG_MODEL, model),
-                            Tag.of(Builder.TAG_PROVIDER, providerName),
-                            Tag.of(Builder.TAG_OPERATION, operation),
-                            Tag.of(Builder.TAG_ERROR_TYPE, checked.getClass().getSimpleName())))
-                    .increment();
-            finish(0, 0, "error");
         }
 
     }

@@ -31,10 +31,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.InternalException;
+import org.miaixz.bus.core.xyz.MapKit;
 import org.miaixz.bus.extra.json.JsonProvider;
 import org.miaixz.bus.extra.json.JsonValue;
 
@@ -58,78 +60,32 @@ public abstract class AbstractJsonProvider implements JsonProvider {
     }
 
     /**
-     * Strictly decodes one non-empty UTF-8 JSON document and ignores an optional leading UTF-8 byte-order mark.
-     *
-     * @param json complete JSON bytes
-     * @return decoded document retaining its original lexical representation
-     * @throws IllegalArgumentException if {@code json} is {@code null}
-     * @throws InternalException        if the bytes are invalid UTF-8 or contain only whitespace
-     */
-    private static String document(final byte[] json) {
-        Assert.notNull(json, "JSON document must not be null");
-        final String decoded;
-        try {
-            decoded = Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(json)).toString();
-        } catch (CharacterCodingException cause) {
-            throw new InternalException("JSON document is not valid UTF-8", cause);
-        }
-        final String document = decoded.startsWith("\uFEFF") ? decoded.substring(1) : decoded;
-        if (document.isBlank()) {
-            throw new InternalException("JSON document must contain one RFC 8259 value");
-        }
-        return document;
-    }
-
-    /**
-     * Converts one provider-neutral JSON object through the single strict record-binding contract.
+     * Extracts one top-level member's original value bytes through the shared structural guard.
      * <p>
-     * The inherited implementation applies record-derived schema validation and provider-neutral property selection.
-     * Overrides must preserve both requirements.
+     * The shared guard validates the complete document before returning the exact original value slice.
      * </p>
      *
-     * @param value JSON object whose members must match the target record
-     * @param type  public record class to instantiate
-     * @param <T>   target record type
-     * @return non-null decoded record
+     * @param json                 complete UTF-8 JSON object
+     * @param member               exact decoded top-level member name
+     * @param maximumDepth         positive maximum object/array nesting depth
+     * @param rejectDuplicateNames whether duplicate object member names are rejected
+     * @return newly allocated original member-value bytes
+     * @throws IllegalArgumentException if an argument is invalid
+     * @throws InternalException        if UTF-8, structure, syntax, root type, or member selection is invalid
      */
     @Override
-    public <T extends Record> T toRecord(final JsonValue.ObjectValue value, final Class<T> type) {
-        return JsonProvider.super.toRecord(value, type);
-    }
-
-    /**
-     * Converts one public record through the single strict provider-neutral object-binding contract.
-     * <p>
-     * The inherited implementation applies the schema associated with the record's actual runtime class. Overrides must
-     * preserve that schema contract.
-     * </p>
-     *
-     * @param record public record to encode
-     * @param <T>    source record type
-     * @return immutable provider-neutral JSON object
-     */
-    @Override
-    public <T extends Record> JsonValue.ObjectValue toObject(final T record) {
-        return JsonProvider.super.toObject(record);
-    }
-
-    /**
-     * Serializes an immutable JSON value through the concrete engine and encodes the document as UTF-8.
-     *
-     * @param value provider-neutral JSON value
-     * @return newly allocated UTF-8 JSON document
-     * @throws IllegalArgumentException if the value is {@code null}
-     * @throws InternalException        if the concrete engine returns no document
-     */
-    @Override
-    public byte[] writeValue(final JsonValue value) {
-        Assert.notNull(value, "JSON value must not be null");
-        final String document = encodeValue(value);
-        if (document == null) {
-            throw new InternalException("JSON provider returned no serialized document: " + type());
+    public byte[] extractValue(
+            final byte[] json,
+            final String member,
+            final int maximumDepth,
+            final boolean rejectDuplicateNames) {
+        Assert.notNull(member, "JSON member name must not be null");
+        if (maximumDepth <= 0) {
+            throw new IllegalArgumentException("JSON maximum depth must be positive");
         }
-        return document.getBytes(Charset.UTF_8);
+        final String document = document(json);
+        final String value = new DocumentGuard(document, maximumDepth, rejectDuplicateNames).extract(member);
+        return value.getBytes(Charset.UTF_8);
     }
 
     /**
@@ -167,6 +123,77 @@ public abstract class AbstractJsonProvider implements JsonProvider {
             throw new InternalException("JSON provider returned no provider-neutral value: " + type());
         }
         return value;
+    }
+
+    /**
+     * Converts one public record through the single strict provider-neutral object-binding contract.
+     * <p>
+     * The inherited implementation applies the schema associated with the record's actual runtime class. Overrides must
+     * preserve that schema contract.
+     * </p>
+     *
+     * @param record public record to encode
+     * @param <T>    source record type
+     * @return immutable provider-neutral JSON object
+     */
+    @Override
+    public <T extends Record> JsonValue.ObjectValue toObject(final T record) {
+        return JsonProvider.super.toObject(record);
+    }
+
+    /**
+     * Converts one provider-neutral JSON object through the single strict record-binding contract.
+     * <p>
+     * The inherited implementation applies record-derived schema validation and provider-neutral property selection.
+     * Overrides must preserve both requirements.
+     * </p>
+     *
+     * @param value JSON object whose members must match the target record
+     * @param type  public record class to instantiate
+     * @param <T>   target record type
+     * @return non-null decoded record
+     */
+    @Override
+    public <T extends Record> T toRecord(final JsonValue.ObjectValue value, final Class<T> type) {
+        return JsonProvider.super.toRecord(value, type);
+    }
+
+    /**
+     * Serializes an immutable JSON value through the concrete engine and encodes the document as UTF-8.
+     *
+     * @param value provider-neutral JSON value
+     * @return newly allocated UTF-8 JSON document
+     * @throws IllegalArgumentException if the value is {@code null}
+     * @throws InternalException        if the concrete engine returns no document
+     */
+    @Override
+    public byte[] writeValue(final JsonValue value) {
+        Assert.notNull(value, "JSON value must not be null");
+        final String document = encodeValue(value);
+        if (document == null) {
+            throw new InternalException("JSON provider returned no serialized document: " + type());
+        }
+        return document.getBytes(Charset.UTF_8);
+    }
+
+    /**
+     * Validates a complete UTF-8 document with unique member names and retains only selected root members. Nested
+     * values outside the selection are checked without constructing their object or array trees.
+     *
+     * @param json         original JSON bytes
+     * @param maximumDepth maximum container nesting
+     * @param select       predicate on decoded top-level member names
+     * @return selected members in document order, empty for a non-object root
+     */
+    public static Map<String, JsonValue> readMembers(byte[] json, int maximumDepth, PredicateX<String> select) {
+        Assert.notNull(select, "JSON member selection is required");
+        Assert.isTrue(maximumDepth > 0, "JSON maximum depth must be positive");
+        var guard = new DocumentGuard(document(json), maximumDepth, true);
+        Map<String, JsonValue> members = MapKit.newHashMap(true);
+        guard.selection = select;
+        guard.selectedMembers = members;
+        guard.scan(false);
+        return members;
     }
 
     /**
@@ -210,35 +237,6 @@ public abstract class AbstractJsonProvider implements JsonProvider {
     }
 
     /**
-     * Extracts one top-level member's original value bytes through the shared structural guard.
-     * <p>
-     * The shared guard validates the complete document before returning the exact original value slice.
-     * </p>
-     *
-     * @param json                 complete UTF-8 JSON object
-     * @param member               exact decoded top-level member name
-     * @param maximumDepth         positive maximum object/array nesting depth
-     * @param rejectDuplicateNames whether duplicate object member names are rejected
-     * @return newly allocated original member-value bytes
-     * @throws IllegalArgumentException if an argument is invalid
-     * @throws InternalException        if UTF-8, structure, syntax, root type, or member selection is invalid
-     */
-    @Override
-    public byte[] extractValue(
-            final byte[] json,
-            final String member,
-            final int maximumDepth,
-            final boolean rejectDuplicateNames) {
-        Assert.notNull(member, "JSON member name must not be null");
-        if (maximumDepth <= 0) {
-            throw new IllegalArgumentException("JSON maximum depth must be positive");
-        }
-        final String document = document(json);
-        final String value = new DocumentGuard(document, maximumDepth, rejectDuplicateNames).extract(member);
-        return value.getBytes(Charset.UTF_8);
-    }
-
-    /**
      * Converts a complete JSON document into the provider-neutral immutable value model.
      *
      * @param document non-empty Java string decoded strictly from UTF-8
@@ -257,13 +255,35 @@ public abstract class AbstractJsonProvider implements JsonProvider {
     protected abstract String encodeValue(JsonValue value);
 
     /**
+     * Strictly decodes one non-empty UTF-8 JSON document and ignores an optional leading UTF-8 byte-order mark.
+     *
+     * @param json complete JSON bytes
+     * @return decoded document retaining its original lexical representation
+     * @throws IllegalArgumentException if {@code json} is {@code null}
+     * @throws InternalException        if the bytes are invalid UTF-8 or contain only whitespace
+     */
+    private static String document(final byte[] json) {
+        Assert.notNull(json, "JSON document must not be null");
+        final String decoded;
+        try {
+            decoded = Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(json)).toString();
+        } catch (CharacterCodingException cause) {
+            throw new InternalException("JSON document is not valid UTF-8", cause);
+        }
+        final String document = decoded.startsWith("\uFEFF") ? decoded.substring(1) : decoded;
+        if (document.isBlank()) {
+            throw new InternalException("JSON document must contain one RFC 8259 value");
+        }
+        return document;
+    }
+
+    /**
      * Performs provider-independent structural depth and duplicate-member validation before engine parsing.
      * <p>
      * This guard recognizes RFC 8259 strings, containers, and value boundaries only. The selected JSON engine remains
      * the authority for complete number, literal, whitespace, and trailing-content syntax.
      * </p>
-     *
-     * @author Kimi Liu
      */
     private static final class DocumentGuard {
 
@@ -287,6 +307,16 @@ public abstract class AbstractJsonProvider implements JsonProvider {
          * Whether duplicate member names are rejected.
          */
         private final boolean rejectDuplicateNames;
+
+        /**
+         * Root members to retain while validating a partial read.
+         */
+        private PredicateX<String> selection;
+
+        /**
+         * Destination for selected root values, absent during ordinary validation and extraction.
+         */
+        private Map<String, JsonValue> selectedMembers;
 
         /**
          * Optional exact top-level member selected for raw-value extraction.
@@ -322,20 +352,45 @@ public abstract class AbstractJsonProvider implements JsonProvider {
         }
 
         /**
-         * Validates one complete JSON value and optionally builds its exact tree.
+         * Scans one array while enforcing container depth.
          *
-         * @param materialize whether to build a tree during validation
-         * @return the tree when requested, otherwise null
-         * @throws InternalException if nesting, duplicate names, or structural boundaries are invalid
+         * @param depth       array nesting depth
+         * @param materialize whether to build a tree
+         * @return the scanned array when requested
          */
-        private JsonValue scan(boolean materialize) {
+        private JsonValue.ArrayValue array(final int depth, boolean materialize) {
+            requireDepth(depth);
+            index++;
             whitespace();
-            JsonValue result = value(0, materialize);
-            whitespace();
-            if (index != document.length()) {
-                throw invalid("JSON document contains trailing structural content");
+            List<JsonValue> items = materialize ? new ArrayList<>() : null;
+            if (consume(Symbol.C_BRACKET_RIGHT)) {
+                return materialize ? new JsonValue.ArrayValue(items) : null;
             }
-            return result;
+            while (true) {
+                JsonValue item = value(depth, materialize);
+                if (materialize) {
+                    items.add(item);
+                }
+                whitespace();
+                if (consume(Symbol.C_BRACKET_RIGHT)) {
+                    return materialize ? new JsonValue.ArrayValue(items) : null;
+                }
+                require(Symbol.C_COMMA);
+            }
+        }
+
+        /**
+         * Consumes one expected delimiter when present.
+         *
+         * @param expected expected delimiter
+         * @return whether the delimiter was present
+         */
+        private boolean consume(final char expected) {
+            if (index < document.length() && document.charAt(index) == expected) {
+                index++;
+                return true;
+            }
+            return false;
         }
 
         /**
@@ -359,27 +414,13 @@ public abstract class AbstractJsonProvider implements JsonProvider {
         }
 
         /**
-         * Scans one JSON value at the current position.
+         * Creates a provider-neutral structural parsing failure at the current position.
          *
-         * @param depth       current containing-object/array depth
-         * @param materialize whether to build a tree
-         * @return the scanned value when requested
+         * @param message safe failure description
+         * @return JSON structural failure
          */
-        private JsonValue value(final int depth, boolean materialize) {
-            whitespace();
-            if (index >= document.length()) {
-                throw invalid("JSON document ends before a value");
-            }
-            final char token = document.charAt(index);
-            if (token == Symbol.C_BRACE_LEFT) {
-                return object(depth + 1, materialize);
-            } else if (token == Symbol.C_BRACKET_LEFT) {
-                return array(depth + 1, materialize);
-            } else if (token == Symbol.C_DOUBLE_QUOTES) {
-                String text = string();
-                return materialize ? new JsonValue.StringValue(text) : null;
-            }
-            return scalar(materialize);
+        private InternalException invalid(final String message) {
+            return new InternalException(message + " at character " + index);
         }
 
         /**
@@ -411,7 +452,11 @@ public abstract class AbstractJsonProvider implements JsonProvider {
                 require(Symbol.C_COLON);
                 whitespace();
                 final int valueStart = index;
-                JsonValue member = value(depth, materialize);
+                boolean selected = depth == 1 && selection != null && selection.test(name);
+                JsonValue member = value(depth, materialize || selected);
+                if (selected) {
+                    selectedMembers.put(name, member);
+                }
                 if (materialize) {
                     members.put(name, member);
                 }
@@ -432,31 +477,78 @@ public abstract class AbstractJsonProvider implements JsonProvider {
         }
 
         /**
-         * Scans one array while enforcing container depth.
+         * Requires and consumes one structural delimiter.
          *
-         * @param depth       array nesting depth
-         * @param materialize whether to build a tree
-         * @return the scanned array when requested
+         * @param expected required delimiter
          */
-        private JsonValue.ArrayValue array(final int depth, boolean materialize) {
-            requireDepth(depth);
-            index++;
+        private void require(final char expected) {
+            if (!consume(expected)) {
+                throw invalid("JSON structural delimiter is missing");
+            }
+        }
+
+        /**
+         * Requires a container depth within the configured limit.
+         *
+         * @param depth current container depth
+         */
+        private void requireDepth(final int depth) {
+            if (depth > maximumDepth) {
+                throw invalid("JSON document exceeds the maximum nesting depth");
+            }
+        }
+
+        /**
+         * Validates one complete numeric or literal token before its structural delimiter.
+         *
+         * @param materialize whether to build a value
+         * @return the exact scalar when requested
+         */
+        private JsonValue scalar(boolean materialize) {
+            final int start = index;
+            while (index < document.length()) {
+                final char character = document.charAt(index);
+                if (character == Symbol.C_COMMA || character == Symbol.C_BRACKET_RIGHT
+                        || character == Symbol.C_BRACE_RIGHT || Character.isWhitespace(character)) {
+                    break;
+                }
+                index++;
+            }
+            if (!SCALAR.matcher(document).region(start, index).matches()) {
+                throw invalid("JSON scalar value is invalid");
+            }
+            if (!materialize) {
+                return null;
+            }
+            return switch (document.charAt(start)) {
+                case 'n' -> JsonValue.NullValue.instance();
+                case 't' -> new JsonValue.BooleanValue(true);
+                case 'f' -> new JsonValue.BooleanValue(false);
+                default -> {
+                    try {
+                        yield new JsonValue.NumberValue(new BigDecimal(document.substring(start, index)));
+                    } catch (NumberFormatException failure) {
+                        throw invalid("JSON number exceeds decimal bounds");
+                    }
+                }
+            };
+        }
+
+        /**
+         * Validates one complete JSON value and optionally builds its exact tree.
+         *
+         * @param materialize whether to build a tree during validation
+         * @return the tree when requested, otherwise null
+         * @throws InternalException if nesting, duplicate names, or structural boundaries are invalid
+         */
+        private JsonValue scan(boolean materialize) {
             whitespace();
-            List<JsonValue> items = materialize ? new ArrayList<>() : null;
-            if (consume(Symbol.C_BRACKET_RIGHT)) {
-                return materialize ? new JsonValue.ArrayValue(items) : null;
+            JsonValue result = value(0, materialize);
+            whitespace();
+            if (index != document.length()) {
+                throw invalid("JSON document contains trailing structural content");
             }
-            while (true) {
-                JsonValue item = value(depth, materialize);
-                if (materialize) {
-                    items.add(item);
-                }
-                whitespace();
-                if (consume(Symbol.C_BRACKET_RIGHT)) {
-                    return materialize ? new JsonValue.ArrayValue(items) : null;
-                }
-                require(Symbol.C_COMMA);
-            }
+            return result;
         }
 
         /**
@@ -523,39 +615,27 @@ public abstract class AbstractJsonProvider implements JsonProvider {
         }
 
         /**
-         * Validates one complete numeric or literal token before its structural delimiter.
+         * Scans one JSON value at the current position.
          *
-         * @param materialize whether to build a value
-         * @return the exact scalar when requested
+         * @param depth       current containing-object/array depth
+         * @param materialize whether to build a tree
+         * @return the scanned value when requested
          */
-        private JsonValue scalar(boolean materialize) {
-            final int start = index;
-            while (index < document.length()) {
-                final char character = document.charAt(index);
-                if (character == Symbol.C_COMMA || character == Symbol.C_BRACKET_RIGHT
-                        || character == Symbol.C_BRACE_RIGHT || Character.isWhitespace(character)) {
-                    break;
-                }
-                index++;
+        private JsonValue value(final int depth, boolean materialize) {
+            whitespace();
+            if (index >= document.length()) {
+                throw invalid("JSON document ends before a value");
             }
-            if (!SCALAR.matcher(document).region(start, index).matches()) {
-                throw invalid("JSON scalar value is invalid");
+            final char token = document.charAt(index);
+            if (token == Symbol.C_BRACE_LEFT) {
+                return object(depth + 1, materialize);
+            } else if (token == Symbol.C_BRACKET_LEFT) {
+                return array(depth + 1, materialize);
+            } else if (token == Symbol.C_DOUBLE_QUOTES) {
+                String text = string();
+                return materialize ? new JsonValue.StringValue(text) : null;
             }
-            if (!materialize) {
-                return null;
-            }
-            return switch (document.charAt(start)) {
-                case 'n' -> JsonValue.NullValue.instance();
-                case 't' -> new JsonValue.BooleanValue(true);
-                case 'f' -> new JsonValue.BooleanValue(false);
-                default -> {
-                    try {
-                        yield new JsonValue.NumberValue(new BigDecimal(document.substring(start, index)));
-                    } catch (NumberFormatException failure) {
-                        throw invalid("JSON number exceeds decimal bounds");
-                    }
-                }
-            };
+            return scalar(materialize);
         }
 
         /**
@@ -570,52 +650,6 @@ public abstract class AbstractJsonProvider implements JsonProvider {
                 }
                 index++;
             }
-        }
-
-        /**
-         * Consumes one expected delimiter when present.
-         *
-         * @param expected expected delimiter
-         * @return whether the delimiter was present
-         */
-        private boolean consume(final char expected) {
-            if (index < document.length() && document.charAt(index) == expected) {
-                index++;
-                return true;
-            }
-            return false;
-        }
-
-        /**
-         * Requires and consumes one structural delimiter.
-         *
-         * @param expected required delimiter
-         */
-        private void require(final char expected) {
-            if (!consume(expected)) {
-                throw invalid("JSON structural delimiter is missing");
-            }
-        }
-
-        /**
-         * Requires a container depth within the configured limit.
-         *
-         * @param depth current container depth
-         */
-        private void requireDepth(final int depth) {
-            if (depth > maximumDepth) {
-                throw invalid("JSON document exceeds the maximum nesting depth");
-            }
-        }
-
-        /**
-         * Creates a provider-neutral structural parsing failure at the current position.
-         *
-         * @param message safe failure description
-         * @return JSON structural failure
-         */
-        private InternalException invalid(final String message) {
-            return new InternalException(message + " at character " + index);
         }
 
     }

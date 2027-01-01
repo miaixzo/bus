@@ -179,23 +179,54 @@ public class Job implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
-     * Sets the id.
+     * Returns the allow failure.
      *
-     * @param id the id value
+     * @return the result
      */
 
-    public void setId(Long id) {
-        this.id = id;
+    public Boolean getAllowFailure() {
+        return allowFailure;
+    }
+
+    /**
+     * Returns the artifacts.
+     *
+     * @return the result
+     */
+
+    public List<Artifact> getArtifacts() {
+        return artifacts;
+    }
+
+    /**
+     * Returns the artifacts expire at.
+     *
+     * @return the result
+     */
+
+    public Date getArtifactsExpireAt() {
+        return artifactsExpireAt;
+    }
+
+    /**
+     * Returns the artifacts file.
+     *
+     * @return the result
+     */
+
+    public ArtifactsFile getArtifactsFile() {
+        return artifactsFile;
     }
 
     /**
@@ -209,13 +240,13 @@ public class Job implements Serializable {
     }
 
     /**
-     * Sets the commit.
+     * Returns the coverage.
      *
-     * @param commit the commit value
+     * @return the result
      */
 
-    public void setCommit(Commit commit) {
-        this.commit = commit;
+    public String getCoverage() {
+        return coverage;
     }
 
     /**
@@ -229,33 +260,13 @@ public class Job implements Serializable {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the finished at.
+     * Returns the duration.
      *
      * @return the result
      */
 
-    public Date getFinishedAt() {
-        return finishedAt;
-    }
-
-    /**
-     * Sets the finished at.
-     *
-     * @param finishedAt the finished at value
-     */
-
-    public void setFinishedAt(Date finishedAt) {
-        this.finishedAt = finishedAt;
+    public Float getDuration() {
+        return duration;
     }
 
     /**
@@ -272,236 +283,6 @@ public class Job implements Serializable {
     }
 
     /**
-     * Sets the erased at.
-     *
-     * @param erasedAt the erased at value
-     */
-
-    public void setErasedAt(Date erasedAt) {
-        this.erasedAt = erasedAt;
-    }
-
-    /**
-     * Returns the artifacts expire at.
-     *
-     * @return the result
-     */
-
-    public Date getArtifactsExpireAt() {
-        return artifactsExpireAt;
-    }
-
-    /**
-     * Sets the artifacts expire at.
-     *
-     * @param artifactsExpireAt the artifacts expire at value
-     */
-
-    public void setArtifactsExpireAt(Date artifactsExpireAt) {
-        this.artifactsExpireAt = artifactsExpireAt;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the pipeline.
-     *
-     * @return the result
-     */
-
-    public Pipeline getPipeline() {
-        return pipeline;
-    }
-
-    /**
-     * Sets the pipeline.
-     *
-     * @param pipeline the pipeline value
-     */
-
-    public void setPipeline(Pipeline pipeline) {
-        this.pipeline = pipeline;
-    }
-
-    /**
-     * Returns the ref.
-     *
-     * @return the result
-     */
-
-    public String getRef() {
-        return ref;
-    }
-
-    /**
-     * Sets the ref.
-     *
-     * @param ref the ref value
-     */
-
-    public void setRef(String ref) {
-        this.ref = ref;
-    }
-
-    /**
-     * Returns the user.
-     *
-     * @return the result
-     */
-
-    public User getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the user.
-     *
-     * @param user the user value
-     */
-
-    public void setUser(User user) {
-        this.user = user;
-    }
-
-    /**
-     * Returns the started at.
-     *
-     * @return the result
-     */
-
-    public Date getStartedAt() {
-        return startedAt;
-    }
-
-    /**
-     * Sets the started at.
-     *
-     * @param startedAt the started at value
-     */
-
-    public void setStartedAt(Date startedAt) {
-        this.startedAt = startedAt;
-    }
-
-    /**
-     * Returns the tag.
-     *
-     * @return the result
-     */
-
-    public Boolean getTag() {
-        return tag;
-    }
-
-    /**
-     * Sets the tag.
-     *
-     * @param tag the tag value
-     */
-
-    public void setTag(Boolean tag) {
-        this.tag = tag;
-    }
-
-    /**
-     * Returns the tag list.
-     *
-     * @return the result
-     */
-
-    public List<String> getTagList() {
-        return tagList;
-    }
-
-    /**
-     * Sets the tag list.
-     *
-     * @param tagList the tag list value
-     */
-
-    public void setTagList(List<String> tagList) {
-        this.tagList = tagList;
-    }
-
-    /**
-     * Returns the web url.
-     *
-     * @return the result
-     */
-
-    public String getWebUrl() {
-        return webUrl;
-    }
-
-    /**
-     * Sets the web url.
-     *
-     * @param webUrl the web url value
-     */
-
-    public void setWebUrl(String webUrl) {
-        this.webUrl = webUrl;
-    }
-
-    /**
-     * Returns the stage.
-     *
-     * @return the result
-     */
-
-    public String getStage() {
-        return stage;
-    }
-
-    /**
-     * Sets the stage.
-     *
-     * @param stage the stage value
-     */
-
-    public void setStage(String stage) {
-        this.stage = stage;
-    }
-
-    /**
-     * Returns the status.
-     *
-     * @return the result
-     */
-
-    public JobStatus getStatus() {
-        return status;
-    }
-
-    /**
-     * Sets the status.
-     *
-     * @param status the status value
-     */
-
-    public void setStatus(JobStatus status) {
-        this.status = status;
-    }
-
-    /**
      * Returns the failure reason.
      *
      * @return the result
@@ -512,113 +293,23 @@ public class Job implements Serializable {
     }
 
     /**
-     * Sets the failure reason.
-     *
-     * @param failureReason the failure reason value
-     */
-
-    public void setFailureReason(String failureReason) {
-        this.failureReason = failureReason;
-    }
-
-    /**
-     * Returns the coverage.
+     * Returns the finished at.
      *
      * @return the result
      */
 
-    public String getCoverage() {
-        return coverage;
+    public Date getFinishedAt() {
+        return finishedAt;
     }
 
     /**
-     * Sets the coverage.
-     *
-     * @param coverage the coverage value
-     */
-
-    public void setCoverage(String coverage) {
-        this.coverage = coverage;
-    }
-
-    /**
-     * Returns the artifacts file.
+     * Returns the id.
      *
      * @return the result
      */
 
-    public ArtifactsFile getArtifactsFile() {
-        return artifactsFile;
-    }
-
-    /**
-     * Sets the artifacts file.
-     *
-     * @param artifactsFile the artifacts file value
-     */
-
-    public void setArtifactsFile(ArtifactsFile artifactsFile) {
-        this.artifactsFile = artifactsFile;
-    }
-
-    /**
-     * Returns the artifacts.
-     *
-     * @return the result
-     */
-
-    public List<Artifact> getArtifacts() {
-        return artifacts;
-    }
-
-    /**
-     * Sets the artifacts.
-     *
-     * @param artifacts the artifacts value
-     */
-
-    public void setArtifacts(List<Artifact> artifacts) {
-        this.artifacts = artifacts;
-    }
-
-    /**
-     * Returns the runner.
-     *
-     * @return the result
-     */
-
-    public Runner getRunner() {
-        return runner;
-    }
-
-    /**
-     * Sets the runner.
-     *
-     * @param runner the runner value
-     */
-
-    public void setRunner(Runner runner) {
-        this.runner = runner;
-    }
-
-    /**
-     * Returns the when.
-     *
-     * @return the result
-     */
-
-    public String getWhen() {
-        return when;
-    }
-
-    /**
-     * Sets the when.
-     *
-     * @param when the when value
-     */
-
-    public void setWhen(String when) {
-        this.when = when;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -632,73 +323,23 @@ public class Job implements Serializable {
     }
 
     /**
-     * Sets the manual.
-     *
-     * @param manual the manual value
-     */
-
-    public void setManual(Boolean manual) {
-        this.manual = manual;
-    }
-
-    /**
-     * Returns the allow failure.
+     * Returns the name.
      *
      * @return the result
      */
 
-    public Boolean getAllowFailure() {
-        return allowFailure;
+    public String getName() {
+        return name;
     }
 
     /**
-     * Sets the allow failure.
-     *
-     * @param allowFailure the allow failure value
-     */
-
-    public void setAllowFailure(Boolean allowFailure) {
-        this.allowFailure = allowFailure;
-    }
-
-    /**
-     * Returns the duration.
+     * Returns the pipeline.
      *
      * @return the result
      */
 
-    public Float getDuration() {
-        return duration;
-    }
-
-    /**
-     * Sets the duration.
-     *
-     * @param duration the duration value
-     */
-
-    public void setDuration(Float duration) {
-        this.duration = duration;
-    }
-
-    /**
-     * Returns the queued duration.
-     *
-     * @return the result
-     */
-
-    public Float getQueuedDuration() {
-        return queuedDuration;
-    }
-
-    /**
-     * Sets the queued duration.
-     *
-     * @param queuedDuration the queued duration value
-     */
-
-    public void setQueuedDuration(Float queuedDuration) {
-        this.queuedDuration = queuedDuration;
+    public Pipeline getPipeline() {
+        return pipeline;
     }
 
     /**
@@ -712,6 +353,266 @@ public class Job implements Serializable {
     }
 
     /**
+     * Returns the queued duration.
+     *
+     * @return the result
+     */
+
+    public Float getQueuedDuration() {
+        return queuedDuration;
+    }
+
+    /**
+     * Returns the ref.
+     *
+     * @return the result
+     */
+
+    public String getRef() {
+        return ref;
+    }
+
+    /**
+     * Returns the runner.
+     *
+     * @return the result
+     */
+
+    public Runner getRunner() {
+        return runner;
+    }
+
+    /**
+     * Returns the stage.
+     *
+     * @return the result
+     */
+
+    public String getStage() {
+        return stage;
+    }
+
+    /**
+     * Returns the started at.
+     *
+     * @return the result
+     */
+
+    public Date getStartedAt() {
+        return startedAt;
+    }
+
+    /**
+     * Returns the status.
+     *
+     * @return the result
+     */
+
+    public JobStatus getStatus() {
+        return status;
+    }
+
+    /**
+     * Returns the tag.
+     *
+     * @return the result
+     */
+
+    public Boolean getTag() {
+        return tag;
+    }
+
+    /**
+     * Returns the tag list.
+     *
+     * @return the result
+     */
+
+    public List<String> getTagList() {
+        return tagList;
+    }
+
+    /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public User getUser() {
+        return user;
+    }
+
+    /**
+     * Returns the web url.
+     *
+     * @return the result
+     */
+
+    public String getWebUrl() {
+        return webUrl;
+    }
+
+    /**
+     * Returns the when.
+     *
+     * @return the result
+     */
+
+    public String getWhen() {
+        return when;
+    }
+
+    /**
+     * Sets the allow failure.
+     *
+     * @param allowFailure the allow failure value
+     */
+
+    public void setAllowFailure(Boolean allowFailure) {
+        this.allowFailure = allowFailure;
+    }
+
+    /**
+     * Sets the artifacts.
+     *
+     * @param artifacts the artifacts value
+     */
+
+    public void setArtifacts(List<Artifact> artifacts) {
+        this.artifacts = artifacts;
+    }
+
+    /**
+     * Sets the artifacts expire at.
+     *
+     * @param artifactsExpireAt the artifacts expire at value
+     */
+
+    public void setArtifactsExpireAt(Date artifactsExpireAt) {
+        this.artifactsExpireAt = artifactsExpireAt;
+    }
+
+    /**
+     * Sets the artifacts file.
+     *
+     * @param artifactsFile the artifacts file value
+     */
+
+    public void setArtifactsFile(ArtifactsFile artifactsFile) {
+        this.artifactsFile = artifactsFile;
+    }
+
+    /**
+     * Sets the commit.
+     *
+     * @param commit the commit value
+     */
+
+    public void setCommit(Commit commit) {
+        this.commit = commit;
+    }
+
+    /**
+     * Sets the coverage.
+     *
+     * @param coverage the coverage value
+     */
+
+    public void setCoverage(String coverage) {
+        this.coverage = coverage;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the duration.
+     *
+     * @param duration the duration value
+     */
+
+    public void setDuration(Float duration) {
+        this.duration = duration;
+    }
+
+    /**
+     * Sets the erased at.
+     *
+     * @param erasedAt the erased at value
+     */
+
+    public void setErasedAt(Date erasedAt) {
+        this.erasedAt = erasedAt;
+    }
+
+    /**
+     * Sets the failure reason.
+     *
+     * @param failureReason the failure reason value
+     */
+
+    public void setFailureReason(String failureReason) {
+        this.failureReason = failureReason;
+    }
+
+    /**
+     * Sets the finished at.
+     *
+     * @param finishedAt the finished at value
+     */
+
+    public void setFinishedAt(Date finishedAt) {
+        this.finishedAt = finishedAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the manual.
+     *
+     * @param manual the manual value
+     */
+
+    public void setManual(Boolean manual) {
+        this.manual = manual;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the pipeline.
+     *
+     * @param pipeline the pipeline value
+     */
+
+    public void setPipeline(Pipeline pipeline) {
+        this.pipeline = pipeline;
+    }
+
+    /**
      * Sets the project.
      *
      * @param project the project value
@@ -722,14 +623,136 @@ public class Job implements Serializable {
     }
 
     /**
-     * Sets the id and returns this instance.
+     * Sets the queued duration.
      *
-     * @param id the id value
+     * @param queuedDuration the queued duration value
+     */
+
+    public void setQueuedDuration(Float queuedDuration) {
+        this.queuedDuration = queuedDuration;
+    }
+
+    /**
+     * Sets the ref.
+     *
+     * @param ref the ref value
+     */
+
+    public void setRef(String ref) {
+        this.ref = ref;
+    }
+
+    /**
+     * Sets the runner.
+     *
+     * @param runner the runner value
+     */
+
+    public void setRunner(Runner runner) {
+        this.runner = runner;
+    }
+
+    /**
+     * Sets the stage.
+     *
+     * @param stage the stage value
+     */
+
+    public void setStage(String stage) {
+        this.stage = stage;
+    }
+
+    /**
+     * Sets the started at.
+     *
+     * @param startedAt the started at value
+     */
+
+    public void setStartedAt(Date startedAt) {
+        this.startedAt = startedAt;
+    }
+
+    /**
+     * Sets the status.
+     *
+     * @param status the status value
+     */
+
+    public void setStatus(JobStatus status) {
+        this.status = status;
+    }
+
+    /**
+     * Sets the tag.
+     *
+     * @param tag the tag value
+     */
+
+    public void setTag(Boolean tag) {
+        this.tag = tag;
+    }
+
+    /**
+     * Sets the tag list.
+     *
+     * @param tagList the tag list value
+     */
+
+    public void setTagList(List<String> tagList) {
+        this.tagList = tagList;
+    }
+
+    /**
+     * Sets the user.
+     *
+     * @param user the user value
+     */
+
+    public void setUser(User user) {
+        this.user = user;
+    }
+
+    /**
+     * Sets the web url.
+     *
+     * @param webUrl the web url value
+     */
+
+    public void setWebUrl(String webUrl) {
+        this.webUrl = webUrl;
+    }
+
+    /**
+     * Sets the when.
+     *
+     * @param when the when value
+     */
+
+    public void setWhen(String when) {
+        this.when = when;
+    }
+
+    /**
+     * Sets the allow failure and returns this instance.
+     *
+     * @param allowFailure the allow failure value
      * @return the result
      */
 
-    public Job withId(Long id) {
-        this.id = id;
+    public Job withAllowFailure(Boolean allowFailure) {
+        this.allowFailure = allowFailure;
+        return this;
+    }
+
+    /**
+     * Sets the artifacts file and returns this instance.
+     *
+     * @param artifactsFile the artifacts file value
+     * @return the result
+     */
+
+    public Job withArtifactsFile(ArtifactsFile artifactsFile) {
+        this.artifactsFile = artifactsFile;
         return this;
     }
 
@@ -770,14 +793,14 @@ public class Job implements Serializable {
     }
 
     /**
-     * Sets the finished at and returns this instance.
+     * Sets the duration and returns this instance.
      *
-     * @param finishedAt the finished at value
+     * @param duration the duration value
      * @return the result
      */
 
-    public Job withFinishedAt(Date finishedAt) {
-        this.finishedAt = finishedAt;
+    public Job withDuration(Float duration) {
+        this.duration = duration;
         return this;
     }
 
@@ -790,6 +813,42 @@ public class Job implements Serializable {
 
     public Job withErasedAt(Date erasedAt) {
         this.erasedAt = erasedAt;
+        return this;
+    }
+
+    /**
+     * Sets the finished at and returns this instance.
+     *
+     * @param finishedAt the finished at value
+     * @return the result
+     */
+
+    public Job withFinishedAt(Date finishedAt) {
+        this.finishedAt = finishedAt;
+        return this;
+    }
+
+    /**
+     * Sets the id and returns this instance.
+     *
+     * @param id the id value
+     * @return the result
+     */
+
+    public Job withId(Long id) {
+        this.id = id;
+        return this;
+    }
+
+    /**
+     * Sets the manual and returns this instance.
+     *
+     * @param manual the manual value
+     * @return the result
+     */
+
+    public Job withManual(Boolean manual) {
+        this.manual = manual;
         return this;
     }
 
@@ -818,6 +877,30 @@ public class Job implements Serializable {
     }
 
     /**
+     * Sets the project and returns this instance.
+     *
+     * @param project the project value
+     * @return the result
+     */
+
+    public Job withProject(Project project) {
+        this.project = project;
+        return this;
+    }
+
+    /**
+     * Sets the queued duration and returns this instance.
+     *
+     * @param queuedDuration the queued duration value
+     * @return the result
+     */
+
+    public Job withQueuedDuration(Float queuedDuration) {
+        this.queuedDuration = queuedDuration;
+        return this;
+    }
+
+    /**
      * Sets the ref and returns this instance.
      *
      * @param ref the ref value
@@ -842,14 +925,14 @@ public class Job implements Serializable {
     }
 
     /**
-     * Sets the user and returns this instance.
+     * Sets the stage and returns this instance.
      *
-     * @param user the user value
+     * @param stage the stage value
      * @return the result
      */
 
-    public Job withUser(User user) {
-        this.user = user;
+    public Job withStage(String stage) {
+        this.stage = stage;
         return this;
     }
 
@@ -866,14 +949,14 @@ public class Job implements Serializable {
     }
 
     /**
-     * Sets the artifacts file and returns this instance.
+     * Sets the status and returns this instance.
      *
-     * @param artifactsFile the artifacts file value
+     * @param status the status value
      * @return the result
      */
 
-    public Job withArtifactsFile(ArtifactsFile artifactsFile) {
-        this.artifactsFile = artifactsFile;
+    public Job withStatus(JobStatus status) {
+        this.status = status;
         return this;
     }
 
@@ -890,26 +973,14 @@ public class Job implements Serializable {
     }
 
     /**
-     * Sets the stage and returns this instance.
+     * Sets the user and returns this instance.
      *
-     * @param stage the stage value
+     * @param user the user value
      * @return the result
      */
 
-    public Job withStage(String stage) {
-        this.stage = stage;
-        return this;
-    }
-
-    /**
-     * Sets the status and returns this instance.
-     *
-     * @param status the status value
-     * @return the result
-     */
-
-    public Job withStatus(JobStatus status) {
-        this.status = status;
+    public Job withUser(User user) {
+        this.user = user;
         return this;
     }
 
@@ -923,77 +994,6 @@ public class Job implements Serializable {
     public Job withWhen(String when) {
         this.when = when;
         return this;
-    }
-
-    /**
-     * Sets the manual and returns this instance.
-     *
-     * @param manual the manual value
-     * @return the result
-     */
-
-    public Job withManual(Boolean manual) {
-        this.manual = manual;
-        return this;
-    }
-
-    /**
-     * Sets the allow failure and returns this instance.
-     *
-     * @param allowFailure the allow failure value
-     * @return the result
-     */
-
-    public Job withAllowFailure(Boolean allowFailure) {
-        this.allowFailure = allowFailure;
-        return this;
-    }
-
-    /**
-     * Sets the duration and returns this instance.
-     *
-     * @param duration the duration value
-     * @return the result
-     */
-
-    public Job withDuration(Float duration) {
-        this.duration = duration;
-        return this;
-    }
-
-    /**
-     * Sets the queued duration and returns this instance.
-     *
-     * @param queuedDuration the queued duration value
-     * @return the result
-     */
-
-    public Job withQueuedDuration(Float queuedDuration) {
-        this.queuedDuration = queuedDuration;
-        return this;
-    }
-
-    /**
-     * Sets the project and returns this instance.
-     *
-     * @param project the project value
-     * @return the result
-     */
-
-    public Job withProject(Project project) {
-        this.project = project;
-        return this;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

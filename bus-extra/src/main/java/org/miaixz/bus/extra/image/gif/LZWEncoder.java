@@ -66,22 +66,26 @@ class LZWEncoder {
      * The current number of bits per code.
      */
     int n_bits;
+
     /**
      * Maximum number of bits per LZW code.
      */
     int maxbits = BITS;
+
     /**
      * The maximum code for the current number of bits.
      * <p>
      * Maximum code, given n_bits.
      */
     int maxcode;
+
     /**
      * The maximum possible code, which should never be generated.
      * <p>
      * Should NEVER generate this code.
      */
     int maxmaxcode = 1 << BITS;
+
     /**
      * The hash table for LZW encoding.
      */
@@ -96,10 +100,12 @@ class LZWEncoder {
      * Hash table size used by the LZW encoder.
      */
     int hsize = HSIZE;
+
     /**
      * The first unused entry in the code table.
      */
     int free_ent = 0;
+
     /**
      * Flag to indicate if the table should be cleared.
      */
@@ -169,32 +175,6 @@ class LZWEncoder {
         imgH = height;
         pixAry = pixels;
         initCodeSize = Math.max(2, color_depth);
-    }
-
-    /**
-     * Calculates the maximum code for a given number of bits.
-     *
-     * @param n_bits The number of bits.
-     * @return The maximum code.
-     */
-    final int MAXCODE(int n_bits) {
-        return (1 << n_bits) - 1;
-    }
-
-    /**
-     * Returns the next pixel from the image.
-     *
-     * @return The next pixel value, or -1 if no pixels are remaining.
-     */
-    private int nextPixel() {
-        if (remaining == 0)
-            return Normal.__1;
-
-        --remaining;
-
-        byte pix = pixAry[curPixel++];
-
-        return pix & 0xff;
     }
 
     /**
@@ -343,6 +323,16 @@ class LZWEncoder {
     }
 
     /**
+     * Calculates the maximum code for a given number of bits.
+     *
+     * @param n_bits The number of bits.
+     * @return The maximum code.
+     */
+    final int MAXCODE(int n_bits) {
+        return (1 << n_bits) - 1;
+    }
+
+    /**
      * Outputs the given code to the file.
      *
      * @param code The code to output.
@@ -390,6 +380,22 @@ class LZWEncoder {
 
             flush_char(outs);
         }
+    }
+
+    /**
+     * Returns the next pixel from the image.
+     *
+     * @return The next pixel value, or -1 if no pixels are remaining.
+     */
+    private int nextPixel() {
+        if (remaining == 0)
+            return Normal.__1;
+
+        --remaining;
+
+        byte pix = pixAry[curPixel++];
+
+        return pix & 0xff;
     }
 
 }

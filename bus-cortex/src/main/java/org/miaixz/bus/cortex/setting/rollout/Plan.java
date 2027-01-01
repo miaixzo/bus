@@ -50,23 +50,13 @@ public final class Plan {
     }
 
     /**
-     * Encodes draft selection.
+     * Computes the exact approved input digest without future server version/time.
      *
-     * @param selection explicit draft input
-     * @return current protocol JSON
+     * @param frozen approved input
+     * @return checksum
      */
-    public static String selection(Selection selection) {
-        return ItemCodec.encode(envelope("selection", selectionTree(selection)));
-    }
-
-    /**
-     * Decodes only current draft protocol.
-     *
-     * @param encoded draft JSON
-     * @return selection
-     */
-    public static Selection selection(String encoded) {
-        return readSelection(payload(encoded, "selection"));
+    public static String checksum(Frozen frozen) {
+        return Builder.sha256(frozen(frozen));
     }
 
     /**
@@ -107,13 +97,23 @@ public final class Plan {
     }
 
     /**
-     * Computes the exact approved input digest without future server version/time.
+     * Encodes draft selection.
      *
-     * @param frozen approved input
-     * @return checksum
+     * @param selection explicit draft input
+     * @return current protocol JSON
      */
-    public static String checksum(Frozen frozen) {
-        return Builder.sha256(frozen(frozen));
+    public static String selection(Selection selection) {
+        return ItemCodec.encode(envelope("selection", selectionTree(selection)));
+    }
+
+    /**
+     * Decodes only current draft protocol.
+     *
+     * @param encoded draft JSON
+     * @return selection
+     */
+    public static Selection selection(String encoded) {
+        return readSelection(payload(encoded, "selection"));
     }
 
     /**
@@ -131,54 +131,6 @@ public final class Plan {
                 new JsonValue.StringValue(stage),
                 "payload",
                 payload));
-    }
-
-    /**
-     * Validates wrapper and stage.
-     *
-     * @param encoded JSON
-     * @param stage   required stage
-     * @return payload
-     */
-    private static JsonValue payload(String encoded, String stage) {
-        JsonValue.ObjectValue raw = object(ItemCodec.tree(encoded), Set.of("format", "stage", "payload"));
-        if (!FORMAT.equals(text(raw, "format")) || !stage.equals(text(raw, "stage")))
-            throw new IllegalArgumentException("Unsupported candidate protocol");
-        return Objects.requireNonNull(raw.values().get("payload"));
-    }
-
-    /**
-     * Serializes selection using exact JSON trees.
-     *
-     * @param selection draft input
-     * @return tree
-     */
-    private static JsonValue selectionTree(Selection selection) {
-        Map<String, JsonValue> fields = new TreeMap<>();
-        fields.put("applications", JsonKit.toValue(selection.applications()));
-        fields.put("mode", new JsonValue.StringValue(selection.mode().name()));
-        fields.put("policy", new JsonValue.StringValue(selection.policy()));
-        fields.put("notifyOwners", new JsonValue.BooleanValue(selection.notifyOwners()));
-        if (selection.rule() != null)
-            fields.put("rule", JsonKit.toValue(selection.rule()));
-        return new JsonValue.ObjectValue(fields);
-    }
-
-    /**
-     * Deserializes exact selection members.
-     *
-     * @param value tree
-     * @return selection
-     */
-    private static Selection readSelection(JsonValue value) {
-        JsonValue.ObjectValue raw = object(value, Set.of("applications", "mode", "policy", "rule", "notifyOwners"));
-        Set<String> apps = new TreeSet<>();
-        for (JsonValue app : ((JsonValue.ArrayValue) raw.values().get("applications")).values())
-            apps.add(((JsonValue.StringValue) app).value());
-        return new Selection(apps, Mode.valueOf(text(raw, "mode")), text(raw, "policy"),
-                raw.values().get("rule") == null ? null
-                        : JsonKit.toPojo(ItemCodec.encode(raw.values().get("rule")), GrayRule.class),
-                ((JsonValue.BooleanValue) raw.values().get("notifyOwners")).value());
     }
 
     /**
@@ -225,6 +177,54 @@ public final class Plan {
     }
 
     /**
+     * Validates wrapper and stage.
+     *
+     * @param encoded JSON
+     * @param stage   required stage
+     * @return payload
+     */
+    private static JsonValue payload(String encoded, String stage) {
+        JsonValue.ObjectValue raw = object(ItemCodec.tree(encoded), Set.of("format", "stage", "payload"));
+        if (!FORMAT.equals(text(raw, "format")) || !stage.equals(text(raw, "stage")))
+            throw new IllegalArgumentException("Unsupported candidate protocol");
+        return Objects.requireNonNull(raw.values().get("payload"));
+    }
+
+    /**
+     * Deserializes exact selection members.
+     *
+     * @param value tree
+     * @return selection
+     */
+    private static Selection readSelection(JsonValue value) {
+        JsonValue.ObjectValue raw = object(value, Set.of("applications", "mode", "policy", "rule", "notifyOwners"));
+        Set<String> apps = new TreeSet<>();
+        for (JsonValue app : ((JsonValue.ArrayValue) raw.values().get("applications")).values())
+            apps.add(((JsonValue.StringValue) app).value());
+        return new Selection(apps, Mode.valueOf(text(raw, "mode")), text(raw, "policy"),
+                raw.values().get("rule") == null ? null
+                        : JsonKit.toPojo(ItemCodec.encode(raw.values().get("rule")), GrayRule.class),
+                ((JsonValue.BooleanValue) raw.values().get("notifyOwners")).value());
+    }
+
+    /**
+     * Serializes selection using exact JSON trees.
+     *
+     * @param selection draft input
+     * @return tree
+     */
+    private static JsonValue selectionTree(Selection selection) {
+        Map<String, JsonValue> fields = new TreeMap<>();
+        fields.put("applications", JsonKit.toValue(selection.applications()));
+        fields.put("mode", new JsonValue.StringValue(selection.mode().name()));
+        fields.put("policy", new JsonValue.StringValue(selection.policy()));
+        fields.put("notifyOwners", new JsonValue.BooleanValue(selection.notifyOwners()));
+        if (selection.rule() != null)
+            fields.put("rule", JsonKit.toValue(selection.rule()));
+        return new JsonValue.ObjectValue(fields);
+    }
+
+    /**
      * Reads an optional text member.
      *
      * @param object object
@@ -237,23 +237,6 @@ public final class Plan {
     }
 
     /**
-     * Publication track choice.
-     *
-     * @author Kimi Liu
-     */
-    public enum Mode {
-        /**
-         * Stable publication.
-         */
-        FORMAL,
-        /**
-         * Frozen instance-selected gray publication.
-         */
-        GRAY
-
-    }
-
-    /**
      * Editable draft input.
      *
      * @param applications explicitly selected apps
@@ -261,7 +244,6 @@ public final class Plan {
      * @param policy       registered flow policy
      * @param rule         gray selector
      * @param notifyOwners owner notification option
-     * @author Kimi Liu
      */
     public record Selection(Set<String> applications, Mode mode, String policy, GrayRule rule, boolean notifyOwners) {
 
@@ -312,7 +294,6 @@ public final class Plan {
      * @param extension   protected metadata
      * @param checksum    definition digest
      * @param description source description
-     * @author Kimi Liu
      */
     public record Definition(String item_id, Integer type, String code, String content, String format, String schema,
             Integer encrypted, String extension, String checksum, String description) {
@@ -346,18 +327,6 @@ public final class Plan {
         }
 
         /**
-         * Captures current protected content without editing metadata.
-         *
-         * @param item source
-         * @return frozen definition
-         */
-        public static Definition of(Item item) {
-            return new Definition(item.getId(), item.getType(), item.getCode(), item.getContent(), item.getFormat(),
-                    item.getSchema(), item.getEncrypted(), item.getExtension(), item.getChecksum(),
-                    item.getDescription());
-        }
-
-        /**
          * Creates detached source coordinates for verified authorized materialization.
          *
          * @param tenant owning tenant
@@ -378,6 +347,18 @@ public final class Plan {
             return Builder.sha256(ItemCodec.encode(JsonKit.toValue(List.of(item_id, checksum))));
         }
 
+        /**
+         * Captures current protected content without editing metadata.
+         *
+         * @param item source
+         * @return frozen definition
+         */
+        public static Definition of(Item item) {
+            return new Definition(item.getId(), item.getType(), item.getCode(), item.getContent(), item.getFormat(),
+                    item.getSchema(), item.getEncrypted(), item.getExtension(), item.getChecksum(),
+                    item.getDescription());
+        }
+
     }
 
     /**
@@ -386,7 +367,6 @@ public final class Plan {
      * @param source         opaque definition key
      * @param options        typed usage options
      * @param pinnedRevision original fixed published pin, if any
-     * @author Kimi Liu
      */
     public record Binding(String source, ReferenceCodec.Options options, String pinnedRevision) {
 
@@ -411,7 +391,6 @@ public final class Plan {
      * @param selection    selected app input
      * @param definitions  exact protected content
      * @param applications full post-publication graph
-     * @author Kimi Liu
      */
     public record Frozen(String baseline, Selection selection, Map<String, Definition> definitions,
             Map<String, List<Binding>> applications) {
@@ -471,7 +450,6 @@ public final class Plan {
      * @param apps        application state digests
      * @param memberships complete relation membership digests
      * @param baseline    stable Release ID
-     * @author Kimi Liu
      */
     public record ReadSet(Map<String, Long> items, Map<String, Long> references, Map<String, String> apps,
             Map<String, String> memberships, String baseline) {
@@ -491,6 +469,21 @@ public final class Plan {
             apps = Map.copyOf(apps);
             memberships = Map.copyOf(memberships);
         }
+
+    }
+
+    /**
+     * Publication track choice.
+     */
+    public enum Mode {
+        /**
+         * Stable publication.
+         */
+        FORMAL,
+        /**
+         * Frozen instance-selected gray publication.
+         */
+        GRAY
 
     }
 

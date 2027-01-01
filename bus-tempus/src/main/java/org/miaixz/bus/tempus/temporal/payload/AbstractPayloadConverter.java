@@ -44,6 +44,42 @@ public abstract class AbstractPayloadConverter implements PayloadConverter {
     }
 
     /**
+     * Returns the application-selected provider as the sole default candidate.
+     *
+     * @return provider-backed adapter list
+     */
+    protected List<PayloadAdapter> candidateAdapters() {
+        return List.of(providerAdapter(JsonFactory.get()));
+    }
+
+    /**
+     * Returns a preferred adapter supplied by a legacy subclass.
+     *
+     * @return preferred adapter, or {@code null}
+     */
+    protected PayloadAdapter preferredAdapter() {
+        return null;
+    }
+
+    /**
+     * Resolves the adapter without performing framework-specific detection.
+     *
+     * @return resolved adapter
+     */
+    protected PayloadAdapter resolveAdapter() {
+        PayloadAdapter preferred = preferredAdapter();
+        if (preferred != null) {
+            Logger.debug(
+                    false,
+                    "Tempus",
+                    "Temporal payload adapter resolved: adapter={}, source=preferred",
+                    preferred.name());
+            return preferred;
+        }
+        return DefaultPayloadAdapterHolder.ADAPTER;
+    }
+
+    /**
      * Adapts the shared JSON provider contract to the legacy Tempus payload adapter contract.
      *
      * @param provider application JSON provider
@@ -51,6 +87,20 @@ public abstract class AbstractPayloadConverter implements PayloadConverter {
      */
     private static PayloadAdapter providerAdapter(JsonProvider provider) {
         return new PayloadAdapter() {
+
+            /**
+             * Deserializes UTF-8 JSON bytes into the requested concrete or generic Java type.
+             *
+             * @param <T>        target value type
+             * @param bytes      serialized JSON bytes
+             * @param valueClass concrete target class
+             * @param valueType  generic target type, or {@code null} to use {@code valueClass}
+             * @return deserialized payload value
+             */
+            @Override
+            public <T> T fromBytes(byte[] bytes, Class<T> valueClass, Type valueType) {
+                return provider.read(bytes, valueType == null ? valueClass : valueType);
+            }
 
             /**
              * Returns the underlying JSON provider name.
@@ -73,57 +123,7 @@ public abstract class AbstractPayloadConverter implements PayloadConverter {
                 return provider.write(value);
             }
 
-            /**
-             * Deserializes UTF-8 JSON bytes into the requested concrete or generic Java type.
-             *
-             * @param <T>        target value type
-             * @param bytes      serialized JSON bytes
-             * @param valueClass concrete target class
-             * @param valueType  generic target type, or {@code null} to use {@code valueClass}
-             * @return deserialized payload value
-             */
-            @Override
-            public <T> T fromBytes(byte[] bytes, Class<T> valueClass, Type valueType) {
-                return provider.read(bytes, valueType == null ? valueClass : valueType);
-            }
-
         };
-    }
-
-    /**
-     * Returns a preferred adapter supplied by a legacy subclass.
-     *
-     * @return preferred adapter, or {@code null}
-     */
-    protected PayloadAdapter preferredAdapter() {
-        return null;
-    }
-
-    /**
-     * Returns the application-selected provider as the sole default candidate.
-     *
-     * @return provider-backed adapter list
-     */
-    protected List<PayloadAdapter> candidateAdapters() {
-        return List.of(providerAdapter(JsonFactory.get()));
-    }
-
-    /**
-     * Resolves the adapter without performing framework-specific detection.
-     *
-     * @return resolved adapter
-     */
-    protected PayloadAdapter resolveAdapter() {
-        PayloadAdapter preferred = preferredAdapter();
-        if (preferred != null) {
-            Logger.debug(
-                    false,
-                    "Tempus",
-                    "Temporal payload adapter resolved: adapter={}, source=preferred",
-                    preferred.name());
-            return preferred;
-        }
-        return DefaultPayloadAdapterHolder.ADAPTER;
     }
 
     /**

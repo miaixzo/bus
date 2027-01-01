@@ -32,14 +32,6 @@ import org.miaixz.bus.core.xyz.ThreadKit;
 public interface Consumer extends Closeable {
 
     /**
-     * Subscribes to a single message and processes it using the provided message handler. This method is typically
-     * blocking and waits for one message to arrive.
-     *
-     * @param messageHandler The {@link MessageHandler} to process the received message.
-     */
-    void subscribe(MessageHandler messageHandler);
-
-    /**
      * Continuously subscribes to messages in an asynchronous manner. This method starts a new thread that constantly
      * listens for and processes messages using the given {@link MessageHandler}. The loop runs indefinitely until the
      * consumer is closed.
@@ -53,5 +45,13 @@ public interface Consumer extends Closeable {
             }
         });
     }
+
+    /**
+     * Subscribes to a single message and processes it using the provided message handler. This method is typically
+     * blocking and waits for one message to arrive.
+     *
+     * @param messageHandler The {@link MessageHandler} to process the received message.
+     */
+    void subscribe(MessageHandler messageHandler);
 
 }

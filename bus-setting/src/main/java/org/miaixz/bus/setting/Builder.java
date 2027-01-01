@@ -51,6 +51,76 @@ public class Builder {
     }
 
     /**
+     * Dumps a Java object (e.g., a Map or a bean) to a {@link Writer} in YAML format.
+     *
+     * @param object The object to dump.
+     * @param writer The writer to which the YAML data will be written.
+     */
+    public static void dumpYaml(final Object object, final Writer writer) {
+        Yaml.dump(object, writer);
+    }
+
+    /**
+     * Dumps a Java object to a {@link Writer} in YAML format using the specified dumper options.
+     *
+     * @param object        The object to dump.
+     * @param writer        The writer to which the YAML data will be written.
+     * @param dumperOptions The SnakeYAML dumper options to control the output format.
+     */
+    public static void dumpYaml(final Object object, final Writer writer, DumperOptions dumperOptions) {
+        Yaml.dump(object, writer, dumperOptions);
+    }
+
+    /**
+     * Gets a {@link Properties} object containing the current system properties.
+     *
+     * @return A {@code Properties} instance with system properties.
+     */
+    public static Properties getProperties() {
+        return Props.getProperties();
+    }
+
+    /**
+     * Gets a {@code Props} instance for a given properties file from the classpath.
+     *
+     * @param name The name of the properties file. If no extension is provided, ".properties" is assumed.
+     * @return The loaded {@code Props} instance.
+     */
+    public static Properties getProperties(final String name) {
+        return Props.get(name);
+    }
+
+    /**
+     * Gets the first {@code Props} instance that can be successfully loaded from a list of resource names.
+     *
+     * @param names The resource names to try.
+     * @return The first found {@code Props} instance, or null if none are found.
+     */
+    public static Properties getPropertiesFound(final String... names) {
+        return Props.getFirstFound(names);
+    }
+
+    /**
+     * Gets a cached {@code Setting} instance for a given resource name from the classpath.
+     *
+     * @param name The name of the settings file. If no extension is provided, ".setting" is assumed.
+     * @return The cached or newly loaded {@code Setting} instance.
+     */
+    public static org.miaixz.bus.setting.Setting getSetting(final String name) {
+        return Setting.get(name);
+    }
+
+    /**
+     * Gets the first {@code Setting} instance that can be successfully loaded from a list of resource names.
+     *
+     * @param names The resource names to try.
+     * @return The first found {@code Setting} instance, or null if none are found.
+     */
+    public static org.miaixz.bus.setting.Setting getSettingFirstFound(final String... names) {
+        return Setting.getFirstFound(names);
+    }
+
+    /**
      * Loads a YAML file from the classpath or an absolute path into a {@link Dictionary}.
      *
      * @param path The path to the YAML file.
@@ -144,27 +214,6 @@ public class Builder {
     }
 
     /**
-     * Dumps a Java object (e.g., a Map or a bean) to a {@link Writer} in YAML format.
-     *
-     * @param object The object to dump.
-     * @param writer The writer to which the YAML data will be written.
-     */
-    public static void dumpYaml(final Object object, final Writer writer) {
-        Yaml.dump(object, writer);
-    }
-
-    /**
-     * Dumps a Java object to a {@link Writer} in YAML format using the specified dumper options.
-     *
-     * @param object        The object to dump.
-     * @param writer        The writer to which the YAML data will be written.
-     * @param dumperOptions The SnakeYAML dumper options to control the output format.
-     */
-    public static void dumpYaml(final Object object, final Writer writer, DumperOptions dumperOptions) {
-        Yaml.dump(object, writer, dumperOptions);
-    }
-
-    /**
      * Replaces placeholders in a string using values from a Properties object.
      *
      * @param properties The properties object containing the replacement values.
@@ -173,55 +222,6 @@ public class Builder {
      */
     public static String replaceYamlValue(final Properties properties, String value) {
         return Yaml.replaceRefValue(properties, value);
-    }
-
-    /**
-     * Gets a {@link Properties} object containing the current system properties.
-     *
-     * @return A {@code Properties} instance with system properties.
-     */
-    public static Properties getProperties() {
-        return Props.getProperties();
-    }
-
-    /**
-     * Gets a {@code Props} instance for a given properties file from the classpath.
-     *
-     * @param name The name of the properties file. If no extension is provided, ".properties" is assumed.
-     * @return The loaded {@code Props} instance.
-     */
-    public static Properties getProperties(final String name) {
-        return Props.get(name);
-    }
-
-    /**
-     * Gets the first {@code Props} instance that can be successfully loaded from a list of resource names.
-     *
-     * @param names The resource names to try.
-     * @return The first found {@code Props} instance, or null if none are found.
-     */
-    public static Properties getPropertiesFound(final String... names) {
-        return Props.getFirstFound(names);
-    }
-
-    /**
-     * Gets a cached {@code Setting} instance for a given resource name from the classpath.
-     *
-     * @param name The name of the settings file. If no extension is provided, ".setting" is assumed.
-     * @return The cached or newly loaded {@code Setting} instance.
-     */
-    public static org.miaixz.bus.setting.Setting getSetting(final String name) {
-        return Setting.get(name);
-    }
-
-    /**
-     * Gets the first {@code Setting} instance that can be successfully loaded from a list of resource names.
-     *
-     * @param names The resource names to try.
-     * @return The first found {@code Setting} instance, or null if none are found.
-     */
-    public static org.miaixz.bus.setting.Setting getSettingFirstFound(final String... names) {
-        return Setting.getFirstFound(names);
     }
 
 }

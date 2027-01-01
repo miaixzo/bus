@@ -99,27 +99,6 @@ public class BerCodec implements FabricX.Framer {
     }
 
     /**
-     * Reads an unsigned big-endian BER length value without consuming the buffer.
-     *
-     * @param input  buffer containing the complete long-form length
-     * @param offset first length-value octet
-     * @param count  number of length-value octets
-     * @return non-negative signed-long length
-     * @throws ProtocolException if the encoded value exceeds signed-long range
-     */
-    private static long readLength(final Buffer input, final int offset, final int count) {
-        long value = 0;
-        for (int index = 0; index < count; index++) {
-            final int current = Byte.toUnsignedInt(input.getByte(offset + index));
-            if (index == 0 && count == Long.BYTES && (current & 0x80) != 0) {
-                throw new ProtocolException("LDAP BER length exceeds signed-long range");
-            }
-            value = (value << Byte.SIZE) | current;
-        }
-        return value;
-    }
-
-    /**
      * Consumes newly received bytes and emits every complete LDAPMessage TLV in wire order.
      *
      * @param input non-empty stream bytes consumed by this session codec
@@ -189,21 +168,21 @@ public class BerCodec implements FabricX.Framer {
     }
 
     /**
-     * Returns the configured complete-message size limit to package message codecs.
-     *
-     * @return positive maximum LDAPMessage size
-     */
-    long maximumMessageBytes() {
-        return maximumMessageBytes;
-    }
-
-    /**
      * Returns the configured nested-element depth limit to package message codecs.
      *
      * @return positive maximum BER depth
      */
     int maximumDepth() {
         return maximumDepth;
+    }
+
+    /**
+     * Returns the configured complete-message size limit to package message codecs.
+     *
+     * @return positive maximum LDAPMessage size
+     */
+    long maximumMessageBytes() {
+        return maximumMessageBytes;
     }
 
     /**
@@ -251,9 +230,28 @@ public class BerCodec implements FabricX.Framer {
     }
 
     /**
-     * Reads definite-length BER elements from one bounded immutable byte region.
+     * Reads an unsigned big-endian BER length value without consuming the buffer.
      *
-     * @author Kimi Liu
+     * @param input  buffer containing the complete long-form length
+     * @param offset first length-value octet
+     * @param count  number of length-value octets
+     * @return non-negative signed-long length
+     * @throws ProtocolException if the encoded value exceeds signed-long range
+     */
+    private static long readLength(final Buffer input, final int offset, final int count) {
+        long value = 0;
+        for (int index = 0; index < count; index++) {
+            final int current = Byte.toUnsignedInt(input.getByte(offset + index));
+            if (index == 0 && count == Long.BYTES && (current & 0x80) != 0) {
+                throw new ProtocolException("LDAP BER length exceeds signed-long range");
+            }
+            value = (value << Byte.SIZE) | current;
+        }
+        return value;
+    }
+
+    /**
+     * Reads definite-length BER elements from one bounded immutable byte region.
      */
     static final class Reader {
 
@@ -409,8 +407,6 @@ public class BerCodec implements FabricX.Framer {
 
     /**
      * Represents one fully bounded BER TLV after its header has been validated.
-     *
-     * @author Kimi Liu
      */
     static final class Element {
 
@@ -453,39 +449,6 @@ public class BerCodec implements FabricX.Framer {
         }
 
         /**
-         * Returns the unsigned LDAP BER tag without advancing or exposing the element content reader.
-         *
-         * @return exact unsigned tag octet
-         */
-        int tag() {
-            return tag;
-        }
-
-        /**
-         * Opens a bounded reader over constructed element content.
-         *
-         * @return nested content reader
-         * @throws ProtocolException if this element is primitive
-         */
-        Reader reader() {
-            if ((tag & 0x20) == 0) {
-                throw new ProtocolException("LDAP BER primitive element cannot contain child elements");
-            }
-            return new Reader(content, maximumDepth, depth);
-        }
-
-        /**
-         * Returns a defensive copy of primitive content octets.
-         *
-         * @return copied content bytes
-         * @throws ProtocolException if this element is constructed
-         */
-        byte[] octets() {
-            requirePrimitive();
-            return content.clone();
-        }
-
-        /**
          * Decodes one BER BOOLEAN value.
          *
          * @return {@code false} for zero and {@code true} for any nonzero value
@@ -515,6 +478,39 @@ public class BerCodec implements FabricX.Framer {
             } catch (ArithmeticException exception) {
                 throw new ProtocolException("LDAP BER INTEGER exceeds the supported range", exception);
             }
+        }
+
+        /**
+         * Returns a defensive copy of primitive content octets.
+         *
+         * @return copied content bytes
+         * @throws ProtocolException if this element is constructed
+         */
+        byte[] octets() {
+            requirePrimitive();
+            return content.clone();
+        }
+
+        /**
+         * Opens a bounded reader over constructed element content.
+         *
+         * @return nested content reader
+         * @throws ProtocolException if this element is primitive
+         */
+        Reader reader() {
+            if ((tag & 0x20) == 0) {
+                throw new ProtocolException("LDAP BER primitive element cannot contain child elements");
+            }
+            return new Reader(content, maximumDepth, depth);
+        }
+
+        /**
+         * Returns the unsigned LDAP BER tag without advancing or exposing the element content reader.
+         *
+         * @return exact unsigned tag octet
+         */
+        int tag() {
+            return tag;
         }
 
         /**
@@ -549,8 +545,6 @@ public class BerCodec implements FabricX.Framer {
 
     /**
      * Produces definite-length BER elements using minimal generated length and integer forms.
-     *
-     * @author Kimi Liu
      */
     static final class Writer {
 
@@ -594,68 +588,6 @@ public class BerCodec implements FabricX.Framer {
         }
 
         /**
-         * Validates a supported one-octet BER tag and its constructed bit.
-         *
-         * @param tag         candidate unsigned tag octet
-         * @param constructed required constructed state
-         * @throws ValidateException if tag range, high-tag form, or constructed bit is invalid
-         */
-        private static void validateTag(final int tag, final boolean constructed) {
-            if (tag < 0 || tag > 0xff || (tag & 0x1f) == 0x1f || ((tag & 0x20) != 0) != constructed) {
-                throw new ValidateException("LDAP BER tag is unsupported or has an invalid constructed bit");
-            }
-        }
-
-        /**
-         * Writes one complete TLV using the shortest generated definite-length form.
-         *
-         * @param output destination buffer
-         * @param tag    validated tag octet
-         * @param value  content bytes
-         */
-        private static void writeTlv(final Buffer output, final int tag, final byte[] value) {
-            output.writeByte(tag);
-            writeLength(output, value.length);
-            output.write(value);
-        }
-
-        /**
-         * Writes a shortest-form non-negative BER definite length.
-         *
-         * @param output destination buffer
-         * @param length non-negative content length
-         */
-        private static void writeLength(final Buffer output, final int length) {
-            if (length < 0x80) {
-                output.writeByte(length);
-                return;
-            }
-            int count = 0;
-            int current = length;
-            while (current != 0) {
-                count++;
-                current >>>= Byte.SIZE;
-            }
-            output.writeByte(0x80 | count);
-            for (int shift = (count - 1) * Byte.SIZE; shift >= 0; shift -= Byte.SIZE) {
-                output.writeByte((length >>> shift) & 0xff);
-            }
-        }
-
-        /**
-         * Appends a primitive element with an exact tag and opaque content.
-         *
-         * @param tag   primitive one-octet BER tag
-         * @param value content octets
-         * @return this writer
-         */
-        Writer primitive(final int tag, final byte[] value) {
-            validateTag(tag, false);
-            writeTlv(content, tag, Assert.notNull(value, "LDAP BER primitive bytes must not be null"));
-            return this;
-        }
-
-        /**
          * Appends a BER BOOLEAN using the canonical generated true and false octets.
          *
          * @param tag   primitive BOOLEAN-compatible tag
@@ -667,36 +599,12 @@ public class BerCodec implements FabricX.Framer {
         }
 
         /**
-         * Appends a minimally encoded signed BER INTEGER or ENUMERATED value.
+         * Returns a detached copy of accumulated child-element bytes.
          *
-         * @param tag   primitive INTEGER-compatible tag
-         * @param value signed integer value
-         * @return this writer
+         * @return ordered encoded child elements
          */
-        Writer integer(final int tag, final int value) {
-            return primitive(tag, BigInteger.valueOf(value).toByteArray());
-        }
-
-        /**
-         * Appends an opaque OCTET STRING-compatible value.
-         *
-         * @param tag   primitive OCTET STRING-compatible tag
-         * @param value exact value octets
-         * @return this writer
-         */
-        Writer octets(final int tag, final byte[] value) {
-            return primitive(tag, value);
-        }
-
-        /**
-         * Appends a strict UTF-8 LDAPString-compatible value.
-         *
-         * @param tag   primitive OCTET STRING-compatible tag
-         * @param value Unicode string
-         * @return this writer
-         */
-        Writer utf8(final int tag, final String value) {
-            return primitive(tag, Assert.notNull(value, "LDAP BER string must not be null").getBytes(Charset.UTF_8));
+        byte[] bytes() {
+            return content.clone().readByteArray();
         }
 
         /**
@@ -733,12 +641,98 @@ public class BerCodec implements FabricX.Framer {
         }
 
         /**
-         * Returns a detached copy of accumulated child-element bytes.
+         * Appends a minimally encoded signed BER INTEGER or ENUMERATED value.
          *
-         * @return ordered encoded child elements
+         * @param tag   primitive INTEGER-compatible tag
+         * @param value signed integer value
+         * @return this writer
          */
-        byte[] bytes() {
-            return content.clone().readByteArray();
+        Writer integer(final int tag, final int value) {
+            return primitive(tag, BigInteger.valueOf(value).toByteArray());
+        }
+
+        /**
+         * Appends an opaque OCTET STRING-compatible value.
+         *
+         * @param tag   primitive OCTET STRING-compatible tag
+         * @param value exact value octets
+         * @return this writer
+         */
+        Writer octets(final int tag, final byte[] value) {
+            return primitive(tag, value);
+        }
+
+        /**
+         * Appends a primitive element with an exact tag and opaque content.
+         *
+         * @param tag   primitive one-octet BER tag
+         * @param value content octets
+         * @return this writer
+         */
+        Writer primitive(final int tag, final byte[] value) {
+            validateTag(tag, false);
+            writeTlv(content, tag, Assert.notNull(value, "LDAP BER primitive bytes must not be null"));
+            return this;
+        }
+
+        /**
+         * Appends a strict UTF-8 LDAPString-compatible value.
+         *
+         * @param tag   primitive OCTET STRING-compatible tag
+         * @param value Unicode string
+         * @return this writer
+         */
+        Writer utf8(final int tag, final String value) {
+            return primitive(tag, Assert.notNull(value, "LDAP BER string must not be null").getBytes(Charset.UTF_8));
+        }
+
+        /**
+         * Validates a supported one-octet BER tag and its constructed bit.
+         *
+         * @param tag         candidate unsigned tag octet
+         * @param constructed required constructed state
+         * @throws ValidateException if tag range, high-tag form, or constructed bit is invalid
+         */
+        private static void validateTag(final int tag, final boolean constructed) {
+            if (tag < 0 || tag > 0xff || (tag & 0x1f) == 0x1f || ((tag & 0x20) != 0) != constructed) {
+                throw new ValidateException("LDAP BER tag is unsupported or has an invalid constructed bit");
+            }
+        }
+
+        /**
+         * Writes a shortest-form non-negative BER definite length.
+         *
+         * @param output destination buffer
+         * @param length non-negative content length
+         */
+        private static void writeLength(final Buffer output, final int length) {
+            if (length < 0x80) {
+                output.writeByte(length);
+                return;
+            }
+            int count = 0;
+            int current = length;
+            while (current != 0) {
+                count++;
+                current >>>= Byte.SIZE;
+            }
+            output.writeByte(0x80 | count);
+            for (int shift = (count - 1) * Byte.SIZE; shift >= 0; shift -= Byte.SIZE) {
+                output.writeByte((length >>> shift) & 0xff);
+            }
+        }
+
+        /**
+         * Writes one complete TLV using the shortest generated definite-length form.
+         *
+         * @param output destination buffer
+         * @param tag    validated tag octet
+         * @param value  content bytes
+         */
+        private static void writeTlv(final Buffer output, final int tag, final byte[] value) {
+            output.writeByte(tag);
+            writeLength(output, value.length);
+            output.write(value);
         }
 
     }

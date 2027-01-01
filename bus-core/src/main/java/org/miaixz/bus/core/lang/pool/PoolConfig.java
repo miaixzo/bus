@@ -69,12 +69,30 @@ public class PoolConfig implements Serializable {
     }
 
     /**
-     * Creates a new {@code PoolConfig} instance with default settings.
+     * Retrieves the maximum idle time in milliseconds for an object in the pool.
      *
-     * @return a new {@code PoolConfig} instance
+     * @return the maximum idle time in milliseconds. A value less than or equal to 0 indicates no idle time limit.
      */
-    public static PoolConfig of() {
-        return new PoolConfig();
+    public long getMaxIdle() {
+        return maxIdle;
+    }
+
+    /**
+     * Retrieves the maximum size of the object pool.
+     *
+     * @return the maximum pool size
+     */
+    public int getMaxSize() {
+        return maxSize;
+    }
+
+    /**
+     * Retrieves the maximum wait time in milliseconds for borrowing an object from the pool.
+     *
+     * @return the maximum wait time in milliseconds
+     */
+    public long getMaxWait() {
+        return maxWait;
     }
 
     /**
@@ -87,23 +105,24 @@ public class PoolConfig implements Serializable {
     }
 
     /**
-     * Sets the minimum (initial) size of the object pool.
+     * Creates a new {@code PoolConfig} instance with default settings.
      *
-     * @param minSize the new minimum (initial) pool size
-     * @return this {@code PoolConfig} instance for method chaining
+     * @return a new {@code PoolConfig} instance
      */
-    public PoolConfig setMinSize(final int minSize) {
-        this.minSize = minSize;
-        return this;
+    public static PoolConfig of() {
+        return new PoolConfig();
     }
 
     /**
-     * Retrieves the maximum size of the object pool.
+     * Sets the maximum idle time in milliseconds for an object in the pool.
      *
-     * @return the maximum pool size
+     * @param maxIdle the new maximum idle time in milliseconds. A value less than or equal to 0 indicates no idle time
+     *                limit.
+     * @return this {@code PoolConfig} instance for method chaining
      */
-    public int getMaxSize() {
-        return maxSize;
+    public PoolConfig setMaxIdle(final long maxIdle) {
+        this.maxIdle = maxIdle;
+        return this;
     }
 
     /**
@@ -118,15 +137,6 @@ public class PoolConfig implements Serializable {
     }
 
     /**
-     * Retrieves the maximum wait time in milliseconds for borrowing an object from the pool.
-     *
-     * @return the maximum wait time in milliseconds
-     */
-    public long getMaxWait() {
-        return maxWait;
-    }
-
-    /**
      * Sets the maximum wait time in milliseconds for borrowing an object from the pool.
      *
      * @param maxWait the new maximum wait time in milliseconds
@@ -138,23 +148,13 @@ public class PoolConfig implements Serializable {
     }
 
     /**
-     * Retrieves the maximum idle time in milliseconds for an object in the pool.
+     * Sets the minimum (initial) size of the object pool.
      *
-     * @return the maximum idle time in milliseconds. A value less than or equal to 0 indicates no idle time limit.
-     */
-    public long getMaxIdle() {
-        return maxIdle;
-    }
-
-    /**
-     * Sets the maximum idle time in milliseconds for an object in the pool.
-     *
-     * @param maxIdle the new maximum idle time in milliseconds. A value less than or equal to 0 indicates no idle time
-     *                limit.
+     * @param minSize the new minimum (initial) pool size
      * @return this {@code PoolConfig} instance for method chaining
      */
-    public PoolConfig setMaxIdle(final long maxIdle) {
-        this.maxIdle = maxIdle;
+    public PoolConfig setMinSize(final int minSize) {
+        this.minSize = minSize;
         return this;
     }
 

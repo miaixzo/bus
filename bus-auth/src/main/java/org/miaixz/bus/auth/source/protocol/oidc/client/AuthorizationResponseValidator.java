@@ -26,7 +26,7 @@ import java.util.concurrent.CompletionStage;
 import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Timeout;
-import org.miaixz.bus.auth.guard.IssuerValidator;
+import org.miaixz.bus.auth.guard.verify.IssuerValidator;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationCodeResponse;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationErrorResponse;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationResponse;
@@ -62,35 +62,6 @@ public class AuthorizationResponseValidator {
      */
     public AuthorizationResponseValidator(final IssuerValidator issuerValidator) {
         this.issuerValidator = Assert.notNull(issuerValidator, "OpenID Connect issuer validator must not be null");
-    }
-
-    /**
-     * Compares sensitive state values without prefix-dependent early return.
-     *
-     * @param expected expected state
-     * @param actual   received state
-     * @return whether both strings contain identical UTF-8 octets
-     */
-    private static boolean constantTime(final String expected, final String actual) {
-        final byte[] first = expected.getBytes(Charset.UTF_8);
-        final byte[] second = actual.getBytes(Charset.UTF_8);
-        int difference = first.length ^ second.length;
-        final int length = Math.max(first.length, second.length);
-        for (int index = 0; index < length; index++) {
-            difference |= first[index % first.length] ^ second[index % second.length];
-        }
-        return difference == 0;
-    }
-
-    /**
-     * Creates a completed asynchronous result.
-     *
-     * @param <T>     success value type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -142,12 +113,40 @@ public class AuthorizationResponseValidator {
     }
 
     /**
+     * Creates a completed asynchronous result.
+     *
+     * @param <T>     success value type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Compares sensitive state values without prefix-dependent early return.
+     *
+     * @param expected expected state
+     * @param actual   received state
+     * @return whether both strings contain identical UTF-8 octets
+     */
+    private static boolean constantTime(final String expected, final String actual) {
+        final byte[] first = expected.getBytes(Charset.UTF_8);
+        final byte[] second = actual.getBytes(Charset.UTF_8);
+        int difference = first.length ^ second.length;
+        final int length = Math.max(first.length, second.length);
+        for (int index = 0; index < length; index++) {
+            difference |= first[index % first.length] ^ second[index % second.length];
+        }
+        return difference == 0;
+    }
+
+    /**
      * Carries one decoded authentication response and its trusted expected bindings.
      *
      * @param response       decoded successful OIDC authentication response
      * @param expectedIssuer trusted OpenID Provider issuer
      * @param expectedState  optional state stored for the originating request
-     * @author Kimi Liu
      */
     public record Request(AuthorizationResponse response, String expectedIssuer, Optional<String> expectedState) {
 

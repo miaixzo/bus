@@ -128,6 +128,33 @@ public class DnsUpdateCommand {
     }
 
     /**
+     * Returns non-EDNS and non-TSIG additional section records.
+     *
+     * @return immutable additional records
+     */
+    public List<DnsRecord> additionals() {
+        return additionals;
+    }
+
+    /**
+     * Returns the update client address.
+     *
+     * @return client address, or {@code null} when unavailable
+     */
+    public InetAddress clientAddress() {
+        return clientAddress;
+    }
+
+    /**
+     * Returns the original DNS update wire message.
+     *
+     * @return defensive copy of the wire message
+     */
+    public byte[] message() {
+        return Arrays.copyOf(message, message.length);
+    }
+
+    /**
      * Classifies a prerequisite section record according to RFC 2136.
      *
      * @param record    prerequisite section record
@@ -159,6 +186,15 @@ public class DnsUpdateCommand {
     }
 
     /**
+     * Returns prerequisite section entries.
+     *
+     * @return immutable prerequisite entries
+     */
+    public List<Prerequisite> prerequisites() {
+        return prerequisites;
+    }
+
+    /**
      * Classifies an update section record according to RFC 2136.
      *
      * @param record    update section record
@@ -184,6 +220,43 @@ public class DnsUpdateCommand {
             return new Update(UpdateKind.DELETE_EXACT_RR, record);
         }
         throw new ProtocolException("DNS update record class or RDATA is invalid");
+    }
+
+    /**
+     * Returns update section entries.
+     *
+     * @return immutable update entries
+     */
+    public List<Update> updates() {
+        return updates;
+    }
+
+    /**
+     * Returns a copy of this command with a different client address.
+     *
+     * @param clientAddress replacement client address, or {@code null} when unavailable
+     * @return command copy using the supplied client address
+     */
+    public DnsUpdateCommand withClientAddress(final InetAddress clientAddress) {
+        return new DnsUpdateCommand(zone, clientAddress, message, prerequisites, updates, additionals);
+    }
+
+    /**
+     * Returns the zone section question.
+     *
+     * @return zone section question
+     */
+    public DnsQuestion zone() {
+        return zone;
+    }
+
+    /**
+     * Returns the update zone name.
+     *
+     * @return canonical zone name
+     */
+    public String zoneName() {
+        return zoneName;
     }
 
     /**
@@ -220,26 +293,6 @@ public class DnsUpdateCommand {
     }
 
     /**
-     * Validates and copies update entries.
-     *
-     * @param updates source update entries
-     * @return immutable update entries
-     */
-    private static List<Update> immutableUpdates(final List<Update> updates) {
-        if (updates == null) {
-            throw new ValidateException("DNS updates must not be null");
-        }
-        final ArrayList<Update> result = new ArrayList<>(updates.size());
-        for (final Update update : updates) {
-            if (update == null) {
-                throw new ValidateException("DNS updates must not contain null");
-            }
-            result.add(update);
-        }
-        return List.copyOf(result);
-    }
-
-    /**
      * Validates and copies resource records.
      *
      * @param records source records
@@ -261,6 +314,26 @@ public class DnsUpdateCommand {
     }
 
     /**
+     * Validates and copies update entries.
+     *
+     * @param updates source update entries
+     * @return immutable update entries
+     */
+    private static List<Update> immutableUpdates(final List<Update> updates) {
+        if (updates == null) {
+            throw new ValidateException("DNS updates must not be null");
+        }
+        final ArrayList<Update> result = new ArrayList<>(updates.size());
+        for (final Update update : updates) {
+            if (update == null) {
+                throw new ValidateException("DNS updates must not contain null");
+            }
+            result.add(update);
+        }
+        return List.copyOf(result);
+    }
+
+    /**
      * Requires a record TTL to be zero.
      *
      * @param record record to validate
@@ -273,82 +346,7 @@ public class DnsUpdateCommand {
     }
 
     /**
-     * Returns a copy of this command with a different client address.
-     *
-     * @param clientAddress replacement client address, or {@code null} when unavailable
-     * @return command copy using the supplied client address
-     */
-    public DnsUpdateCommand withClientAddress(final InetAddress clientAddress) {
-        return new DnsUpdateCommand(zone, clientAddress, message, prerequisites, updates, additionals);
-    }
-
-    /**
-     * Returns the zone section question.
-     *
-     * @return zone section question
-     */
-    public DnsQuestion zone() {
-        return zone;
-    }
-
-    /**
-     * Returns the update zone name.
-     *
-     * @return canonical zone name
-     */
-    public String zoneName() {
-        return zoneName;
-    }
-
-    /**
-     * Returns the update client address.
-     *
-     * @return client address, or {@code null} when unavailable
-     */
-    public InetAddress clientAddress() {
-        return clientAddress;
-    }
-
-    /**
-     * Returns the original DNS update wire message.
-     *
-     * @return defensive copy of the wire message
-     */
-    public byte[] message() {
-        return Arrays.copyOf(message, message.length);
-    }
-
-    /**
-     * Returns prerequisite section entries.
-     *
-     * @return immutable prerequisite entries
-     */
-    public List<Prerequisite> prerequisites() {
-        return prerequisites;
-    }
-
-    /**
-     * Returns update section entries.
-     *
-     * @return immutable update entries
-     */
-    public List<Update> updates() {
-        return updates;
-    }
-
-    /**
-     * Returns non-EDNS and non-TSIG additional section records.
-     *
-     * @return immutable additional records
-     */
-    public List<DnsRecord> additionals() {
-        return additionals;
-    }
-
-    /**
      * RFC 2136 prerequisite categories.
-     *
-     * @author Kimi Liu
      */
     public enum PrerequisiteKind {
 
@@ -376,8 +374,6 @@ public class DnsUpdateCommand {
 
     /**
      * RFC 2136 update operation categories.
-     *
-     * @author Kimi Liu
      */
     public enum UpdateKind {
 
@@ -405,8 +401,6 @@ public class DnsUpdateCommand {
 
     /**
      * Structured RFC 2136 prerequisite entry.
-     *
-     * @author Kimi Liu
      */
     public static class Prerequisite {
 
@@ -456,12 +450,12 @@ public class DnsUpdateCommand {
         }
 
         /**
-         * Returns the prerequisite type code.
+         * Returns the source prerequisite record.
          *
-         * @return unsigned 16-bit type code
+         * @return immutable prerequisite record
          */
-        public int typeCode() {
-            return record.typeCode();
+        public DnsRecord record() {
+            return record;
         }
 
         /**
@@ -474,6 +468,15 @@ public class DnsUpdateCommand {
         }
 
         /**
+         * Returns the prerequisite type code.
+         *
+         * @return unsigned 16-bit type code
+         */
+        public int typeCode() {
+            return record.typeCode();
+        }
+
+        /**
          * Returns the prerequisite RDATA bytes.
          *
          * @return defensive copy of prerequisite RDATA
@@ -482,21 +485,10 @@ public class DnsUpdateCommand {
             return record.wireData();
         }
 
-        /**
-         * Returns the source prerequisite record.
-         *
-         * @return immutable prerequisite record
-         */
-        public DnsRecord record() {
-            return record;
-        }
-
     }
 
     /**
      * Structured RFC 2136 update section entry.
-     *
-     * @author Kimi Liu
      */
     public static class Update {
 
@@ -546,12 +538,12 @@ public class DnsUpdateCommand {
         }
 
         /**
-         * Returns the update type code.
+         * Returns the source update record.
          *
-         * @return unsigned 16-bit type code
+         * @return immutable update record
          */
-        public int typeCode() {
-            return record.typeCode();
+        public DnsRecord record() {
+            return record;
         }
 
         /**
@@ -573,21 +565,21 @@ public class DnsUpdateCommand {
         }
 
         /**
+         * Returns the update type code.
+         *
+         * @return unsigned 16-bit type code
+         */
+        public int typeCode() {
+            return record.typeCode();
+        }
+
+        /**
          * Returns the update RDATA bytes.
          *
          * @return defensive copy of update RDATA
          */
         public byte[] wireData() {
             return record.wireData();
-        }
-
-        /**
-         * Returns the source update record.
-         *
-         * @return immutable update record
-         */
-        public DnsRecord record() {
-            return record;
         }
 
     }

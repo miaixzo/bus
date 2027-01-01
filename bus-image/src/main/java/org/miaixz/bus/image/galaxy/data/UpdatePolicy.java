@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.galaxy.data;
 
 /**
- * Defines the UpdatePolicy values.
+ * Policies controlling how existing attribute values are retained, supplemented or replaced during dataset updates.
  *
  * @author Kimi Liu
  */

@@ -75,20 +75,6 @@ public class CopyPixelsTask extends RecursiveAction {
     }
 
     /**
-     * Executes the copy operation.
-     *
-     * @param width    the width.
-     * @param height   the height.
-     * @param setPixel the set pixel.
-     */
-    public static void copy(int width, int height, IntBinaryOperator setPixel) {
-        if (width <= 0 || height <= 0) {
-            return;
-        }
-        ForkJoinPool.commonPool().invoke(new CopyPixelsTask(0, Math.multiplyExact(width, height), width, setPixel));
-    }
-
-    /**
      * Executes the compute operation.
      */
     @Override
@@ -110,6 +96,20 @@ public class CopyPixelsTask extends RecursiveAction {
             int mid = (start + end) / 2;
             invokeAll(new CopyPixelsTask(start, mid, width, setPixel), new CopyPixelsTask(mid, end, width, setPixel));
         }
+    }
+
+    /**
+     * Executes the copy operation.
+     *
+     * @param width    the width.
+     * @param height   the height.
+     * @param setPixel the set pixel.
+     */
+    public static void copy(int width, int height, IntBinaryOperator setPixel) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        ForkJoinPool.commonPool().invoke(new CopyPixelsTask(0, Math.multiplyExact(width, height), width, setPixel));
     }
 
 }

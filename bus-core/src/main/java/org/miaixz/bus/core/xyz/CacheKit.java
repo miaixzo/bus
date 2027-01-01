@@ -111,6 +111,17 @@ public class CacheKit {
     }
 
     /**
+     * Creates a no-op cache implementation that does not store any entries.
+     *
+     * @param <K> The type of the key.
+     * @param <V> The type of the value.
+     * @return A new {@link NoCache} instance.
+     */
+    public static <K, V> NoCache<K, V> newNoCache() {
+        return new NoCache<>();
+    }
+
+    /**
      * Creates a timed cache that automatically prunes expired entries via a scheduled task.
      *
      * @param <K>                The type of the key.
@@ -146,17 +157,6 @@ public class CacheKit {
      */
     public static <K, V> WeakCache<K, V> newWeakCache(final long timeout) {
         return new WeakCache<>(timeout);
-    }
-
-    /**
-     * Creates a no-op cache implementation that does not store any entries.
-     *
-     * @param <K> The type of the key.
-     * @param <V> The type of the value.
-     * @return A new {@link NoCache} instance.
-     */
-    public static <K, V> NoCache<K, V> newNoCache() {
-        return new NoCache<>();
     }
 
 }

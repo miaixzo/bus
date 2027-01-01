@@ -54,6 +54,16 @@ public class UpsSCU {
     private static final ImageService upsscuNEventRqHandler = new AbstractImageService(
             UID.UnifiedProcedureStepPush.uid) {
 
+        /**
+         * Handles a DIMSE request received from the peer.
+         *
+         * @param as    the association
+         * @param pc    the presentation context
+         * @param dimse the DIMSE command
+         * @param cmd   the attributes
+         * @param data  the data set
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void onDimseRQ(Association as, PresentationContext pc, Dimse dimse, Attributes cmd, PDVInputStream data)
                 throws IOException {
@@ -78,6 +88,15 @@ public class UpsSCU {
             }
         }
 
+        /**
+         * Handles a DIMSE request received from the peer.
+         *
+         * @param as    the association
+         * @param pc    the presentation context
+         * @param dimse the DIMSE command
+         * @param cmd   the attributes
+         * @param data  the data set
+         */
         @Override
         protected void onDimseRQ(Association as, PresentationContext pc, Dimse dimse, Attributes cmd, Attributes data) {
             throw new UnsupportedOperationException();
@@ -110,10 +129,22 @@ public class UpsSCU {
      */
     private final RSPHandlerFactory rspHandlerFactory = new RSPHandlerFactory() {
 
+        /**
+         * Creates the DIMSE response handler for a C-FIND request.
+         *
+         * @return the response handler
+         */
         @Override
         public DimseRSPHandler createDimseRSPHandlerForCFind() {
             return new DimseRSPHandler(as.nextMessageID()) {
 
+                /**
+                 * Handles a DIMSE response received from the peer.
+                 *
+                 * @param as   the association
+                 * @param cmd  the attributes
+                 * @param data the data set
+                 */
                 @Override
                 public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                     // C-FIND response handling logic goes here.
@@ -122,46 +153,94 @@ public class UpsSCU {
             };
         }
 
-        @Override
-        public DimseRSPHandler createDimseRSPHandlerForNCreate() {
-            return new DimseRSPHandler(as.nextMessageID()) {
-
-                @Override
-                public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
-                    super.onDimseRSP(as, cmd, data);
-                }
-
-            };
-        }
-
-        @Override
-        public DimseRSPHandler createDimseRSPHandlerForNSet() {
-            return new DimseRSPHandler(as.nextMessageID()) {
-
-                @Override
-                public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
-                    super.onDimseRSP(as, cmd, data);
-                }
-
-            };
-        }
-
-        @Override
-        public DimseRSPHandler createDimseRSPHandlerForNGet() {
-            return new DimseRSPHandler(as.nextMessageID()) {
-
-                @Override
-                public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
-                    super.onDimseRSP(as, cmd, data);
-                }
-
-            };
-        }
-
+        /**
+         * Creates the DIMSE response handler for an N-ACTION request.
+         *
+         * @return the response handler
+         */
         @Override
         public DimseRSPHandler createDimseRSPHandlerForNAction() {
             return new DimseRSPHandler(as.nextMessageID()) {
 
+                /**
+                 * Handles a DIMSE response received from the peer.
+                 *
+                 * @param as   the association
+                 * @param cmd  the attributes
+                 * @param data the data set
+                 */
+                @Override
+                public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
+                    super.onDimseRSP(as, cmd, data);
+                }
+
+            };
+        }
+
+        /**
+         * Creates the DIMSE response handler for an N-CREATE request.
+         *
+         * @return the response handler
+         */
+        @Override
+        public DimseRSPHandler createDimseRSPHandlerForNCreate() {
+            return new DimseRSPHandler(as.nextMessageID()) {
+
+                /**
+                 * Handles a DIMSE response received from the peer.
+                 *
+                 * @param as   the association
+                 * @param cmd  the attributes
+                 * @param data the data set
+                 */
+                @Override
+                public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
+                    super.onDimseRSP(as, cmd, data);
+                }
+
+            };
+        }
+
+        /**
+         * Creates the DIMSE response handler for an N-GET request.
+         *
+         * @return the response handler
+         */
+        @Override
+        public DimseRSPHandler createDimseRSPHandlerForNGet() {
+            return new DimseRSPHandler(as.nextMessageID()) {
+
+                /**
+                 * Handles a DIMSE response received from the peer.
+                 *
+                 * @param as   the association
+                 * @param cmd  the attributes
+                 * @param data the data set
+                 */
+                @Override
+                public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
+                    super.onDimseRSP(as, cmd, data);
+                }
+
+            };
+        }
+
+        /**
+         * Creates the DIMSE response handler for an N-SET request.
+         *
+         * @return the response handler
+         */
+        @Override
+        public DimseRSPHandler createDimseRSPHandlerForNSet() {
+            return new DimseRSPHandler(as.nextMessageID()) {
+
+                /**
+                 * Handles a DIMSE response received from the peer.
+                 *
+                 * @param as   the association
+                 * @param cmd  the attributes
+                 * @param data the data set
+                 */
                 @Override
                 public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                     super.onDimseRSP(as, cmd, data);
@@ -228,33 +307,6 @@ public class UpsSCU {
     }
 
     /**
-     * Converts an array of tag names (keywords) into an array of integer tags.
-     *
-     * @param tagsAsStr An array of tag keywords.
-     * @return An array of integer tags.
-     */
-    private static int[] toTags(String[] tagsAsStr) {
-        int[] tags = new int[tagsAsStr.length];
-        for (int i = 0; i < tagsAsStr.length; i++)
-            tags[i] = Tag.forName(tagsAsStr[i]);
-        return tags;
-    }
-
-    /**
-     * Creates an attributes object for changing the state of a UPS.
-     *
-     * @param uid  The Transaction UID.
-     * @param code The new state code (e.g., "IN PROGRESS").
-     * @return The attributes for the N-ACTION request.
-     */
-    private static Attributes state(String uid, String code) {
-        Attributes attrs = new Attributes();
-        attrs.setString(Tag.TransactionUID, VR.UI, uid);
-        attrs.setString(Tag.ProcedureStepState, VR.CS, code);
-        return attrs;
-    }
-
-    /**
      * Adds a presentation context for the Verification SOP Class.
      */
     public void addVerificationPresentationContext() {
@@ -262,50 +314,29 @@ public class UpsSCU {
     }
 
     /**
-     * Sets the SOP Instance UID of the target UPS instance.
+     * Closes the DICOM association.
      *
-     * @param upsiuid The UPS SOP Instance UID.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
      */
-    public void setUPSIUID(String upsiuid) {
-        this.upsiuid = upsiuid;
+    public void close() throws IOException, InterruptedException {
+        if (as != null) {
+            as.waitForOutstandingRSP();
+            as.release();
+            as.waitForSocketClose();
+        }
     }
 
     /**
-     * Sets the query keys for a C-FIND operation.
+     * Establishes a DICOM association with the remote AE.
      *
-     * @param keys An array of key strings in "tag=value" format.
+     * @throws IOException              if an I/O error occurs.
+     * @throws InterruptedException     if the connection is interrupted.
+     * @throws InternalException        if a configuration error occurs.
+     * @throws GeneralSecurityException if a security error occurs.
      */
-    public void setKeys(String[] keys) {
-        this.keys = keys;
-    }
-
-    /**
-     * Sets the type of UPS operation to perform and configures the necessary presentation context.
-     *
-     * @param operation The operation to perform.
-     * @param tss       The transfer syntaxes to propose.
-     */
-    public void setType(Operation operation, String[] tss) {
-        this.operation = operation;
-        rq.addPresentationContext(new PresentationContext(3, operation.negotiatingSOPClassUID, tss));
-    }
-
-    /**
-     * Sets the path to an XML file containing the UPS dataset.
-     *
-     * @param xmlFile The path to the XML file.
-     */
-    public void setXmlFile(String xmlFile) {
-        this.xmlFile = xmlFile;
-    }
-
-    /**
-     * Sets the tags of attributes to be retrieved with an N-GET request.
-     *
-     * @param tags An array of integer tags.
-     */
-    public void setTags(int[] tags) {
-        this.tags = tags;
+    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
+        as = ae.connect(remote, rq);
     }
 
     /**
@@ -315,6 +346,15 @@ public class UpsSCU {
      */
     public void setChangeState(Attributes changeState) {
         this.changeState = changeState;
+    }
+
+    /**
+     * Sets the query keys for a C-FIND operation.
+     *
+     * @param keys An array of key strings in "tag=value" format.
+     */
+    public void setKeys(String[] keys) {
+        this.keys = keys;
     }
 
     /**
@@ -336,56 +376,41 @@ public class UpsSCU {
     }
 
     /**
-     * Establishes a DICOM association with the remote AE.
+     * Sets the tags of attributes to be retrieved with an N-GET request.
      *
-     * @throws IOException              if an I/O error occurs.
-     * @throws InterruptedException     if the connection is interrupted.
-     * @throws InternalException        if a configuration error occurs.
-     * @throws GeneralSecurityException if a security error occurs.
+     * @param tags An array of integer tags.
      */
-    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
-        as = ae.connect(remote, rq);
+    public void setTags(int[] tags) {
+        this.tags = tags;
     }
 
     /**
-     * Closes the DICOM association.
+     * Sets the type of UPS operation to perform and configures the necessary presentation context.
      *
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
+     * @param operation The operation to perform.
+     * @param tss       The transfer syntaxes to propose.
      */
-    public void close() throws IOException, InterruptedException {
-        if (as != null) {
-            as.waitForOutstandingRSP();
-            as.release();
-            as.waitForSocketClose();
-        }
+    public void setType(Operation operation, String[] tss) {
+        this.operation = operation;
+        rq.addPresentationContext(new PresentationContext(3, operation.negotiatingSOPClassUID, tss));
     }
 
     /**
-     * Performs an N-GET operation to retrieve a UPS instance.
+     * Sets the SOP Instance UID of the target UPS instance.
      *
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
+     * @param upsiuid The UPS SOP Instance UID.
      */
-    private void getUps() throws IOException, InterruptedException {
-        as.nget(
-                operation.getNegotiatingSOPClassUID(),
-                UID.UnifiedProcedureStepPush.uid, // N-GET is on Push SOP Class
-                upsiuid,
-                tags,
-                rspHandlerFactory.createDimseRSPHandlerForNGet());
+    public void setUPSIUID(String upsiuid) {
+        this.upsiuid = upsiuid;
     }
 
     /**
-     * Ensures that the Scheduled Procedure Step Start Date Time attribute is present in a UPS dataset.
+     * Sets the path to an XML file containing the UPS dataset.
      *
-     * @param ups The UPS dataset.
-     * @return The supplemented dataset.
+     * @param xmlFile The path to the XML file.
      */
-    private Attributes ensureSPSStartDateTime(Attributes ups) {
-        if (!ups.containsValue(Tag.ScheduledProcedureStepStartDateTime))
-            ups.setString(Tag.ScheduledProcedureStepStartDateTime, VR.DT, Format.formatDT(null, new Date()));
-        return ups;
+    public void setXmlFile(String xmlFile) {
+        this.xmlFile = xmlFile;
     }
 
     /**
@@ -408,9 +433,61 @@ public class UpsSCU {
     }
 
     /**
-     * An enumeration of the various UPS operations supported by this SCU.
+     * Ensures that the Scheduled Procedure Step Start Date Time attribute is present in a UPS dataset.
      *
-     * @author Kimi Liu
+     * @param ups The UPS dataset.
+     * @return The supplemented dataset.
+     */
+    private Attributes ensureSPSStartDateTime(Attributes ups) {
+        if (!ups.containsValue(Tag.ScheduledProcedureStepStartDateTime))
+            ups.setString(Tag.ScheduledProcedureStepStartDateTime, VR.DT, Format.formatDT(null, new Date()));
+        return ups;
+    }
+
+    /**
+     * Performs an N-GET operation to retrieve a UPS instance.
+     *
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
+     */
+    private void getUps() throws IOException, InterruptedException {
+        as.nget(
+                operation.getNegotiatingSOPClassUID(),
+                UID.UnifiedProcedureStepPush.uid, // N-GET is on Push SOP Class
+                upsiuid,
+                tags,
+                rspHandlerFactory.createDimseRSPHandlerForNGet());
+    }
+
+    /**
+     * Creates an attributes object for changing the state of a UPS.
+     *
+     * @param uid  The Transaction UID.
+     * @param code The new state code (e.g., "IN PROGRESS").
+     * @return The attributes for the N-ACTION request.
+     */
+    private static Attributes state(String uid, String code) {
+        Attributes attrs = new Attributes();
+        attrs.setString(Tag.TransactionUID, VR.UI, uid);
+        attrs.setString(Tag.ProcedureStepState, VR.CS, code);
+        return attrs;
+    }
+
+    /**
+     * Converts an array of tag names (keywords) into an array of integer tags.
+     *
+     * @param tagsAsStr An array of tag keywords.
+     * @return An array of integer tags.
+     */
+    private static int[] toTags(String[] tagsAsStr) {
+        int[] tags = new int[tagsAsStr.length];
+        for (int i = 0; i < tagsAsStr.length; i++)
+            tags[i] = Tag.forName(tagsAsStr[i]);
+        return tags;
+    }
+
+    /**
+     * An enumeration of the various UPS operations supported by this SCU.
      */
     enum Operation {
 
@@ -470,32 +547,21 @@ public class UpsSCU {
         }
 
         /**
-         * Gets the negotiating sop class uid.
-         *
-         * @return the negotiating sop class uid.
-         */
-        String getNegotiatingSOPClassUID() {
-            return negotiatingSOPClassUID;
-        }
-
-        /**
-         * Sets the negotiating sop class uid.
-         *
-         * @param val the val.
-         * @return the operation result.
-         */
-        Operation setNegotiatingSOPClassUID(String val) {
-            this.negotiatingSOPClassUID = val;
-            return this;
-        }
-
-        /**
          * Gets the action type id.
          *
          * @return the action type id.
          */
         int getActionTypeID() {
             return actionTypeID;
+        }
+
+        /**
+         * Gets the negotiating sop class uid.
+         *
+         * @return the negotiating sop class uid.
+         */
+        String getNegotiatingSOPClassUID() {
+            return negotiatingSOPClassUID;
         }
 
         /**
@@ -509,12 +575,21 @@ public class UpsSCU {
             return this;
         }
 
+        /**
+         * Sets the negotiating sop class uid.
+         *
+         * @param val the val.
+         * @return the operation result.
+         */
+        Operation setNegotiatingSOPClassUID(String val) {
+            this.negotiatingSOPClassUID = val;
+            return this;
+        }
+
     }
 
     /**
      * A factory for creating DIMSE response handlers for various DICOM operations.
-     *
-     * @author Kimi Liu
      */
     public interface RSPHandlerFactory {
 
@@ -526,18 +601,18 @@ public class UpsSCU {
         DimseRSPHandler createDimseRSPHandlerForCFind();
 
         /**
+         * Creates the dimse rsp handler for n action.
+         *
+         * @return the operation result.
+         */
+        DimseRSPHandler createDimseRSPHandlerForNAction();
+
+        /**
          * Creates the dimse rsp handler for n create.
          *
          * @return the operation result.
          */
         DimseRSPHandler createDimseRSPHandlerForNCreate();
-
-        /**
-         * Creates the dimse rsp handler for n set.
-         *
-         * @return the operation result.
-         */
-        DimseRSPHandler createDimseRSPHandlerForNSet();
 
         /**
          * Creates the dimse rsp handler for n get.
@@ -547,11 +622,11 @@ public class UpsSCU {
         DimseRSPHandler createDimseRSPHandlerForNGet();
 
         /**
-         * Creates the dimse rsp handler for n action.
+         * Creates the dimse rsp handler for n set.
          *
          * @return the operation result.
          */
-        DimseRSPHandler createDimseRSPHandlerForNAction();
+        DimseRSPHandler createDimseRSPHandlerForNSet();
 
     }
 

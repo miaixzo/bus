@@ -45,6 +45,7 @@ import org.miaixz.bus.health.builtin.jna.Struct;
 import org.miaixz.bus.health.builtin.software.*;
 import org.miaixz.bus.health.builtin.software.common.AbstractOperatingSystem;
 import org.miaixz.bus.health.windows.WmiKit;
+import org.miaixz.bus.health.windows.driver.BootEventSelector;
 import org.miaixz.bus.health.windows.driver.EnumWindows;
 import org.miaixz.bus.health.windows.driver.registry.*;
 import org.miaixz.bus.health.windows.driver.wmi.Win32OperatingSystem;
@@ -82,11 +83,6 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
             .memoize(WindowsOperatingSystem::querySystemLog, TimeUnit.HOURS.toNanos(1));
 
     /**
-     * The BOOTTIME constant.
-     */
-    private static final long BOOTTIME = querySystemBootTime();
-
-    /**
      * The WOW constant.
      */
     private static final boolean WOW = isCurrentWow();
@@ -96,38 +92,25 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * The installedAppsSupplier value.
-     */
-    private final SupplierX<List<ApplicationInfo>> installedAppsSupplier = Memoizer
-            .memoize(WindowsInstalledApps::queryInstalledApps, Memoizer.installedAppsExpiration());
-
-    /*
-     * Cache full process stats queries. Second query will only populate if first one returns null.
-     */
-    /**
-     * The processMapFromRegistry value.
+     * Cached process statistics from the registry, keyed by process ID.
      */
     private final SupplierX<Map<Integer, ProcessPerformanceData.PerfCounterBlock>> processMapFromRegistry = Memoizer
             .memoize(WindowsOperatingSystem::queryProcessMapFromRegistry, Memoizer.defaultExpiration());
 
     /**
-     * The processMapFromPerfCounters value.
+     * Cached performance counters for all processes when the registry returns no process data.
      */
     private final SupplierX<Map<Integer, ProcessPerformanceData.PerfCounterBlock>> processMapFromPerfCounters = Memoizer
             .memoize(WindowsOperatingSystem::queryProcessMapFromPerfCounters, Memoizer.defaultExpiration());
 
-    /*
-     * Cache full thread stats queries. Second query will only populate if first one returns null. Only used if
-     * USE_PROCSTATE_SUSPENDED is set true.
-     */
     /**
-     * The threadMapFromRegistry value.
+     * Cached thread statistics from the registry, keyed by thread ID.
      */
     private final SupplierX<Map<Integer, ThreadPerformanceData.PerfCounterBlock>> threadMapFromRegistry = Memoizer
             .memoize(WindowsOperatingSystem::queryThreadMapFromRegistry, Memoizer.defaultExpiration());
 
     /**
-     * The threadMapFromPerfCounters value.
+     * Cached performance counters for all threads when the registry returns no thread data.
      */
     private final SupplierX<Map<Integer, ThreadPerformanceData.PerfCounterBlock>> threadMapFromPerfCounters = Memoizer
             .memoize(WindowsOperatingSystem::queryThreadMapFromPerfCounters, Memoizer.defaultExpiration());
@@ -140,308 +123,31 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the parent pids from snapshot.
+     * Returns the current thread.
      *
-     * @return the get parent pids from snapshot result
-     */
-    private static Map<Integer, Integer> getParentPidsFromSnapshot() {
-        Map<Integer, Integer> parentPidMap = new HashMap<>();
-        // Read processes from the Windows snapshot API to resolve parent PIDs
-        try (ByRef.CloseablePROCESSENTRY32ByReference processEntry = new ByRef.CloseablePROCESSENTRY32ByReference()) {
-            WinNT.HANDLE snapshot = Kernel32.INSTANCE
-                    .CreateToolhelp32Snapshot(Tlhelp32.TH32CS_SNAPPROCESS, new DWORD(0));
-            try {
-                while (Kernel32.INSTANCE.Process32Next(snapshot, processEntry)) {
-                    parentPidMap
-                            .put(processEntry.th32ProcessID.intValue(), processEntry.th32ParentProcessID.intValue());
-                }
-            } finally {
-                Kernel32.INSTANCE.CloseHandle(snapshot);
-            }
-        }
-        return parentPidMap;
-    }
-
-    /**
-     * Queries the process map from registry.
-     *
-     * @return the query process map from registry result
-     */
-    private static Map<Integer, ProcessPerformanceData.PerfCounterBlock> queryProcessMapFromRegistry() {
-        return ProcessPerformanceData.buildProcessMapFromRegistry(null);
-    }
-
-    /**
-     * Gets suites available on the system and return as a codename
-     *
-     * @param suiteMask The suite mask bitmask
-     * @return Suites
-     */
-    private static String parseCodeName(int suiteMask) {
-        List<String> suites = new ArrayList<>();
-        if ((suiteMask & 0x00000002) != 0) {
-            suites.add("Enterprise");
-        }
-        if ((suiteMask & 0x00000004) != 0) {
-            suites.add("BackOffice");
-        }
-        if ((suiteMask & 0x00000008) != 0) {
-            suites.add("Communications Server");
-        }
-        if ((suiteMask & 0x00000080) != 0) {
-            suites.add("Datacenter");
-        }
-        if ((suiteMask & 0x00000200) != 0) {
-            suites.add("Home");
-        }
-        if ((suiteMask & 0x00000400) != 0) {
-            suites.add("Web Server");
-        }
-        if ((suiteMask & 0x00002000) != 0) {
-            suites.add("Storage Server");
-        }
-        if ((suiteMask & 0x00004000) != 0) {
-            suites.add("Compute Cluster");
-        }
-        if ((suiteMask & 0x00008000) != 0) {
-            suites.add("Home Server");
-        }
-        return String.join(Symbol.COMMA, suites);
-    }
-
-    /**
-     * Queries the process map from perf counters.
-     *
-     * @return the query process map from perf counters result
-     */
-    private static Map<Integer, ProcessPerformanceData.PerfCounterBlock> queryProcessMapFromPerfCounters() {
-        return ProcessPerformanceData.buildProcessMapFromPerfCounters(null);
-    }
-
-    /**
-     * Attempts to enable debug privileges for this process, required for OpenProcess() to get processes other than the
-     * current user. Requires elevated permissions.
-     *
-     * @return {@code true} if debug privileges were successfully enabled.
-     */
-    private static boolean enableDebugPrivilege() {
-        try (ByRef.CloseableHANDLEByReference hToken = new ByRef.CloseableHANDLEByReference()) {
-            boolean success = Advapi32.INSTANCE.OpenProcessToken(
-                    Kernel32.INSTANCE.GetCurrentProcess(),
-                    WinNT.TOKEN_QUERY | WinNT.TOKEN_ADJUST_PRIVILEGES,
-                    hToken);
-            if (!success) {
-                Logger.error(false, "Health", "Open process credential failed. Error: {}", Native.getLastError());
-                return false;
-            }
-            try {
-                LUID luid = new LUID();
-                success = Advapi32.INSTANCE.LookupPrivilegeValue(null, WinNT.SE_DEBUG_NAME, luid);
-                if (!success) {
-                    Logger.error(false, "Health", "LookupPrivilegeValue failed. Error: {}", Native.getLastError());
-                    return false;
-                }
-                WinNT.TOKEN_PRIVILEGES tkp = new WinNT.TOKEN_PRIVILEGES(1);
-                tkp.Privileges[0] = new WinNT.LUID_AND_ATTRIBUTES(luid, new DWORD(WinNT.SE_PRIVILEGE_ENABLED));
-                success = Advapi32.INSTANCE.AdjustTokenPrivileges(hToken.getValue(), false, tkp, 0, null, null);
-                int err = Native.getLastError();
-                if (!success) {
-                    Logger.error(false, "Health", "Adjust process privileges failed. Error: {}", err);
-                    return false;
-                } else if (err == WinError.ERROR_NOT_ALL_ASSIGNED) {
-                    Logger.debug(false, "Health", "Debug privileges not enabled.");
-                    return false;
-                }
-            } finally {
-                Kernel32.INSTANCE.CloseHandle(hToken.getValue());
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Queries the system log.
-     *
-     * @return the query system log result
-     */
-    private static String querySystemLog() {
-        String systemLog = Builder.get(Builder._WINDOWS_EVENTLOG, "System");
-        if (systemLog.isEmpty()) {
-            // Use faster boot time approximation
-            return null;
-        }
-        // Check whether it works
-        HANDLE h = Advapi32.INSTANCE.OpenEventLog(null, systemLog);
-        if (h == null) {
-            Logger.warn(
-                    false,
-                    "Health",
-                    "Unable to open configured system Event log \"{}\". Calculating boot time from uptime.",
-                    systemLog);
-            return null;
-        }
-        Advapi32.INSTANCE.CloseEventLog(h);
-        return systemLog;
-    }
-
-    /**
-     * Queries the thread map from registry.
-     *
-     * @return the query thread map from registry result
-     */
-    private static Map<Integer, ThreadPerformanceData.PerfCounterBlock> queryThreadMapFromRegistry() {
-        return ThreadPerformanceData.buildThreadMapFromRegistry(null);
-    }
-
-    /**
-     * Queries the thread map from perf counters.
-     *
-     * @return the query thread map from perf counters result
-     */
-    private static Map<Integer, ThreadPerformanceData.PerfCounterBlock> queryThreadMapFromPerfCounters() {
-        return ThreadPerformanceData.buildThreadMapFromPerfCounters(null);
-    }
-
-    /**
-     * Queries the system uptime.
-     *
-     * @return the query system uptime result
-     */
-    private static long querySystemUptime() {
-        // Uptime is in seconds so divide milliseconds
-        // GetTickCount64 requires Vista (6.0) or later
-        if (IS_VISTA_OR_GREATER) {
-            return Kernel32.INSTANCE.GetTickCount64() / 1000L;
-        } else {
-            // 32 bit rolls over at ~ 49 days
-            return Kernel32.INSTANCE.GetTickCount() / 1000L;
-        }
-    }
-
-    /**
-     * Queries the system boot time.
-     *
-     * @return the query system boot time result
-     */
-    private static long querySystemBootTime() {
-        String eventLog = SYSTEM_LOG.get();
-        if (eventLog != null) {
-            try {
-                EventLogIterator iter = new EventLogIterator(null, eventLog, WinNT.EVENTLOG_BACKWARDS_READ);
-                try {
-                    // Get the most recent boot event (ID 12) from the Event log. If Windows "Fast
-                    // Startup" is enabled we may not see event 12, so also check for most recent ID
-                    // 6005 (Event log startup) as a reasonably close backup.
-                    long event6005Time = 0L;
-                    while (iter.hasNext()) {
-                        EventLogRecord logRecord = iter.next();
-                        if (logRecord.getStatusCode() == 12) {
-                            // Event 12 is system boot. We want this value unless we find two 6005 events
-                            // first (may occur with Fast Boot)
-                            return logRecord.getRecord().TimeGenerated.longValue();
-                        } else if (logRecord.getStatusCode() == 6005) {
-                            // If we already found one, this means we've found a second one without finding
-                            // an event 12. Return the latest one.
-                            if (event6005Time > 0) {
-                                return event6005Time;
-                            }
-                            // First 6005; tentatively assign
-                            event6005Time = logRecord.getRecord().TimeGenerated.longValue();
-                        }
-                    }
-                    // Only one 6005 found, return
-                    if (event6005Time > 0) {
-                        return event6005Time;
-                    }
-                } finally {
-                    iter.close();
-                }
-            } catch (Win32Exception e) {
-                Logger.warn(false, "Health", "Can't open event log \"{}\".", eventLog);
-            }
-        }
-        // If we get this far, event log reading has failed, either from no log or no
-        // startup times. Subtract up time from current time as a reasonable proxy.
-        return System.currentTimeMillis() / 1000L - querySystemUptime();
-    }
-
-    /**
-     * Is the processor architecture x86?
-     *
-     * @return true if the processor architecture is Intel x86
-     */
-    static boolean isX86() {
-        return X86;
-    }
-
-    /**
-     * Returns whether the current x86 condition is true.
-     *
-     * @return the is current x86 result
-     */
-    private static boolean isCurrentX86() {
-        try (Struct.CloseableSystemInfo sysinfo = new Struct.CloseableSystemInfo()) {
-            Kernel32.INSTANCE.GetNativeSystemInfo(sysinfo);
-            return (0 == sysinfo.processorArchitecture.pi.wProcessorArchitecture.intValue());
-        }
-    }
-
-    /**
-     * Is the current operating process x86 or x86-compatibility mode?
-     *
-     * @return true if the current process is 32-bit
-     */
-    public static boolean isWow() {
-        return WOW;
-    }
-
-    /**
-     * Is the specified process x86 or x86-compatibility mode?
-     *
-     * @param h The handle to the processs to check
-     * @return true if the process is 32-bit
-     */
-    public static boolean isWow(HANDLE h) {
-        if (X86) {
-            return true;
-        }
-        try (ByRef.CloseableIntByReference isWow = new ByRef.CloseableIntByReference()) {
-            Kernel32.INSTANCE.IsWow64Process(h, isWow);
-            return isWow.getValue() != 0;
-        }
-    }
-
-    /**
-     * Returns whether the current wow condition is true.
-     *
-     * @return the is current wow result
-     */
-    private static boolean isCurrentWow() {
-        if (X86) {
-            return true;
-        }
-        HANDLE h = Kernel32.INSTANCE.GetCurrentProcess();
-        return h != null && isWow(h);
-    }
-
-    /**
-     * Returns the installed applications.
-     *
-     * @return the get installed applications result
+     * @return the get current thread result
      */
     @Override
-    public List<ApplicationInfo> getInstalledApplications() {
-        return installedAppsSupplier.get();
+    public OSThread getCurrentThread() {
+        OSProcess proc = getCurrentProcess();
+        final int tid = getThreadId();
+        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
+                .orElseGet(() -> new WindowsOSThread(this, proc.getProcessID(), tid, null, null));
     }
 
     /**
-     * Returns whether the elevated condition is true.
+     * Package-private methods for use by WindowsOSProcess to limit process memory queries to processes with same
+     * bitness as the current one
      *
-     * @return the is elevated result
+     * @param visibleOnly Whether to restrict the list to only windows visible to the user.
+     *                    <p>
+     *                    This is a best effort attempt at a reasonable definition of visibility. Visible windows may be
+     *                    completely transparent.
+     * @return desktop windows selected by the visibility filter
      */
     @Override
-    public boolean isElevated() {
-        return Advapi32Util.isCurrentProcessElevated();
+    public List<OSDesktopWindow> getDesktopWindows(boolean visibleOnly) {
+        return EnumWindows.queryDesktopWindows(visibleOnly);
     }
 
     /**
@@ -465,6 +171,110 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
+     * Returns the network params.
+     *
+     * @return the get network params result
+     */
+    @Override
+    public NetworkParams getNetworkParams() {
+        return new WindowsNetworkParams();
+    }
+
+    /**
+     * Returns the process.
+     *
+     * @param pid the pid
+     * @return the get process result
+     */
+    @Override
+    public OSProcess getProcess(int pid) {
+        List<OSProcess> procList = processMapToList(List.of(pid));
+        return procList.isEmpty() ? null : procList.get(0);
+    }
+
+    /**
+     * Returns the process count.
+     *
+     * @return the get process count result
+     */
+    @Override
+    public int getProcessCount() {
+        try (Struct.CloseablePerformanceInformation perfInfo = new Struct.CloseablePerformanceInformation()) {
+            if (!Psapi.INSTANCE.GetPerformanceInfo(perfInfo, perfInfo.size())) {
+                Logger.error(
+                        false,
+                        "Health",
+                        "Failed to get Performance Info. Error code: {}",
+                        Kernel32.INSTANCE.GetLastError());
+                return 0;
+            }
+            return perfInfo.ProcessCount.intValue();
+        }
+    }
+
+    /**
+     * Returns the processes.
+     *
+     * @param pids the pids
+     * @return the get processes result
+     */
+    @Override
+    public List<OSProcess> getProcesses(Collection<Integer> pids) {
+        return processMapToList(pids);
+    }
+
+    /**
+     * Returns the process id.
+     *
+     * @return the get process id result
+     */
+    @Override
+    public int getProcessId() {
+        return Kernel32.INSTANCE.GetCurrentProcessId();
+    }
+
+    /**
+     * Returns the services.
+     *
+     * @return the get services result
+     */
+    @Override
+    public List<OSService> getServices() {
+        try (W32ServiceManager sm = new W32ServiceManager()) {
+            sm.open(Winsvc.SC_MANAGER_ENUMERATE_SERVICE);
+            Winsvc.ENUM_SERVICE_STATUS_PROCESS[] services = sm
+                    .enumServicesStatusExProcess(WinNT.SERVICE_WIN32, Winsvc.SERVICE_STATE_ALL, null);
+            List<OSService> svcArray = new ArrayList<>();
+            for (Winsvc.ENUM_SERVICE_STATUS_PROCESS service : services) {
+                OSService.State state;
+                switch (service.ServiceStatusProcess.dwCurrentState) {
+                    case 1:
+                        state = OSService.State.STOPPED;
+                        break;
+
+                    case 4:
+                        state = OSService.State.RUNNING;
+                        break;
+
+                    default:
+                        state = OSService.State.OTHER;
+                        break;
+                }
+                svcArray.add(new OSService(service.lpDisplayName, service.ServiceStatusProcess.dwProcessId, state));
+            }
+            return svcArray;
+        } catch (Win32Exception ex) {
+            Logger.error(
+                    false,
+                    "Health",
+                    ex,
+                    "Windows service query failed: exception={}",
+                    ex.getClass().getSimpleName());
+            return Collections.emptyList();
+        }
+    }
+
+    /**
      * Returns the sessions.
      *
      * @return the get sessions result
@@ -478,14 +288,53 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the processes.
+     * Returns the system uptime.
      *
-     * @param pids the pids
-     * @return the get processes result
+     * @return the get system uptime result
      */
     @Override
-    public List<OSProcess> getProcesses(Collection<Integer> pids) {
-        return processMapToList(pids);
+    protected long queryUptime() {
+        return querySystemUptime();
+    }
+
+    /**
+     * Returns the thread count.
+     *
+     * @return the get thread count result
+     */
+    @Override
+    public int getThreadCount() {
+        try (Struct.CloseablePerformanceInformation perfInfo = new Struct.CloseablePerformanceInformation()) {
+            if (!Psapi.INSTANCE.GetPerformanceInfo(perfInfo, perfInfo.size())) {
+                Logger.error(
+                        false,
+                        "Health",
+                        "Failed to get Performance Info. Error code: {}",
+                        Kernel32.INSTANCE.GetLastError());
+                return 0;
+            }
+            return perfInfo.ThreadCount.intValue();
+        }
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the get thread id result
+     */
+    @Override
+    public int getThreadId() {
+        return Kernel32.INSTANCE.GetCurrentThreadId();
+    }
+
+    /**
+     * Returns whether the elevated condition is true.
+     *
+     * @return the is elevated result
+     */
+    @Override
+    public boolean isElevated() {
+        return Advapi32Util.isCurrentProcessElevated();
     }
 
     /**
@@ -520,183 +369,6 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
     public List<OSProcess> queryDescendantProcesses(int parentPid) {
         Set<Integer> descendantPids = getChildrenOrDescendants(getParentPidsFromSnapshot(), parentPid, true);
         return processMapToList(descendantPids);
-    }
-
-    /**
-     * Returns the process id.
-     *
-     * @return the get process id result
-     */
-    @Override
-    public int getProcessId() {
-        return Kernel32.INSTANCE.GetCurrentProcessId();
-    }
-
-    /**
-     * Returns the process count.
-     *
-     * @return the get process count result
-     */
-    @Override
-    public int getProcessCount() {
-        try (Struct.CloseablePerformanceInformation perfInfo = new Struct.CloseablePerformanceInformation()) {
-            if (!Psapi.INSTANCE.GetPerformanceInfo(perfInfo, perfInfo.size())) {
-                Logger.error(
-                        false,
-                        "Health",
-                        "Failed to get Performance Info. Error code: {}",
-                        Kernel32.INSTANCE.GetLastError());
-                return 0;
-            }
-            return perfInfo.ProcessCount.intValue();
-        }
-    }
-
-    /**
-     * Returns the thread id.
-     *
-     * @return the get thread id result
-     */
-    @Override
-    public int getThreadId() {
-        return Kernel32.INSTANCE.GetCurrentThreadId();
-    }
-
-    /**
-     * Returns the current thread.
-     *
-     * @return the get current thread result
-     */
-    @Override
-    public OSThread getCurrentThread() {
-        OSProcess proc = getCurrentProcess();
-        final int tid = getThreadId();
-        return proc.getThreadDetails().stream().filter(t -> t.getThreadId() == tid).findFirst()
-                .orElse(new WindowsOSThread(proc.getProcessID(), tid, null, null));
-    }
-
-    /**
-     * Returns the thread count.
-     *
-     * @return the get thread count result
-     */
-    @Override
-    public int getThreadCount() {
-        try (Struct.CloseablePerformanceInformation perfInfo = new Struct.CloseablePerformanceInformation()) {
-            if (!Psapi.INSTANCE.GetPerformanceInfo(perfInfo, perfInfo.size())) {
-                Logger.error(
-                        false,
-                        "Health",
-                        "Failed to get Performance Info. Error code: {}",
-                        Kernel32.INSTANCE.GetLastError());
-                return 0;
-            }
-            return perfInfo.ThreadCount.intValue();
-        }
-    }
-
-    /**
-     * Returns the system uptime.
-     *
-     * @return the get system uptime result
-     */
-    @Override
-    public long getSystemUptime() {
-        return querySystemUptime();
-    }
-
-    /**
-     * Returns the system boot time.
-     *
-     * @return the get system boot time result
-     */
-    @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
-    }
-
-    /**
-     * Returns the network params.
-     *
-     * @return the get network params result
-     */
-    @Override
-    public NetworkParams getNetworkParams() {
-        return new WindowsNetworkParams();
-    }
-
-    /**
-     * Returns the process.
-     *
-     * @param pid the pid
-     * @return the get process result
-     */
-    @Override
-    public OSProcess getProcess(int pid) {
-        List<OSProcess> procList = processMapToList(List.of(pid));
-        return procList.isEmpty() ? null : procList.get(0);
-    }
-
-    /**
-     * Returns the process map to list result.
-     *
-     * @param pids the pids
-     * @return the process map to list result
-     */
-    private List<OSProcess> processMapToList(Collection<Integer> pids) {
-        // Get data from the registry if possible
-        Map<Integer, ProcessPerformanceData.PerfCounterBlock> processMap = processMapFromRegistry.get();
-        // otherwise performance counters with WMI backup
-        if (processMap == null || processMap.isEmpty()) {
-            processMap = (pids == null) ? processMapFromPerfCounters.get()
-                    : ProcessPerformanceData.buildProcessMapFromPerfCounters(pids);
-        }
-        Map<Integer, ThreadPerformanceData.PerfCounterBlock> threadMap = null;
-        if (USE_PROCSTATE_SUSPENDED) {
-            // Get data from the registry if possible
-            threadMap = threadMapFromRegistry.get();
-            // otherwise performance counters with WMI backup
-            if (threadMap == null || threadMap.isEmpty()) {
-                threadMap = (pids == null) ? threadMapFromPerfCounters.get()
-                        : ThreadPerformanceData.buildThreadMapFromPerfCounters(pids);
-            }
-        }
-
-        Map<Integer, ProcessWtsData.WtsInfo> processWtsMap = ProcessWtsData.queryProcessWtsMap(pids);
-
-        Set<Integer> mapKeys = new HashSet<>(processWtsMap.keySet());
-        mapKeys.retainAll(processMap.keySet());
-
-        final Map<Integer, ProcessPerformanceData.PerfCounterBlock> finalProcessMap = processMap;
-        final Map<Integer, ThreadPerformanceData.PerfCounterBlock> finalThreadMap = threadMap;
-        return mapKeys.stream().parallel()
-                .map(pid -> new WindowsOSProcess(pid, this, finalProcessMap, processWtsMap, finalThreadMap))
-                .filter(OperatingSystem.ProcessFiltering.VALID_PROCESS).collect(Collectors.toList());
-    }
-
-    /**
-     * Package-private methods for use by WindowsOSProcess to limit process memory queries to processes with same
-     * bitness as the current one
-     *
-     * @param visibleOnly Whether to restrict the list to only windows visible to the user.
-     *                    <p>
-     *                    This is a best effort attempt at a reasonable definition of visibility. Visible windows may be
-     *                    completely transparent.
-     * @return desktop windows selected by the visibility filter
-     */
-    @Override
-    public List<OSDesktopWindow> getDesktopWindows(boolean visibleOnly) {
-        return EnumWindows.queryDesktopWindows(visibleOnly);
-    }
-
-    /**
-     * Queries the manufacturer.
-     *
-     * @return the query manufacturer result
-     */
-    @Override
-    public String queryManufacturer() {
-        return "Microsoft";
     }
 
     /**
@@ -742,6 +414,16 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
+     * Queries the manufacturer.
+     *
+     * @return the query manufacturer result
+     */
+    @Override
+    public String queryManufacturer() {
+        return "Microsoft";
+    }
+
+    /**
      * Queries the bitness.
      *
      * @param jvmBitness the jvm bitness
@@ -759,44 +441,332 @@ public class WindowsOperatingSystem extends AbstractOperatingSystem {
     }
 
     /**
-     * Returns the services.
+     * Returns the installed applications.
      *
-     * @return the get services result
+     * @return the get installed applications result
      */
     @Override
-    public List<OSService> getServices() {
-        try (W32ServiceManager sm = new W32ServiceManager()) {
-            sm.open(Winsvc.SC_MANAGER_ENUMERATE_SERVICE);
-            Winsvc.ENUM_SERVICE_STATUS_PROCESS[] services = sm
-                    .enumServicesStatusExProcess(WinNT.SERVICE_WIN32, Winsvc.SERVICE_STATE_ALL, null);
-            List<OSService> svcArray = new ArrayList<>();
-            for (Winsvc.ENUM_SERVICE_STATUS_PROCESS service : services) {
-                OSService.State state;
-                switch (service.ServiceStatusProcess.dwCurrentState) {
-                    case 1:
-                        state = OSService.State.STOPPED;
-                        break;
+    protected List<ApplicationInfo> queryInstalledApps() {
+        return WindowsInstalledApps.queryInstalledApps();
+    }
 
-                    case 4:
-                        state = OSService.State.RUNNING;
-                        break;
+    /**
+     * Is the current operating process x86 or x86-compatibility mode?
+     *
+     * @return true if the current process is 32-bit
+     */
+    public static boolean isWow() {
+        return WOW;
+    }
 
-                    default:
-                        state = OSService.State.OTHER;
-                        break;
-                }
-                svcArray.add(new OSService(service.lpDisplayName, service.ServiceStatusProcess.dwProcessId, state));
+    /**
+     * Is the specified process x86 or x86-compatibility mode?
+     *
+     * @param h The handle to the processs to check
+     * @return true if the process is 32-bit
+     */
+    public static boolean isWow(HANDLE h) {
+        if (X86) {
+            return true;
+        }
+        try (ByRef.CloseableIntByReference isWow = new ByRef.CloseableIntByReference()) {
+            Kernel32.INSTANCE.IsWow64Process(h, isWow);
+            return isWow.getValue() != 0;
+        }
+    }
+
+    /**
+     * Returns the registry process snapshot, or the cached performance-counter fallback.
+     *
+     * @return The process counters keyed by process ID.
+     */
+    Map<Integer, ProcessPerformanceData.PerfCounterBlock> getCachedProcessMap() {
+        return resolveProcessMap(null);
+    }
+
+    /**
+     * Returns one shared snapshot of thread counters.
+     *
+     * @return The thread counters keyed by thread ID.
+     */
+    Map<Integer, ThreadPerformanceData.PerfCounterBlock> getCachedThreadMap() {
+        Map<Integer, ThreadPerformanceData.PerfCounterBlock> threads = threadMapFromRegistry.get();
+        if (threads == null || threads.isEmpty()) {
+            threads = threadMapFromPerfCounters.get();
+        }
+        return threads == null ? Collections.emptyMap() : threads;
+    }
+
+    /**
+     * Is the processor architecture x86?
+     *
+     * @return true if the processor architecture is Intel x86
+     */
+    static boolean isX86() {
+        return X86;
+    }
+
+    /**
+     * Attempts to enable debug privileges for this process, required for OpenProcess() to get processes other than the
+     * current user. Requires elevated permissions.
+     *
+     * @return {@code true} if debug privileges were successfully enabled.
+     */
+    private static boolean enableDebugPrivilege() {
+        try (ByRef.CloseableHANDLEByReference hToken = new ByRef.CloseableHANDLEByReference()) {
+            boolean success = Advapi32.INSTANCE.OpenProcessToken(
+                    Kernel32.INSTANCE.GetCurrentProcess(),
+                    WinNT.TOKEN_QUERY | WinNT.TOKEN_ADJUST_PRIVILEGES,
+                    hToken);
+            if (!success) {
+                Logger.error(false, "Health", "Open process credential failed. Error: {}", Native.getLastError());
+                return false;
             }
-            return svcArray;
-        } catch (Win32Exception ex) {
-            Logger.error(
+            try {
+                LUID luid = new LUID();
+                success = Advapi32.INSTANCE.LookupPrivilegeValue(null, WinNT.SE_DEBUG_NAME, luid);
+                if (!success) {
+                    Logger.error(false, "Health", "LookupPrivilegeValue failed. Error: {}", Native.getLastError());
+                    return false;
+                }
+                WinNT.TOKEN_PRIVILEGES tkp = new WinNT.TOKEN_PRIVILEGES(1);
+                tkp.Privileges[0] = new WinNT.LUID_AND_ATTRIBUTES(luid, new DWORD(WinNT.SE_PRIVILEGE_ENABLED));
+                success = Advapi32.INSTANCE.AdjustTokenPrivileges(hToken.getValue(), false, tkp, 0, null, null);
+                int err = Native.getLastError();
+                if (!success) {
+                    Logger.error(false, "Health", "Adjust process privileges failed. Error: {}", err);
+                    return false;
+                } else if (err == WinError.ERROR_NOT_ALL_ASSIGNED) {
+                    Logger.debug(false, "Health", "Debug privileges not enabled.");
+                    return false;
+                }
+            } finally {
+                Kernel32.INSTANCE.CloseHandle(hToken.getValue());
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns the parent pids from snapshot.
+     *
+     * @return the get parent pids from snapshot result
+     */
+    private Map<Integer, Integer> getParentPidsFromSnapshot() {
+        Map<Integer, Integer> parentPidMap = new HashMap<>();
+        getCachedProcessMap().forEach((pid, block) -> parentPidMap.put(pid, block.getParentProcessID()));
+        return parentPidMap;
+    }
+
+    /**
+     * Returns whether the current wow condition is true.
+     *
+     * @return the is current wow result
+     */
+    private static boolean isCurrentWow() {
+        if (X86) {
+            return true;
+        }
+        HANDLE h = Kernel32.INSTANCE.GetCurrentProcess();
+        return h != null && isWow(h);
+    }
+
+    /**
+     * Returns whether the current x86 condition is true.
+     *
+     * @return the is current x86 result
+     */
+    private static boolean isCurrentX86() {
+        try (Struct.CloseableSystemInfo sysinfo = new Struct.CloseableSystemInfo()) {
+            Kernel32.INSTANCE.GetNativeSystemInfo(sysinfo);
+            return (0 == sysinfo.processorArchitecture.pi.wProcessorArchitecture.intValue());
+        }
+    }
+
+    /**
+     * Gets suites available on the system and return as a codename
+     *
+     * @param suiteMask The suite mask bitmask
+     * @return Suites
+     */
+    private static String parseCodeName(int suiteMask) {
+        List<String> suites = new ArrayList<>();
+        if ((suiteMask & 0x00000002) != 0) {
+            suites.add("Enterprise");
+        }
+        if ((suiteMask & 0x00000004) != 0) {
+            suites.add("BackOffice");
+        }
+        if ((suiteMask & 0x00000008) != 0) {
+            suites.add("Communications Server");
+        }
+        if ((suiteMask & 0x00000080) != 0) {
+            suites.add("Datacenter");
+        }
+        if ((suiteMask & 0x00000200) != 0) {
+            suites.add("Home");
+        }
+        if ((suiteMask & 0x00000400) != 0) {
+            suites.add("Web Server");
+        }
+        if ((suiteMask & 0x00002000) != 0) {
+            suites.add("Storage Server");
+        }
+        if ((suiteMask & 0x00004000) != 0) {
+            suites.add("Compute Cluster");
+        }
+        if ((suiteMask & 0x00008000) != 0) {
+            suites.add("Home Server");
+        }
+        return String.join(Symbol.COMMA, suites);
+    }
+
+    /**
+     * Returns the process map to list result.
+     *
+     * @param pids the pids
+     * @return the process map to list result
+     */
+    private List<OSProcess> processMapToList(Collection<Integer> pids) {
+        Map<Integer, ProcessPerformanceData.PerfCounterBlock> processMap = resolveProcessMap(pids);
+        Map<Integer, ThreadPerformanceData.PerfCounterBlock> threadMap = USE_PROCSTATE_SUSPENDED ? getCachedThreadMap()
+                : null;
+
+        Map<Integer, ProcessWtsData.WtsInfo> processWtsMap = ProcessWtsData.queryProcessWtsMap(pids);
+
+        Set<Integer> mapKeys = new HashSet<>(processWtsMap.keySet());
+        mapKeys.retainAll(processMap.keySet());
+        if (pids != null) {
+            mapKeys.retainAll(pids);
+        }
+
+        final Map<Integer, ProcessPerformanceData.PerfCounterBlock> finalProcessMap = processMap;
+        final Map<Integer, ThreadPerformanceData.PerfCounterBlock> finalThreadMap = threadMap;
+        return mapKeys.stream().parallel()
+                .map(pid -> new WindowsOSProcess(pid, this, finalProcessMap, processWtsMap, finalThreadMap))
+                .filter(OperatingSystem.ProcessFiltering.VALID_PROCESS).collect(Collectors.toList());
+    }
+
+    /**
+     * Queries the process map from perf counters.
+     *
+     * @return the query process map from perf counters result
+     */
+    private static Map<Integer, ProcessPerformanceData.PerfCounterBlock> queryProcessMapFromPerfCounters() {
+        return ProcessPerformanceData.buildProcessMapFromPerfCounters(null);
+    }
+
+    /**
+     * Queries the process map from registry.
+     *
+     * @return the query process map from registry result
+     */
+    private static Map<Integer, ProcessPerformanceData.PerfCounterBlock> queryProcessMapFromRegistry() {
+        return ProcessPerformanceData.buildProcessMapFromRegistry(null);
+    }
+
+    /**
+     * Queries the system boot time.
+     *
+     * @return the query system boot time result
+     */
+    @Override
+    protected long queryBootTime() {
+        String eventLog = SYSTEM_LOG.get();
+        if (eventLog != null) {
+            try {
+                EventLogIterator iter = new EventLogIterator(null, eventLog, WinNT.EVENTLOG_BACKWARDS_READ);
+                try {
+                    BootEventSelector selector = new BootEventSelector();
+                    while (iter.hasNext()) {
+                        EventLogRecord record = iter.next();
+                        if (selector.offer(record.getInstanceId(), record.getRecord().TimeGenerated.longValue())) {
+                            break;
+                        }
+                    }
+                    return selector.getBootTime();
+                } finally {
+                    iter.close();
+                }
+            } catch (Win32Exception e) {
+                Logger.warn(false, "Health", "Can't open event log \"{}\".", eventLog);
+            }
+        }
+        return 0L;
+    }
+
+    /**
+     * Queries the system log.
+     *
+     * @return the query system log result
+     */
+    private static String querySystemLog() {
+        String systemLog = Builder.get(Builder._WINDOWS_EVENTLOG, "System");
+        if (systemLog.isEmpty()) {
+            // Use faster boot time approximation
+            return null;
+        }
+        // Check whether it works
+        HANDLE h = Advapi32.INSTANCE.OpenEventLog(null, systemLog);
+        if (h == null) {
+            Logger.warn(
                     false,
                     "Health",
-                    ex,
-                    "Windows service query failed: exception={}",
-                    ex.getClass().getSimpleName());
-            return Collections.emptyList();
+                    "Unable to open configured system Event log \"{}\". Calculating boot time from uptime.",
+                    systemLog);
+            return null;
         }
+        Advapi32.INSTANCE.CloseEventLog(h);
+        return systemLog;
+    }
+
+    /**
+     * Queries the system uptime.
+     *
+     * @return the query system uptime result
+     */
+    private static long querySystemUptime() {
+        // Uptime is in seconds so divide milliseconds
+        // GetTickCount64 requires Vista (6.0) or later
+        if (IS_VISTA_OR_GREATER) {
+            return Kernel32.INSTANCE.GetTickCount64() / 1000L;
+        } else {
+            // 32 bit rolls over at ~ 49 days
+            return Kernel32.INSTANCE.GetTickCount() / 1000L;
+        }
+    }
+
+    /**
+     * Queries the thread map from perf counters.
+     *
+     * @return the query thread map from perf counters result
+     */
+    private static Map<Integer, ThreadPerformanceData.PerfCounterBlock> queryThreadMapFromPerfCounters() {
+        return ThreadPerformanceData.buildThreadMapFromPerfCounters(null);
+    }
+
+    /**
+     * Queries the thread map from registry.
+     *
+     * @return the query thread map from registry result
+     */
+    private static Map<Integer, ThreadPerformanceData.PerfCounterBlock> queryThreadMapFromRegistry() {
+        return ThreadPerformanceData.buildThreadMapFromRegistry(null);
+    }
+
+    /**
+     * Retrieves counters for a process selection, with a targeted fallback if registry data is unavailable.
+     *
+     * @param pids The requested process IDs, or {@code null} for every process.
+     * @return The process counters keyed by process ID.
+     */
+    private Map<Integer, ProcessPerformanceData.PerfCounterBlock> resolveProcessMap(Collection<Integer> pids) {
+        Map<Integer, ProcessPerformanceData.PerfCounterBlock> processes = processMapFromRegistry.get();
+        if (processes == null || processes.isEmpty()) {
+            processes = pids == null ? processMapFromPerfCounters.get()
+                    : ProcessPerformanceData.buildProcessMapFromPerfCounters(pids);
+        }
+        return processes == null ? Collections.emptyMap() : processes;
     }
 
 }

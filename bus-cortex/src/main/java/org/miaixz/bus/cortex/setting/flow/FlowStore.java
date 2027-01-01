@@ -32,23 +32,6 @@ import org.miaixz.bus.cortex.setting.rollout.Rollout;
 public interface FlowStore {
 
     /**
-     * Rejects an unknown or unsupported flow policy independently of caller authentication.
-     *
-     * @param context operation coordinates
-     * @param policy  selected flow policy
-     */
-    void validatePolicy(SettingProvider.Context context, String policy);
-
-    /**
-     * Reads the immutable history of stage decisions for a rollout.
-     *
-     * @param tenant    exact tenant identifier
-     * @param rolloutId exact rollout identifier
-     * @return stage decisions recorded for the rollout
-     */
-    List<Flow> query(String tenant, String rolloutId);
-
-    /**
      * Atomically rechecks the actor, stage, flow policy, edition, and frozen checksum before recording the decision.
      * The policy determines whether the rollout stays in REVIEWING or moves to APPROVED or REJECTED. Repeating the same
      * request is idempotent.
@@ -61,5 +44,22 @@ public interface FlowStore {
      * @return rollout after recording the decision
      */
     Rollout decide(SettingProvider.Context context, String rolloutId, long edition, String frozenChecksum, Flow flow);
+
+    /**
+     * Reads the immutable history of stage decisions for a rollout.
+     *
+     * @param tenant    exact tenant identifier
+     * @param rolloutId exact rollout identifier
+     * @return stage decisions recorded for the rollout
+     */
+    List<Flow> query(String tenant, String rolloutId);
+
+    /**
+     * Rejects an unknown or unsupported flow policy independently of caller authentication.
+     *
+     * @param context operation coordinates
+     * @param policy  selected flow policy
+     */
+    void validatePolicy(SettingProvider.Context context, String policy);
 
 }

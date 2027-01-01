@@ -62,12 +62,96 @@ public class PptSlide {
     }
 
     /**
-     * Gets the underlying {@link XSLFSlide}.
+     * Adds a picture to this slide from a file.
      *
-     * @return The wrapped slide.
+     * @param picFile The image file.
+     * @param x       The x position in points.
+     * @param y       The y position in points.
+     * @param width   The width in points.
+     * @param height  The height in points.
+     * @return A {@link PptShape} wrapping the created picture shape.
      */
-    public XSLFSlide getSlide() {
-        return this.slide;
+    public PptShape addPicture(
+            final File picFile,
+            final double x,
+            final double y,
+            final double width,
+            final double height) {
+        return addPicture(FileKit.readBytes(picFile), PptKit.toPictureType(picFile.getName()), x, y, width, height);
+    }
+
+    /**
+     * Adds a picture to this slide from byte data.
+     *
+     * @param data    The image byte data.
+     * @param picType The picture type.
+     * @param x       The x position in points.
+     * @param y       The y position in points.
+     * @param width   The width in points.
+     * @param height  The height in points.
+     * @return A {@link PptShape} wrapping the created picture shape.
+     */
+    public PptShape addPicture(
+            final byte[] data,
+            final PictureData.PictureType picType,
+            final double x,
+            final double y,
+            final double width,
+            final double height) {
+        try {
+            final XSLFPictureData pictureData = this.ppt.addPicture(data, picType);
+            final XSLFPictureShape pic = this.slide.createPicture(pictureData);
+            pic.setAnchor(new Rectangle2D.Double(x, y, width, height));
+            return new PptShape(pic);
+        } catch (final Exception e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Adds an auto shape to this slide.
+     *
+     * @param x      The x position in points.
+     * @param y      The y position in points.
+     * @param width  The width in points.
+     * @param height The height in points.
+     * @return A {@link PptShape} wrapping the created auto shape.
+     */
+    public PptShape addShape(final double x, final double y, final double width, final double height) {
+        final XSLFAutoShape shape = this.slide.createAutoShape();
+        shape.setAnchor(new Rectangle2D.Double(x, y, width, height));
+        return new PptShape(shape);
+    }
+
+    /**
+     * Adds a table to this slide.
+     *
+     * @param data   The table data. Each element represents a row, and each row is an array of cell values.
+     * @param x      The x position in points.
+     * @param y      The y position in points.
+     * @param width  The width in points.
+     * @param height The height in points.
+     * @return A {@link PptShape} wrapping the created table.
+     */
+    public PptShape addTable(
+            final String[][] data,
+            final double x,
+            final double y,
+            final double width,
+            final double height) {
+        if (null == data || data.length == 0) {
+            return null;
+        }
+        final int numRows = data.length;
+        final int numCols = data[0].length;
+        final XSLFTable table = this.slide.createTable(numRows, numCols);
+        table.setAnchor(new Rectangle2D.Double(x, y, width, height));
+        for (int row = 0; row < numRows; row++) {
+            for (int col = 0; col < numCols && col < data[row].length; col++) {
+                table.getCell(row, col).setText(data[row][col]);
+            }
+        }
+        return new PptShape(table);
     }
 
     /**
@@ -120,108 +204,41 @@ public class PptSlide {
     }
 
     /**
-     * Adds a picture to this slide from a file.
+     * Gets the slide layout name.
      *
-     * @param picFile The image file.
-     * @param x       The x position in points.
-     * @param y       The y position in points.
-     * @param width   The width in points.
-     * @param height  The height in points.
-     * @return A {@link PptShape} wrapping the created picture shape.
+     * @return The layout name, or {@code null} if no layout is set.
      */
-    public PptShape addPicture(
-            final File picFile,
-            final double x,
-            final double y,
-            final double width,
-            final double height) {
-        return addPicture(FileKit.readBytes(picFile), PptKit.toPictureType(picFile.getName()), x, y, width, height);
+    public String getLayoutName() {
+        final XSLFSlideLayout layout = this.slide.getSlideLayout();
+        return null != layout ? layout.getName() : null;
     }
 
     /**
-     * Adds a picture to this slide from byte data.
+     * Gets structured data for picture shapes only.
      *
-     * @param data    The image byte data.
-     * @param picType The picture type.
-     * @param x       The x position in points.
-     * @param y       The y position in points.
-     * @param width   The width in points.
-     * @param height  The height in points.
-     * @return A {@link PptShape} wrapping the created picture shape.
+     * @return A list of picture {@link PptShape.Data}.
      */
-    public PptShape addPicture(
-            final byte[] data,
-            final PictureData.PictureType picType,
-            final double x,
-            final double y,
-            final double width,
-            final double height) {
-        try {
-            final XSLFPictureData pictureData = this.ppt.addPicture(data, picType);
-            final XSLFPictureShape pic = this.slide.createPicture(pictureData);
-            pic.setAnchor(new Rectangle2D.Double(x, y, width, height));
-            return new PptShape(pic);
-        } catch (final Exception e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Adds a table to this slide.
-     *
-     * @param data   The table data. Each element represents a row, and each row is an array of cell values.
-     * @param x      The x position in points.
-     * @param y      The y position in points.
-     * @param width  The width in points.
-     * @param height The height in points.
-     * @return A {@link PptShape} wrapping the created table.
-     */
-    public PptShape addTable(
-            final String[][] data,
-            final double x,
-            final double y,
-            final double width,
-            final double height) {
-        if (null == data || data.length == 0) {
-            return null;
-        }
-        final int numRows = data.length;
-        final int numCols = data[0].length;
-        final XSLFTable table = this.slide.createTable(numRows, numCols);
-        table.setAnchor(new Rectangle2D.Double(x, y, width, height));
-        for (int row = 0; row < numRows; row++) {
-            for (int col = 0; col < numCols && col < data[row].length; col++) {
-                table.getCell(row, col).setText(data[row][col]);
+    public List<PptShape.Data> getPictureData() {
+        final List<PptShape.Data> pictures = new ArrayList<>();
+        for (final PptShape shape : getShapes()) {
+            if (shape.isPictureShape()) {
+                pictures.add(shape.toData());
             }
         }
-        return new PptShape(table);
+        return pictures;
     }
 
     /**
-     * Adds an auto shape to this slide.
+     * Gets structured data for all shapes on this slide.
      *
-     * @param x      The x position in points.
-     * @param y      The y position in points.
-     * @param width  The width in points.
-     * @param height The height in points.
-     * @return A {@link PptShape} wrapping the created auto shape.
+     * @return A list of {@link PptShape.Data}.
      */
-    public PptShape addShape(final double x, final double y, final double width, final double height) {
-        final XSLFAutoShape shape = this.slide.createAutoShape();
-        shape.setAnchor(new Rectangle2D.Double(x, y, width, height));
-        return new PptShape(shape);
-    }
-
-    /**
-     * Sets the background color of this slide.
-     *
-     * @param color The background color.
-     * @return This {@code PptSlide} instance, for chaining.
-     */
-    public PptSlide setBackground(final Color color) {
-        final XSLFBackground background = this.slide.getBackground();
-        background.setFillColor(color);
-        return this;
+    public List<PptShape.Data> getShapeData() {
+        final List<PptShape.Data> result = new ArrayList<>();
+        for (final PptShape shape : getShapes()) {
+            result.add(shape.toData());
+        }
+        return result;
     }
 
     /**
@@ -238,13 +255,12 @@ public class PptSlide {
     }
 
     /**
-     * Gets the slide layout name.
+     * Gets the underlying {@link XSLFSlide}.
      *
-     * @return The layout name, or {@code null} if no layout is set.
+     * @return The wrapped slide.
      */
-    public String getLayoutName() {
-        final XSLFSlideLayout layout = this.slide.getSlideLayout();
-        return null != layout ? layout.getName() : null;
+    public XSLFSlide getSlide() {
+        return this.slide;
     }
 
     /**
@@ -254,6 +270,21 @@ public class PptSlide {
      */
     public int getSlideNumber() {
         return this.slide.getSlideNumber();
+    }
+
+    /**
+     * Gets structured data for table shapes only.
+     *
+     * @return A list of table {@link PptShape.Data}.
+     */
+    public List<PptShape.Data> getTableData() {
+        final List<PptShape.Data> tables = new ArrayList<>();
+        for (final PptShape shape : getShapes()) {
+            if (shape.isTable()) {
+                tables.add(shape.toData());
+            }
+        }
+        return tables;
     }
 
     /**
@@ -273,46 +304,15 @@ public class PptSlide {
     }
 
     /**
-     * Gets structured data for all shapes on this slide.
+     * Sets the background color of this slide.
      *
-     * @return A list of {@link PptShape.Data}.
+     * @param color The background color.
+     * @return This {@code PptSlide} instance, for chaining.
      */
-    public List<PptShape.Data> getShapeData() {
-        final List<PptShape.Data> result = new ArrayList<>();
-        for (final PptShape shape : getShapes()) {
-            result.add(shape.toData());
-        }
-        return result;
-    }
-
-    /**
-     * Gets structured data for table shapes only.
-     *
-     * @return A list of table {@link PptShape.Data}.
-     */
-    public List<PptShape.Data> getTableData() {
-        final List<PptShape.Data> tables = new ArrayList<>();
-        for (final PptShape shape : getShapes()) {
-            if (shape.isTable()) {
-                tables.add(shape.toData());
-            }
-        }
-        return tables;
-    }
-
-    /**
-     * Gets structured data for picture shapes only.
-     *
-     * @return A list of picture {@link PptShape.Data}.
-     */
-    public List<PptShape.Data> getPictureData() {
-        final List<PptShape.Data> pictures = new ArrayList<>();
-        for (final PptShape shape : getShapes()) {
-            if (shape.isPictureShape()) {
-                pictures.add(shape.toData());
-            }
-        }
-        return pictures;
+    public PptSlide setBackground(final Color color) {
+        final XSLFBackground background = this.slide.getBackground();
+        background.setFillColor(color);
+        return this;
     }
 
 }

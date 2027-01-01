@@ -20,6 +20,7 @@
 package org.miaixz.bus.starter;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -27,7 +28,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.core.env.Environment;
+import org.springframework.core.env.ConfigurableEnvironment;
 
 import org.miaixz.bus.spring.SpringBuilder;
 import org.miaixz.bus.spring.bean.*;
@@ -61,15 +62,14 @@ public class GeniusStarter {
     }
 
     /**
-     * Registers the holder for the current Spring application context.
+     * Registers the side-effect-free Bean metadata inspection service.
      *
-     * @param applicationContext application context
-     * @return the application-context holder
+     * @return the Bean metadata inspection service
      */
     @Bean
-    @ConditionalOnMissingBean(SpringContext.class)
-    SpringContext springContext(ApplicationContext applicationContext) {
-        return new SpringContext(applicationContext);
+    @ConditionalOnMissingBean(BeanMetadata.class)
+    BeanMetadata beanMetadata() {
+        return new BeanMetadata();
     }
 
     /**
@@ -97,26 +97,24 @@ public class GeniusStarter {
     }
 
     /**
-     * Registers the side-effect-free Bean metadata inspection service.
+     * Registers the task decorator that propagates request context across executors.
      *
-     * @return the Bean metadata inspection service
+     * @return the task decorator that propagates request context
      */
     @Bean
-    @ConditionalOnMissingBean(BeanMetadata.class)
-    BeanMetadata beanMetadata() {
-        return new BeanMetadata();
+    @ConditionalOnMissingBean(ContextTaskDecorator.class)
+    ContextTaskDecorator contextTaskDecorator() {
+        return new ContextTaskDecorator();
     }
 
     /**
-     * Registers the environment property and profile resolution service.
+     * Discovers Builder-backed models when Spring generates the application initializer.
      *
-     * @param environment Spring environment
-     * @return the environment property resolution service
+     * @return Builder processor used during ahead-of-time generation
      */
     @Bean
-    @ConditionalOnMissingBean(EnvironmentResolver.class)
-    EnvironmentResolver environmentResolver(Environment environment) {
-        return new EnvironmentResolver(environment);
+    static NativeBuilder nativeBuilder() {
+        return new NativeBuilder();
     }
 
     /**
@@ -157,14 +155,36 @@ public class GeniusStarter {
     }
 
     /**
-     * Registers the task decorator that propagates request context across executors.
+     * Registers the holder for the current Spring application context.
      *
-     * @return the task decorator that propagates request context
+     * @param applicationContext application context
+     * @return the application-context holder
      */
     @Bean
-    @ConditionalOnMissingBean(ContextTaskDecorator.class)
-    ContextTaskDecorator contextTaskDecorator() {
-        return new ContextTaskDecorator();
+    @ConditionalOnMissingBean(SpringContext.class)
+    SpringContext springContext(ApplicationContext applicationContext) {
+        return new SpringContext(applicationContext);
+    }
+
+    /**
+     * Makes the property resolver available to standalone feature imports without starting component scanning.
+     */
+    @Configuration(proxyBeanMethods = false)
+    public static class Bindings {
+
+        /**
+         * Adapts the application environment to the read-only services used for property resolution and binding.
+         *
+         * @param environment application environment supplying the live property sources and active profiles
+         * @return the environment property resolution service
+         */
+        @Bean
+        @ConditionalOnMissingBean(EnvironmentResolver.class)
+        EnvironmentResolver environmentResolver(ConfigurableEnvironment environment) {
+            return new EnvironmentResolver(environment, environment::getActiveProfiles, Binder.get(environment),
+                    environment.getPropertySources());
+        }
+
     }
 
 }

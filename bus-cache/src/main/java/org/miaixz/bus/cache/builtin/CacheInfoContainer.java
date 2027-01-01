@@ -110,29 +110,100 @@ public class CacheInfoContainer {
     }
 
     /**
-     * Scans the method's parameters for {@link CacheKey} annotations.
+     * Creates a {@link MethodHolder} containing metadata about the method's return type and validates the annotation
+     * configuration.
      *
-     * @param builder      The {@link AnnoHolder.Builder} to populate.
-     * @param pAnnotations The array of parameter annotations.
-     * @return The same builder instance for chaining.
+     * @param method     The method being analyzed.
+     * @param annoHolder The parsed annotation metadata.
+     * @return A new {@link MethodHolder} instance.
      */
-    private static AnnoHolder.Builder scanKeys(AnnoHolder.Builder builder, Annotation[][] pAnnotations) {
-        int multiIndex = -1;
-        String id = Normal.EMPTY;
-        Map<Integer, CacheKey> cacheKeyMap = new LinkedHashMap<>(pAnnotations.length);
-        for (int pIndex = 0; pIndex < pAnnotations.length; ++pIndex) {
-            for (Annotation annotation : pAnnotations[pIndex]) {
-                if (annotation instanceof CacheKey) {
-                    CacheKey cacheKey = (CacheKey) annotation;
-                    cacheKeyMap.put(pIndex, cacheKey);
-                    if (isMulti(cacheKey)) {
-                        multiIndex = pIndex;
-                        id = cacheKey.field();
-                    }
+    private static MethodHolder getMethodHolder(Method method, AnnoHolder annoHolder) {
+        boolean isCollectionReturn = Collection.class.isAssignableFrom(method.getReturnType());
+        boolean isMapReturn = Map.class.isAssignableFrom(method.getReturnType());
+        staticAnalyze(method.getParameterTypes(), annoHolder, isCollectionReturn, isMapReturn);
+        return new MethodHolder(isCollectionReturn);
+    }
+
+    /**
+     * Checks if the 'field' attribute of @CacheKey is used incorrectly.
+     *
+     * @param isMapReturn        Whether the method returns a Map.
+     * @param isCollectionReturn Whether the method returns a Collection.
+     * @param field              The value of the 'field' attribute.
+     * @return {@code true} if the usage is invalid, otherwise {@code false}.
+     */
+    private static boolean isInvalidIdentifier(boolean isMapReturn, boolean isCollectionReturn, String field) {
+        if (isMapReturn && !StringKit.isEmpty(field)) {
+            Logger.warn(false, "Cache", "@CacheKey's 'field = \"{}\"' is useless.", field);
+            return false;
+        }
+        return !StringKit.isEmpty(field) && !isCollectionReturn;
+    }
+
+    /**
+     * Checks if the parameter annotated as a multi-key source is a Collection or an array.
+     *
+     * @param paramType The type of the parameter.
+     * @return {@code true} if the type is invalid for a multi-key source, otherwise {@code false}.
+     */
+    private static boolean isInvalidMulti(Class<?> paramType) {
+        return !Collection.class.isAssignableFrom(paramType) && !paramType.isArray();
+    }
+
+    /**
+     * Checks if more than one parameter is designated as a multi-key source.
+     *
+     * @param keyMap The map of parameter indices to {@link CacheKey} annotations.
+     * @return {@code true} if more than one multi-key is found, otherwise {@code false}.
+     */
+    private static boolean isInvalidMultiCount(Map<Integer, CacheKey> keyMap) {
+        int multiCount = 0;
+        for (CacheKey cacheKey : keyMap.values()) {
+            if (isMulti(cacheKey)) {
+                if (++multiCount > 1) {
+                    return true;
                 }
             }
         }
-        return builder.setCacheKeyMap(cacheKeyMap).setMultiIndex(multiIndex).setId(id);
+        return false;
+    }
+
+    /**
+     * Checks if the caching configuration is invalid because no key can be generated.
+     *
+     * @param pTypes     The method's parameter types.
+     * @param annoHolder The parsed annotation metadata.
+     * @return {@code true} if no key can be generated, otherwise {@code false}.
+     */
+    private static boolean isInvalidParam(Class<?>[] pTypes, AnnoHolder annoHolder) {
+        Map<Integer, CacheKey> cacheKeyMap = annoHolder.getCacheKeyMap();
+        String prefix = annoHolder.getPrefix();
+        return (null == pTypes || pTypes.length == 0 || cacheKeyMap.isEmpty()) && StringKit.isEmpty(prefix);
+    }
+
+    /**
+     * Checks if a multi-key operation that returns a Collection has a 'field' specified for mapping results.
+     *
+     * @param isCollectionReturn Whether the method returns a Collection.
+     * @param id                 The value of the 'field' attribute.
+     * @return {@code true} if the configuration is invalid, otherwise {@code false}.
+     */
+    private static boolean isInvalidResult(boolean isCollectionReturn, String id) {
+        return isCollectionReturn && StringKit.isEmpty(id);
+    }
+
+    /**
+     * Determines if a {@link CacheKey} annotation indicates a multi-key operation (i.e., its value contains '#i').
+     *
+     * @param cacheKey The annotation to check.
+     * @return {@code true} if it is a multi-key annotation, otherwise {@code false}.
+     */
+    private static boolean isMulti(CacheKey cacheKey) {
+        if (null == cacheKey) {
+            return false;
+        }
+        String value = cacheKey.value();
+        return StringKit.isNotEmpty(value) && value.contains("#i");
     }
 
     /**
@@ -169,18 +240,29 @@ public class CacheInfoContainer {
     }
 
     /**
-     * Creates a {@link MethodHolder} containing metadata about the method's return type and validates the annotation
-     * configuration.
+     * Scans the method's parameters for {@link CacheKey} annotations.
      *
-     * @param method     The method being analyzed.
-     * @param annoHolder The parsed annotation metadata.
-     * @return A new {@link MethodHolder} instance.
+     * @param builder      The {@link AnnoHolder.Builder} to populate.
+     * @param pAnnotations The array of parameter annotations.
+     * @return The same builder instance for chaining.
      */
-    private static MethodHolder getMethodHolder(Method method, AnnoHolder annoHolder) {
-        boolean isCollectionReturn = Collection.class.isAssignableFrom(method.getReturnType());
-        boolean isMapReturn = Map.class.isAssignableFrom(method.getReturnType());
-        staticAnalyze(method.getParameterTypes(), annoHolder, isCollectionReturn, isMapReturn);
-        return new MethodHolder(isCollectionReturn);
+    private static AnnoHolder.Builder scanKeys(AnnoHolder.Builder builder, Annotation[][] pAnnotations) {
+        int multiIndex = -1;
+        String id = Normal.EMPTY;
+        Map<Integer, CacheKey> cacheKeyMap = new LinkedHashMap<>(pAnnotations.length);
+        for (int pIndex = 0; pIndex < pAnnotations.length; ++pIndex) {
+            for (Annotation annotation : pAnnotations[pIndex]) {
+                if (annotation instanceof CacheKey) {
+                    CacheKey cacheKey = (CacheKey) annotation;
+                    cacheKeyMap.put(pIndex, cacheKey);
+                    if (isMulti(cacheKey)) {
+                        multiIndex = pIndex;
+                        id = cacheKey.field();
+                    }
+                }
+            }
+        }
+        return builder.setCacheKeyMap(cacheKeyMap).setMultiIndex(multiIndex).setId(id);
     }
 
     /**
@@ -217,88 +299,6 @@ public class CacheInfoContainer {
                 }
             }
         }
-    }
-
-    /**
-     * Determines if a {@link CacheKey} annotation indicates a multi-key operation (i.e., its value contains '#i').
-     *
-     * @param cacheKey The annotation to check.
-     * @return {@code true} if it is a multi-key annotation, otherwise {@code false}.
-     */
-    private static boolean isMulti(CacheKey cacheKey) {
-        if (null == cacheKey) {
-            return false;
-        }
-        String value = cacheKey.value();
-        return StringKit.isNotEmpty(value) && value.contains("#i");
-    }
-
-    /**
-     * Checks if the caching configuration is invalid because no key can be generated.
-     *
-     * @param pTypes     The method's parameter types.
-     * @param annoHolder The parsed annotation metadata.
-     * @return {@code true} if no key can be generated, otherwise {@code false}.
-     */
-    private static boolean isInvalidParam(Class<?>[] pTypes, AnnoHolder annoHolder) {
-        Map<Integer, CacheKey> cacheKeyMap = annoHolder.getCacheKeyMap();
-        String prefix = annoHolder.getPrefix();
-        return (null == pTypes || pTypes.length == 0 || cacheKeyMap.isEmpty()) && StringKit.isEmpty(prefix);
-    }
-
-    /**
-     * Checks if more than one parameter is designated as a multi-key source.
-     *
-     * @param keyMap The map of parameter indices to {@link CacheKey} annotations.
-     * @return {@code true} if more than one multi-key is found, otherwise {@code false}.
-     */
-    private static boolean isInvalidMultiCount(Map<Integer, CacheKey> keyMap) {
-        int multiCount = 0;
-        for (CacheKey cacheKey : keyMap.values()) {
-            if (isMulti(cacheKey)) {
-                if (++multiCount > 1) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Checks if the 'field' attribute of @CacheKey is used incorrectly.
-     *
-     * @param isMapReturn        Whether the method returns a Map.
-     * @param isCollectionReturn Whether the method returns a Collection.
-     * @param field              The value of the 'field' attribute.
-     * @return {@code true} if the usage is invalid, otherwise {@code false}.
-     */
-    private static boolean isInvalidIdentifier(boolean isMapReturn, boolean isCollectionReturn, String field) {
-        if (isMapReturn && !StringKit.isEmpty(field)) {
-            Logger.warn(false, "Cache", "@CacheKey's 'field = \"{}\"' is useless.", field);
-            return false;
-        }
-        return !StringKit.isEmpty(field) && !isCollectionReturn;
-    }
-
-    /**
-     * Checks if a multi-key operation that returns a Collection has a 'field' specified for mapping results.
-     *
-     * @param isCollectionReturn Whether the method returns a Collection.
-     * @param id                 The value of the 'field' attribute.
-     * @return {@code true} if the configuration is invalid, otherwise {@code false}.
-     */
-    private static boolean isInvalidResult(boolean isCollectionReturn, String id) {
-        return isCollectionReturn && StringKit.isEmpty(id);
-    }
-
-    /**
-     * Checks if the parameter annotated as a multi-key source is a Collection or an array.
-     *
-     * @param paramType The type of the parameter.
-     * @return {@code true} if the type is invalid for a multi-key source, otherwise {@code false}.
-     */
-    private static boolean isInvalidMulti(Class<?> paramType) {
-        return !Collection.class.isAssignableFrom(paramType) && !paramType.isArray();
     }
 
 }

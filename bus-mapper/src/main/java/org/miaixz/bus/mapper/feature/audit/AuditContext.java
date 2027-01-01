@@ -22,7 +22,9 @@ package org.miaixz.bus.mapper.feature.audit;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.xyz.FunctionKit;
 
 /**
  * Audit Context, uses ThreadLocal to store audit information for the current thread
@@ -80,109 +82,6 @@ public class AuditContext {
     }
 
     /**
-     * Get audit record for current thread
-     *
-     * @return Audit record, returns null if not exists
-     */
-    public static AuditRecord getRecord() {
-        return RECORD.get();
-    }
-
-    /**
-     * Set audit record for current thread
-     *
-     * @param record Audit record
-     */
-    public static void setRecord(AuditRecord record) {
-        RECORD.set(record);
-    }
-
-    /**
-     * Remove audit record for current thread
-     */
-    public static void removeRecord() {
-        RECORD.remove();
-    }
-
-    /**
-     * Get context information for current thread
-     *
-     * @return Context information Map
-     */
-    public static Map<String, Object> get() {
-        return CONTEXT.get();
-    }
-
-    /**
-     * Set context information
-     *
-     * @param key   Key
-     * @param value Value
-     */
-    public static void set(String key, Object value) {
-        CONTEXT.get().put(key, value);
-    }
-
-    /**
-     * Get context information
-     *
-     * @param key Key
-     * @return the value associated with the key, or null if not found
-     */
-    public static Object get(String key) {
-        return CONTEXT.get().get(key);
-    }
-
-    /**
-     * Remove context information
-     *
-     * @param key Key
-     */
-    public static void remove(String key) {
-        CONTEXT.get().remove(key);
-    }
-
-    /**
-     * Clear context information
-     */
-    public static void clear() {
-        CONTEXT.get().clear();
-    }
-
-    /**
-     * Determine whether to ignore audit
-     *
-     * @return true to ignore, false not to ignore
-     */
-    public static boolean isIgnore() {
-        return Boolean.TRUE.equals(IGNORE.get());
-    }
-
-    /**
-     * Set whether to ignore audit
-     *
-     * @param ignore true to ignore, false not to ignore
-     */
-    public static void setIgnore(boolean ignore) {
-        IGNORE.set(ignore);
-    }
-
-    /**
-     * Execute operation while ignoring audit
-     *
-     * @param runnable Operation to execute
-     */
-    public static void runIgnore(Runnable runnable) {
-        boolean originalIgnore = isIgnore();
-        try {
-            setIgnore(true);
-            runnable.run();
-        } finally {
-            setIgnore(originalIgnore);
-        }
-    }
-
-    /**
      * Execute operation while ignoring audit and return result
      *
      * @param supplier Operation to execute
@@ -200,12 +99,115 @@ public class AuditContext {
     }
 
     /**
+     * Clear context information
+     */
+    public static void clear() {
+        CONTEXT.get().clear();
+    }
+
+    /**
      * Clear all audit context (including audit record, context information and ignore flag)
      */
     public static void clearAll() {
         RECORD.remove();
         CONTEXT.remove();
         IGNORE.remove();
+    }
+
+    /**
+     * Get context information for current thread
+     *
+     * @return Context information Map
+     */
+    public static Map<String, Object> get() {
+        return CONTEXT.get();
+    }
+
+    /**
+     * Get context information
+     *
+     * @param key Key
+     * @return the value associated with the key, or null if not found
+     */
+    public static Object get(String key) {
+        return CONTEXT.get().get(key);
+    }
+
+    /**
+     * Get audit record for current thread
+     *
+     * @return Audit record, returns null if not exists
+     */
+    public static AuditRecord getRecord() {
+        return RECORD.get();
+    }
+
+    /**
+     * Determine whether to ignore audit
+     *
+     * @return true to ignore, false not to ignore
+     */
+    public static boolean isIgnore() {
+        return Boolean.TRUE.equals(IGNORE.get());
+    }
+
+    /**
+     * Remove context information
+     *
+     * @param key Key
+     */
+    public static void remove(String key) {
+        CONTEXT.get().remove(key);
+    }
+
+    /**
+     * Remove audit record for current thread
+     */
+    public static void removeRecord() {
+        RECORD.remove();
+    }
+
+    /**
+     * Execute operation while ignoring audit
+     *
+     * @param runnable Operation to execute
+     */
+    public static void runIgnore(RunnableX runnable) {
+        boolean originalIgnore = isIgnore();
+        try {
+            setIgnore(true);
+            FunctionKit.runUnwrapped(runnable);
+        } finally {
+            setIgnore(originalIgnore);
+        }
+    }
+
+    /**
+     * Set context information
+     *
+     * @param key   Key
+     * @param value Value
+     */
+    public static void set(String key, Object value) {
+        CONTEXT.get().put(key, value);
+    }
+
+    /**
+     * Set whether to ignore audit
+     *
+     * @param ignore true to ignore, false not to ignore
+     */
+    public static void setIgnore(boolean ignore) {
+        IGNORE.set(ignore);
+    }
+
+    /**
+     * Set audit record for current thread
+     *
+     * @param record Audit record
+     */
+    public static void setRecord(AuditRecord record) {
+        RECORD.set(record);
     }
 
 }

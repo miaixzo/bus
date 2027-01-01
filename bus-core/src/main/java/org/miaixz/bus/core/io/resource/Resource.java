@@ -68,18 +68,14 @@ public interface Resource {
     String getName();
 
     /**
-     * Retrieves the resolved {@link URL} for this resource. Returns {@code null} if no corresponding URL exists.
+     * Retrieves a {@link BufferedReader} for reading the resource content with the specified character set.
      *
-     * @return The resolved {@link URL}, or {@code null} if not applicable.
+     * @param charset The {@link java.nio.charset.Charset} to use for reading.
+     * @return A {@link BufferedReader} for the resource.
      */
-    URL getUrl();
-
-    /**
-     * Retrieves the size of the resource.
-     *
-     * @return The size of the resource in bytes.
-     */
-    long size();
+    default BufferedReader getReader(final java.nio.charset.Charset charset) {
+        return IoKit.toReader(getStream(), charset);
+    }
 
     /**
      * Retrieves an {@link InputStream} for reading the resource content.
@@ -87,6 +83,13 @@ public interface Resource {
      * @return An {@link InputStream} to the resource.
      */
     InputStream getStream();
+
+    /**
+     * Retrieves the resolved {@link URL} for this resource. Returns {@code null} if no corresponding URL exists.
+     *
+     * @return The resolved {@link URL}, or {@code null} if not applicable.
+     */
+    URL getUrl();
 
     /**
      * Checks if the resource has been modified. This is typically used for file-based resources to check if the
@@ -99,28 +102,14 @@ public interface Resource {
     }
 
     /**
-     * Writes the content of this resource to the given output stream. The output stream is not closed, but the
-     * resource's input stream is closed.
+     * Reads the content of the resource as a byte array. The stream is closed after reading, but this does not affect
+     * subsequent reads.
      *
-     * @param out The {@link OutputStream} to write to.
-     * @throws InternalException If an I/O error occurs during the write operation.
+     * @return The content of the resource as a byte array.
+     * @throws InternalException If an I/O error occurs during the read operation.
      */
-    default void writeTo(final OutputStream out) throws InternalException {
-        try (final InputStream in = getStream()) {
-            IoKit.copy(in, out);
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Retrieves a {@link BufferedReader} for reading the resource content with the specified character set.
-     *
-     * @param charset The {@link java.nio.charset.Charset} to use for reading.
-     * @return A {@link BufferedReader} for the resource.
-     */
-    default BufferedReader getReader(final java.nio.charset.Charset charset) {
-        return IoKit.toReader(getStream(), charset);
+    default byte[] readBytes() throws InternalException {
+        return IoKit.readBytes(getStream());
     }
 
     /**
@@ -147,14 +136,25 @@ public interface Resource {
     }
 
     /**
-     * Reads the content of the resource as a byte array. The stream is closed after reading, but this does not affect
-     * subsequent reads.
+     * Retrieves the size of the resource.
      *
-     * @return The content of the resource as a byte array.
-     * @throws InternalException If an I/O error occurs during the read operation.
+     * @return The size of the resource in bytes.
      */
-    default byte[] readBytes() throws InternalException {
-        return IoKit.readBytes(getStream());
+    long size();
+
+    /**
+     * Writes the content of this resource to the given output stream. The output stream is not closed, but the
+     * resource's input stream is closed.
+     *
+     * @param out The {@link OutputStream} to write to.
+     * @throws InternalException If an I/O error occurs during the write operation.
+     */
+    default void writeTo(final OutputStream out) throws InternalException {
+        try (final InputStream in = getStream()) {
+            IoKit.copy(in, out);
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
     }
 
 }

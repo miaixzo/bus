@@ -66,6 +66,603 @@ public class ZipKit {
     }
 
     /**
+     * Appends a new file or directory to an existing zip file.
+     *
+     * @param zipPath        The path to the zip file.
+     * @param appendFilePath The path of the file or directory to append.
+     * @param options        Copy options.
+     * @throws InternalException for IO errors.
+     */
+    public static void append(final Path zipPath, final Path appendFilePath, final CopyOption... options)
+            throws InternalException {
+        try (final FileSystem zipFileSystem = FileKit.createZip(zipPath.toString())) {
+            if (Files.isDirectory(appendFilePath)) {
+                Path source = appendFilePath.getParent();
+                if (null == source) {
+                    source = appendFilePath;
+                }
+                Files.walkFileTree(appendFilePath, new ZipCopyVisitor(source, zipFileSystem, options));
+            } else {
+                Files.copy(appendFilePath, zipFileSystem.getPath(PathResolve.getName(appendFilePath)), options);
+            }
+        } catch (final FileAlreadyExistsException ignored) {
+            // ignore if file already exists and not overwriting
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Gets an input stream for a specific entry in a zip file.
+     *
+     * @param zipFile The zip file.
+     * @param charset The charset.
+     * @param path    The path of the entry.
+     * @return The `InputStream` for the entry, or `null` if not found.
+     */
+    public static InputStream get(final File zipFile, final java.nio.charset.Charset charset, final String path) {
+        return get(toZipFile(zipFile, charset), path);
+    }
+
+    /**
+     * Gets an input stream for a specific entry in a zip file.
+     *
+     * @param zipFile The `ZipFile`.
+     * @param path    The path of the entry.
+     * @return The `InputStream` for the entry, or `null` if not found.
+     */
+    public static InputStream get(final ZipFile zipFile, final String path) {
+        final ZipEntry entry = zipFile.getEntry(path);
+        if (null != entry) {
+            return getStream(zipFile, entry);
+        }
+        return null;
+    }
+
+    /**
+     * Gets the `InputStream` for a specific `ZipEntry`.
+     *
+     * @param zipFile  The `ZipFile`.
+     * @param zipEntry The `ZipEntry`.
+     * @return The `InputStream`.
+     */
+    public static InputStream getStream(final ZipFile zipFile, final ZipEntry zipEntry) {
+        try {
+            return new LimitedInputStream(zipFile.getInputStream(zipEntry), zipEntry.getSize());
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Gets a `ZipOutputStream`.
+     *
+     * @param out     The target output stream.
+     * @param charset The charset.
+     * @return A `ZipOutputStream`.
+     */
+    public static ZipOutputStream getZipOutputStream(final OutputStream out, final java.nio.charset.Charset charset) {
+        if (out instanceof ZipOutputStream) {
+            return (ZipOutputStream) out;
+        }
+        return new ZipOutputStream(out, charset);
+    }
+
+    /**
+     * Gzips a string.
+     *
+     * @param content The string to compress.
+     * @param charset The charset to use.
+     * @return The compressed byte array.
+     * @throws InternalException for IO errors.
+     */
+    public static byte[] gzip(final String content, final java.nio.charset.Charset charset) throws InternalException {
+        return gzip(ByteKit.toBytes(content, charset));
+    }
+
+    /**
+     * Gzips a byte array.
+     *
+     * @param buf The byte array to compress.
+     * @return The compressed byte array.
+     * @throws InternalException for IO errors.
+     */
+    public static byte[] gzip(final byte[] buf) throws InternalException {
+        return gzip(new ByteArrayInputStream(buf), buf.length);
+    }
+
+    /**
+     * Gzips a file.
+     *
+     * @param file The file to compress.
+     * @return The compressed byte array.
+     * @throws InternalException for IO errors.
+     */
+    public static byte[] gzip(final File file) throws InternalException {
+        BufferedInputStream in = null;
+        try {
+            in = FileKit.getInputStream(file);
+            return gzip(in, (int) file.length());
+        } finally {
+            IoKit.closeQuietly(in);
+        }
+    }
+
+    /**
+     * Gzips an input stream.
+     *
+     * @param in The input stream.
+     * @return The compressed byte array.
+     * @throws InternalException for IO errors.
+     */
+    public static byte[] gzip(final InputStream in) throws InternalException {
+        return gzip(in, Normal._32);
+    }
+
+    /**
+     * Gzips an input stream.
+     *
+     * @param in     The input stream.
+     * @param length The estimated length.
+     * @return The compressed byte array.
+     * @throws InternalException for IO errors.
+     */
+    public static byte[] gzip(final InputStream in, final int length) throws InternalException {
+        final ByteArrayOutputStream bos = new ByteArrayOutputStream(length);
+        Gzip.of(in, bos).gzip().close();
+        return bos.toByteArray();
+    }
+
+    /**
+     * Lists all file names in a specified directory within a zip file.
+     *
+     * @param zipFile The `ZipFile` (will not be closed).
+     * @param dir     The directory prefix.
+     * @return A list of file names.
+     */
+    public static List<String> listFileNames(final ZipFile zipFile, String dir) {
+        if (StringKit.isNotBlank(dir)) {
+            dir = StringKit.addSuffixIfNot(dir, Symbol.SLASH);
+        }
+
+        final List<String> fileNames = new ArrayList<>();
+        String name;
+        for (final ZipEntry entry : new EnumerationIterator<>(zipFile.entries())) {
+            name = entry.getName();
+            if (StringKit.isEmpty(dir) || name.startsWith(dir)) {
+                final String nameSuffix = StringKit.removePrefix(name, dir);
+                if (StringKit.isNotEmpty(nameSuffix) && !StringKit.contains(nameSuffix, Symbol.C_SLASH)) {
+                    fileNames.add(nameSuffix);
+                }
+            }
+        }
+        return fileNames;
+    }
+
+    /**
+     * Gets a `JarFile` from a JAR file URL.
+     *
+     * @param jarFileUrl The JAR file URL.
+     * @return A `JarFile`.
+     * @throws InternalException for IO errors.
+     */
+    public static JarFile ofJar(String jarFileUrl) throws InternalException {
+        Assert.notBlank(jarFileUrl, "Jar file url is blank!");
+
+        if (jarFileUrl.startsWith(Normal.FILE_URL_PREFIX)) {
+            try {
+                jarFileUrl = UrlKit.toURI(jarFileUrl).getSchemeSpecificPart();
+            } catch (final InternalException e) {
+                jarFileUrl = jarFileUrl.substring(Normal.FILE_URL_PREFIX.length());
+            }
+        }
+        try {
+            return new JarFile(jarFileUrl);
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Opens the JAR file referenced by a URL, optionally using the URL connection cache. For connections other than
+     * {@link JarURLConnection}, extracts the archive path before a WAR or JAR separator when present.
+     * <p>
+     * When {@code useCaches} is {@code false}, the caller owns the returned JAR file and must close it. When it is
+     * {@code true}, the returned instance may be shared and must not be closed by the caller.
+     *
+     * @param url       The URL referencing the JAR file or an entry within it.
+     * @param useCaches Whether to allow the URL connection to use a cached JAR file.
+     * @return The JAR file.
+     * @throws InternalException If an I/O error occurs while opening the JAR file.
+     */
+    public static JarFile ofJar(final URL url, final boolean useCaches) throws InternalException {
+        try {
+            final URLConnection connection = url.openConnection();
+            if (connection instanceof JarURLConnection jarConnection) {
+                if (!useCaches) {
+                    jarConnection.setUseCaches(false);
+                }
+                return jarConnection.getJarFile();
+            }
+            final String urlFile = url.getFile();
+            int separatorIndex = urlFile.indexOf(Normal.WAR_URL_SEPARATOR);
+            if (separatorIndex == -1) {
+                separatorIndex = urlFile.indexOf(Normal.JAR_URL_SEPARATOR);
+            }
+            return separatorIndex != -1 ? ofJar(urlFile.substring(0, separatorIndex)) : new JarFile(urlFile);
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Reads and processes each `ZipEntry` in a `ZipFile`.
+     *
+     * @param zipFile  The `ZipFile`.
+     * @param consumer The consumer for each `ZipEntry`.
+     */
+    public static void read(final ZipFile zipFile, final ConsumerX<ZipEntry> consumer) {
+        try (final ZipReader reader = new ZipReader(zipFile)) {
+            reader.read(consumer);
+        }
+    }
+
+    /**
+     * Reads and processes each `ZipEntry` in a `ZipInputStream`.
+     *
+     * @param zipStream The `ZipInputStream`.
+     * @param consumer  The consumer for each `ZipEntry`.
+     */
+    public static void read(final ZipInputStream zipStream, final ConsumerX<ZipEntry> consumer) {
+        try (final ZipReader reader = new ZipReader(zipStream)) {
+            reader.read(consumer);
+        }
+    }
+
+    /**
+     * Converts a `File` to a `ZipFile`, handling potential encoding issues.
+     *
+     * @param file    The zip file.
+     * @param charset The charset to use for entry names.
+     * @return A `ZipFile`.
+     */
+    public static ZipFile toZipFile(final File file, java.nio.charset.Charset charset) {
+        if (null == charset) {
+            charset = Charset.UTF_8;
+        }
+        try {
+            return new ZipFile(file, charset);
+        } catch (final IOException e) {
+            if (e instanceof ZipException && e.getMessage().contains("invalid CEN header")) {
+                try {
+                    // Try with a different encoding
+                    return new ZipFile(file, Charset.UTF_8.equals(charset) ? Charset.GBK : Charset.UTF_8);
+                } catch (final IOException ex) {
+                    throw new InternalException(ex);
+                }
+            }
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Un-gzips a byte array into a string.
+     *
+     * @param buf     The compressed byte array.
+     * @param charset The charset.
+     * @return The decompressed string.
+     * @throws InternalException for IO errors.
+     */
+    public static String unGzip(final byte[] buf, final java.nio.charset.Charset charset) throws InternalException {
+        return StringKit.toString(unGzip(buf), charset);
+    }
+
+    /**
+     * Un-gzips a byte array.
+     *
+     * @param buf The compressed byte array.
+     * @return The decompressed byte array.
+     * @throws InternalException for IO errors.
+     */
+    public static byte[] unGzip(final byte[] buf) throws InternalException {
+        return unGzip(new ByteArrayInputStream(buf), buf.length);
+    }
+
+    /**
+     * Un-gzips an input stream.
+     *
+     * @param in The gzipped input stream.
+     * @return The decompressed byte array.
+     * @throws InternalException for IO errors.
+     */
+    public static byte[] unGzip(final InputStream in) throws InternalException {
+        return unGzip(in, Normal._32);
+    }
+
+    /**
+     * Un-gzips an input stream.
+     *
+     * @param in     The gzipped input stream.
+     * @param length The estimated length.
+     * @return The decompressed byte array.
+     * @throws InternalException for IO errors.
+     */
+    public static byte[] unGzip(final InputStream in, final int length) throws InternalException {
+        final FastByteArrayOutputStream bos = new FastByteArrayOutputStream(length);
+        Gzip.of(in, bos).unGzip().close();
+        return bos.toByteArray();
+    }
+
+    /**
+     * Unzips a file to a directory of the same name, using UTF-8 encoding.
+     *
+     * @param zipFilePath The path of the zip file.
+     * @return The destination directory.
+     * @throws InternalException for IO errors.
+     */
+    public static File unzip(final String zipFilePath) throws InternalException {
+        return unzip(zipFilePath, DEFAULT_CHARSET);
+    }
+
+    /**
+     * Unzips a file to a directory of the same name.
+     *
+     * @param zipFilePath The path of the zip file.
+     * @param charset     The charset to use.
+     * @return The destination directory.
+     * @throws InternalException for IO errors.
+     */
+    public static File unzip(final String zipFilePath, final java.nio.charset.Charset charset)
+            throws InternalException {
+        return unzip(FileKit.file(zipFilePath), charset);
+    }
+
+    /**
+     * Unzips a file to a directory of the same name, using UTF-8 encoding.
+     *
+     * @param zipFile The zip file.
+     * @return The destination directory.
+     * @throws InternalException for IO errors.
+     */
+    public static File unzip(final File zipFile) throws InternalException {
+        return unzip(zipFile, DEFAULT_CHARSET);
+    }
+
+    /**
+     * Unzips a file to a directory of the same name.
+     *
+     * @param zipFile The zip file.
+     * @param charset The charset to use.
+     * @return The destination directory.
+     * @throws InternalException for IO errors.
+     */
+    public static File unzip(final File zipFile, final java.nio.charset.Charset charset) throws InternalException {
+        final File destDir = FileKit.file(zipFile.getParentFile(), FileName.mainName(zipFile));
+        return unzip(zipFile, destDir, charset);
+    }
+
+    /**
+     * Unzips a file to a specified directory, using UTF-8 encoding.
+     *
+     * @param zipFilePath The path of the zip file.
+     * @param outFileDir  The destination directory.
+     * @return The destination directory.
+     * @throws InternalException for IO errors.
+     */
+    public static File unzip(final String zipFilePath, final String outFileDir) throws InternalException {
+        return unzip(zipFilePath, outFileDir, DEFAULT_CHARSET);
+    }
+
+    /**
+     * Unzips a file to a specified directory.
+     *
+     * @param zipFilePath The path of the zip file.
+     * @param outFileDir  The destination directory.
+     * @param charset     The charset to use.
+     * @return The destination directory.
+     * @throws InternalException for IO errors.
+     */
+    public static File unzip(final String zipFilePath, final String outFileDir, final java.nio.charset.Charset charset)
+            throws InternalException {
+        return unzip(FileKit.file(zipFilePath), FileKit.mkdir(outFileDir), charset);
+    }
+
+    /**
+     * Unzips a file to a specified directory, using UTF-8 encoding.
+     *
+     * @param zipFile The zip file.
+     * @param outFile The destination directory.
+     * @return The destination directory.
+     * @throws InternalException for IO errors.
+     */
+    public static File unzip(final File zipFile, final File outFile) throws InternalException {
+        return unzip(zipFile, outFile, DEFAULT_CHARSET);
+    }
+
+    /**
+     * Unzips a file to a specified directory.
+     *
+     * @param zipFile The zip file.
+     * @param outFile The destination directory.
+     * @param charset The charset to use.
+     * @return The destination directory.
+     */
+    public static File unzip(final File zipFile, final File outFile, final java.nio.charset.Charset charset) {
+        return unzip(toZipFile(zipFile, charset), outFile);
+    }
+
+    /**
+     * Unzips a `ZipFile` to a specified directory.
+     *
+     * @param zipFile The `ZipFile` (will be closed).
+     * @param outFile The destination directory.
+     * @return The destination directory.
+     * @throws InternalException for IO errors.
+     */
+    public static File unzip(final ZipFile zipFile, final File outFile) throws InternalException {
+        return unzip(zipFile, outFile, -1);
+    }
+
+    /**
+     * Unzips a `ZipFile` to a specified directory with a size limit to prevent zip bomb attacks.
+     *
+     * @param zipFile The `ZipFile` (will be closed).
+     * @param outFile The destination directory.
+     * @param limit   The maximum allowed size of uncompressed data in bytes.
+     * @return The destination directory.
+     * @throws InternalException for IO errors.
+     */
+    public static File unzip(final ZipFile zipFile, final File outFile, final long limit) throws InternalException {
+        if (outFile.exists() && outFile.isFile()) {
+            throw new IllegalArgumentException(
+                    StringKit.format("Target path [{}] exists and is a file!", outFile.getAbsolutePath()));
+        }
+        if (limit > 0) {
+            final Enumeration<? extends ZipEntry> zipEntries = zipFile.entries();
+            long zipFileSize = 0L;
+            ZipEntry zipEntry;
+            while (zipEntries.hasMoreElements()) {
+                zipEntry = zipEntries.nextElement();
+                zipFileSize += zipEntry.getSize();
+                if (zipFileSize > limit) {
+                    throw new IllegalArgumentException("The file size exceeds the limit");
+                }
+            }
+        }
+        try (final ZipReader reader = new ZipReader(zipFile)) {
+            reader.readTo(outFile);
+        }
+        return outFile;
+    }
+
+    /**
+     * Unzips a stream to a specified directory.
+     *
+     * @param in      The zip input stream (will be closed).
+     * @param outFile The destination directory.
+     * @param charset The charset to use.
+     * @return The destination directory.
+     * @throws InternalException for IO errors.
+     */
+    public static File unzip(final InputStream in, final File outFile, java.nio.charset.Charset charset)
+            throws InternalException {
+        if (null == charset) {
+            charset = DEFAULT_CHARSET;
+        }
+        return unzip(new ZipInputStream(in, charset), outFile);
+    }
+
+    /**
+     * Unzips a `ZipInputStream` to a specified directory.
+     *
+     * @param zipStream The zip input stream (will be closed).
+     * @param outFile   The destination directory.
+     * @return The destination directory.
+     * @throws InternalException for IO errors.
+     */
+    public static File unzip(final ZipInputStream zipStream, final File outFile) throws InternalException {
+        try (final ZipReader reader = new ZipReader(zipStream)) {
+            reader.readTo(outFile);
+        }
+        return outFile;
+    }
+
+    /**
+     * Extracts a specific file from a zip archive as a byte array.
+     *
+     * @param zipFilePath The path to the zip file.
+     * @param name        The name of the entry to extract.
+     * @return The content of the file as a byte array.
+     */
+    public static byte[] unzipFileBytes(final String zipFilePath, final String name) {
+        return unzipFileBytes(zipFilePath, DEFAULT_CHARSET, name);
+    }
+
+    /**
+     * Extracts a specific file from a zip archive as a byte array.
+     *
+     * @param zipFilePath The path to the zip file.
+     * @param charset     The charset to use.
+     * @param name        The name of the entry to extract.
+     * @return The content of the file as a byte array.
+     */
+    public static byte[] unzipFileBytes(
+            final String zipFilePath,
+            final java.nio.charset.Charset charset,
+            final String name) {
+        return unzipFileBytes(FileKit.file(zipFilePath), charset, name);
+    }
+
+    /**
+     * Extracts a specific file from a zip archive as a byte array.
+     *
+     * @param zipFile The zip file.
+     * @param name    The name of the entry to extract.
+     * @return The content of the file as a byte array.
+     */
+    public static byte[] unzipFileBytes(final File zipFile, final String name) {
+        return unzipFileBytes(zipFile, DEFAULT_CHARSET, name);
+    }
+
+    /**
+     * Extracts a specific file from a zip archive as a byte array.
+     *
+     * @param zipFile The zip file.
+     * @param charset The charset to use.
+     * @param name    The name of the entry to extract.
+     * @return The content of the file as a byte array.
+     */
+    public static byte[] unzipFileBytes(final File zipFile, final java.nio.charset.Charset charset, final String name) {
+        try (final ZipReader reader = ZipReader.of(zipFile, charset)) {
+            return IoKit.readBytes(reader.get(name));
+        }
+    }
+
+    /**
+     * Un-zlibs a byte array into a string.
+     *
+     * @param buf     The compressed byte array.
+     * @param charset The charset.
+     * @return The decompressed string.
+     */
+    public static String unZlib(final byte[] buf, final java.nio.charset.Charset charset) {
+        return StringKit.toString(unZlib(buf), charset);
+    }
+
+    /**
+     * Un-zlibs a byte array.
+     *
+     * @param buf The data.
+     * @return The decompressed byte array.
+     */
+    public static byte[] unZlib(final byte[] buf) {
+        return unZlib(new ByteArrayInputStream(buf), buf.length);
+    }
+
+    /**
+     * Un-zlibs an input stream.
+     *
+     * @param in The input stream.
+     * @return The decompressed byte array.
+     */
+    public static byte[] unZlib(final InputStream in) {
+        return unZlib(in, Normal._32);
+    }
+
+    /**
+     * Un-zlibs an input stream.
+     *
+     * @param in     The input stream.
+     * @param length The estimated length.
+     * @return The decompressed byte array.
+     */
+    public static byte[] unZlib(final InputStream in, final int length) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream(length);
+        Deflate.of(in, out, false).inflater();
+        return out.toByteArray();
+    }
+
+    /**
      * Zips a source file or directory into a zip file in the same directory, using UTF-8 encoding.
      *
      * @param srcPath The path of the source file.
@@ -377,344 +974,6 @@ public class ZipKit {
     }
 
     /**
-     * Unzips a file to a directory of the same name, using UTF-8 encoding.
-     *
-     * @param zipFilePath The path of the zip file.
-     * @return The destination directory.
-     * @throws InternalException for IO errors.
-     */
-    public static File unzip(final String zipFilePath) throws InternalException {
-        return unzip(zipFilePath, DEFAULT_CHARSET);
-    }
-
-    /**
-     * Unzips a file to a directory of the same name.
-     *
-     * @param zipFilePath The path of the zip file.
-     * @param charset     The charset to use.
-     * @return The destination directory.
-     * @throws InternalException for IO errors.
-     */
-    public static File unzip(final String zipFilePath, final java.nio.charset.Charset charset)
-            throws InternalException {
-        return unzip(FileKit.file(zipFilePath), charset);
-    }
-
-    /**
-     * Unzips a file to a directory of the same name, using UTF-8 encoding.
-     *
-     * @param zipFile The zip file.
-     * @return The destination directory.
-     * @throws InternalException for IO errors.
-     */
-    public static File unzip(final File zipFile) throws InternalException {
-        return unzip(zipFile, DEFAULT_CHARSET);
-    }
-
-    /**
-     * Unzips a file to a directory of the same name.
-     *
-     * @param zipFile The zip file.
-     * @param charset The charset to use.
-     * @return The destination directory.
-     * @throws InternalException for IO errors.
-     */
-    public static File unzip(final File zipFile, final java.nio.charset.Charset charset) throws InternalException {
-        final File destDir = FileKit.file(zipFile.getParentFile(), FileName.mainName(zipFile));
-        return unzip(zipFile, destDir, charset);
-    }
-
-    /**
-     * Unzips a file to a specified directory, using UTF-8 encoding.
-     *
-     * @param zipFilePath The path of the zip file.
-     * @param outFileDir  The destination directory.
-     * @return The destination directory.
-     * @throws InternalException for IO errors.
-     */
-    public static File unzip(final String zipFilePath, final String outFileDir) throws InternalException {
-        return unzip(zipFilePath, outFileDir, DEFAULT_CHARSET);
-    }
-
-    /**
-     * Unzips a file to a specified directory.
-     *
-     * @param zipFilePath The path of the zip file.
-     * @param outFileDir  The destination directory.
-     * @param charset     The charset to use.
-     * @return The destination directory.
-     * @throws InternalException for IO errors.
-     */
-    public static File unzip(final String zipFilePath, final String outFileDir, final java.nio.charset.Charset charset)
-            throws InternalException {
-        return unzip(FileKit.file(zipFilePath), FileKit.mkdir(outFileDir), charset);
-    }
-
-    /**
-     * Unzips a file to a specified directory, using UTF-8 encoding.
-     *
-     * @param zipFile The zip file.
-     * @param outFile The destination directory.
-     * @return The destination directory.
-     * @throws InternalException for IO errors.
-     */
-    public static File unzip(final File zipFile, final File outFile) throws InternalException {
-        return unzip(zipFile, outFile, DEFAULT_CHARSET);
-    }
-
-    /**
-     * Unzips a file to a specified directory.
-     *
-     * @param zipFile The zip file.
-     * @param outFile The destination directory.
-     * @param charset The charset to use.
-     * @return The destination directory.
-     */
-    public static File unzip(final File zipFile, final File outFile, final java.nio.charset.Charset charset) {
-        return unzip(toZipFile(zipFile, charset), outFile);
-    }
-
-    /**
-     * Unzips a `ZipFile` to a specified directory.
-     *
-     * @param zipFile The `ZipFile` (will be closed).
-     * @param outFile The destination directory.
-     * @return The destination directory.
-     * @throws InternalException for IO errors.
-     */
-    public static File unzip(final ZipFile zipFile, final File outFile) throws InternalException {
-        return unzip(zipFile, outFile, -1);
-    }
-
-    /**
-     * Unzips a `ZipFile` to a specified directory with a size limit to prevent zip bomb attacks.
-     *
-     * @param zipFile The `ZipFile` (will be closed).
-     * @param outFile The destination directory.
-     * @param limit   The maximum allowed size of uncompressed data in bytes.
-     * @return The destination directory.
-     * @throws InternalException for IO errors.
-     */
-    public static File unzip(final ZipFile zipFile, final File outFile, final long limit) throws InternalException {
-        if (outFile.exists() && outFile.isFile()) {
-            throw new IllegalArgumentException(
-                    StringKit.format("Target path [{}] exists and is a file!", outFile.getAbsolutePath()));
-        }
-        if (limit > 0) {
-            final Enumeration<? extends ZipEntry> zipEntries = zipFile.entries();
-            long zipFileSize = 0L;
-            ZipEntry zipEntry;
-            while (zipEntries.hasMoreElements()) {
-                zipEntry = zipEntries.nextElement();
-                zipFileSize += zipEntry.getSize();
-                if (zipFileSize > limit) {
-                    throw new IllegalArgumentException("The file size exceeds the limit");
-                }
-            }
-        }
-        try (final ZipReader reader = new ZipReader(zipFile)) {
-            reader.readTo(outFile);
-        }
-        return outFile;
-    }
-
-    /**
-     * Unzips a stream to a specified directory.
-     *
-     * @param in      The zip input stream (will be closed).
-     * @param outFile The destination directory.
-     * @param charset The charset to use.
-     * @return The destination directory.
-     * @throws InternalException for IO errors.
-     */
-    public static File unzip(final InputStream in, final File outFile, java.nio.charset.Charset charset)
-            throws InternalException {
-        if (null == charset) {
-            charset = DEFAULT_CHARSET;
-        }
-        return unzip(new ZipInputStream(in, charset), outFile);
-    }
-
-    /**
-     * Unzips a `ZipInputStream` to a specified directory.
-     *
-     * @param zipStream The zip input stream (will be closed).
-     * @param outFile   The destination directory.
-     * @return The destination directory.
-     * @throws InternalException for IO errors.
-     */
-    public static File unzip(final ZipInputStream zipStream, final File outFile) throws InternalException {
-        try (final ZipReader reader = new ZipReader(zipStream)) {
-            reader.readTo(outFile);
-        }
-        return outFile;
-    }
-
-    /**
-     * Extracts a specific file from a zip archive as a byte array.
-     *
-     * @param zipFilePath The path to the zip file.
-     * @param name        The name of the entry to extract.
-     * @return The content of the file as a byte array.
-     */
-    public static byte[] unzipFileBytes(final String zipFilePath, final String name) {
-        return unzipFileBytes(zipFilePath, DEFAULT_CHARSET, name);
-    }
-
-    /**
-     * Extracts a specific file from a zip archive as a byte array.
-     *
-     * @param zipFilePath The path to the zip file.
-     * @param charset     The charset to use.
-     * @param name        The name of the entry to extract.
-     * @return The content of the file as a byte array.
-     */
-    public static byte[] unzipFileBytes(
-            final String zipFilePath,
-            final java.nio.charset.Charset charset,
-            final String name) {
-        return unzipFileBytes(FileKit.file(zipFilePath), charset, name);
-    }
-
-    /**
-     * Extracts a specific file from a zip archive as a byte array.
-     *
-     * @param zipFile The zip file.
-     * @param name    The name of the entry to extract.
-     * @return The content of the file as a byte array.
-     */
-    public static byte[] unzipFileBytes(final File zipFile, final String name) {
-        return unzipFileBytes(zipFile, DEFAULT_CHARSET, name);
-    }
-
-    /**
-     * Extracts a specific file from a zip archive as a byte array.
-     *
-     * @param zipFile The zip file.
-     * @param charset The charset to use.
-     * @param name    The name of the entry to extract.
-     * @return The content of the file as a byte array.
-     */
-    public static byte[] unzipFileBytes(final File zipFile, final java.nio.charset.Charset charset, final String name) {
-        try (final ZipReader reader = ZipReader.of(zipFile, charset)) {
-            return IoKit.readBytes(reader.get(name));
-        }
-    }
-
-    /**
-     * Gzips a string.
-     *
-     * @param content The string to compress.
-     * @param charset The charset to use.
-     * @return The compressed byte array.
-     * @throws InternalException for IO errors.
-     */
-    public static byte[] gzip(final String content, final java.nio.charset.Charset charset) throws InternalException {
-        return gzip(ByteKit.toBytes(content, charset));
-    }
-
-    /**
-     * Gzips a byte array.
-     *
-     * @param buf The byte array to compress.
-     * @return The compressed byte array.
-     * @throws InternalException for IO errors.
-     */
-    public static byte[] gzip(final byte[] buf) throws InternalException {
-        return gzip(new ByteArrayInputStream(buf), buf.length);
-    }
-
-    /**
-     * Gzips a file.
-     *
-     * @param file The file to compress.
-     * @return The compressed byte array.
-     * @throws InternalException for IO errors.
-     */
-    public static byte[] gzip(final File file) throws InternalException {
-        BufferedInputStream in = null;
-        try {
-            in = FileKit.getInputStream(file);
-            return gzip(in, (int) file.length());
-        } finally {
-            IoKit.closeQuietly(in);
-        }
-    }
-
-    /**
-     * Gzips an input stream.
-     *
-     * @param in The input stream.
-     * @return The compressed byte array.
-     * @throws InternalException for IO errors.
-     */
-    public static byte[] gzip(final InputStream in) throws InternalException {
-        return gzip(in, Normal._32);
-    }
-
-    /**
-     * Gzips an input stream.
-     *
-     * @param in     The input stream.
-     * @param length The estimated length.
-     * @return The compressed byte array.
-     * @throws InternalException for IO errors.
-     */
-    public static byte[] gzip(final InputStream in, final int length) throws InternalException {
-        final ByteArrayOutputStream bos = new ByteArrayOutputStream(length);
-        Gzip.of(in, bos).gzip().close();
-        return bos.toByteArray();
-    }
-
-    /**
-     * Un-gzips a byte array into a string.
-     *
-     * @param buf     The compressed byte array.
-     * @param charset The charset.
-     * @return The decompressed string.
-     * @throws InternalException for IO errors.
-     */
-    public static String unGzip(final byte[] buf, final java.nio.charset.Charset charset) throws InternalException {
-        return StringKit.toString(unGzip(buf), charset);
-    }
-
-    /**
-     * Un-gzips a byte array.
-     *
-     * @param buf The compressed byte array.
-     * @return The decompressed byte array.
-     * @throws InternalException for IO errors.
-     */
-    public static byte[] unGzip(final byte[] buf) throws InternalException {
-        return unGzip(new ByteArrayInputStream(buf), buf.length);
-    }
-
-    /**
-     * Un-gzips an input stream.
-     *
-     * @param in The gzipped input stream.
-     * @return The decompressed byte array.
-     * @throws InternalException for IO errors.
-     */
-    public static byte[] unGzip(final InputStream in) throws InternalException {
-        return unGzip(in, Normal._32);
-    }
-
-    /**
-     * Un-gzips an input stream.
-     *
-     * @param in     The gzipped input stream.
-     * @param length The estimated length.
-     * @return The decompressed byte array.
-     * @throws InternalException for IO errors.
-     */
-    public static byte[] unGzip(final InputStream in, final int length) throws InternalException {
-        final FastByteArrayOutputStream bos = new FastByteArrayOutputStream(length);
-        Gzip.of(in, bos).unGzip().close();
-        return bos.toByteArray();
-    }
-
-    /**
      * Zlib compresses a string.
      *
      * @param content The string to compress.
@@ -777,265 +1036,6 @@ public class ZipKit {
         final ByteArrayOutputStream out = new ByteArrayOutputStream(length);
         Deflate.of(in, out, false).deflater(level).close();
         return out.toByteArray();
-    }
-
-    /**
-     * Un-zlibs a byte array into a string.
-     *
-     * @param buf     The compressed byte array.
-     * @param charset The charset.
-     * @return The decompressed string.
-     */
-    public static String unZlib(final byte[] buf, final java.nio.charset.Charset charset) {
-        return StringKit.toString(unZlib(buf), charset);
-    }
-
-    /**
-     * Un-zlibs a byte array.
-     *
-     * @param buf The data.
-     * @return The decompressed byte array.
-     */
-    public static byte[] unZlib(final byte[] buf) {
-        return unZlib(new ByteArrayInputStream(buf), buf.length);
-    }
-
-    /**
-     * Un-zlibs an input stream.
-     *
-     * @param in The input stream.
-     * @return The decompressed byte array.
-     */
-    public static byte[] unZlib(final InputStream in) {
-        return unZlib(in, Normal._32);
-    }
-
-    /**
-     * Un-zlibs an input stream.
-     *
-     * @param in     The input stream.
-     * @param length The estimated length.
-     * @return The decompressed byte array.
-     */
-    public static byte[] unZlib(final InputStream in, final int length) {
-        final ByteArrayOutputStream out = new ByteArrayOutputStream(length);
-        Deflate.of(in, out, false).inflater();
-        return out.toByteArray();
-    }
-
-    /**
-     * Gets an input stream for a specific entry in a zip file.
-     *
-     * @param zipFile The zip file.
-     * @param charset The charset.
-     * @param path    The path of the entry.
-     * @return The `InputStream` for the entry, or `null` if not found.
-     */
-    public static InputStream get(final File zipFile, final java.nio.charset.Charset charset, final String path) {
-        return get(toZipFile(zipFile, charset), path);
-    }
-
-    /**
-     * Gets an input stream for a specific entry in a zip file.
-     *
-     * @param zipFile The `ZipFile`.
-     * @param path    The path of the entry.
-     * @return The `InputStream` for the entry, or `null` if not found.
-     */
-    public static InputStream get(final ZipFile zipFile, final String path) {
-        final ZipEntry entry = zipFile.getEntry(path);
-        if (null != entry) {
-            return getStream(zipFile, entry);
-        }
-        return null;
-    }
-
-    /**
-     * Reads and processes each `ZipEntry` in a `ZipFile`.
-     *
-     * @param zipFile  The `ZipFile`.
-     * @param consumer The consumer for each `ZipEntry`.
-     */
-    public static void read(final ZipFile zipFile, final ConsumerX<ZipEntry> consumer) {
-        try (final ZipReader reader = new ZipReader(zipFile)) {
-            reader.read(consumer);
-        }
-    }
-
-    /**
-     * Reads and processes each `ZipEntry` in a `ZipInputStream`.
-     *
-     * @param zipStream The `ZipInputStream`.
-     * @param consumer  The consumer for each `ZipEntry`.
-     */
-    public static void read(final ZipInputStream zipStream, final ConsumerX<ZipEntry> consumer) {
-        try (final ZipReader reader = new ZipReader(zipStream)) {
-            reader.read(consumer);
-        }
-    }
-
-    /**
-     * Appends a new file or directory to an existing zip file.
-     *
-     * @param zipPath        The path to the zip file.
-     * @param appendFilePath The path of the file or directory to append.
-     * @param options        Copy options.
-     * @throws InternalException for IO errors.
-     */
-    public static void append(final Path zipPath, final Path appendFilePath, final CopyOption... options)
-            throws InternalException {
-        try (final FileSystem zipFileSystem = FileKit.createZip(zipPath.toString())) {
-            if (Files.isDirectory(appendFilePath)) {
-                Path source = appendFilePath.getParent();
-                if (null == source) {
-                    source = appendFilePath;
-                }
-                Files.walkFileTree(appendFilePath, new ZipCopyVisitor(source, zipFileSystem, options));
-            } else {
-                Files.copy(appendFilePath, zipFileSystem.getPath(PathResolve.getName(appendFilePath)), options);
-            }
-        } catch (final FileAlreadyExistsException ignored) {
-            // ignore if file already exists and not overwriting
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Converts a `File` to a `ZipFile`, handling potential encoding issues.
-     *
-     * @param file    The zip file.
-     * @param charset The charset to use for entry names.
-     * @return A `ZipFile`.
-     */
-    public static ZipFile toZipFile(final File file, java.nio.charset.Charset charset) {
-        if (null == charset) {
-            charset = Charset.UTF_8;
-        }
-        try {
-            return new ZipFile(file, charset);
-        } catch (final IOException e) {
-            if (e instanceof ZipException && e.getMessage().contains("invalid CEN header")) {
-                try {
-                    // Try with a different encoding
-                    return new ZipFile(file, Charset.UTF_8.equals(charset) ? Charset.GBK : Charset.UTF_8);
-                } catch (final IOException ex) {
-                    throw new InternalException(ex);
-                }
-            }
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Gets the `InputStream` for a specific `ZipEntry`.
-     *
-     * @param zipFile  The `ZipFile`.
-     * @param zipEntry The `ZipEntry`.
-     * @return The `InputStream`.
-     */
-    public static InputStream getStream(final ZipFile zipFile, final ZipEntry zipEntry) {
-        try {
-            return new LimitedInputStream(zipFile.getInputStream(zipEntry), zipEntry.getSize());
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Gets a `ZipOutputStream`.
-     *
-     * @param out     The target output stream.
-     * @param charset The charset.
-     * @return A `ZipOutputStream`.
-     */
-    public static ZipOutputStream getZipOutputStream(final OutputStream out, final java.nio.charset.Charset charset) {
-        if (out instanceof ZipOutputStream) {
-            return (ZipOutputStream) out;
-        }
-        return new ZipOutputStream(out, charset);
-    }
-
-    /**
-     * Lists all file names in a specified directory within a zip file.
-     *
-     * @param zipFile The `ZipFile` (will not be closed).
-     * @param dir     The directory prefix.
-     * @return A list of file names.
-     */
-    public static List<String> listFileNames(final ZipFile zipFile, String dir) {
-        if (StringKit.isNotBlank(dir)) {
-            dir = StringKit.addSuffixIfNot(dir, Symbol.SLASH);
-        }
-
-        final List<String> fileNames = new ArrayList<>();
-        String name;
-        for (final ZipEntry entry : new EnumerationIterator<>(zipFile.entries())) {
-            name = entry.getName();
-            if (StringKit.isEmpty(dir) || name.startsWith(dir)) {
-                final String nameSuffix = StringKit.removePrefix(name, dir);
-                if (StringKit.isNotEmpty(nameSuffix) && !StringKit.contains(nameSuffix, Symbol.C_SLASH)) {
-                    fileNames.add(nameSuffix);
-                }
-            }
-        }
-        return fileNames;
-    }
-
-    /**
-     * Gets a `JarFile` from a JAR file URL.
-     *
-     * @param jarFileUrl The JAR file URL.
-     * @return A `JarFile`.
-     * @throws InternalException for IO errors.
-     */
-    public static JarFile ofJar(String jarFileUrl) throws InternalException {
-        Assert.notBlank(jarFileUrl, "Jar file url is blank!");
-
-        if (jarFileUrl.startsWith(Normal.FILE_URL_PREFIX)) {
-            try {
-                jarFileUrl = UrlKit.toURI(jarFileUrl).getSchemeSpecificPart();
-            } catch (final InternalException e) {
-                jarFileUrl = jarFileUrl.substring(Normal.FILE_URL_PREFIX.length());
-            }
-        }
-        try {
-            return new JarFile(jarFileUrl);
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Opens the JAR file referenced by a URL, optionally using the URL connection cache. For connections other than
-     * {@link JarURLConnection}, extracts the archive path before a WAR or JAR separator when present.
-     * <p>
-     * When {@code useCaches} is {@code false}, the caller owns the returned JAR file and must close it. When it is
-     * {@code true}, the returned instance may be shared and must not be closed by the caller.
-     *
-     * @param url       The URL referencing the JAR file or an entry within it.
-     * @param useCaches Whether to allow the URL connection to use a cached JAR file.
-     * @return The JAR file.
-     * @throws InternalException If an I/O error occurs while opening the JAR file.
-     */
-    public static JarFile ofJar(final URL url, final boolean useCaches) throws InternalException {
-        try {
-            final URLConnection connection = url.openConnection();
-            if (connection instanceof JarURLConnection jarConnection) {
-                if (!useCaches) {
-                    jarConnection.setUseCaches(false);
-                }
-                return jarConnection.getJarFile();
-            }
-            final String urlFile = url.getFile();
-            int separatorIndex = urlFile.indexOf(Normal.WAR_URL_SEPARATOR);
-            if (separatorIndex == -1) {
-                separatorIndex = urlFile.indexOf(Normal.JAR_URL_SEPARATOR);
-            }
-            return separatorIndex != -1 ? ofJar(urlFile.substring(0, separatorIndex)) : new JarFile(urlFile);
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
     }
 
     /**

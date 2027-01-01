@@ -81,30 +81,6 @@ public class CacheConfiguration {
     }
 
     /**
-     * Creates the context-owned cache factory.
-     *
-     * @return the cache factory selected from the configured cache type
-     */
-    @Bean
-    @ConditionalOnMissingBean(Factory.class)
-    public Factory factory() {
-        return new Factory();
-    }
-
-    /**
-     * Creates the default cache backend from {@code bus.cache.*}.
-     *
-     * @param factory shared cache factory
-     * @return default cache backend
-     */
-    @Bean("defaultCache")
-    @Primary
-    @ConditionalOnMissingBean(name = "defaultCache")
-    public CacheX<String, Object> defaultCache(Factory factory) {
-        return factory.initialize(this.properties);
-    }
-
-    /**
      * Creates the {@link AspectjCacheProxy} bean.
      * <p>
      * Uses the named default backend when no explicit cache map is supplied.
@@ -145,6 +121,30 @@ public class CacheConfiguration {
                     e.getClass().getSimpleName());
             throw new IllegalArgumentException("Failed to configure cache: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Creates the default cache backend from {@code bus.cache.*}.
+     *
+     * @param factory shared cache factory
+     * @return default cache backend
+     */
+    @Bean("defaultCache")
+    @Primary
+    @ConditionalOnMissingBean(name = "defaultCache")
+    public CacheX<String, Object> defaultCache(Factory factory) {
+        return factory.initialize(this.properties);
+    }
+
+    /**
+     * Creates the context-owned cache factory.
+     *
+     * @return the cache factory selected from the configured cache type
+     */
+    @Bean
+    @ConditionalOnMissingBean(Factory.class)
+    public Factory factory() {
+        return new Factory();
     }
 
     /**

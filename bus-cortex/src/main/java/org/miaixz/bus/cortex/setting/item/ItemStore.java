@@ -30,6 +30,16 @@ import java.util.Set;
 public interface ItemStore {
 
     /**
+     * Atomically creates or updates current state; null expectation means insert only. Advances edition once; no
+     * Revision writes.
+     *
+     * @param next            protected current definition to create or update
+     * @param expectedEdition expected current edition, or null for insert only
+     * @return committed current definition with its resulting edition
+     */
+    Item compareAndSet(Item next, Long expectedEdition);
+
+    /**
      * Reads an exact tenant-qualified current definition.
      *
      * @param tenant exact tenant identifier
@@ -54,15 +64,5 @@ public interface ItemStore {
      * @return current definitions matching the requested page
      */
     List<Item> query(ItemScope scope);
-
-    /**
-     * Atomically creates or updates current state; null expectation means insert only. Advances edition once; no
-     * Revision writes.
-     *
-     * @param next            protected current definition to create or update
-     * @param expectedEdition expected current edition, or null for insert only
-     * @return committed current definition with its resulting edition
-     */
-    Item compareAndSet(Item next, Long expectedEdition);
 
 }

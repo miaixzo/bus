@@ -33,8 +33,8 @@ import org.miaixz.bus.core.lang.Keys;
  * <p>
  * The goal is to strive to create a full-stack technical solution that enables the rapid implementation of business
  * requirements, covering everything from the foundational framework - distributed microservice architecture -
- * continuous integration - automated deployment - system monitoring, and more. Additionally, the encapsulated utilities
- * cover strings, numbers, collections, encoding, dates, files, IO, encryption/decryption, JSON, HTTP clients, etc.
+ * continuous integration - automated deployment - system monitoring, and more. The framework includes APIs for text,
+ * numbers, collections, encoding, dates, file I/O, cryptography, JSON, and HTTP clients.
  *
  * <p>
  * Contributions in all forms are welcome, including but not limited to optimizations, feature additions, improvements

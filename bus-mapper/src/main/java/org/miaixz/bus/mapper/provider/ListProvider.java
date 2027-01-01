@@ -58,6 +58,12 @@ public class ListProvider {
         Assert.notEmpty(list, "Parameter cannot be empty");
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 return "INSERT INTO " + entity.tableName() + Symbol.PARENTHESE_LEFT + entity.insertColumnList()
@@ -89,6 +95,12 @@ public class ListProvider {
         Assert.notEmpty(list, "Parameter cannot be empty");
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 List<ColumnMeta> idColumns = entity.idColumns();
@@ -144,6 +156,12 @@ public class ListProvider {
         Assert.notEmpty(list, "Parameter cannot be empty");
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 List<ColumnMeta> idColumns = entity.idColumns();

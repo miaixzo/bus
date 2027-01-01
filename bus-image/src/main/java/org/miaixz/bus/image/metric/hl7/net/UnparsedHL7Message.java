@@ -29,7 +29,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.metric.hl7.HL7Segment;
 
 /**
- * Represents the UnparsedHL7Message type.
+ * Retains raw HL7 message bytes and lazily parses the header and supported hexadecimal escapes.
  *
  * @author Kimi Liu
  */
@@ -79,55 +79,60 @@ public class UnparsedHL7Message implements Serializable {
     }
 
     /**
-     * Executes the unescape xdddd operation.
+     * Returns the string representation.
      *
-     * @param data the data.
-     * @return the operation result.
+     * @return the string representation.
      */
-    private static byte[] unescapeXdddd(byte[] data) {
-        int[] pos = findEscapeXdddd(data);
-        return pos.length == 0 ? data : replaceXdddd(data, pos);
-    }
-
-    /**
-     * Executes the replace xdddd operation.
-     *
-     * @param src the src.
-     * @param pos the pos.
-     * @return the operation result.
-     */
-    private static byte[] replaceXdddd(byte[] src, int[] pos) {
-        byte[] dest = new byte[src.length - calcLengthDecrement(pos)];
-        int srcPos = 0;
-        int destPos = 0;
-        int i = 0;
-        do {
-            int length = pos[i] - srcPos - 2;
-            System.arraycopy(src, srcPos, dest, destPos, length);
-            srcPos += length;
-            length = replaceXdddd(src, pos[i], pos[++i], dest, destPos += length);
-            srcPos += 3 + length;
-            destPos += length / 2;
-        } while (++i < pos.length);
-        System.arraycopy(src, srcPos, dest, destPos, src.length - srcPos);
-        return dest;
-    }
-
-    /**
-     * Executes the replace xdddd operation.
-     *
-     * @param src        the src.
-     * @param beginIndex the begin index.
-     * @param endIndex   the end index.
-     * @param dest       the dest.
-     * @param destPos    the dest pos.
-     * @return the operation result.
-     */
-    private static int replaceXdddd(byte[] src, int beginIndex, int endIndex, byte[] dest, int destPos) {
-        for (int i = beginIndex; i < endIndex;) {
-            dest[destPos++] = (byte) parseHex(src[i++], src[i++]);
+    @Override
+    public String toString() {
+        if (mshLength == 0) {
+            int mshlen = 0;
+            while (mshlen < data.length && data[mshlen] != Symbol.C_CR)
+                mshlen++;
+            mshLength = mshlen;
         }
-        return endIndex - beginIndex;
+        return new String(data, 0, mshLength);
+    }
+
+    /**
+     * Executes the data operation.
+     *
+     * @return the operation result.
+     */
+    public byte[] data() {
+        return data;
+    }
+
+    /**
+     * Gets the serial no.
+     *
+     * @return the serial no.
+     */
+    public int getSerialNo() {
+        return serialNo;
+    }
+
+    /**
+     * Executes the msh operation.
+     *
+     * @return the operation result.
+     */
+    public HL7Segment msh() {
+        init();
+        return msh;
+    }
+
+    /**
+     * Return HL7 message with unescaped hexdata from \Xdddd\ escape sequences. Does not unescape \Xdddd\ escape
+     * sequences which contains a field separator, component separator, subcomponent separator, repetition separator or
+     * escape character.
+     *
+     * @return HL7 message with unescaped hexdata from \Xdddd\ escape sequences
+     */
+    public byte[] unescapeXdddd() {
+        if (unescapeXdddd == null)
+            unescapeXdddd = unescapeXdddd(data);
+        return unescapeXdddd;
     }
 
     /**
@@ -173,28 +178,14 @@ public class UnparsedHL7Message implements Serializable {
     }
 
     /**
-     * Executes the valid hex and no separator operation.
-     *
-     * @param data       the data.
-     * @param beginIndex the begin index.
-     * @param endIndex   the end index.
-     * @return true if the condition is met; otherwise false.
+     * Executes the init operation.
      */
-    private static boolean validHexAndNoSeparator(byte[] data, int beginIndex, int endIndex) {
-        if (((endIndex - beginIndex) & 1) != 0)
-            return false;
-        int d;
-        for (int i = beginIndex; i < endIndex;) {
-            if ((d = parseHex(data[i++], data[i++])) < 0 || d == data[3] // field separator
-                    || d == data[4] // component separator
-                    || d == data[5] // repetition separator
-                    || d == data[6] // escape character
-                    || d == data[7] // subcomponent separator
-            ) {
-                return false;
-            }
+    private void init() {
+        if (msh == null) {
+            ParsePosition pos = new ParsePosition(0);
+            msh = HL7Segment.parseMSH(data, data.length, pos);
+            mshLength = pos.getIndex();
         }
-        return true;
     }
 
     /**
@@ -230,71 +221,80 @@ public class UnparsedHL7Message implements Serializable {
     }
 
     /**
-     * Executes the msh operation.
+     * Executes the replace xdddd operation.
      *
+     * @param src the src.
+     * @param pos the pos.
      * @return the operation result.
      */
-    public HL7Segment msh() {
-        init();
-        return msh;
+    private static byte[] replaceXdddd(byte[] src, int[] pos) {
+        byte[] dest = new byte[src.length - calcLengthDecrement(pos)];
+        int srcPos = 0;
+        int destPos = 0;
+        int i = 0;
+        do {
+            int length = pos[i] - srcPos - 2;
+            System.arraycopy(src, srcPos, dest, destPos, length);
+            srcPos += length;
+            length = replaceXdddd(src, pos[i], pos[++i], dest, destPos += length);
+            srcPos += 3 + length;
+            destPos += length / 2;
+        } while (++i < pos.length);
+        System.arraycopy(src, srcPos, dest, destPos, src.length - srcPos);
+        return dest;
     }
 
     /**
-     * Gets the serial no.
+     * Executes the replace xdddd operation.
      *
-     * @return the serial no.
-     */
-    public int getSerialNo() {
-        return serialNo;
-    }
-
-    /**
-     * Executes the init operation.
-     */
-    private void init() {
-        if (msh == null) {
-            ParsePosition pos = new ParsePosition(0);
-            msh = HL7Segment.parseMSH(data, data.length, pos);
-            mshLength = pos.getIndex();
-        }
-    }
-
-    /**
-     * Executes the data operation.
-     *
+     * @param src        the src.
+     * @param beginIndex the begin index.
+     * @param endIndex   the end index.
+     * @param dest       the dest.
+     * @param destPos    the dest pos.
      * @return the operation result.
      */
-    public byte[] data() {
-        return data;
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        if (mshLength == 0) {
-            int mshlen = 0;
-            while (mshlen < data.length && data[mshlen] != Symbol.C_CR)
-                mshlen++;
-            mshLength = mshlen;
+    private static int replaceXdddd(byte[] src, int beginIndex, int endIndex, byte[] dest, int destPos) {
+        for (int i = beginIndex; i < endIndex;) {
+            dest[destPos++] = (byte) parseHex(src[i++], src[i++]);
         }
-        return new String(data, 0, mshLength);
+        return endIndex - beginIndex;
     }
 
     /**
-     * Return HL7 message with unescaped hexdata from \Xdddd\ escape sequences. Does not unescape \Xdddd\ escape
-     * sequences which contains a field separator, component separator, subcomponent separator, repetition separator or
-     * escape character.
+     * Executes the unescape xdddd operation.
      *
-     * @return HL7 message with unescaped hexdata from \Xdddd\ escape sequences
+     * @param data the data.
+     * @return the operation result.
      */
-    public byte[] unescapeXdddd() {
-        if (unescapeXdddd == null)
-            unescapeXdddd = unescapeXdddd(data);
-        return unescapeXdddd;
+    private static byte[] unescapeXdddd(byte[] data) {
+        int[] pos = findEscapeXdddd(data);
+        return pos.length == 0 ? data : replaceXdddd(data, pos);
+    }
+
+    /**
+     * Executes the valid hex and no separator operation.
+     *
+     * @param data       the data.
+     * @param beginIndex the begin index.
+     * @param endIndex   the end index.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean validHexAndNoSeparator(byte[] data, int beginIndex, int endIndex) {
+        if (((endIndex - beginIndex) & 1) != 0)
+            return false;
+        int d;
+        for (int i = beginIndex; i < endIndex;) {
+            if ((d = parseHex(data[i++], data[i++])) < 0 || d == data[3] // field separator
+                    || d == data[4] // component separator
+                    || d == data[5] // repetition separator
+                    || d == data[6] // escape character
+                    || d == data[7] // subcomponent separator
+            ) {
+                return false;
+            }
+        }
+        return true;
     }
 
 }

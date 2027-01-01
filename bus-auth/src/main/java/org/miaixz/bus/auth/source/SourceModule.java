@@ -37,6 +37,20 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 public interface SourceModule {
 
     /**
+     * Returns exact Source choices in deterministic management order.
+     *
+     * @return immutable non-empty descriptor list
+     */
+    List<SourceDescriptor> descriptors();
+
+    /**
+     * Returns drivers in deterministic assembly order.
+     *
+     * @return immutable non-empty driver list
+     */
+    List<SourceDriver<?>> drivers();
+
+    /**
      * Creates an explicit module for one custom driver and its complete descriptor set.
      *
      * @param driver      custom Source driver
@@ -52,25 +66,10 @@ public interface SourceModule {
     }
 
     /**
-     * Returns drivers in deterministic assembly order.
-     *
-     * @return immutable non-empty driver list
-     */
-    List<SourceDriver<?>> drivers();
-
-    /**
-     * Returns exact Source choices in deterministic management order.
-     *
-     * @return immutable non-empty descriptor list
-     */
-    List<SourceDescriptor> descriptors();
-
-    /**
      * Stores the explicitly supplied custom driver and descriptors without adding inferred facts.
      *
      * @param drivers     immutable driver list
      * @param descriptors immutable descriptor list
-     * @author Kimi Liu
      */
     record Fixed(List<SourceDriver<?>> drivers, List<SourceDescriptor> descriptors) implements SourceModule {
 

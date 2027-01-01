@@ -32,17 +32,6 @@ import java.lang.reflect.Type;
 public interface ValueProvider<K> {
 
     /**
-     * Retrieves the value associated with the given key. The returned value generally needs to match the type being
-     * injected. If it does not match, a default conversion will be attempted using
-     * {@code Convert#convert(Type, Object)}.
-     *
-     * @param key       The parameter name in the Bean object.
-     * @param valueType The type of the value being injected.
-     * @return The value corresponding to the parameter name.
-     */
-    Object value(K key, Type valueType);
-
-    /**
      * Checks if the value provider contains the specified key. If it does not contain the key, injection is ignored.
      * The significance of this method is that for some value providers (e.g., Map), a key might exist but its value is
      * {@code null}. If this {@code null} value needs to be injected, this method is used to determine if the key is
@@ -52,5 +41,16 @@ public interface ValueProvider<K> {
      * @return {@code true} if the specified key is contained, {@code false} otherwise.
      */
     boolean containsKey(K key);
+
+    /**
+     * Retrieves the value associated with the given key. The returned value generally needs to match the type being
+     * injected. If it does not match, a default conversion will be attempted using
+     * {@code Convert#convert(Type, Object)}.
+     *
+     * @param key       The parameter name in the Bean object.
+     * @param valueType The type of the value being injected.
+     * @return The value corresponding to the parameter name.
+     */
+    Object value(K key, Type valueType);
 
 }

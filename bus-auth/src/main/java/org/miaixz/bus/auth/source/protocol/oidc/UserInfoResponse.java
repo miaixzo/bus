@@ -106,101 +106,6 @@ public record UserInfoResponse(Subject subject, Optional<Name> name, Optional<Ad
     }
 
     /**
-     * Identifies UserInfo claims represented by typed components.
-     *
-     * @param name exact case-sensitive claim name
-     * @return {@code true} when the claim belongs to the typed UserInfo vocabulary
-     */
-    private static boolean standard(final String name) {
-        return switch (name) {
-            case JwtClaims.SUBJECT, OpenIdConnect.Claims.NAME, OpenIdConnect.Claims.GIVEN_NAME, OpenIdConnect.Claims.FAMILY_NAME, OpenIdConnect.Claims.MIDDLE_NAME, OpenIdConnect.Claims.NICKNAME, OpenIdConnect.Claims.PREFERRED_USERNAME, OpenIdConnect.Claims.PROFILE, OpenIdConnect.Claims.PICTURE, OpenIdConnect.Claims.WEBSITE, OpenIdConnect.Claims.EMAIL, OpenIdConnect.Claims.EMAIL_VERIFIED, OpenIdConnect.Claims.GENDER, OpenIdConnect.Claims.BIRTHDATE, OpenIdConnect.Claims.ZONE_INFO, OpenIdConnect.Claims.LOCALE, OpenIdConnect.Claims.PHONE_NUMBER, OpenIdConnect.Claims.PHONE_NUMBER_VERIFIED, OpenIdConnect.Claims.ADDRESS, OpenIdConnect.Claims.UPDATED_AT -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Adds one present string claim to a wire projection.
-     *
-     * @param target destination claim map
-     * @param name   standard claim name
-     * @param value  optional claim value
-     */
-    private static void put(final Map<String, JsonValue> target, final String name, final Optional<String> value) {
-        final String present = value.getOrNull();
-        if (present != null) {
-            target.put(name, new JsonValue.StringValue(present));
-        }
-    }
-
-    /**
-     * Adds one present Boolean claim to a wire projection.
-     *
-     * @param target destination claim map
-     * @param name   standard claim name
-     * @param value  optional claim value
-     */
-    private static void putBoolean(
-            final Map<String, JsonValue> target,
-            final String name,
-            final Optional<Boolean> value) {
-        final Boolean present = value.getOrNull();
-        if (present != null) {
-            target.put(name, new JsonValue.BooleanValue(present));
-        }
-    }
-
-    /**
-     * Normalizes an optional object component.
-     *
-     * @param <T>   component type
-     * @param value optional component container
-     * @param label safe validation label
-     * @return normalized optional component
-     */
-    private static <T> Optional<T> object(final Optional<T> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        return Optional.ofNullable(value.getOrNull());
-    }
-
-    /**
-     * Normalizes optional non-blank text.
-     *
-     * @param value optional text container
-     * @param label safe validation label
-     * @return normalized optional text
-     */
-    private static Optional<String> text(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String present = value.getOrNull();
-        if (present != null) {
-            Assert.notBlank(present, label + " must not be blank");
-        }
-        return Optional.ofNullable(present);
-    }
-
-    /**
-     * Normalizes an optional absolute URI claim.
-     *
-     * @param value optional URI container
-     * @param label safe validation label
-     * @return normalized optional URI text
-     */
-    private static Optional<String> optionalUri(final Optional<String> value, final String label) {
-        final Optional<String> normalized = text(value, label);
-        final String present = normalized.getOrNull();
-        if (present != null) {
-            try {
-                if (!new URI(present).isAbsolute()) {
-                    throw new ValidateException(label + " must be absolute");
-                }
-            } catch (URISyntaxException cause) {
-                throw new ValidateException(label + " must be a valid absolute URI", cause);
-            }
-        }
-        return normalized;
-    }
-
-    /**
      * Returns the complete standard UserInfo claim object used on the JSON wire.
      * <p>
      * Typed components remain the authoritative in-memory representation. This method performs a deterministic wire
@@ -268,10 +173,104 @@ public record UserInfoResponse(Subject subject, Optional<Name> name, Optional<Ad
     }
 
     /**
+     * Normalizes an optional object component.
+     *
+     * @param <T>   component type
+     * @param value optional component container
+     * @param label safe validation label
+     * @return normalized optional component
+     */
+    private static <T> Optional<T> object(final Optional<T> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        return Optional.ofNullable(value.getOrNull());
+    }
+
+    /**
+     * Normalizes an optional absolute URI claim.
+     *
+     * @param value optional URI container
+     * @param label safe validation label
+     * @return normalized optional URI text
+     */
+    private static Optional<String> optionalUri(final Optional<String> value, final String label) {
+        final Optional<String> normalized = text(value, label);
+        final String present = normalized.getOrNull();
+        if (present != null) {
+            try {
+                if (!new URI(present).isAbsolute()) {
+                    throw new ValidateException(label + " must be absolute");
+                }
+            } catch (URISyntaxException cause) {
+                throw new ValidateException(label + " must be a valid absolute URI", cause);
+            }
+        }
+        return normalized;
+    }
+
+    /**
+     * Adds one present string claim to a wire projection.
+     *
+     * @param target destination claim map
+     * @param name   standard claim name
+     * @param value  optional claim value
+     */
+    private static void put(final Map<String, JsonValue> target, final String name, final Optional<String> value) {
+        final String present = value.getOrNull();
+        if (present != null) {
+            target.put(name, new JsonValue.StringValue(present));
+        }
+    }
+
+    /**
+     * Adds one present Boolean claim to a wire projection.
+     *
+     * @param target destination claim map
+     * @param name   standard claim name
+     * @param value  optional claim value
+     */
+    private static void putBoolean(
+            final Map<String, JsonValue> target,
+            final String name,
+            final Optional<Boolean> value) {
+        final Boolean present = value.getOrNull();
+        if (present != null) {
+            target.put(name, new JsonValue.BooleanValue(present));
+        }
+    }
+
+    /**
+     * Identifies UserInfo claims represented by typed components.
+     *
+     * @param name exact case-sensitive claim name
+     * @return {@code true} when the claim belongs to the typed UserInfo vocabulary
+     */
+    private static boolean standard(final String name) {
+        return switch (name) {
+            case JwtClaims.SUBJECT, OpenIdConnect.Claims.NAME, OpenIdConnect.Claims.GIVEN_NAME, OpenIdConnect.Claims.FAMILY_NAME, OpenIdConnect.Claims.MIDDLE_NAME, OpenIdConnect.Claims.NICKNAME, OpenIdConnect.Claims.PREFERRED_USERNAME, OpenIdConnect.Claims.PROFILE, OpenIdConnect.Claims.PICTURE, OpenIdConnect.Claims.WEBSITE, OpenIdConnect.Claims.EMAIL, OpenIdConnect.Claims.EMAIL_VERIFIED, OpenIdConnect.Claims.GENDER, OpenIdConnect.Claims.BIRTHDATE, OpenIdConnect.Claims.ZONE_INFO, OpenIdConnect.Claims.LOCALE, OpenIdConnect.Claims.PHONE_NUMBER, OpenIdConnect.Claims.PHONE_NUMBER_VERIFIED, OpenIdConnect.Claims.ADDRESS, OpenIdConnect.Claims.UPDATED_AT -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Normalizes optional non-blank text.
+     *
+     * @param value optional text container
+     * @param label safe validation label
+     * @return normalized optional text
+     */
+    private static Optional<String> text(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String present = value.getOrNull();
+        if (present != null) {
+            Assert.notBlank(present, label + " must not be blank");
+        }
+        return Optional.ofNullable(present);
+    }
+
+    /**
      * Represents the required UserInfo subject claim.
      *
      * @param value subject StringOrURI
-     * @author Kimi Liu
      */
     public record Subject(String value) {
 
@@ -305,7 +304,6 @@ public record UserInfoResponse(Subject subject, Optional<Name> name, Optional<Ad
      * @param middleName        middle name
      * @param nickname          casual name
      * @param preferredUsername preferred username
-     * @author Kimi Liu
      */
     public record Name(Optional<String> formatted, Optional<String> givenName, Optional<String> familyName,
             Optional<String> middleName, Optional<String> nickname, Optional<String> preferredUsername) {
@@ -340,7 +338,6 @@ public record UserInfoResponse(Subject subject, Optional<Name> name, Optional<Ad
      * @param region        state, province, or region
      * @param postalCode    postal code
      * @param country       country name
-     * @author Kimi Liu
      */
     public record Address(Optional<String> formatted, Optional<String> streetAddress, Optional<String> locality,
             Optional<String> region, Optional<String> postalCode, Optional<String> country) {
@@ -371,7 +368,6 @@ public record UserInfoResponse(Subject subject, Optional<Name> name, Optional<Ad
      *
      * @param number   telephone number
      * @param verified whether control of the number was verified
-     * @author Kimi Liu
      */
     public record Phone(Optional<String> number, Optional<Boolean> verified) {
 
@@ -394,7 +390,6 @@ public record UserInfoResponse(Subject subject, Optional<Name> name, Optional<Ad
      *
      * @param address  email address
      * @param verified whether control of the address was verified
-     * @author Kimi Liu
      */
     public record Email(Optional<String> address, Optional<Boolean> verified) {
 

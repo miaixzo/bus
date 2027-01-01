@@ -81,50 +81,6 @@ public class RabjungMonth extends AbstractLeapMonth {
     }
 
     /**
-     * Validates the given Rabjung month parameters.
-     *
-     * @param year  Gregorian year (must be between 1950 and 2050)
-     * @param month Rabjung month (-12 to -1 for leap months, 1 to 12)
-     * @throws IllegalArgumentException if the year or month is out of valid range
-     */
-    public static void validate(int year, int month) {
-        if (month == 0 || month > 12 || month < -12) {
-            throw new IllegalArgumentException("illegal rab-byung month: " + month);
-        }
-        if (year < 1950 || year > 2050) {
-            throw new IllegalArgumentException(String.format("rab-byung year %d must between 1950 and 2050", year));
-        }
-        boolean leap = month < 0;
-        int m = Math.abs(month);
-        if (year == 1950 && m < 12) {
-            throw new IllegalArgumentException(String.format("month %d must be 12 in rab-byung year %d", month, year));
-        }
-        if (leap && m != RabjungYear.fromYear(year).getLeapMonth()) {
-            throw new IllegalArgumentException(String.format("illegal leap month %d in rab-byung year %d", m, year));
-        }
-    }
-
-    /**
-     * Creates a {@code RabjungMonth} instance from the given Tibetan year and month.
-     *
-     * @param year  The Tibetan year.
-     * @param month The Tibetan month, negative for leap months.
-     * @return A new {@link RabjungMonth} instance.
-     */
-    public static RabjungMonth fromYm(int year, int month) {
-        return new RabjungMonth(year, month);
-    }
-
-    /**
-     * Gets the Tibetan year this month belongs to.
-     *
-     * @return The {@link RabjungYear}.
-     */
-    public RabjungYear getRabByungYear() {
-        return RabjungYear.fromYear(year);
-    }
-
-    /**
      * Gets the abstract year.
      *
      * @return the abstract year
@@ -135,21 +91,30 @@ public class RabjungMonth extends AbstractLeapMonth {
     }
 
     /**
+     * Gets the number of days in this month.
+     *
+     * @return The number of days.
+     */
+    public int getDayCount() {
+        return 30 + getLeapDays().size() - getMissDays().size();
+    }
+
+    /**
+     * Gets the first day of this Tibetan month.
+     *
+     * @return The first {@link RabjungDay} of this month.
+     */
+    public RabjungDay getFirstDay() {
+        return new RabjungDay(year, getMonthValue(), 1);
+    }
+
+    /**
      * Gets the name of this Tibetan month.
      *
      * @return The name of this Tibetan month.
      */
     public String getName() {
         return (leap ? "闰" : Normal.EMPTY) + LunarMonth.NAMES[month - 1];
-    }
-
-    /**
-     * Gets the alias name of this Tibetan month.
-     *
-     * @return The alias name of this Tibetan month.
-     */
-    public String getAlias() {
-        return (leap ? "闰" : Normal.EMPTY) + ALIAS[month - 1];
     }
 
     /**
@@ -164,12 +129,23 @@ public class RabjungMonth extends AbstractLeapMonth {
     }
 
     /**
-     * Gets the first day of this Tibetan month.
+     * Creates a {@code RabjungMonth} instance from the given Tibetan year and month.
      *
-     * @return The first {@link RabjungDay} of this month.
+     * @param year  The Tibetan year.
+     * @param month The Tibetan month, negative for leap months.
+     * @return A new {@link RabjungMonth} instance.
      */
-    public RabjungDay getFirstDay() {
-        return new RabjungDay(year, getMonthValue(), 1);
+    public static RabjungMonth fromYm(int year, int month) {
+        return new RabjungMonth(year, month);
+    }
+
+    /**
+     * Gets the alias name of this Tibetan month.
+     *
+     * @return The alias name of this Tibetan month.
+     */
+    public String getAlias() {
+        return (leap ? "闰" : Normal.EMPTY) + ALIAS[month - 1];
     }
 
     /**
@@ -192,32 +168,6 @@ public class RabjungMonth extends AbstractLeapMonth {
             }
         }
         return l;
-    }
-
-    /**
-     * Gets the number of days in this month.
-     *
-     * @return The number of days.
-     */
-    public int getDayCount() {
-        return 30 + getLeapDays().size() - getMissDays().size();
-    }
-
-    /**
-     * Gets a list of special days in this month. Positive values indicate leap days, negative values indicate missing
-     * days.
-     *
-     * @return A list of integers representing special days.
-     */
-    public List<Integer> getSpecialDays() {
-        List<Integer> days = new ArrayList<>();
-        int[] specialDays = DAYS.get(getYear() * 13 + getIndexInYear());
-        if (specialDays != null) {
-            for (int day : specialDays) {
-                days.add(day);
-            }
-        }
-        return days;
     }
 
     /**
@@ -248,6 +198,56 @@ public class RabjungMonth extends AbstractLeapMonth {
             }
         }
         return l;
+    }
+
+    /**
+     * Gets the Tibetan year this month belongs to.
+     *
+     * @return The {@link RabjungYear}.
+     */
+    public RabjungYear getRabByungYear() {
+        return RabjungYear.fromYear(year);
+    }
+
+    /**
+     * Gets a list of special days in this month. Positive values indicate leap days, negative values indicate missing
+     * days.
+     *
+     * @return A list of integers representing special days.
+     */
+    public List<Integer> getSpecialDays() {
+        List<Integer> days = new ArrayList<>();
+        int[] specialDays = DAYS.get(getYear() * 13 + getIndexInYear());
+        if (specialDays != null) {
+            for (int day : specialDays) {
+                days.add(day);
+            }
+        }
+        return days;
+    }
+
+    /**
+     * Validates the given Rabjung month parameters.
+     *
+     * @param year  Gregorian year (must be between 1950 and 2050)
+     * @param month Rabjung month (-12 to -1 for leap months, 1 to 12)
+     * @throws IllegalArgumentException if the year or month is out of valid range
+     */
+    public static void validate(int year, int month) {
+        if (month == 0 || month > 12 || month < -12) {
+            throw new IllegalArgumentException("illegal rab-byung month: " + month);
+        }
+        if (year < 1950 || year > 2050) {
+            throw new IllegalArgumentException(String.format("rab-byung year %d must between 1950 and 2050", year));
+        }
+        boolean leap = month < 0;
+        int m = Math.abs(month);
+        if (year == 1950 && m < 12) {
+            throw new IllegalArgumentException(String.format("month %d must be 12 in rab-byung year %d", month, year));
+        }
+        if (leap && m != RabjungYear.fromYear(year).getLeapMonth()) {
+            throw new IllegalArgumentException(String.format("illegal leap month %d in rab-byung year %d", m, year));
+        }
     }
 
 }

@@ -36,25 +36,6 @@ public class Context {
     }
 
     /**
-     * Sets the minimum inflation ratio during decompression. To avoid `Zip Bomb` attacks, POI sets a minimum
-     * compression ratio, which is:
-     *
-     * <pre>
-     * compressed size / uncompressed size
-     * </pre>
-     * <p>
-     * The default value in POI is 0.01 (i.e., minimum compression to 1%). If the compression ratio of a file in the
-     * document is less than this value, an error will be reported. If there are indeed files with high compression
-     * ratios in the document, this global method can be used to customize the ratio to avoid errors.
-     *
-     * @param ratio The minimum ratio of the uncompressed file size to the original file size. A value less than or
-     *              equal to 0 disables the check.
-     */
-    public static void setMinInflateRatio(final double ratio) {
-        ZipSecureFile.setMinInflateRatio(ratio);
-    }
-
-    /**
      * Sets the maximum file size for a single entry in a Zip file. The default is 4GB, which is the maximum for 32-bit
      * zip format.
      *
@@ -73,6 +54,25 @@ public class Context {
      */
     public static void setMaxTextSize(final long maxTextSize) {
         ZipSecureFile.setMaxTextSize(maxTextSize);
+    }
+
+    /**
+     * Sets the minimum inflation ratio during decompression. To avoid `Zip Bomb` attacks, POI sets a minimum
+     * compression ratio, which is:
+     *
+     * <pre>
+     * compressed size / uncompressed size
+     * </pre>
+     * <p>
+     * The default value in POI is 0.01 (i.e., minimum compression to 1%). If the compression ratio of a file in the
+     * document is less than this value, an error will be reported. If there are indeed files with high compression
+     * ratios in the document, this global method can be used to customize the ratio to avoid errors.
+     *
+     * @param ratio The minimum ratio of the uncompressed file size to the original file size. A value less than or
+     *              equal to 0 disables the check.
+     */
+    public static void setMinInflateRatio(final double ratio) {
+        ZipSecureFile.setMinInflateRatio(ratio);
     }
 
 }

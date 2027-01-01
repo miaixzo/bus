@@ -60,12 +60,61 @@ public class JXLImageWriteParam extends ImageWriteParam {
     }
 
     /**
+     * Gets the decoding speed.
+     *
+     * @return the decoding speed.
+     */
+    public int getDecodingSpeed() {
+        return decodingSpeed;
+    }
+
+    /**
+     * Gets the effective quality.
+     *
+     * @return the effective quality.
+     */
+    public float getEffectiveQuality() {
+        return isCompressionLossless() ? 1.0F : compressionQuality;
+    }
+
+    /**
      * Gets the effort.
      *
      * @return the effort.
      */
     public int getEffort() {
         return effort;
+    }
+
+    /**
+     * Determines whether compression lossless.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isCompressionLossless() {
+        return "LOSSLESS".equals(compressionType);
+    }
+
+    /**
+     * Sets the compression quality.
+     *
+     * @param quality the quality.
+     */
+    @Override
+    public void setCompressionQuality(float quality) {
+        super.setCompressionQuality(Math.max(0.0F, Math.min(1.0F, quality)));
+    }
+
+    /**
+     * Sets the decoding speed.
+     *
+     * @param decodingSpeed the decoding speed.
+     */
+    public void setDecodingSpeed(int decodingSpeed) {
+        if (decodingSpeed < 0 || decodingSpeed > 4)
+            throw new IllegalArgumentException("Decoding speed must be between 0 and 4, got: " + decodingSpeed);
+        this.decodingSpeed = decodingSpeed;
     }
 
     /**
@@ -80,59 +129,10 @@ public class JXLImageWriteParam extends ImageWriteParam {
     }
 
     /**
-     * Determines whether compression lossless.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isCompressionLossless() {
-        return "LOSSLESS".equals(compressionType);
-    }
-
-    /**
-     * Gets the effective quality.
-     *
-     * @return the effective quality.
-     */
-    public float getEffectiveQuality() {
-        return isCompressionLossless() ? 1.0F : compressionQuality;
-    }
-
-    /**
      * Sets the lossless.
      */
     public void setLossless() {
         compressionType = "LOSSLESS";
-    }
-
-    /**
-     * Sets the compression quality.
-     *
-     * @param quality the quality.
-     */
-    @Override
-    public void setCompressionQuality(float quality) {
-        super.setCompressionQuality(Math.max(0.0F, Math.min(1.0F, quality)));
-    }
-
-    /**
-     * Gets the decoding speed.
-     *
-     * @return the decoding speed.
-     */
-    public int getDecodingSpeed() {
-        return decodingSpeed;
-    }
-
-    /**
-     * Sets the decoding speed.
-     *
-     * @param decodingSpeed the decoding speed.
-     */
-    public void setDecodingSpeed(int decodingSpeed) {
-        if (decodingSpeed < 0 || decodingSpeed > 4)
-            throw new IllegalArgumentException("Decoding speed must be between 0 and 4, got: " + decodingSpeed);
-        this.decodingSpeed = decodingSpeed;
     }
 
 }

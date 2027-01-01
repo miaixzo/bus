@@ -56,17 +56,6 @@ public class FreemarkerTemplate implements Template, Serializable {
     }
 
     /**
-     * Wraps a FreeMarker template object into a {@code FreemarkerTemplate} instance.
-     *
-     * @param freemarkerTemplate The raw FreeMarker template object ({@link freemarker.template.Template}).
-     * @return A new {@code FreemarkerTemplate} instance, or {@code null} if the input {@code freemarkerTemplate} is
-     *         {@code null}.
-     */
-    public static FreemarkerTemplate wrap(final freemarker.template.Template freemarkerTemplate) {
-        return (null == freemarkerTemplate) ? null : new FreemarkerTemplate(freemarkerTemplate);
-    }
-
-    /**
      * Renders the template with the given data model to a writer. This method is designed to be overridden by
      * subclasses for custom rendering logic.
      * <p>
@@ -136,6 +125,17 @@ public class FreemarkerTemplate implements Template, Serializable {
                 bindingMap == null ? 0 : bindingMap.size(),
                 out != null);
         render(bindingMap, IoKit.toWriter(out, Charset.forName(this.rawTemplate.getEncoding())));
+    }
+
+    /**
+     * Wraps a FreeMarker template object into a {@code FreemarkerTemplate} instance.
+     *
+     * @param freemarkerTemplate The raw FreeMarker template object ({@link freemarker.template.Template}).
+     * @return A new {@code FreemarkerTemplate} instance, or {@code null} if the input {@code freemarkerTemplate} is
+     *         {@code null}.
+     */
+    public static FreemarkerTemplate wrap(final freemarker.template.Template freemarkerTemplate) {
+        return (null == freemarkerTemplate) ? null : new FreemarkerTemplate(freemarkerTemplate);
     }
 
 }

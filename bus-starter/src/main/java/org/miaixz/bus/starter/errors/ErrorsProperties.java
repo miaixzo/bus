@@ -20,6 +20,7 @@
 package org.miaixz.bus.starter.errors;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -31,39 +32,32 @@ import org.miaixz.bus.starter.GeniusBuilder;
 /**
  * Binds the independent standard logging subscription and native HTTP response selection under {@code bus.errors}.
  *
- * @param logging standard error logging settings
- * @param routing shared rules selecting native HTTP responses by listener, path and status
+ * @param logging      standard error logging settings
+ * @param routing      shared rules selecting native HTTP responses by listener, path and status
+ * @param statusByCode explicit application code to HTTP status mappings
  * @author Kimi Liu
  */
 @ConfigurationProperties(GeniusBuilder.ERRORS)
-public record ErrorsProperties(@DefaultValue Logging logging, @DefaultValue Routing routing) {
+public record ErrorsProperties(@DefaultValue Logging logging, @DefaultValue Routing routing,
+        @DefaultValue Map<String, Integer> statusByCode) {
+
+    /**
+     * Creates an immutable snapshot of the bound error settings.
+     *
+     * @param logging      error logging settings
+     * @param routing      HTTP response routing settings
+     * @param statusByCode explicit HTTP status mappings indexed by application code
+     */
+    public ErrorsProperties {
+        statusByCode = statusByCode == null ? Map.of() : Map.copyOf(statusByCode);
+    }
 
     /**
      * Controls the standard Bus error logging subscription without changing public response handling.
      *
      * @param enabled whether the application installs the standard subscription
-     * @author Kimi Liu
      */
     public record Logging(@DefaultValue("true") boolean enabled) {
-    }
-
-    /**
-     * Listener eligible for the shared HTTP route error policy.
-     *
-     * @author Kimi Liu
-     */
-    public enum Target {
-
-        /**
-         * Servlet MVC listener, including a separate Spring MVC management port when present.
-         */
-        MVC,
-
-        /**
-         * Vortex reactive gateway listener.
-         */
-        VORTEX
-
     }
 
     /**
@@ -76,7 +70,6 @@ public record ErrorsProperties(@DefaultValue Logging logging, @DefaultValue Rout
      *                     listener
      * @param statuses     explicit numeric HTTP error statuses from 400 through 599
      * @param cacheControl optional Cache-Control override, or blank to preserve an approved header if present
-     * @author Kimi Liu
      */
     public record Routing(@DefaultValue("false") boolean enabled, @DefaultValue Set<Target> targets,
             @DefaultValue List<String> pathPrefixes, @DefaultValue Set<Integer> statuses,
@@ -99,6 +92,23 @@ public record ErrorsProperties(@DefaultValue Logging logging, @DefaultValue Rout
                 throw new IllegalArgumentException("bus.errors.routing requires targets, path-prefixes and statuses");
             }
         }
+
+    }
+
+    /**
+     * Listener eligible for the shared HTTP route error policy.
+     */
+    public enum Target {
+
+        /**
+         * Servlet MVC listener, including a separate Spring MVC management port when present.
+         */
+        MVC,
+
+        /**
+         * Vortex reactive gateway listener.
+         */
+        VORTEX
 
     }
 

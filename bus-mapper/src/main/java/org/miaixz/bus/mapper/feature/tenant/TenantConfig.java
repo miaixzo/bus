@@ -179,22 +179,17 @@ public class TenantConfig {
     }
 
     /**
-     * Create a TenantConfig with custom provider and default settings.
+     * Check if the specified Mapper should ignore tenant filtering.
      *
-     * <p>
-     * This is a convenient factory method for quick setup. It creates a configuration with:
-     * </p>
-     * <ul>
-     * <li>COLUMN mode</li>
-     * <li>Custom tenant provider</li>
-     * <li>SQL cache enabled</li>
-     * </ul>
-     *
-     * @param provider the tenant ID provider
-     * @return a TenantConfig instance
+     * @param mapperClass the Mapper class name
+     * @return true if ignored, false otherwise
      */
-    public static TenantConfig of(TenantProvider provider) {
-        return builder().provider(provider).build();
+    public boolean isIgnoreMapper(String mapperClass) {
+        if (mapperClass == null || mapperClass.isEmpty()) {
+            return false;
+        }
+        return ignoreMappers.stream()
+                .anyMatch(ignore -> mapperClass.equals(ignore) || mapperClass.endsWith(Symbol.DOT + ignore));
     }
 
     /**
@@ -216,6 +211,25 @@ public class TenantConfig {
     }
 
     /**
+     * Create a TenantConfig with custom provider and default settings.
+     *
+     * <p>
+     * This is a convenient factory method for quick setup. It creates a configuration with:
+     * </p>
+     * <ul>
+     * <li>COLUMN mode</li>
+     * <li>Custom tenant provider</li>
+     * <li>SQL cache enabled</li>
+     * </ul>
+     *
+     * @param provider the tenant ID provider
+     * @return a TenantConfig instance
+     */
+    public static TenantConfig of(TenantProvider provider) {
+        return builder().provider(provider).build();
+    }
+
+    /**
      * Removes the configured prefix and suffix from a physical table name.
      *
      * @param tableName the table name
@@ -230,20 +244,6 @@ public class TenantConfig {
             logicalTableName = logicalTableName.substring(0, logicalTableName.length() - affixSuffix.length());
         }
         return logicalTableName;
-    }
-
-    /**
-     * Check if the specified Mapper should ignore tenant filtering.
-     *
-     * @param mapperClass the Mapper class name
-     * @return true if ignored, false otherwise
-     */
-    public boolean isIgnoreMapper(String mapperClass) {
-        if (mapperClass == null || mapperClass.isEmpty()) {
-            return false;
-        }
-        return ignoreMappers.stream()
-                .anyMatch(ignore -> mapperClass.equals(ignore) || mapperClass.endsWith(Symbol.DOT + ignore));
     }
 
 }

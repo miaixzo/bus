@@ -25,6 +25,8 @@ import com.sun.jna.platform.unix.aix.Perfstat;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_id_t;
 import com.sun.jna.platform.unix.aix.Perfstat.perfstat_process_t;
 
+import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 
 /**
@@ -63,13 +65,29 @@ public class PerfstatProcess {
     }
 
     /**
-     * Returns the padded allocation size for a reported process count.
+     * Reads one process without collecting the entire table.
      *
-     * @param count the reported process count
-     * @return the padded allocation size
+     * @param pid the process identifier
+     * @return the process data, or {@code null} if the ID is not present
      */
-    private static int paddedSize(int count) {
-        return count + Math.max(MIN_PROC_COUNT_PAD, count / PROC_COUNT_PAD_DIVISOR);
+    public static perfstat_process_t queryProcess(int pid) {
+        perfstat_process_t process = new perfstat_process_t();
+        perfstat_process_t[] row = (perfstat_process_t[]) process.toArray(Normal._1);
+        perfstat_id_t id = new perfstat_id_t();
+        byte[] name = Integer.toString(pid).getBytes(Charset.US_ASCII);
+        System.arraycopy(name, Normal._0, id.name, Normal._0, name.length);
+        return PERF.perfstat_process(id, row, process.size(), Normal._1) == Normal._1 && row[Normal._0].pid == pid
+                ? row[Normal._0]
+                : null;
+    }
+
+    /**
+     * Counts processes without reading individual usage records.
+     *
+     * @return the process count or zero if unavailable
+     */
+    public static int queryProcessCount() {
+        return Math.max(0, PERF.perfstat_process(null, null, new perfstat_process_t().size(), 0));
     }
 
     /**
@@ -99,6 +117,16 @@ public class PerfstatProcess {
             return Arrays.copyOf(proct, ret);
         }
         return new perfstat_process_t[0];
+    }
+
+    /**
+     * Returns the padded allocation size for a reported process count.
+     *
+     * @param count the reported process count
+     * @return the padded allocation size
+     */
+    private static int paddedSize(int count) {
+        return count + Math.max(MIN_PROC_COUNT_PAD, count / PROC_COUNT_PAD_DIVISOR);
     }
 
 }

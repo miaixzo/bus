@@ -52,6 +52,137 @@ public class LambdaKit {
     }
 
     /**
+     * Builds a functional interface instance for a method reference (`Obj::method`).
+     *
+     * @param lambdaType  The functional interface type to build.
+     * @param clazz       The class containing the method.
+     * @param methodName  The method name.
+     * @param paramsTypes The parameter types of the method.
+     * @param <F>         The type of the functional interface.
+     * @return An instance of the functional interface.
+     */
+    public static <F> F build(
+            final Class<F> lambdaType,
+            final Class<?> clazz,
+            final String methodName,
+            final Class<?>... paramsTypes) {
+        return LambdaFactory.build(lambdaType, clazz, methodName, paramsTypes);
+    }
+
+    /**
+     * Builds a `FunctionX` equivalent to a getter method reference (`Obj::getXxx`).
+     *
+     * @param getMethod The getter method.
+     * @param <T>       The type of the object calling the getter.
+     * @param <R>       The return type of the getter.
+     * @return A `FunctionX` representing `Obj::getXxx`.
+     */
+    public static <T, R> FunctionX<T, R> buildGetter(final Method getMethod) {
+        return LambdaFactory.build(FunctionX.class, getMethod);
+    }
+
+    /**
+     * Builds a `FunctionX` equivalent to a getter method reference (`Obj::getXxx`).
+     *
+     * @param clazz     The class of the object calling the getter.
+     * @param fieldName The name of the field.
+     * @param <T>       The type of the object calling the getter.
+     * @param <R>       The return type of the getter.
+     * @return A `FunctionX` representing `Obj::getXxx`.
+     */
+    public static <T, R> FunctionX<T, R> buildGetter(final Class<T> clazz, final String fieldName) {
+        final MethodInvoker getter = (MethodInvoker) BeanKit.getBeanDesc(clazz).getGetter(fieldName);
+        return buildGetter(getter.getMethod());
+    }
+
+    /**
+     * Builds a `BiConsumerX` equivalent to a setter method reference (`Obj::setXxx`).
+     *
+     * @param setMethod The setter method.
+     * @param <T>       The type of the object calling the setter.
+     * @param <P>       The type of the parameter of the setter.
+     * @return A `BiConsumerX` representing `Obj::setXxx`.
+     */
+    public static <T, P> BiConsumerX<T, P> buildSetter(final Method setMethod) {
+        final Class<?> returnType = setMethod.getReturnType();
+        if (Void.TYPE == returnType) {
+            return LambdaFactory.build(BiConsumerX.class, setMethod);
+        }
+
+        // Handle fluent setters that return 'this'
+        final BiFunctionX<T, P, ?> biFunction = LambdaFactory.build(BiFunctionX.class, setMethod);
+        return biFunction::apply;
+    }
+
+    /**
+     * Builds a `BiConsumerX` equivalent to a setter method reference (`Obj::setXxx`).
+     *
+     * @param clazz     The class of the object calling the setter.
+     * @param fieldName The name of the field.
+     * @param <T>       The type of the object calling the setter.
+     * @param <P>       The type of the parameter of the setter.
+     * @return A `BiConsumerX` representing `Obj::setXxx`.
+     */
+    public static <T, P> BiConsumerX<T, P> buildSetter(final Class<T> clazz, final String fieldName) {
+        final MethodInvoker setter = (MethodInvoker) BeanKit.getBeanDesc(clazz).getSetter(fieldName);
+        return buildSetter(setter.getMethod());
+    }
+
+    /**
+     * Gets the field name corresponding to a lambda expression of a Getter or Setter method. The rules are:
+     * <ul>
+     * <li>`getXxxx` becomes `xxxx` (e.g., `getName` becomes `name`).</li>
+     * <li>`setXxxx` becomes `xxxx` (e.g., `setName` becomes `name`).</li>
+     * <li>`isXxxx` becomes `xxxx` (e.g., `isName` becomes `name`).</li>
+     * <li>Other method names that do not follow these rules will throw an {@link IllegalArgumentException}.</li>
+     * </ul>
+     *
+     * @param func The function.
+     * @param <T>  The type of the lambda.
+     * @return The field name.
+     * @throws IllegalArgumentException if the method is not a standard getter or setter.
+     */
+    public static <T extends Serializable> String getFieldName(final T func) throws IllegalArgumentException {
+        return BeanKit.getFieldName(getMethodName(func));
+    }
+
+    /**
+     * Resolves an unbound getter reference directly, for example {@code getFieldName(User::getName)}. The Serializable
+     * entry remains available for existing getter, setter and supplier references.
+     *
+     * @param <T>    bean type accepted by the getter
+     * @param <R>    property value type returned by the getter
+     * @param getter serializable bean getter reference
+     * @return property name identified by the getter reference
+     */
+    public static <T, R> String getFieldName(final FunctionX<T, R> getter) {
+        return getFieldName((Serializable) getter);
+    }
+
+    /**
+     * Gets the abstract method of a functional interface.
+     *
+     * @param funcType The functional interface class.
+     * @return The {@link Method}.
+     */
+    public static Method getInvokeMethod(final Class<?> funcType) {
+        final Method[] abstractMethods = MethodKit.getPublicMethods(funcType, ModifierKit::isAbstract);
+        Assert.equals(abstractMethods.length, 1, "Not a function class: " + funcType.getName());
+        return abstractMethods[0];
+    }
+
+    /**
+     * Gets the method name of a lambda expression.
+     *
+     * @param func The function (method reference).
+     * @param <T>  The type of the lambda.
+     * @return The method name.
+     */
+    public static <T extends Serializable> String getMethodName(final T func) {
+        return resolve(func).getName();
+    }
+
+    /**
      * Gets the implementation class of a lambda expression from an object's method or a class's static method
      * reference. This method works for lambdas with no parameters but a return value, such as:
      * <ul>
@@ -130,125 +261,6 @@ public class LambdaKit {
     }
 
     /**
-     * Gets the method name of a lambda expression.
-     *
-     * @param func The function (method reference).
-     * @param <T>  The type of the lambda.
-     * @return The method name.
-     */
-    public static <T extends Serializable> String getMethodName(final T func) {
-        return resolve(func).getName();
-    }
-
-    /**
-     * Gets the field name corresponding to a lambda expression of a Getter or Setter method. The rules are:
-     * <ul>
-     * <li>`getXxxx` becomes `xxxx` (e.g., `getName` becomes `name`).</li>
-     * <li>`setXxxx` becomes `xxxx` (e.g., `setName` becomes `name`).</li>
-     * <li>`isXxxx` becomes `xxxx` (e.g., `isName` becomes `name`).</li>
-     * <li>Other method names that do not follow these rules will throw an {@link IllegalArgumentException}.</li>
-     * </ul>
-     *
-     * @param func The function.
-     * @param <T>  The type of the lambda.
-     * @return The field name.
-     * @throws IllegalArgumentException if the method is not a standard getter or setter.
-     */
-    public static <T extends Serializable> String getFieldName(final T func) throws IllegalArgumentException {
-        return BeanKit.getFieldName(getMethodName(func));
-    }
-
-    /**
-     * Resolves an unbound getter reference directly, for example {@code getFieldName(User::getName)}. The Serializable
-     * entry remains available for existing getter, setter and supplier references.
-     *
-     * @param <T>    bean type accepted by the getter
-     * @param <R>    property value type returned by the getter
-     * @param getter serializable bean getter reference
-     * @return property name identified by the getter reference
-     */
-    public static <T, R> String getFieldName(final FunctionX<T, R> getter) {
-        return getFieldName((Serializable) getter);
-    }
-
-    /**
-     * Builds a `FunctionX` equivalent to a getter method reference (`Obj::getXxx`).
-     *
-     * @param getMethod The getter method.
-     * @param <T>       The type of the object calling the getter.
-     * @param <R>       The return type of the getter.
-     * @return A `FunctionX` representing `Obj::getXxx`.
-     */
-    public static <T, R> FunctionX<T, R> buildGetter(final Method getMethod) {
-        return LambdaFactory.build(FunctionX.class, getMethod);
-    }
-
-    /**
-     * Builds a `FunctionX` equivalent to a getter method reference (`Obj::getXxx`).
-     *
-     * @param clazz     The class of the object calling the getter.
-     * @param fieldName The name of the field.
-     * @param <T>       The type of the object calling the getter.
-     * @param <R>       The return type of the getter.
-     * @return A `FunctionX` representing `Obj::getXxx`.
-     */
-    public static <T, R> FunctionX<T, R> buildGetter(final Class<T> clazz, final String fieldName) {
-        final MethodInvoker getter = (MethodInvoker) BeanKit.getBeanDesc(clazz).getGetter(fieldName);
-        return buildGetter(getter.getMethod());
-    }
-
-    /**
-     * Builds a `BiConsumerX` equivalent to a setter method reference (`Obj::setXxx`).
-     *
-     * @param setMethod The setter method.
-     * @param <T>       The type of the object calling the setter.
-     * @param <P>       The type of the parameter of the setter.
-     * @return A `BiConsumerX` representing `Obj::setXxx`.
-     */
-    public static <T, P> BiConsumerX<T, P> buildSetter(final Method setMethod) {
-        final Class<?> returnType = setMethod.getReturnType();
-        if (Void.TYPE == returnType) {
-            return LambdaFactory.build(BiConsumerX.class, setMethod);
-        }
-
-        // Handle fluent setters that return 'this'
-        final BiFunctionX<T, P, ?> biFunction = LambdaFactory.build(BiFunctionX.class, setMethod);
-        return biFunction::apply;
-    }
-
-    /**
-     * Builds a `BiConsumerX` equivalent to a setter method reference (`Obj::setXxx`).
-     *
-     * @param clazz     The class of the object calling the setter.
-     * @param fieldName The name of the field.
-     * @param <T>       The type of the object calling the setter.
-     * @param <P>       The type of the parameter of the setter.
-     * @return A `BiConsumerX` representing `Obj::setXxx`.
-     */
-    public static <T, P> BiConsumerX<T, P> buildSetter(final Class<T> clazz, final String fieldName) {
-        final MethodInvoker setter = (MethodInvoker) BeanKit.getBeanDesc(clazz).getSetter(fieldName);
-        return buildSetter(setter.getMethod());
-    }
-
-    /**
-     * Builds a functional interface instance for a method reference (`Obj::method`).
-     *
-     * @param lambdaType  The functional interface type to build.
-     * @param clazz       The class containing the method.
-     * @param methodName  The method name.
-     * @param paramsTypes The parameter types of the method.
-     * @param <F>         The type of the functional interface.
-     * @return An instance of the functional interface.
-     */
-    public static <F> F build(
-            final Class<F> lambdaType,
-            final Class<?> clazz,
-            final String methodName,
-            final Class<?>... paramsTypes) {
-        return LambdaFactory.build(lambdaType, clazz, methodName, paramsTypes);
-    }
-
-    /**
      * Converts a {@link BiFunctionX} to a {@link FunctionX} by fixing the second parameter.
      *
      * @param biFunction The {@link BiFunctionX}.
@@ -286,18 +298,6 @@ public class LambdaKit {
      */
     public static <T, U> ConsumerX<T> toPredicate(final BiConsumerX<T, U> biConsumer, final U param) {
         return (t) -> biConsumer.accept(t, param);
-    }
-
-    /**
-     * Gets the abstract method of a functional interface.
-     *
-     * @param funcType The functional interface class.
-     * @return The {@link Method}.
-     */
-    public static Method getInvokeMethod(final Class<?> funcType) {
-        final Method[] abstractMethods = MethodKit.getPublicMethods(funcType, ModifierKit::isAbstract);
-        Assert.equals(abstractMethods.length, 1, "Not a function class: " + funcType.getName());
-        return abstractMethods[0];
     }
 
     /**

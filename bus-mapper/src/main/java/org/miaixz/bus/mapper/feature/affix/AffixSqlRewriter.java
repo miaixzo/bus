@@ -219,23 +219,46 @@ public class AffixSqlRewriter {
     }
 
     /**
-     * Resolves unqualified CTE references without leaking aliases into an enclosing or subsequent statement.
+     * The unquoted identifier alphabet already accepted by the affix rewriter.
      *
-     * @param table the table-name token to check
-     * @param index the table token index in the SQL token list
-     * @param ctes  the non-recursive CTE names and their visibility intervals
-     * @return {@code true} when the token refers to a visible, unqualified CTE name
+     * @param value the character to test
+     * @return {@code true} for an ASCII letter or underscore
      */
-    private static boolean visible(Token table, int index, List<Cte> ctes) {
-        for (Cte cte : ctes) {
-            if (index >= cte.visible() && index < cte.end()
-                    && (cte.name().quote() == 0 && table.quote() == 0
-                            ? cte.name().value().equalsIgnoreCase(table.value())
-                            : cte.name().value().equals(table.value()))) {
-                return true;
-            }
+    private static boolean letter(char value) {
+        return value >= 'a' && value <= 'z' || value >= 'A' && value <= 'Z' || value == Symbol.C_UNDERLINE;
+    }
+
+    /**
+     * Unquoted identifier continuation, including the dollar sign accepted by supported SQL engines.
+     *
+     * @param value the character to test
+     * @return {@code true} for an identifier letter, digit or dollar sign
+     */
+    private static boolean part(char value) {
+        return letter(value) || value >= Symbol.C_ZERO && value <= Symbol.C_NINE || value == Symbol.C_DOLLAR;
+    }
+
+    /**
+     * Checks the encountered physical name and its de-affixed logical form against an ignore list.
+     *
+     * @param tableName encountered table name
+     * @param ignore    logical or physical table names excluded from the current affix side
+     * @return {@code true} when the current affix side must not be applied
+     */
+    private boolean shouldIgnore(String tableName, List<String> ignore) {
+        if (ignore == null || ignore.isEmpty()) {
+            return false;
         }
-        return false;
+        String logicalName = tableName;
+        if (StringKit.isNotEmpty(prefix) && logicalName.startsWith(prefix)) {
+            logicalName = logicalName.substring(prefix.length());
+        }
+        if (StringKit.isNotEmpty(suffix) && logicalName.endsWith(suffix)) {
+            logicalName = logicalName.substring(0, logicalName.length() - suffix.length());
+        }
+        String candidate = logicalName;
+        return ignore.stream()
+                .anyMatch(ignored -> ignored.equalsIgnoreCase(tableName) || ignored.equalsIgnoreCase(candidate));
     }
 
     /**
@@ -355,23 +378,23 @@ public class AffixSqlRewriter {
     }
 
     /**
-     * The unquoted identifier alphabet already accepted by the affix rewriter.
+     * Resolves unqualified CTE references without leaking aliases into an enclosing or subsequent statement.
      *
-     * @param value the character to test
-     * @return {@code true} for an ASCII letter or underscore
+     * @param table the table-name token to check
+     * @param index the table token index in the SQL token list
+     * @param ctes  the non-recursive CTE names and their visibility intervals
+     * @return {@code true} when the token refers to a visible, unqualified CTE name
      */
-    private static boolean letter(char value) {
-        return value >= 'a' && value <= 'z' || value >= 'A' && value <= 'Z' || value == Symbol.C_UNDERLINE;
-    }
-
-    /**
-     * Unquoted identifier continuation, including the dollar sign accepted by supported SQL engines.
-     *
-     * @param value the character to test
-     * @return {@code true} for an identifier letter, digit or dollar sign
-     */
-    private static boolean part(char value) {
-        return letter(value) || value >= Symbol.C_ZERO && value <= Symbol.C_NINE || value == Symbol.C_DOLLAR;
+    private static boolean visible(Token table, int index, List<Cte> ctes) {
+        for (Cte cte : ctes) {
+            if (index >= cte.visible() && index < cte.end()
+                    && (cte.name().quote() == 0 && table.quote() == 0
+                            ? cte.name().value().equalsIgnoreCase(table.value())
+                            : cte.name().value().equals(table.value()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -419,29 +442,6 @@ public class AffixSqlRewriter {
      * @param end     the exclusive token index ending the visibility interval
      */
     private record Cte(Token name, int visible, int end) {
-    }
-
-    /**
-     * Checks the encountered physical name and its de-affixed logical form against an ignore list.
-     *
-     * @param tableName encountered table name
-     * @param ignore    logical or physical table names excluded from the current affix side
-     * @return {@code true} when the current affix side must not be applied
-     */
-    private boolean shouldIgnore(String tableName, List<String> ignore) {
-        if (ignore == null || ignore.isEmpty()) {
-            return false;
-        }
-        String logicalName = tableName;
-        if (StringKit.isNotEmpty(prefix) && logicalName.startsWith(prefix)) {
-            logicalName = logicalName.substring(prefix.length());
-        }
-        if (StringKit.isNotEmpty(suffix) && logicalName.endsWith(suffix)) {
-            logicalName = logicalName.substring(0, logicalName.length() - suffix.length());
-        }
-        String candidate = logicalName;
-        return ignore.stream()
-                .anyMatch(ignored -> ignored.equalsIgnoreCase(tableName) || ignored.equalsIgnoreCase(candidate));
     }
 
 }

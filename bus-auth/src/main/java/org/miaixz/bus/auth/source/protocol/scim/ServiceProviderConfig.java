@@ -119,7 +119,6 @@ public record ServiceProviderConfig(List<String> schemas, Optional<String> docum
      * Declares whether one boolean SCIM feature is supported.
      *
      * @param supported whether the feature is supported
-     * @author Kimi Liu
      */
     public record Supported(boolean supported) {
 
@@ -131,7 +130,6 @@ public record ServiceProviderConfig(List<String> schemas, Optional<String> docum
      * @param supported      whether Bulk is supported
      * @param maxOperations  maximum operations accepted in one request, or zero when unsupported
      * @param maxPayloadSize maximum request payload octets, or zero when unsupported
-     * @author Kimi Liu
      */
     public record Bulk(boolean supported, int maxOperations, int maxPayloadSize) {
 
@@ -156,7 +154,6 @@ public record ServiceProviderConfig(List<String> schemas, Optional<String> docum
      *
      * @param supported  whether filtering is supported
      * @param maxResults maximum results returned for a filtered query, or zero when unsupported
-     * @author Kimi Liu
      */
     public record FilterSupport(boolean supported, int maxResults) {
 
@@ -184,7 +181,6 @@ public record ServiceProviderConfig(List<String> schemas, Optional<String> docum
      * @param description      human-readable authentication scheme description
      * @param specUri          absolute governing specification URI when supplied
      * @param documentationUri absolute implementation documentation URI when supplied
-     * @author Kimi Liu
      */
     public record AuthenticationMechanism(String type, String name, String description, Optional<String> specUri,
             Optional<String> documentationUri) {

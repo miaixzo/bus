@@ -47,13 +47,12 @@ public class DicomModule {
     }
 
     /**
-     * Creates a value from the supplied input.
+     * Gets the attributes.
      *
-     * @param attributes the attributes.
-     * @return the operation result.
+     * @return the attributes.
      */
-    public static DicomModule of(Attributes attributes) {
-        return new DicomModule(attributes);
+    public Attributes getAttributes() {
+        return dcmItems;
     }
 
     /**
@@ -67,49 +66,13 @@ public class DicomModule {
     }
 
     /**
-     * Executes the nested code operation.
-     *
-     * @param attributes the attributes.
-     * @param tag        the tag.
-     * @return the operation result.
-     */
-    protected static Code nestedCode(Attributes attributes, int tag) {
-        Attributes item = attributes.getNestedDataset(tag);
-        return item == null ? null : new Code(item);
-    }
-
-    /**
-     * Executes the map sequence operation.
-     *
-     * @param sequence the sequence.
-     * @param mapper   the mapper.
-     * @param <T>      the mapped value type.
-     * @return the operation result.
-     */
-    protected static <T> List<T> mapSequence(Sequence sequence, FunctionX<Attributes, T> mapper) {
-        if (sequence == null || sequence.isEmpty()) {
-            return List.of();
-        }
-        return sequence.stream().map(mapper).toList();
-    }
-
-    /**
-     * Executes the detached operation.
+     * Creates a value from the supplied input.
      *
      * @param attributes the attributes.
      * @return the operation result.
      */
-    private static Attributes detached(Attributes attributes) {
-        return attributes.getParent() == null ? attributes : new Attributes(attributes);
-    }
-
-    /**
-     * Gets the attributes.
-     *
-     * @return the attributes.
-     */
-    public Attributes getAttributes() {
-        return dcmItems;
+    public static DicomModule of(Attributes attributes) {
+        return new DicomModule(attributes);
     }
 
     /**
@@ -151,6 +114,46 @@ public class DicomModule {
     }
 
     /**
+     * Executes the map sequence operation.
+     *
+     * @param sequence the sequence.
+     * @param mapper   the mapper.
+     * @param <T>      the mapped value type.
+     * @return the operation result.
+     */
+    protected static <T> List<T> mapSequence(Sequence sequence, FunctionX<Attributes, T> mapper) {
+        if (sequence == null || sequence.isEmpty()) {
+            return List.of();
+        }
+        return sequence.stream().map(mapper).toList();
+    }
+
+    /**
+     * Executes the nested code operation.
+     *
+     * @param attributes the attributes.
+     * @param tag        the tag.
+     * @return the operation result.
+     */
+    protected static Code nestedCode(Attributes attributes, int tag) {
+        Attributes item = attributes.getNestedDataset(tag);
+        return item == null ? null : new Code(item);
+    }
+
+    /**
+     * Updates the code sequence.
+     *
+     * @param tag  the tag.
+     * @param code the code.
+     */
+    protected void updateCodeSequence(int tag, Code code) {
+        clearSequence(tag);
+        if (code != null) {
+            dcmItems.newSequence(tag, 1).add(code.toItem());
+        }
+    }
+
+    /**
      * Updates the sequence.
      *
      * @param tag    the tag.
@@ -182,19 +185,6 @@ public class DicomModule {
     }
 
     /**
-     * Updates the code sequence.
-     *
-     * @param tag  the tag.
-     * @param code the code.
-     */
-    protected void updateCodeSequence(int tag, Code code) {
-        clearSequence(tag);
-        if (code != null) {
-            dcmItems.newSequence(tag, 1).add(code.toItem());
-        }
-    }
-
-    /**
      * Executes the clear sequence operation.
      *
      * @param tag the tag.
@@ -204,6 +194,16 @@ public class DicomModule {
         if (sequence != null) {
             sequence.clear();
         }
+    }
+
+    /**
+     * Executes the detached operation.
+     *
+     * @param attributes the attributes.
+     * @return the operation result.
+     */
+    private static Attributes detached(Attributes attributes) {
+        return attributes.getParent() == null ? attributes : new Attributes(attributes);
     }
 
 }

@@ -72,48 +72,12 @@ public class HL72Xml {
     }
 
     /**
-     * Sets the URL of an XSLT stylesheet to be applied to the generated XML.
-     *
-     * @param xslt The URL of the XSLT stylesheet.
-     */
-    public void setXSLT(URL xslt) {
-        this.xslt = xslt;
-    }
-
-    /**
-     * Sets whether to indent the XML output for pretty-printing.
-     *
-     * @param indent {@code true} to enable indentation, {@code false} otherwise.
-     */
-    public void setIndent(boolean indent) {
-        this.indent = indent;
-    }
-
-    /**
-     * Sets whether to include the XML namespace declaration in the root element.
-     *
-     * @param includeNamespaceDeclaration {@code true} to include the namespace, {@code false} otherwise.
-     */
-    public void setIncludeNamespaceDeclaration(boolean includeNamespaceDeclaration) {
-        this.includeNamespaceDeclaration = includeNamespaceDeclaration;
-    }
-
-    /**
      * Gets the default character set.
      *
      * @return The name of the default character set.
      */
     public String getCharacterSet() {
         return charset;
-    }
-
-    /**
-     * Sets the default character set to be used if it's not specified in the MSH-18 field of the HL7 message.
-     *
-     * @param charset The name of the character set.
-     */
-    public void setCharacterSet(String charset) {
-        this.charset = charset;
     }
 
     /**
@@ -138,6 +102,42 @@ public class HL72Xml {
         HL7Parser hl7Parser = new HL7Parser(th);
         hl7Parser.setIncludeNamespaceDeclaration(includeNamespaceDeclaration);
         hl7Parser.parse(reader);
+    }
+
+    /**
+     * Sets the default character set to be used if it's not specified in the MSH-18 field of the HL7 message.
+     *
+     * @param charset The name of the character set.
+     */
+    public void setCharacterSet(String charset) {
+        this.charset = charset;
+    }
+
+    /**
+     * Sets whether to include the XML namespace declaration in the root element.
+     *
+     * @param includeNamespaceDeclaration {@code true} to include the namespace, {@code false} otherwise.
+     */
+    public void setIncludeNamespaceDeclaration(boolean includeNamespaceDeclaration) {
+        this.includeNamespaceDeclaration = includeNamespaceDeclaration;
+    }
+
+    /**
+     * Sets whether to indent the XML output for pretty-printing.
+     *
+     * @param indent {@code true} to enable indentation, {@code false} otherwise.
+     */
+    public void setIndent(boolean indent) {
+        this.indent = indent;
+    }
+
+    /**
+     * Sets the URL of an XSLT stylesheet to be applied to the generated XML.
+     *
+     * @param xslt The URL of the XSLT stylesheet.
+     */
+    public void setXSLT(URL xslt) {
+        this.xslt = xslt;
     }
 
     /**

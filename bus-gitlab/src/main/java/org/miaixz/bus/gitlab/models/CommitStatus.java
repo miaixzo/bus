@@ -113,6 +113,147 @@ public class CommitStatus implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
+     * Returns the author.
+     *
+     * @return the result
+     */
+
+    public Author getAuthor() {
+        return author;
+    }
+
+    /**
+     * Returns the coverage.
+     *
+     * @return the result
+     */
+
+    public Float getCoverage() {
+        return coverage;
+    }
+
+    /**
+     * Returns the created at.
+     *
+     * @return the result
+     */
+
+    public Date getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Returns the description.
+     *
+     * @return the result
+     */
+
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Returns the finished at.
+     *
+     * @return the result
+     */
+
+    public Date getFinishedAt() {
+        return this.finishedAt;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the pipeline id.
+     *
+     * @return the result
+     */
+
+    public Long getPipelineId() {
+        return pipelineId;
+    }
+
+    /**
+     * Returns the ref.
+     *
+     * @return the result
+     */
+
+    public String getRef() {
+        return ref;
+    }
+
+    /**
+     * Returns the sha.
+     *
+     * @return the result
+     */
+
+    public String getSha() {
+        return sha;
+    }
+
+    /**
+     * Returns the started at.
+     *
+     * @return the result
+     */
+
+    public Date getStartedAt() {
+        return startedAt;
+    }
+
+    /**
+     * Returns the status.
+     *
+     * @return the result
+     */
+
+    public String getStatus() {
+        return status;
+    }
+
+    /**
+     * Returns the target url.
+     *
+     * @return the result
+     */
+
+    public String getTargetUrl() {
+        return targetUrl;
+    }
+
+    /**
      * Returns whether the allow failure is enabled.
      *
      * @return the result
@@ -133,16 +274,6 @@ public class CommitStatus implements Serializable {
     }
 
     /**
-     * Returns the author.
-     *
-     * @return the result
-     */
-
-    public Author getAuthor() {
-        return author;
-    }
-
-    /**
      * Sets the author.
      *
      * @param author the author value
@@ -150,16 +281,6 @@ public class CommitStatus implements Serializable {
 
     public void setAuthor(Author author) {
         this.author = author;
-    }
-
-    /**
-     * Returns the coverage.
-     *
-     * @return the result
-     */
-
-    public Float getCoverage() {
-        return coverage;
     }
 
     /**
@@ -173,16 +294,6 @@ public class CommitStatus implements Serializable {
     }
 
     /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
      * Sets the created at.
      *
      * @param createdAt the created at value
@@ -190,16 +301,6 @@ public class CommitStatus implements Serializable {
 
     public void setCreatedAt(Date createdAt) {
         this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
     }
 
     /**
@@ -213,16 +314,6 @@ public class CommitStatus implements Serializable {
     }
 
     /**
-     * Returns the finished at.
-     *
-     * @return the result
-     */
-
-    public Date getFinishedAt() {
-        return this.finishedAt;
-    }
-
-    /**
      * Sets the finished at.
      *
      * @param finishedAt the finished at value
@@ -230,16 +321,6 @@ public class CommitStatus implements Serializable {
 
     public void setFinishedAt(Date finishedAt) {
         this.finishedAt = finishedAt;
-    }
-
-    /**
-     * Returns the id.
-     *
-     * @return the result
-     */
-
-    public Long getId() {
-        return id;
     }
 
     /**
@@ -253,16 +334,6 @@ public class CommitStatus implements Serializable {
     }
 
     /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
      * Sets the name.
      *
      * @param name the name value
@@ -270,16 +341,6 @@ public class CommitStatus implements Serializable {
 
     public void setName(String name) {
         this.name = name;
-    }
-
-    /**
-     * Returns the pipeline id.
-     *
-     * @return the result
-     */
-
-    public Long getPipelineId() {
-        return pipelineId;
     }
 
     /**
@@ -293,16 +354,6 @@ public class CommitStatus implements Serializable {
     }
 
     /**
-     * Returns the ref.
-     *
-     * @return the result
-     */
-
-    public String getRef() {
-        return ref;
-    }
-
-    /**
      * Sets the ref.
      *
      * @param ref the ref value
@@ -310,16 +361,6 @@ public class CommitStatus implements Serializable {
 
     public void setRef(String ref) {
         this.ref = ref;
-    }
-
-    /**
-     * Returns the sha.
-     *
-     * @return the result
-     */
-
-    public String getSha() {
-        return sha;
     }
 
     /**
@@ -333,16 +374,6 @@ public class CommitStatus implements Serializable {
     }
 
     /**
-     * Returns the started at.
-     *
-     * @return the result
-     */
-
-    public Date getStartedAt() {
-        return startedAt;
-    }
-
-    /**
      * Sets the started at.
      *
      * @param startedAt the started at value
@@ -353,16 +384,6 @@ public class CommitStatus implements Serializable {
     }
 
     /**
-     * Returns the status.
-     *
-     * @return the result
-     */
-
-    public String getStatus() {
-        return status;
-    }
-
-    /**
      * Sets the status.
      *
      * @param status the status value
@@ -370,16 +391,6 @@ public class CommitStatus implements Serializable {
 
     public void setStatus(String status) {
         this.status = status;
-    }
-
-    /**
-     * Returns the target url.
-     *
-     * @return the result
-     */
-
-    public String getTargetUrl() {
-        return targetUrl;
     }
 
     /**
@@ -462,17 +473,6 @@ public class CommitStatus implements Serializable {
     public CommitStatus withTargetUrl(String targetUrl) {
         this.targetUrl = targetUrl;
         return this;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

@@ -80,40 +80,6 @@ public class LabColor {
     }
 
     /**
-     * Converts XYZ color components to LAB color components. The conversion formula is based on the following: L = 116
-     * * f(y) - 16 a = 500 * [f(x/Xn) - f(y/Yn)] b = 200 * [f(y/Yn) - f(z/Zn)] Where Xn, Yn, Zn are the CIE XYZ
-     * tristimulus values of the reference white point (D65 illuminant is often used). In this implementation, Xn, Yn,
-     * Zn are implicitly handled by the constants used in the f() function.
-     *
-     * @param x The X component of the XYZ color.
-     * @param y The Y component of the XYZ color.
-     * @param z The Z component of the XYZ color.
-     * @return A float array containing the L, a, and b components of the LAB color.
-     */
-    private static float[] fromXyz(final float x, final float y, final float z) {
-        // Assuming reference white point values are normalized, e.g., Xn=0.95047, Yn=1.0, Zn=1.08883 for D65
-        // The constants 0.982 and 1.183 in the original comment suggest a specific white point,
-        // but the code uses a simplified f(t) without explicit division by Xn, Yn, Zn.
-        final double l = (f(y) - 16.0) * 116.0;
-        final double a = (f(x) - f(y)) * 500.0;
-        final double b = (f(y) - f(z)) * 200.0;
-        return new float[] { (float) l, (float) a, (float) b };
-    }
-
-    /**
-     * Converts XYZ values to LAB values. Applies a cubic root transformation for values above a certain threshold, and
-     * a linear transformation for values below it.
-     *
-     * @param t The input value (X, Y, or Z component).
-     * @return The transformed value.
-     */
-    private static double f(final double t) {
-        // The threshold 216.0 / 24389.0 is (6/29)^3
-        // The linear part (1.0 / 3.0) * Math.pow(29.0 / 6.0, 2) * t + (4.0 / 29.0) is for values below the threshold.
-        return (t > (216.0 / 24389.0)) ? Math.cbrt(t) : (1.0 / 3.0) * Math.pow(29.0 / 6.0, 2) * t + (4.0 / 29.0);
-    }
-
-    /**
      * Calculates the color difference (distance) between this LAB color and another LAB color using the CIE94 color
      * difference formula.
      *
@@ -132,6 +98,37 @@ public class LabColor {
                         0.0,
                         Math.pow((this.l - other.l), 2) + Math.pow(deltaC / (1 + 0.045 * c1), 2)
                                 + Math.pow(deltaH / (1 + 0.015 * c1), 2.0)));
+    }
+
+    /**
+     * Converts XYZ values to LAB values. Applies a cubic root transformation for values above a certain threshold, and
+     * a linear transformation for values below it.
+     *
+     * @param t The input value (X, Y, or Z component).
+     * @return The transformed value.
+     */
+    private static double f(final double t) {
+        // The threshold 216.0 / 24389.0 is (6/29)^3
+        // The linear part (1.0 / 3.0) * Math.pow(29.0 / 6.0, 2) * t + (4.0 / 29.0) is for values below the threshold.
+        return (t > (216.0 / 24389.0)) ? Math.cbrt(t) : (1.0 / 3.0) * Math.pow(29.0 / 6.0, 2) * t + (4.0 / 29.0);
+    }
+
+    /**
+     * Converts XYZ color components to LAB color components. The conversion formula is based on the following: L = 116
+     * * f(y) - 16 a = 500 * [f(x/Xn) - f(y/Yn)] b = 200 * [f(y/Yn) - f(z/Zn)] Where Xn, Yn, Zn are the CIE XYZ
+     * tristimulus values of Java's CIEXYZ D50 reference white: Xn = 0.9642, Yn = 1, Zn = 0.8249.
+     *
+     * @param x The X component of the XYZ color.
+     * @param y The Y component of the XYZ color.
+     * @param z The Z component of the XYZ color.
+     * @return A float array containing the L, a, and b components of the LAB color.
+     */
+    private static float[] fromXyz(final float x, final float y, final float z) {
+        // Java's CIEXYZ color space uses the D50 reference white.
+        final double l = 116.0 * f(y) - 16.0;
+        final double a = (f(x / 0.9642) - f(y)) * 500.0;
+        final double b = (f(y) - f(z / 0.8249)) * 200.0;
+        return new float[] { (float) l, (float) a, (float) b };
     }
 
     /**

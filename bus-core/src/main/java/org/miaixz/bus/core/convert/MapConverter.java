@@ -22,6 +22,7 @@ package org.miaixz.bus.core.convert;
 import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.Type;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -61,19 +62,6 @@ public class MapConverter extends ConverterWithRoot implements MatcherConverter,
     }
 
     /**
-     * Match method.
-     *
-     * @param targetType The target type.
-     * @param rawType    The raw class of the target type.
-     * @param value      The value to be converted.
-     * @return the boolean value
-     */
-    @Override
-    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
-        return Map.class.isAssignableFrom(rawType);
-    }
-
-    /**
      * Convert method.
      *
      * @param targetType The target type to convert to.
@@ -90,6 +78,19 @@ public class MapConverter extends ConverterWithRoot implements MatcherConverter,
         final Type valueType = TypeKit.getTypeArgument(targetType, 1);
 
         return convert(targetType, keyType, valueType, value);
+    }
+
+    /**
+     * Match method.
+     *
+     * @param targetType The target type.
+     * @param rawType    The raw class of the target type.
+     * @param value      The value to be converted.
+     * @return the boolean value
+     */
+    @Override
+    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
+        return Map.class.isAssignableFrom(rawType);
     }
 
     /**
@@ -116,7 +117,13 @@ public class MapConverter extends ConverterWithRoot implements MatcherConverter,
                 }
             }
 
-            map = MapKit.createMap(TypeKit.getClass(targetType), LinkedHashMap::new);
+            final Class<?> mapClass = TypeKit.getClass(targetType);
+            final Class<?> keyClass = EnumMap.class == mapClass ? TypeKit.getClass(keyType) : null;
+            if (keyClass != null && keyClass.isEnum()) {
+                map = new EnumMap(keyClass);
+            } else {
+                map = MapKit.createMap(mapClass, LinkedHashMap::new);
+            }
             convertMapToMap(keyType, valueType, (Map) value, map);
         } else if (BeanKit.isReadableBean(value.getClass())) {
             map = BeanKit.beanToMap(value);

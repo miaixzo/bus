@@ -135,6 +135,247 @@ public class ExcelReader extends ExcelBase<ExcelReader, ExcelReadConfig> {
     }
 
     /**
+     * Gets an {@link org.apache.poi.ss.extractor.ExcelExtractor} object.
+     *
+     * @return An {@link org.apache.poi.ss.extractor.ExcelExtractor} instance.
+     */
+    public org.apache.poi.ss.extractor.ExcelExtractor getExtractor() {
+        return ExcelExtractor.getExtractor(this.workbook);
+    }
+
+    /**
+     * Gets an {@link ExcelWriter} instance. After reading and editing Excel, this writer can be used to write out the
+     * changes. The rules are as follows:
+     * <ul>
+     * <li>1. When reading from a stream, the {@link Sheet} object is used directly by the Writer. Modifications will
+     * not affect the source file, and {@code Writer.flush()} needs to specify a new path.</li>
+     * <li>2. When reading from a file, the file and sheet name are directly obtained. In this case, the original file
+     * can be modified.</li>
+     * </ul>
+     *
+     * @return An {@link ExcelWriter} instance.
+     */
+    public ExcelWriter getWriter() {
+        if (null == this.targetFile) {
+            // Not reading from a file, directly operate on the sheet.
+            return new ExcelWriter(this.sheet);
+        }
+        return ExcelKit.getWriter(this.targetFile, this.sheet.getSheetName());
+    }
+
+    /**
+     * Reads all row data from the specified sheet in the workbook.
+     *
+     * @return A list of rows, where each row is represented by a List of objects.
+     */
+    public List<List<Object>> read() {
+        return read(0);
+    }
+
+    /**
+     * Reads the specified sheet in the workbook.
+     *
+     * @param startRowIndex The starting row index (inclusive, 0-based).
+     * @return A list of rows, where each row is represented by a List of objects.
+     */
+    public List<List<Object>> read(final int startRowIndex) {
+        return read(startRowIndex, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Reads the specified sheet in the workbook. The first row is treated as a header row and aliases are applied.
+     *
+     * @param startRowIndex The starting row index (inclusive, 0-based).
+     * @param endRowIndex   The ending row index (inclusive, 0-based).
+     * @return A list of rows, where each row is represented by a List of objects.
+     */
+    public List<List<Object>> read(final int startRowIndex, final int endRowIndex) {
+        return read(startRowIndex, endRowIndex, false);
+    }
+
+    /**
+     * Reads the specified sheet in the workbook.
+     *
+     * @param startRowIndex  The starting row index (inclusive, 0-based).
+     * @param endRowIndex    The ending row index (inclusive, 0-based).
+     * @param aliasFirstLine {@code true} if the first row should be treated as a header and aliases applied,
+     *                       {@code false} otherwise.
+     * @return A list of rows, where each row is represented by a List of objects.
+     */
+    public List<List<Object>> read(final int startRowIndex, final int endRowIndex, final boolean aliasFirstLine) {
+        final ListSheetReader reader = new ListSheetReader(startRowIndex, endRowIndex, aliasFirstLine);
+        reader.setExcelConfig(this.config);
+        return read(reader);
+    }
+
+    /**
+     * Reads the specified sheet in the workbook using a stream-like processing approach. When a cell is read, the
+     * {@link BiConsumerX} is called. Users can implement this interface to flexibly process data for each cell.
+     *
+     * @param cellHandler The cell handler, used to process the read cell and its data.
+     */
+    public void read(final BiConsumerX<Cell, Object> cellHandler) {
+        read(0, Integer.MAX_VALUE, cellHandler);
+    }
+
+    /**
+     * Reads the specified sheet in the workbook using a stream-like processing approach. When a cell is read, the
+     * {@link BiConsumerX} is called. Users can implement this interface to flexibly process data for each cell.
+     *
+     * @param startRowIndex The starting row index (inclusive, 0-based).
+     * @param endRowIndex   The ending row index (inclusive, 0-based).
+     * @param cellHandler   The cell handler, used to process the read cell and its data.
+     */
+    public void read(final int startRowIndex, final int endRowIndex, final BiConsumerX<Cell, Object> cellHandler) {
+        checkClosed();
+
+        final WalkSheetReader reader = new WalkSheetReader(startRowIndex, endRowIndex, cellHandler);
+        reader.setExcelConfig(this.config);
+        reader.read(sheet);
+    }
+
+    /**
+     * Reads the Excel file into a list of maps. Each map represents a row, with headers as keys and cell content as
+     * values.
+     *
+     * @param headerRowIndex The row index where the header is located. If the header row is in the middle of the
+     *                       content rows to be read, this row will be ignored as data.
+     * @param startRowIndex  The starting row index (inclusive, 0-based).
+     * @param endRowIndex    The ending row index (inclusive, 0-based).
+     * @return A list of maps.
+     */
+    public List<Map<Object, Object>> read(final int headerRowIndex, final int startRowIndex, final int endRowIndex) {
+        final MapSheetReader reader = new MapSheetReader(headerRowIndex, startRowIndex, endRowIndex);
+        reader.setExcelConfig(this.config);
+        return read(reader);
+    }
+
+    /**
+     * Reads the Excel file into a list of Bean objects.
+     *
+     * @param <T>            The type of the Bean.
+     * @param headerRowIndex The row index where the header is located. If the header row is in the middle of the
+     *                       content rows to be read, this row will be ignored as data.
+     * @param startRowIndex  The starting row index (inclusive, 0-based).
+     * @param beanType       The type of the Bean corresponding to each row.
+     * @return A list of Bean objects.
+     */
+    public <T> List<T> read(final int headerRowIndex, final int startRowIndex, final Class<T> beanType) {
+        return read(headerRowIndex, startRowIndex, Integer.MAX_VALUE, beanType);
+    }
+
+    /**
+     * Reads the Excel file into a list of Bean objects.
+     *
+     * @param <T>            The type of the Bean.
+     * @param headerRowIndex The row index where the header is located. If the header row is in the middle of the
+     *                       content rows to be read, this row will be ignored as data.
+     * @param startRowIndex  The starting row index (inclusive, 0-based).
+     * @param endRowIndex    The ending row index (inclusive, 0-based).
+     * @param beanType       The type of the Bean corresponding to each row.
+     * @return A list of Bean objects.
+     */
+    public <T> List<T> read(
+            final int headerRowIndex,
+            final int startRowIndex,
+            final int endRowIndex,
+            final Class<T> beanType) {
+        final BeanSheetReader<T> reader = new BeanSheetReader<>(headerRowIndex, startRowIndex, endRowIndex, beanType);
+        reader.setExcelConfig(this.config);
+        return read(reader);
+    }
+
+    /**
+     * Reads data into a specified type.
+     *
+     * @param <T>         The type of data to read.
+     * @param sheetReader The {@link SheetReader} implementation.
+     * @return The data read result.
+     */
+    public <T> T read(final SheetReader<T> sheetReader) {
+        checkClosed();
+        return Assert.notNull(sheetReader).read(this.sheet);
+    }
+
+    /**
+     * Reads the Excel file into a list of maps, reading all rows. By default, the first row is treated as the header,
+     * and data starts from the second row. Each map represents a row, with headers as keys and cell content as values.
+     *
+     * @return A list of maps.
+     */
+    public List<Map<Object, Object>> readAll() {
+        return read(0, 1, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Reads the Excel file into a list of Bean objects, reading all rows. By default, the first row is treated as the
+     * header, and data starts from the second row.
+     *
+     * @param <T>      The type of the Bean.
+     * @param beanType The type of the Bean corresponding to each row.
+     * @return A list of Bean objects.
+     */
+    public <T> List<T> readAll(final Class<T> beanType) {
+        return read(0, 1, Integer.MAX_VALUE, beanType);
+    }
+
+    /**
+     * Reads the Excel content as plain text using {@link org.apache.poi.ss.extractor.ExcelExtractor}.
+     *
+     * @param withSheetName {@code true} to include sheet names in the extracted text, {@code false} otherwise.
+     * @return The extracted Excel content as a string.
+     */
+    public String readAsText(final boolean withSheetName) {
+        return ExcelExtractor.readAsText(this.workbook, withSheetName);
+    }
+
+    /**
+     * Reads the value of a specific cell.
+     *
+     * @param x X-coordinate (column index), 0-based.
+     * @param y Y-coordinate (row index), 0-based.
+     * @return The cell value, or {@code null} if the cell has no value.
+     */
+    public Object readCellValue(final int x, final int y) {
+        return CellKit.getCellValue(getCell(x, y), this.config.getCellEditor());
+    }
+
+    /**
+     * Reads a specific column from the specified sheet in the workbook.
+     *
+     * @param columnIndex   The column index (0-based).
+     * @param startRowIndex The starting row index (inclusive, 0-based).
+     * @return A list of column values.
+     */
+    public List<Object> readColumn(final int columnIndex, final int startRowIndex) {
+        return readColumn(columnIndex, startRowIndex, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Reads a specific column from the specified sheet in the workbook.
+     *
+     * @param columnIndex   The column index (0-based).
+     * @param startRowIndex The starting row index (inclusive, 0-based).
+     * @param endRowIndex   The ending row index (inclusive, 0-based).
+     * @return A list of column values.
+     */
+    public List<Object> readColumn(final int columnIndex, final int startRowIndex, final int endRowIndex) {
+        final ColumnSheetReader reader = new ColumnSheetReader(columnIndex, startRowIndex, endRowIndex);
+        reader.setExcelConfig(this.config);
+        return read(reader);
+    }
+
+    /**
+     * Reads a specific row of data.
+     *
+     * @param rowIndex The row index, 0-based.
+     * @return A list of data for the row.
+     */
+    public List<Object> readRow(final int rowIndex) {
+        return readRow(this.sheet.getRow(rowIndex));
+    }
+
+    /**
      * Gets the {@link Sheet}. If the sheet does not exist, the {@link Workbook} is closed and an exception is thrown,
      * addressing the issue of the file remaining occupied when the sheet does not exist.
      *
@@ -187,247 +428,6 @@ public class ExcelReader extends ExcelBase<ExcelReader, ExcelReadConfig> {
             throw new IllegalArgumentException("Sheet at [" + sheetIndex + "] not exist!");
         }
         return sheet;
-    }
-
-    /**
-     * Reads all row data from the specified sheet in the workbook.
-     *
-     * @return A list of rows, where each row is represented by a List of objects.
-     */
-    public List<List<Object>> read() {
-        return read(0);
-    }
-
-    /**
-     * Reads the specified sheet in the workbook.
-     *
-     * @param startRowIndex The starting row index (inclusive, 0-based).
-     * @return A list of rows, where each row is represented by a List of objects.
-     */
-    public List<List<Object>> read(final int startRowIndex) {
-        return read(startRowIndex, Integer.MAX_VALUE);
-    }
-
-    /**
-     * Reads the specified sheet in the workbook. The first row is treated as a header row and aliases are applied.
-     *
-     * @param startRowIndex The starting row index (inclusive, 0-based).
-     * @param endRowIndex   The ending row index (inclusive, 0-based).
-     * @return A list of rows, where each row is represented by a List of objects.
-     */
-    public List<List<Object>> read(final int startRowIndex, final int endRowIndex) {
-        return read(startRowIndex, endRowIndex, false);
-    }
-
-    /**
-     * Reads the specified sheet in the workbook.
-     *
-     * @param startRowIndex  The starting row index (inclusive, 0-based).
-     * @param endRowIndex    The ending row index (inclusive, 0-based).
-     * @param aliasFirstLine {@code true} if the first row should be treated as a header and aliases applied,
-     *                       {@code false} otherwise.
-     * @return A list of rows, where each row is represented by a List of objects.
-     */
-    public List<List<Object>> read(final int startRowIndex, final int endRowIndex, final boolean aliasFirstLine) {
-        final ListSheetReader reader = new ListSheetReader(startRowIndex, endRowIndex, aliasFirstLine);
-        reader.setExcelConfig(this.config);
-        return read(reader);
-    }
-
-    /**
-     * Reads a specific column from the specified sheet in the workbook.
-     *
-     * @param columnIndex   The column index (0-based).
-     * @param startRowIndex The starting row index (inclusive, 0-based).
-     * @return A list of column values.
-     */
-    public List<Object> readColumn(final int columnIndex, final int startRowIndex) {
-        return readColumn(columnIndex, startRowIndex, Integer.MAX_VALUE);
-    }
-
-    /**
-     * Reads a specific column from the specified sheet in the workbook.
-     *
-     * @param columnIndex   The column index (0-based).
-     * @param startRowIndex The starting row index (inclusive, 0-based).
-     * @param endRowIndex   The ending row index (inclusive, 0-based).
-     * @return A list of column values.
-     */
-    public List<Object> readColumn(final int columnIndex, final int startRowIndex, final int endRowIndex) {
-        final ColumnSheetReader reader = new ColumnSheetReader(columnIndex, startRowIndex, endRowIndex);
-        reader.setExcelConfig(this.config);
-        return read(reader);
-    }
-
-    /**
-     * Reads the specified sheet in the workbook using a stream-like processing approach. When a cell is read, the
-     * {@link BiConsumerX} is called. Users can implement this interface to flexibly process data for each cell.
-     *
-     * @param cellHandler The cell handler, used to process the read cell and its data.
-     */
-    public void read(final BiConsumerX<Cell, Object> cellHandler) {
-        read(0, Integer.MAX_VALUE, cellHandler);
-    }
-
-    /**
-     * Reads the specified sheet in the workbook using a stream-like processing approach. When a cell is read, the
-     * {@link BiConsumerX} is called. Users can implement this interface to flexibly process data for each cell.
-     *
-     * @param startRowIndex The starting row index (inclusive, 0-based).
-     * @param endRowIndex   The ending row index (inclusive, 0-based).
-     * @param cellHandler   The cell handler, used to process the read cell and its data.
-     */
-    public void read(final int startRowIndex, final int endRowIndex, final BiConsumerX<Cell, Object> cellHandler) {
-        checkClosed();
-
-        final WalkSheetReader reader = new WalkSheetReader(startRowIndex, endRowIndex, cellHandler);
-        reader.setExcelConfig(this.config);
-        reader.read(sheet);
-    }
-
-    /**
-     * Reads the Excel file into a list of maps, reading all rows. By default, the first row is treated as the header,
-     * and data starts from the second row. Each map represents a row, with headers as keys and cell content as values.
-     *
-     * @return A list of maps.
-     */
-    public List<Map<Object, Object>> readAll() {
-        return read(0, 1, Integer.MAX_VALUE);
-    }
-
-    /**
-     * Reads the Excel file into a list of maps. Each map represents a row, with headers as keys and cell content as
-     * values.
-     *
-     * @param headerRowIndex The row index where the header is located. If the header row is in the middle of the
-     *                       content rows to be read, this row will be ignored as data.
-     * @param startRowIndex  The starting row index (inclusive, 0-based).
-     * @param endRowIndex    The ending row index (inclusive, 0-based).
-     * @return A list of maps.
-     */
-    public List<Map<Object, Object>> read(final int headerRowIndex, final int startRowIndex, final int endRowIndex) {
-        final MapSheetReader reader = new MapSheetReader(headerRowIndex, startRowIndex, endRowIndex);
-        reader.setExcelConfig(this.config);
-        return read(reader);
-    }
-
-    /**
-     * Reads the Excel file into a list of Bean objects, reading all rows. By default, the first row is treated as the
-     * header, and data starts from the second row.
-     *
-     * @param <T>      The type of the Bean.
-     * @param beanType The type of the Bean corresponding to each row.
-     * @return A list of Bean objects.
-     */
-    public <T> List<T> readAll(final Class<T> beanType) {
-        return read(0, 1, Integer.MAX_VALUE, beanType);
-    }
-
-    /**
-     * Reads the Excel file into a list of Bean objects.
-     *
-     * @param <T>            The type of the Bean.
-     * @param headerRowIndex The row index where the header is located. If the header row is in the middle of the
-     *                       content rows to be read, this row will be ignored as data.
-     * @param startRowIndex  The starting row index (inclusive, 0-based).
-     * @param beanType       The type of the Bean corresponding to each row.
-     * @return A list of Bean objects.
-     */
-    public <T> List<T> read(final int headerRowIndex, final int startRowIndex, final Class<T> beanType) {
-        return read(headerRowIndex, startRowIndex, Integer.MAX_VALUE, beanType);
-    }
-
-    /**
-     * Reads the Excel file into a list of Bean objects.
-     *
-     * @param <T>            The type of the Bean.
-     * @param headerRowIndex The row index where the header is located. If the header row is in the middle of the
-     *                       content rows to be read, this row will be ignored as data.
-     * @param startRowIndex  The starting row index (inclusive, 0-based).
-     * @param endRowIndex    The ending row index (inclusive, 0-based).
-     * @param beanType       The type of the Bean corresponding to each row.
-     * @return A list of Bean objects.
-     */
-    public <T> List<T> read(
-            final int headerRowIndex,
-            final int startRowIndex,
-            final int endRowIndex,
-            final Class<T> beanType) {
-        final BeanSheetReader<T> reader = new BeanSheetReader<>(headerRowIndex, startRowIndex, endRowIndex, beanType);
-        reader.setExcelConfig(this.config);
-        return read(reader);
-    }
-
-    /**
-     * Reads data into a specified type.
-     *
-     * @param <T>         The type of data to read.
-     * @param sheetReader The {@link SheetReader} implementation.
-     * @return The data read result.
-     */
-    public <T> T read(final SheetReader<T> sheetReader) {
-        checkClosed();
-        return Assert.notNull(sheetReader).read(this.sheet);
-    }
-
-    /**
-     * Reads the Excel content as plain text using {@link org.apache.poi.ss.extractor.ExcelExtractor}.
-     *
-     * @param withSheetName {@code true} to include sheet names in the extracted text, {@code false} otherwise.
-     * @return The extracted Excel content as a string.
-     */
-    public String readAsText(final boolean withSheetName) {
-        return ExcelExtractor.readAsText(this.workbook, withSheetName);
-    }
-
-    /**
-     * Gets an {@link org.apache.poi.ss.extractor.ExcelExtractor} object.
-     *
-     * @return An {@link org.apache.poi.ss.extractor.ExcelExtractor} instance.
-     */
-    public org.apache.poi.ss.extractor.ExcelExtractor getExtractor() {
-        return ExcelExtractor.getExtractor(this.workbook);
-    }
-
-    /**
-     * Reads a specific row of data.
-     *
-     * @param rowIndex The row index, 0-based.
-     * @return A list of data for the row.
-     */
-    public List<Object> readRow(final int rowIndex) {
-        return readRow(this.sheet.getRow(rowIndex));
-    }
-
-    /**
-     * Reads the value of a specific cell.
-     *
-     * @param x X-coordinate (column index), 0-based.
-     * @param y Y-coordinate (row index), 0-based.
-     * @return The cell value, or {@code null} if the cell has no value.
-     */
-    public Object readCellValue(final int x, final int y) {
-        return CellKit.getCellValue(getCell(x, y), this.config.getCellEditor());
-    }
-
-    /**
-     * Gets an {@link ExcelWriter} instance. After reading and editing Excel, this writer can be used to write out the
-     * changes. The rules are as follows:
-     * <ul>
-     * <li>1. When reading from a stream, the {@link Sheet} object is used directly by the Writer. Modifications will
-     * not affect the source file, and {@code Writer.flush()} needs to specify a new path.</li>
-     * <li>2. When reading from a file, the file and sheet name are directly obtained. In this case, the original file
-     * can be modified.</li>
-     * </ul>
-     *
-     * @return An {@link ExcelWriter} instance.
-     */
-    public ExcelWriter getWriter() {
-        if (null == this.targetFile) {
-            // Not reading from a file, directly operate on the sheet.
-            return new ExcelWriter(this.sheet);
-        }
-        return ExcelKit.getWriter(this.targetFile, this.sheet.getSheetName());
     }
 
     /**

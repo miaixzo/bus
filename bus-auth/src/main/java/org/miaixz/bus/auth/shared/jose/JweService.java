@@ -30,12 +30,13 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.OAEPParameterSpec;
 import javax.crypto.spec.PSource;
 
-import org.miaixz.bus.auth.guard.AlgorithmGuard;
+import org.miaixz.bus.auth.guard.verify.AlgorithmGuard;
 import org.miaixz.bus.core.codec.binary.Base64;
 import org.miaixz.bus.core.lang.*;
 import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.xyz.RandomKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.crypto.builtin.asymmetric.KeyType;
 import org.miaixz.bus.crypto.cipher.JceCipher;
@@ -134,312 +135,64 @@ public class JweService {
     }
 
     /**
-     * Builds and validates complete JOSE Headers for all recipients.
+     * Serializes a single-recipient protected-only JWE using Compact Serialization.
      *
-     * @param protectedHeader   protected members
-     * @param unprotectedHeader shared unprotected members
-     * @param recipientHeaders  per-recipient unprotected members
-     * @return recipient-complete headers in wire order
+     * @param jwe immutable JWE value
+     * @return five-segment compact representation
      */
-    private static List<JoseHeader> headers(
-            final JsonValue.ObjectValue protectedHeader,
-            final JsonValue.ObjectValue unprotectedHeader,
-            final List<JsonValue.ObjectValue> recipientHeaders) {
-        final List<JoseHeader> values = new ArrayList<>(recipientHeaders.size());
-        for (JsonValue.ObjectValue recipient : recipientHeaders) {
-            values.add(header(protectedHeader, unprotectedHeader, recipient));
+    public String compact(final Jwe jwe) {
+        Assert.notNull(jwe, "JWE value must not be null");
+        if (jwe.recipients().size() != 1 || !jwe.unprotectedHeader().values().isEmpty()
+                || !jwe.recipients().get(0).header().values().isEmpty() || jwe.aad().length != 0) {
+            throw new ValidateException(
+                    "JWE Compact Serialization requires one protected-only recipient and no external AAD");
         }
-        return values;
+        assertProtectedMatches(jwe);
+        return jwe.encodedProtected() + Symbol.C_DOT + Base64.encodeUrlSafe(jwe.recipients().get(0).encryptedKey())
+                + Symbol.C_DOT + Base64.encodeUrlSafe(jwe.initializationVector()) + Symbol.C_DOT
+                + Base64.encodeUrlSafe(jwe.ciphertext()) + Symbol.C_DOT + Base64.encodeUrlSafe(jwe.tag());
     }
 
     /**
-     * Creates one complete recipient JOSE Header while rejecting shared/recipient duplicate members.
+     * Decrypts one selected recipient after validating all Header, algorithm, key, and authentication constraints.
      *
-     * @param protectedHeader   protected members
-     * @param unprotectedHeader shared unprotected members
-     * @param recipientHeader   per-recipient unprotected members
-     * @return combined validated Header
+     * @param jwe                parsed or locally produced JWE value
+     * @param recipientIndex     zero-based recipient position in wire order
+     * @param key                explicit private or symmetric recipient key
+     * @param understoodCritical critical extension names already processed by the caller
+     * @return newly allocated plaintext octets
      */
-    private static JoseHeader header(
-            final JsonValue.ObjectValue protectedHeader,
-            final JsonValue.ObjectValue unprotectedHeader,
-            final JsonValue.ObjectValue recipientHeader) {
-        final Map<String, JsonValue> unprotected = new LinkedHashMap<>(unprotectedHeader.values());
-        for (Map.Entry<String, JsonValue> entry : recipientHeader.values().entrySet()) {
-            if (unprotected.put(entry.getKey(), entry.getValue()) != null) {
-                throw new ValidateException("JWE Header parameter appears in shared and per-recipient sections");
-            }
+    public byte[] decrypt(
+            final Jwe jwe,
+            final int recipientIndex,
+            final Key key,
+            final Set<String> understoodCritical) {
+        Assert.notNull(jwe, "JWE value must not be null");
+        Assert.notNull(key, "JWE decryption key must not be null");
+        if (recipientIndex < 0 || recipientIndex >= jwe.recipients().size()) {
+            throw new ValidateException("JWE recipient index is outside the recipient array");
         }
-        return new JoseHeader(protectedHeader, new JsonValue.ObjectValue(unprotected));
-    }
-
-    /**
-     * Validates critical processing, protected content algorithm, compression exclusion, and execution registration.
-     *
-     * @param header             recipient-complete JOSE Header
-     * @param understoodCritical caller-processed critical extensions
-     */
-    private static void validateHeader(final JoseHeader header, final Set<String> understoodCritical) {
-        Assert.notNull(understoodCritical, "Understood JWE critical parameters must not be null");
-        header.validateCritical(understoodCritical);
-        header.requireProtected(Set.of(JoseHeader.ENCRYPTION));
-        if (header.parameter(JoseHeader.COMPRESSION).isPresent()) {
-            throw new ValidateException("JWE compression is not supported by this framework version");
+        assertProtectedMatches(jwe);
+        final Recipient recipient = jwe.recipients().get(recipientIndex);
+        final JoseHeader header = header(jwe.protectedHeader(), jwe.unprotectedHeader(), recipient.header());
+        validateHeader(header, understoodCritical);
+        final JwaAlgorithm contentAlgorithm = contentAlgorithm(List.of(header));
+        final int contentKeyBits = contentKeyBits(contentAlgorithm);
+        final SecretKey contentKey = unwrap(recipient.encryptedKey(), key, header, contentKeyBits);
+        validateContentKey(contentAlgorithm, contentKey, AlgorithmGuard.Usage.DECRYPT);
+        final byte[] authenticatedData = authenticatedData(jwe.encodedProtected(), jwe.aad());
+        try {
+            return cryptContent(
+                    Algorithm.Type.DECRYPT,
+                    contentAlgorithm,
+                    contentKey,
+                    jwe.initializationVector(),
+                    authenticatedData,
+                    jwe.ciphertext(),
+                    jwe.tag());
+        } catch (CryptoException | IllegalArgumentException cause) {
+            throw new ValidateException("JWE authentication or decryption failed", cause);
         }
-        JwaAlgorithm.of(header.algorithm()).require(JwaAlgorithm.Kind.KEY_MANAGEMENT);
-        JwaAlgorithm.of(header.encryption().orElseThrow(() -> new ValidateException("JWE Header must contain enc")))
-                .require(JwaAlgorithm.Kind.CONTENT_ENCRYPTION);
-    }
-
-    /**
-     * Returns the exact AES key length for an executable content-encryption algorithm.
-     *
-     * @param algorithm selected content-encryption algorithm
-     * @return AES key length in bits
-     */
-    private static int contentKeyBits(final JwaAlgorithm algorithm) {
-        return switch (algorithm.name()) {
-            case "A128GCM" -> 128;
-            case "A192GCM" -> 192;
-            case "A256GCM" -> 256;
-            default -> throw new ValidateException("Unsupported JWE content-encryption algorithm");
-        };
-    }
-
-    /**
-     * Creates a bus-crypto JCE wrapper for one executable key-management algorithm.
-     *
-     * @param algorithm exact JWA key-management name
-     * @return uninitialized cipher wrapper
-     */
-    private static JceCipher managementCipher(final String algorithm) {
-        return switch (algorithm) {
-            case "RSA-OAEP", "RSA-OAEP-256" -> new JceCipher("RSA/ECB/OAEPPadding");
-            case "A128KW", "A192KW", "A256KW" -> new JceCipher("AESWrap");
-            default -> throw new ValidateException("Unsupported JWE key-management algorithm");
-        };
-    }
-
-    /**
-     * Returns exact OAEP parameters or no parameters for AES Key Wrap.
-     *
-     * @param algorithm exact JWA key-management name
-     * @return algorithm parameters, or {@code null} for AES Key Wrap
-     */
-    private static AlgorithmParameterSpec managementParameters(final String algorithm) {
-        return switch (algorithm) {
-            case "RSA-OAEP" -> OAEPParameterSpec.DEFAULT;
-            case "RSA-OAEP-256" -> new OAEPParameterSpec(Algorithm.SHA256.getValue(), "MGF1", MGF1ParameterSpec.SHA256,
-                    PSource.PSpecified.DEFAULT);
-            case "A128KW", "A192KW", "A256KW" -> null;
-            default -> throw new ValidateException("Unsupported JWE key-management parameters");
-        };
-    }
-
-    /**
-     * Runs AES-GCM content encryption or authenticated decryption through bus-crypto.
-     *
-     * @param mode              encrypt or decrypt mode
-     * @param algorithm         selected content algorithm
-     * @param contentKey        exact-length AES content key
-     * @param iv                96-bit initialization vector
-     * @param authenticatedData exact JWE AAD input
-     * @param input             plaintext for encryption or ciphertext for decryption
-     * @param tag               empty for encryption or 128-bit authentication tag for decryption
-     * @return ciphertext||tag for encryption or plaintext for decryption
-     */
-    private static byte[] cryptContent(
-            final Algorithm.Type mode,
-            final JwaAlgorithm algorithm,
-            final SecretKey contentKey,
-            final byte[] iv,
-            final byte[] authenticatedData,
-            final byte[] input,
-            final byte[] tag) {
-        if (iv.length != Normal._12 || mode == Algorithm.Type.DECRYPT && tag.length != Normal._16) {
-            throw new ValidateException("JWE AES-GCM IV or authentication tag length is invalid");
-        }
-        if (keyBits(contentKey) != contentKeyBits(algorithm)) {
-            throw new ValidateException("JWE content key length does not match enc");
-        }
-        final JceCipher cipher = new JceCipher("AES/GCM/NoPadding");
-        cipher.init(
-                mode,
-                new JceCipher.JceParameters(contentKey, new GCMParameterSpec(Normal._16 * Byte.SIZE, iv),
-                        mode == Algorithm.Type.ENCRYPT ? RandomKit.getSecureRandom() : null));
-        cipher.updateAad(authenticatedData);
-        return cipher.processFinal(mode == Algorithm.Type.ENCRYPT ? input : concatenate(input, tag));
-    }
-
-    /**
-     * Constructs exact JWE Additional Authenticated Data bytes.
-     *
-     * @param encodedProtected original protected Base64URL text
-     * @param aad              decoded external AAD bytes
-     * @return ASCII authentication input
-     */
-    private static byte[] authenticatedData(final String encodedProtected, final byte[] aad) {
-        final String value = aad.length == 0 ? encodedProtected
-                : encodedProtected + Symbol.C_DOT + Base64.encodeUrlSafe(aad);
-        return value.getBytes(Charset.US_ASCII);
-    }
-
-    /**
-     * Concatenates ciphertext and authentication tag for JCE AES-GCM decryption.
-     *
-     * @param ciphertext ciphertext bytes
-     * @param tag        authentication tag bytes
-     * @return combined input
-     */
-    private static byte[] concatenate(final byte[] ciphertext, final byte[] tag) {
-        final byte[] result = Arrays.copyOf(ciphertext, ciphertext.length + tag.length);
-        System.arraycopy(tag, 0, result, ciphertext.length, tag.length);
-        return result;
-    }
-
-    /**
-     * Generates cryptographically strong bytes through the bus-core random facade.
-     *
-     * @param length requested byte length
-     * @return newly allocated unpredictable bytes
-     */
-    private static byte[] secureBytes(final int length) {
-        return RandomKit.randomBytes(length, RandomKit.getSecureRandom());
-    }
-
-    /**
-     * Calculates key strength without exposing its contents beyond the execution boundary.
-     *
-     * @param key selected execution key
-     * @return key size in bits
-     */
-    private static int keyBits(final Key key) {
-        if (key instanceof RSAKey rsa) {
-            return rsa.getModulus().bitLength();
-        }
-        if (key instanceof SecretKey secret && secret.getEncoded() != null) {
-            return secret.getEncoded().length * Byte.SIZE;
-        }
-        throw new ValidateException("JWE key strength cannot be determined");
-    }
-
-    /**
-     * Encodes one recipient using exact RFC 7516 JSON member names.
-     *
-     * @param recipient recipient to encode
-     * @return recipient JSON object
-     */
-    private static JsonValue.ObjectValue recipientJson(final Recipient recipient) {
-        final Map<String, JsonValue> values = new LinkedHashMap<>();
-        if (!recipient.header().values().isEmpty()) {
-            values.put(HEADER, recipient.header());
-        }
-        values.put(ENCRYPTED_KEY, new JsonValue.StringValue(Base64.encodeUrlSafe(recipient.encryptedKey())));
-        return new JsonValue.ObjectValue(values);
-    }
-
-    /**
-     * Parses one Flattened or General recipient object.
-     *
-     * @param value recipient JSON object
-     * @return immutable parsed recipient
-     */
-    private static Recipient parseRecipient(final JsonValue.ObjectValue value) {
-        return new Recipient(optionalObject(value, HEADER),
-                decodeBase64Url(optionalString(value, ENCRYPTED_KEY, Normal.EMPTY), true));
-    }
-
-    /**
-     * Strictly decodes an unpadded Base64URL value through bus-core.
-     *
-     * @param value        encoded text
-     * @param emptyAllowed whether the empty octet sequence is legal
-     * @return decoded octets
-     */
-    private static byte[] decodeBase64Url(final String value, final boolean emptyAllowed) {
-        Assert.notNull(value, "Base64URL value must not be null");
-        if (value.isEmpty()) {
-            if (emptyAllowed) {
-                return Normal.EMPTY_BYTE_ARRAY;
-            }
-            throw new ValidateException("Required Base64URL value must not be empty");
-        }
-        if ((value.length() & 3) == 1) {
-            throw new ValidateException("Base64URL value has an invalid length");
-        }
-        for (int index = 0; index < value.length(); index++) {
-            final char character = value.charAt(index);
-            if (!(character >= Symbol.C_UPPER_A && character <= Symbol.C_UPPER_Z)
-                    && !(character >= Symbol.C_LOWER_A && character <= Symbol.C_LOWER_Z)
-                    && !(character >= Symbol.C_ZERO && character <= Symbol.C_NINE) && character != Symbol.C_MINUS
-                    && character != Symbol.C_UNDERLINE) {
-                throw new ValidateException("Base64URL value contains an invalid character");
-            }
-        }
-        return Base64.decode(value);
-    }
-
-    /**
-     * Returns a mandatory JSON string member.
-     *
-     * @param value source object
-     * @param name  exact member name
-     * @return decoded string
-     */
-    private static String requiredString(final JsonValue.ObjectValue value, final String name) {
-        final JsonValue member = value.values().get(name);
-        if (!(member instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("Required JWE JSON member must be a string");
-        }
-        return string.value();
-    }
-
-    /**
-     * Returns an optional JSON string member.
-     *
-     * @param value    source object
-     * @param name     exact member name
-     * @param fallback value returned when absent
-     * @return decoded or fallback string
-     */
-    private static String optionalString(final JsonValue.ObjectValue value, final String name, final String fallback) {
-        final JsonValue member = value.values().get(name);
-        if (member == null) {
-            return fallback;
-        }
-        if (!(member instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("JWE JSON member must be a string");
-        }
-        return string.value();
-    }
-
-    /**
-     * Returns an optional JSON object member or an empty object.
-     *
-     * @param value source object
-     * @param name  exact member name
-     * @return object member or immutable empty object
-     */
-    private static JsonValue.ObjectValue optionalObject(final JsonValue.ObjectValue value, final String name) {
-        final JsonValue member = value.values().get(name);
-        if (member == null) {
-            return new JsonValue.ObjectValue(Map.of());
-        }
-        return object(member, name);
-    }
-
-    /**
-     * Requires one implementation-neutral JSON value to be an object.
-     *
-     * @param value candidate value
-     * @param name  semantic member name used for diagnostics
-     * @return object value
-     */
-    private static JsonValue.ObjectValue object(final JsonValue value, final String name) {
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("JWE " + name + " member must be a JSON object");
-        }
-        return object;
     }
 
     /**
@@ -489,92 +242,6 @@ public class JweService {
     }
 
     /**
-     * Decrypts one selected recipient after validating all Header, algorithm, key, and authentication constraints.
-     *
-     * @param jwe                parsed or locally produced JWE value
-     * @param recipientIndex     zero-based recipient position in wire order
-     * @param key                explicit private or symmetric recipient key
-     * @param understoodCritical critical extension names already processed by the caller
-     * @return newly allocated plaintext octets
-     */
-    public byte[] decrypt(
-            final Jwe jwe,
-            final int recipientIndex,
-            final Key key,
-            final Set<String> understoodCritical) {
-        Assert.notNull(jwe, "JWE value must not be null");
-        Assert.notNull(key, "JWE decryption key must not be null");
-        if (recipientIndex < 0 || recipientIndex >= jwe.recipients().size()) {
-            throw new ValidateException("JWE recipient index is outside the recipient array");
-        }
-        assertProtectedMatches(jwe);
-        final Recipient recipient = jwe.recipients().get(recipientIndex);
-        final JoseHeader header = header(jwe.protectedHeader(), jwe.unprotectedHeader(), recipient.header());
-        validateHeader(header, understoodCritical);
-        final JwaAlgorithm contentAlgorithm = contentAlgorithm(List.of(header));
-        final int contentKeyBits = contentKeyBits(contentAlgorithm);
-        final SecretKey contentKey = unwrap(recipient.encryptedKey(), key, header, contentKeyBits);
-        validateContentKey(contentAlgorithm, contentKey, AlgorithmGuard.Usage.DECRYPT);
-        final byte[] authenticatedData = authenticatedData(jwe.encodedProtected(), jwe.aad());
-        try {
-            return cryptContent(
-                    Algorithm.Type.DECRYPT,
-                    contentAlgorithm,
-                    contentKey,
-                    jwe.initializationVector(),
-                    authenticatedData,
-                    jwe.ciphertext(),
-                    jwe.tag());
-        } catch (CryptoException | IllegalArgumentException cause) {
-            throw new ValidateException("JWE authentication or decryption failed", cause);
-        }
-    }
-
-    /**
-     * Serializes a single-recipient protected-only JWE using Compact Serialization.
-     *
-     * @param jwe immutable JWE value
-     * @return five-segment compact representation
-     */
-    public String compact(final Jwe jwe) {
-        Assert.notNull(jwe, "JWE value must not be null");
-        if (jwe.recipients().size() != 1 || !jwe.unprotectedHeader().values().isEmpty()
-                || !jwe.recipients().get(0).header().values().isEmpty() || jwe.aad().length != 0) {
-            throw new ValidateException(
-                    "JWE Compact Serialization requires one protected-only recipient and no external AAD");
-        }
-        assertProtectedMatches(jwe);
-        return jwe.encodedProtected() + Symbol.C_DOT + Base64.encodeUrlSafe(jwe.recipients().get(0).encryptedKey())
-                + Symbol.C_DOT + Base64.encodeUrlSafe(jwe.initializationVector()) + Symbol.C_DOT
-                + Base64.encodeUrlSafe(jwe.ciphertext()) + Symbol.C_DOT + Base64.encodeUrlSafe(jwe.tag());
-    }
-
-    /**
-     * Parses five-segment JWE Compact Serialization without selecting or using a recipient key.
-     *
-     * @param compact            exact compact representation
-     * @param understoodCritical critical extension names already processed by the caller
-     * @return immutable parsed JWE preserving its protected segment
-     */
-    public Jwe parseCompact(final String compact, final Set<String> understoodCritical) {
-        Assert.notNull(compact, "JWE Compact Serialization must not be null");
-        final String[] segments = compact.split("\\.", -1);
-        if (segments.length != 5 || segments[0].isEmpty() || segments[2].isEmpty() || segments[4].isEmpty()) {
-            throw new ValidateException("JWE Compact Serialization must contain five structurally valid segments");
-        }
-        final JsonValue protectedValue = JsonKit.readValue(decodeBase64Url(segments[0], false));
-        if (!(protectedValue instanceof JsonValue.ObjectValue protectedHeader)) {
-            throw new ValidateException("JWE protected Header must decode to a JSON object");
-        }
-        final JsonValue.ObjectValue empty = new JsonValue.ObjectValue(Map.of());
-        final JoseHeader header = header(protectedHeader, empty, empty);
-        validateHeader(header, understoodCritical);
-        return new Jwe(protectedHeader, segments[0], empty, Normal.EMPTY_BYTE_ARRAY,
-                decodeBase64Url(segments[2], false), decodeBase64Url(segments[3], true),
-                decodeBase64Url(segments[4], false), List.of(new Recipient(empty, decodeBase64Url(segments[1], true))));
-    }
-
-    /**
      * Serializes a JWE using Flattened or General JSON Serialization.
      *
      * @param jwe           immutable JWE value
@@ -611,6 +278,31 @@ public class JweService {
             values.put(RECIPIENTS, new JsonValue.ArrayValue(recipients));
         }
         return new JsonValue.ObjectValue(values);
+    }
+
+    /**
+     * Parses five-segment JWE Compact Serialization without selecting or using a recipient key.
+     *
+     * @param compact            exact compact representation
+     * @param understoodCritical critical extension names already processed by the caller
+     * @return immutable parsed JWE preserving its protected segment
+     */
+    public Jwe parseCompact(final String compact, final Set<String> understoodCritical) {
+        Assert.notNull(compact, "JWE Compact Serialization must not be null");
+        final String[] segments = compact.split("\\.", -1);
+        if (segments.length != 5 || segments[0].isEmpty() || segments[2].isEmpty() || segments[4].isEmpty()) {
+            throw new ValidateException("JWE Compact Serialization must contain five structurally valid segments");
+        }
+        final JsonValue protectedValue = JsonKit.readValue(decodeBase64Url(segments[0], false));
+        if (!(protectedValue instanceof JsonValue.ObjectValue protectedHeader)) {
+            throw new ValidateException("JWE protected Header must decode to a JSON object");
+        }
+        final JsonValue.ObjectValue empty = new JsonValue.ObjectValue(Map.of());
+        final JoseHeader header = header(protectedHeader, empty, empty);
+        validateHeader(header, understoodCritical);
+        return new Jwe(protectedHeader, segments[0], empty, Normal.EMPTY_BYTE_ARRAY,
+                decodeBase64Url(segments[2], false), decodeBase64Url(segments[3], true),
+                decodeBase64Url(segments[4], false), List.of(new Recipient(empty, decodeBase64Url(segments[1], true))));
     }
 
     /**
@@ -654,6 +346,50 @@ public class JweService {
     }
 
     /**
+     * Verifies that a JWE's parsed protected object matches its preserved Base64URL representation.
+     *
+     * @param jwe JWE carrying both representations
+     */
+    private void assertProtectedMatches(final Jwe jwe) {
+        if (jwe.encodedProtected().isEmpty()) {
+            if (!jwe.protectedHeader().values().isEmpty()) {
+                throw new ValidateException("JWE protected representation does not match its Header");
+            }
+            return;
+        }
+        final JsonValue decoded = JsonKit.readValue(decodeBase64Url(jwe.encodedProtected(), false));
+        if (!jwe.protectedHeader().equals(decoded)) {
+            throw new ValidateException("JWE protected representation does not match its Header");
+        }
+    }
+
+    /**
+     * Constructs exact JWE Additional Authenticated Data bytes.
+     *
+     * @param encodedProtected original protected Base64URL text
+     * @param aad              decoded external AAD bytes
+     * @return ASCII authentication input
+     */
+    private static byte[] authenticatedData(final String encodedProtected, final byte[] aad) {
+        final String value = aad.length == 0 ? encodedProtected
+                : encodedProtected + Symbol.C_DOT + Base64.encodeUrlSafe(aad);
+        return value.getBytes(Charset.US_ASCII);
+    }
+
+    /**
+     * Concatenates ciphertext and authentication tag for JCE AES-GCM decryption.
+     *
+     * @param ciphertext ciphertext bytes
+     * @param tag        authentication tag bytes
+     * @return combined input
+     */
+    private static byte[] concatenate(final byte[] ciphertext, final byte[] tag) {
+        final byte[] result = Arrays.copyOf(ciphertext, ciphertext.length + tag.length);
+        System.arraycopy(tag, 0, result, ciphertext.length, tag.length);
+        return result;
+    }
+
+    /**
      * Requires one common protected content-encryption algorithm across all recipients.
      *
      * @param headers complete recipient Headers
@@ -681,17 +417,244 @@ public class JweService {
     }
 
     /**
-     * Applies the shared algorithm guard to an exact-length symmetric content-encryption key.
+     * Returns the exact AES key length for an executable content-encryption algorithm.
      *
-     * @param algorithm selected JWA content-encryption algorithm
-     * @param key       AES content-encryption key
-     * @param usage     encryption or decryption direction
+     * @param algorithm selected content-encryption algorithm
+     * @return AES key length in bits
      */
-    private void validateContentKey(
+    private static int contentKeyBits(final JwaAlgorithm algorithm) {
+        return switch (algorithm.name()) {
+            case "A128GCM" -> 128;
+            case "A192GCM" -> 192;
+            case "A256GCM" -> 256;
+            default -> throw new ValidateException("Unsupported JWE content-encryption algorithm");
+        };
+    }
+
+    /**
+     * Runs AES-GCM content encryption or authenticated decryption through bus-crypto.
+     *
+     * @param mode              encrypt or decrypt mode
+     * @param algorithm         selected content algorithm
+     * @param contentKey        exact-length AES content key
+     * @param iv                96-bit initialization vector
+     * @param authenticatedData exact JWE AAD input
+     * @param input             plaintext for encryption or ciphertext for decryption
+     * @param tag               empty for encryption or 128-bit authentication tag for decryption
+     * @return ciphertext||tag for encryption or plaintext for decryption
+     */
+    private static byte[] cryptContent(
+            final Algorithm.Type mode,
             final JwaAlgorithm algorithm,
-            final SecretKey key,
-            final AlgorithmGuard.Usage usage) {
-        algorithmGuard.validate(algorithm.name(), allowedContentAlgorithms, key, KeyType.SecretKey, usage);
+            final SecretKey contentKey,
+            final byte[] iv,
+            final byte[] authenticatedData,
+            final byte[] input,
+            final byte[] tag) {
+        if (iv.length != Normal._12 || mode == Algorithm.Type.DECRYPT && tag.length != Normal._16) {
+            throw new ValidateException("JWE AES-GCM IV or authentication tag length is invalid");
+        }
+        if (keyBits(contentKey) != contentKeyBits(algorithm)) {
+            throw new ValidateException("JWE content key length does not match enc");
+        }
+        final JceCipher cipher = new JceCipher("AES/GCM/NoPadding");
+        cipher.init(
+                mode,
+                new JceCipher.JceParameters(contentKey, new GCMParameterSpec(Normal._16 * Byte.SIZE, iv),
+                        mode == Algorithm.Type.ENCRYPT ? Holder.getSecureRandom() : null));
+        cipher.updateAad(authenticatedData);
+        return cipher.processFinal(mode == Algorithm.Type.ENCRYPT ? input : concatenate(input, tag));
+    }
+
+    /**
+     * Strictly decodes an unpadded Base64URL value through bus-core.
+     *
+     * @param value        encoded text
+     * @param emptyAllowed whether the empty octet sequence is legal
+     * @return decoded octets
+     */
+    private static byte[] decodeBase64Url(final String value, final boolean emptyAllowed) {
+        Assert.notNull(value, "Base64URL value must not be null");
+        if (value.isEmpty()) {
+            if (emptyAllowed) {
+                return Normal.EMPTY_BYTE_ARRAY;
+            }
+            throw new ValidateException("Required Base64URL value must not be empty");
+        }
+        if ((value.length() & 3) == 1) {
+            throw new ValidateException("Base64URL value has an invalid length");
+        }
+        for (int index = 0; index < value.length(); index++) {
+            final char character = value.charAt(index);
+            if (!(character >= Symbol.C_UPPER_A && character <= Symbol.C_UPPER_Z)
+                    && !(character >= Symbol.C_LOWER_A && character <= Symbol.C_LOWER_Z)
+                    && !(character >= Symbol.C_ZERO && character <= Symbol.C_NINE) && character != Symbol.C_MINUS
+                    && character != Symbol.C_UNDERLINE) {
+                throw new ValidateException("Base64URL value contains an invalid character");
+            }
+        }
+        return Base64.decode(value);
+    }
+
+    /**
+     * Creates one complete recipient JOSE Header while rejecting shared/recipient duplicate members.
+     *
+     * @param protectedHeader   protected members
+     * @param unprotectedHeader shared unprotected members
+     * @param recipientHeader   per-recipient unprotected members
+     * @return combined validated Header
+     */
+    private static JoseHeader header(
+            final JsonValue.ObjectValue protectedHeader,
+            final JsonValue.ObjectValue unprotectedHeader,
+            final JsonValue.ObjectValue recipientHeader) {
+        final Map<String, JsonValue> unprotected = new LinkedHashMap<>(unprotectedHeader.values());
+        for (Map.Entry<String, JsonValue> entry : recipientHeader.values().entrySet()) {
+            if (unprotected.put(entry.getKey(), entry.getValue()) != null) {
+                throw new ValidateException("JWE Header parameter appears in shared and per-recipient sections");
+            }
+        }
+        return new JoseHeader(protectedHeader, new JsonValue.ObjectValue(unprotected));
+    }
+
+    /**
+     * Builds and validates complete JOSE Headers for all recipients.
+     *
+     * @param protectedHeader   protected members
+     * @param unprotectedHeader shared unprotected members
+     * @param recipientHeaders  per-recipient unprotected members
+     * @return recipient-complete headers in wire order
+     */
+    private static List<JoseHeader> headers(
+            final JsonValue.ObjectValue protectedHeader,
+            final JsonValue.ObjectValue unprotectedHeader,
+            final List<JsonValue.ObjectValue> recipientHeaders) {
+        final List<JoseHeader> values = new ArrayList<>(recipientHeaders.size());
+        for (JsonValue.ObjectValue recipient : recipientHeaders) {
+            values.add(header(protectedHeader, unprotectedHeader, recipient));
+        }
+        return values;
+    }
+
+    /**
+     * Calculates key strength without exposing its contents beyond the execution boundary.
+     *
+     * @param key selected execution key
+     * @return key size in bits
+     */
+    private static int keyBits(final Key key) {
+        if (key instanceof RSAKey rsa) {
+            return rsa.getModulus().bitLength();
+        }
+        if (key instanceof SecretKey secret && secret.getEncoded() != null) {
+            return secret.getEncoded().length * Byte.SIZE;
+        }
+        throw new ValidateException("JWE key strength cannot be determined");
+    }
+
+    /**
+     * Creates a bus-crypto JCE wrapper for one executable key-management algorithm.
+     *
+     * @param algorithm exact JWA key-management name
+     * @return uninitialized cipher wrapper
+     */
+    private static JceCipher managementCipher(final String algorithm) {
+        return switch (algorithm) {
+            case "RSA-OAEP", "RSA-OAEP-256" -> new JceCipher("RSA/ECB/OAEPPadding");
+            case "A128KW", "A192KW", "A256KW" -> new JceCipher("AESWrap");
+            default -> throw new ValidateException("Unsupported JWE key-management algorithm");
+        };
+    }
+
+    /**
+     * Returns exact OAEP parameters or no parameters for AES Key Wrap.
+     *
+     * @param algorithm exact JWA key-management name
+     * @return algorithm parameters, or {@code null} for AES Key Wrap
+     */
+    private static AlgorithmParameterSpec managementParameters(final String algorithm) {
+        return switch (algorithm) {
+            case "RSA-OAEP" -> new OAEPParameterSpec(Algorithm.SHA1.getValue(), "MGF1", MGF1ParameterSpec.SHA1,
+                    PSource.PSpecified.DEFAULT);
+            case "RSA-OAEP-256" -> new OAEPParameterSpec(Algorithm.SHA256.getValue(), "MGF1", MGF1ParameterSpec.SHA256,
+                    PSource.PSpecified.DEFAULT);
+            case "A128KW", "A192KW", "A256KW" -> null;
+            default -> throw new ValidateException("Unsupported JWE key-management parameters");
+        };
+    }
+
+    /**
+     * Requires one implementation-neutral JSON value to be an object.
+     *
+     * @param value candidate value
+     * @param name  semantic member name used for diagnostics
+     * @return object value
+     */
+    private static JsonValue.ObjectValue object(final JsonValue value, final String name) {
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("JWE " + name + " member must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Returns an optional JSON object member or an empty object.
+     *
+     * @param value source object
+     * @param name  exact member name
+     * @return object member or immutable empty object
+     */
+    private static JsonValue.ObjectValue optionalObject(final JsonValue.ObjectValue value, final String name) {
+        final JsonValue member = value.values().get(name);
+        if (member == null) {
+            return new JsonValue.ObjectValue(Map.of());
+        }
+        return object(member, name);
+    }
+
+    /**
+     * Returns an optional JSON string member.
+     *
+     * @param value    source object
+     * @param name     exact member name
+     * @param fallback value returned when absent
+     * @return decoded or fallback string
+     */
+    private static String optionalString(final JsonValue.ObjectValue value, final String name, final String fallback) {
+        final JsonValue member = value.values().get(name);
+        if (member == null) {
+            return fallback;
+        }
+        if (!(member instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("JWE JSON member must be a string");
+        }
+        return string.value();
+    }
+
+    /**
+     * Parses one Flattened or General recipient object.
+     *
+     * @param value recipient JSON object
+     * @return immutable parsed recipient
+     */
+    private static Recipient parseRecipient(final JsonValue.ObjectValue value) {
+        return new Recipient(optionalObject(value, HEADER),
+                decodeBase64Url(optionalString(value, ENCRYPTED_KEY, Normal.EMPTY), true));
+    }
+
+    /**
+     * Encodes one recipient using exact RFC 7516 JSON member names.
+     *
+     * @param recipient recipient to encode
+     * @return recipient JSON object
+     */
+    private static JsonValue.ObjectValue recipientJson(final Recipient recipient) {
+        final Map<String, JsonValue> values = new LinkedHashMap<>();
+        if (!recipient.header().values().isEmpty()) {
+            values.put(HEADER, recipient.header());
+        }
+        values.put(ENCRYPTED_KEY, new JsonValue.StringValue(Base64.encodeUrlSafe(recipient.encryptedKey())));
+        return new JsonValue.ObjectValue(values);
     }
 
     /**
@@ -711,29 +674,28 @@ public class JweService {
     }
 
     /**
-     * Wraps a shared content key for one recipient using an executable key-management algorithm.
+     * Returns a mandatory JSON string member.
      *
-     * @param contentKey   generated or direct content key
-     * @param recipientKey explicit recipient key
-     * @param header       recipient-complete Header
-     * @return encrypted_key bytes, empty only for {@code dir}
+     * @param value source object
+     * @param name  exact member name
+     * @return decoded string
      */
-    private byte[] wrap(final SecretKey contentKey, final Key recipientKey, final JoseHeader header) {
-        validateManagementKey(header, recipientKey, false);
-        final String algorithm = header.algorithm();
-        if ("dir".equals(algorithm)) {
-            return Normal.EMPTY_BYTE_ARRAY;
+    private static String requiredString(final JsonValue.ObjectValue value, final String name) {
+        final JsonValue member = value.values().get(name);
+        if (!(member instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("Required JWE JSON member must be a string");
         }
-        try {
-            final JceCipher cipher = managementCipher(algorithm);
-            cipher.init(
-                    Algorithm.Type.ENCRYPT,
-                    new JceCipher.JceParameters(recipientKey, managementParameters(algorithm),
-                            RandomKit.getSecureRandom()));
-            return cipher.processFinal(contentKey.getEncoded());
-        } catch (CryptoException | IllegalArgumentException cause) {
-            throw new ValidateException("JWE content key wrapping failed", cause);
-        }
+        return string.value();
+    }
+
+    /**
+     * Generates cryptographically strong bytes through the bus-core random facade.
+     *
+     * @param length requested byte length
+     * @return newly allocated unpredictable bytes
+     */
+    private static byte[] secureBytes(final int length) {
+        return RandomKit.randomBytes(length, Holder.getSecureRandom());
     }
 
     /**
@@ -777,6 +739,38 @@ public class JweService {
     }
 
     /**
+     * Applies the shared algorithm guard to an exact-length symmetric content-encryption key.
+     *
+     * @param algorithm selected JWA content-encryption algorithm
+     * @param key       AES content-encryption key
+     * @param usage     encryption or decryption direction
+     */
+    private void validateContentKey(
+            final JwaAlgorithm algorithm,
+            final SecretKey key,
+            final AlgorithmGuard.Usage usage) {
+        algorithmGuard.validate(algorithm.name(), allowedContentAlgorithms, key, KeyType.SecretKey, usage);
+    }
+
+    /**
+     * Validates critical processing, protected content algorithm, compression exclusion, and execution registration.
+     *
+     * @param header             recipient-complete JOSE Header
+     * @param understoodCritical caller-processed critical extensions
+     */
+    private static void validateHeader(final JoseHeader header, final Set<String> understoodCritical) {
+        Assert.notNull(understoodCritical, "Understood JWE critical parameters must not be null");
+        header.validateCritical(understoodCritical);
+        header.requireProtected(Set.of(JoseHeader.ENCRYPTION));
+        if (header.parameter(JoseHeader.COMPRESSION).isPresent()) {
+            throw new ValidateException("JWE compression is not supported by this framework version");
+        }
+        JwaAlgorithm.of(header.algorithm()).require(JwaAlgorithm.Kind.KEY_MANAGEMENT);
+        JwaAlgorithm.of(header.encryption().orElseThrow(() -> new ValidateException("JWE Header must contain enc")))
+                .require(JwaAlgorithm.Kind.CONTENT_ENCRYPTION);
+    }
+
+    /**
      * Validates one key-management algorithm, allow-list, key family, direction, and strength.
      *
      * @param header     recipient-complete Header
@@ -807,38 +801,29 @@ public class JweService {
     }
 
     /**
-     * Verifies that a JWE's parsed protected object matches its preserved Base64URL representation.
+     * Wraps a shared content key for one recipient using an executable key-management algorithm.
      *
-     * @param jwe JWE carrying both representations
+     * @param contentKey   generated or direct content key
+     * @param recipientKey explicit recipient key
+     * @param header       recipient-complete Header
+     * @return encrypted_key bytes, empty only for {@code dir}
      */
-    private void assertProtectedMatches(final Jwe jwe) {
-        if (jwe.encodedProtected().isEmpty()) {
-            if (!jwe.protectedHeader().values().isEmpty()) {
-                throw new ValidateException("JWE protected representation does not match its Header");
-            }
-            return;
+    private byte[] wrap(final SecretKey contentKey, final Key recipientKey, final JoseHeader header) {
+        validateManagementKey(header, recipientKey, false);
+        final String algorithm = header.algorithm();
+        if ("dir".equals(algorithm)) {
+            return Normal.EMPTY_BYTE_ARRAY;
         }
-        final JsonValue decoded = JsonKit.readValue(decodeBase64Url(jwe.encodedProtected(), false));
-        if (!jwe.protectedHeader().equals(decoded)) {
-            throw new ValidateException("JWE protected representation does not match its Header");
+        try {
+            final JceCipher cipher = managementCipher(algorithm);
+            cipher.init(
+                    Algorithm.Type.ENCRYPT,
+                    new JceCipher.JceParameters(recipientKey, managementParameters(algorithm),
+                            Holder.getSecureRandom()));
+            return cipher.processFinal(contentKey.getEncoded());
+        } catch (CryptoException | IllegalArgumentException cause) {
+            throw new ValidateException("JWE content key wrapping failed", cause);
         }
-    }
-
-    /**
-     * Selects an RFC 7516 JSON serialization form.
-     *
-     * @author Kimi Liu
-     */
-    public enum Serialization {
-        /**
-         * Single-recipient flattened JSON object.
-         */
-        FLATTENED,
-        /**
-         * General JSON object containing a non-empty recipients array.
-         */
-        GENERAL
-
     }
 
     /**
@@ -849,7 +834,6 @@ public class JweService {
      * @param unprotectedHeader shared unprotected Header members
      * @param aad               decoded external additional authenticated data
      * @param recipients        non-empty recipient inputs in requested wire order
-     * @author Kimi Liu
      */
     public record Encryption(byte[] plaintext, JsonValue.ObjectValue protectedHeader,
             JsonValue.ObjectValue unprotectedHeader, byte[] aad, List<EncryptionRecipient> recipients) {
@@ -882,16 +866,6 @@ public class JweService {
         }
 
         /**
-         * Returns a detached copy of the plaintext so callers cannot mutate the retained encryption request.
-         *
-         * @return plaintext octets owned by the caller
-         */
-        @Override
-        public byte[] plaintext() {
-            return plaintext.clone();
-        }
-
-        /**
          * Returns a detached copy of the external authenticated data retained by the encryption request.
          *
          * @return external AAD octets owned by the caller
@@ -901,6 +875,16 @@ public class JweService {
             return aad.clone();
         }
 
+        /**
+         * Returns a detached copy of the plaintext so callers cannot mutate the retained encryption request.
+         *
+         * @return plaintext octets owned by the caller
+         */
+        @Override
+        public byte[] plaintext() {
+            return plaintext.clone();
+        }
+
     }
 
     /**
@@ -908,7 +892,6 @@ public class JweService {
      *
      * @param header per-recipient unprotected Header members
      * @param key    explicit recipient public or symmetric key
-     * @author Kimi Liu
      */
     public record EncryptionRecipient(JsonValue.ObjectValue header, Key key) {
 
@@ -931,7 +914,6 @@ public class JweService {
      *
      * @param header       per-recipient unprotected Header members
      * @param encryptedKey decoded encrypted_key bytes, empty for direct key management
-     * @author Kimi Liu
      */
     public record Recipient(JsonValue.ObjectValue header, byte[] encryptedKey) {
 
@@ -971,7 +953,6 @@ public class JweService {
      * @param ciphertext           decoded ciphertext
      * @param tag                  decoded authentication tag
      * @param recipients           non-empty recipients in wire order
-     * @author Kimi Liu
      */
     public record Jwe(JsonValue.ObjectValue protectedHeader, String encodedProtected,
             JsonValue.ObjectValue unprotectedHeader, byte[] aad, byte[] initializationVector, byte[] ciphertext,
@@ -1023,16 +1004,6 @@ public class JweService {
         }
 
         /**
-         * Returns a detached copy of the decoded content-encryption initialization vector.
-         *
-         * @return initialization vector octets owned by the caller
-         */
-        @Override
-        public byte[] initializationVector() {
-            return initializationVector.clone();
-        }
-
-        /**
          * Returns a detached copy of the decoded encrypted content.
          *
          * @return ciphertext octets owned by the caller
@@ -1040,6 +1011,16 @@ public class JweService {
         @Override
         public byte[] ciphertext() {
             return ciphertext.clone();
+        }
+
+        /**
+         * Returns a detached copy of the decoded content-encryption initialization vector.
+         *
+         * @return initialization vector octets owned by the caller
+         */
+        @Override
+        public byte[] initializationVector() {
+            return initializationVector.clone();
         }
 
         /**
@@ -1051,6 +1032,21 @@ public class JweService {
         public byte[] tag() {
             return tag.clone();
         }
+
+    }
+
+    /**
+     * Selects an RFC 7516 JSON serialization form.
+     */
+    public enum Serialization {
+        /**
+         * Single-recipient flattened JSON object.
+         */
+        FLATTENED,
+        /**
+         * General JSON object containing a non-empty recipients array.
+         */
+        GENERAL
 
     }
 

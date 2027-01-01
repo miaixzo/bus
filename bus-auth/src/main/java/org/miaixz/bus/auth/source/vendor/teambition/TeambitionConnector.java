@@ -41,16 +41,6 @@ public class TeambitionConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Teambition platform key.
-     *
-     * @return stable Teambition platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return TeambitionManifest.ID;
-    }
-
-    /**
      * Binds the Teambition manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -65,6 +55,16 @@ public class TeambitionConnector implements VendorConnector {
                                 TeambitionManifest.class,
                                 TeambitionSourceAdapter::new,
                                 TeambitionManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Teambition platform key.
+     *
+     * @return stable Teambition platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return TeambitionManifest.ID;
     }
 
 }

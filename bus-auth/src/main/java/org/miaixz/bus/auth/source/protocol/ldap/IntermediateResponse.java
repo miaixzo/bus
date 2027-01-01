@@ -53,26 +53,6 @@ public record IntermediateResponse(Optional<String> responseName, Optional<byte[
     }
 
     /**
-     * Clones optional intermediate-response bytes.
-     *
-     * @param source source optional value
-     * @return independent optional value
-     */
-    private static Optional<byte[]> copy(final Optional<byte[]> source) {
-        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
-    }
-
-    /**
-     * Returns a separately owned optional intermediate-response value.
-     *
-     * @return empty option or newly allocated response octets
-     */
-    @Override
-    public Optional<byte[]> responseValue() {
-        return copy(responseValue);
-    }
-
-    /**
      * Compares intermediate responses using response-value content.
      *
      * @param other candidate object
@@ -102,6 +82,16 @@ public record IntermediateResponse(Optional<String> responseName, Optional<byte[
     }
 
     /**
+     * Returns a separately owned optional intermediate-response value.
+     *
+     * @return empty option or newly allocated response octets
+     */
+    @Override
+    public Optional<byte[]> responseValue() {
+        return copy(responseValue);
+    }
+
+    /**
      * Returns a structural response description without exposing opaque bytes.
      *
      * @return response name and value-presence description
@@ -110,6 +100,16 @@ public record IntermediateResponse(Optional<String> responseName, Optional<byte[
     public String toString() {
         return "IntermediateResponse[responseName=" + responseName + ", responseValuePresent="
                 + !responseValue.isEmpty() + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Clones optional intermediate-response bytes.
+     *
+     * @param source source optional value
+     * @return independent optional value
+     */
+    private static Optional<byte[]> copy(final Optional<byte[]> source) {
+        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
     }
 
 }

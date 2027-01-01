@@ -69,22 +69,12 @@ public class SocketQuickService {
     }
 
     /**
-     * Default handler used when no Spring handler bean is provided.
+     * Returns whether the current server is running.
      *
-     * @param session active network session
-     * @param message message supplied to this operation
+     * @return true when running
      */
-    private static void noop(Session session, Message message) {
-        // No-op keeps lifecycle-only starter configurations valid.
-    }
-
-    /**
-     * Sets the current fabric message handler.
-     *
-     * @param handler message handler to invoke
-     */
-    public void setHandler(Handler handler) {
-        this.handler = handler;
+    public synchronized boolean running() {
+        return server != null && server.active();
     }
 
     /**
@@ -94,6 +84,15 @@ public class SocketQuickService {
      */
     public void setFrameCodec(SupplierX<FrameCodec> frameCodec) {
         this.frameCodec = frameCodec;
+    }
+
+    /**
+     * Sets the current fabric message handler.
+     *
+     * @param handler message handler to invoke
+     */
+    public void setHandler(Handler handler) {
+        this.handler = handler;
     }
 
     /**
@@ -136,12 +135,13 @@ public class SocketQuickService {
     }
 
     /**
-     * Returns whether the current server is running.
+     * Default handler used when no Spring handler bean is provided.
      *
-     * @return true when running
+     * @param session active network session
+     * @param message message supplied to this operation
      */
-    public synchronized boolean running() {
-        return server != null && server.active();
+    private static void noop(Session session, Message message) {
+        // No-op keeps lifecycle-only starter configurations valid.
     }
 
 }

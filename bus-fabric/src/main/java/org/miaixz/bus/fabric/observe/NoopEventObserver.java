@@ -43,15 +43,6 @@ final class NoopEventObserver implements EventObserver {
     }
 
     /**
-     * Returns the shared no-operation observer.
-     *
-     * @return no-operation observer
-     */
-    static EventObserver instance() {
-        return INSTANCE;
-    }
-
-    /**
      * Validates and ignores the event.
      *
      * @param event fabric event
@@ -59,6 +50,15 @@ final class NoopEventObserver implements EventObserver {
     @Override
     public void emit(final FabricEvent event) {
         Assert.notNull(event, () -> new ValidateException("Fabric event must not be null"));
+    }
+
+    /**
+     * Returns the shared no-operation observer.
+     *
+     * @return no-operation observer
+     */
+    static EventObserver instance() {
+        return INSTANCE;
     }
 
 }

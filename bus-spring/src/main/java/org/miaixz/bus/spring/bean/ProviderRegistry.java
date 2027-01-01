@@ -62,14 +62,39 @@ public class ProviderRegistry implements ApplicationListener<ContextClosedEvent>
     }
 
     /**
-     * Casts a provider collection after assignability has been validated.
-     *
-     * @param <T>       result type
-     * @param providers ordered providers
-     * @return the cached Provider list viewed with its declared contract type
+     * Releases all Context-local Provider cache entries.
      */
-    private static <T> List<T> cast(Collection<?> providers) {
-        return (List<T>) providers;
+    @Override
+    public void close() {
+        this.providers.clear();
+    }
+
+    /**
+     * Clears this registry only when its owning Spring context closes.
+     *
+     * @param event application event to process
+     */
+    @Override
+    public void onApplicationEvent(ContextClosedEvent event) {
+        try {
+            if (this.context.get() == event.getApplicationContext()) {
+                close();
+            }
+        } catch (IllegalStateException ignored) {
+            close();
+        }
+    }
+
+    /**
+     * Returns an immutable, Spring-ordered Provider list for this context.
+     *
+     * @param <T>           result type
+     * @param providerClass provider contract
+     * @return an immutable, Spring-ordered list of Providers
+     */
+    public <T extends Provider<?>> List<T> all(Class<T> providerClass) {
+        Objects.requireNonNull(providerClass, "providerClass");
+        return cast(this.providers.computeIfAbsent(providerClass, this::loadProviders));
     }
 
     /**
@@ -103,39 +128,14 @@ public class ProviderRegistry implements ApplicationListener<ContextClosedEvent>
     }
 
     /**
-     * Returns an immutable, Spring-ordered Provider list for this context.
+     * Casts a provider collection after assignability has been validated.
      *
-     * @param <T>           result type
-     * @param providerClass provider contract
-     * @return an immutable, Spring-ordered list of Providers
+     * @param <T>       result type
+     * @param providers ordered providers
+     * @return the cached Provider list viewed with its declared contract type
      */
-    public <T extends Provider<?>> List<T> all(Class<T> providerClass) {
-        Objects.requireNonNull(providerClass, "providerClass");
-        return cast(this.providers.computeIfAbsent(providerClass, this::loadProviders));
-    }
-
-    /**
-     * Clears this registry only when its owning Spring context closes.
-     *
-     * @param event application event to process
-     */
-    @Override
-    public void onApplicationEvent(ContextClosedEvent event) {
-        try {
-            if (this.context.get() == event.getApplicationContext()) {
-                close();
-            }
-        } catch (IllegalStateException ignored) {
-            close();
-        }
-    }
-
-    /**
-     * Releases all Context-local Provider cache entries.
-     */
-    @Override
-    public void close() {
-        this.providers.clear();
+    private static <T> List<T> cast(Collection<?> providers) {
+        return (List<T>) providers;
     }
 
     /**

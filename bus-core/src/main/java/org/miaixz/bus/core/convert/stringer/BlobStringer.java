@@ -52,6 +52,17 @@ public class BlobStringer implements FunctionX<Object, String> {
     }
 
     /**
+     * Apply method.
+     *
+     * @param o The input object.
+     * @return the String value
+     */
+    @Override
+    public String applying(final Object o) {
+        return toString((Blob) o);
+    }
+
+    /**
      * Converts a {@link Blob} object to a String.
      *
      * @param blob The {@link Blob} to be converted.
@@ -68,17 +79,6 @@ public class BlobStringer implements FunctionX<Object, String> {
         } finally {
             IoKit.closeQuietly(in);
         }
-    }
-
-    /**
-     * Apply method.
-     *
-     * @param o The input object.
-     * @return the String value
-     */
-    @Override
-    public String applying(final Object o) {
-        return toString((Blob) o);
     }
 
 }

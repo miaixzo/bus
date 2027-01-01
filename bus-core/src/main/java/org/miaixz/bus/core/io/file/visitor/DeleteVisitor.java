@@ -46,20 +46,6 @@ public class DeleteVisitor extends SimpleFileVisitor<Path> {
     }
 
     /**
-     * Invoked when a file is visited. Deletes the file.
-     *
-     * @param file  The file to visit.
-     * @param attrs The basic file attributes of the file.
-     * @return {@link FileVisitResult#CONTINUE} to continue the file tree traversal.
-     * @throws IOException if an I/O error occurs.
-     */
-    @Override
-    public FileVisitResult visitFile(final Path file, final BasicFileAttributes attrs) throws IOException {
-        Files.delete(file);
-        return FileVisitResult.CONTINUE;
-    }
-
-    /**
      * Invoked after visiting a directory. Deletes the directory after all its children have been visited (and deleted).
      * Theoretically, when this method is executed, the directory should already be empty.
      *
@@ -77,6 +63,20 @@ public class DeleteVisitor extends SimpleFileVisitor<Path> {
         } else {
             throw e;
         }
+    }
+
+    /**
+     * Invoked when a file is visited. Deletes the file.
+     *
+     * @param file  The file to visit.
+     * @param attrs The basic file attributes of the file.
+     * @return {@link FileVisitResult#CONTINUE} to continue the file tree traversal.
+     * @throws IOException if an I/O error occurs.
+     */
+    @Override
+    public FileVisitResult visitFile(final Path file, final BasicFileAttributes attrs) throws IOException {
+        Files.delete(file);
+        return FileVisitResult.CONTINUE;
     }
 
 }

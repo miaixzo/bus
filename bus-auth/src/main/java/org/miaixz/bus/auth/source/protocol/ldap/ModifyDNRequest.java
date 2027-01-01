@@ -56,7 +56,6 @@ public record ModifyDNRequest(DistinguishedName entry, RelativeDistinguishedName
      * Preserves one RFC 4514 name-component lexical value used by RFC 4511 {@code RelativeLDAPDN}.
      *
      * @param value non-empty relative distinguished name
-     * @author Kimi Liu
      */
     public record RelativeDistinguishedName(String value) {
 

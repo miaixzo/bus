@@ -58,78 +58,6 @@ public class ImportExportApi extends AbstractApi {
     }
 
     /**
-     * Schedule an export.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/export</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @throws RelevantException if any exception occurs
-     */
-    public void scheduleExport(Object projectIdOrPath) throws RelevantException {
-        scheduleExport(projectIdOrPath, null, null, null, null);
-    }
-
-    /**
-     * Schedule an export.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/export</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param description     overrides the project description, optional
-     * @throws RelevantException if any exception occurs
-     */
-    public void scheduleExport(Object projectIdOrPath, String description) throws RelevantException {
-        scheduleExport(projectIdOrPath, description, null, null, null);
-    }
-
-    /**
-     * Schedule an export.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/export</code>
-     * </pre>
-     *
-     * @param projectIdOrPath  the project in the form of an Long(ID), String(path), or Project instance
-     * @param description      overrides the project description, optional
-     * @param upload           Mao that contains the information to upload the exported project to a web server
-     * @param uploadUrl        the URL to upload the project
-     * @param uploadHttpMethod the HTTP method to upload the exported project. Only PUT and POST methods allowed.
-     *                         Default is PUT
-     * @throws RelevantException if any exception occurs
-     */
-    public void scheduleExport(
-            Object projectIdOrPath,
-            String description,
-            Map<String, String> upload,
-            String uploadUrl,
-            String uploadHttpMethod) throws RelevantException {
-
-        Form formData = new GitLabApiForm().withParam("description", description).withParam("upload", upload)
-                .withParam("upload[url]", uploadUrl).withParam("upload[http_method]", uploadHttpMethod);
-        post(Response.Status.ACCEPTED, formData, "projects", getProjectIdOrPath(projectIdOrPath), "export");
-    }
-
-    /**
-     * Get the status of export.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/export</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return an ExportStatus instance holding information on the export status
-     * @throws RelevantException if any exception occurs
-     */
-    public ExportStatus getExportStatus(Object projectIdOrPath) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "projects", getProjectIdOrPath(projectIdOrPath), "export");
-        return (response.readEntity(ExportStatus.class));
-    }
-
-    /**
      * Download the finished export.
      *
      * <pre>
@@ -221,6 +149,95 @@ public class ImportExportApi extends AbstractApi {
                     ioe.getClass().getSimpleName());
             throw GitLabFailure.exception(ioe);
         }
+    }
+
+    /**
+     * Get the status of export.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/export</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return an ExportStatus instance holding information on the export status
+     * @throws RelevantException if any exception occurs
+     */
+    public ExportStatus getExportStatus(Object projectIdOrPath) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "projects", getProjectIdOrPath(projectIdOrPath), "export");
+        return (response.readEntity(ExportStatus.class));
+    }
+
+    /**
+     * Get the status of an import.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/import</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the new (imported) project identifier in the form of an Long(ID), String(path), or Project
+     *                        instance
+     * @return an ImportStatus instance holding information on the import status
+     * @throws RelevantException if any exception occurs
+     */
+    public ImportStatus getImportStatus(Object projectIdOrPath) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "projects", getProjectIdOrPath(projectIdOrPath), "import");
+        return (response.readEntity(ImportStatus.class));
+    }
+
+    /**
+     * Schedule an export.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/export</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @throws RelevantException if any exception occurs
+     */
+    public void scheduleExport(Object projectIdOrPath) throws RelevantException {
+        scheduleExport(projectIdOrPath, null, null, null, null);
+    }
+
+    /**
+     * Schedule an export.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/export</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param description     overrides the project description, optional
+     * @throws RelevantException if any exception occurs
+     */
+    public void scheduleExport(Object projectIdOrPath, String description) throws RelevantException {
+        scheduleExport(projectIdOrPath, description, null, null, null);
+    }
+
+    /**
+     * Schedule an export.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/export</code>
+     * </pre>
+     *
+     * @param projectIdOrPath  the project in the form of an Long(ID), String(path), or Project instance
+     * @param description      overrides the project description, optional
+     * @param upload           Mao that contains the information to upload the exported project to a web server
+     * @param uploadUrl        the URL to upload the project
+     * @param uploadHttpMethod the HTTP method to upload the exported project. Only PUT and POST methods allowed.
+     *                         Default is PUT
+     * @throws RelevantException if any exception occurs
+     */
+    public void scheduleExport(
+            Object projectIdOrPath,
+            String description,
+            Map<String, String> upload,
+            String uploadUrl,
+            String uploadHttpMethod) throws RelevantException {
+
+        Form formData = new GitLabApiForm().withParam("description", description).withParam("upload", upload)
+                .withParam("upload[url]", uploadUrl).withParam("upload[http_method]", uploadHttpMethod);
+        post(Response.Status.ACCEPTED, formData, "projects", getProjectIdOrPath(projectIdOrPath), "export");
     }
 
     /**
@@ -335,23 +352,6 @@ public class ImportExportApi extends AbstractApi {
         }
 
         Response response = upload(Response.Status.CREATED, "file", exportFile, null, formData, url);
-        return (response.readEntity(ImportStatus.class));
-    }
-
-    /**
-     * Get the status of an import.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/import</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the new (imported) project identifier in the form of an Long(ID), String(path), or Project
-     *                        instance
-     * @return an ImportStatus instance holding information on the import status
-     * @throws RelevantException if any exception occurs
-     */
-    public ImportStatus getImportStatus(Object projectIdOrPath) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "projects", getProjectIdOrPath(projectIdOrPath), "import");
         return (response.readEntity(ImportStatus.class));
     }
 

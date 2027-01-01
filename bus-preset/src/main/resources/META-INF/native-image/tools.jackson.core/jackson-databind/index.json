@@ -2,11 +2,17 @@
   {
     "latest": true,
     "metadata-version": "3.1.0",
-    "description": "General data-binding functionality for Jackson: works on core streaming API",
+    "source-code-url": "https://repo.maven.apache.org/maven2/tools/jackson/core/jackson-databind/$version$/jackson-databind-$version$-sources.jar",
+    "repository-url": "https://github.com/FasterXML/jackson-databind",
+    "documentation-url": "https://repo.maven.apache.org/maven2/tools/jackson/core/jackson-databind/$version$/jackson-databind-$version$-javadoc.jar",
+    "description": "Jackson data binding maps JSON content to Java objects and tree models.",
     "tested-versions": [
       "3.1.0",
       "3.1.5",
       "3.1.8"
+    ],
+    "allowed-packages": [
+      "tools.jackson.databind"
     ]
   }
 ]

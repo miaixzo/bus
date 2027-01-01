@@ -50,12 +50,18 @@ public interface BasicMapper<T, I extends Serializable> extends EntityMapper<T, 
         CursorMapper<T, Condition<T>>, ListMapper<T>, BatchMapper<T> {
 
     /**
-     * Creates a {@link ConditionWrapper} object for building complex queries.
+     * Deletes entities where the specified field is in the given list of values (i.e.,
+     * {@code field IN (fieldValueList)}).
      *
-     * @return A new {@link ConditionWrapper} instance.
+     * @param field          A method reference to the field (e.g., {@code User::getName}).
+     * @param fieldValueList A collection of values for the specified field.
+     * @param <F>            The type of the field.
+     * @return The number of deleted records.
      */
-    default ConditionWrapper<T, I> wrapper() {
-        return new ConditionWrapper<>(this, condition());
+    default <F> int deleteByFieldList(Fn<T, F> field, Collection<F> fieldValueList) {
+        Condition<T> condition = new Condition<>();
+        condition.createCriteria().andIn((Fn<T, Object>) field.in(entityClass()), fieldValueList);
+        return deleteByCondition(condition);
     }
 
     /**
@@ -96,18 +102,12 @@ public interface BasicMapper<T, I extends Serializable> extends EntityMapper<T, 
     }
 
     /**
-     * Deletes entities where the specified field is in the given list of values (i.e.,
-     * {@code field IN (fieldValueList)}).
+     * Creates a {@link ConditionWrapper} object for building complex queries.
      *
-     * @param field          A method reference to the field (e.g., {@code User::getName}).
-     * @param fieldValueList A collection of values for the specified field.
-     * @param <F>            The type of the field.
-     * @return The number of deleted records.
+     * @return A new {@link ConditionWrapper} instance.
      */
-    default <F> int deleteByFieldList(Fn<T, F> field, Collection<F> fieldValueList) {
-        Condition<T> condition = new Condition<>();
-        condition.createCriteria().andIn((Fn<T, Object>) field.in(entityClass()), fieldValueList);
-        return deleteByCondition(condition);
+    default ConditionWrapper<T, I> wrapper() {
+        return new ConditionWrapper<>(this, condition());
     }
 
 }

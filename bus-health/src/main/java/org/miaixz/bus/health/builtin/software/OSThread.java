@@ -31,6 +31,45 @@ import org.miaixz.bus.core.lang.Normal;
 public interface OSThread {
 
     /**
+     * A snapshot of the context switches the thread has done. Since the context switches could be voluntary and
+     * non-voluntary, this gives the sum of both.
+     * <p>
+     * Not available on AIX.
+     *
+     * @return sum of both voluntary and involuntary context switches.
+     */
+    default long getContextSwitches() {
+        return 0L;
+    }
+
+    /**
+     * Kernel (privileged) time used by the thread.
+     *
+     * @return Returns the number of milliseconds the task/thread has executed in kernel/system mode.
+     */
+    long getKernelTime();
+
+    /**
+     * The number of major (hard) faults the thread has made which have required loading a memory page from disk. Linux
+     * only.
+     *
+     * @return major faults.
+     */
+    default long getMajorFaults() {
+        return 0L;
+    }
+
+    /**
+     * The number of minor (soft) faults the thread has made which have not required loading a memory page from disk.
+     * Sometimes called reclaims. Linux only.
+     *
+     * @return minor faults.
+     */
+    default long getMinorFaults() {
+        return 0L;
+    }
+
+    /**
      * The name of the thread. Presence of a name is operating-system dependent and may include information (such as an
      * index of running threads) that changes during execution.
      *
@@ -41,18 +80,35 @@ public interface OSThread {
     }
 
     /**
-     * The thread id. The meaning of this value is OS-dependent.
+     * The owning process of this thread. For single-threaded processes, the owning process ID may be the same as the
+     * thread's ID.
      *
-     * @return Returns the id of the thread.
+     * @return The owning process of this thread.
      */
-    int getThreadId();
+    int getOwningProcessId();
 
     /**
-     * Gets cumulative CPU usage of this thread.
+     * Priority of the thread, the meaning of which is dependent on the OS.
      *
-     * @return The proportion of up time that the thread was executing in kernel or user mode.
+     * @return priority.
      */
-    double getThreadCpuLoadCumulative();
+    int getPriority();
+
+    /**
+     * The memory address above which this thread can run.
+     *
+     * @return The start address.
+     */
+    default long getStartMemoryAddress() {
+        return 0L;
+    }
+
+    /**
+     * The start time of the thread.
+     *
+     * @return Returns the start time of the task/thread in number of milliseconds since January 1, 1970.
+     */
+    long getStartTime();
 
     /**
      * Gets the execution state of the task/thread.
@@ -73,74 +129,18 @@ public interface OSThread {
     double getThreadCpuLoadBetweenTicks(OSThread thread);
 
     /**
-     * The owning process of this thread. For single-threaded processes, the owning process ID may be the same as the
-     * thread's ID.
+     * Gets cumulative CPU usage of this thread.
      *
-     * @return The owning process of this thread.
+     * @return The proportion of up time that the thread was executing in kernel or user mode.
      */
-    int getOwningProcessId();
+    double getThreadCpuLoadCumulative();
 
     /**
-     * A snapshot of the context switches the thread has done. Since the context switches could be voluntary and
-     * non-voluntary, this gives the sum of both.
-     * <p>
-     * Not available on AIX.
+     * The thread id. The meaning of this value is OS-dependent.
      *
-     * @return sum of both voluntary and involuntary context switches.
+     * @return Returns the id of the thread.
      */
-    default long getContextSwitches() {
-        return 0L;
-    }
-
-    /**
-     * The memory address above which this thread can run.
-     *
-     * @return The start address.
-     */
-    default long getStartMemoryAddress() {
-        return 0L;
-    }
-
-    /**
-     * The number of minor (soft) faults the thread has made which have not required loading a memory page from disk.
-     * Sometimes called reclaims. Linux only.
-     *
-     * @return minor faults.
-     */
-    default long getMinorFaults() {
-        return 0L;
-    }
-
-    /**
-     * The number of major (hard) faults the thread has made which have required loading a memory page from disk. Linux
-     * only.
-     *
-     * @return major faults.
-     */
-    default long getMajorFaults() {
-        return 0L;
-    }
-
-    /**
-     * Kernel (privileged) time used by the thread.
-     *
-     * @return Returns the number of milliseconds the task/thread has executed in kernel/system mode.
-     */
-    long getKernelTime();
-
-    /**
-     * User time used by the thread.
-     *
-     * @return Returns the number of milliseconds the task/thread has executed in user mode.
-     */
-    long getUserTime();
-
-    /**
-     * The start time of the thread.
-     *
-     * @return Returns the start time of the task/thread in number of milliseconds since January 1, 1970.
-     */
-    long getStartTime();
+    int getThreadId();
 
     /**
      * Elapsed/up-time of the thread.
@@ -148,6 +148,13 @@ public interface OSThread {
      * @return Returns the number of milliseconds since the task/thread started.
      */
     long getUpTime();
+
+    /**
+     * User time used by the thread.
+     *
+     * @return Returns the number of milliseconds the task/thread has executed in user mode.
+     */
+    long getUserTime();
 
     /**
      * Attempts to updates process attributes. Returns false if the update fails, which will occur if the process no
@@ -161,16 +168,7 @@ public interface OSThread {
     }
 
     /**
-     * Priority of the thread, the meaning of which is dependent on the OS.
-     *
-     * @return priority.
-     */
-    int getPriority();
-
-    /**
      * Constants which may be used to filter Thread lists
-     *
-     * @author Kimi Liu
      */
     class ThreadFiltering {
 

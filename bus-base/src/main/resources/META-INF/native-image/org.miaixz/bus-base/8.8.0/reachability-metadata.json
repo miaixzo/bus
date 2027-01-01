@@ -10,12 +10,12 @@
           ]
         },
         {
-          "name": "builder",
-          "parameterTypes": []
-        },
-        {
           "parameterTypes": [],
           "name": "<init>"
+        },
+        {
+          "name": "builder",
+          "parameterTypes": []
         }
       ]
     },

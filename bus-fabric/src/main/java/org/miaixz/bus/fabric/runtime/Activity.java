@@ -117,112 +117,6 @@ public class Activity implements Runnable, Lifecycle {
     }
 
     /**
-     * Creates an activity.
-     *
-     * @param name     diagnostic activity name
-     * @param runnable work executed at most once
-     * @return queued activity with a new cancellation scope
-     * @throws ValidateException if the name or runnable is invalid
-     */
-    public static Activity of(final String name, final Runnable runnable) {
-        return new Activity(name, runnable);
-    }
-
-    /**
-     * Creates an activity bound to an existing cancellation scope.
-     *
-     * @param name         diagnostic activity name
-     * @param runnable     work executed at most once
-     * @param cancellation existing scope shared with the activity
-     * @return queued activity bound to the supplied scope
-     * @throws ValidateException if the name, runnable, or scope is invalid
-     */
-    public static Activity of(final String name, final Runnable runnable, final Cancellation cancellation) {
-        return new Activity(name, runnable, cancellation);
-    }
-
-    /**
-     * Validates activity names.
-     *
-     * @param value activity name
-     * @return normalized name
-     */
-    private static String validateName(final String value) {
-        final String current = Assert
-                .notBlank(value, () -> new ValidateException("Activity name must be non-blank and single-line"));
-        Assert.isFalse(
-                StringKit.containsAny(current, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException("Activity name must be non-blank and single-line"));
-        return current.trim();
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  logical field name included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns the activity name.
-     *
-     * @return activity name
-     */
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Returns the lifecycle state.
-     *
-     * @return lifecycle state
-     */
-    public State state() {
-        return switch (state.get()) {
-            case QUEUED -> State.QUEUED;
-            case RUNNING -> State.RUNNING;
-            case DONE -> State.COMPLETED;
-            case FAILED -> State.FAILED;
-            case CANCELLED -> State.CANCELLED;
-            default -> throw new IllegalStateException("Unknown activity state");
-        };
-    }
-
-    /**
-     * Returns the shared cancellation scope.
-     *
-     * @return cancellation scope
-     */
-    public Cancellation cancellation() {
-        return cancellation;
-    }
-
-    /**
-     * Cancels this activity.
-     *
-     * @return {@code true} when this invocation changes queued/running state to cancelled
-     */
-    public boolean cancel() {
-        while (true) {
-            final int current = state.get();
-            if (current != QUEUED && current != RUNNING) {
-                return false;
-            }
-            if (state.compareAndSet(current, CANCELLED)) {
-                action = null;
-                cancellation.cancel(new CancellationException("Activity cancelled: " + name));
-                return true;
-            }
-        }
-    }
-
-    /**
      * Returns whether this activity is cancelled.
      *
      * @return {@code true} when the atomic activity state is cancelled
@@ -266,12 +160,118 @@ public class Activity implements Runnable, Lifecycle {
     }
 
     /**
+     * Returns the lifecycle state.
+     *
+     * @return lifecycle state
+     */
+    public State state() {
+        return switch (state.get()) {
+            case QUEUED -> State.QUEUED;
+            case RUNNING -> State.RUNNING;
+            case DONE -> State.COMPLETED;
+            case FAILED -> State.FAILED;
+            case CANCELLED -> State.CANCELLED;
+            default -> throw new IllegalStateException("Unknown activity state");
+        };
+    }
+
+    /**
+     * Cancels this activity.
+     *
+     * @return {@code true} when this invocation changes queued/running state to cancelled
+     */
+    public boolean cancel() {
+        while (true) {
+            final int current = state.get();
+            if (current != QUEUED && current != RUNNING) {
+                return false;
+            }
+            if (state.compareAndSet(current, CANCELLED)) {
+                action = null;
+                cancellation.cancel(new CancellationException("Activity cancelled: " + name));
+                return true;
+            }
+        }
+    }
+
+    /**
+     * Returns the shared cancellation scope.
+     *
+     * @return cancellation scope
+     */
+    public Cancellation cancellation() {
+        return cancellation;
+    }
+
+    /**
      * Returns the failure cause.
      *
      * @return first runtime failure thrown by the action, including cancellation, or {@code null}
      */
     public Throwable failure() {
         return failure;
+    }
+
+    /**
+     * Returns the activity name.
+     *
+     * @return activity name
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
+     * Creates an activity.
+     *
+     * @param name     diagnostic activity name
+     * @param runnable work executed at most once
+     * @return queued activity with a new cancellation scope
+     * @throws ValidateException if the name or runnable is invalid
+     */
+    public static Activity of(final String name, final Runnable runnable) {
+        return new Activity(name, runnable);
+    }
+
+    /**
+     * Creates an activity bound to an existing cancellation scope.
+     *
+     * @param name         diagnostic activity name
+     * @param runnable     work executed at most once
+     * @param cancellation existing scope shared with the activity
+     * @return queued activity bound to the supplied scope
+     * @throws ValidateException if the name, runnable, or scope is invalid
+     */
+    public static Activity of(final String name, final Runnable runnable, final Cancellation cancellation) {
+        return new Activity(name, runnable, cancellation);
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  logical field name included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Validates activity names.
+     *
+     * @param value activity name
+     * @return normalized name
+     */
+    private static String validateName(final String value) {
+        final String current = Assert
+                .notBlank(value, () -> new ValidateException("Activity name must be non-blank and single-line"));
+        Assert.isFalse(
+                StringKit.containsAny(current, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException("Activity name must be non-blank and single-line"));
+        return current.trim();
     }
 
 }

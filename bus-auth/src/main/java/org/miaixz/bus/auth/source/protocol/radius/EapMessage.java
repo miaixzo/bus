@@ -53,16 +53,6 @@ public record EapMessage(byte[] value) {
     }
 
     /**
-     * Returns a detached copy of the complete EAP packet.
-     *
-     * @return copied EAP packet octets
-     */
-    @Override
-    public byte[] value() {
-        return value.clone();
-    }
-
-    /**
      * Compares complete EAP packet contents.
      *
      * @param other candidate object
@@ -91,6 +81,16 @@ public record EapMessage(byte[] value) {
     @Override
     public String toString() {
         return "EapMessage[valueLength=" + value.length + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns a detached copy of the complete EAP packet.
+     *
+     * @return copied EAP packet octets
+     */
+    @Override
+    public byte[] value() {
+        return value.clone();
     }
 
 }

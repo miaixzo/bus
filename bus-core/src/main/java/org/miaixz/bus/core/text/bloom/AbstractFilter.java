@@ -59,17 +59,6 @@ public abstract class AbstractFilter implements BloomFilter {
     }
 
     /**
-     * Contains method.
-     *
-     * @param text The string to check.
-     * @return the boolean value
-     */
-    @Override
-    public boolean contains(final String text) {
-        return bitSet.get(hash(text));
-    }
-
-    /**
      * Add method.
      *
      * @param text The string to add.
@@ -84,6 +73,17 @@ public abstract class AbstractFilter implements BloomFilter {
 
         bitSet.set(hash);
         return true;
+    }
+
+    /**
+     * Contains method.
+     *
+     * @param text The string to check.
+     * @return the boolean value
+     */
+    @Override
+    public boolean contains(final String text) {
+        return bitSet.get(hash(text));
     }
 
     /**

@@ -62,6 +62,44 @@ public class UniversalNamespace implements NamespaceContext {
     }
 
     /**
+     * This method is called by XPath. If the prefix is {@code null} or an empty string, it returns the default
+     * namespace.
+     *
+     * @param prefix The prefix to look up.
+     * @return The namespace URI associated with the prefix.
+     */
+    @Override
+    public String getNamespaceURI(final String prefix) {
+        if (prefix == null || XMLConstants.DEFAULT_NS_PREFIX.equals(prefix)) {
+            return prefixUri.get(DEFAULT_NS);
+        } else {
+            return prefixUri.get(prefix);
+        }
+    }
+
+    /**
+     * This method is not needed in this case but can be implemented in a similar way.
+     *
+     * @param namespaceURI The namespace URI to look up.
+     * @return The prefix associated with the namespace URI.
+     */
+    @Override
+    public String getPrefix(final String namespaceURI) {
+        return prefixUri.getInverse().get(namespaceURI);
+    }
+
+    /**
+     * This method is not needed in this case.
+     *
+     * @param namespaceURI The namespace URI to look up.
+     * @return An iterator over the prefixes associated with the namespace URI.
+     */
+    @Override
+    public Iterator<String> getPrefixes(final String namespaceURI) {
+        return null;
+    }
+
+    /**
      * Examines a single node, extracting and storing namespace attributes.
      *
      * @param node           The node to examine.
@@ -111,44 +149,6 @@ public class UniversalNamespace implements NamespaceContext {
             }
         }
 
-    }
-
-    /**
-     * This method is called by XPath. If the prefix is {@code null} or an empty string, it returns the default
-     * namespace.
-     *
-     * @param prefix The prefix to look up.
-     * @return The namespace URI associated with the prefix.
-     */
-    @Override
-    public String getNamespaceURI(final String prefix) {
-        if (prefix == null || XMLConstants.DEFAULT_NS_PREFIX.equals(prefix)) {
-            return prefixUri.get(DEFAULT_NS);
-        } else {
-            return prefixUri.get(prefix);
-        }
-    }
-
-    /**
-     * This method is not needed in this case but can be implemented in a similar way.
-     *
-     * @param namespaceURI The namespace URI to look up.
-     * @return The prefix associated with the namespace URI.
-     */
-    @Override
-    public String getPrefix(final String namespaceURI) {
-        return prefixUri.getInverse().get(namespaceURI);
-    }
-
-    /**
-     * This method is not needed in this case.
-     *
-     * @param namespaceURI The namespace URI to look up.
-     * @return An iterator over the prefixes associated with the namespace URI.
-     */
-    @Override
-    public Iterator<String> getPrefixes(final String namespaceURI) {
-        return null;
     }
 
 }

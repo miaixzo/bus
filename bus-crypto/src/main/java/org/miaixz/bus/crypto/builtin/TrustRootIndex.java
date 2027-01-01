@@ -59,27 +59,6 @@ public class TrustRootIndex {
     }
 
     /**
-     * Creates a trust root index.
-     *
-     * @param caCerts CA certificates
-     * @return index
-     */
-    public static TrustRootIndex of(final X509Certificate... caCerts) {
-        return new TrustRootIndex(Arrays
-                .asList(Assert.notNull(caCerts, () -> new ValidateException("CA certificates must not be null"))));
-    }
-
-    /**
-     * Creates a trust root index.
-     *
-     * @param caCerts CA certificates
-     * @return index
-     */
-    public static TrustRootIndex of(final Collection<X509Certificate> caCerts) {
-        return new TrustRootIndex(caCerts);
-    }
-
-    /**
      * Finds a trusted CA certificate that signed the supplied certificate.
      *
      * @param certificate certificate to verify
@@ -98,6 +77,27 @@ public class TrustRootIndex {
             }
         }
         return null;
+    }
+
+    /**
+     * Creates a trust root index.
+     *
+     * @param caCerts CA certificates
+     * @return index
+     */
+    public static TrustRootIndex of(final X509Certificate... caCerts) {
+        return new TrustRootIndex(Arrays
+                .asList(Assert.notNull(caCerts, () -> new ValidateException("CA certificates must not be null"))));
+    }
+
+    /**
+     * Creates a trust root index.
+     *
+     * @param caCerts CA certificates
+     * @return index
+     */
+    public static TrustRootIndex of(final Collection<X509Certificate> caCerts) {
+        return new TrustRootIndex(caCerts);
     }
 
 }

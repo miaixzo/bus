@@ -130,6 +130,69 @@ final class WebSocketPing implements AutoCloseable {
     }
 
     /**
+     * Cancels the scheduled tick and clears ping state.
+     */
+    @Override
+    public void close() {
+        awaitingPong.set(false);
+        pending.set(false);
+        final DispatchHandle current = handle.getAndSet(null);
+        if (current != null) {
+            current.cancel();
+        }
+    }
+
+    /**
+     * Records a flushed automatic ping and schedules the following interval.
+     */
+    void automaticPingWritten() {
+        publicPingWritten();
+        pending.set(false);
+        schedule();
+    }
+
+    /**
+     * Records a flushed public ping.
+     */
+    void publicPingWritten() {
+        sent.incrementAndGet();
+        awaitingPong.set(true);
+    }
+
+    /**
+     * Records a received ping.
+     */
+    void receivedPing() {
+        receivedPing.incrementAndGet();
+    }
+
+    /**
+     * Returns the received ping count.
+     *
+     * @return received ping count
+     */
+    int receivedPingCount() {
+        return receivedPing.get();
+    }
+
+    /**
+     * Records a received pong and satisfies the outstanding deadline.
+     */
+    void receivedPong() {
+        receivedPong.incrementAndGet();
+        awaitingPong.set(false);
+    }
+
+    /**
+     * Returns the received pong count.
+     *
+     * @return received pong count
+     */
+    int receivedPongCount() {
+        return receivedPong.get();
+    }
+
+    /**
      * Starts or reschedules the next tick.
      */
     void schedule() {
@@ -145,62 +208,12 @@ final class WebSocketPing implements AutoCloseable {
     }
 
     /**
-     * Records a received ping.
-     */
-    void receivedPing() {
-        receivedPing.incrementAndGet();
-    }
-
-    /**
-     * Records a received pong and satisfies the outstanding deadline.
-     */
-    void receivedPong() {
-        receivedPong.incrementAndGet();
-        awaitingPong.set(false);
-    }
-
-    /**
-     * Records a flushed public ping.
-     */
-    void publicPingWritten() {
-        sent.incrementAndGet();
-        awaitingPong.set(true);
-    }
-
-    /**
-     * Records a flushed automatic ping and schedules the following interval.
-     */
-    void automaticPingWritten() {
-        publicPingWritten();
-        pending.set(false);
-        schedule();
-    }
-
-    /**
      * Returns the sent ping count.
      *
      * @return sent ping count
      */
     int sent() {
         return sent.get();
-    }
-
-    /**
-     * Returns the received ping count.
-     *
-     * @return received ping count
-     */
-    int receivedPingCount() {
-        return receivedPing.get();
-    }
-
-    /**
-     * Returns the received pong count.
-     *
-     * @return received pong count
-     */
-    int receivedPongCount() {
-        return receivedPong.get();
     }
 
     /**
@@ -224,19 +237,6 @@ final class WebSocketPing implements AutoCloseable {
         } catch (final RuntimeException | Error e) {
             pending.set(false);
             failure.accept(e);
-        }
-    }
-
-    /**
-     * Cancels the scheduled tick and clears ping state.
-     */
-    @Override
-    public void close() {
-        awaitingPong.set(false);
-        pending.set(false);
-        final DispatchHandle current = handle.getAndSet(null);
-        if (current != null) {
-            current.cancel();
         }
     }
 

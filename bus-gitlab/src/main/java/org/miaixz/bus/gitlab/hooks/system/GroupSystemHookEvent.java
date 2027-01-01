@@ -113,46 +113,6 @@ public class GroupSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
      * Returns the event name.
      *
      * @return the result
@@ -164,53 +124,24 @@ public class GroupSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the event name.
-     *
-     * @param eventName the event name value
-     */
-
-    public void setEventName(String eventName) {
-        this.eventName = eventName;
-    }
-
-    /**
-     * Returns the name.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getName() {
-        return name;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the path.
+     * Returns the created at.
      *
      * @return the result
      */
 
-    public String getPath() {
-        return path;
-    }
-
-    /**
-     * Sets the path.
-     *
-     * @param path the path value
-     */
-
-    public void setPath(String path) {
-        this.path = path;
+    public Date getCreatedAt() {
+        return createdAt;
     }
 
     /**
@@ -224,16 +155,6 @@ public class GroupSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the full path.
-     *
-     * @param fullPath the full path value
-     */
-
-    public void setFullPath(String fullPath) {
-        this.fullPath = fullPath;
-    }
-
-    /**
      * Returns the group id.
      *
      * @return the result
@@ -244,73 +165,13 @@ public class GroupSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the group id.
-     *
-     * @param groupId the group id value
-     */
-
-    public void setGroupId(Long groupId) {
-        this.groupId = groupId;
-    }
-
-    /**
-     * Returns the owner email.
+     * Returns the name.
      *
      * @return the result
      */
 
-    public String getOwnerEmail() {
-        return ownerEmail;
-    }
-
-    /**
-     * Sets the owner email.
-     *
-     * @param ownerEmail the owner email value
-     */
-
-    public void setOwnerEmail(String ownerEmail) {
-        this.ownerEmail = ownerEmail;
-    }
-
-    /**
-     * Returns the owner name.
-     *
-     * @return the result
-     */
-
-    public String getOwnerName() {
-        return ownerName;
-    }
-
-    /**
-     * Sets the owner name.
-     *
-     * @param ownerName the owner name value
-     */
-
-    public void setOwnerName(String ownerName) {
-        this.ownerName = ownerName;
-    }
-
-    /**
-     * Returns the old path.
-     *
-     * @return the result
-     */
-
-    public String getOldPath() {
-        return oldPath;
-    }
-
-    /**
-     * Sets the old path.
-     *
-     * @param oldPath the old path value
-     */
-
-    public void setOldPath(String oldPath) {
-        this.oldPath = oldPath;
+    public String getName() {
+        return name;
     }
 
     /**
@@ -324,6 +185,106 @@ public class GroupSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
+     * Returns the old path.
+     *
+     * @return the result
+     */
+
+    public String getOldPath() {
+        return oldPath;
+    }
+
+    /**
+     * Returns the owner email.
+     *
+     * @return the result
+     */
+
+    public String getOwnerEmail() {
+        return ownerEmail;
+    }
+
+    /**
+     * Returns the owner name.
+     *
+     * @return the result
+     */
+
+    public String getOwnerName() {
+        return ownerName;
+    }
+
+    /**
+     * Returns the path.
+     *
+     * @return the result
+     */
+
+    public String getPath() {
+        return path;
+    }
+
+    /**
+     * Returns the updated at.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the event name.
+     *
+     * @param eventName the event name value
+     */
+
+    public void setEventName(String eventName) {
+        this.eventName = eventName;
+    }
+
+    /**
+     * Sets the full path.
+     *
+     * @param fullPath the full path value
+     */
+
+    public void setFullPath(String fullPath) {
+        this.fullPath = fullPath;
+    }
+
+    /**
+     * Sets the group id.
+     *
+     * @param groupId the group id value
+     */
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
      * Sets the old full path.
      *
      * @param oldFullPath the old full path value
@@ -334,14 +295,53 @@ public class GroupSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the old path.
      *
-     * @return the result
+     * @param oldPath the old path value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setOldPath(String oldPath) {
+        this.oldPath = oldPath;
+    }
+
+    /**
+     * Sets the owner email.
+     *
+     * @param ownerEmail the owner email value
+     */
+
+    public void setOwnerEmail(String ownerEmail) {
+        this.ownerEmail = ownerEmail;
+    }
+
+    /**
+     * Sets the owner name.
+     *
+     * @param ownerName the owner name value
+     */
+
+    public void setOwnerName(String ownerName) {
+        this.ownerName = ownerName;
+    }
+
+    /**
+     * Sets the path.
+     *
+     * @param path the path value
+     */
+
+    public void setPath(String path) {
+        this.path = path;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
     }
 
 }

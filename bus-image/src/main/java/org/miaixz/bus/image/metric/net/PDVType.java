@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric.net;
 
 /**
- * Represents the PDVType type.
+ * Flags identifying command/data fragments and whether a presentation-data fragment is the last one.
  *
  * @author Kimi Liu
  */

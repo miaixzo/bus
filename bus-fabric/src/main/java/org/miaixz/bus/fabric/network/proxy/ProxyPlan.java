@@ -96,21 +96,12 @@ public class ProxyPlan {
     }
 
     /**
-     * Returns the request policy that inherits the context network proxy setting.
+     * Returns proxy authorization headers.
      *
-     * @return shared immutable inheritance policy
+     * @return authorization headers
      */
-    public static ProxyPlan inherit() {
-        return INHERIT;
-    }
-
-    /**
-     * Returns the policy that explicitly delegates to the system proxy selector.
-     *
-     * @return shared immutable system-selection policy
-     */
-    public static ProxyPlan system() {
-        return SYSTEM;
+    public Headers authorization() {
+        return authorization;
     }
 
     /**
@@ -120,6 +111,34 @@ public class ProxyPlan {
      */
     public static ProxyPlan direct() {
         return DIRECT;
+    }
+
+    /**
+     * Compares proxy plans by routing-relevant values.
+     *
+     * @param other other object
+     * @return true when equal
+     */
+    @Override
+    public boolean equals(final Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof ProxyPlan that)) {
+            return false;
+        }
+        return type == that.type && Objects.equals(proxy, that.proxy)
+                && authorization.asMap().equals(that.authorization.asMap());
+    }
+
+    /**
+     * Returns a stable hash over routing-relevant values.
+     *
+     * @return hash code
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(type, proxy, authorization.asMap());
     }
 
     /**
@@ -153,54 +172,29 @@ public class ProxyPlan {
     }
 
     /**
-     * Creates a SOCKS proxy plan.
+     * Returns a redacted route identifier for logs and metrics.
      *
-     * @param proxy proxy address
-     * @return proxy plan
+     * @return route identifier
      */
-    public static ProxyPlan socks(final Address proxy) {
-        final Address checked = Assert
-                .notNull(proxy, () -> new ValidateException("SOCKS proxy address must not be null"));
-        Assert.isTrue(
-                !checked.secure() && Transport.fromScheme(checked.scheme()).connectionOriented(),
-                () -> new ValidateException("SOCKS proxy address must use a plain stream transport"));
-        return new ProxyPlan(Type.SOCKS, checked, Headers.empty());
+    public String id() {
+        final String prefix = switch (type) {
+            case INHERIT -> Builder.PROXY_PLAN_INHERIT_ID;
+            case SYSTEM -> Builder.PROXY_PLAN_SYSTEM_ID;
+            case DIRECT -> Builder.PROXY_PLAN_DIRECT_ID;
+            case HTTP -> Builder.PROXY_PLAN_HTTP_ID;
+            case SOCKS -> Builder.PROXY_PLAN_SOCKS_ID;
+        };
+        return proxy == null ? prefix
+                : prefix + Symbol.COLON + Symbol.FORWARDSLASH + proxy.host() + Symbol.COLON + proxy.port();
     }
 
     /**
-     * Returns the proxy address when one exists.
+     * Returns the request policy that inherits the context network proxy setting.
      *
-     * @return proxy address
+     * @return shared immutable inheritance policy
      */
-    public Optional<Address> proxy() {
-        return Optional.ofNullable(proxy);
-    }
-
-    /**
-     * Returns whether this policy inherits its enclosing context.
-     *
-     * @return {@code true} when policy resolution must continue at the context boundary
-     */
-    public boolean isInherit() {
-        return type == Type.INHERIT;
-    }
-
-    /**
-     * Returns whether this policy explicitly delegates to the system selector.
-     *
-     * @return {@code true} when the current JDK proxy selector must provide candidates
-     */
-    public boolean isSystem() {
-        return type == Type.SYSTEM;
-    }
-
-    /**
-     * Returns whether this plan can be consumed by a physical route connector.
-     *
-     * @return {@code true} for direct, HTTP, and SOCKS plans
-     */
-    public boolean isResolved() {
-        return type == Type.DIRECT || type == Type.HTTP || type == Type.SOCKS;
+    public static ProxyPlan inherit() {
+        return INHERIT;
     }
 
     /**
@@ -222,12 +216,48 @@ public class ProxyPlan {
     }
 
     /**
+     * Returns whether this policy inherits its enclosing context.
+     *
+     * @return {@code true} when policy resolution must continue at the context boundary
+     */
+    public boolean isInherit() {
+        return type == Type.INHERIT;
+    }
+
+    /**
+     * Returns whether this plan can be consumed by a physical route connector.
+     *
+     * @return {@code true} for direct, HTTP, and SOCKS plans
+     */
+    public boolean isResolved() {
+        return type == Type.DIRECT || type == Type.HTTP || type == Type.SOCKS;
+    }
+
+    /**
      * Returns whether this plan uses a SOCKS proxy.
      *
      * @return true when SOCKS proxy
      */
     public boolean isSocks() {
         return type == Type.SOCKS;
+    }
+
+    /**
+     * Returns whether this policy explicitly delegates to the system selector.
+     *
+     * @return {@code true} when the current JDK proxy selector must provide candidates
+     */
+    public boolean isSystem() {
+        return type == Type.SYSTEM;
+    }
+
+    /**
+     * Returns the proxy address when one exists.
+     *
+     * @return proxy address
+     */
+    public Optional<Address> proxy() {
+        return Optional.ofNullable(proxy);
     }
 
     /**
@@ -242,69 +272,27 @@ public class ProxyPlan {
     }
 
     /**
-     * Returns a copy of this plan with proxy authorization headers.
+     * Creates a SOCKS proxy plan.
      *
-     * @param authorization proxy authorization headers
+     * @param proxy proxy address
      * @return proxy plan
      */
-    public ProxyPlan withAuthorization(final Headers authorization) {
-        Assert.isTrue(type == Type.HTTP, () -> new ValidateException("Proxy authorization requires an HTTP proxy"));
-        return new ProxyPlan(type, proxy, Assert
-                .notNull(authorization, () -> new ValidateException("Proxy authorization headers must not be null")));
+    public static ProxyPlan socks(final Address proxy) {
+        final Address checked = Assert
+                .notNull(proxy, () -> new ValidateException("SOCKS proxy address must not be null"));
+        Assert.isTrue(
+                !checked.secure() && Transport.fromScheme(checked.scheme()).connectionOriented(),
+                () -> new ValidateException("SOCKS proxy address must use a plain stream transport"));
+        return new ProxyPlan(Type.SOCKS, checked, Headers.empty());
     }
 
     /**
-     * Returns proxy authorization headers.
+     * Returns the policy that explicitly delegates to the system proxy selector.
      *
-     * @return authorization headers
+     * @return shared immutable system-selection policy
      */
-    public Headers authorization() {
-        return authorization;
-    }
-
-    /**
-     * Returns a redacted route identifier for logs and metrics.
-     *
-     * @return route identifier
-     */
-    public String id() {
-        final String prefix = switch (type) {
-            case INHERIT -> Builder.PROXY_PLAN_INHERIT_ID;
-            case SYSTEM -> Builder.PROXY_PLAN_SYSTEM_ID;
-            case DIRECT -> Builder.PROXY_PLAN_DIRECT_ID;
-            case HTTP -> Builder.PROXY_PLAN_HTTP_ID;
-            case SOCKS -> Builder.PROXY_PLAN_SOCKS_ID;
-        };
-        return proxy == null ? prefix
-                : prefix + Symbol.COLON + Symbol.FORWARDSLASH + proxy.host() + Symbol.COLON + proxy.port();
-    }
-
-    /**
-     * Compares proxy plans by routing-relevant values.
-     *
-     * @param other other object
-     * @return true when equal
-     */
-    @Override
-    public boolean equals(final Object other) {
-        if (this == other) {
-            return true;
-        }
-        if (!(other instanceof ProxyPlan that)) {
-            return false;
-        }
-        return type == that.type && Objects.equals(proxy, that.proxy)
-                && authorization.asMap().equals(that.authorization.asMap());
-    }
-
-    /**
-     * Returns a stable hash over routing-relevant values.
-     *
-     * @return hash code
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(type, proxy, authorization.asMap());
+    public static ProxyPlan system() {
+        return SYSTEM;
     }
 
     /**
@@ -316,6 +304,18 @@ public class ProxyPlan {
     public String toString() {
         return "ProxyPlan[type=" + type + ", id=" + id() + ", authorization=" + redactedAuthorization()
                 + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns a copy of this plan with proxy authorization headers.
+     *
+     * @param authorization proxy authorization headers
+     * @return proxy plan
+     */
+    public ProxyPlan withAuthorization(final Headers authorization) {
+        Assert.isTrue(type == Type.HTTP, () -> new ValidateException("Proxy authorization requires an HTTP proxy"));
+        return new ProxyPlan(type, proxy, Assert
+                .notNull(authorization, () -> new ValidateException("Proxy authorization headers must not be null")));
     }
 
     /**

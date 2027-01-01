@@ -116,6 +116,26 @@ public class CsvParser extends ComputeIterator<CsvRow> implements Closeable, Ser
     }
 
     /**
+     * Closes this {@code CsvParser} and releases any resources it holds.
+     *
+     * @throws IOException if an I/O error occurs
+     */
+    @Override
+    public void close() throws IOException {
+        tokener.close();
+    }
+
+    /**
+     * Computes the next CSV row.
+     *
+     * @return the next row
+     */
+    @Override
+    protected CsvRow computeNext() {
+        return nextRow();
+    }
+
+    /**
      * Gets the header fields list. If {@code headerLineNo} in the configuration is less than 0, an exception is thrown.
      *
      * @return The list of header fields.
@@ -129,11 +149,6 @@ public class CsvParser extends ComputeIterator<CsvRow> implements Closeable, Ser
             throw new IllegalStateException("No header available - call nextRow() first");
         }
         return header.getRaw();
-    }
-
-    @Override
-    protected CsvRow computeNext() {
-        return nextRow();
     }
 
     /**
@@ -202,6 +217,28 @@ public class CsvParser extends ComputeIterator<CsvRow> implements Closeable, Ser
     }
 
     /**
+     * Adds a field to the list of current fields, automatically removing delimiters and unescaping.
+     *
+     * @param currentFields The list of current fields (representing a row).
+     * @param field         The field string to add.
+     */
+    private void addField(final List<String> currentFields, String field) {
+        final char textDelimiter = this.config.textDelimiter;
+
+        // Ignore newline characters after redundant quotes (trim suffix).
+        field = StringKit.trim(field, StringTrimer.TrimMode.SUFFIX, (c -> c == Symbol.C_LF || c == Symbol.C_CR));
+
+        // If wrapped in text delimiters, remove them.
+        if (StringKit.isWrap(field, textDelimiter)) {
+            field = StringKit.sub(field, 1, field.length() - 1);
+        }
+        if (this.config.trimField) {
+            field = StringKit.trim(field);
+        }
+        currentFields.add(field);
+    }
+
+    /**
      * Initializes the current line as the header row.
      *
      * @param currentFields The list of fields in the current line.
@@ -221,6 +258,33 @@ public class CsvParser extends ComputeIterator<CsvRow> implements Closeable, Ser
 
         header = new CsvRow(this.lineNo, Collections.unmodifiableMap(localHeaderMap),
                 Collections.unmodifiableList(currentFields));
+    }
+
+    /**
+     * Determines if the current position is the beginning of a field based on the previous character. This includes
+     * several scenarios:
+     * <ul>
+     * <li>Beginning of the document (no previous character).</li>
+     * <li>After a field separator (end of the previous field).</li>
+     * <li>After a newline character (start of a new line).</li>
+     * </ul>
+     *
+     * @param preChar The previous character.
+     * @return {@code true} if it's the beginning of a field, {@code false} otherwise.
+     */
+    private boolean isFieldBegin(final int preChar) {
+        return preChar == -1 || preChar == config.fieldSeparator || preChar == Symbol.C_LF || preChar == Symbol.C_CR;
+    }
+
+    /**
+     * Checks if the given character and previous character form a line end.
+     *
+     * @param c       The current character.
+     * @param preChar The previous character.
+     * @return {@code true} if it's a line end, {@code false} otherwise.
+     */
+    private boolean isLineEnd(final int c, final int preChar) {
+        return c == Symbol.C_CR || (c == Symbol.C_LF && preChar != Symbol.C_CR);
     }
 
     /**
@@ -354,60 +418,6 @@ public class CsvParser extends ComputeIterator<CsvRow> implements Closeable, Ser
 
         lineNo++;
         return currentFields;
-    }
-
-    @Override
-    public void close() throws IOException {
-        tokener.close();
-    }
-
-    /**
-     * Adds a field to the list of current fields, automatically removing delimiters and unescaping.
-     *
-     * @param currentFields The list of current fields (representing a row).
-     * @param field         The field string to add.
-     */
-    private void addField(final List<String> currentFields, String field) {
-        final char textDelimiter = this.config.textDelimiter;
-
-        // Ignore newline characters after redundant quotes (trim suffix).
-        field = StringKit.trim(field, StringTrimer.TrimMode.SUFFIX, (c -> c == Symbol.C_LF || c == Symbol.C_CR));
-
-        // If wrapped in text delimiters, remove them.
-        if (StringKit.isWrap(field, textDelimiter)) {
-            field = StringKit.sub(field, 1, field.length() - 1);
-        }
-        if (this.config.trimField) {
-            field = StringKit.trim(field);
-        }
-        currentFields.add(field);
-    }
-
-    /**
-     * Checks if the given character and previous character form a line end.
-     *
-     * @param c       The current character.
-     * @param preChar The previous character.
-     * @return {@code true} if it's a line end, {@code false} otherwise.
-     */
-    private boolean isLineEnd(final int c, final int preChar) {
-        return c == Symbol.C_CR || (c == Symbol.C_LF && preChar != Symbol.C_CR);
-    }
-
-    /**
-     * Determines if the current position is the beginning of a field based on the previous character. This includes
-     * several scenarios:
-     * <ul>
-     * <li>Beginning of the document (no previous character).</li>
-     * <li>After a field separator (end of the previous field).</li>
-     * <li>After a newline character (start of a new line).</li>
-     * </ul>
-     *
-     * @param preChar The previous character.
-     * @return {@code true} if it's the beginning of a field, {@code false} otherwise.
-     */
-    private boolean isFieldBegin(final int preChar) {
-        return preChar == -1 || preChar == config.fieldSeparator || preChar == Symbol.C_LF || preChar == Symbol.C_CR;
     }
 
 }

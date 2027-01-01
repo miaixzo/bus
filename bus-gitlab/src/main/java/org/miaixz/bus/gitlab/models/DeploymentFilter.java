@@ -78,86 +78,6 @@ public class DeploymentFilter implements Serializable {
     }
 
     /**
-     * Returns the order by.
-     *
-     * @return the result
-     */
-
-    public DeploymentOrderBy getOrderBy() {
-        return orderBy;
-    }
-
-    /**
-     * Sets the order by.
-     *
-     * @param orderBy the order by value
-     */
-
-    public void setOrderBy(DeploymentOrderBy orderBy) {
-        this.orderBy = orderBy;
-    }
-
-    /**
-     * Returns the sort order.
-     *
-     * @return the result
-     */
-
-    public SortOrder getSortOrder() {
-        return sortOrder;
-    }
-
-    /**
-     * Sets the sort order.
-     *
-     * @param sortOrder the sort order value
-     */
-
-    public void setSortOrder(SortOrder sortOrder) {
-        this.sortOrder = sortOrder;
-    }
-
-    /**
-     * Returns the updated after.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAfter() {
-        return updatedAfter;
-    }
-
-    /**
-     * Sets the updated after.
-     *
-     * @param updatedAfter the updated after value
-     */
-
-    public void setUpdatedAfter(Date updatedAfter) {
-        this.updatedAfter = updatedAfter;
-    }
-
-    /**
-     * Returns the updated before.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedBefore() {
-        return updatedBefore;
-    }
-
-    /**
-     * Sets the updated before.
-     *
-     * @param updatedBefore the updated before value
-     */
-
-    public void setUpdatedBefore(Date updatedBefore) {
-        this.updatedBefore = updatedBefore;
-    }
-
-    /**
      * Returns the environment.
      *
      * @return the result
@@ -168,105 +88,13 @@ public class DeploymentFilter implements Serializable {
     }
 
     /**
-     * Sets the environment.
-     *
-     * @param environment the environment value
-     */
-
-    public void setEnvironment(String environment) {
-        this.environment = environment;
-    }
-
-    /**
-     * Returns the status.
+     * Returns the order by.
      *
      * @return the result
      */
 
-    public DeploymentStatus getStatus() {
-        return status;
-    }
-
-    /**
-     * Sets the status.
-     *
-     * @param status the status value
-     */
-
-    public void setStatus(DeploymentStatus status) {
-        this.status = status;
-    }
-
-    /**
-     * Sets the order by and returns this instance.
-     *
-     * @param orderBy the order by value
-     * @return the result
-     */
-
-    public DeploymentFilter withOrderBy(DeploymentOrderBy orderBy) {
-        this.orderBy = orderBy;
-        return (this);
-    }
-
-    /**
-     * Sets the sort order and returns this instance.
-     *
-     * @param sortOrder the sort order value
-     * @return the result
-     */
-
-    public DeploymentFilter withSortOrder(SortOrder sortOrder) {
-        this.sortOrder = sortOrder;
-        return (this);
-    }
-
-    /**
-     * Sets the updated after and returns this instance.
-     *
-     * @param updatedAfter the updated after value
-     * @return the result
-     */
-
-    public DeploymentFilter withUpdatedAfter(Date updatedAfter) {
-        this.updatedAfter = updatedAfter;
-        return (this);
-    }
-
-    /**
-     * Sets the updated before and returns this instance.
-     *
-     * @param updatedBefore the updated before value
-     * @return the result
-     */
-
-    public DeploymentFilter withUpdatedBefore(Date updatedBefore) {
-        this.updatedBefore = updatedBefore;
-        return (this);
-    }
-
-    /**
-     * Sets the environment and returns this instance.
-     *
-     * @param environment the environment value
-     * @return the result
-     */
-
-    public DeploymentFilter withEnvironment(String environment) {
-        this.environment = environment;
-        return (this);
-    }
-
-    /**
-     * Sets the status and returns this instance.
-     *
-     * @param status the status value
-     * @return the result
-     */
-
-    public DeploymentFilter withStatus(DeploymentStatus status) {
-        this.status = status;
-        return (this);
+    public DeploymentOrderBy getOrderBy() {
+        return orderBy;
     }
 
     /**
@@ -294,6 +122,178 @@ public class DeploymentFilter implements Serializable {
                 .withParam("updated_after", ISO8601.toString(updatedAfter, false))
                 .withParam("updated_before", ISO8601.toString(updatedBefore, false))
                 .withParam("environment", environment).withParam("status", status));
+    }
+
+    /**
+     * Returns the sort order.
+     *
+     * @return the result
+     */
+
+    public SortOrder getSortOrder() {
+        return sortOrder;
+    }
+
+    /**
+     * Returns the status.
+     *
+     * @return the result
+     */
+
+    public DeploymentStatus getStatus() {
+        return status;
+    }
+
+    /**
+     * Returns the updated after.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAfter() {
+        return updatedAfter;
+    }
+
+    /**
+     * Returns the updated before.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedBefore() {
+        return updatedBefore;
+    }
+
+    /**
+     * Sets the environment.
+     *
+     * @param environment the environment value
+     */
+
+    public void setEnvironment(String environment) {
+        this.environment = environment;
+    }
+
+    /**
+     * Sets the order by.
+     *
+     * @param orderBy the order by value
+     */
+
+    public void setOrderBy(DeploymentOrderBy orderBy) {
+        this.orderBy = orderBy;
+    }
+
+    /**
+     * Sets the sort order.
+     *
+     * @param sortOrder the sort order value
+     */
+
+    public void setSortOrder(SortOrder sortOrder) {
+        this.sortOrder = sortOrder;
+    }
+
+    /**
+     * Sets the status.
+     *
+     * @param status the status value
+     */
+
+    public void setStatus(DeploymentStatus status) {
+        this.status = status;
+    }
+
+    /**
+     * Sets the updated after.
+     *
+     * @param updatedAfter the updated after value
+     */
+
+    public void setUpdatedAfter(Date updatedAfter) {
+        this.updatedAfter = updatedAfter;
+    }
+
+    /**
+     * Sets the updated before.
+     *
+     * @param updatedBefore the updated before value
+     */
+
+    public void setUpdatedBefore(Date updatedBefore) {
+        this.updatedBefore = updatedBefore;
+    }
+
+    /**
+     * Sets the environment and returns this instance.
+     *
+     * @param environment the environment value
+     * @return the result
+     */
+
+    public DeploymentFilter withEnvironment(String environment) {
+        this.environment = environment;
+        return (this);
+    }
+
+    /**
+     * Sets the order by and returns this instance.
+     *
+     * @param orderBy the order by value
+     * @return the result
+     */
+
+    public DeploymentFilter withOrderBy(DeploymentOrderBy orderBy) {
+        this.orderBy = orderBy;
+        return (this);
+    }
+
+    /**
+     * Sets the sort order and returns this instance.
+     *
+     * @param sortOrder the sort order value
+     * @return the result
+     */
+
+    public DeploymentFilter withSortOrder(SortOrder sortOrder) {
+        this.sortOrder = sortOrder;
+        return (this);
+    }
+
+    /**
+     * Sets the status and returns this instance.
+     *
+     * @param status the status value
+     * @return the result
+     */
+
+    public DeploymentFilter withStatus(DeploymentStatus status) {
+        this.status = status;
+        return (this);
+    }
+
+    /**
+     * Sets the updated after and returns this instance.
+     *
+     * @param updatedAfter the updated after value
+     * @return the result
+     */
+
+    public DeploymentFilter withUpdatedAfter(Date updatedAfter) {
+        this.updatedAfter = updatedAfter;
+        return (this);
+    }
+
+    /**
+     * Sets the updated before and returns this instance.
+     *
+     * @param updatedBefore the updated before value
+     * @return the result
+     */
+
+    public DeploymentFilter withUpdatedBefore(Date updatedBefore) {
+        this.updatedBefore = updatedBefore;
+        return (this);
     }
 
 }

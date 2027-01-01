@@ -38,20 +38,26 @@ public interface ObjCRuntime extends Library {
     ObjCRuntime INSTANCE = Native.load("objc", ObjCRuntime.class);
 
     /**
+     * Pops an Objective-C autorelease pool.
+     *
+     * @param pool The autorelease pool pointer.
+     */
+    void objc_autoreleasePoolPop(Pointer pool);
+
+    /**
+     * Pushes an Objective-C autorelease pool for the current thread.
+     *
+     * @return The autorelease pool pointer.
+     */
+    Pointer objc_autoreleasePoolPush();
+
+    /**
      * Gets an Objective-C class by name.
      *
      * @param className The class name.
      * @return The class pointer, or {@code null} if unavailable.
      */
     Pointer objc_getClass(String className);
-
-    /**
-     * Registers or looks up an Objective-C selector.
-     *
-     * @param selectorName The selector name.
-     * @return The selector pointer.
-     */
-    Pointer sel_registerName(String selectorName);
 
     /**
      * Sends a message with no explicit arguments.
@@ -73,17 +79,11 @@ public interface ObjCRuntime extends Library {
     Pointer objc_msgSend(Pointer receiver, Pointer selector, long index);
 
     /**
-     * Pushes an Objective-C autorelease pool for the current thread.
+     * Registers or looks up an Objective-C selector.
      *
-     * @return The autorelease pool pointer.
+     * @param selectorName The selector name.
+     * @return The selector pointer.
      */
-    Pointer objc_autoreleasePoolPush();
-
-    /**
-     * Pops an Objective-C autorelease pool.
-     *
-     * @param pool The autorelease pool pointer.
-     */
-    void objc_autoreleasePoolPop(Pointer pool);
+    Pointer sel_registerName(String selectorName);
 
 }

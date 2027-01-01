@@ -32,7 +32,7 @@ import org.miaixz.bus.image.metric.api.ConfigurationChanges;
 import org.miaixz.bus.image.metric.net.ApplicationEntity;
 
 /**
- * Represents the LdapDicomConfigurationExtension type.
+ * Extension hooks for storing, loading and merging additional device and application-entity attributes in LDAP.
  *
  * @author Kimi Liu
  */
@@ -71,40 +71,6 @@ public class LdapDicomConfigurationExtension {
     }
 
     /**
-     * Stores the to.
-     *
-     * @param ldapObj the ldap obj.
-     * @param device  the device.
-     * @param attrs   the attrs.
-     */
-    protected void storeTo(ConfigurationChanges.ModifiedObject ldapObj, Device device, Attributes attrs) {
-    }
-
-    /**
-     * Stores the childs.
-     *
-     * @param diffs    the diffs.
-     * @param deviceDN the device dn.
-     * @param device   the device.
-     * @throws NamingException   if the operation cannot be completed.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    protected void storeChilds(ConfigurationChanges diffs, String deviceDN, Device device)
-            throws NamingException, InternalException {
-    }
-
-    /**
-     * Loads the from.
-     *
-     * @param device the device.
-     * @param attrs  the attrs.
-     * @throws NamingException      if the operation cannot be completed.
-     * @throws CertificateException if the operation cannot be completed.
-     */
-    protected void loadFrom(Device device, Attributes attrs) throws NamingException, CertificateException {
-    }
-
-    /**
      * Loads the childs.
      *
      * @param device   the device.
@@ -113,65 +79,6 @@ public class LdapDicomConfigurationExtension {
      * @throws InternalException if the operation cannot be completed.
      */
     protected void loadChilds(Device device, String deviceDN) throws NamingException, InternalException {
-    }
-
-    /**
-     * Stores the diffs.
-     *
-     * @param ldapObj the ldap obj.
-     * @param prev    the prev.
-     * @param device  the device.
-     * @param mods    the mods.
-     */
-    protected void storeDiffs(
-            ConfigurationChanges.ModifiedObject ldapObj,
-            Device prev,
-            Device device,
-            List<ModificationItem> mods) {
-    }
-
-    /**
-     * Executes the merge childs operation.
-     *
-     * @param diffs    the diffs.
-     * @param prev     the prev.
-     * @param device   the device.
-     * @param deviceDN the device dn.
-     * @throws NamingException   if the operation cannot be completed.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    protected void mergeChilds(ConfigurationChanges diffs, Device prev, Device device, String deviceDN)
-            throws NamingException, InternalException {
-    }
-
-    /**
-     * Stores the to.
-     *
-     * @param ldapObj the ldap obj.
-     * @param ae      the ae.
-     * @param attrs   the attrs.
-     */
-    protected void storeTo(ConfigurationChanges.ModifiedObject ldapObj, ApplicationEntity ae, Attributes attrs) {
-    }
-
-    /**
-     * Stores the childs.
-     *
-     * @param diffs the diffs.
-     * @param aeDN  the ae dn.
-     * @param ae    the ae.
-     */
-    protected void storeChilds(ConfigurationChanges diffs, String aeDN, ApplicationEntity ae) {
-    }
-
-    /**
-     * Loads the from.
-     *
-     * @param ae    the ae.
-     * @param attrs the attrs.
-     * @throws NamingException if the operation cannot be completed.
-     */
-    protected void loadFrom(ApplicationEntity ae, Attributes attrs) throws NamingException {
     }
 
     /**
@@ -186,18 +93,59 @@ public class LdapDicomConfigurationExtension {
     }
 
     /**
-     * Stores the diffs.
+     * Loads the from.
      *
-     * @param ldapObj the ldap obj.
-     * @param a       the a.
-     * @param b       the b.
-     * @param mods    the mods.
+     * @param device the device.
+     * @param attrs  the attrs.
+     * @throws NamingException      if the operation cannot be completed.
+     * @throws CertificateException if the operation cannot be completed.
      */
-    protected void storeDiffs(
-            ConfigurationChanges.ModifiedObject ldapObj,
-            ApplicationEntity a,
-            ApplicationEntity b,
-            List<ModificationItem> mods) {
+    protected void loadFrom(Device device, Attributes attrs) throws NamingException, CertificateException {
+    }
+
+    /**
+     * Loads the from.
+     *
+     * @param ae    the ae.
+     * @param attrs the attrs.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    protected void loadFrom(ApplicationEntity ae, Attributes attrs) throws NamingException {
+    }
+
+    /**
+     * Executes the mark for unregister operation.
+     *
+     * @param prev   the prev.
+     * @param device the device.
+     * @param dns    the dns.
+     */
+    protected void markForUnregister(Device prev, Device device, List<String> dns) {
+    }
+
+    /**
+     * Executes the mark for unregister operation.
+     *
+     * @param deviceDN the device dn.
+     * @param dns      the dns.
+     * @throws NamingException   if the operation cannot be completed.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    protected void markForUnregister(String deviceDN, List<String> dns) throws NamingException, InternalException {
+    }
+
+    /**
+     * Executes the merge childs operation.
+     *
+     * @param diffs    the diffs.
+     * @param prev     the prev.
+     * @param device   the device.
+     * @param deviceDN the device dn.
+     * @throws NamingException   if the operation cannot be completed.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    protected void mergeChilds(ConfigurationChanges diffs, Device prev, Device device, String deviceDN)
+            throws NamingException, InternalException {
     }
 
     /**
@@ -233,24 +181,76 @@ public class LdapDicomConfigurationExtension {
     }
 
     /**
-     * Executes the mark for unregister operation.
+     * Stores the childs.
      *
-     * @param prev   the prev.
-     * @param device the device.
-     * @param dns    the dns.
-     */
-    protected void markForUnregister(Device prev, Device device, List<String> dns) {
-    }
-
-    /**
-     * Executes the mark for unregister operation.
-     *
+     * @param diffs    the diffs.
      * @param deviceDN the device dn.
-     * @param dns      the dns.
+     * @param device   the device.
      * @throws NamingException   if the operation cannot be completed.
      * @throws InternalException if the operation cannot be completed.
      */
-    protected void markForUnregister(String deviceDN, List<String> dns) throws NamingException, InternalException {
+    protected void storeChilds(ConfigurationChanges diffs, String deviceDN, Device device)
+            throws NamingException, InternalException {
+    }
+
+    /**
+     * Stores the childs.
+     *
+     * @param diffs the diffs.
+     * @param aeDN  the ae dn.
+     * @param ae    the ae.
+     */
+    protected void storeChilds(ConfigurationChanges diffs, String aeDN, ApplicationEntity ae) {
+    }
+
+    /**
+     * Stores the diffs.
+     *
+     * @param ldapObj the ldap obj.
+     * @param prev    the prev.
+     * @param device  the device.
+     * @param mods    the mods.
+     */
+    protected void storeDiffs(
+            ConfigurationChanges.ModifiedObject ldapObj,
+            Device prev,
+            Device device,
+            List<ModificationItem> mods) {
+    }
+
+    /**
+     * Stores the diffs.
+     *
+     * @param ldapObj the ldap obj.
+     * @param a       the a.
+     * @param b       the b.
+     * @param mods    the mods.
+     */
+    protected void storeDiffs(
+            ConfigurationChanges.ModifiedObject ldapObj,
+            ApplicationEntity a,
+            ApplicationEntity b,
+            List<ModificationItem> mods) {
+    }
+
+    /**
+     * Stores the to.
+     *
+     * @param ldapObj the ldap obj.
+     * @param device  the device.
+     * @param attrs   the attrs.
+     */
+    protected void storeTo(ConfigurationChanges.ModifiedObject ldapObj, Device device, Attributes attrs) {
+    }
+
+    /**
+     * Stores the to.
+     *
+     * @param ldapObj the ldap obj.
+     * @param ae      the ae.
+     * @param attrs   the attrs.
+     */
+    protected void storeTo(ConfigurationChanges.ModifiedObject ldapObj, ApplicationEntity ae, Attributes attrs) {
     }
 
 }

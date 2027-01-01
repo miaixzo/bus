@@ -79,30 +79,14 @@ public class CacheObject<K, V> implements Serializable {
     }
 
     /**
-     * Gets the key of the cached object.
+     * Returns the string representation of this object.
      *
-     * @return The key.
+     * @return the string representation
      */
-    public K getKey() {
-        return this.key;
-    }
-
-    /**
-     * Gets the value of the cached object.
-     *
-     * @return The value.
-     */
-    public V getValue() {
-        return this.object;
-    }
-
-    /**
-     * Gets the Time-To-Live (TTL) for this object. A value of 0 indicates it is permanent.
-     *
-     * @return The TTL in milliseconds.
-     */
-    public long getTtl() {
-        return this.ttl;
+    @Override
+    public String toString() {
+        return "CacheObject [key=" + key + ", value=" + object + ", lastAccess=" + lastAccess + ", accessCount="
+                + accessCount + ", ttl=" + ttl + Symbol.BRACKET_RIGHT;
     }
 
     /**
@@ -118,6 +102,15 @@ public class CacheObject<K, V> implements Serializable {
     }
 
     /**
+     * Gets the key of the cached object.
+     *
+     * @return The key.
+     */
+    public K getKey() {
+        return this.key;
+    }
+
+    /**
      * Gets the timestamp of the last access.
      *
      * @return The last access time in milliseconds.
@@ -127,27 +120,21 @@ public class CacheObject<K, V> implements Serializable {
     }
 
     /**
-     * Returns the string representation of this object.
+     * Gets the Time-To-Live (TTL) for this object. A value of 0 indicates it is permanent.
      *
-     * @return the string representation
+     * @return The TTL in milliseconds.
      */
-    @Override
-    public String toString() {
-        return "CacheObject [key=" + key + ", value=" + object + ", lastAccess=" + lastAccess + ", accessCount="
-                + accessCount + ", ttl=" + ttl + Symbol.BRACKET_RIGHT;
+    public long getTtl() {
+        return this.ttl;
     }
 
     /**
-     * Checks if the cached object has expired.
+     * Gets the value of the cached object.
      *
-     * @return {@code true} if the object has expired, otherwise {@code false}.
+     * @return The value.
      */
-    protected boolean isExpired() {
-        if (this.ttl > 0) {
-            // This check does not account for system time being moved backward.
-            return (System.currentTimeMillis() - this.lastAccess) > this.ttl;
-        }
-        return false;
+    public V getValue() {
+        return this.object;
     }
 
     /**
@@ -162,6 +149,19 @@ public class CacheObject<K, V> implements Serializable {
         }
         accessCount.getAndIncrement();
         return this.object;
+    }
+
+    /**
+     * Checks if the cached object has expired.
+     *
+     * @return {@code true} if the object has expired, otherwise {@code false}.
+     */
+    protected boolean isExpired() {
+        if (this.ttl > 0) {
+            // This check does not account for system time being moved backward.
+            return (System.currentTimeMillis() - this.lastAccess) > this.ttl;
+        }
+        return false;
     }
 
 }

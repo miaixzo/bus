@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Distributed identity generation and normalization utilities for Cortex-managed resources.
+ * Generates and normalizes distributed identities for Cortex-managed resources.
  * <p>
  * {@code CortexIdentity} owns mandatory tenant and optional application identifier normalization that are shared by
  * registry assets, setting resources, watch subscriptions, guard policies, and adapter code. {@code IdGenerator} is a

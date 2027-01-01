@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.core.center.regex.Pattern;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Triplet;
@@ -53,21 +54,70 @@ public class Systat {
     }
 
     /**
-     * Runs {@code systat -ab sensors} and returns its raw output.
+     * Parses battery fields for the named power source.
      *
-     * @return the raw sensor lines
+     * @param name        the power-source name
+     * @param systatLines the raw sensor lines
+     * @return the parsed battery fields
      */
-    public static List<String> querySensorLines() {
-        return Executor.runNative(SYSTAT_AB_SENSORS);
+    public static BatteryFields parseBatteryFields(String name, List<String> systatLines) {
+        double voltage = -1d;
+        double amperage = 0d;
+        double powerUsageRate = 0d;
+        int state = -1;
+        double temperature = 0d;
+        PowerSource.CapacityUnits capacityUnits = PowerSource.CapacityUnits.RELATIVE;
+        int currentCapacity = 0;
+        int maxCapacity = 1;
+        int designCapacity = 1;
+        for (String line : systatLines) {
+            String[] split = Pattern.SPACES_PATTERN.split(line);
+            if (split.length > 1 && split[0].startsWith(name + ".")) {
+                if (split[0].contains("volt0") || (split[0].contains("volt") && line.contains("current"))) {
+                    voltage = Parsing.parseDoubleOrDefault(split[1], -1d);
+                } else if (split[0].contains("current0")) {
+                    amperage = Parsing.parseDoubleOrDefault(split[1], 0d) * Normal._1000;
+                } else if (split[0].contains("power0")) {
+                    powerUsageRate = Parsing.parseDoubleOrDefault(split[1], 0d) * Normal._1000;
+                } else if (split[0].contains("raw0")) {
+                    state = Parsing.parseIntOrDefault(split[1], -1);
+                } else if (split[0].contains("temp0")) {
+                    temperature = Parsing.parseDoubleOrDefault(split[1], 0d);
+                } else if (split[0].contains("watthour") || split[0].contains("amphour")) {
+                    capacityUnits = split[0].contains("watthour") ? PowerSource.CapacityUnits.MWH
+                            : PowerSource.CapacityUnits.MAH;
+                    if (line.contains("remaining")) {
+                        currentCapacity = (int) Math
+                                .min(Parsing.multiplyDecimal(split[1], Normal._1000, 0L), Integer.MAX_VALUE);
+                    } else if (line.contains("full")) {
+                        maxCapacity = (int) Math
+                                .min(Parsing.multiplyDecimal(split[1], Normal._1000, 0L), Integer.MAX_VALUE);
+                    } else if (line.contains("new") || line.contains("design")) {
+                        designCapacity = (int) Math
+                                .min(Parsing.multiplyDecimal(split[1], Normal._1000, 0L), Integer.MAX_VALUE);
+                    }
+                }
+            }
+        }
+        return new BatteryFields(voltage, amperage, powerUsageRate, state, temperature, capacityUnits, currentCapacity,
+                maxCapacity, designCapacity);
     }
 
     /**
-     * Runs {@code systat -ab sensors} and returns CPU temperature, fan speeds, and CPU voltage.
+     * Parses sensor output and returns distinct power-source names.
      *
-     * @return the parsed sensor values
+     * @param systatLines the raw sensor lines
+     * @return the power-source names
      */
-    public static Triplet<Double, int[], Double> querySensors() {
-        return parseSensors(querySensorLines());
+    public static Set<String> parsePowerSourceNames(List<String> systatLines) {
+        Set<String> psNames = new HashSet<>();
+        for (String line : systatLines) {
+            if (line.contains(".amphour") || line.contains(".watthour")) {
+                int dot = line.indexOf(Symbol.C_DOT);
+                psNames.add(line.substring(0, dot));
+            }
+        }
+        return psNames;
     }
 
     /**
@@ -106,32 +156,6 @@ public class Systat {
     }
 
     /**
-     * Runs {@code systat -ab sensors} and returns distinct power-source names.
-     *
-     * @return the power-source names
-     */
-    public static Set<String> queryPowerSourceNames() {
-        return parsePowerSourceNames(querySensorLines());
-    }
-
-    /**
-     * Parses sensor output and returns distinct power-source names.
-     *
-     * @param systatLines the raw sensor lines
-     * @return the power-source names
-     */
-    public static Set<String> parsePowerSourceNames(List<String> systatLines) {
-        Set<String> psNames = new HashSet<>();
-        for (String line : systatLines) {
-            if (line.contains(".amphour") || line.contains(".watthour")) {
-                int dot = line.indexOf(Symbol.C_DOT);
-                psNames.add(line.substring(0, dot));
-            }
-        }
-        return psNames;
-    }
-
-    /**
      * Runs {@code systat -ab sensors} and returns battery fields for the named power source.
      *
      * @param name the power-source name
@@ -142,44 +166,30 @@ public class Systat {
     }
 
     /**
-     * Parses battery fields for the named power source.
+     * Runs {@code systat -ab sensors} and returns distinct power-source names.
      *
-     * @param name        the power-source name
-     * @param systatLines the raw sensor lines
-     * @return the parsed battery fields
+     * @return the power-source names
      */
-    public static BatteryFields parseBatteryFields(String name, List<String> systatLines) {
-        double voltage = -1d;
-        double amperage = 0d;
-        double temperature = 0d;
-        PowerSource.CapacityUnits capacityUnits = PowerSource.CapacityUnits.RELATIVE;
-        int currentCapacity = 0;
-        int maxCapacity = 1;
-        int designCapacity = 1;
-        for (String line : systatLines) {
-            String[] split = Pattern.SPACES_PATTERN.split(line);
-            if (split.length > 1 && split[0].startsWith(name)) {
-                if (split[0].contains("volt0") || (split[0].contains("volt") && line.contains("current"))) {
-                    voltage = Parsing.parseDoubleOrDefault(split[1], -1d);
-                } else if (split[0].contains("current0")) {
-                    amperage = Parsing.parseDoubleOrDefault(split[1], 0d);
-                } else if (split[0].contains("temp0")) {
-                    temperature = Parsing.parseDoubleOrDefault(split[1], 0d);
-                } else if (split[0].contains("watthour") || split[0].contains("amphour")) {
-                    capacityUnits = split[0].contains("watthour") ? PowerSource.CapacityUnits.MWH
-                            : PowerSource.CapacityUnits.MAH;
-                    if (line.contains("remaining")) {
-                        currentCapacity = (int) (1000d * Parsing.parseDoubleOrDefault(split[1], 0d));
-                    } else if (line.contains("full")) {
-                        maxCapacity = (int) (1000d * Parsing.parseDoubleOrDefault(split[1], 0d));
-                    } else if (line.contains("new") || line.contains("design")) {
-                        designCapacity = (int) (1000d * Parsing.parseDoubleOrDefault(split[1], 0d));
-                    }
-                }
-            }
-        }
-        return new BatteryFields(voltage, amperage, temperature, capacityUnits, currentCapacity, maxCapacity,
-                designCapacity);
+    public static Set<String> queryPowerSourceNames() {
+        return parsePowerSourceNames(querySensorLines());
+    }
+
+    /**
+     * Runs {@code systat -ab sensors} and returns its raw output.
+     *
+     * @return the raw sensor lines
+     */
+    public static List<String> querySensorLines() {
+        return Executor.runNative(SYSTAT_AB_SENSORS);
+    }
+
+    /**
+     * Runs {@code systat -ab sensors} and returns CPU temperature, fan speeds, and CPU voltage.
+     *
+     * @return the parsed sensor values
+     */
+    public static Triplet<Double, int[], Double> querySensors() {
+        return parseSensors(querySensorLines());
     }
 
     /**
@@ -202,8 +212,6 @@ public class Systat {
 
     /**
      * Holds battery sensor fields parsed from {@code systat -ab sensors}.
-     *
-     * @author Kimi Liu
      */
     @ThreadSafe
     public static class BatteryFields {
@@ -217,6 +225,14 @@ public class Systat {
          * The amperage value.
          */
         private final double amperage;
+        /**
+         * Power magnitude in milliwatts for energy-based batteries.
+         */
+        private final double powerUsageRate;
+        /**
+         * ACPI battery status bits, or -1 when unavailable.
+         */
+        private final int state;
 
         /**
          * The temperature value.
@@ -256,6 +272,26 @@ public class Systat {
          */
         public BatteryFields(double voltage, double amperage, double temperature,
                 PowerSource.CapacityUnits capacityUnits, int currentCapacity, int maxCapacity, int designCapacity) {
+            this(voltage, amperage, 0d, -1, temperature, capacityUnits, currentCapacity, maxCapacity, designCapacity);
+        }
+
+        /**
+         * Captures the sensor readings and the corresponding ACPI battery status.
+         *
+         * @param voltage         Terminal voltage in volts.
+         * @param amperage        Current in milliamperes.
+         * @param powerUsageRate  Power in milliwatts.
+         * @param state           Battery status bits, or -1 if unavailable.
+         * @param temperature     Temperature in degrees Celsius.
+         * @param capacityUnits   Units of the capacity readings.
+         * @param currentCapacity Remaining capacity.
+         * @param maxCapacity     Last full capacity.
+         * @param designCapacity  Rated capacity.
+         */
+        private BatteryFields(double voltage, double amperage, double powerUsageRate, int state, double temperature,
+                PowerSource.CapacityUnits capacityUnits, int currentCapacity, int maxCapacity, int designCapacity) {
+            this.powerUsageRate = powerUsageRate;
+            this.state = state;
             this.voltage = voltage;
             this.amperage = amperage;
             this.temperature = temperature;
@@ -266,30 +302,12 @@ public class Systat {
         }
 
         /**
-         * Returns the voltage.
-         *
-         * @return the voltage
-         */
-        public double getVoltage() {
-            return voltage;
-        }
-
-        /**
          * Returns the amperage.
          *
          * @return the amperage
          */
         public double getAmperage() {
             return amperage;
-        }
-
-        /**
-         * Returns the temperature.
-         *
-         * @return the temperature
-         */
-        public double getTemperature() {
-            return temperature;
         }
 
         /**
@@ -311,6 +329,15 @@ public class Systat {
         }
 
         /**
+         * Returns the design capacity.
+         *
+         * @return the design capacity
+         */
+        public int getDesignCapacity() {
+            return designCapacity;
+        }
+
+        /**
          * Returns the maximum capacity.
          *
          * @return the maximum capacity
@@ -320,12 +347,39 @@ public class Systat {
         }
 
         /**
-         * Returns the design capacity.
+         * Returns the magnitude reported by the power sensor.
          *
-         * @return the design capacity
+         * @return Power in milliwatts, or zero if absent.
          */
-        public int getDesignCapacity() {
-            return designCapacity;
+        public double getPowerUsageRate() {
+            return powerUsageRate;
+        }
+
+        /**
+         * Returns the ACPI battery state.
+         *
+         * @return The discharge, charge and critical flags, or -1 if absent.
+         */
+        public int getState() {
+            return state;
+        }
+
+        /**
+         * Returns the temperature.
+         *
+         * @return the temperature
+         */
+        public double getTemperature() {
+            return temperature;
+        }
+
+        /**
+         * Returns the voltage.
+         *
+         * @return the voltage
+         */
+        public double getVoltage() {
+            return voltage;
         }
 
     }

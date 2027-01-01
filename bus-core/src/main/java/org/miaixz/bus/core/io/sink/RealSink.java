@@ -80,6 +80,180 @@ public class RealSink implements BufferSink {
     }
 
     /**
+     * Closes this sink, pushes any remaining buffered data to the underlying sink, and then releases any system
+     * resources associated with it. Closing a previously closed sink has no effect.
+     */
+    @Override
+    public void close() {
+        if (closed) {
+            return;
+        }
+        Throwable thrown = null;
+        try {
+            emitAllToSink();
+        } catch (Throwable e) {
+            thrown = e;
+        }
+        try {
+            sink.close();
+        } catch (Throwable e) {
+            if (null == thrown)
+                thrown = e;
+        }
+        closed = true;
+        if (null != thrown)
+            IoKit.sneakyRethrow(thrown);
+    }
+
+    /**
+     * Emits all buffered data to the underlying sink. This method writes all data currently in the internal buffer to
+     * the underlying sink.
+     *
+     * @return This {@code BufferSink} instance.
+     * @throws IOException           If an I/O error occurs during the write operation.
+     * @throws IllegalStateException If this sink is closed.
+     */
+    @Override
+    public BufferSink emit() throws IOException {
+        assertOpen();
+        emitAllToSink();
+        return this;
+    }
+
+    /**
+     * Emits complete buffered segments to the underlying sink. This method writes as much data as possible from the
+     * internal buffer to the underlying sink without blocking, ensuring that only full segments are written.
+     *
+     * @return This {@code BufferSink} instance.
+     * @throws IOException           If an I/O error occurs during the write operation.
+     * @throws IllegalStateException If this sink is closed.
+     */
+    @Override
+    public BufferSink emitCompleteSegments() throws IOException {
+        assertOpen();
+        emitCompleteSegmentsToSink();
+        return this;
+    }
+
+    /**
+     * Flushes any buffered data to the underlying sink. This method forces any buffered output bytes to be written out
+     * to the underlying stream.
+     *
+     * @throws IOException           If an I/O error occurs during the flush operation.
+     * @throws IllegalStateException If this sink is closed.
+     */
+    @Override
+    public void flush() throws IOException {
+        assertOpen();
+        emitAllToSink();
+        sink.flush();
+    }
+
+    /**
+     * Checks if this sink is open.
+     *
+     * @return {@code true} if the sink is open, {@code false} otherwise.
+     */
+    @Override
+    public boolean isOpen() {
+        return !closed;
+    }
+
+    /**
+     * Returns an {@link OutputStream} that writes to this sink.
+     *
+     * @return An {@link OutputStream} for this sink.
+     */
+    @Override
+    public OutputStream outputStream() {
+        return new OutputStream() {
+
+            /**
+             * Close method.
+             *
+             */
+            @Override
+            public void close() {
+                RealSink.this.close();
+            }
+
+            /**
+             * Flush method.
+             *
+             * @throws IOException if an underlying input or output operation fails
+             */
+            @Override
+            public void flush() throws IOException {
+                if (!closed) {
+                    RealSink.this.flush();
+                }
+            }
+
+            /**
+             * Returns the string representation of this object.
+             *
+             * @return the string representation
+             */
+            @Override
+            public String toString() {
+                return RealSink.this + ".outputStream()";
+            }
+
+            /**
+             * Write method.
+             *
+             * @param b The byte to write.
+             * @throws IOException if an underlying input or output operation fails
+             */
+            @Override
+            public void write(int b) throws IOException {
+                if (closed)
+                    throw new IOException("closed");
+                buffer.writeByte((byte) b);
+                emitCompleteSegments();
+            }
+
+            /**
+             * Write method.
+             *
+             * @param data      The byte array containing the data to write. Must not be {@code null}.
+             * @param offset    The starting offset in the byte array.
+             * @param byteCount The number of bytes to write.
+             * @throws IOException if an underlying input or output operation fails
+             */
+            @Override
+            public void write(byte[] data, int offset, int byteCount) throws IOException {
+                if (closed)
+                    throw new IOException("closed");
+                buffer.write(data, offset, byteCount);
+                emitCompleteSegments();
+            }
+
+        };
+    }
+
+    /**
+     * Returns the timeout for the underlying sink.
+     *
+     * @return The {@link Timeout} object associated with the underlying sink.
+     */
+    @Override
+    public Timeout timeout() {
+        return sink.timeout();
+    }
+
+    /**
+     * Returns a string representation of this {@code RealSink}. The string representation includes information about
+     * the underlying sink.
+     *
+     * @return A string representation of this object.
+     */
+    @Override
+    public String toString() {
+        return "buffer(" + sink + Symbol.PARENTHESE_RIGHT;
+    }
+
+    /**
      * Writes {@code byteCount} bytes from {@code source} to this sink's internal buffer, and then emits complete
      * segments to the underlying sink.
      *
@@ -108,92 +282,6 @@ public class RealSink implements BufferSink {
     public BufferSink write(ByteString byteString) throws IOException {
         assertOpen();
         buffer.write(byteString);
-        return emitCompleteSegments();
-    }
-
-    /**
-     * Writes a string to this sink's internal buffer using UTF-8 encoding, and then emits complete segments to the
-     * underlying sink.
-     *
-     * @param string The string to write.
-     * @return This {@code BufferSink} instance.
-     * @throws IOException           If an I/O error occurs during the write operation.
-     * @throws IllegalStateException If this sink is closed.
-     */
-    @Override
-    public BufferSink writeUtf8(String string) throws IOException {
-        assertOpen();
-        buffer.writeUtf8(string);
-        return emitCompleteSegments();
-    }
-
-    /**
-     * Writes a portion of a string to this sink's internal buffer using UTF-8 encoding, and then emits complete
-     * segments to the underlying sink.
-     *
-     * @param string     The string to write from.
-     * @param beginIndex The starting index of the substring to write.
-     * @param endIndex   The ending index (exclusive) of the substring to write.
-     * @return This {@code BufferSink} instance.
-     * @throws IOException           If an I/O error occurs during the write operation.
-     * @throws IllegalStateException If this sink is closed.
-     */
-    @Override
-    public BufferSink writeUtf8(String string, int beginIndex, int endIndex) throws IOException {
-        assertOpen();
-        buffer.writeUtf8(string, beginIndex, endIndex);
-        return emitCompleteSegments();
-    }
-
-    /**
-     * Writes a Unicode code point to this sink's internal buffer using UTF-8 encoding, and then emits complete segments
-     * to the underlying sink.
-     *
-     * @param codePoint The Unicode code point to write.
-     * @return This {@code BufferSink} instance.
-     * @throws IOException           If an I/O error occurs during the write operation.
-     * @throws IllegalStateException If this sink is closed.
-     */
-    @Override
-    public BufferSink writeUtf8CodePoint(int codePoint) throws IOException {
-        assertOpen();
-        buffer.writeUtf8CodePoint(codePoint);
-        return emitCompleteSegments();
-    }
-
-    /**
-     * Writes a string to this sink's internal buffer using the specified character set, and then emits complete
-     * segments to the underlying sink.
-     *
-     * @param string  The string to write.
-     * @param charset The character set to use for encoding the string.
-     * @return This {@code BufferSink} instance.
-     * @throws IOException           If an I/O error occurs during the write operation.
-     * @throws IllegalStateException If this sink is closed.
-     */
-    @Override
-    public BufferSink writeString(String string, Charset charset) throws IOException {
-        assertOpen();
-        buffer.writeString(string, charset);
-        return emitCompleteSegments();
-    }
-
-    /**
-     * Writes a portion of a string to this sink's internal buffer using the specified character set, and then emits
-     * complete segments to the underlying sink.
-     *
-     * @param string     The string to write from.
-     * @param beginIndex The starting index of the substring to write.
-     * @param endIndex   The ending index (exclusive) of the substring to write.
-     * @param charset    The character set to use for encoding the string.
-     * @return This {@code BufferSink} instance.
-     * @throws IOException           If an I/O error occurs during the write operation.
-     * @throws IllegalStateException If this sink is closed.
-     */
-    @Override
-    public BufferSink writeString(String string, int beginIndex, int endIndex, Charset charset) throws IOException {
-        assertOpen();
-        buffer.writeString(string, beginIndex, endIndex, charset);
         return emitCompleteSegments();
     }
 
@@ -249,28 +337,6 @@ public class RealSink implements BufferSink {
     }
 
     /**
-     * Reads all data from the given {@link Source} and writes it to this sink.
-     *
-     * @param source The {@link Source} to read from.
-     * @return The total number of bytes read and written.
-     * @throws IOException              If an I/O error occurs during the read or write operation.
-     * @throws IllegalArgumentException If {@code source} is {@code null}.
-     */
-    @Override
-    public long writeAll(Source source) throws IOException {
-        if (null == source) {
-            throw new IllegalArgumentException("source == null");
-        }
-        assertOpen();
-        long totalBytesRead = 0;
-        for (long readCount; (readCount = source.read(buffer, Segment.SIZE)) != -1;) {
-            totalBytesRead += readCount;
-            emitCompleteSegments();
-        }
-        return totalBytesRead;
-    }
-
-    /**
      * Reads a specified number of bytes from the given {@link Source} and writes them to this sink.
      *
      * @param source    The {@link Source} to read from.
@@ -299,6 +365,28 @@ public class RealSink implements BufferSink {
     }
 
     /**
+     * Reads all data from the given {@link Source} and writes it to this sink.
+     *
+     * @param source The {@link Source} to read from.
+     * @return The total number of bytes read and written.
+     * @throws IOException              If an I/O error occurs during the read or write operation.
+     * @throws IllegalArgumentException If {@code source} is {@code null}.
+     */
+    @Override
+    public long writeAll(Source source) throws IOException {
+        if (null == source) {
+            throw new IllegalArgumentException("source == null");
+        }
+        assertOpen();
+        long totalBytesRead = 0;
+        for (long readCount; (readCount = source.read(buffer, Segment.SIZE)) != -1;) {
+            totalBytesRead += readCount;
+            emitCompleteSegments();
+        }
+        return totalBytesRead;
+    }
+
+    /**
      * Writes a single byte to this sink's internal buffer, and then emits complete segments to the underlying sink.
      *
      * @param b The byte value to write.
@@ -314,34 +402,34 @@ public class RealSink implements BufferSink {
     }
 
     /**
-     * Writes a 2-byte short integer to this sink's internal buffer using big-endian byte order, and then emits complete
-     * segments to the underlying sink.
+     * Writes a long integer to this sink's internal buffer in decimal form, and then emits complete segments to the
+     * underlying sink.
      *
-     * @param s The short integer value to write.
+     * @param v The long integer value to write.
      * @return This {@code BufferSink} instance.
      * @throws IOException           If an I/O error occurs during the write operation.
      * @throws IllegalStateException If this sink is closed.
      */
     @Override
-    public BufferSink writeShort(int s) throws IOException {
+    public BufferSink writeDecimalLong(long v) throws IOException {
         assertOpen();
-        buffer.writeShort(s);
+        buffer.writeDecimalLong(v);
         return emitCompleteSegments();
     }
 
     /**
-     * Writes a 2-byte short integer to this sink's internal buffer using little-endian byte order, and then emits
-     * complete segments to the underlying sink.
+     * Writes an unsigned long integer to this sink's internal buffer in hexadecimal form, and then emits complete
+     * segments to the underlying sink.
      *
-     * @param s The short integer value to write.
+     * @param v The long integer value to write.
      * @return This {@code BufferSink} instance.
      * @throws IOException           If an I/O error occurs during the write operation.
      * @throws IllegalStateException If this sink is closed.
      */
     @Override
-    public BufferSink writeShortLe(int s) throws IOException {
+    public BufferSink writeHexadecimalUnsignedLong(long v) throws IOException {
         assertOpen();
-        buffer.writeShortLe(s);
+        buffer.writeHexadecimalUnsignedLong(v);
         return emitCompleteSegments();
     }
 
@@ -410,152 +498,121 @@ public class RealSink implements BufferSink {
     }
 
     /**
-     * Writes a long integer to this sink's internal buffer in decimal form, and then emits complete segments to the
-     * underlying sink.
-     *
-     * @param v The long integer value to write.
-     * @return This {@code BufferSink} instance.
-     * @throws IOException           If an I/O error occurs during the write operation.
-     * @throws IllegalStateException If this sink is closed.
-     */
-    @Override
-    public BufferSink writeDecimalLong(long v) throws IOException {
-        assertOpen();
-        buffer.writeDecimalLong(v);
-        return emitCompleteSegments();
-    }
-
-    /**
-     * Writes an unsigned long integer to this sink's internal buffer in hexadecimal form, and then emits complete
+     * Writes a 2-byte short integer to this sink's internal buffer using big-endian byte order, and then emits complete
      * segments to the underlying sink.
      *
-     * @param v The long integer value to write.
+     * @param s The short integer value to write.
      * @return This {@code BufferSink} instance.
      * @throws IOException           If an I/O error occurs during the write operation.
      * @throws IllegalStateException If this sink is closed.
      */
     @Override
-    public BufferSink writeHexadecimalUnsignedLong(long v) throws IOException {
+    public BufferSink writeShort(int s) throws IOException {
         assertOpen();
-        buffer.writeHexadecimalUnsignedLong(v);
+        buffer.writeShort(s);
         return emitCompleteSegments();
     }
 
     /**
-     * Emits complete buffered segments to the underlying sink. This method writes as much data as possible from the
-     * internal buffer to the underlying sink without blocking, ensuring that only full segments are written.
+     * Writes a 2-byte short integer to this sink's internal buffer using little-endian byte order, and then emits
+     * complete segments to the underlying sink.
      *
+     * @param s The short integer value to write.
      * @return This {@code BufferSink} instance.
      * @throws IOException           If an I/O error occurs during the write operation.
      * @throws IllegalStateException If this sink is closed.
      */
     @Override
-    public BufferSink emitCompleteSegments() throws IOException {
+    public BufferSink writeShortLe(int s) throws IOException {
         assertOpen();
-        emitCompleteSegmentsToSink();
-        return this;
+        buffer.writeShortLe(s);
+        return emitCompleteSegments();
     }
 
     /**
-     * Emits all buffered data to the underlying sink. This method writes all data currently in the internal buffer to
-     * the underlying sink.
+     * Writes a string to this sink's internal buffer using the specified character set, and then emits complete
+     * segments to the underlying sink.
      *
+     * @param string  The string to write.
+     * @param charset The character set to use for encoding the string.
      * @return This {@code BufferSink} instance.
      * @throws IOException           If an I/O error occurs during the write operation.
      * @throws IllegalStateException If this sink is closed.
      */
     @Override
-    public BufferSink emit() throws IOException {
+    public BufferSink writeString(String string, Charset charset) throws IOException {
         assertOpen();
-        emitAllToSink();
-        return this;
+        buffer.writeString(string, charset);
+        return emitCompleteSegments();
     }
 
     /**
-     * Returns an {@link OutputStream} that writes to this sink.
+     * Writes a portion of a string to this sink's internal buffer using the specified character set, and then emits
+     * complete segments to the underlying sink.
      *
-     * @return An {@link OutputStream} for this sink.
-     */
-    @Override
-    public OutputStream outputStream() {
-        return new OutputStream() {
-
-            /**
-             * Write method.
-             *
-             * @param b The byte to write.
-             * @throws IOException if an underlying input or output operation fails
-             */
-            @Override
-            public void write(int b) throws IOException {
-                if (closed)
-                    throw new IOException("closed");
-                buffer.writeByte((byte) b);
-                emitCompleteSegments();
-            }
-
-            /**
-             * Write method.
-             *
-             * @param data      The byte array containing the data to write. Must not be {@code null}.
-             * @param offset    The starting offset in the byte array.
-             * @param byteCount The number of bytes to write.
-             * @throws IOException if an underlying input or output operation fails
-             */
-            @Override
-            public void write(byte[] data, int offset, int byteCount) throws IOException {
-                if (closed)
-                    throw new IOException("closed");
-                buffer.write(data, offset, byteCount);
-                emitCompleteSegments();
-            }
-
-            /**
-             * Flush method.
-             *
-             * @throws IOException if an underlying input or output operation fails
-             */
-            @Override
-            public void flush() throws IOException {
-                if (!closed) {
-                    RealSink.this.flush();
-                }
-            }
-
-            /**
-             * Close method.
-             *
-             */
-            @Override
-            public void close() {
-                RealSink.this.close();
-            }
-
-            /**
-             * Returns the string representation of this object.
-             *
-             * @return the string representation
-             */
-            @Override
-            public String toString() {
-                return RealSink.this + ".outputStream()";
-            }
-
-        };
-    }
-
-    /**
-     * Flushes any buffered data to the underlying sink. This method forces any buffered output bytes to be written out
-     * to the underlying stream.
-     *
-     * @throws IOException           If an I/O error occurs during the flush operation.
+     * @param string     The string to write from.
+     * @param beginIndex The starting index of the substring to write.
+     * @param endIndex   The ending index (exclusive) of the substring to write.
+     * @param charset    The character set to use for encoding the string.
+     * @return This {@code BufferSink} instance.
+     * @throws IOException           If an I/O error occurs during the write operation.
      * @throws IllegalStateException If this sink is closed.
      */
     @Override
-    public void flush() throws IOException {
+    public BufferSink writeString(String string, int beginIndex, int endIndex, Charset charset) throws IOException {
         assertOpen();
-        emitAllToSink();
-        sink.flush();
+        buffer.writeString(string, beginIndex, endIndex, charset);
+        return emitCompleteSegments();
+    }
+
+    /**
+     * Writes a string to this sink's internal buffer using UTF-8 encoding, and then emits complete segments to the
+     * underlying sink.
+     *
+     * @param string The string to write.
+     * @return This {@code BufferSink} instance.
+     * @throws IOException           If an I/O error occurs during the write operation.
+     * @throws IllegalStateException If this sink is closed.
+     */
+    @Override
+    public BufferSink writeUtf8(String string) throws IOException {
+        assertOpen();
+        buffer.writeUtf8(string);
+        return emitCompleteSegments();
+    }
+
+    /**
+     * Writes a portion of a string to this sink's internal buffer using UTF-8 encoding, and then emits complete
+     * segments to the underlying sink.
+     *
+     * @param string     The string to write from.
+     * @param beginIndex The starting index of the substring to write.
+     * @param endIndex   The ending index (exclusive) of the substring to write.
+     * @return This {@code BufferSink} instance.
+     * @throws IOException           If an I/O error occurs during the write operation.
+     * @throws IllegalStateException If this sink is closed.
+     */
+    @Override
+    public BufferSink writeUtf8(String string, int beginIndex, int endIndex) throws IOException {
+        assertOpen();
+        buffer.writeUtf8(string, beginIndex, endIndex);
+        return emitCompleteSegments();
+    }
+
+    /**
+     * Writes a Unicode code point to this sink's internal buffer using UTF-8 encoding, and then emits complete segments
+     * to the underlying sink.
+     *
+     * @param codePoint The Unicode code point to write.
+     * @return This {@code BufferSink} instance.
+     * @throws IOException           If an I/O error occurs during the write operation.
+     * @throws IllegalStateException If this sink is closed.
+     */
+    @Override
+    public BufferSink writeUtf8CodePoint(int codePoint) throws IOException {
+        assertOpen();
+        buffer.writeUtf8CodePoint(codePoint);
+        return emitCompleteSegments();
     }
 
     /**
@@ -564,18 +621,6 @@ public class RealSink implements BufferSink {
     private void assertOpen() {
         if (closed) {
             throw new IllegalStateException("closed");
-        }
-    }
-
-    /**
-     * Writes complete segments from the internal buffer to the underlying sink.
-     *
-     * @throws IOException if an I/O error occurs
-     */
-    private void emitCompleteSegmentsToSink() throws IOException {
-        long byteCount = buffer.completeSegmentByteCount();
-        if (byteCount > 0) {
-            sink.write(buffer, byteCount);
         }
     }
 
@@ -592,60 +637,15 @@ public class RealSink implements BufferSink {
     }
 
     /**
-     * Checks if this sink is open.
+     * Writes complete segments from the internal buffer to the underlying sink.
      *
-     * @return {@code true} if the sink is open, {@code false} otherwise.
+     * @throws IOException if an I/O error occurs
      */
-    @Override
-    public boolean isOpen() {
-        return !closed;
-    }
-
-    /**
-     * Closes this sink, pushes any remaining buffered data to the underlying sink, and then releases any system
-     * resources associated with it. Closing a previously closed sink has no effect.
-     */
-    @Override
-    public void close() {
-        if (closed) {
-            return;
+    private void emitCompleteSegmentsToSink() throws IOException {
+        long byteCount = buffer.completeSegmentByteCount();
+        if (byteCount > 0) {
+            sink.write(buffer, byteCount);
         }
-        Throwable thrown = null;
-        try {
-            emitAllToSink();
-        } catch (Throwable e) {
-            thrown = e;
-        }
-        try {
-            sink.close();
-        } catch (Throwable e) {
-            if (null == thrown)
-                thrown = e;
-        }
-        closed = true;
-        if (null != thrown)
-            IoKit.sneakyRethrow(thrown);
-    }
-
-    /**
-     * Returns the timeout for the underlying sink.
-     *
-     * @return The {@link Timeout} object associated with the underlying sink.
-     */
-    @Override
-    public Timeout timeout() {
-        return sink.timeout();
-    }
-
-    /**
-     * Returns a string representation of this {@code RealSink}. The string representation includes information about
-     * the underlying sink.
-     *
-     * @return A string representation of this object.
-     */
-    @Override
-    public String toString() {
-        return "buffer(" + sink + Symbol.PARENTHESE_RIGHT;
     }
 
 }

@@ -56,6 +56,11 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
     private final String child;
 
     /**
+     * Lazily cached child path when using the default stateless factory.
+     */
+    private volatile BeanPath<T> childPath;
+
+    /**
      * The factory for creating, getting, and setting bean values.
      */
     private final NodeBeanFactory<T> beanFactory;
@@ -126,6 +131,79 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
     }
 
     /**
+     * Returns true if the iteration has more elements.
+     *
+     * @return true if the iteration has more elements
+     */
+    @Override
+    public boolean hasNext() {
+        return null != this.child;
+    }
+
+    /**
+     * Returns the next element in the iteration.
+     *
+     * @return the next element
+     */
+    @Override
+    public BeanPath<T> next() {
+        if (this.beanFactory != DefaultNodeBeanFactory.INSTANCE) {
+            return new BeanPath<>(this.child, this.beanFactory);
+        }
+        BeanPath<T> next = childPath;
+        if (next == null) {
+            next = new BeanPath<>(this.child, this.beanFactory);
+            childPath = next;
+        }
+        return next;
+    }
+
+    /**
+     * Returns the string representation of this object.
+     *
+     * @return the string representation
+     */
+    @Override
+    public String toString() {
+        return "BeanPath{" + "node=" + node + ", child='" + child + Symbol.C_SINGLE_QUOTE + Symbol.C_BRACE_RIGHT;
+    }
+
+    /**
+     * Gets the remaining (child) part of the expression.
+     *
+     * @return The child expression string, or null if this is the last node.
+     */
+    public String getChild() {
+        return this.child;
+    }
+
+    /**
+     * Gets the current node of the expression.
+     *
+     * @return The current {@link Node}.
+     */
+    public Node getNode() {
+        return this.node;
+    }
+
+    /**
+     * Recursively gets the value corresponding to this path from the given bean.
+     *
+     * @param bean The root bean object.
+     * @return The value at the specified path, or null if not found.
+     */
+    public Object getValue(final T bean) {
+        final Object value = beanFactory.getValue(bean, this);
+        if (null == value) {
+            return null;
+        }
+        if (!hasNext()) {
+            return value;
+        }
+        return next().getValue((T) value);
+    }
+
+    /**
      * Creates a new {@code BeanPath} instance with a default bean factory.
      *
      * @param expression The path expression.
@@ -148,61 +226,6 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
     }
 
     /**
-     * Gets the current node of the expression.
-     *
-     * @return The current {@link Node}.
-     */
-    public Node getNode() {
-        return this.node;
-    }
-
-    /**
-     * Gets the remaining (child) part of the expression.
-     *
-     * @return The child expression string, or null if this is the last node.
-     */
-    public String getChild() {
-        return this.child;
-    }
-
-    /**
-     * Returns true if the iteration has more elements.
-     *
-     * @return true if the iteration has more elements
-     */
-    @Override
-    public boolean hasNext() {
-        return null != this.child;
-    }
-
-    /**
-     * Returns the next element in the iteration.
-     *
-     * @return the next element
-     */
-    @Override
-    public BeanPath<T> next() {
-        return new BeanPath<>(this.child, this.beanFactory);
-    }
-
-    /**
-     * Recursively gets the value corresponding to this path from the given bean.
-     *
-     * @param bean The root bean object.
-     * @return The value at the specified path, or null if not found.
-     */
-    public Object getValue(final T bean) {
-        final Object value = beanFactory.getValue(bean, this);
-        if (null == value) {
-            return null;
-        }
-        if (!hasNext()) {
-            return value;
-        }
-        return next().getValue((T) value);
-    }
-
-    /**
      * Recursively sets a value for this path in the given bean. If intermediate nodes (beans, collections, etc.) are
      * null, they will be created automatically.
      *
@@ -221,7 +244,7 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
         if (null == subBean) {
             // Create intermediate objects if they don't exist.
             subBean = beanFactory.of(bean, this);
-            beanFactory.setValue(bean, subBean, this);
+            bean = beanFactory.setValue(bean, subBean, this);
             // Re-get the value in case the setValue method modified it.
             subBean = beanFactory.getValue(bean, this);
         }
@@ -230,19 +253,9 @@ public class BeanPath<T> implements Iterator<BeanPath<T>> {
         if (newSubBean != subBean) {
             // If setting a value in a sub-object returned a new instance (e.g., for an array),
             // update the reference in the parent.
-            beanFactory.setValue(bean, newSubBean, this);
+            return beanFactory.setValue(bean, newSubBean, this);
         }
         return bean;
-    }
-
-    /**
-     * Returns the string representation of this object.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        return "BeanPath{" + "node=" + node + ", child='" + child + Symbol.C_SINGLE_QUOTE + Symbol.C_BRACE_RIGHT;
     }
 
 }

@@ -58,6 +58,18 @@ public class KCallable {
     }
 
     /**
+     * Invokes the {@code call} method on a Kotlin callable entity, effectively instantiating an object or executing a
+     * function/method.
+     *
+     * @param kCallable The Kotlin callable entity (class, method, or constructor) as an {@code Object}.
+     * @param args      The arguments to be passed to the {@code call} method.
+     * @return The result of the {@code call} method invocation.
+     */
+    public static Object call(final Object kCallable, final Object... args) {
+        return MethodKit.invoke(kCallable, METHOD_CALL, new Object[] { args });
+    }
+
+    /**
      * Retrieves the list of parameters for a given Kotlin callable entity.
      *
      * @param kCallable The Kotlin callable entity (class, method, or constructor) as an {@code Object}.
@@ -70,18 +82,6 @@ public class KCallable {
             result.add(new KParameter(parameter));
         }
         return result;
-    }
-
-    /**
-     * Invokes the {@code call} method on a Kotlin callable entity, effectively instantiating an object or executing a
-     * function/method.
-     *
-     * @param kCallable The Kotlin callable entity (class, method, or constructor) as an {@code Object}.
-     * @param args      The arguments to be passed to the {@code call} method.
-     * @return The result of the {@code call} method invocation.
-     */
-    public static Object call(final Object kCallable, final Object... args) {
-        return MethodKit.invoke(kCallable, METHOD_CALL, new Object[] { args });
     }
 
 }

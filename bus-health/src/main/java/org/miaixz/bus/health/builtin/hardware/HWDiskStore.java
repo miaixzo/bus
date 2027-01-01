@@ -41,11 +41,24 @@ import org.miaixz.bus.health.builtin.software.OSFileStore;
 public interface HWDiskStore {
 
     /**
-     * The disk name
+     * Returns the stores this disk is built on when it is a layer over other storage.
+     * <p>
+     * An empty optional means the platform does not report backing stores or they could not be read. A present but
+     * empty list means the disk is not built on another visible store.
      *
-     * @return the name
+     * @return The sorted backing stores, an empty list for a non-layered disk, or an empty optional when unavailable.
      */
-    String getName();
+    default Optional<List<String>> getBackingStores() {
+        return Optional.empty();
+    }
+
+    /**
+     * The length of the disk queue (#I/O's in progress). Includes I/O requests that have been issued to the device
+     * driver but have not yet completed. Not supported on macOS.
+     *
+     * @return the current disk queue length
+     */
+    long getCurrentQueueLength();
 
     /**
      * The type of the disk media. Layered storage is reported separately by {@link #getBackingStores()}.
@@ -64,6 +77,34 @@ public interface HWDiskStore {
     String getModel();
 
     /**
+     * The disk name
+     *
+     * @return the name
+     */
+    String getName();
+
+    /**
+     * The partitions on this disk.
+     *
+     * @return an {@code UnmodifiableList} of the partitions on this drive.
+     */
+    List<HWPartition> getPartitions();
+
+    /**
+     * The number of bytes read from the disk
+     *
+     * @return the bytes read
+     */
+    long getReadBytes();
+
+    /**
+     * The number of reads from the disk
+     *
+     * @return the reads
+     */
+    long getReads();
+
+    /**
      * The disk serial number, if available.
      *
      * @return the serial number
@@ -78,40 +119,11 @@ public interface HWDiskStore {
     long getSize();
 
     /**
-     * The number of reads from the disk
+     * The time this disk's statistics were updated.
      *
-     * @return the reads
+     * @return the timeStamp, in milliseconds since the epoch.
      */
-    long getReads();
-
-    /**
-     * The number of bytes read from the disk
-     *
-     * @return the bytes read
-     */
-    long getReadBytes();
-
-    /**
-     * The number of writes to the disk
-     *
-     * @return the writes
-     */
-    long getWrites();
-
-    /**
-     * The number of bytes written to the disk
-     *
-     * @return the bytes written
-     */
-    long getWriteBytes();
-
-    /**
-     * The length of the disk queue (#I/O's in progress). Includes I/O requests that have been issued to the device
-     * driver but have not yet completed. Not supported on macOS.
-     *
-     * @return the current disk queue length
-     */
-    long getCurrentQueueLength();
+    long getTimeStamp();
 
     /**
      * The time spent reading or writing, in milliseconds.
@@ -121,30 +133,18 @@ public interface HWDiskStore {
     long getTransferTime();
 
     /**
-     * The partitions on this disk.
+     * The number of bytes written to the disk
      *
-     * @return an {@code UnmodifiableList} of the partitions on this drive.
+     * @return the bytes written
      */
-    List<HWPartition> getPartitions();
+    long getWriteBytes();
 
     /**
-     * Returns the stores this disk is built on when it is a layer over other storage.
-     * <p>
-     * An empty optional means the platform does not report backing stores or they could not be read. A present but
-     * empty list means the disk is not built on another visible store.
+     * The number of writes to the disk
      *
-     * @return The sorted backing stores, an empty list for a non-layered disk, or an empty optional when unavailable.
+     * @return the writes
      */
-    default Optional<List<String>> getBackingStores() {
-        return Optional.empty();
-    }
-
-    /**
-     * The time this disk's statistics were updated.
-     *
-     * @return the timeStamp, in milliseconds since the epoch.
-     */
-    long getTimeStamp();
+    long getWrites();
 
     /**
      * Make a best effort to update all the statistics about the drive without needing to recreate the drive list. This
@@ -158,8 +158,6 @@ public interface HWDiskStore {
 
     /**
      * Identifies the kind of store named by an entry from {@link #getBackingStores()}.
-     *
-     * @author Kimi Liu
      */
     enum StoreKind {
 
@@ -193,15 +191,6 @@ public interface HWDiskStore {
         }
 
         /**
-         * Returns the identifying prefix, including its trailing colon.
-         *
-         * @return The prefix.
-         */
-        public String getPrefix() {
-            return prefix;
-        }
-
-        /**
          * Creates an entry of this kind.
          *
          * @param name The store name.
@@ -209,6 +198,15 @@ public interface HWDiskStore {
          */
         public String entry(String name) {
             return prefix + name;
+        }
+
+        /**
+         * Returns the identifying prefix, including its trailing colon.
+         *
+         * @return The prefix.
+         */
+        public String getPrefix() {
+            return prefix;
         }
 
         /**

@@ -30,7 +30,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.spring.context.ContextBuilder;
-import org.miaixz.bus.spring.web.RequestContext;
+import org.miaixz.bus.spring.web.accessor.ServletRequestAccessor;
 import org.miaixz.bus.spring.web.wrapper.CachedBodyRequestWrapper;
 
 /**
@@ -65,35 +65,6 @@ public class SentinelRequestHandler implements HandlerInterceptor {
     }
 
     /**
-     * Records only correlation metadata and aggregate input counts.
-     *
-     * @param request  current HTTP request
-     * @param response current HTTP response
-     * @param handler  selected request handler
-     * @return whether request processing should continue
-     */
-    @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        long start = System.nanoTime();
-        // Counting Servlet parameters would parse a form reserved for the endpoint.
-        int parameterCount = RequestContext.preservesFormBody(request) ? -1 : request.getParameterMap().size();
-        int bodyBytes = request instanceof CachedBodyRequestWrapper cached ? cached.getBody().length : 0;
-        request.setAttribute(START_ATTRIBUTE, start);
-        request.setAttribute(PARAMETER_COUNT_ATTRIBUTE, parameterCount);
-        request.setAttribute(BODY_BYTES_ATTRIBUTE, bodyBytes);
-        Logger.info(
-                true,
-                "Starter",
-                "Request: requestId={}, method={}, path={}, parameterCount={}, bodyBytes={}",
-                requestId(),
-                request.getMethod(),
-                normalizePath(request.getRequestURI()),
-                parameterCount,
-                bodyBytes);
-        return true;
-    }
-
-    /**
      * Records completion status and elapsed time without headers, parameter values, or body content.
      *
      * @param request   current HTTP request
@@ -122,13 +93,42 @@ public class SentinelRequestHandler implements HandlerInterceptor {
     }
 
     /**
-     * Resolves the request identifier used for access logging.
+     * Records only correlation metadata and aggregate input counts.
      *
-     * @return the existing request identifier, or a generated identifier when absent
+     * @param request  current HTTP request
+     * @param response current HTTP response
+     * @param handler  selected request handler
+     * @return whether request processing should continue
      */
-    private String requestId() {
-        String requestId = ContextBuilder.getRequestId();
-        return requestId == null ? Normal.EMPTY : requestId;
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        long start = System.nanoTime();
+        // Counting Servlet parameters would parse a form reserved for the endpoint.
+        int parameterCount = ServletRequestAccessor.preservesFormBody(request) ? -1 : request.getParameterMap().size();
+        int bodyBytes = request instanceof CachedBodyRequestWrapper cached ? cached.getBody().length : 0;
+        request.setAttribute(START_ATTRIBUTE, start);
+        request.setAttribute(PARAMETER_COUNT_ATTRIBUTE, parameterCount);
+        request.setAttribute(BODY_BYTES_ATTRIBUTE, bodyBytes);
+        Logger.info(
+                true,
+                "Starter",
+                "Request: requestId={}, method={}, path={}, parameterCount={}, bodyBytes={}",
+                requestId(),
+                request.getMethod(),
+                normalizePath(request.getRequestURI()),
+                parameterCount,
+                bodyBytes);
+        return true;
+    }
+
+    /**
+     * Reads a recorded measurement. A parameter count of minus one means counting was skipped.
+     *
+     * @param value request attribute value
+     * @return recorded count, or zero when absent
+     */
+    private int count(Object value) {
+        return value instanceof Integer count ? count : 0;
     }
 
     /**
@@ -142,16 +142,6 @@ public class SentinelRequestHandler implements HandlerInterceptor {
             return 0;
         }
         return TimeUnit.NANOSECONDS.toMillis(Math.max(0, System.nanoTime() - started));
-    }
-
-    /**
-     * Reads a recorded measurement. A parameter count of minus one means counting was skipped.
-     *
-     * @param value request attribute value
-     * @return recorded count, or zero when absent
-     */
-    private int count(Object value) {
-        return value instanceof Integer count ? count : 0;
     }
 
     /**
@@ -196,6 +186,16 @@ public class SentinelRequestHandler implements HandlerInterceptor {
             }
         }
         return normalized.isEmpty() ? Symbol.SLASH : normalized.toString();
+    }
+
+    /**
+     * Resolves the request identifier used for access logging.
+     *
+     * @return the existing request identifier, or a generated identifier when absent
+     */
+    private String requestId() {
+        String requestId = ContextBuilder.getRequestId();
+        return requestId == null ? Normal.EMPTY : requestId;
     }
 
 }

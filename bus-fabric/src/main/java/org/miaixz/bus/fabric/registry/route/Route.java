@@ -52,6 +52,27 @@ public record Route(Address address, ProxyPlan proxy, InetSocketAddress socket) 
     }
 
     /**
+     * Returns the address.
+     *
+     * @return logical destination address
+     */
+    @Override
+    public Address address() {
+        return address;
+    }
+
+    /**
+     * Returns a redacted route identifier for logs and metrics.
+     *
+     * @return destination, redacted proxy id, and socket endpoint joined into diagnostic text
+     */
+    public String id() {
+        return address.scheme() + Symbol.COLON + Symbol.FORWARDSLASH + address.host() + Symbol.COLON + address.port()
+                + Symbol.SPACE + "via" + Symbol.SPACE + proxy.id() + Symbol.SPACE + Symbol.AT + Symbol.SPACE
+                + socket.getHostString() + Symbol.COLON + socket.getPort();
+    }
+
+    /**
      * Creates a route.
      *
      * @param address logical destination address
@@ -65,16 +86,6 @@ public record Route(Address address, ProxyPlan proxy, InetSocketAddress socket) 
     }
 
     /**
-     * Returns the address.
-     *
-     * @return logical destination address
-     */
-    @Override
-    public Address address() {
-        return address;
-    }
-
-    /**
      * Returns the proxy plan.
      *
      * @return direct, HTTP, or SOCKS proxy routing plan
@@ -82,25 +93,6 @@ public record Route(Address address, ProxyPlan proxy, InetSocketAddress socket) 
     @Override
     public ProxyPlan proxy() {
         return proxy;
-    }
-
-    /**
-     * Returns the socket address.
-     *
-     * @return socket endpoint used by the connection attempt
-     */
-    @Override
-    public InetSocketAddress socket() {
-        return socket;
-    }
-
-    /**
-     * Returns whether the route is secure.
-     *
-     * @return {@code true} when the logical destination address is secure
-     */
-    public boolean secure() {
-        return address.secure();
     }
 
     /**
@@ -113,14 +105,22 @@ public record Route(Address address, ProxyPlan proxy, InetSocketAddress socket) 
     }
 
     /**
-     * Returns a redacted route identifier for logs and metrics.
+     * Returns whether the route is secure.
      *
-     * @return destination, redacted proxy id, and socket endpoint joined into diagnostic text
+     * @return {@code true} when the logical destination address is secure
      */
-    public String id() {
-        return address.scheme() + Symbol.COLON + Symbol.FORWARDSLASH + address.host() + Symbol.COLON + address.port()
-                + Symbol.SPACE + "via" + Symbol.SPACE + proxy.id() + Symbol.SPACE + Symbol.AT + Symbol.SPACE
-                + socket.getHostString() + Symbol.COLON + socket.getPort();
+    public boolean secure() {
+        return address.secure();
+    }
+
+    /**
+     * Returns the socket address.
+     *
+     * @return socket endpoint used by the connection attempt
+     */
+    @Override
+    public InetSocketAddress socket() {
+        return socket;
     }
 
     /**

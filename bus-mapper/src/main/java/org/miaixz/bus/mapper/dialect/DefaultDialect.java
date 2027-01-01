@@ -38,14 +38,15 @@ public class DefaultDialect extends AbstractDialect {
     }
 
     /**
-     * Indicates that the fallback dialect never resolves any JDBC URL.
+     * Returns the original SQL unchanged because the unknown dialect cannot safely apply pagination rules.
      *
-     * @param jdbcUrl the JDBC URL to inspect
-     * @return always {@code null}
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the original SQL statement
      */
     @Override
-    public Dialect resolve(String jdbcUrl) {
-        return null;
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return originalSql;
     }
 
     /**
@@ -59,15 +60,14 @@ public class DefaultDialect extends AbstractDialect {
     }
 
     /**
-     * Returns the original SQL unchanged because the unknown dialect cannot safely apply pagination rules.
+     * Indicates that the fallback dialect never resolves any JDBC URL.
      *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the original SQL statement
+     * @param jdbcUrl the JDBC URL to inspect
+     * @return always {@code null}
      */
     @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return originalSql;
+    public Dialect resolve(String jdbcUrl) {
+        return null;
     }
 
 }

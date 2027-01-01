@@ -53,6 +53,16 @@ public class Dipper extends Samsara {
     }
 
     /**
+     * Gets the next {@code Dipper} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Dipper} instance.
+     */
+    public Dipper next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Dipper} instance from its index.
      *
      * @param index The index of the star.
@@ -70,16 +80,6 @@ public class Dipper extends Samsara {
      */
     public static Dipper fromName(String name) {
         return new Dipper(name);
-    }
-
-    /**
-     * Gets the next {@code Dipper} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Dipper} instance.
-     */
-    public Dipper next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
 }

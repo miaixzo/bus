@@ -19,9 +19,6 @@
 */
 package org.miaixz.bus.auth.source.protocol.oauth2;
 
-import java.net.URI;
-import java.net.URISyntaxException;
-
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.exception.ValidateException;
@@ -58,62 +55,19 @@ public record AuthorizationErrorResponse(OAuth2ErrorCode error, Optional<String>
         Assert.notNull(errorUri, "OAuth authorization error-URI container must not be null");
         Assert.notNull(state, "OAuth authorization error state container must not be null");
         Assert.notNull(extensions, "OAuth authorization error extensions must not be null");
-        errorDescription.ifPresent(value -> requireCharacters(value, false, "OAuth error description"));
-        errorUri.ifPresent(AuthorizationErrorResponse::requireUriReference);
+        errorDescription.ifPresent(OAuth2ErrorCode::requireNqschar);
+        errorUri.ifPresent(OAuth2ErrorCode::requireUriReference);
         state.ifPresent(value -> {
             Assert.notBlank(value, "OAuth authorization error state must not be blank");
-            requireCharacters(value, true, "OAuth authorization error state");
+            AuthorizationRequest.requireVisibleAscii(value, true, "OAuth authorization error state");
         });
         for (String name : extensions.values().keySet()) {
             Assert.notBlank(name, "OAuth authorization error extension name must not be blank");
-            if (standard(name)) {
+            if (OAuth2.Parameters.authorizationError(name)) {
                 throw new ValidateException("OAuth authorization error extension replaces a standard component");
             }
         }
         extensions = new JsonValue.ObjectValue(extensions.values());
-    }
-
-    /**
-     * Identifies standard authorization error response parameters.
-     *
-     * @param name exact parameter name
-     * @return {@code true} for a dedicated response component
-     */
-    private static boolean standard(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION, OAuth2.Parameters.ERROR_URI, OAuth2.Parameters.STATE -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Validates an RFC 3986 URI-reference without requiring an absolute URI.
-     *
-     * @param value explanatory URI-reference
-     */
-    private static void requireUriReference(final String value) {
-        Assert.notBlank(value, "OAuth authorization error URI must not be blank");
-        try {
-            new URI(value);
-        } catch (URISyntaxException cause) {
-            throw new ValidateException("OAuth authorization error URI must be a valid URI-reference", cause);
-        }
-    }
-
-    /**
-     * Enforces NQSCHAR or VSCHAR syntax for an authorization error parameter.
-     *
-     * @param value         parameter value
-     * @param quotesAllowed whether quotation mark and reverse solidus are permitted
-     * @param label         safe diagnostic label
-     */
-    private static void requireCharacters(final String value, final boolean quotesAllowed, final String label) {
-        for (int index = 0; index < value.length(); index++) {
-            final char character = value.charAt(index);
-            if (character < 0x20 || character > 0x7e || !quotesAllowed && (character == 0x22 || character == 0x5c)) {
-                throw new ValidateException(label + " contains a character outside its RFC 6749 grammar");
-            }
-        }
     }
 
 }

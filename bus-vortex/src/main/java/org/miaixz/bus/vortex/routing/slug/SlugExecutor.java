@@ -20,28 +20,22 @@
 package org.miaixz.bus.vortex.routing.slug;
 
 import java.net.URI;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.PooledDataBuffer;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
-import org.springframework.web.util.UriComponentsBuilder;
 
-import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.StringKit;
-import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.*;
@@ -100,19 +94,13 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
         WebClient.RequestBodySpec bodySpec = Egress.Http
                 .request(HttpMethod.valueOf(context.getHttpMethod().value()), target);
         bodySpec.headers(headers -> {
-            headers.addAll(request.headers().asHttpHeaders());
-            context.getHeaders().forEach((name, value) -> {
-                if (StringKit.isNotBlank(name) && value != null) {
-                    headers.remove(name);
-                    headers.add(name, value);
-                }
-            });
-            headers.remove(HttpHeaders.HOST);
-            headers.remove(HttpHeaders.TRANSFER_ENCODING);
-            headers.remove(HttpHeaders.CONTENT_LENGTH);
+            Egress.Http.headers(request.headers().asHttpHeaders(), context.getHeaders(), headers);
+            headers.remove(Http.Header.HOST);
+            headers.remove(Http.Header.TRANSFER_ENCODING);
+            headers.remove(Http.Header.CONTENT_LENGTH);
             if (StringKit.isNotBlank(context.getX_request_domain())) {
-                headers.set(HttpHeaders.HOST, context.getX_request_domain());
-                headers.set("X-Forwarded-Host", context.getX_request_domain());
+                headers.set(Http.Header.HOST, context.getX_request_domain());
+                headers.set(Http.Header.X_FORWARDED_HOST, context.getX_request_domain());
             }
         });
 
@@ -134,9 +122,9 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
                     ServerResponse.BodyBuilder responseBuilder = ServerResponse.status(responseEntity.getStatusCode());
                     responseBuilder.headers(headers -> {
                         headers.addAll(responseEntity.getHeaders());
-                        headers.remove(HttpHeaders.HOST);
-                        headers.remove(HttpHeaders.TRANSFER_ENCODING);
-                        headers.remove(HttpHeaders.CONTENT_LENGTH);
+                        headers.remove(Http.Header.HOST);
+                        headers.remove(Http.Header.TRANSFER_ENCODING);
+                        headers.remove(Http.Header.CONTENT_LENGTH);
                     });
                     Flux<DataBuffer> body = responseEntity.getBody() == null ? Flux.empty()
                             : responseEntity.getBody().doOnDiscard(PooledDataBuffer.class, Octets::release);
@@ -158,41 +146,6 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
     }
 
     /**
-     * Builds the full target URI.
-     *
-     * @param context request context
-     * @param request server request
-     * @return target URI
-     */
-    private URI target(Context context, ServerRequest request) {
-        SlugRouteMatcher.Match match = request.exchange().getAttribute(SlugRouteMatcher.MATCH_ATTRIBUTE);
-        if (match == null) {
-            match = this.matcher.match(request);
-        }
-        if (match == null) {
-            throw new ValidateException(ErrorCode._100800);
-        }
-        URI renderedUri = SlugRouteMatcher.operation(match, request.path());
-        String path = SlugRouteMatcher.stripQueryAndFragment(renderedUri.toASCIIString());
-        String target = renderedUri.isAbsolute() ? path : SlugRouteMatcher.joinPath(base(match.assets()), path);
-
-        List<String> queries = new ArrayList<>();
-        if (StringKit.isNotBlank(renderedUri.getRawQuery())) {
-            queries.add(renderedUri.getRawQuery());
-        }
-        String forwardQuery = query(context, request);
-        if (StringKit.isNotBlank(forwardQuery)) {
-            queries.add(forwardQuery);
-        }
-
-        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(target);
-        if (!queries.isEmpty()) {
-            builder.replaceQuery(String.join(Symbol.AND, queries));
-        }
-        return builder.build(true).toUri();
-    }
-
-    /**
      * Builds the asset base URL.
      *
      * @param assets resolved asset
@@ -203,23 +156,35 @@ public class SlugExecutor implements Executor<ServerRequest, ServerResponse> {
     }
 
     /**
-     * Builds the forwarded query string.
+     * Builds the full target URI from the qualified slug match. Direct executor calls match the path and bind the
+     * upstream when the exchange has no qualified match.
      *
      * @param context request context
      * @param request server request
-     * @return raw query string
+     * @return target URI
      */
-    private String query(Context context, ServerRequest request) {
-        List<String> parts = new ArrayList<>();
-        Map<String, String> query = context.getQuery();
-        if (!query.isEmpty()) {
-            query.forEach((key, value) -> {
-                if (!Args.isForwardingControlParameter(key)) {
-                    parts.add(UrlKit.toQuery(Map.of(key, StringKit.toStringOrEmpty(value)), Charset.UTF_8));
-                }
-            });
+    private URI target(Context context, ServerRequest request) {
+        SlugRouteMatcher.Match match = request.exchange().getAttribute(SlugRouteMatcher.MATCH_ATTRIBUTE);
+        if (match == null) {
+            match = this.matcher.resolve(request);
         }
-        return String.join(Symbol.AND, parts);
+        if (match == null) {
+            throw new ValidateException(ErrorCode._100800);
+        }
+        URI renderedUri = SlugRouteMatcher.operation(match, request.path());
+        Context.rejectFixedClaims(renderedUri.toASCIIString());
+        if (renderedUri.getUserInfo() != null || renderedUri.getFragment() != null
+                || renderedUri.isAbsolute() && !ServiceRoutes.origin(renderedUri)
+                        .equals(ServiceRoutes.origin(ServiceRoutes.resolve(match.assets())))) {
+            throw RouteFailure.unavailable();
+        }
+        String path = ServiceRoutes.stripQueryAndFragment(renderedUri.toASCIIString());
+        String target = renderedUri.isAbsolute() ? path : ServiceRoutes.joinPath(base(match.assets()), path);
+
+        if (StringKit.isNotBlank(renderedUri.getRawQuery())) {
+            target += Symbol.QUESTION_MARK + renderedUri.getRawQuery();
+        }
+        return context.forwardUri(target, false);
     }
 
 }

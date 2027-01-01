@@ -45,13 +45,21 @@ public class RC4Provider implements Provider {
     }
 
     /**
-     * Returns the stable RC4 algorithm name used to register this provider.
+     * Decrypts the given content using RC4 with the provided key.
      *
-     * @return {@link Algorithm#RC4} algorithm value
+     * @param key     The decryption key as a string. It will be converted to bytes using the platform's default
+     *                charset.
+     * @param content The content to be decrypted as a byte array.
+     * @return The decrypted content as a byte array.
+     * @throws InternalException if the key is null or empty.
      */
     @Override
-    public String type() {
-        return Algorithm.RC4.getValue();
+    public byte[] decrypt(String key, byte[] content) {
+        if (StringKit.isEmpty(key)) {
+            throw new InternalException("key is null!");
+        }
+        Crypto rc4 = new Crypto(Algorithm.RC4, key.getBytes());
+        return rc4.decrypt(content);
     }
 
     /**
@@ -73,21 +81,13 @@ public class RC4Provider implements Provider {
     }
 
     /**
-     * Decrypts the given content using RC4 with the provided key.
+     * Returns the stable RC4 algorithm name used to register this provider.
      *
-     * @param key     The decryption key as a string. It will be converted to bytes using the platform's default
-     *                charset.
-     * @param content The content to be decrypted as a byte array.
-     * @return The decrypted content as a byte array.
-     * @throws InternalException if the key is null or empty.
+     * @return {@link Algorithm#RC4} algorithm value
      */
     @Override
-    public byte[] decrypt(String key, byte[] content) {
-        if (StringKit.isEmpty(key)) {
-            throw new InternalException("key is null!");
-        }
-        Crypto rc4 = new Crypto(Algorithm.RC4, key.getBytes());
-        return rc4.decrypt(content);
+    public String type() {
+        return Algorithm.RC4.getValue();
     }
 
 }

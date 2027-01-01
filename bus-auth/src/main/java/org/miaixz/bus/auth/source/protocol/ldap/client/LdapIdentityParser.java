@@ -71,22 +71,6 @@ public class LdapIdentityParser {
     }
 
     /**
-     * Decodes one configured textual LDAP attribute value with malformed-input rejection.
-     *
-     * @param value exact LDAP attribute value octets
-     * @return decoded Unicode value
-     * @throws ValidateException if the value is not valid UTF-8
-     */
-    private static String utf8(final byte[] value) {
-        try {
-            return Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(value)).toString();
-        } catch (CharacterCodingException exception) {
-            throw new ValidateException("LDAP identity attribute is not valid UTF-8", exception);
-        }
-    }
-
-    /**
      * Maps one validated LDAP entry to a password-authenticated external identity.
      *
      * @param sourceId registered LDAP Source identifier
@@ -134,6 +118,22 @@ public class LdapIdentityParser {
         final Map<String, String> names = new LinkedHashMap<>(options.attributes().size());
         options.attributes().forEach(name -> names.put(StringKit.toLowerCase(name), name));
         return names;
+    }
+
+    /**
+     * Decodes one configured textual LDAP attribute value with malformed-input rejection.
+     *
+     * @param value exact LDAP attribute value octets
+     * @return decoded Unicode value
+     * @throws ValidateException if the value is not valid UTF-8
+     */
+    private static String utf8(final byte[] value) {
+        try {
+            return Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(value)).toString();
+        } catch (CharacterCodingException exception) {
+            throw new ValidateException("LDAP identity attribute is not valid UTF-8", exception);
+        }
     }
 
 }

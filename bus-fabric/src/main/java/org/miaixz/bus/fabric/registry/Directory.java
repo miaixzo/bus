@@ -99,6 +99,66 @@ public class Directory implements AutoCloseable {
     }
 
     /**
+     * Atomically prevents new access, detaches services and ledgers, then closes closeable services, the connection
+     * pool, the connection registry, and closeable ledgers outside the service lock.
+     *
+     * @throws InternalException if one or more owned resources fail to close; later failures are suppressed
+     */
+    @Override
+    public void close() {
+        final List<AutoCloseable> resources = new ArrayList<>();
+        synchronized (serviceLock) {
+            if (!closed.compareAndSet(false, true)) {
+                return;
+            }
+            for (final Object service : services.values()) {
+                if (service instanceof AutoCloseable closeable) {
+                    resources.add(closeable);
+                }
+            }
+            services.clear();
+            resources.add(connectionPool);
+            resources.add(connections);
+            for (final Ledger<?> ledger : ledgers.values()) {
+                if (ledger instanceof AutoCloseable closeable) {
+                    resources.add(closeable);
+                }
+            }
+            ledgers.clear();
+            selector = null;
+        }
+        Throwable failure = null;
+        for (final AutoCloseable resource : resources) {
+            failure = closeResource(resource, failure);
+        }
+        if (failure != null) {
+            throw new InternalException("Unable to close registry directory", failure);
+        }
+    }
+
+    /**
+     * Returns the shared connection pool.
+     *
+     * @return connection pool owned by this directory
+     * @throws StatefulException if the directory is closed
+     */
+    public ConnectionPool connectionPool() {
+        ensureOpen();
+        return connectionPool;
+    }
+
+    /**
+     * Returns the shared connection registry.
+     *
+     * @return connection registry owned by this directory
+     * @throws StatefulException if the directory is closed
+     */
+    public ConnectionRegistry connections() {
+        ensureOpen();
+        return connections;
+    }
+
+    /**
      * Creates a registry directory with default registry slots.
      *
      * @return initialized directory using the system clock, default pool policy, and a new meter
@@ -160,50 +220,17 @@ public class Directory implements AutoCloseable {
     }
 
     /**
-     * Closes one directory-owned resource and aggregates failures without skipping later resources.
+     * Reads a registered ledger.
      *
-     * @param resource resource to close
-     * @param failure  first failure, or null
-     * @return first failure with later failures suppressed
+     * @param name non-blank, single-line registry name
+     * @param <T>  expected ledger value type, not checked at runtime
+     * @return registered ledger cast to the requested generic type, or {@code null} when absent
+     * @throws ValidateException if the name is invalid
+     * @throws StatefulException if the directory is closed
      */
-    private static Throwable closeResource(final AutoCloseable resource, final Throwable failure) {
-        Throwable result = failure;
-        try {
-            resource.close();
-        } catch (final Throwable current) {
-            if (result == null) {
-                result = current;
-            } else {
-                result.addSuppressed(current);
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Validates registry names.
-     *
-     * @param name candidate registry or service name
-     * @return trimmed, non-blank, single-line name
-     * @throws ValidateException if {@code name} is blank or contains a carriage return or line feed
-     */
-    private static String validateName(final String name) {
-        if (StringKit.isBlank(name) || StringKit.containsAny(name, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("Registry name must be non-blank and single-line");
-        }
-        return name.trim();
-    }
-
-    /**
-     * Validates and returns a required reference.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    public <T> Ledger<T> ledger(final String name) {
+        ensureOpen();
+        return (Ledger<T>) ledgers.get(validateName(name));
     }
 
     /**
@@ -225,51 +252,6 @@ public class Directory implements AutoCloseable {
             ensureOpen();
             ledgers.put(key, value);
         }
-    }
-
-    /**
-     * Reads a registered ledger.
-     *
-     * @param name non-blank, single-line registry name
-     * @param <T>  expected ledger value type, not checked at runtime
-     * @return registered ledger cast to the requested generic type, or {@code null} when absent
-     * @throws ValidateException if the name is invalid
-     * @throws StatefulException if the directory is closed
-     */
-    public <T> Ledger<T> ledger(final String name) {
-        ensureOpen();
-        return (Ledger<T>) ledgers.get(validateName(name));
-    }
-
-    /**
-     * Returns an immutable weakly consistent snapshot of currently registered ledgers.
-     *
-     * @return immutable name-to-ledger map; this method remains available after close and then normally returns empty
-     */
-    public Map<String, Ledger<?>> snapshot() {
-        return Map.copyOf(ledgers);
-    }
-
-    /**
-     * Returns the shared connection registry.
-     *
-     * @return connection registry owned by this directory
-     * @throws StatefulException if the directory is closed
-     */
-    public ConnectionRegistry connections() {
-        ensureOpen();
-        return connections;
-    }
-
-    /**
-     * Returns the shared connection pool.
-     *
-     * @return connection pool owned by this directory
-     * @throws StatefulException if the directory is closed
-     */
-    public ConnectionPool connectionPool() {
-        ensureOpen();
-        return connectionPool;
     }
 
     /**
@@ -338,41 +320,33 @@ public class Directory implements AutoCloseable {
     }
 
     /**
-     * Atomically prevents new access, detaches services and ledgers, then closes closeable services, the connection
-     * pool, the connection registry, and closeable ledgers outside the service lock.
+     * Returns an immutable weakly consistent snapshot of currently registered ledgers.
      *
-     * @throws InternalException if one or more owned resources fail to close; later failures are suppressed
+     * @return immutable name-to-ledger map; this method remains available after close and then normally returns empty
      */
-    @Override
-    public void close() {
-        final List<AutoCloseable> resources = new ArrayList<>();
-        synchronized (serviceLock) {
-            if (!closed.compareAndSet(false, true)) {
-                return;
+    public Map<String, Ledger<?>> snapshot() {
+        return Map.copyOf(ledgers);
+    }
+
+    /**
+     * Closes one directory-owned resource and aggregates failures without skipping later resources.
+     *
+     * @param resource resource to close
+     * @param failure  first failure, or null
+     * @return first failure with later failures suppressed
+     */
+    private static Throwable closeResource(final AutoCloseable resource, final Throwable failure) {
+        Throwable result = failure;
+        try {
+            resource.close();
+        } catch (final Throwable current) {
+            if (result == null) {
+                result = current;
+            } else {
+                result.addSuppressed(current);
             }
-            for (final Object service : services.values()) {
-                if (service instanceof AutoCloseable closeable) {
-                    resources.add(closeable);
-                }
-            }
-            services.clear();
-            resources.add(connectionPool);
-            resources.add(connections);
-            for (final Ledger<?> ledger : ledgers.values()) {
-                if (ledger instanceof AutoCloseable closeable) {
-                    resources.add(closeable);
-                }
-            }
-            ledgers.clear();
-            selector = null;
         }
-        Throwable failure = null;
-        for (final AutoCloseable resource : resources) {
-            failure = closeResource(resource, failure);
-        }
-        if (failure != null) {
-            throw new InternalException("Unable to close registry directory", failure);
-        }
+        return result;
     }
 
     /**
@@ -384,6 +358,32 @@ public class Directory implements AutoCloseable {
         if (closed.get()) {
             throw new StatefulException("Registry directory is closed");
         }
+    }
+
+    /**
+     * Validates and returns a required reference.
+     *
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Validates registry names.
+     *
+     * @param name candidate registry or service name
+     * @return trimmed, non-blank, single-line name
+     * @throws ValidateException if {@code name} is blank or contains a carriage return or line feed
+     */
+    private static String validateName(final String name) {
+        if (StringKit.isBlank(name) || StringKit.containsAny(name, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException("Registry name must be non-blank and single-line");
+        }
+        return name.trim();
     }
 
 }

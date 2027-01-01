@@ -56,24 +56,13 @@ public class Base58 {
     }
 
     /**
-     * Encodes the given data using Base58Check, including a version byte and a checksum.
+     * Decodes a standard Base58-encoded string into a byte array.
      *
-     * @param version The version byte. If {@code null}, no version byte is prepended.
-     * @param data    The data to be encoded.
-     * @return The Base58Check-encoded string.
+     * @param encoded The Base58-encoded string.
+     * @return The decoded byte array.
      */
-    public static String encodeChecked(final Integer version, final byte[] data) {
-        return encode(addChecksum(version, data));
-    }
-
-    /**
-     * Encodes the given data into a Base58 string without a checksum.
-     *
-     * @param data The data to be encoded.
-     * @return The Base58-encoded string.
-     */
-    public static String encode(final byte[] data) {
-        return Base58Provider.INSTANCE.encode(data);
+    public static byte[] decode(final CharSequence encoded) {
+        return Base58Provider.INSTANCE.decode(encoded);
     }
 
     /**
@@ -108,32 +97,24 @@ public class Base58 {
     }
 
     /**
-     * Decodes a standard Base58-encoded string into a byte array.
+     * Encodes the given data into a Base58 string without a checksum.
      *
-     * @param encoded The Base58-encoded string.
-     * @return The decoded byte array.
+     * @param data The data to be encoded.
+     * @return The Base58-encoded string.
      */
-    public static byte[] decode(final CharSequence encoded) {
-        return Base58Provider.INSTANCE.decode(encoded);
+    public static String encode(final byte[] data) {
+        return Base58Provider.INSTANCE.encode(data);
     }
 
     /**
-     * Verifies the checksum and removes both the checksum and the version byte from the data.
+     * Encodes the given data using Base58Check, including a version byte and a checksum.
      *
-     * @param data        The encoded data including checksum and optional version byte.
-     * @param withVersion {@code true} if a version byte is present.
-     * @return The original payload data.
-     * @throws ValidateException if the checksum does not match.
+     * @param version The version byte. If {@code null}, no version byte is prepended.
+     * @param data    The data to be encoded.
+     * @return The Base58Check-encoded string.
      */
-    private static byte[] verifyAndRemoveChecksum(final byte[] data, final boolean withVersion) {
-        final int payloadStart = withVersion ? 1 : 0;
-        final byte[] payload = Arrays.copyOfRange(data, payloadStart, data.length - CHECKSUM_SIZE);
-        final byte[] checksum = Arrays.copyOfRange(data, data.length - CHECKSUM_SIZE, data.length);
-        final byte[] expectedChecksum = checksum(payload);
-        if (!Arrays.equals(checksum, expectedChecksum)) {
-            throw new ValidateException("Base58 check is invalid");
-        }
-        return payload;
+    public static String encodeChecked(final Integer version, final byte[] data) {
+        return encode(addChecksum(version, data));
     }
 
     /**
@@ -186,6 +167,25 @@ public class Base58 {
             // Should not happen, SHA-256 is a standard algorithm.
             throw new InternalException(e);
         }
+    }
+
+    /**
+     * Verifies the checksum and removes both the checksum and the version byte from the data.
+     *
+     * @param data        The encoded data including checksum and optional version byte.
+     * @param withVersion {@code true} if a version byte is present.
+     * @return The original payload data.
+     * @throws ValidateException if the checksum does not match.
+     */
+    private static byte[] verifyAndRemoveChecksum(final byte[] data, final boolean withVersion) {
+        final int payloadStart = withVersion ? 1 : 0;
+        final byte[] payload = Arrays.copyOfRange(data, payloadStart, data.length - CHECKSUM_SIZE);
+        final byte[] checksum = Arrays.copyOfRange(data, data.length - CHECKSUM_SIZE, data.length);
+        final byte[] expectedChecksum = checksum(payload);
+        if (!Arrays.equals(checksum, expectedChecksum)) {
+            throw new ValidateException("Base58 check is invalid");
+        }
+        return payload;
     }
 
 }

@@ -58,25 +58,6 @@ public class Entity implements Serializable {
     }
 
     /**
-     * Checks if the primary key value is not null or empty based on the specified field name.
-     *
-     * @param <T>    The type of the entity.
-     * @param entity The entity object.
-     * @param field  The name of the primary key field.
-     * @return {@code true} if the primary key has a value, {@code false} otherwise.
-     */
-    public <T> boolean isPKNotNull(T entity, String field) {
-        // Check if the entity's class has the specified field.
-        if (!FieldKit.hasField(entity.getClass(), field)) {
-            return false;
-        }
-        // Get the value of the field.
-        Object value = FieldKit.getFieldValue(entity, field);
-        // Return true if the value is not null and not an empty string.
-        return null != value && !Normal.EMPTY.equals(value);
-    }
-
-    /**
      * Gets the value of a specific field from the entity.
      *
      * @param <T>    The type of the entity.
@@ -93,6 +74,25 @@ public class Entity implements Serializable {
             return null != value ? value : null;
         }
         return null;
+    }
+
+    /**
+     * Checks if the primary key value is not null or empty based on the specified field name.
+     *
+     * @param <T>    The type of the entity.
+     * @param entity The entity object.
+     * @param field  The name of the primary key field.
+     * @return {@code true} if the primary key has a value, {@code false} otherwise.
+     */
+    public <T> boolean isPKNotNull(T entity, String field) {
+        // Check if the entity's class has the specified field.
+        if (!FieldKit.hasField(entity.getClass(), field)) {
+            return false;
+        }
+        // Get the value of the field.
+        Object value = FieldKit.getFieldValue(entity, field);
+        // Return true if the value is not null and not an empty string.
+        return null != value && !Normal.EMPTY.equals(value);
     }
 
     /**

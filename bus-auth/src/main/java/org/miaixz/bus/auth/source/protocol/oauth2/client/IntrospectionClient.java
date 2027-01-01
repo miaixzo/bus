@@ -93,58 +93,6 @@ public class IntrospectionClient {
     }
 
     /**
-     * Converts codec branch discrimination into the framework outcome boundary.
-     *
-     * @param decoded standard introspection success or OAuth error
-     * @return successful response, rejected client error, or failed upstream server error
-     */
-    private static Outcome<IntrospectionResponse> decoded(final IntrospectionCodec.Decoded decoded) {
-        return switch (decoded) {
-            case IntrospectionCodec.Success success -> Outcome.succeeded(success.response());
-            case IntrospectionCodec.Error error -> remote(error);
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
-    }
-
-    /**
-     * Maps a valid standard OAuth endpoint error without exposing its description or inspected token.
-     *
-     * @param error decoded OAuth error response and original status
-     * @return rejected 4xx or failed 5xx outcome
-     */
-    private static Outcome<IntrospectionResponse> remote(final IntrospectionCodec.Error error) {
-        final Errors code = error.status() >= Http.Status.INTERNAL_SERVER_ERROR ? ErrorCode._502
-                : error.status() == Http.Status.UNAUTHORIZED ? ErrorCode._401 : ErrorCode._400;
-        final Outcome.Failure failure = failure(
-                code,
-                "OAuth 2.x introspection endpoint returned a standard error response");
-        return error.status() >= Http.Status.INTERNAL_SERVER_ERROR ? Outcome.failed(failure)
-                : Outcome.rejected(failure);
-    }
-
-    /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic text
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a completed stage with inferred success type.
-     *
-     * @param <T>     outcome success type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Introspects one opaque token without exposing it in a URL or diagnostic value.
      *
      * @param request standard introspection request
@@ -179,6 +127,50 @@ public class IntrospectionClient {
                     case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
                 });
+    }
+
+    /**
+     * Adds exactly the configured OAuth client authentication form parameters.
+     *
+     * @param encoded standard introspection parameters
+     * @param secret  optional client-secret lease
+     * @return immutable ordered form parameters
+     */
+    private List<NameValue> authenticated(final List<NameValue> encoded, final SecretLease secret) {
+        final List<NameValue> parameters = new ArrayList<>(
+                Assert.notNull(encoded, "OAuth 2.x encoded introspection parameters must not be null"));
+        if (Endpoint.Authentication.NONE.equals(options.clientAuthenticationMethod())) {
+            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
+        } else if (Endpoint.Authentication.CLIENT_SECRET_POST.equals(options.clientAuthenticationMethod())) {
+            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
+            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material())));
+        }
+        return List.copyOf(parameters);
+    }
+
+    /**
+     * Creates a completed stage with inferred success type.
+     *
+     * @param <T>     outcome success type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Converts codec branch discrimination into the framework outcome boundary.
+     *
+     * @param decoded standard introspection success or OAuth error
+     * @return successful response, rejected client error, or failed upstream server error
+     */
+    private static Outcome<IntrospectionResponse> decoded(final IntrospectionCodec.Decoded decoded) {
+        return switch (decoded) {
+            case IntrospectionCodec.Success success -> Outcome.succeeded(success.response());
+            case IntrospectionCodec.Error error -> remote(error);
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
     }
 
     /**
@@ -228,22 +220,14 @@ public class IntrospectionClient {
     }
 
     /**
-     * Adds exactly the configured OAuth client authentication form parameters.
+     * Creates a non-sensitive framework failure.
      *
-     * @param encoded standard introspection parameters
-     * @param secret  optional client-secret lease
-     * @return immutable ordered form parameters
+     * @param code        shared Bus error code
+     * @param description safe diagnostic text
+     * @return closed failure value
      */
-    private List<NameValue> authenticated(final List<NameValue> encoded, final SecretLease secret) {
-        final List<NameValue> parameters = new ArrayList<>(
-                Assert.notNull(encoded, "OAuth 2.x encoded introspection parameters must not be null"));
-        if (Endpoint.Authentication.NONE.equals(options.clientAuthenticationMethod())) {
-            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
-        } else if (Endpoint.Authentication.CLIENT_SECRET_POST.equals(options.clientAuthenticationMethod())) {
-            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
-            parameters.add(new NameValue(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material())));
-        }
-        return List.copyOf(parameters);
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**
@@ -259,6 +243,22 @@ public class IntrospectionClient {
         } finally {
             Arrays.fill(encoded, (byte) 0);
         }
+    }
+
+    /**
+     * Maps a valid standard OAuth endpoint error without exposing its description or inspected token.
+     *
+     * @param error decoded OAuth error response and original status
+     * @return rejected 4xx or failed 5xx outcome
+     */
+    private static Outcome<IntrospectionResponse> remote(final IntrospectionCodec.Error error) {
+        final Errors code = error.status() >= Http.Status.INTERNAL_SERVER_ERROR ? ErrorCode._502
+                : error.status() == Http.Status.UNAUTHORIZED ? ErrorCode._401 : ErrorCode._400;
+        final Outcome.Failure failure = failure(
+                code,
+                "OAuth 2.x introspection endpoint returned a standard error response");
+        return error.status() >= Http.Status.INTERNAL_SERVER_ERROR ? Outcome.failed(failure)
+                : Outcome.rejected(failure);
     }
 
 }

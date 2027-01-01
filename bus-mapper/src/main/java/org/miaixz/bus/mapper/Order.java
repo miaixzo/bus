@@ -59,7 +59,9 @@ import org.miaixz.bus.core.lang.Symbol;
  *
  * // New unified API
  * Order order = Order.descending("name");
+ *
  * String property = order.getProperty();
+ *
  * EnumValue.Sort dir = order.getDirection();
  *
  * // Chain operations
@@ -101,6 +103,71 @@ public interface Order extends org.miaixz.bus.core.Order {
     }
 
     /**
+     * Creates a direction-only order (for backward compatibility).
+     *
+     * @param directionCode the direction code ("ASC" or "DESC")
+     * @return an order instance with empty property
+     */
+    static Order directionOnly(String directionCode) {
+        return of(Normal.EMPTY, directionCode);
+    }
+
+    /**
+     * Gets the sort direction.
+     *
+     * @return the sort direction, or null if not applicable
+     */
+    default EnumValue.Sort getDirection() {
+        return null;
+    }
+
+    /**
+     * Gets the direction code string.
+     *
+     * @return the direction code ("ASC" or "DESC")
+     */
+    default String getDirectionCode() {
+        EnumValue.Sort direction = getDirection();
+        return direction != null ? direction.getCode() : ASC;
+    }
+
+    /**
+     * Gets the property name.
+     *
+     * @return the property name, or empty string if not applicable
+     */
+    default String getProperty() {
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Checks if this is a property-based order (has a non-empty property).
+     *
+     * @return true if this order has a property, false otherwise
+     */
+    default boolean hasProperty() {
+        return getProperty() != null && !getProperty().trim().isEmpty();
+    }
+
+    /**
+     * Checks if the order is ascending.
+     *
+     * @return true if ascending, false otherwise
+     */
+    default boolean isAscending() {
+        return EnumValue.Sort.ASC.equals(getDirection());
+    }
+
+    /**
+     * Checks if the order is descending.
+     *
+     * @return true if descending, false otherwise
+     */
+    default boolean isDescending() {
+        return EnumValue.Sort.DESC.equals(getDirection());
+    }
+
+    /**
      * Creates an order with the specified direction and property.
      *
      * @param direction the sort direction
@@ -127,52 +194,6 @@ public interface Order extends org.miaixz.bus.core.Order {
     }
 
     /**
-     * Creates a direction-only order (for backward compatibility).
-     *
-     * @param directionCode the direction code ("ASC" or "DESC")
-     * @return an order instance with empty property
-     */
-    static Order directionOnly(String directionCode) {
-        return of(Normal.EMPTY, directionCode);
-    }
-
-    /**
-     * Gets the sort direction.
-     *
-     * @return the sort direction, or null if not applicable
-     */
-    default EnumValue.Sort getDirection() {
-        return null;
-    }
-
-    /**
-     * Gets the property name.
-     *
-     * @return the property name, or empty string if not applicable
-     */
-    default String getProperty() {
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Checks if the order is ascending.
-     *
-     * @return true if ascending, false otherwise
-     */
-    default boolean isAscending() {
-        return EnumValue.Sort.ASC.equals(getDirection());
-    }
-
-    /**
-     * Checks if the order is descending.
-     *
-     * @return true if descending, false otherwise
-     */
-    default boolean isDescending() {
-        return EnumValue.Sort.DESC.equals(getDirection());
-    }
-
-    /**
      * Creates a new order with the specified direction.
      *
      * @param direction the new direction
@@ -193,28 +214,7 @@ public interface Order extends org.miaixz.bus.core.Order {
     }
 
     /**
-     * Checks if this is a property-based order (has a non-empty property).
-     *
-     * @return true if this order has a property, false otherwise
-     */
-    default boolean hasProperty() {
-        return getProperty() != null && !getProperty().trim().isEmpty();
-    }
-
-    /**
-     * Gets the direction code string.
-     *
-     * @return the direction code ("ASC" or "DESC")
-     */
-    default String getDirectionCode() {
-        EnumValue.Sort direction = getDirection();
-        return direction != null ? direction.getCode() : ASC;
-    }
-
-    /**
      * Simple implementation of the Order interface that provides complete sorting capabilities.
-     *
-     * @author Kimi Liu
      */
     @Getter
     class SimpleOrder implements Order, Serializable {
@@ -244,6 +244,53 @@ public interface Order extends org.miaixz.bus.core.Order {
         }
 
         /**
+         * Checks if this object is equal to another.
+         *
+         * @param obj the object to compare
+         * @return true if equal, false otherwise
+         */
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj)
+                return true;
+            if (!(obj instanceof SimpleOrder))
+                return false;
+
+            SimpleOrder other = (SimpleOrder) obj;
+            return direction == other.direction && Objects.equals(property, other.property);
+        }
+
+        /**
+         * Gets the direction code string.
+         *
+         * @return the direction code
+         */
+        @Override
+        public String getDirectionCode() {
+            return direction.getCode();
+        }
+
+        /**
+         * Gets the hash code for this object.
+         *
+         * @return the hash code
+         */
+        @Override
+        public int hashCode() {
+            return Objects.hash(direction, property);
+        }
+
+        /**
+         * Checks if this order has a property.
+         *
+         * @return true if this order has a property, false otherwise
+         */
+        @Override
+        public boolean hasProperty() {
+            return property != null && !property.trim().isEmpty();
+        }
+
+        /**
          * Checks if this order is ascending.
          *
          * @return true if ascending, false otherwise
@@ -261,6 +308,29 @@ public interface Order extends org.miaixz.bus.core.Order {
         @Override
         public boolean isDescending() {
             return EnumValue.Sort.DESC.equals(direction);
+        }
+
+        /**
+         * Gets the order value.
+         *
+         * @return the order value (0 for default)
+         */
+        @Override
+        public int order() {
+            return 0;
+        }
+
+        /**
+         * Gets the string representation of this order.
+         *
+         * @return the string representation
+         */
+        @Override
+        public String toString() {
+            if (property.isEmpty()) {
+                return direction.getCode();
+            }
+            return property + Symbol.COLON + Symbol.SPACE + direction;
         }
 
         /**
@@ -283,76 +353,6 @@ public interface Order extends org.miaixz.bus.core.Order {
         @Override
         public org.miaixz.bus.core.Order withProperty(String property) {
             return new SimpleOrder(this.direction, property);
-        }
-
-        /**
-         * Checks if this order has a property.
-         *
-         * @return true if this order has a property, false otherwise
-         */
-        @Override
-        public boolean hasProperty() {
-            return property != null && !property.trim().isEmpty();
-        }
-
-        /**
-         * Gets the direction code string.
-         *
-         * @return the direction code
-         */
-        @Override
-        public String getDirectionCode() {
-            return direction.getCode();
-        }
-
-        /**
-         * Gets the order value.
-         *
-         * @return the order value (0 for default)
-         */
-        @Override
-        public int order() {
-            return 0;
-        }
-
-        /**
-         * Checks if this object is equal to another.
-         *
-         * @param obj the object to compare
-         * @return true if equal, false otherwise
-         */
-        @Override
-        public boolean equals(Object obj) {
-            if (this == obj)
-                return true;
-            if (!(obj instanceof SimpleOrder))
-                return false;
-
-            SimpleOrder other = (SimpleOrder) obj;
-            return direction == other.direction && Objects.equals(property, other.property);
-        }
-
-        /**
-         * Gets the hash code for this object.
-         *
-         * @return the hash code
-         */
-        @Override
-        public int hashCode() {
-            return Objects.hash(direction, property);
-        }
-
-        /**
-         * Gets the string representation of this order.
-         *
-         * @return the string representation
-         */
-        @Override
-        public String toString() {
-            if (property.isEmpty()) {
-                return direction.getCode();
-            }
-            return property + Symbol.COLON + Symbol.SPACE + direction;
         }
 
     }

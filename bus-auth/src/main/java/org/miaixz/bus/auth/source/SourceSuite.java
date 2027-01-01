@@ -61,6 +61,45 @@ public final class SourceSuite implements SourceConnector.Visitor {
     }
 
     /**
+     * Registers one protocol connector in the protocol registry branch.
+     *
+     * @param connector protocol connector
+     */
+    @Override
+    public void visit(final ProtocolConnector connector) {
+        protocolSuite.register(Assert.notNull(connector, "Protocol connector must not be null"));
+    }
+
+    /**
+     * Registers one Vendor connector in the Vendor registry branch.
+     *
+     * @param connector Vendor connector
+     */
+    @Override
+    public void visit(final VendorConnector connector) {
+        vendorSuite.register(Assert.notNull(connector, "Vendor connector must not be null"));
+    }
+
+    /**
+     * Freezes the complete protocol and Vendor registration state into one immutable Source aggregate.
+     *
+     * @return immutable Source aggregate
+     */
+    public SourceAggregate freeze() {
+        final var protocols = protocolSuite.freeze();
+        final var vendors = vendorSuite.freeze();
+        Logger.info(
+                false,
+                "Auth",
+                "Source suite frozen: protocolDrivers={}, protocolDescriptors={}, vendorDrivers={}, vendorDescriptors={}",
+                protocols.drivers().size(),
+                protocols.descriptors().size(),
+                vendors.drivers().size(),
+                vendors.descriptors().size());
+        return new SourceAggregate(protocols, vendors);
+    }
+
+    /**
      * Discovers the single Source SPI and registers every visible protocol and Vendor connector.
      *
      * @return mutable suite containing the complete visible Source implementation set
@@ -132,45 +171,6 @@ public final class SourceSuite implements SourceConnector.Visitor {
             register(Assert.notNull(connector, "Source connector must not be null"));
         }
         return this;
-    }
-
-    /**
-     * Registers one protocol connector in the protocol registry branch.
-     *
-     * @param connector protocol connector
-     */
-    @Override
-    public void visit(final ProtocolConnector connector) {
-        protocolSuite.register(Assert.notNull(connector, "Protocol connector must not be null"));
-    }
-
-    /**
-     * Registers one Vendor connector in the Vendor registry branch.
-     *
-     * @param connector Vendor connector
-     */
-    @Override
-    public void visit(final VendorConnector connector) {
-        vendorSuite.register(Assert.notNull(connector, "Vendor connector must not be null"));
-    }
-
-    /**
-     * Freezes the complete protocol and Vendor registration state into one immutable Source aggregate.
-     *
-     * @return immutable Source aggregate
-     */
-    public SourceAggregate freeze() {
-        final var protocols = protocolSuite.freeze();
-        final var vendors = vendorSuite.freeze();
-        Logger.info(
-                false,
-                "Auth",
-                "Source suite frozen: protocolDrivers={}, protocolDescriptors={}, vendorDrivers={}, vendorDescriptors={}",
-                protocols.drivers().size(),
-                protocols.descriptors().size(),
-                vendors.drivers().size(),
-                vendors.descriptors().size());
-        return new SourceAggregate(protocols, vendors);
     }
 
 }

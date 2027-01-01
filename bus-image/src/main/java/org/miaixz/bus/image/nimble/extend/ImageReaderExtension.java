@@ -25,7 +25,7 @@ import org.miaixz.bus.image.metric.net.DeviceExtension;
 import org.miaixz.bus.image.nimble.codec.ImageReaderFactory;
 
 /**
- * Represents the ImageReaderExtension type.
+ * Device configuration extension carrying an image-reader factory and its reconfiguration behavior.
  *
  * @author Kimi Liu
  */
@@ -51,12 +51,13 @@ public class ImageReaderExtension extends DeviceExtension {
     }
 
     /**
-     * Gets the image reader factory.
+     * Creates a distinct device extension using the same codec factory as reconfiguration.
      *
-     * @return the image reader factory.
+     * @return a detached extension retaining the source factory
      */
-    public ImageReaderFactory getImageReaderFactory() {
-        return factory;
+    @Override
+    public DeviceExtension newExtension() {
+        return getClass() == ImageReaderExtension.class ? new ImageReaderExtension(factory) : super.newExtension();
     }
 
     /**
@@ -67,6 +68,15 @@ public class ImageReaderExtension extends DeviceExtension {
     @Override
     public void reconfigure(DeviceExtension from) {
         reconfigureImageReader((ImageReaderExtension) from);
+    }
+
+    /**
+     * Gets the image reader factory.
+     *
+     * @return the image reader factory.
+     */
+    public ImageReaderFactory getImageReaderFactory() {
+        return factory;
     }
 
     /**

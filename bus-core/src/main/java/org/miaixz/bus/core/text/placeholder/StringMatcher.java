@@ -58,6 +58,48 @@ public class StringMatcher {
     }
 
     /**
+     * Matches the given text against the pattern and extracts the matched content for each variable. The method
+     * iterates through the parsed pattern segments and attempts to find corresponding literal strings and variable
+     * values within the input text.
+     *
+     * @param text The text to be matched against the pattern.
+     * @return A map where keys are variable names (e.g., "name", "age") and values are the matched content from the
+     *         text. Returns an empty map if the pattern does not match the text or if no variables are found.
+     */
+    public Map<String, String> match(final String text) {
+        final HashMap<String, String> result = MapKit.newHashMap(true);
+        int from = 0;
+        String key = null;
+        int to;
+        for (final String part : patterns) {
+            if (StringKit.isWrap(part, "${", Symbol.BRACE_RIGHT)) {
+                // Variable
+                key = StringKit.sub(part, 2, part.length() - 1);
+            } else {
+                to = text.indexOf(part, from);
+                if (to < 0) {
+                    // If a literal string is not found, the entire pattern does not match.
+                    return MapKit.empty();
+                }
+                if (null != key && to > from) {
+                    // Content for the variable part exists.
+                    result.put(key, text.substring(from, to));
+                }
+                // The next starting point is the end of the literal string.
+                from = to + part.length();
+                key = null;
+            }
+        }
+
+        if (null != key && from < text.length()) {
+            // Content for the variable part exists until the end of the text.
+            result.put(key, text.substring(from));
+        }
+
+        return result;
+    }
+
+    /**
      * Parses the given pattern string into a list of literal strings and variable placeholders. Variables are denoted
      * by {@code ${XXXX}} placeholders. For example, a pattern like "Hello ${name}! Your age is ${age}." would be parsed
      * into a list like ["Hello ", "${name}", "! Your age is ", "${age}", "."].
@@ -112,48 +154,6 @@ public class StringMatcher {
             patterns.add(part.toString());
         }
         return patterns;
-    }
-
-    /**
-     * Matches the given text against the pattern and extracts the matched content for each variable. The method
-     * iterates through the parsed pattern segments and attempts to find corresponding literal strings and variable
-     * values within the input text.
-     *
-     * @param text The text to be matched against the pattern.
-     * @return A map where keys are variable names (e.g., "name", "age") and values are the matched content from the
-     *         text. Returns an empty map if the pattern does not match the text or if no variables are found.
-     */
-    public Map<String, String> match(final String text) {
-        final HashMap<String, String> result = MapKit.newHashMap(true);
-        int from = 0;
-        String key = null;
-        int to;
-        for (final String part : patterns) {
-            if (StringKit.isWrap(part, "${", Symbol.BRACE_RIGHT)) {
-                // Variable
-                key = StringKit.sub(part, 2, part.length() - 1);
-            } else {
-                to = text.indexOf(part, from);
-                if (to < 0) {
-                    // If a literal string is not found, the entire pattern does not match.
-                    return MapKit.empty();
-                }
-                if (null != key && to > from) {
-                    // Content for the variable part exists.
-                    result.put(key, text.substring(from, to));
-                }
-                // The next starting point is the end of the literal string.
-                from = to + part.length();
-                key = null;
-            }
-        }
-
-        if (null != key && from < text.length()) {
-            // Content for the variable part exists until the end of the text.
-            result.put(key, text.substring(from));
-        }
-
-        return result;
     }
 
 }

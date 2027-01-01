@@ -50,6 +50,133 @@ public class LogicalProvider extends BasicProvider {
     }
 
     /**
+     * Counts the total number of records that are not logically deleted based on a Condition object.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String countByCondition(ProviderContext context) {
+        return SqlScript.caching(context, new LogicalSqlScript() {
+
+            /**
+             * Generates SQL for counting records based on a Condition object.
+             *
+             * @param entity the table metadata entity
+             * @return the generated SQL string
+             */
+            @Override
+            public String getSql(TableMeta entity) {
+                return ifTest("startSql != null and startSql != ''", () -> "${startSql}") + "SELECT COUNT("
+                        + ifTest("distinct", () -> "distinct ")
+                        + ifTest(
+                                "simpleSelectColumns != null and simpleSelectColumns != ''",
+                                () -> "${simpleSelectColumns}")
+                        + ifTest("simpleSelectColumns == null or simpleSelectColumns == ''", () -> Symbol.STAR)
+                        + ") FROM " + entity.tableName()
+                        + trim(
+                                "WHERE",
+                                Normal.EMPTY,
+                                "WHERE |OR |AND ",
+                                Normal.EMPTY,
+                                () -> ifParameterNotNull(() -> CONDITION_ROOT_WHERE) + logicalCondition(entity, false))
+                        + ifTest("endSql != null and endSql != ''", () -> "${endSql}");
+            }
+
+        });
+    }
+
+    /**
+     * Logically deletes records in batch based on entity field conditions.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String delete(ProviderContext context) {
+        return SqlScript.caching(context, new LogicalSqlScript() {
+
+            /**
+             * Generates SQL for logically deleting records by conditions.
+             *
+             * @param entity the table metadata entity
+             * @return the generated SQL string
+             */
+            @Override
+            public String getSql(TableMeta entity) {
+                ColumnMeta logicColumn = getLogical(entity);
+                return "UPDATE " + entity.tableName() + " SET "
+                        + columnEqualsValue(logicColumn, deleteValue(logicColumn))
+                        + parameterNotNull("Parameter cannot be null")
+                        + where(
+                                () -> entity.columns().stream()
+                                        .map(
+                                                column -> ifTest(
+                                                        column.notNullTest(),
+                                                        () -> "AND " + column.columnEqualsProperty()))
+                                        .collect(Collectors.joining(Symbol.LF)) + " AND "
+                                        + logicalCondition(entity, true));
+            }
+
+        });
+    }
+
+    /**
+     * Logically deletes records in batch based on a Condition object.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String deleteByCondition(ProviderContext context) {
+        return SqlScript.caching(context, new LogicalSqlScript() {
+
+            /**
+             * Generates SQL for logically deleting records by Condition.
+             *
+             * @param entity the table metadata entity
+             * @return the generated SQL string
+             */
+            @Override
+            public String getSql(TableMeta entity) {
+                ColumnMeta logicColumn = getLogical(entity);
+                return ifTest("startSql != null and startSql != ''", () -> "${startSql}") + "UPDATE "
+                        + entity.tableName() + " SET " + columnEqualsValue(logicColumn, deleteValue(logicColumn))
+                        + parameterNotNull("Condition cannot be null")
+                        + (entity.getBoolean("deleteByCondition.allowEmpty", true) ? Normal.EMPTY
+                                : variableIsFalse("_parameter.isEmpty()", "Condition Criteria cannot be empty"))
+                        + CONDITION_ROOT_WHERE + " AND " + logicalCondition(entity, true)
+                        + ifTest("endSql != null and endSql != ''", () -> "${endSql}");
+            }
+
+        });
+    }
+
+    /**
+     * Logically deletes a record by its primary key.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String deleteByPrimaryKey(ProviderContext context) {
+        return SqlScript.caching(context, new LogicalSqlScript() {
+
+            /**
+             * Generates SQL for logically deleting a record by primary key.
+             *
+             * @param entity the table metadata entity
+             * @return the generated SQL string
+             */
+            @Override
+            public String getSql(TableMeta entity) {
+                ColumnMeta logicColumn = getLogical(entity);
+                return "UPDATE " + entity.tableName() + " SET "
+                        + columnEqualsValue(logicColumn, deleteValue(logicColumn)) + " WHERE " + entity.idColumns()
+                                .stream().map(ColumnMeta::columnEqualsProperty).collect(Collectors.joining(" AND "))
+                        + " AND " + logicalCondition(entity, true);
+            }
+
+        });
+    }
+
+    /**
      * Selects records that are not logically deleted based on entity field conditions.
      *
      * @param context The provider context, containing method and interface information.
@@ -70,48 +197,6 @@ public class LogicalProvider extends BasicProvider {
                         () -> entity.whereColumns().stream().map(
                                 column -> ifTest(column.notNullTest(), () -> "AND " + column.columnEqualsProperty()))
                                 .collect(Collectors.joining(Symbol.LF)) + logicalCondition(entity, false))
-                        + entity.groupByColumn().orElse(Normal.EMPTY) + entity.havingColumn().orElse(Normal.EMPTY)
-                        + entity.orderByColumn().orElse(Normal.EMPTY);
-            }
-
-        });
-    }
-
-    /**
-     * Selects records that are not logically deleted based on entity field conditions, with dynamic selection of query
-     * fields.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String selectColumns(ProviderContext context) {
-        return SqlScript.caching(context, new LogicalSqlScript() {
-
-            /**
-             * Generates SQL for selecting columns with dynamic field selection.
-             *
-             * @param entity the table metadata entity
-             * @return the generated SQL string
-             */
-            @Override
-            public String getSql(TableMeta entity) {
-                return "SELECT " + choose(
-                        () -> whenTest("fns != null and fns.isNotEmpty()", () -> "${fns.baseColumnAsPropertyList()}")
-                                + otherwise(() -> entity.baseColumnAsPropertyList()))
-                        + " FROM " + entity.tableName()
-                        + trim(
-                                "WHERE",
-                                Normal.EMPTY,
-                                "WHERE |OR |AND ",
-                                Normal.EMPTY,
-                                () -> ifParameterNotNull(
-                                        () -> where(
-                                                () -> entity.whereColumns().stream().map(
-                                                        column -> ifTest(
-                                                                column.notNullTest("entity."),
-                                                                () -> "AND " + column.columnEqualsProperty("entity.")))
-                                                        .collect(Collectors.joining(Symbol.LF))))
-                                        + logicalCondition(entity, false))
                         + entity.groupByColumn().orElse(Normal.EMPTY) + entity.havingColumn().orElse(Normal.EMPTY)
                         + entity.orderByColumn().orElse(Normal.EMPTY);
             }
@@ -156,42 +241,6 @@ public class LogicalProvider extends BasicProvider {
     }
 
     /**
-     * Counts the total number of records that are not logically deleted based on a Condition object.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String countByCondition(ProviderContext context) {
-        return SqlScript.caching(context, new LogicalSqlScript() {
-
-            /**
-             * Generates SQL for counting records based on a Condition object.
-             *
-             * @param entity the table metadata entity
-             * @return the generated SQL string
-             */
-            @Override
-            public String getSql(TableMeta entity) {
-                return ifTest("startSql != null and startSql != ''", () -> "${startSql}") + "SELECT COUNT("
-                        + ifTest("distinct", () -> "distinct ")
-                        + ifTest(
-                                "simpleSelectColumns != null and simpleSelectColumns != ''",
-                                () -> "${simpleSelectColumns}")
-                        + ifTest("simpleSelectColumns == null or simpleSelectColumns == ''", () -> Symbol.STAR)
-                        + ") FROM " + entity.tableName()
-                        + trim(
-                                "WHERE",
-                                Normal.EMPTY,
-                                "WHERE |OR |AND ",
-                                Normal.EMPTY,
-                                () -> ifParameterNotNull(() -> CONDITION_ROOT_WHERE) + logicalCondition(entity, false))
-                        + ifTest("endSql != null and endSql != ''", () -> "${endSql}");
-            }
-
-        });
-    }
-
-    /**
      * Selects a record that is not logically deleted by its primary key.
      *
      * @param context The provider context, containing method and interface information.
@@ -213,6 +262,48 @@ public class LogicalProvider extends BasicProvider {
                                 () -> entity.idColumns().stream().map(ColumnMeta::columnEqualsProperty)
                                         .collect(Collectors.joining(" AND ")))
                         + logicalCondition(entity, false);
+            }
+
+        });
+    }
+
+    /**
+     * Selects records that are not logically deleted based on entity field conditions, with dynamic selection of query
+     * fields.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String selectColumns(ProviderContext context) {
+        return SqlScript.caching(context, new LogicalSqlScript() {
+
+            /**
+             * Generates SQL for selecting columns with dynamic field selection.
+             *
+             * @param entity the table metadata entity
+             * @return the generated SQL string
+             */
+            @Override
+            public String getSql(TableMeta entity) {
+                return "SELECT " + choose(
+                        () -> whenTest("fns != null and fns.isNotEmpty()", () -> "${fns.baseColumnAsPropertyList()}")
+                                + otherwise(() -> entity.baseColumnAsPropertyList()))
+                        + " FROM " + entity.tableName()
+                        + trim(
+                                "WHERE",
+                                Normal.EMPTY,
+                                "WHERE |OR |AND ",
+                                Normal.EMPTY,
+                                () -> ifParameterNotNull(
+                                        () -> where(
+                                                () -> entity.whereColumns().stream().map(
+                                                        column -> ifTest(
+                                                                column.notNullTest("entity."),
+                                                                () -> "AND " + column.columnEqualsProperty("entity.")))
+                                                        .collect(Collectors.joining(Symbol.LF))))
+                                        + logicalCondition(entity, false))
+                        + entity.groupByColumn().orElse(Normal.EMPTY) + entity.havingColumn().orElse(Normal.EMPTY)
+                        + entity.orderByColumn().orElse(Normal.EMPTY);
             }
 
         });
@@ -460,174 +551,6 @@ public class LogicalProvider extends BasicProvider {
     }
 
     /**
-     * Logically deletes records in batch based on entity field conditions.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String delete(ProviderContext context) {
-        return SqlScript.caching(context, new LogicalSqlScript() {
-
-            /**
-             * Generates SQL for logically deleting records by conditions.
-             *
-             * @param entity the table metadata entity
-             * @return the generated SQL string
-             */
-            @Override
-            public String getSql(TableMeta entity) {
-                ColumnMeta logicColumn = getLogical(entity);
-                return "UPDATE " + entity.tableName() + " SET "
-                        + columnEqualsValue(logicColumn, deleteValue(logicColumn))
-                        + parameterNotNull("Parameter cannot be null")
-                        + where(
-                                () -> entity.columns().stream()
-                                        .map(
-                                                column -> ifTest(
-                                                        column.notNullTest(),
-                                                        () -> "AND " + column.columnEqualsProperty()))
-                                        .collect(Collectors.joining(Symbol.LF)) + " AND "
-                                        + logicalCondition(entity, true));
-            }
-
-        });
-    }
-
-    /**
-     * Logically deletes a record by its primary key.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String deleteByPrimaryKey(ProviderContext context) {
-        return SqlScript.caching(context, new LogicalSqlScript() {
-
-            /**
-             * Generates SQL for logically deleting a record by primary key.
-             *
-             * @param entity the table metadata entity
-             * @return the generated SQL string
-             */
-            @Override
-            public String getSql(TableMeta entity) {
-                ColumnMeta logicColumn = getLogical(entity);
-                return "UPDATE " + entity.tableName() + " SET "
-                        + columnEqualsValue(logicColumn, deleteValue(logicColumn)) + " WHERE " + entity.idColumns()
-                                .stream().map(ColumnMeta::columnEqualsProperty).collect(Collectors.joining(" AND "))
-                        + " AND " + logicalCondition(entity, true);
-            }
-
-        });
-    }
-
-    /**
-     * Logically deletes records in batch based on a Condition object.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String deleteByCondition(ProviderContext context) {
-        return SqlScript.caching(context, new LogicalSqlScript() {
-
-            /**
-             * Generates SQL for logically deleting records by Condition.
-             *
-             * @param entity the table metadata entity
-             * @return the generated SQL string
-             */
-            @Override
-            public String getSql(TableMeta entity) {
-                ColumnMeta logicColumn = getLogical(entity);
-                return ifTest("startSql != null and startSql != ''", () -> "${startSql}") + "UPDATE "
-                        + entity.tableName() + " SET " + columnEqualsValue(logicColumn, deleteValue(logicColumn))
-                        + parameterNotNull("Condition cannot be null")
-                        + (entity.getBoolean("deleteByCondition.allowEmpty", true) ? Normal.EMPTY
-                                : variableIsFalse("_parameter.isEmpty()", "Condition Criteria cannot be empty"))
-                        + CONDITION_ROOT_WHERE + " AND " + logicalCondition(entity, true)
-                        + ifTest("endSql != null and endSql != ''", () -> "${endSql}");
-            }
-
-        });
-    }
-
-    /**
-     * Gets the column marked with {@code @Logical}, ensuring there is exactly one such field.
-     *
-     * @param entity The entity table information.
-     * @return The logical deletion column.
-     * @throws IllegalStateException if there are no or multiple fields annotated with {@code @Logical}.
-     */
-    private static ColumnMeta getLogical(TableMeta entity) {
-        List<ColumnMeta> logicColumns = entity.columns().stream()
-                .filter(c -> c.fieldMeta().isAnnotationPresent(Logical.class)).collect(Collectors.toList());
-        Assert.isTrue(logicColumns.size() == 1, "There are no or multiple fields marked with @Logical");
-        return logicColumns.get(0);
-    }
-
-    /**
-     * Gets the deletion value for the logical deletion column.
-     *
-     * @param logicColumn The logical deletion column.
-     * @return The deletion value.
-     */
-    private static String deleteValue(ColumnMeta logicColumn) {
-        return logicColumn.fieldMeta().getAnnotation(Logical.class).value();
-    }
-
-    /**
-     * Gets the valid status value for the logical deletion column.
-     *
-     * @param logicColumn The logical deletion column.
-     * @return The valid status value.
-     */
-    private static String validValue(ColumnMeta logicColumn) {
-        return logicColumn.fieldMeta().getAnnotation(Logical.class).valid();
-    }
-
-    /**
-     * Checks if an equality condition should be used for the logical deletion column.
-     *
-     * @param logicColumn The logical deletion column.
-     * @return {@code true} if an equality condition should be used, {@code false} otherwise.
-     */
-    private static boolean useEqualsCondition(ColumnMeta logicColumn) {
-        return logicColumn.fieldMeta().getAnnotation(Logical.class).useEqualsCondition();
-    }
-
-    /**
-     * Generates a condition string for a column equal to a specified value.
-     *
-     * @param c     The column.
-     * @param value The value.
-     * @return The condition string.
-     */
-    private static String columnEqualsValueCondition(ColumnMeta c, String value) {
-        return Symbol.SPACE + c.column() + choiceEqualsOperator(value) + value + Symbol.SPACE;
-    }
-
-    /**
-     * Generates a SET clause string for a column equal to a specified value.
-     *
-     * @param c     The column.
-     * @param value The value.
-     * @return The SET clause string.
-     */
-    private static String columnEqualsValue(ColumnMeta c, String value) {
-        return Symbol.SPACE + c.column() + " = " + value + Symbol.SPACE;
-    }
-
-    /**
-     * Generates a condition string for a column not equal to a specified value.
-     *
-     * @param c     The column.
-     * @param value The value.
-     * @return The condition string.
-     */
-    private static String columnNotEqualsValueCondition(ColumnMeta c, String value) {
-        return Symbol.SPACE + c.column() + choiceNotEqualsOperator(value) + value;
-    }
-
-    /**
      * Selects the appropriate equality operator, handling null values.
      *
      * @param value The value.
@@ -654,9 +577,84 @@ public class LogicalProvider extends BasicProvider {
     }
 
     /**
-     * An SQL script interface that adds logical deletion conditions.
+     * Generates a SET clause string for a column equal to a specified value.
      *
-     * @author Kimi Liu
+     * @param c     The column.
+     * @param value The value.
+     * @return The SET clause string.
+     */
+    private static String columnEqualsValue(ColumnMeta c, String value) {
+        return Symbol.SPACE + c.column() + " = " + value + Symbol.SPACE;
+    }
+
+    /**
+     * Generates a condition string for a column equal to a specified value.
+     *
+     * @param c     The column.
+     * @param value The value.
+     * @return The condition string.
+     */
+    private static String columnEqualsValueCondition(ColumnMeta c, String value) {
+        return Symbol.SPACE + c.column() + choiceEqualsOperator(value) + value + Symbol.SPACE;
+    }
+
+    /**
+     * Generates a condition string for a column not equal to a specified value.
+     *
+     * @param c     The column.
+     * @param value The value.
+     * @return The condition string.
+     */
+    private static String columnNotEqualsValueCondition(ColumnMeta c, String value) {
+        return Symbol.SPACE + c.column() + choiceNotEqualsOperator(value) + value;
+    }
+
+    /**
+     * Gets the deletion value for the logical deletion column.
+     *
+     * @param logicColumn The logical deletion column.
+     * @return The deletion value.
+     */
+    private static String deleteValue(ColumnMeta logicColumn) {
+        return logicColumn.fieldMeta().getAnnotation(Logical.class).value();
+    }
+
+    /**
+     * Gets the column marked with {@code @Logical}, ensuring there is exactly one such field.
+     *
+     * @param entity The entity table information.
+     * @return The logical deletion column.
+     * @throws IllegalStateException if there are no or multiple fields annotated with {@code @Logical}.
+     */
+    private static ColumnMeta getLogical(TableMeta entity) {
+        List<ColumnMeta> logicColumns = entity.columns().stream()
+                .filter(c -> c.fieldMeta().isAnnotationPresent(Logical.class)).collect(Collectors.toList());
+        Assert.isTrue(logicColumns.size() == 1, "There are no or multiple fields marked with @Logical");
+        return logicColumns.get(0);
+    }
+
+    /**
+     * Checks if an equality condition should be used for the logical deletion column.
+     *
+     * @param logicColumn The logical deletion column.
+     * @return {@code true} if an equality condition should be used, {@code false} otherwise.
+     */
+    private static boolean useEqualsCondition(ColumnMeta logicColumn) {
+        return logicColumn.fieldMeta().getAnnotation(Logical.class).useEqualsCondition();
+    }
+
+    /**
+     * Gets the valid status value for the logical deletion column.
+     *
+     * @param logicColumn The logical deletion column.
+     * @return The valid status value.
+     */
+    private static String validValue(ColumnMeta logicColumn) {
+        return logicColumn.fieldMeta().getAnnotation(Logical.class).valid();
+    }
+
+    /**
+     * An SQL script interface that adds logical deletion conditions.
      */
     private interface LogicalSqlScript extends SqlScript {
 

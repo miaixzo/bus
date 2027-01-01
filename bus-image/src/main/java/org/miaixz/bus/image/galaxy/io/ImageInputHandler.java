@@ -34,6 +34,14 @@ import org.miaixz.bus.image.galaxy.data.Sequence;
 public interface ImageInputHandler {
 
     /**
+     * Called when the reading of a dataset ends.
+     *
+     * @param dis The {@link ImageInputStream} from which the dataset was read.
+     * @throws IOException If an I/O error occurs.
+     */
+    void endDataset(ImageInputStream dis) throws IOException;
+
+    /**
      * Reads a value from the {@link ImageInputStream} and populates the given {@link Attributes}.
      *
      * @param dis   The {@link ImageInputStream} to read from.
@@ -67,13 +75,5 @@ public interface ImageInputHandler {
      * @throws IOException If an I/O error occurs.
      */
     void startDataset(ImageInputStream dis) throws IOException;
-
-    /**
-     * Called when the reading of a dataset ends.
-     *
-     * @param dis The {@link ImageInputStream} from which the dataset was read.
-     * @throws IOException If an I/O error occurs.
-     */
-    void endDataset(ImageInputStream dis) throws IOException;
 
 }

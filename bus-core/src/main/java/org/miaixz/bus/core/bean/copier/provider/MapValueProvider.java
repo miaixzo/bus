@@ -48,6 +48,17 @@ public class MapValueProvider implements ValueProvider<String> {
     }
 
     /**
+     * Checks if the map contains the specified key.
+     *
+     * @param key The key to check for existence in the map.
+     * @return {@code true} if the map contains the key, {@code false} otherwise.
+     */
+    @Override
+    public boolean containsKey(final String key) {
+        return map.containsKey(key);
+    }
+
+    /**
      * Retrieves the value associated with the given key from the map. The value is converted to the specified
      * {@code valueType} if necessary.
      *
@@ -58,17 +69,6 @@ public class MapValueProvider implements ValueProvider<String> {
     @Override
     public Object value(final String key, final Type valueType) {
         return Convert.convert(valueType, map.get(key));
-    }
-
-    /**
-     * Checks if the map contains the specified key.
-     *
-     * @param key The key to check for existence in the map.
-     * @return {@code true} if the map contains the key, {@code false} otherwise.
-     */
-    @Override
-    public boolean containsKey(final String key) {
-        return map.containsKey(key);
     }
 
 }

@@ -52,172 +52,196 @@ public class MilestonesApi extends AbstractApi {
     }
 
     /**
-     * Get a list of group milestones.
+     * Activate a group milestone.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
+     * <code>GitLab Endpoint: PUT /groups/:id/milestones/:milestone_id</code>
      * </pre>
      *
      * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @return the milestones associated with the specified group
+     * @param milestoneId   the milestone ID to activate
+     * @return the activated Milestone instance
      * @throws RelevantException if any exception occurs
      */
-    public List<Milestone> getGroupMilestones(Object groupIdOrPath) throws RelevantException {
-        return (getGroupMilestones(groupIdOrPath, getDefaultPerPage()).all());
-    }
+    public Milestone activateGroupMilestone(Object groupIdOrPath, Long milestoneId) throws RelevantException {
 
-    /**
-     * Get a list of group milestones.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param page          the page number to get
-     * @param perPage       how many milestones per page
-     * @return the milestones associated with the specified group
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Milestone> getGroupMilestones(Object groupIdOrPath, int page, int perPage) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "milestones");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
+        if (milestoneId == null) {
+            throw new RuntimeException("milestoneId cannot be null");
+        }
 
-    /**
-     * Get a Page of group milestones.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param itemsPerPage  The number of Milestone instances that will be fetched per page
-     * @return the milestones associated with the specified group
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Milestone> getGroupMilestones(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<Milestone>(this, Milestone.class, itemsPerPage, null, "groups",
-                getGroupIdOrPath(groupIdOrPath), "milestones"));
-    }
-
-    /**
-     * Get a Stream of group milestones.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @return a Stream of the milestones associated with the specified group
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Milestone> getGroupMilestonesStream(Object groupIdOrPath) throws RelevantException {
-        return (getGroupMilestones(groupIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of group milestones that have the specified state.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param state         the milestone state
-     * @return the milestones associated with the specified group and state
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Milestone> getGroupMilestones(Object groupIdOrPath, MilestoneState state) throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("state", state).withParam(PER_PAGE_PARAM, getDefaultPerPage());
-        Response response = get(
+        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", MilestoneState.ACTIVATE);
+        Response response = put(
                 Response.Status.OK,
                 formData.asMap(),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "milestones");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a list of group milestones that have match the search string.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param search        the search string
-     * @return the milestones associated with the specified group
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Milestone> getGroupMilestones(Object groupIdOrPath, String search) throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("search", search).withParam(PER_PAGE_PARAM, getDefaultPerPage());
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "milestones");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a list of group milestones that have the specified state and match the search string.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/milestones/:milestone_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param state         the milestone state
-     * @param search        the search string
-     * @return the milestones associated with the specified group
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Milestone> getGroupMilestones(Object groupIdOrPath, MilestoneState state, String search)
-            throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("state", state).withParam("search", search)
-                .withParam(PER_PAGE_PARAM, getDefaultPerPage());
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "milestones");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get the specified group milestone.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/milestones/:milestone_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param milestoneId   the ID of the milestone tp get
-     * @return a Milestone instance for the specified IDs
-     * @throws RelevantException if any exception occurs
-     */
-    public Milestone getGroupMilestone(Object groupIdOrPath, Long milestoneId) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getDefaultPerPageParam(),
                 "groups",
                 getGroupIdOrPath(groupIdOrPath),
                 "milestones",
                 milestoneId);
         return (response.readEntity(Milestone.class));
+    }
+
+    /**
+     * Activate a milestone.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/milestones/:milestone_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param milestoneId     the milestone ID to activate
+     * @return the activated Milestone instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Milestone activateMilestone(Object projectIdOrPath, Long milestoneId) throws RelevantException {
+
+        if (milestoneId == null) {
+            throw new RuntimeException("milestoneId cannot be null");
+        }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", MilestoneState.ACTIVATE);
+        Response response = put(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "milestones",
+                milestoneId);
+        return (response.readEntity(Milestone.class));
+    }
+
+    /**
+     * Close a group milestone.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /groups/:id/milestones/:milestone_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param milestoneId   the milestone ID to close
+     * @return the closed Milestone instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Milestone closeGroupMilestone(Object groupIdOrPath, Long milestoneId) throws RelevantException {
+
+        if (milestoneId == null) {
+            throw new RuntimeException("milestoneId cannot be null");
+        }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", MilestoneState.CLOSE);
+        Response response = put(
+                Response.Status.OK,
+                formData.asMap(),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "milestones",
+                milestoneId);
+        return (response.readEntity(Milestone.class));
+    }
+
+    /**
+     * Close a milestone.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/milestones/:milestone_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param milestoneId     the milestone ID to close
+     * @return the closed Milestone instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Milestone closeMilestone(Object projectIdOrPath, Long milestoneId) throws RelevantException {
+
+        if (milestoneId == null) {
+            throw new RuntimeException("milestoneId cannot be null");
+        }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", MilestoneState.CLOSE);
+        Response response = put(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "milestones",
+                milestoneId);
+        return (response.readEntity(Milestone.class));
+    }
+
+    /**
+     * Create a group milestone.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/milestones</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param title         the title for the milestone
+     * @param description   the description for the milestone
+     * @param dueDate       the due date for the milestone
+     * @param startDate     the start date for the milestone
+     * @return the created Milestone instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Milestone createGroupMilestone(
+            Object groupIdOrPath,
+            String title,
+            String description,
+            Date dueDate,
+            Date startDate) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true)
+                .withParam("description", description).withParam("due_date", dueDate)
+                .withParam("start_date", startDate);
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "milestones");
+        return (response.readEntity(Milestone.class));
+    }
+
+    /**
+     * Create a milestone.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/milestones</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param title           the title for the milestone
+     * @param description     the description for the milestone
+     * @param dueDate         the due date for the milestone
+     * @param startDate       the start date for the milestone
+     * @return the created Milestone instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Milestone createMilestone(
+            Object projectIdOrPath,
+            String title,
+            String description,
+            Date dueDate,
+            Date startDate) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true)
+                .withParam("description", description).withParam("due_date", dueDate)
+                .withParam("start_date", startDate);
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "milestones");
+        return (response.readEntity(Milestone.class));
+    }
+
+    /**
+     * Delete a project milestone.
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param milestoneId     the milestone ID to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteMilestone(Object projectIdOrPath, Long milestoneId) throws RelevantException {
+        delete(Response.Status.OK, null, "projects", getProjectIdOrPath(projectIdOrPath), "milestones", milestoneId);
     }
 
     /**
@@ -297,60 +321,21 @@ public class MilestonesApi extends AbstractApi {
     }
 
     /**
-     * Create a group milestone.
+     * Get the specified group milestone.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/milestones</code>
+     * <code>GitLab Endpoint: GET /groups/:id/milestones/:milestone_id</code>
      * </pre>
      *
      * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param title         the title for the milestone
-     * @param description   the description for the milestone
-     * @param dueDate       the due date for the milestone
-     * @param startDate     the start date for the milestone
-     * @return the created Milestone instance
+     * @param milestoneId   the ID of the milestone tp get
+     * @return a Milestone instance for the specified IDs
      * @throws RelevantException if any exception occurs
      */
-    public Milestone createGroupMilestone(
-            Object groupIdOrPath,
-            String title,
-            String description,
-            Date dueDate,
-            Date startDate) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true)
-                .withParam("description", description).withParam("due_date", dueDate)
-                .withParam("start_date", startDate);
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "milestones");
-        return (response.readEntity(Milestone.class));
-    }
-
-    /**
-     * Close a group milestone.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /groups/:id/milestones/:milestone_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param milestoneId   the milestone ID to close
-     * @return the closed Milestone instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Milestone closeGroupMilestone(Object groupIdOrPath, Long milestoneId) throws RelevantException {
-
-        if (milestoneId == null) {
-            throw new RuntimeException("milestoneId cannot be null");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", MilestoneState.CLOSE);
-        Response response = put(
+    public Milestone getGroupMilestone(Object groupIdOrPath, Long milestoneId) throws RelevantException {
+        Response response = get(
                 Response.Status.OK,
-                formData.asMap(),
+                getDefaultPerPageParam(),
                 "groups",
                 getGroupIdOrPath(groupIdOrPath),
                 "milestones",
@@ -359,244 +344,149 @@ public class MilestonesApi extends AbstractApi {
     }
 
     /**
-     * Activate a group milestone.
+     * Get a list of group milestones.
      *
      * <pre>
-     * <code>GitLab Endpoint: PUT /groups/:id/milestones/:milestone_id</code>
+     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
      * </pre>
      *
      * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param milestoneId   the milestone ID to activate
-     * @return the activated Milestone instance
+     * @return the milestones associated with the specified group
      * @throws RelevantException if any exception occurs
      */
-    public Milestone activateGroupMilestone(Object groupIdOrPath, Long milestoneId) throws RelevantException {
-
-        if (milestoneId == null) {
-            throw new RuntimeException("milestoneId cannot be null");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", MilestoneState.ACTIVATE);
-        Response response = put(
-                Response.Status.OK,
-                formData.asMap(),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "milestones",
-                milestoneId);
-        return (response.readEntity(Milestone.class));
+    public List<Milestone> getGroupMilestones(Object groupIdOrPath) throws RelevantException {
+        return (getGroupMilestones(groupIdOrPath, getDefaultPerPage()).all());
     }
 
     /**
-     * Update the specified group milestone.
+     * Get a list of group milestones.
      *
      * <pre>
-     * <code>GitLab Endpoint: PUT /groups/:id/milestones/:milestone_id</code>
+     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
      * </pre>
      *
-     * @param groupIdOrPath  the group in the form of an Long(ID), String(path), or Group instance
-     * @param milestoneId    the milestone ID to update
-     * @param title          the updated title for the milestone
-     * @param description    the updated description for the milestone
-     * @param dueDate        the updated due date for the milestone
-     * @param startDate      the updated start date for the milestone
-     * @param milestoneState the updated milestone state
-     * @return the updated Milestone instance
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param page          the page number to get
+     * @param perPage       how many milestones per page
+     * @return the milestones associated with the specified group
      * @throws RelevantException if any exception occurs
      */
-    public Milestone updateGroupMilestone(
-            Object groupIdOrPath,
-            Long milestoneId,
-            String title,
-            String description,
-            Date dueDate,
-            Date startDate,
-            MilestoneState milestoneState) throws RelevantException {
-
-        if (milestoneId == null) {
-            throw new RuntimeException("milestoneId cannot be null");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true)
-                .withParam("description", description).withParam("due_date", dueDate).withParam("start_date", startDate)
-                .withParam("state_event", milestoneState);
-        Response response = put(
-                Response.Status.OK,
-                formData.asMap(),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "milestones",
-                milestoneId);
-        return (response.readEntity(Milestone.class));
-    }
-
-    /**
-     * Get a list of project milestones.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return the milestones associated with the specified project
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Milestone> getMilestones(Object projectIdOrPath) throws RelevantException {
-        return (getMilestones(projectIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of project milestones.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param page            the page number to get
-     * @param perPage         how many milestones per page
-     * @return the milestones associated with the specified project
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Milestone> getMilestones(Object projectIdOrPath, int page, int perPage) throws RelevantException {
+    public List<Milestone> getGroupMilestones(Object groupIdOrPath, int page, int perPage) throws RelevantException {
         Response response = get(
                 Response.Status.OK,
                 getPageQueryParams(page, perPage),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
                 "milestones");
         return (response.readEntity(new GenericType<>() {
         }));
     }
 
     /**
-     * Get a Pager of project milestones.
+     * Get a Page of group milestones.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
+     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
      * </pre>
      *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param itemsPerPage    The number of Milestone instances that will be fetched per page
-     * @return the milestones associated with the specified project
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param itemsPerPage  The number of Milestone instances that will be fetched per page
+     * @return the milestones associated with the specified group
      * @throws RelevantException if any exception occurs
      */
-    public Pager<Milestone> getMilestones(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<Milestone>(this, Milestone.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "milestones"));
+    public Pager<Milestone> getGroupMilestones(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<Milestone>(this, Milestone.class, itemsPerPage, null, "groups",
+                getGroupIdOrPath(groupIdOrPath), "milestones"));
     }
 
     /**
-     * Get a Stream of project milestones.
+     * Get a list of group milestones that have the specified state.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
+     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
      * </pre>
      *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a Stream of the milestones associated with the specified project
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param state         the milestone state
+     * @return the milestones associated with the specified group and state
      * @throws RelevantException if any exception occurs
      */
-    public Stream<Milestone> getMilestonesStream(Object projectIdOrPath) throws RelevantException {
-        return (getMilestones(projectIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of project milestones that have the specified state.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param state           the milestone state
-     * @return the milestones associated with the specified project and state
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Milestone> getMilestones(Object projectIdOrPath, MilestoneState state) throws RelevantException {
+    public List<Milestone> getGroupMilestones(Object groupIdOrPath, MilestoneState state) throws RelevantException {
         Form formData = new GitLabApiForm().withParam("state", state).withParam(PER_PAGE_PARAM, getDefaultPerPage());
         Response response = get(
                 Response.Status.OK,
                 formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
                 "milestones");
         return (response.readEntity(new GenericType<>() {
         }));
     }
 
     /**
-     * Get a list of project milestones that have match the search string.
+     * Get a list of group milestones that have match the search string.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
+     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
      * </pre>
      *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param search          the search string
-     * @return the milestones associated with the specified project
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param search        the search string
+     * @return the milestones associated with the specified group
      * @throws RelevantException if any exception occurs
      */
-    public List<Milestone> getMilestones(Object projectIdOrPath, String search) throws RelevantException {
+    public List<Milestone> getGroupMilestones(Object groupIdOrPath, String search) throws RelevantException {
         Form formData = new GitLabApiForm().withParam("search", search).withParam(PER_PAGE_PARAM, getDefaultPerPage());
         Response response = get(
                 Response.Status.OK,
                 formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
                 "milestones");
         return (response.readEntity(new GenericType<>() {
         }));
     }
 
     /**
-     * Get a list of project milestones that have the specified state and match the search string.
+     * Get a list of group milestones that have the specified state and match the search string.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
+     * <code>GitLab Endpoint: GET /groups/:id/milestones/:milestone_id</code>
      * </pre>
      *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param state           the milestone state
-     * @param search          the search string
-     * @return the milestones associated with the specified project
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param state         the milestone state
+     * @param search        the search string
+     * @return the milestones associated with the specified group
      * @throws RelevantException if any exception occurs
      */
-    public List<Milestone> getMilestones(Object projectIdOrPath, MilestoneState state, String search)
+    public List<Milestone> getGroupMilestones(Object groupIdOrPath, MilestoneState state, String search)
             throws RelevantException {
         Form formData = new GitLabApiForm().withParam("state", state).withParam("search", search)
                 .withParam(PER_PAGE_PARAM, getDefaultPerPage());
         Response response = get(
                 Response.Status.OK,
                 formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
                 "milestones");
         return (response.readEntity(new GenericType<>() {
         }));
     }
 
     /**
-     * Get the specified milestone.
+     * Get a Stream of group milestones.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/milestones/:milestone_id</code>
+     * <code>GitLab Endpoint: GET /groups/:id/milestones</code>
      * </pre>
      *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param milestoneId     the ID of the milestone tp get
-     * @return a Milestone instance for the specified IDs
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @return a Stream of the milestones associated with the specified group
      * @throws RelevantException if any exception occurs
      */
-    public Milestone getMilestone(Object projectIdOrPath, Long milestoneId) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getDefaultPerPageParam(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "milestones",
-                milestoneId);
-        return (response.readEntity(Milestone.class));
+    public Stream<Milestone> getGroupMilestonesStream(Object groupIdOrPath) throws RelevantException {
+        return (getGroupMilestones(groupIdOrPath, getDefaultPerPage()).stream());
     }
 
     /**
@@ -702,60 +592,21 @@ public class MilestonesApi extends AbstractApi {
     }
 
     /**
-     * Create a milestone.
+     * Get the specified milestone.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/milestones</code>
+     * <code>GitLab Endpoint: GET /projects/:id/milestones/:milestone_id</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param title           the title for the milestone
-     * @param description     the description for the milestone
-     * @param dueDate         the due date for the milestone
-     * @param startDate       the start date for the milestone
-     * @return the created Milestone instance
+     * @param milestoneId     the ID of the milestone tp get
+     * @return a Milestone instance for the specified IDs
      * @throws RelevantException if any exception occurs
      */
-    public Milestone createMilestone(
-            Object projectIdOrPath,
-            String title,
-            String description,
-            Date dueDate,
-            Date startDate) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true)
-                .withParam("description", description).withParam("due_date", dueDate)
-                .withParam("start_date", startDate);
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "milestones");
-        return (response.readEntity(Milestone.class));
-    }
-
-    /**
-     * Close a milestone.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/milestones/:milestone_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param milestoneId     the milestone ID to close
-     * @return the closed Milestone instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Milestone closeMilestone(Object projectIdOrPath, Long milestoneId) throws RelevantException {
-
-        if (milestoneId == null) {
-            throw new RuntimeException("milestoneId cannot be null");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", MilestoneState.CLOSE);
-        Response response = put(
+    public Milestone getMilestone(Object projectIdOrPath, Long milestoneId) throws RelevantException {
+        Response response = get(
                 Response.Status.OK,
-                formData.asMap(),
+                getDefaultPerPageParam(),
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "milestones",
@@ -764,29 +615,189 @@ public class MilestonesApi extends AbstractApi {
     }
 
     /**
-     * Activate a milestone.
+     * Get a list of project milestones.
      *
      * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/milestones/:milestone_id</code>
+     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param milestoneId     the milestone ID to activate
-     * @return the activated Milestone instance
+     * @return the milestones associated with the specified project
      * @throws RelevantException if any exception occurs
      */
-    public Milestone activateMilestone(Object projectIdOrPath, Long milestoneId) throws RelevantException {
+    public List<Milestone> getMilestones(Object projectIdOrPath) throws RelevantException {
+        return (getMilestones(projectIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of project milestones.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param page            the page number to get
+     * @param perPage         how many milestones per page
+     * @return the milestones associated with the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Milestone> getMilestones(Object projectIdOrPath, int page, int perPage) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "milestones");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Pager of project milestones.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param itemsPerPage    The number of Milestone instances that will be fetched per page
+     * @return the milestones associated with the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Milestone> getMilestones(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<Milestone>(this, Milestone.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "milestones"));
+    }
+
+    /**
+     * Get a list of project milestones that have the specified state.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param state           the milestone state
+     * @return the milestones associated with the specified project and state
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Milestone> getMilestones(Object projectIdOrPath, MilestoneState state) throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("state", state).withParam(PER_PAGE_PARAM, getDefaultPerPage());
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "milestones");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a list of project milestones that have match the search string.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param search          the search string
+     * @return the milestones associated with the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Milestone> getMilestones(Object projectIdOrPath, String search) throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("search", search).withParam(PER_PAGE_PARAM, getDefaultPerPage());
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "milestones");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a list of project milestones that have the specified state and match the search string.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param state           the milestone state
+     * @param search          the search string
+     * @return the milestones associated with the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Milestone> getMilestones(Object projectIdOrPath, MilestoneState state, String search)
+            throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("state", state).withParam("search", search)
+                .withParam(PER_PAGE_PARAM, getDefaultPerPage());
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "milestones");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Stream of project milestones.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/milestones</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a Stream of the milestones associated with the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Milestone> getMilestonesStream(Object projectIdOrPath) throws RelevantException {
+        return (getMilestones(projectIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Update the specified group milestone.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /groups/:id/milestones/:milestone_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath  the group in the form of an Long(ID), String(path), or Group instance
+     * @param milestoneId    the milestone ID to update
+     * @param title          the updated title for the milestone
+     * @param description    the updated description for the milestone
+     * @param dueDate        the updated due date for the milestone
+     * @param startDate      the updated start date for the milestone
+     * @param milestoneState the updated milestone state
+     * @return the updated Milestone instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Milestone updateGroupMilestone(
+            Object groupIdOrPath,
+            Long milestoneId,
+            String title,
+            String description,
+            Date dueDate,
+            Date startDate,
+            MilestoneState milestoneState) throws RelevantException {
 
         if (milestoneId == null) {
             throw new RuntimeException("milestoneId cannot be null");
         }
 
-        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", MilestoneState.ACTIVATE);
+        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true)
+                .withParam("description", description).withParam("due_date", dueDate).withParam("start_date", startDate)
+                .withParam("state_event", milestoneState);
         Response response = put(
                 Response.Status.OK,
                 formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
                 "milestones",
                 milestoneId);
         return (response.readEntity(Milestone.class));
@@ -833,17 +844,6 @@ public class MilestonesApi extends AbstractApi {
                 "milestones",
                 milestoneId);
         return (response.readEntity(Milestone.class));
-    }
-
-    /**
-     * Delete a project milestone.
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param milestoneId     the milestone ID to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteMilestone(Object projectIdOrPath, Long milestoneId) throws RelevantException {
-        delete(Response.Status.OK, null, "projects", getProjectIdOrPath(projectIdOrPath), "milestones", milestoneId);
     }
 
 }

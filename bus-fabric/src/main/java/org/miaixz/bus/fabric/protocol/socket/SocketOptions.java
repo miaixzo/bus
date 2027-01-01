@@ -85,6 +85,15 @@ public record SocketOptions(int readBufferSize, int writeChunkSize, int writeChu
     }
 
     /**
+     * Creates a builder.
+     *
+     * @return new builder seeded with socket defaults
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
      * Returns defaults.
      *
      * @return shared immutable defaults using the current processor count for AIO threads
@@ -93,15 +102,6 @@ public record SocketOptions(int readBufferSize, int writeChunkSize, int writeChu
         return Instances.get(
                 SocketOptions.class.getName() + ".defaults",
                 () -> builder().ioThreads(Math.max(Normal._1, Runtime.getRuntime().availableProcessors())).build());
-    }
-
-    /**
-     * Creates a builder.
-     *
-     * @return new builder seeded with socket defaults
-     */
-    public static Builder builder() {
-        return new Builder();
     }
 
     /**
@@ -137,84 +137,27 @@ public record SocketOptions(int readBufferSize, int writeChunkSize, int writeChu
     }
 
     /**
-     * Validates strictly positive numeric socket options.
+     * Returns these socket settings as generic fabric options.
      *
-     * @param value integer candidate to validate
-     * @param name  option name used in validation messages
-     * @return validated value
+     * @return generic option map containing all represented settings except the KCP wire version
      */
-    private static int positive(final int value, final String name) {
-        if (value <= Normal._0) {
-            throw new ValidateException(name + " must be positive");
-        }
-        return value;
+    public Options options() {
+        return Options.empty().with(OPTION_SOCKET_READ_BUFFER_SIZE, readBufferSize)
+                .with(OPTION_SOCKET_WRITE_CHUNK_SIZE, writeChunkSize)
+                .with(OPTION_SOCKET_WRITE_CHUNK_COUNT, writeChunkCount).with(OPTION_SOCKET_BACKLOG, backlog)
+                .with(OPTION_SOCKET_IO_THREADS, ioThreads).with(OPTION_SOCKET_OPTIONS, socketOptions)
+                .with(OPTION_SOCKET_RETAIN_READ_BUFFER, retainReadBuffer).with(OPTION_SOCKET_IDLE_TIMEOUT, idleTimeout);
     }
 
     /**
-     * Validates timeout options while allowing zero to disable idle enforcement.
+     * Creates an independent builder initialized from this immutable option snapshot.
      *
-     * @param value duration candidate to validate
-     * @param name  option name used in validation messages
-     * @return validated timeout
+     * @return a builder containing every transport setting and socket option
      */
-    private static Duration timeout(final Duration value, final String name) {
-        final Duration checkedValue = Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-        if (checkedValue.isNegative()) {
-            throw new ValidateException(name + " must be non-negative");
-        }
-        return checkedValue;
-    }
-
-    /**
-     * Validates a KCP wire-format version.
-     *
-     * @param value KCP wire-format version candidate
-     * @return validated wire-format version
-     */
-    private static int wireVersion(final int value) {
-        if (value != Normal._1 && value != Normal._2) {
-            throw new ValidateException("KCP wire version must be 1 or 2");
-        }
-        return value;
-    }
-
-    /**
-     * Copies caller-provided JDK socket options into an immutable map.
-     *
-     * @param values caller-provided socket-option map, or null for no options
-     * @return immutable option snapshot
-     */
-    private static Map<SocketOption<?>, Object> snapshotSocketOptions(final Map<SocketOption<?>, Object> values) {
-        if (values == null) {
-            return Map.of();
-        }
-        final LinkedHashMap<SocketOption<?>, Object> copy = new LinkedHashMap<>();
-        values.forEach((option, value) -> {
-            if (option == null || value == null) {
-                throw new ValidateException("Socket option and value must not be null");
-            }
-            copy.put(option, value);
-        });
-        return Collections.unmodifiableMap(copy);
-    }
-
-    /**
-     * Reads an integer socket option from a generic fabric option map.
-     *
-     * @param options  generic option map to read
-     * @param key      typed integer option key
-     * @param fallback value returned when the key is absent
-     * @return non-null configured integer or the fallback
-     */
-    private static int number(final Options options, final Options.Key<Integer> key, final int fallback) {
-        final Integer value = options.get(key);
-        if (value == null) {
-            if (options.contains(key)) {
-                throw new ValidateException("Numeric socket option must not be null");
-            }
-            return fallback;
-        }
-        return value;
+    public Builder toBuilder() {
+        return builder().readBufferSize(readBufferSize).writeChunkSize(writeChunkSize).writeChunkCount(writeChunkCount)
+                .backlog(backlog).ioThreads(ioThreads).socketOptions(socketOptions).retainReadBuffer(retainReadBuffer)
+                .idleTimeout(idleTimeout).kcpWireVersion(kcpWireVersion);
     }
 
     /**
@@ -256,16 +199,84 @@ public record SocketOptions(int readBufferSize, int writeChunkSize, int writeChu
     }
 
     /**
-     * Returns these socket settings as generic fabric options.
+     * Reads an integer socket option from a generic fabric option map.
      *
-     * @return generic option map containing all represented settings except the KCP wire version
+     * @param options  generic option map to read
+     * @param key      typed integer option key
+     * @param fallback value returned when the key is absent
+     * @return non-null configured integer or the fallback
      */
-    public Options options() {
-        return Options.empty().with(OPTION_SOCKET_READ_BUFFER_SIZE, readBufferSize)
-                .with(OPTION_SOCKET_WRITE_CHUNK_SIZE, writeChunkSize)
-                .with(OPTION_SOCKET_WRITE_CHUNK_COUNT, writeChunkCount).with(OPTION_SOCKET_BACKLOG, backlog)
-                .with(OPTION_SOCKET_IO_THREADS, ioThreads).with(OPTION_SOCKET_OPTIONS, socketOptions)
-                .with(OPTION_SOCKET_RETAIN_READ_BUFFER, retainReadBuffer).with(OPTION_SOCKET_IDLE_TIMEOUT, idleTimeout);
+    private static int number(final Options options, final Options.Key<Integer> key, final int fallback) {
+        final Integer value = options.get(key);
+        if (value == null) {
+            if (options.contains(key)) {
+                throw new ValidateException("Numeric socket option must not be null");
+            }
+            return fallback;
+        }
+        return value;
+    }
+
+    /**
+     * Validates strictly positive numeric socket options.
+     *
+     * @param value integer candidate to validate
+     * @param name  option name used in validation messages
+     * @return validated value
+     */
+    private static int positive(final int value, final String name) {
+        if (value <= Normal._0) {
+            throw new ValidateException(name + " must be positive");
+        }
+        return value;
+    }
+
+    /**
+     * Copies caller-provided JDK socket options into an immutable map.
+     *
+     * @param values caller-provided socket-option map, or null for no options
+     * @return immutable option snapshot
+     */
+    private static Map<SocketOption<?>, Object> snapshotSocketOptions(final Map<SocketOption<?>, Object> values) {
+        if (values == null) {
+            return Map.of();
+        }
+        final LinkedHashMap<SocketOption<?>, Object> copy = new LinkedHashMap<>();
+        values.forEach((option, value) -> {
+            if (option == null || value == null) {
+                throw new ValidateException("Socket option and value must not be null");
+            }
+            copy.put(option, value);
+        });
+        return Collections.unmodifiableMap(copy);
+    }
+
+    /**
+     * Validates timeout options while allowing zero to disable idle enforcement.
+     *
+     * @param value duration candidate to validate
+     * @param name  option name used in validation messages
+     * @return validated timeout
+     */
+    private static Duration timeout(final Duration value, final String name) {
+        final Duration checkedValue = Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+        if (checkedValue.isNegative()) {
+            throw new ValidateException(name + " must be non-negative");
+        }
+        return checkedValue;
+    }
+
+    /**
+     * Validates a KCP wire-format version.
+     *
+     * @param value KCP wire-format version candidate
+     * @return validated wire-format version
+     */
+    private static int wireVersion(final int value) {
+        if (value != Normal._1 && value != Normal._2) {
+            throw new ValidateException("KCP wire version must be 1 or 2");
+        }
+        return value;
     }
 
     /**
@@ -326,39 +337,6 @@ public record SocketOptions(int readBufferSize, int writeChunkSize, int writeChu
         }
 
         /**
-         * Sets the per-session read buffer size.
-         *
-         * @param value positive per-session buffer size in bytes
-         * @return this builder
-         */
-        public Builder readBufferSize(final int value) {
-            readBufferSize = positive(value, "Read buffer size");
-            return this;
-        }
-
-        /**
-         * Sets the maximum bytes submitted in one low-level write chunk.
-         *
-         * @param value positive maximum write-chunk size in bytes
-         * @return this builder
-         */
-        public Builder writeChunkSize(final int value) {
-            writeChunkSize = positive(value, "Write chunk size");
-            return this;
-        }
-
-        /**
-         * Sets the retained write chunk count hint.
-         *
-         * @param value positive retained chunk count hint
-         * @return this builder
-         */
-        public Builder writeChunkCount(final int value) {
-            writeChunkCount = positive(value, "Write chunk count");
-            return this;
-        }
-
-        /**
          * Sets the TCP server listen backlog.
          *
          * @param value positive listen backlog
@@ -370,6 +348,27 @@ public record SocketOptions(int readBufferSize, int writeChunkSize, int writeChu
         }
 
         /**
+         * Builds immutable socket options.
+         *
+         * @return validated immutable snapshot of the current builder state
+         */
+        public SocketOptions build() {
+            return new SocketOptions(readBufferSize, writeChunkSize, writeChunkCount, backlog, ioThreads, socketOptions,
+                    retainReadBuffer, idleTimeout, kcpWireVersion);
+        }
+
+        /**
+         * Sets the operation-time idle timeout.
+         *
+         * @param value non-null, non-negative timeout; zero disables idle enforcement
+         * @return this builder
+         */
+        public Builder idleTimeout(final Duration value) {
+            idleTimeout = timeout(value, "Idle timeout");
+            return this;
+        }
+
+        /**
          * Sets the AIO read I/O thread count.
          *
          * @param value positive AIO worker count
@@ -377,6 +376,39 @@ public record SocketOptions(int readBufferSize, int writeChunkSize, int writeChu
          */
         public Builder ioThreads(final int value) {
             ioThreads = positive(value, "I/O thread count");
+            return this;
+        }
+
+        /**
+         * Sets the KCP wire-format version.
+         *
+         * @param value wire-format version, either {@code 1} or {@code 2}
+         * @return this builder
+         */
+        public Builder kcpWireVersion(final int value) {
+            kcpWireVersion = wireVersion(value);
+            return this;
+        }
+
+        /**
+         * Sets the per-session read buffer size.
+         *
+         * @param value positive per-session buffer size in bytes
+         * @return this builder
+         */
+        public Builder readBufferSize(final int value) {
+            readBufferSize = positive(value, "Read buffer size");
+            return this;
+        }
+
+        /**
+         * Sets whether each session retains a reusable read buffer.
+         *
+         * @param value true to retain the buffer
+         * @return this builder
+         */
+        public Builder retainReadBuffer(final boolean value) {
+            retainReadBuffer = value;
             return this;
         }
 
@@ -416,46 +448,25 @@ public record SocketOptions(int readBufferSize, int writeChunkSize, int writeChu
         }
 
         /**
-         * Sets whether each session retains a reusable read buffer.
+         * Sets the retained write chunk count hint.
          *
-         * @param value true to retain the buffer
+         * @param value positive retained chunk count hint
          * @return this builder
          */
-        public Builder retainReadBuffer(final boolean value) {
-            retainReadBuffer = value;
+        public Builder writeChunkCount(final int value) {
+            writeChunkCount = positive(value, "Write chunk count");
             return this;
         }
 
         /**
-         * Sets the operation-time idle timeout.
+         * Sets the maximum bytes submitted in one low-level write chunk.
          *
-         * @param value non-null, non-negative timeout; zero disables idle enforcement
+         * @param value positive maximum write-chunk size in bytes
          * @return this builder
          */
-        public Builder idleTimeout(final Duration value) {
-            idleTimeout = timeout(value, "Idle timeout");
+        public Builder writeChunkSize(final int value) {
+            writeChunkSize = positive(value, "Write chunk size");
             return this;
-        }
-
-        /**
-         * Sets the KCP wire-format version.
-         *
-         * @param value wire-format version, either {@code 1} or {@code 2}
-         * @return this builder
-         */
-        public Builder kcpWireVersion(final int value) {
-            kcpWireVersion = wireVersion(value);
-            return this;
-        }
-
-        /**
-         * Builds immutable socket options.
-         *
-         * @return validated immutable snapshot of the current builder state
-         */
-        public SocketOptions build() {
-            return new SocketOptions(readBufferSize, writeChunkSize, writeChunkCount, backlog, ioThreads, socketOptions,
-                    retainReadBuffer, idleTimeout, kcpWireVersion);
         }
 
     }

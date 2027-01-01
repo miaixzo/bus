@@ -39,19 +39,28 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 public interface OSFileStore {
 
     /**
-     * Name of the File System. A human-readable label that does not necessarily correspond to a file system path.
+     * Description of the File System.
      *
-     * @return The file system name
+     * @return The file system description
      */
-    String getName();
+    String getDescription();
 
     /**
-     * Volume name of the File System. Generally a path representing the device (e.g., {@code /dev/foo} which is being
-     * mounted.
+     * Usable / free inodes on the drive. Not applicable on Windows.
      *
-     * @return The volume name of the file system
+     * @return Usable / free inodes on the drive (count), or -1 if unimplemented
      */
-    String getVolume();
+    long getFreeInodes();
+
+    /**
+     * Free space on the drive. This space is unallocated but may require elevated permissions to write.
+     * <p>
+     * The difference between this value and {@link #getUsableSpace()} is space reserved by the operating system.
+     *
+     * @return Free space on the drive (in bytes)
+     * @see #getTotalSpace()
+     */
+    long getFreeSpace();
 
     /**
      * Label of the File System. An optional replacement for the name on Windows and Linux.
@@ -79,18 +88,11 @@ public interface OSFileStore {
     String getMount();
 
     /**
-     * Description of the File System.
+     * Name of the File System. A human-readable label that does not necessarily correspond to a file system path.
      *
-     * @return The file system description
+     * @return The file system name
      */
-    String getDescription();
-
-    /**
-     * Type of the File System (FAT, NTFS, etx2, ext4, etc.)
-     *
-     * @return The file system type
-     */
-    String getType();
+    String getName();
 
     /**
      * Filesystem options.
@@ -100,11 +102,51 @@ public interface OSFileStore {
     String getOptions();
 
     /**
+     * Total / maximum number of inodes of the filesystem. Not applicable on Windows.
+     *
+     * @return Total / maximum number of inodes of the filesystem (count), or -1 if unimplemented
+     */
+    long getTotalInodes();
+
+    /**
+     * Total space/capacity of the drive.
+     * <p>
+     * This value and those from {@link #getFreeSpace()} and {@link #getUsableSpace()} always satisfy
+     * {@code 0 <= usable <= free <= total}.
+     *
+     * @return Total capacity of the drive (in bytes)
+     */
+    long getTotalSpace();
+
+    /**
+     * Type of the File System (FAT, NTFS, etx2, ext4, etc.)
+     *
+     * @return The file system type
+     */
+    String getType();
+
+    /**
+     * Usable space on the drive. This is space available to unprivileged users.
+     *
+     * @return Usable space on the drive (in bytes)
+     * @see #getTotalSpace()
+     */
+    long getUsableSpace();
+
+    /**
      * UUID/GUID of the File System.
      *
      * @return The file system UUID/GUID
      */
     String getUUID();
+
+    /**
+     * Volume name of the File System. Generally a path representing the device (e.g., {@code /dev/foo} which is being
+     * mounted.
+     *
+     * @return The volume name of the file system
+     */
+    String getVolume();
 
     /**
      * Indicates whether this file store is local, providing low-latency access.
@@ -119,48 +161,6 @@ public interface OSFileStore {
      * @return {@code true} if the file store is locally attached (not a network drive); {@code false} otherwise
      */
     boolean isLocal();
-
-    /**
-     * Free space on the drive. This space is unallocated but may require elevated permissions to write.
-     * <p>
-     * The difference between this value and {@link #getUsableSpace()} is space reserved by the operating system.
-     *
-     * @return Free space on the drive (in bytes)
-     * @see #getTotalSpace()
-     */
-    long getFreeSpace();
-
-    /**
-     * Usable space on the drive. This is space available to unprivileged users.
-     *
-     * @return Usable space on the drive (in bytes)
-     * @see #getTotalSpace()
-     */
-    long getUsableSpace();
-
-    /**
-     * Total space/capacity of the drive.
-     * <p>
-     * This value and those from {@link #getFreeSpace()} and {@link #getUsableSpace()} always satisfy
-     * {@code 0 <= usable <= free <= total}.
-     *
-     * @return Total capacity of the drive (in bytes)
-     */
-    long getTotalSpace();
-
-    /**
-     * Usable / free inodes on the drive. Not applicable on Windows.
-     *
-     * @return Usable / free inodes on the drive (count), or -1 if unimplemented
-     */
-    long getFreeInodes();
-
-    /**
-     * Total / maximum number of inodes of the filesystem. Not applicable on Windows.
-     *
-     * @return Total / maximum number of inodes of the filesystem (count), or -1 if unimplemented
-     */
-    long getTotalInodes();
 
     /**
      * Make a best effort to update all the statistics about the file store without needing to recreate the file store

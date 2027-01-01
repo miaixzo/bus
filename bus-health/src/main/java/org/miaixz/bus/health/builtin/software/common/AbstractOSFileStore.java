@@ -96,26 +96,6 @@ public abstract class AbstractOSFileStore implements OSFileStore {
     }
 
     /**
-     * Returns the name.
-     *
-     * @return the get name result
-     */
-    @Override
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Returns the volume.
-     *
-     * @return the get volume result
-     */
-    @Override
-    public String getVolume() {
-        return this.volume;
-    }
-
-    /**
      * Returns the label.
      *
      * @return the get label result
@@ -133,6 +113,16 @@ public abstract class AbstractOSFileStore implements OSFileStore {
     @Override
     public String getMount() {
         return this.mount;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return this.name;
     }
 
     /**
@@ -156,6 +146,16 @@ public abstract class AbstractOSFileStore implements OSFileStore {
     }
 
     /**
+     * Returns the volume.
+     *
+     * @return the get volume result
+     */
+    @Override
+    public String getVolume() {
+        return this.volume;
+    }
+
+    /**
      * Returns whether the local condition is true.
      *
      * @return the is local result
@@ -163,21 +163,6 @@ public abstract class AbstractOSFileStore implements OSFileStore {
     @Override
     public boolean isLocal() {
         return this.local;
-    }
-
-    /**
-     * Clamps file-store space values to satisfy {@code 0 <= usable <= free <= total}.
-     *
-     * @param freeSpace   the free space in bytes
-     * @param usableSpace the usable space in bytes
-     * @param totalSpace  the total space in bytes
-     * @return an array containing free, usable, and total space in that order
-     */
-    protected long[] clampSpace(long freeSpace, long usableSpace, long totalSpace) {
-        long total = Math.max(0L, totalSpace);
-        long free = Math.min(Math.max(0L, freeSpace), total);
-        long usable = Math.min(Math.max(0L, usableSpace), free);
-        return new long[] { free, usable, total };
     }
 
     /**
@@ -193,6 +178,21 @@ public abstract class AbstractOSFileStore implements OSFileStore {
                 + ", isLocal=" + isLocal() + ", freeSpace=" + getFreeSpace() + ", usableSpace=" + getUsableSpace()
                 + ", totalSpace=" + getTotalSpace() + ", freeInodes=" + getFreeInodes() + ", totalInodes="
                 + getTotalInodes() + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Clamps file-store space values to satisfy {@code 0 <= usable <= free <= total}.
+     *
+     * @param freeSpace   the free space in bytes
+     * @param usableSpace the usable space in bytes
+     * @param totalSpace  the total space in bytes
+     * @return an array containing free, usable, and total space in that order
+     */
+    protected long[] clampSpace(long freeSpace, long usableSpace, long totalSpace) {
+        long total = Math.max(0L, totalSpace);
+        long free = Math.min(Math.max(0L, freeSpace), total);
+        long usable = Math.min(Math.max(0L, usableSpace), free);
+        return new long[] { free, usable, total };
     }
 
 }

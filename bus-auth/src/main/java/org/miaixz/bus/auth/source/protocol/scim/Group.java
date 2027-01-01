@@ -59,6 +59,26 @@ public record Group(Resource.Common common, String displayName, List<Member> mem
     }
 
     /**
+     * Returns the optional service-provider-maintained Group metadata.
+     *
+     * @return optional Group metadata
+     */
+    @Override
+    public Optional<Resource.Meta> meta() {
+        return common.meta();
+    }
+
+    /**
+     * Returns the schema identifiers declared by the common resource attributes.
+     *
+     * @return immutable Group and extension schema URI list
+     */
+    @Override
+    public List<String> schemas() {
+        return common.schemas();
+    }
+
+    /**
      * Normalizes a required Bus Optional containing non-blank text.
      *
      * @param value required optional container
@@ -74,29 +94,42 @@ public record Group(Resource.Common common, String displayName, List<Member> mem
     }
 
     /**
-     * Returns the schema identifiers declared by the common resource attributes.
+     * Models one RFC 7643 Group membership value.
      *
-     * @return immutable Group and extension schema URI list
+     * @param value     identifier of the referenced member resource
+     * @param reference absolute URI of the referenced member resource when available
+     * @param type      constrained referenced resource type when present
+     * @param display   human-readable member display value when available
      */
-    @Override
-    public List<String> schemas() {
-        return common.schemas();
-    }
+    public record Member(String value, Optional<URI> reference, Optional<Type> type, Optional<String> display) {
 
-    /**
-     * Returns the optional service-provider-maintained Group metadata.
-     *
-     * @return optional Group metadata
-     */
-    @Override
-    public Optional<Resource.Meta> meta() {
-        return common.meta();
+        /**
+         * Validates and normalizes one immutable membership value.
+         *
+         * @param value     identifier of the referenced member resource
+         * @param reference absolute URI of the referenced member resource when available
+         * @param type      constrained referenced resource type when present
+         * @param display   human-readable member display value when available
+         * @throws IllegalArgumentException if a required value or optional container is {@code null}
+         * @throws ValidateException        if the reference is not absolute or type is not User or Group
+         */
+        public Member {
+            value = Assert.notBlank(value, "SCIM Group member value must not be blank");
+            Assert.notNull(reference, "SCIM Group member reference container must not be null");
+            final URI memberReference = reference.getOrNull();
+            if (memberReference != null && !memberReference.isAbsolute()) {
+                throw new ValidateException("SCIM Group member reference must be absolute");
+            }
+            reference = Optional.ofNullable(memberReference);
+            Assert.notNull(type, "SCIM Group member type container must not be null");
+            type = Optional.ofNullable(type.getOrNull());
+            display = optionalText(display, "SCIM Group member display");
+        }
+
     }
 
     /**
      * Defines the standard resource types referenced by Group members.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
 
@@ -131,42 +164,6 @@ public record Group(Resource.Common common, String displayName, List<Member> mem
          */
         public String value() {
             return value;
-        }
-
-    }
-
-    /**
-     * Models one RFC 7643 Group membership value.
-     *
-     * @param value     identifier of the referenced member resource
-     * @param reference absolute URI of the referenced member resource when available
-     * @param type      constrained referenced resource type when present
-     * @param display   human-readable member display value when available
-     * @author Kimi Liu
-     */
-    public record Member(String value, Optional<URI> reference, Optional<Type> type, Optional<String> display) {
-
-        /**
-         * Validates and normalizes one immutable membership value.
-         *
-         * @param value     identifier of the referenced member resource
-         * @param reference absolute URI of the referenced member resource when available
-         * @param type      constrained referenced resource type when present
-         * @param display   human-readable member display value when available
-         * @throws IllegalArgumentException if a required value or optional container is {@code null}
-         * @throws ValidateException        if the reference is not absolute or type is not User or Group
-         */
-        public Member {
-            value = Assert.notBlank(value, "SCIM Group member value must not be blank");
-            Assert.notNull(reference, "SCIM Group member reference container must not be null");
-            final URI memberReference = reference.getOrNull();
-            if (memberReference != null && !memberReference.isAbsolute()) {
-                throw new ValidateException("SCIM Group member reference must be absolute");
-            }
-            reference = Optional.ofNullable(memberReference);
-            Assert.notNull(type, "SCIM Group member type container must not be null");
-            type = Optional.ofNullable(type.getOrNull());
-            display = optionalText(display, "SCIM Group member display");
         }
 
     }

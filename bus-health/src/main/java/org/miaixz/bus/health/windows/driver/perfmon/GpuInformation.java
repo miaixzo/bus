@@ -53,15 +53,6 @@ public class GpuInformation {
     }
 
     /**
-     * Queries GPU Engine running time counters for all instances.
-     *
-     * @return pair of instance name list and counter value map
-     */
-    public static Pair<List<String>, Map<GpuEngineProperty, List<Long>>> queryGpuEngineCounters() {
-        return PerfCounterWildcardQuery.queryInstancesAndValuesFromPDH(GpuEngineProperty.class, GPU_ENGINE);
-    }
-
-    /**
      * Queries GPU Adapter Memory counters for all instances.
      *
      * @return pair of instance name list and counter value map
@@ -72,10 +63,17 @@ public class GpuInformation {
     }
 
     /**
+     * Queries GPU Engine running time counters for all instances.
+     *
+     * @return pair of instance name list and counter value map
+     */
+    public static Pair<List<String>, Map<GpuEngineProperty, List<Long>>> queryGpuEngineCounters() {
+        return PerfCounterWildcardQuery.queryInstancesAndValuesFromPDH(GpuEngineProperty.class, GPU_ENGINE);
+    }
+
+    /**
      * GPU Engine running time counter properties. Instance names have the form:
      * {@code pid_<PID>_luid_0x<HIGH>_0x<LOW>_phys_0_eng_<N>_engtype_<TYPE>}
-     *
-     * @author Kimi Liu
      */
     public enum GpuEngineProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 
@@ -122,8 +120,6 @@ public class GpuInformation {
 
     /**
      * GPU Adapter Memory counter properties. Instance names have the form: {@code luid_0x<HIGH>_0x<LOW>_phys_0}
-     *
-     * @author Kimi Liu
      */
     public enum GpuAdapterMemoryProperty implements PerfCounterWildcardQuery.PdhCounterWildcardProperty {
 

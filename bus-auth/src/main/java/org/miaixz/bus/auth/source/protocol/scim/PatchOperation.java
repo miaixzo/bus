@@ -78,27 +78,6 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
     }
 
     /**
-     * Tests whether a standard patch path directly identifies the core password attribute.
-     *
-     * @param value validated patch path
-     * @return whether the path addresses password
-     */
-    private static boolean passwordPath(final Path value) {
-        final String normalized = StringKit.toLowerCase(value.value());
-        return "password".equals(normalized) || normalized.endsWith(":password");
-    }
-
-    /**
-     * Tests whether a pathless object contains a case-insensitive top-level password member.
-     *
-     * @param value pathless patch object
-     * @return whether password material is present
-     */
-    private static boolean containsPassword(final JsonValue.ObjectValue value) {
-        return value.values().keySet().stream().anyMatch(name -> "password".equalsIgnoreCase(name));
-    }
-
-    /**
      * Idempotently closes a present patch value so password material is erased.
      */
     @Override
@@ -120,9 +99,127 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
     }
 
     /**
-     * Enumerates the case-insensitive PATCH operation names with their canonical lowercase wire values.
+     * Tests whether a pathless object contains a case-insensitive top-level password member.
      *
-     * @author Kimi Liu
+     * @param value pathless patch object
+     * @return whether password material is present
+     */
+    private static boolean containsPassword(final JsonValue.ObjectValue value) {
+        return value.values().keySet().stream().anyMatch(name -> "password".equalsIgnoreCase(name));
+    }
+
+    /**
+     * Tests whether a standard patch path directly identifies the core password attribute.
+     *
+     * @param value validated patch path
+     * @return whether the path addresses password
+     */
+    private static boolean passwordPath(final Path value) {
+        final String normalized = StringKit.toLowerCase(value.value());
+        return "password".equals(normalized) || normalized.endsWith(":password");
+    }
+
+    /**
+     * Retains one RFC 7644 PATCH path, including an optional valuePath filter and trailing sub-attribute.
+     *
+     * @param value exact path lexical value
+     */
+    public record Path(String value) {
+
+        /**
+         * Validates the structural PATCH-path grammar without resolving a resource schema.
+         *
+         * @param value exact path lexical value
+         * @throws ValidateException if the path is malformed
+         */
+        public Path {
+            value = Assert.notBlank(value, "SCIM PATCH path must not be blank");
+            final int open = value.indexOf(Symbol.C_BRACKET_LEFT);
+            if (open < 0) {
+                Filter.AttributePath.parse(value);
+            } else {
+                final int close = value.lastIndexOf(Symbol.C_BRACKET_RIGHT);
+                if (open == 0 || close <= open + 1 || value.indexOf(Symbol.C_BRACKET_LEFT, open + 1) >= 0
+                        || value.indexOf(Symbol.C_BRACKET_RIGHT, close + 1) >= 0) {
+                    throw new ValidateException("SCIM PATCH valuePath has invalid bracket structure");
+                }
+                Filter.AttributePath.parse(value.substring(0, open));
+                Assert.notBlank(value.substring(open + 1, close), "SCIM PATCH valuePath filter must not be blank");
+                if (close + 1 < value.length()) {
+                    if (value.charAt(close + 1) != Symbol.C_DOT) {
+                        throw new ValidateException("SCIM PATCH valuePath suffix must be a sub-attribute");
+                    }
+                    Filter.AttributePath.parse(value.substring(close + 2));
+                }
+            }
+        }
+
+    }
+
+    /**
+     * Carries one non-password JSON patch value.
+     *
+     * @param value immutable implementation-neutral JSON value
+     */
+    public record JsonData(JsonValue value) implements Value {
+
+        /**
+         * Requires a non-null JSON value.
+         *
+         * @param value immutable implementation-neutral JSON value
+         */
+        public JsonData {
+            value = Assert.notNull(value, "SCIM patch JSON value must not be null");
+        }
+
+        /**
+         * Performs no action because JsonValue is immutable and contains no password.
+         */
+        @Override
+        public void close() {
+            // Ordinary patch values contain no leased secret material.
+        }
+
+    }
+
+    /**
+     * Owns one write-only password value for the lifetime of a patch operation.
+     *
+     * @param secret erasable password lease
+     */
+    public record SecretData(SecretLease secret) implements Value {
+
+        /**
+         * Requires a non-null password lease.
+         *
+         * @param secret erasable password lease
+         */
+        public SecretData {
+            secret = Assert.notNull(secret, "SCIM patch password lease must not be null");
+        }
+
+        /**
+         * Erases the owned password lease.
+         */
+        @Override
+        public void close() {
+            secret.close();
+        }
+
+        /**
+         * Returns a fixed representation that does not disclose password material.
+         *
+         * @return redacted diagnostic representation
+         */
+        @Override
+        public String toString() {
+            return "SecretData[redacted]";
+        }
+
+    }
+
+    /**
+     * Enumerates the case-insensitive PATCH operation names with their canonical lowercase wire values.
      */
     public enum Op {
 
@@ -168,8 +265,6 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
 
     /**
      * Seals patch values to ordinary immutable JSON or an erasable password lease.
-     *
-     * @author Kimi Liu
      */
     public interface Value extends AutoCloseable {
 
@@ -178,108 +273,6 @@ public record PatchOperation(Op op, Optional<Path> path, Optional<Value> value) 
          */
         @Override
         void close();
-
-    }
-
-    /**
-     * Retains one RFC 7644 PATCH path, including an optional valuePath filter and trailing sub-attribute.
-     *
-     * @param value exact path lexical value
-     * @author Kimi Liu
-     */
-    public record Path(String value) {
-
-        /**
-         * Validates the structural PATCH-path grammar without resolving a resource schema.
-         *
-         * @param value exact path lexical value
-         * @throws ValidateException if the path is malformed
-         */
-        public Path {
-            value = Assert.notBlank(value, "SCIM PATCH path must not be blank");
-            final int open = value.indexOf(Symbol.C_BRACKET_LEFT);
-            if (open < 0) {
-                Filter.AttributePath.parse(value);
-            } else {
-                final int close = value.lastIndexOf(Symbol.C_BRACKET_RIGHT);
-                if (open == 0 || close <= open + 1 || value.indexOf(Symbol.C_BRACKET_LEFT, open + 1) >= 0
-                        || value.indexOf(Symbol.C_BRACKET_RIGHT, close + 1) >= 0) {
-                    throw new ValidateException("SCIM PATCH valuePath has invalid bracket structure");
-                }
-                Filter.AttributePath.parse(value.substring(0, open));
-                Assert.notBlank(value.substring(open + 1, close), "SCIM PATCH valuePath filter must not be blank");
-                if (close + 1 < value.length()) {
-                    if (value.charAt(close + 1) != Symbol.C_DOT) {
-                        throw new ValidateException("SCIM PATCH valuePath suffix must be a sub-attribute");
-                    }
-                    Filter.AttributePath.parse(value.substring(close + 2));
-                }
-            }
-        }
-
-    }
-
-    /**
-     * Carries one non-password JSON patch value.
-     *
-     * @param value immutable implementation-neutral JSON value
-     * @author Kimi Liu
-     */
-    public record JsonData(JsonValue value) implements Value {
-
-        /**
-         * Requires a non-null JSON value.
-         *
-         * @param value immutable implementation-neutral JSON value
-         */
-        public JsonData {
-            value = Assert.notNull(value, "SCIM patch JSON value must not be null");
-        }
-
-        /**
-         * Performs no action because JsonValue is immutable and contains no password.
-         */
-        @Override
-        public void close() {
-            // Ordinary patch values contain no leased secret material.
-        }
-
-    }
-
-    /**
-     * Owns one write-only password value for the lifetime of a patch operation.
-     *
-     * @param secret erasable password lease
-     * @author Kimi Liu
-     */
-    public record SecretData(SecretLease secret) implements Value {
-
-        /**
-         * Requires a non-null password lease.
-         *
-         * @param secret erasable password lease
-         */
-        public SecretData {
-            secret = Assert.notNull(secret, "SCIM patch password lease must not be null");
-        }
-
-        /**
-         * Erases the owned password lease.
-         */
-        @Override
-        public void close() {
-            secret.close();
-        }
-
-        /**
-         * Returns a fixed representation that does not disclose password material.
-         *
-         * @return redacted diagnostic representation
-         */
-        @Override
-        public String toString() {
-            return "SecretData[redacted]";
-        }
 
     }
 

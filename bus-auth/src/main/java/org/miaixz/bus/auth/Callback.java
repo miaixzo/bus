@@ -53,7 +53,6 @@ public class Callback {
      *
      * @param sourceId    Source identifier
      * @param redirectUri registered redirect URI lexical value
-     * @author Kimi Liu
      */
     public record Target(String sourceId, String redirectUri) {
 
@@ -78,7 +77,6 @@ public class Callback {
      * @param state     opaque one-time state value
      * @param nonce     optional protocol nonce bound to the same interaction
      * @param expiresAt absolute correlation expiration time
-     * @author Kimi Liu
      */
     public record Correlation(String sourceId, String state, Optional<String> nonce, Instant expiresAt)
             implements Serializable {
@@ -107,7 +105,6 @@ public class Callback {
      *
      * @param name  original parameter name
      * @param value original decoded parameter value, which may be empty
-     * @author Kimi Liu
      */
     public record Parameter(String name, String value) {
 
@@ -133,7 +130,6 @@ public class Callback {
      * @param method     actual HTTP method
      * @param headers    immutable Fabric headers
      * @param parameters decoded parameters in original order with duplicates retained
-     * @author Kimi Liu
      */
     public record Inbound(String sourceId, String requestUri, Http.Method method, Headers headers,
             List<Parameter> parameters) {
@@ -168,7 +164,6 @@ public class Callback {
      * Wraps an opaque callback state value generated and validated by the state codec and guard.
      *
      * @param value opaque state value
-     * @author Kimi Liu
      */
     public record State(String value) {
 

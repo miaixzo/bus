@@ -2,10 +2,16 @@
   {
     "latest": true,
     "metadata-version": "5.19.0",
-    "description": "Java Native Access Platform",
+    "source-code-url": "https://repo.maven.apache.org/maven2/net/java/dev/jna/jna-platform/$version$/jna-platform-$version$-sources.jar",
+    "repository-url": "https://github.com/java-native-access/jna",
+    "documentation-url": "https://repo.maven.apache.org/maven2/net/java/dev/jna/jna-platform/$version$/jna-platform-$version$-javadoc.jar",
+    "description": "JNA Platform provides Java mappings for operating system libraries and data structures.",
     "tested-versions": [
       "5.19.0",
       "5.19.1"
+    ],
+    "allowed-packages": [
+      "com.sun.jna.platform"
     ]
   }
 ]

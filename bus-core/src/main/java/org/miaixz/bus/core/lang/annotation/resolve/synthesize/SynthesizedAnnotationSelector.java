@@ -60,8 +60,6 @@ public interface SynthesizedAnnotationSelector {
 
     /**
      * Selector that returns the annotation closer to the root; prefers the old annotation on equal distance.
-     *
-     * @author Kimi Liu
      */
     class NearestAndOldestPrioritySelector implements SynthesizedAnnotationSelector {
 
@@ -83,8 +81,6 @@ public interface SynthesizedAnnotationSelector {
 
     /**
      * Selector that returns the annotation closer to the root; prefers the new annotation on equal distance.
-     *
-     * @author Kimi Liu
      */
     class NearestAndNewestPrioritySelector implements SynthesizedAnnotationSelector {
 
@@ -106,8 +102,6 @@ public interface SynthesizedAnnotationSelector {
 
     /**
      * Selector that returns the annotation farther from the root; prefers the old annotation on equal distance.
-     *
-     * @author Kimi Liu
      */
     class FarthestAndOldestPrioritySelector implements SynthesizedAnnotationSelector {
 
@@ -129,8 +123,6 @@ public interface SynthesizedAnnotationSelector {
 
     /**
      * Selector that returns the annotation farther from the root; prefers the new annotation on equal distance.
-     *
-     * @author Kimi Liu
      */
     class FarthestAndNewestPrioritySelector implements SynthesizedAnnotationSelector {
 

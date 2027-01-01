@@ -23,7 +23,7 @@ import java.util.*;
 
 import com.sun.jna.Pointer;
 
-import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.core.lang.tuple.Tuple;
@@ -50,7 +50,12 @@ public class PsInfo {
     /**
      * The PAGE_SIZE constant.
      */
-    private static final long PAGE_SIZE = Parsing.parseLongOrDefault(Executor.getFirstAnswer("pagesize"), 4096L);
+    private static final long PAGE_SIZE = Parsing.parseLongOrDefault(Executor.getFirstAnswer("pagesize"), Normal._4096);
+
+    /**
+     * The Solaris exec argument and environment area for supported SPARC and x86 systems.
+     */
+    private static final int MAX_ARG_BYTES = (int) Normal.MEBI * Normal._2;
 
     /**
      * Keeps Solaris process-information queries on the static API.
@@ -60,14 +65,62 @@ public class PsInfo {
     }
 
     /**
-     * Reads /proc/pid/psinfo and returns data in a structure
+     * Read the argument and environment strings from process address space
      *
-     * @param pid The process ID
-     * @return A structure containing information for the requested process
+     * @param pid    the process id
+     * @param psinfo A populated {@link SolarisLibc.SolarisPsInfo} structure containing the offset pointers for these
+     *               fields
+     * @return A pair containing a list of the arguments and a map of environment variables
      */
-    public static SolarisLibc.SolarisPsInfo queryPsInfo(int pid) {
-        return new SolarisLibc.SolarisPsInfo(
-                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/psinfo", pid)));
+    public static Pair<List<String>, Map<String, String>> queryArgsEnv(int pid, SolarisLibc.SolarisPsInfo psinfo) {
+        // Get the arg count and list of env vars
+        Tuple addrs = queryArgsEnvAddrs(pid, psinfo);
+        if (addrs != null) {
+            try (ProcAddressSpaceReader reader = ProcAddressSpaceReader.open(LIBC, pid, PAGE_SIZE, MAX_ARG_BYTES)) {
+                if (reader != null) {
+                    long increment = ((byte) addrs.get(Normal._3)) * Normal._4;
+                    return reader
+                            .readArgsEnv(addrs.get(Normal._0), addrs.get(Normal._1), addrs.get(Normal._2), increment);
+                }
+            }
+        }
+        return Pair.of(List.of(), Map.of());
+    }
+
+    /**
+     * Reads the pr_argc, pr_argv, pr_envp, and pr_dmodel fields from /proc/pid/psinfo
+     *
+     * @param pid    The process ID
+     * @param psinfo A populated {@link SolarisLibc.SolarisPsInfo} structure containing the offset pointers for these
+     *               fields
+     * @return A tuple containing the argc, argv, envp and dmodel values, or null if unable to read
+     */
+    public static Tuple queryArgsEnvAddrs(int pid, SolarisLibc.SolarisPsInfo psinfo) {
+        if (psinfo != null) {
+            int argc = psinfo.pr_argc;
+            if (argc >= Normal._0 && argc <= MAX_ARG_BYTES) {
+                long argv = Pointer.nativeValue(psinfo.pr_argv);
+                long envp = Pointer.nativeValue(psinfo.pr_envp);
+                // Process data model 1 = 32 bit, 2 = 64 bit
+                byte dmodel = psinfo.pr_dmodel;
+                // Sanity check
+                if ((dmodel == Normal._1 || dmodel == Normal._2)
+                        && envp - argv == (long) dmodel * Normal._4 * (argc + Normal._1)) {
+                    return new Tuple(argc, argv, envp, dmodel);
+                }
+                Logger.trace(
+                        false,
+                        "Health",
+                        "Failed data model and offset increment sanity check: dm={} diff={}",
+                        dmodel,
+                        envp - argv);
+                return null;
+            }
+            Logger.trace(false, "Health", "Failed argc sanity check: argc={}", argc);
+            return null;
+        }
+        Logger.trace(false, "Health", "Failed to read psinfo file for pid: {} ", pid);
+        return null;
     }
 
     /**
@@ -94,7 +147,7 @@ public class PsInfo {
     }
 
     /**
-     * Reads /proc/pid/lwp/tid/usage and returns data in a structure
+     * Reads /proc/pid/lwp/tid/lwpusage and returns data in a structure
      *
      * @param pid The process ID
      * @param tid The thread ID (lwpid)
@@ -102,110 +155,18 @@ public class PsInfo {
      */
     public static SolarisLibc.SolarisPrUsage queryPrUsage(int pid, int tid) {
         return new SolarisLibc.SolarisPrUsage(
-                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/lwp/%d/usage", pid, tid)));
+                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/lwp/%d/lwpusage", pid, tid)));
     }
 
     /**
-     * Reads the pr_argc, pr_argv, pr_envp, and pr_dmodel fields from /proc/pid/psinfo
+     * Reads /proc/pid/psinfo and returns data in a structure
      *
-     * @param pid    The process ID
-     * @param psinfo A populated {@link SolarisLibc.SolarisPsInfo} structure containing the offset pointers for these
-     *               fields
-     * @return A tuple containing the argc, argv, envp and dmodel values, or null if unable to read
+     * @param pid The process ID
+     * @return A structure containing information for the requested process
      */
-    public static Tuple queryArgsEnvAddrs(int pid, SolarisLibc.SolarisPsInfo psinfo) {
-        if (psinfo != null) {
-            int argc = psinfo.pr_argc;
-            // Must have at least one argc (the command itself) so failure here means exit
-            if (argc > 0) {
-                long argv = Pointer.nativeValue(psinfo.pr_argv);
-                long envp = Pointer.nativeValue(psinfo.pr_envp);
-                // Process data model 1 = 32 bit, 2 = 64 bit
-                byte dmodel = psinfo.pr_dmodel;
-                // Sanity check
-                if (dmodel * 4 == (envp - argv) / (argc + 1)) {
-                    return new Tuple(argc, argv, envp, dmodel);
-                }
-                Logger.trace(
-                        false,
-                        "Health",
-                        "Failed data model and offset increment sanity check: dm={} diff={}",
-                        dmodel,
-                        envp - argv);
-                return null;
-            }
-            Logger.trace(false, "Health", "Failed argc sanity check: argc={}", argc);
-            return null;
-        }
-        Logger.trace(false, "Health", "Failed to read psinfo file for pid: {} ", pid);
-        return null;
-    }
-
-    /**
-     * Read the argument and environment strings from process address space
-     *
-     * @param pid    the process id
-     * @param psinfo A populated {@link SolarisLibc.SolarisPsInfo} structure containing the offset pointers for these
-     *               fields
-     * @return A pair containing a list of the arguments and a map of environment variables
-     */
-    public static Pair<List<String>, Map<String, String>> queryArgsEnv(int pid, SolarisLibc.SolarisPsInfo psinfo) {
-        List<String> args = new ArrayList<>();
-        Map<String, String> env = new LinkedHashMap<>();
-
-        // Get the arg count and list of env vars
-        Tuple addrs = queryArgsEnvAddrs(pid, psinfo);
-        if (addrs != null) {
-            try (ProcAddressSpaceReader reader = ProcAddressSpaceReader.open(LIBC, pid, PAGE_SIZE)) {
-                if (reader == null) {
-                    return Pair.of(args, env);
-                }
-                // Non-null addrs means argc > 0
-                int argc = addrs.get(0);
-                long argv = addrs.get(1);
-                long envp = addrs.get(2);
-                long increment = ((byte) addrs.get(3)) * 4L;
-
-                // Read the pointers to the arg strings.
-                long[] argp = new long[argc];
-                long offset = argv;
-                for (int i = 0; i < argc; i++) {
-                    argp[i] = reader.readPointer(offset, increment);
-                    offset += increment;
-                }
-
-                // Also read the pointers to the env strings.
-                List<Long> envPtrList = new ArrayList<>();
-                offset = envp;
-                long addr;
-                int limit = 500; // sane max env strings to stop at
-                do {
-                    addr = reader.readPointer(offset, increment);
-                    if (addr != 0) {
-                        envPtrList.add(addr);
-                    }
-                    offset += increment;
-                } while (addr != 0 && --limit > 0);
-
-                // Now read the arg strings.
-                for (int i = 0; i < argp.length && argp[i] != 0; i++) {
-                    String argStr = reader.readString(argp[i]);
-                    if (!argStr.isEmpty()) {
-                        args.add(argStr);
-                    }
-                }
-
-                // And now read the env strings.
-                for (Long envPtr : envPtrList) {
-                    String envStr = reader.readString(envPtr);
-                    int idx = envStr.indexOf(Symbol.C_EQUAL);
-                    if (idx > 0) {
-                        env.put(envStr.substring(0, idx), envStr.substring(idx + 1));
-                    }
-                }
-            }
-        }
-        return Pair.of(args, env);
+    public static SolarisLibc.SolarisPsInfo queryPsInfo(int pid) {
+        return new SolarisLibc.SolarisPsInfo(
+                Builder.readAllBytesAsBuffer(String.format(Locale.ROOT, "/proc/%d/psinfo", pid)));
     }
 
 }

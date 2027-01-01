@@ -39,82 +39,17 @@ import org.miaixz.bus.core.xyz.MapKit;
 public interface Table<R, C, V> extends Iterable<Table.Cell<R, C, V>> {
 
     /**
-     * Checks if the table contains a mapping for the specified row and column keys.
+     * Returns a {@link Set} view of all cell entries contained in this table. Each element in the returned set is a
+     * {@link Table.Cell}.
      *
-     * @param rowKey    The row key.
-     * @param columnKey The column key.
-     * @return {@code true} if a mapping exists for the specified row and column, {@code false} otherwise.
+     * @return A set view of the cells contained in this table.
      */
-    default boolean contains(final R rowKey, final C columnKey) {
-        return Optional.ofNullable(getRow(rowKey)).map((map) -> map.containsKey(columnKey)).orElse(false);
-    }
+    Set<Cell<R, C, V>> cellSet();
 
     /**
-     * Checks if the table contains the specified row key.
-     *
-     * @param rowKey The row key to check for.
-     * @return {@code true} if the row key exists in the table, {@code false} otherwise.
+     * Removes all of the mappings from this table. The table will be empty after this call returns.
      */
-    default boolean containsRow(final R rowKey) {
-        return Optional.ofNullable(rowMap()).map((map) -> map.containsKey(rowKey)).orElse(false);
-    }
-
-    /**
-     * Retrieves the row corresponding to the specified row key.
-     *
-     * @param rowKey The row key.
-     * @return A {@link Map} where keys are column keys and values are the table's values for that row, or {@code null}
-     *         if the row key does not exist.
-     */
-    default Map<C, V> getRow(final R rowKey) {
-        return Optional.ofNullable(rowMap()).map((map) -> map.get(rowKey)).orElse(null);
-    }
-
-    /**
-     * Returns a {@link Set} of all unique row keys contained in this table.
-     *
-     * @return A set of row keys.
-     */
-    default Set<R> rowKeySet() {
-        return Optional.ofNullable(rowMap()).map(Map::keySet).orElse(Collections.emptySet());
-    }
-
-    /**
-     * Returns a view of this table as a map from row keys to maps of column keys to values.
-     *
-     * @return A map where keys are row keys, and values are maps from column keys to table values.
-     */
-    Map<R, Map<C, V>> rowMap();
-
-    /**
-     * Checks if the table contains the specified column key.
-     *
-     * @param columnKey The column key to check for.
-     * @return {@code true} if the column key exists in the table, {@code false} otherwise.
-     */
-    default boolean containsColumn(final C columnKey) {
-        return Optional.ofNullable(columnMap()).map((map) -> map.containsKey(columnKey)).orElse(false);
-    }
-
-    /**
-     * Retrieves the column corresponding to the specified column key.
-     *
-     * @param columnKey The column key.
-     * @return A {@link Map} where keys are row keys and values are the table's values for that column, or {@code null}
-     *         if the column key does not exist.
-     */
-    default Map<R, V> getColumn(final C columnKey) {
-        return Optional.ofNullable(columnMap()).map((map) -> map.get(columnKey)).orElse(null);
-    }
-
-    /**
-     * Returns a {@link Set} of all unique column keys contained in this table.
-     *
-     * @return A set of column keys.
-     */
-    default Set<C> columnKeySet() {
-        return Optional.ofNullable(columnMap()).map(Map::keySet).orElse(Collections.emptySet());
-    }
+    void clear();
 
     /**
      * Returns a {@link List} of all column keys contained in this table. If the underlying map implementation allows
@@ -137,11 +72,51 @@ public interface Table<R, C, V> extends Iterable<Table.Cell<R, C, V>> {
     }
 
     /**
+     * Returns a {@link Set} of all unique column keys contained in this table.
+     *
+     * @return A set of column keys.
+     */
+    default Set<C> columnKeySet() {
+        return Optional.ofNullable(columnMap()).map(Map::keySet).orElse(Collections.emptySet());
+    }
+
+    /**
      * Returns a view of this table as a map from column keys to maps of row keys to values.
      *
      * @return A map where keys are column keys, and values are maps from row keys to table values.
      */
     Map<C, Map<R, V>> columnMap();
+
+    /**
+     * Checks if the table contains a mapping for the specified row and column keys.
+     *
+     * @param rowKey    The row key.
+     * @param columnKey The column key.
+     * @return {@code true} if a mapping exists for the specified row and column, {@code false} otherwise.
+     */
+    default boolean contains(final R rowKey, final C columnKey) {
+        return Optional.ofNullable(getRow(rowKey)).map((map) -> map.containsKey(columnKey)).orElse(false);
+    }
+
+    /**
+     * Checks if the table contains the specified column key.
+     *
+     * @param columnKey The column key to check for.
+     * @return {@code true} if the column key exists in the table, {@code false} otherwise.
+     */
+    default boolean containsColumn(final C columnKey) {
+        return Optional.ofNullable(columnMap()).map((map) -> map.containsKey(columnKey)).orElse(false);
+    }
+
+    /**
+     * Checks if the table contains the specified row key.
+     *
+     * @param rowKey The row key to check for.
+     * @return {@code true} if the row key exists in the table, {@code false} otherwise.
+     */
+    default boolean containsRow(final R rowKey) {
+        return Optional.ofNullable(rowMap()).map((map) -> map.containsKey(rowKey)).orElse(false);
+    }
 
     /**
      * Checks if the table contains the specified value anywhere within its cells.
@@ -162,6 +137,19 @@ public interface Table<R, C, V> extends Iterable<Table.Cell<R, C, V>> {
     }
 
     /**
+     * Performs the given action for each cell in this table until all cells have been processed or the action throws an
+     * exception.
+     *
+     * @param consumer The action to be performed for each cell. It receives the row key, column key, and value of each
+     *                 cell.
+     */
+    default void forEach(final Consumer3X<? super R, ? super C, ? super V> consumer) {
+        for (final Cell<R, C, V> cell : this) {
+            consumer.accept(cell.getRowKey(), cell.getColumnKey(), cell.getValue());
+        }
+    }
+
+    /**
      * Retrieves the value at the specified row and column intersection.
      *
      * @param rowKey    The row key.
@@ -173,19 +161,33 @@ public interface Table<R, C, V> extends Iterable<Table.Cell<R, C, V>> {
     }
 
     /**
-     * Returns a {@link Collection} view of all values contained in this table.
+     * Retrieves the column corresponding to the specified column key.
      *
-     * @return A collection view of the values contained in this table.
+     * @param columnKey The column key.
+     * @return A {@link Map} where keys are row keys and values are the table's values for that column, or {@code null}
+     *         if the column key does not exist.
      */
-    Collection<V> values();
+    default Map<R, V> getColumn(final C columnKey) {
+        return Optional.ofNullable(columnMap()).map((map) -> map.get(columnKey)).orElse(null);
+    }
 
     /**
-     * Returns a {@link Set} view of all cell entries contained in this table. Each element in the returned set is a
-     * {@link Table.Cell}.
+     * Retrieves the row corresponding to the specified row key.
      *
-     * @return A set view of the cells contained in this table.
+     * @param rowKey The row key.
+     * @return A {@link Map} where keys are column keys and values are the table's values for that row, or {@code null}
+     *         if the row key does not exist.
      */
-    Set<Cell<R, C, V>> cellSet();
+    default Map<C, V> getRow(final R rowKey) {
+        return Optional.ofNullable(rowMap()).map((map) -> map.get(rowKey)).orElse(null);
+    }
+
+    /**
+     * Returns {@code true} if this table contains no cell entries.
+     *
+     * @return {@code true} if this table contains no cell entries.
+     */
+    boolean isEmpty();
 
     /**
      * Associates the specified value with the specified row and column keys in this table. If the table previously
@@ -222,11 +224,20 @@ public interface Table<R, C, V> extends Iterable<Table.Cell<R, C, V>> {
     V remove(R rowKey, C columnKey);
 
     /**
-     * Returns {@code true} if this table contains no cell entries.
+     * Returns a {@link Set} of all unique row keys contained in this table.
      *
-     * @return {@code true} if this table contains no cell entries.
+     * @return A set of row keys.
      */
-    boolean isEmpty();
+    default Set<R> rowKeySet() {
+        return Optional.ofNullable(rowMap()).map(Map::keySet).orElse(Collections.emptySet());
+    }
+
+    /**
+     * Returns a view of this table as a map from row keys to maps of column keys to values.
+     *
+     * @return A map where keys are row keys, and values are maps from column keys to table values.
+     */
+    Map<R, Map<C, V>> rowMap();
 
     /**
      * Returns the number of cell entries in this table.
@@ -246,22 +257,11 @@ public interface Table<R, C, V> extends Iterable<Table.Cell<R, C, V>> {
     }
 
     /**
-     * Removes all of the mappings from this table. The table will be empty after this call returns.
-     */
-    void clear();
-
-    /**
-     * Performs the given action for each cell in this table until all cells have been processed or the action throws an
-     * exception.
+     * Returns a {@link Collection} view of all values contained in this table.
      *
-     * @param consumer The action to be performed for each cell. It receives the row key, column key, and value of each
-     *                 cell.
+     * @return A collection view of the values contained in this table.
      */
-    default void forEach(final Consumer3X<? super R, ? super C, ? super V> consumer) {
-        for (final Cell<R, C, V> cell : this) {
-            consumer.accept(cell.getRowKey(), cell.getColumnKey(), cell.getValue());
-        }
-    }
+    Collection<V> values();
 
     /**
      * Represents a single cell in the table, containing its row key, column key, and value.
@@ -269,16 +269,8 @@ public interface Table<R, C, V> extends Iterable<Table.Cell<R, C, V>> {
      * @param <R> The type of the row key.
      * @param <C> The type of the column key.
      * @param <V> The type of the value.
-     * @author Kimi Liu
      */
     interface Cell<R, C, V> {
-
-        /**
-         * Retrieves the row key of this cell.
-         *
-         * @return The row key.
-         */
-        R getRowKey();
 
         /**
          * Retrieves the column key of this cell.
@@ -286,6 +278,13 @@ public interface Table<R, C, V> extends Iterable<Table.Cell<R, C, V>> {
          * @return The column key.
          */
         C getColumnKey();
+
+        /**
+         * Retrieves the row key of this cell.
+         *
+         * @return The row key.
+         */
+        R getRowKey();
 
         /**
          * Retrieves the value of this cell.

@@ -51,6 +51,14 @@ public enum BeanCache {
     private final WeakConcurrentMap<Class<?>, Map<String, PropertyDescriptor>> ignoreCasePdCache = new WeakConcurrentMap<>();
 
     /**
+     * Clears all cached {@link PropertyDescriptor} maps from both case-sensitive and case-insensitive caches.
+     */
+    public void clear() {
+        this.pdCache.clear();
+        this.ignoreCasePdCache.clear();
+    }
+
+    /**
      * Retrieves a map of property names to their corresponding {@link PropertyDescriptor}s for a given bean class.
      *
      * @param beanClass  The class of the bean.
@@ -94,14 +102,6 @@ public enum BeanCache {
             final Map<String, PropertyDescriptor> fieldNamePropertyDescriptorMap,
             final boolean ignoreCase) {
         getCache(ignoreCase).put(beanClass, fieldNamePropertyDescriptorMap);
-    }
-
-    /**
-     * Clears all cached {@link PropertyDescriptor} maps from both case-sensitive and case-insensitive caches.
-     */
-    public void clear() {
-        this.pdCache.clear();
-        this.ignoreCasePdCache.clear();
     }
 
     /**

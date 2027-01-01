@@ -118,21 +118,67 @@ public class IntHashMap<V> implements Cloneable, Serializable {
     }
 
     /**
-     * Returns the number of key-value mappings in this map.
+     * Creates a shallow copy of this {@code IntHashMap}. The internal arrays are cloned, but the values themselves are
+     * not.
      *
-     * @return The number of key-value mappings.
+     * @return A shallow copy of this map.
      */
-    public int size() {
-        return size;
+    @Override
+    public Object clone() {
+        try {
+            IntHashMap<V> m = (IntHashMap<V>) super.clone();
+            m.states = states.clone();
+            m.keys = keys.clone();
+            m.values = values.clone();
+            return m;
+        } catch (CloneNotSupportedException e) {
+            // This should not happen since we are Cloneable
+            throw new InternalError(e);
+        }
     }
 
     /**
-     * Returns {@code true} if this map contains no key-value mappings.
+     * Iterates over the map and applies a visitor function to each key-value pair. This is a performance-oriented
+     * alternative to creating an iterator.
      *
-     * @return {@code true} if this map is empty.
+     * @param visitor The visitor function to apply.
+     * @return {@code true} if the entire map was visited, or {@code false} if the visitor stopped the iteration early.
      */
-    public boolean isEmpty() {
-        return size == 0;
+    public boolean accept(Visitor<V> visitor) {
+        for (int i = 0; i < states.length; i++)
+            if (states[i] == FULL)
+                if (!visitor.visit(keys[i], (V) values[i]))
+                    return false;
+        return true;
+    }
+
+    /**
+     * Removes all of the mappings from this map. The map will be empty after this call returns.
+     */
+    public void clear() {
+        Arrays.fill(values, null);
+        Arrays.fill(states, FREE);
+        size = 0;
+        free = keys.length >>> 1;
+    }
+
+    /**
+     * Returns {@code true} if this map contains a mapping for the specified key.
+     *
+     * @param key The key whose presence is to be tested.
+     * @return {@code true} if this map contains a mapping for the key.
+     */
+    public boolean containsKey(int key) {
+        byte[] states = this.states;
+        int[] keys = this.keys;
+        int mask = keys.length - 1;
+        int i = key & mask;
+        while (states[i] != FREE) {
+            if (states[i] == FULL && keys[i] == key)
+                return true;
+            i = (i + 1) & mask;
+        }
+        return false;
     }
 
     /**
@@ -157,22 +203,12 @@ public class IntHashMap<V> implements Cloneable, Serializable {
     }
 
     /**
-     * Returns {@code true} if this map contains a mapping for the specified key.
+     * Returns {@code true} if this map contains no key-value mappings.
      *
-     * @param key The key whose presence is to be tested.
-     * @return {@code true} if this map contains a mapping for the key.
+     * @return {@code true} if this map is empty.
      */
-    public boolean containsKey(int key) {
-        byte[] states = this.states;
-        int[] keys = this.keys;
-        int mask = keys.length - 1;
-        int i = key & mask;
-        while (states[i] != FREE) {
-            if (states[i] == FULL && keys[i] == key)
-                return true;
-            i = (i + 1) & mask;
-        }
-        return false;
+    public boolean isEmpty() {
+        return size == 0;
     }
 
     /**
@@ -214,14 +250,6 @@ public class IntHashMap<V> implements Cloneable, Serializable {
     }
 
     /**
-     * Rebuilds the table using the power-of-two capacity selected for the current entry count. The load-factor reserve
-     * and minimum capacity are retained; the array length is not necessarily equal to {@link #size()}.
-     */
-    public void trimToSize() {
-        resize(capacity(size));
-    }
-
-    /**
      * Rehashes the contents of this map into a new table with the same capacity. This is useful for reclaiming space
      * left by a large number of removed entries.
      */
@@ -254,60 +282,20 @@ public class IntHashMap<V> implements Cloneable, Serializable {
     }
 
     /**
-     * Removes all of the mappings from this map. The map will be empty after this call returns.
+     * Returns the number of key-value mappings in this map.
+     *
+     * @return The number of key-value mappings.
      */
-    public void clear() {
-        Arrays.fill(values, null);
-        Arrays.fill(states, FREE);
-        size = 0;
-        free = keys.length >>> 1;
+    public int size() {
+        return size;
     }
 
     /**
-     * Creates a shallow copy of this {@code IntHashMap}. The internal arrays are cloned, but the values themselves are
-     * not.
-     *
-     * @return A shallow copy of this map.
+     * Rebuilds the table using the power-of-two capacity selected for the current entry count. The load-factor reserve
+     * and minimum capacity are retained; the array length is not necessarily equal to {@link #size()}.
      */
-    @Override
-    public Object clone() {
-        try {
-            IntHashMap<V> m = (IntHashMap<V>) super.clone();
-            m.states = states.clone();
-            m.keys = keys.clone();
-            m.values = values.clone();
-            return m;
-        } catch (CloneNotSupportedException e) {
-            // This should not happen since we are Cloneable
-            throw new InternalError(e);
-        }
-    }
-
-    /**
-     * Iterates over the map and applies a visitor function to each key-value pair. This is a performance-oriented
-     * alternative to creating an iterator.
-     *
-     * @param visitor The visitor function to apply.
-     * @return {@code true} if the entire map was visited, or {@code false} if the visitor stopped the iteration early.
-     */
-    public boolean accept(Visitor<V> visitor) {
-        for (int i = 0; i < states.length; i++)
-            if (states[i] == FULL)
-                if (!visitor.visit(keys[i], (V) values[i]))
-                    return false;
-        return true;
-    }
-
-    /**
-     * Initializes the internal arrays with the specified capacity.
-     *
-     * @param initCapacity The initial capacity for the arrays.
-     */
-    private void init(int initCapacity) {
-        keys = new int[initCapacity];
-        values = new Object[initCapacity];
-        states = new byte[initCapacity];
-        free = initCapacity >>> 1;
+    public void trimToSize() {
+        resize(capacity(size));
     }
 
     /**
@@ -326,6 +314,49 @@ public class IntHashMap<V> implements Cloneable, Serializable {
             capacity <<= 1;
 
         return capacity;
+    }
+
+    /**
+     * Initializes the internal arrays with the specified capacity.
+     *
+     * @param initCapacity The initial capacity for the arrays.
+     */
+    private void init(int initCapacity) {
+        keys = new int[initCapacity];
+        values = new Object[initCapacity];
+        states = new byte[initCapacity];
+        free = initCapacity >>> 1;
+    }
+
+    /**
+     * Deserializes this {@code IntHashMap} instance.
+     *
+     * @param in The {@link java.io.ObjectInputStream} to read from.
+     * @throws IOException            if an I/O error occurs.
+     * @throws ClassNotFoundException if the class of a serialized object could not be found.
+     */
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+
+        int count = in.readInt();
+        init(capacity(count));
+        size = count;
+        free -= count;
+
+        byte[] states = this.states;
+        int[] keys = this.keys;
+        Object[] values = this.values;
+        int mask = keys.length - 1;
+
+        while (count-- > 0) {
+            int key = in.readInt();
+            int i = key & mask;
+            while (states[i] != FREE)
+                i = (i + 1) & mask;
+            states[i] = FULL;
+            keys[i] = key;
+            values[i] = in.readObject();
+        }
     }
 
     /**
@@ -386,41 +417,9 @@ public class IntHashMap<V> implements Cloneable, Serializable {
     }
 
     /**
-     * Deserializes this {@code IntHashMap} instance.
-     *
-     * @param in The {@link java.io.ObjectInputStream} to read from.
-     * @throws IOException            if an I/O error occurs.
-     * @throws ClassNotFoundException if the class of a serialized object could not be found.
-     */
-    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
-        in.defaultReadObject();
-
-        int count = in.readInt();
-        init(capacity(count));
-        size = count;
-        free -= count;
-
-        byte[] states = this.states;
-        int[] keys = this.keys;
-        Object[] values = this.values;
-        int mask = keys.length - 1;
-
-        while (count-- > 0) {
-            int key = in.readInt();
-            int i = key & mask;
-            while (states[i] != FREE)
-                i = (i + 1) & mask;
-            states[i] = FULL;
-            keys[i] = key;
-            values[i] = in.readObject();
-        }
-    }
-
-    /**
      * A functional interface for visiting key-value pairs in the {@code IntHashMap} efficiently.
      *
      * @param <V> The type of values in the map.
-     * @author Kimi Liu
      */
     public interface Visitor<V> {
 

@@ -35,6 +35,7 @@ import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -97,113 +98,6 @@ public class AccessService {
         this.services = Assert.notNull(services, "RADIUS Access execution services must not be null");
         this.authenticator = Assert.notNull(authenticator, "RADIUS Access authenticator must not be null");
         this.eapCodec = Assert.notNull(eapCodec, "RADIUS Access EAP codec must not be null");
-    }
-
-    /**
-     * Removes RFC 9765 invalid Message-Authenticator Attributes before external processing.
-     *
-     * @param request RADIUS/1.1 request
-     * @return sanitized request with the original Token
-     */
-    private static AccessRequest sanitize(final AccessRequest request) {
-        return new AccessRequest(request.header(), request.attributes().stream()
-                .filter(attribute -> attribute.type().value() != Radius.Attributes.MESSAGE_AUTHENTICATOR).toList());
-    }
-
-    /**
-     * Replaces response Proxy-State with all and only request Proxy-State Attributes in request order.
-     *
-     * @param response validated response
-     * @param request  matching request
-     * @return response with standard opaque Proxy-State copying
-     */
-    private static RadiusPacket proxyState(final RadiusPacket response, final AccessRequest request) {
-        final ArrayList<RadiusAttribute> attributes = new ArrayList<>();
-        response.attributes().stream().filter(attribute -> attribute.type().value() != Radius.Attributes.PROXY_STATE)
-                .forEach(attributes::add);
-        request.attributes().stream().filter(attribute -> attribute.type().value() == Radius.Attributes.PROXY_STATE)
-                .forEach(attributes::add);
-        if (response instanceof AccessAccept)
-            return new AccessAccept(response.header(), attributes);
-        if (response instanceof AccessReject)
-            return new AccessReject(response.header(), attributes);
-        return new AccessChallenge(response.header(), attributes);
-    }
-
-    /**
-     * Counts one Attribute Type in a packet.
-     *
-     * @param packet packet to inspect
-     * @param type   unsigned Attribute Type
-     * @return occurrence count
-     */
-    private static int count(final RadiusPacket packet, final int type) {
-        return (int) packet.attributes().stream().filter(attribute -> attribute.type().value() == type).count();
-    }
-
-    /**
-     * Tests whether a packet contains one Attribute Type.
-     *
-     * @param packet packet to inspect
-     * @param type   unsigned Attribute Type
-     * @return whether at least one occurrence exists
-     */
-    private static boolean has(final RadiusPacket packet, final int type) {
-        return packet.attributes().stream().anyMatch(attribute -> attribute.type().value() == type);
-    }
-
-    /**
-     * Converts a missing asynchronous Outcome into an operational failure value.
-     *
-     * @param outcome     candidate outcome
-     * @param description safe missing-value description
-     * @param <T>         success value type
-     * @return non-null outcome
-     */
-    private static <T> Outcome<T> safe(final Outcome<T> outcome, final String description) {
-        return outcome == null ? Outcome.failed(failure(ErrorCode._503, description)) : outcome;
-    }
-
-    /**
-     * Creates a protocol-invalid failure whose external wire action is silent discard.
-     *
-     * @param description safe fixed description
-     * @return already completed rejection stage
-     */
-    private static CompletionStage<Outcome<RadiusPacket>> discard(final String description) {
-        return completed(Outcome.rejected(failure(ErrorCode._400, description)));
-    }
-
-    /**
-     * Creates an operational failure whose external wire action is silent discard.
-     *
-     * @param description safe fixed description
-     * @return already completed failure stage
-     */
-    private static CompletionStage<Outcome<RadiusPacket>> unavailable(final String description) {
-        return completed(Outcome.failed(failure(ErrorCode._503, description)));
-    }
-
-    /**
-     * Creates a safe Bus failure without packet data or secrets.
-     *
-     * @param error       existing Bus error
-     * @param description fixed non-sensitive description
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors error, final String description) {
-        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates an already completed stage.
-     *
-     * @param outcome completed value
-     * @param <T>     success value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -306,42 +200,46 @@ public class AccessService {
     }
 
     /**
-     * Calls external Access data processing or produces the required local EAP rejection.
+     * Creates an already completed stage.
      *
-     * @param request wire-validated and version-sanitized request
-     * @param client  resolved client
-     * @param context context carrying the verified client id
-     * @param timeout operation timeout
-     * @return handler or local response stage
+     * @param outcome completed value
+     * @param <T>     success value type
+     * @return completed stage
      */
-    private CompletionStage<Outcome<RadiusPacket>> invokeHandler(
-            final AccessRequest request,
-            final RadiusRequestHandler.Client client,
-            final Context context,
-            final Timeout timeout) {
-        if (!options.eapSupported() && has(request, Radius.Attributes.EAP_MESSAGE)) {
-            return finish(new AccessReject(request.header(), List.of()), request, client, context, timeout);
-        }
-        final CompletionStage<Outcome<RadiusPacket>> stage;
-        try {
-            stage = handler.access(sourceId, client, request, context, timeout);
-        } catch (RuntimeException exception) {
-            return unavailable("RADIUS Access handler failed");
-        }
-        if (stage == null) {
-            return unavailable("RADIUS Access handler returned no stage");
-        }
-        return stage.thenCompose(outcome -> switch (safe(outcome, "RADIUS Access handler returned no outcome")) {
-            case Outcome.Succeeded<RadiusPacket> succeeded -> finish(
-                    succeeded.value(),
-                    request,
-                    client,
-                    context,
-                    timeout);
-            case Outcome.Rejected<RadiusPacket> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<RadiusPacket> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Counts one Attribute Type in a packet.
+     *
+     * @param packet packet to inspect
+     * @param type   unsigned Attribute Type
+     * @return occurrence count
+     */
+    private static int count(final RadiusPacket packet, final int type) {
+        return (int) packet.attributes().stream().filter(attribute -> attribute.type().value() == type).count();
+    }
+
+    /**
+     * Creates a protocol-invalid failure whose external wire action is silent discard.
+     *
+     * @param description safe fixed description
+     * @return already completed rejection stage
+     */
+    private static CompletionStage<Outcome<RadiusPacket>> discard(final String description) {
+        return completed(Outcome.rejected(failure(ErrorCode._400, description)));
+    }
+
+    /**
+     * Creates a safe Bus failure without packet data or secrets.
+     *
+     * @param error       existing Bus error
+     * @param description fixed non-sensitive description
+     * @return closed failure value
+     */
+    private static Outcome.Failure failure(final Errors error, final String description) {
+        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**
@@ -388,6 +286,121 @@ public class AccessService {
     }
 
     /**
+     * Tests whether a packet contains one Attribute Type.
+     *
+     * @param packet packet to inspect
+     * @param type   unsigned Attribute Type
+     * @return whether at least one occurrence exists
+     */
+    private static boolean has(final RadiusPacket packet, final int type) {
+        return packet.attributes().stream().anyMatch(attribute -> attribute.type().value() == type);
+    }
+
+    /**
+     * Calls external Access data processing or produces the required local EAP rejection.
+     *
+     * @param request wire-validated and version-sanitized request
+     * @param client  resolved client
+     * @param context context carrying the verified client id
+     * @param timeout operation timeout
+     * @return handler or local response stage
+     */
+    private CompletionStage<Outcome<RadiusPacket>> invokeHandler(
+            final AccessRequest request,
+            final RadiusRequestHandler.Client client,
+            final Context context,
+            final Timeout timeout) {
+        if (!options.eapSupported() && has(request, Radius.Attributes.EAP_MESSAGE)) {
+            return finish(new AccessReject(request.header(), List.of()), request, client, context, timeout);
+        }
+        final CompletionStage<Outcome<RadiusPacket>> stage;
+        try {
+            stage = handler.access(sourceId, client, request, context, timeout);
+        } catch (RuntimeException exception) {
+            return unavailable("RADIUS Access handler failed");
+        }
+        if (stage == null) {
+            return unavailable("RADIUS Access handler returned no stage");
+        }
+        return stage.thenCompose(outcome -> switch (safe(outcome, "RADIUS Access handler returned no outcome")) {
+            case Outcome.Succeeded<RadiusPacket> succeeded -> finish(
+                    succeeded.value(),
+                    request,
+                    client,
+                    context,
+                    timeout);
+            case Outcome.Rejected<RadiusPacket> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<RadiusPacket> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
+    /**
+     * Replaces response Proxy-State with all and only request Proxy-State Attributes in request order.
+     *
+     * @param response validated response
+     * @param request  matching request
+     * @return response with standard opaque Proxy-State copying
+     */
+    private static RadiusPacket proxyState(final RadiusPacket response, final AccessRequest request) {
+        final ArrayList<RadiusAttribute> attributes = new ArrayList<>();
+        response.attributes().stream().filter(attribute -> attribute.type().value() != Radius.Attributes.PROXY_STATE)
+                .forEach(attributes::add);
+        request.attributes().stream().filter(attribute -> attribute.type().value() == Radius.Attributes.PROXY_STATE)
+                .forEach(attributes::add);
+        if (response instanceof AccessAccept)
+            return new AccessAccept(response.header(), attributes);
+        if (response instanceof AccessReject)
+            return new AccessReject(response.header(), attributes);
+        return new AccessChallenge(response.header(), attributes);
+    }
+
+    /**
+     * Loads and parses one shared secret while converting synchronous loader failure into a closed stage.
+     *
+     * @param reference exact shared-secret reference
+     * @param context   invocation context
+     * @param timeout   operation timeout
+     * @return loader/parser stage or {@code null} when the loader returned no stage
+     */
+    private CompletionStage<Outcome<SecretLease>> resolveSecret(
+            final Credential.Reference reference,
+            final Context context,
+            final Timeout timeout) {
+        try {
+            return Outcome.mapStage(
+                    () -> services.secretLoader()
+                            .load(new SecretLoader.Request(services.entry(), reference), context, timeout),
+                    loaded -> services.secretParser().parse(services.entry(), reference, loaded));
+        } catch (RuntimeException exception) {
+            return completed(Outcome.failed(failure(ErrorCode._503, "RADIUS shared-secret resolution failed")));
+        }
+    }
+
+    /**
+     * Converts a missing asynchronous Outcome into an operational failure value.
+     *
+     * @param outcome     candidate outcome
+     * @param description safe missing-value description
+     * @param <T>         success value type
+     * @return non-null outcome
+     */
+    private static <T> Outcome<T> safe(final Outcome<T> outcome, final String description) {
+        return outcome == null ? Outcome.failed(failure(ErrorCode._503, description)) : outcome;
+    }
+
+    /**
+     * Removes RFC 9765 invalid Message-Authenticator Attributes before external processing.
+     *
+     * @param request RADIUS/1.1 request
+     * @return sanitized request with the original Token
+     */
+    private static AccessRequest sanitize(final AccessRequest request) {
+        return new AccessRequest(request.header(), request.attributes().stream()
+                .filter(attribute -> attribute.type().value() != Radius.Attributes.MESSAGE_AUTHENTICATOR).toList());
+    }
+
+    /**
      * Uses and closes the independent response-signing lease in one synchronous continuation.
      *
      * @param response correlated response
@@ -408,21 +421,13 @@ public class AccessService {
     }
 
     /**
-     * Validates version selection, RADIUS/1.1 trusted transport, and server version policy.
+     * Creates an operational failure whose external wire action is silent discard.
      *
-     * @param request Access request
-     * @param context invocation context
-     * @return whether transport and header may be processed
+     * @param description safe fixed description
+     * @return already completed failure stage
      */
-    private boolean validTransport(final AccessRequest request, final Context context) {
-        if (!options.versions().contains(request.header().version())) {
-            return false;
-        }
-        if (request.header().version() == RadiusPacket.Version.RADIUS_1_0) {
-            return true;
-        }
-        return context.network().connection().isPresent()
-                && context.network().connection().getOrThrow().transport() == Endpoint.Transport.RADIUS_TLS;
+    private static CompletionStage<Outcome<RadiusPacket>> unavailable(final String description) {
+        return completed(Outcome.failed(failure(ErrorCode._503, description)));
     }
 
     /**
@@ -452,25 +457,21 @@ public class AccessService {
     }
 
     /**
-     * Loads and parses one shared secret while converting synchronous loader failure into a closed stage.
+     * Validates version selection, RADIUS/1.1 trusted transport, and server version policy.
      *
-     * @param reference exact shared-secret reference
-     * @param context   invocation context
-     * @param timeout   operation timeout
-     * @return loader/parser stage or {@code null} when the loader returned no stage
+     * @param request Access request
+     * @param context invocation context
+     * @return whether transport and header may be processed
      */
-    private CompletionStage<Outcome<SecretLease>> resolveSecret(
-            final Credential.Reference reference,
-            final Context context,
-            final Timeout timeout) {
-        try {
-            return Outcome.mapStage(
-                    () -> services.secretLoader()
-                            .load(new SecretLoader.Request(services.entry(), reference), context, timeout),
-                    loaded -> services.secretParser().parse(services.entry(), reference, loaded));
-        } catch (RuntimeException exception) {
-            return completed(Outcome.failed(failure(ErrorCode._503, "RADIUS shared-secret resolution failed")));
+    private boolean validTransport(final AccessRequest request, final Context context) {
+        if (!options.versions().contains(request.header().version())) {
+            return false;
         }
+        if (request.header().version() == Protocol.RADIUS_1_0) {
+            return true;
+        }
+        return context.network().connection().isPresent()
+                && context.network().connection().getOrThrow().transport() == Endpoint.Transport.RADIUS_TLS;
     }
 
 }

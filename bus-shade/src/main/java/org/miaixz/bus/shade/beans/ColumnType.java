@@ -27,17 +27,17 @@ package org.miaixz.bus.shade.beans;
 public interface ColumnType {
 
     /**
-     * Retrieves the field type.
-     *
-     * @return The field type as a String.
-     */
-    String getType();
-
-    /**
      * Retrieves the fully qualified name of the field type.
      *
      * @return The fully qualified name of the field type as a String.
      */
     String getPkg();
+
+    /**
+     * Retrieves the field type.
+     *
+     * @return The field type as a String.
+     */
+    String getType();
 
 }

@@ -38,8 +38,6 @@ public class Charter {
 
     /**
      * Operation type group.
-     *
-     * @author Kimi Liu
      */
     public enum Group {
 
@@ -67,8 +65,6 @@ public class Charter {
      * Each constant represents a stable capability shape that dialects can advertise and providers can switch on when
      * building SQL for a specific database family.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Accessors(fluent = true)
@@ -257,8 +253,6 @@ public class Charter {
 
     /**
      * Entity schema initialization mode.
-     *
-     * @author Kimi Liu
      */
     public enum Schema {
 
@@ -291,8 +285,6 @@ public class Charter {
 
     /**
      * Common column modification shapes used by concrete dialects.
-     *
-     * @author Kimi Liu
      */
     public enum Modify {
 
@@ -325,8 +317,6 @@ public class Charter {
 
     /**
      * Risk level for a schema change.
-     *
-     * @author Kimi Liu
      */
     public enum Risk {
 
@@ -349,8 +339,6 @@ public class Charter {
 
     /**
      * Handler operation type used by mapper handler indexing.
-     *
-     * @author Kimi Liu
      */
     public enum Handler {
 
@@ -382,8 +370,6 @@ public class Charter {
      * <p>
      * Defines common ways to isolate tenant data across datasources, schemas, or tenant columns.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @Getter
     public enum Isolation {

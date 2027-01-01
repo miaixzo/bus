@@ -139,59 +139,6 @@ public class DnsCodec {
     }
 
     /**
-     * Validates an unsigned 8-bit DNS wire value.
-     *
-     * @param value candidate value
-     * @param name  diagnostic name
-     * @return validated value
-     */
-    public static int validateUnsignedByte(final int value, final String name) {
-        if (value < Normal._0 || value > UNSIGNED_BYTE_MAX) {
-            throw new ValidateException(name + " must be an unsigned 8-bit value");
-        }
-        return value;
-    }
-
-    /**
-     * Validates an unsigned 16-bit DNS wire value.
-     *
-     * @param value candidate value
-     * @param name  diagnostic name
-     * @return validated value
-     */
-    public static int validateUnsignedShort(final int value, final String name) {
-        if (value < Normal._0 || value > UNSIGNED_SHORT_MAX) {
-            throw new ValidateException(name + " must be an unsigned 16-bit value");
-        }
-        return value;
-    }
-
-    /**
-     * Validates an unsigned 32-bit DNS wire value.
-     *
-     * @param value candidate value
-     * @param name  diagnostic name
-     * @return validated value
-     */
-    public static long validateUnsignedInt(final long value, final String name) {
-        if (value < 0L || value > UNSIGNED_INT_MAX) {
-            throw new ValidateException(name + " must be an unsigned 32-bit value");
-        }
-        return value;
-    }
-
-    /**
-     * Validates an optional unsigned 32-bit DNS wire value.
-     *
-     * @param value candidate value, or {@code null}
-     * @param name  diagnostic name
-     * @return validated value, or {@code null}
-     */
-    public static Long validateOptionalUnsignedInt(final Long value, final String name) {
-        return value == null ? null : validateUnsignedInt(value, name);
-    }
-
-    /**
      * Compares two byte arrays as unsigned DNS canonical byte sequences.
      *
      * @param left  left bytes
@@ -315,6 +262,28 @@ public class DnsCodec {
     }
 
     /**
+     * Encodes a minimal format-error response from an invalid query.
+     *
+     * @param message original DNS message bytes
+     * @return DNS FORMERR response containing the original id when present
+     */
+    public static byte[] encodeFormatError(final byte[] message) {
+        final int id = message == null || message.length < 2 ? 0 : readUnsignedShort(message, 0);
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            output.writeShort(id);
+            output.writeShort(FLAG_QR | DnsResponseCode.FORMERR.code());
+            output.writeShort(0);
+            output.writeShort(0);
+            output.writeShort(0);
+            output.writeShort(0);
+        } catch (final IOException e) {
+            throw new ProtocolException("Unable to encode DNS format error", e);
+        }
+        return bytes.toByteArray();
+    }
+
+    /**
      * Encodes a DNS response.
      *
      * @param response response model
@@ -354,232 +323,167 @@ public class DnsCodec {
     }
 
     /**
-     * Encodes a minimal format-error response from an invalid query.
+     * Reads an unsigned byte from a byte array.
      *
-     * @param message original DNS message bytes
-     * @return DNS FORMERR response containing the original id when present
+     * @param bytes  source bytes
+     * @param offset source offset
+     * @return unsigned 8-bit value
      */
-    public static byte[] encodeFormatError(final byte[] message) {
-        final int id = message == null || message.length < 2 ? 0 : readUnsignedShort(message, 0);
+    public static int readUnsignedByte(final byte[] bytes, final int offset) {
+        return bytes[offset] & 0xff;
+    }
+
+    /**
+     * Reads an unsigned int from a byte array.
+     *
+     * @param bytes  source bytes
+     * @param offset source offset
+     * @return unsigned 32-bit value represented as a Java long
+     */
+    public static long readUnsignedInt(final byte[] bytes, final int offset) {
+        return ((long) readUnsignedShort(bytes, offset) << 16) | readUnsignedShort(bytes, offset + 2);
+    }
+
+    /**
+     * Reads an unsigned short from a byte array.
+     *
+     * @param bytes  source bytes
+     * @param offset source offset
+     * @return unsigned 16-bit value
+     */
+    public static int readUnsignedShort(final byte[] bytes, final int offset) {
+        return ((bytes[offset] & 0xff) << 8) | (bytes[offset + 1] & 0xff);
+    }
+
+    /**
+     * Validates an optional unsigned 32-bit DNS wire value.
+     *
+     * @param value candidate value, or {@code null}
+     * @param name  diagnostic name
+     * @return validated value, or {@code null}
+     */
+    public static Long validateOptionalUnsignedInt(final Long value, final String name) {
+        return value == null ? null : validateUnsignedInt(value, name);
+    }
+
+    /**
+     * Validates an unsigned 8-bit DNS wire value.
+     *
+     * @param value candidate value
+     * @param name  diagnostic name
+     * @return validated value
+     */
+    public static int validateUnsignedByte(final int value, final String name) {
+        if (value < Normal._0 || value > UNSIGNED_BYTE_MAX) {
+            throw new ValidateException(name + " must be an unsigned 8-bit value");
+        }
+        return value;
+    }
+
+    /**
+     * Validates an unsigned 32-bit DNS wire value.
+     *
+     * @param value candidate value
+     * @param name  diagnostic name
+     * @return validated value
+     */
+    public static long validateUnsignedInt(final long value, final String name) {
+        if (value < 0L || value > UNSIGNED_INT_MAX) {
+            throw new ValidateException(name + " must be an unsigned 32-bit value");
+        }
+        return value;
+    }
+
+    /**
+     * Validates an unsigned 16-bit DNS wire value.
+     *
+     * @param value candidate value
+     * @param name  diagnostic name
+     * @return validated value
+     */
+    public static int validateUnsignedShort(final int value, final String name) {
+        if (value < Normal._0 || value > UNSIGNED_SHORT_MAX) {
+            throw new ValidateException(name + " must be an unsigned 16-bit value");
+        }
+        return value;
+    }
+
+    /**
+     * Writes an unsigned short to a byte array.
+     *
+     * @param bytes  target bytes
+     * @param offset target offset
+     * @param value  unsigned 16-bit value
+     */
+    public static void writeUnsignedShort(final byte[] bytes, final int offset, final int value) {
+        validateUnsignedShort(value, "DNS unsigned short");
+        bytes[offset] = (byte) ((value >>> 8) & 0xff);
+        bytes[offset + 1] = (byte) (value & 0xff);
+    }
+
+    /**
+     * Canonicalizes NAPTR RDATA.
+     *
+     * @param message complete DNS message
+     * @param offset  first RDATA byte
+     * @param end     exclusive RDATA end offset
+     * @return uncompressed NAPTR RDATA
+     */
+    private static byte[] canonicalNaptrRdata(final byte[] message, final int offset, final int end) {
+        if (offset + 4 > end) {
+            throw new ProtocolException("DNS NAPTR RDATA is truncated");
+        }
+        final CharacterStringState flags = readCharacterString(message, offset + 4, end);
+        final CharacterStringState service = readCharacterString(message, flags.nextOffset, end);
+        final CharacterStringState regexp = readCharacterString(message, service.nextOffset, end);
+        final DnsName.ReadResult replacement = DnsName.read(message, regexp.nextOffset);
+        if (replacement.nextOffset() != end) {
+            throw new ProtocolException("DNS NAPTR RDATA contains trailing bytes");
+        }
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream output = new DataOutputStream(bytes)) {
-            output.writeShort(id);
-            output.writeShort(FLAG_QR | DnsResponseCode.FORMERR.code());
-            output.writeShort(0);
-            output.writeShort(0);
-            output.writeShort(0);
-            output.writeShort(0);
+            output.write(message, offset, 4);
+            output.write(flags.bytes);
+            output.write(service.bytes);
+            output.write(regexp.bytes);
+            DnsName.write(output, replacement.name());
         } catch (final IOException e) {
-            throw new ProtocolException("Unable to encode DNS format error", e);
+            throw new ProtocolException("Unable to canonicalize DNS NAPTR RDATA", e);
         }
         return bytes.toByteArray();
     }
 
     /**
-     * Writes the DNS response header.
+     * Canonicalizes RDATA that contains fixed leading bytes, one DNS name, and optional trailing bytes.
      *
-     * @param output   target stream
-     * @param response response model
-     * @throws IOException if the target stream rejects bytes
+     * @param message     complete DNS message
+     * @param offset      first RDATA byte
+     * @param end         exclusive RDATA end offset
+     * @param prefixBytes number of fixed bytes before the domain name
+     * @param typeName    diagnostic record type name
+     * @return uncompressed RDATA
      */
-    private static void writeHeader(final DataOutputStream output, final DnsResponse response) throws IOException {
-        int flags = FLAG_QR | (response.query().opcode() << OPCODE_SHIFT) | response.responseCode().code();
-        if (response.query().recursionDesired()) {
-            flags |= FLAG_RD;
-        }
-        if (response.authoritative()) {
-            flags |= FLAG_AA;
-        }
-        if (response.recursionAvailable()) {
-            flags |= FLAG_RA;
-        }
-        if (response.authenticData()) {
-            flags |= FLAG_AD;
-        }
-        if (response.query().checkingDisabled()) {
-            flags |= FLAG_CD;
-        }
-        if (response.truncatedFlag()) {
-            flags |= FLAG_TC;
-        }
-        output.writeShort(response.query().id());
-        output.writeShort(flags);
-        output.writeShort(1);
-        output.writeShort(response.answers().size());
-        output.writeShort(response.authorities().size());
-        output.writeShort(response.additionals().size() + (response.query().edns() ? 1 : 0));
-    }
-
-    /**
-     * Writes one DNS question.
-     *
-     * @param output   target stream
-     * @param question question to encode
-     * @throws IOException if the target stream rejects bytes
-     */
-    private static void writeQuestion(final DataOutputStream output, final DnsQuestion question) throws IOException {
-        DnsName.write(output, question.name());
-        output.writeShort(question.typeCode());
-        output.writeShort(question.recordClass());
-    }
-
-    /**
-     * Reads one DNS question from a message.
-     *
-     * @param message complete DNS message
-     * @param offset  question owner offset
-     * @return decoded question and next offset
-     */
-    private static QuestionState readQuestion(final byte[] message, final int offset) {
-        final DnsName.ReadResult name = DnsName.read(message, offset);
-        final int cursor = name.nextOffset();
-        if (cursor + 4 > message.length) {
-            throw new ProtocolException("DNS question is truncated");
-        }
-        return new QuestionState(new DnsQuestion(name.name(), readUnsignedShort(message, cursor),
-                readUnsignedShort(message, cursor + 2)), cursor + 4);
-    }
-
-    /**
-     * Writes one record section.
-     *
-     * @param output  target stream
-     * @param records records to encode
-     * @throws IOException if the target stream rejects bytes
-     */
-    private static void writeRecords(final DataOutputStream output, final List<DnsRecord> records) throws IOException {
-        for (final DnsRecord record : records) {
-            DnsName.write(output, record.name());
-            output.writeShort(record.typeCode());
-            output.writeShort(record.recordClass());
-            output.writeInt((int) record.ttl());
-            final byte[] data = record.wireData();
-            output.writeShort(data.length);
-            output.write(data);
-        }
-    }
-
-    /**
-     * Reads a resource-record section.
-     *
-     * @param message complete DNS message
-     * @param offset  first section record offset
-     * @param count   record count
-     * @param skipOpt true to consume EDNS OPT while omitting it from the returned records
-     * @return decoded records and next offset
-     */
-    private static RecordSectionState readSectionRecords(
+    private static byte[] canonicalPrefixedNameRdata(
             final byte[] message,
             final int offset,
-            final int count,
-            final boolean skipOpt) {
-        int cursor = offset;
-        final ArrayList<DnsRecord> records = new ArrayList<>(count);
-        for (int index = 0; index < count; index++) {
-            final ResourceRecordState state = readResourceRecord(message, cursor, skipOpt);
-            cursor = state.nextOffset;
-            if (state.record != null) {
-                records.add(state.record);
+            final int end,
+            final int prefixBytes,
+            final String typeName) {
+        if (offset + prefixBytes >= end) {
+            throw new ProtocolException("DNS " + typeName + " RDATA is truncated");
+        }
+        final DnsName.ReadResult target = DnsName.read(message, offset + prefixBytes);
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            output.write(message, offset, prefixBytes);
+            DnsName.write(output, target.name());
+            if (target.nextOffset() < end) {
+                output.write(message, target.nextOffset(), end - target.nextOffset());
             }
+        } catch (final IOException e) {
+            throw new ProtocolException("Unable to canonicalize DNS " + typeName + " RDATA", e);
         }
-        return new RecordSectionState(List.copyOf(records), cursor);
-    }
-
-    /**
-     * Reads an RFC 2136 Dynamic Update command from the records following the zone section.
-     *
-     * @param message           complete DNS message
-     * @param offset            first prerequisite record offset
-     * @param zone              decoded zone section question
-     * @param prerequisiteCount prerequisite record count
-     * @param updateCount       update record count
-     * @param additionalCount   additional record count
-     * @return structured update command and EDNS state
-     */
-    private static UpdateCommandState readUpdateCommand(
-            final byte[] message,
-            final int offset,
-            final DnsQuestion zone,
-            final int prerequisiteCount,
-            final int updateCount,
-            final int additionalCount) {
-        if (zone.typeCode() != DnsRecordType.SOA.code()) {
-            throw new ProtocolException("DNS update zone type must be SOA");
-        }
-        final RecordSectionState prerequisites = readSectionRecords(message, offset, prerequisiteCount, false);
-        final RecordSectionState updates = readSectionRecords(message, prerequisites.nextOffset, updateCount, false);
-        final EdnsState edns = readAdditionals(message, updates.nextOffset, additionalCount);
-        return new UpdateCommandState(new DnsUpdateCommand(zone, null, message,
-                updatePrerequisites(prerequisites.records, zone.recordClass()),
-                updateOperations(updates.records, zone.recordClass()), edns.records), edns);
-    }
-
-    /**
-     * Converts prerequisite records into RFC 2136 prerequisite entries.
-     *
-     * @param records   prerequisite records
-     * @param zoneClass zone class from the zone section
-     * @return immutable prerequisite entries
-     */
-    private static List<DnsUpdateCommand.Prerequisite> updatePrerequisites(
-            final List<DnsRecord> records,
-            final int zoneClass) {
-        final ArrayList<DnsUpdateCommand.Prerequisite> result = new ArrayList<>(records.size());
-        for (final DnsRecord record : records) {
-            result.add(DnsUpdateCommand.prerequisite(record, zoneClass));
-        }
-        return List.copyOf(result);
-    }
-
-    /**
-     * Converts update records into RFC 2136 update entries.
-     *
-     * @param records   update records
-     * @param zoneClass zone class from the zone section
-     * @return immutable update entries
-     */
-    private static List<DnsUpdateCommand.Update> updateOperations(final List<DnsRecord> records, final int zoneClass) {
-        final ArrayList<DnsUpdateCommand.Update> result = new ArrayList<>(records.size());
-        for (final DnsRecord record : records) {
-            result.add(DnsUpdateCommand.update(record, zoneClass));
-        }
-        return List.copyOf(result);
-    }
-
-    /**
-     * Reads one resource record.
-     *
-     * @param message complete DNS message
-     * @param offset  record owner offset
-     * @param skipOpt true to return {@code null} for EDNS OPT records
-     * @return decoded record and next offset
-     */
-    private static ResourceRecordState readResourceRecord(
-            final byte[] message,
-            final int offset,
-            final boolean skipOpt) {
-        final DnsName.ReadResult owner = DnsName.read(message, offset);
-        int cursor = owner.nextOffset();
-        if (cursor + 10 > message.length) {
-            throw new ProtocolException("DNS resource record is truncated");
-        }
-        final int typeCode = readUnsignedShort(message, cursor);
-        final int recordClass = readUnsignedShort(message, cursor + 2);
-        final long ttl = readUnsignedInt(message, cursor + 4);
-        final int length = readUnsignedShort(message, cursor + 8);
-        cursor += 10;
-        final int end = cursor + length;
-        if (end > message.length) {
-            throw new ProtocolException("DNS resource RDATA is truncated");
-        }
-        final DnsRecord record = skipOpt && typeCode == DnsRecordType.OPT.code() ? null
-                : DnsRecord.raw(
-                        owner.name(),
-                        typeCode,
-                        recordClass,
-                        ttl,
-                        canonicalRdata(message, cursor, length, typeCode));
-        return new ResourceRecordState(record, end);
+        return bytes.toByteArray();
     }
 
     /**
@@ -647,111 +551,6 @@ public class DnsCodec {
     }
 
     /**
-     * Canonicalizes RDATA that contains fixed leading bytes, one DNS name, and optional trailing bytes.
-     *
-     * @param message     complete DNS message
-     * @param offset      first RDATA byte
-     * @param end         exclusive RDATA end offset
-     * @param prefixBytes number of fixed bytes before the domain name
-     * @param typeName    diagnostic record type name
-     * @return uncompressed RDATA
-     */
-    private static byte[] canonicalPrefixedNameRdata(
-            final byte[] message,
-            final int offset,
-            final int end,
-            final int prefixBytes,
-            final String typeName) {
-        if (offset + prefixBytes >= end) {
-            throw new ProtocolException("DNS " + typeName + " RDATA is truncated");
-        }
-        final DnsName.ReadResult target = DnsName.read(message, offset + prefixBytes);
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream output = new DataOutputStream(bytes)) {
-            output.write(message, offset, prefixBytes);
-            DnsName.write(output, target.name());
-            if (target.nextOffset() < end) {
-                output.write(message, target.nextOffset(), end - target.nextOffset());
-            }
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to canonicalize DNS " + typeName + " RDATA", e);
-        }
-        return bytes.toByteArray();
-    }
-
-    /**
-     * Canonicalizes NAPTR RDATA.
-     *
-     * @param message complete DNS message
-     * @param offset  first RDATA byte
-     * @param end     exclusive RDATA end offset
-     * @return uncompressed NAPTR RDATA
-     */
-    private static byte[] canonicalNaptrRdata(final byte[] message, final int offset, final int end) {
-        if (offset + 4 > end) {
-            throw new ProtocolException("DNS NAPTR RDATA is truncated");
-        }
-        final CharacterStringState flags = readCharacterString(message, offset + 4, end);
-        final CharacterStringState service = readCharacterString(message, flags.nextOffset, end);
-        final CharacterStringState regexp = readCharacterString(message, service.nextOffset, end);
-        final DnsName.ReadResult replacement = DnsName.read(message, regexp.nextOffset);
-        if (replacement.nextOffset() != end) {
-            throw new ProtocolException("DNS NAPTR RDATA contains trailing bytes");
-        }
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream output = new DataOutputStream(bytes)) {
-            output.write(message, offset, 4);
-            output.write(flags.bytes);
-            output.write(service.bytes);
-            output.write(regexp.bytes);
-            DnsName.write(output, replacement.name());
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to canonicalize DNS NAPTR RDATA", e);
-        }
-        return bytes.toByteArray();
-    }
-
-    /**
-     * Reads one DNS character-string from RDATA.
-     *
-     * @param message complete DNS message
-     * @param offset  first character-string byte
-     * @param end     exclusive RDATA end offset
-     * @return copied character-string bytes and next offset
-     */
-    private static CharacterStringState readCharacterString(final byte[] message, final int offset, final int end) {
-        if (offset >= end) {
-            throw new ProtocolException("DNS character-string is missing");
-        }
-        final int length = readUnsignedByte(message, offset);
-        if (offset + 1 + length > end) {
-            throw new ProtocolException("DNS character-string is truncated");
-        }
-        return new CharacterStringState(Arrays.copyOfRange(message, offset, offset + 1 + length), offset + 1 + length);
-    }
-
-    /**
-     * Writes the response EDNS OPT pseudo-record when the query used EDNS.
-     *
-     * @param output   target stream
-     * @param response response model
-     * @throws IOException if the target stream rejects bytes
-     */
-    private static void writeOpt(final DataOutputStream output, final DnsResponse response) throws IOException {
-        final DnsQuery query = response.query();
-        if (!query.edns()) {
-            return;
-        }
-        DnsName.write(output, DnsName.ROOT);
-        output.writeShort(DnsRecordType.OPT.code());
-        output.writeShort(query.ednsUdpPayloadSize());
-        output.writeInt(query.dnssecOk() ? EDNS_FLAG_DO : 0);
-        final byte[] options = ednsOptions(response);
-        output.writeShort(options.length);
-        output.write(options);
-    }
-
-    /**
      * Encodes EDNS option data for a response.
      *
      * @param response response model
@@ -766,51 +565,6 @@ public class DnsCodec {
             writeExtendedErrorOption(output, response.extendedError());
         }
         return bytes.toByteArray();
-    }
-
-    /**
-     * Writes an EDNS Client Subnet option.
-     *
-     * @param output       target stream
-     * @param clientSubnet client subnet value, or {@code null}
-     * @throws IOException if the target stream rejects bytes
-     */
-    private static void writeClientSubnetOption(final DataOutputStream output, final DnsClientSubnet clientSubnet)
-            throws IOException {
-        if (clientSubnet == null) {
-            return;
-        }
-        final ByteArrayOutputStream dataBytes = new ByteArrayOutputStream();
-        try (DataOutputStream data = new DataOutputStream(dataBytes)) {
-            data.writeShort(clientSubnet.family());
-            data.writeByte(clientSubnet.sourcePrefixLength());
-            data.writeByte(clientSubnet.scopePrefixLength());
-            data.write(clientSubnet.wireAddress());
-        }
-        final byte[] data = dataBytes.toByteArray();
-        output.writeShort(EDNS_OPTION_CLIENT_SUBNET);
-        output.writeShort(data.length);
-        output.write(data);
-    }
-
-    /**
-     * Writes an EDNS Extended DNS Error option.
-     *
-     * @param output        target stream
-     * @param extendedError extended error value, or {@code null}
-     * @throws IOException if the target stream rejects bytes
-     */
-    private static void writeExtendedErrorOption(final DataOutputStream output, final DnsExtendedError extendedError)
-            throws IOException {
-        if (extendedError == null) {
-            return;
-        }
-        final byte[] text = extendedError.text() == null ? Normal.EMPTY_BYTE_ARRAY
-                : extendedError.text().getBytes(Charset.UTF_8);
-        output.writeShort(EDNS_OPTION_EXTENDED_DNS_ERROR);
-        output.writeShort(Short.BYTES + text.length);
-        output.writeShort(extendedError.code());
-        output.write(text);
     }
 
     /**
@@ -881,6 +635,209 @@ public class DnsCodec {
     }
 
     /**
+     * Reads one DNS character-string from RDATA.
+     *
+     * @param message complete DNS message
+     * @param offset  first character-string byte
+     * @param end     exclusive RDATA end offset
+     * @return copied character-string bytes and next offset
+     */
+    private static CharacterStringState readCharacterString(final byte[] message, final int offset, final int end) {
+        if (offset >= end) {
+            throw new ProtocolException("DNS character-string is missing");
+        }
+        final int length = readUnsignedByte(message, offset);
+        if (offset + 1 + length > end) {
+            throw new ProtocolException("DNS character-string is truncated");
+        }
+        return new CharacterStringState(Arrays.copyOfRange(message, offset, offset + 1 + length), offset + 1 + length);
+    }
+
+    /**
+     * Reads one EDNS Client Subnet option.
+     *
+     * @param message complete DNS message
+     * @param offset  option payload offset
+     * @param length  option payload length
+     * @return decoded client subnet
+     */
+    private static DnsClientSubnet readClientSubnetOption(final byte[] message, final int offset, final int length) {
+        if (length < 4) {
+            throw new ProtocolException("DNS EDNS Client Subnet option is truncated");
+        }
+        final int family = readUnsignedShort(message, offset);
+        final int sourcePrefixLength = readUnsignedByte(message, offset + 2);
+        final int scopePrefixLength = readUnsignedByte(message, offset + 3);
+        final int addressLength = length - 4;
+        final byte[] address = new byte[addressLength];
+        System.arraycopy(message, offset + 4, address, 0, addressLength);
+        return DnsClientSubnet.fromWire(family, sourcePrefixLength, scopePrefixLength, address);
+    }
+
+    /**
+     * Reads EDNS options from an OPT record.
+     *
+     * @param message complete DNS message
+     * @param offset  first option offset
+     * @param length  total option data length
+     * @return client subnet option, or {@code null}
+     */
+    private static DnsClientSubnet readEdnsOptions(final byte[] message, final int offset, final int length) {
+        int cursor = offset;
+        final int end = offset + length;
+        DnsClientSubnet clientSubnet = null;
+        while (cursor < end) {
+            if (cursor + 4 > end) {
+                throw new ProtocolException("DNS EDNS option header is truncated");
+            }
+            final int optionCode = readUnsignedShort(message, cursor);
+            final int optionLength = readUnsignedShort(message, cursor + 2);
+            cursor += 4;
+            if (cursor + optionLength > end) {
+                throw new ProtocolException("DNS EDNS option data is truncated");
+            }
+            if (optionCode == EDNS_OPTION_CLIENT_SUBNET) {
+                if (clientSubnet != null) {
+                    throw new ProtocolException("DNS query contains multiple EDNS Client Subnet options");
+                }
+                clientSubnet = readClientSubnetOption(message, cursor, optionLength);
+            }
+            cursor += optionLength;
+        }
+        return clientSubnet;
+    }
+
+    /**
+     * Reads the authority SOA carried by an IXFR query.
+     *
+     * @param message  complete DNS message
+     * @param offset   first authority record offset
+     * @param zoneName query zone name
+     * @return parsed IXFR state
+     */
+    private static IxfrState readIxfrAuthority(final byte[] message, final int offset, final String zoneName) {
+        final DnsName.ReadResult owner = DnsName.read(message, offset);
+        int cursor = owner.nextOffset();
+        if (!owner.name().equals(zoneName)) {
+            throw new ProtocolException("DNS IXFR authority SOA owner must match the query zone");
+        }
+        if (cursor + 10 > message.length) {
+            throw new ProtocolException("DNS IXFR authority record is truncated");
+        }
+        final int typeCode = readUnsignedShort(message, cursor);
+        final int recordClass = readUnsignedShort(message, cursor + 2);
+        final int length = readUnsignedShort(message, cursor + 8);
+        cursor += 10;
+        if (typeCode != DnsRecordType.SOA.code()) {
+            throw new ProtocolException("DNS IXFR authority record must be SOA");
+        }
+        if (recordClass != DnsRecord.CLASS_IN) {
+            throw new ProtocolException("DNS IXFR authority SOA class must be IN");
+        }
+        if (cursor + length > message.length) {
+            throw new ProtocolException("DNS IXFR authority SOA RDATA is truncated");
+        }
+        return new IxfrState(readSoaSerial(message, cursor, length), cursor + length);
+    }
+
+    /**
+     * Reads one DNS question from a message.
+     *
+     * @param message complete DNS message
+     * @param offset  question owner offset
+     * @return decoded question and next offset
+     */
+    private static QuestionState readQuestion(final byte[] message, final int offset) {
+        final DnsName.ReadResult name = DnsName.read(message, offset);
+        final int cursor = name.nextOffset();
+        if (cursor + 4 > message.length) {
+            throw new ProtocolException("DNS question is truncated");
+        }
+        return new QuestionState(new DnsQuestion(name.name(), readUnsignedShort(message, cursor),
+                readUnsignedShort(message, cursor + 2)), cursor + 4);
+    }
+
+    /**
+     * Reads one resource record.
+     *
+     * @param message complete DNS message
+     * @param offset  record owner offset
+     * @param skipOpt true to return {@code null} for EDNS OPT records
+     * @return decoded record and next offset
+     */
+    private static ResourceRecordState readResourceRecord(
+            final byte[] message,
+            final int offset,
+            final boolean skipOpt) {
+        final DnsName.ReadResult owner = DnsName.read(message, offset);
+        int cursor = owner.nextOffset();
+        if (cursor + 10 > message.length) {
+            throw new ProtocolException("DNS resource record is truncated");
+        }
+        final int typeCode = readUnsignedShort(message, cursor);
+        final int recordClass = readUnsignedShort(message, cursor + 2);
+        final long ttl = readUnsignedInt(message, cursor + 4);
+        final int length = readUnsignedShort(message, cursor + 8);
+        cursor += 10;
+        final int end = cursor + length;
+        if (end > message.length) {
+            throw new ProtocolException("DNS resource RDATA is truncated");
+        }
+        final DnsRecord record = skipOpt && typeCode == DnsRecordType.OPT.code() ? null
+                : DnsRecord.raw(
+                        owner.name(),
+                        typeCode,
+                        recordClass,
+                        ttl,
+                        canonicalRdata(message, cursor, length, typeCode));
+        return new ResourceRecordState(record, end);
+    }
+
+    /**
+     * Reads a resource-record section.
+     *
+     * @param message complete DNS message
+     * @param offset  first section record offset
+     * @param count   record count
+     * @param skipOpt true to consume EDNS OPT while omitting it from the returned records
+     * @return decoded records and next offset
+     */
+    private static RecordSectionState readSectionRecords(
+            final byte[] message,
+            final int offset,
+            final int count,
+            final boolean skipOpt) {
+        int cursor = offset;
+        final ArrayList<DnsRecord> records = new ArrayList<>(count);
+        for (int index = 0; index < count; index++) {
+            final ResourceRecordState state = readResourceRecord(message, cursor, skipOpt);
+            cursor = state.nextOffset;
+            if (state.record != null) {
+                records.add(state.record);
+            }
+        }
+        return new RecordSectionState(List.copyOf(records), cursor);
+    }
+
+    /**
+     * Reads the serial from SOA RDATA.
+     *
+     * @param message complete DNS message
+     * @param offset  SOA RDATA offset
+     * @param length  SOA RDATA length
+     * @return unsigned 32-bit SOA serial
+     */
+    private static long readSoaSerial(final byte[] message, final int offset, final int length) {
+        final int end = offset + length;
+        final DnsName.ReadResult primary = DnsName.read(message, offset);
+        final DnsName.ReadResult responsible = DnsName.read(message, primary.nextOffset());
+        if (responsible.nextOffset() + 20 > end) {
+            throw new ProtocolException("DNS SOA RDATA is truncated");
+        }
+        return readUnsignedInt(message, responsible.nextOffset());
+    }
+
+    /**
      * Reads a TSIG additional pseudo-record.
      *
      * @param message     complete DNS message
@@ -931,125 +888,32 @@ public class DnsCodec {
     }
 
     /**
-     * Copies a DNS message without the final TSIG record and decrements ARCOUNT.
+     * Reads an RFC 2136 Dynamic Update command from the records following the zone section.
      *
-     * @param message     original signed DNS message
-     * @param recordStart offset at which the final TSIG record starts
-     * @return unsigned DNS message bytes
+     * @param message           complete DNS message
+     * @param offset            first prerequisite record offset
+     * @param zone              decoded zone section question
+     * @param prerequisiteCount prerequisite record count
+     * @param updateCount       update record count
+     * @param additionalCount   additional record count
+     * @return structured update command and EDNS state
      */
-    private static byte[] unsignedMessage(final byte[] message, final int recordStart) {
-        final byte[] unsigned = Arrays.copyOf(message, recordStart);
-        final int additionalCount = readUnsignedShort(unsigned, 10);
-        if (additionalCount <= 0) {
-            throw new ProtocolException("DNS TSIG message has no additional count to decrement");
+    private static UpdateCommandState readUpdateCommand(
+            final byte[] message,
+            final int offset,
+            final DnsQuestion zone,
+            final int prerequisiteCount,
+            final int updateCount,
+            final int additionalCount) {
+        if (zone.typeCode() != DnsRecordType.SOA.code()) {
+            throw new ProtocolException("DNS update zone type must be SOA");
         }
-        writeUnsignedShort(unsigned, 10, additionalCount - 1);
-        return unsigned;
-    }
-
-    /**
-     * Reads EDNS options from an OPT record.
-     *
-     * @param message complete DNS message
-     * @param offset  first option offset
-     * @param length  total option data length
-     * @return client subnet option, or {@code null}
-     */
-    private static DnsClientSubnet readEdnsOptions(final byte[] message, final int offset, final int length) {
-        int cursor = offset;
-        final int end = offset + length;
-        DnsClientSubnet clientSubnet = null;
-        while (cursor < end) {
-            if (cursor + 4 > end) {
-                throw new ProtocolException("DNS EDNS option header is truncated");
-            }
-            final int optionCode = readUnsignedShort(message, cursor);
-            final int optionLength = readUnsignedShort(message, cursor + 2);
-            cursor += 4;
-            if (cursor + optionLength > end) {
-                throw new ProtocolException("DNS EDNS option data is truncated");
-            }
-            if (optionCode == EDNS_OPTION_CLIENT_SUBNET) {
-                if (clientSubnet != null) {
-                    throw new ProtocolException("DNS query contains multiple EDNS Client Subnet options");
-                }
-                clientSubnet = readClientSubnetOption(message, cursor, optionLength);
-            }
-            cursor += optionLength;
-        }
-        return clientSubnet;
-    }
-
-    /**
-     * Reads one EDNS Client Subnet option.
-     *
-     * @param message complete DNS message
-     * @param offset  option payload offset
-     * @param length  option payload length
-     * @return decoded client subnet
-     */
-    private static DnsClientSubnet readClientSubnetOption(final byte[] message, final int offset, final int length) {
-        if (length < 4) {
-            throw new ProtocolException("DNS EDNS Client Subnet option is truncated");
-        }
-        final int family = readUnsignedShort(message, offset);
-        final int sourcePrefixLength = readUnsignedByte(message, offset + 2);
-        final int scopePrefixLength = readUnsignedByte(message, offset + 3);
-        final int addressLength = length - 4;
-        final byte[] address = new byte[addressLength];
-        System.arraycopy(message, offset + 4, address, 0, addressLength);
-        return DnsClientSubnet.fromWire(family, sourcePrefixLength, scopePrefixLength, address);
-    }
-
-    /**
-     * Reads the authority SOA carried by an IXFR query.
-     *
-     * @param message  complete DNS message
-     * @param offset   first authority record offset
-     * @param zoneName query zone name
-     * @return parsed IXFR state
-     */
-    private static IxfrState readIxfrAuthority(final byte[] message, final int offset, final String zoneName) {
-        final DnsName.ReadResult owner = DnsName.read(message, offset);
-        int cursor = owner.nextOffset();
-        if (!owner.name().equals(zoneName)) {
-            throw new ProtocolException("DNS IXFR authority SOA owner must match the query zone");
-        }
-        if (cursor + 10 > message.length) {
-            throw new ProtocolException("DNS IXFR authority record is truncated");
-        }
-        final int typeCode = readUnsignedShort(message, cursor);
-        final int recordClass = readUnsignedShort(message, cursor + 2);
-        final int length = readUnsignedShort(message, cursor + 8);
-        cursor += 10;
-        if (typeCode != DnsRecordType.SOA.code()) {
-            throw new ProtocolException("DNS IXFR authority record must be SOA");
-        }
-        if (recordClass != DnsRecord.CLASS_IN) {
-            throw new ProtocolException("DNS IXFR authority SOA class must be IN");
-        }
-        if (cursor + length > message.length) {
-            throw new ProtocolException("DNS IXFR authority SOA RDATA is truncated");
-        }
-        return new IxfrState(readSoaSerial(message, cursor, length), cursor + length);
-    }
-
-    /**
-     * Reads the serial from SOA RDATA.
-     *
-     * @param message complete DNS message
-     * @param offset  SOA RDATA offset
-     * @param length  SOA RDATA length
-     * @return unsigned 32-bit SOA serial
-     */
-    private static long readSoaSerial(final byte[] message, final int offset, final int length) {
-        final int end = offset + length;
-        final DnsName.ReadResult primary = DnsName.read(message, offset);
-        final DnsName.ReadResult responsible = DnsName.read(message, primary.nextOffset());
-        if (responsible.nextOffset() + 20 > end) {
-            throw new ProtocolException("DNS SOA RDATA is truncated");
-        }
-        return readUnsignedInt(message, responsible.nextOffset());
+        final RecordSectionState prerequisites = readSectionRecords(message, offset, prerequisiteCount, false);
+        final RecordSectionState updates = readSectionRecords(message, prerequisites.nextOffset, updateCount, false);
+        final EdnsState edns = readAdditionals(message, updates.nextOffset, additionalCount);
+        return new UpdateCommandState(new DnsUpdateCommand(zone, null, message,
+                updatePrerequisites(prerequisites.records, zone.recordClass()),
+                updateOperations(updates.records, zone.recordClass()), edns.records), edns);
     }
 
     /**
@@ -1079,55 +943,189 @@ public class DnsCodec {
     }
 
     /**
-     * Reads an unsigned int from a byte array.
+     * Copies a DNS message without the final TSIG record and decrements ARCOUNT.
      *
-     * @param bytes  source bytes
-     * @param offset source offset
-     * @return unsigned 32-bit value represented as a Java long
+     * @param message     original signed DNS message
+     * @param recordStart offset at which the final TSIG record starts
+     * @return unsigned DNS message bytes
      */
-    public static long readUnsignedInt(final byte[] bytes, final int offset) {
-        return ((long) readUnsignedShort(bytes, offset) << 16) | readUnsignedShort(bytes, offset + 2);
+    private static byte[] unsignedMessage(final byte[] message, final int recordStart) {
+        final byte[] unsigned = Arrays.copyOf(message, recordStart);
+        final int additionalCount = readUnsignedShort(unsigned, 10);
+        if (additionalCount <= 0) {
+            throw new ProtocolException("DNS TSIG message has no additional count to decrement");
+        }
+        writeUnsignedShort(unsigned, 10, additionalCount - 1);
+        return unsigned;
     }
 
     /**
-     * Reads an unsigned short from a byte array.
+     * Converts update records into RFC 2136 update entries.
      *
-     * @param bytes  source bytes
-     * @param offset source offset
-     * @return unsigned 16-bit value
+     * @param records   update records
+     * @param zoneClass zone class from the zone section
+     * @return immutable update entries
      */
-    public static int readUnsignedShort(final byte[] bytes, final int offset) {
-        return ((bytes[offset] & 0xff) << 8) | (bytes[offset + 1] & 0xff);
+    private static List<DnsUpdateCommand.Update> updateOperations(final List<DnsRecord> records, final int zoneClass) {
+        final ArrayList<DnsUpdateCommand.Update> result = new ArrayList<>(records.size());
+        for (final DnsRecord record : records) {
+            result.add(DnsUpdateCommand.update(record, zoneClass));
+        }
+        return List.copyOf(result);
     }
 
     /**
-     * Reads an unsigned byte from a byte array.
+     * Converts prerequisite records into RFC 2136 prerequisite entries.
      *
-     * @param bytes  source bytes
-     * @param offset source offset
-     * @return unsigned 8-bit value
+     * @param records   prerequisite records
+     * @param zoneClass zone class from the zone section
+     * @return immutable prerequisite entries
      */
-    public static int readUnsignedByte(final byte[] bytes, final int offset) {
-        return bytes[offset] & 0xff;
+    private static List<DnsUpdateCommand.Prerequisite> updatePrerequisites(
+            final List<DnsRecord> records,
+            final int zoneClass) {
+        final ArrayList<DnsUpdateCommand.Prerequisite> result = new ArrayList<>(records.size());
+        for (final DnsRecord record : records) {
+            result.add(DnsUpdateCommand.prerequisite(record, zoneClass));
+        }
+        return List.copyOf(result);
     }
 
     /**
-     * Writes an unsigned short to a byte array.
+     * Writes an EDNS Client Subnet option.
      *
-     * @param bytes  target bytes
-     * @param offset target offset
-     * @param value  unsigned 16-bit value
+     * @param output       target stream
+     * @param clientSubnet client subnet value, or {@code null}
+     * @throws IOException if the target stream rejects bytes
      */
-    public static void writeUnsignedShort(final byte[] bytes, final int offset, final int value) {
-        validateUnsignedShort(value, "DNS unsigned short");
-        bytes[offset] = (byte) ((value >>> 8) & 0xff);
-        bytes[offset + 1] = (byte) (value & 0xff);
+    private static void writeClientSubnetOption(final DataOutputStream output, final DnsClientSubnet clientSubnet)
+            throws IOException {
+        if (clientSubnet == null) {
+            return;
+        }
+        final ByteArrayOutputStream dataBytes = new ByteArrayOutputStream();
+        try (DataOutputStream data = new DataOutputStream(dataBytes)) {
+            data.writeShort(clientSubnet.family());
+            data.writeByte(clientSubnet.sourcePrefixLength());
+            data.writeByte(clientSubnet.scopePrefixLength());
+            data.write(clientSubnet.wireAddress());
+        }
+        final byte[] data = dataBytes.toByteArray();
+        output.writeShort(EDNS_OPTION_CLIENT_SUBNET);
+        output.writeShort(data.length);
+        output.write(data);
+    }
+
+    /**
+     * Writes an EDNS Extended DNS Error option.
+     *
+     * @param output        target stream
+     * @param extendedError extended error value, or {@code null}
+     * @throws IOException if the target stream rejects bytes
+     */
+    private static void writeExtendedErrorOption(final DataOutputStream output, final DnsExtendedError extendedError)
+            throws IOException {
+        if (extendedError == null) {
+            return;
+        }
+        final byte[] text = extendedError.text() == null ? Normal.EMPTY_BYTE_ARRAY
+                : extendedError.text().getBytes(Charset.UTF_8);
+        output.writeShort(EDNS_OPTION_EXTENDED_DNS_ERROR);
+        output.writeShort(Short.BYTES + text.length);
+        output.writeShort(extendedError.code());
+        output.write(text);
+    }
+
+    /**
+     * Writes the DNS response header.
+     *
+     * @param output   target stream
+     * @param response response model
+     * @throws IOException if the target stream rejects bytes
+     */
+    private static void writeHeader(final DataOutputStream output, final DnsResponse response) throws IOException {
+        int flags = FLAG_QR | (response.query().opcode() << OPCODE_SHIFT) | response.responseCode().code();
+        if (response.query().recursionDesired()) {
+            flags |= FLAG_RD;
+        }
+        if (response.authoritative()) {
+            flags |= FLAG_AA;
+        }
+        if (response.recursionAvailable()) {
+            flags |= FLAG_RA;
+        }
+        if (response.authenticData()) {
+            flags |= FLAG_AD;
+        }
+        if (response.query().checkingDisabled()) {
+            flags |= FLAG_CD;
+        }
+        if (response.truncatedFlag()) {
+            flags |= FLAG_TC;
+        }
+        output.writeShort(response.query().id());
+        output.writeShort(flags);
+        output.writeShort(1);
+        output.writeShort(response.answers().size());
+        output.writeShort(response.authorities().size());
+        output.writeShort(response.additionals().size() + (response.query().edns() ? 1 : 0));
+    }
+
+    /**
+     * Writes the response EDNS OPT pseudo-record when the query used EDNS.
+     *
+     * @param output   target stream
+     * @param response response model
+     * @throws IOException if the target stream rejects bytes
+     */
+    private static void writeOpt(final DataOutputStream output, final DnsResponse response) throws IOException {
+        final DnsQuery query = response.query();
+        if (!query.edns()) {
+            return;
+        }
+        DnsName.write(output, DnsName.ROOT);
+        output.writeShort(DnsRecordType.OPT.code());
+        output.writeShort(query.ednsUdpPayloadSize());
+        output.writeInt(query.dnssecOk() ? EDNS_FLAG_DO : 0);
+        final byte[] options = ednsOptions(response);
+        output.writeShort(options.length);
+        output.write(options);
+    }
+
+    /**
+     * Writes one DNS question.
+     *
+     * @param output   target stream
+     * @param question question to encode
+     * @throws IOException if the target stream rejects bytes
+     */
+    private static void writeQuestion(final DataOutputStream output, final DnsQuestion question) throws IOException {
+        DnsName.write(output, question.name());
+        output.writeShort(question.typeCode());
+        output.writeShort(question.recordClass());
+    }
+
+    /**
+     * Writes one record section.
+     *
+     * @param output  target stream
+     * @param records records to encode
+     * @throws IOException if the target stream rejects bytes
+     */
+    private static void writeRecords(final DataOutputStream output, final List<DnsRecord> records) throws IOException {
+        for (final DnsRecord record : records) {
+            DnsName.write(output, record.name());
+            output.writeShort(record.typeCode());
+            output.writeShort(record.recordClass());
+            output.writeInt((int) record.ttl());
+            final byte[] data = record.wireData();
+            output.writeShort(data.length);
+            output.write(data);
+        }
     }
 
     /**
      * Decoded question state with the next parser offset.
-     *
-     * @author Kimi Liu
      */
     private static final class QuestionState {
 
@@ -1156,8 +1154,6 @@ public class DnsCodec {
 
     /**
      * Decoded record section state with the next parser offset.
-     *
-     * @author Kimi Liu
      */
     private static final class RecordSectionState {
 
@@ -1186,8 +1182,6 @@ public class DnsCodec {
 
     /**
      * Decoded resource-record state with the next parser offset.
-     *
-     * @author Kimi Liu
      */
     private static final class ResourceRecordState {
 
@@ -1216,8 +1210,6 @@ public class DnsCodec {
 
     /**
      * Decoded character-string state with the next parser offset.
-     *
-     * @author Kimi Liu
      */
     private static final class CharacterStringState {
 
@@ -1246,8 +1238,6 @@ public class DnsCodec {
 
     /**
      * Decoded EDNS state extracted from a query.
-     *
-     * @author Kimi Liu
      */
     private static final class EdnsState {
 
@@ -1314,8 +1304,6 @@ public class DnsCodec {
 
     /**
      * Decoded Dynamic Update command state.
-     *
-     * @author Kimi Liu
      */
     private static final class UpdateCommandState {
 
@@ -1344,8 +1332,6 @@ public class DnsCodec {
 
     /**
      * Decoded IXFR authority state extracted from a query.
-     *
-     * @author Kimi Liu
      */
     private static final class IxfrState {
 

@@ -20,7 +20,6 @@
 package org.miaixz.bus.auth.source.protocol.oauth2.codec;
 
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,6 +30,7 @@ import org.miaixz.bus.auth.codec.NameValue;
 import org.miaixz.bus.auth.codec.QueryCodec;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationCodeResponse;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationErrorResponse;
+import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationRequest;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationResponse;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.core.lang.Assert;
@@ -56,6 +56,42 @@ public class AuthorizationResponseEncoder {
      */
     public AuthorizationResponseEncoder() {
         // No initialization required.
+    }
+
+    /**
+     * Appends a standard success or error response to an already validated redirect URI.
+     *
+     * @param request     originating Fabric authorization request
+     * @param redirectUri exact redirect URI validated by the authorization service
+     * @param response    standard authorization success or error response
+     * @return complete empty HTTP 302 response
+     * @throws IllegalArgumentException if an argument is {@code null} or redirect text is blank
+     * @throws ValidateException        if the redirect or an extension cannot be represented safely
+     */
+    public Response encode(final Request request, final String redirectUri, final AuthorizationResponse response) {
+        Assert.notNull(request, "OAuth 2.x authorization HTTP request must not be null");
+        Assert.notBlank(redirectUri, "OAuth 2.x authorization redirect URI must not be blank");
+        Assert.notNull(response, "OAuth 2.x authorization response must not be null");
+        final List<NameValue> parameters = parameters(response);
+        final URI target = AuthorizationRequest.responseTarget(
+                redirectUri,
+                name -> response instanceof AuthorizationErrorResponse && OAuth2.Parameters.authorizationError(name)
+                        || parameters.stream().anyMatch(field -> name.equals(field.name())));
+        final String encoded = new QueryCodec().encode(parameters);
+        final String separator = target.getRawQuery() == null ? Symbol.QUESTION_MARK
+                : target.getRawQuery().isEmpty() || target.getRawQuery().endsWith(Symbol.AND) ? Normal.EMPTY
+                        : Symbol.AND;
+        final String location = redirectUri + separator + encoded;
+        return Response.builder().request(request).code(Http.Status.FOUND)
+                .headers(
+                        Headers.of(
+                                Http.Header.LOCATION,
+                                location,
+                                Http.Header.CACHE_CONTROL,
+                                Http.Cache.NO_STORE,
+                                Http.Header.PRAGMA,
+                                Http.Cache.NO_CACHE))
+                .build();
     }
 
     /**
@@ -103,79 +139,6 @@ public class AuthorizationResponseEncoder {
             default -> throw new IllegalStateException("Unsupported protocol model implementation");
         }
         return List.copyOf(parameters);
-    }
-
-    /**
-     * Validates the absolute fragment-free redirect transport shape without redoing client registration.
-     *
-     * @param value exact redirect URI lexical value
-     * @return parsed absolute redirect URI retaining the validated lexical components
-     * @throws ValidateException if URI syntax, absoluteness, or fragment policy is invalid
-     */
-    private static URI validateRedirect(final String value) {
-        try {
-            final URI uri = new URI(value);
-            if (!uri.isAbsolute() || uri.getRawUserInfo() != null || uri.getRawFragment() != null) {
-                throw new ValidateException(
-                        "OAuth 2.x authorization redirect URI must be absolute, userinfo-free, and fragment-free");
-            }
-            return uri;
-        } catch (URISyntaxException exception) {
-            throw new ValidateException("OAuth 2.x authorization redirect URI must be a valid URI", exception);
-        }
-    }
-
-    /**
-     * Tests whether decoded existing redirect query parameters contain one exact name.
-     *
-     * @param parameters decoded existing redirect query
-     * @param name       candidate response parameter name
-     * @return whether the name already exists
-     */
-    private static boolean contains(final List<NameValue> parameters, final String name) {
-        return parameters.stream().anyMatch(parameter -> parameter.name().equals(name));
-    }
-
-    /**
-     * Appends a standard success or error response to an already validated redirect URI.
-     *
-     * @param request     originating Fabric authorization request
-     * @param redirectUri exact redirect URI validated by the authorization service
-     * @param response    standard authorization success or error response
-     * @return complete empty HTTP 302 response
-     * @throws IllegalArgumentException if an argument is {@code null} or redirect text is blank
-     * @throws ValidateException        if the redirect or an extension cannot be represented safely
-     */
-    public Response encode(final Request request, final String redirectUri, final AuthorizationResponse response) {
-        Assert.notNull(request, "OAuth 2.x authorization HTTP request must not be null");
-        Assert.notBlank(redirectUri, "OAuth 2.x authorization redirect URI must not be blank");
-        Assert.notNull(response, "OAuth 2.x authorization response must not be null");
-        final URI target = validateRedirect(redirectUri);
-        final QueryCodec queryCodec = new QueryCodec();
-        final List<NameValue> existing = target.getRawQuery() == null ? List.of()
-                : queryCodec.decode(target.getRawQuery());
-        final List<NameValue> parameters = parameters(response);
-        for (NameValue parameter : parameters) {
-            if (contains(existing, parameter.name())) {
-                throw new ValidateException(
-                        "OAuth 2.x redirect URI must not predefine response parameter: " + parameter.name());
-            }
-        }
-        final String encoded = queryCodec.encode(parameters);
-        final String separator = target.getRawQuery() == null ? Symbol.QUESTION_MARK
-                : target.getRawQuery().isEmpty() || target.getRawQuery().endsWith(Symbol.AND) ? Normal.EMPTY
-                        : Symbol.AND;
-        final String location = redirectUri + separator + encoded;
-        return Response.builder().request(request).code(Http.Status.FOUND)
-                .headers(
-                        Headers.of(
-                                Http.Header.LOCATION,
-                                location,
-                                Http.Header.CACHE_CONTROL,
-                                Http.Cache.NO_STORE,
-                                Http.Header.PRAGMA,
-                                Http.Cache.NO_CACHE))
-                .build();
     }
 
 }

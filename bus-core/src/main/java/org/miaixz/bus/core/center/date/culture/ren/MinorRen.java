@@ -55,6 +55,16 @@ public class MinorRen extends Samsara {
     }
 
     /**
+     * Gets the next {@code MinorRen} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code MinorRen} instance.
+     */
+    public MinorRen next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code MinorRen} instance from its index.
      *
      * @param index The index of the state.
@@ -75,13 +85,12 @@ public class MinorRen extends Samsara {
     }
 
     /**
-     * Gets the next {@code MinorRen} in the cycle.
+     * Gets the corresponding {@link Element} (五行) for this Minor Liu Ren state.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code MinorRen} instance.
+     * @return The {@link Element} associated with this state.
      */
-    public MinorRen next(int n) {
-        return fromIndex(nextIndex(n));
+    public Element getElement() {
+        return Element.fromIndex(new int[] { 0, 4, 1, 3, 0, 2 }[index]);
     }
 
     /**
@@ -92,15 +101,6 @@ public class MinorRen extends Samsara {
      */
     public Luck getLuck() {
         return Luck.fromIndex(index % 2);
-    }
-
-    /**
-     * Gets the corresponding {@link Element} (五行) for this Minor Liu Ren state.
-     *
-     * @return The {@link Element} associated with this state.
-     */
-    public Element getElement() {
-        return Element.fromIndex(new int[] { 0, 4, 1, 3, 0, 2 }[index]);
     }
 
 }

@@ -166,6 +166,161 @@ public abstract class AbstractNetworkIF implements NetworkIF {
     }
 
     /**
+     * Returns the display name.
+     *
+     * @return the get display name result
+     */
+    @Override
+    public String getDisplayName() {
+        return this.displayName;
+    }
+
+    /**
+     * Returns the index.
+     *
+     * @return the get index result
+     */
+    @Override
+    public int getIndex() {
+        return this.index;
+    }
+
+    /**
+     * Returns the i pv4addr.
+     *
+     * @return the get i pv4addr result
+     */
+    @Override
+    public String[] getIPv4addr() {
+        return Arrays.copyOf(this.ipv4, this.ipv4.length);
+    }
+
+    /**
+     * Returns the i pv6addr.
+     *
+     * @return the get i pv6addr result
+     */
+    @Override
+    public String[] getIPv6addr() {
+        return Arrays.copyOf(this.ipv6, this.ipv6.length);
+    }
+
+    /**
+     * Returns the macaddr.
+     *
+     * @return the get macaddr result
+     */
+    @Override
+    public String getMacaddr() {
+        return this.mac;
+    }
+
+    /**
+     * Returns the mtu.
+     *
+     * @return the get mtu result
+     */
+    @Override
+    public long getMTU() {
+        return this.mtu;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * Returns the prefix lengths.
+     *
+     * @return the get prefix lengths result
+     */
+    @Override
+    public Short[] getPrefixLengths() {
+        return Arrays.copyOf(this.prefixLengths, this.prefixLengths.length);
+    }
+
+    /**
+     * Returns the subnet masks.
+     *
+     * @return the get subnet masks result
+     */
+    @Override
+    public Short[] getSubnetMasks() {
+        return Arrays.copyOf(this.subnetMasks, this.subnetMasks.length);
+    }
+
+    /**
+     * Returns whether the known vm mac addr condition is true.
+     *
+     * @return the is known vm mac addr result
+     */
+    @Override
+    public boolean isKnownVmMacAddr() {
+        String oui = getMacaddr().length() > 7 ? getMacaddr().substring(0, 8) : getMacaddr();
+        return this.vmMacAddrProps.get().containsKey(StringKit.toUpperCase(oui));
+    }
+
+    /**
+     * Queries the network interface.
+     *
+     * @return the query network interface result
+     */
+    @Override
+    public NetworkInterface queryNetworkInterface() {
+        return this.networkInterface;
+    }
+
+    /**
+     * Returns the to string result.
+     *
+     * @return the to string result
+     */
+    @Override
+    public String toString() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Name: ").append(getName());
+        if (!getName().equals(getDisplayName())) {
+            sb.append(Symbol.SPACE).append(Symbol.PARENTHESE_LEFT).append(getDisplayName())
+                    .append(Symbol.PARENTHESE_RIGHT);
+        }
+        if (!getIfAlias().isEmpty()) {
+            sb.append(Symbol.SPACE).append(Symbol.BRACKET_LEFT).append("IfAlias=").append(getIfAlias())
+                    .append(Symbol.BRACKET_RIGHT);
+        }
+        sb.append(Symbol.LF);
+        sb.append("  MAC Address: ").append(getMacaddr()).append(Symbol.LF);
+        sb.append("  MTU: ").append(getMTU()).append(Symbol.COMMA).append(Symbol.SPACE).append("Speed: ")
+                .append(getSpeed()).append(Symbol.LF);
+        String[] ipv4withmask = getIPv4addr();
+        if (this.ipv4.length == this.subnetMasks.length) {
+            for (int i = 0; i < this.subnetMasks.length; i++) {
+                ipv4withmask[i] += Symbol.SLASH + this.subnetMasks[i];
+            }
+        }
+        sb.append("  IPv4: ").append(Arrays.toString(ipv4withmask)).append(Symbol.LF);
+        String[] ipv6withprefixlength = getIPv6addr();
+        if (this.ipv6.length == this.prefixLengths.length) {
+            for (int j = 0; j < this.prefixLengths.length; j++) {
+                ipv6withprefixlength[j] += Symbol.SLASH + this.prefixLengths[j];
+            }
+        }
+        sb.append("  IPv6: ").append(Arrays.toString(ipv6withprefixlength)).append(Symbol.LF);
+        sb.append("  Traffic: received ").append(getPacketsRecv()).append(" packets/")
+                .append(Formats.formatBytes(getBytesRecv())).append(" (" + getInErrors() + " err, ")
+                .append(getInDrops() + " drop);");
+        sb.append(" transmitted ").append(getPacketsSent()).append(" packets/")
+                .append(Formats.formatBytes(getBytesSent())).append(" (" + getOutErrors() + " err, ")
+                .append(getCollisions() + " coll);");
+        return sb.toString();
+    }
+
+    /**
      * Returns network interfaces on this machine.
      *
      * @param includeLocalInterfaces include local interfaces in the result
@@ -252,164 +407,7 @@ public abstract class AbstractNetworkIF implements NetworkIF {
     }
 
     /**
-     * Queries the network interface.
-     *
-     * @return the query network interface result
-     */
-    @Override
-    public NetworkInterface queryNetworkInterface() {
-        return this.networkInterface;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the get name result
-     */
-    @Override
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Returns the index.
-     *
-     * @return the get index result
-     */
-    @Override
-    public int getIndex() {
-        return this.index;
-    }
-
-    /**
-     * Returns the display name.
-     *
-     * @return the get display name result
-     */
-    @Override
-    public String getDisplayName() {
-        return this.displayName;
-    }
-
-    /**
-     * Returns the mtu.
-     *
-     * @return the get mtu result
-     */
-    @Override
-    public long getMTU() {
-        return this.mtu;
-    }
-
-    /**
-     * Returns the macaddr.
-     *
-     * @return the get macaddr result
-     */
-    @Override
-    public String getMacaddr() {
-        return this.mac;
-    }
-
-    /**
-     * Returns the i pv4addr.
-     *
-     * @return the get i pv4addr result
-     */
-    @Override
-    public String[] getIPv4addr() {
-        return Arrays.copyOf(this.ipv4, this.ipv4.length);
-    }
-
-    /**
-     * Returns the subnet masks.
-     *
-     * @return the get subnet masks result
-     */
-    @Override
-    public Short[] getSubnetMasks() {
-        return Arrays.copyOf(this.subnetMasks, this.subnetMasks.length);
-    }
-
-    /**
-     * Returns the i pv6addr.
-     *
-     * @return the get i pv6addr result
-     */
-    @Override
-    public String[] getIPv6addr() {
-        return Arrays.copyOf(this.ipv6, this.ipv6.length);
-    }
-
-    /**
-     * Returns the prefix lengths.
-     *
-     * @return the get prefix lengths result
-     */
-    @Override
-    public Short[] getPrefixLengths() {
-        return Arrays.copyOf(this.prefixLengths, this.prefixLengths.length);
-    }
-
-    /**
-     * Returns whether the known vm mac addr condition is true.
-     *
-     * @return the is known vm mac addr result
-     */
-    @Override
-    public boolean isKnownVmMacAddr() {
-        String oui = getMacaddr().length() > 7 ? getMacaddr().substring(0, 8) : getMacaddr();
-        return this.vmMacAddrProps.get().containsKey(StringKit.toUpperCase(oui));
-    }
-
-    /**
-     * Returns the to string result.
-     *
-     * @return the to string result
-     */
-    @Override
-    public String toString() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("Name: ").append(getName());
-        if (!getName().equals(getDisplayName())) {
-            sb.append(Symbol.SPACE).append(Symbol.PARENTHESE_LEFT).append(getDisplayName())
-                    .append(Symbol.PARENTHESE_RIGHT);
-        }
-        if (!getIfAlias().isEmpty()) {
-            sb.append(Symbol.SPACE).append(Symbol.BRACKET_LEFT).append("IfAlias=").append(getIfAlias())
-                    .append(Symbol.BRACKET_RIGHT);
-        }
-        sb.append(Symbol.LF);
-        sb.append("  MAC Address: ").append(getMacaddr()).append(Symbol.LF);
-        sb.append("  MTU: ").append(getMTU()).append(Symbol.COMMA).append(Symbol.SPACE).append("Speed: ")
-                .append(getSpeed()).append(Symbol.LF);
-        String[] ipv4withmask = getIPv4addr();
-        if (this.ipv4.length == this.subnetMasks.length) {
-            for (int i = 0; i < this.subnetMasks.length; i++) {
-                ipv4withmask[i] += Symbol.SLASH + this.subnetMasks[i];
-            }
-        }
-        sb.append("  IPv4: ").append(Arrays.toString(ipv4withmask)).append(Symbol.LF);
-        String[] ipv6withprefixlength = getIPv6addr();
-        if (this.ipv6.length == this.prefixLengths.length) {
-            for (int j = 0; j < this.prefixLengths.length; j++) {
-                ipv6withprefixlength[j] += Symbol.SLASH + this.prefixLengths[j];
-            }
-        }
-        sb.append("  IPv6: ").append(Arrays.toString(ipv6withprefixlength)).append(Symbol.LF);
-        sb.append("  Traffic: received ").append(getPacketsRecv()).append(" packets/")
-                .append(Formats.formatBytes(getBytesRecv())).append(" (" + getInErrors() + " err, ")
-                .append(getInDrops() + " drop);");
-        sb.append(" transmitted ").append(getPacketsSent()).append(" packets/")
-                .append(Formats.formatBytes(getBytesSent())).append(" (" + getOutErrors() + " err, ")
-                .append(getCollisions() + " coll);");
-        return sb.toString();
-    }
-
-    /**
      * Creates a platform-specific {@link NetworkIF} from a {@link NetworkInterface}.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     protected interface NetworkIFFactory {

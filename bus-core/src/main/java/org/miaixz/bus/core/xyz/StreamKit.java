@@ -54,6 +54,108 @@ public class StreamKit {
     }
 
     /**
+     * Returns a stream consisting of the remaining elements of this stream after dropping the longest prefix of
+     * elements that match the given predicate.
+     *
+     * @param source    The source stream.
+     * @param <T>       The element type.
+     * @param predicate The predicate.
+     * @return The new stream.
+     */
+    public static <T> Stream<T> dropWhile(final Stream<T> source, final PredicateX<? super T> predicate) {
+        if (null == source) {
+            return Stream.empty();
+        }
+        Objects.requireNonNull(predicate);
+        return createStatefulNewStream(source, DropWhileSpliterator.of(source.spliterator(), predicate));
+    }
+
+    /**
+     * Returns an infinite ordered stream produced by iterative application of a function `next` to an initial element
+     * `seed`.
+     *
+     * @param <T>     The element type.
+     * @param seed    The initial value.
+     * @param hasNext A predicate to apply to elements to determine if the stream should continue.
+     * @param next    A function to be applied to the previous element to produce a new element.
+     * @return An infinite ordered stream.
+     */
+    public static <T> Stream<T> iterate(
+            final T seed,
+            final PredicateX<? super T> hasNext,
+            final UnaryOperatorX<T> next) {
+        Objects.requireNonNull(next);
+        Objects.requireNonNull(hasNext);
+        return StreamSupport.stream(IterateSpliterator.of(seed, hasNext, next), false);
+    }
+
+    /**
+     * Given a root node of a hierarchical structure (e.g., a tree or graph), returns a stream of all nodes in the
+     * hierarchy, including the root, in breadth-first order.
+     *
+     * @param root       The root node.
+     * @param discoverer A function to get the children of a node.
+     * @param filter     A filter for nodes; non-matching nodes and their subtrees will be ignored.
+     * @param <T>        The element type.
+     * @return A stream of all nodes in the hierarchy.
+     * @see HierarchyIterator
+     */
+    public static <T> Stream<T> iterateHierarchies(
+            final T root,
+            final FunctionX<T, Collection<T>> discoverer,
+            final PredicateX<T> filter) {
+        return ofIter(HierarchyIterator.breadthFirst(root, discoverer, filter));
+    }
+
+    /**
+     * Given a root node of a hierarchical structure, returns a stream of all nodes in the hierarchy in breadth-first
+     * order.
+     *
+     * @param root       The root node.
+     * @param discoverer A function to get the children of a node.
+     * @param <T>        The element type.
+     * @return A stream of all nodes in the hierarchy.
+     * @see HierarchyIterator
+     */
+    public static <T> Stream<T> iterateHierarchies(final T root, final FunctionX<T, Collection<T>> discoverer) {
+        return ofIter(HierarchyIterator.breadthFirst(root, discoverer));
+    }
+
+    /**
+     * Joins all elements in a stream into a single string with a specified separator.
+     *
+     * @param stream    The {@link Stream}.
+     * @param delimiter The separator.
+     * @param <T>       The element type.
+     * @return The joined string, or `null` if the stream is `null`.
+     */
+    public static <T> String join(final Stream<T> stream, final CharSequence delimiter) {
+        if (null == stream) {
+            return null;
+        }
+        return stream.collect(CollectorKit.joining(delimiter));
+    }
+
+    /**
+     * Joins all elements in a stream into a single string with a specified separator and a custom toString function.
+     *
+     * @param stream       The {@link Stream}.
+     * @param delimiter    The separator.
+     * @param toStringFunc The function to convert elements to strings.
+     * @param <T>          The element type.
+     * @return The joined string, or `null` if the stream is `null`.
+     */
+    public static <T> String join(
+            final Stream<T> stream,
+            final CharSequence delimiter,
+            final FunctionX<T, ? extends CharSequence> toStringFunc) {
+        if (null == stream) {
+            return null;
+        }
+        return stream.collect(CollectorKit.joining(delimiter, toStringFunc));
+    }
+
+    /**
      * Creates a {@link Stream} from an array.
      *
      * @param array The array.
@@ -91,32 +193,6 @@ public class StreamKit {
         return iterable instanceof Collection
                 ? parallel ? ((Collection<T>) iterable).parallelStream() : ((Collection<T>) iterable).stream()
                 : StreamSupport.stream(iterable.spliterator(), parallel);
-    }
-
-    /**
-     * Converts an {@link Iterator} to a sequential {@link Stream}.
-     *
-     * @param iterator The iterator.
-     * @param <T>      The element type.
-     * @return A {@link Stream}, or {@link Stream#empty()} if the iterator is `null`.
-     */
-    public static <T> Stream<T> ofIter(final Iterator<T> iterator) {
-        return ofIter(iterator, false);
-    }
-
-    /**
-     * Converts an {@link Iterator} to a {@link Stream}.
-     *
-     * @param iterator The iterator.
-     * @param parallel If `true`, creates a parallel stream.
-     * @param <T>      The element type.
-     * @return A {@link Stream}, or {@link Stream#empty()} if the iterator is `null`.
-     */
-    public static <T> Stream<T> ofIter(final Iterator<T> iterator, final boolean parallel) {
-        if (null == iterator) {
-            return Stream.empty();
-        }
-        return StreamSupport.stream(Spliterators.spliteratorUnknownSize(iterator, 0), parallel);
     }
 
     /**
@@ -185,122 +261,53 @@ public class StreamKit {
     }
 
     /**
-     * Joins all elements in a stream into a single string with a specified separator.
+     * Converts an {@link Iterator} to a sequential {@link Stream}.
      *
-     * @param stream    The {@link Stream}.
-     * @param delimiter The separator.
-     * @param <T>       The element type.
-     * @return The joined string, or `null` if the stream is `null`.
+     * @param iterator The iterator.
+     * @param <T>      The element type.
+     * @return A {@link Stream}, or {@link Stream#empty()} if the iterator is `null`.
      */
-    public static <T> String join(final Stream<T> stream, final CharSequence delimiter) {
-        if (null == stream) {
-            return null;
-        }
-        return stream.collect(CollectorKit.joining(delimiter));
+    public static <T> Stream<T> ofIter(final Iterator<T> iterator) {
+        return ofIter(iterator, false);
     }
 
     /**
-     * Joins all elements in a stream into a single string with a specified separator and a custom toString function.
+     * Converts an {@link Iterator} to a {@link Stream}.
      *
-     * @param stream       The {@link Stream}.
-     * @param delimiter    The separator.
-     * @param toStringFunc The function to convert elements to strings.
-     * @param <T>          The element type.
-     * @return The joined string, or `null` if the stream is `null`.
+     * @param iterator The iterator.
+     * @param parallel If `true`, creates a parallel stream.
+     * @param <T>      The element type.
+     * @return A {@link Stream}, or {@link Stream#empty()} if the iterator is `null`.
      */
-    public static <T> String join(
-            final Stream<T> stream,
-            final CharSequence delimiter,
-            final FunctionX<T, ? extends CharSequence> toStringFunc) {
-        if (null == stream) {
-            return null;
-        }
-        return stream.collect(CollectorKit.joining(delimiter, toStringFunc));
-    }
-
-    /**
-     * Returns an infinite ordered stream produced by iterative application of a function `next` to an initial element
-     * `seed`.
-     *
-     * @param <T>     The element type.
-     * @param seed    The initial value.
-     * @param hasNext A predicate to apply to elements to determine if the stream should continue.
-     * @param next    A function to be applied to the previous element to produce a new element.
-     * @return An infinite ordered stream.
-     */
-    public static <T> Stream<T> iterate(
-            final T seed,
-            final PredicateX<? super T> hasNext,
-            final UnaryOperatorX<T> next) {
-        Objects.requireNonNull(next);
-        Objects.requireNonNull(hasNext);
-        return StreamSupport.stream(IterateSpliterator.of(seed, hasNext, next), false);
-    }
-
-    /**
-     * Given a root node of a hierarchical structure (e.g., a tree or graph), returns a stream of all nodes in the
-     * hierarchy, including the root, in breadth-first order.
-     *
-     * @param root       The root node.
-     * @param discoverer A function to get the children of a node.
-     * @param filter     A filter for nodes; non-matching nodes and their subtrees will be ignored.
-     * @param <T>        The element type.
-     * @return A stream of all nodes in the hierarchy.
-     * @see HierarchyIterator
-     */
-    public static <T> Stream<T> iterateHierarchies(
-            final T root,
-            final FunctionX<T, Collection<T>> discoverer,
-            final PredicateX<T> filter) {
-        return ofIter(HierarchyIterator.breadthFirst(root, discoverer, filter));
-    }
-
-    /**
-     * Given a root node of a hierarchical structure, returns a stream of all nodes in the hierarchy in breadth-first
-     * order.
-     *
-     * @param root       The root node.
-     * @param discoverer A function to get the children of a node.
-     * @param <T>        The element type.
-     * @return A stream of all nodes in the hierarchy.
-     * @see HierarchyIterator
-     */
-    public static <T> Stream<T> iterateHierarchies(final T root, final FunctionX<T, Collection<T>> discoverer) {
-        return ofIter(HierarchyIterator.breadthFirst(root, discoverer));
-    }
-
-    /**
-     * Returns a stream consisting of the longest prefix of elements taken from this stream that match the given
-     * predicate.
-     *
-     * @param source    The source stream.
-     * @param <T>       The element type.
-     * @param predicate The predicate.
-     * @return The new stream.
-     */
-    public static <T> Stream<T> takeWhile(final Stream<T> source, final PredicateX<? super T> predicate) {
-        if (null == source) {
+    public static <T> Stream<T> ofIter(final Iterator<T> iterator, final boolean parallel) {
+        if (null == iterator) {
             return Stream.empty();
         }
-        Objects.requireNonNull(predicate);
-        return createStatefulNewStream(source, TakeWhileSpliterator.of(source.spliterator(), predicate));
+        return StreamSupport.stream(Spliterators.spliteratorUnknownSize(iterator, 0), parallel);
     }
 
     /**
-     * Returns a stream consisting of the remaining elements of this stream after dropping the longest prefix of
-     * elements that match the given predicate.
+     * Reads up to `len` bytes from an input stream into a byte array.
      *
-     * @param source    The source stream.
-     * @param <T>       The element type.
-     * @param predicate The predicate.
-     * @return The new stream.
+     * @param in  The input stream.
+     * @param b   The buffer.
+     * @param off The offset.
+     * @param len The maximum number of bytes to read.
+     * @return The total number of bytes read.
+     * @throws IOException if an I/O error occurs.
      */
-    public static <T> Stream<T> dropWhile(final Stream<T> source, final PredicateX<? super T> predicate) {
-        if (null == source) {
-            return Stream.empty();
+    public static int readAvailable(InputStream in, byte[] b, int off, int len) throws IOException {
+        if (off < 0 || len < 0 || off + len > b.length)
+            throw new IndexOutOfBoundsException();
+        int wpos = off;
+        while (len > 0) {
+            int count = in.read(b, wpos, len);
+            if (count < 0)
+                break;
+            wpos += count;
+            len -= count;
         }
-        Objects.requireNonNull(predicate);
-        return createStatefulNewStream(source, DropWhileSpliterator.of(source.spliterator(), predicate));
+        return wpos - off;
     }
 
     /**
@@ -338,27 +345,20 @@ public class StreamKit {
     }
 
     /**
-     * Reads up to `len` bytes from an input stream into a byte array.
+     * Returns a stream consisting of the longest prefix of elements taken from this stream that match the given
+     * predicate.
      *
-     * @param in  The input stream.
-     * @param b   The buffer.
-     * @param off The offset.
-     * @param len The maximum number of bytes to read.
-     * @return The total number of bytes read.
-     * @throws IOException if an I/O error occurs.
+     * @param source    The source stream.
+     * @param <T>       The element type.
+     * @param predicate The predicate.
+     * @return The new stream.
      */
-    public static int readAvailable(InputStream in, byte[] b, int off, int len) throws IOException {
-        if (off < 0 || len < 0 || off + len > b.length)
-            throw new IndexOutOfBoundsException();
-        int wpos = off;
-        while (len > 0) {
-            int count = in.read(b, wpos, len);
-            if (count < 0)
-                break;
-            wpos += count;
-            len -= count;
+    public static <T> Stream<T> takeWhile(final Stream<T> source, final PredicateX<? super T> predicate) {
+        if (null == source) {
+            return Stream.empty();
         }
-        return wpos - off;
+        Objects.requireNonNull(predicate);
+        return createStatefulNewStream(source, TakeWhileSpliterator.of(source.spliterator(), predicate));
     }
 
     /**

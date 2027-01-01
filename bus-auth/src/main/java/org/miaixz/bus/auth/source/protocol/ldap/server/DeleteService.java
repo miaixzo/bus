@@ -70,65 +70,6 @@ public class DeleteService {
     }
 
     /**
-     * Correlates one external Delete response and preserves failures.
-     *
-     * @param messageId request identifier
-     * @param outcome   external store outcome
-     * @param thrown    asynchronous store failure
-     * @return complete Delete outcome
-     */
-    private static Outcome<LdapMessage> map(
-            final int messageId,
-            final Outcome<DeleteResponse> outcome,
-            final Throwable thrown) {
-        if (thrown != null || outcome == null) {
-            return Outcome.failed(failure("LDAP Delete directory store failed"));
-        }
-        return switch (outcome) {
-            case Outcome.Succeeded<DeleteResponse> succeeded -> succeeded.value() == null
-                    ? Outcome.failed(failure("LDAP Delete directory store returned no response"))
-                    : Outcome.succeeded(new LdapMessage(messageId, succeeded.value(), List.of()));
-            case Outcome.Rejected<DeleteResponse> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<DeleteResponse> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        };
-    }
-
-    /**
-     * Creates one local formal Delete failure response.
-     *
-     * @param messageId request identifier
-     * @param code      standard LDAP result code
-     * @return successful response outcome
-     */
-    private static Outcome<LdapMessage> local(final int messageId, final LdapResultCode code) {
-        final LdapResult result = new LdapResult(code, new DistinguishedName(Normal.EMPTY),
-                "The LDAP Delete request was not accepted.", Optional.empty());
-        return Outcome.succeeded(new LdapMessage(Math.max(0, messageId), new DeleteResponse(result), List.of()));
-    }
-
-    /**
-     * Creates a safe operational failure.
-     *
-     * @param description fixed non-sensitive description
-     * @return closed failure
-     */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates an already completed stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Executes one standard Delete request and correlates its formal response.
      *
      * @param message complete Delete request message
@@ -163,6 +104,65 @@ public class DeleteService {
             return completed(Outcome.failed(failure("LDAP Delete directory store returned no stage")));
         }
         return stage.handle((outcome, thrown) -> map(message.messageId(), outcome, thrown));
+    }
+
+    /**
+     * Creates an already completed stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a safe operational failure.
+     *
+     * @param description fixed non-sensitive description
+     * @return closed failure
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Creates one local formal Delete failure response.
+     *
+     * @param messageId request identifier
+     * @param code      standard LDAP result code
+     * @return successful response outcome
+     */
+    private static Outcome<LdapMessage> local(final int messageId, final LdapResultCode code) {
+        final LdapResult result = new LdapResult(code, new DistinguishedName(Normal.EMPTY),
+                "The LDAP Delete request was not accepted.", Optional.empty());
+        return Outcome.succeeded(new LdapMessage(Math.max(0, messageId), new DeleteResponse(result), List.of()));
+    }
+
+    /**
+     * Correlates one external Delete response and preserves failures.
+     *
+     * @param messageId request identifier
+     * @param outcome   external store outcome
+     * @param thrown    asynchronous store failure
+     * @return complete Delete outcome
+     */
+    private static Outcome<LdapMessage> map(
+            final int messageId,
+            final Outcome<DeleteResponse> outcome,
+            final Throwable thrown) {
+        if (thrown != null || outcome == null) {
+            return Outcome.failed(failure("LDAP Delete directory store failed"));
+        }
+        return switch (outcome) {
+            case Outcome.Succeeded<DeleteResponse> succeeded -> succeeded.value() == null
+                    ? Outcome.failed(failure("LDAP Delete directory store returned no response"))
+                    : Outcome.succeeded(new LdapMessage(messageId, succeeded.value(), List.of()));
+            case Outcome.Rejected<DeleteResponse> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<DeleteResponse> failed -> Outcome.failed(failed.failure());
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        };
     }
 
 }

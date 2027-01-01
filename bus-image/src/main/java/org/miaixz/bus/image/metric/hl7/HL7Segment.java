@@ -34,7 +34,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the HL7Segment type.
+ * Represents an HL7 segment with configurable separators and indexed fields, and parses message headers.
  *
  * @author Kimi Liu
  */
@@ -101,6 +101,15 @@ public class HL7Segment implements Serializable {
     }
 
     /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    public String toString() {
+        return concat(fields, fieldSeparator);
+    }
+
+    /**
      * Executes the concat operation.
      *
      * @param ss    the ss.
@@ -134,29 +143,144 @@ public class HL7Segment implements Serializable {
     }
 
     /**
-     * Executes the split operation.
+     * Gets the component separator.
      *
-     * @param s     the s.
-     * @param delim the delim.
+     * @return the component separator.
+     */
+    public char getComponentSeparator() {
+        return encodingCharacters.charAt(0);
+    }
+
+    /**
+     * Gets the encoding characters.
+     *
+     * @return the encoding characters.
+     */
+    public String getEncodingCharacters() {
+        return encodingCharacters;
+    }
+
+    /**
+     * Gets the escape character.
+     *
+     * @return the escape character.
+     */
+    public char getEscapeCharacter() {
+        return encodingCharacters.charAt(2);
+    }
+
+    /**
+     * Gets the field.
+     *
+     * @param index  the index.
+     * @param defVal the def val.
+     * @return the field.
+     */
+    public String getField(int index, String defVal) {
+        String val = index < fields.length ? fields[index] : null;
+        return val != null && !val.isEmpty() ? val : defVal;
+    }
+
+    /**
+     * Gets the field separator.
+     *
+     * @return the field separator.
+     */
+    public char getFieldSeparator() {
+        return fieldSeparator;
+    }
+
+    /**
+     * Gets the message control id.
+     *
+     * @return the message control id.
+     */
+    public String getMessageControlID() {
+        return getField(9, null);
+    }
+
+    /**
+     * Gets the message type.
+     *
+     * @return the message type.
+     */
+    public String getMessageType() {
+        String s = getField(8, Normal.EMPTY).replace(getComponentSeparator(), Symbol.C_CARET);
+        int end = s.indexOf(Symbol.C_CARET, s.indexOf(Symbol.C_CARET) + 1);
+        return end > 0 ? s.substring(0, end) : s;
+    }
+
+    /**
+     * Gets the receiving application with facility.
+     *
+     * @return the receiving application with facility.
+     */
+    public String getReceivingApplicationWithFacility() {
+        return getField(4, Normal.EMPTY) + Symbol.C_OR + getField(5, Normal.EMPTY);
+    }
+
+    /**
+     * Gets the repetition separator.
+     *
+     * @return the repetition separator.
+     */
+    public char getRepetitionSeparator() {
+        return encodingCharacters.charAt(1);
+    }
+
+    /**
+     * Gets the sending application with facility.
+     *
+     * @return the sending application with facility.
+     */
+    public String getSendingApplicationWithFacility() {
+        return getField(2, Normal.EMPTY) + Symbol.C_OR + getField(3, Normal.EMPTY);
+    }
+
+    /**
+     * Gets the subcomponent separator.
+     *
+     * @return the subcomponent separator.
+     */
+    public char getSubcomponentSeparator() {
+        return encodingCharacters.charAt(3);
+    }
+
+    /**
+     * Executes the make msh operation.
+     *
      * @return the operation result.
      */
-    public static String[] split(String s, char delim) {
-        int count = 1;
-        int delimPos = -1;
-        while ((delimPos = s.indexOf(delim, delimPos + 1)) >= 0)
-            count++;
+    public static HL7Segment makeMSH() {
+        return makeMSH(21, Symbol.C_OR, "^~\\&");
+    }
 
-        if (count == 1)
-            return new String[] { s };
+    /**
+     * Executes the make msh operation.
+     *
+     * @param size               the size.
+     * @param fieldSeparator     the field separator.
+     * @param encodingCharacters the encoding characters.
+     * @return the operation result.
+     */
+    public static HL7Segment makeMSH(int size, char fieldSeparator, String encodingCharacters) {
+        HL7Segment msh = new HL7Segment(size, fieldSeparator, encodingCharacters);
+        msh.setField(0, "MSH");
+        msh.setField(1, encodingCharacters);
+        msh.setField(6, timeStamp(new Date()));
+        msh.setField(9, nextMessageControlID());
+        msh.setField(10, "P");
+        msh.setField(11, "2.5");
+        return msh;
+    }
 
-        String[] ss = new String[count];
-        int delimPos2 = s.length();
-        while (--count >= 0) {
-            delimPos = s.lastIndexOf(delim, delimPos2 - 1);
-            ss[count] = s.substring(delimPos + 1, delimPos2);
-            delimPos2 = delimPos;
-        }
-        return ss;
+    /**
+     * Executes the next message control id operation.
+     *
+     * @return the operation result.
+     */
+    public static String nextMessageControlID() {
+        return Integer.toString(nextMessageControlID.getAndIncrement() & 0x7FFFFFFF);
     }
 
     /**
@@ -183,6 +307,87 @@ public class HL7Segment implements Serializable {
         if (s.length() < 8)
             throw new IllegalArgumentException("Invalid MSH Segment: " + s);
         return new HL7Segment(s, s.charAt(3), s.substring(4, 8));
+    }
+
+    /**
+     * Sets the field.
+     *
+     * @param index the index.
+     * @param value the value.
+     */
+    public void setField(int index, String value) {
+        if (index >= fields.length)
+            fields = Arrays.copyOf(fields, index + 1);
+        fields[index] = value;
+    }
+
+    /**
+     * Sets the receiving application with facility.
+     *
+     * @param s the s.
+     */
+    public void setReceivingApplicationWithFacility(String s) {
+        String[] ss = split(s, Symbol.C_OR);
+        setField(4, ss[0]);
+        if (ss.length > 1)
+            setField(5, ss[1]);
+    }
+
+    /**
+     * Sets the sending application with facility.
+     *
+     * @param s the s.
+     */
+    public void setSendingApplicationWithFacility(String s) {
+        String[] ss = split(s, Symbol.C_OR);
+        setField(2, ss[0]);
+        if (ss.length > 1)
+            setField(3, ss[1]);
+    }
+
+    /**
+     * Executes the size operation.
+     *
+     * @return the operation result.
+     */
+    public int size() {
+        return fields.length;
+    }
+
+    /**
+     * Executes the split operation.
+     *
+     * @param s     the s.
+     * @param delim the delim.
+     * @return the operation result.
+     */
+    public static String[] split(String s, char delim) {
+        int count = 1;
+        int delimPos = -1;
+        while ((delimPos = s.indexOf(delim, delimPos + 1)) >= 0)
+            count++;
+
+        if (count == 1)
+            return new String[] { s };
+
+        String[] ss = new String[count];
+        int delimPos2 = s.length();
+        while (--count >= 0) {
+            delimPos = s.lastIndexOf(delim, delimPos2 - 1);
+            ss[count] = s.substring(delimPos + 1, delimPos2);
+            delimPos2 = delimPos;
+        }
+        return ss;
+    }
+
+    /**
+     * Executes the time stamp operation.
+     *
+     * @param date the date.
+     * @return the operation result.
+     */
+    public static String timeStamp(Date date) {
+        return new SimpleDateFormat(Fields.PURE_DATETIME_TIP_PATTERN).format(date);
     }
 
     /**
@@ -235,211 +440,6 @@ public class HL7Segment implements Serializable {
         } catch (UnsupportedEncodingException e) {
             throw new IllegalArgumentException("charsetName: " + charsetName);
         }
-    }
-
-    /**
-     * Executes the next message control id operation.
-     *
-     * @return the operation result.
-     */
-    public static String nextMessageControlID() {
-        return Integer.toString(nextMessageControlID.getAndIncrement() & 0x7FFFFFFF);
-    }
-
-    /**
-     * Executes the time stamp operation.
-     *
-     * @param date the date.
-     * @return the operation result.
-     */
-    public static String timeStamp(Date date) {
-        return new SimpleDateFormat(Fields.PURE_DATETIME_TIP_PATTERN).format(date);
-    }
-
-    /**
-     * Executes the make msh operation.
-     *
-     * @return the operation result.
-     */
-    public static HL7Segment makeMSH() {
-        return makeMSH(21, Symbol.C_OR, "^~\\&");
-    }
-
-    /**
-     * Executes the make msh operation.
-     *
-     * @param size               the size.
-     * @param fieldSeparator     the field separator.
-     * @param encodingCharacters the encoding characters.
-     * @return the operation result.
-     */
-    public static HL7Segment makeMSH(int size, char fieldSeparator, String encodingCharacters) {
-        HL7Segment msh = new HL7Segment(size, fieldSeparator, encodingCharacters);
-        msh.setField(0, "MSH");
-        msh.setField(1, encodingCharacters);
-        msh.setField(6, timeStamp(new Date()));
-        msh.setField(9, nextMessageControlID());
-        msh.setField(10, "P");
-        msh.setField(11, "2.5");
-        return msh;
-    }
-
-    /**
-     * Gets the field separator.
-     *
-     * @return the field separator.
-     */
-    public char getFieldSeparator() {
-        return fieldSeparator;
-    }
-
-    /**
-     * Gets the component separator.
-     *
-     * @return the component separator.
-     */
-    public char getComponentSeparator() {
-        return encodingCharacters.charAt(0);
-    }
-
-    /**
-     * Gets the repetition separator.
-     *
-     * @return the repetition separator.
-     */
-    public char getRepetitionSeparator() {
-        return encodingCharacters.charAt(1);
-    }
-
-    /**
-     * Gets the escape character.
-     *
-     * @return the escape character.
-     */
-    public char getEscapeCharacter() {
-        return encodingCharacters.charAt(2);
-    }
-
-    /**
-     * Gets the subcomponent separator.
-     *
-     * @return the subcomponent separator.
-     */
-    public char getSubcomponentSeparator() {
-        return encodingCharacters.charAt(3);
-    }
-
-    /**
-     * Gets the encoding characters.
-     *
-     * @return the encoding characters.
-     */
-    public String getEncodingCharacters() {
-        return encodingCharacters;
-    }
-
-    /**
-     * Sets the field.
-     *
-     * @param index the index.
-     * @param value the value.
-     */
-    public void setField(int index, String value) {
-        if (index >= fields.length)
-            fields = Arrays.copyOf(fields, index + 1);
-        fields[index] = value;
-    }
-
-    /**
-     * Gets the field.
-     *
-     * @param index  the index.
-     * @param defVal the def val.
-     * @return the field.
-     */
-    public String getField(int index, String defVal) {
-        String val = index < fields.length ? fields[index] : null;
-        return val != null && !val.isEmpty() ? val : defVal;
-    }
-
-    /**
-     * Executes the size operation.
-     *
-     * @return the operation result.
-     */
-    public int size() {
-        return fields.length;
-    }
-
-    /**
-     * Gets the sending application with facility.
-     *
-     * @return the sending application with facility.
-     */
-    public String getSendingApplicationWithFacility() {
-        return getField(2, Normal.EMPTY) + Symbol.C_OR + getField(3, Normal.EMPTY);
-    }
-
-    /**
-     * Sets the sending application with facility.
-     *
-     * @param s the s.
-     */
-    public void setSendingApplicationWithFacility(String s) {
-        String[] ss = split(s, Symbol.C_OR);
-        setField(2, ss[0]);
-        if (ss.length > 1)
-            setField(3, ss[1]);
-    }
-
-    /**
-     * Gets the receiving application with facility.
-     *
-     * @return the receiving application with facility.
-     */
-    public String getReceivingApplicationWithFacility() {
-        return getField(4, Normal.EMPTY) + Symbol.C_OR + getField(5, Normal.EMPTY);
-    }
-
-    /**
-     * Sets the receiving application with facility.
-     *
-     * @param s the s.
-     */
-    public void setReceivingApplicationWithFacility(String s) {
-        String[] ss = split(s, Symbol.C_OR);
-        setField(4, ss[0]);
-        if (ss.length > 1)
-            setField(5, ss[1]);
-    }
-
-    /**
-     * Gets the message type.
-     *
-     * @return the message type.
-     */
-    public String getMessageType() {
-        String s = getField(8, Normal.EMPTY).replace(getComponentSeparator(), Symbol.C_CARET);
-        int end = s.indexOf(Symbol.C_CARET, s.indexOf(Symbol.C_CARET) + 1);
-        return end > 0 ? s.substring(0, end) : s;
-    }
-
-    /**
-     * Gets the message control id.
-     *
-     * @return the message control id.
-     */
-    public String getMessageControlID() {
-        return getField(9, null);
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    public String toString() {
-        return concat(fields, fieldSeparator);
     }
 
 }

@@ -22,6 +22,7 @@ package org.miaixz.bus.health.windows.hardware;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.LongFunction;
 import java.util.stream.Collectors;
 
 import com.sun.jna.Native;
@@ -41,11 +42,19 @@ import org.miaixz.bus.health.Builder;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.CentralProcessor;
+import org.miaixz.bus.health.builtin.hardware.CpuStats;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractCentralProcessor;
 import org.miaixz.bus.health.builtin.jna.Struct;
+import org.miaixz.bus.health.windows.PerfCounterQuery.PdhCounterProperty;
+import org.miaixz.bus.health.windows.PerfCounterQueryHandler;
+import org.miaixz.bus.health.windows.PerfCounterWildcardQuery;
+import org.miaixz.bus.health.windows.PerfCounterWildcardQuery.PreparedQuery;
+import org.miaixz.bus.health.windows.PerfDataKit;
 import org.miaixz.bus.health.windows.WmiKit;
 import org.miaixz.bus.health.windows.driver.LogicalProcessorInformation;
 import org.miaixz.bus.health.windows.driver.perfmon.LoadAverage;
+import org.miaixz.bus.health.windows.driver.perfmon.PerfmonConsts;
+import org.miaixz.bus.health.windows.driver.perfmon.PerfmonDisabled;
 import org.miaixz.bus.health.windows.driver.perfmon.ProcessorInformation;
 import org.miaixz.bus.health.windows.driver.perfmon.ProcessorInformation.*;
 import org.miaixz.bus.health.windows.driver.perfmon.SystemInformation;
@@ -112,193 +121,89 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
     private Long usageBaseMultiplier = null;
 
     /**
-     * Parses identifier string
-     *
-     * @param identifier the full identifier string
-     * @param key        the key to retrieve
-     * @return the string following id
+     * Previous raw frequency-counter sample, guarded by this instance.
      */
-    private static String parseIdentifier(String identifier, String key) {
-        String[] idSplit = Pattern.SPACES_PATTERN.split(identifier);
-        boolean found = false;
-        for (String s : idSplit) {
-            // If key string found, return next value
-            if (found) {
-                return s;
-            }
-            found = s.equals(key);
-        }
-        // If key string not found, return empty string
-        return Normal.EMPTY;
-    }
+    private Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> previousPerformance;
 
     /**
-     * Queries the processor usage counters.
-     *
-     * @return processor instance names and their usage counter samples
+     * Timestamp of the previous raw sample, guarded by this instance.
      */
-    private static Pair<List<String>, Map<ProcessorUsageTickCountProperty, List<Long>>> queryProcessorUsageCounters() {
-        return ProcessorInformation.queryProcessorCapacityCounters();
-    }
+    private long previousPerformanceTime;
 
     /**
-     * Reports whether every counter list was read and holds at least {@code size} values.
+     * Opens a CPU statistics session that reuses Windows PDH queries when available.
      *
-     * @param size  the number of processor instances to index
-     * @param lists the counter lists to check
-     * @return {@code true} if all lists are present and long enough
-     */
-    @SafeVarargs
-    private static boolean hasAll(int size, List<Long>... lists) {
-        for (List<Long> list : lists) {
-            if (list == null || list.size() < size) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Enumerates a registry key's subkeys, yielding none rather than throwing if it cannot be read.
-     *
-     * @param path The key to enumerate.
-     * @return The subkey names, or an empty array.
-     */
-    private static String[] registryGetKeys(String path) {
-        try {
-            return Advapi32Util.registryGetKeys(WinReg.HKEY_LOCAL_MACHINE, path);
-        } catch (Win32Exception e) {
-            Logger.debug(false, "Health", "Failed to enumerate registry key {}", path, e);
-            return Normal.EMPTY_STRING_ARRAY;
-        }
-    }
-
-    /**
-     * Reads a registry string, yielding an empty string rather than throwing if it is absent.
-     *
-     * @param path      The key holding the value.
-     * @param valueName The value to read.
-     * @return The value, or an empty string.
-     */
-    private static String registryGetString(String path, String valueName) {
-        try {
-            return Advapi32Util.registryGetStringValue(WinReg.HKEY_LOCAL_MACHINE, path, valueName);
-        } catch (Win32Exception e) {
-            Logger.debug(false, "Health", "Failed to read registry string {} in {}", valueName, path, e);
-            return Normal.EMPTY;
-        }
-    }
-
-    /**
-     * Reads a registry DWORD, yielding zero rather than throwing if it is absent.
-     *
-     * @param path      The key holding the value.
-     * @param valueName The value to read.
-     * @return The value, or zero.
-     */
-    private static long registryGetDword(String path, String valueName) {
-        try {
-            return Advapi32Util.registryGetIntValue(WinReg.HKEY_LOCAL_MACHINE, path, valueName);
-        } catch (Win32Exception e) {
-            Logger.debug(false, "Health", "Failed to read registry DWORD {} in {}", valueName, path, e);
-            return 0L;
-        }
-    }
-
-    /**
-     * Returns whether the legacy system counter path should be used.
-     *
-     * @return true if the legacy system counter path should be used
-     */
-    protected boolean useLegacySystemCounters() {
-        return USE_LEGACY_SYSTEM_COUNTERS;
-    }
-
-    /**
-     * Initializes Class variables
-     *
-     * @return processor identity and capability information
+     * @return a new, open CPU statistics session
      */
     @Override
-    protected CentralProcessor.ProcessorIdentifier queryProcessorId() {
-        String cpuVendor = Normal.EMPTY;
-        String cpuName = Normal.EMPTY;
-        String cpuIdentifier = Normal.EMPTY;
-        String cpuFamily = Normal.EMPTY;
-        String cpuModel = Normal.EMPTY;
-        String cpuStepping = Normal.EMPTY;
-        long cpuVendorFreq = 0L;
-        String processorID;
-        boolean cpu64bit = false;
-
-        final String cpuRegistryRoot = "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\";
-        String[] processorIds = registryGetKeys(cpuRegistryRoot);
-        if (processorIds.length > 0) {
-            String cpuRegistryPath = cpuRegistryRoot + processorIds[0];
-            cpuVendor = registryGetString(cpuRegistryPath, "VendorIdentifier");
-            cpuName = registryGetString(cpuRegistryPath, "ProcessorNameString");
-            cpuIdentifier = registryGetString(cpuRegistryPath, "Identifier");
-            cpuVendorFreq = registryGetDword(cpuRegistryPath, "~MHz") * 1_000_000L;
-        }
-        if (!cpuIdentifier.isEmpty()) {
-            cpuFamily = parseIdentifier(cpuIdentifier, "Family");
-            cpuModel = parseIdentifier(cpuIdentifier, "Model");
-            cpuStepping = parseIdentifier(cpuIdentifier, "Stepping");
-        }
-        try (Struct.CloseableSystemInfo sysinfo = new Struct.CloseableSystemInfo()) {
-            Kernel32.INSTANCE.GetNativeSystemInfo(sysinfo);
-            int processorArchitecture = sysinfo.processorArchitecture.pi.wProcessorArchitecture.intValue();
-            if (processorArchitecture == 9 // PROCESSOR_ARCHITECTURE_AMD64
-                    || processorArchitecture == 12 // PROCESSOR_ARCHITECTURE_ARM64
-                    || processorArchitecture == 6) { // PROCESSOR_ARCHITECTURE_IA64
-                cpu64bit = true;
-            }
-        }
-        WmiResult<ProcessorIdProperty> processorId = Win32Processor.queryProcessorId();
-        if (processorId.getResultCount() > 0) {
-            processorID = WmiKit.getString(processorId, ProcessorIdProperty.PROCESSORID, 0);
-        } else {
-            processorID = createProcessorID(
-                    cpuStepping,
-                    cpuModel,
-                    cpuFamily,
-                    cpu64bit ? new String[] { "ia64" } : Normal.EMPTY_STRING_ARRAY);
-        }
-        return new CentralProcessor.ProcessorIdentifier(cpuVendor, cpuName, cpuFamily, cpuModel, cpuStepping,
-                processorID, cpu64bit, cpuVendorFreq);
+    public CpuStats createStatsSession() {
+        return new WindowsCpuStats();
     }
 
     /**
-     * Returns the init processor counts result.
+     * Returns the system load average.
      *
-     * @return the init processor counts result
+     * @param nelem the nelem
+     * @return the get system load average result
      */
     @Override
-    protected Tuple initProcessorCounts() {
-        Triplet<List<CentralProcessor.LogicalProcessor>, List<CentralProcessor.PhysicalProcessor>, List<CentralProcessor.ProcessorCache>> lpi;
-        if (VersionHelpers.IsWindows7OrGreater()) {
-            lpi = LogicalProcessorInformation.getLogicalProcessorInformationEx();
-            // Save numaNode,Processor lookup for future PerfCounter instance lookup
-            // The processor number is based on the Processor Group, so we keep a separate
-            // index by NUMA node.
-            Map<Integer, Integer> nextProcIndexByNode = new HashMap<>();
-            // 0-indexed list of all lps for array lookup
-            int lp = 0;
-            Map<String, Integer> numaMap = new HashMap<>();
-            for (CentralProcessor.LogicalProcessor logProc : lpi.getLeft()) {
-                int node = logProc.getNumaNode();
-                int procNum = nextProcIndexByNode.getOrDefault(node, 0);
-                numaMap.put(String.format(Locale.ROOT, "%d,%d", node, procNum), lp++);
-                nextProcIndexByNode.put(node, procNum + 1);
-            }
-            this.numaNodeProcToLogicalProcMap = numaMap;
-        } else {
-            lpi = LogicalProcessorInformation.getLogicalProcessorInformation();
+    public double[] getSystemLoadAverage(int nelem) {
+        if (nelem < 1 || nelem > 3) {
+            throw new IllegalArgumentException("Must include from one to three elements.");
         }
-        List<String> featureFlags = Arrays.stream(Kernel32.ProcessorFeature.values())
-                .filter(f -> Kernel32.INSTANCE.IsProcessorFeaturePresent(f.value()))
-                .map(Kernel32.ProcessorFeature::name).collect(Collectors.toList());
-        return new Tuple(lpi.getLeft(), lpi.getMiddle(), lpi.getRight(), featureFlags);
+        return LoadAverage.queryLoadAverage(nelem);
+    }
+
+    /**
+     * Queries the context switches.
+     *
+     * @return the query context switches result
+     */
+    @Override
+    public long queryContextSwitches() {
+        return SystemInformation.queryContextSwitchCounters()
+                .getOrDefault(ContextSwitchProperty.CONTEXTSWITCHESPERSEC, 0L);
+    }
+
+    /**
+     * Queries the current freq.
+     *
+     * @return the query current freq result
+     */
+    @Override
+    public long[] queryCurrentFreq() {
+        return currentFreqs(this::queryPerformanceFreqs);
+    }
+
+    /**
+     * Queries the interrupts.
+     *
+     * @return the query interrupts result
+     */
+    @Override
+    public long queryInterrupts() {
+        return ProcessorInformation.queryInterruptCounters().getOrDefault(InterruptsProperty.INTERRUPTSPERSEC, 0L);
+    }
+
+    /**
+     * Queries the max freq.
+     *
+     * @return the query max freq result
+     */
+    @Override
+    public long queryMaxFreq() {
+        long[] freqs = queryNTPower(1); // Max is field index 1
+        return Arrays.stream(freqs).max().orElse(-1L);
+    }
+
+    /**
+     * Queries the processor cpu load ticks.
+     *
+     * @return the query processor cpu load ticks result
+     */
+    @Override
+    public long[][] queryProcessorCpuLoadTicks() {
+        return processorTicks(null);
     }
 
     /**
@@ -359,31 +264,168 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
     }
 
     /**
-     * Queries the max freq.
+     * Returns the init processor counts result.
      *
-     * @return the query max freq result
+     * @return the init processor counts result
      */
     @Override
-    public long queryMaxFreq() {
-        long[] freqs = queryNTPower(1); // Max is field index 1
-        return Arrays.stream(freqs).max().orElse(-1L);
+    protected Tuple initProcessorCounts() {
+        Triplet<List<CentralProcessor.LogicalProcessor>, List<CentralProcessor.PhysicalProcessor>, List<CentralProcessor.ProcessorCache>> lpi;
+        if (VersionHelpers.IsWindows7OrGreater()) {
+            lpi = LogicalProcessorInformation.getLogicalProcessorInformationEx();
+            // Save numaNode,Processor lookup for future PerfCounter instance lookup
+            // The processor number is based on the Processor Group, so we keep a separate
+            // index by NUMA node.
+            Map<Integer, Integer> nextProcIndexByNode = new HashMap<>();
+            // 0-indexed list of all lps for array lookup
+            int lp = 0;
+            Map<String, Integer> numaMap = new HashMap<>();
+            for (CentralProcessor.LogicalProcessor logProc : lpi.getLeft()) {
+                int node = logProc.getNumaNode();
+                int procNum = nextProcIndexByNode.getOrDefault(node, 0);
+                numaMap.put(String.format(Locale.ROOT, "%d,%d", node, procNum), lp++);
+                nextProcIndexByNode.put(node, procNum + 1);
+            }
+            this.numaNodeProcToLogicalProcMap = numaMap;
+        } else {
+            lpi = LogicalProcessorInformation.getLogicalProcessorInformation();
+        }
+        List<String> featureFlags = Arrays.stream(Kernel32.ProcessorFeature.values())
+                .filter(f -> Kernel32.INSTANCE.IsProcessorFeaturePresent(f.value()))
+                .map(Kernel32.ProcessorFeature::name).collect(Collectors.toList());
+        return new Tuple(lpi.getLeft(), lpi.getMiddle(), lpi.getRight(), featureFlags);
     }
 
     /**
-     * Queries the current freq.
+     * Initializes Class variables
      *
-     * @return the query current freq result
+     * @return processor identity and capability information
      */
     @Override
-    public long[] queryCurrentFreq() {
+    protected CentralProcessor.ProcessorIdentifier queryProcessorId() {
+        String cpuVendor = Normal.EMPTY;
+        String cpuName = Normal.EMPTY;
+        String cpuIdentifier = Normal.EMPTY;
+        String cpuFamily = Normal.EMPTY;
+        String cpuModel = Normal.EMPTY;
+        String cpuStepping = Normal.EMPTY;
+        long cpuVendorFreq = 0L;
+        String cpuRegistryPath = Normal.EMPTY;
+        long midr = 0L;
+        String processorID;
+        boolean cpu64bit = false;
+
+        final String cpuRegistryRoot = "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\";
+        String[] processorIds = registryGetKeys(cpuRegistryRoot);
+        if (processorIds.length > 0) {
+            cpuRegistryPath = cpuRegistryRoot + processorIds[0];
+            cpuVendor = registryGetString(cpuRegistryPath, "VendorIdentifier");
+            cpuName = registryGetString(cpuRegistryPath, "ProcessorNameString");
+            cpuIdentifier = registryGetString(cpuRegistryPath, "Identifier");
+            cpuVendorFreq = registryGetDword(cpuRegistryPath, "~MHz") * 1_000_000L;
+        }
+        if (!cpuIdentifier.isEmpty()) {
+            cpuFamily = parseIdentifier(cpuIdentifier, "Family");
+            cpuModel = parseIdentifier(cpuIdentifier, "Model");
+            cpuStepping = parseIdentifier(cpuIdentifier, "Stepping");
+        }
+        try (Struct.CloseableSystemInfo sysinfo = new Struct.CloseableSystemInfo()) {
+            Kernel32.INSTANCE.GetNativeSystemInfo(sysinfo);
+            int processorArchitecture = sysinfo.processorArchitecture.pi.wProcessorArchitecture.intValue();
+            if (processorArchitecture == Normal._12 && !cpuRegistryPath.isEmpty()) {
+                midr = queryArmMidr(cpuRegistryPath);
+                if (cpuStepping.isEmpty()) {
+                    cpuStepping = midr == 0L ? parseIdentifier(cpuIdentifier, "Revision")
+                            : String.format(Locale.ROOT, "r%dp%d", (midr >>> Normal._20) & 0xf, midr & 0xf);
+                }
+            }
+            if (processorArchitecture == 9 // PROCESSOR_ARCHITECTURE_AMD64
+                    || processorArchitecture == 12 // PROCESSOR_ARCHITECTURE_ARM64
+                    || processorArchitecture == 6) { // PROCESSOR_ARCHITECTURE_IA64
+                cpu64bit = true;
+            }
+        }
+        WmiResult<ProcessorIdProperty> processorId = Win32Processor.queryProcessorId();
+        if (processorId.getResultCount() > 0) {
+            processorID = WmiKit.getString(processorId, ProcessorIdProperty.PROCESSORID, 0);
+        } else {
+            processorID = Normal.EMPTY;
+        }
+        if (processorID.isEmpty() || processorID.chars().allMatch(c -> c == Symbol.C_ZERO)) {
+            if (midr != 0L) {
+                processorID = String.format(Locale.ROOT, "%08X00000000", midr & 0xffff_ffffL);
+            } else {
+                processorID = createProcessorID(
+                        cpuStepping,
+                        cpuModel,
+                        cpuFamily,
+                        cpu64bit ? new String[] { "ia64" } : Normal.EMPTY_STRING_ARRAY);
+            }
+        }
+        String architecture = ((midr >>> Normal._24) & 0xff) == 0x41
+                ? Builder.readProperties(Builder._ARCHITECTURE_PROPERTIES).getProperty(
+                        String.format(Locale.ROOT, "arm.0x%03x", (midr >>> Normal._4) & 0xfff))
+                : null;
+        return new CentralProcessor.ProcessorIdentifier(cpuVendor, cpuName, cpuFamily, cpuModel, cpuStepping,
+                processorID, cpu64bit, cpuVendorFreq, architecture);
+    }
+
+    /**
+     * Returns whether the legacy system counter path should be used.
+     *
+     * @return true if the legacy system counter path should be used
+     */
+    protected boolean useLegacySystemCounters() {
+        return USE_LEGACY_SYSTEM_COUNTERS;
+    }
+
+    /**
+     * Computes a percentage from the change in each raw counter divided by the change in its base.
+     *
+     * @param previous the earlier sample
+     * @param current  the later sample
+     * @return the percentages or {@code null} when a complete interval cannot be calculated
+     */
+    static List<Long> performancePercents(
+            Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> previous,
+            Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> current) {
+        int size = current.getLeft().size();
+        if (!previous.getLeft().equals(current.getLeft())) {
+            return null;
+        }
+        var p = ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE;
+        var b = ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE_BASE;
+        List<Long> oldPerf = previous.getRight().get(p);
+        List<Long> oldBase = previous.getRight().get(b);
+        List<Long> perf = current.getRight().get(p);
+        List<Long> base = current.getRight().get(b);
+        if (oldPerf == null || oldBase == null || perf == null || base == null || oldPerf.size() != size
+                || oldBase.size() != size || perf.size() != size || base.size() != size) {
+            return null;
+        }
+        List<Long> result = new ArrayList<>(size);
+        for (int i = Normal._0; i < size; i++) {
+            long deltaBase = base.get(i) - oldBase.get(i);
+            long deltaPerf = perf.get(i) - oldPerf.get(i);
+            if (oldBase.get(i) == Normal._0 || deltaBase <= Normal._0 || deltaPerf < Normal._0) {
+                return null;
+            }
+            result.add(Math.round((double) deltaPerf / deltaBase));
+        }
+        return result;
+    }
+
+    /**
+     * Reads frequencies, falling back to the rated frequency percentage or native power information.
+     *
+     * @param performance the interval-based frequency query
+     * @return the current frequencies
+     */
+    private long[] currentFreqs(LongFunction<long[]> performance) {
         if (VersionHelpers.IsWindows7OrGreater()) {
             long maxFreq = this.getMaxFreq();
             if (maxFreq > 0) {
-                Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> performancePair = ProcessorInformation
-                        .queryProcessorPerformanceCounters();
-                List<Long> performanceList = performancePair.getRight()
-                        .get(ProcessorPerformanceProperty.PERCENTPROCESSORPERFORMANCE);
-                long[] freqs = mapPercentToFreqs(performancePair.getLeft(), performanceList, maxFreq);
+                long[] freqs = VersionHelpers.IsWindows8OrGreater() ? performance.apply(maxFreq) : null;
                 if (freqs != null) {
                     return freqs;
                 }
@@ -399,6 +441,55 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
         }
         // If <Win7 or anything failed in PDH/WMI, use the native call
         return queryNTPower(2); // Current is field index 2
+    }
+
+    /**
+     * Reports whether every counter list was read and holds at least {@code size} values.
+     *
+     * @param size  the number of processor instances to index
+     * @param lists the counter lists to check
+     * @return {@code true} if all lists are present and long enough
+     */
+    @SafeVarargs
+    private static boolean hasAll(int size, List<Long>... lists) {
+        for (List<Long> list : lists) {
+            if (list == null || list.size() < size) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Lazily calculate the capacity tick multiplier once.
+     *
+     * @param deltaBase The difference in base ticks.
+     * @param deltaT    The difference in elapsed 100NS time
+     * @return The ratio of elapsed time to base ticks
+     */
+    private synchronized long lazilyCalculateMultiplier(long deltaBase, long deltaT) {
+        if (usageBaseMultiplier == null) {
+            // If too much time has elapsed from class instantiation, re-initialize the
+            // ticks and return without calculating. Approx 7 minutes for 100NS counter to
+            // exceed max unsigned int.
+            if (deltaT >> 32 > 0) {
+                initialUsageCounters.set(processorUsageCounters.get().getRight());
+                return 0L;
+            }
+            // Base counter wraps approximately every 115 minutes
+            // If deltaBase is nonpositive assume it has wrapped
+            if (deltaBase <= 0) {
+                deltaBase += 1L << 32;
+            }
+            long multiplier = Math.round((double) deltaT / deltaBase);
+            // If not enough time has elapsed, return the value this one time but don't
+            // persist. 5000 ms = 50 million 100NS ticks
+            if (deltaT < 50_000_000L) {
+                return multiplier;
+            }
+            usageBaseMultiplier = multiplier;
+        }
+        return usageBaseMultiplier;
     }
 
     /**
@@ -438,95 +529,33 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
     }
 
     /**
-     * Call CallNTPowerInformation for Processor information and return an array of the specified index
+     * Parses identifier string
      *
-     * @param fieldIndex The field
-     * @return The array of values.
+     * @param identifier the full identifier string
+     * @param key        the key to retrieve
+     * @return the string following id
      */
-    private long[] queryNTPower(int fieldIndex) {
-        PowrProf.ProcessorPowerInformation ppi = new PowrProf.ProcessorPowerInformation();
-        PowrProf.ProcessorPowerInformation[] ppiArray = (PowrProf.ProcessorPowerInformation[]) ppi
-                .toArray(getLogicalProcessorCount());
-        long[] freqs = new long[getLogicalProcessorCount()];
-        if (0 != PowrProf.INSTANCE.CallNtPowerInformation(
-                POWER_INFORMATION_LEVEL.ProcessorInformation,
-                null,
-                0,
-                ppiArray[0].getPointer(),
-                ppi.size() * ppiArray.length)) {
-            Logger.error(false, "Health", "Unable to get Processor Information");
-            Arrays.fill(freqs, -1L);
-            return freqs;
-        }
-        for (int i = 0; i < freqs.length; i++) {
-            if (fieldIndex == 1) { // Max
-                freqs[i] = ppiArray[i].maxMhz * 1_000_000L;
-            } else if (fieldIndex == 2) { // Current
-                freqs[i] = ppiArray[i].currentMhz * 1_000_000L;
-            } else {
-                freqs[i] = -1L;
+    private static String parseIdentifier(String identifier, String key) {
+        String[] idSplit = Pattern.SPACES_PATTERN.split(identifier);
+        boolean found = false;
+        for (String s : idSplit) {
+            // If key string found, return next value
+            if (found) {
+                return s;
             }
-            // In Win11 23H2 CallNtPowerInformation returns all 0's so use vendor freq
-            if (freqs[i] == 0) {
-                freqs[i] = getProcessorIdentifier().getVendorFreq();
-            }
+            found = s.equals(key);
         }
-        return freqs;
+        // If key string not found, return empty string
+        return Normal.EMPTY;
     }
 
     /**
-     * Returns the system load average.
+     * Reads and converts processor tick counters, optionally from an existing session.
      *
-     * @param nelem the nelem
-     * @return the get system load average result
+     * @param snapshot a prepared counter sample, or {@code null} to read the platform counters
+     * @return the CPU load ticks
      */
-    @Override
-    public double[] getSystemLoadAverage(int nelem) {
-        if (nelem < 1 || nelem > 3) {
-            throw new IllegalArgumentException("Must include from one to three elements.");
-        }
-        return LoadAverage.queryLoadAverage(nelem);
-    }
-
-    /**
-     * Lazily calculate the capacity tick multiplier once.
-     *
-     * @param deltaBase The difference in base ticks.
-     * @param deltaT    The difference in elapsed 100NS time
-     * @return The ratio of elapsed time to base ticks
-     */
-    private synchronized long lazilyCalculateMultiplier(long deltaBase, long deltaT) {
-        if (usageBaseMultiplier == null) {
-            // If too much time has elapsed from class instantiation, re-initialize the
-            // ticks and return without calculating. Approx 7 minutes for 100NS counter to
-            // exceed max unsigned int.
-            if (deltaT >> 32 > 0) {
-                initialUsageCounters.set(processorUsageCounters.get().getRight());
-                return 0L;
-            }
-            // Base counter wraps approximately every 115 minutes
-            // If deltaBase is nonpositive assume it has wrapped
-            if (deltaBase <= 0) {
-                deltaBase += 1L << 32;
-            }
-            long multiplier = Math.round((double) deltaT / deltaBase);
-            // If not enough time has elapsed, return the value this one time but don't
-            // persist. 5000 ms = 50 million 100NS ticks
-            if (deltaT < 50_000_000L) {
-                return multiplier;
-            }
-            usageBaseMultiplier = multiplier;
-        }
-        return usageBaseMultiplier;
-    }
-
-    /**
-     * Queries the processor cpu load ticks.
-     *
-     * @return the query processor cpu load ticks result
-     */
-    @Override
-    public long[][] queryProcessorCpuLoadTicks() {
+    private long[][] processorTicks(Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> snapshot) {
         // These are used in all cases
         List<String> instances;
         List<Long> systemList;
@@ -572,8 +601,9 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
             initialProcessorUsageBaseTicks = initialCounters
                     .get(ProcessorUsageTickCountProperty.PERCENTPROCESSORUSAGE_BASE);
         } else {
-            Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> instanceValuePair = ProcessorInformation
-                    .queryProcessorCounters();
+            Pair<List<String>, Map<ProcessorTickCountProperty, List<Long>>> instanceValuePair = snapshot == null
+                    ? ProcessorInformation.queryProcessorCounters()
+                    : snapshot;
             instances = instanceValuePair.getLeft();
             Map<ProcessorTickCountProperty, List<Long>> valueMap = instanceValuePair.getRight();
             systemList = valueMap.get(ProcessorTickCountProperty.PERCENTPRIVILEGEDTIME);
@@ -590,7 +620,7 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
         if (instances.isEmpty() || !hasAll(size, systemList, userList, irqList, softIrqList, idleList)) {
             return ticks;
         }
-        if (USE_CPU_USAGE_COUNTERS && !hasAll(
+        boolean usageAvailable = USE_CPU_USAGE_COUNTERS && hasAll(
                 size,
                 baseList,
                 privilegedUsageTicks,
@@ -601,9 +631,7 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
                 initBase,
                 initialPrivilegedUsageTicks,
                 initialProcessorUsageTicks,
-                initialProcessorUsageBaseTicks)) {
-            return ticks;
-        }
+                initialProcessorUsageBaseTicks);
         for (int i = 0; i < size; i++) {
             String instance = instances.get(i);
             int cpu;
@@ -625,7 +653,7 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
             ticks[cpu][CentralProcessor.TickType.IDLE.getIndex()] = idleList.get(i);
 
             // If users want Task Manager output we have to do some math to get there
-            if (USE_CPU_USAGE_COUNTERS) {
+            if (usageAvailable) {
                 // We have two new capacity numbers, processor (all but idle) and system
                 // (included in processor). To further complicate matters, these are in percent
                 // units so must be divided by 100.
@@ -687,24 +715,339 @@ final class WindowsCentralProcessor extends AbstractCentralProcessor {
     }
 
     /**
-     * Queries the context switches.
+     * Reads the ARM Main ID Register recorded by Windows.
      *
-     * @return the query context switches result
+     * @param path the processor registry key
+     * @return the register value, or zero if not published
      */
-    @Override
-    public long queryContextSwitches() {
-        return SystemInformation.queryContextSwitchCounters()
-                .getOrDefault(ContextSwitchProperty.CONTEXTSWITCHESPERSEC, 0L);
+    private static long queryArmMidr(String path) {
+        try {
+            return Advapi32Util.registryGetLongValue(WinReg.HKEY_LOCAL_MACHINE, path, "CP 4000");
+        } catch (Win32Exception e) {
+            Logger.debug(false, "Health", "Failed to read registry QWORD {} in {}", "CP 4000", path, e);
+            return 0L;
+        }
     }
 
     /**
-     * Queries the interrupts.
+     * Call CallNTPowerInformation for Processor information and return an array of the specified index
      *
-     * @return the query interrupts result
+     * @param fieldIndex The field
+     * @return The array of values.
      */
-    @Override
-    public long queryInterrupts() {
-        return ProcessorInformation.queryInterruptCounters().getOrDefault(InterruptsProperty.INTERRUPTSPERSEC, 0L);
+    private long[] queryNTPower(int fieldIndex) {
+        PowrProf.ProcessorPowerInformation ppi = new PowrProf.ProcessorPowerInformation();
+        PowrProf.ProcessorPowerInformation[] ppiArray = (PowrProf.ProcessorPowerInformation[]) ppi
+                .toArray(getLogicalProcessorCount());
+        long[] freqs = new long[getLogicalProcessorCount()];
+        if (0 != PowrProf.INSTANCE.CallNtPowerInformation(
+                POWER_INFORMATION_LEVEL.ProcessorInformation,
+                null,
+                0,
+                ppiArray[0].getPointer(),
+                ppi.size() * ppiArray.length)) {
+            Logger.error(false, "Health", "Unable to get Processor Information");
+            Arrays.fill(freqs, -1L);
+            return freqs;
+        }
+        for (int i = 0; i < freqs.length; i++) {
+            // CallNtPowerInformation writes through a raw pointer; read each structure back into Java.
+            ppiArray[i].read();
+            if (fieldIndex == 1) { // Max
+                freqs[i] = ppiArray[i].maxMhz * 1_000_000L;
+            } else if (fieldIndex == 2) { // Current
+                freqs[i] = ppiArray[i].currentMhz * 1_000_000L;
+            } else {
+                freqs[i] = -1L;
+            }
+            // In Win11 23H2 CallNtPowerInformation returns all 0's so use vendor freq
+            if (freqs[i] == 0) {
+                freqs[i] = getProcessorIdentifier().getVendorFreq();
+            }
+        }
+        return freqs;
+    }
+
+    /**
+     * Estimates boosted frequencies over the previous sampling interval.
+     *
+     * @param maxFreq the rated processor frequency
+     * @return the estimated frequencies or {@code null} if no recent valid baseline exists
+     */
+    private synchronized long[] queryPerformanceFreqs(long maxFreq) {
+        var current = ProcessorInformation.queryProcessorPerformanceCounters();
+        var previous = previousPerformance;
+        long now = System.nanoTime();
+        long elapsed = now - previousPerformanceTime;
+        previousPerformance = current.getLeft().isEmpty() ? null : current;
+        previousPerformanceTime = now;
+        if (previous == null || previousPerformance == null || elapsed > TimeUnit.SECONDS.toNanos(Normal._10)) {
+            return null;
+        }
+        return mapPercentToFreqs(current.getLeft(), performancePercents(previous, current), maxFreq);
+    }
+
+    /**
+     * Queries the processor usage counters.
+     *
+     * @return processor instance names and their usage counter samples
+     */
+    private static Pair<List<String>, Map<ProcessorUsageTickCountProperty, List<Long>>> queryProcessorUsageCounters() {
+        return ProcessorInformation.queryProcessorCapacityCounters();
+    }
+
+    /**
+     * Reads a registry DWORD, yielding zero rather than throwing if it is absent.
+     *
+     * @param path      The key holding the value.
+     * @param valueName The value to read.
+     * @return The value, or zero.
+     */
+    private static long registryGetDword(String path, String valueName) {
+        try {
+            return Advapi32Util.registryGetIntValue(WinReg.HKEY_LOCAL_MACHINE, path, valueName);
+        } catch (Win32Exception e) {
+            Logger.debug(false, "Health", "Failed to read registry DWORD {} in {}", valueName, path, e);
+            return 0L;
+        }
+    }
+
+    /**
+     * Enumerates a registry key's subkeys, yielding none rather than throwing if it cannot be read.
+     *
+     * @param path The key to enumerate.
+     * @return The subkey names, or an empty array.
+     */
+    private static String[] registryGetKeys(String path) {
+        try {
+            return Advapi32Util.registryGetKeys(WinReg.HKEY_LOCAL_MACHINE, path);
+        } catch (Win32Exception e) {
+            Logger.debug(false, "Health", "Failed to enumerate registry key {}", path, e);
+            return Normal.EMPTY_STRING_ARRAY;
+        }
+    }
+
+    /**
+     * Reads a registry string, yielding an empty string rather than throwing if it is absent.
+     *
+     * @param path      The key holding the value.
+     * @param valueName The value to read.
+     * @return The value, or an empty string.
+     */
+    private static String registryGetString(String path, String valueName) {
+        try {
+            return Advapi32Util.registryGetStringValue(WinReg.HKEY_LOCAL_MACHINE, path, valueName);
+        } catch (Win32Exception e) {
+            Logger.debug(false, "Health", "Failed to read registry string {} in {}", valueName, path, e);
+            return Normal.EMPTY;
+        }
+    }
+
+    /**
+     * A held-open native query for one performance counter.
+     *
+     * @param query   the counter query owner
+     * @param counter the counter to read
+     */
+    private record SingleCounter(PerfCounterQueryHandler query, PerfDataKit.PerfCounter counter)
+            implements AutoCloseable {
+
+        /**
+         * Releases the query and its counter.
+         */
+        @Override
+        public void close() {
+            query.close();
+        }
+
+        /**
+         * Opens a query for one fixed instance.
+         *
+         * @param object   the performance object
+         * @param property the counter to add
+         * @return the prepared query or {@code null} if it could not be opened
+         */
+        private static SingleCounter open(String object, PdhCounterProperty property) {
+            var query = new PerfCounterQueryHandler();
+            var counter = PerfDataKit.createCounter(object, property.getInstance(), property.getCounter());
+            if (query.addCounterToQuery(counter)) {
+                return new SingleCounter(query, counter);
+            }
+            query.close();
+            return null;
+        }
+
+        /**
+         * Collects a current sample.
+         *
+         * @return the counter value, or {@code null} if collection failed
+         */
+        private Long read() {
+            return query.updateQuery() > Normal._0 ? query.queryValidCounter(counter) : null;
+        }
+
+    }
+
+    /**
+     * Holds Windows performance counter queries open across samples.
+     */
+    @ThreadSafe
+    private final class WindowsCpuStats extends QueryingCpuStats {
+
+        /**
+         * The prepared query for per-processor ticks, when available.
+         */
+        private final PreparedQuery<ProcessorTickCountProperty> ticks;
+        /**
+         * The prepared query for frequency ratios, when available.
+         */
+        private final PreparedQuery<ProcessorPerformanceProperty> performance;
+        /**
+         * The prepared query for context switches, when available.
+         */
+        private final SingleCounter contextSwitches;
+        /**
+         * The prepared query for interrupts, when available.
+         */
+        private final SingleCounter interrupts;
+        /**
+         * The previous frequency sample, guarded by this session.
+         */
+        private Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> lastPerformance;
+
+        /**
+         * Opens the available counter groups and captures the initial frequency sample.
+         */
+        private WindowsCpuStats() {
+            boolean enabled = !PerfmonDisabled.PERF_OS_DISABLED;
+            ticks = enabled && !USE_CPU_USAGE_COUNTERS ? PerfCounterWildcardQuery.prepare(
+                    ProcessorTickCountProperty.class,
+                    VersionHelpers.IsWindows7OrGreater() ? PerfmonConsts.PROCESSOR_INFORMATION
+                            : PerfmonConsts.PROCESSOR)
+                    : null;
+            performance = enabled && VersionHelpers.IsWindows8OrGreater() ? PerfCounterWildcardQuery
+                    .prepare(ProcessorPerformanceProperty.class, PerfmonConsts.PROCESSOR_INFORMATION) : null;
+            contextSwitches = enabled
+                    ? SingleCounter.open(PerfmonConsts.SYSTEM, ContextSwitchProperty.CONTEXTSWITCHESPERSEC)
+                    : null;
+            interrupts = enabled ? SingleCounter.open(PerfmonConsts.PROCESSOR, InterruptsProperty.INTERRUPTSPERSEC)
+                    : null;
+            if (enabled && VersionHelpers.IsWindows8OrGreater()) {
+                lastPerformance = readPerformance();
+            }
+        }
+
+        /**
+         * Reads the system-wide context switch counter, using the standard query if the session counter is unavailable.
+         *
+         * @return the cumulative context switch count, or {@code 0} if unavailable
+         */
+        @Override
+        protected long queryContextSwitches() {
+            Long value = contextSwitches == null ? null : contextSwitches.read();
+            return value == null ? super.queryContextSwitches() : value;
+        }
+
+        /**
+         * Estimates logical-processor frequencies from the interval since the session's previous sample when supported.
+         *
+         * @return the current frequencies, in hertz
+         */
+        @Override
+        protected long[] queryCurrentFreq() {
+            return perProcessorFreqs(currentFreqs(this::performanceFreqs));
+        }
+
+        /**
+         * Reads the system-wide interrupt counter, using the standard query if the session counter is unavailable.
+         *
+         * @return the cumulative interrupt count, or {@code 0} if unavailable
+         */
+        @Override
+        protected long queryInterrupts() {
+            Long value = interrupts == null ? null : interrupts.read();
+            return value == null ? super.queryInterrupts() : value;
+        }
+
+        /**
+         * Reads per-processor ticks from the session's PDH query, falling back to the standard query if needed.
+         *
+         * @return cumulative ticks in milliseconds, indexed by logical processor and tick type
+         */
+        @Override
+        protected long[][] queryProcessorCpuLoadTicks() {
+            var sample = ticks == null ? null : ticks.read();
+            return sample == null || sample.getLeft().isEmpty() ? super.queryProcessorCpuLoadTicks()
+                    : processorTicks(sample);
+        }
+
+        /**
+         * Reads system-wide CPU ticks, summing per-processor samples when legacy counters are not in use.
+         *
+         * @return cumulative CPU ticks by tick type, in milliseconds
+         */
+        @Override
+        protected long[] querySystemCpuLoadTicks() {
+            if (useLegacySystemCounters()) {
+                return super.querySystemCpuLoadTicks();
+            }
+            long[] total = new long[TickType.values().length];
+            for (long[] cpu : queryProcessorCpuLoadTicks()) {
+                for (int i = Normal._0; i < total.length; i++) {
+                    total[i] += cpu[i];
+                }
+            }
+            return total;
+        }
+
+        /**
+         * Closes the PDH queries held by the session and releases their native counter handles.
+         */
+        @Override
+        protected void release() {
+            if (ticks != null) {
+                ticks.close();
+            }
+            if (performance != null) {
+                performance.close();
+            }
+            if (contextSwitches != null) {
+                contextSwitches.close();
+            }
+            if (interrupts != null) {
+                interrupts.close();
+            }
+        }
+
+        /**
+         * Computes frequencies using this session's previous sample, independent of other queries.
+         *
+         * @param maxFreq the rated processor frequency
+         * @return the frequencies, or {@code null} if the interval could not be calculated
+         */
+        private long[] performanceFreqs(long maxFreq) {
+            var previous = lastPerformance;
+            lastPerformance = readPerformance();
+            return previous == null || lastPerformance == null ? null
+                    : mapPercentToFreqs(
+                            lastPerformance.getLeft(),
+                            performancePercents(previous, lastPerformance),
+                            maxFreq);
+        }
+
+        /**
+         * Reads the current raw processor performance counters.
+         *
+         * @return the counter sample or {@code null} when unavailable
+         */
+        private Pair<List<String>, Map<ProcessorPerformanceProperty, List<Long>>> readPerformance() {
+            var sample = performance == null ? null : performance.read();
+            if (sample == null || sample.getLeft().isEmpty()) {
+                sample = ProcessorInformation.queryProcessorPerformanceCounters();
+            }
+            return sample.getLeft().isEmpty() ? null : sample;
+        }
+
     }
 
 }

@@ -23,7 +23,7 @@ import java.awt.*;
 import java.util.Objects;
 
 /**
- * Utilities for resolving DICOM image orientation from direction cosine vectors.
+ * Resolves DICOM image orientation from direction cosine vectors.
  *
  * @author Kimi Liu
  */
@@ -39,6 +39,34 @@ public class ImageOrientation {
      */
     public ImageOrientation() {
         // No initialization required.
+    }
+
+    /**
+     * Returns the patient orientation.
+     *
+     * @param vector    the vector.
+     * @param minCosine the min cosine.
+     * @param quadruped the quadruped.
+     * @return the patient orientation.
+     */
+    public static Orientation getPatientOrientation(Vector3 vector, double minCosine, boolean quadruped) {
+        Objects.requireNonNull(vector, PatientOrientation.VECTOR_CANNOT_BE_NULL);
+        validateThreshold(minCosine);
+
+        double absX = Math.abs(vector.x());
+        double absY = Math.abs(vector.y());
+        double absZ = Math.abs(vector.z());
+
+        if (isDominantAxis(absX, absY, absZ, minCosine)) {
+            return getXAxisOrientation(vector, quadruped);
+        }
+        if (isDominantAxis(absY, absX, absZ, minCosine)) {
+            return getYAxisOrientation(vector, quadruped);
+        }
+        if (isDominantAxis(absZ, absX, absY, minCosine)) {
+            return getZAxisOrientation(vector, quadruped);
+        }
+        return null;
     }
 
     /**
@@ -82,34 +110,6 @@ public class ImageOrientation {
     }
 
     /**
-     * Returns the patient orientation.
-     *
-     * @param vector    the vector.
-     * @param minCosine the min cosine.
-     * @param quadruped the quadruped.
-     * @return the patient orientation.
-     */
-    public static Orientation getPatientOrientation(Vector3 vector, double minCosine, boolean quadruped) {
-        Objects.requireNonNull(vector, PatientOrientation.VECTOR_CANNOT_BE_NULL);
-        validateThreshold(minCosine);
-
-        double absX = Math.abs(vector.x());
-        double absY = Math.abs(vector.y());
-        double absZ = Math.abs(vector.z());
-
-        if (isDominantAxis(absX, absY, absZ, minCosine)) {
-            return getXAxisOrientation(vector, quadruped);
-        }
-        if (isDominantAxis(absY, absX, absZ, minCosine)) {
-            return getYAxisOrientation(vector, quadruped);
-        }
-        if (isDominantAxis(absZ, absX, absY, minCosine)) {
-            return getZAxisOrientation(vector, quadruped);
-        }
-        return null;
-    }
-
-    /**
      * Returns the x axis orientation.
      *
      * @param vector    the vector.
@@ -143,30 +143,6 @@ public class ImageOrientation {
     public static Orientation getZAxisOrientation(Vector3 vector, boolean quadruped) {
         return quadruped ? PatientOrientation.getQuadrupedZOrientation(vector)
                 : PatientOrientation.getBipedZOrientation(vector);
-    }
-
-    /**
-     * Validates the threshold.
-     *
-     * @param threshold the threshold.
-     */
-    private static void validateThreshold(double threshold) {
-        if (Double.isNaN(threshold) || threshold < 0.0 || threshold > 1.0) {
-            throw new IllegalArgumentException("Threshold must be between 0.0 and 1.0, got: " + threshold);
-        }
-    }
-
-    /**
-     * Checks whether the dominant axis condition is true.
-     *
-     * @param primary    the primary.
-     * @param secondary1 the secondary 1.
-     * @param secondary2 the secondary 2.
-     * @param threshold  the threshold.
-     * @return true if the dominant axis condition is true; otherwise false.
-     */
-    private static boolean isDominantAxis(double primary, double secondary1, double secondary2, double threshold) {
-        return primary > threshold && primary > secondary1 && primary > secondary2;
     }
 
     /**
@@ -223,9 +199,31 @@ public class ImageOrientation {
     }
 
     /**
-     * Anatomical planes.
+     * Checks whether the dominant axis condition is true.
      *
-     * @author Kimi Liu
+     * @param primary    the primary.
+     * @param secondary1 the secondary 1.
+     * @param secondary2 the secondary 2.
+     * @param threshold  the threshold.
+     * @return true if the dominant axis condition is true; otherwise false.
+     */
+    private static boolean isDominantAxis(double primary, double secondary1, double secondary2, double threshold) {
+        return primary > threshold && primary > secondary1 && primary > secondary2;
+    }
+
+    /**
+     * Validates the threshold.
+     *
+     * @param threshold the threshold.
+     */
+    private static void validateThreshold(double threshold) {
+        if (Double.isNaN(threshold) || threshold < 0.0 || threshold > 1.0) {
+            throw new IllegalArgumentException("Threshold must be between 0.0 and 1.0, got: " + threshold);
+        }
+    }
+
+    /**
+     * Anatomical planes.
      */
     public enum Plan {
 
@@ -277,9 +275,7 @@ public class ImageOrientation {
     }
 
     /**
-     * Defines the ColorPairType values.
-     *
-     * @author Kimi Liu
+     * Anatomical orientation color-pair categories used when displaying image-plane relationships.
      */
     private enum ColorPairType {
         /**

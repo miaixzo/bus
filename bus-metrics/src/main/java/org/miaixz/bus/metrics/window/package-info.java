@@ -18,8 +18,8 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Independent window utilities. BucketWindow is a manually advanced ring of one-second counters, while EwmaRate
- * computes exponentially weighted rates advanced by an owning provider.
+ * {@link BucketWindow} holds a manually advanced ring of one-second counters. {@link EwmaRate} computes an
+ * exponentially weighted rate that its owning provider advances.
  *
  * @author Kimi Liu
  */

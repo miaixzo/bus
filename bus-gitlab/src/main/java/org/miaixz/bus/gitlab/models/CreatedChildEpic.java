@@ -56,6 +56,17 @@ public class CreatedChildEpic extends AbstractMinimalEpic<CreatedChildEpic> {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the has children.
      *
      * @return the result
@@ -63,16 +74,6 @@ public class CreatedChildEpic extends AbstractMinimalEpic<CreatedChildEpic> {
 
     public Boolean getHasChildren() {
         return hasChildren;
-    }
-
-    /**
-     * Sets the has children.
-     *
-     * @param hasChildren the has children value
-     */
-
-    public void setHasChildren(Boolean hasChildren) {
-        this.hasChildren = hasChildren;
     }
 
     /**
@@ -86,16 +87,6 @@ public class CreatedChildEpic extends AbstractMinimalEpic<CreatedChildEpic> {
     }
 
     /**
-     * Sets the has issues.
-     *
-     * @param hasIssues the has issues value
-     */
-
-    public void setHasIssues(Boolean hasIssues) {
-        this.hasIssues = hasIssues;
-    }
-
-    /**
      * Returns the relation url.
      *
      * @return the result
@@ -106,6 +97,26 @@ public class CreatedChildEpic extends AbstractMinimalEpic<CreatedChildEpic> {
     }
 
     /**
+     * Sets the has children.
+     *
+     * @param hasChildren the has children value
+     */
+
+    public void setHasChildren(Boolean hasChildren) {
+        this.hasChildren = hasChildren;
+    }
+
+    /**
+     * Sets the has issues.
+     *
+     * @param hasIssues the has issues value
+     */
+
+    public void setHasIssues(Boolean hasIssues) {
+        this.hasIssues = hasIssues;
+    }
+
+    /**
      * Sets the relation url.
      *
      * @param relationUrl the relation url value
@@ -113,17 +124,6 @@ public class CreatedChildEpic extends AbstractMinimalEpic<CreatedChildEpic> {
 
     public void setRelationUrl(String relationUrl) {
         this.relationUrl = relationUrl;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

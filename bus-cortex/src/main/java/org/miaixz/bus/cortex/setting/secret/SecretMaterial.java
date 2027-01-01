@@ -39,18 +39,22 @@ public final class SecretMaterial implements AutoCloseable {
      * Actual non-blank backend version; retained after close.
      */
     private final String resolvedVersion;
+
     /**
      * Time the backend value was fetched; retained after close.
      */
     private final Instant fetchedAt;
+
     /**
      * Known backend expiration, or null when unknown; retained after close.
      */
     private final Instant expiresAt;
+
     /**
      * Non-negative connection generation used to reject obsolete results.
      */
     private final long connectionGeneration;
+
     /**
      * Privately owned sensitive characters, null after close and excluded from ordinary field serialization.
      */
@@ -80,30 +84,25 @@ public final class SecretMaterial implements AutoCloseable {
     }
 
     /**
-     * Returns the actual immutable backend version without exposing secret characters.
-     *
-     * @return resolved version, also available after close
+     * Releases owned sensitive state. Repeated calls are safe; input arrays and temporary JVM or HTTP string copies are
+     * not owned by this object.
      */
-    public String resolvedVersion() {
-        return resolvedVersion;
+    @Override
+    public synchronized void close() {
+        if (material != null) {
+            Arrays.fill(material, Symbol.C_NUL);
+            material = null;
+        }
     }
 
     /**
-     * Returns the original backend fetch time.
+     * Returns a fixed redacted representation without including secret contents or identity details.
      *
-     * @return fetch instant, also available after close
+     * @return fixed redacted diagnostic string
      */
-    public Instant fetchedAt() {
-        return fetchedAt;
-    }
-
-    /**
-     * Returns the business Secret expiration independently of its cache lifetime.
-     *
-     * @return expiration instant, or null when unknown; available after close
-     */
-    public Instant expiresAt() {
-        return expiresAt;
+    @Override
+    public String toString() {
+        return "SecretMaterial[REDACTED]";
     }
 
     /**
@@ -134,25 +133,30 @@ public final class SecretMaterial implements AutoCloseable {
     }
 
     /**
-     * Releases owned sensitive state. Repeated calls are safe; input arrays and temporary JVM or HTTP string copies are
-     * not owned by this object.
+     * Returns the business Secret expiration independently of its cache lifetime.
+     *
+     * @return expiration instant, or null when unknown; available after close
      */
-    @Override
-    public synchronized void close() {
-        if (material != null) {
-            Arrays.fill(material, Symbol.C_NUL);
-            material = null;
-        }
+    public Instant expiresAt() {
+        return expiresAt;
     }
 
     /**
-     * Returns a fixed redacted representation without including secret contents or identity details.
+     * Returns the original backend fetch time.
      *
-     * @return fixed redacted diagnostic string
+     * @return fetch instant, also available after close
      */
-    @Override
-    public String toString() {
-        return "SecretMaterial[REDACTED]";
+    public Instant fetchedAt() {
+        return fetchedAt;
+    }
+
+    /**
+     * Returns the actual immutable backend version without exposing secret characters.
+     *
+     * @return resolved version, also available after close
+     */
+    public String resolvedVersion() {
+        return resolvedVersion;
     }
 
 }

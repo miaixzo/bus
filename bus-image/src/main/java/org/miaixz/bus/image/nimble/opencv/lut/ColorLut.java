@@ -88,6 +88,34 @@ public enum ColorLut {
     }
 
     /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    @Override
+    public String toString() {
+        return byteLut.name();
+    }
+
+    /**
+     * Returns the byte LUT.
+     *
+     * @return the byte LUT.
+     */
+    public ByteLut getByteLut() {
+        return byteLut;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the name.
+     */
+    public String getName() {
+        return byteLut.name();
+    }
+
+    /**
      * Creates the flag LUT.
      *
      * @return the operation result.
@@ -103,20 +131,20 @@ public enum ColorLut {
     }
 
     /**
-     * Creates the multi color LUT.
+     * Creates the gray LUT.
      *
      * @return the operation result.
      */
-    private static byte[][] createMultiColorLut() {
-        // 36-color palette optimized for diverse visualization
-        var colors = new int[][] { { 255, 3, 0 }, { 0, 255, 0 }, { 255, 245, 55 }, { 0, 0, 255 }, { 255, 0, 255 },
-                { 128, 0, 0 }, { 64, 128, 64 }, { 255, 128, 0 }, { 0, 0, 128 }, { 128, 0, 128 }, { 236, 83, 153 },
-                { 189, 228, 170 }, { 250, 202, 87 }, { 154, 172, 216 }, { 221, 160, 246 }, { 255, 128, 128 },
-                { 128, 128, 64 }, { 255, 200, 188 }, { 0, 187, 236 }, { 128, 88, 189 }, { 228, 93, 39 },
-                { 131, 209, 96 }, { 189, 89, 212 }, { 0, 255, 255 }, { 36, 137, 176 }, { 66, 114, 215 },
-                { 40, 202, 204 }, { 132, 106, 221 }, { 156, 235, 255 }, { 135, 85, 70 }, { 98, 216, 182 },
-                { 194, 226, 84 }, { 217, 182, 172 }, { 251, 247, 176 }, { 255, 195, 142 }, { 0, 173, 95 } };
-        return createPatternLut(colors);
+    private static byte[][] createGrayLut() {
+        var lut = new byte[CHANNEL_COUNT][LUT_SIZE];
+
+        for (int i = 0; i < LUT_SIZE; i++) {
+            byte grayValue = (byte) i;
+            lut[Channel.BLUE.getIndex()][i] = grayValue;
+            lut[Channel.GREEN.getIndex()][i] = grayValue;
+            lut[Channel.RED.getIndex()][i] = grayValue;
+        }
+        return lut;
     }
 
     /**
@@ -137,35 +165,20 @@ public enum ColorLut {
     }
 
     /**
-     * Creates the single channel LUT.
-     *
-     * @param activeChannel the active channel.
-     * @return the operation result.
-     */
-    private static byte[][] createSingleChannelLut(Channel activeChannel) {
-        var lut = new byte[CHANNEL_COUNT][LUT_SIZE];
-
-        for (int i = 0; i < LUT_SIZE; i++) {
-            lut[activeChannel.getIndex()][i] = (byte) i;
-        }
-        return lut;
-    }
-
-    /**
-     * Creates the gray LUT.
+     * Creates the multi color LUT.
      *
      * @return the operation result.
      */
-    private static byte[][] createGrayLut() {
-        var lut = new byte[CHANNEL_COUNT][LUT_SIZE];
-
-        for (int i = 0; i < LUT_SIZE; i++) {
-            byte grayValue = (byte) i;
-            lut[Channel.BLUE.getIndex()][i] = grayValue;
-            lut[Channel.GREEN.getIndex()][i] = grayValue;
-            lut[Channel.RED.getIndex()][i] = grayValue;
-        }
-        return lut;
+    private static byte[][] createMultiColorLut() {
+        // 36-color palette optimized for diverse visualization
+        var colors = new int[][] { { 255, 3, 0 }, { 0, 255, 0 }, { 255, 245, 55 }, { 0, 0, 255 }, { 255, 0, 255 },
+                { 128, 0, 0 }, { 64, 128, 64 }, { 255, 128, 0 }, { 0, 0, 128 }, { 128, 0, 128 }, { 236, 83, 153 },
+                { 189, 228, 170 }, { 250, 202, 87 }, { 154, 172, 216 }, { 221, 160, 246 }, { 255, 128, 128 },
+                { 128, 128, 64 }, { 255, 200, 188 }, { 0, 187, 236 }, { 128, 88, 189 }, { 228, 93, 39 },
+                { 131, 209, 96 }, { 189, 89, 212 }, { 0, 255, 255 }, { 36, 137, 176 }, { 66, 114, 215 },
+                { 40, 202, 204 }, { 132, 106, 221 }, { 156, 235, 255 }, { 135, 85, 70 }, { 98, 216, 182 },
+                { 194, 226, 84 }, { 217, 182, 172 }, { 251, 247, 176 }, { 255, 195, 142 }, { 0, 173, 95 } };
+        return createPatternLut(colors);
     }
 
     /**
@@ -187,37 +200,22 @@ public enum ColorLut {
     }
 
     /**
-     * Returns the name.
+     * Creates the single channel LUT.
      *
-     * @return the name.
+     * @param activeChannel the active channel.
+     * @return the operation result.
      */
-    public String getName() {
-        return byteLut.name();
-    }
+    private static byte[][] createSingleChannelLut(Channel activeChannel) {
+        var lut = new byte[CHANNEL_COUNT][LUT_SIZE];
 
-    /**
-     * Returns the byte LUT.
-     *
-     * @return the byte LUT.
-     */
-    public ByteLut getByteLut() {
-        return byteLut;
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        return byteLut.name();
+        for (int i = 0; i < LUT_SIZE; i++) {
+            lut[activeChannel.getIndex()][i] = (byte) i;
+        }
+        return lut;
     }
 
     /**
      * Channel indices for BGR format.
-     *
-     * @author Kimi Liu
      */
     private enum Channel {
 

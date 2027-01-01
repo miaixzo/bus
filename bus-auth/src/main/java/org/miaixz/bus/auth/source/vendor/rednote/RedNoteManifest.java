@@ -40,7 +40,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the Xiaohongshu marketing authorization-only Vendor API.
@@ -96,16 +95,20 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, MARKETING, Protocol.HTTPS,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("report_service"),
-            new VendorTargets(Optional
-                    .of(fixed("https://ad-market.xiaohongshu.com/auth", Http.Method.GET, Endpoint.Authentication.NONE)),
+            new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://ad-market.xiaohongshu.com/auth",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://adapi.xiaohongshu.com/api/open/oauth2/access_token",
                                     Http.Method.POST,
                                     APP_SECRET_FORM)),
                     Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://adapi.xiaohongshu.com/api/open/oauth2/refresh_token",
                                     Http.Method.POST,
                                     APP_SECRET_FORM)),
@@ -183,23 +186,52 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
      */
     public RedNoteManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**
-     * Creates one fixed credential-free RedNote HTTPS endpoint.
+     * Returns non-sensitive RedNote presentation metadata.
      *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
+     * @return immutable RedNote management metadata
      */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Xiaohongshu Marketing", "Xiaohongshu marketing account authorization",
+                "rednote-marketing");
+    }
+
+    /**
+     * Resolves the exact marketing manifest.
+     *
+     * @param variant requested RedNote variant
+     * @return immutable marketing manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!MARKETING.equals(variant)) {
+            throw new ValidateException("RedNote Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole marketing variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable RedNote routing identifier.
+     *
+     * @return RedNote platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -227,58 +259,11 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
     }
 
     /**
-     * Returns the stable RedNote routing identifier.
-     *
-     * @return RedNote platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive RedNote presentation metadata.
-     *
-     * @return immutable RedNote management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Xiaohongshu Marketing", "Xiaohongshu marketing account authorization",
-                "rednote-marketing");
-    }
-
-    /**
-     * Returns the sole marketing variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact marketing manifest.
-     *
-     * @param variant requested RedNote variant
-     * @return immutable marketing manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!MARKETING.equals(variant)) {
-            throw new ValidateException("RedNote Vendor variant is not supported");
-        }
-        return VARIANT;
-    }
-
-    /**
      * Represents one exact RedNote marketing authorization request.
      *
      * @param redirectUri registered callback URI that must equal the selected Source setting
      * @param scopes      ordered official marketing scopes, or empty to use manifest defaults
      * @param state       non-blank application correlation value
-     * @author Kimi Liu
      */
     public record MarketingAuthorizationRequest(String redirectUri, List<String> scopes, String state) {
 
@@ -311,7 +296,6 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
      *
      * @param code         initial authorization code, empty for refresh
      * @param refreshToken refresh token, empty for initial exchange
-     * @author Kimi Liu
      */
     public record MarketingTokenRequest(Optional<String> code, Optional<String> refreshToken) {
 
@@ -358,7 +342,6 @@ public class RedNoteManifest implements VendorManifest<RedNoteOptions> {
      * @param refreshToken optional sensitive marketing refresh token
      * @param scope        optional platform-returned scope text
      * @param expiresIn    optional positive lifetime selected from the active response branch
-     * @author Kimi Liu
      */
     public record MarketingTokenResponse(String accessToken, Optional<String> refreshToken, Optional<String> scope,
             Optional<Long> expiresIn) {

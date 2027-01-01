@@ -35,6 +35,7 @@ module bus.shade {
     requires java.sql;
 
     requires bus.core;
+    requires bus.crypto;
     requires bus.errors;
     requires bus.logger;
 

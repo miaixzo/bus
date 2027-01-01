@@ -20,10 +20,12 @@
 package org.miaixz.bus.extra.mq.provider.rabbitmq;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.DeliverCallback;
+import com.rabbitmq.client.LongString;
 
 import org.miaixz.bus.core.lang.exception.MQueueException;
 import org.miaixz.bus.core.xyz.IoKit;
@@ -61,14 +63,20 @@ public class RabbitMQConsumer implements Consumer {
     }
 
     /**
-     * Sets the name of the queue (topic) from which this consumer will receive messages.
-     *
-     * @param topic The name of the queue.
-     * @return This {@code RabbitMQConsumer} instance, allowing for method chaining.
+     * Closes the underlying RabbitMQ {@link Channel} and releases any associated resources. This method ensures that
+     * the channel is properly shut down.
      */
-    public RabbitMQConsumer setTopic(final String topic) {
-        this.topic = topic;
-        return this;
+    @Override
+    public void close() {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "RabbitMQ consumer close requested: topic={}", this.topic);
+        IoKit.closeQuietly(this.channel);
+        Logger.debug(
+                false,
+                "Extra",
+                "RabbitMQ consumer closed: topic={}, elapsedMs={}",
+                this.topic,
+                (System.nanoTime() - startedAt) / 1_000_000L);
     }
 
     /**
@@ -90,7 +98,18 @@ public class RabbitMQConsumer implements Consumer {
             this.channel.basicConsume(this.topic, true, (consumerTag, delivery) -> {
                 final long handleStartedAt = System.nanoTime();
                 try {
-                    messageHandler.handle(new RawMessage(consumerTag, delivery.getBody()));
+                    var headers = new LinkedHashMap<String, String>();
+                    var nativeHeaders = delivery.getProperties().getHeaders();
+                    if (nativeHeaders != null) {
+                        nativeHeaders.forEach((name, value) -> {
+                            if (value instanceof String text) {
+                                headers.put(name, text);
+                            } else if (value instanceof LongString text) {
+                                headers.put(name, text.toString());
+                            }
+                        });
+                    }
+                    messageHandler.handle(new RawMessage(consumerTag, delivery.getBody(), headers));
                     Logger.debug(
                             false,
                             "Extra",
@@ -134,20 +153,14 @@ public class RabbitMQConsumer implements Consumer {
     }
 
     /**
-     * Closes the underlying RabbitMQ {@link Channel} and releases any associated resources. This method ensures that
-     * the channel is properly shut down.
+     * Sets the name of the queue (topic) from which this consumer will receive messages.
+     *
+     * @param topic The name of the queue.
+     * @return This {@code RabbitMQConsumer} instance, allowing for method chaining.
      */
-    @Override
-    public void close() {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "RabbitMQ consumer close requested: topic={}", this.topic);
-        IoKit.closeQuietly(this.channel);
-        Logger.debug(
-                false,
-                "Extra",
-                "RabbitMQ consumer closed: topic={}, elapsedMs={}",
-                this.topic,
-                (System.nanoTime() - startedAt) / 1_000_000L);
+    public RabbitMQConsumer setTopic(final String topic) {
+        this.topic = topic;
+        return this;
     }
 
     /**

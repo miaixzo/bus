@@ -23,7 +23,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
- * Defines the BytesWithImageImageDescriptor contract.
+ * Encoded image bytes paired with the image descriptor needed by a codec.
  *
  * @author Kimi Liu
  */

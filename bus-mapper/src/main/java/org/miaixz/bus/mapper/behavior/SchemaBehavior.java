@@ -38,96 +38,6 @@ import org.miaixz.bus.mapper.parsing.*;
 public interface SchemaBehavior {
 
     /**
-     * Identifies dialects that generate and introspect supported partial indexes.
-     *
-     * @return whether the supported index predicates are available
-     */
-    default boolean supportsPartialIndexes() {
-        return false;
-    }
-
-    /**
-     * Identifies dialects that enforce a conditional unique index through a native filter or equivalent expression.
-     *
-     * @return whether the mapped integer-equality uniqueness rule is supported
-     */
-    default boolean supportsConditionalUniqueIndexes() {
-        return supportsPartialIndexes();
-    }
-
-    /**
-     * Tests whether a table exists.
-     *
-     * @param connection the active database connection
-     * @param table      the table metadata
-     * @return {@code true} when the table exists
-     * @throws SQLException when metadata access fails
-     */
-    default boolean existsTable(Connection connection, TableMeta table) throws SQLException {
-        throw unsupportedSchema("READ_TABLE_METADATA", table);
-    }
-
-    /**
-     * Reads a table snapshot.
-     *
-     * @param connection the active database connection
-     * @param table      the table metadata
-     * @return the table snapshot
-     * @throws SQLException when metadata access fails
-     */
-    default TableSnapshot readTable(Connection connection, TableMeta table) throws SQLException {
-        throw unsupportedSchema("READ_TABLE_METADATA", table);
-    }
-
-    /**
-     * Reads column snapshots for a table.
-     *
-     * @param connection the active database connection
-     * @param table      the table metadata
-     * @return the column snapshots
-     * @throws SQLException when metadata access fails
-     */
-    default List<ColumnSnapshot> readColumns(Connection connection, TableMeta table) throws SQLException {
-        throw unsupportedSchema("READ_COLUMN_METADATA", table);
-    }
-
-    /**
-     * Reads index metadata for a table.
-     *
-     * @param connection the active database connection
-     * @param table      the table metadata
-     * @return the index metadata
-     * @throws SQLException when metadata access fails
-     */
-    default List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
-        throw unsupportedSchema("READ_INDEX_METADATA", table);
-    }
-
-    /**
-     * Reads primary key metadata for a table.
-     *
-     * @param connection the active database connection
-     * @param table      the table metadata
-     * @return the primary key metadata, or {@code null} when the table has no primary key
-     * @throws SQLException when metadata access fails
-     */
-    default PrimaryKeyMeta readPrimaryKey(Connection connection, TableMeta table) throws SQLException {
-        throw unsupportedSchema("READ_PRIMARY_KEY_METADATA", table);
-    }
-
-    /**
-     * Reads foreign key metadata for a table.
-     *
-     * @param connection the active database connection
-     * @param table      the table metadata
-     * @return the foreign key metadata
-     * @throws SQLException when metadata access fails
-     */
-    default List<ForeignKeyMeta> readForeignKeys(Connection connection, TableMeta table) throws SQLException {
-        throw unsupportedSchema("READ_FOREIGN_KEY_METADATA", table);
-    }
-
-    /**
      * Acquires a database-native temporary lock for schema initialization.
      *
      * <p>
@@ -146,145 +56,6 @@ public interface SchemaBehavior {
     }
 
     /**
-     * Resolves a column SQL type.
-     *
-     * @param column the column metadata
-     * @return the SQL type descriptor
-     */
-    default SqlTypeDescriptor resolveType(ColumnMeta column) {
-        throw unsupportedSchema("RESOLVE_TYPE", column == null ? null : column.tableMeta());
-    }
-
-    /**
-     * Builds table creation SQL.
-     *
-     * @param table the table metadata
-     * @return the table creation SQL
-     */
-    default String createTable(TableMeta table) {
-        throw unsupportedSchema("CREATE_TABLE", table);
-    }
-
-    /**
-     * Builds SQL to create a namespace for an explicitly requested schema migration.
-     *
-     * @param schema unqualified destination namespace
-     * @return generated schema creation SQL
-     */
-    default String createSchema(String schema) {
-        throw unsupportedSchema("CREATE_SCHEMA", null);
-    }
-
-    /**
-     * Builds SQL to move a table into another namespace using the same physical table name.
-     *
-     * @param table  current table coordinate
-     * @param schema unqualified destination namespace
-     * @return generated table move SQL
-     */
-    default String moveTable(TableMeta table, String schema) {
-        throw unsupportedSchema("MOVE_TABLE", table);
-    }
-
-    /**
-     * Builds a transaction-scoped exclusive lock for an explicitly selected table migration.
-     *
-     * @param table physical table coordinate
-     * @return generated table lock SQL
-     */
-    default String lockTable(TableMeta table) {
-        throw unsupportedSchema("LOCK_TABLE", table);
-    }
-
-    /**
-     * Builds SQL to restore an existing table check constraint during schema maintenance.
-     *
-     * @param table      replacement table coordinate
-     * @param name       existing constraint name
-     * @param definition complete check definition obtained from trusted database metadata
-     * @return generated schema SQL
-     */
-    default String restoreCheck(TableMeta table, String name, String definition) {
-        throw unsupportedSchema("RESTORE_CHECK", table);
-    }
-
-    /**
-     * Builds the operation that removes a persisted column default.
-     *
-     * @param table  physical table coordinate
-     * @param column physical column name
-     * @return generated schema SQL
-     */
-    default String dropColumnDefault(TableMeta table, String column) {
-        throw unsupportedSchema("DROP_COLUMN_DEFAULT", table);
-    }
-
-    /**
-     * Resolves the structural operation to remove a persisted column default. Dialects with named default constraints
-     * use the connection to identify the exact associated constraint.
-     *
-     * @param connection active connection for catalogue inspection
-     * @param table      physical table coordinate
-     * @param column     physical column name
-     * @return dialect-generated SQL, or null when the default is already absent
-     * @throws SQLException when metadata inspection fails
-     */
-    default String dropColumnDefault(Connection connection, TableMeta table, String column) throws SQLException {
-        return dropColumnDefault(table, column);
-    }
-
-    /**
-     * Generates one database statement that reorders the physical columns without changing their definitions.
-     *
-     * @param connection active connection for catalogue inspection
-     * @param table      target table with its requested ordered column metadata
-     * @return the generated schema SQL
-     * @throws SQLException when current column definitions cannot be read
-     */
-    default String reorderColumns(Connection connection, TableMeta table) throws SQLException {
-        throw unsupportedSchema("REORDER_COLUMNS", table);
-    }
-
-    /**
-     * Prepares a selected maintenance operation using native schema syntax. A dialect may supply a checked replacement
-     * when it cannot modify the table directly.
-     *
-     * @param connection active database connection
-     * @param diff       explicitly selected maintenance operation and its physical coordinates
-     * @throws SQLException when catalogue inspection fails
-     */
-    default void prepareMaintenance(Connection connection, SchemaDiff diff) throws SQLException {
-        String sql = switch (diff.type()) {
-            case DROP_COLUMN_DEFAULT -> dropColumnDefault(connection, diff.tableMeta(), diff.actualColumn().name());
-            case REORDER_COLUMNS -> reorderColumns(connection, diff.tableMeta());
-            default -> throw unsupportedSchema(diff.type().name(), diff.tableMeta());
-        };
-        if (sql != null && !sql.isBlank()) {
-            diff.preparation(List.of(sql));
-        }
-    }
-
-    /**
-     * Determines whether the database column has an explicitly defined effective default.
-     *
-     * @param column observed column metadata
-     * @return whether the dialect can see a default expression
-     */
-    default boolean hasColumnDefault(ColumnSnapshot column) {
-        return column.defaultExpression() != null;
-    }
-
-    /**
-     * Builds table comment modification SQL.
-     *
-     * @param table the table metadata
-     * @return the table comment modification SQL
-     */
-    default String modifyTableComment(TableMeta table) {
-        throw unsupportedSchema("MODIFY_TABLE_COMMENT", table);
-    }
-
-    /**
      * Builds column add SQL.
      *
      * @param table  the table metadata
@@ -296,215 +67,33 @@ public interface SchemaBehavior {
     }
 
     /**
-     * Builds column comment modification SQL.
+     * Renders a physical column name for generated SQL.
      *
-     * @param table  the table metadata
-     * @param column the column metadata
-     * @return the column comment modification SQL
+     * @param name physical column name
+     * @return the column name in the dialect's identifier syntax
      */
-    default String modifyColumnComment(TableMeta table, ColumnMeta column) {
-        throw unsupportedSchema("MODIFY_COLUMN_COMMENT", table);
+    default String column(String name) {
+        return name;
     }
 
     /**
-     * Builds column type modification SQL.
+     * Compares numeric precision and scale while preserving unavailable JDBC values. Two absent precisions mean no
+     * decimal comparison is required; a required but missing precision or scale remains {@code UNKNOWN}.
      *
-     * @param table        the table metadata
-     * @param column       the column metadata
-     * @param actualColumn the database column snapshot
-     * @return the column type modification SQL
+     * @param expected the non-null resolved entity type descriptor
+     * @param actual   the non-null database type descriptor
+     * @return the numeric comparison after the caller has established compatible type names
      */
-    default String modifyColumnType(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        throw unsupportedSchema("MODIFY_COLUMN_TYPE", table);
-    }
-
-    /**
-     * Builds column length modification SQL.
-     *
-     * @param table        the table metadata
-     * @param column       the column metadata
-     * @param actualColumn the database column snapshot
-     * @return the column length modification SQL
-     */
-    default String modifyColumnLength(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        throw unsupportedSchema("MODIFY_COLUMN_LENGTH", table);
-    }
-
-    /**
-     * Builds column decimal modification SQL.
-     *
-     * @param table        the table metadata
-     * @param column       the column metadata
-     * @param actualColumn the database column snapshot
-     * @return the column decimal modification SQL
-     */
-    default String modifyColumnDecimal(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        throw unsupportedSchema("MODIFY_COLUMN_DECIMAL", table);
-    }
-
-    /**
-     * Builds column nullable modification SQL.
-     *
-     * @param table        the table metadata
-     * @param column       the column metadata
-     * @param actualColumn the database column snapshot
-     * @return the column nullable modification SQL
-     */
-    default String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
-        throw unsupportedSchema("MODIFY_COLUMN_NULLABLE", table);
-    }
-
-    /**
-     * Builds column rename SQL.
-     *
-     * @param table     the table metadata
-     * @param oldColumn the existing database column name
-     * @param column    the target column metadata
-     * @return the column rename SQL
-     */
-    default String renameColumn(TableMeta table, String oldColumn, ColumnMeta column) {
-        throw unsupportedSchema("RENAME_COLUMN", table);
-    }
-
-    /**
-     * Builds column drop SQL.
-     *
-     * @param table  the table metadata
-     * @param column the database column snapshot
-     * @return the column drop SQL
-     */
-    default String dropColumn(TableMeta table, ColumnSnapshot column) {
-        throw unsupportedSchema("DROP_COLUMN", table);
-    }
-
-    /**
-     * Builds index creation SQL.
-     *
-     * @param table the table metadata
-     * @param index the index metadata
-     * @return the index creation SQL
-     */
-    default String createIndex(TableMeta table, IndexMeta index) {
-        throw unsupportedSchema("CREATE_INDEX", table);
-    }
-
-    /**
-     * Builds index drop SQL.
-     *
-     * @param table the table metadata
-     * @param index the index metadata
-     * @return the index drop SQL
-     */
-    default String dropIndex(TableMeta table, IndexMeta index) {
-        throw unsupportedSchema("DROP_INDEX", table);
-    }
-
-    /**
-     * Builds unique constraint creation SQL.
-     *
-     * @param table the table metadata
-     * @param index the index metadata
-     * @return the unique constraint creation SQL
-     */
-    default String createUnique(TableMeta table, IndexMeta index) {
-        throw unsupportedSchema("CREATE_UNIQUE", table);
-    }
-
-    /**
-     * Builds unique constraint drop SQL.
-     *
-     * @param table the table metadata
-     * @param index the index metadata
-     * @return the unique constraint drop SQL
-     */
-    default String dropUnique(TableMeta table, IndexMeta index) {
-        throw unsupportedSchema("DROP_UNIQUE", table);
-    }
-
-    /**
-     * Builds primary key constraint creation SQL.
-     *
-     * @param table      the table metadata
-     * @param primaryKey the primary key metadata
-     * @return the primary key constraint creation SQL
-     */
-    default String createPrimaryKey(TableMeta table, PrimaryKeyMeta primaryKey) {
-        throw unsupportedSchema("CREATE_PRIMARY_KEY", table);
-    }
-
-    /**
-     * Builds primary key constraint drop SQL.
-     *
-     * @param table      the table metadata
-     * @param primaryKey the primary key metadata
-     * @return the primary key constraint drop SQL
-     */
-    default String dropPrimaryKey(TableMeta table, PrimaryKeyMeta primaryKey) {
-        throw unsupportedSchema("DROP_PRIMARY_KEY", table);
-    }
-
-    /**
-     * Builds foreign key constraint creation SQL.
-     *
-     * @param table      the table metadata
-     * @param foreignKey the foreign key metadata
-     * @return the foreign key constraint creation SQL
-     */
-    default String createForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
-        throw unsupportedSchema("CREATE_FOREIGN_KEY", table);
-    }
-
-    /**
-     * Builds foreign key constraint drop SQL.
-     *
-     * @param table      the table metadata
-     * @param foreignKey the foreign key metadata
-     * @return the foreign key constraint drop SQL
-     */
-    default String dropForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
-        throw unsupportedSchema("DROP_FOREIGN_KEY", table);
-    }
-
-    /**
-     * Creates the standard unsupported schema operation exception.
-     *
-     * @param operation the schema operation name
-     * @param table     the table metadata
-     * @return the unsupported operation exception
-     */
-    default UnsupportedOperationException unsupportedSchema(String operation, TableMeta table) {
-        String database = this instanceof Dialect dialect ? dialect.getDatabase() : getClass().getName();
-        return new UnsupportedOperationException("Schema operation is unsupported: database=" + database
-                + ", operation=" + operation + ", table=" + (table == null ? null : table.tableName()));
-    }
-
-    /**
-     * Compares a physical metadata identifier with a mapped identifier using this snapshot's connection rules. Customer
-     * dialects may override this comparison without changing shared entity metadata.
-     *
-     * @param snapshot the snapshot supplying database naming and quoting rules
-     * @param actual   the physical name returned by JDBC, without mapping delimiters
-     * @param mapped   the mapped name, which may contain explicit delimiters
-     * @return {@code true} when both names identify the same object
-     */
-    default boolean sameIdentifier(TableSnapshot snapshot, String actual, String mapped) {
-        return snapshot.matches(actual, mapped);
-    }
-
-    /**
-     * Compares semantic type names while leaving native SQL definitions unchanged. Missing descriptors, missing type
-     * names, and opaque native definitions produce {@code UNKNOWN}; customer dialects may refine that result.
-     *
-     * @param expected the resolved entity type descriptor, or {@code null} when unavailable
-     * @param actual   the database type descriptor, or {@code null} when unavailable
-     * @return the type-name comparison, independently of capacity and numeric precision
-     */
-    default SqlTypeDescriptor.Comparison compareType(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
-        if (expected == null || actual == null || expected.typeName() == null || actual.typeName() == null
-                || expected.nativeDefinition() != null && !expected.nativeDefinition().isBlank()) {
+    default SqlTypeDescriptor.Comparison compareDecimal(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
+        if (expected.precision() == null && actual.precision() == null) {
+            return SqlTypeDescriptor.Comparison.SAME;
+        }
+        if (expected.precision() == null || actual.precision() == null || expected.scale() == null
+                || actual.scale() == null) {
             return SqlTypeDescriptor.Comparison.UNKNOWN;
         }
-        return expected.normalizedTypeName().equals(actual.normalizedTypeName()) ? SqlTypeDescriptor.Comparison.SAME
+        return expected.precision().equals(actual.precision()) && expected.scale().equals(actual.scale())
+                ? SqlTypeDescriptor.Comparison.SAME
                 : SqlTypeDescriptor.Comparison.DIFFERENT;
     }
 
@@ -533,24 +122,208 @@ public interface SchemaBehavior {
     }
 
     /**
-     * Compares numeric precision and scale while preserving unavailable JDBC values. Two absent precisions mean no
-     * decimal comparison is required; a required but missing precision or scale remains {@code UNKNOWN}.
+     * Compares semantic type names while leaving native SQL definitions unchanged. Missing descriptors, missing type
+     * names, and opaque native definitions produce {@code UNKNOWN}; customer dialects may refine that result.
      *
-     * @param expected the non-null resolved entity type descriptor
-     * @param actual   the non-null database type descriptor
-     * @return the numeric comparison after the caller has established compatible type names
+     * @param expected the resolved entity type descriptor, or {@code null} when unavailable
+     * @param actual   the database type descriptor, or {@code null} when unavailable
+     * @return the type-name comparison, independently of capacity and numeric precision
      */
-    default SqlTypeDescriptor.Comparison compareDecimal(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
-        if (expected.precision() == null && actual.precision() == null) {
-            return SqlTypeDescriptor.Comparison.SAME;
-        }
-        if (expected.precision() == null || actual.precision() == null || expected.scale() == null
-                || actual.scale() == null) {
+    default SqlTypeDescriptor.Comparison compareType(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
+        if (expected == null || actual == null || expected.typeName() == null || actual.typeName() == null
+                || expected.nativeDefinition() != null && !expected.nativeDefinition().isBlank()) {
             return SqlTypeDescriptor.Comparison.UNKNOWN;
         }
-        return expected.precision().equals(actual.precision()) && expected.scale().equals(actual.scale())
-                ? SqlTypeDescriptor.Comparison.SAME
+        return expected.normalizedTypeName().equals(actual.normalizedTypeName()) ? SqlTypeDescriptor.Comparison.SAME
                 : SqlTypeDescriptor.Comparison.DIFFERENT;
+    }
+
+    /**
+     * Builds foreign key constraint creation SQL.
+     *
+     * @param table      the table metadata
+     * @param foreignKey the foreign key metadata
+     * @return the foreign key constraint creation SQL
+     */
+    default String createForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
+        throw unsupportedSchema("CREATE_FOREIGN_KEY", table);
+    }
+
+    /**
+     * Builds index creation SQL.
+     *
+     * @param table the table metadata
+     * @param index the index metadata
+     * @return the index creation SQL
+     */
+    default String createIndex(TableMeta table, IndexMeta index) {
+        throw unsupportedSchema("CREATE_INDEX", table);
+    }
+
+    /**
+     * Builds primary key constraint creation SQL.
+     *
+     * @param table      the table metadata
+     * @param primaryKey the primary key metadata
+     * @return the primary key constraint creation SQL
+     */
+    default String createPrimaryKey(TableMeta table, PrimaryKeyMeta primaryKey) {
+        throw unsupportedSchema("CREATE_PRIMARY_KEY", table);
+    }
+
+    /**
+     * Builds SQL to create a namespace for an explicitly requested schema migration.
+     *
+     * @param schema unqualified destination namespace
+     * @return generated schema creation SQL
+     */
+    default String createSchema(String schema) {
+        throw unsupportedSchema("CREATE_SCHEMA", null);
+    }
+
+    /**
+     * Builds table creation SQL.
+     *
+     * @param table the table metadata
+     * @return the table creation SQL
+     */
+    default String createTable(TableMeta table) {
+        throw unsupportedSchema("CREATE_TABLE", table);
+    }
+
+    /**
+     * Builds unique constraint creation SQL.
+     *
+     * @param table the table metadata
+     * @param index the index metadata
+     * @return the unique constraint creation SQL
+     */
+    default String createUnique(TableMeta table, IndexMeta index) {
+        throw unsupportedSchema("CREATE_UNIQUE", table);
+    }
+
+    /**
+     * Builds column drop SQL.
+     *
+     * @param table  the table metadata
+     * @param column the database column snapshot
+     * @return the column drop SQL
+     */
+    default String dropColumn(TableMeta table, ColumnSnapshot column) {
+        throw unsupportedSchema("DROP_COLUMN", table);
+    }
+
+    /**
+     * Builds the operation that removes a persisted column default.
+     *
+     * @param table  physical table coordinate
+     * @param column physical column name
+     * @return generated schema SQL
+     */
+    default String dropColumnDefault(TableMeta table, String column) {
+        throw unsupportedSchema("DROP_COLUMN_DEFAULT", table);
+    }
+
+    /**
+     * Resolves the structural operation to remove a persisted column default. Dialects with named default constraints
+     * use the connection to identify the exact associated constraint.
+     *
+     * @param connection active connection for catalogue inspection
+     * @param table      physical table coordinate
+     * @param column     physical column name
+     * @return dialect-generated SQL, or null when the default is already absent
+     * @throws SQLException when metadata inspection fails
+     */
+    default String dropColumnDefault(Connection connection, TableMeta table, String column) throws SQLException {
+        return dropColumnDefault(table, column);
+    }
+
+    /**
+     * Builds foreign key constraint drop SQL.
+     *
+     * @param table      the table metadata
+     * @param foreignKey the foreign key metadata
+     * @return the foreign key constraint drop SQL
+     */
+    default String dropForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
+        throw unsupportedSchema("DROP_FOREIGN_KEY", table);
+    }
+
+    /**
+     * Builds index drop SQL.
+     *
+     * @param table the table metadata
+     * @param index the index metadata
+     * @return the index drop SQL
+     */
+    default String dropIndex(TableMeta table, IndexMeta index) {
+        throw unsupportedSchema("DROP_INDEX", table);
+    }
+
+    /**
+     * Builds primary key constraint drop SQL.
+     *
+     * @param table      the table metadata
+     * @param primaryKey the primary key metadata
+     * @return the primary key constraint drop SQL
+     */
+    default String dropPrimaryKey(TableMeta table, PrimaryKeyMeta primaryKey) {
+        throw unsupportedSchema("DROP_PRIMARY_KEY", table);
+    }
+
+    /**
+     * Builds unique constraint drop SQL.
+     *
+     * @param table the table metadata
+     * @param index the index metadata
+     * @return the unique constraint drop SQL
+     */
+    default String dropUnique(TableMeta table, IndexMeta index) {
+        throw unsupportedSchema("DROP_UNIQUE", table);
+    }
+
+    /**
+     * Tests whether a table exists.
+     *
+     * @param connection the active database connection
+     * @param table      the table metadata
+     * @return {@code true} when the table exists
+     * @throws SQLException when metadata access fails
+     */
+    default boolean existsTable(Connection connection, TableMeta table) throws SQLException {
+        throw unsupportedSchema("READ_TABLE_METADATA", table);
+    }
+
+    /**
+     * Determines whether the database column has an explicitly defined effective default.
+     *
+     * @param column observed column metadata
+     * @return whether the dialect can see a default expression
+     */
+    default boolean hasColumnDefault(ColumnSnapshot column) {
+        return column.defaultExpression() != null;
+    }
+
+    /**
+     * Resolves the physical namespace used to compare names in the same schema plan.
+     *
+     * @param connection active schema connection
+     * @param table      target table
+     * @param index      mapped index name
+     * @return physical index name and its uniqueness scope
+     * @throws SQLException when identifier metadata cannot be read
+     */
+    default IndexName indexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        return new IndexName(table.catalog(), table.schema(), table.table(), index.name());
+    }
+
+    /**
+     * Indicates whether a table or view can occupy a name that would otherwise be available for an index.
+     *
+     * @return whether physical table and index names share the same namespace
+     */
+    default boolean indexNamesShareTableNamespace() {
+        return false;
     }
 
     /**
@@ -561,6 +334,308 @@ public interface SchemaBehavior {
      */
     default boolean inlinePrimaryKey() {
         return false;
+    }
+
+    /**
+     * Identifies a DDL error that requires rereading the index after a possible concurrent creation.
+     *
+     * @param failure the creation error
+     * @return whether the driver reported a duplicate index or relation name
+     */
+    default boolean isDuplicateIndexName(SQLException failure) {
+        return "42S11".equals(failure.getSQLState());
+    }
+
+    /**
+     * Builds a transaction-scoped exclusive lock for an explicitly selected table migration.
+     *
+     * @param table physical table coordinate
+     * @return generated table lock SQL
+     */
+    default String lockTable(TableMeta table) {
+        throw unsupportedSchema("LOCK_TABLE", table);
+    }
+
+    /**
+     * Builds column comment modification SQL.
+     *
+     * @param table  the table metadata
+     * @param column the column metadata
+     * @return the column comment modification SQL
+     */
+    default String modifyColumnComment(TableMeta table, ColumnMeta column) {
+        throw unsupportedSchema("MODIFY_COLUMN_COMMENT", table);
+    }
+
+    /**
+     * Builds column decimal modification SQL.
+     *
+     * @param table        the table metadata
+     * @param column       the column metadata
+     * @param actualColumn the database column snapshot
+     * @return the column decimal modification SQL
+     */
+    default String modifyColumnDecimal(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        throw unsupportedSchema("MODIFY_COLUMN_DECIMAL", table);
+    }
+
+    /**
+     * Builds column length modification SQL.
+     *
+     * @param table        the table metadata
+     * @param column       the column metadata
+     * @param actualColumn the database column snapshot
+     * @return the column length modification SQL
+     */
+    default String modifyColumnLength(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        throw unsupportedSchema("MODIFY_COLUMN_LENGTH", table);
+    }
+
+    /**
+     * Builds column nullable modification SQL.
+     *
+     * @param table        the table metadata
+     * @param column       the column metadata
+     * @param actualColumn the database column snapshot
+     * @return the column nullable modification SQL
+     */
+    default String modifyColumnNullable(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        throw unsupportedSchema("MODIFY_COLUMN_NULLABLE", table);
+    }
+
+    /**
+     * Builds column type modification SQL.
+     *
+     * @param table        the table metadata
+     * @param column       the column metadata
+     * @param actualColumn the database column snapshot
+     * @return the column type modification SQL
+     */
+    default String modifyColumnType(TableMeta table, ColumnMeta column, ColumnSnapshot actualColumn) {
+        throw unsupportedSchema("MODIFY_COLUMN_TYPE", table);
+    }
+
+    /**
+     * Builds table comment modification SQL.
+     *
+     * @param table the table metadata
+     * @return the table comment modification SQL
+     */
+    default String modifyTableComment(TableMeta table) {
+        throw unsupportedSchema("MODIFY_TABLE_COMMENT", table);
+    }
+
+    /**
+     * Builds SQL to move a table into another namespace using the same physical table name.
+     *
+     * @param table  current table coordinate
+     * @param schema unqualified destination namespace
+     * @return generated table move SQL
+     */
+    default String moveTable(TableMeta table, String schema) {
+        throw unsupportedSchema("MOVE_TABLE", table);
+    }
+
+    /**
+     * Prepares a selected maintenance operation using native schema syntax. A dialect may supply a checked replacement
+     * when it cannot modify the table directly.
+     *
+     * @param connection active database connection
+     * @param diff       explicitly selected maintenance operation and its physical coordinates
+     * @throws SQLException when catalogue inspection fails
+     */
+    default void prepareMaintenance(Connection connection, SchemaDiff diff) throws SQLException {
+        String sql = switch (diff.type()) {
+            case DROP_COLUMN_DEFAULT -> dropColumnDefault(connection, diff.tableMeta(), diff.actualColumn().name());
+            case REORDER_COLUMNS -> reorderColumns(connection, diff.tableMeta());
+            default -> throw unsupportedSchema(diff.type().name(), diff.tableMeta());
+        };
+        if (sql != null && !sql.isBlank()) {
+            diff.preparation(List.of(sql));
+        }
+    }
+
+    /**
+     * Reads column snapshots for a table.
+     *
+     * @param connection the active database connection
+     * @param table      the table metadata
+     * @return the column snapshots
+     * @throws SQLException when metadata access fails
+     */
+    default List<ColumnSnapshot> readColumns(Connection connection, TableMeta table) throws SQLException {
+        throw unsupportedSchema("READ_COLUMN_METADATA", table);
+    }
+
+    /**
+     * Reads foreign key metadata for a table.
+     *
+     * @param connection the active database connection
+     * @param table      the table metadata
+     * @return the foreign key metadata
+     * @throws SQLException when metadata access fails
+     */
+    default List<ForeignKeyMeta> readForeignKeys(Connection connection, TableMeta table) throws SQLException {
+        throw unsupportedSchema("READ_FOREIGN_KEY_METADATA", table);
+    }
+
+    /**
+     * Reads index metadata for a table.
+     *
+     * @param connection the active database connection
+     * @param table      the table metadata
+     * @return the index metadata
+     * @throws SQLException when metadata access fails
+     */
+    default List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        throw unsupportedSchema("READ_INDEX_METADATA", table);
+    }
+
+    /**
+     * Reads primary key metadata for a table.
+     *
+     * @param connection the active database connection
+     * @param table      the table metadata
+     * @return the primary key metadata, or {@code null} when the table has no primary key
+     * @throws SQLException when metadata access fails
+     */
+    default PrimaryKeyMeta readPrimaryKey(Connection connection, TableMeta table) throws SQLException {
+        throw unsupportedSchema("READ_PRIMARY_KEY_METADATA", table);
+    }
+
+    /**
+     * Reads a table snapshot.
+     *
+     * @param connection the active database connection
+     * @param table      the table metadata
+     * @return the table snapshot
+     * @throws SQLException when metadata access fails
+     */
+    default TableSnapshot readTable(Connection connection, TableMeta table) throws SQLException {
+        throw unsupportedSchema("READ_TABLE_METADATA", table);
+    }
+
+    /**
+     * Builds column rename SQL.
+     *
+     * @param table     the table metadata
+     * @param oldColumn the existing database column name
+     * @param column    the target column metadata
+     * @return the column rename SQL
+     */
+    default String renameColumn(TableMeta table, String oldColumn, ColumnMeta column) {
+        throw unsupportedSchema("RENAME_COLUMN", table);
+    }
+
+    /**
+     * Indicates whether generated SQL needs dialect-specific column rendering.
+     *
+     * @return whether column names may require delimiters
+     */
+    default boolean rendersColumns() {
+        return false;
+    }
+
+    /**
+     * Generates one database statement that reorders the physical columns without changing their definitions.
+     *
+     * @param connection active connection for catalogue inspection
+     * @param table      target table with its requested ordered column metadata
+     * @return the generated schema SQL
+     * @throws SQLException when current column definitions cannot be read
+     */
+    default String reorderColumns(Connection connection, TableMeta table) throws SQLException {
+        throw unsupportedSchema("REORDER_COLUMNS", table);
+    }
+
+    /**
+     * Resolves a column SQL type.
+     *
+     * @param column the column metadata
+     * @return the SQL type descriptor
+     */
+    default SqlTypeDescriptor resolveType(ColumnMeta column) {
+        throw unsupportedSchema("RESOLVE_TYPE", column == null ? null : column.tableMeta());
+    }
+
+    /**
+     * Builds SQL to restore an existing table check constraint during schema maintenance.
+     *
+     * @param table      replacement table coordinate
+     * @param name       existing constraint name
+     * @param definition complete check definition obtained from trusted database metadata
+     * @return generated schema SQL
+     */
+    default String restoreCheck(TableMeta table, String name, String definition) {
+        throw unsupportedSchema("RESTORE_CHECK", table);
+    }
+
+    /**
+     * Compares a physical metadata identifier with a mapped identifier using this snapshot's connection rules. Customer
+     * dialects may override this comparison without changing shared entity metadata.
+     *
+     * @param snapshot the snapshot supplying database naming and quoting rules
+     * @param actual   the physical name returned by JDBC, without mapping delimiters
+     * @param mapped   the mapped name, which may contain explicit delimiters
+     * @return {@code true} when both names identify the same object
+     */
+    default boolean sameIdentifier(TableSnapshot snapshot, String actual, String mapped) {
+        return snapshot.matches(actual, mapped);
+    }
+
+    /**
+     * Identifies dialects that enforce a conditional unique index through a native filter or equivalent expression.
+     *
+     * @return whether the mapped integer-equality uniqueness rule is supported
+     */
+    default boolean supportsConditionalUniqueIndexes() {
+        return supportsPartialIndexes();
+    }
+
+    /**
+     * Identifies dialects that generate and introspect supported partial indexes.
+     *
+     * @return whether the supported index predicates are available
+     */
+    default boolean supportsPartialIndexes() {
+        return false;
+    }
+
+    /**
+     * Creates the standard unsupported schema operation exception.
+     *
+     * @param operation the schema operation name
+     * @param table     the table metadata
+     * @return the unsupported operation exception
+     */
+    default UnsupportedOperationException unsupportedSchema(String operation, TableMeta table) {
+        String database = this instanceof Dialect dialect ? dialect.getDatabase() : getClass().getName();
+        return new UnsupportedOperationException("Schema operation is unsupported: database=" + database
+                + ", operation=" + operation + ", table=" + (table == null ? null : table.tableName()));
+    }
+
+    /**
+     * Rejects an index name occupied outside its target table on databases with shared object namespaces.
+     *
+     * @param connection the active schema connection
+     * @param table      the index target
+     * @param index      the expected index
+     * @throws SQLException when the name is occupied by another object or metadata cannot be read
+     */
+    default void validateIndexName(Connection connection, TableMeta table, IndexMeta index) throws SQLException {
+        // Table-local index names are checked in the table snapshot.
+    }
+
+    /**
+     * Exact physical coordinates of an index name in an initialization plan.
+     *
+     * @param catalog the database catalog
+     * @param schema  the index schema
+     * @param table   the table component when the name is table-local, otherwise null
+     * @param name    the index name in that scope
+     */
+    record IndexName(String catalog, String schema, String table, String name) {
+
     }
 
 }

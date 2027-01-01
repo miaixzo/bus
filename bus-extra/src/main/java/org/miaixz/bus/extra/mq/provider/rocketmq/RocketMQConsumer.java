@@ -20,12 +20,15 @@
 package org.miaixz.bus.extra.mq.provider.rocketmq;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 import org.apache.rocketmq.client.consumer.MQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeConcurrentlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerConcurrently;
 import org.apache.rocketmq.client.exception.MQClientException;
+import org.apache.rocketmq.common.message.MessageConst;
 import org.apache.rocketmq.common.message.MessageExt;
 
 import org.miaixz.bus.core.lang.Symbol;
@@ -78,6 +81,60 @@ public class RocketMQConsumer implements Consumer {
     }
 
     /**
+     * Closes the underlying RocketMQ push consumer and releases all associated resources. This method ensures that the
+     * consumer is properly shut down.
+     *
+     * @throws IOException if an I/O error occurs during closing (though RocketMQ shutdown typically handles this
+     *                     internally).
+     */
+    @Override
+    public void close() throws IOException {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "RocketMQ consumer close requested");
+        if (null != this.consumer) {
+            this.consumer.shutdown();
+        }
+        Logger.debug(
+                false,
+                "Extra",
+                "RocketMQ consumer closed: elapsedMs={}",
+                (System.nanoTime() - startedAt) / 1_000_000L);
+    }
+
+    /**
+     * Subscribes to messages from RocketMQ and registers a {@link MessageHandler} to process incoming messages. This
+     * method sets up a {@link MessageListenerConcurrently} on the underlying {@link MQPushConsumer} to convert RocketMQ
+     * messages into the internal {@link Message} format and dispatch them to the handler.
+     *
+     * @param messageHandler The {@link MessageHandler} to be used for processing received messages.
+     */
+    @Override
+    public void subscribe(final MessageHandler messageHandler) {
+        Logger.info(true, "Extra", "RocketMQ message listener registration started");
+        this.consumer.registerMessageListener((MessageListenerConcurrently) (msgs, context) -> {
+            final long startedAt = System.nanoTime();
+            return ProtocolErrorBoundary.deliver(this.boundary, "rocketmq", () -> {
+                for (final MessageExt msg : msgs) {
+                    Map<String, String> headers = new LinkedHashMap<>();
+                    if (msg.getProperties() != null) {
+                        headers.putAll(msg.getProperties());
+                        MessageConst.STRING_HASH_SET.forEach(headers::remove);
+                    }
+                    messageHandler.handle(new RawMessage(msg.getTopic(), msg.getBody(), headers));
+                }
+                Logger.debug(
+                        false,
+                        "Extra",
+                        "RocketMQ batch handled: batchSize={}, elapsedMs={}",
+                        msgs == null ? 0 : msgs.size(),
+                        (System.nanoTime() - startedAt) / 1_000_000L);
+                return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
+            });
+        });
+        Logger.info(false, "Extra", "RocketMQ message listener registered");
+    }
+
+    /**
      * Sets the topic for consumption and subscribes the consumer to it. By default, it subscribes to all tags ('*')
      * within the specified topic.
      *
@@ -108,55 +165,6 @@ public class RocketMQConsumer implements Consumer {
             throw new MQueueException(e);
         }
         return this;
-    }
-
-    /**
-     * Subscribes to messages from RocketMQ and registers a {@link MessageHandler} to process incoming messages. This
-     * method sets up a {@link MessageListenerConcurrently} on the underlying {@link MQPushConsumer} to convert RocketMQ
-     * messages into the internal {@link Message} format and dispatch them to the handler.
-     *
-     * @param messageHandler The {@link MessageHandler} to be used for processing received messages.
-     */
-    @Override
-    public void subscribe(final MessageHandler messageHandler) {
-        Logger.info(true, "Extra", "RocketMQ message listener registration started");
-        this.consumer.registerMessageListener((MessageListenerConcurrently) (msgs, context) -> {
-            final long startedAt = System.nanoTime();
-            return ProtocolErrorBoundary.deliver(this.boundary, "rocketmq", () -> {
-                for (final MessageExt msg : msgs) {
-                    messageHandler.handle(new RawMessage(msg.getTopic(), msg.getBody()));
-                }
-                Logger.debug(
-                        false,
-                        "Extra",
-                        "RocketMQ batch handled: batchSize={}, elapsedMs={}",
-                        msgs == null ? 0 : msgs.size(),
-                        (System.nanoTime() - startedAt) / 1_000_000L);
-                return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
-            });
-        });
-        Logger.info(false, "Extra", "RocketMQ message listener registered");
-    }
-
-    /**
-     * Closes the underlying RocketMQ push consumer and releases all associated resources. This method ensures that the
-     * consumer is properly shut down.
-     *
-     * @throws IOException if an I/O error occurs during closing (though RocketMQ shutdown typically handles this
-     *                     internally).
-     */
-    @Override
-    public void close() throws IOException {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "RocketMQ consumer close requested");
-        if (null != this.consumer) {
-            this.consumer.shutdown();
-        }
-        Logger.debug(
-                false,
-                "Extra",
-                "RocketMQ consumer closed: elapsedMs={}",
-                (System.nanoTime() - startedAt) / 1_000_000L);
     }
 
 }

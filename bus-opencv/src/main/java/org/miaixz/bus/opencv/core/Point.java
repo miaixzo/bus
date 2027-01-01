@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * A two-dimensional point with double-precision coordinates.
+ * <p>
+ * The mutable coordinates support fractional positions. Arithmetic and containment checks use their current values.
+ * Instances hold only Java values.
+ *
+ * @author Kimi Liu
  */
 public class Point {
 
@@ -57,28 +62,11 @@ public class Point {
     /**
      * Creates a configured Point value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Point}; missing array entries are initialized by this
-     *             implementation
+     * @param vals coordinates in the order x, y; null or missing entries are interpreted as zero
      */
     public Point(double[] vals) {
         this();
         set(vals);
-    }
-
-    /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals component values in the order used by {@code Point}; missing array entries are initialized by this
-     *             implementation
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            x = vals.length > 0 ? vals[0] : 0;
-            y = vals.length > 1 ? vals[1] : 0;
-        } else {
-            x = 0;
-            y = 0;
-        }
     }
 
     /**
@@ -93,12 +81,28 @@ public class Point {
     /**
      * Computes the dot product with the supplied vector.
      *
-     * @param p p coordinates
+     * @param p point supplying the other vector's coordinates
      * @return the two-dimensional dot product
      * @throws NullPointerException if p is null
      */
     public double dot(Point p) {
         return x * p.x + y * p.y;
+    }
+
+    /**
+     * Compares this value with another object for value equality.
+     *
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Point))
+            return false;
+        Point it = (Point) obj;
+        return x == it.x && y == it.y;
     }
 
     /**
@@ -119,30 +123,29 @@ public class Point {
     }
 
     /**
-     * Compares this value with another object for value equality.
-     *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
-     */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Point))
-            return false;
-        Point it = (Point) obj;
-        return x == it.x && y == it.y;
-    }
-
-    /**
      * Tests whether this point lies inside the supplied rectangle.
      *
-     * @param r r region
+     * @param r rectangle whose half-open boundaries are used for containment
      * @return true if this point lies inside the rectangle
      * @throws NullPointerException if r is null
      */
     public boolean inside(Rect r) {
         return r.contains(this);
+    }
+
+    /**
+     * Updates this object from the supplied values.
+     *
+     * @param vals coordinates in the order x, y; null or missing entries are interpreted as zero
+     */
+    public void set(double[] vals) {
+        if (vals != null) {
+            x = vals.length > 0 ? vals[0] : 0;
+            y = vals.length > 1 ? vals[1] : 0;
+        } else {
+            x = 0;
+            y = 0;
+        }
     }
 
     /**

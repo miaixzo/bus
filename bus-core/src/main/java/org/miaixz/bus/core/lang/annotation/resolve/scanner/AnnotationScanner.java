@@ -111,51 +111,6 @@ public interface AnnotationScanner {
     AnnotationScanner TYPE_HIERARCHY_AND_META_ANNOTATION = new CompositeAnnotationScanner(true, true, true);
 
     /**
-     * Using the first scanner from the given group that supports the element type, retrieves annotations on the
-     * element.
-     *
-     * @param annotatedEle The element to scan
-     * @param scanners     The annotation scanners
-     * @return The annotations found
-     */
-    static List<Annotation> scanByAnySupported(
-            final AnnotatedElement annotatedEle,
-            final AnnotationScanner... scanners) {
-        if (ObjectKit.isNull(annotatedEle) && ArrayKit.isNotEmpty(scanners)) {
-            return Collections.emptyList();
-        }
-        return Stream.of(scanners).filter(scanner -> scanner.support(annotatedEle)).findFirst()
-                .map(scanner -> scanner.getAnnotations(annotatedEle)).orElseGet(Collections::emptyList);
-    }
-
-    /**
-     * Scans annotations on the element using all supported scanners from the given group.
-     *
-     * @param annotatedEle The element to scan
-     * @param scanners     The annotation scanners
-     * @return The annotations found
-     */
-    static List<Annotation> scanByAllSupported(
-            final AnnotatedElement annotatedEle,
-            final AnnotationScanner... scanners) {
-        if (ObjectKit.isNull(annotatedEle) && ArrayKit.isNotEmpty(scanners)) {
-            return Collections.emptyList();
-        }
-        return Stream.of(scanners).map(scanner -> scanner.getAnnotationsIfSupport(annotatedEle))
-                .flatMap(Collection::stream).collect(Collectors.toList());
-    }
-
-    /**
-     * Returns whether this scanner supports the given annotated element.
-     *
-     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
-     * @return {@code true} if supported
-     */
-    default boolean support(final AnnotatedElement annotatedEle) {
-        return false;
-    }
-
-    /**
      * Returns all annotations on the element. Requires {@link #support(AnnotatedElement)} to return {@code true}.
      *
      * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
@@ -199,6 +154,41 @@ public interface AnnotationScanner {
     }
 
     /**
+     * Scans annotations on the element using all supported scanners from the given group.
+     *
+     * @param annotatedEle The element to scan
+     * @param scanners     The annotation scanners
+     * @return The annotations found
+     */
+    static List<Annotation> scanByAllSupported(
+            final AnnotatedElement annotatedEle,
+            final AnnotationScanner... scanners) {
+        if (ObjectKit.isNull(annotatedEle) && ArrayKit.isNotEmpty(scanners)) {
+            return Collections.emptyList();
+        }
+        return Stream.of(scanners).map(scanner -> scanner.getAnnotationsIfSupport(annotatedEle))
+                .flatMap(Collection::stream).collect(Collectors.toList());
+    }
+
+    /**
+     * Using the first scanner from the given group that supports the element type, retrieves annotations on the
+     * element.
+     *
+     * @param annotatedEle The element to scan
+     * @param scanners     The annotation scanners
+     * @return The annotations found
+     */
+    static List<Annotation> scanByAnySupported(
+            final AnnotatedElement annotatedEle,
+            final AnnotationScanner... scanners) {
+        if (ObjectKit.isNull(annotatedEle) && ArrayKit.isNotEmpty(scanners)) {
+            return Collections.emptyList();
+        }
+        return Stream.of(scanners).filter(scanner -> scanner.support(annotatedEle)).findFirst()
+                .map(scanner -> scanner.getAnnotations(annotatedEle)).orElseGet(Collections::emptyList);
+    }
+
+    /**
      * Calls {@link #scan(BiConsumerX, AnnotatedElement, PredicateX)} if {@link #support(AnnotatedElement)} returns
      * {@code true}.
      *
@@ -213,6 +203,16 @@ public interface AnnotationScanner {
         if (support(annotatedEle)) {
             scan(consumer, annotatedEle, filter);
         }
+    }
+
+    /**
+     * Returns whether this scanner supports the given annotated element.
+     *
+     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
+     * @return {@code true} if supported
+     */
+    default boolean support(final AnnotatedElement annotatedEle) {
+        return false;
     }
 
 }

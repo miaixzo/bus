@@ -115,144 +115,6 @@ public class DropboxProvider extends AbstractProvider {
     }
 
     /**
-     * Reads metadata for a file in the default Dropbox folder.
-     *
-     * @param fileName The file name or Dropbox path to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String fileName) {
-        return stat(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Reads metadata for a file in the specified Dropbox folder.
-     *
-     * @param bucket   The folder path in Dropbox.
-     * @param fileName The file name or Dropbox path to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String bucket, String fileName) {
-        return statKey(bucket, normalizeObjectPath(bucket, fileName));
-    }
-
-    /**
-     * Reads metadata for an exact Dropbox object path.
-     *
-     * @param bucket    The folder path in Dropbox.
-     * @param objectKey The exact Dropbox path or file name.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> statKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-            String path = normalizeObjectPath(bucket, objectKey);
-            Map<String, Object> metadata = getMetadata(path);
-            if (metadata == null || !"file".equals(metadata.get(".tag"))) {
-                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
-                        .build();
-            }
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(toBlob(bucket, path, metadata, null)).build();
-        } catch (Exception e) {
-            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "409") ? ErrorCode._113008 : ErrorCode._113010;
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        }
-    }
-
-    /**
-     * Opens a stream for a file in the default Dropbox folder.
-     *
-     * @param fileName The file name or Dropbox path to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String fileName) {
-        return stream(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Opens a stream for a file in the specified Dropbox folder.
-     *
-     * @param bucket   The folder path in Dropbox.
-     * @param fileName The file name or Dropbox path to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String bucket, String fileName) {
-        return streamKey(bucket, normalizeObjectPath(bucket, fileName));
-    }
-
-    /**
-     * Opens a stream for an exact Dropbox object path.
-     *
-     * @param bucket    The folder path in Dropbox.
-     * @param objectKey The exact Dropbox path or file name.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> streamKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-            String path = normalizeObjectPath(bucket, objectKey);
-            Map<String, Object> metadata = getMetadata(path);
-            if (metadata == null || !"file".equals(metadata.get(".tag"))) {
-                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
-                        .build();
-            }
-
-            String url = CONTENT_BASE + "/files/download";
-            Map<String, Object> args = new HashMap<>();
-            args.put("path", path);
-
-            Response response = post(
-                    url,
-                    Normal.EMPTY_BYTE_ARRAY,
-                    MediaType.APPLICATION_OCTET_STREAM,
-                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + context.getExtension()),
-                    header("Dropbox-API-Arg", JsonKit.toJsonString(args)));
-            if (!response.successful()) {
-                Errors error = toError(response.code());
-                response.close();
-                return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-            }
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(toBlob(bucket, path, metadata, stream(response))).build();
-        } catch (Exception e) {
-            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "409") ? ErrorCode._113008 : ErrorCode._113010;
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        }
-    }
-
-    /**
      * Downloads a file from the specified storage bucket and returns its content as a byte array.
      *
      * @param bucket   The folder path in Dropbox.
@@ -425,6 +287,85 @@ public class DropboxProvider extends AbstractProvider {
     }
 
     /**
+     * Removes a file from the default storage bucket.
+     *
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String fileName) {
+        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket.
+     *
+     * @param bucket   The folder path in Dropbox.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String fileName) {
+        return remove(bucket, Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket using Dropbox delete API.
+     *
+     * @param bucket   The folder path in Dropbox.
+     * @param path     The storage path where the file is located (not used in Dropbox).
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String path, String fileName) {
+        try {
+            String filePath = buildPath(bucket, fileName);
+            String url = API_BASE + "/files/delete_v2";
+
+            Map<String, Object> requestBody = new HashMap<>();
+            requestBody.put("path", filePath);
+
+            try (Response response = post(
+                    url,
+                    JsonKit.toJsonString(requestBody),
+                    MediaType.APPLICATION_JSON,
+                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + context.getExtension()))) {
+                if (!response.successful()) {
+                    throw new IOException("Delete failed: " + response.code());
+                }
+
+                return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                        .build();
+            }
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage remove failed; provider={}, bucket={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Removes a file from the specified storage bucket based on its path.
+     *
+     * @param bucket The folder path in Dropbox.
+     * @param path   The target path of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, Path path) {
+        return remove(bucket, path.toString(), Normal.EMPTY);
+    }
+
+    /**
      * Renames a file in the default storage bucket.
      *
      * @param oldName The current name of the file.
@@ -495,6 +436,144 @@ public class DropboxProvider extends AbstractProvider {
                     e);
             return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
                     .build();
+        }
+    }
+
+    /**
+     * Reads metadata for a file in the default Dropbox folder.
+     *
+     * @param fileName The file name or Dropbox path to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String fileName) {
+        return stat(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Reads metadata for a file in the specified Dropbox folder.
+     *
+     * @param bucket   The folder path in Dropbox.
+     * @param fileName The file name or Dropbox path to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String bucket, String fileName) {
+        return statKey(bucket, normalizeObjectPath(bucket, fileName));
+    }
+
+    /**
+     * Reads metadata for an exact Dropbox object path.
+     *
+     * @param bucket    The folder path in Dropbox.
+     * @param objectKey The exact Dropbox path or file name.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> statKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+            String path = normalizeObjectPath(bucket, objectKey);
+            Map<String, Object> metadata = getMetadata(path);
+            if (metadata == null || !"file".equals(metadata.get(".tag"))) {
+                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
+                        .build();
+            }
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(toBlob(bucket, path, metadata, null)).build();
+        } catch (Exception e) {
+            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "409") ? ErrorCode._113008 : ErrorCode._113010;
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+        }
+    }
+
+    /**
+     * Opens a stream for a file in the default Dropbox folder.
+     *
+     * @param fileName The file name or Dropbox path to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String fileName) {
+        return stream(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Opens a stream for a file in the specified Dropbox folder.
+     *
+     * @param bucket   The folder path in Dropbox.
+     * @param fileName The file name or Dropbox path to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String bucket, String fileName) {
+        return streamKey(bucket, normalizeObjectPath(bucket, fileName));
+    }
+
+    /**
+     * Opens a stream for an exact Dropbox object path.
+     *
+     * @param bucket    The folder path in Dropbox.
+     * @param objectKey The exact Dropbox path or file name.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> streamKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+            String path = normalizeObjectPath(bucket, objectKey);
+            Map<String, Object> metadata = getMetadata(path);
+            if (metadata == null || !"file".equals(metadata.get(".tag"))) {
+                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
+                        .build();
+            }
+
+            String url = CONTENT_BASE + "/files/download";
+            Map<String, Object> args = new HashMap<>();
+            args.put("path", path);
+
+            Response response = post(
+                    url,
+                    Normal.EMPTY_BYTE_ARRAY,
+                    MediaType.APPLICATION_OCTET_STREAM,
+                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + context.getExtension()),
+                    header("Dropbox-API-Arg", JsonKit.toJsonString(args)));
+            if (!response.successful()) {
+                Errors error = toError(response.code());
+                response.close();
+                return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+            }
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(toBlob(bucket, path, metadata, stream(response))).build();
+        } catch (Exception e) {
+            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "409") ? ErrorCode._113008 : ErrorCode._113010;
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
         }
     }
 
@@ -630,85 +709,6 @@ public class DropboxProvider extends AbstractProvider {
     }
 
     /**
-     * Removes a file from the default storage bucket.
-     *
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String fileName) {
-        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket.
-     *
-     * @param bucket   The folder path in Dropbox.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String fileName) {
-        return remove(bucket, Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket using Dropbox delete API.
-     *
-     * @param bucket   The folder path in Dropbox.
-     * @param path     The storage path where the file is located (not used in Dropbox).
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String path, String fileName) {
-        try {
-            String filePath = buildPath(bucket, fileName);
-            String url = API_BASE + "/files/delete_v2";
-
-            Map<String, Object> requestBody = new HashMap<>();
-            requestBody.put("path", filePath);
-
-            try (Response response = post(
-                    url,
-                    JsonKit.toJsonString(requestBody),
-                    MediaType.APPLICATION_JSON,
-                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + context.getExtension()))) {
-                if (!response.successful()) {
-                    throw new IOException("Delete failed: " + response.code());
-                }
-
-                return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                        .build();
-            }
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage remove failed; provider={}, bucket={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Removes a file from the specified storage bucket based on its path.
-     *
-     * @param bucket The folder path in Dropbox.
-     * @param path   The target path of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, Path path) {
-        return remove(bucket, path.toString(), Normal.EMPTY);
-    }
-
-    /**
      * Builds the full file path by combining bucket and file name.
      *
      * @param bucket   The folder path in Dropbox.
@@ -721,17 +721,6 @@ public class DropboxProvider extends AbstractProvider {
         }
         String normalizedBucket = bucket.startsWith(Symbol.SLASH) ? bucket : Symbol.SLASH + bucket;
         return normalizedBucket + Symbol.SLASH + fileName;
-    }
-
-    /**
-     * Normalizes a Dropbox object key to an absolute Dropbox path.
-     *
-     * @param bucket    The folder path in Dropbox.
-     * @param objectKey The object key or file name.
-     * @return The absolute Dropbox path.
-     */
-    private String normalizeObjectPath(String bucket, String objectKey) {
-        return objectKey.startsWith(Symbol.SLASH) ? objectKey : buildPath(bucket, objectKey);
     }
 
     /**
@@ -761,6 +750,17 @@ public class DropboxProvider extends AbstractProvider {
             }
             return JsonKit.toMap(response.text());
         }
+    }
+
+    /**
+     * Normalizes a Dropbox object key to an absolute Dropbox path.
+     *
+     * @param bucket    The folder path in Dropbox.
+     * @param objectKey The object key or file name.
+     * @return The absolute Dropbox path.
+     */
+    private String normalizeObjectPath(String bucket, String objectKey) {
+        return objectKey.startsWith(Symbol.SLASH) ? objectKey : buildPath(bucket, objectKey);
     }
 
     /**

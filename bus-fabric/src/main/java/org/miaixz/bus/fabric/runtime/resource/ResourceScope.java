@@ -74,97 +74,6 @@ public class ResourceScope implements AutoCloseable {
     }
 
     /**
-     * Creates a resource scope.
-     *
-     * @return new scope with its own cancellation controller
-     */
-    public static ResourceScope create() {
-        return create(Cancellation.create());
-    }
-
-    /**
-     * Creates a resource scope sharing an existing cancellation.
-     *
-     * @param cancellation non-null cancellation controller shared with the owning lifecycle
-     * @return new scope registered to close when the supplied controller is cancelled
-     */
-    public static ResourceScope create(final Cancellation cancellation) {
-        return new ResourceScope(cancellation);
-    }
-
-    /**
-     * Adds a closeable resource.
-     *
-     * @param resource non-null resource to own by identity
-     * @param <T>      closeable resource type
-     * @return the same resource instance, whether newly registered or already present
-     */
-    public synchronized <T extends AutoCloseable> T add(final T resource) {
-        final T current = Assert.notNull(resource, () -> new ValidateException("Resource must not be null"));
-        if (closed.get()) {
-            try {
-                current.close();
-            } catch (final Throwable e) {
-                throw new InternalException("Unable to close rejected resource", e);
-            }
-            throw new StatefulException("Resource scope is closed");
-        }
-        if (!identities.add(current)) {
-            return current;
-        }
-        resources.addLast(current);
-        return current;
-    }
-
-    /**
-     * Removes a resource without closing it.
-     *
-     * @param resource non-null resource instance to release from ownership without closing
-     * @return true when that exact instance was registered and removed
-     */
-    public synchronized boolean remove(final AutoCloseable resource) {
-        final AutoCloseable current = Assert
-                .notNull(resource, () -> new ValidateException("Resource must not be null"));
-        if (!identities.remove(current)) {
-            return false;
-        }
-        final Iterator<AutoCloseable> iterator = resources.iterator();
-        while (iterator.hasNext()) {
-            if (iterator.next() == current) {
-                iterator.remove();
-                break;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Returns registered resource count.
-     *
-     * @return number of distinct resource identities currently owned
-     */
-    public synchronized int size() {
-        return identities.size();
-    }
-
-    /**
-     * Records cancellation and releases all resources.
-     *
-     * @param cause non-null cause recorded by the shared cancellation controller
-     * @return true when this invocation first cancelled the shared scope
-     */
-    public boolean cancel(final Throwable cause) {
-        final Throwable current = Assert
-                .notNull(cause, () -> new ValidateException("Cancellation cause must not be null"));
-        if (unregisterCancellation != null) {
-            unregisterCancellation.run();
-        }
-        final boolean changed = cancellation.cancel(current);
-        close();
-        return changed;
-    }
-
-    /**
      * Closes all registered resources once in reverse registration order and aggregates closure failures.
      */
     @Override
@@ -201,6 +110,66 @@ public class ResourceScope implements AutoCloseable {
     }
 
     /**
+     * Adds a closeable resource.
+     *
+     * @param resource non-null resource to own by identity
+     * @param <T>      closeable resource type
+     * @return the same resource instance, whether newly registered or already present
+     */
+    public synchronized <T extends AutoCloseable> T add(final T resource) {
+        final T current = Assert.notNull(resource, () -> new ValidateException("Resource must not be null"));
+        if (closed.get()) {
+            try {
+                current.close();
+            } catch (final Throwable e) {
+                throw new InternalException("Unable to close rejected resource", e);
+            }
+            throw new StatefulException("Resource scope is closed");
+        }
+        if (!identities.add(current)) {
+            return current;
+        }
+        resources.addLast(current);
+        return current;
+    }
+
+    /**
+     * Records cancellation and releases all resources.
+     *
+     * @param cause non-null cause recorded by the shared cancellation controller
+     * @return true when this invocation first cancelled the shared scope
+     */
+    public boolean cancel(final Throwable cause) {
+        final Throwable current = Assert
+                .notNull(cause, () -> new ValidateException("Cancellation cause must not be null"));
+        if (unregisterCancellation != null) {
+            unregisterCancellation.run();
+        }
+        final boolean changed = cancellation.cancel(current);
+        close();
+        return changed;
+    }
+
+    /**
+     * Creates a resource scope.
+     *
+     * @return new scope with its own cancellation controller
+     */
+    public static ResourceScope create() {
+        return create(Cancellation.create());
+    }
+
+    /**
+     * Creates a resource scope sharing an existing cancellation.
+     *
+     * @param cancellation non-null cancellation controller shared with the owning lifecycle
+     * @return new scope registered to close when the supplied controller is cancelled
+     */
+    public static ResourceScope create(final Cancellation cancellation) {
+        return new ResourceScope(cancellation);
+    }
+
+    /**
      * Records a leak and closes the scope.
      *
      * @param owner non-null owner included in the diagnostic log entry
@@ -209,6 +178,37 @@ public class ResourceScope implements AutoCloseable {
         final Object current = Assert.notNull(owner, () -> new ValidateException("Leak owner must not be null"));
         Logger.debug(false, "Fabric", "Resource scope leak detected: owner={}, resources={}", current, size());
         close();
+    }
+
+    /**
+     * Removes a resource without closing it.
+     *
+     * @param resource non-null resource instance to release from ownership without closing
+     * @return true when that exact instance was registered and removed
+     */
+    public synchronized boolean remove(final AutoCloseable resource) {
+        final AutoCloseable current = Assert
+                .notNull(resource, () -> new ValidateException("Resource must not be null"));
+        if (!identities.remove(current)) {
+            return false;
+        }
+        final Iterator<AutoCloseable> iterator = resources.iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next() == current) {
+                iterator.remove();
+                break;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns registered resource count.
+     *
+     * @return number of distinct resource identities currently owned
+     */
+    public synchronized int size() {
+        return identities.size();
     }
 
 }

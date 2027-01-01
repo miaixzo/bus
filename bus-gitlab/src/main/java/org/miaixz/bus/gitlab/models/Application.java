@@ -72,21 +72,14 @@ public class Application implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
-    public Long getId() {
-        return id;
-    }
 
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-    public void setId(Long id) {
-        this.id = id;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -99,30 +92,12 @@ public class Application implements Serializable {
     }
 
     /**
-     * Sets the application id.
-     *
-     * @param applicationId the application id value
-     */
-    public void setApplicationId(String applicationId) {
-        this.applicationId = applicationId;
-    }
-
-    /**
      * Returns the application name.
      *
      * @return the result
      */
     public String getApplicationName() {
         return applicationName;
-    }
-
-    /**
-     * Sets the application name.
-     *
-     * @param applicationName the application name value
-     */
-    public void setApplicationName(String applicationName) {
-        this.applicationName = applicationName;
     }
 
     /**
@@ -135,15 +110,6 @@ public class Application implements Serializable {
     }
 
     /**
-     * Sets the callback url.
-     *
-     * @param callbackUrl the callback url value
-     */
-    public void setCallbackUrl(String callbackUrl) {
-        this.callbackUrl = callbackUrl;
-    }
-
-    /**
      * Returns the confidential.
      *
      * @return the result
@@ -153,12 +119,12 @@ public class Application implements Serializable {
     }
 
     /**
-     * Sets the confidential.
+     * Returns the id.
      *
-     * @param confidential the confidential value
+     * @return the result
      */
-    public void setConfidential(Boolean confidential) {
-        this.confidential = confidential;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -171,23 +137,57 @@ public class Application implements Serializable {
     }
 
     /**
+     * Sets the application id.
+     *
+     * @param applicationId the application id value
+     */
+    public void setApplicationId(String applicationId) {
+        this.applicationId = applicationId;
+    }
+
+    /**
+     * Sets the application name.
+     *
+     * @param applicationName the application name value
+     */
+    public void setApplicationName(String applicationName) {
+        this.applicationName = applicationName;
+    }
+
+    /**
+     * Sets the callback url.
+     *
+     * @param callbackUrl the callback url value
+     */
+    public void setCallbackUrl(String callbackUrl) {
+        this.callbackUrl = callbackUrl;
+    }
+
+    /**
+     * Sets the confidential.
+     *
+     * @param confidential the confidential value
+     */
+    public void setConfidential(Boolean confidential) {
+        this.confidential = confidential;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
      * Sets the secret.
      *
      * @param secret the secret value
      */
     public void setSecret(String secret) {
         this.secret = secret;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

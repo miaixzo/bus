@@ -48,17 +48,17 @@ public class PartitionPoolable<T> extends SimplePoolable<T> {
     }
 
     /**
-     * Returns the raw object wrapped by this instance to its owning {@link PartitionPool}.
-     */
-    public void returnObject() {
-        this.partition.returnObject(this.getRaw());
-    }
-
-    /**
      * Frees (destroys) the raw object wrapped by this instance from its owning {@link PartitionPool}.
      */
     public void free() {
         this.partition.free(this.getRaw());
+    }
+
+    /**
+     * Returns the raw object wrapped by this instance to its owning {@link PartitionPool}.
+     */
+    public void returnObject() {
+        this.partition.returnObject(this.getRaw());
     }
 
 }

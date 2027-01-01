@@ -32,14 +32,18 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.FileKit;
 import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.Tag;
+import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.galaxy.SupplierEx;
 import org.miaixz.bus.image.galaxy.data.Attributes;
+import org.miaixz.bus.image.galaxy.io.ImageInputStream;
 import org.miaixz.bus.image.galaxy.io.ImageOutputStream;
 import org.miaixz.bus.image.metric.Editable;
 import org.miaixz.bus.image.nimble.opencv.ImageCV;
 import org.miaixz.bus.image.nimble.opencv.ImageIOHandler;
 import org.miaixz.bus.image.nimble.opencv.PlanarImage;
 import org.miaixz.bus.image.nimble.opencv.op.MaskArea;
+import org.miaixz.bus.image.nimble.opencv.waveform.T261TransferSyntax;
+import org.miaixz.bus.image.nimble.opencv.waveform.WaveformTranscoder;
 import org.miaixz.bus.image.nimble.stream.ImageDescriptor;
 import org.miaixz.bus.image.nimble.stream.ImageFileInputStream;
 import org.miaixz.bus.logger.Logger;
@@ -48,7 +52,8 @@ import org.miaixz.bus.opencv.core.MatOfInt;
 import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 
 /**
- * Represents the Transcoder type.
+ * Converts DICOM files to image formats or other DICOM transfer syntaxes using the requested rendering and codec
+ * options.
  *
  * @author Kimi Liu
  */
@@ -73,6 +78,117 @@ public class Transcoder {
      */
     public Transcoder() {
         // No initialization required.
+    }
+
+    /**
+     * Add a file index to the file name. The index number is added before the file extension.
+     *
+     * @param path      the file path
+     * @param index     the index to add the filename
+     * @param indexSize the minimal number of digits of the index (0 padding)
+     * @return the new path
+     */
+    public static Path addFileIndex(Path path, int index, int indexSize) {
+        if (indexSize < 1) {
+            return path;
+        }
+        String pattern = "$1-%0" + indexSize + "d$2";
+        String insert = String.format(pattern, index);
+        return path.resolveSibling(path.getFileName().toString().replaceFirst("(.*?)(\\.[^.]+)?$", insert));
+    }
+
+    /**
+     * Converts a DICOM image or waveform file to the requested transfer syntax.
+     *
+     * @param srcPath the path to a single source DICOM file; it must exist and be a regular file, not a directory
+     * @param dstPath the path of the destination image or the path of a directory in which the source image filename
+     *                will be used
+     * @param params  the DICOM conversion parameters
+     * @return the result
+     * @throws IOException if an I/O error occurs
+     */
+    public static Path dcm2dcm(Path srcPath, Path dstPath, TranscodeParam params) throws IOException {
+        Path outPath = adaptFileExtension(getOutputPath(srcPath, dstPath), ".dcm", ".dcm");
+
+        try (OutputStream output = new java.io.BufferedOutputStream(Files.newOutputStream(outPath),
+                Builder.FILE_BUFFER_SIZE)) {
+            dcm2dcm(srcPath, output, params);
+        } catch (Exception e) {
+            FileKit.remove(outPath);
+            throw e;
+        }
+
+        return outPath;
+    }
+
+    /**
+     * Converts a DICOM image or waveform dataset to the requested transfer syntax. Waveform-only datasets use the
+     * waveform pipeline even when both transfer syntaxes are native; their sample data does not require Pixel Data.
+     *
+     * @param srcPath      the path to a single source DICOM file; it must exist and be a regular file, not a directory
+     * @param outputStream the output stream where the transcoded data will be written
+     * @param params       the DICOM conversion parameters
+     * @throws IOException if the source cannot be decoded or the selected encoding cannot be written
+     */
+    public static void dcm2dcm(Path srcPath, OutputStream outputStream, TranscodeParam params) throws IOException {
+        String sourceSyntax;
+        boolean waveformOnly;
+        try (ImageInputStream input = new ImageInputStream(srcPath.toFile())) {
+            input.setIncludeBulkData(ImageInputStream.IncludeBulkData.NO);
+            input.readFileMetaInformation();
+            sourceSyntax = input.getTransferSyntax();
+            Attributes header = input.readDatasetUntilPixelData();
+            waveformOnly = header.contains(Tag.WaveformSequence) && input.tag() != Tag.PixelData;
+        }
+        if (waveformOnly || T261TransferSyntax.isT261(sourceSyntax)
+                || T261TransferSyntax.isT261(params.getOutputTsuid())) {
+            try (WaveformTranscoder transcoder = new WaveformTranscoder(srcPath.toFile())) {
+                transcoder.setDestinationTransferSyntax(params.getOutputTsuid());
+                transcoder.setStepSize(params.getWaveformStepSize());
+                transcoder.setSignalType(params.getWaveformSignalType());
+                transcoder.setIntraPeriod(params.getWaveformIntraPeriod());
+                transcoder.setProfileLevel(params.getWaveformProfileLevel());
+                transcoder.setCloseOutputStream(false);
+                transcoder.transcode(outputStream);
+            }
+            return;
+        }
+        ImageReader reader = new ImageReader(IMAGE_READER_SPI);
+        try {
+            reader.setInput(new ImageFileInputStream(srcPath), false, false);
+
+            ImageMetaData imageMetaData = reader.getStreamMetadata();
+            if (imageMetaData == null) {
+                throw new IOException("No DICOM metadata available from the image reader");
+            }
+            Attributes dataSet = new Attributes(imageMetaData.getDicomObject());
+            dataSet.remove(Tag.PixelData);
+
+            Editable<PlanarImage> mask = getMask(dataSet, params);
+            ImageReadParam dicomParams = params.getReadParam();
+            if (dicomParams == null) {
+                dicomParams = IMAGE_READ_PARAM;
+            } else {
+                dicomParams.setReleaseImageAfterProcessing(true);
+            }
+            List<SupplierEx<PlanarImage, IOException>> images = reader.getLazyPlanarImages(dicomParams, mask);
+            String dstTsuid = params.getOutputTsuid();
+            JpegWriteParam writeParams = params.getWriteJpegParam();
+            ImageDescriptor desc = imageMetaData.getImageDescriptor();
+
+            ImageOutputData imgData = new ImageOutputData(images, desc, dstTsuid);
+            if (!dstTsuid.equals(imgData.getTsuid())) {
+                Logger.warn(false, "Image", "Using {} instead of {} for {}", imgData.getTsuid(), dstTsuid, srcPath);
+                dstTsuid = imgData.getTsuid();
+            }
+            try (ImageOutputStream dos = new ImageOutputStream(outputStream, UID.ExplicitVRLittleEndian.uid)) {
+                dos.writeFileMetaInformation(dataSet.createFileMetaInformation(dstTsuid));
+                dos.switchTransferSyntax(dstTsuid);
+                imgData.writeImageData(dos, dataSet, writeParams);
+            }
+        } finally {
+            reader.dispose();
+        }
     }
 
     /**
@@ -132,85 +248,6 @@ public class Transcoder {
     }
 
     /**
-     * Convert a DICOM image to another DICOM image with a specific transfer syntax
-     *
-     * @param srcPath the path to a single source DICOM file; it must exist and be a regular file, not a directory
-     * @param dstPath the path of the destination image or the path of a directory in which the source image filename
-     *                will be used
-     * @param params  the DICOM conversion parameters
-     * @return the result
-     * @throws IOException if an I/O error occurs
-     */
-    public static Path dcm2dcm(Path srcPath, Path dstPath, TranscodeParam params) throws IOException {
-        Path outPath = adaptFileExtension(getOutputPath(srcPath, dstPath), ".dcm", ".dcm");
-
-        try (OutputStream output = new java.io.BufferedOutputStream(Files.newOutputStream(outPath),
-                Builder.FILE_BUFFER_SIZE)) {
-            dcm2dcm(srcPath, output, params);
-        } catch (Exception e) {
-            FileKit.remove(outPath);
-            throw e;
-        }
-
-        return outPath;
-    }
-
-    /**
-     * Convert a DICOM image to another DICOM image with a specific transfer syntax
-     *
-     * @param srcPath      the path to a single source DICOM file; it must exist and be a regular file, not a directory
-     * @param outputStream the output stream where the transcoded data will be written
-     * @param params       the DICOM conversion parameters
-     * @throws IOException if an I/O error occurs
-     */
-    public static void dcm2dcm(Path srcPath, OutputStream outputStream, TranscodeParam params) throws IOException {
-        ImageReader reader = new ImageReader(IMAGE_READER_SPI);
-        reader.setInput(new ImageFileInputStream(srcPath), false, false);
-
-        ImageMetaData imageMetaData = reader.getStreamMetadata();
-        if (imageMetaData == null) {
-            throw new IOException("No DICOM metadata available from the image reader");
-        }
-        Attributes dataSet = new Attributes(imageMetaData.getDicomObject());
-        dataSet.remove(Tag.PixelData);
-
-        Editable<PlanarImage> mask = getMask(dataSet, params);
-        ImageReadParam dicomParams = params.getReadParam();
-        if (dicomParams == null) {
-            dicomParams = IMAGE_READ_PARAM;
-        } else {
-            dicomParams.setReleaseImageAfterProcessing(true);
-        }
-        List<SupplierEx<PlanarImage, IOException>> images = reader.getLazyPlanarImages(dicomParams, mask);
-        String dstTsuid = params.getOutputTsuid();
-        JpegWriteParam writeParams = params.getWriteJpegParam();
-        ImageDescriptor desc = imageMetaData.getImageDescriptor();
-
-        ImageOutputData imgData = new ImageOutputData(images, desc, dstTsuid);
-        if (!dstTsuid.equals(imgData.getTsuid())) {
-            dstTsuid = imgData.getTsuid();
-            if (!ImageOutputData.isNativeSyntax(dstTsuid)) {
-                writeParams = JpegWriteParam.buildDicomImageWriteParam(dstTsuid);
-            }
-            Logger.warn(false, "Image", "Transcoding into {} is not possible, decompressing {}", dstTsuid, srcPath);
-        }
-        try (ImageOutputStream dos = new ImageOutputStream(outputStream, dstTsuid)) {
-            dos.writeFileMetaInformation(dataSet.createFileMetaInformation(dstTsuid));
-            if (ImageOutputData.isNativeSyntax(dstTsuid)) {
-                imgData.writRawImageData(dos, dataSet);
-            } else {
-                int[] jpegWriteParams = imgData
-                        .adaptTagsToCompressedImage(dataSet, imgData.getFirstImage().get(), desc, writeParams);
-                imgData.writeCompressedImageData(dos, dataSet, jpegWriteParams);
-            }
-        } catch (Exception e) {
-            Logger.error(false, "Image", "Transcoding image data", e);
-        } finally {
-            reader.dispose();
-        }
-    }
-
-    /**
      * Gets the masked image.
      *
      * @param m the m.
@@ -231,15 +268,40 @@ public class Transcoder {
     }
 
     /**
-     * Gets the mask.
+     * Get the combined path. If output is a file, it is returned as is. If output is a directory, the input filename is
+     * added to the output path.
      *
-     * @param dataSet the data set.
-     * @param params  the params.
-     * @return the mask.
+     * @param input  The input filename
+     * @param output The output path
+     * @return The name of the file without extension.
      */
-    private static Editable<PlanarImage> getMask(Attributes dataSet, TranscodeParam params) {
-        String stationName = dataSet.getString(Tag.StationName, Symbol.STAR);
-        return getMaskedImage(params.getMask(stationName));
+    public static Path getOutputPath(Path input, Path output) {
+        if (Files.isDirectory(output)) {
+            return FileSystems.getDefault().getPath(output.toString(), input.getFileName().toString());
+        } else {
+            return output;
+        }
+    }
+
+    /**
+     * Executes the adapt file extension operation.
+     *
+     * @param path   the path.
+     * @param inExt  the in ext.
+     * @param outExt the out ext.
+     * @return the operation result.
+     */
+    private static Path adaptFileExtension(Path path, String inExt, String outExt) {
+        String fname = path.getFileName().toString();
+        String suffix = FileName.getSuffix(fname);
+        if (suffix.equals(outExt)) {
+            return path;
+        }
+        if (suffix.endsWith(inExt)) {
+            return FileSystems.getDefault()
+                    .getPath(path.getParent().toString(), fname.substring(0, fname.length() - inExt.length()) + outExt);
+        }
+        return path.resolveSibling(fname + outExt);
     }
 
     /**
@@ -253,6 +315,18 @@ public class Transcoder {
             return 80;
         }
         return params.getJpegCompressionQuality().orElse(80);
+    }
+
+    /**
+     * Gets the mask.
+     *
+     * @param dataSet the data set.
+     * @param params  the params.
+     * @return the mask.
+     */
+    private static Editable<PlanarImage> getMask(Attributes dataSet, TranscodeParam params) {
+        String stationName = dataSet.getString(Tag.StationName, Symbol.STAR);
+        return getMaskedImage(params.getMask(stationName));
     }
 
     /**
@@ -285,27 +359,6 @@ public class Transcoder {
     }
 
     /**
-     * Executes the adapt file extension operation.
-     *
-     * @param path   the path.
-     * @param inExt  the in ext.
-     * @param outExt the out ext.
-     * @return the operation result.
-     */
-    private static Path adaptFileExtension(Path path, String inExt, String outExt) {
-        String fname = path.getFileName().toString();
-        String suffix = FileName.getSuffix(fname);
-        if (suffix.equals(outExt)) {
-            return path;
-        }
-        if (suffix.endsWith(inExt)) {
-            return FileSystems.getDefault()
-                    .getPath(path.getParent().toString(), fname.substring(0, fname.length() - inExt.length()) + outExt);
-        }
-        return path.resolveSibling(fname + outExt);
-    }
-
-    /**
      * Writes the image.
      *
      * @param img       the img.
@@ -334,42 +387,7 @@ public class Transcoder {
     }
 
     /**
-     * Get the combined path. If output is a file, it is returned as is. If output is a directory, the input filename is
-     * added to the output path.
-     *
-     * @param input  The input filename
-     * @param output The output path
-     * @return The name of the file without extension.
-     */
-    public static Path getOutputPath(Path input, Path output) {
-        if (Files.isDirectory(output)) {
-            return FileSystems.getDefault().getPath(output.toString(), input.getFileName().toString());
-        } else {
-            return output;
-        }
-    }
-
-    /**
-     * Add a file index to the file name. The index number is added before the file extension.
-     *
-     * @param path      the file path
-     * @param index     the index to add the filename
-     * @param indexSize the minimal number of digits of the index (0 padding)
-     * @return the new path
-     */
-    public static Path addFileIndex(Path path, int index, int indexSize) {
-        if (indexSize < 1) {
-            return path;
-        }
-        String pattern = "$1-%0" + indexSize + "d$2";
-        String insert = String.format(pattern, index);
-        return path.resolveSibling(path.getFileName().toString().replaceFirst("(.*?)(\\.[^.]+)?$", insert));
-    }
-
-    /**
-     * Defines the Format values.
-     *
-     * @author Kimi Liu
+     * Output image formats with their file extensions and supported integer/floating-point pixel depths.
      */
     public enum Format {
 

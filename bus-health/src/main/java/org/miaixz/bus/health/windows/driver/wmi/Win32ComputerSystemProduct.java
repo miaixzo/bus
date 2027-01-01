@@ -60,8 +60,6 @@ public class Win32ComputerSystemProduct {
 
     /**
      * Computer System ID number
-     *
-     * @author Kimi Liu
      */
     public enum ComputerSystemProductProperty {
         /**

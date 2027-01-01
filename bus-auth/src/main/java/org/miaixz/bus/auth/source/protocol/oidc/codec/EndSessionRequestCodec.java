@@ -60,6 +60,111 @@ public class EndSessionRequestCodec {
     }
 
     /**
+     * Decodes one strict HTTPS GET end-session request.
+     *
+     * @param request immutable Fabric HTTP request
+     * @return validated RP-Initiated Logout request model
+     * @throws IllegalArgumentException if {@code request} is {@code null}
+     * @throws ValidateException        if transport, body, multiplicity, name, or value syntax is invalid
+     */
+    public EndSessionRequest decodeRequest(final Request request) {
+        Assert.notNull(request, "OpenID Connect end-session HTTP request must not be null");
+        if (request.method() != Http.Method.GET || !Protocol.HTTPS.name.equalsIgnoreCase(request.url().scheme())) {
+            throw new ValidateException("OpenID Connect end-session endpoint requires HTTPS GET");
+        }
+        if (request.url().fragment() != null || request.body().length() != 0L) {
+            throw new ValidateException("OpenID Connect end-session GET must not contain fragment or body");
+        }
+        final Map<String, String> values = parameters(request.url());
+        return new EndSessionRequest(Optional.ofNullable(values.get(OpenIdConnect.Parameters.ID_TOKEN_HINT)),
+                Optional.ofNullable(values.get(OpenIdConnect.Parameters.LOGOUT_HINT)),
+                Optional.ofNullable(values.get(OAuth2.Parameters.CLIENT_ID)),
+                Optional.ofNullable(values.get(OpenIdConnect.Parameters.POST_LOGOUT_REDIRECT_URI)),
+                Optional.ofNullable(values.get(OAuth2.Parameters.STATE)),
+                spaceSeparated(values.get(OpenIdConnect.Parameters.UI_LOCALES)));
+    }
+
+    /**
+     * Appends one RP-Initiated Logout request to a configured absolute HTTPS endpoint.
+     *
+     * @param endpoint validated deployment endpoint URL
+     * @param request  standard logout request
+     * @return complete immutable user-agent URL
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws ValidateException        if endpoint transport or query ownership is invalid
+     */
+    public Url encode(final Url endpoint, final EndSessionRequest request) {
+        Assert.notNull(endpoint, "OpenID Connect end-session endpoint must not be null");
+        Assert.notNull(request, "OpenID Connect end-session request must not be null");
+        validateEndpoint(endpoint);
+        final UrlBuilder url = endpoint.newBuilder();
+        request.idTokenHint().ifPresent(value -> url.query(OpenIdConnect.Parameters.ID_TOKEN_HINT, value));
+        request.logoutHint().ifPresent(value -> url.query(OpenIdConnect.Parameters.LOGOUT_HINT, value));
+        request.clientId().ifPresent(value -> url.query(OAuth2.Parameters.CLIENT_ID, value));
+        request.postLogoutRedirectUri()
+                .ifPresent(value -> url.query(OpenIdConnect.Parameters.POST_LOGOUT_REDIRECT_URI, value));
+        request.state().ifPresent(value -> url.query(OAuth2.Parameters.STATE, value));
+        if (!request.uiLocales().isEmpty()) {
+            url.query(OpenIdConnect.Parameters.UI_LOCALES, String.join(Symbol.SPACE, request.uiLocales()));
+        }
+        return url.build();
+    }
+
+    /**
+     * Encodes an empty successful logout response or an already service-validated post-logout redirect.
+     *
+     * @param request originating Fabric HTTP request
+     * @param decoded exact request already accepted by the end-session service
+     * @return empty HTTP 204 or 302 response with cache prevention
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws ValidateException        if a validated redirect cannot safely receive state
+     */
+    public Response encodeSuccess(final Request request, final EndSessionRequest decoded) {
+        Assert.notNull(request, "OpenID Connect end-session HTTP request must not be null");
+        Assert.notNull(decoded, "OpenID Connect validated end-session request must not be null");
+        final HeadersBuilder headers = Headers.builder().add(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE)
+                .add(Http.Header.PRAGMA, Http.Cache.NO_CACHE);
+        final String redirect = decoded.postLogoutRedirectUri().getOrNull();
+        if (redirect == null) {
+            return Response.builder().request(request).code(Http.Status.NO_CONTENT).headers(headers.build()).build();
+        }
+        headers.add(Http.Header.LOCATION, appendState(redirect, decoded.state().getOrNull()));
+        return Response.builder().request(request).code(Http.Status.FOUND).headers(headers.build()).build();
+    }
+
+    /**
+     * Appends optional state to an exact service-validated post-logout redirect URI.
+     *
+     * @param redirect exact registered redirect URI
+     * @param state    optional state value
+     * @return exact redirect with optional encoded state query parameter
+     * @throws ValidateException if URI syntax or existing state multiplicity is unsafe
+     */
+    private static String appendState(final String redirect, final String state) {
+        final URI uri;
+        try {
+            uri = new URI(redirect);
+        } catch (URISyntaxException exception) {
+            throw new ValidateException("Validated OpenID Connect post-logout redirect URI is invalid", exception);
+        }
+        if (!uri.isAbsolute() || uri.getRawFragment() != null || uri.getRawUserInfo() != null) {
+            throw new ValidateException(
+                    "Validated OpenID Connect post-logout redirect must be absolute and fragment-free");
+        }
+        if (state == null) {
+            return redirect;
+        }
+        final QueryCodec codec = new QueryCodec();
+        final List<NameValue> existing = uri.getRawQuery() == null ? List.of() : codec.decode(uri.getRawQuery());
+        if (existing.stream().anyMatch(parameter -> OAuth2.Parameters.STATE.equals(parameter.name()))) {
+            throw new ValidateException("OpenID Connect post-logout redirect URI already contains state");
+        }
+        final String separator = uri.getRawQuery() == null ? Symbol.QUESTION_MARK
+                : uri.getRawQuery().isEmpty() || uri.getRawQuery().endsWith(Symbol.AND) ? Normal.EMPTY : Symbol.AND;
+        return redirect + separator + codec.encode(List.of(new NameValue(OAuth2.Parameters.STATE, state)));
+    }
+
+    /**
      * Copies query parameters into a unique registered-name map.
      *
      * @param url parsed request URL
@@ -137,111 +242,6 @@ public class EndSessionRequestCodec {
                         "OpenID Connect end-session endpoint predefines request parameter: " + name);
             }
         }
-    }
-
-    /**
-     * Appends optional state to an exact service-validated post-logout redirect URI.
-     *
-     * @param redirect exact registered redirect URI
-     * @param state    optional state value
-     * @return exact redirect with optional encoded state query parameter
-     * @throws ValidateException if URI syntax or existing state multiplicity is unsafe
-     */
-    private static String appendState(final String redirect, final String state) {
-        final URI uri;
-        try {
-            uri = new URI(redirect);
-        } catch (URISyntaxException exception) {
-            throw new ValidateException("Validated OpenID Connect post-logout redirect URI is invalid", exception);
-        }
-        if (!uri.isAbsolute() || uri.getRawFragment() != null || uri.getRawUserInfo() != null) {
-            throw new ValidateException(
-                    "Validated OpenID Connect post-logout redirect must be absolute and fragment-free");
-        }
-        if (state == null) {
-            return redirect;
-        }
-        final QueryCodec codec = new QueryCodec();
-        final List<NameValue> existing = uri.getRawQuery() == null ? List.of() : codec.decode(uri.getRawQuery());
-        if (existing.stream().anyMatch(parameter -> OAuth2.Parameters.STATE.equals(parameter.name()))) {
-            throw new ValidateException("OpenID Connect post-logout redirect URI already contains state");
-        }
-        final String separator = uri.getRawQuery() == null ? Symbol.QUESTION_MARK
-                : uri.getRawQuery().isEmpty() || uri.getRawQuery().endsWith(Symbol.AND) ? Normal.EMPTY : Symbol.AND;
-        return redirect + separator + codec.encode(List.of(new NameValue(OAuth2.Parameters.STATE, state)));
-    }
-
-    /**
-     * Decodes one strict HTTPS GET end-session request.
-     *
-     * @param request immutable Fabric HTTP request
-     * @return validated RP-Initiated Logout request model
-     * @throws IllegalArgumentException if {@code request} is {@code null}
-     * @throws ValidateException        if transport, body, multiplicity, name, or value syntax is invalid
-     */
-    public EndSessionRequest decodeRequest(final Request request) {
-        Assert.notNull(request, "OpenID Connect end-session HTTP request must not be null");
-        if (request.method() != Http.Method.GET || !Protocol.HTTPS.name.equalsIgnoreCase(request.url().scheme())) {
-            throw new ValidateException("OpenID Connect end-session endpoint requires HTTPS GET");
-        }
-        if (request.url().fragment() != null || request.body().length() != 0L) {
-            throw new ValidateException("OpenID Connect end-session GET must not contain fragment or body");
-        }
-        final Map<String, String> values = parameters(request.url());
-        return new EndSessionRequest(Optional.ofNullable(values.get(OpenIdConnect.Parameters.ID_TOKEN_HINT)),
-                Optional.ofNullable(values.get(OpenIdConnect.Parameters.LOGOUT_HINT)),
-                Optional.ofNullable(values.get(OAuth2.Parameters.CLIENT_ID)),
-                Optional.ofNullable(values.get(OpenIdConnect.Parameters.POST_LOGOUT_REDIRECT_URI)),
-                Optional.ofNullable(values.get(OAuth2.Parameters.STATE)),
-                spaceSeparated(values.get(OpenIdConnect.Parameters.UI_LOCALES)));
-    }
-
-    /**
-     * Appends one RP-Initiated Logout request to a configured absolute HTTPS endpoint.
-     *
-     * @param endpoint validated deployment endpoint URL
-     * @param request  standard logout request
-     * @return complete immutable user-agent URL
-     * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws ValidateException        if endpoint transport or query ownership is invalid
-     */
-    public Url encode(final Url endpoint, final EndSessionRequest request) {
-        Assert.notNull(endpoint, "OpenID Connect end-session endpoint must not be null");
-        Assert.notNull(request, "OpenID Connect end-session request must not be null");
-        validateEndpoint(endpoint);
-        final UrlBuilder url = endpoint.newBuilder();
-        request.idTokenHint().ifPresent(value -> url.query(OpenIdConnect.Parameters.ID_TOKEN_HINT, value));
-        request.logoutHint().ifPresent(value -> url.query(OpenIdConnect.Parameters.LOGOUT_HINT, value));
-        request.clientId().ifPresent(value -> url.query(OAuth2.Parameters.CLIENT_ID, value));
-        request.postLogoutRedirectUri()
-                .ifPresent(value -> url.query(OpenIdConnect.Parameters.POST_LOGOUT_REDIRECT_URI, value));
-        request.state().ifPresent(value -> url.query(OAuth2.Parameters.STATE, value));
-        if (!request.uiLocales().isEmpty()) {
-            url.query(OpenIdConnect.Parameters.UI_LOCALES, String.join(Symbol.SPACE, request.uiLocales()));
-        }
-        return url.build();
-    }
-
-    /**
-     * Encodes an empty successful logout response or an already service-validated post-logout redirect.
-     *
-     * @param request originating Fabric HTTP request
-     * @param decoded exact request already accepted by the end-session service
-     * @return empty HTTP 204 or 302 response with cache prevention
-     * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws ValidateException        if a validated redirect cannot safely receive state
-     */
-    public Response encodeSuccess(final Request request, final EndSessionRequest decoded) {
-        Assert.notNull(request, "OpenID Connect end-session HTTP request must not be null");
-        Assert.notNull(decoded, "OpenID Connect validated end-session request must not be null");
-        final HeadersBuilder headers = Headers.builder().add(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE)
-                .add(Http.Header.PRAGMA, Http.Cache.NO_CACHE);
-        final String redirect = decoded.postLogoutRedirectUri().getOrNull();
-        if (redirect == null) {
-            return Response.builder().request(request).code(Http.Status.NO_CONTENT).headers(headers.build()).build();
-        }
-        headers.add(Http.Header.LOCATION, appendState(redirect, decoded.state().getOrNull()));
-        return Response.builder().request(request).code(Http.Status.FOUND).headers(headers.build()).build();
     }
 
 }

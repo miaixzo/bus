@@ -55,16 +55,6 @@ public class DependencyGraph {
     }
 
     /**
-     * Returns the direct upstream dependencies of the given service.
-     *
-     * @param assetId service identifier
-     * @return set of upstream service IDs
-     */
-    public Set<String> getUpstream(String assetId) {
-        return Collections.unmodifiableSet(edges.getOrDefault(assetId, Collections.emptySet()));
-    }
-
-    /**
      * Returns all services that directly depend on the given service.
      *
      * @param assetId service identifier
@@ -78,6 +68,25 @@ public class DependencyGraph {
             }
         }
         return Collections.unmodifiableSet(result);
+    }
+
+    /**
+     * Returns the direct upstream dependencies of the given service.
+     *
+     * @param assetId service identifier
+     * @return set of upstream service IDs
+     */
+    public Set<String> getUpstream(String assetId) {
+        return Collections.unmodifiableSet(edges.getOrDefault(assetId, Collections.emptySet()));
+    }
+
+    /**
+     * Returns whether the dependency graph contains a cycle.
+     *
+     * @return {@code true} when a cycle exists
+     */
+    public boolean hasCycle() {
+        return !edges.isEmpty() && topologicalOrder().size() < nodeCount();
     }
 
     /**
@@ -111,15 +120,6 @@ public class DependencyGraph {
             }
         }
         return result;
-    }
-
-    /**
-     * Returns whether the dependency graph contains a cycle.
-     *
-     * @return {@code true} when a cycle exists
-     */
-    public boolean hasCycle() {
-        return !edges.isEmpty() && topologicalOrder().size() < nodeCount();
     }
 
     /**

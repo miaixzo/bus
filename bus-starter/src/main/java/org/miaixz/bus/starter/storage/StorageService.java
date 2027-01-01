@@ -101,6 +101,30 @@ public class StorageService implements AutoCloseable {
     }
 
     /**
+     * Closes every storage client and clears state owned by this application context.
+     */
+    @Override
+    public void close() {
+        RuntimeException failure = null;
+        for (Provider client : this.clients.values()) {
+            try {
+                client.close();
+            } catch (Exception exception) {
+                if (failure == null) {
+                    failure = new IllegalStateException("Failed to close storage client", exception);
+                } else {
+                    failure.addSuppressed(exception);
+                }
+            }
+        }
+        this.clients.clear();
+        this.contexts.clear();
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    /**
      * Registers a storage component in the cache. Throws an exception if a component of the same type is already
      * registered.
      *
@@ -282,30 +306,6 @@ public class StorageService implements AutoCloseable {
             default:
                 // If no matching storage type is found, throw an exception
                 throw new InternalException(ErrorCode._100803.getValue());
-        }
-    }
-
-    /**
-     * Closes every storage client and clears state owned by this application context.
-     */
-    @Override
-    public void close() {
-        RuntimeException failure = null;
-        for (Provider client : this.clients.values()) {
-            try {
-                client.close();
-            } catch (Exception exception) {
-                if (failure == null) {
-                    failure = new IllegalStateException("Failed to close storage client", exception);
-                } else {
-                    failure.addSuppressed(exception);
-                }
-            }
-        }
-        this.clients.clear();
-        this.contexts.clear();
-        if (failure != null) {
-            throw failure;
         }
     }
 

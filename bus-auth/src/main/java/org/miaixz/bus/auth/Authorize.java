@@ -51,22 +51,19 @@ public class Authorize {
     }
 
     /**
-     * Creates a one-shot runtime builder containing every built-in protocol and Vendor implementation.
+     * Creates the unified client-side Vendor configuration entry point.
      * <p>
-     * The returned builder owns only framework assembly. The supplied runtime services and Blueprint loader remain
-     * externally owned project integrations.
+     * The returned coordinator accepts plaintext only through a short-lived lease, delegates secure storage to the
+     * supplied project Worker, and returns immutable concrete Vendor Options. This facade does not store credentials,
+     * create a Source, mutate a Roster, or start authentication.
      * </p>
      *
-     * @param runtimeServices complete externally supplied runtime services
-     * @param blueprintLoader project Blueprint input
-     * @return builder containing the complete built-in implementation set
-     * @throws IllegalArgumentException if an argument is {@code null} or a built-in module declaration is invalid
+     * @param vendors immutable built-in, custom, or combined Vendor module
+     * @param writer  project-owned recoverable credential storage port
+     * @return client-side Vendor configuration coordinator
      */
-    public static RuntimeBuilder standard(
-            final RuntimeServices runtimeServices,
-            final BlueprintLoader blueprintLoader) {
-        final SourceAggregate aggregate = SourceSuite.load().freeze();
-        return RuntimeBuilder.custom(runtimeServices, blueprintLoader).modules(aggregate.modules());
+    public static VendorConfigurer clients(final VendorModule vendors, final VendorCredentialWriter writer) {
+        return Assert.notNull(vendors, "Vendor module must not be null").configurer(writer);
     }
 
     /**
@@ -86,19 +83,22 @@ public class Authorize {
     }
 
     /**
-     * Creates the unified client-side Vendor configuration entry point.
+     * Creates a one-shot runtime builder containing every built-in protocol and Vendor implementation.
      * <p>
-     * The returned coordinator accepts plaintext only through a short-lived lease, delegates secure storage to the
-     * supplied project Worker, and returns immutable concrete Vendor Options. This facade does not store credentials,
-     * create a Source, mutate a Roster, or start authentication.
+     * The returned builder owns only framework assembly. The supplied runtime services and Blueprint loader remain
+     * externally owned project integrations.
      * </p>
      *
-     * @param vendors immutable built-in, custom, or combined Vendor module
-     * @param writer  project-owned recoverable credential storage port
-     * @return client-side Vendor configuration coordinator
+     * @param runtimeServices complete externally supplied runtime services
+     * @param blueprintLoader project Blueprint input
+     * @return builder containing the complete built-in implementation set
+     * @throws IllegalArgumentException if an argument is {@code null} or a built-in module declaration is invalid
      */
-    public static VendorConfigurer clients(final VendorModule vendors, final VendorCredentialWriter writer) {
-        return Assert.notNull(vendors, "Vendor module must not be null").configurer(writer);
+    public static RuntimeBuilder standard(
+            final RuntimeServices runtimeServices,
+            final BlueprintLoader blueprintLoader) {
+        final SourceAggregate aggregate = SourceSuite.load().freeze();
+        return RuntimeBuilder.custom(runtimeServices, blueprintLoader).modules(aggregate.modules());
     }
 
 }

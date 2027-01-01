@@ -30,6 +30,7 @@ import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.BeanDefinitionReaderUtils;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.EnvironmentAware;
 import org.springframework.context.annotation.ImportBeanDefinitionRegistrar;
 import org.springframework.core.annotation.AnnotationAttributes;
@@ -37,7 +38,6 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.type.AnnotationMetadata;
 
 import org.miaixz.bus.core.xyz.ClassKit;
-import org.miaixz.bus.spring.annotation.PlaceholderBinder;
 import org.miaixz.bus.starter.GeniusBuilder;
 import org.miaixz.bus.starter.annotation.EnableDubbo;
 
@@ -49,31 +49,15 @@ import org.miaixz.bus.starter.annotation.EnableDubbo;
 public class DubboScannerRegistrar implements ImportBeanDefinitionRegistrar, EnvironmentAware {
 
     /**
-     * Spring environment used to bind property-based Dubbo scanning options.
+     * Binds scan defaults only when registration falls back to configuration properties.
      */
-    private Environment environment;
+    private Binder binder;
 
     /**
      * Initializes the registrar before Spring supplies its environment callback.
      */
     public DubboScannerRegistrar() {
         // No initialization required.
-    }
-
-    /**
-     * Returns whether an application or another Dubbo integration already registered the service processor.
-     *
-     * @param registry current Bean definition registry
-     * @return {@code true} when a Dubbo service annotation processor is already registered
-     */
-    private static boolean containsServiceProcessor(BeanDefinitionRegistry registry) {
-        String processorName = ServiceAnnotationPostProcessor.class.getName();
-        for (String beanName : registry.getBeanDefinitionNames()) {
-            if (processorName.equals(registry.getBeanDefinition(beanName).getBeanClassName())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -97,6 +81,32 @@ public class DubboScannerRegistrar implements ImportBeanDefinitionRegistrar, Env
         BeanDefinitionBuilder builder = BeanDefinitionBuilder.rootBeanDefinition(ServiceAnnotationPostProcessor.class)
                 .addConstructorArgValue(basePackages).setRole(BeanDefinition.ROLE_INFRASTRUCTURE);
         BeanDefinitionReaderUtils.registerWithGeneratedName(builder.getBeanDefinition(), registry);
+    }
+
+    /**
+     * Prepares typed scan settings for the property-based registration path.
+     *
+     * @param environment current Spring environment
+     */
+    @Override
+    public void setEnvironment(Environment environment) {
+        this.binder = Binder.get(environment);
+    }
+
+    /**
+     * Returns whether an application or another Dubbo integration already registered the service processor.
+     *
+     * @param registry current Bean definition registry
+     * @return {@code true} when a Dubbo service annotation processor is already registered
+     */
+    private static boolean containsServiceProcessor(BeanDefinitionRegistry registry) {
+        String processorName = ServiceAnnotationPostProcessor.class.getName();
+        for (String beanName : registry.getBeanDefinitionNames()) {
+            if (processorName.equals(registry.getBeanDefinition(beanName).getBeanClassName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -131,7 +141,7 @@ public class DubboScannerRegistrar implements ImportBeanDefinitionRegistrar, Env
             }
         }
 
-        DubboProperties properties = PlaceholderBinder.bind(environment, DubboProperties.class, GeniusBuilder.DUBBO);
+        DubboProperties properties = binder.bind(GeniusBuilder.DUBBO, DubboProperties.class).orElse(null);
         if (properties != null) {
             basePackages.addAll(Arrays.asList(properties.getBasePackages()));
             for (Class<?> type : properties.getBasePackageClasses()) {
@@ -142,16 +152,6 @@ public class DubboScannerRegistrar implements ImportBeanDefinitionRegistrar, Env
             basePackages.add(applicationBasePackage);
         }
         return basePackages;
-    }
-
-    /**
-     * Sets the Spring environment used for property binding.
-     *
-     * @param environment current Spring environment
-     */
-    @Override
-    public void setEnvironment(Environment environment) {
-        this.environment = environment;
     }
 
 }

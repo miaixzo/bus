@@ -46,38 +46,6 @@ public class NoneUpperBound<T extends Comparable<? super T>> implements Bound<T>
     }
 
     /**
-     * Retrieves the value of this boundary. For an infinitely large upper bound, this is always {@code null}.
-     *
-     * @return {@code null}
-     */
-    @Override
-    public T getValue() {
-        return null;
-    }
-
-    /**
-     * Retrieves the type of this boundary, which is always {@link BoundType#OPEN_UPPER_BOUND}.
-     *
-     * @return {@link BoundType#OPEN_UPPER_BOUND}
-     */
-    @Override
-    public BoundType getType() {
-        return BoundType.OPEN_UPPER_BOUND;
-    }
-
-    /**
-     * Tests if the given value is within the range defined by this boundary. Since this is an infinitely large upper
-     * bound, any value is considered to be within its range.
-     *
-     * @param t the value to test, must not be {@code null}
-     * @return {@code true} always
-     */
-    @Override
-    public boolean testing(final T t) {
-        return true;
-    }
-
-    /**
      * <p>
      * Compares the position of another boundary relative to this boundary on the coordinate axis. If the current
      * boundary is <em>t1</em> (infinitely large upper bound) and the other boundary is <em>t2</em>, then:
@@ -109,14 +77,23 @@ public class NoneUpperBound<T extends Comparable<? super T>> implements Bound<T>
     }
 
     /**
-     * Returns a string representation of the inequality corresponding to this instance, for example, {@code "{x | x <
-     * +∞}"}.
+     * Retrieves the type of this boundary, which is always {@link BoundType#OPEN_UPPER_BOUND}.
      *
-     * @return a string representation of the inequality
+     * @return {@link BoundType#OPEN_UPPER_BOUND}
      */
     @Override
-    public String toString() {
-        return "{x | x < +∞}";
+    public BoundType getType() {
+        return BoundType.OPEN_UPPER_BOUND;
+    }
+
+    /**
+     * Retrieves the value of this boundary. For an infinitely large upper bound, this is always {@code null}.
+     *
+     * @return {@code null}
+     */
+    @Override
+    public T getValue() {
+        return null;
     }
 
     /**
@@ -131,6 +108,18 @@ public class NoneUpperBound<T extends Comparable<? super T>> implements Bound<T>
     }
 
     /**
+     * Tests if the given value is within the range defined by this boundary. Since this is an infinitely large upper
+     * bound, any value is considered to be within its range.
+     *
+     * @param t the value to test, must not be {@code null}
+     * @return {@code true} always
+     */
+    @Override
+    public boolean testing(final T t) {
+        return true;
+    }
+
+    /**
      * Converts this infinitely large upper bound into a {@link BoundedRange} instance. Since it's an infinitely large
      * upper bound, it forms an unbounded range from negative infinity to positive infinity.
      *
@@ -139,6 +128,17 @@ public class NoneUpperBound<T extends Comparable<? super T>> implements Bound<T>
     @Override
     public BoundedRange<T> toRange() {
         return BoundedRange.all();
+    }
+
+    /**
+     * Returns a string representation of the inequality corresponding to this instance, for example, {@code "{x | x <
+     * +∞}"}.
+     *
+     * @return a string representation of the inequality
+     */
+    @Override
+    public String toString() {
+        return "{x | x < +∞}";
     }
 
 }

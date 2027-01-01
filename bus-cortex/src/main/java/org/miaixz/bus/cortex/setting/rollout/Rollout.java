@@ -93,8 +93,6 @@ public class Rollout extends Tenant {
 
     /**
      * Review and publication states of a rollout.
-     *
-     * @author Kimi Liu
      */
     public enum State {
 
@@ -128,23 +126,6 @@ public class Rollout extends Tenant {
         PUBLISHED;
 
         /**
-         * Returns the stable workflow code stored in the inherited status property.
-         *
-         * @return explicit workflow status code
-         */
-        public int key() {
-            return switch (this) {
-                case DRAFT -> 0;
-                case REVIEWING -> 1;
-                case APPROVED -> 2;
-                case REJECTED -> 3;
-                case PUBLISHING -> 4;
-                case FAILED -> 5;
-                case PUBLISHED -> 6;
-            };
-        }
-
-        /**
          * Checks whether the state graph permits a transition. Services must still verify request identity for
          * same-state retries.
          *
@@ -161,6 +142,23 @@ public class Rollout extends Tenant {
                 case APPROVED, FAILED -> target == PUBLISHING;
                 case PUBLISHING -> target == FAILED || target == PUBLISHED;
                 case REJECTED, PUBLISHED -> false;
+            };
+        }
+
+        /**
+         * Returns the stable workflow code stored in the inherited status property.
+         *
+         * @return explicit workflow status code
+         */
+        public int key() {
+            return switch (this) {
+                case DRAFT -> 0;
+                case REVIEWING -> 1;
+                case APPROVED -> 2;
+                case REJECTED -> 3;
+                case PUBLISHING -> 4;
+                case FAILED -> 5;
+                case PUBLISHED -> 6;
             };
         }
 

@@ -84,26 +84,6 @@ final class RuntimeContainer {
     }
 
     /**
-     * Returns the fixed Roster snapshot published with this container.
-     *
-     * @return container Roster
-     */
-    Roster roster() {
-        return roster;
-    }
-
-    /**
-     * Resolves one compiled Source worker without crossing into Roster responsibilities.
-     *
-     * @param reference exact Source Roster reference
-     * @return optional compiled worker
-     */
-    Optional<SourceWorker> worker(final Roster.Reference reference) {
-        return Optional.ofNullable(
-                workers.get(Assert.notNull(reference, "Runtime container Source worker reference must not be null")));
-    }
-
-    /**
      * Retains this container for one invocation unless retirement has begun.
      *
      * @return closeable lease, or {@code null} after retirement
@@ -136,6 +116,39 @@ final class RuntimeContainer {
     }
 
     /**
+     * Returns the fixed Roster snapshot published with this container.
+     *
+     * @return container Roster
+     */
+    Roster roster() {
+        return roster;
+    }
+
+    /**
+     * Resolves one compiled Source worker without crossing into Roster responsibilities.
+     *
+     * @param reference exact Source Roster reference
+     * @return optional compiled worker
+     */
+    Optional<SourceWorker> worker(final Roster.Reference reference) {
+        return Optional.ofNullable(
+                workers.get(Assert.notNull(reference, "Runtime container Source worker reference must not be null")));
+    }
+
+    /**
+     * Gives every compiled worker one best-effort close attempt.
+     */
+    private void closeWorkers() {
+        for (SourceWorker worker : workers.values()) {
+            try {
+                worker.close();
+            } catch (RuntimeException ignored) {
+                // Retirement remains best-effort for every worker in this container.
+            }
+        }
+    }
+
+    /**
      * Releases one active lease and completes deferred retirement when necessary.
      */
     private void release() {
@@ -155,22 +168,7 @@ final class RuntimeContainer {
     }
 
     /**
-     * Gives every compiled worker one best-effort close attempt.
-     */
-    private void closeWorkers() {
-        for (SourceWorker worker : workers.values()) {
-            try {
-                worker.close();
-            } catch (RuntimeException ignored) {
-                // Retirement remains best-effort for every worker in this container.
-            }
-        }
-    }
-
-    /**
      * Atomically publishes the current complete runtime container.
-     *
-     * @author Kimi Liu
      */
     static final class Cell {
 
@@ -186,15 +184,6 @@ final class RuntimeContainer {
          */
         Cell(final RuntimeContainer initial) {
             this.current = new AtomicReference<>(Assert.notNull(initial, "Initial runtime container must not be null"));
-        }
-
-        /**
-         * Returns the current container for read-only observation or compare-and-set expectation.
-         *
-         * @return current container
-         */
-        RuntimeContainer current() {
-            return current.get();
         }
 
         /**
@@ -216,6 +205,15 @@ final class RuntimeContainer {
         }
 
         /**
+         * Returns the current container for read-only observation or compare-and-set expectation.
+         *
+         * @return current container
+         */
+        RuntimeContainer current() {
+            return current.get();
+        }
+
+        /**
          * Atomically replaces the expected complete container.
          *
          * @param expected    container observed before candidate loading
@@ -232,8 +230,6 @@ final class RuntimeContainer {
 
     /**
      * Retains one container until an invocation finishes.
-     *
-     * @author Kimi Liu
      */
     static final class Lease implements AutoCloseable {
 
@@ -257,15 +253,6 @@ final class RuntimeContainer {
         }
 
         /**
-         * Returns the retained container.
-         *
-         * @return retained container
-         */
-        RuntimeContainer container() {
-            return container;
-        }
-
-        /**
          * Releases this lease exactly once.
          */
         @Override
@@ -273,6 +260,15 @@ final class RuntimeContainer {
             if (closed.compareAndSet(false, true)) {
                 container.release();
             }
+        }
+
+        /**
+         * Returns the retained container.
+         *
+         * @return retained container
+         */
+        RuntimeContainer container() {
+            return container;
         }
 
     }

@@ -54,20 +54,21 @@ public class Voucher {
     }
 
     /**
-     * Converts the constructed builder to a Map.
+     * Gets the attribute value by attribute name.
      *
-     * @return The converted Map.
+     * @param field  The attribute name.
+     * @param object The object.
+     * @return Returns the value of the corresponding attribute.
      */
-    public Map<String, String> toMap() {
-        String[] fieldNames = getNames(this);
-        HashMap<String, String> map = new HashMap<>(fieldNames.length);
-        for (String name : fieldNames) {
-            String value = (String) getFieldValueByName(name, this);
-            if (StringKit.isNotEmpty(value)) {
-                map.put(name, value);
-            }
+    public Object getFieldValueByName(String field, Object object) {
+        try {
+            String firstLetter = StringKit.toUpperCase(field.substring(0, 1));
+            String getter = new StringBuffer().append("get").append(firstLetter).append(field.substring(1)).toString();
+            Method method = object.getClass().getMethod(getter);
+            return method.invoke(object);
+        } catch (Exception e) {
+            return null;
         }
-        return map;
     }
 
     /**
@@ -86,21 +87,20 @@ public class Voucher {
     }
 
     /**
-     * Gets the attribute value by attribute name.
+     * Converts the constructed builder to a Map.
      *
-     * @param field  The attribute name.
-     * @param object The object.
-     * @return Returns the value of the corresponding attribute.
+     * @return The converted Map.
      */
-    public Object getFieldValueByName(String field, Object object) {
-        try {
-            String firstLetter = StringKit.toUpperCase(field.substring(0, 1));
-            String getter = new StringBuffer().append("get").append(firstLetter).append(field.substring(1)).toString();
-            Method method = object.getClass().getMethod(getter);
-            return method.invoke(object);
-        } catch (Exception e) {
-            return null;
+    public Map<String, String> toMap() {
+        String[] fieldNames = getNames(this);
+        HashMap<String, String> map = new HashMap<>(fieldNames.length);
+        for (String name : fieldNames) {
+            String value = (String) getFieldValueByName(name, this);
+            if (StringKit.isNotEmpty(value)) {
+                map.put(name, value);
+            }
         }
+        return map;
     }
 
 }

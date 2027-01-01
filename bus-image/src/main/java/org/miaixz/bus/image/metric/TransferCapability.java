@@ -107,143 +107,13 @@ public class TransferCapability implements Serializable {
     }
 
     /**
-     * Sets the application entity.
+     * Returns the string representation.
      *
-     * @param ae the ae.
+     * @return the string representation.
      */
-    public void setApplicationEntity(ApplicationEntity ae) {
-        if (ae != null) {
-            if (this.ae != null)
-                throw new IllegalStateException("already owned by AE " + this.ae.getAETitle());
-        }
-        this.ae = ae;
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @return the result.
-     */
-    public String getCommonName() {
-        return commonName;
-    }
-
-    /**
-     * Sets the common name.
-     *
-     * @param commonName the common name.
-     */
-    public void setCommonName(String commonName) {
-        this.commonName = commonName;
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @return the result.
-     */
-    public Role getRole() {
-        return role;
-    }
-
-    /**
-     * Sets the role.
-     *
-     * @param role the role.
-     */
-    public void setRole(Role role) {
-        if (role == null)
-            throw new NullPointerException();
-
-        if (this.role == role)
-            return;
-
-        ApplicationEntity ae = this.ae;
-        if (ae != null)
-            ae.removeTransferCapabilityFor(sopClass, this.role);
-
-        this.role = role;
-
-        if (ae != null)
-            ae.addTransferCapability(this);
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @return the result.
-     */
-    public String getSopClass() {
-        return sopClass;
-    }
-
-    /**
-     * Sets the sop class.
-     *
-     * @param sopClass the sop class.
-     */
-    public void setSopClass(String sopClass) {
-        if (sopClass.isEmpty())
-            throw new IllegalArgumentException("empty sopClass");
-
-        if (sopClass.equals(this.sopClass))
-            return;
-
-        ApplicationEntity ae = this.ae;
-        if (ae != null)
-            ae.removeTransferCapabilityFor(sopClass, this.role);
-
-        this.sopClass = sopClass;
-
-        if (ae != null)
-            ae.addTransferCapability(this);
-    }
-
-    /**
-     * Gets the related value.
-     *
-     * @return the result.
-     */
-    public String[] getTransferSyntaxes() {
-        return transferSyntaxes;
-    }
-
-    /**
-     * Sets the transfer syntaxes.
-     *
-     * @param transferSyntaxes the transfer syntaxes.
-     */
-    public void setTransferSyntaxes(String... transferSyntaxes) {
-        this.transferSyntaxes = Builder.requireContainsNoEmpty(
-                Builder.requireNotEmpty(transferSyntaxes, "missing transferSyntax"),
-                "empty transferSyntax");
-    }
-
-    /**
-     * Gets the preferred transfer syntaxes.
-     *
-     * @return the preferred transfer syntaxes.
-     */
-    public String[] getPreferredTransferSyntaxes() {
-        return prefTransferSyntaxes;
-    }
-
-    /**
-     * Sets the preferred transfer syntaxes.
-     *
-     * @param transferSyntaxes the transfer syntaxes.
-     */
-    public void setPreferredTransferSyntaxes(String... transferSyntaxes) {
-        this.prefTransferSyntaxes = Builder.requireContainsNoEmpty(transferSyntaxes, "empty transferSyntax");
-    }
-
-    /**
-     * Gets the effective preferred transfer syntaxes.
-     *
-     * @return the effective preferred transfer syntaxes.
-     */
-    public String[] preferredTransferSyntaxes() {
-        return prefTransferSyntaxes.length > 0 ? prefTransferSyntaxes : ae.getPreferredTransferSyntaxes();
+    @Override
+    public String toString() {
+        return promptTo(new StringBuilder(Normal._512), Normal.EMPTY).toString();
     }
 
     /**
@@ -257,39 +127,21 @@ public class TransferCapability implements Serializable {
     }
 
     /**
-     * Executes the select transfer syntax operation.
+     * Gets the related value.
      *
-     * @param transferSyntaxes the transfer syntaxes.
-     * @return the operation result.
+     * @return the result.
      */
-    public String selectTransferSyntax(String... transferSyntaxes) {
-        if (transferSyntaxes.length == 1)
-            return containsTransferSyntax(transferSyntaxes[0]) ? transferSyntaxes[0] : null;
-
-        List<String> acceptable = retainAcceptable(transferSyntaxes);
-        if (acceptable.isEmpty())
-            return null;
-
-        for (String prefTransferSyntax : preferredTransferSyntaxes())
-            if (acceptable.contains(prefTransferSyntax))
-                return prefTransferSyntax;
-
-        return acceptable.get(0);
+    public String getCommonName() {
+        return commonName;
     }
 
     /**
-     * Executes the retain acceptable operation.
+     * Gets the preferred transfer syntaxes.
      *
-     * @param transferSyntaxes the transfer syntaxes.
-     * @return the operation result.
+     * @return the preferred transfer syntaxes.
      */
-    private List<String> retainAcceptable(String[] transferSyntaxes) {
-        List<String> acceptable = new ArrayList<>(transferSyntaxes.length);
-        for (String transferSyntax : transferSyntaxes) {
-            if (containsTransferSyntax(transferSyntax))
-                acceptable.add(transferSyntax);
-        }
-        return acceptable;
+    public String[] getPreferredTransferSyntaxes() {
+        return prefTransferSyntaxes;
     }
 
     /**
@@ -302,12 +154,21 @@ public class TransferCapability implements Serializable {
     }
 
     /**
-     * Sets the query options.
+     * Gets the related value.
      *
-     * @param queryOptions the query options.
+     * @return the result.
      */
-    public void setQueryOptions(EnumSet<QueryOption> queryOptions) {
-        this.queryOptions = queryOptions;
+    public Role getRole() {
+        return role;
+    }
+
+    /**
+     * Gets the related value.
+     *
+     * @return the result.
+     */
+    public String getSopClass() {
+        return sopClass;
     }
 
     /**
@@ -320,22 +181,21 @@ public class TransferCapability implements Serializable {
     }
 
     /**
-     * Sets the storage options.
+     * Gets the related value.
      *
-     * @param storageOptions the storage options.
+     * @return the result.
      */
-    public void setStorageOptions(StorageOptions storageOptions) {
-        this.storageOptions = storageOptions;
+    public String[] getTransferSyntaxes() {
+        return transferSyntaxes;
     }
 
     /**
-     * Returns the string representation.
+     * Gets the effective preferred transfer syntaxes.
      *
-     * @return the string representation.
+     * @return the effective preferred transfer syntaxes.
      */
-    @Override
-    public String toString() {
-        return promptTo(new StringBuilder(Normal._512), Normal.EMPTY).toString();
+    public String[] preferredTransferSyntaxes() {
+        return prefTransferSyntaxes.length > 0 ? prefTransferSyntaxes : ae.getPreferredTransferSyntaxes();
     }
 
     /**
@@ -363,9 +223,147 @@ public class TransferCapability implements Serializable {
     }
 
     /**
-     * Defines the Role values.
+     * Executes the select transfer syntax operation.
      *
-     * @author Kimi Liu
+     * @param transferSyntaxes the transfer syntaxes.
+     * @return the operation result.
+     */
+    public String selectTransferSyntax(String... transferSyntaxes) {
+        if (transferSyntaxes.length == 1)
+            return containsTransferSyntax(transferSyntaxes[0]) ? transferSyntaxes[0] : null;
+
+        List<String> acceptable = retainAcceptable(transferSyntaxes);
+        if (acceptable.isEmpty())
+            return null;
+
+        for (String prefTransferSyntax : preferredTransferSyntaxes())
+            if (acceptable.contains(prefTransferSyntax))
+                return prefTransferSyntax;
+
+        return acceptable.get(0);
+    }
+
+    /**
+     * Sets the application entity.
+     *
+     * @param ae the ae.
+     */
+    public void setApplicationEntity(ApplicationEntity ae) {
+        if (ae != null) {
+            if (this.ae != null)
+                throw new IllegalStateException("already owned by AE " + this.ae.getAETitle());
+        }
+        this.ae = ae;
+    }
+
+    /**
+     * Sets the common name.
+     *
+     * @param commonName the common name.
+     */
+    public void setCommonName(String commonName) {
+        this.commonName = commonName;
+    }
+
+    /**
+     * Sets the preferred transfer syntaxes.
+     *
+     * @param transferSyntaxes the transfer syntaxes.
+     */
+    public void setPreferredTransferSyntaxes(String... transferSyntaxes) {
+        this.prefTransferSyntaxes = Builder.requireContainsNoEmpty(transferSyntaxes, "empty transferSyntax");
+    }
+
+    /**
+     * Sets the query options.
+     *
+     * @param queryOptions the query options.
+     */
+    public void setQueryOptions(EnumSet<QueryOption> queryOptions) {
+        this.queryOptions = queryOptions;
+    }
+
+    /**
+     * Sets the role.
+     *
+     * @param role the role.
+     */
+    public void setRole(Role role) {
+        if (role == null)
+            throw new NullPointerException();
+
+        if (this.role == role)
+            return;
+
+        ApplicationEntity ae = this.ae;
+        if (ae != null)
+            ae.removeTransferCapabilityFor(sopClass, this.role);
+
+        this.role = role;
+
+        if (ae != null)
+            ae.addTransferCapability(this);
+    }
+
+    /**
+     * Sets the sop class.
+     *
+     * @param sopClass the sop class.
+     */
+    public void setSopClass(String sopClass) {
+        if (sopClass.isEmpty())
+            throw new IllegalArgumentException("empty sopClass");
+
+        if (sopClass.equals(this.sopClass))
+            return;
+
+        ApplicationEntity ae = this.ae;
+        if (ae != null)
+            ae.removeTransferCapabilityFor(sopClass, this.role);
+
+        this.sopClass = sopClass;
+
+        if (ae != null)
+            ae.addTransferCapability(this);
+    }
+
+    /**
+     * Sets the storage options.
+     *
+     * @param storageOptions the storage options.
+     */
+    public void setStorageOptions(StorageOptions storageOptions) {
+        this.storageOptions = storageOptions;
+    }
+
+    /**
+     * Sets the transfer syntaxes.
+     *
+     * @param transferSyntaxes the transfer syntaxes.
+     */
+    public void setTransferSyntaxes(String... transferSyntaxes) {
+        this.transferSyntaxes = Builder.requireContainsNoEmpty(
+                Builder.requireNotEmpty(transferSyntaxes, "missing transferSyntax"),
+                "empty transferSyntax");
+    }
+
+    /**
+     * Executes the retain acceptable operation.
+     *
+     * @param transferSyntaxes the transfer syntaxes.
+     * @return the operation result.
+     */
+    private List<String> retainAcceptable(String[] transferSyntaxes) {
+        List<String> acceptable = new ArrayList<>(transferSyntaxes.length);
+        for (String transferSyntax : transferSyntaxes) {
+            if (containsTransferSyntax(transferSyntax))
+                acceptable.add(transferSyntax);
+        }
+        return acceptable;
+    }
+
+    /**
+     * The service-class-user and service-class-provider roles of a negotiated SOP Class capability.
      */
     public enum Role {
         /**

@@ -75,39 +75,6 @@ public interface Bound<T extends Comparable<? super T>> extends PredicateX<T>, C
     String INFINITE_MAX = "+∞";
 
     /**
-     * Returns a lower bound representing the range {@code {x | x > -∞}}. This signifies an unbounded lower limit.
-     *
-     * @param <T> the type of the boundary value
-     * @return a {@code Bound} instance representing no lower bound
-     */
-    static <T extends Comparable<? super T>> Bound<T> noneLowerBound() {
-        return NoneLowerBound.INSTANCE;
-    }
-
-    /**
-     * Returns an upper bound representing the range {@code {x | x < +∞}}. This signifies an unbounded upper limit.
-     *
-     * @param <T> the type of the boundary value
-     * @return a {@code Bound} instance representing no upper bound
-     */
-    static <T extends Comparable<? super T>> Bound<T> noneUpperBound() {
-        return NoneUpperBound.INSTANCE;
-    }
-
-    /**
-     * Returns a lower bound representing the range {@code {x | x > min}}. This is an open lower bound, meaning
-     * {@code min} itself is not included.
-     *
-     * @param min the minimum value for the bound, must not be {@code null}
-     * @param <T> the type of the boundary value
-     * @return a {@code Bound} instance representing {@code x > min}
-     * @throws NullPointerException if {@code min} is {@code null}
-     */
-    static <T extends Comparable<? super T>> Bound<T> greaterThan(final T min) {
-        return new FiniteBound<>(Objects.requireNonNull(min), BoundType.OPEN_LOWER_BOUND);
-    }
-
-    /**
      * Returns a lower bound representing the range {@code {x | x >= min}}. This is a closed lower bound, meaning
      * {@code min} itself is included.
      *
@@ -118,19 +85,6 @@ public interface Bound<T extends Comparable<? super T>> extends PredicateX<T>, C
      */
     static <T extends Comparable<? super T>> Bound<T> atLeast(final T min) {
         return new FiniteBound<>(Objects.requireNonNull(min), BoundType.CLOSE_LOWER_BOUND);
-    }
-
-    /**
-     * Returns an upper bound representing the range {@code {x | x < max}}. This is an open upper bound, meaning
-     * {@code max} itself is not included.
-     *
-     * @param max the maximum value for the bound, must not be {@code null}
-     * @param <T> the type of the boundary value
-     * @return a {@code Bound} instance representing {@code x < max}
-     * @throws NullPointerException if {@code max} is {@code null}
-     */
-    static <T extends Comparable<? super T>> Bound<T> lessThan(final T max) {
-        return new FiniteBound<>(Objects.requireNonNull(max), BoundType.OPEN_UPPER_BOUND);
     }
 
     /**
@@ -145,33 +99,6 @@ public interface Bound<T extends Comparable<? super T>> extends PredicateX<T>, C
     static <T extends Comparable<? super T>> Bound<T> atMost(final T max) {
         return new FiniteBound<>(Objects.requireNonNull(max), BoundType.CLOSE_UPPER_BOUND);
     }
-
-    /**
-     * Retrieves the value of this boundary. For unbounded bounds (e.g., {@link #noneLowerBound()}), this method may
-     * return {@code null}.
-     *
-     * @return the boundary value, or {@code null} if the bound is unbounded
-     */
-    T getValue();
-
-    /**
-     * Retrieves the type of this boundary, indicating whether it's an open/closed lower/upper bound, or an unbounded
-     * type.
-     *
-     * @return the {@link BoundType} of this boundary
-     */
-    BoundType getType();
-
-    /**
-     * Tests if the given value satisfies the condition defined by this boundary. For example, if this bound represents
-     * {@code x > t}, it returns {@code true} if the given value is greater than {@code t}.
-     *
-     * @param t the value to test, must not be {@code null}
-     * @return {@code true} if the value satisfies the boundary condition, {@code false} otherwise
-     * @throws NullPointerException if {@code t} is {@code null}
-     */
-    @Override
-    boolean testing(T t);
 
     /**
      * <p>
@@ -199,6 +126,48 @@ public interface Bound<T extends Comparable<? super T>> extends PredicateX<T>, C
     String descBound();
 
     /**
+     * Retrieves the type of this boundary, indicating whether it's an open/closed lower/upper bound, or an unbounded
+     * type.
+     *
+     * @return the {@link BoundType} of this boundary
+     */
+    BoundType getType();
+
+    /**
+     * Retrieves the value of this boundary. For unbounded bounds (e.g., {@link #noneLowerBound()}), this method may
+     * return {@code null}.
+     *
+     * @return the boundary value, or {@code null} if the bound is unbounded
+     */
+    T getValue();
+
+    /**
+     * Returns a lower bound representing the range {@code {x | x > min}}. This is an open lower bound, meaning
+     * {@code min} itself is not included.
+     *
+     * @param min the minimum value for the bound, must not be {@code null}
+     * @param <T> the type of the boundary value
+     * @return a {@code Bound} instance representing {@code x > min}
+     * @throws NullPointerException if {@code min} is {@code null}
+     */
+    static <T extends Comparable<? super T>> Bound<T> greaterThan(final T min) {
+        return new FiniteBound<>(Objects.requireNonNull(min), BoundType.OPEN_LOWER_BOUND);
+    }
+
+    /**
+     * Returns an upper bound representing the range {@code {x | x < max}}. This is an open upper bound, meaning
+     * {@code max} itself is not included.
+     *
+     * @param max the maximum value for the bound, must not be {@code null}
+     * @param <T> the type of the boundary value
+     * @return a {@code Bound} instance representing {@code x < max}
+     * @throws NullPointerException if {@code max} is {@code null}
+     */
+    static <T extends Comparable<? super T>> Bound<T> lessThan(final T max) {
+        return new FiniteBound<>(Objects.requireNonNull(max), BoundType.OPEN_UPPER_BOUND);
+    }
+
+    /**
      * Returns a new {@code Bound} instance that represents the negation of this bound. For example, if this bound is
      * {@code x > t}, its negation would be {@code x <= t}.
      *
@@ -206,6 +175,37 @@ public interface Bound<T extends Comparable<? super T>> extends PredicateX<T>, C
      */
     @Override
     Bound<T> negate();
+
+    /**
+     * Returns a lower bound representing the range {@code {x | x > -∞}}. This signifies an unbounded lower limit.
+     *
+     * @param <T> the type of the boundary value
+     * @return a {@code Bound} instance representing no lower bound
+     */
+    static <T extends Comparable<? super T>> Bound<T> noneLowerBound() {
+        return NoneLowerBound.INSTANCE;
+    }
+
+    /**
+     * Returns an upper bound representing the range {@code {x | x < +∞}}. This signifies an unbounded upper limit.
+     *
+     * @param <T> the type of the boundary value
+     * @return a {@code Bound} instance representing no upper bound
+     */
+    static <T extends Comparable<? super T>> Bound<T> noneUpperBound() {
+        return NoneUpperBound.INSTANCE;
+    }
+
+    /**
+     * Tests if the given value satisfies the condition defined by this boundary. For example, if this bound represents
+     * {@code x > t}, it returns {@code true} if the given value is greater than {@code t}.
+     *
+     * @param t the value to test, must not be {@code null}
+     * @return {@code true} if the value satisfies the boundary condition, {@code false} otherwise
+     * @throws NullPointerException if {@code t} is {@code null}
+     */
+    @Override
+    boolean testing(T t);
 
     /**
      * Converts this single-sided bound into a {@link BoundedRange} instance. The resulting range will be unbounded on

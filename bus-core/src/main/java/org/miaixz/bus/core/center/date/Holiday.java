@@ -85,17 +85,12 @@ public class Holiday extends Loops {
     }
 
     /**
-     * Creates a Holiday object from the given year, month, and day.
+     * Gets the name of the holiday.
      *
-     * @param year  The year.
-     * @param month The month.
-     * @param day   The day.
-     * @return A Holiday object if found, otherwise null.
+     * @return The name of the holiday.
      */
-    public static Holiday fromYmd(int year, int month, int day) {
-        Matcher matcher = Pattern.compile(String.format("%04d%02d%02d[0-1][0-8][\\+|-]\\d{2}", year, month, day))
-                .matcher(DATA);
-        return !matcher.find() ? null : new Holiday(year, month, day, matcher.group());
+    public String getName() {
+        return name;
     }
 
     /**
@@ -166,6 +161,20 @@ public class Holiday extends Loops {
     }
 
     /**
+     * Creates a Holiday object from the given year, month, and day.
+     *
+     * @param year  The year.
+     * @param month The month.
+     * @param day   The day.
+     * @return A Holiday object if found, otherwise null.
+     */
+    public static Holiday fromYmd(int year, int month, int day) {
+        Matcher matcher = Pattern.compile(String.format("%04d%02d%02d[0-1][0-8][\\+|-]\\d{2}", year, month, day))
+                .matcher(DATA);
+        return !matcher.find() ? null : new Holiday(year, month, day, matcher.group());
+    }
+
+    /**
      * Gets the solar day of the holiday.
      *
      * @return The solar day.
@@ -175,12 +184,12 @@ public class Holiday extends Loops {
     }
 
     /**
-     * Gets the name of the holiday.
+     * Gets the target solar day of the holiday, considering adjustments.
      *
-     * @return The name of the holiday.
+     * @return The target solar day.
      */
-    public String getName() {
-        return name;
+    public SolarDay getTarget() {
+        return target;
     }
 
     /**
@@ -190,15 +199,6 @@ public class Holiday extends Loops {
      */
     public boolean isWork() {
         return work;
-    }
-
-    /**
-     * Gets the target solar day of the holiday, considering adjustments.
-     *
-     * @return The target solar day.
-     */
-    public SolarDay getTarget() {
-        return target;
     }
 
 }

@@ -109,12 +109,42 @@ public class VendorModule implements SourceModule {
     }
 
     /**
+     * Returns one exact management selection for every registered Vendor variant.
+     *
+     * @return immutable Vendor descriptor list
+     */
+    @Override
+    public List<SourceDescriptor> descriptors() {
+        return descriptors;
+    }
+
+    /**
+     * Returns the single cached aggregate Vendor driver.
+     *
+     * @return immutable singleton driver list
+     */
+    @Override
+    public List<SourceDriver<?>> drivers() {
+        return drivers;
+    }
+
+    /**
      * Creates an empty one-shot module builder.
      *
      * @return mutable build-scoped Vendor module builder
      */
     public static Builder builder() {
         return new Builder();
+    }
+
+    /**
+     * Creates the client-side configuration coordinator backed by this module's exact Options factories.
+     *
+     * @param writer project-owned recoverable credential storage port
+     * @return immutable client-side Vendor configuration coordinator
+     */
+    public VendorConfigurer configurer(final VendorCredentialWriter writer) {
+        return new VendorConfigurer(optionsBindings, writer);
     }
 
     /**
@@ -145,39 +175,7 @@ public class VendorModule implements SourceModule {
     }
 
     /**
-     * Returns the single cached aggregate Vendor driver.
-     *
-     * @return immutable singleton driver list
-     */
-    @Override
-    public List<SourceDriver<?>> drivers() {
-        return drivers;
-    }
-
-    /**
-     * Returns one exact management selection for every registered Vendor variant.
-     *
-     * @return immutable Vendor descriptor list
-     */
-    @Override
-    public List<SourceDescriptor> descriptors() {
-        return descriptors;
-    }
-
-    /**
-     * Creates the client-side configuration coordinator backed by this module's exact Options factories.
-     *
-     * @param writer project-owned recoverable credential storage port
-     * @return immutable client-side Vendor configuration coordinator
-     */
-    public VendorConfigurer configurer(final VendorCredentialWriter writer) {
-        return new VendorConfigurer(optionsBindings, writer);
-    }
-
-    /**
      * Collects visible SPI connectors and explicit bindings through the same build-scoped Vendor registry.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 
@@ -201,6 +199,40 @@ public class VendorModule implements SourceModule {
          */
         public Builder() {
             this.suite = new VendorSuite();
+        }
+
+        /**
+         * Adds one complete external platform binding through its programmatic Connector contract.
+         *
+         * @param binding immutable platform binding
+         * @return this builder
+         */
+        public synchronized Builder binding(final VendorBinding<?> binding) {
+            return connector(Assert.notNull(binding, "Vendor binding must not be null"));
+        }
+
+        /**
+         * Atomically adds external platform bindings through their programmatic Connector contract.
+         *
+         * @param bindings immutable platform bindings
+         * @return this builder
+         */
+        public synchronized Builder bindings(final List<VendorBinding<?>> bindings) {
+            Assert.notNull(bindings, "Vendor bindings must not be null");
+            return connectors(bindings);
+        }
+
+        /**
+         * Freezes all registrations into one immutable Vendor module.
+         *
+         * @return frozen Vendor module
+         * @throws ValidateException if the builder is reused or contains no platform
+         */
+        public synchronized VendorModule build() {
+            mutable();
+            final VendorModule module = suite.freeze();
+            built = true;
+            return module;
         }
 
         /**
@@ -262,40 +294,6 @@ public class VendorModule implements SourceModule {
             mutable();
             suite.registerAll(Assert.notNull(connectors, "Vendor connectors must not be null"));
             return this;
-        }
-
-        /**
-         * Adds one complete external platform binding through its programmatic Connector contract.
-         *
-         * @param binding immutable platform binding
-         * @return this builder
-         */
-        public synchronized Builder binding(final VendorBinding<?> binding) {
-            return connector(Assert.notNull(binding, "Vendor binding must not be null"));
-        }
-
-        /**
-         * Atomically adds external platform bindings through their programmatic Connector contract.
-         *
-         * @param bindings immutable platform bindings
-         * @return this builder
-         */
-        public synchronized Builder bindings(final List<VendorBinding<?>> bindings) {
-            Assert.notNull(bindings, "Vendor bindings must not be null");
-            return connectors(bindings);
-        }
-
-        /**
-         * Freezes all registrations into one immutable Vendor module.
-         *
-         * @return frozen Vendor module
-         * @throws ValidateException if the builder is reused or contains no platform
-         */
-        public synchronized VendorModule build() {
-            mutable();
-            final VendorModule module = suite.freeze();
-            built = true;
-            return module;
         }
 
         /**

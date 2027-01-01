@@ -54,22 +54,27 @@ public final class AzureSecretProvider implements SecretProvider {
      * Default explicit Azure Key Vault Secrets REST API version.
      */
     public static final String DEFAULT_API_VERSION = "2025-07-01";
+
     /**
      * Validated fixed HTTPS root; never selected from an untrusted Secret reference.
      */
     private final URI endpoint;
+
     /**
      * Explicit Azure data-plane REST API version.
      */
     private final String apiVersion;
+
     /**
      * Connection configuration generation attached to every returned material.
      */
     private final long generation;
+
     /**
      * Fresh standalone-token source used separately for each actual HTTP attempt.
      */
     private final CloudCredentials.Source tokens;
+
     /**
      * Trusted factory of one native Fabric builder per attempt; does not own its runtime.
      */
@@ -150,32 +155,6 @@ public final class AzureSecretProvider implements SecretProvider {
     }
 
     /**
-     * Validates one Azure secret name or version component before adding it to the request path.
-     *
-     * @param value   secret name or version component to validate
-     * @param maximum maximum permitted component length
-     * @return validated alphanumeric/hyphen component
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the documented validation, expiration or lifecycle
-     *                                                            constraint fails
-     */
-    private static String component(String value, int maximum) {
-        if (value == null || value.length() > maximum || !PatternKit.isMatch(Pattern.get("[a-zA-Z0-9-]+", 0), value)) {
-            throw new CryptoException("Invalid secret reference");
-        }
-        return value;
-    }
-
-    /**
-     * Returns the stable provider identifier used to validate connection bindings.
-     *
-     * @return provider type identifier
-     */
-    @Override
-    public String type() {
-        return "AZURE";
-    }
-
-    /**
      * Returns the immutable set of supported read modes. Advertising a capability does not grant authorization.
      *
      * @return supported backend operations
@@ -236,6 +215,32 @@ public final class AzureSecretProvider implements SecretProvider {
         }
         context.checkDeadline();
         return CloudProtocol.material(CloudProtocol.required(response, "value"), version, generation, expiry);
+    }
+
+    /**
+     * Returns the stable provider identifier used to validate connection bindings.
+     *
+     * @return provider type identifier
+     */
+    @Override
+    public String type() {
+        return "AZURE";
+    }
+
+    /**
+     * Validates one Azure secret name or version component before adding it to the request path.
+     *
+     * @param value   secret name or version component to validate
+     * @param maximum maximum permitted component length
+     * @return validated alphanumeric/hyphen component
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the documented validation, expiration or lifecycle
+     *                                                            constraint fails
+     */
+    private static String component(String value, int maximum) {
+        if (value == null || value.length() > maximum || !PatternKit.isMatch(Pattern.get("[a-zA-Z0-9-]+", 0), value)) {
+            throw new CryptoException("Invalid secret reference");
+        }
+        return value;
     }
 
     /**

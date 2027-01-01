@@ -19,8 +19,7 @@
 */
 package org.miaixz.bus.fabric.protocol.stomp.body;
 
-import java.util.function.BiConsumer;
-
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.instance.Instances;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
@@ -77,6 +76,88 @@ public class StompBody implements MessageBody, ProgressBody {
     }
 
     /**
+     * Returns the STOMP body media type.
+     *
+     * @return media type
+     */
+    @Override
+    public MediaType media() {
+        return media;
+    }
+
+    /**
+     * Returns the current payload, wrapped with progress tracking when enabled.
+     *
+     * @return current payload
+     */
+    @Override
+    public Payload payload() {
+        return progress == null ? payload : progress.payload();
+    }
+
+    /**
+     * Advances progress notification by a byte step.
+     *
+     * @param bytes step bytes
+     * @return this body
+     */
+    @Override
+    public StompBody stepBytes(final long bytes) {
+        if (progress == null) {
+            ProgressBody.super.stepBytes(bytes);
+        } else {
+            progress.stepBytes(bytes);
+        }
+        return this;
+    }
+
+    /**
+     * Advances progress notification by a total-size rate.
+     *
+     * @param rate progress rate
+     * @return this body
+     */
+    @Override
+    public StompBody stepRate(final double rate) {
+        if (progress == null) {
+            ProgressBody.super.stepRate(rate);
+        } else {
+            progress.stepRate(rate);
+        }
+        return this;
+    }
+
+    /**
+     * Returns the declared payload length.
+     *
+     * @return total bytes, or -1 when unknown
+     */
+    @Override
+    public long total() {
+        return payload.length();
+    }
+
+    /**
+     * Returns transferred byte count reported by the progress tracker.
+     *
+     * @return transferred bytes
+     */
+    @Override
+    public long transferred() {
+        return progress == null ? Normal.LONG_ZERO : progress.transferred();
+    }
+
+    /**
+     * Creates a binary body.
+     *
+     * @param bytes binary body bytes copied into a repeatable payload
+     * @return STOMP body
+     */
+    public static StompBody bytes(final byte[] bytes) {
+        return of(Payload.of(bytes), MediaType.APPLICATION_OCTET_STREAM_TYPE);
+    }
+
+    /**
      * Returns an empty STOMP body.
      *
      * @return empty body
@@ -109,13 +190,13 @@ public class StompBody implements MessageBody, ProgressBody {
     }
 
     /**
-     * Creates a binary body.
+     * Returns a progress-aware copy of this STOMP body.
      *
-     * @param bytes binary body bytes copied into a repeatable payload
-     * @return STOMP body
+     * @param listener callback receiving transferred and total byte counts
+     * @return progress-aware STOMP body
      */
-    public static StompBody bytes(final byte[] bytes) {
-        return of(Payload.of(bytes), MediaType.APPLICATION_OCTET_STREAM_TYPE);
+    public StompBody progress(final BiConsumerX<Long, Long> listener) {
+        return new StompBody(payload, media, ProgressBody.Tracker.of(payload, listener));
     }
 
     /**
@@ -160,88 +241,6 @@ public class StompBody implements MessageBody, ProgressBody {
      */
     private static MediaType textMedia(final java.nio.charset.Charset charset) {
         return MediaType.TEXT_PLAIN_TYPE.withCharset(charset);
-    }
-
-    /**
-     * Returns a progress-aware copy of this STOMP body.
-     *
-     * @param listener callback receiving transferred and total byte counts
-     * @return progress-aware STOMP body
-     */
-    public StompBody progress(final BiConsumer<Long, Long> listener) {
-        return new StompBody(payload, media, ProgressBody.Tracker.of(payload, listener));
-    }
-
-    /**
-     * Returns the current payload, wrapped with progress tracking when enabled.
-     *
-     * @return current payload
-     */
-    @Override
-    public Payload payload() {
-        return progress == null ? payload : progress.payload();
-    }
-
-    /**
-     * Returns the STOMP body media type.
-     *
-     * @return media type
-     */
-    @Override
-    public MediaType media() {
-        return media;
-    }
-
-    /**
-     * Returns transferred byte count reported by the progress tracker.
-     *
-     * @return transferred bytes
-     */
-    @Override
-    public long transferred() {
-        return progress == null ? Normal.LONG_ZERO : progress.transferred();
-    }
-
-    /**
-     * Returns the declared payload length.
-     *
-     * @return total bytes, or -1 when unknown
-     */
-    @Override
-    public long total() {
-        return payload.length();
-    }
-
-    /**
-     * Advances progress notification by a byte step.
-     *
-     * @param bytes step bytes
-     * @return this body
-     */
-    @Override
-    public StompBody stepBytes(final long bytes) {
-        if (progress == null) {
-            ProgressBody.super.stepBytes(bytes);
-        } else {
-            progress.stepBytes(bytes);
-        }
-        return this;
-    }
-
-    /**
-     * Advances progress notification by a total-size rate.
-     *
-     * @param rate progress rate
-     * @return this body
-     */
-    @Override
-    public StompBody stepRate(final double rate) {
-        if (progress == null) {
-            ProgressBody.super.stepRate(rate);
-        } else {
-            progress.stepRate(rate);
-        }
-        return this;
     }
 
 }

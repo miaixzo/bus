@@ -39,6 +39,15 @@ import java.nio.ByteOrder;
 public interface MetroHash<R extends MetroHash<R>> {
 
     /**
+     * Appends data from the given {@link ByteBuffer} to the hash calculation. This method updates the internal state of
+     * the hash function.
+     *
+     * @param input The {@link ByteBuffer} containing the data to be hashed.
+     * @return This {@code MetroHash} instance for method chaining.
+     */
+    R apply(final ByteBuffer input);
+
+    /**
      * Creates a {@code MetroHash} object based on the provided seed and hash size.
      *
      * @param seed  The seed value for the hash function.
@@ -50,13 +59,11 @@ public interface MetroHash<R extends MetroHash<R>> {
     }
 
     /**
-     * Appends data from the given {@link ByteBuffer} to the hash calculation. This method updates the internal state of
-     * the hash function.
+     * Resets the hash function to its initial state, allowing the object to be reused for a new hash calculation.
      *
-     * @param input The {@link ByteBuffer} containing the data to be hashed.
      * @return This {@code MetroHash} instance for method chaining.
      */
-    R apply(final ByteBuffer input);
+    R reset();
 
     /**
      * Writes the calculated hash value to the provided {@link ByteBuffer}. The byte order for writing can be specified.
@@ -66,12 +73,5 @@ public interface MetroHash<R extends MetroHash<R>> {
      * @return This {@code MetroHash} instance for method chaining.
      */
     R write(ByteBuffer output, final ByteOrder byteOrder);
-
-    /**
-     * Resets the hash function to its initial state, allowing the object to be reused for a new hash calculation.
-     *
-     * @return This {@code MetroHash} instance for method chaining.
-     */
-    R reset();
 
 }

@@ -282,21 +282,107 @@ public class DnsServerOptions {
     }
 
     /**
-     * Creates options backed by a static snapshot.
+     * Returns the maximum raw response cache entries.
      *
-     * @param snapshot  static DNS snapshot
-     * @param endpoints listener endpoints
-     * @return DNS server options
+     * @return maximum cache entries, or zero when disabled
      */
-    public static DnsServerOptions snapshot(final DnsSnapshot snapshot, final List<DnsEndpoint> endpoints) {
-        if (snapshot == null) {
-            throw new ValidateException("DNS server snapshot must not be null");
+    public int cacheMaxEntries() {
+        return cacheMaxEntries;
+    }
+
+    /**
+     * Returns the cache prefetch window before expiry.
+     *
+     * @return non-negative cache prefetch window before expiry
+     */
+    public Duration cachePrefetchBeforeExpiry() {
+        return cachePrefetchBeforeExpiry;
+    }
+
+    /**
+     * Returns the stale cache serve window.
+     *
+     * @return non-negative stale cache serve window
+     */
+    public Duration cacheServeStaleTtl() {
+        return cacheServeStaleTtl;
+    }
+
+    /**
+     * Returns the raw response cache TTL.
+     *
+     * @return positive cache TTL
+     */
+    public Duration cacheTtl() {
+        return cacheTtl;
+    }
+
+    /**
+     * Returns the external Dynamic Update sink.
+     *
+     * @return Dynamic Update sink, or {@code null} when updates are disabled
+     */
+    public DnsDynamicUpdateSink dynamicUpdateSink() {
+        return dynamicUpdateSink;
+    }
+
+    /**
+     * Returns listener endpoints.
+     *
+     * @return immutable listener endpoints
+     */
+    public List<DnsEndpoint> endpoints() {
+        return endpoints;
+    }
+
+    /**
+     * Returns the DNS server IO worker thread count.
+     *
+     * @return positive IO worker thread count
+     */
+    public int ioThreads() {
+        return ioThreads;
+    }
+
+    /**
+     * Loads the active startup snapshot.
+     *
+     * @return complete DNS snapshot
+     */
+    public DnsSnapshot loadSnapshot() {
+        return loadSnapshot(null);
+    }
+
+    /**
+     * Loads a snapshot using the active snapshot as provider context.
+     *
+     * @param activeSnapshot active snapshot visible before a refresh, or {@code null} during startup
+     * @return complete DNS snapshot
+     */
+    public DnsSnapshot loadSnapshot(final DnsSnapshot activeSnapshot) {
+        final DnsSnapshot loaded = provider == null ? snapshot : provider.load(request(activeSnapshot));
+        if (loaded == null) {
+            throw new ValidateException("DNS snapshot provider returned null");
         }
-        return new DnsServerOptions(endpoints, snapshot, null, DEFAULT_UDP_PAYLOAD_BYTES, DEFAULT_CACHE_MAX_ENTRIES,
-                DEFAULT_CACHE_TTL, DEFAULT_CACHE_SERVE_STALE_TTL, DEFAULT_CACHE_PREFETCH_BEFORE_EXPIRY, List.of(),
-                DEFAULT_RECURSION_ALLOWED_CIDRS, 0, List.of(), null, List.of(), null, DEFAULT_IO_THREADS,
-                DEFAULT_TCP_IDLE_TIMEOUT, DEFAULT_TCP_MAX_IN_FLIGHT, DEFAULT_TCP_MAX_FRAME_BYTES,
-                DEFAULT_QUIC_MAX_STREAMS, DEFAULT_QUIC_IDLE_TIMEOUT, DnsMetrics.disabled(), DnsQueryLog.disabled());
+        return loaded;
+    }
+
+    /**
+     * Returns the maximum UDP response payload size.
+     *
+     * @return maximum UDP payload bytes
+     */
+    public int maxUdpPayloadBytes() {
+        return maxUdpPayloadBytes;
+    }
+
+    /**
+     * Returns DNS Server metrics.
+     *
+     * @return DNS Server metrics facade
+     */
+    public DnsMetrics metrics() {
+        return metrics;
     }
 
     /**
@@ -318,13 +404,391 @@ public class DnsServerOptions {
     }
 
     /**
-     * Creates a provider request from the active snapshot.
+     * Returns the DNS query logger.
      *
-     * @param activeSnapshot active snapshot visible before refresh, or {@code null} during startup
-     * @return snapshot provider request
+     * @return DNS query logger
      */
-    private static DnsSnapshotRequest request(final DnsSnapshot activeSnapshot) {
-        return activeSnapshot == null ? DnsSnapshotRequest.startup() : DnsSnapshotRequest.refresh(activeSnapshot);
+    public DnsQueryLog queryLog() {
+        return queryLog;
+    }
+
+    /**
+     * Returns the QUIC connection idle timeout.
+     *
+     * @return positive QUIC idle timeout
+     */
+    public Duration quicIdleTimeout() {
+        return quicIdleTimeout;
+    }
+
+    /**
+     * Returns the maximum concurrent QUIC stream count.
+     *
+     * @return positive maximum concurrent QUIC stream count
+     */
+    public int quicMaxStreams() {
+        return quicMaxStreams;
+    }
+
+    /**
+     * Returns the maximum DNS queries allowed per client per second.
+     *
+     * @return rate limit, or zero when disabled
+     */
+    public int rateLimitPerSecond() {
+        return rateLimitPerSecond;
+    }
+
+    /**
+     * Returns client CIDR blocks allowed to use forwarding and recursive resolution.
+     *
+     * @return immutable recursion ACL CIDR blocks
+     */
+    public List<CidrBlock> recursionAllowedCidrs() {
+        return recursionAllowedCidrs;
+    }
+
+    /**
+     * Creates options backed by a static snapshot.
+     *
+     * @param snapshot  static DNS snapshot
+     * @param endpoints listener endpoints
+     * @return DNS server options
+     */
+    public static DnsServerOptions snapshot(final DnsSnapshot snapshot, final List<DnsEndpoint> endpoints) {
+        if (snapshot == null) {
+            throw new ValidateException("DNS server snapshot must not be null");
+        }
+        return new DnsServerOptions(endpoints, snapshot, null, DEFAULT_UDP_PAYLOAD_BYTES, DEFAULT_CACHE_MAX_ENTRIES,
+                DEFAULT_CACHE_TTL, DEFAULT_CACHE_SERVE_STALE_TTL, DEFAULT_CACHE_PREFETCH_BEFORE_EXPIRY, List.of(),
+                DEFAULT_RECURSION_ALLOWED_CIDRS, 0, List.of(), null, List.of(), null, DEFAULT_IO_THREADS,
+                DEFAULT_TCP_IDLE_TIMEOUT, DEFAULT_TCP_MAX_IN_FLIGHT, DEFAULT_TCP_MAX_FRAME_BYTES,
+                DEFAULT_QUIC_MAX_STREAMS, DEFAULT_QUIC_IDLE_TIMEOUT, DnsMetrics.disabled(), DnsQueryLog.disabled());
+    }
+
+    /**
+     * Returns snapshot lifecycle listeners.
+     *
+     * @return immutable snapshot lifecycle listeners
+     */
+    public List<DnsSnapshotListener> snapshotListeners() {
+        return snapshotListeners;
+    }
+
+    /**
+     * Returns the TCP connection idle timeout.
+     *
+     * @return positive TCP idle timeout
+     */
+    public Duration tcpIdleTimeout() {
+        return tcpIdleTimeout;
+    }
+
+    /**
+     * Returns the maximum DNS TCP frame length.
+     *
+     * @return maximum DNS TCP frame length from 1 through 65535
+     */
+    public int tcpMaxFrameBytes() {
+        return tcpMaxFrameBytes;
+    }
+
+    /**
+     * Returns the maximum in-flight DNS request count per TCP connection.
+     *
+     * @return positive maximum in-flight request count
+     */
+    public int tcpMaxInFlight() {
+        return tcpMaxInFlight;
+    }
+
+    /**
+     * Returns the DNS-over-TLS policy.
+     *
+     * @return TLS policy, or {@code null} when DoT startup is disabled
+     */
+    public TlsPolicy tlsPolicy() {
+        return tlsPolicy;
+    }
+
+    /**
+     * Returns TSIG keys accepted for signed DNS messages.
+     *
+     * @return immutable TSIG key list
+     */
+    public List<DnsTsigKey> tsigKeys() {
+        return tsigKeys;
+    }
+
+    /**
+     * Returns a copy with replacement raw response cache settings.
+     *
+     * @param maxEntries maximum cache entries, or zero to disable caching
+     * @param ttl        cache TTL
+     * @return DNS server options
+     */
+    public DnsServerOptions withCache(final int maxEntries, final Duration ttl) {
+        final Duration checkedTtl = validateCacheTtl(ttl);
+        final Duration prefetch = cachePrefetchBeforeExpiry.compareTo(checkedTtl) < 0 ? cachePrefetchBeforeExpiry
+                : Duration.ZERO;
+        return withCache(maxEntries, checkedTtl, cacheServeStaleTtl, prefetch);
+    }
+
+    /**
+     * Returns a copy with replacement raw response cache settings.
+     *
+     * @param maxEntries           maximum cache entries, or zero to disable caching
+     * @param ttl                  cache TTL
+     * @param serveStaleTtl        time during which stale cache entries may be served after refresh failure
+     * @param prefetchBeforeExpiry time before cache expiry that active hits trigger background prefetch
+     * @return DNS server options
+     */
+    public DnsServerOptions withCache(
+            final int maxEntries,
+            final Duration ttl,
+            final Duration serveStaleTtl,
+            final Duration prefetchBeforeExpiry) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, maxEntries, ttl, serveStaleTtl,
+                prefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs, rateLimitPerSecond,
+                zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
+                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with a replacement Dynamic Update sink.
+     *
+     * @param sink external Dynamic Update sink, or {@code null} to disable updates
+     * @return DNS server options
+     */
+    public DnsServerOptions withDynamicUpdateSink(final DnsDynamicUpdateSink sink) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, sink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
+                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with a replacement DNS server IO worker thread count.
+     *
+     * @param threads DNS server IO worker thread count
+     * @return DNS server options
+     */
+    public DnsServerOptions withIoThreads(final int threads) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, threads,
+                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with a replacement UDP payload size.
+     *
+     * @param maxUdpPayloadBytes maximum UDP response payload size
+     * @return DNS server options
+     */
+    public DnsServerOptions withMaxUdpPayloadBytes(final int maxUdpPayloadBytes) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
+                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with replacement DNS Server metrics.
+     *
+     * @param dnsMetrics DNS Server metrics facade
+     * @return DNS server options
+     */
+    public DnsServerOptions withMetrics(final DnsMetrics dnsMetrics) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
+                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, dnsMetrics,
+                queryLog);
+    }
+
+    /**
+     * Returns a copy with replacement DNS query logger.
+     *
+     * @param dnsQueryLog DNS query logger
+     * @return DNS server options
+     */
+    public DnsServerOptions withQueryLog(final DnsQueryLog dnsQueryLog) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
+                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics,
+                dnsQueryLog);
+    }
+
+    /**
+     * Returns a copy with a replacement QUIC connection idle timeout.
+     *
+     * @param timeout QUIC connection idle timeout
+     * @return DNS server options
+     */
+    public DnsServerOptions withQuicIdleTimeout(final Duration timeout) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
+                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, timeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with a replacement maximum concurrent QUIC stream count.
+     *
+     * @param maxStreams maximum concurrent QUIC stream count
+     * @return DNS server options
+     */
+    public DnsServerOptions withQuicMaxStreams(final int maxStreams) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
+                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, maxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with a replacement per-client query rate limit.
+     *
+     * @param limitPerSecond maximum DNS queries allowed per client per second, or zero to disable
+     * @return DNS server options
+     */
+    public DnsServerOptions withRateLimitPerSecond(final int limitPerSecond) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs, limitPerSecond,
+                zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
+                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with replacement recursion ACL CIDR blocks.
+     *
+     * @param cidrs client CIDR blocks allowed to use forwarding and recursive resolution
+     * @return DNS server options
+     */
+    public DnsServerOptions withRecursionAllowedCidrs(final List<CidrBlock> cidrs) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, cidrs, rateLimitPerSecond,
+                zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
+                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with replacement snapshot lifecycle listeners.
+     *
+     * @param listeners snapshot lifecycle listeners
+     * @return DNS server options
+     */
+    public DnsServerOptions withSnapshotListeners(final List<DnsSnapshotListener> listeners) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, listeners, recursionAllowedCidrs, rateLimitPerSecond,
+                zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
+                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with a replacement TCP connection idle timeout.
+     *
+     * @param timeout TCP connection idle timeout
+     * @return DNS server options
+     */
+    public DnsServerOptions withTcpIdleTimeout(final Duration timeout) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
+                timeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with a replacement maximum DNS TCP frame length.
+     *
+     * @param frameBytes maximum DNS TCP frame length
+     * @return DNS server options
+     */
+    public DnsServerOptions withTcpMaxFrameBytes(final int frameBytes) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
+                tcpIdleTimeout, tcpMaxInFlight, frameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with a replacement maximum in-flight DNS request count per TCP connection.
+     *
+     * @param maxInFlight maximum in-flight DNS request count per TCP connection
+     * @return DNS server options
+     */
+    public DnsServerOptions withTcpMaxInFlight(final int maxInFlight) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
+                tcpIdleTimeout, maxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with a replacement DNS-over-TLS policy.
+     *
+     * @param policy TLS policy used by DoT endpoints, or {@code null} to disable DoT startup
+     * @return DNS server options
+     */
+    public DnsServerOptions withTlsPolicy(final TlsPolicy policy) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, policy, ioThreads,
+                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with replacement TSIG keys.
+     *
+     * @param keys TSIG keys accepted for signed DNS messages
+     * @return DNS server options
+     */
+    public DnsServerOptions withTsigKeys(final List<DnsTsigKey> keys) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, keys, tlsPolicy, ioThreads,
+                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns a copy with replacement zone-transfer ACL CIDR blocks.
+     *
+     * @param cidrs client CIDR blocks allowed to request zone transfers
+     * @return DNS server options
+     */
+    public DnsServerOptions withZoneTransferAllowedCidrs(final List<CidrBlock> cidrs) {
+        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
+                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
+                rateLimitPerSecond, cidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
+                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
+    }
+
+    /**
+     * Returns client CIDR blocks allowed to request zone transfers.
+     *
+     * @return immutable zone-transfer ACL CIDR blocks
+     */
+    public List<CidrBlock> zoneTransferAllowedCidrs() {
+        return zoneTransferAllowedCidrs;
+    }
+
+    /**
+     * Validates and copies CIDR blocks.
+     *
+     * @param cidrs source CIDR blocks
+     * @return immutable CIDR blocks
+     */
+    private static List<CidrBlock> immutableCidrs(final List<CidrBlock> cidrs) {
+        if (cidrs == null) {
+            throw new ValidateException("DNS recursion ACL CIDRs must not be null");
+        }
+        for (final CidrBlock cidr : cidrs) {
+            if (cidr == null) {
+                throw new ValidateException("DNS recursion ACL CIDRs must not contain null");
+            }
+        }
+        return List.copyOf(cidrs);
     }
 
     /**
@@ -364,24 +828,6 @@ public class DnsServerOptions {
     }
 
     /**
-     * Validates and copies CIDR blocks.
-     *
-     * @param cidrs source CIDR blocks
-     * @return immutable CIDR blocks
-     */
-    private static List<CidrBlock> immutableCidrs(final List<CidrBlock> cidrs) {
-        if (cidrs == null) {
-            throw new ValidateException("DNS recursion ACL CIDRs must not be null");
-        }
-        for (final CidrBlock cidr : cidrs) {
-            if (cidr == null) {
-                throw new ValidateException("DNS recursion ACL CIDRs must not contain null");
-            }
-        }
-        return List.copyOf(cidrs);
-    }
-
-    /**
      * Validates and copies TSIG keys.
      *
      * @param keys source TSIG keys
@@ -400,16 +846,13 @@ public class DnsServerOptions {
     }
 
     /**
-     * Validates the UDP payload limit.
+     * Creates a provider request from the active snapshot.
      *
-     * @param value candidate payload size
-     * @return validated payload size
+     * @param activeSnapshot active snapshot visible before refresh, or {@code null} during startup
+     * @return snapshot provider request
      */
-    private static int validatePayload(final int value) {
-        if (value < Normal._512 || value > Normal._65535) {
-            throw new ValidateException("DNS UDP payload size must be from 512 through 65535");
-        }
-        return value;
+    private static DnsSnapshotRequest request(final DnsSnapshot activeSnapshot) {
+        return activeSnapshot == null ? DnsSnapshotRequest.startup() : DnsSnapshotRequest.refresh(activeSnapshot);
     }
 
     /**
@@ -439,6 +882,32 @@ public class DnsServerOptions {
     }
 
     /**
+     * Validates the DNS TCP frame length limit.
+     *
+     * @param value candidate frame length
+     * @return validated frame length
+     */
+    private static int validateFrameBytes(final int value) {
+        if (value < Normal._1 || value > Normal._65535) {
+            throw new ValidateException("DNS TCP max frame bytes must be from 1 through 65535");
+        }
+        return value;
+    }
+
+    /**
+     * Validates DNS Server metrics.
+     *
+     * @param value candidate metrics facade
+     * @return validated metrics facade
+     */
+    private static DnsMetrics validateMetrics(final DnsMetrics value) {
+        if (value == null) {
+            throw new ValidateException("DNS metrics must not be null");
+        }
+        return value;
+    }
+
+    /**
      * Validates a non-negative duration.
      *
      * @param value candidate duration
@@ -448,6 +917,47 @@ public class DnsServerOptions {
     private static Duration validateNonNegativeDuration(final Duration value, final String name) {
         if (value == null || value.isNegative()) {
             throw new ValidateException(name + " must be non-negative");
+        }
+        return value;
+    }
+
+    /**
+     * Validates the UDP payload limit.
+     *
+     * @param value candidate payload size
+     * @return validated payload size
+     */
+    private static int validatePayload(final int value) {
+        if (value < Normal._512 || value > Normal._65535) {
+            throw new ValidateException("DNS UDP payload size must be from 512 through 65535");
+        }
+        return value;
+    }
+
+    /**
+     * Validates a positive duration option.
+     *
+     * @param value candidate duration
+     * @param name  diagnostic option name
+     * @return validated positive duration
+     */
+    private static Duration validatePositiveDuration(final Duration value, final String name) {
+        if (value == null || value.isNegative() || value.isZero()) {
+            throw new ValidateException(name + " must be positive");
+        }
+        return value;
+    }
+
+    /**
+     * Validates a positive integer option.
+     *
+     * @param value candidate integer
+     * @param name  diagnostic option name
+     * @return validated positive integer
+     */
+    private static int validatePositiveInt(final int value, final String name) {
+        if (value <= 0) {
+            throw new ValidateException(name + " must be positive");
         }
         return value;
     }
@@ -468,32 +978,6 @@ public class DnsServerOptions {
     }
 
     /**
-     * Validates a rate limit.
-     *
-     * @param value candidate rate limit
-     * @return validated rate limit
-     */
-    private static int validateRateLimit(final int value) {
-        if (value < 0) {
-            throw new ValidateException("DNS rate limit must be non-negative");
-        }
-        return value;
-    }
-
-    /**
-     * Validates DNS Server metrics.
-     *
-     * @param value candidate metrics facade
-     * @return validated metrics facade
-     */
-    private static DnsMetrics validateMetrics(final DnsMetrics value) {
-        if (value == null) {
-            throw new ValidateException("DNS metrics must not be null");
-        }
-        return value;
-    }
-
-    /**
      * Validates DNS query logging.
      *
      * @param value candidate query logger
@@ -507,500 +991,16 @@ public class DnsServerOptions {
     }
 
     /**
-     * Validates a positive integer option.
+     * Validates a rate limit.
      *
-     * @param value candidate integer
-     * @param name  diagnostic option name
-     * @return validated positive integer
+     * @param value candidate rate limit
+     * @return validated rate limit
      */
-    private static int validatePositiveInt(final int value, final String name) {
-        if (value <= 0) {
-            throw new ValidateException(name + " must be positive");
+    private static int validateRateLimit(final int value) {
+        if (value < 0) {
+            throw new ValidateException("DNS rate limit must be non-negative");
         }
         return value;
-    }
-
-    /**
-     * Validates a positive duration option.
-     *
-     * @param value candidate duration
-     * @param name  diagnostic option name
-     * @return validated positive duration
-     */
-    private static Duration validatePositiveDuration(final Duration value, final String name) {
-        if (value == null || value.isNegative() || value.isZero()) {
-            throw new ValidateException(name + " must be positive");
-        }
-        return value;
-    }
-
-    /**
-     * Validates the DNS TCP frame length limit.
-     *
-     * @param value candidate frame length
-     * @return validated frame length
-     */
-    private static int validateFrameBytes(final int value) {
-        if (value < Normal._1 || value > Normal._65535) {
-            throw new ValidateException("DNS TCP max frame bytes must be from 1 through 65535");
-        }
-        return value;
-    }
-
-    /**
-     * Returns a copy with a replacement UDP payload size.
-     *
-     * @param maxUdpPayloadBytes maximum UDP response payload size
-     * @return DNS server options
-     */
-    public DnsServerOptions withMaxUdpPayloadBytes(final int maxUdpPayloadBytes) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
-                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with replacement raw response cache settings.
-     *
-     * @param maxEntries maximum cache entries, or zero to disable caching
-     * @param ttl        cache TTL
-     * @return DNS server options
-     */
-    public DnsServerOptions withCache(final int maxEntries, final Duration ttl) {
-        final Duration checkedTtl = validateCacheTtl(ttl);
-        final Duration prefetch = cachePrefetchBeforeExpiry.compareTo(checkedTtl) < 0 ? cachePrefetchBeforeExpiry
-                : Duration.ZERO;
-        return withCache(maxEntries, checkedTtl, cacheServeStaleTtl, prefetch);
-    }
-
-    /**
-     * Returns a copy with replacement raw response cache settings.
-     *
-     * @param maxEntries           maximum cache entries, or zero to disable caching
-     * @param ttl                  cache TTL
-     * @param serveStaleTtl        time during which stale cache entries may be served after refresh failure
-     * @param prefetchBeforeExpiry time before cache expiry that active hits trigger background prefetch
-     * @return DNS server options
-     */
-    public DnsServerOptions withCache(
-            final int maxEntries,
-            final Duration ttl,
-            final Duration serveStaleTtl,
-            final Duration prefetchBeforeExpiry) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, maxEntries, ttl, serveStaleTtl,
-                prefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs, rateLimitPerSecond,
-                zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
-                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with replacement snapshot lifecycle listeners.
-     *
-     * @param listeners snapshot lifecycle listeners
-     * @return DNS server options
-     */
-    public DnsServerOptions withSnapshotListeners(final List<DnsSnapshotListener> listeners) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, listeners, recursionAllowedCidrs, rateLimitPerSecond,
-                zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
-                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with replacement recursion ACL CIDR blocks.
-     *
-     * @param cidrs client CIDR blocks allowed to use forwarding and recursive resolution
-     * @return DNS server options
-     */
-    public DnsServerOptions withRecursionAllowedCidrs(final List<CidrBlock> cidrs) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, cidrs, rateLimitPerSecond,
-                zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
-                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with a replacement per-client query rate limit.
-     *
-     * @param limitPerSecond maximum DNS queries allowed per client per second, or zero to disable
-     * @return DNS server options
-     */
-    public DnsServerOptions withRateLimitPerSecond(final int limitPerSecond) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs, limitPerSecond,
-                zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
-                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with replacement zone-transfer ACL CIDR blocks.
-     *
-     * @param cidrs client CIDR blocks allowed to request zone transfers
-     * @return DNS server options
-     */
-    public DnsServerOptions withZoneTransferAllowedCidrs(final List<CidrBlock> cidrs) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, cidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
-                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with a replacement Dynamic Update sink.
-     *
-     * @param sink external Dynamic Update sink, or {@code null} to disable updates
-     * @return DNS server options
-     */
-    public DnsServerOptions withDynamicUpdateSink(final DnsDynamicUpdateSink sink) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, sink, tsigKeys, tlsPolicy, ioThreads, tcpIdleTimeout,
-                tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with replacement TSIG keys.
-     *
-     * @param keys TSIG keys accepted for signed DNS messages
-     * @return DNS server options
-     */
-    public DnsServerOptions withTsigKeys(final List<DnsTsigKey> keys) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, keys, tlsPolicy, ioThreads,
-                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with a replacement DNS-over-TLS policy.
-     *
-     * @param policy TLS policy used by DoT endpoints, or {@code null} to disable DoT startup
-     * @return DNS server options
-     */
-    public DnsServerOptions withTlsPolicy(final TlsPolicy policy) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, policy, ioThreads,
-                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with a replacement DNS server IO worker thread count.
-     *
-     * @param threads DNS server IO worker thread count
-     * @return DNS server options
-     */
-    public DnsServerOptions withIoThreads(final int threads) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, threads,
-                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with a replacement TCP connection idle timeout.
-     *
-     * @param timeout TCP connection idle timeout
-     * @return DNS server options
-     */
-    public DnsServerOptions withTcpIdleTimeout(final Duration timeout) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
-                timeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with a replacement maximum in-flight DNS request count per TCP connection.
-     *
-     * @param maxInFlight maximum in-flight DNS request count per TCP connection
-     * @return DNS server options
-     */
-    public DnsServerOptions withTcpMaxInFlight(final int maxInFlight) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
-                tcpIdleTimeout, maxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with a replacement maximum DNS TCP frame length.
-     *
-     * @param frameBytes maximum DNS TCP frame length
-     * @return DNS server options
-     */
-    public DnsServerOptions withTcpMaxFrameBytes(final int frameBytes) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
-                tcpIdleTimeout, tcpMaxInFlight, frameBytes, quicMaxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with a replacement maximum concurrent QUIC stream count.
-     *
-     * @param maxStreams maximum concurrent QUIC stream count
-     * @return DNS server options
-     */
-    public DnsServerOptions withQuicMaxStreams(final int maxStreams) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
-                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, maxStreams, quicIdleTimeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with a replacement QUIC connection idle timeout.
-     *
-     * @param timeout QUIC connection idle timeout
-     * @return DNS server options
-     */
-    public DnsServerOptions withQuicIdleTimeout(final Duration timeout) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
-                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, timeout, metrics, queryLog);
-    }
-
-    /**
-     * Returns a copy with replacement DNS Server metrics.
-     *
-     * @param dnsMetrics DNS Server metrics facade
-     * @return DNS server options
-     */
-    public DnsServerOptions withMetrics(final DnsMetrics dnsMetrics) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
-                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, dnsMetrics,
-                queryLog);
-    }
-
-    /**
-     * Returns a copy with replacement DNS query logger.
-     *
-     * @param dnsQueryLog DNS query logger
-     * @return DNS server options
-     */
-    public DnsServerOptions withQueryLog(final DnsQueryLog dnsQueryLog) {
-        return new DnsServerOptions(endpoints, snapshot, provider, maxUdpPayloadBytes, cacheMaxEntries, cacheTtl,
-                cacheServeStaleTtl, cachePrefetchBeforeExpiry, snapshotListeners, recursionAllowedCidrs,
-                rateLimitPerSecond, zoneTransferAllowedCidrs, dynamicUpdateSink, tsigKeys, tlsPolicy, ioThreads,
-                tcpIdleTimeout, tcpMaxInFlight, tcpMaxFrameBytes, quicMaxStreams, quicIdleTimeout, metrics,
-                dnsQueryLog);
-    }
-
-    /**
-     * Returns listener endpoints.
-     *
-     * @return immutable listener endpoints
-     */
-    public List<DnsEndpoint> endpoints() {
-        return endpoints;
-    }
-
-    /**
-     * Loads the active startup snapshot.
-     *
-     * @return complete DNS snapshot
-     */
-    public DnsSnapshot loadSnapshot() {
-        return loadSnapshot(null);
-    }
-
-    /**
-     * Loads a snapshot using the active snapshot as provider context.
-     *
-     * @param activeSnapshot active snapshot visible before a refresh, or {@code null} during startup
-     * @return complete DNS snapshot
-     */
-    public DnsSnapshot loadSnapshot(final DnsSnapshot activeSnapshot) {
-        final DnsSnapshot loaded = provider == null ? snapshot : provider.load(request(activeSnapshot));
-        if (loaded == null) {
-            throw new ValidateException("DNS snapshot provider returned null");
-        }
-        return loaded;
-    }
-
-    /**
-     * Returns the maximum UDP response payload size.
-     *
-     * @return maximum UDP payload bytes
-     */
-    public int maxUdpPayloadBytes() {
-        return maxUdpPayloadBytes;
-    }
-
-    /**
-     * Returns the maximum raw response cache entries.
-     *
-     * @return maximum cache entries, or zero when disabled
-     */
-    public int cacheMaxEntries() {
-        return cacheMaxEntries;
-    }
-
-    /**
-     * Returns the raw response cache TTL.
-     *
-     * @return positive cache TTL
-     */
-    public Duration cacheTtl() {
-        return cacheTtl;
-    }
-
-    /**
-     * Returns the stale cache serve window.
-     *
-     * @return non-negative stale cache serve window
-     */
-    public Duration cacheServeStaleTtl() {
-        return cacheServeStaleTtl;
-    }
-
-    /**
-     * Returns the cache prefetch window before expiry.
-     *
-     * @return non-negative cache prefetch window before expiry
-     */
-    public Duration cachePrefetchBeforeExpiry() {
-        return cachePrefetchBeforeExpiry;
-    }
-
-    /**
-     * Returns snapshot lifecycle listeners.
-     *
-     * @return immutable snapshot lifecycle listeners
-     */
-    public List<DnsSnapshotListener> snapshotListeners() {
-        return snapshotListeners;
-    }
-
-    /**
-     * Returns client CIDR blocks allowed to use forwarding and recursive resolution.
-     *
-     * @return immutable recursion ACL CIDR blocks
-     */
-    public List<CidrBlock> recursionAllowedCidrs() {
-        return recursionAllowedCidrs;
-    }
-
-    /**
-     * Returns the maximum DNS queries allowed per client per second.
-     *
-     * @return rate limit, or zero when disabled
-     */
-    public int rateLimitPerSecond() {
-        return rateLimitPerSecond;
-    }
-
-    /**
-     * Returns client CIDR blocks allowed to request zone transfers.
-     *
-     * @return immutable zone-transfer ACL CIDR blocks
-     */
-    public List<CidrBlock> zoneTransferAllowedCidrs() {
-        return zoneTransferAllowedCidrs;
-    }
-
-    /**
-     * Returns the external Dynamic Update sink.
-     *
-     * @return Dynamic Update sink, or {@code null} when updates are disabled
-     */
-    public DnsDynamicUpdateSink dynamicUpdateSink() {
-        return dynamicUpdateSink;
-    }
-
-    /**
-     * Returns TSIG keys accepted for signed DNS messages.
-     *
-     * @return immutable TSIG key list
-     */
-    public List<DnsTsigKey> tsigKeys() {
-        return tsigKeys;
-    }
-
-    /**
-     * Returns the DNS-over-TLS policy.
-     *
-     * @return TLS policy, or {@code null} when DoT startup is disabled
-     */
-    public TlsPolicy tlsPolicy() {
-        return tlsPolicy;
-    }
-
-    /**
-     * Returns the DNS server IO worker thread count.
-     *
-     * @return positive IO worker thread count
-     */
-    public int ioThreads() {
-        return ioThreads;
-    }
-
-    /**
-     * Returns the TCP connection idle timeout.
-     *
-     * @return positive TCP idle timeout
-     */
-    public Duration tcpIdleTimeout() {
-        return tcpIdleTimeout;
-    }
-
-    /**
-     * Returns the maximum in-flight DNS request count per TCP connection.
-     *
-     * @return positive maximum in-flight request count
-     */
-    public int tcpMaxInFlight() {
-        return tcpMaxInFlight;
-    }
-
-    /**
-     * Returns the maximum DNS TCP frame length.
-     *
-     * @return maximum DNS TCP frame length from 1 through 65535
-     */
-    public int tcpMaxFrameBytes() {
-        return tcpMaxFrameBytes;
-    }
-
-    /**
-     * Returns the maximum concurrent QUIC stream count.
-     *
-     * @return positive maximum concurrent QUIC stream count
-     */
-    public int quicMaxStreams() {
-        return quicMaxStreams;
-    }
-
-    /**
-     * Returns the QUIC connection idle timeout.
-     *
-     * @return positive QUIC idle timeout
-     */
-    public Duration quicIdleTimeout() {
-        return quicIdleTimeout;
-    }
-
-    /**
-     * Returns DNS Server metrics.
-     *
-     * @return DNS Server metrics facade
-     */
-    public DnsMetrics metrics() {
-        return metrics;
-    }
-
-    /**
-     * Returns the DNS query logger.
-     *
-     * @return DNS query logger
-     */
-    public DnsQueryLog queryLog() {
-        return queryLog;
     }
 
 }

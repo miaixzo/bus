@@ -48,6 +48,27 @@ public class ExcelDrawing {
     }
 
     /**
+     * Adds a cell comment to the specified cell.
+     *
+     * @param cell         The {@link Cell} to add the comment to.
+     * @param clientAnchor The drawing area information for the comment.
+     * @param content      The content of the comment.
+     */
+    public static void drawingCellComment(final Cell cell, final SimpleAnchor clientAnchor, final String content) {
+        final Sheet sheet = cell.getSheet();
+        final Drawing<?> patriarch = sheet.createDrawingPatriarch();
+        final Workbook workbook = sheet.getWorkbook();
+        final ClientAnchor anchor = workbook.getCreationHelper().createClientAnchor();
+        clientAnchor.copyTo(anchor);
+
+        final RichTextString richTextString = workbook.getCreationHelper().createRichTextString(content);
+        final Comment cellComment = patriarch.createCellComment(anchor);
+        cellComment.setString(richTextString);
+
+        cell.setCellComment(cellComment);
+    }
+
+    /**
      * Writes a picture to the current sheet in the workbook. This method only writes data to the Workbook's Sheet and
      * does not write to a file.
      *
@@ -109,27 +130,6 @@ public class ExcelDrawing {
         } else {
             throw new UnsupportedOperationException("Unsupported patriarch type: " + patriarch.getClass().getName());
         }
-    }
-
-    /**
-     * Adds a cell comment to the specified cell.
-     *
-     * @param cell         The {@link Cell} to add the comment to.
-     * @param clientAnchor The drawing area information for the comment.
-     * @param content      The content of the comment.
-     */
-    public static void drawingCellComment(final Cell cell, final SimpleAnchor clientAnchor, final String content) {
-        final Sheet sheet = cell.getSheet();
-        final Drawing<?> patriarch = sheet.createDrawingPatriarch();
-        final Workbook workbook = sheet.getWorkbook();
-        final ClientAnchor anchor = workbook.getCreationHelper().createClientAnchor();
-        clientAnchor.copyTo(anchor);
-
-        final RichTextString richTextString = workbook.getCreationHelper().createRichTextString(content);
-        final Comment cellComment = patriarch.createCellComment(anchor);
-        cellComment.setString(richTextString);
-
-        cell.setCellComment(cellComment);
     }
 
 }

@@ -47,6 +47,16 @@ public class NoCache<K, V> implements Cache<K, V> {
     }
 
     /**
+     * Returns no cache-entry iterator because this cache stores no entries.
+     *
+     * @return Always returns {@code null}.
+     */
+    @Override
+    public Iterator<CacheObject<K, V>> cacheObjIterator() {
+        return null;
+    }
+
+    /**
      * Returns the capacity of this disabled cache.
      *
      * @return Always returns {@code 0}.
@@ -57,35 +67,10 @@ public class NoCache<K, V> implements Cache<K, V> {
     }
 
     /**
-     * Returns the timeout of this disabled cache.
-     *
-     * @return Always returns {@code 0}.
+     * This is a no-op.
      */
     @Override
-    public long timeout() {
-        return 0;
-    }
-
-    /**
-     * This is a no-op; the object is not cached.
-     *
-     * @param key    The key.
-     * @param object The object to be cached.
-     */
-    @Override
-    public void put(final K key, final V object) {
-        // Skip
-    }
-
-    /**
-     * This is a no-op; the object is not cached.
-     *
-     * @param key     The key.
-     * @param object  The object to be cached.
-     * @param timeout The timeout for the object in milliseconds.
-     */
-    @Override
-    public void put(final K key, final V object, final long timeout) {
+    public void clear() {
         // Skip
     }
 
@@ -138,6 +123,26 @@ public class NoCache<K, V> implements Cache<K, V> {
     }
 
     /**
+     * Reports that this disabled cache is always empty.
+     *
+     * @return Always returns {@code true}.
+     */
+    @Override
+    public boolean isEmpty() {
+        return true;
+    }
+
+    /**
+     * Reports that a cache with no stored entries is never full.
+     *
+     * @return Always returns {@code false}.
+     */
+    @Override
+    public boolean isFull() {
+        return false;
+    }
+
+    /**
      * Returns an iterator with no cached values.
      *
      * @return An empty iterator.
@@ -170,16 +175,6 @@ public class NoCache<K, V> implements Cache<K, V> {
     }
 
     /**
-     * Returns no cache-entry iterator because this cache stores no entries.
-     *
-     * @return Always returns {@code null}.
-     */
-    @Override
-    public Iterator<CacheObject<K, V>> cacheObjIterator() {
-        return null;
-    }
-
-    /**
      * Reports that there are no entries to prune.
      *
      * @return Always returns {@code 0}.
@@ -190,13 +185,26 @@ public class NoCache<K, V> implements Cache<K, V> {
     }
 
     /**
-     * Reports that a cache with no stored entries is never full.
+     * This is a no-op; the object is not cached.
      *
-     * @return Always returns {@code false}.
+     * @param key    The key.
+     * @param object The object to be cached.
      */
     @Override
-    public boolean isFull() {
-        return false;
+    public void put(final K key, final V object) {
+        // Skip
+    }
+
+    /**
+     * This is a no-op; the object is not cached.
+     *
+     * @param key     The key.
+     * @param object  The object to be cached.
+     * @param timeout The timeout for the object in milliseconds.
+     */
+    @Override
+    public void put(final K key, final V object, final long timeout) {
+        // Skip
     }
 
     /**
@@ -206,14 +214,6 @@ public class NoCache<K, V> implements Cache<K, V> {
      */
     @Override
     public void remove(final K key) {
-        // Skip
-    }
-
-    /**
-     * This is a no-op.
-     */
-    @Override
-    public void clear() {
         // Skip
     }
 
@@ -228,13 +228,13 @@ public class NoCache<K, V> implements Cache<K, V> {
     }
 
     /**
-     * Reports that this disabled cache is always empty.
+     * Returns the timeout of this disabled cache.
      *
-     * @return Always returns {@code true}.
+     * @return Always returns {@code 0}.
      */
     @Override
-    public boolean isEmpty() {
-        return true;
+    public long timeout() {
+        return 0;
     }
 
 }

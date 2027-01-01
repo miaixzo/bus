@@ -18,7 +18,10 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides DICOM UID dictionary packages grouped by vendor and private dictionary source.
+ * Provides immutable resource-backed private DICOM dictionaries shared across JVM and Native Image runtimes.
+ * <p>
+ * Creator-specific data is packaged in a versioned binary resource. The public lookup entry points remain in
+ * {@link org.miaixz.bus.image.galaxy.data.ElementDictionary}; generated vendor classes are not required.
  *
  * @author Kimi Liu
  */

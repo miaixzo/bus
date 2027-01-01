@@ -56,12 +56,28 @@ public class ReleaseRegistry implements Registry<ReleaseAssets> {
     }
 
     /**
-     * Returns the durable version store.
+     * Rejects physical deletion of formal release history.
      *
-     * @return version store
+     * @param tenantId owning tenant
+     * @param id       formal version identity
+     * @throws IllegalStateException formal releases are immutable
      */
-    public ReleaseStore store() {
-        return store;
+    @Override
+    public void deregister(String tenantId, String id) {
+        throw new IllegalStateException("Formal release history cannot be deleted through the registry");
+    }
+
+    /**
+     * Queries version assets for a tenantId and optional track.
+     *
+     * @param vector shared query vector
+     * @return matching version assets
+     */
+    @Override
+    public List<ReleaseAssets> query(Vector vector) {
+        String tenantId = CortexIdentity.tenantId(vector == null ? null : vector.getTenant_id());
+        String track = vector == null ? null : vector.getMethod();
+        return store.list(tenantId, track).stream().map(this::toAssets).toList();
     }
 
     /**
@@ -92,28 +108,45 @@ public class ReleaseRegistry implements Registry<ReleaseAssets> {
     }
 
     /**
-     * Rejects physical deletion of formal release history.
+     * Returns whether version registry supports runtime instances.
      *
-     * @param tenantId owning tenant
-     * @param id       formal version identity
-     * @throws IllegalStateException formal releases are immutable
+     * @return always {@code false}
      */
     @Override
-    public void deregister(String tenantId, String id) {
-        throw new IllegalStateException("Formal release history cannot be deleted through the registry");
+    public boolean supportsInstances() {
+        return false;
     }
 
     /**
-     * Queries version assets for a tenantId and optional track.
+     * Returns whether version refresh support is available.
      *
-     * @param vector shared query vector
-     * @return matching version assets
+     * @return always {@code false}
      */
     @Override
-    public List<ReleaseAssets> query(Vector vector) {
-        String tenantId = CortexIdentity.tenantId(vector == null ? null : vector.getTenant_id());
-        String track = vector == null ? null : vector.getMethod();
-        return store.list(tenantId, track).stream().map(this::toAssets).toList();
+    public boolean supportsRefresh() {
+        return false;
+    }
+
+    /**
+     * Returns whether version watch support is available.
+     *
+     * @return {@code true} when a watch manager is configured
+     */
+    @Override
+    public boolean supportsWatch() {
+        return watchManager != null;
+    }
+
+    /**
+     * Cancels a version watch subscription.
+     *
+     * @param watch_id watch identifier
+     */
+    @Override
+    public void unwatch(String watch_id) {
+        if (watchManager != null) {
+            watchManager.remove(watch_id);
+        }
     }
 
     /**
@@ -133,45 +166,12 @@ public class ReleaseRegistry implements Registry<ReleaseAssets> {
     }
 
     /**
-     * Cancels a version watch subscription.
+     * Returns the durable version store.
      *
-     * @param watch_id watch identifier
+     * @return version store
      */
-    @Override
-    public void unwatch(String watch_id) {
-        if (watchManager != null) {
-            watchManager.remove(watch_id);
-        }
-    }
-
-    /**
-     * Returns whether version registry supports runtime instances.
-     *
-     * @return always {@code false}
-     */
-    @Override
-    public boolean supportsInstances() {
-        return false;
-    }
-
-    /**
-     * Returns whether version watch support is available.
-     *
-     * @return {@code true} when a watch manager is configured
-     */
-    @Override
-    public boolean supportsWatch() {
-        return watchManager != null;
-    }
-
-    /**
-     * Returns whether version refresh support is available.
-     *
-     * @return always {@code false}
-     */
-    @Override
-    public boolean supportsRefresh() {
-        return false;
+    public ReleaseStore store() {
+        return store;
     }
 
     /**

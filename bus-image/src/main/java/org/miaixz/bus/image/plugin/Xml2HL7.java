@@ -44,23 +44,6 @@ public class Xml2HL7 {
     }
 
     /**
-     * Parses an XML file containing an HL7 message and prints the ER7 formatted message to standard output.
-     *
-     * @param fname The name of the XML file, or "-" to read from standard input.
-     * @throws Exception if a parsing error occurs.
-     */
-    private static void parseXML(String fname) throws Exception {
-        SAXParserFactory f = SAXParserFactory.newInstance();
-        SAXParser p = f.newSAXParser();
-        HL7ContentHandler ch = new HL7ContentHandler(new OutputStreamWriter(System.out));
-        if (fname.equals(Symbol.MINUS)) {
-            p.parse(System.in, ch);
-        } else {
-            p.parse(new File(fname), ch);
-        }
-    }
-
-    /**
      * Parses command-line arguments to get the input filename and handle usage and version options. This method is
      * intended for a command-line interface and contains process-exiting calls.
      *
@@ -96,6 +79,23 @@ public class Xml2HL7 {
             System.exit(2);
         }
         return arg0;
+    }
+
+    /**
+     * Parses an XML file containing an HL7 message and prints the ER7 formatted message to standard output.
+     *
+     * @param fname The name of the XML file, or "-" to read from standard input.
+     * @throws Exception if a parsing error occurs.
+     */
+    private static void parseXML(String fname) throws Exception {
+        SAXParserFactory f = SAXParserFactory.newInstance();
+        SAXParser p = f.newSAXParser();
+        HL7ContentHandler ch = new HL7ContentHandler(new OutputStreamWriter(System.out));
+        if (fname.equals(Symbol.MINUS)) {
+            p.parse(System.in, ch);
+        } else {
+            p.parse(new File(fname), ch);
+        }
     }
 
 }

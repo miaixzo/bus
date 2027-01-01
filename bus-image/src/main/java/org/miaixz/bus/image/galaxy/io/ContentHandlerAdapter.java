@@ -170,62 +170,103 @@ public class ContentHandlerAdapter extends DefaultHandler {
     }
 
     /**
-     * Determines the endianness from the File Meta Information. If the Transfer Syntax UID is Explicit VR Big Endian,
-     * then big-endian is assumed.
+     * Executes the characters operation.
      *
-     * @param fmi The File Meta Information attributes.
-     * @return {@code true} if big-endian, {@code false} otherwise.
+     * @param ch     the ch.
+     * @param offset the offset.
+     * @param len    the len.
+     * @throws SAXException if the operation cannot be completed.
      */
-    private static boolean bigEndian(Attributes fmi) {
-        return fmi != null && UID.ExplicitVRBigEndian.uid.equals(fmi.getString(Tag.TransferSyntaxUID));
+    @Override
+    public void characters(char[] ch, int offset, int len) throws SAXException {
+        if (processCharacters)
+            if (inlineBinary)
+                try {
+                    if (carryLen != 0) {
+                        int copy = Math.min(4 - carryLen, len);
+                        System.arraycopy(ch, offset, carry, carryLen, copy);
+                        carryLen += copy;
+                        offset += copy;
+                        len -= copy;
+                        if (carryLen == 4)
+                            Builder.decode(carry, 0, 4, bout);
+                        else
+                            return;
+                    }
+                    if ((carryLen = len & 3) != 0) {
+                        len -= carryLen;
+                        System.arraycopy(ch, offset + len, carry, 0, carryLen);
+                    }
+                    Builder.decode(ch, offset, len, bout);
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            else
+                sb.append(ch, offset, len);
     }
 
     /**
-     * Generates a prefix string for logging or display based on the private creator and nesting level.
-     *
-     * @param privateCreator The private creator string.
-     * @param level          The current nesting level.
-     * @return A prefix string.
+     * Executes the end document operation.
      */
-    private static String prefix(String privateCreator, int level) {
-        if (privateCreator == null && level == 0) {
-            return Normal.EMPTY;
+    @Override
+    public void endDocument() {
+        if (fmi != null)
+            fmi.trimToSize();
+        items.getFirst().trimToSize();
+    }
+
+    /**
+     * Executes the end element operation.
+     *
+     * @param uri       the uri.
+     * @param localName the local name.
+     * @param qName     the q name.
+     * @throws SAXException if the operation cannot be completed.
+     */
+    @Override
+    public void endElement(String uri, String localName, String qName) throws SAXException {
+        switch (qName) {
+            case "DicomAttribute":
+                endDicomAttribute();
+                break;
+
+            case "Item":
+                endItem();
+                break;
+
+            case "DataFragment":
+                endDataFragment();
+                break;
+
+            case "PersonName":
+                endPersonName();
+                break;
+
+            case "Value":
+                endValue();
+                break;
+
+            case "FamilyName":
+                endPNComponent(PersonName.Component.FamilyName);
+                break;
+
+            case "GivenName":
+                endPNComponent(PersonName.Component.GivenName);
+                break;
+
+            case "MiddleName":
+                endPNComponent(PersonName.Component.MiddleName);
+                break;
+
+            case "NamePrefix":
+                endPNComponent(PersonName.Component.NamePrefix);
+                break;
+
+            case "NameSuffix":
+                endPNComponent(PersonName.Component.NameSuffix);
+                break;
         }
-        StringBuilder sb = new StringBuilder();
-        if (privateCreator != null) {
-            sb.append(privateCreator).append(Symbol.C_COLON);
-        }
-        for (int i = 0; i < level; i++) {
-            sb.append(Symbol.C_GT);
-        }
-        return sb.toString();
-    }
-
-    /**
-     * Sets the {@link BulkData.Creator} to be used for creating {@link BulkData} objects.
-     *
-     * @param bulkDataCreator The {@link BulkData.Creator} instance.
-     */
-    public void setBulkDataCreator(BulkData.Creator bulkDataCreator) {
-        this.bulkDataCreator = Objects.requireNonNull(bulkDataCreator);
-    }
-
-    /**
-     * Returns the parsed File Meta Information attributes.
-     *
-     * @return The {@link Attributes} object containing File Meta Information.
-     */
-    public Attributes getFileMetaInformation() {
-        return fmi;
-    }
-
-    /**
-     * Returns the root dataset (the top-level {@link Attributes} object).
-     *
-     * @return The root {@link Attributes} object.
-     */
-    public Attributes getDataset() {
-        return items.getFirst();
+        processCharacters = false;
     }
 
     /**
@@ -298,6 +339,63 @@ public class ContentHandlerAdapter extends DefaultHandler {
     }
 
     /**
+     * Returns the root dataset (the top-level {@link Attributes} object).
+     *
+     * @return The root {@link Attributes} object.
+     */
+    public Attributes getDataset() {
+        return items.getFirst();
+    }
+
+    /**
+     * Returns the parsed File Meta Information attributes.
+     *
+     * @return The {@link Attributes} object containing File Meta Information.
+     */
+    public Attributes getFileMetaInformation() {
+        return fmi;
+    }
+
+    /**
+     * Sets the {@link BulkData.Creator} to be used for creating {@link BulkData} objects.
+     *
+     * @param bulkDataCreator The {@link BulkData.Creator} instance.
+     */
+    public void setBulkDataCreator(BulkData.Creator bulkDataCreator) {
+        this.bulkDataCreator = Objects.requireNonNull(bulkDataCreator);
+    }
+
+    /**
+     * Returns the current {@link Attributes} object to which attributes should be added. This method handles the
+     * creation of File Meta Information attributes if necessary.
+     *
+     * @return The current {@link Attributes} object.
+     */
+    private Attributes attrs() {
+        if (Tag.isFileMetaInformation(tag)) {
+            if (fmi == null) {
+                fmi = new Attributes();
+            }
+            return fmi;
+        }
+        if (items.isEmpty()) {
+            items.add(new Attributes(bigEndian = bigEndian(fmi)));
+        }
+        return items.getLast();
+    }
+
+    /**
+     * Determines the endianness from the File Meta Information. If the Transfer Syntax UID is Explicit VR Big Endian,
+     * then big-endian is assumed.
+     *
+     * @param fmi The File Meta Information attributes.
+     * @return {@code true} if big-endian, {@code false} otherwise.
+     */
+    private static boolean bigEndian(Attributes fmi) {
+        return fmi != null && UID.ExplicitVRBigEndian.uid.equals(fmi.getString(Tag.TransferSyntaxUID));
+    }
+
+    /**
      * Handles the start of a &lt;BulkData&gt; element, creating a {@link BulkData} object.
      *
      * @param uuid The UUID attribute from the XML.
@@ -305,196 +403,6 @@ public class ContentHandlerAdapter extends DefaultHandler {
      */
     private void bulkData(String uuid, String uri) {
         bulkData = bulkDataCreator.create(uuid, uri, items.getLast().bigEndian());
-    }
-
-    /**
-     * Handles the start of an &lt;InlineBinary&gt; element, preparing to read binary data.
-     */
-    private void startInlineBinary() {
-        processCharacters = true;
-        inlineBinary = true;
-        carryLen = 0;
-        bout.reset();
-    }
-
-    /**
-     * Prepares to read character data for a text-based element.
-     */
-    private void startText() {
-        processCharacters = true;
-        inlineBinary = false;
-        sb.setLength(0);
-    }
-
-    /**
-     * Handles the start of a &lt;DicomAttribute&gt; element, setting the current tag, private creator, and VR. If the
-     * VR is SQ (Sequence), a new sequence is created.
-     *
-     * @param tag            The DICOM tag.
-     * @param privateCreator The private creator string.
-     * @param vr             The VR string.
-     */
-    private void startDicomAttribute(int tag, String privateCreator, String vr) {
-        this.tag = tag;
-        this.privateCreator = privateCreator;
-        this.vr = vr != null ? VR.valueOf(vr) : ElementDictionary.vrOf(tag, privateCreator);
-        if (this.vr == VR.SQ)
-            seqs.add(items.getLast().newSequence(privateCreator, tag, 10));
-    }
-
-    /**
-     * Handles the start of a &lt;DataFragment&gt; element, initializing data fragments if necessary.
-     *
-     * @param number The fragment number.
-     */
-    private void startDataFragment(int number) {
-        if (dataFragments == null)
-            dataFragments = items.getLast().newFragments(privateCreator, tag, vr, 10);
-        while (dataFragments.size() < number - 1)
-            dataFragments.add(new byte[] {});
-    }
-
-    /**
-     * Handles the start of an &lt;Item&gt; element, adding a new {@link Attributes} object to the current sequence.
-     *
-     * @param number The item number.
-     */
-    private void startItem(int number) {
-        Sequence seq = seqs.getLast();
-        while (seq.size() < number - 1)
-            seq.add(new Attributes(bigEndian, 0));
-        Attributes item = new Attributes(bigEndian);
-        seq.add(item);
-        items.add(item);
-    }
-
-    /**
-     * Prepares to read a multi-valued attribute by ensuring enough slots in the {@code values} list.
-     *
-     * @param number The value number.
-     */
-    private void startValue(int number) {
-        while (values.size() < number - 1)
-            values.add(null);
-    }
-
-    /**
-     * Handles the start of a &lt;PersonName&gt; element, initializing a new {@link PersonName} object.
-     *
-     * @param number The value number for the Person Name.
-     */
-    private void startPersonName(int number) {
-        startValue(number);
-        pn = new PersonName();
-    }
-
-    /**
-     * Handles the start of a Person Name group element (Alphabetic, Ideographic, Phonetic).
-     *
-     * @param pnGroup The {@link PersonName.Group} being started.
-     */
-    private void startPNGroup(PersonName.Group pnGroup) {
-        this.pnGroup = pnGroup;
-    }
-
-    /**
-     * Executes the characters operation.
-     *
-     * @param ch     the ch.
-     * @param offset the offset.
-     * @param len    the len.
-     * @throws SAXException if the operation cannot be completed.
-     */
-    @Override
-    public void characters(char[] ch, int offset, int len) throws SAXException {
-        if (processCharacters)
-            if (inlineBinary)
-                try {
-                    if (carryLen != 0) {
-                        int copy = Math.min(4 - carryLen, len);
-                        System.arraycopy(ch, offset, carry, carryLen, copy);
-                        carryLen += copy;
-                        offset += copy;
-                        len -= copy;
-                        if (carryLen == 4)
-                            Builder.decode(carry, 0, 4, bout);
-                        else
-                            return;
-                    }
-                    if ((carryLen = len & 3) != 0) {
-                        len -= carryLen;
-                        System.arraycopy(ch, offset + len, carry, 0, carryLen);
-                    }
-                    Builder.decode(ch, offset, len, bout);
-                } catch (IOException e) {
-                    throw new RuntimeException(e);
-                }
-            else
-                sb.append(ch, offset, len);
-    }
-
-    /**
-     * Executes the end element operation.
-     *
-     * @param uri       the uri.
-     * @param localName the local name.
-     * @param qName     the q name.
-     * @throws SAXException if the operation cannot be completed.
-     */
-    @Override
-    public void endElement(String uri, String localName, String qName) throws SAXException {
-        switch (qName) {
-            case "DicomAttribute":
-                endDicomAttribute();
-                break;
-
-            case "Item":
-                endItem();
-                break;
-
-            case "DataFragment":
-                endDataFragment();
-                break;
-
-            case "PersonName":
-                endPersonName();
-                break;
-
-            case "Value":
-                endValue();
-                break;
-
-            case "FamilyName":
-                endPNComponent(PersonName.Component.FamilyName);
-                break;
-
-            case "GivenName":
-                endPNComponent(PersonName.Component.GivenName);
-                break;
-
-            case "MiddleName":
-                endPNComponent(PersonName.Component.MiddleName);
-                break;
-
-            case "NamePrefix":
-                endPNComponent(PersonName.Component.NamePrefix);
-                break;
-
-            case "NameSuffix":
-                endPNComponent(PersonName.Component.NameSuffix);
-                break;
-        }
-        processCharacters = false;
-    }
-
-    /**
-     * Executes the end document operation.
-     */
-    @Override
-    public void endDocument() {
-        if (fmi != null)
-            fmi.trimToSize();
-        items.getFirst().trimToSize();
     }
 
     /**
@@ -560,25 +468,6 @@ public class ContentHandlerAdapter extends DefaultHandler {
     }
 
     /**
-     * Returns the current {@link Attributes} object to which attributes should be added. This method handles the
-     * creation of File Meta Information attributes if necessary.
-     *
-     * @return The current {@link Attributes} object.
-     */
-    private Attributes attrs() {
-        if (Tag.isFileMetaInformation(tag)) {
-            if (fmi == null) {
-                fmi = new Attributes();
-            }
-            return fmi;
-        }
-        if (items.isEmpty()) {
-            items.add(new Attributes(bigEndian = bigEndian(fmi)));
-        }
-        return items.getLast();
-    }
-
-    /**
      * Handles the end of an &lt;Item&gt; element, removing the current item from the stack.
      */
     private void endItem() {
@@ -595,13 +484,6 @@ public class ContentHandlerAdapter extends DefaultHandler {
     }
 
     /**
-     * Handles the end of a &lt;Value&gt; element, adding the collected string to the values list.
-     */
-    private void endValue() {
-        values.add(getString());
-    }
-
-    /**
      * Handles the end of a Person Name component element (e.g., FamilyName, GivenName).
      *
      * @param pnComp The {@link PersonName.Component} being ended.
@@ -611,12 +493,10 @@ public class ContentHandlerAdapter extends DefaultHandler {
     }
 
     /**
-     * Returns the string collected by the {@code StringBuilder}.
-     *
-     * @return The collected string.
+     * Handles the end of a &lt;Value&gt; element, adding the collected string to the values list.
      */
-    private String getString() {
-        return sb.toString();
+    private void endValue() {
+        values.add(getString());
     }
 
     /**
@@ -631,6 +511,15 @@ public class ContentHandlerAdapter extends DefaultHandler {
     }
 
     /**
+     * Returns the string collected by the {@code StringBuilder}.
+     *
+     * @return The collected string.
+     */
+    private String getString() {
+        return sb.toString();
+    }
+
+    /**
      * Returns the collected string values as an array and clears the internal list.
      *
      * @return An array of string values.
@@ -641,6 +530,117 @@ public class ContentHandlerAdapter extends DefaultHandler {
         } finally {
             values.clear();
         }
+    }
+
+    /**
+     * Generates a prefix string for logging or display based on the private creator and nesting level.
+     *
+     * @param privateCreator The private creator string.
+     * @param level          The current nesting level.
+     * @return A prefix string.
+     */
+    private static String prefix(String privateCreator, int level) {
+        if (privateCreator == null && level == 0) {
+            return Normal.EMPTY;
+        }
+        StringBuilder sb = new StringBuilder();
+        if (privateCreator != null) {
+            sb.append(privateCreator).append(Symbol.C_COLON);
+        }
+        for (int i = 0; i < level; i++) {
+            sb.append(Symbol.C_GT);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Handles the start of a &lt;DataFragment&gt; element, initializing data fragments if necessary.
+     *
+     * @param number The fragment number.
+     */
+    private void startDataFragment(int number) {
+        if (dataFragments == null)
+            dataFragments = items.getLast().newFragments(privateCreator, tag, vr, 10);
+        while (dataFragments.size() < number - 1)
+            dataFragments.add(new byte[] {});
+    }
+
+    /**
+     * Handles the start of a &lt;DicomAttribute&gt; element, setting the current tag, private creator, and VR. If the
+     * VR is SQ (Sequence), a new sequence is created.
+     *
+     * @param tag            The DICOM tag.
+     * @param privateCreator The private creator string.
+     * @param vr             The VR string.
+     */
+    private void startDicomAttribute(int tag, String privateCreator, String vr) {
+        this.tag = tag;
+        this.privateCreator = privateCreator;
+        this.vr = vr != null ? VR.valueOf(vr) : ElementDictionary.vrOf(tag, privateCreator);
+        if (this.vr == VR.SQ)
+            seqs.add(items.getLast().newSequence(privateCreator, tag, 10));
+    }
+
+    /**
+     * Handles the start of an &lt;InlineBinary&gt; element, preparing to read binary data.
+     */
+    private void startInlineBinary() {
+        processCharacters = true;
+        inlineBinary = true;
+        carryLen = 0;
+        bout.reset();
+    }
+
+    /**
+     * Handles the start of an &lt;Item&gt; element, adding a new {@link Attributes} object to the current sequence.
+     *
+     * @param number The item number.
+     */
+    private void startItem(int number) {
+        Sequence seq = seqs.getLast();
+        while (seq.size() < number - 1)
+            seq.add(new Attributes(bigEndian, 0));
+        Attributes item = new Attributes(bigEndian);
+        seq.add(item);
+        items.add(item);
+    }
+
+    /**
+     * Handles the start of a &lt;PersonName&gt; element, initializing a new {@link PersonName} object.
+     *
+     * @param number The value number for the Person Name.
+     */
+    private void startPersonName(int number) {
+        startValue(number);
+        pn = new PersonName();
+    }
+
+    /**
+     * Handles the start of a Person Name group element (Alphabetic, Ideographic, Phonetic).
+     *
+     * @param pnGroup The {@link PersonName.Group} being started.
+     */
+    private void startPNGroup(PersonName.Group pnGroup) {
+        this.pnGroup = pnGroup;
+    }
+
+    /**
+     * Prepares to read character data for a text-based element.
+     */
+    private void startText() {
+        processCharacters = true;
+        inlineBinary = false;
+        sb.setLength(0);
+    }
+
+    /**
+     * Prepares to read a multi-valued attribute by ensuring enough slots in the {@code values} list.
+     *
+     * @param number The value number.
+     */
+    private void startValue(int number) {
+        while (values.size() < number - 1)
+            values.add(null);
     }
 
 }

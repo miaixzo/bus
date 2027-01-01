@@ -29,7 +29,7 @@ import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Subject;
 import org.miaixz.bus.auth.Timeout;
-import org.miaixz.bus.auth.guard.ScopeValidator;
+import org.miaixz.bus.auth.guard.verify.ScopeValidator;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.exception.ValidateException;
@@ -46,16 +46,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 public interface ConsentService {
 
     /**
-     * Finds an existing consent applicable to the validated request context.
-     *
-     * @param request validated authorization context
-     * @param context immutable non-secret invocation context
-     * @param timeout shared end-to-end operation timeout
-     * @return stage containing an optional snapshot, expected rejection, or operational failure
-     */
-    CompletionStage<Outcome<Optional<Snapshot>>> find(Request request, Context context, Timeout timeout);
-
-    /**
      * Obtains an explicit approval or denial from the external consent implementation.
      *
      * @param request validated authorization context and minimum display data
@@ -64,6 +54,16 @@ public interface ConsentService {
      * @return stage containing a bounded decision, expected rejection, or operational failure
      */
     CompletionStage<Outcome<Decision>> decide(Request request, Context context, Timeout timeout);
+
+    /**
+     * Finds an existing consent applicable to the validated request context.
+     *
+     * @param request validated authorization context
+     * @param context immutable non-secret invocation context
+     * @param timeout shared end-to-end operation timeout
+     * @return stage containing an optional snapshot, expected rejection, or operational failure
+     */
+    CompletionStage<Outcome<Optional<Snapshot>>> find(Request request, Context context, Timeout timeout);
 
     /**
      * Records an approved consent snapshot through the external persistence implementation.
@@ -76,25 +76,6 @@ public interface ConsentService {
     CompletionStage<Outcome<Snapshot>> record(Save request, Context context, Timeout timeout);
 
     /**
-     * Enumerates the only application-level consent outcomes.
-     *
-     * @author Kimi Liu
-     */
-    enum Status {
-
-        /**
-         * The subject approved a non-empty subset of requested scopes.
-         */
-        APPROVED,
-
-        /**
-         * The subject denied the consent interaction.
-         */
-        DENIED
-
-    }
-
-    /**
      * Carries the minimum validated, non-secret authorization context displayed by an external consent implementation.
      *
      * @param sourceId    exact configured Source owning the authorization server
@@ -105,7 +86,6 @@ public interface ConsentService {
      * @param redirectUri validated redirect URI lexical value
      * @param scopes      non-empty requested OAuth scope-token set
      * @param resources   ordered requested resource indicators
-     * @author Kimi Liu
      */
     record Request(String sourceId, String providerId, Subject.Reference subject, String clientId, String clientName,
             String redirectUri, Set<String> scopes, List<String> resources) {
@@ -146,7 +126,6 @@ public interface ConsentService {
      * @param request       immutable authorization context presented for decision
      * @param status        explicit approval or denial
      * @param grantedScopes exact approved scope subset, empty for denial
-     * @author Kimi Liu
      */
     record Decision(Request request, Status status, Set<String> grantedScopes) {
 
@@ -206,7 +185,6 @@ public interface ConsentService {
      * @param resources  ordered authorized resource indicators
      * @param grantedAt  instant at which authorization was granted
      * @param expiresAt  optional exclusive expiration instant
-     * @author Kimi Liu
      */
     record Snapshot(String sourceId, String providerId, Subject.Reference subject, String clientId, Set<String> scopes,
             List<String> resources, Instant grantedAt, Optional<Instant> expiresAt) {
@@ -245,6 +223,18 @@ public interface ConsentService {
         }
 
         /**
+         * Tests whether this consent snapshot is active at an exact instant.
+         *
+         * @param instant evaluation instant
+         * @return whether the instant lies inside the grant interval
+         */
+        public boolean activeAt(final Instant instant) {
+            Assert.notNull(instant, "Consent evaluation instant must not be null");
+            final Instant expiration = expiresAt.getOrNull();
+            return !instant.isBefore(grantedAt) && (expiration == null || instant.isBefore(expiration));
+        }
+
+        /**
          * Validates and freezes ordered unique resource indicators.
          *
          * @param values resource indicators to copy
@@ -262,18 +252,6 @@ public interface ConsentService {
             return List.copyOf(values);
         }
 
-        /**
-         * Tests whether this consent snapshot is active at an exact instant.
-         *
-         * @param instant evaluation instant
-         * @return whether the instant lies inside the grant interval
-         */
-        public boolean activeAt(final Instant instant) {
-            Assert.notNull(instant, "Consent evaluation instant must not be null");
-            final Instant expiration = expiresAt.getOrNull();
-            return !instant.isBefore(grantedAt) && (expiration == null || instant.isBefore(expiration));
-        }
-
     }
 
     /**
@@ -282,7 +260,6 @@ public interface ConsentService {
      * @param decision  approved bounded consent decision
      * @param grantedAt instant at which the grant was made
      * @param expiresAt optional exclusive expiration instant
-     * @author Kimi Liu
      */
     record Save(Decision decision, Instant grantedAt, Optional<Instant> expiresAt) {
 
@@ -308,6 +285,23 @@ public interface ConsentService {
                 throw new ValidateException("Recorded consent expiration must be later than its grant instant");
             }
         }
+
+    }
+
+    /**
+     * Enumerates the only application-level consent outcomes.
+     */
+    enum Status {
+
+        /**
+         * The subject approved a non-empty subset of requested scopes.
+         */
+        APPROVED,
+
+        /**
+         * The subject denied the consent interaction.
+         */
+        DENIED
 
     }
 

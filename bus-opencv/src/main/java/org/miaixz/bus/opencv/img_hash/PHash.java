@@ -21,6 +21,12 @@ package org.miaixz.bus.opencv.img_hash;
 
 /**
  * A perceptual image hash algorithm based on a frequency-domain image representation.
+ * <p>
+ * Use create() to obtain a native algorithm instance, then the inherited compute() and compare() methods to generate or
+ * compare hashes. Hash parameters and comparison metrics are algorithm-specific; Algorithm registers the native binding
+ * handle for cleanup.
+ *
+ * @author Kimi Liu
  */
 public class PHash extends ImgHashBase {
 
@@ -45,7 +51,7 @@ public class PHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured PHash instance using the supplied options.
+     * Creates a native PHash image-hash algorithm.
      *
      * @return a new {@code PHash} wrapper configured with the selected options
      */

@@ -81,16 +81,6 @@ public final class RouteErrorResolver implements HandlerExceptionResolver, Order
     }
 
     /**
-     * Uses the application's optional shared error boundary.
-     *
-     * @param boundary classifier and observer for MVC
-     */
-    @Autowired(required = false)
-    public void setErrorBoundary(ErrorBoundary boundary) {
-        this.delegate = new MvcRouteErrorResolver(this.policy == null ? null : this.policy.compiled(), boundary);
-    }
-
-    /**
      * Gives route-specific handling precedence over the standard MVC exception resolver chain.
      *
      * @return the highest resolver precedence
@@ -118,6 +108,16 @@ public final class RouteErrorResolver implements HandlerExceptionResolver, Order
             @Nullable Object handler,
             Exception exception) {
         return this.delegate.resolve(request, response, exception);
+    }
+
+    /**
+     * Uses the application's optional shared error boundary.
+     *
+     * @param boundary classifier and observer for MVC
+     */
+    @Autowired(required = false)
+    public void setErrorBoundary(ErrorBoundary boundary) {
+        this.delegate = new MvcRouteErrorResolver(this.policy == null ? null : this.policy.compiled(), boundary);
     }
 
 }

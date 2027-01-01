@@ -1,65 +1,6 @@
 {
   "reflection": [
     {
-      "type": "jakarta.mail.Message",
-      "methods": [
-        {
-          "name": "addRecipient",
-          "parameterTypes": [
-            "jakarta.mail.Message$RecipientType",
-            "jakarta.mail.Address"
-          ]
-        },
-        {
-          "name": "getFolder",
-          "parameterTypes": []
-        },
-        {
-          "name": "getMessageNumber",
-          "parameterTypes": []
-        },
-        {
-          "name": "getSession",
-          "parameterTypes": []
-        },
-        {
-          "name": "isExpunged",
-          "parameterTypes": []
-        },
-        {
-          "name": "match",
-          "parameterTypes": [
-            "jakarta.mail.search.SearchTerm"
-          ]
-        },
-        {
-          "name": "setFlag",
-          "parameterTypes": [
-            "jakarta.mail.Flags$Flag",
-            "boolean"
-          ]
-        },
-        {
-          "name": "setRecipient",
-          "parameterTypes": [
-            "jakarta.mail.Message$RecipientType",
-            "jakarta.mail.Address"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "jakarta.mail.Part",
-      "fields": [
-        {
-          "name": "ATTACHMENT"
-        },
-        {
-          "name": "INLINE"
-        }
-      ]
-    },
-    {
       "type": "jakarta.mail.internet.MimeMessage",
       "methods": [
         {
@@ -443,6 +384,65 @@
           "parameterTypes": [
             "java.io.OutputStream"
           ]
+        }
+      ]
+    },
+    {
+      "type": "jakarta.mail.Message",
+      "methods": [
+        {
+          "name": "addRecipient",
+          "parameterTypes": [
+            "jakarta.mail.Message$RecipientType",
+            "jakarta.mail.Address"
+          ]
+        },
+        {
+          "name": "getFolder",
+          "parameterTypes": []
+        },
+        {
+          "name": "getMessageNumber",
+          "parameterTypes": []
+        },
+        {
+          "name": "getSession",
+          "parameterTypes": []
+        },
+        {
+          "name": "isExpunged",
+          "parameterTypes": []
+        },
+        {
+          "name": "match",
+          "parameterTypes": [
+            "jakarta.mail.search.SearchTerm"
+          ]
+        },
+        {
+          "name": "setFlag",
+          "parameterTypes": [
+            "jakarta.mail.Flags$Flag",
+            "boolean"
+          ]
+        },
+        {
+          "name": "setRecipient",
+          "parameterTypes": [
+            "jakarta.mail.Message$RecipientType",
+            "jakarta.mail.Address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "jakarta.mail.Part",
+      "fields": [
+        {
+          "name": "ATTACHMENT"
+        },
+        {
+          "name": "INLINE"
         }
       ]
     }

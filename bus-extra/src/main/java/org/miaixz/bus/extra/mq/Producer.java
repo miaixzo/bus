@@ -30,6 +30,15 @@ import java.io.Closeable;
 public interface Producer extends Closeable {
 
     /**
+     * Reports whether the broker adapter preserves headers in its native message metadata.
+     *
+     * @return whether header-bearing messages can be delivered intact
+     */
+    default boolean headers() {
+        return false;
+    }
+
+    /**
      * Sends a {@link Message} to the configured MQ topic or destination. The implementation of this method will handle
      * the actual transmission of the message.
      *

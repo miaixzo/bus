@@ -52,6 +52,17 @@ public class ArtifactsFile implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the filename.
      *
      * @return the result
@@ -59,16 +70,6 @@ public class ArtifactsFile implements Serializable {
 
     public String getFilename() {
         return filename;
-    }
-
-    /**
-     * Sets the filename.
-     *
-     * @param filename the filename value
-     */
-
-    public void setFilename(String filename) {
-        this.filename = filename;
     }
 
     /**
@@ -82,6 +83,16 @@ public class ArtifactsFile implements Serializable {
     }
 
     /**
+     * Sets the filename.
+     *
+     * @param filename the filename value
+     */
+
+    public void setFilename(String filename) {
+        this.filename = filename;
+    }
+
+    /**
      * Sets the size.
      *
      * @param size the size value
@@ -89,17 +100,6 @@ public class ArtifactsFile implements Serializable {
 
     public void setSize(Long size) {
         this.size = size;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

@@ -55,6 +55,19 @@ public class ExcludeBeanNameAutoProxy extends BeanNameAutoProxyCreator {
     }
 
     /**
+     * Determines if the given bean name matches any of the configured mapped names and is not excluded by the
+     * {@code excludeBeanNames} list.
+     *
+     * @param beanName   The name of the bean to check.
+     * @param mappedName The mapped name pattern to match against.
+     * @return {@code true} if the bean matches and is not excluded, {@code false} otherwise.
+     */
+    @Override
+    protected boolean isMatch(String beanName, String mappedName) {
+        return super.isMatch(beanName, mappedName) && !isExcluded(beanName);
+    }
+
+    /**
      * Sets the names of beans that should NOT be automatically wrapped with a proxy.
      * <p>
      * Scope can be specified using a wildcard at the end (e.g., "myBean,tx*") to match beans named "myBean" and all
@@ -72,19 +85,6 @@ public class ExcludeBeanNameAutoProxy extends BeanNameAutoProxyCreator {
         for (String mappedName : beanNames) {
             this.excludeBeanNames.add(mappedName.strip());
         }
-    }
-
-    /**
-     * Determines if the given bean name matches any of the configured mapped names and is not excluded by the
-     * {@code excludeBeanNames} list.
-     *
-     * @param beanName   The name of the bean to check.
-     * @param mappedName The mapped name pattern to match against.
-     * @return {@code true} if the bean matches and is not excluded, {@code false} otherwise.
-     */
-    @Override
-    protected boolean isMatch(String beanName, String mappedName) {
-        return super.isMatch(beanName, mappedName) && !isExcluded(beanName);
     }
 
     /**

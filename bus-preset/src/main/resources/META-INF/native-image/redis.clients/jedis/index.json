@@ -1,0 +1,17 @@
+[
+  {
+    "latest": true,
+    "metadata-version": "8.0.0",
+    "source-code-url": "https://repo.maven.apache.org/maven2/redis/clients/jedis/$version$/jedis-$version$-sources.jar",
+    "repository-url": "https://github.com/redis/jedis",
+    "documentation-url": "https://repo.maven.apache.org/maven2/redis/clients/jedis/$version$/jedis-$version$-javadoc.jar",
+    "description": "Jedis is a Java client for Redis that supports standalone connections, connection pooling, and Redis Cluster.",
+    "tested-versions": [
+      "8.0.0",
+      "8.0.2"
+    ],
+    "allowed-packages": [
+      "redis.clients.jedis"
+    ]
+  }
+]

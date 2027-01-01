@@ -41,28 +41,6 @@ import org.miaixz.bus.validate.nimble.ReflectMatcher;
 public @interface Reflect {
 
     /**
-     * The target class on which the reflective method call is performed.
-     *
-     * @return the target class.
-     */
-    @Filler("target")
-    Class<?> target();
-
-    /**
-     * The name of the method to be executed via reflection.
-     *
-     * @return the method name.
-     */
-    String method();
-
-    /**
-     * An array of validator names that will be used to validate the result of the reflective method invocation.
-     *
-     * @return an array of validator names.
-     */
-    String[] validator() default {};
-
-    /**
      * The error code to be used when validation fails.
      *
      * @return the error code.
@@ -77,6 +55,13 @@ public @interface Reflect {
     String desc() default ErrorCode._REFLECT_VALUE;
 
     /**
+     * The name of the field being validated.
+     *
+     * @return the field name.
+     */
+    String field() default Builder.DEFAULT_FIELD;
+
+    /**
      * The validation groups this constraint belongs to.
      *
      * @return an array of group names.
@@ -84,10 +69,25 @@ public @interface Reflect {
     String[] group() default {};
 
     /**
-     * The name of the field being validated.
+     * The name of the method to be executed via reflection.
      *
-     * @return the field name.
+     * @return the method name.
      */
-    String field() default Builder.DEFAULT_FIELD;
+    String method();
+
+    /**
+     * The target class on which the reflective method call is performed.
+     *
+     * @return the target class.
+     */
+    @Filler("target")
+    Class<?> target();
+
+    /**
+     * An array of validator names that will be used to validate the result of the reflective method invocation.
+     *
+     * @return an array of validator names.
+     */
+    String[] validator() default {};
 
 }

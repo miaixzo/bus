@@ -33,6 +33,26 @@ import reactor.core.publisher.Mono;
 public interface LlmProvider {
 
     /**
+     * Sends a non-streaming chat completion request to the LLM service.
+     *
+     * @param request The LLM request containing messages, model, and parameters.
+     * @return A {@link Mono} emitting the complete response.
+     */
+    Mono<LlmResponse> chat(LlmRequest request);
+
+    /**
+     * Sends a chat request using a per-call Authorization header when the provider supports relaying it.
+     *
+     * @param request       chat completion request
+     * @param authorization caller's standard Authorization value, or null for the configured credential
+     * @return completed chat response
+     */
+    default Mono<LlmResponse> chat(LlmRequest request, String authorization) {
+        return authorization == null ? chat(request)
+                : Mono.error(new UnsupportedOperationException("Provider does not support Authorization relay"));
+    }
+
+    /**
      * Gets the type of this provider (e.g., "vllm", "ollama", "openai").
      *
      * @return The provider type.
@@ -57,11 +77,15 @@ public interface LlmProvider {
     Flux<String> stream(LlmRequest request);
 
     /**
-     * Sends a non-streaming chat completion request to the LLM service.
+     * Streams a chat response using a per-call Authorization header when the provider supports relaying it.
      *
-     * @param request The LLM request containing messages, model, and parameters.
-     * @return A {@link Mono} emitting the complete response.
+     * @param request       chat completion request
+     * @param authorization caller's standard Authorization value, or null for the configured credential
+     * @return provider stream
      */
-    Mono<LlmResponse> chat(LlmRequest request);
+    default Flux<String> stream(LlmRequest request, String authorization) {
+        return authorization == null ? stream(request)
+                : Flux.error(new UnsupportedOperationException("Provider does not support Authorization relay"));
+    }
 
 }

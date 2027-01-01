@@ -27,13 +27,6 @@ package org.miaixz.bus.logger.magic.level;
 public interface Error {
 
     /**
-     * Checks if logging at the ERROR level is enabled.
-     *
-     * @return {@code true} if ERROR level is enabled, {@code false} otherwise.
-     */
-    boolean isErrorEnabled();
-
-    /**
      * Logs a throwable at the ERROR level.
      *
      * @param t the throwable to log.
@@ -66,5 +59,12 @@ public interface Error {
      * @param args   the arguments for the message format.
      */
     void error(String fqcn, Throwable t, String format, Object... args);
+
+    /**
+     * Checks if logging at the ERROR level is enabled.
+     *
+     * @return {@code true} if ERROR level is enabled, {@code false} otherwise.
+     */
+    boolean isErrorEnabled();
 
 }

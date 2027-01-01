@@ -22,7 +22,7 @@ package org.miaixz.bus.image.galaxy.data;
 import org.miaixz.bus.image.Tag;
 
 /**
- * Represents the StandardElementDictionary type.
+ * Built-in standard DICOM tag dictionary providing VRs, keywords and related date/time tag mappings.
  *
  * @author Kimi Liu
  */
@@ -38,6 +38,142 @@ public class StandardElementDictionary extends ElementDictionary {
      */
     public StandardElementDictionary() {
         super(null, Tag.class);
+    }
+
+    /**
+     * Executes the da tag of operation.
+     *
+     * @param tmTag the tm tag.
+     * @return the operation result.
+     */
+    public int daTagOf(int tmTag) {
+        switch (tmTag) {
+            case 524307:
+                return 524306;
+
+            case 524336:
+                return 524320;
+
+            case 524337:
+                return 524321;
+
+            case 524338:
+                return 524322;
+
+            case 524339:
+                return 524323;
+
+            case 524340:
+                return 524324;
+
+            case 524341:
+                return 524325;
+
+            case 1048626:
+                return 1048624;
+
+            case 1576980:
+                return 1576978;
+
+            case 1577473:
+                return 1577472;
+
+            case 1601550:
+                return 1601548;
+
+            case 2110469:
+                return 2110467;
+
+            case 3276851:
+                return 3276850;
+
+            case 3276853:
+                return 3276852;
+
+            case 3280897:
+                return 3280896;
+
+            case 3280913:
+                return 3280912;
+
+            case 3280961:
+                return 3280960;
+
+            case 3280977:
+                return 3280976;
+
+            case 3670043:
+                return 3670042;
+
+            case 3670045:
+                return 3670044;
+
+            case 3670049:
+                return 3670048;
+
+            case 3670066:
+                return 3670064;
+
+            case 4194307:
+                return 4194306;
+
+            case 4194309:
+                return 4194308;
+
+            case 4194885:
+                return 4194884;
+
+            case 4194897:
+                return 4194896;
+
+            case 4202501:
+                return 4202500;
+
+            case 4235554:
+                return 4235553;
+
+            case 7340163:
+                return 7340162;
+
+            case 553648208:
+                return 553648192;
+
+            case 805699593:
+                return 805699592;
+
+            case 805830693:
+                return 805830692;
+
+            case 805831012:
+                return 805831010;
+
+            case 805831016:
+                return 805831014;
+
+            case 805831249:
+                return 805831248;
+
+            case 805961735:
+                return 805961734;
+
+            case 805962286:
+                return 805962284;
+
+            case 806223877:
+                return 806223876;
+
+            case 1074266369:
+                return 1074266368;
+
+            case 1074266377:
+                return 1074266376;
+
+            case 1074266387:
+                return 1074266386;
+
+            default:
+                return 0;
+        }
     }
 
     /**
@@ -180,142 +316,6 @@ public class StandardElementDictionary extends ElementDictionary {
 
             case 1074266386:
                 return 1074266387;
-
-            default:
-                return 0;
-        }
-    }
-
-    /**
-     * Executes the da tag of operation.
-     *
-     * @param tmTag the tm tag.
-     * @return the operation result.
-     */
-    public int daTagOf(int tmTag) {
-        switch (tmTag) {
-            case 524307:
-                return 524306;
-
-            case 524336:
-                return 524320;
-
-            case 524337:
-                return 524321;
-
-            case 524338:
-                return 524322;
-
-            case 524339:
-                return 524323;
-
-            case 524340:
-                return 524324;
-
-            case 524341:
-                return 524325;
-
-            case 1048626:
-                return 1048624;
-
-            case 1576980:
-                return 1576978;
-
-            case 1577473:
-                return 1577472;
-
-            case 1601550:
-                return 1601548;
-
-            case 2110469:
-                return 2110467;
-
-            case 3276851:
-                return 3276850;
-
-            case 3276853:
-                return 3276852;
-
-            case 3280897:
-                return 3280896;
-
-            case 3280913:
-                return 3280912;
-
-            case 3280961:
-                return 3280960;
-
-            case 3280977:
-                return 3280976;
-
-            case 3670043:
-                return 3670042;
-
-            case 3670045:
-                return 3670044;
-
-            case 3670049:
-                return 3670048;
-
-            case 3670066:
-                return 3670064;
-
-            case 4194307:
-                return 4194306;
-
-            case 4194309:
-                return 4194308;
-
-            case 4194885:
-                return 4194884;
-
-            case 4194897:
-                return 4194896;
-
-            case 4202501:
-                return 4202500;
-
-            case 4235554:
-                return 4235553;
-
-            case 7340163:
-                return 7340162;
-
-            case 553648208:
-                return 553648192;
-
-            case 805699593:
-                return 805699592;
-
-            case 805830693:
-                return 805830692;
-
-            case 805831012:
-                return 805831010;
-
-            case 805831016:
-                return 805831014;
-
-            case 805831249:
-                return 805831248;
-
-            case 805961735:
-                return 805961734;
-
-            case 805962286:
-                return 805962284;
-
-            case 806223877:
-                return 806223876;
-
-            case 1074266369:
-                return 1074266368;
-
-            case 1074266377:
-                return 1074266376;
-
-            case 1074266387:
-                return 1074266386;
 
             default:
                 return 0;
@@ -492,6 +492,7 @@ public class StandardElementDictionary extends ElementDictionary {
                 case 1327239:
                 case 1327249:
                 case 1327258:
+                case 1327366:
                 case 1572882:
                 case 1572884:
                 case 1572902:
@@ -1706,6 +1707,7 @@ public class StandardElementDictionary extends ElementDictionary {
                 case 2134103:
                 case 2134312:
                 case 2134359:
+                case 2134376:
                 case 2134568:
                 case 2233648:
                 case 2233922:
@@ -3934,6 +3936,7 @@ public class StandardElementDictionary extends ElementDictionary {
                 case 525321:
                 case 525323:
                 case 528784:
+                case 1048647:
                 case 2654176:
                 case 4210803:
                 case 4251664:
@@ -4469,6 +4472,7 @@ public class StandardElementDictionary extends ElementDictionary {
                 case 1327196:
                 case 1327218:
                 case 1327259:
+                case 1335333:
                 case 1572922:
                 case 1609856:
                 case 1610117:

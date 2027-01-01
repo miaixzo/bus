@@ -25,7 +25,6 @@ import java.util.Set;
 import org.miaixz.bus.auth.Capability;
 import org.miaixz.bus.auth.Credential;
 import org.miaixz.bus.auth.Endpoint;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.Scheme;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
@@ -40,7 +39,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the Taobao OAuth 2.0 browser Vendor manifest.
@@ -113,10 +111,12 @@ public class TaobaoManifest implements VendorManifest<TaobaoOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
-            new VendorTargets(
+            new VendorTargets(Optional.of(
+                    VendorTargets.Fixed
+                            .of("https://oauth.taobao.com/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed("https://oauth.taobao.com/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
-                    Optional.of(fixed("https://oauth.taobao.com/token", Http.Method.POST, CLIENT_SECRET_QUERY)),
+                            VendorTargets.Fixed
+                                    .of("https://oauth.taobao.com/token", Http.Method.POST, CLIENT_SECRET_QUERY)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.empty(), Optional.empty()),
             CAPABILITIES, DEVIATIONS);
@@ -126,23 +126,51 @@ public class TaobaoManifest implements VendorManifest<TaobaoOptions> {
      */
     public TaobaoManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**
-     * Creates one fixed Taobao HTTPS endpoint.
+     * Returns non-sensitive Taobao presentation metadata.
      *
-     * @param value          exact credential-free endpoint URL
-     * @param method         operation HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
+     * @return immutable Taobao management metadata
      */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Taobao", "Taobao account authorization", "taobao");
+    }
+
+    /**
+     * Resolves the exact default Taobao manifest.
+     *
+     * @param variant requested Taobao variant
+     * @return immutable default manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Taobao Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Taobao variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Taobao routing identifier.
+     *
+     * @return Taobao platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -167,51 +195,6 @@ public class TaobaoManifest implements VendorManifest<TaobaoOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Taobao routing identifier.
-     *
-     * @return Taobao platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Taobao presentation metadata.
-     *
-     * @return immutable Taobao management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Taobao", "Taobao account authorization", "taobao");
-    }
-
-    /**
-     * Returns the sole supported Taobao variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact default Taobao manifest.
-     *
-     * @param variant requested Taobao variant
-     * @return immutable default manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Taobao Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

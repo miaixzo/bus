@@ -62,43 +62,14 @@ public class WikiAttachment implements Serializable {
     }
 
     /**
-     * Returns the file name.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getFileName() {
-        return fileName;
-    }
-
-    /**
-     * Sets the file name.
-     *
-     * @param fileName the file name value
-     */
-
-    public void setFileName(String fileName) {
-        this.fileName = fileName;
-    }
-
-    /**
-     * Returns the file path.
-     *
-     * @return the result
-     */
-
-    public String getFilePath() {
-        return filePath;
-    }
-
-    /**
-     * Sets the file path.
-     *
-     * @param filePath the file path value
-     */
-
-    public void setFilePath(String filePath) {
-        this.filePath = filePath;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -112,13 +83,23 @@ public class WikiAttachment implements Serializable {
     }
 
     /**
-     * Sets the branch.
+     * Returns the file name.
      *
-     * @param branch the branch value
+     * @return the result
      */
 
-    public void setBranch(String branch) {
-        this.branch = branch;
+    public String getFileName() {
+        return fileName;
+    }
+
+    /**
+     * Returns the file path.
+     *
+     * @return the result
+     */
+
+    public String getFilePath() {
+        return filePath;
     }
 
     /**
@@ -132,6 +113,36 @@ public class WikiAttachment implements Serializable {
     }
 
     /**
+     * Sets the branch.
+     *
+     * @param branch the branch value
+     */
+
+    public void setBranch(String branch) {
+        this.branch = branch;
+    }
+
+    /**
+     * Sets the file name.
+     *
+     * @param fileName the file name value
+     */
+
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
+    }
+
+    /**
+     * Sets the file path.
+     *
+     * @param filePath the file path value
+     */
+
+    public void setFilePath(String filePath) {
+        this.filePath = filePath;
+    }
+
+    /**
      * Sets the link.
      *
      * @param link the link value
@@ -142,20 +153,7 @@ public class WikiAttachment implements Serializable {
     }
 
     /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
-    }
-
-    /**
-     * The link class.
-     *
-     * @author Kimi Liu
+     * Contains the attachment URL and the Markdown that can be used to embed or link it.
      */
     public static class Link implements Serializable {
 
@@ -180,23 +178,14 @@ public class WikiAttachment implements Serializable {
         }
 
         /**
-         * Returns the url.
+         * Returns the string.
          *
          * @return the result
          */
 
-        public String getUrl() {
-            return url;
-        }
-
-        /**
-         * Sets the url.
-         *
-         * @param url the url value
-         */
-
-        public void setUrl(String url) {
-            this.url = url;
+        @Override
+        public String toString() {
+            return (JacksonJson.toJsonString(this));
         }
 
         /**
@@ -210,6 +199,16 @@ public class WikiAttachment implements Serializable {
         }
 
         /**
+         * Returns the url.
+         *
+         * @return the result
+         */
+
+        public String getUrl() {
+            return url;
+        }
+
+        /**
          * Sets the markdown.
          *
          * @param markdown the markdown value
@@ -220,14 +219,13 @@ public class WikiAttachment implements Serializable {
         }
 
         /**
-         * Returns the string.
+         * Sets the url.
          *
-         * @return the result
+         * @param url the url value
          */
 
-        @Override
-        public String toString() {
-            return (JacksonJson.toJsonString(this));
+        public void setUrl(String url) {
+            this.url = url;
         }
 
     }

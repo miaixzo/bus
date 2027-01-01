@@ -34,6 +34,11 @@ import java.security.Provider;
 public interface BouncyCastleProvider {
 
     /**
+     * JCA name shared by provider lookup and the disabled-provider policy.
+     */
+    String NAME = "BC";
+
+    /**
      * Creates and returns a {@link java.security.Provider} instance, typically a Bouncy Castle provider.
      *
      * @return A {@link java.security.Provider} instance.

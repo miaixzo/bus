@@ -20,9 +20,9 @@
 package org.miaixz.bus.cache.nimble;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 
 import jakarta.annotation.PreDestroy;
 
@@ -30,27 +30,25 @@ import org.miaixz.bus.cache.Builder;
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Serializer;
 import org.miaixz.bus.cache.magic.CacheExpire;
+import org.miaixz.bus.cache.nimble.internal.RedisBackends.Lifecycle;
 import org.miaixz.bus.cache.serialize.Hessian2Serializer;
-import org.miaixz.bus.core.center.function.RunnableX;
-import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Symbol;
-import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.logger.Logger;
 
 import redis.clients.jedis.Jedis;
-import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.Pipeline;
+import redis.clients.jedis.RedisClient;
 import redis.clients.jedis.params.ScanParams;
 import redis.clients.jedis.params.SetParams;
 import redis.clients.jedis.resps.ScanResult;
+import redis.clients.jedis.util.Pool;
 
 /**
  * A Redis-based implementation of {@link CacheX} for a single-node setup.
  * <p>
- * This class uses a {@link JedisPool} to provide a distributed caching solution. It handles the serialization and
- * deserialization of cache values. The lifecycle of the {@code JedisPool} is managed via the {@link PreDestroy}
- * annotation, ensuring resources are released.
+ * Each operation borrows one connection and returns it on close. The cache owns the client or session pool, while the
+ * optional executor remains owned by the caller.
  * </p>
  *
  * @param <K> The type of keys, which are assumed to be convertible to {@link String}.
@@ -65,190 +63,63 @@ public class RedisCache<K, V> implements CacheX<K, V>, AutoCloseable {
     private final Serializer serializer;
 
     /**
-     * The connection pool for Jedis instances.
+     * Borrows a command session whose close method returns the connection to its owner.
      */
-    private final JedisPool jedisPool;
+    private final Supplier<Jedis> sessions;
 
     /**
-     * Optional caller-owned executor that enables the atomic asynchronous entry points.
+     * Per-cache command admission and shutdown coordination.
      */
-    private final Executor executor;
-
-    /**
-     * Monitor guarding asynchronous admission and resource shutdown.
-     */
-    private final Object lifecycle = new Object();
-
-    /**
-     * Number of admitted asynchronous commands that have not completed.
-     */
-    private int inFlight;
-
-    /**
-     * Whether pool shutdown has been submitted to the executor.
-     */
-    private boolean closeScheduled;
-
-    /**
-     * Shared asynchronous close completion, or {@code null} before close begins.
-     */
-    private CompletableFuture<Void> closeFuture;
+    private final Lifecycle lifecycle;
 
     /**
      * Constructs a {@code RedisCache} with a given Jedis pool and a default {@link Hessian2Serializer}.
      *
-     * @param jedisPool The configured {@link JedisPool}.
+     * @param pool Jedis session pool owned by this cache
      */
-    public RedisCache(JedisPool jedisPool) {
-        this(jedisPool, new Hessian2Serializer());
+    public RedisCache(Pool<Jedis> pool) {
+        this(pool, new Hessian2Serializer());
     }
 
     /**
      * Constructs a {@code RedisCache} with a given Jedis pool and a custom serializer.
      *
-     * @param jedisPool  The configured {@link JedisPool}.
+     * @param pool       Jedis session pool owned by this cache
      * @param serializer The {@link Serializer} to use for value serialization.
      */
-    public RedisCache(JedisPool jedisPool, Serializer serializer) {
-        this(jedisPool, serializer, null);
+    public RedisCache(Pool<Jedis> pool, Serializer serializer) {
+        this(pool, serializer, null);
     }
 
     /**
      * Constructs a Redis cache with atomic asynchronous operations executed by a caller-owned executor.
      *
-     * @param jedisPool  configured Jedis pool owned by this cache
+     * @param pool       configured Jedis pool owned by this cache
      * @param serializer serializer used for values
-     * @param executor   caller-owned executor for blocking Redis commands
+     * @param executor   caller-owned executor for blocking Redis commands, or {@code null} for synchronous access
      */
-    public RedisCache(JedisPool jedisPool, Serializer serializer, Executor executor) {
-        this.jedisPool = jedisPool;
+    public RedisCache(Pool<Jedis> pool, Serializer serializer, Executor executor) {
+        this(() -> pool.getResource(), () -> {
+            if (executor != null) {
+                pool.close();
+            } else if (pool != null && !pool.isClosed()) {
+                pool.destroy();
+            }
+        }, serializer, executor);
+    }
+
+    /**
+     * Shares command and shutdown handling between current clients and existing pool callers.
+     *
+     * @param sessions   supplier of borrowed command sessions
+     * @param shutdown   action that closes the owner of the sessions
+     * @param serializer serializer for cached values
+     * @param executor   optional caller-owned executor
+     */
+    private RedisCache(Supplier<Jedis> sessions, Runnable shutdown, Serializer serializer, Executor executor) {
+        this.sessions = sessions;
         this.serializer = serializer;
-        this.executor = executor;
-    }
-
-    /**
-     * Validates the positive TTL required by atomic create and replace.
-     *
-     * @param ttlMillis time to live in milliseconds
-     */
-    private static void requirePositiveTtl(long ttlMillis) {
-        if (ttlMillis <= 0L) {
-            throw new IllegalArgumentException("ttlMillis must be greater than zero");
-        }
-    }
-
-    /**
-     * Encodes one key using the framework UTF-8 constant.
-     *
-     * @param key cache key
-     * @return UTF-8 key bytes
-     */
-    private static byte[] keyBytes(Object key) {
-        return Objects.requireNonNull(key, "key").toString().getBytes(Charset.UTF_8);
-    }
-
-    /**
-     * Copies mutable byte arrays while preserving other value types.
-     *
-     * @param value source value
-     * @param <T>   value type
-     * @return defensive byte-array copy or the original non-array value
-     */
-    private static <T> T copyValue(T value) {
-        if (value instanceof byte[] bytes) {
-            return (T) Arrays.copyOf(bytes, bytes.length);
-        }
-        return value;
-    }
-
-    /**
-     * Reads a single value from the cache.
-     *
-     * @param key The key whose value to retrieve. It is converted to a string.
-     * @return The deserialized value, or {@code null} if the key does not exist.
-     */
-    @Override
-    public V read(K key) {
-        try (Jedis client = jedisPool.getResource()) {
-            byte[] bytes = client.get(key.toString().getBytes());
-            return bytes != null ? serializer.deserialize(bytes) : null;
-        }
-    }
-
-    /**
-     * Writes a single key-value pair to the cache with a specified expiration.
-     *
-     * @param key    The key to write. It is converted to a string.
-     * @param value  The value to be serialized and stored.
-     * @param expire The expiration time in milliseconds. If {@link CacheExpire#FOREVER}, the key will not expire.
-     */
-    @Override
-    public void write(K key, V value, long expire) {
-        try (Jedis client = jedisPool.getResource()) {
-            byte[] bytesValue = serializer.serialize(value);
-            if (expire == CacheExpire.FOREVER) {
-                client.set(key.toString().getBytes(), bytesValue);
-            } else {
-                client.psetex(key.toString().getBytes(), expire, bytesValue);
-            }
-        }
-    }
-
-    /**
-     * Reads multiple values from the cache in a batch.
-     *
-     * @param keys A collection of keys to retrieve. Each key is converted to a string.
-     * @return A map of keys to their deserialized values for all keys found in the cache.
-     */
-    @Override
-    public Map<K, V> read(Collection<K> keys) {
-        try (Jedis client = jedisPool.getResource()) {
-            List<byte[]> bytesValues = client.mget(Builder.toByteArray((Collection<String>) keys));
-            return (Map<K, V>) Builder.toObjectMap((Collection<String>) keys, bytesValues, this.serializer);
-        }
-    }
-
-    /**
-     * Writes multiple key-value pairs to the cache in a batch.
-     *
-     * @param keyValueMap A map of key-value pairs to store.
-     * @param expire      The expiration time in milliseconds. If {@link CacheExpire#FOREVER}, `MSET` is used.
-     *                    Otherwise, a pipeline of `PSETEX` commands is used.
-     */
-    @Override
-    public void write(Map<K, V> keyValueMap, long expire) {
-        try (Jedis client = jedisPool.getResource()) {
-            byte[][] kvs = Builder.toByteArray((Map<String, Object>) keyValueMap, serializer);
-            if (expire == CacheExpire.FOREVER) {
-                client.mset(kvs);
-            } else {
-                try (Pipeline pipeline = client.pipelined()) {
-                    for (int i = 0; i < kvs.length; i += 2) {
-                        pipeline.psetex(kvs[i], expire, kvs[i + 1]);
-                    }
-                    pipeline.sync();
-                }
-            }
-        }
-    }
-
-    /**
-     * Removes entries from the cache.
-     *
-     * @param keys The keys to remove.
-     */
-    @Override
-    public void remove(K... keys) {
-        if (keys.length == 0) {
-            return;
-        }
-        try (Jedis client = jedisPool.getResource()) {
-            byte[][] rawKeys = new byte[keys.length][];
-            for (int i = 0; i < keys.length; i++) {
-                rawKeys[i] = keys[i].toString().getBytes();
-            }
-            client.del(rawKeys);
-        }
+        this.lifecycle = new Lifecycle(executor, shutdown);
     }
 
     /**
@@ -261,10 +132,82 @@ public class RedisCache<K, V> implements CacheX<K, V>, AutoCloseable {
     @Override
     public void clear() {
         Logger.info(true, "Cache", "Redis cache clear started");
-        try (Jedis client = jedisPool.getResource()) {
+        try (Jedis client = sessions.get()) {
             client.flushDB();
         }
         Logger.info(false, "Cache", "Redis cache clear completed");
+    }
+
+    /**
+     * Closes the owned client. A managed callback returns without waiting for pending asynchronous work, even when
+     * different executors share a worker. Other callers wait for release.
+     */
+    @PreDestroy
+    @Override
+    public void close() {
+        lifecycle.close();
+    }
+
+    /**
+     * Atomically creates a serialized entry with NX and PX semantics.
+     *
+     * @param key       cache key
+     * @param value     cache value
+     * @param ttlMillis positive time to live in milliseconds
+     * @return stage containing whether the entry was created
+     */
+    @Override
+    public CompletionStage<Boolean> create(K key, V value, long ttlMillis) {
+        if (!lifecycle.asynchronous()) {
+            return CacheX.super.create(key, value, ttlMillis);
+        }
+        requirePositiveTtl(ttlMillis);
+        byte[] keyBytes = keyBytes(key);
+        byte[] valueBytes = serializer.serialize(copyValue(Objects.requireNonNull(value, "value")));
+        return lifecycle.submit(() -> {
+            try (Jedis client = sessions.get()) {
+                return client.set(keyBytes, valueBytes, SetParams.setParams().nx().px(ttlMillis)) != null;
+            }
+        });
+    }
+
+    /**
+     * Atomically deletes one entry.
+     *
+     * @param key cache key
+     * @return stage containing whether an entry was deleted
+     */
+    @Override
+    public CompletionStage<Boolean> delete(K key) {
+        if (!lifecycle.asynchronous()) {
+            return CacheX.super.delete(key);
+        }
+        byte[] keyBytes = keyBytes(key);
+        return lifecycle.submit(() -> {
+            try (Jedis client = sessions.get()) {
+                return client.del(keyBytes) == 1L;
+            }
+        });
+    }
+
+    /**
+     * Reads and deserializes one value on the caller-owned executor.
+     *
+     * @param key cache key
+     * @return stage containing a defensive value copy or {@code null}
+     */
+    @Override
+    public CompletionStage<V> get(K key) {
+        if (!lifecycle.asynchronous()) {
+            return CacheX.super.get(key);
+        }
+        byte[] keyBytes = keyBytes(key);
+        return lifecycle.submit(() -> {
+            try (Jedis client = sessions.get()) {
+                byte[] value = client.get(keyBytes);
+                return value == null ? null : copyValue(serializer.deserialize(value));
+            }
+        });
     }
 
     /**
@@ -279,51 +222,56 @@ public class RedisCache<K, V> implements CacheX<K, V>, AutoCloseable {
      */
     @Override
     public long increment(K key) {
-        try (Jedis client = jedisPool.getResource()) {
+        try (Jedis client = sessions.get()) {
             return client.incr(key.toString());
         }
     }
 
     /**
-     * Scans and returns all key-value pairs whose keys start with the given prefix.
-     * <p>
-     * Uses the non-blocking Redis {@code SCAN} cursor command followed by a batched {@code MGET} to retrieve values in
-     * minimal round-trips. {@code count(200)} is a hint to the server about scan granularity per cursor step.
-     * </p>
+     * Reads a single value from the cache.
      *
-     * @param prefix the key prefix to match
-     * @return a map of all matching key-value pairs
+     * @param key The key whose value to retrieve. It is converted to a string.
+     * @return The deserialized value, or {@code null} if the key does not exist.
      */
     @Override
-    public Map<K, V> scan(K prefix) {
-        Map<K, V> result = new LinkedHashMap<>();
-        String pattern = prefix.toString() + Symbol.STAR;
-        Logger.debug(true, "Cache", "Redis cache scan started: prefixPresent={}", prefix != null);
-        try (Jedis client = jedisPool.getResource()) {
-            String cursor = Symbol.ZERO;
-            ScanParams params = new ScanParams().match(pattern).count(200);
-            do {
-                ScanResult<String> batch = client.scan(cursor, params);
-                cursor = batch.getCursor();
-                List<String> batchKeys = batch.getResult();
-                if (!batchKeys.isEmpty()) {
-                    byte[][] rawKeys = batchKeys.stream().map(String::getBytes).toArray(byte[][]::new);
-                    List<byte[]> values = client.mget(rawKeys);
-                    for (int i = 0; i < batchKeys.size(); i++) {
-                        if (values.get(i) != null) {
-                            result.put((K) batchKeys.get(i), serializer.deserialize(values.get(i)));
-                        }
-                    }
-                }
-            } while (!Symbol.ZERO.equals(cursor));
+    public V read(K key) {
+        try (Jedis client = sessions.get()) {
+            byte[] bytes = client.get(key.toString().getBytes());
+            return bytes != null ? serializer.deserialize(bytes) : null;
         }
-        Logger.debug(
-                false,
-                "Cache",
-                "Redis cache scan completed: prefixPresent={}, resultCount={}",
-                prefix != null,
-                result.size());
-        return result;
+    }
+
+    /**
+     * Reads multiple values from the cache in a batch.
+     *
+     * @param keys A collection of keys to retrieve. Each key is converted to a string.
+     * @return A map of keys to their deserialized values for all keys found in the cache.
+     */
+    @Override
+    public Map<K, V> read(Collection<K> keys) {
+        try (Jedis client = sessions.get()) {
+            List<byte[]> bytesValues = client.mget(Builder.toByteArray((Collection<String>) keys));
+            return (Map<K, V>) Builder.toObjectMap((Collection<String>) keys, bytesValues, this.serializer);
+        }
+    }
+
+    /**
+     * Removes entries from the cache.
+     *
+     * @param keys The keys to remove.
+     */
+    @Override
+    public void remove(K... keys) {
+        if (keys.length == 0) {
+            return;
+        }
+        try (Jedis client = sessions.get()) {
+            byte[][] rawKeys = new byte[keys.length][];
+            for (int i = 0; i < keys.length; i++) {
+                rawKeys[i] = keys[i].toString().getBytes();
+            }
+            client.del(rawKeys);
+        }
     }
 
     /**
@@ -339,7 +287,7 @@ public class RedisCache<K, V> implements CacheX<K, V>, AutoCloseable {
      */
     @Override
     public boolean renew(K key, long expire) {
-        try (Jedis client = jedisPool.getResource()) {
+        try (Jedis client = sessions.get()) {
             boolean renewed = client.pexpire(key.toString(), expire) == 1L;
             Logger.debug(
                     false,
@@ -350,79 +298,6 @@ public class RedisCache<K, V> implements CacheX<K, V>, AutoCloseable {
                     renewed);
             return renewed;
         }
-    }
-
-    /**
-     * Atomically creates a serialized entry with NX and PX semantics.
-     *
-     * @param key       cache key
-     * @param value     cache value
-     * @param ttlMillis positive time to live in milliseconds
-     * @return stage containing whether the entry was created
-     */
-    @Override
-    public CompletionStage<Boolean> create(K key, V value, long ttlMillis) {
-        if (executor == null) {
-            return CacheX.super.create(key, value, ttlMillis);
-        }
-        requirePositiveTtl(ttlMillis);
-        byte[] keyBytes = keyBytes(key);
-        byte[] valueBytes = serializer.serialize(copyValue(Objects.requireNonNull(value, "value")));
-        return submit(() -> {
-            try (Jedis client = jedisPool.getResource()) {
-                return client.set(keyBytes, valueBytes, SetParams.setParams().nx().px(ttlMillis)) != null;
-            }
-        });
-    }
-
-    /**
-     * Reports whether a caller-owned executor was supplied for the complete atomic command set.
-     *
-     * @return {@code true} when asynchronous atomic operations are configured
-     */
-    @Override
-    public boolean supports() {
-        return executor != null;
-    }
-
-    /**
-     * Reads and deserializes one value on the caller-owned executor.
-     *
-     * @param key cache key
-     * @return stage containing a defensive value copy or {@code null}
-     */
-    @Override
-    public CompletionStage<V> get(K key) {
-        if (executor == null) {
-            return CacheX.super.get(key);
-        }
-        byte[] keyBytes = keyBytes(key);
-        return submit(() -> {
-            try (Jedis client = jedisPool.getResource()) {
-                byte[] value = client.get(keyBytes);
-                return value == null ? null : copyValue(serializer.deserialize(value));
-            }
-        });
-    }
-
-    /**
-     * Atomically reads, removes, and deserializes one value.
-     *
-     * @param key cache key
-     * @return stage containing the removed value or {@code null}
-     */
-    @Override
-    public CompletionStage<V> take(K key) {
-        if (executor == null) {
-            return CacheX.super.take(key);
-        }
-        byte[] keyBytes = keyBytes(key);
-        return submit(() -> {
-            try (Jedis client = jedisPool.getResource()) {
-                byte[] value = client.getDel(keyBytes);
-                return value == null ? null : copyValue(serializer.deserialize(value));
-            }
-        });
     }
 
     /**
@@ -467,8 +342,8 @@ public class RedisCache<K, V> implements CacheX<K, V>, AutoCloseable {
                         updateBytes,
                         ttlBytes,
                         serializer.serialize(copyValue(Objects.requireNonNull(guardValue, "guardValue"))));
-        return submit(() -> {
-            try (Jedis client = jedisPool.getResource()) {
+        return lifecycle.submit(() -> {
+            try (Jedis client = sessions.get()) {
                 byte[] script = ("if #KEYS == 2 and redis.call('GET', KEYS[2]) ~= ARGV[4] then return 0 end; "
                         + (expected == null ? "if redis.call('EXISTS', KEYS[1]) == 0 then "
                                 : "if redis.call('GET', KEYS[1]) == ARGV[1] then ")
@@ -480,142 +355,177 @@ public class RedisCache<K, V> implements CacheX<K, V>, AutoCloseable {
     }
 
     /**
-     * Atomically deletes one entry.
+     * Scans and returns all key-value pairs whose keys start with the given prefix.
+     * <p>
+     * Uses the non-blocking Redis {@code SCAN} cursor command followed by a batched {@code MGET} to retrieve values in
+     * minimal round-trips. {@code count(200)} is a hint to the server about scan granularity per cursor step.
+     * </p>
      *
-     * @param key cache key
-     * @return stage containing whether an entry was deleted
+     * @param prefix the key prefix to match
+     * @return a map of all matching key-value pairs
      */
     @Override
-    public CompletionStage<Boolean> delete(K key) {
-        if (executor == null) {
-            return CacheX.super.delete(key);
+    public Map<K, V> scan(K prefix) {
+        Map<K, V> result = new LinkedHashMap<>();
+        String pattern = prefix.toString() + Symbol.STAR;
+        Logger.debug(true, "Cache", "Redis cache scan started: prefixPresent={}", prefix != null);
+        try (Jedis client = sessions.get()) {
+            String cursor = Symbol.ZERO;
+            ScanParams params = new ScanParams().match(pattern).count(200);
+            do {
+                ScanResult<String> batch = client.scan(cursor, params);
+                cursor = batch.getCursor();
+                List<String> batchKeys = batch.getResult();
+                if (!batchKeys.isEmpty()) {
+                    byte[][] rawKeys = batchKeys.stream().map(String::getBytes).toArray(byte[][]::new);
+                    List<byte[]> values = client.mget(rawKeys);
+                    for (int i = 0; i < batchKeys.size(); i++) {
+                        if (values.get(i) != null) {
+                            result.put((K) batchKeys.get(i), serializer.deserialize(values.get(i)));
+                        }
+                    }
+                }
+            } while (!Symbol.ZERO.equals(cursor));
+        }
+        Logger.debug(
+                false,
+                "Cache",
+                "Redis cache scan completed: prefixPresent={}, resultCount={}",
+                prefix != null,
+                result.size());
+        return result;
+    }
+
+    /**
+     * Reports whether a caller-owned executor was supplied for the complete atomic command set.
+     *
+     * @return {@code true} when asynchronous atomic operations are configured
+     */
+    @Override
+    public boolean supports() {
+        return lifecycle.asynchronous();
+    }
+
+    /**
+     * Atomically reads, removes, and deserializes one value.
+     *
+     * @param key cache key
+     * @return stage containing the removed value or {@code null}
+     */
+    @Override
+    public CompletionStage<V> take(K key) {
+        if (!lifecycle.asynchronous()) {
+            return CacheX.super.take(key);
         }
         byte[] keyBytes = keyBytes(key);
-        return submit(() -> {
-            try (Jedis client = jedisPool.getResource()) {
-                return client.del(keyBytes) == 1L;
+        return lifecycle.submit(() -> {
+            try (Jedis client = sessions.get()) {
+                byte[] value = client.getDel(keyBytes);
+                return value == null ? null : copyValue(serializer.deserialize(value));
             }
         });
     }
 
     /**
-     * Closes and destroys the {@link JedisPool}, releasing all pooled connections.
-     * <p>
-     * Annotated with {@link PreDestroy} so a DI container invokes it automatically on bean destruction. Also implements
-     * {@link AutoCloseable} so the cache can be used in a try-with-resources block.
-     * </p>
+     * Writes a single key-value pair to the cache with a specified expiration.
+     *
+     * @param key    The key to write. It is converted to a string.
+     * @param value  The value to be serialized and stored.
+     * @param expire The expiration time in milliseconds. If {@link CacheExpire#FOREVER}, the key will not expire.
      */
-    @PreDestroy
     @Override
-    public void close() {
-        if (executor != null) {
-            beginClose().toCompletableFuture().join();
-            return;
-        }
-        if (null != jedisPool && !jedisPool.isClosed()) {
-            jedisPool.destroy();
+    public void write(K key, V value, long expire) {
+        try (Jedis client = sessions.get()) {
+            byte[] bytesValue = serializer.serialize(value);
+            if (expire == CacheExpire.FOREVER) {
+                client.set(key.toString().getBytes(), bytesValue);
+            } else {
+                client.set(key.toString().getBytes(), bytesValue, SetParams.setParams().px(expire));
+            }
         }
     }
 
     /**
-     * Begins an idempotent close sequence for atomic mode.
+     * Writes multiple key-value pairs to the cache in a batch.
      *
-     * @return shared close completion
+     * @param keyValueMap A map of key-value pairs to store.
+     * @param expire      The expiration time in milliseconds. If {@link CacheExpire#FOREVER}, `MSET` is used.
+     *                    Otherwise, the pipeline uses {@code SET} with {@code PX}.
      */
-    private CompletionStage<Void> beginClose() {
-        boolean schedule;
-        CompletableFuture<Void> result;
-        synchronized (lifecycle) {
-            if (closeFuture == null) {
-                closeFuture = new CompletableFuture<>();
-            }
-            result = closeFuture;
-            schedule = inFlight == 0 && !closeScheduled;
-            if (schedule) {
-                closeScheduled = true;
+    @Override
+    public void write(Map<K, V> keyValueMap, long expire) {
+        try (Jedis client = sessions.get()) {
+            byte[][] kvs = Builder.toByteArray((Map<String, Object>) keyValueMap, serializer);
+            if (expire == CacheExpire.FOREVER) {
+                client.mset(kvs);
+            } else {
+                try (Pipeline pipeline = client.pipelined()) {
+                    SetParams params = SetParams.setParams().px(expire);
+                    for (int i = 0; i < kvs.length; i += 2) {
+                        pipeline.set(kvs[i], kvs[i + 1], params);
+                    }
+                    pipeline.sync();
+                }
             }
         }
-        if (schedule) {
-            scheduleClose();
-        }
-        return result;
     }
 
     /**
-     * Executes one blocking Redis operation after lifecycle admission, using the caller-owned executor when present.
-     * Conditional replacement also uses this path synchronously for ordinary cache instances.
+     * Stops admission and releases the owned client after the last atomic command. Use this method from tasks submitted
+     * independently to the same executor.
      *
-     * @param command blocking Redis command
-     * @param <T>     result type
-     * @return independently completable operation stage
+     * @return a stage that reports closure without waiting for queued commands
      */
-    private <T> CompletionStage<T> submit(SupplierX<T> command) {
-        CompletableFuture<T> result = new CompletableFuture<>();
-        synchronized (lifecycle) {
-            if (closeFuture != null) {
-                return CompletableFuture.failedFuture(new IllegalStateException("Atomic cache is closed"));
-            }
-            inFlight++;
-        }
-        try {
-            RunnableX operation = () -> {
-                T value = null;
-                Throwable failure = null;
-                try {
-                    value = command.getting();
-                } catch (Throwable caught) {
-                    failure = caught;
-                }
-                finishOperation();
-                if (failure == null) {
-                    result.complete(value);
-                } else {
-                    result.completeExceptionally(failure);
-                }
-            };
-            if (executor == null)
-                FunctionKit.runUnwrapped(operation);
-            else
-                executor.execute(() -> FunctionKit.runUnwrapped(operation));
-        } catch (Throwable failure) {
-            finishOperation();
-            result.completeExceptionally(failure);
-        }
-        return result;
+    public CompletionStage<Void> closeAsync() {
+        return lifecycle.closeAsync();
     }
 
     /**
-     * Completes one admitted command and triggers deferred resource shutdown.
+     * Creates a cache backed by a standalone Redis client. Each command borrows from the client's pool.
+     *
+     * @param client     client owned by the cache
+     * @param serializer serializer for cached values
+     * @param executor   caller-owned executor, or {@code null} for synchronous access
+     * @param <K>        key type
+     * @param <V>        value type
+     * @return a cache that closes the supplied client on shutdown
      */
-    private void finishOperation() {
-        boolean schedule;
-        synchronized (lifecycle) {
-            inFlight--;
-            schedule = inFlight == 0 && closeFuture != null && !closeScheduled;
-            if (schedule) {
-                closeScheduled = true;
-            }
-        }
-        if (schedule) {
-            scheduleClose();
-        }
+    public static <K, V> RedisCache<K, V> of(RedisClient client, Serializer serializer, Executor executor) {
+        return new RedisCache<>(() -> new Jedis(client.getPool().getResource()), client::close, serializer, executor);
     }
 
     /**
-     * Submits Jedis pool shutdown without taking ownership of the caller's executor.
+     * Copies mutable byte arrays while preserving other value types.
+     *
+     * @param value source value
+     * @param <T>   value type
+     * @return defensive byte-array copy or the original non-array value
      */
-    private void scheduleClose() {
-        try {
-            executor.execute(() -> {
-                try {
-                    jedisPool.close();
-                    closeFuture.complete(null);
-                } catch (Throwable failure) {
-                    closeFuture.completeExceptionally(failure);
-                }
-            });
-        } catch (Throwable failure) {
-            closeFuture.completeExceptionally(failure);
+    private static <T> T copyValue(T value) {
+        if (value instanceof byte[] bytes) {
+            return (T) Arrays.copyOf(bytes, bytes.length);
+        }
+        return value;
+    }
+
+    /**
+     * Encodes one key using the framework UTF-8 constant.
+     *
+     * @param key cache key
+     * @return UTF-8 key bytes
+     */
+    private static byte[] keyBytes(Object key) {
+        return Objects.requireNonNull(key, "key").toString().getBytes(Charset.UTF_8);
+    }
+
+    /**
+     * Validates the positive TTL required by atomic create and replace.
+     *
+     * @param ttlMillis time to live in milliseconds
+     */
+    private static void requirePositiveTtl(long ttlMillis) {
+        if (ttlMillis <= 0L) {
+            throw new IllegalArgumentException("ttlMillis must be greater than zero");
         }
     }
 

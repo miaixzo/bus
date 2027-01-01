@@ -34,17 +34,6 @@ import io.temporal.client.WorkflowClient;
 public interface WorkflowTransport {
 
     /**
-     * Creates a transport handle from Temporal binding configuration.
-     * <p>
-     * This is the main transport creation entry point. The binding may carry transport metadata beyond endpoint
-     * settings.
-     *
-     * @param binding Temporal binding configuration
-     * @return opaque transport handle
-     */
-    Object create(Binding binding);
-
-    /**
      * Creates a workflow client from a transport handle and Temporal binding configuration.
      *
      * @param handle  opaque transport handle
@@ -65,12 +54,15 @@ public interface WorkflowTransport {
     WorkflowClient client(Object handle);
 
     /**
-     * Gets the current transport state.
+     * Creates a transport handle from Temporal binding configuration.
+     * <p>
+     * This is the main transport creation entry point. The binding may carry transport metadata beyond endpoint
+     * settings.
      *
-     * @param handle opaque transport handle
-     * @return current transport state
+     * @param binding Temporal binding configuration
+     * @return opaque transport handle
      */
-    String state(Object handle);
+    Object create(Binding binding);
 
     /**
      * Probes the Temporal service with a lightweight system information request.
@@ -87,5 +79,13 @@ public interface WorkflowTransport {
      * @param handle opaque transport handle
      */
     void shutdown(Object handle);
+
+    /**
+     * Gets the current transport state.
+     *
+     * @param handle opaque transport handle
+     * @return current transport state
+     */
+    String state(Object handle);
 
 }

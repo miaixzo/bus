@@ -89,74 +89,6 @@ public class StompFrame {
     }
 
     /**
-     * Creates a frame.
-     *
-     * @param command non-blank STOMP command normalized to uppercase
-     * @param headers immutable frame headers
-     * @param body    frame payload
-     * @return validated immutable frame with receipt state derived from its headers
-     * @throws ValidateException if the command, headers, or body is invalid
-     */
-    public static StompFrame of(final String command, final Headers headers, final Payload body) {
-        return new StompFrame(command, headers, body,
-                headers != null && headers.contains(Builder.STOMP_HEADER_RECEIPT));
-    }
-
-    /**
-     * Returns the unique heartbeat frame.
-     *
-     * @return heartbeat singleton
-     */
-    public static StompFrame heartbeat() {
-        return HEARTBEAT;
-    }
-
-    /**
-     * Validates and normalizes command names.
-     *
-     * @param value command text to validate and normalize
-     * @return trimmed uppercase command
-     * @throws ValidateException if the command is blank or contains a line break
-     */
-    private static String validateCommand(final String value) {
-        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("STOMP command must be non-blank and single-line");
-        }
-        return StringKit.toUpperCase(value.trim());
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  logical field name included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns command.
-     *
-     * @return uppercase STOMP command, or an empty string for the heartbeat singleton
-     */
-    public String command() {
-        return command;
-    }
-
-    /**
-     * Returns headers.
-     *
-     * @return immutable frame headers
-     */
-    public Headers headers() {
-        return headers;
-    }
-
-    /**
      * Returns body.
      *
      * @return payload carried by the frame
@@ -166,12 +98,12 @@ public class StompFrame {
     }
 
     /**
-     * Returns whether a receipt is requested.
+     * Returns command.
      *
-     * @return {@code true} when the headers contain a STOMP {@code receipt} field
+     * @return uppercase STOMP command, or an empty string for the heartbeat singleton
      */
-    public boolean receipt() {
-        return receipt;
+    public String command() {
+        return command;
     }
 
     /**
@@ -203,6 +135,47 @@ public class StompFrame {
     }
 
     /**
+     * Returns headers.
+     *
+     * @return immutable frame headers
+     */
+    public Headers headers() {
+        return headers;
+    }
+
+    /**
+     * Returns the unique heartbeat frame.
+     *
+     * @return heartbeat singleton
+     */
+    public static StompFrame heartbeat() {
+        return HEARTBEAT;
+    }
+
+    /**
+     * Creates a frame.
+     *
+     * @param command non-blank STOMP command normalized to uppercase
+     * @param headers immutable frame headers
+     * @param body    frame payload
+     * @return validated immutable frame with receipt state derived from its headers
+     * @throws ValidateException if the command, headers, or body is invalid
+     */
+    public static StompFrame of(final String command, final Headers headers, final Payload body) {
+        return new StompFrame(command, headers, body,
+                headers != null && headers.contains(Builder.STOMP_HEADER_RECEIPT));
+    }
+
+    /**
+     * Returns whether a receipt is requested.
+     *
+     * @return {@code true} when the headers contain a STOMP {@code receipt} field
+     */
+    public boolean receipt() {
+        return receipt;
+    }
+
+    /**
      * Returns a diagnostic frame representation.
      *
      * @return heartbeat marker or diagnostic representation of the frame fields
@@ -214,6 +187,33 @@ public class StompFrame {
         }
         return "StompFrame[command=" + command + ", headers=" + headers + ", body=" + body + ", receipt=" + receipt
                 + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  logical field name included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Validates and normalizes command names.
+     *
+     * @param value command text to validate and normalize
+     * @return trimmed uppercase command
+     * @throws ValidateException if the command is blank or contains a line break
+     */
+    private static String validateCommand(final String value) {
+        if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException("STOMP command must be non-blank and single-line");
+        }
+        return StringKit.toUpperCase(value.trim());
     }
 
 }

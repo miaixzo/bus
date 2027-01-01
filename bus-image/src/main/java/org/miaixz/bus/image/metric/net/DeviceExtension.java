@@ -26,7 +26,7 @@ import org.miaixz.bus.image.Device;
 import org.miaixz.bus.image.metric.Connection;
 
 /**
- * Represents the DeviceExtension type.
+ * Base for device-owned configuration extensions, connection-use checks and reconfiguration hooks.
  *
  * @author Kimi Liu
  */
@@ -57,6 +57,30 @@ public class DeviceExtension implements Serializable {
     }
 
     /**
+     * Creates an unattached extension for a device being reconfigured. Extensions with constructor dependencies can
+     * override this method to supply those dependencies from the source instance.
+     *
+     * @return a new extension of the same type, without a device owner
+     * @throws RuntimeException if the public no-argument constructor cannot be invoked
+     */
+    public DeviceExtension newExtension() {
+        try {
+            return getClass().getConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Failed to instantiate " + getClass().getName(), e);
+        }
+    }
+
+    /**
+     * Executes the reconfigure operation.
+     *
+     * @param from the from.
+     */
+    public void reconfigure(DeviceExtension from) {
+
+    }
+
+    /**
      * Sets the device.
      *
      * @param device the device.
@@ -73,15 +97,6 @@ public class DeviceExtension implements Serializable {
      * @param conn the conn.
      */
     public void verifyNotUsed(Connection conn) {
-
-    }
-
-    /**
-     * Executes the reconfigure operation.
-     *
-     * @param from the from.
-     */
-    public void reconfigure(DeviceExtension from) {
 
     }
 

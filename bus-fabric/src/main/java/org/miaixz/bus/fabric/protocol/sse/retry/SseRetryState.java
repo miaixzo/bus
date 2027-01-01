@@ -27,6 +27,8 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 
 /**
  * Session-local SSE retry state updated by server retry directives.
+ *
+ * @author Kimi Liu
  */
 final class SseRetryState {
 
@@ -51,30 +53,12 @@ final class SseRetryState {
     }
 
     /**
-     * Returns the immutable policy.
-     *
-     * @return retry policy
-     */
-    SseRetryPolicy policy() {
-        return policy;
-    }
-
-    /**
      * Returns the current base delay.
      *
      * @return current base delay
      */
     Duration current() {
         return current.get();
-    }
-
-    /**
-     * Updates the server-provided base delay.
-     *
-     * @param retry new base delay
-     */
-    void update(final Duration retry) {
-        current.set(SseRetryPolicy.duration(retry, "SSE retry"));
     }
 
     /**
@@ -85,6 +69,24 @@ final class SseRetryState {
      */
     Duration nextDelay(final int attempt) {
         return policy.nextDelay(current(), attempt);
+    }
+
+    /**
+     * Returns the immutable policy.
+     *
+     * @return retry policy
+     */
+    SseRetryPolicy policy() {
+        return policy;
+    }
+
+    /**
+     * Updates the server-provided base delay.
+     *
+     * @param retry new base delay
+     */
+    void update(final Duration retry) {
+        current.set(SseRetryPolicy.duration(retry, "SSE retry"));
     }
 
 }

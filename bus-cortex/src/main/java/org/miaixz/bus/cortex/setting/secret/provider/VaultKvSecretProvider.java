@@ -53,22 +53,27 @@ public final class VaultKvSecretProvider implements SecretProvider {
      * Validated fixed HTTPS root; never selected from an untrusted Secret reference.
      */
     private final URI endpoint;
+
     /**
      * Validated and encoded Vault KV v2 mount path.
      */
     private final String mount;
+
     /**
      * Fixed Vault namespace header, or null to omit it.
      */
     private final String namespace;
+
     /**
      * Connection configuration generation attached to every returned material.
      */
     private final long generation;
+
     /**
      * Fresh standalone-token source used separately for each actual HTTP attempt.
      */
     private final CloudCredentials.Source tokens;
+
     /**
      * Trusted factory of one native Fabric builder per attempt; does not own its runtime.
      */
@@ -158,61 +163,6 @@ public final class VaultKvSecretProvider implements SecretProvider {
     }
 
     /**
-     * Validates and percent-encodes each Vault logical path segment, rejecting traversal, empty segments, pre-encoding
-     * and control characters.
-     *
-     * @param value unencoded Vault logical resource path
-     * @return encoded path preserving legitimate hierarchy separators
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the documented validation, expiration or lifecycle
-     *                                                            constraint fails
-     */
-    private static String path(String value) {
-        if (value == null || value.isEmpty() || value.length() > 4096) {
-            throw new CryptoException("Invalid secret reference");
-        }
-        String[] parts = value.split(Symbol.SLASH, -1);
-        for (int index = 0; index < parts.length; index++) {
-            String part = parts[index];
-            if (part.isEmpty() || part.equals(Symbol.DOT) || part.equals(Symbol.DOUBLE_DOT)
-                    || part.indexOf(Symbol.C_PERCENT) >= 0 || part.indexOf(Symbol.C_BACKSLASH) >= 0
-                    || part.chars().anyMatch(c -> Character.isISOControl(c))) {
-                throw new CryptoException("Invalid secret reference");
-            }
-            parts[index] = CloudProtocol.encode(part);
-        }
-        return String.join(Symbol.SLASH, parts);
-    }
-
-    /**
-     * Validates a positive immutable Vault version and rejects aliases or malformed numeric values.
-     *
-     * @param value immutable backend version text
-     * @return validated numeric version text
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the documented validation, expiration or lifecycle
-     *                                                            constraint fails
-     */
-    private static String version(String value) {
-        try {
-            if (!PatternKit.isMatch(Pattern.get("[1-9][0-9]{0,18}", 0), value) || Long.parseLong(value) <= 0) {
-                throw new IllegalArgumentException();
-            }
-            return value;
-        } catch (RuntimeException failure) {
-            throw new CryptoException("Invalid secret reference");
-        }
-    }
-
-    /**
-     * Returns the stable provider identifier used to validate connection bindings.
-     *
-     * @return provider type identifier
-     */
-    @Override
-    public String type() {
-        return "VAULT";
-    }
-
-    /**
      * Returns the immutable set of supported read modes. Advertising a capability does not grant authorization.
      *
      * @return supported backend operations
@@ -284,6 +234,42 @@ public final class VaultKvSecretProvider implements SecretProvider {
     }
 
     /**
+     * Returns the stable provider identifier used to validate connection bindings.
+     *
+     * @return provider type identifier
+     */
+    @Override
+    public String type() {
+        return "VAULT";
+    }
+
+    /**
+     * Validates and percent-encodes each Vault logical path segment, rejecting traversal, empty segments, pre-encoding
+     * and control characters.
+     *
+     * @param value unencoded Vault logical resource path
+     * @return encoded path preserving legitimate hierarchy separators
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the documented validation, expiration or lifecycle
+     *                                                            constraint fails
+     */
+    private static String path(String value) {
+        if (value == null || value.isEmpty() || value.length() > 4096) {
+            throw new CryptoException("Invalid secret reference");
+        }
+        String[] parts = value.split(Symbol.SLASH, -1);
+        for (int index = 0; index < parts.length; index++) {
+            String part = parts[index];
+            if (part.isEmpty() || part.equals(Symbol.DOT) || part.equals(Symbol.DOUBLE_DOT)
+                    || part.indexOf(Symbol.C_PERCENT) >= 0 || part.indexOf(Symbol.C_BACKSLASH) >= 0
+                    || part.chars().anyMatch(c -> Character.isISOControl(c))) {
+                throw new CryptoException("Invalid secret reference");
+            }
+            parts[index] = CloudProtocol.encode(part);
+        }
+        return String.join(Symbol.SLASH, parts);
+    }
+
+    /**
      * Builds a fresh native Fabric request using a newly acquired credential, closing the credential after
      * header/signature creation. Request execution and retries remain in CloudProtocol.
      *
@@ -306,6 +292,25 @@ public final class VaultKvSecretProvider implements SecretProvider {
                 request.header("X-Vault-Namespace", namespace);
             }
             return request;
+        }
+    }
+
+    /**
+     * Validates a positive immutable Vault version and rejects aliases or malformed numeric values.
+     *
+     * @param value immutable backend version text
+     * @return validated numeric version text
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException if the documented validation, expiration or lifecycle
+     *                                                            constraint fails
+     */
+    private static String version(String value) {
+        try {
+            if (!PatternKit.isMatch(Pattern.get("[1-9][0-9]{0,18}", 0), value) || Long.parseLong(value) <= 0) {
+                throw new IllegalArgumentException();
+            }
+            return value;
+        } catch (RuntimeException failure) {
+            throw new CryptoException("Invalid secret reference");
         }
     }
 

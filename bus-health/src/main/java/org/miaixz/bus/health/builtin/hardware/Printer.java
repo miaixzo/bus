@@ -30,11 +30,11 @@ import org.miaixz.bus.core.lang.annotation.Immutable;
 public interface Printer {
 
     /**
-     * Retrieves the name of the printer.
+     * Retrieves the user-friendly description of the printer.
      *
-     * @return The printer name.
+     * @return The printer description.
      */
-    String getName();
+    String getDescription();
 
     /**
      * Retrieves the driver name or make/model of the printer.
@@ -44,11 +44,18 @@ public interface Printer {
     String getDriverName();
 
     /**
-     * Retrieves the user-friendly description of the printer.
+     * Retrieves the name of the printer.
      *
-     * @return The printer description.
+     * @return The printer name.
      */
-    String getDescription();
+    String getName();
+
+    /**
+     * Retrieves the port name or device URI of the printer.
+     *
+     * @return The port name or URI.
+     */
+    String getPortName();
 
     /**
      * Retrieves the current status of the printer.
@@ -79,16 +86,7 @@ public interface Printer {
     boolean isLocal();
 
     /**
-     * Retrieves the port name or device URI of the printer.
-     *
-     * @return The port name or URI.
-     */
-    String getPortName();
-
-    /**
      * Printer status enumeration.
-     *
-     * @author Kimi Liu
      */
     enum PrinterStatus {
         /**

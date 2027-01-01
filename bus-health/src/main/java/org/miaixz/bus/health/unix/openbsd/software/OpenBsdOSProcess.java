@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.health.unix.openbsd.software;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -42,6 +44,7 @@ import org.miaixz.bus.health.builtin.software.OSProcess;
 import org.miaixz.bus.health.builtin.software.OSThread;
 import org.miaixz.bus.health.builtin.software.common.AbstractOSProcess;
 import org.miaixz.bus.health.unix.openbsd.FstatKit;
+import org.miaixz.bus.health.unix.openbsd.OpenBsdSysctlKit;
 import org.miaixz.bus.health.unix.openbsd.software.OpenBsdOperatingSystem.PsKeywords;
 import org.miaixz.bus.health.unix.shared.jna.OpenBsdLibc;
 import org.miaixz.bus.logger.Logger;
@@ -53,6 +56,11 @@ import org.miaixz.bus.logger.Logger;
  */
 @ThreadSafe
 public class OpenBsdOSProcess extends AbstractOSProcess {
+
+    /**
+     * Size of the fixed-width {@code kinfo_proc} prefix through the system time fields.
+     */
+    private static final int KINFO_PROC_PREFIX_SIZE = 436;
 
     /**
      * The PS_THREAD_COLUMNS constant.
@@ -181,6 +189,11 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
     private volatile long kernelTime;
 
     /**
+     * Whether native counters have already provided separate user and system times.
+     */
+    private boolean hasSplitCpuTimes;
+
+    /**
      * The userTime value.
      */
     private volatile long userTime;
@@ -238,54 +251,108 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
      * @param os    the os
      */
     public OpenBsdOSProcess(int pid, Map<PsKeywords, String> psMap, OpenBsdOperatingSystem os) {
+        this(pid, psMap, os, Normal._0);
+    }
+
+    /**
+     * Creates a process with a thread count from a shared snapshot, if available.
+     *
+     * @param pid   the process ID
+     * @param psMap the process fields
+     * @param os    the operating system
+     * @param count the observed thread count, or zero to query this process
+     */
+    OpenBsdOSProcess(int pid, Map<PsKeywords, String> psMap, OpenBsdOperatingSystem os, int count) {
         super(pid);
         this.os = os;
         // OpenBSD does not maintain a compatibility layer.
         // Process bitness is OS bitness
         this.bitness = Native.LONG_SIZE * 8;
-        updateThreadCount();
+        if (count > Normal._0) {
+            this.threadCount = count;
+        } else {
+            updateThreadCount();
+        }
         updateAttributes(psMap);
     }
 
     /**
-     * Clamps a freshly parsed CPU-time counter so it never falls below the value already reported.
+     * Gets the process affinity mask for this process.
+     * <p>
+     * On Windows systems with more than 64 processors, if the threads of the calling process are in a single processor
+     * group, returns the process affinity mask for that group (which may be zero if the specified process is running in
+     * a different group). If the calling process contains threads in multiple groups, returns zero.
+     * <p>
+     * Because macOS does not export interfaces that identify processors or control thread placement, explicit thread to
+     * processor binding is not supported and this method will return a bitmask of all logical processors.
+     * <p>
+     * If the Operating System fails to retrieve an affinity mask (e.g., the process has terminated), returns zero.
      *
-     * @param previous The value last reported.
-     * @param parsed   The value just parsed from {@code ps}.
-     * @return {@code parsed}, or {@code previous} if that would be a decrease.
+     * @return the processor affinity mask
      */
-    static long monotonic(long previous, long parsed) {
-        return Math.max(previous, parsed);
+    @Override
+    public long getAffinityMask() {
+        long bitMask = 0L;
+        // OpenBSD does not bind processes to individual CPUs; offline SMT siblings may leave gaps.
+        int cpuCount = OpenBsdSysctlKit.sysctl(new int[] { OpenBsdLibc.CTL_HW, OpenBsdLibc.HW_NCPUFOUND }, Normal._0);
+        for (int cpu = Normal._0; cpu < cpuCount && cpu < Long.SIZE; cpu++) {
+            try (Memory stats = OpenBsdSysctlKit
+                    .sysctl(new int[] { OpenBsdLibc.CTL_KERN, OpenBsdLibc.KERN_CPUSTATS, cpu })) {
+                if (stats != null && stats.size() >= Long.BYTES
+                        && (stats.getLong(stats.size() - Long.BYTES) & Normal._1) != Normal._0) {
+                    bitMask |= 1L << cpu;
+                }
+            }
+        }
+        return bitMask;
     }
 
     /**
-     * Makes a best effort attempt to obtain the current working directory for the process.
+     * Makes a best effort attempt to get a list of the the command-line arguments of the process. Returns the same
+     * information as {@link #getCommandLine()} but parsed to a list. May require elevated permissions or same-user
+     * ownership.
      *
-     * @return the current working directory of the process
+     * @return the list of arguments passed to the process
      */
     @Override
-    public String getCurrentWorkingDirectory() {
-        return FstatKit.getCwd(getProcessID());
+    public List<String> getArguments() {
+        return arguments.get();
     }
 
     /**
-     * Gets the name of the process, often the executable program.
+     * Attempts to get the bitness (32 or 64) of the process.
      *
-     * @return the process name
+     * @return the process bitness (32 or 64)
      */
     @Override
-    public String getName() {
-        return this.name;
+    public int getBitness() {
+        return this.bitness;
     }
 
     /**
-     * Gets the full filesystem path of the executing process.
+     * Gets the bytes read by the process. This includes all I/O activity generated by the process to include file,
+     * network, and device I/Os.
+     * <p>
+     * On Solaris, includes both bytes read and written.
      *
-     * @return the full path of the process executable
+     * @return the number of bytes read from disk
      */
     @Override
-    public String getPath() {
-        return this.path;
+    public long getBytesRead() {
+        return this.bytesRead;
+    }
+
+    /**
+     * Gets the bytes written by the process. This includes all I/O activity generated by the process to include file,
+     * network, and device I/Os.
+     * <p>
+     * On Solaris, all IO bytes are included read bytes so this value is 0.
+     *
+     * @return the number of bytes written to disk
+     */
+    @Override
+    public long getBytesWritten() {
+        return this.bytesWritten;
     }
 
     /**
@@ -320,25 +387,410 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Queries the command line.
+     * A snapshot of the context switches the process has done, equal to the sum of
+     * {@link #getVoluntaryContextSwitches()} and {@link #getInvoluntaryContextSwitches()} on platforms that provide the
+     * split.
+     * <p>
+     * On Windows, this may return a total from available counters while the split remains unavailable. On macOS for
+     * non-current processes, this may return the combined total from the kernel while the split remains unavailable.
+     * <p>
+     * Not available on AIX.
      *
-     * @return the query command line result
+     * @return the number of context switches
      */
-    private String queryCommandLine() {
-        String cl = String.join(Symbol.SPACE, getArguments());
-        return cl.isEmpty() ? this.commandLineBackup : cl;
+    @Override
+    public long getContextSwitches() {
+        return this.contextSwitches;
     }
 
     /**
-     * Makes a best effort attempt to get a list of the the command-line arguments of the process. Returns the same
-     * information as {@link #getCommandLine()} but parsed to a list. May require elevated permissions or same-user
-     * ownership.
+     * Makes a best effort attempt to obtain the current working directory for the process.
      *
-     * @return the list of arguments passed to the process
+     * @return the current working directory of the process
      */
     @Override
-    public List<String> getArguments() {
-        return arguments.get();
+    public String getCurrentWorkingDirectory() {
+        return FstatKit.getCwd(getProcessID());
+    }
+
+    /**
+     * Makes a best effort attempt to obtain the environment variables of the process. May require elevated permissions
+     * or same-user ownership.
+     *
+     * @return a map of environment variables for the process
+     */
+    @Override
+    public Map<String, String> getEnvironmentVariables() {
+        return environmentVariables.get();
+    }
+
+    /**
+     * Gets the group under which the process is executing.
+     * <p>
+     * On Windows systems, populating this value for processes other than the current user requires administrative
+     * privileges (and still may fail for some system processes) and can incur significant latency. When successful,
+     * returns a the default primary group with access to this process, corresponding to the SID in
+     * {@link #getGroupID()}.
+     *
+     * @return the group name that owns the process
+     */
+    @Override
+    public String getGroup() {
+        return this.group;
+    }
+
+    /**
+     * Gets the group id under which the process is executing.
+     * <p>
+     * On Windows systems, populating this value for processes other than the current user requires administrative
+     * privileges (and still may fail for some system processes) and can incur significant latency. When successful,
+     * returns the default primary group SID with access to this process, corresponding to the name in
+     * {@link #getGroup()}.
+     *
+     * @return the group ID of the process owner
+     */
+    @Override
+    public String getGroupID() {
+        return this.groupID;
+    }
+
+    /**
+     * Gets the hard limit for open file handles (or network connections) that belong to the given process.
+     * <p>
+     * Retrieving the hard limit for processes other than the calling process is only supported on Linux, FreeBsd and
+     * Solaris.
+     *
+     * @return the hard limit of open files for the current process
+     */
+    @Override
+    public long getHardOpenFileLimit() {
+        if (getProcessID() == this.os.getProcessId()) {
+            final Resource.Rlimit rlimit = new Resource.Rlimit();
+            OpenBsdLibc.INSTANCE.getrlimit(Normal._8, rlimit);
+            return rlimit.rlim_max;
+        } else {
+            return -1L; // not supported
+        }
+    }
+
+    /**
+     * The number of involuntary context switches the process has made. An involuntary context switch occurs when the
+     * scheduler preempts the process.
+     *
+     * @return the number of involuntary context switches
+     */
+    @Override
+    public long getInvoluntaryContextSwitches() {
+        return this.involuntaryContextSwitches;
+    }
+
+    /**
+     * Gets kernel/system (privileged) time used by the process.
+     *
+     * @return the kernel time in milliseconds
+     */
+    @Override
+    public long getKernelTime() {
+        return this.kernelTime;
+    }
+
+    /**
+     * Gets the number of major (hard) faults the process has made which have required loading a memory page from disk.
+     * <p>
+     * Windows does not distinguish major and minor faults at the process level, so this value returns 0 and major
+     * faults are included in {@link #getMinorFaults()}.
+     * <p>
+     * Not available on AIX.
+     *
+     * @return the number of major page faults
+     */
+    @Override
+    public long getMajorFaults() {
+        return this.majorFaults;
+    }
+
+    /**
+     * Gets the number of minor (soft) faults the process has made which have not required loading a memory page from
+     * disk. Sometimes called reclaims.
+     * <p>
+     * On Windows, this includes the total of major and minor faults.
+     * <p>
+     * Not available on AIX.
+     *
+     * @return the number of minor page faults
+     */
+    @Override
+    public long getMinorFaults() {
+        return this.minorFaults;
+    }
+
+    /**
+     * Gets the name of the process, often the executable program.
+     *
+     * @return the process name
+     */
+    @Override
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * Gets the number of open file handles (or network connections) that belongs to the process.
+     * <p>
+     * On FreeBSD and Solaris, this value is only populated if information for a single process id is requested.
+     *
+     * @return the number of open file descriptors
+     */
+    @Override
+    public long getOpenFiles() {
+        return FstatKit.getOpenFiles(getProcessID());
+    }
+
+    /**
+     * Gets the process ID of this process's parent.
+     *
+     * @return the parent process ID
+     */
+    @Override
+    public int getParentProcessID() {
+        return this.parentProcessID;
+    }
+
+    /**
+     * Gets the full filesystem path of the executing process.
+     *
+     * @return the full path of the process executable
+     */
+    @Override
+    public String getPath() {
+        return this.path;
+    }
+
+    /**
+     * Gets the priority of this process.
+     * <p>
+     * For Linux and Unix, priority is a value in the range -20 to 19 (20 on some systems). The default priority is 0;
+     * lower priorities cause more favorable scheduling.
+     * <p>
+     * For Windows, priority values can range from 0 (lowest priority) to 31 (highest priority).
+     * <p>
+     * macOS has 128 priority levels, ranging from 0 (lowest priority) to 127 (highest priority). They are divided into
+     * several major bands: 0 through 51 are the normal levels; the default priority is 31. 52 through 79 are the
+     * highest priority regular threads; 80 through 95 are for kernel mode threads; and 96 through 127 correspond to
+     * real-time threads, which are treated differently than other threads by the scheduler.
+     *
+     * @return the process scheduling priority
+     */
+    @Override
+    public int getPriority() {
+        return this.priority;
+    }
+
+    /**
+     * Returns the total amount of physical memory (RAM) currently mapped to the process's address space. This value
+     * represents the Resident Set Size (RSS) and includes both private memory and memory shared with other processes
+     * (such as shared libraries). This follows the reporting behavior of standard command-line programs like {@code ps}
+     * and {@code top}.
+     * <p>
+     * On Linux, returns the RSS value from {@code /proc/[pid]/stat}, which may be inaccurate because of a
+     * kernel-internal scalability optimization. If accurate values are required, read {@code /proc/[pid]/smaps} using
+     * {@link org.miaixz.bus.health.Builder#getKeyValueMapFromFile(String, String)}.
+     *
+     * @return the resident set size (RSS) in bytes
+     */
+    @Override
+    public long getResidentMemory() {
+        return this.residentSetSize;
+    }
+
+    /**
+     * Gets the soft limit for open file handles (or network connections) of the given process.
+     * <p>
+     * Retrieving the soft limit for processes other than the calling process is only supported on Linux, FreeBsd and
+     * Solaris.
+     *
+     * @return the soft limit of open files for the current process
+     */
+    @Override
+    public long getSoftOpenFileLimit() {
+        if (getProcessID() == this.os.getProcessId()) {
+            final Resource.Rlimit rlimit = new Resource.Rlimit();
+            OpenBsdLibc.INSTANCE.getrlimit(Normal._8, rlimit);
+            return rlimit.rlim_cur;
+        } else {
+            return -1L; // not supported
+        }
+    }
+
+    /**
+     * Gets the process start time.
+     *
+     * @return the process start time in milliseconds
+     */
+    @Override
+    public long getStartTime() {
+        return this.startTime;
+    }
+
+    /**
+     * Gets the process state.
+     *
+     * @return the state of the process
+     */
+    @Override
+    public OSProcess.State getState() {
+        return this.state;
+    }
+
+    /**
+     * Gets the number of threads being executed by this process. More information is available using
+     * {@link #getThreadDetails()}.
+     *
+     * @return the number of threads in the process
+     */
+    @Override
+    public int getThreadCount() {
+        return this.threadCount;
+    }
+
+    /**
+     * Retrieves the threads of the process and their details.
+     * <p>
+     * The amount of returned information is operating-system dependent and may incur some latency.
+     *
+     * @return the list of thread details for the process
+     */
+    @Override
+    public List<OSThread> getThreadDetails() {
+        String psCommand = (getProcessID() < Normal._0 ? "ps -aHwwxo " : "ps -Hwwxo ") + PS_THREAD_COLUMNS;
+        if (getProcessID() >= 0) {
+            psCommand += " -p " + getProcessID();
+        }
+        PredicateX<Map<PsThreadColumns, String>> hasColumnsArgs = threadMap -> threadMap
+                .containsKey(PsThreadColumns.ARGS);
+        return Executor.runNative(psCommand).stream().skip(1).parallel()
+                .map(thread -> Parsing.stringToEnumMap(PsThreadColumns.class, thread.trim(), Symbol.C_SPACE))
+                .filter(hasColumnsArgs).map(threadMap -> new OpenBsdOSThread(getProcessID(), threadMap))
+                .filter(OSThread.ThreadFiltering.VALID_THREAD).collect(Collectors.toList());
+    }
+
+    /**
+     * Gets up time / elapsed time since the process started.
+     *
+     * @return the process uptime in milliseconds
+     */
+    @Override
+    public long getUpTime() {
+        return this.upTime;
+    }
+
+    /**
+     * Gets the user name of the process owner.
+     *
+     * @return the user name who owns the process
+     */
+    @Override
+    public String getUser() {
+        return this.user;
+    }
+
+    /**
+     * Gets the user id of the process owner.
+     *
+     * @return the user ID of the process owner
+     */
+    @Override
+    public String getUserID() {
+        return this.userID;
+    }
+
+    /**
+     * Gets user time used by the process.
+     *
+     * @return the user time in milliseconds
+     */
+    @Override
+    public long getUserTime() {
+        return this.userTime;
+    }
+
+    /**
+     * Gets the Virtual Memory Size (VSZ). Includes all memory that the process can access, including memory that is
+     * swapped out and memory that is from shared libraries.
+     *
+     * @return the virtual memory size in bytes
+     */
+    @Override
+    public long getVirtualSize() {
+        return this.virtualSize;
+    }
+
+    /**
+     * The number of voluntary context switches the process has made. A voluntary context switch occurs when a process
+     * gives up the CPU before its time slice expires.
+     *
+     * @return the number of voluntary context switches
+     */
+    @Override
+    public long getVoluntaryContextSwitches() {
+        return this.voluntaryContextSwitches;
+    }
+
+    /**
+     * Attempts to update process attributes. Returns false if the update fails, which will occur if the process no
+     * longer exists.
+     *
+     * @return {@code true} if the process attributes were successfully updated, {@code false} otherwise
+     */
+    @Override
+    public boolean updateAttributes() {
+        // 'ps' does not provide threadCount or kernelTime on OpenBSD
+        String psCommand = "ps -wwxo " + OpenBsdOperatingSystem.PS_COMMAND_ARGS + " -p " + getProcessID();
+        List<String> procList = Executor.runNative(psCommand);
+        if (procList.size() > 1) {
+            // skip header row
+            Map<PsKeywords, String> psMap = Parsing
+                    .stringToEnumMap(PsKeywords.class, procList.get(1).trim(), Symbol.C_SPACE);
+            // Check if last (thus all) value populated
+            if (psMap.containsKey(PsKeywords.ARGS)) {
+                updateThreadCount();
+                return updateAttributes(psMap);
+            }
+        }
+        this.state = OSProcess.State.INVALID;
+        return false;
+    }
+
+    /**
+     * Clamps a freshly parsed CPU-time counter so it never falls below the value already reported.
+     *
+     * @param previous The value last reported.
+     * @param parsed   The value just parsed from {@code ps}.
+     * @return {@code parsed}, or {@code previous} if that would be a decrease.
+     */
+    static long monotonic(long previous, long parsed) {
+        return Math.max(previous, parsed);
+    }
+
+    /**
+     * Parses CPU counters and verifies the entry belongs to the requested process.
+     *
+     * @param bytes The native process entry prefix.
+     * @param pid   The expected process ID.
+     * @return Kernel and user milliseconds, or an empty array for an invalid entry.
+     */
+    static long[] parseKernelUserTime(byte[] bytes, int pid) {
+        if (bytes.length < KINFO_PROC_PREFIX_SIZE) {
+            return new long[Normal._0];
+        }
+        ByteBuffer entry = ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder());
+        // Offsets from OpenBSD's sys/sysctl.h: p_pid, p_uvalid, then p_ustime and p_uutime.
+        if (entry.getInt(108) != pid || entry.getLong(400) == Normal._0) {
+            return new long[Normal._0];
+        }
+        long system = timevalMillis(entry, 428, 432);
+        long user = timevalMillis(entry, 420, 424);
+        return system == Normal._0 && user == Normal._0 ? new long[Normal._0] : new long[] { system, user };
     }
 
     /**
@@ -381,14 +833,13 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Makes a best effort attempt to obtain the environment variables of the process. May require elevated permissions
-     * or same-user ownership.
+     * Queries the command line.
      *
-     * @return a map of environment variables for the process
+     * @return the query command line result
      */
-    @Override
-    public Map<String, String> getEnvironmentVariables() {
-        return environmentVariables.get();
+    private String queryCommandLine() {
+        String cl = String.join(Symbol.SPACE, getArguments());
+        return cl.isEmpty() ? this.commandLineBackup : cl;
     }
 
     /**
@@ -436,409 +887,33 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Gets the process state.
+     * Reads kernel and user CPU times from the native process entry.
      *
-     * @return the state of the process
+     * @return The two times in milliseconds, or an empty array when unavailable.
      */
-    @Override
-    public OSProcess.State getState() {
-        return this.state;
-    }
-
-    /**
-     * Gets the user name of the process owner.
-     *
-     * @return the user name who owns the process
-     */
-    @Override
-    public String getUser() {
-        return this.user;
-    }
-
-    /**
-     * Gets the user id of the process owner.
-     *
-     * @return the user ID of the process owner
-     */
-    @Override
-    public String getUserID() {
-        return this.userID;
-    }
-
-    /**
-     * Gets the group under which the process is executing.
-     * <p>
-     * On Windows systems, populating this value for processes other than the current user requires administrative
-     * privileges (and still may fail for some system processes) and can incur significant latency. When successful,
-     * returns a the default primary group with access to this process, corresponding to the SID in
-     * {@link #getGroupID()}.
-     *
-     * @return the group name that owns the process
-     */
-    @Override
-    public String getGroup() {
-        return this.group;
-    }
-
-    /**
-     * Gets the group id under which the process is executing.
-     * <p>
-     * On Windows systems, populating this value for processes other than the current user requires administrative
-     * privileges (and still may fail for some system processes) and can incur significant latency. When successful,
-     * returns the default primary group SID with access to this process, corresponding to the name in
-     * {@link #getGroup()}.
-     *
-     * @return the group ID of the process owner
-     */
-    @Override
-    public String getGroupID() {
-        return this.groupID;
-    }
-
-    /**
-     * Gets the number of open file handles (or network connections) that belongs to the process.
-     * <p>
-     * On FreeBSD and Solaris, this value is only populated if information for a single process id is requested.
-     *
-     * @return the number of open file descriptors
-     */
-    @Override
-    public long getOpenFiles() {
-        return FstatKit.getOpenFiles(getProcessID());
-    }
-
-    /**
-     * Gets the process ID of this process's parent.
-     *
-     * @return the parent process ID
-     */
-    @Override
-    public int getParentProcessID() {
-        return this.parentProcessID;
-    }
-
-    /**
-     * Gets the number of threads being executed by this process. More information is available using
-     * {@link #getThreadDetails()}.
-     *
-     * @return the number of threads in the process
-     */
-    @Override
-    public int getThreadCount() {
-        return this.threadCount;
-    }
-
-    /**
-     * Gets the priority of this process.
-     * <p>
-     * For Linux and Unix, priority is a value in the range -20 to 19 (20 on some systems). The default priority is 0;
-     * lower priorities cause more favorable scheduling.
-     * <p>
-     * For Windows, priority values can range from 0 (lowest priority) to 31 (highest priority).
-     * <p>
-     * macOS has 128 priority levels, ranging from 0 (lowest priority) to 127 (highest priority). They are divided into
-     * several major bands: 0 through 51 are the normal levels; the default priority is 31. 52 through 79 are the
-     * highest priority regular threads; 80 through 95 are for kernel mode threads; and 96 through 127 correspond to
-     * real-time threads, which are treated differently than other threads by the scheduler.
-     *
-     * @return the process scheduling priority
-     */
-    @Override
-    public int getPriority() {
-        return this.priority;
-    }
-
-    /**
-     * Gets the Virtual Memory Size (VSZ). Includes all memory that the process can access, including memory that is
-     * swapped out and memory that is from shared libraries.
-     *
-     * @return the virtual memory size in bytes
-     */
-    @Override
-    public long getVirtualSize() {
-        return this.virtualSize;
-    }
-
-    /**
-     * Returns the total amount of physical memory (RAM) currently mapped to the process's address space. This value
-     * represents the Resident Set Size (RSS) and includes both private memory and memory shared with other processes
-     * (such as shared libraries). This aligns with the reporting behavior of standard command-line utilities like
-     * {@code ps} and {@code top}.
-     * <p>
-     * On Linux, returns the RSS value from {@code /proc/[pid]/stat}, which may be inaccurate because of a
-     * kernel-internal scalability optimization. If accurate values are required, read {@code /proc/[pid]/smaps} using
-     * {@link org.miaixz.bus.health.Builder#getKeyValueMapFromFile(String, String)}.
-     *
-     * @return the resident set size (RSS) in bytes
-     */
-    @Override
-    public long getResidentMemory() {
-        return this.residentSetSize;
-    }
-
-    /**
-     * Gets kernel/system (privileged) time used by the process.
-     *
-     * @return the kernel time in milliseconds
-     */
-    @Override
-    public long getKernelTime() {
-        return this.kernelTime;
-    }
-
-    /**
-     * Gets user time used by the process.
-     *
-     * @return the user time in milliseconds
-     */
-    @Override
-    public long getUserTime() {
-        return this.userTime;
-    }
-
-    /**
-     * Gets up time / elapsed time since the process started.
-     *
-     * @return the process uptime in milliseconds
-     */
-    @Override
-    public long getUpTime() {
-        return this.upTime;
-    }
-
-    /**
-     * Gets the process start time.
-     *
-     * @return the process start time in milliseconds
-     */
-    @Override
-    public long getStartTime() {
-        return this.startTime;
-    }
-
-    /**
-     * Gets the bytes read by the process. This includes all I/O activity generated by the process to include file,
-     * network, and device I/Os.
-     * <p>
-     * On Solaris, includes both bytes read and written.
-     *
-     * @return the number of bytes read from disk
-     */
-    @Override
-    public long getBytesRead() {
-        return this.bytesRead;
-    }
-
-    /**
-     * Gets the bytes written by the process. This includes all I/O activity generated by the process to include file,
-     * network, and device I/Os.
-     * <p>
-     * On Solaris, all IO bytes are included read bytes so this value is 0.
-     *
-     * @return the number of bytes written to disk
-     */
-    @Override
-    public long getBytesWritten() {
-        return this.bytesWritten;
-    }
-
-    /**
-     * Gets the process affinity mask for this process.
-     * <p>
-     * On Windows systems with more than 64 processors, if the threads of the calling process are in a single processor
-     * group, returns the process affinity mask for that group (which may be zero if the specified process is running in
-     * a different group). If the calling process contains threads in multiple groups, returns zero.
-     * <p>
-     * Because macOS does not export interfaces that identify processors or control thread placement, explicit thread to
-     * processor binding is not supported and this method will return a bitmask of all logical processors.
-     * <p>
-     * If the Operating System fails to retrieve an affinity mask (e.g., the process has terminated), returns zero.
-     *
-     * @return the processor affinity mask
-     */
-    @Override
-    public long getAffinityMask() {
-        long bitMask = 0L;
-        // Would prefer to use native cpuset_getaffinity call but variable sizing is
-        // kernel-dependent and requires C macros, so we use commandline instead.
-        String cpuset = Executor.getFirstAnswer("cpuset -gp " + getProcessID());
-        // Sample output:
-        // pid 8 mask: 0, 1
-        // cpuset: getaffinity: No such process
-        String[] split = cpuset.split(Symbol.COLON);
-        if (split.length > 1) {
-            String[] bits = split[1].split(Symbol.COMMA);
-            for (String bit : bits) {
-                int bitToSet = Parsing.parseIntOrDefault(bit.trim(), -1);
-                if (bitToSet >= 0) {
-                    bitMask |= 1L << bitToSet;
-                }
+    private long[] queryKernelUserTime() {
+        int[] mib = { OpenBsdLibc.CTL_KERN, 66, Normal._1, getProcessID(), KINFO_PROC_PREFIX_SIZE, Normal._1 };
+        try (Memory memory = new Memory(KINFO_PROC_PREFIX_SIZE);
+                ByRef.CloseableSizeTByReference size = new ByRef.CloseableSizeTByReference(KINFO_PROC_PREFIX_SIZE)) {
+            if (OpenBsdLibc.INSTANCE.sysctl(mib, mib.length, memory, size, null, size_t.ZERO) == Normal._0
+                    && size.getValue().longValue() == KINFO_PROC_PREFIX_SIZE) {
+                return parseKernelUserTime(memory.getByteArray(Normal._0, KINFO_PROC_PREFIX_SIZE), getProcessID());
             }
         }
-        return bitMask;
+        return new long[Normal._0];
     }
 
     /**
-     * Gets the soft limit for open file handles (or network connections) of the given process.
-     * <p>
-     * Retrieving the soft limit for processes other than the calling process is only supported on Linux, FreeBsd and
-     * Solaris.
+     * Converts two unsigned native timeval fields to milliseconds.
      *
-     * @return the soft limit of open files for the current process
+     * @param entry   The native process entry.
+     * @param seconds The offset of its seconds field.
+     * @param micros  The offset of its microseconds field.
+     * @return The time in milliseconds.
      */
-    @Override
-    public long getSoftOpenFileLimit() {
-        if (getProcessID() == this.os.getProcessId()) {
-            final Resource.Rlimit rlimit = new Resource.Rlimit();
-            OpenBsdLibc.INSTANCE.getrlimit(Normal._8, rlimit);
-            return rlimit.rlim_cur;
-        } else {
-            return -1L; // not supported
-        }
-    }
-
-    /**
-     * Gets the hard limit for open file handles (or network connections) that belong to the given process.
-     * <p>
-     * Retrieving the hard limit for processes other than the calling process is only supported on Linux, FreeBsd and
-     * Solaris.
-     *
-     * @return the hard limit of open files for the current process
-     */
-    @Override
-    public long getHardOpenFileLimit() {
-        if (getProcessID() == this.os.getProcessId()) {
-            final Resource.Rlimit rlimit = new Resource.Rlimit();
-            OpenBsdLibc.INSTANCE.getrlimit(Normal._8, rlimit);
-            return rlimit.rlim_max;
-        } else {
-            return -1L; // not supported
-        }
-    }
-
-    /**
-     * Attempts to get the bitness (32 or 64) of the process.
-     *
-     * @return the process bitness (32 or 64)
-     */
-    @Override
-    public int getBitness() {
-        return this.bitness;
-    }
-
-    /**
-     * Retrieves the threads of the process and their details.
-     * <p>
-     * The amount of returned information is operating-system dependent and may incur some latency.
-     *
-     * @return the list of thread details for the process
-     */
-    @Override
-    public List<OSThread> getThreadDetails() {
-        String psCommand = "ps -aHwwxo " + PS_THREAD_COLUMNS;
-        if (getProcessID() >= 0) {
-            psCommand += " -p " + getProcessID();
-        }
-        PredicateX<Map<PsThreadColumns, String>> hasColumnsArgs = threadMap -> threadMap
-                .containsKey(PsThreadColumns.ARGS);
-        return Executor.runNative(psCommand).stream().skip(1).parallel()
-                .map(thread -> Parsing.stringToEnumMap(PsThreadColumns.class, thread.trim(), Symbol.C_SPACE))
-                .filter(hasColumnsArgs).map(threadMap -> new OpenBsdOSThread(getProcessID(), threadMap))
-                .filter(OSThread.ThreadFiltering.VALID_THREAD).collect(Collectors.toList());
-    }
-
-    /**
-     * Attempts to update process attributes. Returns false if the update fails, which will occur if the process no
-     * longer exists.
-     *
-     * @return {@code true} if the process attributes were successfully updated, {@code false} otherwise
-     */
-    @Override
-    public boolean updateAttributes() {
-        // 'ps' does not provide threadCount or kernelTime on OpenBSD
-        String psCommand = "ps -awwxo " + OpenBsdOperatingSystem.PS_COMMAND_ARGS + " -p " + getProcessID();
-        List<String> procList = Executor.runNative(psCommand);
-        if (procList.size() > 1) {
-            // skip header row
-            Map<PsKeywords, String> psMap = Parsing
-                    .stringToEnumMap(PsKeywords.class, procList.get(1).trim(), Symbol.C_SPACE);
-            // Check if last (thus all) value populated
-            if (psMap.containsKey(PsKeywords.ARGS)) {
-                updateThreadCount();
-                return updateAttributes(psMap);
-            }
-        }
-        this.state = OSProcess.State.INVALID;
-        return false;
-    }
-
-    /**
-     * Gets the number of minor (soft) faults the process has made which have not required loading a memory page from
-     * disk. Sometimes called reclaims.
-     * <p>
-     * On Windows, this includes the total of major and minor faults.
-     * <p>
-     * Not available on AIX.
-     *
-     * @return the number of minor page faults
-     */
-    @Override
-    public long getMinorFaults() {
-        return this.minorFaults;
-    }
-
-    /**
-     * Gets the number of major (hard) faults the process has made which have required loading a memory page from disk.
-     * <p>
-     * Windows does not distinguish major and minor faults at the process level, so this value returns 0 and major
-     * faults are included in {@link #getMinorFaults()}.
-     * <p>
-     * Not available on AIX.
-     *
-     * @return the number of major page faults
-     */
-    @Override
-    public long getMajorFaults() {
-        return this.majorFaults;
-    }
-
-    /**
-     * A snapshot of the context switches the process has done, equal to the sum of
-     * {@link #getVoluntaryContextSwitches()} and {@link #getInvoluntaryContextSwitches()} on platforms that provide the
-     * split.
-     * <p>
-     * On Windows, this may return a total from available counters while the split remains unavailable. On macOS for
-     * non-current processes, this may return the combined total from the kernel while the split remains unavailable.
-     * <p>
-     * Not available on AIX.
-     *
-     * @return the number of context switches
-     */
-    @Override
-    public long getContextSwitches() {
-        return this.contextSwitches;
-    }
-
-    /**
-     * The number of voluntary context switches the process has made. A voluntary context switch occurs when a process
-     * gives up the CPU before its time slice expires.
-     *
-     * @return the number of voluntary context switches
-     */
-    @Override
-    public long getVoluntaryContextSwitches() {
-        return this.voluntaryContextSwitches;
-    }
-
-    /**
-     * The number of involuntary context switches the process has made. An involuntary context switch occurs when the
-     * scheduler preempts the process.
-     *
-     * @return the number of involuntary context switches
-     */
-    @Override
-    public long getInvoluntaryContextSwitches() {
-        return this.involuntaryContextSwitches;
+    private static long timevalMillis(ByteBuffer entry, int seconds, int micros) {
+        return Integer.toUnsignedLong(entry.getInt(seconds)) * Normal._1000
+                + Integer.toUnsignedLong(entry.getInt(micros)) / Normal._1000;
     }
 
     /**
@@ -890,9 +965,21 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
         long elapsedTime = Parsing.parseDHMSOrDefault(psMap.get(PsKeywords.ETIME), 0L);
         this.upTime = elapsedTime < 1L ? 1L : elapsedTime;
         this.startTime = now - this.upTime;
-        this.userTime = monotonic(this.userTime, Parsing.parseDHMSOrDefault(psMap.get(PsKeywords.CPUTIME), 0L));
-        // kernel time is included in user time
-        this.kernelTime = 0L;
+        long[] cpuTime = queryKernelUserTime();
+        if (cpuTime.length == Normal._2) {
+            if (hasSplitCpuTimes) {
+                this.kernelTime = monotonic(this.kernelTime, cpuTime[Normal._0]);
+                this.userTime = monotonic(this.userTime, cpuTime[Normal._1]);
+            } else {
+                long previousTotal = this.kernelTime + this.userTime;
+                this.kernelTime = cpuTime[Normal._0];
+                this.userTime = Math.max(cpuTime[Normal._1], previousTotal - this.kernelTime);
+                hasSplitCpuTimes = true;
+            }
+        } else {
+            long total = Parsing.parseDHMSOrDefault(psMap.get(PsKeywords.CPUTIME), Normal._0);
+            this.userTime = monotonic(this.userTime, Math.max(Normal._0, total - this.kernelTime));
+        }
         this.path = psMap.get(PsKeywords.COMM);
         this.name = this.path.substring(this.path.lastIndexOf(Symbol.C_SLASH) + 1);
         this.minorFaults = Parsing.parseLongOrDefault(psMap.get(PsKeywords.MINFLT), 0L);
@@ -908,7 +995,7 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
      * Updates the thread count.
      */
     private void updateThreadCount() {
-        List<String> threadList = Executor.runNative("ps -axHo tid -p " + getProcessID());
+        List<String> threadList = Executor.runNative("ps -xHo tid -p " + getProcessID());
         int count = this.threadCount;
         if (!threadList.isEmpty()) {
             // Subtract 1 for header
@@ -919,8 +1006,6 @@ public class OpenBsdOSProcess extends AbstractOSProcess {
 
     /**
      * Package-private for use by OpenBsdOSThread
-     *
-     * @author Kimi Liu
      */
     enum PsThreadColumns {
         /**

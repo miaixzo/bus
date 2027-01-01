@@ -140,46 +140,58 @@ final class ScopedSourceServices implements SourceServices {
     }
 
     /**
-     * Returns the exact Source Blueprint entry bound to this scoped service view.
+     * Returns the epoch-scoped access-token cache only when explicitly declared.
      *
-     * @return immutable Source Blueprint entry
+     * @return access-token cache
      */
     @Override
-    public Blueprint.SourceEntry entry() {
-        return entry;
+    public AccessTokenCache accessTokenCache() {
+        require(SourceDriver.Dependencies.Service.ACCESS_TOKEN_CACHE);
+        return accessTokenCache;
     }
 
     /**
-     * Requires one declared project data slot.
+     * Returns the project attribute loader only for a declared attribute slot.
      *
-     * @param slot requested slot
-     */
-    private void require(final WorkerSlots.Slot slot) {
-        if (!slots.contains(slot)) {
-            throw new ValidateException("Source driver accessed undeclared project slot " + slot.name());
-        }
-    }
-
-    /**
-     * Requires one declared framework service.
-     *
-     * @param service requested service
-     */
-    private void require(final SourceDriver.Dependencies.Service service) {
-        if (!dependencies.contains(service)) {
-            throw new ValidateException("Source driver accessed undeclared framework service " + service.name());
-        }
-    }
-
-    /**
-     * Returns the Source executor only when the driver declared that framework dependency.
-     *
-     * @return caller-owned Source executor
+     * @return project attribute loader
      */
     @Override
-    public Executor executor() {
-        require(SourceDriver.Dependencies.Service.EXECUTOR);
-        return runtimeServices.executor();
+    public AttributeLoader attributeLoader() {
+        require(WorkerSlots.Slot.ATTRIBUTE);
+        return runtimeServices.attributeLoader();
+    }
+
+    /**
+     * Returns the framework attribute parser only for a declared attribute slot.
+     *
+     * @return framework attribute parser
+     */
+    @Override
+    public AttributeParser attributeParser() {
+        require(WorkerSlots.Slot.ATTRIBUTE);
+        return runtimeServices.attributeParser();
+    }
+
+    /**
+     * Returns the epoch-scoped authorization cache only when explicitly declared.
+     *
+     * @return authorization cache
+     */
+    @Override
+    public AuthorizationCache authorizationCache() {
+        require(SourceDriver.Dependencies.Service.AUTHORIZATION_CACHE);
+        return authorizationCache;
+    }
+
+    /**
+     * Returns the epoch-scoped authorization-code cache only when explicitly declared.
+     *
+     * @return authorization-code cache
+     */
+    @Override
+    public AuthorizationCodeCache authorizationCodeCache() {
+        require(SourceDriver.Dependencies.Service.AUTHORIZATION_CODE_CACHE);
+        return authorizationCodeCache;
     }
 
     /**
@@ -191,6 +203,39 @@ final class ScopedSourceServices implements SourceServices {
     public BindingResolver bindingResolver() {
         require(WorkerSlots.Slot.BINDING);
         return runtimeServices.bindingResolver();
+    }
+
+    /**
+     * Returns the project certificate loader only for a declared certificate slot.
+     *
+     * @return project certificate loader
+     */
+    @Override
+    public CertificateLoader certificateLoader() {
+        require(WorkerSlots.Slot.CERTIFICATE);
+        return runtimeServices.certificateLoader();
+    }
+
+    /**
+     * Returns the framework certificate parser only for a declared certificate slot.
+     *
+     * @return framework certificate parser
+     */
+    @Override
+    public CertificateParser certificateParser() {
+        require(WorkerSlots.Slot.CERTIFICATE);
+        return runtimeServices.certificateParser();
+    }
+
+    /**
+     * Returns the project consent service only for a declared consent slot.
+     *
+     * @return project consent service
+     */
+    @Override
+    public ConsentService consentService() {
+        require(WorkerSlots.Slot.CONSENT);
+        return runtimeServices.consentService();
     }
 
     /**
@@ -227,6 +272,49 @@ final class ScopedSourceServices implements SourceServices {
     }
 
     /**
+     * Returns the project credential store only for a declared credential slot.
+     *
+     * @return project credential store
+     */
+    @Override
+    public CredentialStore credentialStore() {
+        require(WorkerSlots.Slot.CREDENTIAL);
+        return runtimeServices.credentialStore();
+    }
+
+    /**
+     * Returns the epoch-scoped device-code cache only when explicitly declared.
+     *
+     * @return device-code cache
+     */
+    @Override
+    public DeviceCodeCache deviceCodeCache() {
+        require(SourceDriver.Dependencies.Service.DEVICE_CODE_CACHE);
+        return deviceCodeCache;
+    }
+
+    /**
+     * Returns the exact Source Blueprint entry bound to this scoped service view.
+     *
+     * @return immutable Source Blueprint entry
+     */
+    @Override
+    public Blueprint.SourceEntry entry() {
+        return entry;
+    }
+
+    /**
+     * Returns the Source executor only when the driver declared that framework dependency.
+     *
+     * @return caller-owned Source executor
+     */
+    @Override
+    public Executor executor() {
+        require(SourceDriver.Dependencies.Service.EXECUTOR);
+        return runtimeServices.executor();
+    }
+
+    /**
      * Returns the project federation loader only for a declared federation slot.
      *
      * @return project federation loader
@@ -249,36 +337,14 @@ final class ScopedSourceServices implements SourceServices {
     }
 
     /**
-     * Returns the project secret loader only for a declared secret slot.
+     * Returns the epoch-scoped ID Token cache only when explicitly declared.
      *
-     * @return project secret loader
+     * @return ID Token cache
      */
     @Override
-    public SecretLoader secretLoader() {
-        require(WorkerSlots.Slot.SECRET);
-        return runtimeServices.secretLoader();
-    }
-
-    /**
-     * Returns the framework secret parser only for a declared secret slot.
-     *
-     * @return framework secret parser
-     */
-    @Override
-    public SecretParser secretParser() {
-        require(WorkerSlots.Slot.SECRET);
-        return runtimeServices.secretParser();
-    }
-
-    /**
-     * Returns the project credential store only for a declared credential slot.
-     *
-     * @return project credential store
-     */
-    @Override
-    public CredentialStore credentialStore() {
-        require(WorkerSlots.Slot.CREDENTIAL);
-        return runtimeServices.credentialStore();
+    public IdTokenCache idTokenCache() {
+        require(SourceDriver.Dependencies.Service.ID_TOKEN_CACHE);
+        return idTokenCache;
     }
 
     /**
@@ -304,47 +370,47 @@ final class ScopedSourceServices implements SourceServices {
     }
 
     /**
-     * Returns the project certificate loader only for a declared certificate slot.
+     * Returns the epoch-scoped nonce cache only when explicitly declared.
      *
-     * @return project certificate loader
+     * @return nonce cache
      */
     @Override
-    public CertificateLoader certificateLoader() {
-        require(WorkerSlots.Slot.CERTIFICATE);
-        return runtimeServices.certificateLoader();
+    public NonceCache nonceCache() {
+        require(SourceDriver.Dependencies.Service.NONCE_CACHE);
+        return nonceCache;
     }
 
     /**
-     * Returns the framework certificate parser only for a declared certificate slot.
+     * Returns the immutable security policies only when the driver declared that dependency.
      *
-     * @return framework certificate parser
+     * @return runtime security policies
      */
     @Override
-    public CertificateParser certificateParser() {
-        require(WorkerSlots.Slot.CERTIFICATE);
-        return runtimeServices.certificateParser();
+    public Policies policies() {
+        require(SourceDriver.Dependencies.Service.POLICIES);
+        return runtimeServices.policies();
     }
 
     /**
-     * Returns the project attribute loader only for a declared attribute slot.
+     * Returns the epoch-scoped refresh-token cache only when explicitly declared.
      *
-     * @return project attribute loader
+     * @return refresh-token cache
      */
     @Override
-    public AttributeLoader attributeLoader() {
-        require(WorkerSlots.Slot.ATTRIBUTE);
-        return runtimeServices.attributeLoader();
+    public RefreshTokenCache refreshTokenCache() {
+        require(SourceDriver.Dependencies.Service.REFRESH_TOKEN_CACHE);
+        return refreshTokenCache;
     }
 
     /**
-     * Returns the framework attribute parser only for a declared attribute slot.
+     * Returns the shared replay cache only when the driver declared that dependency.
      *
-     * @return framework attribute parser
+     * @return protocol replay cache
      */
     @Override
-    public AttributeParser attributeParser() {
-        require(WorkerSlots.Slot.ATTRIBUTE);
-        return runtimeServices.attributeParser();
+    public ReplayCache replayCache() {
+        require(SourceDriver.Dependencies.Service.REPLAY_CACHE);
+        return runtimeServices.replayCache();
     }
 
     /**
@@ -370,80 +436,25 @@ final class ScopedSourceServices implements SourceServices {
     }
 
     /**
-     * Returns the epoch-scoped state cache only when explicitly declared.
+     * Returns the project secret loader only for a declared secret slot.
      *
-     * @return callback state cache
+     * @return project secret loader
      */
     @Override
-    public StateCache stateCache() {
-        require(SourceDriver.Dependencies.Service.STATE_CACHE);
-        return stateCache;
+    public SecretLoader secretLoader() {
+        require(WorkerSlots.Slot.SECRET);
+        return runtimeServices.secretLoader();
     }
 
     /**
-     * Returns the epoch-scoped nonce cache only when explicitly declared.
+     * Returns the framework secret parser only for a declared secret slot.
      *
-     * @return nonce cache
+     * @return framework secret parser
      */
     @Override
-    public NonceCache nonceCache() {
-        require(SourceDriver.Dependencies.Service.NONCE_CACHE);
-        return nonceCache;
-    }
-
-    /**
-     * Returns the epoch-scoped authorization-code cache only when explicitly declared.
-     *
-     * @return authorization-code cache
-     */
-    @Override
-    public AuthorizationCodeCache authorizationCodeCache() {
-        require(SourceDriver.Dependencies.Service.AUTHORIZATION_CODE_CACHE);
-        return authorizationCodeCache;
-    }
-
-    /**
-     * Returns the epoch-scoped device-code cache only when explicitly declared.
-     *
-     * @return device-code cache
-     */
-    @Override
-    public DeviceCodeCache deviceCodeCache() {
-        require(SourceDriver.Dependencies.Service.DEVICE_CODE_CACHE);
-        return deviceCodeCache;
-    }
-
-    /**
-     * Returns the epoch-scoped authorization cache only when explicitly declared.
-     *
-     * @return authorization cache
-     */
-    @Override
-    public AuthorizationCache authorizationCache() {
-        require(SourceDriver.Dependencies.Service.AUTHORIZATION_CACHE);
-        return authorizationCache;
-    }
-
-    /**
-     * Returns the epoch-scoped access-token cache only when explicitly declared.
-     *
-     * @return access-token cache
-     */
-    @Override
-    public AccessTokenCache accessTokenCache() {
-        require(SourceDriver.Dependencies.Service.ACCESS_TOKEN_CACHE);
-        return accessTokenCache;
-    }
-
-    /**
-     * Returns the epoch-scoped refresh-token cache only when explicitly declared.
-     *
-     * @return refresh-token cache
-     */
-    @Override
-    public RefreshTokenCache refreshTokenCache() {
-        require(SourceDriver.Dependencies.Service.REFRESH_TOKEN_CACHE);
-        return refreshTokenCache;
+    public SecretParser secretParser() {
+        require(WorkerSlots.Slot.SECRET);
+        return runtimeServices.secretParser();
     }
 
     /**
@@ -458,39 +469,6 @@ final class ScopedSourceServices implements SourceServices {
     }
 
     /**
-     * Returns the epoch-scoped ID Token cache only when explicitly declared.
-     *
-     * @return ID Token cache
-     */
-    @Override
-    public IdTokenCache idTokenCache() {
-        require(SourceDriver.Dependencies.Service.ID_TOKEN_CACHE);
-        return idTokenCache;
-    }
-
-    /**
-     * Returns the shared replay cache only when the driver declared that dependency.
-     *
-     * @return protocol replay cache
-     */
-    @Override
-    public ReplayCache replayCache() {
-        require(SourceDriver.Dependencies.Service.REPLAY_CACHE);
-        return runtimeServices.replayCache();
-    }
-
-    /**
-     * Returns the project consent service only for a declared consent slot.
-     *
-     * @return project consent service
-     */
-    @Override
-    public ConsentService consentService() {
-        require(WorkerSlots.Slot.CONSENT);
-        return runtimeServices.consentService();
-    }
-
-    /**
      * Returns the project session worker only for a declared session slot.
      *
      * @return project session worker
@@ -502,14 +480,36 @@ final class ScopedSourceServices implements SourceServices {
     }
 
     /**
-     * Returns the immutable security policies only when the driver declared that dependency.
+     * Returns the epoch-scoped state cache only when explicitly declared.
      *
-     * @return runtime security policies
+     * @return callback state cache
      */
     @Override
-    public Policies policies() {
-        require(SourceDriver.Dependencies.Service.POLICIES);
-        return runtimeServices.policies();
+    public StateCache stateCache() {
+        require(SourceDriver.Dependencies.Service.STATE_CACHE);
+        return stateCache;
+    }
+
+    /**
+     * Requires one declared project data slot.
+     *
+     * @param slot requested slot
+     */
+    private void require(final WorkerSlots.Slot slot) {
+        if (!slots.contains(slot)) {
+            throw new ValidateException("Source driver accessed undeclared project slot " + slot.name());
+        }
+    }
+
+    /**
+     * Requires one declared framework service.
+     *
+     * @param service requested service
+     */
+    private void require(final SourceDriver.Dependencies.Service service) {
+        if (!dependencies.contains(service)) {
+            throw new ValidateException("Source driver accessed undeclared framework service " + service.name());
+        }
     }
 
 }

@@ -31,7 +31,7 @@ import org.miaixz.bus.image.galaxy.data.VR;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Defines the QueryRetrieveLevel2 values.
+ * Defines query and retrieve hierarchy levels, their unique keys, and identifier validation rules.
  *
  * @author Kimi Liu
  */
@@ -78,6 +78,15 @@ public enum QueryRetrieveLevel2 {
     QueryRetrieveLevel2(int uniqueKey, VR vrOfUniqueKey) {
         this.uniqueKey = uniqueKey;
         this.vrOfUniqueKey = vrOfUniqueKey;
+    }
+
+    /**
+     * Executes the unique key operation.
+     *
+     * @return the operation result.
+     */
+    public int uniqueKey() {
+        return uniqueKey;
     }
 
     /**
@@ -149,6 +158,78 @@ public enum QueryRetrieveLevel2 {
     }
 
     /**
+     * Executes the vr of unique key operation.
+     *
+     * @return the operation result.
+     */
+    public VR vrOfUniqueKey() {
+        return vrOfUniqueKey;
+    }
+
+    /**
+     * Executes the check unique key operation.
+     *
+     * @param keys     the keys.
+     * @param optional the optional.
+     * @param lenient  the lenient.
+     * @param multiple the multiple.
+     * @throws ImageServiceException if the operation cannot be completed.
+     */
+    private void checkUniqueKey(Attributes keys, boolean optional, boolean lenient, boolean multiple)
+            throws ImageServiceException {
+        String[] ids = keys.getStrings(uniqueKey);
+        if (!multiple && ids != null && ids.length > 1)
+            throw invalidAttributeValue(uniqueKey, Builder.concat(ids, Symbol.C_BACKSLASH));
+        if (ids == null || ids.length == 0 || ids[0].indexOf(Symbol.C_STAR) >= 0
+                || ids[0].indexOf(Symbol.C_QUESTION_MARK) >= 0) {
+            if (!optional)
+                if (lenient)
+                    Logger.info(
+                            false,
+                            "Image",
+                            "Missing or wildcard " + DICT.keywordOf(uniqueKey) + Symbol.SPACE + Tag.toString(uniqueKey)
+                                    + " in Query/Retrieve Identifier");
+                else
+                    throw ids == null || ids.length == 0 ? missingAttribute(uniqueKey)
+                            : invalidAttributeValue(uniqueKey, ids[0]);
+        }
+    }
+
+    /**
+     * Executes the identifier does not match sop class operation.
+     *
+     * @param comment the comment.
+     * @param tag     the tag.
+     * @return the operation result.
+     */
+    private static ImageServiceException identifierDoesNotMatchSOPClass(String comment, int tag) {
+        return new ImageServiceException(Status.IdentifierDoesNotMatchSOPClass, comment).setOffendingElements(tag);
+    }
+
+    /**
+     * Executes the invalid attribute value operation.
+     *
+     * @param tag   the tag.
+     * @param value the value.
+     * @return the operation result.
+     */
+    private static ImageServiceException invalidAttributeValue(int tag, String value) {
+        return identifierDoesNotMatchSOPClass(
+                "Invalid " + DICT.keywordOf(tag) + Symbol.SPACE + Tag.toString(tag) + " - " + value,
+                tag);
+    }
+
+    /**
+     * Executes the missing attribute operation.
+     *
+     * @param tag the tag.
+     * @return the operation result.
+     */
+    private static ImageServiceException missingAttribute(int tag) {
+        return identifierDoesNotMatchSOPClass("Missing " + DICT.keywordOf(tag) + Symbol.SPACE + Tag.toString(tag), tag);
+    }
+
+    /**
      * Validates the identifier.
      *
      * @param keys       the keys.
@@ -187,87 +268,6 @@ public enum QueryRetrieveLevel2 {
         }
 
         return level;
-    }
-
-    /**
-     * Executes the missing attribute operation.
-     *
-     * @param tag the tag.
-     * @return the operation result.
-     */
-    private static ImageServiceException missingAttribute(int tag) {
-        return identifierDoesNotMatchSOPClass("Missing " + DICT.keywordOf(tag) + Symbol.SPACE + Tag.toString(tag), tag);
-    }
-
-    /**
-     * Executes the invalid attribute value operation.
-     *
-     * @param tag   the tag.
-     * @param value the value.
-     * @return the operation result.
-     */
-    private static ImageServiceException invalidAttributeValue(int tag, String value) {
-        return identifierDoesNotMatchSOPClass(
-                "Invalid " + DICT.keywordOf(tag) + Symbol.SPACE + Tag.toString(tag) + " - " + value,
-                tag);
-    }
-
-    /**
-     * Executes the identifier does not match sop class operation.
-     *
-     * @param comment the comment.
-     * @param tag     the tag.
-     * @return the operation result.
-     */
-    private static ImageServiceException identifierDoesNotMatchSOPClass(String comment, int tag) {
-        return new ImageServiceException(Status.IdentifierDoesNotMatchSOPClass, comment).setOffendingElements(tag);
-    }
-
-    /**
-     * Executes the unique key operation.
-     *
-     * @return the operation result.
-     */
-    public int uniqueKey() {
-        return uniqueKey;
-    }
-
-    /**
-     * Executes the vr of unique key operation.
-     *
-     * @return the operation result.
-     */
-    public VR vrOfUniqueKey() {
-        return vrOfUniqueKey;
-    }
-
-    /**
-     * Executes the check unique key operation.
-     *
-     * @param keys     the keys.
-     * @param optional the optional.
-     * @param lenient  the lenient.
-     * @param multiple the multiple.
-     * @throws ImageServiceException if the operation cannot be completed.
-     */
-    private void checkUniqueKey(Attributes keys, boolean optional, boolean lenient, boolean multiple)
-            throws ImageServiceException {
-        String[] ids = keys.getStrings(uniqueKey);
-        if (!multiple && ids != null && ids.length > 1)
-            throw invalidAttributeValue(uniqueKey, Builder.concat(ids, Symbol.C_BACKSLASH));
-        if (ids == null || ids.length == 0 || ids[0].indexOf(Symbol.C_STAR) >= 0
-                || ids[0].indexOf(Symbol.C_QUESTION_MARK) >= 0) {
-            if (!optional)
-                if (lenient)
-                    Logger.info(
-                            false,
-                            "Image",
-                            "Missing or wildcard " + DICT.keywordOf(uniqueKey) + Symbol.SPACE + Tag.toString(uniqueKey)
-                                    + " in Query/Retrieve Identifier");
-                else
-                    throw ids == null || ids.length == 0 ? missingAttribute(uniqueKey)
-                            : invalidAttributeValue(uniqueKey, ids[0]);
-        }
     }
 
 }

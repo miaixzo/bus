@@ -18,8 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides an encapsulation for SSH (Secure Shell) operations, including port forwarding and SFTP functionalities. The
- * main entry point for these utilities is the {@link org.miaixz.bus.extra.ssh.JschKit} class.
+ * Provides SSH port forwarding and SFTP through {@link org.miaixz.bus.extra.ssh.JschKit}.
  *
  * @author Kimi Liu
  */

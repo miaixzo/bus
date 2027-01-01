@@ -43,16 +43,6 @@ public class DafaultProvider extends AbstractProvider {
     }
 
     /**
-     * Returns the masking strategy used to register this default provider.
-     *
-     * @return {@link EnumValue.Masking#DEFAUL}
-     */
-    @Override
-    public EnumValue.Masking type() {
-        return EnumValue.Masking.DEFAUL;
-    }
-
-    /**
      * Applies a default desensitization logic to the provided value.
      *
      * @param object  The object containing the string to be desensitized.
@@ -114,6 +104,16 @@ public class DafaultProvider extends AbstractProvider {
             }
         }
         return stringBuilder.toString();
+    }
+
+    /**
+     * Returns the masking strategy used to register this default provider.
+     *
+     * @return {@link EnumValue.Masking#DEFAUL}
+     */
+    @Override
+    public EnumValue.Masking type() {
+        return EnumValue.Masking.DEFAUL;
     }
 
 }

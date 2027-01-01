@@ -94,73 +94,6 @@ public class SieveCache<K, V> extends LockedCache<K, V> {
     }
 
     /**
-     * Puts a value in the cache without acquiring a lock.
-     *
-     * @param key     the key
-     * @param object  the value
-     * @param timeout the timeout
-     */
-    @Override
-    protected void putWithoutLock(final K key, final V object, final long timeout) {
-        final Mutable<K> keyObject = MutableObject.of(key);
-        SieveCacheObject<K, V> co = (SieveCacheObject<K, V>) cacheMap.get(keyObject);
-
-        if (co != null) {
-            final SieveCacheObject<K, V> newCo = new SieveCacheObject<>(key, object, timeout);
-
-            // Updated nodes are marked as visited to prevent immediate eviction
-            newCo.visited = true;
-
-            // Replace the old node in the list structure
-            replaceNode(co, newCo);
-            cacheMap.put(keyObject, newCo);
-        } else {
-            co = new SieveCacheObject<>(key, object, timeout);
-            cacheMap.put(keyObject, co);
-            addToHead(co);
-            // New nodes start as not visited
-            co.visited = false;
-
-            if (cacheMap.size() > capacity) {
-                pruneCache();
-            }
-        }
-    }
-
-    /**
-     * Replaces {@code oldNode} with {@code newNode} in the doubly linked list, maintaining the list structure.
-     *
-     * @param oldNode The node to be replaced.
-     * @param newNode The new node to insert.
-     */
-    private void replaceNode(final SieveCacheObject<K, V> oldNode, final SieveCacheObject<K, V> newNode) {
-        newNode.prev = oldNode.prev;
-        newNode.next = oldNode.next;
-
-        // Update forward pointers
-        if (oldNode.prev != null) {
-            oldNode.prev.next = newNode;
-        } else {
-            head = newNode;
-        }
-
-        // Update backward pointers
-        if (oldNode.next != null) {
-            oldNode.next.prev = newNode;
-        } else {
-            tail = newNode;
-        }
-
-        // Transfer the 'hand' pointer to the new node to prevent accidental eviction of hot data
-        if (hand == oldNode) {
-            hand = newNode;
-        }
-
-        oldNode.prev = null;
-        oldNode.next = null;
-    }
-
-    /**
      * Gets or removes an expired entry without acquiring a lock.
      *
      * @param key the key
@@ -179,22 +112,6 @@ public class SieveCache<K, V> extends LockedCache<K, V> {
             // Lazy promotion: mark as visited instead of moving to head
             co.visited = true;
             co.lastAccess = System.currentTimeMillis();
-        }
-        return co;
-    }
-
-    /**
-     * Removes an entry from the cache without acquiring a lock.
-     *
-     * @param key the key
-     * @return the removed cache object
-     */
-    @Override
-    protected CacheObject<K, V> removeWithoutLock(final K key) {
-        final Mutable<K> keyObject = MutableObject.of(key);
-        final SieveCacheObject<K, V> co = (SieveCacheObject<K, V>) cacheMap.remove(keyObject);
-        if (co != null) {
-            removeNode(co);
         }
         return co;
     }
@@ -257,6 +174,56 @@ public class SieveCache<K, V> extends LockedCache<K, V> {
     }
 
     /**
+     * Puts a value in the cache without acquiring a lock.
+     *
+     * @param key     the key
+     * @param object  the value
+     * @param timeout the timeout
+     */
+    @Override
+    protected void putWithoutLock(final K key, final V object, final long timeout) {
+        final Mutable<K> keyObject = MutableObject.of(key);
+        SieveCacheObject<K, V> co = (SieveCacheObject<K, V>) cacheMap.get(keyObject);
+
+        if (co != null) {
+            final SieveCacheObject<K, V> newCo = new SieveCacheObject<>(key, object, timeout);
+
+            // Updated nodes are marked as visited to prevent immediate eviction
+            newCo.visited = true;
+
+            // Replace the old node in the list structure
+            replaceNode(co, newCo);
+            cacheMap.put(keyObject, newCo);
+        } else {
+            co = new SieveCacheObject<>(key, object, timeout);
+            cacheMap.put(keyObject, co);
+            addToHead(co);
+            // New nodes start as not visited
+            co.visited = false;
+
+            if (cacheMap.size() > capacity) {
+                pruneCache();
+            }
+        }
+    }
+
+    /**
+     * Removes an entry from the cache without acquiring a lock.
+     *
+     * @param key the key
+     * @return the removed cache object
+     */
+    @Override
+    protected CacheObject<K, V> removeWithoutLock(final K key) {
+        final Mutable<K> keyObject = MutableObject.of(key);
+        final SieveCacheObject<K, V> co = (SieveCacheObject<K, V>) cacheMap.remove(keyObject);
+        if (co != null) {
+            removeNode(co);
+        }
+        return co;
+    }
+
+    /**
      * Adds a node to the head of the linked list.
      *
      * @param node The node to add.
@@ -301,11 +268,43 @@ public class SieveCache<K, V> extends LockedCache<K, V> {
     }
 
     /**
+     * Replaces {@code oldNode} with {@code newNode} in the doubly linked list, maintaining the list structure.
+     *
+     * @param oldNode The node to be replaced.
+     * @param newNode The new node to insert.
+     */
+    private void replaceNode(final SieveCacheObject<K, V> oldNode, final SieveCacheObject<K, V> newNode) {
+        newNode.prev = oldNode.prev;
+        newNode.next = oldNode.next;
+
+        // Update forward pointers
+        if (oldNode.prev != null) {
+            oldNode.prev.next = newNode;
+        } else {
+            head = newNode;
+        }
+
+        // Update backward pointers
+        if (oldNode.next != null) {
+            oldNode.next.prev = newNode;
+        } else {
+            tail = newNode;
+        }
+
+        // Transfer the 'hand' pointer to the new node to prevent accidental eviction of hot data
+        if (hand == oldNode) {
+            hand = newNode;
+        }
+
+        oldNode.prev = null;
+        oldNode.next = null;
+    }
+
+    /**
      * Cache object wrapper extending {@link CacheObject} to include SIEVE-specific attributes.
      *
      * @param <K> the value type
      * @param <V> the value type
-     * @author Kimi Liu
      */
     private static class SieveCacheObject<K, V> extends CacheObject<K, V> {
 

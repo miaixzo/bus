@@ -25,7 +25,7 @@ import java.util.Hashtable;
 import javax.naming.Context;
 
 /**
- * Represents the LdapEnv type.
+ * JNDI environment settings for an LDAP provider URL, bind distinguished name and credentials.
  *
  * @author Kimi Liu
  */
@@ -45,6 +45,16 @@ public class LdapEnv extends Hashtable<String, Object> {
     }
 
     /**
+     * Sets the password.
+     *
+     * @param password the password.
+     */
+    public void setPassword(String password) {
+        put(Context.SECURITY_AUTHENTICATION, "simple");
+        put(Context.SECURITY_CREDENTIALS, password);
+    }
+
+    /**
      * Sets the url.
      *
      * @param ldapURL the ldap url.
@@ -60,16 +70,6 @@ public class LdapEnv extends Hashtable<String, Object> {
      */
     public void setUserDN(String dn) {
         put(Context.SECURITY_PRINCIPAL, dn);
-    }
-
-    /**
-     * Sets the password.
-     *
-     * @param password the password.
-     */
-    public void setPassword(String password) {
-        put(Context.SECURITY_AUTHENTICATION, "simple");
-        put(Context.SECURITY_CREDENTIALS, password);
     }
 
 }

@@ -23,8 +23,13 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A native matrix representation of a vector of three-dimensional floating-point points, with Java array and list
- * conversion helpers.
+ * Represents three-dimensional integer points in a native matrix and converts them to and from Java arrays and lists.
+ * <p>
+ * Each vector element is encoded with {@code CV_32S} depth and 3 matrix channels. Array and list conversion methods
+ * copy component values, while constructors wrapping a Mat may share its native storage. Release the matrix data when
+ * it is no longer needed.
+ *
+ * @author Kimi Liu
  */
 public class MatOfPoint3 extends Mat {
 
@@ -32,6 +37,7 @@ public class MatOfPoint3 extends Mat {
      * Required element depth of the encoded native vector.
      */
     private static final int _depth = CvType.CV_32S;
+
     /**
      * Number of channels used to encode one native vector element.
      */
@@ -56,19 +62,6 @@ public class MatOfPoint3 extends Mat {
         super(addr);
         if (!empty() && checkVector(_channels, _depth) < 0)
             throw new IllegalArgumentException("Incompatible Mat");
-    }
-
-    /**
-     * Wraps an existing native vector handle as this typed matrix representation.
-     *
-     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
-     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
-     * @throws UnsupportedOperationException if the native binding handle is zero
-     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
-     *                                       continuity requirements
-     */
-    public static MatOfPoint3 fromNativeAddr(long addr) {
-        return new MatOfPoint3(addr);
     }
 
     /**
@@ -128,6 +121,31 @@ public class MatOfPoint3 extends Mat {
     }
 
     /**
+     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
+     * empty-array behavior.
+     *
+     * @param lp list of point coordinates to encode
+     * @throws NullPointerException if lp is null
+     */
+    public void fromList(List<Point3> lp) {
+        Point3 ap[] = lp.toArray(new Point3[0]);
+        fromArray(ap);
+    }
+
+    /**
+     * Wraps an existing native vector handle as this typed matrix representation.
+     *
+     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
+     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
+     * @throws UnsupportedOperationException if the native binding handle is zero
+     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
+     *                                       continuity requirements
+     */
+    public static MatOfPoint3 fromNativeAddr(long addr) {
+        return new MatOfPoint3(addr);
+    }
+
+    /**
      * Copies the vector contents into a Java array.
      *
      * @return a new array of three-dimensional integer point coordinates
@@ -142,18 +160,6 @@ public class MatOfPoint3 extends Mat {
         for (int i = 0; i < num; i++)
             ap[i] = new Point3(buff[i * _channels], buff[i * _channels + 1], buff[i * _channels + 2]);
         return ap;
-    }
-
-    /**
-     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
-     * empty-array behavior.
-     *
-     * @param lp list of point coordinates to encode
-     * @throws NullPointerException if lp is null
-     */
-    public void fromList(List<Point3> lp) {
-        Point3 ap[] = lp.toArray(new Point3[0]);
-        fromArray(ap);
     }
 
     /**

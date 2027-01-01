@@ -30,6 +30,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ProtocolException;
 import org.miaixz.bus.core.lang.exception.SocketException;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.fabric.Builder;
 
 /**
@@ -62,7 +63,7 @@ public class WebSocketWriter {
      * @throws ValidateException if {@code output} is {@code null}
      */
     public WebSocketWriter(final Sink output, final boolean mask) {
-        this(output, mask, new SecureRandom());
+        this(output, mask, Holder.getSecureRandom());
     }
 
     /**
@@ -77,33 +78,6 @@ public class WebSocketWriter {
         this.output = require(output, "WebSocket output");
         this.mask = mask;
         this.random = require(random, "WebSocket secure random");
-    }
-
-    /**
-     * Returns a masked payload snapshot.
-     *
-     * @param payload immutable payload copied before masking
-     * @param key     four-byte mask key applied cyclically
-     * @return newly allocated masked payload bytes
-     */
-    private static byte[] mask(final ByteString payload, final byte[] key) {
-        final byte[] bytes = payload.toByteArray();
-        for (int index = Normal._0; index < bytes.length; index++) {
-            bytes[index] = (byte) (bytes[index] ^ key[index & Normal._3]);
-        }
-        return bytes;
-    }
-
-    /**
-     * Validates a required reference.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
@@ -140,6 +114,33 @@ public class WebSocketWriter {
         } catch (final IOException e) {
             throw new SocketException("Unable to write complete WebSocket frame", e);
         }
+    }
+
+    /**
+     * Returns a masked payload snapshot.
+     *
+     * @param payload immutable payload copied before masking
+     * @param key     four-byte mask key applied cyclically
+     * @return newly allocated masked payload bytes
+     */
+    private static byte[] mask(final ByteString payload, final byte[] key) {
+        final byte[] bytes = payload.toByteArray();
+        for (int index = Normal._0; index < bytes.length; index++) {
+            bytes[index] = (byte) (bytes[index] ^ key[index & Normal._3]);
+        }
+        return bytes;
+    }
+
+    /**
+     * Validates a required reference.
+     *
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**

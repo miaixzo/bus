@@ -24,9 +24,9 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.Spliterator;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.xyz.IteratorKit;
 
@@ -49,7 +49,7 @@ public class TransCollection<F, T> extends AbstractCollection<T> {
     /**
      * The function used to transform each element from the source type {@code F} to the target type {@code T}.
      */
-    private final Function<? super F, ? extends T> function;
+    private final FunctionX<? super F, ? extends T> function;
 
     /**
      * Constructs a new transformed collection that wraps the given source collection.
@@ -57,36 +57,9 @@ public class TransCollection<F, T> extends AbstractCollection<T> {
      * @param from     The source collection. Must not be {@code null}.
      * @param function The function to apply to each element for transformation. Must not be {@code null}.
      */
-    public TransCollection(final Collection<F> from, final Function<? super F, ? extends T> function) {
+    public TransCollection(final Collection<F> from, final FunctionX<? super F, ? extends T> function) {
         this.from = Assert.notNull(from);
         this.function = Assert.notNull(function);
-    }
-
-    /**
-     * Creates a new {@link Spliterator} that lazily transforms elements from a source spliterator using the provided
-     * transformation function.
-     *
-     * @param <F>      The type of the source elements.
-     * @param <T>      The type of the target elements.
-     * @param from     The source {@link Spliterator} to transform. Must not be {@code null}.
-     * @param function The transformation function to apply to each element. Must not be {@code null}.
-     * @return A new {@link Spliterator} that provides a transformed view of the source.
-     */
-    public static <F, T> Spliterator<T> trans(
-            final Spliterator<F> from,
-            final Function<? super F, ? extends T> function) {
-        return new TransSpliterator<>(from, function);
-    }
-
-    /**
-     * Returns an iterator that applies the transformation function to each element of the source collection as it is
-     * being iterated.
-     *
-     * @return iterator over the transformed collection elements
-     */
-    @Override
-    public Iterator<T> iterator() {
-        return IteratorKit.trans(from.iterator(), function::apply);
     }
 
     /**
@@ -95,6 +68,18 @@ public class TransCollection<F, T> extends AbstractCollection<T> {
     @Override
     public void clear() {
         from.clear();
+    }
+
+    /**
+     * The specified action is applied to each transformed element of the collection. The transformation is performed
+     * before the action is consumed.
+     *
+     * @param action the action to perform
+     */
+    @Override
+    public void forEach(final Consumer<? super T> action) {
+        Assert.notNull(action);
+        from.forEach((f) -> action.accept(function.apply(f)));
     }
 
     /**
@@ -108,15 +93,14 @@ public class TransCollection<F, T> extends AbstractCollection<T> {
     }
 
     /**
-     * The specified action is applied to each transformed element of the collection. The transformation is performed
-     * before the action is consumed.
+     * Returns an iterator that applies the transformation function to each element of the source collection as it is
+     * being iterated.
      *
-     * @param action the action to perform
+     * @return iterator over the transformed collection elements
      */
     @Override
-    public void forEach(final Consumer<? super T> action) {
-        Assert.notNull(action);
-        from.forEach((f) -> action.accept(function.apply(f)));
+    public Iterator<T> iterator() {
+        return IteratorKit.trans(from.iterator(), function::apply);
     }
 
     /**
@@ -133,6 +117,16 @@ public class TransCollection<F, T> extends AbstractCollection<T> {
     }
 
     /**
+     * This operation returns the size of the underlying source collection.
+     *
+     * @return number of elements in the underlying source collection
+     */
+    @Override
+    public int size() {
+        return from.size();
+    }
+
+    /**
      * Returns a {@link Spliterator} that applies the transformation function to each element on-demand.
      *
      * @return spliterator over the transformed collection elements
@@ -143,13 +137,19 @@ public class TransCollection<F, T> extends AbstractCollection<T> {
     }
 
     /**
-     * This operation returns the size of the underlying source collection.
+     * Creates a new {@link Spliterator} that lazily transforms elements from a source spliterator using the provided
+     * transformation function.
      *
-     * @return number of elements in the underlying source collection
+     * @param <F>      The type of the source elements.
+     * @param <T>      The type of the target elements.
+     * @param from     The source {@link Spliterator} to transform. Must not be {@code null}.
+     * @param function The transformation function to apply to each element. Must not be {@code null}.
+     * @return A new {@link Spliterator} that provides a transformed view of the source.
      */
-    @Override
-    public int size() {
-        return from.size();
+    public static <F, T> Spliterator<T> trans(
+            final Spliterator<F> from,
+            final FunctionX<? super F, ? extends T> function) {
+        return new TransSpliterator<>(from, function);
     }
 
 }

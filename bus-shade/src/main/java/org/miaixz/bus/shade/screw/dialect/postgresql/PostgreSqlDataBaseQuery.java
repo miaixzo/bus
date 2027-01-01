@@ -68,26 +68,47 @@ public class PostgreSqlDataBaseQuery extends AbstractDatabaseQuery {
     }
 
     /**
-     * Retrieves information for all tables in the database.
+     * Retrieves primary key information for a specific table.
      *
-     * @return A list of {@link PostgreSqlTable} objects, each representing a table.
+     * @param table The name of the table.
+     * @return A list of {@link PrimaryKey} objects for the specified table.
      * @throws InternalException if an error occurs during the query.
      */
     @Override
-    public List<PostgreSqlTable> getTables() throws InternalException {
+    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
         ResultSet resultSet = null;
         try {
-            // Query for tables
-            resultSet = getMetaData()
-                    .getTables(getCatalog(), getSchema(), Builder.PERCENT_SIGN, new String[] { "TABLE" });
-            // Map the result set to a list of PostgreSqlTable objects
-            return Mapping.convertList(resultSet, PostgreSqlTable.class);
+            // Query for primary keys
+            resultSet = getMetaData().getPrimaryKeys(getCatalog(), getSchema(), table);
+            // Map the result set to a list of PostgreSqlPrimaryKey objects
+            return Mapping.convertList(resultSet, PostgreSqlPrimaryKey.class);
+        } catch (SQLException e) {
+            throw new InternalException(e);
+        } finally {
+            close(resultSet, this.connection);
+        }
+    }
+
+    /**
+     * Retrieves primary key information for all tables.
+     *
+     * @return A list of {@link PrimaryKey} objects for all tables.
+     * @throws InternalException if an error occurs during the query.
+     */
+    @Override
+    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
+        ResultSet resultSet = null;
+        try {
+            // Custom SQL for better performance when querying all primary keys
+            String sql = "SELECT result.TABLE_CAT, result.TABLE_SCHEM, result.TABLE_NAME, result.COLUMN_NAME, result.KEY_SEQ, result.PK_NAME FROM(SELECT NULL AS TABLE_CAT, n.nspname AS TABLE_SCHEM, ct.relname AS TABLE_NAME, a.attname AS COLUMN_NAME, (information_schema._pg_expandarray(i.indkey)).n AS KEY_SEQ, ci.relname AS PK_NAME, information_schema._pg_expandarray(i.indkey) AS KEYS, a.attnum AS A_ATTNUM FROM pg_catalog.pg_class ct JOIN pg_catalog.pg_attribute a ON (ct.oid = a.attrelid) JOIN pg_catalog.pg_namespace n ON (ct.relnamespace = n.oid) JOIN pg_catalog.pg_index i ON (a.attrelid = i.indrelid) JOIN pg_catalog.pg_class ci ON (ci.oid = i.indexrelid) WHERE true AND n.nspname = 'public' AND i.indisprimary) result where result.A_ATTNUM = (result.KEYS).x ORDER BY result.table_name, result.pk_name, result.key_seq";
+            // Execute the query
+            resultSet = prepareStatement(sql).executeQuery();
+            return Mapping.convertList(resultSet, PostgreSqlPrimaryKey.class);
         } catch (SQLException e) {
             throw new InternalException(e);
         } finally {
             close(resultSet);
         }
-
     }
 
     /**
@@ -165,47 +186,26 @@ public class PostgreSqlDataBaseQuery extends AbstractDatabaseQuery {
     }
 
     /**
-     * Retrieves primary key information for a specific table.
+     * Retrieves information for all tables in the database.
      *
-     * @param table The name of the table.
-     * @return A list of {@link PrimaryKey} objects for the specified table.
+     * @return A list of {@link PostgreSqlTable} objects, each representing a table.
      * @throws InternalException if an error occurs during the query.
      */
     @Override
-    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
+    public List<PostgreSqlTable> getTables() throws InternalException {
         ResultSet resultSet = null;
         try {
-            // Query for primary keys
-            resultSet = getMetaData().getPrimaryKeys(getCatalog(), getSchema(), table);
-            // Map the result set to a list of PostgreSqlPrimaryKey objects
-            return Mapping.convertList(resultSet, PostgreSqlPrimaryKey.class);
-        } catch (SQLException e) {
-            throw new InternalException(e);
-        } finally {
-            close(resultSet, this.connection);
-        }
-    }
-
-    /**
-     * Retrieves primary key information for all tables.
-     *
-     * @return A list of {@link PrimaryKey} objects for all tables.
-     * @throws InternalException if an error occurs during the query.
-     */
-    @Override
-    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
-        ResultSet resultSet = null;
-        try {
-            // Custom SQL for better performance when querying all primary keys
-            String sql = "SELECT result.TABLE_CAT, result.TABLE_SCHEM, result.TABLE_NAME, result.COLUMN_NAME, result.KEY_SEQ, result.PK_NAME FROM(SELECT NULL AS TABLE_CAT, n.nspname AS TABLE_SCHEM, ct.relname AS TABLE_NAME, a.attname AS COLUMN_NAME, (information_schema._pg_expandarray(i.indkey)).n AS KEY_SEQ, ci.relname AS PK_NAME, information_schema._pg_expandarray(i.indkey) AS KEYS, a.attnum AS A_ATTNUM FROM pg_catalog.pg_class ct JOIN pg_catalog.pg_attribute a ON (ct.oid = a.attrelid) JOIN pg_catalog.pg_namespace n ON (ct.relnamespace = n.oid) JOIN pg_catalog.pg_index i ON (a.attrelid = i.indrelid) JOIN pg_catalog.pg_class ci ON (ci.oid = i.indexrelid) WHERE true AND n.nspname = 'public' AND i.indisprimary) result where result.A_ATTNUM = (result.KEYS).x ORDER BY result.table_name, result.pk_name, result.key_seq";
-            // Execute the query
-            resultSet = prepareStatement(sql).executeQuery();
-            return Mapping.convertList(resultSet, PostgreSqlPrimaryKey.class);
+            // Query for tables
+            resultSet = getMetaData()
+                    .getTables(getCatalog(), getSchema(), Builder.PERCENT_SIGN, new String[] { "TABLE" });
+            // Map the result set to a list of PostgreSqlTable objects
+            return Mapping.convertList(resultSet, PostgreSqlTable.class);
         } catch (SQLException e) {
             throw new InternalException(e);
         } finally {
             close(resultSet);
         }
+
     }
 
 }

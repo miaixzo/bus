@@ -50,6 +50,11 @@ public class IndexMeta {
     private String name;
 
     /**
+     * Whether the name was derived from entity metadata and can be regenerated for an affixed physical table.
+     */
+    private boolean generated;
+
+    /**
      * Whether the index is unique.
      */
     private boolean unique;

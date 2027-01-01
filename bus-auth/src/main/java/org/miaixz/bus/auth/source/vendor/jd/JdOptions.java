@@ -96,6 +96,27 @@ public record JdOptions(Vendor.Id vendor, Vendor.Variant variant, String clientI
     }
 
     /**
+     * Returns a diagnostic summary without application, secret, or callback values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "JdOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<JdOptions> type() {
+        return JdOptions.class;
+    }
+
+    /**
      * Identifies a scope supported by JD's registered authorization variants.
      *
      * @param value parsed scope value
@@ -122,27 +143,6 @@ public record JdOptions(Vendor.Id vendor, Vendor.Variant variant, String clientI
         } catch (URISyntaxException cause) {
             throw new ValidateException("JD redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<JdOptions> type() {
-        return JdOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic summary without application, secret, or callback values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "JdOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

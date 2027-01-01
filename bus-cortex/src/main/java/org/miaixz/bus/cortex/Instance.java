@@ -128,12 +128,26 @@ public class Instance extends Tenant {
     }
 
     /**
-     * Returns whether the instance is currently healthy.
+     * Validates and serializes a complete health snapshot. Callers must read the current value, change only the members
+     * they own and fence persistence using the existing concurrency boundary. Null members clear values.
      *
-     * @return {@code true} when the instance is marked healthy
+     * @param value complete health snapshot
+     * @throws IllegalArgumentException if the supplied snapshot is invalid
      */
-    public boolean isHealthyNow() {
-        return Status.Health.UP.matches(getStatus());
+    public void health(HealthInfo value) {
+        if (value == null)
+            throw new IllegalArgumentException("Health value required");
+        health = value.toJson();
+    }
+
+    /**
+     * Parses the health JSON text into a detached, validated value without caching a second representation.
+     *
+     * @return complete health value, with absent members represented as null
+     * @throws IllegalArgumentException if the document contains an unknown member or invalid value
+     */
+    public HealthInfo healthView() {
+        return HealthInfo.parse(health);
     }
 
     /**
@@ -148,6 +162,15 @@ public class Instance extends Tenant {
     }
 
     /**
+     * Returns whether the instance is currently healthy.
+     *
+     * @return {@code true} when the instance is marked healthy
+     */
+    public boolean isHealthyNow() {
+        return Status.Health.UP.matches(getStatus());
+    }
+
+    /**
      * Combines active instance status with the recorded session lifetime without conflating reachability with expiry.
      *
      * @param now evaluation time in epoch milliseconds
@@ -156,29 +179,6 @@ public class Instance extends Tenant {
     public boolean isOnline(long now) {
         HealthInfo value = healthView();
         return isActive() && value.isLeaseValid(now);
-    }
-
-    /**
-     * Parses the health JSON text into a detached, validated value without caching a second representation.
-     *
-     * @return complete health value, with absent members represented as null
-     * @throws IllegalArgumentException if the document contains an unknown member or invalid value
-     */
-    public HealthInfo healthView() {
-        return HealthInfo.parse(health);
-    }
-
-    /**
-     * Validates and serializes a complete health snapshot. Callers must read the current value, change only the members
-     * they own and fence persistence using the existing concurrency boundary. Null members clear values.
-     *
-     * @param value complete health snapshot
-     * @throws IllegalArgumentException if the supplied snapshot is invalid
-     */
-    public void health(HealthInfo value) {
-        if (value == null)
-            throw new IllegalArgumentException("Health value required");
-        health = value.toJson();
     }
 
     /**

@@ -28,7 +28,7 @@ import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Represents the HL7Charset type.
+ * Maps HL7 character-set identifiers to Java charset names and DICOM character-set codes.
  *
  * @author Kimi Liu
  */
@@ -44,6 +44,14 @@ public class HL7Charset {
      */
     public HL7Charset() {
         // No initialization required.
+    }
+
+    /**
+     * Reset mapping of field MSH-18-character to named charsets as specified by
+     * <a href="http://www.hl7.eu/HL7v2x/v251/hl7v251tab0211.htm">HL7 table 0211 - Alternate character sets</a>.
+     */
+    public static void resetCharsetNameMappings() {
+        CHARSET_NAMES_MAP.clear();
     }
 
     /**
@@ -64,14 +72,6 @@ public class HL7Charset {
         if (!java.nio.charset.Charset.isSupported(charsetName))
             throw new UnsupportedCharsetException(charsetName);
         CHARSET_NAMES_MAP.put(code, charsetName);
-    }
-
-    /**
-     * Reset mapping of field MSH-18-character to named charsets as specified by
-     * <a href="http://www.hl7.eu/HL7v2x/v251/hl7v251tab0211.htm">HL7 table 0211 - Alternate character sets</a>.
-     */
-    public static void resetCharsetNameMappings() {
-        CHARSET_NAMES_MAP.clear();
     }
 
     /**

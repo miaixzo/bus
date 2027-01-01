@@ -56,17 +56,6 @@ public class IniCommentService extends AbstractElement implements IniComment {
     }
 
     /**
-     * Get instance only based on value
-     *
-     * @param value      value
-     * @param lineNumber line number
-     * @return the object
-     */
-    public static IniCommentService byValue(String value, int lineNumber) {
-        return new IniCommentService(value, Symbol.C_HASH + value, lineNumber);
-    }
-
-    /**
      * If the value changed, change the originalValue
      *
      * @param newValue when value changes, like {@link #setValue(String)} or {@link #setValue(FunctionX)}
@@ -75,6 +64,17 @@ public class IniCommentService extends AbstractElement implements IniComment {
     @Override
     protected String valueChanged(String newValue) {
         return "# " + trim(newValue);
+    }
+
+    /**
+     * Get instance only based on value
+     *
+     * @param value      value
+     * @param lineNumber line number
+     * @return the object
+     */
+    public static IniCommentService byValue(String value, int lineNumber) {
+        return new IniCommentService(value, Symbol.C_HASH + value, lineNumber);
     }
 
 }

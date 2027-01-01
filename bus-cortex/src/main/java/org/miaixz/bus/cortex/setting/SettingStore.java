@@ -59,15 +59,6 @@ public interface SettingStore {
     void delete(SettingProvider.Context context, String item, long edition, Map<String, Long> expectedReferences);
 
     /**
-     * Reads a consistent source graph and complete concurrency read-set for the requested applications.
-     *
-     * @param tenant exact tenant identifier
-     * @param apps   application identifiers whose complete source graph is required
-     * @return consistent source graph and its concurrency read-set
-     */
-    View read(String tenant, Set<String> apps);
-
-    /**
      * Tests a read-set for diagnostics; final freeze must atomically compare it in RolloutStore.submit.
      *
      * @param tenant  exact tenant identifier
@@ -75,6 +66,15 @@ public interface SettingStore {
      * @return whether all read-set expectations still match
      */
     boolean matches(String tenant, Plan.ReadSet readSet);
+
+    /**
+     * Reads a consistent source graph and complete concurrency read-set for the requested applications.
+     *
+     * @param tenant exact tenant identifier
+     * @param apps   application identifiers whose complete source graph is required
+     * @return consistent source graph and its concurrency read-set
+     */
+    View read(String tenant, Set<String> apps);
 
     /**
      * A single current-state edit.
@@ -85,7 +85,6 @@ public interface SettingStore {
      * @param actions         sensitive intent
      * @param validation      requested validation
      * @param relations       explicit relation edit or null to preserve
-     * @author Kimi Liu
      */
     record Change(String item, Item next, Long expectedEdition, Map<String, ItemEditor.SecretAction> actions,
             ItemCodec.ValidationLevel validation, RelationChange relations) {
@@ -114,7 +113,6 @@ public interface SettingStore {
      *
      * @param next     desired relations
      * @param expected exact existing ID to edition map
-     * @author Kimi Liu
      */
     record RelationChange(List<Reference> next, Map<String, Long> expected) {
 
@@ -136,7 +134,6 @@ public interface SettingStore {
      *
      * @param item       committed definition
      * @param references committed relationships
-     * @author Kimi Liu
      */
     record Result(Item item, List<Reference> references) {
 
@@ -159,7 +156,6 @@ public interface SettingStore {
      * @param items      current definitions
      * @param references current relations
      * @param readSet    exact concurrency proof
-     * @author Kimi Liu
      */
     record View(List<App> apps, List<Item> items, List<Reference> references, Plan.ReadSet readSet) {
 

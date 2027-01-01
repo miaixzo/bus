@@ -19,6 +19,7 @@
 */
 package org.miaixz.bus.health.unix.freebsd.software;
 
+import java.net.InetAddress;
 import java.util.List;
 
 import com.sun.jna.Native;
@@ -51,45 +52,14 @@ final class FreeBsdNetworkParams extends AbstractNetworkParams {
     private static final FreeBsdLibc LIBC = FreeBsdLibc.INSTANCE;
 
     /**
-     * Returns the domain name.
-     *
-     * @return the get domain name result
-     */
-    @Override
-    public String getDomainName() {
-        try (CLibrary.Addrinfo hint = new CLibrary.Addrinfo()) {
-            hint.ai_flags = CLibrary.AI_CANONNAME;
-            String hostname = getHostName();
-
-            try (ByRef.CloseablePointerByReference ptr = new ByRef.CloseablePointerByReference()) {
-                int res = LIBC.getaddrinfo(hostname, null, hint, ptr);
-                if (res > 0) {
-                    if (Logger.isErrorEnabled()) {
-                        Logger.warn(false, "Health", "Failed getaddrinfo(): {}", LIBC.gai_strerror(res));
-                    }
-                    return Normal.EMPTY;
-                }
-                try (CLibrary.Addrinfo info = new CLibrary.Addrinfo(ptr.getValue())) {
-                    String canonname = info.ai_canonname.trim();
-                    LIBC.freeaddrinfo(ptr.getValue());
-                    return canonname;
-                }
-            }
-        }
-    }
-
-    /**
      * Returns the host name.
      *
      * @return the get host name result
      */
     @Override
     public String getHostName() {
-        byte[] hostnameBuffer = new byte[LibCAPI.HOST_NAME_MAX + 1];
-        if (0 != LIBC.gethostname(hostnameBuffer, hostnameBuffer.length)) {
-            return super.getHostName();
-        }
-        return Native.toString(hostnameBuffer);
+        String hostname = queryNativeHostName();
+        return hostname.isEmpty() ? super.getHostName() : hostname;
     }
 
     /**
@@ -132,12 +102,60 @@ final class FreeBsdNetworkParams extends AbstractNetworkParams {
     }
 
     /**
+     * Resolves the canonical name from the native hostname and resolver.
+     *
+     * @param localAddress The resolved local address, or {@code null}.
+     * @return The canonical name, or an empty string if unavailable.
+     */
+    @Override
+    protected String queryCanonicalName(InetAddress localAddress) {
+        String hostname = queryNativeHostName();
+        if (hostname.isEmpty() && localAddress != null) {
+            hostname = localAddress.getHostName();
+        }
+        if (hostname.isEmpty()) {
+            return Normal.EMPTY;
+        }
+        try (CLibrary.Addrinfo hint = new CLibrary.Addrinfo()) {
+            hint.ai_flags = CLibrary.AI_CANONNAME;
+
+            try (ByRef.CloseablePointerByReference ptr = new ByRef.CloseablePointerByReference()) {
+                int res = LIBC.getaddrinfo(hostname, null, hint, ptr);
+                if (res != Normal._0) {
+                    if (Logger.isErrorEnabled()) {
+                        Logger.warn(false, "Health", "Failed getaddrinfo(): {}", LIBC.gai_strerror(res));
+                    }
+                    return Normal.EMPTY;
+                }
+                try (CLibrary.Addrinfo info = new CLibrary.Addrinfo(ptr.getValue())) {
+                    return info.ai_canonname == null ? Normal.EMPTY : info.ai_canonname.trim();
+                } finally {
+                    LIBC.freeaddrinfo(ptr.getValue());
+                }
+            }
+        }
+    }
+
+    /**
      * Fetches the kernel routing table dump.
      *
      * @return the routing table dump, or an empty array
      */
     protected byte[] queryRouteDump() {
         return BsdRouteDump.queryRouteDump(LIBC, RouteTableDump.Layout.FREEBSD);
+    }
+
+    /**
+     * Queries the native hostname without performing a DNS lookup.
+     *
+     * @return The hostname, or an empty string on failure.
+     */
+    private String queryNativeHostName() {
+        byte[] hostnameBuffer = new byte[LibCAPI.HOST_NAME_MAX + 1];
+        if (0 != LIBC.gethostname(hostnameBuffer, hostnameBuffer.length)) {
+            return Normal.EMPTY;
+        }
+        return Native.toString(hostnameBuffer);
     }
 
 }

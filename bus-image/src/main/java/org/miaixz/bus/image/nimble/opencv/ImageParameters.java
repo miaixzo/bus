@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.nimble.opencv;
 
 /**
- * Represents the ImageParameters type.
+ * Decoded image-layout metadata, including dimensions, sample depth, color format, byte order and JPEG header fields.
  *
  * @author Kimi Liu
  */
@@ -184,147 +184,12 @@ public class ImageParameters {
     }
 
     /**
-     * Gets the height.
+     * Gets the bands.
      *
-     * @return the height.
+     * @return the bands.
      */
-    public int getHeight() {
-        return height;
-    }
-
-    /**
-     * Sets the height.
-     *
-     * @param height the height.
-     */
-    public void setHeight(int height) {
-        this.height = height;
-    }
-
-    /**
-     * Gets the width.
-     *
-     * @return the width.
-     */
-    public int getWidth() {
-        return width;
-    }
-
-    /**
-     * Sets the width.
-     *
-     * @param width the width.
-     */
-    public void setWidth(int width) {
-        this.width = width;
-    }
-
-    /**
-     * Gets the bits per sample.
-     *
-     * @return the bits per sample.
-     */
-    public int getBitsPerSample() {
-        return bitsPerSample;
-    }
-
-    /**
-     * Sets the bits per sample.
-     *
-     * @param bitsPerSample the bits per sample.
-     */
-    public void setBitsPerSample(int bitsPerSample) {
-        this.bitsPerSample = bitsPerSample;
-    }
-
-    /**
-     * Gets the samples per pixel.
-     *
-     * @return the samples per pixel.
-     */
-    public int getSamplesPerPixel() {
-        return samplesPerPixel;
-    }
-
-    /**
-     * Sets the samples per pixel.
-     *
-     * @param samplesPerPixel the samples per pixel.
-     */
-    public void setSamplesPerPixel(int samplesPerPixel) {
-        this.samplesPerPixel = samplesPerPixel;
-    }
-
-    /**
-     * Gets the bytes per line.
-     *
-     * @return the bytes per line.
-     */
-    public int getBytesPerLine() {
-        return bytesPerLine;
-    }
-
-    /**
-     * Sets the bytes per line.
-     *
-     * @param bytesPerLine the bytes per line.
-     */
-    public void setBytesPerLine(int bytesPerLine) {
-        this.bytesPerLine = bytesPerLine;
-    }
-
-    /**
-     * Determines whether big endian.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isBigEndian() {
-        return bigEndian;
-    }
-
-    /**
-     * Sets the big endian.
-     *
-     * @param bigEndian the big endian.
-     */
-    public void setBigEndian(boolean bigEndian) {
-        this.bigEndian = bigEndian;
-    }
-
-    /**
-     * Gets the data type.
-     *
-     * @return the data type.
-     */
-    public int getDataType() {
-        return dataType;
-    }
-
-    /**
-     * Sets the data type.
-     *
-     * @param dataType the data type.
-     */
-    public void setDataType(int dataType) {
-        this.dataType = dataType;
-    }
-
-    /**
-     * Gets the format.
-     *
-     * @return the format.
-     */
-    public int getFormat() {
-        return format;
-    }
-
-    /**
-     * Sets the format.
-     *
-     * @param format the format.
-     */
-    public void setFormat(int format) {
-        this.format = format;
+    public int getBands() {
+        return bands;
     }
 
     /**
@@ -337,12 +202,21 @@ public class ImageParameters {
     }
 
     /**
-     * Sets the bit offset.
+     * Gets the bits per sample.
      *
-     * @param bitOffset the bit offset.
+     * @return the bits per sample.
      */
-    public void setBitOffset(int bitOffset) {
-        this.bitOffset = bitOffset;
+    public int getBitsPerSample() {
+        return bitsPerSample;
+    }
+
+    /**
+     * Gets the bytes per line.
+     *
+     * @return the bytes per line.
+     */
+    public int getBytesPerLine() {
+        return bytesPerLine;
     }
 
     /**
@@ -355,84 +229,30 @@ public class ImageParameters {
     }
 
     /**
-     * Sets the data offset.
+     * Gets the data type.
      *
-     * @param dataOffset the data offset.
+     * @return the data type.
      */
-    public void setDataOffset(int dataOffset) {
-        this.dataOffset = dataOffset;
+    public int getDataType() {
+        return dataType;
     }
 
     /**
-     * Determines whether signed data.
+     * Gets the format.
      *
-     * @return true if the condition is met; otherwise false.
+     * @return the format.
      */
-    public boolean isSignedData() {
-        return signedData;
+    public int getFormat() {
+        return format;
     }
 
     /**
-     * Sets the signed data.
+     * Gets the height.
      *
-     * @param signedData the signed data.
+     * @return the height.
      */
-    public void setSignedData(boolean signedData) {
-        this.signedData = signedData;
-    }
-
-    /**
-     * Determines whether init signed data.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isInitSignedData() {
-        return initSignedData;
-    }
-
-    /**
-     * Sets the init signed data.
-     *
-     * @param initSignedData the init signed data.
-     */
-    public void setInitSignedData(boolean initSignedData) {
-        this.initSignedData = initSignedData;
-    }
-
-    /**
-     * Gets the bands.
-     *
-     * @return the bands.
-     */
-    public int getBands() {
-        return bands;
-    }
-
-    /**
-     * Sets the bands.
-     *
-     * @param bands the bands.
-     */
-    public void setBands(int bands) {
-        this.bands = bands;
-    }
-
-    /**
-     * Determines whether jfif.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isJFIF() {
-        return jfif;
-    }
-
-    /**
-     * Sets the jfif.
-     *
-     * @param jfif the jfif.
-     */
-    public void setJFIF(boolean jfif) {
-        this.jfif = jfif;
+    public int getHeight() {
+        return height;
     }
 
     /**
@@ -445,12 +265,192 @@ public class ImageParameters {
     }
 
     /**
+     * Gets the samples per pixel.
+     *
+     * @return the samples per pixel.
+     */
+    public int getSamplesPerPixel() {
+        return samplesPerPixel;
+    }
+
+    /**
+     * Gets the width.
+     *
+     * @return the width.
+     */
+    public int getWidth() {
+        return width;
+    }
+
+    /**
+     * Determines whether big endian.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isBigEndian() {
+        return bigEndian;
+    }
+
+    /**
+     * Determines whether init signed data.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isInitSignedData() {
+        return initSignedData;
+    }
+
+    /**
+     * Determines whether jfif.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isJFIF() {
+        return jfif;
+    }
+
+    /**
+     * Determines whether signed data.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isSignedData() {
+        return signedData;
+    }
+
+    /**
+     * Sets the bands.
+     *
+     * @param bands the bands.
+     */
+    public void setBands(int bands) {
+        this.bands = bands;
+    }
+
+    /**
+     * Sets the big endian.
+     *
+     * @param bigEndian the big endian.
+     */
+    public void setBigEndian(boolean bigEndian) {
+        this.bigEndian = bigEndian;
+    }
+
+    /**
+     * Sets the bit offset.
+     *
+     * @param bitOffset the bit offset.
+     */
+    public void setBitOffset(int bitOffset) {
+        this.bitOffset = bitOffset;
+    }
+
+    /**
+     * Sets the bits per sample.
+     *
+     * @param bitsPerSample the bits per sample.
+     */
+    public void setBitsPerSample(int bitsPerSample) {
+        this.bitsPerSample = bitsPerSample;
+    }
+
+    /**
+     * Sets the bytes per line.
+     *
+     * @param bytesPerLine the bytes per line.
+     */
+    public void setBytesPerLine(int bytesPerLine) {
+        this.bytesPerLine = bytesPerLine;
+    }
+
+    /**
+     * Sets the data offset.
+     *
+     * @param dataOffset the data offset.
+     */
+    public void setDataOffset(int dataOffset) {
+        this.dataOffset = dataOffset;
+    }
+
+    /**
+     * Sets the data type.
+     *
+     * @param dataType the data type.
+     */
+    public void setDataType(int dataType) {
+        this.dataType = dataType;
+    }
+
+    /**
+     * Sets the format.
+     *
+     * @param format the format.
+     */
+    public void setFormat(int format) {
+        this.format = format;
+    }
+
+    /**
+     * Sets the height.
+     *
+     * @param height the height.
+     */
+    public void setHeight(int height) {
+        this.height = height;
+    }
+
+    /**
+     * Sets the init signed data.
+     *
+     * @param initSignedData the init signed data.
+     */
+    public void setInitSignedData(boolean initSignedData) {
+        this.initSignedData = initSignedData;
+    }
+
+    /**
+     * Sets the jfif.
+     *
+     * @param jfif the jfif.
+     */
+    public void setJFIF(boolean jfif) {
+        this.jfif = jfif;
+    }
+
+    /**
      * Sets the jpeg marker.
      *
      * @param jpegMarker the jpeg marker.
      */
     public void setJpegMarker(int jpegMarker) {
         this.jpegMarker = jpegMarker;
+    }
+
+    /**
+     * Sets the samples per pixel.
+     *
+     * @param samplesPerPixel the samples per pixel.
+     */
+    public void setSamplesPerPixel(int samplesPerPixel) {
+        this.samplesPerPixel = samplesPerPixel;
+    }
+
+    /**
+     * Sets the signed data.
+     *
+     * @param signedData the signed data.
+     */
+    public void setSignedData(boolean signedData) {
+        this.signedData = signedData;
+    }
+
+    /**
+     * Sets the width.
+     *
+     * @param width the width.
+     */
+    public void setWidth(int width) {
+        this.width = width;
     }
 
     /**

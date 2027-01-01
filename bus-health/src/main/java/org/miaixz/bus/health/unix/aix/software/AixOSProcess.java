@@ -22,13 +22,8 @@ package org.miaixz.bus.health.unix.aix.software;
 import static org.miaixz.bus.health.builtin.software.OSProcess.State.INVALID;
 
 import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import com.sun.jna.Native;
 import com.sun.jna.platform.unix.Resource;
@@ -51,7 +46,6 @@ import org.miaixz.bus.health.builtin.software.common.AbstractOSProcess;
 import org.miaixz.bus.health.unix.aix.driver.PsInfo;
 import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatCpu;
 import org.miaixz.bus.health.unix.shared.jna.AixLibc;
-import org.miaixz.bus.logger.Logger;
 
 /**
  * OSProcess implementation
@@ -92,7 +86,7 @@ public class AixOSProcess extends AbstractOSProcess {
     /**
      * Memoized copy from OperatingSystem.
      */
-    private final SupplierX<perfstat_process_t[]> procCpu;
+    private final SupplierX<Tuple> procCpu;
 
     /**
      * The commandLine value.
@@ -208,10 +202,374 @@ public class AixOSProcess extends AbstractOSProcess {
      * @param os      the os
      */
     public AixOSProcess(int pid, Tuple cpuMem, SupplierX<perfstat_process_t[]> procCpu, AixOperatingSystem os) {
+        this(pid, cpuMem, os, () -> {
+            for (perfstat_process_t stat : procCpu.get()) {
+                if ((int) stat.pid == pid) {
+                    return AixOperatingSystem.cpuMem(stat);
+                }
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Creates a process with a source for refreshing its CPU and memory counters.
+     *
+     * @param pid     the process ID
+     * @param cpuMem  the initial CPU and memory values
+     * @param os      the operating system
+     * @param procCpu the source for the process counters, or {@code null} from that source if the process disappeared
+     */
+    AixOSProcess(int pid, Tuple cpuMem, AixOperatingSystem os, SupplierX<Tuple> procCpu) {
         super(pid);
         this.procCpu = procCpu;
         this.os = os;
         updateAttributes(cpuMem);
+    }
+
+    /**
+     * Returns the affinity mask.
+     *
+     * @return the get affinity mask result
+     */
+    @Override
+    public long getAffinityMask() {
+        long mask = 0L;
+        // Need to capture pr_bndpro for all threads
+        // Get process files in proc
+        File directory = new File(String.format(Locale.ROOT, "/proc/%d/lwp", getProcessID()));
+        File[] numericFiles = directory.listFiles(file -> Pattern.NUMBERS_PATTERN.matcher(file.getName()).matches());
+        if (numericFiles == null) {
+            return mask;
+        }
+        // Iterate files
+        for (File lwpidFile : numericFiles) {
+            int lwpidNum = Parsing.parseIntOrDefault(lwpidFile.getName(), 0);
+            AixLibc.AixLwpsInfo info = PsInfo.queryLwpsInfo(getProcessID(), lwpidNum);
+            if (info != null) {
+                mask |= info.pr_bindpro;
+            }
+        }
+        mask &= affinityMask.get();
+        return mask;
+    }
+
+    /**
+     * Returns the arguments.
+     *
+     * @return the get arguments result
+     */
+    @Override
+    public List<String> getArguments() {
+        return cmdEnv.get().getLeft();
+    }
+
+    /**
+     * Returns the bitness.
+     *
+     * @return the get bitness result
+     */
+    @Override
+    public int getBitness() {
+        return this.bitness.get();
+    }
+
+    /**
+     * Returns the bytes read.
+     *
+     * @return the get bytes read result
+     */
+    @Override
+    public long getBytesRead() {
+        return this.bytesRead;
+    }
+
+    /**
+     * Returns the bytes written.
+     *
+     * @return the get bytes written result
+     */
+    @Override
+    public long getBytesWritten() {
+        return this.bytesWritten;
+    }
+
+    /**
+     * Returns the command line.
+     *
+     * @return the get command line result
+     */
+    @Override
+    public String getCommandLine() {
+        return this.commandLine.get();
+    }
+
+    /**
+     * Returns the current working directory.
+     *
+     * @return the get current working directory result
+     */
+    @Override
+    public String getCurrentWorkingDirectory() {
+        return readWorkingDirectoryLink("/proc/" + getProcessID() + "/cwd");
+    }
+
+    /**
+     * Returns the environment variables.
+     *
+     * @return the get environment variables result
+     */
+    @Override
+    public Map<String, String> getEnvironmentVariables() {
+        return cmdEnv.get().getRight();
+    }
+
+    /**
+     * Returns the group.
+     *
+     * @return the get group result
+     */
+    @Override
+    public String getGroup() {
+        return this.group;
+    }
+
+    /**
+     * Returns the group id.
+     *
+     * @return the get group id result
+     */
+    @Override
+    public String getGroupID() {
+        return this.groupID;
+    }
+
+    /**
+     * Returns the hard open file limit.
+     *
+     * @return the get hard open file limit result
+     */
+    @Override
+    public long getHardOpenFileLimit() {
+        if (getProcessID() == this.os.getProcessId()) {
+            final Resource.Rlimit rlimit = new Resource.Rlimit();
+            AixLibc.INSTANCE.getrlimit(AixLibc.RLIMIT_NOFILE, rlimit);
+            return rlimit.rlim_max;
+        } else {
+            return -1L; // not supported
+        }
+    }
+
+    /**
+     * Returns the kernel time.
+     *
+     * @return the get kernel time result
+     */
+    @Override
+    public long getKernelTime() {
+        return this.kernelTime;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * Returns the open files.
+     *
+     * @return the get open files result
+     */
+    @Override
+    public long getOpenFiles() {
+        // AIX procfs does not expose its descriptor entries through the JDK directory stream.
+        String[] descriptors = new File("/proc/" + getProcessID() + "/fd").list();
+        return descriptors == null ? 0L : descriptors.length;
+    }
+
+    /**
+     * Returns the parent process id.
+     *
+     * @return the get parent process id result
+     */
+    @Override
+    public int getParentProcessID() {
+        return this.parentProcessID;
+    }
+
+    /**
+     * Returns the path.
+     *
+     * @return the get path result
+     */
+    @Override
+    public String getPath() {
+        return this.path;
+    }
+
+    /**
+     * Returns the priority.
+     *
+     * @return the get priority result
+     */
+    @Override
+    public int getPriority() {
+        return this.priority;
+    }
+
+    /**
+     * Returns the private resident memory.
+     *
+     * @return the get private resident memory result
+     */
+    @Override
+    public long getPrivateResidentMemory() {
+        return this.privateResidentMemory;
+    }
+
+    /**
+     * Returns the resident memory.
+     *
+     * @return the get resident memory result
+     */
+    @Override
+    public long getResidentMemory() {
+        return this.residentSetSize;
+    }
+
+    /**
+     * Returns the soft open file limit.
+     *
+     * @return the get soft open file limit result
+     */
+    @Override
+    public long getSoftOpenFileLimit() {
+        if (getProcessID() == this.os.getProcessId()) {
+            final Resource.Rlimit rlimit = new Resource.Rlimit();
+            AixLibc.INSTANCE.getrlimit(AixLibc.RLIMIT_NOFILE, rlimit);
+            return rlimit.rlim_cur;
+        } else {
+            return -1L; // not supported
+        }
+    }
+
+    /**
+     * Returns the start time.
+     *
+     * @return the get start time result
+     */
+    @Override
+    public long getStartTime() {
+        return this.startTime;
+    }
+
+    /**
+     * Returns the state.
+     *
+     * @return the get state result
+     */
+    @Override
+    public OSProcess.State getState() {
+        return this.state;
+    }
+
+    /**
+     * Returns the thread count.
+     *
+     * @return the get thread count result
+     */
+    @Override
+    public int getThreadCount() {
+        return this.threadCount;
+    }
+
+    /**
+     * Returns the thread details.
+     *
+     * @return the get thread details result
+     */
+    @Override
+    public List<OSThread> getThreadDetails() {
+        // Get process files in proc
+        File directory = new File(String.format(Locale.ROOT, "/proc/%d/lwp", getProcessID()));
+        File[] numericFiles = directory.listFiles(file -> Pattern.NUMBERS_PATTERN.matcher(file.getName()).matches());
+        if (numericFiles == null) {
+            return Collections.emptyList();
+        }
+
+        return Arrays.stream(numericFiles).parallel()
+                .map(lwpidFile -> new AixOSThread(getProcessID(), Parsing.parseIntOrDefault(lwpidFile.getName(), 0)))
+                .filter(OSThread.ThreadFiltering.VALID_THREAD).collect(Collectors.toList());
+    }
+
+    /**
+     * Returns the up time.
+     *
+     * @return the get up time result
+     */
+    @Override
+    public long getUpTime() {
+        return this.upTime;
+    }
+
+    /**
+     * Returns the user.
+     *
+     * @return the get user result
+     */
+    @Override
+    public String getUser() {
+        return this.user;
+    }
+
+    /**
+     * Returns the user id.
+     *
+     * @return the get user id result
+     */
+    @Override
+    public String getUserID() {
+        return this.userID;
+    }
+
+    /**
+     * Returns the user time.
+     *
+     * @return the get user time result
+     */
+    @Override
+    public long getUserTime() {
+        return this.userTime;
+    }
+
+    /**
+     * Returns the virtual size.
+     *
+     * @return the get virtual size result
+     */
+    @Override
+    public long getVirtualSize() {
+        return this.virtualSize;
+    }
+
+    /**
+     * Updates the attributes.
+     *
+     * @return the update attributes result
+     */
+    @Override
+    public boolean updateAttributes() {
+        Tuple cpuMem = procCpu.get();
+        if (cpuMem != null) {
+            return updateAttributes(cpuMem);
+        }
+        this.state = OSProcess.State.INVALID;
+        return false;
     }
 
     /**
@@ -257,33 +615,22 @@ public class AixOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Returns the name.
+     * Queries the bitness.
      *
-     * @return the get name result
+     * @return the query bitness result
      */
-    @Override
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Returns the path.
-     *
-     * @return the get path result
-     */
-    @Override
-    public String getPath() {
-        return this.path;
-    }
-
-    /**
-     * Returns the command line.
-     *
-     * @return the get command line result
-     */
-    @Override
-    public String getCommandLine() {
-        return this.commandLine.get();
+    private int queryBitness() {
+        List<String> pflags = Executor.runNative("procflags " + getProcessID());
+        for (String line : pflags) {
+            if (line.contains("data model")) {
+                if (line.contains("LP32")) {
+                    return 32;
+                } else if (line.contains("LP64")) {
+                    return 64;
+                }
+            }
+        }
+        return 0;
     }
 
     /**
@@ -294,26 +641,6 @@ public class AixOSProcess extends AbstractOSProcess {
     private String queryCommandLine() {
         String cl = String.join(Symbol.SPACE, getArguments());
         return cl.isEmpty() ? this.commandLineBackup : cl;
-    }
-
-    /**
-     * Returns the arguments.
-     *
-     * @return the get arguments result
-     */
-    @Override
-    public List<String> getArguments() {
-        return cmdEnv.get().getLeft();
-    }
-
-    /**
-     * Returns the environment variables.
-     *
-     * @return the get environment variables result
-     */
-    @Override
-    public Map<String, String> getEnvironmentVariables() {
-        return cmdEnv.get().getRight();
     }
 
     /**
@@ -332,344 +659,6 @@ public class AixOSProcess extends AbstractOSProcess {
      */
     private AixLibc.AixPsInfo queryPsInfo() {
         return PsInfo.queryPsInfo(this.getProcessID());
-    }
-
-    /**
-     * Returns the user.
-     *
-     * @return the get user result
-     */
-    @Override
-    public String getUser() {
-        return this.user;
-    }
-
-    /**
-     * Returns the user id.
-     *
-     * @return the get user id result
-     */
-    @Override
-    public String getUserID() {
-        return this.userID;
-    }
-
-    /**
-     * Returns the group.
-     *
-     * @return the get group result
-     */
-    @Override
-    public String getGroup() {
-        return this.group;
-    }
-
-    /**
-     * Returns the group id.
-     *
-     * @return the get group id result
-     */
-    @Override
-    public String getGroupID() {
-        return this.groupID;
-    }
-
-    /**
-     * Returns the current working directory.
-     *
-     * @return the get current working directory result
-     */
-    @Override
-    public String getCurrentWorkingDirectory() {
-        try {
-            String cwdLink = "/proc/" + getProcessID() + "/cwd";
-            String cwd = new File(cwdLink).getCanonicalPath();
-            if (!cwd.equals(cwdLink)) {
-                return cwd;
-            }
-        } catch (IOException e) {
-            Logger.trace(
-                    false,
-                    "Health",
-                    "Couldn't find cwd for pid {}: {}",
-                    getProcessID(),
-                    e.getClass().getSimpleName());
-        }
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Returns the parent process id.
-     *
-     * @return the get parent process id result
-     */
-    @Override
-    public int getParentProcessID() {
-        return this.parentProcessID;
-    }
-
-    /**
-     * Returns the thread count.
-     *
-     * @return the get thread count result
-     */
-    @Override
-    public int getThreadCount() {
-        return this.threadCount;
-    }
-
-    /**
-     * Returns the priority.
-     *
-     * @return the get priority result
-     */
-    @Override
-    public int getPriority() {
-        return this.priority;
-    }
-
-    /**
-     * Returns the virtual size.
-     *
-     * @return the get virtual size result
-     */
-    @Override
-    public long getVirtualSize() {
-        return this.virtualSize;
-    }
-
-    /**
-     * Returns the resident memory.
-     *
-     * @return the get resident memory result
-     */
-    @Override
-    public long getResidentMemory() {
-        return this.residentSetSize;
-    }
-
-    /**
-     * Returns the private resident memory.
-     *
-     * @return the get private resident memory result
-     */
-    @Override
-    public long getPrivateResidentMemory() {
-        return this.privateResidentMemory;
-    }
-
-    /**
-     * Returns the kernel time.
-     *
-     * @return the get kernel time result
-     */
-    @Override
-    public long getKernelTime() {
-        return this.kernelTime;
-    }
-
-    /**
-     * Returns the user time.
-     *
-     * @return the get user time result
-     */
-    @Override
-    public long getUserTime() {
-        return this.userTime;
-    }
-
-    /**
-     * Returns the up time.
-     *
-     * @return the get up time result
-     */
-    @Override
-    public long getUpTime() {
-        return this.upTime;
-    }
-
-    /**
-     * Returns the start time.
-     *
-     * @return the get start time result
-     */
-    @Override
-    public long getStartTime() {
-        return this.startTime;
-    }
-
-    /**
-     * Returns the bytes read.
-     *
-     * @return the get bytes read result
-     */
-    @Override
-    public long getBytesRead() {
-        return this.bytesRead;
-    }
-
-    /**
-     * Returns the bytes written.
-     *
-     * @return the get bytes written result
-     */
-    @Override
-    public long getBytesWritten() {
-        return this.bytesWritten;
-    }
-
-    /**
-     * Returns the open files.
-     *
-     * @return the get open files result
-     */
-    @Override
-    public long getOpenFiles() {
-        try (Stream<Path> fd = Files.list(Paths.get("/proc/" + getProcessID() + "/fd"))) {
-            return fd.count();
-        } catch (IOException e) {
-            return 0L;
-        }
-    }
-
-    /**
-     * Returns the soft open file limit.
-     *
-     * @return the get soft open file limit result
-     */
-    @Override
-    public long getSoftOpenFileLimit() {
-        if (getProcessID() == this.os.getProcessId()) {
-            final Resource.Rlimit rlimit = new Resource.Rlimit();
-            AixLibc.INSTANCE.getrlimit(AixLibc.RLIMIT_NOFILE, rlimit);
-            return rlimit.rlim_cur;
-        } else {
-            return -1L; // not supported
-        }
-    }
-
-    /**
-     * Returns the hard open file limit.
-     *
-     * @return the get hard open file limit result
-     */
-    @Override
-    public long getHardOpenFileLimit() {
-        if (getProcessID() == this.os.getProcessId()) {
-            final Resource.Rlimit rlimit = new Resource.Rlimit();
-            AixLibc.INSTANCE.getrlimit(AixLibc.RLIMIT_NOFILE, rlimit);
-            return rlimit.rlim_max;
-        } else {
-            return -1L; // not supported
-        }
-    }
-
-    /**
-     * Returns the bitness.
-     *
-     * @return the get bitness result
-     */
-    @Override
-    public int getBitness() {
-        return this.bitness.get();
-    }
-
-    /**
-     * Queries the bitness.
-     *
-     * @return the query bitness result
-     */
-    private int queryBitness() {
-        List<String> pflags = Executor.runNative("pflags " + getProcessID());
-        for (String line : pflags) {
-            if (line.contains("data model")) {
-                if (line.contains("LP32")) {
-                    return 32;
-                } else if (line.contains("LP64")) {
-                    return 64;
-                }
-            }
-        }
-        return 0;
-    }
-
-    /**
-     * Returns the state.
-     *
-     * @return the get state result
-     */
-    @Override
-    public OSProcess.State getState() {
-        return this.state;
-    }
-
-    /**
-     * Returns the affinity mask.
-     *
-     * @return the get affinity mask result
-     */
-    @Override
-    public long getAffinityMask() {
-        long mask = 0L;
-        // Need to capture pr_bndpro for all threads
-        // Get process files in proc
-        File directory = new File(String.format(Locale.ROOT, "/proc/%d/lwp", getProcessID()));
-        File[] numericFiles = directory.listFiles(file -> Pattern.NUMBERS_PATTERN.matcher(file.getName()).matches());
-        if (numericFiles == null) {
-            return mask;
-        }
-        // Iterate files
-        for (File lwpidFile : numericFiles) {
-            int lwpidNum = Parsing.parseIntOrDefault(lwpidFile.getName(), 0);
-            AixLibc.AixLwpsInfo info = PsInfo.queryLwpsInfo(getProcessID(), lwpidNum);
-            if (info != null) {
-                mask |= info.pr_bindpro;
-            }
-        }
-        mask &= affinityMask.get();
-        return mask;
-    }
-
-    /**
-     * Returns the thread details.
-     *
-     * @return the get thread details result
-     */
-    @Override
-    public List<OSThread> getThreadDetails() {
-        // Get process files in proc
-        File directory = new File(String.format(Locale.ROOT, "/proc/%d/lwp", getProcessID()));
-        File[] numericFiles = directory.listFiles(file -> Pattern.NUMBERS_PATTERN.matcher(file.getName()).matches());
-        if (numericFiles == null) {
-            return Collections.emptyList();
-        }
-
-        return Arrays.stream(numericFiles).parallel()
-                .map(lwpidFile -> new AixOSThread(getProcessID(), Parsing.parseIntOrDefault(lwpidFile.getName(), 0)))
-                .filter(OSThread.ThreadFiltering.VALID_THREAD).collect(Collectors.toList());
-    }
-
-    /**
-     * Updates the attributes.
-     *
-     * @return the update attributes result
-     */
-    @Override
-    public boolean updateAttributes() {
-        perfstat_process_t[] perfstat = procCpu.get();
-        for (perfstat_process_t stat : perfstat) {
-            int statpid = (int) stat.pid;
-            if (statpid == getProcessID()) {
-                return updateAttributes(
-                        Tuple.of(
-                                stat.ucpu_time,
-                                stat.scpu_time,
-                                stat.real_inuse * 1024L,
-                                (stat.proc_real_mem_data + stat.proc_real_mem_text) * 1024L));
-            }
-        }
-        this.state = OSProcess.State.INVALID;
-        return false;
     }
 
     /**

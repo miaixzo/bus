@@ -21,21 +21,18 @@ package org.miaixz.bus.notify;
 
 import java.util.Map;
 
-import org.miaixz.bus.core.center.function.BiConsumerX;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.lang.Symbol;
-import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.FunctionKit;
-import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.fabric.Context;
 import org.miaixz.bus.fabric.Fabric;
 import org.miaixz.bus.fabric.Payload;
+import org.miaixz.bus.fabric.protocol.http.HttpX;
 
 /**
  * Fabric-backed HTTP support for notification providers.
@@ -97,9 +94,9 @@ public abstract class FabricX {
      */
     public static String get(final String url, final Map<String, ?> query, final Map<String, ?> headers) {
         final var builder = Fabric.http(CONTEXT).get(url);
-        apply(builder::query, query);
-        apply(builder::header, headers);
-        return execute(builder::executeText, ErrorType.DEPENDENCY_UNAVAILABLE);
+        HttpX.applyParameters(builder::query, query);
+        HttpX.applyParameters(builder::header, headers);
+        return execute(builder::executeText, Errors.Type.DEPENDENCY_UNAVAILABLE);
     }
 
     /**
@@ -123,15 +120,15 @@ public abstract class FabricX {
      */
     public static String post(final String url, final Map<String, ?> body, final Map<String, ?> headers) {
         final var builder = Fabric.http(CONTEXT).post(url);
-        apply(builder::header, headers);
+        HttpX.applyParameters(builder::header, headers);
         if (body == null || body.isEmpty()) {
-            builder.body(Payload.empty(), media(headers, FORM));
+            builder.body(Payload.empty(), HttpX.contentType(headers, FORM));
         } else if (json(headers)) {
-            builder.body(JsonKit.toJsonString(body), media(headers, MediaType.APPLICATION_JSON_TYPE));
+            builder.body(JsonKit.toJsonString(body), HttpX.contentType(headers, MediaType.APPLICATION_JSON_TYPE));
         } else {
-            apply(builder::form, body);
+            HttpX.applyParameters(builder::form, body);
         }
-        return execute(builder::executeText, ErrorType.OUTCOME_UNKNOWN);
+        return execute(builder::executeText, Errors.Type.OUTCOME_UNKNOWN);
     }
 
     /**
@@ -148,24 +145,24 @@ public abstract class FabricX {
             final String body,
             final Map<String, ?> headers,
             final String contentType) {
-        final var builder = Fabric.http(CONTEXT).post(url).body(body == null ? Normal.EMPTY : body, media(contentType));
-        apply(builder::header, headers);
-        return execute(builder::executeText, ErrorType.OUTCOME_UNKNOWN);
+        final var builder = Fabric.http(CONTEXT).post(url)
+                .body(body == null ? Normal.EMPTY : body, HttpX.contentType(contentType));
+        HttpX.applyParameters(builder::header, headers);
+        return execute(builder::executeText, Errors.Type.OUTCOME_UNKNOWN);
     }
 
     /**
-     * Applies values to a Fabric HTTP builder.
+     * Reports a failed request while propagating the original Fabric exception to the notification provider.
      *
-     * @param consumer value consumer
-     * @param values   values
+     * @param request request using the original transport and response decoding
+     * @param type    dependency failure for reads, or uncertain delivery for sends
+     * @return response body from the existing HTTP transport
      */
-    private static void apply(final BiConsumerX<String, Object> consumer, final Map<String, ?> values) {
-        if (values != null && !values.isEmpty()) {
-            values.forEach((name, value) -> {
-                if (name != null && value != null) {
-                    consumer.accept(name, value);
-                }
-            });
+    private static String execute(SupplierX<String> request, Errors.Type type) {
+        try {
+            return FunctionKit.getUnwrapped(request);
+        } catch (RuntimeException failure) {
+            throw FAILURES.propagate(type, failure);
         }
     }
 
@@ -176,67 +173,8 @@ public abstract class FabricX {
      * @return true when JSON
      */
     private static boolean json(final Map<String, ?> headers) {
-        final Object contentType = header(headers, Http.Header.CONTENT_TYPE);
+        final Object contentType = HttpX.firstHeader(headers, Http.Header.CONTENT_TYPE);
         return contentType != null && MediaType.isJson(contentType.toString());
-    }
-
-    /**
-     * Resolves request media.
-     *
-     * @param headers  headers
-     * @param fallback fallback media
-     * @return media type
-     */
-    private static MediaType media(final Map<String, ?> headers, final MediaType fallback) {
-        final Object contentType = header(headers, Http.Header.CONTENT_TYPE);
-        return contentType == null ? fallback : media(contentType.toString());
-    }
-
-    /**
-     * Reads a case-insensitive header.
-     *
-     * @param headers headers
-     * @param name    header name
-     * @return header value
-     */
-    private static Object header(final Map<String, ?> headers, final String name) {
-        if (headers == null || headers.isEmpty()) {
-            return null;
-        }
-        for (final Map.Entry<String, ?> entry : headers.entrySet()) {
-            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(name)) {
-                return entry.getValue();
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Parses a valid content type.
-     *
-     * @param contentType content type
-     * @return media type
-     */
-    private static MediaType media(final String contentType) {
-        if (StringKit.isBlank(contentType) || StringKit.containsAny(contentType, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("Content-Type must be non-blank and single-line");
-        }
-        return MediaType.parse(contentType);
-    }
-
-    /**
-     * Reports a failed request while propagating the original Fabric exception to the notification provider.
-     *
-     * @param request request using the original transport and response decoding
-     * @param type    dependency failure for reads, or uncertain delivery for sends
-     * @return response body from the existing HTTP transport
-     */
-    private static String execute(SupplierX<String> request, ErrorType type) {
-        try {
-            return FunctionKit.getUnwrapped(request);
-        } catch (RuntimeException failure) {
-            throw FAILURES.propagate(type, failure);
-        }
     }
 
 }

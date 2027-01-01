@@ -75,33 +75,13 @@ public class OauthTokenResponse implements Serializable {
     }
 
     /**
-     * Sets the access token.
-     *
-     * @param accessToken the access token value
-     */
-
-    public void setAccessToken(String accessToken) {
-        this.accessToken = accessToken;
-    }
-
-    /**
-     * Returns the token type.
+     * Returns the created at.
      *
      * @return the result
      */
 
-    public String getTokenType() {
-        return tokenType;
-    }
-
-    /**
-     * Sets the token type.
-     *
-     * @param tokenType the token type value
-     */
-
-    public void setTokenType(String tokenType) {
-        this.tokenType = tokenType;
+    public Long getCreatedAt() {
+        return createdAt;
     }
 
     /**
@@ -115,16 +95,6 @@ public class OauthTokenResponse implements Serializable {
     }
 
     /**
-     * Sets the refresh token.
-     *
-     * @param refreshToken the refresh token value
-     */
-
-    public void setRefreshToken(String refreshToken) {
-        this.refreshToken = refreshToken;
-    }
-
-    /**
      * Returns the scope.
      *
      * @return the result
@@ -132,6 +102,46 @@ public class OauthTokenResponse implements Serializable {
 
     public String getScope() {
         return scope;
+    }
+
+    /**
+     * Returns the token type.
+     *
+     * @return the result
+     */
+
+    public String getTokenType() {
+        return tokenType;
+    }
+
+    /**
+     * Sets the access token.
+     *
+     * @param accessToken the access token value
+     */
+
+    public void setAccessToken(String accessToken) {
+        this.accessToken = accessToken;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Long createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the refresh token.
+     *
+     * @param refreshToken the refresh token value
+     */
+
+    public void setRefreshToken(String refreshToken) {
+        this.refreshToken = refreshToken;
     }
 
     /**
@@ -145,23 +155,13 @@ public class OauthTokenResponse implements Serializable {
     }
 
     /**
-     * Returns the created at.
+     * Sets the token type.
      *
-     * @return the result
+     * @param tokenType the token type value
      */
 
-    public Long getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Long createdAt) {
-        this.createdAt = createdAt;
+    public void setTokenType(String tokenType) {
+        this.tokenType = tokenType;
     }
 
 }

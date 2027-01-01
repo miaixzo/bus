@@ -126,6 +126,17 @@ public class ReaderInputStream extends InputStream {
     }
 
     /**
+     * Closes this input stream and releases any system resources associated with the stream. This method closes the
+     * underlying {@link Reader}.
+     *
+     * @throws IOException If an I/O error occurs.
+     */
+    @Override
+    public void close() throws IOException {
+        reader.close();
+    }
+
+    /**
      * Reads up to {@code len} bytes of data from the input stream into an array of bytes. An attempt is made to read as
      * many as {@code len} bytes, but a smaller number may be read.
      *
@@ -183,17 +194,6 @@ public class ReaderInputStream extends InputStream {
             fillBuffer();
         } while ((!endOfInput) || (encoderOut.hasRemaining()));
         return -1;
-    }
-
-    /**
-     * Closes this input stream and releases any system resources associated with the stream. This method closes the
-     * underlying {@link Reader}.
-     *
-     * @throws IOException If an I/O error occurs.
-     */
-    @Override
-    public void close() throws IOException {
-        reader.close();
     }
 
     /**

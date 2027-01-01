@@ -112,6 +112,44 @@ public class WriteBuffer extends OutputStream {
     }
 
     /**
+     * Closes this write buffer and releases pending slices.
+     */
+    @Override
+    public synchronized void close() {
+        if (closed) {
+            return;
+        }
+        flush();
+        closed = true;
+        if (currentWriteSliceBuffer != null) {
+            currentWriteSliceBuffer.release();
+            currentWriteSliceBuffer = null;
+        }
+        SliceBuffer pendingSlice;
+        while ((pendingSlice = poll()) != null) {
+            pendingSlice.release();
+        }
+    }
+
+    /**
+     * Starts a pending physical write when possible.
+     */
+    @Override
+    public void flush() {
+        if (closed) {
+            throw new IllegalStateException("OutputStream has been closed");
+        }
+        if (semaphore.tryAcquire()) {
+            SliceBuffer sliceBuffer = poll();
+            if (sliceBuffer == null) {
+                semaphore.release();
+            } else {
+                writeConsumer.accept(sliceBuffer);
+            }
+        }
+    }
+
+    /**
      * Writes one byte.
      *
      * @param value the byte value
@@ -119,103 +157,6 @@ public class WriteBuffer extends OutputStream {
     @Override
     public void write(int value) {
         writeByte((byte) value);
-    }
-
-    /**
-     * Writes a two-byte big-endian short.
-     *
-     * @param value the short value
-     * @throws IOException if writing fails
-     */
-    public void writeShort(short value) throws IOException {
-        initCacheBytes();
-        cacheByte[0] = (byte) ((value >>> 8) & 0xff);
-        cacheByte[1] = (byte) (value & 0xff);
-        write(cacheByte, 0, 2);
-    }
-
-    /**
-     * Writes one byte.
-     *
-     * @param value the byte value
-     */
-    public synchronized void writeByte(byte value) {
-        if (currentWriteSliceBuffer == null) {
-            currentWriteSliceBuffer = slabBuffer.allocate(chunkSize);
-        }
-        currentWriteSliceBuffer.buffer().put(value);
-        flushWriteBuffer(false);
-    }
-
-    /**
-     * Flushes the current slice when it is full or forced.
-     *
-     * @param forceFlush whether to flush a non-full chunk
-     */
-    private void flushWriteBuffer(boolean forceFlush) {
-        if (!forceFlush && currentWriteSliceBuffer.buffer().hasRemaining()) {
-            return;
-        }
-        currentWriteSliceBuffer.buffer().flip();
-        SliceBuffer sliceBuffer = currentWriteSliceBuffer;
-        currentWriteSliceBuffer = null;
-        if (count == 0 && semaphore.tryAcquire()) {
-            writeConsumer.accept(sliceBuffer);
-            return;
-        }
-        try {
-            while (count == pendingSlices.length) {
-                wait();
-                if (closed) {
-                    sliceBuffer.release();
-                    return;
-                }
-            }
-            pendingSlices[putIndex] = sliceBuffer;
-            if (++putIndex == pendingSlices.length) {
-                putIndex = 0;
-            }
-            count++;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        } finally {
-            flush();
-        }
-    }
-
-    /**
-     * Writes a four-byte big-endian integer.
-     *
-     * @param value the integer value
-     * @throws IOException if writing fails
-     */
-    public void writeInt(int value) throws IOException {
-        initCacheBytes();
-        cacheByte[0] = (byte) ((value >>> 24) & 0xff);
-        cacheByte[1] = (byte) ((value >>> 16) & 0xff);
-        cacheByte[2] = (byte) ((value >>> 8) & 0xff);
-        cacheByte[3] = (byte) (value & 0xff);
-        write(cacheByte, 0, 4);
-    }
-
-    /**
-     * Writes an eight-byte big-endian long.
-     *
-     * @param value the long value
-     * @throws IOException if writing fails
-     */
-    public void writeLong(long value) throws IOException {
-        initCacheBytes();
-        cacheByte[0] = (byte) ((value >>> 56) & 0xff);
-        cacheByte[1] = (byte) ((value >>> 48) & 0xff);
-        cacheByte[2] = (byte) ((value >>> 40) & 0xff);
-        cacheByte[3] = (byte) ((value >>> 32) & 0xff);
-        cacheByte[4] = (byte) ((value >>> 24) & 0xff);
-        cacheByte[5] = (byte) ((value >>> 16) & 0xff);
-        cacheByte[6] = (byte) ((value >>> 8) & 0xff);
-        cacheByte[7] = (byte) (value & 0xff);
-        write(cacheByte, 0, 8);
     }
 
     /**
@@ -254,6 +195,87 @@ public class WriteBuffer extends OutputStream {
         flushWriteBuffer(true);
         if (length > remaining) {
             write(bytes, offset + remaining, length - remaining);
+        }
+    }
+
+    /**
+     * Marks the active physical write as finished.
+     */
+    public void finishWrite() {
+        semaphore.release();
+    }
+
+    /**
+     * Returns whether no bytes are pending.
+     *
+     * @return {@code true} if no bytes are pending
+     */
+    public boolean isEmpty() {
+        return count == 0 && (currentWriteSliceBuffer == null || currentWriteSliceBuffer.buffer().position() == 0);
+    }
+
+    /**
+     * Polls a slice for physical writing.
+     *
+     * @return the next slice, or {@code null}
+     */
+    public synchronized SliceBuffer poll() {
+        SliceBuffer item = pollItem();
+        if (item != null) {
+            return item;
+        }
+        if (currentWriteSliceBuffer != null && currentWriteSliceBuffer.buffer().position() > 0) {
+            currentWriteSliceBuffer.buffer().flip();
+            SliceBuffer sliceBuffer = currentWriteSliceBuffer;
+            currentWriteSliceBuffer = null;
+            return sliceBuffer;
+        }
+        return null;
+    }
+
+    /**
+     * Transfers a {@link ByteBuffer} into the asynchronous write queue.
+     *
+     * @param byteBuffer the source buffer
+     * @param consumer   the completion callback
+     * @throws IOException if writing fails
+     */
+    public synchronized void transferFrom(ByteBuffer byteBuffer, ConsumerX<WriteBuffer> consumer) throws IOException {
+        if (!byteBuffer.hasRemaining()) {
+            throw new IllegalStateException("none remaining in byteBuffer");
+        }
+        if (currentWriteSliceBuffer != null && currentWriteSliceBuffer.buffer().position() > 0) {
+            flushWriteBuffer(true);
+        }
+        if (completionConsumer != null) {
+            throw new WritePendingException();
+        }
+        if (currentWriteSliceBuffer != null && currentWriteSliceBuffer.buffer().position() > 0) {
+            throw new IllegalStateException("currentWriteSliceBuffer should be null or empty");
+        }
+        completionConsumer = consumer;
+        SliceBuffer wrappedSlice = SliceBuffer.wrap(byteBuffer);
+        if (count == 0 && semaphore.tryAcquire()) {
+            writeConsumer.accept(wrappedSlice);
+            return;
+        }
+        try {
+            while (count == pendingSlices.length) {
+                wait();
+                if (closed) {
+                    return;
+                }
+            }
+            pendingSlices[putIndex] = wrappedSlice;
+            if (++putIndex == pendingSlices.length) {
+                putIndex = 0;
+            }
+            count++;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } finally {
+            flush();
         }
     }
 
@@ -361,37 +383,6 @@ public class WriteBuffer extends OutputStream {
     }
 
     /**
-     * Copies {@code byteCount} bytes from {@code source} into queued slices.
-     *
-     * @param source    the source buffer
-     * @param byteCount the number of bytes to copy
-     * @throws IOException if writing fails
-     */
-    private synchronized void writeBuffer(final Buffer source, long byteCount) throws IOException {
-        if (byteCount < 0 || byteCount > source.size()) {
-            throw new IllegalArgumentException("byteCount out of range: " + byteCount);
-        }
-        while (byteCount > 0) {
-            if (currentWriteSliceBuffer == null) {
-                currentWriteSliceBuffer = slabBuffer.allocate(chunkSize);
-            }
-            final ByteBuffer writeBuffer = currentWriteSliceBuffer.buffer();
-            if (closed) {
-                currentWriteSliceBuffer.release();
-                currentWriteSliceBuffer = null;
-                throw new IOException("writeBuffer has closed");
-            }
-            final int toCopy = (int) Math.min(byteCount, writeBuffer.remaining());
-            final int read = source.readTo(writeBuffer, toCopy);
-            if (read == -1) {
-                throw new IOException("source buffer exhausted");
-            }
-            byteCount -= read;
-            flushWriteBuffer(false);
-        }
-    }
-
-    /**
      * Writes bytes and registers a completion callback.
      *
      * @param bytes    the source bytes
@@ -422,39 +413,90 @@ public class WriteBuffer extends OutputStream {
     }
 
     /**
-     * Transfers a {@link ByteBuffer} into the asynchronous write queue.
+     * Writes one byte.
      *
-     * @param byteBuffer the source buffer
-     * @param consumer   the completion callback
+     * @param value the byte value
+     */
+    public synchronized void writeByte(byte value) {
+        if (currentWriteSliceBuffer == null) {
+            currentWriteSliceBuffer = slabBuffer.allocate(chunkSize);
+        }
+        currentWriteSliceBuffer.buffer().put(value);
+        flushWriteBuffer(false);
+    }
+
+    /**
+     * Writes a four-byte big-endian integer.
+     *
+     * @param value the integer value
      * @throws IOException if writing fails
      */
-    public synchronized void transferFrom(ByteBuffer byteBuffer, ConsumerX<WriteBuffer> consumer) throws IOException {
-        if (!byteBuffer.hasRemaining()) {
-            throw new IllegalStateException("none remaining in byteBuffer");
+    public void writeInt(int value) throws IOException {
+        initCacheBytes();
+        cacheByte[0] = (byte) ((value >>> 24) & 0xff);
+        cacheByte[1] = (byte) ((value >>> 16) & 0xff);
+        cacheByte[2] = (byte) ((value >>> 8) & 0xff);
+        cacheByte[3] = (byte) (value & 0xff);
+        write(cacheByte, 0, 4);
+    }
+
+    /**
+     * Writes an eight-byte big-endian long.
+     *
+     * @param value the long value
+     * @throws IOException if writing fails
+     */
+    public void writeLong(long value) throws IOException {
+        initCacheBytes();
+        cacheByte[0] = (byte) ((value >>> 56) & 0xff);
+        cacheByte[1] = (byte) ((value >>> 48) & 0xff);
+        cacheByte[2] = (byte) ((value >>> 40) & 0xff);
+        cacheByte[3] = (byte) ((value >>> 32) & 0xff);
+        cacheByte[4] = (byte) ((value >>> 24) & 0xff);
+        cacheByte[5] = (byte) ((value >>> 16) & 0xff);
+        cacheByte[6] = (byte) ((value >>> 8) & 0xff);
+        cacheByte[7] = (byte) (value & 0xff);
+        write(cacheByte, 0, 8);
+    }
+
+    /**
+     * Writes a two-byte big-endian short.
+     *
+     * @param value the short value
+     * @throws IOException if writing fails
+     */
+    public void writeShort(short value) throws IOException {
+        initCacheBytes();
+        cacheByte[0] = (byte) ((value >>> 8) & 0xff);
+        cacheByte[1] = (byte) (value & 0xff);
+        write(cacheByte, 0, 2);
+    }
+
+    /**
+     * Flushes the current slice when it is full or forced.
+     *
+     * @param forceFlush whether to flush a non-full chunk
+     */
+    private void flushWriteBuffer(boolean forceFlush) {
+        if (!forceFlush && currentWriteSliceBuffer.buffer().hasRemaining()) {
+            return;
         }
-        if (currentWriteSliceBuffer != null && currentWriteSliceBuffer.buffer().position() > 0) {
-            flushWriteBuffer(true);
-        }
-        if (completionConsumer != null) {
-            throw new WritePendingException();
-        }
-        if (currentWriteSliceBuffer != null && currentWriteSliceBuffer.buffer().position() > 0) {
-            throw new IllegalStateException("currentWriteSliceBuffer should be null or empty");
-        }
-        completionConsumer = consumer;
-        SliceBuffer wrappedSlice = SliceBuffer.wrap(byteBuffer);
+        currentWriteSliceBuffer.buffer().flip();
+        SliceBuffer sliceBuffer = currentWriteSliceBuffer;
+        currentWriteSliceBuffer = null;
         if (count == 0 && semaphore.tryAcquire()) {
-            writeConsumer.accept(wrappedSlice);
+            writeConsumer.accept(sliceBuffer);
             return;
         }
         try {
             while (count == pendingSlices.length) {
                 wait();
                 if (closed) {
+                    sliceBuffer.release();
                     return;
                 }
             }
-            pendingSlices[putIndex] = wrappedSlice;
+            pendingSlices[putIndex] = sliceBuffer;
             if (++putIndex == pendingSlices.length) {
                 putIndex = 0;
             }
@@ -474,60 +516,6 @@ public class WriteBuffer extends OutputStream {
         if (cacheByte == null) {
             cacheByte = new byte[8];
         }
-    }
-
-    /**
-     * Starts a pending physical write when possible.
-     */
-    @Override
-    public void flush() {
-        if (closed) {
-            throw new IllegalStateException("OutputStream has been closed");
-        }
-        if (semaphore.tryAcquire()) {
-            SliceBuffer sliceBuffer = poll();
-            if (sliceBuffer == null) {
-                semaphore.release();
-            } else {
-                writeConsumer.accept(sliceBuffer);
-            }
-        }
-    }
-
-    /**
-     * Closes this write buffer and releases pending slices.
-     */
-    @Override
-    public synchronized void close() {
-        if (closed) {
-            return;
-        }
-        flush();
-        closed = true;
-        if (currentWriteSliceBuffer != null) {
-            currentWriteSliceBuffer.release();
-            currentWriteSliceBuffer = null;
-        }
-        SliceBuffer pendingSlice;
-        while ((pendingSlice = poll()) != null) {
-            pendingSlice.release();
-        }
-    }
-
-    /**
-     * Returns whether no bytes are pending.
-     *
-     * @return {@code true} if no bytes are pending
-     */
-    public boolean isEmpty() {
-        return count == 0 && (currentWriteSliceBuffer == null || currentWriteSliceBuffer.buffer().position() == 0);
-    }
-
-    /**
-     * Marks the active physical write as finished.
-     */
-    public void finishWrite() {
-        semaphore.release();
     }
 
     /**
@@ -556,22 +544,34 @@ public class WriteBuffer extends OutputStream {
     }
 
     /**
-     * Polls a slice for physical writing.
+     * Copies {@code byteCount} bytes from {@code source} into queued slices.
      *
-     * @return the next slice, or {@code null}
+     * @param source    the source buffer
+     * @param byteCount the number of bytes to copy
+     * @throws IOException if writing fails
      */
-    public synchronized SliceBuffer poll() {
-        SliceBuffer item = pollItem();
-        if (item != null) {
-            return item;
+    private synchronized void writeBuffer(final Buffer source, long byteCount) throws IOException {
+        if (byteCount < 0 || byteCount > source.size()) {
+            throw new IllegalArgumentException("byteCount out of range: " + byteCount);
         }
-        if (currentWriteSliceBuffer != null && currentWriteSliceBuffer.buffer().position() > 0) {
-            currentWriteSliceBuffer.buffer().flip();
-            SliceBuffer sliceBuffer = currentWriteSliceBuffer;
-            currentWriteSliceBuffer = null;
-            return sliceBuffer;
+        while (byteCount > 0) {
+            if (currentWriteSliceBuffer == null) {
+                currentWriteSliceBuffer = slabBuffer.allocate(chunkSize);
+            }
+            final ByteBuffer writeBuffer = currentWriteSliceBuffer.buffer();
+            if (closed) {
+                currentWriteSliceBuffer.release();
+                currentWriteSliceBuffer = null;
+                throw new IOException("writeBuffer has closed");
+            }
+            final int toCopy = (int) Math.min(byteCount, writeBuffer.remaining());
+            final int read = source.readTo(writeBuffer, toCopy);
+            if (read == -1) {
+                throw new IOException("source buffer exhausted");
+            }
+            byteCount -= read;
+            flushWriteBuffer(false);
         }
-        return null;
     }
 
 }

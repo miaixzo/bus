@@ -72,6 +72,17 @@ public class GpgSignature implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the gpg key id.
      *
      * @return the result
@@ -79,16 +90,6 @@ public class GpgSignature implements Serializable {
 
     public Long getGpgKeyId() {
         return gpgKeyId;
-    }
-
-    /**
-     * Sets the gpg key id.
-     *
-     * @param gpgKeyId the gpg key id value
-     */
-
-    public void setGpgKeyId(Long gpgKeyId) {
-        this.gpgKeyId = gpgKeyId;
     }
 
     /**
@@ -102,33 +103,13 @@ public class GpgSignature implements Serializable {
     }
 
     /**
-     * Sets the gpg key primary keyid.
-     *
-     * @param gpgKeyPrimaryKeyid the gpg key primary keyid value
-     */
-
-    public void setGpgKeyPrimaryKeyid(String gpgKeyPrimaryKeyid) {
-        this.gpgKeyPrimaryKeyid = gpgKeyPrimaryKeyid;
-    }
-
-    /**
-     * Returns the gpg key user name.
+     * Returns the gpg key subkey id.
      *
      * @return the result
      */
 
-    public String getGpgKeyUserName() {
-        return gpgKeyUserName;
-    }
-
-    /**
-     * Sets the gpg key user name.
-     *
-     * @param gpgKeyUserName the gpg key user name value
-     */
-
-    public void setGpgKeyUserName(String gpgKeyUserName) {
-        this.gpgKeyUserName = gpgKeyUserName;
+    public String getGpgKeySubkeyId() {
+        return gpgKeySubkeyId;
     }
 
     /**
@@ -142,13 +123,13 @@ public class GpgSignature implements Serializable {
     }
 
     /**
-     * Sets the gpg key user email.
+     * Returns the gpg key user name.
      *
-     * @param gpgKeyUserEmail the gpg key user email value
+     * @return the result
      */
 
-    public void setGpgKeyUserEmail(String gpgKeyUserEmail) {
-        this.gpgKeyUserEmail = gpgKeyUserEmail;
+    public String getGpgKeyUserName() {
+        return gpgKeyUserName;
     }
 
     /**
@@ -162,23 +143,23 @@ public class GpgSignature implements Serializable {
     }
 
     /**
-     * Sets the verification status.
+     * Sets the gpg key id.
      *
-     * @param verificationStatus the verification status value
+     * @param gpgKeyId the gpg key id value
      */
 
-    public void setVerificationStatus(String verificationStatus) {
-        this.verificationStatus = verificationStatus;
+    public void setGpgKeyId(Long gpgKeyId) {
+        this.gpgKeyId = gpgKeyId;
     }
 
     /**
-     * Returns the gpg key subkey id.
+     * Sets the gpg key primary keyid.
      *
-     * @return the result
+     * @param gpgKeyPrimaryKeyid the gpg key primary keyid value
      */
 
-    public String getGpgKeySubkeyId() {
-        return gpgKeySubkeyId;
+    public void setGpgKeyPrimaryKeyid(String gpgKeyPrimaryKeyid) {
+        this.gpgKeyPrimaryKeyid = gpgKeyPrimaryKeyid;
     }
 
     /**
@@ -192,14 +173,33 @@ public class GpgSignature implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the gpg key user email.
      *
-     * @return the result
+     * @param gpgKeyUserEmail the gpg key user email value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setGpgKeyUserEmail(String gpgKeyUserEmail) {
+        this.gpgKeyUserEmail = gpgKeyUserEmail;
+    }
+
+    /**
+     * Sets the gpg key user name.
+     *
+     * @param gpgKeyUserName the gpg key user name value
+     */
+
+    public void setGpgKeyUserName(String gpgKeyUserName) {
+        this.gpgKeyUserName = gpgKeyUserName;
+    }
+
+    /**
+     * Sets the verification status.
+     *
+     * @param verificationStatus the verification status value
+     */
+
+    public void setVerificationStatus(String verificationStatus) {
+        this.verificationStatus = verificationStatus;
     }
 
 }

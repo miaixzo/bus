@@ -70,35 +70,67 @@ public class Builder {
     }
 
     /**
-     * Sets a custom scheduled task configuration file.
+     * Gets the Scheduler object.
      *
-     * @param cronSetting The scheduled task configuration file.
+     * @return The Scheduler object.
      */
-    public static void setCronSetting(final Setting cronSetting) {
-        crontabSetting = cronSetting;
+    public static Scheduler getScheduler() {
+        return scheduler;
     }
 
     /**
-     * Sets a custom scheduled task configuration file path.
+     * Validates if the given expression is a valid Cron expression.
      *
-     * @param cronSettingPath The path to the scheduled task configuration file (can be relative or absolute).
+     * @param expression The expression to validate.
+     * @return {@code true} if the expression is valid, {@code false} otherwise.
      */
-    public static void setCronSetting(final String cronSettingPath) {
-        try {
-            crontabSetting = new Setting(cronSettingPath, Setting.DEFAULT_CHARSET, false);
-        } catch (final InternalException e) {
-            // ignore setting file parse error and no config error
+    public static boolean isValidExpression(String expression) {
+        if (expression == null) {
+            return false;
+        } else {
+            try {
+                PatternParser.parse(expression);
+                return true;
+            } catch (RuntimeException e) {
+                return false;
+            }
         }
     }
 
     /**
-     * Sets whether to support second matching. This method is used to define whether to use the second matching mode.
-     * If true, the first digit in the scheduled task expression is the second, otherwise it is the minute (default).
+     * Removes a task.
      *
-     * @param isMatchSecond {@code true} to support, {@code false} to not support.
+     * @param schedulerId The ID of the task.
+     * @return {@code true} if the task was successfully removed, {@code false} if the task with the corresponding ID
+     *         was not found.
      */
-    public static void setMatchSecond(final boolean isMatchSecond) {
-        scheduler.setMatchSecond(isMatchSecond);
+    public static boolean remove(final String schedulerId) {
+        return scheduler.descheduleWithStatus(schedulerId);
+    }
+
+    /**
+     * Restarts the scheduled tasks. This method will clear dynamically loaded tasks. After restarting, whether it is a
+     * daemon thread or not will remain the same as before.
+     */
+    public static void restart() {
+        lock.lock();
+        try {
+            if (null != crontabSetting) {
+                // Reload the configuration file
+                crontabSetting.load();
+            }
+            if (scheduler.isStarted()) {
+                // Stop and clear existing tasks
+                stop();
+            }
+        } finally {
+            lock.unlock();
+        }
+
+        // Reload tasks
+        schedule(crontabSetting);
+        // Restart
+        scheduler.start();
     }
 
     /**
@@ -135,33 +167,35 @@ public class Builder {
     }
 
     /**
-     * Removes a task.
+     * Sets a custom scheduled task configuration file.
      *
-     * @param schedulerId The ID of the task.
-     * @return {@code true} if the task was successfully removed, {@code false} if the task with the corresponding ID
-     *         was not found.
+     * @param cronSetting The scheduled task configuration file.
      */
-    public static boolean remove(final String schedulerId) {
-        return scheduler.descheduleWithStatus(schedulerId);
+    public static void setCronSetting(final Setting cronSetting) {
+        crontabSetting = cronSetting;
     }
 
     /**
-     * Updates the execution time rule of a task.
+     * Sets a custom scheduled task configuration file path.
      *
-     * @param id      The ID of the task.
-     * @param pattern The new {@link CronPattern}.
+     * @param cronSettingPath The path to the scheduled task configuration file (can be relative or absolute).
      */
-    public static void updatePattern(final String id, final CronPattern pattern) {
-        scheduler.updatePattern(id, pattern);
+    public static void setCronSetting(final String cronSettingPath) {
+        try {
+            crontabSetting = new Setting(cronSettingPath, Setting.DEFAULT_CHARSET, false);
+        } catch (final InternalException e) {
+            // ignore setting file parse error and no config error
+        }
     }
 
     /**
-     * Gets the Scheduler object.
+     * Sets whether to support second matching. This method is used to define whether to use the second matching mode.
+     * If true, the first digit in the scheduled task expression is the second, otherwise it is the minute (default).
      *
-     * @return The Scheduler object.
+     * @param isMatchSecond {@code true} to support, {@code false} to not support.
      */
-    public static Scheduler getScheduler() {
-        return scheduler;
+    public static void setMatchSecond(final boolean isMatchSecond) {
+        scheduler.setMatchSecond(isMatchSecond);
     }
 
     /**
@@ -203,31 +237,6 @@ public class Builder {
     }
 
     /**
-     * Restarts the scheduled tasks. This method will clear dynamically loaded tasks. After restarting, whether it is a
-     * daemon thread or not will remain the same as before.
-     */
-    public static void restart() {
-        lock.lock();
-        try {
-            if (null != crontabSetting) {
-                // Reload the configuration file
-                crontabSetting.load();
-            }
-            if (scheduler.isStarted()) {
-                // Stop and clear existing tasks
-                stop();
-            }
-        } finally {
-            lock.unlock();
-        }
-
-        // Reload tasks
-        schedule(crontabSetting);
-        // Restart
-        scheduler.start();
-    }
-
-    /**
      * Stops the scheduler.
      */
     public static void stop() {
@@ -235,22 +244,13 @@ public class Builder {
     }
 
     /**
-     * Validates if the given expression is a valid Cron expression.
+     * Updates the execution time rule of a task.
      *
-     * @param expression The expression to validate.
-     * @return {@code true} if the expression is valid, {@code false} otherwise.
+     * @param id      The ID of the task.
+     * @param pattern The new {@link CronPattern}.
      */
-    public static boolean isValidExpression(String expression) {
-        if (expression == null) {
-            return false;
-        } else {
-            try {
-                PatternParser.parse(expression);
-                return true;
-            } catch (RuntimeException e) {
-                return false;
-            }
-        }
+    public static void updatePattern(final String id, final CronPattern pattern) {
+        scheduler.updatePattern(id, pattern);
     }
 
 }

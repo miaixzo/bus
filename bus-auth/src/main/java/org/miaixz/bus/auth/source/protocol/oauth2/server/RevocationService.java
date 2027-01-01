@@ -74,28 +74,6 @@ public class RevocationService {
     }
 
     /**
-     * Creates a non-sensitive closed failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic text
-     * @return framework failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a completed stage with inferred success type.
-     *
-     * @param <T>     outcome success type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Revokes any active token bound to the authenticated client while hiding unknown-token state.
      *
      * @param request standard token revocation request
@@ -134,6 +112,93 @@ public class RevocationService {
                         (ignored, thrown) -> thrown == null ? Outcome.<Void>succeeded(null)
                                 : Outcome.<Void>failed(
                                         failure(ErrorCode._500, "OAuth 2.x token revocation cache failed")));
+    }
+
+    /**
+     * Tests whether an access-token entry belongs to the current authorization server and client and remains active.
+     *
+     * @param stored   optional stored access-token value
+     * @param clientId authenticated client identifier
+     * @param now      current operation instant
+     * @return whether this entry may be deleted
+     */
+    private boolean accessOwned(
+            final ExpiringValue<AccessTokenCache.Entry> stored,
+            final String clientId,
+            final Instant now) {
+        return stored != null && stored.expiresAt().isAfter(now) && sourceId.equals(stored.value().sourceId())
+                && clientId.equals(stored.value().clientId());
+    }
+
+    /**
+     * Creates a completed stage with inferred success type.
+     *
+     * @param <T>     outcome success type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Confirms that a failed final CAS was caused by another successful non-active transition.
+     *
+     * @param authorizationKey Source-isolated authorization key
+     * @param clientId         authenticated client identifier
+     * @param timeout          shared operation timeout
+     * @return stage completed when authorization is conclusively non-active
+     */
+    private CompletionStage<Void> confirmAuthorizationInactive(
+            final String authorizationKey,
+            final String clientId,
+            final Timeout timeout) {
+        return services.authorizationCache().find(authorizationKey).thenCompose(stored -> {
+            if (stored != null && stored.expiresAt().isAfter(timeout.clock().now())
+                    && sourceId.equals(stored.value().sourceId()) && clientId.equals(stored.value().clientId())
+                    && stored.value().status() != AuthorizationCache.Status.ACTIVE) {
+                return CompletableFuture.completedFuture(null);
+            }
+            return CompletableFuture
+                    .failedFuture(new IllegalStateException("OAuth 2.x authorization revocation changed concurrently"));
+        });
+    }
+
+    /**
+     * Creates a non-sensitive closed failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic text
+     * @return framework failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Produces a Source-isolated irreversible lookup key for an opaque token.
+     *
+     * @param token opaque token value
+     * @return SHA-256 hexadecimal cache key
+     */
+    private String key(final String token) {
+        return Builder.sha256Hex(sourceId + Symbol.C_NUL + token);
+    }
+
+    /**
+     * Tests whether a refresh-token entry belongs to the current authorization server and client and remains active.
+     *
+     * @param stored   optional stored refresh-token value
+     * @param clientId authenticated client identifier
+     * @param now      current operation instant
+     * @return whether this entry may be deleted
+     */
+    private boolean refreshOwned(
+            final ExpiringValue<RefreshTokenCache.Entry> stored,
+            final String clientId,
+            final Instant now) {
+        return stored != null && stored.expiresAt().isAfter(now) && sourceId.equals(stored.value().sourceId())
+                && clientId.equals(stored.value().clientId());
     }
 
     /**
@@ -216,76 +281,10 @@ public class RevocationService {
     }
 
     /**
-     * Confirms that a failed final CAS was caused by another successful non-active transition.
-     *
-     * @param authorizationKey Source-isolated authorization key
-     * @param clientId         authenticated client identifier
-     * @param timeout          shared operation timeout
-     * @return stage completed when authorization is conclusively non-active
-     */
-    private CompletionStage<Void> confirmAuthorizationInactive(
-            final String authorizationKey,
-            final String clientId,
-            final Timeout timeout) {
-        return services.authorizationCache().find(authorizationKey).thenCompose(stored -> {
-            if (stored != null && stored.expiresAt().isAfter(timeout.clock().now())
-                    && sourceId.equals(stored.value().sourceId()) && clientId.equals(stored.value().clientId())
-                    && stored.value().status() != AuthorizationCache.Status.ACTIVE) {
-                return CompletableFuture.completedFuture(null);
-            }
-            return CompletableFuture
-                    .failedFuture(new IllegalStateException("OAuth 2.x authorization revocation changed concurrently"));
-        });
-    }
-
-    /**
-     * Tests whether an access-token entry belongs to the current authorization server and client and remains active.
-     *
-     * @param stored   optional stored access-token value
-     * @param clientId authenticated client identifier
-     * @param now      current operation instant
-     * @return whether this entry may be deleted
-     */
-    private boolean accessOwned(
-            final ExpiringValue<AccessTokenCache.Entry> stored,
-            final String clientId,
-            final Instant now) {
-        return stored != null && stored.expiresAt().isAfter(now) && sourceId.equals(stored.value().sourceId())
-                && clientId.equals(stored.value().clientId());
-    }
-
-    /**
-     * Tests whether a refresh-token entry belongs to the current authorization server and client and remains active.
-     *
-     * @param stored   optional stored refresh-token value
-     * @param clientId authenticated client identifier
-     * @param now      current operation instant
-     * @return whether this entry may be deleted
-     */
-    private boolean refreshOwned(
-            final ExpiringValue<RefreshTokenCache.Entry> stored,
-            final String clientId,
-            final Instant now) {
-        return stored != null && stored.expiresAt().isAfter(now) && sourceId.equals(stored.value().sourceId())
-                && clientId.equals(stored.value().clientId());
-    }
-
-    /**
-     * Produces a Source-isolated irreversible lookup key for an opaque token.
-     *
-     * @param token opaque token value
-     * @return SHA-256 hexadecimal cache key
-     */
-    private String key(final String token) {
-        return Builder.sha256Hex(sourceId + Symbol.C_NUL + token);
-    }
-
-    /**
      * Carries the two possible cache entries addressed by one opaque token digest.
      *
      * @param access  optional access-token state
      * @param refresh optional refresh-token state
-     * @author Kimi Liu
      */
     private record TokenState(ExpiringValue<AccessTokenCache.Entry> access,
             ExpiringValue<RefreshTokenCache.Entry> refresh) {

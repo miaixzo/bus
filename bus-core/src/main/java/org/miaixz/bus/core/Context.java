@@ -70,35 +70,6 @@ public class Context extends Keys {
     }
 
     /**
-     * Static factory method to create a new {@code Context} instance from a {@link Properties} object.
-     *
-     * @param properties The properties to initialize the new context with.
-     * @return A new {@code Context} instance.
-     */
-    public static Context newInstance(Properties properties) {
-        return new Context(properties);
-    }
-
-    /**
-     * Retrieves a set of all property keys contained in this context.
-     *
-     * @return A {@link Set} of all property keys.
-     */
-    public Set<String> keys() {
-        return delegate.stringPropertyNames();
-    }
-
-    /**
-     * Merges all properties from the given {@link Properties} object into the current context. Existing properties with
-     * the same key will be overwritten.
-     *
-     * @param properties The properties to merge into this context.
-     */
-    public void putAll(Properties properties) {
-        this.delegate.putAll(properties);
-    }
-
-    /**
      * Retrieves the property value for the specified key.
      *
      * @param key The key of the property to retrieve.
@@ -175,6 +146,35 @@ public class Context extends Keys {
         });
 
         return map;
+    }
+
+    /**
+     * Retrieves a set of all property keys contained in this context.
+     *
+     * @return A {@link Set} of all property keys.
+     */
+    public Set<String> keys() {
+        return delegate.stringPropertyNames();
+    }
+
+    /**
+     * Static factory method to create a new {@code Context} instance from a {@link Properties} object.
+     *
+     * @param properties The properties to initialize the new context with.
+     * @return A new {@code Context} instance.
+     */
+    public static Context newInstance(Properties properties) {
+        return new Context(properties);
+    }
+
+    /**
+     * Merges all properties from the given {@link Properties} object into the current context. Existing properties with
+     * the same key will be overwritten.
+     *
+     * @param properties The properties to merge into this context.
+     */
+    public void putAll(Properties properties) {
+        this.delegate.putAll(properties);
     }
 
     /**

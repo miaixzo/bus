@@ -99,6 +99,14 @@ public class NotifyService implements AutoCloseable {
     }
 
     /**
+     * Clears all notification channel configuration owned by this application context.
+     */
+    @Override
+    public void close() {
+        this.cache.clear();
+    }
+
+    /**
      * Registers a notification component in the cache. Throws an exception if a component of the same type is already
      * registered.
      *
@@ -191,14 +199,6 @@ public class NotifyService implements AutoCloseable {
                 // If no matching notification type is found, throw an exception
                 throw new InternalException(ErrorCode._100803.getValue());
         }
-    }
-
-    /**
-     * Clears all notification channel configuration owned by this application context.
-     */
-    @Override
-    public void close() {
-        this.cache.clear();
     }
 
 }

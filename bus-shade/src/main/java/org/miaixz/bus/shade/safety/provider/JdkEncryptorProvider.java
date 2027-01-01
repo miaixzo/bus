@@ -20,12 +20,14 @@
 package org.miaixz.bus.shade.safety.provider;
 
 import java.io.*;
+import java.security.GeneralSecurityException;
 
 import javax.crypto.Cipher;
 import javax.crypto.CipherInputStream;
 import javax.crypto.CipherOutputStream;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.shade.safety.Builder;
 import org.miaixz.bus.shade.safety.algorithm.Key;
@@ -95,8 +97,7 @@ public class JdkEncryptorProvider implements EncryptorProvider {
     public void encrypt(Key key, InputStream in, OutputStream out) throws IOException {
         CipherInputStream cis = null;
         try {
-            Cipher cipher = Cipher.getInstance(algorithm);
-            cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key.getEncryptKey(), algorithm));
+            Cipher cipher = cipher(key);
             cis = new CipherInputStream(in, cipher);
             Builder.transfer(cis, out);
         } catch (Exception e) {
@@ -125,8 +126,7 @@ public class JdkEncryptorProvider implements EncryptorProvider {
     @Override
     public InputStream encrypt(Key key, InputStream in) throws IOException {
         try {
-            Cipher cipher = Cipher.getInstance(algorithm);
-            cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key.getEncryptKey(), algorithm));
+            Cipher cipher = cipher(key);
             return new CipherInputStream(in, cipher);
         } catch (Exception e) {
             Logger.warn(
@@ -152,8 +152,7 @@ public class JdkEncryptorProvider implements EncryptorProvider {
     @Override
     public OutputStream encrypt(Key key, OutputStream out) throws IOException {
         try {
-            Cipher cipher = Cipher.getInstance(algorithm);
-            cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key.getEncryptKey(), algorithm));
+            Cipher cipher = cipher(key);
             return new CipherOutputStream(out, cipher);
         } catch (Exception e) {
             Logger.warn(
@@ -166,6 +165,19 @@ public class JdkEncryptorProvider implements EncryptorProvider {
                     e.getClass().getSimpleName());
             throw new IOException(e);
         }
+    }
+
+    /**
+     * Initializes a fresh encryption engine for a single stream.
+     *
+     * @param key archive key
+     * @return the initialized cipher
+     * @throws GeneralSecurityException if the algorithm or key cannot be used
+     */
+    private Cipher cipher(Key key) throws GeneralSecurityException {
+        Cipher cipher = Holder.getCipher(algorithm);
+        cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key.getEncryptKey(), algorithm));
+        return cipher;
     }
 
 }

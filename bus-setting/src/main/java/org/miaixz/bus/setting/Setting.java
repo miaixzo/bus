@@ -192,32 +192,225 @@ public class Setting extends AbstractSetting implements Map<String, String> {
     }
 
     /**
-     * Creates a new, empty {@code Setting} instance for manual population.
-     *
-     * @return A new {@code Setting} instance.
+     * Removes all elements from this {@code Setting}.
      */
-    public static Setting of() {
-        return new Setting();
+    @Override
+    public void clear() {
+        Logger.debug(
+                true,
+                "Setting",
+                "Setting default group clear requested: beforeKeyCount={}",
+                this.groupedMap.keySet(DEFAULT_GROUP).size());
+        this.groupedMap.clear(DEFAULT_GROUP);
+        Logger.debug(
+                false,
+                "Setting",
+                "Setting default group clear completed: totalKeyCount={}",
+                this.groupedMap.size());
     }
 
     /**
-     * Reloads the configuration from the original resource file.
+     * Returns whether this {@code Setting} contains the given key.
      *
-     * @return This {@code Setting} instance for chaining.
+     * @param key the key
+     * @return {@code true} if the key is present
      */
-    public synchronized Setting load() {
-        Assert.notNull(this.loader, "SettingLoader must be not null!");
+    @Override
+    public boolean containsKey(final Object key) {
+        return this.groupedMap.containsKey(DEFAULT_GROUP, Convert.toString(key));
+    }
+
+    /**
+     * Returns whether this {@code Setting} contains the given value.
+     *
+     * @param value the value
+     * @return {@code true} if the value is present
+     */
+    @Override
+    public boolean containsValue(final Object value) {
+        return this.groupedMap.containsValue(DEFAULT_GROUP, Convert.toString(value));
+    }
+
+    /**
+     * Returns the entries of this {@code Setting}.
+     *
+     * @return the entries
+     */
+    @Override
+    public Set<Entry<String, String>> entrySet() {
+        return this.groupedMap.entrySet(DEFAULT_GROUP);
+    }
+
+    /**
+     * Compares this {@code Setting} with the given object for equality.
+     *
+     * @param obj the object to compare with
+     * @return {@code true} if the given object is equal to this {@code Setting}
+     */
+    @Override
+    public boolean equals(final Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (obj == null || getClass() != obj.getClass()) {
+            return false;
+        }
+        final Setting other = (Setting) obj;
+        return Objects.equals(groupedMap, other.groupedMap) && Objects.equals(resource, other.resource);
+    }
+
+    /**
+     * Returns the value associated with the given key.
+     *
+     * @param key the key
+     * @return the associated value, or {@code null} when absent
+     */
+    @Override
+    public String get(final Object key) {
+        return getString((String) key);
+    }
+
+    /**
+     * Returns the object value for the given key and group, or the default value when absent.
+     *
+     * @param key          the key
+     * @param group        the group name
+     * @param defaultValue the default value
+     * @return the object value, or the default value
+     */
+    @Override
+    public Object getObjectByGroup(final CharSequence key, final CharSequence group, final Object defaultValue) {
+        // Gets an object value for the specified key in the specified group.
+        final String result = this.groupedMap.get(group, key);
+        if (result == null && logIfNull) {
+            Logger.debug(false, "Setting", "No setting value found: key={}, group={}", key, group);
+        }
+        return ObjectKit.defaultIfNull(result, defaultValue);
+    }
+
+    /**
+     * Returns the hash code of this {@code Setting}.
+     *
+     * @return the hash code of this {@code Setting}
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(groupedMap, resource);
+    }
+
+    /**
+     * Returns whether this {@code Setting} is empty.
+     *
+     * @return {@code true} if this {@code Setting} holds no elements or content
+     */
+    @Override
+    public boolean isEmpty() {
+        return this.groupedMap.isEmpty();
+    }
+
+    /**
+     * Returns the keys of this {@code Setting}.
+     *
+     * @return the keys
+     */
+    @Override
+    public Set<String> keySet() {
+        return this.groupedMap.keySet(DEFAULT_GROUP);
+    }
+
+    /**
+     * Associates the given value with the given key.
+     *
+     * @param key   the key
+     * @param value the value
+     * @return the previous value, or {@code null} when none was present
+     */
+    @Override
+    public String put(final String key, final String value) {
+        Logger.debug(true, "Setting", "Setting default put requested: key={}", key);
+        final String previous = this.groupedMap.put(DEFAULT_GROUP, key, value);
+        Logger.debug(false, "Setting", "Setting default put completed: key={}, replaced={}", key, previous != null);
+        return previous;
+    }
+
+    /**
+     * Copies all entries of the given map into this {@code Setting}.
+     *
+     * @param m the entries to add
+     */
+    @Override
+    public void putAll(final Map<? extends String, ? extends String> m) {
+        Logger.debug(true, "Setting", "Setting default putAll requested: keyCount={}", m == null ? 0 : m.size());
+        this.groupedMap.putAll(DEFAULT_GROUP, m);
+        Logger.debug(
+                false,
+                "Setting",
+                "Setting default putAll completed: keyCount={}, totalKeyCount={}",
+                m == null ? 0 : m.size(),
+                this.groupedMap.size());
+    }
+
+    /**
+     * Removes the mapping for the given key.
+     *
+     * @param key the key
+     * @return the previous value, or {@code null} when absent
+     */
+    @Override
+    public String remove(final Object key) {
+        return remove(DEFAULT_GROUP, key);
+    }
+
+    /**
+     * Returns the number of elements in this {@code Setting}.
+     *
+     * @return the number of elements
+     */
+    @Override
+    public int size() {
+        return this.groupedMap.size();
+    }
+
+    /**
+     * Returns a string representation of this {@code Setting}.
+     *
+     * @return a string representation of this {@code Setting}
+     */
+    @Override
+    public String toString() {
+        return groupedMap.toString();
+    }
+
+    /**
+     * Returns the values of this {@code Setting}.
+     *
+     * @return the values
+     */
+    @Override
+    public Collection<String> values() {
+        return this.groupedMap.values(DEFAULT_GROUP);
+    }
+
+    /**
+     * Merges all groups and settings from another {@code Setting} instance into this one.
+     *
+     * @param setting The {@code Setting} instance to merge.
+     * @return this {@code Setting} instance for chaining.
+     */
+    public Setting addSetting(final Setting setting) {
         Logger.info(
                 true,
                 "Setting",
-                "Setting reload started: resourceUrl={}",
-                this.resource == null ? null : this.resource.getUrl());
-        this.groupedMap = loader.load(this.resource);
+                "Setting merge requested: sourceGroupCount={}, sourceKeyCount={}",
+                setting == null ? 0 : setting.getGroupedMap().keySet().size(),
+                setting == null ? 0 : setting.getGroupedMap().size());
+        for (final Entry<String, LinkedHashMap<String, String>> e : setting.getGroupedMap().entrySet()) {
+            this.putAll(e.getKey(), e.getValue());
+        }
         Logger.info(
                 false,
                 "Setting",
-                "Setting reload completed: resourceUrl={}, groupCount={}, keyCount={}",
-                this.resource == null ? null : this.resource.getUrl(),
+                "Setting merge completed: groupCount={}, keyCount={}",
                 this.groupedMap.keySet().size(),
                 this.groupedMap.size());
         return this;
@@ -249,6 +442,12 @@ public class Setting extends AbstractSetting implements Map<String, String> {
             @Serial
             private static final long serialVersionUID = 2552502252501L;
 
+            /**
+             * Handles a change event for the watched settings file.
+             *
+             * @param event the file change event
+             * @param key   the key
+             */
             @Override
             public void onModify(final WatchEvent<?> event, final WatchKey key) {
                 Logger.info(
@@ -282,47 +481,58 @@ public class Setting extends AbstractSetting implements Map<String, String> {
     }
 
     /**
-     * Stops the automatic reloading of the configuration file.
+     * Clears all key-value pairs from a specific group.
+     *
+     * @param group The group name.
+     * @return this {@code Setting} instance for chaining.
      */
-    public void stopAutoLoad() {
-        Logger.info(true, "Setting", "Setting auto-load stop requested: monitorPresent={}", this.watchMonitor != null);
-        IoKit.closeQuietly(this.watchMonitor);
-        this.watchMonitor = null;
-        Logger.info(false, "Setting", "Setting auto-load stopped");
+    public Setting clear(final String group) {
+        Logger.debug(
+                true,
+                "Setting",
+                "Setting group clear requested: group={}, beforeKeyCount={}",
+                group,
+                this.groupedMap.keySet(group).size());
+        this.groupedMap.clear(group);
+        Logger.debug(
+                false,
+                "Setting",
+                "Setting group clear completed: group={}, totalKeyCount={}",
+                group,
+                this.groupedMap.size());
+        return this;
     }
 
     /**
-     * Gets the URL of the loaded settings file.
+     * Checks if a specific group contains a given key.
      *
-     * @return The URL of the settings file.
+     * @param group The group name.
+     * @param key   The key.
+     * @return {@code true} if the key exists in the group.
      */
-    public URL getSettingUrl() {
-        return (null == this.resource) ? null : this.resource.getUrl();
+    public boolean containsKey(final String group, final String key) {
+        return this.groupedMap.containsKey(group, key);
     }
 
     /**
-     * Gets the file path of the loaded settings file.
+     * Checks if a specific group contains a given value.
      *
-     * @return The path of the settings file.
+     * @param group The group name.
+     * @param value The value.
+     * @return {@code true} if the value exists in the group.
      */
-    public String getSettingPath() {
-        final URL settingUrl = getSettingUrl();
-        return (null == settingUrl) ? null : settingUrl.getPath();
+    public boolean containsValue(final String group, final String value) {
+        return this.groupedMap.containsValue(group, value);
     }
 
-    @Override
-    public int size() {
-        return this.groupedMap.size();
-    }
-
-    @Override
-    public Object getObjectByGroup(final CharSequence key, final CharSequence group, final Object defaultValue) {
-        // Gets an object value for the specified key in the specified group.
-        final String result = this.groupedMap.get(group, key);
-        if (result == null && logIfNull) {
-            Logger.debug(false, "Setting", "No setting value found: key={}, group={}", key, group);
-        }
-        return ObjectKit.defaultIfNull(result, defaultValue);
+    /**
+     * Returns a set of all key-value entries within a specific group.
+     *
+     * @param group The group name.
+     * @return The set of entries.
+     */
+    public Set<Entry<String, String>> entrySet(final String group) {
+        return this.groupedMap.entrySet(group);
     }
 
     /**
@@ -344,6 +554,24 @@ public class Setting extends AbstractSetting implements Map<String, String> {
     }
 
     /**
+     * Gets the underlying {@link GroupedMap} that stores the settings.
+     *
+     * @return The underlying {@link GroupedMap} used for storage.
+     */
+    public GroupedMap getGroupedMap() {
+        return this.groupedMap;
+    }
+
+    /**
+     * Gets a list of all group names defined in this setting.
+     *
+     * @return A list of all group names in this setting.
+     */
+    public List<String> getGroups() {
+        return ListKit.of(this.groupedMap.keySet());
+    }
+
+    /**
      * Gets all key-value pairs for a specific group as a mutable map.
      *
      * @param group The group name.
@@ -352,18 +580,6 @@ public class Setting extends AbstractSetting implements Map<String, String> {
     public Map<String, String> getMap(final String group) {
         final LinkedHashMap<String, String> map = this.groupedMap.get(group);
         return (null != map) ? map : new LinkedHashMap<>(0);
-    }
-
-    /**
-     * Gets all settings under a specific group as a new {@code Setting} object.
-     *
-     * @param group The group name.
-     * @return A new {@code Setting} instance containing the properties of the group.
-     */
-    public Setting getSetting(final String group) {
-        final Setting setting = new Setting();
-        setting.putAll(this.getMap(group));
-        return setting;
     }
 
     /**
@@ -388,6 +604,233 @@ public class Setting extends AbstractSetting implements Map<String, String> {
         final Props props = new Props();
         props.putAll(getMap(group));
         return props;
+    }
+
+    /**
+     * Gets all settings under a specific group as a new {@code Setting} object.
+     *
+     * @param group The group name.
+     * @return A new {@code Setting} instance containing the properties of the group.
+     */
+    public Setting getSetting(final String group) {
+        final Setting setting = new Setting();
+        setting.putAll(this.getMap(group));
+        return setting;
+    }
+
+    /**
+     * Gets the file path of the loaded settings file.
+     *
+     * @return The path of the settings file.
+     */
+    public String getSettingPath() {
+        final URL settingUrl = getSettingUrl();
+        return (null == settingUrl) ? null : settingUrl.getPath();
+    }
+
+    /**
+     * Gets the URL of the loaded settings file.
+     *
+     * @return The URL of the settings file.
+     */
+    public URL getSettingUrl() {
+        return (null == this.resource) ? null : this.resource.getUrl();
+    }
+
+    /**
+     * Checks if a specific group is empty.
+     *
+     * @param group The group name.
+     * @return {@code true} if the group is empty or does not exist.
+     */
+    public boolean isEmpty(final String group) {
+        return this.groupedMap.isEmpty(group);
+    }
+
+    /**
+     * Returns a set of all keys within a specific group.
+     *
+     * @param group The group name.
+     * @return The set of keys.
+     */
+    public Set<String> keySet(final String group) {
+        return this.groupedMap.keySet(group);
+    }
+
+    /**
+     * Reloads the configuration from the original resource file.
+     *
+     * @return This {@code Setting} instance for chaining.
+     */
+    public synchronized Setting load() {
+        Assert.notNull(this.loader, "SettingLoader must be not null!");
+        Logger.info(
+                true,
+                "Setting",
+                "Setting reload started: resourceUrl={}",
+                this.resource == null ? null : this.resource.getUrl());
+        this.groupedMap = loader.load(this.resource);
+        Logger.info(
+                false,
+                "Setting",
+                "Setting reload completed: resourceUrl={}, groupCount={}, keyCount={}",
+                this.resource == null ? null : this.resource.getUrl(),
+                this.groupedMap.keySet().size(),
+                this.groupedMap.size());
+        return this;
+    }
+
+    /**
+     * Creates a new, empty {@code Setting} instance for manual population.
+     *
+     * @return A new {@code Setting} instance.
+     */
+    public static Setting of() {
+        return new Setting();
+    }
+
+    /**
+     * Puts all key-value pairs from a map into a specific group.
+     *
+     * @param group The group name.
+     * @param m     The map of key-value pairs.
+     * @return this {@code Setting} instance for chaining.
+     */
+    public Setting putAll(final String group, final Map<? extends String, ? extends String> m) {
+        Logger.debug(
+                true,
+                "Setting",
+                "Setting putAll requested: group={}, keyCount={}",
+                group,
+                m == null ? 0 : m.size());
+        this.groupedMap.putAll(group, m);
+        Logger.debug(
+                false,
+                "Setting",
+                "Setting putAll completed: group={}, keyCount={}, totalKeyCount={}",
+                group,
+                m == null ? 0 : m.size(),
+                this.groupedMap.size());
+        return this;
+    }
+
+    /**
+     * Puts a key-value pair into a specific group.
+     *
+     * @param key   The key.
+     * @param group The group name.
+     * @param value The value.
+     * @return The previous value associated with the key, or null.
+     */
+    public String putByGroup(final String key, final String group, final String value) {
+        Logger.debug(true, "Setting", "Setting put requested: key={}, group={}", key, group);
+        final String previous = this.groupedMap.put(group, key, value);
+        Logger.debug(
+                false,
+                "Setting",
+                "Setting put completed: key={}, group={}, replaced={}",
+                key,
+                group,
+                previous != null);
+        return previous;
+    }
+
+    /**
+     * Removes a key from a specific group.
+     *
+     * @param group The group name.
+     * @param key   The key to remove.
+     * @return The removed value, or null if not found.
+     */
+    public String remove(final String group, final Object key) {
+        Logger.debug(true, "Setting", "Setting remove requested: key={}, group={}", key, group);
+        final String removed = this.groupedMap.remove(group, Convert.toString(key));
+        Logger.debug(
+                false,
+                "Setting",
+                "Setting remove completed: key={}, group={}, removed={}",
+                key,
+                group,
+                removed != null);
+        return removed;
+    }
+
+    /**
+     * Sets a value in the default (empty) group.
+     *
+     * @param key   The key.
+     * @param value The value.
+     * @return this {@code Setting} instance for chaining.
+     */
+    public Setting set(final String key, final String value) {
+        this.put(key, value);
+        return this;
+    }
+
+    /**
+     * Sets a value in a specific group.
+     *
+     * @param key   The key.
+     * @param group The group name.
+     * @param value The value.
+     * @return this {@code Setting} instance for chaining.
+     */
+    public Setting setByGroup(final String key, final String group, final String value) {
+        this.putByGroup(key, group, value);
+        return this;
+    }
+
+    /**
+     * Sets multiple properties using an array of lambda method reference suppliers.
+     * <p>
+     * Example:
+     *
+     * <pre>
+     * User user = new User("test", "Test User");
+     * Setting.of().setFields(user::getUsername, user::getNickname);
+     * </pre>
+     *
+     * @param fields An array of suppliers, where each supplier returns a property value.
+     * @return this {@code Setting} instance for chaining.
+     */
+    public Setting setFields(final SupplierX<String>... fields) {
+        Arrays.stream(fields).forEach(f -> set(LambdaKit.getFieldName(f), f.get()));
+        return this;
+    }
+
+    /**
+     * Sets whether to log a debug message when a requested key is not found.
+     *
+     * @param logIfNull {@code true} to enable logging.
+     * @return this {@code Setting} instance for chaining.
+     */
+    public Setting setLogIfNull(final boolean logIfNull) {
+        this.logIfNull = logIfNull;
+        return this;
+    }
+
+    /**
+     * Sets the regular expression for identifying variables.
+     *
+     * @param regex The regular expression.
+     * @return this {@code Setting} instance for chaining.
+     */
+    public Setting setVarRegex(final String regex) {
+        if (null == this.loader) {
+            throw new NullPointerException("SettingLoader is null!");
+        }
+        this.loader.setVarRegex(regex);
+        return this;
+    }
+
+    /**
+     * Stops the automatic reloading of the configuration file.
+     */
+    public void stopAutoLoad() {
+        Logger.info(true, "Setting", "Setting auto-load stop requested: monitorPresent={}", this.watchMonitor != null);
+        IoKit.closeQuietly(this.watchMonitor);
+        this.watchMonitor = null;
+        Logger.info(false, "Setting", "Setting auto-load stopped");
     }
 
     /**
@@ -455,205 +898,6 @@ public class Setting extends AbstractSetting implements Map<String, String> {
     }
 
     /**
-     * Gets the underlying {@link GroupedMap} that stores the settings.
-     *
-     * @return The underlying {@link GroupedMap} used for storage.
-     */
-    public GroupedMap getGroupedMap() {
-        return this.groupedMap;
-    }
-
-    /**
-     * Gets a list of all group names defined in this setting.
-     *
-     * @return A list of all group names in this setting.
-     */
-    public List<String> getGroups() {
-        return ListKit.of(this.groupedMap.keySet());
-    }
-
-    /**
-     * Sets the regular expression for identifying variables.
-     *
-     * @param regex The regular expression.
-     * @return this {@code Setting} instance for chaining.
-     */
-    public Setting setVarRegex(final String regex) {
-        if (null == this.loader) {
-            throw new NullPointerException("SettingLoader is null!");
-        }
-        this.loader.setVarRegex(regex);
-        return this;
-    }
-
-    /**
-     * Sets whether to log a debug message when a requested key is not found.
-     *
-     * @param logIfNull {@code true} to enable logging.
-     * @return this {@code Setting} instance for chaining.
-     */
-    public Setting setLogIfNull(final boolean logIfNull) {
-        this.logIfNull = logIfNull;
-        return this;
-    }
-
-    /**
-     * Checks if a specific group is empty.
-     *
-     * @param group The group name.
-     * @return {@code true} if the group is empty or does not exist.
-     */
-    public boolean isEmpty(final String group) {
-        return this.groupedMap.isEmpty(group);
-    }
-
-    /**
-     * Checks if a specific group contains a given key.
-     *
-     * @param group The group name.
-     * @param key   The key.
-     * @return {@code true} if the key exists in the group.
-     */
-    public boolean containsKey(final String group, final String key) {
-        return this.groupedMap.containsKey(group, key);
-    }
-
-    /**
-     * Checks if a specific group contains a given value.
-     *
-     * @param group The group name.
-     * @param value The value.
-     * @return {@code true} if the value exists in the group.
-     */
-    public boolean containsValue(final String group, final String value) {
-        return this.groupedMap.containsValue(group, value);
-    }
-
-    /**
-     * Puts a key-value pair into a specific group.
-     *
-     * @param key   The key.
-     * @param group The group name.
-     * @param value The value.
-     * @return The previous value associated with the key, or null.
-     */
-    public String putByGroup(final String key, final String group, final String value) {
-        Logger.debug(true, "Setting", "Setting put requested: key={}, group={}", key, group);
-        final String previous = this.groupedMap.put(group, key, value);
-        Logger.debug(
-                false,
-                "Setting",
-                "Setting put completed: key={}, group={}, replaced={}",
-                key,
-                group,
-                previous != null);
-        return previous;
-    }
-
-    /**
-     * Removes a key from a specific group.
-     *
-     * @param group The group name.
-     * @param key   The key to remove.
-     * @return The removed value, or null if not found.
-     */
-    public String remove(final String group, final Object key) {
-        Logger.debug(true, "Setting", "Setting remove requested: key={}, group={}", key, group);
-        final String removed = this.groupedMap.remove(group, Convert.toString(key));
-        Logger.debug(
-                false,
-                "Setting",
-                "Setting remove completed: key={}, group={}, removed={}",
-                key,
-                group,
-                removed != null);
-        return removed;
-    }
-
-    /**
-     * Puts all key-value pairs from a map into a specific group.
-     *
-     * @param group The group name.
-     * @param m     The map of key-value pairs.
-     * @return this {@code Setting} instance for chaining.
-     */
-    public Setting putAll(final String group, final Map<? extends String, ? extends String> m) {
-        Logger.debug(
-                true,
-                "Setting",
-                "Setting putAll requested: group={}, keyCount={}",
-                group,
-                m == null ? 0 : m.size());
-        this.groupedMap.putAll(group, m);
-        Logger.debug(
-                false,
-                "Setting",
-                "Setting putAll completed: group={}, keyCount={}, totalKeyCount={}",
-                group,
-                m == null ? 0 : m.size(),
-                this.groupedMap.size());
-        return this;
-    }
-
-    /**
-     * Merges all groups and settings from another {@code Setting} instance into this one.
-     *
-     * @param setting The {@code Setting} instance to merge.
-     * @return this {@code Setting} instance for chaining.
-     */
-    public Setting addSetting(final Setting setting) {
-        Logger.info(
-                true,
-                "Setting",
-                "Setting merge requested: sourceGroupCount={}, sourceKeyCount={}",
-                setting == null ? 0 : setting.getGroupedMap().keySet().size(),
-                setting == null ? 0 : setting.getGroupedMap().size());
-        for (final Entry<String, LinkedHashMap<String, String>> e : setting.getGroupedMap().entrySet()) {
-            this.putAll(e.getKey(), e.getValue());
-        }
-        Logger.info(
-                false,
-                "Setting",
-                "Setting merge completed: groupCount={}, keyCount={}",
-                this.groupedMap.keySet().size(),
-                this.groupedMap.size());
-        return this;
-    }
-
-    /**
-     * Clears all key-value pairs from a specific group.
-     *
-     * @param group The group name.
-     * @return this {@code Setting} instance for chaining.
-     */
-    public Setting clear(final String group) {
-        Logger.debug(
-                true,
-                "Setting",
-                "Setting group clear requested: group={}, beforeKeyCount={}",
-                group,
-                this.groupedMap.keySet(group).size());
-        this.groupedMap.clear(group);
-        Logger.debug(
-                false,
-                "Setting",
-                "Setting group clear completed: group={}, totalKeyCount={}",
-                group,
-                this.groupedMap.size());
-        return this;
-    }
-
-    /**
-     * Returns a set of all keys within a specific group.
-     *
-     * @param group The group name.
-     * @return The set of keys.
-     */
-    public Set<String> keySet(final String group) {
-        return this.groupedMap.keySet(group);
-    }
-
-    /**
      * Returns a collection of all values within a specific group.
      *
      * @param group The group name.
@@ -661,156 +905,6 @@ public class Setting extends AbstractSetting implements Map<String, String> {
      */
     public Collection<String> values(final String group) {
         return this.groupedMap.values(group);
-    }
-
-    /**
-     * Returns a set of all key-value entries within a specific group.
-     *
-     * @param group The group name.
-     * @return The set of entries.
-     */
-    public Set<Entry<String, String>> entrySet(final String group) {
-        return this.groupedMap.entrySet(group);
-    }
-
-    /**
-     * Sets a value in the default (empty) group.
-     *
-     * @param key   The key.
-     * @param value The value.
-     * @return this {@code Setting} instance for chaining.
-     */
-    public Setting set(final String key, final String value) {
-        this.put(key, value);
-        return this;
-    }
-
-    /**
-     * Sets multiple properties using an array of lambda method reference suppliers.
-     * <p>
-     * Example:
-     *
-     * <pre>
-     * User user = new User("test", "Test User");
-     * Setting.of().setFields(user::getUsername, user::getNickname);
-     * </pre>
-     *
-     * @param fields An array of suppliers, where each supplier returns a property value.
-     * @return this {@code Setting} instance for chaining.
-     */
-    public Setting setFields(final SupplierX<String>... fields) {
-        Arrays.stream(fields).forEach(f -> set(LambdaKit.getFieldName(f), f.get()));
-        return this;
-    }
-
-    /**
-     * Sets a value in a specific group.
-     *
-     * @param key   The key.
-     * @param group The group name.
-     * @param value The value.
-     * @return this {@code Setting} instance for chaining.
-     */
-    public Setting setByGroup(final String key, final String group, final String value) {
-        this.putByGroup(key, group, value);
-        return this;
-    }
-
-    @Override
-    public boolean isEmpty() {
-        return this.groupedMap.isEmpty();
-    }
-
-    @Override
-    public boolean containsKey(final Object key) {
-        return this.groupedMap.containsKey(DEFAULT_GROUP, Convert.toString(key));
-    }
-
-    @Override
-    public boolean containsValue(final Object value) {
-        return this.groupedMap.containsValue(DEFAULT_GROUP, Convert.toString(value));
-    }
-
-    @Override
-    public String get(final Object key) {
-        return getString((String) key);
-    }
-
-    @Override
-    public String put(final String key, final String value) {
-        Logger.debug(true, "Setting", "Setting default put requested: key={}", key);
-        final String previous = this.groupedMap.put(DEFAULT_GROUP, key, value);
-        Logger.debug(false, "Setting", "Setting default put completed: key={}, replaced={}", key, previous != null);
-        return previous;
-    }
-
-    @Override
-    public String remove(final Object key) {
-        return remove(DEFAULT_GROUP, key);
-    }
-
-    @Override
-    public void putAll(final Map<? extends String, ? extends String> m) {
-        Logger.debug(true, "Setting", "Setting default putAll requested: keyCount={}", m == null ? 0 : m.size());
-        this.groupedMap.putAll(DEFAULT_GROUP, m);
-        Logger.debug(
-                false,
-                "Setting",
-                "Setting default putAll completed: keyCount={}, totalKeyCount={}",
-                m == null ? 0 : m.size(),
-                this.groupedMap.size());
-    }
-
-    @Override
-    public void clear() {
-        Logger.debug(
-                true,
-                "Setting",
-                "Setting default group clear requested: beforeKeyCount={}",
-                this.groupedMap.keySet(DEFAULT_GROUP).size());
-        this.groupedMap.clear(DEFAULT_GROUP);
-        Logger.debug(
-                false,
-                "Setting",
-                "Setting default group clear completed: totalKeyCount={}",
-                this.groupedMap.size());
-    }
-
-    @Override
-    public Set<String> keySet() {
-        return this.groupedMap.keySet(DEFAULT_GROUP);
-    }
-
-    @Override
-    public Collection<String> values() {
-        return this.groupedMap.values(DEFAULT_GROUP);
-    }
-
-    @Override
-    public Set<Entry<String, String>> entrySet() {
-        return this.groupedMap.entrySet(DEFAULT_GROUP);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(groupedMap, resource);
-    }
-
-    @Override
-    public boolean equals(final Object obj) {
-        if (this == obj) {
-            return true;
-        }
-        if (obj == null || getClass() != obj.getClass()) {
-            return false;
-        }
-        final Setting other = (Setting) obj;
-        return Objects.equals(groupedMap, other.groupedMap) && Objects.equals(resource, other.resource);
-    }
-
-    @Override
-    public String toString() {
-        return groupedMap.toString();
     }
 
 }

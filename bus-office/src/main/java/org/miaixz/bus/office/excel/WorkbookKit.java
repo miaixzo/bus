@@ -29,12 +29,12 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.FileKit;
 import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -99,30 +99,6 @@ public class WorkbookKit {
     }
 
     /**
-     * Creates a workbook for Excel writing (read-write mode).
-     *
-     * <pre>
-     * 1. If excelFile is null, an empty workbook is returned, defaulting to xlsx format.
-     * 2. If the file exists, it is read into the workbook via a stream.
-     * 3. If the file does not exist, it checks if the file path ends with .xlsx. If so, an xlsx workbook is created; otherwise, an xls workbook is created.
-     * </pre>
-     *
-     * @param excelFile The Excel file.
-     * @return A {@link Workbook} instance.
-     */
-    public static Workbook createBookForWriter(final File excelFile) {
-        if (null == excelFile) {
-            return createBook(true);
-        }
-
-        if (excelFile.exists()) {
-            return createBook(FileKit.getInputStream(excelFile));
-        }
-
-        return createBook(StringKit.endWithIgnoreCase(excelFile.getName(), ".xlsx"));
-    }
-
-    /**
      * Creates or loads a workbook (read-write mode).
      *
      * @param excelFile The Excel file.
@@ -145,7 +121,7 @@ public class WorkbookKit {
         try {
             return WorkbookFactory.create(excelFile, password, readOnly);
         } catch (final Exception e) {
-            FAILURES.failed(ErrorType.INVALID_DATA, e);
+            FAILURES.failed(Errors.Type.INVALID_DATA, e);
             Logger.warn(
                     false,
                     "Office",
@@ -178,7 +154,7 @@ public class WorkbookKit {
         try {
             return WorkbookFactory.create(IoKit.toMarkSupport(in), password);
         } catch (final Exception e) {
-            FAILURES.failed(ErrorType.INVALID_DATA, e);
+            FAILURES.failed(Errors.Type.INVALID_DATA, e);
             Logger.warn(
                     false,
                     "Office",
@@ -202,7 +178,7 @@ public class WorkbookKit {
         try {
             return WorkbookFactory.create(isXlsx);
         } catch (final IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.warn(
                     false,
                     "Office",
@@ -212,6 +188,30 @@ public class WorkbookKit {
                     e.getClass().getSimpleName());
             throw new InternalException(e);
         }
+    }
+
+    /**
+     * Creates a workbook for Excel writing (read-write mode).
+     *
+     * <pre>
+     * 1. If excelFile is null, an empty workbook is returned, defaulting to xlsx format.
+     * 2. If the file exists, it is read into the workbook via a stream.
+     * 3. If the file does not exist, it checks if the file path ends with .xlsx. If so, an xlsx workbook is created; otherwise, an xls workbook is created.
+     * </pre>
+     *
+     * @param excelFile The Excel file.
+     * @return A {@link Workbook} instance.
+     */
+    public static Workbook createBookForWriter(final File excelFile) {
+        if (null == excelFile) {
+            return createBook(true);
+        }
+
+        if (excelFile.exists()) {
+            return createBook(FileKit.getInputStream(excelFile));
+        }
+
+        return createBook(StringKit.endWithIgnoreCase(excelFile.getName(), ".xlsx"));
     }
 
     /**
@@ -346,7 +346,7 @@ public class WorkbookKit {
         try {
             book.write(out);
         } catch (final IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.warn(
                     false,
                     "Office",

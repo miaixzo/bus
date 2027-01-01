@@ -78,12 +78,126 @@ public class Headers {
     }
 
     /**
+     * Returns an immutable map snapshot.
+     *
+     * @return immutable headers map
+     */
+    public Map<String, List<String>> asMap() {
+        Map<String, List<String>> snapshot = mapSnapshot;
+        if (snapshot != null) {
+            return snapshot;
+        }
+        synchronized (this) {
+            snapshot = mapSnapshot;
+            if (snapshot == null) {
+                snapshot = buildMapSnapshot();
+                mapSnapshot = snapshot;
+            }
+        }
+        return snapshot;
+    }
+
+    /**
+     * Creates a headers builder.
+     *
+     * @return builder
+     */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Returns whether a header name exists.
+     *
+     * @param name header name
+     * @return true when present
+     */
+    public boolean contains(final String name) {
+        final int hash = asciiLowerHash(name);
+        for (int i = 0; i < namesAndValues.length; i += 2) {
+            if (nameHashes[i >>> 1] == hash && asciiEqualsIgnoreCase(name, namesAndValues[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Parses the Content-Length header.
+     *
+     * @return content length, or -1 when absent
+     */
+    public long contentLength() {
+        String value = null;
+        for (int index = 0; index < namesAndValues.length; index += 2) {
+            if (asciiEqualsIgnoreCase(Http.Header.CONTENT_LENGTH, namesAndValues[index])) {
+                if (value != null) {
+                    throw new ProtocolException("Content-Length must be unique");
+                }
+                value = namesAndValues[index + 1];
+            }
+        }
+        if (value == null) {
+            return -1L;
+        }
+        if (value.isEmpty()) {
+            throw new ProtocolException("Invalid Content-Length");
+        }
+        for (int i = 0; i < value.length(); i++) {
+            final char current = value.charAt(i);
+            if (current < Symbol.C_ZERO || current > Symbol.C_NINE) {
+                throw new ProtocolException("Invalid Content-Length");
+            }
+        }
+        try {
+            return Long.parseLong(value);
+        } catch (final NumberFormatException e) {
+            throw new ProtocolException("Invalid Content-Length", e);
+        }
+    }
+
+    /**
      * Returns the empty headers.
      *
      * @return empty headers
      */
     public static Headers empty() {
         return EMPTY;
+    }
+
+    /**
+     * Returns the last value for a header name.
+     *
+     * @param name header name
+     * @return last value or null
+     */
+    public String get(final String name) {
+        final int hash = asciiLowerHash(name);
+        for (int i = namesAndValues.length - 2; i >= 0; i -= 2) {
+            if (nameHashes[i >>> 1] == hash && asciiEqualsIgnoreCase(name, namesAndValues[i])) {
+                return namesAndValues[i + 1];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the header name at an index.
+     *
+     * @param index header index
+     * @return header name
+     */
+    public String name(final int index) {
+        return namesAndValues[index * 2];
+    }
+
+    /**
+     * Returns a mutable builder initialized with this header snapshot.
+     *
+     * @return builder
+     */
+    public Builder newBuilder() {
+        return new Builder(this);
     }
 
     /**
@@ -131,134 +245,22 @@ public class Headers {
     }
 
     /**
-     * Creates a headers builder.
+     * Returns the header pair count.
      *
-     * @return builder
+     * @return header pair count
      */
-    public static Builder builder() {
-        return new Builder();
+    public int size() {
+        return namesAndValues.length / 2;
     }
 
     /**
-     * Validates a header name.
+     * Returns the header value at an index.
      *
-     * @param name header name
-     * @return valid name
+     * @param index header index
+     * @return header value
      */
-    private static String validateName(final String name) {
-        if (name == null || name.isEmpty()) {
-            throw new ValidateException("Header name must be a non-empty RFC token");
-        }
-        for (int i = 0; i < name.length(); i++) {
-            if (!isTokenCharacter(name.charAt(i))) {
-                throw new ValidateException("Header name must contain only RFC token characters");
-            }
-        }
-        return name;
-    }
-
-    /**
-     * Returns whether a character is an ASCII RFC tchar.
-     *
-     * @param value character
-     * @return true for RFC tchar
-     */
-    private static boolean isTokenCharacter(final char value) {
-        if ((value >= Symbol.C_ZERO && value <= Symbol.C_NINE) || (value >= 'A' && value <= 'Z')
-                || (value >= 'a' && value <= 'z')) {
-            return true;
-        }
-        return switch (value) {
-            case Symbol.C_NOT, Symbol.C_HASH, Symbol.C_DOLLAR, Symbol.C_PERCENT, Symbol.C_AND, Symbol.C_SINGLE_QUOTE, Symbol.C_STAR, Symbol.C_PLUS, Symbol.C_MINUS, Symbol.C_DOT, Symbol.C_CARET, Symbol.C_UNDERLINE, Symbol.C_BACKTICK, Symbol.C_OR, Symbol.C_TILDE -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Compares validated ASCII header names without Unicode case folding.
-     *
-     * @param left  first validated header name
-     * @param right second validated header name
-     * @return {@code true} when the names match ignoring ASCII case
-     */
-    private static boolean asciiEqualsIgnoreCase(final String left, final String right) {
-        if (left == right) {
-            return true;
-        }
-        final int length = left.length();
-        if (length != right.length()) {
-            return false;
-        }
-        for (int index = 0; index < length; index++) {
-            final char a = left.charAt(index);
-            final char b = right.charAt(index);
-            if (a == b) {
-                continue;
-            }
-            final char foldedA = a >= 'A' && a <= 'Z' ? (char) (a + ('a' - 'A')) : a;
-            final char foldedB = b >= 'A' && b <= 'Z' ? (char) (b + ('a' - 'A')) : b;
-            if (foldedA != foldedB) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Computes a case-insensitive ASCII hash without creating a lowercase string.
-     *
-     * @param value header name to hash, or null
-     * @return lowercase ASCII hash, or zero for null
-     */
-    private static int asciiLowerHash(final String value) {
-        if (value == null) {
-            return 0;
-        }
-        int hash = 0;
-        for (int index = 0; index < value.length(); index++) {
-            char current = value.charAt(index);
-            if (current >= 'A' && current <= 'Z') {
-                current = (char) (current + ('a' - 'A'));
-            }
-            hash = 31 * hash + current;
-        }
-        return hash;
-    }
-
-    /**
-     * Validates a header value.
-     *
-     * @param value header value
-     * @return validated value
-     */
-    private static String validateValue(final String value) {
-        if (value == null) {
-            throw new ValidateException("Header value must be non-blank and single-line");
-        }
-        for (int i = 0; i < value.length(); i++) {
-            final char current = value.charAt(i);
-            if (current == Symbol.C_NUL || current == '\u007f'
-                    || (current < Symbol.C_SPACE && current != Symbol.C_TAB)) {
-                throw new ValidateException("Header value contains a prohibited control character");
-            }
-        }
-        return value;
-    }
-
-    /**
-     * Returns the last value for a header name.
-     *
-     * @param name header name
-     * @return last value or null
-     */
-    public String get(final String name) {
-        final int hash = asciiLowerHash(name);
-        for (int i = namesAndValues.length - 2; i >= 0; i -= 2) {
-            if (nameHashes[i >>> 1] == hash && asciiEqualsIgnoreCase(name, namesAndValues[i])) {
-                return namesAndValues[i + 1];
-            }
-        }
-        return null;
+    public String value(final int index) {
+        return namesAndValues[index * 2 + 1];
     }
 
     /**
@@ -288,85 +290,6 @@ public class Headers {
             return List.of();
         }
         return result == null ? List.of(first) : Collections.unmodifiableList(result);
-    }
-
-    /**
-     * Returns whether a header name exists.
-     *
-     * @param name header name
-     * @return true when present
-     */
-    public boolean contains(final String name) {
-        final int hash = asciiLowerHash(name);
-        for (int i = 0; i < namesAndValues.length; i += 2) {
-            if (nameHashes[i >>> 1] == hash && asciiEqualsIgnoreCase(name, namesAndValues[i])) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns the header pair count.
-     *
-     * @return header pair count
-     */
-    public int size() {
-        return namesAndValues.length / 2;
-    }
-
-    /**
-     * Returns the header name at an index.
-     *
-     * @param index header index
-     * @return header name
-     */
-    public String name(final int index) {
-        return namesAndValues[index * 2];
-    }
-
-    /**
-     * Returns the header value at an index.
-     *
-     * @param index header index
-     * @return header value
-     */
-    public String value(final int index) {
-        return namesAndValues[index * 2 + 1];
-    }
-
-    /**
-     * Parses the Content-Length header.
-     *
-     * @return content length, or -1 when absent
-     */
-    public long contentLength() {
-        String value = null;
-        for (int index = 0; index < namesAndValues.length; index += 2) {
-            if (asciiEqualsIgnoreCase(Http.Header.CONTENT_LENGTH, namesAndValues[index])) {
-                if (value != null) {
-                    throw new ProtocolException("Content-Length must be unique");
-                }
-                value = namesAndValues[index + 1];
-            }
-        }
-        if (value == null) {
-            return -1L;
-        }
-        if (value.isEmpty()) {
-            throw new ProtocolException("Invalid Content-Length");
-        }
-        for (int i = 0; i < value.length(); i++) {
-            final char current = value.charAt(i);
-            if (current < Symbol.C_ZERO || current > Symbol.C_NINE) {
-                throw new ProtocolException("Invalid Content-Length");
-            }
-        }
-        try {
-            return Long.parseLong(value);
-        } catch (final NumberFormatException e) {
-            throw new ProtocolException("Invalid Content-Length", e);
-        }
     }
 
     /**
@@ -455,32 +378,54 @@ public class Headers {
     }
 
     /**
-     * Returns a mutable builder initialized with this header snapshot.
+     * Compares validated ASCII header names without Unicode case folding.
      *
-     * @return builder
+     * @param left  first validated header name
+     * @param right second validated header name
+     * @return {@code true} when the names match ignoring ASCII case
      */
-    public Builder newBuilder() {
-        return new Builder(this);
+    private static boolean asciiEqualsIgnoreCase(final String left, final String right) {
+        if (left == right) {
+            return true;
+        }
+        final int length = left.length();
+        if (length != right.length()) {
+            return false;
+        }
+        for (int index = 0; index < length; index++) {
+            final char a = left.charAt(index);
+            final char b = right.charAt(index);
+            if (a == b) {
+                continue;
+            }
+            final char foldedA = a >= 'A' && a <= 'Z' ? (char) (a + ('a' - 'A')) : a;
+            final char foldedB = b >= 'A' && b <= 'Z' ? (char) (b + ('a' - 'A')) : b;
+            if (foldedA != foldedB) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
-     * Returns an immutable map snapshot.
+     * Computes a case-insensitive ASCII hash without creating a lowercase string.
      *
-     * @return immutable headers map
+     * @param value header name to hash, or null
+     * @return lowercase ASCII hash, or zero for null
      */
-    public Map<String, List<String>> asMap() {
-        Map<String, List<String>> snapshot = mapSnapshot;
-        if (snapshot != null) {
-            return snapshot;
+    private static int asciiLowerHash(final String value) {
+        if (value == null) {
+            return 0;
         }
-        synchronized (this) {
-            snapshot = mapSnapshot;
-            if (snapshot == null) {
-                snapshot = buildMapSnapshot();
-                mapSnapshot = snapshot;
+        int hash = 0;
+        for (int index = 0; index < value.length(); index++) {
+            char current = value.charAt(index);
+            if (current >= 'A' && current <= 'Z') {
+                current = (char) (current + ('a' - 'A'));
             }
+            hash = 31 * hash + current;
         }
-        return snapshot;
+        return hash;
     }
 
     /**
@@ -516,9 +461,62 @@ public class Headers {
     }
 
     /**
-     * Builder for immutable headers.
+     * Returns whether a character is an ASCII RFC tchar.
      *
-     * @author Kimi Liu
+     * @param value character
+     * @return true for RFC tchar
+     */
+    private static boolean isTokenCharacter(final char value) {
+        if ((value >= Symbol.C_ZERO && value <= Symbol.C_NINE) || (value >= 'A' && value <= 'Z')
+                || (value >= 'a' && value <= 'z')) {
+            return true;
+        }
+        return switch (value) {
+            case Symbol.C_NOT, Symbol.C_HASH, Symbol.C_DOLLAR, Symbol.C_PERCENT, Symbol.C_AND, Symbol.C_SINGLE_QUOTE, Symbol.C_STAR, Symbol.C_PLUS, Symbol.C_MINUS, Symbol.C_DOT, Symbol.C_CARET, Symbol.C_UNDERLINE, Symbol.C_BACKTICK, Symbol.C_OR, Symbol.C_TILDE -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Validates a header name.
+     *
+     * @param name header name
+     * @return valid name
+     */
+    private static String validateName(final String name) {
+        if (name == null || name.isEmpty()) {
+            throw new ValidateException("Header name must be a non-empty RFC token");
+        }
+        for (int i = 0; i < name.length(); i++) {
+            if (!isTokenCharacter(name.charAt(i))) {
+                throw new ValidateException("Header name must contain only RFC token characters");
+            }
+        }
+        return name;
+    }
+
+    /**
+     * Validates a header value.
+     *
+     * @param value header value
+     * @return validated value
+     */
+    private static String validateValue(final String value) {
+        if (value == null) {
+            throw new ValidateException("Header value must be non-blank and single-line");
+        }
+        for (int i = 0; i < value.length(); i++) {
+            final char current = value.charAt(i);
+            if (current == Symbol.C_NUL || current == '\u007f'
+                    || (current < Symbol.C_SPACE && current != Symbol.C_TAB)) {
+                throw new ValidateException("Header value contains a prohibited control character");
+            }
+        }
+        return value;
+    }
+
+    /**
+     * Builder for immutable headers.
      */
     public static class Builder {
 
@@ -566,30 +564,18 @@ public class Headers {
         }
 
         /**
-         * Replaces all values for a header name.
+         * Appends every value in the header map's iteration order using the same validation as
+         * {@link #add(String, String)}. Existing values remain in the builder.
          *
-         * @param name  header name
-         * @param value header value
+         * @param headers immutable source headers
          * @return this builder
          */
-        public Builder set(final String name, final String value) {
-            final String checkedName = validateName(name);
-            final String checkedValue = validateValue(value);
-            removeAll(checkedName);
-            ensure(2);
-            namesAndValues[size++] = checkedName;
-            namesAndValues[size++] = checkedValue;
-            return this;
-        }
-
-        /**
-         * Removes all values for a header name.
-         *
-         * @param name header name
-         * @return this builder
-         */
-        public Builder remove(final String name) {
-            removeAll(validateName(name));
+        public Builder addAll(final Headers headers) {
+            for (final Map.Entry<String, List<String>> entry : headers.asMap().entrySet()) {
+                for (final String value : entry.getValue()) {
+                    add(entry.getKey(), value);
+                }
+            }
             return this;
         }
 
@@ -628,23 +614,31 @@ public class Headers {
         }
 
         /**
-         * Removes all values for a validated name.
+         * Removes all values for a header name.
          *
-         * @param name validated header name
+         * @param name header name
+         * @return this builder
          */
-        private void removeAll(final String name) {
-            for (int i = 0; i < size; i += 2) {
-                if (asciiEqualsIgnoreCase(namesAndValues[i], name)) {
-                    final int moved = size - i - 2;
-                    if (moved > 0) {
-                        System.arraycopy(namesAndValues, i + 2, namesAndValues, i, moved);
-                    }
-                    size -= 2;
-                    namesAndValues[size] = null;
-                    namesAndValues[size + 1] = null;
-                    i -= 2;
-                }
-            }
+        public Builder remove(final String name) {
+            removeAll(validateName(name));
+            return this;
+        }
+
+        /**
+         * Replaces all values for a header name.
+         *
+         * @param name  header name
+         * @param value header value
+         * @return this builder
+         */
+        public Builder set(final String name, final String value) {
+            final String checkedName = validateName(name);
+            final String checkedValue = validateValue(value);
+            removeAll(checkedName);
+            ensure(2);
+            namesAndValues[size++] = checkedName;
+            namesAndValues[size++] = checkedValue;
+            return this;
         }
 
         /**
@@ -662,6 +656,26 @@ public class Headers {
                 capacity <<= 1;
             }
             namesAndValues = Arrays.copyOf(namesAndValues, capacity);
+        }
+
+        /**
+         * Removes all values for a validated name.
+         *
+         * @param name validated header name
+         */
+        private void removeAll(final String name) {
+            for (int i = 0; i < size; i += 2) {
+                if (asciiEqualsIgnoreCase(namesAndValues[i], name)) {
+                    final int moved = size - i - 2;
+                    if (moved > 0) {
+                        System.arraycopy(namesAndValues, i + 2, namesAndValues, i, moved);
+                    }
+                    size -= 2;
+                    namesAndValues[size] = null;
+                    namesAndValues[size + 1] = null;
+                    i -= 2;
+                }
+            }
         }
 
     }

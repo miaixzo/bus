@@ -77,23 +77,14 @@ public class WikiPage implements Serializable {
     }
 
     /**
-     * Returns the title.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getTitle() {
-        return this.title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -107,13 +98,13 @@ public class WikiPage implements Serializable {
     }
 
     /**
-     * Sets the content.
+     * Returns the format.
      *
-     * @param content the content value
+     * @return the result
      */
 
-    public void setContent(String content) {
-        this.content = content;
+    public String getFormat() {
+        return format;
     }
 
     /**
@@ -127,23 +118,23 @@ public class WikiPage implements Serializable {
     }
 
     /**
-     * Sets the slug.
-     *
-     * @param slug the slug value
-     */
-
-    public void setSlug(String slug) {
-        this.slug = slug;
-    }
-
-    /**
-     * Returns the format.
+     * Returns the title.
      *
      * @return the result
      */
 
-    public String getFormat() {
-        return format;
+    public String getTitle() {
+        return this.title;
+    }
+
+    /**
+     * Sets the content.
+     *
+     * @param content the content value
+     */
+
+    public void setContent(String content) {
+        this.content = content;
     }
 
     /**
@@ -157,14 +148,23 @@ public class WikiPage implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the slug.
      *
-     * @return the result
+     * @param slug the slug value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setSlug(String slug) {
+        this.slug = slug;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
     }
 
 }

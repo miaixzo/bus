@@ -42,16 +42,6 @@ public class WeChatConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable WeChat platform key.
-     *
-     * @return stable WeChat platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return WeChatManifest.ID;
-    }
-
-    /**
      * Binds the WeChat manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -80,6 +70,16 @@ public class WeChatConnector implements VendorConnector {
                                 WeChatManifest.class,
                                 WeChatEeRealmAdapter::new,
                                 WeChatManifest.EE_ENTERPRISE)));
+    }
+
+    /**
+     * Returns the stable WeChat platform key.
+     *
+     * @return stable WeChat platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return WeChatManifest.ID;
     }
 
 }

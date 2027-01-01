@@ -51,19 +51,6 @@ public class CollectionConverter implements MatcherConverter, Serializable {
     }
 
     /**
-     * Checks if this converter can handle the conversion to the specified target type.
-     *
-     * @param targetType The target type.
-     * @param rawType    The raw class of the target type.
-     * @param value      The value to be converted.
-     * @return {@code true} if the raw type is assignable from {@link Collection}, {@code false} otherwise.
-     */
-    @Override
-    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
-        return Collection.class.isAssignableFrom(rawType);
-    }
-
-    /**
      * Converts the given value to a {@link Collection}.
      *
      * @param targetType The target collection type.
@@ -77,6 +64,19 @@ public class CollectionConverter implements MatcherConverter, Serializable {
         }
 
         return convert(targetType, TypeKit.getTypeArgument(targetType), value);
+    }
+
+    /**
+     * Checks if this converter can handle the conversion to the specified target type.
+     *
+     * @param targetType The target type.
+     * @param rawType    The raw class of the target type.
+     * @param value      The value to be converted.
+     * @return {@code true} if the raw type is assignable from {@link Collection}, {@code false} otherwise.
+     */
+    @Override
+    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
+        return Collection.class.isAssignableFrom(rawType);
     }
 
     /**

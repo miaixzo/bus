@@ -26,9 +26,10 @@ import org.springframework.http.server.PathContainer;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.errors.ErrorDecision;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.policy.ErrorPolicyCompiler;
 import org.miaixz.bus.errors.policy.PolicySnapshot;
 import org.miaixz.bus.errors.policy.PolicySnapshot.Mode;
@@ -44,18 +45,22 @@ public final class HttpErrorPolicy {
      * Compiled Spring patterns for listener-relative literal prefixes.
      */
     private final List<PathPattern> prefixes;
+
     /**
      * Verified HTTP statuses eligible for the route policy.
      */
     private final Set<Integer> statuses;
+
     /**
      * Optional Cache-Control override applied to native HTTP errors.
      */
     private final String cacheControl;
+
     /**
      * Semantic path and error type rules for this listener.
      */
     private final PolicySnapshot snapshot;
+
     /**
      * Whether the policy selects native responses solely from verified numeric statuses.
      */
@@ -65,37 +70,6 @@ public final class HttpErrorPolicy {
      * Whether the root prefix selects all paths on this listener.
      */
     private final boolean matchAll;
-
-    /**
-     * Compiles the shared listener policy from literal paths and explicit numeric statuses.
-     *
-     * @param prefixes     listener-relative paths, with {@code /} selecting the entire listener
-     * @param statuses     nonempty HTTP error statuses from 400 through 599
-     * @param cacheControl optional Cache-Control override
-     * @return immutable status policy shared by the MVC and reactive adapters
-     */
-    public static HttpErrorPolicy forStatuses(List<String> prefixes, Set<Integer> statuses, String cacheControl) {
-        return new HttpErrorPolicy(prefixes, statuses, cacheControl, new PolicySnapshot(List.of()), true);
-    }
-
-    /**
-     * Identifies policies configured solely by verified HTTP status.
-     *
-     * @return whether the verified status policy is active
-     */
-    public boolean isStatusOnly() {
-        return this.statusOnly;
-    }
-
-    /**
-     * Checks whether a parsed path is inside the listener policy's scope.
-     *
-     * @param path listener-relative parsed path
-     * @return whether the path matches a configured prefix
-     */
-    public boolean matchesPath(PathContainer path) {
-        return this.matchAll || this.prefixes.stream().anyMatch(prefix -> prefix.matchStartOfPath(path) != null);
-    }
 
     /**
      * Creates a policy with legacy status rules and optional semantic rules.
@@ -127,9 +101,8 @@ public final class HttpErrorPolicy {
                     statusOnly ? "bus.errors.routing.path-prefixes requires / or literal slash-terminated paths"
                             : "route-errors.path-prefixes requires literal paths starting and ending with /");
         }
-        int lastStatus = statusOnly ? 599 : 499;
-        if ((!prefixes.isEmpty() && statuses.isEmpty())
-                || statuses.stream().anyMatch(status -> status < 400 || status > lastStatus)) {
+        if ((!prefixes.isEmpty() && statuses.isEmpty()) || statuses.stream()
+                .anyMatch(status -> !(statusOnly ? Http.Status.isError(status) : Http.Status.isClientError(status)))) {
             throw new IllegalArgumentException(
                     statusOnly ? "bus.errors.routing.statuses requires at least one HTTP status from 400 through 599"
                             : "route-errors.statuses requires at least one 4xx HTTP status");
@@ -148,44 +121,24 @@ public final class HttpErrorPolicy {
     }
 
     /**
-     * Tests the listener-relative path and verified HTTP status rules.
+     * Returns the configured Cache-Control override for native HTTP errors.
      *
-     * @param path   Spring-parsed request path
-     * @param status verified HTTP status
-     * @return whether the numeric route rule matches
+     * @return configured cache policy, blank to preserve existing headers
      */
-    public boolean matches(PathContainer path, int status) {
-        return this.statuses.contains(status) && matchesPath(path);
+    public String cacheControl() {
+        return this.cacheControl;
     }
 
     /**
-     * Selects a typed rule before the existing path/status rules.
+     * Compiles the shared listener policy from literal paths and explicit numeric statuses.
      *
-     * @param path        Spring-parsed request path
-     * @param decision    classification with a verified status
-     * @param legacyRoute whether the adapter verified an error eligible for numeric HTTP matching
-     * @return selected contract, or {@code null} to leave the previous behavior in place
+     * @param prefixes     listener-relative paths, with {@code /} selecting the entire listener
+     * @param statuses     nonempty HTTP error statuses from 400 through 599
+     * @param cacheControl optional Cache-Control override
+     * @return immutable status policy shared by the MVC and reactive adapters
      */
-    public Mode select(PathContainer path, ErrorDecision decision, boolean legacyRoute) {
-        Mode mode = decision.error() == null ? null : semanticMode(path, decision.error().type());
-        return mode != null ? mode : legacyRoute && matches(path, decision.status()) ? Mode.NATIVE_HTTP : null;
-    }
-
-    /**
-     * Selects an explicitly configured semantic rule.
-     *
-     * @param path listener-relative parsed path
-     * @param type verified semantic failure type
-     * @return response mode, or {@code null} when no semantic rule matches
-     */
-    public Mode semanticMode(PathContainer path, ErrorType type) {
-        if (this.snapshot.rules().isEmpty()) {
-            return null;
-        }
-        List<String> segments = path.elements().stream().filter(PathContainer.PathSegment.class::isInstance)
-                .map(PathContainer.PathSegment.class::cast).map(PathContainer.PathSegment::valueToMatch).toList();
-        PolicySnapshot.Rule rule = this.snapshot.match(segments, type);
-        return rule == null ? null : rule.mode();
+    public static HttpErrorPolicy forStatuses(List<String> prefixes, Set<Integer> statuses, String cacheControl) {
+        return new HttpErrorPolicy(prefixes, statuses, cacheControl, new PolicySnapshot(List.of()), true);
     }
 
     /**
@@ -198,21 +151,72 @@ public final class HttpErrorPolicy {
     }
 
     /**
+     * Identifies policies configured solely by verified HTTP status.
+     *
+     * @return whether the verified status policy is active
+     */
+    public boolean isStatusOnly() {
+        return this.statusOnly;
+    }
+
+    /**
+     * Tests the listener-relative path and verified HTTP status rules.
+     *
+     * @param path   Spring-parsed request path
+     * @param status verified HTTP status
+     * @return whether the numeric route rule matches
+     */
+    public boolean matches(PathContainer path, int status) {
+        return this.statuses.contains(status) && matchesPath(path);
+    }
+
+    /**
+     * Checks whether a parsed path is inside the listener policy's scope.
+     *
+     * @param path listener-relative parsed path
+     * @return whether the path matches a configured prefix
+     */
+    public boolean matchesPath(PathContainer path) {
+        return this.matchAll || this.prefixes.stream().anyMatch(prefix -> prefix.matchStartOfPath(path) != null);
+    }
+
+    /**
+     * Selects a typed rule before the existing path/status rules.
+     *
+     * @param path        Spring-parsed request path
+     * @param decision    classification with a verified status
+     * @param legacyRoute whether the adapter verified an error eligible for numeric HTTP matching
+     * @return selected contract, or {@code null} to leave the previous behavior in place
+     */
+    public Mode select(PathContainer path, ErrorDecision decision, boolean legacyRoute) {
+        Mode mode = decision.error() == null ? null : semanticMode(path, decision.error().getType());
+        return mode != null ? mode : legacyRoute && matches(path, decision.status()) ? Mode.NATIVE_HTTP : null;
+    }
+
+    /**
+     * Selects an explicitly configured semantic rule.
+     *
+     * @param path listener-relative parsed path
+     * @param type verified semantic failure type
+     * @return response mode, or {@code null} when no semantic rule matches
+     */
+    public Mode semanticMode(PathContainer path, Errors.Type type) {
+        if (this.snapshot.rules().isEmpty()) {
+            return null;
+        }
+        List<String> segments = path.elements().stream().filter(PathContainer.PathSegment.class::isInstance)
+                .map(PathContainer.PathSegment.class::cast).map(PathContainer.PathSegment::valueToMatch).toList();
+        PolicySnapshot.Rule rule = this.snapshot.match(segments, type);
+        return rule == null ? null : rule.mode();
+    }
+
+    /**
      * Returns the version of this listener’s immutable policy snapshot.
      *
      * @return immutable listener policy version
      */
     public long version() {
         return this.snapshot.version();
-    }
-
-    /**
-     * Returns the configured Cache-Control override for native HTTP errors.
-     *
-     * @return configured cache policy, blank to preserve existing headers
-     */
-    public String cacheControl() {
-        return this.cacheControl;
     }
 
 }

@@ -2,11 +2,17 @@
   {
     "latest": true,
     "metadata-version": "3.0.0",
+    "source-code-url": "https://repo.maven.apache.org/maven2/org/apache/pdfbox/pdfbox/$version$/pdfbox-$version$-sources.jar",
+    "repository-url": "https://github.com/apache/pdfbox",
+    "documentation-url": "https://repo.maven.apache.org/maven2/org/apache/pdfbox/pdfbox/$version$/pdfbox-$version$-javadoc.jar",
     "description": "Apache PDFBox resources for loading the Standard 14 font metrics by name.",
     "tested-versions": [
       "3.0.0",
       "3.0.7",
       "3.0.8"
+    ],
+    "allowed-packages": [
+      "org.apache.pdfbox"
     ]
   }
 ]

@@ -54,18 +54,6 @@ public class WeakObject<T> extends WeakReference<T> implements Ref<T> {
     }
 
     /**
-     * Returns the hash code for this weak reference. The hash code is based on the hash code of the referenced object
-     * at the time of construction. This ensures that the hash code remains consistent even if the referenced object is
-     * cleared.
-     *
-     * @return The hash code of this weak reference.
-     */
-    @Override
-    public int hashCode() {
-        return hashCode;
-    }
-
-    /**
      * Compares this weak reference to the specified object. The result is {@code true} if and only if the argument is a
      * {@code WeakObject} and the objects referenced by both weak references are {@code equals()}.
      *
@@ -81,6 +69,18 @@ public class WeakObject<T> extends WeakReference<T> implements Ref<T> {
             return ObjectKit.equals(((WeakObject<?>) object).get(), get());
         }
         return false;
+    }
+
+    /**
+     * Returns the hash code for this weak reference. The hash code is based on the hash code of the referenced object
+     * at the time of construction. This ensures that the hash code remains consistent even if the referenced object is
+     * cleared.
+     *
+     * @return The hash code of this weak reference.
+     */
+    @Override
+    public int hashCode() {
+        return hashCode;
     }
 
 }

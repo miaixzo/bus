@@ -37,10 +37,12 @@ public final class SettingService {
      * Definition preparation.
      */
     private final ItemService items;
+
     /**
      * Relationship preparation.
      */
     private final ReferenceService references;
+
     /**
      * Host joint transaction.
      */
@@ -57,6 +59,23 @@ public final class SettingService {
         this.items = Objects.requireNonNull(items);
         this.references = Objects.requireNonNull(references);
         this.store = Objects.requireNonNull(store);
+    }
+
+    /**
+     * Deletes only current state and its relations.
+     *
+     * @param context            operation coordinates
+     * @param item               exact source
+     * @param edition            expected CAS
+     * @param expectedReferences complete relationship editions
+     */
+    public void delete(
+            SettingProvider.Context context,
+            String item,
+            long edition,
+            Map<String, Long> expectedReferences) {
+        context.requireRequest();
+        store.delete(context, item, edition, Map.copyOf(expectedReferences));
     }
 
     /**
@@ -93,23 +112,6 @@ public final class SettingService {
                 context,
                 new SettingStore.Change(change.item(), next, change.expectedEdition(), Map.of(), change.validation(),
                         relations));
-    }
-
-    /**
-     * Deletes only current state and its relations.
-     *
-     * @param context            operation coordinates
-     * @param item               exact source
-     * @param edition            expected CAS
-     * @param expectedReferences complete relationship editions
-     */
-    public void delete(
-            SettingProvider.Context context,
-            String item,
-            long edition,
-            Map<String, Long> expectedReferences) {
-        context.requireRequest();
-        store.delete(context, item, edition, Map.copyOf(expectedReferences));
     }
 
 }

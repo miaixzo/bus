@@ -78,38 +78,43 @@ public class SqlServerDataBaseQuery extends AbstractDatabaseQuery {
     }
 
     /**
-     * Retrieves information for all tables in the database.
+     * Retrieves primary key information for a specific table.
      *
-     * @return A list of {@link SqlServerTable} objects, each representing a table.
+     * @param table The name of the table.
+     * @return A list of {@link PrimaryKey} objects for the specified table.
      * @throws InternalException if an error occurs during the query.
      */
     @Override
-    public List<SqlServerTable> getTables() {
+    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
         ResultSet resultSet = null;
         try {
-            // Initial query to get basic table information.
-            resultSet = getMetaData()
-                    .getTables(getCatalog(), getSchema(), Builder.PERCENT_SIGN, new String[] { "TABLE" });
-            List<SqlServerTable> list = Mapping.convertList(resultSet, SqlServerTable.class);
-
-            // Custom SQL to fetch table comments, as the driver does not provide them.
-            String sql = "select cast(so.name as varchar(500)) as TABLE_NAME, cast(sep.value as varchar(500)) as REMARKS from sysobjects so left JOIN sys.extended_properties sep on sep.major_id = so.id and sep.minor_id = 0 where (xtype = 'U' or xtype = 'v')";
-            resultSet = prepareStatement(String.format(sql, getCatalog())).executeQuery();
-            List<SqlServerTable> inquires = Mapping.convertList(resultSet, SqlServerTable.class);
-
-            // Merge comments into the table list.
-            for (SqlServerTable model : list) {
-                for (SqlServerTable inquire : inquires) {
-                    if (model.getTableName().equals(inquire.getTableName())) {
-                        model.setRemarks(inquire.getRemarks());
-                    }
-                }
-            }
-            return list;
+            resultSet = getMetaData().getPrimaryKeys(getCatalog(), getSchema(), table);
+            return Mapping.convertList(resultSet, SqlServerPrimaryKey.class);
         } catch (SQLException e) {
             throw new InternalException(e);
         } finally {
             close(resultSet, this.connection);
+        }
+    }
+
+    /**
+     * Retrieves primary key information for all tables.
+     *
+     * @return A list of {@link PrimaryKey} objects for all tables.
+     * @throws InternalException if an error occurs during the query.
+     */
+    @Override
+    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
+        ResultSet resultSet = null;
+        try {
+            // Custom SQL for better performance when querying all primary keys.
+            String sql = "SELECT TABLE_CATALOG AS 'TABLE_QUALIFIER', TABLE_SCHEMA AS 'TABLE_OWNER', TABLE_NAME AS 'TABLE_NAME', COLUMN_NAME AS 'COLUMN_NAME', ORDINAL_POSITION AS 'KEY_SEQ', CONSTRAINT_NAME AS 'PK_NAME' FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE WHERE TABLE_CATALOG = '%s' AND TABLE_SCHEMA = '%s' ORDER BY KEY_SEQ";
+            resultSet = prepareStatement(String.format(sql, getCatalog(), getSchema())).executeQuery();
+            return Mapping.convertList(resultSet, SqlServerPrimaryKey.class);
+        } catch (SQLException e) {
+            throw new InternalException(e);
+        } finally {
+            close(resultSet);
         }
     }
 
@@ -188,43 +193,38 @@ public class SqlServerDataBaseQuery extends AbstractDatabaseQuery {
     }
 
     /**
-     * Retrieves primary key information for a specific table.
+     * Retrieves information for all tables in the database.
      *
-     * @param table The name of the table.
-     * @return A list of {@link PrimaryKey} objects for the specified table.
+     * @return A list of {@link SqlServerTable} objects, each representing a table.
      * @throws InternalException if an error occurs during the query.
      */
     @Override
-    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
+    public List<SqlServerTable> getTables() {
         ResultSet resultSet = null;
         try {
-            resultSet = getMetaData().getPrimaryKeys(getCatalog(), getSchema(), table);
-            return Mapping.convertList(resultSet, SqlServerPrimaryKey.class);
+            // Initial query to get basic table information.
+            resultSet = getMetaData()
+                    .getTables(getCatalog(), getSchema(), Builder.PERCENT_SIGN, new String[] { "TABLE" });
+            List<SqlServerTable> list = Mapping.convertList(resultSet, SqlServerTable.class);
+
+            // Custom SQL to fetch table comments, as the driver does not provide them.
+            String sql = "select cast(so.name as varchar(500)) as TABLE_NAME, cast(sep.value as varchar(500)) as REMARKS from sysobjects so left JOIN sys.extended_properties sep on sep.major_id = so.id and sep.minor_id = 0 where (xtype = 'U' or xtype = 'v')";
+            resultSet = prepareStatement(String.format(sql, getCatalog())).executeQuery();
+            List<SqlServerTable> inquires = Mapping.convertList(resultSet, SqlServerTable.class);
+
+            // Merge comments into the table list.
+            for (SqlServerTable model : list) {
+                for (SqlServerTable inquire : inquires) {
+                    if (model.getTableName().equals(inquire.getTableName())) {
+                        model.setRemarks(inquire.getRemarks());
+                    }
+                }
+            }
+            return list;
         } catch (SQLException e) {
             throw new InternalException(e);
         } finally {
             close(resultSet, this.connection);
-        }
-    }
-
-    /**
-     * Retrieves primary key information for all tables.
-     *
-     * @return A list of {@link PrimaryKey} objects for all tables.
-     * @throws InternalException if an error occurs during the query.
-     */
-    @Override
-    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
-        ResultSet resultSet = null;
-        try {
-            // Custom SQL for better performance when querying all primary keys.
-            String sql = "SELECT TABLE_CATALOG AS 'TABLE_QUALIFIER', TABLE_SCHEMA AS 'TABLE_OWNER', TABLE_NAME AS 'TABLE_NAME', COLUMN_NAME AS 'COLUMN_NAME', ORDINAL_POSITION AS 'KEY_SEQ', CONSTRAINT_NAME AS 'PK_NAME' FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE WHERE TABLE_CATALOG = '%s' AND TABLE_SCHEMA = '%s' ORDER BY KEY_SEQ";
-            resultSet = prepareStatement(String.format(sql, getCatalog(), getSchema())).executeQuery();
-            return Mapping.convertList(resultSet, SqlServerPrimaryKey.class);
-        } catch (SQLException e) {
-            throw new InternalException(e);
-        } finally {
-            close(resultSet);
         }
     }
 

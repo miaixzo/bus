@@ -66,6 +66,15 @@ final class OptionsBindings {
     }
 
     /**
+     * Returns all exact platform-variant keys.
+     *
+     * @return immutable exact binding keys
+     */
+    Set<Key> keys() {
+        return values.keySet();
+    }
+
+    /**
      * Resolves one exact platform-variant Options factory binding.
      *
      * @param vendor  exact platform identifier
@@ -89,15 +98,6 @@ final class OptionsBindings {
     }
 
     /**
-     * Returns all exact platform-variant keys.
-     *
-     * @return immutable exact binding keys
-     */
-    Set<Key> keys() {
-        return values.keySet();
-    }
-
-    /**
      * Returns the immutable exact-key binding map for module assembly.
      *
      * @return immutable binding map
@@ -111,7 +111,6 @@ final class OptionsBindings {
      *
      * @param vendor  exact platform identifier
      * @param variant exact platform variant identifier
-     * @author Kimi Liu
      */
     record Key(Vendor.Id vendor, Vendor.Variant variant) {
 
@@ -134,7 +133,6 @@ final class OptionsBindings {
      * @param manifest immutable owning platform manifest
      * @param variant  exact immutable platform variant
      * @param factory  exact immutable Options factory
-     * @author Kimi Liu
      */
     record Binding(VendorManifest<?> manifest, VendorManifest.Variant variant, VendorOptions.Factory<?> factory) {
 

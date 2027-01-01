@@ -34,7 +34,7 @@ Castle支持,为所有安全需求提供统一、开发者友好的API。
 | **多种模式**          | ECB、CBC、CTR、OFB、CFB、GCM等                         |
 | **灵活填充**          | PKCS5Padding、PKCS7Padding、NoPadding、ISO10126Padding |
 | **流和块密码**        | 同时支持两种加密范式                                   |
-| **Bouncy Castle集成** | 可选BC提供程序支持扩展算法                             |
+| **Bouncy Castle集成** | 由 Bus 管理扩展算法提供程序                             |
 | **线程安全操作**      | 在多线程环境中安全并发使用                             |
 
 ### 🛡️ 安全最佳实践
@@ -398,15 +398,12 @@ boolean valid = sm2.verify(data, signature);
 ```java
 import org.miaixz.bus.crypto.Builder;
 import org.miaixz.bus.crypto.center.FPE;
-import org.bouncycastle.crypto.AlphabetMapper;
+import java.nio.charset.StandardCharsets;
 
-// 加密信用卡号(保留格式)
-AlphabetMapper digitMapper = AlphabetMapper.digitsOnly();
 FPE fpe = Builder.fpe(
     FPE.FPEMode.FF1,
-    "16-byte-key-12345".getBytes(),
-    digitMapper,
-    "tweak".getBytes()
+    "0123456789abcdef".getBytes(StandardCharsets.UTF_8),
+    "tweak".getBytes(StandardCharsets.UTF_8)
 );
 
 // "1234567890123456" 变成另一个16位数字
@@ -449,21 +446,40 @@ boolean valid = totp.verify("secret-key", code);
 #### 使用自定义 Provider
 
 ```java
-import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 
-// 添加 BouncyCastle Provider
-Builder.addProvider(new BouncyCastleProvider());
-
-// 之后所有加密操作均可使用 BC 算法
-AES aes = Builder.aes();
-```
-
-#### 禁用自定义 Provider
-
-```java
-// 仅使用 JDK 默认 Provider
+Holder.setUseCustomProvider(true);
+var digest = Builder.createMessageDigest("SHA-256", null);
 Builder.disableCustomProvider();
+var platformDigest = Builder.createMessageDigest("SHA-256", null);
 ```
+
+`bcpkix-jdk18on` 为可选依赖，Maven 不会沿此路径向下游传递 `bcprov-jdk18on`。
+使用 `Builder`、`Keeper` 或 JPMS 的应用需要自行提供 `bcprov-jdk18on`，关闭自定义提供程序时也一样。
+仅在需要扩展证书处理时引入 `bcpkix-jdk18on`。
+
+开关作用于后续创建的引擎，已有引擎保持原有提供程序。JVM 默认按实例使用提供程序，不调整全局优先级。
+关闭后，即使宿主已登记 BC，Bus 自动选择的 JCA 引擎也会排除它。依赖特定提供程序的操作通过
+`Holder.requireProvider()` 获取实例，无法使用时明确报错。该开关不影响直接使用底层算法的 API。
+
+- `Holder` 统一选择提供程序并创建平台引擎，包括 MAC、签名、密钥工厂、证书工厂和 XML 签名工厂。TLS 上下文委托 Core 的 `SSLContextBuilder` 构建。
+- `Builder` 和 `Keeper` 保留原有便捷方法，将平台引擎查找委托给 `Holder`。
+
+在未引入 BC 的类路径上，需要处理受检异常时可使用
+`Holder.createSignature(algorithm, null)` 或 `Holder.getKeyFactory(algorithm, null)`。
+传入 `null` 表示按当前提供程序策略执行平台查找。原有单参数便捷方法保持原有的提供程序优先级和异常处理方式。
+
+#### 提供程序的作用范围与协议适配
+
+生成密钥材料、盐、IV 和一次性随机值时使用 `Holder.getSecureRandom()`。调用方显式传入的随机源保持原有行为。
+关闭自定义提供程序后，Bus 的 JCA 工厂排除 BC，其他已注册提供程序仍可参与选择。该开关不接管协议 SDK 内部的引擎。
+
+在 JDK 21 和 25 上，若宿主把 BC 注册在 SunEC 之前，即便显式指定 SunEC，EC 密钥对生成器也可能初始化失败。
+需要关闭 BC 的应用应保留 JDK 提供程序的优先顺序，启用时由 Bus 使用独立 BC 实例。Bus 不调整宿主的注册顺序。
+
+Bus Crypto 不依赖 SSHJ、SMBJ 或 AWS SDK。Bus Extra 负责将主机密钥策略应用到 SSH 客户端。
+Bus Storage 使用 SMBJ 的默认客户端，S3 请求签名由 S3 SDK 完成。
 
 -----
 
@@ -736,7 +752,7 @@ public class SecurityConfig {
 
 | Bus Crypto版本 | JDK版本 | Bouncy Castle版本 |
 |:---------------|:--------|:------------------|
-| 8.x            | 17+     | 1.70+ (可选)      |
+| 8.8.51 | 21+ | 1.87 |
 | 7.x            | 11+     | 1.60+ (可选)      |
 
 -----
@@ -788,23 +804,9 @@ random.nextBytes(key);  // 可预测!
 
 ## GraalVM Native Image 元数据
 
-Bus Crypto 使用 [官方可达性元数据仓库](https://github.com/oracle/graalvm-reachability-metadata/tree/master/metadata/org.bouncycastle/bcpkix-jdk18on) 中的 Bouncy Castle 配置。官方 `1.77` 配置集明确将当前依赖版本 `1.85` 列为已测试版本，元数据目录名无需与依赖版本一致。
-
-构建原生可执行文件的应用必须启用元数据仓库；使用 Bouncy Castle 时，还需声明可选依赖 `org.bouncycastle:bcpkix-jdk18on`。继承 `bus-parent` 的应用在启用其管理的 `native-maven-plugin` 后，会继承仓库配置。其他应用在现有插件中配置：
-
-```xml
-<configuration>
-    <metadataRepository>
-        <enabled>true</enabled>
-    </metadataRepository>
-</configuration>
-```
-
-原生构建必须能取得包含 `1.85` 测试记录的官方仓库版本，本次核对使用 Native Build Tools 和元数据仓库 `1.1.18`。仅引入 Bus Crypto 依赖不会自动启用官方仓库；离线构建需通过插件的本地仓库配置提供同一份元数据。
-
-Bus Crypto 仅保留官方配置尚未覆盖的 25 项有条件构造方法注册，在 `bus-preset` JAR 中单独存放于 `org.bouncycastle/bcpkix-jdk18on/1.85`：10 个动态加载的算法映射、14 个 JCA 服务及 Provider 构造方法。不再重复注册直接构造的辅助类，也不保留包级资源通配配置。Bus 自身反射配置、精确 SPI 资源和 Bus 初始化留在原模块；Bouncy Castle 初始化配置也迁入 `bus-preset`。升级 Bouncy Castle 或官方元数据时，需重新核对这些差异项。
-
-JSON 格式校验、成员核对和 JVM 功能测试不能替代原生验证。发布原生应用前，应对实际使用的算法启用 `--exact-reachability-metadata` 构建，并使用 `-XX:MissingRegistrationReportingMode=Exit` 运行验证。
+`bus-preset` 提供 `org.bouncycastle/bcprov-jdk18on/1.87` 的元数据，索引覆盖 1.85 和 1.87。
+`bus-crypto` 保留自身 SPI 资源和初始化参数。Native Image 在构建期捕获提供程序，运行期仍按 Bus 开关为新引擎选择实现。
+构建时保留这些资源和 GraalVM 元数据仓库配置，使用部署所需的算法在严格模式下验证开关和加解密互操作性。
 
 -----
 

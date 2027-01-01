@@ -61,49 +61,11 @@ public class FieldReflect {
     }
 
     /**
-     * Creates a new {@code FieldReflect} instance for the given class.
-     *
-     * @param clazz The class to reflect.
-     * @return A new {@code FieldReflect} instance.
-     */
-    public static FieldReflect of(final Class<?> clazz) {
-        return new FieldReflect(clazz);
-    }
-
-    /**
-     * Retrieves the class associated with this {@code FieldReflect} instance.
-     *
-     * @return The reflected class.
-     */
-    public Class<?> getClazz() {
-        return clazz;
-    }
-
-    /**
      * Clears all cached field arrays. This method should be called if the class structure (fields) changes dynamically.
      */
     synchronized public void clearCaches() {
         declaredFields = null;
         allFields = null;
-    }
-
-    /**
-     * Retrieves all declared fields of the current class (excluding inherited fields), filtered by the given predicate.
-     * The result is cached after the first call.
-     *
-     * @param predicate The filter to apply to the fields. Can be {@code null} to accept all fields.
-     * @return An array of declared fields that satisfy the predicate.
-     * @throws SecurityException If a security manager exists and its {@code checkMemberAccess} method denies access.
-     */
-    public Field[] getDeclaredFields(final PredicateX<Field> predicate) {
-        if (null == declaredFields) {
-            synchronized (FieldReflect.class) {
-                if (null == declaredFields) {
-                    declaredFields = clazz.getDeclaredFields();
-                }
-            }
-        }
-        return ArrayKit.filter(declaredFields, predicate);
     }
 
     /**
@@ -123,6 +85,34 @@ public class FieldReflect {
             }
         }
         return ArrayKit.filter(allFields, predicate);
+    }
+
+    /**
+     * Retrieves the class associated with this {@code FieldReflect} instance.
+     *
+     * @return The reflected class.
+     */
+    public Class<?> getClazz() {
+        return clazz;
+    }
+
+    /**
+     * Retrieves all declared fields of the current class (excluding inherited fields), filtered by the given predicate.
+     * The result is cached after the first call.
+     *
+     * @param predicate The filter to apply to the fields. Can be {@code null} to accept all fields.
+     * @return An array of declared fields that satisfy the predicate.
+     * @throws SecurityException If a security manager exists and its {@code checkMemberAccess} method denies access.
+     */
+    public Field[] getDeclaredFields(final PredicateX<Field> predicate) {
+        if (null == declaredFields) {
+            synchronized (FieldReflect.class) {
+                if (null == declaredFields) {
+                    declaredFields = clazz.getDeclaredFields();
+                }
+            }
+        }
+        return ArrayKit.filter(declaredFields, predicate);
     }
 
     /**
@@ -149,6 +139,16 @@ public class FieldReflect {
         }
 
         return allFields;
+    }
+
+    /**
+     * Creates a new {@code FieldReflect} instance for the given class.
+     *
+     * @param clazz The class to reflect.
+     * @return A new {@code FieldReflect} instance.
+     */
+    public static FieldReflect of(final Class<?> clazz) {
+        return new FieldReflect(clazz);
     }
 
 }

@@ -41,16 +41,6 @@ public class ProginnConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Proginn platform key.
-     *
-     * @return stable Proginn platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return ProginnManifest.ID;
-    }
-
-    /**
      * Binds the Proginn manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class ProginnConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(ProginnManifest.class, ProginnSourceAdapter::new, ProginnManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Proginn platform key.
+     *
+     * @return stable Proginn platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return ProginnManifest.ID;
     }
 
 }

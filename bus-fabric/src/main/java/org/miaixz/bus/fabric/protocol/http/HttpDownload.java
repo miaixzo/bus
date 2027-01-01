@@ -28,8 +28,8 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BiConsumer;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.io.buffer.Buffer;
 import org.miaixz.bus.core.io.sink.Sink;
 import org.miaixz.bus.core.io.source.Source;
@@ -80,7 +80,7 @@ public class HttpDownload {
     /**
      * Optional callback receiving written and expected byte counts.
      */
-    private final BiConsumer<Long, Long> progress;
+    private final BiConsumerX<Long, Long> progress;
 
     /**
      * Resume flag.
@@ -108,7 +108,7 @@ public class HttpDownload {
      * @param resume       whether partial files may be resumed
      */
     public HttpDownload(final Exchange exchange, final HttpRequest request, final Path target,
-            final Cancellation cancellation, final BiConsumer<Long, Long> progress, final boolean resume) {
+            final Cancellation cancellation, final BiConsumerX<Long, Long> progress, final boolean resume) {
         this.exchange = require(exchange, "HTTP download exchange");
         this.request = require(request, "HTTP request");
         this.target = validateTarget(target);
@@ -157,164 +157,15 @@ public class HttpDownload {
     }
 
     /**
-     * Validates the HTTP response.
+     * Cancels this download and removes the part file.
      *
-     * @param response HTTP response whose status is validated
-     * @param append   append mode
+     * @return true when the cancel changed state
      */
-    private static void validateResponse(final HttpResponse response, final boolean append) {
-        final int code = response.code();
-        if (append && code != Http.Status.PARTIAL_CONTENT) {
-            throw new ProtocolException("HTTP resume requires 206 Partial Content");
-        }
-        if (!append && code != Http.Status.OK && code != Http.Status.PARTIAL_CONTENT) {
-            throw new ProtocolException("HTTP download failed with status " + code);
-        }
-    }
-
-    /**
-     * Returns expected total length.
-     *
-     * @param response accepted response containing length headers
-     * @param offset   existing partial-file byte count
-     * @param append   append mode
-     * @return total or -1
-     */
-    private static long totalLength(final HttpResponse response, final long offset, final boolean append) {
-        final long rangeTotal = contentRangeTotal(response.headers().get(Http.Header.CONTENT_RANGE));
-        if (rangeTotal >= 0L) {
-            return rangeTotal;
-        }
-        final long length = response.headers().contentLength();
-        if (length >= 0) {
-            if (!append) {
-                return length;
-            }
-            try {
-                return Math.addExact(offset, length);
-            } catch (final ArithmeticException e) {
-                throw new ProtocolException("HTTP download length overflow", e);
-            }
-        }
-        return -1L;
-    }
-
-    /**
-     * Parses total length from Content-Range.
-     *
-     * @param value header value
-     * @return total or -1
-     */
-    private static long contentRangeTotal(final String value) {
-        if (value == null) {
-            return -1L;
-        }
-        final int slash = value.lastIndexOf(Symbol.C_SLASH);
-        if (slash < 0 || slash == value.length() - 1) {
-            return -1L;
-        }
-        final String total = value.substring(slash + 1).trim();
-        if (Symbol.STAR.equals(total)) {
-            return -1L;
-        }
-        try {
-            return Long.parseLong(total);
-        } catch (final NumberFormatException e) {
-            throw new ProtocolException("Invalid Content-Range total", e);
-        }
-    }
-
-    /**
-     * Returns a resumable validator.
-     *
-     * @param response response containing ETag or Last-Modified headers
-     * @return validator or null
-     */
-    private static String validator(final HttpResponse response) {
-        final String etag = response.headers().get(Http.Header.ETAG);
-        return etag == null ? response.headers().get(Http.Header.LAST_MODIFIED) : etag;
-    }
-
-    /**
-     * Reads a validator sidecar.
-     *
-     * @param meta sidecar
-     * @return validator or null
-     * @throws IOException when reading fails
-     */
-    private static String readValidator(final Path meta) throws IOException {
-        if (!Files.exists(meta)) {
-            return null;
-        }
-        final String value = Files.readString(meta).trim();
-        return value.isEmpty() ? null : value;
-    }
-
-    /**
-     * Writes a validator sidecar.
-     *
-     * @param meta      sidecar
-     * @param validator ETag or Last-Modified value, or {@code null} to remove the sidecar
-     * @throws IOException when writing fails
-     */
-    private static void writeValidator(final Path meta, final String validator) throws IOException {
-        if (validator == null || validator.isBlank()) {
-            deleteQuietly(meta);
-            return;
-        }
-        createParent(meta);
-        Files.writeString(meta, validator);
-    }
-
-    /**
-     * Ensures the target parent directory exists before body bytes are written.
-     *
-     * @param path target or sidecar path
-     * @throws IOException when the directory cannot be created
-     */
-    private static void createParent(final Path path) throws IOException {
-        final Path parent = path.toAbsolutePath().getParent();
-        if (parent != null) {
-            Files.createDirectories(parent);
-        }
-    }
-
-    /**
-     * Removes an incomplete target or validator sidecar without hiding the original transfer failure.
-     *
-     * @param path path to remove
-     */
-    private static void deleteQuietly(final Path path) {
-        try {
-            Files.deleteIfExists(path);
-        } catch (final IOException ignored) {
-            // Best-effort cleanup.
-        }
-    }
-
-    /**
-     * Validates that a download target names a concrete file path.
-     *
-     * @param target candidate target
-     * @return validated target
-     */
-    private static Path validateTarget(final Path target) {
-        final Path checked = Assert
-                .notNull(target, () -> new ValidateException("HTTP download target must not be null"));
-        Assert.notNull(checked.getFileName(), () -> new ValidateException("HTTP download target must not be null"));
-        return checked;
-    }
-
-    /**
-     * Validates required builder and execution inputs.
-     *
-     * @param value reference to validate
-     * @param name  field name used in validation messages
-     * @param <T>   value type
-     * @return validated value
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    public boolean cancel() {
+        cancelled.set(true);
+        final boolean changed = cancellation.cancel(new CancellationException("HTTP download cancelled"));
+        Logger.info(false, "Fabric", "HTTP download cancel requested: target={}, changed={}", target, changed);
+        return changed;
     }
 
     /**
@@ -420,6 +271,24 @@ public class HttpDownload {
     }
 
     /**
+     * Returns the metadata sidecar file.
+     *
+     * @return metadata file
+     */
+    public Path meta() {
+        return target.resolveSibling(target.getFileName() + ".part.meta");
+    }
+
+    /**
+     * Returns the part file.
+     *
+     * @return part file
+     */
+    public Path part() {
+        return target.resolveSibling(target.getFileName() + ".part");
+    }
+
+    /**
      * Pauses this download and keeps the part file.
      *
      * @return true when the pause changed state
@@ -428,18 +297,6 @@ public class HttpDownload {
         paused.set(true);
         final boolean changed = cancellation.cancel(new CancellationException("HTTP download paused"));
         Logger.info(false, "Fabric", "HTTP download pause requested: target={}, changed={}", target, changed);
-        return changed;
-    }
-
-    /**
-     * Cancels this download and removes the part file.
-     *
-     * @return true when the cancel changed state
-     */
-    public boolean cancel() {
-        cancelled.set(true);
-        final boolean changed = cancellation.cancel(new CancellationException("HTTP download cancelled"));
-        Logger.info(false, "Fabric", "HTTP download cancel requested: target={}, changed={}", target, changed);
         return changed;
     }
 
@@ -453,39 +310,28 @@ public class HttpDownload {
     }
 
     /**
-     * Returns the part file.
+     * Parses total length from Content-Range.
      *
-     * @return part file
+     * @param value header value
+     * @return total or -1
      */
-    public Path part() {
-        return target.resolveSibling(target.getFileName() + ".part");
-    }
-
-    /**
-     * Returns the metadata sidecar file.
-     *
-     * @return metadata file
-     */
-    public Path meta() {
-        return target.resolveSibling(target.getFileName() + ".part.meta");
-    }
-
-    /**
-     * Creates a ranged request when a partial body exists.
-     *
-     * @param offset    existing partial-file byte count
-     * @param validator ETag or Last-Modified value for If-Range, or {@code null}
-     * @return original request for zero offset, otherwise a copy with Range headers
-     */
-    private HttpRequest rangedRequest(final long offset, final String validator) {
-        if (offset <= 0L) {
-            return request;
+    private static long contentRangeTotal(final String value) {
+        if (value == null) {
+            return -1L;
         }
-        Headers headers = request.headers().with(Http.Header.RANGE, "bytes=" + offset + Symbol.MINUS);
-        if (validator != null) {
-            headers = headers.with(Http.Header.IF_RANGE, validator);
+        final int slash = value.lastIndexOf(Symbol.C_SLASH);
+        if (slash < 0 || slash == value.length() - 1) {
+            return -1L;
         }
-        return request.toBuilder().headers(headers).build();
+        final String total = value.substring(slash + 1).trim();
+        if (Symbol.STAR.equals(total)) {
+            return -1L;
+        }
+        try {
+            return Long.parseLong(total);
+        } catch (final NumberFormatException e) {
+            throw new ProtocolException("Invalid Content-Range total", e);
+        }
     }
 
     /**
@@ -528,6 +374,32 @@ public class HttpDownload {
     }
 
     /**
+     * Ensures the target parent directory exists before body bytes are written.
+     *
+     * @param path target or sidecar path
+     * @throws IOException when the directory cannot be created
+     */
+    private static void createParent(final Path path) throws IOException {
+        final Path parent = path.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+    }
+
+    /**
+     * Removes an incomplete target or validator sidecar without hiding the original transfer failure.
+     *
+     * @param path path to remove
+     */
+    private static void deleteQuietly(final Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (final IOException ignored) {
+            // Best-effort cleanup.
+        }
+    }
+
+    /**
      * Emits download progress only when the caller supplied a progress callback.
      *
      * @param written bytes written to the target file
@@ -537,6 +409,134 @@ public class HttpDownload {
         if (progress != null) {
             progress.accept(written, total);
         }
+    }
+
+    /**
+     * Creates a ranged request when a partial body exists.
+     *
+     * @param offset    existing partial-file byte count
+     * @param validator ETag or Last-Modified value for If-Range, or {@code null}
+     * @return original request for zero offset, otherwise a copy with Range headers
+     */
+    private HttpRequest rangedRequest(final long offset, final String validator) {
+        if (offset <= 0L) {
+            return request;
+        }
+        Headers headers = request.headers().with(Http.Header.RANGE, "bytes=" + offset + Symbol.MINUS);
+        if (validator != null) {
+            headers = headers.with(Http.Header.IF_RANGE, validator);
+        }
+        return request.toBuilder().headers(headers).build();
+    }
+
+    /**
+     * Reads a validator sidecar.
+     *
+     * @param meta sidecar
+     * @return validator or null
+     * @throws IOException when reading fails
+     */
+    private static String readValidator(final Path meta) throws IOException {
+        if (!Files.exists(meta)) {
+            return null;
+        }
+        final String value = Files.readString(meta).trim();
+        return value.isEmpty() ? null : value;
+    }
+
+    /**
+     * Validates required builder and execution inputs.
+     *
+     * @param value reference to validate
+     * @param name  field name used in validation messages
+     * @param <T>   value type
+     * @return validated value
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Returns expected total length.
+     *
+     * @param response accepted response containing length headers
+     * @param offset   existing partial-file byte count
+     * @param append   append mode
+     * @return total or -1
+     */
+    private static long totalLength(final HttpResponse response, final long offset, final boolean append) {
+        final long rangeTotal = contentRangeTotal(response.headers().get(Http.Header.CONTENT_RANGE));
+        if (rangeTotal >= 0L) {
+            return rangeTotal;
+        }
+        final long length = response.headers().contentLength();
+        if (length >= 0) {
+            if (!append) {
+                return length;
+            }
+            try {
+                return Math.addExact(offset, length);
+            } catch (final ArithmeticException e) {
+                throw new ProtocolException("HTTP download length overflow", e);
+            }
+        }
+        return -1L;
+    }
+
+    /**
+     * Validates the HTTP response.
+     *
+     * @param response HTTP response whose status is validated
+     * @param append   append mode
+     */
+    private static void validateResponse(final HttpResponse response, final boolean append) {
+        final int code = response.code();
+        if (append && code != Http.Status.PARTIAL_CONTENT) {
+            throw new ProtocolException("HTTP resume requires 206 Partial Content");
+        }
+        if (!append && code != Http.Status.OK && code != Http.Status.PARTIAL_CONTENT) {
+            throw new ProtocolException("HTTP download failed with status " + code);
+        }
+    }
+
+    /**
+     * Validates that a download target names a concrete file path.
+     *
+     * @param target candidate target
+     * @return validated target
+     */
+    private static Path validateTarget(final Path target) {
+        final Path checked = Assert
+                .notNull(target, () -> new ValidateException("HTTP download target must not be null"));
+        Assert.notNull(checked.getFileName(), () -> new ValidateException("HTTP download target must not be null"));
+        return checked;
+    }
+
+    /**
+     * Returns a resumable validator.
+     *
+     * @param response response containing ETag or Last-Modified headers
+     * @return validator or null
+     */
+    private static String validator(final HttpResponse response) {
+        final String etag = response.headers().get(Http.Header.ETAG);
+        return etag == null ? response.headers().get(Http.Header.LAST_MODIFIED) : etag;
+    }
+
+    /**
+     * Writes a validator sidecar.
+     *
+     * @param meta      sidecar
+     * @param validator ETag or Last-Modified value, or {@code null} to remove the sidecar
+     * @throws IOException when writing fails
+     */
+    private static void writeValidator(final Path meta, final String validator) throws IOException {
+        if (validator == null || validator.isBlank()) {
+            deleteQuietly(meta);
+            return;
+        }
+        createParent(meta);
+        Files.writeString(meta, validator);
     }
 
     /**
@@ -584,7 +584,7 @@ public class HttpDownload {
         /**
          * Progress callback candidate.
          */
-        private BiConsumer<Long, Long> progress;
+        private BiConsumerX<Long, Long> progress;
 
         /**
          * Resume candidate.
@@ -601,25 +601,12 @@ public class HttpDownload {
         }
 
         /**
-         * Sets the HTTP request used to obtain download bytes.
+         * Builds an immutable download task.
          *
-         * @param request GET request used to obtain download bytes
-         * @return this builder
+         * @return immutable download task built from the current candidates
          */
-        public Builder request(final HttpRequest request) {
-            this.request = require(request, "HTTP request");
-            return this;
-        }
-
-        /**
-         * Sets the target file path for the downloaded payload.
-         *
-         * @param target target file
-         * @return this builder
-         */
-        public Builder target(final Path target) {
-            this.target = validateTarget(target);
-            return this;
+        public HttpDownload build() {
+            return new HttpDownload(exchange, request, target, cancellation, progress, resume);
         }
 
         /**
@@ -634,13 +621,33 @@ public class HttpDownload {
         }
 
         /**
+         * Builds and executes the download task.
+         *
+         * @return final target path after successful download
+         */
+        public Path execute() {
+            return build().execute();
+        }
+
+        /**
          * Sets a progress callback receiving written bytes and total bytes when known.
          *
          * @param progress progress callback
          * @return this builder
          */
-        public Builder progress(final BiConsumer<Long, Long> progress) {
+        public Builder progress(final BiConsumerX<Long, Long> progress) {
             this.progress = progress;
+            return this;
+        }
+
+        /**
+         * Sets the HTTP request used to obtain download bytes.
+         *
+         * @param request GET request used to obtain download bytes
+         * @return this builder
+         */
+        public Builder request(final HttpRequest request) {
+            this.request = require(request, "HTTP request");
             return this;
         }
 
@@ -656,21 +663,14 @@ public class HttpDownload {
         }
 
         /**
-         * Builds an immutable download task.
+         * Sets the target file path for the downloaded payload.
          *
-         * @return immutable download task built from the current candidates
+         * @param target target file
+         * @return this builder
          */
-        public HttpDownload build() {
-            return new HttpDownload(exchange, request, target, cancellation, progress, resume);
-        }
-
-        /**
-         * Builds and executes the download task.
-         *
-         * @return final target path after successful download
-         */
-        public Path execute() {
-            return build().execute();
+        public Builder target(final Path target) {
+            this.target = validateTarget(target);
+            return this;
         }
 
     }

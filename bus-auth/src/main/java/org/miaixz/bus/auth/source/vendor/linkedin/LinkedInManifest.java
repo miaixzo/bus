@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oidc.OpenIdConnect;
@@ -38,7 +37,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen current LinkedIn OpenID Connect Vendor manifest.
@@ -80,28 +78,28 @@ public class LinkedInManifest implements VendorManifest<LinkedInOptions> {
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("openid", "profile", "email"),
             new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://www.linkedin.com/oauth/v2/authorization",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://www.linkedin.com/oauth/v2/accessToken",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://api.linkedin.com/v2/userinfo",
                                     Http.Method.GET,
                                     Endpoint.Authentication.BEARER)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://www.linkedin.com/oauth/.well-known/openid-configuration",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://www.linkedin.com/oauth/openid/jwks",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
@@ -170,23 +168,51 @@ public class LinkedInManifest implements VendorManifest<LinkedInOptions> {
      */
     public LinkedInManifest() {
         // No initialization required.
-        // All manifest state is frozen in immutable constants.
     }
 
     /**
-     * Creates one fixed credential-free HTTPS endpoint.
+     * Returns non-sensitive LinkedIn management metadata.
      *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
+     * @return immutable presentation metadata
      */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("LinkedIn", "LinkedIn OpenID Connect sign-in", "linkedin");
+    }
+
+    /**
+     * Resolves the sole supported current LinkedIn variant.
+     *
+     * @param variant requested variant
+     * @return immutable default manifest
+     * @throws ValidateException if another variant is requested
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("LinkedIn Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the immutable single LinkedIn variant manifest.
+     *
+     * @return single-element variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable LinkedIn routing identifier.
+     *
+     * @return LinkedIn platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -210,51 +236,6 @@ public class LinkedInManifest implements VendorManifest<LinkedInOptions> {
             final Http.Method method,
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, standardName, mediaType, method, enveloped);
-    }
-
-    /**
-     * Returns the stable LinkedIn routing identifier.
-     *
-     * @return LinkedIn platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive LinkedIn management metadata.
-     *
-     * @return immutable presentation metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("LinkedIn", "LinkedIn OpenID Connect sign-in", "linkedin");
-    }
-
-    /**
-     * Returns the immutable single LinkedIn variant manifest.
-     *
-     * @return single-element variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the sole supported current LinkedIn variant.
-     *
-     * @param variant requested variant
-     * @return immutable default manifest
-     * @throws ValidateException if another variant is requested
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("LinkedIn Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

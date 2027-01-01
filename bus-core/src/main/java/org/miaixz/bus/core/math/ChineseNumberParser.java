@@ -73,44 +73,6 @@ public class ChineseNumberParser {
     }
 
     /**
-     * Converts a Chinese numeral string (including decimals) to a BigDecimal.
-     * <ul>
-     * <li>"一百一十二" -> 112</li>
-     * <li>"一千零一十二" -> 1012</li>
-     * <li>"十二点二三" -> 12.23</li>
-     * <li>"三点一四一五九二六五四" -> 3.141592654</li>
-     * </ul>
-     *
-     * @param chinese The Chinese numeral string.
-     * @return The corresponding BigDecimal.
-     */
-    public static BigDecimal parseFromChineseNumber(final String chinese) {
-        Assert.notBlank(chinese, "Chinese number is blank!");
-        final int dotIndex = chinese.indexOf('点');
-
-        // Integer part
-        final char[] charArray = chinese.toCharArray();
-        BigDecimal result = MathKit
-                .toBigDecimal(parseLongFromChineseNumber(charArray, 0, dotIndex > 0 ? dotIndex : charArray.length));
-
-        // Decimal part
-        if (dotIndex > 0) {
-            final int length = chinese.length();
-            for (int i = dotIndex + 1; i < length; i++) {
-                // The number of decimal places depends on the actual number of digits.
-                // result = result + (numberChar / 10^(i-dotIndex))
-                result = result.add(
-                        MathKit.div(
-                                chineseToNumber(chinese.charAt(i)),
-                                BigDecimal.TEN.pow(i - dotIndex),
-                                (length - dotIndex + 1)));
-            }
-        }
-
-        return result.stripTrailingZeros();
-    }
-
-    /**
      * Converts a Chinese currency string to a BigDecimal, with the result in Yuan. For example: "陆万柒仟伍佰伍拾陆元叁角贰分"
      * returns "67556.32", "叁角贰分" returns "0.32".
      *
@@ -176,6 +138,44 @@ public class ChineseNumberParser {
     }
 
     /**
+     * Converts a Chinese numeral string (including decimals) to a BigDecimal.
+     * <ul>
+     * <li>"一百一十二" -> 112</li>
+     * <li>"一千零一十二" -> 1012</li>
+     * <li>"十二点二三" -> 12.23</li>
+     * <li>"三点一四一五九二六五四" -> 3.141592654</li>
+     * </ul>
+     *
+     * @param chinese The Chinese numeral string.
+     * @return The corresponding BigDecimal.
+     */
+    public static BigDecimal parseFromChineseNumber(final String chinese) {
+        Assert.notBlank(chinese, "Chinese number is blank!");
+        final int dotIndex = chinese.indexOf('点');
+
+        // Integer part
+        final char[] charArray = chinese.toCharArray();
+        BigDecimal result = MathKit
+                .toBigDecimal(parseLongFromChineseNumber(charArray, 0, dotIndex > 0 ? dotIndex : charArray.length));
+
+        // Decimal part
+        if (dotIndex > 0) {
+            final int length = chinese.length();
+            for (int i = dotIndex + 1; i < length; i++) {
+                // The number of decimal places depends on the actual number of digits.
+                // result = result + (numberChar / 10^(i-dotIndex))
+                result = result.add(
+                        MathKit.div(
+                                chineseToNumber(chinese.charAt(i)),
+                                BigDecimal.TEN.pow(i - dotIndex),
+                                (length - dotIndex + 1)));
+            }
+        }
+
+        return result.stripTrailingZeros();
+    }
+
+    /**
      * Converts a Chinese integer string to a long. For example, "二百二十" -> 220.
      * <ul>
      * <li>"一百一十二" -> 112</li>
@@ -223,8 +223,12 @@ public class ChineseNumberParser {
                 // Unit.
                 if (unit.secUnit) {
                     // Section unit, sum by section.
-                    section = (section + number) * unit.value;
-                    result += section;
+                    section += number;
+                    if (result < unit.value) {
+                        result = (result + section) * unit.value;
+                    } else {
+                        result += section * unit.value;
+                    }
                     section = 0;
                 } else {
                     // Not a section unit, combine with the single digit before the unit.
@@ -248,18 +252,17 @@ public class ChineseNumberParser {
     }
 
     /**
-     * Finds the corresponding unit object for a Chinese unit character.
+     * Gets the unit name for the corresponding level.
      *
-     * @param chinese The Chinese unit character.
-     * @return The ChineseUnit object, or null if not found.
+     * @param index            The level: 0 for ones, 1 for tens, 2 for hundreds, and so on.
+     * @param isUseTraditional Whether to use traditional characters.
+     * @return The unit name.
      */
-    private static ChineseUnit chineseToUnit(final char chinese) {
-        for (final ChineseUnit chineseNameValue : CHINESE_NAME_VALUE) {
-            if (chineseNameValue.name == chinese) {
-                return chineseNameValue;
-            }
+    static String getUnitName(final int index, final boolean isUseTraditional) {
+        if (0 == index) {
+            return Normal.EMPTY;
         }
-        return null;
+        return String.valueOf(CHINESE_NAME_VALUE[index * 2 - (isUseTraditional ? 0 : 1)].name);
     }
 
     /**
@@ -281,23 +284,22 @@ public class ChineseNumberParser {
     }
 
     /**
-     * Gets the unit name for the corresponding level.
+     * Finds the corresponding unit object for a Chinese unit character.
      *
-     * @param index            The level: 0 for ones, 1 for tens, 2 for hundreds, and so on.
-     * @param isUseTraditional Whether to use traditional characters.
-     * @return The unit name.
+     * @param chinese The Chinese unit character.
+     * @return The ChineseUnit object, or null if not found.
      */
-    static String getUnitName(final int index, final boolean isUseTraditional) {
-        if (0 == index) {
-            return Normal.EMPTY;
+    private static ChineseUnit chineseToUnit(final char chinese) {
+        for (final ChineseUnit chineseNameValue : CHINESE_NAME_VALUE) {
+            if (chineseNameValue.name == chinese) {
+                return chineseNameValue;
+            }
         }
-        return String.valueOf(CHINESE_NAME_VALUE[index * 2 - (isUseTraditional ? 0 : 1)].name);
+        return null;
     }
 
     /**
      * Represents a unit in the Chinese number system.
-     *
-     * @author Kimi Liu
      */
     private static class ChineseUnit {
 

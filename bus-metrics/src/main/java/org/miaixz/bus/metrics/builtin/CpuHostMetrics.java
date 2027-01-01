@@ -46,6 +46,7 @@ public final class CpuHostMetrics implements MetricBinder {
      */
     private static final AttributeDescriptor<Long> LOGICAL_NUMBER = AttributeDescriptor
             .longValue("cpu.logical_number", true);
+
     /**
      * Attribute identifying a CPU time mode.
      */
@@ -55,6 +56,7 @@ public final class CpuHostMetrics implements MetricBinder {
      * Cached source for CPU topology and counters.
      */
     private final SnapshotCache<CpuSnapshot> cache;
+
     /**
      * Registrations owned by this binder.
      */
@@ -70,24 +72,10 @@ public final class CpuHostMetrics implements MetricBinder {
     }
 
     /**
-     * Creates a descriptor in the Bus instrumentation scope.
+     * Binds this {@code CpuHostMetrics} to the given provider.
      *
-     * @param name       metric name
-     * @param kind       instrument kind
-     * @param number     numeric representation
-     * @param unit       metric unit
-     * @param attributes ordered attribute schema
-     * @return metric descriptor
+     * @param provider the provider
      */
-    private static MetricDescriptor descriptor(
-            String name,
-            InstrumentKind kind,
-            NumberKind number,
-            String unit,
-            List<AttributeDescriptor<?>> attributes) {
-        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
-    }
-
     @Override
     public synchronized void bind(Provider provider) {
         if (registrations != null) {
@@ -152,12 +140,34 @@ public final class CpuHostMetrics implements MetricBinder {
         }
     }
 
+    /**
+     * Closes this {@code CpuHostMetrics} and releases any resources it holds.
+     */
     @Override
     public synchronized void close() {
         if (registrations != null) {
             registrations.close();
             registrations = null;
         }
+    }
+
+    /**
+     * Creates a descriptor in the Bus instrumentation scope.
+     *
+     * @param name       metric name
+     * @param kind       instrument kind
+     * @param number     numeric representation
+     * @param unit       metric unit
+     * @param attributes ordered attribute schema
+     * @return metric descriptor
+     */
+    private static MetricDescriptor descriptor(
+            String name,
+            InstrumentKind kind,
+            NumberKind number,
+            String unit,
+            List<AttributeDescriptor<?>> attributes) {
+        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
     }
 
 }

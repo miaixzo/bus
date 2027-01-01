@@ -18,8 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides built-in DICOM image processing implementations. This package contains internal processing methods and data
- * structures used across the DICOM toolkit.
+ * Defines built-in processing operations and data structures for DICOM images.
  *
  * @author Kimi Liu
  */

@@ -54,26 +54,6 @@ public class ExcelConfig {
     }
 
     /**
-     * Gets the header row alias map.
-     *
-     * @return The alias map.
-     */
-    public Map<String, String> getHeaderAlias() {
-        return headerAlias;
-    }
-
-    /**
-     * Sets the header row alias map.
-     *
-     * @param headerAlias The alias map.
-     * @return This {@code ExcelConfig} instance, for chaining.
-     */
-    public ExcelConfig setHeaderAlias(final Map<String, String> headerAlias) {
-        this.headerAlias = headerAlias;
-        return this;
-    }
-
-    /**
      * Adds a header alias.
      *
      * @param header The original header name.
@@ -88,26 +68,6 @@ public class ExcelConfig {
         }
         headerAlias.put(header, alias);
         return this;
-    }
-
-    /**
-     * Removes a header alias.
-     *
-     * @param header The header name whose alias is to be removed.
-     * @return This {@code ExcelConfig} instance, for chaining.
-     */
-    public ExcelConfig removeHeaderAlias(final String header) {
-        this.headerAlias.remove(header);
-        return this;
-    }
-
-    /**
-     * Clears all header aliases. The keys in the map are original header names, and values are aliases.
-     *
-     * @return This {@code ExcelConfig} instance, for chaining.
-     */
-    public ExcelConfig clearHeaderAlias() {
-        return setHeaderAlias(null);
     }
 
     /**
@@ -150,12 +110,41 @@ public class ExcelConfig {
     }
 
     /**
+     * Clears all header aliases. The keys in the map are original header names, and values are aliases.
+     *
+     * @return This {@code ExcelConfig} instance, for chaining.
+     */
+    public ExcelConfig clearHeaderAlias() {
+        return setHeaderAlias(null);
+    }
+
+    /**
      * Gets the cell value processor.
      *
      * @return The {@link CellEditor} instance.
      */
     public CellEditor getCellEditor() {
         return this.cellEditor;
+    }
+
+    /**
+     * Gets the header row alias map.
+     *
+     * @return The alias map.
+     */
+    public Map<String, String> getHeaderAlias() {
+        return headerAlias;
+    }
+
+    /**
+     * Removes a header alias.
+     *
+     * @param header The header name whose alias is to be removed.
+     * @return This {@code ExcelConfig} instance, for chaining.
+     */
+    public ExcelConfig removeHeaderAlias(final String header) {
+        this.headerAlias.remove(header);
+        return this;
     }
 
     /**
@@ -168,6 +157,17 @@ public class ExcelConfig {
      */
     public ExcelConfig setCellEditor(final CellEditor cellEditor) {
         this.cellEditor = cellEditor;
+        return this;
+    }
+
+    /**
+     * Sets the header row alias map.
+     *
+     * @param headerAlias The alias map.
+     * @return This {@code ExcelConfig} instance, for chaining.
+     */
+    public ExcelConfig setHeaderAlias(final Map<String, String> headerAlias) {
+        this.headerAlias = headerAlias;
         return this;
     }
 

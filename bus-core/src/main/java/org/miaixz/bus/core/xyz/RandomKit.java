@@ -55,6 +55,16 @@ public class RandomKit {
     }
 
     /**
+     * Creates a {@link SecureRandom} instance, which provides a cryptographically strong random number generator (RNG).
+     *
+     * @param seed A custom random seed.
+     * @return A {@link SecureRandom} instance.
+     */
+    public static SecureRandom createSecureRandom(final byte[] seed) {
+        return (null == seed) ? new SecureRandom() : new SecureRandom(seed);
+    }
+
+    /**
      * Gets a `ThreadLocalRandom` instance. This is the preferred method for generating random numbers in a concurrent
      * environment since JDK 7.
      * <p>
@@ -68,13 +78,14 @@ public class RandomKit {
     }
 
     /**
-     * Creates a {@link SecureRandom} instance, which provides a cryptographically strong random number generator (RNG).
+     * Gets a random number generator.
      *
-     * @param seed A custom random seed.
-     * @return A {@link SecureRandom} instance.
+     * @param isSecure If `true`, returns a cryptographically strong `SecureRandom`; otherwise, returns a
+     *                 `ThreadLocalRandom`.
+     * @return A {@link Random} instance.
      */
-    public static SecureRandom createSecureRandom(final byte[] seed) {
-        return (null == seed) ? new SecureRandom() : new SecureRandom(seed);
+    public static Random getRandom(final boolean isSecure) {
+        return isSecure ? getSecureRandom() : getRandom();
     }
 
     /**
@@ -98,6 +109,20 @@ public class RandomKit {
     }
 
     /**
+     * Gets a cryptographically strong `SecureRandom` generator. Note: This method may block or have performance
+     * implications.
+     *
+     * @return A strong {@link SecureRandom} instance.
+     */
+    public static SecureRandom getSecureRandomStrong() {
+        try {
+            return SecureRandom.getInstanceStrong();
+        } catch (final NoSuchAlgorithmException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
      * Gets a `SecureRandom` instance using the "SHA1PRNG" algorithm. Note: This is a pseudo-random number generator
      * (PRNG) and may block on Linux systems if entropy is low.
      *
@@ -118,28 +143,33 @@ public class RandomKit {
     }
 
     /**
-     * Gets a cryptographically strong `SecureRandom` generator. Note: This method may block or have performance
-     * implications.
+     * Gets a random `BigDecimal` within the range [0, 1).
      *
-     * @return A strong {@link SecureRandom} instance.
+     * @return A random `BigDecimal`.
      */
-    public static SecureRandom getSecureRandomStrong() {
-        try {
-            return SecureRandom.getInstanceStrong();
-        } catch (final NoSuchAlgorithmException e) {
-            throw new InternalException(e);
-        }
+    public static BigDecimal randomBigDecimal() {
+        return MathKit.toBigDecimal(getRandom().nextDouble());
     }
 
     /**
-     * Gets a random number generator.
+     * Gets a random `BigDecimal` within the range [0, limitExclude).
      *
-     * @param isSecure If `true`, returns a cryptographically strong `SecureRandom`; otherwise, returns a
-     *                 `ThreadLocalRandom`.
-     * @return A {@link Random} instance.
+     * @param limitExclude The exclusive upper bound.
+     * @return A random `BigDecimal`.
      */
-    public static Random getRandom(final boolean isSecure) {
-        return isSecure ? getSecureRandom() : getRandom();
+    public static BigDecimal randomBigDecimal(final BigDecimal limitExclude) {
+        return MathKit.toBigDecimal(getRandom().nextDouble(limitExclude.doubleValue()));
+    }
+
+    /**
+     * Gets a random `BigDecimal` within a specified range.
+     *
+     * @param minInclude The inclusive lower bound.
+     * @param maxExclude The exclusive upper bound.
+     * @return A random `BigDecimal`.
+     */
+    public static BigDecimal randomBigDecimal(final BigDecimal minInclude, final BigDecimal maxExclude) {
+        return MathKit.toBigDecimal(getRandom().nextDouble(minInclude.doubleValue(), maxExclude.doubleValue()));
     }
 
     /**
@@ -178,12 +208,265 @@ public class RandomKit {
     }
 
     /**
+     * Gets a random lowercase letter or digit.
+     *
+     * @return A random character.
+     */
+    public static char randomChar() {
+        return randomChar(Normal.LOWER_ALPHABET_NUMBER);
+    }
+
+    /**
+     * Gets a random character from a base string.
+     *
+     * @param baseString The characters to choose from.
+     * @return A random character.
+     */
+    public static char randomChar(final String baseString) {
+        return baseString.charAt(randomInt(baseString.length()));
+    }
+
+    /**
      * Generates a random Chinese character (from '\u4E00' to '\u9FFF').
      *
      * @return A random Chinese character.
      */
     public static char randomChinese() {
         return (char) randomInt(Symbol.C_L_ONE, '\u9FFF');
+    }
+
+    /**
+     * Generates a random date relative to a base date.
+     *
+     * @param baseDate The base date.
+     * @param various  The time field to offset (e.g., hour, day, month).
+     * @param min      The minimum offset amount (inclusive).
+     * @param max      The maximum offset amount (exclusive).
+     * @return A random date.
+     */
+    public static DateTime randomDate(Date baseDate, final Various various, final int min, final int max) {
+        if (null == baseDate) {
+            baseDate = DateKit.now();
+        }
+        return DateKit.offset(baseDate, various, randomInt(min, max));
+    }
+
+    /**
+     * Generates a random date relative to today.
+     *
+     * @param min The minimum day offset (can be negative).
+     * @param max The maximum day offset (exclusive).
+     * @return A random date.
+     */
+    public static DateTime randomDay(final int min, final int max) {
+        return randomDate(DateKit.now(), Various.DAY_OF_YEAR, min, max);
+    }
+
+    /**
+     * Gets a random double within the range [minInclude, maxExclude).
+     *
+     * @param minInclude The inclusive lower bound.
+     * @param maxExclude The exclusive upper bound.
+     * @return A random double.
+     */
+    public static double randomDouble(final double minInclude, final double maxExclude) {
+        return getRandom().nextDouble(minInclude, maxExclude);
+    }
+
+    /**
+     * Gets a random double within a specified range, rounded to a given scale.
+     *
+     * @param minInclude   The inclusive lower bound.
+     * @param maxExclude   The exclusive upper bound.
+     * @param scale        The number of decimal places to keep.
+     * @param roundingMode The rounding mode.
+     * @return A random double.
+     */
+    public static double randomDouble(
+            final double minInclude,
+            final double maxExclude,
+            final int scale,
+            final RoundingMode roundingMode) {
+        return MathKit.round(randomDouble(minInclude, maxExclude), scale, roundingMode).doubleValue();
+    }
+
+    /**
+     * Gets a random double within the range [0.0, 1.0).
+     *
+     * @return A random double.
+     */
+    public static double randomDouble() {
+        return getRandom().nextDouble();
+    }
+
+    /**
+     * Gets a random double rounded to a given scale.
+     *
+     * @param scale        The number of decimal places to keep.
+     * @param roundingMode The rounding mode.
+     * @return A random double.
+     */
+    public static double randomDouble(final int scale, final RoundingMode roundingMode) {
+        return MathKit.round(randomDouble(), scale, roundingMode).doubleValue();
+    }
+
+    /**
+     * Gets a random double within the range [0, limit).
+     *
+     * @param limit The exclusive upper bound.
+     * @return A random double.
+     */
+    public static double randomDouble(final double limit) {
+        return getRandom().nextDouble(limit);
+    }
+
+    /**
+     * Gets a random double within a range, rounded to a given scale.
+     *
+     * @param limit        The exclusive upper bound.
+     * @param scale        The number of decimal places to keep.
+     * @param roundingMode The rounding mode.
+     * @return A random double.
+     */
+    public static double randomDouble(final double limit, final int scale, final RoundingMode roundingMode) {
+        return MathKit.round(randomDouble(limit), scale, roundingMode).doubleValue();
+    }
+
+    /**
+     * Gets a random element from a list.
+     *
+     * @param <T>  The element type.
+     * @param list The list.
+     * @return A random element.
+     */
+    public static <T> T randomEle(final List<T> list) {
+        if (null == list) {
+            return null;
+        }
+        return randomEle(list, list.size());
+    }
+
+    /**
+     * Gets a random element from the first `limit` elements of a list.
+     *
+     * @param <T>   The element type.
+     * @param list  The list.
+     * @param limit The upper bound of the index to choose from.
+     * @return A random element.
+     */
+    public static <T> T randomEle(final List<T> list, int limit) {
+        if (null == list) {
+            return null;
+        }
+        if (list.size() < limit) {
+            limit = list.size();
+        }
+        return list.get(randomInt(limit));
+    }
+
+    /**
+     * Gets a random element from an array.
+     *
+     * @param <T>   The element type.
+     * @param array The array.
+     * @return A random element.
+     */
+    public static <T> T randomEle(final T[] array) {
+        if (null == array) {
+            return null;
+        }
+        return randomEle(array, array.length);
+    }
+
+    /**
+     * Gets a random element from the first `limit` elements of an array.
+     *
+     * @param <T>   The element type.
+     * @param array The array.
+     * @param limit The upper bound of the index to choose from.
+     * @return A random element.
+     */
+    public static <T> T randomEle(final T[] array, int limit) {
+        if (null == array) {
+            return null;
+        }
+        if (array.length < limit) {
+            limit = array.length;
+        }
+        return array[randomInt(limit)];
+    }
+
+    /**
+     * Gets a specified number of random elements from a list, with replacement.
+     *
+     * @param <T>   The element type.
+     * @param list  The list.
+     * @param count The number of elements to get.
+     * @return A list of random elements.
+     */
+    public static <T> List<T> randomEles(final List<T> list, final int count) {
+        final List<T> result = new ArrayList<>(count);
+        final int limit = list.size();
+        while (result.size() < count) {
+            result.add(randomEle(list, limit));
+        }
+        return result;
+    }
+
+    /**
+     * Gets a specified number of unique random elements from a collection, returned as a `Set`.
+     *
+     * @param <T>        The element type.
+     * @param collection The collection.
+     * @param count      The number of elements to pick.
+     * @return A set of random elements.
+     * @throws IllegalArgumentException if `count` is greater than the number of distinct elements.
+     */
+    public static <T> Set<T> randomEleSet(final Collection<T> collection, final int count) {
+        final List<T> source = CollKit.distinct(collection);
+        if (count > source.size()) {
+            throw new IllegalArgumentException("Count is larger than collection distinct size !");
+        }
+
+        final Set<T> result = new LinkedHashSet<>(count);
+        final int limit = source.size();
+        while (result.size() < count) {
+            result.add(randomEle(source, limit));
+        }
+        return result;
+    }
+
+    /**
+     * Gets a random float within the range [0.0, 1.0).
+     *
+     * @return A random float.
+     */
+    public static float randomFloat() {
+        return getRandom().nextFloat();
+    }
+
+    /**
+     * Gets a random float within the range [0, limitExclude).
+     *
+     * @param limitExclude The exclusive upper bound.
+     * @return A random float.
+     */
+    public static float randomFloat(final float limitExclude) {
+        return randomFloat(0, limitExclude);
+    }
+
+    /**
+     * Gets a random float within the range [minInclude, maxExclude).
+     *
+     * @param minInclude The inclusive lower bound.
+     * @param maxExclude The exclusive upper bound.
+     * @return A random float.
+     */
+    public static float randomFloat(final float minInclude, final float maxExclude) {
+        if (minInclude == maxExclude) {
+            return minInclude;
+        }
+        return minInclude + ((maxExclude - minInclude) * getRandom().nextFloat());
     }
 
     /**
@@ -300,217 +583,22 @@ public class RandomKit {
     }
 
     /**
-     * Gets a random float within the range [0.0, 1.0).
+     * Gets a random digit character ('0'-'9').
      *
-     * @return A random float.
+     * @return A random digit character.
      */
-    public static float randomFloat() {
-        return getRandom().nextFloat();
+    public static char randomNumber() {
+        return randomChar(Normal.NUMBER);
     }
 
     /**
-     * Gets a random float within the range [0, limitExclude).
+     * Generates a random string containing only digits.
      *
-     * @param limitExclude The exclusive upper bound.
-     * @return A random float.
+     * @param length The length of the string.
+     * @return The random numeric string.
      */
-    public static float randomFloat(final float limitExclude) {
-        return randomFloat(0, limitExclude);
-    }
-
-    /**
-     * Gets a random float within the range [minInclude, maxExclude).
-     *
-     * @param minInclude The inclusive lower bound.
-     * @param maxExclude The exclusive upper bound.
-     * @return A random float.
-     */
-    public static float randomFloat(final float minInclude, final float maxExclude) {
-        if (minInclude == maxExclude) {
-            return minInclude;
-        }
-        return minInclude + ((maxExclude - minInclude) * getRandom().nextFloat());
-    }
-
-    /**
-     * Gets a random double within the range [minInclude, maxExclude).
-     *
-     * @param minInclude The inclusive lower bound.
-     * @param maxExclude The exclusive upper bound.
-     * @return A random double.
-     */
-    public static double randomDouble(final double minInclude, final double maxExclude) {
-        return getRandom().nextDouble(minInclude, maxExclude);
-    }
-
-    /**
-     * Gets a random double within a specified range, rounded to a given scale.
-     *
-     * @param minInclude   The inclusive lower bound.
-     * @param maxExclude   The exclusive upper bound.
-     * @param scale        The number of decimal places to keep.
-     * @param roundingMode The rounding mode.
-     * @return A random double.
-     */
-    public static double randomDouble(
-            final double minInclude,
-            final double maxExclude,
-            final int scale,
-            final RoundingMode roundingMode) {
-        return MathKit.round(randomDouble(minInclude, maxExclude), scale, roundingMode).doubleValue();
-    }
-
-    /**
-     * Gets a random double within the range [0.0, 1.0).
-     *
-     * @return A random double.
-     */
-    public static double randomDouble() {
-        return getRandom().nextDouble();
-    }
-
-    /**
-     * Gets a random double rounded to a given scale.
-     *
-     * @param scale        The number of decimal places to keep.
-     * @param roundingMode The rounding mode.
-     * @return A random double.
-     */
-    public static double randomDouble(final int scale, final RoundingMode roundingMode) {
-        return MathKit.round(randomDouble(), scale, roundingMode).doubleValue();
-    }
-
-    /**
-     * Gets a random double within the range [0, limit).
-     *
-     * @param limit The exclusive upper bound.
-     * @return A random double.
-     */
-    public static double randomDouble(final double limit) {
-        return getRandom().nextDouble(limit);
-    }
-
-    /**
-     * Gets a random double within a range, rounded to a given scale.
-     *
-     * @param limit        The exclusive upper bound.
-     * @param scale        The number of decimal places to keep.
-     * @param roundingMode The rounding mode.
-     * @return A random double.
-     */
-    public static double randomDouble(final double limit, final int scale, final RoundingMode roundingMode) {
-        return MathKit.round(randomDouble(limit), scale, roundingMode).doubleValue();
-    }
-
-    /**
-     * Gets a random `BigDecimal` within the range [0, 1).
-     *
-     * @return A random `BigDecimal`.
-     */
-    public static BigDecimal randomBigDecimal() {
-        return MathKit.toBigDecimal(getRandom().nextDouble());
-    }
-
-    /**
-     * Gets a random `BigDecimal` within the range [0, limitExclude).
-     *
-     * @param limitExclude The exclusive upper bound.
-     * @return A random `BigDecimal`.
-     */
-    public static BigDecimal randomBigDecimal(final BigDecimal limitExclude) {
-        return MathKit.toBigDecimal(getRandom().nextDouble(limitExclude.doubleValue()));
-    }
-
-    /**
-     * Gets a random `BigDecimal` within a specified range.
-     *
-     * @param minInclude The inclusive lower bound.
-     * @param maxExclude The exclusive upper bound.
-     * @return A random `BigDecimal`.
-     */
-    public static BigDecimal randomBigDecimal(final BigDecimal minInclude, final BigDecimal maxExclude) {
-        return MathKit.toBigDecimal(getRandom().nextDouble(minInclude.doubleValue(), maxExclude.doubleValue()));
-    }
-
-    /**
-     * Gets a random element from a list.
-     *
-     * @param <T>  The element type.
-     * @param list The list.
-     * @return A random element.
-     */
-    public static <T> T randomEle(final List<T> list) {
-        if (null == list) {
-            return null;
-        }
-        return randomEle(list, list.size());
-    }
-
-    /**
-     * Gets a random element from the first `limit` elements of a list.
-     *
-     * @param <T>   The element type.
-     * @param list  The list.
-     * @param limit The upper bound of the index to choose from.
-     * @return A random element.
-     */
-    public static <T> T randomEle(final List<T> list, int limit) {
-        if (null == list) {
-            return null;
-        }
-        if (list.size() < limit) {
-            limit = list.size();
-        }
-        return list.get(randomInt(limit));
-    }
-
-    /**
-     * Gets a random element from an array.
-     *
-     * @param <T>   The element type.
-     * @param array The array.
-     * @return A random element.
-     */
-    public static <T> T randomEle(final T[] array) {
-        if (null == array) {
-            return null;
-        }
-        return randomEle(array, array.length);
-    }
-
-    /**
-     * Gets a random element from the first `limit` elements of an array.
-     *
-     * @param <T>   The element type.
-     * @param array The array.
-     * @param limit The upper bound of the index to choose from.
-     * @return A random element.
-     */
-    public static <T> T randomEle(final T[] array, int limit) {
-        if (null == array) {
-            return null;
-        }
-        if (array.length < limit) {
-            limit = array.length;
-        }
-        return array[randomInt(limit)];
-    }
-
-    /**
-     * Gets a specified number of random elements from a list, with replacement.
-     *
-     * @param <T>   The element type.
-     * @param list  The list.
-     * @param count The number of elements to get.
-     * @return A list of random elements.
-     */
-    public static <T> List<T> randomEles(final List<T> list, final int count) {
-        final List<T> result = new ArrayList<>(count);
-        final int limit = list.size();
-        while (result.size() < count) {
-            result.add(randomEle(list, limit));
-        }
-        return result;
+    public static String randomNumbers(final int length) {
+        return randomString(Normal.NUMBER, length);
     }
 
     /**
@@ -552,29 +640,6 @@ public class RandomKit {
     }
 
     /**
-     * Gets a specified number of unique random elements from a collection, returned as a `Set`.
-     *
-     * @param <T>        The element type.
-     * @param collection The collection.
-     * @param count      The number of elements to pick.
-     * @return A set of random elements.
-     * @throws IllegalArgumentException if `count` is greater than the number of distinct elements.
-     */
-    public static <T> Set<T> randomEleSet(final Collection<T> collection, final int count) {
-        final List<T> source = CollKit.distinct(collection);
-        if (count > source.size()) {
-            throw new IllegalArgumentException("Count is larger than collection distinct size !");
-        }
-
-        final Set<T> result = new LinkedHashSet<>(count);
-        final int limit = source.size();
-        while (result.size() < count) {
-            result.add(randomEle(source, limit));
-        }
-        return result;
-    }
-
-    /**
      * Generates a random string of a specified length from alphanumeric characters.
      *
      * @param length The length of the string.
@@ -585,6 +650,42 @@ public class RandomKit {
     }
 
     /**
+     * Generates a random string from a given base string.
+     *
+     * @param baseString The characters to choose from.
+     * @param length     The length of the string.
+     * @return The random string.
+     */
+    public static String randomString(final String baseString, int length) {
+        if (StringKit.isEmpty(baseString)) {
+            return Normal.EMPTY;
+        }
+        if (length < 1) {
+            length = 1;
+        }
+
+        return randomString(baseString, length, getRandom());
+    }
+
+    /**
+     * Samples characters using the supplied generator, allowing callers to select a secure random source.
+     *
+     * @param alphabet characters available for sampling
+     * @param length   exact number of characters to generate
+     * @param random   generator used for each draw
+     * @return the generated string
+     * @throws NegativeArraySizeException if the requested length is negative
+     * @throws IllegalArgumentException   if a draw is requested from an empty alphabet
+     */
+    public static String randomString(final String alphabet, final int length, final Random random) {
+        final StringBuilder value = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            value.append(alphabet.charAt(random.nextInt(alphabet.length())));
+        }
+        return value.toString();
+    }
+
+    /**
      * Generates a random string of a specified length from lowercase letters and digits.
      *
      * @param length The length of the string.
@@ -592,6 +693,19 @@ public class RandomKit {
      */
     public static String randomStringLower(final int length) {
         return randomString(Normal.LOWER_ALPHABET_NUMBER, length);
+    }
+
+    /**
+     * Generates a random string of lowercase letters and digits, excluding specified characters.
+     *
+     * @param length   The length of the string.
+     * @param elemData The characters to exclude.
+     * @return The random string.
+     */
+    public static String randomStringLowerWithoutString(final int length, final String elemData) {
+        String baseStr = Normal.LOWER_ALPHABET_NUMBER;
+        baseStr = StringKit.removeAll(baseStr, StringKit.toLowerCase(elemData).toCharArray());
+        return randomString(baseStr, length);
     }
 
     /**
@@ -618,81 +732,6 @@ public class RandomKit {
     }
 
     /**
-     * Generates a random string of lowercase letters and digits, excluding specified characters.
-     *
-     * @param length   The length of the string.
-     * @param elemData The characters to exclude.
-     * @return The random string.
-     */
-    public static String randomStringLowerWithoutString(final int length, final String elemData) {
-        String baseStr = Normal.LOWER_ALPHABET_NUMBER;
-        baseStr = StringKit.removeAll(baseStr, StringKit.toLowerCase(elemData).toCharArray());
-        return randomString(baseStr, length);
-    }
-
-    /**
-     * Generates a random string containing only digits.
-     *
-     * @param length The length of the string.
-     * @return The random numeric string.
-     */
-    public static String randomNumbers(final int length) {
-        return randomString(Normal.NUMBER, length);
-    }
-
-    /**
-     * Generates a random string from a given base string.
-     *
-     * @param baseString The characters to choose from.
-     * @param length     The length of the string.
-     * @return The random string.
-     */
-    public static String randomString(final String baseString, int length) {
-        if (StringKit.isEmpty(baseString)) {
-            return Normal.EMPTY;
-        }
-        if (length < 1) {
-            length = 1;
-        }
-
-        final StringBuilder sb = new StringBuilder(length);
-        final int baseLength = baseString.length();
-        for (int i = 0; i < length; i++) {
-            final int number = randomInt(baseLength);
-            sb.append(baseString.charAt(number));
-        }
-        return sb.toString();
-    }
-
-    /**
-     * Gets a random digit character ('0'-'9').
-     *
-     * @return A random digit character.
-     */
-    public static char randomNumber() {
-        return randomChar(Normal.NUMBER);
-    }
-
-    /**
-     * Gets a random lowercase letter or digit.
-     *
-     * @return A random character.
-     */
-    public static char randomChar() {
-        return randomChar(Normal.LOWER_ALPHABET_NUMBER);
-    }
-
-    /**
-     * Gets a random character from a base string.
-     *
-     * @param baseString The characters to choose from.
-     * @return A random character.
-     */
-    public static char randomChar(final String baseString) {
-        return baseString.charAt(randomInt(baseString.length()));
-    }
-
-    /**
      * Creates a weighted random selector.
      *
      * @param <T>        The type of the objects.
@@ -712,33 +751,6 @@ public class RandomKit {
      */
     public static <T> WeightRandomSelector<T> weightRandom(final Iterable<WeightObject<T>> weightObjs) {
         return new WeightRandomSelector<>(weightObjs);
-    }
-
-    /**
-     * Generates a random date relative to today.
-     *
-     * @param min The minimum day offset (can be negative).
-     * @param max The maximum day offset (exclusive).
-     * @return A random date.
-     */
-    public static DateTime randomDay(final int min, final int max) {
-        return randomDate(DateKit.now(), Various.DAY_OF_YEAR, min, max);
-    }
-
-    /**
-     * Generates a random date relative to a base date.
-     *
-     * @param baseDate The base date.
-     * @param various  The time field to offset (e.g., hour, day, month).
-     * @param min      The minimum offset amount (inclusive).
-     * @param max      The maximum offset amount (exclusive).
-     * @return A random date.
-     */
-    public static DateTime randomDate(Date baseDate, final Various various, final int min, final int max) {
-        if (null == baseDate) {
-            baseDate = DateKit.now();
-        }
-        return DateKit.offset(baseDate, various, randomInt(min, max));
     }
 
 }

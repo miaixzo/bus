@@ -28,7 +28,7 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the PersonName type.
+ * Parses, edits and formats DICOM person names using component groups and caret-separated name components.
  *
  * @author Kimi Liu
  */
@@ -67,63 +67,97 @@ public class PersonName {
     }
 
     /**
-     * Executes the trim operation.
+     * Executes the contains operation.
      *
-     * @param s the s.
-     * @return the operation result.
+     * @param g the g.
+     * @return true if the condition is met; otherwise false.
      */
-    private static String trim(String s) {
-        return s == null || (s = s.trim()).isEmpty() ? null : s;
+    public boolean contains(Group g) {
+        for (Component c : Component.values())
+            if (contains(g, c))
+                return true;
+        return false;
     }
 
     /**
-     * Executes the parse operation.
+     * Executes the contains operation.
      *
-     * @param s       the s.
-     * @param lenient the lenient.
+     * @param g the g.
+     * @param c the c.
+     * @return true if the condition is met; otherwise false.
      */
-    private void parse(String s, boolean lenient) {
-        int gindex = 0;
-        int cindex = 0;
-        StringTokenizer stk = new StringTokenizer(s, "^=", true);
-        while (stk.hasMoreTokens()) {
-            String tk = stk.nextToken();
-            switch (tk.charAt(0)) {
-                case Symbol.C_EQUAL:
-                    if (++gindex > 2)
-                        if (lenient) {
-                            Logger.info(
-                                    false,
-                                    "Image",
-                                    "illegal PN: valueChars={} - truncate illegal component group(s)",
-                                    s == null ? 0 : s.length());
-                            return;
-                        } else
-                            throw new IllegalArgumentException(s);
-                    cindex = 0;
-                    break;
+    public boolean contains(Group g, Component c) {
+        return get(g, c) != null;
+    }
 
-                case Symbol.C_CARET:
-                    ++cindex;
-                    break;
+    /**
+     * Executes the contains operation.
+     *
+     * @param c the c.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean contains(Component c) {
+        return contains(Group.Alphabetic, c);
+    }
 
-                default:
-                    if (cindex <= 4)
-                        set(gindex, cindex, tk);
-                    else if (lenient) {
-                        if ((tk = trim(tk)) != null) {
-                            Logger.info(
-                                    false,
-                                    "Image",
-                                    "illegal PN: valueChars={} - subsumes {}th component in suffix",
-                                    s == null ? 0 : s.length(),
-                                    cindex + 1);
-                            set(gindex, 4, Builder.maskNull(get(gindex, 4), Normal.EMPTY) + Symbol.C_SPACE + tk);
-                        }
-                    } else
-                        throw new IllegalArgumentException(s);
-            }
-        }
+    /**
+     * Compares this instance with another object for equality.
+     *
+     * @param object the object.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean equals(Object object) {
+        if (object == this)
+            return true;
+
+        if (!(object instanceof PersonName other))
+            return false;
+
+        return Arrays.equals(fields, other.fields);
+    }
+
+    /**
+     * Executes the get operation.
+     *
+     * @param c the c.
+     * @return the operation result.
+     */
+    public String get(Component c) {
+        return get(Group.Alphabetic, c);
+    }
+
+    /**
+     * Executes the get operation.
+     *
+     * @param g the g.
+     * @param c the c.
+     * @return the operation result.
+     */
+    public String get(Group g, Component c) {
+        return get(g.ordinal(), c.ordinal());
+    }
+
+    /**
+     * Returns the hash code.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public int hashCode() {
+        return Arrays.hashCode(fields);
+    }
+
+    /**
+     * Determines whether empty.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isEmpty() {
+        for (Group g : Group.values())
+            if (contains(g))
+                return false;
+        return true;
     }
 
     /**
@@ -144,6 +178,27 @@ public class PersonName {
         for (int cindex = 0; cindex < 5; cindex++) {
             fields[gindex * 5 + cindex] = cindex < ss.length ? trim(ss[cindex]) : null;
         }
+    }
+
+    /**
+     * Executes the set operation.
+     *
+     * @param c the c.
+     * @param s the s.
+     */
+    public void set(Component c, String s) {
+        set(Group.Alphabetic, c, s);
+    }
+
+    /**
+     * Executes the set operation.
+     *
+     * @param g the g.
+     * @param c the c.
+     * @param s the s.
+     */
+    public void set(Group g, Component c, String s) {
+        set(g.ordinal(), c.ordinal(), s);
     }
 
     /**
@@ -228,54 +283,62 @@ public class PersonName {
     /**
      * Executes the get operation.
      *
-     * @param c the c.
-     * @return the operation result.
-     */
-    public String get(Component c) {
-        return get(Group.Alphabetic, c);
-    }
-
-    /**
-     * Executes the get operation.
-     *
-     * @param g the g.
-     * @param c the c.
-     * @return the operation result.
-     */
-    public String get(Group g, Component c) {
-        return get(g.ordinal(), c.ordinal());
-    }
-
-    /**
-     * Executes the set operation.
-     *
-     * @param c the c.
-     * @param s the s.
-     */
-    public void set(Component c, String s) {
-        set(Group.Alphabetic, c, s);
-    }
-
-    /**
-     * Executes the set operation.
-     *
-     * @param g the g.
-     * @param c the c.
-     * @param s the s.
-     */
-    public void set(Group g, Component c, String s) {
-        set(g.ordinal(), c.ordinal(), s);
-    }
-
-    /**
-     * Executes the get operation.
-     *
      * @param gindex the gindex.
      * @param cindex the cindex.
      * @return the operation result.
      */
     private String get(int gindex, int cindex) {
         return fields[gindex * 5 + cindex];
+    }
+
+    /**
+     * Executes the parse operation.
+     *
+     * @param s       the s.
+     * @param lenient the lenient.
+     */
+    private void parse(String s, boolean lenient) {
+        int gindex = 0;
+        int cindex = 0;
+        StringTokenizer stk = new StringTokenizer(s, "^=", true);
+        while (stk.hasMoreTokens()) {
+            String tk = stk.nextToken();
+            switch (tk.charAt(0)) {
+                case Symbol.C_EQUAL:
+                    if (++gindex > 2)
+                        if (lenient) {
+                            Logger.info(
+                                    false,
+                                    "Image",
+                                    "illegal PN: valueChars={} - truncate illegal component group(s)",
+                                    s == null ? 0 : s.length());
+                            return;
+                        } else
+                            throw new IllegalArgumentException(s);
+                    cindex = 0;
+                    break;
+
+                case Symbol.C_CARET:
+                    ++cindex;
+                    break;
+
+                default:
+                    if (cindex <= 4)
+                        set(gindex, cindex, tk);
+                    else if (lenient) {
+                        if ((tk = trim(tk)) != null) {
+                            Logger.info(
+                                    false,
+                                    "Image",
+                                    "illegal PN: valueChars={} - subsumes {}th component in suffix",
+                                    s == null ? 0 : s.length(),
+                                    cindex + 1);
+                            set(gindex, 4, Builder.maskNull(get(gindex, 4), Normal.EMPTY) + Symbol.C_SPACE + tk);
+                        }
+                    } else
+                        throw new IllegalArgumentException(s);
+            }
+        }
     }
 
     /**
@@ -290,82 +353,17 @@ public class PersonName {
     }
 
     /**
-     * Determines whether empty.
+     * Executes the trim operation.
      *
-     * @return true if the condition is met; otherwise false.
+     * @param s the s.
+     * @return the operation result.
      */
-    public boolean isEmpty() {
-        for (Group g : Group.values())
-            if (contains(g))
-                return false;
-        return true;
+    private static String trim(String s) {
+        return s == null || (s = s.trim()).isEmpty() ? null : s;
     }
 
     /**
-     * Executes the contains operation.
-     *
-     * @param g the g.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean contains(Group g) {
-        for (Component c : Component.values())
-            if (contains(g, c))
-                return true;
-        return false;
-    }
-
-    /**
-     * Executes the contains operation.
-     *
-     * @param g the g.
-     * @param c the c.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean contains(Group g, Component c) {
-        return get(g, c) != null;
-    }
-
-    /**
-     * Executes the contains operation.
-     *
-     * @param c the c.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean contains(Component c) {
-        return contains(Group.Alphabetic, c);
-    }
-
-    /**
-     * Returns the hash code.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        return Arrays.hashCode(fields);
-    }
-
-    /**
-     * Compares this instance with another object for equality.
-     *
-     * @param object the object.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean equals(Object object) {
-        if (object == this)
-            return true;
-
-        if (!(object instanceof PersonName other))
-            return false;
-
-        return Arrays.equals(fields, other.fields);
-    }
-
-    /**
-     * Defines the Component values.
-     *
-     * @author Kimi Liu
+     * The family, given, middle, prefix and suffix components within one DICOM person-name group.
      */
     public enum Component {
         /**
@@ -392,9 +390,7 @@ public class PersonName {
     }
 
     /**
-     * Defines the Group values.
-     *
-     * @author Kimi Liu
+     * Alphabetic, ideographic and phonetic representations of a DICOM person name.
      */
     public enum Group {
         /**

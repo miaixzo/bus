@@ -47,6 +47,22 @@ import org.miaixz.bus.core.lang.exception.CryptoException;
 public interface Cipher {
 
     /**
+     * Finishes a multi-part encryption or decryption operation. This method processes the final block of data,
+     * including any necessary padding. It should be called after all calls to
+     * {@link #process(byte[], int, int, byte[], int)} are complete.
+     * <p>
+     * For example, if an encryption algorithm requires 128-bit (16-byte) blocks and the last data segment is only 15
+     * bytes, this method will apply the appropriate padding (e.g., filling the last byte with a specific value) before
+     * finalizing the operation.
+     * </p>
+     *
+     * @param out    The output buffer containing the results of previous {@code process} calls.
+     * @param outOff The offset in the output buffer where the final result should be stored.
+     * @return The number of bytes stored in the output buffer as a result of this final operation.
+     */
+    int doFinal(byte[] out, int outOff);
+
+    /**
      * Gets the name of the algorithm.
      *
      * @return The algorithm name.
@@ -59,28 +75,6 @@ public interface Cipher {
      * @return The block size in bytes, or -1 if the cipher is not a block cipher, or 0 for stream ciphers.
      */
     int getBlockSize();
-
-    /**
-     * Initializes the cipher with a specific mode and parameters.
-     *
-     * @param mode       The operation mode, such as encryption or decryption.
-     * @param parameters The parameters required by the cipher, including Key, IV, etc.
-     */
-    void init(Algorithm.Type mode, Parameters parameters);
-
-    /**
-     * Supplies additional authenticated data to an initialized authenticated cipher before payload processing.
-     * <p>
-     * Implementations that do not represent an authenticated cipher reject this operation with the shared Bus crypto
-     * exception. Callers must provide all AAD before the first {@link #process(byte[], int, int, byte[], int)} or
-     * {@link #processFinal(byte[])} invocation.
-     * </p>
-     *
-     * @param aad additional authenticated data; an empty array is permitted
-     * @throws IllegalArgumentException if {@code aad} is {@code null}
-     * @throws CryptoException          if the underlying cipher does not support AAD
-     */
-    void updateAad(byte[] aad);
 
     /**
      * Returns the required size of the output buffer to store the result of the next {@code process} or {@code doFinal}
@@ -96,6 +90,14 @@ public interface Cipher {
     int getOutputSize(int len);
 
     /**
+     * Initializes the cipher with a specific mode and parameters.
+     *
+     * @param mode       The operation mode, such as encryption or decryption.
+     * @param parameters The parameters required by the cipher, including Key, IV, etc.
+     */
+    void init(Algorithm.Type mode, Parameters parameters);
+
+    /**
      * Processes a single block of data. This method is intended for multi-part encryption or decryption operations.
      * After processing all full blocks, a call to {@link #doFinal(byte[], int)} is required to handle any remaining
      * data and padding.
@@ -108,22 +110,6 @@ public interface Cipher {
      * @return The number of bytes processed and stored in the output buffer.
      */
     int process(byte[] in, int inOff, int len, byte[] out, int outOff);
-
-    /**
-     * Finishes a multi-part encryption or decryption operation. This method processes the final block of data,
-     * including any necessary padding. It should be called after all calls to
-     * {@link #process(byte[], int, int, byte[], int)} are complete.
-     * <p>
-     * For example, if an encryption algorithm requires 128-bit (16-byte) blocks and the last data segment is only 15
-     * bytes, this method will apply the appropriate padding (e.g., filling the last byte with a specific value) before
-     * finalizing the operation.
-     * </p>
-     *
-     * @param out    The output buffer containing the results of previous {@code process} calls.
-     * @param outOff The offset in the output buffer where the final result should be stored.
-     * @return The number of bytes stored in the output buffer as a result of this final operation.
-     */
-    int doFinal(byte[] out, int outOff);
 
     /**
      * Processes the input data in a single step and returns the final result. This is a convenience method for
@@ -156,10 +142,22 @@ public interface Cipher {
     }
 
     /**
+     * Supplies additional authenticated data to an initialized authenticated cipher before payload processing.
+     * <p>
+     * Implementations that do not represent an authenticated cipher reject this operation with the shared Bus crypto
+     * exception. Callers must provide all AAD before the first {@link #process(byte[], int, int, byte[], int)} or
+     * {@link #processFinal(byte[])} invocation.
+     * </p>
+     *
+     * @param aad additional authenticated data; an empty array is permitted
+     * @throws IllegalArgumentException if {@code aad} is {@code null}
+     * @throws CryptoException          if the underlying cipher does not support AAD
+     */
+    void updateAad(byte[] aad);
+
+    /**
      * A marker interface for cipher parameters, such as keys, initialization vectors (IVs), and other cryptographic
      * settings.
-     *
-     * @author Kimi Liu
      */
     interface Parameters {
 

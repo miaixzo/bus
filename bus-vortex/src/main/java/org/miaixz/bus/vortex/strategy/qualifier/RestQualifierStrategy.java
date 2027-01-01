@@ -23,10 +23,10 @@ import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.cortex.Assets;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.guard.IdentityGuard;
 import org.miaixz.bus.vortex.guard.SignatureVerifier;
 import org.miaixz.bus.vortex.magic.ErrorCode;
-import org.miaixz.bus.vortex.provider.AuthorizeProvider;
 import org.miaixz.bus.vortex.registry.AssetsRegistry;
 import org.miaixz.bus.vortex.strategy.QualifierStrategy;
 
@@ -41,24 +41,34 @@ import reactor.core.publisher.Mono;
 public class RestQualifierStrategy extends QualifierStrategy {
 
     /**
-     * Creates the REST qualifier for clients without a configured service identity.
-     *
-     * @param provider credential validation provider
-     * @param registry runtime asset registry
-     */
-    public RestQualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry) {
-        super(provider, registry);
-    }
-
-    /**
      * Creates the REST qualifier with the gateway's service identity adapter.
      *
-     * @param provider   credential validation provider
      * @param registry   runtime asset registry
      * @param identities shared service identity adapter
      */
-    public RestQualifierStrategy(AuthorizeProvider provider, AssetsRegistry registry, IdentityGuard identities) {
-        super(provider, registry, identities);
+    public RestQualifierStrategy(AssetsRegistry registry, IdentityGuard identities) {
+        super(registry, identities);
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.REST;
+    }
+
+    /**
+     * Provides the REST route lookup error retained for legacy callers.
+     *
+     * @return REST asset lookup error
+     */
+    @Override
+    protected Errors missingRoute() {
+        return ErrorCode._100103;
     }
 
     /**
@@ -71,16 +81,6 @@ public class RestQualifierStrategy extends QualifierStrategy {
     @Override
     protected Mono<Void> signature(Context context, Assets assets) {
         return SignatureVerifier.verifyRest(context, assets);
-    }
-
-    /**
-     * Provides the REST route lookup error retained for legacy callers.
-     *
-     * @return REST asset lookup error
-     */
-    @Override
-    protected Errors missingRoute() {
-        return ErrorCode._100103;
     }
 
 }

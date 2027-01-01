@@ -51,6 +51,23 @@ public class ApplicationSettingsApi extends AbstractApi {
     }
 
     /**
+     * Get the current application settings of the GitLab instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /api/v4/application/settings</code>
+     * </pre>
+     *
+     * @return an ApplicationSettings instance containing the current application settings of the GitLab instance.
+     * @throws RelevantException if any exception occurs
+     */
+    public ApplicationSettings getApplicationSettings() throws RelevantException {
+
+        Response response = get(Response.Status.OK, null, "application", "settings");
+        JsonNode root = response.readEntity(JsonNode.class);
+        return (parseApplicationSettings(root));
+    }
+
+    /**
      * Parses the returned JSON and returns an ApplicationSettings instance.
      *
      * @param root the root JsonNode
@@ -72,7 +89,7 @@ public class ApplicationSettingsApi extends AbstractApi {
 
                 case "created_at":
                     try {
-                        String value = root.path(fieldName).asText();
+                        String value = root.path(fieldName).asString();
                         appSettings.setCreatedAt(ISO8601.toDate(value));
                     } catch (ParseException pe) {
                         Logger.warn(
@@ -81,7 +98,7 @@ public class ApplicationSettingsApi extends AbstractApi {
                                 pe,
                                 "GitLab application setting date parsing failed: fieldName={}, valueLength={}, exception={}",
                                 fieldName,
-                                root.path(fieldName).asText().length(),
+                                root.path(fieldName).asString().length(),
                                 pe.getClass().getSimpleName());
                         throw GitLabFailure.exception(pe);
                     }
@@ -89,7 +106,7 @@ public class ApplicationSettingsApi extends AbstractApi {
 
                 case "updated_at":
                     try {
-                        String value = root.path(fieldName).asText();
+                        String value = root.path(fieldName).asString();
                         appSettings.setUpdatedAt(ISO8601.toDate(value));
                     } catch (ParseException pe) {
                         Logger.warn(
@@ -98,7 +115,7 @@ public class ApplicationSettingsApi extends AbstractApi {
                                 pe,
                                 "GitLab application setting date parsing failed: fieldName={}, valueLength={}, exception={}",
                                 fieldName,
-                                root.path(fieldName).asText().length(),
+                                root.path(fieldName).asString().length(),
                                 pe.getClass().getSimpleName());
                         throw GitLabFailure.exception(pe);
                     }
@@ -123,48 +140,6 @@ public class ApplicationSettingsApi extends AbstractApi {
         }
 
         return (appSettings);
-    }
-
-    /**
-     * Get the current application settings of the GitLab instance.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /api/v4/application/settings</code>
-     * </pre>
-     *
-     * @return an ApplicationSettings instance containing the current application settings of the GitLab instance.
-     * @throws RelevantException if any exception occurs
-     */
-    public ApplicationSettings getApplicationSettings() throws RelevantException {
-
-        Response response = get(Response.Status.OK, null, "application", "settings");
-        JsonNode root = response.readEntity(JsonNode.class);
-        return (parseApplicationSettings(root));
-    }
-
-    /**
-     * Update the application settings of the GitLab instance with the settings in the provided ApplicationSettings
-     * instance.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /api/v4/application/settings</code>
-     * </pre>
-     *
-     * @param appSettings the ApplicationSettings instance holding the settings and values to update
-     * @return the updated application settings in an ApplicationSettings instance
-     * @throws RelevantException if any exception occurs
-     */
-    public ApplicationSettings updateApplicationSettings(ApplicationSettings appSettings) throws RelevantException {
-
-        if (appSettings == null || appSettings.getSettings().isEmpty()) {
-            throw GitLabFailure.exception("ApplicationSettings cannot be null or empty.");
-        }
-
-        final GitLabApiForm form = new GitLabApiForm();
-        appSettings.getSettings().forEach((s, v) -> form.withParam(s, v));
-        Response response = put(Response.Status.OK, form.asMap(), "application", "settings");
-        JsonNode root = response.readEntity(JsonNode.class);
-        return (parseApplicationSettings(root));
     }
 
     /**
@@ -207,6 +182,31 @@ public class ApplicationSettingsApi extends AbstractApi {
         }
 
         GitLabApiForm form = new GitLabApiForm().withParam(setting, value);
+        Response response = put(Response.Status.OK, form.asMap(), "application", "settings");
+        JsonNode root = response.readEntity(JsonNode.class);
+        return (parseApplicationSettings(root));
+    }
+
+    /**
+     * Update the application settings of the GitLab instance with the settings in the provided ApplicationSettings
+     * instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /api/v4/application/settings</code>
+     * </pre>
+     *
+     * @param appSettings the ApplicationSettings instance holding the settings and values to update
+     * @return the updated application settings in an ApplicationSettings instance
+     * @throws RelevantException if any exception occurs
+     */
+    public ApplicationSettings updateApplicationSettings(ApplicationSettings appSettings) throws RelevantException {
+
+        if (appSettings == null || appSettings.getSettings().isEmpty()) {
+            throw GitLabFailure.exception("ApplicationSettings cannot be null or empty.");
+        }
+
+        final GitLabApiForm form = new GitLabApiForm();
+        appSettings.getSettings().forEach((s, v) -> form.withParam(s, v));
         Response response = put(Response.Status.OK, form.asMap(), "application", "settings");
         JsonNode root = response.readEntity(JsonNode.class);
         return (parseApplicationSettings(root));

@@ -64,6 +64,16 @@ public class InputStreamSource implements Source {
     }
 
     /**
+     * Closes the input stream.
+     *
+     * @throws IOException if an I/O error occurs
+     */
+    @Override
+    public void close() throws IOException {
+        inputStream.close();
+    }
+
+    /**
      * Reads bytes from the input stream into {@code sink}.
      *
      * @param sink      the destination buffer
@@ -103,16 +113,6 @@ public class InputStreamSource implements Source {
             }
             throw e;
         }
-    }
-
-    /**
-     * Closes the input stream.
-     *
-     * @throws IOException if an I/O error occurs
-     */
-    @Override
-    public void close() throws IOException {
-        inputStream.close();
     }
 
     /**

@@ -56,55 +56,6 @@ public class ScimUserService {
     }
 
     /**
-     * Tests whether a reference targets the User resource type.
-     *
-     * @param request candidate resource reference
-     * @return whether the reference is a non-null User reference
-     */
-    private static boolean target(final ResourceTarget request) {
-        return request != null && Scim.USER_SCHEMA.equals(request.resourceType().schema());
-    }
-
-    /**
-     * Narrows successful generic resource values to User while preserving closed failures.
-     *
-     * @param stage generic resource outcome stage
-     * @return User-typed outcome stage
-     */
-    private static CompletionStage<Outcome<User>> user(final CompletionStage<Outcome<Resource>> stage) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<Resource> succeeded -> succeeded.value() instanceof User value
-                    ? Outcome.succeeded(value)
-                    : Outcome.failed(failure(ErrorCode._500, "SCIM User store returned another resource type"));
-            case Outcome.Rejected<Resource> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<Resource> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates a completed type-mismatch rejection stage.
-     *
-     * @param <T> expected success type
-     * @return completed rejected outcome
-     */
-    private static <T> CompletionStage<Outcome<T>> rejected() {
-        return CompletableFuture.completedFuture(
-                Outcome.rejected(failure(ErrorCode._400, "SCIM User operation targets another resource type")));
-    }
-
-    /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic description
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
      * Creates one standard User resource.
      *
      * @param request inbound User resource
@@ -118,21 +69,42 @@ public class ScimUserService {
     }
 
     /**
-     * Retrieves one standard User resource.
+     * Deletes one standard User resource.
      *
-     * @param request registered User resource target
+     * @param target  registered individual User target
+     * @param ifMatch optional If-Match entity-tag
      * @param context immutable invocation context
      * @param timeout shared end-to-end timeout
-     * @return stage containing the current User or a closed framework failure
+     * @return stage containing empty success or a closed framework failure
      */
-    public CompletionStage<Outcome<User>> retrieve(
-            final ResourceTarget request,
+    public CompletionStage<Outcome<Void>> delete(
+            final ResourceTarget target,
+            final Optional<String> ifMatch,
             final Context context,
             final Timeout timeout) {
-        if (!target(request) || request.resourceId().isEmpty()) {
+        if (!target(target) || target.resourceId().isEmpty()) {
             return rejected();
         }
-        return user(delegate.retrieve(request, context, timeout));
+        return delegate.delete(target, ifMatch, context, timeout);
+    }
+
+    /**
+     * Applies one atomic PatchOp to a User resource.
+     *
+     * @param request User-targeted standard PatchOp
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return stage containing the patched User or a closed framework failure
+     */
+    public CompletionStage<Outcome<User>> patch(
+            final PatchRequest request,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(request, "SCIM User PatchOp must not be null");
+        if (!target(request.target())) {
+            return rejected();
+        }
+        return user(delegate.patch(request, context, timeout));
     }
 
     /**
@@ -159,42 +131,21 @@ public class ScimUserService {
     }
 
     /**
-     * Applies one atomic PatchOp to a User resource.
+     * Retrieves one standard User resource.
      *
-     * @param request User-targeted standard PatchOp
+     * @param request registered User resource target
      * @param context immutable invocation context
      * @param timeout shared end-to-end timeout
-     * @return stage containing the patched User or a closed framework failure
+     * @return stage containing the current User or a closed framework failure
      */
-    public CompletionStage<Outcome<User>> patch(
-            final PatchRequest request,
+    public CompletionStage<Outcome<User>> retrieve(
+            final ResourceTarget request,
             final Context context,
             final Timeout timeout) {
-        Assert.notNull(request, "SCIM User PatchOp must not be null");
-        if (!target(request.target())) {
+        if (!target(request) || request.resourceId().isEmpty()) {
             return rejected();
         }
-        return user(delegate.patch(request, context, timeout));
-    }
-
-    /**
-     * Deletes one standard User resource.
-     *
-     * @param target  registered individual User target
-     * @param ifMatch optional If-Match entity-tag
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return stage containing empty success or a closed framework failure
-     */
-    public CompletionStage<Outcome<Void>> delete(
-            final ResourceTarget target,
-            final Optional<String> ifMatch,
-            final Context context,
-            final Timeout timeout) {
-        if (!target(target) || target.resourceId().isEmpty()) {
-            return rejected();
-        }
-        return delegate.delete(target, ifMatch, context, timeout);
+        return user(delegate.retrieve(request, context, timeout));
     }
 
     /**
@@ -235,6 +186,55 @@ public class ScimUserService {
             return rejected();
         }
         return delegate.search(target, request, context, timeout);
+    }
+
+    /**
+     * Creates a non-sensitive framework failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic description
+     * @return closed failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Creates a completed type-mismatch rejection stage.
+     *
+     * @param <T> expected success type
+     * @return completed rejected outcome
+     */
+    private static <T> CompletionStage<Outcome<T>> rejected() {
+        return CompletableFuture.completedFuture(
+                Outcome.rejected(failure(ErrorCode._400, "SCIM User operation targets another resource type")));
+    }
+
+    /**
+     * Tests whether a reference targets the User resource type.
+     *
+     * @param request candidate resource reference
+     * @return whether the reference is a non-null User reference
+     */
+    private static boolean target(final ResourceTarget request) {
+        return request != null && Scim.USER_SCHEMA.equals(request.resourceType().schema());
+    }
+
+    /**
+     * Narrows successful generic resource values to User while preserving closed failures.
+     *
+     * @param stage generic resource outcome stage
+     * @return User-typed outcome stage
+     */
+    private static CompletionStage<Outcome<User>> user(final CompletionStage<Outcome<Resource>> stage) {
+        return stage.thenApply(outcome -> switch (outcome) {
+            case Outcome.Succeeded<Resource> succeeded -> succeeded.value() instanceof User value
+                    ? Outcome.succeeded(value)
+                    : Outcome.failed(failure(ErrorCode._500, "SCIM User store returned another resource type"));
+            case Outcome.Rejected<Resource> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<Resource> failed -> Outcome.failed(failed.failure());
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
     }
 
 }

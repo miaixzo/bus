@@ -86,6 +86,66 @@ public class CookieJar {
     }
 
     /**
+     * Returns all non-expired cookies.
+     *
+     * @return immutable snapshot of all cookies remaining after expiration pruning
+     */
+    public synchronized List<Cookie> all() {
+        pruneExpired();
+        return List.copyOf(cookies);
+    }
+
+    /**
+     * Clears all cookies.
+     */
+    public synchronized void clear() {
+        cookies.clear();
+        empty = true;
+    }
+
+    /**
+     * Returns the lock-free empty-state hint used by request fast paths.
+     *
+     * @return true when the jar currently contains no retained cookies
+     */
+    public boolean isEmpty() {
+        return empty;
+    }
+
+    /**
+     * Loads cookies matching a request URL.
+     *
+     * @param url request URL used for cookie domain, path, and security matching
+     * @return immutable list of non-expired cookies applicable to the request, or an empty list for a non-accepting jar
+     * @throws ValidateException if {@code url} is {@code null}
+     */
+    public List<Cookie> load(final UnoUrl url) {
+        if (!accepts) {
+            require(url, "URL");
+            return List.of();
+        }
+        final UnoUrl source = require(url, "URL");
+        if (empty) {
+            return List.of();
+        }
+        synchronized (this) {
+            pruneExpired();
+            return HttpCookie.match(source, cookies, clock.now());
+        }
+    }
+
+    /**
+     * Loads cookies that should be sent for a request URL.
+     *
+     * @param url request URL used for cookie matching
+     * @return immutable list of non-expired cookies applicable to the request
+     * @throws ValidateException if {@code url} is {@code null}
+     */
+    public List<Cookie> loadForRequest(final UnoUrl url) {
+        return load(url);
+    }
+
+    /**
      * Creates an in-memory cookie jar.
      *
      * @return accepting empty jar using the system clock
@@ -115,43 +175,13 @@ public class CookieJar {
     }
 
     /**
-     * Returns whether two cookies share the same replacement identity.
+     * Returns redacted non-expired cookie header values for logs and metrics.
      *
-     * @param first  retained cookie identity
-     * @param second incoming cookie identity
-     * @return {@code true} when name and path match and either domains match or both host-only origins match
+     * @return immutable list containing one redacted header representation per retained cookie
      */
-    private static boolean sameIdentity(final Cookie first, final Cookie second) {
-        if (!first.name().equals(second.name()) || !first.path().equals(second.path())) {
-            return false;
-        }
-        if (first.domain() != null || second.domain() != null) {
-            return equal(first.domain(), second.domain());
-        }
-        return equal(first.host(), second.host());
-    }
-
-    /**
-     * Returns whether two nullable strings are equal.
-     *
-     * @param first  first nullable string
-     * @param second second nullable string
-     * @return {@code true} when both values are null or equal by {@link String#equals(Object)}
-     */
-    private static boolean equal(final String first, final String second) {
-        return first == null ? second == null : first.equals(second);
-    }
-
-    /**
-     * Validates and returns a required reference.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    public synchronized List<String> redactedHeaders() {
+        pruneExpired();
+        return cookies.stream().map(Cookie::redactedHeader).toList();
     }
 
     /**
@@ -213,28 +243,6 @@ public class CookieJar {
     }
 
     /**
-     * Loads cookies matching a request URL.
-     *
-     * @param url request URL used for cookie domain, path, and security matching
-     * @return immutable list of non-expired cookies applicable to the request, or an empty list for a non-accepting jar
-     * @throws ValidateException if {@code url} is {@code null}
-     */
-    public List<Cookie> load(final UnoUrl url) {
-        if (!accepts) {
-            require(url, "URL");
-            return List.of();
-        }
-        final UnoUrl source = require(url, "URL");
-        if (empty) {
-            return List.of();
-        }
-        synchronized (this) {
-            pruneExpired();
-            return HttpCookie.match(source, cookies, clock.now());
-        }
-    }
-
-    /**
      * Validates the response URL and delegates cookie replacement to {@link #save(List)}.
      *
      * @param url    response URL required by the protocol-facing contract
@@ -244,37 +252,6 @@ public class CookieJar {
     public void saveFromResponse(final UnoUrl url, final List<Cookie> values) {
         require(url, "URL");
         save(values);
-    }
-
-    /**
-     * Loads cookies that should be sent for a request URL.
-     *
-     * @param url request URL used for cookie matching
-     * @return immutable list of non-expired cookies applicable to the request
-     * @throws ValidateException if {@code url} is {@code null}
-     */
-    public List<Cookie> loadForRequest(final UnoUrl url) {
-        return load(url);
-    }
-
-    /**
-     * Returns all non-expired cookies.
-     *
-     * @return immutable snapshot of all cookies remaining after expiration pruning
-     */
-    public synchronized List<Cookie> all() {
-        pruneExpired();
-        return List.copyOf(cookies);
-    }
-
-    /**
-     * Returns redacted non-expired cookie header values for logs and metrics.
-     *
-     * @return immutable list containing one redacted header representation per retained cookie
-     */
-    public synchronized List<String> redactedHeaders() {
-        pruneExpired();
-        return cookies.stream().map(Cookie::redactedHeader).toList();
     }
 
     /**
@@ -288,20 +265,33 @@ public class CookieJar {
     }
 
     /**
-     * Returns the lock-free empty-state hint used by request fast paths.
+     * Returns whether two nullable strings are equal.
      *
-     * @return true when the jar currently contains no retained cookies
+     * @param first  first nullable string
+     * @param second second nullable string
+     * @return {@code true} when both values are null or equal by {@link String#equals(Object)}
      */
-    public boolean isEmpty() {
-        return empty;
+    private static boolean equal(final String first, final String second) {
+        return first == null ? second == null : first.equals(second);
     }
 
     /**
-     * Clears all cookies.
+     * Returns whether a cookie has expired.
+     *
+     * @param cookie cookie whose optional expiration instant is checked
+     * @return {@code true} when the clock is at or after the cookie expiration instant
      */
-    public synchronized void clear() {
-        cookies.clear();
-        empty = true;
+    private boolean expired(final Cookie cookie) {
+        final Instant expires = cookie.expires();
+        return expires != null && !clock.now().isBefore(expires);
+    }
+
+    /**
+     * Removes expired cookies.
+     */
+    private void pruneExpired() {
+        cookies.removeIf(this::expired);
+        empty = cookies.isEmpty();
     }
 
     /**
@@ -314,22 +304,32 @@ public class CookieJar {
     }
 
     /**
-     * Removes expired cookies.
+     * Validates and returns a required reference.
+     *
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
      */
-    private void pruneExpired() {
-        cookies.removeIf(this::expired);
-        empty = cookies.isEmpty();
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
-     * Returns whether a cookie has expired.
+     * Returns whether two cookies share the same replacement identity.
      *
-     * @param cookie cookie whose optional expiration instant is checked
-     * @return {@code true} when the clock is at or after the cookie expiration instant
+     * @param first  retained cookie identity
+     * @param second incoming cookie identity
+     * @return {@code true} when name and path match and either domains match or both host-only origins match
      */
-    private boolean expired(final Cookie cookie) {
-        final Instant expires = cookie.expires();
-        return expires != null && !clock.now().isBefore(expires);
+    private static boolean sameIdentity(final Cookie first, final Cookie second) {
+        if (!first.name().equals(second.name()) || !first.path().equals(second.path())) {
+            return false;
+        }
+        if (first.domain() != null || second.domain() != null) {
+            return equal(first.domain(), second.domain());
+        }
+        return equal(first.host(), second.host());
     }
 
 }

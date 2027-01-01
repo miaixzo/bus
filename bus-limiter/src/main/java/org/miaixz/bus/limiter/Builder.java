@@ -53,6 +53,13 @@ public class Builder {
     }
 
     /**
+     * Clears cached reflective method names.
+     */
+    public static void clear() {
+        MAP.clear();
+    }
+
+    /**
      * Retrieves the actual user class from a given class, handling CGLIB proxies. If the provided class is a CGLIB
      * proxy, it recursively gets the superclass until the non-proxied user class is found.
      *
@@ -108,13 +115,6 @@ public class Builder {
             }
         }
         return methodName;
-    }
-
-    /**
-     * Clears cached reflective method names.
-     */
-    public static void clear() {
-        MAP.clear();
     }
 
 }

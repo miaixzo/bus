@@ -18,8 +18,8 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides a comprehensive toolkit for handling configuration files, including an enhanced {@code .properties}-style
- * format ({@code .setting}) with support for grouping and variable substitution, as well as INI and YAML file support.
+ * Reads INI, YAML, and enhanced properties files. The {@code .setting} format supports grouping and variable
+ * substitution.
  *
  * @author Kimi Liu
  */

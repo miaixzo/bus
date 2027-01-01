@@ -243,7 +243,7 @@ public class Builder {
     public static final Duration HTTP1_CODEC_MAX_DRAIN_DURATION = Duration.ofMillis(Normal._100);
 
     /**
-     * HTTP/2 client connection preface.
+     * The fixed HTTP/2 client connection preface defined by RFC 9113, Section 3.4.
      */
     public static final String HTTP2_CONNECTION_PREFACE = "PRI * HTTP/2.0" + Symbol.CRLF + Symbol.CRLF + "SM"
             + Symbol.CRLF + Symbol.CRLF;

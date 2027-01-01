@@ -20,6 +20,7 @@
 package org.miaixz.bus.auth.source.protocol.oauth2.server;
 
 import java.util.concurrent.CompletionStage;
+import java.util.function.Supplier;
 
 import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
@@ -93,6 +94,30 @@ public class AuthorizationService {
         Assert.notNull(context, "OAuth 2.x authorization context must not be null");
         Assert.notNull(timeout, "OAuth 2.x authorization timeout must not be null");
         return issuer.authorize(AuthorizationCodeIssuer.Request.oauth(request), context, timeout);
+    }
+
+    /**
+     * Defers request decoding until the issuer has selected the registered callback for this client.
+     *
+     * @param clientId unique client identifier extracted from the authorization query
+     * @param redirect requested callback or {@code null} if the client omitted it
+     * @param decode   deferred decoder of the same request, invoked only after selecting a trusted destination
+     * @param context  invocation context for this request
+     * @param timeout  shared operation deadline and clock
+     * @return the authorization outcome and its validated destination, if established
+     */
+    CompletionStage<Outcome<AuthorizationCodeIssuer.Result>> authorizeEndpoint(
+            final String clientId,
+            final String redirect,
+            final Supplier<AuthorizationRequest> decode,
+            final Context context,
+            final Timeout timeout) {
+        return issuer.authorize(
+                clientId,
+                redirect,
+                () -> AuthorizationCodeIssuer.Request.oauth(decode.get()),
+                context,
+                timeout);
     }
 
 }

@@ -57,21 +57,48 @@ public class ReferencedRequest extends DicomModule {
     }
 
     /**
-     * Gets the study instance uid.
+     * Gets the accession number.
      *
-     * @return the study instance uid.
+     * @return the accession number.
      */
-    public String getStudyInstanceUID() {
-        return dcmItems.getString(Tag.StudyInstanceUID);
+    public String getAccessionNumber() {
+        return dcmItems.getString(Tag.AccessionNumber);
     }
 
     /**
-     * Sets the study instance uid.
+     * Gets the filler order number imaging service request.
      *
-     * @param studyUID the study uid.
+     * @return the filler order number imaging service request.
      */
-    public void setStudyInstanceUID(String studyUID) {
-        dcmItems.setString(Tag.StudyInstanceUID, VR.UI, studyUID);
+    public String getFillerOrderNumberImagingServiceRequest() {
+        return dcmItems.getString(Tag.FillerOrderNumberImagingServiceRequest);
+    }
+
+    /**
+     * Gets the placer order number imaging service request.
+     *
+     * @return the placer order number imaging service request.
+     */
+    public String getPlacerOrderNumberImagingServiceRequest() {
+        return dcmItems.getString(Tag.PlacerOrderNumberImagingServiceRequest);
+    }
+
+    /**
+     * Gets the reason for requested procedure code.
+     *
+     * @return the reason for requested procedure code.
+     */
+    public Code getReasonForRequestedProcedureCode() {
+        return nestedCode(dcmItems, Tag.ReasonForRequestedProcedureCodeSequence);
+    }
+
+    /**
+     * Gets the reason for the requested procedure.
+     *
+     * @return the reason for the requested procedure.
+     */
+    public String getReasonForTheRequestedProcedure() {
+        return dcmItems.getString(Tag.ReasonForTheRequestedProcedure);
     }
 
     /**
@@ -85,84 +112,12 @@ public class ReferencedRequest extends DicomModule {
     }
 
     /**
-     * Sets the referenced study sop instance.
+     * Gets the requested procedure code.
      *
-     * @param referencedStudy the referenced study.
+     * @return the requested procedure code.
      */
-    public void setReferencedStudySOPInstance(SopInstanceReference referencedStudy) {
-        updateSequence(Tag.ReferencedStudySequence, referencedStudy);
-    }
-
-    /**
-     * Gets the accession number.
-     *
-     * @return the accession number.
-     */
-    public String getAccessionNumber() {
-        return dcmItems.getString(Tag.AccessionNumber);
-    }
-
-    /**
-     * Sets the accession number.
-     *
-     * @param accessionNumber the accession number.
-     */
-    public void setAccessionNumber(String accessionNumber) {
-        dcmItems.setString(Tag.AccessionNumber, VR.SH, accessionNumber);
-    }
-
-    /**
-     * Gets the placer order number imaging service request.
-     *
-     * @return the placer order number imaging service request.
-     */
-    public String getPlacerOrderNumberImagingServiceRequest() {
-        return dcmItems.getString(Tag.PlacerOrderNumberImagingServiceRequest);
-    }
-
-    /**
-     * Sets the placer order number imaging service request.
-     *
-     * @param placerOrderNumber the placer order number.
-     */
-    public void setPlacerOrderNumberImagingServiceRequest(String placerOrderNumber) {
-        dcmItems.setString(Tag.PlacerOrderNumberImagingServiceRequest, VR.LO, placerOrderNumber);
-    }
-
-    /**
-     * Gets the filler order number imaging service request.
-     *
-     * @return the filler order number imaging service request.
-     */
-    public String getFillerOrderNumberImagingServiceRequest() {
-        return dcmItems.getString(Tag.FillerOrderNumberImagingServiceRequest);
-    }
-
-    /**
-     * Sets the filler order number imaging service request.
-     *
-     * @param fillerOrderNumber the filler order number.
-     */
-    public void setFillerOrderNumberImagingServiceRequest(String fillerOrderNumber) {
-        dcmItems.setString(Tag.FillerOrderNumberImagingServiceRequest, VR.LO, fillerOrderNumber);
-    }
-
-    /**
-     * Gets the requested procedure id.
-     *
-     * @return the requested procedure id.
-     */
-    public String getRequestedProcedureID() {
-        return dcmItems.getString(Tag.RequestedProcedureID);
-    }
-
-    /**
-     * Sets the requested procedure id.
-     *
-     * @param procedureId the procedure id.
-     */
-    public void setRequestedProcedureID(String procedureId) {
-        dcmItems.setString(Tag.RequestedProcedureID, VR.SH, procedureId);
+    public Code getRequestedProcedureCode() {
+        return nestedCode(dcmItems, Tag.RequestedProcedureCodeSequence);
     }
 
     /**
@@ -175,39 +130,57 @@ public class ReferencedRequest extends DicomModule {
     }
 
     /**
-     * Sets the requested procedure description.
+     * Gets the requested procedure id.
      *
-     * @param description the description.
+     * @return the requested procedure id.
      */
-    public void setRequestedProcedureDescription(String description) {
-        dcmItems.setString(Tag.RequestedProcedureDescription, VR.LO, description);
+    public String getRequestedProcedureID() {
+        return dcmItems.getString(Tag.RequestedProcedureID);
     }
 
     /**
-     * Gets the requested procedure code.
+     * Gets the study instance uid.
      *
-     * @return the requested procedure code.
+     * @return the study instance uid.
      */
-    public Code getRequestedProcedureCode() {
-        return nestedCode(dcmItems, Tag.RequestedProcedureCodeSequence);
+    public String getStudyInstanceUID() {
+        return dcmItems.getString(Tag.StudyInstanceUID);
     }
 
     /**
-     * Sets the requested procedure code.
+     * Sets the accession number.
      *
-     * @param procedureCode the procedure code.
+     * @param accessionNumber the accession number.
      */
-    public void setRequestedProcedureCode(Code procedureCode) {
-        updateCodeSequence(Tag.RequestedProcedureCodeSequence, procedureCode);
+    public void setAccessionNumber(String accessionNumber) {
+        dcmItems.setString(Tag.AccessionNumber, VR.SH, accessionNumber);
     }
 
     /**
-     * Gets the reason for the requested procedure.
+     * Sets the filler order number imaging service request.
      *
-     * @return the reason for the requested procedure.
+     * @param fillerOrderNumber the filler order number.
      */
-    public String getReasonForTheRequestedProcedure() {
-        return dcmItems.getString(Tag.ReasonForTheRequestedProcedure);
+    public void setFillerOrderNumberImagingServiceRequest(String fillerOrderNumber) {
+        dcmItems.setString(Tag.FillerOrderNumberImagingServiceRequest, VR.LO, fillerOrderNumber);
+    }
+
+    /**
+     * Sets the placer order number imaging service request.
+     *
+     * @param placerOrderNumber the placer order number.
+     */
+    public void setPlacerOrderNumberImagingServiceRequest(String placerOrderNumber) {
+        dcmItems.setString(Tag.PlacerOrderNumberImagingServiceRequest, VR.LO, placerOrderNumber);
+    }
+
+    /**
+     * Sets the reason for requested procedure code.
+     *
+     * @param reasonCode the reason code.
+     */
+    public void setReasonForRequestedProcedureCode(Code reasonCode) {
+        updateCodeSequence(Tag.ReasonForRequestedProcedureCodeSequence, reasonCode);
     }
 
     /**
@@ -220,21 +193,48 @@ public class ReferencedRequest extends DicomModule {
     }
 
     /**
-     * Gets the reason for requested procedure code.
+     * Sets the referenced study sop instance.
      *
-     * @return the reason for requested procedure code.
+     * @param referencedStudy the referenced study.
      */
-    public Code getReasonForRequestedProcedureCode() {
-        return nestedCode(dcmItems, Tag.ReasonForRequestedProcedureCodeSequence);
+    public void setReferencedStudySOPInstance(SopInstanceReference referencedStudy) {
+        updateSequence(Tag.ReferencedStudySequence, referencedStudy);
     }
 
     /**
-     * Sets the reason for requested procedure code.
+     * Sets the requested procedure code.
      *
-     * @param reasonCode the reason code.
+     * @param procedureCode the procedure code.
      */
-    public void setReasonForRequestedProcedureCode(Code reasonCode) {
-        updateCodeSequence(Tag.ReasonForRequestedProcedureCodeSequence, reasonCode);
+    public void setRequestedProcedureCode(Code procedureCode) {
+        updateCodeSequence(Tag.RequestedProcedureCodeSequence, procedureCode);
+    }
+
+    /**
+     * Sets the requested procedure description.
+     *
+     * @param description the description.
+     */
+    public void setRequestedProcedureDescription(String description) {
+        dcmItems.setString(Tag.RequestedProcedureDescription, VR.LO, description);
+    }
+
+    /**
+     * Sets the requested procedure id.
+     *
+     * @param procedureId the procedure id.
+     */
+    public void setRequestedProcedureID(String procedureId) {
+        dcmItems.setString(Tag.RequestedProcedureID, VR.SH, procedureId);
+    }
+
+    /**
+     * Sets the study instance uid.
+     *
+     * @param studyUID the study uid.
+     */
+    public void setStudyInstanceUID(String studyUID) {
+        dcmItems.setString(Tag.StudyInstanceUID, VR.UI, studyUID);
     }
 
 }

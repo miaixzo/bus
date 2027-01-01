@@ -23,11 +23,34 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.image.metric.net.ApplicationEntity;
 
 /**
- * Defines the IApplicationEntityCache contract.
+ * Lookup and expiration controls for an AE-title-indexed application-entity cache.
  *
  * @author Kimi Liu
  */
 public interface IApplicationEntityCache {
+
+    /**
+     * Executes the clear operation.
+     */
+    void clear();
+
+    /**
+     * Finds the application entity.
+     *
+     * @param aet the aet.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    ApplicationEntity findApplicationEntity(String aet) throws InternalException;
+
+    /**
+     * Executes the get operation.
+     *
+     * @param aet the aet.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    ApplicationEntity get(String aet) throws InternalException;
 
     /**
      * Gets the stale timeout.
@@ -42,28 +65,5 @@ public interface IApplicationEntityCache {
      * @param staleTimeout the stale timeout.
      */
     void setStaleTimeout(int staleTimeout);
-
-    /**
-     * Executes the clear operation.
-     */
-    void clear();
-
-    /**
-     * Executes the get operation.
-     *
-     * @param aet the aet.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    ApplicationEntity get(String aet) throws InternalException;
-
-    /**
-     * Finds the application entity.
-     *
-     * @param aet the aet.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    ApplicationEntity findApplicationEntity(String aet) throws InternalException;
 
 }

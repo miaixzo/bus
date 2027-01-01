@@ -87,6 +87,78 @@ public class CellBorderStyle implements Serializable {
     }
 
     /**
+     * Gets the color of the bottom border.
+     *
+     * @return The color index of the bottom border.
+     */
+    public Short getBottomColor() {
+        return bottomColor;
+    }
+
+    /**
+     * Gets the style of the bottom border.
+     *
+     * @return The {@link BorderStyle} of the bottom border.
+     */
+    public BorderStyle getBottomStyle() {
+        return bottomStyle;
+    }
+
+    /**
+     * Gets the color of the left border.
+     *
+     * @return The color index of the left border.
+     */
+    public Short getLeftColor() {
+        return leftColor;
+    }
+
+    /**
+     * Gets the style of the left border.
+     *
+     * @return The {@link BorderStyle} of the left border.
+     */
+    public BorderStyle getLeftStyle() {
+        return leftStyle;
+    }
+
+    /**
+     * Gets the color of the right border.
+     *
+     * @return The color index of the right border.
+     */
+    public Short getRightColor() {
+        return rightColor;
+    }
+
+    /**
+     * Gets the style of the right border.
+     *
+     * @return The {@link BorderStyle} of the right border.
+     */
+    public BorderStyle getRightStyle() {
+        return rightStyle;
+    }
+
+    /**
+     * Gets the color of the top border.
+     *
+     * @return The color index of the top border.
+     */
+    public Short getTopColor() {
+        return topColor;
+    }
+
+    /**
+     * Gets the style of the top border.
+     *
+     * @return The {@link BorderStyle} of the top border.
+     */
+    public BorderStyle getTopStyle() {
+        return topStyle;
+    }
+
+    /**
      * Creates a {@code CellBorderStyle} object based on an existing {@link CellStyle}.
      *
      * @param cellStyle The {@link CellStyle} to extract border information from.
@@ -113,92 +185,14 @@ public class CellBorderStyle implements Serializable {
     }
 
     /**
-     * Gets the style of the top border.
+     * Sets the color of the bottom border.
      *
-     * @return The {@link BorderStyle} of the top border.
-     */
-    public BorderStyle getTopStyle() {
-        return topStyle;
-    }
-
-    /**
-     * Sets the style of the top border.
-     *
-     * @param topStyle The {@link BorderStyle} for the top border.
+     * @param bottomColor The color index for the bottom border.
      * @return This {@code CellBorderStyle} instance, for chaining.
      */
-    public CellBorderStyle setTopStyle(final BorderStyle topStyle) {
-        this.topStyle = topStyle;
+    public CellBorderStyle setBottomColor(final Short bottomColor) {
+        this.bottomColor = bottomColor;
         return this;
-    }
-
-    /**
-     * Gets the color of the top border.
-     *
-     * @return The color index of the top border.
-     */
-    public Short getTopColor() {
-        return topColor;
-    }
-
-    /**
-     * Sets the color of the top border.
-     *
-     * @param topColor The color index for the top border.
-     * @return This {@code CellBorderStyle} instance, for chaining.
-     */
-    public CellBorderStyle setTopColor(final Short topColor) {
-        this.topColor = topColor;
-        return this;
-    }
-
-    /**
-     * Gets the style of the right border.
-     *
-     * @return The {@link BorderStyle} of the right border.
-     */
-    public BorderStyle getRightStyle() {
-        return rightStyle;
-    }
-
-    /**
-     * Sets the style of the right border.
-     *
-     * @param rightStyle The {@link BorderStyle} for the right border.
-     * @return This {@code CellBorderStyle} instance, for chaining.
-     */
-    public CellBorderStyle setRightStyle(final BorderStyle rightStyle) {
-        this.rightStyle = rightStyle;
-        return this;
-    }
-
-    /**
-     * Gets the color of the right border.
-     *
-     * @return The color index of the right border.
-     */
-    public Short getRightColor() {
-        return rightColor;
-    }
-
-    /**
-     * Sets the color of the right border.
-     *
-     * @param rightColor The color index for the right border.
-     * @return This {@code CellBorderStyle} instance, for chaining.
-     */
-    public CellBorderStyle setRightColor(final Short rightColor) {
-        this.rightColor = rightColor;
-        return this;
-    }
-
-    /**
-     * Gets the style of the bottom border.
-     *
-     * @return The {@link BorderStyle} of the bottom border.
-     */
-    public BorderStyle getBottomStyle() {
-        return bottomStyle;
     }
 
     /**
@@ -213,32 +207,14 @@ public class CellBorderStyle implements Serializable {
     }
 
     /**
-     * Gets the color of the bottom border.
+     * Sets the color of the left border.
      *
-     * @return The color index of the bottom border.
-     */
-    public Short getBottomColor() {
-        return bottomColor;
-    }
-
-    /**
-     * Sets the color of the bottom border.
-     *
-     * @param bottomColor The color index for the bottom border.
+     * @param leftColor The color index for the left border.
      * @return This {@code CellBorderStyle} instance, for chaining.
      */
-    public CellBorderStyle setBottomColor(final Short bottomColor) {
-        this.bottomColor = bottomColor;
+    public CellBorderStyle setLeftColor(final Short leftColor) {
+        this.leftColor = leftColor;
         return this;
-    }
-
-    /**
-     * Gets the style of the left border.
-     *
-     * @return The {@link BorderStyle} of the left border.
-     */
-    public BorderStyle getLeftStyle() {
-        return leftStyle;
     }
 
     /**
@@ -253,22 +229,24 @@ public class CellBorderStyle implements Serializable {
     }
 
     /**
-     * Gets the color of the left border.
+     * Sets the color of the right border.
      *
-     * @return The color index of the left border.
+     * @param rightColor The color index for the right border.
+     * @return This {@code CellBorderStyle} instance, for chaining.
      */
-    public Short getLeftColor() {
-        return leftColor;
+    public CellBorderStyle setRightColor(final Short rightColor) {
+        this.rightColor = rightColor;
+        return this;
     }
 
     /**
-     * Sets the color of the left border.
+     * Sets the style of the right border.
      *
-     * @param leftColor The color index for the left border.
+     * @param rightStyle The {@link BorderStyle} for the right border.
      * @return This {@code CellBorderStyle} instance, for chaining.
      */
-    public CellBorderStyle setLeftColor(final Short leftColor) {
-        this.leftColor = leftColor;
+    public CellBorderStyle setRightStyle(final BorderStyle rightStyle) {
+        this.rightStyle = rightStyle;
         return this;
     }
 
@@ -292,6 +270,28 @@ public class CellBorderStyle implements Serializable {
         ObjectKit.accept(this.leftColor, cellStyle::setLeftBorderColor);
 
         return cellStyle;
+    }
+
+    /**
+     * Sets the color of the top border.
+     *
+     * @param topColor The color index for the top border.
+     * @return This {@code CellBorderStyle} instance, for chaining.
+     */
+    public CellBorderStyle setTopColor(final Short topColor) {
+        this.topColor = topColor;
+        return this;
+    }
+
+    /**
+     * Sets the style of the top border.
+     *
+     * @param topStyle The {@link BorderStyle} for the top border.
+     * @return This {@code CellBorderStyle} instance, for chaining.
+     */
+    public CellBorderStyle setTopStyle(final BorderStyle topStyle) {
+        this.topStyle = topStyle;
+        return this;
     }
 
 }

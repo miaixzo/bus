@@ -102,50 +102,19 @@ public class SseReader implements AutoCloseable {
     }
 
     /**
-     * Returns the value start offset for common colon-terminated fields.
-     *
-     * @param field recognized numeric field code
-     * @return byte offset immediately after that field's colon
+     * Closes this reader.
      */
-    private static int commonValueStart(final int field) {
-        return switch (field) {
-            case Normal._1 -> Normal._5;
-            case Normal._2, Normal._4 -> Normal._6;
-            case Normal._3 -> Normal._3;
-            default -> Normal._0;
-        };
-    }
-
-    /**
-     * Appends one data field.
-     *
-     * @param data  accumulator containing previously decoded data fields
-     * @param value next decoded data-field value
-     */
-    private static void appendData(final StringBuilder data, final String value) {
-        if (!data.isEmpty()) {
-            data.append(Symbol.C_LF);
+    @Override
+    public void close() {
+        if (!state.compareAndSet(ReaderState.OPEN, ReaderState.CLOSED)
+                && !state.compareAndSet(ReaderState.READING, ReaderState.CLOSED)) {
+            return;
         }
-        data.append(value);
-    }
-
-    /**
-     * Creates an event from accumulated fields.
-     *
-     * @param id          last valid event identifier, or null
-     * @param event       last event type, or null
-     * @param data        single decoded data line, or null
-     * @param dataBuilder multi-line data accumulator, or null when at most one data line was seen
-     * @param retry       last valid retry delay, or null
-     * @return immutable event containing the accumulated field values
-     */
-    private static SseEvent event(
-            final String id,
-            final String event,
-            final String data,
-            final StringBuilder dataBuilder,
-            final Duration retry) {
-        return SseEvent.of(id, event, dataBuilder == null ? data : dataBuilder.toString(), retry);
+        try {
+            input.close();
+        } catch (final IOException e) {
+            throw new SocketException("Unable to close SSE reader", e);
+        }
     }
 
     /**
@@ -228,6 +197,24 @@ public class SseReader implements AutoCloseable {
     }
 
     /**
+     * Reads events until EOF or close with low-allocation callbacks on the caller's current thread.
+     *
+     * @param handler non-null callback receiving data-bearing events and valid retry directives
+     */
+    public void readEvents(final Events handler) {
+        Assert.notNull(handler, () -> new ValidateException("SSE event handler must not be null"));
+        try {
+            readCallbacks(handler);
+        } catch (final ProtocolException | SocketException e) {
+            close();
+            throw e;
+        } catch (final RuntimeException e) {
+            close();
+            throw new InternalException("SSE event handler failed", e);
+        }
+    }
+
+    /**
      * Reads events until EOF or close on the caller's current thread.
      * <p>
      * Production loops must submit this blocking parser through their owning Dispatcher.
@@ -251,47 +238,112 @@ public class SseReader implements AutoCloseable {
     }
 
     /**
-     * Reads events until EOF or close with low-allocation callbacks on the caller's current thread.
+     * Appends one byte to the reusable line buffer.
      *
-     * @param handler non-null callback receiving data-bearing events and valid retry directives
+     * @param value unsigned byte value whose low eight bits are appended
      */
-    public void readEvents(final Events handler) {
-        Assert.notNull(handler, () -> new ValidateException("SSE event handler must not be null"));
-        try {
-            readCallbacks(handler);
-        } catch (final ProtocolException | SocketException e) {
-            close();
-            throw e;
-        } catch (final RuntimeException e) {
-            close();
-            throw new InternalException("SSE event handler failed", e);
-        }
+    private void append(final int value) {
+        ensureLine(1);
+        line[lineLength++] = (byte) value;
     }
 
     /**
-     * Closes this reader.
+     * Appends a byte range to the reusable line buffer.
+     *
+     * @param source source byte array
+     * @param start  inclusive source index
+     * @param end    exclusive source index
      */
-    @Override
-    public void close() {
-        if (!state.compareAndSet(ReaderState.OPEN, ReaderState.CLOSED)
-                && !state.compareAndSet(ReaderState.READING, ReaderState.CLOSED)) {
+    private void append(final byte[] source, final int start, final int end) {
+        final int length = end - start;
+        if (length <= 0) {
             return;
         }
-        try {
-            input.close();
-        } catch (final IOException e) {
-            throw new SocketException("Unable to close SSE reader", e);
-        }
+        ensureLine(length);
+        System.arraycopy(source, start, line, lineLength, length);
+        lineLength += length;
     }
 
     /**
-     * Returns whether the reader remains open.
+     * Appends one data field.
      *
-     * @return true while the state is opened or running
+     * @param data  accumulator containing previously decoded data fields
+     * @param value next decoded data-field value
      */
-    private boolean opened() {
-        final ReaderState current = state.get();
-        return current == ReaderState.OPEN || current == ReaderState.READING;
+    private static void appendData(final StringBuilder data, final String value) {
+        if (!data.isEmpty()) {
+            data.append(Symbol.C_LF);
+        }
+        data.append(value);
+    }
+
+    /**
+     * Finds the field separator.
+     *
+     * @param length number of valid bytes in the current line
+     * @return zero-based colon index, or -1 when the line has no colon
+     */
+    private int colon(final int length) {
+        for (int i = Normal._0; i < length; i++) {
+            if (line[i] == Symbol.C_COLON) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Returns the common SSE field code for colon-terminated field names.
+     *
+     * @param length number of valid bytes in the non-empty current line
+     * @return numeric code for a recognized field followed by a colon, or zero when no fast-path match exists
+     */
+    private int commonField(final int length) {
+        return switch (line[0]) {
+            case 'd' -> length > 4 && line[1] == 'a' && line[2] == 't' && line[3] == 'a' && line[4] == Symbol.C_COLON
+                    ? Normal._1
+                    : Normal._0;
+            case 'e' -> length > 5 && line[1] == 'v' && line[2] == 'e' && line[3] == 'n' && line[4] == 't'
+                    && line[5] == Symbol.C_COLON ? Normal._2 : Normal._0;
+            case 'i' -> length > 2 && line[1] == 'd' && line[2] == Symbol.C_COLON ? Normal._3 : Normal._0;
+            case 'r' -> length > 5 && line[1] == 'e' && line[2] == 't' && line[3] == 'r' && line[4] == 'y'
+                    && line[5] == Symbol.C_COLON ? Normal._4 : Normal._0;
+            default -> Normal._0;
+        };
+    }
+
+    /**
+     * Returns the value start offset for common colon-terminated fields.
+     *
+     * @param field recognized numeric field code
+     * @return byte offset immediately after that field's colon
+     */
+    private static int commonValueStart(final int field) {
+        return switch (field) {
+            case Normal._1 -> Normal._5;
+            case Normal._2, Normal._4 -> Normal._6;
+            case Normal._3 -> Normal._3;
+            default -> Normal._0;
+        };
+    }
+
+    /**
+     * Ensures the reusable line buffer has free space.
+     *
+     * @param additional number of bytes about to be appended
+     */
+    private void ensureLine(final int additional) {
+        final int required = lineLength + additional;
+        if (required <= line.length) {
+            return;
+        }
+        int capacity = line.length << 1;
+        while (capacity < required) {
+            capacity <<= 1;
+        }
+        final byte[] copy = new byte[capacity];
+        System.arraycopy(line, 0, copy, 0, lineLength);
+        line = copy;
     }
 
     /**
@@ -305,61 +357,120 @@ public class SseReader implements AutoCloseable {
     }
 
     /**
-     * Reads one line and maps transport failures.
+     * Creates an event from accumulated fields.
      *
-     * @return number of bytes before the CR, LF, or CRLF terminator, or -1 at EOF before any byte is read
+     * @param id          last valid event identifier, or null
+     * @param event       last event type, or null
+     * @param data        single decoded data line, or null
+     * @param dataBuilder multi-line data accumulator, or null when at most one data line was seen
+     * @param retry       last valid retry delay, or null
+     * @return immutable event containing the accumulated field values
      */
-    private int readLine() {
-        try {
-            lineLength = 0;
-            boolean read = false;
-            while (true) {
-                if (pushed >= Normal._0) {
-                    final int current = pushed;
-                    pushed = Normal.__1;
-                    read = true;
-                    if (current == Symbol.C_LF) {
-                        return lineLength;
-                    }
-                    if (current == Symbol.C_CR) {
-                        final int next = readByte();
-                        if (next >= Normal._0 && next != Symbol.C_LF) {
-                            pushed = next;
-                        }
-                        return lineLength;
-                    }
-                    append(current);
-                    continue;
-                }
-                if (inputPosition >= inputLimit) {
-                    inputLimit = fillInput();
-                    inputPosition = Normal._0;
-                    if (inputLimit <= Normal._0) {
-                        return read ? lineLength : Normal.__1;
-                    }
-                }
-                final int start = inputPosition;
-                while (inputPosition < inputLimit) {
-                    final int current = inputBuffer[inputPosition++] & 0xff;
-                    read = true;
-                    if (current == Symbol.C_LF) {
-                        append(inputBuffer, start, inputPosition - 1);
-                        return lineLength;
-                    }
-                    if (current == Symbol.C_CR) {
-                        append(inputBuffer, start, inputPosition - 1);
-                        final int next = readByte();
-                        if (next >= Normal._0 && next != Symbol.C_LF) {
-                            pushed = next;
-                        }
-                        return lineLength;
-                    }
-                }
-                append(inputBuffer, start, inputPosition);
-            }
-        } catch (final IOException e) {
-            throw new SocketException("Unable to read SSE stream", e);
+    private static SseEvent event(
+            final String id,
+            final String event,
+            final String data,
+            final StringBuilder dataBuilder,
+            final Duration retry) {
+        return SseEvent.of(id, event, dataBuilder == null ? data : dataBuilder.toString(), retry);
+    }
+
+    /**
+     * Returns the field code.
+     *
+     * @param nameEnd exclusive end offset of the field name
+     * @return numeric code for {@code data}, {@code event}, {@code id}, or {@code retry}; otherwise zero
+     */
+    private int field(final int nameEnd) {
+        return switch (nameEnd) {
+            case Normal._2 -> line[Normal._0] == 'i' && line[Normal._1] == 'd' ? Normal._3 : Normal._0;
+            case Normal._4 -> line[Normal._0] == 'd' && line[Normal._1] == 'a' && line[Normal._2] == 't'
+                    && line[Normal._3] == 'a' ? Normal._1 : Normal._0;
+            case Normal._5 -> field5();
+            default -> Normal._0;
+        };
+    }
+
+    /**
+     * Returns a five-byte field code.
+     *
+     * @return event or retry field code when the current five-byte name matches; otherwise zero
+     */
+    private int field5() {
+        if (line[Normal._0] == 'e' && line[Normal._1] == 'v' && line[Normal._2] == 'e' && line[Normal._3] == 'n'
+                && line[Normal._4] == 't') {
+            return Normal._2;
         }
+        return line[Normal._0] == 'r' && line[Normal._1] == 'e' && line[Normal._2] == 't' && line[Normal._3] == 'r'
+                && line[Normal._4] == 'y' ? Normal._4 : Normal._0;
+    }
+
+    /**
+     * Refills the reusable input buffer from the source.
+     *
+     * @return number of bytes copied into {@link #inputBuffer}, zero when no progress is made, or -1 at EOF
+     * @throws IOException when the underlying source cannot be read
+     */
+    private int fillInput() throws IOException {
+        final long read = input.read(sourceBuffer, inputBuffer.length);
+        if (read <= Normal.LONG_ZERO) {
+            return (int) read;
+        }
+        return sourceBuffer.read(inputBuffer, Normal._0, (int) read);
+    }
+
+    /**
+     * Returns whether the reader remains open.
+     *
+     * @return true while the state is opened or running
+     */
+    private boolean opened() {
+        final ReaderState current = state.get();
+        return current == ReaderState.OPEN || current == ReaderState.READING;
+    }
+
+    /**
+     * Parses retry milliseconds. Invalid values are ignored by SSE parsing.
+     *
+     * @param start inclusive retry-value offset in the current line
+     * @param end   exclusive retry-value offset in the current line
+     * @return non-negative millisecond delay, or null for empty, non-decimal, or overflowing input
+     */
+    private Duration parseRetry(final int start, final int end) {
+        if (start >= end) {
+            return null;
+        }
+        long millis = Normal.LONG_ZERO;
+        for (int i = start; i < end; i++) {
+            final int digit = line[i] - Symbol.C_ZERO;
+            if (digit < Normal._0 || digit > Normal._9 || millis > (Long.MAX_VALUE - digit) / Normal._10) {
+                return null;
+            }
+            millis = millis * Normal._10 + digit;
+        }
+        return Duration.ofMillis(millis);
+    }
+
+    /**
+     * Reads one byte.
+     *
+     * @return unsigned byte value from 0 through 255, or -1 at EOF
+     * @throws IOException when the underlying source cannot be read
+     */
+    private int readByte() throws IOException {
+        if (pushed >= Normal._0) {
+            final int current = pushed;
+            pushed = Normal.__1;
+            return current;
+        }
+        if (inputPosition >= inputLimit) {
+            inputLimit = fillInput();
+            inputPosition = Normal._0;
+            if (inputLimit <= Normal._0) {
+                return Normal.__1;
+            }
+        }
+        return inputBuffer[inputPosition++] & 0xff;
     }
 
     /**
@@ -443,150 +554,61 @@ public class SseReader implements AutoCloseable {
     }
 
     /**
-     * Reads one byte.
+     * Reads one line and maps transport failures.
      *
-     * @return unsigned byte value from 0 through 255, or -1 at EOF
-     * @throws IOException when the underlying source cannot be read
+     * @return number of bytes before the CR, LF, or CRLF terminator, or -1 at EOF before any byte is read
      */
-    private int readByte() throws IOException {
-        if (pushed >= Normal._0) {
-            final int current = pushed;
-            pushed = Normal.__1;
-            return current;
-        }
-        if (inputPosition >= inputLimit) {
-            inputLimit = fillInput();
-            inputPosition = Normal._0;
-            if (inputLimit <= Normal._0) {
-                return Normal.__1;
+    private int readLine() {
+        try {
+            lineLength = 0;
+            boolean read = false;
+            while (true) {
+                if (pushed >= Normal._0) {
+                    final int current = pushed;
+                    pushed = Normal.__1;
+                    read = true;
+                    if (current == Symbol.C_LF) {
+                        return lineLength;
+                    }
+                    if (current == Symbol.C_CR) {
+                        final int next = readByte();
+                        if (next >= Normal._0 && next != Symbol.C_LF) {
+                            pushed = next;
+                        }
+                        return lineLength;
+                    }
+                    append(current);
+                    continue;
+                }
+                if (inputPosition >= inputLimit) {
+                    inputLimit = fillInput();
+                    inputPosition = Normal._0;
+                    if (inputLimit <= Normal._0) {
+                        return read ? lineLength : Normal.__1;
+                    }
+                }
+                final int start = inputPosition;
+                while (inputPosition < inputLimit) {
+                    final int current = inputBuffer[inputPosition++] & 0xff;
+                    read = true;
+                    if (current == Symbol.C_LF) {
+                        append(inputBuffer, start, inputPosition - 1);
+                        return lineLength;
+                    }
+                    if (current == Symbol.C_CR) {
+                        append(inputBuffer, start, inputPosition - 1);
+                        final int next = readByte();
+                        if (next >= Normal._0 && next != Symbol.C_LF) {
+                            pushed = next;
+                        }
+                        return lineLength;
+                    }
+                }
+                append(inputBuffer, start, inputPosition);
             }
+        } catch (final IOException e) {
+            throw new SocketException("Unable to read SSE stream", e);
         }
-        return inputBuffer[inputPosition++] & 0xff;
-    }
-
-    /**
-     * Refills the reusable input buffer from the source.
-     *
-     * @return number of bytes copied into {@link #inputBuffer}, zero when no progress is made, or -1 at EOF
-     * @throws IOException when the underlying source cannot be read
-     */
-    private int fillInput() throws IOException {
-        final long read = input.read(sourceBuffer, inputBuffer.length);
-        if (read <= Normal.LONG_ZERO) {
-            return (int) read;
-        }
-        return sourceBuffer.read(inputBuffer, Normal._0, (int) read);
-    }
-
-    /**
-     * Appends one byte to the reusable line buffer.
-     *
-     * @param value unsigned byte value whose low eight bits are appended
-     */
-    private void append(final int value) {
-        ensureLine(1);
-        line[lineLength++] = (byte) value;
-    }
-
-    /**
-     * Appends a byte range to the reusable line buffer.
-     *
-     * @param source source byte array
-     * @param start  inclusive source index
-     * @param end    exclusive source index
-     */
-    private void append(final byte[] source, final int start, final int end) {
-        final int length = end - start;
-        if (length <= 0) {
-            return;
-        }
-        ensureLine(length);
-        System.arraycopy(source, start, line, lineLength, length);
-        lineLength += length;
-    }
-
-    /**
-     * Ensures the reusable line buffer has free space.
-     *
-     * @param additional number of bytes about to be appended
-     */
-    private void ensureLine(final int additional) {
-        final int required = lineLength + additional;
-        if (required <= line.length) {
-            return;
-        }
-        int capacity = line.length << 1;
-        while (capacity < required) {
-            capacity <<= 1;
-        }
-        final byte[] copy = new byte[capacity];
-        System.arraycopy(line, 0, copy, 0, lineLength);
-        line = copy;
-    }
-
-    /**
-     * Finds the field separator.
-     *
-     * @param length number of valid bytes in the current line
-     * @return zero-based colon index, or -1 when the line has no colon
-     */
-    private int colon(final int length) {
-        for (int i = Normal._0; i < length; i++) {
-            if (line[i] == Symbol.C_COLON) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    /**
-     * Returns the common SSE field code for colon-terminated field names.
-     *
-     * @param length number of valid bytes in the non-empty current line
-     * @return numeric code for a recognized field followed by a colon, or zero when no fast-path match exists
-     */
-    private int commonField(final int length) {
-        return switch (line[0]) {
-            case 'd' -> length > 4 && line[1] == 'a' && line[2] == 't' && line[3] == 'a' && line[4] == Symbol.C_COLON
-                    ? Normal._1
-                    : Normal._0;
-            case 'e' -> length > 5 && line[1] == 'v' && line[2] == 'e' && line[3] == 'n' && line[4] == 't'
-                    && line[5] == Symbol.C_COLON ? Normal._2 : Normal._0;
-            case 'i' -> length > 2 && line[1] == 'd' && line[2] == Symbol.C_COLON ? Normal._3 : Normal._0;
-            case 'r' -> length > 5 && line[1] == 'e' && line[2] == 't' && line[3] == 'r' && line[4] == 'y'
-                    && line[5] == Symbol.C_COLON ? Normal._4 : Normal._0;
-            default -> Normal._0;
-        };
-    }
-
-    /**
-     * Returns the field code.
-     *
-     * @param nameEnd exclusive end offset of the field name
-     * @return numeric code for {@code data}, {@code event}, {@code id}, or {@code retry}; otherwise zero
-     */
-    private int field(final int nameEnd) {
-        return switch (nameEnd) {
-            case Normal._2 -> line[Normal._0] == 'i' && line[Normal._1] == 'd' ? Normal._3 : Normal._0;
-            case Normal._4 -> line[Normal._0] == 'd' && line[Normal._1] == 'a' && line[Normal._2] == 't'
-                    && line[Normal._3] == 'a' ? Normal._1 : Normal._0;
-            case Normal._5 -> field5();
-            default -> Normal._0;
-        };
-    }
-
-    /**
-     * Returns a five-byte field code.
-     *
-     * @return event or retry field code when the current five-byte name matches; otherwise zero
-     */
-    private int field5() {
-        if (line[Normal._0] == 'e' && line[Normal._1] == 'v' && line[Normal._2] == 'e' && line[Normal._3] == 'n'
-                && line[Normal._4] == 't') {
-            return Normal._2;
-        }
-        return line[Normal._0] == 'r' && line[Normal._1] == 'e' && line[Normal._2] == 't' && line[Normal._3] == 'r'
-                && line[Normal._4] == 'y' ? Normal._4 : Normal._0;
     }
 
     /**
@@ -611,28 +633,6 @@ public class SseReader implements AutoCloseable {
             return new String(line, start, end - start, Charset.ISO_8859_1);
         }
         return ByteString.of(line, start, end - start).string(Charset.UTF_8);
-    }
-
-    /**
-     * Parses retry milliseconds. Invalid values are ignored by SSE parsing.
-     *
-     * @param start inclusive retry-value offset in the current line
-     * @param end   exclusive retry-value offset in the current line
-     * @return non-negative millisecond delay, or null for empty, non-decimal, or overflowing input
-     */
-    private Duration parseRetry(final int start, final int end) {
-        if (start >= end) {
-            return null;
-        }
-        long millis = Normal.LONG_ZERO;
-        for (int i = start; i < end; i++) {
-            final int digit = line[i] - Symbol.C_ZERO;
-            if (digit < Normal._0 || digit > Normal._9 || millis > (Long.MAX_VALUE - digit) / Normal._10) {
-                return null;
-            }
-            millis = millis * Normal._10 + digit;
-        }
-        return Duration.ofMillis(millis);
     }
 
     /**

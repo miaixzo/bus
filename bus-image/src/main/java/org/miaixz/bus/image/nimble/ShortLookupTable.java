@@ -72,6 +72,55 @@ public class ShortLookupTable extends LookupTable {
     }
 
     /**
+     * Adjusts the output bit depth of this lookup table.
+     *
+     * @param outBits the new output bit depth
+     * @return this lookup table for chaining
+     */
+    @Override
+    public LookupTable adjustOutBits(int outBits) {
+        int diff = outBits - this.outBits;
+        if (diff != 0) {
+            short[] lut = this.lut;
+            if (diff < 0) {
+                diff = -diff;
+                for (int i = 0; i < lut.length; i++)
+                    lut[i] = (short) ((lut[i] & 0xffff) >> diff);
+            } else {
+                for (int i = 0; i < lut.length; i++)
+                    lut[i] <<= diff;
+            }
+            this.outBits = outBits;
+        }
+        return this;
+    }
+
+    /**
+     * Combines this lookup table with another.
+     *
+     * @param other the other lookup table to combine with
+     * @return this lookup table for chaining
+     */
+    @Override
+    public LookupTable combine(LookupTable other) {
+        short[] lut = this.lut;
+        other.lookup(lut, 0, lut, 0, lut.length);
+        this.outBits = other.outBits;
+        return this;
+    }
+
+    /**
+     * Inverts this lookup table.
+     */
+    @Override
+    public void inverse() {
+        short[] lut = this.lut;
+        int maxOut = (1 << outBits) - 1;
+        for (int i = 0; i < lut.length; i++)
+            lut[i] = (short) (maxOut - lut[i]);
+    }
+
+    /**
      * Gets the length of the lookup table.
      *
      * @return the length of the lookup table
@@ -79,17 +128,6 @@ public class ShortLookupTable extends LookupTable {
     @Override
     public int length() {
         return lut.length;
-    }
-
-    /**
-     * Calculates the lookup table index for a given pixel value, applying the offset and clamping the result.
-     *
-     * @param pixel The input pixel value.
-     * @return The calculated index within the bounds of the LUT array.
-     */
-    private int index(int pixel) {
-        int index = inBits.valueOf(pixel) - offset;
-        return Math.min(Math.max(0, index), lut.length - 1);
     }
 
     /**
@@ -153,52 +191,14 @@ public class ShortLookupTable extends LookupTable {
     }
 
     /**
-     * Adjusts the output bit depth of this lookup table.
+     * Calculates the lookup table index for a given pixel value, applying the offset and clamping the result.
      *
-     * @param outBits the new output bit depth
-     * @return this lookup table for chaining
+     * @param pixel The input pixel value.
+     * @return The calculated index within the bounds of the LUT array.
      */
-    @Override
-    public LookupTable adjustOutBits(int outBits) {
-        int diff = outBits - this.outBits;
-        if (diff != 0) {
-            short[] lut = this.lut;
-            if (diff < 0) {
-                diff = -diff;
-                for (int i = 0; i < lut.length; i++)
-                    lut[i] = (short) ((lut[i] & 0xffff) >> diff);
-            } else {
-                for (int i = 0; i < lut.length; i++)
-                    lut[i] <<= diff;
-            }
-            this.outBits = outBits;
-        }
-        return this;
-    }
-
-    /**
-     * Inverts this lookup table.
-     */
-    @Override
-    public void inverse() {
-        short[] lut = this.lut;
-        int maxOut = (1 << outBits) - 1;
-        for (int i = 0; i < lut.length; i++)
-            lut[i] = (short) (maxOut - lut[i]);
-    }
-
-    /**
-     * Combines this lookup table with another.
-     *
-     * @param other the other lookup table to combine with
-     * @return this lookup table for chaining
-     */
-    @Override
-    public LookupTable combine(LookupTable other) {
-        short[] lut = this.lut;
-        other.lookup(lut, 0, lut, 0, lut.length);
-        this.outBits = other.outBits;
-        return this;
+    private int index(int pixel) {
+        int index = inBits.valueOf(pixel) - offset;
+        return Math.min(Math.max(0, index), lut.length - 1);
     }
 
 }

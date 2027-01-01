@@ -36,7 +36,6 @@ import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.MaskBit;
-import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.text.CharsBacker;
 import org.miaixz.bus.core.xyz.*;
 
@@ -62,6 +61,31 @@ import org.miaixz.bus.core.xyz.*;
 public class IPv4 {
 
     /**
+     * The default IPv4 loopback address.
+     */
+    public static final String LOOPBACK_ADDRESS = "127.0.0.1";
+
+    /**
+     * The unspecified IPv4 address, also used for wildcard local binding.
+     */
+    public static final String UNSPECIFIED_ADDRESS = "0.0.0.0";
+
+    /**
+     * The IPv4 limited broadcast address.
+     */
+    public static final String LIMITED_BROADCAST_ADDRESS = "255.255.255.255";
+
+    /**
+     * The largest unsigned value in the IPv4 address space.
+     */
+    public static final long MAX_ADDRESS_VALUE = 0xffffffffL;
+
+    /**
+     * The last address in the special-purpose This Network block, {@code 0.0.0.0/8}.
+     */
+    public static final String THIS_NETWORK_MAX_ADDRESS = "0.255.255.255";
+
+    /**
      * Shape of a decimal IPv4 literal with one to four components.
      */
     private static final java.util.regex.Pattern LITERAL_PATTERN = java.util.regex.Pattern
@@ -76,22 +100,22 @@ public class IPv4 {
     /**
      * The numeric value of the default localhost IP address (127.0.0.1).
      */
-    public static final long LOCAL_IP_NUM = IPv4.ipv4ToLong(Protocol.HOST_IPV4);
+    public static final long LOCAL_IP_NUM = IPv4.ipv4ToLong(LOOPBACK_ADDRESS);
 
     /**
      * The minimum numeric value for an IPv4 address (0.0.0.0).
      */
-    public static final long IPV4_NUM_MIN = IPv4.ipv4ToLong(Protocol.IPV4_STR_MIN);
+    public static final long IPV4_NUM_MIN = IPv4.ipv4ToLong(UNSPECIFIED_ADDRESS);
 
     /**
-     * The minimum numeric value for an unused IPv4 address (0.0.0.0).
+     * The minimum numeric value of the IPv4 This Network block.
      */
-    public static final long IPV4_UNUSED_NUM_MIN = IPv4.ipv4ToLong(Protocol.IPV4_STR_MIN);
+    public static final long IPV4_UNUSED_NUM_MIN = IPV4_NUM_MIN;
 
     /**
-     * The maximum numeric value for an unused IPv4 address (0.255.255.255).
+     * The maximum numeric value of the IPv4 This Network block.
      */
-    public static final long IPV4_UNUSED_NUM_MAX = IPv4.ipv4ToLong(Protocol.IPV4_UNUSED_STR_MAX);
+    public static final long IPV4_UNUSED_NUM_MAX = IPv4.ipv4ToLong(THIS_NETWORK_MAX_ADDRESS);
 
     /**
      * The minimum possible mask bit length for IPv4 (0 represents no mask).
@@ -498,29 +522,129 @@ public class IPv4 {
     }
 
     /**
-     * Gets the cached hostname of the local machine. Note: This method can trigger a reverse DNS lookup, which may
-     * cause a delay depending on network conditions.
+     * Builds an {@link InetSocketAddress} from a host string and a default port. If the host string contains a port, it
+     * will be used; otherwise, the default port is used.
      *
-     * @return The hostname.
+     * @param host        The host string (e.g., "127.0.0.1" or "localhost:8080").
+     * @param defaultPort The default port to use if none is specified in the host string.
+     * @return A new {@link InetSocketAddress}.
      */
-    public static String getLocalHostName() {
-        if (null == localhostName) {
-            synchronized (IPv4.class) {
-                if (null == localhostName) {
-                    localhostName = NetKit.getAddressName(getLocalhostDirectly());
-                }
-            }
+    public static InetSocketAddress buildInetSocketAddress(String host, final int defaultPort) {
+        if (StringKit.isBlank(host)) {
+            host = LOOPBACK_ADDRESS;
         }
-        return localhostName;
+
+        final String targetHost;
+        final int port;
+        final int index = host.indexOf(Symbol.COLON);
+        if (index != -1) {
+            targetHost = host.substring(0, index);
+            port = Integer.parseInt(host.substring(index + 1));
+        } else {
+            targetHost = host;
+            port = defaultPort;
+        }
+
+        return new InetSocketAddress(targetHost, port);
     }
 
     /**
-     * Gets the MAC address of the network interface associated with the default local IPv4 address.
+     * Calculates the number of IP addresses in a given range.
      *
-     * @return The MAC address string.
+     * @param fromIp The starting IP address (inclusive).
+     * @param toIp   The ending IP address (inclusive).
+     * @return The number of IPs in the range.
      */
-    public static String getLocalMacAddress() {
-        return NetKit.getMacAddress(getLocalhost());
+    public static int countByIpRange(final String fromIp, final String toIp) {
+        return countByIpRange(ipv4ToLong(fromIp), ipv4ToLong(toIp));
+    }
+
+    /**
+     * Calculates the number of IP addresses in a given range.
+     *
+     * @param fromIp The starting IP address as a long.
+     * @param toIp   The ending IP address as a long.
+     * @return The number of IPs in the range.
+     */
+    public static int countByIpRange(final long fromIp, final long toIp) {
+        Assert.isTrue(fromIp <= toIp, "Start IP must be less than or equal to end IP!");
+        return (int) (toIp - fromIp + 1);
+    }
+
+    /**
+     * Calculates the total number of addresses in a subnet.
+     *
+     * @param maskBit The mask bit length (1-32).
+     * @param isAll   If {@code true}, returns the total number of addresses. If {@code false}, returns the number of
+     *                usable host addresses (total - 2).
+     * @return The number of addresses.
+     */
+    public static int countByMaskBit(final int maskBit, final boolean isAll) {
+        Assert.isTrue(
+                maskBit >= IPV4_MASK_BIT_VALID_MIN && maskBit <= IPV4_MASK_BIT_MAX,
+                "Unsupported mask bit: {}",
+                maskBit);
+        if (maskBit == IPV4_MASK_BIT_MAX && !isAll) {
+            return 0;
+        }
+        final int count = 1 << (IPV4_MASK_BIT_MAX - maskBit);
+        return isAll ? count : count - 2;
+    }
+
+    /**
+     * Formats an IP address and a netmask into CIDR notation.
+     *
+     * @param ip   The IP address in dot-decimal notation.
+     * @param mask The subnet mask in dot-decimal notation.
+     * @return The CIDR string (e.g., "192.168.1.101/24").
+     */
+    public static String formatIpBlock(final String ip, final String mask) {
+        return ip + Symbol.SLASH + getMaskBitByMask(mask);
+    }
+
+    /**
+     * Gets the starting IP address of a subnet.
+     *
+     * @param ip      An IP address within the subnet.
+     * @param maskBit The mask bit length.
+     * @return The starting IP address as a long.
+     */
+    public static long getBeginIpLong(final String ip, final int maskBit) {
+        assertMaskBitValid(maskBit);
+        return ipv4ToLong(ip) & MaskBit.getMaskIpLong(maskBit);
+    }
+
+    /**
+     * Gets the starting IP address of a subnet.
+     *
+     * @param ip      An IP address within the subnet.
+     * @param maskBit The mask bit length.
+     * @return The starting IP address as a string.
+     */
+    public static String getBeginIpString(final String ip, final int maskBit) {
+        return longToIpv4(getBeginIpLong(ip, maskBit));
+    }
+
+    /**
+     * Gets the ending (broadcast) IP address of a subnet.
+     *
+     * @param ip      An IP address within the subnet.
+     * @param maskBit The mask bit length.
+     * @return The ending IP address as a long.
+     */
+    public static long getEndIpLong(final String ip, final int maskBit) {
+        return getBeginIpLong(ip, maskBit) + (MAX_ADDRESS_VALUE & ~MaskBit.getMaskIpLong(maskBit));
+    }
+
+    /**
+     * Gets the ending (broadcast) IP address of a subnet.
+     *
+     * @param ip      An IP address within the subnet.
+     * @param maskBit The mask bit length.
+     * @return The ending IP address as a string.
+     */
+    public static String getEndIpString(final String ip, final int maskBit) {
+        return longToIpv4(getEndIpLong(ip, maskBit));
     }
 
     /**
@@ -579,41 +703,168 @@ public class IPv4 {
     }
 
     /**
-     * Builds an {@link InetSocketAddress} from a host string and a default port. If the host string contains a port, it
-     * will be used; otherwise, the default port is used.
+     * Gets the cached hostname of the local machine. Note: This method can trigger a reverse DNS lookup, which may
+     * cause a delay depending on network conditions.
      *
-     * @param host        The host string (e.g., "127.0.0.1" or "localhost:8080").
-     * @param defaultPort The default port to use if none is specified in the host string.
-     * @return A new {@link InetSocketAddress}.
+     * @return The hostname.
      */
-    public static InetSocketAddress buildInetSocketAddress(String host, final int defaultPort) {
-        if (StringKit.isBlank(host)) {
-            host = Protocol.HOST_IPV4;
+    public static String getLocalHostName() {
+        if (null == localhostName) {
+            synchronized (IPv4.class) {
+                if (null == localhostName) {
+                    localhostName = NetKit.getAddressName(getLocalhostDirectly());
+                }
+            }
         }
-
-        final String targetHost;
-        final int port;
-        final int index = host.indexOf(Symbol.COLON);
-        if (index != -1) {
-            targetHost = host.substring(0, index);
-            port = Integer.parseInt(host.substring(index + 1));
-        } else {
-            targetHost = host;
-            port = defaultPort;
-        }
-
-        return new InetSocketAddress(targetHost, port);
+        return localhostName;
     }
 
     /**
-     * Formats an IP address and a netmask into CIDR notation.
+     * Gets the MAC address of the network interface associated with the default local IPv4 address.
      *
-     * @param ip   The IP address in dot-decimal notation.
-     * @param mask The subnet mask in dot-decimal notation.
-     * @return The CIDR string (e.g., "192.168.1.101/24").
+     * @return The MAC address string.
      */
-    public static String formatIpBlock(final String ip, final String mask) {
-        return ip + Symbol.SLASH + getMaskBitByMask(mask);
+    public static String getLocalMacAddress() {
+        return NetKit.getMacAddress(getLocalhost());
+    }
+
+    /**
+     * Converts a dot-decimal subnet mask to its bit length (e.g., "255.255.255.0" -> 24).
+     *
+     * @param mask The subnet mask in dot-decimal notation.
+     * @return The mask bit length.
+     * @throws IllegalArgumentException if the mask is invalid.
+     */
+    public static int getMaskBitByMask(final String mask) {
+        final Integer maskBit = MaskBit.getMaskBit(mask);
+        Assert.notNull(maskBit, "Invalid netmask: {}", mask);
+        return maskBit;
+    }
+
+    /**
+     * Calculates the subnet mask for a given IP range.
+     *
+     * @param fromIp The starting IP address (inclusive).
+     * @param toIp   The ending IP address (inclusive).
+     * @return The subnet mask in dot-decimal notation.
+     */
+    public static String getMaskByIpRange(final String fromIp, final String toIp) {
+        final long toIpLong = ipv4ToLong(toIp);
+        final long fromIpLong = ipv4ToLong(fromIp);
+        Assert.isTrue(fromIpLong <= toIpLong, "Start IP must be less than or equal to end IP!");
+
+        return StringKit.builder(15).append(255 - getPartOfIp(toIpLong, 1) + getPartOfIp(fromIpLong, 1))
+                .append(Symbol.C_DOT).append(255 - getPartOfIp(toIpLong, 2) + getPartOfIp(fromIpLong, 2))
+                .append(Symbol.C_DOT).append(255 - getPartOfIp(toIpLong, 3) + getPartOfIp(fromIpLong, 3))
+                .append(Symbol.C_DOT).append(255 - getPartOfIp(toIpLong, 4) + getPartOfIp(fromIpLong, 4)).toString();
+    }
+
+    /**
+     * Converts a mask bit length to its dot-decimal subnet mask string (e.g., 24 -> "255.255.255.0").
+     *
+     * @param maskBit The mask bit length (1-32).
+     * @return The subnet mask string.
+     */
+    public static String getMaskByMaskBit(final int maskBit) {
+        assertMaskBitValid(maskBit);
+        return MaskBit.get(maskBit);
+    }
+
+    /**
+     * Gets a specific octet from the long representation of an IP address.
+     *
+     * @param ip       The IP address as a long.
+     * @param position The position of the octet (1-4).
+     * @return The decimal value of the octet.
+     */
+    public static int getPartOfIp(final long ip, final int position) {
+        return switch (position) {
+            case 1 -> (int) (ip >> 24) & 0xFF;
+            case 2 -> (int) (ip >> 16) & 0xFF;
+            case 3 -> (int) (ip >> 8) & 0xFF;
+            case 4 -> (int) ip & 0xFF;
+            default -> throw new IllegalArgumentException("Illegal position of ip Long: " + position);
+        };
+    }
+
+    /**
+     * Converts a dot-decimal IPv4 address string to its long representation.
+     *
+     * @param strIp The IP address in dot-decimal notation.
+     * @return The long representation of the IP address.
+     */
+    public static long ipv4ToLong(final String strIp) {
+        final Matcher matcher = Pattern.IPV4_PATTERN.matcher(strIp);
+        Assert.isTrue(matcher.matches(), "Invalid IPv4 address: {}", strIp);
+        return matchAddress(matcher);
+    }
+
+    /**
+     * Checks if the given IPv4 address is a private (internal) network address.
+     *
+     * @param ipAddress The IP address in dot-decimal notation.
+     * @return {@code true} if it is an internal IP.
+     */
+    public static boolean isInnerIP(final String ipAddress) {
+        return isInnerIP(ipv4ToLong(ipAddress));
+    }
+
+    /**
+     * Checks if the given IPv4 address is a private (internal) network address.
+     *
+     * @param ipNum The IP address as a long.
+     * @return {@code true} if it is an internal IP.
+     */
+    public static boolean isInnerIP(final long ipNum) {
+        return isBetween(ipNum, IPV4_A_PRIVATE_NUM_MIN, IPV4_A_PRIVATE_NUM_MAX)
+                || isBetween(ipNum, IPV4_B_PRIVATE_NUM_MIN, IPV4_B_PRIVATE_NUM_MAX)
+                || isBetween(ipNum, IPV4_C_PRIVATE_NUM_MIN, IPV4_C_PRIVATE_NUM_MAX)
+                || isBetween(ipNum, IPV4_LOOPBACK_NUM_MIN, IPV4_LOOPBACK_NUM_MAX);
+    }
+
+    /**
+     * Checks if a given mask bit length is valid for IPv4.
+     *
+     * @param maskBit The mask bit length (0-32).
+     * @return {@code true} if the mask bit is valid.
+     */
+    public static boolean isMaskBitValid(final int maskBit) {
+        return maskBit >= IPV4_MASK_BIT_MIN && maskBit <= IPV4_MASK_BIT_MAX;
+    }
+
+    /**
+     * Checks if a given string is a valid subnet mask.
+     *
+     * @param mask The mask string in dot-decimal notation.
+     * @return {@code true} if the mask is valid.
+     */
+    public static boolean isMaskValid(final String mask) {
+        return MaskBit.getMaskBit(mask) != null;
+    }
+
+    /**
+     * Checks if the given IPv4 address is a public network address.
+     *
+     * @param ipAddress The IP address in dot-decimal notation.
+     * @return {@code true} if it is a public IP.
+     */
+    public static boolean isPublicIP(final String ipAddress) {
+        return isPublicIP(ipv4ToLong(ipAddress));
+    }
+
+    /**
+     * Checks if the given IPv4 address is a public network address.
+     *
+     * @param ipNum The IP address as a long.
+     * @return {@code true} if it is a public IP.
+     */
+    public static boolean isPublicIP(final long ipNum) {
+        return isBetween(ipNum, IPV4_A_PUBLIC_1_NUM_MIN, IPV4_A_PUBLIC_1_NUM_MAX)
+                || isBetween(ipNum, IPV4_A_PUBLIC_2_NUM_MIN, IPV4_A_PUBLIC_2_NUM_MAX)
+                || isBetween(ipNum, IPV4_B_PUBLIC_1_NUM_MIN, IPV4_B_PUBLIC_1_NUM_MAX)
+                || isBetween(ipNum, IPV4_B_PUBLIC_2_NUM_MIN, IPV4_B_PUBLIC_2_NUM_MAX)
+                || isBetween(ipNum, IPV4_C_PUBLIC_1_NUM_MIN, IPV4_C_PUBLIC_1_NUM_MAX)
+                || isBetween(ipNum, IPV4_C_PUBLIC_2_NUM_MIN, IPV4_C_PUBLIC_2_NUM_MAX);
     }
 
     /**
@@ -708,15 +959,30 @@ public class IPv4 {
     }
 
     /**
-     * Converts a dot-decimal IPv4 address string to its long representation.
+     * Checks if an IP address matches a wildcard pattern (e.g., '192.168.1.*').
      *
-     * @param strIp The IP address in dot-decimal notation.
-     * @return The long representation of the IP address.
+     * @param wildcard  The wildcard pattern.
+     * @param ipAddress The IP address to check.
+     * @return {@code true} if the IP address matches the pattern.
      */
-    public static long ipv4ToLong(final String strIp) {
-        final Matcher matcher = Pattern.IPV4_PATTERN.matcher(strIp);
-        Assert.isTrue(matcher.matches(), "Invalid IPv4 address: {}", strIp);
-        return matchAddress(matcher);
+    public static boolean matches(final String wildcard, final String ipAddress) {
+        if (!PatternKit.isMatch(Pattern.IPV4_PATTERN, ipAddress)) {
+            return false;
+        }
+
+        final String[] wildcardSegments = CharsBacker.splitToArray(wildcard, Symbol.DOT);
+        final String[] ipSegments = CharsBacker.splitToArray(ipAddress, Symbol.DOT);
+
+        if (wildcardSegments.length != ipSegments.length) {
+            return false;
+        }
+
+        for (int i = 0; i < wildcardSegments.length; i++) {
+            if (!Symbol.STAR.equals(wildcardSegments[i]) && !wildcardSegments[i].equals(ipSegments[i])) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -792,6 +1058,42 @@ public class IPv4 {
     }
 
     /**
+     * Asserts that a mask bit length is valid for IPv4.
+     *
+     * @param maskBit The mask bit length.
+     */
+    private static void assertMaskBitValid(final int maskBit) {
+        Assert.isTrue(isMaskBitValid(maskBit), "Invalid maskBit: {}", maskBit);
+    }
+
+    /**
+     * Checks if a given IP is within a specified range (inclusive).
+     *
+     * @param userIp The IP to check.
+     * @param begin  The start of the range.
+     * @param end    The end of the range.
+     * @return {@code true} if the IP is within the range.
+     */
+    private static boolean isBetween(final long userIp, final long begin, final long end) {
+        return (userIp >= begin) && (userIp <= end);
+    }
+
+    /**
+     * Converts a regex {@link Matcher} group for an IPv4 address to a long.
+     *
+     * @param matcher The matcher that has successfully matched an IPv4 pattern.
+     * @return The long representation of the IP.
+     */
+    private static long matchAddress(final Matcher matcher) {
+        long addr = 0;
+        addr |= Long.parseLong(matcher.group(1)) << 24;
+        addr |= Long.parseLong(matcher.group(2)) << 16;
+        addr |= Long.parseLong(matcher.group(3)) << 8;
+        addr |= Long.parseLong(matcher.group(4));
+        return addr;
+    }
+
+    /**
      * Parses validated decimal components in abbreviated literal notation.
      *
      * @param parts The one to three address components.
@@ -812,284 +1114,6 @@ public class IPv4 {
             address |= octet << ((Integer.BYTES - Normal._1 - i) * Byte.SIZE);
         }
         return ByteBuffer.allocate(Integer.BYTES).putInt((int) address).array();
-    }
-
-    /**
-     * Gets the starting IP address of a subnet.
-     *
-     * @param ip      An IP address within the subnet.
-     * @param maskBit The mask bit length.
-     * @return The starting IP address as a string.
-     */
-    public static String getBeginIpString(final String ip, final int maskBit) {
-        return longToIpv4(getBeginIpLong(ip, maskBit));
-    }
-
-    /**
-     * Gets the starting IP address of a subnet.
-     *
-     * @param ip      An IP address within the subnet.
-     * @param maskBit The mask bit length.
-     * @return The starting IP address as a long.
-     */
-    public static long getBeginIpLong(final String ip, final int maskBit) {
-        assertMaskBitValid(maskBit);
-        return ipv4ToLong(ip) & MaskBit.getMaskIpLong(maskBit);
-    }
-
-    /**
-     * Gets the ending (broadcast) IP address of a subnet.
-     *
-     * @param ip      An IP address within the subnet.
-     * @param maskBit The mask bit length.
-     * @return The ending IP address as a string.
-     */
-    public static String getEndIpString(final String ip, final int maskBit) {
-        return longToIpv4(getEndIpLong(ip, maskBit));
-    }
-
-    /**
-     * Gets the ending (broadcast) IP address of a subnet.
-     *
-     * @param ip      An IP address within the subnet.
-     * @param maskBit The mask bit length.
-     * @return The ending IP address as a long.
-     */
-    public static long getEndIpLong(final String ip, final int maskBit) {
-        return getBeginIpLong(ip, maskBit) + (Protocol.IPV4_NUM_MAX & ~MaskBit.getMaskIpLong(maskBit));
-    }
-
-    /**
-     * Converts a dot-decimal subnet mask to its bit length (e.g., "255.255.255.0" -> 24).
-     *
-     * @param mask The subnet mask in dot-decimal notation.
-     * @return The mask bit length.
-     * @throws IllegalArgumentException if the mask is invalid.
-     */
-    public static int getMaskBitByMask(final String mask) {
-        final Integer maskBit = MaskBit.getMaskBit(mask);
-        Assert.notNull(maskBit, "Invalid netmask: {}", mask);
-        return maskBit;
-    }
-
-    /**
-     * Calculates the total number of addresses in a subnet.
-     *
-     * @param maskBit The mask bit length (1-32).
-     * @param isAll   If {@code true}, returns the total number of addresses. If {@code false}, returns the number of
-     *                usable host addresses (total - 2).
-     * @return The number of addresses.
-     */
-    public static int countByMaskBit(final int maskBit, final boolean isAll) {
-        Assert.isTrue(
-                maskBit >= IPV4_MASK_BIT_VALID_MIN && maskBit <= IPV4_MASK_BIT_MAX,
-                "Unsupported mask bit: {}",
-                maskBit);
-        if (maskBit == IPV4_MASK_BIT_MAX && !isAll) {
-            return 0;
-        }
-        final int count = 1 << (IPV4_MASK_BIT_MAX - maskBit);
-        return isAll ? count : count - 2;
-    }
-
-    /**
-     * Converts a mask bit length to its dot-decimal subnet mask string (e.g., 24 -> "255.255.255.0").
-     *
-     * @param maskBit The mask bit length (1-32).
-     * @return The subnet mask string.
-     */
-    public static String getMaskByMaskBit(final int maskBit) {
-        assertMaskBitValid(maskBit);
-        return MaskBit.get(maskBit);
-    }
-
-    /**
-     * Calculates the subnet mask for a given IP range.
-     *
-     * @param fromIp The starting IP address (inclusive).
-     * @param toIp   The ending IP address (inclusive).
-     * @return The subnet mask in dot-decimal notation.
-     */
-    public static String getMaskByIpRange(final String fromIp, final String toIp) {
-        final long toIpLong = ipv4ToLong(toIp);
-        final long fromIpLong = ipv4ToLong(fromIp);
-        Assert.isTrue(fromIpLong <= toIpLong, "Start IP must be less than or equal to end IP!");
-
-        return StringKit.builder(15).append(255 - getPartOfIp(toIpLong, 1) + getPartOfIp(fromIpLong, 1))
-                .append(Symbol.C_DOT).append(255 - getPartOfIp(toIpLong, 2) + getPartOfIp(fromIpLong, 2))
-                .append(Symbol.C_DOT).append(255 - getPartOfIp(toIpLong, 3) + getPartOfIp(fromIpLong, 3))
-                .append(Symbol.C_DOT).append(255 - getPartOfIp(toIpLong, 4) + getPartOfIp(fromIpLong, 4)).toString();
-    }
-
-    /**
-     * Calculates the number of IP addresses in a given range.
-     *
-     * @param fromIp The starting IP address (inclusive).
-     * @param toIp   The ending IP address (inclusive).
-     * @return The number of IPs in the range.
-     */
-    public static int countByIpRange(final String fromIp, final String toIp) {
-        return countByIpRange(ipv4ToLong(fromIp), ipv4ToLong(toIp));
-    }
-
-    /**
-     * Calculates the number of IP addresses in a given range.
-     *
-     * @param fromIp The starting IP address as a long.
-     * @param toIp   The ending IP address as a long.
-     * @return The number of IPs in the range.
-     */
-    public static int countByIpRange(final long fromIp, final long toIp) {
-        Assert.isTrue(fromIp <= toIp, "Start IP must be less than or equal to end IP!");
-        return (int) (toIp - fromIp + 1);
-    }
-
-    /**
-     * Checks if a given string is a valid subnet mask.
-     *
-     * @param mask The mask string in dot-decimal notation.
-     * @return {@code true} if the mask is valid.
-     */
-    public static boolean isMaskValid(final String mask) {
-        return MaskBit.getMaskBit(mask) != null;
-    }
-
-    /**
-     * Checks if a given mask bit length is valid for IPv4.
-     *
-     * @param maskBit The mask bit length (0-32).
-     * @return {@code true} if the mask bit is valid.
-     */
-    public static boolean isMaskBitValid(final int maskBit) {
-        return maskBit >= IPV4_MASK_BIT_MIN && maskBit <= IPV4_MASK_BIT_MAX;
-    }
-
-    /**
-     * Checks if the given IPv4 address is a private (internal) network address.
-     *
-     * @param ipAddress The IP address in dot-decimal notation.
-     * @return {@code true} if it is an internal IP.
-     */
-    public static boolean isInnerIP(final String ipAddress) {
-        return isInnerIP(ipv4ToLong(ipAddress));
-    }
-
-    /**
-     * Checks if the given IPv4 address is a private (internal) network address.
-     *
-     * @param ipNum The IP address as a long.
-     * @return {@code true} if it is an internal IP.
-     */
-    public static boolean isInnerIP(final long ipNum) {
-        return isBetween(ipNum, IPV4_A_PRIVATE_NUM_MIN, IPV4_A_PRIVATE_NUM_MAX)
-                || isBetween(ipNum, IPV4_B_PRIVATE_NUM_MIN, IPV4_B_PRIVATE_NUM_MAX)
-                || isBetween(ipNum, IPV4_C_PRIVATE_NUM_MIN, IPV4_C_PRIVATE_NUM_MAX)
-                || isBetween(ipNum, IPV4_LOOPBACK_NUM_MIN, IPV4_LOOPBACK_NUM_MAX);
-    }
-
-    /**
-     * Checks if the given IPv4 address is a public network address.
-     *
-     * @param ipAddress The IP address in dot-decimal notation.
-     * @return {@code true} if it is a public IP.
-     */
-    public static boolean isPublicIP(final String ipAddress) {
-        return isPublicIP(ipv4ToLong(ipAddress));
-    }
-
-    /**
-     * Checks if the given IPv4 address is a public network address.
-     *
-     * @param ipNum The IP address as a long.
-     * @return {@code true} if it is a public IP.
-     */
-    public static boolean isPublicIP(final long ipNum) {
-        return isBetween(ipNum, IPV4_A_PUBLIC_1_NUM_MIN, IPV4_A_PUBLIC_1_NUM_MAX)
-                || isBetween(ipNum, IPV4_A_PUBLIC_2_NUM_MIN, IPV4_A_PUBLIC_2_NUM_MAX)
-                || isBetween(ipNum, IPV4_B_PUBLIC_1_NUM_MIN, IPV4_B_PUBLIC_1_NUM_MAX)
-                || isBetween(ipNum, IPV4_B_PUBLIC_2_NUM_MIN, IPV4_B_PUBLIC_2_NUM_MAX)
-                || isBetween(ipNum, IPV4_C_PUBLIC_1_NUM_MIN, IPV4_C_PUBLIC_1_NUM_MAX)
-                || isBetween(ipNum, IPV4_C_PUBLIC_2_NUM_MIN, IPV4_C_PUBLIC_2_NUM_MAX);
-    }
-
-    /**
-     * Gets a specific octet from the long representation of an IP address.
-     *
-     * @param ip       The IP address as a long.
-     * @param position The position of the octet (1-4).
-     * @return The decimal value of the octet.
-     */
-    public static int getPartOfIp(final long ip, final int position) {
-        return switch (position) {
-            case 1 -> (int) (ip >> 24) & 0xFF;
-            case 2 -> (int) (ip >> 16) & 0xFF;
-            case 3 -> (int) (ip >> 8) & 0xFF;
-            case 4 -> (int) ip & 0xFF;
-            default -> throw new IllegalArgumentException("Illegal position of ip Long: " + position);
-        };
-    }
-
-    /**
-     * Checks if an IP address matches a wildcard pattern (e.g., '192.168.1.*').
-     *
-     * @param wildcard  The wildcard pattern.
-     * @param ipAddress The IP address to check.
-     * @return {@code true} if the IP address matches the pattern.
-     */
-    public static boolean matches(final String wildcard, final String ipAddress) {
-        if (!PatternKit.isMatch(Pattern.IPV4_PATTERN, ipAddress)) {
-            return false;
-        }
-
-        final String[] wildcardSegments = CharsBacker.splitToArray(wildcard, Symbol.DOT);
-        final String[] ipSegments = CharsBacker.splitToArray(ipAddress, Symbol.DOT);
-
-        if (wildcardSegments.length != ipSegments.length) {
-            return false;
-        }
-
-        for (int i = 0; i < wildcardSegments.length; i++) {
-            if (!Symbol.STAR.equals(wildcardSegments[i]) && !wildcardSegments[i].equals(ipSegments[i])) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Converts a regex {@link Matcher} group for an IPv4 address to a long.
-     *
-     * @param matcher The matcher that has successfully matched an IPv4 pattern.
-     * @return The long representation of the IP.
-     */
-    private static long matchAddress(final Matcher matcher) {
-        long addr = 0;
-        addr |= Long.parseLong(matcher.group(1)) << 24;
-        addr |= Long.parseLong(matcher.group(2)) << 16;
-        addr |= Long.parseLong(matcher.group(3)) << 8;
-        addr |= Long.parseLong(matcher.group(4));
-        return addr;
-    }
-
-    /**
-     * Checks if a given IP is within a specified range (inclusive).
-     *
-     * @param userIp The IP to check.
-     * @param begin  The start of the range.
-     * @param end    The end of the range.
-     * @return {@code true} if the IP is within the range.
-     */
-    private static boolean isBetween(final long userIp, final long begin, final long end) {
-        return (userIp >= begin) && (userIp <= end);
-    }
-
-    /**
-     * Asserts that a mask bit length is valid for IPv4.
-     *
-     * @param maskBit The mask bit length.
-     */
-    private static void assertMaskBitValid(final int maskBit) {
-        Assert.isTrue(isMaskBitValid(maskBit), "Invalid maskBit: {}", maskBit);
     }
 
 }

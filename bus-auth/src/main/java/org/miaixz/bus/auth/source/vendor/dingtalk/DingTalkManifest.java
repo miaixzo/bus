@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -38,7 +37,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares DingTalk's frozen browser-login, account-login, and enterprise directory Source variants.
@@ -217,10 +215,19 @@ public class DingTalkManifest implements VendorManifest<DingTalkOptions> {
     private static final VendorManifest.Variant OAUTH2_VARIANT = new VendorManifest.Variant(ID, OAUTH2, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("openid"),
             targets(
-                    fixed("https://login.dingtalk.com/oauth2/auth", Http.Method.GET, Endpoint.Authentication.NONE),
-                    fixed("https://api.dingtalk.com/v1.0/oauth2/userAccessToken", Http.Method.POST, CLIENT_SECRET_JSON),
-                    fixed("https://api.dingtalk.com/v1.0/contact/users/me", Http.Method.GET, DINGTALK_ACCESS_TOKEN),
-                    fixed(
+                    VendorTargets.Fixed.of(
+                            "https://login.dingtalk.com/oauth2/auth",
+                            Http.Method.GET,
+                            Endpoint.Authentication.NONE),
+                    VendorTargets.Fixed.of(
+                            "https://api.dingtalk.com/v1.0/oauth2/userAccessToken",
+                            Http.Method.POST,
+                            CLIENT_SECRET_JSON),
+                    VendorTargets.Fixed.of(
+                            "https://api.dingtalk.com/v1.0/contact/users/me",
+                            Http.Method.GET,
+                            DINGTALK_ACCESS_TOKEN),
+                    VendorTargets.Fixed.of(
                             "https://api.dingtalk.com/v1.0/oauth2/userAccessToken",
                             Http.Method.POST,
                             CLIENT_SECRET_JSON)),
@@ -232,12 +239,12 @@ public class DingTalkManifest implements VendorManifest<DingTalkOptions> {
     private static final VendorManifest.Variant ACCOUNT_VARIANT = new VendorManifest.Variant(ID, ACCOUNT,
             Protocol.HTTPS, VendorManifest.Pkce.DISABLED, Credential.Type.SHARED_SECRET, List.of("snsapi_login"),
             targets(
-                    fixed(
+                    VendorTargets.Fixed.of(
                             "https://oapi.dingtalk.com/connect/oauth2/sns_authorize",
                             Http.Method.GET,
                             Endpoint.Authentication.NONE),
                     null,
-                    fixed(
+                    VendorTargets.Fixed.of(
                             "https://oapi.dingtalk.com/sns/getuserinfo_bycode",
                             Http.Method.POST,
                             Endpoint.Authentication.NONE),
@@ -249,8 +256,12 @@ public class DingTalkManifest implements VendorManifest<DingTalkOptions> {
      */
     private static final VendorManifest.Variant REALM_VARIANT = new VendorManifest.Variant(ID, ENTERPRISE,
             Protocol.HTTPS, VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
-            new VendorTargets(Optional.empty(), Optional.of(
-                    fixed("https://api.dingtalk.com/v1.0/oauth2/accessToken", Http.Method.POST, CLIENT_SECRET_JSON)),
+            new VendorTargets(Optional.empty(),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
+                                    "https://api.dingtalk.com/v1.0/oauth2/accessToken",
+                                    Http.Method.POST,
+                                    CLIENT_SECRET_JSON)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.empty(), Optional.empty(), managementTargets()),
             REALM_CAPABILITIES, List.of());
@@ -260,108 +271,6 @@ public class DingTalkManifest implements VendorManifest<DingTalkOptions> {
      */
     public DingTalkManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Returns the frozen DingTalk Realm coverage description.
-     *
-     * @return immutable Realm description
-     */
-    static Realm.Description realmDescription() {
-        return REALM_DESCRIPTION;
-    }
-
-    /**
-     * Creates the ordered official DingTalk management target map.
-     *
-     * @return immutable-by-construction management target declarations
-     */
-    private static Map<String, VendorTargets.Target> managementTargets() {
-        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
-        final VendorTargets.Target user = fixed(
-                "https://oapi.dingtalk.com/topapi/v2/user/get",
-                Http.Method.POST,
-                Endpoint.Authentication.NONE);
-        targets.put(Builder.REALM_USERS, user);
-        targets.put(Builder.REALM_USER, user);
-        targets.put(
-                Builder.REALM_ORGANIZATIONS,
-                fixed(
-                        "https://oapi.dingtalk.com/topapi/v2/department/listsub",
-                        Http.Method.POST,
-                        Endpoint.Authentication.NONE));
-        targets.put(
-                Builder.REALM_ORGANIZATION_USERS,
-                fixed("https://oapi.dingtalk.com/topapi/user/listid", Http.Method.POST, Endpoint.Authentication.NONE));
-        targets.put(
-                Builder.REALM_ROLES,
-                fixed("https://oapi.dingtalk.com/topapi/role/list", Http.Method.POST, Endpoint.Authentication.NONE));
-        targets.put(
-                Builder.REALM_ROLE_MEMBERS,
-                fixed(
-                        "https://oapi.dingtalk.com/topapi/role/simplelist",
-                        Http.Method.POST,
-                        Endpoint.Authentication.NONE));
-        return targets;
-    }
-
-    /**
-     * Creates the complete endpoint set used by either DingTalk variant.
-     *
-     * @param authorization fixed authorization endpoint
-     * @param token         fixed token endpoint, or {@code null}
-     * @param userInfo      fixed current-user endpoint
-     * @param refresh       fixed refresh endpoint, or {@code null}
-     * @return immutable endpoint set
-     */
-    private static VendorTargets targets(
-            final VendorTargets.Fixed authorization,
-            final VendorTargets.Fixed token,
-            final VendorTargets.Fixed userInfo,
-            final VendorTargets.Fixed refresh) {
-        return new VendorTargets(Optional.of(authorization), Optional.ofNullable(token), Optional.of(userInfo),
-                Optional.ofNullable(refresh), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty());
-    }
-
-    /**
-     * Creates one fixed credential-free HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
-    }
-
-    /**
-     * Creates one immutable registered DingTalk wire deviation.
-     *
-     * @param operation    affected operation
-     * @param location     exact wire location
-     * @param vendorName   exact DingTalk field name
-     * @param standardName corresponding standard field, or {@code null}
-     * @param mediaType    exact representation when applicable
-     * @param method       exact HTTP method
-     * @param enveloped    whether DingTalk wraps the result
-     * @return immutable deviation declaration
-     */
-    private static VendorDeviation deviation(
-            final String operation,
-            final VendorDeviation.Location location,
-            final String vendorName,
-            final String standardName,
-            final Optional<MediaType> mediaType,
-            final Http.Method method,
-            final boolean enveloped) {
-        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
-                method, enveloped);
     }
 
     /**
@@ -394,16 +303,6 @@ public class DingTalkManifest implements VendorManifest<DingTalkOptions> {
     }
 
     /**
-     * Returns the stable DingTalk platform identifier.
-     *
-     * @return stable DingTalk routing identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
      * Returns non-sensitive DingTalk presentation metadata.
      *
      * @return immutable DingTalk management metadata
@@ -411,16 +310,6 @@ public class DingTalkManifest implements VendorManifest<DingTalkOptions> {
     @Override
     public Scheme.Metadata metadata() {
         return new Scheme.Metadata("DingTalk", "DingTalk login and enterprise directory access", "dingtalk");
-    }
-
-    /**
-     * Returns all DingTalk variants in stable management order.
-     *
-     * @return delegated OAuth 2.0, account-login, then enterprise manifests
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(OAUTH2_VARIANT, ACCOUNT_VARIANT, REALM_VARIANT);
     }
 
     /**
@@ -442,6 +331,116 @@ public class DingTalkManifest implements VendorManifest<DingTalkOptions> {
             return REALM_VARIANT;
         }
         throw new ValidateException("DingTalk Vendor variant is not supported");
+    }
+
+    /**
+     * Returns all DingTalk variants in stable management order.
+     *
+     * @return delegated OAuth 2.0, account-login, then enterprise manifests
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(OAUTH2_VARIANT, ACCOUNT_VARIANT, REALM_VARIANT);
+    }
+
+    /**
+     * Returns the stable DingTalk platform identifier.
+     *
+     * @return stable DingTalk routing identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
+     * Returns the frozen DingTalk Realm coverage description.
+     *
+     * @return immutable Realm description
+     */
+    static Realm.Description realmDescription() {
+        return REALM_DESCRIPTION;
+    }
+
+    /**
+     * Creates one immutable registered DingTalk wire deviation.
+     *
+     * @param operation    affected operation
+     * @param location     exact wire location
+     * @param vendorName   exact DingTalk field name
+     * @param standardName corresponding standard field, or {@code null}
+     * @param mediaType    exact representation when applicable
+     * @param method       exact HTTP method
+     * @param enveloped    whether DingTalk wraps the result
+     * @return immutable deviation declaration
+     */
+    private static VendorDeviation deviation(
+            final String operation,
+            final VendorDeviation.Location location,
+            final String vendorName,
+            final String standardName,
+            final Optional<MediaType> mediaType,
+            final Http.Method method,
+            final boolean enveloped) {
+        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
+                method, enveloped);
+    }
+
+    /**
+     * Creates the ordered official DingTalk management target map.
+     *
+     * @return immutable-by-construction management target declarations
+     */
+    private static Map<String, VendorTargets.Target> managementTargets() {
+        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
+        final VendorTargets.Target user = VendorTargets.Fixed
+                .of("https://oapi.dingtalk.com/topapi/v2/user/get", Http.Method.POST, Endpoint.Authentication.NONE);
+        targets.put(Builder.REALM_USERS, user);
+        targets.put(Builder.REALM_USER, user);
+        targets.put(
+                Builder.REALM_ORGANIZATIONS,
+                VendorTargets.Fixed.of(
+                        "https://oapi.dingtalk.com/topapi/v2/department/listsub",
+                        Http.Method.POST,
+                        Endpoint.Authentication.NONE));
+        targets.put(
+                Builder.REALM_ORGANIZATION_USERS,
+                VendorTargets.Fixed.of(
+                        "https://oapi.dingtalk.com/topapi/user/listid",
+                        Http.Method.POST,
+                        Endpoint.Authentication.NONE));
+        targets.put(
+                Builder.REALM_ROLES,
+                VendorTargets.Fixed.of(
+                        "https://oapi.dingtalk.com/topapi/role/list",
+                        Http.Method.POST,
+                        Endpoint.Authentication.NONE));
+        targets.put(
+                Builder.REALM_ROLE_MEMBERS,
+                VendorTargets.Fixed.of(
+                        "https://oapi.dingtalk.com/topapi/role/simplelist",
+                        Http.Method.POST,
+                        Endpoint.Authentication.NONE));
+        return targets;
+    }
+
+    /**
+     * Creates the complete endpoint set used by either DingTalk variant.
+     *
+     * @param authorization fixed authorization endpoint
+     * @param token         fixed token endpoint, or {@code null}
+     * @param userInfo      fixed current-user endpoint
+     * @param refresh       fixed refresh endpoint, or {@code null}
+     * @return immutable endpoint set
+     */
+    private static VendorTargets targets(
+            final VendorTargets.Fixed authorization,
+            final VendorTargets.Fixed token,
+            final VendorTargets.Fixed userInfo,
+            final VendorTargets.Fixed refresh) {
+        return new VendorTargets(Optional.of(authorization), Optional.ofNullable(token), Optional.of(userInfo),
+                Optional.ofNullable(refresh), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty());
     }
 
 }

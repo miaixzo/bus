@@ -32,7 +32,7 @@ import org.miaixz.bus.opencv.core.MatOfInt;
 import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 
 /**
- * Represents the NativeJLSImageWriter type.
+ * ImageIO writer that validates sample layout and configures native JPEG-LS encoding.
  *
  * @author Kimi Liu
  */
@@ -55,41 +55,6 @@ public class NativeJLSImageWriter extends AbstractNativeImageWriter {
     @Override
     public ImageWriteParam getDefaultWriteParam() {
         return new JPEGLSImageWriteParam(getLocale());
-    }
-
-    /**
-     * Gets the codec name.
-     *
-     * @return the codec name.
-     */
-    @Override
-    String codecName() {
-        return "JPEG-LS";
-    }
-
-    /**
-     * Validates the write parameters.
-     *
-     * @param param the write param.
-     * @param desc  the image descriptor.
-     */
-    @Override
-    void validate(ImageWriteParam param, ImageDescriptor desc) {
-        rejectChromaSubsampledLossless(param.isCompressionLossless(), desc.getPhotometricInterpretation());
-    }
-
-    /**
-     * Converts the image to a native matrix.
-     *
-     * @param image the image.
-     * @param param the write param.
-     * @param desc  the image descriptor.
-     * @return the native matrix.
-     */
-    @Override
-    ImageCV toMat(RenderedImage image, ImageWriteParam param, ImageDescriptor desc) {
-        // Band interleaved mode (PlanarConfiguration = 1) is converted to pixel interleaved.
-        return ImageConversion.toMat(image, param.getSourceRegion(), false);
     }
 
     /**
@@ -133,6 +98,41 @@ public class NativeJLSImageWriter extends AbstractNativeImageWriter {
         params[Imgcodecs.DICOM_PARAM_COLOR_MODEL] = monochromeOrRgb(channels); // Photometric interpretation
         params[Imgcodecs.DICOM_PARAM_JPEGLS_LOSSY_ERROR] = jpeglsNLE; // Lossy error for JPEG-LS
         return new MatOfInt(params);
+    }
+
+    /**
+     * Gets the codec name.
+     *
+     * @return the codec name.
+     */
+    @Override
+    String codecName() {
+        return "JPEG-LS";
+    }
+
+    /**
+     * Converts the image to a native matrix.
+     *
+     * @param image the image.
+     * @param param the write param.
+     * @param desc  the image descriptor.
+     * @return the native matrix.
+     */
+    @Override
+    ImageCV toMat(RenderedImage image, ImageWriteParam param, ImageDescriptor desc) {
+        // Band interleaved mode (PlanarConfiguration = 1) is converted to pixel interleaved.
+        return ImageConversion.toMat(image, param.getSourceRegion(), false);
+    }
+
+    /**
+     * Validates the write parameters.
+     *
+     * @param param the write param.
+     * @param desc  the image descriptor.
+     */
+    @Override
+    void validate(ImageWriteParam param, ImageDescriptor desc) {
+        rejectChromaSubsampledLossless(param.isCompressionLossless(), desc.getPhotometricInterpretation());
     }
 
 }

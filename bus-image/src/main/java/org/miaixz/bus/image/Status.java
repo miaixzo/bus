@@ -445,23 +445,59 @@ public class Status {
     }
 
     /**
-     * Checks if the given status code represents a "Pending" state.
+     * Adds a DICOM matching key parameter to the list.
      *
-     * @param status The DICOM status code to check.
-     * @return {@code true} if the status is {@link #Pending} or {@link #PendingWarning}, {@code false} otherwise.
+     * @param param The {@link ImageParam} used as a matching key.
      */
-    public static boolean isPending(int status) {
-        return (status & Pending) == Pending;
+    public void addDicomMatchingKeys(ImageParam param) {
+        if (param != null) {
+            this.dicomMatchingKeys.add(param);
+        }
     }
 
     /**
-     * Checks if the given status code is a final error status.
+     * Adds a DICOM response attribute set to the list of responses.
      *
-     * @param status The DICOM status code to check.
-     * @return {@code true} if the status is not success, cancel, pending, or unknown.
+     * @param dicomRSP The {@link Attributes} object from a DICOM response.
      */
-    public static boolean isFailure(int status) {
-        return !isPending(status) && status != -1 && status != Success && status != Cancel;
+    public void addDicomRSP(Attributes dicomRSP) {
+        if (dicomRSP != null) {
+            this.dicomRSP.add(dicomRSP);
+        }
+    }
+
+    /**
+     * Records the processing timestamps for the operation. Assumes no separate connection time.
+     *
+     * @param startTimeStamp The timestamp (in milliseconds since epoch) when the data transfer started.
+     * @param endTimeStamp   The timestamp (in milliseconds since epoch) when the data transfer ended.
+     */
+    public void addProcessTime(long startTimeStamp, long endTimeStamp) {
+        addProcessTime(0, startTimeStamp, endTimeStamp);
+    }
+
+    /**
+     * Records the processing timestamps for the operation from epoch millisecond values.
+     *
+     * @param connectionTimeStamp The timestamp (in milliseconds since epoch) when the connection was established. Can
+     *                            be 0 if not applicable.
+     * @param startTimeStamp      The timestamp (in milliseconds since epoch) when the data transfer started. Can be 0
+     *                            if not applicable.
+     * @param endTimeStamp        The timestamp (in milliseconds since epoch) when the data transfer ended. Can be 0 if
+     *                            not applicable.
+     */
+    public void addProcessTime(long connectionTimeStamp, long startTimeStamp, long endTimeStamp) {
+        if (connectionTimeStamp > 0) {
+            setStartConnectionDateTime(
+                    Instant.ofEpochMilli(connectionTimeStamp).atZone(ZoneId.systemDefault()).toLocalDateTime());
+        }
+        if (startTimeStamp > 0) {
+            setStartTransferDateTime(
+                    Instant.ofEpochMilli(startTimeStamp).atZone(ZoneId.systemDefault()).toLocalDateTime());
+        }
+        if (endTimeStamp > 0) {
+            setEndTransferDateTime(Instant.ofEpochMilli(endTimeStamp).atZone(ZoneId.systemDefault()).toLocalDateTime());
+        }
     }
 
     /**
@@ -550,77 +586,21 @@ public class Status {
     }
 
     /**
-     * Gets the DICOM status code. If a progress object is available, its status is returned; otherwise, the status of
-     * this object is returned.
+     * Gets the total size in bytes of the data transferred.
      *
-     * @return The DICOM status code of the process.
+     * @return The size in bytes.
      */
-    public int getStatus() {
-        if (progress != null && progress.getAttributes() != null) {
-            return progress.getStatus();
-        }
-        return status;
+    public long getBytesSize() {
+        return bytesSize;
     }
 
     /**
-     * Sets the DICOM status code.
+     * Gets the list of DICOM parameters used as matching keys.
      *
-     * @param status The DICOM status code of the process.
+     * @return A list of {@link ImageParam}.
      */
-    public void setStatus(int status) {
-        this.status = status;
-        if (progress != null) {
-            Attributes attributes = progress.getAttributes();
-            if (attributes != null) {
-                attributes.setInt(Tag.Status, VR.US, status);
-            }
-        }
-    }
-
-    /**
-     * Returns a defensive copy of the rejected query options.
-     *
-     * @return the options rejected during association negotiation
-     */
-    public synchronized EnumSet<QueryOption> getRejectedQueryOptions() {
-        return EnumSet.copyOf(rejectedQueryOptions);
-    }
-
-    /**
-     * Records the query options rejected during association negotiation.
-     *
-     * @param options the rejected options
-     */
-    public synchronized void setRejectedQueryOptions(EnumSet<QueryOption> options) {
-        rejectedQueryOptions.clear();
-        rejectedQueryOptions.addAll(options);
-    }
-
-    /**
-     * Gets the synchronized status message.
-     *
-     * @return The status message.
-     */
-    public synchronized String getMessage() {
-        return message;
-    }
-
-    /**
-     * Sets the synchronized status message.
-     *
-     * @param message The status message.
-     */
-    public synchronized void setMessage(String message) {
-        this.message = message;
-    }
-
-    /**
-     * Gets the progress tracker for the operation.
-     *
-     * @return The {@link ImageProgress} object, or null if not set.
-     */
-    public ImageProgress getProgress() {
-        return progress;
+    public List<ImageParam> getDicomMatchingKeys() {
+        return List.copyOf(dicomMatchingKeys);
     }
 
     /**
@@ -633,12 +613,30 @@ public class Status {
     }
 
     /**
-     * Gets the list of DICOM parameters used as matching keys.
+     * Gets the end time of the data transfer.
      *
-     * @return A list of {@link ImageParam}.
+     * @return The transfer end {@link LocalDateTime}.
      */
-    public List<ImageParam> getDicomMatchingKeys() {
-        return List.copyOf(dicomMatchingKeys);
+    public LocalDateTime getEndTransferDateTime() {
+        return endTransferDateTime;
+    }
+
+    /**
+     * Gets the detailed error message.
+     *
+     * @return The error message string.
+     */
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    /**
+     * Gets the synchronized status message.
+     *
+     * @return The status message.
+     */
+    public synchronized String getMessage() {
+        return message;
     }
 
     /**
@@ -652,6 +650,93 @@ public class Status {
             return Duration.between(startTransferDateTime.atZone(zone), endTransferDateTime.atZone(zone));
         }
         return null;
+    }
+
+    /**
+     * Gets the progress tracker for the operation.
+     *
+     * @return The {@link ImageProgress} object, or null if not set.
+     */
+    public ImageProgress getProgress() {
+        return progress;
+    }
+
+    /**
+     * Returns a defensive copy of the rejected query options.
+     *
+     * @return the options rejected during association negotiation
+     */
+    public synchronized EnumSet<QueryOption> getRejectedQueryOptions() {
+        return EnumSet.copyOf(rejectedQueryOptions);
+    }
+
+    /**
+     * Gets the start time of the network connection.
+     *
+     * @return The connection start {@link LocalDateTime}.
+     */
+    public LocalDateTime getStartConnectionDateTime() {
+        return startConnectionDateTime;
+    }
+
+    /**
+     * Gets the start time of the data transfer.
+     *
+     * @return The transfer start {@link LocalDateTime}.
+     */
+    public LocalDateTime getStartTransferDateTime() {
+        return startTransferDateTime;
+    }
+
+    /**
+     * Gets the DICOM status code. If a progress object is available, its status is returned; otherwise, the status of
+     * this object is returned.
+     *
+     * @return The DICOM status code of the process.
+     */
+    public int getStatus() {
+        if (progress != null && progress.getAttributes() != null) {
+            return progress.getStatus();
+        }
+        return status;
+    }
+
+    /**
+     * Checks if the current status is cancel.
+     *
+     * @return {@code true} if current status is cancel.
+     */
+    public boolean isCanceled() {
+        return getStatus() == Cancel;
+    }
+
+    /**
+     * Checks if the given status code is a final error status.
+     *
+     * @param status The DICOM status code to check.
+     * @return {@code true} if the status is not success, cancel, pending, or unknown.
+     */
+    public static boolean isFailure(int status) {
+        return !isPending(status) && status != -1 && status != Success && status != Cancel;
+    }
+
+    /**
+     * Checks if the current status is a final error status.
+     *
+     * @return {@code true} if current status is a final error.
+     */
+    public boolean isFailure() {
+        return isFailure(getStatus());
+    }
+
+    /**
+     * Checks if the given status code represents a "Pending" state.
+     *
+     * @param status The DICOM status code to check.
+     * @return {@code true} if the status is {@link #Pending} or {@link #PendingWarning}, {@code false} otherwise.
+     */
+    public static boolean isPending(int status) {
+        return (status & Pending) == Pending;
     }
 
     /**
@@ -673,48 +758,12 @@ public class Status {
     }
 
     /**
-     * Checks if the current status is cancel.
+     * Sets the total size in bytes of the data transferred.
      *
-     * @return {@code true} if current status is cancel.
+     * @param bytesSize The size in bytes.
      */
-    public boolean isCanceled() {
-        return getStatus() == Cancel;
-    }
-
-    /**
-     * Checks if the current status is a final error status.
-     *
-     * @return {@code true} if current status is a final error.
-     */
-    public boolean isFailure() {
-        return isFailure(getStatus());
-    }
-
-    /**
-     * Gets the start time of the data transfer.
-     *
-     * @return The transfer start {@link LocalDateTime}.
-     */
-    public LocalDateTime getStartTransferDateTime() {
-        return startTransferDateTime;
-    }
-
-    /**
-     * Sets the start time of the data transfer.
-     *
-     * @param startTransferDateTime The transfer start {@link LocalDateTime}.
-     */
-    public void setStartTransferDateTime(LocalDateTime startTransferDateTime) {
-        this.startTransferDateTime = startTransferDateTime;
-    }
-
-    /**
-     * Gets the end time of the data transfer.
-     *
-     * @return The transfer end {@link LocalDateTime}.
-     */
-    public LocalDateTime getEndTransferDateTime() {
-        return endTransferDateTime;
+    public void setBytesSize(long bytesSize) {
+        this.bytesSize = bytesSize;
     }
 
     /**
@@ -727,12 +776,31 @@ public class Status {
     }
 
     /**
-     * Gets the start time of the network connection.
+     * Sets the detailed error message.
      *
-     * @return The connection start {@link LocalDateTime}.
+     * @param errorMessage The error message string.
      */
-    public LocalDateTime getStartConnectionDateTime() {
-        return startConnectionDateTime;
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
+    }
+
+    /**
+     * Sets the synchronized status message.
+     *
+     * @param message The status message.
+     */
+    public synchronized void setMessage(String message) {
+        this.message = message;
+    }
+
+    /**
+     * Records the query options rejected during association negotiation.
+     *
+     * @param options the rejected options
+     */
+    public synchronized void setRejectedQueryOptions(EnumSet<QueryOption> options) {
+        rejectedQueryOptions.clear();
+        rejectedQueryOptions.addAll(options);
     }
 
     /**
@@ -745,94 +813,26 @@ public class Status {
     }
 
     /**
-     * Gets the detailed error message.
+     * Sets the start time of the data transfer.
      *
-     * @return The error message string.
+     * @param startTransferDateTime The transfer start {@link LocalDateTime}.
      */
-    public String getErrorMessage() {
-        return errorMessage;
+    public void setStartTransferDateTime(LocalDateTime startTransferDateTime) {
+        this.startTransferDateTime = startTransferDateTime;
     }
 
     /**
-     * Sets the detailed error message.
+     * Sets the DICOM status code.
      *
-     * @param errorMessage The error message string.
+     * @param status The DICOM status code of the process.
      */
-    public void setErrorMessage(String errorMessage) {
-        this.errorMessage = errorMessage;
-    }
-
-    /**
-     * Gets the total size in bytes of the data transferred.
-     *
-     * @return The size in bytes.
-     */
-    public long getBytesSize() {
-        return bytesSize;
-    }
-
-    /**
-     * Sets the total size in bytes of the data transferred.
-     *
-     * @param bytesSize The size in bytes.
-     */
-    public void setBytesSize(long bytesSize) {
-        this.bytesSize = bytesSize;
-    }
-
-    /**
-     * Adds a DICOM response attribute set to the list of responses.
-     *
-     * @param dicomRSP The {@link Attributes} object from a DICOM response.
-     */
-    public void addDicomRSP(Attributes dicomRSP) {
-        if (dicomRSP != null) {
-            this.dicomRSP.add(dicomRSP);
-        }
-    }
-
-    /**
-     * Adds a DICOM matching key parameter to the list.
-     *
-     * @param param The {@link ImageParam} used as a matching key.
-     */
-    public void addDicomMatchingKeys(ImageParam param) {
-        if (param != null) {
-            this.dicomMatchingKeys.add(param);
-        }
-    }
-
-    /**
-     * Records the processing timestamps for the operation. Assumes no separate connection time.
-     *
-     * @param startTimeStamp The timestamp (in milliseconds since epoch) when the data transfer started.
-     * @param endTimeStamp   The timestamp (in milliseconds since epoch) when the data transfer ended.
-     */
-    public void addProcessTime(long startTimeStamp, long endTimeStamp) {
-        addProcessTime(0, startTimeStamp, endTimeStamp);
-    }
-
-    /**
-     * Records the processing timestamps for the operation from epoch millisecond values.
-     *
-     * @param connectionTimeStamp The timestamp (in milliseconds since epoch) when the connection was established. Can
-     *                            be 0 if not applicable.
-     * @param startTimeStamp      The timestamp (in milliseconds since epoch) when the data transfer started. Can be 0
-     *                            if not applicable.
-     * @param endTimeStamp        The timestamp (in milliseconds since epoch) when the data transfer ended. Can be 0 if
-     *                            not applicable.
-     */
-    public void addProcessTime(long connectionTimeStamp, long startTimeStamp, long endTimeStamp) {
-        if (connectionTimeStamp > 0) {
-            setStartConnectionDateTime(
-                    Instant.ofEpochMilli(connectionTimeStamp).atZone(ZoneId.systemDefault()).toLocalDateTime());
-        }
-        if (startTimeStamp > 0) {
-            setStartTransferDateTime(
-                    Instant.ofEpochMilli(startTimeStamp).atZone(ZoneId.systemDefault()).toLocalDateTime());
-        }
-        if (endTimeStamp > 0) {
-            setEndTransferDateTime(Instant.ofEpochMilli(endTimeStamp).atZone(ZoneId.systemDefault()).toLocalDateTime());
+    public void setStatus(int status) {
+        this.status = status;
+        if (progress != null) {
+            Attributes attributes = progress.getAttributes();
+            if (attributes != null) {
+                attributes.setInt(Tag.Status, VR.US, status);
+            }
         }
     }
 

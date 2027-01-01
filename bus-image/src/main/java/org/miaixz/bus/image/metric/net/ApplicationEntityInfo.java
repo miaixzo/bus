@@ -28,7 +28,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.metric.Connection;
 
 /**
- * Represents the ApplicationEntityInfo type.
+ * Discoverable AE metadata, including title aliases, connections, supported roles and installation state.
  *
  * @author Kimi Liu
  */
@@ -95,75 +95,13 @@ public class ApplicationEntityInfo implements Serializable {
     }
 
     /**
-     * Gets the installed.
+     * Returns the string representation.
      *
-     * @return the installed.
+     * @return the string representation.
      */
-    public Boolean getInstalled() {
-        return installed;
-    }
-
-    /**
-     * Sets the installed.
-     *
-     * @param installed the installed.
-     */
-    public void setInstalled(Boolean installed) {
-        this.installed = installed;
-    }
-
-    /**
-     * Gets the other ae title.
-     *
-     * @return the other ae title.
-     */
-    public String[] getOtherAETitle() {
-        return otherAETitle;
-    }
-
-    /**
-     * Sets the other ae title.
-     *
-     * @param otherAETitle the other ae title.
-     */
-    public void setOtherAETitle(String[] otherAETitle) {
-        this.otherAETitle = otherAETitle;
-    }
-
-    /**
-     * Gets the device name.
-     *
-     * @return the device name.
-     */
-    public String getDeviceName() {
-        return deviceName;
-    }
-
-    /**
-     * Sets the device name.
-     *
-     * @param deviceName the device name.
-     */
-    public void setDeviceName(String deviceName) {
-        this.deviceName = deviceName;
-    }
-
-    /**
-     * Gets the description.
-     *
-     * @return the description.
-     */
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description.
-     */
-    public void setDescription(String description) {
-        this.description = description;
+    @Override
+    public String toString() {
+        return "ApplicationEntityInfo[dicomAETitle=" + aet + Symbol.BRACKET_RIGHT;
     }
 
     /**
@@ -176,48 +114,12 @@ public class ApplicationEntityInfo implements Serializable {
     }
 
     /**
-     * Sets the ae title.
-     *
-     * @param aet the aet.
-     */
-    public void setAETitle(String aet) {
-        this.aet = aet;
-    }
-
-    /**
      * Gets the application clusters.
      *
      * @return the application clusters.
      */
     public String[] getApplicationClusters() {
         return applicationClusters;
-    }
-
-    /**
-     * Sets the application clusters.
-     *
-     * @param applicationClusters the application clusters.
-     */
-    public void setApplicationClusters(String[] applicationClusters) {
-        this.applicationClusters = applicationClusters;
-    }
-
-    /**
-     * Gets the association initiator.
-     *
-     * @return the association initiator.
-     */
-    public Boolean getAssociationInitiator() {
-        return associationInitiator;
-    }
-
-    /**
-     * Sets the association initiator.
-     *
-     * @param associationInitiator the association initiator.
-     */
-    public void setAssociationInitiator(Boolean associationInitiator) {
-        this.associationInitiator = associationInitiator;
     }
 
     /**
@@ -230,12 +132,12 @@ public class ApplicationEntityInfo implements Serializable {
     }
 
     /**
-     * Sets the association acceptor.
+     * Gets the association initiator.
      *
-     * @param associationAcceptor the association acceptor.
+     * @return the association initiator.
      */
-    public void setAssociationAcceptor(Boolean associationAcceptor) {
-        this.associationAcceptor = associationAcceptor;
+    public Boolean getAssociationInitiator() {
+        return associationInitiator;
     }
 
     /**
@@ -248,12 +150,102 @@ public class ApplicationEntityInfo implements Serializable {
     }
 
     /**
+     * Gets the description.
+     *
+     * @return the description.
+     */
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Gets the device name.
+     *
+     * @return the device name.
+     */
+    public String getDeviceName() {
+        return deviceName;
+    }
+
+    /**
      * Gets the hl7 application name.
      *
      * @return the hl7 application name.
      */
     public String getHl7ApplicationName() {
         return hl7ApplicationName;
+    }
+
+    /**
+     * Gets the installed.
+     *
+     * @return the installed.
+     */
+    public Boolean getInstalled() {
+        return installed;
+    }
+
+    /**
+     * Gets the other ae title.
+     *
+     * @return the other ae title.
+     */
+    public String[] getOtherAETitle() {
+        return otherAETitle;
+    }
+
+    /**
+     * Sets the ae title.
+     *
+     * @param aet the aet.
+     */
+    public void setAETitle(String aet) {
+        this.aet = aet;
+    }
+
+    /**
+     * Sets the application clusters.
+     *
+     * @param applicationClusters the application clusters.
+     */
+    public void setApplicationClusters(String[] applicationClusters) {
+        this.applicationClusters = applicationClusters;
+    }
+
+    /**
+     * Sets the association acceptor.
+     *
+     * @param associationAcceptor the association acceptor.
+     */
+    public void setAssociationAcceptor(Boolean associationAcceptor) {
+        this.associationAcceptor = associationAcceptor;
+    }
+
+    /**
+     * Sets the association initiator.
+     *
+     * @param associationInitiator the association initiator.
+     */
+    public void setAssociationInitiator(Boolean associationInitiator) {
+        this.associationInitiator = associationInitiator;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description.
+     */
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the device name.
+     *
+     * @param deviceName the device name.
+     */
+    public void setDeviceName(String deviceName) {
+        this.deviceName = deviceName;
     }
 
     /**
@@ -266,13 +258,21 @@ public class ApplicationEntityInfo implements Serializable {
     }
 
     /**
-     * Returns the string representation.
+     * Sets the installed.
      *
-     * @return the string representation.
+     * @param installed the installed.
      */
-    @Override
-    public String toString() {
-        return "ApplicationEntityInfo[dicomAETitle=" + aet + Symbol.BRACKET_RIGHT;
+    public void setInstalled(Boolean installed) {
+        this.installed = installed;
+    }
+
+    /**
+     * Sets the other ae title.
+     *
+     * @param otherAETitle the other ae title.
+     */
+    public void setOtherAETitle(String[] otherAETitle) {
+        this.otherAETitle = otherAETitle;
     }
 
 }

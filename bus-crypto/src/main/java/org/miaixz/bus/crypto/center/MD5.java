@@ -89,15 +89,6 @@ public class MD5 extends Digester {
     }
 
     /**
-     * Creates a new MD5 instance.
-     *
-     * @return A new {@link MD5} instance.
-     */
-    public static MD5 of() {
-        return new MD5();
-    }
-
-    /**
      * Generates a 16-bit MD5 digest for the given data and returns it as a hexadecimal string.
      *
      * @param data    The string data to be digested.
@@ -146,6 +137,15 @@ public class MD5 extends Digester {
      */
     public String digestHex16(final byte[] data) {
         return Builder.md5HexTo16(digestHex(data));
+    }
+
+    /**
+     * Creates a new MD5 instance.
+     *
+     * @return A new {@link MD5} instance.
+     */
+    public static MD5 of() {
+        return new MD5();
     }
 
 }

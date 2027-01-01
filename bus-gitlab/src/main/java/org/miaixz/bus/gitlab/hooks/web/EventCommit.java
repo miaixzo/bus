@@ -85,103 +85,13 @@ public class EventCommit {
     }
 
     /**
-     * Returns the id.
+     * Returns the added.
      *
      * @return the result
      */
 
-    public String getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the message.
-     *
-     * @return the result
-     */
-
-    public String getMessage() {
-        return message;
-    }
-
-    /**
-     * Sets the message.
-     *
-     * @param message the message value
-     */
-
-    public void setMessage(String message) {
-        this.message = message;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    /**
-     * Returns the timestamp.
-     *
-     * @return the result
-     */
-
-    public Date getTimestamp() {
-        return timestamp;
-    }
-
-    /**
-     * Sets the timestamp.
-     *
-     * @param timestamp the timestamp value
-     */
-
-    public void setTimestamp(Date timestamp) {
-        this.timestamp = timestamp;
-    }
-
-    /**
-     * Returns the url.
-     *
-     * @return the result
-     */
-
-    public String getUrl() {
-        return url;
-    }
-
-    /**
-     * Sets the url.
-     *
-     * @param url the url value
-     */
-
-    public void setUrl(String url) {
-        this.url = url;
+    public List<String> getAdded() {
+        return added;
     }
 
     /**
@@ -195,33 +105,23 @@ public class EventCommit {
     }
 
     /**
-     * Sets the author.
-     *
-     * @param author the author value
-     */
-
-    public void setAuthor(Author author) {
-        this.author = author;
-    }
-
-    /**
-     * Returns the added.
+     * Returns the id.
      *
      * @return the result
      */
 
-    public List<String> getAdded() {
-        return added;
+    public String getId() {
+        return id;
     }
 
     /**
-     * Sets the added.
+     * Returns the message.
      *
-     * @param added the added value
+     * @return the result
      */
 
-    public void setAdded(List<String> added) {
-        this.added = added;
+    public String getMessage() {
+        return message;
     }
 
     /**
@@ -235,16 +135,6 @@ public class EventCommit {
     }
 
     /**
-     * Sets the modified.
-     *
-     * @param modified the modified value
-     */
-
-    public void setModified(List<String> modified) {
-        this.modified = modified;
-    }
-
-    /**
      * Returns the removed.
      *
      * @return the result
@@ -255,6 +145,86 @@ public class EventCommit {
     }
 
     /**
+     * Returns the timestamp.
+     *
+     * @return the result
+     */
+
+    public Date getTimestamp() {
+        return timestamp;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return title;
+    }
+
+    /**
+     * Returns the url.
+     *
+     * @return the result
+     */
+
+    public String getUrl() {
+        return url;
+    }
+
+    /**
+     * Sets the added.
+     *
+     * @param added the added value
+     */
+
+    public void setAdded(List<String> added) {
+        this.added = added;
+    }
+
+    /**
+     * Sets the author.
+     *
+     * @param author the author value
+     */
+
+    public void setAuthor(Author author) {
+        this.author = author;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the message.
+     *
+     * @param message the message value
+     */
+
+    public void setMessage(String message) {
+        this.message = message;
+    }
+
+    /**
+     * Sets the modified.
+     *
+     * @param modified the modified value
+     */
+
+    public void setModified(List<String> modified) {
+        this.modified = modified;
+    }
+
+    /**
      * Sets the removed.
      *
      * @param removed the removed value
@@ -262,6 +232,36 @@ public class EventCommit {
 
     public void setRemoved(List<String> removed) {
         this.removed = removed;
+    }
+
+    /**
+     * Sets the timestamp.
+     *
+     * @param timestamp the timestamp value
+     */
+
+    public void setTimestamp(Date timestamp) {
+        this.timestamp = timestamp;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    /**
+     * Sets the url.
+     *
+     * @param url the url value
+     */
+
+    public void setUrl(String url) {
+        this.url = url;
     }
 
     /**

@@ -73,21 +73,25 @@ public final class JsonSchema {
             "if",
             "then",
             "else");
+
     /**
      * Supported JSON value types, with integers compared without floating-point coercion.
      */
     private static final Set<String> TYPES = Set
             .of("object", "array", "string", "number", "integer", "boolean", "null");
+
     /**
      * Nonnegative integral bounds in the supported vocabulary.
      */
     private static final Set<String> COUNTS = Set
             .of("minItems", "maxItems", "minProperties", "maxProperties", "minLength", "maxLength");
+
     /**
      * Exact decimal bounds in the supported vocabulary.
      */
     private static final Set<String> NUMBERS = Set
             .of("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf");
+
     /**
      * Fixed diagnostic output cap shared by Schema evaluation and configuration metadata consumers. Reaching this cap
      * limits returned findings without converting a failed evaluation into success. Parser and evaluation work budgets
@@ -103,51 +107,38 @@ public final class JsonSchema {
     }
 
     /**
-     * Describes one failed constraint without including the rejected value or source content.
+     * Resolves a canonical JSON Pointer from an already bounded immutable tree. Missing members return null; malformed
+     * escapes and array indices are rejected rather than guessed.
      *
-     * @param path    canonical instance JSON Pointer; empty means the root
-     * @param keyword fixed constraint name
-     * @author Kimi Liu
+     * @param root    exact JSON tree
+     * @param pointer empty root pointer or slash-prefixed canonical pointer
+     * @return selected value, or null when a valid pointer has no corresponding member
      */
-    public record Violation(String path, String keyword) {
-    }
-
-    /**
-     * Validates an immutable schema before it is saved or evaluated.
-     *
-     * @param schema       boolean or object schema
-     * @param maximumDepth positive structural and evaluation depth bound
-     * @param maximumSteps positive node and evaluation-work bound
-     */
-    public static void requireSchema(JsonValue schema, int maximumDepth, long maximumSteps) {
-        Evaluation evaluation = new Evaluation(schema, maximumDepth, maximumSteps);
-        evaluation.bound(schema, 0);
-        evaluation.steps = 0;
-        evaluation.inspect(schema, new HashSet<>(), 0);
-    }
-
-    /**
-     * Returns bounded, safe findings for an immutable instance without coercion or default insertion. Malformed schemas
-     * and exhausted bounds throw a sanitized argument exception instead of silently passing.
-     *
-     * @param schema       boolean or object schema
-     * @param instance     exact JSON instance
-     * @param maximumDepth positive structural and evaluation depth bound
-     * @param maximumSteps positive node and evaluation-work bound
-     * @return immutable path-and-keyword findings; empty means all supported constraints passed
-     */
-    public static List<Violation> validate(JsonValue schema, JsonValue instance, int maximumDepth, long maximumSteps) {
-        requireSchema(schema, maximumDepth, maximumSteps);
-        Evaluation evaluation = new Evaluation(schema, maximumDepth, maximumSteps);
-        evaluation.bound(instance, 0);
-        evaluation.steps = 0;
-        List<Violation> findings = new ArrayList<>();
-        try {
-            evaluation.matches(schema, instance, Normal.EMPTY, findings, 0);
-        } catch (ArithmeticException failure) {
-            throw invalid("numericBudget");
+    public static JsonValue at(JsonValue root, String pointer) {
+        if (root == null)
+            throw invalid("pointer");
+        List<String> names = tokens(pointer);
+        JsonValue current = root;
+        for (String name : names) {
+            if (current instanceof JsonValue.ObjectValue object)
+                current = object.values().get(name);
+            else if (current instanceof JsonValue.ArrayValue array) {
+                if (name.isEmpty() || name.length() > 10 || name.length() > 1 && name.charAt(0) == '0'
+                        || !name.chars().allMatch(c -> c >= '0' && c <= '9'))
+                    throw invalid("pointer");
+                long index;
+                try {
+                    index = Long.parseLong(name);
+                } catch (NumberFormatException failure) {
+                    throw invalid("pointer");
+                }
+                current = index < array.values().size() ? array.values().get((int) index) : null;
+            } else
+                current = null;
+            if (current == null)
+                return null;
         }
-        return List.copyOf(findings);
+        return current;
     }
 
     /**
@@ -188,6 +179,20 @@ public final class JsonSchema {
     }
 
     /**
+     * Validates an immutable schema before it is saved or evaluated.
+     *
+     * @param schema       boolean or object schema
+     * @param maximumDepth positive structural and evaluation depth bound
+     * @param maximumSteps positive node and evaluation-work bound
+     */
+    public static void requireSchema(JsonValue schema, int maximumDepth, long maximumSteps) {
+        Evaluation evaluation = new Evaluation(schema, maximumDepth, maximumSteps);
+        evaluation.bound(schema, 0);
+        evaluation.steps = 0;
+        evaluation.inspect(schema, new HashSet<>(), 0);
+    }
+
+    /**
      * Validates every escape in a canonical JSON Pointer before any lookup can stop at a missing member.
      *
      * @param pointer empty root pointer or slash-prefixed canonical pointer
@@ -209,38 +214,27 @@ public final class JsonSchema {
     }
 
     /**
-     * Resolves a canonical JSON Pointer from an already bounded immutable tree. Missing members return null; malformed
-     * escapes and array indices are rejected rather than guessed.
+     * Returns bounded, safe findings for an immutable instance without coercion or default insertion. Malformed schemas
+     * and exhausted bounds throw a sanitized argument exception instead of silently passing.
      *
-     * @param root    exact JSON tree
-     * @param pointer empty root pointer or slash-prefixed canonical pointer
-     * @return selected value, or null when a valid pointer has no corresponding member
+     * @param schema       boolean or object schema
+     * @param instance     exact JSON instance
+     * @param maximumDepth positive structural and evaluation depth bound
+     * @param maximumSteps positive node and evaluation-work bound
+     * @return immutable path-and-keyword findings; empty means all supported constraints passed
      */
-    public static JsonValue at(JsonValue root, String pointer) {
-        if (root == null)
-            throw invalid("pointer");
-        List<String> names = tokens(pointer);
-        JsonValue current = root;
-        for (String name : names) {
-            if (current instanceof JsonValue.ObjectValue object)
-                current = object.values().get(name);
-            else if (current instanceof JsonValue.ArrayValue array) {
-                if (name.isEmpty() || name.length() > 10 || name.length() > 1 && name.charAt(0) == '0'
-                        || !name.chars().allMatch(c -> c >= '0' && c <= '9'))
-                    throw invalid("pointer");
-                long index;
-                try {
-                    index = Long.parseLong(name);
-                } catch (NumberFormatException failure) {
-                    throw invalid("pointer");
-                }
-                current = index < array.values().size() ? array.values().get((int) index) : null;
-            } else
-                current = null;
-            if (current == null)
-                return null;
+    public static List<Violation> validate(JsonValue schema, JsonValue instance, int maximumDepth, long maximumSteps) {
+        requireSchema(schema, maximumDepth, maximumSteps);
+        Evaluation evaluation = new Evaluation(schema, maximumDepth, maximumSteps);
+        evaluation.bound(instance, 0);
+        evaluation.steps = 0;
+        List<Violation> findings = new ArrayList<>();
+        try {
+            evaluation.matches(schema, instance, Normal.EMPTY, findings, 0);
+        } catch (ArithmeticException failure) {
+            throw invalid("numericBudget");
         }
-        return current;
+        return List.copyOf(findings);
     }
 
     /**
@@ -254,9 +248,16 @@ public final class JsonSchema {
     }
 
     /**
-     * Holds invocation-local bounds and recursion state; no caller data or findings are cached between evaluations.
+     * Describes one failed constraint without including the rejected value or source content.
      *
-     * @author Kimi Liu
+     * @param path    canonical instance JSON Pointer; empty means the root
+     * @param keyword fixed constraint name
+     */
+    public record Violation(String path, String keyword) {
+    }
+
+    /**
+     * Holds invocation-local bounds and recursion state; no caller data or findings are cached between evaluations.
      */
     private static final class Evaluation {
 
@@ -264,14 +265,17 @@ public final class JsonSchema {
          * Immutable root used only to resolve local schema references.
          */
         private final JsonValue root;
+
         /**
          * Maximum permitted schema or instance evaluation depth.
          */
         private final int maximumDepth;
+
         /**
          * Maximum permitted tree nodes or evaluation work units.
          */
         private final long maximumSteps;
+
         /**
          * Work consumed by the current phase.
          */
@@ -293,14 +297,40 @@ public final class JsonSchema {
         }
 
         /**
-         * Charges one work unit before recursion or comparison.
+         * Applies item, count and semantic uniqueness constraints without floating-point conversion.
          *
-         * @param depth current recursion depth
+         * @param fields   validated schema fields
+         * @param array    exact array instance
+         * @param path     instance pointer
+         * @param findings safe finding destination
+         * @param depth    current depth
+         * @return whether all applicable array constraints passed
          */
-        private void tick(int depth) {
-            if (depth > maximumDepth || steps == maximumSteps)
-                throw invalid("evaluationBudget");
-            steps++;
+        private boolean array(
+                Map<String, JsonValue> fields,
+                JsonValue.ArrayValue array,
+                String path,
+                List<Violation> findings,
+                int depth) {
+            boolean valid = limits(
+                    fields,
+                    BigDecimal.valueOf(array.values().size()),
+                    "minItems",
+                    "maxItems",
+                    path,
+                    findings);
+            boolean unique = fields.get("uniqueItems") instanceof JsonValue.BooleanValue flag && flag.value();
+            Set<JsonValue> seen = new HashSet<>();
+            for (int index = 0; index < array.values().size(); index++) {
+                tick(depth);
+                JsonValue child = array.values().get(index);
+                String childPath = pointer(path, Integer.toString(index));
+                if (fields.containsKey("items"))
+                    valid &= matches(fields.get("items"), child, childPath, findings, depth + 1);
+                if (unique)
+                    valid &= check(seen.add(normalized(child, depth + 1)), childPath, "uniqueItems", findings);
+            }
+            return valid;
         }
 
         /**
@@ -323,6 +353,34 @@ public final class JsonSchema {
                 for (JsonValue child : array.values())
                     bound(child, depth + 1);
             }
+        }
+
+        /**
+         * Appends one safe finding while retaining failure status after the finding cap is reached.
+         *
+         * @param passed   constraint outcome
+         * @param path     canonical instance pointer
+         * @param keyword  fixed constraint name
+         * @param findings bounded destination
+         * @return the original constraint outcome
+         */
+        private boolean check(boolean passed, String path, String keyword, List<Violation> findings) {
+            if (!passed && findings.size() < MAX_FINDINGS)
+                findings.add(new Violation(path, keyword));
+            return passed;
+        }
+
+        /**
+         * Reads an exact decimal without accepting numeric strings.
+         *
+         * @param value   candidate value
+         * @param keyword fixed vocabulary name for errors
+         * @return exact decimal
+         */
+        private BigDecimal decimal(JsonValue value, String keyword) {
+            if (!(value instanceof JsonValue.NumberValue number))
+                throw invalid(keyword);
+            return number.value();
         }
 
         /**
@@ -415,6 +473,32 @@ public final class JsonSchema {
                         }
                     }
             }
+        }
+
+        /**
+         * Applies optional inclusive decimal or integral lower and upper bounds.
+         *
+         * @param fields   validated schema fields
+         * @param actual   exact value or count
+         * @param minimum  lower-bound vocabulary name
+         * @param maximum  upper-bound vocabulary name
+         * @param path     instance pointer
+         * @param findings safe finding destination
+         * @return whether both supplied bounds passed
+         */
+        private boolean limits(
+                Map<String, JsonValue> fields,
+                BigDecimal actual,
+                String minimum,
+                String maximum,
+                String path,
+                List<Violation> findings) {
+            boolean valid = true;
+            if (fields.containsKey(minimum))
+                valid &= check(actual.compareTo(decimal(fields.get(minimum), minimum)) >= 0, path, minimum, findings);
+            if (fields.containsKey(maximum))
+                valid &= check(actual.compareTo(decimal(fields.get(maximum), maximum)) <= 0, path, maximum, findings);
+            return valid;
         }
 
         /**
@@ -518,6 +602,54 @@ public final class JsonSchema {
         }
 
         /**
+         * Reads a unique string array used by required members and type alternatives.
+         *
+         * @param value   candidate array
+         * @param keyword fixed vocabulary name for errors
+         * @return exact names in their original order
+         */
+        private List<String> names(JsonValue value, String keyword) {
+            if (!(value instanceof JsonValue.ArrayValue array))
+                throw invalid(keyword);
+            List<String> names = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            for (JsonValue child : array.values()) {
+                tick(0);
+                String name = text(child, keyword);
+                if (!seen.add(name))
+                    throw invalid(keyword);
+                names.add(name);
+            }
+            return names;
+        }
+
+        /**
+         * Normalizes numeric scale for structural comparison without serializing values or modifying the original tree.
+         * Object equality is defined by its member map and is independent of member order.
+         *
+         * @param value exact input value
+         * @param depth current comparison depth
+         * @return comparison-only normalized tree
+         */
+        private JsonValue normalized(JsonValue value, int depth) {
+            tick(depth);
+            if (value instanceof JsonValue.NumberValue number)
+                return new JsonValue.NumberValue(number.value().stripTrailingZeros());
+            if (value instanceof JsonValue.ObjectValue object) {
+                Map<String, JsonValue> members = new LinkedHashMap<>();
+                object.values().forEach((key, child) -> members.put(key, normalized(child, depth + 1)));
+                return new JsonValue.ObjectValue(members);
+            }
+            if (value instanceof JsonValue.ArrayValue array) {
+                List<JsonValue> children = new ArrayList<>();
+                for (JsonValue child : array.values())
+                    children.add(normalized(child, depth + 1));
+                return new JsonValue.ArrayValue(children);
+            }
+            return value;
+        }
+
+        /**
          * Applies object member, required-member and additional-member constraints.
          *
          * @param fields   validated schema fields
@@ -560,66 +692,42 @@ public final class JsonSchema {
         }
 
         /**
-         * Applies item, count and semantic uniqueness constraints without floating-point conversion.
+         * Resolves a local, non-percent-encoded JSON Pointer fragment without any network or file access.
          *
-         * @param fields   validated schema fields
-         * @param array    exact array instance
-         * @param path     instance pointer
-         * @param findings safe finding destination
-         * @param depth    current depth
-         * @return whether all applicable array constraints passed
+         * @param reference exact local reference string
+         * @return referenced schema node
          */
-        private boolean array(
-                Map<String, JsonValue> fields,
-                JsonValue.ArrayValue array,
-                String path,
-                List<Violation> findings,
-                int depth) {
-            boolean valid = limits(
-                    fields,
-                    BigDecimal.valueOf(array.values().size()),
-                    "minItems",
-                    "maxItems",
-                    path,
-                    findings);
-            boolean unique = fields.get("uniqueItems") instanceof JsonValue.BooleanValue flag && flag.value();
-            Set<JsonValue> seen = new HashSet<>();
-            for (int index = 0; index < array.values().size(); index++) {
-                tick(depth);
-                JsonValue child = array.values().get(index);
-                String childPath = pointer(path, Integer.toString(index));
-                if (fields.containsKey("items"))
-                    valid &= matches(fields.get("items"), child, childPath, findings, depth + 1);
-                if (unique)
-                    valid &= check(seen.add(normalized(child, depth + 1)), childPath, "uniqueItems", findings);
-            }
-            return valid;
+        private JsonValue resolve(String reference) {
+            if (!reference.startsWith(Symbol.HASH) || reference.indexOf(Symbol.C_PERCENT) >= 0)
+                throw invalid("$ref");
+            JsonValue selected = at(root, reference.substring(1));
+            if (selected == null)
+                throw invalid("$ref");
+            return selected;
         }
 
         /**
-         * Applies optional inclusive decimal or integral lower and upper bounds.
+         * Reads a strict string without converting numbers or booleans.
          *
-         * @param fields   validated schema fields
-         * @param actual   exact value or count
-         * @param minimum  lower-bound vocabulary name
-         * @param maximum  upper-bound vocabulary name
-         * @param path     instance pointer
-         * @param findings safe finding destination
-         * @return whether both supplied bounds passed
+         * @param value   candidate value
+         * @param keyword fixed vocabulary name for errors
+         * @return exact string
          */
-        private boolean limits(
-                Map<String, JsonValue> fields,
-                BigDecimal actual,
-                String minimum,
-                String maximum,
-                String path,
-                List<Violation> findings) {
-            boolean valid = true;
-            if (fields.containsKey(minimum))
-                valid &= check(actual.compareTo(decimal(fields.get(minimum), minimum)) >= 0, path, minimum, findings);
-            if (fields.containsKey(maximum))
-                valid &= check(actual.compareTo(decimal(fields.get(maximum), maximum)) <= 0, path, maximum, findings);
-            return valid;
+        private String text(JsonValue value, String keyword) {
+            if (!(value instanceof JsonValue.StringValue string))
+                throw invalid(keyword);
+            return string.value();
+        }
+
+        /**
+         * Charges one work unit before recursion or comparison.
+         *
+         * @param depth current recursion depth
+         */
+        private void tick(int depth) {
+            if (depth > maximumDepth || steps == maximumSteps)
+                throw invalid("evaluationBudget");
+            steps++;
         }
 
         /**
@@ -641,110 +749,6 @@ public final class JsonSchema {
                 case "null" -> value instanceof JsonValue.NullValue;
                 default -> false;
             };
-        }
-
-        /**
-         * Resolves a local, non-percent-encoded JSON Pointer fragment without any network or file access.
-         *
-         * @param reference exact local reference string
-         * @return referenced schema node
-         */
-        private JsonValue resolve(String reference) {
-            if (!reference.startsWith(Symbol.HASH) || reference.indexOf(Symbol.C_PERCENT) >= 0)
-                throw invalid("$ref");
-            JsonValue selected = at(root, reference.substring(1));
-            if (selected == null)
-                throw invalid("$ref");
-            return selected;
-        }
-
-        /**
-         * Normalizes numeric scale for structural comparison without serializing values or modifying the original tree.
-         * Object equality is defined by its member map and is independent of member order.
-         *
-         * @param value exact input value
-         * @param depth current comparison depth
-         * @return comparison-only normalized tree
-         */
-        private JsonValue normalized(JsonValue value, int depth) {
-            tick(depth);
-            if (value instanceof JsonValue.NumberValue number)
-                return new JsonValue.NumberValue(number.value().stripTrailingZeros());
-            if (value instanceof JsonValue.ObjectValue object) {
-                Map<String, JsonValue> members = new LinkedHashMap<>();
-                object.values().forEach((key, child) -> members.put(key, normalized(child, depth + 1)));
-                return new JsonValue.ObjectValue(members);
-            }
-            if (value instanceof JsonValue.ArrayValue array) {
-                List<JsonValue> children = new ArrayList<>();
-                for (JsonValue child : array.values())
-                    children.add(normalized(child, depth + 1));
-                return new JsonValue.ArrayValue(children);
-            }
-            return value;
-        }
-
-        /**
-         * Reads a strict string without converting numbers or booleans.
-         *
-         * @param value   candidate value
-         * @param keyword fixed vocabulary name for errors
-         * @return exact string
-         */
-        private String text(JsonValue value, String keyword) {
-            if (!(value instanceof JsonValue.StringValue string))
-                throw invalid(keyword);
-            return string.value();
-        }
-
-        /**
-         * Reads an exact decimal without accepting numeric strings.
-         *
-         * @param value   candidate value
-         * @param keyword fixed vocabulary name for errors
-         * @return exact decimal
-         */
-        private BigDecimal decimal(JsonValue value, String keyword) {
-            if (!(value instanceof JsonValue.NumberValue number))
-                throw invalid(keyword);
-            return number.value();
-        }
-
-        /**
-         * Reads a unique string array used by required members and type alternatives.
-         *
-         * @param value   candidate array
-         * @param keyword fixed vocabulary name for errors
-         * @return exact names in their original order
-         */
-        private List<String> names(JsonValue value, String keyword) {
-            if (!(value instanceof JsonValue.ArrayValue array))
-                throw invalid(keyword);
-            List<String> names = new ArrayList<>();
-            Set<String> seen = new HashSet<>();
-            for (JsonValue child : array.values()) {
-                tick(0);
-                String name = text(child, keyword);
-                if (!seen.add(name))
-                    throw invalid(keyword);
-                names.add(name);
-            }
-            return names;
-        }
-
-        /**
-         * Appends one safe finding while retaining failure status after the finding cap is reached.
-         *
-         * @param passed   constraint outcome
-         * @param path     canonical instance pointer
-         * @param keyword  fixed constraint name
-         * @param findings bounded destination
-         * @return the original constraint outcome
-         */
-        private boolean check(boolean passed, String path, String keyword, List<Violation> findings) {
-            if (!passed && findings.size() < MAX_FINDINGS)
-                findings.add(new Violation(path, keyword));
-            return passed;
         }
 
     }

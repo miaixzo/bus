@@ -62,14 +62,17 @@ public class HighMultiReplacer extends StringReplacer {
     }
 
     /**
-     * Factory method to create an instance of {@code HighMultiReplacer}.
+     * Applies the replacement rules to the given character sequence and returns the replaced string. This method
+     * processes the entire input text using the Aho-Corasick automaton.
      *
-     * @param map A map where keys are the strings to be searched for, and values are their corresponding replacement
-     *            values.
-     * @return A new {@code HighMultiReplacer} instance.
+     * @param text The character sequence to be processed.
+     * @return The character sequence after all replacements have been applied.
      */
-    public static HighMultiReplacer of(final Map<String, Object> map) {
-        return new HighMultiReplacer(map);
+    @Override
+    public CharSequence apply(final CharSequence text) {
+        final StringBuilder builder = new StringBuilder();
+        replace(text, 0, builder);
+        return builder;
     }
 
     /**
@@ -89,23 +92,18 @@ public class HighMultiReplacer extends StringReplacer {
     }
 
     /**
-     * Applies the replacement rules to the given character sequence and returns the replaced string. This method
-     * processes the entire input text using the Aho-Corasick automaton.
+     * Factory method to create an instance of {@code HighMultiReplacer}.
      *
-     * @param text The character sequence to be processed.
-     * @return The character sequence after all replacements have been applied.
+     * @param map A map where keys are the strings to be searched for, and values are their corresponding replacement
+     *            values.
+     * @return A new {@code HighMultiReplacer} instance.
      */
-    @Override
-    public CharSequence apply(final CharSequence text) {
-        final StringBuilder builder = new StringBuilder();
-        replace(text, 0, builder);
-        return builder;
+    public static HighMultiReplacer of(final Map<String, Object> map) {
+        return new HighMultiReplacer(map);
     }
 
     /**
      * Implements the Aho-Corasick automaton for efficient keyword searching and replacement.
-     *
-     * @author Kimi Liu
      */
     private static class AhoCorasickAutomaton {
 
@@ -130,6 +128,73 @@ public class HighMultiReplacer extends StringReplacer {
             this.target = target;
             buildTrieTree();
             buildAcFromTrie();
+        }
+
+        /**
+         * Executes string replacement, replacing matched keywords with their target values.
+         *
+         * @param text          The string to be processed for replacement.
+         * @param stringBuilder The output buffer where the replacement result is stored.
+         */
+        public void replace(final CharSequence text, final StringBuilder stringBuilder) {
+            Node curr = root;
+            int i = 0;
+            while (i < text.length()) {
+                final char ch = text.charAt(i);
+                final Node node = curr.children.get(ch);
+                if (node != null) {
+                    // Character matched, move to the next state
+                    curr = node;
+                    if (curr.isWord()) {
+                        // Full keyword matched, append the replacement value
+                        final Object replacement = target.get(curr.text);
+                        stringBuilder.append(replacement != null ? replacement : Normal.EMPTY);
+                        curr = root; // Reset the state machine
+                    }
+                    i++;
+                } else {
+                    // No match, try the fail pointer
+                    if (curr != root) {
+                        curr = curr.fail; // Backtrack
+                    } else {
+                        stringBuilder.append(ch); // No match, append the current character
+                        i++;
+                    }
+                }
+            }
+        }
+
+        /**
+         * Builds the Aho-Corasick automaton from the Trie tree by generating fail pointers, similar to the KMP
+         * algorithm's next array.
+         */
+        private void buildAcFromTrie() {
+            final LinkedList<Node> queue = new LinkedList<>();
+            // Initialize children of the root node
+            for (final Node x : root.children.values()) {
+                x.fail = root; // The fail pointer of a child node points to the root node
+                queue.addLast(x); // Enqueue
+            }
+
+            // Breadth-first traversal to build fail pointers
+            while (!queue.isEmpty()) {
+                final Node p = queue.removeFirst();
+                for (final Map.Entry<Character, Node> entry : p.children.entrySet()) {
+                    queue.addLast(entry.getValue());
+                    Node failTo = p.fail;
+                    while (true) {
+                        if (failTo == null) {
+                            entry.getValue().fail = root; // No match found, point to the root node
+                            break;
+                        }
+                        if (failTo.children.get(entry.getKey()) != null) {
+                            entry.getValue().fail = failTo.children.get(entry.getKey()); // Match found
+                            break;
+                        }
+                        failTo = failTo.fail; // Continue backtracking upwards
+                    }
+                }
+            }
         }
 
         /**
@@ -172,76 +237,7 @@ public class HighMultiReplacer extends StringReplacer {
         }
 
         /**
-         * Builds the Aho-Corasick automaton from the Trie tree by generating fail pointers, similar to the KMP
-         * algorithm's next array.
-         */
-        private void buildAcFromTrie() {
-            final LinkedList<Node> queue = new LinkedList<>();
-            // Initialize children of the root node
-            for (final Node x : root.children.values()) {
-                x.fail = root; // The fail pointer of a child node points to the root node
-                queue.addLast(x); // Enqueue
-            }
-
-            // Breadth-first traversal to build fail pointers
-            while (!queue.isEmpty()) {
-                final Node p = queue.removeFirst();
-                for (final Map.Entry<Character, Node> entry : p.children.entrySet()) {
-                    queue.addLast(entry.getValue());
-                    Node failTo = p.fail;
-                    while (true) {
-                        if (failTo == null) {
-                            entry.getValue().fail = root; // No match found, point to the root node
-                            break;
-                        }
-                        if (failTo.children.get(entry.getKey()) != null) {
-                            entry.getValue().fail = failTo.children.get(entry.getKey()); // Match found
-                            break;
-                        }
-                        failTo = failTo.fail; // Continue backtracking upwards
-                    }
-                }
-            }
-        }
-
-        /**
-         * Executes string replacement, replacing matched keywords with their target values.
-         *
-         * @param text          The string to be processed for replacement.
-         * @param stringBuilder The output buffer where the replacement result is stored.
-         */
-        public void replace(final CharSequence text, final StringBuilder stringBuilder) {
-            Node curr = root;
-            int i = 0;
-            while (i < text.length()) {
-                final char ch = text.charAt(i);
-                final Node node = curr.children.get(ch);
-                if (node != null) {
-                    // Character matched, move to the next state
-                    curr = node;
-                    if (curr.isWord()) {
-                        // Full keyword matched, append the replacement value
-                        final Object replacement = target.get(curr.text);
-                        stringBuilder.append(replacement != null ? replacement : Normal.EMPTY);
-                        curr = root; // Reset the state machine
-                    }
-                    i++;
-                } else {
-                    // No match, try the fail pointer
-                    if (curr != root) {
-                        curr = curr.fail; // Backtrack
-                    } else {
-                        stringBuilder.append(ch); // No match, append the current character
-                        i++;
-                    }
-                }
-            }
-        }
-
-        /**
          * Represents a node in the Aho-Corasick automaton, corresponding to a state in the Trie tree.
-         *
-         * @author Kimi Liu
          */
         private static class Node {
 

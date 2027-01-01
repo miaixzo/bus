@@ -72,48 +72,12 @@ public class SolarDay extends AbstractDay {
     }
 
     /**
-     * Creates a SolarDay from year, month, and day values.
+     * Gets the localized display name of this day.
      *
-     * @param year  the year (1-9999)
-     * @param month the month (1-12)
-     * @param day   the day of month
-     * @return a new SolarDay instance
-     * @throws IllegalArgumentException if the date is invalid
+     * @return the Chinese day name
      */
-    public static SolarDay fromYmd(int year, int month, int day) {
-        return new SolarDay(year, month, day);
-    }
-
-    /**
-     * Validates the given year, month, and day.
-     *
-     * @param year  the year
-     * @param month the month
-     * @param day   the day
-     * @throws IllegalArgumentException if the date is invalid
-     */
-    public static void validate(int year, int month, int day) {
-        boolean illegal = day < 1;
-        if (!illegal) {
-            if (1582 == year && 10 == month) {
-                illegal = (day > 4 && day < 15) || day > 31;
-            } else {
-                SolarMonth.validate(year, month);
-                illegal = day > SolarMonth.getDayCount(year, month);
-            }
-        }
-        if (illegal) {
-            throw new IllegalArgumentException(String.format("illegal solar day: %d-%d-%d", year, month, day));
-        }
-    }
-
-    /**
-     * Gets the solar month containing this day.
-     *
-     * @return the SolarMonth
-     */
-    public SolarMonth getSolarMonth() {
-        return SolarMonth.fromYm(year, month);
+    public String getName() {
+        return NAMES[day - 1];
     }
 
     /**
@@ -123,27 +87,6 @@ public class SolarDay extends AbstractDay {
      */
     public Week getWeek() {
         return getJulianDay().getWeek();
-    }
-
-    /**
-     * Gets the zodiac sign for this day.
-     *
-     * @return the Zodiac sign
-     */
-    public Zodiac getZodiac() {
-        int[] days = { 19, 18, 20, 19, 20, 21, 22, 22, 22, 23, 22, 21 };
-        int m = month - 1;
-        int offset = day > days[m] ? 1 : 0;
-        return Zodiac.values()[Math.floorMod(9 + m + offset, 12)];
-    }
-
-    /**
-     * Gets the localized display name of this day.
-     *
-     * @return the Chinese day name
-     */
-    public String getName() {
-        return NAMES[day - 1];
     }
 
     /**
@@ -157,93 +100,26 @@ public class SolarDay extends AbstractDay {
     }
 
     /**
-     * Checks if this day is before the target day.
+     * Returns the string representation of this object.
      *
-     * @param target the solar day to compare with
-     * @return true if this day is before the target
+     * @return the string representation
      */
-    public boolean isBefore(SolarDay target) {
-        return super.isBefore(target);
+    @Override
+    public String toString() {
+        return getSolarMonth() + getName();
     }
 
     /**
-     * Checks if this day is after the target day.
+     * Creates a SolarDay from year, month, and day values.
      *
-     * @param target the solar day to compare with
-     * @return true if this day is after the target
+     * @param year  the year (1-9999)
+     * @param month the month (1-12)
+     * @param day   the day of month
+     * @return a new SolarDay instance
+     * @throws IllegalArgumentException if the date is invalid
      */
-    public boolean isAfter(SolarDay target) {
-        return super.isAfter(target);
-    }
-
-    /**
-     * Gets the solar term for this day.
-     *
-     * @return the SolarTerms
-     */
-    public SolarTerms getTerm() {
-        return getTermDay().getSolarTerm();
-    }
-
-    /**
-     * Gets the solar term day information (which solar term and which day within that term).
-     *
-     * @return the SolarTermDay containing the term and day index
-     */
-    public SolarTermDay getTermDay() {
-        int y = year;
-        int i = month * 2;
-        if (i == 24) {
-            y += 1;
-            i = 0;
-        }
-        SolarTerms term = SolarTerms.fromIndex(y, i + 1);
-        SolarDay day = term.getSolarDay();
-        while (isBefore(day)) {
-            term = term.next(-1);
-            day = term.getSolarDay();
-        }
-        return new SolarTermDay(term, subtract(day));
-    }
-
-    /**
-     * Gets the solar week containing this day.
-     *
-     * @param start the start day of week (1=Monday, 2=Tuesday, ..., 0=Sunday)
-     * @return the SolarWeek
-     */
-    public SolarWeek getSolarWeek(int start) {
-        return SolarWeek.fromYm(
-                year,
-                month,
-                (int) Math.ceil((day + fromYmd(year, month, 1).getWeek().next(-start).getIndex()) / 7D) - 1,
-                start);
-    }
-
-    /**
-     * Gets the climate pentad (five-day period) for this day.
-     *
-     * @return the Climate (pentad)
-     */
-    public Climate getPhenology() {
-        return getPhenologyDay().getClimate();
-    }
-
-    /**
-     * Gets the climate day information (which pentad and which day within that pentad). The 72 pentads system divides
-     * the solar year into 72 periods of approximately 5 days each.
-     *
-     * @return the ClimateDay containing the pentad and day index
-     */
-    public ClimateDay getPhenologyDay() {
-        SolarTermDay d = getTermDay();
-        int dayIndex = d.getDayIndex();
-        int index = dayIndex / 5;
-        if (index > 2) {
-            index = 2;
-        }
-        SolarTerms term = d.getSolarTerm();
-        return new ClimateDay(Climate.fromIndex(term.getYear(), term.getIndex() * 3 + index), dayIndex - index * 5);
+    public static SolarDay fromYmd(int year, int month, int day) {
+        return new SolarDay(year, month, day);
     }
 
     /**
@@ -269,40 +145,12 @@ public class SolarDay extends AbstractDay {
     }
 
     /**
-     * Gets the Shujiu day (the nine nine-day periods of the coldest season). Shujiu consists of 9 periods of 9 days
-     * each, starting from the Winter Solstice.
+     * Gets the solar festival (modern festival) for this day, if any.
      *
-     * @return the NineDay, or null if not in the Shujiu period
+     * @return the SolarFestival, or null if this day is not a solar festival
      */
-    public NineDay getNineDay() {
-        SolarDay start = SolarTerms.fromIndex(year + 1, 0).getSolarDay();
-        if (isBefore(start)) {
-            start = SolarTerms.fromIndex(year, 0).getSolarDay();
-        }
-        SolarDay end = start.next(81);
-        if (isBefore(start) || !isBefore(end)) {
-            return null;
-        }
-        int days = subtract(start);
-        return new NineDay(Nine.fromIndex(days / 9), days % 9);
-    }
-
-    /**
-     * Gets the Meiyu (plum rain) day information. Meiyu season begins on the first Bing day after Mangzhong and ends on
-     * the first Wei day after Xiaoshu.
-     *
-     * @return the PlumRainDay, or null if not in the Meiyu period
-     */
-    public PlumRainDay getPlumRainDay() {
-        // Start of Meiyu: 1st Bing day after Mangzhong (Grain in Ear)
-        SolarDay start = Festival.builder().termHeavenStem(11, 2, 0).build().getSolarDay(year);
-        // End of Meiyu: 1st Wei day after Xiaoshu (Minor Heat)
-        SolarDay end = Festival.builder().termEarthBranch(13, 7, 0).build().getSolarDay(year);
-        if (isBefore(start) || isAfter(end)) {
-            return null;
-        }
-        return equals(end) ? new PlumRainDay(PlumRain.fromIndex(1), 0)
-                : new PlumRainDay(PlumRain.fromIndex(0), subtract(start));
+    public SolarFestival getFestival() {
+        return SolarFestival.fromYmd(year, month, day);
     }
 
     /**
@@ -343,6 +191,22 @@ public class SolarDay extends AbstractDay {
     }
 
     /**
+     * Converts this solar day to a Hijri day.
+     *
+     * @return the corresponding Hijri day
+     */
+    public HijriDay getHijriDay() {
+        int d = subtract(SolarDay.fromYmd(622, 7, 16));
+        int z = Math.floorDiv(d, 10631);
+        d -= z * 10631;
+        int y = (int) Math.floor((d + 0.5) / 354.366);
+        d -= (int) Math.floor(y * 354.366 + 0.5);
+        int m = (int) Math.floor((d + 0.11) / 29.51);
+        d -= (int) Math.floor(m * 29.5 + 0.5);
+        return HijriDay.fromYmd(z * 30 + y + 1, m + 1, d + 1);
+    }
+
+    /**
      * Gets the index of this day within the year (0-based, Jan 1 = 0).
      *
      * @return the day index within the year
@@ -352,22 +216,21 @@ public class SolarDay extends AbstractDay {
     }
 
     /**
-     * Calculates the difference in days between this day and the target day.
-     *
-     * @param target the solar day to subtract from this day
-     * @return the number of days difference (positive if target is earlier)
-     */
-    public int subtract(SolarDay target) {
-        return (int) (getJulianDay().subtract(target.getJulianDay()));
-    }
-
-    /**
      * Gets the Julian Day for this solar day (at noon).
      *
      * @return the JulianDay
      */
     public JulianDay getJulianDay() {
         return JulianDay.fromYmdHms(year, month, day, 0, 0, 0);
+    }
+
+    /**
+     * Gets the legal holiday for this day, if any.
+     *
+     * @return the Holiday, or null if this day is not a legal holiday
+     */
+    public Holiday getLegalHoliday() {
+        return Holiday.fromYmd(year, month, day);
     }
 
     /**
@@ -386,90 +249,22 @@ public class SolarDay extends AbstractDay {
     }
 
     /**
-     * Converts this solar day to a Hijri day.
+     * Gets the Shujiu day (the nine nine-day periods of the coldest season). Shujiu consists of 9 periods of 9 days
+     * each, starting from the Winter Solstice.
      *
-     * @return the corresponding Hijri day
+     * @return the NineDay, or null if not in the Shujiu period
      */
-    public HijriDay getHijriDay() {
-        int d = subtract(SolarDay.fromYmd(622, 7, 16));
-        int z = Math.floorDiv(d, 10631);
-        d -= z * 10631;
-        int y = (int) Math.floor((d + 0.5) / 354.366);
-        d -= (int) Math.floor(y * 354.366 + 0.5);
-        int m = (int) Math.floor((d + 0.11) / 29.51);
-        d -= (int) Math.floor(m * 29.5 + 0.5);
-        return HijriDay.fromYmd(z * 30 + y + 1, m + 1, d + 1);
-    }
-
-    /**
-     * Converts this solar day to a sexagenary cycle (Gan-Zhi) day.
-     *
-     * @return the corresponding SixtyCycleDay
-     */
-    public SixtyCycleDay getSixtyCycleDay() {
-        return SixtyCycleDay.fromSolarDay(this);
-    }
-
-    /**
-     * Converts this solar day to a Tibetan calendar (Rabjung) day.
-     *
-     * @return the corresponding RabjungDay
-     */
-    public RabjungDay getRabByungDay() {
-        return RabjungDay.fromSolarDay(this);
-    }
-
-    /**
-     * Gets the legal holiday for this day, if any.
-     *
-     * @return the Holiday, or null if this day is not a legal holiday
-     */
-    public Holiday getLegalHoliday() {
-        return Holiday.fromYmd(year, month, day);
-    }
-
-    /**
-     * Gets the solar festival (modern festival) for this day, if any.
-     *
-     * @return the SolarFestival, or null if this day is not a solar festival
-     */
-    public SolarFestival getFestival() {
-        return SolarFestival.fromYmd(year, month, day);
-    }
-
-    /**
-     * Gets the moon phase day information (which phase and which day within that phase).
-     *
-     * @return the Phase.PhaseDay containing the phase and day index
-     */
-    public Phase.PhaseDay getPhaseDay() {
-        LunarMonth month = getLunarDay().getLunarMonth().next(1);
-        Phase p = Phase.fromIndex(month.getYear(), month.getMonthValue(), 0);
-        SolarDay d = p.getSolarDay();
-        while (d.isAfter(this)) {
-            p = p.next(-1);
-            d = p.getSolarDay();
+    public NineDay getNineDay() {
+        SolarDay start = SolarTerms.fromIndex(year + 1, 0).getSolarDay();
+        if (isBefore(start)) {
+            start = SolarTerms.fromIndex(year, 0).getSolarDay();
         }
-        return new Phase.PhaseDay(p, subtract(d));
-    }
-
-    /**
-     * Gets the moon phase for this day.
-     *
-     * @return the Phase
-     */
-    public Phase getPhase() {
-        return getPhaseDay().getPhase();
-    }
-
-    /**
-     * Returns the string representation of this object.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        return getSolarMonth() + getName();
+        SolarDay end = start.next(81);
+        if (isBefore(start) || !isBefore(end)) {
+            return null;
+        }
+        int days = subtract(start);
+        return new NineDay(Nine.fromIndex(days / 9), days % 9);
     }
 
     /**
@@ -498,6 +293,211 @@ public class SolarDay extends AbstractDay {
             return NineStar.fromIndex(subtract(w));
         }
         return NineStar.fromIndex(isBefore(n) ? n.subtract(this) - 1 : subtract(n));
+    }
+
+    /**
+     * Gets the moon phase for this day.
+     *
+     * @return the Phase
+     */
+    public Phase getPhase() {
+        return getPhaseDay().getPhase();
+    }
+
+    /**
+     * Gets the moon phase day information (which phase and which day within that phase).
+     *
+     * @return the Phase.PhaseDay containing the phase and day index
+     */
+    public Phase.PhaseDay getPhaseDay() {
+        LunarMonth month = getLunarDay().getLunarMonth().next(1);
+        Phase p = Phase.fromIndex(month.getYear(), month.getMonthValue(), 0);
+        SolarDay d = p.getSolarDay();
+        while (d.isAfter(this)) {
+            p = p.next(-1);
+            d = p.getSolarDay();
+        }
+        return new Phase.PhaseDay(p, subtract(d));
+    }
+
+    /**
+     * Gets the climate pentad (five-day period) for this day.
+     *
+     * @return the Climate (pentad)
+     */
+    public Climate getPhenology() {
+        return getPhenologyDay().getClimate();
+    }
+
+    /**
+     * Gets the climate day information (which pentad and which day within that pentad). The 72 pentads system divides
+     * the solar year into 72 periods of approximately 5 days each.
+     *
+     * @return the ClimateDay containing the pentad and day index
+     */
+    public ClimateDay getPhenologyDay() {
+        SolarTermDay d = getTermDay();
+        int dayIndex = d.getDayIndex();
+        int index = dayIndex / 5;
+        if (index > 2) {
+            index = 2;
+        }
+        SolarTerms term = d.getSolarTerm();
+        return new ClimateDay(Climate.fromIndex(term.getYear(), term.getIndex() * 3 + index), dayIndex - index * 5);
+    }
+
+    /**
+     * Gets the Meiyu (plum rain) day information. Meiyu season begins on the first Bing day after Mangzhong and ends on
+     * the first Wei day after Xiaoshu.
+     *
+     * @return the PlumRainDay, or null if not in the Meiyu period
+     */
+    public PlumRainDay getPlumRainDay() {
+        // Start of Meiyu: 1st Bing day after Mangzhong (Grain in Ear)
+        SolarDay start = Festival.builder().termHeavenStem(11, 2, 0).build().getSolarDay(year);
+        // End of Meiyu: 1st Wei day after Xiaoshu (Minor Heat)
+        SolarDay end = Festival.builder().termEarthBranch(13, 7, 0).build().getSolarDay(year);
+        if (isBefore(start) || isAfter(end)) {
+            return null;
+        }
+        return equals(end) ? new PlumRainDay(PlumRain.fromIndex(1), 0)
+                : new PlumRainDay(PlumRain.fromIndex(0), subtract(start));
+    }
+
+    /**
+     * Converts this solar day to a Tibetan calendar (Rabjung) day.
+     *
+     * @return the corresponding RabjungDay
+     */
+    public RabjungDay getRabByungDay() {
+        return RabjungDay.fromSolarDay(this);
+    }
+
+    /**
+     * Converts this solar day to a sexagenary cycle (Gan-Zhi) day.
+     *
+     * @return the corresponding SixtyCycleDay
+     */
+    public SixtyCycleDay getSixtyCycleDay() {
+        return SixtyCycleDay.fromSolarDay(this);
+    }
+
+    /**
+     * Gets the solar month containing this day.
+     *
+     * @return the SolarMonth
+     */
+    public SolarMonth getSolarMonth() {
+        return SolarMonth.fromYm(year, month);
+    }
+
+    /**
+     * Gets the solar week containing this day.
+     *
+     * @param start the start day of week (1=Monday, 2=Tuesday, ..., 0=Sunday)
+     * @return the SolarWeek
+     */
+    public SolarWeek getSolarWeek(int start) {
+        return SolarWeek.fromYm(
+                year,
+                month,
+                (int) Math.ceil((day + fromYmd(year, month, 1).getWeek().next(-start).getIndex()) / 7D) - 1,
+                start);
+    }
+
+    /**
+     * Gets the solar term for this day.
+     *
+     * @return the SolarTerms
+     */
+    public SolarTerms getTerm() {
+        return getTermDay().getSolarTerm();
+    }
+
+    /**
+     * Gets the solar term day information (which solar term and which day within that term).
+     *
+     * @return the SolarTermDay containing the term and day index
+     */
+    public SolarTermDay getTermDay() {
+        int y = year;
+        int i = month * 2;
+        if (i == 24) {
+            y += 1;
+            i = 0;
+        }
+        SolarTerms term = SolarTerms.fromIndex(y, i + 1);
+        SolarDay day = term.getSolarDay();
+        while (isBefore(day)) {
+            term = term.next(-1);
+            day = term.getSolarDay();
+        }
+        return new SolarTermDay(term, subtract(day));
+    }
+
+    /**
+     * Gets the zodiac sign for this day.
+     *
+     * @return the Zodiac sign
+     */
+    public Zodiac getZodiac() {
+        int[] days = { 19, 18, 20, 19, 20, 21, 22, 22, 22, 23, 22, 21 };
+        int m = month - 1;
+        int offset = day > days[m] ? 1 : 0;
+        return Zodiac.values()[Math.floorMod(9 + m + offset, 12)];
+    }
+
+    /**
+     * Checks if this day is after the target day.
+     *
+     * @param target the solar day to compare with
+     * @return true if this day is after the target
+     */
+    public boolean isAfter(SolarDay target) {
+        return super.isAfter(target);
+    }
+
+    /**
+     * Checks if this day is before the target day.
+     *
+     * @param target the solar day to compare with
+     * @return true if this day is before the target
+     */
+    public boolean isBefore(SolarDay target) {
+        return super.isBefore(target);
+    }
+
+    /**
+     * Calculates the difference in days between this day and the target day.
+     *
+     * @param target the solar day to subtract from this day
+     * @return the number of days difference (positive if target is earlier)
+     */
+    public int subtract(SolarDay target) {
+        return (int) (getJulianDay().subtract(target.getJulianDay()));
+    }
+
+    /**
+     * Validates the given year, month, and day.
+     *
+     * @param year  the year
+     * @param month the month
+     * @param day   the day
+     * @throws IllegalArgumentException if the date is invalid
+     */
+    public static void validate(int year, int month, int day) {
+        boolean illegal = day < 1;
+        if (!illegal) {
+            if (1582 == year && 10 == month) {
+                illegal = (day > 4 && day < 15) || day > 31;
+            } else {
+                SolarMonth.validate(year, month);
+                illegal = day > SolarMonth.getDayCount(year, month);
+            }
+        }
+        if (illegal) {
+            throw new IllegalArgumentException(String.format("illegal solar day: %d-%d-%d", year, month, day));
+        }
     }
 
 }

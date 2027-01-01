@@ -105,133 +105,14 @@ public class RepositorySystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the event name.
-     *
-     * @param eventName the event name value
-     */
-
-    public void setEventName(String eventName) {
-        this.eventName = eventName;
-    }
-
-    /**
-     * Returns the user id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getUserId() {
-        return this.userId;
-    }
-
-    /**
-     * Sets the user id.
-     *
-     * @param userId the user id value
-     */
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    /**
-     * Returns the user name.
-     *
-     * @return the result
-     */
-
-    public String getUserName() {
-        return this.userName;
-    }
-
-    /**
-     * Sets the user name.
-     *
-     * @param userName the user name value
-     */
-
-    public void setUserName(String userName) {
-        this.userName = userName;
-    }
-
-    /**
-     * Returns the user email.
-     *
-     * @return the result
-     */
-
-    public String getUserEmail() {
-        return userEmail;
-    }
-
-    /**
-     * Sets the user email.
-     *
-     * @param userEmail the user email value
-     */
-
-    public void setUserEmail(String userEmail) {
-        this.userEmail = userEmail;
-    }
-
-    /**
-     * Returns the user avatar.
-     *
-     * @return the result
-     */
-
-    public String getUserAvatar() {
-        return userAvatar;
-    }
-
-    /**
-     * Sets the user avatar.
-     *
-     * @param userAvatar the user avatar value
-     */
-
-    public void setUserAvatar(String userAvatar) {
-        this.userAvatar = userAvatar;
-    }
-
-    /**
-     * Returns the project id.
-     *
-     * @return the result
-     */
-
-    public Long getProjectId() {
-        return this.projectId;
-    }
-
-    /**
-     * Sets the project id.
-     *
-     * @param projectId the project id value
-     */
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
-    }
-
-    /**
-     * Returns the project.
-     *
-     * @return the result
-     */
-
-    public EventProject getProject() {
-        return project;
-    }
-
-    /**
-     * Sets the project.
-     *
-     * @param project the project value
-     */
-
-    public void setProject(EventProject project) {
-        this.project = project;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -245,13 +126,23 @@ public class RepositorySystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the changes.
+     * Returns the project.
      *
-     * @param changes the changes value
+     * @return the result
      */
 
-    public void setChanges(List<RepositoryChange> changes) {
-        this.changes = changes;
+    public EventProject getProject() {
+        return project;
+    }
+
+    /**
+     * Returns the project id.
+     *
+     * @return the result
+     */
+
+    public Long getProjectId() {
+        return this.projectId;
     }
 
     /**
@@ -265,6 +156,86 @@ public class RepositorySystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
+     * Returns the user avatar.
+     *
+     * @return the result
+     */
+
+    public String getUserAvatar() {
+        return userAvatar;
+    }
+
+    /**
+     * Returns the user email.
+     *
+     * @return the result
+     */
+
+    public String getUserEmail() {
+        return userEmail;
+    }
+
+    /**
+     * Returns the user id.
+     *
+     * @return the result
+     */
+
+    public Long getUserId() {
+        return this.userId;
+    }
+
+    /**
+     * Returns the user name.
+     *
+     * @return the result
+     */
+
+    public String getUserName() {
+        return this.userName;
+    }
+
+    /**
+     * Sets the changes.
+     *
+     * @param changes the changes value
+     */
+
+    public void setChanges(List<RepositoryChange> changes) {
+        this.changes = changes;
+    }
+
+    /**
+     * Sets the event name.
+     *
+     * @param eventName the event name value
+     */
+
+    public void setEventName(String eventName) {
+        this.eventName = eventName;
+    }
+
+    /**
+     * Sets the project.
+     *
+     * @param project the project value
+     */
+
+    public void setProject(EventProject project) {
+        this.project = project;
+    }
+
+    /**
+     * Sets the project id.
+     *
+     * @param projectId the project id value
+     */
+
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
      * Sets the refs.
      *
      * @param refs the refs value
@@ -275,14 +246,43 @@ public class RepositorySystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the user avatar.
      *
-     * @return the result
+     * @param userAvatar the user avatar value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setUserAvatar(String userAvatar) {
+        this.userAvatar = userAvatar;
+    }
+
+    /**
+     * Sets the user email.
+     *
+     * @param userEmail the user email value
+     */
+
+    public void setUserEmail(String userEmail) {
+        this.userEmail = userEmail;
+    }
+
+    /**
+     * Sets the user id.
+     *
+     * @param userId the user id value
+     */
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
+    }
+
+    /**
+     * Sets the user name.
+     *
+     * @param userName the user name value
+     */
+
+    public void setUserName(String userName) {
+        this.userName = userName;
     }
 
 }

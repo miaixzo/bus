@@ -23,8 +23,8 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
+import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.xyz.ClassKit;
 import org.miaixz.bus.core.xyz.ExceptionKit;
@@ -55,7 +55,7 @@ public class DefaultWorkflowTransport implements WorkflowTransport {
     /**
      * Channel initializer that prevents JVM HTTP proxy settings from intercepting direct Temporal connections.
      */
-    private static final Consumer<Object> DIRECT_CHANNEL_INITIALIZER = DefaultWorkflowTransport::configureDirectChannel;
+    private static final ConsumerX<Object> DIRECT_CHANNEL_INITIALIZER = DefaultWorkflowTransport::configureDirectChannel;
 
     /**
      * Temporal data converter configured with the application-wide Bus JSON provider.
@@ -69,136 +69,6 @@ public class DefaultWorkflowTransport implements WorkflowTransport {
      */
     public DefaultWorkflowTransport(JsonProvider jsonProvider) {
         this.dataConverter = TemporalDataConverterFactory.create(jsonProvider);
-    }
-
-    /**
-     * Finds a compatible {@link WorkflowClient#newInstance} factory method for the specified service stubs type.
-     *
-     * @param serviceStubsType runtime service stubs type
-     * @return matched factory method
-     */
-    private static Method findWorkflowClientFactory(Class<?> serviceStubsType) {
-        for (Method candidate : MethodKit.getPublicMethods(WorkflowClient.class)) {
-            if (!"newInstance".equals(candidate.getName()) || candidate.getParameterCount() != 1) {
-                continue;
-            }
-            Class<?> parameterType = candidate.getParameterTypes()[0];
-            if (parameterType.isAssignableFrom(serviceStubsType)) {
-                Logger.debug(
-                        false,
-                        "Tempus",
-                        "Workflow client factory lookup completed: stubsType={}, mode=singleArg",
-                        serviceStubsType.getName());
-                return candidate;
-            }
-        }
-        Logger.warn(
-                false,
-                "Tempus",
-                "Workflow client factory lookup failed: stubsType={}, mode=singleArg",
-                serviceStubsType.getName());
-        throw new IllegalStateException("No WorkflowClient.newInstance method accepts " + serviceStubsType.getName());
-    }
-
-    /**
-     * Finds a compatible two-argument {@link WorkflowClient#newInstance} factory method for the specified service stubs
-     * type.
-     *
-     * @param serviceStubsType runtime service stubs type
-     * @return matched factory method
-     */
-    private static Method findWorkflowClientFactoryWithOptions(Class<?> serviceStubsType) {
-        for (Method candidate : MethodKit.getPublicMethods(WorkflowClient.class)) {
-            if (!"newInstance".equals(candidate.getName()) || candidate.getParameterCount() != 2) {
-                continue;
-            }
-            Class<?>[] parameterTypes = candidate.getParameterTypes();
-            if (parameterTypes[0].isAssignableFrom(serviceStubsType)
-                    && WorkflowClientOptions.class.isAssignableFrom(parameterTypes[1])) {
-                Logger.debug(
-                        false,
-                        "Tempus",
-                        "Workflow client factory lookup completed: stubsType={}, mode=withOptions",
-                        serviceStubsType.getName());
-                return candidate;
-            }
-        }
-        Logger.warn(
-                false,
-                "Tempus",
-                "Workflow client factory lookup failed: stubsType={}, mode=withOptions",
-                serviceStubsType.getName());
-        throw new IllegalStateException(
-                "No WorkflowClient.newInstance(stubs, options) method accepts " + serviceStubsType.getName());
-    }
-
-    /**
-     * Returns the shutdown transport state name.
-     *
-     * @return shutdown transport state name
-     */
-    private static String shutdownTransportState() {
-        return WorkflowTransportState.SHUTDOWN.value();
-    }
-
-    /**
-     * Returns the unknown transport state name.
-     *
-     * @return unknown transport state name
-     */
-    private static String unknownTransportState() {
-        return WorkflowTransportState.UNKNOWN.value();
-    }
-
-    /**
-     * Configures a Temporal managed channel to bypass the JVM network proxy.
-     *
-     * @param channelBuilder Temporal managed channel builder
-     */
-    private static void configureDirectChannel(Object channelBuilder) {
-        ClassLoader loader = channelBuilder.getClass().getClassLoader();
-        Class<?> detectorType = ClassKit.forName(PROXY_DETECTOR, loader);
-        Object detector = Proxy
-                .newProxyInstance(loader, new Class<?>[] { detectorType }, (proxy, method, arguments) -> null);
-        MethodKit.invoke(channelBuilder, "proxyDetector", detector);
-    }
-
-    /**
-     * Creates a Temporal transport handle from the binding endpoint.
-     *
-     * @param binding Temporal binding configuration
-     * @return opaque transport handle
-     */
-    @Override
-    public Object create(Binding binding) {
-        String rawEndpoint = binding == null ? null : binding.getEndpoint();
-        WorkflowEndpointParser.Endpoint endpoint = WorkflowEndpointParser.resolve(rawEndpoint);
-        Logger.info(
-                true,
-                "Tempus",
-                "Temporal service stubs creation started: rawEndpoint={}, target={}, namespace={}, taskQueue={}",
-                endpoint.rawEndpoint(),
-                endpoint.target(),
-                binding == null ? null : binding.getNamespace(),
-                binding == null ? null : binding.getTaskQueue());
-        Object builder = newServiceStubsOptionsBuilder();
-        if (StringKit.isNotBlank(endpoint.target())) {
-            MethodKit.invoke(builder, "setTarget", endpoint.target());
-            MethodKit.invoke(builder, "setEnableHttps", endpoint.enableHttps());
-        }
-        if (binding == null || !binding.isProxyEnabled()) {
-            MethodKit.invoke(builder, "setChannelInitializer", DIRECT_CHANNEL_INITIALIZER);
-        }
-        Object options = MethodKit.invoke(builder, "build");
-        Object serviceStubs = newServiceStubs(options);
-        Logger.info(
-                false,
-                "Tempus",
-                "Temporal service stubs creation completed: rawEndpoint={}, target={}, stubsType={}",
-                endpoint.rawEndpoint(),
-                endpoint.target(),
-                serviceStubs.getClass().getName());
-        return serviceStubs;
     }
 
     /**
@@ -292,38 +162,41 @@ public class DefaultWorkflowTransport implements WorkflowTransport {
     }
 
     /**
-     * Gets the current transport state from a transport handle.
+     * Creates a Temporal transport handle from the binding endpoint.
      *
-     * @param handle opaque transport handle
-     * @return current transport state
+     * @param binding Temporal binding configuration
+     * @return opaque transport handle
      */
     @Override
-    public String state(Object handle) {
-        if (handle == null) {
-            Logger.debug(false, "Tempus", "Workflow transport state skipped: reason=noStubs");
-            return shutdownTransportState();
+    public Object create(Binding binding) {
+        String rawEndpoint = binding == null ? null : binding.getEndpoint();
+        WorkflowEndpointParser.Endpoint endpoint = WorkflowEndpointParser.resolve(rawEndpoint);
+        Logger.info(
+                true,
+                "Tempus",
+                "Temporal service stubs creation started: rawEndpoint={}, target={}, namespace={}, taskQueue={}",
+                endpoint.rawEndpoint(),
+                endpoint.target(),
+                binding == null ? null : binding.getNamespace(),
+                binding == null ? null : binding.getTaskQueue());
+        Object builder = newServiceStubsOptionsBuilder();
+        if (StringKit.isNotBlank(endpoint.target())) {
+            MethodKit.invoke(builder, "setTarget", endpoint.target());
+            MethodKit.invoke(builder, "setEnableHttps", endpoint.enableHttps());
         }
-        try {
-            Object channel = invokeNoArgRequired(handle, "getRawChannel");
-            if (channel == null) {
-                Logger.debug(false, "Tempus", "Workflow transport state skipped: reason=noChannel");
-                return shutdownTransportState();
-            }
-            Method stateMethod = channel.getClass().getMethod("getState", boolean.class);
-            Object state = stateMethod.invoke(channel, true);
-            String transportState = state == null ? unknownTransportState() : String.valueOf(state);
-            Logger.debug(false, "Tempus", "Workflow transport state read: state={}", transportState);
-            return transportState;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            Throwable rootCause = ExceptionKit.getRootCause(e);
-            Logger.debug(
-                    false,
-                    "Tempus",
-                    "Workflow transport state skipped: stubsType={}, reason=unsupported, exception={}",
-                    handle.getClass().getName(),
-                    rootCause.getClass().getSimpleName());
-            return unknownTransportState();
+        if (binding == null || !binding.isProxyEnabled()) {
+            MethodKit.invoke(builder, "setChannelInitializer", DIRECT_CHANNEL_INITIALIZER);
         }
+        Object options = MethodKit.invoke(builder, "build");
+        Object serviceStubs = newServiceStubs(options);
+        Logger.info(
+                false,
+                "Tempus",
+                "Temporal service stubs creation completed: rawEndpoint={}, target={}, stubsType={}",
+                endpoint.rawEndpoint(),
+                endpoint.target(),
+                serviceStubs.getClass().getName());
+        return serviceStubs;
     }
 
     /**
@@ -415,6 +288,41 @@ public class DefaultWorkflowTransport implements WorkflowTransport {
     }
 
     /**
+     * Gets the current transport state from a transport handle.
+     *
+     * @param handle opaque transport handle
+     * @return current transport state
+     */
+    @Override
+    public String state(Object handle) {
+        if (handle == null) {
+            Logger.debug(false, "Tempus", "Workflow transport state skipped: reason=noStubs");
+            return shutdownTransportState();
+        }
+        try {
+            Object channel = invokeNoArgRequired(handle, "getRawChannel");
+            if (channel == null) {
+                Logger.debug(false, "Tempus", "Workflow transport state skipped: reason=noChannel");
+                return shutdownTransportState();
+            }
+            Method stateMethod = channel.getClass().getMethod("getState", boolean.class);
+            Object state = stateMethod.invoke(channel, true);
+            String transportState = state == null ? unknownTransportState() : String.valueOf(state);
+            Logger.debug(false, "Tempus", "Workflow transport state read: state={}", transportState);
+            return transportState;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Throwable rootCause = ExceptionKit.getRootCause(e);
+            Logger.debug(
+                    false,
+                    "Tempus",
+                    "Workflow transport state skipped: stubsType={}, reason=unsupported, exception={}",
+                    handle.getClass().getName(),
+                    rootCause.getClass().getSimpleName());
+            return unknownTransportState();
+        }
+    }
+
+    /**
      * Creates a workflow client from a transport handle without binding-level options.
      *
      * @param handle opaque transport handle
@@ -502,6 +410,80 @@ public class DefaultWorkflowTransport implements WorkflowTransport {
             return candidate.getParameterTypes()[0];
         }
         throw new IllegalStateException("Temporal WorkflowClient stubs factory is not available");
+    }
+
+    /**
+     * Configures a Temporal managed channel to bypass the JVM network proxy.
+     *
+     * @param channelBuilder Temporal managed channel builder
+     */
+    private static void configureDirectChannel(Object channelBuilder) {
+        ClassLoader loader = channelBuilder.getClass().getClassLoader();
+        Class<?> detectorType = ClassKit.forName(PROXY_DETECTOR, loader);
+        Object detector = Proxy
+                .newProxyInstance(loader, new Class<?>[] { detectorType }, (proxy, method, arguments) -> null);
+        MethodKit.invoke(channelBuilder, "proxyDetector", detector);
+    }
+
+    /**
+     * Finds a compatible {@link WorkflowClient#newInstance} factory method for the specified service stubs type.
+     *
+     * @param serviceStubsType runtime service stubs type
+     * @return matched factory method
+     */
+    private static Method findWorkflowClientFactory(Class<?> serviceStubsType) {
+        for (Method candidate : MethodKit.getPublicMethods(WorkflowClient.class)) {
+            if (!"newInstance".equals(candidate.getName()) || candidate.getParameterCount() != 1) {
+                continue;
+            }
+            Class<?> parameterType = candidate.getParameterTypes()[0];
+            if (parameterType.isAssignableFrom(serviceStubsType)) {
+                Logger.debug(
+                        false,
+                        "Tempus",
+                        "Workflow client factory lookup completed: stubsType={}, mode=singleArg",
+                        serviceStubsType.getName());
+                return candidate;
+            }
+        }
+        Logger.warn(
+                false,
+                "Tempus",
+                "Workflow client factory lookup failed: stubsType={}, mode=singleArg",
+                serviceStubsType.getName());
+        throw new IllegalStateException("No WorkflowClient.newInstance method accepts " + serviceStubsType.getName());
+    }
+
+    /**
+     * Finds a compatible two-argument {@link WorkflowClient#newInstance} factory method for the specified service stubs
+     * type.
+     *
+     * @param serviceStubsType runtime service stubs type
+     * @return matched factory method
+     */
+    private static Method findWorkflowClientFactoryWithOptions(Class<?> serviceStubsType) {
+        for (Method candidate : MethodKit.getPublicMethods(WorkflowClient.class)) {
+            if (!"newInstance".equals(candidate.getName()) || candidate.getParameterCount() != 2) {
+                continue;
+            }
+            Class<?>[] parameterTypes = candidate.getParameterTypes();
+            if (parameterTypes[0].isAssignableFrom(serviceStubsType)
+                    && WorkflowClientOptions.class.isAssignableFrom(parameterTypes[1])) {
+                Logger.debug(
+                        false,
+                        "Tempus",
+                        "Workflow client factory lookup completed: stubsType={}, mode=withOptions",
+                        serviceStubsType.getName());
+                return candidate;
+            }
+        }
+        Logger.warn(
+                false,
+                "Tempus",
+                "Workflow client factory lookup failed: stubsType={}, mode=withOptions",
+                serviceStubsType.getName());
+        throw new IllegalStateException(
+                "No WorkflowClient.newInstance(stubs, options) method accepts " + serviceStubsType.getName());
     }
 
     /**
@@ -635,6 +617,24 @@ public class DefaultWorkflowTransport implements WorkflowTransport {
         Assert.isTrue(
                 serviceStubsType.isInstance(serviceStubs),
                 "serviceStubs must be a WorkflowServiceStubs instance");
+    }
+
+    /**
+     * Returns the shutdown transport state name.
+     *
+     * @return shutdown transport state name
+     */
+    private static String shutdownTransportState() {
+        return WorkflowTransportState.SHUTDOWN.value();
+    }
+
+    /**
+     * Returns the unknown transport state name.
+     *
+     * @return unknown transport state name
+     */
+    private static String unknownTransportState() {
+        return WorkflowTransportState.UNKNOWN.value();
     }
 
 }

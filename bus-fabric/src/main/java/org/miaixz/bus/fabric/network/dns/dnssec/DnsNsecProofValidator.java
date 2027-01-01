@@ -41,21 +41,6 @@ import org.miaixz.bus.fabric.network.dns.record.DnsRecordType;
 public class DnsNsecProofValidator {
 
     /**
-     * RRSIG RDATA byte offset of the signature expiration field.
-     */
-    private static final int RRSIG_EXPIRATION_OFFSET = 8;
-
-    /**
-     * RRSIG RDATA byte offset of the signature inception field.
-     */
-    private static final int RRSIG_INCEPTION_OFFSET = 12;
-
-    /**
-     * Minimum RRSIG fixed RDATA length.
-     */
-    private static final int RRSIG_FIXED_BYTES = 18;
-
-    /**
      * Maximum bitmap window length in one NSEC type bitmap block.
      */
     private static final int MAX_TYPE_BITMAP_WINDOW_BYTES = 32;
@@ -78,20 +63,163 @@ public class DnsNsecProofValidator {
     }
 
     /**
-     * Returns signed and parsed NSEC proof records.
+     * Returns whether a decoded response is a negative response that needs NSEC proof validation.
      *
-     * @param records authority-section records
-     * @param now     current instant
-     * @return signed NSEC proof data
+     * @param decoded decoded response
+     * @return true when the response is NXDOMAIN or NOERROR without answers
      */
-    private static List<NsecData> signedProofs(final List<DnsRecord> records, final Instant now) {
-        final ArrayList<NsecData> proofs = new ArrayList<>();
-        for (final DnsRecord record : validateRecords(records)) {
-            if (record.typeCode() == DnsRecordType.NSEC.code() && signed(record, records, now)) {
-                proofs.add(parse(record));
+    public boolean negativeResponse(final DnsDecodedResponse decoded) {
+        if (decoded == null) {
+            throw new ValidateException("DNSSEC NSEC response must not be null");
+        }
+        return decoded.responseCode() == DnsResponseCode.NXDOMAIN
+                || decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty();
+    }
+
+    /**
+     * Returns whether a decoded DS response proves insecure delegation with NSEC.
+     *
+     * @param decoded decoded response
+     * @param now     current instant
+     * @return true when a DS NODATA NSEC proof exists
+     */
+    public boolean provesInsecureDelegation(final DnsDecodedResponse decoded, final Instant now) {
+        if (decoded == null) {
+            throw new ValidateException("DNSSEC NSEC response must not be null");
+        }
+        return decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty()
+                && decoded.question().typeCode() == DnsRecordType.DS.code()
+                && provesNoData(decoded.question(), decoded.authorities(), now);
+    }
+
+    /**
+     * Returns whether the decoded negative response carries a valid NSEC proof.
+     *
+     * @param decoded decoded response
+     * @param now     current instant
+     * @return true when the NSEC proof validates
+     */
+    public boolean provesNegative(final DnsDecodedResponse decoded, final Instant now) {
+        if (decoded == null) {
+            throw new ValidateException("DNSSEC NSEC response must not be null");
+        }
+        if (decoded.responseCode() == DnsResponseCode.NXDOMAIN) {
+            return provesNxDomain(decoded.question(), decoded.authorities(), now);
+        }
+        if (decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty()) {
+            return provesNoData(decoded.question(), decoded.authorities(), now);
+        }
+        return false;
+    }
+
+    /**
+     * Returns whether NSEC records prove a NOERROR/NODATA response.
+     *
+     * @param question    original question
+     * @param authorities authority-section records
+     * @param now         current instant
+     * @return true when the NSEC set proves the requested type does not exist
+     */
+    public boolean provesNoData(final DnsQuestion question, final List<DnsRecord> authorities, final Instant now) {
+        validateQuestion(question);
+        final List<DnsRecord> proofRecords = proofRecords(authorities);
+        if (!proofRecords.isEmpty() && validationCache
+                .contains(Kind.NSEC, question.name(), question.typeCode(), proofRecords, validateNow(now))) {
+            return true;
+        }
+        final List<NsecData> proofs = signedProofs(authorities, now);
+        final boolean result = provesExactNoData(proofs, question.name(), question.typeCode())
+                || provesWildcardNoData(question, proofs);
+        if (result && !proofRecords.isEmpty()) {
+            validationCache.putSuccess(
+                    Kind.NSEC,
+                    question.name(),
+                    question.typeCode(),
+                    proofRecords,
+                    nearestRrsigExpiration(proofRecords),
+                    now);
+        }
+        return result;
+    }
+
+    /**
+     * Returns whether NSEC records prove an NXDOMAIN response.
+     *
+     * @param question    original question
+     * @param authorities authority-section records
+     * @param now         current instant
+     * @return true when the NSEC set proves NXDOMAIN and wildcard absence
+     */
+    public boolean provesNxDomain(final DnsQuestion question, final List<DnsRecord> authorities, final Instant now) {
+        validateQuestion(question);
+        final List<DnsRecord> proofRecords = proofRecords(authorities);
+        if (!proofRecords.isEmpty() && validationCache
+                .contains(Kind.NSEC, question.name(), question.typeCode(), proofRecords, validateNow(now))) {
+            return true;
+        }
+        final List<NsecData> proofs = signedProofs(authorities, now);
+        final boolean result = coversName(proofs, question.name()) && provesWildcardAbsence(question, authorities, now);
+        if (result && !proofRecords.isEmpty()) {
+            validationCache.putSuccess(
+                    Kind.NSEC,
+                    question.name(),
+                    question.typeCode(),
+                    proofRecords,
+                    nearestRrsigExpiration(proofRecords),
+                    now);
+        }
+        return result;
+    }
+
+    /**
+     * Returns whether NSEC records prove that a matching wildcard does not exist.
+     *
+     * @param question    original question
+     * @param authorities authority-section records
+     * @param now         current instant
+     * @return true when a wildcard owner is covered or explicitly lacks the requested type
+     */
+    public boolean provesWildcardAbsence(
+            final DnsQuestion question,
+            final List<DnsRecord> authorities,
+            final Instant now) {
+        validateQuestion(question);
+        final List<NsecData> proofs = signedProofs(authorities, now);
+        for (final String wildcard : wildcardCandidates(question.name())) {
+            if (coversName(proofs, wildcard) || provesExactNoData(proofs, wildcard, question.typeCode())) {
+                return true;
             }
         }
-        return List.copyOf(proofs);
+        return false;
+    }
+
+    /**
+     * Compares two normalized names in DNS canonical wire ordering.
+     *
+     * @param left  left name
+     * @param right right name
+     * @return negative, zero, or positive comparison result
+     */
+    private static int compareNames(final String left, final String right) {
+        return DnsCodec.compareUnsignedBytes(DnsName.wire(left), DnsName.wire(right));
+    }
+
+    /**
+     * Returns whether an NSEC interval covers a DNS name using canonical ordering.
+     *
+     * @param owner interval owner
+     * @param next  interval next owner
+     * @param name  candidate name
+     * @return true when the candidate is inside the interval
+     */
+    private static boolean covers(final String owner, final String next, final String name) {
+        final int ownerToNext = compareNames(owner, next);
+        final int ownerToName = compareNames(owner, name);
+        final int nameToNext = compareNames(name, next);
+        if (ownerToNext < 0) {
+            return ownerToName < 0 && nameToNext < 0;
+        }
+        return ownerToName < 0 || nameToNext < 0;
     }
 
     /**
@@ -109,6 +237,56 @@ public class DnsNsecProofValidator {
             }
         }
         return false;
+    }
+
+    /**
+     * Finds the nearest RRSIG expiration among proof records.
+     *
+     * @param records proof records
+     * @return nearest RRSIG expiration, or {@code null}
+     */
+    private static Instant nearestRrsigExpiration(final List<DnsRecord> records) {
+        Instant nearest = null;
+        for (final DnsRecord record : records) {
+            if (record.typeCode() == DnsRecordType.RRSIG.code()) {
+                final Instant expiration = Instant.ofEpochSecond(
+                        DnsCodec.readUnsignedInt(record.wireData(), DnsDnssecValidator.RRSIG_EXPIRATION_OFFSET));
+                nearest = nearest == null || expiration.isBefore(nearest) ? expiration : nearest;
+            }
+        }
+        return nearest;
+    }
+
+    /**
+     * Parses one NSEC RDATA payload.
+     *
+     * @param record NSEC record
+     * @return parsed NSEC data
+     */
+    private static NsecData parse(final DnsRecord record) {
+        final byte[] data = record.wireData();
+        final DnsName.ReadResult next = DnsName.read(data, 0);
+        if (next.nextOffset() >= data.length) {
+            throw new ProtocolException("DNSSEC NSEC type bitmap is missing");
+        }
+        return new NsecData(record.name(), next.name(), typeBitmap(data, next.nextOffset()));
+    }
+
+    /**
+     * Returns records that participate in an NSEC proof cache key.
+     *
+     * @param records authority-section records
+     * @return NSEC and NSEC-covering RRSIG records
+     */
+    private static List<DnsRecord> proofRecords(final List<DnsRecord> records) {
+        final ArrayList<DnsRecord> proofRecords = new ArrayList<>();
+        for (final DnsRecord record : validateRecords(records)) {
+            if (record.typeCode() == DnsRecordType.NSEC.code() || record.typeCode() == DnsRecordType.RRSIG.code()
+                    && DnsDnssecValidator.typeCovered(record) == DnsRecordType.NSEC.code()) {
+                proofRecords.add(record);
+            }
+        }
+        return List.copyOf(proofRecords);
     }
 
     /**
@@ -147,18 +325,39 @@ public class DnsNsecProofValidator {
     }
 
     /**
-     * Parses one NSEC RDATA payload.
+     * Returns whether one NSEC record has a current same-owner NSEC RRSIG.
      *
-     * @param record NSEC record
-     * @return parsed NSEC data
+     * @param nsec    NSEC record
+     * @param records authority-section records
+     * @param now     current instant
+     * @return true when a usable RRSIG covers the NSEC record
      */
-    private static NsecData parse(final DnsRecord record) {
-        final byte[] data = record.wireData();
-        final DnsName.ReadResult next = DnsName.read(data, 0);
-        if (next.nextOffset() >= data.length) {
-            throw new ProtocolException("DNSSEC NSEC type bitmap is missing");
+    private static boolean signed(final DnsRecord nsec, final List<DnsRecord> records, final Instant now) {
+        for (final DnsRecord signature : validateRecords(records)) {
+            if (signature.typeCode() == DnsRecordType.RRSIG.code() && signature.name().equals(nsec.name())
+                    && DnsDnssecValidator.typeCovered(signature) == DnsRecordType.NSEC.code()
+                    && DnsDnssecValidator.signatureCurrent(signature, validateNow(now))) {
+                return true;
+            }
         }
-        return new NsecData(record.name(), next.name(), typeBitmap(data, next.nextOffset()));
+        return false;
+    }
+
+    /**
+     * Returns signed and parsed NSEC proof records.
+     *
+     * @param records authority-section records
+     * @param now     current instant
+     * @return signed NSEC proof data
+     */
+    private static List<NsecData> signedProofs(final List<DnsRecord> records, final Instant now) {
+        final ArrayList<NsecData> proofs = new ArrayList<>();
+        for (final DnsRecord record : validateRecords(records)) {
+            if (record.typeCode() == DnsRecordType.NSEC.code() && signed(record, records, now)) {
+                proofs.add(parse(record));
+            }
+        }
+        return List.copyOf(proofs);
     }
 
     /**
@@ -197,137 +396,16 @@ public class DnsNsecProofValidator {
     }
 
     /**
-     * Returns whether one NSEC record has a current same-owner NSEC RRSIG.
+     * Validates a current instant.
      *
-     * @param nsec    NSEC record
-     * @param records authority-section records
-     * @param now     current instant
-     * @return true when a usable RRSIG covers the NSEC record
+     * @param now current instant
+     * @return validated instant
      */
-    private static boolean signed(final DnsRecord nsec, final List<DnsRecord> records, final Instant now) {
-        for (final DnsRecord signature : validateRecords(records)) {
-            if (signature.typeCode() == DnsRecordType.RRSIG.code() && signature.name().equals(nsec.name())
-                    && typeCovered(signature) == DnsRecordType.NSEC.code() && signatureCurrent(signature, now)) {
-                return true;
-            }
+    private static Instant validateNow(final Instant now) {
+        if (now == null) {
+            throw new ValidateException("DNSSEC NSEC validation instant must not be null");
         }
-        return false;
-    }
-
-    /**
-     * Returns whether an NSEC interval covers a DNS name using canonical ordering.
-     *
-     * @param owner interval owner
-     * @param next  interval next owner
-     * @param name  candidate name
-     * @return true when the candidate is inside the interval
-     */
-    private static boolean covers(final String owner, final String next, final String name) {
-        final int ownerToNext = compareNames(owner, next);
-        final int ownerToName = compareNames(owner, name);
-        final int nameToNext = compareNames(name, next);
-        if (ownerToNext < 0) {
-            return ownerToName < 0 && nameToNext < 0;
-        }
-        return ownerToName < 0 || nameToNext < 0;
-    }
-
-    /**
-     * Builds wildcard candidates from nearest suffix to root suffix.
-     *
-     * @param name queried owner name
-     * @return wildcard owner candidates
-     */
-    private static List<String> wildcardCandidates(final String name) {
-        final String normalized = DnsName.normalize(name);
-        if (DnsName.ROOT.equals(normalized)) {
-            return List.of();
-        }
-        final String[] labels = DnsName.labels(normalized);
-        final ArrayList<String> candidates = new ArrayList<>();
-        for (int index = 1; index < labels.length; index++) {
-            candidates.add(DnsName.wildcardFromLabels(labels, index, labels.length));
-        }
-        candidates.add(DnsName.WILDCARD);
-        return List.copyOf(candidates);
-    }
-
-    /**
-     * Returns records that participate in an NSEC proof cache key.
-     *
-     * @param records authority-section records
-     * @return NSEC and NSEC-covering RRSIG records
-     */
-    private static List<DnsRecord> proofRecords(final List<DnsRecord> records) {
-        final ArrayList<DnsRecord> proofRecords = new ArrayList<>();
-        for (final DnsRecord record : validateRecords(records)) {
-            if (record.typeCode() == DnsRecordType.NSEC.code() || record.typeCode() == DnsRecordType.RRSIG.code()
-                    && typeCovered(record) == DnsRecordType.NSEC.code()) {
-                proofRecords.add(record);
-            }
-        }
-        return List.copyOf(proofRecords);
-    }
-
-    /**
-     * Finds the nearest RRSIG expiration among proof records.
-     *
-     * @param records proof records
-     * @return nearest RRSIG expiration, or {@code null}
-     */
-    private static Instant nearestRrsigExpiration(final List<DnsRecord> records) {
-        Instant nearest = null;
-        for (final DnsRecord record : records) {
-            if (record.typeCode() == DnsRecordType.RRSIG.code()) {
-                final Instant expiration = Instant
-                        .ofEpochSecond(DnsCodec.readUnsignedInt(record.wireData(), RRSIG_EXPIRATION_OFFSET));
-                nearest = nearest == null || expiration.isBefore(nearest) ? expiration : nearest;
-            }
-        }
-        return nearest;
-    }
-
-    /**
-     * Returns whether one RRSIG is inside its validity window.
-     *
-     * @param record RRSIG record
-     * @param now    current instant
-     * @return true when current
-     */
-    private static boolean signatureCurrent(final DnsRecord record, final Instant now) {
-        final byte[] data = record.wireData();
-        if (data.length < RRSIG_FIXED_BYTES) {
-            throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
-        }
-        final long expiration = DnsCodec.readUnsignedInt(data, RRSIG_EXPIRATION_OFFSET);
-        final long inception = DnsCodec.readUnsignedInt(data, RRSIG_INCEPTION_OFFSET);
-        final long epoch = validateNow(now).getEpochSecond();
-        return inception <= epoch && epoch <= expiration;
-    }
-
-    /**
-     * Reads the covered type from one RRSIG.
-     *
-     * @param signature RRSIG record
-     * @return covered type code
-     */
-    private static int typeCovered(final DnsRecord signature) {
-        final byte[] data = signature.wireData();
-        if (data.length < RRSIG_FIXED_BYTES) {
-            throw new ProtocolException("DNSSEC RRSIG RDATA is truncated");
-        }
-        return DnsCodec.readUnsignedShort(data, 0);
-    }
-
-    /**
-     * Compares two normalized names in DNS canonical wire ordering.
-     *
-     * @param left  left name
-     * @param right right name
-     * @return negative, zero, or positive comparison result
-     */
-    private static int compareNames(final String left, final String right) {
-        return DnsCodec.compareUnsignedBytes(DnsName.wire(left), DnsName.wire(right));
+        return now;
     }
 
     /**
@@ -360,147 +438,23 @@ public class DnsNsecProofValidator {
     }
 
     /**
-     * Validates a current instant.
+     * Builds wildcard candidates from nearest suffix to root suffix.
      *
-     * @param now current instant
-     * @return validated instant
+     * @param name queried owner name
+     * @return wildcard owner candidates
      */
-    private static Instant validateNow(final Instant now) {
-        if (now == null) {
-            throw new ValidateException("DNSSEC NSEC validation instant must not be null");
+    private static List<String> wildcardCandidates(final String name) {
+        final String normalized = DnsName.normalize(name);
+        if (DnsName.ROOT.equals(normalized)) {
+            return List.of();
         }
-        return now;
-    }
-
-    /**
-     * Returns whether a decoded response is a negative response that needs NSEC proof validation.
-     *
-     * @param decoded decoded response
-     * @return true when the response is NXDOMAIN or NOERROR without answers
-     */
-    public boolean negativeResponse(final DnsDecodedResponse decoded) {
-        if (decoded == null) {
-            throw new ValidateException("DNSSEC NSEC response must not be null");
+        final String[] labels = DnsName.labels(normalized);
+        final ArrayList<String> candidates = new ArrayList<>();
+        for (int index = 1; index < labels.length; index++) {
+            candidates.add(DnsName.wildcardFromLabels(labels, index, labels.length));
         }
-        return decoded.responseCode() == DnsResponseCode.NXDOMAIN
-                || decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty();
-    }
-
-    /**
-     * Returns whether the decoded negative response carries a valid NSEC proof.
-     *
-     * @param decoded decoded response
-     * @param now     current instant
-     * @return true when the NSEC proof validates
-     */
-    public boolean provesNegative(final DnsDecodedResponse decoded, final Instant now) {
-        if (decoded == null) {
-            throw new ValidateException("DNSSEC NSEC response must not be null");
-        }
-        if (decoded.responseCode() == DnsResponseCode.NXDOMAIN) {
-            return provesNxDomain(decoded.question(), decoded.authorities(), now);
-        }
-        if (decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty()) {
-            return provesNoData(decoded.question(), decoded.authorities(), now);
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether NSEC records prove an NXDOMAIN response.
-     *
-     * @param question    original question
-     * @param authorities authority-section records
-     * @param now         current instant
-     * @return true when the NSEC set proves NXDOMAIN and wildcard absence
-     */
-    public boolean provesNxDomain(final DnsQuestion question, final List<DnsRecord> authorities, final Instant now) {
-        validateQuestion(question);
-        final List<DnsRecord> proofRecords = proofRecords(authorities);
-        if (!proofRecords.isEmpty() && validationCache
-                .contains(Kind.NSEC, question.name(), question.typeCode(), proofRecords, validateNow(now))) {
-            return true;
-        }
-        final List<NsecData> proofs = signedProofs(authorities, now);
-        final boolean result = coversName(proofs, question.name()) && provesWildcardAbsence(question, authorities, now);
-        if (result && !proofRecords.isEmpty()) {
-            validationCache.putSuccess(
-                    Kind.NSEC,
-                    question.name(),
-                    question.typeCode(),
-                    proofRecords,
-                    nearestRrsigExpiration(proofRecords),
-                    now);
-        }
-        return result;
-    }
-
-    /**
-     * Returns whether NSEC records prove a NOERROR/NODATA response.
-     *
-     * @param question    original question
-     * @param authorities authority-section records
-     * @param now         current instant
-     * @return true when the NSEC set proves the requested type does not exist
-     */
-    public boolean provesNoData(final DnsQuestion question, final List<DnsRecord> authorities, final Instant now) {
-        validateQuestion(question);
-        final List<DnsRecord> proofRecords = proofRecords(authorities);
-        if (!proofRecords.isEmpty() && validationCache
-                .contains(Kind.NSEC, question.name(), question.typeCode(), proofRecords, validateNow(now))) {
-            return true;
-        }
-        final List<NsecData> proofs = signedProofs(authorities, now);
-        final boolean result = provesExactNoData(proofs, question.name(), question.typeCode())
-                || provesWildcardNoData(question, proofs);
-        if (result && !proofRecords.isEmpty()) {
-            validationCache.putSuccess(
-                    Kind.NSEC,
-                    question.name(),
-                    question.typeCode(),
-                    proofRecords,
-                    nearestRrsigExpiration(proofRecords),
-                    now);
-        }
-        return result;
-    }
-
-    /**
-     * Returns whether NSEC records prove that a matching wildcard does not exist.
-     *
-     * @param question    original question
-     * @param authorities authority-section records
-     * @param now         current instant
-     * @return true when a wildcard owner is covered or explicitly lacks the requested type
-     */
-    public boolean provesWildcardAbsence(
-            final DnsQuestion question,
-            final List<DnsRecord> authorities,
-            final Instant now) {
-        validateQuestion(question);
-        final List<NsecData> proofs = signedProofs(authorities, now);
-        for (final String wildcard : wildcardCandidates(question.name())) {
-            if (coversName(proofs, wildcard) || provesExactNoData(proofs, wildcard, question.typeCode())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether a decoded DS response proves insecure delegation with NSEC.
-     *
-     * @param decoded decoded response
-     * @param now     current instant
-     * @return true when a DS NODATA NSEC proof exists
-     */
-    public boolean provesInsecureDelegation(final DnsDecodedResponse decoded, final Instant now) {
-        if (decoded == null) {
-            throw new ValidateException("DNSSEC NSEC response must not be null");
-        }
-        return decoded.responseCode() == DnsResponseCode.NOERROR && decoded.answers().isEmpty()
-                && decoded.question().typeCode() == DnsRecordType.DS.code()
-                && provesNoData(decoded.question(), decoded.authorities(), now);
+        candidates.add(DnsName.WILDCARD);
+        return List.copyOf(candidates);
     }
 
     /**
@@ -509,7 +463,6 @@ public class DnsNsecProofValidator {
      * @param owner owner name
      * @param next  next owner name
      * @param types present type codes
-     * @author Kimi Liu
      */
     private record NsecData(String owner, String next, Set<Integer> types) {
 

@@ -82,8 +82,6 @@ public interface Constants {
 
     /**
      * Used to specify the type of authentication token.
-     *
-     * @author Kimi Liu
      */
     public enum TokenType {
         /**
@@ -107,8 +105,6 @@ public interface Constants {
 
     /**
      * Enum to specify encoding of file contents.
-     *
-     * @author Kimi Liu
      */
     public enum Encoding {
 
@@ -125,6 +121,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<Encoding> enumCodec = new JacksonJsonEnumCodec<>(Encoding.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -149,23 +156,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for ordering the results of various API calls.
-     *
-     * @author Kimi Liu
      */
     public enum SortOrder {
 
@@ -182,6 +176,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<SortOrder> enumCodec = new JacksonJsonEnumCodec<>(SortOrder.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -206,23 +211,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for ordering the results of getEpics().
-     *
-     * @author Kimi Liu
      */
     public enum EpicOrderBy {
 
@@ -239,6 +231,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<EpicOrderBy> enumCodec = new JacksonJsonEnumCodec<>(EpicOrderBy.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -263,23 +266,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for ordering the results of getIssues().
-     *
-     * @author Kimi Liu
      */
     public enum IssueOrderBy {
 
@@ -296,6 +286,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<IssueOrderBy> enumCodec = new JacksonJsonEnumCodec<>(IssueOrderBy.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -320,23 +321,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for ordering the results of getPackages().
-     *
-     * @author Kimi Liu
      */
     public enum PackageOrderBy {
 
@@ -368,6 +356,17 @@ public interface Constants {
                 PackageOrderBy.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -390,23 +389,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for filtering the results of getPackages().
-     *
-     * @author Kimi Liu
      */
     public enum PackageStatus {
 
@@ -427,6 +413,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<PackageStatus> enumCodec = new JacksonJsonEnumCodec<>(PackageStatus.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -451,23 +448,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for ordering the results of getProjects().
-     *
-     * @author Kimi Liu
      */
     public enum ProjectOrderBy {
 
@@ -503,6 +487,17 @@ public interface Constants {
                 ProjectOrderBy.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -525,23 +520,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for ordering the results of getPipelines().
-     *
-     * @author Kimi Liu
      */
     public enum PipelineOrderBy {
 
@@ -573,6 +555,17 @@ public interface Constants {
                 PipelineOrderBy.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -595,23 +588,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for ordering the results of getMergeRequests().
-     *
-     * @author Kimi Liu
      */
     public enum MergeRequestOrderBy {
 
@@ -629,6 +609,17 @@ public interface Constants {
          */
         private static JacksonJsonEnumCodec<MergeRequestOrderBy> enumCodec = new JacksonJsonEnumCodec<>(
                 MergeRequestOrderBy.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -653,23 +644,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for ordering the results of getGroups() and getSubGroups().
-     *
-     * @author Kimi Liu
      */
     public enum GroupOrderBy {
 
@@ -696,6 +674,17 @@ public interface Constants {
         private static JacksonJsonEnumCodec<GroupOrderBy> enumCodec = new JacksonJsonEnumCodec<>(GroupOrderBy.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -718,23 +707,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for ordering the results of getTags().
-     *
-     * @author Kimi Liu
      */
     public enum TagOrderBy {
 
@@ -751,6 +727,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<TagOrderBy> enumCodec = new JacksonJsonEnumCodec<>(TagOrderBy.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -775,23 +762,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for ordering the results of getDeployments.
-     *
-     * @author Kimi Liu
      */
     public static enum DeploymentOrderBy {
 
@@ -823,6 +797,17 @@ public interface Constants {
                 DeploymentOrderBy.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -845,23 +830,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for ordering the results of getContibutors().
-     *
-     * @author Kimi Liu
      */
     public enum ContributorOrderBy {
 
@@ -883,6 +855,17 @@ public interface Constants {
          */
         private static JacksonJsonEnumCodec<ContributorOrderBy> enumCodec = new JacksonJsonEnumCodec<>(
                 ContributorOrderBy.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -907,23 +890,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the scope when calling getPipelines().
-     *
-     * @author Kimi Liu
      */
     public enum PipelineScope {
 
@@ -954,6 +924,17 @@ public interface Constants {
         private static JacksonJsonEnumCodec<PipelineScope> enumCodec = new JacksonJsonEnumCodec<>(PipelineScope.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -976,23 +957,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the source when calling getPipelines().
-     *
-     * @author Kimi Liu
      */
     public enum PipelineSource {
 
@@ -1048,6 +1016,17 @@ public interface Constants {
                 PipelineSource.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -1070,23 +1049,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the scope when calling getJobs().
-     *
-     * @author Kimi Liu
      */
     public enum JobScope {
 
@@ -1133,6 +1099,17 @@ public interface Constants {
         private static JacksonJsonEnumCodec<JobScope> enumCodec = new JacksonJsonEnumCodec<>(JobScope.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -1155,23 +1132,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the scope when calling the various get issue methods.
-     *
-     * @author Kimi Liu
      */
     public enum IssueScope {
 
@@ -1192,6 +1156,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<IssueScope> enumCodec = new JacksonJsonEnumCodec<>(IssueScope.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -1216,23 +1191,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the scope for getMergeRequests methods.
-     *
-     * @author Kimi Liu
      */
     public enum MergeRequestScope {
 
@@ -1254,6 +1216,17 @@ public interface Constants {
          */
         private static JacksonJsonEnumCodec<MergeRequestScope> enumCodec = new JacksonJsonEnumCodec<>(
                 MergeRequestScope.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -1278,23 +1251,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for querying the state of a MergeRequest
-     *
-     * @author Kimi Liu
      */
     public enum MergeRequestState {
 
@@ -1326,6 +1286,17 @@ public interface Constants {
                 MergeRequestState.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -1348,23 +1319,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the scope of the search attribute when calling getMergeRequests().
-     *
-     * @author Kimi Liu
      */
     public enum MergeRequestSearchIn {
 
@@ -1382,6 +1340,17 @@ public interface Constants {
          */
         private static JacksonJsonEnumCodec<MergeRequestSearchIn> enumCodec = new JacksonJsonEnumCodec<>(
                 MergeRequestSearchIn.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -1406,23 +1375,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the state of a merge request or issue update.
-     *
-     * @author Kimi Liu
      */
     public enum StateEvent {
 
@@ -1439,6 +1395,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<StateEvent> enumCodec = new JacksonJsonEnumCodec<>(StateEvent.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -1463,23 +1430,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to used to store the state of an issue.
-     *
-     * @author Kimi Liu
      */
     public enum IssueState {
 
@@ -1500,6 +1454,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<IssueState> enumCodec = new JacksonJsonEnumCodec<>(IssueState.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -1524,23 +1489,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * The milestone state enum.
-     *
-     * @author Kimi Liu
      */
     public enum MilestoneState {
 
@@ -1568,6 +1520,17 @@ public interface Constants {
                 MilestoneState.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -1590,23 +1553,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the event action_type.
-     *
-     * @author Kimi Liu
      */
     public enum ActionType {
 
@@ -1685,6 +1635,17 @@ public interface Constants {
         private static JacksonJsonEnumCodec<ActionType> enumCodec = new JacksonJsonEnumCodec<>(ActionType.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -1707,23 +1668,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the event target_type.
-     *
-     * @author Kimi Liu
      */
     public enum TargetType {
 
@@ -1763,6 +1711,17 @@ public interface Constants {
                 false, true);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -1785,23 +1744,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the line type for a commit comment.
-     *
-     * @author Kimi Liu
      */
     public enum LineType {
 
@@ -1818,6 +1764,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<LineType> enumCodec = new JacksonJsonEnumCodec<>(LineType.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -1842,23 +1799,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to specify the state of an ImpersonationToken.
-     *
-     * @author Kimi Liu
      */
     public enum ImpersonationState {
 
@@ -1880,6 +1824,17 @@ public interface Constants {
          */
         private static JacksonJsonEnumCodec<ImpersonationState> enumCodec = new JacksonJsonEnumCodec<>(
                 ImpersonationState.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -1904,23 +1859,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to specify the format of a downloaded archive.
-     *
-     * @author Kimi Liu
      */
     public enum ArchiveFormat {
 
@@ -1980,6 +1922,17 @@ public interface Constants {
         }
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (value);
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -2001,23 +1954,10 @@ public interface Constants {
                     "Invalid format! Options are tar.gz, tar.bz2, tbz, tbz2, tb2, bz2, tar, and zip.");
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (value);
-        }
-
     }
 
     /**
      * Enum for the various Commit build status values.
-     *
-     * @author Kimi Liu
      */
     public enum CommitBuildState {
 
@@ -2053,6 +1993,17 @@ public interface Constants {
                 CommitBuildState.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -2075,23 +2026,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum for the various Application scope values.
-     *
-     * @author Kimi Liu
      */
     public enum ApplicationScope {
 
@@ -2191,6 +2129,17 @@ public interface Constants {
                 ApplicationScope.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -2213,23 +2162,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the state when doing a getTodos() with the TodosApi.
-     *
-     * @author Kimi Liu
      */
     public enum TodoState {
 
@@ -2246,6 +2182,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<TodoState> enumCodec = new JacksonJsonEnumCodec<>(TodoState.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -2270,23 +2217,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the type when doing a getTodos() with the TodosApi.
-     *
-     * @author Kimi Liu
      */
     public enum TodoType {
 
@@ -2304,6 +2238,17 @@ public interface Constants {
          */
         private static JacksonJsonEnumCodec<TodoType> enumCodec = new JacksonJsonEnumCodec<>(TodoType.class, true,
                 true);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -2328,23 +2273,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the deploy token scope.
-     *
-     * @author Kimi Liu
      */
     public enum DeployTokenScope {
 
@@ -2384,6 +2316,16 @@ public interface Constants {
                 DeployTokenScope.class);
 
         /**
+         * Converts this deploy token scope to the GitLab API value.
+         *
+         * @return the GitLab API value
+         */
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Converts a GitLab API value into a deploy token scope.
          *
          * @param value the GitLab API value
@@ -2404,22 +2346,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Converts this deploy token scope to the GitLab API value.
-         *
-         * @return the GitLab API value
-         */
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the action when doing a getTodos() with the TodosApi.
-     *
-     * @author Kimi Liu
      */
     public enum TodoAction {
 
@@ -2458,6 +2388,17 @@ public interface Constants {
         private static JacksonJsonEnumCodec<TodoAction> enumCodec = new JacksonJsonEnumCodec<>(TodoAction.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -2480,23 +2421,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum for the build_git_strategy of the project instance.
-     *
-     * @author Kimi Liu
      */
     enum SquashOption {
 
@@ -2523,6 +2451,17 @@ public interface Constants {
         private static JacksonJsonEnumCodec<SquashOption> enumCodec = new JacksonJsonEnumCodec<>(SquashOption.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -2545,23 +2484,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * The project feature visibility access level enum.
-     *
-     * @author Kimi Liu
      */
     public enum ProjectFeatureVisibilityAccessLevel {
 
@@ -2589,6 +2515,17 @@ public interface Constants {
                 ProjectFeatureVisibilityAccessLevel.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -2611,23 +2548,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the status of a deployment.
-     *
-     * @author Kimi Liu
      */
     public enum DeploymentStatus {
 
@@ -2659,6 +2583,17 @@ public interface Constants {
                 DeploymentStatus.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -2681,23 +2616,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * The auto cancel pending pipelines enum.
-     *
-     * @author Kimi Liu
      */
     public enum AutoCancelPendingPipelines {
 
@@ -2715,6 +2637,17 @@ public interface Constants {
          */
         private static final JacksonJsonEnumCodec<AutoCancelPendingPipelines> enumCodec = new JacksonJsonEnumCodec<>(
                 AutoCancelPendingPipelines.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -2739,23 +2672,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the project token scope.
-     *
-     * @author Kimi Liu
      */
     public enum ProjectAccessTokenScope {
 
@@ -2811,6 +2731,16 @@ public interface Constants {
                 ProjectAccessTokenScope.class);
 
         /**
+         * Converts this project access token scope to the GitLab API value.
+         *
+         * @return the GitLab API value
+         */
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Converts a GitLab API value into a project access token scope.
          *
          * @param value the GitLab API value
@@ -2831,22 +2761,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Converts this project access token scope to the GitLab API value.
-         *
-         * @return the GitLab API value
-         */
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum for the build_git_strategy of the project instance.
-     *
-     * @author Kimi Liu
      */
     enum BuildGitStrategy {
 
@@ -2864,6 +2782,17 @@ public interface Constants {
          */
         private static JacksonJsonEnumCodec<BuildGitStrategy> enumCodec = new JacksonJsonEnumCodec<>(
                 BuildGitStrategy.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -2888,23 +2817,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * The auto devops deploy strategy enum.
-     *
-     * @author Kimi Liu
      */
     enum AutoDevopsDeployStrategy {
 
@@ -2926,6 +2842,17 @@ public interface Constants {
          */
         private static JacksonJsonEnumCodec<AutoDevopsDeployStrategy> enumCodec = new JacksonJsonEnumCodec<>(
                 AutoDevopsDeployStrategy.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -2950,23 +2877,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Enum to use for specifying the Event scope.
-     *
-     * @author Kimi Liu
      */
     public enum EventScope {
 
@@ -2979,6 +2893,17 @@ public interface Constants {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<EventScope> enumCodec = new JacksonJsonEnumCodec<>(EventScope.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -3003,23 +2928,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Constant to specify the project_creation_level for the group.
-     *
-     * @author Kimi Liu
      */
     public enum ProjectCreationLevel {
 
@@ -3041,6 +2953,17 @@ public interface Constants {
          */
         private static JacksonJsonEnumCodec<ProjectCreationLevel> enumCodec = new JacksonJsonEnumCodec<>(
                 ProjectCreationLevel.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -3065,23 +2988,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * Constant to specify the subgroup_creation_level for the group.
-     *
-     * @author Kimi Liu
      */
     public enum SubgroupCreationLevel {
 
@@ -3099,6 +3009,17 @@ public interface Constants {
          */
         private static JacksonJsonEnumCodec<SubgroupCreationLevel> enumCodec = new JacksonJsonEnumCodec<>(
                 SubgroupCreationLevel.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -3123,23 +3044,10 @@ public interface Constants {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * The default branch protection level enum.
-     *
-     * @author Kimi Liu
      */
     public enum DefaultBranchProtectionLevel {
 
@@ -3196,7 +3104,6 @@ public interface Constants {
      * Enum for the search scope when doing a globalSearch() with the SearchApi.
      *
      * @param <T> the value type
-     * @author Kimi Liu
      */
     public static class SearchScope<T> {
 
@@ -3252,9 +3159,6 @@ public interface Constants {
         public static final SearchScope<SearchBlob> WIKI_BLOBS = new SearchScope<>("wiki_blobs", SearchBlob.class);
 
         /**
-         * The json lookup value.
-         */
-        /**
          * Lookup of JSON scope names to group-search scopes.
          */
         private static final Map jsonLookup = Arrays
@@ -3298,16 +3202,6 @@ public interface Constants {
         }
 
         /**
-         * Executes the values operation.
-         *
-         * @return the result
-         */
-
-        public static Set<String> values() {
-            return jsonLookup.keySet();
-        }
-
-        /**
          * Returns the result type.
          *
          * @return the result
@@ -3315,6 +3209,17 @@ public interface Constants {
 
         public Class<T> getResultType() {
             return resultType;
+        }
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return jsonName;
         }
 
         /**
@@ -3329,14 +3234,13 @@ public interface Constants {
         }
 
         /**
-         * Returns the string.
+         * Executes the values operation.
          *
          * @return the result
          */
 
-        @Override
-        public String toString() {
-            return jsonName;
+        public static Set<String> values() {
+            return jsonLookup.keySet();
         }
 
     }
@@ -3345,7 +3249,6 @@ public interface Constants {
      * Enum for the search scope when doing a groupSearch() with the SearchApi.
      *
      * @param <T> the value type
-     * @author Kimi Liu
      */
     public static class GroupSearchScope<T> {
 
@@ -3442,16 +3345,6 @@ public interface Constants {
         }
 
         /**
-         * Executes the values operation.
-         *
-         * @return the result
-         */
-
-        public static Set<String> values() {
-            return jsonLookup.keySet();
-        }
-
-        /**
          * Returns the result type.
          *
          * @return the result
@@ -3459,6 +3352,17 @@ public interface Constants {
 
         public Class<T> getResultType() {
             return resultType;
+        }
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return jsonName;
         }
 
         /**
@@ -3473,14 +3377,13 @@ public interface Constants {
         }
 
         /**
-         * Returns the string.
+         * Executes the values operation.
          *
          * @return the result
          */
 
-        @Override
-        public String toString() {
-            return jsonName;
+        public static Set<String> values() {
+            return jsonLookup.keySet();
         }
 
     }
@@ -3489,7 +3392,6 @@ public interface Constants {
      * Enum for the search scope when doing a projectSearch() with the SearchApi.
      *
      * @param <T> the value type
-     * @author Kimi Liu
      */
     public static class ProjectSearchScope<T> {
 
@@ -3581,16 +3483,6 @@ public interface Constants {
         }
 
         /**
-         * Executes the values operation.
-         *
-         * @return the result
-         */
-
-        public static Set<String> values() {
-            return jsonLookup.keySet();
-        }
-
-        /**
          * Returns the result type.
          *
          * @return the result
@@ -3598,6 +3490,17 @@ public interface Constants {
 
         public Class<T> getResultType() {
             return resultType;
+        }
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return jsonName;
         }
 
         /**
@@ -3612,14 +3515,13 @@ public interface Constants {
         }
 
         /**
-         * Returns the string.
+         * Executes the values operation.
          *
          * @return the result
          */
 
-        @Override
-        public String toString() {
-            return jsonName;
+        public static Set<String> values() {
+            return jsonLookup.keySet();
         }
 
     }

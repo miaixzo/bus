@@ -21,8 +21,6 @@ package org.miaixz.bus.health.unix.aix.driver;
 
 import java.util.*;
 import java.util.Map.Entry;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 import org.miaixz.bus.core.center.regex.Pattern;
 import org.miaixz.bus.core.lang.Normal;
@@ -41,12 +39,6 @@ import org.miaixz.bus.health.builtin.hardware.HWPartition;
 public class Lspv {
 
     /**
-     * The lspv command incurs a lot of disk reads. Since partitions shouldn't change during operation, cache the result
-     * here.
-     */
-    private static final Map<String, List<HWPartition>> PARTITION_CACHE = new ConcurrentHashMap<>();
-
-    /**
      * Creates a new Lspv instance.
      */
     public Lspv() {
@@ -54,19 +46,15 @@ public class Lspv {
     }
 
     /**
-     * Query {@code lspv} to get partition info, or return a cached value.
+     * Queries {@code lspv} to get current partition info.
      *
      * @param device    The disk to get the volumes from.
      * @param majMinMap A map of device name to a pair with major and minor numbers.
      * @return A list of logical volumes (partitions) on this device.
      */
     public static List<HWPartition> queryLogicalVolumes(String device, Map<String, Pair<Integer, Integer>> majMinMap) {
-        return PARTITION_CACHE.computeIfAbsent(
-                device,
-                d -> Collections.unmodifiableList(
-                        computeLogicalVolumes(d, majMinMap).stream()
-                                .sorted(Comparator.comparing(HWPartition::getMinor).thenComparing(HWPartition::getName))
-                                .collect(Collectors.toList())));
+        return computeLogicalVolumes(device, majMinMap).stream()
+                .sorted(Comparator.comparingInt(HWPartition::getMinor).thenComparing(HWPartition::getName)).toList();
     }
 
     /**

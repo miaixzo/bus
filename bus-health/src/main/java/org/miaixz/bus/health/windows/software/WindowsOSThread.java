@@ -40,6 +40,11 @@ import org.miaixz.bus.health.windows.driver.registry.ThreadPerformanceData.PerfC
 public class WindowsOSThread extends AbstractOSThread {
 
     /**
+     * Operating-system instance supplying the cached thread counters, when available.
+     */
+    private final WindowsOperatingSystem os;
+
+    /**
      * The threadId value.
      */
     private final int threadId;
@@ -98,49 +103,23 @@ public class WindowsOSThread extends AbstractOSThread {
      * @param pcb      the pcb
      */
     public WindowsOSThread(int pid, int tid, String procName, PerfCounterBlock pcb) {
+        this(null, pid, tid, procName, pcb);
+    }
+
+    /**
+     * Creates a thread that shares a performance snapshot with its operating system.
+     *
+     * @param os       The operating system supplying thread counters.
+     * @param pid      The owning process ID.
+     * @param tid      The thread ID.
+     * @param procName The owning process name.
+     * @param pcb      The initial performance counter block.
+     */
+    WindowsOSThread(WindowsOperatingSystem os, int pid, int tid, String procName, PerfCounterBlock pcb) {
         super(pid);
+        this.os = os;
         this.threadId = tid;
         updateAttributes(procName, pcb);
-    }
-
-    /**
-     * Returns the thread id.
-     *
-     * @return the get thread id result
-     */
-    @Override
-    public int getThreadId() {
-        return threadId;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the get name result
-     */
-    @Override
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Returns the state.
-     *
-     * @return the get state result
-     */
-    @Override
-    public OSProcess.State getState() {
-        return state;
-    }
-
-    /**
-     * Returns the start memory address.
-     *
-     * @return the get start memory address result
-     */
-    @Override
-    public long getStartMemoryAddress() {
-        return startMemoryAddress;
     }
 
     /**
@@ -164,33 +143,13 @@ public class WindowsOSThread extends AbstractOSThread {
     }
 
     /**
-     * Returns the user time.
+     * Returns the name.
      *
-     * @return the get user time result
+     * @return the get name result
      */
     @Override
-    public long getUserTime() {
-        return userTime;
-    }
-
-    /**
-     * Returns the start time.
-     *
-     * @return the get start time result
-     */
-    @Override
-    public long getStartTime() {
-        return startTime;
-    }
-
-    /**
-     * Returns the up time.
-     *
-     * @return the get up time result
-     */
-    @Override
-    public long getUpTime() {
-        return upTime;
+    public String getName() {
+        return name;
     }
 
     /**
@@ -204,6 +163,66 @@ public class WindowsOSThread extends AbstractOSThread {
     }
 
     /**
+     * Returns the start memory address.
+     *
+     * @return the get start memory address result
+     */
+    @Override
+    public long getStartMemoryAddress() {
+        return startMemoryAddress;
+    }
+
+    /**
+     * Returns the start time.
+     *
+     * @return the get start time result
+     */
+    @Override
+    public long getStartTime() {
+        return startTime;
+    }
+
+    /**
+     * Returns the state.
+     *
+     * @return the get state result
+     */
+    @Override
+    public OSProcess.State getState() {
+        return state;
+    }
+
+    /**
+     * Returns the thread id.
+     *
+     * @return the get thread id result
+     */
+    @Override
+    public int getThreadId() {
+        return threadId;
+    }
+
+    /**
+     * Returns the up time.
+     *
+     * @return the get up time result
+     */
+    @Override
+    public long getUpTime() {
+        return upTime;
+    }
+
+    /**
+     * Returns the user time.
+     *
+     * @return the get user time result
+     */
+    @Override
+    public long getUserTime() {
+        return userTime;
+    }
+
+    /**
      * Updates the attributes.
      *
      * @return the update attributes result
@@ -212,9 +231,13 @@ public class WindowsOSThread extends AbstractOSThread {
     public boolean updateAttributes() {
         Set<Integer> pids = Collections.singleton(getOwningProcessId());
         String procName = this.name == null ? Normal.EMPTY : this.name.split(Symbol.SLASH)[0];
-        Map<Integer, ThreadPerformanceData.PerfCounterBlock> threads = ThreadPerformanceData
-                .buildThreadMapFromPerfCounters(pids, procName, getThreadId());
-        return updateAttributes(procName, threads == null ? null : threads.get(getThreadId()));
+        Map<Integer, PerfCounterBlock> threads = this.os == null
+                ? ThreadPerformanceData.buildThreadMapFromPerfCounters(pids, procName, getThreadId())
+                : this.os.getCachedThreadMap();
+        PerfCounterBlock block = threads == null ? null : threads.get(getThreadId());
+        return updateAttributes(
+                procName,
+                block != null && block.getOwningProcessID() == getOwningProcessId() ? block : null);
     }
 
     /**

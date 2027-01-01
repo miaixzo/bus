@@ -98,143 +98,14 @@ public class LicenseTemplate implements Serializable {
     }
 
     /**
-     * Returns the key.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getKey() {
-        return key;
-    }
-
-    /**
-     * Sets the key.
-     *
-     * @param key the key value
-     */
-
-    public void setKey(String key) {
-        this.key = key;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the nickname.
-     *
-     * @return the result
-     */
-
-    public String getNickname() {
-        return nickname;
-    }
-
-    /**
-     * Sets the nickname.
-     *
-     * @param nickname the nickname value
-     */
-
-    public void setNickname(String nickname) {
-        this.nickname = nickname;
-    }
-
-    /**
-     * Returns whether the featured is enabled.
-     *
-     * @return the result
-     */
-
-    public boolean isFeatured() {
-        return featured;
-    }
-
-    /**
-     * Sets the featured.
-     *
-     * @param featured the featured value
-     */
-
-    public void setFeatured(boolean featured) {
-        this.featured = featured;
-    }
-
-    /**
-     * Returns the html url.
-     *
-     * @return the result
-     */
-
-    public String getHtmlUrl() {
-        return htmlUrl;
-    }
-
-    /**
-     * Sets the html url.
-     *
-     * @param htmlUrl the html url value
-     */
-
-    public void setHtmlUrl(String htmlUrl) {
-        this.htmlUrl = htmlUrl;
-    }
-
-    /**
-     * Returns the source url.
-     *
-     * @return the result
-     */
-
-    public String getSourceUrl() {
-        return sourceUrl;
-    }
-
-    /**
-     * Sets the source url.
-     *
-     * @param sourceUrl the source url value
-     */
-
-    public void setSourceUrl(String sourceUrl) {
-        this.sourceUrl = sourceUrl;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -248,33 +119,43 @@ public class LicenseTemplate implements Serializable {
     }
 
     /**
-     * Sets the conditions.
-     *
-     * @param conditions the conditions value
-     */
-
-    public void setConditions(List<String> conditions) {
-        this.conditions = conditions;
-    }
-
-    /**
-     * Returns the permissions.
+     * Returns the content.
      *
      * @return the result
      */
 
-    public List<String> getPermissions() {
-        return permissions;
+    public String getContent() {
+        return content;
     }
 
     /**
-     * Sets the permissions.
+     * Returns the description.
      *
-     * @param permissions the permissions value
+     * @return the result
      */
 
-    public void setPermissions(List<String> permissions) {
-        this.permissions = permissions;
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Returns the html url.
+     *
+     * @return the result
+     */
+
+    public String getHtmlUrl() {
+        return htmlUrl;
+    }
+
+    /**
+     * Returns the key.
+     *
+     * @return the result
+     */
+
+    public String getKey() {
+        return key;
     }
 
     /**
@@ -288,23 +169,63 @@ public class LicenseTemplate implements Serializable {
     }
 
     /**
-     * Sets the limitations.
-     *
-     * @param limitations the limitations value
-     */
-
-    public void setLimitations(List<String> limitations) {
-        this.limitations = limitations;
-    }
-
-    /**
-     * Returns the content.
+     * Returns the name.
      *
      * @return the result
      */
 
-    public String getContent() {
-        return content;
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the nickname.
+     *
+     * @return the result
+     */
+
+    public String getNickname() {
+        return nickname;
+    }
+
+    /**
+     * Returns the permissions.
+     *
+     * @return the result
+     */
+
+    public List<String> getPermissions() {
+        return permissions;
+    }
+
+    /**
+     * Returns the source url.
+     *
+     * @return the result
+     */
+
+    public String getSourceUrl() {
+        return sourceUrl;
+    }
+
+    /**
+     * Returns whether the featured is enabled.
+     *
+     * @return the result
+     */
+
+    public boolean isFeatured() {
+        return featured;
+    }
+
+    /**
+     * Sets the conditions.
+     *
+     * @param conditions the conditions value
+     */
+
+    public void setConditions(List<String> conditions) {
+        this.conditions = conditions;
     }
 
     /**
@@ -318,14 +239,93 @@ public class LicenseTemplate implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the description.
      *
-     * @return the result
+     * @param description the description value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the featured.
+     *
+     * @param featured the featured value
+     */
+
+    public void setFeatured(boolean featured) {
+        this.featured = featured;
+    }
+
+    /**
+     * Sets the html url.
+     *
+     * @param htmlUrl the html url value
+     */
+
+    public void setHtmlUrl(String htmlUrl) {
+        this.htmlUrl = htmlUrl;
+    }
+
+    /**
+     * Sets the key.
+     *
+     * @param key the key value
+     */
+
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    /**
+     * Sets the limitations.
+     *
+     * @param limitations the limitations value
+     */
+
+    public void setLimitations(List<String> limitations) {
+        this.limitations = limitations;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the nickname.
+     *
+     * @param nickname the nickname value
+     */
+
+    public void setNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    /**
+     * Sets the permissions.
+     *
+     * @param permissions the permissions value
+     */
+
+    public void setPermissions(List<String> permissions) {
+        this.permissions = permissions;
+    }
+
+    /**
+     * Sets the source url.
+     *
+     * @param sourceUrl the source url value
+     */
+
+    public void setSourceUrl(String sourceUrl) {
+        this.sourceUrl = sourceUrl;
     }
 
 }

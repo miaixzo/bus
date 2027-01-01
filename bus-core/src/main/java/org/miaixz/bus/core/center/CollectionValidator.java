@@ -53,6 +53,88 @@ public class CollectionValidator {
     }
 
     /**
+     * Returns the given collection if it is not empty, otherwise returns a default collection.
+     *
+     * @param <T>               The type of the collection.
+     * @param <E>               The type of elements in the collection.
+     * @param collection        The collection to check.
+     * @param defaultCollection The default collection to return if the input collection is empty.
+     * @return The original collection if not empty, otherwise the default collection.
+     */
+    public static <T extends Collection<E>, E> T defaultIfEmpty(final T collection, final T defaultCollection) {
+        return isEmpty(collection) ? defaultCollection : collection;
+    }
+
+    /**
+     * Returns the result of a handler function if the collection is not empty, otherwise returns a default value from a
+     * supplier.
+     *
+     * @param <T>             The type of the collection.
+     * @param <E>             The type of elements in the collection.
+     * @param collection      The collection to check.
+     * @param handler         The function to apply to the non-empty collection.
+     * @param defaultSupplier A supplier that provides a default collection if the input is empty.
+     * @return The result of the handler function or the value from the default supplier.
+     */
+    public static <T extends Collection<E>, E> T defaultIfEmpty(
+            final T collection,
+            final FunctionX<T, T> handler,
+            final SupplierX<? extends T> defaultSupplier) {
+        return isEmpty(collection) ? defaultSupplier.get() : handler.apply(collection);
+    }
+
+    /**
+     * Returns an unmodifiable empty set if the provided set is {@code null}, otherwise returns the original set.
+     *
+     * @param <T> The type of elements in the set.
+     * @param set The set to check, may be {@code null}.
+     * @return The original set, or an unmodifiable empty set if the input is {@code null}.
+     */
+    public static <T> Set<T> emptyIfNull(final Set<T> set) {
+        return ObjectKit.defaultIfNull(set, Collections.emptySet());
+    }
+
+    /**
+     * Returns an unmodifiable empty list if the provided list is {@code null}, otherwise returns the original list.
+     *
+     * @param <T>  The type of elements in the list.
+     * @param list The list to check, may be {@code null}.
+     * @return The original list, or an unmodifiable empty list if the input is {@code null}.
+     */
+    public static <T> List<T> emptyIfNull(final List<T> list) {
+        return ObjectKit.defaultIfNull(list, Collections.emptyList());
+    }
+
+    /**
+     * Compares two collections for equality, with an option to ignore the order of elements. If order is ignored, the
+     * comparison is based on element cardinalities (multiset equality).
+     *
+     * @param coll1       The first collection.
+     * @param coll2       The second collection.
+     * @param ignoreOrder If {@code true}, element order is ignored; otherwise, order is significant.
+     * @return {@code true} if the collections are equal based on the specified criteria; {@code false} otherwise.
+     */
+    public static boolean equals(final Collection<?> coll1, final Collection<?> coll2, final boolean ignoreOrder) {
+        if (size(coll1) != size(coll2)) {
+            return false;
+        }
+
+        return IteratorKit.equals(coll1, coll2, ignoreOrder);
+    }
+
+    /**
+     * Checks if the given iterable contains any {@code null} elements.
+     *
+     * @param iterable The {@link Iterable} to check. If {@code null}, this method returns {@code true}.
+     * @return {@code true} if the iterable is {@code null} or contains at least one {@code null} element; {@code false}
+     *         otherwise.
+     * @see IteratorKit#hasNull(Iterator)
+     */
+    public static boolean hasNull(final Iterable<?> iterable) {
+        return IteratorKit.hasNull(IteratorKit.getIter(iterable));
+    }
+
+    /**
      * Checks if the given collection is empty.
      *
      * @param collection The collection to check.
@@ -106,56 +188,16 @@ public class CollectionValidator {
     }
 
     /**
-     * Returns the given collection if it is not empty, otherwise returns a default collection.
+     * Checks if two collections are equal in terms of both elements and their order. This is equivalent to calling
+     * {@code list1.equals(list2)} if both are lists.
      *
-     * @param <T>               The type of the collection.
-     * @param <E>               The type of elements in the collection.
-     * @param collection        The collection to check.
-     * @param defaultCollection The default collection to return if the input collection is empty.
-     * @return The original collection if not empty, otherwise the default collection.
+     * @param list1 The first collection.
+     * @param list2 The second collection.
+     * @return {@code true} if the collections have the same size and elements in the same order; {@code false}
+     *         otherwise.
      */
-    public static <T extends Collection<E>, E> T defaultIfEmpty(final T collection, final T defaultCollection) {
-        return isEmpty(collection) ? defaultCollection : collection;
-    }
-
-    /**
-     * Returns the result of a handler function if the collection is not empty, otherwise returns a default value from a
-     * supplier.
-     *
-     * @param <T>             The type of the collection.
-     * @param <E>             The type of elements in the collection.
-     * @param collection      The collection to check.
-     * @param handler         The function to apply to the non-empty collection.
-     * @param defaultSupplier A supplier that provides a default collection if the input is empty.
-     * @return The result of the handler function or the value from the default supplier.
-     */
-    public static <T extends Collection<E>, E> T defaultIfEmpty(
-            final T collection,
-            final FunctionX<T, T> handler,
-            final SupplierX<? extends T> defaultSupplier) {
-        return isEmpty(collection) ? defaultSupplier.get() : handler.apply(collection);
-    }
-
-    /**
-     * Returns an unmodifiable empty set if the provided set is {@code null}, otherwise returns the original set.
-     *
-     * @param <T> The type of elements in the set.
-     * @param set The set to check, may be {@code null}.
-     * @return The original set, or an unmodifiable empty set if the input is {@code null}.
-     */
-    public static <T> Set<T> emptyIfNull(final Set<T> set) {
-        return ObjectKit.defaultIfNull(set, Collections.emptySet());
-    }
-
-    /**
-     * Returns an unmodifiable empty list if the provided list is {@code null}, otherwise returns the original list.
-     *
-     * @param <T>  The type of elements in the list.
-     * @param list The list to check, may be {@code null}.
-     * @return The original list, or an unmodifiable empty list if the input is {@code null}.
-     */
-    public static <T> List<T> emptyIfNull(final List<T> list) {
-        return ObjectKit.defaultIfNull(list, Collections.emptyList());
+    public static boolean isEqualList(final Collection<?> list1, final Collection<?> list2) {
+        return equals(list1, list2, false);
     }
 
     /**
@@ -212,18 +254,6 @@ public class CollectionValidator {
     }
 
     /**
-     * Checks if the given iterable contains any {@code null} elements.
-     *
-     * @param iterable The {@link Iterable} to check. If {@code null}, this method returns {@code true}.
-     * @return {@code true} if the iterable is {@code null} or contains at least one {@code null} element; {@code false}
-     *         otherwise.
-     * @see IteratorKit#hasNull(Iterator)
-     */
-    public static boolean hasNull(final Iterable<?> iterable) {
-        return IteratorKit.hasNull(IteratorKit.getIter(iterable));
-    }
-
-    /**
      * Determines if one collection is a sub-collection of another by comparing element cardinalities. This method
      * ignores the order of elements.
      *
@@ -237,36 +267,6 @@ public class CollectionValidator {
             return false;
         }
         return IteratorKit.isSub(subCollection, collection);
-    }
-
-    /**
-     * Checks if two collections are equal in terms of both elements and their order. This is equivalent to calling
-     * {@code list1.equals(list2)} if both are lists.
-     *
-     * @param list1 The first collection.
-     * @param list2 The second collection.
-     * @return {@code true} if the collections have the same size and elements in the same order; {@code false}
-     *         otherwise.
-     */
-    public static boolean isEqualList(final Collection<?> list1, final Collection<?> list2) {
-        return equals(list1, list2, false);
-    }
-
-    /**
-     * Compares two collections for equality, with an option to ignore the order of elements. If order is ignored, the
-     * comparison is based on element cardinalities (multiset equality).
-     *
-     * @param coll1       The first collection.
-     * @param coll2       The second collection.
-     * @param ignoreOrder If {@code true}, element order is ignored; otherwise, order is significant.
-     * @return {@code true} if the collections are equal based on the specified criteria; {@code false} otherwise.
-     */
-    public static boolean equals(final Collection<?> coll1, final Collection<?> coll2, final boolean ignoreOrder) {
-        if (size(coll1) != size(coll2)) {
-            return false;
-        }
-
-        return IteratorKit.equals(coll1, coll2, ignoreOrder);
     }
 
     /**

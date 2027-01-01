@@ -20,6 +20,7 @@
 package org.miaixz.bus.core.center.date.culture.star.twelve;
 
 import org.miaixz.bus.core.center.date.culture.Samsara;
+import org.miaixz.bus.core.center.date.culture.sixty.SixtyCycle;
 
 /**
  * Represents the Twelve Yellow and Black Path Deities (黄道黑道十二神) in Chinese traditional calendar. These deities are used
@@ -54,6 +55,38 @@ public class TwelveStar extends Samsara {
     }
 
     /**
+     * Gets the next {@code TwelveStar} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code TwelveStar} instance.
+     */
+    public TwelveStar next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
+     * Gets the deity for a day in the given month.
+     *
+     * @param month the month's sixty cycle
+     * @param day   the day's sixty cycle
+     * @return the day's deity
+     */
+    public static TwelveStar fromDay(SixtyCycle month, SixtyCycle day) {
+        return fromSixtyCycle(month, day);
+    }
+
+    /**
+     * Gets the deity for an hour in the given day.
+     *
+     * @param day  the day's sixty cycle
+     * @param hour the hour's sixty cycle
+     * @return the hour's deity
+     */
+    public static TwelveStar fromHour(SixtyCycle day, SixtyCycle hour) {
+        return fromSixtyCycle(day, hour);
+    }
+
+    /**
      * Creates a {@code TwelveStar} instance from its index.
      *
      * @param index The index of the deity.
@@ -74,22 +107,23 @@ public class TwelveStar extends Samsara {
     }
 
     /**
-     * Gets the next {@code TwelveStar} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code TwelveStar} instance.
-     */
-    public TwelveStar next(int n) {
-        return fromIndex(nextIndex(n));
-    }
-
-    /**
      * Gets the corresponding {@link Ecliptic} (黄道黑道) for this Twelve Star.
      *
      * @return The {@link Ecliptic} associated with this Twelve Star.
      */
     public Ecliptic getEcliptic() {
         return Ecliptic.fromIndex(new int[] { 0, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1 }[index]);
+    }
+
+    /**
+     * Calculates the deity for a parent and base sixty cycle.
+     *
+     * @param parent the enclosing month or day
+     * @param base   the day or hour
+     * @return the deity
+     */
+    protected static TwelveStar fromSixtyCycle(SixtyCycle parent, SixtyCycle base) {
+        return fromIndex(base.getEarthBranch().getIndex() + (8 - parent.getEarthBranch().getIndex() % 6) * 2);
     }
 
 }

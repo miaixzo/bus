@@ -76,6 +76,15 @@ public enum CellDataType {
     }
 
     /**
+     * Gets the attribute value corresponding to this type.
+     *
+     * @return The attribute value.
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
      * Converts a type string to its corresponding {@code CellDataType} enum.
      *
      * @param name The type string.
@@ -100,15 +109,6 @@ public enum CellDataType {
         } else {
             return NULL;
         }
-    }
-
-    /**
-     * Gets the attribute value corresponding to this type.
-     *
-     * @return The attribute value.
-     */
-    public String getName() {
-        return name;
     }
 
 }

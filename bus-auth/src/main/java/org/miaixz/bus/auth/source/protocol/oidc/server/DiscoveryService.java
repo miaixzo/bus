@@ -67,33 +67,6 @@ public class DiscoveryService {
     }
 
     /**
-     * Extracts a required endpoint URL from validated options.
-     *
-     * @param endpoint endpoint container
-     * @param label    safe endpoint label
-     * @return exact configured URL
-     * @throws IllegalStateException if compiled options violate their required endpoint invariant
-     */
-    private static String requiredUrl(final Optional<Endpoint> endpoint, final String label) {
-        final Endpoint value = endpoint.getOrNull();
-        if (value == null) {
-            throw new IllegalStateException("Compiled OpenID Provider has no " + label + " endpoint");
-        }
-        return value.url().toString();
-    }
-
-    /**
-     * Converts an optional endpoint into an optional exact URL.
-     *
-     * @param endpoint endpoint container
-     * @return optional configured URL
-     */
-    private static Optional<String> optionalUrl(final Optional<Endpoint> endpoint) {
-        final Endpoint value = endpoint.getOrNull();
-        return value == null ? Optional.empty() : Optional.of(value.url().toString());
-    }
-
-    /**
      * Returns the deterministic OpenID Provider Metadata document model.
      *
      * @param context immutable invocation context
@@ -130,6 +103,33 @@ public class DiscoveryService {
                 Optional.of(Boolean.FALSE), Optional.of(Boolean.FALSE), Optional.empty(),
                 optionalUrl(options.endSessionEndpoint()), new JsonValue.ObjectValue(Map.of()));
         return CompletableFuture.completedFuture(Outcome.succeeded(metadata));
+    }
+
+    /**
+     * Converts an optional endpoint into an optional exact URL.
+     *
+     * @param endpoint endpoint container
+     * @return optional configured URL
+     */
+    private static Optional<String> optionalUrl(final Optional<Endpoint> endpoint) {
+        final Endpoint value = endpoint.getOrNull();
+        return value == null ? Optional.empty() : Optional.of(value.url().toString());
+    }
+
+    /**
+     * Extracts a required endpoint URL from validated options.
+     *
+     * @param endpoint endpoint container
+     * @param label    safe endpoint label
+     * @return exact configured URL
+     * @throws IllegalStateException if compiled options violate their required endpoint invariant
+     */
+    private static String requiredUrl(final Optional<Endpoint> endpoint, final String label) {
+        final Endpoint value = endpoint.getOrNull();
+        if (value == null) {
+            throw new IllegalStateException("Compiled OpenID Provider has no " + label + " endpoint");
+        }
+        return value.url().toString();
     }
 
 }

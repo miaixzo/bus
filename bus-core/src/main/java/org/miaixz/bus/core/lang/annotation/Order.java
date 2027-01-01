@@ -36,14 +36,6 @@ import java.lang.annotation.Target;
 public @interface Order {
 
     /**
-     * Specifies the sort direction. It can be either "ASC" for ascending order or "DESC" for descending order. The
-     * comparison is case-insensitive.
-     *
-     * @return The sort direction, defaulting to "ASC".
-     */
-    String value() default "ASC";
-
-    /**
      * Defines the sorting priority for this field or method when multiple fields are used for ordering. A lower value
      * indicates a higher priority. For example, a field with {@code priority = 1} will be considered before a field
      * with {@code priority = 2}.
@@ -51,5 +43,13 @@ public @interface Order {
      * @return The sorting priority, defaulting to 1.
      */
     int priority() default 1;
+
+    /**
+     * Specifies the sort direction. It can be either "ASC" for ascending order or "DESC" for descending order. The
+     * comparison is case-insensitive.
+     *
+     * @return The sort direction, defaulting to "ASC".
+     */
+    String value() default "ASC";
 
 }

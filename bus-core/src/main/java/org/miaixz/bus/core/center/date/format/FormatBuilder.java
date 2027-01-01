@@ -113,213 +113,17 @@ public class FormatBuilder extends Format implements PositionDateParser, FormatP
     }
 
     /**
-     * Gets a {@code FormatBuilder} instance with default format and locale.
+     * Checks if this object is equal to another object.
      *
-     * @return A {@code FormatBuilder} instance.
+     * @param object The object to compare.
+     * @return {@code true} if the objects are equal.
      */
-    public static FormatBuilder getInstance() {
-        return CACHE.getInstance();
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance with the specified pattern, using the default time zone and locale.
-     *
-     * @param pattern The date format pattern.
-     * @return A {@code FormatBuilder} instance.
-     * @throws IllegalArgumentException if the date format pattern is invalid.
-     */
-    public static FormatBuilder getInstance(final String pattern) {
-        return CACHE.getInstance(pattern, null, null);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance with the specified pattern and time zone, using the default locale.
-     *
-     * @param pattern  The date format pattern.
-     * @param timeZone The time zone.
-     * @return A {@code FormatBuilder} instance.
-     * @throws IllegalArgumentException if the date format pattern is invalid.
-     */
-    public static FormatBuilder getInstance(final String pattern, final TimeZone timeZone) {
-        return CACHE.getInstance(pattern, timeZone, null);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance with the specified pattern and locale, using the default time zone.
-     *
-     * @param pattern The date format pattern.
-     * @param locale  The locale.
-     * @return A {@code FormatBuilder} instance.
-     * @throws IllegalArgumentException if the date format pattern is invalid.
-     */
-    public static FormatBuilder getInstance(final String pattern, final Locale locale) {
-        return CACHE.getInstance(pattern, null, locale);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance with the specified pattern, time zone, and locale.
-     *
-     * @param pattern  The date format pattern.
-     * @param timeZone The time zone.
-     * @param locale   The locale.
-     * @return A {@code FormatBuilder} instance.
-     * @throws IllegalArgumentException if the date format pattern is invalid.
-     */
-    public static FormatBuilder getInstance(final String pattern, final TimeZone timeZone, final Locale locale) {
-        return CACHE.getInstance(pattern, timeZone, locale);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified date style, using the default time zone and locale.
-     *
-     * @param style The date style (FULL, LONG, MEDIUM, or SHORT).
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getDateInstance(final int style) {
-        return CACHE.getDateInstance(style, null, null);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified date style and locale, using the default time zone.
-     *
-     * @param style  The date style (FULL, LONG, MEDIUM, or SHORT).
-     * @param locale The locale.
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getDateInstance(final int style, final Locale locale) {
-        return CACHE.getDateInstance(style, null, locale);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified date style and time zone, using the default locale.
-     *
-     * @param style    The date style (FULL, LONG, MEDIUM, or SHORT).
-     * @param timeZone The time zone.
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getDateInstance(final int style, final TimeZone timeZone) {
-        return CACHE.getDateInstance(style, timeZone, null);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified date style, time zone, and locale.
-     *
-     * @param style    The date style (FULL, LONG, MEDIUM, or SHORT).
-     * @param timeZone The time zone.
-     * @param locale   The locale.
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getDateInstance(final int style, final TimeZone timeZone, final Locale locale) {
-        return CACHE.getDateInstance(style, timeZone, locale);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified time style, using the default time zone and locale.
-     *
-     * @param style The time style (FULL, LONG, MEDIUM, or SHORT).
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getTimeInstance(final int style) {
-        return CACHE.getTimeInstance(style, null, null);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified time style and locale, using the default time zone.
-     *
-     * @param style  The time style (FULL, LONG, MEDIUM, or SHORT).
-     * @param locale The locale.
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getTimeInstance(final int style, final Locale locale) {
-        return CACHE.getTimeInstance(style, null, locale);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified time style and time zone, using the default locale.
-     *
-     * @param style    The time style (FULL, LONG, MEDIUM, or SHORT).
-     * @param timeZone The time zone.
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getTimeInstance(final int style, final TimeZone timeZone) {
-        return CACHE.getTimeInstance(style, timeZone, null);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified time style, time zone, and locale.
-     *
-     * @param style    The time style (FULL, LONG, MEDIUM, or SHORT).
-     * @param timeZone The time zone.
-     * @param locale   The locale.
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getTimeInstance(final int style, final TimeZone timeZone, final Locale locale) {
-        return CACHE.getTimeInstance(style, timeZone, locale);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified date and time styles, using the default time zone and
-     * locale.
-     *
-     * @param dateStyle The date style (FULL, LONG, MEDIUM, or SHORT).
-     * @param timeStyle The time style (FULL, LONG, MEDIUM, or SHORT).
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getDateTimeInstance(final int dateStyle, final int timeStyle) {
-        return CACHE.getDateTimeInstance(dateStyle, timeStyle, null, null);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified date and time styles and locale, using the default time
-     * zone.
-     *
-     * @param dateStyle The date style (FULL, LONG, MEDIUM, or SHORT).
-     * @param timeStyle The time style (FULL, LONG, MEDIUM, or SHORT).
-     * @param locale    The locale.
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getDateTimeInstance(final int dateStyle, final int timeStyle, final Locale locale) {
-        return CACHE.getDateTimeInstance(dateStyle, timeStyle, null, locale);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified date and time styles and time zone, using the default
-     * locale.
-     *
-     * @param dateStyle The date style (FULL, LONG, MEDIUM, or SHORT).
-     * @param timeStyle The time style (FULL, LONG, MEDIUM, or SHORT).
-     * @param timeZone  The time zone.
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getDateTimeInstance(final int dateStyle, final int timeStyle, final TimeZone timeZone) {
-        return getDateTimeInstance(dateStyle, timeStyle, timeZone, null);
-    }
-
-    /**
-     * Gets a {@code FormatBuilder} instance for the specified date and time styles, time zone, and locale.
-     *
-     * @param dateStyle The date style (FULL, LONG, MEDIUM, or SHORT).
-     * @param timeStyle The time style (FULL, LONG, MEDIUM, or SHORT).
-     * @param timeZone  The time zone.
-     * @param locale    The locale.
-     * @return A {@code FormatBuilder} instance.
-     */
-    public static FormatBuilder getDateTimeInstance(
-            final int dateStyle,
-            final int timeStyle,
-            final TimeZone timeZone,
-            final Locale locale) {
-        return CACHE.getDateTimeInstance(dateStyle, timeStyle, timeZone, locale);
-    }
-
-    /**
-     * Creates a {@code DateTimeFormatter} instance, using the system default time zone and locale.
-     *
-     * @param pattern The date format pattern.
-     * @return A {@code DateTimeFormatter} instance.
-     */
-    public static DateTimeFormatter getDateTimeInstance(final String pattern) {
-        return DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).withZone(ZoneId.systemDefault());
+    @Override
+    public boolean equals(final Object object) {
+        if (!(object instanceof FormatBuilder other)) {
+            return false;
+        }
+        return printer.equals(other.printer);
     }
 
     /**
@@ -408,6 +212,46 @@ public class FormatBuilder extends Format implements PositionDateParser, FormatP
     }
 
     /**
+     * Gets the locale.
+     *
+     * @return The locale.
+     */
+    @Override
+    public Locale getLocale() {
+        return printer.getLocale();
+    }
+
+    /**
+     * Gets the date format pattern.
+     *
+     * @return The date format pattern.
+     */
+    @Override
+    public String getPattern() {
+        return printer.getPattern();
+    }
+
+    /**
+     * Gets the time zone.
+     *
+     * @return The time zone.
+     */
+    @Override
+    public TimeZone getTimeZone() {
+        return printer.getTimeZone();
+    }
+
+    /**
+     * Gets the hash code of this object.
+     *
+     * @return The hash code.
+     */
+    @Override
+    public int hashCode() {
+        return printer.hashCode();
+    }
+
+    /**
      * Parses a date string.
      *
      * @param source The date string.
@@ -445,42 +289,58 @@ public class FormatBuilder extends Format implements PositionDateParser, FormatP
     }
 
     /**
-     * Gets the date format pattern.
+     * Returns the string representation of this object.
      *
-     * @return The date format pattern.
+     * @return The string representation.
      */
     @Override
-    public String getPattern() {
-        return printer.getPattern();
+    public String toString() {
+        return "FastFormat[" + printer.getPattern() + Symbol.COMMA + printer.getLocale() + Symbol.COMMA
+                + printer.getTimeZone().getID() + Symbol.BRACKET_RIGHT;
     }
 
     /**
-     * Gets the time zone.
+     * Gets a {@code FormatBuilder} instance for the specified date style, using the default time zone and locale.
      *
-     * @return The time zone.
+     * @param style The date style (FULL, LONG, MEDIUM, or SHORT).
+     * @return A {@code FormatBuilder} instance.
      */
-    @Override
-    public TimeZone getTimeZone() {
-        return printer.getTimeZone();
+    public static FormatBuilder getDateInstance(final int style) {
+        return CACHE.getDateInstance(style, null, null);
     }
 
     /**
-     * Gets the locale.
+     * Gets a {@code FormatBuilder} instance for the specified date style and locale, using the default time zone.
      *
-     * @return The locale.
+     * @param style  The date style (FULL, LONG, MEDIUM, or SHORT).
+     * @param locale The locale.
+     * @return A {@code FormatBuilder} instance.
      */
-    @Override
-    public Locale getLocale() {
-        return printer.getLocale();
+    public static FormatBuilder getDateInstance(final int style, final Locale locale) {
+        return CACHE.getDateInstance(style, null, locale);
     }
 
     /**
-     * Estimates the maximum length of the formatted string.
+     * Gets a {@code FormatBuilder} instance for the specified date style and time zone, using the default locale.
      *
-     * @return The estimated maximum length.
+     * @param style    The date style (FULL, LONG, MEDIUM, or SHORT).
+     * @param timeZone The time zone.
+     * @return A {@code FormatBuilder} instance.
      */
-    public int getMaxLengthEstimate() {
-        return printer.getMaxLengthEstimate();
+    public static FormatBuilder getDateInstance(final int style, final TimeZone timeZone) {
+        return CACHE.getDateInstance(style, timeZone, null);
+    }
+
+    /**
+     * Gets a {@code FormatBuilder} instance for the specified date style, time zone, and locale.
+     *
+     * @param style    The date style (FULL, LONG, MEDIUM, or SHORT).
+     * @param timeZone The time zone.
+     * @param locale   The locale.
+     * @return A {@code FormatBuilder} instance.
+     */
+    public static FormatBuilder getDateInstance(final int style, final TimeZone timeZone, final Locale locale) {
+        return CACHE.getDateInstance(style, timeZone, locale);
     }
 
     /**
@@ -500,38 +360,178 @@ public class FormatBuilder extends Format implements PositionDateParser, FormatP
     }
 
     /**
-     * Checks if this object is equal to another object.
+     * Gets a {@code FormatBuilder} instance for the specified date and time styles, using the default time zone and
+     * locale.
      *
-     * @param object The object to compare.
-     * @return {@code true} if the objects are equal.
+     * @param dateStyle The date style (FULL, LONG, MEDIUM, or SHORT).
+     * @param timeStyle The time style (FULL, LONG, MEDIUM, or SHORT).
+     * @return A {@code FormatBuilder} instance.
      */
-    @Override
-    public boolean equals(final Object object) {
-        if (!(object instanceof FormatBuilder other)) {
-            return false;
-        }
-        return printer.equals(other.printer);
+    public static FormatBuilder getDateTimeInstance(final int dateStyle, final int timeStyle) {
+        return CACHE.getDateTimeInstance(dateStyle, timeStyle, null, null);
     }
 
     /**
-     * Gets the hash code of this object.
+     * Gets a {@code FormatBuilder} instance for the specified date and time styles and locale, using the default time
+     * zone.
      *
-     * @return The hash code.
+     * @param dateStyle The date style (FULL, LONG, MEDIUM, or SHORT).
+     * @param timeStyle The time style (FULL, LONG, MEDIUM, or SHORT).
+     * @param locale    The locale.
+     * @return A {@code FormatBuilder} instance.
      */
-    @Override
-    public int hashCode() {
-        return printer.hashCode();
+    public static FormatBuilder getDateTimeInstance(final int dateStyle, final int timeStyle, final Locale locale) {
+        return CACHE.getDateTimeInstance(dateStyle, timeStyle, null, locale);
     }
 
     /**
-     * Returns the string representation of this object.
+     * Gets a {@code FormatBuilder} instance for the specified date and time styles and time zone, using the default
+     * locale.
      *
-     * @return The string representation.
+     * @param dateStyle The date style (FULL, LONG, MEDIUM, or SHORT).
+     * @param timeStyle The time style (FULL, LONG, MEDIUM, or SHORT).
+     * @param timeZone  The time zone.
+     * @return A {@code FormatBuilder} instance.
      */
-    @Override
-    public String toString() {
-        return "FastFormat[" + printer.getPattern() + Symbol.COMMA + printer.getLocale() + Symbol.COMMA
-                + printer.getTimeZone().getID() + Symbol.BRACKET_RIGHT;
+    public static FormatBuilder getDateTimeInstance(final int dateStyle, final int timeStyle, final TimeZone timeZone) {
+        return getDateTimeInstance(dateStyle, timeStyle, timeZone, null);
+    }
+
+    /**
+     * Gets a {@code FormatBuilder} instance for the specified date and time styles, time zone, and locale.
+     *
+     * @param dateStyle The date style (FULL, LONG, MEDIUM, or SHORT).
+     * @param timeStyle The time style (FULL, LONG, MEDIUM, or SHORT).
+     * @param timeZone  The time zone.
+     * @param locale    The locale.
+     * @return A {@code FormatBuilder} instance.
+     */
+    public static FormatBuilder getDateTimeInstance(
+            final int dateStyle,
+            final int timeStyle,
+            final TimeZone timeZone,
+            final Locale locale) {
+        return CACHE.getDateTimeInstance(dateStyle, timeStyle, timeZone, locale);
+    }
+
+    /**
+     * Creates a {@code DateTimeFormatter} instance, using the system default time zone and locale.
+     *
+     * @param pattern The date format pattern.
+     * @return A {@code DateTimeFormatter} instance.
+     */
+    public static DateTimeFormatter getDateTimeInstance(final String pattern) {
+        return DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).withZone(ZoneId.systemDefault());
+    }
+
+    /**
+     * Gets a {@code FormatBuilder} instance with default format and locale.
+     *
+     * @return A {@code FormatBuilder} instance.
+     */
+    public static FormatBuilder getInstance() {
+        return CACHE.getInstance();
+    }
+
+    /**
+     * Gets a {@code FormatBuilder} instance with the specified pattern, using the default time zone and locale.
+     *
+     * @param pattern The date format pattern.
+     * @return A {@code FormatBuilder} instance.
+     * @throws IllegalArgumentException if the date format pattern is invalid.
+     */
+    public static FormatBuilder getInstance(final String pattern) {
+        return CACHE.getInstance(pattern, null, null);
+    }
+
+    /**
+     * Gets a {@code FormatBuilder} instance with the specified pattern and time zone, using the default locale.
+     *
+     * @param pattern  The date format pattern.
+     * @param timeZone The time zone.
+     * @return A {@code FormatBuilder} instance.
+     * @throws IllegalArgumentException if the date format pattern is invalid.
+     */
+    public static FormatBuilder getInstance(final String pattern, final TimeZone timeZone) {
+        return CACHE.getInstance(pattern, timeZone, null);
+    }
+
+    /**
+     * Gets a {@code FormatBuilder} instance with the specified pattern and locale, using the default time zone.
+     *
+     * @param pattern The date format pattern.
+     * @param locale  The locale.
+     * @return A {@code FormatBuilder} instance.
+     * @throws IllegalArgumentException if the date format pattern is invalid.
+     */
+    public static FormatBuilder getInstance(final String pattern, final Locale locale) {
+        return CACHE.getInstance(pattern, null, locale);
+    }
+
+    /**
+     * Gets a {@code FormatBuilder} instance with the specified pattern, time zone, and locale.
+     *
+     * @param pattern  The date format pattern.
+     * @param timeZone The time zone.
+     * @param locale   The locale.
+     * @return A {@code FormatBuilder} instance.
+     * @throws IllegalArgumentException if the date format pattern is invalid.
+     */
+    public static FormatBuilder getInstance(final String pattern, final TimeZone timeZone, final Locale locale) {
+        return CACHE.getInstance(pattern, timeZone, locale);
+    }
+
+    /**
+     * Estimates the maximum length of the formatted string.
+     *
+     * @return The estimated maximum length.
+     */
+    public int getMaxLengthEstimate() {
+        return printer.getMaxLengthEstimate();
+    }
+
+    /**
+     * Gets a {@code FormatBuilder} instance for the specified time style, using the default time zone and locale.
+     *
+     * @param style The time style (FULL, LONG, MEDIUM, or SHORT).
+     * @return A {@code FormatBuilder} instance.
+     */
+    public static FormatBuilder getTimeInstance(final int style) {
+        return CACHE.getTimeInstance(style, null, null);
+    }
+
+    /**
+     * Gets a {@code FormatBuilder} instance for the specified time style and locale, using the default time zone.
+     *
+     * @param style  The time style (FULL, LONG, MEDIUM, or SHORT).
+     * @param locale The locale.
+     * @return A {@code FormatBuilder} instance.
+     */
+    public static FormatBuilder getTimeInstance(final int style, final Locale locale) {
+        return CACHE.getTimeInstance(style, null, locale);
+    }
+
+    /**
+     * Gets a {@code FormatBuilder} instance for the specified time style and time zone, using the default locale.
+     *
+     * @param style    The time style (FULL, LONG, MEDIUM, or SHORT).
+     * @param timeZone The time zone.
+     * @return A {@code FormatBuilder} instance.
+     */
+    public static FormatBuilder getTimeInstance(final int style, final TimeZone timeZone) {
+        return CACHE.getTimeInstance(style, timeZone, null);
+    }
+
+    /**
+     * Gets a {@code FormatBuilder} instance for the specified time style, time zone, and locale.
+     *
+     * @param style    The time style (FULL, LONG, MEDIUM, or SHORT).
+     * @param timeZone The time zone.
+     * @param locale   The locale.
+     * @return A {@code FormatBuilder} instance.
+     */
+    public static FormatBuilder getTimeInstance(final int style, final TimeZone timeZone, final Locale locale) {
+        return CACHE.getTimeInstance(style, timeZone, locale);
     }
 
 }

@@ -58,12 +58,30 @@ public class DnsQuestion {
     }
 
     /**
+     * Returns whether this question targets the Internet class.
+     *
+     * @return true when the class equals IN
+     */
+    public boolean internetClass() {
+        return recordClass == DnsRecord.CLASS_IN;
+    }
+
+    /**
      * Returns the queried owner name.
      *
      * @return canonical DNS name
      */
     public String name() {
         return name;
+    }
+
+    /**
+     * Returns the numeric query class code.
+     *
+     * @return unsigned 16-bit query class code
+     */
+    public int recordClass() {
+        return recordClass;
     }
 
     /**
@@ -82,24 +100,6 @@ public class DnsQuestion {
      */
     public int typeCode() {
         return typeCode;
-    }
-
-    /**
-     * Returns the numeric query class code.
-     *
-     * @return unsigned 16-bit query class code
-     */
-    public int recordClass() {
-        return recordClass;
-    }
-
-    /**
-     * Returns whether this question targets the Internet class.
-     *
-     * @return true when the class equals IN
-     */
-    public boolean internetClass() {
-        return recordClass == DnsRecord.CLASS_IN;
     }
 
 }

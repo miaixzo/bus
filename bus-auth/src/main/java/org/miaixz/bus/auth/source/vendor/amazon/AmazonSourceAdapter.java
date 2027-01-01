@@ -140,205 +140,6 @@ public class AmazonSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Composes Login with Amazon's standard OAuth operations from protocol-owned clients and codecs.
-     *
-     * @param variant         selected Login with Amazon variant
-     * @param options         validated Source deployment options
-     * @param services        capability-limited Source services
-     * @param redirectManager shared browser correlation lifecycle
-     * @return adapter containing the standard authorization and token bindings
-     */
-    private static StandardAdapter standardAdapter(
-            final VendorManifest.Variant variant,
-            final AmazonOptions options,
-            final SourceServices services,
-            final RedirectManager redirectManager) {
-        final var targets = variant.targets().resolve(options);
-        final OAuth2ClientOptions oauthSettings = new OAuth2ClientOptions(targets.authorization(), targets.token(),
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                options.clientId(), Set.of(options.redirectUri().getOrNull()),
-                Endpoint.Authentication.CLIENT_SECRET_POST, Optional.of(options.credential()), options.pkce(), false);
-        final OAuth2Client oauthClient = new OAuth2Client(
-                new AuthorizationClient(oauthSettings,
-                        new AuthorizationRequestEncoder(targets.authorization().getOrNull())),
-                new TokenClient(oauthSettings, services, new TokenRequestEncoder(), new TokenResponseDecoder()),
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
-        return new StandardAdapter(variant, options, Optional.of(redirectManager),
-                List.of(
-                        new StandardAdapter.Binding<>(OAuth2ClientScheme.AUTHORIZATION, oauthClient::authorize),
-                        new StandardAdapter.Binding<>(OAuth2ClientScheme.TOKEN, oauthClient::token)));
-    }
-
-    /**
-     * Requires the Bearer token type used by the historical Amazon profile operation.
-     *
-     * @param response decoded standard token response
-     * @return unchanged standard response or a safe protocol rejection
-     */
-    private static Outcome<TokenResponse> token(final TokenResponse response) {
-        return TokenType.BEARER.equals(response.tokenType()) ? Outcome.succeeded(response)
-                : rejected("Login with Amazon token response must use the Bearer token type");
-    }
-
-    /**
-     * Reads one required non-blank Amazon string member.
-     *
-     * @param object decoded object
-     * @param name   exact platform member name
-     * @return non-blank member value
-     * @throws ValidateException if the member is absent, blank, or not a string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Login with Amazon required profile member is invalid");
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one optional non-blank Amazon string member.
-     *
-     * @param object decoded private Amazon resource object
-     * @param name   exact platform member name
-     * @return decoded value or {@code null} when absent
-     * @throws ValidateException if a present member is not a non-blank string
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Login with Amazon optional profile member is invalid");
-        }
-        return string.value();
-    }
-
-    /**
-     * Detects the private Amazon error envelope without retaining its diagnostic content.
-     *
-     * @param object decoded private Amazon resource object
-     * @return whether a non-null error member is present
-     */
-    private static boolean hasError(final JsonValue.ObjectValue object) {
-        final JsonValue value = object.values().get(OAuth2.Parameters.ERROR);
-        return value != null && !(value instanceof JsonValue.NullValue);
-    }
-
-    /**
-     * Converts one standard authorization error to a safe rejected outcome.
-     *
-     * @param error decoded standard authorization error branch
-     * @param <T>   expected success type
-     * @return rejected outcome retaining only registered non-sensitive error identifiers
-     */
-    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
-        final Map<String, JsonValue> details = new LinkedHashMap<>();
-        details.put(Builder.OAUTH_ERROR, new JsonValue.StringValue(error.response().error().value()));
-        final String errorUri = error.response().errorUri().getOrNull();
-        if (errorUri != null) {
-            details.put(OAuth2.Parameters.ERROR_URI, new JsonValue.StringValue(errorUri));
-        }
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400,
-                        "Login with Amazon authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Narrows a delegated outcome through the declared capability response type.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared response class
-     * @param <S>          expected successful response type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates a implementation-neutral empty JSON object for standard extension members.
-     *
-     * @return immutable empty JSON object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates a completed undeclared-capability rejection.
-     *
-     * @param <S> expected successful response type
-     * @return completed rejection stage
-     */
-    private static <S> CompletionStage<Outcome<S>> missing() {
-        return completed(rejected("Login with Amazon capability is not declared"));
-    }
-
-    /**
-     * Creates a completed request-shape or unavailable-operation rejection.
-     *
-     * @param <S> expected successful response type
-     * @return completed rejection stage
-     */
-    private static <S> CompletionStage<Outcome<S>> mismatch() {
-        return completed(rejected("Login with Amazon capability request is invalid"));
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome value
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected protocol or platform rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using the shared Bus error taxonomy.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact capability manifest frozen by the selected Login with Amazon manifest.
-     *
-     * @return immutable Source authentication, authorization, and token capability manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and the two registered standard OAuth 2.0 operations.
      *
      * @param capability exact runtime-selected capability
@@ -363,11 +164,13 @@ public class AmazonSourceAdapter implements VendorAdapter {
         }
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }
@@ -376,7 +179,7 @@ public class AmazonSourceAdapter implements VendorAdapter {
             return valid(authorization) ? standardAdapter.invoke(capability, request, context, timeout) : mismatch();
         }
         if (capability.equals(OAuth2ClientScheme.TOKEN) && request instanceof TokenRequest tokenRequest) {
-            return narrow(token(tokenRequest, context, timeout), capability.responseType());
+            return Outcome.narrow(token(tokenRequest, context, timeout), capability.responseType());
         }
         if (standardAdapter.manifest().capabilities().contains(capability)) {
             return standardAdapter.invoke(capability, request, context, timeout);
@@ -385,58 +188,87 @@ public class AmazonSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the standard authorization-code request with optional generated S256 material.
+     * Returns the exact capability manifest frozen by the selected Login with Amazon manifest.
      *
-     * @param initiation generated state and optional PKCE challenge
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return standard-client-produced authorization redirect
+     * @return immutable Source authentication, authorization, and token capability manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        try {
-            final var challenge = initiation.codeChallenge().getOrNull();
-            if ((options.pkce() && (challenge == null || !PkceMethod.S256.equals(challenge.method())))
-                    || (!options.pkce() && challenge != null)) {
-                return completed(
-                        failed(
-                                ErrorCode._500,
-                                "Login with Amazon browser flow generated PKCE material outside its registration policy"));
-            }
-            final AuthorizationRequest authorization = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.of(new Scope(requestedScopes())), Optional.of(initiation.state()),
-                    challenge == null ? Optional.empty() : Optional.of(challenge.value()),
-                    challenge == null ? Optional.empty() : Optional.of(PkceMethod.S256.value()), emptyObject());
-            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, authorization, context, timeout)
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
-                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(rejected("Login with Amazon authorization request is invalid"));
-        }
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
-     * Extracts the required callback state from exactly one standard success or error branch.
+     * Compares the private Amazon token information audience with the configured client identifier.
      *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return unique non-blank state value
-     * @throws ValidateException if the callback target, method, branch, multiplicity, or state is invalid
+     * @param tokenInfo strict token information object
+     * @return {@code true} only for an exact non-blank string audience match
      */
-    private String state(final Callback.Inbound callback) {
-        return switch (callback(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("Login with Amazon authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("Login with Amazon authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private boolean audience(final JsonValue.ObjectValue tokenInfo) {
+        final TokenInformation information;
+        try {
+            information = TokenInformation.decode(tokenInfo);
+        } catch (RuntimeException cause) {
+            return false;
+        }
+        return !information.error() && options.clientId().equals(information.audience());
+    }
+
+    /**
+     * Validates the exact registered callback URI before standard OAuth response decoding.
+     *
+     * @param callback raw inbound callback
+     * @return discriminated standard authorization response
+     * @throws ValidateException if the callback target differs from the registered redirect URI
+     */
+    private AuthorizationResponseDecoder.Decoded callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "Login with Amazon callback must not be null");
+        if (!options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("Login with Amazon callback URI does not match the registered redirect URI");
+        }
+        return authorizationResponseDecoder.decode(callback);
+    }
+
+    /**
+     * Creates an already completed asynchronous outcome.
+     *
+     * @param outcome completed outcome value
+     * @param <T>     successful value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a implementation-neutral empty JSON object for standard extension members.
+     *
+     * @return immutable empty JSON object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure using the shared Bus error taxonomy.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
+    }
+
+    /**
+     * Detects the private Amazon error envelope without retaining its diagnostic content.
+     *
+     * @param object decoded private Amazon resource object
+     * @return whether a non-null error member is present
+     */
+    private static boolean hasError(final JsonValue.ObjectValue object) {
+        final JsonValue value = object.values().get(OAuth2.Parameters.ERROR);
+        return value != null && !(value instanceof JsonValue.NullValue);
     }
 
     /**
@@ -483,69 +315,6 @@ public class AmazonSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes only the two standard grants registered by Login with Amazon.
-     *
-     * @param request standard authorization-code or refresh-token request
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return unchanged standard token response after Amazon profile validation
-     */
-    private CompletionStage<Outcome<TokenResponse>> token(
-            final TokenRequest request,
-            final Context context,
-            final Timeout timeout) {
-        if (!request.extensions().values().isEmpty() || !valid(request.grant())) {
-            return completed(rejected("Login with Amazon token endpoint does not support the requested grant type"));
-        }
-        return standardAdapter.invoke(OAuth2ClientScheme.TOKEN, request, context, timeout)
-                .thenApply(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<TokenEndpointResponse> success -> success
-                            .value() instanceof TokenResponse token ? token(token)
-                                    : rejected("Login with Amazon token endpoint returned a non-OAuth token response");
-                    case Outcome.Rejected<TokenEndpointResponse> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<TokenEndpointResponse> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
-     * Validates the standard authorization request against the selected Amazon registration without changing it.
-     *
-     * @param request standard OAuth 2.0 authorization request
-     * @return {@code true} when client, redirect, scope, state, response type, extensions, and PKCE are exact
-     */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope scope = request.scope().getOrNull();
-        final String method = request.codeChallengeMethod().getOrNull();
-        final boolean pkce = request.codeChallenge().isPresent() && PkceMethod.S256.value().equals(method);
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && scope != null
-                && requestedScopes().equals(scope.values()) && request.state().isPresent()
-                && request.extensions().values().isEmpty() && options.pkce() == pkce
-                && (options.pkce() || request.codeChallengeMethod().isEmpty());
-    }
-
-    /**
-     * Validates one standard token grant against the selected Amazon registration without interpreting token material.
-     *
-     * @param grant standard OAuth 2.0 grant
-     * @return {@code true} for a registration-bound authorization-code grant or a non-expanding refresh-token grant
-     */
-    private boolean valid(final TokenRequest.Grant grant) {
-        if (grant instanceof AuthorizationCodeGrant authorization) {
-            final String clientId = authorization.clientId().getOrNull();
-            return options.redirectUri().equals(authorization.redirectUri())
-                    && (clientId == null || options.clientId().equals(clientId))
-                    && options.pkce() == authorization.codeVerifier().isPresent();
-        }
-        if (grant instanceof RefreshTokenGrant refresh) {
-            final Scope scope = refresh.scope().getOrNull();
-            return scope == null || requestedScopes().containsAll(scope.values());
-        }
-        return false;
-    }
-
-    /**
      * Validates token audience before retrieving the Bearer-authenticated customer profile.
      *
      * @param token   standard token response containing sensitive bearer material
@@ -572,31 +341,100 @@ public class AmazonSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Retrieves the Amazon token information resource using its registered query parameter.
+     * Creates a completed request-shape or unavailable-operation rejection.
      *
-     * @param accessToken sensitive Bearer access token
-     * @param timeout     shared end-to-end timeout
-     * @return strict JSON token information object
+     * @param <S> expected successful response type
+     * @return completed rejection stage
      */
-    private Outcome<JsonValue.ObjectValue> tokenInfo(final String accessToken, final Timeout timeout) {
-        final String endpoint = variant.targets().resolve(options).introspection().getOrNull().url().toString();
-        return resource(endpoint, accessToken, true, timeout);
+    private static <S> CompletionStage<Outcome<S>> mismatch() {
+        return completed(rejected("Login with Amazon capability request is invalid"));
     }
 
     /**
-     * Compares the private Amazon token information audience with the configured client identifier.
+     * Creates a completed undeclared-capability rejection.
      *
-     * @param tokenInfo strict token information object
-     * @return {@code true} only for an exact non-blank string audience match
+     * @param <S> expected successful response type
+     * @return completed rejection stage
      */
-    private boolean audience(final JsonValue.ObjectValue tokenInfo) {
-        final TokenInformation information;
-        try {
-            information = TokenInformation.decode(tokenInfo);
-        } catch (RuntimeException cause) {
-            return false;
+    private static <S> CompletionStage<Outcome<S>> missing() {
+        return completed(rejected("Login with Amazon capability is not declared"));
+    }
+
+    /**
+     * Converts one standard authorization error to a safe rejected outcome.
+     *
+     * @param error decoded standard authorization error branch
+     * @param <T>   expected success type
+     * @return rejected outcome retaining only registered non-sensitive error identifiers
+     */
+    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
+        final Map<String, JsonValue> details = new LinkedHashMap<>();
+        details.put(Builder.OAUTH_ERROR, new JsonValue.StringValue(error.response().error().value()));
+        final String errorUri = error.response().errorUri().getOrNull();
+        if (errorUri != null) {
+            details.put(OAuth2.Parameters.ERROR_URI, new JsonValue.StringValue(errorUri));
         }
-        return !information.error() && options.clientId().equals(information.audience());
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400,
+                        "Login with Amazon authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Reads one optional non-blank Amazon string member.
+     *
+     * @param object decoded private Amazon resource object
+     * @param name   exact platform member name
+     * @return decoded value or {@code null} when absent
+     * @throws ValidateException if a present member is not a non-blank string
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Login with Amazon optional profile member is invalid");
+        }
+        return string.value();
+    }
+
+    /**
+     * Builds the standard authorization-code request with optional generated S256 material.
+     *
+     * @param initiation generated state and optional PKCE challenge
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return standard-client-produced authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        try {
+            final var challenge = initiation.codeChallenge().getOrNull();
+            if ((options.pkce() && (challenge == null || !PkceMethod.S256.equals(challenge.method())))
+                    || (!options.pkce() && challenge != null)) {
+                return completed(
+                        failed(
+                                ErrorCode._500,
+                                "Login with Amazon browser flow generated PKCE material outside its registration policy"));
+            }
+            final AuthorizationRequest authorization = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.of(new Scope(requestedScopes())), Optional.of(initiation.state()),
+                    challenge == null ? Optional.empty() : Optional.of(challenge.value()),
+                    challenge == null ? Optional.empty() : Optional.of(PkceMethod.S256.value()), emptyObject());
+            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, authorization, context, timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
+                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        } catch (RuntimeException cause) {
+            return completed(rejected("Login with Amazon authorization request is invalid"));
+        }
     }
 
     /**
@@ -637,6 +475,42 @@ public class AmazonSourceAdapter implements VendorAdapter {
         } catch (RuntimeException cause) {
             return rejected("Login with Amazon profile response is invalid");
         }
+    }
+
+    /**
+     * Creates a safe expected protocol or platform rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Returns explicit registered scopes or immutable manifest defaults.
+     *
+     * @return ordered effective Login with Amazon scopes
+     */
+    private List<String> requestedScopes() {
+        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    }
+
+    /**
+     * Reads one required non-blank Amazon string member.
+     *
+     * @param object decoded object
+     * @param name   exact platform member name
+     * @return non-blank member value
+     * @throws ValidateException if the member is absent, blank, or not a string
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Login with Amazon required profile member is invalid");
+        }
+        return string.value();
     }
 
     /**
@@ -691,27 +565,136 @@ public class AmazonSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates the exact registered callback URI before standard OAuth response decoding.
+     * Composes Login with Amazon's standard OAuth operations from protocol-owned clients and codecs.
      *
-     * @param callback raw inbound callback
-     * @return discriminated standard authorization response
-     * @throws ValidateException if the callback target differs from the registered redirect URI
+     * @param variant         selected Login with Amazon variant
+     * @param options         validated Source deployment options
+     * @param services        capability-limited Source services
+     * @param redirectManager shared browser correlation lifecycle
+     * @return adapter containing the standard authorization and token bindings
      */
-    private AuthorizationResponseDecoder.Decoded callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "Login with Amazon callback must not be null");
-        if (!options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("Login with Amazon callback URI does not match the registered redirect URI");
-        }
-        return authorizationResponseDecoder.decode(callback);
+    private static StandardAdapter standardAdapter(
+            final VendorManifest.Variant variant,
+            final AmazonOptions options,
+            final SourceServices services,
+            final RedirectManager redirectManager) {
+        final var targets = variant.targets().resolve(options);
+        final OAuth2ClientOptions oauthSettings = new OAuth2ClientOptions(targets.authorization(), targets.token(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                options.clientId(), Set.of(options.redirectUri().getOrNull()),
+                Endpoint.Authentication.CLIENT_SECRET_POST, Optional.of(options.credential()), options.pkce(), false);
+        final OAuth2Client oauthClient = new OAuth2Client(
+                new AuthorizationClient(oauthSettings,
+                        new AuthorizationRequestEncoder(targets.authorization().getOrNull())),
+                new TokenClient(oauthSettings, services, new TokenRequestEncoder(), new TokenResponseDecoder()),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+        return new StandardAdapter(variant, options, Optional.of(redirectManager),
+                List.of(
+                        new StandardAdapter.Binding<>(OAuth2ClientScheme.AUTHORIZATION, oauthClient::authorize),
+                        new StandardAdapter.Binding<>(OAuth2ClientScheme.TOKEN, oauthClient::token)));
     }
 
     /**
-     * Returns explicit registered scopes or immutable manifest defaults.
+     * Extracts the required callback state from exactly one standard success or error branch.
      *
-     * @return ordered effective Login with Amazon scopes
+     * @param callback raw inbound callback captured by the external Web project
+     * @return unique non-blank state value
+     * @throws ValidateException if the callback target, method, branch, multiplicity, or state is invalid
      */
-    private List<String> requestedScopes() {
-        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    private String state(final Callback.Inbound callback) {
+        return switch (callback(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("Login with Amazon authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("Login with Amazon authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
+     * Requires the Bearer token type used by the historical Amazon profile operation.
+     *
+     * @param response decoded standard token response
+     * @return unchanged standard response or a safe protocol rejection
+     */
+    private static Outcome<TokenResponse> token(final TokenResponse response) {
+        return TokenType.BEARER.equals(response.tokenType()) ? Outcome.succeeded(response)
+                : rejected("Login with Amazon token response must use the Bearer token type");
+    }
+
+    /**
+     * Executes only the two standard grants registered by Login with Amazon.
+     *
+     * @param request standard authorization-code or refresh-token request
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return unchanged standard token response after Amazon profile validation
+     */
+    private CompletionStage<Outcome<TokenResponse>> token(
+            final TokenRequest request,
+            final Context context,
+            final Timeout timeout) {
+        if (!request.extensions().values().isEmpty() || !valid(request.grant())) {
+            return completed(rejected("Login with Amazon token endpoint does not support the requested grant type"));
+        }
+        return standardAdapter.invoke(OAuth2ClientScheme.TOKEN, request, context, timeout)
+                .thenApply(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<TokenEndpointResponse> success -> success
+                            .value() instanceof TokenResponse token ? token(token)
+                                    : rejected("Login with Amazon token endpoint returned a non-OAuth token response");
+                    case Outcome.Rejected<TokenEndpointResponse> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<TokenEndpointResponse> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Retrieves the Amazon token information resource using its registered query parameter.
+     *
+     * @param accessToken sensitive Bearer access token
+     * @param timeout     shared end-to-end timeout
+     * @return strict JSON token information object
+     */
+    private Outcome<JsonValue.ObjectValue> tokenInfo(final String accessToken, final Timeout timeout) {
+        final String endpoint = variant.targets().resolve(options).introspection().getOrNull().url().toString();
+        return resource(endpoint, accessToken, true, timeout);
+    }
+
+    /**
+     * Validates the standard authorization request against the selected Amazon registration without changing it.
+     *
+     * @param request standard OAuth 2.0 authorization request
+     * @return {@code true} when client, redirect, scope, state, response type, extensions, and PKCE are exact
+     */
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope scope = request.scope().getOrNull();
+        final String method = request.codeChallengeMethod().getOrNull();
+        final boolean pkce = request.codeChallenge().isPresent() && PkceMethod.S256.value().equals(method);
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && scope != null
+                && requestedScopes().equals(scope.values()) && request.state().isPresent()
+                && request.extensions().values().isEmpty() && options.pkce() == pkce
+                && (options.pkce() || request.codeChallengeMethod().isEmpty());
+    }
+
+    /**
+     * Validates one standard token grant against the selected Amazon registration without interpreting token material.
+     *
+     * @param grant standard OAuth 2.0 grant
+     * @return {@code true} for a registration-bound authorization-code grant or a non-expanding refresh-token grant
+     */
+    private boolean valid(final TokenRequest.Grant grant) {
+        if (grant instanceof AuthorizationCodeGrant authorization) {
+            final String clientId = authorization.clientId().getOrNull();
+            return options.redirectUri().equals(authorization.redirectUri())
+                    && (clientId == null || options.clientId().equals(clientId))
+                    && options.pkce() == authorization.codeVerifier().isPresent();
+        }
+        if (grant instanceof RefreshTokenGrant refresh) {
+            final Scope scope = refresh.scope().getOrNull();
+            return scope == null || requestedScopes().containsAll(scope.values());
+        }
+        return false;
     }
 
     /**
@@ -719,7 +702,6 @@ public class AmazonSourceAdapter implements VendorAdapter {
      *
      * @param audience client identifier returned in the {@code aud} member
      * @param error    whether the response used Amazon's private error envelope
-     * @author Kimi Liu
      */
     private record TokenInformation(String audience, boolean error) {
 
@@ -747,24 +729,8 @@ public class AmazonSourceAdapter implements VendorAdapter {
      * @param email      optional email address
      * @param postalCode optional postal code
      * @param error      whether the response used Amazon's private error envelope
-     * @author Kimi Liu
      */
     private record CustomerProfile(String userId, String name, String email, String postalCode, boolean error) {
-
-        /**
-         * Decodes one private customer-profile object.
-         *
-         * @param object strict JSON profile object
-         * @return typed customer profile
-         * @throws ValidateException if a successful response has an invalid registered member
-         */
-        private static CustomerProfile decode(final JsonValue.ObjectValue object) {
-            if (hasError(object)) {
-                return new CustomerProfile(null, null, null, null, true);
-            }
-            return new CustomerProfile(requiredString(object, "user_id"), optionalString(object, "name"),
-                    optionalString(object, "email"), optionalString(object, "postal_code"), false);
-        }
 
         /**
          * Adds one present profile value to the private attribute representation.
@@ -790,6 +756,21 @@ public class AmazonSourceAdapter implements VendorAdapter {
             add(values, "email", email);
             add(values, "postal_code", postalCode);
             return new JsonValue.ObjectValue(values);
+        }
+
+        /**
+         * Decodes one private customer-profile object.
+         *
+         * @param object strict JSON profile object
+         * @return typed customer profile
+         * @throws ValidateException if a successful response has an invalid registered member
+         */
+        private static CustomerProfile decode(final JsonValue.ObjectValue object) {
+            if (hasError(object)) {
+                return new CustomerProfile(null, null, null, null, true);
+            }
+            return new CustomerProfile(requiredString(object, "user_id"), optionalString(object, "name"),
+                    optionalString(object, "email"), optionalString(object, "postal_code"), false);
         }
 
     }

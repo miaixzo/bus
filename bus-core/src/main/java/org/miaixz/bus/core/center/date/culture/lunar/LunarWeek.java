@@ -46,42 +46,14 @@ public class LunarWeek extends AbstractWeek {
     }
 
     /**
-     * Creates a LunarWeek from year, month, index, and start day.
+     * Checks if this object equals another object.
      *
-     * @param year  the lunar year
-     * @param month the lunar month
-     * @param index the week index (0-5)
-     * @param start the starting day of week (1-7 for Monday-Sunday, 0 for Sunday)
-     * @return a new LunarWeek instance
+     * @param o the object to compare with
+     * @return true if the objects are equal, false otherwise
      */
-    public static LunarWeek fromYm(int year, int month, int index, int start) {
-        return new LunarWeek(year, month, index, start);
-    }
-
-    /**
-     * Validates the lunar year, month, week index, and start day.
-     *
-     * @param year  the lunar year
-     * @param month the lunar month
-     * @param index the week index
-     * @param start the starting day of week
-     * @throws IllegalArgumentException if the parameters are invalid
-     */
-    public static void validate(int year, int month, int index, int start) {
-        WeekParts.validate(index, start);
-        LunarMonth m = LunarMonth.fromYm(year, month);
-        if (index >= m.getWeekCount(start)) {
-            throw new IllegalArgumentException(String.format("illegal lunar week index: %d in month: %s", index, m));
-        }
-    }
-
-    /**
-     * Gets the lunar month for this week.
-     *
-     * @return the lunar month
-     */
-    public LunarMonth getLunarMonth() {
-        return LunarMonth.fromYm(year, month);
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof LunarWeek && getFirstDay().equals(((LunarWeek) o).getFirstDay());
     }
 
     /**
@@ -104,6 +76,16 @@ public class LunarWeek extends AbstractWeek {
     }
 
     /**
+     * Returns a hash consistent with first-day equality.
+     *
+     * @return the hash of the first day
+     */
+    @Override
+    public int hashCode() {
+        return getFirstDay().hashCode();
+    }
+
+    /**
      * Gets the lunar week that is n weeks after this week.
      *
      * @param n the number of weeks to advance (can be negative)
@@ -115,13 +97,16 @@ public class LunarWeek extends AbstractWeek {
     }
 
     /**
-     * Gets the first day of this week.
+     * Creates a LunarWeek from year, month, index, and start day.
      *
-     * @return the first lunar day of this week
+     * @param year  the lunar year
+     * @param month the lunar month
+     * @param index the week index (0-5)
+     * @param start the starting day of week (1-7 for Monday-Sunday, 0 for Sunday)
+     * @return a new LunarWeek instance
      */
-    public LunarDay getFirstDay() {
-        LunarDay firstDay = LunarDay.fromYmd(year, month, 1);
-        return firstDay.next(index * 7 - indexOf(firstDay.getWeek().getIndex() - start, 7));
+    public static LunarWeek fromYm(int year, int month, int index, int start) {
+        return new LunarWeek(year, month, index, start);
     }
 
     /**
@@ -135,14 +120,39 @@ public class LunarWeek extends AbstractWeek {
     }
 
     /**
-     * Checks if this object equals another object.
+     * Gets the first day of this week.
      *
-     * @param o the object to compare with
-     * @return true if the objects are equal, false otherwise
+     * @return the first lunar day of this week
      */
-    @Override
-    public boolean equals(Object o) {
-        return o instanceof LunarWeek && getFirstDay().equals(((LunarWeek) o).getFirstDay());
+    public LunarDay getFirstDay() {
+        LunarDay firstDay = LunarDay.fromYmd(year, month, 1);
+        return firstDay.next(index * 7 - indexOf(firstDay.getWeek().getIndex() - start, 7));
+    }
+
+    /**
+     * Gets the lunar month for this week.
+     *
+     * @return the lunar month
+     */
+    public LunarMonth getLunarMonth() {
+        return LunarMonth.fromYm(year, month);
+    }
+
+    /**
+     * Validates the lunar year, month, week index, and start day.
+     *
+     * @param year  the lunar year
+     * @param month the lunar month
+     * @param index the week index
+     * @param start the starting day of week
+     * @throws IllegalArgumentException if the parameters are invalid
+     */
+    public static void validate(int year, int month, int index, int start) {
+        WeekParts.validate(index, start);
+        LunarMonth m = LunarMonth.fromYm(year, month);
+        if (index >= m.getWeekCount(start)) {
+            throw new IllegalArgumentException(String.format("illegal lunar week index: %d in month: %s", index, m));
+        }
     }
 
 }

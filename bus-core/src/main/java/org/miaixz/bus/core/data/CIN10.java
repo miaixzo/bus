@@ -149,6 +149,42 @@ public class CIN10 {
     }
 
     /**
+     * Gets the CIN10 code.
+     *
+     * @return The CIN10 code.
+     */
+    public String getCode() {
+        return code;
+    }
+
+    /**
+     * Gets the gender.
+     *
+     * @return The gender.
+     */
+    public Gender getGender() {
+        return gender;
+    }
+
+    /**
+     * Gets the province.
+     *
+     * @return The province.
+     */
+    public String getProvince() {
+        return province;
+    }
+
+    /**
+     * Checks if the ID card number has been verified.
+     *
+     * @return {@code true} if the ID card number has been verified, {@code false} otherwise.
+     */
+    public boolean isVerified() {
+        return verified;
+    }
+
+    /**
      * Creates and validates a Taiwan, Hong Kong, or Macau ID card number.
      *
      * @param code The Taiwan, Hong Kong, or Macau ID card number.
@@ -156,31 +192,6 @@ public class CIN10 {
      */
     public static CIN10 of(final String code) {
         return new CIN10(code);
-    }
-
-    /**
-     * Verifies a Taiwan ID card number.
-     *
-     * @param code The ID card number.
-     * @return {@code true} if the checksum is valid, {@code false} otherwise.
-     */
-    private static boolean verifyTWCard(final String code) {
-        final Integer iStart = TW_FIRST_CODE.get(code.charAt(0));
-        if (null == iStart) {
-            return false;
-        }
-        int sum = iStart / 10 + (iStart % 10) * 9;
-
-        final String mid = code.substring(1, 9);
-        final char[] chars = mid.toCharArray();
-        int iflag = 8;
-        for (final char c : chars) {
-            sum += Integer.parseInt(String.valueOf(c)) * iflag;
-            iflag--;
-        }
-
-        final String end = code.substring(9, 10);
-        return (sum % 10 == 0 ? 0 : (10 - sum % 10)) == Integer.parseInt(end);
     }
 
     /**
@@ -222,39 +233,28 @@ public class CIN10 {
     }
 
     /**
-     * Gets the CIN10 code.
+     * Verifies a Taiwan ID card number.
      *
-     * @return The CIN10 code.
+     * @param code The ID card number.
+     * @return {@code true} if the checksum is valid, {@code false} otherwise.
      */
-    public String getCode() {
-        return code;
-    }
+    private static boolean verifyTWCard(final String code) {
+        final Integer iStart = TW_FIRST_CODE.get(code.charAt(0));
+        if (null == iStart) {
+            return false;
+        }
+        int sum = iStart / 10 + (iStart % 10) * 9;
 
-    /**
-     * Gets the province.
-     *
-     * @return The province.
-     */
-    public String getProvince() {
-        return province;
-    }
+        final String mid = code.substring(1, 9);
+        final char[] chars = mid.toCharArray();
+        int iflag = 8;
+        for (final char c : chars) {
+            sum += Integer.parseInt(String.valueOf(c)) * iflag;
+            iflag--;
+        }
 
-    /**
-     * Gets the gender.
-     *
-     * @return The gender.
-     */
-    public Gender getGender() {
-        return gender;
-    }
-
-    /**
-     * Checks if the ID card number has been verified.
-     *
-     * @return {@code true} if the ID card number has been verified, {@code false} otherwise.
-     */
-    public boolean isVerified() {
-        return verified;
+        final String end = code.substring(9, 10);
+        return (sum % 10 == 0 ? 0 : (10 - sum % 10)) == Integer.parseInt(end);
     }
 
 }

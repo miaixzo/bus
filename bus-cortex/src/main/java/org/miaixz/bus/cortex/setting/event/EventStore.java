@@ -29,6 +29,15 @@ import org.miaixz.bus.cortex.setting.SettingProvider;
 public interface EventStore {
 
     /**
+     * Appends an operation-scoped, value-free audit record; must reject externally forged publication success.
+     *
+     * @param context operation-scoped actor and request identity
+     * @param event   value-free audit record to append
+     * @return persisted audit record
+     */
+    Event append(SettingProvider.Context context, Event event);
+
+    /**
      * Looks up tenant/actor/resource/resourceId/action/request identity; mismatched checksum is a conflict.
      *
      * @param context    operation-scoped tenant, actor and request identity
@@ -38,14 +47,5 @@ public interface EventStore {
      * @return matching receipt, or null if absent
      */
     Event findReceipt(SettingProvider.Context context, String resource, String resourceId, String action);
-
-    /**
-     * Appends an operation-scoped, value-free audit record; must reject externally forged publication success.
-     *
-     * @param context operation-scoped actor and request identity
-     * @param event   value-free audit record to append
-     * @return persisted audit record
-     */
-    Event append(SettingProvider.Context context, Event event);
 
 }

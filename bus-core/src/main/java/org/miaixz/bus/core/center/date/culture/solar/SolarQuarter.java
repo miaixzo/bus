@@ -54,63 +54,12 @@ public class SolarQuarter extends YearParts {
     }
 
     /**
-     * Creates a SolarQuarter from year and index.
-     *
-     * @param year  the year (1-9999)
-     * @param index the quarter index (0-3)
-     * @return a new SolarQuarter instance
-     */
-    public static SolarQuarter fromIndex(int year, int index) {
-        return new SolarQuarter(year, index);
-    }
-
-    /**
-     * Validates the year and quarter index.
-     *
-     * @param year  the year
-     * @param index the quarter index (0-3)
-     * @throws IllegalArgumentException if validation fails
-     */
-    public static void validate(int year, int index) {
-        validateRange(index, 0, 3, "solar quarter index");
-        SolarYear.validate(year);
-    }
-
-    /**
-     * Gets the solar year containing this quarter.
-     *
-     * @return the SolarYear
-     */
-    public SolarYear getSolarYear() {
-        return SolarYear.fromYear(year);
-    }
-
-    /**
-     * Gets the index of this quarter (0-3).
-     *
-     * @return the quarter index
-     */
-    public int getIndex() {
-        return index;
-    }
-
-    /**
      * Gets the Chinese name of this quarter.
      *
      * @return the Chinese quarter name
      */
     public String getName() {
         return NAMES[index];
-    }
-
-    /**
-     * Returns the string representation of this object.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        return getSolarYear() + getName();
     }
 
     /**
@@ -125,12 +74,63 @@ public class SolarQuarter extends YearParts {
     }
 
     /**
+     * Returns the string representation of this object.
+     *
+     * @return the string representation
+     */
+    @Override
+    public String toString() {
+        return getSolarYear() + getName();
+    }
+
+    /**
+     * Creates a SolarQuarter from year and index.
+     *
+     * @param year  the year (1-9999)
+     * @param index the quarter index (0-3)
+     * @return a new SolarQuarter instance
+     */
+    public static SolarQuarter fromIndex(int year, int index) {
+        return new SolarQuarter(year, index);
+    }
+
+    /**
+     * Gets the index of this quarter (0-3).
+     *
+     * @return the quarter index
+     */
+    public int getIndex() {
+        return index;
+    }
+
+    /**
      * Gets the list of months in this quarter. Each quarter contains 3 months.
      *
      * @return a list of 3 SolarMonth objects
      */
     public List<SolarMonth> getMonths() {
         return buildList(3, i -> SolarMonth.fromYm(year, index * 3 + i + 1));
+    }
+
+    /**
+     * Gets the solar year containing this quarter.
+     *
+     * @return the SolarYear
+     */
+    public SolarYear getSolarYear() {
+        return SolarYear.fromYear(year);
+    }
+
+    /**
+     * Validates the year and quarter index.
+     *
+     * @param year  the year
+     * @param index the quarter index (0-3)
+     * @throws IllegalArgumentException if validation fails
+     */
+    public static void validate(int year, int index) {
+        validateRange(index, 0, 3, "solar quarter index");
+        SolarYear.validate(year);
     }
 
 }

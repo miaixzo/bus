@@ -162,17 +162,6 @@ public class StringBuilderPool {
     }
 
     /**
-     * Initializes or re-initializes all thread-local pools based on the current configuration. This method is called
-     * during static initialization and after configuration updates.
-     */
-    private static void initializePools() {
-        SMALL_BUILDER = ThreadLocal.withInitial(() -> new StringBuilder(config.smallThreshold));
-        MEDIUM_BUILDER = ThreadLocal.withInitial(() -> new StringBuilder(config.mediumThreshold));
-        LARGE_BUILDER = ThreadLocal.withInitial(() -> new StringBuilder(config.largeThreshold));
-        EXTRA_LARGE_BUILDER = ThreadLocal.withInitial(() -> new StringBuilder(config.extraLargeThreshold));
-    }
-
-    /**
      * Acquires a pooled {@link StringBuilder}, wrapped in an {@code AutoCloseable} instance.
      *
      * <p>
@@ -205,33 +194,135 @@ public class StringBuilderPool {
     }
 
     /**
-     * Internal logic for acquiring a {@link StringBuilder} instance based on expected size. Selects the appropriate
-     * pool tier or creates a new oversized instance.
+     * Builds a string using a functional approach with automatic resource management.
+     *
+     * <p>
+     * This is a convenience method that handles acquisition and release automatically. The provided consumer function
+     * is called with a pooled {@code StringBuilder}, and the final string is returned.
+     * </p>
      *
      * @param expectedSize the expected final string size
-     * @return a reset {@code StringBuilder} instance
+     * @param builder      a consumer that appends content to the {@code StringBuilder}
+     * @return the built string
      */
-    private static StringBuilder acquireInternal(int expectedSize) {
-        if (expectedSize <= config.smallThreshold) {
-            smallPoolAcquires.incrementAndGet();
-            return reset(SMALL_BUILDER.get());
-        } else if (expectedSize <= config.mediumThreshold) {
-            mediumPoolAcquires.incrementAndGet();
-            return reset(MEDIUM_BUILDER.get());
-        } else if (expectedSize <= config.largeThreshold) {
-            largePoolAcquires.incrementAndGet();
-            return reset(LARGE_BUILDER.get());
-        } else if (expectedSize <= config.extraLargeThreshold) {
-            extraLargePoolAcquires.incrementAndGet();
-            return reset(EXTRA_LARGE_BUILDER.get());
-        } else {
-            // Create a non-pooled instance for very large strings
-            oversizedCreations.incrementAndGet();
-            if (eventListener != null) {
-                eventListener.onOversizedCreation(expectedSize);
-            }
-            return new StringBuilder(expectedSize);
+    public static String build(int expectedSize, ConsumerX<StringBuilder> builder) {
+        long startTime = System.nanoTime();
+
+        StringBuilder sb = acquireInternal(expectedSize);
+        try {
+            builder.accept(sb);
+            return sb.toString();
+        } finally {
+            release(sb);
+
+            long duration = System.nanoTime() - startTime;
+            totalBuildTime.addAndGet(duration);
+            totalBuilds.incrementAndGet();
         }
+    }
+
+    /**
+     * Cleans up all thread-local pools.
+     *
+     * <p>
+     * This method removes all {@code StringBuilder} instances from {@code ThreadLocal} storage. It should be called
+     * when shutting down an application or when explicit cleanup is required (e.g., managing thread pools).
+     * </p>
+     *
+     * <p>
+     * **Note:** After calling this method, new acquisitions will create fresh {@code StringBuilder} instances until the
+     * thread-local is repopulated.
+     * </p>
+     */
+    public static void cleanup() {
+        SMALL_BUILDER.remove();
+        MEDIUM_BUILDER.remove();
+        LARGE_BUILDER.remove();
+        EXTRA_LARGE_BUILDER.remove();
+
+        if (eventListener != null) {
+            eventListener.onCleanup();
+        }
+    }
+
+    /**
+     * Initiates the configuration process for the pool. Returns a {@code Builder} for fluent configuration.
+     *
+     * <p>
+     * **Note:** The configuration changes only take effect after {@link PoolConfig.Builder#apply()} is called, which
+     * re-initializes the thread-local pools.
+     * </p>
+     *
+     * @return a configuration builder
+     */
+    public static PoolConfig.Builder configure() {
+        return new PoolConfig.Builder(config);
+    }
+
+    /**
+     * Returns the current pool configuration settings.
+     *
+     * @return an immutable copy of the current configuration
+     */
+    public static PoolConfig getConfig() {
+        return config.copy();
+    }
+
+    /**
+     * Retrieves current pool statistics snapshot.
+     *
+     * <p>
+     * Statistics include acquisition counts for each tier, total builds, average build time, and pool hit rate.
+     * </p>
+     *
+     * @return an immutable snapshot of current statistics
+     */
+    public static PoolStats getStats() {
+        long total = totalBuilds.get();
+        // Convert total nanoseconds to average nanoseconds per build
+        double avgBuildTime = total > 0 ? (double) totalBuildTime.get() / total : 0.0;
+
+        long totalAcquires = smallPoolAcquires.get() + mediumPoolAcquires.get() + largePoolAcquires.get()
+                + extraLargePoolAcquires.get() + oversizedCreations.get();
+
+        // Hit Rate = (Pooled Acquires) / (Total Acquires)
+        double hitRate = totalAcquires > 0 ? (double) (totalAcquires - oversizedCreations.get()) / totalAcquires : 1.0;
+
+        return new PoolStats(smallPoolAcquires.get(), mediumPoolAcquires.get(), largePoolAcquires.get(),
+                extraLargePoolAcquires.get(), oversizedCreations.get(), total, avgBuildTime, hitRate);
+    }
+
+    /**
+     * Joins multiple string parts into a single string with automatic resource management.
+     *
+     * <p>
+     * This method calculates the total length of all non-null parts and uses an appropriately-sized
+     * {@code StringBuilder} from the pool.
+     * </p>
+     *
+     * @param parts the string parts to join (null parts are skipped)
+     * @return the joined string
+     */
+    public static String join(String... parts) {
+        if (parts == null || parts.length == 0) {
+            return Normal.EMPTY;
+        }
+
+        // Calculate total length to select the correct pool tier
+        int totalLength = 0;
+        for (String part : parts) {
+            if (part != null) {
+                totalLength += part.length();
+            }
+        }
+
+        return build(totalLength, sb -> {
+            for (String part : parts) {
+                if (part != null) {
+                    sb.append(part);
+                }
+            }
+        });
     }
 
     /**
@@ -273,139 +364,6 @@ public class StringBuilderPool {
     }
 
     /**
-     * Builds a string using a functional approach with automatic resource management.
-     *
-     * <p>
-     * This is a convenience method that handles acquisition and release automatically. The provided consumer function
-     * is called with a pooled {@code StringBuilder}, and the final string is returned.
-     * </p>
-     *
-     * @param expectedSize the expected final string size
-     * @param builder      a consumer that appends content to the {@code StringBuilder}
-     * @return the built string
-     */
-    public static String build(int expectedSize, ConsumerX<StringBuilder> builder) {
-        long startTime = System.nanoTime();
-
-        StringBuilder sb = acquireInternal(expectedSize);
-        try {
-            builder.accept(sb);
-            return sb.toString();
-        } finally {
-            release(sb);
-
-            long duration = System.nanoTime() - startTime;
-            totalBuildTime.addAndGet(duration);
-            totalBuilds.incrementAndGet();
-        }
-    }
-
-    /**
-     * Joins multiple string parts into a single string with automatic resource management.
-     *
-     * <p>
-     * This method calculates the total length of all non-null parts and uses an appropriately-sized
-     * {@code StringBuilder} from the pool.
-     * </p>
-     *
-     * @param parts the string parts to join (null parts are skipped)
-     * @return the joined string
-     */
-    public static String join(String... parts) {
-        if (parts == null || parts.length == 0) {
-            return Normal.EMPTY;
-        }
-
-        // Calculate total length to select the correct pool tier
-        int totalLength = 0;
-        for (String part : parts) {
-            if (part != null) {
-                totalLength += part.length();
-            }
-        }
-
-        return build(totalLength, sb -> {
-            for (String part : parts) {
-                if (part != null) {
-                    sb.append(part);
-                }
-            }
-        });
-    }
-
-    /**
-     * Resets a {@code StringBuilder} by clearing its content (setting length to zero).
-     *
-     * @param sb the {@code StringBuilder} to reset
-     * @return the same {@code StringBuilder} instance (for fluent chaining)
-     */
-    private static StringBuilder reset(StringBuilder sb) {
-        sb.setLength(0);
-        return sb;
-    }
-
-    /**
-     * Returns the current pool configuration settings.
-     *
-     * @return an immutable copy of the current configuration
-     */
-    public static PoolConfig getConfig() {
-        return config.copy();
-    }
-
-    /**
-     * Initiates the configuration process for the pool. Returns a {@code Builder} for fluent configuration.
-     *
-     * <p>
-     * **Note:** The configuration changes only take effect after {@link PoolConfig.Builder#apply()} is called, which
-     * re-initializes the thread-local pools.
-     * </p>
-     *
-     * @return a configuration builder
-     */
-    public static PoolConfig.Builder configure() {
-        return new PoolConfig.Builder(config);
-    }
-
-    /**
-     * Sets the event listener for pool events.
-     *
-     * <p>
-     * The listener will be notified of events such as oversized creations and capacity trims. Pass {@code null} to
-     * remove the current listener.
-     * </p>
-     *
-     * @param listener the event listener (or null to remove)
-     */
-    public static void setEventListener(PoolEventListener listener) {
-        eventListener = listener;
-    }
-
-    /**
-     * Retrieves current pool statistics snapshot.
-     *
-     * <p>
-     * Statistics include acquisition counts for each tier, total builds, average build time, and pool hit rate.
-     * </p>
-     *
-     * @return an immutable snapshot of current statistics
-     */
-    public static PoolStats getStats() {
-        long total = totalBuilds.get();
-        // Convert total nanoseconds to average nanoseconds per build
-        double avgBuildTime = total > 0 ? (double) totalBuildTime.get() / total : 0.0;
-
-        long totalAcquires = smallPoolAcquires.get() + mediumPoolAcquires.get() + largePoolAcquires.get()
-                + extraLargePoolAcquires.get() + oversizedCreations.get();
-
-        // Hit Rate = (Pooled Acquires) / (Total Acquires)
-        double hitRate = totalAcquires > 0 ? (double) (totalAcquires - oversizedCreations.get()) / totalAcquires : 1.0;
-
-        return new PoolStats(smallPoolAcquires.get(), mediumPoolAcquires.get(), largePoolAcquires.get(),
-                extraLargePoolAcquires.get(), oversizedCreations.get(), total, avgBuildTime, hitRate);
-    }
-
-    /**
      * Resets all statistics counters to zero.
      *
      * <p>
@@ -423,27 +381,69 @@ public class StringBuilderPool {
     }
 
     /**
-     * Cleans up all thread-local pools.
+     * Sets the event listener for pool events.
      *
      * <p>
-     * This method removes all {@code StringBuilder} instances from {@code ThreadLocal} storage. It should be called
-     * when shutting down an application or when explicit cleanup is required (e.g., managing thread pools).
+     * The listener will be notified of events such as oversized creations and capacity trims. Pass {@code null} to
+     * remove the current listener.
      * </p>
      *
-     * <p>
-     * **Note:** After calling this method, new acquisitions will create fresh {@code StringBuilder} instances until the
-     * thread-local is repopulated.
-     * </p>
+     * @param listener the event listener (or null to remove)
      */
-    public static void cleanup() {
-        SMALL_BUILDER.remove();
-        MEDIUM_BUILDER.remove();
-        LARGE_BUILDER.remove();
-        EXTRA_LARGE_BUILDER.remove();
+    public static void setEventListener(PoolEventListener listener) {
+        eventListener = listener;
+    }
 
-        if (eventListener != null) {
-            eventListener.onCleanup();
+    /**
+     * Internal logic for acquiring a {@link StringBuilder} instance based on expected size. Selects the appropriate
+     * pool tier or creates a new oversized instance.
+     *
+     * @param expectedSize the expected final string size
+     * @return a reset {@code StringBuilder} instance
+     */
+    private static StringBuilder acquireInternal(int expectedSize) {
+        if (expectedSize <= config.smallThreshold) {
+            smallPoolAcquires.incrementAndGet();
+            return reset(SMALL_BUILDER.get());
+        } else if (expectedSize <= config.mediumThreshold) {
+            mediumPoolAcquires.incrementAndGet();
+            return reset(MEDIUM_BUILDER.get());
+        } else if (expectedSize <= config.largeThreshold) {
+            largePoolAcquires.incrementAndGet();
+            return reset(LARGE_BUILDER.get());
+        } else if (expectedSize <= config.extraLargeThreshold) {
+            extraLargePoolAcquires.incrementAndGet();
+            return reset(EXTRA_LARGE_BUILDER.get());
+        } else {
+            // Create a non-pooled instance for very large strings
+            oversizedCreations.incrementAndGet();
+            if (eventListener != null) {
+                eventListener.onOversizedCreation(expectedSize);
+            }
+            return new StringBuilder(expectedSize);
         }
+    }
+
+    /**
+     * Initializes or re-initializes all thread-local pools based on the current configuration. This method is called
+     * during static initialization and after configuration updates.
+     */
+    private static void initializePools() {
+        SMALL_BUILDER = ThreadLocal.withInitial(() -> new StringBuilder(config.smallThreshold));
+        MEDIUM_BUILDER = ThreadLocal.withInitial(() -> new StringBuilder(config.mediumThreshold));
+        LARGE_BUILDER = ThreadLocal.withInitial(() -> new StringBuilder(config.largeThreshold));
+        EXTRA_LARGE_BUILDER = ThreadLocal.withInitial(() -> new StringBuilder(config.extraLargeThreshold));
+    }
+
+    /**
+     * Resets a {@code StringBuilder} by clearing its content (setting length to zero).
+     *
+     * @param sb the {@code StringBuilder} to reset
+     * @return the same {@code StringBuilder} instance (for fluent chaining)
+     */
+    private static StringBuilder reset(StringBuilder sb) {
+        sb.setLength(0);
+        return sb;
     }
 
     /**
@@ -452,17 +452,8 @@ public class StringBuilderPool {
      * <p>
      * Implementations can be used to monitor significant events such as oversized creations and capacity trimming.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public interface PoolEventListener {
-
-        /**
-         * Called when an oversized {@code StringBuilder} is created (not obtained from the pool).
-         *
-         * @param size the requested size of the created {@code StringBuilder}
-         */
-        void onOversizedCreation(int size);
 
         /**
          * Called when a pooled {@code StringBuilder}'s capacity is trimmed upon release.
@@ -477,6 +468,13 @@ public class StringBuilderPool {
          */
         void onCleanup();
 
+        /**
+         * Called when an oversized {@code StringBuilder} is created (not obtained from the pool).
+         *
+         * @param size the requested size of the created {@code StringBuilder}
+         */
+        void onOversizedCreation(int size);
+
     }
 
     /**
@@ -485,8 +483,6 @@ public class StringBuilderPool {
      * <p>
      * Defines threshold values for each pool tier and the maximum allowed capacity for pooled instances.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public static class PoolConfig implements Serializable {
 
@@ -531,51 +527,6 @@ public class StringBuilderPool {
         }
 
         /**
-         * Gets the threshold for the small pool. Requests for size up to this value use the small pool.
-         *
-         * @return the small pool threshold
-         */
-        public int getSmallThreshold() {
-            return smallThreshold;
-        }
-
-        /**
-         * Gets the threshold for the medium pool.
-         *
-         * @return the medium pool threshold
-         */
-        public int getMediumThreshold() {
-            return mediumThreshold;
-        }
-
-        /**
-         * Gets the threshold for the large pool.
-         *
-         * @return the large pool threshold
-         */
-        public int getLargeThreshold() {
-            return largeThreshold;
-        }
-
-        /**
-         * Gets the threshold for the extra-large pool.
-         *
-         * @return the extra-large pool threshold
-         */
-        public int getExtraLargeThreshold() {
-            return extraLargeThreshold;
-        }
-
-        /**
-         * Gets the maximum allowed capacity before trimming is attempted on release.
-         *
-         * @return the maximum capacity
-         */
-        public int getMaxCapacity() {
-            return maxCapacity;
-        }
-
-        /**
          * Creates a deep copy of this configuration instance.
          *
          * @return a new {@code PoolConfig} instance with the same values
@@ -591,9 +542,52 @@ public class StringBuilderPool {
         }
 
         /**
-         * Configuration builder for the fluent API.
+         * Gets the threshold for the extra-large pool.
          *
-         * @author Kimi Liu
+         * @return the extra-large pool threshold
+         */
+        public int getExtraLargeThreshold() {
+            return extraLargeThreshold;
+        }
+
+        /**
+         * Gets the threshold for the large pool.
+         *
+         * @return the large pool threshold
+         */
+        public int getLargeThreshold() {
+            return largeThreshold;
+        }
+
+        /**
+         * Gets the maximum allowed capacity before trimming is attempted on release.
+         *
+         * @return the maximum capacity
+         */
+        public int getMaxCapacity() {
+            return maxCapacity;
+        }
+
+        /**
+         * Gets the threshold for the medium pool.
+         *
+         * @return the medium pool threshold
+         */
+        public int getMediumThreshold() {
+            return mediumThreshold;
+        }
+
+        /**
+         * Gets the threshold for the small pool. Requests for size up to this value use the small pool.
+         *
+         * @return the small pool threshold
+         */
+        public int getSmallThreshold() {
+            return smallThreshold;
+        }
+
+        /**
+         * Configuration builder for the fluent API.
          */
         public static class Builder {
 
@@ -612,24 +606,26 @@ public class StringBuilderPool {
             }
 
             /**
-             * Sets the threshold for the small pool.
+             * Applies the built configuration, making it the new active configuration, and reinitializes the pools.
              *
-             * @param threshold the threshold value
-             * @return this builder
+             * <p>
+             * **Note:** This action invalidates and potentially cleans up existing pooled instances in
+             * {@code ThreadLocal}.
+             * </p>
              */
-            public Builder smallThreshold(int threshold) {
-                config.smallThreshold = threshold;
-                return this;
+            public void apply() {
+                StringBuilderPool.config = config;
+                initializePools();
             }
 
             /**
-             * Sets the threshold for the medium pool.
+             * Sets the threshold for the extra-large pool.
              *
              * @param threshold the threshold value
              * @return this builder
              */
-            public Builder mediumThreshold(int threshold) {
-                config.mediumThreshold = threshold;
+            public Builder extraLargeThreshold(int threshold) {
+                config.extraLargeThreshold = threshold;
                 return this;
             }
 
@@ -645,17 +641,6 @@ public class StringBuilderPool {
             }
 
             /**
-             * Sets the threshold for the extra-large pool.
-             *
-             * @param threshold the threshold value
-             * @return this builder
-             */
-            public Builder extraLargeThreshold(int threshold) {
-                config.extraLargeThreshold = threshold;
-                return this;
-            }
-
-            /**
              * Sets the maximum capacity allowed for pooled instances before trimming.
              *
              * @param capacity the maximum capacity
@@ -667,16 +652,25 @@ public class StringBuilderPool {
             }
 
             /**
-             * Applies the built configuration, making it the new active configuration, and reinitializes the pools.
+             * Sets the threshold for the medium pool.
              *
-             * <p>
-             * **Note:** This action invalidates and potentially cleans up existing pooled instances in
-             * {@code ThreadLocal}.
-             * </p>
+             * @param threshold the threshold value
+             * @return this builder
              */
-            public void apply() {
-                StringBuilderPool.config = config;
-                initializePools();
+            public Builder mediumThreshold(int threshold) {
+                config.mediumThreshold = threshold;
+                return this;
+            }
+
+            /**
+             * Sets the threshold for the small pool.
+             *
+             * @param threshold the threshold value
+             * @return this builder
+             */
+            public Builder smallThreshold(int threshold) {
+                config.smallThreshold = threshold;
+                return this;
             }
 
         }
@@ -689,8 +683,6 @@ public class StringBuilderPool {
      * <p>
      * Provides detailed metrics about pool usage including acquisition counts, total build time, and hit rates.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public static class PoolStats implements Serializable {
 
@@ -762,87 +754,6 @@ public class StringBuilderPool {
         }
 
         /**
-         * Gets the acquisition count for the small pool.
-         *
-         * @return small pool acquisition count
-         */
-        public long getSmallAcquires() {
-            return smallAcquires;
-        }
-
-        /**
-         * Gets the acquisition count for the medium pool.
-         *
-         * @return medium pool acquisition count
-         */
-        public long getMediumAcquires() {
-            return mediumAcquires;
-        }
-
-        /**
-         * Gets the acquisition count for the large pool.
-         *
-         * @return large pool acquisition count
-         */
-        public long getLargeAcquires() {
-            return largeAcquires;
-        }
-
-        /**
-         * Gets the acquisition count for the extra-large pool.
-         *
-         * @return extra-large pool acquisition count
-         */
-        public long getExtraLargeAcquires() {
-            return extraLargeAcquires;
-        }
-
-        /**
-         * Gets the count of oversized non-pooled creations.
-         *
-         * @return oversized creation count
-         */
-        public long getOversizedCreations() {
-            return oversizedCreations;
-        }
-
-        /**
-         * Gets the total number of acquisitions across all tiers (including oversized creations).
-         *
-         * @return total acquisition count
-         */
-        public long getTotalAcquires() {
-            return smallAcquires + mediumAcquires + largeAcquires + extraLargeAcquires + oversizedCreations;
-        }
-
-        /**
-         * Gets the total number of string build operations recorded.
-         *
-         * @return total build count
-         */
-        public long getTotalBuilds() {
-            return totalBuilds;
-        }
-
-        /**
-         * Gets the average build time in nanoseconds.
-         *
-         * @return average build time in nanoseconds
-         */
-        public double getAvgBuildTimeNanos() {
-            return avgBuildTimeNanos;
-        }
-
-        /**
-         * Gets the pool hit rate (ratio of pooled acquisitions to total acquisitions).
-         *
-         * @return hit rate between 0.0 and 1.0
-         */
-        public double getPoolHitRate() {
-            return poolHitRate;
-        }
-
-        /**
          * Returns a formatted string representation of the pool statistics.
          *
          * @return the statistics string
@@ -861,6 +772,87 @@ public class StringBuilderPool {
                     totalBuilds,
                     avgBuildTimeNanos,
                     poolHitRate * 100);
+        }
+
+        /**
+         * Gets the average build time in nanoseconds.
+         *
+         * @return average build time in nanoseconds
+         */
+        public double getAvgBuildTimeNanos() {
+            return avgBuildTimeNanos;
+        }
+
+        /**
+         * Gets the acquisition count for the extra-large pool.
+         *
+         * @return extra-large pool acquisition count
+         */
+        public long getExtraLargeAcquires() {
+            return extraLargeAcquires;
+        }
+
+        /**
+         * Gets the acquisition count for the large pool.
+         *
+         * @return large pool acquisition count
+         */
+        public long getLargeAcquires() {
+            return largeAcquires;
+        }
+
+        /**
+         * Gets the acquisition count for the medium pool.
+         *
+         * @return medium pool acquisition count
+         */
+        public long getMediumAcquires() {
+            return mediumAcquires;
+        }
+
+        /**
+         * Gets the count of oversized non-pooled creations.
+         *
+         * @return oversized creation count
+         */
+        public long getOversizedCreations() {
+            return oversizedCreations;
+        }
+
+        /**
+         * Gets the pool hit rate (ratio of pooled acquisitions to total acquisitions).
+         *
+         * @return hit rate between 0.0 and 1.0
+         */
+        public double getPoolHitRate() {
+            return poolHitRate;
+        }
+
+        /**
+         * Gets the acquisition count for the small pool.
+         *
+         * @return small pool acquisition count
+         */
+        public long getSmallAcquires() {
+            return smallAcquires;
+        }
+
+        /**
+         * Gets the total number of acquisitions across all tiers (including oversized creations).
+         *
+         * @return total acquisition count
+         */
+        public long getTotalAcquires() {
+            return smallAcquires + mediumAcquires + largeAcquires + extraLargeAcquires + oversizedCreations;
+        }
+
+        /**
+         * Gets the total number of string build operations recorded.
+         *
+         * @return total build count
+         */
+        public long getTotalBuilds() {
+            return totalBuilds;
         }
 
     }

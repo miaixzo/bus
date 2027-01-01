@@ -49,6 +49,53 @@ public class ApplicationsApi extends AbstractApi {
     }
 
     /**
+     * Create an OAUTH Application.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /api/v4/applications</code>
+     * </pre>
+     *
+     * @param name         the name for the OAUTH Application
+     * @param redirectUri  the redirect URI for the OAUTH Application
+     * @param scopes       the scopes of the application (api, read_user, sudo, read_repository, openid, profile, email)
+     * @param confidential The application is used where the client secret can be kept confidential. Native mobile apps
+     *                     and Single Page Apps are considered non-confidential
+     * @return the created Application instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Application createApplication(
+            String name,
+            String redirectUri,
+            List<ApplicationScope> scopes,
+            Boolean confidential) throws RelevantException {
+
+        if (scopes == null || scopes.isEmpty()) {
+            throw GitLabFailure.exception("scopes cannot be null or empty");
+        }
+
+        String scopesString = scopes.stream().map(ApplicationScope::toString).collect(Collectors.joining(Symbol.SPACE));
+        GitLabApiForm formData = new GitLabApiForm().withParam("name", name, true)
+                .withParam("redirect_uri", redirectUri, true).withParam("scopes", scopesString, true)
+                .withParam("confidential", confidential);
+        Response response = post(Response.Status.CREATED, formData, "applications");
+        return (response.readEntity(Application.class));
+    }
+
+    /**
+     * Delete the specified OAUTH Application.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /api/v4/applications/:applicationId</code>
+     * </pre>
+     *
+     * @param applicationId the ID of the OUAUTH Application to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteApplication(Long applicationId) throws RelevantException {
+        delete(Response.Status.NO_CONTENT, null, "applications", applicationId);
+    }
+
+    /**
      * Get all OATH applications.
      *
      * <pre>
@@ -107,53 +154,6 @@ public class ApplicationsApi extends AbstractApi {
      */
     public Stream<Application> getApplicationsStream() throws RelevantException {
         return (getApplications(getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Create an OAUTH Application.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /api/v4/applications</code>
-     * </pre>
-     *
-     * @param name         the name for the OAUTH Application
-     * @param redirectUri  the redirect URI for the OAUTH Application
-     * @param scopes       the scopes of the application (api, read_user, sudo, read_repository, openid, profile, email)
-     * @param confidential The application is used where the client secret can be kept confidential. Native mobile apps
-     *                     and Single Page Apps are considered non-confidential
-     * @return the created Application instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Application createApplication(
-            String name,
-            String redirectUri,
-            List<ApplicationScope> scopes,
-            Boolean confidential) throws RelevantException {
-
-        if (scopes == null || scopes.isEmpty()) {
-            throw GitLabFailure.exception("scopes cannot be null or empty");
-        }
-
-        String scopesString = scopes.stream().map(ApplicationScope::toString).collect(Collectors.joining(Symbol.SPACE));
-        GitLabApiForm formData = new GitLabApiForm().withParam("name", name, true)
-                .withParam("redirect_uri", redirectUri, true).withParam("scopes", scopesString, true)
-                .withParam("confidential", confidential);
-        Response response = post(Response.Status.CREATED, formData, "applications");
-        return (response.readEntity(Application.class));
-    }
-
-    /**
-     * Delete the specified OAUTH Application.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /api/v4/applications/:applicationId</code>
-     * </pre>
-     *
-     * @param applicationId the ID of the OUAUTH Application to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteApplication(Long applicationId) throws RelevantException {
-        delete(Response.Status.NO_CONTENT, null, "applications", applicationId);
     }
 
     /**

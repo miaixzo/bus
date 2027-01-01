@@ -46,7 +46,7 @@ import org.miaixz.bus.opencv.core.MatOfDouble;
 import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 
 /**
- * Represents the NativeImageReader type.
+ * ImageIO reader base that decodes through OpenCV and constructs compatible Java image types and rasters.
  *
  * @author Kimi Liu
  */
@@ -79,6 +79,217 @@ public class NativeImageReader extends ImageReader implements Closeable {
     }
 
     /**
+     * Executes the close operation.
+     */
+    @Override
+    public void close() {
+        dispose();
+    }
+
+    /**
+     * Executes the dispose operation.
+     */
+    @Override
+    public void dispose() {
+        resetInternalState();
+    }
+
+    /**
+     * Gets the height.
+     *
+     * @param frameIndex the frame index.
+     * @return the height.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int getHeight(int frameIndex) throws IOException {
+        return params.getHeight();
+    }
+
+    /**
+     * Gets the image metadata.
+     *
+     * @param imageIndex the image index.
+     * @return the image metadata.
+     */
+    @Override
+    public IIOMetadata getImageMetadata(int imageIndex) {
+        return null;
+    }
+
+    /**
+     * Gets the image types.
+     *
+     * @param frameIndex the frame index.
+     * @return the image types.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public Iterator<ImageTypeSpecifier> getImageTypes(int frameIndex) throws IOException {
+
+        ImageTypeSpecifier imageType = createImageType(params, null, null, null, null, null);
+
+        return Collections.singletonList(imageType).iterator();
+    }
+
+    /**
+     * Gets the num images.
+     *
+     * @param allowSearch the allow search.
+     * @return the num images.
+     */
+    @Override
+    public int getNumImages(boolean allowSearch) {
+        return 1;
+    }
+
+    /**
+     * Gets the stream metadata.
+     *
+     * @return the stream metadata.
+     */
+    @Override
+    public IIOMetadata getStreamMetadata() {
+        return null;
+    }
+
+    /**
+     * Gets the width.
+     *
+     * @param frameIndex the frame index.
+     * @return the width.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int getWidth(int frameIndex) throws IOException {
+        return params.getWidth();
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @param imageIndex the image index.
+     * @param param      the param.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public BufferedImage read(int imageIndex, ImageReadParam param) throws IOException {
+        PlanarImage img = getNativeImage(param);
+        BufferedImage bufferedImage = ImageConversion.toBufferedImage(img);
+        if (img != null) {
+            img.release();
+        }
+        return bufferedImage;
+    }
+
+    /**
+     * Sets the input.
+     *
+     * @param input           the input.
+     * @param seekForwardOnly the seek forward only.
+     * @param ignoreMetadata  the ignore metadata.
+     */
+    @Override
+    public void setInput(Object input, boolean seekForwardOnly, boolean ignoreMetadata) {
+        super.setInput(input, seekForwardOnly, ignoreMetadata);
+        if (input != null && !(input instanceof ImageInputStream)) {
+            throw new IllegalArgumentException("input is not an ImageInputStream!");
+        }
+        resetInternalState();
+        iis = (ImageInputStream) input;
+        try {
+            buildImage(iis);
+        } catch (IOException e) {
+            Logger.error(false, "Image", "Find image parameters", e);
+        }
+    }
+
+    /**
+     * Builds the image.
+     *
+     * @param iis the iis.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public ImageParameters buildImage(ImageInputStream iis) throws IOException {
+        if (iis != null && params.getBytesPerLine() < 1) {
+            SOFSegment sof = getSOFSegment(iis);
+            if (sof != null) {
+                params.setJFIF(sof.isJFIF());
+                params.setJpegMarker(sof.getMarker());
+                params.setWidth(sof.getSamplesPerLine());
+                params.setHeight(sof.getLines());
+                params.setBitsPerSample(sof.getSamplePrecision());
+                params.setSamplesPerPixel(sof.getComponents());
+                params.setBytesPerLine(
+                        params.getWidth() * params.getSamplesPerPixel() * ((params.getBitsPerSample() + 7) / 8));
+                return params;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Executes the close mat operation.
+     *
+     * @param mat the mat.
+     */
+    public static void closeMat(Mat mat) {
+        if (mat != null) {
+            mat.release();
+        }
+    }
+
+    /**
+     * Gets the sof segment.
+     *
+     * @param iis the iis.
+     * @return the sof segment.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public static SOFSegment getSOFSegment(ImageInputStream iis) throws IOException {
+        iis.mark();
+        try {
+            boolean jfif = false;
+            int byte1 = iis.read();
+            int byte2 = iis.read();
+            // Magic numbers for JPEG (general jpeg marker)
+            if ((byte1 != 0xFF) || (byte2 != 0xD8)) {
+                return null;
+            }
+            do {
+                byte1 = iis.read();
+                byte2 = iis.read();
+                // Something wrong, but try to read it anyway
+                if (byte1 != 0xFF) {
+                    break;
+                }
+                // Start of scan
+                if (byte2 == 0xDA) {
+                    break;
+                }
+                // SOF55 (0xF7) marks a JPEG-LS file; 0xC0..0xCF are JPEG SOF markers except DHT/JPG/DAC.
+                if (byte2 == 0xF7 || isSOFMarker(byte2)) {
+                    return getSOF(iis, jfif, (byte1 << 8) + byte2);
+                }
+                if (byte2 == 0xE0) {
+                    jfif = true;
+                }
+                int length = iis.read() << 8;
+                length += iis.read();
+                length -= 2;
+                while (length > 0) {
+                    length -= iis.skipBytes(length);
+                }
+            } while (true);
+            return null;
+        } finally {
+            iis.reset();
+        }
+    }
+
+    /**
      * Creates a <code>ImageTypeSpecifier</code> from the <code>ImageParameters</code>. The default sample model is
      * pixel interleaved and the default color model is CS_GRAY or CS_sRGB and IndexColorModel with palettes.
      *
@@ -101,6 +312,64 @@ public class NativeImageReader extends ImageReader implements Closeable {
         return createImageType(
                 params,
                 createColorModel(params, colorSpace, redPalette, greenPalette, bluePalette, alphaPalette));
+    }
+
+    /**
+     * Creates the image type.
+     *
+     * @param params     the params.
+     * @param colorModel the color model.
+     * @return the operation result.
+     */
+    protected static ImageTypeSpecifier createImageType(ImageParameters params, ColorModel colorModel) {
+
+        int nType = params.getDataType();
+        int nWidth = params.getWidth();
+        int nHeight = params.getHeight();
+        int nBands = params.getSamplesPerPixel();
+        int nBitDepth = params.getBitsPerSample();
+        int nScanlineStride = params.getBytesPerLine() / ((nBitDepth + 7) / 8);
+
+        if (nType < 0 || (nType > ImageParameters.TYPE_BIT)) {
+            throw new UnsupportedOperationException("Unsupported data type" + Symbol.SPACE + nType);
+        }
+
+        int[] bandOffsets = new int[nBands];
+        for (int i = 0; i < nBands; i++) {
+            bandOffsets[i] = i;
+        }
+        SampleModel sampleModel = new PixelInterleavedSampleModel(nType, nWidth, nHeight, nBands, nScanlineStride,
+                bandOffsets);
+
+        return new ImageTypeSpecifier(colorModel, sampleModel);
+    }
+
+    /**
+     * Gets the sof.
+     *
+     * @param iis    the iis.
+     * @param jfif   the jfif.
+     * @param marker the marker.
+     * @return the sof.
+     * @throws IOException if the operation cannot be completed.
+     */
+    protected static SOFSegment getSOF(ImageInputStream iis, boolean jfif, int marker) throws IOException {
+        readUnsignedShort(iis);
+        int samplePrecision = readUnsignedByte(iis);
+        int lines = readUnsignedShort(iis);
+        int samplesPerLine = readUnsignedShort(iis);
+        int componentsInFrame = readUnsignedByte(iis);
+        return new SOFSegment(jfif, marker, samplePrecision, lines, samplesPerLine, componentsInFrame);
+    }
+
+    /**
+     * Determines whether the marker is a JPEG Start-Of-Frame marker.
+     *
+     * @param marker the marker
+     * @return true if the marker is a JPEG Start-Of-Frame marker
+     */
+    static boolean isSOFMarker(int marker) {
+        return marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
     }
 
     /**
@@ -176,288 +445,6 @@ public class NativeImageReader extends ImageReader implements Closeable {
     }
 
     /**
-     * Creates the image type.
-     *
-     * @param params     the params.
-     * @param colorModel the color model.
-     * @return the operation result.
-     */
-    protected static ImageTypeSpecifier createImageType(ImageParameters params, ColorModel colorModel) {
-
-        int nType = params.getDataType();
-        int nWidth = params.getWidth();
-        int nHeight = params.getHeight();
-        int nBands = params.getSamplesPerPixel();
-        int nBitDepth = params.getBitsPerSample();
-        int nScanlineStride = params.getBytesPerLine() / ((nBitDepth + 7) / 8);
-
-        if (nType < 0 || (nType > ImageParameters.TYPE_BIT)) {
-            throw new UnsupportedOperationException("Unsupported data type" + Symbol.SPACE + nType);
-        }
-
-        int[] bandOffsets = new int[nBands];
-        for (int i = 0; i < nBands; i++) {
-            bandOffsets[i] = i;
-        }
-        SampleModel sampleModel = new PixelInterleavedSampleModel(nType, nWidth, nHeight, nBands, nScanlineStride,
-                bandOffsets);
-
-        return new ImageTypeSpecifier(colorModel, sampleModel);
-    }
-
-    /**
-     * Executes the close mat operation.
-     *
-     * @param mat the mat.
-     */
-    public static void closeMat(Mat mat) {
-        if (mat != null) {
-            mat.release();
-        }
-    }
-
-    /**
-     * Gets the sof segment.
-     *
-     * @param iis the iis.
-     * @return the sof segment.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public static SOFSegment getSOFSegment(ImageInputStream iis) throws IOException {
-        iis.mark();
-        try {
-            boolean jfif = false;
-            int byte1 = iis.read();
-            int byte2 = iis.read();
-            // Magic numbers for JPEG (general jpeg marker)
-            if ((byte1 != 0xFF) || (byte2 != 0xD8)) {
-                return null;
-            }
-            do {
-                byte1 = iis.read();
-                byte2 = iis.read();
-                // Something wrong, but try to read it anyway
-                if (byte1 != 0xFF) {
-                    break;
-                }
-                // Start of scan
-                if (byte2 == 0xDA) {
-                    break;
-                }
-                // SOF55 (0xF7) marks a JPEG-LS file; 0xC0..0xCF are JPEG SOF markers except DHT/JPG/DAC.
-                if (byte2 == 0xF7 || isSOFMarker(byte2)) {
-                    return getSOF(iis, jfif, (byte1 << 8) + byte2);
-                }
-                if (byte2 == 0xE0) {
-                    jfif = true;
-                }
-                int length = iis.read() << 8;
-                length += iis.read();
-                length -= 2;
-                while (length > 0) {
-                    length -= iis.skipBytes(length);
-                }
-            } while (true);
-            return null;
-        } finally {
-            iis.reset();
-        }
-    }
-
-    /**
-     * Determines whether the marker is a JPEG Start-Of-Frame marker.
-     *
-     * @param marker the marker
-     * @return true if the marker is a JPEG Start-Of-Frame marker
-     */
-    static boolean isSOFMarker(int marker) {
-        return marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
-    }
-
-    /**
-     * Gets the sof.
-     *
-     * @param iis    the iis.
-     * @param jfif   the jfif.
-     * @param marker the marker.
-     * @return the sof.
-     * @throws IOException if the operation cannot be completed.
-     */
-    protected static SOFSegment getSOF(ImageInputStream iis, boolean jfif, int marker) throws IOException {
-        readUnsignedShort(iis);
-        int samplePrecision = readUnsignedByte(iis);
-        int lines = readUnsignedShort(iis);
-        int samplesPerLine = readUnsignedShort(iis);
-        int componentsInFrame = readUnsignedByte(iis);
-        return new SOFSegment(jfif, marker, samplePrecision, lines, samplesPerLine, componentsInFrame);
-    }
-
-    /**
-     * Reads the unsigned byte.
-     *
-     * @param iis the iis.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private static int readUnsignedByte(ImageInputStream iis) throws IOException {
-        int ch = iis.read();
-        if (ch < 0) {
-            throw new EOFException();
-        }
-        return ch;
-    }
-
-    /**
-     * Reads the unsigned short.
-     *
-     * @param iis the iis.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private static int readUnsignedShort(ImageInputStream iis) throws IOException {
-        int ch1 = iis.read();
-        int ch2 = iis.read();
-        if ((ch1 | ch2) < 0) {
-            throw new EOFException();
-        }
-        return (ch1 << 8) + ch2;
-    }
-
-    /**
-     * Executes the dispose operation.
-     */
-    @Override
-    public void dispose() {
-        resetInternalState();
-    }
-
-    /**
-     * Executes the close operation.
-     */
-    @Override
-    public void close() {
-        dispose();
-    }
-
-    /**
-     * Sets the input.
-     *
-     * @param input           the input.
-     * @param seekForwardOnly the seek forward only.
-     * @param ignoreMetadata  the ignore metadata.
-     */
-    @Override
-    public void setInput(Object input, boolean seekForwardOnly, boolean ignoreMetadata) {
-        super.setInput(input, seekForwardOnly, ignoreMetadata);
-        if (input != null && !(input instanceof ImageInputStream)) {
-            throw new IllegalArgumentException("input is not an ImageInputStream!");
-        }
-        resetInternalState();
-        iis = (ImageInputStream) input;
-        try {
-            buildImage(iis);
-        } catch (IOException e) {
-            Logger.error(false, "Image", "Find image parameters", e);
-        }
-    }
-
-    /**
-     * Executes the reset internal state operation.
-     */
-    private void resetInternalState() {
-        params.setBytesPerLine(0);
-    }
-
-    /**
-     * Gets the num images.
-     *
-     * @param allowSearch the allow search.
-     * @return the num images.
-     */
-    @Override
-    public int getNumImages(boolean allowSearch) {
-        return 1;
-    }
-
-    /**
-     * Gets the width.
-     *
-     * @param frameIndex the frame index.
-     * @return the width.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int getWidth(int frameIndex) throws IOException {
-        return params.getWidth();
-    }
-
-    /**
-     * Gets the height.
-     *
-     * @param frameIndex the frame index.
-     * @return the height.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int getHeight(int frameIndex) throws IOException {
-        return params.getHeight();
-    }
-
-    /**
-     * Gets the image types.
-     *
-     * @param frameIndex the frame index.
-     * @return the image types.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public Iterator<ImageTypeSpecifier> getImageTypes(int frameIndex) throws IOException {
-
-        ImageTypeSpecifier imageType = createImageType(params, null, null, null, null, null);
-
-        return Collections.singletonList(imageType).iterator();
-    }
-
-    /**
-     * Gets the stream metadata.
-     *
-     * @return the stream metadata.
-     */
-    @Override
-    public IIOMetadata getStreamMetadata() {
-        return null;
-    }
-
-    /**
-     * Gets the image metadata.
-     *
-     * @param imageIndex the image index.
-     * @return the image metadata.
-     */
-    @Override
-    public IIOMetadata getImageMetadata(int imageIndex) {
-        return null;
-    }
-
-    /**
-     * Executes the read operation.
-     *
-     * @param imageIndex the image index.
-     * @param param      the param.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public BufferedImage read(int imageIndex, ImageReadParam param) throws IOException {
-        PlanarImage img = getNativeImage(param);
-        BufferedImage bufferedImage = ImageConversion.toBufferedImage(img);
-        if (img != null) {
-            img.release();
-        }
-        return bufferedImage;
-    }
-
-    /**
      * Gets the native image.
      *
      * @param param the param.
@@ -506,6 +493,44 @@ public class NativeImageReader extends ImageReader implements Closeable {
     }
 
     /**
+     * Reads the unsigned byte.
+     *
+     * @param iis the iis.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private static int readUnsignedByte(ImageInputStream iis) throws IOException {
+        int ch = iis.read();
+        if (ch < 0) {
+            throw new EOFException();
+        }
+        return ch;
+    }
+
+    /**
+     * Reads the unsigned short.
+     *
+     * @param iis the iis.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private static int readUnsignedShort(ImageInputStream iis) throws IOException {
+        int ch1 = iis.read();
+        int ch2 = iis.read();
+        if ((ch1 | ch2) < 0) {
+            throw new EOFException();
+        }
+        return (ch1 << 8) + ch2;
+    }
+
+    /**
+     * Executes the reset internal state operation.
+     */
+    private void resetInternalState() {
+        params.setBytesPerLine(0);
+    }
+
+    /**
      * Executes the ybr2rgb operation.
      *
      * @param pmi the pmi.
@@ -531,31 +556,6 @@ public class NativeImageReader extends ImageReader implements Closeable {
                 return params.isJFIF() && params.getJpegMarker() == 0xffc0;
         }
         return true;
-    }
-
-    /**
-     * Builds the image.
-     *
-     * @param iis the iis.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public ImageParameters buildImage(ImageInputStream iis) throws IOException {
-        if (iis != null && params.getBytesPerLine() < 1) {
-            SOFSegment sof = getSOFSegment(iis);
-            if (sof != null) {
-                params.setJFIF(sof.isJFIF());
-                params.setJpegMarker(sof.getMarker());
-                params.setWidth(sof.getSamplesPerLine());
-                params.setHeight(sof.getLines());
-                params.setBitsPerSample(sof.getSamplePrecision());
-                params.setSamplesPerPixel(sof.getComponents());
-                params.setBytesPerLine(
-                        params.getWidth() * params.getSamplesPerPixel() * ((params.getBitsPerSample() + 7) / 8));
-                return params;
-            }
-        }
-        return null;
     }
 
 }

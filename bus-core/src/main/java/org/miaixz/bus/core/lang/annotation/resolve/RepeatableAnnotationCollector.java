@@ -43,40 +43,12 @@ import org.miaixz.bus.core.xyz.MethodKit;
 public interface RepeatableAnnotationCollector {
 
     /**
-     * Returns a no-op implementation of {@code RepeatableAnnotationCollector}. This collector will not extract any
-     * repeatable annotations, returning only the original annotation.
-     *
-     * @return A {@code RepeatableAnnotationCollector} instance that performs no collection.
+     * Clears all singleton caches used by the repeatable annotation collectors. This includes caches within
+     * {@link Standard} and {@link Full} implementations.
      */
-    static RepeatableAnnotationCollector none() {
-        return None.INSTANCE;
-    }
-
-    /**
-     * Returns a standard implementation of {@code RepeatableAnnotationCollector}. This collector extracts repeatable
-     * annotations when an annotation has exactly one attribute named {@code value}, whose type is an array of
-     * annotations, and the component type of that array is itself annotated with {@link Repeatable}.
-     * <p>
-     * Example:
-     *
-     * <pre><code>
-     * // Container annotation
-     * {@literal @}interface Annotations {
-     * 	Item[] value() default {};
-     * }
-     * // Repeatable annotation
-     * {@literal @}Repeatable(Annotations.class)
-     * {@literal @}interface Item {}
-     * </code></pre>
-     * <p>
-     * Parsing any {@code Annotations} object will yield the {@code Item} annotation objects contained within its
-     * {@code value} attribute.
-     *
-     * @return A {@code RepeatableAnnotationCollector} instance for standard repeatable annotation patterns.
-     * @see Standard
-     */
-    static RepeatableAnnotationCollector standard() {
-        return Standard.INSTANCE;
+    static void clearSingletonCaches() {
+        Standard.INSTANCE.repeatableMethodCache.clear();
+        Full.INSTANCE.repeatableMethodCache.clear();
     }
 
     /**
@@ -117,13 +89,20 @@ public interface RepeatableAnnotationCollector {
     }
 
     /**
-     * Clears all singleton caches used by the repeatable annotation collectors. This includes caches within
-     * {@link Standard} and {@link Full} implementations.
+     * If an annotation is a container for repeatable annotations, this method attempts to retrieve the contained
+     * annotation objects via its attributes. If the contained annotation objects are also container annotations, the
+     * process continues recursively until all non-container annotations are obtained. If {@code accumulate} is
+     * {@code true}, the result will include all annotations in the hierarchy.
+     * <p>
+     * Example: If there is a nested relationship {@code a -> b -> c}, parsing annotation {@code a} will yield all
+     * {@code a}, {@code b}, and {@code c} annotations. If the annotation does not contain repeatable annotations, it
+     * returns the annotation itself.
+     *
+     * @param annotation The container annotation.
+     * @return A list of all repeatable annotations (including containers) contained within the given annotation. If
+     *         {@code annotation} is not a container, the list will contain only {@code annotation} itself.
      */
-    static void clearSingletonCaches() {
-        Standard.INSTANCE.repeatableMethodCache.clear();
-        Full.INSTANCE.repeatableMethodCache.clear();
-    }
+    List<Annotation> getAllRepeatableAnnotations(final Annotation annotation);
 
     /**
      * If an annotation is a container for repeatable annotations, this method attempts to retrieve the contained
@@ -139,22 +118,6 @@ public interface RepeatableAnnotationCollector {
      *         {@code annotation} is not a container, the list will contain only {@code annotation} itself.
      */
     List<Annotation> getFinalRepeatableAnnotations(final Annotation annotation);
-
-    /**
-     * If an annotation is a container for repeatable annotations, this method attempts to retrieve the contained
-     * annotation objects via its attributes. If the contained annotation objects are also container annotations, the
-     * process continues recursively until all non-container annotations are obtained. If {@code accumulate} is
-     * {@code true}, the result will include all annotations in the hierarchy.
-     * <p>
-     * Example: If there is a nested relationship {@code a -> b -> c}, parsing annotation {@code a} will yield all
-     * {@code a}, {@code b}, and {@code c} annotations. If the annotation does not contain repeatable annotations, it
-     * returns the annotation itself.
-     *
-     * @param annotation The container annotation.
-     * @return A list of all repeatable annotations (including containers) contained within the given annotation. If
-     *         {@code annotation} is not a container, the list will contain only {@code annotation} itself.
-     */
-    List<Annotation> getAllRepeatableAnnotations(final Annotation annotation);
 
     /**
      * If an annotation is a container for repeatable annotations, this method attempts to retrieve the contained
@@ -178,9 +141,44 @@ public interface RepeatableAnnotationCollector {
     <T extends Annotation> List<T> getRepeatableAnnotations(final Annotation annotation, final Class<T> annotationType);
 
     /**
-     * A no-op implementation of {@code RepeatableAnnotationCollector} that returns only the original annotation.
+     * Returns a no-op implementation of {@code RepeatableAnnotationCollector}. This collector will not extract any
+     * repeatable annotations, returning only the original annotation.
      *
-     * @author Kimi Liu
+     * @return A {@code RepeatableAnnotationCollector} instance that performs no collection.
+     */
+    static RepeatableAnnotationCollector none() {
+        return None.INSTANCE;
+    }
+
+    /**
+     * Returns a standard implementation of {@code RepeatableAnnotationCollector}. This collector extracts repeatable
+     * annotations when an annotation has exactly one attribute named {@code value}, whose type is an array of
+     * annotations, and the component type of that array is itself annotated with {@link Repeatable}.
+     * <p>
+     * Example:
+     *
+     * <pre><code>
+     * // Container annotation
+     * {@literal @}interface Annotations {
+     * 	Item[] value() default {};
+     * }
+     * // Repeatable annotation
+     * {@literal @}Repeatable(Annotations.class)
+     * {@literal @}interface Item {}
+     * </code></pre>
+     * <p>
+     * Parsing any {@code Annotations} object will yield the {@code Item} annotation objects contained within its
+     * {@code value} attribute.
+     *
+     * @return A {@code RepeatableAnnotationCollector} instance for standard repeatable annotation patterns.
+     * @see Standard
+     */
+    static RepeatableAnnotationCollector standard() {
+        return Standard.INSTANCE;
+    }
+
+    /**
+     * A no-op implementation of {@code RepeatableAnnotationCollector} that returns only the original annotation.
      */
     class None implements RepeatableAnnotationCollector {
 
@@ -204,7 +202,7 @@ public interface RepeatableAnnotationCollector {
          * @return A list containing the annotation, or an empty list.
          */
         @Override
-        public List<Annotation> getFinalRepeatableAnnotations(final Annotation annotation) {
+        public List<Annotation> getAllRepeatableAnnotations(final Annotation annotation) {
             return Objects.isNull(annotation) ? Collections.emptyList() : Collections.singletonList(annotation);
         }
 
@@ -216,7 +214,7 @@ public interface RepeatableAnnotationCollector {
          * @return A list containing the annotation, or an empty list.
          */
         @Override
-        public List<Annotation> getAllRepeatableAnnotations(final Annotation annotation) {
+        public List<Annotation> getFinalRepeatableAnnotations(final Annotation annotation) {
             return Objects.isNull(annotation) ? Collections.emptyList() : Collections.singletonList(annotation);
         }
 
@@ -246,8 +244,6 @@ public interface RepeatableAnnotationCollector {
     /**
      * An abstract base class for {@code RepeatableAnnotationCollector} implementations. Provides common logic for
      * traversing and filtering annotations.
-     *
-     * @author Kimi Liu
      */
     abstract class AbstractCollector implements RepeatableAnnotationCollector {
 
@@ -256,20 +252,6 @@ public interface RepeatableAnnotationCollector {
          */
         AbstractCollector() {
             // No initialization required.
-        }
-
-        /**
-         * If an annotation is a container for repeatable annotations, this method attempts to retrieve the contained
-         * annotation objects via its attributes. If the contained annotation objects are also container annotations,
-         * the process continues recursively until all non-container annotations are obtained.
-         *
-         * @param annotation The container annotation.
-         * @return A list of the final (non-container) repeatable annotations contained within the given annotation. If
-         *         {@code annotation} is not a container, the list will contain only {@code annotation} itself.
-         */
-        @Override
-        public List<Annotation> getFinalRepeatableAnnotations(final Annotation annotation) {
-            return find(annotation, null, false);
         }
 
         /**
@@ -293,6 +275,20 @@ public interface RepeatableAnnotationCollector {
 
         /**
          * If an annotation is a container for repeatable annotations, this method attempts to retrieve the contained
+         * annotation objects via its attributes. If the contained annotation objects are also container annotations,
+         * the process continues recursively until all non-container annotations are obtained.
+         *
+         * @param annotation The container annotation.
+         * @return A list of the final (non-container) repeatable annotations contained within the given annotation. If
+         *         {@code annotation} is not a container, the list will contain only {@code annotation} itself.
+         */
+        @Override
+        public List<Annotation> getFinalRepeatableAnnotations(final Annotation annotation) {
+            return find(annotation, null, false);
+        }
+
+        /**
+         * If an annotation is a container for repeatable annotations, this method attempts to retrieve the contained
          * annotation objects of a specific type via its attributes. The search is recursive through nested container
          * annotations.
          *
@@ -311,6 +307,27 @@ public interface RepeatableAnnotationCollector {
                     false);
             return annotations.stream().map(annotationType::cast).collect(Collectors.toList());
         }
+
+        /**
+         * Invokes the specified method on the annotation object to retrieve nested repeatable annotations.
+         *
+         * @param annotation The annotation object.
+         * @param method     The method that returns an array of repeatable annotations.
+         * @return An array of repeatable annotations.
+         * @throws ClassCastException if the result of invoking {@code method} cannot be cast to {@link Annotation[]}.
+         */
+        protected Annotation[] getRepeatableAnnotationsFormAttribute(final Annotation annotation, final Method method) {
+            return MethodKit.invoke(annotation, method);
+        }
+
+        /**
+         * Resolves and returns a list of methods within the given annotation that are identified as containing
+         * repeatable annotations.
+         *
+         * @param annotation The annotation to inspect.
+         * @return A list of {@link Method} objects that return repeatable annotations.
+         */
+        protected abstract List<Method> resolveRepeatableMethod(final Annotation annotation);
 
         /**
          * Recursively finds and collects repeatable annotations from a given annotation.
@@ -359,35 +376,12 @@ public interface RepeatableAnnotationCollector {
             return results;
         }
 
-        /**
-         * Invokes the specified method on the annotation object to retrieve nested repeatable annotations.
-         *
-         * @param annotation The annotation object.
-         * @param method     The method that returns an array of repeatable annotations.
-         * @return An array of repeatable annotations.
-         * @throws ClassCastException if the result of invoking {@code method} cannot be cast to {@link Annotation[]}.
-         */
-        protected Annotation[] getRepeatableAnnotationsFormAttribute(final Annotation annotation, final Method method) {
-            return MethodKit.invoke(annotation, method);
-        }
-
-        /**
-         * Resolves and returns a list of methods within the given annotation that are identified as containing
-         * repeatable annotations.
-         *
-         * @param annotation The annotation to inspect.
-         * @return A list of {@link Method} objects that return repeatable annotations.
-         */
-        protected abstract List<Method> resolveRepeatableMethod(final Annotation annotation);
-
     }
 
     /**
      * A standard implementation of {@code RepeatableAnnotationCollector}. This collector identifies a method as
      * containing repeatable annotations if it is named {@code value}, returns an array of annotations, and the
      * component type of that array is itself annotated with {@link Repeatable}.
-     *
-     * @author Kimi Liu
      */
     class Standard extends AbstractCollector {
 
@@ -433,21 +427,6 @@ public interface RepeatableAnnotationCollector {
         }
 
         /**
-         * Resolves the method that returns repeatable annotations from the given annotation type. This method checks
-         * for a single attribute named "value" that returns an array of {@link Repeatable} annotations.
-         *
-         * @param annotationType The type of the annotation to inspect.
-         * @return The {@link Method} if found, or {@link #NONE} if no such method exists.
-         */
-        private Object resolveRepeatableMethodFromType(final Class<? extends Annotation> annotationType) {
-            final Method[] attributes = AnnoKit.getAnnotationAttributes(annotationType);
-            if (attributes.length != 1) {
-                return NONE;
-            }
-            return isRepeatableMethod(attributes[0]) ? attributes[0] : NONE;
-        }
-
-        /**
          * Checks if a method is a repeatable container annotation's {@code value} method.
          *
          * @param attribute The method (attribute) of the annotation.
@@ -467,14 +446,27 @@ public interface RepeatableAnnotationCollector {
                     && attributeType.getComponentType().isAnnotationPresent(Repeatable.class);
         }
 
+        /**
+         * Resolves the method that returns repeatable annotations from the given annotation type. This method checks
+         * for a single attribute named "value" that returns an array of {@link Repeatable} annotations.
+         *
+         * @param annotationType The type of the annotation to inspect.
+         * @return The {@link Method} if found, or {@link #NONE} if no such method exists.
+         */
+        private Object resolveRepeatableMethodFromType(final Class<? extends Annotation> annotationType) {
+            final Method[] attributes = AnnoKit.getAnnotationAttributes(annotationType);
+            if (attributes.length != 1) {
+                return NONE;
+            }
+            return isRepeatableMethod(attributes[0]) ? attributes[0] : NONE;
+        }
+
     }
 
     /**
      * An implementation of {@code RepeatableAnnotationCollector} that uses a custom predicate. When resolving
      * annotation attributes, it determines whether an attribute contains repeatable annotations based on the provided
      * predicate. The collector will return all repeatable annotations from all matching attributes.
-     *
-     * @author Kimi Liu
      */
     class Condition extends AbstractCollector {
 
@@ -513,8 +505,6 @@ public interface RepeatableAnnotationCollector {
      * attribute as containing repeatable annotations if its type is an array of annotations, and the component type of
      * that array is itself annotated with {@link Repeatable}. The collector will return all repeatable annotations from
      * all such matching attributes.
-     *
-     * @author Kimi Liu
      */
     class Full extends AbstractCollector {
 
@@ -555,19 +545,6 @@ public interface RepeatableAnnotationCollector {
         }
 
         /**
-         * Resolves all methods that return repeatable annotations from the given annotation type. This method checks
-         * for any attribute that returns an array of {@link Repeatable} annotations.
-         *
-         * @param annotationType The type of the annotation to inspect.
-         * @return A list of {@link Method}s if found, or {@link #NONE} if no such methods exist.
-         */
-        private Object resolveRepeatableMethodFromType(final Class<? extends Annotation> annotationType) {
-            final List<Method> methods = Stream.of(AnnoKit.getAnnotationAttributes(annotationType))
-                    .filter(this::isRepeatableMethod).collect(Collectors.toList());
-            return methods.isEmpty() ? NONE : methods;
-        }
-
-        /**
          * Checks if a method is a repeatable container annotation's attribute method. A method is considered repeatable
          * if its return type is an array of annotations, and the component type of that array is itself annotated with
          * {@link Repeatable}.
@@ -583,6 +560,19 @@ public interface RepeatableAnnotationCollector {
                     && attributeType.getComponentType().isAnnotation()
                     // The component annotation class must be annotated with @Repeatable.
                     && attributeType.getComponentType().isAnnotationPresent(Repeatable.class);
+        }
+
+        /**
+         * Resolves all methods that return repeatable annotations from the given annotation type. This method checks
+         * for any attribute that returns an array of {@link Repeatable} annotations.
+         *
+         * @param annotationType The type of the annotation to inspect.
+         * @return A list of {@link Method}s if found, or {@link #NONE} if no such methods exist.
+         */
+        private Object resolveRepeatableMethodFromType(final Class<? extends Annotation> annotationType) {
+            final List<Method> methods = Stream.of(AnnoKit.getAnnotationAttributes(annotationType))
+                    .filter(this::isRepeatableMethod).collect(Collectors.toList());
+            return methods.isEmpty() ? NONE : methods;
         }
 
     }

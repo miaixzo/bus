@@ -161,149 +161,124 @@ public class GitHubSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Reads one required non-blank string member.
+     * Routes Source authentication and standard OAuth authorization.
      *
-     * @param object decoded object
-     * @param name   member name
-     * @return non-blank value
+     * @param capability exact runtime-selected capability
+     * @param request    capability-specific standard or Source request
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @param <Q>        request type
+     * @param <S>        successful response type
+     * @return typed outcome without exposing GitHub-private response models
      */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = string(object, name);
-        if (value.isBlank()) {
-            throw new ValidateException("GitHub requires a non-blank string member");
+    @Override
+    public <Q, S> CompletionStage<Outcome<S>> invoke(
+            final Capability<Q, S> capability,
+            final Q request,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(capability, "GitHub capability must not be null");
+        Assert.notNull(context, "GitHub invocation context must not be null");
+        Assert.notNull(timeout, "GitHub invocation timeout must not be null");
+        if (!manifest().capabilities().contains(capability)) {
+            return completed(rejected("GitHub capability is not declared by the selected manifest"));
         }
-        return value;
-    }
-
-    /**
-     * Reads one required string member.
-     *
-     * @param object decoded object
-     * @param name   member name
-     * @return exact string value
-     */
-    private static String string(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.StringValue text)) {
-            throw new ValidateException("GitHub requires a string member");
+        if (capability.key().equals(SourceWorkflow.INITIATE.key())
+                && request instanceof SourceWorkflow.Request.BrowserStart start) {
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
-        return text.value();
-    }
-
-    /**
-     * Tests whether the response is the exact GitHub OAuth error shape.
-     *
-     * @param object decoded token response
-     * @return whether exactly the three documented error members are present
-     */
-    private static boolean errorMembers(final JsonValue.ObjectValue object) {
-        return object.values().size() == 3 && object.values().containsKey(OAuth2.Parameters.ERROR)
-                && object.values().containsKey(OAuth2.Parameters.ERROR_DESCRIPTION)
-                && object.values().containsKey(OAuth2.Parameters.ERROR_URI);
-    }
-
-    /**
-     * Classifies one GitHub OAuth error as an expected request rejection.
-     *
-     * @param error exact GitHub OAuth error
-     * @return whether caller or authorization state caused the error
-     */
-    private static boolean rejectedError(final String error) {
-        return "incorrect_client_credentials".equals(error) || "redirect_uri_mismatch".equals(error)
-                || "bad_verification_code".equals(error) || "unverified_user_email".equals(error)
-                || "bad_refresh_token".equals(error) || "access_denied".equals(error);
-    }
-
-    /**
-     * Tests one exact non-expiring or expiring GitHub token branch.
-     *
-     * @param object   decoded token response
-     * @param expiring whether the response declares expiry or refresh members
-     * @return whether the response contains exactly the selected branch members
-     */
-    private static boolean tokenMembers(final JsonValue.ObjectValue object, final boolean expiring) {
-        final int size = expiring ? 6 : 3;
-        return object.values().size() == size && object.values().containsKey(OAuth2.Parameters.ACCESS_TOKEN)
-                && object.values().containsKey(OAuth2.Parameters.TOKEN_TYPE)
-                && object.values().containsKey(OAuth2.Parameters.SCOPE)
-                && (!expiring || object.values().containsKey(OAuth2.Parameters.EXPIRES_IN)
-                        && object.values().containsKey(OAuth2.Parameters.REFRESH_TOKEN)
-                        && object.values().containsKey("refresh_token_expires_in"));
-    }
-
-    /**
-     * Reads one required positive integral number.
-     *
-     * @param object decoded object
-     * @param name   member name
-     * @return positive exact long
-     */
-    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("GitHub requires a numeric member");
+        if (capability.key().equals(SourceWorkflow.COMPLETE.key())
+                && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
+            return Outcome.narrow(
+                    redirectManager.complete(callback, this::state, this::identity, context, timeout),
+                    capability.responseType());
         }
-        try {
-            final long result = number.value().longValueExact();
-            if (result <= 0L) {
-                throw new ValidateException("GitHub numeric member must be positive");
+        if (capability.equals(OAuth2ClientScheme.AUTHORIZATION) && request instanceof AuthorizationRequest authorization
+                && valid(authorization)) {
+            return standardAdapter.invoke(capability, request, context, timeout);
+        }
+        return completed(rejected("GitHub request does not match the selected capability contract"));
+    }
+
+    /**
+     * Returns the exact capability manifest frozen by the selected GitHub manifest.
+     *
+     * @return immutable Source authentication and OAuth authorization manifest
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Runs the private token and REST profile chain under one secret lease.
+     *
+     * @param code     one-time authorization code
+     * @param verifier one-time RFC 7636 verifier
+     * @param secret   owned Client Secret lease
+     * @param timeout  shared end-to-end timeout
+     * @return verified external identity
+     */
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final String code,
+            final String verifier,
+            final SecretLease secret,
+            final Timeout timeout) {
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                return switch (token(code, verifier, secret, timeout)) {
+                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
+                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                };
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "GitHub authentication completion failed");
             }
-            return result;
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("GitHub numeric member must be integral", cause);
-        }
+        }, services.executor());
     }
 
     /**
-     * Classifies one HTTP status without copying its response body.
+     * Validates and indexes one exact GitHub callback branch.
      *
-     * @param status      exact status
-     * @param description safe description
-     * @param <T>         expected success type
-     * @return rejected or failed outcome
+     * @param callback raw inbound callback
+     * @return typed exact callback branch
      */
-    private static <T> Outcome<T> status(final int status, final String description) {
-        final Map<String, JsonValue> details = Map.of("status", number(status));
-        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(
-                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
-                    description,
-                    details);
+    private CallbackWire callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "GitHub callback must not be null");
+        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
+            throw new ValidateException("GitHub callback transport or target is invalid");
         }
-        if (status >= Http.Status.BAD_REQUEST && status < Http.Status.INTERNAL_SERVER_ERROR) {
-            return Outcome
-                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
+        String code = null;
+        String state = null;
+        String error = null;
+        String errorDescription = null;
+        String errorUri = null;
+        for (Callback.Parameter parameter : callback.parameters()) {
+            final String value = Assert.notBlank(parameter.value(), "GitHub callback value must not be blank");
+            switch (parameter.name()) {
+                case OAuth2.Parameters.CODE -> code = unique(code, value);
+                case OAuth2.Parameters.STATE -> state = unique(state, value);
+                case OAuth2.Parameters.ERROR -> error = unique(error, value);
+                case OAuth2.Parameters.ERROR_DESCRIPTION -> errorDescription = unique(errorDescription, value);
+                case OAuth2.Parameters.ERROR_URI -> errorUri = unique(errorUri, value);
+                default -> throw new ValidateException("GitHub callback contains an unsupported parameter");
+            }
         }
-        return failed(ErrorCode._502, description, details);
+        return new CallbackWire(code, state, error, errorDescription, errorUri);
     }
 
     /**
-     * Creates one JSON integer.
+     * Erases one mutable sensitive byte array.
      *
-     * @param value integral value
-     * @return JSON number
+     * @param value bytes or {@code null}
      */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Narrows one delegated outcome.
-     *
-     * @param stage        delegated stage
-     * @param responseType response class
-     * @param <S>          response type
-     * @return narrowed outcome stage
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
+    private static void clear(final byte[] value) {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
+        }
     }
 
     /**
@@ -318,14 +293,15 @@ public class GitHubSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Creates an expected rejection.
+     * Tests whether the response is the exact GitHub OAuth error shape.
      *
-     * @param description safe description
-     * @param <T>         success type
-     * @return rejected outcome
+     * @param object decoded token response
+     * @return whether exactly the three documented error members are present
      */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    private static boolean errorMembers(final JsonValue.ObjectValue object) {
+        return object.values().size() == 3 && object.values().containsKey(OAuth2.Parameters.ERROR)
+                && object.values().containsKey(OAuth2.Parameters.ERROR_DESCRIPTION)
+                && object.values().containsKey(OAuth2.Parameters.ERROR_URI);
     }
 
     /**
@@ -354,111 +330,6 @@ public class GitHubSourceAdapter implements VendorAdapter {
             final String description,
             final Map<String, JsonValue> details) {
         return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Erases one mutable sensitive byte array.
-     *
-     * @param value bytes or {@code null}
-     */
-    private static void clear(final byte[] value) {
-        if (value != null) {
-            Arrays.fill(value, (byte) 0);
-        }
-    }
-
-    /**
-     * Returns the exact capability manifest frozen by the selected GitHub manifest.
-     *
-     * @return immutable Source authentication and OAuth authorization manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
-     * Routes Source authentication and standard OAuth authorization.
-     *
-     * @param capability exact runtime-selected capability
-     * @param request    capability-specific standard or Source request
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @param <Q>        request type
-     * @param <S>        successful response type
-     * @return typed outcome without exposing GitHub-private response models
-     */
-    @Override
-    public <Q, S> CompletionStage<Outcome<S>> invoke(
-            final Capability<Q, S> capability,
-            final Q request,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(capability, "GitHub capability must not be null");
-        Assert.notNull(context, "GitHub invocation context must not be null");
-        Assert.notNull(timeout, "GitHub invocation timeout must not be null");
-        if (!manifest().capabilities().contains(capability)) {
-            return completed(rejected("GitHub capability is not declared by the selected manifest"));
-        }
-        if (capability.key().equals(SourceWorkflow.INITIATE.key())
-                && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
-        }
-        if (capability.key().equals(SourceWorkflow.COMPLETE.key())
-                && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
-                    redirectManager.complete(callback, this::state, this::identity, context, timeout),
-                    capability.responseType());
-        }
-        if (capability.equals(OAuth2ClientScheme.AUTHORIZATION) && request instanceof AuthorizationRequest authorization
-                && valid(authorization)) {
-            return standardAdapter.invoke(capability, request, context, timeout);
-        }
-        return completed(rejected("GitHub request does not match the selected capability contract"));
-    }
-
-    /**
-     * Builds the exact GitHub authorization redirect.
-     *
-     * @param initiation generated state and S256 challenge
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return exact redirect and state correlation
-     */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(context, "GitHub authorization context must not be null");
-        if (timeout.expired()) {
-            return completed(failed(ErrorCode._408, "GitHub authorization has no remaining timeout"));
-        }
-        try {
-            final var challenge = initiation.codeChallenge().getOrNull();
-            if (initiation.nonce().isPresent() || challenge == null || !PkceMethod.S256.equals(challenge.method())) {
-                return completed(failed(ErrorCode._500, "GitHub browser flow lacks required S256 PKCE material"));
-            }
-            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
-            final String location = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, options.scopes()))
-                    .query(OAuth2.Parameters.STATE, initiation.state())
-                    .query(OAuth2.Parameters.CODE_CHALLENGE, challenge.value())
-                    .query(OAuth2.Parameters.CODE_CHALLENGE_METHOD, PkceMethod.S256.value()).build().toString();
-            return completed(Outcome.succeeded(new RedirectManager.Prepared(location, initiation.state())));
-        } catch (RuntimeException cause) {
-            return completed(rejected("GitHub authorization request is invalid"));
-        }
-    }
-
-    /**
-     * Extracts the unique callback state.
-     *
-     * @param callback raw inbound callback
-     * @return unique non-blank state
-     */
-    private String state(final Callback.Inbound callback) {
-        return callback(callback).state();
     }
 
     /**
@@ -503,31 +374,217 @@ public class GitHubSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Runs the private token and REST profile chain under one secret lease.
+     * Creates one JSON integer.
      *
-     * @param code     one-time authorization code
-     * @param verifier one-time RFC 7636 verifier
-     * @param secret   owned Client Secret lease
-     * @param timeout  shared end-to-end timeout
+     * @param value integral value
+     * @return JSON number
+     */
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Decodes one bounded GitHub JSON object.
+     *
+     * @param response response whose body remains open
+     * @return strict implementation-neutral JSON object
+     */
+    private JsonValue.ObjectValue object(final Response response) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("GitHub response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("GitHub response root must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Builds the exact GitHub authorization redirect.
+     *
+     * @param initiation generated state and S256 challenge
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return exact redirect and state correlation
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "GitHub authorization context must not be null");
+        if (timeout.expired()) {
+            return completed(failed(ErrorCode._408, "GitHub authorization has no remaining timeout"));
+        }
+        try {
+            final var challenge = initiation.codeChallenge().getOrNull();
+            if (initiation.nonce().isPresent() || challenge == null || !PkceMethod.S256.equals(challenge.method())) {
+                return completed(failed(ErrorCode._500, "GitHub browser flow lacks required S256 PKCE material"));
+            }
+            final var endpoint = variant.targets().resolve(options).authorization().getOrNull();
+            final String location = endpoint.url().newBuilder().query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .query(OAuth2.Parameters.SCOPE, String.join(Symbol.SPACE, options.scopes()))
+                    .query(OAuth2.Parameters.STATE, initiation.state())
+                    .query(OAuth2.Parameters.CODE_CHALLENGE, challenge.value())
+                    .query(OAuth2.Parameters.CODE_CHALLENGE_METHOD, PkceMethod.S256.value()).build().toString();
+            return completed(Outcome.succeeded(new RedirectManager.Prepared(location, initiation.state())));
+        } catch (RuntimeException cause) {
+            return completed(rejected("GitHub authorization request is invalid"));
+        }
+    }
+
+    /**
+     * Retrieves and validates the versioned GitHub current-user resource.
+     *
+     * @param access  private access-token result
+     * @param timeout shared end-to-end timeout
      * @return verified external identity
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final String code,
-            final String verifier,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                return switch (token(code, verifier, secret, timeout)) {
-                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
-                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                };
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "GitHub authentication completion failed");
+    private Outcome<Identity> profile(final Access access, final Timeout timeout) {
+        try {
+            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.GET).header(Http.Header.ACCEPT, REST_MEDIA)
+                    .header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + access.accessToken())
+                    .header("X-GitHub-Api-Version", REST_VERSION).execute()) {
+                if (response.code() != Http.Status.OK) {
+                    return status(response.code(), "GitHub current-user endpoint rejected or failed the request");
+                }
+                final JsonValue.ObjectValue object = object(response);
+                final long identifier = requiredPositiveLong(object, "id");
+                requiredString(object, "login");
+                requiredString(object, "node_id");
+                requiredString(object, "avatar_url");
+                requiredString(object, "url");
+                requiredString(object, "html_url");
+                requiredString(object, "type");
+                requiredString(object, "created_at");
+                requiredString(object, "updated_at");
+                if (!(object.values().get("site_admin") instanceof JsonValue.BooleanValue)) {
+                    throw new ValidateException("GitHub profile requires site_admin boolean");
+                }
+                final String subject = Long.toUnsignedString(identifier);
+                final Map<String, JsonValue> attributes = new LinkedHashMap<>(object.values());
+                attributes.remove("id");
+                final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                        new Evidence.Claim("github_user_id", new JsonValue.StringValue(subject), AUTHORITY,
+                                timeout.clock().now()));
+                return Outcome.succeeded(
+                        new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
             }
-        }, services.executor());
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "GitHub current-user endpoint returned an invalid response");
+        }
+    }
+
+    /**
+     * Creates an expected rejection.
+     *
+     * @param description safe description
+     * @param <T>         success type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Classifies one GitHub OAuth error as an expected request rejection.
+     *
+     * @param error exact GitHub OAuth error
+     * @return whether caller or authorization state caused the error
+     */
+    private static boolean rejectedError(final String error) {
+        return "incorrect_client_credentials".equals(error) || "redirect_uri_mismatch".equals(error)
+                || "bad_verification_code".equals(error) || "unverified_user_email".equals(error)
+                || "bad_refresh_token".equals(error) || "access_denied".equals(error);
+    }
+
+    /**
+     * Reads one required positive integral number.
+     *
+     * @param object decoded object
+     * @param name   member name
+     * @return positive exact long
+     */
+    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("GitHub requires a numeric member");
+        }
+        try {
+            final long result = number.value().longValueExact();
+            if (result <= 0L) {
+                throw new ValidateException("GitHub numeric member must be positive");
+            }
+            return result;
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("GitHub numeric member must be integral", cause);
+        }
+    }
+
+    /**
+     * Reads one required non-blank string member.
+     *
+     * @param object decoded object
+     * @param name   member name
+     * @return non-blank value
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = string(object, name);
+        if (value.isBlank()) {
+            throw new ValidateException("GitHub requires a non-blank string member");
+        }
+        return value;
+    }
+
+    /**
+     * Extracts the unique callback state.
+     *
+     * @param callback raw inbound callback
+     * @return unique non-blank state
+     */
+    private String state(final Callback.Inbound callback) {
+        return callback(callback).state();
+    }
+
+    /**
+     * Classifies one HTTP status without copying its response body.
+     *
+     * @param status      exact status
+     * @param description safe description
+     * @param <T>         expected success type
+     * @return rejected or failed outcome
+     */
+    private static <T> Outcome<T> status(final int status, final String description) {
+        final Map<String, JsonValue> details = Map.of("status", number(status));
+        if (status == Http.Status.TOO_MANY_REQUESTS || status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(
+                    status == Http.Status.TOO_MANY_REQUESTS ? ErrorCode._429 : ErrorCode._502,
+                    description,
+                    details);
+        }
+        if (status >= Http.Status.BAD_REQUEST && status < Http.Status.INTERNAL_SERVER_ERROR) {
+            return Outcome
+                    .rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
+        }
+        return failed(ErrorCode._502, description, details);
+    }
+
+    /**
+     * Reads one required string member.
+     *
+     * @param object decoded object
+     * @param name   member name
+     * @return exact string value
+     */
+    private static String string(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.StringValue text)) {
+            throw new ValidateException("GitHub requires a string member");
+        }
+        return text.value();
     }
 
     /**
@@ -626,47 +683,34 @@ public class GitHubSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Retrieves and validates the versioned GitHub current-user resource.
+     * Tests one exact non-expiring or expiring GitHub token branch.
      *
-     * @param access  private access-token result
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
+     * @param object   decoded token response
+     * @param expiring whether the response declares expiry or refresh members
+     * @return whether the response contains exactly the selected branch members
      */
-    private Outcome<Identity> profile(final Access access, final Timeout timeout) {
-        try {
-            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.GET).header(Http.Header.ACCEPT, REST_MEDIA)
-                    .header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + access.accessToken())
-                    .header("X-GitHub-Api-Version", REST_VERSION).execute()) {
-                if (response.code() != Http.Status.OK) {
-                    return status(response.code(), "GitHub current-user endpoint rejected or failed the request");
-                }
-                final JsonValue.ObjectValue object = object(response);
-                final long identifier = requiredPositiveLong(object, "id");
-                requiredString(object, "login");
-                requiredString(object, "node_id");
-                requiredString(object, "avatar_url");
-                requiredString(object, "url");
-                requiredString(object, "html_url");
-                requiredString(object, "type");
-                requiredString(object, "created_at");
-                requiredString(object, "updated_at");
-                if (!(object.values().get("site_admin") instanceof JsonValue.BooleanValue)) {
-                    throw new ValidateException("GitHub profile requires site_admin boolean");
-                }
-                final String subject = Long.toUnsignedString(identifier);
-                final Map<String, JsonValue> attributes = new LinkedHashMap<>(object.values());
-                attributes.remove("id");
-                final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                        new Evidence.Claim("github_user_id", new JsonValue.StringValue(subject), AUTHORITY,
-                                timeout.clock().now()));
-                return Outcome.succeeded(
-                        new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "GitHub current-user endpoint returned an invalid response");
+    private static boolean tokenMembers(final JsonValue.ObjectValue object, final boolean expiring) {
+        final int size = expiring ? 6 : 3;
+        return object.values().size() == size && object.values().containsKey(OAuth2.Parameters.ACCESS_TOKEN)
+                && object.values().containsKey(OAuth2.Parameters.TOKEN_TYPE)
+                && object.values().containsKey(OAuth2.Parameters.SCOPE)
+                && (!expiring || object.values().containsKey(OAuth2.Parameters.EXPIRES_IN)
+                        && object.values().containsKey(OAuth2.Parameters.REFRESH_TOKEN)
+                        && object.values().containsKey("refresh_token_expires_in"));
+    }
+
+    /**
+     * Accepts one callback value only once.
+     *
+     * @param current previous value, or {@code null}
+     * @param value   newly decoded non-blank value
+     * @return newly decoded value
+     */
+    private String unique(final String current, final String value) {
+        if (current != null) {
+            throw new ValidateException("GitHub callback names must be unique");
         }
+        return value;
     }
 
     /**
@@ -686,67 +730,6 @@ public class GitHubSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates and indexes one exact GitHub callback branch.
-     *
-     * @param callback raw inbound callback
-     * @return typed exact callback branch
-     */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "GitHub callback must not be null");
-        if (callback.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(callback.requestUri())) {
-            throw new ValidateException("GitHub callback transport or target is invalid");
-        }
-        String code = null;
-        String state = null;
-        String error = null;
-        String errorDescription = null;
-        String errorUri = null;
-        for (Callback.Parameter parameter : callback.parameters()) {
-            final String value = Assert.notBlank(parameter.value(), "GitHub callback value must not be blank");
-            switch (parameter.name()) {
-                case OAuth2.Parameters.CODE -> code = unique(code, value);
-                case OAuth2.Parameters.STATE -> state = unique(state, value);
-                case OAuth2.Parameters.ERROR -> error = unique(error, value);
-                case OAuth2.Parameters.ERROR_DESCRIPTION -> errorDescription = unique(errorDescription, value);
-                case OAuth2.Parameters.ERROR_URI -> errorUri = unique(errorUri, value);
-                default -> throw new ValidateException("GitHub callback contains an unsupported parameter");
-            }
-        }
-        return new CallbackWire(code, state, error, errorDescription, errorUri);
-    }
-
-    /**
-     * Accepts one callback value only once.
-     *
-     * @param current previous value, or {@code null}
-     * @param value   newly decoded non-blank value
-     * @return newly decoded value
-     */
-    private String unique(final String current, final String value) {
-        if (current != null) {
-            throw new ValidateException("GitHub callback names must be unique");
-        }
-        return value;
-    }
-
-    /**
-     * Decodes one bounded GitHub JSON object.
-     *
-     * @param response response whose body remains open
-     * @return strict implementation-neutral JSON object
-     */
-    private JsonValue.ObjectValue object(final Response response) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("GitHub response must use application/json");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("GitHub response root must be a JSON object");
-        }
-        return object;
-    }
-
-    /**
      * Carries one exact GitHub authorization callback branch.
      *
      * @param code             authorization code
@@ -754,7 +737,6 @@ public class GitHubSourceAdapter implements VendorAdapter {
      * @param error            OAuth error
      * @param errorDescription OAuth error description
      * @param errorUri         OAuth error documentation URI
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String error, String errorDescription, String errorUri) {
 
@@ -791,7 +773,6 @@ public class GitHubSourceAdapter implements VendorAdapter {
      * Carries the private access token used by the immediate REST request.
      *
      * @param accessToken sensitive bearer token
-     * @author Kimi Liu
      */
     private record Access(String accessToken) {
 

@@ -53,34 +53,12 @@ public interface Event extends Serializable {
     String getObjectKind();
 
     /**
-     * Returns the original request URL.
-     *
-     * @return the original request URL
-     */
-    @JsonIgnore
-    String getRequestUrl();
-
-    /**
-     * Sets the original request URL.
-     *
-     * @param url the original request URL
-     */
-    void setRequestUrl(String url);
-
-    /**
      * Returns the original request query string.
      *
      * @return the original request query string
      */
     @JsonIgnore
     String getRequestQueryString();
-
-    /**
-     * Sets the original request query string.
-     *
-     * @param queryString the original request query string
-     */
-    void setRequestQueryString(String queryString);
 
     /**
      * Returns the original request secret token.
@@ -91,10 +69,32 @@ public interface Event extends Serializable {
     String getRequestSecretToken();
 
     /**
+     * Returns the original request URL.
+     *
+     * @return the original request URL
+     */
+    @JsonIgnore
+    String getRequestUrl();
+
+    /**
+     * Sets the original request query string.
+     *
+     * @param queryString the original request query string
+     */
+    void setRequestQueryString(String queryString);
+
+    /**
      * Sets the original request secret token.
      *
      * @param secretToken the original request secret token
      */
     void setRequestSecretToken(String secretToken);
+
+    /**
+     * Sets the original request URL.
+     *
+     * @param url the original request URL
+     */
+    void setRequestUrl(String url);
 
 }

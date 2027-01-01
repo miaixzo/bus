@@ -88,216 +88,25 @@ public class DiskStore implements CacheStore {
     }
 
     /**
-     * Opens a store.
-     *
-     * @param directory cache directory to create or reuse
-     * @param maxSize   positive maximum total stored bytes
-     * @return initialized open disk store
+     * Closes this store.
      */
-    public static DiskStore open(final Path directory, final long maxSize) {
-        final Path checkedDirectory = Assert.notNull(
-                directory,
-                () -> new ValidateException("Disk cache directory must be non-null and max size positive"));
-        Assert.isTrue(
-                maxSize > 0,
-                () -> new ValidateException("Disk cache directory must be non-null and max size positive"));
-        final DiskStore store = new DiskStore(checkedDirectory.toAbsolutePath(), maxSize);
-        try {
-            PathResolve.mkdir(store.directory);
-            store.cache.initialize();
-            return store;
-        } catch (final IOException | RuntimeException e) {
-            try {
-                store.close();
-            } catch (final RuntimeException ignored) {
-                // Preserve the original open failure.
-            }
-            if (e instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            throw new InternalException("Unable to open disk cache", e);
-        }
-    }
-
-    /**
-     * Streams a payload into a cache writer.
-     *
-     * @param writer  destination cache writer
-     * @param payload payload whose source is streamed to the writer
-     * @throws IOException when writing fails
-     */
-    private static void writePayload(final CacheWriter writer, final Payload payload) throws IOException {
-        Assert.notNull(writer, () -> new ValidateException("Cache writer must not be null"));
-        Assert.notNull(payload, () -> new ValidateException("Cache payload must not be null"));
-        final Buffer buffer = new Buffer();
-        try (Source input = payload.source()) {
-            long read = input.read(buffer, Builder.BYTES_64_KIB);
-            while (read != -1L) {
-                writer.write(buffer, read);
-                read = input.read(buffer, Builder.BYTES_64_KIB);
-            }
-        }
-    }
-
-    /**
-     * Writes metadata.
-     *
-     * @param target metadata part sink
-     * @param key    validated logical cache key
-     * @param entry  entry whose metadata headers are serialized
-     * @throws IOException when writing fails
-     */
-    private static void writeMeta(final Sink target, final String key, final CacheEntry entry) throws IOException {
-        try (BufferSink sink = IoKit.buffer(target)) {
-            sink.writeUtf8(key).writeByte(Symbol.C_LF);
-            writeHeaders(sink, entry.metadata());
-        }
-    }
-
-    /**
-     * Writes headers.
-     *
-     * @param sink    buffered metadata destination
-     * @param headers metadata headers to serialize
-     * @throws IOException when writing fails
-     */
-    private static void writeHeaders(final BufferSink sink, final Headers headers) throws IOException {
-        final int count = headers.size();
-        sink.writeDecimalLong(count).writeByte(Symbol.C_LF);
-        for (int i = 0; i < count; i++) {
-            sink.writeUtf8(headers.name(i)).writeByte(Symbol.C_LF);
-            sink.writeUtf8(headers.value(i)).writeByte(Symbol.C_LF);
-        }
-    }
-
-    /**
-     * Reads headers.
-     *
-     * @param source buffered metadata source positioned at the header count
-     * @return immutable deserialized metadata headers
-     * @throws IOException when reading fails
-     */
-    private static Headers readHeaders(final BufferSource source) throws IOException {
-        final Headers.Builder builder = Headers.builder();
-        final int count = readInt(source);
-        for (int i = 0; i < count; i++) {
-            builder.add(source.readUtf8LineStrict(), source.readUtf8LineStrict());
-        }
-        return builder.build();
-    }
-
-    /**
-     * Reads metadata.
-     *
-     * @param source metadata-part source
-     * @return deserialized logical key and metadata headers
-     * @throws IOException when loading fails
-     */
-    private static Metadata readMeta(final Source source) throws IOException {
-        try (BufferSource input = IoKit.buffer(source)) {
-            final String key = input.readUtf8LineStrict();
-            return new Metadata(key, readHeaders(input));
-        }
-    }
-
-    /**
-     * Reads an integer line.
-     *
-     * @param source buffered source positioned at a decimal line
-     * @return validated non-negative integer read from the line
-     * @throws IOException when reading fails
-     */
-    private static int readInt(final BufferSource source) throws IOException {
-        final long value = source.readDecimalLong();
-        final String suffix = source.readUtf8LineStrict();
-        if (value < 0 || value > Integer.MAX_VALUE || !suffix.isEmpty()) {
-            throw new IOException("expected an int but was " + value + suffix);
-        }
-        return (int) value;
-    }
-
-    /**
-     * Validates key.
-     *
-     * @param key candidate logical cache key
-     * @return validated non-blank single-line key
-     */
-    private static String validateKey(final String key) {
-        if (StringKit.isBlank(key) || StringKit.containsAny(key, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("Cache key must be non-blank and single-line");
-        }
-        return key;
-    }
-
-    /**
-     * Returns disk-safe file name for key.
-     *
-     * @param key logical cache key to hash
-     * @return lowercase MD5 hexadecimal file key accepted by the disk cache
-     */
-    private static String name(final String key) {
-        return ByteString.encodeUtf8(validateKey(key)).md5().hex();
-    }
-
-    /**
-     * Aborts an editor quietly.
-     *
-     * @param editor active editor to abort, or {@code null} when none was opened
-     */
-    private static void abortQuietly(final DiskLruCache.Editor editor) {
-        if (editor == null) {
+    @Override
+    public synchronized void close() {
+        final State current = state.get();
+        if (current == State.CLOSED) {
             return;
         }
-        try {
-            editor.abort();
-        } catch (final IOException ignored) {
-            // Best-effort abort keeps the original failure.
+        if (current != State.RUNNING) {
+            throw new StatefulException("Disk cache cannot close from state " + current);
         }
-    }
-
-    /**
-     * Initializes the underlying journal.
-     */
-    public void initialize() {
-        ensureOpen();
+        state.set(State.CLOSING);
         try {
-            cache.initialize();
+            cache.close();
+            state.set(State.CLOSED);
         } catch (final IOException e) {
-            throw new InternalException("Unable to initialize disk cache", e);
+            state.set(State.CLOSED);
+            throw new InternalException("Unable to close disk cache", e);
         }
-    }
-
-    /**
-     * Returns the cache directory.
-     *
-     * @return absolute cache directory
-     */
-    public Path directory() {
-        return directory;
-    }
-
-    /**
-     * Returns current stored byte size.
-     *
-     * @return current journal-accounted stored bytes
-     */
-    public long size() {
-        ensureOpen();
-        try {
-            return cache.size();
-        } catch (final IOException e) {
-            throw new InternalException("Unable to read disk cache size", e);
-        }
-    }
-
-    /**
-     * Returns maximum stored byte size.
-     *
-     * @return configured maximum stored bytes
-     */
-    public long maxSize() {
-        ensureOpen();
-        return cache.getMaxSize();
     }
 
     /**
@@ -319,6 +128,28 @@ public class DiskStore implements CacheStore {
     }
 
     /**
+     * Returns key snapshot.
+     *
+     * @return iterator over a stable snapshot of logical cache keys
+     */
+    @Override
+    public Iterator<String> keys() {
+        ensureOpen();
+        try {
+            final ArrayList<String> keys = new ArrayList<>();
+            final Iterator<DiskLruCache.Snapshot> snapshots = cache.snapshots();
+            while (snapshots.hasNext()) {
+                try (DiskLruCache.Snapshot snapshot = snapshots.next()) {
+                    keys.add(readMeta(snapshot.getSource(Normal._0)).key());
+                }
+            }
+            return keys.iterator();
+        } catch (final IOException e) {
+            throw new InternalException("Unable to list disk cache keys", e);
+        }
+    }
+
+    /**
      * Stores an entry.
      *
      * @param key   logical cache key
@@ -331,6 +162,21 @@ public class DiskStore implements CacheStore {
             writer.commit();
         } catch (final IOException e) {
             throw new InternalException("Unable to write disk cache payload", e);
+        }
+    }
+
+    /**
+     * Removes an entry.
+     *
+     * @param key logical cache key to remove
+     */
+    @Override
+    public void remove(final String key) {
+        ensureOpen();
+        try {
+            cache.remove(name(validateKey(key)));
+        } catch (final IOException e) {
+            throw new InternalException("Unable to remove disk cache", e);
         }
     }
 
@@ -364,62 +210,6 @@ public class DiskStore implements CacheStore {
     }
 
     /**
-     * Removes an entry.
-     *
-     * @param key logical cache key to remove
-     */
-    @Override
-    public void remove(final String key) {
-        ensureOpen();
-        try {
-            cache.remove(name(validateKey(key)));
-        } catch (final IOException e) {
-            throw new InternalException("Unable to remove disk cache", e);
-        }
-    }
-
-    /**
-     * Returns key snapshot.
-     *
-     * @return iterator over a stable snapshot of logical cache keys
-     */
-    @Override
-    public Iterator<String> keys() {
-        ensureOpen();
-        try {
-            final ArrayList<String> keys = new ArrayList<>();
-            final Iterator<DiskLruCache.Snapshot> snapshots = cache.snapshots();
-            while (snapshots.hasNext()) {
-                try (DiskLruCache.Snapshot snapshot = snapshots.next()) {
-                    keys.add(readMeta(snapshot.getSource(Normal._0)).key());
-                }
-            }
-            return keys.iterator();
-        } catch (final IOException e) {
-            throw new InternalException("Unable to list disk cache keys", e);
-        }
-    }
-
-    /**
-     * Trims entries by LRU order.
-     */
-    public void trim() {
-        flush();
-    }
-
-    /**
-     * Evicts all entries while keeping the cache open.
-     */
-    public void evictAll() {
-        ensureOpen();
-        try {
-            cache.evictAll();
-        } catch (final IOException e) {
-            throw new InternalException("Unable to evict disk cache", e);
-        }
-    }
-
-    /**
      * Closes and deletes all cache files.
      */
     public synchronized void delete() {
@@ -438,6 +228,27 @@ public class DiskStore implements CacheStore {
     }
 
     /**
+     * Returns the cache directory.
+     *
+     * @return absolute cache directory
+     */
+    public Path directory() {
+        return directory;
+    }
+
+    /**
+     * Evicts all entries while keeping the cache open.
+     */
+    public void evictAll() {
+        ensureOpen();
+        try {
+            cache.evictAll();
+        } catch (final IOException e) {
+            throw new InternalException("Unable to evict disk cache", e);
+        }
+    }
+
+    /**
      * Flushes journal state.
      */
     public void flush() {
@@ -450,25 +261,113 @@ public class DiskStore implements CacheStore {
     }
 
     /**
-     * Closes this store.
+     * Initializes the underlying journal.
      */
-    @Override
-    public synchronized void close() {
-        final State current = state.get();
-        if (current == State.CLOSED) {
+    public void initialize() {
+        ensureOpen();
+        try {
+            cache.initialize();
+        } catch (final IOException e) {
+            throw new InternalException("Unable to initialize disk cache", e);
+        }
+    }
+
+    /**
+     * Returns maximum stored byte size.
+     *
+     * @return configured maximum stored bytes
+     */
+    public long maxSize() {
+        ensureOpen();
+        return cache.getMaxSize();
+    }
+
+    /**
+     * Opens a store.
+     *
+     * @param directory cache directory to create or reuse
+     * @param maxSize   positive maximum total stored bytes
+     * @return initialized open disk store
+     */
+    public static DiskStore open(final Path directory, final long maxSize) {
+        final Path checkedDirectory = Assert.notNull(
+                directory,
+                () -> new ValidateException("Disk cache directory must be non-null and max size positive"));
+        Assert.isTrue(
+                maxSize > 0,
+                () -> new ValidateException("Disk cache directory must be non-null and max size positive"));
+        final DiskStore store = new DiskStore(checkedDirectory.toAbsolutePath(), maxSize);
+        try {
+            PathResolve.mkdir(store.directory);
+            store.cache.initialize();
+            return store;
+        } catch (final IOException | RuntimeException e) {
+            try {
+                store.close();
+            } catch (final RuntimeException ignored) {
+                // Preserve the original open failure.
+            }
+            if (e instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new InternalException("Unable to open disk cache", e);
+        }
+    }
+
+    /**
+     * Returns current stored byte size.
+     *
+     * @return current journal-accounted stored bytes
+     */
+    public long size() {
+        ensureOpen();
+        try {
+            return cache.size();
+        } catch (final IOException e) {
+            throw new InternalException("Unable to read disk cache size", e);
+        }
+    }
+
+    /**
+     * Trims entries by LRU order.
+     */
+    public void trim() {
+        flush();
+    }
+
+    /**
+     * Aborts an editor quietly.
+     *
+     * @param editor active editor to abort, or {@code null} when none was opened
+     */
+    private static void abortQuietly(final DiskLruCache.Editor editor) {
+        if (editor == null) {
             return;
         }
-        if (current != State.RUNNING) {
-            throw new StatefulException("Disk cache cannot close from state " + current);
-        }
-        state.set(State.CLOSING);
         try {
-            cache.close();
-            state.set(State.CLOSED);
-        } catch (final IOException e) {
-            state.set(State.CLOSED);
-            throw new InternalException("Unable to close disk cache", e);
+            editor.abort();
+        } catch (final IOException ignored) {
+            // Best-effort abort keeps the original failure.
         }
+    }
+
+    /**
+     * Ensures store is open.
+     */
+    private void ensureOpen() {
+        if (state.get().terminal()) {
+            throw new StatefulException("Disk cache is closed");
+        }
+    }
+
+    /**
+     * Returns disk-safe file name for key.
+     *
+     * @param key logical cache key to hash
+     * @return lowercase MD5 hexadecimal file key accepted by the disk cache
+     */
+    private static String name(final String key) {
+        return ByteString.encodeUtf8(validateKey(key)).md5().hex();
     }
 
     /**
@@ -486,11 +385,112 @@ public class DiskStore implements CacheStore {
     }
 
     /**
-     * Ensures store is open.
+     * Reads headers.
+     *
+     * @param source buffered metadata source positioned at the header count
+     * @return immutable deserialized metadata headers
+     * @throws IOException when reading fails
      */
-    private void ensureOpen() {
-        if (state.get().terminal()) {
-            throw new StatefulException("Disk cache is closed");
+    private static Headers readHeaders(final BufferSource source) throws IOException {
+        final Headers.Builder builder = Headers.builder();
+        final int count = readInt(source);
+        for (int i = 0; i < count; i++) {
+            builder.add(source.readUtf8LineStrict(), source.readUtf8LineStrict());
+        }
+        return builder.build();
+    }
+
+    /**
+     * Reads an integer line.
+     *
+     * @param source buffered source positioned at a decimal line
+     * @return validated non-negative integer read from the line
+     * @throws IOException when reading fails
+     */
+    private static int readInt(final BufferSource source) throws IOException {
+        final long value = source.readDecimalLong();
+        final String suffix = source.readUtf8LineStrict();
+        if (value < 0 || value > Integer.MAX_VALUE || !suffix.isEmpty()) {
+            throw new IOException("expected an int but was " + value + suffix);
+        }
+        return (int) value;
+    }
+
+    /**
+     * Reads metadata.
+     *
+     * @param source metadata-part source
+     * @return deserialized logical key and metadata headers
+     * @throws IOException when loading fails
+     */
+    private static Metadata readMeta(final Source source) throws IOException {
+        try (BufferSource input = IoKit.buffer(source)) {
+            final String key = input.readUtf8LineStrict();
+            return new Metadata(key, readHeaders(input));
+        }
+    }
+
+    /**
+     * Validates key.
+     *
+     * @param key candidate logical cache key
+     * @return validated non-blank single-line key
+     */
+    private static String validateKey(final String key) {
+        if (StringKit.isBlank(key) || StringKit.containsAny(key, Symbol.C_CR, Symbol.C_LF)) {
+            throw new ValidateException("Cache key must be non-blank and single-line");
+        }
+        return key;
+    }
+
+    /**
+     * Writes headers.
+     *
+     * @param sink    buffered metadata destination
+     * @param headers metadata headers to serialize
+     * @throws IOException when writing fails
+     */
+    private static void writeHeaders(final BufferSink sink, final Headers headers) throws IOException {
+        final int count = headers.size();
+        sink.writeDecimalLong(count).writeByte(Symbol.C_LF);
+        for (int i = 0; i < count; i++) {
+            sink.writeUtf8(headers.name(i)).writeByte(Symbol.C_LF);
+            sink.writeUtf8(headers.value(i)).writeByte(Symbol.C_LF);
+        }
+    }
+
+    /**
+     * Writes metadata.
+     *
+     * @param target metadata part sink
+     * @param key    validated logical cache key
+     * @param entry  entry whose metadata headers are serialized
+     * @throws IOException when writing fails
+     */
+    private static void writeMeta(final Sink target, final String key, final CacheEntry entry) throws IOException {
+        try (BufferSink sink = IoKit.buffer(target)) {
+            sink.writeUtf8(key).writeByte(Symbol.C_LF);
+            writeHeaders(sink, entry.metadata());
+        }
+    }
+
+    /**
+     * Streams a payload into a cache writer.
+     *
+     * @param writer  destination cache writer
+     * @param payload payload whose source is streamed to the writer
+     * @throws IOException when writing fails
+     */
+    private static void writePayload(final CacheWriter writer, final Payload payload) throws IOException {
+        Assert.notNull(writer, () -> new ValidateException("Cache writer must not be null"));
+        Assert.notNull(payload, () -> new ValidateException("Cache payload must not be null"));
+        final Buffer buffer = new Buffer();
+        try (Source input = payload.source()) {
+            long read = input.read(buffer, Builder.BYTES_64_KIB);
+            while (read != -1L) {
+                writer.write(buffer, read);
+                read = input.read(buffer, Builder.BYTES_64_KIB);
+            }
         }
     }
 
@@ -534,26 +534,16 @@ public class DiskStore implements CacheStore {
         }
 
         /**
-         * Writes a source buffer directly to the cache sink.
+         * Closes the sink.
          *
-         * @param source    source buffer
-         * @param byteCount byte count
-         * @throws IOException when writing fails
+         * @throws IOException if an underlying input or output operation fails
          */
         @Override
-        public void write(final Buffer source, final long byteCount) throws IOException {
-            ensureOpen();
-            sink.write(source, byteCount);
-            written += byteCount;
-        }
-
-        /**
-         * Returns written bytes.
-         *
-         * @return written bytes
-         */
-        public long written() {
-            return written;
+        public void close() throws IOException {
+            if (!closed.compareAndSet(false, true)) {
+                return;
+            }
+            sink.close();
         }
 
         /**
@@ -578,16 +568,26 @@ public class DiskStore implements CacheStore {
         }
 
         /**
-         * Closes the sink.
+         * Writes a source buffer directly to the cache sink.
          *
-         * @throws IOException if an underlying input or output operation fails
+         * @param source    source buffer
+         * @param byteCount byte count
+         * @throws IOException when writing fails
          */
         @Override
-        public void close() throws IOException {
-            if (!closed.compareAndSet(false, true)) {
-                return;
-            }
-            sink.close();
+        public void write(final Buffer source, final long byteCount) throws IOException {
+            ensureOpen();
+            sink.write(source, byteCount);
+            written += byteCount;
+        }
+
+        /**
+         * Returns written bytes.
+         *
+         * @return written bytes
+         */
+        public long written() {
+            return written;
         }
 
         /**
@@ -633,6 +633,22 @@ public class DiskStore implements CacheStore {
         }
 
         /**
+         * Aborts part files.
+         */
+        @Override
+        public void abort() {
+            if (!finished.compareAndSet(false, true)) {
+                return;
+            }
+            try {
+                body.close();
+            } catch (final IOException | RuntimeException ignored) {
+                // Best-effort abort keeps the original stream failure.
+            }
+            abortQuietly(editor);
+        }
+
+        /**
          * Returns stream sink.
          *
          * @return writable sink for the entry payload part
@@ -643,21 +659,6 @@ public class DiskStore implements CacheStore {
                 throw new StatefulException("Disk cache writer is closed");
             }
             return body;
-        }
-
-        /**
-         * Writes a bus-core buffer directly to the cache sink.
-         *
-         * @param source    source buffer
-         * @param byteCount byte count
-         * @throws IOException when writing fails
-         */
-        @Override
-        public void write(final Buffer source, final long byteCount) throws IOException {
-            if (finished.get()) {
-                throw new StatefulException("Disk cache writer is closed");
-            }
-            body.write(source, byteCount);
         }
 
         /**
@@ -677,19 +678,18 @@ public class DiskStore implements CacheStore {
         }
 
         /**
-         * Aborts part files.
+         * Writes a bus-core buffer directly to the cache sink.
+         *
+         * @param source    source buffer
+         * @param byteCount byte count
+         * @throws IOException when writing fails
          */
         @Override
-        public void abort() {
-            if (!finished.compareAndSet(false, true)) {
-                return;
+        public void write(final Buffer source, final long byteCount) throws IOException {
+            if (finished.get()) {
+                throw new StatefulException("Disk cache writer is closed");
             }
-            try {
-                body.close();
-            } catch (final IOException | RuntimeException ignored) {
-                // Best-effort abort keeps the original stream failure.
-            }
-            abortQuietly(editor);
+            body.write(source, byteCount);
         }
 
     }
@@ -733,29 +733,6 @@ public class DiskStore implements CacheStore {
         }
 
         /**
-         * Returns body length.
-         *
-         * @return body length
-         */
-        @Override
-        public long length() {
-            return length;
-        }
-
-        /**
-         * Opens the body source once.
-         *
-         * @return body source
-         */
-        @Override
-        public Source source() {
-            if (!opened.compareAndSet(false, true)) {
-                throw new StatefulException("Disk cache payload can only be opened once");
-            }
-            return source;
-        }
-
-        /**
          * Reads all body bytes.
          *
          * @return fully materialized payload bytes
@@ -785,6 +762,53 @@ public class DiskStore implements CacheStore {
         }
 
         /**
+         * Closes source and snapshot.
+         *
+         * @throws IOException if an underlying input or output operation fails
+         */
+        @Override
+        public void close() throws IOException {
+            try {
+                source.close();
+            } finally {
+                snapshot.close();
+            }
+        }
+
+        /**
+         * Returns body length.
+         *
+         * @return body length
+         */
+        @Override
+        public long length() {
+            return length;
+        }
+
+        /**
+         * Returns whether this payload can be opened more than once.
+         *
+         * @return false
+         */
+        @Override
+        public boolean repeatable() {
+            return false;
+        }
+
+        /**
+         * Opens the body source once.
+         *
+         * @return body source
+         */
+        @Override
+        public Source source() {
+            if (!opened.compareAndSet(false, true)) {
+                throw new StatefulException("Disk cache payload can only be opened once");
+            }
+            return source;
+        }
+
+        /**
          * Reads body text.
          *
          * @param charset character encoding used to decode the payload
@@ -806,30 +830,6 @@ public class DiskStore implements CacheStore {
         public String text(final Charset charset, final long maxBytes) {
             return new String(bytes(maxBytes),
                     Assert.notNull(charset, () -> new ValidateException("Charset must not be null")));
-        }
-
-        /**
-         * Returns whether this payload can be opened more than once.
-         *
-         * @return false
-         */
-        @Override
-        public boolean repeatable() {
-            return false;
-        }
-
-        /**
-         * Closes source and snapshot.
-         *
-         * @throws IOException if an underlying input or output operation fails
-         */
-        @Override
-        public void close() throws IOException {
-            try {
-                source.close();
-            } finally {
-                snapshot.close();
-            }
         }
 
     }

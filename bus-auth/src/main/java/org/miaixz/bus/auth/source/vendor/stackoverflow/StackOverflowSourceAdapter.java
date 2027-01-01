@@ -150,252 +150,6 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
-     *
-     * @param lease open secret lease owned by the caller
-     * @return transient string required by the private request encoder
-     */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            Arrays.fill(material, Symbol.C_NUL);
-        }
-    }
-
-    /**
-     * Verifies whether one member belongs to a selected private Stack Exchange document.
-     *
-     * @param kind selected document kind
-     * @param name exact decoded member name
-     * @return whether the member has registered semantics
-     */
-    private static boolean member(final WireKind kind, final String name) {
-        return switch (kind) {
-            case TOKEN -> switch (name) {
-                case OAuth2.Parameters.ACCESS_TOKEN, "expires" -> true;
-                default -> false;
-            };
-            case RESPONSE -> switch (name) {
-                case "items", "has_more", "quota_max", "quota_remaining", "backoff", "type" -> true;
-                default -> false;
-            };
-            case USER -> switch (name) {
-                case "user_id", "user_type", "creation_date", "display_name", "profile_image", "link", "website_url", "location", "account_id", "is_employee", "last_access_date", "reputation", "reputation_change_day", "reputation_change_week", "reputation_change_month", "reputation_change_quarter", "reputation_change_year", "accept_rate", "badge_counts", "view_count", "down_vote_count", "up_vote_count", "answer_count", "question_count", "timed_penalty_date", "last_modified_date" -> true;
-                default -> false;
-            };
-        };
-    }
-
-    /**
-     * Verifies every decoded member of one selected private Stack Exchange document.
-     *
-     * @param kind   selected document kind
-     * @param object decoded object
-     * @return whether every member has registered semantics
-     */
-    private static boolean members(final WireKind kind, final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            if (!member(kind, name)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Reads one required non-empty JSON array member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required array value
-     */
-    private static JsonValue.ArrayValue requiredArray(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.ArrayValue array) || array.values().isEmpty()) {
-            throw new ValidateException("Stack Exchange response requires a non-empty array member: " + name);
-        }
-        return array;
-    }
-
-    /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required non-blank string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null || value.isBlank()) {
-            throw new ValidateException("Stack Overflow response requires a non-blank string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return string value or {@code null} when absent or explicit null
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Stack Overflow response member must be a non-blank string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one exact positive integral JSON number.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return positive long value
-     */
-    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("Stack Overflow response requires a numeric member: " + name);
-        }
-        try {
-            final long exact = number.value().longValueExact();
-            if (exact <= 0L) {
-                throw new ValidateException("Stack Overflow numeric member must be positive: " + name);
-            }
-            return exact;
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("Stack Overflow numeric member must be an exact long: " + name, cause);
-        }
-    }
-
-    /**
-     * Reads one optional exact positive integral JSON number.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return positive long value or {@code null} when absent or explicit null
-     */
-    private static Long optionalPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        return requiredPositiveLong(object, name);
-    }
-
-    /**
-     * Classifies one HTTP status without exposing upstream response content.
-     *
-     * @param status      HTTP response status
-     * @param description safe operation description
-     * @param <T>         expected success type
-     * @return rejected request or operational failure
-     */
-    private static <T> Outcome<T> status(final int status, final String description) {
-        if (status == Http.Status.TOO_MANY_REQUESTS) {
-            return failed(ErrorCode._429, description);
-        }
-        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(ErrorCode._502, description);
-        }
-        return rejected(description);
-    }
-
-    /**
-     * Maps one standard authorization error to a safe rejected outcome.
-     *
-     * @param error decoded standard authorization error branch
-     * @param <T>   expected success type
-     * @return rejected outcome retaining only the standard error identifier
-     */
-    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, "Stack Overflow authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(Map.of(
-                                Builder.OAUTH_ERROR,
-                                new JsonValue.StringValue(error.response().error().value())))));
-    }
-
-    /**
-     * Narrows a delegated outcome through the declared capability response type.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared response class
-     * @param <S>          expected successful response type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates an immutable empty JSON object.
-     *
-     * @return implementation-neutral empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected request or platform rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using the shared Bus error taxonomy.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact frozen Stack Overflow capability manifest.
-     *
-     * @return immutable Source authentication and OAuth authorization capability set
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and the standard OAuth authorization operation.
      *
      * @param capability exact runtime-selected capability
@@ -420,11 +174,13 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
         }
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }
@@ -435,36 +191,39 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the Stack Overflow redirect around generated one-time state.
+     * Returns the exact frozen Stack Overflow capability manifest.
      *
-     * @param initiation generated browser correlation material
-     * @param context    immutable invocation context retained by the uniform signature
-     * @param timeout    shared end-to-end timeout
-     * @return prepared authorization redirect
+     * @return immutable Source authentication and OAuth authorization capability set
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Executes private token and profile operations while owning the client-secret lease.
+     *
+     * @param code    consumed authorization code
+     * @param secret  owned client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return verified Stack Overflow external identity
+     */
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final String code,
+            final SecretLease secret,
             final Timeout timeout) {
-        Assert.notNull(context, "Stack Overflow authorization context must not be null");
-        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(failed(ErrorCode._500, "Stack Overflow browser material violates the frozen manifest"));
-        }
-        try {
-            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.of(new Scope(effectiveScopes())), Optional.of(initiation.state()),
-                    Optional.empty(), Optional.empty(), emptyObject());
-            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
-                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(rejected("Stack Overflow authorization request is invalid"));
-        }
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                return switch (token(code, secret, timeout)) {
+                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
+                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                };
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Stack Overflow authentication completion failed");
+            }
+        }, services.executor());
     }
 
     /**
@@ -492,34 +251,58 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates one public standard authorization request against the configured Source.
+     * Creates an already completed asynchronous outcome.
      *
-     * @param request standard OAuth authorization request
-     * @return whether every public field matches the selected Source
+     * @param outcome completed outcome
+     * @param <T>     successful value type
+     * @return completed stage
      */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope scope = request.scope().getOrNull();
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && scope != null
-                && effectiveScopes().equals(scope.values()) && request.state().isPresent()
-                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
-                && request.extensions().values().isEmpty();
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
-     * Extracts required state from one strict standard callback branch.
+     * Validates callback ownership before strict standard response decoding.
      *
      * @param callback raw inbound callback
-     * @return unique correlation state
+     * @return discriminated standard authorization response
      */
-    private String state(final Callback.Inbound callback) {
-        return switch (decode(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("Stack Overflow authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("Stack Overflow authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
+        final Callback.Inbound inbound = Assert.notNull(callback, "Stack Overflow callback must not be null");
+        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
+            throw new ValidateException("Stack Overflow callback URI or method is invalid");
+        }
+        return callbackDecoder.decode(inbound);
+    }
+
+    /**
+     * Returns explicit scopes or the immutable manifest default.
+     *
+     * @return ordered effective Stack Overflow scopes
+     */
+    private List<String> effectiveScopes() {
+        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    }
+
+    /**
+     * Creates an immutable empty JSON object.
+     *
+     * @return implementation-neutral empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure using the shared Bus error taxonomy.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
     }
 
     /**
@@ -576,29 +359,313 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes private token and profile operations while owning the client-secret lease.
+     * Verifies whether one member belongs to a selected private Stack Exchange document.
      *
-     * @param code    consumed authorization code
-     * @param secret  owned client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return verified Stack Overflow external identity
+     * @param kind selected document kind
+     * @param name exact decoded member name
+     * @return whether the member has registered semantics
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final String code,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                return switch (token(code, secret, timeout)) {
-                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
-                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                };
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Stack Overflow authentication completion failed");
+    private static boolean member(final WireKind kind, final String name) {
+        return switch (kind) {
+            case TOKEN -> switch (name) {
+                case OAuth2.Parameters.ACCESS_TOKEN, "expires" -> true;
+                default -> false;
+            };
+            case RESPONSE -> switch (name) {
+                case "items", "has_more", "quota_max", "quota_remaining", "backoff", "type" -> true;
+                default -> false;
+            };
+            case USER -> switch (name) {
+                case "user_id", "user_type", "creation_date", "display_name", "profile_image", "link", "website_url", "location", "account_id", "is_employee", "last_access_date", "reputation", "reputation_change_day", "reputation_change_week", "reputation_change_month", "reputation_change_quarter", "reputation_change_year", "accept_rate", "badge_counts", "view_count", "down_vote_count", "up_vote_count", "answer_count", "question_count", "timed_penalty_date", "last_modified_date" -> true;
+                default -> false;
+            };
+        };
+    }
+
+    /**
+     * Verifies every decoded member of one selected private Stack Exchange document.
+     *
+     * @param kind   selected document kind
+     * @param object decoded object
+     * @return whether every member has registered semantics
+     */
+    private static boolean members(final WireKind kind, final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            if (!member(kind, name)) {
+                return false;
             }
-        }, services.executor());
+        }
+        return true;
+    }
+
+    /**
+     * Maps one standard authorization error to a safe rejected outcome.
+     *
+     * @param error decoded standard authorization error branch
+     * @param <T>   expected success type
+     * @return rejected outcome retaining only the standard error identifier
+     */
+    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, "Stack Overflow authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(Map.of(
+                                Builder.OAUTH_ERROR,
+                                new JsonValue.StringValue(error.response().error().value())))));
+    }
+
+    /**
+     * Strictly reads one bounded JSON object response.
+     *
+     * @param response  response whose body remains owned by the caller
+     * @param operation safe operation name used in validation failures
+     * @return immutable implementation-neutral JSON object
+     */
+    private JsonValue.ObjectValue object(final Response response, final String operation) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Stack Overflow " + operation + " response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Stack Overflow " + operation + " response root must be an object");
+        }
+        return object;
+    }
+
+    /**
+     * Reads one optional exact positive integral JSON number.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return positive long value or {@code null} when absent or explicit null
+     */
+    private static Long optionalPositiveLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        return requiredPositiveLong(object, name);
+    }
+
+    /**
+     * Reads one optional JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return string value or {@code null} when absent or explicit null
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Stack Overflow response member must be a non-blank string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Builds the Stack Overflow redirect around generated one-time state.
+     *
+     * @param initiation generated browser correlation material
+     * @param context    immutable invocation context retained by the uniform signature
+     * @param timeout    shared end-to-end timeout
+     * @return prepared authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "Stack Overflow authorization context must not be null");
+        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(failed(ErrorCode._500, "Stack Overflow browser material violates the frozen manifest"));
+        }
+        try {
+            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.of(new Scope(effectiveScopes())), Optional.of(initiation.state()),
+                    Optional.empty(), Optional.empty(), emptyObject());
+            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
+                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        } catch (RuntimeException cause) {
+            return completed(rejected("Stack Overflow authorization request is invalid"));
+        }
+    }
+
+    /**
+     * Retrieves the authenticated Stack Exchange user with the registered key and site.
+     *
+     * @param access  private access result
+     * @param timeout shared end-to-end timeout
+     * @return verified identity or safely classified failure
+     */
+    private Outcome<Identity> profile(final Access access, final Timeout timeout) {
+        try {
+            if (timeout.expired()) {
+                return failed(ErrorCode._408, "Stack Exchange profile request has no remaining timeout");
+            }
+            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.GET)
+                    .query(OAuth2.Parameters.ACCESS_TOKEN, access.accessToken()).query("key", options.key())
+                    .query("site", options.siteId()).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
+                return profile(response, timeout);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Stack Exchange profile request failed");
+        }
+    }
+
+    /**
+     * Strictly decodes one Stack Exchange {@code /me} envelope and maps its stable numeric user identifier.
+     *
+     * @param response owned profile response
+     * @param timeout  shared clock used for evidence timestamping
+     * @return verified Stack Overflow identity
+     */
+    private Outcome<Identity> profile(final Response response, final Timeout timeout) {
+        if (response.code() != Http.Status.OK) {
+            return status(response.code(), "Stack Exchange profile endpoint rejected or failed the request");
+        }
+        try {
+            final JsonValue.ObjectValue root = object(response, "profile");
+            if (!members(WireKind.RESPONSE, root)) {
+                return failed(ErrorCode._502, "Stack Exchange profile envelope contains an unknown member");
+            }
+            final JsonValue.ArrayValue items = requiredArray(root, "items");
+            if (items.values().size() != 1 || !(items.values().get(0) instanceof JsonValue.ObjectValue user)
+                    || !members(WireKind.USER, user)) {
+                return rejected("Stack Exchange profile must contain exactly one registered user item");
+            }
+            final String subject = Long.toString(requiredPositiveLong(user, "user_id"));
+            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+            ProfileWire.decode(user).copyAttributes(attributes);
+            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                    new Evidence.Claim("user_id", new JsonValue.StringValue(subject), AUTHORITY,
+                            timeout.clock().now()));
+            return Outcome.succeeded(
+                    new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Stack Exchange profile endpoint returned an invalid response");
+        }
+    }
+
+    /**
+     * Creates a safe expected request or platform rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Reads one required non-empty JSON array member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required array value
+     */
+    private static JsonValue.ArrayValue requiredArray(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.ArrayValue array) || array.values().isEmpty()) {
+            throw new ValidateException("Stack Exchange response requires a non-empty array member: " + name);
+        }
+        return array;
+    }
+
+    /**
+     * Reads one exact positive integral JSON number.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return positive long value
+     */
+    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("Stack Overflow response requires a numeric member: " + name);
+        }
+        try {
+            final long exact = number.value().longValueExact();
+            if (exact <= 0L) {
+                throw new ValidateException("Stack Overflow numeric member must be positive: " + name);
+            }
+            return exact;
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("Stack Overflow numeric member must be an exact long: " + name, cause);
+        }
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required non-blank string
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null || value.isBlank()) {
+            throw new ValidateException("Stack Overflow response requires a non-blank string member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
+     *
+     * @param lease open secret lease owned by the caller
+     * @return transient string required by the private request encoder
+     */
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
+        try {
+            return new String(material);
+        } finally {
+            Arrays.fill(material, Symbol.C_NUL);
+        }
+    }
+
+    /**
+     * Extracts required state from one strict standard callback branch.
+     *
+     * @param callback raw inbound callback
+     * @return unique correlation state
+     */
+    private String state(final Callback.Inbound callback) {
+        return switch (decode(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("Stack Overflow authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("Stack Overflow authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
+     * Classifies one HTTP status without exposing upstream response content.
+     *
+     * @param status      HTTP response status
+     * @param description safe operation description
+     * @param <T>         expected success type
+     * @return rejected request or operational failure
+     */
+    private static <T> Outcome<T> status(final int status, final String description) {
+        if (status == Http.Status.TOO_MANY_REQUESTS) {
+            return failed(ErrorCode._429, description);
+        }
+        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(ErrorCode._502, description);
+        }
+        return rejected(description);
     }
 
     /**
@@ -670,126 +737,18 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Retrieves the authenticated Stack Exchange user with the registered key and site.
+     * Validates one public standard authorization request against the configured Source.
      *
-     * @param access  private access result
-     * @param timeout shared end-to-end timeout
-     * @return verified identity or safely classified failure
+     * @param request standard OAuth authorization request
+     * @return whether every public field matches the selected Source
      */
-    private Outcome<Identity> profile(final Access access, final Timeout timeout) {
-        try {
-            if (timeout.expired()) {
-                return failed(ErrorCode._408, "Stack Exchange profile request has no remaining timeout");
-            }
-            final var endpoint = variant.targets().resolve(options).userInfo().getOrNull();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.GET)
-                    .query(OAuth2.Parameters.ACCESS_TOKEN, access.accessToken()).query("key", options.key())
-                    .query("site", options.siteId()).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
-                return profile(response, timeout);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Stack Exchange profile request failed");
-        }
-    }
-
-    /**
-     * Strictly decodes one Stack Exchange {@code /me} envelope and maps its stable numeric user identifier.
-     *
-     * @param response owned profile response
-     * @param timeout  shared clock used for evidence timestamping
-     * @return verified Stack Overflow identity
-     */
-    private Outcome<Identity> profile(final Response response, final Timeout timeout) {
-        if (response.code() != Http.Status.OK) {
-            return status(response.code(), "Stack Exchange profile endpoint rejected or failed the request");
-        }
-        try {
-            final JsonValue.ObjectValue root = object(response, "profile");
-            if (!members(WireKind.RESPONSE, root)) {
-                return failed(ErrorCode._502, "Stack Exchange profile envelope contains an unknown member");
-            }
-            final JsonValue.ArrayValue items = requiredArray(root, "items");
-            if (items.values().size() != 1 || !(items.values().get(0) instanceof JsonValue.ObjectValue user)
-                    || !members(WireKind.USER, user)) {
-                return rejected("Stack Exchange profile must contain exactly one registered user item");
-            }
-            final String subject = Long.toString(requiredPositiveLong(user, "user_id"));
-            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-            ProfileWire.decode(user).copyAttributes(attributes);
-            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                    new Evidence.Claim("user_id", new JsonValue.StringValue(subject), AUTHORITY,
-                            timeout.clock().now()));
-            return Outcome.succeeded(
-                    new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes), List.of(evidence)));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Stack Exchange profile endpoint returned an invalid response");
-        }
-    }
-
-    /**
-     * Validates callback ownership before strict standard response decoding.
-     *
-     * @param callback raw inbound callback
-     * @return discriminated standard authorization response
-     */
-    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
-        final Callback.Inbound inbound = Assert.notNull(callback, "Stack Overflow callback must not be null");
-        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
-            throw new ValidateException("Stack Overflow callback URI or method is invalid");
-        }
-        return callbackDecoder.decode(inbound);
-    }
-
-    /**
-     * Strictly reads one bounded JSON object response.
-     *
-     * @param response  response whose body remains owned by the caller
-     * @param operation safe operation name used in validation failures
-     * @return immutable implementation-neutral JSON object
-     */
-    private JsonValue.ObjectValue object(final Response response, final String operation) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Stack Overflow " + operation + " response must use application/json");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Stack Overflow " + operation + " response root must be an object");
-        }
-        return object;
-    }
-
-    /**
-     * Returns explicit scopes or the immutable manifest default.
-     *
-     * @return ordered effective Stack Overflow scopes
-     */
-    private List<String> effectiveScopes() {
-        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
-    }
-
-    /**
-     * Identifies each private Stack Overflow or Stack Exchange response document validated by this adapter.
-     *
-     * @author Kimi Liu
-     */
-    private enum WireKind {
-
-        /**
-         * Private Stack Overflow token response.
-         */
-        TOKEN,
-
-        /**
-         * Stack Exchange API response envelope.
-         */
-        RESPONSE,
-
-        /**
-         * Stack Exchange user item.
-         */
-        USER
-
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope scope = request.scope().getOrNull();
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && scope != null
+                && effectiveScopes().equals(scope.values()) && request.state().isPresent()
+                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
+                && request.extensions().values().isEmpty();
     }
 
     /**
@@ -801,10 +760,23 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
      * @param location     optional location text
      * @param link         optional Stack Exchange profile URL
      * @param userType     optional Stack Exchange user classification
-     * @author Kimi Liu
      */
     private record ProfileWire(String displayName, String profileImage, String websiteUrl, String location, String link,
             String userType) {
+
+        /**
+         * Copies present profile attributes using their exact Stack Exchange wire names.
+         *
+         * @param attributes mutable destination owned by the identity mapper
+         */
+        private void copyAttributes(final Map<String, JsonValue> attributes) {
+            put(attributes, "display_name", displayName);
+            put(attributes, "profile_image", profileImage);
+            put(attributes, "website_url", websiteUrl);
+            put(attributes, "location", location);
+            put(attributes, "link", link);
+            put(attributes, "user_type", userType);
+        }
 
         /**
          * Decodes one already member-validated Stack Exchange user item.
@@ -831,20 +803,6 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
             }
         }
 
-        /**
-         * Copies present profile attributes using their exact Stack Exchange wire names.
-         *
-         * @param attributes mutable destination owned by the identity mapper
-         */
-        private void copyAttributes(final Map<String, JsonValue> attributes) {
-            put(attributes, "display_name", displayName);
-            put(attributes, "profile_image", profileImage);
-            put(attributes, "website_url", websiteUrl);
-            put(attributes, "location", location);
-            put(attributes, "link", link);
-            put(attributes, "user_type", userType);
-        }
-
     }
 
     /**
@@ -852,7 +810,6 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param expiresIn   positive access-token lifetime in seconds, or empty for a requested {@code no_expiry} token
-     * @author Kimi Liu
      */
     private record Access(String accessToken, Optional<Long> expiresIn) {
 
@@ -884,6 +841,28 @@ public class StackOverflowSourceAdapter implements VendorAdapter {
         public String toString() {
             return Builder.REDACTED_ACCESS_TOKEN + expiresIn + Symbol.C_BRACKET_RIGHT;
         }
+
+    }
+
+    /**
+     * Identifies each private Stack Overflow or Stack Exchange response document validated by this adapter.
+     */
+    private enum WireKind {
+
+        /**
+         * Private Stack Overflow token response.
+         */
+        TOKEN,
+
+        /**
+         * Stack Exchange API response envelope.
+         */
+        RESPONSE,
+
+        /**
+         * Stack Exchange user item.
+         */
+        USER
 
     }
 

@@ -55,103 +55,43 @@ public class FileName {
     }
 
     /**
-     * Returns the name of the file.
+     * Adds a temporary suffix to a file name. If the provided suffix is blank, ".temp" is used. The suffix will be
+     * prefixed with a dot if it's not already.
      *
-     * @param file The file object.
-     * @return The file name, or {@code null} if the file is {@code null}.
+     * @param fileName The original file name string.
+     * @param suffix   The temporary suffix to add. If blank, ".temp" is used.
+     * @return The new file name with the temporary suffix appended.
      */
-    public static String getName(final File file) {
-        return (null != file) ? file.getName() : null;
+    public static String addTempSuffix(final String fileName, String suffix) {
+        if (StringKit.isBlank(suffix)) {
+            suffix = ".temp";
+        } else {
+            suffix = StringKit.addPrefixIfNot(suffix, Symbol.DOT);
+        }
+        return fileName + suffix;
     }
 
     /**
-     * Returns the file name from a file path. This method extracts the last component of the path.
+     * Removes invalid characters for a file name on Windows systems. Invalid characters include:
+     * {@code \ / : * ? " < > |}.
      *
-     * <pre>
-     * "d:/test/aaa"    -&gt; "aaa"
-     * "/test/aaa.jpg" -&gt; "aaa.jpg"
-     * "/test/"        -&gt; "test"
-     * </pre>
-     *
-     * @param filePath The file path string.
-     * @return The file name, or {@code null} if the file path is {@code null}.
+     * @param fileName The file name string (should not include the path).
+     * @return The cleaned file name string, or the original file name if it's blank.
      */
-    public static String getName(String filePath) {
-        if (null == filePath) {
-            return null;
-        }
-        int len = filePath.length();
-        if (0 == len) {
-            return filePath;
-        }
-        if (CharKit.isFileSeparator(filePath.charAt(len - 1))) {
-            len--;
-        }
-
-        int begin = 0;
-        for (int i = len - 1; i > -1; i--) {
-            char c = filePath.charAt(i);
-            if (CharKit.isFileSeparator(c)) {
-                begin = i + 1;
-                break;
-            }
-        }
-        return filePath.substring(begin, len);
+    public static String cleanInvalid(final String fileName) {
+        return StringKit.isBlank(fileName) ? fileName
+                : PatternKit.delAll(Pattern.FILE_NAME_INVALID_PATTERN_WIN, fileName);
     }
 
     /**
-     * Returns the main name of a file, which is the file name without the extension. If the file is a directory, its
-     * name is returned.
+     * Checks if a file name contains invalid characters for Windows systems. Invalid characters include:
+     * {@code \ / : * ? " < > |}.
      *
-     * @param file The file object.
-     * @return The main name of the file.
+     * @param fileName The file name string to check.
+     * @return {@code true} if the file name contains invalid characters, {@code false} otherwise.
      */
-    public static String mainName(final File file) {
-        if (file.isDirectory()) {
-            return file.getName();
-        }
-        return mainName(file.getName());
-    }
-
-    /**
-     * Returns the main name of a file from its full name, excluding the extension. This method handles special double
-     * extensions like "tar.gz".
-     *
-     * @param fileName The full file name string.
-     * @return The main name of the file, or {@code null} if the file name is {@code null}.
-     */
-    public static String mainName(String fileName) {
-        if (null == fileName) {
-            return null;
-        }
-        int len = fileName.length();
-        if (0 == len) {
-            return fileName;
-        }
-
-        for (final CharSequence specialSuffix : SPECIAL_SUFFIX) {
-            if (StringKit.endWith(fileName, Symbol.DOT + specialSuffix)) {
-                return StringKit.subPre(fileName, len - specialSuffix.length() - 1);
-            }
-        }
-
-        if (CharKit.isFileSeparator(fileName.charAt(len - 1))) {
-            len--;
-        }
-
-        int begin = 0;
-        int end = len;
-        for (int i = len - 1; i >= 0; i--) {
-            char c = fileName.charAt(i);
-            if (len == end && Symbol.C_DOT == c) {
-                end = i;
-            }
-            if (CharKit.isFileSeparator(c)) {
-                begin = i + 1;
-                break;
-            }
-        }
-        return fileName.substring(begin, end);
+    public static boolean containsInvalid(final String fileName) {
+        return !StringKit.isBlank(fileName) && PatternKit.contains(Pattern.FILE_NAME_INVALID_PATTERN_WIN, fileName);
     }
 
     /**
@@ -197,23 +137,48 @@ public class FileName {
     }
 
     /**
-     * Gets the file suffix (extension). This is an alias for {@link #extName(File)}.
+     * Returns the name of the file.
      *
      * @param file The file object.
-     * @return The extension string.
+     * @return The file name, or {@code null} if the file is {@code null}.
      */
-    public static String getSuffix(final File file) {
-        return extName(file);
+    public static String getName(final File file) {
+        return (null != file) ? file.getName() : null;
     }
 
     /**
-     * Gets the file suffix (extension). This is an alias for {@link #extName(String)}.
+     * Returns the file name from a file path. This method extracts the last component of the path.
      *
-     * @param fileName The file name string.
-     * @return The extension string.
+     * <pre>
+     * "d:/test/aaa"    -&gt; "aaa"
+     * "/test/aaa.jpg" -&gt; "aaa.jpg"
+     * "/test/"        -&gt; "test"
+     * </pre>
+     *
+     * @param filePath The file path string.
+     * @return The file name, or {@code null} if the file path is {@code null}.
      */
-    public static String getSuffix(final String fileName) {
-        return extName(fileName);
+    public static String getName(String filePath) {
+        if (null == filePath) {
+            return null;
+        }
+        int len = filePath.length();
+        if (0 == len) {
+            return filePath;
+        }
+        if (CharKit.isFileSeparator(filePath.charAt(len - 1))) {
+            len--;
+        }
+
+        int begin = 0;
+        for (int i = len - 1; i > -1; i--) {
+            char c = filePath.charAt(i);
+            if (CharKit.isFileSeparator(c)) {
+                begin = i + 1;
+                break;
+            }
+        }
+        return filePath.substring(begin, len);
     }
 
     /**
@@ -238,43 +203,23 @@ public class FileName {
     }
 
     /**
-     * Adds a temporary suffix to a file name. If the provided suffix is blank, ".temp" is used. The suffix will be
-     * prefixed with a dot if it's not already.
+     * Gets the file suffix (extension). This is an alias for {@link #extName(File)}.
      *
-     * @param fileName The original file name string.
-     * @param suffix   The temporary suffix to add. If blank, ".temp" is used.
-     * @return The new file name with the temporary suffix appended.
+     * @param file The file object.
+     * @return The extension string.
      */
-    public static String addTempSuffix(final String fileName, String suffix) {
-        if (StringKit.isBlank(suffix)) {
-            suffix = ".temp";
-        } else {
-            suffix = StringKit.addPrefixIfNot(suffix, Symbol.DOT);
-        }
-        return fileName + suffix;
+    public static String getSuffix(final File file) {
+        return extName(file);
     }
 
     /**
-     * Removes invalid characters for a file name on Windows systems. Invalid characters include:
-     * {@code \ / : * ? " < > |}.
+     * Gets the file suffix (extension). This is an alias for {@link #extName(String)}.
      *
-     * @param fileName The file name string (should not include the path).
-     * @return The cleaned file name string, or the original file name if it's blank.
+     * @param fileName The file name string.
+     * @return The extension string.
      */
-    public static String cleanInvalid(final String fileName) {
-        return StringKit.isBlank(fileName) ? fileName
-                : PatternKit.delAll(Pattern.FILE_NAME_INVALID_PATTERN_WIN, fileName);
-    }
-
-    /**
-     * Checks if a file name contains invalid characters for Windows systems. Invalid characters include:
-     * {@code \ / : * ? " < > |}.
-     *
-     * @param fileName The file name string to check.
-     * @return {@code true} if the file name contains invalid characters, {@code false} otherwise.
-     */
-    public static boolean containsInvalid(final String fileName) {
-        return !StringKit.isBlank(fileName) && PatternKit.contains(Pattern.FILE_NAME_INVALID_PATTERN_WIN, fileName);
+    public static String getSuffix(final String fileName) {
+        return extName(fileName);
     }
 
     /**
@@ -287,6 +232,61 @@ public class FileName {
      */
     public static boolean isType(final String fileName, final String... extNames) {
         return StringKit.equalsAnyIgnoreCase(extName(fileName), extNames);
+    }
+
+    /**
+     * Returns the main name of a file, which is the file name without the extension. If the file is a directory, its
+     * name is returned.
+     *
+     * @param file The file object.
+     * @return The main name of the file.
+     */
+    public static String mainName(final File file) {
+        if (file.isDirectory()) {
+            return file.getName();
+        }
+        return mainName(file.getName());
+    }
+
+    /**
+     * Returns the main name of a file from its full name, excluding the extension. This method handles special double
+     * extensions like "tar.gz".
+     *
+     * @param fileName The full file name string.
+     * @return The main name of the file, or {@code null} if the file name is {@code null}.
+     */
+    public static String mainName(String fileName) {
+        if (null == fileName) {
+            return null;
+        }
+        int len = fileName.length();
+        if (0 == len) {
+            return fileName;
+        }
+
+        for (final CharSequence specialSuffix : SPECIAL_SUFFIX) {
+            if (StringKit.endWith(fileName, Symbol.DOT + specialSuffix)) {
+                return StringKit.removeSuffix(getName(fileName), Symbol.DOT + specialSuffix);
+            }
+        }
+
+        if (CharKit.isFileSeparator(fileName.charAt(len - 1))) {
+            len--;
+        }
+
+        int begin = 0;
+        int end = len;
+        for (int i = len - 1; i >= 0; i--) {
+            char c = fileName.charAt(i);
+            if (len == end && Symbol.C_DOT == c) {
+                end = i;
+            }
+            if (CharKit.isFileSeparator(c)) {
+                begin = i + 1;
+                break;
+            }
+        }
+        return fileName.substring(begin, end);
     }
 
     /**

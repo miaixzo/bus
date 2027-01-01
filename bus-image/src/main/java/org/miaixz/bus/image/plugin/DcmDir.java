@@ -135,330 +135,13 @@ public class DcmDir {
     }
 
     /**
-     * Reads a CSV file and adds the records to the DICOMDIR.
-     *
-     * @param num The initial number of records.
-     * @return The updated number of records.
-     * @throws Exception if an error occurs during file reading or parsing.
-     */
-    private int readCSVFile(int num) throws Exception {
-        try (BufferedReader br = new BufferedReader(new FileReader(csv))) {
-            CSVParser parser = new CSVParser(delim, quote, br.readLine());
-            String nextLine;
-            while ((nextLine = br.readLine()) != null) {
-                checkOut();
-                checkRecordFactory();
-                Attributes dataset = parser.toDataset(nextLine);
-                if (dataset != null) {
-                    String iuid = dataset.getString(Tag.SOPInstanceUID);
-                    char prompt = Symbol.C_DOT;
-                    Attributes fmi = null;
-                    if (iuid != null) {
-                        fmi = dataset.createFileMetaInformation(UID.ImplicitVRLittleEndian.uid);
-                        prompt = 'F';
-                    }
-                    num = addRecords(dataset, num, null, prompt, iuid, fmi);
-                }
-            }
-        }
-        return num;
-    }
-
-    /**
-     * Compacts the DICOMDIR file by removing unused space.
-     *
-     * @param f   The original DICOMDIR file.
-     * @param bak The backup file for the original DICOMDIR.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void compact(File f, File bak) throws IOException {
-        File tmp = File.createTempFile("DICOMDIR", null, f.getParentFile());
-        try (ImageDirReader r = new ImageDirReader(f)) {
-            fsInfo.setFilesetUID(r.getFileSetUID());
-            fsInfo.setFilesetID(r.getFileSetID());
-            File descriptorFile = r.getDescriptorFile();
-            fsInfo.setDescriptorFile(descriptorFile == null ? null : descriptorFile.toPath());
-            fsInfo.setDescriptorFileCharset(r.getDescriptorFileCharacterSet());
-            create(tmp);
-            copyFrom(r);
-        } finally {
-            close();
-        }
-        bak.delete();
-        rename(f, bak);
-        rename(tmp, f);
-    }
-
-    /**
-     * Renames a file.
-     *
-     * @param from The source file.
-     * @param to   The destination file.
-     * @throws IOException if the rename operation fails.
-     */
-    private void rename(File from, File to) throws IOException {
-        if (!from.renameTo(to)) {
-            throw new IOException("Failed to rename " + from + " to " + to);
-        }
-    }
-
-    /**
-     * Copies all records from a given {@link ImageDirReader} to the current writer.
-     *
-     * @param r The source DICOMDIR reader.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void copyFrom(ImageDirReader r) throws IOException {
-        Attributes rec = r.findFirstRootDirectoryRecordInUse(false);
-        while (rec != null) {
-            copyChildsFrom(r, rec, out.addRootDirectoryRecord(new Attributes(rec)));
-            rec = r.findNextDirectoryRecordInUse(rec, false);
-        }
-    }
-
-    /**
-     * Recursively copies child records from a source record to a destination record.
-     *
-     * @param r   The source DICOMDIR reader.
-     * @param src The source parent record.
-     * @param dst The destination parent record.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void copyChildsFrom(ImageDirReader r, Attributes src, Attributes dst) throws IOException {
-        Attributes rec = r.findLowerDirectoryRecordInUse(src, false);
-        while (rec != null) {
-            copyChildsFrom(r, rec, out.addLowerDirectoryRecord(dst, new Attributes(rec)));
-            rec = r.findNextDirectoryRecordInUse(rec, false);
-        }
-    }
-
-    /**
-     * Gets the current DICOMDIR file.
-     *
-     * @return The file.
-     */
-    private File getFile() {
-        return file;
-    }
-
-    /**
-     * Sets whether to process only records that are in use.
-     *
-     * @param inUse {@code true} to process only in-use records.
-     */
-    private void setInUse(boolean inUse) {
-        this.inUse = inUse;
-    }
-
-    /**
-     * Sets whether to write sequences with their original explicit length.
-     *
-     * @param origSeqLength {@code true} to use original sequence length.
-     */
-    private void setOriginalSequenceLength(boolean origSeqLength) {
-        this.origSeqLength = origSeqLength;
-    }
-
-    /**
-     * Sets the encoding options for writing.
-     *
-     * @param encOpts The encoding options.
-     */
-    private void setEncodingOptions(ImageEncodingOptions encOpts) {
-        this.encOpts = encOpts;
-    }
-
-    /**
-     * Sets the output width for printing attributes.
-     *
-     * @param width The width in characters.
-     * @throws IllegalArgumentException if width is less than 40.
-     */
-    private void setWidth(int width) {
-        if (width < 40)
-            throw new IllegalArgumentException("width must be >= 40");
-        this.width = width;
-    }
-
-    /**
-     * Sets whether to check for duplicate instance references when adding files.
-     *
-     * @param checkDuplicate {@code true} to enable duplicate checking.
-     */
-    private void setCheckDuplicate(boolean checkDuplicate) {
-        this.checkDuplicate = checkDuplicate;
-    }
-
-    /**
-     * Sets the record factory to be used for creating DICOMDIR records.
-     *
-     * @param recFact The record factory.
-     */
-    private void setRecordFactory(RecordFactory recFact) {
-        this.recFact = recFact;
-    }
-
-    /**
-     * Closes the DICOMDIR reader and writer.
-     */
-    private void close() {
-        IoKit.close(in);
-        in = null;
-        out = null;
-    }
-
-    /**
-     * Opens a DICOMDIR file for read-only access.
-     *
-     * @param file The DICOMDIR file.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void openForReadOnly(File file) throws IOException {
-        this.file = file;
-        in = new ImageDirReader(file);
-    }
-
-    /**
-     * Creates a new, empty DICOMDIR file.
-     *
-     * @param file The file to create.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void create(File file) throws IOException {
-        this.file = file;
-        ImageDirWriter.createEmptyDirectory(
-                file,
-                UID.createUIDIfNull(fsInfo.getFilesetUID()),
-                fsInfo.getFilesetID(),
-                fsInfo.getDescriptorFile().map(Path::toFile).orElse(null),
-                fsInfo.getDescriptorFileCharset().orElse(null));
-        in = out = ImageDirWriter.open(file);
-        out.setEncodingOptions(encOpts);
-        setCheckDuplicate(false);
-    }
-
-    /**
-     * Opens an existing DICOMDIR file for read-write access.
-     *
-     * @param file The DICOMDIR file.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void open(File file) throws IOException {
-        this.file = file;
-        in = out = ImageDirWriter.open(file);
-        if (!origSeqLength)
-            out.setEncodingOptions(encOpts);
-        setCheckDuplicate(true);
-    }
-
-    /**
-     * Lists the contents of the DICOMDIR to standard output.
+     * Commits all changes made to the DICOMDIR file.
      *
      * @throws IOException if an I/O error occurs.
      */
-    private void list() throws IOException {
-        checkIn();
-        list("File Meta Information:", in.getFileMetaInformation());
-        list("File-set Information:", in.getFileSetInformation());
-        list(
-                inUse ? in.findFirstRootDirectoryRecordInUse(false) : in.readFirstRootDirectoryRecord(),
-                new StringBuilder());
-    }
-
-    /**
-     * Prints a formatted list of attributes.
-     *
-     * @param header The header to print before the attributes.
-     * @param attrs  The attributes to print.
-     */
-    private void list(final String header, final Attributes attrs) {
-        System.out.println(header);
-        System.out.println(attrs.toString(Integer.MAX_VALUE, width));
-    }
-
-    /**
-     * Recursively lists directory records.
-     *
-     * @param rec   The starting record.
-     * @param index A {@link StringBuilder} to build the hierarchical index string.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void list(Attributes rec, StringBuilder index) throws IOException {
-        int indexLen = index.length();
-        int i = 1;
-        while (rec != null) {
-            index.append(i++).append(Symbol.C_DOT);
-            list(heading(rec, index), rec);
-            list(inUse ? in.findLowerDirectoryRecordInUse(rec, false) : in.readLowerDirectoryRecord(rec), index);
-            rec = inUse ? in.findNextDirectoryRecordInUse(rec, false) : in.readNextDirectoryRecord(rec);
-            index.setLength(indexLen);
-        }
-    }
-
-    /**
-     * Creates a heading string for a directory record.
-     *
-     * @param rec   The directory record.
-     * @param index The current hierarchical index.
-     * @return The formatted heading string.
-     */
-    private String heading(Attributes rec, StringBuilder index) {
-        int prefixLen = index.length();
-        try {
-            return index.append(Symbol.C_SPACE).append(rec.getString(Tag.DirectoryRecordType, Normal.EMPTY))
-                    .append(Symbol.C_COLON).toString();
-        } finally {
-            index.setLength(prefixLen);
-        }
-    }
-
-    /**
-     * Adds a reference to a DICOM file or all files in a directory to the DICOMDIR.
-     *
-     * @param f The file or directory to add.
-     * @return The number of records added.
-     * @throws IOException if an I/O error occurs.
-     */
-    private int addReferenceTo(File f) throws IOException {
+    public void commit() throws IOException {
         checkOut();
-        checkRecordFactory();
-        int n = 0;
-        if (f.isDirectory()) {
-            for (String s : f.list())
-                n += addReferenceTo(new File(f, s));
-            return n;
-        }
-        // do not add reference to DICOMDIR
-        if (f.equals(file))
-            return 0;
-
-        Attributes fmi;
-        Attributes dataset;
-        try (ImageInputStream din = new ImageInputStream(f)) {
-            din.setIncludeBulkData(ImageInputStream.IncludeBulkData.NO);
-            fmi = din.readFileMetaInformation();
-            dataset = din.readDatasetUntilPixelData();
-        } catch (IOException e) {
-            Logger.warn(
-                    false,
-                    "Image",
-                    e,
-                    "DICOMDIR reference skipped: operation=add, fileName={}, exception={}",
-                    f.getName(),
-                    e.getClass().getSimpleName());
-            return 0;
-        }
-        char prompt = Symbol.C_DOT;
-        if (fmi == null) {
-            fmi = dataset.createFileMetaInformation(UID.ImplicitVRLittleEndian.uid);
-            prompt = 'F';
-        }
-        String iuid = fmi.getString(Tag.MediaStorageSOPInstanceUID, null);
-        if (iuid == null) {
-            return 0;
-        }
-
-        return addRecords(dataset, n, out.toFileIDs(f), prompt, iuid, fmi);
+        out.commit();
     }
 
     /**
@@ -536,6 +219,326 @@ public class DcmDir {
     }
 
     /**
+     * Adds a reference to a DICOM file or all files in a directory to the DICOMDIR.
+     *
+     * @param f The file or directory to add.
+     * @return The number of records added.
+     * @throws IOException if an I/O error occurs.
+     */
+    private int addReferenceTo(File f) throws IOException {
+        checkOut();
+        checkRecordFactory();
+        int n = 0;
+        if (f.isDirectory()) {
+            for (String s : f.list())
+                n += addReferenceTo(new File(f, s));
+            return n;
+        }
+        // do not add reference to DICOMDIR
+        if (f.equals(file))
+            return 0;
+
+        Attributes fmi;
+        Attributes dataset;
+        try (ImageInputStream din = new ImageInputStream(f)) {
+            din.setIncludeBulkData(ImageInputStream.IncludeBulkData.NO);
+            fmi = din.readFileMetaInformation();
+            dataset = din.readDatasetUntilPixelData();
+        } catch (IOException e) {
+            Logger.warn(
+                    false,
+                    "Image",
+                    e,
+                    "DICOMDIR reference skipped: operation=add, fileName={}, exception={}",
+                    f.getName(),
+                    e.getClass().getSimpleName());
+            return 0;
+        }
+        char prompt = Symbol.C_DOT;
+        if (fmi == null) {
+            fmi = dataset.createFileMetaInformation(UID.ImplicitVRLittleEndian.uid);
+            prompt = 'F';
+        }
+        String iuid = fmi.getString(Tag.MediaStorageSOPInstanceUID, null);
+        if (iuid == null) {
+            return 0;
+        }
+
+        return addRecords(dataset, n, out.toFileIDs(f), prompt, iuid, fmi);
+    }
+
+    /**
+     * Checks if the DICOMDIR is open for reading.
+     *
+     * @throws IllegalStateException if no file is open.
+     */
+    private void checkIn() {
+        if (in == null)
+            throw new IllegalStateException("DICOMDIR not open");
+    }
+
+    /**
+     * Checks if the DICOMDIR is open for writing.
+     *
+     * @throws IllegalStateException if the file is not open or is read-only.
+     */
+    private void checkOut() {
+        checkIn();
+        if (out == null)
+            throw new IllegalStateException("DICOMDIR is read-only");
+    }
+
+    /**
+     * Checks if a record factory has been configured.
+     *
+     * @throws IllegalStateException if the record factory is not set.
+     */
+    private void checkRecordFactory() {
+        if (recFact == null)
+            throw new IllegalStateException("No record factory configured");
+    }
+
+    /**
+     * Closes the DICOMDIR reader and writer.
+     */
+    private void close() {
+        IoKit.close(in);
+        in = null;
+        out = null;
+    }
+
+    /**
+     * Compacts the DICOMDIR file by removing unused space.
+     *
+     * @param f   The original DICOMDIR file.
+     * @param bak The backup file for the original DICOMDIR.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void compact(File f, File bak) throws IOException {
+        File tmp = File.createTempFile("DICOMDIR", null, f.getParentFile());
+        try (ImageDirReader r = new ImageDirReader(f)) {
+            fsInfo.setFilesetUID(r.getFileSetUID());
+            fsInfo.setFilesetID(r.getFileSetID());
+            File descriptorFile = r.getDescriptorFile();
+            fsInfo.setDescriptorFile(descriptorFile == null ? null : descriptorFile.toPath());
+            fsInfo.setDescriptorFileCharset(r.getDescriptorFileCharacterSet());
+            create(tmp);
+            copyFrom(r);
+        } finally {
+            close();
+        }
+        bak.delete();
+        rename(f, bak);
+        rename(tmp, f);
+    }
+
+    /**
+     * Recursively copies child records from a source record to a destination record.
+     *
+     * @param r   The source DICOMDIR reader.
+     * @param src The source parent record.
+     * @param dst The destination parent record.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void copyChildsFrom(ImageDirReader r, Attributes src, Attributes dst) throws IOException {
+        Attributes rec = r.findLowerDirectoryRecordInUse(src, false);
+        while (rec != null) {
+            copyChildsFrom(r, rec, out.addLowerDirectoryRecord(dst, new Attributes(rec)));
+            rec = r.findNextDirectoryRecordInUse(rec, false);
+        }
+    }
+
+    /**
+     * Copies all records from a given {@link ImageDirReader} to the current writer.
+     *
+     * @param r The source DICOMDIR reader.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void copyFrom(ImageDirReader r) throws IOException {
+        Attributes rec = r.findFirstRootDirectoryRecordInUse(false);
+        while (rec != null) {
+            copyChildsFrom(r, rec, out.addRootDirectoryRecord(new Attributes(rec)));
+            rec = r.findNextDirectoryRecordInUse(rec, false);
+        }
+    }
+
+    /**
+     * Creates a new, empty DICOMDIR file.
+     *
+     * @param file The file to create.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void create(File file) throws IOException {
+        this.file = file;
+        ImageDirWriter.createEmptyDirectory(
+                file,
+                UID.createUIDIfNull(fsInfo.getFilesetUID()),
+                fsInfo.getFilesetID(),
+                fsInfo.getDescriptorFile().map(Path::toFile).orElse(null),
+                fsInfo.getDescriptorFileCharset().orElse(null));
+        in = out = ImageDirWriter.open(file);
+        out.setEncodingOptions(encOpts);
+        setCheckDuplicate(false);
+    }
+
+    /**
+     * Gets the current DICOMDIR file.
+     *
+     * @return The file.
+     */
+    private File getFile() {
+        return file;
+    }
+
+    /**
+     * Creates a heading string for a directory record.
+     *
+     * @param rec   The directory record.
+     * @param index The current hierarchical index.
+     * @return The formatted heading string.
+     */
+    private String heading(Attributes rec, StringBuilder index) {
+        int prefixLen = index.length();
+        try {
+            return index.append(Symbol.C_SPACE).append(rec.getString(Tag.DirectoryRecordType, Normal.EMPTY))
+                    .append(Symbol.C_COLON).toString();
+        } finally {
+            index.setLength(prefixLen);
+        }
+    }
+
+    /**
+     * Lists the contents of the DICOMDIR to standard output.
+     *
+     * @throws IOException if an I/O error occurs.
+     */
+    private void list() throws IOException {
+        checkIn();
+        list("File Meta Information:", in.getFileMetaInformation());
+        list("File-set Information:", in.getFileSetInformation());
+        list(
+                inUse ? in.findFirstRootDirectoryRecordInUse(false) : in.readFirstRootDirectoryRecord(),
+                new StringBuilder());
+    }
+
+    /**
+     * Prints a formatted list of attributes.
+     *
+     * @param header The header to print before the attributes.
+     * @param attrs  The attributes to print.
+     */
+    private void list(final String header, final Attributes attrs) {
+        System.out.println(header);
+        System.out.println(attrs.toString(Integer.MAX_VALUE, width));
+    }
+
+    /**
+     * Recursively lists directory records.
+     *
+     * @param rec   The starting record.
+     * @param index A {@link StringBuilder} to build the hierarchical index string.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void list(Attributes rec, StringBuilder index) throws IOException {
+        int indexLen = index.length();
+        int i = 1;
+        while (rec != null) {
+            index.append(i++).append(Symbol.C_DOT);
+            list(heading(rec, index), rec);
+            list(inUse ? in.findLowerDirectoryRecordInUse(rec, false) : in.readLowerDirectoryRecord(rec), index);
+            rec = inUse ? in.findNextDirectoryRecordInUse(rec, false) : in.readNextDirectoryRecord(rec);
+            index.setLength(indexLen);
+        }
+    }
+
+    /**
+     * Loads a custom configuration for the record factory.
+     *
+     * @param recordConfig The path to the configuration file.
+     * @throws RuntimeException if the configuration cannot be loaded.
+     */
+    private void loadCustomConfiguration(String recordConfig) {
+        try {
+            recFact.loadConfiguration(Paths.get(recordConfig).toString());
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Image",
+                    e,
+                    "DICOMDIR custom configuration load failed: configPresent={}, exception={}",
+                    recordConfig != null,
+                    e.getClass().getSimpleName());
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Opens an existing DICOMDIR file for read-write access.
+     *
+     * @param file The DICOMDIR file.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void open(File file) throws IOException {
+        this.file = file;
+        in = out = ImageDirWriter.open(file);
+        if (!origSeqLength)
+            out.setEncodingOptions(encOpts);
+        setCheckDuplicate(true);
+    }
+
+    /**
+     * Opens a DICOMDIR file for read-only access.
+     *
+     * @param file The DICOMDIR file.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void openForReadOnly(File file) throws IOException {
+        this.file = file;
+        in = new ImageDirReader(file);
+    }
+
+    /**
+     * Purges all records marked as inactive from the DICOMDIR.
+     *
+     * @return The number of records purged.
+     * @throws IOException if an I/O error occurs.
+     */
+    private int purge() throws IOException {
+        checkOut();
+        return out.purge();
+    }
+
+    /**
+     * Reads a CSV file and adds the records to the DICOMDIR.
+     *
+     * @param num The initial number of records.
+     * @return The updated number of records.
+     * @throws Exception if an error occurs during file reading or parsing.
+     */
+    private int readCSVFile(int num) throws Exception {
+        try (BufferedReader br = new BufferedReader(new FileReader(csv))) {
+            CSVParser parser = new CSVParser(delim, quote, br.readLine());
+            String nextLine;
+            while ((nextLine = br.readLine()) != null) {
+                checkOut();
+                checkRecordFactory();
+                Attributes dataset = parser.toDataset(nextLine);
+                if (dataset != null) {
+                    String iuid = dataset.getString(Tag.SOPInstanceUID);
+                    char prompt = Symbol.C_DOT;
+                    Attributes fmi = null;
+                    if (iuid != null) {
+                        fmi = dataset.createFileMetaInformation(UID.ImplicitVRLittleEndian.uid);
+                        prompt = 'F';
+                    }
+                    num = addRecords(dataset, num, null, prompt, iuid, fmi);
+                }
+            }
+        }
+        return num;
+    }
+
+    /**
      * Removes the reference to a DICOM file or all files in a directory from the DICOMDIR.
      *
      * @param f The file or directory to remove.
@@ -603,82 +606,77 @@ public class DcmDir {
     }
 
     /**
-     * Commits all changes made to the DICOMDIR file.
+     * Renames a file.
      *
-     * @throws IOException if an I/O error occurs.
+     * @param from The source file.
+     * @param to   The destination file.
+     * @throws IOException if the rename operation fails.
      */
-    public void commit() throws IOException {
-        checkOut();
-        out.commit();
-    }
-
-    /**
-     * Purges all records marked as inactive from the DICOMDIR.
-     *
-     * @return The number of records purged.
-     * @throws IOException if an I/O error occurs.
-     */
-    private int purge() throws IOException {
-        checkOut();
-        return out.purge();
-    }
-
-    /**
-     * Checks if the DICOMDIR is open for reading.
-     *
-     * @throws IllegalStateException if no file is open.
-     */
-    private void checkIn() {
-        if (in == null)
-            throw new IllegalStateException("DICOMDIR not open");
-    }
-
-    /**
-     * Checks if the DICOMDIR is open for writing.
-     *
-     * @throws IllegalStateException if the file is not open or is read-only.
-     */
-    private void checkOut() {
-        checkIn();
-        if (out == null)
-            throw new IllegalStateException("DICOMDIR is read-only");
-    }
-
-    /**
-     * Checks if a record factory has been configured.
-     *
-     * @throws IllegalStateException if the record factory is not set.
-     */
-    private void checkRecordFactory() {
-        if (recFact == null)
-            throw new IllegalStateException("No record factory configured");
-    }
-
-    /**
-     * Loads a custom configuration for the record factory.
-     *
-     * @param recordConfig The path to the configuration file.
-     * @throws RuntimeException if the configuration cannot be loaded.
-     */
-    private void loadCustomConfiguration(String recordConfig) {
-        try {
-            recFact.loadConfiguration(Paths.get(recordConfig).toString());
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Image",
-                    e,
-                    "DICOMDIR custom configuration load failed: configPresent={}, exception={}",
-                    recordConfig != null,
-                    e.getClass().getSimpleName());
-            throw new RuntimeException(e);
+    private void rename(File from, File to) throws IOException {
+        if (!from.renameTo(to)) {
+            throw new IOException("Failed to rename " + from + " to " + to);
         }
     }
 
     /**
-     * A simple CSV parser to convert lines of a CSV file into DICOM attributes.
+     * Sets whether to check for duplicate instance references when adding files.
      *
-     * @author Kimi Liu
+     * @param checkDuplicate {@code true} to enable duplicate checking.
+     */
+    private void setCheckDuplicate(boolean checkDuplicate) {
+        this.checkDuplicate = checkDuplicate;
+    }
+
+    /**
+     * Sets the encoding options for writing.
+     *
+     * @param encOpts The encoding options.
+     */
+    private void setEncodingOptions(ImageEncodingOptions encOpts) {
+        this.encOpts = encOpts;
+    }
+
+    /**
+     * Sets whether to process only records that are in use.
+     *
+     * @param inUse {@code true} to process only in-use records.
+     */
+    private void setInUse(boolean inUse) {
+        this.inUse = inUse;
+    }
+
+    /**
+     * Sets whether to write sequences with their original explicit length.
+     *
+     * @param origSeqLength {@code true} to use original sequence length.
+     */
+    private void setOriginalSequenceLength(boolean origSeqLength) {
+        this.origSeqLength = origSeqLength;
+    }
+
+    /**
+     * Sets the record factory to be used for creating DICOMDIR records.
+     *
+     * @param recFact The record factory.
+     */
+    private void setRecordFactory(RecordFactory recFact) {
+        this.recFact = recFact;
+    }
+
+    /**
+     * Sets the output width for printing attributes.
+     *
+     * @param width The width in characters.
+     * @throws IllegalArgumentException if width is less than 40.
+     */
+    private void setWidth(int width) {
+        if (width < 40)
+            throw new IllegalArgumentException("width must be >= 40");
+        this.width = width;
+    }
+
+    /**
+     * A simple CSV parser to convert lines of a CSV file into DICOM attributes.
      */
     static class CSVParser {
 
@@ -748,19 +746,6 @@ public class DcmDir {
         }
 
         /**
-         * Parses the fields from a single line of CSV.
-         *
-         * @param line The CSV line.
-         * @return An array of field values.
-         */
-        private String[] parseFields(String line) {
-            String[] fields = pattern.split(line, -1);
-            for (int i = 0; i < fields.length; i++)
-                fields[i] = decode(fields[i]);
-            return fields;
-        }
-
-        /**
          * Decodes a single CSV field, handling quotes.
          *
          * @param field The field to decode.
@@ -771,6 +756,19 @@ public class DcmDir {
             return !field.isEmpty() && field.charAt(0) == quot && field.charAt(field.length() - 1) == quot
                     ? field.substring(1, field.length() - 1).replace(String.valueOf(doubleQuote), String.valueOf(quot))
                     : field;
+        }
+
+        /**
+         * Parses the fields from a single line of CSV.
+         *
+         * @param line The CSV line.
+         * @return An array of field values.
+         */
+        private String[] parseFields(String line) {
+            String[] fields = pattern.split(line, -1);
+            for (int i = 0; i < fields.length; i++)
+                fields[i] = decode(fields[i]);
+            return fields;
         }
 
     }

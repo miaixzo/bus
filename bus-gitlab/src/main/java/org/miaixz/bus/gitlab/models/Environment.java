@@ -87,103 +87,14 @@ public class Environment implements Serializable {
     }
 
     /**
-     * Returns the tier.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getTier() {
-        return tier;
-    }
-
-    /**
-     * Sets the tier.
-     *
-     * @param tier the tier value
-     */
-
-    public void setTier(String tier) {
-        this.tier = tier;
-    }
-
-    /**
-     * Returns the id.
-     *
-     * @return the result
-     */
-
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the slug.
-     *
-     * @return the result
-     */
-
-    public String getSlug() {
-        return slug;
-    }
-
-    /**
-     * Sets the slug.
-     *
-     * @param slug the slug value
-     */
-
-    public void setSlug(String slug) {
-        this.slug = slug;
-    }
-
-    /**
-     * Returns the external url.
-     *
-     * @return the result
-     */
-
-    public String getExternalUrl() {
-        return externalUrl;
-    }
-
-    /**
-     * Sets the external url.
-     *
-     * @param externalUrl the external url value
-     */
-
-    public void setExternalUrl(String externalUrl) {
-        this.externalUrl = externalUrl;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -197,33 +108,23 @@ public class Environment implements Serializable {
     }
 
     /**
-     * Sets the auto stop at.
-     *
-     * @param autoStopAt the auto stop at value
-     */
-
-    public void setAutoStopAt(Date autoStopAt) {
-        this.autoStopAt = autoStopAt;
-    }
-
-    /**
-     * Returns the state.
+     * Returns the external url.
      *
      * @return the result
      */
 
-    public EnvironmentState getState() {
-        return state;
+    public String getExternalUrl() {
+        return externalUrl;
     }
 
     /**
-     * Sets the state.
+     * Returns the id.
      *
-     * @param state the state value
+     * @return the result
      */
 
-    public void setState(EnvironmentState state) {
-        this.state = state;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -237,6 +138,76 @@ public class Environment implements Serializable {
     }
 
     /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the slug.
+     *
+     * @return the result
+     */
+
+    public String getSlug() {
+        return slug;
+    }
+
+    /**
+     * Returns the state.
+     *
+     * @return the result
+     */
+
+    public EnvironmentState getState() {
+        return state;
+    }
+
+    /**
+     * Returns the tier.
+     *
+     * @return the result
+     */
+
+    public String getTier() {
+        return tier;
+    }
+
+    /**
+     * Sets the auto stop at.
+     *
+     * @param autoStopAt the auto stop at value
+     */
+
+    public void setAutoStopAt(Date autoStopAt) {
+        this.autoStopAt = autoStopAt;
+    }
+
+    /**
+     * Sets the external url.
+     *
+     * @param externalUrl the external url value
+     */
+
+    public void setExternalUrl(String externalUrl) {
+        this.externalUrl = externalUrl;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
      * Sets the last deployment.
      *
      * @param lastDeployment the last deployment value
@@ -247,20 +218,47 @@ public class Environment implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the name.
      *
-     * @return the result
+     * @param name the name value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the slug.
+     *
+     * @param slug the slug value
+     */
+
+    public void setSlug(String slug) {
+        this.slug = slug;
+    }
+
+    /**
+     * Sets the state.
+     *
+     * @param state the state value
+     */
+
+    public void setState(EnvironmentState state) {
+        this.state = state;
+    }
+
+    /**
+     * Sets the tier.
+     *
+     * @param tier the tier value
+     */
+
+    public void setTier(String tier) {
+        this.tier = tier;
     }
 
     /**
      * The environment state enum.
-     *
-     * @author Kimi Liu
      */
     public enum EnvironmentState {
 
@@ -278,6 +276,17 @@ public class Environment implements Serializable {
          */
         private static JacksonJsonEnumCodec<EnvironmentState> enumCodec = new JacksonJsonEnumCodec<>(
                 EnvironmentState.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -299,17 +308,6 @@ public class Environment implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

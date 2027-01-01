@@ -27,7 +27,7 @@ import java.awt.image.ComponentColorModel;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Represents the ColorModelFactory type.
+ * Creates Java color models for DICOM monochrome, palette, RGB and subsampled YBR pixel layouts.
  *
  * @author Kimi Liu
  */
@@ -80,19 +80,6 @@ public class ColorModelFactory {
     }
 
     /**
-     * Creates the ybr full color model.
-     *
-     * @param bits     the bits.
-     * @param dataType the data type.
-     * @param cspace   the cspace.
-     * @return the operation result.
-     */
-    public static ColorModel createYBRFullColorModel(int bits, int dataType, ColorSpace cspace) {
-        return new ComponentColorModel(cspace, new int[] { bits, bits, bits }, false, false, Transparency.OPAQUE,
-                dataType);
-    }
-
-    /**
      * Creates the ybr color model.
      *
      * @param bits        the bits.
@@ -107,6 +94,19 @@ public class ColorModelFactory {
             ColorSpace cspace,
             ColorSubsampling subsampling) {
         return new SampledColorModel(cspace, subsampling);
+    }
+
+    /**
+     * Creates the ybr full color model.
+     *
+     * @param bits     the bits.
+     * @param dataType the data type.
+     * @param cspace   the cspace.
+     * @return the operation result.
+     */
+    public static ColorModel createYBRFullColorModel(int bits, int dataType, ColorSpace cspace) {
+        return new ComponentColorModel(cspace, new int[] { bits, bits, bits }, false, false, Transparency.OPAQUE,
+                dataType);
     }
 
 }

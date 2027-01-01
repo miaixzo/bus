@@ -100,57 +100,13 @@ public class IniPropertyService extends AbstractElement implements IniProperty {
     }
 
     /**
-     * Gets the section to which this property belongs.
+     * Changes the property key.
      *
-     * @return the section containing this property, or null if this property is not in a section
+     * @param newKey the new key
      */
-    @Override
-    public IniSection getSection() {
-        return this.section;
-    }
-
-    @Override
-    public void setSection(IniSection section) {
-        this.section = section;
-    }
-
-    @Override
-    public String key() {
-        return this.key;
-    }
-
     @Override
     public void changeKey(String newKey) {
         this.key = newKey;
-    }
-
-    @Override
-    public String setKey(String newKey) {
-        String old = key;
-        changeKey(newKey);
-        setOriginalValue(keyChanged(newKey));
-        return old;
-    }
-
-    /**
-     * when key changed, get the new originalValue.
-     *
-     * @param newKey new key.
-     * @return original value.
-     */
-    protected String keyChanged(String newKey) {
-        return key + Symbol.C_EQUAL + newKey;
-    }
-
-    /**
-     * when value changed, update originalValue.
-     *
-     * @param newValue when {@code value} changes, like {@link #setValue(String)} or {@link #setValue(FunctionX)}
-     * @return new originalValue
-     */
-    @Override
-    protected String valueChanged(String newValue) {
-        return key + Symbol.C_EQUAL + newValue;
     }
 
     /**
@@ -174,6 +130,71 @@ public class IniPropertyService extends AbstractElement implements IniProperty {
     @Override
     public String getKey() {
         return key();
+    }
+
+    /**
+     * Gets the section to which this property belongs.
+     *
+     * @return the section containing this property, or null if this property is not in a section
+     */
+    @Override
+    public IniSection getSection() {
+        return this.section;
+    }
+
+    /**
+     * Returns the property key.
+     *
+     * @return the property key
+     */
+    @Override
+    public String key() {
+        return this.key;
+    }
+
+    /**
+     * Sets the property key.
+     *
+     * @param newKey the new key
+     * @return the previous key
+     */
+    @Override
+    public String setKey(String newKey) {
+        String old = key;
+        changeKey(newKey);
+        setOriginalValue(keyChanged(newKey));
+        return old;
+    }
+
+    /**
+     * Sets the section that owns this property.
+     *
+     * @param section the section
+     */
+    @Override
+    public void setSection(IniSection section) {
+        this.section = section;
+    }
+
+    /**
+     * when value changed, update originalValue.
+     *
+     * @param newValue when {@code value} changes, like {@link #setValue(String)} or {@link #setValue(FunctionX)}
+     * @return new originalValue
+     */
+    @Override
+    protected String valueChanged(String newValue) {
+        return key + Symbol.C_EQUAL + newValue;
+    }
+
+    /**
+     * when key changed, get the new originalValue.
+     *
+     * @param newKey new key.
+     * @return original value.
+     */
+    protected String keyChanged(String newKey) {
+        return key + Symbol.C_EQUAL + newKey;
     }
 
 }

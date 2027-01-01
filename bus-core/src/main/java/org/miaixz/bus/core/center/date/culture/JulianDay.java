@@ -51,6 +51,27 @@ public class JulianDay extends Loops {
     }
 
     /**
+     * Gets the name of this object.
+     *
+     * @return the name
+     */
+    @Override
+    public String getName() {
+        return String.valueOf(day);
+    }
+
+    /**
+     * Returns the next element in the iteration.
+     *
+     * @param n The number of units to advance.
+     * @return the next element
+     */
+    @Override
+    public JulianDay next(int n) {
+        return fromJulianDay(day + n);
+    }
+
+    /**
      * Creates a {@code JulianDay} instance from a numeric value.
      *
      * @param day The Julian Day number.
@@ -72,19 +93,21 @@ public class JulianDay extends Loops {
      * @return a new {@code JulianDay} instance.
      */
     public static JulianDay fromYmdHms(int year, int month, int day, int hour, int minute, int second) {
+        int y = year;
+        int m = month;
         double d = day + ((second / 60D + minute) / 60 + hour) / 24;
         int n = 0;
         // Determine if the date is Gregorian
-        boolean g = year * 372 + month * 31 + (int) d >= 588829;
-        if (month <= 2) {
-            month += 12;
-            year--;
+        boolean g = y * 372 + m * 31 + (int) d >= 588829;
+        if (m <= 2) {
+            m += 12;
+            y--;
         }
         if (g) {
-            n = (int) (year * 0.01);
+            n = (int) (y * 0.01);
             n = 2 - n + (int) (n * 0.25);
         }
-        return fromJulianDay((int) (365.25 * (year + 4716)) + (int) (30.6001 * (month + 1)) + d + n - 1524.5);
+        return fromJulianDay((int) (365.25 * (y + 4716)) + (int) (30.6001 * (m + 1)) + d + n - 1524.5);
     }
 
     /**
@@ -94,27 +117,6 @@ public class JulianDay extends Loops {
      */
     public double getDay() {
         return day;
-    }
-
-    /**
-     * Gets the name of this object.
-     *
-     * @return the name
-     */
-    @Override
-    public String getName() {
-        return String.valueOf(day);
-    }
-
-    /**
-     * Returns the next element in the iteration.
-     *
-     * @param n The number of units to advance.
-     * @return the next element
-     */
-    @Override
-    public JulianDay next(int n) {
-        return fromJulianDay(day + n);
     }
 
     /**
@@ -143,6 +145,25 @@ public class JulianDay extends Loops {
         // Handle second rounding overflow.
         return second < 60 ? new SolarTime(y, m, d, hour, minute, second)
                 : new SolarTime(y, m, d, hour, minute, second - 60).next(60);
+    }
+
+    /**
+     * Calculates the day of the week for this Julian Day.
+     *
+     * @return The {@link Week}.
+     */
+    public Week getWeek() {
+        return Week.fromIndex((int) (day + 0.5) + 7000001);
+    }
+
+    /**
+     * Subtracts another {@code JulianDay} from this one to find the difference in days.
+     *
+     * @param target The {@code JulianDay} to subtract.
+     * @return The difference in days.
+     */
+    public double subtract(JulianDay target) {
+        return day - target.getDay();
     }
 
     /**
@@ -189,25 +210,6 @@ public class JulianDay extends Loops {
         }
         return new SecondParts(y, m, d, hour, minute, second) {
         };
-    }
-
-    /**
-     * Calculates the day of the week for this Julian Day.
-     *
-     * @return The {@link Week}.
-     */
-    public Week getWeek() {
-        return Week.fromIndex((int) (day + 0.5) + 7000001);
-    }
-
-    /**
-     * Subtracts another {@code JulianDay} from this one to find the difference in days.
-     *
-     * @param target The {@code JulianDay} to subtract.
-     * @return The difference in days.
-     */
-    public double subtract(JulianDay target) {
-        return day - target.getDay();
     }
 
 }

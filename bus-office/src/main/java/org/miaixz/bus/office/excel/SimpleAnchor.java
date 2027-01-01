@@ -122,81 +122,11 @@ public class SimpleAnchor implements ClientAnchor {
     /**
      * Implements the behavior defined by the supertype.
      *
-     * @return the x coordinate in EMU within the top-left cell
+     * @return the anchor type
      */
     @Override
-    public int getDx1() {
-        return this.dx1;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param dx1 the x coordinate in EMU within the top-left cell
-     */
-    @Override
-    public void setDx1(final int dx1) {
-        this.dx1 = dx1;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the y coordinate in EMU within the top-left cell
-     */
-    @Override
-    public int getDy1() {
-        return this.dy1;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param dy1 the y coordinate in EMU within the top-left cell
-     */
-    @Override
-    public void setDy1(final int dy1) {
-        this.dy1 = dy1;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the x coordinate in EMU within the bottom-right cell
-     */
-    @Override
-    public int getDx2() {
-        return this.dx2;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param dx2 the x coordinate in EMU within the bottom-right cell
-     */
-    @Override
-    public void setDx2(final int dx2) {
-        this.dx2 = dx2;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the y coordinate in EMU within the bottom-right cell
-     */
-    @Override
-    public int getDy2() {
-        return this.dy2;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param dy2 the y coordinate in EMU within the bottom-right cell
-     */
-    @Override
-    public void setDy2(final int dy2) {
-        this.dy2 = dy2;
+    public AnchorType getAnchorType() {
+        return this.anchorType;
     }
 
     /**
@@ -212,11 +142,51 @@ public class SimpleAnchor implements ClientAnchor {
     /**
      * Implements the behavior defined by the supertype.
      *
-     * @param col1 the column (0 based) of the first cell
+     * @return the column (0 based) of the second cell
      */
     @Override
-    public void setCol1(final int col1) {
-        this.col1 = col1;
+    public short getCol2() {
+        return (short) this.col2;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the x coordinate in EMU within the top-left cell
+     */
+    @Override
+    public int getDx1() {
+        return this.dx1;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the x coordinate in EMU within the bottom-right cell
+     */
+    @Override
+    public int getDx2() {
+        return this.dx2;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the y coordinate in EMU within the top-left cell
+     */
+    @Override
+    public int getDy1() {
+        return this.dy1;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @return the y coordinate in EMU within the bottom-right cell
+     */
+    @Override
+    public int getDy2() {
+        return this.dy2;
     }
 
     /**
@@ -232,21 +202,31 @@ public class SimpleAnchor implements ClientAnchor {
     /**
      * Implements the behavior defined by the supertype.
      *
-     * @param row1 the row (0 based) of the first cell
+     * @return the row (0 based) of the second cell.
      */
     @Override
-    public void setRow1(final int row1) {
-        this.row1 = row1;
+    public int getRow2() {
+        return this.row2;
     }
 
     /**
      * Implements the behavior defined by the supertype.
      *
-     * @return the column (0 based) of the second cell
+     * @param anchorType the anchor type
      */
     @Override
-    public short getCol2() {
-        return (short) this.col2;
+    public void setAnchorType(final AnchorType anchorType) {
+        this.anchorType = anchorType;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param col1 the column (0 based) of the first cell
+     */
+    @Override
+    public void setCol1(final int col1) {
+        this.col1 = col1;
     }
 
     /**
@@ -262,11 +242,51 @@ public class SimpleAnchor implements ClientAnchor {
     /**
      * Implements the behavior defined by the supertype.
      *
-     * @return the row (0 based) of the second cell.
+     * @param dx1 the x coordinate in EMU within the top-left cell
      */
     @Override
-    public int getRow2() {
-        return this.row2;
+    public void setDx1(final int dx1) {
+        this.dx1 = dx1;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param dx2 the x coordinate in EMU within the bottom-right cell
+     */
+    @Override
+    public void setDx2(final int dx2) {
+        this.dx2 = dx2;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param dy1 the y coordinate in EMU within the top-left cell
+     */
+    @Override
+    public void setDy1(final int dy1) {
+        this.dy1 = dy1;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param dy2 the y coordinate in EMU within the bottom-right cell
+     */
+    @Override
+    public void setDy2(final int dy2) {
+        this.dy2 = dy2;
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param row1 the row (0 based) of the first cell
+     */
+    @Override
+    public void setRow1(final int row1) {
+        this.row1 = row1;
     }
 
     /**
@@ -277,26 +297,6 @@ public class SimpleAnchor implements ClientAnchor {
     @Override
     public void setRow2(final int row2) {
         this.row2 = row2;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @return the anchor type
-     */
-    @Override
-    public AnchorType getAnchorType() {
-        return this.anchorType;
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param anchorType the anchor type
-     */
-    @Override
-    public void setAnchorType(final AnchorType anchorType) {
-        this.anchorType = anchorType;
     }
 
     /**

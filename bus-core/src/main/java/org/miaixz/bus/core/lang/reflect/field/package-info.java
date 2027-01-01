@@ -18,8 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides encapsulation related to {@link java.lang.reflect.Field}. This package contains utilities for working with
- * fields, including field invocation and reflection.
+ * Looks up and accesses {@link java.lang.reflect.Field} instances through reflection.
  *
  * @author Kimi Liu
  */

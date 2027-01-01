@@ -18,9 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides core utilities for object manipulation and validation. This package contains classes that offer various
- * functionalities related to object handling, such as validation, comparison, and other common object-centric
- * operations within the bus-core module.
+ * Defines types and operations for object validation, comparison, and handling.
  *
  * @author Kimi Liu
  */

@@ -135,81 +135,6 @@ public class MegaProvider extends AbstractProvider {
     }
 
     /**
-     * Authenticates with Mega and obtains a session ID.
-     */
-    private void login() {
-        try {
-            // Note: Full Mega authentication requires complex cryptographic operations
-            // including RSA key derivation, AES encryption, and challenge-response
-            // This is a simplified placeholder that demonstrates the API structure
-            Logger.warn(
-                    false,
-                    "Storage",
-                    "Storage provider authentication unavailable; provider={}, sessionCredentialSupplied={}, status=skipped",
-                    this.getClass().getSimpleName(),
-                    false);
-
-            // Placeholder for actual authentication
-            // Real implementation would need:
-            // 1. Derive password key using PBKDF2
-            // 2. Prepare user credentials
-            // 3. Send login request
-            // 4. Process encrypted session data
-            // 5. Store session ID and master key
-
-            this.sessionId = null;
-            this.rootHandle = null;
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage provider authentication failed; provider={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    e.getMessage(),
-                    e);
-            throw new RuntimeException("Mega authentication failed: " + e.getMessage(), e);
-        }
-    }
-
-    /**
-     * Makes an API request to Mega.
-     *
-     * @param command The API command to execute.
-     * @return The response as a Map.
-     * @throws IOException If the request fails.
-     */
-    private Map<String, Object> makeApiRequest(List<Map<String, Object>> command) throws IOException {
-        String url = this.context.getEndpoint() + "/cs?id=" + (sequenceNumber++);
-        if (StringKit.isNotBlank(sessionId)) {
-            url += "&sid=" + sessionId;
-        }
-
-        String jsonBody = JsonKit.toJsonString(command);
-
-        try (Response response = post(url, jsonBody, MediaType.APPLICATION_JSON)) {
-            if (!response.successful()) {
-                throw new IOException("API request failed: " + response.code());
-            }
-
-            String responseBody = response.text();
-            // Mega returns an array, we take the first element
-            List<Object> resultList = JsonKit.toPojo(responseBody, List.class);
-            if (resultList != null && !resultList.isEmpty()) {
-                Object firstResult = resultList.get(0);
-                if (firstResult instanceof Map) {
-                    return (Map<String, Object>) firstResult;
-                } else if (firstResult instanceof Number) {
-                    // Error code returned
-                    Map<String, Object> errorMap = new HashMap<>();
-                    errorMap.put("error", firstResult);
-                    return errorMap;
-                }
-            }
-            return new HashMap<>();
-        }
-    }
-
-    /**
      * Downloads a file from the default storage bucket.
      *
      * @param fileName The name of the file to download.
@@ -407,6 +332,92 @@ public class MegaProvider extends AbstractProvider {
                     e);
             return Message.<List<Blob>>builder().code(ErrorCode._FAILURE.getKey()).desc(e.getMessage()).build();
         }
+    }
+
+    /**
+     * Removes a file from the default storage bucket.
+     *
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String fileName) {
+        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified path in the default storage bucket.
+     *
+     * @param path     The storage path where the file is located (not used in Mega).
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String path, String fileName) {
+        return remove(this.context.getBucket(), path, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket using Mega's delete API.
+     *
+     * @param bucket   The folder path in Mega.
+     * @param path     The storage path where the file is located (not used in Mega).
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String path, String fileName) {
+        try {
+            if (StringKit.isBlank(sessionId)) {
+                return Message.<Void>builder().code(ErrorCode._FAILURE.getKey())
+                        .desc("Not authenticated. Please provide a valid session ID.").build();
+            }
+
+            String fileHandle = findFileByName(fileName, bucket);
+            if (fileHandle == null) {
+                return Message.<Void>builder().code(ErrorCode._100405.getKey()).desc(ErrorCode._100405.getValue())
+                        .build();
+            }
+
+            // Delete file
+            List<Map<String, Object>> command = new ArrayList<>();
+            Map<String, Object> deleteCmd = new HashMap<>();
+            deleteCmd.put("a", "d");
+            deleteCmd.put("n", fileHandle);
+            command.add(deleteCmd);
+
+            Map<String, Object> result = makeApiRequest(command);
+            if (result.containsKey("error")) {
+                throw new IOException("Failed to delete file: " + result.get("error"));
+            }
+
+            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .build();
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage remove failed; provider={}, bucket={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(e.getMessage()).build();
+        }
+    }
+
+    /**
+     * Removes a file from the specified storage bucket based on its path. This operation is not supported for Mega.
+     *
+     * @param bucket The folder path in Mega.
+     * @param path   The target path of the file to remove.
+     * @return A {@link Message} containing an error indicating this operation is not supported.
+     */
+    @Override
+    public Message<Void> remove(String bucket, Path path) {
+        return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc("Remove by Path not supported for Mega")
+                .build();
     }
 
     /**
@@ -645,92 +656,6 @@ public class MegaProvider extends AbstractProvider {
     }
 
     /**
-     * Removes a file from the default storage bucket.
-     *
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String fileName) {
-        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified path in the default storage bucket.
-     *
-     * @param path     The storage path where the file is located (not used in Mega).
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String path, String fileName) {
-        return remove(this.context.getBucket(), path, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket using Mega's delete API.
-     *
-     * @param bucket   The folder path in Mega.
-     * @param path     The storage path where the file is located (not used in Mega).
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String path, String fileName) {
-        try {
-            if (StringKit.isBlank(sessionId)) {
-                return Message.<Void>builder().code(ErrorCode._FAILURE.getKey())
-                        .desc("Not authenticated. Please provide a valid session ID.").build();
-            }
-
-            String fileHandle = findFileByName(fileName, bucket);
-            if (fileHandle == null) {
-                return Message.<Void>builder().code(ErrorCode._100405.getKey()).desc(ErrorCode._100405.getValue())
-                        .build();
-            }
-
-            // Delete file
-            List<Map<String, Object>> command = new ArrayList<>();
-            Map<String, Object> deleteCmd = new HashMap<>();
-            deleteCmd.put("a", "d");
-            deleteCmd.put("n", fileHandle);
-            command.add(deleteCmd);
-
-            Map<String, Object> result = makeApiRequest(command);
-            if (result.containsKey("error")) {
-                throw new IOException("Failed to delete file: " + result.get("error"));
-            }
-
-            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .build();
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage remove failed; provider={}, bucket={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(e.getMessage()).build();
-        }
-    }
-
-    /**
-     * Removes a file from the specified storage bucket based on its path. This operation is not supported for Mega.
-     *
-     * @param bucket The folder path in Mega.
-     * @param path   The target path of the file to remove.
-     * @return A {@link Message} containing an error indicating this operation is not supported.
-     */
-    @Override
-    public Message<Void> remove(String bucket, Path path) {
-        return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc("Remove by Path not supported for Mega")
-                .build();
-    }
-
-    /**
      * Finds a file by name in the specified bucket.
      *
      * @param fileName The file name to search for.
@@ -764,6 +689,81 @@ public class MegaProvider extends AbstractProvider {
         }
 
         return null;
+    }
+
+    /**
+     * Authenticates with Mega and obtains a session ID.
+     */
+    private void login() {
+        try {
+            // Note: Full Mega authentication requires complex cryptographic operations
+            // including RSA key derivation, AES encryption, and challenge-response
+            // This is a simplified placeholder that demonstrates the API structure
+            Logger.warn(
+                    false,
+                    "Storage",
+                    "Storage provider authentication unavailable; provider={}, sessionCredentialSupplied={}, status=skipped",
+                    this.getClass().getSimpleName(),
+                    false);
+
+            // Placeholder for actual authentication
+            // Real implementation would need:
+            // 1. Derive password key using PBKDF2
+            // 2. Prepare user credentials
+            // 3. Send login request
+            // 4. Process encrypted session data
+            // 5. Store session ID and master key
+
+            this.sessionId = null;
+            this.rootHandle = null;
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage provider authentication failed; provider={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    e.getMessage(),
+                    e);
+            throw new RuntimeException("Mega authentication failed: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Makes an API request to Mega.
+     *
+     * @param command The API command to execute.
+     * @return The response as a Map.
+     * @throws IOException If the request fails.
+     */
+    private Map<String, Object> makeApiRequest(List<Map<String, Object>> command) throws IOException {
+        String url = this.context.getEndpoint() + "/cs?id=" + (sequenceNumber++);
+        if (StringKit.isNotBlank(sessionId)) {
+            url += "&sid=" + sessionId;
+        }
+
+        String jsonBody = JsonKit.toJsonString(command);
+
+        try (Response response = post(url, jsonBody, MediaType.APPLICATION_JSON)) {
+            if (!response.successful()) {
+                throw new IOException("API request failed: " + response.code());
+            }
+
+            String responseBody = response.text();
+            // Mega returns an array, we take the first element
+            List<Object> resultList = JsonKit.toPojo(responseBody, List.class);
+            if (resultList != null && !resultList.isEmpty()) {
+                Object firstResult = resultList.get(0);
+                if (firstResult instanceof Map) {
+                    return (Map<String, Object>) firstResult;
+                } else if (firstResult instanceof Number) {
+                    // Error code returned
+                    Map<String, Object> errorMap = new HashMap<>();
+                    errorMap.put("error", firstResult);
+                    return errorMap;
+                }
+            }
+            return new HashMap<>();
+        }
     }
 
 }

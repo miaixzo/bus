@@ -151,10 +151,50 @@ public class RuntimeServices {
     }
 
     /**
-     * {@return the Source executor}
+     * Creates the access-token cache bound to one compiled Source epoch.
+     *
+     * @param sourceId exact Source identifier
+     * @param epoch    non-negative Source configuration epoch
+     * @return Source-epoch-scoped access-token cache
      */
-    Executor executor() {
-        return executor;
+    AccessTokenCache accessTokenCache(final String sourceId, final long epoch) {
+        return new AccessTokenCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
+    }
+
+    /**
+     * {@return the project attribute loader}
+     */
+    AttributeLoader attributeLoader() {
+        return workers.attributeLoader();
+    }
+
+    /**
+     * {@return the framework attribute parser}
+     */
+    AttributeParser attributeParser() {
+        return attributeParser;
+    }
+
+    /**
+     * Creates the authorization lifecycle cache bound to one compiled Source epoch.
+     *
+     * @param sourceId exact Source identifier
+     * @param epoch    non-negative Source configuration epoch
+     * @return Source-epoch-scoped authorization lifecycle cache
+     */
+    AuthorizationCache authorizationCache(final String sourceId, final long epoch) {
+        return new AuthorizationCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
+    }
+
+    /**
+     * Creates the authorization-code cache bound to one compiled Source epoch.
+     *
+     * @param sourceId exact Source identifier
+     * @param epoch    non-negative Source configuration epoch
+     * @return Source-epoch-scoped authorization-code cache
+     */
+    AuthorizationCodeCache authorizationCodeCache(final String sourceId, final long epoch) {
+        return new AuthorizationCodeCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
     }
 
     /**
@@ -162,6 +202,27 @@ public class RuntimeServices {
      */
     BindingResolver bindingResolver() {
         return workers.bindingResolver();
+    }
+
+    /**
+     * {@return the project certificate loader}
+     */
+    CertificateLoader certificateLoader() {
+        return workers.certificateLoader();
+    }
+
+    /**
+     * {@return the framework certificate parser}
+     */
+    CertificateParser certificateParser() {
+        return certificateParser;
+    }
+
+    /**
+     * {@return the project consent service}
+     */
+    ConsentService consentService() {
+        return workers.consentService();
     }
 
     /**
@@ -186,6 +247,31 @@ public class RuntimeServices {
     }
 
     /**
+     * {@return the project credential store}
+     */
+    CredentialStore credentialStore() {
+        return workers.credentialStore();
+    }
+
+    /**
+     * Creates the device-code cache bound to one compiled Source epoch.
+     *
+     * @param sourceId exact Source identifier
+     * @param epoch    non-negative Source configuration epoch
+     * @return Source-epoch-scoped device-code cache
+     */
+    DeviceCodeCache deviceCodeCache(final String sourceId, final long epoch) {
+        return new DeviceCodeCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
+    }
+
+    /**
+     * {@return the Source executor}
+     */
+    Executor executor() {
+        return executor;
+    }
+
+    /**
      * {@return the project federation relation loader}
      */
     FederationLoader federationLoader() {
@@ -200,24 +286,14 @@ public class RuntimeServices {
     }
 
     /**
-     * {@return the project secret loader}
+     * Creates the issued ID Token binding cache bound to one compiled Source epoch.
+     *
+     * @param sourceId exact Source identifier
+     * @param epoch    non-negative Source configuration epoch
+     * @return Source-epoch-scoped ID Token binding cache
      */
-    SecretLoader secretLoader() {
-        return workers.secretLoader();
-    }
-
-    /**
-     * {@return the framework secret parser}
-     */
-    SecretParser secretParser() {
-        return secretParser;
-    }
-
-    /**
-     * {@return the project credential store}
-     */
-    CredentialStore credentialStore() {
-        return workers.credentialStore();
+    IdTokenCache idTokenCache(final String sourceId, final long epoch) {
+        return new IdTokenCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
     }
 
     /**
@@ -235,59 +311,6 @@ public class RuntimeServices {
     }
 
     /**
-     * {@return the project certificate loader}
-     */
-    CertificateLoader certificateLoader() {
-        return workers.certificateLoader();
-    }
-
-    /**
-     * {@return the framework certificate parser}
-     */
-    CertificateParser certificateParser() {
-        return certificateParser;
-    }
-
-    /**
-     * {@return the project attribute loader}
-     */
-    AttributeLoader attributeLoader() {
-        return workers.attributeLoader();
-    }
-
-    /**
-     * {@return the framework attribute parser}
-     */
-    AttributeParser attributeParser() {
-        return attributeParser;
-    }
-
-    /**
-     * {@return the project resource loader}
-     */
-    ResourceLoader resourceLoader() {
-        return workers.resourceLoader();
-    }
-
-    /**
-     * {@return the framework resource parser}
-     */
-    ResourceParser resourceParser() {
-        return resourceParser;
-    }
-
-    /**
-     * Creates the callback-state cache bound to one compiled Source epoch.
-     *
-     * @param sourceId exact Source identifier
-     * @param epoch    non-negative Source configuration epoch
-     * @return Source-epoch-scoped callback-state cache
-     */
-    StateCache stateCache(final String sourceId, final long epoch) {
-        return new StateCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
-    }
-
-    /**
      * Creates the nonce cache bound to one compiled Source epoch.
      *
      * @param sourceId exact Source identifier
@@ -299,47 +322,10 @@ public class RuntimeServices {
     }
 
     /**
-     * Creates the authorization-code cache bound to one compiled Source epoch.
-     *
-     * @param sourceId exact Source identifier
-     * @param epoch    non-negative Source configuration epoch
-     * @return Source-epoch-scoped authorization-code cache
+     * {@return the runtime security policies}
      */
-    AuthorizationCodeCache authorizationCodeCache(final String sourceId, final long epoch) {
-        return new AuthorizationCodeCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
-    }
-
-    /**
-     * Creates the device-code cache bound to one compiled Source epoch.
-     *
-     * @param sourceId exact Source identifier
-     * @param epoch    non-negative Source configuration epoch
-     * @return Source-epoch-scoped device-code cache
-     */
-    DeviceCodeCache deviceCodeCache(final String sourceId, final long epoch) {
-        return new DeviceCodeCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
-    }
-
-    /**
-     * Creates the authorization lifecycle cache bound to one compiled Source epoch.
-     *
-     * @param sourceId exact Source identifier
-     * @param epoch    non-negative Source configuration epoch
-     * @return Source-epoch-scoped authorization lifecycle cache
-     */
-    AuthorizationCache authorizationCache(final String sourceId, final long epoch) {
-        return new AuthorizationCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
-    }
-
-    /**
-     * Creates the access-token cache bound to one compiled Source epoch.
-     *
-     * @param sourceId exact Source identifier
-     * @param epoch    non-negative Source configuration epoch
-     * @return Source-epoch-scoped access-token cache
-     */
-    AccessTokenCache accessTokenCache(final String sourceId, final long epoch) {
-        return new AccessTokenCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
+    Policies policies() {
+        return policies;
     }
 
     /**
@@ -354,28 +340,6 @@ public class RuntimeServices {
     }
 
     /**
-     * Creates the Session cache bound to one compiled Source epoch.
-     *
-     * @param sourceId exact Source identifier
-     * @param epoch    non-negative Source configuration epoch
-     * @return Source-epoch-scoped Session cache
-     */
-    SessionCache sessionCache(final String sourceId, final long epoch) {
-        return new SessionCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
-    }
-
-    /**
-     * Creates the issued ID Token binding cache bound to one compiled Source epoch.
-     *
-     * @param sourceId exact Source identifier
-     * @param epoch    non-negative Source configuration epoch
-     * @return Source-epoch-scoped ID Token binding cache
-     */
-    IdTokenCache idTokenCache(final String sourceId, final long epoch) {
-        return new IdTokenCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
-    }
-
-    /**
      * {@return the replay cache}
      */
     ReplayCache replayCache() {
@@ -383,24 +347,17 @@ public class RuntimeServices {
     }
 
     /**
-     * {@return the project consent service}
+     * {@return the project resource loader}
      */
-    ConsentService consentService() {
-        return workers.consentService();
+    ResourceLoader resourceLoader() {
+        return workers.resourceLoader();
     }
 
     /**
-     * {@return the project Session worker}
+     * {@return the framework resource parser}
      */
-    SessionWorker sessionWorker() {
-        return workers.sessionWorker();
-    }
-
-    /**
-     * {@return the runtime security policies}
-     */
-    Policies policies() {
-        return policies;
+    ResourceParser resourceParser() {
+        return resourceParser;
     }
 
     /**
@@ -426,6 +383,49 @@ public class RuntimeServices {
         workers.require(selected);
         Assert.isTrue(epoch >= 0L, "Source security-state epoch must not be negative");
         return new ScopedSourceServices(this, sourceEntry, selected, required, epoch);
+    }
+
+    /**
+     * {@return the project secret loader}
+     */
+    SecretLoader secretLoader() {
+        return workers.secretLoader();
+    }
+
+    /**
+     * {@return the framework secret parser}
+     */
+    SecretParser secretParser() {
+        return secretParser;
+    }
+
+    /**
+     * Creates the Session cache bound to one compiled Source epoch.
+     *
+     * @param sourceId exact Source identifier
+     * @param epoch    non-negative Source configuration epoch
+     * @return Source-epoch-scoped Session cache
+     */
+    SessionCache sessionCache(final String sourceId, final long epoch) {
+        return new SessionCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
+    }
+
+    /**
+     * {@return the project Session worker}
+     */
+    SessionWorker sessionWorker() {
+        return workers.sessionWorker();
+    }
+
+    /**
+     * Creates the callback-state cache bound to one compiled Source epoch.
+     *
+     * @param sourceId exact Source identifier
+     * @param epoch    non-negative Source configuration epoch
+     * @return Source-epoch-scoped callback-state cache
+     */
+    StateCache stateCache(final String sourceId, final long epoch) {
+        return new StateCache(authenticationCache, cacheDeployment, sourceId, epoch, FabricX.clock());
     }
 
 }

@@ -30,7 +30,7 @@ import org.miaixz.bus.image.galaxy.data.Implementation;
 import org.miaixz.bus.image.metric.Connection;
 
 /**
- * Represents the AAssociateRQAC type.
+ * Common negotiation fields and presentation-context collections shared by association requests and accept responses.
  *
  * @author Kimi Liu
  */
@@ -129,284 +129,23 @@ public abstract class AAssociateRQAC {
     }
 
     /**
-     * Executes the check calling aet operation.
-     */
-    public void checkCallingAET() {
-        if (callingAET == null)
-            throw new IllegalStateException("Calling AET not initalized");
-    }
-
-    /**
-     * Executes the check called aet operation.
-     */
-    public void checkCalledAET() {
-        if (calledAET == null)
-            throw new IllegalStateException("Called AET not initalized");
-    }
-
-    /**
-     * Gets the protocol version.
+     * Adds the common extended negotiation.
      *
-     * @return the protocol version.
+     * @param extNeg the ext neg.
+     * @return the operation result.
      */
-    public int getProtocolVersion() {
-        return protocolVersion;
+    public CommonExtended addCommonExtendedNegotiation(CommonExtended extNeg) {
+        return commonExtNegMap.put(extNeg.getSOPClassUID(), extNeg);
     }
 
     /**
-     * Sets the protocol version.
+     * Adds the extended negotiation.
      *
-     * @param protocolVersion the protocol version.
+     * @param extNeg the ext neg.
+     * @return the operation result.
      */
-    public void setProtocolVersion(int protocolVersion) {
-        this.protocolVersion = protocolVersion;
-    }
-
-    /**
-     * Gets the reserved bytes.
-     *
-     * @return the reserved bytes.
-     */
-    public byte[] getReservedBytes() {
-        return reservedBytes.clone();
-    }
-
-    /**
-     * Sets the reserved bytes.
-     *
-     * @param reservedBytes the reserved bytes.
-     */
-    public void setReservedBytes(byte[] reservedBytes) {
-        if (reservedBytes.length != 32)
-            throw new IllegalArgumentException("reservedBytes.length: " + reservedBytes.length);
-        System.arraycopy(reservedBytes, 0, this.reservedBytes, 0, 32);
-    }
-
-    /**
-     * Gets the called aet.
-     *
-     * @return the called aet.
-     */
-    public String getCalledAET() {
-        return calledAET;
-    }
-
-    /**
-     * Sets the called aet.
-     *
-     * @param calledAET the called aet.
-     */
-    public void setCalledAET(String calledAET) {
-        if (calledAET.length() > 16)
-            throw new IllegalArgumentException("calledAET: " + calledAET);
-        this.calledAET = calledAET;
-    }
-
-    /**
-     * Gets the calling aet.
-     *
-     * @return the calling aet.
-     */
-    public String getCallingAET() {
-        return callingAET;
-    }
-
-    /**
-     * Sets the calling aet.
-     *
-     * @param callingAET the calling aet.
-     */
-    public void setCallingAET(String callingAET) {
-        if (callingAET.length() > Normal._16)
-            throw new IllegalArgumentException("callingAET: " + callingAET);
-        this.callingAET = callingAET;
-    }
-
-    /**
-     * Gets the application context.
-     *
-     * @return the application context.
-     */
-    public String getApplicationContext() {
-        return applicationContext;
-    }
-
-    /**
-     * Sets the application context.
-     *
-     * @param applicationContext the application context.
-     */
-    public void setApplicationContext(String applicationContext) {
-        if (applicationContext == null)
-            throw new NullPointerException();
-
-        this.applicationContext = applicationContext;
-    }
-
-    /**
-     * Gets the max pdu length.
-     *
-     * @return the max pdu length.
-     */
-    public int getMaxPDULength() {
-        return maxPDULength;
-    }
-
-    /**
-     * Sets the max pdu length.
-     *
-     * @param maxPDULength the max pdu length.
-     */
-    public void setMaxPDULength(int maxPDULength) {
-        this.maxPDULength = maxPDULength;
-    }
-
-    /**
-     * Gets the max ops invoked.
-     *
-     * @return the max ops invoked.
-     */
-    public int getMaxOpsInvoked() {
-        return maxOpsInvoked;
-    }
-
-    /**
-     * Sets the max ops invoked.
-     *
-     * @param maxOpsInvoked the max ops invoked.
-     */
-    public void setMaxOpsInvoked(int maxOpsInvoked) {
-        this.maxOpsInvoked = maxOpsInvoked;
-    }
-
-    /**
-     * Gets the max ops performed.
-     *
-     * @return the max ops performed.
-     */
-    public int getMaxOpsPerformed() {
-        return maxOpsPerformed;
-    }
-
-    /**
-     * Sets the max ops performed.
-     *
-     * @param maxOpsPerformed the max ops performed.
-     */
-    public void setMaxOpsPerformed(int maxOpsPerformed) {
-        this.maxOpsPerformed = maxOpsPerformed;
-    }
-
-    /**
-     * Determines whether async ops.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isAsyncOps() {
-        return maxOpsInvoked != 1 || maxOpsPerformed != 1;
-    }
-
-    /**
-     * Gets the impl class uid.
-     *
-     * @return the impl class uid.
-     */
-    public String getImplClassUID() {
-        return implClassUID;
-    }
-
-    /**
-     * Sets the impl class uid.
-     *
-     * @param implClassUID the impl class uid.
-     */
-    public void setImplClassUID(String implClassUID) {
-        if (implClassUID == null)
-            throw new NullPointerException();
-
-        this.implClassUID = implClassUID;
-    }
-
-    /**
-     * Gets the impl version name.
-     *
-     * @return the impl version name.
-     */
-    public String getImplVersionName() {
-        return implVersionName;
-    }
-
-    /**
-     * Sets the impl version name.
-     *
-     * @param implVersionName the impl version name.
-     */
-    public void setImplVersionName(String implVersionName) {
-        this.implVersionName = implVersionName;
-    }
-
-    /**
-     * Gets the user identity rq.
-     *
-     * @return the user identity rq.
-     */
-    public IdentityRQ getUserIdentityRQ() {
-        return identityRQ;
-    }
-
-    /**
-     * Sets the identity rq.
-     *
-     * @param identityRQ the identity rq.
-     */
-    public void setIdentityRQ(IdentityRQ identityRQ) {
-        this.identityRQ = identityRQ;
-    }
-
-    /**
-     * Gets the user identity ac.
-     *
-     * @return the user identity ac.
-     */
-    public IdentityAC getUserIdentityAC() {
-        return identityAC;
-    }
-
-    /**
-     * Sets the identity ac.
-     *
-     * @param identityAC the identity ac.
-     */
-    public void setIdentityAC(IdentityAC identityAC) {
-        this.identityAC = identityAC;
-    }
-
-    /**
-     * Gets the presentation contexts.
-     *
-     * @return the presentation contexts.
-     */
-    public List<PresentationContext> getPresentationContexts() {
-        return Collections.unmodifiableList(pcs);
-    }
-
-    /**
-     * Gets the number of presentation contexts.
-     *
-     * @return the number of presentation contexts.
-     */
-    public int getNumberOfPresentationContexts() {
-        return pcs.size();
-    }
-
-    /**
-     * Gets the presentation context.
-     *
-     * @param pcid the pcid.
-     * @return the presentation context.
-     */
-    public PresentationContext getPresentationContext(int pcid) {
-        return pcidMap.get(pcid);
+    public ExtendedNegotiation addExtendedNegotiation(ExtendedNegotiation extNeg) {
+        return extNegMap.put(extNeg.getSOPClassUID(), extNeg);
     }
 
     /**
@@ -423,39 +162,6 @@ public abstract class AAssociateRQAC {
     }
 
     /**
-     * Removes the presentation context.
-     *
-     * @param pc the pc.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean removePresentationContext(PresentationContext pc) {
-        if (!pcs.remove(pc))
-            return false;
-
-        pcidMap.remove(pc.getPCID());
-        return true;
-    }
-
-    /**
-     * Gets the role selections.
-     *
-     * @return the role selections.
-     */
-    public Collection<RoleSelection> getRoleSelections() {
-        return Collections.unmodifiableCollection(roleSelMap.values());
-    }
-
-    /**
-     * Gets the role selection for.
-     *
-     * @param cuid the cuid.
-     * @return the role selection for.
-     */
-    public RoleSelection getRoleSelectionFor(String cuid) {
-        return roleSelMap.get(cuid);
-    }
-
-    /**
      * Adds the role selection.
      *
      * @param rs the rs.
@@ -466,13 +172,65 @@ public abstract class AAssociateRQAC {
     }
 
     /**
-     * Removes the role selection for.
+     * Executes the check called aet operation.
+     */
+    public void checkCalledAET() {
+        if (calledAET == null)
+            throw new IllegalStateException("Called AET not initalized");
+    }
+
+    /**
+     * Executes the check calling aet operation.
+     */
+    public void checkCallingAET() {
+        if (callingAET == null)
+            throw new IllegalStateException("Calling AET not initalized");
+    }
+
+    /**
+     * Gets the application context.
+     *
+     * @return the application context.
+     */
+    public String getApplicationContext() {
+        return applicationContext;
+    }
+
+    /**
+     * Gets the called aet.
+     *
+     * @return the called aet.
+     */
+    public String getCalledAET() {
+        return calledAET;
+    }
+
+    /**
+     * Gets the calling aet.
+     *
+     * @return the calling aet.
+     */
+    public String getCallingAET() {
+        return callingAET;
+    }
+
+    /**
+     * Gets the common extended negotiation for.
      *
      * @param cuid the cuid.
-     * @return the operation result.
+     * @return the common extended negotiation for.
      */
-    public RoleSelection removeRoleSelectionFor(String cuid) {
-        return roleSelMap.remove(cuid);
+    public CommonExtended getCommonExtendedNegotiationFor(String cuid) {
+        return commonExtNegMap.get(cuid);
+    }
+
+    /**
+     * Gets the common extended negotiations.
+     *
+     * @return the common extended negotiations.
+     */
+    public Collection<CommonExtended> getCommonExtendedNegotiations() {
+        return Collections.unmodifiableCollection(commonExtNegMap.values());
     }
 
     /**
@@ -495,62 +253,140 @@ public abstract class AAssociateRQAC {
     }
 
     /**
-     * Adds the extended negotiation.
+     * Gets the impl class uid.
      *
-     * @param extNeg the ext neg.
-     * @return the operation result.
+     * @return the impl class uid.
      */
-    public ExtendedNegotiation addExtendedNegotiation(ExtendedNegotiation extNeg) {
-        return extNegMap.put(extNeg.getSOPClassUID(), extNeg);
+    public String getImplClassUID() {
+        return implClassUID;
     }
 
     /**
-     * Removes the extended negotiation for.
+     * Gets the impl version name.
+     *
+     * @return the impl version name.
+     */
+    public String getImplVersionName() {
+        return implVersionName;
+    }
+
+    /**
+     * Gets the max ops invoked.
+     *
+     * @return the max ops invoked.
+     */
+    public int getMaxOpsInvoked() {
+        return maxOpsInvoked;
+    }
+
+    /**
+     * Gets the max ops performed.
+     *
+     * @return the max ops performed.
+     */
+    public int getMaxOpsPerformed() {
+        return maxOpsPerformed;
+    }
+
+    /**
+     * Gets the max pdu length.
+     *
+     * @return the max pdu length.
+     */
+    public int getMaxPDULength() {
+        return maxPDULength;
+    }
+
+    /**
+     * Gets the number of presentation contexts.
+     *
+     * @return the number of presentation contexts.
+     */
+    public int getNumberOfPresentationContexts() {
+        return pcs.size();
+    }
+
+    /**
+     * Gets the presentation context.
+     *
+     * @param pcid the pcid.
+     * @return the presentation context.
+     */
+    public PresentationContext getPresentationContext(int pcid) {
+        return pcidMap.get(pcid);
+    }
+
+    /**
+     * Gets the presentation contexts.
+     *
+     * @return the presentation contexts.
+     */
+    public List<PresentationContext> getPresentationContexts() {
+        return Collections.unmodifiableList(pcs);
+    }
+
+    /**
+     * Gets the protocol version.
+     *
+     * @return the protocol version.
+     */
+    public int getProtocolVersion() {
+        return protocolVersion;
+    }
+
+    /**
+     * Gets the reserved bytes.
+     *
+     * @return the reserved bytes.
+     */
+    public byte[] getReservedBytes() {
+        return reservedBytes.clone();
+    }
+
+    /**
+     * Gets the role selection for.
      *
      * @param cuid the cuid.
-     * @return the operation result.
+     * @return the role selection for.
      */
-    public ExtendedNegotiation removeExtendedNegotiationFor(String cuid) {
-        return extNegMap.remove(cuid);
+    public RoleSelection getRoleSelectionFor(String cuid) {
+        return roleSelMap.get(cuid);
     }
 
     /**
-     * Gets the common extended negotiations.
+     * Gets the role selections.
      *
-     * @return the common extended negotiations.
+     * @return the role selections.
      */
-    public Collection<CommonExtended> getCommonExtendedNegotiations() {
-        return Collections.unmodifiableCollection(commonExtNegMap.values());
+    public Collection<RoleSelection> getRoleSelections() {
+        return Collections.unmodifiableCollection(roleSelMap.values());
     }
 
     /**
-     * Gets the common extended negotiation for.
+     * Gets the user identity ac.
      *
-     * @param cuid the cuid.
-     * @return the common extended negotiation for.
+     * @return the user identity ac.
      */
-    public CommonExtended getCommonExtendedNegotiationFor(String cuid) {
-        return commonExtNegMap.get(cuid);
+    public IdentityAC getUserIdentityAC() {
+        return identityAC;
     }
 
     /**
-     * Adds the common extended negotiation.
+     * Gets the user identity rq.
      *
-     * @param extNeg the ext neg.
-     * @return the operation result.
+     * @return the user identity rq.
      */
-    public CommonExtended addCommonExtendedNegotiation(CommonExtended extNeg) {
-        return commonExtNegMap.put(extNeg.getSOPClassUID(), extNeg);
+    public IdentityRQ getUserIdentityRQ() {
+        return identityRQ;
     }
 
     /**
-     * Removes the common extended negotiation for.
+     * Determines whether async ops.
      *
-     * @param cuid the cuid.
-     * @return the operation result.
+     * @return true if the condition is met; otherwise false.
      */
-    public CommonExtended removeCommonExtendedNegotiationFor(String cuid) {
-        return commonExtNegMap.remove(cuid);
+    public boolean isAsyncOps() {
+        return maxOpsInvoked != 1 || maxOpsPerformed != 1;
     }
 
     /**
@@ -566,6 +402,170 @@ public abstract class AAssociateRQAC {
         }
         len += 4 + userInfoLength();
         return len;
+    }
+
+    /**
+     * Removes the common extended negotiation for.
+     *
+     * @param cuid the cuid.
+     * @return the operation result.
+     */
+    public CommonExtended removeCommonExtendedNegotiationFor(String cuid) {
+        return commonExtNegMap.remove(cuid);
+    }
+
+    /**
+     * Removes the extended negotiation for.
+     *
+     * @param cuid the cuid.
+     * @return the operation result.
+     */
+    public ExtendedNegotiation removeExtendedNegotiationFor(String cuid) {
+        return extNegMap.remove(cuid);
+    }
+
+    /**
+     * Removes the presentation context.
+     *
+     * @param pc the pc.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean removePresentationContext(PresentationContext pc) {
+        if (!pcs.remove(pc))
+            return false;
+
+        pcidMap.remove(pc.getPCID());
+        return true;
+    }
+
+    /**
+     * Removes the role selection for.
+     *
+     * @param cuid the cuid.
+     * @return the operation result.
+     */
+    public RoleSelection removeRoleSelectionFor(String cuid) {
+        return roleSelMap.remove(cuid);
+    }
+
+    /**
+     * Sets the application context.
+     *
+     * @param applicationContext the application context.
+     */
+    public void setApplicationContext(String applicationContext) {
+        if (applicationContext == null)
+            throw new NullPointerException();
+
+        this.applicationContext = applicationContext;
+    }
+
+    /**
+     * Sets the called aet.
+     *
+     * @param calledAET the called aet.
+     */
+    public void setCalledAET(String calledAET) {
+        if (calledAET.length() > 16)
+            throw new IllegalArgumentException("calledAET: " + calledAET);
+        this.calledAET = calledAET;
+    }
+
+    /**
+     * Sets the calling aet.
+     *
+     * @param callingAET the calling aet.
+     */
+    public void setCallingAET(String callingAET) {
+        if (callingAET.length() > Normal._16)
+            throw new IllegalArgumentException("callingAET: " + callingAET);
+        this.callingAET = callingAET;
+    }
+
+    /**
+     * Sets the identity ac.
+     *
+     * @param identityAC the identity ac.
+     */
+    public void setIdentityAC(IdentityAC identityAC) {
+        this.identityAC = identityAC;
+    }
+
+    /**
+     * Sets the identity rq.
+     *
+     * @param identityRQ the identity rq.
+     */
+    public void setIdentityRQ(IdentityRQ identityRQ) {
+        this.identityRQ = identityRQ;
+    }
+
+    /**
+     * Sets the impl class uid.
+     *
+     * @param implClassUID the impl class uid.
+     */
+    public void setImplClassUID(String implClassUID) {
+        if (implClassUID == null)
+            throw new NullPointerException();
+
+        this.implClassUID = implClassUID;
+    }
+
+    /**
+     * Sets the impl version name.
+     *
+     * @param implVersionName the impl version name.
+     */
+    public void setImplVersionName(String implVersionName) {
+        this.implVersionName = implVersionName;
+    }
+
+    /**
+     * Sets the max ops invoked.
+     *
+     * @param maxOpsInvoked the max ops invoked.
+     */
+    public void setMaxOpsInvoked(int maxOpsInvoked) {
+        this.maxOpsInvoked = maxOpsInvoked;
+    }
+
+    /**
+     * Sets the max ops performed.
+     *
+     * @param maxOpsPerformed the max ops performed.
+     */
+    public void setMaxOpsPerformed(int maxOpsPerformed) {
+        this.maxOpsPerformed = maxOpsPerformed;
+    }
+
+    /**
+     * Sets the max pdu length.
+     *
+     * @param maxPDULength the max pdu length.
+     */
+    public void setMaxPDULength(int maxPDULength) {
+        this.maxPDULength = maxPDULength;
+    }
+
+    /**
+     * Sets the protocol version.
+     *
+     * @param protocolVersion the protocol version.
+     */
+    public void setProtocolVersion(int protocolVersion) {
+        this.protocolVersion = protocolVersion;
+    }
+
+    /**
+     * Sets the reserved bytes.
+     *
+     * @param reservedBytes the reserved bytes.
+     */
+    public void setReservedBytes(byte[] reservedBytes) {
+        if (reservedBytes.length != 32)
+            throw new IllegalArgumentException("reservedBytes.length: " + reservedBytes.length);
+        System.arraycopy(reservedBytes, 0, this.reservedBytes, 0, 32);
     }
 
     /**

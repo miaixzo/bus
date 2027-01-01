@@ -53,23 +53,14 @@ public class ProtectedTag implements Serializable {
     }
 
     /**
-     * Returns the name.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -83,6 +74,16 @@ public class ProtectedTag implements Serializable {
     }
 
     /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
      * Sets the create access levels.
      *
      * @param createAccessLevels the create access levels value
@@ -93,20 +94,17 @@ public class ProtectedTag implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the name.
      *
-     * @return the result
+     * @param name the name value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setName(String name) {
+        this.name = name;
     }
 
     /**
      * The create access level class.
-     *
-     * @author Kimi Liu
      */
     public static class CreateAccessLevel implements Serializable {
 
@@ -141,16 +139,6 @@ public class ProtectedTag implements Serializable {
         }
 
         /**
-         * Sets the access level.
-         *
-         * @param access_level the access level value
-         */
-
-        public void setAccess_level(AccessLevel access_level) {
-            this.access_level = access_level;
-        }
-
-        /**
          * Returns the access level description.
          *
          * @return the result
@@ -158,6 +146,16 @@ public class ProtectedTag implements Serializable {
 
         public String getAccessLevelDescription() {
             return accessLevelDescription;
+        }
+
+        /**
+         * Sets the access level.
+         *
+         * @param access_level the access level value
+         */
+
+        public void setAccess_level(AccessLevel access_level) {
+            this.access_level = access_level;
         }
 
         /**

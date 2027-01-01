@@ -66,6 +66,35 @@ public class DatePattern {
     }
 
     /**
+     * Applies the stored formatting rules to the given {@link Calendar} instance, appending the result to the buffer.
+     *
+     * @param calendar The calendar object to format.
+     * @param buf      The output buffer.
+     * @param <B>      The type of the Appendable (e.g., StringBuilder).
+     * @return The buffer with the formatted date.
+     * @throws DateException if an I/O error occurs.
+     */
+    public <B extends Appendable> B applyRules(final Calendar calendar, final B buf) {
+        try {
+            for (final Rule rule : this.rules) {
+                rule.appendTo(buf, calendar);
+            }
+        } catch (final IOException e) {
+            throw new DateException(e);
+        }
+        return buf;
+    }
+
+    /**
+     * Gets an estimate of the maximum length of the formatted date string.
+     *
+     * @return The estimated length.
+     */
+    public int getEstimateLength() {
+        return this.estimateLength;
+    }
+
+    /**
      * Parses a token (a sequence of the same character or a literal) from the format pattern.
      *
      * @param pattern  The format pattern string.
@@ -122,6 +151,28 @@ public class DatePattern {
             case 2 -> new TwoDigitNumberField(field);
             default -> new PaddedNumberField(field, padding);
         };
+    }
+
+    /**
+     * Gets the display name for a timezone, using a cache to improve performance.
+     *
+     * @param tz       The timezone.
+     * @param daylight Whether it is daylight saving time.
+     * @param style    The display style (TimeZone.LONG or TimeZone.SHORT).
+     * @param locale   The locale.
+     * @return The display name of the timezone.
+     */
+    static String getTimeZoneDisplay(final TimeZone tz, final boolean daylight, final int style, final Locale locale) {
+        final TimeZoneDisplayKey key = new TimeZoneDisplayKey(tz, daylight, style, locale);
+        String value = C_TIME_ZONE_DISPLAY_CACHE.get(key);
+        if (value == null) {
+            value = tz.getDisplayName(daylight, style, locale);
+            final String prior = C_TIME_ZONE_DISPLAY_CACHE.putIfAbsent(key, value);
+            if (prior != null) {
+                value = prior;
+            }
+        }
+        return value;
     }
 
     /**
@@ -195,57 +246,6 @@ public class DatePattern {
                 buffer.append(work[digit]);
             }
         }
-    }
-
-    /**
-     * Gets the display name for a timezone, using a cache to improve performance.
-     *
-     * @param tz       The timezone.
-     * @param daylight Whether it is daylight saving time.
-     * @param style    The display style (TimeZone.LONG or TimeZone.SHORT).
-     * @param locale   The locale.
-     * @return The display name of the timezone.
-     */
-    static String getTimeZoneDisplay(final TimeZone tz, final boolean daylight, final int style, final Locale locale) {
-        final TimeZoneDisplayKey key = new TimeZoneDisplayKey(tz, daylight, style, locale);
-        String value = C_TIME_ZONE_DISPLAY_CACHE.get(key);
-        if (value == null) {
-            value = tz.getDisplayName(daylight, style, locale);
-            final String prior = C_TIME_ZONE_DISPLAY_CACHE.putIfAbsent(key, value);
-            if (prior != null) {
-                value = prior;
-            }
-        }
-        return value;
-    }
-
-    /**
-     * Gets an estimate of the maximum length of the formatted date string.
-     *
-     * @return The estimated length.
-     */
-    public int getEstimateLength() {
-        return this.estimateLength;
-    }
-
-    /**
-     * Applies the stored formatting rules to the given {@link Calendar} instance, appending the result to the buffer.
-     *
-     * @param calendar The calendar object to format.
-     * @param buf      The output buffer.
-     * @param <B>      The type of the Appendable (e.g., StringBuilder).
-     * @return The buffer with the formatted date.
-     * @throws DateException if an I/O error occurs.
-     */
-    public <B extends Appendable> B applyRules(final Calendar calendar, final B buf) {
-        try {
-            for (final Rule rule : this.rules) {
-                rule.appendTo(buf, calendar);
-            }
-        } catch (final IOException e) {
-            throw new DateException(e);
-        }
-        return buf;
     }
 
     /**
@@ -352,17 +352,8 @@ public class DatePattern {
 
     /**
      * An interface for a single formatting rule.
-     *
-     * @author Kimi Liu
      */
     public interface Rule {
-
-        /**
-         * Estimates the length of the formatted output.
-         *
-         * @return The estimated length.
-         */
-        int estimateLength();
 
         /**
          * Appends the formatted value to the buffer.
@@ -373,12 +364,17 @@ public class DatePattern {
          */
         void appendTo(Appendable buf, Calendar calendar) throws IOException;
 
+        /**
+         * Estimates the length of the formatted output.
+         *
+         * @return The estimated length.
+         */
+        int estimateLength();
+
     }
 
     /**
      * An extension of {@link Rule} for formatting numeric fields.
-     *
-     * @author Kimi Liu
      */
     public interface NumberRule extends Rule {
 
@@ -395,8 +391,6 @@ public class DatePattern {
 
     /**
      * A rule to output a literal character.
-     *
-     * @author Kimi Liu
      */
     private static class CharacterLiteral implements Rule {
 
@@ -415,16 +409,6 @@ public class DatePattern {
         }
 
         /**
-         * Returns the estimated length of the formatted output for this character literal.
-         *
-         * @return {@code 1} as a character literal has a fixed length
-         */
-        @Override
-        public int estimateLength() {
-            return 1;
-        }
-
-        /**
          * Appends the character literal to the buffer.
          *
          * @param buffer   the buffer to append to
@@ -436,12 +420,20 @@ public class DatePattern {
             buffer.append(mValue);
         }
 
+        /**
+         * Returns the estimated length of the formatted output for this character literal.
+         *
+         * @return {@code 1} as a character literal has a fixed length
+         */
+        @Override
+        public int estimateLength() {
+            return 1;
+        }
+
     }
 
     /**
      * A rule to output a literal string.
-     *
-     * @author Kimi Liu
      */
     private static class StringLiteral implements Rule {
 
@@ -460,16 +452,6 @@ public class DatePattern {
         }
 
         /**
-         * Returns the length of this string literal.
-         *
-         * @return the length of the string literal
-         */
-        @Override
-        public int estimateLength() {
-            return mValue.length();
-        }
-
-        /**
          * Appends the string literal to the buffer.
          *
          * @param buffer   the buffer to append to
@@ -481,12 +463,20 @@ public class DatePattern {
             buffer.append(mValue);
         }
 
+        /**
+         * Returns the length of this string literal.
+         *
+         * @return the length of the string literal
+         */
+        @Override
+        public int estimateLength() {
+            return mValue.length();
+        }
+
     }
 
     /**
      * A rule to output a text field from a set of values (e.g., month name, day of the week).
-     *
-     * @author Kimi Liu
      */
     private static class TextField implements Rule {
 
@@ -512,6 +502,18 @@ public class DatePattern {
         }
 
         /**
+         * Appends the text value for the specified calendar field to the buffer.
+         *
+         * @param buffer   the buffer to append to
+         * @param calendar the calendar containing the field value
+         * @throws IOException if an I/O error occurs.
+         */
+        @Override
+        public void appendTo(final Appendable buffer, final Calendar calendar) throws IOException {
+            buffer.append(mValues[calendar.get(mField)]);
+        }
+
+        /**
          * Returns the maximum length of any value in the text field array.
          *
          * @return the maximum length of the text values
@@ -528,24 +530,10 @@ public class DatePattern {
             return max;
         }
 
-        /**
-         * Appends the text value for the specified calendar field to the buffer.
-         *
-         * @param buffer   the buffer to append to
-         * @param calendar the calendar containing the field value
-         * @throws IOException if an I/O error occurs.
-         */
-        @Override
-        public void appendTo(final Appendable buffer, final Calendar calendar) throws IOException {
-            buffer.append(mValues[calendar.get(mField)]);
-        }
-
     }
 
     /**
      * A rule for formatting a number field without padding.
-     *
-     * @author Kimi Liu
      */
     private static class UnpaddedNumberField implements NumberRule {
 
@@ -561,16 +549,6 @@ public class DatePattern {
          */
         UnpaddedNumberField(final int field) {
             mField = field;
-        }
-
-        /**
-         * Returns the estimated maximum length for an unpadded number field.
-         *
-         * @return the estimated maximum length (4 digits)
-         */
-        @Override
-        public int estimateLength() {
-            return 4;
         }
 
         /**
@@ -603,12 +581,20 @@ public class DatePattern {
             }
         }
 
+        /**
+         * Returns the estimated maximum length for an unpadded number field.
+         *
+         * @return the estimated maximum length (4 digits)
+         */
+        @Override
+        public int estimateLength() {
+            return 4;
+        }
+
     }
 
     /**
      * A rule for formatting the month field without padding (1-12).
-     *
-     * @author Kimi Liu
      */
     private static class UnpaddedMonthField implements NumberRule {
 
@@ -622,16 +608,6 @@ public class DatePattern {
          */
         UnpaddedMonthField() {
             // No initialization required.
-        }
-
-        /**
-         * Returns the estimated maximum length for an unpadded month field.
-         *
-         * @return the estimated maximum length (2 digits)
-         */
-        @Override
-        public int estimateLength() {
-            return 2;
         }
 
         /**
@@ -662,12 +638,20 @@ public class DatePattern {
             }
         }
 
+        /**
+         * Returns the estimated maximum length for an unpadded month field.
+         *
+         * @return the estimated maximum length (2 digits)
+         */
+        @Override
+        public int estimateLength() {
+            return 2;
+        }
+
     }
 
     /**
      * A rule for formatting a number field with padding.
-     *
-     * @author Kimi Liu
      */
     private static class PaddedNumberField implements NumberRule {
 
@@ -696,16 +680,6 @@ public class DatePattern {
         }
 
         /**
-         * Returns the padded size of this number field.
-         *
-         * @return the padded size
-         */
-        @Override
-        public int estimateLength() {
-            return mSize;
-        }
-
-        /**
          * Appends the padded numeric value of the specified field to the buffer.
          *
          * @param buffer   the buffer to append to
@@ -729,12 +703,20 @@ public class DatePattern {
             appendFullDigits(buffer, value, mSize);
         }
 
+        /**
+         * Returns the padded size of this number field.
+         *
+         * @return the padded size
+         */
+        @Override
+        public int estimateLength() {
+            return mSize;
+        }
+
     }
 
     /**
      * A rule for formatting a number field with two digits.
-     *
-     * @author Kimi Liu
      */
     private static class TwoDigitNumberField implements NumberRule {
 
@@ -750,16 +732,6 @@ public class DatePattern {
          */
         TwoDigitNumberField(final int field) {
             mField = field;
-        }
-
-        /**
-         * Returns the length of a two-digit number field.
-         *
-         * @return {@code 2} for two-digit fields
-         */
-        @Override
-        public int estimateLength() {
-            return 2;
         }
 
         /**
@@ -790,12 +762,20 @@ public class DatePattern {
             }
         }
 
+        /**
+         * Returns the length of a two-digit number field.
+         *
+         * @return {@code 2} for two-digit fields
+         */
+        @Override
+        public int estimateLength() {
+            return 2;
+        }
+
     }
 
     /**
      * A rule for formatting the year with two digits.
-     *
-     * @author Kimi Liu
      */
     private static class TwoDigitYearField implements NumberRule {
 
@@ -809,16 +789,6 @@ public class DatePattern {
          */
         TwoDigitYearField() {
             // No initialization required.
-        }
-
-        /**
-         * Returns the length of a two-digit year field.
-         *
-         * @return {@code 2} for two-digit years
-         */
-        @Override
-        public int estimateLength() {
-            return 2;
         }
 
         /**
@@ -845,12 +815,20 @@ public class DatePattern {
             appendDigits(buffer, value);
         }
 
+        /**
+         * Returns the length of a two-digit year field.
+         *
+         * @return {@code 2} for two-digit years
+         */
+        @Override
+        public int estimateLength() {
+            return 2;
+        }
+
     }
 
     /**
      * A rule for formatting the month with two digits (01-12).
-     *
-     * @author Kimi Liu
      */
     private static class TwoDigitMonthField implements NumberRule {
 
@@ -864,16 +842,6 @@ public class DatePattern {
          */
         TwoDigitMonthField() {
             // No initialization required.
-        }
-
-        /**
-         * Returns the length of a two-digit month field.
-         *
-         * @return {@code 2} for two-digit months
-         */
-        @Override
-        public int estimateLength() {
-            return 2;
         }
 
         /**
@@ -900,12 +868,20 @@ public class DatePattern {
             appendDigits(buffer, value);
         }
 
+        /**
+         * Returns the length of a two-digit month field.
+         *
+         * @return {@code 2} for two-digit months
+         */
+        @Override
+        public int estimateLength() {
+            return 2;
+        }
+
     }
 
     /**
      * A rule for formatting the hour in 12-hour format (1-12).
-     *
-     * @author Kimi Liu
      */
     private static class TwelveHourField implements NumberRule {
 
@@ -921,16 +897,6 @@ public class DatePattern {
          */
         TwelveHourField(final NumberRule rule) {
             mRule = rule;
-        }
-
-        /**
-         * Returns the estimated length of the 12-hour field.
-         *
-         * @return the estimated length
-         */
-        @Override
-        public int estimateLength() {
-            return mRule.estimateLength();
         }
 
         /**
@@ -961,12 +927,20 @@ public class DatePattern {
             mRule.appendTo(buffer, value);
         }
 
+        /**
+         * Returns the estimated length of the 12-hour field.
+         *
+         * @return the estimated length
+         */
+        @Override
+        public int estimateLength() {
+            return mRule.estimateLength();
+        }
+
     }
 
     /**
      * A rule for formatting the hour in 24-hour format (1-24).
-     *
-     * @author Kimi Liu
      */
     private static class TwentyFourHourField implements NumberRule {
 
@@ -982,16 +956,6 @@ public class DatePattern {
          */
         TwentyFourHourField(final NumberRule rule) {
             mRule = rule;
-        }
-
-        /**
-         * Returns the estimated length of the 24-hour field.
-         *
-         * @return the estimated length
-         */
-        @Override
-        public int estimateLength() {
-            return mRule.estimateLength();
         }
 
         /**
@@ -1022,12 +986,20 @@ public class DatePattern {
             mRule.appendTo(buffer, value);
         }
 
+        /**
+         * Returns the estimated length of the 24-hour field.
+         *
+         * @return the estimated length
+         */
+        @Override
+        public int estimateLength() {
+            return mRule.estimateLength();
+        }
+
     }
 
     /**
      * A rule for formatting the day of the week as a number (1=Monday...7=Sunday).
-     *
-     * @author Kimi Liu
      */
     private static class DayInWeekField implements NumberRule {
 
@@ -1043,16 +1015,6 @@ public class DatePattern {
          */
         DayInWeekField(final NumberRule rule) {
             mRule = rule;
-        }
-
-        /**
-         * Returns the estimated length of the day-in-week field.
-         *
-         * @return the estimated length
-         */
-        @Override
-        public int estimateLength() {
-            return mRule.estimateLength();
         }
 
         /**
@@ -1080,12 +1042,20 @@ public class DatePattern {
             mRule.appendTo(buffer, value);
         }
 
+        /**
+         * Returns the estimated length of the day-in-week field.
+         *
+         * @return the estimated length
+         */
+        @Override
+        public int estimateLength() {
+            return mRule.estimateLength();
+        }
+
     }
 
     /**
      * A rule for formatting the week-based year.
-     *
-     * @author Kimi Liu
      */
     private static class WeekYear implements NumberRule {
 
@@ -1101,16 +1071,6 @@ public class DatePattern {
          */
         WeekYear(final NumberRule rule) {
             mRule = rule;
-        }
-
-        /**
-         * Returns the estimated length of the week-based year field.
-         *
-         * @return the estimated length
-         */
-        @Override
-        public int estimateLength() {
-            return mRule.estimateLength();
         }
 
         /**
@@ -1141,12 +1101,20 @@ public class DatePattern {
             mRule.appendTo(buffer, value);
         }
 
+        /**
+         * Returns the estimated length of the week-based year field.
+         *
+         * @return the estimated length
+         */
+        @Override
+        public int estimateLength() {
+            return mRule.estimateLength();
+        }
+
     }
 
     /**
      * A rule for formatting the timezone name.
-     *
-     * @author Kimi Liu
      */
     private static class TimeZoneNameRule implements Rule {
 
@@ -1185,16 +1153,6 @@ public class DatePattern {
         }
 
         /**
-         * Returns the maximum length of the standard or daylight timezone name.
-         *
-         * @return the maximum length of the timezone names
-         */
-        @Override
-        public int estimateLength() {
-            return Math.max(mStandard.length(), mDaylight.length());
-        }
-
-        /**
          * Appends the timezone name (standard or daylight) to the buffer based on the calendar's DST offset.
          *
          * @param buffer   the buffer to append to
@@ -1211,12 +1169,20 @@ public class DatePattern {
             }
         }
 
+        /**
+         * Returns the maximum length of the standard or daylight timezone name.
+         *
+         * @return the maximum length of the timezone names
+         */
+        @Override
+        public int estimateLength() {
+            return Math.max(mStandard.length(), mDaylight.length());
+        }
+
     }
 
     /**
      * A rule for formatting the timezone as a numeric offset (e.g., +/-HHMM or +/-HH:mm).
-     *
-     * @author Kimi Liu
      */
     private static class TimeZoneNumberRule implements Rule {
 
@@ -1245,16 +1211,6 @@ public class DatePattern {
         }
 
         /**
-         * Returns the length of the timezone offset format.
-         *
-         * @return {@code 5} for the +/-HHMM or +/-HH:mm format
-         */
-        @Override
-        public int estimateLength() {
-            return 5;
-        }
-
-        /**
          * Appends the timezone offset to the buffer in +/-HHMM or +/-HH:mm format.
          *
          * @param buffer   the buffer to append to
@@ -1279,12 +1235,20 @@ public class DatePattern {
             appendDigits(buffer, minutes);
         }
 
+        /**
+         * Returns the length of the timezone offset format.
+         *
+         * @return {@code 5} for the +/-HHMM or +/-HH:mm format
+         */
+        @Override
+        public int estimateLength() {
+            return 5;
+        }
+
     }
 
     /**
      * A rule for formatting the timezone in ISO 8601 format.
-     *
-     * @author Kimi Liu
      */
     private static class Iso8601_Rule implements Rule {
 
@@ -1315,31 +1279,6 @@ public class DatePattern {
          */
         Iso8601_Rule(final int length) {
             this.length = length;
-        }
-
-        /**
-         * Selects an ISO 8601 offset rule for a pattern-token length.
-         *
-         * @param tokenLen number of consecutive {@code X} pattern letters
-         * @return matching offset rule
-         */
-        static Iso8601_Rule getRule(final int tokenLen) {
-            return switch (tokenLen) {
-                case 1 -> Iso8601_Rule.ISO8601_HOURS;
-                case 2 -> Iso8601_Rule.ISO8601_HOURS_MINUTES;
-                case 3 -> Iso8601_Rule.ISO8601_HOURS_COLON_MINUTES;
-                default -> throw new IllegalArgumentException("invalid number of X");
-            };
-        }
-
-        /**
-         * Returns the length of the ISO 8601 timezone format.
-         *
-         * @return the length of the format
-         */
-        @Override
-        public int estimateLength() {
-            return length;
         }
 
         /**
@@ -1374,12 +1313,35 @@ public class DatePattern {
             appendDigits(buffer, minutes);
         }
 
+        /**
+         * Returns the length of the ISO 8601 timezone format.
+         *
+         * @return the length of the format
+         */
+        @Override
+        public int estimateLength() {
+            return length;
+        }
+
+        /**
+         * Selects an ISO 8601 offset rule for a pattern-token length.
+         *
+         * @param tokenLen number of consecutive {@code X} pattern letters
+         * @return matching offset rule
+         */
+        static Iso8601_Rule getRule(final int tokenLen) {
+            return switch (tokenLen) {
+                case 1 -> Iso8601_Rule.ISO8601_HOURS;
+                case 2 -> Iso8601_Rule.ISO8601_HOURS_MINUTES;
+                case 3 -> Iso8601_Rule.ISO8601_HOURS_COLON_MINUTES;
+                default -> throw new IllegalArgumentException("invalid number of X");
+            };
+        }
+
     }
 
     /**
      * A composite key for caching timezone display names.
-     *
-     * @author Kimi Liu
      */
     private static class TimeZoneDisplayKey {
 
@@ -1413,16 +1375,6 @@ public class DatePattern {
         }
 
         /**
-         * Computes the hash code for this timezone display key.
-         *
-         * @return the hash code
-         */
-        @Override
-        public int hashCode() {
-            return (mStyle * 31 + mLocale.hashCode()) * 31 + mTimeZone.hashCode();
-        }
-
-        /**
          * Checks if this key is equal to another object.
          *
          * @param object the object to compare with
@@ -1437,6 +1389,16 @@ public class DatePattern {
                 return mTimeZone.equals(other.mTimeZone) && mStyle == other.mStyle && mLocale.equals(other.mLocale);
             }
             return false;
+        }
+
+        /**
+         * Computes the hash code for this timezone display key.
+         *
+         * @return the hash code
+         */
+        @Override
+        public int hashCode() {
+            return (mStyle * 31 + mLocale.hashCode()) * 31 + mTimeZone.hashCode();
         }
 
     }

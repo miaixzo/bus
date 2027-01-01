@@ -51,15 +51,6 @@ public abstract class ComputeIterator<T> implements Iterator<T> {
     }
 
     /**
-     * Computes the next element. Implement this method to define how the next element is generated. When
-     * {@link #hasNext()} is called, the element produced by this method is cached until {@link #next()} is called to
-     * retrieve it. Return {@code null} to indicate that there are no more elements to iterate.
-     *
-     * @return the next element, or {@code null} if the iteration has no more elements
-     */
-    protected abstract T computeNext();
-
-    /**
      * Returns {@code true} if the iteration has more elements. (In other words, returns {@code true} if {@link #next}
      * would return an element rather than throwing an exception.)
      *
@@ -106,6 +97,15 @@ public abstract class ComputeIterator<T> implements Iterator<T> {
     }
 
     /**
+     * Manually finishes the iterator, typically used for closing operations. After calling this method,
+     * {@link #hasNext()} will return {@code false} and {@link #next()} will throw {@link NoSuchElementException}.
+     */
+    public void finish() {
+        this.finished = true;
+        this.next = null;
+    }
+
+    /**
      * Resets the state for re-traversal.
      * <p>
      * Clears the 'finished' flag and the 'next' buffer, allowing the iterator to start over from the beginning.
@@ -116,12 +116,12 @@ public abstract class ComputeIterator<T> implements Iterator<T> {
     }
 
     /**
-     * Manually finishes the iterator, typically used for closing operations. After calling this method,
-     * {@link #hasNext()} will return {@code false} and {@link #next()} will throw {@link NoSuchElementException}.
+     * Computes the next element. Implement this method to define how the next element is generated. When
+     * {@link #hasNext()} is called, the element produced by this method is cached until {@link #next()} is called to
+     * retrieve it. Return {@code null} to indicate that there are no more elements to iterate.
+     *
+     * @return the next element, or {@code null} if the iteration has no more elements
      */
-    public void finish() {
-        this.finished = true;
-        this.next = null;
-    }
+    protected abstract T computeNext();
 
 }

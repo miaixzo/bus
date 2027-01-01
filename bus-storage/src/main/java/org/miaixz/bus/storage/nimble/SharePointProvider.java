@@ -148,142 +148,6 @@ public class SharePointProvider extends AbstractProvider {
     }
 
     /**
-     * Reads metadata for a file in the default SharePoint/OneDrive location.
-     *
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String fileName) {
-        return stat(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Reads metadata for a file using the provider's normal path-building rules.
-     *
-     * @param bucket   The storage location identifier.
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String bucket, String fileName) {
-        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-        return statKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
-    }
-
-    /**
-     * Reads metadata for an exact SharePoint/OneDrive object key.
-     *
-     * @param bucket    The storage location identifier.
-     * @param objectKey The exact object key.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> statKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-            Map<String, Object> metadata = getItemMetadata(bucket, objectKey, true);
-            if (metadata == null || metadata.containsKey("folder")) {
-                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
-                        .build();
-            }
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(toBlob(bucket, objectKey, metadata, null)).build();
-        } catch (Exception e) {
-            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        }
-    }
-
-    /**
-     * Opens a stream for a file in the default SharePoint/OneDrive location.
-     *
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String fileName) {
-        return stream(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Opens a stream for a file using the provider's normal path-building rules.
-     *
-     * @param bucket   The storage location identifier.
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String bucket, String fileName) {
-        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-        return streamKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
-    }
-
-    /**
-     * Opens a stream for an exact SharePoint/OneDrive object key.
-     *
-     * @param bucket    The storage location identifier.
-     * @param objectKey The exact object key.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> streamKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-            Map<String, Object> metadata = getItemMetadata(bucket, objectKey, true);
-            if (metadata == null || metadata.containsKey("folder")) {
-                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
-                        .build();
-            }
-
-            String apiPath = buildApiPath(bucket, objectKey);
-            String url = context.getEndpoint() + apiPath + ":/content";
-            Response response = get(url, header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + getAccessToken()));
-            if (response.code() == 401) {
-                response.close();
-                refreshAccessToken();
-                return streamKey(bucket, objectKey);
-            }
-            if (!response.successful()) {
-                Errors error = toError(response.code());
-                response.close();
-                return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-            }
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(toBlob(bucket, objectKey, metadata, stream(response))).build();
-        } catch (Exception e) {
-            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        }
-    }
-
-    /**
      * Downloads a file from the specified storage bucket and returns its content as a byte array.
      * <p>
      * <strong>Note:</strong> This method loads the entire file into memory. For large files, consider using
@@ -470,6 +334,87 @@ public class SharePointProvider extends AbstractProvider {
     }
 
     /**
+     * Removes a file from the default storage bucket.
+     *
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String fileName) {
+        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket.
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String fileName) {
+        return remove(bucket, Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket and path.
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param path     The storage path where the file is located.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String path, String fileName) {
+        try {
+            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+            String objectKey = Builder.buildObjectKey(prefix, path, fileName);
+            String apiPath = buildApiPath(bucket, objectKey);
+            String url = context.getEndpoint() + apiPath;
+
+            try (Response response = delete(
+                    url,
+                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + getAccessToken()))) {
+                if (!response.successful()) {
+                    if (response.code() == 401) {
+                        refreshAccessToken();
+                        return remove(bucket, path, fileName);
+                    }
+                    throw new IOException("Unexpected code " + response);
+                }
+
+                return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                        .build();
+            }
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    path,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Removes a file from the specified storage bucket based on its path.
+     *
+     * @param bucket The name of the storage bucket.
+     * @param path   The target path of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, Path path) {
+        return remove(bucket, path.toString(), Normal.EMPTY);
+    }
+
+    /**
      * Renames a file in the default storage bucket.
      *
      * @param oldName The current name of the file.
@@ -543,6 +488,142 @@ public class SharePointProvider extends AbstractProvider {
                     e);
             return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
                     .build();
+        }
+    }
+
+    /**
+     * Reads metadata for a file in the default SharePoint/OneDrive location.
+     *
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String fileName) {
+        return stat(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Reads metadata for a file using the provider's normal path-building rules.
+     *
+     * @param bucket   The storage location identifier.
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String bucket, String fileName) {
+        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+        return statKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
+    }
+
+    /**
+     * Reads metadata for an exact SharePoint/OneDrive object key.
+     *
+     * @param bucket    The storage location identifier.
+     * @param objectKey The exact object key.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> statKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+            Map<String, Object> metadata = getItemMetadata(bucket, objectKey, true);
+            if (metadata == null || metadata.containsKey("folder")) {
+                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
+                        .build();
+            }
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(toBlob(bucket, objectKey, metadata, null)).build();
+        } catch (Exception e) {
+            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+        }
+    }
+
+    /**
+     * Opens a stream for a file in the default SharePoint/OneDrive location.
+     *
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String fileName) {
+        return stream(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Opens a stream for a file using the provider's normal path-building rules.
+     *
+     * @param bucket   The storage location identifier.
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String bucket, String fileName) {
+        String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+        return streamKey(bucket, Builder.buildObjectKey(prefix, Normal.EMPTY, fileName));
+    }
+
+    /**
+     * Opens a stream for an exact SharePoint/OneDrive object key.
+     *
+     * @param bucket    The storage location identifier.
+     * @param objectKey The exact object key.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> streamKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+            Map<String, Object> metadata = getItemMetadata(bucket, objectKey, true);
+            if (metadata == null || metadata.containsKey("folder")) {
+                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
+                        .build();
+            }
+
+            String apiPath = buildApiPath(bucket, objectKey);
+            String url = context.getEndpoint() + apiPath + ":/content";
+            Response response = get(url, header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + getAccessToken()));
+            if (response.code() == 401) {
+                response.close();
+                refreshAccessToken();
+                return streamKey(bucket, objectKey);
+            }
+            if (!response.successful()) {
+                Errors error = toError(response.code());
+                response.close();
+                return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+            }
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(toBlob(bucket, objectKey, metadata, stream(response))).build();
+        } catch (Exception e) {
+            Errors error = StringKit.containsIgnoreCase(e.getMessage(), "404") ? ErrorCode._113008 : ErrorCode._113010;
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
         }
     }
 
@@ -662,126 +743,6 @@ public class SharePointProvider extends AbstractProvider {
     }
 
     /**
-     * Removes a file from the default storage bucket.
-     *
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String fileName) {
-        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket.
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String fileName) {
-        return remove(bucket, Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket and path.
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param path     The storage path where the file is located.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String path, String fileName) {
-        try {
-            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-            String objectKey = Builder.buildObjectKey(prefix, path, fileName);
-            String apiPath = buildApiPath(bucket, objectKey);
-            String url = context.getEndpoint() + apiPath;
-
-            try (Response response = delete(
-                    url,
-                    header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + getAccessToken()))) {
-                if (!response.successful()) {
-                    if (response.code() == 401) {
-                        refreshAccessToken();
-                        return remove(bucket, path, fileName);
-                    }
-                    throw new IOException("Unexpected code " + response);
-                }
-
-                return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                        .build();
-            }
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    path,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Removes a file from the specified storage bucket based on its path.
-     *
-     * @param bucket The name of the storage bucket.
-     * @param path   The target path of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, Path path) {
-        return remove(bucket, path.toString(), Normal.EMPTY);
-    }
-
-    /**
-     * Obtains a valid access token, refreshing it if necessary.
-     *
-     * @return The current valid access token.
-     * @throws IOException If token acquisition fails.
-     */
-    private String getAccessToken() throws IOException {
-        if (accessToken == null || System.currentTimeMillis() >= tokenExpireTime) {
-            refreshAccessToken();
-        }
-        return accessToken;
-    }
-
-    /**
-     * Refreshes the OAuth 2.0 access token using client credentials flow.
-     *
-     * @throws IOException If token refresh fails.
-     */
-    private void refreshAccessToken() throws IOException {
-        String tokenUrl = TOKEN_ENDPOINT.replace("{tenant}", context.getRegion());
-
-        String requestBody = String.format(
-                "client_id=%s&client_secret=%s&scope=%s&grant_type=client_credentials",
-                URLEncoder.encode(context.getAccessKey(), Charset.UTF_8),
-                URLEncoder.encode(context.getSecretKey(), Charset.UTF_8),
-                URLEncoder.encode("https://graph.microsoft.com/.default", Charset.UTF_8));
-
-        try (Response response = post(tokenUrl, requestBody, MediaType.APPLICATION_FORM_URLENCODED)) {
-            if (!response.successful()) {
-                throw new IOException("Failed to obtain access token: " + response.code());
-            }
-
-            Map<String, Object> jsonMap = JsonKit.toMap(response.text());
-            this.accessToken = (String) jsonMap.get("access_token");
-            int expiresIn = ((Number) jsonMap.get("expires_in")).intValue();
-            this.tokenExpireTime = System.currentTimeMillis() + (expiresIn - 300) * 1000L;
-        }
-    }
-
-    /**
      * Builds the Microsoft Graph API path for a file operation. Supports SharePoint sites, document libraries, and
      * OneDrive for Business.
      * <p>
@@ -827,84 +788,6 @@ public class SharePointProvider extends AbstractProvider {
 
         // Folder ID or item ID (fallback)
         return "/me/drive/items/" + bucket + ":/" + filePath;
-    }
-
-    /**
-     * Reads Microsoft Graph item metadata for an object key.
-     *
-     * @param bucket    The storage location identifier.
-     * @param objectKey The object key.
-     * @param retry     Whether to refresh token and retry on authentication failure.
-     * @return The item metadata, or {@code null} if not found.
-     * @throws IOException If metadata lookup fails.
-     */
-    private Map<String, Object> getItemMetadata(String bucket, String objectKey, boolean retry) throws IOException {
-        String apiPath = buildApiPath(bucket, objectKey);
-        String url = context.getEndpoint() + apiPath + "?$select=id,name,size,lastModifiedDateTime,file,folder";
-        try (Response response = get(
-                url,
-                header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + getAccessToken()))) {
-            if (response.code() == 401 && retry) {
-                refreshAccessToken();
-                return getItemMetadata(bucket, objectKey, false);
-            }
-            if (response.code() == 404) {
-                return null;
-            }
-            if (!response.successful()) {
-                throw new IOException("Metadata failed: " + response.code());
-            }
-            return JsonKit.toMap(response.text());
-        }
-    }
-
-    /**
-     * Converts Microsoft Graph metadata to a storage blob.
-     *
-     * @param bucket      The storage location identifier.
-     * @param objectKey   The requested object key.
-     * @param metadata    The Microsoft Graph metadata.
-     * @param inputStream The optional file stream.
-     * @return The storage blob.
-     */
-    private Blob toBlob(String bucket, String objectKey, Map<String, Object> metadata, InputStream inputStream) {
-        Map<String, Object> extend = new HashMap<>();
-        extend.put("id", metadata.get("id"));
-        extend.put("lastModified", metadata.get("lastModifiedDateTime"));
-        extend.put("file", metadata.get("file"));
-
-        String mimeType = null;
-        String hash = null;
-        Object fileNodeObject = metadata.get("file");
-        if (fileNodeObject instanceof Map<?, ?> fileNode) {
-            Object mimeTypeObject = fileNode.get("mimeType");
-            mimeType = mimeTypeObject == null ? null : String.valueOf(mimeTypeObject);
-            Object hashesObject = fileNode.get("hashes");
-            if (hashesObject instanceof Map<?, ?> hashes) {
-                Object quickXorHash = hashes.get("quickXorHash");
-                hash = quickXorHash == null ? null : String.valueOf(quickXorHash);
-            }
-        }
-
-        return Blob.builder().inputStream(inputStream).bucket(bucket).key(objectKey).name((String) metadata.get("name"))
-                .path(objectKey).size(metadata.get("size") == null ? Symbol.ZERO : String.valueOf(metadata.get("size")))
-                .type(mimeType).hash(hash).extend(extend).build();
-    }
-
-    /**
-     * Maps HTTP status codes to storage errors.
-     *
-     * @param code The HTTP status code.
-     * @return The storage error.
-     */
-    private Errors toError(int code) {
-        if (code == 401 || code == 403) {
-            return ErrorCode._113007;
-        }
-        if (code == 404) {
-            return ErrorCode._113008;
-        }
-        return ErrorCode._113010;
     }
 
     /**
@@ -980,6 +863,123 @@ public class SharePointProvider extends AbstractProvider {
 
         return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
                 .data(Blob.builder().name(fileName).path(objectKey).build()).build();
+    }
+
+    /**
+     * Obtains a valid access token, refreshing it if necessary.
+     *
+     * @return The current valid access token.
+     * @throws IOException If token acquisition fails.
+     */
+    private String getAccessToken() throws IOException {
+        if (accessToken == null || System.currentTimeMillis() >= tokenExpireTime) {
+            refreshAccessToken();
+        }
+        return accessToken;
+    }
+
+    /**
+     * Reads Microsoft Graph item metadata for an object key.
+     *
+     * @param bucket    The storage location identifier.
+     * @param objectKey The object key.
+     * @param retry     Whether to refresh token and retry on authentication failure.
+     * @return The item metadata, or {@code null} if not found.
+     * @throws IOException If metadata lookup fails.
+     */
+    private Map<String, Object> getItemMetadata(String bucket, String objectKey, boolean retry) throws IOException {
+        String apiPath = buildApiPath(bucket, objectKey);
+        String url = context.getEndpoint() + apiPath + "?$select=id,name,size,lastModifiedDateTime,file,folder";
+        try (Response response = get(
+                url,
+                header(Http.Header.AUTHORIZATION, Http.Auth.BEARER_PREFIX + getAccessToken()))) {
+            if (response.code() == 401 && retry) {
+                refreshAccessToken();
+                return getItemMetadata(bucket, objectKey, false);
+            }
+            if (response.code() == 404) {
+                return null;
+            }
+            if (!response.successful()) {
+                throw new IOException("Metadata failed: " + response.code());
+            }
+            return JsonKit.toMap(response.text());
+        }
+    }
+
+    /**
+     * Refreshes the OAuth 2.0 access token using client credentials flow.
+     *
+     * @throws IOException If token refresh fails.
+     */
+    private void refreshAccessToken() throws IOException {
+        String tokenUrl = TOKEN_ENDPOINT.replace("{tenant}", context.getRegion());
+
+        String requestBody = String.format(
+                "client_id=%s&client_secret=%s&scope=%s&grant_type=client_credentials",
+                URLEncoder.encode(context.getAccessKey(), Charset.UTF_8),
+                URLEncoder.encode(context.getSecretKey(), Charset.UTF_8),
+                URLEncoder.encode("https://graph.microsoft.com/.default", Charset.UTF_8));
+
+        try (Response response = post(tokenUrl, requestBody, MediaType.APPLICATION_FORM_URLENCODED)) {
+            if (!response.successful()) {
+                throw new IOException("Failed to obtain access token: " + response.code());
+            }
+
+            Map<String, Object> jsonMap = JsonKit.toMap(response.text());
+            this.accessToken = (String) jsonMap.get("access_token");
+            int expiresIn = ((Number) jsonMap.get("expires_in")).intValue();
+            this.tokenExpireTime = System.currentTimeMillis() + (expiresIn - 300) * 1000L;
+        }
+    }
+
+    /**
+     * Converts Microsoft Graph metadata to a storage blob.
+     *
+     * @param bucket      The storage location identifier.
+     * @param objectKey   The requested object key.
+     * @param metadata    The Microsoft Graph metadata.
+     * @param inputStream The optional file stream.
+     * @return The storage blob.
+     */
+    private Blob toBlob(String bucket, String objectKey, Map<String, Object> metadata, InputStream inputStream) {
+        Map<String, Object> extend = new HashMap<>();
+        extend.put("id", metadata.get("id"));
+        extend.put("lastModified", metadata.get("lastModifiedDateTime"));
+        extend.put("file", metadata.get("file"));
+
+        String mimeType = null;
+        String hash = null;
+        Object fileNodeObject = metadata.get("file");
+        if (fileNodeObject instanceof Map<?, ?> fileNode) {
+            Object mimeTypeObject = fileNode.get("mimeType");
+            mimeType = mimeTypeObject == null ? null : String.valueOf(mimeTypeObject);
+            Object hashesObject = fileNode.get("hashes");
+            if (hashesObject instanceof Map<?, ?> hashes) {
+                Object quickXorHash = hashes.get("quickXorHash");
+                hash = quickXorHash == null ? null : String.valueOf(quickXorHash);
+            }
+        }
+
+        return Blob.builder().inputStream(inputStream).bucket(bucket).key(objectKey).name((String) metadata.get("name"))
+                .path(objectKey).size(metadata.get("size") == null ? Symbol.ZERO : String.valueOf(metadata.get("size")))
+                .type(mimeType).hash(hash).extend(extend).build();
+    }
+
+    /**
+     * Maps HTTP status codes to storage errors.
+     *
+     * @param code The HTTP status code.
+     * @return The storage error.
+     */
+    private Errors toError(int code) {
+        if (code == 401 || code == 403) {
+            return ErrorCode._113007;
+        }
+        if (code == 404) {
+            return ErrorCode._113008;
+        }
+        return ErrorCode._113010;
     }
 
 }

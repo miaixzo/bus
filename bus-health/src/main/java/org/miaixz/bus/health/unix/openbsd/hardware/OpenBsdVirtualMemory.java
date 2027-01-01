@@ -19,14 +19,18 @@
 */
 package org.miaixz.bus.health.unix.openbsd.hardware;
 
-import org.miaixz.bus.core.center.function.SupplierX;
+import java.util.List;
 
+import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.center.regex.Pattern;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Triplet;
 import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractVirtualMemory;
+import org.miaixz.bus.health.unix.bsd.Vmstat;
 
 /**
  * Memory info on OpenBSD
@@ -44,13 +48,13 @@ final class OpenBsdVirtualMemory extends AbstractVirtualMemory {
     /**
      * The usedTotalPgin value.
      */
-    private final SupplierX<Triplet<Integer, Integer, Integer>> usedTotalPgin = Memoizer
+    private final SupplierX<Triplet<Long, Long, Long>> usedTotalPgin = Memoizer
             .memoize(OpenBsdVirtualMemory::queryVmstat, Memoizer.defaultExpiration());
 
     /**
      * The pgout value.
      */
-    private final SupplierX<Integer> pgout = Memoizer
+    private final SupplierX<Long> pgout = Memoizer
             .memoize(OpenBsdVirtualMemory::queryUvm, Memoizer.defaultExpiration());
 
     /**
@@ -63,48 +67,23 @@ final class OpenBsdVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Queries the vmstat.
+     * Returns the swap pages in.
      *
-     * @return the query vmstat result
-     */
-    private static Triplet<Integer, Integer, Integer> queryVmstat() {
-        int used = 0;
-        int total = 0;
-        int swapIn = 0;
-        for (String line : Executor.runNative("vmstat -s")) {
-            if (line.contains("swap pages in use")) {
-                used = Parsing.getFirstIntValue(line);
-            } else if (line.contains("swap pages")) {
-                total = Parsing.getFirstIntValue(line);
-            } else if (line.contains("pagein operations")) {
-                swapIn = Parsing.getFirstIntValue(line);
-            }
-        }
-        return Triplet.of(used, total, swapIn);
-    }
-
-    /**
-     * Queries the uvm.
-     *
-     * @return the query uvm result
-     */
-    private static int queryUvm() {
-        for (String line : Executor.runNative("systat -ab uvm")) {
-            if (line.contains("pdpageouts")) {
-                return Parsing.getFirstIntValue(line);
-            }
-        }
-        return 0;
-    }
-
-    /**
-     * Returns the swap used.
-     *
-     * @return the get swap used result
+     * @return the get swap pages in result
      */
     @Override
-    public long getSwapUsed() {
-        return usedTotalPgin.get().getLeft() * global.getPageSize();
+    public long getSwapPagesIn() {
+        return usedTotalPgin.get().getRight();
+    }
+
+    /**
+     * Returns the swap pages out.
+     *
+     * @return the get swap pages out result
+     */
+    @Override
+    public long getSwapPagesOut() {
+        return pgout.get();
     }
 
     /**
@@ -118,13 +97,13 @@ final class OpenBsdVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Returns the virtual max.
+     * Returns the swap used.
      *
-     * @return the get virtual max result
+     * @return the get swap used result
      */
     @Override
-    public long getVirtualMax() {
-        return this.global.getTotal() + getSwapTotal();
+    public long getSwapUsed() {
+        return usedTotalPgin.get().getLeft() * global.getPageSize();
     }
 
     /**
@@ -138,23 +117,82 @@ final class OpenBsdVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Returns the swap pages in.
+     * Returns the virtual max.
      *
-     * @return the get swap pages in result
+     * @return the get virtual max result
      */
     @Override
-    public long getSwapPagesIn() {
-        return usedTotalPgin.get().getRight() * global.getPageSize();
+    public long getVirtualMax() {
+        return this.global.getTotal() + getSwapTotal();
     }
 
     /**
-     * Returns the swap pages out.
+     * Reads the value immediately preceding a named counter in batch UVM output.
      *
-     * @return the get swap pages out result
+     * @param lines the batch output
+     * @param name  the counter name
+     * @return the counter value, or zero when absent or blank
      */
-    @Override
-    public long getSwapPagesOut() {
-        return pgout.get() * global.getPageSize();
+    static long parseUvmCounter(List<String> lines, String name) {
+        for (String line : lines) {
+            String[] tokens = Pattern.SPACES_PATTERN.split(line.trim());
+            for (int index = Normal._0; index < tokens.length; index++) {
+                if (tokens[index].equalsIgnoreCase(name)) {
+                    return index == Normal._0 ? 0L : Parsing.parseLongOrDefault(tokens[index - Normal._1], 0L);
+                }
+            }
+        }
+        return 0L;
+    }
+
+    /**
+     * Reads the used and total swap pages and the page-in operation count.
+     *
+     * @param lines the output of {@code vmstat -s}
+     * @return the three swap counters
+     */
+    static Triplet<Long, Long, Long> parseVmstat(List<String> lines) {
+        long used = 0L;
+        long total = 0L;
+        long swapIn = 0L;
+        for (String line : lines) {
+            if (line.contains("swap pages in use")) {
+                used = parseLeadingCount(line);
+            } else if (line.contains("swap pages")) {
+                total = parseLeadingCount(line);
+            } else if (line.contains("pagein operations")) {
+                swapIn = parseLeadingCount(line);
+            }
+        }
+        return Triplet.of(used, total, swapIn);
+    }
+
+    /**
+     * Parses a count at the beginning of a vmstat row.
+     *
+     * @param line the vmstat row
+     * @return the count, or zero when unavailable
+     */
+    private static long parseLeadingCount(String line) {
+        return Parsing.parseLongOrDefault(Pattern.SPACES_PATTERN.split(line.trim(), Normal._2)[Normal._0], 0L);
+    }
+
+    /**
+     * Queries the uvm.
+     *
+     * @return the query uvm result
+     */
+    private static long queryUvm() {
+        return parseUvmCounter(Executor.runNative("systat -ab -w 200 uvm"), "pdpageouts");
+    }
+
+    /**
+     * Queries the vmstat.
+     *
+     * @return the query vmstat result
+     */
+    private static Triplet<Long, Long, Long> queryVmstat() {
+        return parseVmstat(Vmstat.querySummary());
     }
 
 }

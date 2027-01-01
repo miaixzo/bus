@@ -102,143 +102,14 @@ public class PersonalAccessToken implements Serializable {
     }
 
     /**
-     * Returns the user id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getUserId() {
-        return userId;
-    }
-
-    /**
-     * Sets the user id.
-     *
-     * @param userId the user id value
-     */
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    /**
-     * Returns the scopes.
-     *
-     * @return the result
-     */
-
-    public List<Constants.ProjectAccessTokenScope> getScopes() {
-        return scopes;
-    }
-
-    /**
-     * Sets the scopes.
-     *
-     * @param scopes the scopes value
-     */
-
-    public void setScopes(List<Constants.ProjectAccessTokenScope> scopes) {
-        this.scopes = scopes;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns the expires at.
-     *
-     * @return the result
-     */
-
-    public Date getExpiresAt() {
-        return expiresAt;
-    }
-
-    /**
-     * Sets the expires at.
-     *
-     * @param expiredAt the expired at value
-     */
-
-    public void setExpiresAt(Date expiredAt) {
-        this.expiresAt = expiredAt;
-    }
-
-    /**
-     * Returns the id.
-     *
-     * @return the result
-     */
-
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns whether the active is enabled.
-     *
-     * @return the result
-     */
-
-    public Boolean isActive() {
-        return active;
-    }
-
-    /**
-     * Sets the active.
-     *
-     * @param active the active value
-     */
-
-    public void setActive(Boolean active) {
-        this.active = active;
+    @Override
+    public String toString() {
+        return JacksonJson.toJsonString(this);
     }
 
     /**
@@ -252,33 +123,33 @@ public class PersonalAccessToken implements Serializable {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns whether the revoked is enabled.
+     * Returns the description.
      *
      * @return the result
      */
 
-    public Boolean isRevoked() {
-        return revoked;
+    public String getDescription() {
+        return description;
     }
 
     /**
-     * Sets the revoked.
+     * Returns the expires at.
      *
-     * @param revoked the revoked value
+     * @return the result
      */
 
-    public void setRevoked(Boolean revoked) {
-        this.revoked = revoked;
+    public Date getExpiresAt() {
+        return expiresAt;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -292,13 +163,23 @@ public class PersonalAccessToken implements Serializable {
     }
 
     /**
-     * Sets the last used at.
+     * Returns the name.
      *
-     * @param lastUsedAt the last used at value
+     * @return the result
      */
 
-    public void setLastUsedAt(Date lastUsedAt) {
-        this.lastUsedAt = lastUsedAt;
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the scopes.
+     *
+     * @return the result
+     */
+
+    public List<Constants.ProjectAccessTokenScope> getScopes() {
+        return scopes;
     }
 
     /**
@@ -312,6 +193,126 @@ public class PersonalAccessToken implements Serializable {
     }
 
     /**
+     * Returns the user id.
+     *
+     * @return the result
+     */
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    /**
+     * Returns whether the active is enabled.
+     *
+     * @return the result
+     */
+
+    public Boolean isActive() {
+        return active;
+    }
+
+    /**
+     * Returns whether the revoked is enabled.
+     *
+     * @return the result
+     */
+
+    public Boolean isRevoked() {
+        return revoked;
+    }
+
+    /**
+     * Sets the active.
+     *
+     * @param active the active value
+     */
+
+    public void setActive(Boolean active) {
+        this.active = active;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the expires at.
+     *
+     * @param expiredAt the expired at value
+     */
+
+    public void setExpiresAt(Date expiredAt) {
+        this.expiresAt = expiredAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the last used at.
+     *
+     * @param lastUsedAt the last used at value
+     */
+
+    public void setLastUsedAt(Date lastUsedAt) {
+        this.lastUsedAt = lastUsedAt;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the revoked.
+     *
+     * @param revoked the revoked value
+     */
+
+    public void setRevoked(Boolean revoked) {
+        this.revoked = revoked;
+    }
+
+    /**
+     * Sets the scopes.
+     *
+     * @param scopes the scopes value
+     */
+
+    public void setScopes(List<Constants.ProjectAccessTokenScope> scopes) {
+        this.scopes = scopes;
+    }
+
+    /**
      * Sets the token.
      *
      * @param token the token value
@@ -322,14 +323,13 @@ public class PersonalAccessToken implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the user id.
      *
-     * @return the result
+     * @param userId the user id value
      */
 
-    @Override
-    public String toString() {
-        return JacksonJson.toJsonString(this);
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
 }

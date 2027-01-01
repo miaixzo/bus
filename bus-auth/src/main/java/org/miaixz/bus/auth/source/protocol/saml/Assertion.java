@@ -80,17 +80,23 @@ public record Assertion(String version, String id, Instant issueInstant, Issuer 
     }
 
     /**
-     * Validates an assertion XML ID as NCName.
+     * Returns a defensive copy of optional Advice XML.
      *
-     * @param value assertion ID lexical value
-     * @return validated non-blank XML NCName
+     * @return optional copied Advice bytes
      */
-    private static String ncName(final String value) {
-        final String actual = Assert.notBlank(value, "SAML Assertion ID must not be blank");
-        if (!actual.matches("[A-Za-z_][A-Za-z0-9._-]*")) {
-            throw new ValidateException("SAML Assertion ID must be an XML NCName");
-        }
-        return actual;
+    @Override
+    public Optional<byte[]> advice() {
+        return copy(advice);
+    }
+
+    /**
+     * Returns a defensive copy of the optional XML Signature.
+     *
+     * @return optional copied Signature bytes
+     */
+    @Override
+    public Optional<byte[]> signature() {
+        return copy(signature);
     }
 
     /**
@@ -121,39 +127,23 @@ public record Assertion(String version, String id, Instant issueInstant, Issuer 
     }
 
     /**
-     * Returns a defensive copy of the optional XML Signature.
+     * Validates an assertion XML ID as NCName.
      *
-     * @return optional copied Signature bytes
+     * @param value assertion ID lexical value
+     * @return validated non-blank XML NCName
      */
-    @Override
-    public Optional<byte[]> signature() {
-        return copy(signature);
-    }
-
-    /**
-     * Returns a defensive copy of optional Advice XML.
-     *
-     * @return optional copied Advice bytes
-     */
-    @Override
-    public Optional<byte[]> advice() {
-        return copy(advice);
-    }
-
-    /**
-     * Seals the standard assertion statement variants represented by this assertion model.
-     *
-     * @author Kimi Liu
-     */
-    public interface StatementContent {
-
+    private static String ncName(final String value) {
+        final String actual = Assert.notBlank(value, "SAML Assertion ID must not be blank");
+        if (!actual.matches("[A-Za-z_][A-Za-z0-9._-]*")) {
+            throw new ValidateException("SAML Assertion ID must be an XML NCName");
+        }
+        return actual;
     }
 
     /**
      * Wraps one typed {@code AuthnStatement}.
      *
      * @param statement authentication statement
-     * @author Kimi Liu
      */
     public record AuthenticationStatement(AuthnStatement statement) implements StatementContent {
 
@@ -172,7 +162,6 @@ public record Assertion(String version, String id, Instant issueInstant, Issuer 
      * Wraps one typed {@code AttributeStatement}.
      *
      * @param statement attribute statement
-     * @author Kimi Liu
      */
     public record AttributesStatement(AttributeStatement statement) implements StatementContent {
 
@@ -191,7 +180,6 @@ public record Assertion(String version, String id, Instant issueInstant, Issuer 
      * Preserves a standard generic or authorization-decision statement without assigning runtime processing semantics.
      *
      * @param xml complete secure namespace-aware statement element bytes
-     * @author Kimi Liu
      */
     public record OtherStatement(byte[] xml) implements StatementContent {
 
@@ -219,6 +207,13 @@ public record Assertion(String version, String id, Instant issueInstant, Issuer 
         public byte[] xml() {
             return xml.clone();
         }
+
+    }
+
+    /**
+     * Seals the standard assertion statement variants represented by this assertion model.
+     */
+    public interface StatementContent {
 
     }
 

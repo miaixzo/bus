@@ -27,7 +27,7 @@ import java.util.Objects;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the DateRange type.
+ * Represents a date and time range and checks containment and range validity.
  *
  * @author Kimi Liu
  */
@@ -55,43 +55,6 @@ public class DateRange implements Serializable {
     public DateRange(Date start, Date end) {
         this.start = start;
         this.end = end;
-    }
-
-    /**
-     * Gets the start date.
-     *
-     * @return the start date.
-     */
-    public Date getStartDate() {
-        return start;
-    }
-
-    /**
-     * Gets the end date.
-     *
-     * @return the end date.
-     */
-    public Date getEndDate() {
-        return end;
-    }
-
-    /**
-     * Determines whether start date exeeds end date.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isStartDateExeedsEndDate() {
-        return start != null && end != null && start.after(end);
-    }
-
-    /**
-     * Executes the contains operation.
-     *
-     * @param when the when.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean contains(Date when) {
-        return !(start != null && start.after(when) || end != null && end.before(when));
     }
 
     /**
@@ -134,6 +97,43 @@ public class DateRange implements Serializable {
     @Override
     public String toString() {
         return Symbol.BRACKET_LEFT + start + ", " + end + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Executes the contains operation.
+     *
+     * @param when the when.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean contains(Date when) {
+        return !(start != null && start.after(when) || end != null && end.before(when));
+    }
+
+    /**
+     * Gets the end date.
+     *
+     * @return the end date.
+     */
+    public Date getEndDate() {
+        return end;
+    }
+
+    /**
+     * Gets the start date.
+     *
+     * @return the start date.
+     */
+    public Date getStartDate() {
+        return start;
+    }
+
+    /**
+     * Determines whether start date exeeds end date.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isStartDateExeedsEndDate() {
+        return start != null && end != null && start.after(end);
     }
 
 }

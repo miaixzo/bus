@@ -68,17 +68,6 @@ public class NonceCache extends AuthCache<NonceCache.Nonce> {
     }
 
     /**
-     * Stores a one-time nonce binding when the digest key is absent.
-     *
-     * @param key   purpose-local nonce digest
-     * @param value nonce binding and expiry instant
-     * @return stage containing whether the nonce was stored
-     */
-    public CompletionStage<Boolean> issue(final String key, final ExpiringValue<Nonce> value) {
-        return super.doIssue(key, value);
-    }
-
-    /**
      * Atomically consumes a one-time nonce binding.
      *
      * @param key purpose-local nonce digest
@@ -99,11 +88,21 @@ public class NonceCache extends AuthCache<NonceCache.Nonce> {
     }
 
     /**
+     * Stores a one-time nonce binding when the digest key is absent.
+     *
+     * @param key   purpose-local nonce digest
+     * @param value nonce binding and expiry instant
+     * @return stage containing whether the nonce was stored
+     */
+    public CompletionStage<Boolean> issue(final String key, final ExpiringValue<Nonce> value) {
+        return super.doIssue(key, value);
+    }
+
+    /**
      * Binds an opaque OpenID Connect nonce to the Source that issued it.
      *
      * @param sourceId registered OpenID Connect Source identifier
      * @param nonce    opaque nonce value expected in the ID Token
-     * @author Kimi Liu
      */
     public record Nonce(String sourceId, String nonce) implements Serializable {
 

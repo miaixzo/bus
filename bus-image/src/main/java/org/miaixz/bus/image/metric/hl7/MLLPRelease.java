@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric.hl7;
 
 /**
- * Defines the MLLPRelease values.
+ * Supported MLLP transport releases, distinguishing basic framing from release 2 acknowledgment handling.
  *
  * @author Kimi Liu
  */

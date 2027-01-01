@@ -26,7 +26,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the ConfigurationChanges type.
+ * Collects configuration object changes and optionally records detailed attribute-level differences.
  *
  * @author Kimi Liu
  */
@@ -52,15 +52,29 @@ public class ConfigurationChanges {
     }
 
     /**
-     * Executes the nullify if not verbose operation.
+     * Executes the add operation.
      *
-     * @param <T>    the object type
-     * @param diffs  the diffs.
      * @param object the object.
+     */
+    public void add(ModifiedObject object) {
+        objects.add(object);
+    }
+
+    /**
+     * Adds the modified object.
+     *
+     * @param diffs      the diffs.
+     * @param dn         the dn.
+     * @param changeType the change type.
      * @return the operation result.
      */
-    public static <T> T nullifyIfNotVerbose(ConfigurationChanges diffs, T object) {
-        return diffs != null && diffs.isVerbose() ? object : null;
+    public static ModifiedObject addModifiedObject(ConfigurationChanges diffs, String dn, ChangeType changeType) {
+        if (diffs == null)
+            return null;
+
+        ModifiedObject object = new ModifiedObject(dn, changeType);
+        diffs.add(object);
+        return object;
     }
 
     /**
@@ -84,59 +98,6 @@ public class ConfigurationChanges {
     }
 
     /**
-     * Adds the modified object.
-     *
-     * @param diffs      the diffs.
-     * @param dn         the dn.
-     * @param changeType the change type.
-     * @return the operation result.
-     */
-    public static ModifiedObject addModifiedObject(ConfigurationChanges diffs, String dn, ChangeType changeType) {
-        if (diffs == null)
-            return null;
-
-        ModifiedObject object = new ModifiedObject(dn, changeType);
-        diffs.add(object);
-        return object;
-    }
-
-    /**
-     * Removes the last if empty.
-     *
-     * @param diffs  the diffs.
-     * @param object the object.
-     */
-    public static void removeLastIfEmpty(ConfigurationChanges diffs, ModifiedObject object) {
-        if (object != null && object.isEmpty())
-            diffs.removeLast();
-    }
-
-    /**
-     * Removes the last.
-     */
-    private void removeLast() {
-        objects.remove(objects.size() - 1);
-    }
-
-    /**
-     * Executes the modified objects operation.
-     *
-     * @return the operation result.
-     */
-    public List<ModifiedObject> modifiedObjects() {
-        return objects;
-    }
-
-    /**
-     * Executes the add operation.
-     *
-     * @param object the object.
-     */
-    public void add(ModifiedObject object) {
-        objects.add(object);
-    }
-
-    /**
      * Determines whether empty.
      *
      * @return true if the condition is met; otherwise false.
@@ -152,6 +113,38 @@ public class ConfigurationChanges {
      */
     public boolean isVerbose() {
         return verbose;
+    }
+
+    /**
+     * Executes the modified objects operation.
+     *
+     * @return the operation result.
+     */
+    public List<ModifiedObject> modifiedObjects() {
+        return objects;
+    }
+
+    /**
+     * Executes the nullify if not verbose operation.
+     *
+     * @param <T>    the object type
+     * @param diffs  the diffs.
+     * @param object the object.
+     * @return the operation result.
+     */
+    public static <T> T nullifyIfNotVerbose(ConfigurationChanges diffs, T object) {
+        return diffs != null && diffs.isVerbose() ? object : null;
+    }
+
+    /**
+     * Removes the last if empty.
+     *
+     * @param diffs  the diffs.
+     * @param object the object.
+     */
+    public static void removeLastIfEmpty(ConfigurationChanges diffs, ModifiedObject object) {
+        if (object != null && object.isEmpty())
+            diffs.removeLast();
     }
 
     /**
@@ -179,9 +172,14 @@ public class ConfigurationChanges {
     }
 
     /**
-     * Defines the ChangeType values.
-     *
-     * @author Kimi Liu
+     * Removes the last.
+     */
+    private void removeLast() {
+        objects.remove(objects.size() - 1);
+    }
+
+    /**
+     * Creation, update and deletion operations recorded for configuration objects.
      */
     public enum ChangeType {
         /**
@@ -200,9 +198,7 @@ public class ConfigurationChanges {
     }
 
     /**
-     * Represents the ModifiedAttribute type.
-     *
-     * @author Kimi Liu
+     * Added and removed values recorded for one modified configuration attribute.
      */
     public static class ModifiedAttribute {
 
@@ -244,30 +240,12 @@ public class ConfigurationChanges {
         }
 
         /**
-         * Executes the name operation.
-         *
-         * @return the operation result.
-         */
-        public String name() {
-            return name;
-        }
-
-        /**
          * Adds the ed values.
          *
          * @return the operation result.
          */
         public List<Object> addedValues() {
             return addedValues;
-        }
-
-        /**
-         * Removes the d values.
-         *
-         * @return the operation result.
-         */
-        public List<Object> removedValues() {
-            return removedValues;
         }
 
         /**
@@ -278,6 +256,24 @@ public class ConfigurationChanges {
         public void addValue(Object value) {
             if (value != null && !removedValues.remove(value))
                 addedValues.add(value);
+        }
+
+        /**
+         * Executes the name operation.
+         *
+         * @return the operation result.
+         */
+        public String name() {
+            return name;
+        }
+
+        /**
+         * Removes the d values.
+         *
+         * @return the operation result.
+         */
+        public List<Object> removedValues() {
+            return removedValues;
         }
 
         /**
@@ -293,9 +289,7 @@ public class ConfigurationChanges {
     }
 
     /**
-     * Represents the ModifiedObject type.
-     *
-     * @author Kimi Liu
+     * A changed configuration object identified by its distinguished name, operation and attribute differences.
      */
     public static class ModifiedObject {
 
@@ -326,12 +320,12 @@ public class ConfigurationChanges {
         }
 
         /**
-         * Executes the dn operation.
+         * Executes the add operation.
          *
-         * @return the operation result.
+         * @param attribute the attribute.
          */
-        public String dn() {
-            return dn;
+        public void add(ModifiedAttribute attribute) {
+            this.attributes.add(attribute);
         }
 
         /**
@@ -341,6 +335,15 @@ public class ConfigurationChanges {
          */
         public ChangeType changeType() {
             return changeType;
+        }
+
+        /**
+         * Executes the dn operation.
+         *
+         * @return the operation result.
+         */
+        public String dn() {
+            return dn;
         }
 
         /**
@@ -359,15 +362,6 @@ public class ConfigurationChanges {
          */
         public List<ModifiedAttribute> modifiedAttributes() {
             return attributes;
-        }
-
-        /**
-         * Executes the add operation.
-         *
-         * @param attribute the attribute.
-         */
-        public void add(ModifiedAttribute attribute) {
-            this.attributes.add(attribute);
         }
 
     }

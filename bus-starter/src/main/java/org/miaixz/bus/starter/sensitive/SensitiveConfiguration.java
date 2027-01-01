@@ -25,7 +25,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 
 import org.miaixz.bus.sensitive.Sanitizer;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
@@ -43,7 +42,6 @@ import org.miaixz.bus.starter.annotation.EnableSensitive;
 @EnableConfigurationProperties(value = { SensitiveProperties.class })
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnClass(Sanitizer.class)
-@Import(SensitiveConfiguration.ServletConfiguration.class)
 @ConditionalOnEnabled(annotation = EnableSensitive.class, prefix = GeniusBuilder.SENSITIVE)
 public class SensitiveConfiguration {
 

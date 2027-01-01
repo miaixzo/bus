@@ -54,6 +54,76 @@ public class ExceptionKit {
     }
 
     /**
+     * Finds and returns the first throwable in the hierarchy (self, cause, suppressed) that matches a specific type.
+     *
+     * @param <T>            The exception type.
+     * @param throwable      Exception to inspect or convert.
+     * @param exceptionClass The exception class to find.
+     * @return The matching throwable, or `null`.
+     */
+    public static <T extends Throwable> T convertFromOrSuppressedThrowable(
+            final Throwable throwable,
+            final Class<T> exceptionClass) {
+        return convertFromOrSuppressedThrowable(throwable, exceptionClass, true);
+    }
+
+    /**
+     * Finds and returns the first throwable in the hierarchy (self, cause, suppressed) that matches a specific type.
+     *
+     * @param <T>            The exception type.
+     * @param throwable      Exception to inspect or convert.
+     * @param exceptionClass The exception class to find.
+     * @param checkCause     Whether to check the cause chain.
+     * @return The matching throwable, or `null`.
+     */
+    public static <T extends Throwable> T convertFromOrSuppressedThrowable(
+            final Throwable throwable,
+            final Class<T> exceptionClass,
+            final boolean checkCause) {
+        if (throwable == null || exceptionClass == null) {
+            return null;
+        }
+        if (exceptionClass.isAssignableFrom(throwable.getClass())) {
+            return (T) throwable;
+        }
+        if (checkCause) {
+            final Throwable cause = throwable.getCause();
+            if (cause != null && exceptionClass.isAssignableFrom(cause.getClass())) {
+                return (T) cause;
+            }
+        }
+        final Throwable[] throwables = throwable.getSuppressed();
+        if (ArrayKit.isNotEmpty(throwables)) {
+            for (final Throwable throwable1 : throwables) {
+                if (exceptionClass.isAssignableFrom(throwable1.getClass())) {
+                    return (T) throwable1;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Gets the first exception in the cause chain that matches one of the specified types.
+     *
+     * @param throwable    The exception.
+     * @param causeClasses The exception types to check for.
+     * @return The matching exception, or `null`.
+     */
+    public static Throwable getCausedBy(final Throwable throwable, final Class<? extends Exception>... causeClasses) {
+        Throwable cause = throwable;
+        while (cause != null) {
+            for (final Class<? extends Exception> causeClass : causeClasses) {
+                if (causeClass.isInstance(cause)) {
+                    return cause;
+                }
+            }
+            cause = cause.getCause();
+        }
+        return null;
+    }
+
+    /**
      * Gets the full message, including the exception name, in the format: {SimpleClassName}: {ThrowableMessage}.
      *
      * @param e The exception.
@@ -67,6 +137,45 @@ public class ExceptionKit {
     }
 
     /**
+     * Returns the deepest distinct cause without recursion. For a cycle, the last cause before the repeated exception
+     * is returned.
+     *
+     * @param throwable starting exception
+     * @return deepest distinct cause, or the starting exception when it has no distinct cause
+     * @throws NullPointerException if the starting exception is null
+     */
+    public static Throwable getRootCause(final Throwable throwable) {
+        Throwable current = Objects.requireNonNull(throwable, "throwable");
+        final Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        visited.add(current);
+        Throwable cause;
+        while ((cause = current.getCause()) != null && visited.add(cause)) {
+            current = cause;
+        }
+        return current;
+    }
+
+    /**
+     * Gets the message of the root cause of an exception.
+     *
+     * @param th Exception to inspect or convert.
+     * @return The root cause message.
+     */
+    public static String getRootCauseMessage(final Throwable th) {
+        return getMessage(getRootCause(th));
+    }
+
+    /**
+     * Gets the root `StackTraceElement` (the entry point of the thread).
+     *
+     * @return The root `StackTraceElement`.
+     */
+    public static StackTraceElement getRootStackElement() {
+        final StackTraceElement[] stackElements = Thread.currentThread().getStackTrace();
+        return Thread.currentThread().getStackTrace()[stackElements.length - 1];
+    }
+
+    /**
      * Gets the message from an exception by calling `e.getMessage()`.
      *
      * @param e The exception.
@@ -74,117 +183,6 @@ public class ExceptionKit {
      */
     public static String getSimpleMessage(final Throwable e) {
         return (null == e) ? Normal.NULL : e.getMessage();
-    }
-
-    /**
-     * Wraps a checked exception with a runtime exception. If the provided throwable is already a `RuntimeException`, it
-     * is returned directly.
-     *
-     * @param throwable Exception to inspect or convert.
-     * @return A `RuntimeException`.
-     */
-    public static RuntimeException wrapRuntime(final Throwable throwable) {
-        if (throwable instanceof IOException) {
-            return new InternalException(throwable);
-        }
-        if (throwable instanceof RuntimeException) {
-            return (RuntimeException) throwable;
-        }
-        return new InternalException(throwable);
-    }
-
-    /**
-     * Wraps a message in a `RuntimeException`.
-     *
-     * @param message The exception message.
-     * @return A `RuntimeException`.
-     */
-    public static RuntimeException wrapRuntime(final String message) {
-        return new RuntimeException(message);
-    }
-
-    /**
-     * Wraps a throwable and a formatted message in a `RuntimeException`.
-     *
-     * @param throwable Exception to inspect or convert.
-     * @param message   The formatted message.
-     * @param args      The message arguments.
-     * @return A `RuntimeException`.
-     */
-    public static RuntimeException wrapRuntime(final Throwable throwable, final String message, final Object... args) {
-        return new RuntimeException(StringKit.format(message, args), throwable);
-    }
-
-    /**
-     * Wraps a throwable in another exception type.
-     *
-     * @param <T>           The type of the wrapper exception.
-     * @param throwable     The throwable to wrap.
-     * @param wrapThrowable The class of the wrapper exception.
-     * @return The wrapped exception.
-     */
-    public static <T extends Throwable> T wrap(final Throwable throwable, final Class<T> wrapThrowable) {
-        if (wrapThrowable.isInstance(throwable)) {
-            return (T) throwable;
-        }
-        return ReflectKit.newInstance(wrapThrowable, throwable);
-    }
-
-    /**
-     * Wraps and re-throws a throwable. `RuntimeException` and `Error` are re-thrown directly; other checked exceptions
-     * are wrapped in `UndeclaredThrowableException`.
-     *
-     * @param throwable Exception to inspect or convert.
-     */
-    public static void wrapAndThrow(final Throwable throwable) {
-        if (throwable instanceof RuntimeException) {
-            throw (RuntimeException) throwable;
-        }
-        if (throwable instanceof Error) {
-            throw (Error) throwable;
-        }
-        throw new UndeclaredThrowableException(throwable);
-    }
-
-    /**
-     * Wraps a message in a `RuntimeException` and throws it.
-     *
-     * @param message The exception message.
-     */
-    public static void wrapRuntimeAndThrow(final String message) {
-        throw new RuntimeException(message);
-    }
-
-    /**
-     * Unwraps nested reflection and asynchronous wrapper exceptions to get the underlying business exception.
-     *
-     * @param wrapped The wrapped exception.
-     * @return The unwrapped (original) exception.
-     */
-    public static Throwable unwrap(final Throwable wrapped) {
-        Throwable unwrapped = wrapped;
-        while (true) {
-            if (unwrapped instanceof InvocationTargetException) {
-                unwrapped = ((InvocationTargetException) unwrapped).getTargetException();
-            } else if (unwrapped instanceof UndeclaredThrowableException) {
-                unwrapped = ((UndeclaredThrowableException) unwrapped).getUndeclaredThrowable();
-            } else if (unwrapped instanceof CompletionException && unwrapped.getCause() != null) {
-                unwrapped = unwrapped.getCause();
-            } else if (unwrapped instanceof ExecutionException && unwrapped.getCause() != null) {
-                unwrapped = unwrapped.getCause();
-            } else {
-                return unwrapped;
-            }
-        }
-    }
-
-    /**
-     * Gets the current thread's stack trace.
-     *
-     * @return An array of `StackTraceElement`.
-     */
-    public static StackTraceElement[] getStackElements() {
-        return Thread.currentThread().getStackTrace();
     }
 
     /**
@@ -214,13 +212,68 @@ public class ExceptionKit {
     }
 
     /**
-     * Gets the root `StackTraceElement` (the entry point of the thread).
+     * Gets the current thread's stack trace.
      *
-     * @return The root `StackTraceElement`.
+     * @return An array of `StackTraceElement`.
      */
-    public static StackTraceElement getRootStackElement() {
-        final StackTraceElement[] stackElements = Thread.currentThread().getStackTrace();
-        return Thread.currentThread().getStackTrace()[stackElements.length - 1];
+    public static StackTraceElement[] getStackElements() {
+        return Thread.currentThread().getStackTrace();
+    }
+
+    /**
+     * Lists distinct exceptions in cause order. Identity comparison makes cyclic chains safe and avoids invoking
+     * user-defined equality methods on exceptions.
+     *
+     * @param throwable Exception to inspect or convert.
+     * @return A list of all throwables in the chain.
+     */
+    public static List<Throwable> getThrowableList(Throwable throwable) {
+        final List<Throwable> list = new ArrayList<>();
+        final Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        while (throwable != null && visited.add(throwable)) {
+            list.add(throwable);
+            throwable = throwable.getCause();
+        }
+        return list;
+    }
+
+    /**
+     * Checks if an exception was caused by any of the specified exception types.
+     *
+     * @param throwable    The exception.
+     * @param causeClasses The exception types to check for in the cause chain.
+     * @return `true` if a cause matches.
+     */
+    public static boolean isCausedBy(final Throwable throwable, final Class<? extends Exception>... causeClasses) {
+        return null != getCausedBy(throwable, causeClasses);
+    }
+
+    /**
+     * Checks if a throwable is an instance of, is caused by, or has a suppressed exception of a specific type.
+     *
+     * @param throwable      Exception to inspect or convert.
+     * @param exceptionClass The exception class to check for.
+     * @return `true` if found.
+     */
+    public static boolean isFromOrSuppressedThrowable(
+            final Throwable throwable,
+            final Class<? extends Throwable> exceptionClass) {
+        return convertFromOrSuppressedThrowable(throwable, exceptionClass, true) != null;
+    }
+
+    /**
+     * Checks if a throwable is an instance of, is caused by, or has a suppressed exception of a specific type.
+     *
+     * @param throwable      Exception to inspect or convert.
+     * @param exceptionClass The exception class to check for.
+     * @param checkCause     Whether to check the cause chain.
+     * @return `true` if found.
+     */
+    public static boolean isFromOrSuppressedThrowable(
+            final Throwable throwable,
+            final Class<? extends Throwable> exceptionClass,
+            final boolean checkCause) {
+        return convertFromOrSuppressedThrowable(throwable, exceptionClass, checkCause) != null;
     }
 
     /**
@@ -314,158 +367,105 @@ public class ExceptionKit {
     }
 
     /**
-     * Checks if an exception was caused by any of the specified exception types.
+     * Unwraps nested reflection and asynchronous wrapper exceptions to get the underlying business exception.
      *
-     * @param throwable    The exception.
-     * @param causeClasses The exception types to check for in the cause chain.
-     * @return `true` if a cause matches.
+     * @param wrapped The wrapped exception.
+     * @return The unwrapped (original) exception.
      */
-    public static boolean isCausedBy(final Throwable throwable, final Class<? extends Exception>... causeClasses) {
-        return null != getCausedBy(throwable, causeClasses);
-    }
-
-    /**
-     * Gets the first exception in the cause chain that matches one of the specified types.
-     *
-     * @param throwable    The exception.
-     * @param causeClasses The exception types to check for.
-     * @return The matching exception, or `null`.
-     */
-    public static Throwable getCausedBy(final Throwable throwable, final Class<? extends Exception>... causeClasses) {
-        Throwable cause = throwable;
-        while (cause != null) {
-            for (final Class<? extends Exception> causeClass : causeClasses) {
-                if (causeClass.isInstance(cause)) {
-                    return cause;
-                }
+    public static Throwable unwrap(final Throwable wrapped) {
+        Throwable unwrapped = wrapped;
+        while (true) {
+            if (unwrapped instanceof InvocationTargetException) {
+                unwrapped = ((InvocationTargetException) unwrapped).getTargetException();
+            } else if (unwrapped instanceof UndeclaredThrowableException) {
+                unwrapped = ((UndeclaredThrowableException) unwrapped).getUndeclaredThrowable();
+            } else if (unwrapped instanceof CompletionException && unwrapped.getCause() != null) {
+                unwrapped = unwrapped.getCause();
+            } else if (unwrapped instanceof ExecutionException && unwrapped.getCause() != null) {
+                unwrapped = unwrapped.getCause();
+            } else {
+                return unwrapped;
             }
-            cause = cause.getCause();
         }
-        return null;
     }
 
     /**
-     * Checks if a throwable is an instance of, is caused by, or has a suppressed exception of a specific type.
+     * Wraps a throwable in another exception type.
      *
-     * @param throwable      Exception to inspect or convert.
-     * @param exceptionClass The exception class to check for.
-     * @return `true` if found.
+     * @param <T>           The type of the wrapper exception.
+     * @param throwable     The throwable to wrap.
+     * @param wrapThrowable The class of the wrapper exception.
+     * @return The wrapped exception.
      */
-    public static boolean isFromOrSuppressedThrowable(
-            final Throwable throwable,
-            final Class<? extends Throwable> exceptionClass) {
-        return convertFromOrSuppressedThrowable(throwable, exceptionClass, true) != null;
-    }
-
-    /**
-     * Checks if a throwable is an instance of, is caused by, or has a suppressed exception of a specific type.
-     *
-     * @param throwable      Exception to inspect or convert.
-     * @param exceptionClass The exception class to check for.
-     * @param checkCause     Whether to check the cause chain.
-     * @return `true` if found.
-     */
-    public static boolean isFromOrSuppressedThrowable(
-            final Throwable throwable,
-            final Class<? extends Throwable> exceptionClass,
-            final boolean checkCause) {
-        return convertFromOrSuppressedThrowable(throwable, exceptionClass, checkCause) != null;
-    }
-
-    /**
-     * Finds and returns the first throwable in the hierarchy (self, cause, suppressed) that matches a specific type.
-     *
-     * @param <T>            The exception type.
-     * @param throwable      Exception to inspect or convert.
-     * @param exceptionClass The exception class to find.
-     * @return The matching throwable, or `null`.
-     */
-    public static <T extends Throwable> T convertFromOrSuppressedThrowable(
-            final Throwable throwable,
-            final Class<T> exceptionClass) {
-        return convertFromOrSuppressedThrowable(throwable, exceptionClass, true);
-    }
-
-    /**
-     * Finds and returns the first throwable in the hierarchy (self, cause, suppressed) that matches a specific type.
-     *
-     * @param <T>            The exception type.
-     * @param throwable      Exception to inspect or convert.
-     * @param exceptionClass The exception class to find.
-     * @param checkCause     Whether to check the cause chain.
-     * @return The matching throwable, or `null`.
-     */
-    public static <T extends Throwable> T convertFromOrSuppressedThrowable(
-            final Throwable throwable,
-            final Class<T> exceptionClass,
-            final boolean checkCause) {
-        if (throwable == null || exceptionClass == null) {
-            return null;
-        }
-        if (exceptionClass.isAssignableFrom(throwable.getClass())) {
+    public static <T extends Throwable> T wrap(final Throwable throwable, final Class<T> wrapThrowable) {
+        if (wrapThrowable.isInstance(throwable)) {
             return (T) throwable;
         }
-        if (checkCause) {
-            final Throwable cause = throwable.getCause();
-            if (cause != null && exceptionClass.isAssignableFrom(cause.getClass())) {
-                return (T) cause;
-            }
-        }
-        final Throwable[] throwables = throwable.getSuppressed();
-        if (ArrayKit.isNotEmpty(throwables)) {
-            for (final Throwable throwable1 : throwables) {
-                if (exceptionClass.isAssignableFrom(throwable1.getClass())) {
-                    return (T) throwable1;
-                }
-            }
-        }
-        return null;
+        return ReflectKit.newInstance(wrapThrowable, throwable);
     }
 
     /**
-     * Lists distinct exceptions in cause order. Identity comparison makes cyclic chains safe and avoids invoking
-     * user-defined equality methods on exceptions.
+     * Wraps and re-throws a throwable. `RuntimeException` and `Error` are re-thrown directly; other checked exceptions
+     * are wrapped in `UndeclaredThrowableException`.
      *
      * @param throwable Exception to inspect or convert.
-     * @return A list of all throwables in the chain.
      */
-    public static List<Throwable> getThrowableList(Throwable throwable) {
-        final List<Throwable> list = new ArrayList<>();
-        final Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        while (throwable != null && visited.add(throwable)) {
-            list.add(throwable);
-            throwable = throwable.getCause();
+    public static void wrapAndThrow(final Throwable throwable) {
+        if (throwable instanceof RuntimeException) {
+            throw (RuntimeException) throwable;
         }
-        return list;
+        if (throwable instanceof Error) {
+            throw (Error) throwable;
+        }
+        throw new UndeclaredThrowableException(throwable);
     }
 
     /**
-     * Returns the deepest distinct cause without recursion. For a cycle, the last cause before the repeated exception
-     * is returned.
+     * Wraps a checked exception with a runtime exception. If the provided throwable is already a `RuntimeException`, it
+     * is returned directly.
      *
-     * @param throwable starting exception
-     * @return deepest distinct cause, or the starting exception when it has no distinct cause
-     * @throws NullPointerException if the starting exception is null
+     * @param throwable Exception to inspect or convert.
+     * @return A `RuntimeException`.
      */
-    public static Throwable getRootCause(final Throwable throwable) {
-        Throwable current = Objects.requireNonNull(throwable, "throwable");
-        final Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        visited.add(current);
-        Throwable cause;
-        while ((cause = current.getCause()) != null && visited.add(cause)) {
-            current = cause;
+    public static RuntimeException wrapRuntime(final Throwable throwable) {
+        if (throwable instanceof IOException) {
+            return new InternalException(throwable);
         }
-        return current;
+        if (throwable instanceof RuntimeException) {
+            return (RuntimeException) throwable;
+        }
+        return new InternalException(throwable);
     }
 
     /**
-     * Gets the message of the root cause of an exception.
+     * Wraps a message in a `RuntimeException`.
      *
-     * @param th Exception to inspect or convert.
-     * @return The root cause message.
+     * @param message The exception message.
+     * @return A `RuntimeException`.
      */
-    public static String getRootCauseMessage(final Throwable th) {
-        return getMessage(getRootCause(th));
+    public static RuntimeException wrapRuntime(final String message) {
+        return new RuntimeException(message);
+    }
+
+    /**
+     * Wraps a throwable and a formatted message in a `RuntimeException`.
+     *
+     * @param throwable Exception to inspect or convert.
+     * @param message   The formatted message.
+     * @param args      The message arguments.
+     * @return A `RuntimeException`.
+     */
+    public static RuntimeException wrapRuntime(final Throwable throwable, final String message, final Object... args) {
+        return new RuntimeException(StringKit.format(message, args), throwable);
+    }
+
+    /**
+     * Wraps a message in a `RuntimeException` and throws it.
+     *
+     * @param message The exception message.
+     */
+    public static void wrapRuntimeAndThrow(final String message) {
+        throw new RuntimeException(message);
     }
 
 }

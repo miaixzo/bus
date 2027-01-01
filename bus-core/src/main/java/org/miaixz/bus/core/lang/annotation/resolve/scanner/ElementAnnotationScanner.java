@@ -36,17 +36,6 @@ import org.miaixz.bus.core.xyz.PredicateKit;
 public class ElementAnnotationScanner implements AnnotationScanner {
 
     /**
-     * Returns {@code true} only when the annotated element is not null.
-     *
-     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
-     * @return {@code true} if the element is not null
-     */
-    @Override
-    public boolean support(final AnnotatedElement annotatedEle) {
-        return ObjectKit.isNotNull(annotatedEle);
-    }
-
-    /**
      * Scans annotations directly declared on the {@link AnnotatedElement}. Requires {@link #support(AnnotatedElement)}
      * to return {@code true} before calling.
      *
@@ -61,6 +50,17 @@ public class ElementAnnotationScanner implements AnnotationScanner {
             PredicateX<Annotation> filter) {
         filter = ObjectKit.defaultIfNull(filter, PredicateKit.alwaysTrue());
         Stream.of(annotatedEle.getAnnotations()).filter(filter).forEach(annotation -> consumer.accept(0, annotation));
+    }
+
+    /**
+     * Returns {@code true} only when the annotated element is not null.
+     *
+     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
+     * @return {@code true} if the element is not null
+     */
+    @Override
+    public boolean support(final AnnotatedElement annotatedEle) {
+        return ObjectKit.isNotNull(annotatedEle);
     }
 
 }

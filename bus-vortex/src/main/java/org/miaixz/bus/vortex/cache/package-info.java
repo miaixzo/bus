@@ -18,14 +18,9 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides high-performance caching utilities for the Vortex reactive gateway.
- * <p>
- * This package contains a two-level cache implementation designed for optimal performance in high-throughput scenarios.
- * </p>
- * <ul>
- * <li>{@link org.miaixz.bus.vortex.cache.CacheManager}: A generic two-level cache manager combining L1
- * (ConcurrentHashMap) and L2 (Caffeine) caches with automatic LRU eviction and performance monitoring support.</li>
- * </ul>
+ * Provides lookup statistics for registries and bounded storage for standalone caches.
+ * {@link org.miaixz.bus.vortex.cache.CacheManager} uses {@link org.miaixz.bus.cache.CacheX} for both explicitly managed
+ * registry entries and expiring derived values.
  *
  * @author Kimi Liu
  */

@@ -65,15 +65,6 @@ public interface SynthesizedAnnotationPostProcessor extends Comparable<Synthesiz
     AliasLinkAnnotationPostProcessor ALIAS_LINK_ANNOTATION_POST_PROCESSOR = new AliasLinkAnnotationPostProcessor();
 
     /**
-     * Returns the order in which this post-processor is called within a group. Smaller values are executed first.
-     *
-     * @return the order value; defaults to {@link Integer#MAX_VALUE}
-     */
-    default int order() {
-        return Integer.MAX_VALUE;
-    }
-
-    /**
      * Compares this post-processor with another by their {@link #order()} values.
      *
      * @param o the other post-processor to compare with
@@ -83,6 +74,15 @@ public interface SynthesizedAnnotationPostProcessor extends Comparable<Synthesiz
     @Override
     default int compareTo(final SynthesizedAnnotationPostProcessor o) {
         return CompareKit.compare(this, o, Comparator.comparing(SynthesizedAnnotationPostProcessor::order));
+    }
+
+    /**
+     * Returns the order in which this post-processor is called within a group. Smaller values are executed first.
+     *
+     * @return the order value; defaults to {@link Integer#MAX_VALUE}
+     */
+    default int order() {
+        return Integer.MAX_VALUE;
     }
 
     /**

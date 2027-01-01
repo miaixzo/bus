@@ -29,7 +29,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.image.galaxy.data.Implementation;
 
 /**
- * Represents the RLEImageioReaderSpi type.
+ * ImageIO service provider that identifies DICOM RLE input and creates its decoder.
  *
  * @author Kimi Liu
  */
@@ -85,17 +85,6 @@ public class RLEImageioReaderSpi extends ImageReaderSpi {
     }
 
     /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "RLE Image Reader";
-    }
-
-    /**
      * Determines whether decode input.
      *
      * @param source the source.
@@ -115,6 +104,17 @@ public class RLEImageioReaderSpi extends ImageReaderSpi {
     @Override
     public ImageReader createReaderInstance(Object extension) {
         return new RLEImageioReader(this);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "RLE Image Reader";
     }
 
 }

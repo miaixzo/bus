@@ -50,10 +50,12 @@ public final class GeneralHostMetrics implements MetricBinder {
      * Cached source for system uptime and process-state counts.
      */
     private final SnapshotCache<GeneralSnapshot> cache;
+
     /**
      * Whether process-state series are enabled.
      */
     private final boolean stateCounts;
+
     /**
      * Registrations owned by this binder.
      */
@@ -71,24 +73,10 @@ public final class GeneralHostMetrics implements MetricBinder {
     }
 
     /**
-     * Creates a descriptor in the Bus instrumentation scope.
+     * Binds this {@code GeneralHostMetrics} to the given provider.
      *
-     * @param name       metric name
-     * @param kind       instrument kind
-     * @param number     numeric representation
-     * @param unit       metric unit
-     * @param attributes ordered attribute schema
-     * @return metric descriptor
+     * @param provider the provider
      */
-    private static MetricDescriptor descriptor(
-            String name,
-            InstrumentKind kind,
-            NumberKind number,
-            String unit,
-            List<AttributeDescriptor<?>> attributes) {
-        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
-    }
-
     @Override
     public synchronized void bind(Provider provider) {
         if (registrations != null) {
@@ -124,12 +112,34 @@ public final class GeneralHostMetrics implements MetricBinder {
         }
     }
 
+    /**
+     * Closes this {@code GeneralHostMetrics} and releases any resources it holds.
+     */
     @Override
     public synchronized void close() {
         if (registrations != null) {
             registrations.close();
             registrations = null;
         }
+    }
+
+    /**
+     * Creates a descriptor in the Bus instrumentation scope.
+     *
+     * @param name       metric name
+     * @param kind       instrument kind
+     * @param number     numeric representation
+     * @param unit       metric unit
+     * @param attributes ordered attribute schema
+     * @return metric descriptor
+     */
+    private static MetricDescriptor descriptor(
+            String name,
+            InstrumentKind kind,
+            NumberKind number,
+            String unit,
+            List<AttributeDescriptor<?>> attributes) {
+        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
     }
 
 }

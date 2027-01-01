@@ -96,147 +96,6 @@ public class Converter extends Formatter {
     }
 
     /**
-     * Converts a {@link TemporalAccessor} to an epoch millisecond timestamp (milliseconds since 1970-01-01T00:00:00Z).
-     * If it's a {@link Month}, {@link Month#getValue()} is called. If it's a {@link DayOfWeek},
-     * {@link DayOfWeek#getValue()} is called. If it's an {@link Era}, {@link Era#getValue()} is called.
-     *
-     * @param temporalAccessor The date object.
-     * @return The epoch millisecond timestamp.
-     */
-    public static long toEpochMilli(final TemporalAccessor temporalAccessor) {
-        if (temporalAccessor instanceof Month) {
-            return ((Month) temporalAccessor).getValue();
-        } else if (temporalAccessor instanceof DayOfWeek) {
-            return ((DayOfWeek) temporalAccessor).getValue();
-        } else if (temporalAccessor instanceof Era) {
-            return ((Era) temporalAccessor).getValue();
-        }
-        return toInstant(temporalAccessor).toEpochMilli();
-    }
-
-    /**
-     * Converts a {@link TemporalAccessor} to an {@link Instant} object.
-     *
-     * @param temporalAccessor The date object.
-     * @return The {@link Instant} object.
-     */
-    public static Instant toInstant(final TemporalAccessor temporalAccessor) {
-        if (null == temporalAccessor) {
-            return null;
-        }
-
-        final Instant result;
-        if (temporalAccessor instanceof Instant) {
-            result = (Instant) temporalAccessor;
-        } else if (temporalAccessor instanceof LocalDateTime) {
-            result = ((LocalDateTime) temporalAccessor).atZone(ZoneId.systemDefault()).toInstant();
-        } else if (temporalAccessor instanceof ZonedDateTime) {
-            result = ((ZonedDateTime) temporalAccessor).toInstant();
-        } else if (temporalAccessor instanceof OffsetDateTime) {
-            result = ((OffsetDateTime) temporalAccessor).toInstant();
-        } else if (temporalAccessor instanceof LocalDate) {
-            result = ((LocalDate) temporalAccessor).atStartOfDay(ZoneId.systemDefault()).toInstant();
-        } else if (temporalAccessor instanceof LocalTime) {
-            // Convert local time to Instant, using today's date
-            result = ((LocalTime) temporalAccessor).atDate(LocalDate.now()).atZone(ZoneId.systemDefault()).toInstant();
-        } else if (temporalAccessor instanceof OffsetTime) {
-            // Convert local time to Instant, using today's date
-            result = ((OffsetTime) temporalAccessor).atDate(LocalDate.now()).toInstant();
-        } else {
-            result = toInstant(of(temporalAccessor));
-        }
-
-        return result;
-    }
-
-    /**
-     * Converts {@link TimeUnit} to {@link ChronoUnit}.
-     *
-     * @param unit The {@link TimeUnit} to convert; if {@code null}, {@code null} is returned.
-     * @return The {@link ChronoUnit}.
-     * @throws IllegalArgumentException if the {@link TimeUnit} constant is unknown.
-     */
-    public static ChronoUnit toChronoUnit(final TimeUnit unit) throws IllegalArgumentException {
-        if (null == unit) {
-            return null;
-        }
-        switch (unit) {
-            case NANOSECONDS:
-                return ChronoUnit.NANOS;
-
-            case MICROSECONDS:
-                return ChronoUnit.MICROS;
-
-            case MILLISECONDS:
-                return ChronoUnit.MILLIS;
-
-            case SECONDS:
-                return ChronoUnit.SECONDS;
-
-            case MINUTES:
-                return ChronoUnit.MINUTES;
-
-            case HOURS:
-                return ChronoUnit.HOURS;
-
-            case DAYS:
-                return ChronoUnit.DAYS;
-
-            default:
-                throw new IllegalArgumentException("Unknown TimeUnit constant");
-        }
-    }
-
-    /**
-     * Converts {@link ChronoUnit} to {@link TimeUnit}.
-     *
-     * @param unit The {@link ChronoUnit}; if {@code null}, {@code null} is returned.
-     * @return The {@link TimeUnit}.
-     * @throws IllegalArgumentException if there is no corresponding unit in {@link TimeUnit}.
-     */
-    public static TimeUnit toTimeUnit(final ChronoUnit unit) throws IllegalArgumentException {
-        if (null == unit) {
-            return null;
-        }
-        switch (unit) {
-            case NANOS:
-                return TimeUnit.NANOSECONDS;
-
-            case MICROS:
-                return TimeUnit.MICROSECONDS;
-
-            case MILLIS:
-                return TimeUnit.MILLISECONDS;
-
-            case SECONDS:
-                return TimeUnit.SECONDS;
-
-            case MINUTES:
-                return TimeUnit.MINUTES;
-
-            case HOURS:
-                return TimeUnit.HOURS;
-
-            case DAYS:
-                return TimeUnit.DAYS;
-
-            default:
-                throw new IllegalArgumentException("ChronoUnit cannot be converted to TimeUnit: " + unit);
-        }
-    }
-
-    /**
-     * Converts {@link Instant} to {@link LocalDateTime}, using UTC time zone. This method automatically converts a UTC
-     * time to local time; for example, if 00:00 is passed, the result will be 08:00.
-     *
-     * @param instant The {@link Instant} object.
-     * @return The {@link LocalDateTime} object.
-     */
-    public static LocalDateTime ofUTC(final Instant instant) {
-        return of(instant, java.time.ZoneId.of(org.miaixz.bus.core.lang.ZoneId.UTC.name()));
-    }
-
-    /**
      * Converts {@link Instant} to {@link LocalDateTime}. An instant is a time stamp without a time zone. When
      * converting to local time, the time zone of this timestamp needs to be specified. If the specified time zone is
      * different from the current time zone, the time will be converted.
@@ -283,16 +142,6 @@ public class Converter extends Formatter {
      */
     public static LocalDateTime of(final long epochMilli) {
         return of(Instant.ofEpochMilli(epochMilli));
-    }
-
-    /**
-     * Converts milliseconds to {@link LocalDateTime}, using the UTC time zone.
-     *
-     * @param epochMilli Milliseconds counted from 1970-01-01T00:00:00Z.
-     * @return The {@link LocalDateTime} object.
-     */
-    public static LocalDateTime ofUTC(final long epochMilli) {
-        return ofUTC(Instant.ofEpochMilli(epochMilli));
     }
 
     /**
@@ -410,6 +259,39 @@ public class Converter extends Formatter {
     }
 
     /**
+     * Constructs a {@link DateTimeFormatter} from a date-time pattern string.
+     *
+     * @param pattern The format pattern, e.g., "yyyy-MM-dd".
+     * @return The {@link DateTimeFormatter} object.
+     */
+    public static DateTimeFormatter ofPattern(final String pattern) {
+        return new DateTimeFormatterBuilder().appendPattern(pattern).parseDefaulting(ChronoField.HOUR_OF_DAY, 0)
+                .parseDefaulting(ChronoField.MINUTE_OF_HOUR, 0).parseDefaulting(ChronoField.SECOND_OF_MINUTE, 0)
+                .parseDefaulting(ChronoField.MILLI_OF_SECOND, 0).toFormatter();
+    }
+
+    /**
+     * Converts {@link Instant} to {@link LocalDateTime}, using UTC time zone. This method automatically converts a UTC
+     * time to local time; for example, if 00:00 is passed, the result will be 08:00.
+     *
+     * @param instant The {@link Instant} object.
+     * @return The {@link LocalDateTime} object.
+     */
+    public static LocalDateTime ofUTC(final Instant instant) {
+        return of(instant, java.time.ZoneId.of(org.miaixz.bus.core.lang.ZoneId.UTC.name()));
+    }
+
+    /**
+     * Converts milliseconds to {@link LocalDateTime}, using the UTC time zone.
+     *
+     * @param epochMilli Milliseconds counted from 1970-01-01T00:00:00Z.
+     * @return The {@link LocalDateTime} object.
+     */
+    public static LocalDateTime ofUTC(final long epochMilli) {
+        return ofUTC(Instant.ofEpochMilli(epochMilli));
+    }
+
+    /**
      * Converts {@link TemporalAccessor} to {@link ZonedDateTime}.
      *
      * @param temporalAccessor The {@link TemporalAccessor} object.
@@ -446,15 +328,133 @@ public class Converter extends Formatter {
     }
 
     /**
-     * Constructs a {@link DateTimeFormatter} from a date-time pattern string.
+     * Converts {@link TimeUnit} to {@link ChronoUnit}.
      *
-     * @param pattern The format pattern, e.g., "yyyy-MM-dd".
-     * @return The {@link DateTimeFormatter} object.
+     * @param unit The {@link TimeUnit} to convert; if {@code null}, {@code null} is returned.
+     * @return The {@link ChronoUnit}.
+     * @throws IllegalArgumentException if the {@link TimeUnit} constant is unknown.
      */
-    public static DateTimeFormatter ofPattern(final String pattern) {
-        return new DateTimeFormatterBuilder().appendPattern(pattern).parseDefaulting(ChronoField.HOUR_OF_DAY, 0)
-                .parseDefaulting(ChronoField.MINUTE_OF_HOUR, 0).parseDefaulting(ChronoField.SECOND_OF_MINUTE, 0)
-                .parseDefaulting(ChronoField.MILLI_OF_SECOND, 0).toFormatter();
+    public static ChronoUnit toChronoUnit(final TimeUnit unit) throws IllegalArgumentException {
+        if (null == unit) {
+            return null;
+        }
+        switch (unit) {
+            case NANOSECONDS:
+                return ChronoUnit.NANOS;
+
+            case MICROSECONDS:
+                return ChronoUnit.MICROS;
+
+            case MILLISECONDS:
+                return ChronoUnit.MILLIS;
+
+            case SECONDS:
+                return ChronoUnit.SECONDS;
+
+            case MINUTES:
+                return ChronoUnit.MINUTES;
+
+            case HOURS:
+                return ChronoUnit.HOURS;
+
+            case DAYS:
+                return ChronoUnit.DAYS;
+
+            default:
+                throw new IllegalArgumentException("Unknown TimeUnit constant");
+        }
+    }
+
+    /**
+     * Converts a {@link TemporalAccessor} to an epoch millisecond timestamp (milliseconds since 1970-01-01T00:00:00Z).
+     * If it's a {@link Month}, {@link Month#getValue()} is called. If it's a {@link DayOfWeek},
+     * {@link DayOfWeek#getValue()} is called. If it's an {@link Era}, {@link Era#getValue()} is called.
+     *
+     * @param temporalAccessor The date object.
+     * @return The epoch millisecond timestamp.
+     */
+    public static long toEpochMilli(final TemporalAccessor temporalAccessor) {
+        if (temporalAccessor instanceof Month) {
+            return ((Month) temporalAccessor).getValue();
+        } else if (temporalAccessor instanceof DayOfWeek) {
+            return ((DayOfWeek) temporalAccessor).getValue();
+        } else if (temporalAccessor instanceof Era) {
+            return ((Era) temporalAccessor).getValue();
+        }
+        return toInstant(temporalAccessor).toEpochMilli();
+    }
+
+    /**
+     * Converts a {@link TemporalAccessor} to an {@link Instant} object.
+     *
+     * @param temporalAccessor The date object.
+     * @return The {@link Instant} object.
+     */
+    public static Instant toInstant(final TemporalAccessor temporalAccessor) {
+        if (null == temporalAccessor) {
+            return null;
+        }
+
+        final Instant result;
+        if (temporalAccessor instanceof Instant) {
+            result = (Instant) temporalAccessor;
+        } else if (temporalAccessor instanceof LocalDateTime) {
+            result = ((LocalDateTime) temporalAccessor).atZone(ZoneId.systemDefault()).toInstant();
+        } else if (temporalAccessor instanceof ZonedDateTime) {
+            result = ((ZonedDateTime) temporalAccessor).toInstant();
+        } else if (temporalAccessor instanceof OffsetDateTime) {
+            result = ((OffsetDateTime) temporalAccessor).toInstant();
+        } else if (temporalAccessor instanceof LocalDate) {
+            result = ((LocalDate) temporalAccessor).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        } else if (temporalAccessor instanceof LocalTime) {
+            // Convert local time to Instant, using today's date
+            result = ((LocalTime) temporalAccessor).atDate(LocalDate.now()).atZone(ZoneId.systemDefault()).toInstant();
+        } else if (temporalAccessor instanceof OffsetTime) {
+            // Convert local time to Instant, using today's date
+            result = ((OffsetTime) temporalAccessor).atDate(LocalDate.now()).toInstant();
+        } else {
+            result = toInstant(of(temporalAccessor));
+        }
+
+        return result;
+    }
+
+    /**
+     * Converts {@link ChronoUnit} to {@link TimeUnit}.
+     *
+     * @param unit The {@link ChronoUnit}; if {@code null}, {@code null} is returned.
+     * @return The {@link TimeUnit}.
+     * @throws IllegalArgumentException if there is no corresponding unit in {@link TimeUnit}.
+     */
+    public static TimeUnit toTimeUnit(final ChronoUnit unit) throws IllegalArgumentException {
+        if (null == unit) {
+            return null;
+        }
+        switch (unit) {
+            case NANOS:
+                return TimeUnit.NANOSECONDS;
+
+            case MICROS:
+                return TimeUnit.MICROSECONDS;
+
+            case MILLIS:
+                return TimeUnit.MILLISECONDS;
+
+            case SECONDS:
+                return TimeUnit.SECONDS;
+
+            case MINUTES:
+                return TimeUnit.MINUTES;
+
+            case HOURS:
+                return TimeUnit.HOURS;
+
+            case DAYS:
+                return TimeUnit.DAYS;
+
+            default:
+                throw new IllegalArgumentException("ChronoUnit cannot be converted to TimeUnit: " + unit);
+        }
     }
 
 }

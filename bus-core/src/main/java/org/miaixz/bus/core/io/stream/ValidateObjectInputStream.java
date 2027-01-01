@@ -62,17 +62,19 @@ public class ValidateObjectInputStream extends ObjectInputStream {
     }
 
     /**
-     * Adds classes to the blacklist, preventing them from being deserialized.
+     * Overrides the default class resolution mechanism to validate classes against the whitelist and blacklist. Only
+     * classes that pass the validation will be allowed to be deserialized.
      *
-     * @param refuseClasses An array of classes whose deserialization should be forbidden.
+     * @param desc The {@link ObjectStreamClass} of the class to be resolved.
+     * @return The {@link Class} object corresponding to {@code desc}.
+     * @throws IOException            If an I/O error occurs.
+     * @throws ClassNotFoundException If the class cannot be found or if it fails validation.
+     * @throws InvalidClassException  If the class is not allowed for deserialization based on the whitelist/blacklist.
      */
-    public void refuse(final Class<?>... refuseClasses) {
-        if (null == this.blackClassSet) {
-            this.blackClassSet = new HashSet<>();
-        }
-        for (final Class<?> refuseClass : refuseClasses) {
-            this.blackClassSet.add(refuseClass.getName());
-        }
+    @Override
+    protected Class<?> resolveClass(final ObjectStreamClass desc) throws IOException, ClassNotFoundException {
+        validateClassName(desc.getName());
+        return super.resolveClass(desc);
     }
 
     /**
@@ -90,19 +92,17 @@ public class ValidateObjectInputStream extends ObjectInputStream {
     }
 
     /**
-     * Overrides the default class resolution mechanism to validate classes against the whitelist and blacklist. Only
-     * classes that pass the validation will be allowed to be deserialized.
+     * Adds classes to the blacklist, preventing them from being deserialized.
      *
-     * @param desc The {@link ObjectStreamClass} of the class to be resolved.
-     * @return The {@link Class} object corresponding to {@code desc}.
-     * @throws IOException            If an I/O error occurs.
-     * @throws ClassNotFoundException If the class cannot be found or if it fails validation.
-     * @throws InvalidClassException  If the class is not allowed for deserialization based on the whitelist/blacklist.
+     * @param refuseClasses An array of classes whose deserialization should be forbidden.
      */
-    @Override
-    protected Class<?> resolveClass(final ObjectStreamClass desc) throws IOException, ClassNotFoundException {
-        validateClassName(desc.getName());
-        return super.resolveClass(desc);
+    public void refuse(final Class<?>... refuseClasses) {
+        if (null == this.blackClassSet) {
+            this.blackClassSet = new HashSet<>();
+        }
+        for (final Class<?> refuseClass : refuseClasses) {
+            this.blackClassSet.add(refuseClass.getName());
+        }
     }
 
     /**

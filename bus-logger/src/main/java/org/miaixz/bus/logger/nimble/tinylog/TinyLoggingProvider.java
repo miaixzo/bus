@@ -85,63 +85,6 @@ public class TinyLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Gets the last argument if it is a throwable, otherwise returns null.
-     *
-     * @param args the arguments.
-     * @return the last throwable argument, or {@code null} if none is found.
-     */
-    private static Throwable getLastArgumentIfThrowable(final Object... args) {
-        if (ArrayKit.isNotEmpty(args) && args[args.length - 1] instanceof Throwable) {
-            return (Throwable) args[args.length - 1];
-        } else {
-            return null;
-        }
-    }
-
-    /**
-     * Gets the name of this logger.
-     *
-     * @return the name of this logger
-     */
-    @Override
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Checks whether TRACE level logging is enabled.
-     *
-     * @return {@code true} if TRACE level logging is enabled
-     */
-    @Override
-    public boolean isTraceEnabled() {
-        return this.level <= Level.TRACE.ordinal();
-    }
-
-    /**
-     * Logs a message at TRACE level with full context.
-     *
-     * @param fqcn   the fully qualified class name of the caller
-     * @param t      the throwable to log
-     * @param format the message format string
-     * @param args   the arguments to format into the message string
-     */
-    @Override
-    public void trace(final String fqcn, final Throwable t, final String format, final Object... args) {
-        logIfEnabled(fqcn, Level.TRACE, t, format, args);
-    }
-
-    /**
-     * Checks whether DEBUG level logging is enabled.
-     *
-     * @return {@code true} if DEBUG level logging is enabled
-     */
-    @Override
-    public boolean isDebugEnabled() {
-        return this.level <= Level.DEBUG.ordinal();
-    }
-
-    /**
      * Logs a message at DEBUG level with full context.
      *
      * @param fqcn   the fully qualified class name of the caller
@@ -155,13 +98,47 @@ public class TinyLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Checks whether INFO level logging is enabled.
+     * Logs a message at ERROR level with full context.
      *
-     * @return {@code true} if INFO level logging is enabled
+     * @param fqcn   the fully qualified class name of the caller
+     * @param t      the throwable to log
+     * @param format the message format string
+     * @param args   the arguments to format into the message string
      */
     @Override
-    public boolean isInfoEnabled() {
-        return this.level <= Level.INFO.ordinal();
+    public void error(final String fqcn, final Throwable t, final String format, final Object... args) {
+        logIfEnabled(fqcn, Level.ERROR, t, format, args);
+    }
+
+    /**
+     * Gets the current logging level.
+     *
+     * @return the current logging level, or {@code OFF} if it cannot be determined
+     */
+    @Override
+    public org.miaixz.bus.logger.Level getLevel() {
+        Level tinyLevel = provider.getMinimumLevel();
+        if (tinyLevel == null) {
+            return org.miaixz.bus.logger.Level.OFF;
+        }
+        return switch (tinyLevel) {
+            case TRACE -> org.miaixz.bus.logger.Level.TRACE;
+            case DEBUG -> org.miaixz.bus.logger.Level.DEBUG;
+            case INFO -> org.miaixz.bus.logger.Level.INFO;
+            case WARN -> org.miaixz.bus.logger.Level.WARN;
+            case ERROR -> org.miaixz.bus.logger.Level.ERROR;
+            case OFF -> org.miaixz.bus.logger.Level.OFF;
+        };
+    }
+
+    /**
+     * Gets the name of this logger.
+     *
+     * @return the name of this logger
+     */
+    @Override
+    public String getName() {
+        return this.name;
     }
 
     /**
@@ -178,26 +155,24 @@ public class TinyLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Checks whether WARN level logging is enabled.
+     * Checks whether DEBUG level logging is enabled.
      *
-     * @return {@code true} if WARN level logging is enabled
+     * @return {@code true} if DEBUG level logging is enabled
      */
     @Override
-    public boolean isWarnEnabled() {
-        return this.level <= Level.WARN.ordinal();
+    public boolean isDebugEnabled() {
+        return this.level <= Level.DEBUG.ordinal();
     }
 
     /**
-     * Logs a message at WARN level with full context.
+     * Checks whether logging is enabled for the specified level.
      *
-     * @param fqcn   the fully qualified class name of the caller
-     * @param t      the throwable to log
-     * @param format the message format string
-     * @param args   the arguments to format into the message string
+     * @param level the logging level to check
+     * @return {@code true} if logging is enabled for the specified level
      */
     @Override
-    public void warn(final String fqcn, final Throwable t, final String format, final Object... args) {
-        logIfEnabled(fqcn, Level.WARN, t, format, args);
+    public boolean isEnabled(final org.miaixz.bus.logger.Level level) {
+        return this.level <= toTinyLevel(level).ordinal();
     }
 
     /**
@@ -211,16 +186,33 @@ public class TinyLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Logs a message at ERROR level with full context.
+     * Checks whether INFO level logging is enabled.
      *
-     * @param fqcn   the fully qualified class name of the caller
-     * @param t      the throwable to log
-     * @param format the message format string
-     * @param args   the arguments to format into the message string
+     * @return {@code true} if INFO level logging is enabled
      */
     @Override
-    public void error(final String fqcn, final Throwable t, final String format, final Object... args) {
-        logIfEnabled(fqcn, Level.ERROR, t, format, args);
+    public boolean isInfoEnabled() {
+        return this.level <= Level.INFO.ordinal();
+    }
+
+    /**
+     * Checks whether TRACE level logging is enabled.
+     *
+     * @return {@code true} if TRACE level logging is enabled
+     */
+    @Override
+    public boolean isTraceEnabled() {
+        return this.level <= Level.TRACE.ordinal();
+    }
+
+    /**
+     * Checks whether WARN level logging is enabled.
+     *
+     * @return {@code true} if WARN level logging is enabled
+     */
+    @Override
+    public boolean isWarnEnabled() {
+        return this.level <= Level.WARN.ordinal();
     }
 
     /**
@@ -243,14 +235,43 @@ public class TinyLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Checks whether logging is enabled for the specified level.
+     * Logs a message at TRACE level with full context.
      *
-     * @param level the logging level to check
-     * @return {@code true} if logging is enabled for the specified level
+     * @param fqcn   the fully qualified class name of the caller
+     * @param t      the throwable to log
+     * @param format the message format string
+     * @param args   the arguments to format into the message string
      */
     @Override
-    public boolean isEnabled(final org.miaixz.bus.logger.Level level) {
-        return this.level <= toTinyLevel(level).ordinal();
+    public void trace(final String fqcn, final Throwable t, final String format, final Object... args) {
+        logIfEnabled(fqcn, Level.TRACE, t, format, args);
+    }
+
+    /**
+     * Logs a message at WARN level with full context.
+     *
+     * @param fqcn   the fully qualified class name of the caller
+     * @param t      the throwable to log
+     * @param format the message format string
+     * @param args   the arguments to format into the message string
+     */
+    @Override
+    public void warn(final String fqcn, final Throwable t, final String format, final Object... args) {
+        logIfEnabled(fqcn, Level.WARN, t, format, args);
+    }
+
+    /**
+     * Gets the last argument if it is a throwable, otherwise returns null.
+     *
+     * @param args the arguments.
+     * @return the last throwable argument, or {@code null} if none is found.
+     */
+    private static Throwable getLastArgumentIfThrowable(final Object... args) {
+        if (ArrayKit.isNotEmpty(args) && args[args.length - 1] instanceof Throwable) {
+            return (Throwable) args[args.length - 1];
+        } else {
+            return null;
+        }
     }
 
     /**
@@ -289,27 +310,6 @@ public class TinyLoggingProvider extends AbstractProvider {
             case ERROR, FATAL -> Level.ERROR;
             case OFF -> Level.OFF;
             default -> throw new Error(StringKit.format("Can not identify level: {}", level));
-        };
-    }
-
-    /**
-     * Gets the current logging level.
-     *
-     * @return the current logging level, or {@code OFF} if it cannot be determined
-     */
-    @Override
-    public org.miaixz.bus.logger.Level getLevel() {
-        Level tinyLevel = provider.getMinimumLevel();
-        if (tinyLevel == null) {
-            return org.miaixz.bus.logger.Level.OFF;
-        }
-        return switch (tinyLevel) {
-            case TRACE -> org.miaixz.bus.logger.Level.TRACE;
-            case DEBUG -> org.miaixz.bus.logger.Level.DEBUG;
-            case INFO -> org.miaixz.bus.logger.Level.INFO;
-            case WARN -> org.miaixz.bus.logger.Level.WARN;
-            case ERROR -> org.miaixz.bus.logger.Level.ERROR;
-            case OFF -> org.miaixz.bus.logger.Level.OFF;
         };
     }
 

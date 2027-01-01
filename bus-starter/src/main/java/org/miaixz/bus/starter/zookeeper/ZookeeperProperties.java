@@ -116,44 +116,6 @@ public class ZookeeperProperties {
     }
 
     /**
-     * Validates every host and port in a ZooKeeper connection string.
-     *
-     * @param value comma-separated ZooKeeper nodes
-     */
-    private static void validateConnectString(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("bus.zookeeper.connect-string is required when enabled");
-        }
-        for (String node : value.split(Symbol.COMMA)) {
-            int separator = node.trim().lastIndexOf(Symbol.C_COLON);
-            if (separator <= 0) {
-                throw new IllegalArgumentException("Invalid ZooKeeper node: " + node);
-            }
-            int port;
-            try {
-                port = Integer.parseInt(node.trim().substring(separator + 1));
-            } catch (NumberFormatException exception) {
-                throw new IllegalArgumentException("Invalid ZooKeeper port: " + node, exception);
-            }
-            if (port < 1 || port > 65535) {
-                throw new IllegalArgumentException("ZooKeeper port must be in 1..65535: " + node);
-            }
-        }
-    }
-
-    /**
-     * Validates a positive duration property.
-     *
-     * @param value configured duration to validate
-     * @param name  configuration property suffix
-     */
-    private static void positive(Duration value, String name) {
-        if (value == null || value.isZero() || value.isNegative()) {
-            throw new IllegalArgumentException("bus.zookeeper." + name + " must be positive");
-        }
-    }
-
-    /**
      * Exposes the retry policy's initial backoff duration in milliseconds.
      *
      * @return retry base sleep milliseconds
@@ -190,6 +152,44 @@ public class ZookeeperProperties {
         return "ZookeeperProperties[enabled=" + enabled + ", connectString=" + connectString + ", namespace="
                 + namespace + ", connectionTimeout=" + connectionTimeout + ", sessionTimeout=" + sessionTimeout
                 + ", authReference=***]";
+    }
+
+    /**
+     * Validates a positive duration property.
+     *
+     * @param value configured duration to validate
+     * @param name  configuration property suffix
+     */
+    private static void positive(Duration value, String name) {
+        if (value == null || value.isZero() || value.isNegative()) {
+            throw new IllegalArgumentException("bus.zookeeper." + name + " must be positive");
+        }
+    }
+
+    /**
+     * Validates every host and port in a ZooKeeper connection string.
+     *
+     * @param value comma-separated ZooKeeper nodes
+     */
+    private static void validateConnectString(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("bus.zookeeper.connect-string is required when enabled");
+        }
+        for (String node : value.split(Symbol.COMMA)) {
+            int separator = node.trim().lastIndexOf(Symbol.C_COLON);
+            if (separator <= 0) {
+                throw new IllegalArgumentException("Invalid ZooKeeper node: " + node);
+            }
+            int port;
+            try {
+                port = Integer.parseInt(node.trim().substring(separator + 1));
+            } catch (NumberFormatException exception) {
+                throw new IllegalArgumentException("Invalid ZooKeeper port: " + node, exception);
+            }
+            if (port < 1 || port > 65535) {
+                throw new IllegalArgumentException("ZooKeeper port must be in 1..65535: " + node);
+            }
+        }
     }
 
 }

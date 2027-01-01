@@ -90,6 +90,19 @@ final class WindowsPrinter extends AbstractPrinter {
     }
 
     /**
+     * Parses the error state.
+     *
+     * @param errorState the error state
+     * @return the parse error state result
+     */
+    private static String parseErrorState(int errorState) {
+        if (errorState >= 0 && errorState < ERROR_STATE_NAMES.length) {
+            return ERROR_STATE_NAMES[errorState];
+        }
+        return Normal.EMPTY;
+    }
+
+    /**
      * Parses Win32_Printer PrinterStatus and DetectedErrorState codes.
      * https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-printer
      * <p>
@@ -129,19 +142,6 @@ final class WindowsPrinter extends AbstractPrinter {
             default:
                 return PrinterStatus.UNKNOWN;
         }
-    }
-
-    /**
-     * Parses the error state.
-     *
-     * @param errorState the error state
-     * @return the parse error state result
-     */
-    private static String parseErrorState(int errorState) {
-        if (errorState >= 0 && errorState < ERROR_STATE_NAMES.length) {
-            return ERROR_STATE_NAMES[errorState];
-        }
-        return Normal.EMPTY;
     }
 
 }

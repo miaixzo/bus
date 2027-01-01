@@ -67,40 +67,27 @@ public class RateGuard implements GuardRule {
     }
 
     /**
-     * Creates a rate guard.
+     * Checks a message payload length as a frame-rate request.
      *
-     * @param bytesPerSecond positive bucket capacity and whole-second refill rate
-     * @return full token bucket initialized with the requested capacity
-     * @throws ValidateException if {@code bytesPerSecond} is not positive
+     * @param message message whose payload length supplies the token request
+     * @return acquisition result; an unknown negative payload length is treated as zero
+     * @throws ValidateException if {@code message} is {@code null}
      */
-    public static RateGuard of(final long bytesPerSecond) {
-        return new RateGuard(bytesPerSecond);
+    @Override
+    public GuardResult check(final Message message) {
+        final Message checkedMessage = Assert.notNull(message, () -> new ValidateException("Message must not be null"));
+        final long length = checkedMessage.payload().length();
+        return acquire(Math.max(Normal._0, length));
     }
 
     /**
-     * Multiplies with saturation.
+     * Returns rule name.
      *
-     * @param seconds non-negative complete elapsed seconds
-     * @param bytes   positive bytes refilled per second
-     * @return product, or {@link Long#MAX_VALUE} when multiplication would overflow
+     * @return stable frame-rate guard name
      */
-    private static long safeMultiply(final long seconds, final long bytes) {
-        if (seconds > Long.MAX_VALUE / bytes) {
-            return Long.MAX_VALUE;
-        }
-        return seconds * bytes;
-    }
-
-    /**
-     * Validates bytes per second.
-     *
-     * @param bytesPerSecond candidate bucket capacity and refill rate
-     * @return unchanged positive rate
-     * @throws ValidateException if {@code bytesPerSecond} is not positive
-     */
-    private static long validateBytesPerSecond(final long bytesPerSecond) {
-        Assert.isTrue(bytesPerSecond > Normal._0, () -> new ValidateException("Frame rate must be greater than zero"));
-        return bytesPerSecond;
+    @Override
+    public String name() {
+        return Builder.GUARD_FRAME_RATE_NAME;
     }
 
     /**
@@ -125,17 +112,23 @@ public class RateGuard implements GuardRule {
     }
 
     /**
-     * Checks a message payload length as a frame-rate request.
+     * Returns available tokens.
      *
-     * @param message message whose payload length supplies the token request
-     * @return acquisition result; an unknown negative payload length is treated as zero
-     * @throws ValidateException if {@code message} is {@code null}
+     * @return current concurrent token balance
      */
-    @Override
-    public GuardResult check(final Message message) {
-        final Message checkedMessage = Assert.notNull(message, () -> new ValidateException("Message must not be null"));
-        final long length = checkedMessage.payload().length();
-        return acquire(Math.max(Normal._0, length));
+    public long available() {
+        return available.get();
+    }
+
+    /**
+     * Creates a rate guard.
+     *
+     * @param bytesPerSecond positive bucket capacity and whole-second refill rate
+     * @return full token bucket initialized with the requested capacity
+     * @throws ValidateException if {@code bytesPerSecond} is not positive
+     */
+    public static RateGuard of(final long bytesPerSecond) {
+        return new RateGuard(bytesPerSecond);
     }
 
     /**
@@ -163,25 +156,6 @@ public class RateGuard implements GuardRule {
     }
 
     /**
-     * Returns available tokens.
-     *
-     * @return current concurrent token balance
-     */
-    public long available() {
-        return available.get();
-    }
-
-    /**
-     * Returns rule name.
-     *
-     * @return stable frame-rate guard name
-     */
-    @Override
-    public String name() {
-        return Builder.GUARD_FRAME_RATE_NAME;
-    }
-
-    /**
      * Adds tokens without exceeding capacity.
      *
      * @param tokens positive refill amount, capped to one bucket capacity
@@ -197,6 +171,32 @@ public class RateGuard implements GuardRule {
                 return;
             }
         }
+    }
+
+    /**
+     * Multiplies with saturation.
+     *
+     * @param seconds non-negative complete elapsed seconds
+     * @param bytes   positive bytes refilled per second
+     * @return product, or {@link Long#MAX_VALUE} when multiplication would overflow
+     */
+    private static long safeMultiply(final long seconds, final long bytes) {
+        if (seconds > Long.MAX_VALUE / bytes) {
+            return Long.MAX_VALUE;
+        }
+        return seconds * bytes;
+    }
+
+    /**
+     * Validates bytes per second.
+     *
+     * @param bytesPerSecond candidate bucket capacity and refill rate
+     * @return unchanged positive rate
+     * @throws ValidateException if {@code bytesPerSecond} is not positive
+     */
+    private static long validateBytesPerSecond(final long bytesPerSecond) {
+        Assert.isTrue(bytesPerSecond > Normal._0, () -> new ValidateException("Frame rate must be greater than zero"));
+        return bytesPerSecond;
     }
 
 }

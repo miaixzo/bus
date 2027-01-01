@@ -22,7 +22,7 @@ package org.miaixz.bus.image.metric.hl7;
 import java.io.*;
 
 /**
- * Represents the MLLPInputStream type.
+ * Reads MLLP-framed messages and exposes each message body without its transport delimiters.
  *
  * @author Kimi Liu
  */
@@ -32,14 +32,17 @@ public class MLLPInputStream extends BufferedInputStream {
      * MLLP start-of-message byte ({@code 0x0b}).
      */
     private static final int SOM = 0x0b;
+
     /**
      * First end-of-message byte ({@code 0x1c}).
      */
     private static final int EOM1 = 0x1c;
+
     /**
      * Second end-of-message byte ({@code 0x0d}).
      */
     private static final int EOM2 = 0x0d;
+
     /**
      * The read buffer value.
      */
@@ -67,27 +70,6 @@ public class MLLPInputStream extends BufferedInputStream {
      */
     public MLLPInputStream(InputStream in, int size) {
         super(in, size);
-    }
-
-    /**
-     * Determines whether more input.
-     *
-     * @return true if the condition is met; otherwise false.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public synchronized boolean hasMoreInput() throws IOException {
-        if (!eom)
-            throw new IllegalStateException();
-
-        int b = super.read();
-        if (b == -1)
-            return false;
-
-        if (b != SOM)
-            throw new IOException("Missing Start Block character");
-
-        eom = false;
-        return true;
     }
 
     /**
@@ -180,6 +162,27 @@ public class MLLPInputStream extends BufferedInputStream {
         pos += remaining + 1;
         eom();
         return totlen;
+    }
+
+    /**
+     * Determines whether more input.
+     *
+     * @return true if the condition is met; otherwise false.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public synchronized boolean hasMoreInput() throws IOException {
+        if (!eom)
+            throw new IllegalStateException();
+
+        int b = super.read();
+        if (b == -1)
+            return false;
+
+        if (b != SOM)
+            throw new IOException("Missing Start Block character");
+
+        eom = false;
+        return true;
     }
 
     /**

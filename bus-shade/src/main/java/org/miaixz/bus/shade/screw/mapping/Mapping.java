@@ -171,34 +171,6 @@ public class Mapping {
     }
 
     /**
-     * Creates an object of the specified class and populates its fields from a map.
-     *
-     * @param <T>          The generic type of the target object.
-     * @param clazz        The target class.
-     * @param fieldMethods A list of {@link FieldMethod} pairs for the class.
-     * @param map          A map of data to populate the object with.
-     * @return An instance of the target class populated with data.
-     * @throws InstantiationException    if the class cannot be instantiated.
-     * @throws IllegalAccessException    if a field or method is not accessible.
-     * @throws InvocationTargetException if a setter method throws an exception.
-     * @throws NoSuchMethodException     if a required constructor is not found.
-     */
-    private static <T> T getObject(Class<T> clazz, List<FieldMethod> fieldMethods, Map<String, Object> map)
-            throws InstantiationException, IllegalAccessException, InvocationTargetException, NoSuchMethodException {
-        T rsp = clazz.getConstructor().newInstance();
-        // Set property values.
-        for (FieldMethod filed : fieldMethods) {
-            Field field = filed.getField();
-            Method method = filed.getMethod();
-            MappingField jsonField = field.getAnnotation(MappingField.class);
-            if (!Objects.isNull(jsonField)) {
-                method.invoke(rsp, map.get(jsonField.value()));
-            }
-        }
-        return rsp;
-    }
-
-    /**
      * Retrieves a list of {@link FieldMethod} pairs for a given class.
      *
      * @param <T>   The generic type of the class.
@@ -230,6 +202,34 @@ public class Mapping {
             fieldMethods.add(fieldMethod);
         }
         return fieldMethods;
+    }
+
+    /**
+     * Creates an object of the specified class and populates its fields from a map.
+     *
+     * @param <T>          The generic type of the target object.
+     * @param clazz        The target class.
+     * @param fieldMethods A list of {@link FieldMethod} pairs for the class.
+     * @param map          A map of data to populate the object with.
+     * @return An instance of the target class populated with data.
+     * @throws InstantiationException    if the class cannot be instantiated.
+     * @throws IllegalAccessException    if a field or method is not accessible.
+     * @throws InvocationTargetException if a setter method throws an exception.
+     * @throws NoSuchMethodException     if a required constructor is not found.
+     */
+    private static <T> T getObject(Class<T> clazz, List<FieldMethod> fieldMethods, Map<String, Object> map)
+            throws InstantiationException, IllegalAccessException, InvocationTargetException, NoSuchMethodException {
+        T rsp = clazz.getConstructor().newInstance();
+        // Set property values.
+        for (FieldMethod filed : fieldMethods) {
+            Field field = filed.getField();
+            Method method = filed.getMethod();
+            MappingField jsonField = field.getAnnotation(MappingField.class);
+            if (!Objects.isNull(jsonField)) {
+                method.invoke(rsp, map.get(jsonField.value()));
+            }
+        }
+        return rsp;
     }
 
 }

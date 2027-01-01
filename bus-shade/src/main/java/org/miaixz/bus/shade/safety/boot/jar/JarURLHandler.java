@@ -30,6 +30,8 @@ import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.shade.safety.Builder;
 import org.miaixz.bus.shade.safety.algorithm.Key;
@@ -83,10 +85,12 @@ public class JarURLHandler extends URLStreamHandler {
         Enumeration<URL> resources = classLoader.getResources(Builder.XJAR_INF_DIR + Builder.XJAR_INF_IDX);
         while (resources.hasMoreElements()) {
             URL resource = resources.nextElement();
-            String url = resource.toString();
-            String classpath = url.substring(0, url.lastIndexOf("!/") + 2);
-            try (InputStream in = resource.openStream();
-                    InputStreamReader isr = new InputStreamReader(in);
+            if (!(resource.openConnection() instanceof java.net.JarURLConnection archive)) {
+                continue;
+            }
+            String classpath = archive.getJarFileURL().toExternalForm() + "!/";
+            try (InputStream in = archive.getInputStream();
+                    InputStreamReader isr = new InputStreamReader(in, Charset.UTF_8);
                     LineNumberReader lnr = new LineNumberReader(isr)) {
                 String name;
                 while (null != (name = lnr.readLine())) {
@@ -108,16 +112,16 @@ public class JarURLHandler extends URLStreamHandler {
      */
     @Override
     protected URLConnection openConnection(URL url) throws IOException {
-        URLConnection urlConnection = new URL(url.toString()).openConnection();
-        if (indexes.contains(url.toString()) && urlConnection instanceof java.net.JarURLConnection) {
+        URLConnection urlConnection = UrlKit.parseURL(url.toString()).openConnection();
+        if (urlConnection instanceof java.net.JarURLConnection archive
+                && indexes.contains(archive.getJarFileURL().toExternalForm() + "!/" + archive.getEntryName())) {
             Logger.trace(
                     true,
                     "Shade",
                     "Jar encrypted resource connection opened: protocol={}, resourceChars={}",
                     url.getProtocol(),
                     url.toString().length());
-            return new JarURLConnection((java.net.JarURLConnection) urlConnection, decryptorProvider, encryptorProvider,
-                    key);
+            return new JarURLConnection(archive, decryptorProvider, encryptorProvider, key);
         }
         return urlConnection;
     }

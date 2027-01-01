@@ -68,6 +68,75 @@ public class RowKit {
     }
 
     /**
+     * Inserts rows into the worksheet.
+     *
+     * @param sheet        The worksheet.
+     * @param startRow     The starting row index (0-based) for insertion.
+     * @param insertNumber The number of rows to insert.
+     */
+    public static void insertRow(final Sheet sheet, final int startRow, final int insertNumber) {
+        if (insertNumber <= 0) {
+            return;
+        }
+        // The row at the insertion position. If the row to be inserted does not exist, a new row is created.
+        final Row sourceRow = getOrCreateRow(sheet, startRow);
+        // Shift rows down from the insertion row to the last row.
+        sheet.shiftRows(startRow, sheet.getLastRowNum(), insertNumber, true, false);
+
+        // Fill in the empty rows left after shifting.
+        IntStream.range(startRow, startRow + insertNumber).forEachOrdered(i -> {
+            final Row row = sheet.createRow(i);
+            row.setHeightInPoints(sourceRow.getHeightInPoints());
+            final short lastCellNum = sourceRow.getLastCellNum();
+            IntStream.range(0, lastCellNum).forEachOrdered(j -> {
+                final Cell cell = row.createCell(j);
+                cell.setCellStyle(sourceRow.getCell(j).getCellStyle());
+            });
+        });
+    }
+
+    /**
+     * Checks whether row values are empty.
+     *
+     * @param rowCells Row values.
+     * @return {@code true} if row values are empty, {@code false} otherwise.
+     */
+    public static boolean isEmptyRow(final List<Object> rowCells) {
+        if (CollKit.isEmpty(rowCells)) {
+            return true;
+        }
+        return !CollKit.contains(rowCells, RowKit::hasNonEmptyCell);
+    }
+
+    /**
+     * Normalizes included column indexes.
+     *
+     * @param includeColumns Included column indexes.
+     * @return Normalized included column indexes.
+     */
+    public static int[] normalizeIncludeColumns(final int[] includeColumns) {
+        if (null == includeColumns || includeColumns.length == 0) {
+            return includeColumns;
+        }
+        return Arrays.stream(includeColumns).filter(value -> value >= 0).distinct().sorted().toArray();
+    }
+
+    /**
+     * Projects row values using the specified column indexes.
+     *
+     * @param rowCells       Source row values.
+     * @param includeColumns Included column indexes.
+     * @return Projected row values.
+     */
+    public static List<Object> projectColumns(final List<Object> rowCells, final int[] includeColumns) {
+        final List<Object> projected = new ArrayList<>(includeColumns.length);
+        for (final int columnIndex : includeColumns) {
+            projected.add(columnIndex >= 0 && columnIndex < rowCells.size() ? rowCells.get(columnIndex) : null);
+        }
+        return projected;
+    }
+
+    /**
      * Reads a single row.
      *
      * @param row        The row to read.
@@ -115,126 +184,6 @@ public class RowKit {
             return ListKit.empty();
         }
         return cellValues;
-    }
-
-    /**
-     * Normalizes included column indexes.
-     *
-     * @param includeColumns Included column indexes.
-     * @return Normalized included column indexes.
-     */
-    public static int[] normalizeIncludeColumns(final int[] includeColumns) {
-        if (null == includeColumns || includeColumns.length == 0) {
-            return includeColumns;
-        }
-        return Arrays.stream(includeColumns).filter(value -> value >= 0).distinct().sorted().toArray();
-    }
-
-    /**
-     * Projects row values using the specified column indexes.
-     *
-     * @param rowCells       Source row values.
-     * @param includeColumns Included column indexes.
-     * @return Projected row values.
-     */
-    public static List<Object> projectColumns(final List<Object> rowCells, final int[] includeColumns) {
-        final List<Object> projected = new ArrayList<>(includeColumns.length);
-        for (final int columnIndex : includeColumns) {
-            projected.add(columnIndex >= 0 && columnIndex < rowCells.size() ? rowCells.get(columnIndex) : null);
-        }
-        return projected;
-    }
-
-    /**
-     * Checks whether row values are empty.
-     *
-     * @param rowCells Row values.
-     * @return {@code true} if row values are empty, {@code false} otherwise.
-     */
-    public static boolean isEmptyRow(final List<Object> rowCells) {
-        if (CollKit.isEmpty(rowCells)) {
-            return true;
-        }
-        return !CollKit.contains(rowCells, RowKit::hasNonEmptyCell);
-    }
-
-    /**
-     * Checks whether a cell value should be treated as non-empty.
-     *
-     * @param cell Cell value.
-     * @return {@code true} if non-empty, {@code false} otherwise.
-     */
-    private static boolean hasNonEmptyCell(final Object cell) {
-        if (null == cell) {
-            return false;
-        }
-        if (cell instanceof CharSequence) {
-            return StringKit.isNotBlank((CharSequence) cell);
-        }
-        return true;
-    }
-
-    /**
-     * Writes a single row of data without styling and not as a header.
-     *
-     * @param row        The row to write to.
-     * @param rowData    The data for the row.
-     * @param cellEditor The cell editor to modify cell values or cells. {@code null} indicates no editing.
-     */
-    public static void writeRow(final Row row, final Iterable<?> rowData, final CellEditor cellEditor) {
-        writeRow(row, rowData, null, false, cellEditor);
-    }
-
-    /**
-     * Writes a single row of data.
-     *
-     * @param row        The row to write to.
-     * @param rowData    The data for the row.
-     * @param styleSet   The cell style set, including date styles. {@code null} indicates no specific styling.
-     * @param isHeader   {@code true} if this is a header row, {@code false} otherwise.
-     * @param cellEditor The cell editor to modify cell values or cells. {@code null} indicates no editing.
-     */
-    public static void writeRow(
-            final Row row,
-            final Iterable<?> rowData,
-            final StyleSet styleSet,
-            final boolean isHeader,
-            final CellEditor cellEditor) {
-        int i = 0;
-        Cell cell;
-        for (final Object value : rowData) {
-            cell = row.createCell(i);
-            CellKit.setCellValue(cell, value, styleSet, isHeader, cellEditor);
-            i++;
-        }
-    }
-
-    /**
-     * Inserts rows into the worksheet.
-     *
-     * @param sheet        The worksheet.
-     * @param startRow     The starting row index (0-based) for insertion.
-     * @param insertNumber The number of rows to insert.
-     */
-    public static void insertRow(final Sheet sheet, final int startRow, final int insertNumber) {
-        if (insertNumber <= 0) {
-            return;
-        }
-        // The row at the insertion position. If the row to be inserted does not exist, a new row is created.
-        final Row sourceRow = getOrCreateRow(sheet, startRow);
-        // Shift rows down from the insertion row to the last row.
-        sheet.shiftRows(startRow, sheet.getLastRowNum(), insertNumber, true, false);
-
-        // Fill in the empty rows left after shifting.
-        IntStream.range(startRow, startRow + insertNumber).forEachOrdered(i -> {
-            final Row row = sheet.createRow(i);
-            row.setHeightInPoints(sourceRow.getHeightInPoints());
-            final short lastCellNum = sourceRow.getLastCellNum();
-            IntStream.range(0, lastCellNum).forEachOrdered(j -> {
-                final Cell cell = row.createCell(j);
-                cell.setCellStyle(sourceRow.getCell(j).getCellStyle());
-            });
-        });
     }
 
     /**
@@ -289,6 +238,57 @@ public class RowKit {
                 sheet.removeRow(removingRow);
             }
         }
+    }
+
+    /**
+     * Writes a single row of data without styling and not as a header.
+     *
+     * @param row        The row to write to.
+     * @param rowData    The data for the row.
+     * @param cellEditor The cell editor to modify cell values or cells. {@code null} indicates no editing.
+     */
+    public static void writeRow(final Row row, final Iterable<?> rowData, final CellEditor cellEditor) {
+        writeRow(row, rowData, null, false, cellEditor);
+    }
+
+    /**
+     * Writes a single row of data.
+     *
+     * @param row        The row to write to.
+     * @param rowData    The data for the row.
+     * @param styleSet   The cell style set, including date styles. {@code null} indicates no specific styling.
+     * @param isHeader   {@code true} if this is a header row, {@code false} otherwise.
+     * @param cellEditor The cell editor to modify cell values or cells. {@code null} indicates no editing.
+     */
+    public static void writeRow(
+            final Row row,
+            final Iterable<?> rowData,
+            final StyleSet styleSet,
+            final boolean isHeader,
+            final CellEditor cellEditor) {
+        int i = 0;
+        Cell cell;
+        for (final Object value : rowData) {
+            cell = row.createCell(i);
+            CellKit.setCellValue(cell, value, styleSet, isHeader, cellEditor);
+            i++;
+        }
+    }
+
+    /**
+     * Checks whether a cell value should be treated as non-empty.
+     *
+     * @param cell Cell value.
+     * @return {@code true} if non-empty, {@code false} otherwise.
+     */
+    private static boolean hasNonEmptyCell(final Object cell) {
+        if (null == cell) {
+            return false;
+        }
+        if (cell instanceof CharSequence) {
+            return StringKit.isNotBlank((CharSequence) cell);
+        }
+        return true;
     }
 
 }

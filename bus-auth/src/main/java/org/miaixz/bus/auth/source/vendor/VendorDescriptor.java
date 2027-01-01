@@ -93,6 +93,26 @@ public class VendorDescriptor implements SourceDescriptor {
     }
 
     /**
+     * Returns the variant's verified formal standards basis.
+     *
+     * @return conformance declaration or empty
+     */
+    @Override
+    public Optional<Conformance> conformance() {
+        return conformance;
+    }
+
+    /**
+     * Returns the exact form accepted for this platform variant.
+     *
+     * @return immutable variant form
+     */
+    @Override
+    public Scheme.Form form() {
+        return form;
+    }
+
+    /**
      * Returns the stable globally unique Vendor selection identifier.
      *
      * @return identifier in {@code vendor/platform/variant} form
@@ -103,16 +123,6 @@ public class VendorDescriptor implements SourceDescriptor {
     }
 
     /**
-     * Returns the aggregate Vendor driver type written to Source persistence.
-     *
-     * @return Vendor scheme identifier
-     */
-    @Override
-    public String type() {
-        return VendorScheme.ID;
-    }
-
-    /**
      * Returns the Vendor management grouping.
      *
      * @return Vendor descriptor kind
@@ -120,6 +130,32 @@ public class VendorDescriptor implements SourceDescriptor {
     @Override
     public Kind kind() {
         return Kind.VENDOR;
+    }
+
+    /**
+     * Returns the exact capabilities implemented by this variant adapter.
+     *
+     * @return immutable variant capability manifest
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return selected.capabilityManifest();
+    }
+
+    /**
+     * Matches Vendor Source type, protocol, platform and variant without resolving credentials.
+     *
+     * @param source persisted Source candidate
+     * @return whether the candidate has this exact Vendor route
+     */
+    @Override
+    public boolean matches(final Source source) {
+        if (source == null || !type().equals(source.getType()) || source.getProtocol() == null
+                || !protocol().name().equalsIgnoreCase(source.getProtocol())) {
+            return false;
+        }
+        return source.getOptions() instanceof VendorOptions<?> options && vendor().equals(options.vendor())
+                && variant().equals(options.variant());
     }
 
     /**
@@ -143,67 +179,13 @@ public class VendorDescriptor implements SourceDescriptor {
     }
 
     /**
-     * Returns the exact capabilities implemented by this variant adapter.
+     * Returns the aggregate Vendor driver type written to Source persistence.
      *
-     * @return immutable variant capability manifest
+     * @return Vendor scheme identifier
      */
     @Override
-    public Capability.Manifest manifest() {
-        return selected.capabilityManifest();
-    }
-
-    /**
-     * Returns the variant's verified formal standards basis.
-     *
-     * @return conformance declaration or empty
-     */
-    @Override
-    public Optional<Conformance> conformance() {
-        return conformance;
-    }
-
-    /**
-     * Returns the exact form accepted for this platform variant.
-     *
-     * @return immutable variant form
-     */
-    @Override
-    public Scheme.Form form() {
-        return form;
-    }
-
-    /**
-     * Matches Vendor Source type, protocol, platform and variant without resolving credentials.
-     *
-     * @param source persisted Source candidate
-     * @return whether the candidate has this exact Vendor route
-     */
-    @Override
-    public boolean matches(final Source source) {
-        if (source == null || !type().equals(source.getType()) || source.getProtocol() == null
-                || !protocol().name().equalsIgnoreCase(source.getProtocol())) {
-            return false;
-        }
-        return source.getOptions() instanceof VendorOptions<?> options && vendor().equals(options.vendor())
-                && variant().equals(options.variant());
-    }
-
-    /**
-     * Returns the exact platform identifier.
-     *
-     * @return Vendor platform identifier
-     */
-    public Vendor.Id vendor() {
-        return selected.platform();
-    }
-
-    /**
-     * Returns the exact platform variant identifier.
-     *
-     * @return Vendor variant identifier
-     */
-    public Vendor.Variant variant() {
-        return selected.variant();
+    public String type() {
+        return VendorScheme.ID;
     }
 
     /**
@@ -225,6 +207,15 @@ public class VendorDescriptor implements SourceDescriptor {
     }
 
     /**
+     * Returns documented platform deviations from the selected protocol.
+     *
+     * @return immutable deviation list
+     */
+    public List<VendorDeviation> deviations() {
+        return selected.deviations();
+    }
+
+    /**
      * Returns the immutable PKCE requirement of this exact variant.
      *
      * @return PKCE policy
@@ -243,12 +234,21 @@ public class VendorDescriptor implements SourceDescriptor {
     }
 
     /**
-     * Returns documented platform deviations from the selected protocol.
+     * Returns the exact platform variant identifier.
      *
-     * @return immutable deviation list
+     * @return Vendor variant identifier
      */
-    public List<VendorDeviation> deviations() {
-        return selected.deviations();
+    public Vendor.Variant variant() {
+        return selected.variant();
+    }
+
+    /**
+     * Returns the exact platform identifier.
+     *
+     * @return Vendor platform identifier
+     */
+    public Vendor.Id vendor() {
+        return selected.platform();
     }
 
     /**

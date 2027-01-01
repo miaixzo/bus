@@ -22,8 +22,8 @@ package org.miaixz.bus.errors.policy;
 import java.util.*;
 import java.util.regex.Pattern;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Symbol;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.policy.PolicySnapshot.Mode;
 import org.miaixz.bus.errors.policy.PolicySnapshot.Rule;
 
@@ -42,28 +42,28 @@ public final class ErrorPolicyCompiler {
     /**
      * Semantic failure types accepted by default configuration and public projections.
      */
-    private static final Set<ErrorType> STANDARD_TYPES = Set.of(
-            ErrorType.ROUTE_NOT_FOUND,
-            ErrorType.METHOD_NOT_ALLOWED,
-            ErrorType.UNSUPPORTED_MEDIA_TYPE,
-            ErrorType.NOT_ACCEPTABLE,
-            ErrorType.PAYLOAD_TOO_LARGE,
-            ErrorType.RATE_LIMITED,
-            ErrorType.GATEWAY_OVERLOADED,
-            ErrorType.DEPENDENCY_UNAVAILABLE,
-            ErrorType.INVALID_REQUEST,
-            ErrorType.UNAUTHENTICATED,
-            ErrorType.FORBIDDEN,
-            ErrorType.TIMEOUT,
-            ErrorType.CANCELLED,
-            ErrorType.IO_FAILURE,
-            ErrorType.INVALID_DATA,
-            ErrorType.CONFIGURATION_FAILURE,
-            ErrorType.SECURITY_FAILURE,
-            ErrorType.CALLBACK_FAILURE,
-            ErrorType.EXECUTION_FAILURE,
-            ErrorType.OUTCOME_UNKNOWN,
-            ErrorType.UNKNOWN);
+    private static final Set<Errors.Type> STANDARD_TYPES = Set.of(
+            Errors.Type.ROUTE_NOT_FOUND,
+            Errors.Type.METHOD_NOT_ALLOWED,
+            Errors.Type.UNSUPPORTED_MEDIA_TYPE,
+            Errors.Type.NOT_ACCEPTABLE,
+            Errors.Type.PAYLOAD_TOO_LARGE,
+            Errors.Type.RATE_LIMITED,
+            Errors.Type.GATEWAY_OVERLOADED,
+            Errors.Type.DEPENDENCY_UNAVAILABLE,
+            Errors.Type.INVALID_REQUEST,
+            Errors.Type.UNAUTHENTICATED,
+            Errors.Type.FORBIDDEN,
+            Errors.Type.TIMEOUT,
+            Errors.Type.CANCELLED,
+            Errors.Type.IO_FAILURE,
+            Errors.Type.INVALID_DATA,
+            Errors.Type.CONFIGURATION_FAILURE,
+            Errors.Type.SECURITY_FAILURE,
+            Errors.Type.CALLBACK_FAILURE,
+            Errors.Type.EXECUTION_FAILURE,
+            Errors.Type.OUTCOME_UNKNOWN,
+            Errors.Type.UNKNOWN);
 
     /**
      * Prevents construction of the stateless policy compiler.
@@ -89,7 +89,7 @@ public final class ErrorPolicyCompiler {
      * @param registeredTypes additional registered semantic types
      * @return immutable snapshot with longest-prefix precedence
      */
-    public static PolicySnapshot compile(List<RuleSpec> rules, Set<ErrorType> registeredTypes) {
+    public static PolicySnapshot compile(List<RuleSpec> rules, Set<Errors.Type> registeredTypes) {
         List<Rule> compiled = new ArrayList<>();
         Set<RuleKey> seen = new HashSet<>();
         for (RuleSpec spec : rules) {
@@ -100,7 +100,7 @@ public final class ErrorPolicyCompiler {
             if (spec.types().isEmpty()) {
                 throw new IllegalArgumentException("A route-errors rule requires at least one error type");
             }
-            for (ErrorType type : spec.types()) {
+            for (Errors.Type type : spec.types()) {
                 if (!isStandardType(type) && !registeredTypes.contains(type)) {
                     throw new IllegalArgumentException("Unknown route-errors type: " + type.id());
                 }
@@ -118,16 +118,6 @@ public final class ErrorPolicyCompiler {
     }
 
     /**
-     * Checks whether a type has a standard Bus definition.
-     *
-     * @param type semantic failure type
-     * @return whether the type is standard
-     */
-    public static boolean isStandardType(ErrorType type) {
-        return STANDARD_TYPES.contains(type);
-    }
-
-    /**
      * Validates the legacy syntax for a literal, slash-terminated, non-root prefix.
      *
      * @param prefix configured path prefix
@@ -139,14 +129,23 @@ public final class ErrorPolicyCompiler {
     }
 
     /**
+     * Checks whether a type has a standard Bus definition.
+     *
+     * @param type semantic failure type
+     * @return whether the type is standard
+     */
+    public static boolean isStandardType(Errors.Type type) {
+        return STANDARD_TYPES.contains(type);
+    }
+
+    /**
      * One path/type rule before compilation.
      *
      * @param pathPrefix listener-relative literal prefix, or {@code /} for the listener root
      * @param types      semantic failures to select
      * @param mode       response contract
-     * @author Kimi Liu
      */
-    public record RuleSpec(String pathPrefix, Set<ErrorType> types, Mode mode) {
+    public record RuleSpec(String pathPrefix, Set<Errors.Type> types, Mode mode) {
 
         /**
          * Validates required values and detaches the type set.
@@ -168,9 +167,8 @@ public final class ErrorPolicyCompiler {
      *
      * @param prefix literal route prefix
      * @param type   semantic error type
-     * @author Kimi Liu
      */
-    private record RuleKey(String prefix, ErrorType type) {
+    private record RuleKey(String prefix, Errors.Type type) {
     }
 
 }

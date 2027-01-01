@@ -20,6 +20,7 @@
 package org.miaixz.bus.fabric.bridge.servlet;
 
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
@@ -45,30 +46,6 @@ public class ServletBridge implements Translator<HttpRequest> {
      */
     public ServletBridge() {
         // No initialization required.
-    }
-
-    /**
-     * Creates a default servlet bridge.
-     *
-     * @return stateless servlet-ingestion translator
-     */
-    public static ServletBridge create() {
-        return new ServletBridge();
-    }
-
-    /**
-     * Resolves a canonical HTTP method.
-     *
-     * @param value external method text to resolve
-     * @return canonical HTTP method enum value
-     * @throws ValidateException if the method is not recognized
-     */
-    private static Http.Method method(final String value) {
-        try {
-            return Http.Method.of(value);
-        } catch (final IllegalArgumentException e) {
-            throw new ValidateException("Unsupported HTTP method: " + value, e);
-        }
     }
 
     /**
@@ -103,12 +80,21 @@ public class ServletBridge implements Translator<HttpRequest> {
         final Headers headers = ingestion.headers();
         final String method = ingestion.method().isBlank() ? Http.Method.GET.value() : ingestion.method();
         final String path = ingestion.path();
-        final String host = headers.get(Http.Header.HOST) == null ? Protocol.HOST_LOCAL : headers.get(Http.Header.HOST);
+        final String host = headers.get(Http.Header.HOST) == null ? Normal.LOCALHOST : headers.get(Http.Header.HOST);
         final MediaType media = headers.get(Http.Header.CONTENT_TYPE) == null ? MediaType.APPLICATION_OCTET_STREAM_TYPE
                 : MediaType.parse(headers.get(Http.Header.CONTENT_TYPE));
         final Payload payload = ingestion.payload();
         return HttpRequest.builder().method(method(method)).url(UnoUrl.parse(Protocol.HTTP_PREFIX + host + path))
                 .headers(headers).body(PayloadBody.of(payload, media)).tag(ingestion).build();
+    }
+
+    /**
+     * Creates a default servlet bridge.
+     *
+     * @return stateless servlet-ingestion translator
+     */
+    public static ServletBridge create() {
+        return new ServletBridge();
     }
 
     /**
@@ -120,6 +106,21 @@ public class ServletBridge implements Translator<HttpRequest> {
      */
     public HttpRequest toRequest(final Ingestion ingestion) {
         return translate(ingestion);
+    }
+
+    /**
+     * Resolves a canonical HTTP method.
+     *
+     * @param value external method text to resolve
+     * @return canonical HTTP method enum value
+     * @throws ValidateException if the method is not recognized
+     */
+    private static Http.Method method(final String value) {
+        try {
+            return Http.Method.of(value);
+        } catch (final IllegalArgumentException e) {
+            throw new ValidateException("Unsupported HTTP method: " + value, e);
+        }
     }
 
 }

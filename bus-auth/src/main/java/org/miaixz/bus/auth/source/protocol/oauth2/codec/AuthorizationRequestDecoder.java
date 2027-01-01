@@ -24,15 +24,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.miaixz.bus.auth.Endpoint;
 import org.miaixz.bus.auth.FabricX.Request;
 import org.miaixz.bus.auth.FabricX.Url;
+import org.miaixz.bus.auth.codec.FormCodec;
+import org.miaixz.bus.auth.codec.NameValue;
 import org.miaixz.bus.auth.source.protocol.oauth2.AuthorizationRequest;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.ResponseType;
 import org.miaixz.bus.auth.source.protocol.oauth2.Scope;
 import org.miaixz.bus.core.codec.Decoder;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Optional;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.extra.json.JsonValue;
@@ -40,8 +45,9 @@ import org.miaixz.bus.extra.json.JsonValue;
 /**
  * Decodes a standard OAuth 2.x authorization endpoint query into its immutable protocol model.
  * <p>
- * Fabric has already performed strict URL percent and UTF-8 decoding. This codec preserves parameter order, rejects
- * every duplicate name, and leaves client registration and authorization policy to the server service.
+ * The OAuth 2.0 entry point consumes the decoded Fabric query. The OAuth 2.1 endpoint uses {@link #fields(Request)} to
+ * read the encoded query as form data exactly once and selects the registered redirect before calling
+ * {@link #decodeFields(Map)}. Already decoded input belongs in {@link #fields(List)}.
  * </p>
  *
  * @author Kimi Liu
@@ -49,66 +55,104 @@ import org.miaixz.bus.extra.json.JsonValue;
 public class AuthorizationRequestDecoder implements Decoder<Request, AuthorizationRequest> {
 
     /**
-     * Creates a stateless strict authorization request decoder.
+     * Raw registration query preceding the authorization fields, or {@code null} when absent.
+     */
+    private final String fixedQuery;
+
+    /**
+     * Creates a decoder for an authorization endpoint without a fixed query.
      */
     public AuthorizationRequestDecoder() {
-        // No initialization required.
+        this(null);
     }
 
     /**
-     * Copies decoded URL pairs into an insertion-ordered unique-name map.
+     * Binds only the deployment-owned query, independently of per-request OAuth fields.
      *
-     * @param url parsed Fabric request URL
-     * @return mutable unique parameter map
-     * @throws ValidateException if any parameter name occurs more than once
+     * @param endpoint registered endpoint whose fixed query is separate from request fields, or {@code null} for no
+     *                 fixed query
      */
-    private static Map<String, List<String>> parameters(final Url url) {
-        final Map<String, List<String>> values = new LinkedHashMap<>(url.querySize());
-        for (int index = 0; index < url.querySize(); index++) {
-            final String name = url.queryParameterName(index);
-            final String value = url.queryParameterValue(index);
-            final List<String> existing = values.computeIfAbsent(name, ignored -> new ArrayList<>());
-            if (!existing.isEmpty() && !OAuth2.Parameters.RESOURCE.equals(name)) {
-                throw new ValidateException("OAuth 2.x authorization request parameters must not be repeated");
+    public AuthorizationRequestDecoder(final Endpoint endpoint) {
+        this.fixedQuery = endpoint == null ? null : endpoint.url().toUri().getRawQuery();
+    }
+
+    /**
+     * Decodes one GET authorization request without applying deployment policy.
+     *
+     * @param encoded immutable Fabric HTTP request
+     * @return validated standard authorization request
+     * @throws IllegalArgumentException if the request is {@code null}
+     * @throws ValidateException        if method, body, fragment, multiplicity, or parameter syntax is invalid
+     */
+    @Override
+    public AuthorizationRequest decode(final Request encoded) {
+        return request(parameters(checkedUrl(encoded)));
+    }
+
+    /**
+     * Decodes recognized OAuth 2.1 fields after the redirect decision.
+     *
+     * @param fields recognized request fields with all original occurrences
+     * @return the authorization request after single-value checks and omission of empty values
+     * @throws ValidateException if a recognized single-valued field is repeated or required data is invalid
+     */
+    public AuthorizationRequest decodeFields(final Map<String, List<String>> fields) {
+        return request(new LinkedHashMap<>(OAuth2.Parameters.effective(fields, OAuth2.Parameters.RESOURCE::equals)));
+    }
+
+    /**
+     * Keeps raw query multiplicity so a trusted error redirect can be selected before full decoding.
+     *
+     * @param encoded incoming HTTP request
+     * @return the immutable recognized fields before removal of empty values
+     * @throws ValidateException if transport, fixed query or form encoding is invalid
+     */
+    public Map<String, List<String>> fields(final Request encoded) {
+        String query = checkedUrl(encoded).toUri().getRawQuery();
+        if (fixedQuery != null) {
+            if (fixedQuery.equals(query)) {
+                return Map.of();
             }
-            existing.add(value);
+            if (query == null || !query.startsWith(fixedQuery + Symbol.AND)) {
+                throw new ValidateException("OAuth authorization endpoint query does not match registration");
+            }
+            query = query.substring(fixedQuery.length() + 1);
         }
-        return values;
+        return query == null ? Map.of() : fields(new FormCodec().decode(query.getBytes(Charset.UTF_8)));
     }
 
     /**
-     * Removes one required non-empty parameter.
+     * Uses already form-decoded pairs without a second URL decoding pass.
      *
-     * @param parameters mutable unique parameter map
-     * @param name       registered parameter name
-     * @return required wire value
-     * @throws ValidateException if the parameter is absent or empty
+     * @param pairs ordered, already decoded name-value pairs, including repeated and empty entries
+     * @return recognized fields grouped by name with values in request order
+     * @throws ValidateException if a parameter has no name
      */
-    private static String required(final Map<String, List<String>> parameters, final String name) {
-        final String value = optional(parameters, name);
-        if (value == null || value.isEmpty()) {
-            throw new ValidateException("OAuth 2.x authorization request requires non-empty " + name);
-        }
-        return value;
+    public Map<String, List<String>> fields(final List<NameValue> pairs) {
+        return OAuth2.Parameters.group(pairs, OAuth2.Parameters::authorizationField);
     }
 
     /**
-     * Removes one optional parameter that may occur no more than once.
+     * Checks the authorization transport before reading any query fields.
      *
-     * @param parameters mutable grouped parameter map
-     * @param name       registered parameter name
-     * @return sole wire value or {@code null} when absent
-     * @throws ValidateException if the parameter occurs more than once
+     * @param encoded incoming HTTP request
+     * @return the checked request URL with its original query
+     * @throws ValidateException if the request is not a bodyless GET or its URL has a fragment
      */
-    private static String optional(final Map<String, List<String>> parameters, final String name) {
-        final List<String> values = parameters.remove(name);
-        if (values == null) {
-            return null;
+    private static Url checkedUrl(final Request encoded) {
+        Assert.notNull(encoded, "OAuth 2.x authorization HTTP request must not be null");
+        if (encoded.method() != Http.Method.GET) {
+            throw new ValidateException("OAuth 2.x authorization endpoint requires HTTP GET");
         }
-        if (values.size() != 1) {
-            throw new ValidateException("OAuth 2.x authorization parameter must not be repeated: " + name);
+        if (encoded.body().length() != 0) {
+            throw new ValidateException("OAuth 2.x authorization GET request must not contain a body");
         }
-        return values.get(0);
+        final Url url = encoded.url();
+        if (url.fragment() != null) {
+            throw new ValidateException("OAuth 2.x authorization request URL must not contain a fragment");
+        }
+
+        return url;
     }
 
     /**
@@ -131,28 +175,53 @@ public class AuthorizationRequestDecoder implements Decoder<Request, Authorizati
     }
 
     /**
-     * Decodes one GET authorization request without applying deployment policy.
+     * Removes one optional parameter that may occur no more than once.
      *
-     * @param encoded immutable Fabric HTTP request
-     * @return validated standard authorization request
-     * @throws IllegalArgumentException if the request is {@code null}
-     * @throws ValidateException        if method, body, fragment, multiplicity, or parameter syntax is invalid
+     * @param parameters mutable grouped parameter map
+     * @param name       registered parameter name
+     * @return sole wire value or {@code null} when absent
+     * @throws ValidateException if the parameter occurs more than once
      */
-    @Override
-    public AuthorizationRequest decode(final Request encoded) {
-        Assert.notNull(encoded, "OAuth 2.x authorization HTTP request must not be null");
-        if (encoded.method() != Http.Method.GET) {
-            throw new ValidateException("OAuth 2.x authorization endpoint requires HTTP GET");
+    private static String optional(final Map<String, List<String>> parameters, final String name) {
+        final List<String> values = parameters.remove(name);
+        if (values == null) {
+            return null;
         }
-        if (encoded.body().length() != 0) {
-            throw new ValidateException("OAuth 2.x authorization GET request must not contain a body");
+        if (values.size() != 1) {
+            throw new ValidateException("OAuth 2.x authorization parameter must not be repeated: " + name);
         }
-        final Url url = encoded.url();
-        if (url.fragment() != null) {
-            throw new ValidateException("OAuth 2.x authorization request URL must not contain a fragment");
-        }
+        return values.get(0);
+    }
 
-        final Map<String, List<String>> parameters = parameters(url);
+    /**
+     * Copies decoded URL pairs into an insertion-ordered unique-name map.
+     *
+     * @param url parsed Fabric request URL
+     * @return mutable unique parameter map
+     * @throws ValidateException if a parameter other than resource occurs more than once
+     */
+    private static Map<String, List<String>> parameters(final Url url) {
+        final Map<String, List<String>> values = new LinkedHashMap<>(url.querySize());
+        for (int index = 0; index < url.querySize(); index++) {
+            final String name = url.queryParameterName(index);
+            final String value = url.queryParameterValue(index);
+            final List<String> existing = values.computeIfAbsent(name, ignored -> new ArrayList<>());
+            if (!existing.isEmpty() && !OAuth2.Parameters.RESOURCE.equals(name)) {
+                throw new ValidateException("OAuth 2.x authorization request parameters must not be repeated");
+            }
+            existing.add(value);
+        }
+        return values;
+    }
+
+    /**
+     * Consumes the private parameter map and retains permitted extensions in the authorization request.
+     *
+     * @param parameters private parameter map consumed while building the request
+     * @return the validated authorization request model
+     * @throws ValidateException if a required value or extension is invalid
+     */
+    private AuthorizationRequest request(final Map<String, List<String>> parameters) {
         final String responseType = required(parameters, OAuth2.Parameters.RESPONSE_TYPE);
         final String clientId = required(parameters, OAuth2.Parameters.CLIENT_ID);
         final String redirectUri = optional(parameters, OAuth2.Parameters.REDIRECT_URI);
@@ -167,6 +236,22 @@ public class AuthorizationRequestDecoder implements Decoder<Request, Authorizati
                 scope == null ? Optional.empty() : Optional.of(Scope.parse(scope)), Optional.ofNullable(state),
                 Optional.ofNullable(codeChallenge), Optional.ofNullable(codeChallengeMethod),
                 new JsonValue.ObjectValue(extensions));
+    }
+
+    /**
+     * Removes one required non-empty parameter.
+     *
+     * @param parameters mutable unique parameter map
+     * @param name       registered parameter name
+     * @return required wire value
+     * @throws ValidateException if the parameter is absent or empty
+     */
+    private static String required(final Map<String, List<String>> parameters, final String name) {
+        final String value = optional(parameters, name);
+        if (value == null || value.isEmpty()) {
+            throw new ValidateException("OAuth 2.x authorization request requires non-empty " + name);
+        }
+        return value;
     }
 
 }

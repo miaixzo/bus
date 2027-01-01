@@ -30,8 +30,7 @@ import org.miaixz.bus.vortex.registry.AbstractRegistry;
 /**
  * Cache statistics data structure for tracking cache access metrics.
  * <p>
- * A generic cache statistics container that tracks cache access patterns. Suitable for both L1 cache
- * (ConcurrentHashMap) and L2 cache (Caffeine) statistics.
+ * Tracks lookups and entry counts for a registry or a standalone cache.
  * </p>
  *
  * <p>
@@ -47,7 +46,7 @@ import org.miaixz.bus.vortex.registry.AbstractRegistry;
  * <b>Use Cases:</b>
  * </p>
  * <ul>
- * <li>Two-level cache statistics for {@link AbstractRegistry}</li>
+ * <li>Lookup statistics for {@link AbstractRegistry}</li>
  * <li>Statistics for other cache implementations</li>
  * </ul>
  *
@@ -58,7 +57,7 @@ import org.miaixz.bus.vortex.registry.AbstractRegistry;
  * <li>{@code hitCount}: Total number of cache hits</li>
  * <li>{@code missCount}: Total number of cache misses</li>
  * <li>{@code hitRate}: Cache hit rate (0.0 - 1.0)</li>
- * <li>{@code cacheSize}: Current size of L1 cache</li>
+ * <li>{@code cacheSize}: Number of entries in the backing store</li>
  * </ul>
  *
  * @author Kimi Liu
@@ -84,7 +83,7 @@ public class CacheStats {
     private double hitRate;
 
     /**
-     * Current size of L1 cache (ConcurrentHashMap).
+     * Number of entries in the backing store.
      */
     private long cacheSize;
 

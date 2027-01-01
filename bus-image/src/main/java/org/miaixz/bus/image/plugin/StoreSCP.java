@@ -61,6 +61,11 @@ import org.miaixz.bus.logger.Logger;
 public class StoreSCP {
 
     /**
+     * The numeric UID syntax permitted in received instance filenames.
+     */
+    private static final Pattern UID_PATTERN = Pattern.compile("^[0-2]((\\.0)|(\\.[1-9][0-9]*))*$");
+
+    /**
      * The main device for this SCP.
      */
     public final Device device = new Device("storescp");
@@ -95,6 +100,16 @@ public class StoreSCP {
      */
     private final BasicCStoreSCP cstoreSCP = new BasicCStoreSCP(Symbol.STAR) {
 
+        /**
+         * Stores one received DICOM instance.
+         *
+         * @param as   the association
+         * @param pc   the presentation context
+         * @param rq   the request command
+         * @param data the data set
+         * @param rsp  the response attributes
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         protected void store(Association as, PresentationContext pc, Attributes rq, PDVInputStream data, Attributes rsp)
                 throws IOException {
@@ -120,9 +135,9 @@ public class StoreSCP {
                 rsp.setInt(Tag.Status, VR.US, status);
 
                 String cuid = rq.getString(Tag.AffectedSOPClassUID);
-                String iuid = rq.getString(Tag.AffectedSOPInstanceUID);
+                String iuid = validateUID(rq.getString(Tag.AffectedSOPInstanceUID));
                 String tsuid = pc.getTransferSyntax();
-                File file = new File(storageDir, File.separator + iuid);
+                File file = new File(storageDir, iuid);
                 try {
                     Attributes fmi = as.createFileMetaInformation(iuid, cuid, tsuid);
                     storeTo(as, fmi, data, file);
@@ -231,19 +246,146 @@ public class StoreSCP {
     }
 
     /**
-     * Renames a file.
+     * Gets the Application Entity of this SCP.
      *
-     * @param as   The association, used for logging.
-     * @param from The source file.
-     * @param dest The destination file.
-     * @throws IOException if the rename operation fails.
+     * @return The Application Entity.
      */
-    private static void renameTo(Association as, File from, File dest) throws IOException {
-        Logger.info(false, "Image", "{}: M-RENAME {} to {}", as, from, dest);
-        Builder.prepareToWriteFile(dest);
-        if (!from.renameTo(dest)) {
-            throw new IOException("Failed to rename " + from + " to " + dest);
+    public ApplicationEntity getApplicationEntity() {
+        return ae;
+    }
+
+    /**
+     * Gets the network connection configuration.
+     *
+     * @return The connection.
+     */
+    public Connection getConnection() {
+        return conn;
+    }
+
+    /**
+     * Gets the device associated with this SCP.
+     *
+     * @return The device.
+     */
+    public Device getDevice() {
+        return device;
+    }
+
+    /**
+     * Gets the post-processing handler.
+     *
+     * @return The efforts handler.
+     */
+    public Efforts getEfforts() {
+        return efforts;
+    }
+
+    /**
+     * Gets the progress handler.
+     *
+     * @return The image progress handler.
+     */
+    public ImageProgress getProgress() {
+        return progress;
+    }
+
+    /**
+     * Gets the storage directory path.
+     *
+     * @return The storage directory path string.
+     */
+    public String getStorageDir() {
+        return storageDir;
+    }
+
+    /**
+     * Sets the post-processing handler.
+     *
+     * @param efforts The efforts handler.
+     */
+    public void setEfforts(Efforts efforts) {
+        this.efforts = efforts;
+    }
+
+    /**
+     * Sets an array of delays to be applied before receiving data for each C-STORE request.
+     *
+     * @param receiveDelays An array of delays in milliseconds.
+     */
+    public void setReceiveDelays(int[] receiveDelays) {
+        this.receiveDelays = receiveDelays;
+    }
+
+    /**
+     * Sets an array of delays to be applied before sending the response for each C-STORE request.
+     *
+     * @param responseDelays An array of delays in milliseconds.
+     */
+    public void setResponseDelays(int[] responseDelays) {
+        this.responseDelays = responseDelays;
+    }
+
+    /**
+     * Sets the default status to be returned in C-STORE responses.
+     *
+     * @param status The DICOM status code.
+     */
+    public void setStatus(int status) {
+        this.status = status;
+    }
+
+    /**
+     * Sets the format pattern for the storage file path.
+     *
+     * @param pattern The format pattern string.
+     */
+    public void setStorageFilePathFormat(String pattern) {
+        if (StringKit.hasText(pattern)) {
+            this.filePathFormat = new Format(pattern);
+            this.regex = Pattern.compile("\\{(.*?)\\}");
+        } else {
+            this.filePathFormat = null;
+            this.regex = null;
         }
+    }
+
+    /**
+     * Configures the accepted SOP Classes and Transfer Syntaxes from a properties file.
+     *
+     * @param url The URL of the properties file.
+     */
+    public void sopClassesTCS(URL url) {
+        Properties p = new Properties();
+        try {
+            if (url != null) {
+                p.load(url.openStream());
+            } else {
+                url = ResourceKit.getResourceUrl("sop-classes.properties", StoreSCP.class);
+                p.load(url.openStream());
+            }
+        } catch (IOException e) {
+            Logger.error(false, "Image", "Cannot read sop-classes.properties", e);
+        }
+
+        for (String cuid : p.stringPropertyNames()) {
+            String ts = p.getProperty(cuid);
+            TransferCapability tc = new TransferCapability(null, UID.toUID(cuid), TransferCapability.Role.SCP,
+                    UID.toUIDs(ts));
+            ae.addTransferCapability(tc);
+        }
+    }
+
+    /**
+     * Creates the DICOM service registry and adds the C-ECHO and C-STORE SCP services.
+     *
+     * @return The configured service registry.
+     */
+    private ImageServiceRegistry createServiceRegistry() {
+        ImageServiceRegistry serviceRegistry = new ImageServiceRegistry();
+        serviceRegistry.addDicomService(new BasicCEchoSCP());
+        serviceRegistry.addDicomService(cstoreSCP);
+        return serviceRegistry;
     }
 
     /**
@@ -257,6 +399,22 @@ public class StoreSCP {
         try (ImageInputStream in = new ImageInputStream(file)) {
             in.setIncludeBulkData(ImageInputStream.IncludeBulkData.NO);
             return in.readDatasetUntilPixelData();
+        }
+    }
+
+    /**
+     * Renames a file.
+     *
+     * @param as   The association, used for logging.
+     * @param from The source file.
+     * @param dest The destination file.
+     * @throws IOException if the rename operation fails.
+     */
+    private static void renameTo(Association as, File from, File dest) throws IOException {
+        Logger.info(false, "Image", "{}: M-RENAME {} to {}", as, from, dest);
+        Builder.prepareToWriteFile(dest);
+        if (!from.renameTo(dest)) {
+            throw new IOException("Failed to rename " + from + " to " + dest);
         }
     }
 
@@ -296,146 +454,16 @@ public class StoreSCP {
     }
 
     /**
-     * Creates the DICOM service registry and adds the C-ECHO and C-STORE SCP services.
+     * Validates an affected instance UID before it can be used as a storage path.
      *
-     * @return The configured service registry.
+     * @param iuid the received instance UID
+     * @return the validated UID
+     * @throws ImageServiceException if the UID is missing or invalid
      */
-    private ImageServiceRegistry createServiceRegistry() {
-        ImageServiceRegistry serviceRegistry = new ImageServiceRegistry();
-        serviceRegistry.addDicomService(new BasicCEchoSCP());
-        serviceRegistry.addDicomService(cstoreSCP);
-        return serviceRegistry;
-    }
-
-    /**
-     * Sets the format pattern for the storage file path.
-     *
-     * @param pattern The format pattern string.
-     */
-    public void setStorageFilePathFormat(String pattern) {
-        if (StringKit.hasText(pattern)) {
-            this.filePathFormat = new Format(pattern);
-            this.regex = Pattern.compile("\\{(.*?)\\}");
-        } else {
-            this.filePathFormat = null;
-            this.regex = null;
-        }
-    }
-
-    /**
-     * Sets the default status to be returned in C-STORE responses.
-     *
-     * @param status The DICOM status code.
-     */
-    public void setStatus(int status) {
-        this.status = status;
-    }
-
-    /**
-     * Sets an array of delays to be applied before receiving data for each C-STORE request.
-     *
-     * @param receiveDelays An array of delays in milliseconds.
-     */
-    public void setReceiveDelays(int[] receiveDelays) {
-        this.receiveDelays = receiveDelays;
-    }
-
-    /**
-     * Sets an array of delays to be applied before sending the response for each C-STORE request.
-     *
-     * @param responseDelays An array of delays in milliseconds.
-     */
-    public void setResponseDelays(int[] responseDelays) {
-        this.responseDelays = responseDelays;
-    }
-
-    /**
-     * Configures the accepted SOP Classes and Transfer Syntaxes from a properties file.
-     *
-     * @param url The URL of the properties file.
-     */
-    public void sopClassesTCS(URL url) {
-        Properties p = new Properties();
-        try {
-            if (url != null) {
-                p.load(url.openStream());
-            } else {
-                url = ResourceKit.getResourceUrl("sop-classes.properties", StoreSCP.class);
-                p.load(url.openStream());
-            }
-        } catch (IOException e) {
-            Logger.error(false, "Image", "Cannot read sop-classes.properties", e);
-        }
-
-        for (String cuid : p.stringPropertyNames()) {
-            String ts = p.getProperty(cuid);
-            TransferCapability tc = new TransferCapability(null, UID.toUID(cuid), TransferCapability.Role.SCP,
-                    UID.toUIDs(ts));
-            ae.addTransferCapability(tc);
-        }
-    }
-
-    /**
-     * Gets the Application Entity of this SCP.
-     *
-     * @return The Application Entity.
-     */
-    public ApplicationEntity getApplicationEntity() {
-        return ae;
-    }
-
-    /**
-     * Gets the network connection configuration.
-     *
-     * @return The connection.
-     */
-    public Connection getConnection() {
-        return conn;
-    }
-
-    /**
-     * Gets the device associated with this SCP.
-     *
-     * @return The device.
-     */
-    public Device getDevice() {
-        return device;
-    }
-
-    /**
-     * Gets the post-processing handler.
-     *
-     * @return The efforts handler.
-     */
-    public Efforts getEfforts() {
-        return efforts;
-    }
-
-    /**
-     * Sets the post-processing handler.
-     *
-     * @param efforts The efforts handler.
-     */
-    public void setEfforts(Efforts efforts) {
-        this.efforts = efforts;
-    }
-
-    /**
-     * Gets the storage directory path.
-     *
-     * @return The storage directory path string.
-     */
-    public String getStorageDir() {
-        return storageDir;
-    }
-
-    /**
-     * Gets the progress handler.
-     *
-     * @return The image progress handler.
-     */
-    public ImageProgress getProgress() {
-        return progress;
+    private static String validateUID(String iuid) throws ImageServiceException {
+        if (iuid == null || !UID_PATTERN.matcher(iuid).matches())
+            throw new ImageServiceException(Status.ProcessingFailure, "Invalid Affected SOP Instance UID: " + iuid);
+        return iuid;
     }
 
 }

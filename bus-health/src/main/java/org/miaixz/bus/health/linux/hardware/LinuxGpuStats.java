@@ -82,6 +82,11 @@ final class LinuxGpuStats implements GpuStats {
     private String nvmlDeviceId;
 
     /**
+     * Whether this session owns an NVML reference.
+     */
+    private boolean nvmlRetained;
+
+    /**
      * The closed value.
      */
     private boolean closed;
@@ -105,60 +110,78 @@ final class LinuxGpuStats implements GpuStats {
     }
 
     /**
-     * Returns the resolve hwmon path result.
-     *
-     * @param drmDevicePath the drm device path
-     * @return the resolve hwmon path result
+     * Closes this resource.
      */
-    private static String resolveHwmonPath(String drmDevicePath) {
-        if (drmDevicePath.isEmpty()) {
-            return Normal.EMPTY;
+    @Override
+    public synchronized void close() {
+        if (!closed) {
+            closed = true;
+            releaseNvml();
         }
-        File hwmonDir = new File(drmDevicePath + "/hwmon");
-        File[] entries = hwmonDir.listFiles(f -> f.getName().startsWith("hwmon"));
-        if (entries != null && entries.length > 0) {
-            return entries[0].getAbsolutePath();
-        }
-        return Normal.EMPTY;
     }
 
     /**
-     * Parses the dpm active mhz.
+     * Returns the core clock mhz.
      *
-     * @param path the path
-     * @return the parse dpm active mhz result
+     * @return the get core clock mhz result
      */
-    private static long parseDpmActiveMhz(String path) {
-        for (String line : Builder.readFile(path, false)) {
-            if (line.endsWith(Symbol.STAR)) {
-                int mhzIdx = StringKit.toLowerCase(line).indexOf("mhz");
-                if (mhzIdx > 0) {
-                    int start = line.lastIndexOf(Symbol.C_SPACE, mhzIdx - 1);
-                    if (start >= 0) {
-                        return Parsing.parseLongOrDefault(line.substring(start + 1, mhzIdx), -1L);
-                    }
+    @Override
+    public synchronized long getCoreClockMhz() {
+        checkOpen();
+        String nvmlDevice = findNvmlDevice();
+        if (nvmlDevice != null) {
+            long val = NvmlKit.getCoreClockMhz(nvmlDevice);
+            if (val >= 0) {
+                return val;
+            }
+        }
+        if (drmDevicePath.isEmpty()) {
+            return -1L;
+        }
+        String driver = StringKit.toLowerCase(driverName);
+        if ("amdgpu".equals(driver)) {
+            if (!hwmonPath.isEmpty()) {
+                long hz = Builder.getLongFromFile(hwmonPath + "/freq1_input");
+                if (hz > 0) {
+                    return hz / 1_000_000L;
                 }
             }
+            return parseDpmActiveMhz(drmDevicePath + "/pp_dpm_sclk");
+        }
+        if ("i915".equals(driver) || "xe".equals(driver)) {
+            long mhz = Builder.getLongFromFile(gt0Path + "/rps_cur_freq_mhz");
+            return mhz > 0 ? mhz : -1L;
         }
         return -1L;
     }
 
     /**
-     * Closes this resource.
-     */
-    @Override
-    public synchronized void close() {
-        closed = true;
-    }
-
-    /**
-     * Returns whether the closed condition is true.
+     * Returns the fan speed percent.
      *
-     * @return the is closed result
+     * @return the get fan speed percent result
      */
     @Override
-    public synchronized boolean isClosed() {
-        return closed;
+    public synchronized double getFanSpeedPercent() {
+        checkOpen();
+        String nvmlDevice = findNvmlDevice();
+        if (nvmlDevice != null) {
+            double val = NvmlKit.getFanSpeedPercent(nvmlDevice);
+            if (val >= 0) {
+                return val;
+            }
+        }
+        if (!hwmonPath.isEmpty()) {
+            long fanRpm = Builder.getLongFromFile(hwmonPath + "/fan1_input", -1L);
+            long fanMax = Builder.getLongFromFile(hwmonPath + "/fan1_max");
+            if (fanRpm >= 0 && fanMax > 0) {
+                return Math.min(100.0, fanRpm * 100.0 / fanMax);
+            }
+            long pwm = Builder.getLongFromFile(hwmonPath + "/pwm1", -1L);
+            if (pwm >= 0) {
+                return pwm / 255.0 * 100.0;
+            }
+        }
+        return -1d;
     }
 
     /**
@@ -207,16 +230,16 @@ final class LinuxGpuStats implements GpuStats {
     }
 
     /**
-     * Returns the vram used.
+     * Returns the memory clock mhz.
      *
-     * @return the get vram used result
+     * @return the get memory clock mhz result
      */
     @Override
-    public synchronized long getVramUsed() {
+    public synchronized long getMemoryClockMhz() {
         checkOpen();
         String nvmlDevice = findNvmlDevice();
         if (nvmlDevice != null) {
-            long val = NvmlKit.getVramUsed(nvmlDevice);
+            long val = NvmlKit.getMemoryClockMhz(nvmlDevice);
             if (val >= 0) {
                 return val;
             }
@@ -225,9 +248,39 @@ final class LinuxGpuStats implements GpuStats {
             return -1L;
         }
         if ("amdgpu".equals(StringKit.toLowerCase(driverName))) {
-            return Builder.getLongFromFile(drmDevicePath + "/mem_info_vram_used", -1L);
+            if (!hwmonPath.isEmpty()) {
+                long hz = Builder.getLongFromFile(hwmonPath + "/freq2_input");
+                if (hz > 0) {
+                    return hz / 1_000_000L;
+                }
+            }
+            return parseDpmActiveMhz(drmDevicePath + "/pp_dpm_mclk");
         }
         return -1L;
+    }
+
+    /**
+     * Returns the power draw.
+     *
+     * @return the get power draw result
+     */
+    @Override
+    public synchronized double getPowerDraw() {
+        checkOpen();
+        String nvmlDevice = findNvmlDevice();
+        if (nvmlDevice != null) {
+            double val = NvmlKit.getPowerDraw(nvmlDevice);
+            if (val >= 0) {
+                return val;
+            }
+        }
+        if (!hwmonPath.isEmpty()) {
+            long microW = Builder.getLongFromFile(hwmonPath + "/power1_average", -1L);
+            if (microW >= 0) {
+                return microW / 1_000_000.0;
+            }
+        }
+        return -1d;
     }
 
     /**
@@ -273,75 +326,16 @@ final class LinuxGpuStats implements GpuStats {
     }
 
     /**
-     * Returns the power draw.
+     * Returns the vram used.
      *
-     * @return the get power draw result
+     * @return the get vram used result
      */
     @Override
-    public synchronized double getPowerDraw() {
+    public synchronized long getVramUsed() {
         checkOpen();
         String nvmlDevice = findNvmlDevice();
         if (nvmlDevice != null) {
-            double val = NvmlKit.getPowerDraw(nvmlDevice);
-            if (val >= 0) {
-                return val;
-            }
-        }
-        if (!hwmonPath.isEmpty()) {
-            long microW = Builder.getLongFromFile(hwmonPath + "/power1_average", -1L);
-            if (microW >= 0) {
-                return microW / 1_000_000.0;
-            }
-        }
-        return -1d;
-    }
-
-    /**
-     * Returns the core clock mhz.
-     *
-     * @return the get core clock mhz result
-     */
-    @Override
-    public synchronized long getCoreClockMhz() {
-        checkOpen();
-        String nvmlDevice = findNvmlDevice();
-        if (nvmlDevice != null) {
-            long val = NvmlKit.getCoreClockMhz(nvmlDevice);
-            if (val >= 0) {
-                return val;
-            }
-        }
-        if (drmDevicePath.isEmpty()) {
-            return -1L;
-        }
-        String driver = StringKit.toLowerCase(driverName);
-        if ("amdgpu".equals(driver)) {
-            if (!hwmonPath.isEmpty()) {
-                long hz = Builder.getLongFromFile(hwmonPath + "/freq1_input");
-                if (hz > 0) {
-                    return hz / 1_000_000L;
-                }
-            }
-            return parseDpmActiveMhz(drmDevicePath + "/pp_dpm_sclk");
-        }
-        if ("i915".equals(driver) || "xe".equals(driver)) {
-            long mhz = Builder.getLongFromFile(gt0Path + "/rps_cur_freq_mhz");
-            return mhz > 0 ? mhz : -1L;
-        }
-        return -1L;
-    }
-
-    /**
-     * Returns the memory clock mhz.
-     *
-     * @return the get memory clock mhz result
-     */
-    @Override
-    public synchronized long getMemoryClockMhz() {
-        checkOpen();
-        String nvmlDevice = findNvmlDevice();
-        if (nvmlDevice != null) {
-            long val = NvmlKit.getMemoryClockMhz(nvmlDevice);
+            long val = NvmlKit.getVramUsed(nvmlDevice);
             if (val >= 0) {
                 return val;
             }
@@ -350,44 +344,19 @@ final class LinuxGpuStats implements GpuStats {
             return -1L;
         }
         if ("amdgpu".equals(StringKit.toLowerCase(driverName))) {
-            if (!hwmonPath.isEmpty()) {
-                long hz = Builder.getLongFromFile(hwmonPath + "/freq2_input");
-                if (hz > 0) {
-                    return hz / 1_000_000L;
-                }
-            }
-            return parseDpmActiveMhz(drmDevicePath + "/pp_dpm_mclk");
+            return Builder.getLongFromFile(drmDevicePath + "/mem_info_vram_used", -1L);
         }
         return -1L;
     }
 
     /**
-     * Returns the fan speed percent.
+     * Returns whether the closed condition is true.
      *
-     * @return the get fan speed percent result
+     * @return the is closed result
      */
     @Override
-    public synchronized double getFanSpeedPercent() {
-        checkOpen();
-        String nvmlDevice = findNvmlDevice();
-        if (nvmlDevice != null) {
-            double val = NvmlKit.getFanSpeedPercent(nvmlDevice);
-            if (val >= 0) {
-                return val;
-            }
-        }
-        if (!hwmonPath.isEmpty()) {
-            long fanRpm = Builder.getLongFromFile(hwmonPath + "/fan1_input", -1L);
-            long fanMax = Builder.getLongFromFile(hwmonPath + "/fan1_max");
-            if (fanRpm >= 0 && fanMax > 0) {
-                return Math.min(100.0, fanRpm * 100.0 / fanMax);
-            }
-            long pwm = Builder.getLongFromFile(hwmonPath + "/pwm1", -1L);
-            if (pwm >= 0) {
-                return pwm / 255.0 * 100.0;
-            }
-        }
-        return -1d;
+    public synchronized boolean isClosed() {
+        return closed;
     }
 
     /**
@@ -413,15 +382,71 @@ final class LinuxGpuStats implements GpuStats {
             nvmlDeviceId = Normal.EMPTY;
             return null;
         }
+        nvmlRetained = NvmlKit.retain();
         String id = null;
-        if (!pciBusId.isEmpty()) {
-            id = NvmlKit.findDevice(pciBusId);
-        }
-        if (id == null) {
-            id = NvmlKit.findDeviceByName(cardName);
+        try {
+            if (!pciBusId.isEmpty()) {
+                id = NvmlKit.findDevice(pciBusId);
+            }
+            if (id == null) {
+                id = NvmlKit.findDeviceByName(cardName);
+            }
+        } finally {
+            if (id == null) {
+                releaseNvml();
+            }
         }
         nvmlDeviceId = id != null ? id : Normal.EMPTY;
         return id;
+    }
+
+    /**
+     * Parses the dpm active mhz.
+     *
+     * @param path the path
+     * @return the parse dpm active mhz result
+     */
+    private static long parseDpmActiveMhz(String path) {
+        for (String line : Builder.readFile(path, false)) {
+            if (line.endsWith(Symbol.STAR)) {
+                int mhzIdx = StringKit.toLowerCase(line).indexOf("mhz");
+                if (mhzIdx > 0) {
+                    int start = line.lastIndexOf(Symbol.C_SPACE, mhzIdx - 1);
+                    if (start >= 0) {
+                        return Parsing.parseLongOrDefault(line.substring(start + 1, mhzIdx), -1L);
+                    }
+                }
+            }
+        }
+        return -1L;
+    }
+
+    /**
+     * Releases the session's native reference if it owns one.
+     */
+    private void releaseNvml() {
+        if (nvmlRetained) {
+            nvmlRetained = false;
+            NvmlKit.release();
+        }
+    }
+
+    /**
+     * Returns the resolve hwmon path result.
+     *
+     * @param drmDevicePath the drm device path
+     * @return the resolve hwmon path result
+     */
+    private static String resolveHwmonPath(String drmDevicePath) {
+        if (drmDevicePath.isEmpty()) {
+            return Normal.EMPTY;
+        }
+        File hwmonDir = new File(drmDevicePath + "/hwmon");
+        File[] entries = hwmonDir.listFiles(f -> f.getName().startsWith("hwmon"));
+        if (entries != null && entries.length > 0) {
+            return entries[0].getAbsolutePath();
+        }
+        return Normal.EMPTY;
     }
 
 }

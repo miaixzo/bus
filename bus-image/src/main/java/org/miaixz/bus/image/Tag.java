@@ -1857,6 +1857,11 @@ public class Tag {
     public static final int PatientSex = 1048640;
 
     /**
+     * (0010,0047) UR Sex Parameters for Clinical Use Category Reference, VM 1.
+     */
+    public static final int SexParametersForClinicalUseCategoryReference = 1048647;
+
+    /**
      * (0010,0050) SQ Patient's Insurance Plan Code Sequence
      */
     public static final int PatientInsurancePlanCodeSequence = 1048656;
@@ -3167,6 +3172,11 @@ public class Tag {
     public static final int ImageQualityIndicatorSize = 1327266;
 
     /**
+     * (0014,4106) SQ Wave Dimension Values Sequence, VM 1.
+     */
+    public static final int WaveDimensionValuesSequence = 1327366;
+
+    /**
      * DICOM Tag for LINACEnergy.
      */
     public static final int LINACEnergy = 1331202;
@@ -3335,6 +3345,11 @@ public class Tag {
      * DICOM Tag for RadiusAlongWedge.
      */
     public static final int RadiusAlongWedge = 1331487;
+
+    /**
+     * (0014,6025) ST Data Streaming Protocol, VM 1.
+     */
+    public static final int DataStreamingProtocol = 1335333;
 
     /**
      * DICOM Tag for WhitePoint.
@@ -8760,6 +8775,11 @@ public class Tag {
      * The functional group pointer value.
      */
     public static final int FunctionalGroupPointer = 2134375;
+
+    /**
+     * (0020,9168) UL Total Number of Frames in Concatenation.
+     */
+    public static final int TotalNumberOfFramesInConcatenation = 2134376;
 
     /**
      * The unassigned shared converted attributes sequence value.
@@ -26099,58 +26119,41 @@ public class Tag {
     }
 
     /**
-     * Executes the short to hex string operation.
-     *
-     * @param n the n.
-     * @return the operation result.
-     */
-    public static String shortToHexString(int n) {
-        char[] s = { HEX_DIGITS[(n >>> 12) & 0xF], HEX_DIGITS[(n >>> 8) & 0xF], HEX_DIGITS[(n >>> 4) & 0xF],
-                HEX_DIGITS[(n >>> 0) & 0xF] };
-        return new String(s);
-    }
-
-    /**
-     * Converts this value to hex string.
+     * Executes the creator tag of operation.
      *
      * @param tag the tag.
      * @return the operation result.
      */
-    public static String toHexString(int tag) {
-        char[] s = { HEX_DIGITS[(tag >>> 28)], HEX_DIGITS[(tag >>> 24) & 0xF], HEX_DIGITS[(tag >>> 20) & 0xF],
-                HEX_DIGITS[(tag >>> 16) & 0xF], HEX_DIGITS[(tag >>> 12) & 0xF], HEX_DIGITS[(tag >>> 8) & 0xF],
-                HEX_DIGITS[(tag >>> 4) & 0xF], HEX_DIGITS[(tag >>> 0) & 0xF] };
-        return new String(s);
+    public static int creatorTagOf(int tag) {
+        return (tag & 0xffff0000) | ((tag >>> 8) & 0xff);
     }
 
     /**
-     * Converts this value to hex strings.
+     * Executes the element number operation.
      *
-     * @param vals the vals.
+     * @param tag the tag.
      * @return the operation result.
      */
-    public static String[] toHexStrings(int[] vals) {
-        int n = vals.length;
-        String[] ss = new String[n];
-        for (int i = 0; i < n; i++)
-            ss[i] = toHexString(vals[i]);
-
-        return ss;
+    public static int elementNumber(int tag) {
+        return tag & 0xFFFF;
     }
 
     /**
-     * Converts this value to hex string.
+     * Executes the for name operation.
      *
-     * @param b the b.
+     * @param name the name.
      * @return the operation result.
      */
-    public static String toHexString(byte[] b) {
-        char[] s = new char[b.length << 1];
-        for (int i = 0, j = 0; i < b.length; i++) {
-            s[j++] = HEX_DIGITS[(b[i] >>> 4) & 0xF];
-            s[j++] = HEX_DIGITS[b[i] & 0xF];
+    public static int forName(String name) {
+        try {
+            return Integer.parseInt(name, 16);
+        } catch (NumberFormatException nfe) {
+            try {
+                return Tag.class.getField(name).getInt(null);
+            } catch (Exception e) {
+                return -1;
+            }
         }
-        return new String(s);
     }
 
     /**
@@ -26172,21 +26175,6 @@ public class Tag {
     }
 
     /**
-     * Executes the int from hex string operation.
-     *
-     * @param s the s.
-     * @return the operation result.
-     */
-    public static int intFromHexString(String s) {
-        char[] chars = s.toCharArray();
-        int val = 0;
-        for (int i = 0; i < chars.length; i++)
-            val = (val << 4) | INV_HEX_DIGITS[chars[i]];
-
-        return val;
-    }
-
-    /**
      * Executes the from hex strings operation.
      *
      * @param ss the ss.
@@ -26202,17 +26190,13 @@ public class Tag {
     }
 
     /**
-     * Returns the string representation.
+     * Executes the group length tag of operation.
      *
      * @param tag the tag.
-     * @return the string representation.
+     * @return the operation result.
      */
-    public static String toString(int tag) {
-        char[] s = { Symbol.C_PARENTHESE_LEFT, HEX_DIGITS[(tag >>> 28)], HEX_DIGITS[(tag >>> 24) & 0xF],
-                HEX_DIGITS[(tag >>> 20) & 0xF], HEX_DIGITS[(tag >>> 16) & 0xF], Symbol.C_COMMA,
-                HEX_DIGITS[(tag >>> 12) & 0xF], HEX_DIGITS[(tag >>> 8) & 0xF], HEX_DIGITS[(tag >>> 4) & 0xF],
-                HEX_DIGITS[(tag >>> 0) & 0xF], Symbol.C_PARENTHESE_RIGHT };
-        return new String(s);
+    public static int groupLengthTagOf(int tag) {
+        return tag & 0xffff0000;
     }
 
     /**
@@ -26226,13 +26210,28 @@ public class Tag {
     }
 
     /**
-     * Executes the element number operation.
+     * Executes the int from hex string operation.
      *
-     * @param tag the tag.
+     * @param s the s.
      * @return the operation result.
      */
-    public static int elementNumber(int tag) {
-        return tag & 0xFFFF;
+    public static int intFromHexString(String s) {
+        char[] chars = s.toCharArray();
+        int val = 0;
+        for (int i = 0; i < chars.length; i++)
+            val = (val << 4) | INV_HEX_DIGITS[chars[i]];
+
+        return val;
+    }
+
+    /**
+     * Determines whether file meta information.
+     *
+     * @param tag the tag.
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean isFileMetaInformation(int tag) {
+        return (tag & 0xffff0000) == 0x00020000;
     }
 
     /**
@@ -26243,6 +26242,16 @@ public class Tag {
      */
     public static boolean isGroupLength(int tag) {
         return elementNumber(tag) == 0;
+    }
+
+    /**
+     * Determines whether item.
+     *
+     * @param tag the tag.
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean isItem(int tag) {
+        return tag == Item || tag == ItemDelimitationItem || tag == SequenceDelimitationItem;
     }
 
     /**
@@ -26276,68 +26285,6 @@ public class Tag {
     }
 
     /**
-     * Converts this value to tag.
-     *
-     * @param groupNumber   the group number.
-     * @param elementNumber the element number.
-     * @return the operation result.
-     */
-    public static int toTag(int groupNumber, int elementNumber) {
-        return groupNumber << 16 | elementNumber;
-    }
-
-    /**
-     * Converts this value to private tag.
-     *
-     * @param creatorTag    the creator tag.
-     * @param elementNumber the element number.
-     * @return the operation result.
-     */
-    public static int toPrivateTag(int creatorTag, int elementNumber) {
-        return (creatorTag & 0xffff0000) | ((creatorTag & 0xff) << 8 | (elementNumber & 0xff));
-    }
-
-    /**
-     * Executes the creator tag of operation.
-     *
-     * @param tag the tag.
-     * @return the operation result.
-     */
-    public static int creatorTagOf(int tag) {
-        return (tag & 0xffff0000) | ((tag >>> 8) & 0xff);
-    }
-
-    /**
-     * Executes the group length tag of operation.
-     *
-     * @param tag the tag.
-     * @return the operation result.
-     */
-    public static int groupLengthTagOf(int tag) {
-        return tag & 0xffff0000;
-    }
-
-    /**
-     * Determines whether item.
-     *
-     * @param tag the tag.
-     * @return true if the condition is met; otherwise false.
-     */
-    public static boolean isItem(int tag) {
-        return tag == Item || tag == ItemDelimitationItem || tag == SequenceDelimitationItem;
-    }
-
-    /**
-     * Determines whether file meta information.
-     *
-     * @param tag the tag.
-     * @return true if the condition is met; otherwise false.
-     */
-    public static boolean isFileMetaInformation(int tag) {
-        return (tag & 0xffff0000) == 0x00020000;
-    }
-
-    /**
      * Executes the normalize repeating group operation.
      *
      * @param tag the tag.
@@ -26346,24 +26293,6 @@ public class Tag {
     public static int normalizeRepeatingGroup(int tag) {
         int gg000000 = tag & 0xffe00000;
         return (gg000000 == 0x50000000 || gg000000 == 0x60000000) ? tag & 0xffe0ffff : tag;
-    }
-
-    /**
-     * Executes the for name operation.
-     *
-     * @param name the name.
-     * @return the operation result.
-     */
-    public static int forName(String name) {
-        try {
-            return Integer.parseInt(name, 16);
-        } catch (NumberFormatException nfe) {
-            try {
-                return Tag.class.getField(name).getInt(null);
-            } catch (Exception e) {
-                return -1;
-            }
-        }
     }
 
     /**
@@ -26382,17 +26311,94 @@ public class Tag {
     }
 
     /**
-     * Converts this value to tags.
+     * Executes the short to hex string operation.
      *
-     * @param tagOrKeywords the tag or keywords.
+     * @param n the n.
      * @return the operation result.
      */
-    public static int[] toTags(String[] tagOrKeywords) {
-        int[] tags = new int[tagOrKeywords.length];
-        for (int i = 0; i < tags.length; i++) {
-            tags[i] = toTag(tagOrKeywords[i]);
+    public static String shortToHexString(int n) {
+        char[] s = { HEX_DIGITS[(n >>> 12) & 0xF], HEX_DIGITS[(n >>> 8) & 0xF], HEX_DIGITS[(n >>> 4) & 0xF],
+                HEX_DIGITS[(n >>> 0) & 0xF] };
+        return new String(s);
+    }
+
+    /**
+     * Converts this value to hex string.
+     *
+     * @param tag the tag.
+     * @return the operation result.
+     */
+    public static String toHexString(int tag) {
+        char[] s = { HEX_DIGITS[(tag >>> 28)], HEX_DIGITS[(tag >>> 24) & 0xF], HEX_DIGITS[(tag >>> 20) & 0xF],
+                HEX_DIGITS[(tag >>> 16) & 0xF], HEX_DIGITS[(tag >>> 12) & 0xF], HEX_DIGITS[(tag >>> 8) & 0xF],
+                HEX_DIGITS[(tag >>> 4) & 0xF], HEX_DIGITS[(tag >>> 0) & 0xF] };
+        return new String(s);
+    }
+
+    /**
+     * Converts this value to hex string.
+     *
+     * @param b the b.
+     * @return the operation result.
+     */
+    public static String toHexString(byte[] b) {
+        char[] s = new char[b.length << 1];
+        for (int i = 0, j = 0; i < b.length; i++) {
+            s[j++] = HEX_DIGITS[(b[i] >>> 4) & 0xF];
+            s[j++] = HEX_DIGITS[b[i] & 0xF];
         }
-        return tags;
+        return new String(s);
+    }
+
+    /**
+     * Converts this value to hex strings.
+     *
+     * @param vals the vals.
+     * @return the operation result.
+     */
+    public static String[] toHexStrings(int[] vals) {
+        int n = vals.length;
+        String[] ss = new String[n];
+        for (int i = 0; i < n; i++)
+            ss[i] = toHexString(vals[i]);
+
+        return ss;
+    }
+
+    /**
+     * Converts this value to private tag.
+     *
+     * @param creatorTag    the creator tag.
+     * @param elementNumber the element number.
+     * @return the operation result.
+     */
+    public static int toPrivateTag(int creatorTag, int elementNumber) {
+        return (creatorTag & 0xffff0000) | ((creatorTag & 0xff) << 8 | (elementNumber & 0xff));
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @param tag the tag.
+     * @return the string representation.
+     */
+    public static String toString(int tag) {
+        char[] s = { Symbol.C_PARENTHESE_LEFT, HEX_DIGITS[(tag >>> 28)], HEX_DIGITS[(tag >>> 24) & 0xF],
+                HEX_DIGITS[(tag >>> 20) & 0xF], HEX_DIGITS[(tag >>> 16) & 0xF], Symbol.C_COMMA,
+                HEX_DIGITS[(tag >>> 12) & 0xF], HEX_DIGITS[(tag >>> 8) & 0xF], HEX_DIGITS[(tag >>> 4) & 0xF],
+                HEX_DIGITS[(tag >>> 0) & 0xF], Symbol.C_PARENTHESE_RIGHT };
+        return new String(s);
+    }
+
+    /**
+     * Converts this value to tag.
+     *
+     * @param groupNumber   the group number.
+     * @param elementNumber the element number.
+     * @return the operation result.
+     */
+    public static int toTag(int groupNumber, int elementNumber) {
+        return groupNumber << 16 | elementNumber;
     }
 
     /**
@@ -26414,9 +26420,21 @@ public class Tag {
     }
 
     /**
-     * Defines the Type values.
+     * Converts this value to tags.
      *
-     * @author Kimi Liu
+     * @param tagOrKeywords the tag or keywords.
+     * @return the operation result.
+     */
+    public static int[] toTags(String[] tagOrKeywords) {
+        int[] tags = new int[tagOrKeywords.length];
+        for (int i = 0; i < tags.length; i++) {
+            tags[i] = toTag(tagOrKeywords[i]);
+        }
+        return tags;
+    }
+
+    /**
+     * Classifies a DICOM tag as standard, private data, or a private creator reservation.
      */
     public enum Type {
 

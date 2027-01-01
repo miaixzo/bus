@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * A half-open integer interval whose start is inclusive and end is exclusive.
+ * <p>
+ * The represented interval includes start and excludes end. Range.all() supplies the native whole-dimension sentinel
+ * used when selecting matrix rows or columns; this Java object does not own matrix storage.
+ *
+ * @author Kimi Liu
  */
 public class Range {
 
@@ -39,7 +44,7 @@ public class Range {
     /**
      * Creates a configured Range value using the supplied values.
      *
-     * @param s channel values used to initialize or update the matrix
+     * @param s inclusive lower bound of the interval
      * @param e exclusive upper bound of the interval
      */
     public Range(int s, int e) {
@@ -57,46 +62,10 @@ public class Range {
     /**
      * Creates a configured Range value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Range}; missing array entries are initialized by this
-     *             implementation
+     * @param vals interval bounds in the order start, end; null or missing entries are interpreted as zero
      */
     public Range(double[] vals) {
         set(vals);
-    }
-
-    /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals component values in the order used by {@code Range}; missing array entries are initialized by this
-     *             implementation
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            start = vals.length > 0 ? (int) vals[0] : 0;
-            end = vals.length > 1 ? (int) vals[1] : 0;
-        } else {
-            start = 0;
-            end = 0;
-        }
-
-    }
-
-    /**
-     * Returns the number of positions in this half-open interval.
-     *
-     * @return end minus start
-     */
-    public int size() {
-        return empty() ? 0 : end - start;
-    }
-
-    /**
-     * Reports whether this object has no usable contents.
-     *
-     * @return true if no usable contents are present; false otherwise
-     */
-    public boolean empty() {
-        return end <= start;
     }
 
     /**
@@ -109,35 +78,37 @@ public class Range {
     }
 
     /**
-     * Returns the overlapping half-open interval of this range and the supplied range.
-     *
-     * @param r1 r1 index interval
-     * @return the overlap of the two half-open intervals
-     * @throws NullPointerException if r1 is null
-     */
-    public Range intersection(Range r1) {
-        Range r = new Range(Math.max(r1.start, this.start), Math.min(r1.end, this.end));
-        r.end = Math.max(r.end, r.start);
-        return r;
-    }
-
-    /**
-     * Returns a range translated by the supplied offset.
-     *
-     * @param delta integer offset added to both interval bounds
-     * @return an interval translated by delta
-     */
-    public Range shift(int delta) {
-        return new Range(start + delta, end + delta);
-    }
-
-    /**
      * Returns an independent value copy of this object.
      *
      * @return an independent {@code Range} value with copies of this object's components
      */
     public Range clone() {
         return new Range(start, end);
+    }
+
+    /**
+     * Tests whether the interval contains no integer positions.
+     *
+     * @return true when end is less than or equal to start
+     */
+    public boolean empty() {
+        return end <= start;
+    }
+
+    /**
+     * Compares this value with another object for value equality.
+     *
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Range))
+            return false;
+        Range it = (Range) obj;
+        return start == it.start && end == it.end;
     }
 
     /**
@@ -158,19 +129,51 @@ public class Range {
     }
 
     /**
-     * Compares this value with another object for value equality.
+     * Returns the overlapping half-open interval of this range and the supplied range.
      *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
+     * @param r1 interval to intersect with this range
+     * @return the overlap of the two half-open intervals
+     * @throws NullPointerException if r1 is null
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Range))
-            return false;
-        Range it = (Range) obj;
-        return start == it.start && end == it.end;
+    public Range intersection(Range r1) {
+        Range r = new Range(Math.max(r1.start, this.start), Math.min(r1.end, this.end));
+        r.end = Math.max(r.end, r.start);
+        return r;
+    }
+
+    /**
+     * Updates this object from the supplied values.
+     *
+     * @param vals interval bounds in the order start, end; null or missing entries are interpreted as zero
+     */
+    public void set(double[] vals) {
+        if (vals != null) {
+            start = vals.length > 0 ? (int) vals[0] : 0;
+            end = vals.length > 1 ? (int) vals[1] : 0;
+        } else {
+            start = 0;
+            end = 0;
+        }
+
+    }
+
+    /**
+     * Returns a range translated by the supplied offset.
+     *
+     * @param delta integer offset added to both interval bounds
+     * @return an interval translated by delta
+     */
+    public Range shift(int delta) {
+        return new Range(start + delta, end + delta);
+    }
+
+    /**
+     * Returns the number of positions in this half-open interval.
+     *
+     * @return zero for an empty interval; otherwise end minus start
+     */
+    public int size() {
+        return empty() ? 0 : end - start;
     }
 
     /**

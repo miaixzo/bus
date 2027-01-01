@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides various lock implementations and utilities for concurrent programming.
+ * Defines lock contracts, segmented locking, and no-op locks.
  *
  * @author Kimi Liu
  */

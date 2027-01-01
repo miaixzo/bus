@@ -62,43 +62,14 @@ public class TimeStats implements Serializable {
     }
 
     /**
-     * Returns the time estimate.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Integer getTimeEstimate() {
-        return timeEstimate;
-    }
-
-    /**
-     * Sets the time estimate.
-     *
-     * @param timeEstimate the time estimate value
-     */
-
-    public void setTimeEstimate(Integer timeEstimate) {
-        this.timeEstimate = timeEstimate;
-    }
-
-    /**
-     * Returns the total time spent.
-     *
-     * @return the result
-     */
-
-    public Integer getTotalTimeSpent() {
-        return totalTimeSpent;
-    }
-
-    /**
-     * Sets the total time spent.
-     *
-     * @param totalTimeSpent the total time spent value
-     */
-
-    public void setTotalTimeSpent(Integer totalTimeSpent) {
-        this.totalTimeSpent = totalTimeSpent;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -112,16 +83,6 @@ public class TimeStats implements Serializable {
     }
 
     /**
-     * Sets the human time estimate.
-     *
-     * @param humanTimeEstimate the human time estimate value
-     */
-
-    public void setHumanTimeEstimate(Duration humanTimeEstimate) {
-        this.humanTimeEstimate = humanTimeEstimate;
-    }
-
-    /**
      * Returns the human total time spent.
      *
      * @return the result
@@ -129,6 +90,36 @@ public class TimeStats implements Serializable {
 
     public Duration getHumanTotalTimeSpent() {
         return humanTotalTimeSpent;
+    }
+
+    /**
+     * Returns the time estimate.
+     *
+     * @return the result
+     */
+
+    public Integer getTimeEstimate() {
+        return timeEstimate;
+    }
+
+    /**
+     * Returns the total time spent.
+     *
+     * @return the result
+     */
+
+    public Integer getTotalTimeSpent() {
+        return totalTimeSpent;
+    }
+
+    /**
+     * Sets the human time estimate.
+     *
+     * @param humanTimeEstimate the human time estimate value
+     */
+
+    public void setHumanTimeEstimate(Duration humanTimeEstimate) {
+        this.humanTimeEstimate = humanTimeEstimate;
     }
 
     /**
@@ -142,14 +133,23 @@ public class TimeStats implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the time estimate.
      *
-     * @return the result
+     * @param timeEstimate the time estimate value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setTimeEstimate(Integer timeEstimate) {
+        this.timeEstimate = timeEstimate;
+    }
+
+    /**
+     * Sets the total time spent.
+     *
+     * @param totalTimeSpent the total time spent value
+     */
+
+    public void setTotalTimeSpent(Integer totalTimeSpent) {
+        this.totalTimeSpent = totalTimeSpent;
     }
 
 }

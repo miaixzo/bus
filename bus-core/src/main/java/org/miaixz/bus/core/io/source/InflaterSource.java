@@ -92,6 +92,21 @@ public class InflaterSource implements Source {
     }
 
     /**
+     * Closes this source and the underlying source, releasing any resources held by them. This method also ends the
+     * {@link Inflater} to release native resources. This method can be called multiple times safely.
+     *
+     * @throws IOException If an I/O error occurs during closing.
+     */
+    @Override
+    public void close() throws IOException {
+        if (closed)
+            return;
+        inflater.end();
+        closed = true;
+        source.close();
+    }
+
+    /**
      * Reads at least 1 byte and at most {@code byteCount} bytes of decompressed data from this source and appends them
      * to {@code sink}. Returns the number of bytes read, or -1 if this source has been exhausted.
      *
@@ -155,6 +170,16 @@ public class InflaterSource implements Source {
     }
 
     /**
+     * Returns the timeout for this source, delegated to the underlying source.
+     *
+     * @return The timeout instance.
+     */
+    @Override
+    public Timeout timeout() {
+        return source.timeout();
+    }
+
+    /**
      * Refills the inflater with compressed data if it needs input. This method is only effective when the inflater
      * requires more input. It returns true if the underlying source is exhausted while the inflater still needs input.
      *
@@ -184,20 +209,6 @@ public class InflaterSource implements Source {
     }
 
     /**
-     * Releases the bytes from the underlying source's buffer that have already been consumed by the inflater. This
-     * method should be called after the inflater has processed a portion of the input buffer.
-     *
-     * @throws IOException If an I/O error occurs while skipping bytes from the source.
-     */
-    private void releaseInflatedBytes() throws IOException {
-        if (bufferBytesHeldByInflater == 0)
-            return;
-        int toRelease = bufferBytesHeldByInflater - inflater.getRemaining();
-        bufferBytesHeldByInflater -= toRelease;
-        source.skip(toRelease);
-    }
-
-    /**
      * Recycles an unused writable tail segment.
      *
      * @param sink the sink that owns the segment
@@ -211,28 +222,17 @@ public class InflaterSource implements Source {
     }
 
     /**
-     * Returns the timeout for this source, delegated to the underlying source.
+     * Releases the bytes from the underlying source's buffer that have already been consumed by the inflater. This
+     * method should be called after the inflater has processed a portion of the input buffer.
      *
-     * @return The timeout instance.
+     * @throws IOException If an I/O error occurs while skipping bytes from the source.
      */
-    @Override
-    public Timeout timeout() {
-        return source.timeout();
-    }
-
-    /**
-     * Closes this source and the underlying source, releasing any resources held by them. This method also ends the
-     * {@link Inflater} to release native resources. This method can be called multiple times safely.
-     *
-     * @throws IOException If an I/O error occurs during closing.
-     */
-    @Override
-    public void close() throws IOException {
-        if (closed)
+    private void releaseInflatedBytes() throws IOException {
+        if (bufferBytesHeldByInflater == 0)
             return;
-        inflater.end();
-        closed = true;
-        source.close();
+        int toRelease = bufferBytesHeldByInflater - inflater.getRemaining();
+        bufferBytesHeldByInflater -= toRelease;
+        source.skip(toRelease);
     }
 
 }

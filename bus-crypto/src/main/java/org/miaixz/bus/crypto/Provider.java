@@ -28,12 +28,19 @@ package org.miaixz.bus.crypto;
 public interface Provider extends org.miaixz.bus.core.Provider<String> {
 
     /**
-     * Returns the stable cryptographic algorithm name used by {@link Registry} to register and resolve this provider.
+     * Decrypts data using the specified key. This method supports two main scenarios for decryption:
+     * <ol>
+     * <li>Public key decryption (when data was encrypted with a private key)</li>
+     * <li>Private key decryption (when data was encrypted with a public key)</li>
+     * </ol>
      *
-     * @return non-blank algorithm name
+     * @param key     The key used for decryption, provided as a comma-separated string. Example format:
+     *                "privateKey,publicKey,type". For instance, "5c3,5c3,PrivateKey" could imply decryption with a
+     *                private key.
+     * @param content The data to be decrypted.
+     * @return The decrypted data as a byte array.
      */
-    @Override
-    String type();
+    byte[] decrypt(String key, byte[] content);
 
     /**
      * Encrypts data using the specified key. This method supports two main scenarios for encryption:
@@ -50,18 +57,11 @@ public interface Provider extends org.miaixz.bus.core.Provider<String> {
     byte[] encrypt(String key, byte[] content);
 
     /**
-     * Decrypts data using the specified key. This method supports two main scenarios for decryption:
-     * <ol>
-     * <li>Public key decryption (when data was encrypted with a private key)</li>
-     * <li>Private key decryption (when data was encrypted with a public key)</li>
-     * </ol>
+     * Returns the stable cryptographic algorithm name used by {@link Registry} to register and resolve this provider.
      *
-     * @param key     The key used for decryption, provided as a comma-separated string. Example format:
-     *                "privateKey,publicKey,type". For instance, "5c3,5c3,PrivateKey" could imply decryption with a
-     *                private key.
-     * @param content The data to be decrypted.
-     * @return The decrypted data as a byte array.
+     * @return non-blank algorithm name
      */
-    byte[] decrypt(String key, byte[] content);
+    @Override
+    String type();
 
 }

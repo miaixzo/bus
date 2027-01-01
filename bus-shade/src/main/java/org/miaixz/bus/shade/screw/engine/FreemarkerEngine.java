@@ -50,7 +50,8 @@ public class FreemarkerEngine extends AbstractEngine {
     private static final long serialVersionUID = 2552890152501L;
 
     /**
-     * The Freemarker configuration instance.
+     * FreeMarker configuration with the default encoding and locale. Templates load from the custom template's
+     * directory when the file exists, or from the classpath otherwise.
      */
     private final Configuration configuration = new Configuration(Configuration.DEFAULT_INCOMPATIBLE_IMPROVEMENTS);
 
@@ -83,7 +84,7 @@ public class FreemarkerEngine extends AbstractEngine {
             // Set the default encoding
             configuration.setDefaultEncoding(Charset.DEFAULT_UTF_8);
             // Set the locale for internationalization
-            configuration.setLocale(new Locale(Builder.DEFAULT_LOCALE));
+            configuration.setLocale(Locale.of(Builder.DEFAULT_LOCALE));
             Logger.debug(
                     false,
                     "Shade",

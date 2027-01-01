@@ -68,83 +68,14 @@ public class Package implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the version.
-     *
-     * @return the result
-     */
-
-    public String getVersion() {
-        return version;
-    }
-
-    /**
-     * Sets the version.
-     *
-     * @param version the version value
-     */
-
-    public void setVersion(String version) {
-        this.version = version;
-    }
-
-    /**
-     * Returns the package type.
-     *
-     * @return the result
-     */
-
-    public PackageType getPackageType() {
-        return packageType;
-    }
-
-    /**
-     * Sets the package type.
-     *
-     * @param packageType the package type value
-     */
-
-    public void setPackageType(PackageType packageType) {
-        this.packageType = packageType;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -158,6 +89,46 @@ public class Package implements Serializable {
     }
 
     /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the package type.
+     *
+     * @return the result
+     */
+
+    public PackageType getPackageType() {
+        return packageType;
+    }
+
+    /**
+     * Returns the version.
+     *
+     * @return the result
+     */
+
+    public String getVersion() {
+        return version;
+    }
+
+    /**
      * Sets the created at.
      *
      * @param createdAt the created at value
@@ -168,14 +139,43 @@ public class Package implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the id.
      *
-     * @return the result
+     * @param id the id value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the package type.
+     *
+     * @param packageType the package type value
+     */
+
+    public void setPackageType(PackageType packageType) {
+        this.packageType = packageType;
+    }
+
+    /**
+     * Sets the version.
+     *
+     * @param version the version value
+     */
+
+    public void setVersion(String version) {
+        this.version = version;
     }
 
 }

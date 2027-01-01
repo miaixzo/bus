@@ -78,6 +78,26 @@ public class IterationFilter implements Serializable {
     }
 
     /**
+     * Returns the in.
+     *
+     * @return the result
+     */
+
+    public IterationFilterIn getIn() {
+        return in;
+    }
+
+    /**
+     * Returns the include ancestors.
+     *
+     * @return the result
+     */
+
+    public Boolean getIncludeAncestors() {
+        return includeAncestors;
+    }
+
+    /**
      * Returns the query params.
      *
      * @param page    the page value
@@ -105,26 +125,6 @@ public class IterationFilter implements Serializable {
     }
 
     /**
-     * Returns the state.
-     *
-     * @return the result
-     */
-
-    public IterationFilterState getState() {
-        return state;
-    }
-
-    /**
-     * Sets the state.
-     *
-     * @param state the state value
-     */
-
-    public void setState(IterationFilterState state) {
-        this.state = state;
-    }
-
-    /**
      * Returns the search.
      *
      * @return the result
@@ -135,53 +135,13 @@ public class IterationFilter implements Serializable {
     }
 
     /**
-     * Sets the search.
-     *
-     * @param search the search value
-     */
-
-    public void setSearch(String search) {
-        this.search = search;
-    }
-
-    /**
-     * Returns the in.
+     * Returns the state.
      *
      * @return the result
      */
 
-    public IterationFilterIn getIn() {
-        return in;
-    }
-
-    /**
-     * Sets the in.
-     *
-     * @param in the in value
-     */
-
-    public void setIn(IterationFilterIn in) {
-        this.in = in;
-    }
-
-    /**
-     * Returns the include ancestors.
-     *
-     * @return the result
-     */
-
-    public Boolean getIncludeAncestors() {
-        return includeAncestors;
-    }
-
-    /**
-     * Sets the include ancestors.
-     *
-     * @param includeAncestors the include ancestors value
-     */
-
-    public void setIncludeAncestors(Boolean includeAncestors) {
-        this.includeAncestors = includeAncestors;
+    public IterationFilterState getState() {
+        return state;
     }
 
     /**
@@ -195,16 +155,6 @@ public class IterationFilter implements Serializable {
     }
 
     /**
-     * Sets the updated after.
-     *
-     * @param updatedAfter the updated after value
-     */
-
-    public void setUpdatedAfter(Date updatedAfter) {
-        this.updatedAfter = updatedAfter;
-    }
-
-    /**
      * Returns the updated before.
      *
      * @return the result
@@ -215,6 +165,56 @@ public class IterationFilter implements Serializable {
     }
 
     /**
+     * Sets the in.
+     *
+     * @param in the in value
+     */
+
+    public void setIn(IterationFilterIn in) {
+        this.in = in;
+    }
+
+    /**
+     * Sets the include ancestors.
+     *
+     * @param includeAncestors the include ancestors value
+     */
+
+    public void setIncludeAncestors(Boolean includeAncestors) {
+        this.includeAncestors = includeAncestors;
+    }
+
+    /**
+     * Sets the search.
+     *
+     * @param search the search value
+     */
+
+    public void setSearch(String search) {
+        this.search = search;
+    }
+
+    /**
+     * Sets the state.
+     *
+     * @param state the state value
+     */
+
+    public void setState(IterationFilterState state) {
+        this.state = state;
+    }
+
+    /**
+     * Sets the updated after.
+     *
+     * @param updatedAfter the updated after value
+     */
+
+    public void setUpdatedAfter(Date updatedAfter) {
+        this.updatedAfter = updatedAfter;
+    }
+
+    /**
      * Sets the updated before.
      *
      * @param updatedBefore the updated before value
@@ -222,30 +222,6 @@ public class IterationFilter implements Serializable {
 
     public void setUpdatedBefore(Date updatedBefore) {
         this.updatedBefore = updatedBefore;
-    }
-
-    /**
-     * Sets the state and returns this instance.
-     *
-     * @param state the state value
-     * @return the result
-     */
-
-    public IterationFilter withState(IterationFilterState state) {
-        this.state = state;
-        return (this);
-    }
-
-    /**
-     * Sets the search and returns this instance.
-     *
-     * @param search the search value
-     * @return the result
-     */
-
-    public IterationFilter withSearch(String search) {
-        this.search = search;
-        return (this);
     }
 
     /**
@@ -269,6 +245,30 @@ public class IterationFilter implements Serializable {
 
     public IterationFilter withIncludeAncestors(Boolean includeAncestors) {
         this.includeAncestors = includeAncestors;
+        return (this);
+    }
+
+    /**
+     * Sets the search and returns this instance.
+     *
+     * @param search the search value
+     * @return the result
+     */
+
+    public IterationFilter withSearch(String search) {
+        this.search = search;
+        return (this);
+    }
+
+    /**
+     * Sets the state and returns this instance.
+     *
+     * @param state the state value
+     * @return the result
+     */
+
+    public IterationFilter withState(IterationFilterState state) {
+        this.state = state;
         return (this);
     }
 
@@ -298,8 +298,6 @@ public class IterationFilter implements Serializable {
 
     /**
      * The iteration filter state enum.
-     *
-     * @author Kimi Liu
      */
     public enum IterationFilterState {
 
@@ -331,6 +329,17 @@ public class IterationFilter implements Serializable {
                 IterationFilterState.class, false, true);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -353,23 +362,10 @@ public class IterationFilter implements Serializable {
             return (enumCodec.toString(this));
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (enumCodec.toString(this));
-        }
-
     }
 
     /**
      * The iteration filter in enum.
-     *
-     * @author Kimi Liu
      */
     public enum IterationFilterIn {
 
@@ -387,6 +383,17 @@ public class IterationFilter implements Serializable {
          */
         private static JacksonJsonEnumCodec<IterationFilterIn> enumCodec = new JacksonJsonEnumCodec<>(
                 IterationFilterIn.class, false, false, true);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -408,17 +415,6 @@ public class IterationFilter implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

@@ -23,11 +23,11 @@ import com.sun.jna.Memory;
 
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
-import org.miaixz.bus.health.Executor;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.VirtualMemory;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractGlobalMemory;
+import org.miaixz.bus.health.unix.bsd.Vmstat;
 import org.miaixz.bus.health.unix.openbsd.OpenBsdSysctlKit;
 import org.miaixz.bus.health.unix.shared.jna.OpenBsdLibc;
 
@@ -61,49 +61,6 @@ final class OpenBsdGlobalMemory extends AbstractGlobalMemory {
     private final SupplierX<VirtualMemory> vm = Memoizer.memoize(this::createVirtualMemory);
 
     /**
-     * Queries the available.
-     *
-     * @return the query available result
-     */
-    private static long queryAvailable() {
-        long free = 0L;
-        long inactive = 0L;
-        for (String line : Executor.runNative("vmstat -s")) {
-            if (line.endsWith("pages free")) {
-                free = Parsing.getFirstIntValue(line);
-            } else if (line.endsWith("pages inactive")) {
-                inactive = Parsing.getFirstIntValue(line);
-            }
-        }
-        int[] mib = new int[3];
-        mib[0] = OpenBsdLibc.CTL_VFS;
-        mib[1] = OpenBsdLibc.VFS_GENERIC;
-        mib[2] = OpenBsdLibc.VFS_BCACHESTAT;
-        try (Memory m = OpenBsdSysctlKit.sysctl(mib)) {
-            OpenBsdLibc.Bcachestats cache = new OpenBsdLibc.Bcachestats(m);
-            return (cache.numbufpages + free + inactive);
-        }
-    }
-
-    /**
-     * Queries the phys mem.
-     *
-     * @return the query phys mem result
-     */
-    private static long queryPhysMem() {
-        return OpenBsdSysctlKit.sysctl("hw.physmem", 0L);
-    }
-
-    /**
-     * Queries the page size.
-     *
-     * @return the query page size result
-     */
-    private static long queryPageSize() {
-        return OpenBsdSysctlKit.sysctl("hw.pagesize", 4096L);
-    }
-
-    /**
      * Returns the available.
      *
      * @return the get available result
@@ -114,16 +71,6 @@ final class OpenBsdGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Returns the total.
-     *
-     * @return the get total result
-     */
-    @Override
-    public long getTotal() {
-        return total.get();
-    }
-
-    /**
      * Returns the page size.
      *
      * @return the get page size result
@@ -131,6 +78,16 @@ final class OpenBsdGlobalMemory extends AbstractGlobalMemory {
     @Override
     public long getPageSize() {
         return pageSize.get();
+    }
+
+    /**
+     * Returns the total.
+     *
+     * @return the get total result
+     */
+    @Override
+    public long getTotal() {
+        return total.get();
     }
 
     /**
@@ -150,6 +107,49 @@ final class OpenBsdGlobalMemory extends AbstractGlobalMemory {
      */
     private VirtualMemory createVirtualMemory() {
         return new OpenBsdVirtualMemory(this);
+    }
+
+    /**
+     * Queries the available.
+     *
+     * @return the query available result
+     */
+    private static long queryAvailable() {
+        long free = 0L;
+        long inactive = 0L;
+        for (String line : Vmstat.queryFreshSummary()) {
+            if (line.endsWith("pages free")) {
+                free = Parsing.getFirstIntValue(line);
+            } else if (line.endsWith("pages inactive")) {
+                inactive = Parsing.getFirstIntValue(line);
+            }
+        }
+        int[] mib = new int[3];
+        mib[0] = OpenBsdLibc.CTL_VFS;
+        mib[1] = OpenBsdLibc.VFS_GENERIC;
+        mib[2] = OpenBsdLibc.VFS_BCACHESTAT;
+        try (Memory m = OpenBsdSysctlKit.sysctl(mib)) {
+            OpenBsdLibc.Bcachestats cache = new OpenBsdLibc.Bcachestats(m);
+            return (cache.numbufpages + free + inactive);
+        }
+    }
+
+    /**
+     * Queries the page size.
+     *
+     * @return the query page size result
+     */
+    private static long queryPageSize() {
+        return OpenBsdSysctlKit.sysctl("hw.pagesize", 4096L);
+    }
+
+    /**
+     * Queries the phys mem.
+     *
+     * @return the query phys mem result
+     */
+    private static long queryPhysMem() {
+        return OpenBsdSysctlKit.sysctl("hw.physmem", 0L);
     }
 
 }

@@ -75,6 +75,29 @@ public class PatchJPEGLSOutputStream extends ImageOutputStreamImpl {
     }
 
     /**
+     * Executes the read operation.
+     *
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public int read() throws IOException {
+        return ios.read();
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @param b   the b.
+     * @param off the off.
+     * @param len the len.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public int read(byte[] b, int off, int len) throws IOException {
+        return ios.read(b, off, len);
+    }
+
+    /**
      * Executes the write operation.
      *
      * @param b   the b.
@@ -129,29 +152,6 @@ public class PatchJPEGLSOutputStream extends ImageOutputStreamImpl {
             streamPos++;
         } else
             write(new byte[] { (byte) b }, 0, 1);
-    }
-
-    /**
-     * Executes the read operation.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public int read() throws IOException {
-        return ios.read();
-    }
-
-    /**
-     * Executes the read operation.
-     *
-     * @param b   the b.
-     * @param off the off.
-     * @param len the len.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public int read(byte[] b, int off, int len) throws IOException {
-        return ios.read(b, off, len);
     }
 
 }

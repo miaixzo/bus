@@ -105,6 +105,53 @@ public class MultiframeExtractor {
     }
 
     /**
+     * Extracts the extract.
+     *
+     * @param emf   the emf.
+     * @param frame the frame.
+     * @return the operation result.
+     */
+    public Attributes extract(Attributes emf, int frame) {
+        return implFor(emf.getString(Tag.SOPClassUID)).extract(this, emf, frame);
+    }
+
+    /**
+     * Returns the instance number format.
+     *
+     * @return the instance number format.
+     */
+    public String getInstanceNumberFormat() {
+        return instanceNumberFormat;
+    }
+
+    /**
+     * Returns the number of frames accessorr.
+     *
+     * @return the number of frames accessorr.
+     */
+    public NumberOfFramesAccessor getNumberOfFramesAccessorr() {
+        return nofAccessor;
+    }
+
+    /**
+     * Returns the UID mapper.
+     *
+     * @return the UID mapper.
+     */
+    public UIDMapper getUIDMapper() {
+        return uidMapper;
+    }
+
+    /**
+     * Checks whether the preserve series instance UID condition is true.
+     *
+     * @return true if the preserve series instance UID condition is true; otherwise false.
+     */
+    public boolean isPreserveSeriesInstanceUID() {
+        return preserveSeriesInstanceUID;
+    }
+
+    /**
      * Checks whether the supported SOP class condition is true.
      *
      * @param cuid the cuid.
@@ -126,46 +173,6 @@ public class MultiframeExtractor {
     }
 
     /**
-     * Executes the impl for operation.
-     *
-     * @param mfcuid the mfcuid.
-     * @return the operation result.
-     */
-    private static Impl implFor(String mfcuid) {
-        Impl impl = impls.get(mfcuid);
-        if (impl == null)
-            throw new IllegalArgumentException("Unsupported SOP Class: " + mfcuid);
-        return impl;
-    }
-
-    /**
-     * Checks whether the preserve series instance UID condition is true.
-     *
-     * @return true if the preserve series instance UID condition is true; otherwise false.
-     */
-    public boolean isPreserveSeriesInstanceUID() {
-        return preserveSeriesInstanceUID;
-    }
-
-    /**
-     * Sets the preserve series instance UID.
-     *
-     * @param preserveSeriesInstanceUID the preserve series instance UID.
-     */
-    public void setPreserveSeriesInstanceUID(boolean preserveSeriesInstanceUID) {
-        this.preserveSeriesInstanceUID = preserveSeriesInstanceUID;
-    }
-
-    /**
-     * Returns the instance number format.
-     *
-     * @return the instance number format.
-     */
-    public String getInstanceNumberFormat() {
-        return instanceNumberFormat;
-    }
-
-    /**
      * Sets the instance number format.
      *
      * @param instanceNumberFormat the instance number format.
@@ -173,35 +180,6 @@ public class MultiframeExtractor {
     public void setInstanceNumberFormat(String instanceNumberFormat) {
         String.format(instanceNumberFormat, Symbol.ONE, 1);
         this.instanceNumberFormat = instanceNumberFormat;
-    }
-
-    /**
-     * Returns the UID mapper.
-     *
-     * @return the UID mapper.
-     */
-    public UIDMapper getUIDMapper() {
-        return uidMapper;
-    }
-
-    /**
-     * Sets the UID mapper.
-     *
-     * @param uidMapper the UID mapper.
-     */
-    public void setUIDMapper(UIDMapper uidMapper) {
-        if (uidMapper == null)
-            throw new NullPointerException();
-        this.uidMapper = uidMapper;
-    }
-
-    /**
-     * Returns the number of frames accessorr.
-     *
-     * @return the number of frames accessorr.
-     */
-    public NumberOfFramesAccessor getNumberOfFramesAccessorr() {
-        return nofAccessor;
     }
 
     /**
@@ -216,14 +194,116 @@ public class MultiframeExtractor {
     }
 
     /**
-     * Extracts the extract.
+     * Sets the preserve series instance UID.
      *
-     * @param emf   the emf.
+     * @param preserveSeriesInstanceUID the preserve series instance UID.
+     */
+    public void setPreserveSeriesInstanceUID(boolean preserveSeriesInstanceUID) {
+        this.preserveSeriesInstanceUID = preserveSeriesInstanceUID;
+    }
+
+    /**
+     * Sets the UID mapper.
+     *
+     * @param uidMapper the UID mapper.
+     */
+    public void setUIDMapper(UIDMapper uidMapper) {
+        if (uidMapper == null)
+            throw new NullPointerException();
+        this.uidMapper = uidMapper;
+    }
+
+    /**
+     * Adds the function groups.
+     *
+     * @param dest the dest.
+     * @param fgs  the fgs.
+     */
+    private void addFunctionGroups(Attributes dest, Attributes fgs) {
+        dest.addSelected(fgs, Tag.ReferencedImageSequence);
+        Attributes fg;
+        for (int sqTag : fgs.tags())
+            if (sqTag != Tag.ReferencedImageSequence && (fg = fgs.getNestedDataset(sqTag)) != null)
+                dest.addAll(fg);
+    }
+
+    /**
+     * Adds the pixel data.
+     *
+     * @param dest  the dest.
+     * @param src   the src.
      * @param frame the frame.
+     */
+    private void addPixelData(Attributes dest, Attributes src, int frame) {
+        VR.Holder vr = new VR.Holder();
+        Object pixelData = src.getValue(Tag.PixelData, vr);
+        if (pixelData instanceof byte[]) {
+            dest.setBytes(Tag.PixelData, vr.vr, extractPixelData((byte[]) pixelData, frame, calcFrameLength(src)));
+        } else if (pixelData instanceof BulkData) {
+            dest.setValue(Tag.PixelData, vr.vr, extractPixelData((BulkData) pixelData, frame, calcFrameLength(src)));
+        } else {
+            Fragments destFrags = dest.newFragments(Tag.PixelData, vr.vr, 2);
+            destFrags.add(null);
+            destFrags.add(((Fragments) pixelData).get(frame + 1));
+        }
+    }
+
+    /**
+     * Executes the adjust referenced images operation.
+     *
+     * @param attrs the attrs.
+     * @param sqtag the sqtag.
+     */
+    private void adjustReferencedImages(Attributes attrs, int sqtag) {
+        Sequence sq = attrs.getSequence(sqtag);
+        if (sq == null)
+            return;
+        ArrayList<Attributes> newRefs = new ArrayList<>();
+        for (Iterator<Attributes> itr = sq.iterator(); itr.hasNext();) {
+            Attributes ref = itr.next();
+            String cuid = legacySOPClassUID(ref.getString(Tag.ReferencedSOPClassUID));
+            if (cuid == null)
+                continue;
+            itr.remove();
+            String iuid = uidMapper.get(ref.getString(Tag.ReferencedSOPInstanceUID));
+            int[] frames = ref.getInts(Tag.ReferencedFrameNumber);
+            int n = frames == null ? nofAccessor.getNumberOfFrames(iuid) : frames.length;
+            ref.remove(Tag.ReferencedFrameNumber);
+            ref.setString(Tag.ReferencedSOPClassUID, VR.UI, cuid);
+            for (int i = 0; i < n; i++) {
+                Attributes newRef = new Attributes(ref);
+                newRef.setString(
+                        Tag.ReferencedSOPInstanceUID,
+                        VR.UI,
+                        iuid + Symbol.C_DOT + (frames != null ? frames[i] : (i + 1)));
+                newRefs.add(newRef);
+            }
+        }
+        for (Attributes ref : newRefs)
+            sq.add(ref);
+    }
+
+    /**
+     * Executes the calc frame length operation.
+     *
+     * @param src the src.
      * @return the operation result.
      */
-    public Attributes extract(Attributes emf, int frame) {
-        return implFor(emf.getString(Tag.SOPClassUID)).extract(this, emf, frame);
+    private int calcFrameLength(Attributes src) {
+        return src.getInt(Tag.Rows, 0) * src.getInt(Tag.Columns, 0) * (src.getInt(Tag.BitsAllocated, 8) >> 3)
+                * src.getInt(Tag.NumberOfSamples, 1);
+    }
+
+    /**
+     * Creates the instance number.
+     *
+     * @param mfinstno the mfinstno.
+     * @param frame    the frame.
+     * @return the operation result.
+     */
+    private String createInstanceNumber(String mfinstno, int frame) {
+        String s = String.format(instanceNumberFormat, mfinstno, frame + 1);
+        return s.length() > 16 ? s.substring(s.length() - 16) : s;
     }
 
     /**
@@ -269,76 +349,6 @@ public class MultiframeExtractor {
     }
 
     /**
-     * Executes the adjust referenced images operation.
-     *
-     * @param attrs the attrs.
-     * @param sqtag the sqtag.
-     */
-    private void adjustReferencedImages(Attributes attrs, int sqtag) {
-        Sequence sq = attrs.getSequence(sqtag);
-        if (sq == null)
-            return;
-        ArrayList<Attributes> newRefs = new ArrayList<>();
-        for (Iterator<Attributes> itr = sq.iterator(); itr.hasNext();) {
-            Attributes ref = itr.next();
-            String cuid = legacySOPClassUID(ref.getString(Tag.ReferencedSOPClassUID));
-            if (cuid == null)
-                continue;
-            itr.remove();
-            String iuid = uidMapper.get(ref.getString(Tag.ReferencedSOPInstanceUID));
-            int[] frames = ref.getInts(Tag.ReferencedFrameNumber);
-            int n = frames == null ? nofAccessor.getNumberOfFrames(iuid) : frames.length;
-            ref.remove(Tag.ReferencedFrameNumber);
-            ref.setString(Tag.ReferencedSOPClassUID, VR.UI, cuid);
-            for (int i = 0; i < n; i++) {
-                Attributes newRef = new Attributes(ref);
-                newRef.setString(
-                        Tag.ReferencedSOPInstanceUID,
-                        VR.UI,
-                        iuid + Symbol.C_DOT + (frames != null ? frames[i] : (i + 1)));
-                newRefs.add(newRef);
-            }
-        }
-        for (Attributes ref : newRefs)
-            sq.add(ref);
-    }
-
-    /**
-     * Adds the function groups.
-     *
-     * @param dest the dest.
-     * @param fgs  the fgs.
-     */
-    private void addFunctionGroups(Attributes dest, Attributes fgs) {
-        dest.addSelected(fgs, Tag.ReferencedImageSequence);
-        Attributes fg;
-        for (int sqTag : fgs.tags())
-            if (sqTag != Tag.ReferencedImageSequence && (fg = fgs.getNestedDataset(sqTag)) != null)
-                dest.addAll(fg);
-    }
-
-    /**
-     * Adds the pixel data.
-     *
-     * @param dest  the dest.
-     * @param src   the src.
-     * @param frame the frame.
-     */
-    private void addPixelData(Attributes dest, Attributes src, int frame) {
-        VR.Holder vr = new VR.Holder();
-        Object pixelData = src.getValue(Tag.PixelData, vr);
-        if (pixelData instanceof byte[]) {
-            dest.setBytes(Tag.PixelData, vr.vr, extractPixelData((byte[]) pixelData, frame, calcFrameLength(src)));
-        } else if (pixelData instanceof BulkData) {
-            dest.setValue(Tag.PixelData, vr.vr, extractPixelData((BulkData) pixelData, frame, calcFrameLength(src)));
-        } else {
-            Fragments destFrags = dest.newFragments(Tag.PixelData, vr.vr, 2);
-            destFrags.add(null);
-            destFrags.add(((Fragments) pixelData).get(frame + 1));
-        }
-    }
-
-    /**
      * Extracts the pixel data.
      *
      * @param src    the src.
@@ -365,33 +375,21 @@ public class MultiframeExtractor {
     }
 
     /**
-     * Executes the calc frame length operation.
+     * Executes the impl for operation.
      *
-     * @param src the src.
+     * @param mfcuid the mfcuid.
      * @return the operation result.
      */
-    private int calcFrameLength(Attributes src) {
-        return src.getInt(Tag.Rows, 0) * src.getInt(Tag.Columns, 0) * (src.getInt(Tag.BitsAllocated, 8) >> 3)
-                * src.getInt(Tag.NumberOfSamples, 1);
-    }
-
-    /**
-     * Creates the instance number.
-     *
-     * @param mfinstno the mfinstno.
-     * @param frame    the frame.
-     * @return the operation result.
-     */
-    private String createInstanceNumber(String mfinstno, int frame) {
-        String s = String.format(instanceNumberFormat, mfinstno, frame + 1);
-        return s.length() > 16 ? s.substring(s.length() - 16) : s;
+    private static Impl implFor(String mfcuid) {
+        Impl impl = impls.get(mfcuid);
+        if (impl == null)
+            throw new IllegalArgumentException("Unsupported SOP Class: " + mfcuid);
+        return impl;
     }
 
     /**
      * Enumeration defining implementations for extracting single frames from different multi-frame SOP Classes. Each
      * implementation specifies the target single-frame SOP Class UID and whether it's an enhanced image.
-     *
-     * @author Kimi Liu
      */
     private enum Impl {
 
@@ -456,32 +454,6 @@ public class MultiframeExtractor {
             }
 
             /**
-             * Sets the sequence variant.
-             *
-             * @param sf the sf.
-             */
-            void setSequenceVariant(Attributes sf) {
-                List<String> list = new ArrayList<>(5);
-                if (!"SINGLE".equals(sf.getString(Tag.SegmentedKSpaceTraversal)))
-                    list.add("SK");
-                String mf = sf.getString(Tag.MagnetizationTransfer);
-                if (mf != null && !"NONE".equals(mf))
-                    list.add("MTC");
-                String ssps = sf.getString(Tag.SteadyStatePulseSequence);
-                if (ssps != null && !"NONE".equals(ssps))
-                    list.add("TIME_REVERSED".equals(ssps) ? "TRSS" : "SS");
-                String sp = sf.getString(Tag.Spoiling);
-                if (sp != null && !"NONE".equals(sp))
-                    list.add("SP");
-                String op = sf.getString(Tag.OversamplingPhase);
-                if (op != null && !"NONE".equals(op))
-                    list.add("OSP");
-                if (list.isEmpty())
-                    list.add("NONE");
-                sf.setString(Tag.SequenceVariant, VR.CS, list.toArray(new String[list.size()]));
-            }
-
-            /**
              * Sets the scan options.
              *
              * @param sf the sf.
@@ -513,6 +485,32 @@ public class MultiframeExtractor {
                 if (fc != null && !"NONE".equals(fc))
                     list.add("FC");
                 sf.setString(Tag.ScanOptions, VR.CS, list.toArray(new String[list.size()]));
+            }
+
+            /**
+             * Sets the sequence variant.
+             *
+             * @param sf the sf.
+             */
+            void setSequenceVariant(Attributes sf) {
+                List<String> list = new ArrayList<>(5);
+                if (!"SINGLE".equals(sf.getString(Tag.SegmentedKSpaceTraversal)))
+                    list.add("SK");
+                String mf = sf.getString(Tag.MagnetizationTransfer);
+                if (mf != null && !"NONE".equals(mf))
+                    list.add("MTC");
+                String ssps = sf.getString(Tag.SteadyStatePulseSequence);
+                if (ssps != null && !"NONE".equals(ssps))
+                    list.add("TIME_REVERSED".equals(ssps) ? "TRSS" : "SS");
+                String sp = sf.getString(Tag.Spoiling);
+                if (sp != null && !"NONE".equals(sp))
+                    list.add("SP");
+                String op = sf.getString(Tag.OversamplingPhase);
+                if (op != null && !"NONE".equals(op))
+                    list.add("OSP");
+                if (list.isEmpty())
+                    list.add("NONE");
+                sf.setString(Tag.SequenceVariant, VR.CS, list.toArray(new String[list.size()]));
             }
 
         },

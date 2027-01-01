@@ -41,16 +41,6 @@ public class MicrosoftConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Microsoft platform key.
-     *
-     * @return stable Microsoft platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return MicrosoftManifest.ID;
-    }
-
-    /**
      * Binds the Microsoft manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -86,6 +76,16 @@ public class MicrosoftConnector implements VendorConnector {
                                 MicrosoftOidcAdapter::new,
                                 MicrosoftManifest.OIDC_GLOBAL,
                                 MicrosoftManifest.OIDC_CHINA)));
+    }
+
+    /**
+     * Returns the stable Microsoft platform key.
+     *
+     * @return stable Microsoft platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return MicrosoftManifest.ID;
     }
 
 }

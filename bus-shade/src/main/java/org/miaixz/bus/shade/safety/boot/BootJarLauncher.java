@@ -52,6 +52,26 @@ public class BootJarLauncher extends JarLauncher {
     }
 
     /**
+     * Launches the Spring Boot application using the arguments processed by the internal {@link Launcher}.
+     *
+     * @throws Exception If an error occurs during the launch process.
+     */
+    public void launch() throws Exception {
+        Logger.info(
+                true,
+                "Shade",
+                "Boot launcher started: argCount={}",
+                launcher.args == null ? 0 : launcher.args.length);
+        try {
+            launch(launcher.args);
+            Logger.info(false, "Shade", "Boot launcher finished");
+        } catch (Exception e) {
+            Logger.error(false, "Shade", e, "Boot launcher failed: exception={}", e.getClass().getSimpleName());
+            throw e;
+        }
+    }
+
+    /**
      * The main entry point for launching the Spring Boot application with security features.
      *
      * @param args Command-line arguments.
@@ -73,26 +93,6 @@ public class BootJarLauncher extends JarLauncher {
     protected ClassLoader createClassLoader(Collection<URL> urls) throws Exception {
         return new BootClassLoader(urls.toArray(new URL[0]), getClass().getClassLoader(),
                 this.launcher.decryptorProvider, this.launcher.encryptorProvider, this.launcher.key);
-    }
-
-    /**
-     * Launches the Spring Boot application using the arguments processed by the internal {@link Launcher}.
-     *
-     * @throws Exception If an error occurs during the launch process.
-     */
-    public void launch() throws Exception {
-        Logger.info(
-                true,
-                "Shade",
-                "Boot launcher started: argCount={}",
-                launcher.args == null ? 0 : launcher.args.length);
-        try {
-            launch(launcher.args);
-            Logger.info(false, "Shade", "Boot launcher finished");
-        } catch (Exception e) {
-            Logger.error(false, "Shade", e, "Boot launcher failed: exception={}", e.getClass().getSimpleName());
-            throw e;
-        }
     }
 
 }

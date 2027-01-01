@@ -51,140 +51,6 @@ public class ObjectValidator {
     }
 
     /**
-     * Checks if the given object is {@code null}.
-     *
-     * @param object The object to check.
-     * @return {@code true} if the object is {@code null}, {@code false} otherwise.
-     */
-    public static boolean isNull(final Object object) {
-        return null == object;
-    }
-
-    /**
-     * Checks if the given object is not {@code null}.
-     *
-     * @param object The object to check.
-     * @return {@code true} if the object is not {@code null}, {@code false} otherwise.
-     */
-    public static boolean isNotNull(final Object object) {
-        return null != object;
-    }
-
-    /**
-     * Determines if the specified object is empty. Supports the following types:
-     * <ul>
-     * <li>{@code null}: Returns {@code true} by default.</li>
-     * <li>Array: Equivalent to {@link ArrayKit#isEmpty(Object)}.</li>
-     * <li>{@link CharSequence}: Equivalent to {@link CharsBacker#isEmpty(CharSequence)}.</li>
-     * <li>{@link Collection}: Equivalent to {@link CollKit#isEmpty(Collection)}.</li>
-     * <li>{@link Map}: Equivalent to {@link MapKit#isEmpty(Map)}.</li>
-     * <li>{@link Iterator} or {@link Iterable}: Equivalent to {@link IteratorKit#isEmpty(Iterator)},
-     * {@link IteratorKit#isEmpty(Iterable)}.</li>
-     * </ul>
-     *
-     * @param object The object to be checked.
-     * @return {@code true} if the object is empty or its type is not supported (in which case it's considered not
-     *         empty), {@code false} otherwise.
-     * @see StringKit#isEmpty(CharSequence)
-     * @see MapKit#isEmpty(Map)
-     * @see IteratorKit#isEmpty(Iterable)
-     * @see IteratorKit#isEmpty(Iterator)
-     * @see ArrayKit#isEmpty(Object)
-     */
-    public static boolean isEmpty(final Object object) {
-        if (null == object) {
-            return true;
-        }
-
-        if (object instanceof CharSequence) {
-            return StringKit.isEmpty((CharSequence) object);
-        } else if (object instanceof Collection) {
-            return CollKit.isEmpty((Collection) object);
-        } else if (object instanceof Map) {
-            return MapKit.isEmpty((Map) object);
-        } else if (object instanceof Iterable) {
-            return IteratorKit.isEmpty((Iterable) object);
-        } else if (object instanceof Iterator) {
-            return IteratorKit.isEmpty((Iterator) object);
-        } else if (ArrayKit.isArray(object)) {
-            return ArrayKit.isEmpty(object);
-        }
-
-        return false;
-    }
-
-    /**
-     * Determines if the specified object is not empty.
-     *
-     * @param object The object to be checked.
-     * @return {@code true} if the object is not empty, {@code false} otherwise.
-     * @see #isEmpty(Object)
-     */
-    public static boolean isNotEmpty(final Object object) {
-        return !isEmpty(object);
-    }
-
-    /**
-     * Checks if an object, if it is a string, is blank. The definition of blank is as follows:
-     * <ol>
-     * <li>{@code null}</li>
-     * <li>Empty string: {@code ""}</li>
-     * <li>Invisible characters such as spaces, full-width spaces, tabs, newlines.</li>
-     * </ol>
-     * Examples:
-     * <ul>
-     * <li>{@code isBlankIfString(null)     // true}</li>
-     * <li>{@code isBlankIfString("")       // true}</li>
-     * <li>{@code isBlankIfString(" \t\n")  // true}</li>
-     * <li>{@code isBlankIfString("abc")    // false}</li>
-     * </ul>
-     * Note: The difference between this method and {@link #isEmptyIfString(Object)} is that this method checks for
-     * blank characters, and its performance is slightly slower than {@link #isEmptyIfString(Object)}.
-     *
-     * @param object The object to check.
-     * @return {@code true} if the object is {@code null} or a blank {@link CharSequence}, {@code false} otherwise.
-     * @see CharsValidator#isBlank(CharSequence)
-     */
-    public static boolean isBlankIfString(final Object object) {
-        if (null == object) {
-            return true;
-        } else if (object instanceof CharSequence) {
-            return CharsValidator.isBlank((CharSequence) object);
-        }
-        return false;
-    }
-
-    /**
-     * Checks if an object, if it is a string, is empty. The definition of empty is as follows:
-     * <ol>
-     * <li>{@code null}</li>
-     * <li>Empty string: {@code ""}</li>
-     * </ol>
-     * Examples:
-     * <ul>
-     * <li>{@code isEmptyIfString(null)     // true}</li>
-     * <li>{@code isEmptyIfString("")       // true}</li>
-     * <li>{@code isEmptyIfString(" \t\n")  // false}</li>
-     * <li>{@code isEmptyIfString("abc")    // false}</li>
-     * </ul>
-     *
-     * <p>
-     * Note: The difference between this method and {@link #isBlankIfString(Object)} is that this method does not check
-     * for blank characters.
-     *
-     * @param object The object to check.
-     * @return {@code true} if the object is {@code null} or an empty {@link CharSequence}, {@code false} otherwise.
-     */
-    public static boolean isEmptyIfString(final Object object) {
-        if (null == object) {
-            return true;
-        } else if (object instanceof CharSequence) {
-            return ((CharSequence) object).isEmpty();
-        }
-        return false;
-    }
-
-    /**
      * Returns a default value if the given object is {@code null}.
      *
      * <pre>{@code
@@ -303,18 +169,6 @@ public class ObjectValidator {
     }
 
     /**
-     * Compares two objects for inequality.
-     *
-     * @param obj1 The first object to compare.
-     * @param obj2 The second object to compare.
-     * @return {@code true} if the objects are not equal, {@code false} otherwise.
-     * @see #equals(Object, Object)
-     */
-    public static boolean notEquals(final Object obj1, final Object obj2) {
-        return !equals(obj1, obj2);
-    }
-
-    /**
      * Checks if the given object is a basic type, including wrapper types and primitive types.
      *
      * @param object The object to check. Returns {@code false} if {@code null}.
@@ -326,6 +180,140 @@ public class ObjectValidator {
             return false;
         }
         return ClassKit.isBasicType(object.getClass());
+    }
+
+    /**
+     * Checks if an object, if it is a string, is blank. The definition of blank is as follows:
+     * <ol>
+     * <li>{@code null}</li>
+     * <li>Empty string: {@code ""}</li>
+     * <li>Invisible characters such as spaces, full-width spaces, tabs, newlines.</li>
+     * </ol>
+     * Examples:
+     * <ul>
+     * <li>{@code isBlankIfString(null)     // true}</li>
+     * <li>{@code isBlankIfString("")       // true}</li>
+     * <li>{@code isBlankIfString(" \t\n")  // true}</li>
+     * <li>{@code isBlankIfString("abc")    // false}</li>
+     * </ul>
+     * Note: The difference between this method and {@link #isEmptyIfString(Object)} is that this method checks for
+     * blank characters, and its performance is slightly slower than {@link #isEmptyIfString(Object)}.
+     *
+     * @param object The object to check.
+     * @return {@code true} if the object is {@code null} or a blank {@link CharSequence}, {@code false} otherwise.
+     * @see CharsValidator#isBlank(CharSequence)
+     */
+    public static boolean isBlankIfString(final Object object) {
+        if (null == object) {
+            return true;
+        } else if (object instanceof CharSequence) {
+            return CharsValidator.isBlank((CharSequence) object);
+        }
+        return false;
+    }
+
+    /**
+     * Determines if the specified object is empty. Supports the following types:
+     * <ul>
+     * <li>{@code null}: Returns {@code true} by default.</li>
+     * <li>Array: Equivalent to {@link ArrayKit#isEmpty(Object)}.</li>
+     * <li>{@link CharSequence}: Equivalent to {@link CharsBacker#isEmpty(CharSequence)}.</li>
+     * <li>{@link Collection}: Equivalent to {@link CollKit#isEmpty(Collection)}.</li>
+     * <li>{@link Map}: Equivalent to {@link MapKit#isEmpty(Map)}.</li>
+     * <li>{@link Iterator} or {@link Iterable}: Equivalent to {@link IteratorKit#isEmpty(Iterator)},
+     * {@link IteratorKit#isEmpty(Iterable)}.</li>
+     * </ul>
+     *
+     * @param object The object to be checked.
+     * @return {@code true} if the object is empty or its type is not supported (in which case it's considered not
+     *         empty), {@code false} otherwise.
+     * @see StringKit#isEmpty(CharSequence)
+     * @see MapKit#isEmpty(Map)
+     * @see IteratorKit#isEmpty(Iterable)
+     * @see IteratorKit#isEmpty(Iterator)
+     * @see ArrayKit#isEmpty(Object)
+     */
+    public static boolean isEmpty(final Object object) {
+        if (null == object) {
+            return true;
+        }
+
+        if (object instanceof CharSequence) {
+            return StringKit.isEmpty((CharSequence) object);
+        } else if (object instanceof Collection) {
+            return CollKit.isEmpty((Collection) object);
+        } else if (object instanceof Map) {
+            return MapKit.isEmpty((Map) object);
+        } else if (object instanceof Iterable) {
+            return IteratorKit.isEmpty((Iterable) object);
+        } else if (object instanceof Iterator) {
+            return IteratorKit.isEmpty((Iterator) object);
+        } else if (ArrayKit.isArray(object)) {
+            return ArrayKit.isEmpty(object);
+        }
+
+        return false;
+    }
+
+    /**
+     * Checks if an object, if it is a string, is empty. The definition of empty is as follows:
+     * <ol>
+     * <li>{@code null}</li>
+     * <li>Empty string: {@code ""}</li>
+     * </ol>
+     * Examples:
+     * <ul>
+     * <li>{@code isEmptyIfString(null)     // true}</li>
+     * <li>{@code isEmptyIfString("")       // true}</li>
+     * <li>{@code isEmptyIfString(" \t\n")  // false}</li>
+     * <li>{@code isEmptyIfString("abc")    // false}</li>
+     * </ul>
+     *
+     * <p>
+     * Note: The difference between this method and {@link #isBlankIfString(Object)} is that this method does not check
+     * for blank characters.
+     *
+     * @param object The object to check.
+     * @return {@code true} if the object is {@code null} or an empty {@link CharSequence}, {@code false} otherwise.
+     */
+    public static boolean isEmptyIfString(final Object object) {
+        if (null == object) {
+            return true;
+        } else if (object instanceof CharSequence) {
+            return ((CharSequence) object).isEmpty();
+        }
+        return false;
+    }
+
+    /**
+     * Determines if the specified object is not empty.
+     *
+     * @param object The object to be checked.
+     * @return {@code true} if the object is not empty, {@code false} otherwise.
+     * @see #isEmpty(Object)
+     */
+    public static boolean isNotEmpty(final Object object) {
+        return !isEmpty(object);
+    }
+
+    /**
+     * Checks if the given object is not {@code null}.
+     *
+     * @param object The object to check.
+     * @return {@code true} if the object is not {@code null}, {@code false} otherwise.
+     */
+    public static boolean isNotNull(final Object object) {
+        return null != object;
+    }
+
+    /**
+     * Checks if the given object is {@code null}.
+     *
+     * @param object The object to check.
+     * @return {@code true} if the object is {@code null}, {@code false} otherwise.
+     */
+    public static boolean isNull(final Object object) {
+        return null == object;
     }
 
     /**
@@ -345,6 +333,18 @@ public class ObjectValidator {
             return MathKit.isValidNumber((Number) object);
         }
         return true;
+    }
+
+    /**
+     * Compares two objects for inequality.
+     *
+     * @param obj1 The first object to compare.
+     * @param obj2 The second object to compare.
+     * @return {@code true} if the objects are not equal, {@code false} otherwise.
+     * @see #equals(Object, Object)
+     */
+    public static boolean notEquals(final Object obj1, final Object obj2) {
+        return !equals(obj1, obj2);
     }
 
 }

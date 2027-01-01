@@ -94,6 +94,28 @@ public class Profile implements Serializable {
     }
 
     /**
+     * Clears the cache of all loaded {@link Setting} instances.
+     *
+     * @return This {@code Profile} instance for chaining.
+     */
+    public Profile clear() {
+        Logger.info(
+                true,
+                "Setting",
+                "Profile setting cache clear requested: profile={}, cachedCount={}",
+                this.profile,
+                this.settingMap.size());
+        this.settingMap.clear();
+        Logger.info(
+                false,
+                "Setting",
+                "Profile setting cache cleared: profile={}, cachedCount={}",
+                this.profile,
+                this.settingMap.size());
+        return this;
+    }
+
+    /**
      * Gets a {@link Setting} instance for a given file name under the current profile. The file is loaded from a path
      * constructed as {@code [profile_name]/[file_name]}. Instances are cached to avoid repeated file loading.
      *
@@ -124,24 +146,6 @@ public class Profile implements Serializable {
     }
 
     /**
-     * Sets the active profile.
-     *
-     * @param profile The new profile name.
-     * @return This {@code Profile} instance for chaining.
-     */
-    public Profile setProfile(final String profile) {
-        Logger.info(
-                true,
-                "Setting",
-                "Profile name update requested: oldProfile={}, newProfile={}",
-                this.profile,
-                profile);
-        this.profile = profile;
-        Logger.info(false, "Setting", "Profile name updated: profile={}", this.profile);
-        return this;
-    }
-
-    /**
      * Sets the character set to be used for reading configuration files.
      *
      * @param charset The new character set.
@@ -157,6 +161,24 @@ public class Profile implements Serializable {
                 charset);
         this.charset = charset;
         Logger.info(false, "Setting", "Profile charset updated: profile={}, charset={}", this.profile, this.charset);
+        return this;
+    }
+
+    /**
+     * Sets the active profile.
+     *
+     * @param profile The new profile name.
+     * @return This {@code Profile} instance for chaining.
+     */
+    public Profile setProfile(final String profile) {
+        Logger.info(
+                true,
+                "Setting",
+                "Profile name update requested: oldProfile={}, newProfile={}",
+                this.profile,
+                profile);
+        this.profile = profile;
+        Logger.info(false, "Setting", "Profile name updated: profile={}", this.profile);
         return this;
     }
 
@@ -181,28 +203,6 @@ public class Profile implements Serializable {
                 "Profile variable substitution updated: profile={}, useVar={}",
                 this.profile,
                 this.useVar);
-        return this;
-    }
-
-    /**
-     * Clears the cache of all loaded {@link Setting} instances.
-     *
-     * @return This {@code Profile} instance for chaining.
-     */
-    public Profile clear() {
-        Logger.info(
-                true,
-                "Setting",
-                "Profile setting cache clear requested: profile={}, cachedCount={}",
-                this.profile,
-                this.settingMap.size());
-        this.settingMap.clear();
-        Logger.info(
-                false,
-                "Setting",
-                "Profile setting cache cleared: profile={}, cachedCount={}",
-                this.profile,
-                this.settingMap.size());
         return this;
     }
 

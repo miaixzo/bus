@@ -66,8 +66,6 @@ public class SystemMetrics {
 
     /**
      * The runtime mx bean holder class.
-     *
-     * @author Kimi Liu
      */
     private static final class RuntimeMXBeanHolder {
 

@@ -58,6 +58,14 @@ public class Registry implements AutoCloseable {
     }
 
     /**
+     * Clears only the providers owned by this registry instance.
+     */
+    @Override
+    public void close() {
+        components.clear();
+    }
+
+    /**
      * Checks for the presence of POI dependencies. Throws a {@link DependencyException} if the required POI classes are
      * not found.
      *
@@ -78,6 +86,23 @@ public class Registry implements AutoCloseable {
             throw new DependencyException(e, Builder.NO_POI_ERROR_MSG);
         }
         Logger.debug(false, "Office", "Office dependency check completed: dependency={}", "poi-ooxml");
+    }
+
+    /**
+     * Checks if a component with the specified name is registered.
+     *
+     * @param name The name of the component to check.
+     * @return {@code true} if the component is registered, {@code false} otherwise.
+     */
+    public boolean contains(String name) {
+        final boolean registered = components.containsKey(name);
+        Logger.trace(
+                false,
+                "Office",
+                "Office component lookup completed: operation=contains, name={}, registered={}",
+                name,
+                registered);
+        return registered;
     }
 
     /**
@@ -118,23 +143,6 @@ public class Registry implements AutoCloseable {
                 name,
                 clazz.getName(),
                 components.size());
-    }
-
-    /**
-     * Checks if a component with the specified name is registered.
-     *
-     * @param name The name of the component to check.
-     * @return {@code true} if the component is registered, {@code false} otherwise.
-     */
-    public boolean contains(String name) {
-        final boolean registered = components.containsKey(name);
-        Logger.trace(
-                false,
-                "Office",
-                "Office component lookup completed: operation=contains, name={}, registered={}",
-                name,
-                registered);
-        return registered;
     }
 
     /**
@@ -180,14 +188,6 @@ public class Registry implements AutoCloseable {
                 clazz == null ? null : clazz.getName(),
                 ObjectKit.isNotEmpty(object));
         return object;
-    }
-
-    /**
-     * Clears only the providers owned by this registry instance.
-     */
-    @Override
-    public void close() {
-        components.clear();
     }
 
 }

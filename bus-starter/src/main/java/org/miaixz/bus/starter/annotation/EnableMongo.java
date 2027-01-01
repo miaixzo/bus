@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.mongo.MongoConfiguration;
 
@@ -34,7 +34,7 @@ import org.miaixz.bus.starter.mongo.MongoConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-@Import(MongoConfiguration.class)
+@ImportAutoConfiguration(MongoConfiguration.class)
 public @interface EnableMongo {
 
 }

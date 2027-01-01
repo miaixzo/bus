@@ -27,9 +27,11 @@ import java.util.OptionalInt;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.nimble.opencv.op.MaskArea;
+import org.miaixz.bus.image.nimble.opencv.waveform.T261Parameters.SignalType;
+import org.miaixz.bus.image.nimble.opencv.waveform.T261TransferSyntax;
 
 /**
- * Represents the TranscodeParam type.
+ * Configuration for DICOM/image transcoding, including rendering, masks, output encoding and waveform codec parameters.
  *
  * @author Kimi Liu
  */
@@ -76,6 +78,26 @@ public class TranscodeParam {
     private Boolean preserveRawImage;
 
     /**
+     * Quantization step used for lossy waveform output.
+     */
+    private double waveformStepSize;
+
+    /**
+     * Signal prediction preset used by the waveform encoder.
+     */
+    private SignalType waveformSignalType = SignalType.ECG;
+
+    /**
+     * Sample rows per waveform frame sequence, or zero for the codec default.
+     */
+    private int waveformIntraPeriod;
+
+    /**
+     * T.261 waveform profile level, or zero for the codec default.
+     */
+    private int waveformProfileLevel;
+
+    /**
      * Creates a new instance.
      *
      * @param format the format.
@@ -116,11 +138,80 @@ public class TranscodeParam {
         this.readParam = readParam == null ? new ImageReadParam() : readParam;
         this.outputTsuid = dstTsuid;
         this.maskMap = new HashMap<>();
-        if (ImageOutputData.isNativeSyntax(dstTsuid)) {
+        if (ImageOutputData.isNativeSyntax(dstTsuid) || T261TransferSyntax.isT261(dstTsuid)) {
             this.writeJpegParam = null;
         } else {
             this.writeJpegParam = JpegWriteParam.buildDicomImageWriteParam(dstTsuid);
         }
+    }
+
+    /**
+     * Adds the mask.
+     *
+     * @param stationName the station name.
+     * @param maskArea    the mask area.
+     */
+    public void addMask(String stationName, MaskArea maskArea) {
+        this.maskMap.put(stationName, maskArea);
+    }
+
+    /**
+     * Adds the mask map.
+     *
+     * @param maskMap the mask map.
+     */
+    public void addMaskMap(Map<? extends String, ? extends MaskArea> maskMap) {
+        this.maskMap.putAll(maskMap);
+    }
+
+    /**
+     * Gets the format.
+     *
+     * @return the format.
+     */
+    public Transcoder.Format getFormat() {
+        return format;
+    }
+
+    /**
+     * Gets the jpeg compression quality.
+     *
+     * @return the jpeg compression quality.
+     */
+    public OptionalInt getJpegCompressionQuality() {
+        return Builder.getOptionalInteger(jpegCompressionQuality);
+    }
+
+    /**
+     * Gets the mask.
+     *
+     * @param key the key.
+     * @return the mask.
+     */
+    public MaskArea getMask(String key) {
+        MaskArea mask = maskMap.get(key);
+        if (mask == null) {
+            mask = maskMap.get(Symbol.STAR);
+        }
+        return mask;
+    }
+
+    /**
+     * Gets the mask map.
+     *
+     * @return the mask map.
+     */
+    public Map<String, MaskArea> getMaskMap() {
+        return maskMap;
+    }
+
+    /**
+     * Gets the output tsuid.
+     *
+     * @return the output tsuid.
+     */
+    public String getOutputTsuid() {
+        return outputTsuid;
     }
 
     /**
@@ -130,6 +221,42 @@ public class TranscodeParam {
      */
     public ImageReadParam getReadParam() {
         return readParam;
+    }
+
+    /**
+     * Returns the configured sample rows per waveform frame sequence.
+     *
+     * @return frame sequence length, or zero for the codec default
+     */
+    public int getWaveformIntraPeriod() {
+        return waveformIntraPeriod;
+    }
+
+    /**
+     * Returns the configured waveform profile level.
+     *
+     * @return profile level, or zero for the codec default
+     */
+    public int getWaveformProfileLevel() {
+        return waveformProfileLevel;
+    }
+
+    /**
+     * Returns the configured waveform signal prediction preset.
+     *
+     * @return waveform signal prediction preset
+     */
+    public SignalType getWaveformSignalType() {
+        return waveformSignalType;
+    }
+
+    /**
+     * Returns the configured lossy waveform quantization step.
+     *
+     * @return lossy quantization step, or zero when unspecified
+     */
+    public double getWaveformStepSize() {
+        return waveformStepSize;
     }
 
     /**
@@ -151,72 +278,12 @@ public class TranscodeParam {
     }
 
     /**
-     * Sets the output fmi.
+     * Determines whether preserve raw image.
      *
-     * @param outputFmi the output fmi.
+     * @return true if the condition is met; otherwise false.
      */
-    public void setOutputFmi(boolean outputFmi) {
-        this.outputFmi = outputFmi;
-    }
-
-    /**
-     * Gets the output tsuid.
-     *
-     * @return the output tsuid.
-     */
-    public String getOutputTsuid() {
-        return outputTsuid;
-    }
-
-    /**
-     * Adds the mask map.
-     *
-     * @param maskMap the mask map.
-     */
-    public void addMaskMap(Map<? extends String, ? extends MaskArea> maskMap) {
-        this.maskMap.putAll(maskMap);
-    }
-
-    /**
-     * Gets the mask.
-     *
-     * @param key the key.
-     * @return the mask.
-     */
-    public MaskArea getMask(String key) {
-        MaskArea mask = maskMap.get(key);
-        if (mask == null) {
-            mask = maskMap.get(Symbol.STAR);
-        }
-        return mask;
-    }
-
-    /**
-     * Adds the mask.
-     *
-     * @param stationName the station name.
-     * @param maskArea    the mask area.
-     */
-    public void addMask(String stationName, MaskArea maskArea) {
-        this.maskMap.put(stationName, maskArea);
-    }
-
-    /**
-     * Gets the mask map.
-     *
-     * @return the mask map.
-     */
-    public Map<String, MaskArea> getMaskMap() {
-        return maskMap;
-    }
-
-    /**
-     * Gets the jpeg compression quality.
-     *
-     * @return the jpeg compression quality.
-     */
-    public OptionalInt getJpegCompressionQuality() {
-        return Builder.getOptionalInteger(jpegCompressionQuality);
+    public Optional<Boolean> isPreserveRawImage() {
+        return Optional.ofNullable(preserveRawImage);
     }
 
     /**
@@ -229,12 +296,12 @@ public class TranscodeParam {
     }
 
     /**
-     * Determines whether preserve raw image.
+     * Sets the output fmi.
      *
-     * @return true if the condition is met; otherwise false.
+     * @param outputFmi the output fmi.
      */
-    public Optional<Boolean> isPreserveRawImage() {
-        return Optional.ofNullable(preserveRawImage);
+    public void setOutputFmi(boolean outputFmi) {
+        this.outputFmi = outputFmi;
     }
 
     /**
@@ -248,12 +315,39 @@ public class TranscodeParam {
     }
 
     /**
-     * Gets the format.
+     * Selects sample rows per waveform frame sequence, or zero for the codec default.
      *
-     * @return the format.
+     * @param intraPeriod sample rows per frame sequence, or zero for the codec default
      */
-    public Transcoder.Format getFormat() {
-        return format;
+    public void setWaveformIntraPeriod(int intraPeriod) {
+        waveformIntraPeriod = intraPeriod;
+    }
+
+    /**
+     * Selects the T.261 waveform profile level, or zero for the codec default.
+     *
+     * @param profileLevel T.261 profile level from 0 through 11
+     */
+    public void setWaveformProfileLevel(int profileLevel) {
+        waveformProfileLevel = profileLevel;
+    }
+
+    /**
+     * Selects the waveform signal prediction preset.
+     *
+     * @param signalType signal prediction preset for the waveform encoder
+     */
+    public void setWaveformSignalType(SignalType signalType) {
+        waveformSignalType = signalType;
+    }
+
+    /**
+     * Selects the quantization step used for lossy waveform output.
+     *
+     * @param stepSize lossy quantization step; values above 1.0 enable lossy coding
+     */
+    public void setWaveformStepSize(double stepSize) {
+        waveformStepSize = stepSize;
     }
 
 }

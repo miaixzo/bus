@@ -28,8 +28,8 @@ import com.sun.jna.platform.win32.Psapi;
 import com.sun.jna.platform.win32.VersionHelpers;
 
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
-import org.miaixz.bus.core.lang.tuple.Triplet;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.hardware.PhysicalMemory;
 import org.miaixz.bus.health.builtin.hardware.VirtualMemory;
@@ -55,13 +55,125 @@ final class WindowsGlobalMemory extends AbstractGlobalMemory {
     /**
      * The availTotalSize value.
      */
-    private final SupplierX<Triplet<Long, Long, Long>> availTotalSize = Memoizer
+    private final SupplierX<MemorySnapshot> availTotalSize = Memoizer
             .memoize(WindowsGlobalMemory::readPerfInfo, Memoizer.defaultExpiration());
 
     /**
      * The vm value.
      */
     private final SupplierX<VirtualMemory> vm = Memoizer.memoize(this::createVirtualMemory);
+
+    /**
+     * Returns the available.
+     *
+     * @return the get available result
+     */
+    @Override
+    public long getAvailable() {
+        return availTotalSize.get().available();
+    }
+
+    /**
+     * Returns the page size.
+     *
+     * @return the get page size result
+     */
+    @Override
+    public long getPageSize() {
+        return availTotalSize.get().pageSize();
+    }
+
+    /**
+     * Returns the physical memory.
+     *
+     * @return the get physical memory result
+     */
+    @Override
+    public List<PhysicalMemory> getPhysicalMemory() {
+        List<PhysicalMemory> physicalMemoryList = new ArrayList<>();
+        if (IS_WINDOWS10_OR_GREATER) {
+            WmiResult<Win32PhysicalMemory.PhysicalMemoryProperty> bankMap = Win32PhysicalMemory.queryPhysicalMemory();
+            for (int index = 0; index < bankMap.getResultCount(); index++) {
+                String bankLabel = WmiKit
+                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.BANKLABEL, index);
+                long capacity = WmiKit.getUint64(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.CAPACITY, index);
+                long speed = WmiKit.getUint32(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.SPEED, index)
+                        * 1_000_000L;
+                String manufacturer = WmiKit
+                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.MANUFACTURER, index);
+                String memoryType = smBiosMemoryType(
+                        WmiKit.getUint32(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.SMBIOSMEMORYTYPE, index));
+                String partNumber = WmiKit
+                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.PARTNUMBER, index);
+                String serialNumber = WmiKit
+                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.SERIALNUMBER, index);
+                physicalMemoryList.add(
+                        new PhysicalMemory(bankLabel, capacity, speed, manufacturer, memoryType, partNumber,
+                                serialNumber));
+            }
+        } else {
+            WmiResult<Win32PhysicalMemory.PhysicalMemoryPropertyWin8> bankMap = Win32PhysicalMemory
+                    .queryPhysicalMemoryWin8();
+            for (int index = 0; index < bankMap.getResultCount(); index++) {
+                String bankLabel = WmiKit
+                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.BANKLABEL, index);
+                long capacity = WmiKit
+                        .getUint64(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.CAPACITY, index);
+                long speed = WmiKit.getUint32(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.SPEED, index)
+                        * 1_000_000L;
+                String manufacturer = WmiKit
+                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.MANUFACTURER, index);
+                String memoryType = memoryType(
+                        WmiKit.getUint16(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.MEMORYTYPE, index));
+                String partNumber = WmiKit
+                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.PARTNUMBER, index);
+                String serialNumber = WmiKit
+                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.SERIALNUMBER, index);
+                physicalMemoryList.add(
+                        new PhysicalMemory(bankLabel, capacity, speed, manufacturer, memoryType, partNumber,
+                                serialNumber));
+            }
+        }
+        return physicalMemoryList;
+    }
+
+    /**
+     * Returns the total.
+     *
+     * @return the get total result
+     */
+    @Override
+    public long getTotal() {
+        return availTotalSize.get().total();
+    }
+
+    /**
+     * Returns the virtual memory.
+     *
+     * @return the get virtual memory result
+     */
+    @Override
+    public VirtualMemory getVirtualMemory() {
+        return vm.get();
+    }
+
+    /**
+     * Returns the physical and virtual memory data from the same native sample.
+     *
+     * @return the current memory sample
+     */
+    MemorySnapshot memorySnapshot() {
+        return availTotalSize.get();
+    }
+
+    /**
+     * Creates the virtual memory.
+     *
+     * @return the create virtual memory result
+     */
+    private VirtualMemory createVirtualMemory() {
+        return new WindowsVirtualMemory(this);
+    }
 
     /**
      * Convert memory type number to a human readable string
@@ -146,6 +258,30 @@ final class WindowsGlobalMemory extends AbstractGlobalMemory {
             default:
                 // values 24 and higher match SMBIOS types
                 return smBiosMemoryType(type);
+        }
+    }
+
+    /**
+     * Reads the perf info.
+     *
+     * @return the read perf info result
+     */
+    private static MemorySnapshot readPerfInfo() {
+        try (Struct.CloseablePerformanceInformation performanceInfo = new Struct.CloseablePerformanceInformation()) {
+            if (!Psapi.INSTANCE.GetPerformanceInfo(performanceInfo, performanceInfo.size())) {
+                Logger.error(
+                        false,
+                        "Health",
+                        "Failed to get Performance Info. Error code: {}",
+                        Kernel32.INSTANCE.GetLastError());
+                return new MemorySnapshot(0L, 0L, Normal._4096, 0L, 0L);
+            }
+            long pageSize = performanceInfo.PageSize.longValue();
+            long memAvailable = pageSize * performanceInfo.PhysicalAvailable.longValue();
+            long memTotal = pageSize * performanceInfo.PhysicalTotal.longValue();
+            return new MemorySnapshot(memAvailable, memTotal, pageSize,
+                    pageSize * performanceInfo.CommitLimit.longValue(),
+                    pageSize * performanceInfo.CommitTotal.longValue());
         }
     }
 
@@ -262,128 +398,15 @@ final class WindowsGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Reads the perf info.
+     * One GetPerformanceInfo sample.
      *
-     * @return the read perf info result
+     * @param available   available physical bytes
+     * @param total       total physical bytes
+     * @param pageSize    the page size in bytes
+     * @param commitLimit the maximum committed bytes
+     * @param commitTotal the current committed bytes
      */
-    private static Triplet<Long, Long, Long> readPerfInfo() {
-        try (Struct.CloseablePerformanceInformation performanceInfo = new Struct.CloseablePerformanceInformation()) {
-            if (!Psapi.INSTANCE.GetPerformanceInfo(performanceInfo, performanceInfo.size())) {
-                Logger.error(
-                        false,
-                        "Health",
-                        "Failed to get Performance Info. Error code: {}",
-                        Kernel32.INSTANCE.GetLastError());
-                return Triplet.of(0L, 0L, 4096L);
-            }
-            long pageSize = performanceInfo.PageSize.longValue();
-            long memAvailable = pageSize * performanceInfo.PhysicalAvailable.longValue();
-            long memTotal = pageSize * performanceInfo.PhysicalTotal.longValue();
-            return Triplet.of(memAvailable, memTotal, pageSize);
-        }
-    }
-
-    /**
-     * Returns the available.
-     *
-     * @return the get available result
-     */
-    @Override
-    public long getAvailable() {
-        return availTotalSize.get().getLeft();
-    }
-
-    /**
-     * Returns the total.
-     *
-     * @return the get total result
-     */
-    @Override
-    public long getTotal() {
-        return availTotalSize.get().getMiddle();
-    }
-
-    /**
-     * Returns the page size.
-     *
-     * @return the get page size result
-     */
-    @Override
-    public long getPageSize() {
-        return availTotalSize.get().getRight();
-    }
-
-    /**
-     * Returns the virtual memory.
-     *
-     * @return the get virtual memory result
-     */
-    @Override
-    public VirtualMemory getVirtualMemory() {
-        return vm.get();
-    }
-
-    /**
-     * Creates the virtual memory.
-     *
-     * @return the create virtual memory result
-     */
-    private VirtualMemory createVirtualMemory() {
-        return new WindowsVirtualMemory(this);
-    }
-
-    /**
-     * Returns the physical memory.
-     *
-     * @return the get physical memory result
-     */
-    @Override
-    public List<PhysicalMemory> getPhysicalMemory() {
-        List<PhysicalMemory> physicalMemoryList = new ArrayList<>();
-        if (IS_WINDOWS10_OR_GREATER) {
-            WmiResult<Win32PhysicalMemory.PhysicalMemoryProperty> bankMap = Win32PhysicalMemory.queryPhysicalMemory();
-            for (int index = 0; index < bankMap.getResultCount(); index++) {
-                String bankLabel = WmiKit
-                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.BANKLABEL, index);
-                long capacity = WmiKit.getUint64(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.CAPACITY, index);
-                long speed = WmiKit.getUint32(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.SPEED, index)
-                        * 1_000_000L;
-                String manufacturer = WmiKit
-                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.MANUFACTURER, index);
-                String memoryType = smBiosMemoryType(
-                        WmiKit.getUint32(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.SMBIOSMEMORYTYPE, index));
-                String partNumber = WmiKit
-                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.PARTNUMBER, index);
-                String serialNumber = WmiKit
-                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryProperty.SERIALNUMBER, index);
-                physicalMemoryList.add(
-                        new PhysicalMemory(bankLabel, capacity, speed, manufacturer, memoryType, partNumber,
-                                serialNumber));
-            }
-        } else {
-            WmiResult<Win32PhysicalMemory.PhysicalMemoryPropertyWin8> bankMap = Win32PhysicalMemory
-                    .queryPhysicalMemoryWin8();
-            for (int index = 0; index < bankMap.getResultCount(); index++) {
-                String bankLabel = WmiKit
-                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.BANKLABEL, index);
-                long capacity = WmiKit
-                        .getUint64(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.CAPACITY, index);
-                long speed = WmiKit.getUint32(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.SPEED, index)
-                        * 1_000_000L;
-                String manufacturer = WmiKit
-                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.MANUFACTURER, index);
-                String memoryType = memoryType(
-                        WmiKit.getUint16(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.MEMORYTYPE, index));
-                String partNumber = WmiKit
-                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.PARTNUMBER, index);
-                String serialNumber = WmiKit
-                        .getString(bankMap, Win32PhysicalMemory.PhysicalMemoryPropertyWin8.SERIALNUMBER, index);
-                physicalMemoryList.add(
-                        new PhysicalMemory(bankLabel, capacity, speed, manufacturer, memoryType, partNumber,
-                                serialNumber));
-            }
-        }
-        return physicalMemoryList;
+    record MemorySnapshot(long available, long total, long pageSize, long commitLimit, long commitTotal) {
     }
 
 }

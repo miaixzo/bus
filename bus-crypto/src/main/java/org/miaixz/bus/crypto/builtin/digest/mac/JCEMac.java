@@ -26,7 +26,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.lang.wrapper.SimpleWrapper;
-import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.logger.Logger;
 
@@ -71,39 +71,41 @@ public class JCEMac extends SimpleWrapper<javax.crypto.Mac> implements Mac {
     }
 
     /**
-     * Initializes the {@link javax.crypto.Mac} instance.
+     * Completes the MAC calculation and returns the result. The MAC is reset after this operation.
      *
-     * @param algorithm The MAC algorithm name.
-     * @param key       The {@link Key} to use. If {@code null}, a random key is generated using
-     *                  {@link Keeper#generateKey(String)}.
-     * @param spec      The {@link AlgorithmParameterSpec} for initialization. Can be {@code null}.
-     * @return The initialized {@link javax.crypto.Mac} instance.
-     * @throws CryptoException if initialization fails.
+     * @return The calculated MAC value as a byte array.
      */
-    private static javax.crypto.Mac initMac(final String algorithm, Key key, final AlgorithmParameterSpec spec) {
-        final javax.crypto.Mac mac;
-        try {
-            mac = Builder.createMac(algorithm);
-            if (null == key) {
-                key = Keeper.generateKey(algorithm);
-            }
-            if (null != spec) {
-                mac.init(key, spec);
-            } else {
-                mac.init(key);
-            }
-        } catch (final Exception e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
-                    "JCEMac",
-                    false,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        }
-        return mac;
+    @Override
+    public byte[] doFinal() {
+        return this.raw.doFinal();
+    }
+
+    /**
+     * Retrieves the name of the MAC algorithm.
+     *
+     * @return The algorithm name.
+     */
+    @Override
+    public String getAlgorithm() {
+        return this.raw.getAlgorithm();
+    }
+
+    /**
+     * Retrieves the length of the MAC in bytes.
+     *
+     * @return The MAC length in bytes.
+     */
+    @Override
+    public int getMacLength() {
+        return this.raw.getMacLength();
+    }
+
+    /**
+     * Resets the MAC to its initial state, discarding all processed data.
+     */
+    @Override
+    public void reset() {
+        this.raw.reset();
     }
 
     /**
@@ -129,41 +131,39 @@ public class JCEMac extends SimpleWrapper<javax.crypto.Mac> implements Mac {
     }
 
     /**
-     * Completes the MAC calculation and returns the result. The MAC is reset after this operation.
+     * Initializes the {@link javax.crypto.Mac} instance.
      *
-     * @return The calculated MAC value as a byte array.
+     * @param algorithm The MAC algorithm name.
+     * @param key       The {@link Key} to use. If {@code null}, a random key is generated using
+     *                  {@link Keeper#generateKey(String)}.
+     * @param spec      The {@link AlgorithmParameterSpec} for initialization. Can be {@code null}.
+     * @return The initialized {@link javax.crypto.Mac} instance.
+     * @throws CryptoException if initialization fails.
      */
-    @Override
-    public byte[] doFinal() {
-        return this.raw.doFinal();
-    }
-
-    /**
-     * Resets the MAC to its initial state, discarding all processed data.
-     */
-    @Override
-    public void reset() {
-        this.raw.reset();
-    }
-
-    /**
-     * Retrieves the length of the MAC in bytes.
-     *
-     * @return The MAC length in bytes.
-     */
-    @Override
-    public int getMacLength() {
-        return this.raw.getMacLength();
-    }
-
-    /**
-     * Retrieves the name of the MAC algorithm.
-     *
-     * @return The algorithm name.
-     */
-    @Override
-    public String getAlgorithm() {
-        return this.raw.getAlgorithm();
+    private static javax.crypto.Mac initMac(final String algorithm, Key key, final AlgorithmParameterSpec spec) {
+        final javax.crypto.Mac mac;
+        try {
+            mac = Holder.createMac(algorithm);
+            if (null == key) {
+                key = Keeper.generateKey(algorithm);
+            }
+            if (null != spec) {
+                mac.init(key, spec);
+            } else {
+                mac.init(key);
+            }
+        } catch (final Exception e) {
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
+                    "JCEMac",
+                    false,
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
+        }
+        return mac;
     }
 
 }

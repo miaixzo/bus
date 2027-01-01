@@ -50,13 +50,25 @@ public class WatcherChain implements Watcher, Chain<Watcher, WatcherChain> {
     }
 
     /**
-     * Creates a new {@code WatcherChain} instance with the given watchers.
+     * Adds a {@link Watcher} to the end of this chain.
      *
-     * @param watchers An array of {@link Watcher} instances to form the chain.
-     * @return A new {@code WatcherChain} instance.
+     * @param element The {@link Watcher} to add to the chain.
+     * @return This {@code WatcherChain} instance, allowing for method chaining.
      */
-    public static WatcherChain of(final Watcher... watchers) {
-        return new WatcherChain(watchers);
+    @Override
+    public WatcherChain addChain(final Watcher element) {
+        this.chain.add(element);
+        return this;
+    }
+
+    /**
+     * Returns an iterator over the {@link Watcher} instances in this chain.
+     *
+     * @return An {@link Iterator} over the watchers.
+     */
+    @Override
+    public Iterator<Watcher> iterator() {
+        return this.chain.iterator();
     }
 
     /**
@@ -71,21 +83,6 @@ public class WatcherChain implements Watcher, Chain<Watcher, WatcherChain> {
     public void onCreate(final WatchEvent<?> event, final WatchKey key) {
         for (final Watcher watcher : chain) {
             watcher.onCreate(event, key);
-        }
-    }
-
-    /**
-     * Notifies all watchers in the chain that a file or directory has been modified.
-     *
-     * @param event The {@link WatchEvent} that occurred. The modified file or directory name can be obtained via
-     *              {@link WatchEvent#context()}.
-     * @param key   The {@link WatchKey} on which the event occurred. The monitored path can be obtained via
-     *              {@link WatchKey#watchable()}.
-     */
-    @Override
-    public void onModify(final WatchEvent<?> event, final WatchKey key) {
-        for (final Watcher watcher : chain) {
-            watcher.onModify(event, key);
         }
     }
 
@@ -105,6 +102,21 @@ public class WatcherChain implements Watcher, Chain<Watcher, WatcherChain> {
     }
 
     /**
+     * Notifies all watchers in the chain that a file or directory has been modified.
+     *
+     * @param event The {@link WatchEvent} that occurred. The modified file or directory name can be obtained via
+     *              {@link WatchEvent#context()}.
+     * @param key   The {@link WatchKey} on which the event occurred. The monitored path can be obtained via
+     *              {@link WatchKey#watchable()}.
+     */
+    @Override
+    public void onModify(final WatchEvent<?> event, final WatchKey key) {
+        for (final Watcher watcher : chain) {
+            watcher.onModify(event, key);
+        }
+    }
+
+    /**
      * Notifies all watchers in the chain that an overflow event has occurred.
      *
      * @param event The {@link WatchEvent} that occurred. The context of the overflow event can be obtained via
@@ -120,25 +132,13 @@ public class WatcherChain implements Watcher, Chain<Watcher, WatcherChain> {
     }
 
     /**
-     * Returns an iterator over the {@link Watcher} instances in this chain.
+     * Creates a new {@code WatcherChain} instance with the given watchers.
      *
-     * @return An {@link Iterator} over the watchers.
+     * @param watchers An array of {@link Watcher} instances to form the chain.
+     * @return A new {@code WatcherChain} instance.
      */
-    @Override
-    public Iterator<Watcher> iterator() {
-        return this.chain.iterator();
-    }
-
-    /**
-     * Adds a {@link Watcher} to the end of this chain.
-     *
-     * @param element The {@link Watcher} to add to the chain.
-     * @return This {@code WatcherChain} instance, allowing for method chaining.
-     */
-    @Override
-    public WatcherChain addChain(final Watcher element) {
-        this.chain.add(element);
-        return this;
+    public static WatcherChain of(final Watcher... watchers) {
+        return new WatcherChain(watchers);
     }
 
 }

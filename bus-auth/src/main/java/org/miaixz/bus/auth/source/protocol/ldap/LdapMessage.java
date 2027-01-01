@@ -59,8 +59,6 @@ public record LdapMessage(int messageId, ProtocolOp protocolOp, List<Control> co
      * Each permitted type maps to the identically named ASN.1 alternative and owns its application tag in the LDAP
      * message codec. The interface contains no framework operation, error, or transport state.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public interface ProtocolOp {
 

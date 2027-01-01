@@ -56,22 +56,27 @@ public final class HuaweiSecretProvider implements SecretProvider {
      * Validated fixed HTTPS root; never selected from an untrusted Secret reference.
      */
     private final URI endpoint;
+
     /**
      * Validated Huawei project identifier used in the URL and signed headers.
      */
     private final String projectId;
+
     /**
      * Connection configuration generation attached to every returned material.
      */
     private final long generation;
+
     /**
      * Fresh AK/SK source used separately for each actual HTTP attempt.
      */
     private final CloudCredentials.Source credentials;
+
     /**
      * Trusted factory of one native Fabric builder per attempt; does not own its runtime.
      */
     private final SupplierX<HttpX.Builder> http;
+
     /**
      * Clock used to produce deterministic UTC signing timestamps.
      */
@@ -158,58 +163,6 @@ public final class HuaweiSecretProvider implements SecretProvider {
     }
 
     /**
-     * Computes the platform canonical signature over the exact request data. Derived key buffers are erased where
-     * allocated; supplied credentials remain owned by the caller.
-     *
-     * @param uri       complete backend request URI
-     * @param projectId Huawei project identifier included in both request path and signed headers
-     * @param identity  live caller-owned signing credentials; this operation does not close them
-     * @param instant   UTC signing instant
-     * @return request authentication fields required by this platform
-     */
-    static Map<String, String> sign(URI uri, String projectId, CloudCredentials identity, Instant instant) {
-        String timestamp = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC).format(instant);
-        TreeMap<String, String> headers = new TreeMap<>();
-        headers.put("content-type", MediaType.APPLICATION_JSON);
-        headers.put("host", CloudProtocol.host(uri));
-        headers.put("x-project-id", projectId);
-        headers.put("x-sdk-date", timestamp);
-        if (identity.token() != null) {
-            headers.put("x-security-token", identity.token());
-        }
-        String names = String.join(Symbol.SEMICOLON, headers.keySet());
-        String canonicalHeaders = headers.entrySet().stream()
-                .map(e -> e.getKey() + Symbol.COLON + e.getValue().trim() + Symbol.LF).collect(Collectors.joining());
-        // Input is a validated CSMS read path: no arbitrary query or pre-encoded user component.
-        String path = uri.getRawPath().endsWith(Symbol.SLASH) ? uri.getRawPath() : uri.getRawPath() + Symbol.SLASH;
-        String canonical = "GET\n" + path + "\n\n" + canonicalHeaders + Symbol.LF + names + Symbol.LF
-                + CloudProtocol.hash(Normal.EMPTY_BYTE_ARRAY);
-        String toSign = "SDK-HMAC-SHA256\n" + timestamp + Symbol.LF
-                + CloudProtocol.hash(canonical.getBytes(Charset.UTF_8));
-        byte[] key = identity.signingKey(Normal.EMPTY, Normal.EMPTY);
-        try {
-            String signature = HexKit.encodeString(CloudProtocol.hmac(Algorithm.HMACSHA256, key, toSign));
-            headers.put(
-                    "authorization",
-                    "SDK-HMAC-SHA256 Access=" + identity.accessKeyId() + ", SignedHeaders=" + names + ", Signature="
-                            + signature);
-            return headers;
-        } finally {
-            Arrays.fill(key, (byte) 0);
-        }
-    }
-
-    /**
-     * Returns the stable provider identifier used to validate connection bindings.
-     *
-     * @return provider type identifier
-     */
-    @Override
-    public String type() {
-        return "HUAWEI";
-    }
-
-    /**
      * Returns the immutable set of supported read modes. Advertising a capability does not grant authorization.
      *
      * @return supported backend operations
@@ -282,6 +235,58 @@ public final class HuaweiSecretProvider implements SecretProvider {
         }
         context.checkDeadline();
         return CloudProtocol.material(CloudProtocol.required(version, "secret_string"), actual, generation, expiry);
+    }
+
+    /**
+     * Returns the stable provider identifier used to validate connection bindings.
+     *
+     * @return provider type identifier
+     */
+    @Override
+    public String type() {
+        return "HUAWEI";
+    }
+
+    /**
+     * Computes the platform canonical signature over the exact request data. Derived key buffers are erased where
+     * allocated; supplied credentials remain owned by the caller.
+     *
+     * @param uri       complete backend request URI
+     * @param projectId Huawei project identifier included in both request path and signed headers
+     * @param identity  live caller-owned signing credentials; this operation does not close them
+     * @param instant   UTC signing instant
+     * @return request authentication fields required by this platform
+     */
+    static Map<String, String> sign(URI uri, String projectId, CloudCredentials identity, Instant instant) {
+        String timestamp = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC).format(instant);
+        TreeMap<String, String> headers = new TreeMap<>();
+        headers.put("content-type", MediaType.APPLICATION_JSON);
+        headers.put("host", CloudProtocol.host(uri));
+        headers.put("x-project-id", projectId);
+        headers.put("x-sdk-date", timestamp);
+        if (identity.token() != null) {
+            headers.put("x-security-token", identity.token());
+        }
+        String names = String.join(Symbol.SEMICOLON, headers.keySet());
+        String canonicalHeaders = headers.entrySet().stream()
+                .map(e -> e.getKey() + Symbol.COLON + e.getValue().trim() + Symbol.LF).collect(Collectors.joining());
+        // Input is a validated CSMS read path: no arbitrary query or pre-encoded user component.
+        String path = uri.getRawPath().endsWith(Symbol.SLASH) ? uri.getRawPath() : uri.getRawPath() + Symbol.SLASH;
+        String canonical = "GET\n" + path + "\n\n" + canonicalHeaders + Symbol.LF + names + Symbol.LF
+                + CloudProtocol.hash(Normal.EMPTY_BYTE_ARRAY);
+        String toSign = "SDK-HMAC-SHA256\n" + timestamp + Symbol.LF
+                + CloudProtocol.hash(canonical.getBytes(Charset.UTF_8));
+        byte[] key = identity.signingKey(Normal.EMPTY, Normal.EMPTY);
+        try {
+            String signature = HexKit.encodeString(CloudProtocol.hmac(Algorithm.HMACSHA256, key, toSign));
+            headers.put(
+                    "authorization",
+                    "SDK-HMAC-SHA256 Access=" + identity.accessKeyId() + ", SignedHeaders=" + names + ", Signature="
+                            + signature);
+            return headers;
+        } finally {
+            Arrays.fill(key, (byte) 0);
+        }
     }
 
     /**

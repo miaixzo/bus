@@ -25,7 +25,7 @@ import java.io.OutputStream;
 import javax.imageio.stream.ImageOutputStreamImpl;
 
 /**
- * Represents the OutputStreamAdapter type.
+ * Adapts a sequential output stream to image-output operations while rejecting reads.
  *
  * @author Kimi Liu
  */
@@ -43,30 +43,6 @@ public class OutputStreamAdapter extends ImageOutputStreamImpl {
      */
     public OutputStreamAdapter(OutputStream out) {
         this.out = out;
-    }
-
-    /**
-     * Executes the write operation.
-     *
-     * @param b the b.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void write(int b) throws IOException {
-        out.write(b);
-    }
-
-    /**
-     * Executes the write operation.
-     *
-     * @param b   the b.
-     * @param off the off.
-     * @param len the len.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void write(byte[] b, int off, int len) throws IOException {
-        out.write(b, off, len);
     }
 
     /**
@@ -92,6 +68,30 @@ public class OutputStreamAdapter extends ImageOutputStreamImpl {
     @Override
     public int read(byte[] b, int off, int len) throws IOException {
         throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Executes the write operation.
+     *
+     * @param b the b.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void write(int b) throws IOException {
+        out.write(b);
+    }
+
+    /**
+     * Executes the write operation.
+     *
+     * @param b   the b.
+     * @param off the off.
+     * @param len the len.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void write(byte[] b, int off, int len) throws IOException {
+        out.write(b, off, len);
     }
 
 }

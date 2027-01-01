@@ -139,6 +139,61 @@ public record GitLabOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
+     * Returns the constrained GitLab deployment only for Enterprise target templates.
+     *
+     * @return deployment DNS host or empty for login
+     */
+    @Override
+    public Optional<String> templateInstance() {
+        return GitLabManifest.ENTERPRISE.equals(variant) ? Optional.of(instance) : Optional.empty();
+    }
+
+    /**
+     * Returns the top-level group slug only for Enterprise target templates.
+     *
+     * @return group slug or empty for login
+     */
+    @Override
+    public Optional<String> templateTenant() {
+        return GitLabManifest.ENTERPRISE.equals(variant) ? Optional.of(topLevelGroup) : Optional.empty();
+    }
+
+    /**
+     * Returns a diagnostic representation without app, credential, or callback values.
+     *
+     * @return redacted options description
+     */
+    @Override
+    public String toString() {
+        return "GitLabOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<GitLabOptions> type() {
+        return GitLabOptions.class;
+    }
+
+    /**
+     * Validates one stable top-level group slug without trimming it.
+     *
+     * @param value externally supplied group slug
+     * @return original validated slug
+     */
+    private static String group(final String value) {
+        final String checked = Assert.notBlank(value, "GitLab top-level group must not be blank");
+        if (!checked.equals(StringKit.trim(checked)) || !PatternKit.isMatch(GROUP_PATTERN, checked)) {
+            throw new ValidateException("GitLab top-level group must be one safe path segment");
+        }
+        return checked;
+    }
+
+    /**
      * Validates a credential-free canonical DNS deployment host.
      *
      * @param value externally supplied host
@@ -169,20 +224,6 @@ public record GitLabOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
-     * Validates one stable top-level group slug without trimming it.
-     *
-     * @param value externally supplied group slug
-     * @return original validated slug
-     */
-    private static String group(final String value) {
-        final String checked = Assert.notBlank(value, "GitLab top-level group must not be blank");
-        if (!checked.equals(StringKit.trim(checked)) || !PatternKit.isMatch(GROUP_PATTERN, checked)) {
-            throw new ValidateException("GitLab top-level group must be one safe path segment");
-        }
-        return checked;
-    }
-
-    /**
      * Validates one credential-free absolute HTTPS callback without changing its lexical value.
      *
      * @param value registered callback URI
@@ -201,47 +242,6 @@ public record GitLabOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
         } catch (URISyntaxException cause) {
             throw new ValidateException("GitLab redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns the constrained GitLab deployment only for Enterprise target templates.
-     *
-     * @return deployment DNS host or empty for login
-     */
-    @Override
-    public Optional<String> templateInstance() {
-        return GitLabManifest.ENTERPRISE.equals(variant) ? Optional.of(instance) : Optional.empty();
-    }
-
-    /**
-     * Returns the top-level group slug only for Enterprise target templates.
-     *
-     * @return group slug or empty for login
-     */
-    @Override
-    public Optional<String> templateTenant() {
-        return GitLabManifest.ENTERPRISE.equals(variant) ? Optional.of(topLevelGroup) : Optional.empty();
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<GitLabOptions> type() {
-        return GitLabOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without app, credential, or callback values.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "GitLabOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

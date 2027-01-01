@@ -32,19 +32,11 @@ public final class ErrorIncident {
      * Whether a handler has claimed the operation’s terminal action.
      */
     private final AtomicBoolean terminating = new AtomicBoolean();
+
     /**
      * Whether the final failure has been claimed for publication.
      */
     private final AtomicBoolean reported = new AtomicBoolean();
-
-    /**
-     * Grants the terminal action to the first caller.
-     *
-     * @return whether this caller owns the terminal write or protocol action
-     */
-    public boolean claimTermination() {
-        return this.terminating.compareAndSet(false, true);
-    }
 
     /**
      * Grants final observation to the first caller.
@@ -53,6 +45,15 @@ public final class ErrorIncident {
      */
     public boolean claimObservation() {
         return this.reported.compareAndSet(false, true);
+    }
+
+    /**
+     * Grants the terminal action to the first caller.
+     *
+     * @return whether this caller owns the terminal write or protocol action
+     */
+    public boolean claimTermination() {
+        return this.terminating.compareAndSet(false, true);
     }
 
 }

@@ -24,7 +24,7 @@ import org.miaixz.bus.core.lang.exception.NotFoundException;
 import org.miaixz.bus.image.Device;
 
 /**
- * Represents the DeviceCache type.
+ * Caches device configurations retrieved by device name.
  *
  * @author Kimi Liu
  */
@@ -37,19 +37,6 @@ public class DeviceCache extends ConfigurationCache<DicomConfiguration, Device> 
      */
     public DeviceCache(DicomConfiguration conf) {
         super(conf);
-    }
-
-    /**
-     * Executes the find operation.
-     *
-     * @param conf the conf.
-     * @param key  the key.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    @Override
-    protected Device find(DicomConfiguration conf, String key) throws InternalException {
-        return conf.findDevice(key);
     }
 
     /**
@@ -67,6 +54,19 @@ public class DeviceCache extends ConfigurationCache<DicomConfiguration, Device> 
         if (!device.isInstalled())
             throw new NotFoundException("Device: " + deviceName + " not installed");
         return device;
+    }
+
+    /**
+     * Executes the find operation.
+     *
+     * @param conf the conf.
+     * @param key  the key.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    @Override
+    protected Device find(DicomConfiguration conf, String key) throws InternalException {
+        return conf.findDevice(key);
     }
 
 }

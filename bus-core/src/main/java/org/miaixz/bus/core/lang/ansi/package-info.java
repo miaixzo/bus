@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides utilities for ANSI escape sequences in command-line terminals, such as ANSI colors.
+ * Formats ANSI escape sequences for command-line terminals, including color codes.
  * <p>
  * This package is inspired by Spring Boot's ANSI handling.
  *

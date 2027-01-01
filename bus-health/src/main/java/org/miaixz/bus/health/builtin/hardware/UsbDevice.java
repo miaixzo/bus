@@ -34,56 +34,6 @@ import org.miaixz.bus.core.lang.annotation.Immutable;
 public interface UsbDevice extends Comparable<UsbDevice> {
 
     /**
-     * Name of the USB device
-     *
-     * @return The device name
-     */
-    String getName();
-
-    /**
-     * Vendor that manufactured the USB device
-     *
-     * @return The vendor name
-     */
-    String getVendor();
-
-    /**
-     * ID of the vendor that manufactured the USB device
-     *
-     * @return The vendor ID, a 4-digit hex string
-     */
-    String getVendorId();
-
-    /**
-     * Product ID of the USB device
-     *
-     * @return The product ID, a 4-digit hex string
-     */
-    String getProductId();
-
-    /**
-     * Serial number of the USB device
-     *
-     * @return The serial number, if known
-     */
-    String getSerialNumber();
-
-    /**
-     * A Unique Device ID of the USB device, such as the PnPDeviceID (Windows), Device Node Path (Linux), Registry Entry
-     * ID (macOS), or Device Node number (Unix)
-     *
-     * @return The Unique Device ID
-     */
-    String getUniqueDeviceId();
-
-    /**
-     * Other devices connected to this hub
-     *
-     * @return An {@code UnmodifiableList} of other devices connected to this hub, if any, or an empty list if none
-     */
-    List<UsbDevice> getConnectedDevices();
-
-    /**
      * Compares this device to another, ordering by name and then, for devices sharing a name, by unique device ID,
      * vendor ID, product ID and serial number in that order.
      * <p>
@@ -117,5 +67,55 @@ public interface UsbDevice extends Comparable<UsbDevice> {
         }
         return cmp;
     }
+
+    /**
+     * Other devices connected to this hub
+     *
+     * @return An {@code UnmodifiableList} of other devices connected to this hub, if any, or an empty list if none
+     */
+    List<UsbDevice> getConnectedDevices();
+
+    /**
+     * Name of the USB device
+     *
+     * @return The device name
+     */
+    String getName();
+
+    /**
+     * Product ID of the USB device
+     *
+     * @return The product ID, a 4-digit hex string
+     */
+    String getProductId();
+
+    /**
+     * Serial number of the USB device
+     *
+     * @return The serial number, if known
+     */
+    String getSerialNumber();
+
+    /**
+     * A Unique Device ID of the USB device, such as the PnPDeviceID (Windows), Device Node Path (Linux), Registry Entry
+     * ID (macOS), or Device Node number (Unix)
+     *
+     * @return The Unique Device ID
+     */
+    String getUniqueDeviceId();
+
+    /**
+     * Vendor that manufactured the USB device
+     *
+     * @return The vendor name
+     */
+    String getVendor();
+
+    /**
+     * ID of the vendor that manufactured the USB device
+     *
+     * @return The vendor ID, a 4-digit hex string
+     */
+    String getVendorId();
 
 }

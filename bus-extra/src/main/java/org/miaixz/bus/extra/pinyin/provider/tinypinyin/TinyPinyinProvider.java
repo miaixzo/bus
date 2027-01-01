@@ -71,16 +71,6 @@ public class TinyPinyinProvider implements PinyinProvider {
     }
 
     /**
-     * Returns the stable TinyPinyin provider name used for named Pinyin provider selection.
-     *
-     * @return {@code tinypinyin}
-     */
-    @Override
-    public String type() {
-        return "tinypinyin";
-    }
-
-    /**
      * Gets the pinyin of a single character. This method is designed to be overridden by subclasses for custom pinyin
      * conversion.
      * <p>
@@ -116,6 +106,16 @@ public class TinyPinyinProvider implements PinyinProvider {
         // TinyPinyin does not support tone marks, so the 'tone' parameter is ignored.
         final String pinyin = Pinyin.toPinyin(str, separator);
         return StringKit.isEmpty(pinyin) ? pinyin : StringKit.toLowerCase(pinyin);
+    }
+
+    /**
+     * Returns the stable TinyPinyin provider name used for named Pinyin provider selection.
+     *
+     * @return {@code tinypinyin}
+     */
+    @Override
+    public String type() {
+        return "tinypinyin";
     }
 
 }

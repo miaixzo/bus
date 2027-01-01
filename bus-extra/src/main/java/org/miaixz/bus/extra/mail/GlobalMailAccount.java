@@ -76,16 +76,6 @@ public enum GlobalMailAccount {
     }
 
     /**
-     * Sets whether to split long parameters in MIME headers. This is a global setting. Note: This method calls
-     * {@link System#setProperty(String, String)}.
-     *
-     * @param splitLongParams {@code true} to enable splitting, {@code false} to disable it.
-     */
-    public void setSplitLongParams(final boolean splitLongParams) {
-        System.setProperty(SPLIT_LONG_PARAMS, String.valueOf(splitLongParams));
-    }
-
-    /**
      * Sets the global default character set for MIME messages. Note: This method calls
      * {@link System#setProperty(String, String)}.
      *
@@ -93,6 +83,16 @@ public enum GlobalMailAccount {
      */
     public void setCharset(final Charset charset) {
         System.setProperty(CHARSET, charset.name());
+    }
+
+    /**
+     * Sets whether to split long parameters in MIME headers. This is a global setting. Note: This method calls
+     * {@link System#setProperty(String, String)}.
+     *
+     * @param splitLongParams {@code true} to enable splitting, {@code false} to disable it.
+     */
+    public void setSplitLongParams(final boolean splitLongParams) {
+        System.setProperty(SPLIT_LONG_PARAMS, String.valueOf(splitLongParams));
     }
 
     /**

@@ -23,6 +23,12 @@ import org.miaixz.bus.opencv.core.MatOfDouble;
 
 /**
  * An image hash algorithm based on intensity means in image blocks.
+ * <p>
+ * Use create() to obtain a native algorithm instance, then the inherited compute() and compare() methods to generate or
+ * compare hashes. Hash parameters and comparison metrics are algorithm-specific; Algorithm registers the native binding
+ * handle for cleanup.
+ *
+ * @author Kimi Liu
  */
 public class BlockMeanHash extends ImgHashBase {
 
@@ -47,12 +53,22 @@ public class BlockMeanHash extends ImgHashBase {
     }
 
     /**
-     * Create BlockMeanHash object.
+     * Creates a native BlockMeanHash image-hash algorithm.
      *
      * @param mode block-mean hashing mode, selected by the BLOCK_MEAN_HASH_MODE constants
+     * @return a new {@code BlockMeanHash} wrapper configured with the selected options
      */
-    public void setMode(int mode) {
-        setMode_0(nativeObj, mode);
+    public static BlockMeanHash create(int mode) {
+        return BlockMeanHash.__fromPtr__(create_0(mode));
+    }
+
+    /**
+     * Creates a native BlockMeanHash image-hash algorithm.
+     *
+     * @return a new {@code BlockMeanHash} wrapper configured with the selected options
+     */
+    public static BlockMeanHash create() {
+        return BlockMeanHash.__fromPtr__(create_1());
     }
 
     /**
@@ -65,39 +81,13 @@ public class BlockMeanHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured BlockMeanHash instance using the supplied options.
+     * Create BlockMeanHash object.
      *
      * @param mode block-mean hashing mode, selected by the BLOCK_MEAN_HASH_MODE constants
-     * @return a new {@code BlockMeanHash} wrapper configured with the selected options
      */
-    public static BlockMeanHash create(int mode) {
-        return BlockMeanHash.__fromPtr__(create_0(mode));
+    public void setMode(int mode) {
+        setMode_0(nativeObj, mode);
     }
-
-    /**
-     * Creates a configured BlockMeanHash instance using the supplied options.
-     *
-     * @return a new {@code BlockMeanHash} wrapper configured with the selected options
-     */
-    public static BlockMeanHash create() {
-        return BlockMeanHash.__fromPtr__(create_1());
-    }
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.BlockMeanHash#setMode(int)}.
-     *
-     * @param nativeObj native binding handle of this {@code BlockMeanHash} instance
-     * @param mode      block-mean hashing mode, selected by the BLOCK_MEAN_HASH_MODE constants
-     */
-    private static native void setMode_0(long nativeObj, int mode);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.BlockMeanHash#getMean()}.
-     *
-     * @param nativeObj native binding handle of this {@code BlockMeanHash} instance
-     * @return native binding handle for matrix of block mean intensities computed by the most recent hash calculation
-     */
-    private static native long getMean_0(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.img_hash.BlockMeanHash#create(int)}.
@@ -121,5 +111,21 @@ public class BlockMeanHash extends ImgHashBase {
      * @param nativeObj native binding handle of the matching algorithm type
      */
     private static native void delete(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.BlockMeanHash#getMean()}.
+     *
+     * @param nativeObj native binding handle of this {@code BlockMeanHash} instance
+     * @return native binding handle for matrix of block mean intensities computed by the most recent hash calculation
+     */
+    private static native long getMean_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.BlockMeanHash#setMode(int)}.
+     *
+     * @param nativeObj native binding handle of this {@code BlockMeanHash} instance
+     * @param mode      block-mean hashing mode, selected by the BLOCK_MEAN_HASH_MODE constants
+     */
+    private static native void setMode_0(long nativeObj, int mode);
 
 }

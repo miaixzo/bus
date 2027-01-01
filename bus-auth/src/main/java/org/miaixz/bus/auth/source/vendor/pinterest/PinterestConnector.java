@@ -41,16 +41,6 @@ public class PinterestConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Pinterest platform key.
-     *
-     * @return stable Pinterest platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return PinterestManifest.ID;
-    }
-
-    /**
      * Binds the Pinterest manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -65,6 +55,16 @@ public class PinterestConnector implements VendorConnector {
                                 PinterestManifest.class,
                                 PinterestSourceAdapter::new,
                                 PinterestManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Pinterest platform key.
+     *
+     * @return stable Pinterest platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return PinterestManifest.ID;
     }
 
 }

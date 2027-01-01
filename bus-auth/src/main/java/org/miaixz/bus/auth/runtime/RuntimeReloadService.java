@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Function;
 
 import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
@@ -33,6 +32,7 @@ import org.miaixz.bus.auth.registry.SnapshotValidator;
 import org.miaixz.bus.auth.worker.loader.BlueprintLoader;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.logger.Logger;
@@ -101,26 +101,6 @@ final class RuntimeReloadService {
         this.containers = Assert.notNull(containers, "Runtime reload containers must not be null");
         this.notifier = Assert.notNull(notifier, "Runtime reload Roster notifier must not be null");
         this.lifecycle = Assert.notNull(lifecycle, "Runtime lifecycle must not be null");
-    }
-
-    /**
-     * Creates one non-sensitive rejection report for a failed reload stage.
-     *
-     * @param revision    attempted or currently visible revision
-     * @param stage       reload stage that rejected the candidate
-     * @param field       logical input or boundary responsible for the rejection
-     * @param error       stable framework error code
-     * @param description safe non-sensitive failure description
-     * @return immutable rejection report
-     */
-    private static Roster.Report report(
-            final long revision,
-            final Roster.Fault.Stage stage,
-            final String field,
-            final Errors error,
-            final String description) {
-        return new Roster.Report(new Roster.Revision(Math.max(0L, revision)),
-                List.of(Roster.Fault.snapshot(stage, Optional.ofNullable(field), error, description)));
     }
 
     /**
@@ -208,7 +188,15 @@ final class RuntimeReloadService {
                                                 "loader",
                                                 ErrorCode._500,
                                                 "Blueprint loader stage failed")))
-                .thenCompose(Function.identity()).whenComplete((ignored, cause) -> lease.close());
+                .thenCompose(FunctionX.identity()).whenComplete((ignored, cause) -> lease.close());
+    }
+
+    /**
+     * Closes Roster notification delivery owned by this reload service.
+     */
+    void close() {
+        notifier.close();
+        Logger.debug(false, "Auth", "Runtime reload service closed");
     }
 
     /**
@@ -434,11 +422,23 @@ final class RuntimeReloadService {
     }
 
     /**
-     * Closes Roster notification delivery owned by this reload service.
+     * Creates one non-sensitive rejection report for a failed reload stage.
+     *
+     * @param revision    attempted or currently visible revision
+     * @param stage       reload stage that rejected the candidate
+     * @param field       logical input or boundary responsible for the rejection
+     * @param error       stable framework error code
+     * @param description safe non-sensitive failure description
+     * @return immutable rejection report
      */
-    void close() {
-        notifier.close();
-        Logger.debug(false, "Auth", "Runtime reload service closed");
+    private static Roster.Report report(
+            final long revision,
+            final Roster.Fault.Stage stage,
+            final String field,
+            final Errors error,
+            final String description) {
+        return new Roster.Report(new Roster.Revision(Math.max(0L, revision)),
+                List.of(Roster.Fault.snapshot(stage, Optional.ofNullable(field), error, description)));
     }
 
 }

@@ -57,23 +57,14 @@ public class SamlGroupLink implements Serializable {
     }
 
     /**
-     * Returns the name.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param aName the a name value
-     */
-
-    public void setName(String aName) {
-        this.name = aName;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -87,16 +78,6 @@ public class SamlGroupLink implements Serializable {
     }
 
     /**
-     * Sets the access level.
-     *
-     * @param aAccessLevel the a access level value
-     */
-
-    public void setAccessLevel(AccessLevel aAccessLevel) {
-        accessLevel = aAccessLevel;
-    }
-
-    /**
      * Returns the member role id.
      *
      * @return the result
@@ -104,6 +85,26 @@ public class SamlGroupLink implements Serializable {
 
     public int getMemberRoleId() {
         return memberRoleId;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Sets the access level.
+     *
+     * @param aAccessLevel the a access level value
+     */
+
+    public void setAccessLevel(AccessLevel aAccessLevel) {
+        accessLevel = aAccessLevel;
     }
 
     /**
@@ -117,14 +118,13 @@ public class SamlGroupLink implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the name.
      *
-     * @return the result
+     * @param aName the a name value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setName(String aName) {
+        this.name = aName;
     }
 
 }

@@ -119,6 +119,47 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
     }
 
     /**
+     * Erases the owned inbound write-only password lease when present.
+     */
+    @Override
+    public void close() {
+        final SecretLease lease = password.getOrNull();
+        if (lease != null) {
+            lease.close();
+        }
+    }
+
+    /**
+     * Returns service-provider-maintained metadata when assigned.
+     *
+     * @return optional resource metadata
+     */
+    @Override
+    public Optional<Resource.Meta> meta() {
+        return common.meta();
+    }
+
+    /**
+     * Returns the declared User and extension schemas.
+     *
+     * @return immutable schema list
+     */
+    @Override
+    public List<String> schemas() {
+        return common.schemas();
+    }
+
+    /**
+     * Returns a diagnostic representation without personal or credential values.
+     *
+     * @return fixed redacted User representation
+     */
+    @Override
+    public String toString() {
+        return "User[redacted]";
+    }
+
+    /**
      * Normalizes one required Bus optional container.
      *
      * @param <T>   value type
@@ -161,89 +202,6 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
     }
 
     /**
-     * Returns the declared User and extension schemas.
-     *
-     * @return immutable schema list
-     */
-    @Override
-    public List<String> schemas() {
-        return common.schemas();
-    }
-
-    /**
-     * Returns service-provider-maintained metadata when assigned.
-     *
-     * @return optional resource metadata
-     */
-    @Override
-    public Optional<Resource.Meta> meta() {
-        return common.meta();
-    }
-
-    /**
-     * Erases the owned inbound write-only password lease when present.
-     */
-    @Override
-    public void close() {
-        final SecretLease lease = password.getOrNull();
-        if (lease != null) {
-            lease.close();
-        }
-    }
-
-    /**
-     * Returns a diagnostic representation without personal or credential values.
-     *
-     * @return fixed redacted User representation
-     */
-    @Override
-    public String toString() {
-        return "User[redacted]";
-    }
-
-    /**
-     * Defines standard User group membership types.
-     *
-     * @author Kimi Liu
-     */
-    public enum MembershipType {
-
-        /**
-         * Direct group membership.
-         */
-        DIRECT("direct"),
-
-        /**
-         * Membership inherited through another group.
-         */
-        INDIRECT("indirect");
-
-        /**
-         * Exact lowercase wire value.
-         */
-        private final String value;
-
-        /**
-         * Creates one constrained membership type.
-         *
-         * @param value canonical wire value
-         */
-        MembershipType(final String value) {
-            this.value = value;
-        }
-
-        /**
-         * Returns the canonical wire value.
-         *
-         * @return direct or indirect
-         */
-        public String value() {
-            return value;
-        }
-
-    }
-
-    /**
      * Represents the standard structured User name.
      *
      * @param formatted       complete formatted name
@@ -252,7 +210,6 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
      * @param middleName      middle name
      * @param honorificPrefix honorific prefix
      * @param honorificSuffix honorific suffix
-     * @author Kimi Liu
      */
     public record Name(Optional<String> formatted, Optional<String> familyName, Optional<String> givenName,
             Optional<String> middleName, Optional<String> honorificPrefix, Optional<String> honorificSuffix) {
@@ -285,7 +242,6 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
      * @param display optional display value
      * @param type    optional client-defined type token
      * @param primary optional primary marker
-     * @author Kimi Liu
      */
     public record MultiValue(String value, Optional<String> display, Optional<String> type, Optional<Boolean> primary) {
 
@@ -317,7 +273,6 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
      * @param country       country name
      * @param type          optional address type
      * @param primary       optional primary marker
-     * @author Kimi Liu
      */
     public record Address(Optional<String> formatted, Optional<String> streetAddress, Optional<String> locality,
             Optional<String> region, Optional<String> postalCode, Optional<String> country, Optional<String> type,
@@ -355,7 +310,6 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
      * @param reference optional absolute Group URI
      * @param display   optional display value
      * @param type      optional direct or indirect membership type
-     * @author Kimi Liu
      */
     public record Membership(String value, Optional<URI> reference, Optional<String> display,
             Optional<MembershipType> type) {
@@ -376,6 +330,46 @@ public record User(Resource.Common common, String userName, Optional<Name> name,
             }
             display = text(display, "SCIM User group display");
             type = optional(type, "SCIM User group type");
+        }
+
+    }
+
+    /**
+     * Defines standard User group membership types.
+     */
+    public enum MembershipType {
+
+        /**
+         * Direct group membership.
+         */
+        DIRECT("direct"),
+
+        /**
+         * Membership inherited through another group.
+         */
+        INDIRECT("indirect");
+
+        /**
+         * Exact lowercase wire value.
+         */
+        private final String value;
+
+        /**
+         * Creates one constrained membership type.
+         *
+         * @param value canonical wire value
+         */
+        MembershipType(final String value) {
+            this.value = value;
+        }
+
+        /**
+         * Returns the canonical wire value.
+         *
+         * @return direct or indirect
+         */
+        public String value() {
+            return value;
         }
 
     }

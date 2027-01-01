@@ -54,6 +54,91 @@ import org.miaixz.bus.core.xyz.CollKit;
 public interface MultipleValueMap<K, V> extends Map<K, Collection<V>> {
 
     /**
+     * Iterates over all key-value pairs in the map, where each value in the collection associated with a key is
+     * processed individually.
+     *
+     * <pre>{@code
+     * for (Entry<K, Collection<V>> entry : entrySet()) {
+     *     K key = entry.getKey();
+     *     Collection<V> coll = entry.getValue();
+     *     for (V val : coll) {
+     *         consumer.accept(key, val);
+     *     }
+     * }
+     * }</pre>
+     *
+     * @param consumer The {@link BiConsumerX} to apply to each key-value pair.
+     */
+    default void allForEach(final BiConsumerX<K, V> consumer) {
+        forEach((k, coll) -> coll.forEach(v -> consumer.accept(k, v)));
+    }
+
+    /**
+     * Retrieves all values from all collections in the map, flattened into a single collection.
+     *
+     * <pre>{@code
+     * List<V> results = new ArrayList<>();
+     * for (Collection<V> coll : values()) {
+     *     results.addAll(coll);
+     * }
+     * }</pre>
+     *
+     * @return A {@link Collection} containing all values from all key-associated collections.
+     */
+    default Collection<V> allValues() {
+        return values().stream().flatMap(Collection::stream).collect(Collectors.toList());
+    }
+
+    /**
+     * Filters all values in the map based on a given predicate and returns a new {@code MultipleValueMap} containing
+     * only the values that satisfy the predicate. The type of the value collections in the new map will be consistent
+     * with the default collection type of this instance.
+     *
+     * @param filter The predicate to apply to each value. Values for which the predicate returns {@code true} are
+     *               retained.
+     * @return A new {@code MultipleValueMap} instance with filtered values.
+     */
+    default MultipleValueMap<K, V> filterAllValues(final PredicateX<V> filter) {
+        return filterAllValues((k, v) -> filter.test(v));
+    }
+
+    /**
+     * Filters all values in the map based on a given key-value predicate and returns a new {@code MultipleValueMap}
+     * containing only the values that satisfy the predicate. The type of the value collections in the new map will be
+     * consistent with the default collection type of this instance.
+     *
+     * @param filter The predicate to apply to each key-value pair. Values for which the predicate returns {@code true}
+     *               are retained.
+     * @return A new {@code MultipleValueMap} instance with filtered values.
+     */
+    MultipleValueMap<K, V> filterAllValues(BiPredicateX<K, V> filter);
+
+    /**
+     * Retrieves a specific value from the collection associated with the given key by its index. If the key does not
+     * exist or the index is out of bounds, {@code null} is returned.
+     *
+     * @param key   The key whose associated collection is to be accessed.
+     * @param index The index of the value to retrieve within the collection.
+     * @return The value at the specified index, or {@code null} if not found or out of bounds.
+     */
+    default V getValue(final K key, final int index) {
+        final Collection<V> collection = get(key);
+        return CollKit.get(collection, index);
+    }
+
+    /**
+     * Retrieves the collection of values associated with the given key. If the key does not exist, an empty,
+     * unmodifiable collection is returned.
+     *
+     * @param key The key whose associated values are to be returned.
+     * @return The collection of values associated with the key, or an empty, unmodifiable collection if the key is not
+     *         found.
+     */
+    default Collection<V> getValues(final K key) {
+        return getOrDefault(key, Collections.emptyList());
+    }
+
+    /**
      * Replaces the entire collection of values associated with the specified key.
      * <p>
      * Note: This operation removes any old collection of values associated with the key. If you intend to append values
@@ -120,24 +205,6 @@ public interface MultipleValueMap<K, V> extends Map<K, Collection<V>> {
     boolean putAllValues(K key, final Collection<V> coll);
 
     /**
-     * Appends all elements from the given array to the collection of values associated with the specified key. If no
-     * collection is associated with the key, a new one is created.
-     *
-     * <pre>{@code
-     * for (V val : values) {
-     *     putValue(key, val);
-     * }
-     * }</pre>
-     *
-     * @param key    The key to which the values are to be added.
-     * @param values An array of values to add.
-     * @return {@code true} if any values were added, {@code false} otherwise.
-     */
-    default boolean putValues(final K key, final V... values) {
-        return ArrayKit.isNotEmpty(values) && putAllValues(key, Arrays.asList(values));
-    }
-
-    /**
      * Appends a single value to the collection of values associated with the specified key. If no collection is
      * associated with the key, a new one is created.
      *
@@ -157,6 +224,34 @@ public interface MultipleValueMap<K, V> extends Map<K, Collection<V>> {
      * @return {@code true} if the value was added, {@code false} otherwise.
      */
     boolean putValue(final K key, final V value);
+
+    /**
+     * Appends all elements from the given array to the collection of values associated with the specified key. If no
+     * collection is associated with the key, a new one is created.
+     *
+     * <pre>{@code
+     * for (V val : values) {
+     *     putValue(key, val);
+     * }
+     * }</pre>
+     *
+     * @param key    The key to which the values are to be added.
+     * @param values An array of values to add.
+     * @return {@code true} if any values were added, {@code false} otherwise.
+     */
+    default boolean putValues(final K key, final V... values) {
+        return ArrayKit.isNotEmpty(values) && putAllValues(key, Arrays.asList(values));
+    }
+
+    /**
+     * Removes all occurrences of the specified values from the collection associated with the given key. If the
+     * collection becomes empty after removal, the key-collection mapping is also removed from the map.
+     *
+     * @param key    The key from which the values are to be removed.
+     * @param values A collection of values to remove.
+     * @return {@code true} if any values were removed, {@code false} otherwise.
+     */
+    boolean removeAllValues(final K key, final Collection<V> values);
 
     /**
      * Removes a single occurrence of the specified value from the collection associated with the given key. If the
@@ -181,40 +276,6 @@ public interface MultipleValueMap<K, V> extends Map<K, Collection<V>> {
     }
 
     /**
-     * Removes all occurrences of the specified values from the collection associated with the given key. If the
-     * collection becomes empty after removal, the key-collection mapping is also removed from the map.
-     *
-     * @param key    The key from which the values are to be removed.
-     * @param values A collection of values to remove.
-     * @return {@code true} if any values were removed, {@code false} otherwise.
-     */
-    boolean removeAllValues(final K key, final Collection<V> values);
-
-    /**
-     * Filters all values in the map based on a given predicate and returns a new {@code MultipleValueMap} containing
-     * only the values that satisfy the predicate. The type of the value collections in the new map will be consistent
-     * with the default collection type of this instance.
-     *
-     * @param filter The predicate to apply to each value. Values for which the predicate returns {@code true} are
-     *               retained.
-     * @return A new {@code MultipleValueMap} instance with filtered values.
-     */
-    default MultipleValueMap<K, V> filterAllValues(final PredicateX<V> filter) {
-        return filterAllValues((k, v) -> filter.test(v));
-    }
-
-    /**
-     * Filters all values in the map based on a given key-value predicate and returns a new {@code MultipleValueMap}
-     * containing only the values that satisfy the predicate. The type of the value collections in the new map will be
-     * consistent with the default collection type of this instance.
-     *
-     * @param filter The predicate to apply to each key-value pair. Values for which the predicate returns {@code true}
-     *               are retained.
-     * @return A new {@code MultipleValueMap} instance with filtered values.
-     */
-    MultipleValueMap<K, V> filterAllValues(BiPredicateX<K, V> filter);
-
-    /**
      * Replaces all values in the map by applying a given unary operator to each value. Returns a new
      * {@code MultipleValueMap} with the transformed values. The type of the value collections in the new map will be
      * consistent with the default collection type of this instance.
@@ -237,31 +298,6 @@ public interface MultipleValueMap<K, V> extends Map<K, Collection<V>> {
     MultipleValueMap<K, V> replaceAllValues(BiFunctionX<K, V, V> operate);
 
     /**
-     * Retrieves a specific value from the collection associated with the given key by its index. If the key does not
-     * exist or the index is out of bounds, {@code null} is returned.
-     *
-     * @param key   The key whose associated collection is to be accessed.
-     * @param index The index of the value to retrieve within the collection.
-     * @return The value at the specified index, or {@code null} if not found or out of bounds.
-     */
-    default V getValue(final K key, final int index) {
-        final Collection<V> collection = get(key);
-        return CollKit.get(collection, index);
-    }
-
-    /**
-     * Retrieves the collection of values associated with the given key. If the key does not exist, an empty,
-     * unmodifiable collection is returned.
-     *
-     * @param key The key whose associated values are to be returned.
-     * @return The collection of values associated with the key, or an empty, unmodifiable collection if the key is not
-     *         found.
-     */
-    default Collection<V> getValues(final K key) {
-        return getOrDefault(key, Collections.emptyList());
-    }
-
-    /**
      * Retrieves the number of values associated with the given key. If the key does not exist, {@code 0} is returned.
      *
      * @param key The key whose associated values' count is to be returned.
@@ -269,42 +305,6 @@ public interface MultipleValueMap<K, V> extends Map<K, Collection<V>> {
      */
     default int size(final K key) {
         return getValues(key).size();
-    }
-
-    /**
-     * Iterates over all key-value pairs in the map, where each value in the collection associated with a key is
-     * processed individually.
-     *
-     * <pre>{@code
-     * for (Entry<K, Collection<V>> entry : entrySet()) {
-     *     K key = entry.getKey();
-     *     Collection<V> coll = entry.getValue();
-     *     for (V val : coll) {
-     *         consumer.accept(key, val);
-     *     }
-     * }
-     * }</pre>
-     *
-     * @param consumer The {@link BiConsumerX} to apply to each key-value pair.
-     */
-    default void allForEach(final BiConsumerX<K, V> consumer) {
-        forEach((k, coll) -> coll.forEach(v -> consumer.accept(k, v)));
-    }
-
-    /**
-     * Retrieves all values from all collections in the map, flattened into a single collection.
-     *
-     * <pre>{@code
-     * List<V> results = new ArrayList<>();
-     * for (Collection<V> coll : values()) {
-     *     results.addAll(coll);
-     * }
-     * }</pre>
-     *
-     * @return A {@link Collection} containing all values from all key-associated collections.
-     */
-    default Collection<V> allValues() {
-        return values().stream().flatMap(Collection::stream).collect(Collectors.toList());
     }
 
 }

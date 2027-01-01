@@ -50,6 +50,25 @@ public enum NotifyCache implements CacheX<String, Object> {
     }
 
     /**
+     * Clears all entries from the cache.
+     */
+    @Override
+    public void clear() {
+        this.cache.clear();
+    }
+
+    /**
+     * Checks if the cache contains the specified key and if its value has not expired.
+     *
+     * @param key The cache key.
+     * @return {@code true} if the key exists and its value is not expired; {@code false} otherwise.
+     */
+    @Override
+    public boolean containsKey(String key) {
+        return this.cache.containsKey(key);
+    }
+
+    /**
      * Retrieves the cached content associated with the given key.
      *
      * @param key The cache key.
@@ -72,14 +91,13 @@ public enum NotifyCache implements CacheX<String, Object> {
     }
 
     /**
-     * Checks if the cache contains the specified key and if its value has not expired.
+     * Removes one or more entries from the cache based on their keys.
      *
-     * @param key The cache key.
-     * @return {@code true} if the key exists and its value is not expired; {@code false} otherwise.
+     * @param keys An array of cache keys to remove.
      */
     @Override
-    public boolean containsKey(String key) {
-        return this.cache.containsKey(key);
+    public void remove(String[] keys) {
+        this.cache.remove(keys);
     }
 
     /**
@@ -103,24 +121,6 @@ public enum NotifyCache implements CacheX<String, Object> {
     @Override
     public void write(String key, Object value, long expire) {
         this.cache.write(key, value, expire);
-    }
-
-    /**
-     * Removes one or more entries from the cache based on their keys.
-     *
-     * @param keys An array of cache keys to remove.
-     */
-    @Override
-    public void remove(String[] keys) {
-        this.cache.remove(keys);
-    }
-
-    /**
-     * Clears all entries from the cache.
-     */
-    @Override
-    public void clear() {
-        this.cache.clear();
     }
 
 }

@@ -94,8 +94,6 @@ public class OSService {
 
     /**
      * Service Execution States
-     *
-     * @author Kimi Liu
      */
     public enum State {
         /**

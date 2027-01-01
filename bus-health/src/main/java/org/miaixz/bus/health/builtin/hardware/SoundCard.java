@@ -30,6 +30,13 @@ import org.miaixz.bus.core.lang.annotation.Immutable;
 public interface SoundCard {
 
     /**
+     * Retrieves the codec of the Sound card
+     *
+     * @return The name of the codec of the sound card
+     */
+    String getCodec();
+
+    /**
      * Retrieves the driver version currently in use in machine
      *
      * @return The current and complete name of the driver version
@@ -42,12 +49,5 @@ public interface SoundCard {
      * @return The name of the card.
      */
     String getName();
-
-    /**
-     * Retrieves the codec of the Sound card
-     *
-     * @return The name of the codec of the sound card
-     */
-    String getCodec();
 
 }

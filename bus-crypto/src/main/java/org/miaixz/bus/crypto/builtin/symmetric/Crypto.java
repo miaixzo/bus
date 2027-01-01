@@ -39,6 +39,7 @@ import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.*;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.crypto.Padding;
 import org.miaixz.bus.crypto.builtin.SaltMagic;
@@ -162,318 +163,6 @@ public class Crypto implements Encryptor, Decryptor, Serializable {
     }
 
     /**
-     * Copies the decrypted stream, handling ZeroPadding.
-     *
-     * @param in        The {@link CipherInputStream}.
-     * @param out       The output stream.
-     * @param blockSize The block size.
-     * @throws IOException if an I/O error occurs.
-     */
-    private static void copyForZeroPadding(final CipherInputStream in, final OutputStream out, final int blockSize)
-            throws IOException {
-        int n = 1;
-        if (Normal._8192 > blockSize) {
-            n = Math.max(n, Normal._8192 / blockSize);
-        }
-        // The buffer here uses a multiple of blockSize to conveniently read the padded zeros into one buffer.
-        final int bufSize = blockSize * n;
-        final byte[] preBuffer = new byte[bufSize];
-        final byte[] buffer = new byte[bufSize];
-
-        boolean isFirst = true;
-        int preReadSize = 0;
-        for (int readSize; (readSize = in.read(buffer)) != Normal.__1;) {
-            if (isFirst) {
-                isFirst = false;
-            } else {
-                // Write out the previous batch of data.
-                out.write(preBuffer, 0, preReadSize);
-            }
-            ArrayKit.copy(buffer, preBuffer, readSize);
-            preReadSize = readSize;
-        }
-        // Remove all trailing padding zeros.
-        int i = preReadSize - 1;
-        while (i >= 0 && 0 == preBuffer[i]) {
-            i--;
-        }
-        out.write(preBuffer, 0, i + 1);
-        out.flush();
-    }
-
-    /**
-     * Initializes the crypto.
-     *
-     * @param algorithm The algorithm.
-     * @param key       The secret key. If {@code null}, a key will be generated automatically.
-     * @return this instance.
-     */
-    public Crypto init(String algorithm, final SecretKey key) {
-        Assert.notBlank(algorithm, "'algorithm' must be not blank !");
-        this.secretKey = key;
-
-        // Check for ZeroPadding, if found, replace it with NoPadding and set a flag for special handling.
-        if (algorithm.contains(Padding.ZeroPadding.name())) {
-            algorithm = StringKit.replace(algorithm, Padding.ZeroPadding.name(), Padding.NoPadding.name());
-            this.isZeroPadding = true;
-        }
-
-        this.cipher = new JceCipher(algorithm);
-        return this;
-    }
-
-    /**
-     * Gets the symmetric key.
-     *
-     * @return The symmetric key.
-     */
-    public SecretKey getSecretKey() {
-        return secretKey;
-    }
-
-    /**
-     * Gets the Cipher object.
-     *
-     * @return The Cipher object.
-     */
-    public Cipher getCipher() {
-        return cipher.getRaw();
-    }
-
-    /**
-     * Sets the {@link AlgorithmParameterSpec}, typically used for salt or an initialization vector (IV).
-     *
-     * @param algorithmParameterSpec The {@link AlgorithmParameterSpec}.
-     * @return this instance.
-     */
-    public Crypto setAlgorithmParameterSpec(final AlgorithmParameterSpec algorithmParameterSpec) {
-        this.algorithmParameterSpec = algorithmParameterSpec;
-        return this;
-    }
-
-    /**
-     * Sets the initialization vector (IV).
-     *
-     * @param iv The {@link IvParameterSpec}.
-     * @return this instance.
-     */
-    public Crypto setIv(final IvParameterSpec iv) {
-        return setAlgorithmParameterSpec(iv);
-    }
-
-    /**
-     * Sets the initialization vector (IV).
-     *
-     * @param iv The IV bytes.
-     * @return this instance.
-     */
-    public Crypto setIv(final byte[] iv) {
-        return setIv(new IvParameterSpec(iv));
-    }
-
-    /**
-     * Sets the {@link SecureRandom} generator, allowing for a custom seed.
-     *
-     * @param random The {@link SecureRandom} generator.
-     * @return this instance.
-     */
-    public Crypto setRandom(final SecureRandom random) {
-        this.random = random;
-        return this;
-    }
-
-    /**
-     * Initializes the cipher mode and clears previous data.
-     *
-     * @param mode The mode enum.
-     * @return this instance.
-     */
-    public Crypto setMode(final Algorithm.Type mode) {
-        return setMode(mode, null);
-    }
-
-    /**
-     * Initializes the cipher mode and clears previous data.
-     *
-     * @param mode The mode enum.
-     * @param salt The salt value.
-     * @return this instance.
-     */
-    public Crypto setMode(final Algorithm.Type mode, final byte[] salt) {
-        lock.lock();
-        try {
-            initMode(mode, salt);
-        } finally {
-            lock.unlock();
-        }
-        return this;
-    }
-
-    /**
-     * Updates the data. Intermediate results of block encryption can be used as random numbers. Before the first
-     * update, {@link #setMode(Algorithm.Type)} must be called to initialize encryption or decryption mode. Each
-     * subsequent update is cumulative.
-     *
-     * @param data The bytes to be encrypted/decrypted.
-     * @return The bytes after the update.
-     */
-    public byte[] update(final byte[] data) {
-        final Cipher cipher = this.cipher.getRaw();
-        lock.lock();
-        try {
-            return cipher.update(paddingDataWithZero(data, cipher.getBlockSize()));
-        } catch (final Exception e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Symmetric cipher update failed: algorithm={}, inputBytes={}, blockSize={}, exception={}",
-                    cipher.getAlgorithm(),
-                    data == null ? 0 : data.length,
-                    cipher.getBlockSize(),
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        } finally {
-            lock.unlock();
-        }
-    }
-
-    /**
-     * Finishes a multiple-part encryption or decryption operation, depending on how this cipher was initialized.
-     *
-     * @return A new buffer with the result.
-     */
-    public byte[] doFinal() {
-        final Cipher cipher = this.cipher.getRaw();
-        lock.lock();
-        try {
-            return cipher.doFinal();
-        } catch (final Exception e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Symmetric cipher finalization failed: algorithm={}, exception={}",
-                    cipher.getAlgorithm(),
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        } finally {
-            lock.unlock();
-        }
-    }
-
-    /**
-     * Finishes a multiple-part encryption or decryption operation and returns the result as a hex string.
-     *
-     * @return A new hex string with the result.
-     */
-    public String doFinalHex() {
-        return HexKit.encodeString(doFinal());
-    }
-
-    /**
-     * Updates data and returns the result as a hex string. Before the first update, {@link #setMode(Algorithm.Type)}
-     * must be called to initialize encryption or decryption mode. Each subsequent update is cumulative.
-     *
-     * @param data The bytes to be encrypted/decrypted.
-     * @return The hex string after the update.
-     */
-    public String updateHex(final byte[] data) {
-        return HexKit.encodeString(update(data));
-    }
-
-    /**
-     * Encrypts the given byte array.
-     *
-     * @param data The byte array to be encrypted.
-     * @return The encrypted content as a byte array.
-     */
-    @Override
-    public byte[] encrypt(final byte[] data) {
-        return encrypt(data, null);
-    }
-
-    /**
-     * Encrypts data.
-     *
-     * @param data The bytes to be encrypted.
-     * @param salt The salt value. If {@code null}, it's not set; otherwise, it generates ciphertext with a "Salted__"
-     *             header.
-     * @return The encrypted bytes.
-     */
-    public byte[] encrypt(final byte[] data, final byte[] salt) {
-        byte[] result;
-        lock.lock();
-        try {
-            final JceCipher cipher = initMode(Algorithm.Type.ENCRYPT, salt);
-            result = cipher.processFinal(paddingDataWithZero(data, cipher.getBlockSize()));
-        } finally {
-            lock.unlock();
-        }
-        return SaltMagic.addMagic(result, salt);
-    }
-
-    /**
-     * Encrypts data from an input stream and writes it to an output stream. This method is suitable for large amounts
-     * of data. The option to close streams after operation is provided.
-     *
-     * @param data    The input stream containing the data to be encrypted.
-     * @param out     The output stream to write the encrypted data to (e.g., a file or network stream).
-     * @param isClose Whether to close the input and output streams after the operation.
-     * @throws InternalException if an I/O error occurs during encryption.
-     */
-    @Override
-    public void encrypt(final InputStream data, final OutputStream out, final boolean isClose)
-            throws InternalException {
-        CipherOutputStream cipherOutputStream = null;
-        lock.lock();
-        try {
-            final JceCipher cipher = initMode(Algorithm.Type.ENCRYPT, null);
-            cipherOutputStream = new CipherOutputStream(out, cipher.getRaw());
-            final long length = IoKit.copy(data, cipherOutputStream);
-            if (this.isZeroPadding) {
-                final int blockSize = cipher.getBlockSize();
-                if (blockSize > 0) {
-                    // The remaining data after splitting by block size.
-                    final int remainLength = (int) (length % blockSize);
-                    if (remainLength > 0) {
-                        // Pad with zeros.
-                        cipherOutputStream.write(new byte[blockSize - remainLength]);
-                        cipherOutputStream.flush();
-                    }
-                }
-            }
-        } catch (final InternalException e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
-                    "Crypto",
-                    false,
-                    e.getClass().getSimpleName());
-            throw e;
-        } catch (final Exception e) {
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Symmetric stream encryption failed: algorithm={}, closeInput={}, exception={}",
-                    getCipher().getAlgorithm(),
-                    isClose,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        } finally {
-            lock.unlock();
-            // The CipherOutputStream must be closed to ensure all data is written.
-            IoKit.closeQuietly(cipherOutputStream);
-            if (isClose) {
-                IoKit.closeQuietly(data);
-            }
-        }
-    }
-
-    /**
      * Decrypts the given byte array.
      *
      * @param bytes The byte array to be decrypted.
@@ -572,32 +261,315 @@ public class Crypto implements Encryptor, Decryptor, Serializable {
     }
 
     /**
-     * Initializes encryption/decryption parameters, such as the IV.
+     * Encrypts the given byte array.
      *
-     * @param algorithm  The algorithm.
-     * @param paramsSpec User-defined {@link AlgorithmParameterSpec}.
-     * @return this instance.
+     * @param data The byte array to be encrypted.
+     * @return The encrypted content as a byte array.
      */
-    private Crypto initParams(final String algorithm, AlgorithmParameterSpec paramsSpec) {
-        if (null == paramsSpec) {
-            byte[] iv = Optional.ofNullable(cipher).map(JceCipher::getRaw).map(Cipher::getIV).getOrNull();
+    @Override
+    public byte[] encrypt(final byte[] data) {
+        return encrypt(data, null);
+    }
 
-            // Random IV
-            if (StringKit.startWithIgnoreCase(algorithm, "PBE")) {
-                // For PBE algorithms, use a random salt.
-                if (null == iv) {
-                    iv = RandomKit.randomBytes(8);
-                }
-                paramsSpec = new PBEParameterSpec(iv, 100);
-            } else if (StringKit.startWithIgnoreCase(algorithm, "AES")) {
-                if (null != iv) {
-                    // For AES, use the Cipher's default random IV.
-                    paramsSpec = new IvParameterSpec(iv);
+    /**
+     * Encrypts data from an input stream and writes it to an output stream. This method is suitable for large amounts
+     * of data. The option to close streams after operation is provided.
+     *
+     * @param data    The input stream containing the data to be encrypted.
+     * @param out     The output stream to write the encrypted data to (e.g., a file or network stream).
+     * @param isClose Whether to close the input and output streams after the operation.
+     * @throws InternalException if an I/O error occurs during encryption.
+     */
+    @Override
+    public void encrypt(final InputStream data, final OutputStream out, final boolean isClose)
+            throws InternalException {
+        CipherOutputStream cipherOutputStream = null;
+        lock.lock();
+        try {
+            final JceCipher cipher = initMode(Algorithm.Type.ENCRYPT, null);
+            cipherOutputStream = new CipherOutputStream(out, cipher.getRaw());
+            final long length = IoKit.copy(data, cipherOutputStream);
+            if (this.isZeroPadding) {
+                final int blockSize = cipher.getBlockSize();
+                if (blockSize > 0) {
+                    // The remaining data after splitting by block size.
+                    final int remainLength = (int) (length % blockSize);
+                    if (remainLength > 0) {
+                        // Pad with zeros.
+                        cipherOutputStream.write(new byte[blockSize - remainLength]);
+                        cipherOutputStream.flush();
+                    }
                 }
             }
+        } catch (final InternalException e) {
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
+                    "Crypto",
+                    false,
+                    e.getClass().getSimpleName());
+            throw e;
+        } catch (final Exception e) {
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "Symmetric stream encryption failed: algorithm={}, closeInput={}, exception={}",
+                    getCipher().getAlgorithm(),
+                    isClose,
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
+        } finally {
+            lock.unlock();
+            // The CipherOutputStream must be closed to ensure all data is written.
+            IoKit.closeQuietly(cipherOutputStream);
+            if (isClose) {
+                IoKit.closeQuietly(data);
+            }
+        }
+    }
+
+    /**
+     * Finishes a multiple-part encryption or decryption operation, depending on how this cipher was initialized.
+     *
+     * @return A new buffer with the result.
+     */
+    public byte[] doFinal() {
+        final Cipher cipher = this.cipher.getRaw();
+        lock.lock();
+        try {
+            return cipher.doFinal();
+        } catch (final Exception e) {
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "Symmetric cipher finalization failed: algorithm={}, exception={}",
+                    cipher.getAlgorithm(),
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Finishes a multiple-part encryption or decryption operation and returns the result as a hex string.
+     *
+     * @return A new hex string with the result.
+     */
+    public String doFinalHex() {
+        return HexKit.encodeString(doFinal());
+    }
+
+    /**
+     * Encrypts data.
+     *
+     * @param data The bytes to be encrypted.
+     * @param salt The salt value. If {@code null}, it's not set; otherwise, it generates ciphertext with a "Salted__"
+     *             header.
+     * @return The encrypted bytes.
+     */
+    public byte[] encrypt(final byte[] data, final byte[] salt) {
+        byte[] result;
+        lock.lock();
+        try {
+            final JceCipher cipher = initMode(Algorithm.Type.ENCRYPT, salt);
+            result = cipher.processFinal(paddingDataWithZero(data, cipher.getBlockSize()));
+        } finally {
+            lock.unlock();
+        }
+        return SaltMagic.addMagic(result, salt);
+    }
+
+    /**
+     * Gets the Cipher object.
+     *
+     * @return The Cipher object.
+     */
+    public Cipher getCipher() {
+        return cipher.getRaw();
+    }
+
+    /**
+     * Gets the symmetric key.
+     *
+     * @return The symmetric key.
+     */
+    public SecretKey getSecretKey() {
+        return secretKey;
+    }
+
+    /**
+     * Initializes the crypto.
+     *
+     * @param algorithm The algorithm.
+     * @param key       The secret key. If {@code null}, a key will be generated automatically.
+     * @return this instance.
+     */
+    public Crypto init(String algorithm, final SecretKey key) {
+        Assert.notBlank(algorithm, "'algorithm' must be not blank !");
+        this.secretKey = key;
+
+        // Check for ZeroPadding, if found, replace it with NoPadding and set a flag for special handling.
+        if (algorithm.contains(Padding.ZeroPadding.name())) {
+            algorithm = StringKit.replace(algorithm, Padding.ZeroPadding.name(), Padding.NoPadding.name());
+            this.isZeroPadding = true;
         }
 
-        return setAlgorithmParameterSpec(paramsSpec);
+        this.cipher = new JceCipher(algorithm);
+        return this;
+    }
+
+    /**
+     * Sets the {@link AlgorithmParameterSpec}, typically used for salt or an initialization vector (IV).
+     *
+     * @param algorithmParameterSpec The {@link AlgorithmParameterSpec}.
+     * @return this instance.
+     */
+    public Crypto setAlgorithmParameterSpec(final AlgorithmParameterSpec algorithmParameterSpec) {
+        this.algorithmParameterSpec = algorithmParameterSpec;
+        return this;
+    }
+
+    /**
+     * Sets the initialization vector (IV).
+     *
+     * @param iv The {@link IvParameterSpec}.
+     * @return this instance.
+     */
+    public Crypto setIv(final IvParameterSpec iv) {
+        return setAlgorithmParameterSpec(iv);
+    }
+
+    /**
+     * Sets the initialization vector (IV).
+     *
+     * @param iv The IV bytes.
+     * @return this instance.
+     */
+    public Crypto setIv(final byte[] iv) {
+        return setIv(new IvParameterSpec(iv));
+    }
+
+    /**
+     * Initializes the cipher mode and clears previous data.
+     *
+     * @param mode The mode enum.
+     * @return this instance.
+     */
+    public Crypto setMode(final Algorithm.Type mode) {
+        return setMode(mode, null);
+    }
+
+    /**
+     * Initializes the cipher mode and clears previous data.
+     *
+     * @param mode The mode enum.
+     * @param salt The salt value.
+     * @return this instance.
+     */
+    public Crypto setMode(final Algorithm.Type mode, final byte[] salt) {
+        lock.lock();
+        try {
+            initMode(mode, salt);
+        } finally {
+            lock.unlock();
+        }
+        return this;
+    }
+
+    /**
+     * Sets the {@link SecureRandom} generator, allowing for a custom seed.
+     *
+     * @param random The {@link SecureRandom} generator.
+     * @return this instance.
+     */
+    public Crypto setRandom(final SecureRandom random) {
+        this.random = random;
+        return this;
+    }
+
+    /**
+     * Updates the data. Intermediate results of block encryption can be used as random numbers. Before the first
+     * update, {@link #setMode(Algorithm.Type)} must be called to initialize encryption or decryption mode. Each
+     * subsequent update is cumulative.
+     *
+     * @param data The bytes to be encrypted/decrypted.
+     * @return The bytes after the update.
+     */
+    public byte[] update(final byte[] data) {
+        final Cipher cipher = this.cipher.getRaw();
+        lock.lock();
+        try {
+            return cipher.update(paddingDataWithZero(data, cipher.getBlockSize()));
+        } catch (final Exception e) {
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "Symmetric cipher update failed: algorithm={}, inputBytes={}, blockSize={}, exception={}",
+                    cipher.getAlgorithm(),
+                    data == null ? 0 : data.length,
+                    cipher.getBlockSize(),
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Updates data and returns the result as a hex string. Before the first update, {@link #setMode(Algorithm.Type)}
+     * must be called to initialize encryption or decryption mode. Each subsequent update is cumulative.
+     *
+     * @param data The bytes to be encrypted/decrypted.
+     * @return The hex string after the update.
+     */
+    public String updateHex(final byte[] data) {
+        return HexKit.encodeString(update(data));
+    }
+
+    /**
+     * Copies the decrypted stream, handling ZeroPadding.
+     *
+     * @param in        The {@link CipherInputStream}.
+     * @param out       The output stream.
+     * @param blockSize The block size.
+     * @throws IOException if an I/O error occurs.
+     */
+    private static void copyForZeroPadding(final CipherInputStream in, final OutputStream out, final int blockSize)
+            throws IOException {
+        int n = 1;
+        if (Normal._8192 > blockSize) {
+            n = Math.max(n, Normal._8192 / blockSize);
+        }
+        // The buffer here uses a multiple of blockSize to conveniently read the padded zeros into one buffer.
+        final int bufSize = blockSize * n;
+        final byte[] preBuffer = new byte[bufSize];
+        final byte[] buffer = new byte[bufSize];
+
+        boolean isFirst = true;
+        int preReadSize = 0;
+        for (int readSize; (readSize = in.read(buffer)) != Normal.__1;) {
+            if (isFirst) {
+                isFirst = false;
+            } else {
+                // Write out the previous batch of data.
+                out.write(preBuffer, 0, preReadSize);
+            }
+            ArrayKit.copy(buffer, preBuffer, readSize);
+            preReadSize = readSize;
+        }
+        // Remove all trailing padding zeros.
+        int i = preReadSize - 1;
+        while (i >= 0 && 0 == preBuffer[i]) {
+            i--;
+        }
+        out.write(preBuffer, 0, i + 1);
+        out.flush();
     }
 
     /**
@@ -622,6 +594,35 @@ public class Crypto implements Encryptor, Decryptor, Serializable {
         final JceCipher cipher = this.cipher;
         cipher.init(mode, new JceCipher.JceParameters(secretKey, this.algorithmParameterSpec, this.random));
         return cipher;
+    }
+
+    /**
+     * Initializes encryption/decryption parameters, such as the IV.
+     *
+     * @param algorithm  The algorithm.
+     * @param paramsSpec User-defined {@link AlgorithmParameterSpec}.
+     * @return this instance.
+     */
+    private Crypto initParams(final String algorithm, AlgorithmParameterSpec paramsSpec) {
+        if (null == paramsSpec) {
+            byte[] iv = Optional.ofNullable(cipher).map(JceCipher::getRaw).map(Cipher::getIV).getOrNull();
+
+            // Random IV
+            if (StringKit.startWithIgnoreCase(algorithm, "PBE")) {
+                // For PBE algorithms, use a random salt.
+                if (null == iv) {
+                    iv = RandomKit.randomBytes(8, Holder.getSecureRandom());
+                }
+                paramsSpec = new PBEParameterSpec(iv, 100);
+            } else if (StringKit.startWithIgnoreCase(algorithm, "AES")) {
+                if (null != iv) {
+                    // For AES, use the Cipher's default random IV.
+                    paramsSpec = new IvParameterSpec(iv);
+                }
+            }
+        }
+
+        return setAlgorithmParameterSpec(paramsSpec);
     }
 
     /**

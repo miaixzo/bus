@@ -69,18 +69,14 @@ public class SamlIdentityProvider {
     }
 
     /**
-     * Processes one standard SAML Authentication Request.
+     * Publishes this identity provider's standard SAML Metadata entity descriptor.
      *
-     * @param request standard Authentication Request
-     * @param context immutable invocation context containing the authenticated subject
+     * @param context immutable invocation context
      * @param timeout shared end-to-end timeout
-     * @return stage containing a standard SAML Response or a closed framework failure
+     * @return stage containing a standard EntityDescriptor or a closed framework failure
      */
-    public CompletionStage<Outcome<Response>> singleSignOn(
-            final AuthnRequest request,
-            final Context context,
-            final Timeout timeout) {
-        return singleSignOnService.singleSignOn(request, context, timeout);
+    public CompletionStage<Outcome<EntityDescriptor>> metadata(final Context context, final Timeout timeout) {
+        return metadataService.metadata(context, timeout);
     }
 
     /**
@@ -114,14 +110,18 @@ public class SamlIdentityProvider {
     }
 
     /**
-     * Publishes this identity provider's standard SAML Metadata entity descriptor.
+     * Processes one standard SAML Authentication Request.
      *
-     * @param context immutable invocation context
+     * @param request standard Authentication Request
+     * @param context immutable invocation context containing the authenticated subject
      * @param timeout shared end-to-end timeout
-     * @return stage containing a standard EntityDescriptor or a closed framework failure
+     * @return stage containing a standard SAML Response or a closed framework failure
      */
-    public CompletionStage<Outcome<EntityDescriptor>> metadata(final Context context, final Timeout timeout) {
-        return metadataService.metadata(context, timeout);
+    public CompletionStage<Outcome<Response>> singleSignOn(
+            final AuthnRequest request,
+            final Context context,
+            final Timeout timeout) {
+        return singleSignOnService.singleSignOn(request, context, timeout);
     }
 
 }

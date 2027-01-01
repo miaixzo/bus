@@ -42,123 +42,58 @@ public class MapGets extends MapValidator {
     }
 
     /**
-     * Retrieves the value for the specified key and converts it to a {@code String}.
+     * Retrieves the value for the specified key and converts it to the specified type.
      *
-     * @param map The map to query.
-     * @param key The key whose associated value is to be returned.
-     * @return The value as a {@code String}, or {@code null} if the key is not found.
+     * @param <T>  The target type.
+     * @param map  The map to query.
+     * @param key  The key whose associated value is to be returned.
+     * @param type The {@code Class} of the target type.
+     * @return The converted value, or {@code null} if the key is not found.
      */
-    public static String getString(final Map<?, ?> map, final Object key) {
-        return get(map, key, String.class);
+    public static <T> T get(final Map<?, ?> map, final Object key, final Class<T> type) {
+        return get(map, key, type, null);
     }
 
     /**
-     * Retrieves the value for the specified key and converts it to a {@code String}, returning a default value if not
+     * Retrieves the value for the specified key and converts it to the specified type, returning a default value if not
      * found.
      *
+     * @param <T>          The target type.
      * @param map          The map to query.
      * @param key          The key whose associated value is to be returned.
+     * @param type         The {@code Class} of the target type.
      * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
-     * @return The value as a {@code String}, or the default value.
+     * @return The converted value, or the default value.
      */
-    public static String getString(final Map<?, ?> map, final Object key, final String defaultValue) {
-        return get(map, key, String.class, defaultValue);
+    public static <T> T get(final Map<?, ?> map, final Object key, final Class<T> type, final T defaultValue) {
+        return null == map ? defaultValue : Convert.convert(type, map.get(key), defaultValue);
     }
 
     /**
-     * Retrieves the value for the specified key and converts it to an {@code Integer}.
+     * Retrieves the value for a key and converts it to a generic type specified by a {@link TypeReference}.
      *
-     * @param map The map to query.
-     * @param key The key whose associated value is to be returned.
-     * @return The value as an {@code Integer}, or {@code null} if the key is not found.
+     * @param <T>  The target generic type.
+     * @param map  The map to query.
+     * @param key  The key whose associated value is to be returned.
+     * @param type A {@link TypeReference} describing the target type.
+     * @return The converted value, or {@code null} if the key is not found.
      */
-    public static Integer getInt(final Map<?, ?> map, final Object key) {
-        return get(map, key, Integer.class);
+    public static <T> T get(final Map<?, ?> map, final Object key, final TypeReference<T> type) {
+        return get(map, key, type, null);
     }
 
     /**
-     * Retrieves the value for the specified key and converts it to an {@code Integer}, returning a default value if not
-     * found.
+     * Retrieves and converts a value to a generic type, returning a default value if not found.
      *
+     * @param <T>          The target generic type.
      * @param map          The map to query.
      * @param key          The key whose associated value is to be returned.
+     * @param type         A {@link TypeReference} describing the target type.
      * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
-     * @return The value as an {@code Integer}, or the default value.
+     * @return The converted value, or the default value.
      */
-    public static Integer getInt(final Map<?, ?> map, final Object key, final Integer defaultValue) {
-        return get(map, key, Integer.class, defaultValue);
-    }
-
-    /**
-     * Retrieves the value for the specified key and converts it to a {@code Double}.
-     *
-     * @param map The map to query.
-     * @param key The key whose associated value is to be returned.
-     * @return The value as a {@code Double}, or {@code null} if the key is not found.
-     */
-    public static Double getDouble(final Map<?, ?> map, final Object key) {
-        return get(map, key, Double.class);
-    }
-
-    /**
-     * Retrieves the value for the specified key and converts it to a {@code Double}, returning a default value if not
-     * found.
-     *
-     * @param map          The map to query.
-     * @param key          The key whose associated value is to be returned.
-     * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
-     * @return The value as a {@code Double}, or the default value.
-     */
-    public static Double getDouble(final Map<?, ?> map, final Object key, final Double defaultValue) {
-        return get(map, key, Double.class, defaultValue);
-    }
-
-    /**
-     * Retrieves the value for the specified key and converts it to a {@code Float}.
-     *
-     * @param map The map to query.
-     * @param key The key whose associated value is to be returned.
-     * @return The value as a {@code Float}, or {@code null} if the key is not found.
-     */
-    public static Float getFloat(final Map<?, ?> map, final Object key) {
-        return get(map, key, Float.class);
-    }
-
-    /**
-     * Retrieves the value for the specified key and converts it to a {@code Float}, returning a default value if not
-     * found.
-     *
-     * @param map          The map to query.
-     * @param key          The key whose associated value is to be returned.
-     * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
-     * @return The value as a {@code Float}, or the default value.
-     */
-    public static Float getFloat(final Map<?, ?> map, final Object key, final Float defaultValue) {
-        return get(map, key, Float.class, defaultValue);
-    }
-
-    /**
-     * Retrieves the value for the specified key and converts it to a {@code Short}.
-     *
-     * @param map The map to query.
-     * @param key The key whose associated value is to be returned.
-     * @return The value as a {@code Short}, or {@code null} if the key is not found.
-     */
-    public static Short getShort(final Map<?, ?> map, final Object key) {
-        return get(map, key, Short.class);
-    }
-
-    /**
-     * Retrieves the value for the specified key and converts it to a {@code Short}, returning a default value if not
-     * found.
-     *
-     * @param map          The map to query.
-     * @param key          The key whose associated value is to be returned.
-     * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
-     * @return The value as a {@code Short}, or the default value.
-     */
-    public static Short getShort(final Map<?, ?> map, final Object key, final Short defaultValue) {
-        return get(map, key, Short.class, defaultValue);
+    public static <T> T get(final Map<?, ?> map, final Object key, final TypeReference<T> type, final T defaultValue) {
+        return null == map ? defaultValue : Convert.convert(type, map.get(key), defaultValue);
     }
 
     /**
@@ -210,30 +145,6 @@ public class MapGets extends MapValidator {
     }
 
     /**
-     * Retrieves the value for the specified key and converts it to a {@code Long}.
-     *
-     * @param map The map to query.
-     * @param key The key whose associated value is to be returned.
-     * @return The value as a {@code Long}, or {@code null} if the key is not found.
-     */
-    public static Long getLong(final Map<?, ?> map, final Object key) {
-        return get(map, key, Long.class);
-    }
-
-    /**
-     * Retrieves the value for the specified key and converts it to a {@code Long}, returning a default value if not
-     * found.
-     *
-     * @param map          The map to query.
-     * @param key          The key whose associated value is to be returned.
-     * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
-     * @return The value as a {@code Long}, or the default value.
-     */
-    public static Long getLong(final Map<?, ?> map, final Object key, final Long defaultValue) {
-        return get(map, key, Long.class, defaultValue);
-    }
-
-    /**
      * Retrieves the value for the specified key and converts it to a {@link Date}.
      *
      * @param map The map to query.
@@ -258,31 +169,99 @@ public class MapGets extends MapValidator {
     }
 
     /**
-     * Retrieves the value for the specified key and converts it to the specified type.
+     * Retrieves the value for the specified key and converts it to a {@code Double}.
      *
-     * @param <T>  The target type.
-     * @param map  The map to query.
-     * @param key  The key whose associated value is to be returned.
-     * @param type The {@code Class} of the target type.
-     * @return The converted value, or {@code null} if the key is not found.
+     * @param map The map to query.
+     * @param key The key whose associated value is to be returned.
+     * @return The value as a {@code Double}, or {@code null} if the key is not found.
      */
-    public static <T> T get(final Map<?, ?> map, final Object key, final Class<T> type) {
-        return get(map, key, type, null);
+    public static Double getDouble(final Map<?, ?> map, final Object key) {
+        return get(map, key, Double.class);
     }
 
     /**
-     * Retrieves the value for the specified key and converts it to the specified type, returning a default value if not
+     * Retrieves the value for the specified key and converts it to a {@code Double}, returning a default value if not
      * found.
      *
-     * @param <T>          The target type.
      * @param map          The map to query.
      * @param key          The key whose associated value is to be returned.
-     * @param type         The {@code Class} of the target type.
      * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
-     * @return The converted value, or the default value.
+     * @return The value as a {@code Double}, or the default value.
      */
-    public static <T> T get(final Map<?, ?> map, final Object key, final Class<T> type, final T defaultValue) {
-        return null == map ? defaultValue : Convert.convert(type, map.get(key), defaultValue);
+    public static Double getDouble(final Map<?, ?> map, final Object key, final Double defaultValue) {
+        return get(map, key, Double.class, defaultValue);
+    }
+
+    /**
+     * Retrieves the value for the specified key and converts it to a {@code Float}.
+     *
+     * @param map The map to query.
+     * @param key The key whose associated value is to be returned.
+     * @return The value as a {@code Float}, or {@code null} if the key is not found.
+     */
+    public static Float getFloat(final Map<?, ?> map, final Object key) {
+        return get(map, key, Float.class);
+    }
+
+    /**
+     * Retrieves the value for the specified key and converts it to a {@code Float}, returning a default value if not
+     * found.
+     *
+     * @param map          The map to query.
+     * @param key          The key whose associated value is to be returned.
+     * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
+     * @return The value as a {@code Float}, or the default value.
+     */
+    public static Float getFloat(final Map<?, ?> map, final Object key, final Float defaultValue) {
+        return get(map, key, Float.class, defaultValue);
+    }
+
+    /**
+     * Retrieves the value for the specified key and converts it to an {@code Integer}.
+     *
+     * @param map The map to query.
+     * @param key The key whose associated value is to be returned.
+     * @return The value as an {@code Integer}, or {@code null} if the key is not found.
+     */
+    public static Integer getInt(final Map<?, ?> map, final Object key) {
+        return get(map, key, Integer.class);
+    }
+
+    /**
+     * Retrieves the value for the specified key and converts it to an {@code Integer}, returning a default value if not
+     * found.
+     *
+     * @param map          The map to query.
+     * @param key          The key whose associated value is to be returned.
+     * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
+     * @return The value as an {@code Integer}, or the default value.
+     */
+    public static Integer getInt(final Map<?, ?> map, final Object key, final Integer defaultValue) {
+        return get(map, key, Integer.class, defaultValue);
+    }
+
+    /**
+     * Retrieves the value for the specified key and converts it to a {@code Long}.
+     *
+     * @param map The map to query.
+     * @param key The key whose associated value is to be returned.
+     * @return The value as a {@code Long}, or {@code null} if the key is not found.
+     */
+    public static Long getLong(final Map<?, ?> map, final Object key) {
+        return get(map, key, Long.class);
+    }
+
+    /**
+     * Retrieves the value for the specified key and converts it to a {@code Long}, returning a default value if not
+     * found.
+     *
+     * @param map          The map to query.
+     * @param key          The key whose associated value is to be returned.
+     * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
+     * @return The value as a {@code Long}, or the default value.
+     */
+    public static Long getLong(final Map<?, ?> map, final Object key, final Long defaultValue) {
+        return get(map, key, Long.class, defaultValue);
     }
 
     /**
@@ -298,33 +277,6 @@ public class MapGets extends MapValidator {
      */
     public static <T> T getQuietly(final Map<?, ?> map, final Object key, final Class<T> type, final T defaultValue) {
         return null == map ? defaultValue : Convert.convertQuietly(type, map.get(key), defaultValue);
-    }
-
-    /**
-     * Retrieves the value for a key and converts it to a generic type specified by a {@link TypeReference}.
-     *
-     * @param <T>  The target generic type.
-     * @param map  The map to query.
-     * @param key  The key whose associated value is to be returned.
-     * @param type A {@link TypeReference} describing the target type.
-     * @return The converted value, or {@code null} if the key is not found.
-     */
-    public static <T> T get(final Map<?, ?> map, final Object key, final TypeReference<T> type) {
-        return get(map, key, type, null);
-    }
-
-    /**
-     * Retrieves and converts a value to a generic type, returning a default value if not found.
-     *
-     * @param <T>          The target generic type.
-     * @param map          The map to query.
-     * @param key          The key whose associated value is to be returned.
-     * @param type         A {@link TypeReference} describing the target type.
-     * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
-     * @return The converted value, or the default value.
-     */
-    public static <T> T get(final Map<?, ?> map, final Object key, final TypeReference<T> type, final T defaultValue) {
-        return null == map ? defaultValue : Convert.convert(type, map.get(key), defaultValue);
     }
 
     /**
@@ -344,6 +296,54 @@ public class MapGets extends MapValidator {
             final TypeReference<T> type,
             final T defaultValue) {
         return null == map ? defaultValue : Convert.convertQuietly(type, map.get(key), defaultValue);
+    }
+
+    /**
+     * Retrieves the value for the specified key and converts it to a {@code Short}.
+     *
+     * @param map The map to query.
+     * @param key The key whose associated value is to be returned.
+     * @return The value as a {@code Short}, or {@code null} if the key is not found.
+     */
+    public static Short getShort(final Map<?, ?> map, final Object key) {
+        return get(map, key, Short.class);
+    }
+
+    /**
+     * Retrieves the value for the specified key and converts it to a {@code Short}, returning a default value if not
+     * found.
+     *
+     * @param map          The map to query.
+     * @param key          The key whose associated value is to be returned.
+     * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
+     * @return The value as a {@code Short}, or the default value.
+     */
+    public static Short getShort(final Map<?, ?> map, final Object key, final Short defaultValue) {
+        return get(map, key, Short.class, defaultValue);
+    }
+
+    /**
+     * Retrieves the value for the specified key and converts it to a {@code String}.
+     *
+     * @param map The map to query.
+     * @param key The key whose associated value is to be returned.
+     * @return The value as a {@code String}, or {@code null} if the key is not found.
+     */
+    public static String getString(final Map<?, ?> map, final Object key) {
+        return get(map, key, String.class);
+    }
+
+    /**
+     * Retrieves the value for the specified key and converts it to a {@code String}, returning a default value if not
+     * found.
+     *
+     * @param map          The map to query.
+     * @param key          The key whose associated value is to be returned.
+     * @param defaultValue The default value to return if the key is not found or the value is {@code null}.
+     * @return The value as a {@code String}, or the default value.
+     */
+    public static String getString(final Map<?, ?> map, final Object key, final String defaultValue) {
+        return get(map, key, String.class, defaultValue);
     }
 
 }

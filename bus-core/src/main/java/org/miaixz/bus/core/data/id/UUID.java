@@ -144,6 +144,95 @@ public class UUID implements Serializable, Comparable<UUID> {
     }
 
     /**
+     * Compares this UUID with the specified UUID. If the two UUIDs are different, and the most significant field of the
+     * first UUID is greater than the corresponding field of the second UUID, the first UUID is greater than the second
+     * UUID.
+     *
+     * @param val The {@code UUID} to which this {@code UUID} is to be compared.
+     * @return -1, 0 or 1 as this {@code UUID} is less than, equal to, or greater than {@code val}.
+     */
+    @Override
+    public int compareTo(final UUID val) {
+        // The ordering is intentionally set up so that the UUIDs
+        // can simply be numerically compared as two numbers
+        int compare = Long.compare(this.getMostSignificantBits(), val.getMostSignificantBits());
+        if (0 == compare) {
+            compare = Long.compare(this.getLeastSignificantBits(), val.getLeastSignificantBits());
+        }
+        return compare;
+    }
+
+    /**
+     * Compares this object to the specified object. The result is {@code true} if and only if the argument is not
+     * {@code null}, is a {@code UUID} object, has the same variant, and contains the same value, bit for bit, as this
+     * UUID.
+     *
+     * @param object The object to compare with.
+     * @return {@code true} if the objects are the same; {@code false} otherwise.
+     */
+    @Override
+    public boolean equals(final Object object) {
+        if ((null == object) || (object.getClass() != UUID.class)) {
+            return false;
+        }
+        final UUID id = (UUID) object;
+
+        final long mostSigBits = this.getMostSignificantBits();
+        final long leastSigBits = this.getLeastSignificantBits();
+        return (mostSigBits == id.getMostSignificantBits() && leastSigBits == id.getLeastSignificantBits());
+    }
+
+    /**
+     * Returns a hash code for this UUID.
+     *
+     * @return A hash code value for this UUID.
+     */
+    @Override
+    public int hashCode() {
+        final long hilo = this.getLeastSignificantBits() ^ this.getMostSignificantBits();
+        return ((int) (hilo >> 32)) ^ (int) hilo;
+    }
+
+    /**
+     * Returns a {@code String} object representing this {@code UUID}. The UUID string representation is as described by
+     * this BNF:
+     *
+     * <pre>
+     * {@code
+     * UUID                   = <time_low>-<time_mid>-<time_high_and_version>-<variant_and_sequence>-<node>
+     * time_low               = 4*<hexOctet>
+     * time_mid               = 2*<hexOctet>
+     * time_high_and_version  = 2*<hexOctet>
+     * variant_and_sequence   = 2*<hexOctet>
+     * node                   = 6*<hexOctet>
+     * hexOctet               = <hexDigit><hexDigit>
+     * hexDigit               = [0-9a-fA-F]
+     * }
+     * </pre>
+     *
+     * @return A string representation of this {@code UUID}.
+     * @see #toString(boolean)
+     */
+    @Override
+    public String toString() {
+        return toString(false);
+    }
+
+    /**
+     * The clock sequence value associated with this UUID. The 14-bit clock sequence value is constructed from the
+     * clock_seq field of this UUID. The clock_seq field is used to guarantee temporal uniqueness in a time-based UUID.
+     * The {@code clockSequence} value is only meaningful in a time-based UUID, which has version type 1. If this UUID
+     * is not a time-based UUID, this method throws UnsupportedOperationException.
+     *
+     * @return The clock sequence of this {@code UUID}.
+     * @throws UnsupportedOperationException If the version of this UUID is not 1.
+     */
+    public int clockSequence() throws UnsupportedOperationException {
+        checkTimeBase();
+        return (int) ((this.getLeastSignificantBits() & 0x3FFF000000000000L) >>> 48);
+    }
+
+    /**
      * Static factory to retrieve a type 4 (pseudo randomly generated) UUID. The {@code UUID} is generated using a
      * cryptographically strong local thread pseudo-random number generator.
      *
@@ -151,6 +240,89 @@ public class UUID implements Serializable, Comparable<UUID> {
      */
     public static UUID fastUUID() {
         return randomUUID(false);
+    }
+
+    /**
+     * Creates a {@code UUID} from the string standard representation as described in the {@link #toString()} method.
+     *
+     * @param name A string that specifies a {@code UUID}.
+     * @return A {@code UUID} with the specified value.
+     * @throws IllegalArgumentException If name does not conform to the string representation as described in
+     *                                  {@link #toString()}.
+     */
+    public static UUID fromString(final String name) {
+        final String[] components = name.split(Symbol.MINUS);
+        if (components.length != 5) {
+            throw new IllegalArgumentException("Invalid UUID string: " + name);
+        }
+        for (int i = 0; i < 5; i++) {
+            components[i] = "0x" + components[i];
+        }
+
+        long mostSigBits = Long.decode(components[0]);
+        mostSigBits <<= 16;
+        mostSigBits |= Long.decode(components[1]);
+        mostSigBits <<= 16;
+        mostSigBits |= Long.decode(components[2]);
+
+        long leastSigBits = Long.decode(components[3]);
+        leastSigBits <<= 48;
+        leastSigBits |= Long.decode(components[4]);
+
+        return new UUID(mostSigBits, leastSigBits);
+    }
+
+    /**
+     * Returns the least significant 64 bits of this UUID's 128-bit value.
+     *
+     * @return The least significant 64 bits of this UUID's 128-bit value.
+     */
+    public long getLeastSignificantBits() {
+        return this.idValue.getLeastSigBits();
+    }
+
+    /**
+     * Returns the most significant 64 bits of this UUID's 128-bit value.
+     *
+     * @return The most significant 64 bits of this UUID's 128-bit value.
+     */
+    public long getMostSignificantBits() {
+        return this.idValue.getMostSigBits();
+    }
+
+    /**
+     * Static factory to retrieve a type 3 (name-based, MD5 hashed) UUID based on the specified byte array.
+     *
+     * @param name A byte array to be used to construct a {@code UUID}.
+     * @return A {@code UUID} generated from the specified array.
+     */
+    public static UUID nameUUIDFromBytes(final byte[] name) {
+        final MessageDigest md;
+        try {
+            md = MessageDigest.getInstance("MD5");
+        } catch (final NoSuchAlgorithmException nsae) {
+            throw new InternalError("MD5 not supported");
+        }
+        final byte[] md5Bytes = md.digest(name);
+        md5Bytes[6] &= 0x0f; // clear version
+        md5Bytes[6] |= 0x30; // set to version 3
+        md5Bytes[8] &= 0x3f; // clear variant
+        md5Bytes[8] |= (byte) 0x80; // set to IETF variant
+        return new UUID(md5Bytes);
+    }
+
+    /**
+     * The node value associated with this UUID. The 48-bit node value is constructed from the node field of this UUID.
+     * This field is intended to hold the IEEE 802 address of the machine that generated this UUID to guarantee spatial
+     * uniqueness. The node value is only meaningful in a time-based UUID, which has version type 1. If this UUID is not
+     * a time-based UUID, this method throws UnsupportedOperationException.
+     *
+     * @return The node value of this {@code UUID}.
+     * @throws UnsupportedOperationException If the version of this UUID is not 1.
+     */
+    public long node() throws UnsupportedOperationException {
+        checkTimeBase();
+        return this.getLeastSignificantBits() & 0x0000FFFFFFFFFFFFL;
     }
 
     /**
@@ -194,27 +366,6 @@ public class UUID implements Serializable, Comparable<UUID> {
     }
 
     /**
-     * Static factory to retrieve a type 3 (name-based, MD5 hashed) UUID based on the specified byte array.
-     *
-     * @param name A byte array to be used to construct a {@code UUID}.
-     * @return A {@code UUID} generated from the specified array.
-     */
-    public static UUID nameUUIDFromBytes(final byte[] name) {
-        final MessageDigest md;
-        try {
-            md = MessageDigest.getInstance("MD5");
-        } catch (final NoSuchAlgorithmException nsae) {
-            throw new InternalError("MD5 not supported");
-        }
-        final byte[] md5Bytes = md.digest(name);
-        md5Bytes[6] &= 0x0f; // clear version
-        md5Bytes[6] |= 0x30; // set to version 3
-        md5Bytes[8] &= 0x3f; // clear variant
-        md5Bytes[8] |= (byte) 0x80; // set to IETF variant
-        return new UUID(md5Bytes);
-    }
-
-    /**
      * Static factory to retrieve a type 7 UUID. The generated value uses the Unix epoch millisecond timestamp for
      * natural ordering and a 12-bit monotonic sequence to keep identifiers ordered within the same millisecond.
      *
@@ -245,145 +396,6 @@ public class UUID implements Serializable, Comparable<UUID> {
     }
 
     /**
-     * Returns the UUIDv7 timestamp and sequence pair.
-     * <p>
-     * The method follows RFC 9562 section 6.2 method 1 by incrementing a 12-bit counter when more than one identifier
-     * is generated during the same millisecond. If the system clock moves backward, the packed value is advanced from
-     * the last emitted value to preserve monotonic ordering.
-     *
-     * @return A two-element array containing the millisecond timestamp and the 12-bit sequence.
-     */
-    private static long[] getV7Time() {
-        long milli = System.currentTimeMillis();
-        long sequence;
-        final long last = LAST_V7_TIME.get();
-        final long lastMilli = last >> 12;
-
-        if (milli == lastMilli) {
-            sequence = V7_SEQUENCE.incrementAndGet() & 0xfff;
-        } else {
-            sequence = 0;
-            V7_SEQUENCE.set(0);
-        }
-
-        long now = (milli << 12) + sequence;
-
-        while (true) {
-            final long currentLast = LAST_V7_TIME.get();
-            if (now <= currentLast) {
-                now = currentLast + 1;
-                milli = now >> 12;
-                sequence = now & 0xfff;
-            }
-            if (LAST_V7_TIME.compareAndSet(currentLast, now)) {
-                return new long[] { milli, sequence };
-            }
-        }
-    }
-
-    /**
-     * Creates a {@code UUID} from the string standard representation as described in the {@link #toString()} method.
-     *
-     * @param name A string that specifies a {@code UUID}.
-     * @return A {@code UUID} with the specified value.
-     * @throws IllegalArgumentException If name does not conform to the string representation as described in
-     *                                  {@link #toString()}.
-     */
-    public static UUID fromString(final String name) {
-        final String[] components = name.split(Symbol.MINUS);
-        if (components.length != 5) {
-            throw new IllegalArgumentException("Invalid UUID string: " + name);
-        }
-        for (int i = 0; i < 5; i++) {
-            components[i] = "0x" + components[i];
-        }
-
-        long mostSigBits = Long.decode(components[0]);
-        mostSigBits <<= 16;
-        mostSigBits |= Long.decode(components[1]);
-        mostSigBits <<= 16;
-        mostSigBits |= Long.decode(components[2]);
-
-        long leastSigBits = Long.decode(components[3]);
-        leastSigBits <<= 48;
-        leastSigBits |= Long.decode(components[4]);
-
-        return new UUID(mostSigBits, leastSigBits);
-    }
-
-    /**
-     * Returns the hex value corresponding to the specified number.
-     *
-     * @param val    The value.
-     * @param digits The number of digits.
-     * @return The hex value.
-     */
-    private static String digits(final long val, final int digits) {
-        final long hi = 1L << (digits * 4);
-        return Long.toHexString(hi | (val & (hi - 1))).substring(1);
-    }
-
-    /**
-     * Returns the least significant 64 bits of this UUID's 128-bit value.
-     *
-     * @return The least significant 64 bits of this UUID's 128-bit value.
-     */
-    public long getLeastSignificantBits() {
-        return this.idValue.getLeastSigBits();
-    }
-
-    /**
-     * Returns the most significant 64 bits of this UUID's 128-bit value.
-     *
-     * @return The most significant 64 bits of this UUID's 128-bit value.
-     */
-    public long getMostSignificantBits() {
-        return this.idValue.getMostSigBits();
-    }
-
-    /**
-     * The version number associated with this {@code UUID}. The version number describes how this {@code UUID} was
-     * generated. The version number has the following meaning:
-     * <ul>
-     * <li>1 Time-based UUID
-     * <li>2 DCE security UUID
-     * <li>3 Name-based UUID (MD5 hash)
-     * <li>4 Randomly generated UUID
-     * <li>5 Name-based UUID (SHA-1 hash)
-     * <li>6 Time-based, randomly generated UUID (UUIDv1 + UUIDv4)
-     * <li>7 Timestamp-based UUID (Unix epoch)
-     * </ul>
-     *
-     * @return The version number of this {@code UUID}.
-     */
-    public int version() {
-        // Version is bits masked by 0x000000000000F000 in MS long
-        return (int) ((this.getMostSignificantBits() >> 12) & 0x0f);
-    }
-
-    /**
-     * The variant number associated with this {@code UUID}. The variant number describes the layout of the
-     * {@code UUID}. The variant number has the following meaning:
-     * <ul>
-     * <li>0 Reserved for NCS backward compatibility
-     * <li>2 <a href="http://www.ietf.org/rfc/rfc4122.txt">IETF&nbsp;RFC&nbsp;4122</a> (Leach-Salz), used by this class
-     * <li>6 Reserved, Microsoft backward compatibility
-     * <li>7 Reserved for future definition
-     * </ul>
-     *
-     * @return The variant number of this {@code UUID}.
-     */
-    public int variant() {
-        final long leastSigBits = this.getLeastSignificantBits();
-        // This field is composed of a varying number of bits.
-        // 0 - - Reserved for NCS backward compatibility
-        // 1 0 - The IETF aka Leach-Salz variant (used by this class)
-        // 1 1 0 Reserved, Microsoft backward compatibility
-        // 1 1 1 Reserved for future definition.
-        return (int) ((leastSigBits >>> (64 - (leastSigBits >>> 62))) & (leastSigBits >> 63));
-    }
-
-    /**
      * The timestamp value associated with this UUID. The 60-bit timestamp value is constructed from the time_low,
      * time_mid, and time_hi fields of this {@code UUID}. The resulting timestamp is measured in 100-nanosecond units
      * since midnight, October 15, 1582 UTC. The timestamp value is only meaningful in a time-based UUID, which has
@@ -399,59 +411,6 @@ public class UUID implements Serializable, Comparable<UUID> {
         return (mostSigBits & 0x0FFFL) << 48//
                 | ((mostSigBits >> 16) & 0x0FFFFL) << 32//
                 | mostSigBits >>> 32;
-    }
-
-    /**
-     * The clock sequence value associated with this UUID. The 14-bit clock sequence value is constructed from the
-     * clock_seq field of this UUID. The clock_seq field is used to guarantee temporal uniqueness in a time-based UUID.
-     * The {@code clockSequence} value is only meaningful in a time-based UUID, which has version type 1. If this UUID
-     * is not a time-based UUID, this method throws UnsupportedOperationException.
-     *
-     * @return The clock sequence of this {@code UUID}.
-     * @throws UnsupportedOperationException If the version of this UUID is not 1.
-     */
-    public int clockSequence() throws UnsupportedOperationException {
-        checkTimeBase();
-        return (int) ((this.getLeastSignificantBits() & 0x3FFF000000000000L) >>> 48);
-    }
-
-    /**
-     * The node value associated with this UUID. The 48-bit node value is constructed from the node field of this UUID.
-     * This field is intended to hold the IEEE 802 address of the machine that generated this UUID to guarantee spatial
-     * uniqueness. The node value is only meaningful in a time-based UUID, which has version type 1. If this UUID is not
-     * a time-based UUID, this method throws UnsupportedOperationException.
-     *
-     * @return The node value of this {@code UUID}.
-     * @throws UnsupportedOperationException If the version of this UUID is not 1.
-     */
-    public long node() throws UnsupportedOperationException {
-        checkTimeBase();
-        return this.getLeastSignificantBits() & 0x0000FFFFFFFFFFFFL;
-    }
-
-    /**
-     * Returns a {@code String} object representing this {@code UUID}. The UUID string representation is as described by
-     * this BNF:
-     *
-     * <pre>
-     * {@code
-     * UUID                   = <time_low>-<time_mid>-<time_high_and_version>-<variant_and_sequence>-<node>
-     * time_low               = 4*<hexOctet>
-     * time_mid               = 2*<hexOctet>
-     * time_high_and_version  = 2*<hexOctet>
-     * variant_and_sequence   = 2*<hexOctet>
-     * node                   = 6*<hexOctet>
-     * hexOctet               = <hexDigit><hexDigit>
-     * hexDigit               = [0-9a-fA-F]
-     * }
-     * </pre>
-     *
-     * @return A string representation of this {@code UUID}.
-     * @see #toString(boolean)
-     */
-    @Override
-    public String toString() {
-        return toString(false);
     }
 
     /**
@@ -506,53 +465,45 @@ public class UUID implements Serializable, Comparable<UUID> {
     }
 
     /**
-     * Returns a hash code for this UUID.
+     * The variant number associated with this {@code UUID}. The variant number describes the layout of the
+     * {@code UUID}. The variant number has the following meaning:
+     * <ul>
+     * <li>0 Reserved for NCS backward compatibility
+     * <li>2 <a href="http://www.ietf.org/rfc/rfc4122.txt">IETF&nbsp;RFC&nbsp;4122</a> (Leach-Salz), used by this class
+     * <li>6 Reserved, Microsoft backward compatibility
+     * <li>7 Reserved for future definition
+     * </ul>
      *
-     * @return A hash code value for this UUID.
+     * @return The variant number of this {@code UUID}.
      */
-    @Override
-    public int hashCode() {
-        final long hilo = this.getLeastSignificantBits() ^ this.getMostSignificantBits();
-        return ((int) (hilo >> 32)) ^ (int) hilo;
-    }
-
-    /**
-     * Compares this object to the specified object. The result is {@code true} if and only if the argument is not
-     * {@code null}, is a {@code UUID} object, has the same variant, and contains the same value, bit for bit, as this
-     * UUID.
-     *
-     * @param object The object to compare with.
-     * @return {@code true} if the objects are the same; {@code false} otherwise.
-     */
-    @Override
-    public boolean equals(final Object object) {
-        if ((null == object) || (object.getClass() != UUID.class)) {
-            return false;
-        }
-        final UUID id = (UUID) object;
-
-        final long mostSigBits = this.getMostSignificantBits();
+    public int variant() {
         final long leastSigBits = this.getLeastSignificantBits();
-        return (mostSigBits == id.getMostSignificantBits() && leastSigBits == id.getLeastSignificantBits());
+        // This field is composed of a varying number of bits.
+        // 0 - - Reserved for NCS backward compatibility
+        // 1 0 - The IETF aka Leach-Salz variant (used by this class)
+        // 1 1 0 Reserved, Microsoft backward compatibility
+        // 1 1 1 Reserved for future definition.
+        return (int) ((leastSigBits >>> (64 - (leastSigBits >>> 62))) & (leastSigBits >> 63));
     }
 
     /**
-     * Compares this UUID with the specified UUID. If the two UUIDs are different, and the most significant field of the
-     * first UUID is greater than the corresponding field of the second UUID, the first UUID is greater than the second
-     * UUID.
+     * The version number associated with this {@code UUID}. The version number describes how this {@code UUID} was
+     * generated. The version number has the following meaning:
+     * <ul>
+     * <li>1 Time-based UUID
+     * <li>2 DCE security UUID
+     * <li>3 Name-based UUID (MD5 hash)
+     * <li>4 Randomly generated UUID
+     * <li>5 Name-based UUID (SHA-1 hash)
+     * <li>6 Time-based, randomly generated UUID (UUIDv1 + UUIDv4)
+     * <li>7 Timestamp-based UUID (Unix epoch)
+     * </ul>
      *
-     * @param val The {@code UUID} to which this {@code UUID} is to be compared.
-     * @return -1, 0 or 1 as this {@code UUID} is less than, equal to, or greater than {@code val}.
+     * @return The version number of this {@code UUID}.
      */
-    @Override
-    public int compareTo(final UUID val) {
-        // The ordering is intentionally set up so that the UUIDs
-        // can simply be numerically compared as two numbers
-        int compare = Long.compare(this.getMostSignificantBits(), val.getMostSignificantBits());
-        if (0 == compare) {
-            compare = Long.compare(this.getLeastSignificantBits(), val.getLeastSignificantBits());
-        }
-        return compare;
+    public int version() {
+        // Version is bits masked by 0x000000000000F000 in MS long
+        return (int) ((this.getMostSignificantBits() >> 12) & 0x0f);
     }
 
     /**
@@ -565,9 +516,56 @@ public class UUID implements Serializable, Comparable<UUID> {
     }
 
     /**
-     * Singleton for {@link SecureRandom}.
+     * Returns the hex value corresponding to the specified number.
      *
-     * @author Kimi Liu
+     * @param val    The value.
+     * @param digits The number of digits.
+     * @return The hex value.
+     */
+    private static String digits(final long val, final int digits) {
+        final long hi = 1L << (digits * 4);
+        return Long.toHexString(hi | (val & (hi - 1))).substring(1);
+    }
+
+    /**
+     * Returns the UUIDv7 timestamp and sequence pair.
+     * <p>
+     * The method follows RFC 9562 section 6.2 method 1 by incrementing a 12-bit counter when more than one identifier
+     * is generated during the same millisecond. If the system clock moves backward, the packed value is advanced from
+     * the last emitted value to preserve monotonic ordering.
+     *
+     * @return A two-element array containing the millisecond timestamp and the 12-bit sequence.
+     */
+    private static long[] getV7Time() {
+        long milli = System.currentTimeMillis();
+        long sequence;
+        final long last = LAST_V7_TIME.get();
+        final long lastMilli = last >> 12;
+
+        if (milli == lastMilli) {
+            sequence = V7_SEQUENCE.incrementAndGet() & 0xfff;
+        } else {
+            sequence = 0;
+            V7_SEQUENCE.set(0);
+        }
+
+        long now = (milli << 12) + sequence;
+
+        while (true) {
+            final long currentLast = LAST_V7_TIME.get();
+            if (now <= currentLast) {
+                now = currentLast + 1;
+                milli = now >> 12;
+                sequence = now & 0xfff;
+            }
+            if (LAST_V7_TIME.compareAndSet(currentLast, now)) {
+                return new long[] { milli, sequence };
+            }
+        }
+    }
+
+    /**
+     * Singleton for {@link SecureRandom}.
      */
     private static class Holder {
 

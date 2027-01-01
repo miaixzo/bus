@@ -39,8 +39,8 @@ import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.validate.magic.annotation.Valid;
 
 /**
- * Base request encapsulation for common CRUD operations. This controller provides a set of RESTful endpoints for
- * adding, removing, deleting, updating, and querying data.
+ * Provides the standard CRUD endpoints for Spring MVC and WebFlux. The web stack selects the execution model. A
+ * controller can delegate a custom endpoint to the corresponding operation through {@code super}.
  *
  * @param <T>       the entity type
  * @param <Service> the service type, which must extend {@link BaseService}

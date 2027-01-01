@@ -41,6 +41,25 @@ public abstract class AbstractTraditionalYear extends AbstractYear {
     }
 
     /**
+     * Gets the Jupiter direction.
+     *
+     * @return the direction
+     */
+    public Direction getJupiterDirection() {
+        return Direction.fromIndex(
+                new int[] { 0, 7, 7, 2, 3, 3, 8, 1, 1, 6, 0, 0 }[getSixtyCycle().getEarthBranch().getIndex()]);
+    }
+
+    /**
+     * Gets the nine star.
+     *
+     * @return the nine star
+     */
+    public NineStar getNineStar() {
+        return NineStar.fromIndex(63 + getTwenty().getSixty().getIndex() * 3 - getSixtyCycle().getIndex());
+    }
+
+    /**
      * Gets the sixty-cycle year.
      *
      * @return the sixty-cycle year
@@ -56,25 +75,6 @@ public abstract class AbstractTraditionalYear extends AbstractYear {
      */
     public Twenty getTwenty() {
         return Twenty.fromIndex((int) Math.floor((year - 1864) / 20D));
-    }
-
-    /**
-     * Gets the nine star.
-     *
-     * @return the nine star
-     */
-    public NineStar getNineStar() {
-        return NineStar.fromIndex(63 + getTwenty().getSixty().getIndex() * 3 - getSixtyCycle().getIndex());
-    }
-
-    /**
-     * Gets the Jupiter direction.
-     *
-     * @return the direction
-     */
-    public Direction getJupiterDirection() {
-        return Direction.fromIndex(
-                new int[] { 0, 7, 7, 2, 3, 3, 8, 1, 1, 6, 0, 0 }[getSixtyCycle().getEarthBranch().getIndex()]);
     }
 
 }

@@ -80,22 +80,25 @@ public class AliPayProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Gets the API request URL
+     * Alipay fund account asset query
      *
-     * @return the complete API request URL
+     * @param model     the request parameters
+     * @param authToken the application authorization token
+     * @return the API response
      */
-    public String getUrl() {
-        return getUrl(this.complex);
+    public Map<String, Object> accountQuery(Map<String, String> model, String authToken) {
+        return executeRequest(model, null, authToken, "alipay.fund.account.query");
     }
 
     /**
-     * Gets the API request URL
+     * Alipay fund account asset query (certificate mode)
      *
-     * @param complex the payment API interface enumeration
-     * @return the complete API request URL
+     * @param model     the request parameters
+     * @param authToken the application authorization token
+     * @return the API response
      */
-    public String getUrl(Complex complex) {
-        return (complex.isSandbox() ? Registry.ALIPAY.sandbox() : Registry.ALIPAY.service()).concat(complex.method());
+    public Map<String, Object> accountQueryWithCert(Map<String, String> model, String authToken) {
+        return executeRequest(true, model, null, authToken, "alipay.fund.account.query");
     }
 
     /**
@@ -122,289 +125,609 @@ public class AliPayProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * WAP payment
-     *
-     * @param model     the request parameters
-     * @param returnUrl the synchronous notification URL
-     * @param notifyUrl the asynchronous notification URL
-     * @return the HTML form for WAP payment
-     */
-    public String wapPay(Map<String, String> model, String returnUrl, String notifyUrl) {
-        return buildWapPay(model, returnUrl, notifyUrl, null);
-    }
-
-    /**
-     * WAP payment with application authorization
-     *
-     * @param model     the request parameters
-     * @param returnUrl the synchronous notification URL
-     * @param notifyUrl the asynchronous notification URL
-     * @param authToken the application authorization token
-     * @return the HTML form for WAP payment
-     */
-    public String wapPayWithToken(Map<String, String> model, String returnUrl, String notifyUrl, String authToken) {
-        return buildWapPay(model, returnUrl, notifyUrl, authToken);
-    }
-
-    /**
-     * WAP payment (OutputStream compatible)
-     *
-     * @param model     the request parameters
-     * @param returnUrl the synchronous notification URL
-     * @param notifyUrl the asynchronous notification URL
-     * @return the HTML form for WAP payment
-     */
-    public String wapPayByOutput(Map<String, String> model, String returnUrl, String notifyUrl) {
-        return buildWapPay(model, returnUrl, notifyUrl, null);
-    }
-
-    /**
-     * WAP payment (OutputStream compatible, with application authorization)
-     *
-     * @param model     the request parameters
-     * @param returnUrl the synchronous notification URL
-     * @param notifyUrl the asynchronous notification URL
-     * @param authToken the application authorization token
-     * @return the HTML form for WAP payment
-     */
-    public String wapPayByOutputWithToken(
-            Map<String, String> model,
-            String returnUrl,
-            String notifyUrl,
-            String authToken) {
-        return buildWapPay(model, returnUrl, notifyUrl, authToken);
-    }
-
-    /**
-     * Unified payment transaction (barcode, sound wave payment)
-     *
-     * @param model     the request parameters
-     * @param notifyUrl the asynchronous notification URL
-     * @return the API response
-     */
-    public Map<String, Object> tradePay(Map<String, String> model, String notifyUrl) {
-        return executeRequest(model, notifyUrl, null, "alipay.trade.pay");
-    }
-
-    /**
-     * Unified payment transaction (certificate mode)
-     *
-     * @param model     the request parameters
-     * @param notifyUrl the asynchronous notification URL
-     * @return the API response
-     */
-    public Map<String, Object> tradePayWithCert(Map<String, String> model, String notifyUrl) {
-        return executeRequest(true, model, notifyUrl, null, "alipay.trade.pay");
-    }
-
-    /**
-     * Unified payment transaction with application authorization
-     *
-     * @param model     the request parameters
-     * @param notifyUrl the asynchronous notification URL
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> tradePayWithToken(Map<String, String> model, String notifyUrl, String authToken) {
-        return executeRequest(model, notifyUrl, authToken, "alipay.trade.pay");
-    }
-
-    /**
-     * Unified payment transaction (certificate mode, with application authorization)
-     *
-     * @param model     the request parameters
-     * @param notifyUrl the asynchronous notification URL
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> tradePayWithCertAndToken(Map<String, String> model, String notifyUrl, String authToken) {
-        return executeRequest(true, model, notifyUrl, authToken, "alipay.trade.pay");
-    }
-
-    /**
-     * Unified offline transaction pre-create (QR code payment)
-     *
-     * @param model     the request parameters
-     * @param notifyUrl the asynchronous notification URL
-     * @return the API response
-     */
-    public Map<String, Object> tradePrecreate(Map<String, String> model, String notifyUrl) {
-        return executeRequest(model, notifyUrl, null, "alipay.trade.precreate");
-    }
-
-    /**
-     * Unified offline transaction pre-create (certificate mode)
-     *
-     * @param model     the request parameters
-     * @param notifyUrl the asynchronous notification URL
-     * @return the API response
-     */
-    public Map<String, Object> tradePrecreateWithCert(Map<String, String> model, String notifyUrl) {
-        return executeRequest(true, model, notifyUrl, null, "alipay.trade.precreate");
-    }
-
-    /**
-     * Unified offline transaction pre-create with application authorization
-     *
-     * @param model     the request parameters
-     * @param notifyUrl the asynchronous notification URL
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> tradePrecreateWithToken(Map<String, String> model, String notifyUrl, String authToken) {
-        return executeRequest(model, notifyUrl, authToken, "alipay.trade.precreate");
-    }
-
-    /**
-     * Unified offline transaction pre-create (certificate mode, with application authorization)
-     *
-     * @param model     the request parameters
-     * @param notifyUrl the asynchronous notification URL
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> tradePrecreateWithCertAndToken(
-            Map<String, String> model,
-            String notifyUrl,
-            String authToken) {
-        return executeRequest(true, model, notifyUrl, authToken, "alipay.trade.precreate");
-    }
-
-    /**
-     * Single transfer to Alipay account
+     * Face enrollment
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> transfer(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.trans.toaccount.transfer");
+    public Map<String, Object> authenticationCustomerFaceManageCreate(Map<String, String> model) {
+        return executeRequest(model, null, null, "zoloz.authentication.customer.facemanage.create");
     }
 
     /**
-     * Single transfer to Alipay account (certificate mode)
+     * Face enrollment (certificate mode)
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> transferWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.trans.toaccount.transfer");
+    public Map<String, Object> authenticationCustomerFaceManageCreateWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "zoloz.authentication.customer.facemanage.create");
     }
 
     /**
-     * Transfer query
+     * Face removal
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> transferQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.trans.order.query");
+    public Map<String, Object> authenticationCustomerFaceManageDelete(Map<String, String> model) {
+        return executeRequest(model, null, null, "zoloz.authentication.customer.facemanage.delete");
     }
 
     /**
-     * Transfer query (certificate mode)
+     * Face removal (certificate mode)
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> transferQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.trans.order.query");
+    public Map<String, Object> authenticationCustomerFaceManageDeleteWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "zoloz.authentication.customer.facemanage.delete");
     }
 
     /**
-     * Unified transfer
-     *
-     * @param model     the request parameters
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> uniTransfer(Map<String, String> model, String authToken) {
-        return executeRequest(model, null, authToken, "alipay.fund.trans.uni.transfer");
-    }
-
-    /**
-     * Unified transfer (certificate mode)
-     *
-     * @param model     the request parameters
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> uniTransferWithCert(Map<String, String> model, String authToken) {
-        return executeRequest(true, model, null, authToken, "alipay.fund.trans.uni.transfer");
-    }
-
-    /**
-     * Transfer business document query
-     *
-     * @param model     the request parameters
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> transCommonQuery(Map<String, String> model, String authToken) {
-        return executeRequest(model, null, authToken, "alipay.fund.trans.common.query");
-    }
-
-    /**
-     * Transfer business document query (certificate mode)
-     *
-     * @param model     the request parameters
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> transCommonQueryWithCert(Map<String, String> model, String authToken) {
-        return executeRequest(true, model, null, authToken, "alipay.fund.trans.common.query");
-    }
-
-    /**
-     * Alipay fund account asset query
-     *
-     * @param model     the request parameters
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> accountQuery(Map<String, String> model, String authToken) {
-        return executeRequest(model, null, authToken, "alipay.fund.account.query");
-    }
-
-    /**
-     * Alipay fund account asset query (certificate mode)
-     *
-     * @param model     the request parameters
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> accountQueryWithCert(Map<String, String> model, String authToken) {
-        return executeRequest(true, model, null, authToken, "alipay.fund.account.query");
-    }
-
-    /**
-     * Unified offline transaction query
+     * Face ftoken query
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> tradeQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.trade.query");
+    public Map<String, Object> authenticationCustomerFtokenQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "zoloz.authentication.customer.ftoken.query");
     }
 
     /**
-     * Unified offline transaction query (certificate mode)
+     * Face ftoken query (certificate mode)
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> tradeQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.trade.query");
+    public Map<String, Object> authenticationCustomerFtokenQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "zoloz.authentication.customer.ftoken.query");
     }
 
     /**
-     * Unified offline transaction query with application authorization
+     * Face customer smile pay initialize (to invoke zim)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authenticationCustomerSmilePayInitialize(Map<String, String> model) {
+        return executeRequest(model, null, null, "zoloz.authentication.customer.smilepay.initialize");
+    }
+
+    /**
+     * Face customer smile pay initialize (certificate mode, to invoke zim)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authenticationCustomerSmilePayInitializeWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "zoloz.authentication.customer.smilepay.initialize");
+    }
+
+    /**
+     * Face smile pay initialize
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authenticationSmilePayInitialize(Map<String, String> model) {
+        return executeRequest(model, null, null, "zoloz.authentication.smilepay.initialize");
+    }
+
+    /**
+     * Face smile pay initialize (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authenticationSmilePayInitializeWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "zoloz.authentication.smilepay.initialize");
+    }
+
+    /**
+     * Fund authorization cancel
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authOperationCancel(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.auth.operation.cancel");
+    }
+
+    /**
+     * Fund authorization cancel (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authOperationCancelWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.auth.operation.cancel");
+    }
+
+    /**
+     * Fund authorization operation detail query
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authOperationDetailQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.auth.operation.detail.query");
+    }
+
+    /**
+     * Fund authorization operation detail query (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authOperationDetailQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.auth.operation.detail.query");
+    }
+
+    /**
+     * Fund pre-authorization freeze
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authOrderFreeze(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.auth.order.freeze");
+    }
+
+    /**
+     * Fund pre-authorization freeze (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authOrderFreezeWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.auth.order.freeze");
+    }
+
+    /**
+     * Fund authorization unfreeze
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authOrderUnfreeze(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.auth.order.unfreeze");
+    }
+
+    /**
+     * Fund authorization unfreeze (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authOrderUnfreezeWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.auth.order.unfreeze");
+    }
+
+    /**
+     * Fund pre-authorization voucher create
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authOrderVoucherCreate(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.auth.order.voucher.create");
+    }
+
+    /**
+     * Fund pre-authorization voucher create (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> authOrderVoucherCreateWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.auth.order.voucher.create");
+    }
+
+    /**
+     * Batch transfer
+     *
+     * @param params     the request parameters
+     * @param privateKey the private key
+     * @param signType   the signature type
+     * @return the signed parameters
+     */
+    public Map<String, String> batchTrans(Map<String, String> params, String privateKey, String signType) {
+        params.put("service", "batch_trans_notify");
+        params.put("_input_charset", Charset.DEFAULT_UTF_8);
+        params.put("pay_date", DateKit.format(new Date(), "YYYYMMDD"));
+        return AliPayBuilder.buildRequestPara(params, privateKey, signType);
+    }
+
+    /**
+     * Queries the bill download URL
+     *
+     * @param model the request parameters
+     * @return the bill download URL
+     */
+    public String billDownloadUrl(Map<String, String> model) {
+        Map<String, Object> response = executeRequest(
+                model,
+                null,
+                null,
+                "alipay.data.dataservice.bill.downloadurl.query");
+        return (String) response.get("bill_download_url");
+    }
+
+    /**
+     * Queries the bill download URL
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> billDownloadUrlQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.data.dataservice.bill.downloadurl.query");
+    }
+
+    /**
+     * Queries the bill download URL (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> billDownloadUrlQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.data.dataservice.bill.downloadurl.query");
+    }
+
+    /**
+     * Queries the bill download URL (certificate mode, with application authorization)
      *
      * @param model     the request parameters
      * @param authToken the application authorization token
      * @return the API response
      */
-    public Map<String, Object> tradeQueryWithToken(Map<String, String> model, String authToken) {
-        return executeRequest(model, null, authToken, "alipay.trade.query");
+    public Map<String, Object> billDownloadUrlQueryWithCertAndToken(Map<String, String> model, String authToken) {
+        return executeRequest(true, model, null, authToken, "alipay.data.dataservice.bill.downloadurl.query");
+    }
+
+    /**
+     * Queries the bill download URL with application authorization
+     *
+     * @param model     the request parameters
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> billDownloadUrlQueryWithToken(Map<String, String> model, String authToken) {
+        return executeRequest(model, null, authToken, "alipay.data.dataservice.bill.downloadurl.query");
+    }
+
+    /**
+     * Queries the bill download URL (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the bill download URL
+     */
+    public String billDownloadUrlWithCert(Map<String, String> model) {
+        Map<String, Object> response = executeRequest(
+                true,
+                model,
+                null,
+                null,
+                "alipay.data.dataservice.bill.downloadurl.query");
+        return (String) response.get("bill_download_url");
+    }
+
+    /**
+     * Ecosystem incentive project ISV contract signing
+     *
+     * @return the API response
+     */
+    public Map<String, Object> commerceAdContractSign() {
+        return executeRequest(new HashMap<>(), null, null, "alipay.commerce.ad.contract.sign");
+    }
+
+    /**
+     * Ecosystem incentive project ISV contract signing (certificate mode)
+     *
+     * @return the API response
+     */
+    public Map<String, Object> commerceAdContractSignWithCert() {
+        return executeRequest(true, new HashMap<>(), null, null, "alipay.commerce.ad.contract.sign");
+    }
+
+    /**
+     * Household bill payment query
+     *
+     * @param orderType       the Alipay order type
+     * @param merchantOrderNo the business serial number
+     * @return the API response
+     */
+    public Map<String, Object> ebppBillGet(String orderType, String merchantOrderNo) {
+        Map<String, String> model = new HashMap<>();
+        model.put("order_type", orderType);
+        model.put("merchant_order_no", merchantOrderNo);
+        return executeRequest(model, null, null, "alipay.ebpp.bill.get");
+    }
+
+    /**
+     * Household bill payment query (certificate mode)
+     *
+     * @param orderType       the Alipay order type
+     * @param merchantOrderNo the business serial number
+     * @return the API response
+     */
+    public Map<String, Object> ebppBillGetWithCert(String orderType, String merchantOrderNo) {
+        Map<String, String> model = new HashMap<>();
+        model.put("order_type", orderType);
+        model.put("merchant_order_no", merchantOrderNo);
+        return executeRequest(true, model, null, null, "alipay.ebpp.bill.get");
+    }
+
+    /**
+     * Red packet operation query
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOperationQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.coupon.operation.query");
+    }
+
+    /**
+     * Red packet operation query (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOperationQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.coupon.operation.query");
+    }
+
+    /**
+     * Red packet agreement payment
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOrderAgreementPay(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.coupon.order.agreement.pay");
+    }
+
+    /**
+     * Red packet agreement payment (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOrderAgreementPayWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.coupon.order.agreement.pay");
+    }
+
+    /**
+     * Red packet wireless payment
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOrderAppPay(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.coupon.order.app.pay");
+    }
+
+    /**
+     * Red packet wireless payment (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOrderAppPayWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.coupon.order.app.pay");
+    }
+
+    /**
+     * Red packet disburse
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOrderDisburse(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.coupon.order.disburse");
+    }
+
+    /**
+     * Red packet disburse (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOrderDisburseWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.coupon.order.disburse");
+    }
+
+    /**
+     * Red packet page payment
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOrderPagePay(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.coupon.order.page.pay");
+    }
+
+    /**
+     * Red packet page payment (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOrderPagePayWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.coupon.order.page.pay");
+    }
+
+    /**
+     * Red packet refund
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOrderRefund(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.coupon.order.refund");
+    }
+
+    /**
+     * Red packet refund (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> fundCouponOrderRefundWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.coupon.order.refund");
+    }
+
+    /**
+     * Application authorization URL assembly
+     *
+     * @param appId       the application ID
+     * @param redirectUri the callback URI
+     * @return the application authorization URL
+     * @throws java.io.UnsupportedEncodingException if encoding is not supported
+     */
+    public String getOauth2Url(String appId, String redirectUri) throws UnsupportedEncodingException {
+        return new StringBuffer().append("https://openauth.alipay.com/oauth2/appToAppAuth.htm?app_id=").append(appId)
+                .append("&redirect_uri=").append(URLEncoder.encode(redirectUri, Charset.UTF_8)).toString();
+    }
+
+    /**
+     * Gets the API request URL
+     *
+     * @return the complete API request URL
+     */
+    public String getUrl() {
+        return getUrl(this.complex);
+    }
+
+    /**
+     * Gets the API request URL
+     *
+     * @param complex the payment API interface enumeration
+     * @return the complete API request URL
+     */
+    public String getUrl(Complex complex) {
+        return (complex.isSandbox() ? Registry.ALIPAY.sandbox() : Registry.ALIPAY.service()).concat(complex.method());
+    }
+
+    /**
+     * H5 face recognition initialization
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> identificationUserWebInit(Map<String, String> model) {
+        return executeRequest(model, null, null, "zoloz.identification.user.web.initialize");
+    }
+
+    /**
+     * H5 face recognition initialization (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> identificationUserWebInitWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "zoloz.identification.user.web.initialize");
+    }
+
+    /**
+     * H5 face recognition query
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> identificationUserWebQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "zoloz.identification.user.web.query");
+    }
+
+    /**
+     * H5 face recognition query (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> identificationUserWebQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "zoloz.identification.user.web.query");
+    }
+
+    /**
+     * Metro ticket code refund
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> metroRefund(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.commerce.cityfacilitator.voucher.refund");
+    }
+
+    /**
+     * Metro ticket code refund (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> metroRefundWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.commerce.cityfacilitator.voucher.refund");
+    }
+
+    /**
+     * Exchanges app_auth_code for app_auth_token
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> openAuthTokenApp(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.open.auth.token.app");
+    }
+
+    /**
+     * Queries authorization information
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> openAuthTokenAppQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.open.auth.token.app.query");
+    }
+
+    /**
+     * Queries authorization information (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> openAuthTokenAppQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.open.auth.token.app.query");
+    }
+
+    /**
+     * Exchanges app_auth_code for app_auth_token (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> openAuthTokenAppWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.open.auth.token.app");
+    }
+
+    /**
+     * Metro station data query
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> stationQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.commerce.cityfacilitator.station.query");
+    }
+
+    /**
+     * Metro station data query (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> stationQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.commerce.cityfacilitator.station.query");
     }
 
     /**
@@ -504,172 +827,6 @@ public class AliPayProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Unified transaction refund
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> tradeRefund(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.trade.refund");
-    }
-
-    /**
-     * Unified transaction refund (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> tradeRefundWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.trade.refund");
-    }
-
-    /**
-     * Unified transaction refund with application authorization
-     *
-     * @param model     the request parameters
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> tradeRefundWithToken(Map<String, String> model, String authToken) {
-        return executeRequest(model, null, authToken, "alipay.trade.refund");
-    }
-
-    /**
-     * Unified refund page
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> tradePageRefund(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.trade.page.refund");
-    }
-
-    /**
-     * Unified refund page (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> tradePageRefundWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.trade.page.refund");
-    }
-
-    /**
-     * Unified refund page with application authorization
-     *
-     * @param model     the request parameters
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> tradePageRefundWithToken(Map<String, String> model, String authToken) {
-        return executeRequest(model, null, authToken, "alipay.trade.page.refund");
-    }
-
-    /**
-     * Unified transaction refund query
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> tradeRefundQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.trade.fastpay.refund.query");
-    }
-
-    /**
-     * Unified transaction refund query (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> tradeRefundQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.trade.fastpay.refund.query");
-    }
-
-    /**
-     * Unified transaction refund query with application authorization
-     *
-     * @param model     the request parameters
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> tradeRefundQueryWithToken(Map<String, String> model, String authToken) {
-        return executeRequest(model, null, authToken, "alipay.trade.fastpay.refund.query");
-    }
-
-    /**
-     * Queries the bill download URL
-     *
-     * @param model the request parameters
-     * @return the bill download URL
-     */
-    public String billDownloadUrl(Map<String, String> model) {
-        Map<String, Object> response = executeRequest(
-                model,
-                null,
-                null,
-                "alipay.data.dataservice.bill.downloadurl.query");
-        return (String) response.get("bill_download_url");
-    }
-
-    /**
-     * Queries the bill download URL (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the bill download URL
-     */
-    public String billDownloadUrlWithCert(Map<String, String> model) {
-        Map<String, Object> response = executeRequest(
-                true,
-                model,
-                null,
-                null,
-                "alipay.data.dataservice.bill.downloadurl.query");
-        return (String) response.get("bill_download_url");
-    }
-
-    /**
-     * Queries the bill download URL
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> billDownloadUrlQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.data.dataservice.bill.downloadurl.query");
-    }
-
-    /**
-     * Queries the bill download URL (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> billDownloadUrlQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.data.dataservice.bill.downloadurl.query");
-    }
-
-    /**
-     * Queries the bill download URL with application authorization
-     *
-     * @param model     the request parameters
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> billDownloadUrlQueryWithToken(Map<String, String> model, String authToken) {
-        return executeRequest(model, null, authToken, "alipay.data.dataservice.bill.downloadurl.query");
-    }
-
-    /**
-     * Queries the bill download URL (certificate mode, with application authorization)
-     *
-     * @param model     the request parameters
-     * @param authToken the application authorization token
-     * @return the API response
-     */
-    public Map<String, Object> billDownloadUrlQueryWithCertAndToken(Map<String, String> model, String authToken) {
-        return executeRequest(true, model, null, authToken, "alipay.data.dataservice.bill.downloadurl.query");
-    }
-
-    /**
      * Unified transaction settlement
      *
      * @param model     the request parameters
@@ -713,32 +870,6 @@ public class AliPayProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * PC website payment with specified method
-     *
-     * @param method    GET/POST
-     * @param model     the request parameters
-     * @param notifyUrl the asynchronous notification URL
-     * @param returnUrl the synchronous notification URL
-     * @return the HTML form or URL
-     */
-    public String tradePageWithMethod(String method, Map<String, String> model, String notifyUrl, String returnUrl) {
-        return buildPagePay(method, model, notifyUrl, returnUrl, null);
-    }
-
-    /**
-     * PC website payment with application authorization
-     *
-     * @param model     the request parameters
-     * @param notifyUrl the asynchronous notification URL
-     * @param returnUrl the synchronous notification URL
-     * @param authToken the application authorization token
-     * @return the HTML form
-     */
-    public String tradePageWithToken(Map<String, String> model, String notifyUrl, String returnUrl, String authToken) {
-        return buildPagePay(Http.Method.POST.value(), model, notifyUrl, returnUrl, authToken);
-    }
-
-    /**
      * PC website payment (OutputStream compatible)
      *
      * @param model     the request parameters
@@ -770,557 +901,268 @@ public class AliPayProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Fund pre-authorization freeze
+     * Unified refund page
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> authOrderFreeze(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.auth.order.freeze");
+    public Map<String, Object> tradePageRefund(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.trade.page.refund");
     }
 
     /**
-     * Fund pre-authorization freeze (certificate mode)
+     * Unified refund page (certificate mode)
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> authOrderFreezeWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.auth.order.freeze");
+    public Map<String, Object> tradePageRefundWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.trade.page.refund");
     }
 
     /**
-     * Fund authorization unfreeze
+     * Unified refund page with application authorization
+     *
+     * @param model     the request parameters
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> tradePageRefundWithToken(Map<String, String> model, String authToken) {
+        return executeRequest(model, null, authToken, "alipay.trade.page.refund");
+    }
+
+    /**
+     * PC website payment with specified method
+     *
+     * @param method    GET/POST
+     * @param model     the request parameters
+     * @param notifyUrl the asynchronous notification URL
+     * @param returnUrl the synchronous notification URL
+     * @return the HTML form or URL
+     */
+    public String tradePageWithMethod(String method, Map<String, String> model, String notifyUrl, String returnUrl) {
+        return buildPagePay(method, model, notifyUrl, returnUrl, null);
+    }
+
+    /**
+     * PC website payment with application authorization
+     *
+     * @param model     the request parameters
+     * @param notifyUrl the asynchronous notification URL
+     * @param returnUrl the synchronous notification URL
+     * @param authToken the application authorization token
+     * @return the HTML form
+     */
+    public String tradePageWithToken(Map<String, String> model, String notifyUrl, String returnUrl, String authToken) {
+        return buildPagePay(Http.Method.POST.value(), model, notifyUrl, returnUrl, authToken);
+    }
+
+    /**
+     * Unified payment transaction (barcode, sound wave payment)
+     *
+     * @param model     the request parameters
+     * @param notifyUrl the asynchronous notification URL
+     * @return the API response
+     */
+    public Map<String, Object> tradePay(Map<String, String> model, String notifyUrl) {
+        return executeRequest(model, notifyUrl, null, "alipay.trade.pay");
+    }
+
+    /**
+     * Unified payment transaction (certificate mode)
+     *
+     * @param model     the request parameters
+     * @param notifyUrl the asynchronous notification URL
+     * @return the API response
+     */
+    public Map<String, Object> tradePayWithCert(Map<String, String> model, String notifyUrl) {
+        return executeRequest(true, model, notifyUrl, null, "alipay.trade.pay");
+    }
+
+    /**
+     * Unified payment transaction (certificate mode, with application authorization)
+     *
+     * @param model     the request parameters
+     * @param notifyUrl the asynchronous notification URL
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> tradePayWithCertAndToken(Map<String, String> model, String notifyUrl, String authToken) {
+        return executeRequest(true, model, notifyUrl, authToken, "alipay.trade.pay");
+    }
+
+    /**
+     * Unified payment transaction with application authorization
+     *
+     * @param model     the request parameters
+     * @param notifyUrl the asynchronous notification URL
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> tradePayWithToken(Map<String, String> model, String notifyUrl, String authToken) {
+        return executeRequest(model, notifyUrl, authToken, "alipay.trade.pay");
+    }
+
+    /**
+     * Unified offline transaction pre-create (QR code payment)
+     *
+     * @param model     the request parameters
+     * @param notifyUrl the asynchronous notification URL
+     * @return the API response
+     */
+    public Map<String, Object> tradePrecreate(Map<String, String> model, String notifyUrl) {
+        return executeRequest(model, notifyUrl, null, "alipay.trade.precreate");
+    }
+
+    /**
+     * Unified offline transaction pre-create (certificate mode)
+     *
+     * @param model     the request parameters
+     * @param notifyUrl the asynchronous notification URL
+     * @return the API response
+     */
+    public Map<String, Object> tradePrecreateWithCert(Map<String, String> model, String notifyUrl) {
+        return executeRequest(true, model, notifyUrl, null, "alipay.trade.precreate");
+    }
+
+    /**
+     * Unified offline transaction pre-create (certificate mode, with application authorization)
+     *
+     * @param model     the request parameters
+     * @param notifyUrl the asynchronous notification URL
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> tradePrecreateWithCertAndToken(
+            Map<String, String> model,
+            String notifyUrl,
+            String authToken) {
+        return executeRequest(true, model, notifyUrl, authToken, "alipay.trade.precreate");
+    }
+
+    /**
+     * Unified offline transaction pre-create with application authorization
+     *
+     * @param model     the request parameters
+     * @param notifyUrl the asynchronous notification URL
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> tradePrecreateWithToken(Map<String, String> model, String notifyUrl, String authToken) {
+        return executeRequest(model, notifyUrl, authToken, "alipay.trade.precreate");
+    }
+
+    /**
+     * Unified offline transaction query
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> authOrderUnfreeze(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.auth.order.unfreeze");
+    public Map<String, Object> tradeQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.trade.query");
     }
 
     /**
-     * Fund authorization unfreeze (certificate mode)
+     * Unified offline transaction query (certificate mode)
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> authOrderUnfreezeWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.auth.order.unfreeze");
+    public Map<String, Object> tradeQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.trade.query");
     }
 
     /**
-     * Fund pre-authorization voucher create
+     * Unified offline transaction query with application authorization
+     *
+     * @param model     the request parameters
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> tradeQueryWithToken(Map<String, String> model, String authToken) {
+        return executeRequest(model, null, authToken, "alipay.trade.query");
+    }
+
+    /**
+     * Unified transaction refund
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> authOrderVoucherCreate(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.auth.order.voucher.create");
+    public Map<String, Object> tradeRefund(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.trade.refund");
     }
 
     /**
-     * Fund pre-authorization voucher create (certificate mode)
+     * Unified transaction refund query
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> authOrderVoucherCreateWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.auth.order.voucher.create");
+    public Map<String, Object> tradeRefundQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.trade.fastpay.refund.query");
     }
 
     /**
-     * Fund authorization cancel
+     * Unified transaction refund query (certificate mode)
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> authOperationCancel(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.auth.operation.cancel");
+    public Map<String, Object> tradeRefundQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.trade.fastpay.refund.query");
     }
 
     /**
-     * Fund authorization cancel (certificate mode)
+     * Unified transaction refund query with application authorization
+     *
+     * @param model     the request parameters
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> tradeRefundQueryWithToken(Map<String, String> model, String authToken) {
+        return executeRequest(model, null, authToken, "alipay.trade.fastpay.refund.query");
+    }
+
+    /**
+     * Unified transaction refund (certificate mode)
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> authOperationCancelWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.auth.operation.cancel");
+    public Map<String, Object> tradeRefundWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.trade.refund");
     }
 
     /**
-     * Fund authorization operation detail query
+     * Unified transaction refund with application authorization
+     *
+     * @param model     the request parameters
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> tradeRefundWithToken(Map<String, String> model, String authToken) {
+        return executeRequest(model, null, authToken, "alipay.trade.refund");
+    }
+
+    /**
+     * Royalty relation batch query
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> authOperationDetailQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.auth.operation.detail.query");
+    public Map<String, Object> tradeRoyaltyRelationBatchQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.trade.royalty.relation.batchquery");
     }
 
     /**
-     * Fund authorization operation detail query (certificate mode)
+     * Royalty relation batch query (certificate mode)
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> authOperationDetailQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.auth.operation.detail.query");
-    }
-
-    /**
-     * Red packet wireless payment
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOrderAppPay(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.coupon.order.app.pay");
-    }
-
-    /**
-     * Red packet wireless payment (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOrderAppPayWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.coupon.order.app.pay");
-    }
-
-    /**
-     * Red packet page payment
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOrderPagePay(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.coupon.order.page.pay");
-    }
-
-    /**
-     * Red packet page payment (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOrderPagePayWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.coupon.order.page.pay");
-    }
-
-    /**
-     * Red packet agreement payment
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOrderAgreementPay(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.coupon.order.agreement.pay");
-    }
-
-    /**
-     * Red packet agreement payment (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOrderAgreementPayWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.coupon.order.agreement.pay");
-    }
-
-    /**
-     * Red packet disburse
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOrderDisburse(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.coupon.order.disburse");
-    }
-
-    /**
-     * Red packet disburse (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOrderDisburseWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.coupon.order.disburse");
-    }
-
-    /**
-     * Red packet refund
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOrderRefund(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.coupon.order.refund");
-    }
-
-    /**
-     * Red packet refund (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOrderRefundWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.coupon.order.refund");
-    }
-
-    /**
-     * Red packet operation query
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOperationQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.fund.coupon.operation.query");
-    }
-
-    /**
-     * Red packet operation query (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> fundCouponOperationQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.fund.coupon.operation.query");
-    }
-
-    /**
-     * Application authorization URL assembly
-     *
-     * @param appId       the application ID
-     * @param redirectUri the callback URI
-     * @return the application authorization URL
-     * @throws java.io.UnsupportedEncodingException if encoding is not supported
-     */
-    public String getOauth2Url(String appId, String redirectUri) throws UnsupportedEncodingException {
-        return new StringBuffer().append("https://openauth.alipay.com/oauth2/appToAppAuth.htm?app_id=").append(appId)
-                .append("&redirect_uri=").append(URLEncoder.encode(redirectUri, Charset.UTF_8)).toString();
-    }
-
-    /**
-     * Exchanges app_auth_code for app_auth_token
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> openAuthTokenApp(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.open.auth.token.app");
-    }
-
-    /**
-     * Exchanges app_auth_code for app_auth_token (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> openAuthTokenAppWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.open.auth.token.app");
-    }
-
-    /**
-     * Queries authorization information
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> openAuthTokenAppQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.open.auth.token.app.query");
-    }
-
-    /**
-     * Queries authorization information (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> openAuthTokenAppQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.open.auth.token.app.query");
-    }
-
-    /**
-     * Metro ticket code generation
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> voucherGenerate(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.commerce.cityfacilitator.voucher.generate");
-    }
-
-    /**
-     * Metro ticket code generation (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> voucherGenerateWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.commerce.cityfacilitator.voucher.generate");
-    }
-
-    /**
-     * Metro ticket code refund
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> metroRefund(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.commerce.cityfacilitator.voucher.refund");
-    }
-
-    /**
-     * Metro ticket code refund (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> metroRefundWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.commerce.cityfacilitator.voucher.refund");
-    }
-
-    /**
-     * Metro station data query
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> stationQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.commerce.cityfacilitator.station.query");
-    }
-
-    /**
-     * Metro station data query (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> stationQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.commerce.cityfacilitator.station.query");
-    }
-
-    /**
-     * Verification code batch query
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> voucherBatchQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.commerce.cityfacilitator.voucher.batchquery");
-    }
-
-    /**
-     * Verification code batch query (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> voucherBatchQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.commerce.cityfacilitator.voucher.batchquery");
-    }
-
-    /**
-     * Batch transfer
-     *
-     * @param params     the request parameters
-     * @param privateKey the private key
-     * @param signType   the signature type
-     * @return the signed parameters
-     */
-    public Map<String, String> batchTrans(Map<String, String> params, String privateKey, String signType) {
-        params.put("service", "batch_trans_notify");
-        params.put("_input_charset", Charset.DEFAULT_UTF_8);
-        params.put("pay_date", DateKit.format(new Date(), "YYYYMMDD"));
-        return AliPayBuilder.buildRequestPara(params, privateKey, signType);
-    }
-
-    /**
-     * Household bill payment query
-     *
-     * @param orderType       the Alipay order type
-     * @param merchantOrderNo the business serial number
-     * @return the API response
-     */
-    public Map<String, Object> ebppBillGet(String orderType, String merchantOrderNo) {
-        Map<String, String> model = new HashMap<>();
-        model.put("order_type", orderType);
-        model.put("merchant_order_no", merchantOrderNo);
-        return executeRequest(model, null, null, "alipay.ebpp.bill.get");
-    }
-
-    /**
-     * Household bill payment query (certificate mode)
-     *
-     * @param orderType       the Alipay order type
-     * @param merchantOrderNo the business serial number
-     * @return the API response
-     */
-    public Map<String, Object> ebppBillGetWithCert(String orderType, String merchantOrderNo) {
-        Map<String, String> model = new HashMap<>();
-        model.put("order_type", orderType);
-        model.put("merchant_order_no", merchantOrderNo);
-        return executeRequest(true, model, null, null, "alipay.ebpp.bill.get");
-    }
-
-    /**
-     * H5 face recognition initialization
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> identificationUserWebInit(Map<String, String> model) {
-        return executeRequest(model, null, null, "zoloz.identification.user.web.initialize");
-    }
-
-    /**
-     * H5 face recognition initialization (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> identificationUserWebInitWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "zoloz.identification.user.web.initialize");
-    }
-
-    /**
-     * H5 face recognition query
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> identificationUserWebQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "zoloz.identification.user.web.query");
-    }
-
-    /**
-     * H5 face recognition query (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> identificationUserWebQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "zoloz.identification.user.web.query");
-    }
-
-    /**
-     * Face enrollment
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> authenticationCustomerFaceManageCreate(Map<String, String> model) {
-        return executeRequest(model, null, null, "zoloz.authentication.customer.facemanage.create");
-    }
-
-    /**
-     * Face enrollment (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> authenticationCustomerFaceManageCreateWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "zoloz.authentication.customer.facemanage.create");
-    }
-
-    /**
-     * Face removal
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> authenticationCustomerFaceManageDelete(Map<String, String> model) {
-        return executeRequest(model, null, null, "zoloz.authentication.customer.facemanage.delete");
-    }
-
-    /**
-     * Face removal (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> authenticationCustomerFaceManageDeleteWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "zoloz.authentication.customer.facemanage.delete");
-    }
-
-    /**
-     * Face ftoken query
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> authenticationCustomerFtokenQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "zoloz.authentication.customer.ftoken.query");
-    }
-
-    /**
-     * Face ftoken query (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> authenticationCustomerFtokenQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "zoloz.authentication.customer.ftoken.query");
-    }
-
-    /**
-     * Face smile pay initialize
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> authenticationSmilePayInitialize(Map<String, String> model) {
-        return executeRequest(model, null, null, "zoloz.authentication.smilepay.initialize");
-    }
-
-    /**
-     * Face smile pay initialize (certificate mode)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> authenticationSmilePayInitializeWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "zoloz.authentication.smilepay.initialize");
-    }
-
-    /**
-     * Face customer smile pay initialize (to invoke zim)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> authenticationCustomerSmilePayInitialize(Map<String, String> model) {
-        return executeRequest(model, null, null, "zoloz.authentication.customer.smilepay.initialize");
-    }
-
-    /**
-     * Face customer smile pay initialize (certificate mode, to invoke zim)
-     *
-     * @param model the request parameters
-     * @return the API response
-     */
-    public Map<String, Object> authenticationCustomerSmilePayInitializeWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "zoloz.authentication.customer.smilepay.initialize");
-    }
-
-    /**
-     * Ecosystem incentive project ISV contract signing
-     *
-     * @return the API response
-     */
-    public Map<String, Object> commerceAdContractSign() {
-        return executeRequest(new HashMap<>(), null, null, "alipay.commerce.ad.contract.sign");
-    }
-
-    /**
-     * Ecosystem incentive project ISV contract signing (certificate mode)
-     *
-     * @return the API response
-     */
-    public Map<String, Object> commerceAdContractSignWithCert() {
-        return executeRequest(true, new HashMap<>(), null, null, "alipay.commerce.ad.contract.sign");
+    public Map<String, Object> tradeRoyaltyRelationBatchQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.trade.royalty.relation.batchquery");
     }
 
     /**
@@ -1364,23 +1206,181 @@ public class AliPayProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Royalty relation batch query
+     * Transfer business document query
      *
-     * @param model the request parameters
+     * @param model     the request parameters
+     * @param authToken the application authorization token
      * @return the API response
      */
-    public Map<String, Object> tradeRoyaltyRelationBatchQuery(Map<String, String> model) {
-        return executeRequest(model, null, null, "alipay.trade.royalty.relation.batchquery");
+    public Map<String, Object> transCommonQuery(Map<String, String> model, String authToken) {
+        return executeRequest(model, null, authToken, "alipay.fund.trans.common.query");
     }
 
     /**
-     * Royalty relation batch query (certificate mode)
+     * Transfer business document query (certificate mode)
+     *
+     * @param model     the request parameters
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> transCommonQueryWithCert(Map<String, String> model, String authToken) {
+        return executeRequest(true, model, null, authToken, "alipay.fund.trans.common.query");
+    }
+
+    /**
+     * Single transfer to Alipay account
      *
      * @param model the request parameters
      * @return the API response
      */
-    public Map<String, Object> tradeRoyaltyRelationBatchQueryWithCert(Map<String, String> model) {
-        return executeRequest(true, model, null, null, "alipay.trade.royalty.relation.batchquery");
+    public Map<String, Object> transfer(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.trans.toaccount.transfer");
+    }
+
+    /**
+     * Transfer query
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> transferQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.fund.trans.order.query");
+    }
+
+    /**
+     * Transfer query (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> transferQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.trans.order.query");
+    }
+
+    /**
+     * Single transfer to Alipay account (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> transferWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.fund.trans.toaccount.transfer");
+    }
+
+    /**
+     * Unified transfer
+     *
+     * @param model     the request parameters
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> uniTransfer(Map<String, String> model, String authToken) {
+        return executeRequest(model, null, authToken, "alipay.fund.trans.uni.transfer");
+    }
+
+    /**
+     * Unified transfer (certificate mode)
+     *
+     * @param model     the request parameters
+     * @param authToken the application authorization token
+     * @return the API response
+     */
+    public Map<String, Object> uniTransferWithCert(Map<String, String> model, String authToken) {
+        return executeRequest(true, model, null, authToken, "alipay.fund.trans.uni.transfer");
+    }
+
+    /**
+     * Verification code batch query
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> voucherBatchQuery(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.commerce.cityfacilitator.voucher.batchquery");
+    }
+
+    /**
+     * Verification code batch query (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> voucherBatchQueryWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.commerce.cityfacilitator.voucher.batchquery");
+    }
+
+    /**
+     * Metro ticket code generation
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> voucherGenerate(Map<String, String> model) {
+        return executeRequest(model, null, null, "alipay.commerce.cityfacilitator.voucher.generate");
+    }
+
+    /**
+     * Metro ticket code generation (certificate mode)
+     *
+     * @param model the request parameters
+     * @return the API response
+     */
+    public Map<String, Object> voucherGenerateWithCert(Map<String, String> model) {
+        return executeRequest(true, model, null, null, "alipay.commerce.cityfacilitator.voucher.generate");
+    }
+
+    /**
+     * WAP payment
+     *
+     * @param model     the request parameters
+     * @param returnUrl the synchronous notification URL
+     * @param notifyUrl the asynchronous notification URL
+     * @return the HTML form for WAP payment
+     */
+    public String wapPay(Map<String, String> model, String returnUrl, String notifyUrl) {
+        return buildWapPay(model, returnUrl, notifyUrl, null);
+    }
+
+    /**
+     * WAP payment (OutputStream compatible)
+     *
+     * @param model     the request parameters
+     * @param returnUrl the synchronous notification URL
+     * @param notifyUrl the asynchronous notification URL
+     * @return the HTML form for WAP payment
+     */
+    public String wapPayByOutput(Map<String, String> model, String returnUrl, String notifyUrl) {
+        return buildWapPay(model, returnUrl, notifyUrl, null);
+    }
+
+    /**
+     * WAP payment (OutputStream compatible, with application authorization)
+     *
+     * @param model     the request parameters
+     * @param returnUrl the synchronous notification URL
+     * @param notifyUrl the asynchronous notification URL
+     * @param authToken the application authorization token
+     * @return the HTML form for WAP payment
+     */
+    public String wapPayByOutputWithToken(
+            Map<String, String> model,
+            String returnUrl,
+            String notifyUrl,
+            String authToken) {
+        return buildWapPay(model, returnUrl, notifyUrl, authToken);
+    }
+
+    /**
+     * WAP payment with application authorization
+     *
+     * @param model     the request parameters
+     * @param returnUrl the synchronous notification URL
+     * @param notifyUrl the asynchronous notification URL
+     * @param authToken the application authorization token
+     * @return the HTML form for WAP payment
+     */
+    public String wapPayWithToken(Map<String, String> model, String returnUrl, String notifyUrl, String authToken) {
+        return buildWapPay(model, returnUrl, notifyUrl, authToken);
     }
 
     /**
@@ -1421,43 +1421,27 @@ public class AliPayProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Builds WAP payment form
+     * Builds common request parameters
      *
-     * @param model     the request parameters
-     * @param returnUrl the synchronous notification URL
+     * @param method    the Alipay API method
      * @param notifyUrl the asynchronous notification URL
      * @param authToken the application authorization token
-     * @return the HTML form
+     * @return the parameter map
      */
-    private String buildWapPay(Map<String, String> model, String returnUrl, String notifyUrl, String authToken) {
-        Logger.info(
-                true,
-                "Pay",
-                "Alipay WAP request build started: paramCount={}, returnPresent={}, notifyPresent={}, authTokenPresent={}",
-                model == null ? 0 : model.size(),
-                StringKit.isNotEmpty(returnUrl),
-                StringKit.isNotEmpty(notifyUrl),
-                StringKit.isNotEmpty(authToken));
-        Map<String, String> params = buildCommonParams("alipay.trade.wap.pay", notifyUrl, authToken);
-        params.put("return_url", returnUrl);
-        params.put("biz_content", JsonKit.toJsonString(model));
-        params = AliPayBuilder.buildRequestPara(params, context.getPrivateKey(), Algorithm.RSA2.getValue());
-        StringBuilder form = new StringBuilder();
-        form.append("<form id='alipay_form' action='").append(getUrl()).append("' method='POST'>");
-        for (Map.Entry<String, String> entry : params.entrySet()) {
-            form.append("<input type='hidden' name='").append(entry.getKey()).append("' value='")
-                    .append(entry.getValue()).append("'/>");
+    private Map<String, String> buildCommonParams(String method, String notifyUrl, String authToken) {
+        Map<String, String> params = new HashMap<>();
+        params.put("method", method);
+        params.put("app_id", context.getAppId());
+        params.put("timestamp", DateKit.format(new Date(), Fields.NORM_DATETIME));
+        params.put("charset", Charset.DEFAULT_UTF_8);
+        params.put("version", "1.0");
+        if (!StringKit.isEmpty(notifyUrl)) {
+            params.put("notify_url", notifyUrl);
         }
-        form.append("</form>");
-        form.append("<script>document.getElementById('alipay_form').submit();</script>");
-        String request = form.toString();
-        Logger.info(
-                false,
-                "Pay",
-                "Alipay WAP request build completed: fieldCount={}, formBytes={}",
-                params.size(),
-                request.getBytes(Charset.UTF_8).length);
-        return request;
+        if (!StringKit.isEmpty(authToken)) {
+            params.put("app_auth_token", authToken);
+        }
+        return params;
     }
 
     /**
@@ -1526,27 +1510,81 @@ public class AliPayProvider extends AbstractProvider<Voucher, Context> {
     }
 
     /**
-     * Builds common request parameters
+     * Builds WAP payment form
      *
-     * @param method    the Alipay API method
+     * @param model     the request parameters
+     * @param returnUrl the synchronous notification URL
      * @param notifyUrl the asynchronous notification URL
      * @param authToken the application authorization token
-     * @return the parameter map
+     * @return the HTML form
      */
-    private Map<String, String> buildCommonParams(String method, String notifyUrl, String authToken) {
-        Map<String, String> params = new HashMap<>();
-        params.put("method", method);
-        params.put("app_id", context.getAppId());
-        params.put("timestamp", DateKit.format(new Date(), Fields.NORM_DATETIME));
-        params.put("charset", Charset.DEFAULT_UTF_8);
-        params.put("version", "1.0");
-        if (!StringKit.isEmpty(notifyUrl)) {
-            params.put("notify_url", notifyUrl);
+    private String buildWapPay(Map<String, String> model, String returnUrl, String notifyUrl, String authToken) {
+        Logger.info(
+                true,
+                "Pay",
+                "Alipay WAP request build started: paramCount={}, returnPresent={}, notifyPresent={}, authTokenPresent={}",
+                model == null ? 0 : model.size(),
+                StringKit.isNotEmpty(returnUrl),
+                StringKit.isNotEmpty(notifyUrl),
+                StringKit.isNotEmpty(authToken));
+        Map<String, String> params = buildCommonParams("alipay.trade.wap.pay", notifyUrl, authToken);
+        params.put("return_url", returnUrl);
+        params.put("biz_content", JsonKit.toJsonString(model));
+        params = AliPayBuilder.buildRequestPara(params, context.getPrivateKey(), Algorithm.RSA2.getValue());
+        StringBuilder form = new StringBuilder();
+        form.append("<form id='alipay_form' action='").append(getUrl()).append("' method='POST'>");
+        for (Map.Entry<String, String> entry : params.entrySet()) {
+            form.append("<input type='hidden' name='").append(entry.getKey()).append("' value='")
+                    .append(entry.getValue()).append("'/>");
         }
-        if (!StringKit.isEmpty(authToken)) {
-            params.put("app_auth_token", authToken);
-        }
-        return params;
+        form.append("</form>");
+        form.append("<script>document.getElementById('alipay_form').submit();</script>");
+        String request = form.toString();
+        Logger.info(
+                false,
+                "Pay",
+                "Alipay WAP request build completed: fieldCount={}, formBytes={}",
+                params.size(),
+                request.getBytes(Charset.UTF_8).length);
+        return request;
+    }
+
+    /**
+     * Executes certificate mode HTTP request
+     *
+     * @param params the request parameters
+     * @return the response string
+     */
+    private String executeCertRequest(Map<String, String> params) {
+        Logger.warn(
+                false,
+                "Pay",
+                "Alipay certificate request rejected: reason=notImplemented, paramCount={}",
+                params == null ? 0 : params.size());
+        throw new UnsupportedOperationException("Certificate mode not implemented");
+    }
+
+    /**
+     * Executes HTTP request
+     *
+     * @param params the request parameters
+     * @return the response string
+     */
+    private String executeHttpRequest(Map<String, String> params) {
+        Logger.info(
+                true,
+                "Pay",
+                "Alipay HTTP request dispatched: url={}, paramCount={}",
+                getUrl() == null ? null : getUrl().replaceFirst("\\?.*$", Normal.EMPTY),
+                params == null ? 0 : params.size());
+        String response = post(getUrl(), params);
+        Logger.info(
+                false,
+                "Pay",
+                "Alipay HTTP request completed: url={}, responseBytes={}",
+                getUrl() == null ? null : getUrl().replaceFirst("\\?.*$", Normal.EMPTY),
+                response == null ? 0 : response.getBytes(Charset.UTF_8).length);
+        return response;
     }
 
     /**
@@ -1651,44 +1689,6 @@ public class AliPayProvider extends AbstractProvider<Voucher, Context> {
                     e.getClass().getSimpleName());
             throw new RuntimeException("API request failed: " + e.getMessage(), e);
         }
-    }
-
-    /**
-     * Executes HTTP request
-     *
-     * @param params the request parameters
-     * @return the response string
-     */
-    private String executeHttpRequest(Map<String, String> params) {
-        Logger.info(
-                true,
-                "Pay",
-                "Alipay HTTP request dispatched: url={}, paramCount={}",
-                getUrl() == null ? null : getUrl().replaceFirst("\\?.*$", Normal.EMPTY),
-                params == null ? 0 : params.size());
-        String response = post(getUrl(), params);
-        Logger.info(
-                false,
-                "Pay",
-                "Alipay HTTP request completed: url={}, responseBytes={}",
-                getUrl() == null ? null : getUrl().replaceFirst("\\?.*$", Normal.EMPTY),
-                response == null ? 0 : response.getBytes(Charset.UTF_8).length);
-        return response;
-    }
-
-    /**
-     * Executes certificate mode HTTP request
-     *
-     * @param params the request parameters
-     * @return the response string
-     */
-    private String executeCertRequest(Map<String, String> params) {
-        Logger.warn(
-                false,
-                "Pay",
-                "Alipay certificate request rejected: reason=notImplemented, paramCount={}",
-                params == null ? 0 : params.size());
-        throw new UnsupportedOperationException("Certificate mode not implemented");
     }
 
 }

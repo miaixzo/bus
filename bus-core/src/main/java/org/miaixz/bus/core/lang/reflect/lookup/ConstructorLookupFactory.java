@@ -61,6 +61,25 @@ public class ConstructorLookupFactory implements LookupFactory {
     }
 
     /**
+     * Obtains a {@link MethodHandles.Lookup} instance with full access capabilities for the specified caller class.
+     * This method uses the reflected constructor {@code MethodHandles.Lookup(Class, int)} to achieve the necessary
+     * access.
+     *
+     * @param callerClass The class or interface from which the lookup is being performed. This class will be granted
+     *                    private access.
+     * @return A {@link MethodHandles.Lookup} object with appropriate access privileges.
+     * @throws IllegalStateException if an error occurs during the instantiation of {@code MethodHandles.Lookup}.
+     */
+    @Override
+    public MethodHandles.Lookup lookup(final Class<?> callerClass) {
+        try {
+            return lookupConstructor.newInstance(callerClass, ALLOWED_MODES);
+        } catch (final Exception e) {
+            throw new IllegalStateException("no 'Lookup(Class, int)' method in java.lang.invoke.MethodHandles.", e);
+        }
+    }
+
+    /**
      * Attempts to find and make accessible the private constructor {@code MethodHandles.Lookup(Class, int)}. This
      * constructor is typically used in JDK 8 and earlier to create a {@code Lookup} instance with full access
      * privileges.
@@ -79,25 +98,6 @@ public class ConstructorLookupFactory implements LookupFactory {
         }
         constructor.setAccessible(true);
         return constructor;
-    }
-
-    /**
-     * Obtains a {@link MethodHandles.Lookup} instance with full access capabilities for the specified caller class.
-     * This method uses the reflected constructor {@code MethodHandles.Lookup(Class, int)} to achieve the necessary
-     * access.
-     *
-     * @param callerClass The class or interface from which the lookup is being performed. This class will be granted
-     *                    private access.
-     * @return A {@link MethodHandles.Lookup} object with appropriate access privileges.
-     * @throws IllegalStateException if an error occurs during the instantiation of {@code MethodHandles.Lookup}.
-     */
-    @Override
-    public MethodHandles.Lookup lookup(final Class<?> callerClass) {
-        try {
-            return lookupConstructor.newInstance(callerClass, ALLOWED_MODES);
-        } catch (final Exception e) {
-            throw new IllegalStateException("no 'Lookup(Class, int)' method in java.lang.invoke.MethodHandles.", e);
-        }
     }
 
 }

@@ -70,65 +70,6 @@ public class CompareService {
     }
 
     /**
-     * Correlates one valid external Compare response and preserves closed failures.
-     *
-     * @param messageId request message identifier
-     * @param outcome   external store outcome
-     * @param thrown    asynchronous store failure
-     * @return complete Compare outcome
-     */
-    private static Outcome<LdapMessage> map(
-            final int messageId,
-            final Outcome<CompareResponse> outcome,
-            final Throwable thrown) {
-        if (thrown != null || outcome == null) {
-            return Outcome.failed(failure("LDAP Compare directory store failed"));
-        }
-        return switch (outcome) {
-            case Outcome.Succeeded<CompareResponse> succeeded -> succeeded.value() == null
-                    ? Outcome.failed(failure("LDAP Compare directory store returned no response"))
-                    : Outcome.succeeded(new LdapMessage(messageId, succeeded.value(), List.of()));
-            case Outcome.Rejected<CompareResponse> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<CompareResponse> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        };
-    }
-
-    /**
-     * Creates a local formal Compare failure response.
-     *
-     * @param messageId request identifier
-     * @param code      standard LDAP failure code
-     * @return successful outcome carrying the response
-     */
-    private static Outcome<LdapMessage> local(final int messageId, final LdapResultCode code) {
-        final LdapResult result = new LdapResult(code, new DistinguishedName(Normal.EMPTY),
-                "The LDAP Compare request was not accepted.", Optional.empty());
-        return Outcome.succeeded(new LdapMessage(Math.max(0, messageId), new CompareResponse(result), List.of()));
-    }
-
-    /**
-     * Creates a safe operational failure.
-     *
-     * @param description fixed non-sensitive description
-     * @return closed failure
-     */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates an already completed stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Executes one standard Compare request and preserves compareTrue or compareFalse in CompareResponse.
      *
      * @param message complete Compare request message
@@ -166,6 +107,65 @@ public class CompareService {
             return completed(Outcome.failed(failure("LDAP Compare directory store returned no stage")));
         }
         return stage.handle((outcome, thrown) -> map(message.messageId(), outcome, thrown));
+    }
+
+    /**
+     * Creates an already completed stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a safe operational failure.
+     *
+     * @param description fixed non-sensitive description
+     * @return closed failure
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Creates a local formal Compare failure response.
+     *
+     * @param messageId request identifier
+     * @param code      standard LDAP failure code
+     * @return successful outcome carrying the response
+     */
+    private static Outcome<LdapMessage> local(final int messageId, final LdapResultCode code) {
+        final LdapResult result = new LdapResult(code, new DistinguishedName(Normal.EMPTY),
+                "The LDAP Compare request was not accepted.", Optional.empty());
+        return Outcome.succeeded(new LdapMessage(Math.max(0, messageId), new CompareResponse(result), List.of()));
+    }
+
+    /**
+     * Correlates one valid external Compare response and preserves closed failures.
+     *
+     * @param messageId request message identifier
+     * @param outcome   external store outcome
+     * @param thrown    asynchronous store failure
+     * @return complete Compare outcome
+     */
+    private static Outcome<LdapMessage> map(
+            final int messageId,
+            final Outcome<CompareResponse> outcome,
+            final Throwable thrown) {
+        if (thrown != null || outcome == null) {
+            return Outcome.failed(failure("LDAP Compare directory store failed"));
+        }
+        return switch (outcome) {
+            case Outcome.Succeeded<CompareResponse> succeeded -> succeeded.value() == null
+                    ? Outcome.failed(failure("LDAP Compare directory store returned no response"))
+                    : Outcome.succeeded(new LdapMessage(messageId, succeeded.value(), List.of()));
+            case Outcome.Rejected<CompareResponse> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<CompareResponse> failed -> Outcome.failed(failed.failure());
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        };
     }
 
 }

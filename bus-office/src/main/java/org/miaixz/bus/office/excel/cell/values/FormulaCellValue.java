@@ -84,15 +84,6 @@ public class FormulaCellValue implements CellValue<String>, CellSetter {
     }
 
     /**
-     * Gets the type of the formula result.
-     *
-     * @return The result type. {@code null} indicates that the type is not explicitly defined.
-     */
-    public CellType getResultType() {
-        return this.resultType;
-    }
-
-    /**
      * Gets the formula string from this cell value.
      *
      * @return The formula string.
@@ -113,6 +104,16 @@ public class FormulaCellValue implements CellValue<String>, CellSetter {
     }
 
     /**
+     * Returns the string representation of the formula result.
+     *
+     * @return The string representation of the result.
+     */
+    @Override
+    public String toString() {
+        return getResult().toString();
+    }
+
+    /**
      * Gets the result of the formula.
      *
      * @return The result.
@@ -122,13 +123,12 @@ public class FormulaCellValue implements CellValue<String>, CellSetter {
     }
 
     /**
-     * Returns the string representation of the formula result.
+     * Gets the type of the formula result.
      *
-     * @return The string representation of the result.
+     * @return The result type. {@code null} indicates that the type is not explicitly defined.
      */
-    @Override
-    public String toString() {
-        return getResult().toString();
+    public CellType getResultType() {
+        return this.resultType;
     }
 
 }

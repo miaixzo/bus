@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * A detected image feature with its location, scale, orientation, response, octave, and class identifier.
+ * <p>
+ * The point stores image coordinates, size describes the feature diameter, and angle is expressed in degrees. This
+ * mutable Java value does not own native storage; encoded native vectors are provided by MatOfKeyPoint.
+ *
+ * @author Kimi Liu
  */
 public class KeyPoint {
 
@@ -30,22 +35,27 @@ public class KeyPoint {
      * Image coordinates of the detected feature.
      */
     public Point pt;
+
     /**
      * Feature diameter in pixels.
      */
     public float size;
+
     /**
      * Feature orientation in degrees; a negative value denotes an unavailable orientation.
      */
     public float angle;
+
     /**
      * Detector response used to rank the feature.
      */
     public float response;
+
     /**
      * Image-pyramid octave in which the feature was detected.
      */
     public int octave;
+
     /**
      * Application-defined class identifier of the feature.
      */

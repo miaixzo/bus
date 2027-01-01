@@ -31,7 +31,7 @@ import org.miaixz.bus.image.nimble.codec.ImageDescriptor;
 import org.miaixz.bus.image.nimble.codec.TransferSyntaxType;
 
 /**
- * Represents the EncapsulatedPixelDataImageInputStream type.
+ * Reads encapsulated DICOM pixel fragments as frame-oriented input using offset-table and transfer-syntax information.
  *
  * @author Kimi Liu
  */
@@ -123,6 +123,24 @@ public class EncapsulatedPixelDataImageInputStream extends MemoryCacheImageInput
     }
 
     /**
+     * Gets the bytes.
+     *
+     * @return the bytes.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public ByteBuffer getBytes() throws IOException {
+        byte[] array = new byte[8192];
+        int length = 0;
+        int read;
+        while ((read = this.read(array, length, array.length - length)) > 0) {
+            if ((length += read) == array.length)
+                array = Arrays.copyOf(array, array.length << 1);
+        }
+        return ByteBuffer.wrap(array, 0, length);
+    }
+
+    /**
      * Gets the image descriptor.
      *
      * @return the image descriptor.
@@ -164,6 +182,15 @@ public class EncapsulatedPixelDataImageInputStream extends MemoryCacheImageInput
     }
 
     /**
+     * Determines whether end of stream.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isEndOfStream() {
+        return endOfStream;
+    }
+
+    /**
      * Executes the seek current frame operation.
      *
      * @throws IOException if the operation cannot be completed.
@@ -198,42 +225,6 @@ public class EncapsulatedPixelDataImageInputStream extends MemoryCacheImageInput
     }
 
     /**
-     * Gets the bytes.
-     *
-     * @return the bytes.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public ByteBuffer getBytes() throws IOException {
-        byte[] array = new byte[8192];
-        int length = 0;
-        int read;
-        while ((read = this.read(array, length, array.length - length)) > 0) {
-            if ((length += read) == array.length)
-                array = Arrays.copyOf(array, array.length << 1);
-        }
-        return ByteBuffer.wrap(array, 0, length);
-    }
-
-    /**
-     * Reads the item header.
-     *
-     * @return true if the condition is met; otherwise false.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private boolean readItemHeader() throws IOException {
-        if (!dis.readItemHeader()) {
-            endOfStream = true;
-            return false;
-        }
-        fragmEndPos = streamPos + dis.unsignedLength();
-        mark();
-        fragmStartWord = (super.read() << 8) | super.read();
-        reset();
-        return true;
-    }
-
-    /**
      * Executes the end of frame operation.
      *
      * @return true if the condition is met; otherwise false.
@@ -255,12 +246,21 @@ public class EncapsulatedPixelDataImageInputStream extends MemoryCacheImageInput
     }
 
     /**
-     * Determines whether end of stream.
+     * Reads the item header.
      *
      * @return true if the condition is met; otherwise false.
+     * @throws IOException if the operation cannot be completed.
      */
-    public boolean isEndOfStream() {
-        return endOfStream;
+    private boolean readItemHeader() throws IOException {
+        if (!dis.readItemHeader()) {
+            endOfStream = true;
+            return false;
+        }
+        fragmEndPos = streamPos + dis.unsignedLength();
+        mark();
+        fragmStartWord = (super.read() << 8) | super.read();
+        reset();
+        return true;
     }
 
 }

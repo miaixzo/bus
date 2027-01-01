@@ -170,23 +170,22 @@ public class BigExcelReader implements AutoCloseable {
     }
 
     /**
+     * Closes current reader.
+     */
+    @Override
+    public void close() {
+        this.closed = true;
+        IoKit.closeQuietly(this.sourceStream);
+        this.sourceStream = null;
+    }
+
+    /**
      * Gets read config.
      *
      * @return Read config.
      */
     public ExcelReadConfig getConfig() {
         return this.config;
-    }
-
-    /**
-     * Sets read config.
-     *
-     * @param config read config.
-     * @return This reader instance for chaining.
-     */
-    public BigExcelReader setConfig(final ExcelReadConfig config) {
-        this.config = null == config ? new ExcelReadConfig() : config;
-        return this;
     }
 
     /**
@@ -270,13 +269,25 @@ public class BigExcelReader implements AutoCloseable {
     }
 
     /**
-     * Closes current reader.
+     * Sets read config.
+     *
+     * @param config read config.
+     * @return This reader instance for chaining.
      */
-    @Override
-    public void close() {
-        this.closed = true;
-        IoKit.closeQuietly(this.sourceStream);
-        this.sourceStream = null;
+    public BigExcelReader setConfig(final ExcelReadConfig config) {
+        this.config = null == config ? new ExcelReadConfig() : config;
+        return this;
+    }
+
+    /**
+     * Checks closed state.
+     *
+     * @throws IllegalStateException If the reader has already been closed.
+     */
+    private void checkClosed() {
+        if (this.closed) {
+            throw new IllegalStateException("BigExcelReader has been closed");
+        }
     }
 
     /**
@@ -343,6 +354,34 @@ public class BigExcelReader implements AutoCloseable {
 
         final RowHandler filterHandler = new RowHandler() {
 
+            /**
+             * Performs post-processing after the whole workbook has been read.
+             */
+            @Override
+            public void doAfterAllAnalysed() {
+                finishSheet(
+                        rowHandler,
+                        batchSize,
+                        batchRowHandler,
+                        contextBatchRowHandler,
+                        batchRowsHolder,
+                        batchStartRowHolder,
+                        batchEndRowHolder,
+                        batchSheetHolder,
+                        currentSheetIndexHolder,
+                        currentSheetHolder,
+                        currentSheetProcessedRows,
+                        listener,
+                        currentSheetHolder[0]);
+            }
+
+            /**
+             * Handles one sheet row read from the workbook.
+             *
+             * @param sheetIndex the sheet index
+             * @param rowIndex   the row index
+             * @param rowCells   the cell values of the row
+             */
             @Override
             public void handle(final int sheetIndex, final long rowIndex, final List<Object> rowCells) {
                 switchSheetIfNecessary(
@@ -427,6 +466,15 @@ public class BigExcelReader implements AutoCloseable {
                 }
             }
 
+            /**
+             * Handles one cell value read from the workbook.
+             *
+             * @param sheetIndex    the sheet index
+             * @param rowIndex      the row index
+             * @param cellIndex     the cell index
+             * @param value         the value
+             * @param xssfCellStyle the cell style
+             */
             @Override
             public void handleCell(
                     final int sheetIndex,
@@ -437,24 +485,6 @@ public class BigExcelReader implements AutoCloseable {
                 if (null != rowHandler) {
                     rowHandler.handleCell(sheetIndex, rowIndex, cellIndex, value, xssfCellStyle);
                 }
-            }
-
-            @Override
-            public void doAfterAllAnalysed() {
-                finishSheet(
-                        rowHandler,
-                        batchSize,
-                        batchRowHandler,
-                        contextBatchRowHandler,
-                        batchRowsHolder,
-                        batchStartRowHolder,
-                        batchEndRowHolder,
-                        batchSheetHolder,
-                        currentSheetIndexHolder,
-                        currentSheetHolder,
-                        currentSheetProcessedRows,
-                        listener,
-                        currentSheetHolder[0]);
             }
 
         };
@@ -491,19 +521,6 @@ public class BigExcelReader implements AutoCloseable {
                     processedRows[0],
                     startedAt);
         }
-    }
-
-    /**
-     * Checks if source file format is xlsx.
-     *
-     * @return {@code true} if xlsx, {@code false} otherwise.
-     */
-    private boolean isXlsx() {
-        if (null != this.sourceFile) {
-            return Builder.isXlsx(this.sourceFile);
-        }
-        this.sourceStream = IoKit.toMarkSupport(this.sourceStream);
-        return Builder.isXlsx(this.sourceStream);
     }
 
     /**
@@ -627,6 +644,96 @@ public class BigExcelReader implements AutoCloseable {
     }
 
     /**
+     * Flushes pending batch rows.
+     *
+     * @param batchSize              Batch size for batch callback mode.
+     * @param batchRowHandler        Batch callback, optional.
+     * @param contextBatchRowHandler Context-aware batch callback, optional.
+     * @param batchRowsHolder        Holder of current batch rows.
+     * @param batchStartRowHolder    Holder of current batch start row index.
+     * @param batchEndRowHolder      Holder of current batch end row index.
+     * @param batchSheetHolder       Holder of current batch sheet metadata.
+     */
+    private void flushPendingBatch(
+            final int batchSize,
+            final BatchRowHandler batchRowHandler,
+            final ContextBatchRowHandler contextBatchRowHandler,
+            final List<List<Object>>[] batchRowsHolder,
+            final long[] batchStartRowHolder,
+            final long[] batchEndRowHolder,
+            final ExcelReadState.SheetContext[] batchSheetHolder) {
+        if (batchSize <= 0 || null == batchRowsHolder || null == batchRowsHolder[0] || batchRowsHolder[0].isEmpty()) {
+            return;
+        }
+        if (null != batchRowHandler) {
+            batchRowHandler.handle(batchRowsHolder[0]);
+        } else if (null != contextBatchRowHandler) {
+            contextBatchRowHandler.handle(
+                    new RowBatch(null == batchSheetHolder ? null : batchSheetHolder[0],
+                            null == batchStartRowHolder ? -1L : batchStartRowHolder[0],
+                            null == batchEndRowHolder ? -1L : batchEndRowHolder[0], batchRowsHolder[0]));
+        }
+        batchRowsHolder[0] = new ArrayList<>(batchSize);
+        if (null != batchStartRowHolder) {
+            batchStartRowHolder[0] = -1L;
+        }
+        if (null != batchEndRowHolder) {
+            batchEndRowHolder[0] = -1L;
+        }
+    }
+
+    /**
+     * Checks if source file format is xlsx.
+     *
+     * @return {@code true} if xlsx, {@code false} otherwise.
+     */
+    private boolean isXlsx() {
+        if (null != this.sourceFile) {
+            return Builder.isXlsx(this.sourceFile);
+        }
+        this.sourceStream = IoKit.toMarkSupport(this.sourceStream);
+        return Builder.isXlsx(this.sourceStream);
+    }
+
+    /**
+     * Resolves sheet context by index.
+     *
+     * @param workbookContext workbook callback context
+     * @param sheetIndex      zero-based sheet index
+     * @return resolved sheet context
+     */
+    private ExcelReadState.SheetContext resolveSheetContext(
+            final ExcelReadState.WorkbookContext workbookContext,
+            final int sheetIndex) {
+        if (null != workbookContext && null != workbookContext.sheets() && workbookContext.sheets().size() > sheetIndex
+                && sheetIndex >= 0) {
+            return workbookContext.sheets().get(sheetIndex);
+        }
+        return new ExcelReadState.SheetContext(sheetIndex, Normal.EMPTY);
+    }
+
+    /**
+     * Resolves workbook context for lifecycle callbacks.
+     *
+     * @param isXlsx whether the source workbook is in xlsx format
+     * @return workbook callback context
+     */
+    private ExcelReadState.WorkbookContext resolveWorkbookContext(final boolean isXlsx) {
+        if (null == this.sourceFile) {
+            return new ExcelReadState.WorkbookContext("stream", isXlsx, List.of());
+        }
+        final List<ExcelReadState.SheetContext> sheets = new ArrayList<>();
+        try (Workbook workbook = WorkbookKit.createBook(this.sourceFile, true)) {
+            for (int sheetIndex = 0; sheetIndex < workbook.getNumberOfSheets(); sheetIndex++) {
+                sheets.add(new ExcelReadState.SheetContext(sheetIndex, workbook.getSheetName(sheetIndex)));
+            }
+        } catch (final Exception e) {
+            return new ExcelReadState.WorkbookContext(this.sourceFile.getName(), isXlsx, List.of());
+        }
+        return new ExcelReadState.WorkbookContext(this.sourceFile.getName(), isXlsx, sheets);
+    }
+
+    /**
      * Switches current sheet context when crossing sheet boundaries.
      *
      * @param sheetIndex                Current sheet index reported by SAX reader.
@@ -669,97 +776,20 @@ public class BigExcelReader implements AutoCloseable {
     }
 
     /**
-     * Flushes pending batch rows.
+     * Batch payload with sheet metadata.
      *
-     * @param batchSize              Batch size for batch callback mode.
-     * @param batchRowHandler        Batch callback, optional.
-     * @param contextBatchRowHandler Context-aware batch callback, optional.
-     * @param batchRowsHolder        Holder of current batch rows.
-     * @param batchStartRowHolder    Holder of current batch start row index.
-     * @param batchEndRowHolder      Holder of current batch end row index.
-     * @param batchSheetHolder       Holder of current batch sheet metadata.
+     * @param sheet         current sheet context
+     * @param startRowIndex first row index in this batch
+     * @param endRowIndex   last row index in this batch
+     * @param rows          row batch data
      */
-    private void flushPendingBatch(
-            final int batchSize,
-            final BatchRowHandler batchRowHandler,
-            final ContextBatchRowHandler contextBatchRowHandler,
-            final List<List<Object>>[] batchRowsHolder,
-            final long[] batchStartRowHolder,
-            final long[] batchEndRowHolder,
-            final ExcelReadState.SheetContext[] batchSheetHolder) {
-        if (batchSize <= 0 || null == batchRowsHolder || null == batchRowsHolder[0] || batchRowsHolder[0].isEmpty()) {
-            return;
-        }
-        if (null != batchRowHandler) {
-            batchRowHandler.handle(batchRowsHolder[0]);
-        } else if (null != contextBatchRowHandler) {
-            contextBatchRowHandler.handle(
-                    new RowBatch(null == batchSheetHolder ? null : batchSheetHolder[0],
-                            null == batchStartRowHolder ? -1L : batchStartRowHolder[0],
-                            null == batchEndRowHolder ? -1L : batchEndRowHolder[0], batchRowsHolder[0]));
-        }
-        batchRowsHolder[0] = new ArrayList<>(batchSize);
-        if (null != batchStartRowHolder) {
-            batchStartRowHolder[0] = -1L;
-        }
-        if (null != batchEndRowHolder) {
-            batchEndRowHolder[0] = -1L;
-        }
-    }
+    public record RowBatch(ExcelReadState.SheetContext sheet, long startRowIndex, long endRowIndex,
+            List<List<Object>> rows) {
 
-    /**
-     * Resolves workbook context for lifecycle callbacks.
-     *
-     * @param isXlsx whether the source workbook is in xlsx format
-     * @return workbook callback context
-     */
-    private ExcelReadState.WorkbookContext resolveWorkbookContext(final boolean isXlsx) {
-        if (null == this.sourceFile) {
-            return new ExcelReadState.WorkbookContext("stream", isXlsx, List.of());
-        }
-        final List<ExcelReadState.SheetContext> sheets = new ArrayList<>();
-        try (Workbook workbook = WorkbookKit.createBook(this.sourceFile, true)) {
-            for (int sheetIndex = 0; sheetIndex < workbook.getNumberOfSheets(); sheetIndex++) {
-                sheets.add(new ExcelReadState.SheetContext(sheetIndex, workbook.getSheetName(sheetIndex)));
-            }
-        } catch (final Exception e) {
-            return new ExcelReadState.WorkbookContext(this.sourceFile.getName(), isXlsx, List.of());
-        }
-        return new ExcelReadState.WorkbookContext(this.sourceFile.getName(), isXlsx, sheets);
-    }
-
-    /**
-     * Resolves sheet context by index.
-     *
-     * @param workbookContext workbook callback context
-     * @param sheetIndex      zero-based sheet index
-     * @return resolved sheet context
-     */
-    private ExcelReadState.SheetContext resolveSheetContext(
-            final ExcelReadState.WorkbookContext workbookContext,
-            final int sheetIndex) {
-        if (null != workbookContext && null != workbookContext.sheets() && workbookContext.sheets().size() > sheetIndex
-                && sheetIndex >= 0) {
-            return workbookContext.sheets().get(sheetIndex);
-        }
-        return new ExcelReadState.SheetContext(sheetIndex, Normal.EMPTY);
-    }
-
-    /**
-     * Checks closed state.
-     *
-     * @throws IllegalStateException If the reader has already been closed.
-     */
-    private void checkClosed() {
-        if (this.closed) {
-            throw new IllegalStateException("BigExcelReader has been closed");
-        }
     }
 
     /**
      * Batch row callback.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface BatchRowHandler {
@@ -775,8 +805,6 @@ public class BigExcelReader implements AutoCloseable {
 
     /**
      * Context-aware batch callback.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface ContextBatchRowHandler {
@@ -787,20 +815,6 @@ public class BigExcelReader implements AutoCloseable {
          * @param batch row batch with sheet metadata.
          */
         void handle(RowBatch batch);
-
-    }
-
-    /**
-     * Batch payload with sheet metadata.
-     *
-     * @param sheet         current sheet context
-     * @param startRowIndex first row index in this batch
-     * @param endRowIndex   last row index in this batch
-     * @param rows          row batch data
-     * @author Kimi Liu
-     */
-    public record RowBatch(ExcelReadState.SheetContext sheet, long startRowIndex, long endRowIndex,
-            List<List<Object>> rows) {
 
     }
 

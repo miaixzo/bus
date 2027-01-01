@@ -36,7 +36,7 @@ import org.miaixz.bus.image.nimble.codec.CompressionRule;
 import org.miaixz.bus.image.nimble.codec.CompressionRules;
 
 /**
- * Represents the LdapCompressionRulesConfiguration type.
+ * Persists, loads and merges image compression rules stored beneath an LDAP configuration entry.
  *
  * @author Kimi Liu
  */
@@ -57,41 +57,6 @@ public class LdapCompressionRulesConfiguration {
     }
 
     /**
-     * Stores the to.
-     *
-     * @param rule  the rule.
-     * @param attrs the attrs.
-     * @return the operation result.
-     */
-    private static Attributes storeTo(CompressionRule rule, BasicAttributes attrs) {
-        attrs.put("objectclass", "dcmCompressionRule");
-        attrs.put("cn", rule.getCommonName());
-        LdapBuilder.storeNotEmpty(attrs, "dcmPhotometricInterpretation", rule.getPhotometricInterpretations());
-        LdapBuilder.storeNotEmpty(attrs, "dcmBitsStored", rule.getBitsStored());
-        LdapBuilder.storeNotDef(attrs, "dcmPixelRepresentation", rule.getPixelRepresentation(), -1);
-        LdapBuilder.storeNotEmpty(attrs, "dcmAETitle", rule.getAETitles());
-        LdapBuilder.storeNotEmpty(attrs, "dcmSOPClass", rule.getSOPClasses());
-        LdapBuilder.storeNotEmpty(attrs, "dcmBodyPartExamined", rule.getBodyPartExamined());
-        attrs.put("dicomTransferSyntax", rule.getTransferSyntax());
-        LdapBuilder.storeNotEmpty(attrs, "dcmImageWriteParam", rule.getImageWriteParams());
-        return attrs;
-    }
-
-    /**
-     * Executes the store operation.
-     *
-     * @param rules    the rules.
-     * @param parentDN the parent dn.
-     * @throws NamingException if the operation cannot be completed.
-     */
-    public void store(CompressionRules rules, String parentDN) throws NamingException {
-        for (CompressionRule rule : rules)
-            config.createSubcontext(
-                    LdapBuilder.dnOf("cn", rule.getCommonName(), parentDN),
-                    storeTo(rule, new BasicAttributes(true)));
-    }
-
-    /**
      * Executes the load operation.
      *
      * @param rules the rules.
@@ -106,24 +71,6 @@ public class LdapCompressionRulesConfiguration {
         } finally {
             LdapBuilder.safeClose(ne);
         }
-    }
-
-    /**
-     * Executes the compression rule operation.
-     *
-     * @param attrs the attrs.
-     * @return the operation result.
-     * @throws NamingException if the operation cannot be completed.
-     */
-    private CompressionRule compressionRule(Attributes attrs) throws NamingException {
-        return new CompressionRule(LdapBuilder.stringValue(attrs.get("cn"), null),
-                LdapBuilder.stringArray(attrs.get("dcmPhotometricInterpretation")),
-                LdapBuilder.intArray(attrs.get("dcmBitsStored")),
-                LdapBuilder.intValue(attrs.get("dcmPixelRepresentation"), -1),
-                LdapBuilder.stringArray(attrs.get("dcmAETitle")), LdapBuilder.stringArray(attrs.get("dcmSOPClass")),
-                LdapBuilder.stringArray(attrs.get("dcmBodyPartExamined")),
-                LdapBuilder.stringValue(attrs.get("dicomTransferSyntax"), null),
-                LdapBuilder.stringArray(attrs.get("dcmImageWriteParam")));
     }
 
     /**
@@ -160,6 +107,38 @@ public class LdapCompressionRulesConfiguration {
                 ConfigurationChanges.removeLastIfEmpty(diffs, ldapObj);
             }
         }
+    }
+
+    /**
+     * Executes the store operation.
+     *
+     * @param rules    the rules.
+     * @param parentDN the parent dn.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    public void store(CompressionRules rules, String parentDN) throws NamingException {
+        for (CompressionRule rule : rules)
+            config.createSubcontext(
+                    LdapBuilder.dnOf("cn", rule.getCommonName(), parentDN),
+                    storeTo(rule, new BasicAttributes(true)));
+    }
+
+    /**
+     * Executes the compression rule operation.
+     *
+     * @param attrs the attrs.
+     * @return the operation result.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    private CompressionRule compressionRule(Attributes attrs) throws NamingException {
+        return new CompressionRule(LdapBuilder.stringValue(attrs.get("cn"), null),
+                LdapBuilder.stringArray(attrs.get("dcmPhotometricInterpretation")),
+                LdapBuilder.intArray(attrs.get("dcmBitsStored")),
+                LdapBuilder.intValue(attrs.get("dcmPixelRepresentation"), -1),
+                LdapBuilder.stringArray(attrs.get("dcmAETitle")), LdapBuilder.stringArray(attrs.get("dcmSOPClass")),
+                LdapBuilder.stringArray(attrs.get("dcmBodyPartExamined")),
+                LdapBuilder.stringValue(attrs.get("dicomTransferSyntax"), null),
+                LdapBuilder.stringArray(attrs.get("dcmImageWriteParam")));
     }
 
     /**
@@ -208,6 +187,27 @@ public class LdapCompressionRulesConfiguration {
         LdapBuilder
                 .storeDiff(ldapObj, mods, "dcmImageWriteParam", prev.getImageWriteParams(), rule.getImageWriteParams());
         return mods;
+    }
+
+    /**
+     * Stores the to.
+     *
+     * @param rule  the rule.
+     * @param attrs the attrs.
+     * @return the operation result.
+     */
+    private static Attributes storeTo(CompressionRule rule, BasicAttributes attrs) {
+        attrs.put("objectclass", "dcmCompressionRule");
+        attrs.put("cn", rule.getCommonName());
+        LdapBuilder.storeNotEmpty(attrs, "dcmPhotometricInterpretation", rule.getPhotometricInterpretations());
+        LdapBuilder.storeNotEmpty(attrs, "dcmBitsStored", rule.getBitsStored());
+        LdapBuilder.storeNotDef(attrs, "dcmPixelRepresentation", rule.getPixelRepresentation(), -1);
+        LdapBuilder.storeNotEmpty(attrs, "dcmAETitle", rule.getAETitles());
+        LdapBuilder.storeNotEmpty(attrs, "dcmSOPClass", rule.getSOPClasses());
+        LdapBuilder.storeNotEmpty(attrs, "dcmBodyPartExamined", rule.getBodyPartExamined());
+        attrs.put("dicomTransferSyntax", rule.getTransferSyntax());
+        LdapBuilder.storeNotEmpty(attrs, "dcmImageWriteParam", rule.getImageWriteParams());
+        return attrs;
     }
 
 }

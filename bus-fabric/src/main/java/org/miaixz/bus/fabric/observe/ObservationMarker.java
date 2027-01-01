@@ -343,6 +343,15 @@ public enum ObservationMarker {
     }
 
     /**
+     * Returns the timer family.
+     *
+     * @return timer family or null for non-timed infrastructure events
+     */
+    public String family() {
+        return family;
+    }
+
+    /**
      * Returns whether the marker is terminal.
      *
      * @return true when terminal
@@ -361,18 +370,7 @@ public enum ObservationMarker {
     }
 
     /**
-     * Returns the timer family.
-     *
-     * @return timer family or null for non-timed infrastructure events
-     */
-    public String family() {
-        return family;
-    }
-
-    /**
      * Observation timer role.
-     *
-     * @author Kimi Liu
      */
     public enum Timing {
 

@@ -30,25 +30,11 @@ package org.miaixz.bus.image.nimble.opencv.lut;
 public interface WlParams extends WlPresentation {
 
     /**
-     * Gets the window width for the window/level transformation.
-     *
-     * @return the window width value
-     */
-    double getWindow();
-
-    /**
      * Gets the window center (level) for the window/level transformation.
      *
      * @return the window center value
      */
     double getLevel();
-
-    /**
-     * Gets the minimum level value allowed for this transformation.
-     *
-     * @return the minimum level value
-     */
-    double getLevelMin();
 
     /**
      * Gets the maximum level value allowed for this transformation.
@@ -58,25 +44,11 @@ public interface WlParams extends WlPresentation {
     double getLevelMax();
 
     /**
-     * Determines whether the lookup table should be inverted.
+     * Gets the minimum level value allowed for this transformation.
      *
-     * @return {@code true} if LUT inversion is enabled, {@code false} otherwise
+     * @return the minimum level value
      */
-    boolean isInverseLut();
-
-    /**
-     * Determines whether values outside the LUT range should be filled.
-     *
-     * @return {@code true} if outside range filling is enabled, {@code false} otherwise
-     */
-    boolean isFillOutsideLutRange();
-
-    /**
-     * Determines whether window/level adjustments are allowed on color images.
-     *
-     * @return {@code true} if color image adjustments are allowed, {@code false} otherwise
-     */
-    boolean isAllowWinLevelOnColorImage();
+    double getLevelMin();
 
     /**
      * Gets the lookup table shape function used for the transformation.
@@ -93,5 +65,33 @@ public interface WlParams extends WlPresentation {
     default int getOutputBits() {
         return 8;
     }
+
+    /**
+     * Gets the window width for the window/level transformation.
+     *
+     * @return the window width value
+     */
+    double getWindow();
+
+    /**
+     * Determines whether window/level adjustments are allowed on color images.
+     *
+     * @return {@code true} if color image adjustments are allowed, {@code false} otherwise
+     */
+    boolean isAllowWinLevelOnColorImage();
+
+    /**
+     * Determines whether values outside the LUT range should be filled.
+     *
+     * @return {@code true} if outside range filling is enabled, {@code false} otherwise
+     */
+    boolean isFillOutsideLutRange();
+
+    /**
+     * Determines whether the lookup table should be inverted.
+     *
+     * @return {@code true} if LUT inversion is enabled, {@code false} otherwise
+     */
+    boolean isInverseLut();
 
 }

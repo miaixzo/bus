@@ -23,12 +23,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.xyz.StringKit;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.logger.Logger;
-import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Router;
 import org.miaixz.bus.vortex.routing.llm.LlmExecutor;
 
@@ -64,6 +64,16 @@ public class LlmRouter implements Router<ServerRequest, ServerResponse> {
     }
 
     /**
+     * Identifies the protocol used for automatic router registration.
+     *
+     * @return the {@link Family#LLM} dispatch family
+     */
+    @Override
+    public Family family() {
+        return Family.LLM;
+    }
+
+    /**
      * Routes an LLM request to the appropriate executor.
      * <p>
      * This method extracts the model name from the URL path (e.g., {@code /router/llm/gpt-4}) and delegates to the
@@ -83,15 +93,13 @@ public class LlmRouter implements Router<ServerRequest, ServerResponse> {
             if (StringKit.isBlank(modelName)) {
                 return LlmExecutor.error(
                         HttpStatus.BAD_REQUEST,
-                        ErrorType.INVALID_REQUEST,
+                        Errors.Type.INVALID_REQUEST,
                         null,
                         "model_name_missing",
                         "Model name is required in path: /router/llm/{model}");
             }
 
             ReactiveErrorHandler.verifyJsonContentType(input.exchange());
-            context.getParameters().put("modelName", modelName);
-            context.getParameters().put("serverRequest", input);
 
             Logger.debug(
                     true,
@@ -106,15 +114,9 @@ public class LlmRouter implements Router<ServerRequest, ServerResponse> {
                     "Request header names: clientIp={}, headerNames={}",
                     context.getX_request_ip(),
                     input.headers().asHttpHeaders().headerNames());
-            Logger.debug(
-                    true,
-                    "Vortex",
-                    "Request parameters: clientIp={}, parameters={}",
-                    context.getX_request_ip(),
-                    input.queryParams().toSingleValueMap());
             Logger.debug(true, "Vortex", "{} Routing request to model: {}", context.getX_request_ip(), modelName);
 
-            return executor.execute(context, null);
+            return executor.execute(context, new LlmExecutor.Input(modelName, input));
         });
     }
 
@@ -127,8 +129,8 @@ public class LlmRouter implements Router<ServerRequest, ServerResponse> {
      * @return The model name, or {@code null} if not found.
      */
     private String extractModelName(final String path) {
-        if (path.startsWith(Args.LLM_PATH_PREFIX) && path.length() > Args.LLM_PATH_PREFIX.length() + 1) {
-            return path.substring(Args.LLM_PATH_PREFIX.length() + 1);
+        if (path.startsWith(Family.LLM.path()) && path.length() > Family.LLM.path().length() + 1) {
+            return path.substring(Family.LLM.path().length() + 1);
         }
         return null;
     }

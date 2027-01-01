@@ -28,6 +28,12 @@ package org.miaixz.bus.metrics.nimble;
 public interface MetricRegistration extends AutoCloseable {
 
     /**
+     * Releases the registration. Implementations must be idempotent.
+     */
+    @Override
+    void close();
+
+    /**
      * Returns an inert registration.
      *
      * @return no-op registration
@@ -36,11 +42,5 @@ public interface MetricRegistration extends AutoCloseable {
         return () -> {
         };
     }
-
-    /**
-     * Releases the registration. Implementations must be idempotent.
-     */
-    @Override
-    void close();
 
 }

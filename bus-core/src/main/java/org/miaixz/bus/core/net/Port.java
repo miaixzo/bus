@@ -601,6 +601,17 @@ public enum Port {
     }
 
     /**
+     * Returns the port number as a string. This allows the enum to be easily used in string concatenations expecting
+     * the port number, while maintaining type safety.
+     *
+     * @return The port number as a String (e.g., "22", "8080").
+     */
+    @Override
+    public String toString() {
+        return String.valueOf(this.port);
+    }
+
+    /**
      * Finds a Port enum constant by its integer port number.
      * <p>
      * This method uses a lazily initialized, thread-safe cache for efficient lookups.
@@ -622,12 +633,12 @@ public enum Port {
     }
 
     /**
-     * Gets the integer port number.
+     * Gets the detailed description of the port's purpose.
      *
-     * @return The port number.
+     * @return The service description.
      */
-    public int getPort() {
-        return port;
+    public String getDesc() {
+        return desc;
     }
 
     /**
@@ -640,23 +651,12 @@ public enum Port {
     }
 
     /**
-     * Gets the detailed description of the port's purpose.
+     * Gets the integer port number.
      *
-     * @return The service description.
+     * @return The port number.
      */
-    public String getDesc() {
-        return desc;
-    }
-
-    /**
-     * Returns the port number as a string. This allows the enum to be easily used in string concatenations expecting
-     * the port number, while maintaining type safety.
-     *
-     * @return The port number as a String (e.g., "22", "8080").
-     */
-    @Override
-    public String toString() {
-        return String.valueOf(this.port);
+    public int getPort() {
+        return port;
     }
 
 }

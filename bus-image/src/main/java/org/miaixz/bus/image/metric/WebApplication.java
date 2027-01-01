@@ -116,211 +116,6 @@ public class WebApplication {
     }
 
     /**
-     * Gets the device.
-     *
-     * @return the device.
-     */
-    public Device getDevice() {
-        return device;
-    }
-
-    /**
-     * Sets the device.
-     *
-     * @param device the device.
-     */
-    public void setDevice(Device device) {
-        if (device != null) {
-            if (this.device != null)
-                throw new IllegalStateException("already owned by " + this.device.getDeviceName());
-            for (Connection conn : conns)
-                if (conn.getDevice() != device)
-                    throw new IllegalStateException(conn + " not owned by " + device.getDeviceName());
-        }
-        this.device = device;
-    }
-
-    /**
-     * Gets the application name.
-     *
-     * @return the application name.
-     */
-    public String getApplicationName() {
-        return applicationName;
-    }
-
-    /**
-     * Sets the application name.
-     *
-     * @param name the name.
-     */
-    public void setApplicationName(String name) {
-        if (name.isEmpty())
-            throw new IllegalArgumentException("name cannot be empty");
-        Device device = this.device;
-        if (device != null)
-            device.removeWebApplication(this.applicationName);
-        this.applicationName = name;
-        if (device != null)
-            device.addWebApplication(this);
-    }
-
-    /**
-     * Gets the description.
-     *
-     * @return the description.
-     */
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description.
-     */
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Gets the service path.
-     *
-     * @return the service path.
-     */
-    public String getServicePath() {
-        return servicePath;
-    }
-
-    /**
-     * Sets the service path.
-     *
-     * @param servicePath the service path.
-     */
-    public void setServicePath(String servicePath) {
-        this.servicePath = servicePath.startsWith(Symbol.SLASH) ? servicePath : Symbol.C_SLASH + servicePath;
-    }
-
-    /**
-     * Gets the ae title.
-     *
-     * @return the ae title.
-     */
-    public String getAETitle() {
-        return aeTitle;
-    }
-
-    /**
-     * Sets the ae title.
-     *
-     * @param aeTitle the ae title.
-     */
-    public void setAETitle(String aeTitle) {
-        this.aeTitle = aeTitle;
-    }
-
-    /**
-     * Gets the application clusters.
-     *
-     * @return the application clusters.
-     */
-    public String[] getApplicationClusters() {
-        return applicationClusters;
-    }
-
-    /**
-     * Sets the application clusters.
-     *
-     * @param applicationClusters the application clusters.
-     */
-    public void setApplicationClusters(String... applicationClusters) {
-        this.applicationClusters = applicationClusters;
-    }
-
-    /**
-     * Gets the keycloak client id.
-     *
-     * @return the keycloak client id.
-     */
-    public String getKeycloakClientID() {
-        return keycloakClientID;
-    }
-
-    /**
-     * Sets the keycloak client id.
-     *
-     * @param keycloakClientID the keycloak client id.
-     */
-    public void setKeycloakClientID(String keycloakClientID) {
-        this.keycloakClientID = keycloakClientID;
-    }
-
-    /**
-     * Determines whether installed.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isInstalled() {
-        return device != null && device.isInstalled() && (installed == null || installed.booleanValue());
-    }
-
-    /**
-     * Gets the installed.
-     *
-     * @return the installed.
-     */
-    public Boolean getInstalled() {
-        return installed;
-    }
-
-    /**
-     * Sets the installed.
-     *
-     * @param installed the installed.
-     */
-    public void setInstalled(Boolean installed) {
-        if (installed != null && installed.booleanValue() && device != null && !device.isInstalled())
-            throw new IllegalStateException("owning device not installed");
-        this.installed = installed;
-    }
-
-    /**
-     * Gets the keycloak client.
-     *
-     * @return the keycloak client.
-     */
-    public KeycloakClient getKeycloakClient() {
-        return keycloakClientID != null ? device.getKeycloakClient(keycloakClientID) : keycloakClient;
-    }
-
-    /**
-     * Sets the keycloak client.
-     *
-     * @param keycloakClient the keycloak client.
-     */
-    public void setKeycloakClient(KeycloakClient keycloakClient) {
-        this.keycloakClient = keycloakClient;
-    }
-
-    /**
-     * Gets the device name.
-     *
-     * @return the device name.
-     */
-    public String getDeviceName() {
-        return deviceName;
-    }
-
-    /**
-     * Sets the device name.
-     *
-     * @param deviceName the device name.
-     */
-    public void setDeviceName(String deviceName) {
-        this.deviceName = deviceName;
-    }
-
-    /**
      * Adds the connection.
      *
      * @param conn the conn.
@@ -334,12 +129,13 @@ public class WebApplication {
     }
 
     /**
-     * Gets the service url.
+     * Determines whether service class.
      *
-     * @return the service url.
+     * @param serviceClass the service class.
+     * @return true if the condition is met; otherwise false.
      */
-    public StringBuilder getServiceURL() {
-        return getServiceURL(firstInstalledConnection());
+    public boolean containsServiceClass(ServiceClass serviceClass) {
+        return serviceClasses.contains(serviceClass);
     }
 
     /**
@@ -356,24 +152,30 @@ public class WebApplication {
     }
 
     /**
-     * Gets the service url.
+     * Gets the ae title.
      *
-     * @param conn the conn.
-     * @return the service url.
+     * @return the ae title.
      */
-    public StringBuilder getServiceURL(Connection conn) {
-        return new StringBuilder(Normal._64).append(conn.isTls() ? Protocol.HTTPS_PREFIX : Protocol.HTTP_PREFIX)
-                .append(conn.getHostname()).append(Symbol.C_COLON).append(conn.getPort()).append(servicePath);
+    public String getAETitle() {
+        return aeTitle;
     }
 
     /**
-     * Removes the connection.
+     * Gets the application clusters.
      *
-     * @param conn the conn.
-     * @return true if the condition is met; otherwise false.
+     * @return the application clusters.
      */
-    public boolean removeConnection(Connection conn) {
-        return conns.remove(conn);
+    public String[] getApplicationClusters() {
+        return applicationClusters;
+    }
+
+    /**
+     * Gets the application name.
+     *
+     * @return the application name.
+     */
+    public String getApplicationName() {
+        return applicationName;
     }
 
     /**
@@ -386,42 +188,66 @@ public class WebApplication {
     }
 
     /**
-     * Gets the service classes.
+     * Gets the description.
      *
-     * @return the service classes.
+     * @return the description.
      */
-    public ServiceClass[] getServiceClasses() {
-        return serviceClasses.toArray(new ServiceClass[0]);
+    public String getDescription() {
+        return description;
     }
 
     /**
-     * Sets the service classes.
+     * Gets the device.
      *
-     * @param serviceClasses the service classes.
+     * @return the device.
      */
-    public void setServiceClasses(ServiceClass... serviceClasses) {
-        this.serviceClasses.clear();
-        this.serviceClasses.addAll(Arrays.asList(serviceClasses));
+    public Device getDevice() {
+        return device;
     }
 
     /**
-     * Determines whether service class.
+     * Gets the device name.
      *
-     * @param serviceClass the service class.
-     * @return true if the condition is met; otherwise false.
+     * @return the device name.
      */
-    public boolean containsServiceClass(ServiceClass serviceClass) {
-        return serviceClasses.contains(serviceClass);
+    public String getDeviceName() {
+        return deviceName;
     }
 
     /**
-     * Sets the property.
+     * Gets the installed.
      *
-     * @param name  the name.
-     * @param value the value.
+     * @return the installed.
      */
-    public void setProperty(String name, String value) {
-        properties.put(name, value);
+    public Boolean getInstalled() {
+        return installed;
+    }
+
+    /**
+     * Gets the keycloak client.
+     *
+     * @return the keycloak client.
+     */
+    public KeycloakClient getKeycloakClient() {
+        return keycloakClientID != null ? device.getKeycloakClient(keycloakClientID) : keycloakClient;
+    }
+
+    /**
+     * Gets the keycloak client id.
+     *
+     * @return the keycloak client id.
+     */
+    public String getKeycloakClientID() {
+        return keycloakClientID;
+    }
+
+    /**
+     * Gets the properties.
+     *
+     * @return the properties.
+     */
+    public Map<String, String> getProperties() {
+        return properties;
     }
 
     /**
@@ -437,27 +263,50 @@ public class WebApplication {
     }
 
     /**
-     * Gets the properties.
+     * Gets the service classes.
      *
-     * @return the properties.
+     * @return the service classes.
      */
-    public Map<String, String> getProperties() {
-        return properties;
+    public ServiceClass[] getServiceClasses() {
+        return serviceClasses.toArray(new ServiceClass[0]);
     }
 
     /**
-     * Sets the properties.
+     * Gets the service path.
      *
-     * @param ss the ss.
+     * @return the service path.
      */
-    public void setProperties(String[] ss) {
-        properties.clear();
-        for (String s : ss) {
-            int index = s.indexOf(Symbol.C_EQUAL);
-            if (index < 0)
-                throw new IllegalArgumentException("Property in incorrect format : " + s);
-            setProperty(s.substring(0, index), s.substring(index + 1));
-        }
+    public String getServicePath() {
+        return servicePath;
+    }
+
+    /**
+     * Gets the service url.
+     *
+     * @return the service url.
+     */
+    public StringBuilder getServiceURL() {
+        return getServiceURL(firstInstalledConnection());
+    }
+
+    /**
+     * Gets the service url.
+     *
+     * @param conn the conn.
+     * @return the service url.
+     */
+    public StringBuilder getServiceURL(Connection conn) {
+        return new StringBuilder(Normal._64).append(conn.isTls() ? Protocol.HTTPS_PREFIX : Protocol.HTTP_PREFIX)
+                .append(conn.getHostname()).append(Symbol.C_COLON).append(conn.getPort()).append(servicePath);
+    }
+
+    /**
+     * Determines whether installed.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isInstalled() {
+        return device != null && device.isInstalled() && (installed == null || installed.booleanValue());
     }
 
     /**
@@ -480,6 +329,157 @@ public class WebApplication {
     }
 
     /**
+     * Removes the connection.
+     *
+     * @param conn the conn.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean removeConnection(Connection conn) {
+        return conns.remove(conn);
+    }
+
+    /**
+     * Sets the ae title.
+     *
+     * @param aeTitle the ae title.
+     */
+    public void setAETitle(String aeTitle) {
+        this.aeTitle = aeTitle;
+    }
+
+    /**
+     * Sets the application clusters.
+     *
+     * @param applicationClusters the application clusters.
+     */
+    public void setApplicationClusters(String... applicationClusters) {
+        this.applicationClusters = applicationClusters;
+    }
+
+    /**
+     * Sets the application name.
+     *
+     * @param name the name.
+     */
+    public void setApplicationName(String name) {
+        if (name.isEmpty())
+            throw new IllegalArgumentException("name cannot be empty");
+        Device device = this.device;
+        if (device != null)
+            device.removeWebApplication(this.applicationName);
+        this.applicationName = name;
+        if (device != null)
+            device.addWebApplication(this);
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description.
+     */
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the device.
+     *
+     * @param device the device.
+     */
+    public void setDevice(Device device) {
+        if (device != null) {
+            if (this.device != null)
+                throw new IllegalStateException("already owned by " + this.device.getDeviceName());
+            for (Connection conn : conns)
+                if (conn.getDevice() != device)
+                    throw new IllegalStateException(conn + " not owned by " + device.getDeviceName());
+        }
+        this.device = device;
+    }
+
+    /**
+     * Sets the device name.
+     *
+     * @param deviceName the device name.
+     */
+    public void setDeviceName(String deviceName) {
+        this.deviceName = deviceName;
+    }
+
+    /**
+     * Sets the installed.
+     *
+     * @param installed the installed.
+     */
+    public void setInstalled(Boolean installed) {
+        if (installed != null && installed.booleanValue() && device != null && !device.isInstalled())
+            throw new IllegalStateException("owning device not installed");
+        this.installed = installed;
+    }
+
+    /**
+     * Sets the keycloak client.
+     *
+     * @param keycloakClient the keycloak client.
+     */
+    public void setKeycloakClient(KeycloakClient keycloakClient) {
+        this.keycloakClient = keycloakClient;
+    }
+
+    /**
+     * Sets the keycloak client id.
+     *
+     * @param keycloakClientID the keycloak client id.
+     */
+    public void setKeycloakClientID(String keycloakClientID) {
+        this.keycloakClientID = keycloakClientID;
+    }
+
+    /**
+     * Sets the properties.
+     *
+     * @param ss the ss.
+     */
+    public void setProperties(String[] ss) {
+        properties.clear();
+        for (String s : ss) {
+            int index = s.indexOf(Symbol.C_EQUAL);
+            if (index < 0)
+                throw new IllegalArgumentException("Property in incorrect format : " + s);
+            setProperty(s.substring(0, index), s.substring(index + 1));
+        }
+    }
+
+    /**
+     * Sets the property.
+     *
+     * @param name  the name.
+     * @param value the value.
+     */
+    public void setProperty(String name, String value) {
+        properties.put(name, value);
+    }
+
+    /**
+     * Sets the service classes.
+     *
+     * @param serviceClasses the service classes.
+     */
+    public void setServiceClasses(ServiceClass... serviceClasses) {
+        this.serviceClasses.clear();
+        this.serviceClasses.addAll(Arrays.asList(serviceClasses));
+    }
+
+    /**
+     * Sets the service path.
+     *
+     * @param servicePath the service path.
+     */
+    public void setServicePath(String servicePath) {
+        this.servicePath = servicePath.startsWith(Symbol.SLASH) ? servicePath : Symbol.C_SLASH + servicePath;
+    }
+
+    /**
      * Returns the string representation.
      *
      * @return the string representation.
@@ -493,9 +493,7 @@ public class WebApplication {
     }
 
     /**
-     * Defines the ServiceClass values.
-     *
-     * @author Kimi Liu
+     * Service categories advertised by a configured web application, including DICOMweb and related endpoints.
      */
     public enum ServiceClass {
         /**

@@ -42,34 +42,6 @@ final class Http2ConnectionLifecycle implements Lifecycle {
     private final AtomicReference<State> state = new AtomicReference<>(State.STARTING);
 
     /**
-     * Creates and opens a connection lifecycle.
-     *
-     * @return running lifecycle
-     */
-    static Http2ConnectionLifecycle running() {
-        final Http2ConnectionLifecycle lifecycle = new Http2ConnectionLifecycle();
-        lifecycle.state.set(State.RUNNING);
-        return lifecycle;
-    }
-
-    /**
-     * Validates the deliberately small HTTP/2 public transition graph.
-     *
-     * @param current current state
-     * @param next    target state
-     */
-    private static void validate(final State current, final State next) {
-        final boolean valid = current == next
-                || current == State.STARTING && (next == State.RUNNING || next == State.CLOSING || next == State.FAILED)
-                || current == State.RUNNING && (next == State.CLOSING || next == State.CLOSED || next == State.FAILED)
-                || current == State.CLOSING && (next == State.CLOSED || next == State.FAILED)
-                || current.terminal() && current == next;
-        if (!valid) {
-            throw new StatefulException("Invalid HTTP/2 lifecycle transition: " + current + " -> " + next);
-        }
-    }
-
-    /**
      * Returns the current lifecycle state.
      *
      * @return lifecycle state
@@ -77,15 +49,6 @@ final class Http2ConnectionLifecycle implements Lifecycle {
     @Override
     public State state() {
         return state.get();
-    }
-
-    /**
-     * Compatibility-shaped atomic getter used by the connection coordinator.
-     *
-     * @return lifecycle state
-     */
-    State get() {
-        return state();
     }
 
     /**
@@ -98,6 +61,15 @@ final class Http2ConnectionLifecycle implements Lifecycle {
     boolean compareAndSet(final State expected, final State update) {
         validate(expected, update);
         return state.compareAndSet(expected, update);
+    }
+
+    /**
+     * Compatibility-shaped atomic getter used by the connection coordinator.
+     *
+     * @return lifecycle state
+     */
+    State get() {
+        return state();
     }
 
     /**
@@ -115,6 +87,17 @@ final class Http2ConnectionLifecycle implements Lifecycle {
     }
 
     /**
+     * Creates and opens a connection lifecycle.
+     *
+     * @return running lifecycle
+     */
+    static Http2ConnectionLifecycle running() {
+        final Http2ConnectionLifecycle lifecycle = new Http2ConnectionLifecycle();
+        lifecycle.state.set(State.RUNNING);
+        return lifecycle;
+    }
+
+    /**
      * Completes the lifecycle at a terminal state.
      *
      * @param update terminal state
@@ -129,6 +112,23 @@ final class Http2ConnectionLifecycle implements Lifecycle {
             if (state.compareAndSet(current, update)) {
                 return;
             }
+        }
+    }
+
+    /**
+     * Validates the deliberately small HTTP/2 public transition graph.
+     *
+     * @param current current state
+     * @param next    target state
+     */
+    private static void validate(final State current, final State next) {
+        final boolean valid = current == next
+                || current == State.STARTING && (next == State.RUNNING || next == State.CLOSING || next == State.FAILED)
+                || current == State.RUNNING && (next == State.CLOSING || next == State.CLOSED || next == State.FAILED)
+                || current == State.CLOSING && (next == State.CLOSED || next == State.FAILED)
+                || current.terminal() && current == next;
+        if (!valid) {
+            throw new StatefulException("Invalid HTTP/2 lifecycle transition: " + current + " -> " + next);
         }
     }
 

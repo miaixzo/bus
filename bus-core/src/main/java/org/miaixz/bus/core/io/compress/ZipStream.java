@@ -50,25 +50,13 @@ public class ZipStream implements ZipResource {
     }
 
     /**
-     * Read method.
+     * Close method.
      *
-     * @param consumer    The {@link ZipEntry} processor.
-     * @param maxSizeDiff The maximum size difference multiplier for ZipBomb check. A value of -1 indicates no ZipBomb
-     *                    check.
+     * @throws IOException if an underlying input or output operation fails
      */
     @Override
-    public void read(final ConsumerX<ZipEntry> consumer, final int maxSizeDiff) {
-        try {
-            ZipEntry zipEntry;
-            while (null != (zipEntry = in.getNextEntry())) {
-                consumer.accept(zipEntry);
-                // ZipBomb check is performed after reading the content, so that information in the entry can be read
-                // normally.
-                ZipSecurity.checkZipBomb(zipEntry, maxSizeDiff);
-            }
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
+    public void close() throws IOException {
+        IoKit.closeQuietly(this.in);
     }
 
     /**
@@ -104,13 +92,25 @@ public class ZipStream implements ZipResource {
     }
 
     /**
-     * Close method.
+     * Read method.
      *
-     * @throws IOException if an underlying input or output operation fails
+     * @param consumer    The {@link ZipEntry} processor.
+     * @param maxSizeDiff The maximum size difference multiplier for ZipBomb check. A value of -1 indicates no ZipBomb
+     *                    check.
      */
     @Override
-    public void close() throws IOException {
-        IoKit.closeQuietly(this.in);
+    public void read(final ConsumerX<ZipEntry> consumer, final int maxSizeDiff) {
+        try {
+            ZipEntry zipEntry;
+            while (null != (zipEntry = in.getNextEntry())) {
+                consumer.accept(zipEntry);
+                // ZipBomb check is performed after reading the content, so that information in the entry can be read
+                // normally.
+                ZipSecurity.checkZipBomb(zipEntry, maxSizeDiff);
+            }
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
     }
 
 }

@@ -49,59 +49,23 @@ public class AssignTimeout extends Timeout {
     }
 
     /**
-     * Returns the {@link Timeout} instance to which this instance currently delegates.
+     * Delegates the call to {@link Timeout#clearDeadline()} of the underlying delegate.
      *
-     * @return The current delegate {@link Timeout}.
-     */
-    public Timeout delegate() {
-        return delegate;
-    }
-
-    /**
-     * Sets the delegate {@link Timeout} instance.
-     *
-     * @param delegate The new {@link Timeout} instance to delegate calls to. Must not be {@code null}.
-     * @return This {@code AssignTimeout} instance for method chaining.
-     * @throws IllegalArgumentException If the {@code delegate} is {@code null}.
-     */
-    public AssignTimeout setDelegate(Timeout delegate) {
-        if (null == delegate) {
-            throw new IllegalArgumentException("delegate == null");
-        }
-        this.delegate = delegate;
-        return this;
-    }
-
-    /**
-     * Delegates the call to {@link Timeout#timeout(long, TimeUnit)} of the underlying delegate.
-     *
-     * @param timeout The maximum time to wait.
-     * @param unit    The time unit of the {@code timeout} argument.
      * @return The delegate {@link Timeout} instance.
      */
     @Override
-    public Timeout timeout(long timeout, TimeUnit unit) {
-        return delegate.timeout(timeout, unit);
+    public Timeout clearDeadline() {
+        return delegate.clearDeadline();
     }
 
     /**
-     * Delegates the call to {@link Timeout#timeoutNanos()} of the underlying delegate.
+     * Delegates the call to {@link Timeout#clearTimeout()} of the underlying delegate.
      *
-     * @return The timeout duration in nanoseconds.
+     * @return The delegate {@link Timeout} instance.
      */
     @Override
-    public long timeoutNanos() {
-        return delegate.timeoutNanos();
-    }
-
-    /**
-     * Delegates the call to {@link Timeout#hasDeadline()} of the underlying delegate.
-     *
-     * @return {@code true} if a deadline is set, {@code false} otherwise.
-     */
-    @Override
-    public boolean hasDeadline() {
-        return delegate.hasDeadline();
+    public Timeout clearTimeout() {
+        return delegate.clearTimeout();
     }
 
     /**
@@ -126,23 +90,37 @@ public class AssignTimeout extends Timeout {
     }
 
     /**
-     * Delegates the call to {@link Timeout#clearTimeout()} of the underlying delegate.
+     * Returns the {@link Timeout} instance to which this instance currently delegates.
      *
-     * @return The delegate {@link Timeout} instance.
+     * @return The current delegate {@link Timeout}.
      */
-    @Override
-    public Timeout clearTimeout() {
-        return delegate.clearTimeout();
+    public Timeout delegate() {
+        return delegate;
     }
 
     /**
-     * Delegates the call to {@link Timeout#clearDeadline()} of the underlying delegate.
+     * Delegates the call to {@link Timeout#hasDeadline()} of the underlying delegate.
      *
-     * @return The delegate {@link Timeout} instance.
+     * @return {@code true} if a deadline is set, {@code false} otherwise.
      */
     @Override
-    public Timeout clearDeadline() {
-        return delegate.clearDeadline();
+    public boolean hasDeadline() {
+        return delegate.hasDeadline();
+    }
+
+    /**
+     * Sets the delegate {@link Timeout} instance.
+     *
+     * @param delegate The new {@link Timeout} instance to delegate calls to. Must not be {@code null}.
+     * @return This {@code AssignTimeout} instance for method chaining.
+     * @throws IllegalArgumentException If the {@code delegate} is {@code null}.
+     */
+    public AssignTimeout setDelegate(Timeout delegate) {
+        if (null == delegate) {
+            throw new IllegalArgumentException("delegate == null");
+        }
+        this.delegate = delegate;
+        return this;
     }
 
     /**
@@ -153,6 +131,28 @@ public class AssignTimeout extends Timeout {
     @Override
     public void throwIfReached() throws IOException {
         delegate.throwIfReached();
+    }
+
+    /**
+     * Delegates the call to {@link Timeout#timeout(long, TimeUnit)} of the underlying delegate.
+     *
+     * @param timeout The maximum time to wait.
+     * @param unit    The time unit of the {@code timeout} argument.
+     * @return The delegate {@link Timeout} instance.
+     */
+    @Override
+    public Timeout timeout(long timeout, TimeUnit unit) {
+        return delegate.timeout(timeout, unit);
+    }
+
+    /**
+     * Delegates the call to {@link Timeout#timeoutNanos()} of the underlying delegate.
+     *
+     * @return The timeout duration in nanoseconds.
+     */
+    @Override
+    public long timeoutNanos() {
+        return delegate.timeoutNanos();
     }
 
 }

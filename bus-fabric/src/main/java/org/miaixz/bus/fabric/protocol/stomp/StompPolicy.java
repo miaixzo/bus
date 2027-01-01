@@ -57,6 +57,17 @@ public record StompPolicy(Duration clientSendHeartbeat, Duration clientReceiveHe
     }
 
     /**
+     * Adds this complete policy to an option snapshot.
+     *
+     * @param options option source
+     * @return updated option snapshot
+     */
+    @Override
+    public Options from(final Options options) {
+        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
+    }
+
+    /**
      * Returns the shared disabled policy.
      *
      * @return disabled heartbeat policy
@@ -78,6 +89,24 @@ public record StompPolicy(Duration clientSendHeartbeat, Duration clientReceiveHe
     }
 
     /**
+     * Converts the receive preference to milliseconds.
+     *
+     * @return non-negative receive preference in milliseconds
+     */
+    long clientReceiveHeartbeatMillis() {
+        return clientReceiveHeartbeat.toMillis();
+    }
+
+    /**
+     * Converts the send capability to milliseconds.
+     *
+     * @return non-negative send capability in milliseconds
+     */
+    long clientSendHeartbeatMillis() {
+        return clientSendHeartbeat.toMillis();
+    }
+
+    /**
      * Validates one heartbeat duration and its wire millisecond representation.
      *
      * @param value duration candidate
@@ -95,35 +124,6 @@ public record StompPolicy(Duration clientSendHeartbeat, Duration clientReceiveHe
             throw new ValidateException(name + " is too large", e);
         }
         return checked;
-    }
-
-    /**
-     * Adds this complete policy to an option snapshot.
-     *
-     * @param options option source
-     * @return updated option snapshot
-     */
-    @Override
-    public Options from(final Options options) {
-        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
-    }
-
-    /**
-     * Converts the send capability to milliseconds.
-     *
-     * @return non-negative send capability in milliseconds
-     */
-    long clientSendHeartbeatMillis() {
-        return clientSendHeartbeat.toMillis();
-    }
-
-    /**
-     * Converts the receive preference to milliseconds.
-     *
-     * @return non-negative receive preference in milliseconds
-     */
-    long clientReceiveHeartbeatMillis() {
-        return clientReceiveHeartbeat.toMillis();
     }
 
 }

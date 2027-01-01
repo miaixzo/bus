@@ -58,37 +58,6 @@ public class MutableObject<T> implements Mutable<T>, Serializable {
     }
 
     /**
-     * Creates a new {@code MutableObject}.
-     *
-     * @param value The value to wrap.
-     * @param <T>   The type of the value.
-     * @return A new {@code MutableObject} instance.
-     */
-    public static <T> MutableObject<T> of(final T value) {
-        return new MutableObject<>(value);
-    }
-
-    /**
-     * Gets the value.
-     *
-     * @return the value
-     */
-    @Override
-    public T get() {
-        return this.value;
-    }
-
-    /**
-     * Set method.
-     *
-     * @param value The new value.
-     */
-    @Override
-    public void set(final T value) {
-        this.value = value;
-    }
-
-    /**
      * Checks if this object equals another object.
      *
      * @param object the object to compare with
@@ -110,6 +79,16 @@ public class MutableObject<T> implements Mutable<T>, Serializable {
     }
 
     /**
+     * Gets the value.
+     *
+     * @return the value
+     */
+    @Override
+    public T get() {
+        return this.value;
+    }
+
+    /**
      * Returns the hash code for this MutableObject.
      *
      * @return The hash code based on the current value.
@@ -120,6 +99,16 @@ public class MutableObject<T> implements Mutable<T>, Serializable {
     }
 
     /**
+     * Set method.
+     *
+     * @param value The new value.
+     */
+    @Override
+    public void set(final T value) {
+        this.value = value;
+    }
+
+    /**
      * Returns the string representation of this MutableObject.
      *
      * @return The string representation of the current value, or "null" if the value is null.
@@ -127,6 +116,17 @@ public class MutableObject<T> implements Mutable<T>, Serializable {
     @Override
     public String toString() {
         return value == null ? "null" : value.toString();
+    }
+
+    /**
+     * Creates a new {@code MutableObject}.
+     *
+     * @param value The value to wrap.
+     * @param <T>   The type of the value.
+     * @return A new {@code MutableObject} instance.
+     */
+    public static <T> MutableObject<T> of(final T value) {
+        return new MutableObject<>(value);
     }
 
 }

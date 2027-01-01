@@ -57,17 +57,6 @@ public abstract class TextFinder implements Finder, Serializable {
     }
 
     /**
-     * Sets the text to be searched.
-     *
-     * @param text The text to search within.
-     * @return This TextFinder instance.
-     */
-    public TextFinder setText(final CharSequence text) {
-        this.text = Assert.notNull(text, "Text must be not null!");
-        return this;
-    }
-
-    /**
      * Sets the end position for the search. If searching forwards, the end position is at most {@code text.length()}.
      * If searching backwards, the end position is -1.
      *
@@ -87,6 +76,17 @@ public abstract class TextFinder implements Finder, Serializable {
      */
     public TextFinder setNegative(final boolean negative) {
         this.negative = negative;
+        return this;
+    }
+
+    /**
+     * Sets the text to be searched.
+     *
+     * @param text The text to search within.
+     * @return This TextFinder instance.
+     */
+    public TextFinder setText(final CharSequence text) {
+        this.text = Assert.notNull(text, "Text must be not null!");
         return this;
     }
 

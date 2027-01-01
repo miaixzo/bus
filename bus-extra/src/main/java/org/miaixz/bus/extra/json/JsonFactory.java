@@ -22,12 +22,12 @@ package org.miaixz.bus.extra.json;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.loader.spi.NormalSpiLoader;
 import org.miaixz.bus.core.lang.loader.spi.ServiceLoader;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 
 /**
  * Factory for creating JSON provider instances. Explicit selection is deterministic; automatic selection is accepted
@@ -78,29 +78,6 @@ public class JsonFactory {
     }
 
     /**
-     * Creates a new instance of {@link JsonProvider} based on the JSON engine JARs available on the classpath. It is
-     * recommended to use the singleton instance provided by {@link #get()} for better performance, as this method
-     * creates a new engine instance on each call.
-     *
-     * @return A new {@link JsonProvider} instance.
-     * @throws InternalException if no JSON library (e.g., Jackson, Gson, Fastjson) is found on the classpath.
-     */
-    public static JsonProvider of() {
-        return of("auto");
-    }
-
-    /**
-     * Creates a provider with the requested name. Automatic selection is allowed only when exactly one provider can be
-     * instantiated from the current classpath.
-     *
-     * @param requestedProvider provider name, or {@code auto}
-     * @return selected provider
-     */
-    public static JsonProvider of(String requestedProvider) {
-        return create(requestedProvider);
-    }
-
-    /**
      * Installs the application-wide provider used by {@link #get()} and {@link JsonKit}.
      *
      * @param provider selected provider
@@ -141,6 +118,29 @@ public class JsonFactory {
                 return;
             }
         }
+    }
+
+    /**
+     * Creates a new instance of {@link JsonProvider} based on the JSON engine JARs available on the classpath. It is
+     * recommended to use the singleton instance provided by {@link #get()} for better performance, as this method
+     * creates a new engine instance on each call.
+     *
+     * @return A new {@link JsonProvider} instance.
+     * @throws InternalException if no JSON library (e.g., Jackson, Gson, Fastjson) is found on the classpath.
+     */
+    public static JsonProvider of() {
+        return of("auto");
+    }
+
+    /**
+     * Creates a provider with the requested name. Automatic selection is allowed only when exactly one provider can be
+     * instantiated from the current classpath.
+     *
+     * @param requestedProvider provider name, or {@code auto}
+     * @return selected provider
+     */
+    public static JsonProvider of(String requestedProvider) {
+        return create(requestedProvider);
     }
 
     /**
@@ -191,6 +191,36 @@ public class JsonFactory {
     }
 
     /**
+     * Loads legacy Provider SPI entries independently. Optional JSON engines are intentionally absent from many
+     * applications, so a linkage failure in one entry must not prevent later candidates from being inspected.
+     *
+     * @return providers that can be instantiated from the current runtime classpath
+     */
+    private static List<JsonProvider> loadAvailableProviders() {
+        ServiceLoader<JsonProvider> loader = NormalSpiLoader.loadList(JsonProvider.class);
+        Map<String, JsonProvider> providers = new LinkedHashMap<>();
+        for (String serviceName : loader.getServiceNames()) {
+            JsonProvider provider;
+            try {
+                provider = loader.getService(serviceName);
+            } catch (RuntimeException | ServiceConfigurationError | LinkageError unavailable) {
+                // Discovery may continue when an optional engine is missing or incompatible.
+                FAILURES.attempt(Errors.Type.DEPENDENCY_UNAVAILABLE, unavailable);
+                continue;
+            }
+            if (provider != null) {
+                final String type = providerType(provider);
+                final JsonProvider previous = providers.putIfAbsent(type, provider);
+                if (previous != null) {
+                    throw new InternalException("Duplicate JSON provider type '" + type + "': "
+                            + previous.getClass().getName() + " and " + provider.getClass().getName());
+                }
+            }
+        }
+        return new ArrayList<>(providers.values());
+    }
+
+    /**
      * Normalizes a configured provider name and maps the Fastjson2 alias to its canonical provider name.
      *
      * @param name configured provider name; {@code null} and blank values mean {@code auto}
@@ -202,6 +232,16 @@ public class JsonFactory {
             return "auto";
         }
         return "fastjson2".equals(normalized) ? "fastjson" : normalized;
+    }
+
+    /**
+     * Returns provider names in deterministic alphabetical order for diagnostics.
+     *
+     * @param providers available providers
+     * @return sorted provider names
+     */
+    private static List<String> providerNames(List<JsonProvider> providers) {
+        return providers.stream().map(JsonFactory::providerType).sorted().toList();
     }
 
     /**
@@ -221,53 +261,12 @@ public class JsonFactory {
     }
 
     /**
-     * Returns provider names in deterministic alphabetical order for diagnostics.
-     *
-     * @param providers available providers
-     * @return sorted provider names
-     */
-    private static List<String> providerNames(List<JsonProvider> providers) {
-        return providers.stream().map(JsonFactory::providerType).sorted().toList();
-    }
-
-    /**
-     * Loads legacy Provider SPI entries independently. Optional JSON engines are intentionally absent from many
-     * applications, so a linkage failure in one entry must not prevent later candidates from being inspected.
-     *
-     * @return providers that can be instantiated from the current runtime classpath
-     */
-    private static List<JsonProvider> loadAvailableProviders() {
-        ServiceLoader<JsonProvider> loader = NormalSpiLoader.loadList(JsonProvider.class);
-        Map<String, JsonProvider> providers = new LinkedHashMap<>();
-        for (String serviceName : loader.getServiceNames()) {
-            JsonProvider provider;
-            try {
-                provider = loader.getService(serviceName);
-            } catch (RuntimeException | ServiceConfigurationError | LinkageError unavailable) {
-                // Discovery may continue when an optional engine is missing or incompatible.
-                FAILURES.attempt(ErrorType.DEPENDENCY_UNAVAILABLE, unavailable);
-                continue;
-            }
-            if (provider != null) {
-                final String type = providerType(provider);
-                final JsonProvider previous = providers.putIfAbsent(type, provider);
-                if (previous != null) {
-                    throw new InternalException("Duplicate JSON provider type '" + type + "': "
-                            + previous.getClass().getName() + " and " + provider.getClass().getName());
-                }
-            }
-        }
-        return new ArrayList<>(providers.values());
-    }
-
-    /**
      * Application-wide provider state. An unbound provider is created by {@link #get()} and may be taken over by the
      * dependency-injection managed provider of the same type. A bound provider is owned by an application context and
      * cannot be replaced by another instance.
      *
      * @param provider active provider
      * @param bound    whether the provider has been explicitly installed by an application context
-     * @author Kimi Liu
      */
     private record ProviderState(JsonProvider provider, boolean bound) {
 

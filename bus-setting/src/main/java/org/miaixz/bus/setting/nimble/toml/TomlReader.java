@@ -251,6 +251,370 @@ public class TomlReader {
     }
 
     /**
+     * Parses an array after its opening bracket.
+     *
+     * @return parsed homogeneous value list
+     */
+    private List<Object> nextArray() {
+        final ArrayList<Object> list = new ArrayList<>();
+        while (true) {
+            final char c = nextUseful(true);
+            if (c == Symbol.C_BRACKET_RIGHT) {
+                pos++;
+                break;
+            }
+            final Object value = nextValue(c);
+            if (!list.isEmpty() && !list.get(0).getClass().isAssignableFrom(value.getClass())) {
+                throw new InternalException("Invalid array at line " + line + ": all values must have the same type");
+            }
+            list.add(value);
+
+            final char afterEntry = nextUseful(true);
+            if (afterEntry == Symbol.C_BRACKET_RIGHT) {
+                pos++;
+                break;
+            }
+            if (afterEntry != Symbol.C_COMMA) {
+                throw new InternalException("Invalid array at line " + line + ": expected a comma after each value");
+            }
+        }
+        pos--;
+        list.trimToSize();
+        return list;
+    }
+
+    /**
+     * Reads an unquoted key until one of the allowed delimiters is reached.
+     *
+     * @param allowedEnds delimiter characters that terminate the key
+     * @return parsed bare key
+     */
+    private String nextBareKey(final char... allowedEnds) {
+        final String keyName;
+        for (int i = pos; i < data.length(); i++) {
+            final char c = data.charAt(i);
+            for (final char allowedEnd : allowedEnds) {
+                if (c == allowedEnd) {
+                    keyName = data.substring(pos, i);
+                    pos = i;
+                    return keyName;
+                }
+            }
+            if (strictAsciiBareKeys) {
+                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= Symbol.C_ZERO && c <= Symbol.C_NINE)
+                        || c == Symbol.C_UNDERLINE || c == Symbol.C_MINUS)) {
+                    throw new InternalException(
+                            "Forbidden character '" + toString(c) + "' in strict bare key at line " + line);
+                }
+            } else if (c <= Symbol.C_SPACE || c == Symbol.C_HASH || c == Symbol.C_EQUAL || c == Symbol.C_DOT
+                    || c == Symbol.C_BRACKET_LEFT || c == Symbol.C_BRACKET_RIGHT) {
+                throw new InternalException(
+                        "Forbidden character '" + toString(c) + "' in lenient bare key at line " + line);
+            }
+        }
+        throw new InternalException("Invalid key-value pair at line " + line + ": unexpected end of data");
+    }
+
+    /**
+     * Parses a triple-quoted basic string with escape and continuation processing.
+     *
+     * @return decoded multiline string content
+     */
+    private String nextBasicMultilineString() {
+        final StringBuilder sb = new StringBuilder();
+        boolean first = true, escape = false;
+        while (hasNext()) {
+            final char c = next();
+            if (first && (c == Symbol.C_CR || c == Symbol.C_LF)) {
+                if (c == Symbol.C_CR && hasNext() && data.charAt(pos) == Symbol.C_LF)
+                    pos++;
+                else
+                    line++;
+                first = false;
+                continue;
+            }
+            if (escape) {
+                if (c == Symbol.C_CR || c == Symbol.C_LF || c == Symbol.C_SPACE || c == Symbol.C_TAB) {
+                    if (c == Symbol.C_CR && hasNext() && data.charAt(pos) == Symbol.C_LF)
+                        pos++;
+                    else if (c == Symbol.C_LF)
+                        line++;
+                    nextUseful(false);
+                    pos--;
+                } else {
+                    sb.append(unescape(c));
+                }
+                escape = false;
+            } else if (c == Symbol.C_BACKSLASH) {
+                escape = true;
+            } else if (c == Symbol.C_DOUBLE_QUOTES) {
+                if (pos + 1 < data.length() && data.charAt(pos) == Symbol.C_DOUBLE_QUOTES
+                        && data.charAt(pos + 1) == Symbol.C_DOUBLE_QUOTES) {
+                    pos += 2;
+                    return sb.toString();
+                }
+            } else if (c == Symbol.C_LF) {
+                line++;
+                sb.append(c);
+            } else {
+                sb.append(c);
+            }
+        }
+        throw new InternalException("Invalid multiline basic String at line " + line + ": it never ends");
+    }
+
+    /**
+     * Parses a quoted basic string with escape processing.
+     *
+     * @return decoded string content
+     */
+    private String nextBasicString() {
+        final StringBuilder sb = new StringBuilder();
+        boolean escape = false;
+        while (hasNext()) {
+            final char c = next();
+            if (c == Symbol.C_LF || c == Symbol.C_CR) {
+                throw new InternalException("Invalid basic String at line " + line + ": newlines not allowed");
+            }
+            if (escape) {
+                sb.append(unescape(c));
+                escape = false;
+            } else if (c == Symbol.C_BACKSLASH) {
+                escape = true;
+            } else if (c == Symbol.C_DOUBLE_QUOTES) {
+                return sb.toString();
+            } else {
+                sb.append(c);
+            }
+        }
+        throw new InternalException("Invalid basic String at line " + line + ": it never ends");
+    }
+
+    /**
+     * Parses an inline table after its opening brace.
+     *
+     * @return parsed key-value map
+     */
+    private Map<String, Object> nextInlineTable() {
+        final Map<String, Object> map = new LinkedHashMap<>();
+        while (true) {
+            final char nameFirstChar = nextUsefulOrLinebreak();
+            String name;
+            if (nameFirstChar == Symbol.C_BRACE_RIGHT) {
+                return map;
+            }
+            switch (nameFirstChar) {
+                case Symbol.C_DOUBLE_QUOTES:
+                    name = nextBasicString();
+                    break;
+
+                case Symbol.C_SINGLE_QUOTE:
+                    name = nextLiteralString();
+                    break;
+
+                default:
+                    pos--; // Go back to include the first character.
+                    name = nextBareKey(Symbol.C_SPACE, Symbol.C_TAB, Symbol.C_EQUAL);
+                    if (name.isEmpty())
+                        throw new InternalException("Invalid empty key at line " + line);
+                    break;
+            }
+
+            final char separator = nextUsefulOrLinebreak();
+            if (separator != Symbol.C_EQUAL) {
+                throw new InternalException(
+                        "Invalid character '" + toString(separator) + "' at line " + line + ": expected '='");
+            }
+
+            final char valueFirstChar = nextUsefulOrLinebreak();
+            final Object value = nextValue(valueFirstChar);
+            map.put(name, value);
+
+            final char after = nextUsefulOrLinebreak();
+            if (after == Symbol.C_BRACE_RIGHT || !hasNext()) {
+                return map;
+            } else if (after != Symbol.C_COMMA) {
+                throw new InternalException("Invalid inline table at line " + line + ": missing comma");
+            }
+        }
+    }
+
+    /**
+     * Parses a triple-quoted literal string and updates the source line counter.
+     *
+     * @return multiline literal content
+     */
+    private String nextLiteralMultilineString() {
+        final int index = data.indexOf("'''", pos);
+        if (index == -1) {
+            throw new InternalException("Invalid multiline literal String at line " + line + ": it never ends");
+        }
+        final String text;
+        if (data.charAt(pos) == Symbol.C_CR && pos + 1 < data.length() && data.charAt(pos + 1) == Symbol.C_LF) { // Starts
+            // with
+            // "\r\n"
+            text = data.substring(pos + 2, index);
+            line++;
+        } else if (data.charAt(pos) == Symbol.C_LF) { // Starts with '\n'
+            text = data.substring(pos + 1, index);
+            line++;
+        } else {
+            text = data.substring(pos, index);
+        }
+        for (int i = 0; i < text.length(); i++) { // count lines
+            if (text.charAt(i) == Symbol.C_LF)
+                line++;
+        }
+        pos = index + 3;
+        return text;
+    }
+
+    /**
+     * Parses a single-line literal string.
+     *
+     * @return literal string content
+     */
+    private String nextLiteralString() {
+        final int index = data.indexOf(Symbol.C_SINGLE_QUOTE, pos);
+        if (index == -1)
+            throw new InternalException("Invalid literal String at line " + line + ": it never ends");
+        final String text = data.substring(pos, index);
+        if (text.indexOf(Symbol.C_LF) != -1) {
+            throw new InternalException("Invalid literal String at line " + line + ": newlines are not allowed here");
+        }
+        pos = index + 1;
+        return text;
+    }
+
+    /**
+     * Parses a numeric or temporal value.
+     *
+     * @param first first character of the value
+     * @return integer, floating-point, date, or date-time value
+     */
+    private Object nextNumberOrDate(final char first) {
+        boolean maybeDouble = true, maybeInteger = true, maybeDate = true;
+        final StringBuilder sb = new StringBuilder();
+        sb.append(first);
+        char c;
+        whileLoop: while (hasNext()) {
+            c = next();
+            switch (c) {
+                case Symbol.C_COLON, 'T', 'Z':
+                    maybeInteger = maybeDouble = false;
+                    break;
+
+                case 'e', 'E':
+                    maybeInteger = maybeDate = false;
+                    break;
+
+                case Symbol.C_DOT:
+                    maybeInteger = false;
+                    break;
+
+                case Symbol.C_MINUS:
+                    if (pos > 1 && data.charAt(pos - 2) != 'e' && data.charAt(pos - 2) != 'E') {
+                        maybeInteger = maybeDouble = false;
+                    }
+                    break;
+
+                case Symbol.C_COMMA, Symbol.C_SPACE, Symbol.C_TAB, Symbol.C_LF, Symbol.C_CR, Symbol.C_BRACKET_RIGHT, Symbol.C_BRACE_RIGHT:
+                    pos--;
+                    break whileLoop;
+            }
+            if (c == Symbol.C_UNDERLINE) {
+                maybeDate = false;
+            } else {
+                sb.append(c);
+            }
+        }
+        final String valueStr = sb.toString();
+        try {
+            if (maybeInteger) {
+                if (valueStr.length() < 10)
+                    return Integer.parseInt(valueStr);
+                return Long.parseLong(valueStr);
+            }
+            if (maybeDouble)
+                return Double.parseDouble(valueStr);
+            if (maybeDate) {
+                return Toml.DATE_FORMATTER
+                        .parseBest(valueStr, ZonedDateTime::from, LocalDateTime::from, LocalDate::from);
+            }
+        } catch (final Exception ex) {
+            throw new InternalException("Invalid value: \"" + valueStr + "\" at line " + line, ex);
+        }
+
+        throw new InternalException("Invalid value: \"" + valueStr + "\" at line " + line);
+    }
+
+    /**
+     * Parses key-value entries belonging to the current table.
+     *
+     * @return parsed table content
+     */
+    private Map<String, Object> nextTableContent() {
+        final Map<String, Object> map = new LinkedHashMap<>();
+        while (true) {
+            final char nameFirstChar = nextUseful(true);
+            if (!hasNext() || nameFirstChar == Symbol.C_BRACKET_LEFT) {
+                return map;
+            }
+            String name;
+            switch (nameFirstChar) {
+                case Symbol.C_DOUBLE_QUOTES:
+                    if (pos + 1 < data.length() && data.charAt(pos) == Symbol.C_DOUBLE_QUOTES
+                            && data.charAt(pos + 1) == Symbol.C_DOUBLE_QUOTES) {
+                        pos += 2;
+                        name = nextBasicMultilineString();
+                    } else {
+                        name = nextBasicString();
+                    }
+                    break;
+
+                case Symbol.C_SINGLE_QUOTE:
+                    if (pos + 1 < data.length() && data.charAt(pos) == Symbol.C_SINGLE_QUOTE
+                            && data.charAt(pos + 1) == Symbol.C_SINGLE_QUOTE) {
+                        pos += 2;
+                        name = nextLiteralMultilineString();
+                    } else {
+                        name = nextLiteralString();
+                    }
+                    break;
+
+                default:
+                    pos--; // Go back to include the first character.
+                    name = nextBareKey(Symbol.C_SPACE, Symbol.C_TAB, Symbol.C_EQUAL);
+                    if (name.isEmpty())
+                        throw new InternalException("Invalid empty key at line " + line);
+                    break;
+            }
+            final char separator = nextUsefulOrLinebreak();
+            if (separator != Symbol.C_EQUAL) {
+                throw new InternalException(
+                        "Invalid character '" + toString(separator) + "' at line " + line + ": expected '='");
+            }
+            final char valueFirstChar = nextUsefulOrLinebreak();
+            if (valueFirstChar == Symbol.C_LF) {
+                throw new InternalException("Invalid newline before a value at line " + line);
+            }
+            final Object value = nextValue(valueFirstChar);
+
+            final char afterEntry = nextUsefulOrLinebreak();
+            if (afterEntry == Symbol.C_HASH) {
+                pos--;
+            } else if (afterEntry != Symbol.C_LF) {
+                throw new InternalException(
+                        "Invalid character '" + toString(afterEntry) + "' after a value at line " + line);
+            }
+            if (map.containsKey(name))
+                throw new InternalException("Duplicate key \"" + name + Symbol.DOUBLE_QUOTES);
+
+            map.put(name, value);
+        }
+    }
+
+    /**
      * Consumes whitespace and optionally comments, then returns the next significant character.
      *
      * @param skipComments whether hash-prefixed comments should be skipped
@@ -343,367 +707,20 @@ public class TomlReader {
     }
 
     /**
-     * Parses an array after its opening bracket.
+     * Converts a character to its string representation, escaping it if necessary.
      *
-     * @return parsed homogeneous value list
+     * @param c The character to convert.
+     * @return The string representation.
      */
-    private List<Object> nextArray() {
-        final ArrayList<Object> list = new ArrayList<>();
-        while (true) {
-            final char c = nextUseful(true);
-            if (c == Symbol.C_BRACKET_RIGHT) {
-                pos++;
-                break;
-            }
-            final Object value = nextValue(c);
-            if (!list.isEmpty() && !list.get(0).getClass().isAssignableFrom(value.getClass())) {
-                throw new InternalException("Invalid array at line " + line + ": all values must have the same type");
-            }
-            list.add(value);
-
-            final char afterEntry = nextUseful(true);
-            if (afterEntry == Symbol.C_BRACKET_RIGHT) {
-                pos++;
-                break;
-            }
-            if (afterEntry != Symbol.C_COMMA) {
-                throw new InternalException("Invalid array at line " + line + ": expected a comma after each value");
-            }
-        }
-        pos--;
-        list.trimToSize();
-        return list;
-    }
-
-    /**
-     * Parses an inline table after its opening brace.
-     *
-     * @return parsed key-value map
-     */
-    private Map<String, Object> nextInlineTable() {
-        final Map<String, Object> map = new LinkedHashMap<>();
-        while (true) {
-            final char nameFirstChar = nextUsefulOrLinebreak();
-            String name;
-            if (nameFirstChar == Symbol.C_BRACE_RIGHT) {
-                return map;
-            }
-            switch (nameFirstChar) {
-                case Symbol.C_DOUBLE_QUOTES:
-                    name = nextBasicString();
-                    break;
-
-                case Symbol.C_SINGLE_QUOTE:
-                    name = nextLiteralString();
-                    break;
-
-                default:
-                    pos--; // Go back to include the first character.
-                    name = nextBareKey(Symbol.C_SPACE, Symbol.C_TAB, Symbol.C_EQUAL);
-                    if (name.isEmpty())
-                        throw new InternalException("Invalid empty key at line " + line);
-                    break;
-            }
-
-            final char separator = nextUsefulOrLinebreak();
-            if (separator != Symbol.C_EQUAL) {
-                throw new InternalException(
-                        "Invalid character '" + toString(separator) + "' at line " + line + ": expected '='");
-            }
-
-            final char valueFirstChar = nextUsefulOrLinebreak();
-            final Object value = nextValue(valueFirstChar);
-            map.put(name, value);
-
-            final char after = nextUsefulOrLinebreak();
-            if (after == Symbol.C_BRACE_RIGHT || !hasNext()) {
-                return map;
-            } else if (after != Symbol.C_COMMA) {
-                throw new InternalException("Invalid inline table at line " + line + ": missing comma");
-            }
-        }
-    }
-
-    /**
-     * Parses key-value entries belonging to the current table.
-     *
-     * @return parsed table content
-     */
-    private Map<String, Object> nextTableContent() {
-        final Map<String, Object> map = new LinkedHashMap<>();
-        while (true) {
-            final char nameFirstChar = nextUseful(true);
-            if (!hasNext() || nameFirstChar == Symbol.C_BRACKET_LEFT) {
-                return map;
-            }
-            String name;
-            switch (nameFirstChar) {
-                case Symbol.C_DOUBLE_QUOTES:
-                    if (pos + 1 < data.length() && data.charAt(pos) == Symbol.C_DOUBLE_QUOTES
-                            && data.charAt(pos + 1) == Symbol.C_DOUBLE_QUOTES) {
-                        pos += 2;
-                        name = nextBasicMultilineString();
-                    } else {
-                        name = nextBasicString();
-                    }
-                    break;
-
-                case Symbol.C_SINGLE_QUOTE:
-                    if (pos + 1 < data.length() && data.charAt(pos) == Symbol.C_SINGLE_QUOTE
-                            && data.charAt(pos + 1) == Symbol.C_SINGLE_QUOTE) {
-                        pos += 2;
-                        name = nextLiteralMultilineString();
-                    } else {
-                        name = nextLiteralString();
-                    }
-                    break;
-
-                default:
-                    pos--; // Go back to include the first character.
-                    name = nextBareKey(Symbol.C_SPACE, Symbol.C_TAB, Symbol.C_EQUAL);
-                    if (name.isEmpty())
-                        throw new InternalException("Invalid empty key at line " + line);
-                    break;
-            }
-            final char separator = nextUsefulOrLinebreak();
-            if (separator != Symbol.C_EQUAL) {
-                throw new InternalException(
-                        "Invalid character '" + toString(separator) + "' at line " + line + ": expected '='");
-            }
-            final char valueFirstChar = nextUsefulOrLinebreak();
-            if (valueFirstChar == Symbol.C_LF) {
-                throw new InternalException("Invalid newline before a value at line " + line);
-            }
-            final Object value = nextValue(valueFirstChar);
-
-            final char afterEntry = nextUsefulOrLinebreak();
-            if (afterEntry == Symbol.C_HASH) {
-                pos--;
-            } else if (afterEntry != Symbol.C_LF) {
-                throw new InternalException(
-                        "Invalid character '" + toString(afterEntry) + "' after a value at line " + line);
-            }
-            if (map.containsKey(name))
-                throw new InternalException("Duplicate key \"" + name + Symbol.DOUBLE_QUOTES);
-
-            map.put(name, value);
-        }
-    }
-
-    /**
-     * Parses a numeric or temporal value.
-     *
-     * @param first first character of the value
-     * @return integer, floating-point, date, or date-time value
-     */
-    private Object nextNumberOrDate(final char first) {
-        boolean maybeDouble = true, maybeInteger = true, maybeDate = true;
-        final StringBuilder sb = new StringBuilder();
-        sb.append(first);
-        char c;
-        whileLoop: while (hasNext()) {
-            c = next();
-            switch (c) {
-                case Symbol.C_COLON, 'T', 'Z':
-                    maybeInteger = maybeDouble = false;
-                    break;
-
-                case 'e', 'E':
-                    maybeInteger = maybeDate = false;
-                    break;
-
-                case Symbol.C_DOT:
-                    maybeInteger = false;
-                    break;
-
-                case Symbol.C_MINUS:
-                    if (pos > 1 && data.charAt(pos - 2) != 'e' && data.charAt(pos - 2) != 'E') {
-                        maybeInteger = maybeDouble = false;
-                    }
-                    break;
-
-                case Symbol.C_COMMA, Symbol.C_SPACE, Symbol.C_TAB, Symbol.C_LF, Symbol.C_CR, Symbol.C_BRACKET_RIGHT, Symbol.C_BRACE_RIGHT:
-                    pos--;
-                    break whileLoop;
-            }
-            if (c == Symbol.C_UNDERLINE) {
-                maybeDate = false;
-            } else {
-                sb.append(c);
-            }
-        }
-        final String valueStr = sb.toString();
-        try {
-            if (maybeInteger) {
-                if (valueStr.length() < 10)
-                    return Integer.parseInt(valueStr);
-                return Long.parseLong(valueStr);
-            }
-            if (maybeDouble)
-                return Double.parseDouble(valueStr);
-            if (maybeDate) {
-                return Toml.DATE_FORMATTER
-                        .parseBest(valueStr, ZonedDateTime::from, LocalDateTime::from, LocalDate::from);
-            }
-        } catch (final Exception ex) {
-            throw new InternalException("Invalid value: \"" + valueStr + "\" at line " + line, ex);
-        }
-
-        throw new InternalException("Invalid value: \"" + valueStr + "\" at line " + line);
-    }
-
-    /**
-     * Reads an unquoted key until one of the allowed delimiters is reached.
-     *
-     * @param allowedEnds delimiter characters that terminate the key
-     * @return parsed bare key
-     */
-    private String nextBareKey(final char... allowedEnds) {
-        final String keyName;
-        for (int i = pos; i < data.length(); i++) {
-            final char c = data.charAt(i);
-            for (final char allowedEnd : allowedEnds) {
-                if (c == allowedEnd) {
-                    keyName = data.substring(pos, i);
-                    pos = i;
-                    return keyName;
-                }
-            }
-            if (strictAsciiBareKeys) {
-                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= Symbol.C_ZERO && c <= Symbol.C_NINE)
-                        || c == Symbol.C_UNDERLINE || c == Symbol.C_MINUS)) {
-                    throw new InternalException(
-                            "Forbidden character '" + toString(c) + "' in strict bare key at line " + line);
-                }
-            } else if (c <= Symbol.C_SPACE || c == Symbol.C_HASH || c == Symbol.C_EQUAL || c == Symbol.C_DOT
-                    || c == Symbol.C_BRACKET_LEFT || c == Symbol.C_BRACKET_RIGHT) {
-                throw new InternalException(
-                        "Forbidden character '" + toString(c) + "' in lenient bare key at line " + line);
-            }
-        }
-        throw new InternalException("Invalid key-value pair at line " + line + ": unexpected end of data");
-    }
-
-    /**
-     * Parses a single-line literal string.
-     *
-     * @return literal string content
-     */
-    private String nextLiteralString() {
-        final int index = data.indexOf(Symbol.C_SINGLE_QUOTE, pos);
-        if (index == -1)
-            throw new InternalException("Invalid literal String at line " + line + ": it never ends");
-        final String text = data.substring(pos, index);
-        if (text.indexOf(Symbol.C_LF) != -1) {
-            throw new InternalException("Invalid literal String at line " + line + ": newlines are not allowed here");
-        }
-        pos = index + 1;
-        return text;
-    }
-
-    /**
-     * Parses a triple-quoted literal string and updates the source line counter.
-     *
-     * @return multiline literal content
-     */
-    private String nextLiteralMultilineString() {
-        final int index = data.indexOf("'''", pos);
-        if (index == -1) {
-            throw new InternalException("Invalid multiline literal String at line " + line + ": it never ends");
-        }
-        final String text;
-        if (data.charAt(pos) == Symbol.C_CR && pos + 1 < data.length() && data.charAt(pos + 1) == Symbol.C_LF) { // Starts
-            // with
-            // "\r\n"
-            text = data.substring(pos + 2, index);
-            line++;
-        } else if (data.charAt(pos) == Symbol.C_LF) { // Starts with '\n'
-            text = data.substring(pos + 1, index);
-            line++;
-        } else {
-            text = data.substring(pos, index);
-        }
-        for (int i = 0; i < text.length(); i++) { // count lines
-            if (text.charAt(i) == Symbol.C_LF)
-                line++;
-        }
-        pos = index + 3;
-        return text;
-    }
-
-    /**
-     * Parses a quoted basic string with escape processing.
-     *
-     * @return decoded string content
-     */
-    private String nextBasicString() {
-        final StringBuilder sb = new StringBuilder();
-        boolean escape = false;
-        while (hasNext()) {
-            final char c = next();
-            if (c == Symbol.C_LF || c == Symbol.C_CR) {
-                throw new InternalException("Invalid basic String at line " + line + ": newlines not allowed");
-            }
-            if (escape) {
-                sb.append(unescape(c));
-                escape = false;
-            } else if (c == Symbol.C_BACKSLASH) {
-                escape = true;
-            } else if (c == Symbol.C_DOUBLE_QUOTES) {
-                return sb.toString();
-            } else {
-                sb.append(c);
-            }
-        }
-        throw new InternalException("Invalid basic String at line " + line + ": it never ends");
-    }
-
-    /**
-     * Parses a triple-quoted basic string with escape and continuation processing.
-     *
-     * @return decoded multiline string content
-     */
-    private String nextBasicMultilineString() {
-        final StringBuilder sb = new StringBuilder();
-        boolean first = true, escape = false;
-        while (hasNext()) {
-            final char c = next();
-            if (first && (c == Symbol.C_CR || c == Symbol.C_LF)) {
-                if (c == Symbol.C_CR && hasNext() && data.charAt(pos) == Symbol.C_LF)
-                    pos++;
-                else
-                    line++;
-                first = false;
-                continue;
-            }
-            if (escape) {
-                if (c == Symbol.C_CR || c == Symbol.C_LF || c == Symbol.C_SPACE || c == Symbol.C_TAB) {
-                    if (c == Symbol.C_CR && hasNext() && data.charAt(pos) == Symbol.C_LF)
-                        pos++;
-                    else if (c == Symbol.C_LF)
-                        line++;
-                    nextUseful(false);
-                    pos--;
-                } else {
-                    sb.append(unescape(c));
-                }
-                escape = false;
-            } else if (c == Symbol.C_BACKSLASH) {
-                escape = true;
-            } else if (c == Symbol.C_DOUBLE_QUOTES) {
-                if (pos + 1 < data.length() && data.charAt(pos) == Symbol.C_DOUBLE_QUOTES
-                        && data.charAt(pos + 1) == Symbol.C_DOUBLE_QUOTES) {
-                    pos += 2;
-                    return sb.toString();
-                }
-            } else if (c == Symbol.C_LF) {
-                line++;
-                sb.append(c);
-            } else {
-                sb.append(c);
-            }
-        }
-        throw new InternalException("Invalid multiline basic String at line " + line + ": it never ends");
+    private String toString(final char c) {
+        return switch (c) {
+            case '\b' -> "\\b";
+            case Symbol.C_TAB -> "\\t";
+            case Symbol.C_LF -> "\\n";
+            case Symbol.C_CR -> "\\r";
+            case '\f' -> "\\f";
+            default -> String.valueOf(c);
+        };
     }
 
     /**
@@ -762,23 +779,6 @@ public class TomlReader {
             default:
                 throw new InternalException("Invalid escape sequence: \"\\" + c + "\" at line " + line);
         }
-    }
-
-    /**
-     * Converts a character to its string representation, escaping it if necessary.
-     *
-     * @param c The character to convert.
-     * @return The string representation.
-     */
-    private String toString(final char c) {
-        return switch (c) {
-            case '\b' -> "\\b";
-            case Symbol.C_TAB -> "\\t";
-            case Symbol.C_LF -> "\\n";
-            case Symbol.C_CR -> "\\r";
-            case '\f' -> "\\f";
-            default -> String.valueOf(c);
-        };
     }
 
 }

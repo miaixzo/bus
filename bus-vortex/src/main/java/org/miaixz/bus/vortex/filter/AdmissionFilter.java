@@ -19,24 +19,29 @@
 */
 package org.miaixz.bus.vortex.filter;
 
+import java.time.Duration;
+
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilterChain;
 
 import org.miaixz.bus.errors.ErrorBoundary;
-import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.vortex.Holder;
 import org.miaixz.bus.vortex.guard.AdmissionGate;
+import org.miaixz.bus.vortex.handler.ErrorsHandler;
+import org.miaixz.bus.vortex.magic.GrpcCall;
+import org.miaixz.bus.vortex.nimble.DefaultMonitor;
 
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.SignalType;
 
 /**
  * Enforces the process-wide limit for complete reactive request lifecycles.
  * <p>
  * A request permit is acquired before the remaining filter chain is subscribed and is retained until completion,
- * failure or cancellation of the response write. Emergency memory pressure and capacity exhaustion are rejected with
- * HTTP 503 and a short retry hint.
+ * failure or cancellation of the response write. Emergency memory pressure and capacity exhaustion produce HTTP 503
+ * with a retry hint for HTTP requests and {@code RESOURCE_EXHAUSTED} for native gRPC calls.
  *
  * @author Kimi Liu
  */
@@ -74,20 +79,37 @@ public class AdmissionFilter extends AbstractFilter {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         return Mono.defer(() -> {
-            if (Holder.memoryPressure().rejectAll()) {
-                return ReactiveErrorHandler.rejectOverload(exchange, this.boundary);
-            }
-            AdmissionGate.Lease lease = Holder.admissionGate().tryAcquireRequest();
-            if (lease == null) {
-                return ReactiveErrorHandler.rejectOverload(exchange, this.boundary);
-            }
-            try {
-                return chain.filter(exchange).doFinally(signal -> lease.close());
-            } catch (Throwable error) {
-                lease.close();
-                return Mono.error(error);
-            }
+            long start = System.nanoTime();
+            return Mono.defer(() -> admit(exchange, chain)).doFinally(signal -> {
+                var status = exchange.getResponse().getStatusCode();
+                boolean success = signal == SignalType.ON_COMPLETE && (status == null || !status.isError())
+                        && (!GrpcCall.isCandidate(exchange) || GrpcCall.succeeded(exchange));
+                DefaultMonitor.INSTANCE.request(Duration.ofNanos(System.nanoTime() - start), success);
+            });
         });
+    }
+
+    /**
+     * Acquires the request permit or returns the overload response without invoking the remaining filters.
+     *
+     * @param exchange current server exchange
+     * @param chain    downstream filters and handler
+     * @return completion of the response write
+     */
+    private Mono<Void> admit(ServerWebExchange exchange, WebFilterChain chain) {
+        if (Holder.memoryPressure().rejectAll()) {
+            return ErrorsHandler.rejectOverload(exchange, boundary);
+        }
+        AdmissionGate.Lease lease = Holder.admissionGate().tryAcquireRequest();
+        if (lease == null) {
+            return ErrorsHandler.rejectOverload(exchange, boundary);
+        }
+        try {
+            return chain.filter(exchange).doFinally(signal -> lease.close());
+        } catch (Throwable error) {
+            lease.close();
+            return Mono.error(error);
+        }
     }
 
 }

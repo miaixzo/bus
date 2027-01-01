@@ -41,16 +41,6 @@ public class LdapConnector implements ProtocolConnector {
     }
 
     /**
-     * Returns the LDAP protocol key that owns both registered drivers.
-     *
-     * @return LDAP protocol key
-     */
-    @Override
-    public Protocol key() {
-        return Protocol.LDAP;
-    }
-
-    /**
      * Binds the LDAP client and server drivers as one removable registration.
      *
      * @param registry active Source registry
@@ -59,6 +49,16 @@ public class LdapConnector implements ProtocolConnector {
     public void connect(final ProtocolRegistry registry) {
         Assert.notNull(registry, "Source registry must not be null")
                 .bindAll(List.of(new LdapClientDriver(), new LdapServerDriver()));
+    }
+
+    /**
+     * Returns the LDAP protocol key that owns both registered drivers.
+     *
+     * @return LDAP protocol key
+     */
+    @Override
+    public Protocol key() {
+        return Protocol.LDAP;
     }
 
 }

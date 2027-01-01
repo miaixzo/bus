@@ -22,7 +22,7 @@ package org.miaixz.bus.image.metric.pdu;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Represents the AAssociateAC type.
+ * An A-ASSOCIATE-AC response containing accepted negotiation parameters and optional user-identity acknowledgment.
  *
  * @author Kimi Liu
  */

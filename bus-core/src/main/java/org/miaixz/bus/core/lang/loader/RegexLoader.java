@@ -55,6 +55,17 @@ public class RegexLoader extends PatternLoader implements Loader {
     }
 
     /**
+     * Creates a {@link RegexFilter} based on the provided regular expression pattern.
+     *
+     * @param pattern The regular expression pattern.
+     * @return A new {@link RegexFilter} instance.
+     */
+    @Override
+    protected Filter filter(String pattern) {
+        return new RegexFilter(pattern);
+    }
+
+    /**
      * Returns an empty string as the base path for regular expression patterns. The regular expression itself defines
      * the path matching logic.
      *
@@ -76,17 +87,6 @@ public class RegexLoader extends PatternLoader implements Loader {
     @Override
     protected boolean recursively(String pattern) {
         return true;
-    }
-
-    /**
-     * Creates a {@link RegexFilter} based on the provided regular expression pattern.
-     *
-     * @param pattern The regular expression pattern.
-     * @return A new {@link RegexFilter} instance.
-     */
-    @Override
-    protected Filter filter(String pattern) {
-        return new RegexFilter(pattern);
     }
 
 }

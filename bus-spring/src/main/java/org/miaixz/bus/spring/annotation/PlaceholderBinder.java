@@ -19,51 +19,20 @@
 */
 package org.miaixz.bus.spring.annotation;
 
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.core.env.Environment;
-
-import org.miaixz.bus.core.lang.Normal;
-
 /**
- * Resolves placeholders and binds environment properties to typed objects.
+ * Resolves string attributes as they are read from a wrapped annotation.
  *
  * @author Kimi Liu
  */
+@FunctionalInterface
 public interface PlaceholderBinder {
 
     /**
-     * Binds properties from the environment to a target type.
+     * Resolves placeholders in a single string attribute or array element.
      *
-     * @param environment environment containing configuration properties
-     * @param targetClass target configuration type
-     * @param prefix      property prefix
-     * @param <T>         target type
-     * @return bound object, or {@code null} when the prefix is absent
+     * @param text original attribute text
+     * @return the text to expose through the annotation proxy
      */
-    static <T> T bind(Environment environment, Class<T> targetClass, String prefix) {
-        return Binder.get(environment).bind(prefix, Bindable.of(targetClass)).orElse(null);
-    }
-
-    /**
-     * Resolves placeholders through the supplied environment.
-     *
-     * @param environment environment used for resolution
-     * @param string      text containing placeholders
-     * @return resolved text
-     */
-    default String bind(Environment environment, String string) {
-        return environment.resolvePlaceholders(string);
-    }
-
-    /**
-     * Resolves placeholders without an explicit environment.
-     *
-     * @param string text containing placeholders
-     * @return resolved text, or an empty value when unsupported
-     */
-    default String bind(String string) {
-        return Normal.EMPTY;
-    }
+    String bind(String text);
 
 }

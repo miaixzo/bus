@@ -24,25 +24,11 @@ import java.util.Date;
 import java.util.TimeZone;
 
 /**
- * Defines the ValueType contract.
+ * Conversions between stored DICOM values and typed Java representations, including byte order and character sets.
  *
  * @author Kimi Liu
  */
 interface ValueType {
-
-    /**
-     * Determines whether string value.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    boolean isStringValue();
-
-    /**
-     * Executes the use specific character set operation.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    boolean useSpecificCharacterSet();
 
     /**
      * Determines whether int value.
@@ -50,6 +36,13 @@ interface ValueType {
      * @return true if the condition is met; otherwise false.
      */
     boolean isIntValue();
+
+    /**
+     * Determines whether string value.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    boolean isStringValue();
 
     /**
      * Determines whether temporal type.
@@ -66,13 +59,16 @@ interface ValueType {
     int numEndianBytes();
 
     /**
-     * Converts this value to ggle endian.
+     * Executes the prompt operation.
      *
-     * @param b        the b.
-     * @param preserve the preserve.
-     * @return the operation result.
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @param cs        the cs.
+     * @param maxChars  the max chars.
+     * @param sb        the sb.
+     * @return true if the condition is met; otherwise false.
      */
-    byte[] toggleEndian(byte[] b, boolean preserve);
+    boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb);
 
     /**
      * Converts this value to bytes.
@@ -84,25 +80,77 @@ interface ValueType {
     byte[] toBytes(Object val, SpecificCharacterSet cs);
 
     /**
-     * Returns the string representation.
+     * Converts this value to date.
+     *
+     * @param val        the val.
+     * @param tz         the tz.
+     * @param valueIndex the value index.
+     * @param ceil       the ceil.
+     * @param defVal     the def val.
+     * @param precision  the precision.
+     * @return the operation result.
+     */
+    Date toDate(Object val, TimeZone tz, int valueIndex, boolean ceil, Date defVal, DatePrecision precision);
+
+    /**
+     * Converts this value to date.
+     *
+     * @param val       the val.
+     * @param tz        the tz.
+     * @param ceil      the ceil.
+     * @param precision the precision.
+     * @return the operation result.
+     */
+    Date[] toDate(Object val, TimeZone tz, boolean ceil, DatePrecision precision);
+
+    /**
+     * Converts this value to double.
      *
      * @param val        the val.
      * @param bigEndian  the big endian.
      * @param valueIndex the value index.
      * @param defVal     the def val.
-     * @return the string representation.
+     * @return the operation result.
      */
-    String toString(Object val, boolean bigEndian, int valueIndex, String defVal);
+    double toDouble(Object val, boolean bigEndian, int valueIndex, double defVal);
 
     /**
-     * Converts this value to strings.
+     * Converts this value to doubles.
      *
      * @param val       the val.
      * @param bigEndian the big endian.
-     * @param cs        the cs.
      * @return the operation result.
      */
-    Object toStrings(Object val, boolean bigEndian, SpecificCharacterSet cs);
+    double[] toDoubles(Object val, boolean bigEndian);
+
+    /**
+     * Converts this value to float.
+     *
+     * @param val        the val.
+     * @param bigEndian  the big endian.
+     * @param valueIndex the value index.
+     * @param defVal     the def val.
+     * @return the operation result.
+     */
+    float toFloat(Object val, boolean bigEndian, int valueIndex, float defVal);
+
+    /**
+     * Converts this value to floats.
+     *
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @return the operation result.
+     */
+    float[] toFloats(Object val, boolean bigEndian);
+
+    /**
+     * Converts this value to ggle endian.
+     *
+     * @param b        the b.
+     * @param preserve the preserve.
+     * @return the operation result.
+     */
+    byte[] toggleEndian(byte[] b, boolean preserve);
 
     /**
      * Converts this value to int.
@@ -145,44 +193,25 @@ interface ValueType {
     long[] toLongs(Object val, boolean bigEndian);
 
     /**
-     * Converts this value to float.
+     * Returns the string representation.
      *
      * @param val        the val.
      * @param bigEndian  the big endian.
      * @param valueIndex the value index.
      * @param defVal     the def val.
-     * @return the operation result.
+     * @return the string representation.
      */
-    float toFloat(Object val, boolean bigEndian, int valueIndex, float defVal);
+    String toString(Object val, boolean bigEndian, int valueIndex, String defVal);
 
     /**
-     * Converts this value to floats.
+     * Converts this value to strings.
      *
      * @param val       the val.
      * @param bigEndian the big endian.
+     * @param cs        the cs.
      * @return the operation result.
      */
-    float[] toFloats(Object val, boolean bigEndian);
-
-    /**
-     * Converts this value to double.
-     *
-     * @param val        the val.
-     * @param bigEndian  the big endian.
-     * @param valueIndex the value index.
-     * @param defVal     the def val.
-     * @return the operation result.
-     */
-    double toDouble(Object val, boolean bigEndian, int valueIndex, double defVal);
-
-    /**
-     * Converts this value to doubles.
-     *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @return the operation result.
-     */
-    double[] toDoubles(Object val, boolean bigEndian);
+    Object toStrings(Object val, boolean bigEndian, SpecificCharacterSet cs);
 
     /**
      * Converts this value to temporal.
@@ -193,30 +222,6 @@ interface ValueType {
      * @return the operation result.
      */
     Temporal toTemporal(Object val, int valueIndex, DatePrecision precision);
-
-    /**
-     * Converts this value to date.
-     *
-     * @param val        the val.
-     * @param tz         the tz.
-     * @param valueIndex the value index.
-     * @param ceil       the ceil.
-     * @param defVal     the def val.
-     * @param precision  the precision.
-     * @return the operation result.
-     */
-    Date toDate(Object val, TimeZone tz, int valueIndex, boolean ceil, Date defVal, DatePrecision precision);
-
-    /**
-     * Converts this value to date.
-     *
-     * @param val       the val.
-     * @param tz        the tz.
-     * @param ceil      the ceil.
-     * @param precision the precision.
-     * @return the operation result.
-     */
-    Date[] toDate(Object val, TimeZone tz, boolean ceil, DatePrecision precision);
 
     /**
      * Converts this value to value.
@@ -291,16 +296,11 @@ interface ValueType {
     Object toValue(Date[] ds, TimeZone tz, DatePrecision precision);
 
     /**
-     * Executes the prompt operation.
+     * Executes the use specific character set operation.
      *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @param cs        the cs.
-     * @param maxChars  the max chars.
-     * @param sb        the sb.
      * @return true if the condition is met; otherwise false.
      */
-    boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb);
+    boolean useSpecificCharacterSet();
 
     /**
      * Executes the vm of operation.

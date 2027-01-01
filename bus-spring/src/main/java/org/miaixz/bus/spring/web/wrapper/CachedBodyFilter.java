@@ -29,8 +29,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 
-import org.miaixz.bus.core.lang.exception.RelevantException;
 import org.miaixz.bus.errors.ErrorBoundary;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.errors.transport.servlet.ServletErrorHandler;
 
 /**
@@ -51,32 +51,12 @@ public class CachedBodyFilter implements Filter, Ordered {
     private ErrorBoundary errorBoundary = ErrorBoundary.standard();
 
     /**
-     * Supplies an optional shared application error boundary.
-     *
-     * @param boundary classifier and observer used by this entry point
-     */
-    @Autowired(required = false)
-    public void setErrorBoundary(ErrorBoundary boundary) {
-        this.errorBoundary = java.util.Objects.requireNonNull(boundary, "boundary");
-    }
-
-    /**
      * Creates a body-cache filter for one Context's immutable options.
      *
      * @param options immutable body-cache policy
      */
     public CachedBodyFilter(BodyCacheOptions options) {
         this.options = Objects.requireNonNull(options, "options");
-    }
-
-    /**
-     * Runs body caching before request-context credential resolution.
-     *
-     * @return a filter order before the Context binding filter
-     */
-    @Override
-    public int getOrder() {
-        return Ordered.HIGHEST_PRECEDENCE + 5;
     }
 
     /**
@@ -98,8 +78,8 @@ public class CachedBodyFilter implements Filter, Ordered {
         boolean cacheRequest = this.options.shouldCacheRequest(httpRequest);
         long contentLength = httpRequest.getContentLengthLong();
         if (cacheRequest && contentLength > this.options.getRequestLimit()) {
-            ServletErrorHandler
-                    .reject(this.errorBoundary, httpResponse, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE, null);
+            ServletErrorHandler.operation(errorBoundary, httpRequest);
+            ServletErrorHandler.reject(httpRequest, httpResponse, HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
             return;
         }
 
@@ -108,12 +88,9 @@ public class CachedBodyFilter implements Filter, Ordered {
         if (cacheRequest && !(httpRequest instanceof CachedBodyRequestWrapper)) {
             try {
                 effectiveRequest = new CachedBodyRequestWrapper(httpRequest, this.options.getRequestLimit());
-            } catch (RelevantException overflow) {
-                ServletErrorHandler.reject(
-                        this.errorBoundary,
-                        httpResponse,
-                        HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE,
-                        overflow);
+            } catch (RouteFailure overflow) {
+                ServletErrorHandler.operation(errorBoundary, httpRequest);
+                ServletErrorHandler.reject(httpRequest, httpResponse, overflow.status().value());
                 return;
             }
         }
@@ -121,6 +98,26 @@ public class CachedBodyFilter implements Filter, Ordered {
             effectiveResponse = new CachedBodyResponseWrapper(httpResponse, this.options.getResponseLimit());
         }
         chain.doFilter(effectiveRequest, effectiveResponse);
+    }
+
+    /**
+     * Runs body caching after the service guard and before request-context resolution.
+     *
+     * @return a filter order before the Context binding filter
+     */
+    @Override
+    public int getOrder() {
+        return Ordered.HIGHEST_PRECEDENCE + 25;
+    }
+
+    /**
+     * Supplies an optional shared application error boundary.
+     *
+     * @param boundary classifier and observer used by this entry point
+     */
+    @Autowired(required = false)
+    public void setErrorBoundary(ErrorBoundary boundary) {
+        this.errorBoundary = Objects.requireNonNull(boundary, "boundary");
     }
 
 }

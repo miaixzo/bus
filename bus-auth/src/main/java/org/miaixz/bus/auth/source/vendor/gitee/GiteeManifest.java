@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -37,7 +36,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Gitee OAuth browser Vendor manifest.
@@ -99,16 +97,22 @@ public class GiteeManifest implements VendorManifest<GiteeOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("user_info"),
-            new VendorTargets(
+            new VendorTargets(Optional.of(
+                    VendorTargets.Fixed
+                            .of("https://gitee.com/oauth/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed("https://gitee.com/oauth/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
-                    Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://gitee.com/oauth/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
-                    Optional.of(fixed("https://gitee.com/api/v5/user", Http.Method.GET, QUERY_ACCESS_TOKEN)),
-                    Optional.of(fixed("https://gitee.com/oauth/token", Http.Method.POST, Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed
+                                    .of("https://gitee.com/api/v5/user", Http.Method.GET, QUERY_ACCESS_TOKEN)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
+                                    "https://gitee.com/oauth/token",
+                                    Http.Method.POST,
+                                    Endpoint.Authentication.NONE)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty()),
             CAPABILITIES, DEVIATIONS);
@@ -118,23 +122,51 @@ public class GiteeManifest implements VendorManifest<GiteeOptions> {
      */
     public GiteeManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**
-     * Creates one fixed credential-free HTTPS endpoint.
+     * Returns non-sensitive Gitee presentation metadata.
      *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
+     * @return immutable management metadata
      */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Gitee", "Gitee third-party application login", "gitee");
+    }
+
+    /**
+     * Returns the exact default Gitee manifest.
+     *
+     * @param variant requested variant
+     * @return exact immutable manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Gitee Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Gitee variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Gitee routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -159,51 +191,6 @@ public class GiteeManifest implements VendorManifest<GiteeOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Gitee routing identifier.
-     *
-     * @return stable platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Gitee presentation metadata.
-     *
-     * @return immutable management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Gitee", "Gitee third-party application login", "gitee");
-    }
-
-    /**
-     * Returns the sole supported Gitee variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Returns the exact default Gitee manifest.
-     *
-     * @param variant requested variant
-     * @return exact immutable manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Gitee Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

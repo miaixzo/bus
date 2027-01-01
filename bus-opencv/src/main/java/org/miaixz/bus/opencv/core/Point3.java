@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * A three-dimensional point with double-precision coordinates.
+ * <p>
+ * Coordinates are mutable double-precision values. Dot and cross products use those values directly, while typed
+ * matrix-vector adapters determine any conversion to integer or single-precision native coordinates.
+ *
+ * @author Kimi Liu
  */
 public class Point3 {
 
@@ -64,7 +69,7 @@ public class Point3 {
     /**
      * Creates a configured Point3 value using the supplied values.
      *
-     * @param p p coordinates
+     * @param p point supplying the other vector's coordinates
      * @throws NullPointerException if p is null
      */
     public Point3(Point p) {
@@ -76,30 +81,11 @@ public class Point3 {
     /**
      * Creates a configured Point3 value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Point3}; missing array entries are initialized by this
-     *             implementation
+     * @param vals coordinates in the order x, y, z; null or missing entries are interpreted as zero
      */
     public Point3(double[] vals) {
         this();
         set(vals);
-    }
-
-    /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals component values in the order used by {@code Point3}; missing array entries are initialized by this
-     *             implementation
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            x = vals.length > 0 ? vals[0] : 0;
-            y = vals.length > 1 ? vals[1] : 0;
-            z = vals.length > 2 ? vals[2] : 0;
-        } else {
-            x = 0;
-            y = 0;
-            z = 0;
-        }
     }
 
     /**
@@ -112,9 +98,20 @@ public class Point3 {
     }
 
     /**
+     * Computes the cross product with the supplied vector.
+     *
+     * @param p point supplying the other vector's coordinates
+     * @return the three-dimensional cross-product vector
+     * @throws NullPointerException if p is null
+     */
+    public Point3 cross(Point3 p) {
+        return new Point3(y * p.z - z * p.y, z * p.x - x * p.z, x * p.y - y * p.x);
+    }
+
+    /**
      * Computes the dot product with the supplied vector.
      *
-     * @param p p coordinates
+     * @param p point supplying the other vector's coordinates
      * @return the three-dimensional dot product
      * @throws NullPointerException if p is null
      */
@@ -123,14 +120,19 @@ public class Point3 {
     }
 
     /**
-     * Computes the cross product with the supplied vector.
+     * Compares this value with another object for value equality.
      *
-     * @param p p coordinates
-     * @return the three-dimensional cross-product vector
-     * @throws NullPointerException if p is null
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
      */
-    public Point3 cross(Point3 p) {
-        return new Point3(y * p.z - z * p.y, z * p.x - x * p.z, x * p.y - y * p.x);
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Point3))
+            return false;
+        Point3 it = (Point3) obj;
+        return x == it.x && y == it.y && z == it.z;
     }
 
     /**
@@ -153,19 +155,20 @@ public class Point3 {
     }
 
     /**
-     * Compares this value with another object for value equality.
+     * Updates this object from the supplied values.
      *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
+     * @param vals coordinates in the order x, y, z; null or missing entries are interpreted as zero
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Point3))
-            return false;
-        Point3 it = (Point3) obj;
-        return x == it.x && y == it.y && z == it.z;
+    public void set(double[] vals) {
+        if (vals != null) {
+            x = vals.length > 0 ? vals[0] : 0;
+            y = vals.length > 1 ? vals[1] : 0;
+            z = vals.length > 2 ? vals[2] : 0;
+        } else {
+            x = 0;
+            y = 0;
+            z = 0;
+        }
     }
 
     /**

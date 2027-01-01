@@ -47,6 +47,89 @@ public class RegistryAssets {
     }
 
     /**
+     * Copies an asset as an API definition.
+     *
+     * @param asset source asset
+     * @return API asset copy
+     */
+    public static ApiAssets api(Assets asset) {
+        return (ApiAssets) copyAs(asset, Type.API);
+    }
+
+    /**
+     * Copies an asset while preserving its effective subtype.
+     *
+     * @param asset source asset
+     * @return typed copy
+     */
+    public static Assets copy(Assets asset) {
+        return asset == null ? null : copyAs(asset, typeOf(asset));
+    }
+
+    /**
+     * Copies one asset into a requested subtype.
+     *
+     * @param source source asset
+     * @param type   requested type
+     * @return typed copy
+     */
+    public static Assets copyAs(Assets source, Type type) {
+        if (source == null) {
+            return null;
+        }
+        Assets copy = create(type, source);
+        copyBase(copy, source);
+        return copy;
+    }
+
+    /**
+     * Copies an asset as an MCP definition.
+     *
+     * @param asset source asset
+     * @return MCP asset copy
+     */
+    public static McpAssets mcp(Assets asset) {
+        return (McpAssets) copyAs(asset, Type.MCP);
+    }
+
+    /**
+     * Copies an asset and writes its subtype metadata view back to metadata.
+     *
+     * @param asset source asset
+     * @return normalized typed copy
+     */
+    public static Assets normalize(Assets asset) {
+        Assets copy = copy(asset);
+        normalizeMeta(copy);
+        return copy;
+    }
+
+    /**
+     * Writes the subtype metadata view back to the asset metadata string.
+     *
+     * @param asset target asset
+     */
+    public static void normalizeMeta(Assets asset) {
+        if (asset instanceof ApiAssets api) {
+            api.normalizeMeta();
+        } else if (asset instanceof McpAssets mcp) {
+            mcp.normalizeMeta();
+        } else if (asset instanceof PromptAssets prompt) {
+            prompt.normalizeMeta();
+        }
+    }
+
+    /**
+     * Copies an asset as a prompt definition.
+     *
+     * @param asset source asset
+     * @return prompt asset copy
+     */
+    public static PromptAssets prompt(Assets asset) {
+        return (PromptAssets) copyAs(asset, Type.PROMPT);
+    }
+
+    /**
      * Resolves asset type from the field, subtype, or metadata.
      *
      * @param asset asset
@@ -78,109 +161,6 @@ public class RegistryAssets {
             return Type.API;
         }
         return Type.requireKnown(type);
-    }
-
-    /**
-     * Copies an asset while preserving its effective subtype.
-     *
-     * @param asset source asset
-     * @return typed copy
-     */
-    public static Assets copy(Assets asset) {
-        return asset == null ? null : copyAs(asset, typeOf(asset));
-    }
-
-    /**
-     * Copies an asset and writes its subtype metadata view back to metadata.
-     *
-     * @param asset source asset
-     * @return normalized typed copy
-     */
-    public static Assets normalize(Assets asset) {
-        Assets copy = copy(asset);
-        normalizeMeta(copy);
-        return copy;
-    }
-
-    /**
-     * Copies an asset as an API definition.
-     *
-     * @param asset source asset
-     * @return API asset copy
-     */
-    public static ApiAssets api(Assets asset) {
-        return (ApiAssets) copyAs(asset, Type.API);
-    }
-
-    /**
-     * Copies an asset as an MCP definition.
-     *
-     * @param asset source asset
-     * @return MCP asset copy
-     */
-    public static McpAssets mcp(Assets asset) {
-        return (McpAssets) copyAs(asset, Type.MCP);
-    }
-
-    /**
-     * Copies an asset as a prompt definition.
-     *
-     * @param asset source asset
-     * @return prompt asset copy
-     */
-    public static PromptAssets prompt(Assets asset) {
-        return (PromptAssets) copyAs(asset, Type.PROMPT);
-    }
-
-    /**
-     * Writes the subtype metadata view back to the asset metadata string.
-     *
-     * @param asset target asset
-     */
-    public static void normalizeMeta(Assets asset) {
-        if (asset instanceof ApiAssets api) {
-            api.normalizeMeta();
-        } else if (asset instanceof McpAssets mcp) {
-            mcp.normalizeMeta();
-        } else if (asset instanceof PromptAssets prompt) {
-            prompt.normalizeMeta();
-        }
-    }
-
-    /**
-     * Copies one asset into a requested subtype.
-     *
-     * @param source source asset
-     * @param type   requested type
-     * @return typed copy
-     */
-    public static Assets copyAs(Assets source, Type type) {
-        if (source == null) {
-            return null;
-        }
-        Assets copy = create(type, source);
-        copyBase(copy, source);
-        return copy;
-    }
-
-    /**
-     * Creates an empty asset subtype for the requested type or source instance.
-     *
-     * @param type   requested registry type
-     * @param source source asset
-     * @return empty asset subtype
-     */
-    private static Assets create(Type type, Assets source) {
-        if (Type.MCP.is(type) || source instanceof McpAssets) {
-            return new McpAssets();
-        }
-        if (Type.PROMPT.is(type) || source instanceof PromptAssets) {
-            return new PromptAssets();
-        }
-        if (Type.API.is(type) || source instanceof ApiAssets) {
-            return new ApiAssets();
-        }
-        return new Assets();
     }
 
     /**
@@ -226,6 +206,26 @@ public class RegistryAssets {
         target.setDescription(source.getDescription());
         target.setTtl(source.getTtl());
         target.setLabels(source.getLabels() == null ? null : new LinkedHashMap<>(source.getLabels()));
+    }
+
+    /**
+     * Creates an empty asset subtype for the requested type or source instance.
+     *
+     * @param type   requested registry type
+     * @param source source asset
+     * @return empty asset subtype
+     */
+    private static Assets create(Type type, Assets source) {
+        if (Type.MCP.is(type) || source instanceof McpAssets) {
+            return new McpAssets();
+        }
+        if (Type.PROMPT.is(type) || source instanceof PromptAssets) {
+            return new PromptAssets();
+        }
+        if (Type.API.is(type) || source instanceof ApiAssets) {
+            return new ApiAssets();
+        }
+        return new Assets();
     }
 
 }

@@ -42,6 +42,16 @@ public class SimpleStringTemplateLoader implements TemplateLoader {
     }
 
     /**
+     * Releases the given template source.
+     *
+     * @param templateSource the template source
+     */
+    @Override
+    public void closeTemplateSource(final Object templateSource) {
+        // ignore
+    }
+
+    /**
      * Finds the template source. This method is designed to be overridden by subclasses for custom template lookup.
      * <p>
      * Subclasses may override to add caching or custom loading logic.
@@ -92,11 +102,6 @@ public class SimpleStringTemplateLoader implements TemplateLoader {
                 templateSource == null ? 0 : templateSource.toString().length(),
                 encoding);
         return new StringReader((String) templateSource);
-    }
-
-    @Override
-    public void closeTemplateSource(final Object templateSource) {
-        // ignore
     }
 
 }

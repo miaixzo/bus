@@ -100,19 +100,18 @@ public class GenIdKeyGenerator implements KeyGenerator {
     }
 
     /**
-     * Gets the concurrency level. Defaults to 1000, loaded from global configuration.
+     * Processes primary key generation after SQL execution (if configured for post-insertion generation).
      *
-     * @return The concurrency level value.
+     * @param executor  The MyBatis executor.
+     * @param ms        The MappedStatement object.
+     * @param stmt      The JDBC Statement object.
+     * @param parameter The parameter object.
      */
-    private static int getConcurrency() {
-        if (CONCURRENCY == null) {
-            synchronized (GenIdKeyGenerator.class) {
-                if (CONCURRENCY == null) {
-                    CONCURRENCY = Context.INSTANCE.getInt(Args.PROVIDER_KEY + Symbol.DOT + Args.CONCURRENCY_KEY, 1000);
-                }
-            }
+    @Override
+    public void processAfter(Executor executor, MappedStatement ms, Statement stmt, Object parameter) {
+        if (!executeBefore) {
+            genId(parameter);
         }
-        return CONCURRENCY;
     }
 
     /**
@@ -126,21 +125,6 @@ public class GenIdKeyGenerator implements KeyGenerator {
     @Override
     public void processBefore(Executor executor, MappedStatement ms, Statement stmt, Object parameter) {
         if (executeBefore) {
-            genId(parameter);
-        }
-    }
-
-    /**
-     * Processes primary key generation after SQL execution (if configured for post-insertion generation).
-     *
-     * @param executor  The MyBatis executor.
-     * @param ms        The MappedStatement object.
-     * @param stmt      The JDBC Statement object.
-     * @param parameter The parameter object.
-     */
-    @Override
-    public void processAfter(Executor executor, MappedStatement ms, Statement stmt, Object parameter) {
-        if (!executeBefore) {
             genId(parameter);
         }
     }
@@ -196,6 +180,22 @@ public class GenIdKeyGenerator implements KeyGenerator {
                 genId(parameter);
             }
         }
+    }
+
+    /**
+     * Gets the concurrency level. Defaults to 1000, loaded from global configuration.
+     *
+     * @return The concurrency level value.
+     */
+    private static int getConcurrency() {
+        if (CONCURRENCY == null) {
+            synchronized (GenIdKeyGenerator.class) {
+                if (CONCURRENCY == null) {
+                    CONCURRENCY = Context.INSTANCE.getInt(Args.PROVIDER_KEY + Symbol.DOT + Args.CONCURRENCY_KEY, 1000);
+                }
+            }
+        }
+        return CONCURRENCY;
     }
 
 }

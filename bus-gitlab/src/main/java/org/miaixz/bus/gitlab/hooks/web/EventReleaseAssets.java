@@ -63,16 +63,6 @@ public class EventReleaseAssets {
     }
 
     /**
-     * Sets the count.
-     *
-     * @param count the count value
-     */
-
-    public void setCount(Integer count) {
-        this.count = count;
-    }
-
-    /**
      * Returns the links.
      *
      * @return the result
@@ -83,16 +73,6 @@ public class EventReleaseAssets {
     }
 
     /**
-     * Sets the links.
-     *
-     * @param links the links value
-     */
-
-    public void setLinks(List<EventReleaseLink> links) {
-        this.links = links;
-    }
-
-    /**
      * Returns the sources.
      *
      * @return the result
@@ -100,6 +80,26 @@ public class EventReleaseAssets {
 
     public List<EventReleaseSource> getSources() {
         return sources;
+    }
+
+    /**
+     * Sets the count.
+     *
+     * @param count the count value
+     */
+
+    public void setCount(Integer count) {
+        this.count = count;
+    }
+
+    /**
+     * Sets the links.
+     *
+     * @param links the links value
+     */
+
+    public void setLinks(List<EventReleaseLink> links) {
+        this.links = links;
     }
 
     /**

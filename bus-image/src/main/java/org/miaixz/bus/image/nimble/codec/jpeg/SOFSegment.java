@@ -23,7 +23,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.ByteKit;
 
 /**
- * Represents the SOFSegment type.
+ * Byte-backed view of a JPEG Start of Frame segment, exposing dimensions, precision and component sampling factors.
  *
  * @author Kimi Liu
  */
@@ -58,21 +58,13 @@ public class SOFSegment {
     }
 
     /**
-     * Executes the offset operation.
+     * Gets the component id.
      *
-     * @return the operation result.
+     * @param index the index.
+     * @return the component id.
      */
-    public int offset() {
-        return offset;
-    }
-
-    /**
-     * Gets the marker.
-     *
-     * @return the marker.
-     */
-    public int getMarker() {
-        return data[offset] & 255;
+    public int getComponentID(int index) {
+        return data[offset + 9 + index * 3] & 255;
     }
 
     /**
@@ -85,30 +77,12 @@ public class SOFSegment {
     }
 
     /**
-     * Gets the precision.
+     * Gets the marker.
      *
-     * @return the precision.
+     * @return the marker.
      */
-    public int getPrecision() {
-        return data[offset + 3] & 255;
-    }
-
-    /**
-     * Gets the y.
-     *
-     * @return the y.
-     */
-    public int getY() {
-        return ByteKit.bytesToUShortBE(data, offset + 4);
-    }
-
-    /**
-     * Gets the x.
-     *
-     * @return the x.
-     */
-    public int getX() {
-        return ByteKit.bytesToUShortBE(data, offset + 6);
+    public int getMarker() {
+        return data[offset] & 255;
     }
 
     /**
@@ -121,13 +95,31 @@ public class SOFSegment {
     }
 
     /**
-     * Gets the component id.
+     * Gets the precision.
+     *
+     * @return the precision.
+     */
+    public int getPrecision() {
+        return data[offset + 3] & 255;
+    }
+
+    /**
+     * Gets the q table selector.
      *
      * @param index the index.
-     * @return the component id.
+     * @return the q table selector.
      */
-    public int getComponentID(int index) {
-        return data[offset + 9 + index * 3] & 255;
+    public int getQTableSelector(int index) {
+        return data[offset + 11 + index * 3] & 255;
+    }
+
+    /**
+     * Gets the x.
+     *
+     * @return the x.
+     */
+    public int getX() {
+        return ByteKit.bytesToUShortBE(data, offset + 6);
     }
 
     /**
@@ -141,6 +133,15 @@ public class SOFSegment {
     }
 
     /**
+     * Gets the y.
+     *
+     * @return the y.
+     */
+    public int getY() {
+        return ByteKit.bytesToUShortBE(data, offset + 4);
+    }
+
+    /**
      * Gets the y subsampling.
      *
      * @param index the index.
@@ -151,13 +152,12 @@ public class SOFSegment {
     }
 
     /**
-     * Gets the q table selector.
+     * Executes the offset operation.
      *
-     * @param index the index.
-     * @return the q table selector.
+     * @return the operation result.
      */
-    public int getQTableSelector(int index) {
-        return data[offset + 11 + index * 3] & 255;
+    public int offset() {
+        return offset;
     }
 
     /**

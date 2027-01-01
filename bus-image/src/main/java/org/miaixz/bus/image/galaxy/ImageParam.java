@@ -74,21 +74,15 @@ public class ImageParam {
     }
 
     /**
-     * Retrieves the tag of the image parameter.
+     * Compares this instance with another object for equality.
      *
-     * @return The tag of the image parameter.
+     * @param obj the obj.
+     * @return true if the condition is met; otherwise false.
      */
-    public int getTag() {
-        return tag;
-    }
-
-    /**
-     * Retrieves the values associated with the image parameter.
-     *
-     * @return An array of strings representing the values of the image parameter.
-     */
-    public String[] getValues() {
-        return values.clone();
+    @Override
+    public boolean equals(Object obj) {
+        return this == obj || (obj instanceof ImageParam other && tag == other.tag
+                && Arrays.equals(values, other.values) && Arrays.equals(parentSeqTags, other.parentSeqTags));
     }
 
     /**
@@ -101,6 +95,15 @@ public class ImageParam {
     }
 
     /**
+     * Retrieves the tag of the image parameter.
+     *
+     * @return The tag of the image parameter.
+     */
+    public int getTag() {
+        return tag;
+    }
+
+    /**
      * Retrieves the tag name of the image parameter from the {@link ElementDictionary}.
      *
      * @return The keyword (name) corresponding to the tag, or {@code null} if not found.
@@ -110,15 +113,12 @@ public class ImageParam {
     }
 
     /**
-     * Compares this instance with another object for equality.
+     * Retrieves the values associated with the image parameter.
      *
-     * @param obj the obj.
-     * @return true if the condition is met; otherwise false.
+     * @return An array of strings representing the values of the image parameter.
      */
-    @Override
-    public boolean equals(Object obj) {
-        return this == obj || (obj instanceof ImageParam other && tag == other.tag
-                && Arrays.equals(values, other.values) && Arrays.equals(parentSeqTags, other.parentSeqTags));
+    public String[] getValues() {
+        return values.clone();
     }
 
     /**

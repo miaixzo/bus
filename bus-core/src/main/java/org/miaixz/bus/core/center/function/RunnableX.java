@@ -44,14 +44,6 @@ public interface RunnableX extends Runnable, Serializable {
     }
 
     /**
-     * Performs the runnable operation, potentially throwing an exception.
-     *
-     * @throws Throwable Any throwable exception that might occur during the operation.
-     * @see Thread#run()
-     */
-    void running() throws Throwable;
-
-    /**
      * Performs the runnable operation, automatically handling checked exceptions by wrapping them in a
      * {@link RuntimeException}.
      *
@@ -66,5 +58,13 @@ public interface RunnableX extends Runnable, Serializable {
             throw ExceptionKit.wrapRuntime(e);
         }
     }
+
+    /**
+     * Performs the runnable operation, potentially throwing an exception.
+     *
+     * @throws Throwable Any throwable exception that might occur during the operation.
+     * @see Thread#run()
+     */
+    void running() throws Throwable;
 
 }

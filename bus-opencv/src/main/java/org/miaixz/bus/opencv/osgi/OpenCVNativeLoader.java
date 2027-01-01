@@ -23,6 +23,11 @@ import org.miaixz.bus.opencv.core.Core;
 
 /**
  * Loads the native library identified by the Java binding. Load failures follow the existing loader reporting behavior.
+ * <p>
+ * init() delegates to System.loadLibrary using Core.NATIVE_LIBRARY_NAME. It reports any loading failure to standard
+ * error instead of propagating it, and does not extract native resources from a JAR or provide a retry policy.
+ *
+ * @author Kimi Liu
  */
 public class OpenCVNativeLoader implements OpenCVInterface {
 
@@ -34,7 +39,8 @@ public class OpenCVNativeLoader implements OpenCVInterface {
     }
 
     /**
-     * Performs the init operation.
+     * Attempts to load the OpenCV binding library from the platform library search path. Loading failures are caught
+     * and printed to standard error; this method does not indicate success through a return value or exception.
      */
     public void init() {
         try {

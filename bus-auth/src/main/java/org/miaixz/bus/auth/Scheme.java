@@ -46,11 +46,39 @@ import org.miaixz.bus.extra.json.JsonValue;
 public interface Scheme<O extends Scheme.Options<?>> {
 
     /**
+     * Returns the formal standard basis implemented by this scheme.
+     *
+     * @return conformance declaration, or empty when no formal standard applies
+     */
+    Optional<Conformance> conformance();
+
+    /**
+     * Returns optional non-sensitive default options.
+     *
+     * @return defaults, or empty when deployment input is required
+     */
+    Optional<O> defaults();
+
+    /**
+     * Returns the external management form describing this scheme's options.
+     *
+     * @return immutable management form
+     */
+    Form form();
+
+    /**
      * Returns the stable identifier used by Source type lookup.
      *
      * @return non-blank stable scheme identifier
      */
     String id();
+
+    /**
+     * Returns only the capabilities implemented by the matching runtime.
+     *
+     * @return immutable capability manifest
+     */
+    Capability.Manifest manifest();
 
     /**
      * Returns the management presentation metadata shared by every selection described by this scheme.
@@ -67,71 +95,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
     Set<Protocol> protocols();
 
     /**
-     * Returns only the capabilities implemented by the matching runtime.
-     *
-     * @return immutable capability manifest
-     */
-    Capability.Manifest manifest();
-
-    /**
-     * Returns the formal standard basis implemented by this scheme.
-     *
-     * @return conformance declaration, or empty when no formal standard applies
-     */
-    Optional<Conformance> conformance();
-
-    /**
-     * Returns the external management form describing this scheme's options.
-     *
-     * @return immutable management form
-     */
-    Form form();
-
-    /**
-     * Returns optional non-sensitive default options.
-     *
-     * @return defaults, or empty when deployment input is required
-     */
-    Optional<O> defaults();
-
-    /**
-     * Marks an immutable decoded configuration value accepted by one {@link Scheme}.
-     * <p>
-     * An options value contains deployment input and external credential references only. It does not describe
-     * management presentation, select a protocol, decode persistence JSON, compile workers, or execute authentication
-     * operations.
-     * </p>
-     * <p>
-     * Persistence and transport serialization belong to the integrating project. This runtime contract deliberately
-     * does not require Java object serialization.
-     * </p>
-     *
-     * @param <O> exact immutable implementation type
-     * @author Kimi Liu
-     */
-    interface Options<O extends Options<O>> {
-
-        /**
-         * Returns this immutable configuration implementation type.
-         *
-         * @return exact options implementation class
-         */
-        Class<O> type();
-
-        /**
-         * Returns an immutable detached value safe to retain in one compiled runtime container.
-         * <p>
-         * Immutable value implementations may return {@code this}. Mutable project implementations must return a
-         * detached immutable copy. The framework does not serialize deployment options to manufacture a snapshot.
-         * </p>
-         *
-         * @return non-null immutable options snapshot
-         */
-        O snapshot();
-
-    }
-
-    /**
      * Declares the exact formal standard version, profile, and normative citations implemented by one protocol profile.
      * <p>
      * This descriptive metadata is not protocol discovery or wire content and does not repeat capability declarations.
@@ -143,7 +106,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
      * @param version   formal protocol version
      * @param citations non-empty set of normative standard locations
      * @param profile   exact formal standard profile name
-     * @author Kimi Liu
      */
     record Conformance(Protocol protocol, Version version, Set<Citation> citations, String profile) {
 
@@ -177,7 +139,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
          *
          * @param standardUrl absolute stable HTTP(S) specification URL without query or fragment
          * @param section     exact normative section identifier
-         * @author Kimi Liu
          */
         public record Citation(String standardUrl, String section) {
 
@@ -217,7 +178,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
      * @param name        non-blank display name
      * @param description non-null human-readable description, which may be empty
      * @param icon        non-null stable icon reference, which may be empty
-     * @author Kimi Liu
      */
     record Metadata(String name, String description, String icon) {
 
@@ -240,7 +200,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
      * Describes immutable management input fields for a scheme without rendering, binding, decoding or executing them.
      *
      * @param sections ordered management form sections
-     * @author Kimi Liu
      */
     record Form(List<Section> sections) {
 
@@ -259,50 +218,11 @@ public interface Scheme<O extends Scheme.Options<?>> {
         }
 
         /**
-         * Enumerates management presentation types without redefining protocol data types.
-         *
-         * @author Kimi Liu
-         */
-        public enum Type {
-
-            /**
-             * Single-line textual input.
-             */
-            TEXT,
-            /**
-             * Secret input that must remain redacted.
-             */
-            SECRET,
-            /**
-             * Absolute or relative URL input.
-             */
-            URL,
-            /**
-             * Boolean toggle input.
-             */
-            BOOLEAN,
-            /**
-             * Numeric input.
-             */
-            NUMBER,
-            /**
-             * Single-choice selection input.
-             */
-            SELECT,
-            /**
-             * Multiple-choice selection input.
-             */
-            MULTI_SELECT
-
-        }
-
-        /**
          * Groups related management fields.
          *
          * @param key    stable section key
          * @param title  section title
          * @param fields ordered fields
-         * @author Kimi Liu
          */
         public record Section(String key, String title, List<Field> fields) {
 
@@ -335,7 +255,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
          * @param required     whether input is required
          * @param defaultValue optional non-sensitive default value
          * @param constraints  ordered validation declarations
-         * @author Kimi Liu
          */
         public record Field(String key, String label, Type type, boolean required, Optional<JsonValue> defaultValue,
                 List<Constraint> constraints) {
@@ -371,7 +290,6 @@ public interface Scheme<O extends Scheme.Options<?>> {
          *
          * @param validator stable external validator identifier
          * @param arguments immutable validator arguments
-         * @author Kimi Liu
          */
         public record Constraint(String validator, JsonValue.ObjectValue arguments) {
 
@@ -388,6 +306,78 @@ public interface Scheme<O extends Scheme.Options<?>> {
             }
 
         }
+
+        /**
+         * Enumerates management presentation types without redefining protocol data types.
+         */
+        public enum Type {
+
+            /**
+             * Single-line textual input.
+             */
+            TEXT,
+            /**
+             * Secret input that must remain redacted.
+             */
+            SECRET,
+            /**
+             * Absolute or relative URL input.
+             */
+            URL,
+            /**
+             * Boolean toggle input.
+             */
+            BOOLEAN,
+            /**
+             * Numeric input.
+             */
+            NUMBER,
+            /**
+             * Single-choice selection input.
+             */
+            SELECT,
+            /**
+             * Multiple-choice selection input.
+             */
+            MULTI_SELECT
+
+        }
+
+    }
+
+    /**
+     * Marks an immutable decoded configuration value accepted by one {@link Scheme}.
+     * <p>
+     * An options value contains deployment input and external credential references only. It does not describe
+     * management presentation, select a protocol, decode persistence JSON, compile workers, or execute authentication
+     * operations.
+     * </p>
+     * <p>
+     * Persistence and transport serialization belong to the integrating project. This runtime contract deliberately
+     * does not require Java object serialization.
+     * </p>
+     *
+     * @param <O> exact immutable implementation type
+     */
+    interface Options<O extends Options<O>> {
+
+        /**
+         * Returns an immutable detached value safe to retain in one compiled runtime container.
+         * <p>
+         * Immutable value implementations may return {@code this}. Mutable project implementations must return a
+         * detached immutable copy. The framework does not serialize deployment options to manufacture a snapshot.
+         * </p>
+         *
+         * @return non-null immutable options snapshot
+         */
+        O snapshot();
+
+        /**
+         * Returns this immutable configuration implementation type.
+         *
+         * @return exact options implementation class
+         */
+        Class<O> type();
 
     }
 

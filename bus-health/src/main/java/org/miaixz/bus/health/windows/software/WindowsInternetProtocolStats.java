@@ -62,6 +62,82 @@ public class WindowsInternetProtocolStats extends AbstractInternetProtocolStats 
     }
 
     /**
+     * Returns the connections.
+     *
+     * @return the get connections result
+     */
+    @Override
+    public List<InternetProtocolStats.IPConnection> getConnections() {
+        if (IS_VISTA_OR_GREATER) {
+            List<InternetProtocolStats.IPConnection> conns = new ArrayList<>();
+            conns.addAll(queryTCPv4Connections());
+            conns.addAll(queryTCPv6Connections());
+            conns.addAll(queryUDPv4Connections());
+            conns.addAll(queryUDPv6Connections());
+            return conns;
+        }
+        return Collections.emptyList();
+    }
+
+    /**
+     * Returns the tc pv4 stats.
+     *
+     * @return the get tc pv4 stats result
+     */
+    @Override
+    public InternetProtocolStats.TcpStats getTCPv4Stats() {
+        try (Struct.CloseableMibTcpStats stats = new Struct.CloseableMibTcpStats()) {
+            IPHLP.GetTcpStatisticsEx(stats, IPHlpAPI.AF_INET);
+            return new InternetProtocolStats.TcpStats(stats.dwCurrEstab, stats.dwActiveOpens, stats.dwPassiveOpens,
+                    stats.dwAttemptFails, stats.dwEstabResets, stats.dwOutSegs, stats.dwInSegs, stats.dwRetransSegs,
+                    stats.dwInErrs, stats.dwOutRsts);
+        }
+    }
+
+    /**
+     * Returns the tc pv6 stats.
+     *
+     * @return the get tc pv6 stats result
+     */
+    @Override
+    public InternetProtocolStats.TcpStats getTCPv6Stats() {
+        try (Struct.CloseableMibTcpStats stats = new Struct.CloseableMibTcpStats()) {
+            IPHLP.GetTcpStatisticsEx(stats, IPHlpAPI.AF_INET6);
+            return new InternetProtocolStats.TcpStats(stats.dwCurrEstab, stats.dwActiveOpens, stats.dwPassiveOpens,
+                    stats.dwAttemptFails, stats.dwEstabResets, stats.dwOutSegs, stats.dwInSegs, stats.dwRetransSegs,
+                    stats.dwInErrs, stats.dwOutRsts);
+        }
+    }
+
+    /**
+     * Returns the ud pv4 stats.
+     *
+     * @return the get ud pv4 stats result
+     */
+    @Override
+    public InternetProtocolStats.UdpStats getUDPv4Stats() {
+        try (Struct.CloseableMibUdpStats stats = new Struct.CloseableMibUdpStats()) {
+            IPHLP.GetUdpStatisticsEx(stats, IPHlpAPI.AF_INET);
+            return new InternetProtocolStats.UdpStats(stats.dwOutDatagrams, stats.dwInDatagrams, stats.dwNoPorts,
+                    stats.dwInErrors);
+        }
+    }
+
+    /**
+     * Returns the ud pv6 stats.
+     *
+     * @return the get ud pv6 stats result
+     */
+    @Override
+    public InternetProtocolStats.UdpStats getUDPv6Stats() {
+        try (Struct.CloseableMibUdpStats stats = new Struct.CloseableMibUdpStats()) {
+            IPHLP.GetUdpStatisticsEx(stats, IPHlpAPI.AF_INET6);
+            return new InternetProtocolStats.UdpStats(stats.dwOutDatagrams, stats.dwInDatagrams, stats.dwNoPorts,
+                    stats.dwInErrors);
+        }
+    }
+
+    /**
      * Queries the tc pv4 connections.
      *
      * @return the query tc pv4 connections result
@@ -312,82 +388,6 @@ public class WindowsInternetProtocolStats extends AbstractInternetProtocolStats 
 
             default:
                 return InternetProtocolStats.TcpState.UNKNOWN;
-        }
-    }
-
-    /**
-     * Returns the tc pv4 stats.
-     *
-     * @return the get tc pv4 stats result
-     */
-    @Override
-    public InternetProtocolStats.TcpStats getTCPv4Stats() {
-        try (Struct.CloseableMibTcpStats stats = new Struct.CloseableMibTcpStats()) {
-            IPHLP.GetTcpStatisticsEx(stats, IPHlpAPI.AF_INET);
-            return new InternetProtocolStats.TcpStats(stats.dwCurrEstab, stats.dwActiveOpens, stats.dwPassiveOpens,
-                    stats.dwAttemptFails, stats.dwEstabResets, stats.dwOutSegs, stats.dwInSegs, stats.dwRetransSegs,
-                    stats.dwInErrs, stats.dwOutRsts);
-        }
-    }
-
-    /**
-     * Returns the tc pv6 stats.
-     *
-     * @return the get tc pv6 stats result
-     */
-    @Override
-    public InternetProtocolStats.TcpStats getTCPv6Stats() {
-        try (Struct.CloseableMibTcpStats stats = new Struct.CloseableMibTcpStats()) {
-            IPHLP.GetTcpStatisticsEx(stats, IPHlpAPI.AF_INET6);
-            return new InternetProtocolStats.TcpStats(stats.dwCurrEstab, stats.dwActiveOpens, stats.dwPassiveOpens,
-                    stats.dwAttemptFails, stats.dwEstabResets, stats.dwOutSegs, stats.dwInSegs, stats.dwRetransSegs,
-                    stats.dwInErrs, stats.dwOutRsts);
-        }
-    }
-
-    /**
-     * Returns the ud pv4 stats.
-     *
-     * @return the get ud pv4 stats result
-     */
-    @Override
-    public InternetProtocolStats.UdpStats getUDPv4Stats() {
-        try (Struct.CloseableMibUdpStats stats = new Struct.CloseableMibUdpStats()) {
-            IPHLP.GetUdpStatisticsEx(stats, IPHlpAPI.AF_INET);
-            return new InternetProtocolStats.UdpStats(stats.dwOutDatagrams, stats.dwInDatagrams, stats.dwNoPorts,
-                    stats.dwInErrors);
-        }
-    }
-
-    /**
-     * Returns the connections.
-     *
-     * @return the get connections result
-     */
-    @Override
-    public List<InternetProtocolStats.IPConnection> getConnections() {
-        if (IS_VISTA_OR_GREATER) {
-            List<InternetProtocolStats.IPConnection> conns = new ArrayList<>();
-            conns.addAll(queryTCPv4Connections());
-            conns.addAll(queryTCPv6Connections());
-            conns.addAll(queryUDPv4Connections());
-            conns.addAll(queryUDPv6Connections());
-            return conns;
-        }
-        return Collections.emptyList();
-    }
-
-    /**
-     * Returns the ud pv6 stats.
-     *
-     * @return the get ud pv6 stats result
-     */
-    @Override
-    public InternetProtocolStats.UdpStats getUDPv6Stats() {
-        try (Struct.CloseableMibUdpStats stats = new Struct.CloseableMibUdpStats()) {
-            IPHLP.GetUdpStatisticsEx(stats, IPHlpAPI.AF_INET6);
-            return new InternetProtocolStats.UdpStats(stats.dwOutDatagrams, stats.dwInDatagrams, stats.dwNoPorts,
-                    stats.dwInErrors);
         }
     }
 

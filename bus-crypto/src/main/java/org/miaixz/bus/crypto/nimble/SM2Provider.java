@@ -44,13 +44,21 @@ public class SM2Provider implements Provider {
     }
 
     /**
-     * Returns the stable SM2 algorithm name used to register this provider.
+     * Decrypts the given content.
      *
-     * @return {@link Algorithm#SM2} algorithm value
+     * @param key     The key.
+     * @param content The content to be decrypted.
+     * @return The decrypted result.
      */
     @Override
-    public String type() {
-        return Algorithm.SM2.getValue();
+    public byte[] decrypt(String key, byte[] content) {
+        if (StringKit.isEmpty(key)) {
+            throw new InternalException("key is null!");
+        }
+        String[] array = StringKit.splitToArray(key, Symbol.COMMA);
+        SM2 sm2 = new SM2(array[0], array[1]);
+        sm2.setMode(SM2Engine.Mode.C1C3C2);
+        return sm2.decrypt(content, KeyType.valueOf(array[2]));
     }
 
     /**
@@ -72,21 +80,13 @@ public class SM2Provider implements Provider {
     }
 
     /**
-     * Decrypts the given content.
+     * Returns the stable SM2 algorithm name used to register this provider.
      *
-     * @param key     The key.
-     * @param content The content to be decrypted.
-     * @return The decrypted result.
+     * @return {@link Algorithm#SM2} algorithm value
      */
     @Override
-    public byte[] decrypt(String key, byte[] content) {
-        if (StringKit.isEmpty(key)) {
-            throw new InternalException("key is null!");
-        }
-        String[] array = StringKit.splitToArray(key, Symbol.COMMA);
-        SM2 sm2 = new SM2(array[0], array[1]);
-        sm2.setMode(SM2Engine.Mode.C1C3C2);
-        return sm2.decrypt(content, KeyType.valueOf(array[2]));
+    public String type() {
+        return Algorithm.SM2.getValue();
     }
 
 }

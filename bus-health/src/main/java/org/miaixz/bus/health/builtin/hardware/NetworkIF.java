@@ -36,25 +36,29 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 public interface NetworkIF {
 
     /**
-     * Gets the {@link java.net.NetworkInterface} object.
+     * Getter for the field <code>bytesRecv</code>.
      *
-     * @return the network interface, an instance of {@link java.net.NetworkInterface}.
+     * @return The Bytes Received. This value is set when the {@link NetworkIF} is instantiated and may not be up to
+     *         date. To update this value, execute the {@link #updateAttributes()} method
      */
-    NetworkInterface queryNetworkInterface();
+    long getBytesRecv();
 
     /**
-     * Interface name.
+     * Getter for the field <code>bytesSent</code>.
      *
-     * @return The interface name.
+     * @return The Bytes Sent. This value is set when the {@link NetworkIF} is instantiated and may not be up to date.
+     *         To update this value, execute the {@link #updateAttributes()} method
      */
-    String getName();
+    long getBytesSent();
 
     /**
-     * Interface index.
+     * Getter for the field <code>collisions</code>.
      *
-     * @return The index of the network interface.
+     * @return Packet collisions. On Windows, returns discarded outgoing packets. This value is set when the
+     *         {@link NetworkIF} is instantiated and may not be up to date. To update this value, execute the
+     *         {@link #updateAttributes()} method
      */
-    int getIndex();
+    long getCollisions();
 
     /**
      * Interface description.
@@ -85,56 +89,6 @@ public interface NetworkIF {
     }
 
     /**
-     * The interface Maximum Transmission Unit (MTU).
-     *
-     * @return The MTU of the network interface. The value is a 32-bit integer which may be unsigned on some operating
-     *         systems. On Windows, some non-physical interfaces (e.g., loopback) may return a value of -1 which is
-     *         equivalent to the maximum unsigned integer value. This value is set when the {@link NetworkIF} is
-     *         instantiated and may not be up to date.
-     */
-    long getMTU();
-
-    /**
-     * The Media Access Control (MAC) address.
-     *
-     * @return The MAC Address. This value is set when the {@link NetworkIF} is instantiated and may not be up to date.
-     */
-    String getMacaddr();
-
-    /**
-     * The Internet Protocol (IP) v4 address.
-     *
-     * @return An array of IPv4 Addresses. This value is set when the {@link NetworkIF} is instantiated and may not be
-     *         up to date.
-     */
-    String[] getIPv4addr();
-
-    /**
-     * The Internet Protocol (IP) v4 subnet masks.
-     *
-     * @return An array of IPv4 subnet mask lengths, corresponding to the IPv4 addresses from {@link #getIPv4addr()}.
-     *         Ranges between 0-32. This value is set when the {@link NetworkIF} is instantiated and may not be up to
-     *         date.
-     */
-    Short[] getSubnetMasks();
-
-    /**
-     * The Internet Protocol (IP) v6 address.
-     *
-     * @return An array of IPv6 Addresses. This value is set when the {@link NetworkIF} is instantiated and may not be
-     *         up to date.
-     */
-    String[] getIPv6addr();
-
-    /**
-     * The Internet Protocol (IP) v6 address.
-     *
-     * @return The IPv6 address prefix lengths, corresponding to the IPv6 addresses from {@link #getIPv6addr()}. Ranges
-     *         between 0-128. This value is set when the {@link NetworkIF} is instantiated and may not be up to date.
-     */
-    Short[] getPrefixLengths();
-
-    /**
      * (Windows, macOS) The NDIS Interface Type. NDIS interface types are registered with the Internet Assigned Numbers
      * Authority (IANA), which publishes a list of interface types periodically in the Assigned Numbers RFC, or in a
      * derivative of it that is specific to Internet network management number assignments. (Linux) ARP Protocol
@@ -147,6 +101,70 @@ public interface NetworkIF {
     }
 
     /**
+     * Interface index.
+     *
+     * @return The index of the network interface.
+     */
+    int getIndex();
+
+    /**
+     * Getter for the field <code>inDrops</code>.
+     *
+     * @return Incoming/Received dropped packets. On Windows, returns discarded incoming packets. This value is set when
+     *         the {@link NetworkIF} is instantiated and may not be up to date. To update this value, execute the
+     *         {@link #updateAttributes()} method
+     */
+    long getInDrops();
+
+    /**
+     * Getter for the field <code>inErrors</code>.
+     *
+     * @return Input Errors. This value is set when the {@link NetworkIF} is instantiated and may not be up to date. To
+     *         update this value, execute the {@link #updateAttributes()} method
+     */
+    long getInErrors();
+
+    /**
+     * The Internet Protocol (IP) v4 address.
+     *
+     * @return An array of IPv4 Addresses. This value is set when the {@link NetworkIF} is instantiated and may not be
+     *         up to date.
+     */
+    String[] getIPv4addr();
+
+    /**
+     * The Internet Protocol (IP) v6 address.
+     *
+     * @return An array of IPv6 Addresses. This value is set when the {@link NetworkIF} is instantiated and may not be
+     *         up to date.
+     */
+    String[] getIPv6addr();
+
+    /**
+     * The Media Access Control (MAC) address.
+     *
+     * @return The MAC Address. This value is set when the {@link NetworkIF} is instantiated and may not be up to date.
+     */
+    String getMacaddr();
+
+    /**
+     * The interface Maximum Transmission Unit (MTU).
+     *
+     * @return The MTU of the network interface. The value is a 32-bit integer which may be unsigned on some operating
+     *         systems. On Windows, some non-physical interfaces (e.g., loopback) may return a value of -1 which is
+     *         equivalent to the maximum unsigned integer value. This value is set when the {@link NetworkIF} is
+     *         instantiated and may not be up to date.
+     */
+    long getMTU();
+
+    /**
+     * Interface name.
+     *
+     * @return The interface name.
+     */
+    String getName();
+
+    /**
      * (Windows Vista and higher only) The NDIS physical medium type. This member can be one of the values from the
      * {@code NDIS_PHYSICAL_MEDIUM} enumeration type defined in the {@code Ntddndis.h} header file.
      *
@@ -157,31 +175,12 @@ public interface NetworkIF {
     }
 
     /**
-     * (Windows Vista and higher) Set if a connector is present on the network interface. (Linux) Indicates the current
-     * physical link state of the interface.
+     * Getter for the field <code>outErrors</code>.
      *
-     * @return {@code true} if there is a physical network adapter (Windows) or a connected cable (Linux), false
-     *         otherwise
-     */
-    default boolean isConnectorPresent() {
-        return false;
-    }
-
-    /**
-     * Getter for the field <code>bytesRecv</code>.
-     *
-     * @return The Bytes Received. This value is set when the {@link NetworkIF} is instantiated and may not be up to
+     * @return The Output Errors. This value is set when the {@link NetworkIF} is instantiated and may not be up to
      *         date. To update this value, execute the {@link #updateAttributes()} method
      */
-    long getBytesRecv();
-
-    /**
-     * Getter for the field <code>bytesSent</code>.
-     *
-     * @return The Bytes Sent. This value is set when the {@link NetworkIF} is instantiated and may not be up to date.
-     *         To update this value, execute the {@link #updateAttributes()} method
-     */
-    long getBytesSent();
+    long getOutErrors();
 
     /**
      * Getter for the field <code>packetsRecv</code>.
@@ -200,38 +199,12 @@ public interface NetworkIF {
     long getPacketsSent();
 
     /**
-     * Getter for the field <code>inErrors</code>.
+     * The Internet Protocol (IP) v6 address.
      *
-     * @return Input Errors. This value is set when the {@link NetworkIF} is instantiated and may not be up to date. To
-     *         update this value, execute the {@link #updateAttributes()} method
+     * @return The IPv6 address prefix lengths, corresponding to the IPv6 addresses from {@link #getIPv6addr()}. Ranges
+     *         between 0-128. This value is set when the {@link NetworkIF} is instantiated and may not be up to date.
      */
-    long getInErrors();
-
-    /**
-     * Getter for the field <code>outErrors</code>.
-     *
-     * @return The Output Errors. This value is set when the {@link NetworkIF} is instantiated and may not be up to
-     *         date. To update this value, execute the {@link #updateAttributes()} method
-     */
-    long getOutErrors();
-
-    /**
-     * Getter for the field <code>inDrops</code>.
-     *
-     * @return Incoming/Received dropped packets. On Windows, returns discarded incoming packets. This value is set when
-     *         the {@link NetworkIF} is instantiated and may not be up to date. To update this value, execute the
-     *         {@link #updateAttributes()} method
-     */
-    long getInDrops();
-
-    /**
-     * Getter for the field <code>collisions</code>.
-     *
-     * @return Packet collisions. On Windows, returns discarded outgoing packets. This value is set when the
-     *         {@link NetworkIF} is instantiated and may not be up to date. To update this value, execute the
-     *         {@link #updateAttributes()} method
-     */
-    long getCollisions();
+    Short[] getPrefixLengths();
 
     /**
      * Getter for the field <code>speed</code>.
@@ -243,6 +216,15 @@ public interface NetworkIF {
     long getSpeed();
 
     /**
+     * The Internet Protocol (IP) v4 subnet masks.
+     *
+     * @return An array of IPv4 subnet mask lengths, corresponding to the IPv4 addresses from {@link #getIPv4addr()}.
+     *         Ranges between 0-32. This value is set when the {@link NetworkIF} is instantiated and may not be up to
+     *         date.
+     */
+    Short[] getSubnetMasks();
+
+    /**
      * Getter for the field <code>timeStamp</code>.
      *
      * @return Returns the timeStamp.
@@ -250,11 +232,29 @@ public interface NetworkIF {
     long getTimeStamp();
 
     /**
+     * (Windows Vista and higher) Set if a connector is present on the network interface. (Linux) Indicates the current
+     * physical link state of the interface.
+     *
+     * @return {@code true} if there is a physical network adapter (Windows) or a connected cable (Linux), false
+     *         otherwise
+     */
+    default boolean isConnectorPresent() {
+        return false;
+    }
+
+    /**
      * Determines if the MAC address on this interface corresponds to a known Virtual Machine.
      *
      * @return {@code true} if the MAC address corresponds to a known virtual machine.
      */
     boolean isKnownVmMacAddr();
+
+    /**
+     * Gets the {@link java.net.NetworkInterface} object.
+     *
+     * @return the network interface, an instance of {@link java.net.NetworkInterface}.
+     */
+    NetworkInterface queryNetworkInterface();
 
     /**
      * Updates interface network statistics on this interface. Statistics include packets and bytes sent and received,
@@ -266,8 +266,6 @@ public interface NetworkIF {
 
     /**
      * The current operational state of a network interface. As described in RFC 2863.
-     *
-     * @author Kimi Liu
      */
     enum IfOperStatus {
 

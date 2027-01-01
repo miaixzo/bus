@@ -37,7 +37,7 @@ import org.miaixz.bus.health.Builder;
 public final class HardwareMonitorDisabled {
 
     /**
-     * Prevents construction of this utility class.
+     * Restricts instantiation of the disabled hardware monitor.
      */
     private HardwareMonitorDisabled() {
         throw new AssertionError();

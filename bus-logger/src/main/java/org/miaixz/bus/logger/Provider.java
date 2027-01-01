@@ -60,6 +60,27 @@ public interface Provider extends Trace, Debug, Info, Warn, Error {
     }
 
     /**
+     * Gets the current logging level.
+     *
+     * @return the current logging level, or {@link Level#OFF} if it cannot be determined.
+     */
+    default Level getLevel() {
+        if (isEnabled(Level.TRACE)) {
+            return Level.TRACE;
+        } else if (isEnabled(Level.DEBUG)) {
+            return Level.DEBUG;
+        } else if (isEnabled(Level.INFO)) {
+            return Level.INFO;
+        } else if (isEnabled(Level.WARN)) {
+            return Level.WARN;
+        } else if (isEnabled(Level.ERROR)) {
+            return Level.ERROR;
+        } else {
+            return Level.OFF;
+        }
+    }
+
+    /**
      * Gets the name of this logger.
      *
      * @return the name of this logger.
@@ -103,27 +124,6 @@ public interface Provider extends Trace, Debug, Info, Warn, Error {
      * @param args   the arguments for the message format.
      */
     void log(String fqcn, Level level, Throwable t, String format, Object... args);
-
-    /**
-     * Gets the current logging level.
-     *
-     * @return the current logging level, or {@link Level#OFF} if it cannot be determined.
-     */
-    default Level getLevel() {
-        if (isEnabled(Level.TRACE)) {
-            return Level.TRACE;
-        } else if (isEnabled(Level.DEBUG)) {
-            return Level.DEBUG;
-        } else if (isEnabled(Level.INFO)) {
-            return Level.INFO;
-        } else if (isEnabled(Level.WARN)) {
-            return Level.WARN;
-        } else if (isEnabled(Level.ERROR)) {
-            return Level.ERROR;
-        } else {
-            return Level.OFF;
-        }
-    }
 
     /**
      * Sets the logging level. Note: The default implementation is empty. Concrete implementations should override this

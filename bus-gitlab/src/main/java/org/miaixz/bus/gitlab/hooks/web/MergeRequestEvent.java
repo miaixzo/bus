@@ -106,135 +106,14 @@ public class MergeRequestEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the object kind.
-     *
-     * @param objectKind the object kind value
-     */
-
-    public void setObjectKind(String objectKind) {
-        if (!OBJECT_KIND.equals(objectKind))
-            throw new RuntimeException(
-                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
-    }
-
-    /**
-     * Returns the user.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public EventUser getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the user.
-     *
-     * @param user the user value
-     */
-
-    public void setUser(EventUser user) {
-        this.user = user;
-    }
-
-    /**
-     * Returns the project.
-     *
-     * @return the result
-     */
-
-    public EventProject getProject() {
-        return project;
-    }
-
-    /**
-     * Sets the project.
-     *
-     * @param project the project value
-     */
-
-    public void setProject(EventProject project) {
-        this.project = project;
-    }
-
-    /**
-     * Returns the repository.
-     *
-     * @return the result
-     */
-
-    public EventRepository getRepository() {
-        return repository;
-    }
-
-    /**
-     * Sets the repository.
-     *
-     * @param repository the repository value
-     */
-
-    public void setRepository(EventRepository repository) {
-        this.repository = repository;
-    }
-
-    /**
-     * Returns the object attributes.
-     *
-     * @return the result
-     */
-
-    public ObjectAttributes getObjectAttributes() {
-        return this.objectAttributes;
-    }
-
-    /**
-     * Sets the object attributes.
-     *
-     * @param objectAttributes the object attributes value
-     */
-
-    public void setObjectAttributes(ObjectAttributes objectAttributes) {
-        this.objectAttributes = objectAttributes;
-    }
-
-    /**
-     * Returns the labels.
-     *
-     * @return the result
-     */
-
-    public List<EventLabel> getLabels() {
-        return labels;
-    }
-
-    /**
-     * Sets the labels.
-     *
-     * @param labels the labels value
-     */
-
-    public void setLabels(List<EventLabel> labels) {
-        this.labels = labels;
-    }
-
-    /**
-     * Returns the changes.
-     *
-     * @return the result
-     */
-
-    public MergeRequestChanges getChanges() {
-        return changes;
-    }
-
-    /**
-     * Sets the changes.
-     *
-     * @param changes the changes value
-     */
-
-    public void setChanges(MergeRequestChanges changes) {
-        this.changes = changes;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -248,13 +127,53 @@ public class MergeRequestEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the assignees.
+     * Returns the changes.
      *
-     * @param assignees the assignees value
+     * @return the result
      */
 
-    public void setAssignees(List<Assignee> assignees) {
-        this.assignees = assignees;
+    public MergeRequestChanges getChanges() {
+        return changes;
+    }
+
+    /**
+     * Returns the labels.
+     *
+     * @return the result
+     */
+
+    public List<EventLabel> getLabels() {
+        return labels;
+    }
+
+    /**
+     * Returns the object attributes.
+     *
+     * @return the result
+     */
+
+    public ObjectAttributes getObjectAttributes() {
+        return this.objectAttributes;
+    }
+
+    /**
+     * Returns the project.
+     *
+     * @return the result
+     */
+
+    public EventProject getProject() {
+        return project;
+    }
+
+    /**
+     * Returns the repository.
+     *
+     * @return the result
+     */
+
+    public EventRepository getRepository() {
+        return repository;
     }
 
     /**
@@ -268,6 +187,88 @@ public class MergeRequestEvent extends AbstractEvent {
     }
 
     /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public EventUser getUser() {
+        return user;
+    }
+
+    /**
+     * Sets the assignees.
+     *
+     * @param assignees the assignees value
+     */
+
+    public void setAssignees(List<Assignee> assignees) {
+        this.assignees = assignees;
+    }
+
+    /**
+     * Sets the changes.
+     *
+     * @param changes the changes value
+     */
+
+    public void setChanges(MergeRequestChanges changes) {
+        this.changes = changes;
+    }
+
+    /**
+     * Sets the labels.
+     *
+     * @param labels the labels value
+     */
+
+    public void setLabels(List<EventLabel> labels) {
+        this.labels = labels;
+    }
+
+    /**
+     * Sets the object attributes.
+     *
+     * @param objectAttributes the object attributes value
+     */
+
+    public void setObjectAttributes(ObjectAttributes objectAttributes) {
+        this.objectAttributes = objectAttributes;
+    }
+
+    /**
+     * Sets the object kind.
+     *
+     * @param objectKind the object kind value
+     */
+
+    public void setObjectKind(String objectKind) {
+        if (!OBJECT_KIND.equals(objectKind))
+            throw new RuntimeException(
+                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
+    }
+
+    /**
+     * Sets the project.
+     *
+     * @param project the project value
+     */
+
+    public void setProject(EventProject project) {
+        this.project = project;
+    }
+
+    /**
+     * Sets the repository.
+     *
+     * @param repository the repository value
+     */
+
+    public void setRepository(EventRepository repository) {
+        this.repository = repository;
+    }
+
+    /**
      * Sets the reviewers.
      *
      * @param reviewers the reviewers value
@@ -278,20 +279,17 @@ public class MergeRequestEvent extends AbstractEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the user.
      *
-     * @return the result
+     * @param user the user value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setUser(EventUser user) {
+        this.user = user;
     }
 
     /**
      * The object attributes class.
-     *
-     * @author Kimi Liu
      */
     public static class ObjectAttributes extends EventMergeRequest {
 

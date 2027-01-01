@@ -42,8 +42,6 @@ public @interface Async {
      * original annotated method. When a {@code public void} method is annotated with {@code @Async}, the framework
      * enhances the class by adding a new method that invokes the original. This class provides the naming convention
      * for that new method.
-     *
-     * @author Kimi Liu
      */
     class MethodNameTransformer {
 

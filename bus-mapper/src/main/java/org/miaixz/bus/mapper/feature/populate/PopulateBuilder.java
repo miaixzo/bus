@@ -71,6 +71,13 @@ public class PopulateBuilder {
     }
 
     /**
+     * Clear metadata cache.
+     */
+    public void clear() {
+        metadataCache.clear();
+    }
+
+    /**
      * Fill data for INSERT operation.
      *
      * @param entity the entity object
@@ -157,6 +164,69 @@ public class PopulateBuilder {
     }
 
     /**
+     * Convert user value to target type.
+     *
+     * @param user       the user object
+     * @param targetType the target field type
+     * @return the converted value
+     */
+    private Object convertUserValue(Object user, Class<?> targetType) {
+        if (user == null) {
+            return null;
+        }
+
+        // If types match, return directly
+        if (targetType.isAssignableFrom(user.getClass())) {
+            return user;
+        }
+
+        // Convert to String
+        if (targetType == String.class) {
+            return user.toString();
+        }
+
+        // Convert to Long
+        if (targetType == Long.class || targetType == long.class) {
+            if (user instanceof Number) {
+                return ((Number) user).longValue();
+            }
+            try {
+                return Long.parseLong(user.toString());
+            } catch (NumberFormatException e) {
+                Logger.warn(
+                        false,
+                        "Mapper",
+                        e,
+                        "Mapper operation failed: provider={}, exception={}",
+                        "PopulateBuilder",
+                        e.getClass().getSimpleName());
+                return null;
+            }
+        }
+
+        // Convert to Integer
+        if (targetType == Integer.class || targetType == int.class) {
+            if (user instanceof Number) {
+                return ((Number) user).intValue();
+            }
+            try {
+                return Integer.parseInt(user.toString());
+            } catch (NumberFormatException e) {
+                Logger.warn(
+                        false,
+                        "Mapper",
+                        e,
+                        "Mapper operation failed: provider={}, exception={}",
+                        "PopulateBuilder",
+                        e.getClass().getSimpleName());
+                return null;
+            }
+        }
+
+        return user;
+    }
+
+    /**
      * Fill time field with current timestamp.
      *
      * @param entity the entity object
@@ -234,69 +304,6 @@ public class PopulateBuilder {
     }
 
     /**
-     * Convert user value to target type.
-     *
-     * @param user       the user object
-     * @param targetType the target field type
-     * @return the converted value
-     */
-    private Object convertUserValue(Object user, Class<?> targetType) {
-        if (user == null) {
-            return null;
-        }
-
-        // If types match, return directly
-        if (targetType.isAssignableFrom(user.getClass())) {
-            return user;
-        }
-
-        // Convert to String
-        if (targetType == String.class) {
-            return user.toString();
-        }
-
-        // Convert to Long
-        if (targetType == Long.class || targetType == long.class) {
-            if (user instanceof Number) {
-                return ((Number) user).longValue();
-            }
-            try {
-                return Long.parseLong(user.toString());
-            } catch (NumberFormatException e) {
-                Logger.warn(
-                        false,
-                        "Mapper",
-                        e,
-                        "Mapper operation failed: provider={}, exception={}",
-                        "PopulateBuilder",
-                        e.getClass().getSimpleName());
-                return null;
-            }
-        }
-
-        // Convert to Integer
-        if (targetType == Integer.class || targetType == int.class) {
-            if (user instanceof Number) {
-                return ((Number) user).intValue();
-            }
-            try {
-                return Integer.parseInt(user.toString());
-            } catch (NumberFormatException e) {
-                Logger.warn(
-                        false,
-                        "Mapper",
-                        e,
-                        "Mapper operation failed: provider={}, exception={}",
-                        "PopulateBuilder",
-                        e.getClass().getSimpleName());
-                return null;
-            }
-        }
-
-        return user;
-    }
-
-    /**
      * Get or create entity metadata.
      *
      * @param entityClass the entity class
@@ -345,16 +352,7 @@ public class PopulateBuilder {
     }
 
     /**
-     * Clear metadata cache.
-     */
-    public void clear() {
-        metadataCache.clear();
-    }
-
-    /**
      * Entity metadata holder.
-     *
-     * @author Kimi Liu
      */
     private static class EntityMetadata {
 

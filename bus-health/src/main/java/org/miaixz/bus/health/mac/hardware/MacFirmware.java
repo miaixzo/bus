@@ -49,6 +49,71 @@ final class MacFirmware extends AbstractFirmware {
     private final SupplierX<Tuple> manufNameDescVersRelease = Memoizer.memoize(MacFirmware::queryEfi);
 
     /**
+     * Get the firmware description.
+     *
+     * @return the description
+     */
+    @Override
+    public String getDescription() {
+        return manufNameDescVersRelease.get().get(2);
+    }
+
+    /**
+     * Get the firmware manufacturer.
+     *
+     * @return the manufacturer
+     */
+    @Override
+    public String getManufacturer() {
+        return manufNameDescVersRelease.get().get(0);
+    }
+
+    /**
+     * Get the firmware name.
+     *
+     * @return the name
+     */
+    @Override
+    public String getName() {
+        return manufNameDescVersRelease.get().get(1);
+    }
+
+    /**
+     * Get the firmware release date.
+     *
+     * @return The release date.
+     */
+    @Override
+    public String getReleaseDate() {
+        return manufNameDescVersRelease.get().get(4);
+    }
+
+    /**
+     * Get the firmware version.
+     *
+     * @return the version
+     */
+    @Override
+    public String getVersion() {
+        return manufNameDescVersRelease.get().get(3);
+    }
+
+    /**
+     * Splits an Apple Silicon system-firmware value into its name and version.
+     *
+     * @param value the system-firmware value
+     * @return the firmware name and version
+     */
+    static Pair<String, String> splitSystemFirmwareVersion(String value) {
+        String firmware = Parsing.getStringValueOrEmpty(value).trim();
+        int dash = firmware.indexOf(Symbol.C_MINUS);
+        if (dash < Normal._0) {
+            return Pair.of(Normal.EMPTY, firmware);
+        }
+        return Pair.of(firmware.substring(Normal._0, dash), firmware.substring(dash + Normal._1));
+    }
+
+    /**
      * Queries the EFI (Extensible Firmware Interface) information from the I/O Registry.
      *
      * @return A {@link Tuple} containing the manufacturer, name, description, version, and release date of the EFI.
@@ -144,71 +209,6 @@ final class MacFirmware extends AbstractFirmware {
                 StringKit.isBlank(description) ? Normal.UNKNOWN : description,
                 StringKit.isBlank(version) ? Normal.UNKNOWN : version,
                 StringKit.isBlank(releaseDate) ? Normal.UNKNOWN : releaseDate);
-    }
-
-    /**
-     * Splits an Apple Silicon system-firmware value into its name and version.
-     *
-     * @param value the system-firmware value
-     * @return the firmware name and version
-     */
-    static Pair<String, String> splitSystemFirmwareVersion(String value) {
-        String firmware = Parsing.getStringValueOrEmpty(value).trim();
-        int dash = firmware.indexOf(Symbol.C_MINUS);
-        if (dash < Normal._0) {
-            return Pair.of(Normal.EMPTY, firmware);
-        }
-        return Pair.of(firmware.substring(Normal._0, dash), firmware.substring(dash + Normal._1));
-    }
-
-    /**
-     * Get the firmware manufacturer.
-     *
-     * @return the manufacturer
-     */
-    @Override
-    public String getManufacturer() {
-        return manufNameDescVersRelease.get().get(0);
-    }
-
-    /**
-     * Get the firmware name.
-     *
-     * @return the name
-     */
-    @Override
-    public String getName() {
-        return manufNameDescVersRelease.get().get(1);
-    }
-
-    /**
-     * Get the firmware description.
-     *
-     * @return the description
-     */
-    @Override
-    public String getDescription() {
-        return manufNameDescVersRelease.get().get(2);
-    }
-
-    /**
-     * Get the firmware version.
-     *
-     * @return the version
-     */
-    @Override
-    public String getVersion() {
-        return manufNameDescVersRelease.get().get(3);
-    }
-
-    /**
-     * Get the firmware release date.
-     *
-     * @return The release date.
-     */
-    @Override
-    public String getReleaseDate() {
-        return manufNameDescVersRelease.get().get(4);
     }
 
 }

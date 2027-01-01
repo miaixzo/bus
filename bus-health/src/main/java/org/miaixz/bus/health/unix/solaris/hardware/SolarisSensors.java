@@ -58,18 +58,6 @@ final class SolarisSensors extends AbstractSensors {
     }
 
     /**
-     * Queries the fan speeds.
-     *
-     * @return the query fan speeds result
-     */
-    @Override
-    public int[] queryFanSpeeds() {
-        return Executor.runNative("/usr/sbin/prtpicl -v -c fan").stream()
-                .filter(line -> line.trim().startsWith("Speed:"))
-                .mapToInt(line -> Parsing.parseLastInt(line, Normal._0)).toArray();
-    }
-
-    /**
      * Queries the cpu voltage.
      *
      * @return the query cpu voltage result
@@ -84,6 +72,18 @@ final class SolarisSensors extends AbstractSensors {
             }
         }
         return voltage;
+    }
+
+    /**
+     * Queries the fan speeds.
+     *
+     * @return the query fan speeds result
+     */
+    @Override
+    public int[] queryFanSpeeds() {
+        return Executor.runNative("/usr/sbin/prtpicl -v -c fan").stream()
+                .filter(line -> line.trim().startsWith("Speed:"))
+                .mapToInt(line -> Parsing.parseLastInt(line, Normal._0)).toArray();
     }
 
 }

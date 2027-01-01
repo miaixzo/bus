@@ -19,34 +19,23 @@
 */
 package org.miaixz.bus.vortex.routing.llm;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.logger.Logger;
+import org.miaixz.bus.vortex.cache.CacheManager;
 
 /**
  * Factory for creating and caching {@link LlmProvider} instances.
  * <p>
- * This factory creates providers dynamically based on provider configuration. Providers are cached by a composite key
- * (type + endpoint + apiKey) to avoid repeated creation.
+ * The factory caches clients for configured OpenAI-compatible endpoints.
  *
  * @author Kimi Liu
  */
 public class LlmFactory {
 
     /**
-     * Cache for storing created LLM provider instances.
-     * <p>
-     * The cache key is a composite string in the format: {@code "type:endpoint:apiKey"}. This ensures that providers
-     * with the same configuration are reused, avoiding redundant object creation and connection establishment.
-     * </p>
-     * <p>
-     * Thread-safe: Uses {@link ConcurrentHashMap} to support concurrent access from multiple threads.
-     * </p>
+     * Bounded clients indexed by route settings without storing credentials in the key.
      */
-    private final Map<String, LlmProvider> providerCache = new ConcurrentHashMap<>();
+    private final CacheManager<Key, OpenAIProvider> providerCache = new CacheManager<>();
 
     /**
      * Creates an LLM provider factory.
@@ -56,33 +45,12 @@ public class LlmFactory {
     }
 
     /**
-     * Gets or creates an LLM provider for the specified configuration.
-     *
-     * @param type     The provider type (e.g., "openai", "gemini", "qwen").
-     * @param endpoint The endpoint URL of the LLM service.
-     * @param apiKey   The API key for authentication.
-     * @param model    The default model to use.
-     * @return The LLM provider instance.
-     */
-    public LlmProvider getProvider(final String type, final String endpoint, final String apiKey, final String model) {
-        Assert.notBlank(type, "Provider type must not be blank");
-        Assert.notBlank(endpoint, "Endpoint URL must not be blank");
-        Assert.notBlank(apiKey, "API key must not be blank");
-
-        final String cacheKey = type + Symbol.COLON + endpoint + Symbol.COLON + apiKey;
-
-        return providerCache.computeIfAbsent(cacheKey, key -> {
-            Logger.info(true, "Vortex", "Creating provider: type={}, endpoint={}", type, endpoint);
-
-            return new OpenAIProvider(type, endpoint, apiKey, model);
-        });
-    }
-
-    /**
      * Clears the provider cache. Useful for testing or when configuration changes.
      */
     public void clearCache() {
-        providerCache.clear();
+        synchronized (providerCache) {
+            providerCache.clear();
+        }
         Logger.info(true, "Vortex", "Provider cache cleared");
     }
 
@@ -92,7 +60,71 @@ public class LlmFactory {
      * @return The cache size.
      */
     public int getCacheSize() {
-        return providerCache.size();
+        return Math.toIntExact(providerCache.getL1Size());
+    }
+
+    /**
+     * Gets or creates an LLM provider for the specified configuration.
+     *
+     * @param type     The deployment name of an OpenAI-compatible service.
+     * @param endpoint The endpoint URL of the LLM service.
+     * @param apiKey   The API key for authentication.
+     * @param model    The default model to use.
+     * @return The LLM provider instance.
+     */
+    public LlmProvider getProvider(final String type, final String endpoint, final String apiKey, final String model) {
+        return getProvider(type, endpoint, apiKey, model, false);
+    }
+
+    /**
+     * Reuses a provider for the configured endpoint, model, and authorization mode. In relay mode the caller's
+     * authorization is supplied per request and the provider holds no credential.
+     *
+     * @param type     provider type
+     * @param endpoint configured provider endpoint
+     * @param apiKey   configured key required for provider authentication
+     * @param model    default model
+     * @param relay    whether each call supplies an independent Authorization value
+     * @return provider for the configured authentication mode
+     */
+    LlmProvider getProvider(String type, String endpoint, String apiKey, String model, boolean relay) {
+        Assert.notBlank(type, "Provider type must not be blank");
+        Assert.notBlank(endpoint, "Endpoint URL must not be blank");
+        if (!relay) {
+            Assert.notBlank(apiKey, "API key must not be blank");
+        }
+
+        var key = new Key(type, endpoint, model, relay);
+        synchronized (providerCache) {
+            OpenAIProvider current = providerCache.get(key);
+            if (current == null || !current.accepts(relay ? null : apiKey)) {
+                current = new OpenAIProvider(type, endpoint, apiKey, model, relay);
+                providerCache.put(key, current);
+            }
+            return current;
+        }
+    }
+
+    /**
+     * Identifies an OpenAI-compatible endpoint independently of credential rotation.
+     *
+     * @param type     configured provider name
+     * @param endpoint configured provider base URL
+     * @param model    fallback model
+     * @param relay    whether the caller supplies Authorization
+     */
+    private record Key(String type, String endpoint, String model, boolean relay) {
+
+        /**
+         * Describes the key without exposing the cached credential.
+         *
+         * @return provider name
+         */
+        @Override
+        public String toString() {
+            return type;
+        }
+
     }
 
 }

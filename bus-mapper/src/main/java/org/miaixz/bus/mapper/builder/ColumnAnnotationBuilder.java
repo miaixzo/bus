@@ -183,6 +183,29 @@ public class ColumnAnnotationBuilder implements ColumnSchemaBuilder {
     }
 
     /**
+     * Resolves the foreign key name declared on join annotations.
+     *
+     * @param tableMeta   the owner table metadata
+     * @param fieldMeta   the relationship field metadata
+     * @param joinColumns the join column annotations
+     * @return the resolved foreign key name
+     */
+    private String foreignKeyName(TableMeta tableMeta, FieldMeta fieldMeta, JoinColumn[] joinColumns) {
+        JoinColumns columns = fieldMeta.getAnnotation(JoinColumns.class);
+        if (columns != null && columns.foreignKey().value() != ConstraintMode.NO_CONSTRAINT
+                && StringKit.isNotEmpty(columns.foreignKey().name())) {
+            return columns.foreignKey().name();
+        }
+        for (JoinColumn joinColumn : joinColumns) {
+            if (joinColumn.foreignKey().value() != ConstraintMode.NO_CONSTRAINT
+                    && StringKit.isNotEmpty(joinColumn.foreignKey().name())) {
+                return joinColumn.foreignKey().name();
+            }
+        }
+        return tableMeta.table() + Symbol.UNDERLINE + fieldMeta.getName() + Symbol.UNDERLINE + "fk";
+    }
+
+    /**
      * Tests whether a field declares explicit join columns.
      *
      * @param fieldMeta the field metadata
@@ -190,6 +213,21 @@ public class ColumnAnnotationBuilder implements ColumnSchemaBuilder {
      */
     private boolean hasJoinColumn(FieldMeta fieldMeta) {
         return fieldMeta.isAnnotationPresent(JoinColumn.class) || fieldMeta.isAnnotationPresent(JoinColumns.class);
+    }
+
+    /**
+     * Resolves join columns declared on a field.
+     *
+     * @param fieldMeta the relationship field metadata
+     * @return the join columns
+     */
+    private JoinColumn[] joinColumns(FieldMeta fieldMeta) {
+        JoinColumns joinColumns = fieldMeta.getAnnotation(JoinColumns.class);
+        if (joinColumns != null) {
+            return joinColumns.value();
+        }
+        JoinColumn joinColumn = fieldMeta.getAnnotation(JoinColumn.class);
+        return joinColumn == null ? new JoinColumn[0] : new JoinColumn[] { joinColumn };
     }
 
     /**
@@ -225,44 +263,6 @@ public class ColumnAnnotationBuilder implements ColumnSchemaBuilder {
         if (!foreignKey.columns().isEmpty()) {
             tableMeta.addForeignKey(foreignKey);
         }
-    }
-
-    /**
-     * Resolves join columns declared on a field.
-     *
-     * @param fieldMeta the relationship field metadata
-     * @return the join columns
-     */
-    private JoinColumn[] joinColumns(FieldMeta fieldMeta) {
-        JoinColumns joinColumns = fieldMeta.getAnnotation(JoinColumns.class);
-        if (joinColumns != null) {
-            return joinColumns.value();
-        }
-        JoinColumn joinColumn = fieldMeta.getAnnotation(JoinColumn.class);
-        return joinColumn == null ? new JoinColumn[0] : new JoinColumn[] { joinColumn };
-    }
-
-    /**
-     * Resolves the foreign key name declared on join annotations.
-     *
-     * @param tableMeta   the owner table metadata
-     * @param fieldMeta   the relationship field metadata
-     * @param joinColumns the join column annotations
-     * @return the resolved foreign key name
-     */
-    private String foreignKeyName(TableMeta tableMeta, FieldMeta fieldMeta, JoinColumn[] joinColumns) {
-        JoinColumns columns = fieldMeta.getAnnotation(JoinColumns.class);
-        if (columns != null && columns.foreignKey().value() != ConstraintMode.NO_CONSTRAINT
-                && StringKit.isNotEmpty(columns.foreignKey().name())) {
-            return columns.foreignKey().name();
-        }
-        for (JoinColumn joinColumn : joinColumns) {
-            if (joinColumn.foreignKey().value() != ConstraintMode.NO_CONSTRAINT
-                    && StringKit.isNotEmpty(joinColumn.foreignKey().name())) {
-                return joinColumn.foreignKey().name();
-            }
-        }
-        return tableMeta.table() + Symbol.UNDERLINE + fieldMeta.getName() + Symbol.UNDERLINE + "fk";
     }
 
 }

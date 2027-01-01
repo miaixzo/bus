@@ -54,6 +54,24 @@ public class MergedCell {
     }
 
     /**
+     * Gets the first cell, i.e., the top-left cell of the merged region.
+     *
+     * @return The first cell.
+     */
+    public Cell getFirst() {
+        return this.first;
+    }
+
+    /**
+     * Gets the merged cell range.
+     *
+     * @return The CellRangeAddress.
+     */
+    public CellRangeAddress getRange() {
+        return this.range;
+    }
+
+    /**
      * Creates a MergedCell.
      *
      * @param cell        The first cell, i.e., the top-left cell of the merged region.
@@ -78,24 +96,6 @@ public class MergedCell {
      */
     public static MergedCell of(final Cell cell, final CellRangeAddress range) {
         return new MergedCell(cell, range);
-    }
-
-    /**
-     * Gets the first cell, i.e., the top-left cell of the merged region.
-     *
-     * @return The first cell.
-     */
-    public Cell getFirst() {
-        return this.first;
-    }
-
-    /**
-     * Gets the merged cell range.
-     *
-     * @return The CellRangeAddress.
-     */
-    public CellRangeAddress getRange() {
-        return this.range;
     }
 
     /**

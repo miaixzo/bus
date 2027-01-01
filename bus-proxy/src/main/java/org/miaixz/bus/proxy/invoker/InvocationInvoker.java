@@ -55,18 +55,6 @@ public class InvocationInvoker implements ProxyChain {
     }
 
     /**
-     * Gets the names of the parameters of the intercepted method.
-     *
-     * @return An array of parameter names.
-     */
-    @Override
-    public Object[] getNames() {
-        Signature signature = joinPoint.getSignature();
-        MethodSignature methodSignature = (MethodSignature) signature;
-        return methodSignature.getParameterNames();
-    }
-
-    /**
      * Gets the arguments passed to the intercepted method.
      *
      * @return An array of arguments.
@@ -74,16 +62,6 @@ public class InvocationInvoker implements ProxyChain {
     @Override
     public Object[] getArguments() {
         return joinPoint.getArgs();
-    }
-
-    /**
-     * Gets the target instance being intercepted.
-     *
-     * @return The target instance.
-     */
-    @Override
-    public Object getProxy() {
-        return joinPoint.getTarget();
     }
 
     /**
@@ -99,6 +77,28 @@ public class InvocationInvoker implements ProxyChain {
             this.method = methodSignature.getMethod();
         }
         return method;
+    }
+
+    /**
+     * Gets the names of the parameters of the intercepted method.
+     *
+     * @return An array of parameter names.
+     */
+    @Override
+    public Object[] getNames() {
+        Signature signature = joinPoint.getSignature();
+        MethodSignature methodSignature = (MethodSignature) signature;
+        return methodSignature.getParameterNames();
+    }
+
+    /**
+     * Gets the target instance being intercepted.
+     *
+     * @return The target instance.
+     */
+    @Override
+    public Object getProxy() {
+        return joinPoint.getTarget();
     }
 
     /**

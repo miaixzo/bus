@@ -32,7 +32,7 @@ import org.miaixz.bus.image.galaxy.io.ImageInputStream;
 import org.miaixz.bus.image.nimble.stream.ImageDescriptor;
 
 /**
- * Represents the ImageMetaData type.
+ * Read-only ImageIO metadata exposing a DICOM dataset, file metadata, image descriptor and transfer syntax.
  *
  * @author Kimi Liu
  */
@@ -91,12 +91,14 @@ public class ImageMetaData extends IIOMetadata {
     }
 
     /**
-     * Gets the file meta information.
+     * Gets the as tree.
      *
-     * @return the file meta information.
+     * @param formatName the format name.
+     * @return the as tree.
      */
-    public Attributes getFileMetaInformation() {
-        return fileMetaInformation;
+    @Override
+    public Node getAsTree(String formatName) {
+        throw new UnsupportedOperationException();
     }
 
     /**
@@ -109,12 +111,48 @@ public class ImageMetaData extends IIOMetadata {
     }
 
     /**
+     * Gets the file meta information.
+     *
+     * @return the file meta information.
+     */
+    public Attributes getFileMetaInformation() {
+        return fileMetaInformation;
+    }
+
+    /**
      * Gets the image descriptor.
      *
      * @return the image descriptor.
      */
     public ImageDescriptor getImageDescriptor() {
         return desc;
+    }
+
+    /**
+     * Gets the media storage sop class uid.
+     *
+     * @return the media storage sop class uid.
+     */
+    public String getMediaStorageSOPClassUID() {
+        return fileMetaInformation == null ? null : fileMetaInformation.getString(Tag.MediaStorageSOPClassUID);
+    }
+
+    /**
+     * Gets the transfer syntax uid.
+     *
+     * @return the transfer syntax uid.
+     */
+    public String getTransferSyntaxUID() {
+        return transferSyntaxUID;
+    }
+
+    /**
+     * Determines whether media storage directory.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isMediaStorageDirectory() {
+        return "1.2.840.10008.1.3.10".equals(getMediaStorageSOPClassUID());
     }
 
     /**
@@ -128,14 +166,21 @@ public class ImageMetaData extends IIOMetadata {
     }
 
     /**
-     * Gets the as tree.
+     * Determines whether segmentation storage.
      *
-     * @param formatName the format name.
-     * @return the as tree.
+     * @return true if the condition is met; otherwise false.
      */
-    @Override
-    public Node getAsTree(String formatName) {
-        throw new UnsupportedOperationException();
+    public boolean isSegmentationStorage() {
+        return "1.2.840.10008.5.1.4.1.1.66.4".equals(getMediaStorageSOPClassUID());
+    }
+
+    /**
+     * Determines whether video transfer syntax uid.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isVideoTransferSyntaxUID() {
+        return transferSyntaxUID != null && transferSyntaxUID.startsWith("1.2.840.10008.1.2.4.10");
     }
 
     /**
@@ -155,51 +200,6 @@ public class ImageMetaData extends IIOMetadata {
     @Override
     public void reset() {
         throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Gets the transfer syntax uid.
-     *
-     * @return the transfer syntax uid.
-     */
-    public String getTransferSyntaxUID() {
-        return transferSyntaxUID;
-    }
-
-    /**
-     * Gets the media storage sop class uid.
-     *
-     * @return the media storage sop class uid.
-     */
-    public String getMediaStorageSOPClassUID() {
-        return fileMetaInformation == null ? null : fileMetaInformation.getString(Tag.MediaStorageSOPClassUID);
-    }
-
-    /**
-     * Determines whether video transfer syntax uid.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isVideoTransferSyntaxUID() {
-        return transferSyntaxUID != null && transferSyntaxUID.startsWith("1.2.840.10008.1.2.4.10");
-    }
-
-    /**
-     * Determines whether media storage directory.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isMediaStorageDirectory() {
-        return "1.2.840.10008.1.3.10".equals(getMediaStorageSOPClassUID());
-    }
-
-    /**
-     * Determines whether segmentation storage.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isSegmentationStorage() {
-        return "1.2.840.10008.5.1.4.1.1.66.4".equals(getMediaStorageSOPClassUID());
     }
 
 }

@@ -86,6 +86,69 @@ public class SinglePlaceholderString extends StringTemplate {
     }
 
     /**
+     * Replaces placeholders with array elements in sequence.
+     *
+     * @param args Variable arguments.
+     * @return The formatted string.
+     */
+    public String format(final Object... args) {
+        return formatArray(args);
+    }
+
+    /**
+     * Replaces placeholders with iterable elements in sequence.
+     *
+     * @param iterable The iterable.
+     * @return The formatted string.
+     */
+    public String format(final Iterable<?> iterable) {
+        return super.formatSequence(iterable);
+    }
+
+    /**
+     * Replaces placeholders with raw array elements in sequence.
+     *
+     * @param array A raw type array, e.g., {@code int[]}.
+     * @return The formatted string.
+     */
+    public String formatArray(final Object array) {
+        return formatArray(ArrayKit.wrap(array));
+    }
+
+    /**
+     * Replaces placeholders with array elements in sequence.
+     *
+     * @param array The array.
+     * @return The formatted string.
+     */
+    public String formatArray(final Object[] array) {
+        if (array == null) {
+            return getTemplate();
+        }
+        return format(Arrays.asList(array));
+    }
+
+    /**
+     * Parses the values at placeholder positions into a string list in sequence.
+     *
+     * @param text The string to be parsed, typically the return value of a formatting method.
+     * @return A string list of parameter values.
+     */
+    public List<String> matches(final String text) {
+        return super.matchesSequence(text);
+    }
+
+    /**
+     * Parses the values at placeholder positions into a string array in sequence.
+     *
+     * @param text The string to be parsed, typically the return value of a formatting method.
+     * @return A string array of parameter values.
+     */
+    public String[] matchesToArray(final String text) {
+        return matches(text).toArray(Normal.EMPTY_STRING_ARRAY);
+    }
+
+    /**
      * Parses the template string into a list of segments.
      *
      * @param template The template string to parse.
@@ -154,72 +217,7 @@ public class SinglePlaceholderString extends StringTemplate {
     }
 
     /**
-     * Replaces placeholders with array elements in sequence.
-     *
-     * @param args Variable arguments.
-     * @return The formatted string.
-     */
-    public String format(final Object... args) {
-        return formatArray(args);
-    }
-
-    /**
-     * Replaces placeholders with raw array elements in sequence.
-     *
-     * @param array A raw type array, e.g., {@code int[]}.
-     * @return The formatted string.
-     */
-    public String formatArray(final Object array) {
-        return formatArray(ArrayKit.wrap(array));
-    }
-
-    /**
-     * Replaces placeholders with array elements in sequence.
-     *
-     * @param array The array.
-     * @return The formatted string.
-     */
-    public String formatArray(final Object[] array) {
-        if (array == null) {
-            return getTemplate();
-        }
-        return format(Arrays.asList(array));
-    }
-
-    /**
-     * Replaces placeholders with iterable elements in sequence.
-     *
-     * @param iterable The iterable.
-     * @return The formatted string.
-     */
-    public String format(final Iterable<?> iterable) {
-        return super.formatSequence(iterable);
-    }
-
-    /**
-     * Parses the values at placeholder positions into a string array in sequence.
-     *
-     * @param text The string to be parsed, typically the return value of a formatting method.
-     * @return A string array of parameter values.
-     */
-    public String[] matchesToArray(final String text) {
-        return matches(text).toArray(Normal.EMPTY_STRING_ARRAY);
-    }
-
-    /**
-     * Parses the values at placeholder positions into a string list in sequence.
-     *
-     * @param text The string to be parsed, typically the return value of a formatting method.
-     * @return A string list of parameter values.
-     */
-    public List<String> matches(final String text) {
-        return super.matchesSequence(text);
-    }
-
-    /**
      * Builder for {@link SinglePlaceholderString}.
-     *
-     * @author Kimi Liu
      */
     public static class Builder extends AbstractBuilder<Builder, SinglePlaceholderString> {
 

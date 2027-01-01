@@ -41,16 +41,6 @@ public class TaobaoConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Taobao platform key.
-     *
-     * @return stable Taobao platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return TaobaoManifest.ID;
-    }
-
-    /**
      * Binds the Taobao manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class TaobaoConnector implements VendorConnector {
                 List.of(
                         VendorRegistry
                                 .adapter(TaobaoManifest.class, TaobaoSourceAdapter::new, TaobaoManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Taobao platform key.
+     *
+     * @return stable Taobao platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return TaobaoManifest.ID;
     }
 
 }

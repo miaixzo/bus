@@ -45,127 +45,117 @@ public class CollectionStream extends CollectionValidator {
     }
 
     /**
-     * Converts a collection into a map, where the keys are derived from the elements and the values are the elements
-     * themselves.
-     * <p>
-     * <b>Transformation:</b> {@code Collection<V> -> Map<K, V>}
+     * Computes the Cartesian product of a list of sets. For more information, see:
+     * <a href="https://www.baeldung-cn.com/java-cartesian-product-sets">Java Cartesian Product of Sets</a>
      *
-     * @param <V>        The type of elements in the collection and values in the map.
-     * @param <K>        The type of keys in the map.
-     * @param collection The source collection to be converted.
-     * @param key        A function to extract the key from an element.
-     * @return A map where keys are extracted from elements and values are the elements themselves.
+     * @param sets  A list of sets, where each set is represented as a {@code List<Object>}.
+     * @param index The current index in the list of sets, used for recursion.
+     * @return A {@link Stream} of {@code List<Object>}, where each inner list represents a unique combination from the
+     *         Cartesian product.
      */
-    public static <V, K> Map<K, V> toIdentityMap(final Collection<V> collection, final FunctionX<V, K> key) {
-        return toIdentityMap(collection, key, false);
-    }
-
-    /**
-     * Converts a collection into a map, where the keys are derived from the elements and the values are the elements
-     * themselves, with an option for parallel processing.
-     * <p>
-     * <b>Transformation:</b> {@code Collection<V> -> Map<K, V>}
-     *
-     * @param <V>        The type of elements in the collection and values in the map.
-     * @param <K>        The type of keys in the map.
-     * @param collection The source collection to be converted.
-     * @param key        A function to extract the key from an element.
-     * @param isParallel If {@code true}, the conversion is performed in parallel.
-     * @return A map where keys are extracted from elements and values are the elements themselves.
-     */
-    public static <V, K> Map<K, V> toIdentityMap(
-            final Collection<V> collection,
-            final FunctionX<V, K> key,
-            final boolean isParallel) {
-        if (CollKit.isEmpty(collection)) {
-            return MapKit.zero();
+    public static Stream<List<Object>> cartesianProduct(final List<List<Object>> sets, final int index) {
+        if (index == sets.size()) {
+            return Stream.of(ListKit.zero());
         }
-        return toMap(collection, (v) -> Optional.ofNullable(v).map(key).getOrNull(), FunctionX.identity(), isParallel);
+        final List<Object> currentSet = sets.get(index);
+        return currentSet.stream().flatMap(element -> cartesianProduct(sets, index + 1).map(list -> {
+            final List<Object> newList = new ArrayList<>(list);
+            newList.add(0, element);
+            return newList;
+        }));
     }
 
     /**
-     * Converts a collection into a map by applying separate key and value mapping functions to each element.
+     * Groups a collection into a two-level map where the innermost value is a single element. This assumes that the
+     * combination of the two keys is unique for each element.
      * <p>
-     * <b>Transformation:</b> {@code Collection<E> -> Map<K, V>}
+     * <b>Transformation:</b> {@code Collection<E> -> Map<T, Map<U, E>>}
      *
-     * @param <E>        The type of elements in the source collection.
-     * @param <K>        The type of keys in the resulting map.
-     * @param <V>        The type of values in the resulting map.
-     * @param collection The source collection to be converted.
-     * @param key        A function to extract the key from an element.
-     * @param value      A function to extract the value from an element.
-     * @return A map created by applying the key and value functions to each element.
-     */
-    public static <E, K, V> Map<K, V> toMap(
-            final Collection<E> collection,
-            final FunctionX<E, K> key,
-            final FunctionX<E, V> value) {
-        return toMap(collection, key, value, false);
-    }
-
-    /**
-     * Converts a collection into a map by applying separate key and value mapping functions to each element, with an
-     * option for parallel processing.
-     * <p>
-     * <b>Transformation:</b> {@code Collection<E> -> Map<K, V>}
-     *
-     * @param <E>        The type of elements in the source collection.
-     * @param <K>        The type of keys in the resulting map.
-     * @param <V>        The type of values in the resulting map.
-     * @param collection The source collection to be converted.
-     * @param key        A function to extract the key from an element.
-     * @param value      A function to extract the value from an element.
-     * @param isParallel If {@code true}, the conversion is performed in parallel.
-     * @return A map created by applying the key and value functions to each element.
-     */
-    public static <E, K, V> Map<K, V> toMap(
-            final Collection<E> collection,
-            final FunctionX<E, K> key,
-            final FunctionX<E, V> value,
-            final boolean isParallel) {
-        if (CollKit.isEmpty(collection)) {
-            return MapKit.zero();
-        }
-        return StreamKit.of(collection, isParallel)
-                .collect(HashMap::new, (m, v) -> m.put(key.apply(v), value.apply(v)), HashMap::putAll);
-    }
-
-    /**
-     * Groups elements of a collection into a map, where keys are derived from the elements.
-     * <p>
-     * <b>Transformation:</b> {@code Collection<E> -> Map<K, List<E>>}
-     *
+     * @param <T>        The type of keys in the first-level map.
+     * @param <U>        The type of keys in the second-level map.
      * @param <E>        The type of elements in the collection.
-     * @param <K>        The type of keys in the map.
      * @param collection The collection to be grouped.
-     * @param key        A function to extract the grouping key from an element.
-     * @return A map where elements are grouped by the extracted key.
+     * @param key1       A function to extract the first-level key.
+     * @param key2       A function to extract the second-level key.
+     * @return A two-level map where each key pair maps to a single element.
      */
-    public static <E, K> Map<K, List<E>> groupByKey(final Collection<E> collection, final FunctionX<E, K> key) {
-        return groupByKey(collection, key, false);
+    public static <E, T, U> Map<T, Map<U, E>> group2Map(
+            final Collection<E> collection,
+            final FunctionX<E, T> key1,
+            final FunctionX<E, U> key2) {
+        return group2Map(collection, key1, key2, false);
     }
 
     /**
-     * Groups elements of a collection into a map, where keys are derived from the elements, with an option for parallel
-     * processing.
+     * Groups a collection into a two-level map where the innermost value is a single element, with an option for
+     * parallel processing.
      * <p>
-     * <b>Transformation:</b> {@code Collection<E> -> Map<K, List<E>>}
+     * <b>Transformation:</b> {@code Collection<E> -> Map<T, Map<U, E>>}
      *
+     * @param <T>        The type of keys in the first-level map.
+     * @param <U>        The type of keys in the second-level map.
      * @param <E>        The type of elements in the collection.
-     * @param <K>        The type of keys in the map.
      * @param collection The collection to be grouped.
-     * @param key        A function to extract the grouping key from an element.
+     * @param key1       A function to extract the first-level key.
+     * @param key2       A function to extract the second-level key.
      * @param isParallel If {@code true}, the grouping is performed in parallel.
-     * @return A map where elements are grouped by the extracted key.
+     * @return A two-level map where each key pair maps to a single element.
      */
-    public static <E, K> Map<K, List<E>> groupByKey(
+    public static <E, T, U> Map<T, Map<U, E>> group2Map(
+            final Collection<E> collection,
+            final FunctionX<E, T> key1,
+            final FunctionX<E, U> key2,
+            final boolean isParallel) {
+        if (CollKit.isEmpty(collection) || key1 == null || key2 == null) {
+            return MapKit.zero();
+        }
+        return groupBy(collection, key1, CollectorKit.toMap(key2, FunctionX.identity(), (l, r) -> l), isParallel);
+    }
+
+    /**
+     * A generic grouping method that provides flexibility similar to native stream grouping.
+     *
+     * @param <E>        The type of elements in the collection.
+     * @param <K>        The type of keys in the map.
+     * @param <D>        The type of the result from the downstream collector.
+     * @param collection The collection to be grouped.
+     * @param key        A function to extract the first-level grouping key.
+     * @param downstream The downstream {@link Collector} to apply to elements in each group.
+     * @return The resulting grouped map.
+     */
+    public static <E, K, D> Map<K, D> groupBy(
             final Collection<E> collection,
             final FunctionX<E, K> key,
+            final Collector<E, ?, D> downstream) {
+        if (CollKit.isEmpty(collection)) {
+            return MapKit.zero();
+        }
+        return groupBy(collection, key, downstream, false);
+    }
+
+    /**
+     * A generic grouping method that provides flexibility similar to native stream grouping, with an option for
+     * parallel processing.
+     *
+     * @param <E>        The type of elements in the collection.
+     * @param <K>        The type of keys in the map.
+     * @param <D>        The type of the result from the downstream collector.
+     * @param collection The collection to be grouped.
+     * @param key        A function to extract the first-level grouping key.
+     * @param downstream The downstream {@link Collector} to apply to elements in each group.
+     * @param isParallel If {@code true}, the grouping is performed in parallel.
+     * @return The resulting grouped map.
+     * @see Collectors#groupingBy(java.util.function.Function, Collector)
+     */
+    public static <E, K, D> Map<K, D> groupBy(
+            final Collection<E> collection,
+            final FunctionX<E, K> key,
+            final Collector<E, ?, D> downstream,
             final boolean isParallel) {
         if (CollKit.isEmpty(collection)) {
             return MapKit.zero();
         }
-        return groupBy(collection, key, Collectors.toList(), isParallel);
+        return StreamKit.of(collection, isParallel).collect(CollectorKit.groupingBy(key, downstream));
     }
 
     /**
@@ -215,50 +205,41 @@ public class CollectionStream extends CollectionValidator {
     }
 
     /**
-     * Groups a collection into a two-level map where the innermost value is a single element. This assumes that the
-     * combination of the two keys is unique for each element.
+     * Groups elements of a collection into a map, where keys are derived from the elements.
      * <p>
-     * <b>Transformation:</b> {@code Collection<E> -> Map<T, Map<U, E>>}
+     * <b>Transformation:</b> {@code Collection<E> -> Map<K, List<E>>}
      *
-     * @param <T>        The type of keys in the first-level map.
-     * @param <U>        The type of keys in the second-level map.
      * @param <E>        The type of elements in the collection.
+     * @param <K>        The type of keys in the map.
      * @param collection The collection to be grouped.
-     * @param key1       A function to extract the first-level key.
-     * @param key2       A function to extract the second-level key.
-     * @return A two-level map where each key pair maps to a single element.
+     * @param key        A function to extract the grouping key from an element.
+     * @return A map where elements are grouped by the extracted key.
      */
-    public static <E, T, U> Map<T, Map<U, E>> group2Map(
-            final Collection<E> collection,
-            final FunctionX<E, T> key1,
-            final FunctionX<E, U> key2) {
-        return group2Map(collection, key1, key2, false);
+    public static <E, K> Map<K, List<E>> groupByKey(final Collection<E> collection, final FunctionX<E, K> key) {
+        return groupByKey(collection, key, false);
     }
 
     /**
-     * Groups a collection into a two-level map where the innermost value is a single element, with an option for
-     * parallel processing.
+     * Groups elements of a collection into a map, where keys are derived from the elements, with an option for parallel
+     * processing.
      * <p>
-     * <b>Transformation:</b> {@code Collection<E> -> Map<T, Map<U, E>>}
+     * <b>Transformation:</b> {@code Collection<E> -> Map<K, List<E>>}
      *
-     * @param <T>        The type of keys in the first-level map.
-     * @param <U>        The type of keys in the second-level map.
      * @param <E>        The type of elements in the collection.
+     * @param <K>        The type of keys in the map.
      * @param collection The collection to be grouped.
-     * @param key1       A function to extract the first-level key.
-     * @param key2       A function to extract the second-level key.
+     * @param key        A function to extract the grouping key from an element.
      * @param isParallel If {@code true}, the grouping is performed in parallel.
-     * @return A two-level map where each key pair maps to a single element.
+     * @return A map where elements are grouped by the extracted key.
      */
-    public static <E, T, U> Map<T, Map<U, E>> group2Map(
+    public static <E, K> Map<K, List<E>> groupByKey(
             final Collection<E> collection,
-            final FunctionX<E, T> key1,
-            final FunctionX<E, U> key2,
+            final FunctionX<E, K> key,
             final boolean isParallel) {
-        if (CollKit.isEmpty(collection) || key1 == null || key2 == null) {
+        if (CollKit.isEmpty(collection)) {
             return MapKit.zero();
         }
-        return groupBy(collection, key1, CollectorKit.toMap(key2, FunctionX.identity(), (l, r) -> l), isParallel);
+        return groupBy(collection, key, Collectors.toList(), isParallel);
     }
 
     /**
@@ -312,49 +293,78 @@ public class CollectionStream extends CollectionValidator {
     }
 
     /**
-     * A generic grouping method that provides flexibility similar to native stream grouping.
+     * Merges two maps with the same key type into a new map.
      *
-     * @param <E>        The type of elements in the collection.
-     * @param <K>        The type of keys in the map.
-     * @param <D>        The type of the result from the downstream collector.
-     * @param collection The collection to be grouped.
-     * @param key        A function to extract the first-level grouping key.
-     * @param downstream The downstream {@link Collector} to apply to elements in each group.
-     * @return The resulting grouped map.
+     * @param <K>   The type of keys in the maps.
+     * @param <X>   The type of values in the first map.
+     * @param <Y>   The type of values in the second map.
+     * @param <V>   The type of values in the resulting merged map.
+     * @param map1  The first map to merge.
+     * @param map2  The second map to merge.
+     * @param merge A {@link BiFunctionX} to combine values from {@code map1} and {@code map2} for a given key. Note
+     *              that values from either map might be {@code null}.
+     * @return The merged map.
      */
-    public static <E, K, D> Map<K, D> groupBy(
-            final Collection<E> collection,
-            final FunctionX<E, K> key,
-            final Collector<E, ?, D> downstream) {
-        if (CollKit.isEmpty(collection)) {
+    public static <K, X, Y, V> Map<K, V> merge(Map<K, X> map1, Map<K, Y> map2, final BiFunctionX<X, Y, V> merge) {
+        if (MapKit.isEmpty(map1) && MapKit.isEmpty(map2)) {
             return MapKit.zero();
+        } else if (MapKit.isEmpty(map1)) {
+            map1 = MapKit.empty();
+        } else if (MapKit.isEmpty(map2)) {
+            map2 = MapKit.empty();
         }
-        return groupBy(collection, key, downstream, false);
+        final Set<K> key = new HashSet<>();
+        key.addAll(map1.keySet());
+        key.addAll(map2.keySet());
+        final Map<K, V> map = MapKit.newHashMap(key.size());
+        for (final K t : key) {
+            final X x = map1.get(t);
+            final Y y = map2.get(t);
+            final V z = merge.apply(x, y);
+            if (z != null) {
+                map.put(t, z);
+            }
+        }
+        return map;
     }
 
     /**
-     * A generic grouping method that provides flexibility similar to native stream grouping, with an option for
-     * parallel processing.
+     * Converts a collection into a map, where the keys are derived from the elements and the values are the elements
+     * themselves.
+     * <p>
+     * <b>Transformation:</b> {@code Collection<V> -> Map<K, V>}
      *
-     * @param <E>        The type of elements in the collection.
+     * @param <V>        The type of elements in the collection and values in the map.
      * @param <K>        The type of keys in the map.
-     * @param <D>        The type of the result from the downstream collector.
-     * @param collection The collection to be grouped.
-     * @param key        A function to extract the first-level grouping key.
-     * @param downstream The downstream {@link Collector} to apply to elements in each group.
-     * @param isParallel If {@code true}, the grouping is performed in parallel.
-     * @return The resulting grouped map.
-     * @see Collectors#groupingBy(java.util.function.Function, Collector)
+     * @param collection The source collection to be converted.
+     * @param key        A function to extract the key from an element.
+     * @return A map where keys are extracted from elements and values are the elements themselves.
      */
-    public static <E, K, D> Map<K, D> groupBy(
-            final Collection<E> collection,
-            final FunctionX<E, K> key,
-            final Collector<E, ?, D> downstream,
+    public static <V, K> Map<K, V> toIdentityMap(final Collection<V> collection, final FunctionX<V, K> key) {
+        return toIdentityMap(collection, key, false);
+    }
+
+    /**
+     * Converts a collection into a map, where the keys are derived from the elements and the values are the elements
+     * themselves, with an option for parallel processing.
+     * <p>
+     * <b>Transformation:</b> {@code Collection<V> -> Map<K, V>}
+     *
+     * @param <V>        The type of elements in the collection and values in the map.
+     * @param <K>        The type of keys in the map.
+     * @param collection The source collection to be converted.
+     * @param key        A function to extract the key from an element.
+     * @param isParallel If {@code true}, the conversion is performed in parallel.
+     * @return A map where keys are extracted from elements and values are the elements themselves.
+     */
+    public static <V, K> Map<K, V> toIdentityMap(
+            final Collection<V> collection,
+            final FunctionX<V, K> key,
             final boolean isParallel) {
         if (CollKit.isEmpty(collection)) {
             return MapKit.zero();
         }
-        return StreamKit.of(collection, isParallel).collect(CollectorKit.groupingBy(key, downstream));
+        return toMap(collection, (v) -> Optional.ofNullable(v).map(key).getOrNull(), FunctionX.identity(), isParallel);
     }
 
     /**
@@ -396,6 +406,53 @@ public class CollectionStream extends CollectionValidator {
     }
 
     /**
+     * Converts a collection into a map by applying separate key and value mapping functions to each element.
+     * <p>
+     * <b>Transformation:</b> {@code Collection<E> -> Map<K, V>}
+     *
+     * @param <E>        The type of elements in the source collection.
+     * @param <K>        The type of keys in the resulting map.
+     * @param <V>        The type of values in the resulting map.
+     * @param collection The source collection to be converted.
+     * @param key        A function to extract the key from an element.
+     * @param value      A function to extract the value from an element.
+     * @return A map created by applying the key and value functions to each element.
+     */
+    public static <E, K, V> Map<K, V> toMap(
+            final Collection<E> collection,
+            final FunctionX<E, K> key,
+            final FunctionX<E, V> value) {
+        return toMap(collection, key, value, false);
+    }
+
+    /**
+     * Converts a collection into a map by applying separate key and value mapping functions to each element, with an
+     * option for parallel processing.
+     * <p>
+     * <b>Transformation:</b> {@code Collection<E> -> Map<K, V>}
+     *
+     * @param <E>        The type of elements in the source collection.
+     * @param <K>        The type of keys in the resulting map.
+     * @param <V>        The type of values in the resulting map.
+     * @param collection The source collection to be converted.
+     * @param key        A function to extract the key from an element.
+     * @param value      A function to extract the value from an element.
+     * @param isParallel If {@code true}, the conversion is performed in parallel.
+     * @return A map created by applying the key and value functions to each element.
+     */
+    public static <E, K, V> Map<K, V> toMap(
+            final Collection<E> collection,
+            final FunctionX<E, K> key,
+            final FunctionX<E, V> value,
+            final boolean isParallel) {
+        if (CollKit.isEmpty(collection)) {
+            return MapKit.zero();
+        }
+        return StreamKit.of(collection, isParallel)
+                .collect(HashMap::new, (m, v) -> m.put(key.apply(v), value.apply(v)), HashMap::putAll);
+    }
+
+    /**
      * Converts a collection to a set by applying a transformation function to each element.
      * <p>
      * <b>Transformation:</b> {@code Collection<E> -> Set<T>}
@@ -431,63 +488,6 @@ public class CollectionStream extends CollectionValidator {
             return SetKit.zero();
         }
         return StreamKit.of(collection, isParallel).map(function).filter(Objects::nonNull).collect(Collectors.toSet());
-    }
-
-    /**
-     * Merges two maps with the same key type into a new map.
-     *
-     * @param <K>   The type of keys in the maps.
-     * @param <X>   The type of values in the first map.
-     * @param <Y>   The type of values in the second map.
-     * @param <V>   The type of values in the resulting merged map.
-     * @param map1  The first map to merge.
-     * @param map2  The second map to merge.
-     * @param merge A {@link BiFunctionX} to combine values from {@code map1} and {@code map2} for a given key. Note
-     *              that values from either map might be {@code null}.
-     * @return The merged map.
-     */
-    public static <K, X, Y, V> Map<K, V> merge(Map<K, X> map1, Map<K, Y> map2, final BiFunctionX<X, Y, V> merge) {
-        if (MapKit.isEmpty(map1) && MapKit.isEmpty(map2)) {
-            return MapKit.zero();
-        } else if (MapKit.isEmpty(map1)) {
-            map1 = MapKit.empty();
-        } else if (MapKit.isEmpty(map2)) {
-            map2 = MapKit.empty();
-        }
-        final Set<K> key = new HashSet<>();
-        key.addAll(map1.keySet());
-        key.addAll(map2.keySet());
-        final Map<K, V> map = MapKit.newHashMap(key.size());
-        for (final K t : key) {
-            final X x = map1.get(t);
-            final Y y = map2.get(t);
-            final V z = merge.apply(x, y);
-            if (z != null) {
-                map.put(t, z);
-            }
-        }
-        return map;
-    }
-
-    /**
-     * Computes the Cartesian product of a list of sets. For more information, see:
-     * <a href="https://www.baeldung-cn.com/java-cartesian-product-sets">Java Cartesian Product of Sets</a>
-     *
-     * @param sets  A list of sets, where each set is represented as a {@code List<Object>}.
-     * @param index The current index in the list of sets, used for recursion.
-     * @return A {@link Stream} of {@code List<Object>}, where each inner list represents a unique combination from the
-     *         Cartesian product.
-     */
-    public static Stream<List<Object>> cartesianProduct(final List<List<Object>> sets, final int index) {
-        if (index == sets.size()) {
-            return Stream.of(ListKit.zero());
-        }
-        final List<Object> currentSet = sets.get(index);
-        return currentSet.stream().flatMap(element -> cartesianProduct(sets, index + 1).map(list -> {
-            final List<Object> newList = new ArrayList<>(list);
-            newList.add(0, element);
-            return newList;
-        }));
     }
 
 }

@@ -57,77 +57,51 @@ abstract class AbstractNativeImageWriter extends ImageWriter {
     }
 
     /**
-     * Requires an image descriptor from the stream.
+     * Converts image metadata.
      *
-     * @param stream the image output stream
-     * @return the image descriptor
+     * @param inData    the input metadata
+     * @param imageType the image type
+     * @param param     the param
+     * @return the converted metadata
      */
-    private static ImageDescriptor requireImageDescriptor(ImageOutputStream stream) {
-        if (!(stream instanceof BytesWithImageImageDescriptor)) {
-            throw new IllegalArgumentException("stream does not implement BytesWithImageImageDescriptor!");
-        }
-        return ((BytesWithImageImageDescriptor) stream).getImageDescriptor();
+    @Override
+    public IIOMetadata convertImageMetadata(IIOMetadata inData, ImageTypeSpecifier imageType, ImageWriteParam param) {
+        return null;
     }
 
     /**
-     * Gets the native color model for one or multiple channels.
+     * Converts stream metadata.
      *
-     * @param channels the channel count
-     * @return the native color model
+     * @param inData the input metadata
+     * @param param  the param
+     * @return the converted metadata
      */
-    static int monochromeOrRgb(int channels) {
-        return channels == 1 ? Imgcodecs.EPI_Monochrome2 : Imgcodecs.EPI_RGB;
+    @Override
+    public IIOMetadata convertStreamMetadata(IIOMetadata inData, ImageWriteParam param) {
+        return null;
     }
 
     /**
-     * Rejects chroma-subsampled photometric interpretations for true-lossless encoding.
+     * Gets the default image metadata.
      *
-     * @param lossless whether compression is lossless
-     * @param pi       the photometric interpretation
+     * @param imageType the image type
+     * @param param     the param
+     * @return the default image metadata
      */
-    static void rejectChromaSubsampledLossless(boolean lossless, Photometric pi) {
-        if (lossless && (Photometric.YBR_FULL_422 == pi || Photometric.YBR_PARTIAL_422 == pi
-                || Photometric.YBR_PARTIAL_420 == pi || Photometric.YBR_ICT == pi || Photometric.YBR_RCT == pi)) {
-            throw new IllegalArgumentException(
-                    "True lossless encoder: Photometric interpretation is not supported: " + pi);
-        }
+    @Override
+    public IIOMetadata getDefaultImageMetadata(ImageTypeSpecifier imageType, ImageWriteParam param) {
+        return null;
     }
 
     /**
-     * Gets the codec name.
+     * Gets the default stream metadata.
      *
-     * @return the codec name
+     * @param param the param
+     * @return the default stream metadata
      */
-    abstract String codecName();
-
-    /**
-     * Converts the rendered image to a native matrix.
-     *
-     * @param image the rendered image
-     * @param param the write param
-     * @param desc  the image descriptor
-     * @return the native matrix
-     */
-    abstract ImageCV toMat(RenderedImage image, ImageWriteParam param, ImageDescriptor desc);
-
-    /**
-     * Builds native DICOM encoder parameters.
-     *
-     * @param mat   the native matrix
-     * @param image the rendered image
-     * @param param the write param
-     * @param desc  the image descriptor
-     * @return the native parameters
-     */
-    abstract MatOfInt buildDicomParams(ImageCV mat, RenderedImage image, ImageWriteParam param, ImageDescriptor desc);
-
-    /**
-     * Validates codec-specific write parameters.
-     *
-     * @param param the write param
-     * @param desc  the image descriptor
-     */
-    void validate(ImageWriteParam param, ImageDescriptor desc) {
+    @Override
+    public IIOMetadata getDefaultStreamMetadata(ImageWriteParam param) {
+        return null;
     }
 
     /**
@@ -175,6 +149,80 @@ abstract class AbstractNativeImageWriter extends ImageWriter {
     }
 
     /**
+     * Builds native DICOM encoder parameters.
+     *
+     * @param mat   the native matrix
+     * @param image the rendered image
+     * @param param the write param
+     * @param desc  the image descriptor
+     * @return the native parameters
+     */
+    abstract MatOfInt buildDicomParams(ImageCV mat, RenderedImage image, ImageWriteParam param, ImageDescriptor desc);
+
+    /**
+     * Gets the codec name.
+     *
+     * @return the codec name
+     */
+    abstract String codecName();
+
+    /**
+     * Gets the native color model for one or multiple channels.
+     *
+     * @param channels the channel count
+     * @return the native color model
+     */
+    static int monochromeOrRgb(int channels) {
+        return channels == 1 ? Imgcodecs.EPI_Monochrome2 : Imgcodecs.EPI_RGB;
+    }
+
+    /**
+     * Rejects chroma-subsampled photometric interpretations for true-lossless encoding.
+     *
+     * @param lossless whether compression is lossless
+     * @param pi       the photometric interpretation
+     */
+    static void rejectChromaSubsampledLossless(boolean lossless, Photometric pi) {
+        if (lossless && (Photometric.YBR_FULL_422 == pi || Photometric.YBR_PARTIAL_422 == pi
+                || Photometric.YBR_PARTIAL_420 == pi || Photometric.YBR_ICT == pi || Photometric.YBR_RCT == pi)) {
+            throw new IllegalArgumentException(
+                    "True lossless encoder: Photometric interpretation is not supported: " + pi);
+        }
+    }
+
+    /**
+     * Converts the rendered image to a native matrix.
+     *
+     * @param image the rendered image
+     * @param param the write param
+     * @param desc  the image descriptor
+     * @return the native matrix
+     */
+    abstract ImageCV toMat(RenderedImage image, ImageWriteParam param, ImageDescriptor desc);
+
+    /**
+     * Validates codec-specific write parameters.
+     *
+     * @param param the write param
+     * @param desc  the image descriptor
+     */
+    void validate(ImageWriteParam param, ImageDescriptor desc) {
+    }
+
+    /**
+     * Requires an image descriptor from the stream.
+     *
+     * @param stream the image output stream
+     * @return the image descriptor
+     */
+    private static ImageDescriptor requireImageDescriptor(ImageOutputStream stream) {
+        if (!(stream instanceof BytesWithImageImageDescriptor)) {
+            throw new IllegalArgumentException("stream does not implement BytesWithImageImageDescriptor!");
+        }
+        return ((BytesWithImageImageDescriptor) stream).getImageDescriptor();
+    }
+
+    /**
      * Requires an image output stream.
      *
      * @return the image output stream
@@ -187,54 +235,6 @@ abstract class AbstractNativeImageWriter extends ImageWriter {
             throw new IllegalArgumentException("output is not an ImageOutputStream!");
         }
         return (ImageOutputStream) output;
-    }
-
-    /**
-     * Gets the default stream metadata.
-     *
-     * @param param the param
-     * @return the default stream metadata
-     */
-    @Override
-    public IIOMetadata getDefaultStreamMetadata(ImageWriteParam param) {
-        return null;
-    }
-
-    /**
-     * Gets the default image metadata.
-     *
-     * @param imageType the image type
-     * @param param     the param
-     * @return the default image metadata
-     */
-    @Override
-    public IIOMetadata getDefaultImageMetadata(ImageTypeSpecifier imageType, ImageWriteParam param) {
-        return null;
-    }
-
-    /**
-     * Converts stream metadata.
-     *
-     * @param inData the input metadata
-     * @param param  the param
-     * @return the converted metadata
-     */
-    @Override
-    public IIOMetadata convertStreamMetadata(IIOMetadata inData, ImageWriteParam param) {
-        return null;
-    }
-
-    /**
-     * Converts image metadata.
-     *
-     * @param inData    the input metadata
-     * @param imageType the image type
-     * @param param     the param
-     * @return the converted metadata
-     */
-    @Override
-    public IIOMetadata convertImageMetadata(IIOMetadata inData, ImageTypeSpecifier imageType, ImageWriteParam param) {
-        return null;
     }
 
 }

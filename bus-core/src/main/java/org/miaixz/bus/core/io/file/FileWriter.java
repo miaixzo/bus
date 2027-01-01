@@ -100,6 +100,84 @@ public class FileWriter extends FileWrapper {
     }
 
     /**
+     * Appends a string to the end of the file.
+     *
+     * @param content The content string to append. Must not be {@code null}.
+     * @return The target file after the append operation.
+     * @throws InternalException if an I/O error occurs during appending.
+     */
+    public File append(final String content) throws InternalException {
+        return write(content, true);
+    }
+
+    /**
+     * Appends a byte array to the end of the file.
+     *
+     * @param data The byte array containing the data to append. Must not be {@code null}.
+     * @param off  The start offset in the data array.
+     * @param len  The number of bytes to append from the data array.
+     * @return The target file after the append operation.
+     * @throws InternalException if an I/O error occurs during appending.
+     */
+    public File append(final byte[] data, final int off, final int len) throws InternalException {
+        return write(data, off, len, true);
+    }
+
+    /**
+     * Appends a list of strings to the file. Each string in the list will be appended on a new line.
+     *
+     * @param <T>  The type of elements in the list, which will be converted to strings.
+     * @param list The list of objects to append. Each object's {@code toString()} method will be used.
+     * @return The target file after the append operation.
+     * @throws InternalException if an I/O error occurs during appending.
+     */
+    public <T> File appendLines(final Iterable<T> list) throws InternalException {
+        return writeLines(list, true);
+    }
+
+    /**
+     * Gets a {@link BufferedOutputStream} object for this file. This stream can be used for efficient byte-based
+     * writing.
+     *
+     * @param options Options for opening the file, such as {@link java.nio.file.StandardOpenOption#APPEND} for append
+     *                mode. If no options are provided, the file will be truncated if it exists, or created if it
+     *                doesn't.
+     * @return A {@link BufferedOutputStream} object.
+     */
+    public BufferedOutputStream getOutputStream(final OpenOption... options) {
+        return FileKit.getOutputStream(file, options);
+    }
+
+    /**
+     * Gets a print writer object for this file, which supports convenient {@code print} and {@code println} methods.
+     * This writer uses the configured character set.
+     *
+     * @param isAppend {@code true} to append to the file; {@code false} to overwrite existing content.
+     * @return A {@link PrintWriter} object.
+     * @throws InternalException if an I/O error occurs while creating the writer.
+     */
+    public PrintWriter getPrintWriter(final boolean isAppend) throws InternalException {
+        return new PrintWriter(getWriter(isAppend));
+    }
+
+    /**
+     * Gets a buffered writer object for this file, using the configured character set. This writer can be used for
+     * efficient character-based writing.
+     *
+     * @param isAppend {@code true} to append to the file; {@code false} to overwrite existing content.
+     * @return A {@link BufferedWriter} object.
+     * @throws InternalException if an I/O error occurs while creating the writer.
+     */
+    public BufferedWriter getWriter(final boolean isAppend) throws InternalException {
+        try {
+            return new BufferedWriter(
+                    new OutputStreamWriter(new FileOutputStream(FileKit.touch(file), isAppend), charset));
+        } catch (final Exception e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
      * Creates a {@code FileWriter} instance with the specified file and character set.
      *
      * @param file    The file to write to. Must not be {@code null}.
@@ -156,14 +234,75 @@ public class FileWriter extends FileWrapper {
     }
 
     /**
-     * Appends a string to the end of the file.
+     * Writes a byte array to the file, overwriting existing content.
      *
-     * @param content The content string to append. Must not be {@code null}.
-     * @return The target file after the append operation.
-     * @throws InternalException if an I/O error occurs during appending.
+     * @param data The byte array containing the data to write. Must not be {@code null}.
+     * @param off  The start offset in the data array.
+     * @param len  The number of bytes to write from the data array.
+     * @return The target file after the write operation.
+     * @throws InternalException if an I/O error occurs during writing.
      */
-    public File append(final String content) throws InternalException {
-        return write(content, true);
+    public File write(final byte[] data, final int off, final int len) throws InternalException {
+        return write(data, off, len, false);
+    }
+
+    /**
+     * Writes a byte array to the file with an option to append or overwrite.
+     *
+     * @param data     The byte array containing the data to write. Must not be {@code null}.
+     * @param off      The start offset in the data array.
+     * @param len      The number of bytes to write from the data array.
+     * @param isAppend {@code true} to append to the file; {@code false} to overwrite existing content.
+     * @return The target file after the write operation.
+     * @throws InternalException if an I/O error occurs during writing.
+     */
+    public File write(final byte[] data, final int off, final int len, final boolean isAppend)
+            throws InternalException {
+        try (final FileOutputStream out = new FileOutputStream(FileKit.touch(file), isAppend)) {
+            out.write(data, off, len);
+            out.flush();
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+        return file;
+    }
+
+    /**
+     * Writes the entire content of an input stream to the file, overwriting existing content. This method automatically
+     * closes the input stream after writing.
+     *
+     * @param in The input stream to read data from. Must not be {@code null}.
+     * @return The target file after the write operation.
+     * @throws InternalException if an I/O error occurs during writing.
+     */
+    public File writeFromStream(final InputStream in) throws InternalException {
+        return writeFromStream(in, true);
+    }
+
+    /**
+     * Writes the content of an input stream to the file, with options for closing the input stream and file open
+     * options.
+     *
+     * @param in        The input stream to read data from. Must not be {@code null}.
+     * @param isCloseIn {@code true} to close the input stream after writing; {@code false} otherwise.
+     * @param options   Options for opening the file, such as {@link java.nio.file.StandardOpenOption#APPEND} for append
+     *                  mode. If no options are provided, the file will be truncated if it exists, or created if it
+     *                  doesn't.
+     * @return The target file after the write operation.
+     * @throws InternalException if an I/O error occurs during writing.
+     */
+    public File writeFromStream(final InputStream in, final boolean isCloseIn, final OpenOption... options) {
+        OutputStream out = null;
+        try {
+            out = FileKit.getOutputStream(file, options);
+            IoKit.copy(in, out);
+        } finally {
+            IoKit.closeQuietly(out);
+            if (isCloseIn) {
+                IoKit.closeQuietly(in);
+            }
+        }
+        return file;
     }
 
     /**
@@ -177,18 +316,6 @@ public class FileWriter extends FileWrapper {
      */
     public <T> File writeLines(final Iterable<T> list) throws InternalException {
         return writeLines(list, false);
-    }
-
-    /**
-     * Appends a list of strings to the file. Each string in the list will be appended on a new line.
-     *
-     * @param <T>  The type of elements in the list, which will be converted to strings.
-     * @param list The list of objects to append. Each object's {@code toString()} method will be used.
-     * @return The target file after the append operation.
-     * @throws InternalException if an I/O error occurs during appending.
-     */
-    public <T> File appendLines(final Iterable<T> list) throws InternalException {
-        return writeLines(list, true);
     }
 
     /**
@@ -311,133 +438,6 @@ public class FileWriter extends FileWrapper {
             }
         }
         return this.file;
-    }
-
-    /**
-     * Writes a byte array to the file, overwriting existing content.
-     *
-     * @param data The byte array containing the data to write. Must not be {@code null}.
-     * @param off  The start offset in the data array.
-     * @param len  The number of bytes to write from the data array.
-     * @return The target file after the write operation.
-     * @throws InternalException if an I/O error occurs during writing.
-     */
-    public File write(final byte[] data, final int off, final int len) throws InternalException {
-        return write(data, off, len, false);
-    }
-
-    /**
-     * Appends a byte array to the end of the file.
-     *
-     * @param data The byte array containing the data to append. Must not be {@code null}.
-     * @param off  The start offset in the data array.
-     * @param len  The number of bytes to append from the data array.
-     * @return The target file after the append operation.
-     * @throws InternalException if an I/O error occurs during appending.
-     */
-    public File append(final byte[] data, final int off, final int len) throws InternalException {
-        return write(data, off, len, true);
-    }
-
-    /**
-     * Writes a byte array to the file with an option to append or overwrite.
-     *
-     * @param data     The byte array containing the data to write. Must not be {@code null}.
-     * @param off      The start offset in the data array.
-     * @param len      The number of bytes to write from the data array.
-     * @param isAppend {@code true} to append to the file; {@code false} to overwrite existing content.
-     * @return The target file after the write operation.
-     * @throws InternalException if an I/O error occurs during writing.
-     */
-    public File write(final byte[] data, final int off, final int len, final boolean isAppend)
-            throws InternalException {
-        try (final FileOutputStream out = new FileOutputStream(FileKit.touch(file), isAppend)) {
-            out.write(data, off, len);
-            out.flush();
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-        return file;
-    }
-
-    /**
-     * Writes the entire content of an input stream to the file, overwriting existing content. This method automatically
-     * closes the input stream after writing.
-     *
-     * @param in The input stream to read data from. Must not be {@code null}.
-     * @return The target file after the write operation.
-     * @throws InternalException if an I/O error occurs during writing.
-     */
-    public File writeFromStream(final InputStream in) throws InternalException {
-        return writeFromStream(in, true);
-    }
-
-    /**
-     * Writes the content of an input stream to the file, with options for closing the input stream and file open
-     * options.
-     *
-     * @param in        The input stream to read data from. Must not be {@code null}.
-     * @param isCloseIn {@code true} to close the input stream after writing; {@code false} otherwise.
-     * @param options   Options for opening the file, such as {@link java.nio.file.StandardOpenOption#APPEND} for append
-     *                  mode. If no options are provided, the file will be truncated if it exists, or created if it
-     *                  doesn't.
-     * @return The target file after the write operation.
-     * @throws InternalException if an I/O error occurs during writing.
-     */
-    public File writeFromStream(final InputStream in, final boolean isCloseIn, final OpenOption... options) {
-        OutputStream out = null;
-        try {
-            out = FileKit.getOutputStream(file, options);
-            IoKit.copy(in, out);
-        } finally {
-            IoKit.closeQuietly(out);
-            if (isCloseIn) {
-                IoKit.closeQuietly(in);
-            }
-        }
-        return file;
-    }
-
-    /**
-     * Gets a {@link BufferedOutputStream} object for this file. This stream can be used for efficient byte-based
-     * writing.
-     *
-     * @param options Options for opening the file, such as {@link java.nio.file.StandardOpenOption#APPEND} for append
-     *                mode. If no options are provided, the file will be truncated if it exists, or created if it
-     *                doesn't.
-     * @return A {@link BufferedOutputStream} object.
-     */
-    public BufferedOutputStream getOutputStream(final OpenOption... options) {
-        return FileKit.getOutputStream(file, options);
-    }
-
-    /**
-     * Gets a buffered writer object for this file, using the configured character set. This writer can be used for
-     * efficient character-based writing.
-     *
-     * @param isAppend {@code true} to append to the file; {@code false} to overwrite existing content.
-     * @return A {@link BufferedWriter} object.
-     * @throws InternalException if an I/O error occurs while creating the writer.
-     */
-    public BufferedWriter getWriter(final boolean isAppend) throws InternalException {
-        try {
-            return new BufferedWriter(
-                    new OutputStreamWriter(new FileOutputStream(FileKit.touch(file), isAppend), charset));
-        } catch (final Exception e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Gets a print writer object for this file, which supports convenient {@code print} and {@code println} methods.
-     * This writer uses the configured character set.
-     *
-     * @param isAppend {@code true} to append to the file; {@code false} to overwrite existing content.
-     * @return A {@link PrintWriter} object.
-     * @throws InternalException if an I/O error occurs while creating the writer.
-     */
-    public PrintWriter getPrintWriter(final boolean isAppend) throws InternalException {
-        return new PrintWriter(getWriter(isAppend));
     }
 
     /**

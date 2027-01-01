@@ -48,8 +48,6 @@ public interface TableSchemaBuilder extends Order {
 
     /**
      * A factory chain interface for invoking table information creation logic in a chained manner.
-     *
-     * @author Kimi Liu
      */
     interface Chain {
 

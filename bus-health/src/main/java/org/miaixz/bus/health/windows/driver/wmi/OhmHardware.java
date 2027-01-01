@@ -59,6 +59,19 @@ public class OhmHardware {
     }
 
     /**
+     * Builds the WMI class name with WHERE clause for hardware identifier queries.
+     *
+     * @param typeToQuery which type to filter based on
+     * @param typeName    the name of the type
+     * @return the WMI class name with WHERE clause
+     */
+    public static String buildHardwareWmiClassNameWithWhere(String typeToQuery, String typeName) {
+        StringBuilder sb = new StringBuilder(HARDWARE);
+        sb.append(" WHERE ").append(typeToQuery).append("Type=\"").append(typeName).append(Symbol.C_DOUBLE_QUOTES);
+        return sb.toString();
+    }
+
+    /**
      * Queries the hardware identifiers for a monitored type.
      *
      * @param h           An instantiated {@link WmiQueryHandler}. User should have already initialized COM.
@@ -93,22 +106,7 @@ public class OhmHardware {
     }
 
     /**
-     * Builds the WMI class name with WHERE clause for hardware identifier queries.
-     *
-     * @param typeToQuery which type to filter based on
-     * @param typeName    the name of the type
-     * @return the WMI class name with WHERE clause
-     */
-    public static String buildHardwareWmiClassNameWithWhere(String typeToQuery, String typeName) {
-        StringBuilder sb = new StringBuilder(HARDWARE);
-        sb.append(" WHERE ").append(typeToQuery).append("Type=\"").append(typeName).append(Symbol.C_DOUBLE_QUOTES);
-        return sb.toString();
-    }
-
-    /**
      * HW Identifier Property
-     *
-     * @author Kimi Liu
      */
     public enum IdentifierProperty {
         /**

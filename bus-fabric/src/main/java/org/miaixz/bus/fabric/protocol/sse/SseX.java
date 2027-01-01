@@ -24,10 +24,9 @@ import static org.miaixz.bus.fabric.Builder.OPTION_TIMEOUT;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
-import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
 
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.instance.Instances;
 import org.miaixz.bus.core.lang.Assert;
@@ -86,6 +85,15 @@ public class SseX {
     }
 
     /**
+     * Returns the stream address.
+     *
+     * @return immutable SSE endpoint address
+     */
+    public Address address() {
+        return spec.address();
+    }
+
+    /**
      * Creates an SSE builder.
      *
      * @param context shared context
@@ -96,6 +104,112 @@ public class SseX {
     }
 
     /**
+     * Creates a single-use call for this exchange.
+     *
+     * @return SSE call
+     */
+    public Call<SseSession> call() {
+        return SseCall.create(
+                spec.context().reactor().dispatcher(),
+                callback,
+                spec.observer(),
+                spec.timeout(),
+                cancellation -> Mediator.execute(Type.SSE, cancellation, runner::open),
+                dispatchKey());
+    }
+
+    /**
+     * Connects this exchange synchronously.
+     *
+     * @return opened session
+     */
+    public SseSession connect() {
+        return execute();
+    }
+
+    /**
+     * Builds a stable reader dispatch key.
+     *
+     * @return dispatch key
+     */
+    public String dispatchKey() {
+        return runner.dispatchKey();
+    }
+
+    /**
+     * Enqueues the SSE stream asynchronously.
+     *
+     * @return enqueued call for this SSE exchange
+     */
+    public Call<SseSession> enqueue() {
+        return call().enqueue();
+    }
+
+    /**
+     * Executes this exchange synchronously.
+     *
+     * @return opened session
+     */
+    public SseSession execute() {
+        return open();
+    }
+
+    /**
+     * Returns request headers.
+     *
+     * @return immutable SSE request headers
+     */
+    public Headers headers() {
+        return spec.headers();
+    }
+
+    /**
+     * Returns SSE execution path.
+     *
+     * @return execution itinerary containing the HTTP protocol and stream address
+     */
+    public Itinerary itinerary() {
+        return Itinerary.of(protocol(), address());
+    }
+
+    /**
+     * Creates a protocol-neutral message from this SSE exchange and payload.
+     *
+     * @param payload payload to attach to the protocol-neutral message
+     * @return message representing this exchange and the supplied payload
+     */
+    public Message message(final Payload payload) {
+        return Message.of(protocol(), address(), headers(), payload, null);
+    }
+
+    /**
+     * Opens the SSE stream synchronously and starts background event delivery.
+     *
+     * @return opened session
+     */
+    public SseSession open() {
+        return call().execute();
+    }
+
+    /**
+     * Returns the stream protocol.
+     *
+     * @return HTTP or HTTPS protocol derived from the stream address
+     */
+    public Protocol protocol() {
+        return spec.address().protocol();
+    }
+
+    /**
+     * Returns timeout policy.
+     *
+     * @return timeout policy captured by this exchange
+     */
+    public Timeout timeout() {
+        return spec.timeout();
+    }
+
+    /**
      * Returns the shared no-op event handler.
      *
      * @return no-op event handler
@@ -103,18 +217,6 @@ public class SseX {
     private static ConsumerX<SseEvent> noopHandler() {
         return Instances.get(SseX.class.getName() + ".noopHandler", () -> event -> {
         });
-    }
-
-    /**
-     * Validates required values.
-     *
-     * @param value reference to validate
-     * @param name  field name included in the validation failure
-     * @param <T>   reference type
-     * @return validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
@@ -138,6 +240,18 @@ public class SseX {
         } catch (final URISyntaxException e) {
             throw new ProtocolException("Invalid SSE URL", e);
         }
+    }
+
+    /**
+     * Validates required values.
+     *
+     * @param value reference to validate
+     * @param name  field name included in the validation failure
+     * @param <T>   reference type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
@@ -168,124 +282,7 @@ public class SseX {
     }
 
     /**
-     * Returns the stream protocol.
-     *
-     * @return HTTP or HTTPS protocol derived from the stream address
-     */
-    public Protocol protocol() {
-        return spec.address().protocol();
-    }
-
-    /**
-     * Returns the stream address.
-     *
-     * @return immutable SSE endpoint address
-     */
-    public Address address() {
-        return spec.address();
-    }
-
-    /**
-     * Returns SSE execution path.
-     *
-     * @return execution itinerary containing the HTTP protocol and stream address
-     */
-    public Itinerary itinerary() {
-        return Itinerary.of(protocol(), address());
-    }
-
-    /**
-     * Returns request headers.
-     *
-     * @return immutable SSE request headers
-     */
-    public Headers headers() {
-        return spec.headers();
-    }
-
-    /**
-     * Returns timeout policy.
-     *
-     * @return timeout policy captured by this exchange
-     */
-    public Timeout timeout() {
-        return spec.timeout();
-    }
-
-    /**
-     * Creates a protocol-neutral message from this SSE exchange and payload.
-     *
-     * @param payload payload to attach to the protocol-neutral message
-     * @return message representing this exchange and the supplied payload
-     */
-    public Message message(final Payload payload) {
-        return Message.of(protocol(), address(), headers(), payload, null);
-    }
-
-    /**
-     * Opens the SSE stream synchronously and starts background event delivery.
-     *
-     * @return opened session
-     */
-    public SseSession open() {
-        return call().execute();
-    }
-
-    /**
-     * Executes this exchange synchronously.
-     *
-     * @return opened session
-     */
-    public SseSession execute() {
-        return open();
-    }
-
-    /**
-     * Connects this exchange synchronously.
-     *
-     * @return opened session
-     */
-    public SseSession connect() {
-        return execute();
-    }
-
-    /**
-     * Creates a single-use call for this exchange.
-     *
-     * @return SSE call
-     */
-    public Call<SseSession> call() {
-        return SseCall.create(
-                spec.context().reactor().dispatcher(),
-                callback,
-                spec.observer(),
-                spec.timeout(),
-                cancellation -> Mediator.execute(Type.SSE, cancellation, runner::open),
-                dispatchKey());
-    }
-
-    /**
-     * Builds a stable reader dispatch key.
-     *
-     * @return dispatch key
-     */
-    public String dispatchKey() {
-        return runner.dispatchKey();
-    }
-
-    /**
-     * Enqueues the SSE stream asynchronously.
-     *
-     * @return enqueued call for this SSE exchange
-     */
-    public Call<SseSession> enqueue() {
-        return call().enqueue();
-    }
-
-    /**
      * SSE exchange builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 
@@ -322,7 +319,7 @@ public class SseX {
         /**
          * HTTP response metadata handler.
          */
-        private BiConsumer<Integer, Headers> responseHandler;
+        private BiConsumerX<Integer, Headers> responseHandler;
 
         /**
          * Last event id.
@@ -400,24 +397,102 @@ public class SseX {
         }
 
         /**
-         * Sets target URL.
+         * Sets whether EOF and recoverable stream failures should reconnect.
          *
-         * @param url raw SSE endpoint URL
+         * @param autoReconnect true to reconnect
          * @return this builder
          */
-        public Builder to(final String url) {
-            this.uri = parseTarget(url);
+        public Builder autoReconnect(final boolean autoReconnect) {
+            this.autoReconnect = autoReconnect;
             return this;
         }
 
         /**
-         * Sets target URL.
+         * Builds an exchange specification.
          *
-         * @param url raw SSE endpoint URL forwarded to {@link #to(String)}
+         * @return immutable SSE exchange built from the current configuration
+         */
+        public SseX build() {
+            Assert.notNull(uri, () -> new ValidateException("SSE target must be set"));
+            return new SseX(this);
+        }
+
+        /**
+         * Creates a call for a built exchange.
+         *
+         * @return new single-use call for the built exchange
+         */
+        public Call<SseSession> call() {
+            return build().call();
+        }
+
+        /**
+         * Sets callback.
+         *
+         * @param callback call-lifecycle callback for asynchronous opening
          * @return this builder
          */
-        public Builder url(final String url) {
-            return to(url);
+        public Builder callback(final Callback<SseSession> callback) {
+            this.callback = callback;
+            return this;
+        }
+
+        /**
+         * Connects a built exchange.
+         *
+         * @return connected SSE session
+         */
+        public SseSession connect() {
+            return open();
+        }
+
+        /**
+         * Bypasses configured and system proxies for every connection attempt.
+         *
+         * @return this builder
+         */
+        public Builder directProxy() {
+            return proxy(ProxyPlan.direct());
+        }
+
+        /**
+         * Enqueues a built exchange asynchronously.
+         *
+         * @return enqueued call for the built exchange
+         */
+        public Call<SseSession> enqueue() {
+            return build().enqueue();
+        }
+
+        /**
+         * Executes a built exchange.
+         *
+         * @return SSE session produced by synchronous execution
+         */
+        public SseSession execute() {
+            return build().execute();
+        }
+
+        /**
+         * Sets message filter.
+         *
+         * @param filter applied to SSE messages
+         * @return this builder
+         */
+        public Builder filter(final Filter filter) {
+            this.filter = filter;
+            return this;
+        }
+
+        /**
+         * Sets guard.
+         *
+         * @param guard rule applied to SSE messages
+         * @return this builder
+         */
+        public Builder guard(final GuardRule guard) {
+            this.guard = guard;
+            return this;
         }
 
         /**
@@ -439,12 +514,7 @@ public class SseX {
          * @return this builder
          */
         public Builder headers(final Headers headers) {
-            require(headers, "Headers");
-            for (final Map.Entry<String, List<String>> entry : headers.asMap().entrySet()) {
-                for (final String value : entry.getValue()) {
-                    this.headers.add(entry.getKey(), value);
-                }
-            }
+            this.headers.addAll(require(headers, "Headers"));
             return this;
         }
 
@@ -460,48 +530,22 @@ public class SseX {
         }
 
         /**
-         * Sets timeout.
+         * Uses a fixed HTTP proxy for the event stream and every reconnect.
          *
-         * @param timeout non-negative duration assigned to every timeout phase
+         * @param proxy non-null plain HTTP proxy address
          * @return this builder
          */
-        public Builder timeout(final Duration timeout) {
-            this.timeout = Timeout.of(validateDuration(timeout, "Timeout"));
-            return this;
+        public Builder httpProxy(final Address proxy) {
+            return proxy(ProxyPlan.http(require(proxy, "HTTP proxy")));
         }
 
         /**
-         * Sets timeout policy.
+         * Inherits the context-level network proxy policy for every connection attempt.
          *
-         * @param timeout timeout policy
          * @return this builder
          */
-        public Builder timeout(final Timeout timeout) {
-            this.timeout = require(timeout, "Timeout");
-            return this;
-        }
-
-        /**
-         * Sets retry delay.
-         *
-         * @param retry retry delay
-         * @return this builder
-         */
-        public Builder retry(final Duration retry) {
-            final Duration current = validateDuration(retry, "SSE retry");
-            this.retryPolicy = new SseRetryPolicy(current, retryPolicy.maxDelay());
-            return this;
-        }
-
-        /**
-         * Sets the complete SSE reconnect policy.
-         *
-         * @param retryPolicy complete immutable reconnect policy
-         * @return this builder
-         */
-        public Builder retry(final SseRetryPolicy retryPolicy) {
-            this.retryPolicy = require(retryPolicy, "SSE retry policy");
-            return this;
+        public Builder inheritProxy() {
+            return proxy(ProxyPlan.inherit());
         }
 
         /**
@@ -526,36 +570,37 @@ public class SseX {
         }
 
         /**
-         * Sets whether EOF and recoverable stream failures should reconnect.
+         * Sets lifecycle listener.
          *
-         * @param autoReconnect true to reconnect
+         * @param listener lifecycle listener
          * @return this builder
          */
-        public Builder autoReconnect(final boolean autoReconnect) {
-            this.autoReconnect = autoReconnect;
+        public Builder listener(final Listener<? super SseSession> listener) {
+            this.listener = listener;
             return this;
         }
 
         /**
-         * Sets whether EOF and recoverable stream failures should reconnect.
+         * Sets the event observer used by this stream.
          *
-         * @param autoReconnect true to reconnect
+         * @param observer observer implementation, or {@code null} to disable observation
          * @return this builder
          */
-        public Builder reconnect(final boolean autoReconnect) {
-            return autoReconnect(autoReconnect);
+        public Builder observe(final EventObserver observer) {
+            this.observer = observer == null ? EventObserver.noop() : observer;
+            return this;
         }
 
         /**
-         * Handles HTTP response metadata before the SSE body is consumed.
+         * Sets error handler.
          *
-         * @param handler status-and-header consumer, or {@code null} for no action
+         * @param handler consumer invoked when opening fails, or {@code null} for no action
          * @return this builder
          */
-        public Builder onResponse(final BiConsumer<Integer, Headers> handler) {
-            this.responseHandler = handler == null ? (status, headers) -> {
+        public Builder onError(final ConsumerX<Throwable> handler) {
+            this.errorHandler = handler == null ? cause -> {
             } : handler;
-            return this;
+            return composeCallback();
         }
 
         /**
@@ -582,37 +627,24 @@ public class SseX {
         }
 
         /**
-         * Sets error handler.
+         * Handles HTTP response metadata before the SSE body is consumed.
          *
-         * @param handler consumer invoked when opening fails, or {@code null} for no action
+         * @param handler status-and-header consumer, or {@code null} for no action
          * @return this builder
          */
-        public Builder onError(final ConsumerX<Throwable> handler) {
-            this.errorHandler = handler == null ? cause -> {
+        public Builder onResponse(final BiConsumerX<Integer, Headers> handler) {
+            this.responseHandler = handler == null ? (status, headers) -> {
             } : handler;
-            return composeCallback();
-        }
-
-        /**
-         * Sets guard.
-         *
-         * @param guard rule applied to SSE messages
-         * @return this builder
-         */
-        public Builder guard(final GuardRule guard) {
-            this.guard = guard;
             return this;
         }
 
         /**
-         * Sets message filter.
+         * Opens a built exchange.
          *
-         * @param filter applied to SSE messages
-         * @return this builder
+         * @return opened SSE session with background event delivery
          */
-        public Builder filter(final Filter filter) {
-            this.filter = filter;
-            return this;
+        public SseSession open() {
+            return build().open();
         }
 
         /**
@@ -627,40 +659,36 @@ public class SseX {
         }
 
         /**
-         * Inherits the context-level network proxy policy for every connection attempt.
+         * Sets whether EOF and recoverable stream failures should reconnect.
          *
+         * @param autoReconnect true to reconnect
          * @return this builder
          */
-        public Builder inheritProxy() {
-            return proxy(ProxyPlan.inherit());
+        public Builder reconnect(final boolean autoReconnect) {
+            return autoReconnect(autoReconnect);
         }
 
         /**
-         * Resolves every connection attempt through the current system proxy selector.
+         * Sets retry delay.
          *
+         * @param retry retry delay
          * @return this builder
          */
-        public Builder systemProxy() {
-            return proxy(ProxyPlan.system());
+        public Builder retry(final Duration retry) {
+            final Duration current = validateDuration(retry, "SSE retry");
+            this.retryPolicy = new SseRetryPolicy(current, retryPolicy.maxDelay());
+            return this;
         }
 
         /**
-         * Bypasses configured and system proxies for every connection attempt.
+         * Sets the complete SSE reconnect policy.
          *
+         * @param retryPolicy complete immutable reconnect policy
          * @return this builder
          */
-        public Builder directProxy() {
-            return proxy(ProxyPlan.direct());
-        }
-
-        /**
-         * Uses a fixed HTTP proxy for the event stream and every reconnect.
-         *
-         * @param proxy non-null plain HTTP proxy address
-         * @return this builder
-         */
-        public Builder httpProxy(final Address proxy) {
-            return proxy(ProxyPlan.http(require(proxy, "HTTP proxy")));
+        public Builder retry(final SseRetryPolicy retryPolicy) {
+            this.retryPolicy = require(retryPolicy, "SSE retry policy");
+            return this;
         }
 
         /**
@@ -674,91 +702,55 @@ public class SseX {
         }
 
         /**
-         * Sets the event observer used by this stream.
+         * Resolves every connection attempt through the current system proxy selector.
          *
-         * @param observer observer implementation, or {@code null} to disable observation
          * @return this builder
          */
-        public Builder observe(final EventObserver observer) {
-            this.observer = observer == null ? EventObserver.noop() : observer;
+        public Builder systemProxy() {
+            return proxy(ProxyPlan.system());
+        }
+
+        /**
+         * Sets timeout.
+         *
+         * @param timeout non-negative duration assigned to every timeout phase
+         * @return this builder
+         */
+        public Builder timeout(final Duration timeout) {
+            this.timeout = Timeout.of(validateDuration(timeout, "Timeout"));
             return this;
         }
 
         /**
-         * Sets callback.
+         * Sets timeout policy.
          *
-         * @param callback call-lifecycle callback for asynchronous opening
+         * @param timeout timeout policy
          * @return this builder
          */
-        public Builder callback(final Callback<SseSession> callback) {
-            this.callback = callback;
+        public Builder timeout(final Timeout timeout) {
+            this.timeout = require(timeout, "Timeout");
             return this;
         }
 
         /**
-         * Sets lifecycle listener.
+         * Sets target URL.
          *
-         * @param listener lifecycle listener
+         * @param url raw SSE endpoint URL
          * @return this builder
          */
-        public Builder listener(final Listener<? super SseSession> listener) {
-            this.listener = listener;
+        public Builder to(final String url) {
+            this.uri = parseTarget(url);
             return this;
         }
 
         /**
-         * Builds an exchange specification.
+         * Sets target URL.
          *
-         * @return immutable SSE exchange built from the current configuration
+         * @param url raw SSE endpoint URL forwarded to {@link #to(String)}
+         * @return this builder
          */
-        public SseX build() {
-            Assert.notNull(uri, () -> new ValidateException("SSE target must be set"));
-            return new SseX(this);
-        }
-
-        /**
-         * Opens a built exchange.
-         *
-         * @return opened SSE session with background event delivery
-         */
-        public SseSession open() {
-            return build().open();
-        }
-
-        /**
-         * Connects a built exchange.
-         *
-         * @return connected SSE session
-         */
-        public SseSession connect() {
-            return open();
-        }
-
-        /**
-         * Executes a built exchange.
-         *
-         * @return SSE session produced by synchronous execution
-         */
-        public SseSession execute() {
-            return build().execute();
-        }
-
-        /**
-         * Creates a call for a built exchange.
-         *
-         * @return new single-use call for the built exchange
-         */
-        public Call<SseSession> call() {
-            return build().call();
-        }
-
-        /**
-         * Enqueues a built exchange asynchronously.
-         *
-         * @return enqueued call for the built exchange
-         */
-        public Call<SseSession> enqueue() {
-            return build().enqueue();
+        public Builder url(final String url) {
+            return to(url);
         }
 
         /**
@@ -770,16 +762,6 @@ public class SseX {
             this.callback = new Callback<>() {
 
                 /**
-                 * Forwards a successful open session to the configured open handler.
-                 *
-                 * @param value opened SSE session
-                 */
-                @Override
-                public void success(final SseSession value) {
-                    openHandler.accept(value);
-                }
-
-                /**
                  * Forwards an open failure to the configured error handler.
                  *
                  * @param cause failure cause
@@ -787,6 +769,16 @@ public class SseX {
                 @Override
                 public void failure(final Throwable cause) {
                     errorHandler.accept(cause);
+                }
+
+                /**
+                 * Forwards a successful open session to the configured open handler.
+                 *
+                 * @param value opened SSE session
+                 */
+                @Override
+                public void success(final SseSession value) {
+                    openHandler.accept(value);
                 }
 
             };

@@ -58,24 +58,63 @@ public class CacheReleaseStore implements ReleaseStore {
     }
 
     /**
-     * Saves or replaces a release record in the cache.
+     * Reads an exact release cache identity without a version scan.
      *
-     * @param record release record to persist
-     * @return persisted release record
+     * @param tenant  owning tenant
+     * @param release exact identity
+     * @return detached cached record or absent
      */
     @Override
-    public synchronized Release save(Release record) {
-        Release prepared = normalize(record);
-        cacheX.write(
-                key(prepared.getTenant_id(), prepared.getTrack(), prepared.getVersion()),
-                JsonKit.toJsonString(prepared),
-                0L);
-        if (prepared.getId() != null)
-            cacheX.write(
-                    PREFIX + "identity:" + segment(prepared.getTenant_id()) + segment(prepared.getId()),
-                    JsonKit.toJsonString(prepared),
-                    0L);
-        return prepared;
+    public Release byId(String tenant, String release) {
+        Object raw = cacheX.read(PREFIX + "identity:" + segment(CortexIdentity.tenantId(tenant)) + segment(release));
+        Release record = raw instanceof String json ? JsonKit.toPojo(json, Release.class) : null;
+        if (record != null && (!tenant.equals(record.getTenant_id()) || !release.equals(record.getId())))
+            throw new IllegalStateException("Release cache identity mismatch");
+        return record;
+    }
+
+    /**
+     * Returns the current release from the explicit cache pointer when present.
+     *
+     * @param tenantId release tenantId
+     * @param track    release track
+     * @return current release record or {@code null}
+     */
+    @Override
+    public Release current(String tenantId, String track) {
+        String version = currentVersion(tenantId, track);
+        if (version != null && !version.isBlank()) {
+            Release record = find(tenantId, version, track);
+            if (record != null && EnumValue.Phase.ACTIVE.matches(record.getStatus())) {
+                return record;
+            }
+        }
+        return ReleaseStore.super.current(tenantId, track);
+    }
+
+    /**
+     * Deletes a release record and its identity index only when the index still targets the same version and track.
+     *
+     * @param tenantId release tenantId
+     * @param version  release version
+     * @param track    release track
+     * @return deleted release record or {@code null}
+     */
+    @Override
+    public synchronized Release delete(String tenantId, String version, String track) {
+        String currentVersion = currentVersion(tenantId, track);
+        Release existing = find(tenantId, version, track);
+        Release indexed = existing == null || existing.getId() == null ? null
+                : byId(CortexIdentity.tenantId(tenantId), existing.getId());
+        cacheX.remove(key(tenantId, track, version));
+        if (indexed != null && Objects.equals(indexed.getVersion(), version)
+                && Objects.equals(EnumValue.Track.normalize(indexed.getTrack()), EnumValue.Track.normalize(track))) {
+            cacheX.remove(PREFIX + "identity:" + segment(indexed.getTenant_id()) + segment(indexed.getId()));
+        }
+        if (Objects.equals(currentVersion, version)) {
+            cacheX.remove(currentKey(tenantId, track));
+        }
+        return existing;
     }
 
     /**
@@ -127,47 +166,24 @@ public class CacheReleaseStore implements ReleaseStore {
     }
 
     /**
-     * Deletes a release record and its identity index only when the index still targets the same version and track.
+     * Saves or replaces a release record in the cache.
      *
-     * @param tenantId release tenantId
-     * @param version  release version
-     * @param track    release track
-     * @return deleted release record or {@code null}
+     * @param record release record to persist
+     * @return persisted release record
      */
     @Override
-    public synchronized Release delete(String tenantId, String version, String track) {
-        String currentVersion = currentVersion(tenantId, track);
-        Release existing = find(tenantId, version, track);
-        Release indexed = existing == null || existing.getId() == null ? null
-                : byId(CortexIdentity.tenantId(tenantId), existing.getId());
-        cacheX.remove(key(tenantId, track, version));
-        if (indexed != null && Objects.equals(indexed.getVersion(), version)
-                && Objects.equals(EnumValue.Track.normalize(indexed.getTrack()), EnumValue.Track.normalize(track))) {
-            cacheX.remove(PREFIX + "identity:" + segment(indexed.getTenant_id()) + segment(indexed.getId()));
-        }
-        if (Objects.equals(currentVersion, version)) {
-            cacheX.remove(currentKey(tenantId, track));
-        }
-        return existing;
-    }
-
-    /**
-     * Returns the current release from the explicit cache pointer when present.
-     *
-     * @param tenantId release tenantId
-     * @param track    release track
-     * @return current release record or {@code null}
-     */
-    @Override
-    public Release current(String tenantId, String track) {
-        String version = currentVersion(tenantId, track);
-        if (version != null && !version.isBlank()) {
-            Release record = find(tenantId, version, track);
-            if (record != null && EnumValue.Phase.ACTIVE.matches(record.getStatus())) {
-                return record;
-            }
-        }
-        return ReleaseStore.super.current(tenantId, track);
+    public synchronized Release save(Release record) {
+        Release prepared = normalize(record);
+        cacheX.write(
+                key(prepared.getTenant_id(), prepared.getTrack(), prepared.getVersion()),
+                JsonKit.toJsonString(prepared),
+                0L);
+        if (prepared.getId() != null)
+            cacheX.write(
+                    PREFIX + "identity:" + segment(prepared.getTenant_id()) + segment(prepared.getId()),
+                    JsonKit.toJsonString(prepared),
+                    0L);
+        return prepared;
     }
 
     /**
@@ -202,6 +218,43 @@ public class CacheReleaseStore implements ReleaseStore {
     }
 
     /**
+     * Builds the cache key that stores the current version pointer.
+     *
+     * @param tenantId release tenantId
+     * @param track    release track
+     * @return current pointer cache key
+     */
+    private String currentKey(String tenantId, String track) {
+        return PREFIX + "current:" + CortexIdentity.tenantKey(tenantId) + Symbol.COLON
+                + segment(EnumValue.Track.normalize(track));
+    }
+
+    /**
+     * Reads the tenant-scoped current version pointer.
+     *
+     * @param tenantId tenant owning the current pointer
+     * @param track    release track to normalize and query
+     * @return current version identifier, or null when absent
+     */
+    private String currentVersion(String tenantId, String track) {
+        Object value = cacheX.read(currentKey(tenantId, track));
+        return value == null ? null : value.toString();
+    }
+
+    /**
+     * Builds the cache key for one release record.
+     *
+     * @param tenantId release tenantId
+     * @param track    release track
+     * @param version  release version
+     * @return release cache key
+     */
+    private String key(String tenantId, String track, String version) {
+        return PREFIX + CortexIdentity.tenantKey(tenantId) + Symbol.COLON + segment(EnumValue.Track.normalize(track))
+                + Symbol.COLON + segment(version);
+    }
+
+    /**
      * Normalizes required release fields before persistence.
      *
      * @param record raw release record
@@ -224,31 +277,6 @@ public class CacheReleaseStore implements ReleaseStore {
     }
 
     /**
-     * Builds the cache key for one release record.
-     *
-     * @param tenantId release tenantId
-     * @param track    release track
-     * @param version  release version
-     * @return release cache key
-     */
-    private String key(String tenantId, String track, String version) {
-        return PREFIX + CortexIdentity.tenantKey(tenantId) + Symbol.COLON + segment(EnumValue.Track.normalize(track))
-                + Symbol.COLON + segment(version);
-    }
-
-    /**
-     * Builds the cache key that stores the current version pointer.
-     *
-     * @param tenantId release tenantId
-     * @param track    release track
-     * @return current pointer cache key
-     */
-    private String currentKey(String tenantId, String track) {
-        return PREFIX + "current:" + CortexIdentity.tenantKey(tenantId) + Symbol.COLON
-                + segment(EnumValue.Track.normalize(track));
-    }
-
-    /**
      * Encodes one required coordinate without delimiter collisions.
      *
      * @param value required nonblank version coordinate
@@ -260,34 +288,6 @@ public class CacheReleaseStore implements ReleaseStore {
             throw new IllegalArgumentException("Version coordinate is required");
         }
         return value.length() + Symbol.COLON + value;
-    }
-
-    /**
-     * Reads the tenant-scoped current version pointer.
-     *
-     * @param tenantId tenant owning the current pointer
-     * @param track    release track to normalize and query
-     * @return current version identifier, or null when absent
-     */
-    private String currentVersion(String tenantId, String track) {
-        Object value = cacheX.read(currentKey(tenantId, track));
-        return value == null ? null : value.toString();
-    }
-
-    /**
-     * Reads an exact release cache identity without a version scan.
-     *
-     * @param tenant  owning tenant
-     * @param release exact identity
-     * @return detached cached record or absent
-     */
-    @Override
-    public Release byId(String tenant, String release) {
-        Object raw = cacheX.read(PREFIX + "identity:" + segment(CortexIdentity.tenantId(tenant)) + segment(release));
-        Release record = raw instanceof String json ? JsonKit.toPojo(json, Release.class) : null;
-        if (record != null && (!tenant.equals(record.getTenant_id()) || !release.equals(record.getId())))
-            throw new IllegalStateException("Release cache identity mismatch");
-        return record;
     }
 
 }

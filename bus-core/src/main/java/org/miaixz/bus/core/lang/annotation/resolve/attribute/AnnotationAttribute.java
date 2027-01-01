@@ -48,11 +48,15 @@ public interface AnnotationAttribute {
     Annotation getAnnotation();
 
     /**
-     * Returns the method corresponding to the annotation attribute.
+     * Returns the annotation of the specified type on the attribute.
      *
-     * @return The method corresponding to the annotation attribute
+     * @param <T>            The annotation type
+     * @param annotationType The annotation type
+     * @return The annotation object, or {@code null} if not present
      */
-    Method getAttribute();
+    default <T extends Annotation> T getAnnotation(final Class<T> annotationType) {
+        return getAttribute().getAnnotation(annotationType);
+    }
 
     /**
      * Returns the annotation class declaring this attribute.
@@ -64,12 +68,28 @@ public interface AnnotationAttribute {
     }
 
     /**
+     * Returns the method corresponding to the annotation attribute.
+     *
+     * @return The method corresponding to the annotation attribute
+     */
+    Method getAttribute();
+
+    /**
      * Returns the attribute name.
      *
      * @return The attribute name
      */
     default String getAttributeName() {
         return getAttribute().getName();
+    }
+
+    /**
+     * Returns the attribute type.
+     *
+     * @return The attribute type
+     */
+    default Class<?> getAttributeType() {
+        return getAttribute().getReturnType();
     }
 
     /**
@@ -87,26 +107,6 @@ public interface AnnotationAttribute {
      * @return {@code true} if the attribute value equals its default value
      */
     boolean isValueEquivalentToDefaultValue();
-
-    /**
-     * Returns the attribute type.
-     *
-     * @return The attribute type
-     */
-    default Class<?> getAttributeType() {
-        return getAttribute().getReturnType();
-    }
-
-    /**
-     * Returns the annotation of the specified type on the attribute.
-     *
-     * @param <T>            The annotation type
-     * @param annotationType The annotation type
-     * @return The annotation object, or {@code null} if not present
-     */
-    default <T extends Annotation> T getAnnotation(final Class<T> annotationType) {
-        return getAttribute().getAnnotation(annotationType);
-    }
 
     /**
      * Returns whether this annotation attribute is wrapped by a {@link WrappedAnnotationAttribute}.

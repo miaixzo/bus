@@ -46,17 +46,6 @@ final class HttpCacheKey {
     }
 
     /**
-     * Builds a full cache key.
-     *
-     * @param request request whose method, URL, and selected header values identify the entry
-     * @param vary    response Vary header value, or null or blank when no request headers vary the entry
-     * @return base key followed by a hash separator and the encoded Vary-selected request headers
-     */
-    static String key(final HttpRequest request, final String vary) {
-        return baseKey(request) + Symbol.HASH + varyDigest(request, vary);
-    }
-
-    /**
      * Builds a base cache key without vary values.
      *
      * @param request request containing a non-null method and URL
@@ -67,6 +56,17 @@ final class HttpCacheKey {
                 request.method() != null && request.url() != null,
                 () -> new ValidateException("HTTP request must contain method and URL"));
         return request.method().value() + Symbol.AT + request.url().toUri();
+    }
+
+    /**
+     * Builds a full cache key.
+     *
+     * @param request request whose method, URL, and selected header values identify the entry
+     * @param vary    response Vary header value, or null or blank when no request headers vary the entry
+     * @return base key followed by a hash separator and the encoded Vary-selected request headers
+     */
+    static String key(final HttpRequest request, final String vary) {
+        return baseKey(request) + Symbol.HASH + varyDigest(request, vary);
     }
 
     /**

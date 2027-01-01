@@ -93,49 +93,6 @@ public class EventListenerBridge implements EventObserver {
     }
 
     /**
-     * Creates a bridge.
-     *
-     * @param listener non-null callback receiver
-     * @return observer that invokes generic and marker-specific listener callbacks
-     * @throws ValidateException if {@code listener} is {@code null}
-     */
-    public static EventListenerBridge of(final Listener listener) {
-        return new EventListenerBridge(listener);
-    }
-
-    /**
-     * Returns current markers mapped to a listener callback name.
-     *
-     * @param callbackName case-insensitive callback name to trim and resolve
-     * @return immutable marker list currently routed to the named callback
-     * @throws ValidateException if the name is blank or unknown
-     */
-    public static List<ObservationMarker> markers(final String callbackName) {
-        if (StringKit.isBlank(callbackName)) {
-            throw new ValidateException("Event callback must be non-blank");
-        }
-        final String normalizedCallback = StringKit.toLowerCase(StringKit.trim(callbackName));
-        final List<ObservationMarker> markers = CALLBACK_MARKERS.get(normalizedCallback);
-        if (markers == null) {
-            throw new ValidateException("Unknown event callback: " + callbackName);
-        }
-        return markers;
-    }
-
-    /**
-     * Invokes one listener callback while suppressing runtime callback failures.
-     *
-     * @param task callback invocation to run
-     */
-    private static void invoke(final RunnableX task) {
-        try {
-            FunctionKit.runUnwrapped(task);
-        } catch (final RuntimeException ignored) {
-            // Observer callbacks must never change protocol execution.
-        }
-    }
-
-    /**
      * Dispatches an observation event first to the generic callback and then to marker-specific callbacks.
      * <p>
      * A null event is ignored. Runtime failures from each callback are isolated independently so later callbacks still
@@ -193,24 +150,75 @@ public class EventListenerBridge implements EventObserver {
     }
 
     /**
+     * Returns current markers mapped to a listener callback name.
+     *
+     * @param callbackName case-insensitive callback name to trim and resolve
+     * @return immutable marker list currently routed to the named callback
+     * @throws ValidateException if the name is blank or unknown
+     */
+    public static List<ObservationMarker> markers(final String callbackName) {
+        if (StringKit.isBlank(callbackName)) {
+            throw new ValidateException("Event callback must be non-blank");
+        }
+        final String normalizedCallback = StringKit.toLowerCase(StringKit.trim(callbackName));
+        final List<ObservationMarker> markers = CALLBACK_MARKERS.get(normalizedCallback);
+        if (markers == null) {
+            throw new ValidateException("Unknown event callback: " + callbackName);
+        }
+        return markers;
+    }
+
+    /**
+     * Creates a bridge.
+     *
+     * @param listener non-null callback receiver
+     * @return observer that invokes generic and marker-specific listener callbacks
+     * @throws ValidateException if {@code listener} is {@code null}
+     */
+    public static EventListenerBridge of(final Listener listener) {
+        return new EventListenerBridge(listener);
+    }
+
+    /**
+     * Invokes one listener callback while suppressing runtime callback failures.
+     *
+     * @param task callback invocation to run
+     */
+    private static void invoke(final RunnableX task) {
+        try {
+            FunctionKit.runUnwrapped(task);
+        } catch (final RuntimeException ignored) {
+            // Observer callbacks must never change protocol execution.
+        }
+    }
+
+    /**
      * Event listener callbacks receiving current event payloads.
      */
     public interface Listener {
 
         /**
-         * Receives every event before marker-specific callbacks are invoked.
+         * Receives a conditional cache validation that reused cached body data.
          *
-         * @param event observed event
+         * @param event conditional cache hit event
          */
-        default void event(final FabricEvent event) {
+        default void cacheConditionalHit(final FabricEvent event) {
         }
 
         /**
-         * Receives the beginning of a call execution.
+         * Receives a cache lookup that satisfied the request.
          *
-         * @param event call start event
+         * @param event cache hit event
          */
-        default void callStart(final FabricEvent event) {
+        default void cacheHit(final FabricEvent event) {
+        }
+
+        /**
+         * Receives a cache lookup that required the network.
+         *
+         * @param event cache miss event
+         */
+        default void cacheMiss(final FabricEvent event) {
         }
 
         /**
@@ -231,36 +239,19 @@ public class EventListenerBridge implements EventObserver {
         }
 
         /**
-         * Receives the start of host resolution.
+         * Receives the beginning of a call execution.
          *
-         * @param event DNS start event
+         * @param event call start event
          */
-        default void dnsStart(final FabricEvent event) {
+        default void callStart(final FabricEvent event) {
         }
 
         /**
-         * Receives successful host resolution.
+         * Receives session or stream close events.
          *
-         * @param event DNS completion event
+         * @param event close event
          */
-        default void dnsEnd(final FabricEvent event) {
-        }
-
-        /**
-         * Receives failed host resolution and the associated cause.
-         *
-         * @param event DNS failure event
-         * @param cause failure cause
-         */
-        default void dnsFailed(final FabricEvent event, final Throwable cause) {
-        }
-
-        /**
-         * Receives the start of a transport connection attempt.
-         *
-         * @param event connection start event
-         */
-        default void connectStart(final FabricEvent event) {
+        default void close(final FabricEvent event) {
         }
 
         /**
@@ -281,11 +272,133 @@ public class EventListenerBridge implements EventObserver {
         }
 
         /**
-         * Receives the start of a TLS handshake.
+         * Receives a connection lease handed to a protocol exchange.
          *
-         * @param event secure connection start event
+         * @param event connection acquired event
          */
-        default void secureConnectStart(final FabricEvent event) {
+        default void connectionAcquired(final FabricEvent event) {
+        }
+
+        /**
+         * Receives a connection lease returned to the registry or closed.
+         *
+         * @param event connection released event
+         */
+        default void connectionReleased(final FabricEvent event) {
+        }
+
+        /**
+         * Receives the start of a transport connection attempt.
+         *
+         * @param event connection start event
+         */
+        default void connectStart(final FabricEvent event) {
+        }
+
+        /**
+         * Receives successful host resolution.
+         *
+         * @param event DNS completion event
+         */
+        default void dnsEnd(final FabricEvent event) {
+        }
+
+        /**
+         * Receives failed host resolution and the associated cause.
+         *
+         * @param event DNS failure event
+         * @param cause failure cause
+         */
+        default void dnsFailed(final FabricEvent event, final Throwable cause) {
+        }
+
+        /**
+         * Receives the start of host resolution.
+         *
+         * @param event DNS start event
+         */
+        default void dnsStart(final FabricEvent event) {
+        }
+
+        /**
+         * Receives every event before marker-specific callbacks are invoked.
+         *
+         * @param event observed event
+         */
+        default void event(final FabricEvent event) {
+        }
+
+        /**
+         * Receives generic failures that do not map to a narrower callback.
+         *
+         * @param event failure event
+         * @param cause failure cause
+         */
+        default void failure(final FabricEvent event, final Throwable cause) {
+        }
+
+        /**
+         * Receives completion of request body writing.
+         *
+         * @param event request-body completion event
+         */
+        default void requestBodyEnd(final FabricEvent event) {
+        }
+
+        /**
+         * Receives the point immediately before request body bytes are written.
+         *
+         * @param event request-body start event
+         */
+        default void requestBodyStart(final FabricEvent event) {
+        }
+
+        /**
+         * Receives completion of request header writing.
+         *
+         * @param event request-header completion event
+         */
+        default void requestHeadersEnd(final FabricEvent event) {
+        }
+
+        /**
+         * Receives the point immediately before request headers are written.
+         *
+         * @param event request-header start event
+         */
+        default void requestHeadersStart(final FabricEvent event) {
+        }
+
+        /**
+         * Receives completion of response body consumption.
+         *
+         * @param event response-body completion event
+         */
+        default void responseBodyEnd(final FabricEvent event) {
+        }
+
+        /**
+         * Receives the point immediately before response body bytes are consumed.
+         *
+         * @param event response-body start event
+         */
+        default void responseBodyStart(final FabricEvent event) {
+        }
+
+        /**
+         * Receives completion of response header reading.
+         *
+         * @param event response-header completion event
+         */
+        default void responseHeadersEnd(final FabricEvent event) {
+        }
+
+        /**
+         * Receives the point immediately before response headers are read.
+         *
+         * @param event response-header start event
+         */
+        default void responseHeadersStart(final FabricEvent event) {
         }
 
         /**
@@ -306,124 +419,11 @@ public class EventListenerBridge implements EventObserver {
         }
 
         /**
-         * Receives the point immediately before request headers are written.
+         * Receives the start of a TLS handshake.
          *
-         * @param event request-header start event
+         * @param event secure connection start event
          */
-        default void requestHeadersStart(final FabricEvent event) {
-        }
-
-        /**
-         * Receives completion of request header writing.
-         *
-         * @param event request-header completion event
-         */
-        default void requestHeadersEnd(final FabricEvent event) {
-        }
-
-        /**
-         * Receives the point immediately before request body bytes are written.
-         *
-         * @param event request-body start event
-         */
-        default void requestBodyStart(final FabricEvent event) {
-        }
-
-        /**
-         * Receives completion of request body writing.
-         *
-         * @param event request-body completion event
-         */
-        default void requestBodyEnd(final FabricEvent event) {
-        }
-
-        /**
-         * Receives the point immediately before response headers are read.
-         *
-         * @param event response-header start event
-         */
-        default void responseHeadersStart(final FabricEvent event) {
-        }
-
-        /**
-         * Receives completion of response header reading.
-         *
-         * @param event response-header completion event
-         */
-        default void responseHeadersEnd(final FabricEvent event) {
-        }
-
-        /**
-         * Receives the point immediately before response body bytes are consumed.
-         *
-         * @param event response-body start event
-         */
-        default void responseBodyStart(final FabricEvent event) {
-        }
-
-        /**
-         * Receives completion of response body consumption.
-         *
-         * @param event response-body completion event
-         */
-        default void responseBodyEnd(final FabricEvent event) {
-        }
-
-        /**
-         * Receives a cache lookup that satisfied the request.
-         *
-         * @param event cache hit event
-         */
-        default void cacheHit(final FabricEvent event) {
-        }
-
-        /**
-         * Receives a cache lookup that required the network.
-         *
-         * @param event cache miss event
-         */
-        default void cacheMiss(final FabricEvent event) {
-        }
-
-        /**
-         * Receives a conditional cache validation that reused cached body data.
-         *
-         * @param event conditional cache hit event
-         */
-        default void cacheConditionalHit(final FabricEvent event) {
-        }
-
-        /**
-         * Receives a connection lease handed to a protocol exchange.
-         *
-         * @param event connection acquired event
-         */
-        default void connectionAcquired(final FabricEvent event) {
-        }
-
-        /**
-         * Receives a connection lease returned to the registry or closed.
-         *
-         * @param event connection released event
-         */
-        default void connectionReleased(final FabricEvent event) {
-        }
-
-        /**
-         * Receives session or stream close events.
-         *
-         * @param event close event
-         */
-        default void close(final FabricEvent event) {
-        }
-
-        /**
-         * Receives generic failures that do not map to a narrower callback.
-         *
-         * @param event failure event
-         * @param cause failure cause
-         */
-        default void failure(final FabricEvent event, final Throwable cause) {
+        default void secureConnectStart(final FabricEvent event) {
         }
 
     }

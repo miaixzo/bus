@@ -43,15 +43,6 @@ public class RawCodec implements FrameCodec {
     }
 
     /**
-     * Creates a raw codec.
-     *
-     * @return new stateless raw codec
-     */
-    public static RawCodec create() {
-        return new RawCodec();
-    }
-
-    /**
      * Decodes all input bytes as one frame.
      *
      * @param input non-null buffer consumed in full when it contains bytes
@@ -104,6 +95,15 @@ public class RawCodec implements FrameCodec {
     @Override
     public void reset() {
         // Stateless.
+    }
+
+    /**
+     * Creates a raw codec.
+     *
+     * @return new stateless raw codec
+     */
+    public static RawCodec create() {
+        return new RawCodec();
     }
 
 }

@@ -139,42 +139,6 @@ public class Scheduler implements Serializable {
     }
 
     /**
-     * Sets a custom thread pool. When using a custom thread pool, consider whether the execution threads should be
-     * daemon threads.
-     *
-     * @param threadExecutor The custom thread pool.
-     * @return this {@link Scheduler} instance.
-     * @throws CrontabException if the scheduler is already started.
-     */
-    public Scheduler setThreadExecutor(final ExecutorService threadExecutor) throws CrontabException {
-        lock.lock();
-        try {
-            checkStarted();
-            this.threadExecutor = threadExecutor;
-        } finally {
-            lock.unlock();
-        }
-        return this;
-    }
-
-    /**
-     * Sets whether to support second matching in cron expressions. Defaults to false.
-     *
-     * @param isMatchSecond {@code true} to enable, {@code false} to disable.
-     * @return this {@link Scheduler} instance.
-     */
-    public Scheduler setMatchSecond(final boolean isMatchSecond) {
-        lock.lock();
-        try {
-            checkStarted();
-            this.config.setMatchSecond(isMatchSecond);
-        } finally {
-            lock.unlock();
-        }
-        return this;
-    }
-
-    /**
      * Adds a task listener.
      *
      * @param listener The {@link TaskListener} to add.
@@ -188,6 +152,123 @@ public class Scheduler implements Serializable {
             lock.unlock();
         }
         return this;
+    }
+
+    /**
+     * Clears all tasks from the scheduler.
+     *
+     * @return this {@link Scheduler} instance.
+     */
+    public Scheduler clear() {
+        int before = this.repertoire == null ? 0 : this.repertoire.size();
+        Logger.info(
+                true,
+                "Tempus",
+                "Scheduler task table reset started: beforeCount={}, triggerQueue={}",
+                before,
+                this.config.isUseTriggerQueue());
+        this.repertoire = CrontabFactory.of(this.config);
+        Logger.info(
+                false,
+                "Tempus",
+                "Scheduler task table reset completed: beforeCount={}, afterCount={}",
+                before,
+                this.repertoire.size());
+        return this;
+    }
+
+    /**
+     * Removes a task by its ID.
+     *
+     * @param id The ID of the task to remove.
+     * @return this {@link Scheduler} instance.
+     */
+    public Scheduler deschedule(final String id) {
+        descheduleWithStatus(id);
+        return this;
+    }
+
+    /**
+     * Removes a task by its ID and returns whether the removal was successful.
+     *
+     * @param id The ID of the task to remove.
+     * @return {@code true} if the task was found and removed, {@code false} otherwise.
+     */
+    public boolean descheduleWithStatus(final String id) {
+        Logger.info(true, "Tempus", "Scheduler task deschedule started: taskId={}", id);
+        boolean removed = this.repertoire.remove(id);
+        Logger.info(
+                false,
+                "Tempus",
+                "Scheduler task deschedule completed: taskId={}, removed={}, taskCount={}",
+                id,
+                removed,
+                this.repertoire.size());
+        return removed;
+    }
+
+    /**
+     * Executes scheduled tasks from the task table that match the timestamp.
+     *
+     * @param millis Millisecond timestamp.
+     */
+    public void execute(final long millis) {
+        Logger.debug(
+                true,
+                "Tempus",
+                "Scheduler immediate execution started: millis={}, taskCount={}",
+                millis,
+                this.repertoire.size());
+        this.repertoire.execute(this, millis);
+        Logger.debug(false, "Tempus", "Scheduler immediate execution completed: millis={}", millis);
+    }
+
+    /**
+     * Gets the {@link CronPattern} for a given task ID.
+     *
+     * @param id The task ID.
+     * @return The {@link CronPattern}, or {@code null} if not found.
+     */
+    public CronPattern getPattern(final String id) {
+        return this.repertoire.getPattern(id);
+    }
+
+    /**
+     * Gets the task table. Note: This returns a direct reference, not a copy. Modifications to the returned object will
+     * affect the scheduler.
+     *
+     * @return The task table ({@link Repertoire}).
+     */
+    public Repertoire getRepertoire() {
+        return this.repertoire;
+    }
+
+    /**
+     * Gets the {@link Crontab} for a given task ID.
+     *
+     * @param id The task ID.
+     * @return The {@link Crontab}, or {@code null} if not found.
+     */
+    public Crontab getTask(final String id) {
+        return this.repertoire.getTask(id);
+    }
+
+    /**
+     * Checks if the scheduler has any tasks.
+     *
+     * @return {@code true} if there are no tasks, {@code false} otherwise.
+     */
+    public boolean isEmpty() {
+        return this.repertoire.isEmpty();
+    }
+
+    /**
+     * Checks if the scheduler is started.
+     *
+     * @return {@code true} if started, {@code false} otherwise.
+     */
+    public boolean isStarted() {
+        return this.started;
     }
 
     /**
@@ -347,92 +428,39 @@ public class Scheduler implements Serializable {
     }
 
     /**
-     * Removes a task by its ID.
+     * Sets whether to support second matching in cron expressions. Defaults to false.
      *
-     * @param id The ID of the task to remove.
+     * @param isMatchSecond {@code true} to enable, {@code false} to disable.
      * @return this {@link Scheduler} instance.
      */
-    public Scheduler deschedule(final String id) {
-        descheduleWithStatus(id);
+    public Scheduler setMatchSecond(final boolean isMatchSecond) {
+        lock.lock();
+        try {
+            checkStarted();
+            this.config.setMatchSecond(isMatchSecond);
+        } finally {
+            lock.unlock();
+        }
         return this;
     }
 
     /**
-     * Removes a task by its ID and returns whether the removal was successful.
+     * Sets a custom thread pool. When using a custom thread pool, consider whether the execution threads should be
+     * daemon threads.
      *
-     * @param id The ID of the task to remove.
-     * @return {@code true} if the task was found and removed, {@code false} otherwise.
-     */
-    public boolean descheduleWithStatus(final String id) {
-        Logger.info(true, "Tempus", "Scheduler task deschedule started: taskId={}", id);
-        boolean removed = this.repertoire.remove(id);
-        Logger.info(
-                false,
-                "Tempus",
-                "Scheduler task deschedule completed: taskId={}, removed={}, taskCount={}",
-                id,
-                removed,
-                this.repertoire.size());
-        return removed;
-    }
-
-    /**
-     * Updates the cron pattern for an existing task.
-     *
-     * @param id      The ID of the task to update.
-     * @param pattern The new {@link CronPattern}.
+     * @param threadExecutor The custom thread pool.
      * @return this {@link Scheduler} instance.
+     * @throws CrontabException if the scheduler is already started.
      */
-    public Scheduler updatePattern(final String id, final CronPattern pattern) {
-        Logger.info(true, "Tempus", "Scheduler task pattern update started: taskId={}, pattern={}", id, pattern);
-        boolean updated = this.repertoire.updatePattern(id, pattern);
-        Logger.info(
-                false,
-                "Tempus",
-                "Scheduler task pattern update completed: taskId={}, pattern={}, updated={}",
-                id,
-                pattern,
-                updated);
+    public Scheduler setThreadExecutor(final ExecutorService threadExecutor) throws CrontabException {
+        lock.lock();
+        try {
+            checkStarted();
+            this.threadExecutor = threadExecutor;
+        } finally {
+            lock.unlock();
+        }
         return this;
-    }
-
-    /**
-     * Gets the task table. Note: This returns a direct reference, not a copy. Modifications to the returned object will
-     * affect the scheduler.
-     *
-     * @return The task table ({@link Repertoire}).
-     */
-    public Repertoire getRepertoire() {
-        return this.repertoire;
-    }
-
-    /**
-     * Gets the {@link CronPattern} for a given task ID.
-     *
-     * @param id The task ID.
-     * @return The {@link CronPattern}, or {@code null} if not found.
-     */
-    public CronPattern getPattern(final String id) {
-        return this.repertoire.getPattern(id);
-    }
-
-    /**
-     * Gets the {@link Crontab} for a given task ID.
-     *
-     * @param id The task ID.
-     * @return The {@link Crontab}, or {@code null} if not found.
-     */
-    public Crontab getTask(final String id) {
-        return this.repertoire.getTask(id);
-    }
-
-    /**
-     * Checks if the scheduler has any tasks.
-     *
-     * @return {@code true} if there are no tasks, {@code false} otherwise.
-     */
-    public boolean isEmpty() {
-        return this.repertoire.isEmpty();
     }
 
     /**
@@ -442,38 +470,6 @@ public class Scheduler implements Serializable {
      */
     public int size() {
         return this.repertoire.size();
-    }
-
-    /**
-     * Clears all tasks from the scheduler.
-     *
-     * @return this {@link Scheduler} instance.
-     */
-    public Scheduler clear() {
-        int before = this.repertoire == null ? 0 : this.repertoire.size();
-        Logger.info(
-                true,
-                "Tempus",
-                "Scheduler task table reset started: beforeCount={}, triggerQueue={}",
-                before,
-                this.config.isUseTriggerQueue());
-        this.repertoire = CrontabFactory.of(this.config);
-        Logger.info(
-                false,
-                "Tempus",
-                "Scheduler task table reset completed: beforeCount={}, afterCount={}",
-                before,
-                this.repertoire.size());
-        return this;
-    }
-
-    /**
-     * Checks if the scheduler is started.
-     *
-     * @return {@code true} if started, {@code false} otherwise.
-     */
-    public boolean isStarted() {
-        return this.started;
     }
 
     /**
@@ -596,19 +592,23 @@ public class Scheduler implements Serializable {
     }
 
     /**
-     * Executes scheduled tasks from the task table that match the timestamp.
+     * Updates the cron pattern for an existing task.
      *
-     * @param millis Millisecond timestamp.
+     * @param id      The ID of the task to update.
+     * @param pattern The new {@link CronPattern}.
+     * @return this {@link Scheduler} instance.
      */
-    public void execute(final long millis) {
-        Logger.debug(
-                true,
+    public Scheduler updatePattern(final String id, final CronPattern pattern) {
+        Logger.info(true, "Tempus", "Scheduler task pattern update started: taskId={}, pattern={}", id, pattern);
+        boolean updated = this.repertoire.updatePattern(id, pattern);
+        Logger.info(
+                false,
                 "Tempus",
-                "Scheduler immediate execution started: millis={}, taskCount={}",
-                millis,
-                this.repertoire.size());
-        this.repertoire.execute(this, millis);
-        Logger.debug(false, "Tempus", "Scheduler immediate execution completed: millis={}", millis);
+                "Scheduler task pattern update completed: taskId={}, pattern={}, updated={}",
+                id,
+                pattern,
+                updated);
+        return this;
     }
 
     /**

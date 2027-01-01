@@ -41,7 +41,7 @@ import org.miaixz.bus.image.nimble.codec.ImageWriterFactory.ImageWriterParam;
 import org.miaixz.bus.image.nimble.extend.ImageWriterExtension;
 
 /**
- * Represents the LdapImageWriterConfiguration type.
+ * LDAP configuration extension for device-specific image-writer factories and their parameters.
  *
  * @author Kimi Liu
  */
@@ -57,78 +57,6 @@ public class LdapImageWriterConfiguration extends LdapDicomConfigurationExtensio
      */
     public LdapImageWriterConfiguration() {
         // No initialization required.
-    }
-
-    /**
-     * Stores the childs.
-     *
-     * @param diffs    the diffs.
-     * @param deviceDN the device dn.
-     * @param device   the device.
-     * @throws NamingException if the operation cannot be completed.
-     */
-    @Override
-    protected void storeChilds(ConfigurationChanges diffs, String deviceDN, Device device) throws NamingException {
-        ImageWriterExtension ext = device.getDeviceExtension(ImageWriterExtension.class);
-        if (ext != null)
-            store(diffs, deviceDN, ext.getImageWriterFactory());
-    }
-
-    /**
-     * Executes the dn of operation.
-     *
-     * @param tsuid          the tsuid.
-     * @param imageWritersDN the image writers dn.
-     * @return the operation result.
-     */
-    private String dnOf(String tsuid, String imageWritersDN) {
-        return LdapBuilder.dnOf("dicomTransferSyntax", tsuid, imageWritersDN);
-    }
-
-    /**
-     * Executes the store operation.
-     *
-     * @param diffs    the diffs.
-     * @param deviceDN the device dn.
-     * @param factory  the factory.
-     * @throws NamingException if the operation cannot be completed.
-     */
-    private void store(ConfigurationChanges diffs, String deviceDN, ImageWriterFactory factory) throws NamingException {
-        String imageWritersDN = CN_IMAGE_WRITER_FACTORY + deviceDN;
-        config.createSubcontext(
-                imageWritersDN,
-                LdapBuilder.attrs("dcmImageWriterFactory", "cn", "Image Writer Factory"));
-        for (Entry<String, ImageWriterParam> entry : factory.getEntries()) {
-            String tsuid = entry.getKey();
-            ConfigurationChanges.ModifiedObject ldapObj1 = ConfigurationChanges
-                    .addModifiedObjectIfVerbose(diffs, imageWritersDN, ConfigurationChanges.ChangeType.C);
-            config.createSubcontext(
-                    dnOf(tsuid, imageWritersDN),
-                    storeTo(ldapObj1, tsuid, entry.getValue(), new BasicAttributes(true)));
-        }
-    }
-
-    /**
-     * Stores the to.
-     *
-     * @param ldapObj the ldap obj.
-     * @param tsuid   the tsuid.
-     * @param param   the param.
-     * @param attrs   the attrs.
-     * @return the operation result.
-     */
-    private Attributes storeTo(
-            ConfigurationChanges.ModifiedObject ldapObj,
-            String tsuid,
-            ImageWriterParam param,
-            Attributes attrs) {
-        attrs.put("objectclass", "dcmImageWriter");
-        attrs.put("dicomTransferSyntax", tsuid);
-        attrs.put("dcmIIOFormatName", param.formatName);
-        LdapBuilder.storeNotNullOrDef(ldapObj, attrs, "dcmJavaClassName", param.className, null);
-        LdapBuilder.storeNotNullOrDef(ldapObj, attrs, "dcmPatchJPEGLS", param.patchJPEGLS, null);
-        LdapBuilder.storeNotEmpty(ldapObj, attrs, "dcmImageWriteParam", param.getImageWriteParams());
-        return attrs;
     }
 
     /**
@@ -196,6 +124,32 @@ public class LdapImageWriterConfiguration extends LdapDicomConfigurationExtensio
     }
 
     /**
+     * Stores the childs.
+     *
+     * @param diffs    the diffs.
+     * @param deviceDN the device dn.
+     * @param device   the device.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    @Override
+    protected void storeChilds(ConfigurationChanges diffs, String deviceDN, Device device) throws NamingException {
+        ImageWriterExtension ext = device.getDeviceExtension(ImageWriterExtension.class);
+        if (ext != null)
+            store(diffs, deviceDN, ext.getImageWriterFactory());
+    }
+
+    /**
+     * Executes the dn of operation.
+     *
+     * @param tsuid          the tsuid.
+     * @param imageWritersDN the image writers dn.
+     * @return the operation result.
+     */
+    private String dnOf(String tsuid, String imageWritersDN) {
+        return LdapBuilder.dnOf("dicomTransferSyntax", tsuid, imageWritersDN);
+    }
+
+    /**
      * Executes the merge operation.
      *
      * @param diffs          the diffs.
@@ -241,6 +195,29 @@ public class LdapImageWriterConfiguration extends LdapDicomConfigurationExtensio
     }
 
     /**
+     * Executes the store operation.
+     *
+     * @param diffs    the diffs.
+     * @param deviceDN the device dn.
+     * @param factory  the factory.
+     * @throws NamingException if the operation cannot be completed.
+     */
+    private void store(ConfigurationChanges diffs, String deviceDN, ImageWriterFactory factory) throws NamingException {
+        String imageWritersDN = CN_IMAGE_WRITER_FACTORY + deviceDN;
+        config.createSubcontext(
+                imageWritersDN,
+                LdapBuilder.attrs("dcmImageWriterFactory", "cn", "Image Writer Factory"));
+        for (Entry<String, ImageWriterParam> entry : factory.getEntries()) {
+            String tsuid = entry.getKey();
+            ConfigurationChanges.ModifiedObject ldapObj1 = ConfigurationChanges
+                    .addModifiedObjectIfVerbose(diffs, imageWritersDN, ConfigurationChanges.ChangeType.C);
+            config.createSubcontext(
+                    dnOf(tsuid, imageWritersDN),
+                    storeTo(ldapObj1, tsuid, entry.getValue(), new BasicAttributes(true)));
+        }
+    }
+
+    /**
      * Stores the diffs.
      *
      * @param ldapObj   the ldap obj.
@@ -264,6 +241,29 @@ public class LdapImageWriterConfiguration extends LdapDicomConfigurationExtensio
                 prevParam.getImageWriteParams(),
                 param.getImageWriteParams());
         return mods;
+    }
+
+    /**
+     * Stores the to.
+     *
+     * @param ldapObj the ldap obj.
+     * @param tsuid   the tsuid.
+     * @param param   the param.
+     * @param attrs   the attrs.
+     * @return the operation result.
+     */
+    private Attributes storeTo(
+            ConfigurationChanges.ModifiedObject ldapObj,
+            String tsuid,
+            ImageWriterParam param,
+            Attributes attrs) {
+        attrs.put("objectclass", "dcmImageWriter");
+        attrs.put("dicomTransferSyntax", tsuid);
+        attrs.put("dcmIIOFormatName", param.formatName);
+        LdapBuilder.storeNotNullOrDef(ldapObj, attrs, "dcmJavaClassName", param.className, null);
+        LdapBuilder.storeNotNullOrDef(ldapObj, attrs, "dcmPatchJPEGLS", param.patchJPEGLS, null);
+        LdapBuilder.storeNotEmpty(ldapObj, attrs, "dcmImageWriteParam", param.getImageWriteParams());
+        return attrs;
     }
 
 }

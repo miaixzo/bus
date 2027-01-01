@@ -74,73 +74,6 @@ public class VisibleHandler<T> extends ScopedProviderHandler<T, VisibleConfig, V
     }
 
     /**
-     * Returns the property scope key used to resolve visible configuration.
-     *
-     * @return the property scope key
-     */
-    @Override
-    protected String scope() {
-        return Args.VISIBLE_KEY;
-    }
-
-    /**
-     * Captures the current thread-local visible configuration override.
-     *
-     * @return the captured configuration, or {@code null} when no override is active
-     */
-    @Override
-    protected VisibleConfig capture() {
-        Context.MapperConfig context = Context.getMapperConfig();
-        return context != null ? context.getVisible() : null;
-    }
-
-    /**
-     * Returns the visible provider contract.
-     *
-     * @return the visible provider contract type
-     */
-    @Override
-    protected Class<VisibleProvider> type() {
-        return VisibleProvider.class;
-    }
-
-    /**
-     * Returns whether visible configuration requires a visible provider.
-     *
-     * @return {@code true}
-     */
-    @Override
-    protected boolean requiresProvider() {
-        return true;
-    }
-
-    /**
-     * Resolves visible configuration from properties for a specific datasource.
-     *
-     * @param datasourceKey the datasource key
-     * @param properties    the properties
-     * @param provider      the visible provider
-     * @return the visible configuration
-     */
-    @Override
-    protected VisibleConfig resolve(String datasourceKey, Properties properties, VisibleProvider provider) {
-        if (provider == null) {
-            return null;
-        }
-        String sharedPrefix = Args.SHARED_KEY + Symbol.DOT + Args.VISIBLE_KEY + Symbol.DOT;
-        String dsPrefix = datasourceKey + Symbol.DOT + Args.VISIBLE_KEY + Symbol.DOT;
-
-        String ignore = properties.getProperty(
-                dsPrefix + Args.PROP_IGNORE,
-                properties.getProperty(sharedPrefix + Args.PROP_IGNORE, Normal.EMPTY));
-
-        List<String> ignoreTables = StringKit.isNotEmpty(ignore) ? Arrays.stream(ignore.split(Symbol.COMMA))
-                .map(String::trim).filter(ObjectKit::isNotEmpty).collect(Collectors.toList()) : Collections.emptyList();
-
-        return VisibleConfig.builder().provider(provider).ignore(ignoreTables).build();
-    }
-
-    /**
      * Returns the execution order for the visible handler in the mapper interceptor chain.
      *
      * @return the handler order value
@@ -231,6 +164,73 @@ public class VisibleHandler<T> extends ScopedProviderHandler<T, VisibleConfig, V
         }
 
         return true;
+    }
+
+    /**
+     * Captures the current thread-local visible configuration override.
+     *
+     * @return the captured configuration, or {@code null} when no override is active
+     */
+    @Override
+    protected VisibleConfig capture() {
+        Context.MapperConfig context = Context.getMapperConfig();
+        return context != null ? context.getVisible() : null;
+    }
+
+    /**
+     * Returns whether visible configuration requires a visible provider.
+     *
+     * @return {@code true}
+     */
+    @Override
+    protected boolean requiresProvider() {
+        return true;
+    }
+
+    /**
+     * Resolves visible configuration from properties for a specific datasource.
+     *
+     * @param datasourceKey the datasource key
+     * @param properties    the properties
+     * @param provider      the visible provider
+     * @return the visible configuration
+     */
+    @Override
+    protected VisibleConfig resolve(String datasourceKey, Properties properties, VisibleProvider provider) {
+        if (provider == null) {
+            return null;
+        }
+        String sharedPrefix = Args.SHARED_KEY + Symbol.DOT + Args.VISIBLE_KEY + Symbol.DOT;
+        String dsPrefix = datasourceKey + Symbol.DOT + Args.VISIBLE_KEY + Symbol.DOT;
+
+        String ignore = properties.getProperty(
+                dsPrefix + Args.PROP_IGNORE,
+                properties.getProperty(sharedPrefix + Args.PROP_IGNORE, Normal.EMPTY));
+
+        List<String> ignoreTables = StringKit.isNotEmpty(ignore) ? Arrays.stream(ignore.split(Symbol.COMMA))
+                .map(String::trim).filter(ObjectKit::isNotEmpty).collect(Collectors.toList()) : Collections.emptyList();
+
+        return VisibleConfig.builder().provider(provider).ignore(ignoreTables).build();
+    }
+
+    /**
+     * Returns the property scope key used to resolve visible configuration.
+     *
+     * @return the property scope key
+     */
+    @Override
+    protected String scope() {
+        return Args.VISIBLE_KEY;
+    }
+
+    /**
+     * Returns the visible provider contract.
+     *
+     * @return the visible provider contract type
+     */
+    @Override
+    protected Class<VisibleProvider> type() {
+        return VisibleProvider.class;
     }
 
 }

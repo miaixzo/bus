@@ -43,6 +43,14 @@ bus-shade 是一个功能强大的 Java 工具包，提供全面的 JAR 加密�
 </dependency>
 ```
 
+### 可执行归档的构建要求
+
+构建本模块需要包含 `jdeps` 的 JDK。Maven 在 `process-classes` 阶段分析启动器依赖，将排序后的类路径写入
+`META-INF/bus-shade-launcher.idx`。加载应用前，启动器只需从 `bus-crypto` 引入 `Holder.class` 即可调用平台加密引擎，
+无需随启动器打包自定义提供程序。
+JVM 和 Native 打包器使用同一份启动类清单，须同时保留清单及其对应的类资源。独立 Native 打包器还需启用全部字符集和 JAR URL 协议。
+输入归档中，可执行清单应位于与启动器同名的类之前。相同字节的启动类只写入一次，内容冲突时终止打包。
+
 ## 📝 使用示例
 
 ### 示例 1: 加密 Spring Boot JAR (标准模式)

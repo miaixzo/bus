@@ -56,23 +56,6 @@ public class MethodLookupFactory implements LookupFactory {
     }
 
     /**
-     * Attempts to find the {@code privateLookupIn(Class, MethodHandles.Lookup)} method using reflection. This method is
-     * available from JDK 9 onwards.
-     *
-     * @return The {@link Method} object for {@code privateLookupIn}.
-     * @throws IllegalStateException if the {@code privateLookupIn} method is not found.
-     */
-    private static Method createJdk9PrivateLookupInMethod() {
-        try {
-            return MethodHandles.class.getMethod("privateLookupIn", Class.class, MethodHandles.Lookup.class);
-        } catch (final NoSuchMethodException e) {
-            // This likely means the JDK version is below 9.
-            throw new IllegalStateException(
-                    "There is no 'privateLookupIn(Class, Lookup)' method in java.lang.invoke.MethodHandles.", e);
-        }
-    }
-
-    /**
      * Obtains a {@link MethodHandles.Lookup} instance with private access capabilities for the specified caller class.
      * This method uses the {@code privateLookupIn} method (available from JDK 9+) to achieve the necessary access.
      *
@@ -91,6 +74,23 @@ public class MethodLookupFactory implements LookupFactory {
             throw new InternalException(e);
         } catch (final InvocationTargetException e) {
             throw new InternalException(e.getTargetException());
+        }
+    }
+
+    /**
+     * Attempts to find the {@code privateLookupIn(Class, MethodHandles.Lookup)} method using reflection. This method is
+     * available from JDK 9 onwards.
+     *
+     * @return The {@link Method} object for {@code privateLookupIn}.
+     * @throws IllegalStateException if the {@code privateLookupIn} method is not found.
+     */
+    private static Method createJdk9PrivateLookupInMethod() {
+        try {
+            return MethodHandles.class.getMethod("privateLookupIn", Class.class, MethodHandles.Lookup.class);
+        } catch (final NoSuchMethodException e) {
+            // This likely means the JDK version is below 9.
+            throw new IllegalStateException(
+                    "There is no 'privateLookupIn(Class, Lookup)' method in java.lang.invoke.MethodHandles.", e);
         }
     }
 

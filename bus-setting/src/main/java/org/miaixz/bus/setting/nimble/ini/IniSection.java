@@ -32,13 +32,6 @@ import org.miaixz.bus.setting.magic.ProxyList;
 public interface IniSection extends ProxyList<IniProperty>, IniElement {
 
     /**
-     * toString, with all iniProperties value.
-     *
-     * @return string with properties value.
-     */
-    String toPropertiesString();
-
-    /**
      * get IniProperty list. will copy a new list.
      *
      * @return list.
@@ -53,9 +46,21 @@ public interface IniSection extends ProxyList<IniProperty>, IniElement {
      */
     List<IniProperty> getList(SupplierX<List<IniProperty>> listSupplier);
 
+    /**
+     * Returns whether this {@code IniSection} is empty.
+     *
+     * @return {@code true} if this {@code IniSection} holds no elements or content
+     */
     @Override
     default boolean isEmpty() {
         return ProxyList.super.isEmpty();
     }
+
+    /**
+     * toString, with all iniProperties value.
+     *
+     * @return string with properties value.
+     */
+    String toPropertiesString();
 
 }

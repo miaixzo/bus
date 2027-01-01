@@ -21,6 +21,12 @@ package org.miaixz.bus.opencv.img_hash;
 
 /**
  * An image hash algorithm based on color moments.
+ * <p>
+ * Use create() to obtain a native algorithm instance, then the inherited compute() and compare() methods to generate or
+ * compare hashes. Hash parameters and comparison metrics are algorithm-specific; Algorithm registers the native binding
+ * handle for cleanup.
+ *
+ * @author Kimi Liu
  */
 public class ColorMomentHash extends ImgHashBase {
 
@@ -45,7 +51,7 @@ public class ColorMomentHash extends ImgHashBase {
     }
 
     /**
-     * Creates a configured ColorMomentHash instance using the supplied options.
+     * Creates a native ColorMomentHash image-hash algorithm.
      *
      * @return a new {@code ColorMomentHash} wrapper configured with the selected options
      */

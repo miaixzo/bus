@@ -51,6 +51,15 @@ public class BootPropertiesLauncher extends PropertiesLauncher {
     }
 
     /**
+     * Launches the Spring Boot application using the arguments processed by the internal {@link Launcher}.
+     *
+     * @throws Exception If an error occurs during the launch process.
+     */
+    public void launch() throws Exception {
+        launch(launcher.args);
+    }
+
+    /**
      * The main entry point for launching the Spring Boot application with security features.
      *
      * @param args Command-line arguments.
@@ -72,15 +81,6 @@ public class BootPropertiesLauncher extends PropertiesLauncher {
     protected ClassLoader createClassLoader(Collection<URL> urls) throws Exception {
         return new BootClassLoader(urls.toArray(new URL[0]), getClass().getClassLoader(),
                 this.launcher.decryptorProvider, this.launcher.encryptorProvider, this.launcher.key);
-    }
-
-    /**
-     * Launches the Spring Boot application using the arguments processed by the internal {@link Launcher}.
-     *
-     * @throws Exception If an error occurs during the launch process.
-     */
-    public void launch() throws Exception {
-        launch(launcher.args);
     }
 
 }

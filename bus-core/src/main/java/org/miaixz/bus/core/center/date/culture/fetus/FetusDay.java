@@ -88,26 +88,6 @@ public class FetusDay extends Tradition {
     }
 
     /**
-     * Creates a {@code FetusDay} instance from a {@link LunarDay}.
-     *
-     * @param lunarDay The LunarDay.
-     * @return A new {@code FetusDay} instance.
-     */
-    public static FetusDay fromLunarDay(LunarDay lunarDay) {
-        return new FetusDay(lunarDay);
-    }
-
-    /**
-     * Creates a {@code FetusDay} instance from a {@link SixtyCycleDay}.
-     *
-     * @param sixtyCycleDay The SixtyCycleDay.
-     * @return A new {@code FetusDay} instance.
-     */
-    public static FetusDay fromSixtyCycleDay(SixtyCycleDay sixtyCycleDay) {
-        return new FetusDay(sixtyCycleDay);
-    }
-
-    /**
      * Gets the name of the Fetus God, including its location and direction.
      *
      * @return The name of the Fetus God.
@@ -140,12 +120,23 @@ public class FetusDay extends Tradition {
     }
 
     /**
-     * Gets the side (inside or outside) of the Fetus God.
+     * Creates a {@code FetusDay} instance from a {@link LunarDay}.
      *
-     * @return 0 for inside, 1 for outside.
+     * @param lunarDay The LunarDay.
+     * @return A new {@code FetusDay} instance.
      */
-    public int getSide() {
-        return side;
+    public static FetusDay fromLunarDay(LunarDay lunarDay) {
+        return new FetusDay(lunarDay);
+    }
+
+    /**
+     * Creates a {@code FetusDay} instance from a {@link SixtyCycleDay}.
+     *
+     * @param sixtyCycleDay The SixtyCycleDay.
+     * @return A new {@code FetusDay} instance.
+     */
+    public static FetusDay fromSixtyCycleDay(SixtyCycleDay sixtyCycleDay) {
+        return new FetusDay(sixtyCycleDay);
     }
 
     /**
@@ -158,6 +149,15 @@ public class FetusDay extends Tradition {
     }
 
     /**
+     * Gets the Fetus God associated with Earthly Branches.
+     *
+     * @return The {@link FetusEarthBranch} instance.
+     */
+    public FetusEarthBranch getFetusEarthBranch() {
+        return fetusEarthBranch;
+    }
+
+    /**
      * Gets the Fetus God associated with Heavenly Stems.
      *
      * @return The {@link FetusHeavenStem} instance.
@@ -167,12 +167,12 @@ public class FetusDay extends Tradition {
     }
 
     /**
-     * Gets the Fetus God associated with Earthly Branches.
+     * Gets the side (inside or outside) of the Fetus God.
      *
-     * @return The {@link FetusEarthBranch} instance.
+     * @return 0 for inside, 1 for outside.
      */
-    public FetusEarthBranch getFetusEarthBranch() {
-        return fetusEarthBranch;
+    public int getSide() {
+        return side;
     }
 
 }

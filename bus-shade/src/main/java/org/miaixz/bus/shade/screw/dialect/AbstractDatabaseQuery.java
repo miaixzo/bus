@@ -71,6 +71,18 @@ public abstract class AbstractDatabaseQuery implements DatabaseQuery {
     }
 
     /**
+     * Retrieves the primary keys for a table. This method is not supported in the abstract class and must be
+     * implemented by subclasses.
+     *
+     * @return A list of primary keys.
+     * @throws InternalException always, as this method is not implemented in the base class.
+     */
+    @Override
+    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
+        throw new InternalException(Builder.NOT_SUPPORTED);
+    }
+
+    /**
      * Safely closes a {@link ResultSet} resource.
      *
      * @param rs The {@link ResultSet} to close.
@@ -153,41 +165,6 @@ public abstract class AbstractDatabaseQuery implements DatabaseQuery {
     }
 
     /**
-     * Retrieves a database connection using a thread-safe, double-checked locking pattern. If the connection is null or
-     * closed, a new one is obtained from the data source.
-     *
-     * @return A valid {@link Connection} object.
-     * @throws InternalException if a {@link SQLException} occurs while getting the connection.
-     */
-    private Connection getConnection() throws InternalException {
-        try {
-            if (connection != null && !connection.isClosed()) {
-                return connection;
-            }
-            synchronized (AbstractDatabaseQuery.class) {
-                if (connection == null || connection.isClosed()) {
-                    this.connection = this.getDataSource().getConnection();
-                    Logger.debug(
-                            false,
-                            "Shade",
-                            "Database connection opened: dataSourceClass={}",
-                            this.getDataSource().getClass().getName());
-                }
-            }
-            return this.connection;
-        } catch (SQLException e) {
-            Logger.warn(
-                    false,
-                    "Shade",
-                    e,
-                    "Database connection open failed: dataSourceClass={}, exception={}",
-                    this.getDataSource().getClass().getName(),
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
      * Retrieves the catalog name for this database connection.
      *
      * @return The catalog name, or {@code null} if it is blank.
@@ -206,6 +183,27 @@ public abstract class AbstractDatabaseQuery implements DatabaseQuery {
                     "Shade",
                     e,
                     "Database catalog read failed: queryClass={}, exception={}",
+                    getClass().getName(),
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Retrieves the {@link DatabaseMetaData} for this database connection.
+     *
+     * @return The {@link DatabaseMetaData} object.
+     * @throws InternalException if a {@link SQLException} occurs.
+     */
+    protected DatabaseMetaData getMetaData() throws InternalException {
+        try {
+            return this.getConnection().getMetaData();
+        } catch (SQLException e) {
+            Logger.warn(
+                    false,
+                    "Shade",
+                    e,
+                    "Database metadata read failed: queryClass={}, exception={}",
                     getClass().getName(),
                     e.getClass().getSimpleName());
             throw new InternalException(e);
@@ -247,50 +245,6 @@ public abstract class AbstractDatabaseQuery implements DatabaseQuery {
     }
 
     /**
-     * Verifies the existence of the schema from the data source, particularly for databases like CacheDB.
-     *
-     * @param dataSource The {@link DataSource} to use for verification.
-     * @return The schema name if it exists; otherwise, {@code null}.
-     * @throws SQLException if a database access error occurs.
-     */
-    private String verifySchema(DataSource dataSource) throws SQLException {
-        String schema = dataSource.getConnection().getSchema();
-
-        ResultSet resultSet = this.getConnection().getMetaData().getSchemas();
-        while (resultSet.next()) {
-            int columnCount = resultSet.getMetaData().getColumnCount();
-            for (int i = 1; i <= columnCount; i++) {
-                String columnValue = resultSet.getString(i);
-                if (StringKit.isNotBlank(columnValue) && columnValue.contains(schema)) {
-                    return schema;
-                }
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Retrieves the {@link DatabaseMetaData} for this database connection.
-     *
-     * @return The {@link DatabaseMetaData} object.
-     * @throws InternalException if a {@link SQLException} occurs.
-     */
-    protected DatabaseMetaData getMetaData() throws InternalException {
-        try {
-            return this.getConnection().getMetaData();
-        } catch (SQLException e) {
-            Logger.warn(
-                    false,
-                    "Shade",
-                    e,
-                    "Database metadata read failed: queryClass={}, exception={}",
-                    getClass().getName(),
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
      * Creates a {@link PreparedStatement} for the given SQL string.
      *
      * @param sql The SQL query string.
@@ -315,15 +269,61 @@ public abstract class AbstractDatabaseQuery implements DatabaseQuery {
     }
 
     /**
-     * Retrieves the primary keys for a table. This method is not supported in the abstract class and must be
-     * implemented by subclasses.
+     * Retrieves a database connection using a thread-safe, double-checked locking pattern. If the connection is null or
+     * closed, a new one is obtained from the data source.
      *
-     * @return A list of primary keys.
-     * @throws InternalException always, as this method is not implemented in the base class.
+     * @return A valid {@link Connection} object.
+     * @throws InternalException if a {@link SQLException} occurs while getting the connection.
      */
-    @Override
-    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
-        throw new InternalException(Builder.NOT_SUPPORTED);
+    private Connection getConnection() throws InternalException {
+        try {
+            if (connection != null && !connection.isClosed()) {
+                return connection;
+            }
+            synchronized (AbstractDatabaseQuery.class) {
+                if (connection == null || connection.isClosed()) {
+                    this.connection = this.getDataSource().getConnection();
+                    Logger.debug(
+                            false,
+                            "Shade",
+                            "Database connection opened: dataSourceClass={}",
+                            this.getDataSource().getClass().getName());
+                }
+            }
+            return this.connection;
+        } catch (SQLException e) {
+            Logger.warn(
+                    false,
+                    "Shade",
+                    e,
+                    "Database connection open failed: dataSourceClass={}, exception={}",
+                    this.getDataSource().getClass().getName(),
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Verifies the existence of the schema from the data source, particularly for databases like CacheDB.
+     *
+     * @param dataSource The {@link DataSource} to use for verification.
+     * @return The schema name if it exists; otherwise, {@code null}.
+     * @throws SQLException if a database access error occurs.
+     */
+    private String verifySchema(DataSource dataSource) throws SQLException {
+        String schema = dataSource.getConnection().getSchema();
+
+        ResultSet resultSet = this.getConnection().getMetaData().getSchemas();
+        while (resultSet.next()) {
+            int columnCount = resultSet.getMetaData().getColumnCount();
+            for (int i = 1; i <= columnCount; i++) {
+                String columnValue = resultSet.getString(i);
+                if (StringKit.isNotBlank(columnValue) && columnValue.contains(schema)) {
+                    return schema;
+                }
+            }
+        }
+        return null;
     }
 
 }

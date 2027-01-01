@@ -84,6 +84,19 @@ public class VisibleConfig {
     }
 
     /**
+     * Check if a table should be ignored from visibility filtering.
+     *
+     * @param tableName the table name to check
+     * @return true if the table should be ignored, false otherwise
+     */
+    public boolean isIgnore(String tableName) {
+        if (ignore == null || tableName == null) {
+            return false;
+        }
+        return ignore.stream().anyMatch(ignored -> ignored.equalsIgnoreCase(tableName));
+    }
+
+    /**
      * Create a VisibleConfig with visibility provider and default settings.
      *
      * <p>
@@ -99,19 +112,6 @@ public class VisibleConfig {
      */
     public static VisibleConfig of(VisibleProvider provider) {
         return builder().provider(provider).build();
-    }
-
-    /**
-     * Check if a table should be ignored from visibility filtering.
-     *
-     * @param tableName the table name to check
-     * @return true if the table should be ignored, false otherwise
-     */
-    public boolean isIgnore(String tableName) {
-        if (ignore == null || tableName == null) {
-            return false;
-        }
-        return ignore.stream().anyMatch(ignored -> ignored.equalsIgnoreCase(tableName));
     }
 
 }

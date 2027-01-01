@@ -61,78 +61,6 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
     }
 
     /**
-     * Builds the exact ordered capability set enabled by one SCIM Service Provider options value.
-     *
-     * @param options validated SCIM Service Provider options
-     * @return immutable endpoint-accurate manifest
-     */
-    private static Capability.Manifest manifest(final ScimServerOptions options) {
-        final List<Capability<?, ?>> capabilities = new ArrayList<>();
-        capabilities.add(ScimServerScheme.CREATE);
-        capabilities.add(ScimServerScheme.RETRIEVE);
-        capabilities.add(ScimServerScheme.REPLACE);
-        if (options.serviceProviderConfig().patch().supported()) {
-            capabilities.add(ScimServerScheme.PATCH);
-        }
-        capabilities.add(ScimServerScheme.DELETE);
-        capabilities.add(ScimServerScheme.SEARCH_GET);
-        capabilities.add(ScimServerScheme.SEARCH_POST);
-        capabilities.add(ScimServerScheme.BULK);
-        capabilities.add(ScimServerScheme.SERVICE_PROVIDER_CONFIG);
-        capabilities.add(ScimServerScheme.RESOURCE_TYPES);
-        capabilities.add(ScimServerScheme.SCHEMAS);
-        return new Capability.Manifest(capabilities);
-    }
-
-    /**
-     * Returns the SCIM server scheme bound to this driver.
-     *
-     * @return immutable SCIM Service Provider scheme
-     */
-    @Override
-    public ScimServerScheme scheme() {
-        return new ScimServerScheme();
-    }
-
-    /**
-     * Narrows generic Source options to SCIM server options.
-     *
-     * @param options generic Source options
-     * @return validated SCIM server options
-     */
-    @Override
-    public ScimServerOptions require(final Options<?> options) {
-        if (options instanceof ScimServerOptions value) {
-            return value;
-        }
-        throw new ValidateException("SCIM server driver requires ScimServerOptions");
-    }
-
-    /**
-     * Declares the external SCIM store binding slot.
-     *
-     * @param source  Source configuration
-     * @param options validated SCIM server options
-     * @return exact project integration slots
-     */
-    @Override
-    public WorkerSlots slots(final Source source, final ScimServerOptions options) {
-        return WorkerSlots.of(WorkerSlots.Slot.BINDING);
-    }
-
-    /**
-     * Declares the security rule required by the SCIM server.
-     *
-     * @param source  Source configuration
-     * @param options validated SCIM server options
-     * @return exact framework dependencies
-     */
-    @Override
-    public Dependencies dependencies(final Source source, final ScimServerOptions options) {
-        return Dependencies.of(Dependencies.Service.POLICIES);
-    }
-
-    /**
      * Consumes typed options, resolves the external store, and assembles an immutable SCIM runtime.
      *
      * @param prepared one-time validated Source graph, Options and dependency declaration
@@ -170,9 +98,79 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
     }
 
     /**
-     * Routes exact SCIM capabilities to the compiled resource-type, Bulk, and discovery services.
+     * Declares the security rule required by the SCIM server.
      *
-     * @author Kimi Liu
+     * @param source  Source configuration
+     * @param options validated SCIM server options
+     * @return exact framework dependencies
+     */
+    @Override
+    public Dependencies dependencies(final Source source, final ScimServerOptions options) {
+        return Dependencies.of(Dependencies.Service.POLICIES);
+    }
+
+    /**
+     * Narrows generic Source options to SCIM server options.
+     *
+     * @param options generic Source options
+     * @return validated SCIM server options
+     */
+    @Override
+    public ScimServerOptions require(final Options<?> options) {
+        if (options instanceof ScimServerOptions value) {
+            return value;
+        }
+        throw new ValidateException("SCIM server driver requires ScimServerOptions");
+    }
+
+    /**
+     * Returns the SCIM server scheme bound to this driver.
+     *
+     * @return immutable SCIM Service Provider scheme
+     */
+    @Override
+    public ScimServerScheme scheme() {
+        return new ScimServerScheme();
+    }
+
+    /**
+     * Declares the external SCIM store binding slot.
+     *
+     * @param source  Source configuration
+     * @param options validated SCIM server options
+     * @return exact project integration slots
+     */
+    @Override
+    public WorkerSlots slots(final Source source, final ScimServerOptions options) {
+        return WorkerSlots.of(WorkerSlots.Slot.BINDING);
+    }
+
+    /**
+     * Builds the exact ordered capability set enabled by one SCIM Service Provider options value.
+     *
+     * @param options validated SCIM Service Provider options
+     * @return immutable endpoint-accurate manifest
+     */
+    private static Capability.Manifest manifest(final ScimServerOptions options) {
+        final List<Capability<?, ?>> capabilities = new ArrayList<>();
+        capabilities.add(ScimServerScheme.CREATE);
+        capabilities.add(ScimServerScheme.RETRIEVE);
+        capabilities.add(ScimServerScheme.REPLACE);
+        if (options.serviceProviderConfig().patch().supported()) {
+            capabilities.add(ScimServerScheme.PATCH);
+        }
+        capabilities.add(ScimServerScheme.DELETE);
+        capabilities.add(ScimServerScheme.SEARCH_GET);
+        capabilities.add(ScimServerScheme.SEARCH_POST);
+        capabilities.add(ScimServerScheme.BULK);
+        capabilities.add(ScimServerScheme.SERVICE_PROVIDER_CONFIG);
+        capabilities.add(ScimServerScheme.RESOURCE_TYPES);
+        capabilities.add(ScimServerScheme.SCHEMAS);
+        return new Capability.Manifest(capabilities);
+    }
+
+    /**
+     * Routes exact SCIM capabilities to the compiled resource-type, Bulk, and discovery services.
      */
     private static final class CompiledServer implements SourceWorker {
 
@@ -242,99 +240,6 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
         }
 
         /**
-         * Tests exact capability request and response class declarations.
-         *
-         * @param capability   candidate capability
-         * @param requestType  required request class
-         * @param responseType required response class
-         * @return whether both declared classes match by identity
-         */
-        private static boolean types(
-                final Capability<?, ?> capability,
-                final Class<?> requestType,
-                final Class<?> responseType) {
-            return capability.requestType() == requestType && capability.responseType() == responseType;
-        }
-
-        /**
-         * Narrows a delegated outcome through the capability's exact response class.
-         *
-         * @param stage        delegated outcome stage
-         * @param responseType exact declared response class
-         * @param <S>          expected success type
-         * @return type-safe delegated outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> narrow(
-                final CompletionStage<? extends Outcome<?>> stage,
-                final Class<S> responseType) {
-            return stage.thenApply(outcome -> switch (outcome) {
-                case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-                case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-                case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-            });
-        }
-
-        /**
-         * Returns a safe rejection for an unavailable or disabled capability.
-         *
-         * @param <S> expected success type
-         * @return completed not-found outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> missing() {
-            return completed(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._404, "SCIM Service Provider capability is not available",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Returns a safe rejection for an incompatible request or declared response class.
-         *
-         * @param <S> expected success type
-         * @return completed bad-request outcome
-         */
-        private static <S> CompletionStage<Outcome<S>> mismatch() {
-            return completed(
-                    Outcome.rejected(
-                            new Outcome.Failure(ErrorCode._400,
-                                    "SCIM Service Provider capability type does not match the request",
-                                    new JsonValue.ObjectValue(Map.of()))));
-        }
-
-        /**
-         * Creates a type-inferred completed outcome stage.
-         *
-         * @param outcome completed outcome
-         * @param <T>     success type
-         * @return completed stage
-         */
-        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-            return CompletableFuture.completedFuture(outcome);
-        }
-
-        /**
-         * Returns the conditional entity tag stored in resource metadata.
-         *
-         * @param common common resource attributes
-         * @return optional exact entity tag
-         */
-        private static Optional<String> version(final Resource.Common common) {
-            final Resource.Meta meta = common.meta().getOrNull();
-            return meta == null ? Optional.empty() : meta.version();
-        }
-
-        /**
-         * Returns the exact options-backed SCIM capability manifest.
-         *
-         * @return immutable capability manifest
-         */
-        @Override
-        public Capability.Manifest manifest() {
-            return manifest;
-        }
-
-        /**
          * Invokes one exact declared SCIM server-role Source capability using only standard protocol models.
          *
          * @param capability exact declared capability object
@@ -387,7 +292,7 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
                                 : Scim.GROUP_SCHEMA.equals(patch.target().resourceType().schema())
                                         ? groups.patch(patch, context, timeout)
                                         : null;
-                return stage == null ? mismatch() : narrow(stage, capability.responseType());
+                return stage == null ? mismatch() : Outcome.narrow(stage, capability.responseType());
             }
             if (capability == ScimServerScheme.DELETE) {
                 if (!types(capability, Resource.Reference.class, Void.class)
@@ -407,68 +312,143 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
                                 : Scim.GROUP_SCHEMA.equals(search.target().resourceType().schema())
                                         ? groups.search(search, context, timeout)
                                         : null;
-                return stage == null ? mismatch() : narrow(stage, capability.responseType());
+                return stage == null ? mismatch() : Outcome.narrow(stage, capability.responseType());
             }
             if (capability == ScimServerScheme.SEARCH_POST) {
                 if (!types(capability, SearchRequest.class, ListResponse.class)
                         || !(request instanceof SearchRequest search)) {
                     return mismatch();
                 }
-                return narrow(resources.search(search, context, timeout), capability.responseType());
+                return Outcome.narrow(resources.search(search, context, timeout), capability.responseType());
             }
             if (capability == ScimServerScheme.BULK) {
                 if (!types(capability, BulkRequest.class, BulkResponse.class)
                         || !(request instanceof BulkRequest bulkRequest)) {
                     return mismatch();
                 }
-                return narrow(bulk.bulk(bulkRequest, context, timeout), capability.responseType());
+                return Outcome.narrow(bulk.bulk(bulkRequest, context, timeout), capability.responseType());
             }
             if (capability == ScimServerScheme.SERVICE_PROVIDER_CONFIG) {
                 if (!types(capability, Void.class, ServiceProviderConfig.class) || request != null) {
                     return mismatch();
                 }
-                return narrow(discovery.serviceProviderConfig(context, timeout), capability.responseType());
+                return Outcome.narrow(discovery.serviceProviderConfig(context, timeout), capability.responseType());
             }
             if (capability == ScimServerScheme.RESOURCE_TYPES) {
                 if (!types(capability, Void.class, ListResponse.class) || request != null) {
                     return mismatch();
                 }
-                return narrow(discovery.resourceTypes(context, timeout), capability.responseType());
+                return Outcome.narrow(discovery.resourceTypes(context, timeout), capability.responseType());
             }
             if (capability == ScimServerScheme.SCHEMAS) {
                 if (!types(capability, Void.class, ListResponse.class) || request != null) {
                     return mismatch();
                 }
-                return narrow(discovery.schemas(context, timeout), capability.responseType());
+                return Outcome.narrow(discovery.schemas(context, timeout), capability.responseType());
             }
             return missing();
         }
 
         /**
-         * Routes one User or Group create/replace request to its typed service.
+         * Returns the exact options-backed SCIM capability manifest.
          *
-         * @param request      standard writable resource
-         * @param operation    selected create or replace operation
+         * @return immutable capability manifest
+         */
+        @Override
+        public Capability.Manifest manifest() {
+            return manifest;
+        }
+
+        /**
+         * Creates a type-inferred completed outcome stage.
+         *
+         * @param outcome completed outcome
+         * @param <T>     success type
+         * @return completed stage
+         */
+        private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+            return CompletableFuture.completedFuture(outcome);
+        }
+
+        /**
+         * Routes one User or Group delete reference to its typed service.
+         *
+         * @param request      standard target reference
+         * @param context      immutable invocation context
+         * @param timeout      shared end-to-end timeout
+         * @param responseType declared Void response class
+         * @param <S>          expected success type
+         * @return delegated typed outcome
+         */
+        private <S> CompletionStage<Outcome<S>> delete(
+                final Resource.Reference request,
+                final Context context,
+                final Timeout timeout,
+                final Class<S> responseType) {
+            final ResourceTarget target = target(request.resourceType(), request.id());
+            final CompletionStage<? extends Outcome<?>> stage = target == null ? null
+                    : Scim.USER_SCHEMA.equals(target.resourceType().schema())
+                            ? users.delete(target, request.version(), context, timeout)
+                            : Scim.GROUP_SCHEMA.equals(target.resourceType().schema())
+                                    ? groups.delete(target, request.version(), context, timeout)
+                                    : null;
+            return stage == null ? mismatch() : Outcome.narrow(stage, responseType);
+        }
+
+        /**
+         * Returns a safe rejection for an incompatible request or declared response class.
+         *
+         * @param <S> expected success type
+         * @return completed bad-request outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> mismatch() {
+            return completed(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._400,
+                                    "SCIM Service Provider capability type does not match the request",
+                                    new JsonValue.ObjectValue(Map.of()))));
+        }
+
+        /**
+         * Returns a safe rejection for an unavailable or disabled capability.
+         *
+         * @param <S> expected success type
+         * @return completed not-found outcome
+         */
+        private static <S> CompletionStage<Outcome<S>> missing() {
+            return completed(
+                    Outcome.rejected(
+                            new Outcome.Failure(ErrorCode._404, "SCIM Service Provider capability is not available",
+                                    new JsonValue.ObjectValue(Map.of()))));
+        }
+
+        /**
+         * Routes one User or Group retrieve reference to its typed service.
+         *
+         * @param request      standard target reference
+         * @param operation    selected retrieve operation
          * @param context      immutable invocation context
          * @param timeout      shared end-to-end timeout
          * @param responseType declared response class
          * @param <S>          expected success type
          * @return delegated typed outcome
          */
-        private <S> CompletionStage<Outcome<S>> resource(
-                final Resource request,
+        private <S> CompletionStage<Outcome<S>> reference(
+                final Resource.Reference request,
                 final Operation operation,
                 final Context context,
                 final Timeout timeout,
                 final Class<S> responseType) {
-            final CompletionStage<? extends Outcome<?>> stage = switch (request) {
-                case User user -> operation == Operation.CREATE ? users.create(user, context, timeout)
-                        : replace(user, context, timeout);
-                case Group group -> operation == Operation.CREATE ? groups.create(group, context, timeout)
-                        : replace(group, context, timeout);
-                default -> null;
-            };
-            return stage == null ? mismatch() : narrow(stage, responseType);
+            if (operation != Operation.RETRIEVE) {
+                return mismatch();
+            }
+            final ResourceTarget target = target(request.resourceType(), request.id());
+            final CompletionStage<? extends Outcome<?>> stage = target == null ? null
+                    : Scim.USER_SCHEMA.equals(target.resourceType().schema()) ? users.retrieve(target, context, timeout)
+                            : Scim.GROUP_SCHEMA.equals(target.resourceType().schema())
+                                    ? groups.retrieve(target, context, timeout)
+                                    : null;
+            return stage == null ? mismatch() : Outcome.narrow(stage, responseType);
         }
 
         /**
@@ -501,57 +481,30 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
         }
 
         /**
-         * Routes one User or Group retrieve reference to its typed service.
+         * Routes one User or Group create/replace request to its typed service.
          *
-         * @param request      standard target reference
-         * @param operation    selected retrieve operation
+         * @param request      standard writable resource
+         * @param operation    selected create or replace operation
          * @param context      immutable invocation context
          * @param timeout      shared end-to-end timeout
          * @param responseType declared response class
          * @param <S>          expected success type
          * @return delegated typed outcome
          */
-        private <S> CompletionStage<Outcome<S>> reference(
-                final Resource.Reference request,
+        private <S> CompletionStage<Outcome<S>> resource(
+                final Resource request,
                 final Operation operation,
                 final Context context,
                 final Timeout timeout,
                 final Class<S> responseType) {
-            if (operation != Operation.RETRIEVE) {
-                return mismatch();
-            }
-            final ResourceTarget target = target(request.resourceType(), request.id());
-            final CompletionStage<? extends Outcome<?>> stage = target == null ? null
-                    : Scim.USER_SCHEMA.equals(target.resourceType().schema()) ? users.retrieve(target, context, timeout)
-                            : Scim.GROUP_SCHEMA.equals(target.resourceType().schema())
-                                    ? groups.retrieve(target, context, timeout)
-                                    : null;
-            return stage == null ? mismatch() : narrow(stage, responseType);
-        }
-
-        /**
-         * Routes one User or Group delete reference to its typed service.
-         *
-         * @param request      standard target reference
-         * @param context      immutable invocation context
-         * @param timeout      shared end-to-end timeout
-         * @param responseType declared Void response class
-         * @param <S>          expected success type
-         * @return delegated typed outcome
-         */
-        private <S> CompletionStage<Outcome<S>> delete(
-                final Resource.Reference request,
-                final Context context,
-                final Timeout timeout,
-                final Class<S> responseType) {
-            final ResourceTarget target = target(request.resourceType(), request.id());
-            final CompletionStage<? extends Outcome<?>> stage = target == null ? null
-                    : Scim.USER_SCHEMA.equals(target.resourceType().schema())
-                            ? users.delete(target, request.version(), context, timeout)
-                            : Scim.GROUP_SCHEMA.equals(target.resourceType().schema())
-                                    ? groups.delete(target, request.version(), context, timeout)
-                                    : null;
-            return stage == null ? mismatch() : narrow(stage, responseType);
+            final CompletionStage<? extends Outcome<?>> stage = switch (request) {
+                case User user -> operation == Operation.CREATE ? users.create(user, context, timeout)
+                        : replace(user, context, timeout);
+                case Group group -> operation == Operation.CREATE ? groups.create(group, context, timeout)
+                        : replace(group, context, timeout);
+                default -> null;
+            };
+            return stage == null ? mismatch() : Outcome.narrow(stage, responseType);
         }
 
         /**
@@ -567,9 +520,33 @@ public class ScimServerDriver implements ProtocolDriver<ScimServerOptions> {
         }
 
         /**
-         * Enumerates the two resource operations sharing the typed resource router.
+         * Tests exact capability request and response class declarations.
          *
-         * @author Kimi Liu
+         * @param capability   candidate capability
+         * @param requestType  required request class
+         * @param responseType required response class
+         * @return whether both declared classes match by identity
+         */
+        private static boolean types(
+                final Capability<?, ?> capability,
+                final Class<?> requestType,
+                final Class<?> responseType) {
+            return capability.requestType() == requestType && capability.responseType() == responseType;
+        }
+
+        /**
+         * Returns the conditional entity tag stored in resource metadata.
+         *
+         * @param common common resource attributes
+         * @return optional exact entity tag
+         */
+        private static Optional<String> version(final Resource.Common common) {
+            final Resource.Meta meta = common.meta().getOrNull();
+            return meta == null ? Optional.empty() : meta.version();
+        }
+
+        /**
+         * Enumerates the two resource operations sharing the typed resource router.
          */
         private enum Operation {
             /**

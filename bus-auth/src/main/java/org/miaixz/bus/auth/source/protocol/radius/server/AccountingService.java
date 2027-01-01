@@ -32,6 +32,7 @@ import org.miaixz.bus.auth.worker.loader.SecretLoader;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -88,121 +89,6 @@ public class AccountingService {
         this.handler = Assert.notNull(handler, "RADIUS Accounting handler must not be null");
         this.services = Assert.notNull(services, "RADIUS Accounting execution services must not be null");
         this.authenticator = Assert.notNull(authenticator, "RADIUS Accounting authenticator must not be null");
-    }
-
-    /**
-     * Enforces required NAS and Acct-Status-Type fields and RFC 2866/3579 forbidden Attributes.
-     *
-     * @param request decoded Accounting request
-     * @return whether the Attribute sequence satisfies the base Accounting profile
-     */
-    private static boolean validAttributes(final AccountingRequest request) {
-        final boolean nas = has(request, Radius.Attributes.NAS_IP_ADDRESS)
-                || has(request, Radius.Attributes.NAS_IDENTIFIER);
-        final long statuses = request.attributes().stream()
-                .filter(
-                        attribute -> attribute.type().value() == Radius.Attributes.ACCT_STATUS_TYPE
-                                && attribute.value().length == 4)
-                .count();
-        final boolean messageAuthenticatorForbidden = request.header() instanceof RadiusPacket.LegacyHeader
-                && has(request, Radius.Attributes.MESSAGE_AUTHENTICATOR);
-        final boolean forbidden = has(request, Radius.Attributes.USER_PASSWORD)
-                || has(request, Radius.Attributes.CHAP_PASSWORD) || has(request, Radius.Attributes.REPLY_MESSAGE)
-                || has(request, Radius.Attributes.STATE) || has(request, Radius.Attributes.EAP_MESSAGE)
-                || messageAuthenticatorForbidden;
-        return nas && statuses == 1 && !forbidden;
-    }
-
-    /**
-     * Removes RFC 9765 invalid Message-Authenticator Attributes before client resolution and accounting processing.
-     *
-     * @param request RADIUS/1.1 Accounting request
-     * @return sanitized request with the original Token
-     */
-    private static AccountingRequest sanitize(final AccountingRequest request) {
-        return new AccountingRequest(request.header(), request.attributes().stream()
-                .filter(attribute -> attribute.type().value() != Radius.Attributes.MESSAGE_AUTHENTICATOR).toList());
-    }
-
-    /**
-     * Replaces response Proxy-State with all request Proxy-State Attributes in request order.
-     *
-     * @param response handler response
-     * @param request  matching request
-     * @return standard correlated Accounting-Response
-     */
-    private static AccountingResponse proxyState(final AccountingResponse response, final AccountingRequest request) {
-        final ArrayList<RadiusAttribute> attributes = new ArrayList<>();
-        response.attributes().stream().filter(attribute -> attribute.type().value() != Radius.Attributes.PROXY_STATE)
-                .forEach(attributes::add);
-        request.attributes().stream().filter(attribute -> attribute.type().value() == Radius.Attributes.PROXY_STATE)
-                .forEach(attributes::add);
-        return new AccountingResponse(response.header(), attributes);
-    }
-
-    /**
-     * Tests whether a packet contains one Attribute Type.
-     *
-     * @param packet packet to inspect
-     * @param type   unsigned Attribute Type
-     * @return whether at least one occurrence exists
-     */
-    private static boolean has(final RadiusPacket packet, final int type) {
-        return packet.attributes().stream().anyMatch(attribute -> attribute.type().value() == type);
-    }
-
-    /**
-     * Converts a missing asynchronous Outcome into an operational failure.
-     *
-     * @param outcome     candidate outcome
-     * @param description safe missing-value description
-     * @param <T>         success value type
-     * @return non-null outcome
-     */
-    private static <T> Outcome<T> safe(final Outcome<T> outcome, final String description) {
-        return outcome == null ? Outcome.failed(failure(ErrorCode._503, description)) : outcome;
-    }
-
-    /**
-     * Creates a protocol-invalid silent-discard rejection.
-     *
-     * @param description safe fixed description
-     * @return completed rejection stage
-     */
-    private static CompletionStage<Outcome<AccountingResponse>> discard(final String description) {
-        return completed(Outcome.rejected(failure(ErrorCode._400, description)));
-    }
-
-    /**
-     * Creates an operational silent-discard failure.
-     *
-     * @param description safe fixed description
-     * @return completed failure stage
-     */
-    private static CompletionStage<Outcome<AccountingResponse>> unavailable(final String description) {
-        return completed(Outcome.failed(failure(ErrorCode._503, description)));
-    }
-
-    /**
-     * Creates a safe Bus failure without packet data or secrets.
-     *
-     * @param error       existing Bus error
-     * @param description fixed non-sensitive description
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors error, final String description) {
-        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates an already completed stage.
-     *
-     * @param outcome completed value
-     * @param <T>     success value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -306,39 +192,35 @@ public class AccountingService {
     }
 
     /**
-     * Invokes durable external accounting after all request security checks.
+     * Creates an already completed stage.
      *
-     * @param request validated Accounting request
-     * @param client  resolved client
-     * @param context context carrying verified client id
-     * @param timeout operation timeout
-     * @return handler response stage
+     * @param outcome completed value
+     * @param <T>     success value type
+     * @return completed stage
      */
-    private CompletionStage<Outcome<AccountingResponse>> invokeHandler(
-            final AccountingRequest request,
-            final RadiusRequestHandler.Client client,
-            final Context context,
-            final Timeout timeout) {
-        final CompletionStage<Outcome<AccountingResponse>> stage;
-        try {
-            stage = handler.accounting(sourceId, client, request, context, timeout);
-        } catch (RuntimeException exception) {
-            return unavailable("RADIUS Accounting handler failed");
-        }
-        if (stage == null) {
-            return unavailable("RADIUS Accounting handler returned no stage");
-        }
-        return stage.thenCompose(outcome -> switch (safe(outcome, "RADIUS Accounting handler returned no outcome")) {
-            case Outcome.Succeeded<AccountingResponse> succeeded -> finish(
-                    succeeded.value(),
-                    request,
-                    client,
-                    context,
-                    timeout);
-            case Outcome.Rejected<AccountingResponse> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<AccountingResponse> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a protocol-invalid silent-discard rejection.
+     *
+     * @param description safe fixed description
+     * @return completed rejection stage
+     */
+    private static CompletionStage<Outcome<AccountingResponse>> discard(final String description) {
+        return completed(Outcome.rejected(failure(ErrorCode._400, description)));
+    }
+
+    /**
+     * Creates a safe Bus failure without packet data or secrets.
+     *
+     * @param error       existing Bus error
+     * @param description fixed non-sensitive description
+     * @return closed failure value
+     */
+    private static Outcome.Failure failure(final Errors error, final String description) {
+        return new Outcome.Failure(error, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**
@@ -382,41 +264,66 @@ public class AccountingService {
     }
 
     /**
-     * Uses and closes one independent Accounting response-signing lease.
+     * Tests whether a packet contains one Attribute Type.
      *
-     * @param response correlated response
-     * @param request  matching request
-     * @param lease    new response-signing lease
-     * @return signed Accounting outcome
+     * @param packet packet to inspect
+     * @param type   unsigned Attribute Type
+     * @return whether at least one occurrence exists
      */
-    private Outcome<AccountingResponse> sign(
-            final AccountingResponse response,
-            final AccountingRequest request,
-            final SecretLease lease) {
-        if (lease == null) {
-            return Outcome.failed(failure(ErrorCode._503, "RADIUS Accounting response secret lease is missing"));
-        }
-        try (lease) {
-            return Outcome.succeeded((AccountingResponse) authenticator.authenticateResponse(response, request, lease));
-        }
+    private static boolean has(final RadiusPacket packet, final int type) {
+        return packet.attributes().stream().anyMatch(attribute -> attribute.type().value() == type);
     }
 
     /**
-     * Validates version policy and the trusted TLS boundary required for RADIUS/1.1.
+     * Invokes durable external accounting after all request security checks.
      *
-     * @param request Accounting request
-     * @param context invocation context
-     * @return whether transport and header may be processed
+     * @param request validated Accounting request
+     * @param client  resolved client
+     * @param context context carrying verified client id
+     * @param timeout operation timeout
+     * @return handler response stage
      */
-    private boolean validTransport(final AccountingRequest request, final Context context) {
-        if (!options.versions().contains(request.header().version())) {
-            return false;
+    private CompletionStage<Outcome<AccountingResponse>> invokeHandler(
+            final AccountingRequest request,
+            final RadiusRequestHandler.Client client,
+            final Context context,
+            final Timeout timeout) {
+        final CompletionStage<Outcome<AccountingResponse>> stage;
+        try {
+            stage = handler.accounting(sourceId, client, request, context, timeout);
+        } catch (RuntimeException exception) {
+            return unavailable("RADIUS Accounting handler failed");
         }
-        if (request.header().version() == RadiusPacket.Version.RADIUS_1_0) {
-            return true;
+        if (stage == null) {
+            return unavailable("RADIUS Accounting handler returned no stage");
         }
-        return context.network().connection().isPresent()
-                && context.network().connection().getOrThrow().transport() == Endpoint.Transport.RADIUS_TLS;
+        return stage.thenCompose(outcome -> switch (safe(outcome, "RADIUS Accounting handler returned no outcome")) {
+            case Outcome.Succeeded<AccountingResponse> succeeded -> finish(
+                    succeeded.value(),
+                    request,
+                    client,
+                    context,
+                    timeout);
+            case Outcome.Rejected<AccountingResponse> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<AccountingResponse> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
+    /**
+     * Replaces response Proxy-State with all request Proxy-State Attributes in request order.
+     *
+     * @param response handler response
+     * @param request  matching request
+     * @return standard correlated Accounting-Response
+     */
+    private static AccountingResponse proxyState(final AccountingResponse response, final AccountingRequest request) {
+        final ArrayList<RadiusAttribute> attributes = new ArrayList<>();
+        response.attributes().stream().filter(attribute -> attribute.type().value() != Radius.Attributes.PROXY_STATE)
+                .forEach(attributes::add);
+        request.attributes().stream().filter(attribute -> attribute.type().value() == Radius.Attributes.PROXY_STATE)
+                .forEach(attributes::add);
+        return new AccountingResponse(response.header(), attributes);
     }
 
     /**
@@ -440,6 +347,100 @@ public class AccountingService {
             return completed(
                     Outcome.failed(failure(ErrorCode._503, "RADIUS Accounting shared-secret resolution failed")));
         }
+    }
+
+    /**
+     * Converts a missing asynchronous Outcome into an operational failure.
+     *
+     * @param outcome     candidate outcome
+     * @param description safe missing-value description
+     * @param <T>         success value type
+     * @return non-null outcome
+     */
+    private static <T> Outcome<T> safe(final Outcome<T> outcome, final String description) {
+        return outcome == null ? Outcome.failed(failure(ErrorCode._503, description)) : outcome;
+    }
+
+    /**
+     * Removes RFC 9765 invalid Message-Authenticator Attributes before client resolution and accounting processing.
+     *
+     * @param request RADIUS/1.1 Accounting request
+     * @return sanitized request with the original Token
+     */
+    private static AccountingRequest sanitize(final AccountingRequest request) {
+        return new AccountingRequest(request.header(), request.attributes().stream()
+                .filter(attribute -> attribute.type().value() != Radius.Attributes.MESSAGE_AUTHENTICATOR).toList());
+    }
+
+    /**
+     * Uses and closes one independent Accounting response-signing lease.
+     *
+     * @param response correlated response
+     * @param request  matching request
+     * @param lease    new response-signing lease
+     * @return signed Accounting outcome
+     */
+    private Outcome<AccountingResponse> sign(
+            final AccountingResponse response,
+            final AccountingRequest request,
+            final SecretLease lease) {
+        if (lease == null) {
+            return Outcome.failed(failure(ErrorCode._503, "RADIUS Accounting response secret lease is missing"));
+        }
+        try (lease) {
+            return Outcome.succeeded((AccountingResponse) authenticator.authenticateResponse(response, request, lease));
+        }
+    }
+
+    /**
+     * Creates an operational silent-discard failure.
+     *
+     * @param description safe fixed description
+     * @return completed failure stage
+     */
+    private static CompletionStage<Outcome<AccountingResponse>> unavailable(final String description) {
+        return completed(Outcome.failed(failure(ErrorCode._503, description)));
+    }
+
+    /**
+     * Enforces required NAS and Acct-Status-Type fields and RFC 2866/3579 forbidden Attributes.
+     *
+     * @param request decoded Accounting request
+     * @return whether the Attribute sequence satisfies the base Accounting profile
+     */
+    private static boolean validAttributes(final AccountingRequest request) {
+        final boolean nas = has(request, Radius.Attributes.NAS_IP_ADDRESS)
+                || has(request, Radius.Attributes.NAS_IDENTIFIER);
+        final long statuses = request.attributes().stream()
+                .filter(
+                        attribute -> attribute.type().value() == Radius.Attributes.ACCT_STATUS_TYPE
+                                && attribute.value().length == 4)
+                .count();
+        final boolean messageAuthenticatorForbidden = request.header() instanceof RadiusPacket.LegacyHeader
+                && has(request, Radius.Attributes.MESSAGE_AUTHENTICATOR);
+        final boolean forbidden = has(request, Radius.Attributes.USER_PASSWORD)
+                || has(request, Radius.Attributes.CHAP_PASSWORD) || has(request, Radius.Attributes.REPLY_MESSAGE)
+                || has(request, Radius.Attributes.STATE) || has(request, Radius.Attributes.EAP_MESSAGE)
+                || messageAuthenticatorForbidden;
+        return nas && statuses == 1 && !forbidden;
+    }
+
+    /**
+     * Validates version policy and the trusted TLS boundary required for RADIUS/1.1.
+     *
+     * @param request Accounting request
+     * @param context invocation context
+     * @return whether transport and header may be processed
+     */
+    private boolean validTransport(final AccountingRequest request, final Context context) {
+        if (!options.versions().contains(request.header().version())) {
+            return false;
+        }
+        if (request.header().version() == Protocol.RADIUS_1_0) {
+            return true;
+        }
+        return context.network().connection().isPresent()
+                && context.network().connection().getOrThrow().transport() == Endpoint.Transport.RADIUS_TLS;
     }
 
 }

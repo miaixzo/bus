@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.galaxy;
 
 /**
- * Defines the SupplierEx contract.
+ * Supplies a value while allowing the operation to report a checked exception.
  *
  * @param <T> the t type.
  * @param <E> the e type.

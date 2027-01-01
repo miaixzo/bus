@@ -24,16 +24,18 @@ import java.util.regex.Pattern;
 
 /**
  * Validates the configured service registration and configuration endpoint.
+ *
+ * @author Kimi Liu
  */
 public final class RegistryEndpoint {
 
     /**
-     * Shared deployment setting containing the complete registration URL.
+     * Deployment setting containing the complete upstream discovery endpoint.
      */
-    public static final String REGISTER_URL = "REGISTER_URL";
+    public static final String DISCOVERY_URL = "DISCOVERY_URL";
 
     /**
-     * Derived local property used when binding route and authentication rules.
+     * Fixed SDC path supplied to previously published configuration templates.
      */
     public static final String PATH_PROPERTY = "bus.cortex.register-path";
 
@@ -43,7 +45,7 @@ public final class RegistryEndpoint {
     private static final Pattern PATH = Pattern.compile("(/[A-Za-z0-9_-][A-Za-z0-9._~-]*)+");
 
     /**
-     * Prevents utility class construction.
+     * Private constructor for the registry endpoint parser.
      */
     private RegistryEndpoint() {
         // No initialization required.
@@ -58,14 +60,14 @@ public final class RegistryEndpoint {
      */
     public static URI parse(String value) {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("REGISTER_URL is required");
+            throw new IllegalArgumentException("DISCOVERY_URL is required");
         }
         URI uri = URI.create(value);
         if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
                 || uri.getHost() == null || uri.getRawUserInfo() != null || uri.getRawQuery() != null
                 || uri.getRawFragment() != null) {
             throw new IllegalArgumentException(
-                    "REGISTER_URL must be a complete HTTP or HTTPS URL without credentials, query or fragment");
+                    "DISCOVERY_URL must be a complete HTTP or HTTPS URL without credentials, query or fragment");
         }
         validatePath(uri.getRawPath());
         return uri;
@@ -89,7 +91,7 @@ public final class RegistryEndpoint {
      */
     public static void validatePath(String path) {
         if (path == null || !PATH.matcher(path).matches()) {
-            throw new IllegalArgumentException("REGISTER_URL must contain a non-root path with plain URL segments");
+            throw new IllegalArgumentException("DISCOVERY_URL must contain a non-root path with plain URL segments");
         }
     }
 

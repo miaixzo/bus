@@ -107,12 +107,13 @@ public class ClassPathResource extends UrlResource {
     }
 
     /**
-     * Retrieves the path of the resource.
+     * Returns the string representation of this object.
      *
-     * @return The path of the resource.
+     * @return the string representation
      */
-    public String getPath() {
-        return this.path;
+    @Override
+    public String toString() {
+        return (null == this.path) ? super.toString() : Normal.CLASSPATH + this.path;
     }
 
     /**
@@ -139,6 +140,15 @@ public class ClassPathResource extends UrlResource {
     }
 
     /**
+     * Retrieves the path of the resource.
+     *
+     * @return The path of the resource.
+     */
+    public String getPath() {
+        return this.path;
+    }
+
+    /**
      * Initializes the URL of the resource based on the given resource path. Throws {@link NotFoundException} if the
      * resource does not exist.
      *
@@ -155,16 +165,6 @@ public class ClassPathResource extends UrlResource {
         if (null == super.url) {
             throw new NotFoundException("Resource of path [{}] not exist!", this.path);
         }
-    }
-
-    /**
-     * Returns the string representation of this object.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        return (null == this.path) ? super.toString() : Normal.CLASSPATH + this.path;
     }
 
     /**

@@ -124,25 +124,6 @@ public class GeomPartList {
     }
 
     /**
-     * Follows nested partition schemes up to their physical disk.
-     *
-     * @param geomName the starting geometry name
-     * @param geomOf   the child-to-parent geometry map
-     * @return the physical disk name
-     */
-    private static String physicalDisk(String geomName, Map<String, String> geomOf) {
-        String disk = geomName;
-        for (int depth = Normal._0; depth < Normal._8; depth++) {
-            String parent = geomOf.get(disk);
-            if (parent == null) {
-                break;
-            }
-            disk = parent;
-        }
-        return disk;
-    }
-
-    /**
      * Adds a completed partition to its geometry.
      *
      * @param byGeom      the partitions grouped by geometry
@@ -187,9 +168,26 @@ public class GeomPartList {
     }
 
     /**
-     * Holds fields collected for one partition.
+     * Follows nested partition schemes up to their physical disk.
      *
-     * @author Kimi Liu
+     * @param geomName the starting geometry name
+     * @param geomOf   the child-to-parent geometry map
+     * @return the physical disk name
+     */
+    private static String physicalDisk(String geomName, Map<String, String> geomOf) {
+        String disk = geomName;
+        for (int depth = Normal._0; depth < Normal._8; depth++) {
+            String parent = geomOf.get(disk);
+            if (parent == null) {
+                break;
+            }
+            disk = parent;
+        }
+        return disk;
+    }
+
+    /**
+     * Holds fields collected for one partition.
      */
     private static final class PartitionBuilder {
 

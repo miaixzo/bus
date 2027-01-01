@@ -32,21 +32,9 @@ import org.miaixz.bus.core.center.function.FunctionX;
 public interface IniElement extends CharSequence, Serializable {
 
     /**
-     * this element's value. maybe a {@code toString} value like {@code comment}, a property's value like
-     * {@code property} or a title value like {@code section} .
-     *
-     * @return some value
+     * clear comment (if exists).
      */
-    String value();
-
-    /**
-     * change this element's value.
-     *
-     * @param newValue a new value
-     * @return old value
-     * @see #value()
-     */
-    String setValue(String newValue);
+    void clearComment();
 
     /**
      * there may be comments at the end of each element. or null. if this element is comment, return null. so, nullable,
@@ -56,49 +44,6 @@ public interface IniElement extends CharSequence, Serializable {
      * @see #getCommentOptional()
      */
     IniComment getComment();
-
-    /**
-     * clear comment (if exists).
-     */
-    void clearComment();
-
-    /**
-     * like {@link #toString()}, without comment value(if exists).
-     *
-     * @return to string value without comment value.
-     */
-    String toNoCommentString();
-
-    /**
-     * Get complete information. Take sec as an
-     * example：{@code section.toString() + all properties.toString() + comment.toString()} In general, it is about the
-     * same as {@link #toString()}.
-     *
-     * @return the string
-     */
-    String toCompleteString();
-
-    /**
-     * need to override toString method, to show complete information.
-     *
-     * @return to string value.
-     */
-    @Override
-    String toString();
-
-    /**
-     * get the original string.
-     *
-     * @return original string value.
-     */
-    String getOriginalValue();
-
-    /**
-     * the line number where you are.
-     *
-     * @return line number.
-     */
-    int line();
 
     /**
      * there may be comments at the end of each element. if this element is comment, return itself.
@@ -111,14 +56,11 @@ public interface IniElement extends CharSequence, Serializable {
     }
 
     /**
-     * Edit the value of this element on the basis of original value .
+     * get the original string.
      *
-     * @param valueEditor function to edit old value, {@code oldValue -> { // edit ... return newValue; }}
-     * @return old value
+     * @return original string value.
      */
-    default String setValue(FunctionX<String, String> valueEditor) {
-        return setValue(valueEditor.apply(value()));
-    }
+    String getOriginalValue();
 
     /**
      * Am I comment?
@@ -146,5 +88,63 @@ public interface IniElement extends CharSequence, Serializable {
     default boolean isSection() {
         return this instanceof IniSection;
     }
+
+    /**
+     * the line number where you are.
+     *
+     * @return line number.
+     */
+    int line();
+
+    /**
+     * change this element's value.
+     *
+     * @param newValue a new value
+     * @return old value
+     * @see #value()
+     */
+    String setValue(String newValue);
+
+    /**
+     * Edit the value of this element on the basis of original value .
+     *
+     * @param valueEditor function to edit old value, {@code oldValue -> { // edit ... return newValue; }}
+     * @return old value
+     */
+    default String setValue(FunctionX<String, String> valueEditor) {
+        return setValue(valueEditor.apply(value()));
+    }
+
+    /**
+     * Get complete information. Take sec as an
+     * example：{@code section.toString() + all properties.toString() + comment.toString()} In general, it is about the
+     * same as {@link #toString()}.
+     *
+     * @return the string
+     */
+    String toCompleteString();
+
+    /**
+     * like {@link #toString()}, without comment value(if exists).
+     *
+     * @return to string value without comment value.
+     */
+    String toNoCommentString();
+
+    /**
+     * need to override toString method, to show complete information.
+     *
+     * @return to string value.
+     */
+    @Override
+    String toString();
+
+    /**
+     * this element's value. maybe a {@code toString} value like {@code comment}, a property's value like
+     * {@code property} or a title value like {@code section} .
+     *
+     * @return some value
+     */
+    String value();
 
 }

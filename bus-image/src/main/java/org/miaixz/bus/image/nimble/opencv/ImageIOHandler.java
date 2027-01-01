@@ -21,6 +21,7 @@ package org.miaixz.bus.image.nimble.opencv;
 
 import java.awt.*;
 import java.awt.image.RenderedImage;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -50,6 +51,35 @@ import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 public class ImageIOHandler {
 
     /**
+     * Resolves the absolute filename passed to native image and waveform codecs. Windows extended paths must not
+     * contain relative segments. Other platforms resolve symbolic links before parent segments.
+     *
+     * @param path source or destination file
+     * @return absolute filename suitable for the native codec
+     */
+    public static String toNativePath(Path path) {
+        Path absolute = path.toAbsolutePath();
+        return File.separatorChar == '\\' ? windowsPath(absolute.normalize().toString()) : absolute.toString();
+    }
+
+    /**
+     * Adds a Windows extended-length prefix to long local and network paths, preserving device paths.
+     *
+     * @param absolute normalized absolute Windows filename
+     * @return filename with an extended prefix only when the legacy path limit is reached
+     */
+    static String windowsPath(String absolute) {
+        if (absolute.length() < 260) {
+            return absolute;
+        }
+        String name = absolute.replace('/', '\\');
+        if (name.startsWith("\\\\?\\") || name.startsWith("\\\\.\\")) {
+            return absolute;
+        }
+        return name.startsWith("\\\\") ? "\\\\?\\UNC\\" + name.substring(2) : "\\\\?\\" + name;
+    }
+
+    /**
      * The null source image error value.
      */
     public static final String NULL_SOURCE_IMAGE_ERROR = "Source image cannot be null";
@@ -72,6 +102,32 @@ public class ImageIOHandler {
     }
 
     /**
+     * Creates a thumbnail image with aspect ratio preservation.
+     *
+     * @param source    the source PlanarImage to thumbnail
+     * @param iconDim   the target thumbnail dimensions
+     * @param keepRatio if {@code true}, preserves aspect ratio
+     * @return a new {@link ImageCV} containing the thumbnail
+     * @throws IllegalArgumentException if parameters are invalid
+     */
+    public static ImageCV buildThumbnail(PlanarImage source, Dimension iconDim, boolean keepRatio) {
+        Objects.requireNonNull(source, NULL_SOURCE_IMAGE_ERROR);
+        Objects.requireNonNull(iconDim, "Icon dimensions cannot be null");
+
+        if (iconDim.width <= 0 || iconDim.height <= 0) {
+            throw new IllegalArgumentException("Icon dimensions must be positive: " + iconDim);
+        }
+
+        var sourceMat = source.toMat();
+        if (sourceMat.empty()) {
+            throw new IllegalArgumentException("Source image cannot be empty");
+        }
+
+        var targetSize = calculateTargetSize(sourceMat, iconDim, keepRatio);
+        return createThumbnailFromSize(sourceMat, targetSize);
+    }
+
+    /**
      * Reads an image from file with optional metadata extraction from EXIF.
      *
      * @param path the image file path to read - must exist and be readable
@@ -89,7 +145,8 @@ public class ImageIOHandler {
     }
 
     /**
-     * Reads an image from file with exception propagation.
+     * Reads an image from file with exception propagation, preserving its channel count and sample depth rather than
+     * using the native decoder's default color conversion.
      *
      * @param path the image file path to read
      * @param tags optional metadata tag list
@@ -101,14 +158,18 @@ public class ImageIOHandler {
         validateReadablePath(path);
 
         if (tags == null) {
-            return handleImageConversion(path, Imgcodecs.imread(path.toAbsolutePath().toString()));
+            return handleImageConversion(path, Imgcodecs.imread(toNativePath(path), Imgcodecs.IMREAD_UNCHANGED));
         }
         MatOfInt metadataTypes = new MatOfInt();
         List<Mat> metadataList = new ArrayList<>();
         try {
             var image = handleImageConversion(
                     path,
-                    Imgcodecs.imreadWithMetadata(path.toAbsolutePath().toString(), metadataTypes, metadataList));
+                    Imgcodecs.imreadWithMetadata(
+                            toNativePath(path),
+                            metadataTypes,
+                            metadataList,
+                            Imgcodecs.IMREAD_UNCHANGED));
             try {
                 List<String> exifTags = MetadataParser.parseExifParseMetadata(metadataList, metadataTypes);
                 tags.clear();
@@ -121,6 +182,33 @@ public class ImageIOHandler {
         } finally {
             metadataTypes.release();
             metadataList.forEach(Mat::release);
+        }
+    }
+
+    /**
+     * Validates the readable path.
+     * <p>
+     * ======= Validation methods =======.
+     *
+     * @param path the path.
+     */
+    public static void validateReadablePath(Path path) {
+        Objects.requireNonNull(path, "File path cannot be null");
+
+        if (!Files.isReadable(path)) {
+            throw new IllegalArgumentException("File path is not readable: " + path.toAbsolutePath());
+        }
+    }
+
+    /**
+     * Validates the source.
+     *
+     * @param source the source.
+     */
+    public static void validateSource(Mat source) {
+        Objects.requireNonNull(source, NULL_SOURCE_IMAGE_ERROR);
+        if (source.empty()) {
+            throw new IllegalArgumentException("Source image cannot be empty");
         }
     }
 
@@ -235,29 +323,92 @@ public class ImageIOHandler {
     }
 
     /**
-     * Creates a thumbnail image with aspect ratio preservation.
+     * Executes the calculate target size operation.
      *
-     * @param source    the source PlanarImage to thumbnail
-     * @param iconDim   the target thumbnail dimensions
-     * @param keepRatio if {@code true}, preserves aspect ratio
-     * @return a new {@link ImageCV} containing the thumbnail
-     * @throws IllegalArgumentException if parameters are invalid
+     * @param sourceMat the source mat.
+     * @param iconDim   the icon dim.
+     * @param keepRatio the keep ratio.
+     * @return the operation result.
      */
-    public static ImageCV buildThumbnail(PlanarImage source, Dimension iconDim, boolean keepRatio) {
-        Objects.requireNonNull(source, NULL_SOURCE_IMAGE_ERROR);
-        Objects.requireNonNull(iconDim, "Icon dimensions cannot be null");
-
-        if (iconDim.width <= 0 || iconDim.height <= 0) {
-            throw new IllegalArgumentException("Icon dimensions must be positive: " + iconDim);
+    private static Dimension calculateTargetSize(Mat sourceMat, Dimension iconDim, boolean keepRatio) {
+        if (keepRatio) {
+            var maxSize = Math.min(iconDim.width, iconDim.height);
+            return calculateThumbnailSize(sourceMat.cols(), sourceMat.rows(), maxSize);
         }
+        return new Dimension(iconDim.width, iconDim.height);
+    }
 
-        var sourceMat = source.toMat();
-        if (sourceMat.empty()) {
-            throw new IllegalArgumentException("Source image cannot be empty");
+    /**
+     * Executes the calculate thumbnail size operation.
+     *
+     * @param originalWidth  the original width.
+     * @param originalHeight the original height.
+     * @param maxSize        the max size.
+     * @return the operation result.
+     */
+    private static Dimension calculateThumbnailSize(int originalWidth, int originalHeight, int maxSize) {
+        var scale = Math.min(maxSize / (double) originalHeight, (double) maxSize / originalWidth);
+        return scale < 1.0
+                ? new Dimension(Math.max(1, (int) (scale * originalWidth)), Math.max(1, (int) (scale * originalHeight)))
+                : new Dimension(originalWidth, originalHeight);
+    }
+
+    /**
+     * Selects a PNG-compatible matrix depth, preserving unsigned byte and unsigned short inputs and converting boolean
+     * samples to eight-bit zero and one values.
+     *
+     * @param source the source.
+     * @return the source or a converted matrix that the caller must release when distinct from the source
+     */
+    private static Mat convertForPngIfNeeded(Mat source) {
+        var depth = CvType.depth(source.type());
+        if (depth == CvType.CV_8U || depth == CvType.CV_16U) {
+            return source;
         }
+        if (depth == CvType.CV_Bool) {
+            return ImageConversion.boolToByteDepth(source);
+        }
+        var dstImg = new Mat();
+        source.convertTo(dstImg, CvType.CV_16UC(source.channels()));
+        return dstImg;
+    }
 
-        var targetSize = calculateTargetSize(sourceMat, iconDim, keepRatio);
-        return createThumbnailFromSize(sourceMat, targetSize);
+    /**
+     * Creates the thumbnail.
+     *
+     * @param source  the source.
+     * @param maxSize the max size.
+     * @return the operation result.
+     */
+    private static ImageCV createThumbnail(Mat source, int maxSize) {
+        var thumbSize = calculateThumbnailSize(source.cols(), source.rows(), maxSize);
+        return createThumbnailFromSize(source, thumbSize);
+    }
+
+    /**
+     * Creates the thumbnail from size.
+     *
+     * @param sourceMat  the source mat.
+     * @param targetSize the target size.
+     * @return the operation result.
+     */
+    private static ImageCV createThumbnailFromSize(Mat sourceMat, Dimension targetSize) {
+        return shouldScale(sourceMat, targetSize) ? ImageTransformer.scale(sourceMat, targetSize)
+                : shareData(sourceMat);
+    }
+
+    /**
+     * Executes the ensure png extension operation.
+     *
+     * @param path the path.
+     * @return the operation result.
+     */
+    private static Path ensurePngExtension(Path path) {
+        var fileName = path.getFileName().toString();
+        if (!StringKit.toLowerCase(fileName).endsWith(".png")) {
+            return path.resolveSibling(FileName.mainName(fileName) + ".png");
+        }
+        return path;
     }
 
     /**
@@ -279,34 +430,6 @@ public class ImageIOHandler {
     }
 
     /**
-     * Writes the image internal.
-     *
-     * @param source the source.
-     * @param path   the path.
-     * @param params the params.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean writeImageInternal(Mat source, Path path, MatOfInt params) {
-        try {
-            prepareOutputPath(path);
-            var filename = path.toAbsolutePath().toString();
-            var success = params != null ? Imgcodecs.imwrite(filename, source, params)
-                    : Imgcodecs.imwrite(filename, source);
-
-            if (!success) {
-                Logger.warn(false, "Image", "Failed to write image to: {}", path);
-                FileKit.remove(path);
-            }
-            return success;
-
-        } catch (Exception | OutOfMemoryError e) {
-            Logger.error(false, "Image", "Error writing image to path: {}", path, e);
-            FileKit.remove(path);
-            return false;
-        }
-    }
-
-    /**
      * Executes the prepare output path operation.
      *
      * @param path the path.
@@ -320,76 +443,6 @@ public class ImageIOHandler {
         if (!Files.isWritable(path)) {
             throw new IOException("Path is not writable: " + path);
         }
-    }
-
-    /**
-     * Executes the ensure png extension operation.
-     *
-     * @param path the path.
-     * @return the operation result.
-     */
-    private static Path ensurePngExtension(Path path) {
-        var fileName = path.getFileName().toString();
-        if (!StringKit.toLowerCase(fileName).endsWith(".png")) {
-            return path.resolveSibling(FileName.mainName(fileName) + ".png");
-        }
-        return path;
-    }
-
-    /**
-     * Executes the convert for png if needed operation.
-     *
-     * @param source the source.
-     * @return the operation result.
-     */
-    private static Mat convertForPngIfNeeded(Mat source) {
-        var depth = CvType.depth(source.type());
-        if (depth == CvType.CV_8U || depth == CvType.CV_16U) {
-            return source;
-        }
-        var dstImg = new Mat();
-        source.convertTo(dstImg, CvType.CV_16UC(source.channels()));
-        return dstImg;
-    }
-
-    /**
-     * Creates the thumbnail.
-     *
-     * @param source  the source.
-     * @param maxSize the max size.
-     * @return the operation result.
-     */
-    private static ImageCV createThumbnail(Mat source, int maxSize) {
-        var thumbSize = calculateThumbnailSize(source.cols(), source.rows(), maxSize);
-        return createThumbnailFromSize(source, thumbSize);
-    }
-
-    /**
-     * Executes the calculate target size operation.
-     *
-     * @param sourceMat the source mat.
-     * @param iconDim   the icon dim.
-     * @param keepRatio the keep ratio.
-     * @return the operation result.
-     */
-    private static Dimension calculateTargetSize(Mat sourceMat, Dimension iconDim, boolean keepRatio) {
-        if (keepRatio) {
-            var maxSize = Math.min(iconDim.width, iconDim.height);
-            return calculateThumbnailSize(sourceMat.cols(), sourceMat.rows(), maxSize);
-        }
-        return new Dimension(iconDim.width, iconDim.height);
-    }
-
-    /**
-     * Creates the thumbnail from size.
-     *
-     * @param sourceMat  the source mat.
-     * @param targetSize the target size.
-     * @return the operation result.
-     */
-    private static ImageCV createThumbnailFromSize(Mat sourceMat, Dimension targetSize) {
-        return shouldScale(sourceMat, targetSize) ? ImageTransformer.scale(sourceMat, targetSize)
-                : shareData(sourceMat);
     }
 
     /**
@@ -416,48 +469,6 @@ public class ImageIOHandler {
     }
 
     /**
-     * Executes the calculate thumbnail size operation.
-     *
-     * @param originalWidth  the original width.
-     * @param originalHeight the original height.
-     * @param maxSize        the max size.
-     * @return the operation result.
-     */
-    private static Dimension calculateThumbnailSize(int originalWidth, int originalHeight, int maxSize) {
-        var scale = Math.min(maxSize / (double) originalHeight, (double) maxSize / originalWidth);
-        return scale < 1.0
-                ? new Dimension(Math.max(1, (int) (scale * originalWidth)), Math.max(1, (int) (scale * originalHeight)))
-                : new Dimension(originalWidth, originalHeight);
-    }
-
-    /**
-     * Validates the readable path.
-     * <p>
-     * ======= Validation methods =======.
-     *
-     * @param path the path.
-     */
-    public static void validateReadablePath(Path path) {
-        Objects.requireNonNull(path, "File path cannot be null");
-
-        if (!Files.isReadable(path)) {
-            throw new IllegalArgumentException("File path is not readable: " + path.toAbsolutePath());
-        }
-    }
-
-    /**
-     * Validates the source.
-     *
-     * @param source the source.
-     */
-    public static void validateSource(Mat source) {
-        Objects.requireNonNull(source, NULL_SOURCE_IMAGE_ERROR);
-        if (source.empty()) {
-            throw new IllegalArgumentException("Source image cannot be empty");
-        }
-    }
-
-    /**
      * Validates the write parameters.
      *
      * @param source the source.
@@ -468,6 +479,34 @@ public class ImageIOHandler {
         Objects.requireNonNull(path, "Output path cannot be null");
         if (source.empty()) {
             throw new IllegalArgumentException("Source image cannot be empty");
+        }
+    }
+
+    /**
+     * Writes the image internal.
+     *
+     * @param source the source.
+     * @param path   the path.
+     * @param params the params.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean writeImageInternal(Mat source, Path path, MatOfInt params) {
+        try {
+            prepareOutputPath(path);
+            var filename = toNativePath(path);
+            var success = params != null ? Imgcodecs.imwrite(filename, source, params)
+                    : Imgcodecs.imwrite(filename, source);
+
+            if (!success) {
+                Logger.warn(false, "Image", "Failed to write image to: {}", path);
+                FileKit.remove(path);
+            }
+            return success;
+
+        } catch (Exception | OutOfMemoryError e) {
+            Logger.error(false, "Image", "Error writing image to path: {}", path, e);
+            FileKit.remove(path);
+            return false;
         }
     }
 

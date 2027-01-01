@@ -119,13 +119,14 @@ public class UserSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the event name.
+     * Returns the string.
      *
-     * @param eventName the event name value
+     * @return the result
      */
 
-    public void setEventName(String eventName) {
-        this.eventName = eventName;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -139,36 +140,6 @@ public class UserSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
      * Returns the email.
      *
      * @return the result
@@ -176,16 +147,6 @@ public class UserSystemHookEvent extends AbstractSystemHookEvent {
 
     public String getEmail() {
         return email;
-    }
-
-    /**
-     * Sets the email.
-     *
-     * @param email the email value
-     */
-
-    public void setEmail(String email) {
-        this.email = email;
     }
 
     /**
@@ -199,56 +160,6 @@ public class UserSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the username.
-     *
-     * @return the result
-     */
-
-    public String getUsername() {
-        return username;
-    }
-
-    /**
-     * Sets the username.
-     *
-     * @param username the username value
-     */
-
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    /**
-     * Returns the user id.
-     *
-     * @return the result
-     */
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    /**
-     * Sets the user id.
-     *
-     * @param userId the user id value
-     */
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    /**
      * Returns the old username.
      *
      * @return the result
@@ -256,16 +167,6 @@ public class UserSystemHookEvent extends AbstractSystemHookEvent {
 
     public String getOldUsername() {
         return oldUsername;
-    }
-
-    /**
-     * Sets the old username.
-     *
-     * @param oldUsername the old username value
-     */
-
-    public void setOldUsername(String oldUsername) {
-        this.oldUsername = oldUsername;
     }
 
     /**
@@ -279,6 +180,86 @@ public class UserSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
+     * Returns the updated at.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /**
+     * Returns the user id.
+     *
+     * @return the result
+     */
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    /**
+     * Returns the username.
+     *
+     * @return the result
+     */
+
+    public String getUsername() {
+        return username;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the email.
+     *
+     * @param email the email value
+     */
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    /**
+     * Sets the event name.
+     *
+     * @param eventName the event name value
+     */
+
+    public void setEventName(String eventName) {
+        this.eventName = eventName;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the old username.
+     *
+     * @param oldUsername the old username value
+     */
+
+    public void setOldUsername(String oldUsername) {
+        this.oldUsername = oldUsername;
+    }
+
+    /**
      * Sets the state.
      *
      * @param state the state value
@@ -289,14 +270,33 @@ public class UserSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the updated at.
      *
-     * @return the result
+     * @param updatedAt the updated at value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Sets the user id.
+     *
+     * @param userId the user id value
+     */
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
+    }
+
+    /**
+     * Sets the username.
+     *
+     * @param username the username value
+     */
+
+    public void setUsername(String username) {
+        this.username = username;
     }
 
 }

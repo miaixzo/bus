@@ -76,6 +76,42 @@ public record EndSessionRequest(Optional<String> idTokenHint, Optional<String> l
     }
 
     /**
+     * Returns a diagnostic summary without hints or state values.
+     *
+     * @return redacted end-session request summary
+     */
+    @Override
+    public String toString() {
+        return "EndSessionRequest[idTokenHint=[REDACTED], logoutHint=[REDACTED], clientId=" + clientId
+                + ", postLogoutRedirectUri=" + postLogoutRedirectUri + ", state=[REDACTED], uiLocales=" + uiLocales
+                + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Validates and freezes an ordered BCP 47 locale preference list.
+     *
+     * @param values locale tags in caller order
+     * @return immutable ordered locale tags
+     * @throws ValidateException if a locale is blank, malformed, or duplicated
+     */
+    private static List<String> locales(final List<String> values) {
+        Assert.notNull(values, "OpenID Connect logout UI locale list must not be null");
+        final Set<String> unique = new HashSet<>(values.size());
+        for (String value : values) {
+            Assert.notBlank(value, "OpenID Connect logout UI locale must not be blank");
+            try {
+                new Locale.Builder().setLanguageTag(value).build();
+            } catch (IllformedLocaleException cause) {
+                throw new ValidateException("OpenID Connect logout UI locale must be a valid BCP 47 tag", cause);
+            }
+            if (!unique.add(value)) {
+                throw new ValidateException("OpenID Connect logout UI locale list must not contain duplicates");
+            }
+        }
+        return List.copyOf(values);
+    }
+
+    /**
      * Normalizes an optional non-empty protocol string and rejects control characters.
      *
      * @param value optional source container
@@ -113,42 +149,6 @@ public record EndSessionRequest(Optional<String> idTokenHint, Optional<String> l
         } catch (URISyntaxException cause) {
             throw new ValidateException("OpenID Connect post-logout redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Validates and freezes an ordered BCP 47 locale preference list.
-     *
-     * @param values locale tags in caller order
-     * @return immutable ordered locale tags
-     * @throws ValidateException if a locale is blank, malformed, or duplicated
-     */
-    private static List<String> locales(final List<String> values) {
-        Assert.notNull(values, "OpenID Connect logout UI locale list must not be null");
-        final Set<String> unique = new HashSet<>(values.size());
-        for (String value : values) {
-            Assert.notBlank(value, "OpenID Connect logout UI locale must not be blank");
-            try {
-                new Locale.Builder().setLanguageTag(value).build();
-            } catch (IllformedLocaleException cause) {
-                throw new ValidateException("OpenID Connect logout UI locale must be a valid BCP 47 tag", cause);
-            }
-            if (!unique.add(value)) {
-                throw new ValidateException("OpenID Connect logout UI locale list must not contain duplicates");
-            }
-        }
-        return List.copyOf(values);
-    }
-
-    /**
-     * Returns a diagnostic summary without hints or state values.
-     *
-     * @return redacted end-session request summary
-     */
-    @Override
-    public String toString() {
-        return "EndSessionRequest[idTokenHint=[REDACTED], logoutHint=[REDACTED], clientId=" + clientId
-                + ", postLogoutRedirectUri=" + postLogoutRedirectUri + ", state=[REDACTED], uiLocales=" + uiLocales
-                + Symbol.BRACKET_RIGHT;
     }
 
 }

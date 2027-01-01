@@ -26,7 +26,7 @@ import java.io.InputStream;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the MultipartParser type.
+ * Parses MIME multipart boundaries and presents each body part to a handler.
  *
  * @author Kimi Liu
  */
@@ -75,6 +75,20 @@ public class MultipartParser {
     }
 
     /**
+     * Determines whether the bytes match the boundary without the leading CRLF.
+     *
+     * @param b                 the bytes.
+     * @param crlf2dashBoundary the CRLF boundary.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean is2DashBoundary(byte[] b, byte[] crlf2dashBoundary) {
+        for (int i = 0, j = 2; j < crlf2dashBoundary.length;)
+            if (b[i++] != crlf2dashBoundary[j++])
+                return false;
+        return true;
+    }
+
+    /**
      * Skips the preamble before the first body part.
      *
      * @param in                the in.
@@ -91,23 +105,7 @@ public class MultipartParser {
     }
 
     /**
-     * Determines whether the bytes match the boundary without the leading CRLF.
-     *
-     * @param b                 the bytes.
-     * @param crlf2dashBoundary the CRLF boundary.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean is2DashBoundary(byte[] b, byte[] crlf2dashBoundary) {
-        for (int i = 0, j = 2; j < crlf2dashBoundary.length;)
-            if (b[i++] != crlf2dashBoundary[j++])
-                return false;
-        return true;
-    }
-
-    /**
-     * Defines the Handler contract.
-     *
-     * @author Kimi Liu
+     * Consumes a numbered MIME body part through its boundary-limited input stream.
      */
     public interface Handler {
 

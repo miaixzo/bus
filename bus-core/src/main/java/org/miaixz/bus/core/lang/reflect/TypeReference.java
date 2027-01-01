@@ -60,15 +60,6 @@ public abstract class TypeReference<T> implements Type {
     }
 
     /**
-     * Retrieves the actual generic type argument {@code T} that this {@code TypeReference} represents.
-     *
-     * @return The {@link Type} representing the generic type argument.
-     */
-    public Type getType() {
-        return this.type;
-    }
-
-    /**
      * Returns a string representation of the generic type captured by this {@code TypeReference}.
      *
      * @return A string representation of the captured {@link Type}.
@@ -76,6 +67,15 @@ public abstract class TypeReference<T> implements Type {
     @Override
     public String toString() {
         return this.type.toString();
+    }
+
+    /**
+     * Retrieves the actual generic type argument {@code T} that this {@code TypeReference} represents.
+     *
+     * @return The {@link Type} representing the generic type argument.
+     */
+    public Type getType() {
+        return this.type;
     }
 
 }

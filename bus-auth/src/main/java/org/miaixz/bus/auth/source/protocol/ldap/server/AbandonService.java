@@ -68,16 +68,6 @@ public class AbandonService {
     }
 
     /**
-     * Creates a safe operational failure that never becomes an Abandon response.
-     *
-     * @param description fixed non-sensitive description
-     * @return closed failure
-     */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
      * Requests cancellation of the target operation and never returns an LDAP response message.
      *
      * @param message complete Abandon request message
@@ -116,6 +106,16 @@ public class AbandonService {
         return stage.handle(
                 (outcome, thrown) -> thrown == null && outcome != null ? outcome
                         : Outcome.failed(failure("LDAP Abandon directory store failed")));
+    }
+
+    /**
+     * Creates a safe operational failure that never becomes an Abandon response.
+     *
+     * @param description fixed non-sensitive description
+     * @return closed failure
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
     }
 
 }

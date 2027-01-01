@@ -48,6 +48,187 @@ public class Base85 {
     }
 
     /**
+     * Decodes a Base85 string into bytes.
+     *
+     * @param base85Str The Base85 string to decode.
+     * @return The decoded bytes.
+     */
+    public static byte[] decode(final CharSequence base85Str) {
+        return decode(ByteKit.toBytes(base85Str, Charset.UTF_8));
+    }
+
+    /**
+     * Decodes a Base85 byte array into bytes.
+     *
+     * @param base85Bytes The Base85 input bytes.
+     * @return The decoded bytes.
+     */
+    public static byte[] decode(final byte[] base85Bytes) {
+        return Base85Codec.INSTANCE.decode(base85Bytes);
+    }
+
+    /**
+     * Decodes a Base85 string into a UTF-8 string.
+     *
+     * @param source The Base85 string to decode.
+     * @return The decoded string.
+     */
+    public static String decodeStr(final CharSequence source) {
+        return decodeString(source);
+    }
+
+    /**
+     * Decodes a Base85 string into a string using the specified charset.
+     *
+     * @param source  The Base85 string to decode.
+     * @param charset The charset used to convert decoded bytes to text.
+     * @return The decoded string.
+     */
+    public static String decodeStr(final CharSequence source, final java.nio.charset.Charset charset) {
+        return decodeString(source, charset);
+    }
+
+    /**
+     * Decodes a Base85 string into a GBK string.
+     *
+     * @param source The Base85 string to decode.
+     * @return The decoded string.
+     */
+    public static String decodeStrGbk(final CharSequence source) {
+        return decodeString(source, Charset.GBK);
+    }
+
+    /**
+     * Decodes a Base85 string into a UTF-8 string.
+     *
+     * @param source The Base85 string to decode.
+     * @return The decoded string.
+     */
+    public static String decodeString(final CharSequence source) {
+        return decodeString(source, Charset.UTF_8);
+    }
+
+    /**
+     * Decodes a Base85 string into a string using the specified charset.
+     *
+     * @param source  The Base85 string to decode.
+     * @param charset The charset used to convert decoded bytes to text.
+     * @return The decoded string.
+     */
+    public static String decodeString(final CharSequence source, final java.nio.charset.Charset charset) {
+        return StringKit.toString(decode(source), charset);
+    }
+
+    /**
+     * Decodes a Z85 string into a UTF-8 string.
+     *
+     * @param source The Z85 string to decode.
+     * @return The decoded string.
+     */
+    public static String decodeStringZ85(final CharSequence source) {
+        return decodeStringZ85(source, Charset.UTF_8);
+    }
+
+    /**
+     * Decodes a Z85 string into a string using the specified charset.
+     *
+     * @param source  The Z85 string to decode.
+     * @param charset The charset used to convert decoded bytes to text.
+     * @return The decoded string.
+     */
+    public static String decodeStringZ85(final CharSequence source, final java.nio.charset.Charset charset) {
+        return StringKit.toString(decodeZ85(source), charset);
+    }
+
+    /**
+     * Decodes a Z85 string into a UTF-8 string.
+     *
+     * @param source The Z85 string to decode.
+     * @return The decoded string.
+     */
+    public static String decodeStrZ85(final CharSequence source) {
+        return decodeStringZ85(source);
+    }
+
+    /**
+     * Decodes a Z85 string into a string using the specified charset.
+     *
+     * @param source  The Z85 string to decode.
+     * @param charset The charset used to convert decoded bytes to text.
+     * @return The decoded string.
+     */
+    public static String decodeStrZ85(final CharSequence source, final java.nio.charset.Charset charset) {
+        return decodeStringZ85(source, charset);
+    }
+
+    /**
+     * Decodes a Base85 string and writes the result to a file.
+     *
+     * @param base85   The Base85 string to decode.
+     * @param destFile The destination file.
+     * @return The destination file.
+     */
+    public static File decodeToFile(final CharSequence base85, final File destFile) {
+        return FileKit.writeBytes(decode(base85), destFile);
+    }
+
+    /**
+     * Decodes a Z85 string and writes the result to a file.
+     *
+     * @param base85   The Z85 string to decode.
+     * @param destFile The destination file.
+     * @return The destination file.
+     */
+    public static File decodeToFileZ85(final CharSequence base85, final File destFile) {
+        return FileKit.writeBytes(decodeZ85(base85), destFile);
+    }
+
+    /**
+     * Decodes a Base85 string and writes the result to an output stream.
+     *
+     * @param base85Str  The Base85 string to decode.
+     * @param out        The output stream to write to.
+     * @param isCloseOut Whether to close the output stream after writing.
+     */
+    public static void decodeToStream(final CharSequence base85Str, final OutputStream out, final boolean isCloseOut) {
+        IoKit.write(out, isCloseOut, decode(base85Str));
+    }
+
+    /**
+     * Decodes a Z85 string and writes the result to an output stream.
+     *
+     * @param base85Str  The Z85 string to decode.
+     * @param out        The output stream to write to.
+     * @param isCloseOut Whether to close the output stream after writing.
+     */
+    public static void decodeToStreamZ85(
+            final CharSequence base85Str,
+            final OutputStream out,
+            final boolean isCloseOut) {
+        IoKit.write(out, isCloseOut, decodeZ85(base85Str));
+    }
+
+    /**
+     * Decodes a Z85 string into bytes.
+     *
+     * @param base85Str The Z85 string to decode.
+     * @return The decoded bytes.
+     */
+    public static byte[] decodeZ85(final CharSequence base85Str) {
+        return decodeZ85(ByteKit.toBytes(base85Str, Charset.UTF_8));
+    }
+
+    /**
+     * Decodes a Z85 byte array into bytes.
+     *
+     * @param base85Bytes The Z85 input bytes.
+     * @return The decoded bytes.
+     */
+    public static byte[] decodeZ85(final byte[] base85Bytes) {
+        return Base85Codec.INSTANCE.decode(base85Bytes, true);
+    }
+
+    /**
      * Encodes a string into a Base85 string using UTF-8.
      *
      * @param source The string to encode.
@@ -147,187 +328,6 @@ public class Base85 {
      */
     public static String encodeZ85(final File file) {
         return encodeZ85(FileKit.readBytes(file));
-    }
-
-    /**
-     * Decodes a Base85 string into a UTF-8 string.
-     *
-     * @param source The Base85 string to decode.
-     * @return The decoded string.
-     */
-    public static String decodeString(final CharSequence source) {
-        return decodeString(source, Charset.UTF_8);
-    }
-
-    /**
-     * Decodes a Base85 string into a string using the specified charset.
-     *
-     * @param source  The Base85 string to decode.
-     * @param charset The charset used to convert decoded bytes to text.
-     * @return The decoded string.
-     */
-    public static String decodeString(final CharSequence source, final java.nio.charset.Charset charset) {
-        return StringKit.toString(decode(source), charset);
-    }
-
-    /**
-     * Decodes a Base85 string into a UTF-8 string.
-     *
-     * @param source The Base85 string to decode.
-     * @return The decoded string.
-     */
-    public static String decodeStr(final CharSequence source) {
-        return decodeString(source);
-    }
-
-    /**
-     * Decodes a Base85 string into a string using the specified charset.
-     *
-     * @param source  The Base85 string to decode.
-     * @param charset The charset used to convert decoded bytes to text.
-     * @return The decoded string.
-     */
-    public static String decodeStr(final CharSequence source, final java.nio.charset.Charset charset) {
-        return decodeString(source, charset);
-    }
-
-    /**
-     * Decodes a Base85 string into a GBK string.
-     *
-     * @param source The Base85 string to decode.
-     * @return The decoded string.
-     */
-    public static String decodeStrGbk(final CharSequence source) {
-        return decodeString(source, Charset.GBK);
-    }
-
-    /**
-     * Decodes a Base85 string and writes the result to a file.
-     *
-     * @param base85   The Base85 string to decode.
-     * @param destFile The destination file.
-     * @return The destination file.
-     */
-    public static File decodeToFile(final CharSequence base85, final File destFile) {
-        return FileKit.writeBytes(decode(base85), destFile);
-    }
-
-    /**
-     * Decodes a Base85 string and writes the result to an output stream.
-     *
-     * @param base85Str  The Base85 string to decode.
-     * @param out        The output stream to write to.
-     * @param isCloseOut Whether to close the output stream after writing.
-     */
-    public static void decodeToStream(final CharSequence base85Str, final OutputStream out, final boolean isCloseOut) {
-        IoKit.write(out, isCloseOut, decode(base85Str));
-    }
-
-    /**
-     * Decodes a Base85 string into bytes.
-     *
-     * @param base85Str The Base85 string to decode.
-     * @return The decoded bytes.
-     */
-    public static byte[] decode(final CharSequence base85Str) {
-        return decode(ByteKit.toBytes(base85Str, Charset.UTF_8));
-    }
-
-    /**
-     * Decodes a Base85 byte array into bytes.
-     *
-     * @param base85Bytes The Base85 input bytes.
-     * @return The decoded bytes.
-     */
-    public static byte[] decode(final byte[] base85Bytes) {
-        return Base85Codec.INSTANCE.decode(base85Bytes);
-    }
-
-    /**
-     * Decodes a Z85 string into a UTF-8 string.
-     *
-     * @param source The Z85 string to decode.
-     * @return The decoded string.
-     */
-    public static String decodeStringZ85(final CharSequence source) {
-        return decodeStringZ85(source, Charset.UTF_8);
-    }
-
-    /**
-     * Decodes a Z85 string into a string using the specified charset.
-     *
-     * @param source  The Z85 string to decode.
-     * @param charset The charset used to convert decoded bytes to text.
-     * @return The decoded string.
-     */
-    public static String decodeStringZ85(final CharSequence source, final java.nio.charset.Charset charset) {
-        return StringKit.toString(decodeZ85(source), charset);
-    }
-
-    /**
-     * Decodes a Z85 string into a UTF-8 string.
-     *
-     * @param source The Z85 string to decode.
-     * @return The decoded string.
-     */
-    public static String decodeStrZ85(final CharSequence source) {
-        return decodeStringZ85(source);
-    }
-
-    /**
-     * Decodes a Z85 string into a string using the specified charset.
-     *
-     * @param source  The Z85 string to decode.
-     * @param charset The charset used to convert decoded bytes to text.
-     * @return The decoded string.
-     */
-    public static String decodeStrZ85(final CharSequence source, final java.nio.charset.Charset charset) {
-        return decodeStringZ85(source, charset);
-    }
-
-    /**
-     * Decodes a Z85 string and writes the result to a file.
-     *
-     * @param base85   The Z85 string to decode.
-     * @param destFile The destination file.
-     * @return The destination file.
-     */
-    public static File decodeToFileZ85(final CharSequence base85, final File destFile) {
-        return FileKit.writeBytes(decodeZ85(base85), destFile);
-    }
-
-    /**
-     * Decodes a Z85 string and writes the result to an output stream.
-     *
-     * @param base85Str  The Z85 string to decode.
-     * @param out        The output stream to write to.
-     * @param isCloseOut Whether to close the output stream after writing.
-     */
-    public static void decodeToStreamZ85(
-            final CharSequence base85Str,
-            final OutputStream out,
-            final boolean isCloseOut) {
-        IoKit.write(out, isCloseOut, decodeZ85(base85Str));
-    }
-
-    /**
-     * Decodes a Z85 string into bytes.
-     *
-     * @param base85Str The Z85 string to decode.
-     * @return The decoded bytes.
-     */
-    public static byte[] decodeZ85(final CharSequence base85Str) {
-        return decodeZ85(ByteKit.toBytes(base85Str, Charset.UTF_8));
-    }
-
-    /**
-     * Decodes a Z85 byte array into bytes.
-     *
-     * @param base85Bytes The Z85 input bytes.
-     * @return The decoded bytes.
-     */
-    public static byte[] decodeZ85(final byte[] base85Bytes) {
-        return Base85Codec.INSTANCE.decode(base85Bytes, true);
     }
 
 }

@@ -45,6 +45,11 @@ public class CRC16Maxim extends CRC16Checksum {
         // No initialization required.
     }
 
+    /**
+     * Returns the computed CRC value.
+     *
+     * @return the CRC value
+     */
     @Override
     public long getValue() {
         return (wCRCin ^ 0xffff) & 0xffff;

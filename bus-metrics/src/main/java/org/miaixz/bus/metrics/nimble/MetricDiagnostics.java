@@ -40,52 +40,87 @@ public interface MetricDiagnostics {
      */
     MetricDiagnostics NOOP = new MetricDiagnostics() {
 
+        /**
+         * Reports a failed collection for the given category.
+         *
+         * @param category the diagnostic category
+         * @param reason   the reason
+         */
         @Override
         public void collectionError(String category, String reason) {
             requireToken("category", category);
             requireToken("reason", reason);
         }
 
-        @Override
-        public void recordCollectionDuration(String category, long durationNanos) {
-            requireToken("category", category);
-            requireNonNegative("durationNanos", durationNanos);
-        }
-
-        @Override
-        public void resourcesRegistered(String category, long count) {
-            requireToken("category", category);
-            requireNonNegative("count", count);
-        }
-
-        @Override
-        public void resourceDropped(String category, String reason) {
-            requireToken("category", category);
-            requireToken("reason", reason);
-        }
-
-        @Override
-        public void snapshotAge(String category, double seconds) {
-            requireToken("category", category);
-            requireNonNegativeFinite("seconds", seconds);
-        }
-
+        /**
+         * Reports a precision loss for the given provider and metric.
+         *
+         * @param provider the provider name
+         * @param metric   the metric identifier
+         */
         @Override
         public void precisionLoss(String provider, String metric) {
             requireToken("provider", provider);
             requireToken("metric", metric);
         }
 
+        /**
+         * Reports the duration of a collection run for the given category.
+         *
+         * @param category      the diagnostic category
+         * @param durationNanos the duration in nanoseconds
+         */
+        @Override
+        public void recordCollectionDuration(String category, long durationNanos) {
+            requireToken("category", category);
+            requireNonNegative("durationNanos", durationNanos);
+        }
+
+        /**
+         * Reports a resource dropped for the given category.
+         *
+         * @param category the diagnostic category
+         * @param reason   the reason
+         */
+        @Override
+        public void resourceDropped(String category, String reason) {
+            requireToken("category", category);
+            requireToken("reason", reason);
+        }
+
+        /**
+         * Reports the number of resources registered for the given category.
+         *
+         * @param category the diagnostic category
+         * @param count    the number of resources
+         */
+        @Override
+        public void resourcesRegistered(String category, long count) {
+            requireToken("category", category);
+            requireNonNegative("count", count);
+        }
+
+        /**
+         * Reports the age of a snapshot for the given category.
+         *
+         * @param category the diagnostic category
+         * @param seconds  the age in seconds
+         */
+        @Override
+        public void snapshotAge(String category, double seconds) {
+            requireToken("category", category);
+            requireNonNegativeFinite("seconds", seconds);
+        }
+
     };
 
     /**
-     * Returns an inert implementation that still validates caller input.
+     * Records one collection error.
      *
-     * @return no-op diagnostics
+     * @param category fixed collection category
+     * @param reason   fixed error reason
      */
-    static MetricDiagnostics noop() {
-        return NOOP;
-    }
+    void collectionError(String category, String reason);
 
     /**
      * Creates a provider-backed diagnostics implementation with fixed metric families.
@@ -99,6 +134,12 @@ public interface MetricDiagnostics {
         ConcurrentHashMap<String, AtomicReference<Double>> ages = new ConcurrentHashMap<>();
         return new MetricDiagnostics() {
 
+            /**
+             * Reports a failed collection for the given category.
+             *
+             * @param category the diagnostic category
+             * @param reason   the reason
+             */
             @Override
             public void collectionError(String category, String reason) {
                 requireToken("category", category);
@@ -109,6 +150,28 @@ public interface MetricDiagnostics {
                         Tag.of("reason", reason)).increment();
             }
 
+            /**
+             * Reports a precision loss for the given provider and metric.
+             *
+             * @param providerName the provider name
+             * @param metric       the metric identifier
+             */
+            @Override
+            public void precisionLoss(String providerName, String metric) {
+                requireToken("provider", providerName);
+                requireToken("metric", metric);
+                checkedProvider.counter(
+                        "bus.metrics.precision.loss",
+                        Tag.of("provider", providerName),
+                        Tag.of("metric", metric)).increment();
+            }
+
+            /**
+             * Reports the duration of a collection run for the given category.
+             *
+             * @param category      the diagnostic category
+             * @param durationNanos the duration in nanoseconds
+             */
             @Override
             public void recordCollectionDuration(String category, long durationNanos) {
                 requireToken("category", category);
@@ -117,6 +180,28 @@ public interface MetricDiagnostics {
                         .record(durationNanos, TimeUnit.NANOSECONDS);
             }
 
+            /**
+             * Reports a resource dropped for the given category.
+             *
+             * @param category the diagnostic category
+             * @param reason   the reason
+             */
+            @Override
+            public void resourceDropped(String category, String reason) {
+                requireToken("category", category);
+                requireToken("reason", reason);
+                checkedProvider.counter(
+                        "bus.metrics.resources.dropped",
+                        Tag.of("category", category),
+                        Tag.of("reason", reason)).increment();
+            }
+
+            /**
+             * Reports the number of resources registered for the given category.
+             *
+             * @param category the diagnostic category
+             * @param count    the number of resources
+             */
             @Override
             public void resourcesRegistered(String category, long count) {
                 requireToken("category", category);
@@ -133,16 +218,12 @@ public interface MetricDiagnostics {
                 state.set(count);
             }
 
-            @Override
-            public void resourceDropped(String category, String reason) {
-                requireToken("category", category);
-                requireToken("reason", reason);
-                checkedProvider.counter(
-                        "bus.metrics.resources.dropped",
-                        Tag.of("category", category),
-                        Tag.of("reason", reason)).increment();
-            }
-
+            /**
+             * Reports the age of a snapshot for the given category.
+             *
+             * @param category the diagnostic category
+             * @param seconds  the age in seconds
+             */
             @Override
             public void snapshotAge(String category, double seconds) {
                 requireToken("category", category);
@@ -159,30 +240,57 @@ public interface MetricDiagnostics {
                 state.set(seconds);
             }
 
-            @Override
-            public void precisionLoss(String providerName, String metric) {
-                requireToken("provider", providerName);
-                requireToken("metric", metric);
-                checkedProvider.counter(
-                        "bus.metrics.precision.loss",
-                        Tag.of("provider", providerName),
-                        Tag.of("metric", metric)).increment();
-            }
-
         };
     }
 
     /**
-     * Requires a non-blank bounded diagnostic token.
+     * Returns an inert implementation that still validates caller input.
      *
-     * @param label diagnostic field name
-     * @param value diagnostic token
+     * @return no-op diagnostics
      */
-    private static void requireToken(String label, String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(label + " must not be blank");
-        }
+    static MetricDiagnostics noop() {
+        return NOOP;
     }
+
+    /**
+     * Records a lossy long-to-double backend conversion.
+     *
+     * @param provider fixed provider name
+     * @param metric   metric family name
+     */
+    void precisionLoss(String provider, String metric);
+
+    /**
+     * Records one collection duration.
+     *
+     * @param category      fixed collection category
+     * @param durationNanos non-negative duration in nanoseconds
+     */
+    void recordCollectionDuration(String category, long durationNanos);
+
+    /**
+     * Records one dropped resource.
+     *
+     * @param category fixed resource category
+     * @param reason   fixed drop reason
+     */
+    void resourceDropped(String category, String reason);
+
+    /**
+     * Sets the currently registered resource count.
+     *
+     * @param category fixed resource category
+     * @param count    non-negative resource count
+     */
+    void resourcesRegistered(String category, long count);
+
+    /**
+     * Sets the age of the most recently successful snapshot.
+     *
+     * @param category fixed collection category
+     * @param seconds  finite, non-negative age in seconds
+     */
+    void snapshotAge(String category, double seconds);
 
     /**
      * Requires a non-negative integral diagnostic value.
@@ -209,51 +317,15 @@ public interface MetricDiagnostics {
     }
 
     /**
-     * Records one collection error.
+     * Requires a non-blank bounded diagnostic token.
      *
-     * @param category fixed collection category
-     * @param reason   fixed error reason
+     * @param label diagnostic field name
+     * @param value diagnostic token
      */
-    void collectionError(String category, String reason);
-
-    /**
-     * Records one collection duration.
-     *
-     * @param category      fixed collection category
-     * @param durationNanos non-negative duration in nanoseconds
-     */
-    void recordCollectionDuration(String category, long durationNanos);
-
-    /**
-     * Sets the currently registered resource count.
-     *
-     * @param category fixed resource category
-     * @param count    non-negative resource count
-     */
-    void resourcesRegistered(String category, long count);
-
-    /**
-     * Records one dropped resource.
-     *
-     * @param category fixed resource category
-     * @param reason   fixed drop reason
-     */
-    void resourceDropped(String category, String reason);
-
-    /**
-     * Sets the age of the most recently successful snapshot.
-     *
-     * @param category fixed collection category
-     * @param seconds  finite, non-negative age in seconds
-     */
-    void snapshotAge(String category, double seconds);
-
-    /**
-     * Records a lossy long-to-double backend conversion.
-     *
-     * @param provider fixed provider name
-     * @param metric   metric family name
-     */
-    void precisionLoss(String provider, String metric);
+    private static void requireToken(String label, String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(label + " must not be blank");
+        }
+    }
 
 }

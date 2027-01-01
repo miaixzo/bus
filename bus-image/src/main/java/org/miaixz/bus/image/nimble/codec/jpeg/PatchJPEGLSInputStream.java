@@ -33,7 +33,7 @@ import org.miaixz.bus.image.nimble.stream.SegmentedInputImageStream;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the PatchJPEGLSInputStream type.
+ * Seekable image-input view that applies a JPEG-LS coding-parameter patch while preserving descriptor access.
  *
  * @author Kimi Liu
  */
@@ -80,38 +80,6 @@ public class PatchJPEGLSInputStream extends ImageInputStreamImpl implements Byte
     }
 
     /**
-     * Gets the image descriptor.
-     *
-     * @return the image descriptor.
-     */
-    @Override
-    public ImageDescriptor getImageDescriptor() {
-        return (iis instanceof EncapsulatedPixelDataImageInputStream)
-                ? ((EncapsulatedPixelDataImageInputStream) iis).getImageDescriptor()
-                : (iis instanceof SegmentedInputImageStream) ? ((SegmentedInputImageStream) iis).getImageDescriptor()
-                        : null;
-    }
-
-    /**
-     * Executes the first bytes of operation.
-     *
-     * @param iis the iis.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private byte[] firstBytesOf(ImageInputStream iis) throws IOException {
-        byte[] b = new byte[256];
-        int n, off = 0, len = b.length;
-        iis.mark();
-        while (len > 0 && (n = iis.read(b, off, len)) > 0) {
-            off += n;
-            len -= n;
-        }
-        iis.reset();
-        return len > 0 ? Arrays.copyOf(b, b.length - len) : b;
-    }
-
-    /**
      * Executes the close operation.
      *
      * @throws IOException if the operation cannot be completed.
@@ -133,16 +101,34 @@ public class PatchJPEGLSInputStream extends ImageInputStreamImpl implements Byte
     }
 
     /**
-     * Executes the adjust stream position operation.
+     * Gets the bytes.
      *
-     * @param pos the pos.
-     * @return the operation result.
+     * @return the bytes.
+     * @throws IOException if the operation cannot be completed.
      */
-    private long adjustStreamPosition(long pos) {
-        if (patch == null)
-            return pos;
-        long index = pos - patchPos;
-        return index < 0 ? pos : index < patch.length ? patchPos : pos - patch.length;
+    @Override
+    public ByteBuffer getBytes() throws IOException {
+        byte[] array = new byte[8192];
+        int length = 0;
+        int read;
+        while ((read = this.read(array, length, array.length - length)) > 0) {
+            if ((length += read) == array.length)
+                array = Arrays.copyOf(array, array.length << 1);
+        }
+        return ByteBuffer.wrap(array, 0, length);
+    }
+
+    /**
+     * Gets the image descriptor.
+     *
+     * @return the image descriptor.
+     */
+    @Override
+    public ImageDescriptor getImageDescriptor() {
+        return (iis instanceof EncapsulatedPixelDataImageInputStream)
+                ? ((EncapsulatedPixelDataImageInputStream) iis).getImageDescriptor()
+                : (iis instanceof SegmentedInputImageStream) ? ((SegmentedInputImageStream) iis).getImageDescriptor()
+                        : null;
     }
 
     /**
@@ -184,6 +170,14 @@ public class PatchJPEGLSInputStream extends ImageInputStreamImpl implements Byte
         } catch (IOException e) {
             return -1;
         }
+    }
+
+    /**
+     * Executes the mark operation.
+     */
+    public void mark() {
+        super.mark();
+        iis.mark();
     }
 
     /**
@@ -245,14 +239,6 @@ public class PatchJPEGLSInputStream extends ImageInputStreamImpl implements Byte
     }
 
     /**
-     * Executes the mark operation.
-     */
-    public void mark() {
-        super.mark();
-        iis.mark();
-    }
-
-    /**
      * Executes the reset operation.
      *
      * @throws IOException if the operation cannot be completed.
@@ -274,21 +260,35 @@ public class PatchJPEGLSInputStream extends ImageInputStreamImpl implements Byte
     }
 
     /**
-     * Gets the bytes.
+     * Executes the adjust stream position operation.
      *
-     * @return the bytes.
+     * @param pos the pos.
+     * @return the operation result.
+     */
+    private long adjustStreamPosition(long pos) {
+        if (patch == null)
+            return pos;
+        long index = pos - patchPos;
+        return index < 0 ? pos : index < patch.length ? patchPos : pos - patch.length;
+    }
+
+    /**
+     * Executes the first bytes of operation.
+     *
+     * @param iis the iis.
+     * @return the operation result.
      * @throws IOException if the operation cannot be completed.
      */
-    @Override
-    public ByteBuffer getBytes() throws IOException {
-        byte[] array = new byte[8192];
-        int length = 0;
-        int read;
-        while ((read = this.read(array, length, array.length - length)) > 0) {
-            if ((length += read) == array.length)
-                array = Arrays.copyOf(array, array.length << 1);
+    private byte[] firstBytesOf(ImageInputStream iis) throws IOException {
+        byte[] b = new byte[256];
+        int n, off = 0, len = b.length;
+        iis.mark();
+        while (len > 0 && (n = iis.read(b, off, len)) > 0) {
+            off += n;
+            len -= n;
         }
-        return ByteBuffer.wrap(array, 0, length);
+        iis.reset();
+        return len > 0 ? Arrays.copyOf(b, b.length - len) : b;
     }
 
 }

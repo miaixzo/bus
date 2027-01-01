@@ -2,9 +2,15 @@
   {
     "latest": true,
     "metadata-version": "4.0.0",
-    "description": "Jakarta RESTful Web Services",
+    "source-code-url": "https://repo.maven.apache.org/maven2/jakarta/ws/rs/jakarta.ws.rs-api/$version$/jakarta.ws.rs-api-$version$-sources.jar",
+    "repository-url": "https://github.com/jakartaee/rest",
+    "documentation-url": "https://repo.maven.apache.org/maven2/jakarta/ws/rs/jakarta.ws.rs-api/$version$/jakarta.ws.rs-api-$version$-javadoc.jar",
+    "description": "Jakarta RESTful Web Services annotations and interfaces for HTTP resources and clients.",
     "tested-versions": [
       "4.0.0"
+    ],
+    "allowed-packages": [
+      "jakarta.ws.rs"
     ]
   }
 ]

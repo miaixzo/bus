@@ -78,40 +78,6 @@ public class WatchServiceWrapper extends SimpleWrapper<WatchService> implements 
     }
 
     /**
-     * Creates a new {@code WatchServiceWrapper} instance with the given event kinds.
-     *
-     * @param events An array of {@link WatchEvent.Kind} representing the types of events to listen for, such as
-     *               creation, modification, and deletion.
-     * @return A new {@code WatchServiceWrapper} instance.
-     */
-    public static WatchServiceWrapper of(final WatchEvent.Kind<?>... events) {
-        return new WatchServiceWrapper(events);
-    }
-
-    /**
-     * Creates a new {@link WatchService} instance from the default file system.
-     *
-     * @return A new {@link WatchService} instance.
-     * @throws InternalException If an {@link IOException} occurs while creating the watch service.
-     */
-    private static WatchService newWatchService() {
-        try {
-            return FileSystems.getDefault().newWatchService();
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Checks if this {@code WatchServiceWrapper} has been closed.
-     *
-     * @return {@code true} if the watch service is closed, {@code false} otherwise.
-     */
-    public boolean isClosed() {
-        return this.isClosed;
-    }
-
-    /**
      * Closes the underlying {@link WatchService} and marks this wrapper as closed. This method is idempotent; calling
      * it multiple times has no further effect after the first call.
      */
@@ -159,45 +125,23 @@ public class WatchServiceWrapper extends SimpleWrapper<WatchService> implements 
     }
 
     /**
-     * Sets the array of {@link WatchEvent.Kind} for this wrapper. These events will be used when registering new paths.
+     * Checks if this {@code WatchServiceWrapper} has been closed.
      *
-     * @param kinds An array of {@link WatchKind} enum constants representing the event types.
-     * @return This {@code WatchServiceWrapper} instance, allowing for method chaining.
+     * @return {@code true} if the watch service is closed, {@code false} otherwise.
      */
-    public WatchServiceWrapper setEvents(final WatchKind... kinds) {
-        if (ArrayKit.isNotEmpty(kinds)) {
-            setEvents(ArrayKit.mapToArray(kinds, WatchKind::getValue, WatchEvent.Kind<?>[]::new));
-        }
-        return this;
+    public boolean isClosed() {
+        return this.isClosed;
     }
 
     /**
-     * Sets the array of {@link WatchEvent.Kind} for this wrapper. These events will be used when registering new paths.
+     * Creates a new {@code WatchServiceWrapper} instance with the given event kinds.
      *
-     * @param events An array of {@link WatchEvent.Kind} representing the event types.
-     * @return This {@code WatchServiceWrapper} instance, allowing for method chaining.
+     * @param events An array of {@link WatchEvent.Kind} representing the types of events to listen for, such as
+     *               creation, modification, and deletion.
+     * @return A new {@code WatchServiceWrapper} instance.
      */
-    public WatchServiceWrapper setEvents(final WatchEvent.Kind<?>... events) {
-        this.events = events;
-        return this;
-    }
-
-    /**
-     * Sets the array of {@link WatchEvent.Modifier} for this wrapper. These modifiers will be used when registering new
-     * paths. Modifiers can include options like monitoring frequency.
-     * <p>
-     * Examples of modifiers:
-     * <ol>
-     * <li>{@code com.sun.nio.file.StandardWatchEventKinds}</li>
-     * <li>{@code com.sun.nio.file.SensitivityWatchEventModifier}</li>
-     * </ol>
-     *
-     * @param modifiers An array of {@link WatchEvent.Modifier} to apply during registration.
-     * @return This {@code WatchServiceWrapper} instance, allowing for method chaining.
-     */
-    public WatchServiceWrapper setModifiers(final WatchEvent.Modifier... modifiers) {
-        this.modifiers = modifiers;
-        return this;
+    public static WatchServiceWrapper of(final WatchEvent.Kind<?>... events) {
+        return new WatchServiceWrapper(events);
     }
 
     /**
@@ -267,6 +211,48 @@ public class WatchServiceWrapper extends SimpleWrapper<WatchService> implements 
             }
 
         });
+        return this;
+    }
+
+    /**
+     * Sets the array of {@link WatchEvent.Kind} for this wrapper. These events will be used when registering new paths.
+     *
+     * @param kinds An array of {@link WatchKind} enum constants representing the event types.
+     * @return This {@code WatchServiceWrapper} instance, allowing for method chaining.
+     */
+    public WatchServiceWrapper setEvents(final WatchKind... kinds) {
+        if (ArrayKit.isNotEmpty(kinds)) {
+            setEvents(ArrayKit.mapToArray(kinds, WatchKind::getValue, WatchEvent.Kind<?>[]::new));
+        }
+        return this;
+    }
+
+    /**
+     * Sets the array of {@link WatchEvent.Kind} for this wrapper. These events will be used when registering new paths.
+     *
+     * @param events An array of {@link WatchEvent.Kind} representing the event types.
+     * @return This {@code WatchServiceWrapper} instance, allowing for method chaining.
+     */
+    public WatchServiceWrapper setEvents(final WatchEvent.Kind<?>... events) {
+        this.events = events;
+        return this;
+    }
+
+    /**
+     * Sets the array of {@link WatchEvent.Modifier} for this wrapper. These modifiers will be used when registering new
+     * paths. Modifiers can include options like monitoring frequency.
+     * <p>
+     * Examples of modifiers:
+     * <ol>
+     * <li>{@code com.sun.nio.file.StandardWatchEventKinds}</li>
+     * <li>{@code com.sun.nio.file.SensitivityWatchEventModifier}</li>
+     * </ol>
+     *
+     * @param modifiers An array of {@link WatchEvent.Modifier} to apply during registration.
+     * @return This {@code WatchServiceWrapper} instance, allowing for method chaining.
+     */
+    public WatchServiceWrapper setModifiers(final WatchEvent.Modifier... modifiers) {
+        this.modifiers = modifiers;
         return this;
     }
 
@@ -344,6 +330,20 @@ public class WatchServiceWrapper extends SimpleWrapper<WatchService> implements 
         }
 
         wk.reset();
+    }
+
+    /**
+     * Creates a new {@link WatchService} instance from the default file system.
+     *
+     * @return A new {@link WatchService} instance.
+     * @throws InternalException If an {@link IOException} occurs while creating the watch service.
+     */
+    private static WatchService newWatchService() {
+        try {
+            return FileSystems.getDefault().newWatchService();
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
     }
 
 }

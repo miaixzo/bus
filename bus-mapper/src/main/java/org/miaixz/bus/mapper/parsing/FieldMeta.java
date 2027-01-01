@@ -63,39 +63,25 @@ public class FieldMeta {
     }
 
     /**
-     * Gets the underlying {@link Field} object.
+     * Gets the value of the field via reflection.
      *
-     * @return The Java field.
+     * @param object The object from which to get the field value.
+     * @return The value of the field.
+     * @throws RuntimeException if the reflection operation fails.
      */
-    public Field getField() {
-        return field;
-    }
-
-    /**
-     * Gets the class in which this field is declared.
-     *
-     * @return The declaring class of the field.
-     */
-    public Class<?> getDeclaringClass() {
-        return field.getDeclaringClass();
-    }
-
-    /**
-     * Gets the name of the field.
-     *
-     * @return The name of the field.
-     */
-    public String getName() {
-        return field.getName();
-    }
-
-    /**
-     * Gets the actual type of the field, resolving generics if necessary.
-     *
-     * @return The actual type of the field.
-     */
-    public Class<?> getType() {
-        return GenericTypeResolver.resolveFieldClass(field, entityClass);
+    public Object get(Object object) {
+        try {
+            return field.get(object);
+        } catch (IllegalAccessException e) {
+            Logger.warn(
+                    false,
+                    "Mapper",
+                    e,
+                    "Mapper operation failed: provider={}, exception={}",
+                    "FieldMeta",
+                    e.getClass().getSimpleName());
+            throw new RuntimeException("Error getting field value by reflection", e);
+        }
     }
 
     /**
@@ -119,6 +105,42 @@ public class FieldMeta {
     }
 
     /**
+     * Gets the class in which this field is declared.
+     *
+     * @return The declaring class of the field.
+     */
+    public Class<?> getDeclaringClass() {
+        return field.getDeclaringClass();
+    }
+
+    /**
+     * Gets the underlying {@link Field} object.
+     *
+     * @return The Java field.
+     */
+    public Field getField() {
+        return field;
+    }
+
+    /**
+     * Gets the name of the field.
+     *
+     * @return The name of the field.
+     */
+    public String getName() {
+        return field.getName();
+    }
+
+    /**
+     * Gets the actual type of the field, resolving generics if necessary.
+     *
+     * @return The actual type of the field.
+     */
+    public Class<?> getType() {
+        return GenericTypeResolver.resolveFieldClass(field, entityClass);
+    }
+
+    /**
      * Checks if a specific annotation is present on the field.
      *
      * @param annotationClass The annotation type.
@@ -126,28 +148,6 @@ public class FieldMeta {
      */
     public boolean isAnnotationPresent(Class<? extends Annotation> annotationClass) {
         return field.isAnnotationPresent(annotationClass);
-    }
-
-    /**
-     * Gets the value of the field via reflection.
-     *
-     * @param object The object from which to get the field value.
-     * @return The value of the field.
-     * @throws RuntimeException if the reflection operation fails.
-     */
-    public Object get(Object object) {
-        try {
-            return field.get(object);
-        } catch (IllegalAccessException e) {
-            Logger.warn(
-                    false,
-                    "Mapper",
-                    e,
-                    "Mapper operation failed: provider={}, exception={}",
-                    "FieldMeta",
-                    e.getClass().getSimpleName());
-            throw new RuntimeException("Error getting field value by reflection", e);
-        }
     }
 
     /**

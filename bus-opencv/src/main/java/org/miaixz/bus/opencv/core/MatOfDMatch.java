@@ -23,7 +23,13 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A native matrix representation of a vector of descriptor matches, with Java array and list conversion helpers.
+ * Represents descriptor matches in a native matrix and converts them to and from Java arrays and lists.
+ * <p>
+ * Each vector element is encoded with {@code CV_32F} depth and 4 matrix channels. Array and list conversion methods
+ * copy component values, while constructors wrapping a Mat may share its native storage. Release the matrix data when
+ * it is no longer needed.
+ *
+ * @author Kimi Liu
  */
 public class MatOfDMatch extends Mat {
 
@@ -31,6 +37,7 @@ public class MatOfDMatch extends Mat {
      * Required element depth of the encoded native vector.
      */
     private static final int _depth = CvType.CV_32F;
+
     /**
      * Number of channels used to encode one native vector element.
      */
@@ -55,19 +62,6 @@ public class MatOfDMatch extends Mat {
         super(addr);
         if (!empty() && checkVector(_channels, _depth) < 0)
             throw new IllegalArgumentException("Incompatible Mat: " + toString());
-    }
-
-    /**
-     * Wraps an existing native vector handle as this typed matrix representation.
-     *
-     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
-     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
-     * @throws UnsupportedOperationException if the native binding handle is zero
-     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
-     *                                       continuity requirements
-     */
-    public static MatOfDMatch fromNativeAddr(long addr) {
-        return new MatOfDMatch(addr);
     }
 
     /**
@@ -127,6 +121,31 @@ public class MatOfDMatch extends Mat {
     }
 
     /**
+     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
+     * empty-array behavior.
+     *
+     * @param ldm list of descriptor matches to encode
+     * @throws NullPointerException if ldm is null
+     */
+    public void fromList(List<DMatch> ldm) {
+        DMatch adm[] = ldm.toArray(new DMatch[0]);
+        fromArray(adm);
+    }
+
+    /**
+     * Wraps an existing native vector handle as this typed matrix representation.
+     *
+     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
+     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
+     * @throws UnsupportedOperationException if the native binding handle is zero
+     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
+     *                                       continuity requirements
+     */
+    public static MatOfDMatch fromNativeAddr(long addr) {
+        return new MatOfDMatch(addr);
+    }
+
+    /**
      * Copies the vector contents into a Java array.
      *
      * @return a new array of descriptor match records
@@ -142,18 +161,6 @@ public class MatOfDMatch extends Mat {
             a[i] = new DMatch((int) buff[_channels * i + 0], (int) buff[_channels * i + 1],
                     (int) buff[_channels * i + 2], buff[_channels * i + 3]);
         return a;
-    }
-
-    /**
-     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
-     * empty-array behavior.
-     *
-     * @param ldm list of descriptor matches to encode
-     * @throws NullPointerException if ldm is null
-     */
-    public void fromList(List<DMatch> ldm) {
-        DMatch adm[] = ldm.toArray(new DMatch[0]);
-        fromArray(adm);
     }
 
     /**

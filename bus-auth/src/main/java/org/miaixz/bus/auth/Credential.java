@@ -43,9 +43,39 @@ public class Credential {
     }
 
     /**
-     * Classifies the material addressed by a credential reference.
+     * Identifies credential material in an external loader without containing that material.
      *
-     * @author Kimi Liu
+     * @param id   opaque external credential record identifier
+     * @param type expected material type used to prevent type confusion
+     */
+    public record Reference(String id, Type type) {
+
+        /**
+         * Creates an external credential reference.
+         *
+         * @param id   non-blank external credential record identifier
+         * @param type expected material type
+         * @throws IllegalArgumentException if the identifier is blank or the type is {@code null}
+         */
+        public Reference {
+            Assert.notBlank(id, "Credential reference id must not be blank");
+            Assert.notNull(type, "Credential reference type must not be null");
+        }
+
+        /**
+         * Returns a diagnostic representation containing only the external identifier and material type.
+         *
+         * @return safe reference text without credential material
+         */
+        @Override
+        public String toString() {
+            return "Credential.Reference[id=" + id + ", type=" + type.name() + Symbol.BRACKET_RIGHT;
+        }
+
+    }
+
+    /**
+     * Classifies the material addressed by a credential reference.
      */
     public enum Type implements Enumers<Type> {
 
@@ -96,39 +126,6 @@ public class Credential {
         @Override
         public int code() {
             return code;
-        }
-
-    }
-
-    /**
-     * Identifies credential material in an external loader without containing that material.
-     *
-     * @param id   opaque external credential record identifier
-     * @param type expected material type used to prevent type confusion
-     * @author Kimi Liu
-     */
-    public record Reference(String id, Type type) {
-
-        /**
-         * Creates an external credential reference.
-         *
-         * @param id   non-blank external credential record identifier
-         * @param type expected material type
-         * @throws IllegalArgumentException if the identifier is blank or the type is {@code null}
-         */
-        public Reference {
-            Assert.notBlank(id, "Credential reference id must not be blank");
-            Assert.notNull(type, "Credential reference type must not be null");
-        }
-
-        /**
-         * Returns a diagnostic representation containing only the external identifier and material type.
-         *
-         * @return safe reference text without credential material
-         */
-        @Override
-        public String toString() {
-            return "Credential.Reference[id=" + id + ", type=" + type.name() + Symbol.BRACKET_RIGHT;
         }
 
     }

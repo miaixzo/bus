@@ -95,17 +95,6 @@ public class Context {
     }
 
     /**
-     * Creates a new validation context instance with a default checker registry.
-     *
-     * @return a new {@code Context} object.
-     */
-    public static Context newInstance() {
-        Context context = new Context();
-        context.setChecker(new Checker());
-        return context;
-    }
-
-    /**
      * Adds validation groups to the current context.
      *
      * @param groups The validation groups to add.
@@ -118,6 +107,17 @@ public class Context {
             this.group = new ArrayList<>();
         }
         this.group.addAll(Arrays.asList(groups));
+    }
+
+    /**
+     * Creates a new validation context instance with a default checker registry.
+     *
+     * @return a new {@code Context} object.
+     */
+    public static Context newInstance() {
+        Context context = new Context();
+        context.setChecker(new Checker());
+        return context;
     }
 
 }

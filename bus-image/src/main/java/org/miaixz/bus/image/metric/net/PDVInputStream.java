@@ -26,7 +26,7 @@ import java.io.OutputStream;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Represents the PDVInputStream type.
+ * Reads DIMSE presentation-data values, decodes datasets, and copies up to a specified byte count.
  *
  * @author Kimi Liu
  */
@@ -38,15 +38,6 @@ public abstract class PDVInputStream extends InputStream {
     public PDVInputStream() {
         // No initialization required.
     }
-
-    /**
-     * Reads the dataset.
-     *
-     * @param tsuid the tsuid.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public abstract Attributes readDataset(String tsuid) throws IOException;
 
     /**
      * Copies the to.
@@ -64,6 +55,15 @@ public abstract class PDVInputStream extends InputStream {
      * @throws IOException if the operation cannot be completed.
      */
     public abstract void copyTo(OutputStream out) throws IOException;
+
+    /**
+     * Reads the dataset.
+     *
+     * @param tsuid the tsuid.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public abstract Attributes readDataset(String tsuid) throws IOException;
 
     /**
      * Executes the skip all operation.

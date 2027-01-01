@@ -33,7 +33,7 @@ import org.miaixz.bus.image.nimble.codec.XPEGParser;
 import org.miaixz.bus.image.nimble.codec.mp4.MP4FileType;
 
 /**
- * Represents the MPEG2Parser type.
+ * Parses MPEG-2 stream headers to derive DICOM image/video attributes and transfer-syntax information.
  *
  * @author Kimi Liu
  */
@@ -149,66 +149,6 @@ public class MPEG2Parser implements XPEGParser {
     }
 
     /**
-     * Determines whether pack header.
-     *
-     * @param startCode the start code.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean isPackHeader(int startCode) {
-        return startCode == 0x1ba;
-    }
-
-    /**
-     * Determines whether sequence header.
-     *
-     * @param startCode the start code.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean isSequenceHeader(int startCode) {
-        return startCode == 0x1b3;
-    }
-
-    /**
-     * Determines whether video stream.
-     *
-     * @param startCode the start code.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean isVideoStream(int startCode) {
-        return (startCode & 0xfffff0) == 0x1e0;
-    }
-
-    /**
-     * Gets the code stream position.
-     *
-     * @return the code stream position.
-     */
-    @Override
-    public long getCodeStreamPosition() {
-        return 0;
-    }
-
-    /**
-     * Gets the position after app segments.
-     *
-     * @return the position after app segments.
-     */
-    @Override
-    public long getPositionAfterAPPSegments() {
-        return -1L;
-    }
-
-    /**
-     * Gets the mp4 file type.
-     *
-     * @return the mp4 file type.
-     */
-    @Override
-    public MP4FileType getMP4FileType() {
-        return null;
-    }
-
-    /**
      * Gets the attributes.
      *
      * @param attrs the attrs.
@@ -241,6 +181,36 @@ public class MPEG2Parser implements XPEGParser {
     }
 
     /**
+     * Gets the code stream position.
+     *
+     * @return the code stream position.
+     */
+    @Override
+    public long getCodeStreamPosition() {
+        return 0;
+    }
+
+    /**
+     * Gets the mp4 file type.
+     *
+     * @return the mp4 file type.
+     */
+    @Override
+    public MP4FileType getMP4FileType() {
+        return null;
+    }
+
+    /**
+     * Gets the position after app segments.
+     *
+     * @return the position after app segments.
+     */
+    @Override
+    public long getPositionAfterAPPSegments() {
+        return -1L;
+    }
+
+    /**
      * Gets the transfer syntax uid.
      *
      * @param fragmented the fragmented.
@@ -250,6 +220,32 @@ public class MPEG2Parser implements XPEGParser {
     public String getTransferSyntaxUID(boolean fragmented) {
         return frameRate <= 5 && columns <= 720 ? fragmented ? UID.MPEG2MPMLF.uid : UID.MPEG2MPML.uid
                 : fragmented ? UID.MPEG2MPHLF.uid : UID.MPEG2MPHL.uid;
+    }
+
+    /**
+     * Finds the last gop.
+     *
+     * @param channel the channel.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private int findLastGOP(SeekableByteChannel channel) throws IOException {
+        long pos = channel.size() - 8;
+        do {
+            pos = Math.max(0, pos + 8 - BUFFER_SIZE);
+            channel.position(pos);
+            SafeBuffer.clear(buf);
+            channel.read(buf);
+            int i = 0;
+            while (i + 8 < BUFFER_SIZE) {
+                if (((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]) == 1) {
+                    if (data[i + 3] == GOP_HEADER_STREAM_ID)
+                        return i + 4;
+                }
+                i += data[i + 2] == 0 ? data[i + 1] == 0 ? 1 : 2 : 3;
+            }
+        } while (pos > 0);
+        throw new IOException("last MPEG2 Group of Pictures not found");
     }
 
     /**
@@ -281,40 +277,48 @@ public class MPEG2Parser implements XPEGParser {
     }
 
     /**
-     * Executes the skip operation.
+     * Determines whether pack header.
      *
-     * @param channel the channel.
-     * @param n       the n.
-     * @throws IOException if the operation cannot be completed.
+     * @param startCode the start code.
+     * @return true if the condition is met; otherwise false.
      */
-    private void skip(SeekableByteChannel channel, long n) throws IOException {
-        channel.position(channel.position() + n);
+    private static boolean isPackHeader(int startCode) {
+        return startCode == 0x1ba;
     }
 
     /**
-     * Finds the last gop.
+     * Determines whether sequence header.
      *
-     * @param channel the channel.
+     * @param startCode the start code.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean isSequenceHeader(int startCode) {
+        return startCode == 0x1b3;
+    }
+
+    /**
+     * Determines whether video stream.
+     *
+     * @param startCode the start code.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean isVideoStream(int startCode) {
+        return (startCode & 0xfffff0) == 0x1e0;
+    }
+
+    /**
+     * Executes the packet length operation.
+     *
+     * @param channel   the channel.
+     * @param startCode the start code.
      * @return the operation result.
      * @throws IOException if the operation cannot be completed.
      */
-    private int findLastGOP(SeekableByteChannel channel) throws IOException {
-        long pos = channel.size() - 8;
-        do {
-            pos = Math.max(0, pos + 8 - BUFFER_SIZE);
-            channel.position(pos);
-            SafeBuffer.clear(buf);
-            channel.read(buf);
-            int i = 0;
-            while (i + 8 < BUFFER_SIZE) {
-                if (((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]) == 1) {
-                    if (data[i + 3] == GOP_HEADER_STREAM_ID)
-                        return i + 4;
-                }
-                i += data[i + 2] == 0 ? data[i + 1] == 0 ? 1 : 2 : 3;
-            }
-        } while (pos > 0);
-        throw new IOException("last MPEG2 Group of Pictures not found");
+    private int packetLength(SeekableByteChannel channel, int startCode) throws IOException {
+        SafeBuffer.clear(buf).limit(2);
+        channel.read(buf);
+        SafeBuffer.rewind(buf);
+        return isPackHeader(startCode) ? ((data[0] & 0xc0) != 0) ? 8 : 6 : buf.getShort() & 0xffff;
     }
 
     /**
@@ -337,18 +341,14 @@ public class MPEG2Parser implements XPEGParser {
     }
 
     /**
-     * Executes the packet length operation.
+     * Executes the skip operation.
      *
-     * @param channel   the channel.
-     * @param startCode the start code.
-     * @return the operation result.
+     * @param channel the channel.
+     * @param n       the n.
      * @throws IOException if the operation cannot be completed.
      */
-    private int packetLength(SeekableByteChannel channel, int startCode) throws IOException {
-        SafeBuffer.clear(buf).limit(2);
-        channel.read(buf);
-        SafeBuffer.rewind(buf);
-        return isPackHeader(startCode) ? ((data[0] & 0xc0) != 0) ? 8 : 6 : buf.getShort() & 0xffff;
+    private void skip(SeekableByteChannel channel, long n) throws IOException {
+        channel.position(channel.position() + n);
     }
 
 }

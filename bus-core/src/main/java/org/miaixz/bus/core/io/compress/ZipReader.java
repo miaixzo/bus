@@ -86,6 +86,28 @@ public class ZipReader implements Closeable {
     }
 
     /**
+     * Close method.
+     *
+     * @throws InternalException if closing the underlying archive raises an I/O failure
+     */
+    @Override
+    public void close() throws InternalException {
+        IoKit.closeQuietly(this.resource);
+    }
+
+    /**
+     * Retrieves the input stream for a specific entry within the Zip file. If in file mode, it directly gets the stream
+     * corresponding to the entry. If in stream mode, it iterates through entries to find and return the corresponding
+     * stream.
+     *
+     * @param path The path of the entry within the Zip file.
+     * @return The input stream for the specified entry, or {@code null} if not found.
+     */
+    public InputStream get(final String path) {
+        return this.resource.get(path);
+    }
+
+    /**
      * Creates a new ZipReader instance from a file.
      *
      * @param zipFile The Zip file to be read.
@@ -108,26 +130,15 @@ public class ZipReader implements Closeable {
     }
 
     /**
-     * Sets the maximum size difference multiplier for ZipBomb check. A value of -1 indicates no ZipBomb check.
+     * Reads and processes each {@link ZipEntry} in the Zip file.
      *
-     * @param maxSizeDiff The maximum size difference multiplier.
+     * @param consumer A {@link ZipEntry} consumer to process each entry.
      * @return This ZipReader instance.
+     * @throws InternalException If an I/O error occurs during reading.
      */
-    public ZipReader setMaxSizeDiff(final int maxSizeDiff) {
-        this.maxSizeDiff = maxSizeDiff;
+    public ZipReader read(final ConsumerX<ZipEntry> consumer) throws InternalException {
+        resource.read(consumer, this.maxSizeDiff);
         return this;
-    }
-
-    /**
-     * Retrieves the input stream for a specific entry within the Zip file. If in file mode, it directly gets the stream
-     * corresponding to the entry. If in stream mode, it iterates through entries to find and return the corresponding
-     * stream.
-     *
-     * @param path The path of the entry within the Zip file.
-     * @return The input stream for the specified entry, or {@code null} if not found.
-     */
-    public InputStream get(final String path) {
-        return this.resource.get(path);
     }
 
     /**
@@ -160,25 +171,14 @@ public class ZipReader implements Closeable {
     }
 
     /**
-     * Reads and processes each {@link ZipEntry} in the Zip file.
+     * Sets the maximum size difference multiplier for ZipBomb check. A value of -1 indicates no ZipBomb check.
      *
-     * @param consumer A {@link ZipEntry} consumer to process each entry.
+     * @param maxSizeDiff The maximum size difference multiplier.
      * @return This ZipReader instance.
-     * @throws InternalException If an I/O error occurs during reading.
      */
-    public ZipReader read(final ConsumerX<ZipEntry> consumer) throws InternalException {
-        resource.read(consumer, this.maxSizeDiff);
+    public ZipReader setMaxSizeDiff(final int maxSizeDiff) {
+        this.maxSizeDiff = maxSizeDiff;
         return this;
-    }
-
-    /**
-     * Close method.
-     *
-     * @throws InternalException if closing the underlying archive raises an I/O failure
-     */
-    @Override
-    public void close() throws InternalException {
-        IoKit.closeQuietly(this.resource);
     }
 
     /**

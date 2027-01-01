@@ -211,520 +211,6 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
     }
 
     /**
-     * Returns whether the next bytes are an HTTP/2 client preface.
-     *
-     * @param input client input
-     * @return true when the preface was consumed
-     * @throws IOException if the socket cannot be read
-     */
-    private static boolean http2Preface(final PushbackInputStream input) throws IOException {
-        final byte[] candidate = input.readNBytes(HTTP2_PREFACE.length);
-        if (candidate.length == HTTP2_PREFACE.length && matches(candidate, HTTP2_PREFACE)) {
-            return true;
-        }
-        input.unread(candidate);
-        return false;
-    }
-
-    /**
-     * Handles an HTTP/2 SETTINGS frame.
-     *
-     * @param output  client output
-     * @param header  frame header
-     * @param payload frame payload
-     * @throws IOException if the socket cannot be written
-     */
-    private static void handleHttp2Settings(
-            final OutputStream output,
-            final Http2FrameHeader header,
-            final byte[] payload) throws IOException {
-        if (header.streamId != 0 || (header.flags & H2_FLAG_ACK) != 0 && payload.length != 0
-                || (header.flags & H2_FLAG_ACK) == 0 && payload.length % 6 != 0) {
-            writeGoaway(output, H2_PROTOCOL_ERROR);
-            return;
-        }
-        if ((header.flags & H2_FLAG_ACK) == 0) {
-            writeFrame(output, H2_SETTINGS, H2_FLAG_ACK, 0, Normal.EMPTY_BYTE_ARRAY);
-        }
-    }
-
-    /**
-     * Handles an HTTP/2 PING frame.
-     *
-     * @param output  client output
-     * @param header  frame header
-     * @param payload frame payload
-     * @throws IOException if the socket cannot be written
-     */
-    private static void handleHttp2Ping(final OutputStream output, final Http2FrameHeader header, final byte[] payload)
-            throws IOException {
-        if (header.streamId == 0 && payload.length == 8 && (header.flags & H2_FLAG_ACK) == 0) {
-            writeFrame(output, H2_PING, H2_FLAG_ACK, 0, payload);
-        }
-    }
-
-    /**
-     * Reads a DNS message from an HTTP/1.1 POST request.
-     *
-     * @param input   client input
-     * @param headers normalized headers
-     * @return DNS query wire bytes
-     * @throws IOException if the socket cannot be read
-     */
-    private static byte[] postDnsFromHttp1(final InputStream input, final Map<String, String> headers)
-            throws IOException {
-        final String contentType = headers.get(StringKit.toLowerCase(Http.Header.CONTENT_TYPE));
-        if (!isDnsMessageContentType(contentType)) {
-            throw new StatefulException(Http.Status.UNSUPPORTED_MEDIA_TYPE,
-                    "HTTP " + Http.Status.UNSUPPORTED_MEDIA_TYPE);
-        }
-        final int length = contentLength(headers.get(StringKit.toLowerCase(Http.Header.CONTENT_LENGTH)));
-        if (length <= 0 || length > DnsCodec.MAX_MESSAGE_BYTES) {
-            throw new StatefulException(Http.Status.CONTENT_TOO_LARGE, "HTTP " + Http.Status.CONTENT_TOO_LARGE);
-        }
-        final byte[] body = input.readNBytes(length);
-        if (body.length != length) {
-            throw new StatefulException(Http.Status.BAD_REQUEST, "HTTP " + Http.Status.BAD_REQUEST);
-        }
-        return body;
-    }
-
-    /**
-     * Reads a DNS message from an HTTP/2 POST request.
-     *
-     * @param state completed request state
-     * @return DNS query wire bytes
-     */
-    private static byte[] postDnsFromHttp2(final Http2RequestState state) {
-        final String contentType = state.headers.get(StringKit.toLowerCase(Http.Header.CONTENT_TYPE));
-        if (!isDnsMessageContentType(contentType)) {
-            throw new StatefulException(Http.Status.UNSUPPORTED_MEDIA_TYPE,
-                    "HTTP " + Http.Status.UNSUPPORTED_MEDIA_TYPE);
-        }
-        return state.body.toByteArray();
-    }
-
-    /**
-     * Returns whether a Content-Type value denotes a DNS message.
-     *
-     * @param contentType raw Content-Type header value
-     * @return true when the media type is exactly {@code application/dns-message}
-     */
-    private static boolean isDnsMessageContentType(final String contentType) {
-        if (contentType == null) {
-            return false;
-        }
-        final int separator = contentType.indexOf(Symbol.C_SEMICOLON);
-        final String mediaType = separator < 0 ? contentType : contentType.substring(0, separator);
-        return MediaType.APPLICATION_DNS_MESSAGE.equals(StringKit.toLowerCase(mediaType.trim()));
-    }
-
-    /**
-     * Reads a DNS message from a DoH GET path.
-     *
-     * @param target request target
-     * @return DNS query wire bytes
-     */
-    private static byte[] getDnsFromPath(final String target) {
-        final URI uri = URI.create(target);
-        if (!PATH.equals(uri.getPath())) {
-            throw new StatefulException(Http.Status.NOT_FOUND, "HTTP " + Http.Status.NOT_FOUND);
-        }
-        final String encoded = queryParameter(uri.getRawQuery(), "dns");
-        if (encoded == null || encoded.isBlank()) {
-            throw new StatefulException(Http.Status.BAD_REQUEST, "HTTP " + Http.Status.BAD_REQUEST);
-        }
-        return Base64.getUrlDecoder().decode(encoded);
-    }
-
-    /**
-     * Sends one HTTP/1.1 DNS response.
-     *
-     * @param output   client output
-     * @param response DNS response wire bytes
-     * @throws IOException if the socket cannot be written
-     */
-    private static void sendHttp1Dns(final OutputStream output, final byte[] response) throws IOException {
-        writeHttp1(output, Http.Status.OK, MediaType.APPLICATION_DNS_MESSAGE, response);
-    }
-
-    /**
-     * Sends one HTTP/1.1 error response.
-     *
-     * @param output client output
-     * @param status HTTP status
-     * @throws IOException if the socket cannot be written
-     */
-    private static void sendHttp1Error(final OutputStream output, final int status) throws IOException {
-        writeHttp1(output, status, MediaType.TEXT_PLAIN, httpStatusBody(status));
-    }
-
-    /**
-     * Writes one HTTP/1.1 response.
-     *
-     * @param output      client output
-     * @param status      HTTP status
-     * @param contentType response content type
-     * @param body        response body
-     * @throws IOException if the socket cannot be written
-     */
-    private static void writeHttp1(
-            final OutputStream output,
-            final int status,
-            final String contentType,
-            final byte[] body) throws IOException {
-        output.write(("HTTP/1.1 " + status + Symbol.SPACE + reason(status) + Symbol.CRLF).getBytes(Charset.US_ASCII));
-        output.write((Http.Header.CONTENT_TYPE + ": " + contentType + Symbol.CRLF).getBytes(Charset.US_ASCII));
-        output.write((Http.Header.CONTENT_LENGTH + ": " + body.length + Symbol.CRLF).getBytes(Charset.US_ASCII));
-        output.write(
-                (Http.Header.CONNECTION + ": " + Http.Header.CONNECTION_CLOSE + Symbol.CRLF + Symbol.CRLF)
-                        .getBytes(Charset.US_ASCII));
-        output.write(body);
-        output.flush();
-    }
-
-    /**
-     * Sends one HTTP/2 response.
-     *
-     * @param output      client output
-     * @param hpack       connection HPACK state
-     * @param streamId    stream identifier
-     * @param status      HTTP status
-     * @param contentType response content type
-     * @param body        response body
-     * @throws IOException if the socket cannot be written
-     */
-    private static void sendHttp2(
-            final OutputStream output,
-            final HpackCodec hpack,
-            final int streamId,
-            final int status,
-            final String contentType,
-            final byte[] body) throws IOException {
-        final ArrayList<Http2Header> headers = new ArrayList<>();
-        headers.add(Http2Header.of(":status", Integer.toString(status)));
-        headers.add(Http2Header.of(StringKit.toLowerCase(Http.Header.CONTENT_TYPE), contentType));
-        headers.add(Http2Header.of(StringKit.toLowerCase(Http.Header.CONTENT_LENGTH), Integer.toString(body.length)));
-        final byte[] encoded = hpack.encodeBuffer(headers).readByteArray();
-        final int headerFlags = H2_FLAG_END_HEADERS | (body.length == 0 ? H2_FLAG_END_STREAM : 0);
-        writeFrame(output, H2_HEADERS, headerFlags, streamId, encoded);
-        if (body.length > 0) {
-            writeFrame(output, H2_DATA, H2_FLAG_END_STREAM, streamId, body);
-        }
-    }
-
-    /**
-     * Reads a CRLF-terminated ASCII line.
-     *
-     * @param input client input
-     * @param limit maximum line bytes
-     * @return line without CRLF
-     * @throws IOException if the socket cannot be read
-     */
-    private static String readAsciiLine(final InputStream input, final int limit) throws IOException {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        for (int index = 0; index < limit; index++) {
-            final int value = input.read();
-            if (value < 0) {
-                throw new EOFException();
-            }
-            if (value == Symbol.C_LF) {
-                final byte[] line = bytes.toByteArray();
-                final int length = line.length > Normal._0 && line[line.length - Normal._1] == Symbol.C_CR
-                        ? line.length - Normal._1
-                        : line.length;
-                return new String(line, Normal._0, length, Charset.US_ASCII);
-            }
-            bytes.write(value);
-        }
-        throw new StatefulException(Http.Status.BAD_REQUEST, "HTTP " + Http.Status.BAD_REQUEST);
-    }
-
-    /**
-     * Reads HTTP/1.1 headers.
-     *
-     * @param input client input
-     * @return lowercase header map
-     * @throws IOException if the socket cannot be read
-     */
-    private static Map<String, String> readHttp1Headers(final InputStream input) throws IOException {
-        final HashMap<String, String> headers = new HashMap<>();
-        while (true) {
-            final String line = readAsciiLine(input, MAX_HEADER_LINE_BYTES);
-            if (line.isEmpty()) {
-                return headers;
-            }
-            final int separator = line.indexOf(Symbol.C_COLON);
-            if (separator <= 0) {
-                throw new StatefulException(Http.Status.BAD_REQUEST, "HTTP " + Http.Status.BAD_REQUEST);
-            }
-            headers.put(StringKit.toLowerCase(line.substring(0, separator)), line.substring(separator + 1).trim());
-        }
-    }
-
-    /**
-     * Parses a content-length value.
-     *
-     * @param value raw value
-     * @return parsed length
-     */
-    private static int contentLength(final String value) {
-        if (value == null) {
-            throw new StatefulException(Http.Status.LENGTH_REQUIRED, "HTTP " + Http.Status.LENGTH_REQUIRED);
-        }
-        try {
-            return Integer.parseInt(value.trim());
-        } catch (final NumberFormatException e) {
-            throw new StatefulException(Http.Status.BAD_REQUEST, "HTTP " + Http.Status.BAD_REQUEST);
-        }
-    }
-
-    /**
-     * Completes a HEADERS block by consuming CONTINUATION frames when required.
-     *
-     * @param input   client input
-     * @param header  first HEADERS frame header
-     * @param payload first HEADERS frame payload
-     * @return encoded HPACK block
-     * @throws IOException if the socket cannot be read
-     */
-    private static byte[] completeHeaderBlock(
-            final InputStream input,
-            final Http2FrameHeader header,
-            final byte[] payload) throws IOException {
-        final ByteArrayOutputStream block = new ByteArrayOutputStream();
-        block.write(headersPayload(header.flags, payload));
-        int flags = header.flags;
-        while ((flags & H2_FLAG_END_HEADERS) == 0) {
-            final Http2FrameHeader continuation = Http2FrameHeader.read(input);
-            if (continuation.type != H2_CONTINUATION || continuation.streamId != header.streamId) {
-                throw new ProtocolException("HTTP/2 continuation frame is invalid");
-            }
-            final byte[] next = input.readNBytes(continuation.length);
-            if (next.length != continuation.length) {
-                throw new EOFException();
-            }
-            block.write(next);
-            flags = continuation.flags;
-        }
-        return block.toByteArray();
-    }
-
-    /**
-     * Extracts the HPACK payload from a HEADERS frame.
-     *
-     * @param flags   frame flags
-     * @param payload frame payload
-     * @return HPACK bytes
-     */
-    private static byte[] headersPayload(final int flags, final byte[] payload) {
-        int offset = 0;
-        int length = payload.length;
-        if ((flags & H2_FLAG_PADDED) != 0) {
-            if (length == 0) {
-                throw new ProtocolException("HTTP/2 padded headers frame is truncated");
-            }
-            final int padding = payload[0] & 0xff;
-            offset++;
-            length--;
-            if (padding > length) {
-                throw new ProtocolException("HTTP/2 header padding exceeds payload");
-            }
-            length -= padding;
-        }
-        if ((flags & H2_FLAG_PRIORITY) != 0) {
-            if (length < 5) {
-                throw new ProtocolException("HTTP/2 priority header is truncated");
-            }
-            offset += 5;
-            length -= 5;
-        }
-        final byte[] block = new byte[length];
-        System.arraycopy(payload, offset, block, 0, length);
-        return block;
-    }
-
-    /**
-     * Extracts the body payload from a DATA frame.
-     *
-     * @param flags   frame flags
-     * @param payload frame payload
-     * @return body bytes
-     */
-    private static byte[] dataPayload(final int flags, final byte[] payload) {
-        int offset = 0;
-        int length = payload.length;
-        if ((flags & H2_FLAG_PADDED) != 0) {
-            if (length == 0) {
-                throw new ProtocolException("HTTP/2 padded data frame is truncated");
-            }
-            final int padding = payload[0] & 0xff;
-            offset++;
-            length--;
-            if (padding > length) {
-                throw new ProtocolException("HTTP/2 data padding exceeds payload");
-            }
-            length -= padding;
-        }
-        final byte[] data = new byte[length];
-        System.arraycopy(payload, offset, data, 0, length);
-        return data;
-    }
-
-    /**
-     * Writes one HTTP/2 frame.
-     *
-     * @param output   client output
-     * @param type     frame type
-     * @param flags    frame flags
-     * @param streamId stream identifier
-     * @param payload  frame payload
-     * @throws IOException if the socket cannot be written
-     */
-    private static void writeFrame(
-            final OutputStream output,
-            final int type,
-            final int flags,
-            final int streamId,
-            final byte[] payload) throws IOException {
-        output.write((payload.length >>> 16) & 0xff);
-        output.write((payload.length >>> 8) & 0xff);
-        output.write(payload.length & 0xff);
-        output.write(type & 0xff);
-        output.write(flags & 0xff);
-        output.write((streamId >>> 24) & 0x7f);
-        output.write((streamId >>> 16) & 0xff);
-        output.write((streamId >>> 8) & 0xff);
-        output.write(streamId & 0xff);
-        output.write(payload);
-    }
-
-    /**
-     * Writes an HTTP/2 RST_STREAM frame.
-     *
-     * @param output   client output
-     * @param streamId stream identifier
-     * @param error    HTTP/2 error code
-     * @throws IOException if the socket cannot be written
-     */
-    private static void writeRstStream(final OutputStream output, final int streamId, final int error)
-            throws IOException {
-        final byte[] payload = intBytes(error);
-        writeFrame(output, H2_RST_STREAM, 0, streamId, payload);
-    }
-
-    /**
-     * Writes an HTTP/2 GOAWAY frame.
-     *
-     * @param output client output
-     * @param error  HTTP/2 error code
-     * @throws IOException if the socket cannot be written
-     */
-    private static void writeGoaway(final OutputStream output, final int error) throws IOException {
-        final byte[] payload = new byte[8];
-        final byte[] errorBytes = intBytes(error);
-        System.arraycopy(errorBytes, 0, payload, 4, errorBytes.length);
-        writeFrame(output, H2_GOAWAY, 0, 0, payload);
-    }
-
-    /**
-     * Converts an integer to network-order bytes.
-     *
-     * @param value integer value
-     * @return four-byte network-order representation
-     */
-    private static byte[] intBytes(final int value) {
-        return new byte[] { (byte) ((value >>> 24) & 0xff), (byte) ((value >>> 16) & 0xff),
-                (byte) ((value >>> 8) & 0xff), (byte) (value & 0xff) };
-    }
-
-    /**
-     * Extracts one query parameter value from a raw query string.
-     *
-     * @param rawQuery raw query string
-     * @param name     parameter name
-     * @return decoded parameter value, or {@code null}
-     */
-    private static String queryParameter(final String rawQuery, final String name) {
-        if (rawQuery == null || rawQuery.isEmpty()) {
-            return null;
-        }
-        for (final String parameter : rawQuery.split(Symbol.AND)) {
-            final int separator = parameter.indexOf(Symbol.C_EQUAL);
-            final String parameterName = separator < 0 ? parameter : parameter.substring(0, separator);
-            if (name.equals(URLDecoder.decode(parameterName, Charset.UTF_8))) {
-                return separator < 0 ? Normal.EMPTY : parameter.substring(separator + 1);
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Returns a small HTTP status body.
-     *
-     * @param status HTTP status code
-     * @return response body
-     */
-    private static byte[] httpStatusBody(final int status) {
-        return ("HTTP " + status).getBytes(Charset.US_ASCII);
-    }
-
-    /**
-     * Returns a reason phrase for generated HTTP/1.1 responses.
-     *
-     * @param status HTTP status code
-     * @return reason phrase
-     */
-    private static String reason(final int status) {
-        return switch (status) {
-            case Http.Status.OK -> "OK";
-            case Http.Status.BAD_REQUEST -> "Bad Request";
-            case Http.Status.NOT_FOUND -> "Not Found";
-            case Http.Status.METHOD_NOT_ALLOWED -> "Method Not Allowed";
-            case Http.Status.LENGTH_REQUIRED -> "Length Required";
-            case Http.Status.CONTENT_TOO_LARGE -> "Payload Too Large";
-            case Http.Status.UNSUPPORTED_MEDIA_TYPE -> "Unsupported Media Type";
-            default -> "Error";
-        };
-    }
-
-    /**
-     * Returns whether two byte arrays are equal.
-     *
-     * @param left  first array
-     * @param right second array
-     * @return true when arrays have identical bytes
-     */
-    private static boolean matches(final byte[] left, final byte[] right) {
-        if (left.length != right.length) {
-            return false;
-        }
-        for (int index = 0; index < left.length; index++) {
-            if (left[index] != right[index]) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Starts the accept loop.
-     *
-     * @return this server
-     */
-    public DnsDohServer start() {
-        if (closed.get()) {
-            throw new StatefulException("DNS-over-HTTPS server is closed");
-        }
-        if (!active.compareAndSet(false, true)) {
-            return this;
-        }
-        acceptThread = ThreadKit.newThread(this::acceptLoop, "fabric-dns-doh-" + server.getLocalPort(), true);
-        acceptThread.start();
-        return this;
-    }
-
-    /**
      * Stops the accept loop and closes all open client sockets.
      */
     @Override
@@ -754,6 +240,23 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
             return State.CLOSED;
         }
         return active.get() ? State.RUNNING : State.NEW;
+    }
+
+    /**
+     * Starts the accept loop.
+     *
+     * @return this server
+     */
+    public DnsDohServer start() {
+        if (closed.get()) {
+            throw new StatefulException("DNS-over-HTTPS server is closed");
+        }
+        if (!active.compareAndSet(false, true)) {
+            return this;
+        }
+        acceptThread = ThreadKit.newThread(this::acceptLoop, "fabric-dns-doh-" + server.getLocalPort(), true);
+        acceptThread.start();
+        return this;
     }
 
     /**
@@ -798,6 +301,99 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
         } finally {
             clients.remove(socket);
         }
+    }
+
+    /**
+     * Completes a HEADERS block by consuming CONTINUATION frames when required.
+     *
+     * @param input   client input
+     * @param header  first HEADERS frame header
+     * @param payload first HEADERS frame payload
+     * @return encoded HPACK block
+     * @throws IOException if the socket cannot be read
+     */
+    private static byte[] completeHeaderBlock(
+            final InputStream input,
+            final Http2FrameHeader header,
+            final byte[] payload) throws IOException {
+        final ByteArrayOutputStream block = new ByteArrayOutputStream();
+        block.write(headersPayload(header.flags, payload));
+        int flags = header.flags;
+        while ((flags & H2_FLAG_END_HEADERS) == 0) {
+            final Http2FrameHeader continuation = Http2FrameHeader.read(input);
+            if (continuation.type != H2_CONTINUATION || continuation.streamId != header.streamId) {
+                throw new ProtocolException("HTTP/2 continuation frame is invalid");
+            }
+            final byte[] next = input.readNBytes(continuation.length);
+            if (next.length != continuation.length) {
+                throw new EOFException();
+            }
+            block.write(next);
+            flags = continuation.flags;
+        }
+        return block.toByteArray();
+    }
+
+    /**
+     * Parses a content-length value.
+     *
+     * @param value raw value
+     * @return parsed length
+     */
+    private static int contentLength(final String value) {
+        if (value == null) {
+            throw new StatefulException(Http.Status.LENGTH_REQUIRED, "HTTP " + Http.Status.LENGTH_REQUIRED);
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (final NumberFormatException e) {
+            throw new StatefulException(Http.Status.BAD_REQUEST, "HTTP " + Http.Status.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * Extracts the body payload from a DATA frame.
+     *
+     * @param flags   frame flags
+     * @param payload frame payload
+     * @return body bytes
+     */
+    private static byte[] dataPayload(final int flags, final byte[] payload) {
+        int offset = 0;
+        int length = payload.length;
+        if ((flags & H2_FLAG_PADDED) != 0) {
+            if (length == 0) {
+                throw new ProtocolException("HTTP/2 padded data frame is truncated");
+            }
+            final int padding = payload[0] & 0xff;
+            offset++;
+            length--;
+            if (padding > length) {
+                throw new ProtocolException("HTTP/2 data padding exceeds payload");
+            }
+            length -= padding;
+        }
+        final byte[] data = new byte[length];
+        System.arraycopy(payload, offset, data, 0, length);
+        return data;
+    }
+
+    /**
+     * Reads a DNS message from a DoH GET path.
+     *
+     * @param target request target
+     * @return DNS query wire bytes
+     */
+    private static byte[] getDnsFromPath(final String target) {
+        final URI uri = URI.create(target);
+        if (!PATH.equals(uri.getPath())) {
+            throw new StatefulException(Http.Status.NOT_FOUND, "HTTP " + Http.Status.NOT_FOUND);
+        }
+        final String encoded = queryParameter(uri.getRawQuery(), "dns");
+        if (encoded == null || encoded.isBlank()) {
+            throw new StatefulException(Http.Status.BAD_REQUEST, "HTTP " + Http.Status.BAD_REQUEST);
+        }
+        return Base64.getUrlDecoder().decode(encoded);
     }
 
     /**
@@ -872,39 +468,6 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
     }
 
     /**
-     * Handles an HTTP/2 HEADERS frame.
-     *
-     * @param input         client input for continuation frames
-     * @param output        client output
-     * @param hpack         connection HPACK state
-     * @param streams       active stream state
-     * @param header        frame header
-     * @param payload       frame payload
-     * @param clientAddress client address
-     * @throws IOException if the socket cannot be read or written
-     */
-    private void handleHttp2Headers(
-            final InputStream input,
-            final OutputStream output,
-            final HpackCodec hpack,
-            final ConcurrentHashMap<Integer, Http2RequestState> streams,
-            final Http2FrameHeader header,
-            final byte[] payload,
-            final InetAddress clientAddress) throws IOException {
-        if (header.streamId <= 0) {
-            writeGoaway(output, H2_PROTOCOL_ERROR);
-            return;
-        }
-        final byte[] block = completeHeaderBlock(input, header, payload);
-        final List<Http2Header> decoded = hpack.decode(new Buffer().write(block));
-        final Http2RequestState state = Http2RequestState.from(decoded);
-        streams.put(header.streamId, state);
-        if ((header.flags & H2_FLAG_END_STREAM) != 0) {
-            processHttp2Request(output, hpack, streams, header.streamId, clientAddress);
-        }
-    }
-
-    /**
      * Handles an HTTP/2 DATA frame.
      *
      * @param output        client output
@@ -942,6 +505,222 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
                     MediaType.TEXT_PLAIN,
                     httpStatusBody(e.getStatus()));
         }
+    }
+
+    /**
+     * Handles an HTTP/2 HEADERS frame.
+     *
+     * @param input         client input for continuation frames
+     * @param output        client output
+     * @param hpack         connection HPACK state
+     * @param streams       active stream state
+     * @param header        frame header
+     * @param payload       frame payload
+     * @param clientAddress client address
+     * @throws IOException if the socket cannot be read or written
+     */
+    private void handleHttp2Headers(
+            final InputStream input,
+            final OutputStream output,
+            final HpackCodec hpack,
+            final ConcurrentHashMap<Integer, Http2RequestState> streams,
+            final Http2FrameHeader header,
+            final byte[] payload,
+            final InetAddress clientAddress) throws IOException {
+        if (header.streamId <= 0) {
+            writeGoaway(output, H2_PROTOCOL_ERROR);
+            return;
+        }
+        final byte[] block = completeHeaderBlock(input, header, payload);
+        final List<Http2Header> decoded = hpack.decode(new Buffer().write(block));
+        final Http2RequestState state = Http2RequestState.from(decoded);
+        streams.put(header.streamId, state);
+        if ((header.flags & H2_FLAG_END_STREAM) != 0) {
+            processHttp2Request(output, hpack, streams, header.streamId, clientAddress);
+        }
+    }
+
+    /**
+     * Handles an HTTP/2 PING frame.
+     *
+     * @param output  client output
+     * @param header  frame header
+     * @param payload frame payload
+     * @throws IOException if the socket cannot be written
+     */
+    private static void handleHttp2Ping(final OutputStream output, final Http2FrameHeader header, final byte[] payload)
+            throws IOException {
+        if (header.streamId == 0 && payload.length == 8 && (header.flags & H2_FLAG_ACK) == 0) {
+            writeFrame(output, H2_PING, H2_FLAG_ACK, 0, payload);
+        }
+    }
+
+    /**
+     * Handles an HTTP/2 SETTINGS frame.
+     *
+     * @param output  client output
+     * @param header  frame header
+     * @param payload frame payload
+     * @throws IOException if the socket cannot be written
+     */
+    private static void handleHttp2Settings(
+            final OutputStream output,
+            final Http2FrameHeader header,
+            final byte[] payload) throws IOException {
+        if (header.streamId != 0 || (header.flags & H2_FLAG_ACK) != 0 && payload.length != 0
+                || (header.flags & H2_FLAG_ACK) == 0 && payload.length % 6 != 0) {
+            writeGoaway(output, H2_PROTOCOL_ERROR);
+            return;
+        }
+        if ((header.flags & H2_FLAG_ACK) == 0) {
+            writeFrame(output, H2_SETTINGS, H2_FLAG_ACK, 0, Normal.EMPTY_BYTE_ARRAY);
+        }
+    }
+
+    /**
+     * Extracts the HPACK payload from a HEADERS frame.
+     *
+     * @param flags   frame flags
+     * @param payload frame payload
+     * @return HPACK bytes
+     */
+    private static byte[] headersPayload(final int flags, final byte[] payload) {
+        int offset = 0;
+        int length = payload.length;
+        if ((flags & H2_FLAG_PADDED) != 0) {
+            if (length == 0) {
+                throw new ProtocolException("HTTP/2 padded headers frame is truncated");
+            }
+            final int padding = payload[0] & 0xff;
+            offset++;
+            length--;
+            if (padding > length) {
+                throw new ProtocolException("HTTP/2 header padding exceeds payload");
+            }
+            length -= padding;
+        }
+        if ((flags & H2_FLAG_PRIORITY) != 0) {
+            if (length < 5) {
+                throw new ProtocolException("HTTP/2 priority header is truncated");
+            }
+            offset += 5;
+            length -= 5;
+        }
+        final byte[] block = new byte[length];
+        System.arraycopy(payload, offset, block, 0, length);
+        return block;
+    }
+
+    /**
+     * Returns whether the next bytes are an HTTP/2 client preface.
+     *
+     * @param input client input
+     * @return true when the preface was consumed
+     * @throws IOException if the socket cannot be read
+     */
+    private static boolean http2Preface(final PushbackInputStream input) throws IOException {
+        final byte[] candidate = input.readNBytes(HTTP2_PREFACE.length);
+        if (candidate.length == HTTP2_PREFACE.length && matches(candidate, HTTP2_PREFACE)) {
+            return true;
+        }
+        input.unread(candidate);
+        return false;
+    }
+
+    /**
+     * Returns a small HTTP status body.
+     *
+     * @param status HTTP status code
+     * @return response body
+     */
+    private static byte[] httpStatusBody(final int status) {
+        return ("HTTP " + status).getBytes(Charset.US_ASCII);
+    }
+
+    /**
+     * Converts an integer to network-order bytes.
+     *
+     * @param value integer value
+     * @return four-byte network-order representation
+     */
+    private static byte[] intBytes(final int value) {
+        return new byte[] { (byte) ((value >>> 24) & 0xff), (byte) ((value >>> 16) & 0xff),
+                (byte) ((value >>> 8) & 0xff), (byte) (value & 0xff) };
+    }
+
+    /**
+     * Returns whether a Content-Type value denotes a DNS message.
+     *
+     * @param contentType raw Content-Type header value
+     * @return true when the media type is exactly {@code application/dns-message}
+     */
+    private static boolean isDnsMessageContentType(final String contentType) {
+        if (contentType == null) {
+            return false;
+        }
+        final int separator = contentType.indexOf(Symbol.C_SEMICOLON);
+        final String mediaType = separator < 0 ? contentType : contentType.substring(0, separator);
+        return MediaType.APPLICATION_DNS_MESSAGE.equals(StringKit.toLowerCase(mediaType.trim()));
+    }
+
+    /**
+     * Returns whether two byte arrays are equal.
+     *
+     * @param left  first array
+     * @param right second array
+     * @return true when arrays have identical bytes
+     */
+    private static boolean matches(final byte[] left, final byte[] right) {
+        if (left.length != right.length) {
+            return false;
+        }
+        for (int index = 0; index < left.length; index++) {
+            if (left[index] != right[index]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Reads a DNS message from an HTTP/1.1 POST request.
+     *
+     * @param input   client input
+     * @param headers normalized headers
+     * @return DNS query wire bytes
+     * @throws IOException if the socket cannot be read
+     */
+    private static byte[] postDnsFromHttp1(final InputStream input, final Map<String, String> headers)
+            throws IOException {
+        final String contentType = headers.get(StringKit.toLowerCase(Http.Header.CONTENT_TYPE));
+        if (!isDnsMessageContentType(contentType)) {
+            throw new StatefulException(Http.Status.UNSUPPORTED_MEDIA_TYPE,
+                    "HTTP " + Http.Status.UNSUPPORTED_MEDIA_TYPE);
+        }
+        final int length = contentLength(headers.get(StringKit.toLowerCase(Http.Header.CONTENT_LENGTH)));
+        if (length <= 0 || length > DnsCodec.MAX_MESSAGE_BYTES) {
+            throw new StatefulException(Http.Status.CONTENT_TOO_LARGE, "HTTP " + Http.Status.CONTENT_TOO_LARGE);
+        }
+        final byte[] body = input.readNBytes(length);
+        if (body.length != length) {
+            throw new StatefulException(Http.Status.BAD_REQUEST, "HTTP " + Http.Status.BAD_REQUEST);
+        }
+        return body;
+    }
+
+    /**
+     * Reads a DNS message from an HTTP/2 POST request.
+     *
+     * @param state completed request state
+     * @return DNS query wire bytes
+     */
+    private static byte[] postDnsFromHttp2(final Http2RequestState state) {
+        final String contentType = state.headers.get(StringKit.toLowerCase(Http.Header.CONTENT_TYPE));
+        if (!isDnsMessageContentType(contentType)) {
+            throw new StatefulException(Http.Status.UNSUPPORTED_MEDIA_TYPE,
+                    "HTTP " + Http.Status.UNSUPPORTED_MEDIA_TYPE);
+        }
+        return state.body.toByteArray();
     }
 
     /**
@@ -992,6 +771,95 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
     }
 
     /**
+     * Extracts one query parameter value from a raw query string.
+     *
+     * @param rawQuery raw query string
+     * @param name     parameter name
+     * @return decoded parameter value, or {@code null}
+     */
+    private static String queryParameter(final String rawQuery, final String name) {
+        if (rawQuery == null || rawQuery.isEmpty()) {
+            return null;
+        }
+        for (final String parameter : rawQuery.split(Symbol.AND)) {
+            final int separator = parameter.indexOf(Symbol.C_EQUAL);
+            final String parameterName = separator < 0 ? parameter : parameter.substring(0, separator);
+            if (name.equals(URLDecoder.decode(parameterName, Charset.UTF_8))) {
+                return separator < 0 ? Normal.EMPTY : parameter.substring(separator + 1);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Reads a CRLF-terminated ASCII line.
+     *
+     * @param input client input
+     * @param limit maximum line bytes
+     * @return line without CRLF
+     * @throws IOException if the socket cannot be read
+     */
+    private static String readAsciiLine(final InputStream input, final int limit) throws IOException {
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        for (int index = 0; index < limit; index++) {
+            final int value = input.read();
+            if (value < 0) {
+                throw new EOFException();
+            }
+            if (value == Symbol.C_LF) {
+                final byte[] line = bytes.toByteArray();
+                final int length = line.length > Normal._0 && line[line.length - Normal._1] == Symbol.C_CR
+                        ? line.length - Normal._1
+                        : line.length;
+                return new String(line, Normal._0, length, Charset.US_ASCII);
+            }
+            bytes.write(value);
+        }
+        throw new StatefulException(Http.Status.BAD_REQUEST, "HTTP " + Http.Status.BAD_REQUEST);
+    }
+
+    /**
+     * Reads HTTP/1.1 headers.
+     *
+     * @param input client input
+     * @return lowercase header map
+     * @throws IOException if the socket cannot be read
+     */
+    private static Map<String, String> readHttp1Headers(final InputStream input) throws IOException {
+        final HashMap<String, String> headers = new HashMap<>();
+        while (true) {
+            final String line = readAsciiLine(input, MAX_HEADER_LINE_BYTES);
+            if (line.isEmpty()) {
+                return headers;
+            }
+            final int separator = line.indexOf(Symbol.C_COLON);
+            if (separator <= 0) {
+                throw new StatefulException(Http.Status.BAD_REQUEST, "HTTP " + Http.Status.BAD_REQUEST);
+            }
+            headers.put(StringKit.toLowerCase(line.substring(0, separator)), line.substring(separator + 1).trim());
+        }
+    }
+
+    /**
+     * Returns a reason phrase for generated HTTP/1.1 responses.
+     *
+     * @param status HTTP status code
+     * @return reason phrase
+     */
+    private static String reason(final int status) {
+        return switch (status) {
+            case Http.Status.OK -> "OK";
+            case Http.Status.BAD_REQUEST -> "Bad Request";
+            case Http.Status.NOT_FOUND -> "Not Found";
+            case Http.Status.METHOD_NOT_ALLOWED -> "Method Not Allowed";
+            case Http.Status.LENGTH_REQUIRED -> "Length Required";
+            case Http.Status.CONTENT_TOO_LARGE -> "Payload Too Large";
+            case Http.Status.UNSUPPORTED_MEDIA_TYPE -> "Unsupported Media Type";
+            default -> "Error";
+        };
+    }
+
+    /**
      * Resolves one DNS message and validates the request size.
      *
      * @param request       DNS query wire message
@@ -1006,9 +874,139 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
     }
 
     /**
-     * DNS resolver callback used by the DoH transport.
+     * Sends one HTTP/1.1 DNS response.
      *
-     * @author Kimi Liu
+     * @param output   client output
+     * @param response DNS response wire bytes
+     * @throws IOException if the socket cannot be written
+     */
+    private static void sendHttp1Dns(final OutputStream output, final byte[] response) throws IOException {
+        writeHttp1(output, Http.Status.OK, MediaType.APPLICATION_DNS_MESSAGE, response);
+    }
+
+    /**
+     * Sends one HTTP/1.1 error response.
+     *
+     * @param output client output
+     * @param status HTTP status
+     * @throws IOException if the socket cannot be written
+     */
+    private static void sendHttp1Error(final OutputStream output, final int status) throws IOException {
+        writeHttp1(output, status, MediaType.TEXT_PLAIN, httpStatusBody(status));
+    }
+
+    /**
+     * Sends one HTTP/2 response.
+     *
+     * @param output      client output
+     * @param hpack       connection HPACK state
+     * @param streamId    stream identifier
+     * @param status      HTTP status
+     * @param contentType response content type
+     * @param body        response body
+     * @throws IOException if the socket cannot be written
+     */
+    private static void sendHttp2(
+            final OutputStream output,
+            final HpackCodec hpack,
+            final int streamId,
+            final int status,
+            final String contentType,
+            final byte[] body) throws IOException {
+        final ArrayList<Http2Header> headers = new ArrayList<>();
+        headers.add(Http2Header.of(":status", Integer.toString(status)));
+        headers.add(Http2Header.of(StringKit.toLowerCase(Http.Header.CONTENT_TYPE), contentType));
+        headers.add(Http2Header.of(StringKit.toLowerCase(Http.Header.CONTENT_LENGTH), Integer.toString(body.length)));
+        final byte[] encoded = hpack.encodeBuffer(headers).readByteArray();
+        final int headerFlags = H2_FLAG_END_HEADERS | (body.length == 0 ? H2_FLAG_END_STREAM : 0);
+        writeFrame(output, H2_HEADERS, headerFlags, streamId, encoded);
+        if (body.length > 0) {
+            writeFrame(output, H2_DATA, H2_FLAG_END_STREAM, streamId, body);
+        }
+    }
+
+    /**
+     * Writes one HTTP/2 frame.
+     *
+     * @param output   client output
+     * @param type     frame type
+     * @param flags    frame flags
+     * @param streamId stream identifier
+     * @param payload  frame payload
+     * @throws IOException if the socket cannot be written
+     */
+    private static void writeFrame(
+            final OutputStream output,
+            final int type,
+            final int flags,
+            final int streamId,
+            final byte[] payload) throws IOException {
+        output.write((payload.length >>> 16) & 0xff);
+        output.write((payload.length >>> 8) & 0xff);
+        output.write(payload.length & 0xff);
+        output.write(type & 0xff);
+        output.write(flags & 0xff);
+        output.write((streamId >>> 24) & 0x7f);
+        output.write((streamId >>> 16) & 0xff);
+        output.write((streamId >>> 8) & 0xff);
+        output.write(streamId & 0xff);
+        output.write(payload);
+    }
+
+    /**
+     * Writes an HTTP/2 GOAWAY frame.
+     *
+     * @param output client output
+     * @param error  HTTP/2 error code
+     * @throws IOException if the socket cannot be written
+     */
+    private static void writeGoaway(final OutputStream output, final int error) throws IOException {
+        final byte[] payload = new byte[8];
+        final byte[] errorBytes = intBytes(error);
+        System.arraycopy(errorBytes, 0, payload, 4, errorBytes.length);
+        writeFrame(output, H2_GOAWAY, 0, 0, payload);
+    }
+
+    /**
+     * Writes one HTTP/1.1 response.
+     *
+     * @param output      client output
+     * @param status      HTTP status
+     * @param contentType response content type
+     * @param body        response body
+     * @throws IOException if the socket cannot be written
+     */
+    private static void writeHttp1(
+            final OutputStream output,
+            final int status,
+            final String contentType,
+            final byte[] body) throws IOException {
+        output.write(("HTTP/1.1 " + status + Symbol.SPACE + reason(status) + Symbol.CRLF).getBytes(Charset.US_ASCII));
+        output.write((Http.Header.CONTENT_TYPE + ": " + contentType + Symbol.CRLF).getBytes(Charset.US_ASCII));
+        output.write((Http.Header.CONTENT_LENGTH + ": " + body.length + Symbol.CRLF).getBytes(Charset.US_ASCII));
+        output.write(
+                (Http.Header.CONNECTION + ": " + Http.Header.CONNECTION_CLOSE + Symbol.CRLF + Symbol.CRLF)
+                        .getBytes(Charset.US_ASCII));
+        output.write(body);
+        output.flush();
+    }
+
+    /**
+     * Writes an HTTP/2 RST_STREAM frame.
+     *
+     * @param output   client output
+     * @param streamId stream identifier
+     * @param error    HTTP/2 error code
+     * @throws IOException if the socket cannot be written
+     */
+    private static void writeRstStream(final OutputStream output, final int streamId, final int error)
+            throws IOException {
+        final byte[] payload = intBytes(error);
+        writeFrame(output, H2_RST_STREAM, 0, streamId, payload);
+    }
+
+    /**
+     * DNS resolver callback used by the DoH transport.
      */
     @FunctionalInterface
     public interface Resolver {
@@ -1026,8 +1024,6 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
 
     /**
      * Parsed HTTP/1.1 request line.
-     *
-     * @author Kimi Liu
      */
     private static final class Http1RequestLine {
 
@@ -1070,8 +1066,6 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
 
     /**
      * HTTP/2 frame header.
-     *
-     * @author Kimi Liu
      */
     private static final class Http2FrameHeader {
 
@@ -1138,8 +1132,6 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
 
     /**
      * Mutable HTTP/2 request state.
-     *
-     * @author Kimi Liu
      */
     private static final class Http2RequestState {
 
@@ -1164,6 +1156,18 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
         }
 
         /**
+         * Appends DATA bytes.
+         *
+         * @param data body bytes
+         */
+        private void append(final byte[] data) {
+            if (body.size() + data.length > DnsCodec.MAX_MESSAGE_BYTES) {
+                throw new StatefulException(Http.Status.CONTENT_TOO_LARGE, "HTTP " + Http.Status.CONTENT_TOO_LARGE);
+            }
+            body.writeBytes(data);
+        }
+
+        /**
          * Creates request state from decoded headers.
          *
          * @param decoded decoded header list
@@ -1175,18 +1179,6 @@ public class DnsDohServer implements AutoCloseable, Lifecycle {
                 headers.put(StringKit.toLowerCase(header.name()), header.value());
             }
             return new Http2RequestState(headers);
-        }
-
-        /**
-         * Appends DATA bytes.
-         *
-         * @param data body bytes
-         */
-        private void append(final byte[] data) {
-            if (body.size() + data.length > DnsCodec.MAX_MESSAGE_BYTES) {
-                throw new StatefulException(Http.Status.CONTENT_TOO_LARGE, "HTTP " + Http.Status.CONTENT_TOO_LARGE);
-            }
-            body.writeBytes(data);
         }
 
         /**

@@ -48,6 +48,24 @@ public class StrongObject<T> implements Ref<T> {
     }
 
     /**
+     * Compares this strong reference to the specified object. The result is {@code true} if and only if the argument is
+     * a {@code StrongObject} and the objects referenced by both strong references are {@code equals()}.
+     *
+     * @param other The object to compare with.
+     * @return {@code true} if the given object refers to the same object as this strong reference, {@code false}
+     *         otherwise.
+     */
+    @Override
+    public boolean equals(final Object other) {
+        if (other == this) {
+            return true;
+        } else if (other instanceof StrongObject) {
+            return ObjectKit.equals(((StrongObject<?>) other).get(), get());
+        }
+        return false;
+    }
+
+    /**
      * Returns the referenced object. This will never return {@code null} unless the original object was {@code null}.
      *
      * @return The referenced object.
@@ -65,24 +83,6 @@ public class StrongObject<T> implements Ref<T> {
     @Override
     public int hashCode() {
         return Objects.hashCode(this.object);
-    }
-
-    /**
-     * Compares this strong reference to the specified object. The result is {@code true} if and only if the argument is
-     * a {@code StrongObject} and the objects referenced by both strong references are {@code equals()}.
-     *
-     * @param other The object to compare with.
-     * @return {@code true} if the given object refers to the same object as this strong reference, {@code false}
-     *         otherwise.
-     */
-    @Override
-    public boolean equals(final Object other) {
-        if (other == this) {
-            return true;
-        } else if (other instanceof StrongObject) {
-            return ObjectKit.equals(((StrongObject<?>) other).get(), get());
-        }
-        return false;
     }
 
 }

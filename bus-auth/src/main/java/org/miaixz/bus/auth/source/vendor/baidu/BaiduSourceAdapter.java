@@ -140,175 +140,6 @@ public class BaiduSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Detects either documented Baidu error branch.
-     *
-     * @param object decoded Baidu response object
-     * @return whether {@code error} or {@code error_code} is present and non-null
-     */
-    private static boolean hasError(final JsonValue.ObjectValue object) {
-        final JsonValue error = object.values().get(OAuth2.Parameters.ERROR);
-        final JsonValue code = object.values().get("error_code");
-        return error != null && !(error instanceof JsonValue.NullValue)
-                || code != null && !(code instanceof JsonValue.NullValue);
-    }
-
-    /**
-     * Tests one member against Baidu's private token response vocabulary.
-     *
-     * @param name response member name
-     * @return whether the private token decoder recognizes the member
-     */
-    private static boolean tokenMember(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE, OAuth2.Parameters.EXPIRES_IN, "session_key", "session_secret", OAuth2.Parameters.ERROR, "error_code", OAuth2.Parameters.ERROR_DESCRIPTION, "error_msg" -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Tests one member against Baidu's current and historical private profile vocabulary.
-     *
-     * @param name response member name
-     * @return whether the private profile decoder recognizes the member
-     */
-    private static boolean profileMember(final String name) {
-        return switch (name) {
-            case "openid", "unionid", "userid", "username", "userdetail", "sex", "portrait", "birthday", "marriage", "blood", "constellation", "education", "trade", "job", "city", "province", "country", OAuth2.Parameters.ERROR, "error_code", OAuth2.Parameters.ERROR_DESCRIPTION, "error_msg" -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Reads one mandatory non-blank Baidu string field.
-     *
-     * @param object decoded response object
-     * @param name   exact field name
-     * @return non-blank string value
-     * @throws ValidateException if the field is absent, blank, or another JSON type
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null || value.isBlank()) {
-            throw new ValidateException("Baidu response requires a non-blank string field");
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional non-blank Baidu string field.
-     *
-     * @param object decoded response object
-     * @param name   exact field name
-     * @return string value or {@code null} when absent
-     * @throws ValidateException if a present field is blank or another JSON type
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Baidu optional response field must be a non-blank string");
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one exact positive integral Baidu JSON number.
-     *
-     * @param object decoded response object
-     * @param name   exact field name
-     * @return positive long value
-     * @throws ValidateException if the field is absent, non-integral, non-positive, or another JSON type
-     */
-    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("Baidu response requires a numeric lifetime");
-        }
-        try {
-            final long exact = number.value().longValueExact();
-            if (exact <= 0L) {
-                throw new ValidateException("Baidu response lifetime must be positive");
-            }
-            return exact;
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("Baidu response lifetime must be an exact long", cause);
-        }
-    }
-
-    /**
-     * Creates one immutable implementation-neutral empty JSON object.
-     *
-     * @return empty extension object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Narrows an operation outcome through its declared response type.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared response class
-     * @param <S>          expected successful response type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome value
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure.
-     *
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final String description) {
-        return Outcome.failed(new Outcome.Failure(ErrorCode._502, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact capability manifest frozen by the selected Baidu manifest.
-     *
-     * @return immutable Source-authentication and OAuth authorization manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and the single standard OAuth authorization operation.
      *
      * @param capability exact runtime-selected capability
@@ -333,11 +164,13 @@ public class BaiduSourceAdapter implements VendorAdapter {
         }
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }
@@ -349,261 +182,13 @@ public class BaiduSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the standard Baidu authorization request using generated one-time state.
+     * Returns the exact capability manifest frozen by the selected Baidu manifest.
      *
-     * @param initiation generated browser correlation
-     * @param context    immutable invocation context retained for the uniform operation signature
-     * @param timeout    shared end-to-end timeout
-     * @return prepared standard authorization redirect
+     * @return immutable Source-authentication and OAuth authorization manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(context, "Baidu authorization context must not be null");
-        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(failed("Baidu authorization security material violates the frozen manifest"));
-        }
-        try {
-            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.of(new Scope(requestedScopes())), Optional.of(initiation.state()),
-                    Optional.empty(), Optional.empty(), emptyObject());
-            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
-                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(rejected("Baidu authorization request is invalid"));
-        }
-    }
-
-    /**
-     * Validates one public standard authorization request against the registered Baidu Source.
-     *
-     * @param request standard OAuth authorization request
-     * @return whether all client, redirect, scope, state, response, extension, and PKCE fields are exact
-     */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope scope = request.scope().getOrNull();
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && scope != null
-                && requestedScopes().equals(scope.values()) && request.state().isPresent()
-                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
-                && request.extensions().values().isEmpty();
-    }
-
-    /**
-     * Extracts the unique callback state from one exact Baidu success or rejection branch.
-     *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return unique non-blank state value
-     * @throws ValidateException if callback transport, target, branch, or multiplicity is invalid
-     */
-    private String state(final Callback.Inbound callback) {
-        return callback(callback).state();
-    }
-
-    /**
-     * Exchanges a consumed Baidu callback and maps the verified profile to an external identity.
-     *
-     * @param completion consumed callback correlation
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return verified Baidu external identity
-     */
-    private CompletionStage<Outcome<Identity>> identity(
-            final RedirectManager.Completion completion,
-            final Context context,
-            final Timeout timeout) {
-        final CallbackWire callback;
-        try {
-            callback = callback(completion.callback());
-        } catch (RuntimeException cause) {
-            return completed(rejected("Baidu authorization callback is invalid"));
-        }
-        if (callback.error() != null) {
-            return completed(rejected("Baidu resource owner denied authorization"));
-        }
-        final CompletionStage<Outcome<SecretLease>> resolution;
-        try {
-            resolution = Outcome.mapStage(
-                    () -> services.secretLoader()
-                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
-                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
-        } catch (RuntimeException cause) {
-            return completed(failed("Baidu client-secret resolution failed"));
-        }
-        if (resolution == null) {
-            return completed(failed("Baidu client-secret loader returned no stage"));
-        }
-        return resolution
-                .handle(
-                        (outcome, cause) -> cause == null && outcome != null ? outcome
-                                : BaiduSourceAdapter.<SecretLease>failed("Baidu client-secret resolution failed"))
-                .thenCompose(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<SecretLease> success -> token(callback.code(), success.value(), timeout);
-                    case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
-     * Sends the exact query-authenticated Baidu authorization-code request and closes the secret lease.
-     *
-     * @param code    consumed authorization code
-     * @param secret  owned client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return verified identity after token and profile processing
-     */
-    private CompletionStage<Outcome<Identity>> token(
-            final String code,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                if (timeout.expired()) {
-                    return BaiduSourceAdapter.<Access>failed("Baidu token request has no remaining timeout");
-                }
-                final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
-                try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
-                        .method(Http.Method.GET)
-                        .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
-                        .query(OAuth2.Parameters.CODE, code).query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                        .query(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material()))
-                        .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                        .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
-                    return decodeToken(response);
-                }
-            } catch (RuntimeException cause) {
-                return BaiduSourceAdapter.<Access>failed("Baidu token request failed");
-            }
-        }, services.executor()).thenCompose(outcome -> switch (outcome) {
-            case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
-            case Outcome.Rejected<Access> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<Access> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Strictly decodes one Baidu token response without fabricating a standard token type.
-     *
-     * @param response owned Baidu HTTP response
-     * @return private access-token result or safely classified failure
-     */
-    private Outcome<Access> decodeToken(final Response response) {
-        if (response.code() == Http.Status.TOO_MANY_REQUESTS || response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed("Baidu token endpoint is unavailable");
-        }
-        if (response.code() >= Http.Status.BAD_REQUEST) {
-            return rejected("Baidu token endpoint rejected the authorization code");
-        }
-        final JsonValue.ObjectValue object;
-        try {
-            object = object(response);
-        } catch (RuntimeException cause) {
-            return failed("Baidu token endpoint returned an invalid response");
-        }
-        for (String member : object.values().keySet()) {
-            if (!tokenMember(member)) {
-                return failed("Baidu token response contains an unregistered member");
-            }
-        }
-        if (hasError(object)) {
-            return rejected("Baidu token endpoint returned an error");
-        }
-        try {
-            final String accessToken = requiredString(object, OAuth2.Parameters.ACCESS_TOKEN);
-            requiredString(object, OAuth2.Parameters.REFRESH_TOKEN);
-            final long expiresIn = requiredPositiveLong(object, OAuth2.Parameters.EXPIRES_IN);
-            optionalString(object, OAuth2.Parameters.SCOPE);
-            optionalString(object, "session_key");
-            optionalString(object, "session_secret");
-            return Outcome.succeeded(new Access(accessToken, expiresIn));
-        } catch (RuntimeException cause) {
-            return rejected("Baidu token success response is invalid");
-        }
-    }
-
-    /**
-     * Retrieves the Baidu profile using its official access-token query field.
-     *
-     * @param access  private token result
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
-     */
-    private CompletionStage<Outcome<Identity>> profile(final Access access, final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                final String endpoint = variant.targets().resolve(options).userInfo().getOrNull().url().toString();
-                try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
-                        .method(Http.Method.GET).query(OAuth2.Parameters.ACCESS_TOKEN, access.accessToken())
-                        .query("get_unionid", Symbol.ONE).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                        .execute()) {
-                    return decodeProfile(response, timeout);
-                }
-            } catch (RuntimeException cause) {
-                return BaiduSourceAdapter.<Identity>failed("Baidu profile request failed");
-            }
-        }, services.executor());
-    }
-
-    /**
-     * Maps one strict Baidu profile using only the current {@code openid} subject identifier.
-     *
-     * @param response owned profile HTTP response
-     * @param timeout  shared clock used for evidence
-     * @return verified external identity or safely classified failure
-     */
-    private Outcome<Identity> decodeProfile(final Response response, final Timeout timeout) {
-        if (response.code() == Http.Status.TOO_MANY_REQUESTS || response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed("Baidu profile endpoint is unavailable");
-        }
-        if (response.code() >= Http.Status.BAD_REQUEST) {
-            return rejected("Baidu profile endpoint rejected the access token");
-        }
-        try {
-            final JsonValue.ObjectValue object = object(response);
-            for (String member : object.values().keySet()) {
-                if (!profileMember(member)) {
-                    throw new ValidateException("Baidu profile response contains an unregistered member");
-                }
-            }
-            if (hasError(object)) {
-                return rejected("Baidu profile endpoint returned an error");
-            }
-            final Profile profile = Profile.decode(object);
-            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                    new Evidence.Claim("openid", new JsonValue.StringValue(profile.openId()), AUTHORITY,
-                            timeout.clock().now()));
-            return Outcome.succeeded(new Identity(sourceId, profile.openId(), profile.attributes(), List.of(evidence)));
-        } catch (RuntimeException cause) {
-            return rejected("Baidu profile response is invalid");
-        }
-    }
-
-    /**
-     * Strictly decodes one HTTP 200 JSON object response.
-     *
-     * @param response response whose body remains open
-     * @return bounded implementation-neutral JSON object
-     * @throws ValidateException if status, media type, JSON shape, depth, or duplicate members are invalid
-     */
-    private JsonValue.ObjectValue object(final Response response) {
-        if (response.code() != Http.Status.OK
-                || !MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Baidu response must use HTTP 200 application/json");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Baidu JSON response root must be an object");
-        }
-        return object;
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
@@ -654,6 +239,287 @@ public class BaiduSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Creates an already completed asynchronous outcome.
+     *
+     * @param outcome completed outcome value
+     * @param <T>     successful value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Maps one strict Baidu profile using only the current {@code openid} subject identifier.
+     *
+     * @param response owned profile HTTP response
+     * @param timeout  shared clock used for evidence
+     * @return verified external identity or safely classified failure
+     */
+    private Outcome<Identity> decodeProfile(final Response response, final Timeout timeout) {
+        if (response.code() == Http.Status.TOO_MANY_REQUESTS || response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed("Baidu profile endpoint is unavailable");
+        }
+        if (response.code() >= Http.Status.BAD_REQUEST) {
+            return rejected("Baidu profile endpoint rejected the access token");
+        }
+        try {
+            final JsonValue.ObjectValue object = object(response);
+            for (String member : object.values().keySet()) {
+                if (!profileMember(member)) {
+                    throw new ValidateException("Baidu profile response contains an unregistered member");
+                }
+            }
+            if (hasError(object)) {
+                return rejected("Baidu profile endpoint returned an error");
+            }
+            final Profile profile = Profile.decode(object);
+            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                    new Evidence.Claim("openid", new JsonValue.StringValue(profile.openId()), AUTHORITY,
+                            timeout.clock().now()));
+            return Outcome.succeeded(new Identity(sourceId, profile.openId(), profile.attributes(), List.of(evidence)));
+        } catch (RuntimeException cause) {
+            return rejected("Baidu profile response is invalid");
+        }
+    }
+
+    /**
+     * Strictly decodes one Baidu token response without fabricating a standard token type.
+     *
+     * @param response owned Baidu HTTP response
+     * @return private access-token result or safely classified failure
+     */
+    private Outcome<Access> decodeToken(final Response response) {
+        if (response.code() == Http.Status.TOO_MANY_REQUESTS || response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed("Baidu token endpoint is unavailable");
+        }
+        if (response.code() >= Http.Status.BAD_REQUEST) {
+            return rejected("Baidu token endpoint rejected the authorization code");
+        }
+        final JsonValue.ObjectValue object;
+        try {
+            object = object(response);
+        } catch (RuntimeException cause) {
+            return failed("Baidu token endpoint returned an invalid response");
+        }
+        for (String member : object.values().keySet()) {
+            if (!tokenMember(member)) {
+                return failed("Baidu token response contains an unregistered member");
+            }
+        }
+        if (hasError(object)) {
+            return rejected("Baidu token endpoint returned an error");
+        }
+        try {
+            final String accessToken = requiredString(object, OAuth2.Parameters.ACCESS_TOKEN);
+            requiredString(object, OAuth2.Parameters.REFRESH_TOKEN);
+            final long expiresIn = requiredPositiveLong(object, OAuth2.Parameters.EXPIRES_IN);
+            optionalString(object, OAuth2.Parameters.SCOPE);
+            optionalString(object, "session_key");
+            optionalString(object, "session_secret");
+            return Outcome.succeeded(new Access(accessToken, expiresIn));
+        } catch (RuntimeException cause) {
+            return rejected("Baidu token success response is invalid");
+        }
+    }
+
+    /**
+     * Creates one immutable implementation-neutral empty JSON object.
+     *
+     * @return empty extension object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure.
+     *
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final String description) {
+        return Outcome.failed(new Outcome.Failure(ErrorCode._502, description, emptyObject()));
+    }
+
+    /**
+     * Detects either documented Baidu error branch.
+     *
+     * @param object decoded Baidu response object
+     * @return whether {@code error} or {@code error_code} is present and non-null
+     */
+    private static boolean hasError(final JsonValue.ObjectValue object) {
+        final JsonValue error = object.values().get(OAuth2.Parameters.ERROR);
+        final JsonValue code = object.values().get("error_code");
+        return error != null && !(error instanceof JsonValue.NullValue)
+                || code != null && !(code instanceof JsonValue.NullValue);
+    }
+
+    /**
+     * Exchanges a consumed Baidu callback and maps the verified profile to an external identity.
+     *
+     * @param completion consumed callback correlation
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return verified Baidu external identity
+     */
+    private CompletionStage<Outcome<Identity>> identity(
+            final RedirectManager.Completion completion,
+            final Context context,
+            final Timeout timeout) {
+        final CallbackWire callback;
+        try {
+            callback = callback(completion.callback());
+        } catch (RuntimeException cause) {
+            return completed(rejected("Baidu authorization callback is invalid"));
+        }
+        if (callback.error() != null) {
+            return completed(rejected("Baidu resource owner denied authorization"));
+        }
+        final CompletionStage<Outcome<SecretLease>> resolution;
+        try {
+            resolution = Outcome.mapStage(
+                    () -> services.secretLoader()
+                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
+                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
+        } catch (RuntimeException cause) {
+            return completed(failed("Baidu client-secret resolution failed"));
+        }
+        if (resolution == null) {
+            return completed(failed("Baidu client-secret loader returned no stage"));
+        }
+        return resolution
+                .handle(
+                        (outcome, cause) -> cause == null && outcome != null ? outcome
+                                : BaiduSourceAdapter.<SecretLease>failed("Baidu client-secret resolution failed"))
+                .thenCompose(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<SecretLease> success -> token(callback.code(), success.value(), timeout);
+                    case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Strictly decodes one HTTP 200 JSON object response.
+     *
+     * @param response response whose body remains open
+     * @return bounded implementation-neutral JSON object
+     * @throws ValidateException if status, media type, JSON shape, depth, or duplicate members are invalid
+     */
+    private JsonValue.ObjectValue object(final Response response) {
+        if (response.code() != Http.Status.OK
+                || !MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Baidu response must use HTTP 200 application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Baidu JSON response root must be an object");
+        }
+        return object;
+    }
+
+    /**
+     * Reads one optional non-blank Baidu string field.
+     *
+     * @param object decoded response object
+     * @param name   exact field name
+     * @return string value or {@code null} when absent
+     * @throws ValidateException if a present field is blank or another JSON type
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Baidu optional response field must be a non-blank string");
+        }
+        return string.value();
+    }
+
+    /**
+     * Builds the standard Baidu authorization request using generated one-time state.
+     *
+     * @param initiation generated browser correlation
+     * @param context    immutable invocation context retained for the uniform operation signature
+     * @param timeout    shared end-to-end timeout
+     * @return prepared standard authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "Baidu authorization context must not be null");
+        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(failed("Baidu authorization security material violates the frozen manifest"));
+        }
+        try {
+            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.of(new Scope(requestedScopes())), Optional.of(initiation.state()),
+                    Optional.empty(), Optional.empty(), emptyObject());
+            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
+                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        } catch (RuntimeException cause) {
+            return completed(rejected("Baidu authorization request is invalid"));
+        }
+    }
+
+    /**
+     * Retrieves the Baidu profile using its official access-token query field.
+     *
+     * @param access  private token result
+     * @param timeout shared end-to-end timeout
+     * @return verified external identity
+     */
+    private CompletionStage<Outcome<Identity>> profile(final Access access, final Timeout timeout) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                final String endpoint = variant.targets().resolve(options).userInfo().getOrNull().url().toString();
+                try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
+                        .method(Http.Method.GET).query(OAuth2.Parameters.ACCESS_TOKEN, access.accessToken())
+                        .query("get_unionid", Symbol.ONE).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                        .execute()) {
+                    return decodeProfile(response, timeout);
+                }
+            } catch (RuntimeException cause) {
+                return BaiduSourceAdapter.<Identity>failed("Baidu profile request failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Tests one member against Baidu's current and historical private profile vocabulary.
+     *
+     * @param name response member name
+     * @return whether the private profile decoder recognizes the member
+     */
+    private static boolean profileMember(final String name) {
+        return switch (name) {
+            case "openid", "unionid", "userid", "username", "userdetail", "sex", "portrait", "birthday", "marriage", "blood", "constellation", "education", "trade", "job", "city", "province", "country", OAuth2.Parameters.ERROR, "error_code", OAuth2.Parameters.ERROR_DESCRIPTION, "error_msg" -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Creates a safe expected rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
      * Returns explicit registered scopes or the immutable basic default.
      *
      * @return ordered effective Baidu scopes
@@ -663,12 +529,128 @@ public class BaiduSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Reads one exact positive integral Baidu JSON number.
+     *
+     * @param object decoded response object
+     * @param name   exact field name
+     * @return positive long value
+     * @throws ValidateException if the field is absent, non-integral, non-positive, or another JSON type
+     */
+    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("Baidu response requires a numeric lifetime");
+        }
+        try {
+            final long exact = number.value().longValueExact();
+            if (exact <= 0L) {
+                throw new ValidateException("Baidu response lifetime must be positive");
+            }
+            return exact;
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("Baidu response lifetime must be an exact long", cause);
+        }
+    }
+
+    /**
+     * Reads one mandatory non-blank Baidu string field.
+     *
+     * @param object decoded response object
+     * @param name   exact field name
+     * @return non-blank string value
+     * @throws ValidateException if the field is absent, blank, or another JSON type
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null || value.isBlank()) {
+            throw new ValidateException("Baidu response requires a non-blank string field");
+        }
+        return value;
+    }
+
+    /**
+     * Extracts the unique callback state from one exact Baidu success or rejection branch.
+     *
+     * @param callback raw inbound callback captured by the external Web project
+     * @return unique non-blank state value
+     * @throws ValidateException if callback transport, target, branch, or multiplicity is invalid
+     */
+    private String state(final Callback.Inbound callback) {
+        return callback(callback).state();
+    }
+
+    /**
+     * Sends the exact query-authenticated Baidu authorization-code request and closes the secret lease.
+     *
+     * @param code    consumed authorization code
+     * @param secret  owned client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return verified identity after token and profile processing
+     */
+    private CompletionStage<Outcome<Identity>> token(
+            final String code,
+            final SecretLease secret,
+            final Timeout timeout) {
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                if (timeout.expired()) {
+                    return BaiduSourceAdapter.<Access>failed("Baidu token request has no remaining timeout");
+                }
+                final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
+                try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
+                        .method(Http.Method.GET)
+                        .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
+                        .query(OAuth2.Parameters.CODE, code).query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                        .query(OAuth2.Parameters.CLIENT_SECRET, new String(secret.material()))
+                        .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                        .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
+                    return decodeToken(response);
+                }
+            } catch (RuntimeException cause) {
+                return BaiduSourceAdapter.<Access>failed("Baidu token request failed");
+            }
+        }, services.executor()).thenCompose(outcome -> switch (outcome) {
+            case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
+            case Outcome.Rejected<Access> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<Access> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
+    /**
+     * Tests one member against Baidu's private token response vocabulary.
+     *
+     * @param name response member name
+     * @return whether the private token decoder recognizes the member
+     */
+    private static boolean tokenMember(final String name) {
+        return switch (name) {
+            case OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE, OAuth2.Parameters.EXPIRES_IN, "session_key", "session_secret", OAuth2.Parameters.ERROR, "error_code", OAuth2.Parameters.ERROR_DESCRIPTION, "error_msg" -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Validates one public standard authorization request against the registered Baidu Source.
+     *
+     * @param request standard OAuth authorization request
+     * @return whether all client, redirect, scope, state, response, extension, and PKCE fields are exact
+     */
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope scope = request.scope().getOrNull();
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && scope != null
+                && requestedScopes().equals(scope.values()) && request.state().isPresent()
+                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
+                && request.extensions().values().isEmpty();
+    }
+
+    /**
      * Carries Baidu's private authorization callback without exposing a platform response type publicly.
      *
      * @param code  authorization code on the success branch
      * @param state mandatory browser correlation value
      * @param error access-denied value on the rejection branch
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String error) {
 
@@ -695,7 +677,6 @@ public class BaiduSourceAdapter implements VendorAdapter {
      *
      * @param openId     stable Baidu subject
      * @param attributes validated optional Baidu profile attributes
-     * @author Kimi Liu
      */
     private record Profile(String openId, JsonValue.ObjectValue attributes) {
 
@@ -709,6 +690,19 @@ public class BaiduSourceAdapter implements VendorAdapter {
         private Profile {
             Assert.notBlank(openId, "Baidu private profile openid must not be blank");
             attributes = Assert.notNull(attributes, "Baidu private profile attributes must not be null");
+        }
+
+        /**
+         * Adds one present private profile value to the opaque identity attributes.
+         *
+         * @param attributes mutable map confined to profile decoding
+         * @param member     exact Baidu member name
+         * @param value      decoded value or {@code null} when absent
+         */
+        private static void add(final Map<String, JsonValue> attributes, final String member, final String value) {
+            if (value != null) {
+                attributes.put(member, new JsonValue.StringValue(value));
+            }
         }
 
         /**
@@ -739,19 +733,6 @@ public class BaiduSourceAdapter implements VendorAdapter {
             return new Profile(requiredString(object, "openid"), new JsonValue.ObjectValue(attributes));
         }
 
-        /**
-         * Adds one present private profile value to the opaque identity attributes.
-         *
-         * @param attributes mutable map confined to profile decoding
-         * @param member     exact Baidu member name
-         * @param value      decoded value or {@code null} when absent
-         */
-        private static void add(final Map<String, JsonValue> attributes, final String member, final String value) {
-            if (value != null) {
-                attributes.put(member, new JsonValue.StringValue(value));
-            }
-        }
-
     }
 
     /**
@@ -759,7 +740,6 @@ public class BaiduSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param expiresIn   positive access-token lifetime
-     * @author Kimi Liu
      */
     private record Access(String accessToken, long expiresIn) {
 

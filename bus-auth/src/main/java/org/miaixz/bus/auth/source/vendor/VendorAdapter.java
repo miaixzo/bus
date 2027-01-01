@@ -38,7 +38,6 @@ public interface VendorAdapter extends SourceWorker {
      * Creates the exact adapter paired with one platform variant during immutable Source compilation.
      *
      * @param <O> exact deployment options type accepted by the paired {@link VendorManifest}
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface Factory<O extends VendorOptions<?>> {

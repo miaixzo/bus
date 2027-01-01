@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -37,7 +36,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the immutable Weibo OAuth 2.0 browser-login manifest.
@@ -162,17 +160,28 @@ public class WeiboManifest implements VendorManifest<WeiboOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("all"),
-            new VendorTargets(Optional
-                    .of(fixed("https://api.weibo.com/oauth2/authorize", Http.Method.GET, Endpoint.Authentication.NONE)),
+            new VendorTargets(
                     Optional.of(
-                            fixed("https://api.weibo.com/oauth2/access_token", Http.Method.POST, CLIENT_SECRET_QUERY)),
+                            VendorTargets.Fixed.of(
+                                    "https://api.weibo.com/oauth2/authorize",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://api.weibo.com/oauth2/access_token",
+                                    Http.Method.POST,
+                                    CLIENT_SECRET_QUERY)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://api.weibo.com/2/users/show.json",
                                     Http.Method.GET,
                                     PROFILE_QUERY_AND_HEADER)),
                     Optional.empty(), Optional.empty(),
-                    Optional.of(fixed("https://api.weibo.com/oauth2/revokeOIDC", Http.Method.GET, ACCESS_TOKEN_QUERY)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
+                                    "https://api.weibo.com/oauth2/revokeOIDC",
+                                    Http.Method.GET,
+                                    ACCESS_TOKEN_QUERY)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
             CAPABILITIES, DEVIATIONS);
 
@@ -181,23 +190,51 @@ public class WeiboManifest implements VendorManifest<WeiboOptions> {
      */
     public WeiboManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**
-     * Creates one fixed credential-free Weibo HTTPS endpoint.
+     * Returns non-sensitive Weibo presentation metadata.
      *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
+     * @return immutable Weibo management metadata
      */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Weibo", "Weibo OAuth login and profile access", "weibo");
+    }
+
+    /**
+     * Resolves the sole supported Weibo variant.
+     *
+     * @param variant requested variant
+     * @return immutable Weibo manifest
+     * @throws ValidateException if the requested variant is not {@code default}
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        throw new ValidateException("Weibo Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the sole Weibo manifest.
+     *
+     * @return immutable singleton variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Weibo routing identifier.
+     *
+     * @return Weibo platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -222,51 +259,6 @@ public class WeiboManifest implements VendorManifest<WeiboOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Weibo routing identifier.
-     *
-     * @return Weibo platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Weibo presentation metadata.
-     *
-     * @return immutable Weibo management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Weibo", "Weibo OAuth login and profile access", "weibo");
-    }
-
-    /**
-     * Returns the sole Weibo manifest.
-     *
-     * @return immutable singleton variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the sole supported Weibo variant.
-     *
-     * @param variant requested variant
-     * @return immutable Weibo manifest
-     * @throws ValidateException if the requested variant is not {@code default}
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        throw new ValidateException("Weibo Vendor variant is not supported");
     }
 
 }

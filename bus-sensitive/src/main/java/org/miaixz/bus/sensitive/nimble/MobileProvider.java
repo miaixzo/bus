@@ -42,16 +42,6 @@ public class MobileProvider extends AbstractProvider {
     }
 
     /**
-     * Returns the masking strategy used to register this mobile-number provider.
-     *
-     * @return {@link EnumValue.Masking#MOBILE}
-     */
-    @Override
-    public EnumValue.Masking type() {
-        return EnumValue.Masking.MOBILE;
-    }
-
-    /**
      * Applies mobile phone number-specific desensitization logic to the provided value.
      *
      * @param object  The object containing the mobile number string to be desensitized.
@@ -69,6 +59,16 @@ public class MobileProvider extends AbstractProvider {
                 StringKit.removePrefix(
                         StringKit.padPre(StringKit.right(value, 4), StringKit.length(value), shield.shadow()),
                         StringKit.fill(3, shield.shadow())));
+    }
+
+    /**
+     * Returns the masking strategy used to register this mobile-number provider.
+     *
+     * @return {@link EnumValue.Masking#MOBILE}
+     */
+    @Override
+    public EnumValue.Masking type() {
+        return EnumValue.Masking.MOBILE;
     }
 
 }

@@ -69,23 +69,194 @@ public class MapTree<T> extends LinkedHashMap<String, Object> implements Node<T>
     }
 
     /**
-     * Recursively prints the tree structure to a {@link PrintWriter}.
+     * Gets the unique identifier of this node.
      *
-     * @param tree   The tree node to print.
-     * @param writer The writer to print to.
-     * @param intent The indentation level.
+     * @return identifier of this tree node
      */
-    private static void printTree(final MapTree<?> tree, final PrintWriter writer, final int intent) {
-        writer.println(
-                StringKit.format("{}{}[{}]", StringKit.repeat(Symbol.C_SPACE, intent), tree.getName(), tree.getId()));
-        writer.flush();
+    @Override
+    public T getId() {
+        return (T) this.get(nodeConfig.getIdKey());
+    }
 
-        final List<? extends MapTree<?>> children = tree.getChildren();
-        if (CollKit.isNotEmpty(children)) {
-            for (final MapTree<?> child : children) {
-                printTree(child, writer, intent + 2);
+    /**
+     * Gets the name of this node.
+     *
+     * @return name of this tree node
+     */
+    @Override
+    public CharSequence getName() {
+        return (CharSequence) this.get(nodeConfig.getNameKey());
+    }
+
+    /**
+     * Gets the identifier of this node's parent.
+     *
+     * @return identifier of the parent node
+     */
+    @Override
+    public T getParentId() {
+        return (T) this.get(nodeConfig.getParentIdKey());
+    }
+
+    /**
+     * Gets the weight of this node used for sorting.
+     *
+     * @return weight used to order this node among its peers
+     */
+    @Override
+    public Comparable<?> getWeight() {
+        return (Comparable<?>) this.get(nodeConfig.getWeightKey());
+    }
+
+    /**
+     * Sets the unique identifier of this node.
+     *
+     * @param id The unique identifier.
+     * @return this
+     */
+    @Override
+    public MapTree<T> setId(final T id) {
+        this.put(nodeConfig.getIdKey(), id);
+        return this;
+    }
+
+    /**
+     * Sets the name of this node.
+     *
+     * @param name The node name.
+     * @return this
+     */
+    @Override
+    public MapTree<T> setName(final CharSequence name) {
+        this.put(nodeConfig.getNameKey(), name);
+        return this;
+    }
+
+    /**
+     * Sets the identifier of this node's parent.
+     *
+     * @param parentId The parent node's identifier.
+     * @return this
+     */
+    @Override
+    public MapTree<T> setParentId(final T parentId) {
+        this.put(nodeConfig.getParentIdKey(), parentId);
+        return this;
+    }
+
+    /**
+     * Sets the weight of this node used for sorting.
+     *
+     * @param weight The weight value.
+     * @return this
+     */
+    @Override
+    public MapTree<T> setWeight(final Comparable<?> weight) {
+        this.put(nodeConfig.getWeightKey(), weight);
+        return this;
+    }
+
+    /**
+     * Returns a string representation of this tree node.
+     *
+     * @return string representation of this tree node
+     */
+    @Override
+    public String toString() {
+        final StringWriter stringWriter = new StringWriter();
+        printTree(this, new PrintWriter(stringWriter), 0);
+        return stringWriter.toString();
+    }
+
+    /**
+     * Adds child nodes and sets this node as their parent.
+     *
+     * @param children The child nodes to add.
+     * @return this
+     */
+    public MapTree<T> addChildren(final MapTree<T>... children) {
+        if (ArrayKit.isNotEmpty(children)) {
+            List<MapTree<T>> childrenList = this.getChildren();
+            if (null == childrenList) {
+                childrenList = new ArrayList<>();
+                setChildren(childrenList);
+            }
+            for (final MapTree<T> child : children) {
+                child.setParent(this);
+                childrenList.add(child);
             }
         }
+        return this;
+    }
+
+    /**
+     * Recursively clones this node and its entire subtree. Note that this is a shallow clone of the node's properties;
+     * reference-type properties are not cloned.
+     *
+     * @return A new node representing the cloned tree.
+     */
+    public MapTree<T> cloneTree() {
+        final MapTree<T> result = ObjectKit.clone(this);
+        result.setChildren(cloneChildren(result));
+        return result;
+    }
+
+    /**
+     * Recursively filters this tree in-place. If a node or any of its children satisfy the predicate, the node is kept.
+     * Otherwise, the node and its children are discarded. This method modifies the current tree.
+     *
+     * @param predicate The filtering logic. A node is kept if {@link PredicateX#test(Object)} returns {@code true}.
+     * @return The filtered node, or {@code null} if the node does not match.
+     * @see #filterNew(PredicateX)
+     */
+    public MapTree<T> filter(final PredicateX<MapTree<T>> predicate) {
+        if (null == predicate || predicate.test(this)) {
+            // If this node matches, all its children are kept.
+            return this;
+        }
+
+        final List<MapTree<T>> children = getChildren();
+        if (CollKit.isNotEmpty(children)) {
+            // Recursively filter children
+            final List<MapTree<T>> filteredChildren = new ArrayList<>(children.size());
+            MapTree<T> filteredChild;
+            for (final MapTree<T> child : children) {
+                filteredChild = child.filter(predicate);
+                if (null != filteredChild) {
+                    filteredChildren.add(filteredChild);
+                }
+            }
+            if (CollKit.isNotEmpty(filteredChildren)) {
+                // If any child matches, this node is kept.
+                return this.setChildren(filteredChildren);
+            } else {
+                this.setChildren(null);
+            }
+        }
+
+        // If this node and all its children do not match, discard it.
+        return null;
+    }
+
+    /**
+     * Recursively filters the tree and creates a new tree. If a node or any of its children satisfy the predicate, the
+     * node is kept. Otherwise, the node and its children are discarded.
+     *
+     * @param predicate The filtering logic. A node is kept if {@link PredicateX#test(Object)} returns {@code true}.
+     * @return The filtered new tree, or {@code null} if the root node does not match.
+     * @see #filter(PredicateX)
+     */
+    public MapTree<T> filterNew(final PredicateX<MapTree<T>> predicate) {
+        return cloneTree().filter(predicate);
+    }
+
+    /**
+     * Gets the list of all child nodes.
+     *
+     * @return The list of child nodes.
+     */
+    public List<MapTree<T>> getChildren() {
+        return (List<MapTree<T>>) this.get(nodeConfig.getChildrenKey());
     }
 
     /**
@@ -98,29 +269,6 @@ public class MapTree<T> extends LinkedHashMap<String, Object> implements Node<T>
     }
 
     /**
-     * Gets the parent node.
-     *
-     * @return The parent node.
-     */
-    public MapTree<T> getParent() {
-        return parent;
-    }
-
-    /**
-     * Sets the parent node. Also sets the parent ID.
-     *
-     * @param parent The parent node.
-     * @return this
-     */
-    public MapTree<T> setParent(final MapTree<T> parent) {
-        this.parent = parent;
-        if (null != parent) {
-            this.setParentId(parent.getId());
-        }
-        return this;
-    }
-
-    /**
      * Gets the node with the specified ID. This method searches this node and its children using a breadth-first
      * search. If multiple nodes have the same ID, the first one found is returned.
      *
@@ -129,6 +277,15 @@ public class MapTree<T> extends LinkedHashMap<String, Object> implements Node<T>
      */
     public MapTree<T> getNode(final T id) {
         return TreeKit.getNode(this, id);
+    }
+
+    /**
+     * Gets the parent node.
+     *
+     * @return The parent node.
+     */
+    public MapTree<T> getParent() {
+        return parent;
     }
 
     /**
@@ -155,100 +312,23 @@ public class MapTree<T> extends LinkedHashMap<String, Object> implements Node<T>
     }
 
     /**
-     * Gets the unique identifier of this node.
+     * Checks if this node has any children. A node with no children is a leaf node.
      *
-     * @return identifier of this tree node
+     * @return {@code true} if the node has children, {@code false} otherwise.
      */
-    @Override
-    public T getId() {
-        return (T) this.get(nodeConfig.getIdKey());
+    public boolean hasChild() {
+        return CollKit.isNotEmpty(getChildren());
     }
 
     /**
-     * Sets the unique identifier of this node.
+     * Adds an extra property to the node.
      *
-     * @param id The unique identifier.
-     * @return this
+     * @param key   The property key.
+     * @param value The property value.
      */
-    @Override
-    public MapTree<T> setId(final T id) {
-        this.put(nodeConfig.getIdKey(), id);
-        return this;
-    }
-
-    /**
-     * Gets the identifier of this node's parent.
-     *
-     * @return identifier of the parent node
-     */
-    @Override
-    public T getParentId() {
-        return (T) this.get(nodeConfig.getParentIdKey());
-    }
-
-    /**
-     * Sets the identifier of this node's parent.
-     *
-     * @param parentId The parent node's identifier.
-     * @return this
-     */
-    @Override
-    public MapTree<T> setParentId(final T parentId) {
-        this.put(nodeConfig.getParentIdKey(), parentId);
-        return this;
-    }
-
-    /**
-     * Gets the name of this node.
-     *
-     * @return name of this tree node
-     */
-    @Override
-    public CharSequence getName() {
-        return (CharSequence) this.get(nodeConfig.getNameKey());
-    }
-
-    /**
-     * Sets the name of this node.
-     *
-     * @param name The node name.
-     * @return this
-     */
-    @Override
-    public MapTree<T> setName(final CharSequence name) {
-        this.put(nodeConfig.getNameKey(), name);
-        return this;
-    }
-
-    /**
-     * Gets the weight of this node used for sorting.
-     *
-     * @return weight used to order this node among its peers
-     */
-    @Override
-    public Comparable<?> getWeight() {
-        return (Comparable<?>) this.get(nodeConfig.getWeightKey());
-    }
-
-    /**
-     * Sets the weight of this node used for sorting.
-     *
-     * @param weight The weight value.
-     * @return this
-     */
-    @Override
-    public MapTree<T> setWeight(final Comparable<?> weight) {
-        this.put(nodeConfig.getWeightKey(), weight);
-        return this;
-    }
-
-    /**
-     * Gets the list of all child nodes.
-     *
-     * @return The list of child nodes.
-     */
-    public List<MapTree<T>> getChildren() {
-        return (List<MapTree<T>>) this.get(nodeConfig.getChildrenKey());
+    public void putExtra(final String key, final Object value) {
+        Assert.notEmpty(key, "Key must be not empty !");
+        this.put(key, value);
     }
 
     /**
@@ -266,12 +346,17 @@ public class MapTree<T> extends LinkedHashMap<String, Object> implements Node<T>
     }
 
     /**
-     * Checks if this node has any children. A node with no children is a leaf node.
+     * Sets the parent node. Also sets the parent ID.
      *
-     * @return {@code true} if the node has children, {@code false} otherwise.
+     * @param parent The parent node.
+     * @return this
      */
-    public boolean hasChild() {
-        return CollKit.isNotEmpty(getChildren());
+    public MapTree<T> setParent(final MapTree<T> parent) {
+        this.parent = parent;
+        if (null != parent) {
+            this.setParentId(parent.getId());
+        }
+        return this;
     }
 
     /**
@@ -318,111 +403,6 @@ public class MapTree<T> extends LinkedHashMap<String, Object> implements Node<T>
     }
 
     /**
-     * Recursively filters the tree and creates a new tree. If a node or any of its children satisfy the predicate, the
-     * node is kept. Otherwise, the node and its children are discarded.
-     *
-     * @param predicate The filtering logic. A node is kept if {@link PredicateX#test(Object)} returns {@code true}.
-     * @return The filtered new tree, or {@code null} if the root node does not match.
-     * @see #filter(PredicateX)
-     */
-    public MapTree<T> filterNew(final PredicateX<MapTree<T>> predicate) {
-        return cloneTree().filter(predicate);
-    }
-
-    /**
-     * Recursively filters this tree in-place. If a node or any of its children satisfy the predicate, the node is kept.
-     * Otherwise, the node and its children are discarded. This method modifies the current tree.
-     *
-     * @param predicate The filtering logic. A node is kept if {@link PredicateX#test(Object)} returns {@code true}.
-     * @return The filtered node, or {@code null} if the node does not match.
-     * @see #filterNew(PredicateX)
-     */
-    public MapTree<T> filter(final PredicateX<MapTree<T>> predicate) {
-        if (null == predicate || predicate.test(this)) {
-            // If this node matches, all its children are kept.
-            return this;
-        }
-
-        final List<MapTree<T>> children = getChildren();
-        if (CollKit.isNotEmpty(children)) {
-            // Recursively filter children
-            final List<MapTree<T>> filteredChildren = new ArrayList<>(children.size());
-            MapTree<T> filteredChild;
-            for (final MapTree<T> child : children) {
-                filteredChild = child.filter(predicate);
-                if (null != filteredChild) {
-                    filteredChildren.add(filteredChild);
-                }
-            }
-            if (CollKit.isNotEmpty(filteredChildren)) {
-                // If any child matches, this node is kept.
-                return this.setChildren(filteredChildren);
-            } else {
-                this.setChildren(null);
-            }
-        }
-
-        // If this node and all its children do not match, discard it.
-        return null;
-    }
-
-    /**
-     * Adds child nodes and sets this node as their parent.
-     *
-     * @param children The child nodes to add.
-     * @return this
-     */
-    public MapTree<T> addChildren(final MapTree<T>... children) {
-        if (ArrayKit.isNotEmpty(children)) {
-            List<MapTree<T>> childrenList = this.getChildren();
-            if (null == childrenList) {
-                childrenList = new ArrayList<>();
-                setChildren(childrenList);
-            }
-            for (final MapTree<T> child : children) {
-                child.setParent(this);
-                childrenList.add(child);
-            }
-        }
-        return this;
-    }
-
-    /**
-     * Adds an extra property to the node.
-     *
-     * @param key   The property key.
-     * @param value The property value.
-     */
-    public void putExtra(final String key, final Object value) {
-        Assert.notEmpty(key, "Key must be not empty !");
-        this.put(key, value);
-    }
-
-    /**
-     * Returns a string representation of this tree node.
-     *
-     * @return string representation of this tree node
-     */
-    @Override
-    public String toString() {
-        final StringWriter stringWriter = new StringWriter();
-        printTree(this, new PrintWriter(stringWriter), 0);
-        return stringWriter.toString();
-    }
-
-    /**
-     * Recursively clones this node and its entire subtree. Note that this is a shallow clone of the node's properties;
-     * reference-type properties are not cloned.
-     *
-     * @return A new node representing the cloned tree.
-     */
-    public MapTree<T> cloneTree() {
-        final MapTree<T> result = ObjectKit.clone(this);
-        result.setChildren(cloneChildren(result));
-        return result;
-    }
-
-    /**
      * Recursively clones the child nodes.
      *
      * @param parent The new parent for the cloned children.
@@ -436,6 +416,26 @@ public class MapTree<T> extends LinkedHashMap<String, Object> implements Node<T>
         final List<MapTree<T>> newChildren = new ArrayList<>(children.size());
         children.forEach((t) -> newChildren.add(t.cloneTree().setParent(parent)));
         return newChildren;
+    }
+
+    /**
+     * Recursively prints the tree structure to a {@link PrintWriter}.
+     *
+     * @param tree   The tree node to print.
+     * @param writer The writer to print to.
+     * @param intent The indentation level.
+     */
+    private static void printTree(final MapTree<?> tree, final PrintWriter writer, final int intent) {
+        writer.println(
+                StringKit.format("{}{}[{}]", StringKit.repeat(Symbol.C_SPACE, intent), tree.getName(), tree.getId()));
+        writer.flush();
+
+        final List<? extends MapTree<?>> children = tree.getChildren();
+        if (CollKit.isNotEmpty(children)) {
+            for (final MapTree<?> child : children) {
+                printTree(child, writer, intent + 2);
+            }
+        }
     }
 
 }

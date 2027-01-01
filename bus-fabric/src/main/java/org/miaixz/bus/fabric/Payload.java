@@ -40,6 +40,61 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 public interface Payload {
 
     /**
+     * Reads all payload bytes.
+     *
+     * @return payload bytes
+     */
+    default byte[] bytes() {
+        return materialize(this, Normal.MEBI_64, "Payload.bytes()");
+    }
+
+    /**
+     * Reads all payload bytes with an explicit materialize threshold.
+     *
+     * @param maxBytes maximum bytes to materialize
+     * @return payload bytes
+     */
+    default byte[] bytes(final long maxBytes) {
+        return materialize(this, maxBytes, "Payload.bytes(long)");
+    }
+
+    /**
+     * Copies a payload stream to a sink without materializing it.
+     *
+     * @param payload payload whose source is streamed
+     * @param sink    destination receiving payload bytes and a final flush
+     * @return copied byte count
+     */
+    public static long copyTo(final Payload payload, final Sink sink) {
+        if (payload == null) {
+            throw new ValidateException("Payload must not be null");
+        }
+        if (sink == null) {
+            throw new ValidateException("Sink must not be null");
+        }
+        final long length = payload.length();
+        long total = 0L;
+        try (Source input = payload.source()) {
+            final Buffer buffer = new Buffer();
+            long read;
+            while ((read = input.read(buffer, Normal._8192)) != -1) {
+                total += read;
+                if (length >= 0 && total > length) {
+                    throw new InternalException("Streaming payload exceeded declared length at Payload.copyTo");
+                }
+                sink.write(buffer, read);
+            }
+            if (length >= 0 && total < length) {
+                throw new InternalException("Streaming payload ended before declared length at Payload.copyTo");
+            }
+            sink.flush();
+            return total;
+        } catch (final IOException e) {
+            throw new InternalException("Unable to copy payload stream", e);
+        }
+    }
+
+    /**
      * Returns an empty repeatable payload.
      *
      * @return empty payload
@@ -49,326 +104,11 @@ public interface Payload {
     }
 
     /**
-     * Creates a repeatable payload from bytes.
+     * Returns the payload length.
      *
-     * @param bytes mutable bytes copied into an immutable snapshot
-     * @return repeatable payload backed by the copied byte snapshot
+     * @return payload length, or -1 when unknown
      */
-    static Payload of(final byte[] bytes) {
-        if (bytes == null) {
-            throw new ValidateException("Payload bytes must not be null");
-        }
-        return bytes.length == 0 ? empty() : repeatable(ByteString.of(bytes));
-    }
-
-    /**
-     * Creates a repeatable payload from immutable bytes.
-     *
-     * @param bytes immutable byte string used as the payload snapshot
-     * @return repeatable payload backed by the immutable byte string
-     */
-    static Payload of(final ByteString bytes) {
-        if (bytes == null) {
-            throw new ValidateException("Payload bytes must not be null");
-        }
-        return bytes.size() == 0 ? empty() : repeatable(bytes);
-    }
-
-    /**
-     * Creates a repeatable payload from an already immutable owned snapshot without copying it.
-     *
-     * @param snapshot immutable owned bytes
-     * @return repeatable payload
-     */
-    static Payload owned(final ByteString snapshot) {
-        if (snapshot == null) {
-            throw new ValidateException("Payload snapshot must not be null");
-        }
-        return repeatable(snapshot);
-    }
-
-    /**
-     * Creates a repeatable payload from a trusted byte snapshot.
-     *
-     * @param snapshot byte snapshot
-     * @return repeatable payload
-     */
-    private static Payload repeatable(final ByteString snapshot) {
-        return new Payload() {
-
-            /**
-             * Returns the repeatable snapshot length.
-             *
-             * @return snapshot length
-             */
-            @Override
-            public long length() {
-                return snapshot.size();
-            }
-
-            /**
-             * Opens a new source over the repeatable snapshot.
-             *
-             * @return repeatable snapshot source
-             */
-            @Override
-            public Source source() {
-                return new Source() {
-
-                    /**
-                     * Next unread byte offset.
-                     */
-                    private int offset;
-
-                    /**
-                     * Closed state.
-                     */
-                    private boolean closed;
-
-                    /**
-                     * Copies snapshot bytes into the supplied sink.
-                     *
-                     * @param sink      destination buffer
-                     * @param byteCount maximum number of bytes to copy
-                     * @return copied byte count, {@code 0} for an empty request, or {@code -1} at EOF
-                     */
-                    @Override
-                    public long read(final Buffer sink, final long byteCount) {
-                        if (sink == null) {
-                            throw new ValidateException("Payload source sink must not be null");
-                        }
-                        if (byteCount < 0) {
-                            throw new ValidateException("Payload source byte count must not be negative");
-                        }
-                        if (closed) {
-                            throw new StatefulException("Payload source is closed");
-                        }
-                        if (byteCount == 0) {
-                            return 0;
-                        }
-                        if (offset == snapshot.size()) {
-                            return -1;
-                        }
-                        final int count = (int) Math.min(byteCount, snapshot.size() - offset);
-                        sink.write(snapshot.data, offset, count);
-                        offset += count;
-                        return count;
-                    }
-
-                    /**
-                     * Returns the source timeout policy.
-                     *
-                     * @return the non-expiring timeout policy
-                     */
-                    @Override
-                    public Timeout timeout() {
-                        return Timeout.NONE;
-                    }
-
-                    /**
-                     * Closes this snapshot cursor.
-                     */
-                    @Override
-                    public void close() {
-                        closed = true;
-                    }
-
-                };
-            }
-
-            /**
-             * Returns the immutable owner without copying.
-             *
-             * @return immutable bytes owned by this repeatable payload
-             */
-            @Override
-            public ByteString ownedBytes() {
-                return snapshot;
-            }
-
-            /**
-             * Returns the repeatable snapshot bytes using the default threshold.
-             *
-             * @return snapshot bytes
-             */
-            @Override
-            public byte[] bytes() {
-                return bytes(Normal.MEBI_64);
-            }
-
-            /**
-             * Returns the repeatable snapshot bytes using an explicit threshold.
-             *
-             * @param maxBytes maximum bytes to materialize
-             * @return snapshot bytes
-             */
-            @Override
-            public byte[] bytes(final long maxBytes) {
-                validateMaterializeMaxBytes(maxBytes);
-                if (snapshot.size() > maxBytes) {
-                    throw materializeExceeded(snapshot.size(), maxBytes, "Payload.bytes(long)");
-                }
-                return snapshot.size() == 0 ? Normal.EMPTY_BYTE_ARRAY : snapshot.toByteArray();
-            }
-
-            /**
-             * Decodes the repeatable snapshot using the default threshold.
-             *
-             * @param charset character encoding used to decode the snapshot
-             * @return decoded text
-             */
-            @Override
-            public String text(final Charset charset) {
-                return text(charset, Normal.MEBI_64);
-            }
-
-            /**
-             * Decodes the repeatable snapshot using an explicit threshold.
-             *
-             * @param charset  character encoding used to decode the snapshot
-             * @param maxBytes maximum bytes to materialize
-             * @return decoded text
-             */
-            @Override
-            public String text(final Charset charset, final long maxBytes) {
-                validateCharset(charset);
-                validateMaterializeMaxBytes(maxBytes);
-                if (snapshot.size() > maxBytes) {
-                    throw materializeExceeded(snapshot.size(), maxBytes, "Payload.text(Charset,long)");
-                }
-                return snapshot.string(charset);
-            }
-
-            /**
-             * Returns true because byte snapshots can be read repeatedly.
-             *
-             * @return true
-             */
-            @Override
-            public boolean repeatable() {
-                return true;
-            }
-
-        };
-    }
-
-    /**
-     * Creates a repeatable payload from text.
-     *
-     * @param text    text encoded into the payload snapshot
-     * @param charset character encoding used to encode the text
-     * @return repeatable payload containing the encoded text
-     */
-    static Payload of(final String text, final Charset charset) {
-        if (text == null) {
-            throw new ValidateException("Payload text must not be null");
-        }
-        validateCharset(charset);
-        return owned(ByteString.encodeString(text, charset));
-    }
-
-    /**
-     * Creates a one-shot source payload.
-     *
-     * @param input  source
-     * @param length declared length, or -1 when unknown
-     * @return source payload
-     */
-    static Payload source(final Source input, final long length) {
-        if (input == null) {
-            throw new ValidateException("Payload source must not be null");
-        }
-        if (length < -1) {
-            throw new ValidateException("Payload length must be -1 or greater");
-        }
-        return new Payload() {
-
-            /**
-             * Guarded one-shot state without a separate atomic allocation.
-             */
-            private boolean opened;
-
-            /**
-             * Returns the declared one-shot stream length.
-             *
-             * @return declared length, or -1 when unknown
-             */
-            @Override
-            public long length() {
-                return length;
-            }
-
-            /**
-             * Opens the one-shot source exactly once.
-             *
-             * @return one-shot source
-             */
-            @Override
-            public synchronized Source source() {
-                if (opened) {
-                    throw new StatefulException("Streaming payload can only be opened once");
-                }
-                opened = true;
-                return input;
-            }
-
-            /**
-             * Materializes this one-shot stream using the default threshold.
-             *
-             * @return materialized bytes
-             */
-            @Override
-            public byte[] bytes() {
-                return bytes(Normal.MEBI_64);
-            }
-
-            /**
-             * Materializes this one-shot stream using an explicit threshold.
-             *
-             * @param maxBytes maximum bytes to materialize
-             * @return materialized bytes
-             */
-            @Override
-            public byte[] bytes(final long maxBytes) {
-                return materialize(this, maxBytes, "Payload.bytes(long)");
-            }
-
-            /**
-             * Decodes this one-shot stream using the default threshold.
-             *
-             * @param charset character encoding used to decode the one-shot stream
-             * @return decoded text
-             */
-            @Override
-            public String text(final Charset charset) {
-                return text(charset, Normal.MEBI_64);
-            }
-
-            /**
-             * Decodes this one-shot stream using an explicit threshold.
-             *
-             * @param charset  character encoding used to decode the one-shot stream
-             * @param maxBytes maximum bytes to materialize
-             * @return decoded text
-             */
-            @Override
-            public String text(final Charset charset, final long maxBytes) {
-                validateCharset(charset);
-                return new String(bytes(maxBytes), charset);
-            }
-
-            /**
-             * Returns false because the source can be opened only once.
-             *
-             * @return false
-             */
-            @Override
-            public boolean repeatable() {
-                return false;
-            }
-
-        };
-    }
+    long length();
 
     /**
      * Reads a payload stream into memory while enforcing a threshold.
@@ -441,64 +181,6 @@ public interface Payload {
     }
 
     /**
-     * Copies a payload stream to a sink without materializing it.
-     *
-     * @param payload payload whose source is streamed
-     * @param sink    destination receiving payload bytes and a final flush
-     * @return copied byte count
-     */
-    public static long copyTo(final Payload payload, final Sink sink) {
-        if (payload == null) {
-            throw new ValidateException("Payload must not be null");
-        }
-        if (sink == null) {
-            throw new ValidateException("Sink must not be null");
-        }
-        final long length = payload.length();
-        long total = 0L;
-        try (Source input = payload.source()) {
-            final Buffer buffer = new Buffer();
-            long read;
-            while ((read = input.read(buffer, Normal._8192)) != -1) {
-                total += read;
-                if (length >= 0 && total > length) {
-                    throw new InternalException("Streaming payload exceeded declared length at Payload.copyTo");
-                }
-                sink.write(buffer, read);
-            }
-            if (length >= 0 && total < length) {
-                throw new InternalException("Streaming payload ended before declared length at Payload.copyTo");
-            }
-            sink.flush();
-            return total;
-        } catch (final IOException e) {
-            throw new InternalException("Unable to copy payload stream", e);
-        }
-    }
-
-    /**
-     * Validates a charset.
-     *
-     * @param charset character encoding reference to validate
-     */
-    private static void validateCharset(final Charset charset) {
-        if (charset == null) {
-            throw new ValidateException("Charset must not be null");
-        }
-    }
-
-    /**
-     * Validates a materialize threshold.
-     *
-     * @param maxBytes maximum bytes
-     */
-    static void validateMaterializeMaxBytes(final long maxBytes) {
-        if (maxBytes <= 0) {
-            throw new ValidateException("Materialize max bytes must be positive");
-        }
-    }
-
-    /**
      * Creates a threshold exception.
      *
      * @param size     current size
@@ -512,24 +194,184 @@ public interface Payload {
     }
 
     /**
-     * Validates an entry method label.
+     * Creates a repeatable payload from bytes.
      *
-     * @param entry entry method
-     * @return entry method
+     * @param bytes mutable bytes copied into an immutable snapshot
+     * @return repeatable payload backed by the copied byte snapshot
      */
-    private static String validateEntry(final String entry) {
-        if (entry == null || entry.isBlank()) {
-            return "Payload.materialize";
+    static Payload of(final byte[] bytes) {
+        if (bytes == null) {
+            throw new ValidateException("Payload bytes must not be null");
         }
-        return entry;
+        return bytes.length == 0 ? empty() : repeatable(ByteString.of(bytes));
     }
 
     /**
-     * Returns the payload length.
+     * Creates a repeatable payload from immutable bytes.
      *
-     * @return payload length, or -1 when unknown
+     * @param bytes immutable byte string used as the payload snapshot
+     * @return repeatable payload backed by the immutable byte string
      */
-    long length();
+    static Payload of(final ByteString bytes) {
+        if (bytes == null) {
+            throw new ValidateException("Payload bytes must not be null");
+        }
+        return bytes.size() == 0 ? empty() : repeatable(bytes);
+    }
+
+    /**
+     * Creates a repeatable payload from text.
+     *
+     * @param text    text encoded into the payload snapshot
+     * @param charset character encoding used to encode the text
+     * @return repeatable payload containing the encoded text
+     */
+    static Payload of(final String text, final Charset charset) {
+        if (text == null) {
+            throw new ValidateException("Payload text must not be null");
+        }
+        validateCharset(charset);
+        return owned(ByteString.encodeString(text, charset));
+    }
+
+    /**
+     * Creates a repeatable payload from an already immutable owned snapshot without copying it.
+     *
+     * @param snapshot immutable owned bytes
+     * @return repeatable payload
+     */
+    static Payload owned(final ByteString snapshot) {
+        if (snapshot == null) {
+            throw new ValidateException("Payload snapshot must not be null");
+        }
+        return repeatable(snapshot);
+    }
+
+    /**
+     * Returns immutable owned bytes for copy-free protocol consumers.
+     *
+     * <p>
+     * Streaming implementations retain their one-shot semantics and therefore reject this operation.
+     * </p>
+     *
+     * @return immutable byte owner
+     */
+    default ByteString ownedBytes() {
+        if (!repeatable()) {
+            throw new StatefulException("Streaming payload has no repeatable byte owner");
+        }
+        return ByteString.of(bytes());
+    }
+
+    /**
+     * Returns whether this payload can be read more than once.
+     *
+     * @return true when repeatable
+     */
+    boolean repeatable();
+
+    /**
+     * Creates a one-shot source payload.
+     *
+     * @param input  source
+     * @param length declared length, or -1 when unknown
+     * @return source payload
+     */
+    static Payload source(final Source input, final long length) {
+        if (input == null) {
+            throw new ValidateException("Payload source must not be null");
+        }
+        if (length < -1) {
+            throw new ValidateException("Payload length must be -1 or greater");
+        }
+        return new Payload() {
+
+            /**
+             * Guarded one-shot state without a separate atomic allocation.
+             */
+            private boolean opened;
+
+            /**
+             * Materializes this one-shot stream using the default threshold.
+             *
+             * @return materialized bytes
+             */
+            @Override
+            public byte[] bytes() {
+                return bytes(Normal.MEBI_64);
+            }
+
+            /**
+             * Materializes this one-shot stream using an explicit threshold.
+             *
+             * @param maxBytes maximum bytes to materialize
+             * @return materialized bytes
+             */
+            @Override
+            public byte[] bytes(final long maxBytes) {
+                return materialize(this, maxBytes, "Payload.bytes(long)");
+            }
+
+            /**
+             * Returns the declared one-shot stream length.
+             *
+             * @return declared length, or -1 when unknown
+             */
+            @Override
+            public long length() {
+                return length;
+            }
+
+            /**
+             * Returns false because the source can be opened only once.
+             *
+             * @return false
+             */
+            @Override
+            public boolean repeatable() {
+                return false;
+            }
+
+            /**
+             * Opens the one-shot source exactly once.
+             *
+             * @return one-shot source
+             */
+            @Override
+            public synchronized Source source() {
+                if (opened) {
+                    throw new StatefulException("Streaming payload can only be opened once");
+                }
+                opened = true;
+                return input;
+            }
+
+            /**
+             * Decodes this one-shot stream using the default threshold.
+             *
+             * @param charset character encoding used to decode the one-shot stream
+             * @return decoded text
+             */
+            @Override
+            public String text(final Charset charset) {
+                return text(charset, Normal.MEBI_64);
+            }
+
+            /**
+             * Decodes this one-shot stream using an explicit threshold.
+             *
+             * @param charset  character encoding used to decode the one-shot stream
+             * @param maxBytes maximum bytes to materialize
+             * @return decoded text
+             */
+            @Override
+            public String text(final Charset charset, final long maxBytes) {
+                validateCharset(charset);
+                return new String(bytes(maxBytes), charset);
+            }
+
+        };
+    }
 
     /**
      * Opens the payload source.
@@ -537,25 +379,6 @@ public interface Payload {
      * @return newly opened source, subject to the implementation's repeatability
      */
     Source source();
-
-    /**
-     * Reads all payload bytes.
-     *
-     * @return payload bytes
-     */
-    default byte[] bytes() {
-        return materialize(this, Normal.MEBI_64, "Payload.bytes()");
-    }
-
-    /**
-     * Reads all payload bytes with an explicit materialize threshold.
-     *
-     * @param maxBytes maximum bytes to materialize
-     * @return payload bytes
-     */
-    default byte[] bytes(final long maxBytes) {
-        return materialize(this, maxBytes, "Payload.bytes(long)");
-    }
 
     /**
      * Reads the payload as text.
@@ -580,26 +403,203 @@ public interface Payload {
     }
 
     /**
-     * Returns whether this payload can be read more than once.
+     * Validates a materialize threshold.
      *
-     * @return true when repeatable
+     * @param maxBytes maximum bytes
      */
-    boolean repeatable();
+    static void validateMaterializeMaxBytes(final long maxBytes) {
+        if (maxBytes <= 0) {
+            throw new ValidateException("Materialize max bytes must be positive");
+        }
+    }
 
     /**
-     * Returns immutable owned bytes for copy-free protocol consumers.
+     * Creates a repeatable payload from a trusted byte snapshot.
      *
-     * <p>
-     * Streaming implementations retain their one-shot semantics and therefore reject this operation.
-     * </p>
-     *
-     * @return immutable byte owner
+     * @param snapshot byte snapshot
+     * @return repeatable payload
      */
-    default ByteString ownedBytes() {
-        if (!repeatable()) {
-            throw new StatefulException("Streaming payload has no repeatable byte owner");
+    private static Payload repeatable(final ByteString snapshot) {
+        return new Payload() {
+
+            /**
+             * Returns the repeatable snapshot bytes using the default threshold.
+             *
+             * @return snapshot bytes
+             */
+            @Override
+            public byte[] bytes() {
+                return bytes(Normal.MEBI_64);
+            }
+
+            /**
+             * Returns the repeatable snapshot bytes using an explicit threshold.
+             *
+             * @param maxBytes maximum bytes to materialize
+             * @return snapshot bytes
+             */
+            @Override
+            public byte[] bytes(final long maxBytes) {
+                validateMaterializeMaxBytes(maxBytes);
+                if (snapshot.size() > maxBytes) {
+                    throw materializeExceeded(snapshot.size(), maxBytes, "Payload.bytes(long)");
+                }
+                return snapshot.size() == 0 ? Normal.EMPTY_BYTE_ARRAY : snapshot.toByteArray();
+            }
+
+            /**
+             * Returns the repeatable snapshot length.
+             *
+             * @return snapshot length
+             */
+            @Override
+            public long length() {
+                return snapshot.size();
+            }
+
+            /**
+             * Returns the immutable owner without copying.
+             *
+             * @return immutable bytes owned by this repeatable payload
+             */
+            @Override
+            public ByteString ownedBytes() {
+                return snapshot;
+            }
+
+            /**
+             * Returns true because byte snapshots can be read repeatedly.
+             *
+             * @return true
+             */
+            @Override
+            public boolean repeatable() {
+                return true;
+            }
+
+            /**
+             * Opens a new source over the repeatable snapshot.
+             *
+             * @return repeatable snapshot source
+             */
+            @Override
+            public Source source() {
+                return new Source() {
+
+                    /**
+                     * Next unread byte offset.
+                     */
+                    private int offset;
+
+                    /**
+                     * Closed state.
+                     */
+                    private boolean closed;
+
+                    /**
+                     * Closes this snapshot cursor.
+                     */
+                    @Override
+                    public void close() {
+                        closed = true;
+                    }
+
+                    /**
+                     * Copies snapshot bytes into the supplied sink.
+                     *
+                     * @param sink      destination buffer
+                     * @param byteCount maximum number of bytes to copy
+                     * @return copied byte count, {@code 0} for an empty request, or {@code -1} at EOF
+                     */
+                    @Override
+                    public long read(final Buffer sink, final long byteCount) {
+                        if (sink == null) {
+                            throw new ValidateException("Payload source sink must not be null");
+                        }
+                        if (byteCount < 0) {
+                            throw new ValidateException("Payload source byte count must not be negative");
+                        }
+                        if (closed) {
+                            throw new StatefulException("Payload source is closed");
+                        }
+                        if (byteCount == 0) {
+                            return 0;
+                        }
+                        if (offset == snapshot.size()) {
+                            return -1;
+                        }
+                        final int count = (int) Math.min(byteCount, snapshot.size() - offset);
+                        sink.write(snapshot.data, offset, count);
+                        offset += count;
+                        return count;
+                    }
+
+                    /**
+                     * Returns the source timeout policy.
+                     *
+                     * @return the non-expiring timeout policy
+                     */
+                    @Override
+                    public Timeout timeout() {
+                        return Timeout.NONE;
+                    }
+
+                };
+            }
+
+            /**
+             * Decodes the repeatable snapshot using the default threshold.
+             *
+             * @param charset character encoding used to decode the snapshot
+             * @return decoded text
+             */
+            @Override
+            public String text(final Charset charset) {
+                return text(charset, Normal.MEBI_64);
+            }
+
+            /**
+             * Decodes the repeatable snapshot using an explicit threshold.
+             *
+             * @param charset  character encoding used to decode the snapshot
+             * @param maxBytes maximum bytes to materialize
+             * @return decoded text
+             */
+            @Override
+            public String text(final Charset charset, final long maxBytes) {
+                validateCharset(charset);
+                validateMaterializeMaxBytes(maxBytes);
+                if (snapshot.size() > maxBytes) {
+                    throw materializeExceeded(snapshot.size(), maxBytes, "Payload.text(Charset,long)");
+                }
+                return snapshot.string(charset);
+            }
+
+        };
+    }
+
+    /**
+     * Validates a charset.
+     *
+     * @param charset character encoding reference to validate
+     */
+    private static void validateCharset(final Charset charset) {
+        if (charset == null) {
+            throw new ValidateException("Charset must not be null");
         }
-        return ByteString.of(bytes());
+    }
+
+    /**
+     * Validates an entry method label.
+     *
+     * @param entry entry method
+     * @return entry method
+     */
+    private static String validateEntry(final String entry) {
+        if (entry == null || entry.isBlank()) {
+            return "Payload.materialize";
+        }
+        return entry;
     }
 
     /**

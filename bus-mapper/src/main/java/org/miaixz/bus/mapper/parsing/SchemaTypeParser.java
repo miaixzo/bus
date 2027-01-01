@@ -73,15 +73,15 @@ public abstract class SchemaTypeParser implements ClassMetaResolver {
     }
 
     /**
-     * Gets the entity class based on the method's return type.
+     * Gets the entity class from the generics of the interface where the method is defined. This is only applicable to
+     * methods defined in a generic interface.
      *
      * @param mapperType   The Mapper interface.
      * @param mapperMethod The method.
      * @return An {@link Optional} containing the entity class type.
      */
-    protected Optional<Class<?>> getClassByMapperMethodReturnType(Class<?> mapperType, Method mapperMethod) {
-        Class<?> returnType = GenericTypeResolver.getReturnType(mapperMethod, mapperType);
-        return isClass(returnType) ? Optional.of(returnType) : Optional.empty();
+    protected Optional<Class<?>> getClassByMapperMethodAndMapperType(Class<?> mapperType, Method mapperMethod) {
+        return getClassByTypes(GenericTypeResolver.resolveMapperTypes(mapperMethod, mapperType));
     }
 
     /**
@@ -96,15 +96,15 @@ public abstract class SchemaTypeParser implements ClassMetaResolver {
     }
 
     /**
-     * Gets the entity class from the generics of the interface where the method is defined. This is only applicable to
-     * methods defined in a generic interface.
+     * Gets the entity class based on the method's return type.
      *
      * @param mapperType   The Mapper interface.
      * @param mapperMethod The method.
      * @return An {@link Optional} containing the entity class type.
      */
-    protected Optional<Class<?>> getClassByMapperMethodAndMapperType(Class<?> mapperType, Method mapperMethod) {
-        return getClassByTypes(GenericTypeResolver.resolveMapperTypes(mapperMethod, mapperType));
+    protected Optional<Class<?>> getClassByMapperMethodReturnType(Class<?> mapperType, Method mapperMethod) {
+        Class<?> returnType = GenericTypeResolver.getReturnType(mapperMethod, mapperType);
+        return isClass(returnType) ? Optional.of(returnType) : Optional.empty();
     }
 
     /**

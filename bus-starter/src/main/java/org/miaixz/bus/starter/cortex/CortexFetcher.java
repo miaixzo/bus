@@ -25,7 +25,6 @@ import java.nio.channels.UnresolvedAddressException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
-import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.util.List;
@@ -40,6 +39,7 @@ import org.miaixz.bus.core.lang.exception.TimeoutException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.cortex.registry.RegistryManifest;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.fabric.Context;
 import org.miaixz.bus.fabric.Fabric;
@@ -64,10 +64,12 @@ public class CortexFetcher {
      * Maximum number of HTTP requests per fetch.
      */
     private static final int ATTEMPTS = 3;
+
     /**
      * Shared request and backoff budget in nanoseconds.
      */
     private static final long BUDGET = Duration.ofSeconds(10).toNanos();
+
     /**
      * Fabric policy that leaves retries to the fetcher and disables redirects.
      */
@@ -78,14 +80,17 @@ public class CortexFetcher {
      * Configured startup configuration endpoint.
      */
     private final URI endpoint;
+
     /**
      * Application code used for authorization and response validation.
      */
     private final String app;
+
     /**
      * Bearer credential scoped to the application.
      */
     private final String credential;
+
     /**
      * Optional PEM trust file for the gateway connection.
      */
@@ -97,25 +102,9 @@ public class CortexFetcher {
     private final Wire wire;
 
     /**
-     * Supplies the query and response field names for a deployment's configuration endpoint.
-     *
-     * @param application    application identity field shared by request and response
-     * @param selector       optional configuration query selector
-     * @param selection      value for the optional selector
-     * @param configurations response field containing configuration nodes
-     * @param status         response status field
-     * @param success        expected successful status
-     * @param data           response payload field
-     * @param nodes          configuration node field declarations
-     */
-    record Wire(String application, String selector, String selection, String configurations, String status,
-            String success, String data, RegistryManifest.NodeFields nodes) {
-    }
-
-    /**
      * Creates a fetcher for one registered application.
      *
-     * @param endpoint   validated HTTPS registration URL
+     * @param endpoint   validated discovery endpoint
      * @param app        application code
      * @param credential application reader credential
      * @param caFile     PEM trust file, or {@code null} to use the default trust roots
@@ -127,26 +116,6 @@ public class CortexFetcher {
         this.credential = credential;
         this.caFile = caFile;
         this.wire = wire;
-    }
-
-    /**
-     * Represents the validated published configuration or the reason it could not be obtained.
-     *
-     * @param configs     decoded JSON objects by configuration code, empty when unavailable
-     * @param unavailable unavailability reason, or {@code null} when the published configuration was read
-     */
-    record Snapshot(Map<String, Map<String, Object>> configs, String unavailable) {
-
-        /**
-         * Creates a result with no available publication.
-         *
-         * @param reason stable reason code for startup diagnostics
-         * @return unavailable snapshot result
-         */
-        static Snapshot unavailable(String reason) {
-            return new Snapshot(Map.of(), reason);
-        }
-
     }
 
     /**
@@ -185,6 +154,20 @@ public class CortexFetcher {
             }
         }
         return Snapshot.unavailable("SDC_UNAVAILABLE");
+    }
+
+    /**
+     * Parses one JSON object using the startup protocol's depth and duplicate-key checks.
+     *
+     * @param bytes UTF-8 JSON
+     * @return object members represented as Java values
+     * @throws IllegalStateException if valid JSON has a top-level value other than an object
+     */
+    private static Map<?, ?> object(byte[] bytes) {
+        if (JsonKit.toJavaValue(JsonKit.readValue(bytes, 16, true)) instanceof Map<?, ?> values) {
+            return values;
+        }
+        throw new IllegalStateException("Expected an SDC configuration object");
     }
 
     /**
@@ -228,6 +211,17 @@ public class CortexFetcher {
     }
 
     /**
+     * Chooses the smaller duration so an individual timeout stays within the remaining budget.
+     *
+     * @param first  first duration
+     * @param second second duration
+     * @return the shorter duration
+     */
+    private static Duration shorter(Duration first, Duration second) {
+        return first.compareTo(second) < 0 ? first : second;
+    }
+
+    /**
      * Builds a hostname-verifying TLS policy with the selected gateway trust roots.
      *
      * @return Fabric transport policy
@@ -243,29 +237,17 @@ public class CortexFetcher {
             throw new IOException("Invalid SDC trust file");
         }
         try (var input = Files.newInputStream(caFile)) {
-            var roots = CertificateFactory.getInstance("X.509").generateCertificates(input).stream()
+            var roots = Holder.getCertificateFactory("X.509", null).generateCertificates(input).stream()
                     .map(X509Certificate.class::cast).toArray(X509Certificate[]::new);
             if (roots.length == 0) {
                 throw new GeneralSecurityException("Missing SDC trust roots");
             }
             var certificate = CertificatePolicy.builder().trustRoots(roots).build();
-            SSLContext ssl = SSLContext.getInstance("TLS");
-            ssl.init(null, new TrustManager[] { certificate.trustManager() }, null);
+            SSLContext ssl = Holder.getSSLContext("TLS", null, new TrustManager[] { certificate.trustManager() }, null);
             return TlsPolicy.of(TlsContext.of(ssl), settings.certificate(certificate).build());
         } catch (GeneralSecurityException failure) {
             throw new IOException("Invalid SDC trust configuration");
         }
-    }
-
-    /**
-     * Chooses the smaller duration so an individual timeout stays within the remaining budget.
-     *
-     * @param first  first duration
-     * @param second second duration
-     * @return the shorter duration
-     */
-    private static Duration shorter(Duration first, Duration second) {
-        return first.compareTo(second) < 0 ? first : second;
     }
 
     /**
@@ -290,17 +272,39 @@ public class CortexFetcher {
     }
 
     /**
-     * Parses one JSON object using the startup protocol's depth and duplicate-key checks.
+     * Supplies the query and response field names for a deployment's configuration endpoint.
      *
-     * @param bytes UTF-8 JSON
-     * @return object members represented as Java values
-     * @throws IllegalStateException if valid JSON has a top-level value other than an object
+     * @param application    application identity field shared by request and response
+     * @param selector       optional configuration query selector
+     * @param selection      value for the optional selector
+     * @param configurations response field containing configuration nodes
+     * @param status         response status field
+     * @param success        expected successful status
+     * @param data           response payload field
+     * @param nodes          configuration node field declarations
      */
-    private static Map<?, ?> object(byte[] bytes) {
-        if (JsonKit.toJavaValue(JsonKit.readValue(bytes, 16, true)) instanceof Map<?, ?> values) {
-            return values;
+    record Wire(String application, String selector, String selection, String configurations, String status,
+            String success, String data, RegistryManifest.NodeFields nodes) {
+    }
+
+    /**
+     * Represents the validated published configuration or the reason it could not be obtained.
+     *
+     * @param configs     decoded JSON objects by configuration code, empty when unavailable
+     * @param unavailable unavailability reason, or {@code null} when the published configuration was read
+     */
+    record Snapshot(Map<String, Map<String, Object>> configs, String unavailable) {
+
+        /**
+         * Creates a result with no available publication.
+         *
+         * @param reason stable reason code for startup diagnostics
+         * @return unavailable snapshot result
+         */
+        static Snapshot unavailable(String reason) {
+            return new Snapshot(Map.of(), reason);
         }
-        throw new IllegalStateException("Expected an SDC configuration object");
+
     }
 
 }

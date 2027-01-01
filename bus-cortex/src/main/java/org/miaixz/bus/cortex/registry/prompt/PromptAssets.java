@@ -113,6 +113,26 @@ public class PromptAssets extends Assets {
     }
 
     /**
+     * Returns tags attached to the prompt.
+     *
+     * @return tags
+     */
+    public List<String> tags() {
+        return meta().getTags();
+    }
+
+    /**
+     * Stores tags into prompt metadata.
+     *
+     * @param tags tags
+     */
+    public void tags(List<String> tags) {
+        Meta meta = meta();
+        meta.setTags(tags == null ? null : new ArrayList<>(tags));
+        meta(meta);
+    }
+
+    /**
      * Returns prompt template content.
      *
      * @return template content
@@ -153,29 +173,7 @@ public class PromptAssets extends Assets {
     }
 
     /**
-     * Returns tags attached to the prompt.
-     *
-     * @return tags
-     */
-    public List<String> tags() {
-        return meta().getTags();
-    }
-
-    /**
-     * Stores tags into prompt metadata.
-     *
-     * @param tags tags
-     */
-    public void tags(List<String> tags) {
-        Meta meta = meta();
-        meta.setTags(tags == null ? null : new ArrayList<>(tags));
-        meta(meta);
-    }
-
-    /**
      * Prompt-specific metadata payload stored directly in the raw asset metadata JSON payload.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

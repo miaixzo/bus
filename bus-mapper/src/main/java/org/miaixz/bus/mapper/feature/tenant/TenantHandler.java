@@ -20,6 +20,7 @@
 package org.miaixz.bus.mapper.feature.tenant;
 
 import java.io.Serial;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
 import org.apache.ibatis.executor.Executor;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.MappedStatement;
+import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.ResultHandler;
 import org.apache.ibatis.session.RowBounds;
 
@@ -36,6 +38,8 @@ import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ForbiddenException;
+import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.core.lang.mutable.MutableObject;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
@@ -43,6 +47,7 @@ import org.miaixz.bus.mapper.Args;
 import org.miaixz.bus.mapper.Charter.Isolation;
 import org.miaixz.bus.mapper.Context;
 import org.miaixz.bus.mapper.handler.ScopedProviderHandler;
+import org.miaixz.bus.mapper.parsing.SqlScanner;
 
 /**
  * Multi-tenancy handler.
@@ -99,13 +104,97 @@ public class TenantHandler<T> extends ScopedProviderHandler<T, TenantConfig, Ten
     }
 
     /**
-     * Gets the scope key for tenant configuration.
+     * Gets the order value for this handler.
      *
-     * @return the scope key for tenant configuration
+     * @return the order value for this handler
      */
     @Override
-    protected String scope() {
-        return Args.TENANT_KEY;
+    public int getOrder() {
+        return MIN_VALUE + 2;
+    }
+
+    /**
+     * Checks if query should proceed with tenant filtering.
+     *
+     * @param executor      MyBatis executor associated with the query
+     * @param ms            the mapped statement
+     * @param parameter     mapper method parameter object used by the SQL statement
+     * @param rowBounds     the row bounds
+     * @param resultHandler the result handler
+     * @param boundSql      the bound SQL
+     * @return true if query should proceed, false otherwise
+     */
+    @Override
+    public boolean isQuery(
+            Executor executor,
+            MappedStatement ms,
+            Object parameter,
+            RowBounds rowBounds,
+            ResultHandler resultHandler,
+            BoundSql boundSql) {
+        // If multi-tenancy is not enabled, return true directly
+        TenantConfig currentConfig = current();
+        if (currentConfig == null) {
+            Logger.trace(true, "Mapper", "Tenant query skipped: method={}, reason={}", ms.getId(), "configMissing");
+            return true;
+        }
+
+        // If tenant filtering is ignored, return true directly
+        if (TenantContext.isIgnore()) {
+            Logger.trace(true, "Mapper", "Tenant query skipped: method={}, reason={}", ms.getId(), "contextIgnored");
+            return true;
+        }
+
+        // Check if the Mapper should be ignored
+        String mapperId = ms.getId();
+        if (currentConfig.isIgnoreMapper(mapperId)) {
+            Logger.trace(true, "Mapper", "Tenant query skipped: method={}, reason={}", ms.getId(), "mapperIgnored");
+            return true;
+        }
+
+        return true;
+    }
+
+    /**
+     * Processes query result and applies tenant filtering.
+     *
+     * @param result        the query result
+     * @param executor      MyBatis executor associated with the query
+     * @param ms            the mapped statement
+     * @param parameter     mapper method parameter object used by the SQL statement
+     * @param rowBounds     the row bounds
+     * @param resultHandler the result handler
+     * @param boundSql      the bound SQL
+     */
+    @Override
+    public void query(
+            Object result,
+            Executor executor,
+            MappedStatement ms,
+            Object parameter,
+            RowBounds rowBounds,
+            ResultHandler resultHandler,
+            BoundSql boundSql) {
+        Logger.trace(false, "Mapper", "Tenant query processing started: method={}", ms.getId());
+        handleSqlInMappedStatement(ms, parameter, boundSql);
+    }
+
+    /**
+     * Processes update operation and applies tenant filtering.
+     *
+     * @param executor  MyBatis executor associated with the update
+     * @param ms        the mapped statement
+     * @param parameter mapper method parameter object used by the SQL statement
+     */
+    @Override
+    public void update(Executor executor, MappedStatement ms, Object parameter) {
+        Logger.trace(
+                false,
+                "Mapper",
+                "Tenant update processing started: method={}, sqlCommandType={}",
+                ms.getId(),
+                ms.getSqlCommandType());
+        handleSqlInMappedStatement(ms, parameter, null);
     }
 
     /**
@@ -117,16 +206,6 @@ public class TenantHandler<T> extends ScopedProviderHandler<T, TenantConfig, Ten
     protected TenantConfig capture() {
         Context.MapperConfig contextConfig = Context.getMapperConfig();
         return contextConfig != null ? contextConfig.getTenant() : null;
-    }
-
-    /**
-     * Returns the tenant provider contract.
-     *
-     * @return the tenant provider contract type
-     */
-    @Override
-    protected Class<TenantProvider> type() {
-        return TenantProvider.class;
     }
 
     /**
@@ -225,217 +304,44 @@ public class TenantHandler<T> extends ScopedProviderHandler<T, TenantConfig, Ten
     }
 
     /**
-     * Gets the order value for this handler.
+     * Gets the scope key for tenant configuration.
      *
-     * @return the order value for this handler
+     * @return the scope key for tenant configuration
      */
     @Override
-    public int getOrder() {
-        return MIN_VALUE + 2;
+    protected String scope() {
+        return Args.TENANT_KEY;
     }
 
     /**
-     * Checks if query should proceed with tenant filtering.
+     * Returns the tenant provider contract.
      *
-     * @param executor      MyBatis executor associated with the query
-     * @param ms            the mapped statement
-     * @param parameter     mapper method parameter object used by the SQL statement
-     * @param rowBounds     the row bounds
-     * @param resultHandler the result handler
-     * @param boundSql      the bound SQL
-     * @return true if query should proceed, false otherwise
+     * @return the tenant provider contract type
      */
     @Override
-    public boolean isQuery(
-            Executor executor,
-            MappedStatement ms,
-            Object parameter,
-            RowBounds rowBounds,
-            ResultHandler resultHandler,
-            BoundSql boundSql) {
-        // If multi-tenancy is not enabled, return true directly
-        TenantConfig currentConfig = current();
-        if (currentConfig == null) {
-            Logger.trace(true, "Mapper", "Tenant query skipped: method={}, reason={}", ms.getId(), "configMissing");
-            return true;
-        }
-
-        // If tenant filtering is ignored, return true directly
-        if (TenantContext.isIgnore()) {
-            Logger.trace(true, "Mapper", "Tenant query skipped: method={}, reason={}", ms.getId(), "contextIgnored");
-            return true;
-        }
-
-        // Check if the Mapper should be ignored
-        String mapperId = ms.getId();
-        if (currentConfig.isIgnoreMapper(mapperId)) {
-            Logger.trace(true, "Mapper", "Tenant query skipped: method={}, reason={}", ms.getId(), "mapperIgnored");
-            return true;
-        }
-
-        return true;
+    protected Class<TenantProvider> type() {
+        return TenantProvider.class;
     }
 
     /**
-     * Processes query result and applies tenant filtering.
+     * Inserts the statement-local tenant binding before MyBatis computes the cache key or binds JDBC parameters. Shared
+     * mappings from the mapped statement are never modified.
      *
-     * @param result        the query result
-     * @param executor      MyBatis executor associated with the query
-     * @param ms            the mapped statement
-     * @param parameter     mapper method parameter object used by the SQL statement
-     * @param rowBounds     the row bounds
-     * @param resultHandler the result handler
-     * @param boundSql      the bound SQL
+     * @param target    actual query or write statement
+     * @param positions number of original bindings preceding each successive tenant marker
+     * @param tenant    mapping carrying the resolved tenant
      */
-    @Override
-    public void query(
-            Object result,
-            Executor executor,
-            MappedStatement ms,
-            Object parameter,
-            RowBounds rowBounds,
-            ResultHandler resultHandler,
-            BoundSql boundSql) {
-        Logger.trace(false, "Mapper", "Tenant query processing started: method={}", ms.getId());
-        handleSqlInMappedStatement(ms, parameter, boundSql);
-    }
-
-    /**
-     * Processes update operation and applies tenant filtering.
-     *
-     * @param executor  MyBatis executor associated with the update
-     * @param ms        the mapped statement
-     * @param parameter mapper method parameter object used by the SQL statement
-     */
-    @Override
-    public void update(Executor executor, MappedStatement ms, Object parameter) {
-        Logger.trace(
-                false,
-                "Mapper",
-                "Tenant update processing started: method={}, sqlCommandType={}",
-                ms.getId(),
-                ms.getSqlCommandType());
-        handleSqlInMappedStatement(ms, parameter, null);
-    }
-
-    /**
-     * Processes SQL by updating the current BoundSql or the request scoped rewrite context.
-     *
-     * @param ms        the MappedStatement
-     * @param parameter the parameter object
-     * @param boundSql  the BoundSql from interceptor, or {@code null} for update interception
-     */
-    private void handleSqlInMappedStatement(MappedStatement ms, Object parameter, BoundSql boundSql) {
-        // Get current configuration
-        TenantConfig currentConfig = current();
-        if (currentConfig == null) {
-            return;
+    private void bind(BoundSql target, List<Integer> positions, ParameterMapping tenant) {
+        List<ParameterMapping> original = target.getParameterMappings();
+        List<ParameterMapping> mappings = new ArrayList<>(original.size() + positions.size());
+        int start = 0;
+        for (int count : positions) {
+            mappings.addAll(original.subList(start, start + count));
+            mappings.add(tenant);
+            start += count;
         }
-
-        // If tenant filtering is ignored, return directly
-        if (TenantContext.isIgnore()) {
-            return;
-        }
-
-        // Check if the Mapper should be ignored
-        String mapperId = ms.getId();
-        if (currentConfig.isIgnoreMapper(mapperId)) {
-            return;
-        }
-
-        String originalSql = currentSql(ms, parameter, boundSql);
-
-        // Check if SQL already contains tenant_id condition (e.g., from previous processing)
-        // This prevents duplicate tenant conditions and avoids unnecessary re-processing
-        String tenantColumn = currentConfig.getColumn();
-        if (hasTenantWhereCondition(originalSql, tenantColumn)) {
-            Logger.trace(
-                    false,
-                    "Mapper",
-                    "Tenant SQL unchanged: method={}, reason={}, tenantColumnPresent={}",
-                    ms.getId(),
-                    "conditionAlreadyPresent",
-                    true);
-            return;
-        }
-
-        // Check if this SQL actually needs tenant filtering by using TenantBuilder
-        // This checks if the table is in the ignore list
-        TenantBuilder builder = new TenantBuilder(currentConfig);
-        String tenantSql = builder.handleSql(originalSql, Args.TENANT_ID);
-
-        Logger.trace(
-                false,
-                "Mapper",
-                "Tenant ignore check completed: method={}, ignoreTableCount={}, tenantRequired={}",
-                ms.getId(),
-                currentConfig.getIgnore() == null ? 0 : currentConfig.getIgnore().size(),
-                !originalSql.equals(tenantSql));
-
-        // If SQL wasn't modified (table is ignored), skip tenant ID validation
-        if (originalSql.equals(tenantSql)) {
-            Logger.trace(false, "Mapper", "Tenant SQL unchanged: method={}, reason={}", ms.getId(), "tableIgnored");
-            return;
-        }
-
-        // Get current tenant ID using configured resolver
-        // Only validate tenant ID when we actually need to add it to SQL
-        String tenantId = currentConfig.getProvider().getTenantId();
-        if (tenantId == null || tenantId.isEmpty()) {
-            if (currentConfig.isRequired()) {
-                throw new ForbiddenException(ErrorCode._403);
-            }
-            return;
-        }
-
-        // Rewrite SQL with actual tenant ID
-        String actualSql = builder.handleSql(originalSql, tenantId);
-
-        // If SQL hasn't changed, return directly
-        if (originalSql.equals(actualSql)) {
-            Logger.trace(false, "Mapper", "Tenant SQL unchanged: method={}, reason={}", ms.getId(), "builderNoChange");
-            return;
-        }
-
-        Logger.debug(
-                false,
-                "Mapper",
-                "Tenant condition applied: method={}, tenantPresent={}, sqlCommandType={}",
-                ms.getId(),
-                true,
-                ms.getSqlCommandType());
-
-        if (boundSql != null && !setBoundSql(boundSql, actualSql)) {
-            Logger.warn(
-                    false,
-                    "Mapper",
-                    "Tenant BoundSql update failed: method={}, sqlCommandType={}",
-                    ms.getId(),
-                    ms.getSqlCommandType());
-        }
-        putSqlRewrite(ms, actualSql);
-    }
-
-    /**
-     * Tests whether the SQL WHERE clause already contains the tenant condition.
-     *
-     * @param sql          the SQL to inspect
-     * @param tenantColumn the tenant column
-     * @return {@code true} when the WHERE clause contains the tenant condition
-     */
-    private boolean hasTenantWhereCondition(String sql, String tenantColumn) {
-        if (sql == null || tenantColumn == null || tenantColumn.isBlank()) {
-            return false;
-        }
-        String lowerSql = StringKit.toLowerCase(sql);
-        int whereIndex = lowerSql.indexOf(" where ");
-        if (whereIndex < 0) {
-            return false;
-        }
-        String whereClause = lowerSql.substring(whereIndex);
-        String column = StringKit.toLowerCase(tenantColumn);
-        return whereClause.contains(column + Symbol.SPACE + Symbol.EQUAL)
-                || whereClause.contains(column + Symbol.EQUAL);
+        mappings.addAll(original.subList(start, original.size()));
+        mapperBoundSql(target).parameterMappings(mappings);
     }
 
     /**
@@ -455,6 +361,53 @@ public class TenantHandler<T> extends ScopedProviderHandler<T, TenantConfig, Ten
             return rewrittenSql;
         }
         return getFreshBoundSql(ms, parameter).getSql();
+    }
+
+    /**
+     * Processes SQL by updating the current BoundSql or the request scoped rewrite context.
+     *
+     * @param ms        the MappedStatement
+     * @param parameter the parameter object
+     * @param boundSql  the BoundSql from interceptor, or {@code null} for update interception
+     */
+    private void handleSqlInMappedStatement(MappedStatement ms, Object parameter, BoundSql boundSql) {
+        TenantConfig config = current();
+        if (config == null || TenantContext.isIgnore() || config.isIgnoreMapper(ms.getId())) {
+            return;
+        }
+        String original = currentSql(ms, parameter, boundSql);
+        List<Integer> positions = new ArrayList<>(1);
+        MutableObject<String> tenant = new MutableObject<>();
+        String sql = new TenantBuilder(config, false).rewrite(original, () -> {
+            String id = config.getProvider().getTenantId();
+            if (id == null || id.isEmpty()) {
+                if (config.isRequired()) {
+                    throw new ForbiddenException(ErrorCode._403);
+                }
+                return null;
+            }
+            tenant.set(id);
+            return Symbol.QUESTION_MARK;
+        }, positions::add, boundSql == null ? -1 : boundSql.getParameterMappings().size());
+        if (positions.isEmpty()) {
+            return;
+        }
+        ParameterMapping mapping = new ParameterMapping.Builder(ms.getConfiguration(), Args.TENANT_ID, String.class)
+                .value(tenant.get()).build();
+        if (boundSql == null) {
+            putSqlRewrite(ms, sql, target -> {
+                String statement = target.getSql();
+                if (statement.indexOf(Symbol.C_BRACKET_LEFT) >= 0 && SqlScanner
+                        .parameters(statement, 0, statement.length()) != target.getParameterMappings().size()) {
+                    throw new ValidateException("Ambiguous SQL parameter order");
+                }
+                bind(target, positions, mapping);
+            });
+        } else {
+            bind(boundSql, positions, mapping);
+            mapperBoundSql(boundSql).sql(sql);
+            putSqlRewrite(ms, sql);
+        }
     }
 
 }

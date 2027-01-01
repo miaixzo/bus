@@ -91,6 +91,75 @@ public class SolarisFileSystem extends AbstractFileSystem {
     }
 
     /**
+     * Returns the file stores.
+     *
+     * @param localOnly the local only
+     * @return the get file stores result
+     */
+    @Override
+    public List<OSFileStore> getFileStores(boolean localOnly) {
+        return getFileStoreMatching(null, localOnly);
+    }
+
+    /**
+     * Returns the max file descriptors.
+     *
+     * @return the get max file descriptors result
+     */
+    @Override
+    public long getMaxFileDescriptors() {
+        if (SolarisOperatingSystem.HAS_KSTAT2) {
+            // Use Kstat2 implementation
+            return fileDesc.get().getRight();
+        }
+        try (KstatChain kc = KstatKit.openChain()) {
+            Kstat ksp = kc.lookup(null, -1, "file_cache");
+            // Set values
+            if (ksp != null && kc.read(ksp)) {
+                return KstatKit.dataLookupLong(ksp, "buf_max");
+            }
+        }
+        return 0L;
+    }
+
+    /**
+     * Returns the max file descriptors per process.
+     *
+     * @return the get max file descriptors per process result
+     */
+    @Override
+    public long getMaxFileDescriptorsPerProcess() {
+        final List<String> lines = Builder.readFile("/etc/system");
+        for (final String line : lines) {
+            if (line.startsWith("set rlim_fd_max")) {
+                return Parsing.parseLastLong(line, 65536L);
+            }
+        }
+        return 65536L; // 65536 is the default value for the process open file limit in Solaris
+    }
+
+    /**
+     * Returns the open file descriptors.
+     *
+     * @return the get open file descriptors result
+     */
+    @Override
+    public long getOpenFileDescriptors() {
+        if (SolarisOperatingSystem.HAS_KSTAT2) {
+            // Use Kstat2 implementation
+            return fileDesc.get().getLeft();
+        }
+        try (KstatChain kc = KstatKit.openChain()) {
+            Kstat ksp = kc.lookup(null, -1, "file_cache");
+            // Set values
+            if (ksp != null && kc.read(ksp)) {
+                return KstatKit.dataLookupLong(ksp, "buf_inuse");
+            }
+        }
+        return 0L;
+    }
+
+    /**
      * Returns the file store matching.
      *
      * @param nameToMatch the name to match
@@ -200,75 +269,6 @@ public class SolarisFileSystem extends AbstractFileSystem {
         long inuse = results[0] == null ? 0L : (long) results[0];
         long max = results[1] == null ? 0L : (long) results[1];
         return Pair.of(inuse, max);
-    }
-
-    /**
-     * Returns the file stores.
-     *
-     * @param localOnly the local only
-     * @return the get file stores result
-     */
-    @Override
-    public List<OSFileStore> getFileStores(boolean localOnly) {
-        return getFileStoreMatching(null, localOnly);
-    }
-
-    /**
-     * Returns the open file descriptors.
-     *
-     * @return the get open file descriptors result
-     */
-    @Override
-    public long getOpenFileDescriptors() {
-        if (SolarisOperatingSystem.HAS_KSTAT2) {
-            // Use Kstat2 implementation
-            return fileDesc.get().getLeft();
-        }
-        try (KstatChain kc = KstatKit.openChain()) {
-            Kstat ksp = kc.lookup(null, -1, "file_cache");
-            // Set values
-            if (ksp != null && kc.read(ksp)) {
-                return KstatKit.dataLookupLong(ksp, "buf_inuse");
-            }
-        }
-        return 0L;
-    }
-
-    /**
-     * Returns the max file descriptors.
-     *
-     * @return the get max file descriptors result
-     */
-    @Override
-    public long getMaxFileDescriptors() {
-        if (SolarisOperatingSystem.HAS_KSTAT2) {
-            // Use Kstat2 implementation
-            return fileDesc.get().getRight();
-        }
-        try (KstatChain kc = KstatKit.openChain()) {
-            Kstat ksp = kc.lookup(null, -1, "file_cache");
-            // Set values
-            if (ksp != null && kc.read(ksp)) {
-                return KstatKit.dataLookupLong(ksp, "buf_max");
-            }
-        }
-        return 0L;
-    }
-
-    /**
-     * Returns the max file descriptors per process.
-     *
-     * @return the get max file descriptors per process result
-     */
-    @Override
-    public long getMaxFileDescriptorsPerProcess() {
-        final List<String> lines = Builder.readFile("/etc/system");
-        for (final String line : lines) {
-            if (line.startsWith("set rlim_fd_max")) {
-                return Parsing.parseLastLong(line, 65536L);
-            }
-        }
-        return 65536L; // 65536 is the default value for the process open file limit in Solaris
     }
 
 }

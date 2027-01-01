@@ -57,6 +57,7 @@ public class JvmMetrics implements MetricBinder {
      * Registrations owned by this binder.
      */
     private RegistrationGroup registrations;
+
     /**
      * Whether the compatibility path registered non-closeable legacy gauges.
      */
@@ -70,97 +71,10 @@ public class JvmMetrics implements MetricBinder {
     }
 
     /**
-     * Registers against the global compatibility provider.
-     */
-    public static void register() {
-        new JvmMetrics().bind(Metrics.getProvider());
-    }
-
-    /**
-     * Registers the legacy gauge set for providers without observable support.
+     * Binds this {@code JvmMetrics} to the given provider.
      *
-     * @param provider selected provider
+     * @param provider the provider
      */
-    private static void bindLegacy(Provider provider) {
-        MemoryMXBean memory = ManagementFactory.getMemoryMXBean();
-        provider.gauge("jvm.memory.used.heap", memory, value -> value.getHeapMemoryUsage().getUsed());
-        provider.gauge("jvm.memory.max.heap", memory, value -> value.getHeapMemoryUsage().getMax());
-        provider.gauge("jvm.memory.used.nonheap", memory, value -> value.getNonHeapMemoryUsage().getUsed());
-        provider.gauge("jvm.memory.max.nonheap", memory, value -> value.getNonHeapMemoryUsage().getMax());
-        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
-        provider.gauge("jvm.threads.live", threads, value -> value.getThreadCount());
-        provider.gauge("jvm.threads.peak", threads, value -> value.getPeakThreadCount());
-        provider.gauge("jvm.threads.daemon", threads, value -> value.getDaemonThreadCount());
-        for (GarbageCollectorMXBean collector : ManagementFactory.getGarbageCollectorMXBeans()) {
-            String name = normalize(collector.getName());
-            provider.gauge(
-                    "jvm.gc.collection.count",
-                    collector,
-                    value -> value.getCollectionCount(),
-                    Tag.of("gc", name));
-            provider.gauge(
-                    "jvm.gc.collection.time.ms",
-                    collector,
-                    value -> value.getCollectionTime(),
-                    Tag.of("gc", name));
-        }
-    }
-
-    /**
-     * Registers one non-negative long supplier as an observable double gauge.
-     *
-     * @param group    registration transaction
-     * @param provider selected provider
-     * @param name     metric name
-     * @param unit     metric unit
-     * @param supplier MXBean value supplier
-     */
-    private static void observableDouble(
-            RegistrationGroup group,
-            Provider provider,
-            String name,
-            String unit,
-            LongSupplier supplier) {
-        group.add(
-                provider.registerObservable(
-                        descriptor(name, InstrumentKind.GAUGE, NumberKind.DOUBLE, unit, List.of()),
-                        measurement -> {
-                            long value = supplier.getAsLong();
-                            if (value >= 0) {
-                                measurement.recordDouble(value, Attributes.empty());
-                            }
-                        }));
-    }
-
-    /**
-     * Normalizes an MXBean component name for use as an attribute value.
-     *
-     * @param name source name
-     * @return normalized name
-     */
-    private static String normalize(String name) {
-        return StringKit.toLowerCase(name.replace(Symbol.SPACE, Symbol.UNDERLINE));
-    }
-
-    /**
-     * Creates a JVM metric descriptor in the Bus instrumentation scope.
-     *
-     * @param name       metric name
-     * @param kind       instrument kind
-     * @param number     numeric kind
-     * @param unit       metric unit
-     * @param attributes ordered attribute schema
-     * @return metric descriptor
-     */
-    private static MetricDescriptor descriptor(
-            String name,
-            InstrumentKind kind,
-            NumberKind number,
-            String unit,
-            List<AttributeDescriptor<?>> attributes) {
-        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
-    }
-
     @Override
     public synchronized void bind(Provider provider) {
         if (registrations != null || legacyBound) {
@@ -234,12 +148,107 @@ public class JvmMetrics implements MetricBinder {
         }
     }
 
+    /**
+     * Closes this {@code JvmMetrics} and releases any resources it holds.
+     */
     @Override
     public synchronized void close() {
         if (registrations != null) {
             registrations.close();
             registrations = null;
         }
+    }
+
+    /**
+     * Registers against the global compatibility provider.
+     */
+    public static void register() {
+        new JvmMetrics().bind(Metrics.getProvider());
+    }
+
+    /**
+     * Registers the legacy gauge set for providers without observable support.
+     *
+     * @param provider selected provider
+     */
+    private static void bindLegacy(Provider provider) {
+        MemoryMXBean memory = ManagementFactory.getMemoryMXBean();
+        provider.gauge("jvm.memory.used.heap", memory, value -> value.getHeapMemoryUsage().getUsed());
+        provider.gauge("jvm.memory.max.heap", memory, value -> value.getHeapMemoryUsage().getMax());
+        provider.gauge("jvm.memory.used.nonheap", memory, value -> value.getNonHeapMemoryUsage().getUsed());
+        provider.gauge("jvm.memory.max.nonheap", memory, value -> value.getNonHeapMemoryUsage().getMax());
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+        provider.gauge("jvm.threads.live", threads, value -> value.getThreadCount());
+        provider.gauge("jvm.threads.peak", threads, value -> value.getPeakThreadCount());
+        provider.gauge("jvm.threads.daemon", threads, value -> value.getDaemonThreadCount());
+        for (GarbageCollectorMXBean collector : ManagementFactory.getGarbageCollectorMXBeans()) {
+            String name = normalize(collector.getName());
+            provider.gauge(
+                    "jvm.gc.collection.count",
+                    collector,
+                    value -> value.getCollectionCount(),
+                    Tag.of("gc", name));
+            provider.gauge(
+                    "jvm.gc.collection.time.ms",
+                    collector,
+                    value -> value.getCollectionTime(),
+                    Tag.of("gc", name));
+        }
+    }
+
+    /**
+     * Creates a JVM metric descriptor in the Bus instrumentation scope.
+     *
+     * @param name       metric name
+     * @param kind       instrument kind
+     * @param number     numeric kind
+     * @param unit       metric unit
+     * @param attributes ordered attribute schema
+     * @return metric descriptor
+     */
+    private static MetricDescriptor descriptor(
+            String name,
+            InstrumentKind kind,
+            NumberKind number,
+            String unit,
+            List<AttributeDescriptor<?>> attributes) {
+        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
+    }
+
+    /**
+     * Normalizes an MXBean component name for use as an attribute value.
+     *
+     * @param name source name
+     * @return normalized name
+     */
+    private static String normalize(String name) {
+        return StringKit.toLowerCase(name.replace(Symbol.SPACE, Symbol.UNDERLINE));
+    }
+
+    /**
+     * Registers one non-negative long supplier as an observable double gauge.
+     *
+     * @param group    registration transaction
+     * @param provider selected provider
+     * @param name     metric name
+     * @param unit     metric unit
+     * @param supplier MXBean value supplier
+     */
+    private static void observableDouble(
+            RegistrationGroup group,
+            Provider provider,
+            String name,
+            String unit,
+            LongSupplier supplier) {
+        group.add(
+                provider.registerObservable(
+                        descriptor(name, InstrumentKind.GAUGE, NumberKind.DOUBLE, unit, List.of()),
+                        measurement -> {
+                            long value = supplier.getAsLong();
+                            if (value >= 0) {
+                                measurement.recordDouble(value, Attributes.empty());
+                            }
+                        }));
     }
 
 }

@@ -87,44 +87,6 @@ public class TextSimilarity {
     }
 
     /**
-     * Calculates the raw longest common subsequence (LCS) score using two rolling rows. Each matched UTF-16 code unit
-     * contributes one point; matches need not be contiguous. The score equals the LCS length and is not normalized.
-     * Inputs are unfiltered and compared case-sensitively, including individual surrogate code units. Unlike this
-     * method, {@link #similar(String, String)} filters its inputs before scoring and normalizes the result. An empty
-     * input produces zero. For non-empty inputs of lengths m and n, the computation takes O(m*n) time; each working row
-     * has {@code secondText.length() + 1} integers. The inputs are not reordered to minimize row size.
-     *
-     * @param firstText  The first non-null string.
-     * @param secondText The second non-null string.
-     * @return The raw LCS score, equal to the matched UTF-16 code unit count.
-     * @throws NullPointerException if either input is null
-     */
-    public static int score(final String firstText, final String secondText) {
-        final int firstLength = firstText.length();
-        final int secondLength = secondText.length();
-
-        // Matching code units extend the diagonal LCS by one; other cells take the larger left/upper value.
-        // Column zero stays zero, and the completed current row becomes the previous row after each iteration.
-        int[] previousRow = new int[secondLength + 1];
-        int[] currentRow = new int[secondLength + 1];
-        int[] reusableRow;
-        for (int rowIndex = 1; rowIndex <= firstLength; rowIndex++) {
-            for (int columnIndex = 1; columnIndex <= secondLength; columnIndex++) {
-                if (firstText.charAt(rowIndex - 1) == secondText.charAt(columnIndex - 1)) {
-                    currentRow[columnIndex] = previousRow[columnIndex - 1] + 1;
-                } else {
-                    currentRow[columnIndex] = Math.max(currentRow[columnIndex - 1], previousRow[columnIndex]);
-                }
-            }
-            reusableRow = previousRow;
-            previousRow = currentRow;
-            currentRow = reusableRow;
-        }
-
-        return previousRow[secondLength];
-    }
-
-    /**
      * Returns one longest common subsequence using a full dynamic-programming matrix and backtracking. Matches need not
      * be contiguous. Inputs are unfiltered and compared case-sensitively as UTF-16 code units, so parts of surrogate
      * pairs may match independently. An empty input or no common code units produces an empty result. When several
@@ -159,6 +121,48 @@ public class TextSimilarity {
             }
         }
         return new String(matchedChars);
+    }
+
+    /**
+     * Calculates the raw longest common subsequence (LCS) score using one rolling row. Each matched UTF-16 code unit
+     * contributes one point; matches need not be contiguous. The score equals the LCS length and is not normalized.
+     * Inputs are unfiltered and compared case-sensitively, including individual surrogate code units. Unlike this
+     * method, {@link #similar(String, String)} filters its inputs before scoring and normalizes the result. An empty
+     * input produces zero. For non-empty inputs of lengths m and n, the computation takes O(m*n) time; each working row
+     * contains at most the shorter input length plus one integers, excluding shared prefixes and suffixes.
+     *
+     * @param firstText  The first non-null string.
+     * @param secondText The second non-null string.
+     * @return The raw LCS score, equal to the matched UTF-16 code unit count.
+     * @throws NullPointerException if either input is null
+     */
+    public static int score(final String firstText, final String secondText) {
+        if (firstText.length() < secondText.length()) {
+            return score(secondText, firstText);
+        }
+        int start = 0;
+        int endFirst = firstText.length();
+        int endSecond = secondText.length();
+        while (start < endSecond && firstText.charAt(start) == secondText.charAt(start)) {
+            start++;
+        }
+        while (endSecond > start && firstText.charAt(endFirst - 1) == secondText.charAt(endSecond - 1)) {
+            endFirst--;
+            endSecond--;
+        }
+        final int width = endSecond - start;
+        final int shared = secondText.length() - width;
+        final int[] lengths = new int[width + 1];
+        for (int i = start; i < endFirst && width > 0; i++) {
+            int diagonal = 0;
+            for (int j = 0; j < width; j++) {
+                final int above = lengths[j + 1];
+                lengths[j + 1] = firstText.charAt(i) == secondText.charAt(start + j) ? diagonal + 1
+                        : Math.max(above, lengths[j]);
+                diagonal = above;
+            }
+        }
+        return shared + lengths[width];
     }
 
     /**

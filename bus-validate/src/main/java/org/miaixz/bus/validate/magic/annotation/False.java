@@ -37,14 +37,6 @@ import org.miaixz.bus.validate.nimble.FalseMatcher;
 public @interface False {
 
     /**
-     * Specifies whether the validation should pass if the parameter is null. If {@code true}, null values are
-     * considered valid.
-     *
-     * @return {@code true} to allow null values, {@code false} otherwise.
-     */
-    boolean nullable() default true;
-
-    /**
      * The error code to be used when validation fails.
      *
      * @return the error code.
@@ -59,6 +51,13 @@ public @interface False {
     String desc() default ErrorCode._FALSE_VALUE;
 
     /**
+     * The name of the field being validated.
+     *
+     * @return the field name.
+     */
+    String field() default Builder.DEFAULT_FIELD;
+
+    /**
      * The validation groups this constraint belongs to.
      *
      * @return an array of group names.
@@ -66,10 +65,11 @@ public @interface False {
     String[] group() default {};
 
     /**
-     * The name of the field being validated.
+     * Specifies whether the validation should pass if the parameter is null. If {@code true}, null values are
+     * considered valid.
      *
-     * @return the field name.
+     * @return {@code true} to allow null values, {@code false} otherwise.
      */
-    String field() default Builder.DEFAULT_FIELD;
+    boolean nullable() default true;
 
 }

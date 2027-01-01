@@ -28,7 +28,7 @@ import org.miaixz.bus.image.metric.pdu.AAssociateRJ;
 import org.miaixz.bus.image.metric.pdu.AAssociateRQ;
 
 /**
- * Defines the State values.
+ * DICOM association state-machine states and their handling of negotiation, data transfer, release and abort events.
  *
  * @author Kimi Liu
  */
@@ -39,18 +39,34 @@ public enum State {
      */
     Sta1("Sta1 - Idle") {
 
-        @Override
-        public void write(Association as, AAbort aa) {
-            // NO OP
-        }
-
+        /**
+         * Closes the socket of the given association.
+         *
+         * @param as the association
+         */
         @Override
         public void closeSocket(Association as) {
             // NO OP
         }
 
+        /**
+         * Closes the socket of the given association after a short delay.
+         *
+         * @param as the association
+         */
         @Override
         public void closeSocketDelayed(Association as) {
+            // NO OP
+        }
+
+        /**
+         * Writes the given abort message to the peer.
+         *
+         * @param as the association
+         * @param aa the abort message
+         */
+        @Override
+        public void write(Association as, AAbort aa) {
             // NO OP
         }
 
@@ -60,11 +76,24 @@ public enum State {
      */
     Sta2("Sta2 - Transport connection open") {
 
+        /**
+         * Handles an A-ASSOCIATE-RQ PDU received from the peer.
+         *
+         * @param as the association
+         * @param rq the request command
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void onAAssociateRQ(Association as, AAssociateRQ rq) throws IOException {
             as.handle(rq);
         }
 
+        /**
+         * Writes the given abort message to the peer.
+         *
+         * @param as the association
+         * @param aa the abort message
+         */
         @Override
         public void write(Association as, AAbort aa) {
             as.doCloseSocket();
@@ -84,11 +113,23 @@ public enum State {
      */
     Sta5("Sta5 - Awaiting A-ASSOCIATE-AC or A-ASSOCIATE-RJ PDU") {
 
+        /**
+         * Handles an A-ASSOCIATE-AC PDU received from the peer.
+         *
+         * @param as the association
+         * @param ac the association response
+         */
         @Override
         public void onAAssociateAC(Association as, AAssociateAC ac) {
             as.handle(ac);
         }
 
+        /**
+         * Handles an A-ASSOCIATE-RJ PDU received from the peer.
+         *
+         * @param as the association
+         * @param rj the association rejection
+         */
         @Override
         public void onAAssociateRJ(Association as, AAssociateRJ rj) {
             as.handle(rj);
@@ -100,21 +141,44 @@ public enum State {
      */
     Sta6("Sta6 - Association established and ready for data transfer") {
 
+        /**
+         * Handles an A-RELEASE-RQ PDU received from the peer.
+         *
+         * @param as the association
+         */
         @Override
         public void onAReleaseRQ(Association as) {
             as.handleAReleaseRQ();
         }
 
+        /**
+         * Handles a P-DATA-TF PDU received from the peer.
+         *
+         * @param as the association
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void onPDataTF(Association as) throws IOException {
             as.handlePDataTF();
         }
 
+        /**
+         * Writes an A-RELEASE-RQ PDU to the peer.
+         *
+         * @param as the association
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void writeAReleaseRQ(Association as) throws IOException {
             as.writeAReleaseRQ();
         }
 
+        /**
+         * Writes a P-DATA-TF PDU to the peer.
+         *
+         * @param as the association
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void writePDataTF(Association as) throws IOException {
             as.doWritePDataTF();
@@ -126,16 +190,32 @@ public enum State {
      */
     Sta7("Sta7 - Awaiting A-RELEASE-RP PDU") {
 
+        /**
+         * Handles an A-RELEASE-RP PDU received from the peer.
+         *
+         * @param as the association
+         */
         @Override
         public void onAReleaseRP(Association as) {
             as.handleAReleaseRP();
         }
 
+        /**
+         * Handles an A-RELEASE-RQ PDU received from the peer.
+         *
+         * @param as the association
+         */
         @Override
         public void onAReleaseRQ(Association as) {
             as.handleAReleaseRQCollision();
         }
 
+        /**
+         * Handles a P-DATA-TF PDU received from the peer.
+         *
+         * @param as the association
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void onPDataTF(Association as) throws IOException {
             as.handlePDataTF();
@@ -147,6 +227,12 @@ public enum State {
      */
     Sta8("Sta8 - Awaiting local A-RELEASE response primitive") {
 
+        /**
+         * Writes a P-DATA-TF PDU to the peer.
+         *
+         * @param as the association
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void writePDataTF(Association as) throws IOException {
             as.doWritePDataTF();
@@ -162,6 +248,11 @@ public enum State {
      */
     Sta10("Sta10 - Release collision acceptor side; awaiting A-RELEASE-RP PDU") {
 
+        /**
+         * Handles an A-RELEASE-RP PDU received from the peer.
+         *
+         * @param as the association
+         */
         @Override
         public void onAReleaseRP(Association as) {
             as.handleAReleaseRPCollision();
@@ -173,6 +264,11 @@ public enum State {
      */
     Sta11("Sta11 - Release collision requestor side; awaiting A-RELEASE-RP PDU") {
 
+        /**
+         * Handles an A-RELEASE-RP PDU received from the peer.
+         *
+         * @param as the association
+         */
         @Override
         public void onAReleaseRP(Association as) {
             as.handleAReleaseRP();
@@ -188,28 +284,54 @@ public enum State {
      */
     Sta13("Sta13 - Awaiting Transport Connection Close Indication") {
 
+        /**
+         * Closes the socket of the given association after a short delay.
+         *
+         * @param as the association
+         */
+        @Override
+        public void closeSocketDelayed(Association as) {
+            // NO OP
+        }
+
+        /**
+         * Handles an A-RELEASE-RP PDU received from the peer.
+         *
+         * @param as the association
+         */
         @Override
         public void onAReleaseRP(Association as) {
             // NO OP
         }
 
+        /**
+         * Handles an A-RELEASE-RQ PDU received from the peer.
+         *
+         * @param as the association
+         */
         @Override
         public void onAReleaseRQ(Association as) {
             // NO OP
         }
 
+        /**
+         * Handles a P-DATA-TF PDU received from the peer.
+         *
+         * @param as the association
+         */
         @Override
         public void onPDataTF(Association as) {
             // NO OP
         }
 
+        /**
+         * Writes the given abort message to the peer.
+         *
+         * @param as the association
+         * @param aa the abort message
+         */
         @Override
         public void write(Association as, AAbort aa) {
-            // NO OP
-        }
-
-        @Override
-        public void closeSocketDelayed(Association as) {
             // NO OP
         }
 
@@ -240,14 +362,21 @@ public enum State {
     }
 
     /**
-     * Executes the on a associate rq operation.
+     * Closes the socket.
      *
      * @param as the as.
-     * @param rq the rq.
-     * @throws IOException if the operation cannot be completed.
      */
-    public void onAAssociateRQ(Association as, AAssociateRQ rq) throws IOException {
-        as.unexpectedPDU("A-ASSOCIATE-RQ");
+    public void closeSocket(Association as) {
+        as.doCloseSocket();
+    }
+
+    /**
+     * Closes the socket delayed.
+     *
+     * @param as the as.
+     */
+    public void closeSocketDelayed(Association as) {
+        as.doCloseSocketDelayed();
     }
 
     /**
@@ -273,23 +402,14 @@ public enum State {
     }
 
     /**
-     * Executes the on p data tf operation.
+     * Executes the on a associate rq operation.
      *
      * @param as the as.
+     * @param rq the rq.
      * @throws IOException if the operation cannot be completed.
      */
-    public void onPDataTF(Association as) throws IOException {
-        as.unexpectedPDU("P-DATA-TF");
-    }
-
-    /**
-     * Executes the on a release rq operation.
-     *
-     * @param as the as.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void onAReleaseRQ(Association as) throws IOException {
-        as.unexpectedPDU("A-RELEASE-RQ");
+    public void onAAssociateRQ(Association as, AAssociateRQ rq) throws IOException {
+        as.unexpectedPDU("A-ASSOCIATE-RQ");
     }
 
     /**
@@ -303,13 +423,23 @@ public enum State {
     }
 
     /**
-     * Writes the a release rq.
+     * Executes the on a release rq operation.
      *
      * @param as the as.
      * @throws IOException if the operation cannot be completed.
      */
-    public void writeAReleaseRQ(Association as) throws IOException {
-        throw new IOException(toString());
+    public void onAReleaseRQ(Association as) throws IOException {
+        as.unexpectedPDU("A-RELEASE-RQ");
+    }
+
+    /**
+     * Executes the on p data tf operation.
+     *
+     * @param as the as.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void onPDataTF(Association as) throws IOException {
+        as.unexpectedPDU("P-DATA-TF");
     }
 
     /**
@@ -323,6 +453,16 @@ public enum State {
     }
 
     /**
+     * Writes the a release rq.
+     *
+     * @param as the as.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void writeAReleaseRQ(Association as) throws IOException {
+        throw new IOException(toString());
+    }
+
+    /**
      * Writes the p data tf.
      *
      * @param as the as.
@@ -330,24 +470,6 @@ public enum State {
      */
     public void writePDataTF(Association as) throws IOException {
         throw new IOException(toString());
-    }
-
-    /**
-     * Closes the socket.
-     *
-     * @param as the as.
-     */
-    public void closeSocket(Association as) {
-        as.doCloseSocket();
-    }
-
-    /**
-     * Closes the socket delayed.
-     *
-     * @param as the as.
-     */
-    public void closeSocketDelayed(Association as) {
-        as.doCloseSocketDelayed();
     }
 
 }

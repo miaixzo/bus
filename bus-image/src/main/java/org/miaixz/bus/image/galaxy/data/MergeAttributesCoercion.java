@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.galaxy.data;
 
 /**
- * Represents the MergeAttributesCoercion type.
+ * Merges configured attributes into a dataset, records modified values and delegates to an optional next coercion.
  *
  * @author Kimi Liu
  */
@@ -48,17 +48,6 @@ public class MergeAttributesCoercion implements AttributesCoercion {
     }
 
     /**
-     * Executes the remap uid operation.
-     *
-     * @param uid the uid.
-     * @return the operation result.
-     */
-    @Override
-    public String remapUID(String uid) {
-        return next != null ? next.remapUID(uid) : uid;
-    }
-
-    /**
      * Executes the coerce operation.
      *
      * @param attrs    the attrs.
@@ -75,6 +64,17 @@ public class MergeAttributesCoercion implements AttributesCoercion {
         }
         if (next != null)
             next.coerce(attrs, modified);
+    }
+
+    /**
+     * Executes the remap uid operation.
+     *
+     * @param uid the uid.
+     * @return the operation result.
+     */
+    @Override
+    public String remapUID(String uid) {
+        return next != null ? next.remapUID(uid) : uid;
     }
 
 }

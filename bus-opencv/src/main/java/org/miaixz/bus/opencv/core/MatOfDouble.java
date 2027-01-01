@@ -23,7 +23,13 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A native matrix representation of a vector of double-precision values, with Java array and list conversion helpers.
+ * Represents double-precision values in a native matrix and converts them to and from Java arrays and lists.
+ * <p>
+ * Each vector element is encoded with {@code CV_64F} depth and 1 matrix channel. Array and list conversion methods copy
+ * component values, while constructors wrapping a Mat may share its native storage. Release the matrix data when it is
+ * no longer needed.
+ *
+ * @author Kimi Liu
  */
 public class MatOfDouble extends Mat {
 
@@ -31,6 +37,7 @@ public class MatOfDouble extends Mat {
      * Required element depth of the encoded native vector.
      */
     private static final int _depth = CvType.CV_64F;
+
     /**
      * Number of channels used to encode one native vector element.
      */
@@ -55,19 +62,6 @@ public class MatOfDouble extends Mat {
         super(addr);
         if (!empty() && checkVector(_channels, _depth) < 0)
             throw new IllegalArgumentException("Incompatible Mat");
-    }
-
-    /**
-     * Wraps an existing native vector handle as this typed matrix representation.
-     *
-     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
-     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
-     * @throws UnsupportedOperationException if the native binding handle is zero
-     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
-     *                                       continuity requirements
-     */
-    public static MatOfDouble fromNativeAddr(long addr) {
-        return new MatOfDouble(addr);
     }
 
     /**
@@ -119,6 +113,35 @@ public class MatOfDouble extends Mat {
     }
 
     /**
+     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
+     * empty-array behavior.
+     *
+     * @param lb list of numeric values copied in iteration order
+     */
+    public void fromList(List<Double> lb) {
+        if (lb == null || lb.size() == 0)
+            return;
+        Double ab[] = lb.toArray(new Double[0]);
+        double a[] = new double[ab.length];
+        for (int i = 0; i < ab.length; i++)
+            a[i] = ab[i];
+        fromArray(a);
+    }
+
+    /**
+     * Wraps an existing native vector handle as this typed matrix representation.
+     *
+     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
+     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
+     * @throws UnsupportedOperationException if the native binding handle is zero
+     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
+     *                                       continuity requirements
+     */
+    public static MatOfDouble fromNativeAddr(long addr) {
+        return new MatOfDouble(addr);
+    }
+
+    /**
      * Copies the vector contents into a Java array.
      *
      * @return a new array of double-precision values
@@ -134,22 +157,6 @@ public class MatOfDouble extends Mat {
             return a;
         get(0, 0, a);
         return a;
-    }
-
-    /**
-     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
-     * empty-array behavior.
-     *
-     * @param lb list of numeric values copied in iteration order
-     */
-    public void fromList(List<Double> lb) {
-        if (lb == null || lb.size() == 0)
-            return;
-        Double ab[] = lb.toArray(new Double[0]);
-        double a[] = new double[ab.length];
-        for (int i = 0; i < ab.length; i++)
-            a[i] = ab[i];
-        fromArray(a);
     }
 
     /**

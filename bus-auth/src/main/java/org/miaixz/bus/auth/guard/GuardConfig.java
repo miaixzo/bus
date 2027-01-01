@@ -33,14 +33,19 @@ import lombok.experimental.SuperBuilder;
 
 import org.miaixz.bus.auth.guard.GuardEvaluator.Mode;
 import org.miaixz.bus.auth.guard.GuardEvaluator.Rule;
-import org.miaixz.bus.auth.guard.inbound.InboundPolicy;
-import org.miaixz.bus.auth.guard.outbound.OutboundPolicy;
-import org.miaixz.bus.auth.guard.token.DerivedKeyProvider;
-import org.miaixz.bus.auth.guard.token.Hs256TokenProvider;
-import org.miaixz.bus.auth.guard.token.ServiceKeyProvider;
-import org.miaixz.bus.auth.guard.token.ServiceTokenProvider;
+import org.miaixz.bus.auth.guard.access.AuthorizeProvider;
+import org.miaixz.bus.auth.guard.service.DerivedKeyProvider;
+import org.miaixz.bus.auth.guard.service.Hs256TokenProvider;
+import org.miaixz.bus.auth.guard.service.ServiceKeyProvider;
+import org.miaixz.bus.auth.guard.service.ServiceTokenProvider;
+import org.miaixz.bus.auth.guard.service.inbound.InboundPolicy;
+import org.miaixz.bus.auth.guard.service.outbound.OutboundPolicy;
+import org.miaixz.bus.core.basic.entity.Authorize;
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.Http;
 
 /**
  * Transport-neutral configuration for service identity and client request checks.
@@ -55,12 +60,14 @@ public class GuardConfig {
     /**
      * Inbound caller verification settings.
      */
-    private final Inbound inbound;
+    @Builder.Default
+    private final Inbound inbound = new Inbound(false, Normal.EMPTY, Normal.EMPTY, Normal._5, List.of());
 
     /**
      * Outbound identity signing settings.
      */
-    private final Outbound outbound;
+    @Builder.Default
+    private final Outbound outbound = new Outbound(false, Normal.EMPTY, 300, Normal.EMPTY, List.of());
 
     /**
      * Direct client Bearer authentication settings.
@@ -83,23 +90,26 @@ public class GuardConfig {
     /**
      * Shared signing root encoded as Base64.
      */
-    private final String secret;
+    @Builder.Default
+    private final String secret = Normal.EMPTY;
 
     /**
      * Effective key rotation period in seconds.
      */
-    private final long rotate;
+    @Builder.Default
+    private final long rotate = 86_400L;
 
     /**
      * Domain separation label for derived signing keys.
      */
-    private final String label;
+    @Builder.Default
+    private final String label = "miaixz-bus-anchor-v1:";
 
     /**
      * Creates defaults with both service identity directions disabled.
      */
     public GuardConfig() {
-        this(new Inbound(false, Normal.EMPTY, Normal.EMPTY, Integer.parseInt(Symbol.FIVE), List.of()),
+        this(new Inbound(false, Normal.EMPTY, Normal.EMPTY, Normal._5, List.of()),
                 new Outbound(false, Normal.EMPTY, 300, Normal.EMPTY, List.of()), Normal.EMPTY, 86_400L,
                 "miaixz-bus-anchor-v1:", new Bearer(true), new ApiKey(true), new Signing(true));
     }
@@ -126,6 +136,246 @@ public class GuardConfig {
         this.bearer = bearer;
         this.apiKey = apiKey;
         this.signing = signing;
+    }
+
+    /**
+     * Creates the shared identity evaluator from the two independently configured directions.
+     *
+     * @return service identity evaluator for the application
+     */
+    public GuardEvaluator identity() {
+        return identity(inboundEnabled(), outboundEnabled());
+    }
+
+    /**
+     * Creates the evaluator with independently selected providers.
+     *
+     * @param keys   trusted key provider
+     * @param tokens cryptographic token provider
+     * @return service identity evaluator for the bound directions
+     */
+    public GuardEvaluator identity(ServiceKeyProvider keys, ServiceTokenProvider tokens) {
+        return identity(inboundEnabled(), outboundEnabled(), keys, tokens);
+    }
+
+    /**
+     * Creates the transport-neutral identity for the directions selected by an adapter.
+     *
+     * @param in  whether the adapter enables inbound verification
+     * @param out whether the adapter enables outbound signing
+     * @return shared authentication and issuance component
+     */
+    public GuardEvaluator identity(boolean in, boolean out) {
+        return identity(in, out, defaultKeys(in || out), new Hs256TokenProvider());
+    }
+
+    /**
+     * Creates an evaluator for a gateway with an application credential provider.
+     *
+     * @param keys     service key provider
+     * @param tokens   service token provider
+     * @param provider lazily selected application provider
+     * @return the configured evaluator
+     */
+    public GuardEvaluator identity(
+            ServiceKeyProvider keys,
+            ServiceTokenProvider tokens,
+            SupplierX<AuthorizeProvider> provider) {
+        return identity(keys, tokens, provider, true, List::of);
+    }
+
+    /**
+     * Binds normalized authentication settings once for the lifetime of the application.
+     *
+     * @param keys      service key provider
+     * @param tokens    service token provider
+     * @param provider  lazy gateway provider
+     * @param available whether authentication is available
+     * @param local     ordered local providers for independent applications
+     * @return the shared evaluator
+     */
+    public GuardEvaluator identity(
+            ServiceKeyProvider keys,
+            ServiceTokenProvider tokens,
+            SupplierX<AuthorizeProvider> provider,
+            boolean available,
+            SupplierX<List<BiFunctionX<String, Http.Auth.Credential, Authorize>>> local) {
+        return identity(inboundEnabled(), outboundEnabled(), keys, tokens, provider, available, local);
+    }
+
+    /**
+     * Reports the configured switch for inbound service token verification.
+     *
+     * @return whether inbound verification is explicitly enabled
+     */
+    public boolean inboundEnabled() {
+        return Boolean.TRUE.equals(inbound.enabled());
+    }
+
+    /**
+     * Reports whether client API key authentication is enabled.
+     *
+     * @return whether to use API keys for client authentication
+     */
+    public boolean isApiKeyEnabled() {
+        return apiKey.enabled();
+    }
+
+    /**
+     * Reports whether direct client Bearer authentication is enabled.
+     *
+     * @return whether to use Bearer credentials for client authentication
+     */
+    public boolean isBearerEnabled() {
+        return bearer.enabled();
+    }
+
+    /**
+     * Reports whether client request-signature verification is enabled.
+     *
+     * @return whether to verify client request signatures required by an asset
+     */
+    public boolean isSigningEnabled() {
+        return signing.enabled();
+    }
+
+    /**
+     * Creates the default key provider for the bound service identity directions.
+     *
+     * @return derived keys or an empty provider when both directions are disabled
+     */
+    public ServiceKeyProvider keyProvider() {
+        return defaultKeys(inboundEnabled() || outboundEnabled());
+    }
+
+    /**
+     * Reports the configured switch for outbound service token issuance.
+     *
+     * @return whether outbound issuance is explicitly enabled
+     */
+    public boolean outboundEnabled() {
+        return Boolean.TRUE.equals(outbound.enabled());
+    }
+
+    /**
+     * Derives keys only when a direction requires service identity material.
+     *
+     * @param enabled whether service identity is enabled
+     * @return default local key provider for the effective directions
+     */
+    private ServiceKeyProvider defaultKeys(boolean enabled) {
+        return enabled ? new DerivedKeyProvider(secret, rotate, label)
+                : now -> new ServiceKeyProvider.Snapshot(null, List.of());
+    }
+
+    /**
+     * Connects effective direction rules to the selected providers.
+     *
+     * @param in     whether inbound verification is enabled
+     * @param out    whether outbound signing is enabled
+     * @param keys   trusted key provider
+     * @param tokens cryptographic token provider
+     * @return evaluator for the effective rules
+     */
+    private GuardEvaluator identity(boolean in, boolean out, ServiceKeyProvider keys, ServiceTokenProvider tokens) {
+        return identity(in, out, keys, tokens, () -> AuthorizeProvider.DENY, true, List::of);
+    }
+
+    /**
+     * Converts configured rules to executable policies.
+     *
+     * @param in        whether the inbound verifier is enabled
+     * @param out       whether outbound issuance is enabled
+     * @param keys      service key provider
+     * @param tokens    token provider
+     * @param provider  gateway provider
+     * @param available effective component availability
+     * @param local     ordered application authenticators
+     * @return a single evaluator for the effective policies
+     */
+    private GuardEvaluator identity(
+            boolean in,
+            boolean out,
+            ServiceKeyProvider keys,
+            ServiceTokenProvider tokens,
+            SupplierX<AuthorizeProvider> provider,
+            boolean available,
+            SupplierX<List<BiFunctionX<String, Http.Auth.Credential, Authorize>>> local) {
+        if (!available && (in || out)) {
+            throw new IllegalArgumentException("Disabled authentication cannot enable service identity");
+        }
+        List<Rule> incoming = !in ? List.of()
+                : inbound.rules().stream()
+                        .map(rule -> new Rule(rule.path(), null, rule.mode(), rule.subjects(), rule.origins()))
+                        .toList();
+        List<Rule> outgoing = !out ? List.of()
+                : outbound.rules().stream()
+                        .map(rule -> new Rule(rule.path(), rule.route(), rule.mode(), rule.audiences())).toList();
+        return new GuardEvaluator(
+                new InboundPolicy(in, inbound.audience(), values(inbound.subjects()),
+                        Duration.ofSeconds(inbound.skew()), incoming),
+                new OutboundPolicy(out, outbound.subject(), Duration.ofSeconds(outbound.ttl()), outgoing), keys, tokens,
+                this, provider, available, local);
+    }
+
+    /**
+     * Reads the default allowed subject codes for inbound rules.
+     *
+     * @param text comma-separated configuration
+     * @return distinct nonempty values
+     */
+    private static Set<String> values(String text) {
+        return Arrays.stream(text.split(Symbol.COMMA)).map(String::strip).filter(value -> !value.isEmpty())
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    /**
+     * Configures one Servlet or Vortex ingress path.
+     *
+     * @param path     route path pattern
+     * @param mode     inbound identity requirement
+     * @param subjects allowed caller codes
+     * @param origins  allowed original callers for forwarded requests
+     */
+    public record Incoming(String path, Mode mode, Set<String> subjects, Set<String> origins) {
+
+        /**
+         * Creates an ingress rule with immutable caller and origin sets.
+         *
+         * @param path     route path pattern
+         * @param mode     inbound identity requirement
+         * @param subjects permitted caller codes, or {@code null} to use the default
+         * @param origins  permitted original callers, or {@code null} for an empty set
+         */
+        public Incoming {
+            subjects = subjects == null ? Set.of() : Set.copyOf(subjects);
+            origins = origins == null ? Set.of() : Set.copyOf(origins);
+        }
+
+    }
+
+    /**
+     * Configures an outgoing route and its approved destinations.
+     *
+     * @param path      upstream request path pattern
+     * @param route     optional source gateway path pattern
+     * @param mode      outbound identity requirement
+     * @param audiences trusted destination codes
+     */
+    public record Outgoing(String path, String route, Mode mode, Set<String> audiences) {
+
+        /**
+         * Creates an outgoing rule with an immutable destination set.
+         *
+         * @param path      upstream request path pattern
+         * @param route     optional source gateway path pattern
+         * @param mode      outbound identity requirement
+         * @param audiences trusted destination codes, or {@code null} for an empty set
+         */
+        public Outgoing {
+            audiences = audiences == null ? Set.of() : Set.copyOf(audiences);
+        }
+
     }
 
     /**
@@ -356,280 +606,6 @@ public class GuardConfig {
             this.skewMinutes = skewMinutes;
         }
 
-    }
-
-    /**
-     * Configures one Servlet or Vortex ingress path.
-     *
-     * @param path     route path pattern
-     * @param mode     inbound identity requirement
-     * @param subjects allowed caller codes
-     * @param origins  allowed original callers for forwarded requests
-     */
-    public record Incoming(String path, Mode mode, Set<String> subjects, Set<String> origins) {
-
-        /**
-         * Creates an ingress rule with immutable caller and origin sets.
-         *
-         * @param path     route path pattern
-         * @param mode     inbound identity requirement
-         * @param subjects permitted caller codes, or {@code null} to use the default
-         * @param origins  permitted original callers, or {@code null} for an empty set
-         */
-        public Incoming {
-            subjects = subjects == null ? Set.of() : Set.copyOf(subjects);
-            origins = origins == null ? Set.of() : Set.copyOf(origins);
-        }
-
-    }
-
-    /**
-     * Declares an endpoint that requires an admitted service caller in addition to the token policy.
-     *
-     * @param path                     exact context-relative request path
-     * @param origins                  allowed original callers when forwarded identity is required
-     * @param directGetParameter       selector for direct GET, or GET and HEAD when an application scope is declared
-     * @param localReadWithoutIdentity whether that read may run without identity on an exclusively loopback listener
-     * @param application              optional binding of an application field to the verified caller
-     */
-    public record Admission(String path, Set<String> origins, String directGetParameter,
-            boolean localReadWithoutIdentity, ApplicationScope application) {
-
-        /**
-         * Creates an admission rule that uses the verified caller and optional direct GET selector.
-         *
-         * @param path                     exact context-relative request path
-         * @param origins                  allowed forwarded origins, or {@code null} for an empty allowlist
-         * @param directGetParameter       optional query parameter permitting direct GET requests
-         * @param localReadWithoutIdentity whether the selected GET may run anonymously on a loopback listener
-         * @throws IllegalArgumentException if the path is invalid or anonymous local reads lack a GET selector
-         */
-        public Admission(String path, Set<String> origins, String directGetParameter,
-                boolean localReadWithoutIdentity) {
-            this(path, origins, directGetParameter, localReadWithoutIdentity, null);
-        }
-
-        /**
-         * Creates an endpoint admission rule with an immutable origin allowlist.
-         *
-         * @param path                     exact context-relative request path
-         * @param origins                  allowed forwarded origins, or {@code null} for an empty allowlist
-         * @param directGetParameter       optional query parameter permitting direct GET requests
-         * @param localReadWithoutIdentity whether the selected GET may run anonymously on a loopback listener
-         * @param application              optional binding of an application field to the verified caller
-         * @throws IllegalArgumentException if the path is invalid or anonymous local reads lack a GET selector
-         */
-        public Admission {
-            if (path == null || !path.startsWith(Symbol.SLASH)) {
-                throw new IllegalArgumentException("Service admission requires a context-relative path");
-            }
-            if (localReadWithoutIdentity && (directGetParameter == null || directGetParameter.isBlank())) {
-                throw new IllegalArgumentException("Local read requires a GET selector");
-            }
-            origins = origins == null ? Set.of() : Set.copyOf(origins);
-        }
-
-        /**
-         * Evaluates admission using only verified service identity or confirmed listener and peer addresses.
-         *
-         * @param caller     verified service caller, if any
-         * @param directRead whether the request qualifies for direct admission, or matches the loopback read selector
-         *                   when the caller is absent
-         * @param local      whether inbound verification is disabled and the listener and both endpoints are loopback
-         * @return whether the request can enter the endpoint
-         */
-        public boolean admits(GuardEvaluator.Verified caller, boolean directRead, boolean local) {
-            if (caller == null) {
-                return directRead && localReadWithoutIdentity && local;
-            }
-            return directRead && caller.origin() == null
-                    || CallerValidator.matches(caller, Set.of(), origins, !origins.isEmpty());
-        }
-
-    }
-
-    /**
-     * Binds a project-declared field to the verified service subject or forwarded origin.
-     *
-     * @param field              application identity field in the request
-     * @param subjects           additional permitted token subjects
-     * @param jsonMethods        methods that supply the application identity in JSON. Other scoped methods use the
-     *                           query
-     * @param directJson         whether a configured JSON operation admits a direct caller
-     * @param directGetParameter optional query selector permitting a direct GET or HEAD
-     */
-    public record ApplicationScope(String field, Set<String> subjects, Set<String> jsonMethods, boolean directJson,
-            String directGetParameter) {
-
-        /**
-         * Validates the application field and freezes the caller and method declarations.
-         *
-         * @param field              application identity field
-         * @param subjects           additional permitted token subjects
-         * @param jsonMethods        project HTTP methods with a JSON body
-         * @param directJson         whether direct callers may use JSON operations
-         * @param directGetParameter optional selector for direct reads
-         */
-        public ApplicationScope {
-            if (field == null || field.isBlank()) {
-                throw new IllegalArgumentException("Service admission requires an application field name");
-            }
-            subjects = subjects == null ? Set.of() : Set.copyOf(subjects);
-            jsonMethods = jsonMethods == null ? Set.of() : Set.copyOf(jsonMethods);
-        }
-
-    }
-
-    /**
-     * Configures an outgoing route and its approved destinations.
-     *
-     * @param path      upstream request path pattern
-     * @param route     optional source gateway path pattern
-     * @param mode      outbound identity requirement
-     * @param audiences trusted destination codes
-     */
-    public record Outgoing(String path, String route, Mode mode, Set<String> audiences) {
-
-        /**
-         * Creates an outgoing rule with an immutable destination set.
-         *
-         * @param path      upstream request path pattern
-         * @param route     optional source gateway path pattern
-         * @param mode      outbound identity requirement
-         * @param audiences trusted destination codes, or {@code null} for an empty set
-         */
-        public Outgoing {
-            audiences = audiences == null ? Set.of() : Set.copyOf(audiences);
-        }
-
-    }
-
-    /**
-     * Reports the configured switch for inbound service token verification.
-     *
-     * @return whether inbound verification is explicitly enabled
-     */
-    public boolean inboundEnabled() {
-        return Boolean.TRUE.equals(inbound.enabled());
-    }
-
-    /**
-     * Reports the configured switch for outbound service token issuance.
-     *
-     * @return whether outbound issuance is explicitly enabled
-     */
-    public boolean outboundEnabled() {
-        return Boolean.TRUE.equals(outbound.enabled());
-    }
-
-    /**
-     * Reports whether direct client Bearer authentication is enabled.
-     *
-     * @return whether to use Bearer credentials for client authentication
-     */
-    public boolean isBearerEnabled() {
-        return bearer.enabled();
-    }
-
-    /**
-     * Reports whether client API key authentication is enabled.
-     *
-     * @return whether to use API keys for client authentication
-     */
-    public boolean isApiKeyEnabled() {
-        return apiKey.enabled();
-    }
-
-    /**
-     * Reports whether client request-signature verification is enabled.
-     *
-     * @return whether to verify client request signatures required by an asset
-     */
-    public boolean isSigningEnabled() {
-        return signing.enabled();
-    }
-
-    /**
-     * Creates the shared identity evaluator from the two independently configured directions.
-     *
-     * @return service identity evaluator for the application
-     */
-    public GuardEvaluator identity() {
-        return identity(inboundEnabled(), outboundEnabled());
-    }
-
-    /**
-     * Creates the default key provider for the bound service identity directions.
-     *
-     * @return derived keys or an empty provider when both directions are disabled
-     */
-    public ServiceKeyProvider keyProvider() {
-        return defaultKeys(inboundEnabled() || outboundEnabled());
-    }
-
-    /**
-     * Creates the evaluator with independently selected providers.
-     *
-     * @param keys   trusted key provider
-     * @param tokens cryptographic token provider
-     * @return service identity evaluator for the bound directions
-     */
-    public GuardEvaluator identity(ServiceKeyProvider keys, ServiceTokenProvider tokens) {
-        return identity(inboundEnabled(), outboundEnabled(), keys, tokens);
-    }
-
-    /**
-     * Creates the transport-neutral identity for the directions selected by an adapter.
-     *
-     * @param in  whether the adapter enables inbound verification
-     * @param out whether the adapter enables outbound signing
-     * @return shared authentication and issuance component
-     */
-    public GuardEvaluator identity(boolean in, boolean out) {
-        return identity(in, out, defaultKeys(in || out), new Hs256TokenProvider());
-    }
-
-    /**
-     * Connects effective direction rules to the selected providers.
-     *
-     * @param in     whether inbound verification is enabled
-     * @param out    whether outbound signing is enabled
-     * @param keys   trusted key provider
-     * @param tokens cryptographic token provider
-     * @return evaluator for the effective rules
-     */
-    private GuardEvaluator identity(boolean in, boolean out, ServiceKeyProvider keys, ServiceTokenProvider tokens) {
-        List<Rule> incoming = inbound.rules().stream()
-                .map(rule -> new Rule(rule.path(), null, rule.mode(), rule.subjects(), rule.origins())).toList();
-        List<Rule> outgoing = outbound.rules().stream()
-                .map(rule -> new Rule(rule.path(), rule.route(), rule.mode(), rule.audiences())).toList();
-        return new GuardEvaluator(
-                new InboundPolicy(in, inbound.audience(), values(inbound.subjects()),
-                        Duration.ofSeconds(inbound.skew()), incoming),
-                new OutboundPolicy(out, outbound.subject(), Duration.ofSeconds(outbound.ttl()), outgoing), keys,
-                tokens);
-    }
-
-    /**
-     * Derives keys only when a direction requires service identity material.
-     *
-     * @param enabled whether service identity is enabled
-     * @return default local key provider for the effective directions
-     */
-    private ServiceKeyProvider defaultKeys(boolean enabled) {
-        return enabled ? new DerivedKeyProvider(secret, rotate, label)
-                : now -> new ServiceKeyProvider.Snapshot(null, List.of());
-    }
-
-    /**
-     * Reads the default allowed subject codes for inbound rules.
-     *
-     * @param text comma-separated configuration
-     * @return distinct nonempty values
-     */
-    private static Set<String> values(String text) {
-        return Arrays.stream(text.split(Symbol.COMMA)).map(String::strip).filter(value -> !value.isEmpty())
-                .collect(Collectors.toUnmodifiableSet());
     }
 
 }

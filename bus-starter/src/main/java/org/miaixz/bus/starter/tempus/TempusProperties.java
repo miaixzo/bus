@@ -55,13 +55,14 @@ public class TempusProperties extends WorkflowBindingOptions {
     }
 
     /**
-     * Returns whether a configuration string is absent or blank.
+     * Returns a safe diagnostic representation of this configuration.
      *
-     * @param value configuration string
-     * @return {@code true} when the string is absent or blank
+     * @return masked diagnostic representation
      */
-    private static boolean blank(String value) {
-        return value == null || value.isBlank();
+    @Override
+    public String toString() {
+        return "TempusProperties[enabled=" + enabled + ", endpoint=" + getEndpoint() + ", namespace=" + getNamespace()
+                + ", taskQueue=" + getTaskQueue() + ", credentials=***]";
     }
 
     /**
@@ -96,14 +97,13 @@ public class TempusProperties extends WorkflowBindingOptions {
     }
 
     /**
-     * Returns a safe diagnostic representation of this configuration.
+     * Returns whether a configuration string is absent or blank.
      *
-     * @return masked diagnostic representation
+     * @param value configuration string
+     * @return {@code true} when the string is absent or blank
      */
-    @Override
-    public String toString() {
-        return "TempusProperties[enabled=" + enabled + ", endpoint=" + getEndpoint() + ", namespace=" + getNamespace()
-                + ", taskQueue=" + getTaskQueue() + ", credentials=***]";
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
     }
 
 }

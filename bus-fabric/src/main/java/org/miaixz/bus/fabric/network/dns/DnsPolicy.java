@@ -47,13 +47,14 @@ public record DnsPolicy(DnsResolver resolver) implements Policy {
     }
 
     /**
-     * Creates a policy from one resolver.
+     * Writes this policy into the immutable options.
      *
-     * @param resolver resolver source
-     * @return validated DNS policy
+     * @param options immutable option source
+     * @return option snapshot containing this policy
      */
-    public static DnsPolicy of(final DnsResolver resolver) {
-        return new DnsPolicy(resolver);
+    @Override
+    public Options from(final Options options) {
+        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
     }
 
     /**
@@ -66,6 +67,16 @@ public record DnsPolicy(DnsResolver resolver) implements Policy {
     }
 
     /**
+     * Creates a policy from one resolver.
+     *
+     * @param resolver resolver source
+     * @return validated DNS policy
+     */
+    public static DnsPolicy of(final DnsResolver resolver) {
+        return new DnsPolicy(resolver);
+    }
+
+    /**
      * Resolves the configured policy.
      *
      * @param options immutable option source
@@ -75,17 +86,6 @@ public record DnsPolicy(DnsResolver resolver) implements Policy {
         final DnsPolicy configured = Assert.notNull(options, () -> new ValidateException("Options must not be null"))
                 .get(OPTION);
         return configured == null ? defaults() : configured;
-    }
-
-    /**
-     * Writes this policy into the immutable options.
-     *
-     * @param options immutable option source
-     * @return option snapshot containing this policy
-     */
-    @Override
-    public Options from(final Options options) {
-        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
     }
 
 }

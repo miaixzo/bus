@@ -85,6 +85,16 @@ public class LinuxPowerSource extends AbstractPowerSource {
     }
 
     /**
+     * Queries the power sources.
+     *
+     * @return the query power sources result
+     */
+    @Override
+    protected List<PowerSource> queryPowerSources() {
+        return getPowerSources();
+    }
+
+    /**
      * Gets Battery Information
      *
      * @return An array of PowerSource objects representing batteries, etc.
@@ -140,39 +150,12 @@ public class LinuxPowerSource extends AbstractPowerSource {
     }
 
     /**
-     * Returns the power sources.
+     * Reports whether any external supply is delivering power.
      *
-     * @param powerSupplyPath the power supply path
-     * @return the get power sources result
+     * @return {@code true} when an external supply is online
      */
-    static List<PowerSource> getPowerSources(String powerSupplyPath) {
-        List<PowerSource> psList = new ArrayList<>();
-        File psDir = new File(powerSupplyPath);
-        File[] psArr = psDir.listFiles();
-        if (psArr == null) {
-            return Collections.emptyList();
-        }
-        boolean externalOnLine = queryExternalPowerOnLine(powerSupplyPath);
-        for (File ps : psArr) {
-            String name = ps.getName();
-            if (!name.startsWith("ADP") && !name.startsWith("AC") && !name.contains("USBC")) {
-                List<String> psInfo = Builder.readFile(powerSupplyPath + Symbol.SLASH + name + "/uevent", false);
-                Map<Prop, String> props = new EnumMap<>(Prop.class);
-                for (String line : psInfo) {
-                    String[] split = line.split(Symbol.EQUAL, 2);
-                    if (split.length > 1 && !split[1].isEmpty()) {
-                        Prop p = PropByName.MAP.get(split[0]);
-                        if (p != null) {
-                            props.put(p, split[1]);
-                        }
-                    }
-                }
-                if (Parsing.parseIntOrDefault(props.get(Prop.POWER_SUPPLY_PRESENT), 1) > 0) {
-                    psList.add(buildPowerSource(name, props, externalOnLine));
-                }
-            }
-        }
-        return psList;
+    protected static boolean queryExternalPowerOnLine() {
+        return queryExternalPowerOnLine(SysPath.POWER_SUPPLY);
     }
 
     /**
@@ -222,22 +205,19 @@ public class LinuxPowerSource extends AbstractPowerSource {
         double psPowerUsageRate = 0d;
         double psAmperage = 0d;
         // From Physics we know P = IV so I = P/V
-        // Linux always reports POWER_NOW and CURRENT_NOW as non-negative; sign is
-        // conveyed by STATUS. Negate when discharging to match the PowerSource contract
-        // (positive = charging, negative = discharging).
-        double sign = psDischarging ? -1d : 1d;
+        // Drivers may return signed readings. Preserve their sign when STATUS is unavailable.
         if (psVoltage > 0) {
-            double rawPower = Parsing.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_POWER_NOW), -1d);
-            double rawCurrent = Parsing.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_CURRENT_NOW), -1d);
-            if (rawPower >= 0) {
-                psPowerUsageRate = sign * rawPower / 1000d;
+            double rawPower = Parsing.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_POWER_NOW), Double.NaN);
+            double rawCurrent = Parsing.parseDoubleOrDefault(props.get(Prop.POWER_SUPPLY_CURRENT_NOW), Double.NaN);
+            if (!Double.isNaN(rawPower)) {
+                psPowerUsageRate = signedByStatus(rawPower, psCharging, psDischarging) / Normal._1000;
             }
-            if (rawCurrent >= 0) {
-                psAmperage = sign * rawCurrent / 1000d;
+            if (!Double.isNaN(rawCurrent)) {
+                psAmperage = signedByStatus(rawCurrent, psCharging, psDischarging) / Normal._1000;
             }
-            if (rawPower < 0 && rawCurrent >= 0) {
+            if (Double.isNaN(rawPower) && !Double.isNaN(rawCurrent)) {
                 psPowerUsageRate = psAmperage * psVoltage;
-            } else if (rawCurrent < 0 && rawPower >= 0) {
+            } else if (Double.isNaN(rawCurrent) && !Double.isNaN(rawPower)) {
                 psAmperage = psPowerUsageRate / psVoltage;
             }
         }
@@ -286,12 +266,39 @@ public class LinuxPowerSource extends AbstractPowerSource {
     }
 
     /**
-     * Reports whether any external supply is delivering power.
+     * Returns the power sources.
      *
-     * @return {@code true} when an external supply is online
+     * @param powerSupplyPath the power supply path
+     * @return the get power sources result
      */
-    protected static boolean queryExternalPowerOnLine() {
-        return queryExternalPowerOnLine(SysPath.POWER_SUPPLY);
+    static List<PowerSource> getPowerSources(String powerSupplyPath) {
+        List<PowerSource> psList = new ArrayList<>();
+        File psDir = new File(powerSupplyPath);
+        File[] psArr = psDir.listFiles();
+        if (psArr == null) {
+            return Collections.emptyList();
+        }
+        boolean externalOnLine = queryExternalPowerOnLine(powerSupplyPath);
+        for (File ps : psArr) {
+            String name = ps.getName();
+            if (!name.startsWith("ADP") && !name.startsWith("AC") && !name.contains("USBC")) {
+                List<String> psInfo = Builder.readFile(powerSupplyPath + Symbol.SLASH + name + "/uevent", false);
+                Map<Prop, String> props = new EnumMap<>(Prop.class);
+                for (String line : psInfo) {
+                    String[] split = line.split(Symbol.EQUAL, 2);
+                    if (split.length > 1 && !split[1].isEmpty()) {
+                        Prop p = PropByName.MAP.get(split[0]);
+                        if (p != null) {
+                            props.put(p, split[1]);
+                        }
+                    }
+                }
+                if (Parsing.parseIntOrDefault(props.get(Prop.POWER_SUPPLY_PRESENT), 1) > 0) {
+                    psList.add(buildPowerSource(name, props, externalOnLine));
+                }
+            }
+        }
+        return psList;
     }
 
     /**
@@ -304,7 +311,7 @@ public class LinuxPowerSource extends AbstractPowerSource {
         File[] supplies = new File(powerSupplyPath).listFiles();
         if (supplies != null) {
             for (File supply : supplies) {
-                String path = powerSupplyPath + Symbol.SLASH + supply.getName() + Symbol.SLASH;
+                String path = supply.getPath() + File.separator;
                 String type = Builder.getStringFromFile(path + "type");
                 if (("Mains".equals(type) || "USB".equals(type) || "Wireless".equals(type))
                         && Builder.getIntFromFile(path + "online") > 0) {
@@ -342,19 +349,7 @@ public class LinuxPowerSource extends AbstractPowerSource {
     }
 
     /**
-     * Queries the power sources.
-     *
-     * @return the query power sources result
-     */
-    @Override
-    protected List<PowerSource> queryPowerSources() {
-        return getPowerSources();
-    }
-
-    /**
-     * The Prop enum.
-     *
-     * @author Kimi Liu
+     * Identifies the Linux power-supply properties read from a device's sysfs uevent file.
      */
     enum Prop {
         /**
@@ -467,8 +462,6 @@ public class LinuxPowerSource extends AbstractPowerSource {
     /**
      * Initialization-on-demand holder: the map is only constructed if the non-udev path is reached, avoiding
      * unnecessary work on systems where udev is available.
-     *
-     * @author Kimi Liu
      */
     private static final class PropByName {
 
@@ -483,6 +476,18 @@ public class LinuxPowerSource extends AbstractPowerSource {
             }
         }
 
+    }
+
+    /**
+     * Applies the direction reported by the battery driver when known.
+     *
+     * @param value       The raw current or power.
+     * @param charging    Whether the battery is charging.
+     * @param discharging Whether the battery is discharging.
+     * @return The signed reading, negative during discharge.
+     */
+    private static double signedByStatus(double value, boolean charging, boolean discharging) {
+        return charging ? Math.abs(value) : discharging ? -Math.abs(value) : value;
     }
 
 }

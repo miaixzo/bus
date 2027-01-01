@@ -62,6 +62,29 @@ public class Holder {
     }
 
     /**
+     * Creates a new logger factory instance of the specified class.
+     *
+     * @param clazz The class of the logger factory to create.
+     * @return A new instance of the specified logger factory.
+     */
+    public static Factory of(final Class<? extends Factory> clazz) {
+        return ReflectKit.newInstance(clazz);
+    }
+
+    /**
+     * Determines the logging implementation to use. It checks for the presence of logging library JARs in a specific
+     * order. If no logging library is found, it checks for a `logging.properties` file in the classpath. If the file
+     * exists, {@link JdkLoggingFactory} is used; otherwise, {@link NormalLoggingFactory} is used.
+     *
+     * @return The determined logger factory instance.
+     */
+    public static Factory of() {
+        final Factory factory = doFactory();
+        factory.of(Registry.class).debug("Use [{}] Logger As Default.", factory.getName());
+        return factory;
+    }
+
+    /**
      * Sets the default logger factory by providing a factory instance.
      *
      * @param factory The logger factory instance to set as the default.
@@ -96,29 +119,6 @@ public class Holder {
     }
 
     /**
-     * Creates a new logger factory instance of the specified class.
-     *
-     * @param clazz The class of the logger factory to create.
-     * @return A new instance of the specified logger factory.
-     */
-    public static Factory of(final Class<? extends Factory> clazz) {
-        return ReflectKit.newInstance(clazz);
-    }
-
-    /**
-     * Determines the logging implementation to use. It checks for the presence of logging library JARs in a specific
-     * order. If no logging library is found, it checks for a `logging.properties` file in the classpath. If the file
-     * exists, {@link JdkLoggingFactory} is used; otherwise, {@link NormalLoggingFactory} is used.
-     *
-     * @return The determined logger factory instance.
-     */
-    public static Factory of() {
-        final Factory factory = doFactory();
-        factory.of(Registry.class).debug("Use [{}] Logger As Default.", factory.getName());
-        return factory;
-    }
-
-    /**
      * Determines the logging implementation to use. It checks for the presence of logging library JARs in a specific
      * order. If no logging library is found, it checks for a `logging.properties` file in the classpath. If the file
      * exists, {@link JdkLoggingFactory} is used; otherwise, {@link NormalLoggingFactory} is used.
@@ -144,8 +144,6 @@ public class Holder {
     /**
      * This inner class holds the singleton instance of the {@link Factory}. This approach ensures that the instance is
      * created only when it is first needed.
-     *
-     * @author Kimi Liu
      */
     private static class InstanceHolder {
 

@@ -22,19 +22,21 @@ package org.miaixz.bus.cache.nimble;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.CacheLoader;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.github.benmanes.caffeine.cache.LoadingCache;
 
 import org.miaixz.bus.cache.CacheX;
+import org.miaixz.bus.cache.magic.CacheExpire;
+import org.miaixz.bus.core.cache.CacheListener;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
- * An implementation of {@link CacheX} backed by a Caffeine {@link LoadingCache}.
+ * An implementation of {@link CacheX} backed by a Caffeine {@link Cache}.
  * <p>
  * This class provides a high-performance, in-memory caching solution known for its near-optimal hit rates. It supports
  * configuration of maximum size, time-based expiration, and other advanced features.
@@ -49,7 +51,7 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
     /**
      * The underlying Caffeine cache instance.
      */
-    private final LoadingCache<K, V> cache;
+    private final Cache<K, V> cache;
 
     /**
      * Constructs a {@code CaffeineCache} with a specified maximum size and expiration time.
@@ -63,6 +65,30 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
     public CaffeineCache(long size, long expire) {
         this.cache = Caffeine.newBuilder().maximumSize(size).expireAfterWrite(expire, TimeUnit.MILLISECONDS)
                 .build(key -> null); // Default loader returns null for misses.
+    }
+
+    /**
+     * Creates a cache with an explicit maintenance executor and an optional removal callback. A direct executor
+     * delivers notifications on the thread performing maintenance. The listener must avoid blocking or mutating this
+     * cache.
+     *
+     * @param size     maximum entry count, or {@link Long#MAX_VALUE} to disable capacity eviction
+     * @param expire   lifetime in milliseconds, or {@link CacheExpire#FOREVER} to disable expiration
+     * @param executor executor for maintenance and notifications
+     * @param listener optional callback for evicted, replaced and explicitly invalidated entries
+     */
+    public CaffeineCache(long size, long expire, Executor executor, CacheListener<K, V> listener) {
+        var builder = Caffeine.newBuilder().executor(executor);
+        if (size != Long.MAX_VALUE) {
+            builder.maximumSize(size);
+        }
+        if (expire != CacheExpire.FOREVER) {
+            builder.expireAfterWrite(expire, TimeUnit.MILLISECONDS);
+        }
+        if (listener != null) {
+            builder.<K, V>removalListener((key, value, cause) -> listener.onRemove(key, value));
+        }
+        this.cache = builder.build();
     }
 
     /**
@@ -105,6 +131,31 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
     }
 
     /**
+     * Clears all entries from the cache.
+     * <p>
+     * This method invalidates all entries and then performs a cleanup to remove them.
+     * </p>
+     */
+    @Override
+    public void clear() {
+        synchronized (cache) {
+            this.cache.invalidateAll();
+            this.cache.cleanUp();
+        }
+    }
+
+    /**
+     * Enumerates current primary keys using the same live-entry view as prefix scans.
+     *
+     * @param prefix non-null key prefix
+     * @return matching keys
+     */
+    @Override
+    public List<K> keys(K prefix) {
+        return List.copyOf(scan(prefix).keySet());
+    }
+
+    /**
      * Reads a single value from the cache.
      *
      * @param key The key whose associated value is to be returned.
@@ -127,48 +178,14 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
     }
 
     /**
-     * Enumerates live primary entries directly, without relying on an independently expired mirror index.
+     * Removes one or more entries from the cache.
      *
-     * @param prefix non-null key prefix
-     * @return current matching values
+     * @param keys The keys of the entries to remove.
      */
     @Override
-    public Map<K, V> scan(K prefix) {
-        String text = Objects.requireNonNull(prefix, "prefix").toString();
-        Map<K, V> result = new LinkedHashMap<>();
-        cache.asMap().forEach((key, value) -> {
-            if (key.toString().startsWith(text))
-                result.put(key, value);
-        });
-        return result;
-    }
-
-    /**
-     * Enumerates current primary keys using the same live-entry view as prefix scans.
-     *
-     * @param prefix non-null key prefix
-     * @return matching keys
-     */
-    @Override
-    public List<K> keys(K prefix) {
-        return List.copyOf(scan(prefix).keySet());
-    }
-
-    /**
-     * Writes a key-value pair to the cache.
-     * <p>
-     * <strong>Note:</strong> This implementation ignores the {@code expire} parameter. The expiration policy is
-     * determined by the cache-wide settings configured at construction time.
-     * </p>
-     *
-     * @param key    The key to write.
-     * @param value  The value to associate with the key.
-     * @param expire This parameter is ignored.
-     */
-    @Override
-    public void write(K key, V value, long expire) {
+    public void remove(K... keys) {
         synchronized (cache) {
-            this.cache.put(key, value);
+            this.cache.invalidateAll(Arrays.asList(keys));
         }
     }
 
@@ -223,6 +240,41 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
     }
 
     /**
+     * Enumerates live primary entries directly, without relying on an independently expired mirror index.
+     *
+     * @param prefix non-null key prefix
+     * @return current matching values
+     */
+    @Override
+    public Map<K, V> scan(K prefix) {
+        String text = Objects.requireNonNull(prefix, "prefix").toString();
+        Map<K, V> result = new LinkedHashMap<>();
+        cache.asMap().forEach((key, value) -> {
+            if (key.toString().startsWith(text))
+                result.put(key, value);
+        });
+        return result;
+    }
+
+    /**
+     * Writes a key-value pair to the cache.
+     * <p>
+     * <strong>Note:</strong> This implementation ignores the {@code expire} parameter. The expiration policy is
+     * determined by the cache-wide settings configured at construction time.
+     * </p>
+     *
+     * @param key    The key to write.
+     * @param value  The value to associate with the key.
+     * @param expire This parameter is ignored.
+     */
+    @Override
+    public void write(K key, V value, long expire) {
+        synchronized (cache) {
+            this.cache.put(key, value);
+        }
+    }
+
+    /**
      * Writes multiple key-value pairs to the cache.
      * <p>
      * <strong>Note:</strong> This implementation ignores the {@code expire} parameter. The expiration policy is
@@ -237,41 +289,6 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
         synchronized (cache) {
             this.cache.putAll(keyValueMap);
         }
-    }
-
-    /**
-     * Removes one or more entries from the cache.
-     *
-     * @param keys The keys of the entries to remove.
-     */
-    @Override
-    public void remove(K... keys) {
-        synchronized (cache) {
-            this.cache.invalidateAll(Arrays.asList(keys));
-        }
-    }
-
-    /**
-     * Clears all entries from the cache.
-     * <p>
-     * This method invalidates all entries and then performs a cleanup to remove them.
-     * </p>
-     */
-    @Override
-    public void clear() {
-        synchronized (cache) {
-            this.cache.invalidateAll();
-            this.cache.cleanUp();
-        }
-    }
-
-    /**
-     * Gets a string representation of the current cache statistics.
-     *
-     * @return A string containing detailed cache statistics.
-     */
-    public String getStats() {
-        return this.cache.stats().toString();
     }
 
     /**
@@ -290,6 +307,15 @@ public class CaffeineCache<K, V> implements CacheX<K, V> {
      */
     public Cache<K, V> getNativeCache() {
         return this.cache;
+    }
+
+    /**
+     * Gets a string representation of the current cache statistics.
+     *
+     * @return A string containing detailed cache statistics.
+     */
+    public String getStats() {
+        return this.cache.stats().toString();
     }
 
 }

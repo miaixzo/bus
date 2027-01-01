@@ -66,6 +66,38 @@ public class SimpleEventPublisher implements EventPublisher {
     }
 
     /**
+     * Publishes an {@link Event} to all registered subscribers. If a subscriber is configured for asynchronous
+     * execution ({@link Subscriber#async()} returns {@code true}), the event will be processed in the
+     * {@link ExecutorService}. Otherwise, it will be processed synchronously.
+     *
+     * @param event The event object to publish.
+     */
+    @Override
+    public void publish(final Event event) {
+        for (final Subscriber subscriber : subscribers) {
+            if (subscriber.async()) {
+                executorServiceLoader.get().submit(() -> subscriber.update(event));
+            } else {
+                subscriber.update(event);
+            }
+        }
+    }
+
+    /**
+     * Registers a {@link Subscriber} with this publisher. Registered subscribers will receive events published by this
+     * instance. The list of subscribers is sorted after each registration based on their {@link Subscriber#order()}.
+     *
+     * @param subscriber The subscriber to register.
+     * @return This {@code EventPublisher} instance, allowing for method chaining.
+     */
+    @Override
+    public EventPublisher register(final Subscriber subscriber) {
+        subscribers.add(subscriber);
+        Collections.sort(subscribers);
+        return this;
+    }
+
+    /**
      * Creates a default {@code SimpleEventPublisher} instance. It starts with no subscribers and uses a default
      * {@link ExecutorService} created by {@link ThreadKit#newExecutor()} for asynchronous tasks.
      *
@@ -98,38 +130,6 @@ public class SimpleEventPublisher implements EventPublisher {
     public SimpleEventPublisher setExecutorService(final ExecutorService executorService) {
         this.executorServiceLoader = () -> Assert.notNull(executorService);
         return this;
-    }
-
-    /**
-     * Registers a {@link Subscriber} with this publisher. Registered subscribers will receive events published by this
-     * instance. The list of subscribers is sorted after each registration based on their {@link Subscriber#order()}.
-     *
-     * @param subscriber The subscriber to register.
-     * @return This {@code EventPublisher} instance, allowing for method chaining.
-     */
-    @Override
-    public EventPublisher register(final Subscriber subscriber) {
-        subscribers.add(subscriber);
-        Collections.sort(subscribers);
-        return this;
-    }
-
-    /**
-     * Publishes an {@link Event} to all registered subscribers. If a subscriber is configured for asynchronous
-     * execution ({@link Subscriber#async()} returns {@code true}), the event will be processed in the
-     * {@link ExecutorService}. Otherwise, it will be processed synchronously.
-     *
-     * @param event The event object to publish.
-     */
-    @Override
-    public void publish(final Event event) {
-        for (final Subscriber subscriber : subscribers) {
-            if (subscriber.async()) {
-                executorServiceLoader.get().submit(() -> subscriber.update(event));
-            } else {
-                subscriber.update(event);
-            }
-        }
     }
 
 }

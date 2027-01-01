@@ -49,24 +49,11 @@ public record TokenRequest(Grant grant, JsonValue.ObjectValue extensions) {
         Assert.notNull(extensions, "OAuth 2.x token request extensions must not be null");
         for (String name : extensions.values().keySet()) {
             Assert.notBlank(name, "OAuth token request extension parameter name must not be blank");
-            if (standard(name)) {
+            if (OAuth2.Parameters.token(name)) {
                 throw new ValidateException("OAuth 2.x token request extensions duplicate parameter: " + name);
             }
         }
         extensions = new JsonValue.ObjectValue(extensions.values());
-    }
-
-    /**
-     * Identifies standard parameters owned by the token request or one supported grant object.
-     *
-     * @param name exact parameter name
-     * @return {@code true} for a parameter that cannot occur in extensions
-     */
-    private static boolean standard(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.GRANT_TYPE, OAuth2.Parameters.CODE, OAuth2.Parameters.REDIRECT_URI, OAuth2.Parameters.CLIENT_ID, OAuth2.Parameters.CODE_VERIFIER, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE, OAuth2.Parameters.RESOURCE, OAuth2.Parameters.AUDIENCE, OAuth2.Parameters.SUBJECT_TOKEN, OAuth2.Parameters.SUBJECT_TOKEN_TYPE, OAuth2.Parameters.REQUESTED_TOKEN_TYPE, OAuth2.Parameters.ACTOR_TOKEN, OAuth2.Parameters.ACTOR_TOKEN_TYPE, OAuth2.Parameters.DEVICE_CODE -> true;
-            default -> false;
-        };
     }
 
     /**
@@ -75,8 +62,6 @@ public record TokenRequest(Grant grant, JsonValue.ObjectValue extensions) {
      * The interface is intentionally a marker: the concrete record determines the registered {@code grant_type}, and
      * codecs perform that fixed mapping without accepting an arbitrary caller-supplied value.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public interface Grant {
 

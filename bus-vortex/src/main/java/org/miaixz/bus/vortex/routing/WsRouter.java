@@ -26,35 +26,22 @@ import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 
+import org.miaixz.bus.core.basic.normal.Consts;
+import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.errors.ErrorType;
-import org.miaixz.bus.errors.transport.http.PublicHttpError;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Router;
 import org.miaixz.bus.vortex.routing.ws.WsExecutor;
 
 import reactor.core.publisher.Mono;
 
 /**
- * A {@link Router} implementation for forwarding WebSocket connections to upstream WebSocket services.
- * <p>
- * This class acts as a simple coordinator. It validates the WebSocket upgrade request and delegates the execution to
- * the {@link WsExecutor}.
- * <p>
- * The executor handles all protocol-specific logic including:
- * <ul>
- * <li>Building the upstream WebSocket URL</li>
- * <li>Generating WebSocket endpoint metadata</li>
- * <li>Returning appropriate {@link ServerResponse}</li>
- * </ul>
- * <p>
- * <strong>Note:</strong> For actual WebSocket proxying, you need to configure a separate WebSocketHandlerAdapter in
- * your Spring configuration that maps WebSocket endpoints to handlers.
- * </p>
- * Generic type parameters: {@code Router<ServerRequest, ServerResponse>}
+ * Validates WebSocket upgrade requests and delegates the qualified connection to {@link WsExecutor}.
  *
  * @author Kimi Liu
  */
@@ -75,14 +62,20 @@ public class WsRouter implements Router<ServerRequest, ServerResponse> {
     }
 
     /**
-     * Routes a WebSocket request by validating the upgrade and delegating to the executor.
-     * <p>
-     * This method validates the WebSocket upgrade request, retrieves the {@link Context}, and delegates the execution
-     * to the {@link WsExecutor}. The executor is responsible for building the upstream URL and returning the endpoint
-     * metadata.
+     * Identifies the protocol used for automatic router registration.
      *
-     * @param input The ServerRequest object (strongly typed)
-     * @return A {@code Mono<ServerResponse>} with WebSocket endpoint information
+     * @return the {@link Family#WS} dispatch family
+     */
+    @Override
+    public Family family() {
+        return Family.WS;
+    }
+
+    /**
+     * Checks the upgrade header and prepares the response for the selected upstream.
+     *
+     * @param input inbound WebSocket upgrade request
+     * @return response for an upgrade or validation failure
      */
     @Override
     public Mono<ServerResponse> route(ServerRequest input) {
@@ -106,12 +99,6 @@ public class WsRouter implements Router<ServerRequest, ServerResponse> {
                     "Request header names: protocol=ws, clientIp={}, headerNames={}",
                     ip,
                     input.headers().asHttpHeaders().headerNames());
-            Logger.debug(
-                    true,
-                    "Vortex",
-                    "Request parameters: protocol=ws, clientIp={}, parameters={}",
-                    ip,
-                    input.queryParams().toSingleValueMap());
             Logger.info(
                     true,
                     "Vortex",
@@ -122,17 +109,18 @@ public class WsRouter implements Router<ServerRequest, ServerResponse> {
                     context.getAssets().getMethod());
 
             boolean isWebSocketUpgrade = input.headers().header(Http.Header.UPGRADE).stream()
-                    .anyMatch(h -> h.equalsIgnoreCase("websocket"));
+                    .anyMatch(h -> h.equalsIgnoreCase(Http.WebSocket.UPGRADE_TOKEN));
 
             if (!isWebSocketUpgrade) {
                 return ReactiveErrorHandler.render(
                         HttpStatus.BAD_REQUEST,
-                        ErrorType.INVALID_REQUEST,
+                        Errors.Type.INVALID_REQUEST,
                         null,
-                        new PublicHttpError("400",
+                        Errors.Entry.of(
+                                ErrorCode._400.getKey(),
                                 "WebSocket upgrade required. Please use WebSocket client to connect to this endpoint."),
                         error -> ServerResponse.badRequest().contentType(MediaType.APPLICATION_JSON)
-                                .bodyValue(JsonKit.toJsonString(Map.of("error", error.description()))));
+                                .bodyValue(JsonKit.toJsonString(Map.of(Consts.ERROR, error.getValue()))));
             }
 
             Logger.info(
@@ -143,7 +131,7 @@ public class WsRouter implements Router<ServerRequest, ServerResponse> {
                     method,
                     path);
 
-            return executor.execute(context, null);
+            return executor.execute(context, input);
         });
     }
 

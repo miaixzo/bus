@@ -51,6 +51,27 @@ import org.miaixz.bus.core.lang.reflect.Invoker;
 public interface BeanDesc extends Serializable {
 
     /**
+     * Retrieves the {@link Invoker} for the getter method of a given field.
+     *
+     * @param fieldName The name of the field.
+     * @return The {@link Invoker} for the getter method, or {@code null} if no getter exists.
+     */
+    default Invoker getGetter(final String fieldName) {
+        final PropDesc desc = getProp(fieldName);
+        return null == desc ? null : desc.getGetter();
+    }
+
+    /**
+     * Retrieves the property descriptor for a given field name.
+     *
+     * @param fieldName The name of the field.
+     * @return The {@link PropDesc} object for the field, or {@code null} if not found.
+     */
+    default PropDesc getProp(final String fieldName) {
+        return getPropMap(false).get(fieldName);
+    }
+
+    /**
      * Retrieves a map of field names to their corresponding {@link PropDesc} objects.
      *
      * @param ignoreCase {@code true} to ignore case when matching field names, {@code false} otherwise.
@@ -59,12 +80,23 @@ public interface BeanDesc extends Serializable {
     Map<String, PropDesc> getPropMap(final boolean ignoreCase);
 
     /**
-     * Retrieves the number of properties (fields) in the Bean.
+     * Retrieves a collection of all property descriptors for the Bean.
      *
-     * @return The number of properties.
+     * @return A {@link Collection} of {@link PropDesc} objects.
      */
-    default int size() {
-        return getPropMap(false).size();
+    default Collection<PropDesc> getProps() {
+        return getPropMap(false).values();
+    }
+
+    /**
+     * Retrieves the {@link Invoker} for the setter method of a given field.
+     *
+     * @param fieldName The name of the field.
+     * @return The {@link Invoker} for the setter method, or {@code null} if no setter exists.
+     */
+    default Invoker getSetter(final String fieldName) {
+        final PropDesc desc = getProp(fieldName);
+        return null == desc ? null : desc.getSetter();
     }
 
     /**
@@ -107,44 +139,12 @@ public interface BeanDesc extends Serializable {
     }
 
     /**
-     * Retrieves a collection of all property descriptors for the Bean.
+     * Retrieves the number of properties (fields) in the Bean.
      *
-     * @return A {@link Collection} of {@link PropDesc} objects.
+     * @return The number of properties.
      */
-    default Collection<PropDesc> getProps() {
-        return getPropMap(false).values();
-    }
-
-    /**
-     * Retrieves the property descriptor for a given field name.
-     *
-     * @param fieldName The name of the field.
-     * @return The {@link PropDesc} object for the field, or {@code null} if not found.
-     */
-    default PropDesc getProp(final String fieldName) {
-        return getPropMap(false).get(fieldName);
-    }
-
-    /**
-     * Retrieves the {@link Invoker} for the getter method of a given field.
-     *
-     * @param fieldName The name of the field.
-     * @return The {@link Invoker} for the getter method, or {@code null} if no getter exists.
-     */
-    default Invoker getGetter(final String fieldName) {
-        final PropDesc desc = getProp(fieldName);
-        return null == desc ? null : desc.getGetter();
-    }
-
-    /**
-     * Retrieves the {@link Invoker} for the setter method of a given field.
-     *
-     * @param fieldName The name of the field.
-     * @return The {@link Invoker} for the setter method, or {@code null} if no setter exists.
-     */
-    default Invoker getSetter(final String fieldName) {
-        final PropDesc desc = getProp(fieldName);
-        return null == desc ? null : desc.getSetter();
+    default int size() {
+        return getPropMap(false).size();
     }
 
 }

@@ -41,19 +41,13 @@ public class VortexMetricsFeed {
     }
 
     /**
-     * Record a single route call outcome. Called from VortexHandler after each request completes.
+     * Get the 1-minute error rate for an asset.
      *
-     * @param assetId    unique asset identifier
-     * @param durationNs call duration in nanoseconds
-     * @param success    true if call succeeded
+     * @param assetId asset identifier
+     * @return error rate [0.0, 1.0]
      */
-    public static void record(String assetId, long durationNs, boolean success) {
-        Metrics.timer("vortex.route.duration", "asset", assetId).record(durationNs, TimeUnit.NANOSECONDS);
-        if (success) {
-            Metrics.ratePair("vortex.route.rate", "asset", assetId).recordSuccess();
-        } else {
-            Metrics.ratePair("vortex.route.rate", "asset", assetId).recordError();
-        }
+    public static double errorRate(String assetId) {
+        return Metrics.ratePair("vortex.route.rate", "asset", assetId).errorRate();
     }
 
     /**
@@ -68,13 +62,19 @@ public class VortexMetricsFeed {
     }
 
     /**
-     * Get the 1-minute error rate for an asset.
+     * Record a single route call outcome. Called from VortexHandler after each request completes.
      *
-     * @param assetId asset identifier
-     * @return error rate [0.0, 1.0]
+     * @param assetId    unique asset identifier
+     * @param durationNs call duration in nanoseconds
+     * @param success    true if call succeeded
      */
-    public static double errorRate(String assetId) {
-        return Metrics.ratePair("vortex.route.rate", "asset", assetId).errorRate();
+    public static void record(String assetId, long durationNs, boolean success) {
+        Metrics.timer("vortex.route.duration", "asset", assetId).record(durationNs, TimeUnit.NANOSECONDS);
+        if (success) {
+            Metrics.ratePair("vortex.route.rate", "asset", assetId).recordSuccess();
+        } else {
+            Metrics.ratePair("vortex.route.rate", "asset", assetId).recordError();
+        }
     }
 
 }

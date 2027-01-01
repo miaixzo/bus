@@ -90,6 +90,88 @@ public abstract class AbstractBluetoothDevice implements BluetoothDevice {
     }
 
     /**
+     * Returns the adapter name.
+     *
+     * @return the get adapter name result
+     */
+    @Override
+    public String getAdapterName() {
+        return adapterName;
+    }
+
+    /**
+     * Returns the address.
+     *
+     * @return the get address result
+     */
+    @Override
+    public String getAddress() {
+        return address;
+    }
+
+    /**
+     * Returns the battery level.
+     *
+     * @return the get battery level result
+     */
+    @Override
+    public int getBatteryLevel() {
+        return batteryLevel;
+    }
+
+    /**
+     * Returns the major device class.
+     *
+     * @return the get major device class result
+     */
+    @Override
+    public String getMajorDeviceClass() {
+        return majorDeviceClass;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the connected state.
+     *
+     * @return the is connected result
+     */
+    @Override
+    public boolean isConnected() {
+        return connected;
+    }
+
+    /**
+     * Returns the paired state.
+     *
+     * @return the is paired result
+     */
+    @Override
+    public boolean isPaired() {
+        return paired;
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @return the to string result
+     */
+    @Override
+    public String toString() {
+        return "BluetoothDevice [name=" + name + ", address=" + address + ", class=" + majorDeviceClass + ", connected="
+                + connected + ", paired=" + paired + ", battery=" + batteryLevel + ", adapter=" + adapterName
+                + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
      * Parses the major device class from the Bluetooth Class of Device integer.
      *
      * @param cod the Class of Device integer
@@ -134,88 +216,6 @@ public abstract class AbstractBluetoothDevice implements BluetoothDevice {
             default:
                 return Normal.EMPTY;
         }
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the get name result
-     */
-    @Override
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Returns the address.
-     *
-     * @return the get address result
-     */
-    @Override
-    public String getAddress() {
-        return address;
-    }
-
-    /**
-     * Returns the major device class.
-     *
-     * @return the get major device class result
-     */
-    @Override
-    public String getMajorDeviceClass() {
-        return majorDeviceClass;
-    }
-
-    /**
-     * Returns the connected state.
-     *
-     * @return the is connected result
-     */
-    @Override
-    public boolean isConnected() {
-        return connected;
-    }
-
-    /**
-     * Returns the paired state.
-     *
-     * @return the is paired result
-     */
-    @Override
-    public boolean isPaired() {
-        return paired;
-    }
-
-    /**
-     * Returns the battery level.
-     *
-     * @return the get battery level result
-     */
-    @Override
-    public int getBatteryLevel() {
-        return batteryLevel;
-    }
-
-    /**
-     * Returns the adapter name.
-     *
-     * @return the get adapter name result
-     */
-    @Override
-    public String getAdapterName() {
-        return adapterName;
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the to string result
-     */
-    @Override
-    public String toString() {
-        return "BluetoothDevice [name=" + name + ", address=" + address + ", class=" + majorDeviceClass + ", connected="
-                + connected + ", paired=" + paired + ", battery=" + batteryLevel + ", adapter=" + adapterName
-                + Symbol.BRACKET_RIGHT;
     }
 
 }

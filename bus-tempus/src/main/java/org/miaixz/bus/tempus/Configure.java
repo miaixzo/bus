@@ -56,15 +56,6 @@ public class Configure {
     }
 
     /**
-     * Creates Cron configuration.
-     *
-     * @return Cron configuration.
-     */
-    public static Configure of() {
-        return new Configure();
-    }
-
-    /**
      * Gets the time zone.
      *
      * @return The time zone, defaulting to {@link TimeZone#getDefault()}.
@@ -74,14 +65,12 @@ public class Configure {
     }
 
     /**
-     * Sets the time zone.
+     * Checks if the thread is a daemon thread.
      *
-     * @param timezone The time zone.
-     * @return this {@link Configure} instance for chaining.
+     * @return {@code true} if daemon thread, {@code false} if non-daemon thread
      */
-    public Configure setTimeZone(final TimeZone timezone) {
-        this.timezone = timezone;
-        return this;
+    public boolean isDaemon() {
+        return this.daemon;
     }
 
     /**
@@ -94,23 +83,21 @@ public class Configure {
     }
 
     /**
-     * Sets whether to support second matching in cron expressions. Defaults to false.
+     * Whether to use trigger queue
      *
-     * @param isMatchSecond {@code true} to enable, {@code false} to disable.
-     * @return this {@link Configure} instance for chaining.
+     * @return {@code true} if used, {@code false} if not used
      */
-    public Configure setMatchSecond(final boolean isMatchSecond) {
-        this.matchSecond = isMatchSecond;
-        return this;
+    public boolean isUseTriggerQueue() {
+        return this.useTriggerQueue;
     }
 
     /**
-     * Checks if the thread is a daemon thread.
+     * Creates Cron configuration.
      *
-     * @return {@code true} if daemon thread, {@code false} if non-daemon thread
+     * @return Cron configuration.
      */
-    public boolean isDaemon() {
-        return this.daemon;
+    public static Configure of() {
+        return new Configure();
     }
 
     /**
@@ -125,12 +112,25 @@ public class Configure {
     }
 
     /**
-     * Whether to use trigger queue
+     * Sets whether to support second matching in cron expressions. Defaults to false.
      *
-     * @return {@code true} if used, {@code false} if not used
+     * @param isMatchSecond {@code true} to enable, {@code false} to disable.
+     * @return this {@link Configure} instance for chaining.
      */
-    public boolean isUseTriggerQueue() {
-        return this.useTriggerQueue;
+    public Configure setMatchSecond(final boolean isMatchSecond) {
+        this.matchSecond = isMatchSecond;
+        return this;
+    }
+
+    /**
+     * Sets the time zone.
+     *
+     * @param timezone The time zone.
+     * @return this {@link Configure} instance for chaining.
+     */
+    public Configure setTimeZone(final TimeZone timezone) {
+        this.timezone = timezone;
+        return this;
     }
 
     /**

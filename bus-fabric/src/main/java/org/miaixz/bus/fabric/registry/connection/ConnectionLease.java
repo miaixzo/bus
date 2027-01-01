@@ -179,6 +179,97 @@ public class ConnectionLease {
     }
 
     /**
+     * Returns acquisition time.
+     *
+     * @return wall-clock acquisition timestamp
+     */
+    public Instant acquiredAt() {
+        return Instant.ofEpochMilli(acquiredAtMillis);
+    }
+
+    /**
+     * Closes this lease and its connection.
+     *
+     * @return {@code true} when the pool accepts this call's leased-to-closed transition
+     */
+    public boolean close() {
+        return pool.closeLease(this);
+    }
+
+    /**
+     * Returns the connection.
+     *
+     * @return borrowed physical connection
+     */
+    public Connection connection() {
+        return connection;
+    }
+
+    /**
+     * Returns the connection destination.
+     *
+     * @return destination associated with the acquired connection
+     */
+    public Destination destination() {
+        return destination;
+    }
+
+    /**
+     * Returns the lightweight lease trace id.
+     *
+     * @return lazily allocated process-unique identifier prefixed with {@code lease-}
+     */
+    public String id() {
+        String current = id;
+        if (current == null) {
+            synchronized (this) {
+                current = id;
+                if (current == null) {
+                    current = "lease-" + IDS.incrementAndGet();
+                    id = current;
+                }
+            }
+        }
+        return current;
+    }
+
+    /**
+     * Requests terminal close through the pool and records a leak only when this call performs that transition.
+     */
+    public void leak() {
+        if (pool.closeLease(this)) {
+            leaked = true;
+        }
+    }
+
+    /**
+     * Releases this lease back to the pool.
+     *
+     * @return {@code true} when the pool accepts this call's leased-to-released transition
+     */
+    public boolean release() {
+        return pool.releaseLease(this);
+    }
+
+    /**
+     * Returns whether this lease has been released.
+     *
+     * @return {@code true} only when the current state is released, not closed
+     */
+    public boolean released() {
+        return (int) STATE.getVolatile(this) == RELEASED;
+    }
+
+    /**
+     * Returns whether this lease uses a previously established physical connection.
+     *
+     * @return true when the physical connection existed before this acquisition
+     */
+    public boolean reusedConnection() {
+        return reusedConnection;
+    }
+
+    /**
      * Creates a lease for a newly established reusable physical connection.
      *
      * @param pool             owning connection pool
@@ -196,6 +287,42 @@ public class ConnectionLease {
     }
 
     /**
+     * Returns whether this lease is leaked.
+     *
+     * @return {@code true} when leak handling performed the terminal close transition
+     */
+    boolean leaked() {
+        return leaked;
+    }
+
+    /**
+     * Marks this lease closed from the owning pool.
+     *
+     * @return {@code true} when state changes atomically from leased to closed
+     */
+    boolean markClosed() {
+        return STATE.compareAndSet(this, LEASED, CLOSED);
+    }
+
+    /**
+     * Marks this lease released from the owning pool.
+     *
+     * @return {@code true} when state changes atomically from leased to released
+     */
+    boolean markReleased() {
+        return STATE.compareAndSet(this, LEASED, RELEASED);
+    }
+
+    /**
+     * Returns the owning pool.
+     *
+     * @return pool that owns this lease's state transitions
+     */
+    ConnectionPool pool() {
+        return pool;
+    }
+
+    /**
      * Creates a lease for a previously established reusable physical connection.
      *
      * @param pool             owning connection pool
@@ -210,6 +337,15 @@ public class ConnectionLease {
             final Connection connection,
             final long acquiredAtMillis) {
         return new ConnectionLease(pool, destination, connection, acquiredAtMillis, false, true);
+    }
+
+    /**
+     * Returns whether this connection can never be returned to the idle pool.
+     *
+     * @return {@code true} when release must close the physical connection
+     */
+    boolean transientConnection() {
+        return transientConnection;
     }
 
     /**
@@ -243,142 +379,6 @@ public class ConnectionLease {
             throw new ValidateException(name + " must not be null");
         }
         return value;
-    }
-
-    /**
-     * Returns the connection destination.
-     *
-     * @return destination associated with the acquired connection
-     */
-    public Destination destination() {
-        return destination;
-    }
-
-    /**
-     * Returns the connection.
-     *
-     * @return borrowed physical connection
-     */
-    public Connection connection() {
-        return connection;
-    }
-
-    /**
-     * Returns acquisition time.
-     *
-     * @return wall-clock acquisition timestamp
-     */
-    public Instant acquiredAt() {
-        return Instant.ofEpochMilli(acquiredAtMillis);
-    }
-
-    /**
-     * Returns whether this lease uses a previously established physical connection.
-     *
-     * @return true when the physical connection existed before this acquisition
-     */
-    public boolean reusedConnection() {
-        return reusedConnection;
-    }
-
-    /**
-     * Returns the lightweight lease trace id.
-     *
-     * @return lazily allocated process-unique identifier prefixed with {@code lease-}
-     */
-    public String id() {
-        String current = id;
-        if (current == null) {
-            synchronized (this) {
-                current = id;
-                if (current == null) {
-                    current = "lease-" + IDS.incrementAndGet();
-                    id = current;
-                }
-            }
-        }
-        return current;
-    }
-
-    /**
-     * Releases this lease back to the pool.
-     *
-     * @return {@code true} when the pool accepts this call's leased-to-released transition
-     */
-    public boolean release() {
-        return pool.releaseLease(this);
-    }
-
-    /**
-     * Closes this lease and its connection.
-     *
-     * @return {@code true} when the pool accepts this call's leased-to-closed transition
-     */
-    public boolean close() {
-        return pool.closeLease(this);
-    }
-
-    /**
-     * Returns whether this lease has been released.
-     *
-     * @return {@code true} only when the current state is released, not closed
-     */
-    public boolean released() {
-        return (int) STATE.getVolatile(this) == RELEASED;
-    }
-
-    /**
-     * Requests terminal close through the pool and records a leak only when this call performs that transition.
-     */
-    public void leak() {
-        if (pool.closeLease(this)) {
-            leaked = true;
-        }
-    }
-
-    /**
-     * Marks this lease released from the owning pool.
-     *
-     * @return {@code true} when state changes atomically from leased to released
-     */
-    boolean markReleased() {
-        return STATE.compareAndSet(this, LEASED, RELEASED);
-    }
-
-    /**
-     * Marks this lease closed from the owning pool.
-     *
-     * @return {@code true} when state changes atomically from leased to closed
-     */
-    boolean markClosed() {
-        return STATE.compareAndSet(this, LEASED, CLOSED);
-    }
-
-    /**
-     * Returns whether this lease is leaked.
-     *
-     * @return {@code true} when leak handling performed the terminal close transition
-     */
-    boolean leaked() {
-        return leaked;
-    }
-
-    /**
-     * Returns whether this connection can never be returned to the idle pool.
-     *
-     * @return {@code true} when release must close the physical connection
-     */
-    boolean transientConnection() {
-        return transientConnection;
-    }
-
-    /**
-     * Returns the owning pool.
-     *
-     * @return pool that owns this lease's state transitions
-     */
-    ConnectionPool pool() {
-        return pool;
     }
 
 }

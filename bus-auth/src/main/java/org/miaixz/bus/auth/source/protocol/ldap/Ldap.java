@@ -401,21 +401,21 @@ public class Ldap {
     }
 
     /**
-     * Creates the server-side LDAPv3 driver.
-     *
-     * @return new LDAP Server driver
-     */
-    public static SourceDriver<LdapServerOptions> server() {
-        return new LdapServerDriver();
-    }
-
-    /**
      * Creates the client-side LDAPv3 driver.
      *
      * @return new LDAP Client driver
      */
     public static SourceDriver<LdapClientOptions> client() {
         return new LdapClientDriver();
+    }
+
+    /**
+     * Creates the server-side LDAPv3 driver.
+     *
+     * @return new LDAP Server driver
+     */
+    public static SourceDriver<LdapServerOptions> server() {
+        return new LdapServerDriver();
     }
 
 }

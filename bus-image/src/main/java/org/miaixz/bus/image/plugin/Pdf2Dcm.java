@@ -93,6 +93,68 @@ public class Pdf2Dcm {
     }
 
     /**
+     * Converts a list of source files/directories to DICOM files.
+     *
+     * @param args A list where the last element is the destination and the others are sources.
+     * @throws Exception if an error occurs during conversion.
+     */
+    private void convert(List<String> args) throws Exception {
+        int argsSize = args.size();
+        Path destPath = Paths.get(args.get(argsSize - 1));
+        for (String src : args.subList(0, argsSize - 1)) {
+            Path srcPath = Paths.get(src);
+            if (Files.isDirectory(srcPath))
+                Files.walkFileTree(srcPath, new Pdf2DcmFileVisitor(srcPath, destPath));
+            else if (Files.isDirectory(destPath))
+                convert(srcPath, destPath.resolve(srcPath.getFileName() + ".dcm"));
+            else
+                convert(srcPath, destPath);
+        }
+    }
+
+    /**
+     * Converts a single source file to a DICOM file.
+     *
+     * @param srcFilePath  The path to the source file.
+     * @param destFilePath The path for the destination DICOM file.
+     * @throws Exception if an error occurs during conversion.
+     */
+    private void convert(Path srcFilePath, Path destFilePath) throws Exception {
+        FileContentType type = fileContentType != null ? fileContentType : FileContentType.valueOf(srcFilePath);
+        File srcFile = srcFilePath.toFile();
+        File destFile = destFilePath.toFile();
+        Attributes fileMetadata = createMetadata(type, srcFile);
+        long fileLength = srcFile.length();
+        if (fileLength > MAX_FILE_SIZE) {
+            throw new IllegalArgumentException("File too large: " + srcFile.getPath());
+        }
+
+        try (ImageOutputStream dos = new ImageOutputStream(destFile)) {
+            dos.writeDataset(fileMetadata.createFileMetaInformation(UID.ExplicitVRLittleEndian.uid), fileMetadata);
+            dos.writeAttribute(Tag.EncapsulatedDocument, VR.OB, Files.readAllBytes(srcFile.toPath()));
+        }
+    }
+
+    /**
+     * Creates the metadata for the DICOM file by loading a template and merging static metadata.
+     *
+     * @param fileContentType The content type of the file being encapsulated.
+     * @param srcFile         The source file.
+     * @return The created DICOM attributes.
+     * @throws Exception if an error occurs during metadata creation.
+     */
+    private Attributes createMetadata(FileContentType fileContentType, File srcFile) throws Exception {
+        Attributes fileMetadata = SAXReader.parse(IoKit.openFileOrURL(fileContentType.getSampleMetadataFile()));
+        fileMetadata.addAll(staticMetadata);
+        if ((fileContentType == FileContentType.STL || fileContentType == FileContentType.OBJ)
+                && !fileMetadata.containsValue(Tag.FrameOfReferenceUID))
+            fileMetadata.setString(Tag.FrameOfReferenceUID, VR.UI, UID.createUID());
+        if (encapsulatedDocLength)
+            fileMetadata.setLong(Tag.EncapsulatedDocumentLength, VR.UL, srcFile.length());
+        return fileMetadata;
+    }
+
+    /**
      * Determines the {@link FileContentType} from a string identifier (MIME type or file extension).
      *
      * @param s The string identifier.
@@ -166,71 +228,7 @@ public class Pdf2Dcm {
     }
 
     /**
-     * Creates the metadata for the DICOM file by loading a template and merging static metadata.
-     *
-     * @param fileContentType The content type of the file being encapsulated.
-     * @param srcFile         The source file.
-     * @return The created DICOM attributes.
-     * @throws Exception if an error occurs during metadata creation.
-     */
-    private Attributes createMetadata(FileContentType fileContentType, File srcFile) throws Exception {
-        Attributes fileMetadata = SAXReader.parse(IoKit.openFileOrURL(fileContentType.getSampleMetadataFile()));
-        fileMetadata.addAll(staticMetadata);
-        if ((fileContentType == FileContentType.STL || fileContentType == FileContentType.OBJ)
-                && !fileMetadata.containsValue(Tag.FrameOfReferenceUID))
-            fileMetadata.setString(Tag.FrameOfReferenceUID, VR.UI, UID.createUID());
-        if (encapsulatedDocLength)
-            fileMetadata.setLong(Tag.EncapsulatedDocumentLength, VR.UL, srcFile.length());
-        return fileMetadata;
-    }
-
-    /**
-     * Converts a list of source files/directories to DICOM files.
-     *
-     * @param args A list where the last element is the destination and the others are sources.
-     * @throws Exception if an error occurs during conversion.
-     */
-    private void convert(List<String> args) throws Exception {
-        int argsSize = args.size();
-        Path destPath = Paths.get(args.get(argsSize - 1));
-        for (String src : args.subList(0, argsSize - 1)) {
-            Path srcPath = Paths.get(src);
-            if (Files.isDirectory(srcPath))
-                Files.walkFileTree(srcPath, new Pdf2DcmFileVisitor(srcPath, destPath));
-            else if (Files.isDirectory(destPath))
-                convert(srcPath, destPath.resolve(srcPath.getFileName() + ".dcm"));
-            else
-                convert(srcPath, destPath);
-        }
-    }
-
-    /**
-     * Converts a single source file to a DICOM file.
-     *
-     * @param srcFilePath  The path to the source file.
-     * @param destFilePath The path for the destination DICOM file.
-     * @throws Exception if an error occurs during conversion.
-     */
-    private void convert(Path srcFilePath, Path destFilePath) throws Exception {
-        FileContentType type = fileContentType != null ? fileContentType : FileContentType.valueOf(srcFilePath);
-        File srcFile = srcFilePath.toFile();
-        File destFile = destFilePath.toFile();
-        Attributes fileMetadata = createMetadata(type, srcFile);
-        long fileLength = srcFile.length();
-        if (fileLength > MAX_FILE_SIZE) {
-            throw new IllegalArgumentException("File too large: " + srcFile.getPath());
-        }
-
-        try (ImageOutputStream dos = new ImageOutputStream(destFile)) {
-            dos.writeDataset(fileMetadata.createFileMetaInformation(UID.ExplicitVRLittleEndian.uid), fileMetadata);
-            dos.writeAttribute(Tag.EncapsulatedDocument, VR.OB, Files.readAllBytes(srcFile.toPath()));
-        }
-    }
-
-    /**
      * An enumeration of supported file content types for encapsulation, each associated with a sample metadata file.
-     *
-     * @author Kimi Liu
      */
     enum FileContentType {
 
@@ -282,6 +280,15 @@ public class Pdf2Dcm {
         }
 
         /**
+         * Gets the resource path of the sample metadata file for this content type.
+         *
+         * @return The sample metadata file path.
+         */
+        public String getSampleMetadataFile() {
+            return sampleMetadataFile;
+        }
+
+        /**
          * Determines the {@code FileContentType} from a file path by probing its content type or using its extension.
          *
          * @param path The path to the file.
@@ -295,21 +302,10 @@ public class Pdf2Dcm {
             return fileContentType(contentType != null ? contentType : ext);
         }
 
-        /**
-         * Gets the resource path of the sample metadata file for this content type.
-         *
-         * @return The sample metadata file path.
-         */
-        public String getSampleMetadataFile() {
-            return sampleMetadataFile;
-        }
-
     }
 
     /**
      * A file visitor to recursively find and convert files in a directory.
-     *
-     * @author Kimi Liu
      */
     class Pdf2DcmFileVisitor extends SimpleFileVisitor<Path> {
 

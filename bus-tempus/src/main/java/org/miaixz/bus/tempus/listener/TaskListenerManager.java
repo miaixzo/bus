@@ -70,23 +70,40 @@ public class TaskListenerManager implements Serializable {
     }
 
     /**
-     * Removes a {@link TaskListener} from the manager. The listener will no longer receive task execution events.
+     * Notifies all registered listeners that a task has failed. If no listeners are registered, the exception is logged
+     * as an error.
      *
-     * @param listener The {@link TaskListener} to remove.
-     * @return this {@link TaskListenerManager} instance for chaining.
+     * @param executor  The {@link Executor} for the task that has failed.
+     * @param exception The exception that caused the failure.
      */
-    public TaskListenerManager removeListener(final TaskListener listener) {
+    public void notifyTaskFailed(final Executor executor, final Throwable exception) {
         synchronized (listeners) {
-            boolean removed = this.listeners.remove(listener);
-            Logger.debug(
-                    false,
-                    "Tempus",
-                    "Task listener removed: listenerType={}, removed={}, listenerCount={}",
-                    listener == null ? null : listener.getClass().getName(),
-                    removed,
-                    this.listeners.size());
+            if (!listeners.isEmpty()) {
+                Logger.debug(
+                        true,
+                        "Tempus",
+                        "Task listener failure notification started: taskId={}, listenerCount={}",
+                        executor == null || executor.task() == null ? null : executor.task().getId(),
+                        listeners.size());
+                for (final TaskListener listener : listeners) {
+                    listener.onFailed(executor, exception);
+                }
+                Logger.debug(
+                        false,
+                        "Tempus",
+                        "Task listener failure notification completed: taskId={}, listenerCount={}",
+                        executor == null || executor.task() == null ? null : executor.task().getId(),
+                        listeners.size());
+            } else {
+                Logger.error(
+                        false,
+                        "Tempus",
+                        exception,
+                        "Task failed without registered listener: taskId={}, exception={}",
+                        executor == null || executor.task() == null ? null : executor.task().getId(),
+                        exception == null ? null : exception.getClass().getSimpleName());
+            }
         }
-        return this;
     }
 
     /**
@@ -142,40 +159,23 @@ public class TaskListenerManager implements Serializable {
     }
 
     /**
-     * Notifies all registered listeners that a task has failed. If no listeners are registered, the exception is logged
-     * as an error.
+     * Removes a {@link TaskListener} from the manager. The listener will no longer receive task execution events.
      *
-     * @param executor  The {@link Executor} for the task that has failed.
-     * @param exception The exception that caused the failure.
+     * @param listener The {@link TaskListener} to remove.
+     * @return this {@link TaskListenerManager} instance for chaining.
      */
-    public void notifyTaskFailed(final Executor executor, final Throwable exception) {
+    public TaskListenerManager removeListener(final TaskListener listener) {
         synchronized (listeners) {
-            if (!listeners.isEmpty()) {
-                Logger.debug(
-                        true,
-                        "Tempus",
-                        "Task listener failure notification started: taskId={}, listenerCount={}",
-                        executor == null || executor.task() == null ? null : executor.task().getId(),
-                        listeners.size());
-                for (final TaskListener listener : listeners) {
-                    listener.onFailed(executor, exception);
-                }
-                Logger.debug(
-                        false,
-                        "Tempus",
-                        "Task listener failure notification completed: taskId={}, listenerCount={}",
-                        executor == null || executor.task() == null ? null : executor.task().getId(),
-                        listeners.size());
-            } else {
-                Logger.error(
-                        false,
-                        "Tempus",
-                        exception,
-                        "Task failed without registered listener: taskId={}, exception={}",
-                        executor == null || executor.task() == null ? null : executor.task().getId(),
-                        exception == null ? null : exception.getClass().getSimpleName());
-            }
+            boolean removed = this.listeners.remove(listener);
+            Logger.debug(
+                    false,
+                    "Tempus",
+                    "Task listener removed: listenerType={}, removed={}, listenerCount={}",
+                    listener == null ? null : listener.getClass().getName(),
+                    removed,
+                    this.listeners.size());
         }
+        return this;
     }
 
 }

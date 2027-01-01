@@ -21,9 +21,11 @@ package org.miaixz.bus.health.mac.jna;
 
 import com.sun.jna.Native;
 import com.sun.jna.NativeLong;
+import com.sun.jna.Pointer;
 import com.sun.jna.Structure;
 import com.sun.jna.Structure.FieldOrder;
 import com.sun.jna.Union;
+import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.ptr.NativeLongByReference;
 
 import org.miaixz.bus.health.Builder;
@@ -103,14 +105,23 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
     int AF_INET6 = 30;
 
     /**
-     * Returns the vm deallocate result.
+     * Returns resource usage for the specified target.
      *
-     * @param targetTask the target task
-     * @param address    the address
-     * @param size       the size
-     * @return the vm deallocate result
+     * @param who    the usage target, such as {@link #RUSAGE_SELF}
+     * @param rusage the resource usage structure to populate
+     * @return 0 on success; -1 on failure
      */
-    int vm_deallocate(int targetTask, long address, long size);
+    int getrusage(int who, Rusage rusage);
+
+    /**
+     * Reads a line from the current file position in the utmp file. It returns a pointer to a structure containing the
+     * fields of the line.
+     * <p>
+     * Not thread safe.
+     *
+     * @return a {@link MacUtmpx} on success, and NULL on failure (which includes the "record not found" case).
+     */
+    MacUtmpx getutxent();
 
     /**
      * Returns the host page size using the native-width {@code vm_size_t} output value.
@@ -122,32 +133,14 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
     int host_page_size(int host, NativeLongByReference pageSize);
 
     /**
-     * Returns resource usage for the specified target.
+     * Issues a device control request. The arguments are variadic in Darwin's C ABI.
      *
-     * @param who    the usage target, such as {@link #RUSAGE_SELF}
-     * @param rusage the resource usage structure to populate
-     * @return 0 on success; -1 on failure
+     * @param fd      the descriptor
+     * @param request the request code
+     * @param args    the request arguments
+     * @return the native result
      */
-    int getrusage(int who, Rusage rusage);
-
-    /**
-     * Returns the statfs64 result.
-     *
-     * @param path the path
-     * @param buf  the buf
-     * @return the statfs64 result
-     */
-    int statfs64(String path, com.sun.jna.platform.mac.SystemB.Statfs buf);
-
-    /**
-     * Reads a line from the current file position in the utmp file. It returns a pointer to a structure containing the
-     * fields of the line.
-     * <p>
-     * Not thread safe.
-     *
-     * @return a {@link MacUtmpx} on success, and NULL on failure (which includes the "record not found" case).
-     */
-    MacUtmpx getutxent();
+    int ioctl(int fd, NativeLong request, Object... args);
 
     /**
      * Retrieves information about a file descriptor for a process.
@@ -162,9 +155,68 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
     int proc_pidfdinfo(int pid, int fd, int flavor, Structure buffer, int buffersize);
 
     /**
-     * JNA wrapper for the rusage structure.
+     * Reads process information into an untyped native buffer.
      *
-     * @author Kimi Liu
+     * @param pid    The process ID.
+     * @param flavor The kind of process information to read.
+     * @param arg    The additional argument for this flavor, such as a thread handle.
+     * @param buffer The native destination.
+     * @param size   The destination size in bytes.
+     * @return The number of bytes written, or a nonpositive value on failure.
+     */
+    int proc_pidinfo(int pid, int flavor, long arg, Pointer buffer, int size);
+
+    /**
+     * Gets the host's default processor set.
+     *
+     * @param host       the host port
+     * @param defaultSet receives the processor set port, which the caller must deallocate
+     * @return the Mach status code
+     */
+    int processor_set_default(int host, IntByReference defaultSet);
+
+    /**
+     * Reads statistics about a processor set.
+     *
+     * @param pset   the processor set port
+     * @param flavor the statistics flavor
+     * @param info   the destination buffer
+     * @param count  the buffer capacity on input and the number of integers written on output
+     * @return the Mach status code
+     */
+    int processor_set_statistics(int pset, int flavor, int[] info, IntByReference count);
+
+    /**
+     * Opens a socket.
+     *
+     * @param domain   the protocol family
+     * @param type     the socket type
+     * @param protocol the protocol
+     * @return a descriptor, or a negative value on failure
+     */
+    int socket(int domain, int type, int protocol);
+
+    /**
+     * Returns the statfs64 result.
+     *
+     * @param path the path
+     * @param buf  the buf
+     * @return the statfs64 result
+     */
+    int statfs64(String path, com.sun.jna.platform.mac.SystemB.Statfs buf);
+
+    /**
+     * Returns the vm deallocate result.
+     *
+     * @param targetTask the target task
+     * @param address    the address
+     * @param size       the size
+     * @return the vm deallocate result
+     */
+    int vm_deallocate(int targetTask, long address, long size);
+
+    /**
+     * JNA wrapper for the rusage structure.
      */
     @FieldOrder({ "ru_utime_sec", "ru_utime_usec", "ru_stime_sec", "ru_stime_usec", "ru_maxrss", "ru_ixrss", "ru_idrss",
             "ru_isrss", "ru_minflt", "ru_majflt", "ru_nswap", "ru_inblock", "ru_oublock", "ru_msgsnd", "ru_msgrcv",
@@ -280,8 +332,6 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
      * char ut_line[UTX_LINESIZE]; pid_t ut_pid; short ut_type; struct timeval ut_tv; char ut_host[UTX_HOSTSIZE];
      * __uint32_t ut_pad[16]; }; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "ut_user", "ut_id", "ut_line", "ut_pid", "ut_type", "ut_tv", "ut_host", "ut_pad" })
     class MacUtmpx extends Structure {
@@ -340,8 +390,6 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
      * <p>
      * This class maps to the native macOS file descriptor information structure.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "proc_fd", "proc_fdtype" })
     class ProcFdInfo extends Structure {
@@ -370,8 +418,6 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
      * <p>
      * This class maps to the native macOS internet socket information structure.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "insi_fport", "insi_lport", "insi_gencnt", "insi_flags", "insi_flow", "insi_vflag", "insi_ip_ttl",
             "rfu_1", "insi_faddr", "insi_laddr", "insi_v4", "insi_v6" })
@@ -451,8 +497,6 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
      * <p>
      * This class maps to the native macOS TCP socket information structure.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "tcpsi_ini", "tcpsi_state", "tcpsi_timer", "tcpsi_mss", "tcpsi_flags", "rfu_1", "tcpsi_tp" })
     class TcpSockInfo extends Structure {
@@ -506,8 +550,6 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
      * <p>
      * This class maps to the native macOS IP socket information structure.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "soi_stat", "soi_so", "soi_pcb", "soi_type", "soi_protocol", "soi_family", "soi_options",
             "soi_linger", "soi_state", "soi_qlen", "soi_incqlen", "soi_qlimit", "soi_timeo", "soi_error", "soi_oobmark",
@@ -628,8 +670,6 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
      * <p>
      * This class maps to the native macOS file information structure.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "fi_openflags", "fi_status", "fi_offset", "fi_type", "fi_guardflags" })
     class ProcFileInfo extends Structure {
@@ -673,8 +713,6 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
      * <p>
      * This class maps to the native macOS socket file descriptor information structure.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "pfi", "psi" })
     class SocketFdInfo extends Structure implements AutoCloseable {
@@ -711,8 +749,6 @@ public interface SystemB extends com.sun.jna.platform.mac.SystemB, CLibrary {
      * <p>
      * This class maps to the native macOS union for protocol-specific socket information.
      * </p>
-     *
-     * @author Kimi Liu
      */
     class Pri extends Union {
 

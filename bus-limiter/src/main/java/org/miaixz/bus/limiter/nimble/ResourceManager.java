@@ -56,16 +56,6 @@ public class ResourceManager {
     }
 
     /**
-     * Checks if a given resource key is currently registered as a protected method.
-     *
-     * @param resourceKey The unique identifier of the resource.
-     * @return {@code true} if the resource is protected, {@code false} otherwise.
-     */
-    public static boolean contain(String resourceKey) {
-        return PROTECTED_METHODS.contains(resourceKey);
-    }
-
-    /**
      * Adds a resource key to the set of protected methods. This marks the resource as being under some form of limiting
      * protection.
      *
@@ -80,6 +70,16 @@ public class ResourceManager {
      */
     public static void clearRegisteredMethods() {
         PROTECTED_METHODS.clear();
+    }
+
+    /**
+     * Checks if a given resource key is currently registered as a protected method.
+     *
+     * @param resourceKey The unique identifier of the resource.
+     * @return {@code true} if the resource is protected, {@code false} otherwise.
+     */
+    public static boolean contain(String resourceKey) {
+        return PROTECTED_METHODS.contains(resourceKey);
     }
 
     /**
@@ -135,8 +135,6 @@ public class ResourceManager {
     /**
      * Represents the protection state for a single resource, including its limiting configuration and current access
      * allowance.
-     *
-     * @author Kimi Liu
      */
     static class Protection {
 
@@ -167,6 +165,15 @@ public class ResourceManager {
         }
 
         /**
+         * Checks if there are remaining requests allowed within the current limiting period.
+         *
+         * @return {@code true} if {@link #allowCount} is greater than 0, {@code false} otherwise.
+         */
+        public boolean isAllow() {
+            return allowCount > 0;
+        }
+
+        /**
          * Checks if the current limiting period for this resource has expired.
          *
          * @return {@code true} if the {@link #targetTime} is in the past, {@code false} otherwise.
@@ -182,15 +189,6 @@ public class ResourceManager {
         public void reset() {
             this.allowCount = limiting.count();
             this.targetTime = LocalDateTime.now().plusSeconds(limiting.duration());
-        }
-
-        /**
-         * Checks if there are remaining requests allowed within the current limiting period.
-         *
-         * @return {@code true} if {@link #allowCount} is greater than 0, {@code false} otherwise.
-         */
-        public boolean isAllow() {
-            return allowCount > 0;
         }
 
     }

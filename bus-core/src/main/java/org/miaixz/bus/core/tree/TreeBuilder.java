@@ -20,6 +20,8 @@
 package org.miaixz.bus.core.tree;
 
 import java.io.Serial;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -79,83 +81,21 @@ public class TreeBuilder<E> implements Builder<MapTree<E>> {
     }
 
     /**
-     * Creates a new {@code TreeBuilder} with a specified root ID.
+     * Builds the tree structure.
      *
-     * @param <T>    The type of the node identifier.
-     * @param rootId The ID of the root node.
-     * @return A new {@code TreeBuilder} instance.
+     * @return The root node of the built tree.
      */
-    public static <T> TreeBuilder<T> of(final T rootId) {
-        return of(rootId, null);
-    }
+    @Override
+    public MapTree<E> build() {
+        checkBuilt();
 
-    /**
-     * Creates a new {@code TreeBuilder} with a specified root ID and configuration.
-     *
-     * @param <T>    The type of the node identifier.
-     * @param rootId The ID of the root node.
-     * @param config The configuration for the tree nodes.
-     * @return A new {@code TreeBuilder} instance.
-     */
-    public static <T> TreeBuilder<T> of(final T rootId, final NodeConfig config) {
-        return new TreeBuilder<>(rootId, config);
-    }
+        buildFromMap();
+        cutTree();
 
-    /**
-     * Sets the ID of the root node.
-     *
-     * @param id The ID to set.
-     * @return this
-     */
-    public TreeBuilder<E> setId(final E id) {
-        this.root.setId(id);
-        return this;
-    }
+        this.isBuild = true;
+        this.idTreeMap.clear();
 
-    /**
-     * Sets the parent ID of the root node.
-     *
-     * @param parentId The parent ID to set.
-     * @return this
-     */
-    public TreeBuilder<E> setParentId(final E parentId) {
-        this.root.setParentId(parentId);
-        return this;
-    }
-
-    /**
-     * Sets the name of the root node.
-     *
-     * @param name The name to set.
-     * @return this
-     */
-    public TreeBuilder<E> setName(final CharSequence name) {
-        this.root.setName(name);
-        return this;
-    }
-
-    /**
-     * Sets the weight of the root node.
-     *
-     * @param weight The weight to set.
-     * @return this
-     */
-    public TreeBuilder<E> setWeight(final Comparable<?> weight) {
-        this.root.setWeight(weight);
-        return this;
-    }
-
-    /**
-     * Adds an extra property to the root node.
-     *
-     * @param key   The property key.
-     * @param value The property value.
-     * @return this
-     */
-    public TreeBuilder<E> putExtra(final String key, final Object value) {
-        Assert.notEmpty(key, "Key must be not empty !");
-        this.root.put(key, value);
-        return this;
+        return root;
     }
 
     /**
@@ -253,36 +193,6 @@ public class TreeBuilder<E> implements Builder<MapTree<E>> {
     }
 
     /**
-     * Resets the builder to its initial state, allowing it to be reused.
-     *
-     * @return this
-     */
-    public TreeBuilder<E> reset() {
-        this.idTreeMap.clear();
-        this.root.setChildren(null);
-        this.isBuild = false;
-        return this;
-    }
-
-    /**
-     * Builds the tree structure.
-     *
-     * @return The root node of the built tree.
-     */
-    @Override
-    public MapTree<E> build() {
-        checkBuilt();
-
-        buildFromMap();
-        cutTree();
-
-        this.isBuild = true;
-        this.idTreeMap.clear();
-
-        return root;
-    }
-
-    /**
      * Builds a list of top-level trees (forest). This is useful when there is no single root node. For example:
      *
      * <pre>
@@ -305,6 +215,98 @@ public class TreeBuilder<E> implements Builder<MapTree<E>> {
     }
 
     /**
+     * Creates a new {@code TreeBuilder} with a specified root ID.
+     *
+     * @param <T>    The type of the node identifier.
+     * @param rootId The ID of the root node.
+     * @return A new {@code TreeBuilder} instance.
+     */
+    public static <T> TreeBuilder<T> of(final T rootId) {
+        return of(rootId, null);
+    }
+
+    /**
+     * Creates a new {@code TreeBuilder} with a specified root ID and configuration.
+     *
+     * @param <T>    The type of the node identifier.
+     * @param rootId The ID of the root node.
+     * @param config The configuration for the tree nodes.
+     * @return A new {@code TreeBuilder} instance.
+     */
+    public static <T> TreeBuilder<T> of(final T rootId, final NodeConfig config) {
+        return new TreeBuilder<>(rootId, config);
+    }
+
+    /**
+     * Adds an extra property to the root node.
+     *
+     * @param key   The property key.
+     * @param value The property value.
+     * @return this
+     */
+    public TreeBuilder<E> putExtra(final String key, final Object value) {
+        Assert.notEmpty(key, "Key must be not empty !");
+        this.root.put(key, value);
+        return this;
+    }
+
+    /**
+     * Resets the builder to its initial state, allowing it to be reused.
+     *
+     * @return this
+     */
+    public TreeBuilder<E> reset() {
+        this.idTreeMap.clear();
+        this.root.setChildren(null);
+        this.isBuild = false;
+        return this;
+    }
+
+    /**
+     * Sets the ID of the root node.
+     *
+     * @param id The ID to set.
+     * @return this
+     */
+    public TreeBuilder<E> setId(final E id) {
+        this.root.setId(id);
+        return this;
+    }
+
+    /**
+     * Sets the name of the root node.
+     *
+     * @param name The name to set.
+     * @return this
+     */
+    public TreeBuilder<E> setName(final CharSequence name) {
+        this.root.setName(name);
+        return this;
+    }
+
+    /**
+     * Sets the parent ID of the root node.
+     *
+     * @param parentId The parent ID to set.
+     * @return this
+     */
+    public TreeBuilder<E> setParentId(final E parentId) {
+        this.root.setParentId(parentId);
+        return this;
+    }
+
+    /**
+     * Sets the weight of the root node.
+     *
+     * @param weight The weight to set.
+     * @return this
+     */
+    public TreeBuilder<E> setWeight(final Comparable<?> weight) {
+        this.root.setWeight(weight);
+        return this;
+    }
+
+    /**
      * Builds the tree from the internal map of nodes.
      */
     private void buildFromMap() {
@@ -312,23 +314,28 @@ public class TreeBuilder<E> implements Builder<MapTree<E>> {
             return;
         }
 
-        final Map<E, MapTree<E>> eTreeMap = MapKit.sortByValue(this.idTreeMap, false);
-        E parentId;
-        for (final MapTree<E> node : eTreeMap.values()) {
+        final Map<MapTree<E>, List<MapTree<E>>> siblings = new IdentityHashMap<>();
+        for (final MapTree<E> node : this.idTreeMap.values()) {
             if (null == node) {
                 continue;
             }
-            parentId = node.getParentId();
-            if (ObjectKit.equals(this.root.getId(), parentId)) {
-                this.root.addChildren(node);
-                continue;
-            }
-
-            final MapTree<E> parentNode = eTreeMap.get(parentId);
-            if (null != parentNode) {
-                parentNode.addChildren(node);
+            final E parentId = node.getParentId();
+            final MapTree<E> parent = ObjectKit.equals(this.root.getId(), parentId) ? this.root
+                    : this.idTreeMap.get(parentId);
+            if (parent != null) {
+                siblings.computeIfAbsent(parent, key -> new ArrayList<>()).add(node);
             }
         }
+        // Stable sorting preserves equal-weight input order; attach only after every group has sorted successfully.
+        siblings.values().forEach(children -> children.sort(null));
+        siblings.forEach((parent, children) -> children.forEach(parent::addChildren));
+    }
+
+    /**
+     * Checks if the tree has already been built. Throws an {@link IllegalStateException} if it has.
+     */
+    private void checkBuilt() {
+        Assert.isFalse(isBuild, "Current tree has been built.");
     }
 
     /**
@@ -366,13 +373,6 @@ public class TreeBuilder<E> implements Builder<MapTree<E>> {
                 cutTree(child, currentDeep + 1, maxDeep);
             }
         }
-    }
-
-    /**
-     * Checks if the tree has already been built. Throws an {@link IllegalStateException} if it has.
-     */
-    private void checkBuilt() {
-        Assert.isFalse(isBuild, "Current tree has been built.");
     }
 
 }

@@ -76,16 +76,55 @@ public class PartitionObjectPool<T> implements ObjectPool<T> {
     }
 
     /**
-     * Retrieves the total number of objects across all partitions in this pool. This includes both idle and actively
-     * used objects.
+     * Borrows an object from one of the partitions. The partition is determined by
+     * {@link #getPartitionIndex(PartitionPoolConfig)}.
      *
-     * @return the total count of objects in the pool
+     * @return the borrowed object
+     * @throws IllegalStateException if the pool is closed
      */
     @Override
-    public int getTotal() {
+    public T borrowObject() {
+        checkClosed();
+        return this.partitions[getPartitionIndex(this.config)].borrowObject();
+    }
+
+    /**
+     * Closes the object pool, releasing all resources and destroying all objects in its partitions. After this method
+     * is called, the pool cannot be used.
+     *
+     * @throws IOException if an I/O error occurs during the closing of partitions
+     */
+    @Override
+    public void close() throws IOException {
+        this.closed = true;
+        IoKit.closeQuietly(this.partitions);
+    }
+
+    /**
+     * Frees (destroys) an object from its respective partition. The partition is determined by
+     * {@link #getPartitionIndex(PartitionPoolConfig)}.
+     *
+     * @param object the object to be freed
+     * @return this {@code ObjectPool} instance for method chaining
+     * @throws IllegalStateException if the pool is closed
+     */
+    @Override
+    public ObjectPool<T> free(final T object) {
+        checkClosed();
+        this.partitions[getPartitionIndex(this.config)].free(object);
+        return this;
+    }
+
+    /**
+     * Retrieves the total number of actively used (borrowed) objects across all partitions in this pool.
+     *
+     * @return the total count of actively used objects
+     */
+    @Override
+    public int getActiveCount() {
         int size = 0;
         for (final PartitionPool<T> subPool : partitions) {
-            size += subPool.getTotal();
+            size += subPool.getActiveCount();
         }
         return size;
     }
@@ -105,30 +144,18 @@ public class PartitionObjectPool<T> implements ObjectPool<T> {
     }
 
     /**
-     * Retrieves the total number of actively used (borrowed) objects across all partitions in this pool.
+     * Retrieves the total number of objects across all partitions in this pool. This includes both idle and actively
+     * used objects.
      *
-     * @return the total count of actively used objects
+     * @return the total count of objects in the pool
      */
     @Override
-    public int getActiveCount() {
+    public int getTotal() {
         int size = 0;
         for (final PartitionPool<T> subPool : partitions) {
-            size += subPool.getActiveCount();
+            size += subPool.getTotal();
         }
         return size;
-    }
-
-    /**
-     * Borrows an object from one of the partitions. The partition is determined by
-     * {@link #getPartitionIndex(PartitionPoolConfig)}.
-     *
-     * @return the borrowed object
-     * @throws IllegalStateException if the pool is closed
-     */
-    @Override
-    public T borrowObject() {
-        checkClosed();
-        return this.partitions[getPartitionIndex(this.config)].borrowObject();
     }
 
     /**
@@ -147,30 +174,17 @@ public class PartitionObjectPool<T> implements ObjectPool<T> {
     }
 
     /**
-     * Frees (destroys) an object from its respective partition. The partition is determined by
-     * {@link #getPartitionIndex(PartitionPoolConfig)}.
+     * Returns a string representation of the partitioned object pool, including total, idle, and active object counts.
      *
-     * @param object the object to be freed
-     * @return this {@code ObjectPool} instance for method chaining
-     * @throws IllegalStateException if the pool is closed
+     * @return a formatted string representing the pool's current state
      */
     @Override
-    public ObjectPool<T> free(final T object) {
-        checkClosed();
-        this.partitions[getPartitionIndex(this.config)].free(object);
-        return this;
-    }
-
-    /**
-     * Closes the object pool, releasing all resources and destroying all objects in its partitions. After this method
-     * is called, the pool cannot be used.
-     *
-     * @throws IOException if an I/O error occurs during the closing of partitions
-     */
-    @Override
-    public void close() throws IOException {
-        this.closed = true;
-        IoKit.closeQuietly(this.partitions);
+    public String toString() {
+        return StringKit.format(
+                "PartitionObjectPool: total: {}, idle: {}, active: {}",
+                getTotal(),
+                getIdleCount(),
+                getActiveCount());
     }
 
     /**
@@ -205,20 +219,6 @@ public class PartitionObjectPool<T> implements ObjectPool<T> {
         if (this.closed) {
             throw new IllegalStateException("Object Pool is closed!");
         }
-    }
-
-    /**
-     * Returns a string representation of the partitioned object pool, including total, idle, and active object counts.
-     *
-     * @return a formatted string representing the pool's current state
-     */
-    @Override
-    public String toString() {
-        return StringKit.format(
-                "PartitionObjectPool: total: {}, idle: {}, active: {}",
-                getTotal(),
-                getIdleCount(),
-                getActiveCount());
     }
 
 }

@@ -54,18 +54,6 @@ public class SoftObject<T> extends SoftReference<T> implements Ref<T> {
     }
 
     /**
-     * Returns the hash code for this soft reference. The hash code is based on the hash code of the referenced object
-     * at the time of construction. This ensures that the hash code remains consistent even if the referenced object is
-     * cleared.
-     *
-     * @return The hash code of this soft reference.
-     */
-    @Override
-    public int hashCode() {
-        return hashCode;
-    }
-
-    /**
      * Compares this soft reference to the specified object. The result is {@code true} if and only if the argument is a
      * {@code SoftObject} and the objects referenced by both soft references are {@code equals()}. If the referenced
      * object of either {@code SoftObject} has been cleared, their {@code get()} method will return {@code null}.
@@ -83,6 +71,18 @@ public class SoftObject<T> extends SoftReference<T> implements Ref<T> {
             return ObjectKit.equals(((SoftObject<?>) other).get(), get());
         }
         return false;
+    }
+
+    /**
+     * Returns the hash code for this soft reference. The hash code is based on the hash code of the referenced object
+     * at the time of construction. This ensures that the hash code remains consistent even if the referenced object is
+     * cleared.
+     *
+     * @return The hash code of this soft reference.
+     */
+    @Override
+    public int hashCode() {
+        return hashCode;
     }
 
 }

@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -39,7 +38,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Feishu v3 OAuth browser and enterprise Contact API Vendor variants.
@@ -141,19 +139,25 @@ public class FeishuManifest implements VendorManifest<FeishuOptions> {
             VendorManifest.Pkce.REQUIRED, Credential.Type.CLIENT_SECRET, List.of(),
             new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://accounts.feishu.cn/open-apis/authen/v1/authorize",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed("https://accounts.feishu.cn/oauth/v3/token", Http.Method.POST, CLIENT_SECRET_JSON)),
+                            VendorTargets.Fixed.of(
+                                    "https://accounts.feishu.cn/oauth/v3/token",
+                                    Http.Method.POST,
+                                    CLIENT_SECRET_JSON)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://open.feishu.cn/open-apis/authen/v1/user_info",
                                     Http.Method.GET,
                                     Endpoint.Authentication.BEARER)),
                     Optional.of(
-                            fixed("https://accounts.feishu.cn/oauth/v3/token", Http.Method.POST, CLIENT_SECRET_JSON)),
+                            VendorTargets.Fixed.of(
+                                    "https://accounts.feishu.cn/oauth/v3/token",
+                                    Http.Method.POST,
+                                    CLIENT_SECRET_JSON)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty()),
             CAPABILITIES, DEVIATIONS);
@@ -165,7 +169,7 @@ public class FeishuManifest implements VendorManifest<FeishuOptions> {
             Protocol.HTTPS, VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
             new VendorTargets(Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal",
                                     Http.Method.POST,
                                     CLIENT_SECRET_JSON)),
@@ -181,68 +185,60 @@ public class FeishuManifest implements VendorManifest<FeishuOptions> {
     }
 
     /**
+     * Returns non-sensitive Feishu presentation metadata.
+     *
+     * @return immutable management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Feishu", "Feishu OAuth login and enterprise directory access", "feishu");
+    }
+
+    /**
+     * Returns the exact requested Feishu manifest Variant.
+     *
+     * @param variant requested variant
+     * @return exact immutable manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        if (ENTERPRISE.equals(variant)) {
+            return REALM_VARIANT;
+        }
+        throw new ValidateException("Feishu Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the supported Feishu variants in stable declaration order.
+     *
+     * @return immutable default and enterprise manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT, REALM_VARIANT);
+    }
+
+    /**
+     * Returns the stable Feishu routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
      * Returns the frozen Feishu Realm coverage description.
      *
      * @return immutable Realm description
      */
     static Realm.Description realmDescription() {
         return REALM_DESCRIPTION;
-    }
-
-    /**
-     * Creates the ordered official Contact v3 management target map.
-     *
-     * @return immutable-by-construction management target declarations
-     */
-    private static Map<String, VendorTargets.Target> managementTargets() {
-        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
-        final VendorTargets.Target departmentUsers = fixed(
-                "https://open.feishu.cn/open-apis/contact/v3/users/find_by_department",
-                Http.Method.GET,
-                Endpoint.Authentication.BEARER);
-        targets.put(Builder.REALM_USERS, departmentUsers);
-        targets.put(
-                Builder.REALM_USER,
-                fixed(
-                        "https://open.feishu.cn/open-apis/contact/v3/users",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_ORGANIZATIONS,
-                fixed(
-                        "https://open.feishu.cn/open-apis/contact/v3/departments",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(Builder.REALM_ORGANIZATION_USERS, departmentUsers);
-        targets.put(
-                Builder.REALM_GROUPS,
-                fixed(
-                        "https://open.feishu.cn/open-apis/contact/v3/group/simplelist",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_GROUP_MEMBERS,
-                fixed(
-                        "https://open.feishu.cn/open-apis/contact/v3/group",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        return targets;
-    }
-
-    /**
-     * Creates one fixed credential-free HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**
@@ -270,51 +266,43 @@ public class FeishuManifest implements VendorManifest<FeishuOptions> {
     }
 
     /**
-     * Returns the stable Feishu routing identifier.
+     * Creates the ordered official Contact v3 management target map.
      *
-     * @return stable platform identifier
+     * @return immutable-by-construction management target declarations
      */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Feishu presentation metadata.
-     *
-     * @return immutable management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Feishu", "Feishu OAuth login and enterprise directory access", "feishu");
-    }
-
-    /**
-     * Returns the supported Feishu variants in stable declaration order.
-     *
-     * @return immutable default and enterprise manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT, REALM_VARIANT);
-    }
-
-    /**
-     * Returns the exact requested Feishu manifest Variant.
-     *
-     * @param variant requested variant
-     * @return exact immutable manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        if (ENTERPRISE.equals(variant)) {
-            return REALM_VARIANT;
-        }
-        throw new ValidateException("Feishu Vendor variant is not supported");
+    private static Map<String, VendorTargets.Target> managementTargets() {
+        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
+        final VendorTargets.Target departmentUsers = VendorTargets.Fixed.of(
+                "https://open.feishu.cn/open-apis/contact/v3/users/find_by_department",
+                Http.Method.GET,
+                Endpoint.Authentication.BEARER);
+        targets.put(Builder.REALM_USERS, departmentUsers);
+        targets.put(
+                Builder.REALM_USER,
+                VendorTargets.Fixed.of(
+                        "https://open.feishu.cn/open-apis/contact/v3/users",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_ORGANIZATIONS,
+                VendorTargets.Fixed.of(
+                        "https://open.feishu.cn/open-apis/contact/v3/departments",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(Builder.REALM_ORGANIZATION_USERS, departmentUsers);
+        targets.put(
+                Builder.REALM_GROUPS,
+                VendorTargets.Fixed.of(
+                        "https://open.feishu.cn/open-apis/contact/v3/group/simplelist",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_GROUP_MEMBERS,
+                VendorTargets.Fixed.of(
+                        "https://open.feishu.cn/open-apis/contact/v3/group",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        return targets;
     }
 
 }

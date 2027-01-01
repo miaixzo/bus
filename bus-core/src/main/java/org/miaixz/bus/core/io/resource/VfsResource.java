@@ -117,15 +117,6 @@ public class VfsResource implements Resource {
     }
 
     /**
-     * Checks if the VFS file represented by this resource exists.
-     *
-     * @return {@code true} if the file exists, {@code false} otherwise.
-     */
-    public boolean exists() {
-        return MethodKit.invoke(virtualFile, VIRTUAL_FILE_METHOD_EXISTS);
-    }
-
-    /**
      * Returns the name of this VFS resource.
      *
      * @return The name of the VFS file.
@@ -133,16 +124,6 @@ public class VfsResource implements Resource {
     @Override
     public String getName() {
         return MethodKit.invoke(virtualFile, VIRTUAL_FILE_METHOD_GET_NAME);
-    }
-
-    /**
-     * Returns the URL of this VFS resource.
-     *
-     * @return The URL representing the VFS file.
-     */
-    @Override
-    public URL getUrl() {
-        return MethodKit.invoke(virtualFile, VIRTUAL_FILE_METHOD_TO_URL);
     }
 
     /**
@@ -156,6 +137,16 @@ public class VfsResource implements Resource {
     }
 
     /**
+     * Returns the URL of this VFS resource.
+     *
+     * @return The URL representing the VFS file.
+     */
+    @Override
+    public URL getUrl() {
+        return MethodKit.invoke(virtualFile, VIRTUAL_FILE_METHOD_TO_URL);
+    }
+
+    /**
      * Checks if this VFS resource has been modified since it was last accessed.
      *
      * @return {@code true} if the VFS file has been modified, {@code false} otherwise.
@@ -163,15 +154,6 @@ public class VfsResource implements Resource {
     @Override
     public boolean isModified() {
         return this.lastModified != getLastModified();
-    }
-
-    /**
-     * Retrieves the last modified timestamp of the VFS file.
-     *
-     * @return The last modified timestamp in milliseconds since the epoch.
-     */
-    public long getLastModified() {
-        return MethodKit.invoke(virtualFile, VIRTUAL_FILE_METHOD_GET_LAST_MODIFIED);
     }
 
     /**
@@ -185,6 +167,15 @@ public class VfsResource implements Resource {
     }
 
     /**
+     * Checks if the VFS file represented by this resource exists.
+     *
+     * @return {@code true} if the file exists, {@code false} otherwise.
+     */
+    public boolean exists() {
+        return MethodKit.invoke(virtualFile, VIRTUAL_FILE_METHOD_EXISTS);
+    }
+
+    /**
      * Retrieves the physical {@link File} object corresponding to the VFS resource. This may return {@code null} if the
      * VFS resource does not have a direct physical file representation.
      *
@@ -192,6 +183,15 @@ public class VfsResource implements Resource {
      */
     public File getFile() {
         return MethodKit.invoke(virtualFile, VIRTUAL_FILE_METHOD_GET_PHYSICAL_FILE);
+    }
+
+    /**
+     * Retrieves the last modified timestamp of the VFS file.
+     *
+     * @return The last modified timestamp in milliseconds since the epoch.
+     */
+    public long getLastModified() {
+        return MethodKit.invoke(virtualFile, VIRTUAL_FILE_METHOD_GET_LAST_MODIFIED);
     }
 
 }

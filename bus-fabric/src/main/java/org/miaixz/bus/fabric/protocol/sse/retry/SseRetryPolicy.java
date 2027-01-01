@@ -60,6 +60,17 @@ public record SseRetryPolicy(Duration initialDelay, Duration maxDelay) implement
     }
 
     /**
+     * Adds this complete policy to an option snapshot.
+     *
+     * @param options option source
+     * @return updated option snapshot
+     */
+    @Override
+    public Options from(final Options options) {
+        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
+    }
+
+    /**
      * Returns the shared default retry policy.
      *
      * @return default retry policy
@@ -92,17 +103,6 @@ public record SseRetryPolicy(Duration initialDelay, Duration maxDelay) implement
                 .notNull(value, () -> new ValidateException(name + " must be non-null and non-negative"));
         Assert.isTrue(!checked.isNegative(), () -> new ValidateException(name + " must be non-null and non-negative"));
         return checked;
-    }
-
-    /**
-     * Adds this complete policy to an option snapshot.
-     *
-     * @param options option source
-     * @return updated option snapshot
-     */
-    @Override
-    public Options from(final Options options) {
-        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
     }
 
     /**

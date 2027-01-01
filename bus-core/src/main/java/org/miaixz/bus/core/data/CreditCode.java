@@ -81,31 +81,6 @@ public class CreditCode {
     }
 
     /**
-     * Validates the unified social credit code (18 digits) using a regular expression. Note: This method is a
-     * simplified version and does not strictly check if the check code conforms to the rules. For strict validation,
-     * refer to {@link #isCreditCode(CharSequence)}.
-     *
-     * <b>Rules:</b>
-     *
-     * <pre>
-     * Part 1: Registration management department code, 1 digit (number or uppercase English letter)
-     * Part 2: Institution category code, 1 digit (number or uppercase English letter)
-     * Part 3: Registration management authority administrative division code, 6 digits (number)
-     * Part 4: Main body identification code (organization code), 9 digits (number or uppercase English letter)
-     * Part 5: Check code, 1 digit (number or uppercase English letter)
-     * </pre>
-     *
-     * @param creditCode The unified social credit code.
-     * @return The validation result.
-     */
-    public static boolean isCreditCodeSimple(final CharSequence creditCode) {
-        if (StringKit.isBlank(creditCode)) {
-            return false;
-        }
-        return PatternKit.isMatch(CREDIT_CODE_PATTERN, creditCode);
-    }
-
-    /**
      * Checks if it is a valid unified social credit code.
      *
      * <pre>
@@ -130,6 +105,31 @@ public class CreditCode {
         }
 
         return creditCode.charAt(17) == BASE_CODE_ARRAY[parityBit];
+    }
+
+    /**
+     * Validates the unified social credit code (18 digits) using a regular expression. Note: This method is a
+     * simplified version and does not strictly check if the check code conforms to the rules. For strict validation,
+     * refer to {@link #isCreditCode(CharSequence)}.
+     *
+     * <b>Rules:</b>
+     *
+     * <pre>
+     * Part 1: Registration management department code, 1 digit (number or uppercase English letter)
+     * Part 2: Institution category code, 1 digit (number or uppercase English letter)
+     * Part 3: Registration management authority administrative division code, 6 digits (number)
+     * Part 4: Main body identification code (organization code), 9 digits (number or uppercase English letter)
+     * Part 5: Check code, 1 digit (number or uppercase English letter)
+     * </pre>
+     *
+     * @param creditCode The unified social credit code.
+     * @return The validation result.
+     */
+    public static boolean isCreditCodeSimple(final CharSequence creditCode) {
+        if (StringKit.isBlank(creditCode)) {
+            return false;
+        }
+        return PatternKit.isMatch(CREDIT_CODE_PATTERN, creditCode);
     }
 
     /**

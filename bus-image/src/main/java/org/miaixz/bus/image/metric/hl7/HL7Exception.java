@@ -25,7 +25,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the HL7Exception type.
+ * HL7 processing failure carrying an acknowledgment code and an optional structured ERR segment.
  *
  * @author Kimi Liu
  */
@@ -117,16 +117,6 @@ public class HL7Exception extends Exception {
     }
 
     /**
-     * Converts this value to ack.
-     *
-     * @param err the err.
-     * @return the operation result.
-     */
-    private static String toAck(HL7Segment err) {
-        return err.getField(3, Normal.EMPTY).startsWith(Symbol.ONE) ? AE : AR;
-    }
-
-    /**
      * Gets the acknowledgment code.
      *
      * @return the acknowledgment code.
@@ -151,6 +141,16 @@ public class HL7Exception extends Exception {
      */
     public HL7Segment getErrorSegment() {
         return err;
+    }
+
+    /**
+     * Converts this value to ack.
+     *
+     * @param err the err.
+     * @return the operation result.
+     */
+    private static String toAck(HL7Segment err) {
+        return err.getField(3, Normal.EMPTY).startsWith(Symbol.ONE) ? AE : AR;
     }
 
 }

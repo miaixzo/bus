@@ -147,8 +147,8 @@ public class Application {
     }
 
     @Bean
-    public CacheX<String, Object> redisCache(JedisPool jedisPool) {
-        return new RedisCache<>(jedisPool, new Hessian2Serializer());
+    public CacheX<String, Object> redisCache() {
+        return RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null);
     }
 }
 ```
@@ -374,26 +374,17 @@ public class UserService {
 public class RedisCacheConfig {
 
     @Bean
-    public JedisPool jedisPool() {
-        return new JedisPool("localhost", 6379);
-    }
-
-    @Bean
-    public CacheX<String, Object> redisCache(JedisPool jedisPool) {
-        // 使用 Hessian2 序列化器获得更好性能
-        return new RedisCache<>(jedisPool, new Hessian2Serializer());
-    }
-
-    @Bean
-    public CacheX<String, Object> redisJsonCache(JedisPool jedisPool) {
-        // 使用 JSON 序列化器获得更好兼容性
-        return new RedisCache<>(jedisPool, new FastJsonSerializer());
+    public CacheX<String, Object> redisCache() {
+        return RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null);
     }
 }
 ```
 
-`RedisCache` 实现了 `AutoCloseable`。调用 `close()` 或使用 try-with-resources 可归还所有连接池资源。 在 Spring 容器中，
-`@PreDestroy` 注解会自动触发关闭。
+每个缓存独占并负责关闭传入的客户端或连接池。Spring 容器关闭时会调用 `@PreDestroy`，其他场景请使用 try-with-resources。
+传入 `null` 执行器时仅支持同步操作。需要异步原子操作时，请传入由调用方管理的 `Executor`。
+
+升级后请重新编译调用方。三个单机构造器的首参改为 `Pool<Jedis>`，三个集群构造器的首参改为 `UnifiedJedis`，
+后者须配置为集群客户端。按参数类型反射查找构造器时也要更新签名。新代码建议使用本节示例中的 `of` 工厂方法。
 
 #### Redis 集群
 
@@ -402,18 +393,12 @@ public class RedisCacheConfig {
 public class RedisClusterConfig {
 
     @Bean
-    public JedisCluster jedisCluster() {
-        Set<HostAndPort> nodes = new HashSet<>();
-        nodes.add(new HostAndPort("localhost", 7000));
-        nodes.add(new HostAndPort("localhost", 7001));
-        nodes.add(new HostAndPort("localhost", 7002));
-
-        return new JedisCluster(nodes);
-    }
-
-    @Bean
-    public CacheX<String, Object> redisClusterCache(JedisCluster jedisCluster) {
-        return new RedisClusterCache<>(jedisCluster, new Hessian2Serializer());
+    public CacheX<String, Object> redisClusterCache() {
+        Set<HostAndPort> nodes = Set.of(
+                new HostAndPort("localhost", 7000),
+                new HostAndPort("localhost", 7001),
+                new HostAndPort("localhost", 7002));
+        return RedisClusterCache.of(RedisClusterClient.create(nodes), new Hessian2Serializer(), null);
     }
 }
 ```
@@ -627,28 +612,15 @@ public class ConditionalCacheService {
 
 ### 9. 自定义序列化器
 
+将自定义的 `org.miaixz.bus.cache.Serializer` 实现注册为 Spring Bean 后注入缓存。
+
 ```java
 @Configuration
 public class SerializerConfig {
 
     @Bean
-    public CacheX<String, Object> customRedisCache(JedisPool jedisPool) {
-        // 特定序列化需求的自定义序列化器
-        BaseSerializer serializer = new BaseSerializer() {
-            @Override
-            public byte[] serialize(Object obj) {
-                // 自定义序列化逻辑
-                return CustomSerializer.encode(obj);
-            }
-
-            @Override
-            public Object deserialize(byte[] bytes) {
-                // 自定义反序列化逻辑
-                return CustomSerializer.decode(bytes);
-            }
-        };
-
-        return new RedisCache<>(jedisPool, serializer);
+    public CacheX<String, Object> customRedisCache(Serializer serializer) {
+        return RedisCache.of(RedisClient.create("localhost", 6379), serializer, null);
     }
 }
 ```
@@ -667,7 +639,10 @@ CacheX<String, Session> sessionCache = new MemoryCache<>(1000, 180000);
 CacheX<String, Product> productCache = new CaffeineCache<>(10000, 3600000);
 
 // ✅ 推荐：对分布式缓存使用 RedisCache
-CacheX<String, User> userCache = new RedisCache<>(jedisPool, new Hessian2Serializer());
+try (RedisCache<String, User> userCache =
+        RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null)) {
+    userCache.write(userId, user, CacheExpire.ONE_HOUR);
+}
 
 // ❌ 不推荐：对本地会话数据使用分布式缓存
 // 不必要的网络开销
@@ -793,17 +768,18 @@ public Object getData(String type, String id) {
 ```java
 // ✅ Spring bean：@PreDestroy 会自动触发 — 无需手动调用 close()
 @Bean
-public CacheX<String, Object> redisCache(JedisPool jedisPool) {
-    return new RedisCache<>(jedisPool);  // 上下文关闭时自动释放
+public CacheX<String, Object> redisCache() {
+    return RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null);
 }
+```
 
+```java
 // ✅ 非 Spring 场景：使用 try-with-resources
-try (RedisCache<String, Object> cache = new RedisCache<>(jedisPool)) {
+try (RedisCache<String, Object> cache =
+        RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null)) {
     cache.write("key", value, CacheExpire.ONE_HOUR);
+    boolean extended = cache.renew("key", CacheExpire.HALF_HOUR);
 }
-
-// ✅ 仅需续期时，优先使用 renew() 而非先读后写
-boolean extended = cache.renew(sessionKey, CacheExpire.HALF_HOUR);
 ```
 
 -----
@@ -820,30 +796,25 @@ boolean extended = cache.renew(sessionKey, CacheExpire.HALF_HOUR);
 public CacheX<String, Object> cache() {
     return new MemoryCache<>(1000, 180000);
 }
+```
 
+```java
 // 之后：RedisCache（服务层无需更改代码）
 @Bean
-public CacheX<String, Object> cache(JedisPool jedisPool) {
-    return new RedisCache<>(jedisPool);
+public CacheX<String, Object> cache() {
+    return RedisCache.of(RedisClient.create("localhost", 6379), new Hessian2Serializer(), null);
 }
 ```
 
 ### Q2: 如何处理缓存序列化错误？
 
-**A**：使用适当的序列化器：
+**A**：按数据格式选择 `JdkSerializer`、`Hessian2Serializer`、`JsonSerializer` 或 `JdkGzipSerializer`。同一个键的读写须使用相同格式。
 
 ```java
-// 对于 Java Serializable 对象
-CacheX<String, Object> cache = new RedisCache<>(jedisPool, new JdkSerializer());
-
-// 为了更好性能（Hessian）
-CacheX<String, Object> cache = new RedisCache<>(jedisPool, new Hessian2Serializer());
-
-// 为了 JSON 兼容性
-CacheX<String, Object> cache = new RedisCache<>(jedisPool, new FastJsonSerializer());
-
-// 为了压缩（减少内存使用）
-CacheX<String, Object> cache = new RedisCache<>(jedisPool, new JdkGzipSerializer());
+@Bean
+public CacheX<String, User> userCache() {
+    return RedisCache.of(RedisClient.create("localhost", 6379), new JsonSerializer(User.class), null);
+}
 ```
 
 ### Q3: 如何防止缓存击穿（惊群效应）？
@@ -887,7 +858,13 @@ public class SafeUserService {
 public class MultiLevelCacheService {
 
     private final CacheX<String, User> l1Cache = new CaffeineCache<>(1000, 60000);
-    private final CacheX<String, User> l2Cache = new RedisCache<>(jedisPool);
+    private final CacheX<String, User> l2Cache;
+    private final UserRepository userRepository;
+
+    public MultiLevelCacheService(CacheX<String, User> l2Cache, UserRepository userRepository) {
+        this.l2Cache = l2Cache;
+        this.userRepository = userRepository;
+    }
 
     public User getUser(String userId) {
         // 首先尝试 L1 缓存
@@ -1057,7 +1034,7 @@ public class CacheWarmupService implements ApplicationRunner {
 | `host`       | `String`         | `localhost`          | Redis 服务器主机 |
 | `port`       | `int`            | `6379`               | Redis 服务器端口 |
 | `timeout`    | `int`            | `2000`               | 连接超时（毫秒） |
-| `serializer` | `BaseSerializer` | `Hessian2Serializer` | 值序列化器       |
+| `serializer` | `Serializer`     | `Hessian2Serializer` | 值序列化器       |
 
 -----
 

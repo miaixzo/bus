@@ -69,43 +69,6 @@ public class CompositeConverter implements Converter, Serializable {
     }
 
     /**
-     * Returns the singleton instance of {@code CompositeConverter}.
-     *
-     * @return The singleton {@code CompositeConverter} instance.
-     */
-    public static CompositeConverter getInstance() {
-        return SingletonHolder.INSTANCE;
-    }
-
-    /**
-     * Registers a custom {@link MatcherConverter}. If the converter's {@code match} method returns {@code true}, it
-     * will be used for conversion.
-     * <p>
-     * <strong>Warning:</strong> Since this is a singleton, this registration is global.
-     *
-     * @param converter The {@link MatcherConverter} to register.
-     * @return This {@code CompositeConverter} instance.
-     */
-    public CompositeConverter register(final MatcherConverter converter) {
-        registerConverter.register(converter);
-        return this;
-    }
-
-    /**
-     * Registers a custom converter for a specific target type.
-     * <p>
-     * <strong>Warning:</strong> Since this is a singleton, this registration is global.
-     *
-     * @param type      The target type for which this converter will be used.
-     * @param converter The {@link Converter} to register.
-     * @return This {@code CompositeConverter} instance.
-     */
-    public CompositeConverter register(final Type type, final Converter converter) {
-        registerConverter.register(type, converter);
-        return this;
-    }
-
-    /**
      * Converts the given value to the specified type.
      *
      * @param type  The target type.
@@ -207,9 +170,44 @@ public class CompositeConverter implements Converter, Serializable {
     }
 
     /**
-     * A static inner class that holds the singleton instance, ensuring lazy initialization and thread safety.
+     * Returns the singleton instance of {@code CompositeConverter}.
      *
-     * @author Kimi Liu
+     * @return The singleton {@code CompositeConverter} instance.
+     */
+    public static CompositeConverter getInstance() {
+        return SingletonHolder.INSTANCE;
+    }
+
+    /**
+     * Registers a custom {@link MatcherConverter}. If the converter's {@code match} method returns {@code true}, it
+     * will be used for conversion.
+     * <p>
+     * <strong>Warning:</strong> Since this is a singleton, this registration is global.
+     *
+     * @param converter The {@link MatcherConverter} to register.
+     * @return This {@code CompositeConverter} instance.
+     */
+    public CompositeConverter register(final MatcherConverter converter) {
+        registerConverter.register(converter);
+        return this;
+    }
+
+    /**
+     * Registers a custom converter for a specific target type.
+     * <p>
+     * <strong>Warning:</strong> Since this is a singleton, this registration is global.
+     *
+     * @param type      The target type for which this converter will be used.
+     * @param converter The {@link Converter} to register.
+     * @return This {@code CompositeConverter} instance.
+     */
+    public CompositeConverter register(final Type type, final Converter converter) {
+        registerConverter.register(type, converter);
+        return this;
+    }
+
+    /**
+     * A static inner class that holds the singleton instance, ensuring lazy initialization and thread safety.
      */
     private static class SingletonHolder {
 

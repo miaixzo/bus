@@ -116,28 +116,55 @@ public class LookupTableFactory {
     }
 
     /**
-     * Extracts either the high or low bytes from a 16-bit-per-entry LUT data array.
+     * Automatically calculates and sets the window center and width based on the image's pixel data range.
      *
-     * @param data The source byte array containing interleaved 16-bit data.
-     * @param hilo 0 for the low byte, 1 for the high byte.
-     * @return A new byte array containing only the specified bytes.
+     * @param img    The DICOM attributes.
+     * @param raster The image raster data.
+     * @return {@code true} if auto-windowing was successful, {@code false} otherwise.
      */
-    static byte[] halfLength(byte[] data, int hilo) {
-        byte[] bs = new byte[data.length >> 1];
-        for (int i = 0; i < bs.length; i++)
-            bs[i] = data[(i << 1) | hilo];
-        return bs;
+    public boolean autoWindowing(Attributes img, Raster raster) {
+        return autoWindowing(img, raster, false);
     }
 
     /**
-     * Calculates the integer base-2 logarithm of a value, which is equivalent to finding the position of the most
-     * significant bit.
+     * Automatically calculates and sets the window center and width, with an option to store the values back into the
+     * DICOM attributes.
      *
-     * @param value The input value.
-     * @return The floor of log2(value).
+     * @param img           The DICOM attributes.
+     * @param raster        The image raster data.
+     * @param addAutoWindow If {@code true}, the calculated window center and width are added to the attributes.
+     * @return {@code true} if auto-windowing was successful, {@code false} otherwise.
      */
-    private static int log2(int value) {
-        return 31 - Integer.numberOfLeadingZeros(value);
+    public boolean autoWindowing(Attributes img, Raster raster, boolean addAutoWindow) {
+        if (modalityLUT != null || voiLUT != null || windowWidth != 0)
+            return false;
+        int[] min_max = calcMinMax(raster);
+        if (min_max[0] == min_max[1])
+            return false;
+        windowCenter = (min_max[0] + min_max[1] + 1) / 2f * rescaleSlope + rescaleIntercept;
+        windowWidth = Math.abs((min_max[1] + 1 - min_max[0]) * rescaleSlope);
+        if (addAutoWindow) {
+            img.setFloat(Tag.WindowCenter, VR.DS, windowCenter);
+            img.setFloat(Tag.WindowWidth, VR.DS, windowWidth);
+        }
+        return true;
+    }
+
+    /**
+     * Creates the final, combined lookup table for rendering. This method combines the Modality LUT, VOI LUT (or
+     * window/level), and Presentation LUT.
+     *
+     * @param outBits The desired bit depth for the final output.
+     * @return The final, combined {@link LookupTable}.
+     */
+    public LookupTable createLUT(int outBits) {
+        LookupTable lut = combineModalityVOILUT(presentationLUT != null ? log2(presentationLUT.length()) : outBits);
+        if (presentationLUT != null) {
+            lut = lut.combine(presentationLUT.adjustOutBits(outBits));
+        } else if (inverse) {
+            lut.inverse();
+        }
+        return lut;
     }
 
     /**
@@ -191,38 +218,6 @@ public class LookupTableFactory {
     }
 
     /**
-     * Creates a copy of a LUT descriptor array with the offset reset to zero.
-     *
-     * @param desc The original LUT descriptor array.
-     * @return A new LUT descriptor array with the offset at index 1 set to 0.
-     */
-    private int[] resetOffset(int[] desc) {
-        if (desc[1] == 0)
-            return desc;
-        int[] copy = desc.clone();
-        copy[1] = 0;
-        return copy;
-    }
-
-    /**
-     * Sets the Window Center for VOI transformation.
-     *
-     * @param windowCenter The Window Center value.
-     */
-    public void setWindowCenter(float windowCenter) {
-        this.windowCenter = windowCenter;
-    }
-
-    /**
-     * Sets the Window Width for VOI transformation.
-     *
-     * @param windowWidth The Window Width value.
-     */
-    public void setWindowWidth(float windowWidth) {
-        this.windowWidth = windowWidth;
-    }
-
-    /**
      * Configures the VOI (Value of Interest) transformation based on DICOM attributes. It selects either a Window/Level
      * pair or a VOI LUT sequence item.
      *
@@ -256,6 +251,38 @@ public class LookupTableFactory {
     }
 
     /**
+     * Sets the Window Center for VOI transformation.
+     *
+     * @param windowCenter The Window Center value.
+     */
+    public void setWindowCenter(float windowCenter) {
+        this.windowCenter = windowCenter;
+    }
+
+    /**
+     * Sets the Window Width for VOI transformation.
+     *
+     * @param windowWidth The Window Width value.
+     */
+    public void setWindowWidth(float windowWidth) {
+        this.windowWidth = windowWidth;
+    }
+
+    /**
+     * Extracts either the high or low bytes from a 16-bit-per-entry LUT data array.
+     *
+     * @param data The source byte array containing interleaved 16-bit data.
+     * @param hilo 0 for the low byte, 1 for the high byte.
+     * @return A new byte array containing only the specified bytes.
+     */
+    static byte[] halfLength(byte[] data, int hilo) {
+        byte[] bs = new byte[data.length >> 1];
+        for (int i = 0; i < bs.length; i++)
+            bs[i] = data[(i << 1) | hilo];
+        return bs;
+    }
+
+    /**
      * Adjusts the VOI LUT descriptor if it appears to be 16-bit but only uses the lower 8 bits. This is a workaround
      * for certain types of data.
      *
@@ -273,145 +300,6 @@ public class LookupTableFactory {
                 vLUT.setInt(Tag.LUTDescriptor, VR.SS, desc);
             }
         }
-    }
-
-    /**
-     * Creates a {@link LookupTable} from a DICOM sequence item.
-     *
-     * @param inBits   The bit depth of the input data for the LUT.
-     * @param attrs    The attributes of the LUT sequence item.
-     * @param unsigned {@code true} if the LUT descriptor offset is unsigned.
-     * @return A new {@link LookupTable}, or {@code null} if the attributes are invalid.
-     */
-    private LookupTable createLUT(StoredValue inBits, Attributes attrs, boolean unsigned) {
-        if (attrs == null)
-            return null;
-        return createLUT(
-                inBits,
-                attrs.getInts(Tag.LUTDescriptor),
-                attrs.getSafeBytes(Tag.LUTData),
-                attrs.bigEndian(),
-                unsigned);
-    }
-
-    /**
-     * Creates a {@link LookupTable} from its core components.
-     *
-     * @param inBits    The bit depth of the input data.
-     * @param desc      The LUT Descriptor attribute (entry count, first value mapped, bits per entry).
-     * @param data      The LUT Data as a byte array.
-     * @param bigEndian {@code true} if the LUT data is big-endian.
-     * @param unsigned  {@code true} if the LUT descriptor offset is unsigned.
-     * @return A new {@link LookupTable}, or {@code null} if the components are invalid.
-     */
-    private LookupTable createLUT(StoredValue inBits, int[] desc, byte[] data, boolean bigEndian, boolean unsigned) {
-        if (desc == null || desc.length != 3 || data == null) {
-            return null;
-        }
-
-        int len = desc[0] == 0 ? 0x10000 : desc[0];
-        int offset = unsigned ? desc[1] & 0xffff : (short) desc[1];
-        int outBits = desc[2];
-
-        if (data.length == len << 1) { // 16-bit LUT data
-            if (outBits > 16) {
-                return null;
-            }
-            if (outBits > 8) {
-                short[] ss = new short[len];
-                if (bigEndian)
-                    for (int i = 0; i < ss.length; i++)
-                        ss[i] = (short) ByteKit.bytesToShortBE(data, i << 1);
-                else
-                    for (int i = 0; i < ss.length; i++)
-                        ss[i] = (short) ByteKit.bytesToShortLE(data, i << 1);
-                return new ShortLookupTable(inBits, outBits, offset, ss);
-            }
-            // If outBits <= 8 but data is 16-bit, assume the useful data is in the low byte.
-            data = halfLength(data, bigEndian ? 1 : 0);
-        }
-
-        if (data.length != len || outBits > 8) {
-            return null;
-        }
-        return new ByteLookupTable(inBits, outBits, offset, data);
-    }
-
-    /**
-     * Creates the final, combined lookup table for rendering. This method combines the Modality LUT, VOI LUT (or
-     * window/level), and Presentation LUT.
-     *
-     * @param outBits The desired bit depth for the final output.
-     * @return The final, combined {@link LookupTable}.
-     */
-    public LookupTable createLUT(int outBits) {
-        LookupTable lut = combineModalityVOILUT(presentationLUT != null ? log2(presentationLUT.length()) : outBits);
-        if (presentationLUT != null) {
-            lut = lut.combine(presentationLUT.adjustOutBits(outBits));
-        } else if (inverse) {
-            lut.inverse();
-        }
-        return lut;
-    }
-
-    /**
-     * Combines the Modality and VOI LUTs into a single lookup table. If a VOI LUT is not explicitly defined, a linear
-     * LUT is generated from the window/level parameters.
-     *
-     * @param outBits The desired output bit depth for the combined LUT.
-     * @return The combined Modality and VOI {@link LookupTable}.
-     */
-    private LookupTable combineModalityVOILUT(int outBits) {
-        LookupTable lut = this.voiLUT;
-        if (lut == null) {
-            if (windowWidth == 0 && modalityLUT != null) {
-                return modalityLUT.adjustOutBits(outBits);
-            }
-            StoredValue inBits = modalityLUT != null ? new StoredValue.Unsigned(modalityLUT.outBits) : storedValue;
-            int offset = Math.round((windowCenter - windowWidth / 2 - rescaleIntercept) / rescaleSlope);
-            int size = Math.max(2, Math.round(windowWidth / Math.abs(rescaleSlope)));
-            lut = outBits > 8
-                    ? new ShortLookupTable(inBits, outBits, 0, (1 << outBits) - 1, offset, size, rescaleSlope < 0)
-                    : new ByteLookupTable(inBits, outBits, 0, (1 << outBits) - 1, offset, size, rescaleSlope < 0);
-        } else {
-            lut = lut.adjustOutBits(outBits);
-        }
-        return modalityLUT != null ? modalityLUT.combine(lut) : lut;
-    }
-
-    /**
-     * Automatically calculates and sets the window center and width based on the image's pixel data range.
-     *
-     * @param img    The DICOM attributes.
-     * @param raster The image raster data.
-     * @return {@code true} if auto-windowing was successful, {@code false} otherwise.
-     */
-    public boolean autoWindowing(Attributes img, Raster raster) {
-        return autoWindowing(img, raster, false);
-    }
-
-    /**
-     * Automatically calculates and sets the window center and width, with an option to store the values back into the
-     * DICOM attributes.
-     *
-     * @param img           The DICOM attributes.
-     * @param raster        The image raster data.
-     * @param addAutoWindow If {@code true}, the calculated window center and width are added to the attributes.
-     * @return {@code true} if auto-windowing was successful, {@code false} otherwise.
-     */
-    public boolean autoWindowing(Attributes img, Raster raster, boolean addAutoWindow) {
-        if (modalityLUT != null || voiLUT != null || windowWidth != 0)
-            return false;
-        int[] min_max = calcMinMax(raster);
-        if (min_max[0] == min_max[1])
-            return false;
-        windowCenter = (min_max[0] + min_max[1] + 1) / 2f * rescaleSlope + rescaleIntercept;
-        windowWidth = Math.abs((min_max[1] + 1 - min_max[0]) * rescaleSlope);
-        if (addAutoWindow) {
-            img.setFloat(Tag.WindowCenter, VR.DS, windowCenter);
-            img.setFloat(Tag.WindowWidth, VR.DS, windowWidth);
-        }
-        return true;
     }
 
     /**
@@ -482,6 +370,118 @@ public class LookupTableFactory {
             }
         }
         return new int[] { min, max };
+    }
+
+    /**
+     * Combines the Modality and VOI LUTs into a single lookup table. If a VOI LUT is not explicitly defined, a linear
+     * LUT is generated from the window/level parameters.
+     *
+     * @param outBits The desired output bit depth for the combined LUT.
+     * @return The combined Modality and VOI {@link LookupTable}.
+     */
+    private LookupTable combineModalityVOILUT(int outBits) {
+        LookupTable lut = this.voiLUT;
+        if (lut == null) {
+            if (windowWidth == 0 && modalityLUT != null) {
+                return modalityLUT.adjustOutBits(outBits);
+            }
+            StoredValue inBits = modalityLUT != null ? new StoredValue.Unsigned(modalityLUT.outBits) : storedValue;
+            int offset = Math.round((windowCenter - windowWidth / 2 - rescaleIntercept) / rescaleSlope);
+            int size = Math.max(2, Math.round(windowWidth / Math.abs(rescaleSlope)));
+            lut = outBits > 8
+                    ? new ShortLookupTable(inBits, outBits, 0, (1 << outBits) - 1, offset, size, rescaleSlope < 0)
+                    : new ByteLookupTable(inBits, outBits, 0, (1 << outBits) - 1, offset, size, rescaleSlope < 0);
+        } else {
+            lut = lut.adjustOutBits(outBits);
+        }
+        return modalityLUT != null ? modalityLUT.combine(lut) : lut;
+    }
+
+    /**
+     * Creates a {@link LookupTable} from a DICOM sequence item.
+     *
+     * @param inBits   The bit depth of the input data for the LUT.
+     * @param attrs    The attributes of the LUT sequence item.
+     * @param unsigned {@code true} if the LUT descriptor offset is unsigned.
+     * @return A new {@link LookupTable}, or {@code null} if the attributes are invalid.
+     */
+    private LookupTable createLUT(StoredValue inBits, Attributes attrs, boolean unsigned) {
+        if (attrs == null)
+            return null;
+        return createLUT(
+                inBits,
+                attrs.getInts(Tag.LUTDescriptor),
+                attrs.getSafeBytes(Tag.LUTData),
+                attrs.bigEndian(),
+                unsigned);
+    }
+
+    /**
+     * Creates a {@link LookupTable} from its core components.
+     *
+     * @param inBits    The bit depth of the input data.
+     * @param desc      The LUT Descriptor attribute (entry count, first value mapped, bits per entry).
+     * @param data      The LUT Data as a byte array.
+     * @param bigEndian {@code true} if the LUT data is big-endian.
+     * @param unsigned  {@code true} if the LUT descriptor offset is unsigned.
+     * @return A new {@link LookupTable}, or {@code null} if the components are invalid.
+     */
+    private LookupTable createLUT(StoredValue inBits, int[] desc, byte[] data, boolean bigEndian, boolean unsigned) {
+        if (desc == null || desc.length != 3 || data == null) {
+            return null;
+        }
+
+        int len = desc[0] == 0 ? 0x10000 : desc[0];
+        int offset = unsigned ? desc[1] & 0xffff : (short) desc[1];
+        int outBits = desc[2];
+
+        if (data.length == len << 1) { // 16-bit LUT data
+            if (outBits > 16) {
+                return null;
+            }
+            if (outBits > 8) {
+                short[] ss = new short[len];
+                if (bigEndian)
+                    for (int i = 0; i < ss.length; i++)
+                        ss[i] = (short) ByteKit.bytesToShortBE(data, i << 1);
+                else
+                    for (int i = 0; i < ss.length; i++)
+                        ss[i] = (short) ByteKit.bytesToShortLE(data, i << 1);
+                return new ShortLookupTable(inBits, outBits, offset, ss);
+            }
+            // If outBits <= 8 but data is 16-bit, assume the useful data is in the low byte.
+            data = halfLength(data, bigEndian ? 1 : 0);
+        }
+
+        if (data.length != len || outBits > 8) {
+            return null;
+        }
+        return new ByteLookupTable(inBits, outBits, offset, data);
+    }
+
+    /**
+     * Calculates the integer base-2 logarithm of a value, which is equivalent to finding the position of the most
+     * significant bit.
+     *
+     * @param value The input value.
+     * @return The floor of log2(value).
+     */
+    private static int log2(int value) {
+        return 31 - Integer.numberOfLeadingZeros(value);
+    }
+
+    /**
+     * Creates a copy of a LUT descriptor array with the offset reset to zero.
+     *
+     * @param desc The original LUT descriptor array.
+     * @return A new LUT descriptor array with the offset at index 1 set to 0.
+     */
+    private int[] resetOffset(int[] desc) {
+        if (desc[1] == 0)
+            return desc;
+        int[] copy = desc.clone();
+        copy[1] = 0;
+        return copy;
     }
 
 }

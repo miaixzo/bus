@@ -138,8 +138,6 @@ public class RegistryChange<T extends Assets> implements Change<T> {
 
     /**
      * Registry mutation kinds that can produce a change notification.
-     *
-     * @author Kimi Liu
      */
     public enum Action {
         /**

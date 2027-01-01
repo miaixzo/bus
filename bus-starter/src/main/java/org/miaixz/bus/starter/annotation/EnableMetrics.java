@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.metrics.MetricsConfiguration;
 
@@ -34,7 +34,7 @@ import org.miaixz.bus.starter.metrics.MetricsConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-@Import({ MetricsConfiguration.class })
+@ImportAutoConfiguration(MetricsConfiguration.class)
 public @interface EnableMetrics {
 
 }

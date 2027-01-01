@@ -61,6 +61,16 @@ final class MacGraphicsCard extends AbstractGraphicsCard {
     }
 
     /**
+     * Creates the stats session.
+     *
+     * @return the create stats session result
+     */
+    @Override
+    public GpuStats createStatsSession() {
+        return new MacGpuStats(IS_APPLE_SILICON, getName());
+    }
+
+    /**
      * public method used by {@link AbstractHardwareAbstractionLayer} to access the graphics cards.
      *
      * @return List of {@link MacGraphicsCard} objects.
@@ -101,7 +111,7 @@ final class MacGraphicsCard extends AbstractGraphicsCard {
                     deviceId = split[1].trim();
                 } else if (prefix.equals("vendor")) {
                     vendor = split[1].trim();
-                } else if (prefix.contains("version") || prefix.contains("revision")) {
+                } else if (prefix.contains("version") || prefix.contains("revision") || prefix.startsWith("metal")) {
                     versionInfoList.add(line.trim());
                 } else if (prefix.startsWith("vram")) {
                     vram = Parsing.parseDecimalMemorySizeToBinary(split[1].trim());
@@ -132,16 +142,6 @@ final class MacGraphicsCard extends AbstractGraphicsCard {
             return SysctlKit.sysctl("hw.memsize", 0L);
         }
         return parsedVram;
-    }
-
-    /**
-     * Creates the stats session.
-     *
-     * @return the create stats session result
-     */
-    @Override
-    public GpuStats createStatsSession() {
-        return new MacGpuStats(IS_APPLE_SILICON, getName());
     }
 
 }

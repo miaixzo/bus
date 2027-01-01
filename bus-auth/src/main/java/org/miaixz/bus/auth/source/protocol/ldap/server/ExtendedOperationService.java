@@ -72,73 +72,6 @@ public class ExtendedOperationService {
     }
 
     /**
-     * Correlates one externally produced ExtendedResponse and preserves failure classification.
-     *
-     * @param messageId request identifier
-     * @param outcome   external store outcome
-     * @param thrown    asynchronous store failure
-     * @return complete Extended outcome
-     */
-    private static Outcome<LdapMessage> map(
-            final int messageId,
-            final Outcome<ExtendedResponse> outcome,
-            final Throwable thrown) {
-        if (thrown != null || outcome == null) {
-            return Outcome.failed(failure("LDAP Extended directory store failed"));
-        }
-        return switch (outcome) {
-            case Outcome.Succeeded<ExtendedResponse> succeeded -> succeeded.value() == null
-                    ? Outcome.failed(failure("LDAP Extended directory store returned no response"))
-                    : Outcome.succeeded(new LdapMessage(messageId, succeeded.value(), List.of()));
-            case Outcome.Rejected<ExtendedResponse> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<ExtendedResponse> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        };
-    }
-
-    /**
-     * Creates one local ExtendedResponse with an absent response value.
-     *
-     * @param messageId    request identifier
-     * @param code         standard LDAP result code
-     * @param responseName known response OID, or {@code null} when none can be selected
-     * @return successful outcome carrying the formal response
-     */
-    private static Outcome<LdapMessage> local(
-            final int messageId,
-            final LdapResultCode code,
-            final String responseName) {
-        final String diagnostic = code.equals(LdapResultCode.SUCCESS) ? Normal.EMPTY
-                : "The LDAP Extended operation was not accepted.";
-        final LdapResult result = new LdapResult(code, new DistinguishedName(Normal.EMPTY), diagnostic,
-                Optional.empty());
-        final ExtendedResponse response = new ExtendedResponse(result, Optional.ofNullable(responseName),
-                Optional.empty());
-        return Outcome.succeeded(new LdapMessage(Math.max(0, messageId), response, List.of()));
-    }
-
-    /**
-     * Creates a safe operational failure.
-     *
-     * @param description fixed non-sensitive description
-     * @return closed failure
-     */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates an already completed stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Returns the StartTLS protocol response or delegates another Extended request to the external store.
      * <p>
      * A successful StartTLS response only authorizes the external connection adapter to begin TLS negotiation after
@@ -184,6 +117,73 @@ public class ExtendedOperationService {
             return completed(Outcome.failed(failure("LDAP Extended directory store returned no stage")));
         }
         return stage.handle((outcome, thrown) -> map(message.messageId(), outcome, thrown));
+    }
+
+    /**
+     * Creates an already completed stage.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a safe operational failure.
+     *
+     * @param description fixed non-sensitive description
+     * @return closed failure
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Creates one local ExtendedResponse with an absent response value.
+     *
+     * @param messageId    request identifier
+     * @param code         standard LDAP result code
+     * @param responseName known response OID, or {@code null} when none can be selected
+     * @return successful outcome carrying the formal response
+     */
+    private static Outcome<LdapMessage> local(
+            final int messageId,
+            final LdapResultCode code,
+            final String responseName) {
+        final String diagnostic = code.equals(LdapResultCode.SUCCESS) ? Normal.EMPTY
+                : "The LDAP Extended operation was not accepted.";
+        final LdapResult result = new LdapResult(code, new DistinguishedName(Normal.EMPTY), diagnostic,
+                Optional.empty());
+        final ExtendedResponse response = new ExtendedResponse(result, Optional.ofNullable(responseName),
+                Optional.empty());
+        return Outcome.succeeded(new LdapMessage(Math.max(0, messageId), response, List.of()));
+    }
+
+    /**
+     * Correlates one externally produced ExtendedResponse and preserves failure classification.
+     *
+     * @param messageId request identifier
+     * @param outcome   external store outcome
+     * @param thrown    asynchronous store failure
+     * @return complete Extended outcome
+     */
+    private static Outcome<LdapMessage> map(
+            final int messageId,
+            final Outcome<ExtendedResponse> outcome,
+            final Throwable thrown) {
+        if (thrown != null || outcome == null) {
+            return Outcome.failed(failure("LDAP Extended directory store failed"));
+        }
+        return switch (outcome) {
+            case Outcome.Succeeded<ExtendedResponse> succeeded -> succeeded.value() == null
+                    ? Outcome.failed(failure("LDAP Extended directory store returned no response"))
+                    : Outcome.succeeded(new LdapMessage(messageId, succeeded.value(), List.of()));
+            case Outcome.Rejected<ExtendedResponse> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<ExtendedResponse> failed -> Outcome.failed(failed.failure());
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        };
     }
 
     /**

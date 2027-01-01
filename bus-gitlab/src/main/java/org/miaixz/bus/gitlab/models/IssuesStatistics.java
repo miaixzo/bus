@@ -49,6 +49,28 @@ public class IssuesStatistics implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
+     * Returns the counts.
+     *
+     * @return the result
+     */
+
+    @JsonIgnore
+    public Counts getCounts() {
+        return (statistics != null ? statistics.counts : null);
+    }
+
+    /**
      * Returns the statistics.
      *
      * @return the result
@@ -69,31 +91,7 @@ public class IssuesStatistics implements Serializable {
     }
 
     /**
-     * Returns the counts.
-     *
-     * @return the result
-     */
-
-    @JsonIgnore
-    public Counts getCounts() {
-        return (statistics != null ? statistics.counts : null);
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
-    }
-
-    /**
-     * The statistics class.
-     *
-     * @author Kimi Liu
+     * Contains the issue counts returned by the GitLab issue statistics endpoint.
      */
     public static class Statistics implements Serializable {
 
@@ -135,9 +133,7 @@ public class IssuesStatistics implements Serializable {
     }
 
     /**
-     * The counts class.
-     *
-     * @author Kimi Liu
+     * Reports the total, closed, and opened issue counts.
      */
     public static class Counts implements Serializable {
 
@@ -177,16 +173,6 @@ public class IssuesStatistics implements Serializable {
         }
 
         /**
-         * Sets the all.
-         *
-         * @param all the all value
-         */
-
-        public void setAll(Integer all) {
-            this.all = all;
-        }
-
-        /**
          * Returns the closed.
          *
          * @return the result
@@ -197,16 +183,6 @@ public class IssuesStatistics implements Serializable {
         }
 
         /**
-         * Sets the closed.
-         *
-         * @param closed the closed value
-         */
-
-        public void setClosed(Integer closed) {
-            this.closed = closed;
-        }
-
-        /**
          * Returns the opened.
          *
          * @return the result
@@ -214,6 +190,26 @@ public class IssuesStatistics implements Serializable {
 
         public Integer getOpened() {
             return opened;
+        }
+
+        /**
+         * Sets the all.
+         *
+         * @param all the all value
+         */
+
+        public void setAll(Integer all) {
+            this.all = all;
+        }
+
+        /**
+         * Sets the closed.
+         *
+         * @param closed the closed value
+         */
+
+        public void setClosed(Integer closed) {
+            this.closed = closed;
         }
 
         /**

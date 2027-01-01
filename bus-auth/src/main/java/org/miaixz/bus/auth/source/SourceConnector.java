@@ -49,8 +49,6 @@ public sealed interface SourceConnector<K, R extends Registry<K, ?>> extends Reg
 
     /**
      * Receives the two supported Source connector families without runtime type inspection.
-     *
-     * @author Kimi Liu
      */
     interface Visitor {
 

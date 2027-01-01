@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.limiter.magic.annotation.Downgrade;
 import org.miaixz.bus.limiter.magic.annotation.Hotspot;
@@ -41,7 +41,7 @@ import org.miaixz.bus.starter.limiter.LimiterConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-@Import(LimiterConfiguration.class)
+@ImportAutoConfiguration(LimiterConfiguration.class)
 public @interface EnableLimiter {
 
 }

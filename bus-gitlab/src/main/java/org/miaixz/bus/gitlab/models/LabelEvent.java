@@ -81,123 +81,14 @@ public class LabelEvent implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the user.
-     *
-     * @return the result
-     */
-
-    public User getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the user.
-     *
-     * @param user the user value
-     */
-
-    public void setUser(User user) {
-        this.user = user;
-    }
-
-    /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public String getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(String createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the resource type.
-     *
-     * @return the result
-     */
-
-    public ResourceType getResourceType() {
-        return resourceType;
-    }
-
-    /**
-     * Sets the resource type.
-     *
-     * @param resourceType the resource type value
-     */
-
-    public void setResourceType(ResourceType resourceType) {
-        this.resourceType = resourceType;
-    }
-
-    /**
-     * Returns the resource id.
-     *
-     * @return the result
-     */
-
-    public Long getResourceId() {
-        return resourceId;
-    }
-
-    /**
-     * Sets the resource id.
-     *
-     * @param resourceId the resource id value
-     */
-
-    public void setResourceId(Long resourceId) {
-        this.resourceId = resourceId;
-    }
-
-    /**
-     * Returns the label.
-     *
-     * @return the result
-     */
-
-    public Label getLabel() {
-        return label;
-    }
-
-    /**
-     * Sets the label.
-     *
-     * @param label the label value
-     */
-
-    public void setLabel(Label label) {
-        this.label = label;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -211,6 +102,66 @@ public class LabelEvent implements Serializable {
     }
 
     /**
+     * Returns the created at.
+     *
+     * @return the result
+     */
+
+    public String getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the label.
+     *
+     * @return the result
+     */
+
+    public Label getLabel() {
+        return label;
+    }
+
+    /**
+     * Returns the resource id.
+     *
+     * @return the result
+     */
+
+    public Long getResourceId() {
+        return resourceId;
+    }
+
+    /**
+     * Returns the resource type.
+     *
+     * @return the result
+     */
+
+    public ResourceType getResourceType() {
+        return resourceType;
+    }
+
+    /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public User getUser() {
+        return user;
+    }
+
+    /**
      * Sets the action.
      *
      * @param action the action value
@@ -221,20 +172,67 @@ public class LabelEvent implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the created at.
      *
-     * @return the result
+     * @param createdAt the created at value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setCreatedAt(String createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the label.
+     *
+     * @param label the label value
+     */
+
+    public void setLabel(Label label) {
+        this.label = label;
+    }
+
+    /**
+     * Sets the resource id.
+     *
+     * @param resourceId the resource id value
+     */
+
+    public void setResourceId(Long resourceId) {
+        this.resourceId = resourceId;
+    }
+
+    /**
+     * Sets the resource type.
+     *
+     * @param resourceType the resource type value
+     */
+
+    public void setResourceType(ResourceType resourceType) {
+        this.resourceType = resourceType;
+    }
+
+    /**
+     * Sets the user.
+     *
+     * @param user the user value
+     */
+
+    public void setUser(User user) {
+        this.user = user;
     }
 
     /**
      * Enum to use for specifying the label event resource type.
-     *
-     * @author Kimi Liu
      */
     public enum ResourceType {
 
@@ -258,6 +256,17 @@ public class LabelEvent implements Serializable {
                 true, true);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -277,17 +286,6 @@ public class LabelEvent implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

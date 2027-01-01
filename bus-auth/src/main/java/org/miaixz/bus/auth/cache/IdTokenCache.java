@@ -70,19 +70,6 @@ public class IdTokenCache extends AuthCache<IdTokenCache.Entry> {
     }
 
     /**
-     * Derives a Source-isolated SHA-256 key without retaining the compact token.
-     *
-     * @param sourceId       exact Source identifier
-     * @param compactIdToken compact serialized ID Token
-     * @return irreversible Source-isolated token digest
-     */
-    public static String key(final String sourceId, final String compactIdToken) {
-        return Builder.sha256Hex(
-                Assert.notBlank(sourceId, "ID Token Source id must not be blank") + Symbol.C_NUL + PURPOSE
-                        + Symbol.C_NUL + Assert.notBlank(compactIdToken, "Compact ID Token must not be blank"));
-    }
-
-    /**
      * Creates a binding, accepting only an exactly equal existing value as idempotent success.
      *
      * @param digest irreversible ID Token digest
@@ -106,6 +93,19 @@ public class IdTokenCache extends AuthCache<IdTokenCache.Entry> {
     }
 
     /**
+     * Derives a Source-isolated SHA-256 key without retaining the compact token.
+     *
+     * @param sourceId       exact Source identifier
+     * @param compactIdToken compact serialized ID Token
+     * @return irreversible Source-isolated token digest
+     */
+    public static String key(final String sourceId, final String compactIdToken) {
+        return Builder.sha256Hex(
+                Assert.notBlank(sourceId, "ID Token Source id must not be blank") + Symbol.C_NUL + PURPOSE
+                        + Symbol.C_NUL + Assert.notBlank(compactIdToken, "Compact ID Token must not be blank"));
+    }
+
+    /**
      * Revokes one issued ID Token binding.
      *
      * @param digest irreversible ID Token digest
@@ -122,7 +122,6 @@ public class IdTokenCache extends AuthCache<IdTokenCache.Entry> {
      * @param consumerId relying-party consumer identifier
      * @param subject    issued wire subject
      * @param sessionId  optional issued Session identifier
-     * @author Kimi Liu
      */
     public record Entry(String sourceId, String consumerId, String subject, Optional<String> sessionId)
             implements Serializable {

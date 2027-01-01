@@ -71,28 +71,6 @@ public class EndSessionClient {
     }
 
     /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic text
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a completed asynchronous result.
-     *
-     * @param <T>     success value type
-     * @param outcome completed outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Encodes an RP-Initiated Logout request into an absolute user-agent URL.
      *
      * @param request standard end-session request
@@ -118,6 +96,28 @@ public class EndSessionClient {
             return completed(
                     Outcome.rejected(failure(ErrorCode._400, "OpenID Connect end-session request encoding failed")));
         }
+    }
+
+    /**
+     * Creates a completed asynchronous result.
+     *
+     * @param <T>     success value type
+     * @param outcome completed outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a non-sensitive framework failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic text
+     * @return closed failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
 }

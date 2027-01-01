@@ -65,25 +65,6 @@ public class PatternMatcher {
     }
 
     /**
-     * Checks if the day-of-month field matches, with special handling for 'L' (last day).
-     *
-     * @param matcher    The {@link PartMatcher} for the day-of-month.
-     * @param dayOfMonth The day of the month to check.
-     * @param month      The month (1-12).
-     * @param isLeapYear Whether the year is a leap year.
-     * @return {@code true} if it matches, {@code false} otherwise.
-     */
-    private static boolean matchDayOfMonth(
-            final PartMatcher matcher,
-            final int dayOfMonth,
-            final int month,
-            final boolean isLeapYear) {
-        return ((matcher instanceof DayOfMonthMatcher)
-                ? ((DayOfMonthMatcher) matcher).match(dayOfMonth, month, isLeapYear)
-                : matcher.test(dayOfMonth));
-    }
-
-    /**
      * Gets the {@link PartMatcher} for the specified cron expression part.
      *
      * @param part The cron expression part.
@@ -111,6 +92,111 @@ public class PatternMatcher {
      */
     public boolean matchWeek(final int dayOfWeekValue) {
         return get(Part.DAY_OF_WEEK).test(dayOfWeekValue);
+    }
+
+    /**
+     * Calculates the next matching date and time. The algorithm starts from the highest field (year) and works its way
+     * down:
+     * <ul>
+     * <li>If a field's next value is the same, move to the next lower field.</li>
+     * <li>If a field's next value is greater than the current value, reset all lower fields to their minimums.</li>
+     * <li>If a field's next value is less than the current value (a rollover), go back to the previous higher field and
+     * get its next value.</li>
+     * </ul>
+     *
+     * <pre>
+     *        SECOND MINUTE HOUR DAY_OF_MONTH MONTH DAY_OF_WEEK YEAR
+     *     Lower &lt;------------------------------------------&gt; Higher
+     * </pre>
+     *
+     * @param values The current time fields: {second, minute, hour, dayOfMonth, month, dayOfWeek, year}. This array
+     *               will be modified.
+     * @param zone   The time zone.
+     * @return A Calendar for the next match with milliseconds set to zero, or null if no matching year remains.
+     */
+    public Calendar nextMatchAfter(final int[] values, final TimeZone zone) {
+        final int[] newValues = nextMatchValuesAfter(values);
+        if (null == newValues) {
+            return null;
+        }
+
+        final Calendar calendar = Calendar.getInstance(zone);
+        calendar.set(Calendar.MILLISECOND, 0);
+
+        for (int i = 0; i < newValues.length; i++) {
+
+            if (i != Part.DAY_OF_WEEK.ordinal()) {
+                setValue(calendar, Part.of(i), newValues[i]);
+            }
+        }
+
+        return calendar;
+    }
+
+    /**
+     * Returns a string representation of this {@code PatternMatcher}.
+     *
+     * @return a string representation of this {@code PatternMatcher}
+     */
+    @Override
+    public String toString() {
+        return StringKit.format("""
+                	SECOND      : {}
+                	MINUTE      : {}
+                	HOUR        : {}
+                	DAY_OF_MONTH: {}
+                	MONTH       : {}
+                	DAY_OF_WEEK : {}
+                	YEAR        : {}
+                """, (Object[]) this.matchers);
+    }
+
+    /**
+     * Gets the minimum value for a given part based on its matcher.
+     *
+     * @param part The {@link Part}.
+     * @return The minimum value.
+     */
+    private int getMin(final Part part) {
+        final PartMatcher matcher = get(part);
+
+        if (matcher instanceof AlwaysTrueMatcher) {
+            // If it matches all, the minimum is the field's absolute minimum.
+            return part.getMin();
+        } else if (matcher instanceof BoolArrayMatcher) {
+            // Get the minimum value defined by the user in the expression.
+            return ((BoolArrayMatcher) matcher).getMinValue();
+        } else {
+            // Should not happen with current matcher types.
+            throw new IllegalArgumentException("Invalid matcher: " + matcher.getClass().getName());
+        }
+    }
+
+    /**
+     * Gets the next matching value for a specific part. The result can be:
+     * <ul>
+     * <li>Greater than the original value: The part is updated, and lower parts will be reset to their minimums.</li>
+     * <li>Less than the original value: The part has rolled over to its minimum, and the next higher part needs to be
+     * incremented.</li>
+     * <li>Equal to the original value: The part matches, and the next lower part should be checked.</li>
+     * </ul>
+     *
+     * @param newValues   The time fields array.
+     * @param partOrdinal The ordinal of the part to check.
+     * @param plusValue   The value to add to the current field value before finding the next match (0 or 1).
+     * @return The next matching value.
+     */
+    private int getNextMatch(final int[] newValues, final int partOrdinal, final int plusValue) {
+        final PartMatcher matcher = get(Part.of(partOrdinal));
+        final int value = newValues[partOrdinal] + plusValue;
+
+        if (matcher instanceof DayOfMonthMatcher) {
+            final boolean isLeapYear = DateKit.isLeapYear(newValues[Part.YEAR.ordinal()]);
+            final int month = newValues[Part.MONTH.ordinal()];
+            return ((DayOfMonthMatcher) matcher).nextAfter(value, month, isLeapYear);
+        }
+
+        return matcher.nextAfter(value);
     }
 
     /**
@@ -143,38 +229,22 @@ public class PatternMatcher {
     }
 
     /**
-     * Calculates the next matching date and time. The algorithm starts from the highest field (year) and works its way
-     * down:
-     * <ul>
-     * <li>If a field's next value is the same, move to the next lower field.</li>
-     * <li>If a field's next value is greater than the current value, reset all lower fields to their minimums.</li>
-     * <li>If a field's next value is less than the current value (a rollover), go back to the previous higher field and
-     * get its next value.</li>
-     * </ul>
+     * Checks if the day-of-month field matches, with special handling for 'L' (last day).
      *
-     * <pre>
-     *        SECOND MINUTE HOUR DAY_OF_MONTH MONTH DAY_OF_WEEK YEAR
-     *     Lower &lt;------------------------------------------&gt; Higher
-     * </pre>
-     *
-     * @param values The current time fields: {second, minute, hour, dayOfMonth, month, dayOfWeek, year}. This array
-     *               will be modified.
-     * @param zone   The time zone.
-     * @return A {@link Calendar} instance for the next match, with milliseconds set to 0.
+     * @param matcher    The {@link PartMatcher} for the day-of-month.
+     * @param dayOfMonth The day of the month to check.
+     * @param month      The month (1-12).
+     * @param isLeapYear Whether the year is a leap year.
+     * @return {@code true} if it matches, {@code false} otherwise.
      */
-    public Calendar nextMatchAfter(final int[] values, final TimeZone zone) {
-        final Calendar calendar = Calendar.getInstance(zone);
-        calendar.set(Calendar.MILLISECOND, 0);
-
-        final int[] newValues = nextMatchValuesAfter(values);
-        for (int i = 0; i < newValues.length; i++) {
-            // Day of week is not set directly, it's a result of the other fields.
-            if (i != Part.DAY_OF_WEEK.ordinal()) {
-                setValue(calendar, Part.of(i), newValues[i]);
-            }
-        }
-
-        return calendar;
+    private static boolean matchDayOfMonth(
+            final PartMatcher matcher,
+            final int dayOfMonth,
+            final int month,
+            final boolean isLeapYear) {
+        return ((matcher instanceof DayOfMonthMatcher)
+                ? ((DayOfMonthMatcher) matcher).match(dayOfMonth, month, isLeapYear)
+                : matcher.test(dayOfMonth));
     }
 
     /**
@@ -188,16 +258,15 @@ public class PatternMatcher {
      * </ul>
      *
      * @param values The current time fields: {second, minute, hour, dayOfMonth, month, dayOfWeek, year}.
-     * @return The array of next matching time values.
+     * @return The array of next matching time values, or null if no matching year remains.
      */
     private int[] nextMatchValuesAfter(final int[] values) {
         int i = Part.YEAR.ordinal();
-        int nextValue = 0;
 
-        // Find the first field from right to left that needs to be changed.
+        int nextValue = 0;
         while (i >= 0) {
             if (i == Part.DAY_OF_WEEK.ordinal()) {
-                // Day of week is not part of the calculation.
+
                 i--;
                 continue;
             }
@@ -205,32 +274,31 @@ public class PatternMatcher {
             nextValue = getNextMatch(values, i, 0);
 
             if (nextValue > values[i]) {
-                // This field has a new value, so we can stop and reset lower fields.
+
                 values[i] = nextValue;
                 i--;
                 break;
             } else if (nextValue < values[i]) {
-                // The next value for this field has rolled over, so we need to increment the next higher field.
+
                 i++;
-                nextValue = -1; // Mark as needing to backtrack.
+                nextValue = -1;
                 break;
             }
 
-            // The value for this field is unchanged, so check the next lower field.
             i--;
         }
 
-        // If we need to backtrack, find the next field to increment.
         if (-1 == nextValue) {
             while (i <= Part.YEAR.ordinal()) {
                 if (i == Part.DAY_OF_WEEK.ordinal()) {
+
                     i++;
                     continue;
                 }
 
                 nextValue = getNextMatch(values, i, 1);
 
-                if (nextValue > values[i]) {
+                if (nextValue > values[i] && nextValue <= getMax(values, i)) {
                     values[i] = nextValue;
                     i--;
                     break;
@@ -239,36 +307,13 @@ public class PatternMatcher {
             }
         }
 
-        // Reset all lower fields to their minimum valid values.
-        setToMin(values, i);
-        return values;
-    }
+        if (i > Part.YEAR.ordinal()) {
 
-    /**
-     * Gets the next matching value for a specific part. The result can be:
-     * <ul>
-     * <li>Greater than the original value: The part is updated, and lower parts will be reset to their minimums.</li>
-     * <li>Less than the original value: The part has rolled over to its minimum, and the next higher part needs to be
-     * incremented.</li>
-     * <li>Equal to the original value: The part matches, and the next lower part should be checked.</li>
-     * </ul>
-     *
-     * @param newValues   The time fields array.
-     * @param partOrdinal The ordinal of the part to check.
-     * @param plusValue   The value to add to the current field value before finding the next match (0 or 1).
-     * @return The next matching value.
-     */
-    private int getNextMatch(final int[] newValues, final int partOrdinal, final int plusValue) {
-        final PartMatcher matcher = get(Part.of(partOrdinal));
-        final int value = newValues[partOrdinal] + plusValue;
-
-        if (matcher instanceof DayOfMonthMatcher) {
-            final boolean isLeapYear = DateKit.isLeapYear(newValues[Part.YEAR.ordinal()]);
-            final int month = newValues[Part.MONTH.ordinal()];
-            return ((DayOfMonthMatcher) matcher).nextAfter(value, month, isLeapYear);
+            return null;
         }
 
-        return matcher.nextAfter(value);
+        setToMin(values, i);
+        return values;
     }
 
     /**
@@ -292,27 +337,6 @@ public class PatternMatcher {
             }
 
             values[i] = getMin(part);
-        }
-    }
-
-    /**
-     * Gets the minimum value for a given part based on its matcher.
-     *
-     * @param part The {@link Part}.
-     * @return The minimum value.
-     */
-    private int getMin(final Part part) {
-        final PartMatcher matcher = get(part);
-
-        if (matcher instanceof AlwaysTrueMatcher) {
-            // If it matches all, the minimum is the field's absolute minimum.
-            return part.getMin();
-        } else if (matcher instanceof BoolArrayMatcher) {
-            // Get the minimum value defined by the user in the expression.
-            return ((BoolArrayMatcher) matcher).getMinValue();
-        } else {
-            // Should not happen with current matcher types.
-            throw new IllegalArgumentException("Invalid matcher: " + matcher.getClass().getName());
         }
     }
 
@@ -343,17 +367,21 @@ public class PatternMatcher {
         return calendar;
     }
 
-    @Override
-    public String toString() {
-        return StringKit.format("""
-                	SECOND      : {}
-                	MINUTE      : {}
-                	HOUR        : {}
-                	DAY_OF_MONTH: {}
-                	MONTH       : {}
-                	DAY_OF_WEEK : {}
-                	YEAR        : {}
-                """, (Object[]) this.matchers);
+    /**
+     * Returns the maximum valid field value for the selected month and year.
+     *
+     * @param values      the current second-to-year field values
+     * @param partOrdinal the ordinal of the field being advanced
+     * @return the maximum valid field value
+     */
+    private static int getMax(final int[] values, final int partOrdinal) {
+        final Part part = Part.of(partOrdinal);
+        return switch (part) {
+            case DAY_OF_MONTH -> java.time.YearMonth.of(values[Part.YEAR.ordinal()], values[Part.MONTH.ordinal()])
+                    .lengthOfMonth();
+            case YEAR -> Integer.MAX_VALUE;
+            default -> part.getMax();
+        };
     }
 
 }

@@ -55,6 +55,16 @@ public class Contributor extends AbstractUser<Contributor> {
     }
 
     /**
+     * Returns the additions.
+     *
+     * @return the result
+     */
+
+    public Integer getAdditions() {
+        return additions;
+    }
+
+    /**
      * Returns the commits.
      *
      * @return the result
@@ -65,23 +75,13 @@ public class Contributor extends AbstractUser<Contributor> {
     }
 
     /**
-     * Sets the commits.
-     *
-     * @param commits the commits value
-     */
-
-    public void setCommits(Integer commits) {
-        this.commits = commits;
-    }
-
-    /**
-     * Returns the additions.
+     * Returns the deletions.
      *
      * @return the result
      */
 
-    public Integer getAdditions() {
-        return additions;
+    public Integer getDeletions() {
+        return deletions;
     }
 
     /**
@@ -95,13 +95,13 @@ public class Contributor extends AbstractUser<Contributor> {
     }
 
     /**
-     * Returns the deletions.
+     * Sets the commits.
      *
-     * @return the result
+     * @param commits the commits value
      */
 
-    public Integer getDeletions() {
-        return deletions;
+    public void setCommits(Integer commits) {
+        this.commits = commits;
     }
 
     /**

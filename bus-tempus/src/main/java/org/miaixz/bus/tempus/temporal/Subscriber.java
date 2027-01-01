@@ -30,9 +30,12 @@ package org.miaixz.bus.tempus.temporal;
 public interface Subscriber extends AutoCloseable {
 
     /**
-     * Starts the subscriber component.
+     * Closes this subscriber component by delegating to {@link #shutdown()}.
      */
-    void start();
+    @Override
+    default void close() {
+        shutdown();
+    }
 
     /**
      * Shuts down the subscriber component.
@@ -40,11 +43,8 @@ public interface Subscriber extends AutoCloseable {
     void shutdown();
 
     /**
-     * Closes this subscriber component by delegating to {@link #shutdown()}.
+     * Starts the subscriber component.
      */
-    @Override
-    default void close() {
-        shutdown();
-    }
+    void start();
 
 }

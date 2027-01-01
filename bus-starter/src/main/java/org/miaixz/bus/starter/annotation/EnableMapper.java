@@ -23,7 +23,7 @@ import java.lang.annotation.*;
 
 import org.mybatis.spring.mapper.MapperFactoryBean;
 import org.springframework.beans.factory.support.BeanNameGenerator;
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.starter.mapper.MapperConfiguration;
@@ -42,15 +42,18 @@ import org.miaixz.bus.starter.mapper.MapperConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-@Import(MapperConfiguration.class)
+@ImportAutoConfiguration(MapperConfiguration.class)
 public @interface EnableMapper {
 
     /**
-     * Alias for the {@link #basePackage()} attribute. Allows for more concise annotation usage.
+     * This property specifies the annotation that the scanner will search for.
+     * <p>
+     * The scanner will register all interfaces in the base package that have this annotation. Note that this can be
+     * combined with {@code markerInterface}.
      *
-     * @return An array of base packages to scan.
+     * @return The annotation class to scan for.
      */
-    String[] value() default {};
+    Class<? extends Annotation> annotationClass() default Annotation.class;
 
     /**
      * Base packages to scan for MyBatis interfaces.
@@ -71,21 +74,11 @@ public @interface EnableMapper {
     Class<?>[] basePackageClasses() default {};
 
     /**
-     * The {@link BeanNameGenerator} class to be used for naming detected components in the Spring container.
+     * Specifies a custom {@link MapperFactoryBean} to return a MyBatis proxy as a Spring bean.
      *
-     * @return The {@link BeanNameGenerator} class.
+     * @return The custom {@link MapperFactoryBean} class.
      */
-    Class<? extends BeanNameGenerator> nameGenerator() default BeanNameGenerator.class;
-
-    /**
-     * This property specifies the annotation that the scanner will search for.
-     * <p>
-     * The scanner will register all interfaces in the base package that have this annotation. Note that this can be
-     * combined with {@code markerInterface}.
-     *
-     * @return The annotation class to scan for.
-     */
-    Class<? extends Annotation> annotationClass() default Annotation.class;
+    Class<? extends MapperFactoryBean> factoryBean() default MapperFactoryBean.class;
 
     /**
      * This property specifies the parent interface that the scanner will search for.
@@ -98,12 +91,11 @@ public @interface EnableMapper {
     Class<?> markerInterface() default Class.class;
 
     /**
-     * Specifies which {@code SqlSessionTemplate} to use when there are multiple in the Spring context. Usually, this is
-     * only needed when you have multiple data sources.
+     * The {@link BeanNameGenerator} class to be used for naming detected components in the Spring container.
      *
-     * @return The bean name of the {@code SqlSessionTemplate}.
+     * @return The {@link BeanNameGenerator} class.
      */
-    String sqlSessionTemplateRef() default Normal.EMPTY;
+    Class<? extends BeanNameGenerator> nameGenerator() default BeanNameGenerator.class;
 
     /**
      * Specifies which {@code SqlSessionFactory} to use when there are multiple in the Spring context. Usually, this is
@@ -114,10 +106,18 @@ public @interface EnableMapper {
     String sqlSessionFactoryRef() default Normal.EMPTY;
 
     /**
-     * Specifies a custom {@link MapperFactoryBean} to return a MyBatis proxy as a Spring bean.
+     * Specifies which {@code SqlSessionTemplate} to use when there are multiple in the Spring context. Usually, this is
+     * only needed when you have multiple data sources.
      *
-     * @return The custom {@link MapperFactoryBean} class.
+     * @return The bean name of the {@code SqlSessionTemplate}.
      */
-    Class<? extends MapperFactoryBean> factoryBean() default MapperFactoryBean.class;
+    String sqlSessionTemplateRef() default Normal.EMPTY;
+
+    /**
+     * Alias for the {@link #basePackage()} attribute. Allows for more concise annotation usage.
+     *
+     * @return An array of base packages to scan.
+     */
+    String[] value() default {};
 
 }

@@ -50,6 +50,17 @@ public class LengthFinder extends TextFinder {
     }
 
     /**
+     * Returns the end position, which is the same as the start position for fixed-length segments.
+     *
+     * @param start The start position.
+     * @return The end position (same as start).
+     */
+    @Override
+    public int end(final int start) {
+        return start;
+    }
+
+    /**
      * Calculates the start position based on the fixed length offset.
      *
      * @param from The starting position for the calculation.
@@ -72,17 +83,6 @@ public class LengthFinder extends TextFinder {
             }
         }
         return -1;
-    }
-
-    /**
-     * Returns the end position, which is the same as the start position for fixed-length segments.
-     *
-     * @param start The start position.
-     * @return The end position (same as start).
-     */
-    @Override
-    public int end(final int start) {
-        return start;
     }
 
 }

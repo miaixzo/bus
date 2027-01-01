@@ -103,135 +103,14 @@ public class PipelineEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the object kind.
-     *
-     * @param objectKind the object kind value
-     */
-
-    public void setObjectKind(String objectKind) {
-        if (!OBJECT_KIND.equals(objectKind))
-            throw new RuntimeException(
-                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
-    }
-
-    /**
-     * Returns the object attributes.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public ObjectAttributes getObjectAttributes() {
-        return this.objectAttributes;
-    }
-
-    /**
-     * Sets the object attributes.
-     *
-     * @param objectAttributes the object attributes value
-     */
-
-    public void setObjectAttributes(ObjectAttributes objectAttributes) {
-        this.objectAttributes = objectAttributes;
-    }
-
-    /**
-     * Returns the merge request.
-     *
-     * @return the result
-     */
-
-    public EventMergeRequest getMergeRequest() {
-        return mergeRequest;
-    }
-
-    /**
-     * Sets the merge request.
-     *
-     * @param mergeRequest the merge request value
-     */
-
-    public void setMergeRequest(EventMergeRequest mergeRequest) {
-        this.mergeRequest = mergeRequest;
-    }
-
-    /**
-     * Returns the user.
-     *
-     * @return the result
-     */
-
-    public EventUser getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the user.
-     *
-     * @param user the user value
-     */
-
-    public void setUser(EventUser user) {
-        this.user = user;
-    }
-
-    /**
-     * Returns the project.
-     *
-     * @return the result
-     */
-
-    public EventProject getProject() {
-        return project;
-    }
-
-    /**
-     * Sets the project.
-     *
-     * @param project the project value
-     */
-
-    public void setProject(EventProject project) {
-        this.project = project;
-    }
-
-    /**
-     * Returns the commit.
-     *
-     * @return the result
-     */
-
-    public EventCommit getCommit() {
-        return commit;
-    }
-
-    /**
-     * Sets the commit.
-     *
-     * @param commit the commit value
-     */
-
-    public void setCommit(EventCommit commit) {
-        this.commit = commit;
-    }
-
-    /**
-     * Returns the jobs.
-     *
-     * @return the result
-     */
-
-    public List<Job> getJobs() {
-        return jobs;
-    }
-
-    /**
-     * Sets the jobs.
-     *
-     * @param jobs the jobs value
-     */
-
-    public void setJobs(List<Job> jobs) {
-        this.jobs = jobs;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -245,6 +124,66 @@ public class PipelineEvent extends AbstractEvent {
     }
 
     /**
+     * Returns the commit.
+     *
+     * @return the result
+     */
+
+    public EventCommit getCommit() {
+        return commit;
+    }
+
+    /**
+     * Returns the jobs.
+     *
+     * @return the result
+     */
+
+    public List<Job> getJobs() {
+        return jobs;
+    }
+
+    /**
+     * Returns the merge request.
+     *
+     * @return the result
+     */
+
+    public EventMergeRequest getMergeRequest() {
+        return mergeRequest;
+    }
+
+    /**
+     * Returns the object attributes.
+     *
+     * @return the result
+     */
+
+    public ObjectAttributes getObjectAttributes() {
+        return this.objectAttributes;
+    }
+
+    /**
+     * Returns the project.
+     *
+     * @return the result
+     */
+
+    public EventProject getProject() {
+        return project;
+    }
+
+    /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public EventUser getUser() {
+        return user;
+    }
+
+    /**
      * Sets the builds.
      *
      * @param builds the builds value
@@ -255,20 +194,79 @@ public class PipelineEvent extends AbstractEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the commit.
      *
-     * @return the result
+     * @param commit the commit value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setCommit(EventCommit commit) {
+        this.commit = commit;
+    }
+
+    /**
+     * Sets the jobs.
+     *
+     * @param jobs the jobs value
+     */
+
+    public void setJobs(List<Job> jobs) {
+        this.jobs = jobs;
+    }
+
+    /**
+     * Sets the merge request.
+     *
+     * @param mergeRequest the merge request value
+     */
+
+    public void setMergeRequest(EventMergeRequest mergeRequest) {
+        this.mergeRequest = mergeRequest;
+    }
+
+    /**
+     * Sets the object attributes.
+     *
+     * @param objectAttributes the object attributes value
+     */
+
+    public void setObjectAttributes(ObjectAttributes objectAttributes) {
+        this.objectAttributes = objectAttributes;
+    }
+
+    /**
+     * Sets the object kind.
+     *
+     * @param objectKind the object kind value
+     */
+
+    public void setObjectKind(String objectKind) {
+        if (!OBJECT_KIND.equals(objectKind))
+            throw new RuntimeException(
+                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
+    }
+
+    /**
+     * Sets the project.
+     *
+     * @param project the project value
+     */
+
+    public void setProject(EventProject project) {
+        this.project = project;
+    }
+
+    /**
+     * Sets the user.
+     *
+     * @param user the user value
+     */
+
+    public void setUser(EventUser user) {
+        this.user = user;
     }
 
     /**
      * The object attributes class.
-     *
-     * @author Kimi Liu
      */
     public static class ObjectAttributes {
 
@@ -365,126 +363,6 @@ public class PipelineEvent extends AbstractEvent {
         }
 
         /**
-         * Returns the id.
-         *
-         * @return the result
-         */
-
-        public Long getId() {
-            return id;
-        }
-
-        /**
-         * Sets the id.
-         *
-         * @param id the id value
-         */
-
-        public void setId(Long id) {
-            this.id = id;
-        }
-
-        /**
-         * Returns the iid.
-         *
-         * @return the result
-         */
-
-        public Long getIid() {
-            return iid;
-        }
-
-        /**
-         * Sets the iid.
-         *
-         * @param iid the iid value
-         */
-
-        public void setIid(Long iid) {
-            this.iid = iid;
-        }
-
-        /**
-         * Returns the name.
-         *
-         * @return the result
-         */
-
-        public String getName() {
-            return name;
-        }
-
-        /**
-         * Sets the name.
-         *
-         * @param name the name value
-         */
-
-        public void setName(String name) {
-            this.name = name;
-        }
-
-        /**
-         * Returns the ref.
-         *
-         * @return the result
-         */
-
-        public String getRef() {
-            return ref;
-        }
-
-        /**
-         * Sets the ref.
-         *
-         * @param ref the ref value
-         */
-
-        public void setRef(String ref) {
-            this.ref = ref;
-        }
-
-        /**
-         * Returns the tag.
-         *
-         * @return the result
-         */
-
-        public Boolean getTag() {
-            return tag;
-        }
-
-        /**
-         * Sets the tag.
-         *
-         * @param tag the tag value
-         */
-
-        public void setTag(Boolean tag) {
-            this.tag = tag;
-        }
-
-        /**
-         * Returns the sha.
-         *
-         * @return the result
-         */
-
-        public String getSha() {
-            return sha;
-        }
-
-        /**
-         * Sets the sha.
-         *
-         * @param sha the sha value
-         */
-
-        public void setSha(String sha) {
-            this.sha = sha;
-        }
-
-        /**
          * Returns the before sha.
          *
          * @return the result
@@ -492,96 +370,6 @@ public class PipelineEvent extends AbstractEvent {
 
         public String getBeforeSha() {
             return beforeSha;
-        }
-
-        /**
-         * Sets the before sha.
-         *
-         * @param beforeSha the before sha value
-         */
-
-        public void setBeforeSha(String beforeSha) {
-            this.beforeSha = beforeSha;
-        }
-
-        /**
-         * Returns the source.
-         *
-         * @return the result
-         */
-
-        public String getSource() {
-            return source;
-        }
-
-        /**
-         * Sets the source.
-         *
-         * @param source the source value
-         */
-
-        public void setSource(String source) {
-            this.source = source;
-        }
-
-        /**
-         * Returns the status.
-         *
-         * @return the result
-         */
-
-        public String getStatus() {
-            return status;
-        }
-
-        /**
-         * Sets the status.
-         *
-         * @param status the status value
-         */
-
-        public void setStatus(String status) {
-            this.status = status;
-        }
-
-        /**
-         * Returns the detailed status.
-         *
-         * @return the result
-         */
-
-        public String getDetailedStatus() {
-            return detailedStatus;
-        }
-
-        /**
-         * Sets the detailed status.
-         *
-         * @param detailedStatus the detailed status value
-         */
-
-        public void setDetailedStatus(String detailedStatus) {
-            this.detailedStatus = detailedStatus;
-        }
-
-        /**
-         * Returns the stages.
-         *
-         * @return the result
-         */
-
-        public List<String> getStages() {
-            return stages;
-        }
-
-        /**
-         * Sets the stages.
-         *
-         * @param stages the stages value
-         */
-
-        public void setStages(List<String> stages) {
-            this.stages = stages;
         }
 
         /**
@@ -595,33 +383,13 @@ public class PipelineEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the created at.
-         *
-         * @param createdAt the created at value
-         */
-
-        public void setCreatedAt(Date createdAt) {
-            this.createdAt = createdAt;
-        }
-
-        /**
-         * Returns the finished at.
+         * Returns the detailed status.
          *
          * @return the result
          */
 
-        public Date getFinishedAt() {
-            return finishedAt;
-        }
-
-        /**
-         * Sets the finished at.
-         *
-         * @param finishedAt the finished at value
-         */
-
-        public void setFinishedAt(Date finishedAt) {
-            this.finishedAt = finishedAt;
+        public String getDetailedStatus() {
+            return detailedStatus;
         }
 
         /**
@@ -635,13 +403,43 @@ public class PipelineEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the duration.
+         * Returns the finished at.
          *
-         * @param duration the duration value
+         * @return the result
          */
 
-        public void setDuration(Integer duration) {
-            this.duration = duration;
+        public Date getFinishedAt() {
+            return finishedAt;
+        }
+
+        /**
+         * Returns the id.
+         *
+         * @return the result
+         */
+
+        public Long getId() {
+            return id;
+        }
+
+        /**
+         * Returns the iid.
+         *
+         * @return the result
+         */
+
+        public Long getIid() {
+            return iid;
+        }
+
+        /**
+         * Returns the name.
+         *
+         * @return the result
+         */
+
+        public String getName() {
+            return name;
         }
 
         /**
@@ -655,33 +453,63 @@ public class PipelineEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the queued duration.
-         *
-         * @param queuedDuration the queued duration value
-         */
-
-        public void setQueuedDuration(Float queuedDuration) {
-            this.queuedDuration = queuedDuration;
-        }
-
-        /**
-         * Returns the variables.
+         * Returns the ref.
          *
          * @return the result
          */
 
-        public List<Variable> getVariables() {
-            return variables;
+        public String getRef() {
+            return ref;
         }
 
         /**
-         * Sets the variables.
+         * Returns the sha.
          *
-         * @param variables the variables value
+         * @return the result
          */
 
-        public void setVariables(List<Variable> variables) {
-            this.variables = variables;
+        public String getSha() {
+            return sha;
+        }
+
+        /**
+         * Returns the source.
+         *
+         * @return the result
+         */
+
+        public String getSource() {
+            return source;
+        }
+
+        /**
+         * Returns the stages.
+         *
+         * @return the result
+         */
+
+        public List<String> getStages() {
+            return stages;
+        }
+
+        /**
+         * Returns the status.
+         *
+         * @return the result
+         */
+
+        public String getStatus() {
+            return status;
+        }
+
+        /**
+         * Returns the tag.
+         *
+         * @return the result
+         */
+
+        public Boolean getTag() {
+            return tag;
         }
 
         /**
@@ -695,6 +523,166 @@ public class PipelineEvent extends AbstractEvent {
         }
 
         /**
+         * Returns the variables.
+         *
+         * @return the result
+         */
+
+        public List<Variable> getVariables() {
+            return variables;
+        }
+
+        /**
+         * Sets the before sha.
+         *
+         * @param beforeSha the before sha value
+         */
+
+        public void setBeforeSha(String beforeSha) {
+            this.beforeSha = beforeSha;
+        }
+
+        /**
+         * Sets the created at.
+         *
+         * @param createdAt the created at value
+         */
+
+        public void setCreatedAt(Date createdAt) {
+            this.createdAt = createdAt;
+        }
+
+        /**
+         * Sets the detailed status.
+         *
+         * @param detailedStatus the detailed status value
+         */
+
+        public void setDetailedStatus(String detailedStatus) {
+            this.detailedStatus = detailedStatus;
+        }
+
+        /**
+         * Sets the duration.
+         *
+         * @param duration the duration value
+         */
+
+        public void setDuration(Integer duration) {
+            this.duration = duration;
+        }
+
+        /**
+         * Sets the finished at.
+         *
+         * @param finishedAt the finished at value
+         */
+
+        public void setFinishedAt(Date finishedAt) {
+            this.finishedAt = finishedAt;
+        }
+
+        /**
+         * Sets the id.
+         *
+         * @param id the id value
+         */
+
+        public void setId(Long id) {
+            this.id = id;
+        }
+
+        /**
+         * Sets the iid.
+         *
+         * @param iid the iid value
+         */
+
+        public void setIid(Long iid) {
+            this.iid = iid;
+        }
+
+        /**
+         * Sets the name.
+         *
+         * @param name the name value
+         */
+
+        public void setName(String name) {
+            this.name = name;
+        }
+
+        /**
+         * Sets the queued duration.
+         *
+         * @param queuedDuration the queued duration value
+         */
+
+        public void setQueuedDuration(Float queuedDuration) {
+            this.queuedDuration = queuedDuration;
+        }
+
+        /**
+         * Sets the ref.
+         *
+         * @param ref the ref value
+         */
+
+        public void setRef(String ref) {
+            this.ref = ref;
+        }
+
+        /**
+         * Sets the sha.
+         *
+         * @param sha the sha value
+         */
+
+        public void setSha(String sha) {
+            this.sha = sha;
+        }
+
+        /**
+         * Sets the source.
+         *
+         * @param source the source value
+         */
+
+        public void setSource(String source) {
+            this.source = source;
+        }
+
+        /**
+         * Sets the stages.
+         *
+         * @param stages the stages value
+         */
+
+        public void setStages(List<String> stages) {
+            this.stages = stages;
+        }
+
+        /**
+         * Sets the status.
+         *
+         * @param status the status value
+         */
+
+        public void setStatus(String status) {
+            this.status = status;
+        }
+
+        /**
+         * Sets the tag.
+         *
+         * @param tag the tag value
+         */
+
+        public void setTag(Boolean tag) {
+            this.tag = tag;
+        }
+
+        /**
          * Sets the url.
          *
          * @param url the url value
@@ -702,6 +690,16 @@ public class PipelineEvent extends AbstractEvent {
 
         public void setUrl(String url) {
             this.url = url;
+        }
+
+        /**
+         * Sets the variables.
+         *
+         * @param variables the variables value
+         */
+
+        public void setVariables(List<Variable> variables) {
+            this.variables = variables;
         }
 
     }

@@ -83,75 +83,14 @@ public class WikiPageEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the object kind.
-     *
-     * @param objectKind the object kind value
-     */
-
-    public void setObjectKind(String objectKind) {
-        if (!OBJECT_KIND.equals(objectKind))
-            throw new RuntimeException(
-                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
-    }
-
-    /**
-     * Returns the user.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public EventUser getUser() {
-        return user;
-    }
-
-    /**
-     * Sets the user.
-     *
-     * @param user the user value
-     */
-
-    public void setUser(EventUser user) {
-        this.user = user;
-    }
-
-    /**
-     * Returns the project.
-     *
-     * @return the result
-     */
-
-    public EventProject getProject() {
-        return project;
-    }
-
-    /**
-     * Sets the project.
-     *
-     * @param project the project value
-     */
-
-    public void setProject(EventProject project) {
-        this.project = project;
-    }
-
-    /**
-     * Returns the wiki.
-     *
-     * @return the result
-     */
-
-    public Wiki getWiki() {
-        return wiki;
-    }
-
-    /**
-     * Sets the wiki.
-     *
-     * @param wiki the wiki value
-     */
-
-    public void setWiki(Wiki wiki) {
-        this.wiki = wiki;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -165,6 +104,36 @@ public class WikiPageEvent extends AbstractEvent {
     }
 
     /**
+     * Returns the project.
+     *
+     * @return the result
+     */
+
+    public EventProject getProject() {
+        return project;
+    }
+
+    /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public EventUser getUser() {
+        return user;
+    }
+
+    /**
+     * Returns the wiki.
+     *
+     * @return the result
+     */
+
+    public Wiki getWiki() {
+        return wiki;
+    }
+
+    /**
      * Sets the object attributes.
      *
      * @param objectAttributes the object attributes value
@@ -175,20 +144,49 @@ public class WikiPageEvent extends AbstractEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the object kind.
      *
-     * @return the result
+     * @param objectKind the object kind value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setObjectKind(String objectKind) {
+        if (!OBJECT_KIND.equals(objectKind))
+            throw new RuntimeException(
+                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
     }
 
     /**
-     * The wiki class.
+     * Sets the project.
      *
-     * @author Kimi Liu
+     * @param project the project value
+     */
+
+    public void setProject(EventProject project) {
+        this.project = project;
+    }
+
+    /**
+     * Sets the user.
+     *
+     * @param user the user value
+     */
+
+    public void setUser(EventUser user) {
+        this.user = user;
+    }
+
+    /**
+     * Sets the wiki.
+     *
+     * @param wiki the wiki value
+     */
+
+    public void setWiki(Wiki wiki) {
+        this.wiki = wiki;
+    }
+
+    /**
+     * Describes the affected wiki page, including its browser URL and the wiki repository's HTTP URL.
      */
     public static class Wiki {
 
@@ -225,23 +223,13 @@ public class WikiPageEvent extends AbstractEvent {
         }
 
         /**
-         * Returns the web url.
+         * Returns the default branch.
          *
          * @return the result
          */
 
-        public String getWebUrl() {
-            return webUrl;
-        }
-
-        /**
-         * Sets the web url.
-         *
-         * @param webUrl the web url value
-         */
-
-        public void setWebUrl(String webUrl) {
-            this.webUrl = webUrl;
+        public String getDefaultBranch() {
+            return defaultBranch;
         }
 
         /**
@@ -255,16 +243,6 @@ public class WikiPageEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the git http url.
-         *
-         * @param git_http_url the git http url value
-         */
-
-        public void setGit_http_url(String git_http_url) {
-            this.git_http_url = git_http_url;
-        }
-
-        /**
          * Returns the git ssh url.
          *
          * @return the result
@@ -272,16 +250,6 @@ public class WikiPageEvent extends AbstractEvent {
 
         public String getGit_ssh_url() {
             return git_ssh_url;
-        }
-
-        /**
-         * Sets the git ssh url.
-         *
-         * @param git_ssh_url the git ssh url value
-         */
-
-        public void setGit_ssh_url(String git_ssh_url) {
-            this.git_ssh_url = git_ssh_url;
         }
 
         /**
@@ -295,23 +263,13 @@ public class WikiPageEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the path with namespace.
-         *
-         * @param pathWithNamespace the path with namespace value
-         */
-
-        public void setPathWithNamespace(String pathWithNamespace) {
-            this.pathWithNamespace = pathWithNamespace;
-        }
-
-        /**
-         * Returns the default branch.
+         * Returns the web url.
          *
          * @return the result
          */
 
-        public String getDefaultBranch() {
-            return defaultBranch;
+        public String getWebUrl() {
+            return webUrl;
         }
 
         /**
@@ -324,12 +282,50 @@ public class WikiPageEvent extends AbstractEvent {
             this.defaultBranch = defaultBranch;
         }
 
+        /**
+         * Sets the git http url.
+         *
+         * @param git_http_url the git http url value
+         */
+
+        public void setGit_http_url(String git_http_url) {
+            this.git_http_url = git_http_url;
+        }
+
+        /**
+         * Sets the git ssh url.
+         *
+         * @param git_ssh_url the git ssh url value
+         */
+
+        public void setGit_ssh_url(String git_ssh_url) {
+            this.git_ssh_url = git_ssh_url;
+        }
+
+        /**
+         * Sets the path with namespace.
+         *
+         * @param pathWithNamespace the path with namespace value
+         */
+
+        public void setPathWithNamespace(String pathWithNamespace) {
+            this.pathWithNamespace = pathWithNamespace;
+        }
+
+        /**
+         * Sets the web url.
+         *
+         * @param webUrl the web url value
+         */
+
+        public void setWebUrl(String webUrl) {
+            this.webUrl = webUrl;
+        }
+
     }
 
     /**
      * The object attributes class.
-     *
-     * @author Kimi Liu
      */
     public static class ObjectAttributes {
 
@@ -386,23 +382,13 @@ public class WikiPageEvent extends AbstractEvent {
         }
 
         /**
-         * Returns the title.
+         * Returns the action.
          *
          * @return the result
          */
 
-        public String getTitle() {
-            return title;
-        }
-
-        /**
-         * Sets the title.
-         *
-         * @param title the title value
-         */
-
-        public void setTitle(String title) {
-            this.title = title;
+        public String getAction() {
+            return action;
         }
 
         /**
@@ -416,13 +402,13 @@ public class WikiPageEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the content.
+         * Returns the diff url.
          *
-         * @param content the content value
+         * @return the result
          */
 
-        public void setContent(String content) {
-            this.content = content;
+        public String getDiffUrl() {
+            return diffUrl;
         }
 
         /**
@@ -436,16 +422,6 @@ public class WikiPageEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the format.
-         *
-         * @param format the format value
-         */
-
-        public void setFormat(String format) {
-            this.format = format;
-        }
-
-        /**
          * Returns the message.
          *
          * @return the result
@@ -453,16 +429,6 @@ public class WikiPageEvent extends AbstractEvent {
 
         public String getMessage() {
             return message;
-        }
-
-        /**
-         * Sets the message.
-         *
-         * @param message the message value
-         */
-
-        public void setMessage(String message) {
-            this.message = message;
         }
 
         /**
@@ -476,33 +442,13 @@ public class WikiPageEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the slug.
-         *
-         * @param slug the slug value
-         */
-
-        public void setSlug(String slug) {
-            this.slug = slug;
-        }
-
-        /**
-         * Returns the action.
+         * Returns the title.
          *
          * @return the result
          */
 
-        public String getAction() {
-            return action;
-        }
-
-        /**
-         * Sets the action.
-         *
-         * @param action the action value
-         */
-
-        public void setAction(String action) {
-            this.action = action;
+        public String getTitle() {
+            return title;
         }
 
         /**
@@ -516,23 +462,33 @@ public class WikiPageEvent extends AbstractEvent {
         }
 
         /**
-         * Sets the url.
-         *
-         * @param url the url value
-         */
-
-        public void setUrl(String url) {
-            this.url = url;
-        }
-
-        /**
-         * Returns the diff url.
+         * Returns the version id.
          *
          * @return the result
          */
 
-        public String getDiffUrl() {
-            return diffUrl;
+        public String getVersionId() {
+            return versionId;
+        }
+
+        /**
+         * Sets the action.
+         *
+         * @param action the action value
+         */
+
+        public void setAction(String action) {
+            this.action = action;
+        }
+
+        /**
+         * Sets the content.
+         *
+         * @param content the content value
+         */
+
+        public void setContent(String content) {
+            this.content = content;
         }
 
         /**
@@ -546,13 +502,53 @@ public class WikiPageEvent extends AbstractEvent {
         }
 
         /**
-         * Returns the version id.
+         * Sets the format.
          *
-         * @return the result
+         * @param format the format value
          */
 
-        public String getVersionId() {
-            return versionId;
+        public void setFormat(String format) {
+            this.format = format;
+        }
+
+        /**
+         * Sets the message.
+         *
+         * @param message the message value
+         */
+
+        public void setMessage(String message) {
+            this.message = message;
+        }
+
+        /**
+         * Sets the slug.
+         *
+         * @param slug the slug value
+         */
+
+        public void setSlug(String slug) {
+            this.slug = slug;
+        }
+
+        /**
+         * Sets the title.
+         *
+         * @param title the title value
+         */
+
+        public void setTitle(String title) {
+            this.title = title;
+        }
+
+        /**
+         * Sets the url.
+         *
+         * @param url the url value
+         */
+
+        public void setUrl(String url) {
+            this.url = url;
         }
 
         /**

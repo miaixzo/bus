@@ -59,16 +59,6 @@ public class Bopomofo4JProvider implements PinyinProvider {
     }
 
     /**
-     * Returns the stable Bopomofo4j provider name used for named Pinyin provider selection.
-     *
-     * @return {@code bopomofo4j}
-     */
-    @Override
-    public String type() {
-        return "bopomofo4j";
-    }
-
-    /**
      * Gets the pinyin of a single character. This method is designed to be overridden by subclasses for custom pinyin
      * conversion.
      * <p>
@@ -101,6 +91,16 @@ public class Bopomofo4JProvider implements PinyinProvider {
     @Override
     public String getPinyin(final String str, final String separator, final boolean tone) {
         return Bopomofo4j.pinyin(str, tone ? ToneType.WITH_VOWEL_TONE : ToneType.WITHOUT_TONE, false, false, separator);
+    }
+
+    /**
+     * Returns the stable Bopomofo4j provider name used for named Pinyin provider selection.
+     *
+     * @return {@code bopomofo4j}
+     */
+    @Override
+    public String type() {
+        return "bopomofo4j";
     }
 
 }

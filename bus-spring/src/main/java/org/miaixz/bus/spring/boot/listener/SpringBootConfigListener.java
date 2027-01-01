@@ -66,6 +66,16 @@ public class SpringBootConfigListener implements ApplicationListener<Application
     }
 
     /**
+     * Defines the listener's priority, ensuring it executes early in the environment preparation phase.
+     *
+     * @return The order value, set to {@code HIGHEST_PRECEDENCE + 13}.
+     */
+    @Override
+    public int getOrder() {
+        return Ordered.HIGHEST_PRECEDENCE + 13;
+    }
+
+    /**
      * Applies ordered configuration contributions and registers Bus version properties before final validation.
      *
      * @param event The environment prepared event, containing the application and environment.
@@ -88,16 +98,6 @@ public class SpringBootConfigListener implements ApplicationListener<Application
             registerConfigs(environment);
         }
         contributors.forEach(contributor -> contributor.afterContributions(application, environment));
-    }
-
-    /**
-     * Defines the listener's priority, ensuring it executes early in the environment preparation phase.
-     *
-     * @return The order value, set to {@code HIGHEST_PRECEDENCE + 13}.
-     */
-    @Override
-    public int getOrder() {
-        return Ordered.HIGHEST_PRECEDENCE + 13;
     }
 
     /**

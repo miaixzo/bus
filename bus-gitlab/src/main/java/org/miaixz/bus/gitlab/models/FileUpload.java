@@ -57,6 +57,17 @@ public class FileUpload implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the alt.
      *
      * @return the result
@@ -64,36 +75,6 @@ public class FileUpload implements Serializable {
 
     public String getAlt() {
         return alt;
-    }
-
-    /**
-     * Sets the alt.
-     *
-     * @param alt the alt value
-     */
-
-    public void setAlt(String alt) {
-        this.alt = alt;
-    }
-
-    /**
-     * Returns the url.
-     *
-     * @return the result
-     */
-
-    public String getUrl() {
-        return url;
-    }
-
-    /**
-     * Sets the url.
-     *
-     * @param url the url value
-     */
-
-    public void setUrl(String url) {
-        this.url = url;
     }
 
     /**
@@ -107,6 +88,26 @@ public class FileUpload implements Serializable {
     }
 
     /**
+     * Returns the url.
+     *
+     * @return the result
+     */
+
+    public String getUrl() {
+        return url;
+    }
+
+    /**
+     * Sets the alt.
+     *
+     * @param alt the alt value
+     */
+
+    public void setAlt(String alt) {
+        this.alt = alt;
+    }
+
+    /**
      * Sets the markdown.
      *
      * @param markdown the markdown value
@@ -117,14 +118,13 @@ public class FileUpload implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the url.
      *
-     * @return the result
+     * @param url the url value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setUrl(String url) {
+        this.url = url;
     }
 
 }

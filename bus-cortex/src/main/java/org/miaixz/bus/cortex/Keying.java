@@ -75,7 +75,6 @@ public interface Keying<S> {
      * @param version  registered service version
      * @param verb     HTTP verb discriminator
      * @param checksum stable runtime instance checksum
-     * @author Kimi Liu
      */
     record RegistrySpec(int mode, String tenantId, Type type, String appId, String id, String method, String version,
             Integer verb, String checksum) {
@@ -96,6 +95,24 @@ public interface Keying<S> {
         public static final int ROUTE = Normal._3;
 
         /**
+         * Returns the normalized app id identity component.
+         *
+         * @return normalized application identifier
+         */
+        public String appIdPart() {
+            return RegistryIdentity.applicationId(appId);
+        }
+
+        /**
+         * Returns the normalized checksum identity component.
+         *
+         * @return trimmed runtime instance checksum, or null when absent or blank
+         */
+        public String checksumPart() {
+            return checksum == null || checksum.isBlank() ? null : checksum.trim();
+        }
+
+        /**
          * Builds the exact registry management entry key specification.
          *
          * @param tenantId tenant coordinate normalized according to the registry category
@@ -105,6 +122,15 @@ public interface Keying<S> {
          */
         public static RegistrySpec entry(String tenantId, Type type, String id) {
             return new RegistrySpec(ENTRY, tenantId, type, null, id, null, null, null, null);
+        }
+
+        /**
+         * Returns the normalized id identity component.
+         *
+         * @return trimmed record identifier, or null when absent or blank
+         */
+        public String idPart() {
+            return id == null || id.isBlank() ? null : id.trim();
         }
 
         /**
@@ -126,6 +152,24 @@ public interface Keying<S> {
                 Integer verb,
                 String checksum) {
             return new RegistrySpec(INSTANCE, tenantId, null, appId, null, method, version, verb, checksum);
+        }
+
+        /**
+         * Returns the normalized method identity component.
+         *
+         * @return trimmed service method, or null when absent or blank
+         */
+        public String methodPart() {
+            return method == null || method.isBlank() ? null : method.trim();
+        }
+
+        /**
+         * Tests whether method, version and verb coordinates form a complete registry route.
+         *
+         * @return true when method, version and verb coordinates are all present
+         */
+        public boolean routable() {
+            return methodPart() != null && versionPart() != null && verbPart() != null;
         }
 
         /**
@@ -180,15 +224,6 @@ public interface Keying<S> {
         }
 
         /**
-         * Returns the normalized type identity component.
-         *
-         * @return validated registry category, or null when no category was supplied
-         */
-        public Type typePart() {
-            return type == null ? null : Type.requireRegistry(type);
-        }
-
-        /**
          * Returns the normalized type key identity component.
          *
          * @return decimal registry category code, or null when no category was supplied
@@ -199,39 +234,12 @@ public interface Keying<S> {
         }
 
         /**
-         * Returns the normalized app id identity component.
+         * Returns the normalized type identity component.
          *
-         * @return normalized application identifier
+         * @return validated registry category, or null when no category was supplied
          */
-        public String appIdPart() {
-            return RegistryIdentity.applicationId(appId);
-        }
-
-        /**
-         * Returns the normalized id identity component.
-         *
-         * @return trimmed record identifier, or null when absent or blank
-         */
-        public String idPart() {
-            return id == null || id.isBlank() ? null : id.trim();
-        }
-
-        /**
-         * Returns the normalized method identity component.
-         *
-         * @return trimmed service method, or null when absent or blank
-         */
-        public String methodPart() {
-            return method == null || method.isBlank() ? null : method.trim();
-        }
-
-        /**
-         * Returns the normalized version identity component.
-         *
-         * @return trimmed service version, or null when absent or blank
-         */
-        public String versionPart() {
-            return version == null || version.isBlank() ? null : version.trim();
+        public Type typePart() {
+            return type == null ? null : Type.requireRegistry(type);
         }
 
         /**
@@ -244,21 +252,12 @@ public interface Keying<S> {
         }
 
         /**
-         * Returns the normalized checksum identity component.
+         * Returns the normalized version identity component.
          *
-         * @return trimmed runtime instance checksum, or null when absent or blank
+         * @return trimmed service version, or null when absent or blank
          */
-        public String checksumPart() {
-            return checksum == null || checksum.isBlank() ? null : checksum.trim();
-        }
-
-        /**
-         * Tests whether method, version and verb coordinates form a complete registry route.
-         *
-         * @return true when method, version and verb coordinates are all present
-         */
-        public boolean routable() {
-            return methodPart() != null && versionPart() != null && verbPart() != null;
+        public String versionPart() {
+            return version == null || version.isBlank() ? null : version.trim();
         }
 
     }
@@ -272,7 +271,6 @@ public interface Keying<S> {
      * @param app_id      application identity
      * @param code        application-local configuration alias
      * @param revision_id exact immutable Revision ID
-     * @author Kimi Liu
      */
     record SettingSpec(int mode, String tenant_id, String item_id, String app_id, String code, String revision_id) {
 
@@ -280,42 +278,91 @@ public interface Keying<S> {
          * Key-purpose discriminator for exact source identity.
          */
         public static final int ITEM_ID = Normal._11;
+
         /**
          * Key-purpose discriminator for source management scope.
          */
         public static final int SCOPE = Normal._12;
+
         /**
          * Key-purpose discriminator for application subscription.
          */
         public static final int WATCH = Normal._13;
+
         /**
          * Key-purpose discriminator for application export.
          */
         public static final int EXPORT = Normal._15;
+
         /**
          * Key-purpose discriminator for management cache entry.
          */
         public static final int ENTRY = Normal._16;
+
         /**
          * Key-purpose discriminator for exact immutable snapshot.
          */
         public static final int REVISION = Normal._17;
 
         /**
-         * Builds tenant-qualified source coordinates after requiring an exact item identity.
+         * Builds the exact tenant-qualified configuration management entry key specification.
          *
-         * @param mode        identity purpose discriminator
+         * @param item source definition or exact coordinates
+         * @return management entry key specification
+         */
+        public static SettingSpec entry(Item item) {
+            return of(ENTRY, item, null);
+        }
+
+        /**
+         * Builds application-qualified export key coordinates without reading configuration data.
+         *
+         * @param query tenant-qualified request or store selector
+         * @return application export key specification
+         */
+        public static SettingSpec export(ItemQuery query) {
+            return application(EXPORT, query);
+        }
+
+        /**
+         * Builds the tenant-qualified immutable source identity key specification.
+         *
+         * @param item source definition or exact coordinates
+         * @return exact source identity key specification
+         */
+        public static SettingSpec itemId(Item item) {
+            return of(ITEM_ID, item, null);
+        }
+
+        /**
+         * Builds key coordinates for an exact published snapshot of the source item.
+         *
          * @param item        source definition or exact coordinates
          * @param revision_id exact immutable Revision ID
-         * @return source key specification for the requested purpose
+         * @return published snapshot key specification
          */
-        private static SettingSpec of(int mode, Item item, String revision_id) {
-            if (item == null || item.getId() == null || item.getId().isBlank()) {
-                throw new IllegalArgumentException("Exact item identity is required");
-            }
-            if (item.getTenant_id() == null || item.getTenant_id().isBlank())
-                throw new IllegalArgumentException("Tenant required");
-            return new SettingSpec(mode, item.getTenant_id(), item.getId(), null, item.getCode(), revision_id);
+        public static SettingSpec revision(Item item, String revision_id) {
+            return of(REVISION, item, revision_id);
+        }
+
+        /**
+         * Builds a source management scope identity without application ownership fields.
+         *
+         * @param item source definition or exact coordinates
+         * @return source management scope key specification
+         */
+        public static SettingSpec scope(Item item) {
+            return of(SCOPE, item, null);
+        }
+
+        /**
+         * Builds application-qualified subscription key coordinates without registering a subscription.
+         *
+         * @param query tenant-qualified request or store selector
+         * @return application subscription key specification
+         */
+        public static SettingSpec watch(ItemQuery query) {
+            return application(WATCH, query);
         }
 
         /**
@@ -337,64 +384,20 @@ public interface Keying<S> {
         }
 
         /**
-         * Builds the tenant-qualified immutable source identity key specification.
+         * Builds tenant-qualified source coordinates after requiring an exact item identity.
          *
-         * @param item source definition or exact coordinates
-         * @return exact source identity key specification
-         */
-        public static SettingSpec itemId(Item item) {
-            return of(ITEM_ID, item, null);
-        }
-
-        /**
-         * Builds a source management scope identity without application ownership fields.
-         *
-         * @param item source definition or exact coordinates
-         * @return source management scope key specification
-         */
-        public static SettingSpec scope(Item item) {
-            return of(SCOPE, item, null);
-        }
-
-        /**
-         * Builds the exact tenant-qualified configuration management entry key specification.
-         *
-         * @param item source definition or exact coordinates
-         * @return management entry key specification
-         */
-        public static SettingSpec entry(Item item) {
-            return of(ENTRY, item, null);
-        }
-
-        /**
-         * Builds key coordinates for an exact published snapshot of the source item.
-         *
+         * @param mode        identity purpose discriminator
          * @param item        source definition or exact coordinates
          * @param revision_id exact immutable Revision ID
-         * @return published snapshot key specification
+         * @return source key specification for the requested purpose
          */
-        public static SettingSpec revision(Item item, String revision_id) {
-            return of(REVISION, item, revision_id);
-        }
-
-        /**
-         * Builds application-qualified subscription key coordinates without registering a subscription.
-         *
-         * @param query tenant-qualified request or store selector
-         * @return application subscription key specification
-         */
-        public static SettingSpec watch(ItemQuery query) {
-            return application(WATCH, query);
-        }
-
-        /**
-         * Builds application-qualified export key coordinates without reading configuration data.
-         *
-         * @param query tenant-qualified request or store selector
-         * @return application export key specification
-         */
-        public static SettingSpec export(ItemQuery query) {
-            return application(EXPORT, query);
+        private static SettingSpec of(int mode, Item item, String revision_id) {
+            if (item == null || item.getId() == null || item.getId().isBlank()) {
+                throw new IllegalArgumentException("Exact item identity is required");
+            }
+            if (item.getTenant_id() == null || item.getTenant_id().isBlank())
+                throw new IllegalArgumentException("Tenant required");
+            return new SettingSpec(mode, item.getTenant_id(), item.getId(), null, item.getCode(), revision_id);
         }
 
     }

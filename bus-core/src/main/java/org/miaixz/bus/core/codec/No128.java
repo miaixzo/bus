@@ -60,87 +60,19 @@ public class No128 extends Number implements Comparable<No128> {
     }
 
     /**
-     * Retrieves the Most Significant Bit (MSB) of the 128-bit number.
+     * Compares this {@code No128} object with the specified {@code No128} object for order. Returns a negative integer,
+     * zero, or a positive integer as this object is less than, equal to, or greater than the specified object. The
+     * comparison is performed first on the most significant bits, and then on the least significant bits if the most
+     * significant bits are equal.
      *
-     * @return The 64-bit most significant part.
-     */
-    public long getMostSigBits() {
-        return mostSigBits;
-    }
-
-    /**
-     * Sets the Most Significant Bit (MSB) of the 128-bit number.
-     *
-     * @param hiValue The new 64-bit most significant part.
-     */
-    public void setMostSigBits(final long hiValue) {
-        this.mostSigBits = hiValue;
-    }
-
-    /**
-     * Retrieves the Least Significant Bit (LSB) of the 128-bit number.
-     *
-     * @return The 64-bit least significant part.
-     */
-    public long getLeastSigBits() {
-        return leastSigBits;
-    }
-
-    /**
-     * Sets the Least Significant Bit (LSB) of the 128-bit number.
-     *
-     * @param leastSigBits The new 64-bit least significant part.
-     */
-    public void setLeastSigBits(final long leastSigBits) {
-        this.leastSigBits = leastSigBits;
-    }
-
-    /**
-     * Retrieves the high and low bits as a long array, respecting the specified byte order.
-     * <ul>
-     * <li>If {@link ByteOrder#LITTLE_ENDIAN}, the array will be: {@code [leastSigBits, mostSigBits]}</li>
-     * <li>If {@link ByteOrder#BIG_ENDIAN}, the array will be: {@code [mostSigBits, leastSigBits]}</li>
-     * </ul>
-     *
-     * @param byteOrder The desired byte order for the array.
-     * @return A long array containing the high and low bits according to the byte order.
-     */
-    public long[] getLongArray(final ByteOrder byteOrder) {
-        if (byteOrder == ByteOrder.BIG_ENDIAN) {
-            return new long[] { mostSigBits, leastSigBits };
-        } else {
-            return new long[] { leastSigBits, mostSigBits };
-        }
-    }
-
-    /**
-     * Intvalue method.
-     *
-     * @return the int value
+     * @param o The {@code No128} object to be compared.
+     * @return A negative integer, zero, or a positive integer as this object is less than, equal to, or greater than
+     *         the specified object.
      */
     @Override
-    public int intValue() {
-        return (int) longValue();
-    }
-
-    /**
-     * Longvalue method.
-     *
-     * @return the long value
-     */
-    @Override
-    public long longValue() {
-        return this.leastSigBits;
-    }
-
-    /**
-     * Floatvalue method.
-     *
-     * @return the float value
-     */
-    @Override
-    public float floatValue() {
-        return longValue();
+    public int compareTo(final No128 o) {
+        final int mostSigBitsComparison = Long.compare(this.mostSigBits, o.mostSigBits);
+        return mostSigBitsComparison != 0 ? mostSigBitsComparison : Long.compare(this.leastSigBits, o.leastSigBits);
     }
 
     /**
@@ -173,6 +105,16 @@ public class No128 extends Number implements Comparable<No128> {
     }
 
     /**
+     * Floatvalue method.
+     *
+     * @return the float value
+     */
+    @Override
+    public float floatValue() {
+        return longValue();
+    }
+
+    /**
      * Returns a hash code for this {@code No128} object. The hash code is computed based on both the most significant
      * and least significant bits.
      *
@@ -184,19 +126,77 @@ public class No128 extends Number implements Comparable<No128> {
     }
 
     /**
-     * Compares this {@code No128} object with the specified {@code No128} object for order. Returns a negative integer,
-     * zero, or a positive integer as this object is less than, equal to, or greater than the specified object. The
-     * comparison is performed first on the most significant bits, and then on the least significant bits if the most
-     * significant bits are equal.
+     * Intvalue method.
      *
-     * @param o The {@code No128} object to be compared.
-     * @return A negative integer, zero, or a positive integer as this object is less than, equal to, or greater than
-     *         the specified object.
+     * @return the int value
      */
     @Override
-    public int compareTo(final No128 o) {
-        final int mostSigBitsComparison = Long.compare(this.mostSigBits, o.mostSigBits);
-        return mostSigBitsComparison != 0 ? mostSigBitsComparison : Long.compare(this.leastSigBits, o.leastSigBits);
+    public int intValue() {
+        return (int) longValue();
+    }
+
+    /**
+     * Longvalue method.
+     *
+     * @return the long value
+     */
+    @Override
+    public long longValue() {
+        return this.leastSigBits;
+    }
+
+    /**
+     * Retrieves the Least Significant Bit (LSB) of the 128-bit number.
+     *
+     * @return The 64-bit least significant part.
+     */
+    public long getLeastSigBits() {
+        return leastSigBits;
+    }
+
+    /**
+     * Retrieves the high and low bits as a long array, respecting the specified byte order.
+     * <ul>
+     * <li>If {@link ByteOrder#LITTLE_ENDIAN}, the array will be: {@code [leastSigBits, mostSigBits]}</li>
+     * <li>If {@link ByteOrder#BIG_ENDIAN}, the array will be: {@code [mostSigBits, leastSigBits]}</li>
+     * </ul>
+     *
+     * @param byteOrder The desired byte order for the array.
+     * @return A long array containing the high and low bits according to the byte order.
+     */
+    public long[] getLongArray(final ByteOrder byteOrder) {
+        if (byteOrder == ByteOrder.BIG_ENDIAN) {
+            return new long[] { mostSigBits, leastSigBits };
+        } else {
+            return new long[] { leastSigBits, mostSigBits };
+        }
+    }
+
+    /**
+     * Retrieves the Most Significant Bit (MSB) of the 128-bit number.
+     *
+     * @return The 64-bit most significant part.
+     */
+    public long getMostSigBits() {
+        return mostSigBits;
+    }
+
+    /**
+     * Sets the Least Significant Bit (LSB) of the 128-bit number.
+     *
+     * @param leastSigBits The new 64-bit least significant part.
+     */
+    public void setLeastSigBits(final long leastSigBits) {
+        this.leastSigBits = leastSigBits;
+    }
+
+    /**
+     * Sets the Most Significant Bit (MSB) of the 128-bit number.
+     *
+     * @param hiValue The new 64-bit most significant part.
+     */
+    public void setMostSigBits(final long hiValue) {
+        this.mostSigBits = hiValue;
     }
 
 }

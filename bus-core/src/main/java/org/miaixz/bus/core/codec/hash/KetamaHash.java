@@ -40,19 +40,25 @@ public class KetamaHash implements Hash64<byte[]>, Hash32<byte[]> {
     }
 
     /**
-     * Calculates the MD5 hash of the given key.
+     * Computes the 64-bit Ketama hash and returns it as a {@link Number}.
      *
-     * @param key The key to be hashed.
-     * @return The MD5 hash as a byte array.
+     * @param key The input byte array.
+     * @return The 64-bit hash as a {@code Long}.
      */
-    private static byte[] md5(final byte[] key) {
-        final MessageDigest md5;
-        try {
-            md5 = MessageDigest.getInstance("MD5");
-        } catch (final NoSuchAlgorithmException e) {
-            throw new InternalException("MD5 algorithm not supported!", e);
-        }
-        return md5.digest(key);
+    @Override
+    public Number encode(final byte[] key) {
+        return hash64(key);
+    }
+
+    /**
+     * Computes the 32-bit Ketama hash value.
+     *
+     * @param key The input byte array.
+     * @return The 32-bit hash value.
+     */
+    @Override
+    public int hash32(final byte[] key) {
+        return (int) (hash64(key) & 0xffffffffL);
     }
 
     /**
@@ -69,25 +75,19 @@ public class KetamaHash implements Hash64<byte[]>, Hash32<byte[]> {
     }
 
     /**
-     * Computes the 32-bit Ketama hash value.
+     * Calculates the MD5 hash of the given key.
      *
-     * @param key The input byte array.
-     * @return The 32-bit hash value.
+     * @param key The key to be hashed.
+     * @return The MD5 hash as a byte array.
      */
-    @Override
-    public int hash32(final byte[] key) {
-        return (int) (hash64(key) & 0xffffffffL);
-    }
-
-    /**
-     * Computes the 64-bit Ketama hash and returns it as a {@link Number}.
-     *
-     * @param key The input byte array.
-     * @return The 64-bit hash as a {@code Long}.
-     */
-    @Override
-    public Number encode(final byte[] key) {
-        return hash64(key);
+    private static byte[] md5(final byte[] key) {
+        final MessageDigest md5;
+        try {
+            md5 = MessageDigest.getInstance("MD5");
+        } catch (final NoSuchAlgorithmException e) {
+            throw new InternalException("MD5 algorithm not supported!", e);
+        }
+        return md5.digest(key);
     }
 
 }

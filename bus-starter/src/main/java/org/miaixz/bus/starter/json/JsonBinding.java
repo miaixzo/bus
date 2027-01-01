@@ -48,20 +48,20 @@ public class JsonBinding implements AutoCloseable {
     }
 
     /**
+     * Removes the provider only when this binding still owns the global registration.
+     */
+    @Override
+    public void close() {
+        JsonFactory.uninstall(this.provider);
+    }
+
+    /**
      * Returns the provider installed by this binding.
      *
      * @return installed JSON provider
      */
     public JsonProvider getProvider() {
         return this.provider;
-    }
-
-    /**
-     * Removes the provider only when this binding still owns the global registration.
-     */
-    @Override
-    public void close() {
-        JsonFactory.uninstall(this.provider);
     }
 
 }

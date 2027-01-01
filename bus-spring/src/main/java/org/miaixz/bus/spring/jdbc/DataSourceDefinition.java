@@ -103,153 +103,6 @@ public class DataSourceDefinition {
     }
 
     /**
-     * Normalizes and validates this definition after property binding.
-     *
-     * @return this validated definition
-     */
-    public DataSourceDefinition validate() {
-        this.name = StringKit.trim(this.name);
-        if (StringKit.isEmpty(this.name)) {
-            throw new IllegalArgumentException("Datasource name is required");
-        }
-        this.url = StringKit.trim(this.url);
-        if (StringKit.isEmpty(this.url)) {
-            this.url = StringKit.trim(StringKit.toString(this.hikari.get(JDBC_URL)));
-        }
-        if (StringKit.isEmpty(this.url)) {
-            throw new IllegalArgumentException("Datasource url is required for: " + this.name);
-        }
-        this.type = StringKit.trim(this.type);
-        return this;
-    }
-
-    /**
-     * Returns the unique datasource routing name.
-     *
-     * @return routing name
-     */
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Sets the datasource routing name before validation.
-     *
-     * @param name routing name
-     */
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the normalized JDBC connection URL.
-     *
-     * @return JDBC connection URL
-     */
-    public String getUrl() {
-        return this.url;
-    }
-
-    /**
-     * Sets the JDBC connection URL before validation.
-     *
-     * @param url JDBC connection URL
-     */
-    public void setUrl(String url) {
-        this.url = url;
-    }
-
-    /**
-     * Returns the configured datasource authentication username.
-     *
-     * @return authentication username
-     */
-    public String getUsername() {
-        return this.username;
-    }
-
-    /**
-     * Sets the datasource authentication username.
-     *
-     * @param username authentication username
-     */
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    /**
-     * Returns the configured datasource authentication password.
-     *
-     * @return authentication password
-     */
-    public String getPassword() {
-        return this.password;
-    }
-
-    /**
-     * Sets the datasource authentication password.
-     *
-     * @param password authentication password
-     */
-    public void setPassword(String password) {
-        this.password = password;
-    }
-
-    /**
-     * Returns the configured JDBC driver class name.
-     *
-     * @return JDBC driver class name
-     */
-    public String getDriverClassName() {
-        return this.driverClassName;
-    }
-
-    /**
-     * Sets the JDBC driver class name.
-     *
-     * @param driverClassName JDBC driver class name
-     */
-    public void setDriverClassName(String driverClassName) {
-        this.driverClassName = driverClassName;
-    }
-
-    /**
-     * Returns the normalized datasource implementation class name.
-     *
-     * @return datasource implementation class name
-     */
-    public String getType() {
-        return this.type;
-    }
-
-    /**
-     * Sets the datasource implementation class name before validation.
-     *
-     * @param type datasource implementation class name
-     */
-    public void setType(String type) {
-        this.type = type;
-    }
-
-    /**
-     * Returns an immutable snapshot of Hikari-compatible pool properties.
-     *
-     * @return immutable Hikari-compatible pool properties
-     */
-    public Map<String, Object> getHikari() {
-        return this.hikari;
-    }
-
-    /**
-     * Replaces Hikari-compatible pool properties with an immutable copy.
-     *
-     * @param hikari Hikari-compatible pool properties
-     */
-    public void setHikari(Map<String, Object> hikari) {
-        this.hikari = hikari == null ? Map.of() : Map.copyOf(hikari);
-    }
-
-    /**
      * Compares all datasource definition values.
      *
      * @param object candidate object
@@ -270,6 +123,69 @@ public class DataSourceDefinition {
     }
 
     /**
+     * Returns the configured JDBC driver class name.
+     *
+     * @return JDBC driver class name
+     */
+    public String getDriverClassName() {
+        return this.driverClassName;
+    }
+
+    /**
+     * Returns an immutable snapshot of Hikari-compatible pool properties.
+     *
+     * @return immutable Hikari-compatible pool properties
+     */
+    public Map<String, Object> getHikari() {
+        return this.hikari;
+    }
+
+    /**
+     * Returns the unique datasource routing name.
+     *
+     * @return routing name
+     */
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * Returns the configured datasource authentication password.
+     *
+     * @return authentication password
+     */
+    public String getPassword() {
+        return this.password;
+    }
+
+    /**
+     * Returns the normalized datasource implementation class name.
+     *
+     * @return datasource implementation class name
+     */
+    public String getType() {
+        return this.type;
+    }
+
+    /**
+     * Returns the normalized JDBC connection URL.
+     *
+     * @return JDBC connection URL
+     */
+    public String getUrl() {
+        return this.url;
+    }
+
+    /**
+     * Returns the configured datasource authentication username.
+     *
+     * @return authentication username
+     */
+    public String getUsername() {
+        return this.username;
+    }
+
+    /**
      * Calculates a hash code from all datasource definition values.
      *
      * @return hash code for all datasource definition values
@@ -278,6 +194,69 @@ public class DataSourceDefinition {
     public int hashCode() {
         return Objects
                 .hash(this.name, this.url, this.username, this.password, this.driverClassName, this.type, this.hikari);
+    }
+
+    /**
+     * Sets the JDBC driver class name.
+     *
+     * @param driverClassName JDBC driver class name
+     */
+    public void setDriverClassName(String driverClassName) {
+        this.driverClassName = driverClassName;
+    }
+
+    /**
+     * Replaces Hikari-compatible pool properties with an immutable copy.
+     *
+     * @param hikari Hikari-compatible pool properties
+     */
+    public void setHikari(Map<String, Object> hikari) {
+        this.hikari = hikari == null ? Map.of() : Map.copyOf(hikari);
+    }
+
+    /**
+     * Sets the datasource routing name before validation.
+     *
+     * @param name routing name
+     */
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the datasource authentication password.
+     *
+     * @param password authentication password
+     */
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    /**
+     * Sets the datasource implementation class name before validation.
+     *
+     * @param type datasource implementation class name
+     */
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    /**
+     * Sets the JDBC connection URL before validation.
+     *
+     * @param url JDBC connection URL
+     */
+    public void setUrl(String url) {
+        this.url = url;
+    }
+
+    /**
+     * Sets the datasource authentication username.
+     *
+     * @param username authentication username
+     */
+    public void setUsername(String username) {
+        this.username = username;
     }
 
     /**
@@ -290,6 +269,27 @@ public class DataSourceDefinition {
         return "DataSourceDefinition[name=" + this.name + ", url=***, username=***, password=***, driverClassName="
                 + this.driverClassName + ", type=" + this.type + ", hikari=" + this.hikari.keySet()
                 + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Normalizes and validates this definition after property binding.
+     *
+     * @return this validated definition
+     */
+    public DataSourceDefinition validate() {
+        this.name = StringKit.trim(this.name);
+        if (StringKit.isEmpty(this.name)) {
+            throw new IllegalArgumentException("Datasource name is required");
+        }
+        this.url = StringKit.trim(this.url);
+        if (StringKit.isEmpty(this.url)) {
+            this.url = StringKit.trim(StringKit.toString(this.hikari.get(JDBC_URL)));
+        }
+        if (StringKit.isEmpty(this.url)) {
+            throw new IllegalArgumentException("Datasource url is required for: " + this.name);
+        }
+        this.type = StringKit.trim(this.type);
+        return this;
     }
 
 }

@@ -43,6 +43,7 @@ public final class CacheRevisionStore implements RevisionStore {
      * Protected serialized cache only.
      */
     private final CacheX<String, Object> cache;
+
     /**
      * Authoritative entity store.
      */
@@ -57,6 +58,32 @@ public final class CacheRevisionStore implements RevisionStore {
     public CacheRevisionStore(CacheX<String, Object> cache, RevisionStore delegate) {
         this.cache = Objects.requireNonNull(cache);
         this.delegate = Objects.requireNonNull(delegate);
+    }
+
+    /**
+     * Lists formal source history only.
+     *
+     * @param tenant tenant
+     * @param item   source
+     * @param offset page offset
+     * @param limit  size
+     * @return published snapshots
+     */
+    @Override
+    public List<Revision> byItem(String tenant, String item, int offset, int limit) {
+        return List.copyOf(delegate.byItem(tenant, item, offset, limit));
+    }
+
+    /**
+     * Reads one formal release's snapshots.
+     *
+     * @param tenant  tenant
+     * @param release formal release
+     * @return snapshots
+     */
+    @Override
+    public List<Revision> byRelease(String tenant, String release) {
+        return List.copyOf(delegate.byRelease(tenant, release));
     }
 
     /**
@@ -140,21 +167,6 @@ public final class CacheRevisionStore implements RevisionStore {
     }
 
     /**
-     * Populates only protected serialized data.
-     *
-     * @param tenant tenant
-     * @param id     exact identity
-     * @param value  protected content
-     */
-    private void put(String tenant, String id, Revision value) {
-        try {
-            cache.write(key(tenant, id), JsonKit.toJsonString(value), 0L);
-        } catch (RuntimeException unavailable) {
-            // Cache population is not a persistence boundary.
-        }
-    }
-
-    /**
      * Builds unambiguous tenant-scoped cache coordinates.
      *
      * @param tenant tenant
@@ -168,29 +180,18 @@ public final class CacheRevisionStore implements RevisionStore {
     }
 
     /**
-     * Lists formal source history only.
+     * Populates only protected serialized data.
      *
      * @param tenant tenant
-     * @param item   source
-     * @param offset page offset
-     * @param limit  size
-     * @return published snapshots
+     * @param id     exact identity
+     * @param value  protected content
      */
-    @Override
-    public List<Revision> byItem(String tenant, String item, int offset, int limit) {
-        return List.copyOf(delegate.byItem(tenant, item, offset, limit));
-    }
-
-    /**
-     * Reads one formal release's snapshots.
-     *
-     * @param tenant  tenant
-     * @param release formal release
-     * @return snapshots
-     */
-    @Override
-    public List<Revision> byRelease(String tenant, String release) {
-        return List.copyOf(delegate.byRelease(tenant, release));
+    private void put(String tenant, String id, Revision value) {
+        try {
+            cache.write(key(tenant, id), JsonKit.toJsonString(value), 0L);
+        } catch (RuntimeException unavailable) {
+            // Cache population is not a persistence boundary.
+        }
     }
 
 }

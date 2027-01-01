@@ -41,16 +41,6 @@ public class DouyinConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Douyin platform key.
-     *
-     * @return stable Douyin platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return DouyinManifest.ID;
-    }
-
-    /**
      * Binds the Douyin manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -66,6 +56,16 @@ public class DouyinConnector implements VendorConnector {
                                 DouyinSourceAdapter::new,
                                 DouyinManifest.OPEN,
                                 DouyinManifest.MINI_PROGRAM)));
+    }
+
+    /**
+     * Returns the stable Douyin platform key.
+     *
+     * @return stable Douyin platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return DouyinManifest.ID;
     }
 
 }

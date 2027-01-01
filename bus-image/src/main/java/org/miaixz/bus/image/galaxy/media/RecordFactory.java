@@ -39,7 +39,7 @@ import org.miaixz.bus.image.galaxy.io.ContentHandlerAdapter;
 import org.miaixz.bus.image.galaxy.io.SAXParserFactoryHolder;
 
 /**
- * Represents the RecordFactory type.
+ * Builds DICOM directory records using configurable record keys, SOP Class mappings and private record definitions.
  *
  * @author Kimi Liu
  */
@@ -75,197 +75,6 @@ public class RecordFactory {
      */
     public RecordFactory() {
         // No initialization required.
-    }
-
-    /**
-     * Executes the lazy load default configuration operation.
-     */
-    private void lazyLoadDefaultConfiguration() {
-        if (recordTypes == null)
-            loadDefaultConfiguration();
-    }
-
-    /**
-     * Loads the default configuration.
-     */
-    public void loadDefaultConfiguration() {
-        try {
-            loadConfiguration(ResourceKit.getResourceUrl("RecordFactory.xml", RecordFactory.class).toString());
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
-     * Loads the configuration.
-     *
-     * @param uri the uri.
-     * @throws ParserConfigurationException if the operation cannot be completed.
-     * @throws SAXException                 if the operation cannot be completed.
-     * @throws IOException                  if the operation cannot be completed.
-     */
-    public void loadConfiguration(String uri) throws ParserConfigurationException, SAXException, IOException {
-        Attributes attrs = parseXML(uri);
-        Sequence sq = attrs.getSequence(Tag.DirectoryRecordSequence);
-        if (sq == null)
-            throw new IllegalArgumentException("Missing Directory Record Sequence in " + uri);
-
-        EnumMap<RecordType, int[]> recordKeys = new EnumMap<>(RecordType.class);
-        HashMap<String, RecordType> recordTypes = new HashMap<>(134);
-        HashMap<String, String> privateRecordUIDs = new HashMap<>();
-        HashMap<String, int[]> privateRecordKeys = new HashMap<>();
-        for (Attributes item : sq) {
-            RecordType type = RecordType.forCode(item.getString(Tag.DirectoryRecordType, null));
-            String privuid = type == RecordType.PRIVATE ? item.getString(Tag.PrivateRecordUID, null) : null;
-            String[] cuids = item.getStrings(Tag.ReferencedSOPClassUIDInFile);
-            if (cuids != null) {
-                if (type != RecordType.PRIVATE) {
-                    for (String cuid : cuids) {
-                        recordTypes.put(cuid, type);
-                    }
-                } else if (privuid != null) {
-                    for (String cuid : cuids) {
-                        privateRecordUIDs.put(cuid, privuid);
-                    }
-                }
-            }
-            item.remove(Tag.DirectoryRecordType);
-            item.remove(Tag.PrivateRecordUID);
-            item.remove(Tag.ReferencedSOPClassUIDInFile);
-            int[] keys = item.tags();
-            if (privuid != null) {
-                if (privateRecordKeys.put(privuid, keys) != null)
-                    throw new IllegalArgumentException("Duplicate Private Record UID: " + privuid);
-            } else {
-                if (recordKeys.put(type, keys) != null)
-                    throw new IllegalArgumentException("Duplicate Record Type: " + type);
-            }
-        }
-        EnumSet<RecordType> missingTypes = EnumSet.allOf(RecordType.class);
-        missingTypes.removeAll(recordKeys.keySet());
-        if (!missingTypes.isEmpty())
-            throw new IllegalArgumentException("Missing Record Types: " + missingTypes);
-        this.recordTypes = recordTypes;
-        this.recordKeys = recordKeys;
-        this.privateRecordUIDs = privateRecordUIDs;
-        this.privateRecordKeys = privateRecordKeys;
-    }
-
-    /**
-     * Parses the xml.
-     *
-     * @param uri the uri.
-     * @return the operation result.
-     * @throws ParserConfigurationException if the operation cannot be completed.
-     * @throws SAXException                 if the operation cannot be completed.
-     * @throws IOException                  if the operation cannot be completed.
-     */
-    private Attributes parseXML(String uri) throws ParserConfigurationException, SAXException, IOException {
-        Attributes attrs = new Attributes();
-        SAXParser parser = SAXParserFactoryHolder.factory.newSAXParser();
-        parser.parse(uri, new ContentHandlerAdapter(attrs));
-        return attrs;
-    }
-
-    /**
-     * Gets the record type.
-     *
-     * @param cuid the cuid.
-     * @return the record type.
-     */
-    public RecordType getRecordType(String cuid) {
-        if (cuid == null)
-            throw new NullPointerException();
-        lazyLoadDefaultConfiguration();
-        RecordType recordType = recordTypes.get(cuid);
-        return recordType != null ? recordType : RecordType.PRIVATE;
-    }
-
-    /**
-     * Sets the record type.
-     *
-     * @param cuid the cuid.
-     * @param type the type.
-     * @return the operation result.
-     */
-    public RecordType setRecordType(String cuid, RecordType type) {
-        if (cuid == null || type == null)
-            throw new NullPointerException();
-        lazyLoadDefaultConfiguration();
-        return recordTypes.put(cuid, type);
-    }
-
-    /**
-     * Sets the record keys.
-     *
-     * @param type the type.
-     * @param keys the keys.
-     */
-    public void setRecordKeys(RecordType type, int[] keys) {
-        if (type == null)
-            throw new NullPointerException();
-        int[] tmp = keys.clone();
-        Arrays.sort(tmp);
-        lazyLoadDefaultConfiguration();
-        recordKeys.put(type, keys);
-    }
-
-    /**
-     * Gets the record keys.
-     *
-     * @param type the type.
-     * @return the record keys.
-     */
-    public int[] getRecordKeys(RecordType type) {
-        lazyLoadDefaultConfiguration();
-        return recordKeys.get(type);
-    }
-
-    /**
-     * Gets the private record uid.
-     *
-     * @param cuid the cuid.
-     * @return the private record uid.
-     */
-    public String getPrivateRecordUID(String cuid) {
-        if (cuid == null)
-            throw new NullPointerException();
-
-        lazyLoadDefaultConfiguration();
-        String uid = privateRecordUIDs.get(cuid);
-        return uid != null ? uid : cuid;
-    }
-
-    /**
-     * Sets the private record uid.
-     *
-     * @param cuid the cuid.
-     * @param uid  the uid.
-     * @return the operation result.
-     */
-    public String setPrivateRecordUID(String cuid, String uid) {
-        if (cuid == null || uid == null)
-            throw new NullPointerException();
-
-        lazyLoadDefaultConfiguration();
-        return privateRecordUIDs.put(cuid, uid);
-    }
-
-    /**
-     * Sets the private record keys.
-     *
-     * @param uid  the uid.
-     * @param keys the keys.
-     * @return the operation result.
-     */
-    public int[] setPrivateRecordKeys(String uid, int[] keys) {
-        if (uid == null)
-            throw new NullPointerException();
-
-        int[] tmp = keys.clone();
-        Arrays.sort(tmp);
-        lazyLoadDefaultConfiguration();
-        return privateRecordKeys.put(uid, tmp);
     }
 
     /**
@@ -339,6 +148,173 @@ public class RecordFactory {
     }
 
     /**
+     * Gets the private record uid.
+     *
+     * @param cuid the cuid.
+     * @return the private record uid.
+     */
+    public String getPrivateRecordUID(String cuid) {
+        if (cuid == null)
+            throw new NullPointerException();
+
+        lazyLoadDefaultConfiguration();
+        String uid = privateRecordUIDs.get(cuid);
+        return uid != null ? uid : cuid;
+    }
+
+    /**
+     * Gets the record keys.
+     *
+     * @param type the type.
+     * @return the record keys.
+     */
+    public int[] getRecordKeys(RecordType type) {
+        lazyLoadDefaultConfiguration();
+        return recordKeys.get(type);
+    }
+
+    /**
+     * Gets the record type.
+     *
+     * @param cuid the cuid.
+     * @return the record type.
+     */
+    public RecordType getRecordType(String cuid) {
+        if (cuid == null)
+            throw new NullPointerException();
+        lazyLoadDefaultConfiguration();
+        RecordType recordType = recordTypes.get(cuid);
+        return recordType != null ? recordType : RecordType.PRIVATE;
+    }
+
+    /**
+     * Loads the configuration.
+     *
+     * @param uri the uri.
+     * @throws ParserConfigurationException if the operation cannot be completed.
+     * @throws SAXException                 if the operation cannot be completed.
+     * @throws IOException                  if the operation cannot be completed.
+     */
+    public void loadConfiguration(String uri) throws ParserConfigurationException, SAXException, IOException {
+        Attributes attrs = parseXML(uri);
+        Sequence sq = attrs.getSequence(Tag.DirectoryRecordSequence);
+        if (sq == null)
+            throw new IllegalArgumentException("Missing Directory Record Sequence in " + uri);
+
+        EnumMap<RecordType, int[]> recordKeys = new EnumMap<>(RecordType.class);
+        HashMap<String, RecordType> recordTypes = new HashMap<>(134);
+        HashMap<String, String> privateRecordUIDs = new HashMap<>();
+        HashMap<String, int[]> privateRecordKeys = new HashMap<>();
+        for (Attributes item : sq) {
+            RecordType type = RecordType.forCode(item.getString(Tag.DirectoryRecordType, null));
+            String privuid = type == RecordType.PRIVATE ? item.getString(Tag.PrivateRecordUID, null) : null;
+            String[] cuids = item.getStrings(Tag.ReferencedSOPClassUIDInFile);
+            if (cuids != null) {
+                if (type != RecordType.PRIVATE) {
+                    for (String cuid : cuids) {
+                        recordTypes.put(cuid, type);
+                    }
+                } else if (privuid != null) {
+                    for (String cuid : cuids) {
+                        privateRecordUIDs.put(cuid, privuid);
+                    }
+                }
+            }
+            item.remove(Tag.DirectoryRecordType);
+            item.remove(Tag.PrivateRecordUID);
+            item.remove(Tag.ReferencedSOPClassUIDInFile);
+            int[] keys = item.tags();
+            if (privuid != null) {
+                if (privateRecordKeys.put(privuid, keys) != null)
+                    throw new IllegalArgumentException("Duplicate Private Record UID: " + privuid);
+            } else {
+                if (recordKeys.put(type, keys) != null)
+                    throw new IllegalArgumentException("Duplicate Record Type: " + type);
+            }
+        }
+        EnumSet<RecordType> missingTypes = EnumSet.allOf(RecordType.class);
+        missingTypes.removeAll(recordKeys.keySet());
+        if (!missingTypes.isEmpty())
+            throw new IllegalArgumentException("Missing Record Types: " + missingTypes);
+        this.recordTypes = recordTypes;
+        this.recordKeys = recordKeys;
+        this.privateRecordUIDs = privateRecordUIDs;
+        this.privateRecordKeys = privateRecordKeys;
+    }
+
+    /**
+     * Loads the default configuration.
+     */
+    public void loadDefaultConfiguration() {
+        try {
+            loadConfiguration(ResourceKit.getResourceUrl("RecordFactory.xml", RecordFactory.class).toString());
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Sets the private record keys.
+     *
+     * @param uid  the uid.
+     * @param keys the keys.
+     * @return the operation result.
+     */
+    public int[] setPrivateRecordKeys(String uid, int[] keys) {
+        if (uid == null)
+            throw new NullPointerException();
+
+        int[] tmp = keys.clone();
+        Arrays.sort(tmp);
+        lazyLoadDefaultConfiguration();
+        return privateRecordKeys.put(uid, tmp);
+    }
+
+    /**
+     * Sets the private record uid.
+     *
+     * @param cuid the cuid.
+     * @param uid  the uid.
+     * @return the operation result.
+     */
+    public String setPrivateRecordUID(String cuid, String uid) {
+        if (cuid == null || uid == null)
+            throw new NullPointerException();
+
+        lazyLoadDefaultConfiguration();
+        return privateRecordUIDs.put(cuid, uid);
+    }
+
+    /**
+     * Sets the record keys.
+     *
+     * @param type the type.
+     * @param keys the keys.
+     */
+    public void setRecordKeys(RecordType type, int[] keys) {
+        if (type == null)
+            throw new NullPointerException();
+        int[] tmp = keys.clone();
+        Arrays.sort(tmp);
+        lazyLoadDefaultConfiguration();
+        recordKeys.put(type, keys);
+    }
+
+    /**
+     * Sets the record type.
+     *
+     * @param cuid the cuid.
+     * @param type the type.
+     * @return the operation result.
+     */
+    public RecordType setRecordType(String cuid, RecordType type) {
+        if (cuid == null || type == null)
+            throw new NullPointerException();
+        lazyLoadDefaultConfiguration();
+        return recordTypes.put(cuid, type);
+    }
+
+    /**
      * Copies the concept mod.
      *
      * @param srcSeq the src seq.
@@ -353,6 +329,30 @@ public class RecordFactory {
                 dstSeq.add(new Attributes(item, false));
             }
         }
+    }
+
+    /**
+     * Executes the lazy load default configuration operation.
+     */
+    private void lazyLoadDefaultConfiguration() {
+        if (recordTypes == null)
+            loadDefaultConfiguration();
+    }
+
+    /**
+     * Parses the xml.
+     *
+     * @param uri the uri.
+     * @return the operation result.
+     * @throws ParserConfigurationException if the operation cannot be completed.
+     * @throws SAXException                 if the operation cannot be completed.
+     * @throws IOException                  if the operation cannot be completed.
+     */
+    private Attributes parseXML(String uri) throws ParserConfigurationException, SAXException, IOException {
+        Attributes attrs = new Attributes();
+        SAXParser parser = SAXParserFactoryHolder.factory.newSAXParser();
+        parser.parse(uri, new ContentHandlerAdapter(attrs));
+        return attrs;
     }
 
 }

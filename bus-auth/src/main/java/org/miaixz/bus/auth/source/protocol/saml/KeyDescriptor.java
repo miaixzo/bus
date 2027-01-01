@@ -70,9 +70,67 @@ public record KeyDescriptor(Optional<Use> use, KeyInfo keyInfo, List<EncryptionM
     }
 
     /**
-     * Defines the two standard Metadata {@code KeyTypes} lexical values.
+     * Carries one complete securely parsed XML Signature {@code KeyInfo} element.
      *
-     * @author Kimi Liu
+     * @param xml detached complete element bytes
+     */
+    public record KeyInfo(byte[] xml) {
+
+        /**
+         * Takes defensive ownership of the complete element.
+         *
+         * @param xml detached complete element bytes
+         * @throws IllegalArgumentException if {@code xml} is {@code null}
+         * @throws ValidateException        if {@code xml} is empty
+         */
+        public KeyInfo {
+            xml = bytes(xml, "SAML KeyInfo");
+        }
+
+        /**
+         * Returns detached complete element bytes.
+         *
+         * @return caller-owned XML bytes
+         */
+        @Override
+        public byte[] xml() {
+            return xml.clone();
+        }
+
+    }
+
+    /**
+     * Carries one complete securely parsed Metadata {@code EncryptionMethod} element.
+     *
+     * @param xml detached complete element bytes
+     */
+    public record EncryptionMethod(byte[] xml) {
+
+        /**
+         * Takes defensive ownership of the complete element.
+         *
+         * @param xml detached complete element bytes
+         * @throws IllegalArgumentException if {@code xml} is {@code null}
+         * @throws ValidateException        if {@code xml} is empty
+         */
+        public EncryptionMethod {
+            xml = bytes(xml, "SAML EncryptionMethod");
+        }
+
+        /**
+         * Returns detached complete element bytes.
+         *
+         * @return caller-owned XML bytes
+         */
+        @Override
+        public byte[] xml() {
+            return xml.clone();
+        }
+
+    }
+
+    /**
+     * Defines the two standard Metadata {@code KeyTypes} lexical values.
      */
     public enum Use {
 
@@ -107,68 +165,6 @@ public record KeyDescriptor(Optional<Use> use, KeyInfo keyInfo, List<EncryptionM
          */
         public String value() {
             return value;
-        }
-
-    }
-
-    /**
-     * Carries one complete securely parsed XML Signature {@code KeyInfo} element.
-     *
-     * @param xml detached complete element bytes
-     * @author Kimi Liu
-     */
-    public record KeyInfo(byte[] xml) {
-
-        /**
-         * Takes defensive ownership of the complete element.
-         *
-         * @param xml detached complete element bytes
-         * @throws IllegalArgumentException if {@code xml} is {@code null}
-         * @throws ValidateException        if {@code xml} is empty
-         */
-        public KeyInfo {
-            xml = bytes(xml, "SAML KeyInfo");
-        }
-
-        /**
-         * Returns detached complete element bytes.
-         *
-         * @return caller-owned XML bytes
-         */
-        @Override
-        public byte[] xml() {
-            return xml.clone();
-        }
-
-    }
-
-    /**
-     * Carries one complete securely parsed Metadata {@code EncryptionMethod} element.
-     *
-     * @param xml detached complete element bytes
-     * @author Kimi Liu
-     */
-    public record EncryptionMethod(byte[] xml) {
-
-        /**
-         * Takes defensive ownership of the complete element.
-         *
-         * @param xml detached complete element bytes
-         * @throws IllegalArgumentException if {@code xml} is {@code null}
-         * @throws ValidateException        if {@code xml} is empty
-         */
-        public EncryptionMethod {
-            xml = bytes(xml, "SAML EncryptionMethod");
-        }
-
-        /**
-         * Returns detached complete element bytes.
-         *
-         * @return caller-owned XML bytes
-         */
-        @Override
-        public byte[] xml() {
-            return xml.clone();
         }
 
     }

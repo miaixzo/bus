@@ -26,7 +26,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.VR;
 
 /**
- * Defines the BytesWithImageDescriptor contract.
+ * Provides encoded frame bytes together with transfer-syntax, pixel-type and palette metadata.
  *
  * @author Kimi Liu
  */
@@ -40,6 +40,20 @@ public interface BytesWithImageDescriptor extends ImageReaderDescriptor {
      * @throws IOException if the operation cannot be completed.
      */
     ByteBuffer getBytes(int frame) throws IOException;
+
+    /**
+     * Gets the palette color lookup table.
+     *
+     * @return the palette color lookup table.
+     */
+    Attributes getPaletteColorLookupTable();
+
+    /**
+     * Gets the pixel data vr.
+     *
+     * @return the pixel data vr.
+     */
+    VR getPixelDataVR();
 
     /**
      * Gets the transfer syntax.
@@ -65,19 +79,5 @@ public interface BytesWithImageDescriptor extends ImageReaderDescriptor {
     default boolean isFloatPixelData() {
         return false;
     }
-
-    /**
-     * Gets the pixel data vr.
-     *
-     * @return the pixel data vr.
-     */
-    VR getPixelDataVR();
-
-    /**
-     * Gets the palette color lookup table.
-     *
-     * @return the palette color lookup table.
-     */
-    Attributes getPaletteColorLookupTable();
 
 }

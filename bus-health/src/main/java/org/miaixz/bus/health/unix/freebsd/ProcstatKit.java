@@ -45,6 +45,16 @@ public class ProcstatKit {
     }
 
     /**
+     * Gets current working directory info
+     *
+     * @param pid a process ID
+     * @return the current working directory for that process.
+     */
+    public static String getCwd(int pid) {
+        return parseCwd(Executor.runNative("procstat -f " + pid));
+    }
+
+    /**
      * Gets a map containing current working directory info
      *
      * @param pid a process ID, optional
@@ -56,30 +66,13 @@ public class ProcstatKit {
     }
 
     /**
-     * Parses {@code procstat -f} output into a map of PID to current working directory.
+     * Gets open files
      *
-     * @param procstatLines the procstat output lines
-     * @return a map of process IDs to current working directories
+     * @param pid The process ID
+     * @return the number of open files.
      */
-    public static Map<Integer, String> parseCwdMap(List<String> procstatLines) {
-        Map<Integer, String> cwdMap = new HashMap<>();
-        for (String line : procstatLines) {
-            String[] split = Pattern.SPACES_PATTERN.split(line.trim(), 10);
-            if (split.length == 10 && split[2].equals("cwd")) {
-                cwdMap.put(Parsing.parseIntOrDefault(split[0], -1), split[9]);
-            }
-        }
-        return cwdMap;
-    }
-
-    /**
-     * Gets current working directory info
-     *
-     * @param pid a process ID
-     * @return the current working directory for that process.
-     */
-    public static String getCwd(int pid) {
-        return parseCwd(Executor.runNative("procstat -f " + pid));
+    public static long getOpenFiles(int pid) {
+        return parseOpenFiles(Executor.runNative("procstat -f " + pid));
     }
 
     /**
@@ -99,13 +92,20 @@ public class ProcstatKit {
     }
 
     /**
-     * Gets open files
+     * Parses {@code procstat -f} output into a map of PID to current working directory.
      *
-     * @param pid The process ID
-     * @return the number of open files.
+     * @param procstatLines the procstat output lines
+     * @return a map of process IDs to current working directories
      */
-    public static long getOpenFiles(int pid) {
-        return parseOpenFiles(Executor.runNative("procstat -f " + pid));
+    public static Map<Integer, String> parseCwdMap(List<String> procstatLines) {
+        Map<Integer, String> cwdMap = new HashMap<>();
+        for (String line : procstatLines) {
+            String[] split = Pattern.SPACES_PATTERN.split(line.trim(), 10);
+            if (split.length == 10 && split[2].equals("cwd")) {
+                cwdMap.put(Parsing.parseIntOrDefault(split[0], -1), split[9]);
+            }
+        }
+        return cwdMap;
     }
 
     /**

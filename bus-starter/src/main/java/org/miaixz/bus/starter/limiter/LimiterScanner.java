@@ -72,29 +72,6 @@ public class LimiterScanner implements InstantiationAwareBeanPostProcessor {
     }
 
     /**
-     * Normalizes and de-duplicates configured scanner base packages.
-     *
-     * @param basePackages base packages
-     * @return normalized package name, or an empty string for blank input
-     */
-    private static List<String> normalize(Collection<String> basePackages) {
-        if (basePackages == null || basePackages.isEmpty()) {
-            return List.of();
-        }
-        List<String> normalized = new ArrayList<>(basePackages.size());
-        for (String basePackage : basePackages) {
-            if (basePackage == null || basePackage.isBlank()) {
-                throw new IllegalArgumentException("Limiter scan package must not be blank");
-            }
-            String value = basePackage.trim();
-            if (!normalized.contains(value)) {
-                normalized.add(value);
-            }
-        }
-        return List.copyOf(normalized);
-    }
-
-    /**
      * Processes a bean after its initialization.
      * <p>
      * This method scans the bean's class and its methods for limiter-related annotations. If any such annotations are
@@ -160,6 +137,41 @@ public class LimiterScanner implements InstantiationAwareBeanPostProcessor {
     }
 
     /**
+     * Tests whether a class belongs to one of the explicitly configured limiter scan packages.
+     *
+     * @param type candidate class discovered by the scanner
+     * @return whether in scope
+     */
+    private boolean isInScope(Class<?> type) {
+        String packageName = type.getPackageName();
+        return this.basePackages.stream().anyMatch(
+                basePackage -> packageName.equals(basePackage) || packageName.startsWith(basePackage + Symbol.DOT));
+    }
+
+    /**
+     * Normalizes and de-duplicates configured scanner base packages.
+     *
+     * @param basePackages base packages
+     * @return normalized package name, or an empty string for blank input
+     */
+    private static List<String> normalize(Collection<String> basePackages) {
+        if (basePackages == null || basePackages.isEmpty()) {
+            return List.of();
+        }
+        List<String> normalized = new ArrayList<>(basePackages.size());
+        for (String basePackage : basePackages) {
+            if (basePackage == null || basePackage.isBlank()) {
+                throw new IllegalArgumentException("Limiter scan package must not be blank");
+            }
+            String value = basePackage.trim();
+            if (!normalized.contains(value)) {
+                normalized.add(value);
+            }
+        }
+        return List.copyOf(normalized);
+    }
+
+    /**
      * Recursively searches for an annotation on a method, its implemented interfaces, and its superclasses.
      *
      * @param method         The method to search.
@@ -195,18 +207,6 @@ public class LimiterScanner implements InstantiationAwareBeanPostProcessor {
         }
 
         return anno;
-    }
-
-    /**
-     * Tests whether a class belongs to one of the explicitly configured limiter scan packages.
-     *
-     * @param type candidate class discovered by the scanner
-     * @return whether in scope
-     */
-    private boolean isInScope(Class<?> type) {
-        String packageName = type.getPackageName();
-        return this.basePackages.stream().anyMatch(
-                basePackage -> packageName.equals(basePackage) || packageName.startsWith(basePackage + Symbol.DOT));
     }
 
 }

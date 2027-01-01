@@ -69,43 +69,22 @@ public class RotateN {
     }
 
     /**
-     * Encodes the given message using the RotateN-13 cipher, including digits. This is a specific case of the
-     * {@link #encode(String, int, boolean)} method with an offset of 13 and {@code isEncodeNumber} set to {@code true}.
+     * Decodes the given ciphertext using the RotN cipher with a specified offset. Letters (both uppercase and
+     * lowercase) and optionally digits are shifted back by the given offset.
      *
-     * @param message The message to be encoded.
-     * @return The encoded string.
+     * @param rot            The ciphertext to be decoded. Must not be null.
+     * @param offset         The number of positions used for encoding (to shift back). A common value is 13.
+     * @param isDecodeNumber A boolean indicating whether digits should also be decoded.
+     * @return The decoded string (plaintext).
+     * @throws NullPointerException if the input {@code rot} is null.
      */
-    public static String encode13(final String message) {
-        return encode13(message, true);
-    }
-
-    /**
-     * Encodes the given message using the RotateN-13 cipher. This is a specific case of the
-     * {@link #encode(String, int, boolean)} method with an offset of 13.
-     *
-     * @param message        The message to be encoded.
-     * @param isEncodeNumber A boolean indicating whether digits should also be encoded.
-     * @return The encoded string.
-     */
-    public static String encode13(final String message, final boolean isEncodeNumber) {
-        return encode(message, 13, isEncodeNumber);
-    }
-
-    /**
-     * Encodes the given message using the RotN cipher with a specified offset. Letters (both uppercase and lowercase)
-     * and optionally digits are shifted by the given offset.
-     *
-     * @param message        The message to be encoded.
-     * @param offset         The number of positions to rotate (shift) each character. A common value is 13.
-     * @param isEncodeNumber A boolean indicating whether digits should also be encoded.
-     * @return The encoded string.
-     */
-    public static String encode(final String message, final int offset, final boolean isEncodeNumber) {
-        final int len = message.length();
+    public static String decode(final String rot, final int offset, final boolean isDecodeNumber) {
+        Assert.notNull(rot, "rot must not be null");
+        final int len = rot.length();
         final char[] chars = new char[len];
 
         for (int i = 0; i < len; i++) {
-            chars[i] = encodeChar(message.charAt(i), offset, isEncodeNumber);
+            chars[i] = decodeChar(rot.charAt(i), offset, isDecodeNumber);
         }
         return new String(chars);
     }
@@ -134,58 +113,45 @@ public class RotateN {
     }
 
     /**
-     * Decodes the given ciphertext using the RotN cipher with a specified offset. Letters (both uppercase and
-     * lowercase) and optionally digits are shifted back by the given offset.
+     * Encodes the given message using the RotN cipher with a specified offset. Letters (both uppercase and lowercase)
+     * and optionally digits are shifted by the given offset.
      *
-     * @param rot            The ciphertext to be decoded. Must not be null.
-     * @param offset         The number of positions used for encoding (to shift back). A common value is 13.
-     * @param isDecodeNumber A boolean indicating whether digits should also be decoded.
-     * @return The decoded string (plaintext).
-     * @throws NullPointerException if the input {@code rot} is null.
+     * @param message        The message to be encoded.
+     * @param offset         The number of positions to rotate (shift) each character. A common value is 13.
+     * @param isEncodeNumber A boolean indicating whether digits should also be encoded.
+     * @return The encoded string.
      */
-    public static String decode(final String rot, final int offset, final boolean isDecodeNumber) {
-        Assert.notNull(rot, "rot must not be null");
-        final int len = rot.length();
+    public static String encode(final String message, final int offset, final boolean isEncodeNumber) {
+        final int len = message.length();
         final char[] chars = new char[len];
 
         for (int i = 0; i < len; i++) {
-            chars[i] = decodeChar(rot.charAt(i), offset, isDecodeNumber);
+            chars[i] = encodeChar(message.charAt(i), offset, isEncodeNumber);
         }
         return new String(chars);
     }
 
     /**
-     * Encodes a single character using the RotN cipher. If {@code isEncodeNumber} is true, digits are rotated within
-     * '0'-'9'. Uppercase letters are rotated within 'A'-'Z'. Lowercase letters are rotated within 'a'-'z'. Other
-     * characters remain unchanged.
+     * Encodes the given message using the RotateN-13 cipher, including digits. This is a specific case of the
+     * {@link #encode(String, int, boolean)} method with an offset of 13 and {@code isEncodeNumber} set to {@code true}.
      *
-     * @param c              The character to be encoded.
-     * @param offset         The number of positions to rotate the character.
-     * @param isEncodeNumber A boolean indicating whether digits should be encoded.
-     * @return The encoded character.
+     * @param message The message to be encoded.
+     * @return The encoded string.
      */
-    private static char encodeChar(char c, final int offset, final boolean isEncodeNumber) {
-        if (isEncodeNumber) {
-            if (c >= CHAR0 && c <= CHAR9) {
-                c -= CHAR0;
-                c = (char) ((c + offset) % 10);
-                c += CHAR0;
-            }
-        }
+    public static String encode13(final String message) {
+        return encode13(message, true);
+    }
 
-        // A == 65, Z == 90
-        if (c >= ACHAR && c <= ZCHAR) {
-            c -= ACHAR;
-            c = (char) ((c + offset) % 26);
-            c += ACHAR;
-        }
-        // a == 97, z == 122.
-        else if (c >= aCHAR && c <= zCHAR) {
-            c -= aCHAR;
-            c = (char) ((c + offset) % 26);
-            c += aCHAR;
-        }
-        return c;
+    /**
+     * Encodes the given message using the RotateN-13 cipher. This is a specific case of the
+     * {@link #encode(String, int, boolean)} method with an offset of 13.
+     *
+     * @param message        The message to be encoded.
+     * @param isEncodeNumber A boolean indicating whether digits should also be encoded.
+     * @return The encoded string.
+     */
+    public static String encode13(final String message, final boolean isEncodeNumber) {
+        return encode(message, 13, isEncodeNumber);
     }
 
     /**
@@ -232,6 +198,40 @@ public class RotateN {
             temp += aCHAR;
         }
         return (char) temp;
+    }
+
+    /**
+     * Encodes a single character using the RotN cipher. If {@code isEncodeNumber} is true, digits are rotated within
+     * '0'-'9'. Uppercase letters are rotated within 'A'-'Z'. Lowercase letters are rotated within 'a'-'z'. Other
+     * characters remain unchanged.
+     *
+     * @param c              The character to be encoded.
+     * @param offset         The number of positions to rotate the character.
+     * @param isEncodeNumber A boolean indicating whether digits should be encoded.
+     * @return The encoded character.
+     */
+    private static char encodeChar(char c, final int offset, final boolean isEncodeNumber) {
+        if (isEncodeNumber) {
+            if (c >= CHAR0 && c <= CHAR9) {
+                c -= CHAR0;
+                c = (char) ((c + offset) % 10);
+                c += CHAR0;
+            }
+        }
+
+        // A == 65, Z == 90
+        if (c >= ACHAR && c <= ZCHAR) {
+            c -= ACHAR;
+            c = (char) ((c + offset) % 26);
+            c += ACHAR;
+        }
+        // a == 97, z == 122.
+        else if (c >= aCHAR && c <= zCHAR) {
+            c -= aCHAR;
+            c = (char) ((c + offset) % 26);
+            c += aCHAR;
+        }
+        return c;
     }
 
 }

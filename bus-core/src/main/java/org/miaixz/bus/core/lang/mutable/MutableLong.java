@@ -75,128 +75,15 @@ public class MutableLong extends Number implements Comparable<MutableLong>, Muta
     }
 
     /**
-     * Gets the value.
+     * Compares this {@code MutableLong} object with the specified {@code MutableLong} object.
      *
-     * @return the value
+     * @param other The other {@code MutableLong} object to compare against.
+     * @return 0 if the values are equal, a negative integer if this value is less than the other value, or a positive
+     *         integer if this value is greater than the other value.
      */
     @Override
-    public Long get() {
-        return this.value;
-    }
-
-    /**
-     * Sets the value.
-     *
-     * @param value The new value.
-     */
-    public void set(final long value) {
-        this.value = value;
-    }
-
-    /**
-     * Set method.
-     *
-     * @param value replacement value
-     */
-    @Override
-    public void set(final Number value) {
-        this.value = value.longValue();
-    }
-
-    /**
-     * Increments the value by one.
-     *
-     * @return This MutableLong instance.
-     */
-    public MutableLong increment() {
-        value++;
-        return this;
-    }
-
-    /**
-     * Decrements the value by one.
-     *
-     * @return This MutableLong instance.
-     */
-    public MutableLong decrement() {
-        value--;
-        return this;
-    }
-
-    /**
-     * Adds the specified value to this MutableLong.
-     *
-     * @param operand The value to add.
-     * @return This MutableLong instance.
-     */
-    public MutableLong add(final long operand) {
-        this.value += operand;
-        return this;
-    }
-
-    /**
-     * Adds the value of the specified Number to this MutableLong.
-     *
-     * @param operand The value to add, must not be null.
-     * @return This MutableLong instance.
-     * @throws NullPointerException if the operand is null.
-     */
-    public MutableLong add(final Number operand) {
-        this.value += operand.longValue();
-        return this;
-    }
-
-    /**
-     * Subtracts the specified value from this MutableLong.
-     *
-     * @param operand The value to subtract.
-     * @return This MutableLong instance.
-     */
-    public MutableLong subtract(final long operand) {
-        this.value -= operand;
-        return this;
-    }
-
-    /**
-     * Subtracts the value of the specified Number from this MutableLong.
-     *
-     * @param operand The value to subtract, must not be null.
-     * @return This MutableLong instance.
-     * @throws NullPointerException if the operand is null.
-     */
-    public MutableLong subtract(final Number operand) {
-        this.value -= operand.longValue();
-        return this;
-    }
-
-    /**
-     * Returns the value of this MutableLong as an {@code int}.
-     *
-     * @return The numeric value represented by this object after conversion to type {@code int}.
-     */
-    @Override
-    public int intValue() {
-        return (int) value;
-    }
-
-    /**
-     * Returns the value of this MutableLong as a {@code long}.
-     *
-     * @return The numeric value represented by this object after conversion to type {@code long}.
-     */
-    @Override
-    public long longValue() {
-        return value;
-    }
-
-    /**
-     * Returns the value of this MutableLong as a {@code float}.
-     *
-     * @return The numeric value represented by this object after conversion to type {@code float}.
-     */
-    @Override
-    public float floatValue() {
-        return value;
+    public int compareTo(final MutableLong other) {
+        return CompareKit.compare(this.value, other.value);
     }
 
     /**
@@ -230,6 +117,26 @@ public class MutableLong extends Number implements Comparable<MutableLong>, Muta
     }
 
     /**
+     * Returns the value of this MutableLong as a {@code float}.
+     *
+     * @return The numeric value represented by this object after conversion to type {@code float}.
+     */
+    @Override
+    public float floatValue() {
+        return value;
+    }
+
+    /**
+     * Gets the value.
+     *
+     * @return the value
+     */
+    @Override
+    public Long get() {
+        return this.value;
+    }
+
+    /**
      * Returns the hash code for this MutableLong.
      *
      * @return The hash code based on the current value.
@@ -240,15 +147,33 @@ public class MutableLong extends Number implements Comparable<MutableLong>, Muta
     }
 
     /**
-     * Compares this {@code MutableLong} object with the specified {@code MutableLong} object.
+     * Returns the value of this MutableLong as an {@code int}.
      *
-     * @param other The other {@code MutableLong} object to compare against.
-     * @return 0 if the values are equal, a negative integer if this value is less than the other value, or a positive
-     *         integer if this value is greater than the other value.
+     * @return The numeric value represented by this object after conversion to type {@code int}.
      */
     @Override
-    public int compareTo(final MutableLong other) {
-        return CompareKit.compare(this.value, other.value);
+    public int intValue() {
+        return (int) value;
+    }
+
+    /**
+     * Returns the value of this MutableLong as a {@code long}.
+     *
+     * @return The numeric value represented by this object after conversion to type {@code long}.
+     */
+    @Override
+    public long longValue() {
+        return value;
+    }
+
+    /**
+     * Set method.
+     *
+     * @param value replacement value
+     */
+    @Override
+    public void set(final Number value) {
+        this.value = value.longValue();
     }
 
     /**
@@ -259,6 +184,81 @@ public class MutableLong extends Number implements Comparable<MutableLong>, Muta
     @Override
     public String toString() {
         return String.valueOf(value);
+    }
+
+    /**
+     * Adds the specified value to this MutableLong.
+     *
+     * @param operand The value to add.
+     * @return This MutableLong instance.
+     */
+    public MutableLong add(final long operand) {
+        this.value += operand;
+        return this;
+    }
+
+    /**
+     * Adds the value of the specified Number to this MutableLong.
+     *
+     * @param operand The value to add, must not be null.
+     * @return This MutableLong instance.
+     * @throws NullPointerException if the operand is null.
+     */
+    public MutableLong add(final Number operand) {
+        this.value += operand.longValue();
+        return this;
+    }
+
+    /**
+     * Decrements the value by one.
+     *
+     * @return This MutableLong instance.
+     */
+    public MutableLong decrement() {
+        value--;
+        return this;
+    }
+
+    /**
+     * Increments the value by one.
+     *
+     * @return This MutableLong instance.
+     */
+    public MutableLong increment() {
+        value++;
+        return this;
+    }
+
+    /**
+     * Sets the value.
+     *
+     * @param value The new value.
+     */
+    public void set(final long value) {
+        this.value = value;
+    }
+
+    /**
+     * Subtracts the specified value from this MutableLong.
+     *
+     * @param operand The value to subtract.
+     * @return This MutableLong instance.
+     */
+    public MutableLong subtract(final long operand) {
+        this.value -= operand;
+        return this;
+    }
+
+    /**
+     * Subtracts the value of the specified Number from this MutableLong.
+     *
+     * @param operand The value to subtract, must not be null.
+     * @return This MutableLong instance.
+     * @throws NullPointerException if the operand is null.
+     */
+    public MutableLong subtract(final Number operand) {
+        this.value -= operand.longValue();
+        return this;
     }
 
 }

@@ -79,37 +79,6 @@ public class Criteria<T> {
     }
 
     /**
-     * Gets the column name corresponding to a method reference.
-     *
-     * @param fn The method reference.
-     * @return The column name.
-     */
-    public String column(Fn<T, Object> fn) {
-        return fn.toColumn();
-    }
-
-    /**
-     * Gets the type handler corresponding to a method reference.
-     *
-     * @param fn The method reference.
-     * @return The type handler class.
-     */
-    public Class<? extends TypeHandler> typehandler(Fn<T, Object> fn) {
-        return fn.toEntityColumn().typeHandler();
-    }
-
-    /**
-     * Determines whether to use a criterion based on the selective setting. If `useSelective` is false, the criterion
-     * is always used. If `useSelective` is true, the criterion is used only if the value is not empty.
-     *
-     * @param obj The value of the criterion.
-     * @return {@code true} to use the criterion, {@code false} otherwise.
-     */
-    public boolean useCriterion(Object obj) {
-        return !useSelective || !ObjectKit.isEmpty(obj);
-    }
-
-    /**
      * Adds a simple criterion.
      *
      * @param condition The condition expression.
@@ -168,46 +137,76 @@ public class Criteria<T> {
     }
 
     /**
-     * Conditionally adds an "IS NULL" condition for a field.
+     * Conditionally adds a "BETWEEN" condition for a field.
      *
      * @param useCondition Whether to apply the condition.
      * @param fn           The method reference to the field.
+     * @param value1       The starting value of the range.
+     * @param value2       The ending value of the range.
      * @return This {@code Criteria} object.
      */
-    public Criteria<T> andIsNull(boolean useCondition, Fn<T, Object> fn) {
-        return useCondition ? andIsNull(fn) : this;
+    public Criteria<T> andBetween(boolean useCondition, Fn<T, Object> fn, Object value1, Object value2) {
+        return useCondition ? andBetween(fn, value1, value2) : this;
     }
 
     /**
-     * Adds an "IS NULL" condition for a field.
+     * Adds a "BETWEEN" condition for a field.
      *
-     * @param fn The method reference to the field.
+     * @param fn     The method reference to the field.
+     * @param value1 The starting value of the range.
+     * @param value2 The ending value of the range.
      * @return This {@code Criteria} object.
      */
-    public Criteria<T> andIsNull(Fn<T, Object> fn) {
-        addCriterion(column(fn) + " IS NULL");
+    public Criteria<T> andBetween(Fn<T, Object> fn, Object value1, Object value2) {
+        if (useCriterion(value1) && useCriterion(value2)) {
+            addCriterion(column(fn) + " BETWEEN", value1, value2, fn.toEntityColumn());
+        }
         return this;
     }
 
     /**
-     * Conditionally adds an "IS NOT NULL" condition for a field.
+     * Conditionally adds a custom condition.
      *
      * @param useCondition Whether to apply the condition.
-     * @param fn           The method reference to the field.
+     * @param condition    The custom condition, e.g., "length(name) &lt; 5".
      * @return This {@code Criteria} object.
      */
-    public Criteria<T> andIsNotNull(boolean useCondition, Fn<T, Object> fn) {
-        return useCondition ? andIsNotNull(fn) : this;
+    public Criteria<T> andCondition(boolean useCondition, String condition) {
+        return useCondition ? andCondition(condition) : this;
     }
 
     /**
-     * Adds an "IS NOT NULL" condition for a field.
+     * Adds a custom condition.
      *
-     * @param fn The method reference to the field.
+     * @param condition The custom condition, e.g., "length(name) &lt; 5".
      * @return This {@code Criteria} object.
      */
-    public Criteria<T> andIsNotNull(Fn<T, Object> fn) {
-        addCriterion(column(fn) + " IS NOT NULL");
+    public Criteria<T> andCondition(String condition) {
+        addCriterion(condition);
+        return this;
+    }
+
+    /**
+     * Conditionally adds a custom condition with a value.
+     *
+     * @param useCondition Whether to apply the condition.
+     * @param condition    The custom condition, e.g., "length(name)=".
+     * @param value        The value.
+     * @return This {@code Criteria} object.
+     */
+    public Criteria<T> andCondition(boolean useCondition, String condition, Object value) {
+        return useCondition ? andCondition(condition, value) : this;
+    }
+
+    /**
+     * Adds a custom condition with a value.
+     *
+     * @param condition The custom condition, e.g., "length(name)=".
+     * @param value     The value, e.g., 5.
+     * @return This {@code Criteria} object.
+     */
+    public Criteria<T> andCondition(String condition, Object value) {
+        criteria.add(new Criterion(condition, value));
         return this;
     }
 
@@ -233,32 +232,6 @@ public class Criteria<T> {
     public Criteria<T> andEqualTo(Fn<T, Object> fn, Object value) {
         if (useCriterion(value)) {
             addCriterion(column(fn) + Symbol.SPACE + Symbol.EQUAL, value, fn.toEntityColumn());
-        }
-        return this;
-    }
-
-    /**
-     * Conditionally adds a "not equal to" condition for a field.
-     *
-     * @param useCondition Whether to apply the condition.
-     * @param fn           The method reference to the field.
-     * @param value        The value to compare.
-     * @return This {@code Criteria} object.
-     */
-    public Criteria<T> andNotEqualTo(boolean useCondition, Fn<T, Object> fn, Object value) {
-        return useCondition ? andNotEqualTo(fn, value) : this;
-    }
-
-    /**
-     * Adds a "not equal to" condition for a field.
-     *
-     * @param fn    The method reference to the field.
-     * @param value The value to compare.
-     * @return This {@code Criteria} object.
-     */
-    public Criteria<T> andNotEqualTo(Fn<T, Object> fn, Object value) {
-        if (useCriterion(value)) {
-            addCriterion(column(fn) + Symbol.SPACE + Symbol.LT + Symbol.GT, value, fn.toEntityColumn());
         }
         return this;
     }
@@ -316,6 +289,78 @@ public class Criteria<T> {
     }
 
     /**
+     * Conditionally adds an "IN" condition for a field.
+     *
+     * @param useCondition Whether to apply the condition.
+     * @param fn           The method reference to the field.
+     * @param values       A collection of values.
+     * @return This {@code Criteria} object.
+     */
+    public Criteria<T> andIn(boolean useCondition, Fn<T, Object> fn, Iterable values) {
+        return useCondition ? andIn(fn, values) : this;
+    }
+
+    /**
+     * Adds an "IN" condition for a field.
+     *
+     * @param fn     The method reference to the field.
+     * @param values A collection of values.
+     * @return This {@code Criteria} object.
+     */
+    public Criteria<T> andIn(Fn<T, Object> fn, Iterable values) {
+        List<?> input = values == null ? null : ListKit.of(values);
+        if (useCriterion(input)) {
+            Assert.notEmpty(input, "Values for IN cannot be null or empty");
+            addCriterion(column(fn) + " IN", input, fn.toEntityColumn());
+        }
+        return this;
+    }
+
+    /**
+     * Conditionally adds an "IS NOT NULL" condition for a field.
+     *
+     * @param useCondition Whether to apply the condition.
+     * @param fn           The method reference to the field.
+     * @return This {@code Criteria} object.
+     */
+    public Criteria<T> andIsNotNull(boolean useCondition, Fn<T, Object> fn) {
+        return useCondition ? andIsNotNull(fn) : this;
+    }
+
+    /**
+     * Adds an "IS NOT NULL" condition for a field.
+     *
+     * @param fn The method reference to the field.
+     * @return This {@code Criteria} object.
+     */
+    public Criteria<T> andIsNotNull(Fn<T, Object> fn) {
+        addCriterion(column(fn) + " IS NOT NULL");
+        return this;
+    }
+
+    /**
+     * Conditionally adds an "IS NULL" condition for a field.
+     *
+     * @param useCondition Whether to apply the condition.
+     * @param fn           The method reference to the field.
+     * @return This {@code Criteria} object.
+     */
+    public Criteria<T> andIsNull(boolean useCondition, Fn<T, Object> fn) {
+        return useCondition ? andIsNull(fn) : this;
+    }
+
+    /**
+     * Adds an "IS NULL" condition for a field.
+     *
+     * @param fn The method reference to the field.
+     * @return This {@code Criteria} object.
+     */
+    public Criteria<T> andIsNull(Fn<T, Object> fn) {
+        addCriterion(column(fn) + " IS NULL");
+        return this;
+    }
+
+    /**
      * Conditionally adds a "less than" condition for a field.
      *
      * @param useCondition Whether to apply the condition.
@@ -368,85 +413,27 @@ public class Criteria<T> {
     }
 
     /**
-     * Conditionally adds an "IN" condition for a field.
+     * Conditionally adds a "LIKE" condition for a field.
      *
      * @param useCondition Whether to apply the condition.
      * @param fn           The method reference to the field.
-     * @param values       A collection of values.
+     * @param value        The value to match.
      * @return This {@code Criteria} object.
      */
-    public Criteria<T> andIn(boolean useCondition, Fn<T, Object> fn, Iterable values) {
-        return useCondition ? andIn(fn, values) : this;
+    public Criteria<T> andLike(boolean useCondition, Fn<T, Object> fn, Object value) {
+        return useCondition ? andLike(fn, value) : this;
     }
 
     /**
-     * Adds an "IN" condition for a field.
+     * Adds a "LIKE" condition for a field.
      *
-     * @param fn     The method reference to the field.
-     * @param values A collection of values.
+     * @param fn    The method reference to the field.
+     * @param value The value to match.
      * @return This {@code Criteria} object.
      */
-    public Criteria<T> andIn(Fn<T, Object> fn, Iterable values) {
-        List<?> input = values == null ? null : ListKit.of(values);
-        if (useCriterion(input)) {
-            Assert.notEmpty(input, "Values for IN cannot be null or empty");
-            addCriterion(column(fn) + " IN", input, fn.toEntityColumn());
-        }
-        return this;
-    }
-
-    /**
-     * Conditionally adds a "NOT IN" condition for a field.
-     *
-     * @param useCondition Whether to apply the condition.
-     * @param fn           The method reference to the field.
-     * @param values       A collection of values.
-     * @return This {@code Criteria} object.
-     */
-    public Criteria<T> andNotIn(boolean useCondition, Fn<T, Object> fn, Iterable values) {
-        return useCondition ? andNotIn(fn, values) : this;
-    }
-
-    /**
-     * Adds a "NOT IN" condition for a field.
-     *
-     * @param fn     The method reference to the field.
-     * @param values A collection of values.
-     * @return This {@code Criteria} object.
-     */
-    public Criteria<T> andNotIn(Fn<T, Object> fn, Iterable values) {
-        List<?> input = values == null ? null : ListKit.of(values);
-        if (useCriterion(input)) {
-            Assert.notEmpty(input, "Values for NOT IN cannot be null or empty");
-            addCriterion(column(fn) + " NOT IN", input, fn.toEntityColumn());
-        }
-        return this;
-    }
-
-    /**
-     * Conditionally adds a "BETWEEN" condition for a field.
-     *
-     * @param useCondition Whether to apply the condition.
-     * @param fn           The method reference to the field.
-     * @param value1       The starting value of the range.
-     * @param value2       The ending value of the range.
-     * @return This {@code Criteria} object.
-     */
-    public Criteria<T> andBetween(boolean useCondition, Fn<T, Object> fn, Object value1, Object value2) {
-        return useCondition ? andBetween(fn, value1, value2) : this;
-    }
-
-    /**
-     * Adds a "BETWEEN" condition for a field.
-     *
-     * @param fn     The method reference to the field.
-     * @param value1 The starting value of the range.
-     * @param value2 The ending value of the range.
-     * @return This {@code Criteria} object.
-     */
-    public Criteria<T> andBetween(Fn<T, Object> fn, Object value1, Object value2) {
-        if (useCriterion(value1) && useCriterion(value2)) {
-            addCriterion(column(fn) + " BETWEEN", value1, value2, fn.toEntityColumn());
+    public Criteria<T> andLike(Fn<T, Object> fn, Object value) {
+        if (useCriterion(value)) {
+            addCriterion(column(fn) + " LIKE", value, fn.toEntityColumn());
         }
         return this;
     }
@@ -480,27 +467,55 @@ public class Criteria<T> {
     }
 
     /**
-     * Conditionally adds a "LIKE" condition for a field.
+     * Conditionally adds a "not equal to" condition for a field.
      *
      * @param useCondition Whether to apply the condition.
      * @param fn           The method reference to the field.
-     * @param value        The value to match.
+     * @param value        The value to compare.
      * @return This {@code Criteria} object.
      */
-    public Criteria<T> andLike(boolean useCondition, Fn<T, Object> fn, Object value) {
-        return useCondition ? andLike(fn, value) : this;
+    public Criteria<T> andNotEqualTo(boolean useCondition, Fn<T, Object> fn, Object value) {
+        return useCondition ? andNotEqualTo(fn, value) : this;
     }
 
     /**
-     * Adds a "LIKE" condition for a field.
+     * Adds a "not equal to" condition for a field.
      *
      * @param fn    The method reference to the field.
-     * @param value The value to match.
+     * @param value The value to compare.
      * @return This {@code Criteria} object.
      */
-    public Criteria<T> andLike(Fn<T, Object> fn, Object value) {
+    public Criteria<T> andNotEqualTo(Fn<T, Object> fn, Object value) {
         if (useCriterion(value)) {
-            addCriterion(column(fn) + " LIKE", value, fn.toEntityColumn());
+            addCriterion(column(fn) + Symbol.SPACE + Symbol.LT + Symbol.GT, value, fn.toEntityColumn());
+        }
+        return this;
+    }
+
+    /**
+     * Conditionally adds a "NOT IN" condition for a field.
+     *
+     * @param useCondition Whether to apply the condition.
+     * @param fn           The method reference to the field.
+     * @param values       A collection of values.
+     * @return This {@code Criteria} object.
+     */
+    public Criteria<T> andNotIn(boolean useCondition, Fn<T, Object> fn, Iterable values) {
+        return useCondition ? andNotIn(fn, values) : this;
+    }
+
+    /**
+     * Adds a "NOT IN" condition for a field.
+     *
+     * @param fn     The method reference to the field.
+     * @param values A collection of values.
+     * @return This {@code Criteria} object.
+     */
+    public Criteria<T> andNotIn(Fn<T, Object> fn, Iterable values) {
+        List<?> input = values == null ? null : ListKit.of(values);
+        if (useCriterion(input)) {
+            Assert.notEmpty(input, "Values for NOT IN cannot be null or empty");
+            addCriterion(column(fn) + " NOT IN", input, fn.toEntityColumn());
         }
         return this;
     }
@@ -561,49 +576,13 @@ public class Criteria<T> {
     }
 
     /**
-     * Conditionally adds a custom condition.
+     * Gets the column name corresponding to a method reference.
      *
-     * @param useCondition Whether to apply the condition.
-     * @param condition    The custom condition, e.g., "length(name) &lt; 5".
-     * @return This {@code Criteria} object.
+     * @param fn The method reference.
+     * @return The column name.
      */
-    public Criteria<T> andCondition(boolean useCondition, String condition) {
-        return useCondition ? andCondition(condition) : this;
-    }
-
-    /**
-     * Adds a custom condition.
-     *
-     * @param condition The custom condition, e.g., "length(name) &lt; 5".
-     * @return This {@code Criteria} object.
-     */
-    public Criteria<T> andCondition(String condition) {
-        addCriterion(condition);
-        return this;
-    }
-
-    /**
-     * Conditionally adds a custom condition with a value.
-     *
-     * @param useCondition Whether to apply the condition.
-     * @param condition    The custom condition, e.g., "length(name)=".
-     * @param value        The value.
-     * @return This {@code Criteria} object.
-     */
-    public Criteria<T> andCondition(boolean useCondition, String condition, Object value) {
-        return useCondition ? andCondition(condition, value) : this;
-    }
-
-    /**
-     * Adds a custom condition with a value.
-     *
-     * @param condition The custom condition, e.g., "length(name)=".
-     * @param value     The value, e.g., 5.
-     * @return This {@code Criteria} object.
-     */
-    public Criteria<T> andCondition(String condition, Object value) {
-        criteria.add(new Criterion(condition, value));
-        return this;
+    public String column(Fn<T, Object> fn) {
+        return fn.toColumn();
     }
 
     /**
@@ -613,6 +592,27 @@ public class Criteria<T> {
      */
     public boolean isValid() {
         return criteria.size() > 0;
+    }
+
+    /**
+     * Gets the type handler corresponding to a method reference.
+     *
+     * @param fn The method reference.
+     * @return The type handler class.
+     */
+    public Class<? extends TypeHandler> typehandler(Fn<T, Object> fn) {
+        return fn.toEntityColumn().typeHandler();
+    }
+
+    /**
+     * Determines whether to use a criterion based on the selective setting. If `useSelective` is false, the criterion
+     * is always used. If `useSelective` is true, the criterion is used only if the value is not empty.
+     *
+     * @param obj The value of the criterion.
+     * @return {@code true} to use the criterion, {@code false} otherwise.
+     */
+    public boolean useCriterion(Object obj) {
+        return !useSelective || !ObjectKit.isEmpty(obj);
     }
 
 }

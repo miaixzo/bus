@@ -57,6 +57,20 @@ public class SerializeKit {
     }
 
     /**
+     * Deserializes a byte array into an object.
+     * <p>
+     * WARNING: This method does not perform any security checks and may be vulnerable to deserialization attacks.
+     *
+     * @param <T>           The type of the object.
+     * @param bytes         The byte array to deserialize.
+     * @param acceptClasses A whitelist of classes that are allowed to be deserialized.
+     * @return The deserialized object.
+     */
+    public static <T> T deserialize(final byte[] bytes, final Class<?>... acceptClasses) {
+        return IoKit.readObject(new ByteArrayInputStream(bytes), acceptClasses);
+    }
+
+    /**
      * Serializes an object into a byte array. The object must implement {@link Serializable}.
      *
      * @param <T>    The type of the object.
@@ -70,20 +84,6 @@ public class SerializeKit {
         final FastByteArrayOutputStream byteOut = new FastByteArrayOutputStream();
         IoKit.write(byteOut, false, object);
         return byteOut.toByteArray();
-    }
-
-    /**
-     * Deserializes a byte array into an object.
-     * <p>
-     * WARNING: This method does not perform any security checks and may be vulnerable to deserialization attacks.
-     *
-     * @param <T>           The type of the object.
-     * @param bytes         The byte array to deserialize.
-     * @param acceptClasses A whitelist of classes that are allowed to be deserialized.
-     * @return The deserialized object.
-     */
-    public static <T> T deserialize(final byte[] bytes, final Class<?>... acceptClasses) {
-        return IoKit.readObject(new ByteArrayInputStream(bytes), acceptClasses);
     }
 
 }

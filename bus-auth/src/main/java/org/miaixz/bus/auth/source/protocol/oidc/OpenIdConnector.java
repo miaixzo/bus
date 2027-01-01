@@ -41,16 +41,6 @@ public class OpenIdConnector implements ProtocolConnector {
     }
 
     /**
-     * Returns the OpenID Connect protocol key that owns both registered drivers.
-     *
-     * @return OpenID Connect protocol key
-     */
-    @Override
-    public Protocol key() {
-        return Protocol.OIDC;
-    }
-
-    /**
      * Binds the OpenID Connect client and server drivers as one removable registration.
      *
      * @param registry active Source registry
@@ -59,6 +49,16 @@ public class OpenIdConnector implements ProtocolConnector {
     public void connect(final ProtocolRegistry registry) {
         Assert.notNull(registry, "Source registry must not be null")
                 .bindAll(List.of(new OpenIdClientDriver(), new OpenIdServerDriver()));
+    }
+
+    /**
+     * Returns the OpenID Connect protocol key that owns both registered drivers.
+     *
+     * @return OpenID Connect protocol key
+     */
+    @Override
+    public Protocol key() {
+        return Protocol.OIDC;
     }
 
 }

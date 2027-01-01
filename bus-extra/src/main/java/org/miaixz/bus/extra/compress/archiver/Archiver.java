@@ -80,17 +80,17 @@ public interface Archiver extends Closeable {
     Archiver add(File file, String path, FunctionX<String, String> fileNameEditor, PredicateX<File> filter);
 
     /**
+     * Closes without throwing an exception.
+     */
+    @Override
+    void close();
+
+    /**
      * Finishes archiving the added files. This method does not close the archive stream, allowing more files to be
      * added.
      *
      * @return this
      */
     Archiver finish();
-
-    /**
-     * Closes without throwing an exception.
-     */
-    @Override
-    void close();
 
 }

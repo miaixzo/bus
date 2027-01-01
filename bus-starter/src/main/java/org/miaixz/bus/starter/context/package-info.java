@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Starter activation for runtime context propagation across task and Servlet boundaries.
+ * Starter activation for runtime context propagation across task, Servlet and WebFlux boundaries.
  *
  * @author Kimi Liu
  */

@@ -158,6 +158,33 @@ public class DnsResponse {
     }
 
     /**
+     * Returns additional records.
+     *
+     * @return immutable additional records
+     */
+    public List<DnsRecord> additionals() {
+        return additionals;
+    }
+
+    /**
+     * Returns answer records.
+     *
+     * @return immutable answer records
+     */
+    public List<DnsRecord> answers() {
+        return answers;
+    }
+
+    /**
+     * Returns whether the response carries authenticated data.
+     *
+     * @return true when AD is set
+     */
+    public boolean authenticData() {
+        return authenticData;
+    }
+
+    /**
      * Creates a successful authoritative response.
      *
      * @param query   original query
@@ -166,6 +193,24 @@ public class DnsResponse {
      */
     public static DnsResponse authoritative(final DnsQuery query, final List<DnsRecord> answers) {
         return new DnsResponse(query, DnsResponseCode.NOERROR, true, false, false, answers, List.of(), List.of());
+    }
+
+    /**
+     * Returns whether the response is authoritative.
+     *
+     * @return true when AA is set
+     */
+    public boolean authoritative() {
+        return authoritative;
+    }
+
+    /**
+     * Returns authority records.
+     *
+     * @return immutable authority records
+     */
+    public List<DnsRecord> authorities() {
+        return authorities;
     }
 
     /**
@@ -181,6 +226,61 @@ public class DnsResponse {
             final DnsResponseCode responseCode,
             final boolean authoritative) {
         return new DnsResponse(query, responseCode, authoritative, false, false, List.of(), List.of(), List.of());
+    }
+
+    /**
+     * Returns the EDNS Extended DNS Error.
+     *
+     * @return EDE metadata, or {@code null} when absent
+     */
+    public DnsExtendedError extendedError() {
+        return extendedError;
+    }
+
+    /**
+     * Returns the original query.
+     *
+     * @return decoded query
+     */
+    public DnsQuery query() {
+        return query;
+    }
+
+    /**
+     * Returns whether recursion is available.
+     *
+     * @return true when RA is set
+     */
+    public boolean recursionAvailable() {
+        return recursionAvailable;
+    }
+
+    /**
+     * Returns the response code.
+     *
+     * @return DNS response code
+     */
+    public DnsResponseCode responseCode() {
+        return responseCode;
+    }
+
+    /**
+     * Returns a copy marked as truncated.
+     *
+     * @return truncated response retaining all sections for TCP re-encoding
+     */
+    public DnsResponse truncated() {
+        return new DnsResponse(query, responseCode, authoritative, recursionAvailable, true, answers, authorities,
+                additionals, authenticData, extendedError);
+    }
+
+    /**
+     * Returns whether the response is truncated.
+     *
+     * @return true when TC is set
+     */
+    public boolean truncatedFlag() {
+        return truncated;
     }
 
     /**
@@ -200,106 +300,6 @@ public class DnsResponse {
             }
         }
         return List.copyOf(records);
-    }
-
-    /**
-     * Returns a copy marked as truncated.
-     *
-     * @return truncated response retaining all sections for TCP re-encoding
-     */
-    public DnsResponse truncated() {
-        return new DnsResponse(query, responseCode, authoritative, recursionAvailable, true, answers, authorities,
-                additionals, authenticData, extendedError);
-    }
-
-    /**
-     * Returns the original query.
-     *
-     * @return decoded query
-     */
-    public DnsQuery query() {
-        return query;
-    }
-
-    /**
-     * Returns the response code.
-     *
-     * @return DNS response code
-     */
-    public DnsResponseCode responseCode() {
-        return responseCode;
-    }
-
-    /**
-     * Returns whether the response is authoritative.
-     *
-     * @return true when AA is set
-     */
-    public boolean authoritative() {
-        return authoritative;
-    }
-
-    /**
-     * Returns whether recursion is available.
-     *
-     * @return true when RA is set
-     */
-    public boolean recursionAvailable() {
-        return recursionAvailable;
-    }
-
-    /**
-     * Returns whether the response is truncated.
-     *
-     * @return true when TC is set
-     */
-    public boolean truncatedFlag() {
-        return truncated;
-    }
-
-    /**
-     * Returns whether the response carries authenticated data.
-     *
-     * @return true when AD is set
-     */
-    public boolean authenticData() {
-        return authenticData;
-    }
-
-    /**
-     * Returns answer records.
-     *
-     * @return immutable answer records
-     */
-    public List<DnsRecord> answers() {
-        return answers;
-    }
-
-    /**
-     * Returns authority records.
-     *
-     * @return immutable authority records
-     */
-    public List<DnsRecord> authorities() {
-        return authorities;
-    }
-
-    /**
-     * Returns additional records.
-     *
-     * @return immutable additional records
-     */
-    public List<DnsRecord> additionals() {
-        return additionals;
-    }
-
-    /**
-     * Returns the EDNS Extended DNS Error.
-     *
-     * @return EDE metadata, or {@code null} when absent
-     */
-    public DnsExtendedError extendedError() {
-        return extendedError;
     }
 
 }

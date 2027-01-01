@@ -61,26 +61,6 @@ public interface Encryptor {
     void encrypt(InputStream data, OutputStream out, boolean isClose);
 
     /**
-     * Encrypts the given byte array and returns the result as a hexadecimal string.
-     *
-     * @param data The byte array to be encrypted.
-     * @return The encrypted content as a hexadecimal string.
-     */
-    default String encryptHex(final byte[] data) {
-        return HexKit.encodeString(encrypt(data));
-    }
-
-    /**
-     * Encrypts the given byte array and returns the result as a Base64 encoded string.
-     *
-     * @param data The byte array to be encrypted.
-     * @return The encrypted content as a Base64 encoded string.
-     */
-    default String encryptBase64(final byte[] data) {
-        return Base64.encode(encrypt(data));
-    }
-
-    /**
      * Encrypts the given string data using the specified charset.
      *
      * @param data    The string data to be encrypted.
@@ -92,28 +72,6 @@ public interface Encryptor {
     }
 
     /**
-     * Encrypts the given string data using the specified charset and returns the result as a hexadecimal string.
-     *
-     * @param data    The string data to be encrypted.
-     * @param charset The character set to use for encoding the string.
-     * @return The encrypted content as a hexadecimal string.
-     */
-    default String encryptHex(final String data, final java.nio.charset.Charset charset) {
-        return HexKit.encodeString(encrypt(data, charset));
-    }
-
-    /**
-     * Encrypts the given string data using the specified charset and returns the result as a Base64 encoded string.
-     *
-     * @param data    The string data to be encrypted.
-     * @param charset The character set to use for encoding the string.
-     * @return The encrypted content as a Base64 encoded string.
-     */
-    default String encryptBase64(final String data, final java.nio.charset.Charset charset) {
-        return Base64.encode(encrypt(data, charset));
-    }
-
-    /**
      * Encrypts the given string data using UTF-8 encoding.
      *
      * @param data The string data to be encrypted.
@@ -121,26 +79,6 @@ public interface Encryptor {
      */
     default byte[] encrypt(final String data) {
         return encrypt(ByteKit.toBytes(data, Charset.UTF_8));
-    }
-
-    /**
-     * Encrypts the given string data using UTF-8 encoding and returns the result as a hexadecimal string.
-     *
-     * @param data The string data to be encrypted.
-     * @return The encrypted content as a hexadecimal string.
-     */
-    default String encryptHex(final String data) {
-        return HexKit.encodeString(encrypt(data));
-    }
-
-    /**
-     * Encrypts the given string data using UTF-8 encoding and returns the result as a Base64 encoded string.
-     *
-     * @param data The string data to be encrypted.
-     * @return The encrypted content as a Base64 encoded string.
-     */
-    default String encryptBase64(final String data) {
-        return Base64.encode(encrypt(data));
     }
 
     /**
@@ -155,14 +93,34 @@ public interface Encryptor {
     }
 
     /**
-     * Encrypts data from an input stream and returns the result as a hexadecimal string. The input stream will be
-     * closed after the operation.
+     * Encrypts the given byte array and returns the result as a Base64 encoded string.
      *
-     * @param data The input stream containing the data to be encrypted.
-     * @return The encrypted content as a hexadecimal string.
+     * @param data The byte array to be encrypted.
+     * @return The encrypted content as a Base64 encoded string.
      */
-    default String encryptHex(final InputStream data) {
-        return HexKit.encodeString(encrypt(data));
+    default String encryptBase64(final byte[] data) {
+        return Base64.encode(encrypt(data));
+    }
+
+    /**
+     * Encrypts the given string data using the specified charset and returns the result as a Base64 encoded string.
+     *
+     * @param data    The string data to be encrypted.
+     * @param charset The character set to use for encoding the string.
+     * @return The encrypted content as a Base64 encoded string.
+     */
+    default String encryptBase64(final String data, final java.nio.charset.Charset charset) {
+        return Base64.encode(encrypt(data, charset));
+    }
+
+    /**
+     * Encrypts the given string data using UTF-8 encoding and returns the result as a Base64 encoded string.
+     *
+     * @param data The string data to be encrypted.
+     * @return The encrypted content as a Base64 encoded string.
+     */
+    default String encryptBase64(final String data) {
+        return Base64.encode(encrypt(data));
     }
 
     /**
@@ -174,6 +132,48 @@ public interface Encryptor {
      */
     default String encryptBase64(final InputStream data) {
         return Base64.encode(encrypt(data));
+    }
+
+    /**
+     * Encrypts the given byte array and returns the result as a hexadecimal string.
+     *
+     * @param data The byte array to be encrypted.
+     * @return The encrypted content as a hexadecimal string.
+     */
+    default String encryptHex(final byte[] data) {
+        return HexKit.encodeString(encrypt(data));
+    }
+
+    /**
+     * Encrypts the given string data using the specified charset and returns the result as a hexadecimal string.
+     *
+     * @param data    The string data to be encrypted.
+     * @param charset The character set to use for encoding the string.
+     * @return The encrypted content as a hexadecimal string.
+     */
+    default String encryptHex(final String data, final java.nio.charset.Charset charset) {
+        return HexKit.encodeString(encrypt(data, charset));
+    }
+
+    /**
+     * Encrypts the given string data using UTF-8 encoding and returns the result as a hexadecimal string.
+     *
+     * @param data The string data to be encrypted.
+     * @return The encrypted content as a hexadecimal string.
+     */
+    default String encryptHex(final String data) {
+        return HexKit.encodeString(encrypt(data));
+    }
+
+    /**
+     * Encrypts data from an input stream and returns the result as a hexadecimal string. The input stream will be
+     * closed after the operation.
+     *
+     * @param data The input stream containing the data to be encrypted.
+     * @return The encrypted content as a hexadecimal string.
+     */
+    default String encryptHex(final InputStream data) {
+        return HexKit.encodeString(encrypt(data));
     }
 
 }

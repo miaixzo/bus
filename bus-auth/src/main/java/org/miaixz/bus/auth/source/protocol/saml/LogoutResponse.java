@@ -84,6 +84,63 @@ public record LogoutResponse(String id, Optional<String> inResponseTo, String ve
     }
 
     /**
+     * Returns defensive copies of ordered Extensions children.
+     *
+     * @return immutable ordered extension list whose byte arrays are caller-owned
+     */
+    @Override
+    public List<byte[]> extensions() {
+        return elements(extensions, "SAML LogoutResponse extension");
+    }
+
+    /**
+     * Returns a defensive copy of optional Signature XML.
+     *
+     * @return optional complete Signature element with caller-owned bytes
+     */
+    @Override
+    public Optional<byte[]> signature() {
+        final byte[] value = signature.getOrNull();
+        return Optional.ofNullable(value == null ? null : value.clone());
+    }
+
+    /**
+     * Deep-copies one optional complete XML element.
+     *
+     * @param value optional XML element bytes
+     * @param label diagnostic response component label
+     * @return normalized optional with detached element bytes
+     */
+    private static Optional<byte[]> bytes(final Optional<byte[]> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final byte[] actual = value.getOrNull();
+        if (actual != null && actual.length == 0) {
+            throw new ValidateException(label + " must not be empty");
+        }
+        return Optional.ofNullable(actual == null ? null : actual.clone());
+    }
+
+    /**
+     * Deep-copies ordered complete XML elements.
+     *
+     * @param source ordered extension element bytes
+     * @param label  diagnostic response component label
+     * @return immutable ordered list containing detached element bytes
+     */
+    private static List<byte[]> elements(final List<byte[]> source, final String label) {
+        Assert.notNull(source, label + " list must not be null");
+        final List<byte[]> result = new ArrayList<>(source.size());
+        for (byte[] element : source) {
+            final byte[] value = Assert.notNull(element, label + " must not be null");
+            if (value.length == 0) {
+                throw new ValidateException(label + " must not be empty");
+            }
+            result.add(value.clone());
+        }
+        return List.copyOf(result);
+    }
+
+    /**
      * Validates one XML NCName.
      *
      * @param value XML identifier lexical value
@@ -134,63 +191,6 @@ public record LogoutResponse(String id, Optional<String> inResponseTo, String ve
             }
         }
         return result;
-    }
-
-    /**
-     * Deep-copies one optional complete XML element.
-     *
-     * @param value optional XML element bytes
-     * @param label diagnostic response component label
-     * @return normalized optional with detached element bytes
-     */
-    private static Optional<byte[]> bytes(final Optional<byte[]> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final byte[] actual = value.getOrNull();
-        if (actual != null && actual.length == 0) {
-            throw new ValidateException(label + " must not be empty");
-        }
-        return Optional.ofNullable(actual == null ? null : actual.clone());
-    }
-
-    /**
-     * Deep-copies ordered complete XML elements.
-     *
-     * @param source ordered extension element bytes
-     * @param label  diagnostic response component label
-     * @return immutable ordered list containing detached element bytes
-     */
-    private static List<byte[]> elements(final List<byte[]> source, final String label) {
-        Assert.notNull(source, label + " list must not be null");
-        final List<byte[]> result = new ArrayList<>(source.size());
-        for (byte[] element : source) {
-            final byte[] value = Assert.notNull(element, label + " must not be null");
-            if (value.length == 0) {
-                throw new ValidateException(label + " must not be empty");
-            }
-            result.add(value.clone());
-        }
-        return List.copyOf(result);
-    }
-
-    /**
-     * Returns a defensive copy of optional Signature XML.
-     *
-     * @return optional complete Signature element with caller-owned bytes
-     */
-    @Override
-    public Optional<byte[]> signature() {
-        final byte[] value = signature.getOrNull();
-        return Optional.ofNullable(value == null ? null : value.clone());
-    }
-
-    /**
-     * Returns defensive copies of ordered Extensions children.
-     *
-     * @return immutable ordered extension list whose byte arrays are caller-owned
-     */
-    @Override
-    public List<byte[]> extensions() {
-        return elements(extensions, "SAML LogoutResponse extension");
     }
 
 }

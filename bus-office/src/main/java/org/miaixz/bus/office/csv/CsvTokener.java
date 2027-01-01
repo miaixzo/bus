@@ -59,22 +59,13 @@ public class CsvTokener extends SimpleWrapper<Reader> implements Closeable {
     }
 
     /**
-     * Reads the next character and records the position.
+     * Implements the behavior defined by the supertype.
      *
-     * @return The next character.
+     * @throws IOException if an I/O error occurs
      */
-    public int next() {
-        if (this.usePrev) {
-            this.usePrev = false;
-        } else {
-            try {
-                this.prev = this.raw.read();
-            } catch (final IOException e) {
-                throw new InternalException(e);
-            }
-        }
-        this.index++;
-        return this.prev;
+    @Override
+    public void close() throws IOException {
+        IoKit.nullSafeClose(this.raw);
     }
 
     /**
@@ -100,13 +91,22 @@ public class CsvTokener extends SimpleWrapper<Reader> implements Closeable {
     }
 
     /**
-     * Implements the behavior defined by the supertype.
+     * Reads the next character and records the position.
      *
-     * @throws IOException if an I/O error occurs
+     * @return The next character.
      */
-    @Override
-    public void close() throws IOException {
-        IoKit.nullSafeClose(this.raw);
+    public int next() {
+        if (this.usePrev) {
+            this.usePrev = false;
+        } else {
+            try {
+                this.prev = this.raw.read();
+            } catch (final IOException e) {
+                throw new InternalException(e);
+            }
+        }
+        this.index++;
+        return this.prev;
     }
 
 }

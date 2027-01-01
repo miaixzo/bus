@@ -29,40 +29,11 @@ import java.util.Map;
 public interface IniProperty extends Map.Entry<String, String>, IniElement {
 
     /**
-     * section getter.
-     *
-     * @return from section
-     */
-    IniSection getSection();
-
-    /**
-     * section setter.
-     *
-     * @param section from section
-     */
-    void setSection(IniSection section);
-
-    /**
-     * get key value
-     *
-     * @return String field: key
-     */
-    String key();
-
-    /**
      * change key value.
      *
      * @param newKey new key.
      */
     void changeKey(String newKey);
-
-    /**
-     * set a new Key.
-     *
-     * @param newKey new Key
-     * @return old value.
-     */
-    String setKey(String newKey);
 
     /**
      * get key
@@ -76,6 +47,13 @@ public interface IniProperty extends Map.Entry<String, String>, IniElement {
     }
 
     /**
+     * section getter.
+     *
+     * @return from section
+     */
+    IniSection getSection();
+
+    /**
      * get value
      *
      * @return value
@@ -85,5 +63,27 @@ public interface IniProperty extends Map.Entry<String, String>, IniElement {
     default String getValue() {
         return value();
     }
+
+    /**
+     * get key value
+     *
+     * @return String field: key
+     */
+    String key();
+
+    /**
+     * set a new Key.
+     *
+     * @param newKey new Key
+     * @return old value.
+     */
+    String setKey(String newKey);
+
+    /**
+     * section setter.
+     *
+     * @param section from section
+     */
+    void setSection(IniSection section);
 
 }

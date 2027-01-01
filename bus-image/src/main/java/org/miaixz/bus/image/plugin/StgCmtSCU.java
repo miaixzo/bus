@@ -82,6 +82,16 @@ public class StgCmtSCU {
      */
     private final ImageService stgcmtResultHandler = new AbstractImageService(UID.StorageCommitmentPushModel.uid) {
 
+        /**
+         * Handles a DIMSE request received from the peer.
+         *
+         * @param as    the association
+         * @param pc    the presentation context
+         * @param dimse the DIMSE command
+         * @param cmd   the attributes
+         * @param data  the data set
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void onDimseRQ(Association as, PresentationContext pc, Dimse dimse, Attributes cmd, Attributes data)
                 throws IOException {
@@ -162,106 +172,6 @@ public class StgCmtSCU {
     }
 
     /**
-     * Gets the remote connection configuration.
-     *
-     * @return The remote connection.
-     */
-    public Connection getRemoteConnection() {
-        return remote;
-    }
-
-    /**
-     * Gets the A-ASSOCIATE-RQ message.
-     *
-     * @return The A-ASSOCIATE-RQ.
-     */
-    public AAssociateRQ getAAssociateRQ() {
-        return rq;
-    }
-
-    /**
-     * Gets the directory where storage commitment results are stored.
-     *
-     * @return The storage directory.
-     */
-    public File getStorageDirectory() {
-        return storageDir;
-    }
-
-    /**
-     * Sets the directory for storing commitment result files. If the directory does not exist, it will be created.
-     *
-     * @param storageDir The storage directory.
-     */
-    public void setStorageDirectory(File storageDir) {
-        if (storageDir != null)
-            storageDir.mkdirs();
-        this.storageDir = storageDir;
-    }
-
-    /**
-     * Sets a suffix to be appended to generated UIDs.
-     *
-     * @param uidSuffix The UID suffix.
-     */
-    public void setUIDSuffix(String uidSuffix) {
-        this.uidSuffix = uidSuffix;
-    }
-
-    /**
-     * Sets additional attributes. (Not currently used).
-     *
-     * @param attrs The attributes to set.
-     */
-    public void setAttributes(Attributes attrs) {
-        this.attrs = attrs;
-    }
-
-    /**
-     * Sets a DICOM tag to be used for splitting instances into separate commitment requests. All instances with the
-     * same value for this tag will be included in the same request.
-     *
-     * @param splitTag The tag to use for splitting.
-     */
-    public void setSplitTag(int splitTag) {
-        this.splitTag = splitTag;
-    }
-
-    /**
-     * Sets whether to keep the association alive while waiting for asynchronous commitment results.
-     *
-     * @param keepAlive {@code true} to keep the association alive.
-     */
-    public void setKeepAlive(boolean keepAlive) {
-        this.keepAlive = keepAlive;
-    }
-
-    /**
-     * Sets the status code to be sent in the N-EVENT-REPORT response.
-     *
-     * @param status The DICOM status code.
-     */
-    public void setStatus(int status) {
-        this.status = status;
-    }
-
-    /**
-     * Configures the presentation contexts for Verification and Storage Commitment, and sets the corresponding transfer
-     * capabilities on the Application Entity.
-     *
-     * @param tss An array of transfer syntax UIDs to propose for Storage Commitment.
-     */
-    public void setTransferSyntaxes(String[] tss) {
-        rq.addPresentationContext(new PresentationContext(1, UID.Verification.uid, UID.ImplicitVRLittleEndian.uid));
-        rq.addPresentationContext(new PresentationContext(2, UID.StorageCommitmentPushModel.uid, tss));
-        ae.addTransferCapability(
-                new TransferCapability(null, UID.Verification.uid, TransferCapability.Role.SCP,
-                        UID.ImplicitVRLittleEndian.uid));
-        ae.addTransferCapability(
-                new TransferCapability(null, UID.StorageCommitmentPushModel.uid, TransferCapability.Role.SCU, tss));
-    }
-
-    /**
      * Adds a DICOM instance to be included in a storage commitment request. Instances are grouped based on the value of
      * the configured {@code splitTag}.
      *
@@ -284,28 +194,6 @@ public class StgCmtSCU {
     }
 
     /**
-     * Establishes a DICOM association with the remote AE.
-     *
-     * @throws IOException              if an I/O error occurs.
-     * @throws InterruptedException     if the connection is interrupted.
-     * @throws InternalException        if a configuration error occurs.
-     * @throws GeneralSecurityException if a security error occurs.
-     */
-    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
-        as = ae.connect(remote, rq);
-    }
-
-    /**
-     * Performs a C-ECHO verification to check the connection.
-     *
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    public void echo() throws IOException, InterruptedException {
-        as.cecho().next();
-    }
-
-    /**
      * Closes the DICOM association, waiting for any outstanding responses if configured to do so.
      *
      * @throws IOException          if an I/O error occurs.
@@ -325,39 +213,40 @@ public class StgCmtSCU {
     }
 
     /**
-     * Adds a transaction UID to the set of outstanding results.
+     * Performs a C-ECHO verification to check the connection.
      *
-     * @param tuid The transaction UID.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
      */
-    private void addOutstandingResult(String tuid) {
-        synchronized (outstandingResults) {
-            outstandingResults.add(tuid);
-        }
+    public void echo() throws IOException, InterruptedException {
+        as.cecho().next();
     }
 
     /**
-     * Removes a transaction UID from the set of outstanding results and notifies waiting threads.
+     * Gets the A-ASSOCIATE-RQ message.
      *
-     * @param tuid The transaction UID.
+     * @return The A-ASSOCIATE-RQ.
      */
-    private void removeOutstandingResult(String tuid) {
-        synchronized (outstandingResults) {
-            outstandingResults.remove(tuid);
-            outstandingResults.notify();
-        }
+    public AAssociateRQ getAAssociateRQ() {
+        return rq;
     }
 
     /**
-     * Waits until all outstanding storage commitment results have been received.
+     * Gets the remote connection configuration.
      *
-     * @throws InterruptedException if the waiting thread is interrupted.
+     * @return The remote connection.
      */
-    private void waitForOutstandingResults() throws InterruptedException {
-        synchronized (outstandingResults) {
-            while (!outstandingResults.isEmpty()) {
-                outstandingResults.wait();
-            }
-        }
+    public Connection getRemoteConnection() {
+        return remote;
+    }
+
+    /**
+     * Gets the directory where storage commitment results are stored.
+     *
+     * @return The storage directory.
+     */
+    public File getStorageDirectory() {
+        return storageDir;
     }
 
     /**
@@ -381,6 +270,18 @@ public class StgCmtSCU {
     }
 
     /**
+     * Establishes a DICOM association with the remote AE.
+     *
+     * @throws IOException              if an I/O error occurs.
+     * @throws InterruptedException     if the connection is interrupted.
+     * @throws InternalException        if a configuration error occurs.
+     * @throws GeneralSecurityException if a security error occurs.
+     */
+    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
+        as = ae.connect(remote, rq);
+    }
+
+    /**
      * Sends storage commitment requests for all grouped instances.
      *
      * @throws IOException          if an I/O error occurs.
@@ -392,33 +293,87 @@ public class StgCmtSCU {
     }
 
     /**
-     * Sends a single N-ACTION storage commitment request.
+     * Sets additional attributes. (Not currently used).
      *
-     * @param actionInfo The Action Information dataset for the request.
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
+     * @param attrs The attributes to set.
      */
-    private void sendRequest(Attributes actionInfo) throws IOException, InterruptedException {
-        final String tuid = actionInfo.getString(Tag.TransactionUID);
-        DimseRSPHandler rspHandler = new DimseRSPHandler(as.nextMessageID()) {
+    public void setAttributes(Attributes attrs) {
+        this.attrs = attrs;
+    }
 
-            @Override
-            public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
-                if (cmd.getInt(Tag.Status, -1) != Status.Success)
-                    removeOutstandingResult(tuid);
-                super.onDimseRSP(as, cmd, data);
-            }
+    /**
+     * Sets whether to keep the association alive while waiting for asynchronous commitment results.
+     *
+     * @param keepAlive {@code true} to keep the association alive.
+     */
+    public void setKeepAlive(boolean keepAlive) {
+        this.keepAlive = keepAlive;
+    }
 
-        };
+    /**
+     * Sets a DICOM tag to be used for splitting instances into separate commitment requests. All instances with the
+     * same value for this tag will be included in the same request.
+     *
+     * @param splitTag The tag to use for splitting.
+     */
+    public void setSplitTag(int splitTag) {
+        this.splitTag = splitTag;
+    }
 
-        as.naction(
-                UID.StorageCommitmentPushModel.uid,
-                UID.StorageCommitmentPushModelInstance.uid,
-                1,
-                actionInfo,
-                null,
-                rspHandler);
-        addOutstandingResult(tuid);
+    /**
+     * Sets the status code to be sent in the N-EVENT-REPORT response.
+     *
+     * @param status The DICOM status code.
+     */
+    public void setStatus(int status) {
+        this.status = status;
+    }
+
+    /**
+     * Sets the directory for storing commitment result files. If the directory does not exist, it will be created.
+     *
+     * @param storageDir The storage directory.
+     */
+    public void setStorageDirectory(File storageDir) {
+        if (storageDir != null)
+            storageDir.mkdirs();
+        this.storageDir = storageDir;
+    }
+
+    /**
+     * Configures the presentation contexts for Verification and Storage Commitment, and sets the corresponding transfer
+     * capabilities on the Application Entity.
+     *
+     * @param tss An array of transfer syntax UIDs to propose for Storage Commitment.
+     */
+    public void setTransferSyntaxes(String[] tss) {
+        rq.addPresentationContext(new PresentationContext(1, UID.Verification.uid, UID.ImplicitVRLittleEndian.uid));
+        rq.addPresentationContext(new PresentationContext(2, UID.StorageCommitmentPushModel.uid, tss));
+        ae.addTransferCapability(
+                new TransferCapability(null, UID.Verification.uid, TransferCapability.Role.SCP,
+                        UID.ImplicitVRLittleEndian.uid));
+        ae.addTransferCapability(
+                new TransferCapability(null, UID.StorageCommitmentPushModel.uid, TransferCapability.Role.SCU, tss));
+    }
+
+    /**
+     * Sets a suffix to be appended to generated UIDs.
+     *
+     * @param uidSuffix The UID suffix.
+     */
+    public void setUIDSuffix(String uidSuffix) {
+        this.uidSuffix = uidSuffix;
+    }
+
+    /**
+     * Adds a transaction UID to the set of outstanding results.
+     *
+     * @param tuid The transaction UID.
+     */
+    private void addOutstandingResult(String tuid) {
+        synchronized (outstandingResults) {
+            outstandingResults.add(tuid);
+        }
     }
 
     /**
@@ -448,6 +403,68 @@ public class StgCmtSCU {
             throw new ImageServiceException(Status.ProcessingFailure, e);
         }
         return null;
+    }
+
+    /**
+     * Removes a transaction UID from the set of outstanding results and notifies waiting threads.
+     *
+     * @param tuid The transaction UID.
+     */
+    private void removeOutstandingResult(String tuid) {
+        synchronized (outstandingResults) {
+            outstandingResults.remove(tuid);
+            outstandingResults.notify();
+        }
+    }
+
+    /**
+     * Sends a single N-ACTION storage commitment request.
+     *
+     * @param actionInfo The Action Information dataset for the request.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
+     */
+    private void sendRequest(Attributes actionInfo) throws IOException, InterruptedException {
+        final String tuid = actionInfo.getString(Tag.TransactionUID);
+        DimseRSPHandler rspHandler = new DimseRSPHandler(as.nextMessageID()) {
+
+            /**
+             * Handles a DIMSE response received from the peer.
+             *
+             * @param as   the association
+             * @param cmd  the attributes
+             * @param data the data set
+             */
+            @Override
+            public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
+                if (cmd.getInt(Tag.Status, -1) != Status.Success)
+                    removeOutstandingResult(tuid);
+                super.onDimseRSP(as, cmd, data);
+            }
+
+        };
+
+        as.naction(
+                UID.StorageCommitmentPushModel.uid,
+                UID.StorageCommitmentPushModelInstance.uid,
+                1,
+                actionInfo,
+                null,
+                rspHandler);
+        addOutstandingResult(tuid);
+    }
+
+    /**
+     * Waits until all outstanding storage commitment results have been received.
+     *
+     * @throws InterruptedException if the waiting thread is interrupted.
+     */
+    private void waitForOutstandingResults() throws InterruptedException {
+        synchronized (outstandingResults) {
+            while (!outstandingResults.isEmpty()) {
+                outstandingResults.wait();
+            }
+        }
     }
 
 }

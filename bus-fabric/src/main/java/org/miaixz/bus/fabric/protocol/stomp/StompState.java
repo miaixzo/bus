@@ -80,6 +80,42 @@ final class StompState {
     }
 
     /**
+     * Returns the inbound heartbeat deadline.
+     *
+     * @return inbound heartbeat deadline
+     */
+    Duration inboundHeartbeatDeadline() {
+        return inboundHeartbeatDeadline;
+    }
+
+    /**
+     * Returns the precomputed inbound deadline.
+     *
+     * @return inbound deadline in nanoseconds, saturated on overflow
+     */
+    long inboundHeartbeatDeadlineNanos() {
+        return inboundHeartbeatDeadlineNanos;
+    }
+
+    /**
+     * Returns the outbound heartbeat interval.
+     *
+     * @return outbound heartbeat interval
+     */
+    Duration outboundHeartbeat() {
+        return outboundHeartbeat;
+    }
+
+    /**
+     * Returns the precomputed outbound interval.
+     *
+     * @return outbound interval in nanoseconds, saturated on overflow
+     */
+    long outboundHeartbeatNanos() {
+        return outboundHeartbeatNanos;
+    }
+
+    /**
      * Validates one non-negative heartbeat duration.
      *
      * @param value duration candidate
@@ -106,42 +142,6 @@ final class StompState {
         } catch (final ArithmeticException ignored) {
             return Long.MAX_VALUE;
         }
-    }
-
-    /**
-     * Returns the outbound heartbeat interval.
-     *
-     * @return outbound heartbeat interval
-     */
-    Duration outboundHeartbeat() {
-        return outboundHeartbeat;
-    }
-
-    /**
-     * Returns the inbound heartbeat deadline.
-     *
-     * @return inbound heartbeat deadline
-     */
-    Duration inboundHeartbeatDeadline() {
-        return inboundHeartbeatDeadline;
-    }
-
-    /**
-     * Returns the precomputed outbound interval.
-     *
-     * @return outbound interval in nanoseconds, saturated on overflow
-     */
-    long outboundHeartbeatNanos() {
-        return outboundHeartbeatNanos;
-    }
-
-    /**
-     * Returns the precomputed inbound deadline.
-     *
-     * @return inbound deadline in nanoseconds, saturated on overflow
-     */
-    long inboundHeartbeatDeadlineNanos() {
-        return inboundHeartbeatDeadlineNanos;
     }
 
 }

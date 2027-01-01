@@ -21,7 +21,6 @@ package org.miaixz.bus.core.text.escape;
 
 import java.io.Serial;
 
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.text.replacer.StringReplacer;
 import org.miaixz.bus.core.xyz.CharKit;
 
@@ -44,7 +43,8 @@ public class NumericEntityUnescaper extends StringReplacer {
     }
 
     /**
-     * Replaces a numeric entity (e.g., {@code &#123;}, {@code &#xABC;}) with its corresponding character.
+     * Replaces a numeric entity with its Unicode character, combining adjacent high/low surrogate entities. Lone
+     * surrogates and invalid code points remain unchanged.
      *
      * @param text The text to be unescaped.
      * @param pos  The current position in the text.
@@ -54,43 +54,74 @@ public class NumericEntityUnescaper extends StringReplacer {
      */
     @Override
     protected int replace(final CharSequence text, final int pos, final StringBuilder out) {
-        final int len = text.length();
-        // Check to ensure it starts with '&#'
-        if (text.charAt(pos) == Symbol.C_AND && pos < len - 2 && text.charAt(pos + 1) == Symbol.C_HASH) {
-            int start = pos + 2;
-            boolean isHex = false;
-            final char firstChar = text.charAt(start);
-            if (firstChar == 'x' || firstChar == Symbol.C_X) {
-                start++;
-                isHex = true;
-            }
+        final long entity = parseEntity(text, pos);
+        if (entity == 0) {
+            return 0;
+        }
 
-            // Ensure there are digits after '&#'
-            if (start == len) {
-                return 0;
-            }
+        int entityValue = (int) (entity >>> 32);
+        int consumed = (int) entity;
+        if (entityValue >= Character.MIN_HIGH_SURROGATE && entityValue <= Character.MAX_HIGH_SURROGATE) {
 
-            int end = start;
-            while (end < len && CharKit.isHexChar(text.charAt(end))) {
-                end++;
-            }
-            final boolean isSemiNext = (end != len) && (text.charAt(end) == Symbol.C_SEMICOLON);
-            if (isSemiNext) {
-                final int entityValue;
-                try {
-                    if (isHex) {
-                        entityValue = Integer.parseInt(text.subSequence(start, end).toString(), 16);
-                    } else {
-                        entityValue = Integer.parseInt(text.subSequence(start, end).toString(), 10);
-                    }
-                } catch (final NumberFormatException nfe) {
-                    return 0;
-                }
-                out.append((char) entityValue);
-                return 2 + end - start + (isHex ? 1 : 0) + 1;
+            final long lowEntity = parseEntity(text, pos + consumed);
+            final int lowValue = (int) (lowEntity >>> 32);
+            if (lowEntity != 0 && lowValue >= Character.MIN_LOW_SURROGATE && lowValue <= Character.MAX_LOW_SURROGATE) {
+                entityValue = Character.toCodePoint((char) entityValue, (char) lowValue);
+                consumed += (int) lowEntity;
             }
         }
-        return 0;
+
+        if (!Character.isValidCodePoint(entityValue)
+                || (entityValue >= Character.MIN_SURROGATE && entityValue <= Character.MAX_SURROGATE)) {
+
+            return 0;
+        }
+        out.appendCodePoint(entityValue);
+        return consumed;
+    }
+
+    /**
+     * Parses a semicolon-terminated decimal or hexadecimal character reference.
+     *
+     * @param text the source text
+     * @param pos  the start offset
+     * @return the numeric value in the upper 32 bits and consumed count in the lower 32 bits; zero for malformed input.
+     *         Packing the result avoids allocating a temporary array for each character reference.
+     */
+    private static long parseEntity(final CharSequence text, final int pos) {
+        final int len = text.length();
+
+        if (pos >= len - 2 || text.charAt(pos) != '&' || text.charAt(pos + 1) != '#') {
+            return 0;
+        }
+
+        int start = pos + 2;
+        boolean isHex = false;
+        final char firstChar = text.charAt(start);
+        if (firstChar == 'x' || firstChar == 'X') {
+            start++;
+            isHex = true;
+        }
+
+        if (start == len) {
+            return 0;
+        }
+
+        int end = start;
+        while (end < len && CharKit.isHexChar(text.charAt(end))) {
+            end++;
+        }
+        if (end == len || text.charAt(end) != ';') {
+            return 0;
+        }
+
+        final int entityValue;
+        try {
+            entityValue = Integer.parseInt(text.subSequence(start, end).toString(), isHex ? 16 : 10);
+        } catch (final NumberFormatException nfe) {
+            return 0;
+        }
+        return ((long) entityValue << 32) | (end - pos + 1L);
     }
 
 }

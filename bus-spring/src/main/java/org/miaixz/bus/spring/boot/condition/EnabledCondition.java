@@ -47,39 +47,6 @@ public class EnabledCondition extends SpringBootCondition {
     }
 
     /**
-     * Resolves the explicit enable state declared by the application source.
-     *
-     * @param registry       current Bean definition registry
-     * @param annotationName fully qualified enable annotation name
-     * @param member         required annotation member, empty for presence-only checks
-     * @return {@code TRUE} when declared and enabled, {@code FALSE} when declared and disabled, {@code null} when
-     *         absent
-     */
-    private static Boolean declared(BeanDefinitionRegistry registry, String annotationName, String member) {
-        boolean found = false;
-        for (String beanName : registry.getBeanDefinitionNames()) {
-            if (!(registry.getBeanDefinition(beanName) instanceof AnnotatedBeanDefinition definition)) {
-                continue;
-            }
-            AnnotationMetadata source = definition.getMetadata();
-            if (member == null || member.isEmpty()) {
-                if (source.hasAnnotation(annotationName) || source.hasMetaAnnotation(annotationName)) {
-                    return Boolean.TRUE;
-                }
-                continue;
-            }
-            Map<String, Object> values = source.getAnnotationAttributes(annotationName, true);
-            if (values != null) {
-                found = true;
-                if (Boolean.TRUE.equals(values.get(member))) {
-                    return Boolean.TRUE;
-                }
-            }
-        }
-        return found ? Boolean.FALSE : null;
-    }
-
-    /**
      * Matches when the application declares the feature's enable annotation or the secondary property is true.
      *
      * @param context  current condition context
@@ -128,6 +95,39 @@ public class EnabledCondition extends SpringBootCondition {
         return ConditionOutcome.noMatch(
                 ConditionMessage.forCondition(ConditionalOnEnabled.class)
                         .didNotFind("explicit enable annotation or enabled property").atAll());
+    }
+
+    /**
+     * Resolves the explicit enable state declared by the application source.
+     *
+     * @param registry       current Bean definition registry
+     * @param annotationName fully qualified enable annotation name
+     * @param member         required annotation member, empty for presence-only checks
+     * @return {@code TRUE} when declared and enabled, {@code FALSE} when declared and disabled, {@code null} when
+     *         absent
+     */
+    private static Boolean declared(BeanDefinitionRegistry registry, String annotationName, String member) {
+        boolean found = false;
+        for (String beanName : registry.getBeanDefinitionNames()) {
+            if (!(registry.getBeanDefinition(beanName) instanceof AnnotatedBeanDefinition definition)) {
+                continue;
+            }
+            AnnotationMetadata source = definition.getMetadata();
+            if (member == null || member.isEmpty()) {
+                if (source.hasAnnotation(annotationName) || source.hasMetaAnnotation(annotationName)) {
+                    return Boolean.TRUE;
+                }
+                continue;
+            }
+            Map<String, Object> values = source.getAnnotationAttributes(annotationName, true);
+            if (values != null) {
+                found = true;
+                if (Boolean.TRUE.equals(values.get(member))) {
+                    return Boolean.TRUE;
+                }
+            }
+        }
+        return found ? Boolean.FALSE : null;
     }
 
 }

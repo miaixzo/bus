@@ -40,9 +40,7 @@ public interface PowrProf extends com.sun.jna.platform.win32.PowrProf {
     PowrProf INSTANCE = Native.load("PowrProf", PowrProf.class);
 
     /**
-     * The BATTERY_QUERY_INFORMATION_LEVEL enum.
-     *
-     * @author Kimi Liu
+     * Identifies the kind of information requested by a Windows battery query.
      */
     enum BATTERY_QUERY_INFORMATION_LEVEL {
         /**
@@ -85,8 +83,6 @@ public interface PowrProf extends com.sun.jna.platform.win32.PowrProf {
 
     /**
      * Contains information about the current state of the system battery.
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "acOnLine", "batteryPresent", "charging", "discharging", "spare1", "tag", "maxCapacity",
             "remainingCapacity", "rate", "estimatedTime", "defaultAlert1", "defaultAlert2" })
@@ -181,8 +177,6 @@ public interface PowrProf extends com.sun.jna.platform.win32.PowrProf {
 
     /**
      * Contains information about a processor.
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "number", "maxMhz", "currentMhz", "mhzLimit", "maxIdleState", "currentIdleState" })
     class ProcessorPowerInformation extends Structure {
@@ -237,9 +231,7 @@ public interface PowrProf extends com.sun.jna.platform.win32.PowrProf {
     }
 
     /**
-     * The BATTERY_QUERY_INFORMATION class.
-     *
-     * @author Kimi Liu
+     * Maps the Windows battery-query input buffer containing the battery tag, information level, and discharge rate.
      */
     @FieldOrder({ "BatteryTag", "InformationLevel", "AtRate" })
     class BATTERY_QUERY_INFORMATION extends Structure implements AutoCloseable {
@@ -288,8 +280,6 @@ public interface PowrProf extends com.sun.jna.platform.win32.PowrProf {
      * ULONG DesignedCapacity; ULONG FullChargedCapacity; ULONG DefaultAlert1; ULONG DefaultAlert2; ULONG
      * CriticalBias; ULONG CycleCount; } BATTERY_INFORMATION; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "Capabilities", "Technology", "Reserved", "Chemistry", "DesignedCapacity", "FullChargedCapacity",
             "DefaultAlert1", "DefaultAlert2", "CriticalBias", "CycleCount" })
@@ -367,8 +357,6 @@ public interface PowrProf extends com.sun.jna.platform.win32.PowrProf {
      * <p>
      * This class maps to the native Windows structure used to wait for battery status changes.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "BatteryTag", "Timeout", "PowerState", "LowCapacity", "HighCapacity" })
     class BATTERY_WAIT_STATUS extends Structure implements AutoCloseable {
@@ -421,8 +409,6 @@ public interface PowrProf extends com.sun.jna.platform.win32.PowrProf {
      * This class maps to the native Windows structure: {@code typedef struct _BATTERY_STATUS { ULONG PowerState; ULONG
      * Capacity; ULONG Voltage; ULONG Rate; } BATTERY_STATUS; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "PowerState", "Capacity", "Voltage", "Rate" })
     class BATTERY_STATUS extends Structure implements AutoCloseable {
@@ -470,8 +456,6 @@ public interface PowrProf extends com.sun.jna.platform.win32.PowrProf {
      * This class maps to the native Windows structure: {@code typedef struct _BATTERY_MANUFACTURE_DATE { UCHAR Day;
      * UCHAR Month; USHORT Year; } BATTERY_MANUFACTURE_DATE; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "Day", "Month", "Year" })
     class BATTERY_MANUFACTURE_DATE extends Structure implements AutoCloseable {

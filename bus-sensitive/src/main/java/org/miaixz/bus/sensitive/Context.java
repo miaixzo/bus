@@ -82,15 +82,6 @@ public class Context {
     }
 
     /**
-     * Creates an empty mutable context for one sensitive-data operation.
-     *
-     * @return empty operation context
-     */
-    public static Context newInstance() {
-        return new Context();
-    }
-
-    /**
      * Gets the name of the current field being processed.
      *
      * @return The field name.
@@ -110,6 +101,15 @@ public class Context {
         } catch (IllegalAccessException e) {
             throw new InternalException(e);
         }
+    }
+
+    /**
+     * Creates an empty mutable context for one sensitive-data operation.
+     *
+     * @return empty operation context
+     */
+    public static Context newInstance() {
+        return new Context();
     }
 
 }

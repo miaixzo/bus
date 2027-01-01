@@ -51,6 +51,16 @@ public class Luck extends Samsara {
     }
 
     /**
+     * Gets the next {@code Luck} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Luck} instance.
+     */
+    public Luck next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Luck} instance from its index.
      *
      * @param index The index of the Luck.
@@ -68,16 +78,6 @@ public class Luck extends Samsara {
      */
     public static Luck fromName(String name) {
         return new Luck(name);
-    }
-
-    /**
-     * Gets the next {@code Luck} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Luck} instance.
-     */
-    public Luck next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
 }

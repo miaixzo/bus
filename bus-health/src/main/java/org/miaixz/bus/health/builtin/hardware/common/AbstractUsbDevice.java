@@ -94,27 +94,120 @@ public abstract class AbstractUsbDevice implements UsbDevice {
     }
 
     /**
-     * Indents chained USB devices
+     * Compares this device to another for equality. Two devices are equal when their name, unique device ID, vendor ID,
+     * product ID and serial number all match, which are the same fields {@link UsbDevice#compareTo(UsbDevice)} orders
+     * by.
+     * <p>
+     * Only another {@link AbstractUsbDevice} can be equal to this one. Widening that to any {@link UsbDevice} would
+     * make equality asymmetric, because a foreign implementation carrying the same values is free to keep the
+     * identity-based {@code equals} it inherits from {@link Object}. Ordering has no such limitation, because
+     * {@link UsbDevice} supplies it to every implementation.
      *
-     * @param usbDevice A USB device to print
-     * @param indent    number of spaces to indent
-     * @return The device toString, indented
+     * @param obj the object to compare with
+     * @return {@code true} if the two devices carry the same identity fields
      */
-    private static String indentUsb(UsbDevice usbDevice, int indent) {
-        String indentFmt = indent > 4 ? String.format(Locale.ROOT, "%%%ds|-- ", indent - 4)
-                : String.format(Locale.ROOT, "%%%ds", indent);
-        StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, indentFmt, Normal.EMPTY));
-        sb.append(usbDevice.getName());
-        if (!usbDevice.getVendor().isEmpty()) {
-            sb.append(" (").append(usbDevice.getVendor()).append(Symbol.C_PARENTHESE_RIGHT);
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
         }
-        if (!usbDevice.getSerialNumber().isEmpty()) {
-            sb.append(" [s/n: ").append(usbDevice.getSerialNumber()).append(Symbol.C_BRACKET_RIGHT);
+        if (!(obj instanceof AbstractUsbDevice)) {
+            return false;
         }
-        for (UsbDevice connected : usbDevice.getConnectedDevices()) {
-            sb.append(Symbol.C_LF).append(indentUsb(connected, indent + 4));
-        }
-        return sb.toString();
+        AbstractUsbDevice other = (AbstractUsbDevice) obj;
+        return getName().equals(other.getName()) && getUniqueDeviceId().equals(other.getUniqueDeviceId())
+                && getVendorId().equals(other.getVendorId()) && getProductId().equals(other.getProductId())
+                && getSerialNumber().equals(other.getSerialNumber());
+    }
+
+    /**
+     * Returns the connected devices.
+     *
+     * @return the get connected devices result
+     */
+    @Override
+    public List<UsbDevice> getConnectedDevices() {
+        return this.connectedDevices;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * Returns the product id.
+     *
+     * @return the get product id result
+     */
+    @Override
+    public String getProductId() {
+        return this.productId;
+    }
+
+    /**
+     * Returns the serial number.
+     *
+     * @return the get serial number result
+     */
+    @Override
+    public String getSerialNumber() {
+        return this.serialNumber;
+    }
+
+    /**
+     * Returns the unique device id.
+     *
+     * @return the get unique device id result
+     */
+    @Override
+    public String getUniqueDeviceId() {
+        return this.uniqueDeviceId;
+    }
+
+    /**
+     * Returns the vendor.
+     *
+     * @return the get vendor result
+     */
+    @Override
+    public String getVendor() {
+        return this.vendor;
+    }
+
+    /**
+     * Returns the vendor id.
+     *
+     * @return the get vendor id result
+     */
+    @Override
+    public String getVendorId() {
+        return this.vendorId;
+    }
+
+    /**
+     * Returns a hash code over the same identity fields {@link #equals(Object)} compares.
+     *
+     * @return the hash code
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(getName(), getUniqueDeviceId(), getVendorId(), getProductId(), getSerialNumber());
+    }
+
+    /**
+     * Returns the to string result.
+     *
+     * @return the to string result
+     */
+    @Override
+    public String toString() {
+        return indentUsb(this, 1);
     }
 
     /**
@@ -183,126 +276,31 @@ public abstract class AbstractUsbDevice implements UsbDevice {
     }
 
     /**
-     * Returns the name.
+     * Indents chained USB devices
      *
-     * @return the get name result
+     * @param usbDevice A USB device to print
+     * @param indent    number of spaces to indent
+     * @return The device toString, indented
      */
-    @Override
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Returns the vendor.
-     *
-     * @return the get vendor result
-     */
-    @Override
-    public String getVendor() {
-        return this.vendor;
-    }
-
-    /**
-     * Returns the vendor id.
-     *
-     * @return the get vendor id result
-     */
-    @Override
-    public String getVendorId() {
-        return this.vendorId;
-    }
-
-    /**
-     * Returns the product id.
-     *
-     * @return the get product id result
-     */
-    @Override
-    public String getProductId() {
-        return this.productId;
-    }
-
-    /**
-     * Returns the serial number.
-     *
-     * @return the get serial number result
-     */
-    @Override
-    public String getSerialNumber() {
-        return this.serialNumber;
-    }
-
-    /**
-     * Returns the unique device id.
-     *
-     * @return the get unique device id result
-     */
-    @Override
-    public String getUniqueDeviceId() {
-        return this.uniqueDeviceId;
-    }
-
-    /**
-     * Returns the connected devices.
-     *
-     * @return the get connected devices result
-     */
-    @Override
-    public List<UsbDevice> getConnectedDevices() {
-        return this.connectedDevices;
-    }
-
-    /**
-     * Compares this device to another for equality. Two devices are equal when their name, unique device ID, vendor ID,
-     * product ID and serial number all match, which are the same fields {@link UsbDevice#compareTo(UsbDevice)} orders
-     * by.
-     * <p>
-     * Only another {@link AbstractUsbDevice} can be equal to this one. Widening that to any {@link UsbDevice} would
-     * make equality asymmetric, because a foreign implementation carrying the same values is free to keep the
-     * identity-based {@code equals} it inherits from {@link Object}. Ordering has no such limitation, because
-     * {@link UsbDevice} supplies it to every implementation.
-     *
-     * @param obj the object to compare with
-     * @return {@code true} if the two devices carry the same identity fields
-     */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj) {
-            return true;
+    private static String indentUsb(UsbDevice usbDevice, int indent) {
+        String indentFmt = indent > 4 ? String.format(Locale.ROOT, "%%%ds|-- ", indent - 4)
+                : String.format(Locale.ROOT, "%%%ds", indent);
+        StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, indentFmt, Normal.EMPTY));
+        sb.append(usbDevice.getName());
+        if (!usbDevice.getVendor().isEmpty()) {
+            sb.append(" (").append(usbDevice.getVendor()).append(Symbol.C_PARENTHESE_RIGHT);
         }
-        if (!(obj instanceof AbstractUsbDevice)) {
-            return false;
+        if (!usbDevice.getSerialNumber().isEmpty()) {
+            sb.append(" [s/n: ").append(usbDevice.getSerialNumber()).append(Symbol.C_BRACKET_RIGHT);
         }
-        AbstractUsbDevice other = (AbstractUsbDevice) obj;
-        return getName().equals(other.getName()) && getUniqueDeviceId().equals(other.getUniqueDeviceId())
-                && getVendorId().equals(other.getVendorId()) && getProductId().equals(other.getProductId())
-                && getSerialNumber().equals(other.getSerialNumber());
-    }
-
-    /**
-     * Returns a hash code over the same identity fields {@link #equals(Object)} compares.
-     *
-     * @return the hash code
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(getName(), getUniqueDeviceId(), getVendorId(), getProductId(), getSerialNumber());
-    }
-
-    /**
-     * Returns the to string result.
-     *
-     * @return the to string result
-     */
-    @Override
-    public String toString() {
-        return indentUsb(this, 1);
+        for (UsbDevice connected : usbDevice.getConnectedDevices()) {
+            sb.append(Symbol.C_LF).append(indentUsb(connected, indent + 4));
+        }
+        return sb.toString();
     }
 
     /**
      * Creates a platform-specific USB device from resolved fields.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface UsbDeviceFactory {

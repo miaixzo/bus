@@ -24,10 +24,13 @@ import java.time.Duration;
 import lombok.Getter;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
+import org.miaixz.bus.cache.Hybrid;
 import org.miaixz.bus.cache.Options;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
@@ -125,6 +128,15 @@ public class CortexProperties {
     }
 
     /**
+     * Validates the cache expire ms.
+     *
+     * @return cache expiry in milliseconds
+     */
+    public long requireCacheExpireMs() {
+        return cacheExpire.toMillis();
+    }
+
+    /**
      * Validates the max watches per tenantId.
      *
      * @return watch registration limit
@@ -143,15 +155,6 @@ public class CortexProperties {
     }
 
     /**
-     * Validates the cache expire ms.
-     *
-     * @return cache expiry in milliseconds
-     */
-    public long requireCacheExpireMs() {
-        return cacheExpire.toMillis();
-    }
-
-    /**
      * Returns a safe diagnostic representation of this configuration.
      *
      * @return safe diagnostic text
@@ -163,10 +166,27 @@ public class CortexProperties {
     }
 
     /**
+     * Resolves backend settings only when the registry creates its cache. Explicit local settings override the registry
+     * defaults, while a shared backend keeps its own defaults.
+     *
+     * @param binder binder for the local and shared cache prefixes
+     * @return effective options for the cache factory
+     */
+    Options cacheOptions(Binder binder) {
+        Options defaults = new Options();
+        defaults.setType("caffeine");
+        defaults.setMaxSize(Hybrid.DEFAULT_MAXIMUM_SIZE);
+        defaults.setExpire(requireCacheExpireMs());
+        if (cache != null) {
+            return binder.bind(GeniusBuilder.CORTEX + ".cache", Bindable.ofInstance(defaults)).orElse(defaults);
+        }
+        return binder.bind(GeniusBuilder.CACHE, Options.class).orElse(defaults);
+    }
+
+    /**
      * Watch integration options.
      *
      * @param loggingEnabled logging enabled
-     * @author Kimi Liu
      */
     public record Watch(boolean loggingEnabled) {
 
@@ -186,7 +206,6 @@ public class CortexProperties {
      * @param url        service endpoint URL
      * @param maxRetries max retries
      * @param source     source schema settings
-     * @author Kimi Liu
      */
     public record Bridge(@DefaultValue("pull-only") String mode, @DefaultValue(Normal.EMPTY) String url,
             @DefaultValue("3") int maxRetries, @DefaultValue(Normal.EMPTY) String source) {
@@ -221,21 +240,21 @@ public class CortexProperties {
         }
 
         /**
-         * Validates the url.
-         *
-         * @return required bridge URL
-         */
-        public String requireUrl() {
-            return url;
-        }
-
-        /**
          * Validates the max retries.
          *
          * @return validated retry count
          */
         public int requireMaxRetries() {
             return maxRetries;
+        }
+
+        /**
+         * Validates the url.
+         *
+         * @return required bridge URL
+         */
+        public String requireUrl() {
+            return url;
         }
 
         /**
@@ -253,7 +272,6 @@ public class CortexProperties {
      * Audit integration options.
      *
      * @param enabled whether the feature is enabled
-     * @author Kimi Liu
      */
     public record Audit(boolean enabled) {
 
@@ -270,7 +288,6 @@ public class CortexProperties {
      * Release registry options.
      *
      * @param enabled whether the feature is enabled
-     * @author Kimi Liu
      */
     public record Release(boolean enabled) {
 

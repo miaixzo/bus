@@ -70,118 +70,14 @@ public class ApplicationSettings implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
-     * Returns the settings.
-     *
-     * @return the result
-     */
-
-    public Map<String, Object> getSettings() {
-        return settings;
-    }
-
-    /**
-     * Sets the settings.
-     *
-     * @param settings the settings value
-     */
-
-    public void setSettings(Map<String, Object> settings) {
-        this.settings = settings;
-    }
-
-    /**
-     * Returns the setting.
-     *
-     * @param setting the setting value
-     * @return the result
-     */
-
-    @JsonIgnore
-    public Object getSetting(Setting setting) {
-
-        if (setting == null) {
-            return (null);
-        }
-
-        String name = setting.toString();
-        return (settings.get(name));
-    }
-
-    /**
-     * Returns the setting.
-     *
-     * @param setting the setting value
-     * @return the result
-     */
-
-    @JsonIgnore
-    public Object getSetting(String setting) {
-
-        if (setting == null) {
-            return (null);
-        }
-
-        return (settings.get(setting));
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -221,6 +117,89 @@ public class ApplicationSettings implements Serializable {
     }
 
     /**
+     * Clears the settings.
+     */
+
+    public void clearSettings() {
+        settings.clear();
+    }
+
+    /**
+     * Returns the created at.
+     *
+     * @return the result
+     */
+
+    public Date getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the setting.
+     *
+     * @param setting the setting value
+     * @return the result
+     */
+
+    @JsonIgnore
+    public Object getSetting(Setting setting) {
+
+        if (setting == null) {
+            return (null);
+        }
+
+        String name = setting.toString();
+        return (settings.get(name));
+    }
+
+    /**
+     * Returns the setting.
+     *
+     * @param setting the setting value
+     * @return the result
+     */
+
+    @JsonIgnore
+    public Object getSetting(String setting) {
+
+        if (setting == null) {
+            return (null);
+        }
+
+        return (settings.get(setting));
+    }
+
+    /**
+     * Returns the settings.
+     *
+     * @return the result
+     */
+
+    public Map<String, Object> getSettings() {
+        return settings;
+    }
+
+    /**
+     * Returns the updated at.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /**
      * Removes the setting.
      *
      * @param setting the setting value
@@ -243,11 +222,43 @@ public class ApplicationSettings implements Serializable {
     }
 
     /**
-     * Clears the settings.
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
      */
 
-    public void clearSettings() {
-        settings.clear();
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the settings.
+     *
+     * @param settings the settings value
+     */
+
+    public void setSettings(Map<String, Object> settings) {
+        this.settings = settings;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
     }
 
     /**
@@ -263,7 +274,7 @@ public class ApplicationSettings implements Serializable {
         if (node instanceof NullNode) {
             value = null;
         } else if (node instanceof StringNode) {
-            value = node.asText();
+            value = node.asString();
         } else if (node instanceof BooleanNode) {
             value = node.asBoolean();
         } else if (node instanceof IntNode) {
@@ -290,17 +301,6 @@ public class ApplicationSettings implements Serializable {
         }
 
         return (value);
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

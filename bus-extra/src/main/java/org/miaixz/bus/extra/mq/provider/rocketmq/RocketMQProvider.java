@@ -71,54 +71,30 @@ public class RocketMQProvider implements MQProvider {
     }
 
     /**
-     * Sets the producer group name for this RocketMQ provider. This group name is used when creating
-     * {@link DefaultMQProducer} instances.
+     * Retrieves a {@link Consumer} instance configured for RocketMQ. This method creates a
+     * {@link DefaultMQPushConsumer} using the configured consumer group and broker address from the {@link MQConfig}.
      *
-     * @param producerGroup The name of the producer group.
-     * @return This {@code RocketMQProvider} instance, allowing for method chaining.
-     */
-    public RocketMQProvider setProducerGroup(final String producerGroup) {
-        this.producerGroup = producerGroup;
-        return this;
-    }
-
-    /**
-     * Sets the consumer group name for this RocketMQ provider. This group name is used when creating
-     * {@link DefaultMQPushConsumer} instances.
-     *
-     * @param consumerGroup The name of the consumer group.
-     * @return This {@code RocketMQProvider} instance, allowing for method chaining.
-     */
-    public RocketMQProvider setConsumerGroup(final String consumerGroup) {
-        this.consumerGroup = consumerGroup;
-        return this;
-    }
-
-    /**
-     * Initializes the RocketMQProvider with the provided {@link MQConfig}. This method stores the configuration for
-     * later use when creating producers and consumers.
-     *
-     * @param config The {@link MQConfig} object, containing necessary connection information like the broker URL.
-     * @return This {@code RocketMQProvider} instance, allowing for method chaining.
+     * @return A {@link RocketMQConsumer} instance for receiving messages from RocketMQ.
      */
     @Override
-    public RocketMQProvider init(final MQConfig config) {
-        Logger.info(
+    public Consumer getConsumer() {
+        final long startedAt = System.nanoTime();
+        Logger.debug(
                 true,
                 "Extra",
-                "RocketMQ provider initialization started: brokerPresent={}, producerGroup={}, consumerGroup={}",
-                config != null && config.getBrokerUrl() != null,
-                producerGroup,
-                consumerGroup);
-        this.config = config;
-        Logger.info(
+                "RocketMQ consumer creation started: consumerGroup={}, brokerPresent={}",
+                consumerGroup,
+                config != null && config.getBrokerUrl() != null);
+        final DefaultMQPushConsumer defaultMQPushConsumer = new DefaultMQPushConsumer(consumerGroup);
+        defaultMQPushConsumer.setNamesrvAddr(config.getBrokerUrl());
+        Consumer consumer = new RocketMQConsumer(defaultMQPushConsumer);
+        Logger.debug(
                 false,
                 "Extra",
-                "RocketMQ provider initialized: brokerPresent={}, producerGroup={}, consumerGroup={}",
-                config != null && config.getBrokerUrl() != null,
-                producerGroup,
-                consumerGroup);
-        return this;
+                "RocketMQ consumer created: consumerGroup={}, elapsedMs={}",
+                consumerGroup,
+                (System.nanoTime() - startedAt) / 1_000_000L);
+        return consumer;
     }
 
     /**
@@ -162,30 +138,54 @@ public class RocketMQProvider implements MQProvider {
     }
 
     /**
-     * Retrieves a {@link Consumer} instance configured for RocketMQ. This method creates a
-     * {@link DefaultMQPushConsumer} using the configured consumer group and broker address from the {@link MQConfig}.
+     * Initializes the RocketMQProvider with the provided {@link MQConfig}. This method stores the configuration for
+     * later use when creating producers and consumers.
      *
-     * @return A {@link RocketMQConsumer} instance for receiving messages from RocketMQ.
+     * @param config The {@link MQConfig} object, containing necessary connection information like the broker URL.
+     * @return This {@code RocketMQProvider} instance, allowing for method chaining.
      */
     @Override
-    public Consumer getConsumer() {
-        final long startedAt = System.nanoTime();
-        Logger.debug(
+    public RocketMQProvider init(final MQConfig config) {
+        Logger.info(
                 true,
                 "Extra",
-                "RocketMQ consumer creation started: consumerGroup={}, brokerPresent={}",
-                consumerGroup,
-                config != null && config.getBrokerUrl() != null);
-        final DefaultMQPushConsumer defaultMQPushConsumer = new DefaultMQPushConsumer(consumerGroup);
-        defaultMQPushConsumer.setNamesrvAddr(config.getBrokerUrl());
-        Consumer consumer = new RocketMQConsumer(defaultMQPushConsumer);
-        Logger.debug(
+                "RocketMQ provider initialization started: brokerPresent={}, producerGroup={}, consumerGroup={}",
+                config != null && config.getBrokerUrl() != null,
+                producerGroup,
+                consumerGroup);
+        this.config = config;
+        Logger.info(
                 false,
                 "Extra",
-                "RocketMQ consumer created: consumerGroup={}, elapsedMs={}",
-                consumerGroup,
-                (System.nanoTime() - startedAt) / 1_000_000L);
-        return consumer;
+                "RocketMQ provider initialized: brokerPresent={}, producerGroup={}, consumerGroup={}",
+                config != null && config.getBrokerUrl() != null,
+                producerGroup,
+                consumerGroup);
+        return this;
+    }
+
+    /**
+     * Sets the consumer group name for this RocketMQ provider. This group name is used when creating
+     * {@link DefaultMQPushConsumer} instances.
+     *
+     * @param consumerGroup The name of the consumer group.
+     * @return This {@code RocketMQProvider} instance, allowing for method chaining.
+     */
+    public RocketMQProvider setConsumerGroup(final String consumerGroup) {
+        this.consumerGroup = consumerGroup;
+        return this;
+    }
+
+    /**
+     * Sets the producer group name for this RocketMQ provider. This group name is used when creating
+     * {@link DefaultMQProducer} instances.
+     *
+     * @param producerGroup The name of the producer group.
+     * @return This {@code RocketMQProvider} instance, allowing for method chaining.
+     */
+    public RocketMQProvider setProducerGroup(final String producerGroup) {
+        this.producerGroup = producerGroup;
+        return this;
     }
 
 }

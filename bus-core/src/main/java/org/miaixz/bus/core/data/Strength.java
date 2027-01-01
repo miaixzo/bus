@@ -296,8 +296,6 @@ public class Strength {
 
     /**
      * Password strength level enum.
-     *
-     * @author Kimi Liu
      */
     public enum PASSWD_LEVEL {
         /**
@@ -325,8 +323,6 @@ public class Strength {
 
     /**
      * Character type enum.
-     *
-     * @author Kimi Liu
      */
     public enum CHAR_TYPE {
         /**

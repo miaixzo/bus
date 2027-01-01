@@ -26,23 +26,28 @@ import java.util.Map;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.PooledDataBuffer;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
-import org.springframework.web.server.ResponseStatusException;
 
+import org.miaixz.bus.core.basic.entity.Message;
+import org.miaixz.bus.core.basic.normal.Consts;
+import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
+import org.miaixz.bus.extra.json.JsonKit;
+import org.miaixz.bus.extra.json.JsonValue;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
 import org.miaixz.bus.vortex.Delivery;
@@ -68,6 +73,13 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
     private static final ComponentFailure FAILURES = new ComponentFailure("vortex", "sdc-request");
 
     /**
+     * Creates the relay for qualified service discovery and configuration requests.
+     */
+    public SdcExecutor() {
+        // No initialization required.
+    }
+
+    /**
      * Forwards the qualified method, business query parameters and any body marked for passthrough to the bound
      * upstream.
      *
@@ -81,24 +93,10 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
         URI target = target(ServiceRoutes.endpoint(assets), request);
         HttpMethod method = request.method();
         boolean hasBody = Boolean.TRUE.equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE));
-        var proof = context.getForwardProof();
-        if (proof != null && (hasBody || !HttpMethod.GET.equals(method))) {
-            return Mono.error(new ResponseStatusException(HttpStatus.METHOD_NOT_ALLOWED));
-        }
-
         var outgoing = Egress.Http.request(method, target);
         outgoing.headers(headers -> {
-            headers.addAll(request.headers().asHttpHeaders());
-            context.getHeaders().forEach((name, value) -> {
-                if (StringKit.isNotBlank(name) && value != null) {
-                    headers.set(name, value);
-                }
-            });
-            headers.remove(Http.Auth.FORWARD_PROOF_HEADER);
+            Egress.Http.headers(request.headers().asHttpHeaders(), context.getHeaders(), headers);
             headers.clearContentHeaders();
-            if (proof != null) {
-                headers.set(Http.Auth.FORWARD_PROOF_HEADER, proof.apply(target, null));
-            }
         });
         if (hasBody) {
             request.headers().contentType().ifPresent(outgoing::contentType);
@@ -109,35 +107,28 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
                                     .doOnDiscard(PooledDataBuffer.class, Octets::release)));
         }
 
-        var response = outgoing.retrieve().onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure)
-                .toEntityFlux(DataBuffer.class);
+        var response = outgoing.retrieve().onStatus(status -> status.isError(), upstream -> {
+            if (hasBody && HttpMethod.POST.equals(method)
+                    && HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE).equals(upstream.statusCode())
+                    && upstream.headers().contentLength().orElse(0) <= errorLimit() && upstream.headers().contentType()
+                            .filter(MediaType.APPLICATION_JSON::isCompatibleWith).isPresent()) {
+                return Mono.empty();
+            }
+            return ReactiveErrorHandler.upstreamFailure(upstream);
+        }).toEntityFlux(DataBuffer.class);
         int retries = hasBody ? 0 : Egress.Http.retryAttempts(assets, method);
         return Egress.Http.guard(response, 0, retries, "sdc-request", method.name(), target)
                 .flatMap(entity -> relay(entity, method, Delivery.of(assets.getStream())))
-                .doOnCancel(() -> FAILURES.failed(ErrorType.CANCELLED, 0, null, context.getX_request_id()));
+                .doOnCancel(() -> FAILURES.failed(Errors.Type.CANCELLED, 0, null, context.getX_request_id()));
     }
 
     /**
-     * Adds all occurrences of business query parameters and excludes gateway control parameters.
+     * Limits inspection of a registration error to a small envelope within the configured response budget.
      *
-     * @param endpoint validated upstream endpoint
-     * @param request  incoming SDC request
-     * @return downstream URI with the encoded query
+     * @return maximum number of bytes to inspect
      */
-    private URI target(URI endpoint, ServerRequest request) {
-        var query = new ArrayList<String>();
-        if (StringKit.isNotBlank(endpoint.getRawQuery())) {
-            query.add(endpoint.getRawQuery());
-        }
-        request.queryParams().forEach((name, values) -> {
-            if (!Args.isForwardingControlParameter(name)) {
-                values.forEach(
-                        value -> query
-                                .add(UrlKit.toQuery(Map.of(name, StringKit.toStringOrEmpty(value)), Charset.UTF_8)));
-            }
-        });
-        String base = endpoint.getScheme() + "://" + endpoint.getRawAuthority() + endpoint.getRawPath();
-        return URI.create(query.isEmpty() ? base : base + "?" + String.join("&", query));
+    private static int errorLimit() {
+        return (int) Math.min(Normal._4096, Holder.get().getMaxBufferedResponseSize());
     }
 
     /**
@@ -153,19 +144,23 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
             HttpMethod method,
             Delivery delivery) {
         var status = upstream.getStatusCode();
+        if (HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE).equals(status)) {
+            return unavailable(upstream);
+        }
         var response = ServerResponse.status(status).headers(headers -> {
             headers.addAll(upstream.getHeaders());
-            headers.remove(HttpHeaders.HOST);
-            headers.remove(HttpHeaders.TRANSFER_ENCODING);
-            headers.remove(HttpHeaders.CONTENT_LENGTH);
+            headers.remove(Http.Header.HOST);
+            headers.remove(Http.Header.TRANSFER_ENCODING);
+            headers.remove(Http.Header.CONTENT_LENGTH);
         });
         long declaredLength = upstream.getHeaders().getContentLength();
         if (declaredLength >= 0) {
             response.contentLength(declaredLength);
         }
         var body = upstream.getBody();
-        if (body == null || HttpMethod.HEAD.equals(method) || status.is1xxInformational() || status.value() == 204
-                || status.value() == 304) {
+        if (body == null || HttpMethod.HEAD.equals(method) || status.is1xxInformational()
+                || status.isSameCodeAs(HttpStatusCode.valueOf(Http.Status.NO_CONTENT))
+                || status.isSameCodeAs(HttpStatusCode.valueOf(Http.Status.NOT_MODIFIED))) {
             return Octets.discard(body).then(response.build());
         }
         if (delivery != Delivery.BUFFERED) {
@@ -191,6 +186,63 @@ public class SdcExecutor extends Coordinator<ServerRequest, ServerResponse> {
                     response.contentLength(length).body(BodyInserters.fromDataBuffers(Octets.chunks(buffered))),
                     buffered);
         });
+    }
+
+    /**
+     * Adds all occurrences of business query parameters and excludes gateway control parameters.
+     *
+     * @param endpoint validated upstream endpoint
+     * @param request  incoming SDC request
+     * @return downstream URI with the encoded query
+     */
+    private URI target(URI endpoint, ServerRequest request) {
+        Context.rejectFixedClaims(endpoint.toASCIIString());
+        var query = new ArrayList<String>();
+        if (StringKit.isNotBlank(endpoint.getRawQuery())) {
+            query.add(endpoint.getRawQuery());
+        }
+        request.queryParams().forEach((name, values) -> {
+            if (!Args.isForwardingControlParameter(name) && !Args.isAuthorizationParameter(name)) {
+                values.forEach(
+                        value -> query
+                                .add(UrlKit.toQuery(Map.of(name, StringKit.toStringOrEmpty(value)), Charset.UTF_8)));
+            }
+        });
+        String base = endpoint.getScheme() + "://" + endpoint.getRawAuthority() + endpoint.getRawPath();
+        return URI.create(query.isEmpty() ? base : base + "?" + String.join("&", query));
+    }
+
+    /**
+     * Retains a numeric registration error code without exposing upstream descriptions, payloads or exception details.
+     * Missing or malformed envelopes fall back to the standard service unavailable response.
+     *
+     * @param upstream unavailable registry response with a JSON body
+     * @return bounded public error response for the registration client
+     */
+    private Mono<ServerResponse> unavailable(ResponseEntity<Flux<DataBuffer>> upstream) {
+        return Octets.readForParsing(
+                upstream.getBody(),
+                errorLimit(),
+                Holder.responseBufferBudget(),
+                upstream.getHeaders().getContentLength()).map(buffer -> {
+                    try (buffer) {
+                        if (JsonKit.readValue(buffer.bytes(), Normal._8, true) instanceof JsonValue.ObjectValue envelope
+                                && envelope.values().get(Consts.CODE) instanceof JsonValue.StringValue code
+                                && code.value().matches("[1-9][0-9]{0,17}")) {
+                            return code.value();
+                        }
+                        return ErrorCode._503.getKey();
+                    }
+                }).defaultIfEmpty(ErrorCode._503.getKey()).onErrorReturn(ErrorCode._503.getKey()).flatMap(
+                        code -> ReactiveErrorHandler.render(
+                                HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE),
+                                Errors.Type.DEPENDENCY_UNAVAILABLE,
+                                null,
+                                Errors.Entry.of(code, ErrorCode._503.getValue()),
+                                error -> ServerResponse.status(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE))
+                                        .contentType(MediaType.APPLICATION_JSON).bodyValue(
+                                                JsonKit.toJsonString(
+                                                        Message.failure(error.getKey(), error.getValue())))));
     }
 
 }

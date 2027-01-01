@@ -24,8 +24,6 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
-import javax.crypto.Mac;
-
 import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Subject;
@@ -41,6 +39,7 @@ import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Optional;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -81,27 +80,6 @@ public class SubjectIssuer {
         this.sourceId = Assert.notBlank(sourceId, "OpenID Connect Source id must not be blank");
         this.options = Assert.notNull(options, "OpenID Provider options must not be null");
         this.services = Assert.notNull(services, "OpenID Connect Source services must not be null");
-    }
-
-    /**
-     * Creates a safe operational subject-issuance failure.
-     *
-     * @param description safe failure description
-     * @return immutable failure value
-     */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Wraps an outcome in an already completed stage.
-     *
-     * @param <T>     outcome value type
-     * @param outcome outcome to expose
-     * @return completed outcome stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -163,12 +141,10 @@ public class SubjectIssuer {
             }
             try {
                 final KeyMaterial material = services.keyParser().parse(services.entry(), request, success.value());
-                final Mac mac = Mac.getInstance("HmacSHA256");
-                mac.init(material.key());
                 final String input = options.issuer() + Symbol.C_NUL + sector + Symbol.C_NUL + subject.value();
                 return Outcome.succeeded(
-                        Base64.getUrlEncoder().withoutPadding()
-                                .encodeToString(mac.doFinal(input.getBytes(Charset.UTF_8))));
+                        Base64.getUrlEncoder().withoutPadding().encodeToString(
+                                Holder.mac("HmacSHA256", material.key(), input.getBytes(Charset.UTF_8))));
             } catch (Exception cause) {
                 return Outcome.<String>failed(failure("Pairwise subject generation failed"));
             }
@@ -183,6 +159,27 @@ public class SubjectIssuer {
     @Override
     public String toString() {
         return "SubjectIssuer[sourceId=" + sourceId + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Wraps an outcome in an already completed stage.
+     *
+     * @param <T>     outcome value type
+     * @param outcome outcome to expose
+     * @return completed outcome stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a safe operational subject-issuance failure.
+     *
+     * @param description safe failure description
+     * @return immutable failure value
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of()));
     }
 
 }

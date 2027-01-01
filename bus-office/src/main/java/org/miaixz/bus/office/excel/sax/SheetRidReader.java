@@ -94,75 +94,6 @@ public class SheetRidReader extends DefaultHandler {
     }
 
     /**
-     * Parses sheet name, sheet ID, and other related information from {@link XSSFReader}.
-     *
-     * @param reader The {@link XSSFReader} instance.
-     * @return A {@code SheetRidReader} instance with parsed data.
-     */
-    public static SheetRidReader parse(final XSSFReader reader) {
-        return new SheetRidReader().read(reader);
-    }
-
-    /**
-     * Reads the mapping between sheetId and r:id from the sheet tags in the Workbook XML.
-     *
-     * @param xssfReader The XSSF reader.
-     * @return This {@code SheetRidReader} instance, for chaining.
-     * @throws InternalException if an {@link InvalidFormatException} or {@link IOException} occurs.
-     */
-    public SheetRidReader read(final XSSFReader xssfReader) {
-        InputStream workbookData = null;
-        try {
-            workbookData = xssfReader.getWorkbookData();
-            ExcelSaxKit.readFrom(workbookData, this);
-        } catch (final InvalidFormatException | IOException e) {
-            throw new InternalException(e);
-        } finally {
-            IoKit.closeQuietly(workbookData);
-        }
-        return this;
-    }
-
-    /**
-     * Gets the relationship ID (rId) by sheet ID. The rId is 1-based.
-     *
-     * @param sheetId The sheet ID (1-based).
-     * @return The relationship ID (1-based), or {@code null} if not found.
-     */
-    public Integer getRidBySheetId(final int sheetId) {
-        return ID_RID_MAP.get(sheetId);
-    }
-
-    /**
-     * Gets the relationship ID (rId) by sheet name. The rId is 1-based.
-     *
-     * @param sheetName The name of the sheet.
-     * @return The relationship ID (1-based), or {@code null} if not found.
-     */
-    public Integer getRidByName(final String sheetName) {
-        return NAME_RID_MAP.get(sheetName);
-    }
-
-    /**
-     * Gets the relationship ID (rId) by sheet index. The rId is 1-based.
-     *
-     * @param index The index of the sheet, starting from 0.
-     * @return The relationship ID (1-based), or {@code null} if not found.
-     */
-    public Integer getRidByIndex(final int index) {
-        return CollKit.get(this.NAME_RID_MAP.values(), index);
-    }
-
-    /**
-     * Gets a list of all sheet names.
-     *
-     * @return A list of sheet names.
-     */
-    public List<String> getSheetNames() {
-        return ListKit.of(this.NAME_RID_MAP.keySet());
-    }
-
-    /**
      * Implements the behavior defined by the supertype.
      *
      * @param uri        the namespace URI
@@ -195,6 +126,75 @@ public class SheetRidReader extends DefaultHandler {
                 ID_RID_MAP.put(Integer.parseInt(sheetIdStr), rid);
             }
         }
+    }
+
+    /**
+     * Gets the relationship ID (rId) by sheet index. The rId is 1-based.
+     *
+     * @param index The index of the sheet, starting from 0.
+     * @return The relationship ID (1-based), or {@code null} if not found.
+     */
+    public Integer getRidByIndex(final int index) {
+        return CollKit.get(this.NAME_RID_MAP.values(), index);
+    }
+
+    /**
+     * Gets the relationship ID (rId) by sheet name. The rId is 1-based.
+     *
+     * @param sheetName The name of the sheet.
+     * @return The relationship ID (1-based), or {@code null} if not found.
+     */
+    public Integer getRidByName(final String sheetName) {
+        return NAME_RID_MAP.get(sheetName);
+    }
+
+    /**
+     * Gets the relationship ID (rId) by sheet ID. The rId is 1-based.
+     *
+     * @param sheetId The sheet ID (1-based).
+     * @return The relationship ID (1-based), or {@code null} if not found.
+     */
+    public Integer getRidBySheetId(final int sheetId) {
+        return ID_RID_MAP.get(sheetId);
+    }
+
+    /**
+     * Gets a list of all sheet names.
+     *
+     * @return A list of sheet names.
+     */
+    public List<String> getSheetNames() {
+        return ListKit.of(this.NAME_RID_MAP.keySet());
+    }
+
+    /**
+     * Parses sheet name, sheet ID, and other related information from {@link XSSFReader}.
+     *
+     * @param reader The {@link XSSFReader} instance.
+     * @return A {@code SheetRidReader} instance with parsed data.
+     */
+    public static SheetRidReader parse(final XSSFReader reader) {
+        return new SheetRidReader().read(reader);
+    }
+
+    /**
+     * Reads the mapping between sheetId and r:id from the sheet tags in the Workbook XML.
+     *
+     * @param xssfReader The XSSF reader.
+     * @return This {@code SheetRidReader} instance, for chaining.
+     * @throws InternalException if an {@link InvalidFormatException} or {@link IOException} occurs.
+     */
+    public SheetRidReader read(final XSSFReader xssfReader) {
+        InputStream workbookData = null;
+        try {
+            workbookData = xssfReader.getWorkbookData();
+            ExcelSaxKit.readFrom(workbookData, this);
+        } catch (final InvalidFormatException | IOException e) {
+            throw new InternalException(e);
+        } finally {
+            IoKit.closeQuietly(workbookData);
+        }
+        return this;
     }
 
 }

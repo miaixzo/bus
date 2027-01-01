@@ -96,123 +96,14 @@ public class ExportStatus implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the name with namespace.
-     *
-     * @return the result
-     */
-
-    public String getNameWithNamespace() {
-        return nameWithNamespace;
-    }
-
-    /**
-     * Sets the name with namespace.
-     *
-     * @param nameWithNamespace the name with namespace value
-     */
-
-    public void setNameWithNamespace(String nameWithNamespace) {
-        this.nameWithNamespace = nameWithNamespace;
-    }
-
-    /**
-     * Returns the path.
-     *
-     * @return the result
-     */
-
-    public String getPath() {
-        return path;
-    }
-
-    /**
-     * Sets the path.
-     *
-     * @param path the path value
-     */
-
-    public void setPath(String path) {
-        this.path = path;
-    }
-
-    /**
-     * Returns the path with namespace.
-     *
-     * @return the result
-     */
-
-    public String getPathWithNamespace() {
-        return pathWithNamespace;
-    }
-
-    /**
-     * Sets the path with namespace.
-     *
-     * @param pathWithNamespace the path with namespace value
-     */
-
-    public void setPathWithNamespace(String pathWithNamespace) {
-        this.pathWithNamespace = pathWithNamespace;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -226,13 +117,13 @@ public class ExportStatus implements Serializable {
     }
 
     /**
-     * Sets the created at.
+     * Returns the description.
      *
-     * @param createdAt the created at value
+     * @return the result
      */
 
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
+    public String getDescription() {
+        return description;
     }
 
     /**
@@ -246,33 +137,13 @@ public class ExportStatus implements Serializable {
     }
 
     /**
-     * Sets the export status.
-     *
-     * @param exportStatus the export status value
-     */
-
-    public void setExportStatus(Status exportStatus) {
-        this.exportStatus = exportStatus;
-    }
-
-    /**
-     * Returns the links.
+     * Returns the id.
      *
      * @return the result
      */
 
-    public Map<String, String> getLinks() {
-        return links;
-    }
-
-    /**
-     * Sets the links.
-     *
-     * @param links the links value
-     */
-
-    public void setLinks(Map<String, String> links) {
-        this.links = links;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -292,20 +163,147 @@ public class ExportStatus implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Returns the links.
      *
      * @return the result
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public Map<String, String> getLinks() {
+        return links;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the name with namespace.
+     *
+     * @return the result
+     */
+
+    public String getNameWithNamespace() {
+        return nameWithNamespace;
+    }
+
+    /**
+     * Returns the path.
+     *
+     * @return the result
+     */
+
+    public String getPath() {
+        return path;
+    }
+
+    /**
+     * Returns the path with namespace.
+     *
+     * @return the result
+     */
+
+    public String getPathWithNamespace() {
+        return pathWithNamespace;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the export status.
+     *
+     * @param exportStatus the export status value
+     */
+
+    public void setExportStatus(Status exportStatus) {
+        this.exportStatus = exportStatus;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the links.
+     *
+     * @param links the links value
+     */
+
+    public void setLinks(Map<String, String> links) {
+        this.links = links;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the name with namespace.
+     *
+     * @param nameWithNamespace the name with namespace value
+     */
+
+    public void setNameWithNamespace(String nameWithNamespace) {
+        this.nameWithNamespace = nameWithNamespace;
+    }
+
+    /**
+     * Sets the path.
+     *
+     * @param path the path value
+     */
+
+    public void setPath(String path) {
+        this.path = path;
+    }
+
+    /**
+     * Sets the path with namespace.
+     *
+     * @param pathWithNamespace the path with namespace value
+     */
+
+    public void setPathWithNamespace(String pathWithNamespace) {
+        this.pathWithNamespace = pathWithNamespace;
     }
 
     /**
      * Enum representing the status of the export.
-     *
-     * @author Kimi Liu
      */
     public enum Status {
 
@@ -332,6 +330,17 @@ public class ExportStatus implements Serializable {
         private static JacksonJsonEnumCodec<Status> enumCodec = new JacksonJsonEnumCodec<>(Status.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -351,17 +360,6 @@ public class ExportStatus implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

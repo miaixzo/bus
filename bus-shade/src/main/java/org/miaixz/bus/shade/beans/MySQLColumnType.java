@@ -182,16 +182,6 @@ public enum MySQLColumnType implements ColumnType {
     }
 
     /**
-     * Retrieves the simple name of the column type.
-     *
-     * @return The simple name of the type.
-     */
-    @Override
-    public String getType() {
-        return type;
-    }
-
-    /**
      * Retrieves the fully qualified package path of the column type.
      *
      * @return The fully qualified package path, or {@code null} if not applicable.
@@ -199,6 +189,16 @@ public enum MySQLColumnType implements ColumnType {
     @Override
     public String getPkg() {
         return pkg;
+    }
+
+    /**
+     * Retrieves the simple name of the column type.
+     *
+     * @return The simple name of the type.
+     */
+    @Override
+    public String getType() {
+        return type;
     }
 
 }

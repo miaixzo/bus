@@ -79,27 +79,6 @@ public record MetricDescriptor(String scope, String name, InstrumentKind kind, N
     }
 
     /**
-     * Creates a descriptor in the canonical Bus instrumentation scope.
-     *
-     * @param name        metric name
-     * @param kind        instrument kind
-     * @param numberKind  numeric representation
-     * @param unit        metric unit, or an empty string
-     * @param description human-readable description, or an empty string
-     * @param attributes  ordered or unordered attribute schema
-     * @return canonical metric descriptor
-     */
-    public static MetricDescriptor of(
-            String name,
-            InstrumentKind kind,
-            NumberKind numberKind,
-            String unit,
-            String description,
-            List<AttributeDescriptor<?>> attributes) {
-        return new MetricDescriptor(Builder.OTEL_SCOPE, name, kind, numberKind, unit, description, attributes);
-    }
-
-    /**
      * Creates a legacy-compatible long counter descriptor.
      *
      * @param name       metric name
@@ -122,6 +101,49 @@ public record MetricDescriptor(String scope, String name, InstrumentKind kind, N
     }
 
     /**
+     * Creates a legacy-compatible histogram descriptor.
+     *
+     * @param name       metric name
+     * @param attributes attribute values defining the schema
+     * @return descriptor
+     */
+    public static MetricDescriptor histogram(String name, Attributes attributes) {
+        return active(name, InstrumentKind.HISTOGRAM, NumberKind.DOUBLE, attributes);
+    }
+
+    /**
+     * Creates a descriptor in the canonical Bus instrumentation scope.
+     *
+     * @param name        metric name
+     * @param kind        instrument kind
+     * @param numberKind  numeric representation
+     * @param unit        metric unit, or an empty string
+     * @param description human-readable description, or an empty string
+     * @param attributes  ordered or unordered attribute schema
+     * @return canonical metric descriptor
+     */
+    public static MetricDescriptor of(
+            String name,
+            InstrumentKind kind,
+            NumberKind numberKind,
+            String unit,
+            String description,
+            List<AttributeDescriptor<?>> attributes) {
+        return new MetricDescriptor(Builder.OTEL_SCOPE, name, kind, numberKind, unit, description, attributes);
+    }
+
+    /**
+     * Checks logical family identity, which intentionally excludes description.
+     *
+     * @param other descriptor to compare
+     * @return {@code true} when both descriptors identify the same family
+     */
+    public boolean sameIdentity(MetricDescriptor other) {
+        return other != null && scope.equals(other.scope) && name.equals(other.name) && kind == other.kind
+                && numberKind == other.numberKind && unit.equals(other.unit) && attributes.equals(other.attributes);
+    }
+
+    /**
      * Creates a legacy-compatible timer descriptor.
      *
      * @param name       metric name
@@ -135,14 +157,15 @@ public record MetricDescriptor(String scope, String name, InstrumentKind kind, N
     }
 
     /**
-     * Creates a legacy-compatible histogram descriptor.
+     * Validates one attribute set against this family's schema.
      *
-     * @param name       metric name
-     * @param attributes attribute values defining the schema
-     * @return descriptor
+     * @param values attributes to validate
      */
-    public static MetricDescriptor histogram(String name, Attributes attributes) {
-        return active(name, InstrumentKind.HISTOGRAM, NumberKind.DOUBLE, attributes);
+    public void validateAttributes(Attributes values) {
+        Objects.requireNonNull(values, "Metric attributes must not be null");
+        if (!values.matchesSchema(attributes)) {
+            throw new IllegalArgumentException("Attributes do not match metric schema for " + name);
+        }
     }
 
     /**
@@ -178,29 +201,6 @@ public record MetricDescriptor(String scope, String name, InstrumentKind kind, N
             if (Character.isISOControl(value.charAt(i))) {
                 throw new IllegalArgumentException(label + " must not contain control characters");
             }
-        }
-    }
-
-    /**
-     * Checks logical family identity, which intentionally excludes description.
-     *
-     * @param other descriptor to compare
-     * @return {@code true} when both descriptors identify the same family
-     */
-    public boolean sameIdentity(MetricDescriptor other) {
-        return other != null && scope.equals(other.scope) && name.equals(other.name) && kind == other.kind
-                && numberKind == other.numberKind && unit.equals(other.unit) && attributes.equals(other.attributes);
-    }
-
-    /**
-     * Validates one attribute set against this family's schema.
-     *
-     * @param values attributes to validate
-     */
-    public void validateAttributes(Attributes values) {
-        Objects.requireNonNull(values, "Metric attributes must not be null");
-        if (!values.matchesSchema(attributes)) {
-            throw new IllegalArgumentException("Attributes do not match metric schema for " + name);
         }
     }
 

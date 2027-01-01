@@ -67,6 +67,19 @@ public class ArrayConverter extends AbstractConverter implements MatcherConverte
     }
 
     /**
+     * Checks if this converter can handle the conversion to the specified target type.
+     *
+     * @param targetType The target type.
+     * @param rawType    The raw class of the target type.
+     * @param value      The value to be converted.
+     * @return {@code true} if the target type is an array, {@code false} otherwise.
+     */
+    @Override
+    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
+        return rawType.isArray();
+    }
+
+    /**
      * Convertinternal method.
      *
      * @param targetClass The target class to convert to.
@@ -78,19 +91,6 @@ public class ArrayConverter extends AbstractConverter implements MatcherConverte
         final Class<?> targetComponentType = targetClass.isArray() ? targetClass.getComponentType() : targetClass;
         return value.getClass().isArray() ? convertArrayToArray(targetComponentType, value)
                 : convertObjectToArray(targetComponentType, value);
-    }
-
-    /**
-     * Checks if this converter can handle the conversion to the specified target type.
-     *
-     * @param targetType The target type.
-     * @param rawType    The raw class of the target type.
-     * @param value      The value to be converted.
-     * @return {@code true} if the target type is an array, {@code false} otherwise.
-     */
-    @Override
-    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
-        return rawType.isArray();
     }
 
     /**
@@ -121,6 +121,35 @@ public class ArrayConverter extends AbstractConverter implements MatcherConverte
 
         for (int i = 0; i < len; i++) {
             Array.set(result, i, convertComponentType(targetComponentType, Array.get(array, i)));
+        }
+        return result;
+    }
+
+    /**
+     * Converts a single value to the target component type.
+     *
+     * @param targetComponentType The target component type.
+     * @param value               The value to convert.
+     * @return The converted value. Returns {@code null} if conversion fails and {@code ignoreElementError} is true.
+     */
+    private Object convertComponentType(final Class<?> targetComponentType, final Object value) {
+        return Convert.convertWithCheck(targetComponentType, value, null, this.ignoreElementError);
+    }
+
+    /**
+     * Converts an {@link Iterable} to an array.
+     *
+     * @param targetComponentType The component type of the target array.
+     * @param iterable            The iterable to convert.
+     * @return The converted array.
+     */
+    private Object convertIterableToArray(final Class<?> targetComponentType, final Iterable<?> iterable) {
+        Collection<?> collection = (iterable instanceof Collection) ? (Collection<?>) iterable : ListKit.of(iterable);
+        final Object result = Array.newInstance(targetComponentType, collection.size());
+
+        int i = 0;
+        for (final Object element : collection) {
+            Array.set(result, i++, convertComponentType(targetComponentType, element));
         }
         return result;
     }
@@ -165,24 +194,6 @@ public class ArrayConverter extends AbstractConverter implements MatcherConverte
     }
 
     /**
-     * Converts an {@link Iterable} to an array.
-     *
-     * @param targetComponentType The component type of the target array.
-     * @param iterable            The iterable to convert.
-     * @return The converted array.
-     */
-    private Object convertIterableToArray(final Class<?> targetComponentType, final Iterable<?> iterable) {
-        Collection<?> collection = (iterable instanceof Collection) ? (Collection<?>) iterable : ListKit.of(iterable);
-        final Object result = Array.newInstance(targetComponentType, collection.size());
-
-        int i = 0;
-        for (final Object element : collection) {
-            Array.set(result, i++, convertComponentType(targetComponentType, element));
-        }
-        return result;
-    }
-
-    /**
      * Creates a new array containing a single element.
      *
      * @param targetComponentType The component type of the array.
@@ -193,17 +204,6 @@ public class ArrayConverter extends AbstractConverter implements MatcherConverte
         final Object[] singleElementArray = ArrayKit.newArray(targetComponentType, 1);
         singleElementArray[0] = convertComponentType(targetComponentType, value);
         return singleElementArray;
-    }
-
-    /**
-     * Converts a single value to the target component type.
-     *
-     * @param targetComponentType The target component type.
-     * @param value               The value to convert.
-     * @return The converted value. Returns {@code null} if conversion fails and {@code ignoreElementError} is true.
-     */
-    private Object convertComponentType(final Class<?> targetComponentType, final Object value) {
-        return Convert.convertWithCheck(targetComponentType, value, null, this.ignoreElementError);
     }
 
 }

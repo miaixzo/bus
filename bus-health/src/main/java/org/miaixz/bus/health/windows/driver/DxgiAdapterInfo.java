@@ -88,21 +88,21 @@ public class DxgiAdapterInfo {
     }
 
     /**
+     * Returns the dedicated video memory in bytes.
+     *
+     * @return dedicated video memory in bytes
+     */
+    public long getDedicatedVideoMemory() {
+        return dedicatedVideoMemory;
+    }
+
+    /**
      * Returns the adapter description string.
      *
      * @return adapter description string
      */
     public String getDescription() {
         return description;
-    }
-
-    /**
-     * Returns the PCI vendor ID.
-     *
-     * @return PCI vendor ID
-     */
-    public int getVendorId() {
-        return vendorId;
     }
 
     /**
@@ -115,12 +115,12 @@ public class DxgiAdapterInfo {
     }
 
     /**
-     * Returns the dedicated video memory in bytes.
+     * Returns the high 32 bits of the adapter LUID.
      *
-     * @return dedicated video memory in bytes
+     * @return LUID high part
      */
-    public long getDedicatedVideoMemory() {
-        return dedicatedVideoMemory;
+    public int getLuidHighPart() {
+        return luidHighPart;
     }
 
     /**
@@ -133,12 +133,12 @@ public class DxgiAdapterInfo {
     }
 
     /**
-     * Returns the high 32 bits of the adapter LUID.
+     * Returns the PCI vendor ID.
      *
-     * @return LUID high part
+     * @return PCI vendor ID
      */
-    public int getLuidHighPart() {
-        return luidHighPart;
+    public int getVendorId() {
+        return vendorId;
     }
 
     /**

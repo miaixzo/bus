@@ -22,7 +22,6 @@ package org.miaixz.bus.vortex.strategy;
 import java.net.InetSocketAddress;
 import java.util.Arrays;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.http.HttpHeaders;
@@ -31,6 +30,7 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.web.server.ServerWebExchange;
 
+import org.miaixz.bus.core.basic.entity.Tracer;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
@@ -40,8 +40,10 @@ import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Strategy;
 import org.miaixz.bus.vortex.magic.ErrorCode;
+import org.miaixz.bus.vortex.magic.Parameter;
 
 /**
  * An abstract base class for {@link Strategy} implementations, providing a collection of common methods.
@@ -62,65 +64,54 @@ public abstract class AbstractStrategy implements Strategy {
     }
 
     /**
-     * Resolves one request parameter from the context without mutating the request parameter maps.
-     * <p>
-     * Parameter names are matched case-insensitively for gateway control fields, while the original request parameter
-     * names and values remain untouched for downstream forwarding and signature generation.
+     * Determines the request domain from proxy-aware authority headers.
      *
-     * @param context current request context
-     * @param key     canonical gateway parameter name
-     * @return resolved value, or {@code null}
+     * @param request current request
+     * @return request authority or a stable unknown fallback
      */
-    protected String value(Context context, String key) {
-        return value(context, context == null ? null : context.getParameters(), key);
+    protected String determineRequestDomain(ServerHttpRequest request) {
+        return getAuthority(request).orElseGet(() -> {
+            Logger.warn(
+                    true,
+                    "Vortex",
+                    "Unable to determine request domain (host:port). Using default value: strategy=abstract, {}",
+                    (Normal.UNKNOWN + Symbol.COLON + Symbol.ZERO));
+            return Normal.UNKNOWN + Symbol.COLON + Symbol.ZERO;
+        });
     }
 
     /**
-     * Resolves one request parameter from a primary map and then the parsed query map without mutating either map.
+     * Adds derived request metadata to the context and downstream parameter map.
      *
-     * @param context current request context
-     * @param values  primary parameter map
-     * @param key     canonical gateway parameter name
-     * @return resolved value, or {@code null}
+     * @param exchange current exchange
+     * @param context  request context
      */
-    protected String value(Context context, Map<?, ?> values, String key) {
-        String value = value(values, key);
-        if (value != null) {
-            return value;
+    protected void enrich(ServerWebExchange exchange, Context context) {
+        String x_request_id = context.getX_request_id();
+        if (StringKit.isEmpty(x_request_id)) {
+            x_request_id = context.getX_request_id();
+            context.setX_request_id(x_request_id);
         }
-        return context == null ? null : value(context.getQuery(), key);
-    }
+        context.getParameters().put(Tracer.Fields.x_request_id, x_request_id);
 
-    /**
-     * Resolves one value from a map by exact key first, then by case-insensitive key match.
-     *
-     * @param values source map
-     * @param key    canonical key
-     * @return resolved value, or {@code null}
-     */
-    protected String value(Map<?, ?> values, String key) {
-        if (values == null || values.isEmpty() || StringKit.isBlank(key)) {
-            return null;
+        String x_request_ipv4 = context.getX_request_ip();
+        if (StringKit.isEmpty(x_request_ipv4)) {
+            x_request_ipv4 = this.getClientIp(exchange.getRequest());
+            context.setX_request_ipv4(x_request_ipv4);
         }
-        if (values.containsKey(key)) {
-            Object exact = values.get(key);
-            return exact == null ? null : exact.toString();
+        context.getParameters().put(Tracer.Fields.x_request_ipv4, x_request_ipv4);
+
+        String x_request_domain = context.getX_request_domain();
+        if (StringKit.isEmpty(x_request_domain)) {
+            x_request_domain = this.determineRequestDomain(exchange.getRequest());
+            context.setX_request_domain(x_request_domain);
         }
-        boolean matched = false;
-        String matchedValue = null;
-        for (Map.Entry<?, ?> entry : values.entrySet()) {
-            Object name = entry.getKey();
-            if (name != null && key.equalsIgnoreCase(name.toString())) {
-                Object value = entry.getValue();
-                String stringValue = value == null ? null : value.toString();
-                if (matched && !Objects.equals(matchedValue, stringValue)) {
-                    throw new ValidateException(ErrorCode._100101);
-                }
-                matched = true;
-                matchedValue = stringValue;
-            }
-        }
-        return matchedValue;
+        context.getParameters().put(Tracer.Fields.x_request_domain, x_request_domain);
+        Logger.info(
+                true,
+                "Vortex",
+                "Request domain enriched: strategy=abstract, path={}",
+                exchange.getRequest().getURI().getRawPath());
     }
 
     /**
@@ -145,7 +136,7 @@ public abstract class AbstractStrategy implements Strategy {
         HttpHeaders headers = request.getHeaders();
         String protocol = getProtocol(request);
 
-        String forwardedHeader = headers.getFirst("Forwarded");
+        String forwardedHeader = headers.getFirst(Http.Header.FORWARDED);
         if (StringKit.hasText(forwardedHeader)) {
             String hostPrefix = "host" + Symbol.EQUAL;
             Optional<String> authority = Arrays.stream(forwardedHeader.split(Symbol.SEMICOLON)).map(String::trim)
@@ -158,7 +149,7 @@ public abstract class AbstractStrategy implements Strategy {
             }
         }
 
-        String forwardedHostHeader = headers.getFirst("X-Forwarded-Host");
+        String forwardedHostHeader = headers.getFirst(Http.Header.X_FORWARDED_HOST);
         if (StringKit.hasText(forwardedHostHeader)) {
             String authority = forwardedHostHeader.split(Symbol.COMMA)[0].trim();
             Logger.debug(true, "Vortex", "Authority resolved from the X-Forwarded-Host header");
@@ -203,7 +194,7 @@ public abstract class AbstractStrategy implements Strategy {
     protected String getClientIp(ServerHttpRequest request) {
         HttpHeaders headers = request.getHeaders();
 
-        String ip = headers.getFirst("X-Forwarded-For");
+        String ip = headers.getFirst(Http.Header.X_FORWARDED_FOR);
         if (StringKit.hasText(ip) && !Normal.UNKNOWN.equalsIgnoreCase(ip)) {
             if (ip.contains(Symbol.COMMA)) {
                 String[] ips = ip.split(Symbol.COMMA);
@@ -219,7 +210,7 @@ public abstract class AbstractStrategy implements Strategy {
             return ip.trim();
         }
 
-        ip = headers.getFirst("X-Real-IP");
+        ip = headers.getFirst(Http.Header.X_REAL_IP);
         if (StringKit.hasText(ip) && !Normal.UNKNOWN.equalsIgnoreCase(ip)) {
             Logger.debug(true, "Vortex", "Client IP resolved from the X-Real-IP header");
             return ip.trim();
@@ -249,40 +240,6 @@ public abstract class AbstractStrategy implements Strategy {
     }
 
     /**
-     * Adds derived request metadata to the context and downstream parameter map.
-     *
-     * @param exchange current exchange
-     * @param context  request context
-     */
-    protected void enrich(ServerWebExchange exchange, Context context) {
-        String x_request_id = context.getX_request_id();
-        if (StringKit.isEmpty(x_request_id)) {
-            x_request_id = context.getX_request_id();
-            context.setX_request_id(x_request_id);
-        }
-        context.getParameters().put("x_request_id", x_request_id);
-
-        String x_request_ipv4 = context.getX_request_ip();
-        if (StringKit.isEmpty(x_request_ipv4)) {
-            x_request_ipv4 = this.getClientIp(exchange.getRequest());
-            context.setX_request_ipv4(x_request_ipv4);
-        }
-        context.getParameters().put("x_request_ipv4", x_request_ipv4);
-
-        String x_request_domain = context.getX_request_domain();
-        if (StringKit.isEmpty(x_request_domain)) {
-            x_request_domain = this.determineRequestDomain(exchange.getRequest());
-            context.setX_request_domain(x_request_domain);
-        }
-        context.getParameters().put("x_request_domain", x_request_domain);
-        Logger.info(
-                true,
-                "Vortex",
-                "Request domain enriched: strategy=abstract, path={}",
-                exchange.getRequest().getURI().getRawPath());
-    }
-
-    /**
      * Retrieves the original protocol (http or https) of the request, prioritizing proxy headers.
      * <p>
      * This ensures correct protocol detection even when the application is behind a reverse proxy that terminates TLS.
@@ -294,7 +251,7 @@ public abstract class AbstractStrategy implements Strategy {
     protected String getProtocol(ServerHttpRequest request) {
         HttpHeaders headers = request.getHeaders();
 
-        String forwardedHeader = headers.getFirst("Forwarded");
+        String forwardedHeader = headers.getFirst(Http.Header.FORWARDED);
         if (StringKit.hasText(forwardedHeader)) {
             String protoPrefix = "proto" + Symbol.EQUAL;
             Optional<String> proto = Arrays.stream(forwardedHeader.split(Symbol.SEMICOLON)).map(String::trim)
@@ -310,7 +267,7 @@ public abstract class AbstractStrategy implements Strategy {
             }
         }
 
-        String forwardedProtoHeader = headers.getFirst("X-Forwarded-Proto");
+        String forwardedProtoHeader = headers.getFirst(Http.Header.X_FORWARDED_PROTO);
         if (StringKit.hasText(forwardedProtoHeader)) {
             String protocol = forwardedProtoHeader.split(Symbol.COMMA)[0].trim();
             Logger.debug(true, "Vortex", "Protocol resolved from the X-Forwarded-Proto header");
@@ -320,23 +277,6 @@ public abstract class AbstractStrategy implements Strategy {
         String protocol = request.getURI().getScheme();
         Logger.debug(true, "Vortex", "Protocol: '{}' found via fallback getURI().getScheme()", protocol);
         return protocol;
-    }
-
-    /**
-     * Determines the request domain from proxy-aware authority headers.
-     *
-     * @param request current request
-     * @return request authority or a stable unknown fallback
-     */
-    protected String determineRequestDomain(ServerHttpRequest request) {
-        return getAuthority(request).orElseGet(() -> {
-            Logger.warn(
-                    true,
-                    "Vortex",
-                    "Unable to determine request domain (host:port). Using default value: strategy=abstract, {}",
-                    (Normal.UNKNOWN + Symbol.COLON + Symbol.ZERO));
-            return Normal.UNKNOWN + Symbol.COLON + Symbol.ZERO;
-        });
     }
 
     /**
@@ -394,6 +334,61 @@ public abstract class AbstractStrategy implements Strategy {
             return exchange.mutate().request(requestDecorator).build();
         }
         return exchange;
+    }
+
+    /**
+     * Shares the {@link #supports(Family)} rule for request and qualifier strategies. Generic stages handle message
+     * queues, WebSocket connections and language model requests.
+     *
+     * @param family   requested gateway family
+     * @param declared protocol code, or {@code null} for a generic stage
+     * @return whether the stage handles the requested family
+     */
+    protected boolean supports(Family family, Integer declared) {
+        return declared != null ? family.matches(declared)
+                : family == Family.MQ || family == Family.WS || family == Family.LLM;
+    }
+
+    /**
+     * Resolves one request parameter from the context without mutating the request parameter maps.
+     * <p>
+     * Parameter names are matched case-insensitively for gateway control fields, while the original request parameter
+     * names and values remain untouched for downstream forwarding and signature generation.
+     *
+     * @param context current request context
+     * @param key     canonical gateway parameter name
+     * @return resolved value, or {@code null}
+     */
+    protected String value(Context context, String key) {
+        return value(context, context == null ? null : context.getParameters(), key);
+    }
+
+    /**
+     * Resolves one request parameter from a primary map and then the parsed query map without mutating either map.
+     *
+     * @param context current request context
+     * @param values  primary parameter map
+     * @param key     canonical gateway parameter name
+     * @return resolved value, or {@code null}
+     */
+    protected String value(Context context, Map<?, ?> values, String key) {
+        String value = context != null && values == context.getParameters() ? context.parameter(key)
+                : value(values, key);
+        if (value != null) {
+            return value;
+        }
+        return context == null ? null : value(context.getQueryValues(), key);
+    }
+
+    /**
+     * Resolves one value from a map by exact key first, then by case-insensitive key match.
+     *
+     * @param values source map
+     * @param key    canonical key
+     * @return resolved value, or {@code null}
+     */
+    protected String value(Map<?, ?> values, String key) {
+        return Parameter.value(values, key, true);
     }
 
     /**

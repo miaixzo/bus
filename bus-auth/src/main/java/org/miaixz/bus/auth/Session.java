@@ -59,9 +59,26 @@ public record Session(Key key, State state, Instant issuedAt, Instant expiresAt)
     }
 
     /**
-     * Enumerates the lifecycle states of a framework authentication session.
+     * Wraps the stable opaque identifier of one authenticated session.
      *
-     * @author Kimi Liu
+     * @param value stable opaque session identifier
+     */
+    public record Key(String value) implements Serializable {
+
+        /**
+         * Creates a session key.
+         *
+         * @param value non-blank stable opaque identifier
+         * @throws IllegalArgumentException if the value is blank
+         */
+        public Key {
+            Assert.notBlank(value, "Session key value must not be blank");
+        }
+
+    }
+
+    /**
+     * Enumerates the lifecycle states of a framework authentication session.
      */
     public enum State implements Enumers<State> {
 
@@ -108,26 +125,6 @@ public record Session(Key key, State state, Instant issuedAt, Instant expiresAt)
         @Override
         public int code() {
             return code;
-        }
-
-    }
-
-    /**
-     * Wraps the stable opaque identifier of one authenticated session.
-     *
-     * @param value stable opaque session identifier
-     * @author Kimi Liu
-     */
-    public record Key(String value) implements Serializable {
-
-        /**
-         * Creates a session key.
-         *
-         * @param value non-blank stable opaque identifier
-         * @throws IllegalArgumentException if the value is blank
-         */
-        public Key {
-            Assert.notBlank(value, "Session key value must not be blank");
         }
 
     }

@@ -24,6 +24,7 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Router;
 import org.miaixz.bus.vortex.routing.mcp.McpExecutor;
 
@@ -53,6 +54,16 @@ public class McpRouter implements Router<ServerRequest, ServerResponse> {
     }
 
     /**
+     * Identifies the protocol used for automatic router registration.
+     *
+     * @return the {@link Family#MCP} dispatch family
+     */
+    @Override
+    public Family family() {
+        return Family.MCP;
+    }
+
+    /**
      * Routes an incoming request by delegating the full Streamable HTTP protocol handling to {@link McpExecutor}.
      *
      * @param input The ServerRequest object (strongly typed)
@@ -73,9 +84,9 @@ public class McpRouter implements Router<ServerRequest, ServerResponse> {
         Logger.debug(
                 true,
                 "Vortex",
-                "MCP request parameters: clientIp={}, parameters={}",
+                "MCP request parameters: clientIp={}, parameterNames={}",
                 ip,
-                request.queryParams().toSingleValueMap());
+                request.queryParams().keySet());
         return this.executor.execute(context, request);
     }
 

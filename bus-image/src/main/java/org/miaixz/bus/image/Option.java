@@ -261,6 +261,24 @@ public class Option {
     }
 
     /**
+     * Gets the cipher suites.
+     *
+     * @return the cipher suites.
+     */
+    public List<String> getCipherSuites() {
+        return immutableList(cipherSuites);
+    }
+
+    /**
+     * Gets the tls protocols.
+     *
+     * @return the tls protocols.
+     */
+    public List<String> getTlsProtocols() {
+        return immutableList(tlsProtocols);
+    }
+
+    /**
      * Creates TLS options using the modern protocol set while keeping the existing Option carrier type.
      *
      * @param tlsNeedClientAuth whether client authentication is required.
@@ -296,13 +314,21 @@ public class Option {
     }
 
     /**
-     * Executes the immutable list operation.
+     * Sets the cipher suites.
      *
-     * @param values the values.
-     * @return the operation result.
+     * @param cipherSuites the cipher suites.
      */
-    private static List<String> immutableList(List<String> values) {
-        return values == null ? null : List.copyOf(values);
+    public void setCipherSuites(List<String> cipherSuites) {
+        this.cipherSuites = immutableList(cipherSuites);
+    }
+
+    /**
+     * Sets the tls protocols.
+     *
+     * @param tlsProtocols the tls protocols.
+     */
+    public void setTlsProtocols(List<String> tlsProtocols) {
+        this.tlsProtocols = immutableList(tlsProtocols);
     }
 
     /**
@@ -328,6 +354,23 @@ public class Option {
     public Option withPduLength(int maxPdulenRcv, int maxPdulenSnd) {
         this.maxPdulenRcv = maxPdulenRcv;
         this.maxPdulenSnd = maxPdulenSnd;
+        return this;
+    }
+
+    /**
+     * Creates a copy configured with the socket options.
+     *
+     * @param sosndBuffer  the sosnd buffer.
+     * @param sorcvBuffer  the sorcv buffer.
+     * @param socloseDelay the soclose delay.
+     * @param tcpNoDelay   the tcp no delay.
+     * @return the operation result.
+     */
+    public Option withSocketOptions(int sosndBuffer, int sorcvBuffer, int socloseDelay, boolean tcpNoDelay) {
+        this.sosndBuffer = sosndBuffer;
+        this.sorcvBuffer = sorcvBuffer;
+        this.socloseDelay = socloseDelay;
+        this.tcpNoDelay = tcpNoDelay;
         return this;
     }
 
@@ -358,23 +401,6 @@ public class Option {
         this.responseTimeout = responseTimeout;
         this.retrieveTimeout = retrieveTimeout;
         this.idleTimeout = idleTimeout;
-        return this;
-    }
-
-    /**
-     * Creates a copy configured with the socket options.
-     *
-     * @param sosndBuffer  the sosnd buffer.
-     * @param sorcvBuffer  the sorcv buffer.
-     * @param socloseDelay the soclose delay.
-     * @param tcpNoDelay   the tcp no delay.
-     * @return the operation result.
-     */
-    public Option withSocketOptions(int sosndBuffer, int sorcvBuffer, int socloseDelay, boolean tcpNoDelay) {
-        this.sosndBuffer = sosndBuffer;
-        this.sorcvBuffer = sorcvBuffer;
-        this.socloseDelay = socloseDelay;
-        this.tcpNoDelay = tcpNoDelay;
         return this;
     }
 
@@ -418,39 +444,13 @@ public class Option {
     }
 
     /**
-     * Gets the cipher suites.
+     * Executes the immutable list operation.
      *
-     * @return the cipher suites.
+     * @param values the values.
+     * @return the operation result.
      */
-    public List<String> getCipherSuites() {
-        return immutableList(cipherSuites);
-    }
-
-    /**
-     * Sets the cipher suites.
-     *
-     * @param cipherSuites the cipher suites.
-     */
-    public void setCipherSuites(List<String> cipherSuites) {
-        this.cipherSuites = immutableList(cipherSuites);
-    }
-
-    /**
-     * Gets the tls protocols.
-     *
-     * @return the tls protocols.
-     */
-    public List<String> getTlsProtocols() {
-        return immutableList(tlsProtocols);
-    }
-
-    /**
-     * Sets the tls protocols.
-     *
-     * @param tlsProtocols the tls protocols.
-     */
-    public void setTlsProtocols(List<String> tlsProtocols) {
-        this.tlsProtocols = immutableList(tlsProtocols);
+    private static List<String> immutableList(List<String> values) {
+        return values == null ? null : List.copyOf(values);
     }
 
 }

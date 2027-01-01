@@ -74,6 +74,16 @@ public class RefreshTokenCache extends AuthCache<RefreshTokenCache.Entry> {
     }
 
     /**
+     * Finds one refresh-token entry.
+     *
+     * @param key token digest
+     * @return stored state stage
+     */
+    public CompletionStage<ExpiringValue<Entry>> find(final String key) {
+        return super.doFind(key);
+    }
+
+    /**
      * Stores a new refresh-token entry.
      *
      * @param key   token digest
@@ -85,13 +95,13 @@ public class RefreshTokenCache extends AuthCache<RefreshTokenCache.Entry> {
     }
 
     /**
-     * Finds one refresh-token entry.
+     * Revokes one refresh-token entry.
      *
      * @param key token digest
-     * @return stored state stage
+     * @return removal stage
      */
-    public CompletionStage<ExpiringValue<Entry>> find(final String key) {
-        return super.doFind(key);
+    public CompletionStage<Boolean> revoke(final String key) {
+        return super.doRevoke(key);
     }
 
     /**
@@ -110,45 +120,6 @@ public class RefreshTokenCache extends AuthCache<RefreshTokenCache.Entry> {
     }
 
     /**
-     * Revokes one refresh-token entry.
-     *
-     * @param key token digest
-     * @return removal stage
-     */
-    public CompletionStage<Boolean> revoke(final String key) {
-        return super.doRevoke(key);
-    }
-
-    /**
-     * Enumerates the lifecycle state of one refresh-token entry.
-     *
-     * @author Kimi Liu
-     */
-    public enum Status {
-
-        /**
-         * Token may be used for one successful rotation.
-         */
-        ACTIVE,
-
-        /**
-         * Token was successfully exchanged and must not be accepted again.
-         */
-        ROTATED,
-
-        /**
-         * Token or its family was administratively or automatically revoked.
-         */
-        REVOKED,
-
-        /**
-         * A previously rotated token was presented again and family reuse was detected.
-         */
-        REUSED
-
-    }
-
-    /**
      * Carries immutable refresh-token family and sender-binding state.
      *
      * @param sourceId      OAuth authorization-server Source identifier
@@ -161,7 +132,6 @@ public class RefreshTokenCache extends AuthCache<RefreshTokenCache.Entry> {
      * @param confirmation  optional safe sender-constraining confirmation identifier
      * @param openIdBinding optional OpenID Connect authorization context retained across family rotation
      * @param status        current token lifecycle status
-     * @author Kimi Liu
      */
     public record Entry(String sourceId, String clientId, String subjectId, String familyId, long sequence,
             List<String> scope, List<String> audience, Optional<String> confirmation,
@@ -212,17 +182,6 @@ public class RefreshTokenCache extends AuthCache<RefreshTokenCache.Entry> {
         }
 
         /**
-         * Uses the required native serialization form for the current refresh-entry schema.
-         *
-         * @return stable native serialization proxy
-         */
-        @Serial
-        private Object writeReplace() {
-            return new SerializedEntry(sourceId, clientId, subjectId, familyId, sequence, scope, audience, confirmation,
-                    openIdBinding, status);
-        }
-
-        /**
          * Rejects direct record streams that bypass the required serialization form and canonical validation.
          *
          * @return never returns normally
@@ -231,6 +190,17 @@ public class RefreshTokenCache extends AuthCache<RefreshTokenCache.Entry> {
         @Serial
         private Object readResolve() throws InvalidObjectException {
             throw new InvalidObjectException("Refresh token entries require the sequence serialization proxy");
+        }
+
+        /**
+         * Uses the required native serialization form for the current refresh-entry schema.
+         *
+         * @return stable native serialization proxy
+         */
+        @Serial
+        private Object writeReplace() {
+            return new SerializedEntry(sourceId, clientId, subjectId, familyId, sequence, scope, audience, confirmation,
+                    openIdBinding, status);
         }
 
     }
@@ -254,7 +224,7 @@ public class RefreshTokenCache extends AuthCache<RefreshTokenCache.Entry> {
             Optional<AuthorizationCodeCache.OpenIdBinding> openIdBinding, Status status) implements Serializable {
 
         @Serial
-        private static final long serialVersionUID = 1L;
+        private static final long serialVersionUID = 2558602268388L;
 
         /**
          * Reconstructs a refresh-token entry through its canonical validation after deserialization.
@@ -266,6 +236,33 @@ public class RefreshTokenCache extends AuthCache<RefreshTokenCache.Entry> {
             return new Entry(sourceId, clientId, subjectId, familyId, sequence, scope, audience, confirmation,
                     openIdBinding, status);
         }
+
+    }
+
+    /**
+     * Enumerates the lifecycle state of one refresh-token entry.
+     */
+    public enum Status {
+
+        /**
+         * Token may be used for one successful rotation.
+         */
+        ACTIVE,
+
+        /**
+         * Token was successfully exchanged and must not be accepted again.
+         */
+        ROTATED,
+
+        /**
+         * Token or its family was administratively or automatically revoked.
+         */
+        REVOKED,
+
+        /**
+         * A previously rotated token was presented again and family reuse was detected.
+         */
+        REUSED
 
     }
 

@@ -54,6 +54,17 @@ public class JobAttributes implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the job attributes.
      *
      * @return the result
@@ -71,17 +82,6 @@ public class JobAttributes implements Serializable {
 
     public void setJobAttributes(List<JobAttribute> jobAttributes) {
         this.jobAttributes = jobAttributes;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

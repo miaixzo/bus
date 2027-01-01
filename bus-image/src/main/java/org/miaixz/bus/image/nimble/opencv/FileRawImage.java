@@ -54,6 +54,15 @@ public record FileRawImage(Path path) {
     }
 
     /**
+     * Executes the file operation.
+     *
+     * @return the operation result.
+     */
+    public File file() {
+        return path.toFile();
+    }
+
+    /**
      * Executes the of operation.
      *
      * @param file the file.
@@ -75,15 +84,6 @@ public record FileRawImage(Path path) {
             throw new IllegalArgumentException("File path cannot be null or empty");
         }
         return new FileRawImage(Path.of(filePath));
-    }
-
-    /**
-     * Executes the file operation.
-     *
-     * @return the operation result.
-     */
-    public File file() {
-        return path.toFile();
     }
 
     /**
@@ -109,6 +109,16 @@ public record FileRawImage(Path path) {
     }
 
     /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    @Override
+    public String toString() {
+        return "FileRawImage[path=" + path + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
      * Writes the write.
      *
      * @param image the image.
@@ -117,16 +127,6 @@ public record FileRawImage(Path path) {
     public boolean write(PlanarImage image) {
         Objects.requireNonNull(image, "Image cannot be null");
         return ImageIOHandler.writeImage(image.toMat(), path);
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        return "FileRawImage[path=" + path + Symbol.BRACKET_RIGHT;
     }
 
 }

@@ -37,17 +37,6 @@ import org.miaixz.bus.core.xyz.PredicateKit;
 public class FieldAnnotationScanner implements AnnotationScanner {
 
     /**
-     * Returns {@code true} only when the annotated element is a {@link Field}.
-     *
-     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
-     * @return {@code true} if the element is a {@link Field}
-     */
-    @Override
-    public boolean support(final AnnotatedElement annotatedEle) {
-        return annotatedEle instanceof Field;
-    }
-
-    /**
      * Scans annotations directly declared on a {@link Field}. Requires {@link #support(AnnotatedElement)} to return
      * {@code true} before calling.
      *
@@ -66,6 +55,17 @@ public class FieldAnnotationScanner implements AnnotationScanner {
                 consumer.accept(0, annotation);
             }
         }
+    }
+
+    /**
+     * Returns {@code true} only when the annotated element is a {@link Field}.
+     *
+     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
+     * @return {@code true} if the element is a {@link Field}
+     */
+    @Override
+    public boolean support(final AnnotatedElement annotatedEle) {
+        return annotatedEle instanceof Field;
     }
 
 }

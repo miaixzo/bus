@@ -77,6 +77,22 @@ public class WeightListRandomSelector<E> implements Selector<E>, Serializable {
     }
 
     /**
+     * Selects an element based on its weight.
+     *
+     * @return the selected element, or {@code null} if the pool is empty
+     */
+    @Override
+    public E select() {
+        if (isEmpty()) {
+            return null;
+        }
+        if (randomPool.size() == 1) {
+            return randomPool.get(0).object;
+        }
+        return binarySearch((int) (sumWeight() * Math.random()));
+    }
+
+    /**
      * Adds a random element with a given weight. The weight is added to the cumulative total.
      *
      * @param e      the random object to add
@@ -85,6 +101,15 @@ public class WeightListRandomSelector<E> implements Selector<E>, Serializable {
     public void add(final E e, final int weight) {
         Assert.isTrue(weight > 0, "Weight must be greater than 0!");
         randomPool.add(new WeightObject<>(e, sumWeight() + weight));
+    }
+
+    /**
+     * Checks if the random pool is empty.
+     *
+     * @return {@code true} if the pool is empty, {@code false} otherwise
+     */
+    public boolean isEmpty() {
+        return randomPool.isEmpty();
     }
 
     /**
@@ -115,31 +140,6 @@ public class WeightListRandomSelector<E> implements Selector<E>, Serializable {
             i++;
         }
         return removed;
-    }
-
-    /**
-     * Checks if the random pool is empty.
-     *
-     * @return {@code true} if the pool is empty, {@code false} otherwise
-     */
-    public boolean isEmpty() {
-        return randomPool.isEmpty();
-    }
-
-    /**
-     * Selects an element based on its weight.
-     *
-     * @return the selected element, or {@code null} if the pool is empty
-     */
-    @Override
-    public E select() {
-        if (isEmpty()) {
-            return null;
-        }
-        if (randomPool.size() == 1) {
-            return randomPool.get(0).object;
-        }
-        return binarySearch((int) (sumWeight() * Math.random()));
     }
 
     /**

@@ -37,20 +37,6 @@ public class ThreadExecutorBuilder {
     }
 
     /**
-     * Creates a thread pool with a fixed number of threads (corePoolSize == maximumPoolSize). Core threads will always
-     * remain in the pool and will not be reclaimed. If a core thread terminates due to an exception, a new thread will
-     * be created. This executor uses an unbounded {@link LinkedBlockingQueue}.
-     *
-     * @param corePoolSize The number of threads to keep in the pool, even if they are idle.
-     * @param prefix       The prefix for the names of threads created in this pool.
-     * @return A new {@link Executor} instance configured as a fixed-size thread pool.
-     */
-    public static Executor newFixedFastThread(final int corePoolSize, final String prefix) {
-        return new ThreadPoolExecutor(corePoolSize, corePoolSize, 0L, TimeUnit.MILLISECONDS,
-                new LinkedBlockingQueue<>(), new NamedThreadFactory(prefix));
-    }
-
-    /**
      * Creates a cached thread pool. This pool will create new threads as needed to execute new tasks, but will reuse
      * previously constructed threads when they are available. Threads that have not been used for sixty seconds are
      * terminated and removed from the cache. This pool is suitable for applications that may launch many short-lived
@@ -63,6 +49,20 @@ public class ThreadExecutorBuilder {
     public static Executor newCachedFastThread(final String prefix) {
         return new ThreadPoolExecutor(0, Integer.MAX_VALUE, 60L, TimeUnit.SECONDS, new SynchronousQueue<>(),
                 new NamedThreadFactory(prefix));
+    }
+
+    /**
+     * Creates a thread pool with a fixed number of threads (corePoolSize == maximumPoolSize). Core threads will always
+     * remain in the pool and will not be reclaimed. If a core thread terminates due to an exception, a new thread will
+     * be created. This executor uses an unbounded {@link LinkedBlockingQueue}.
+     *
+     * @param corePoolSize The number of threads to keep in the pool, even if they are idle.
+     * @param prefix       The prefix for the names of threads created in this pool.
+     * @return A new {@link Executor} instance configured as a fixed-size thread pool.
+     */
+    public static Executor newFixedFastThread(final int corePoolSize, final String prefix) {
+        return new ThreadPoolExecutor(corePoolSize, corePoolSize, 0L, TimeUnit.MILLISECONDS,
+                new LinkedBlockingQueue<>(), new NamedThreadFactory(prefix));
     }
 
     /**

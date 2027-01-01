@@ -80,6 +80,41 @@ public class DispatchWorker implements AutoCloseable {
     }
 
     /**
+     * Prevents new submissions, cancels active work, and shuts down the executor when this worker owns it.
+     *
+     * @throws StatefulException if the owned executor does not terminate before the shutdown deadline
+     * @throws InternalException if shutdown waiting is interrupted
+     */
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
+        for (final Object task : List.copyOf(active)) {
+            if (task instanceof DispatchQueue.Entry entry) {
+                entry.handle().cancel();
+            } else if (task instanceof Activity activity) {
+                activity.cancel();
+            }
+        }
+        if (!ownsExecutor) {
+            active.clear();
+            return;
+        }
+        executor.shutdownNow();
+        final long deadline = System.nanoTime() + Normal._5 * 1_000_000_000L;
+        while (!executor.isTerminated()) {
+            if (System.nanoTime() >= deadline) {
+                throw new StatefulException("Dispatch worker did not stop in time");
+            }
+            if (!ThreadKit.sleep(Normal._1)) {
+                throw new InternalException("Interrupted while closing dispatch worker");
+            }
+        }
+        active.clear();
+    }
+
+    /**
      * Creates a worker that owns a virtual-thread-per-task executor.
      *
      * @return worker backed by a newly created virtual-thread executor
@@ -93,84 +128,6 @@ public class DispatchWorker implements AutoCloseable {
         } catch (final RuntimeException e) {
             throw new InternalException("Unable to create dispatch worker", e);
         }
-    }
-
-    /**
-     * Creates a worker that uses, but does not own, an external executor.
-     *
-     * @param executor executor used for activity submissions
-     * @return worker backed by the supplied executor
-     * @throws ValidateException if {@code executor} is {@code null}
-     */
-    public static DispatchWorker of(final ExecutorService executor) {
-        return new DispatchWorker(executor, false);
-    }
-
-    /**
-     * Fails a running handle while tolerating a concurrent terminal winner.
-     *
-     * @param handle running handle to fail
-     * @param cause  failure reported by the activity or executor
-     */
-    private static void fail(final DispatchHandle handle, final Throwable cause) {
-        if (handle.state() != State.RUNNING) {
-            return;
-        }
-        try {
-            handle.fail(cause);
-        } catch (final StatefulException ignored) {
-            // A concurrent cancellation or completion already owns the terminal state.
-        }
-    }
-
-    /**
-     * Validates and returns a required reference.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Executes one short-task entry asynchronously through its authoritative handle.
-     *
-     * @param entry reserved queue entry to submit
-     * @return authoritative handle future, including when the handle could not transition to running
-     * @throws StatefulException          if the worker is closed
-     * @throws RejectedExecutionException if the executor rejects the submission
-     */
-    CompletableFuture<Void> execute(final DispatchQueue.Entry entry) {
-        final DispatchQueue.Entry current = require(entry, "Dispatch entry");
-        final DispatchHandle handle = current.handle();
-        if (closed.get()) {
-            handle.cancel();
-            throw new StatefulException("Dispatch worker is closed");
-        }
-        if (!handle.markRunning()) {
-            return handle.future();
-        }
-        active.add(current);
-        if (closed.get()) {
-            active.remove(current);
-            handle.cancel();
-            return handle.future();
-        }
-        try {
-            executor.execute(() -> run(current));
-        } catch (final RejectedExecutionException e) {
-            active.remove(current);
-            fail(handle, e);
-            throw e;
-        } catch (final RuntimeException | Error e) {
-            active.remove(current);
-            fail(handle, e);
-            throw e;
-        }
-        return handle.future();
     }
 
     /**
@@ -216,6 +173,55 @@ public class DispatchWorker implements AutoCloseable {
     }
 
     /**
+     * Creates a worker that uses, but does not own, an external executor.
+     *
+     * @param executor executor used for activity submissions
+     * @return worker backed by the supplied executor
+     * @throws ValidateException if {@code executor} is {@code null}
+     */
+    public static DispatchWorker of(final ExecutorService executor) {
+        return new DispatchWorker(executor, false);
+    }
+
+    /**
+     * Executes one short-task entry asynchronously through its authoritative handle.
+     *
+     * @param entry reserved queue entry to submit
+     * @return authoritative handle future, including when the handle could not transition to running
+     * @throws StatefulException          if the worker is closed
+     * @throws RejectedExecutionException if the executor rejects the submission
+     */
+    CompletableFuture<Void> execute(final DispatchQueue.Entry entry) {
+        final DispatchQueue.Entry current = require(entry, "Dispatch entry");
+        final DispatchHandle handle = current.handle();
+        if (closed.get()) {
+            handle.cancel();
+            throw new StatefulException("Dispatch worker is closed");
+        }
+        if (!handle.markRunning()) {
+            return handle.future();
+        }
+        active.add(current);
+        if (closed.get()) {
+            active.remove(current);
+            handle.cancel();
+            return handle.future();
+        }
+        try {
+            executor.execute(() -> run(current));
+        } catch (final RejectedExecutionException e) {
+            active.remove(current);
+            fail(handle, e);
+            throw e;
+        } catch (final RuntimeException | Error e) {
+            active.remove(current);
+            fail(handle, e);
+            throw e;
+        }
+        return handle.future();
+    }
+
+    /**
      * Submits one bounded promotion batch while preserving independent executor submissions and failure isolation.
      *
      * @param entries reserved entries to validate, transition to running, and submit
@@ -256,49 +262,32 @@ public class DispatchWorker implements AutoCloseable {
     }
 
     /**
-     * Executes one bounded batch while retaining per-entry terminal isolation.
+     * Fails a running handle while tolerating a concurrent terminal winner.
      *
-     * @param entries entries whose handles have transitioned to running
+     * @param handle running handle to fail
+     * @param cause  failure reported by the activity or executor
      */
-    private void runBatch(final List<DispatchQueue.Entry> entries) {
-        for (final DispatchQueue.Entry entry : entries) {
-            run(entry);
+    private static void fail(final DispatchHandle handle, final Throwable cause) {
+        if (handle.state() != State.RUNNING) {
+            return;
+        }
+        try {
+            handle.fail(cause);
+        } catch (final StatefulException ignored) {
+            // A concurrent cancellation or completion already owns the terminal state.
         }
     }
 
     /**
-     * Prevents new submissions, cancels active work, and shuts down the executor when this worker owns it.
+     * Validates and returns a required reference.
      *
-     * @throws StatefulException if the owned executor does not terminate before the shutdown deadline
-     * @throws InternalException if shutdown waiting is interrupted
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
      */
-    @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        for (final Object task : List.copyOf(active)) {
-            if (task instanceof DispatchQueue.Entry entry) {
-                entry.handle().cancel();
-            } else if (task instanceof Activity activity) {
-                activity.cancel();
-            }
-        }
-        if (!ownsExecutor) {
-            active.clear();
-            return;
-        }
-        executor.shutdownNow();
-        final long deadline = System.nanoTime() + Normal._5 * 1_000_000_000L;
-        while (!executor.isTerminated()) {
-            if (System.nanoTime() >= deadline) {
-                throw new StatefulException("Dispatch worker did not stop in time");
-            }
-            if (!ThreadKit.sleep(Normal._1)) {
-                throw new InternalException("Interrupted while closing dispatch worker");
-            }
-        }
-        active.clear();
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
@@ -329,6 +318,17 @@ public class DispatchWorker implements AutoCloseable {
             }
         } finally {
             active.remove(entry);
+        }
+    }
+
+    /**
+     * Executes one bounded batch while retaining per-entry terminal isolation.
+     *
+     * @param entries entries whose handles have transitioned to running
+     */
+    private void runBatch(final List<DispatchQueue.Entry> entries) {
+        for (final DispatchQueue.Entry entry : entries) {
+            run(entry);
         }
     }
 

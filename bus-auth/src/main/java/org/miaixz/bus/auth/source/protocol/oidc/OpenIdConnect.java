@@ -65,15 +65,6 @@ public class OpenIdConnect {
     }
 
     /**
-     * Creates the server-side OpenID Connect driver.
-     *
-     * @return new OpenID Server driver
-     */
-    public static SourceDriver<OpenIdServerOptions> server() {
-        return new OpenIdServerDriver();
-    }
-
-    /**
      * Creates the client-side OpenID Connect driver.
      *
      * @return new OpenID Client driver
@@ -83,9 +74,16 @@ public class OpenIdConnect {
     }
 
     /**
-     * Defines portable framework configuration keys, separate from protocol wire and discovery member names.
+     * Creates the server-side OpenID Connect driver.
      *
-     * @author Kimi Liu
+     * @return new OpenID Server driver
+     */
+    public static SourceDriver<OpenIdServerOptions> server() {
+        return new OpenIdServerDriver();
+    }
+
+    /**
+     * Defines portable framework configuration keys, separate from protocol wire and discovery member names.
      */
     public static class Options {
 
@@ -120,8 +118,6 @@ public class OpenIdConnect {
 
     /**
      * Defines OpenID Connect authentication and logout request parameter names.
-     *
-     * @author Kimi Liu
      */
     public static class Parameters {
 
@@ -216,8 +212,6 @@ public class OpenIdConnect {
 
     /**
      * Defines OpenID Connect ID Token and UserInfo claim names beyond the registered JWT claims.
-     *
-     * @author Kimi Liu
      */
     public static class Claims {
 
@@ -422,8 +416,6 @@ public class OpenIdConnect {
 
     /**
      * Defines OpenID Connect scope values introduced beyond OAuth 2.x.
-     *
-     * @author Kimi Liu
      */
     public static class Scopes {
 
@@ -463,8 +455,6 @@ public class OpenIdConnect {
 
     /**
      * Defines response mode values used by OpenID Connect authorization responses.
-     *
-     * @author Kimi Liu
      */
     public static class ResponseModes {
 
@@ -494,8 +484,6 @@ public class OpenIdConnect {
 
     /**
      * Defines client registration metadata introduced by OpenID Connect specifications.
-     *
-     * @author Kimi Liu
      */
     public static class ClientMetadata {
 
@@ -515,8 +503,6 @@ public class OpenIdConnect {
 
     /**
      * Defines OpenID Provider metadata member names introduced by OpenID Connect Discovery.
-     *
-     * @author Kimi Liu
      */
     public static class Metadata {
 

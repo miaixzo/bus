@@ -164,146 +164,6 @@ public class MoveSCU extends Device implements AutoCloseable {
     }
 
     /**
-     * Sets the priority for the C-MOVE operation.
-     *
-     * @param priority The priority value (0=Medium, 1=High, 2=Low).
-     */
-    public void setPriority(int priority) {
-        this.priority = priority;
-    }
-
-    /**
-     * Sets a timeout in milliseconds after which the C-MOVE request will be cancelled.
-     *
-     * @param cancelAfter The timeout in milliseconds.
-     */
-    public void setCancelAfter(int cancelAfter) {
-        this.cancelAfter = cancelAfter;
-    }
-
-    /**
-     * Sets whether to release the association eagerly when a cancellation is triggered.
-     *
-     * @param releaseEager {@code true} to release eagerly, {@code false} otherwise.
-     */
-    public void setReleaseEager(boolean releaseEager) {
-        this.releaseEager = releaseEager;
-    }
-
-    /**
-     * Sets the information model for the C-MOVE operation.
-     *
-     * @param model      The information model to use.
-     * @param tss        An array of transfer syntax UIDs to propose.
-     * @param relational A flag indicating if relational queries are requested.
-     */
-    public void setInformationModel(InformationModel model, String[] tss, boolean relational) {
-        this.model = model;
-        rq.addPresentationContext(new PresentationContext(1, model.cuid, tss));
-        if (relational) {
-            rq.addExtendedNegotiation(new ExtendedNegotiation(model.cuid, new byte[] { 1 }));
-        }
-        if (model.level != null) {
-            addLevel(model.level);
-        }
-    }
-
-    /**
-     * Adds the Query/Retrieve Level key to the query attributes.
-     *
-     * @param s The level string (e.g., "STUDY", "SERIES").
-     */
-    public void addLevel(String s) {
-        keys.setString(Tag.QueryRetrieveLevel, VR.CS, s);
-    }
-
-    /**
-     * Sets the destination Application Entity Title for the C-STORE sub-operations.
-     *
-     * @param destination The destination AE Title.
-     */
-    public void setDestination(String destination) {
-        this.destination = destination;
-    }
-
-    /**
-     * Adds a key-value pair to the query attributes.
-     *
-     * @param tag The attribute tag.
-     * @param ss  The string values for the attribute.
-     */
-    public void addKey(int tag, String... ss) {
-        VR vr = ElementDictionary.vrOf(tag, keys.getPrivateCreator(tag));
-        keys.setString(tag, vr, ss);
-    }
-
-    /**
-     * Sets a filter for attributes to be read from an input file.
-     *
-     * @param inFilter An array of attribute tags to include.
-     */
-    public void setInputFilter(int[] inFilter) {
-        this.inFilter = inFilter;
-    }
-
-    /**
-     * Gets the Application Entity of this SCU.
-     *
-     * @return The Application Entity.
-     */
-    public ApplicationEntity getApplicationEntity() {
-        return ae;
-    }
-
-    /**
-     * Gets the remote connection configuration.
-     *
-     * @return The remote connection.
-     */
-    public Connection getRemoteConnection() {
-        return remote;
-    }
-
-    /**
-     * Gets the A-ASSOCIATE-RQ message.
-     *
-     * @return The A-ASSOCIATE-RQ.
-     */
-    public AAssociateRQ getAAssociateRQ() {
-        return rq;
-    }
-
-    /**
-     * Gets the current DICOM association.
-     *
-     * @return The association, or {@code null} if not connected.
-     */
-    public Association getAssociation() {
-        return as;
-    }
-
-    /**
-     * Gets the query key attributes.
-     *
-     * @return The query keys.
-     */
-    public Attributes getKeys() {
-        return keys;
-    }
-
-    /**
-     * Establishes a DICOM association with the remote AE.
-     *
-     * @throws IOException              if an I/O error occurs.
-     * @throws InterruptedException     if the connection is interrupted.
-     * @throws InternalException        if a configuration error occurs.
-     * @throws GeneralSecurityException if a security error occurs.
-     */
-    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
-        as = ae.connect(conn, remote, rq);
-    }
-
-    /**
      * Closes the DICOM association.
      *
      * @throws IOException          if an I/O error occurs.
@@ -319,6 +179,127 @@ public class MoveSCU extends Device implements AutoCloseable {
             as.waitForOutstandingRSP();
             as.release();
         }
+    }
+
+    /**
+     * Aborts the active C-MOVE association immediately.
+     */
+    public void abortRetrieve() {
+        if (as != null && as.isReadyForDataTransfer()) {
+            Logger.info(false, "Image", "Aborting the C-MOVE association of {}", rq.getCalledAET());
+            as.abort();
+        }
+    }
+
+    /**
+     * Adds a key-value pair to the query attributes.
+     *
+     * @param tag The attribute tag.
+     * @param ss  The string values for the attribute.
+     */
+    public void addKey(int tag, String... ss) {
+        VR vr = ElementDictionary.vrOf(tag, keys.getPrivateCreator(tag));
+        keys.setString(tag, vr, ss);
+    }
+
+    /**
+     * Adds the Query/Retrieve Level key to the query attributes.
+     *
+     * @param s The level string (e.g., "STUDY", "SERIES").
+     */
+    public void addLevel(String s) {
+        keys.setString(Tag.QueryRetrieveLevel, VR.CS, s);
+    }
+
+    /**
+     * Sends a C-CANCEL request for the current C-MOVE operation.
+     */
+    public void cancelRetrieve() {
+        if (rspHandler == null || as == null || !as.isReadyForDataTransfer()) {
+            return;
+        }
+        if (cancelSent.compareAndSet(false, true)) {
+            try {
+                rspHandler.cancel(as);
+            } catch (IOException e) {
+                Logger.error(false, "Image", "Cancel C-MOVE", e);
+            }
+        }
+    }
+
+    /**
+     * Gets the A-ASSOCIATE-RQ message.
+     *
+     * @return The A-ASSOCIATE-RQ.
+     */
+    public AAssociateRQ getAAssociateRQ() {
+        return rq;
+    }
+
+    /**
+     * Gets the Application Entity of this SCU.
+     *
+     * @return The Application Entity.
+     */
+    public ApplicationEntity getApplicationEntity() {
+        return ae;
+    }
+
+    /**
+     * Gets the current DICOM association.
+     *
+     * @return The association, or {@code null} if not connected.
+     */
+    public Association getAssociation() {
+        return as;
+    }
+
+    /**
+     * Gets the local connection configuration.
+     *
+     * @return The connection.
+     */
+    public Connection getConnection() {
+        return conn;
+    }
+
+    /**
+     * Gets the query key attributes.
+     *
+     * @return The query keys.
+     */
+    public Attributes getKeys() {
+        return keys;
+    }
+
+    /**
+     * Gets the remote connection configuration.
+     *
+     * @return The remote connection.
+     */
+    public Connection getRemoteConnection() {
+        return remote;
+    }
+
+    /**
+     * Gets the current status of the C-MOVE operation.
+     *
+     * @return The status.
+     */
+    public Status getState() {
+        return state;
+    }
+
+    /**
+     * Establishes a DICOM association with the remote AE.
+     *
+     * @throws IOException              if an I/O error occurs.
+     * @throws InterruptedException     if the connection is interrupted.
+     * @throws InternalException        if a configuration error occurs.
+     * @throws GeneralSecurityException if a security error occurs.
+     */
+    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
+        as = ae.connect(conn, remote, rq);
     }
 
     /**
@@ -348,6 +329,105 @@ public class MoveSCU extends Device implements AutoCloseable {
     }
 
     /**
+     * Sets a timeout in milliseconds after which the C-MOVE request will be cancelled.
+     *
+     * @param cancelAfter The timeout in milliseconds.
+     */
+    public void setCancelAfter(int cancelAfter) {
+        this.cancelAfter = cancelAfter;
+    }
+
+    /**
+     * Sets the destination Application Entity Title for the C-STORE sub-operations.
+     *
+     * @param destination The destination AE Title.
+     */
+    public void setDestination(String destination) {
+        this.destination = destination;
+    }
+
+    /**
+     * Sets the information model for the C-MOVE operation.
+     *
+     * @param model      The information model to use.
+     * @param tss        An array of transfer syntax UIDs to propose.
+     * @param relational A flag indicating if relational queries are requested.
+     */
+    public void setInformationModel(InformationModel model, String[] tss, boolean relational) {
+        this.model = model;
+        rq.addPresentationContext(new PresentationContext(1, model.cuid, tss));
+        if (relational) {
+            rq.addExtendedNegotiation(new ExtendedNegotiation(model.cuid, new byte[] { 1 }));
+        }
+        if (model.level != null) {
+            addLevel(model.level);
+        }
+    }
+
+    /**
+     * Sets a filter for attributes to be read from an input file.
+     *
+     * @param inFilter An array of attribute tags to include.
+     */
+    public void setInputFilter(int[] inFilter) {
+        this.inFilter = inFilter;
+    }
+
+    /**
+     * Sets the priority for the C-MOVE operation.
+     *
+     * @param priority The priority value (0=Medium, 1=High, 2=Low).
+     */
+    public void setPriority(int priority) {
+        this.priority = priority;
+    }
+
+    /**
+     * Sets whether to release the association eagerly when a cancellation is triggered.
+     *
+     * @param releaseEager {@code true} to release eagerly, {@code false} otherwise.
+     */
+    public void setReleaseEager(boolean releaseEager) {
+        this.releaseEager = releaseEager;
+    }
+
+    /**
+     * Creates the default DIMSE response handler.
+     *
+     * @return the DIMSE response handler.
+     */
+    private DimseRSPHandler createResponseHandler() {
+        return new DimseRSPHandler(as.nextMessageID()) {
+
+            /**
+             * Handles a DIMSE response received from the peer.
+             *
+             * @param as   the association
+             * @param cmd  the attributes
+             * @param data the data set
+             */
+            @Override
+            public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
+                super.onDimseRSP(as, cmd, data);
+                updateProgress(cmd);
+            }
+
+        };
+    }
+
+    /**
+     * Cancels or aborts the retrieve operation according to the progress state.
+     */
+    private void handleCancel() {
+        ImageProgress progress = state.getProgress();
+        if (progress != null && progress.isAborted()) {
+            abortRetrieve();
+        } else {
+            cancelRetrieve();
+        }
+    }
+
+    /**
      * Performs the C-MOVE retrieve operation with the given keys.
      *
      * @param keys The query keys.
@@ -366,23 +446,6 @@ public class MoveSCU extends Device implements AutoCloseable {
         }
         as.cmove(model.cuid, priority, keys, null, destination, rspHandler);
         scheduleCancellationIfNeeded();
-    }
-
-    /**
-     * Creates the default DIMSE response handler.
-     *
-     * @return the DIMSE response handler.
-     */
-    private DimseRSPHandler createResponseHandler() {
-        return new DimseRSPHandler(as.nextMessageID()) {
-
-            @Override
-            public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
-                super.onDimseRSP(as, cmd, data);
-                updateProgress(cmd);
-            }
-
-        };
     }
 
     /**
@@ -419,65 +482,7 @@ public class MoveSCU extends Device implements AutoCloseable {
     }
 
     /**
-     * Cancels or aborts the retrieve operation according to the progress state.
-     */
-    private void handleCancel() {
-        ImageProgress progress = state.getProgress();
-        if (progress != null && progress.isAborted()) {
-            abortRetrieve();
-        } else {
-            cancelRetrieve();
-        }
-    }
-
-    /**
-     * Aborts the active C-MOVE association immediately.
-     */
-    public void abortRetrieve() {
-        if (as != null && as.isReadyForDataTransfer()) {
-            Logger.info(false, "Image", "Aborting the C-MOVE association of {}", rq.getCalledAET());
-            as.abort();
-        }
-    }
-
-    /**
-     * Sends a C-CANCEL request for the current C-MOVE operation.
-     */
-    public void cancelRetrieve() {
-        if (rspHandler == null || as == null || !as.isReadyForDataTransfer()) {
-            return;
-        }
-        if (cancelSent.compareAndSet(false, true)) {
-            try {
-                rspHandler.cancel(as);
-            } catch (IOException e) {
-                Logger.error(false, "Image", "Cancel C-MOVE", e);
-            }
-        }
-    }
-
-    /**
-     * Gets the local connection configuration.
-     *
-     * @return The connection.
-     */
-    public Connection getConnection() {
-        return conn;
-    }
-
-    /**
-     * Gets the current status of the C-MOVE operation.
-     *
-     * @return The status.
-     */
-    public Status getState() {
-        return state;
-    }
-
-    /**
      * Enumeration of the supported DICOM Information Models for C-MOVE.
-     *
-     * @author Kimi Liu
      */
     public enum InformationModel {
 

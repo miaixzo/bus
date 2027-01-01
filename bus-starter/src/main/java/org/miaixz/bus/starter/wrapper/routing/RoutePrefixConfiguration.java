@@ -27,6 +27,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.spring.web.routing.RoutePrefixHandlerMapping;
 import org.miaixz.bus.starter.GeniusBuilder;
 
@@ -39,7 +40,7 @@ import org.miaixz.bus.starter.GeniusBuilder;
 @EnableConfigurationProperties(RoutePrefixProperties.class)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnClass(name = "org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping")
-@ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_ROUTE_PREFIX, name = "enabled", havingValue = "true", matchIfMissing = false)
+@ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_ROUTE_PREFIX, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = false)
 public class RoutePrefixConfiguration {
 
     /**

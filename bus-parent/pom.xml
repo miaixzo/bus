@@ -402,6 +402,18 @@
                         <importOrder>
                             <order>\#,java,javax,jakarta,lombok,org,com,net,org.miaixz</order>
                         </importOrder>
+                        <replaceRegex>
+                            <name>Expand single-line Javadoc</name>
+                            <searchRegex>(?m)^([\t ]*)/\*\*[\t ]*(.+?)[\t ]*\*/[\t ]*$</searchRegex>
+                            <replacement>$1/**
+$1 * $2
+$1 */</replacement>
+                        </replaceRegex>
+                        <forbidRegex>
+                            <name>Require explicit Javadoc</name>
+                            <searchRegex>(?m)^[\t ]*(?:/\*\*|\*)[^\r\n]*\{@inheritDoc\b</searchRegex>
+                            <lintDetail>Write a complete Javadoc comment instead of using the inheritDoc tag.</lintDetail>
+                        </forbidRegex>
                     </java>
                     <pom>
                         <sortPom>

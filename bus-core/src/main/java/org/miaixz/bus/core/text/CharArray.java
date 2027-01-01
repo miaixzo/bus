@@ -60,16 +60,6 @@ public class CharArray implements CharSequence, Iterable<Character> {
     }
 
     /**
-     * Returns the length of the character array.
-     *
-     * @return The number of characters in the array.
-     */
-    @Override
-    public int length() {
-        return value.length;
-    }
-
-    /**
      * Returns the character at the specified index. Supports negative indexing, where -1 refers to the last character.
      *
      * @param index The index of the character to return. Supports negative values.
@@ -81,42 +71,6 @@ public class CharArray implements CharSequence, Iterable<Character> {
             index += value.length;
         }
         return value[index];
-    }
-
-    /**
-     * Sets the character at the specified index. Supports negative indexing, where -1 refers to the last position.
-     *
-     * @param index The index at which to set the character. Supports negative values (e.g., -1 for the last character).
-     * @param c     The character to set.
-     * @return This {@code CharArray} instance, allowing for method chaining.
-     */
-    public CharArray set(int index, final char c) {
-        if (index < 0) {
-            index += value.length;
-        }
-        value[index] = c;
-        return this;
-    }
-
-    /**
-     * Returns the underlying character array without creating a copy.
-     *
-     * @return The internal char array.
-     */
-    public char[] array() {
-        return this.value;
-    }
-
-    /**
-     * Returns a new {@code CharArray} that is a subsequence of this sequence.
-     *
-     * @param start the start index, inclusive
-     * @param end   the end index, exclusive
-     * @return a new {@code CharArray} containing the specified subsequence
-     */
-    @Override
-    public CharSequence subSequence(final int start, final int end) {
-        return new CharArray(ArrayKit.sub(value, start, end), false);
     }
 
     /**
@@ -159,6 +113,28 @@ public class CharArray implements CharSequence, Iterable<Character> {
     }
 
     /**
+     * Returns the length of the character array.
+     *
+     * @return The number of characters in the array.
+     */
+    @Override
+    public int length() {
+        return value.length;
+    }
+
+    /**
+     * Returns a new {@code CharArray} that is a subsequence of this sequence.
+     *
+     * @param start the start index, inclusive
+     * @param end   the end index, exclusive
+     * @return a new {@code CharArray} containing the specified subsequence
+     */
+    @Override
+    public CharSequence subSequence(final int start, final int end) {
+        return new CharArray(ArrayKit.sub(value, start, end), false);
+    }
+
+    /**
      * Returns a string representation of this {@code CharArray}.
      *
      * @return A string containing the characters in this array.
@@ -166,6 +142,30 @@ public class CharArray implements CharSequence, Iterable<Character> {
     @Override
     public String toString() {
         return String.valueOf(this.value);
+    }
+
+    /**
+     * Returns the underlying character array without creating a copy.
+     *
+     * @return The internal char array.
+     */
+    public char[] array() {
+        return this.value;
+    }
+
+    /**
+     * Sets the character at the specified index. Supports negative indexing, where -1 refers to the last position.
+     *
+     * @param index The index at which to set the character. Supports negative values (e.g., -1 for the last character).
+     * @param c     The character to set.
+     * @return This {@code CharArray} instance, allowing for method chaining.
+     */
+    public CharArray set(int index, final char c) {
+        if (index < 0) {
+            index += value.length;
+        }
+        value[index] = c;
+        return this;
     }
 
 }

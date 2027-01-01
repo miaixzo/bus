@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -38,7 +37,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen WeChat identity-source and WeCom enterprise directory variants.
@@ -110,8 +108,9 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
      * Additional enterprise member endpoints retained outside the standard OAuth endpoint set.
      */
     private static final WeChatTargets EE_TARGETS = new WeChatTargets(
-            fixed("https://qyapi.weixin.qq.com/cgi-bin/user/get", Http.Method.GET, Endpoint.Authentication.NONE),
-            fixed(
+            VendorTargets.Fixed
+                    .of("https://qyapi.weixin.qq.com/cgi-bin/user/get", Http.Method.GET, Endpoint.Authentication.NONE),
+            VendorTargets.Fixed.of(
                     "https://qyapi.weixin.qq.com/cgi-bin/auth/getuserdetail",
                     Http.Method.POST,
                     Endpoint.Authentication.NONE));
@@ -415,13 +414,19 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
     private static final VendorManifest.Variant OPEN_VARIANT = new VendorManifest.Variant(ID, OPEN, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("snsapi_login"),
             targets(
-                    fixed(
+                    VendorTargets.Fixed.of(
                             "https://open.weixin.qq.com/connect/qrconnect",
                             Http.Method.GET,
                             Endpoint.Authentication.NONE),
-                    fixed("https://api.weixin.qq.com/sns/oauth2/access_token", Http.Method.GET, CLIENT_SECRET_QUERY),
-                    fixed("https://api.weixin.qq.com/sns/userinfo", Http.Method.GET, Endpoint.Authentication.NONE),
-                    fixed(
+                    VendorTargets.Fixed.of(
+                            "https://api.weixin.qq.com/sns/oauth2/access_token",
+                            Http.Method.GET,
+                            CLIENT_SECRET_QUERY),
+                    VendorTargets.Fixed.of(
+                            "https://api.weixin.qq.com/sns/userinfo",
+                            Http.Method.GET,
+                            Endpoint.Authentication.NONE),
+                    VendorTargets.Fixed.of(
                             "https://api.weixin.qq.com/sns/oauth2/refresh_token",
                             Http.Method.GET,
                             Endpoint.Authentication.NONE)),
@@ -433,13 +438,19 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
     private static final VendorManifest.Variant MP_VARIANT = new VendorManifest.Variant(ID, MP, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("snsapi_userinfo"),
             targets(
-                    fixed(
+                    VendorTargets.Fixed.of(
                             "https://open.weixin.qq.com/connect/oauth2/authorize",
                             Http.Method.GET,
                             Endpoint.Authentication.NONE),
-                    fixed("https://api.weixin.qq.com/sns/oauth2/access_token", Http.Method.GET, CLIENT_SECRET_QUERY),
-                    fixed("https://api.weixin.qq.com/sns/userinfo", Http.Method.GET, Endpoint.Authentication.NONE),
-                    fixed(
+                    VendorTargets.Fixed.of(
+                            "https://api.weixin.qq.com/sns/oauth2/access_token",
+                            Http.Method.GET,
+                            CLIENT_SECRET_QUERY),
+                    VendorTargets.Fixed.of(
+                            "https://api.weixin.qq.com/sns/userinfo",
+                            Http.Method.GET,
+                            Endpoint.Authentication.NONE),
+                    VendorTargets.Fixed.of(
                             "https://api.weixin.qq.com/sns/oauth2/refresh_token",
                             Http.Method.GET,
                             Endpoint.Authentication.NONE)),
@@ -452,7 +463,8 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
             targets(
                     null,
-                    fixed("https://api.weixin.qq.com/sns/jscode2session", Http.Method.GET, CLIENT_SECRET_QUERY),
+                    VendorTargets.Fixed
+                            .of("https://api.weixin.qq.com/sns/jscode2session", Http.Method.GET, CLIENT_SECRET_QUERY),
                     null,
                     null),
             MINI_CAPABILITIES, MINI_DEVIATIONS);
@@ -463,12 +475,13 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
     private static final VendorManifest.Variant EE_VARIANT = new VendorManifest.Variant(ID, EE, Protocol.HTTPS,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
             targets(
-                    fixed(
+                    VendorTargets.Fixed.of(
                             "https://login.work.weixin.qq.com/wwlogin/sso/login",
                             Http.Method.GET,
                             Endpoint.Authentication.NONE),
-                    fixed("https://qyapi.weixin.qq.com/cgi-bin/gettoken", Http.Method.GET, CLIENT_SECRET_QUERY),
-                    fixed(
+                    VendorTargets.Fixed
+                            .of("https://qyapi.weixin.qq.com/cgi-bin/gettoken", Http.Method.GET, CLIENT_SECRET_QUERY),
+                    VendorTargets.Fixed.of(
                             "https://qyapi.weixin.qq.com/cgi-bin/auth/getuserinfo",
                             Http.Method.GET,
                             Endpoint.Authentication.NONE),
@@ -481,15 +494,15 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
     private static final VendorManifest.Variant EE_QRCODE_VARIANT = new VendorManifest.Variant(ID, EE_QRCODE,
             Protocol.HTTPS, VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
             targets(
-                    fixed(
+                    VendorTargets.Fixed.of(
                             "https://open.work.weixin.qq.com/wwopen/sso/3rd_qrConnect",
                             Http.Method.GET,
                             Endpoint.Authentication.NONE),
-                    fixed(
+                    VendorTargets.Fixed.of(
                             "https://qyapi.weixin.qq.com/cgi-bin/service/get_provider_token",
                             Http.Method.POST,
                             PROVIDER_SECRET_JSON),
-                    fixed(
+                    VendorTargets.Fixed.of(
                             "https://qyapi.weixin.qq.com/cgi-bin/service/get_login_info",
                             Http.Method.POST,
                             Endpoint.Authentication.NONE),
@@ -502,12 +515,13 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
     private static final VendorManifest.Variant EE_WEB_VARIANT = new VendorManifest.Variant(ID, EE_WEB, Protocol.HTTPS,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("snsapi_base"),
             targets(
-                    fixed(
+                    VendorTargets.Fixed.of(
                             "https://open.weixin.qq.com/connect/oauth2/authorize",
                             Http.Method.GET,
                             Endpoint.Authentication.NONE),
-                    fixed("https://qyapi.weixin.qq.com/cgi-bin/gettoken", Http.Method.GET, CLIENT_SECRET_QUERY),
-                    fixed(
+                    VendorTargets.Fixed
+                            .of("https://qyapi.weixin.qq.com/cgi-bin/gettoken", Http.Method.GET, CLIENT_SECRET_QUERY),
+                    VendorTargets.Fixed.of(
                             "https://qyapi.weixin.qq.com/cgi-bin/user/getuserinfo",
                             Http.Method.GET,
                             Endpoint.Authentication.NONE),
@@ -519,8 +533,9 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
      */
     private static final VendorManifest.Variant EE_REALM_VARIANT = new VendorManifest.Variant(ID, EE_ENTERPRISE,
             Protocol.HTTPS, VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
-            new VendorTargets(Optional.empty(), Optional
-                    .of(fixed("https://qyapi.weixin.qq.com/cgi-bin/gettoken", Http.Method.GET, CLIENT_SECRET_QUERY)),
+            new VendorTargets(Optional.empty(), Optional.of(
+                    VendorTargets.Fixed
+                            .of("https://qyapi.weixin.qq.com/cgi-bin/gettoken", Http.Method.GET, CLIENT_SECRET_QUERY)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.empty(), Optional.empty(), managementTargets()),
             REALM_CAPABILITIES, List.of());
@@ -530,105 +545,6 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
      */
     public WeChatManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Returns the frozen WeCom Realm coverage description.
-     *
-     * @return immutable Realm description
-     */
-    static Realm.Description realmDescription() {
-        return REALM_DESCRIPTION;
-    }
-
-    /**
-     * Creates the ordered official WeCom management target map.
-     *
-     * @return immutable-by-construction management target declarations
-     */
-    private static Map<String, VendorTargets.Target> managementTargets() {
-        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
-        final VendorTargets.Target departmentUsers = fixed(
-                "https://qyapi.weixin.qq.com/cgi-bin/user/list",
-                Http.Method.GET,
-                Endpoint.Authentication.NONE);
-        targets.put(Builder.REALM_USERS, departmentUsers);
-        targets.put(
-                Builder.REALM_USER,
-                fixed("https://qyapi.weixin.qq.com/cgi-bin/user/get", Http.Method.GET, Endpoint.Authentication.NONE));
-        targets.put(
-                Builder.REALM_ORGANIZATIONS,
-                fixed(
-                        "https://qyapi.weixin.qq.com/cgi-bin/department/list",
-                        Http.Method.GET,
-                        Endpoint.Authentication.NONE));
-        targets.put(Builder.REALM_ORGANIZATION_USERS, departmentUsers);
-        targets.put(
-                Builder.REALM_GROUPS,
-                fixed("https://qyapi.weixin.qq.com/cgi-bin/tag/list", Http.Method.GET, Endpoint.Authentication.NONE));
-        targets.put(
-                Builder.REALM_GROUP_MEMBERS,
-                fixed("https://qyapi.weixin.qq.com/cgi-bin/tag/get", Http.Method.GET, Endpoint.Authentication.NONE));
-        return targets;
-    }
-
-    /**
-     * Creates one endpoint set using the four historical WeChat slots.
-     *
-     * @param authorization authorization endpoint, or {@code null} for direct authentication
-     * @param token         token or private credential endpoint
-     * @param userInfo      private identity endpoint, or {@code null}
-     * @param refresh       private refresh endpoint, or {@code null}
-     * @return immutable endpoint set
-     */
-    private static VendorTargets targets(
-            final VendorTargets.Fixed authorization,
-            final VendorTargets.Fixed token,
-            final VendorTargets.Fixed userInfo,
-            final VendorTargets.Fixed refresh) {
-        return new VendorTargets(Optional.ofNullable(authorization), Optional.ofNullable(token),
-                Optional.ofNullable(userInfo), Optional.ofNullable(refresh), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
-    }
-
-    /**
-     * Creates one fixed credential-free WeChat HTTPS endpoint.
-     *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
-    }
-
-    /**
-     * Creates one immutable registered WeChat wire deviation.
-     *
-     * @param operation    affected operation
-     * @param location     exact wire location
-     * @param vendorName   exact WeChat field or representation name
-     * @param standardName corresponding standard field, or {@code null}
-     * @param mediaType    exact representation when applicable
-     * @param method       exact HTTP method
-     * @param enveloped    whether the result uses a platform envelope
-     * @return immutable deviation declaration
-     */
-    private static VendorDeviation deviation(
-            final String operation,
-            final VendorDeviation.Location location,
-            final String vendorName,
-            final String standardName,
-            final Optional<MediaType> mediaType,
-            final Http.Method method,
-            final boolean enveloped) {
-        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
-                method, enveloped);
     }
 
     /**
@@ -660,16 +576,6 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
     }
 
     /**
-     * Returns the stable WeChat routing identifier.
-     *
-     * @return WeChat platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
      * Returns non-sensitive WeChat presentation metadata.
      *
      * @return immutable WeChat management metadata
@@ -677,32 +583,6 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
     @Override
     public Scheme.Metadata metadata() {
         return new Scheme.Metadata("WeChat", "WeChat authentication and WeCom enterprise directory access", "wechat");
-    }
-
-    /**
-     * Returns the additional enterprise member endpoints used after an EE identity callback.
-     *
-     * @return immutable enterprise member endpoint association
-     */
-    public WeChatTargets enterpriseTargets() {
-        return EE_TARGETS;
-    }
-
-    /**
-     * Returns all seven variants in stable management order.
-     *
-     * @return immutable ordered variant manifests
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(
-                OPEN_VARIANT,
-                MP_VARIANT,
-                MINI_VARIANT,
-                EE_VARIANT,
-                EE_QRCODE_VARIANT,
-                EE_WEB_VARIANT,
-                EE_REALM_VARIANT);
     }
 
     /**
@@ -736,6 +616,132 @@ public class WeChatManifest implements VendorManifest<WeChatOptions> {
             return EE_REALM_VARIANT;
         }
         throw new ValidateException("WeChat Vendor variant is not supported");
+    }
+
+    /**
+     * Returns all seven variants in stable management order.
+     *
+     * @return immutable ordered variant manifests
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(
+                OPEN_VARIANT,
+                MP_VARIANT,
+                MINI_VARIANT,
+                EE_VARIANT,
+                EE_QRCODE_VARIANT,
+                EE_WEB_VARIANT,
+                EE_REALM_VARIANT);
+    }
+
+    /**
+     * Returns the stable WeChat routing identifier.
+     *
+     * @return WeChat platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
+     * Returns the additional enterprise member endpoints used after an EE identity callback.
+     *
+     * @return immutable enterprise member endpoint association
+     */
+    public WeChatTargets enterpriseTargets() {
+        return EE_TARGETS;
+    }
+
+    /**
+     * Returns the frozen WeCom Realm coverage description.
+     *
+     * @return immutable Realm description
+     */
+    static Realm.Description realmDescription() {
+        return REALM_DESCRIPTION;
+    }
+
+    /**
+     * Creates one immutable registered WeChat wire deviation.
+     *
+     * @param operation    affected operation
+     * @param location     exact wire location
+     * @param vendorName   exact WeChat field or representation name
+     * @param standardName corresponding standard field, or {@code null}
+     * @param mediaType    exact representation when applicable
+     * @param method       exact HTTP method
+     * @param enveloped    whether the result uses a platform envelope
+     * @return immutable deviation declaration
+     */
+    private static VendorDeviation deviation(
+            final String operation,
+            final VendorDeviation.Location location,
+            final String vendorName,
+            final String standardName,
+            final Optional<MediaType> mediaType,
+            final Http.Method method,
+            final boolean enveloped) {
+        return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
+                method, enveloped);
+    }
+
+    /**
+     * Creates the ordered official WeCom management target map.
+     *
+     * @return immutable-by-construction management target declarations
+     */
+    private static Map<String, VendorTargets.Target> managementTargets() {
+        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
+        final VendorTargets.Target departmentUsers = VendorTargets.Fixed
+                .of("https://qyapi.weixin.qq.com/cgi-bin/user/list", Http.Method.GET, Endpoint.Authentication.NONE);
+        targets.put(Builder.REALM_USERS, departmentUsers);
+        targets.put(
+                Builder.REALM_USER,
+                VendorTargets.Fixed.of(
+                        "https://qyapi.weixin.qq.com/cgi-bin/user/get",
+                        Http.Method.GET,
+                        Endpoint.Authentication.NONE));
+        targets.put(
+                Builder.REALM_ORGANIZATIONS,
+                VendorTargets.Fixed.of(
+                        "https://qyapi.weixin.qq.com/cgi-bin/department/list",
+                        Http.Method.GET,
+                        Endpoint.Authentication.NONE));
+        targets.put(Builder.REALM_ORGANIZATION_USERS, departmentUsers);
+        targets.put(
+                Builder.REALM_GROUPS,
+                VendorTargets.Fixed.of(
+                        "https://qyapi.weixin.qq.com/cgi-bin/tag/list",
+                        Http.Method.GET,
+                        Endpoint.Authentication.NONE));
+        targets.put(
+                Builder.REALM_GROUP_MEMBERS,
+                VendorTargets.Fixed.of(
+                        "https://qyapi.weixin.qq.com/cgi-bin/tag/get",
+                        Http.Method.GET,
+                        Endpoint.Authentication.NONE));
+        return targets;
+    }
+
+    /**
+     * Creates one endpoint set using the four historical WeChat slots.
+     *
+     * @param authorization authorization endpoint, or {@code null} for direct authentication
+     * @param token         token or private credential endpoint
+     * @param userInfo      private identity endpoint, or {@code null}
+     * @param refresh       private refresh endpoint, or {@code null}
+     * @return immutable endpoint set
+     */
+    private static VendorTargets targets(
+            final VendorTargets.Fixed authorization,
+            final VendorTargets.Fixed token,
+            final VendorTargets.Fixed userInfo,
+            final VendorTargets.Fixed refresh) {
+        return new VendorTargets(Optional.ofNullable(authorization), Optional.ofNullable(token),
+                Optional.ofNullable(userInfo), Optional.ofNullable(refresh), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
 }

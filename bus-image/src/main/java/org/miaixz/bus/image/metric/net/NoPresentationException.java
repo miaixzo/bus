@@ -25,7 +25,7 @@ import java.io.Serial;
 import org.miaixz.bus.image.UID;
 
 /**
- * Represents the NoPresentationException type.
+ * Signals that no accepted presentation context supports the requested SOP Class or transfer syntax.
  *
  * @author Kimi Liu
  */

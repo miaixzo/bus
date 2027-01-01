@@ -85,6 +85,32 @@ public class PayService implements AutoCloseable {
     }
 
     /**
+     * Closes supported clients and clears all payment state owned by this application context.
+     */
+    @Override
+    public void close() {
+        RuntimeException failure = null;
+        for (Provider<?> client : this.clients.values()) {
+            if (client instanceof AutoCloseable closeable) {
+                try {
+                    closeable.close();
+                } catch (Exception exception) {
+                    if (failure == null) {
+                        failure = new IllegalStateException("Failed to close payment client", exception);
+                    } else {
+                        failure.addSuppressed(exception);
+                    }
+                }
+            }
+        }
+        this.clients.clear();
+        this.contexts.clear();
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    /**
      * Registers a new payment provider context.
      *
      * @param registry The registry type of the payment provider.
@@ -144,32 +170,6 @@ public class PayService implements AutoCloseable {
 
             default:
                 throw new InternalException(ErrorCode._100803.getValue());
-        }
-    }
-
-    /**
-     * Closes supported clients and clears all payment state owned by this application context.
-     */
-    @Override
-    public void close() {
-        RuntimeException failure = null;
-        for (Provider<?> client : this.clients.values()) {
-            if (client instanceof AutoCloseable closeable) {
-                try {
-                    closeable.close();
-                } catch (Exception exception) {
-                    if (failure == null) {
-                        failure = new IllegalStateException("Failed to close payment client", exception);
-                    } else {
-                        failure.addSuppressed(exception);
-                    }
-                }
-            }
-        }
-        this.clients.clear();
-        this.contexts.clear();
-        if (failure != null) {
-            throw failure;
         }
     }
 

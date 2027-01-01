@@ -71,37 +71,6 @@ public class ScimBulkService {
     }
 
     /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic description
-     * @return closed failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a safe external-store contract failure.
-     *
-     * @return operational Bulk failure
-     */
-    private static Outcome.Failure storeFailure() {
-        return failure(ErrorCode._500, "SCIM Bulk resource store failed or returned an invalid response");
-    }
-
-    /**
-     * Creates a completed stage with inferred success type.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success type
-     * @return completed asynchronous stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Executes one ordered RFC 7644 Bulk request without adding rollback semantics.
      *
      * @param request standard typed Bulk request owned by the caller until stage completion
@@ -140,6 +109,28 @@ public class ScimBulkService {
         } catch (RuntimeException exception) {
             return completed(Outcome.failed(storeFailure()));
         }
+    }
+
+    /**
+     * Creates a completed stage with inferred success type.
+     *
+     * @param outcome completed outcome
+     * @param <T>     success type
+     * @return completed asynchronous stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a non-sensitive framework failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic description
+     * @return closed failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
     }
 
     /**
@@ -186,6 +177,15 @@ public class ScimBulkService {
             }
         }
         return null;
+    }
+
+    /**
+     * Creates a safe external-store contract failure.
+     *
+     * @return operational Bulk failure
+     */
+    private static Outcome.Failure storeFailure() {
+        return failure(ErrorCode._500, "SCIM Bulk resource store failed or returned an invalid response");
     }
 
     /**

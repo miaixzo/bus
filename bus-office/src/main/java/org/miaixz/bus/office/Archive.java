@@ -47,7 +47,6 @@ public class Archive {
      * @param expiresAt   expiration timestamp in milliseconds
      * @param previewRows preview row limit stored with the handle
      * @param segments    archived segments
-     * @author Kimi Liu
      */
     public record Manifest(String handleId, long createdAt, long expiresAt, int previewRows, List<Segment> segments)
             implements Serializable {
@@ -63,7 +62,6 @@ public class Archive {
      * @param dataFileName  segment data file name
      * @param indexFileName segment index file name
      * @param attributes    optional segment attributes
-     * @author Kimi Liu
      */
     public record Segment(int segmentIndex, String segmentName, long totalRecords, String dataFileName,
             String indexFileName, Map<String, String> attributes) implements Serializable {
@@ -110,7 +108,6 @@ public class Archive {
      * @param pageSize     page size
      * @param attributes   optional segment attributes
      * @param items        page items
-     * @author Kimi Liu
      */
     public record Slice(int segmentIndex, String segmentName, long totalRecords, int pageNo, int pageSize,
             Map<String, String> attributes, List<Record> items) {
@@ -122,7 +119,6 @@ public class Archive {
      *
      * @param recordIndex logical record index
      * @param payload     serialized payload
-     * @author Kimi Liu
      */
     public record Record(long recordIndex, byte[] payload) {
 
@@ -130,8 +126,6 @@ public class Archive {
 
     /**
      * Binary archive writer used to persist segment data and the manifest.
-     *
-     * @author Kimi Liu
      */
     public static class Writer implements AutoCloseable {
 
@@ -198,6 +192,29 @@ public class Archive {
             if (!rootDir.exists()) {
                 rootDir.mkdirs();
             }
+        }
+
+        /**
+         * Closes this {@code Writer} and releases any resources it holds.
+         *
+         * @throws IOException if an I/O error occurs
+         */
+        @Override
+        public void close() throws IOException {
+            for (SegmentState state : this.states.values()) {
+                state.outputStream.close();
+            }
+        }
+
+        /**
+         * Aborts the current writer and deletes the archive directory.
+         *
+         * @throws IOException if closing the writer fails
+         */
+        public void abort() throws IOException {
+            close();
+            deleteRecursively(this.rootDir);
+            this.finished = true;
         }
 
         /**
@@ -320,19 +337,6 @@ public class Archive {
         }
 
         /**
-         * Returns the total number of records written by the current writer.
-         *
-         * @return total record count
-         */
-        public long totalRecords() {
-            long total = 0L;
-            for (SegmentState state : this.states.values()) {
-                total += state.totalRecords;
-            }
-            return total;
-        }
-
-        /**
          * Returns the total payload bytes written by the current writer.
          *
          * @return total payload bytes
@@ -341,6 +345,30 @@ public class Archive {
             long total = 0L;
             for (SegmentState state : this.states.values()) {
                 total += state.totalBytes;
+            }
+            return total;
+        }
+
+        /**
+         * Returns the payload bytes written to the target segment.
+         *
+         * @param segmentIndex segment index
+         * @return written payload bytes
+         */
+        public long totalBytes(final int segmentIndex) {
+            SegmentState state = this.states.get(segmentIndex);
+            return state != null ? state.totalBytes : 0L;
+        }
+
+        /**
+         * Returns the total number of records written by the current writer.
+         *
+         * @return total record count
+         */
+        public long totalRecords() {
+            long total = 0L;
+            for (SegmentState state : this.states.values()) {
+                total += state.totalRecords;
             }
             return total;
         }
@@ -357,32 +385,21 @@ public class Archive {
         }
 
         /**
-         * Returns the payload bytes written to the target segment.
+         * Deletes a file tree recursively.
          *
-         * @param segmentIndex segment index
-         * @return written payload bytes
+         * @param file target file or directory
          */
-        public long totalBytes(final int segmentIndex) {
-            SegmentState state = this.states.get(segmentIndex);
-            return state != null ? state.totalBytes : 0L;
-        }
-
-        /**
-         * Aborts the current writer and deletes the archive directory.
-         *
-         * @throws IOException if closing the writer fails
-         */
-        public void abort() throws IOException {
-            close();
-            deleteRecursively(this.rootDir);
-            this.finished = true;
-        }
-
-        @Override
-        public void close() throws IOException {
-            for (SegmentState state : this.states.values()) {
-                state.outputStream.close();
+        private void deleteRecursively(final File file) {
+            if (file == null || !file.exists()) {
+                return;
             }
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursively(child);
+                }
+            }
+            file.delete();
         }
 
         /**
@@ -422,27 +439,7 @@ public class Archive {
         }
 
         /**
-         * Deletes a file tree recursively.
-         *
-         * @param file target file or directory
-         */
-        private void deleteRecursively(final File file) {
-            if (file == null || !file.exists()) {
-                return;
-            }
-            File[] children = file.listFiles();
-            if (children != null) {
-                for (File child : children) {
-                    deleteRecursively(child);
-                }
-            }
-            file.delete();
-        }
-
-        /**
          * Mutable state for a segment being written.
-         *
-         * @author Kimi Liu
          */
         private static final class SegmentState {
 
@@ -524,8 +521,6 @@ public class Archive {
 
     /**
      * Binary archive reader used to load the manifest and slices from disk.
-     *
-     * @author Kimi Liu
      */
     public static class Reader {
 

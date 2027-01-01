@@ -73,6 +73,24 @@ public class Message {
     }
 
     /**
+     * Returns the target address.
+     *
+     * @return logical exchange address
+     */
+    public Address address() {
+        return address;
+    }
+
+    /**
+     * Returns the header snapshot.
+     *
+     * @return immutable header snapshot
+     */
+    public Headers headers() {
+        return headers;
+    }
+
+    /**
      * Creates an immutable message snapshot.
      *
      * @param protocol non-null message protocol
@@ -93,18 +111,12 @@ public class Message {
     }
 
     /**
-     * Validates and returns a required reference.
+     * Returns the payload reference.
      *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
+     * @return payload reference retained by this message
      */
-    private static <T> T require(final T value, final String name) {
-        if (value == null) {
-            throw new ValidateException(name + " must not be null");
-        }
-        return value;
+    public Payload payload() {
+        return payload;
     }
 
     /**
@@ -114,33 +126,6 @@ public class Message {
      */
     public Protocol protocol() {
         return protocol;
-    }
-
-    /**
-     * Returns the target address.
-     *
-     * @return logical exchange address
-     */
-    public Address address() {
-        return address;
-    }
-
-    /**
-     * Returns the header snapshot.
-     *
-     * @return immutable header snapshot
-     */
-    public Headers headers() {
-        return headers;
-    }
-
-    /**
-     * Returns the payload reference.
-     *
-     * @return payload reference retained by this message
-     */
-    public Payload payload() {
-        return payload;
     }
 
     /**
@@ -173,6 +158,21 @@ public class Message {
      */
     public Message withPayload(final Payload payload) {
         return new Message(protocol, address, headers, require(payload, "Payload"), tag);
+    }
+
+    /**
+     * Validates and returns a required reference.
+     *
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        if (value == null) {
+            throw new ValidateException(name + " must not be null");
+        }
+        return value;
     }
 
 }

@@ -57,23 +57,14 @@ public class Identity implements Serializable {
     }
 
     /**
-     * Returns the provider.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getProvider() {
-        return provider;
-    }
-
-    /**
-     * Sets the provider.
-     *
-     * @param provider the provider value
-     */
-
-    public void setProvider(String provider) {
-        this.provider = provider;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -87,13 +78,13 @@ public class Identity implements Serializable {
     }
 
     /**
-     * Sets the extern uid.
+     * Returns the provider.
      *
-     * @param externUid the extern uid value
+     * @return the result
      */
 
-    public void setExternUid(String externUid) {
-        this.externUid = externUid;
+    public String getProvider() {
+        return provider;
     }
 
     /**
@@ -107,6 +98,26 @@ public class Identity implements Serializable {
     }
 
     /**
+     * Sets the extern uid.
+     *
+     * @param externUid the extern uid value
+     */
+
+    public void setExternUid(String externUid) {
+        this.externUid = externUid;
+    }
+
+    /**
+     * Sets the provider.
+     *
+     * @param provider the provider value
+     */
+
+    public void setProvider(String provider) {
+        this.provider = provider;
+    }
+
+    /**
      * Sets the saml provider id.
      *
      * @param samlProviderId the saml provider id value
@@ -114,17 +125,6 @@ public class Identity implements Serializable {
 
     public void setSamlProviderId(Integer samlProviderId) {
         this.samlProviderId = samlProviderId;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

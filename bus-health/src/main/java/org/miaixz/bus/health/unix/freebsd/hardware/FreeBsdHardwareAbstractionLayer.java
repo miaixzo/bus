@@ -84,16 +84,6 @@ public class FreeBsdHardwareAbstractionLayer extends AbstractHardwareAbstraction
     }
 
     /**
-     * Returns the power sources.
-     *
-     * @return the get power sources result
-     */
-    @Override
-    public List<PowerSource> getPowerSources() {
-        return FreeBsdPowerSource.getPowerSources();
-    }
-
-    /**
      * Returns the disk stores.
      *
      * @return the get disk stores result
@@ -101,16 +91,6 @@ public class FreeBsdHardwareAbstractionLayer extends AbstractHardwareAbstraction
     @Override
     public List<HWDiskStore> getDiskStores() {
         return FreeBsdHWDiskStore.getDisks();
-    }
-
-    /**
-     * Returns the displays.
-     *
-     * @return the get displays result
-     */
-    @Override
-    protected List<Display> createDisplays() {
-        return UnixDisplay.getDisplays();
     }
 
     /**
@@ -125,23 +105,33 @@ public class FreeBsdHardwareAbstractionLayer extends AbstractHardwareAbstraction
     }
 
     /**
-     * Returns the usb devices.
+     * Returns the power sources.
      *
-     * @return the get usb devices result
+     * @return the get power sources result
      */
     @Override
-    protected List<UsbDevice> createUsbDevices() {
-        return FreeBsdUsbDevice.getUsbDevices(true);
+    public List<PowerSource> getPowerSources() {
+        return FreeBsdPowerSource.getPowerSources();
     }
 
     /**
-     * Returns the sound cards.
+     * Returns the printers.
      *
-     * @return the get sound cards result
+     * @return the get printers result
      */
     @Override
-    protected List<SoundCard> createSoundCards() {
-        return FreeBsdSoundCard.getSoundCards();
+    public List<Printer> getPrinters() {
+        return CupsPrinter.getPrinters();
+    }
+
+    /**
+     * Returns the displays.
+     *
+     * @return the get displays result
+     */
+    @Override
+    protected List<Display> createDisplays() {
+        return UnixDisplay.getDisplays();
     }
 
     /**
@@ -155,13 +145,23 @@ public class FreeBsdHardwareAbstractionLayer extends AbstractHardwareAbstraction
     }
 
     /**
-     * Returns the printers.
+     * Returns the sound cards.
      *
-     * @return the get printers result
+     * @return the get sound cards result
      */
     @Override
-    public List<Printer> getPrinters() {
-        return CupsPrinter.getPrinters();
+    protected List<SoundCard> createSoundCards() {
+        return FreeBsdSoundCard.getSoundCards();
+    }
+
+    /**
+     * Returns the usb devices.
+     *
+     * @return the get usb devices result
+     */
+    @Override
+    protected List<UsbDevice> createUsbDevices() {
+        return FreeBsdUsbDevice.getUsbDevices(true);
     }
 
 }

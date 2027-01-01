@@ -24,7 +24,6 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.springframework.stereotype.Controller;
-import org.springframework.util.AntPathMatcher;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
@@ -32,6 +31,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.text.AntPathMatcher;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -61,18 +61,6 @@ public class RoutePrefixHandlerMapping extends RequestMappingHandlerMapping {
     }
 
     /**
-     * Publishes the finalized handler mapping set for route-prefix diagnostics.
-     *
-     * @param handlerMethods initialized request mappings
-     */
-    @Override
-    protected void handlerMethodsInitialized(Map<RequestMappingInfo, HandlerMethod> handlerMethods) {
-        if (options.isInStorage()) {
-            Logger.debug(false, "Starter", "Request mappings initialized: count={}", handlerMethods.size());
-        }
-    }
-
-    /**
      * Prepends the configured application prefix to one controller method mapping.
      *
      * @param method      controller method
@@ -98,6 +86,18 @@ public class RoutePrefixHandlerMapping extends RequestMappingHandlerMapping {
             return RequestMappingInfo.paths(routePrefix).options(getBuilderConfiguration()).build().combine(mapping);
         }
         return mapping;
+    }
+
+    /**
+     * Publishes the finalized handler mapping set for route-prefix diagnostics.
+     *
+     * @param handlerMethods initialized request mappings
+     */
+    @Override
+    protected void handlerMethodsInitialized(Map<RequestMappingInfo, HandlerMethod> handlerMethods) {
+        if (options.isInStorage()) {
+            Logger.debug(false, "Starter", "Request mappings initialized: count={}", handlerMethods.size());
+        }
     }
 
     /**

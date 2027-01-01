@@ -61,8 +61,6 @@ public class UpyunNotice extends Notice {
 
     /**
      * Represents the result of sending an SMS to a mobile number.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

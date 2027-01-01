@@ -68,6 +68,16 @@ public class StateCache extends AuthCache<Callback.Correlation> {
     }
 
     /**
+     * Atomically removes and returns callback correlation for one-time validation.
+     *
+     * @param key purpose-local irreversible correlation digest
+     * @return stage containing the consumed correlation or {@code null}
+     */
+    public CompletionStage<ExpiringValue<Callback.Correlation>> consume(final String key) {
+        return super.doConsume(key);
+    }
+
+    /**
      * Stores callback correlation when the digest key is absent.
      *
      * @param key   purpose-local irreversible correlation digest
@@ -76,16 +86,6 @@ public class StateCache extends AuthCache<Callback.Correlation> {
      */
     public CompletionStage<Boolean> issue(final String key, final ExpiringValue<Callback.Correlation> value) {
         return super.doIssue(key, value);
-    }
-
-    /**
-     * Atomically removes and returns callback correlation for one-time validation.
-     *
-     * @param key purpose-local irreversible correlation digest
-     * @return stage containing the consumed correlation or {@code null}
-     */
-    public CompletionStage<ExpiringValue<Callback.Correlation>> consume(final String key) {
-        return super.doConsume(key);
     }
 
 }

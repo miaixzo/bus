@@ -26,7 +26,7 @@ import org.miaixz.bus.image.galaxy.io.ImageEncodingOptions;
 import org.miaixz.bus.image.galaxy.io.ImageOutputStream;
 
 /**
- * Defines the Value contract.
+ * A DICOM value that can report its encoded length, produce bytes and write itself using a specified VR.
  *
  * @author Kimi Liu
  */
@@ -37,36 +37,95 @@ public interface Value {
      */
     Value NULL = new Value() {
 
-        @Override
-        public boolean isEmpty() {
-            return true;
-        }
-
-        @Override
-        public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
-            return vr == VR.SQ && encOpts.undefEmptySequenceLength ? -1 : 0;
-        }
-
-        @Override
-        public void writeTo(ImageOutputStream dos, VR vr) {
-        }
-
+        /**
+         * Calculates the number of bytes required to encode this value.
+         *
+         * @param encOpts    the encoding options
+         * @param explicitVR whether the value representation is explicit
+         * @param vr         the value representation
+         * @return the calculated length in bytes
+         */
         @Override
         public int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
             return vr == VR.SQ && encOpts.undefEmptySequenceLength ? 8 : 0;
         }
 
+        /**
+         * Returns the number of bytes required to encode this value.
+         *
+         * @param encOpts    the encoding options
+         * @param explicitVR whether the value representation is explicit
+         * @param vr         the value representation
+         * @return the encoded length in bytes
+         */
         @Override
-        public String toString() {
-            return Normal.EMPTY;
+        public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
+            return vr == VR.SQ && encOpts.undefEmptySequenceLength ? -1 : 0;
         }
 
+        /**
+         * Returns whether this value has no content.
+         *
+         * @return {@code true} if the value has no content
+         */
+        @Override
+        public boolean isEmpty() {
+            return true;
+        }
+
+        /**
+         * Returns the encoded form of this value.
+         *
+         * @param vr        the value representation
+         * @param bigEndian whether the bytes are big-endian
+         * @return the encoded bytes
+         */
         @Override
         public byte[] toBytes(VR vr, boolean bigEndian) {
             return new byte[] {};
         }
 
+        /**
+         * Returns a string representation of this value.
+         *
+         * @return a string representation of this value
+         */
+        @Override
+        public String toString() {
+            return Normal.EMPTY;
+        }
+
+        /**
+         * Writes this value to the output stream.
+         *
+         * @param dos the output stream
+         * @param vr  the value representation
+         */
+        @Override
+        public void writeTo(ImageOutputStream dos, VR vr) {
+        }
+
     };
+
+    /**
+     * Executes the calc length operation.
+     *
+     * @param encOpts    the enc opts.
+     * @param explicitVR the explicit vr.
+     * @param vr         the vr.
+     * @return the operation result.
+     */
+    int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr);
+
+    /**
+     * Gets the encoded length.
+     *
+     * @param encOpts    the enc opts.
+     * @param explicitVR the explicit vr.
+     * @param vr         the vr.
+     * @return the encoded length.
+     */
+    int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr);
 
     /**
      * Determines whether empty.
@@ -93,25 +152,5 @@ public interface Value {
      * @throws IOException if the operation cannot be completed.
      */
     void writeTo(ImageOutputStream out, VR vr) throws IOException;
-
-    /**
-     * Executes the calc length operation.
-     *
-     * @param encOpts    the enc opts.
-     * @param explicitVR the explicit vr.
-     * @param vr         the vr.
-     * @return the operation result.
-     */
-    int calcLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr);
-
-    /**
-     * Gets the encoded length.
-     *
-     * @param encOpts    the enc opts.
-     * @param explicitVR the explicit vr.
-     * @param vr         the vr.
-     * @return the encoded length.
-     */
-    int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr);
 
 }

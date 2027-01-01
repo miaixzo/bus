@@ -99,15 +99,6 @@ public class DnsPolicyIndex {
     }
 
     /**
-     * Returns an empty policy index.
-     *
-     * @return empty policy index
-     */
-    public static DnsPolicyIndex empty() {
-        return EMPTY;
-    }
-
-    /**
      * Compiles policy rules into deterministic hot-path indexes.
      *
      * @param rules source policy rules
@@ -148,73 +139,21 @@ public class DnsPolicyIndex {
     }
 
     /**
-     * Returns whether any rule in a list matches.
+     * Returns an empty policy index.
      *
-     * @param rules         candidate rules
-     * @param question      decoded DNS question
-     * @param clientAddress client address, or {@code null}
-     * @param viewName      selected view name, or {@code null}
-     * @param endpoint      endpoint name, or {@code null}
-     * @return true when a rule matches
+     * @return empty policy index
      */
-    private static boolean matchesAny(
-            final List<DnsPolicyRule> rules,
-            final DnsQuestion question,
-            final InetAddress clientAddress,
-            final String viewName,
-            final String endpoint) {
-        return firstMatching(rules, question, clientAddress, viewName, endpoint) != null;
+    public static DnsPolicyIndex empty() {
+        return EMPTY;
     }
 
     /**
-     * Returns the first matching rule from a list.
+     * Returns whether any policy rule exists.
      *
-     * @param rules         candidate rules
-     * @param question      decoded DNS question
-     * @param clientAddress client address, or {@code null}
-     * @param viewName      selected view name, or {@code null}
-     * @param endpoint      endpoint name, or {@code null}
-     * @return matching rule, or {@code null}
+     * @return true when the index is empty
      */
-    private static DnsPolicyRule firstMatching(
-            final List<DnsPolicyRule> rules,
-            final DnsQuestion question,
-            final InetAddress clientAddress,
-            final String viewName,
-            final String endpoint) {
-        if (rules == null || rules.isEmpty()) {
-            return null;
-        }
-        for (final DnsPolicyRule rule : rules) {
-            if (rule.matches(question, clientAddress, viewName, endpoint)) {
-                return rule;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Creates an immutable exact-rule map.
-     *
-     * @param source source exact map
-     * @return immutable exact map
-     */
-    private static Map<String, List<DnsPolicyRule>> immutableExactRules(final Map<String, List<DnsPolicyRule>> source) {
-        final HashMap<String, List<DnsPolicyRule>> copied = new HashMap<>();
-        for (final Map.Entry<String, List<DnsPolicyRule>> entry : source.entrySet()) {
-            copied.put(entry.getKey(), List.copyOf(entry.getValue()));
-        }
-        return Map.copyOf(copied);
-    }
-
-    /**
-     * Splits a normalized domain name into labels.
-     *
-     * @param name normalized domain name
-     * @return labels excluding the root label
-     */
-    private static String[] labels(final String name) {
-        return DnsName.labels(name);
+    public boolean emptyIndex() {
+        return rules.isEmpty();
     }
 
     /**
@@ -277,18 +216,77 @@ public class DnsPolicyIndex {
     }
 
     /**
-     * Returns whether any policy rule exists.
+     * Returns the first matching rule from a list.
      *
-     * @return true when the index is empty
+     * @param rules         candidate rules
+     * @param question      decoded DNS question
+     * @param clientAddress client address, or {@code null}
+     * @param viewName      selected view name, or {@code null}
+     * @param endpoint      endpoint name, or {@code null}
+     * @return matching rule, or {@code null}
      */
-    public boolean emptyIndex() {
-        return rules.isEmpty();
+    private static DnsPolicyRule firstMatching(
+            final List<DnsPolicyRule> rules,
+            final DnsQuestion question,
+            final InetAddress clientAddress,
+            final String viewName,
+            final String endpoint) {
+        if (rules == null || rules.isEmpty()) {
+            return null;
+        }
+        for (final DnsPolicyRule rule : rules) {
+            if (rule.matches(question, clientAddress, viewName, endpoint)) {
+                return rule;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Creates an immutable exact-rule map.
+     *
+     * @param source source exact map
+     * @return immutable exact map
+     */
+    private static Map<String, List<DnsPolicyRule>> immutableExactRules(final Map<String, List<DnsPolicyRule>> source) {
+        final HashMap<String, List<DnsPolicyRule>> copied = new HashMap<>();
+        for (final Map.Entry<String, List<DnsPolicyRule>> entry : source.entrySet()) {
+            copied.put(entry.getKey(), List.copyOf(entry.getValue()));
+        }
+        return Map.copyOf(copied);
+    }
+
+    /**
+     * Splits a normalized domain name into labels.
+     *
+     * @param name normalized domain name
+     * @return labels excluding the root label
+     */
+    private static String[] labels(final String name) {
+        return DnsName.labels(name);
+    }
+
+    /**
+     * Returns whether any rule in a list matches.
+     *
+     * @param rules         candidate rules
+     * @param question      decoded DNS question
+     * @param clientAddress client address, or {@code null}
+     * @param viewName      selected view name, or {@code null}
+     * @param endpoint      endpoint name, or {@code null}
+     * @return true when a rule matches
+     */
+    private static boolean matchesAny(
+            final List<DnsPolicyRule> rules,
+            final DnsQuestion question,
+            final InetAddress clientAddress,
+            final String viewName,
+            final String endpoint) {
+        return firstMatching(rules, question, clientAddress, viewName, endpoint) != null;
     }
 
     /**
      * Compiled suffix trie.
-     *
-     * @author Kimi Liu
      */
     private static final class SuffixTrie {
 
@@ -314,21 +312,21 @@ public class DnsPolicyIndex {
         }
 
         /**
-         * Returns an immutable empty suffix trie.
-         *
-         * @return empty suffix trie
-         */
-        private static SuffixTrie empty() {
-            return new SuffixTrie(new SuffixNode(Map.of(), List.of()));
-        }
-
-        /**
          * Adds a suffix rule.
          *
          * @param rule suffix policy rule
          */
         private void add(final DnsPolicyRule rule) {
             mutableRoot().add(labels(rule.name()), labels(rule.name()).length - 1, rule);
+        }
+
+        /**
+         * Returns an immutable empty suffix trie.
+         *
+         * @return empty suffix trie
+         */
+        private static SuffixTrie empty() {
+            return new SuffixTrie(new SuffixNode(Map.of(), List.of()));
         }
 
         /**
@@ -383,8 +381,6 @@ public class DnsPolicyIndex {
 
     /**
      * Suffix trie node.
-     *
-     * @author Kimi Liu
      */
     private static final class SuffixNode {
 

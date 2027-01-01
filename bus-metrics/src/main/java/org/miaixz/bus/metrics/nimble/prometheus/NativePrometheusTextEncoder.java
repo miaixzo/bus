@@ -45,6 +45,42 @@ public final class NativePrometheusTextEncoder {
     }
 
     /**
+     * Encodes a snapshot with deterministic family, series, and label ordering.
+     *
+     * @param snapshot snapshot to encode
+     * @return Prometheus text exposition
+     */
+    public String encode(MetricSnapshot snapshot) {
+        List<MetricFamilySnapshot> families = new ArrayList<>(snapshot.families());
+        families.sort(
+                Comparator.comparing((MetricFamilySnapshot family) -> exportName(family.descriptor()))
+                        .thenComparing(family -> family.descriptor().scope()));
+        StringBuilder output = new StringBuilder();
+        for (MetricFamilySnapshot family : families) {
+            appendFamily(output, family);
+        }
+        return output.toString();
+    }
+
+    /**
+     * Applies Prometheus naming, unit suffix, and counter suffix rules.
+     *
+     * @param descriptor family descriptor
+     * @return exported family name
+     */
+    public static String exportName(MetricDescriptor descriptor) {
+        String name = normalizeName(descriptor.name());
+        String unit = normalizeUnit(descriptor.unit());
+        if (!unit.isEmpty() && !name.endsWith(Symbol.UNDERLINE + unit)) {
+            name = name + Symbol.UNDERLINE + unit;
+        }
+        if (descriptor.kind() == InstrumentKind.COUNTER && !name.endsWith("_total")) {
+            name = name + "_total";
+        }
+        return name;
+    }
+
+    /**
      * Normalizes a metric or label name to the Prometheus identifier grammar.
      *
      * @param value source name
@@ -67,6 +103,68 @@ public final class NativePrometheusTextEncoder {
             normalized.insert(0, Symbol.C_UNDERLINE);
         }
         return normalized.toString();
+    }
+
+    /**
+     * Escapes text in a Prometheus metric description.
+     *
+     * @param value source text
+     * @return escaped text
+     */
+    static String escapeHelp(String value) {
+        return value.replace(Symbol.BACKSLASH, "\\\\").replace(Symbol.LF, "\\n");
+    }
+
+    /**
+     * Escapes a Prometheus label value.
+     *
+     * @param value source value
+     * @return escaped label value
+     */
+    static String escapeLabel(String value) {
+        return escapeHelp(value).replace(Symbol.DOUBLE_QUOTES, "\\\"");
+    }
+
+    /**
+     * Formats a floating-point sample using Prometheus infinity tokens.
+     *
+     * @param value sample value
+     * @return encoded value
+     */
+    static String formatDouble(double value) {
+        if (value == Double.POSITIVE_INFINITY) {
+            return "+Inf";
+        }
+        if (value == Double.NEGATIVE_INFINITY) {
+            return "-Inf";
+        }
+        return Double.toString(value);
+    }
+
+    /**
+     * Appends classic histogram buckets, sum, and count.
+     *
+     * @param output destination buffer
+     * @param name   exported family name
+     * @param point  distribution point
+     */
+    private static void appendDistribution(StringBuilder output, String name, DistributionMetricPoint point) {
+        boolean infiniteBucket = false;
+        for (HistogramBucket bucket : point.buckets()) {
+            String bound = bucket.upperBound() == Double.POSITIVE_INFINITY ? "+Inf" : formatDouble(bucket.upperBound());
+            appendSample(
+                    output,
+                    name + "_bucket",
+                    point.attributes(),
+                    "le=\"" + bound + Symbol.DOUBLE_QUOTES,
+                    Long.toString(bucket.cumulativeCount()));
+            infiniteBucket = bucket.upperBound() == Double.POSITIVE_INFINITY;
+        }
+        if (!infiniteBucket) {
+            appendSample(output, name + "_bucket", point.attributes(), "le=\"+Inf\"", Long.toString(point.count()));
+        }
+        appendSample(output, name + "_sum", point.attributes(), null, formatDouble(point.sum()));
+        appendSample(output, name + "_count", point.attributes(), null, Long.toString(point.count()));
     }
 
     /**
@@ -95,32 +193,6 @@ public final class NativePrometheusTextEncoder {
                 appendDistribution(output, name, distribution);
             }
         }
-    }
-
-    /**
-     * Appends classic histogram buckets, sum, and count.
-     *
-     * @param output destination buffer
-     * @param name   exported family name
-     * @param point  distribution point
-     */
-    private static void appendDistribution(StringBuilder output, String name, DistributionMetricPoint point) {
-        boolean infiniteBucket = false;
-        for (HistogramBucket bucket : point.buckets()) {
-            String bound = bucket.upperBound() == Double.POSITIVE_INFINITY ? "+Inf" : formatDouble(bucket.upperBound());
-            appendSample(
-                    output,
-                    name + "_bucket",
-                    point.attributes(),
-                    "le=\"" + bound + Symbol.DOUBLE_QUOTES,
-                    Long.toString(bucket.cumulativeCount()));
-            infiniteBucket = bucket.upperBound() == Double.POSITIVE_INFINITY;
-        }
-        if (!infiniteBucket) {
-            appendSample(output, name + "_bucket", point.attributes(), "le=\"+Inf\"", Long.toString(point.count()));
-        }
-        appendSample(output, name + "_sum", point.attributes(), null, formatDouble(point.sum()));
-        appendSample(output, name + "_count", point.attributes(), null, Long.toString(point.count()));
     }
 
     /**
@@ -162,24 +234,6 @@ public final class NativePrometheusTextEncoder {
     }
 
     /**
-     * Applies Prometheus naming, unit suffix, and counter suffix rules.
-     *
-     * @param descriptor family descriptor
-     * @return exported family name
-     */
-    public static String exportName(MetricDescriptor descriptor) {
-        String name = normalizeName(descriptor.name());
-        String unit = normalizeUnit(descriptor.unit());
-        if (!unit.isEmpty() && !name.endsWith(Symbol.UNDERLINE + unit)) {
-            name = name + Symbol.UNDERLINE + unit;
-        }
-        if (descriptor.kind() == InstrumentKind.COUNTER && !name.endsWith("_total")) {
-            name = name + "_total";
-        }
-        return name;
-    }
-
-    /**
      * Maps a metric unit to a Prometheus base-unit suffix.
      * <p>
      * OpenTelemetry annotation units such as {@code {thread}} and {@code {operation}} describe the measured item and
@@ -214,60 +268,6 @@ public final class NativePrometheusTextEncoder {
             case TIMER, HISTOGRAM -> "histogram";
             case UP_DOWN_COUNTER, GAUGE -> "gauge";
         };
-    }
-
-    /**
-     * Formats a floating-point sample using Prometheus infinity tokens.
-     *
-     * @param value sample value
-     * @return encoded value
-     */
-    static String formatDouble(double value) {
-        if (value == Double.POSITIVE_INFINITY) {
-            return "+Inf";
-        }
-        if (value == Double.NEGATIVE_INFINITY) {
-            return "-Inf";
-        }
-        return Double.toString(value);
-    }
-
-    /**
-     * Escapes text for a Prometheus HELP line.
-     *
-     * @param value source text
-     * @return escaped text
-     */
-    static String escapeHelp(String value) {
-        return value.replace(Symbol.BACKSLASH, "\\\\").replace(Symbol.LF, "\\n");
-    }
-
-    /**
-     * Escapes a Prometheus label value.
-     *
-     * @param value source value
-     * @return escaped label value
-     */
-    static String escapeLabel(String value) {
-        return escapeHelp(value).replace(Symbol.DOUBLE_QUOTES, "\\\"");
-    }
-
-    /**
-     * Encodes a snapshot with deterministic family, series, and label ordering.
-     *
-     * @param snapshot snapshot to encode
-     * @return Prometheus text exposition
-     */
-    public String encode(MetricSnapshot snapshot) {
-        List<MetricFamilySnapshot> families = new ArrayList<>(snapshot.families());
-        families.sort(
-                Comparator.comparing((MetricFamilySnapshot family) -> exportName(family.descriptor()))
-                        .thenComparing(family -> family.descriptor().scope()));
-        StringBuilder output = new StringBuilder();
-        for (MetricFamilySnapshot family : families) {
-            appendFamily(output, family);
-        }
-        return output.toString();
     }
 
 }

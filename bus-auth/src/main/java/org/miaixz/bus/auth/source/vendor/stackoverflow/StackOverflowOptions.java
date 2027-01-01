@@ -95,6 +95,27 @@ public record StackOverflowOptions(Vendor.Id vendor, Vendor.Variant variant, Str
     }
 
     /**
+     * Returns a diagnostic representation without client, credential-reference, callback, API key, or site values.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "StackOverflowOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
+                + scopes + ", key=[REDACTED], siteId=[REDACTED]]";
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<StackOverflowOptions> type() {
+        return StackOverflowOptions.class;
+    }
+
+    /**
      * Determines whether one requested value belongs to Stack Overflow's preserved scope vocabulary.
      *
      * @param value validated non-blank scope value
@@ -144,27 +165,6 @@ public record StackOverflowOptions(Vendor.Id vendor, Vendor.Variant variant, Str
             throw new ValidateException("Stack Exchange site identifier contains unsupported characters");
         }
         return checked;
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<StackOverflowOptions> type() {
-        return StackOverflowOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential-reference, callback, API key, or site values.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "StackOverflowOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS
-                + scopes + ", key=[REDACTED], siteId=[REDACTED]]";
     }
 
 }

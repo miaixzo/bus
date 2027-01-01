@@ -36,14 +36,20 @@ public interface SecretCodec {
     }
 
     /**
-     * Reports support only for encrypted storage; it does not describe configuration sources.
+     * Decrypts a protected stored value.
      *
-     * @param mode storage-protection marker
-     * @return whether encrypted storage is supported
+     * @param ciphertext encrypted representation
+     * @return plaintext value
      */
-    default boolean supports(String mode) {
-        return "encrypted".equals(mode);
-    }
+    String decrypt(String ciphertext);
+
+    /**
+     * Encrypts plaintext for storage.
+     *
+     * @param plaintext plaintext value
+     * @return encrypted representation
+     */
+    String encrypt(String plaintext);
 
     /**
      * Rejects no-op or unsupported encryption before accepting protected storage. Non-null plaintext must produce
@@ -66,19 +72,13 @@ public interface SecretCodec {
     }
 
     /**
-     * Encrypts plaintext for storage.
+     * Reports support only for encrypted storage; it does not describe configuration sources.
      *
-     * @param plaintext plaintext value
-     * @return encrypted representation
+     * @param mode storage-protection marker
+     * @return whether encrypted storage is supported
      */
-    String encrypt(String plaintext);
-
-    /**
-     * Decrypts a protected stored value.
-     *
-     * @param ciphertext encrypted representation
-     * @return plaintext value
-     */
-    String decrypt(String ciphertext);
+    default boolean supports(String mode) {
+        return "encrypted".equals(mode);
+    }
 
 }

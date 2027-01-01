@@ -49,29 +49,6 @@ public class LimitGuard {
     }
 
     /**
-     * Creates a limit guard.
-     *
-     * @param maxBytes inclusive frame and queue limit from 1 byte through 16 MiB
-     * @return new frame-length and queue-length guard
-     */
-    public static LimitGuard of(final long maxBytes) {
-        return new LimitGuard(maxBytes);
-    }
-
-    /**
-     * Validates maximum bytes.
-     *
-     * @param maxBytes candidate inclusive frame and queue limit
-     * @return unchanged limit from 1 byte through 16 MiB
-     */
-    private static long validateMaxBytes(final long maxBytes) {
-        Assert.isTrue(
-                maxBytes > Normal._0 && maxBytes <= Builder.BYTES_16_MIB,
-                () -> new ValidateException("Frame limit must be between 1 and 16777216"));
-        return maxBytes;
-    }
-
-    /**
      * Checks a single frame length.
      *
      * @param frame non-null frame whose validated payload length is checked
@@ -115,6 +92,29 @@ public class LimitGuard {
      */
     public String name() {
         return Builder.GUARD_FRAME_LIMIT_NAME;
+    }
+
+    /**
+     * Creates a limit guard.
+     *
+     * @param maxBytes inclusive frame and queue limit from 1 byte through 16 MiB
+     * @return new frame-length and queue-length guard
+     */
+    public static LimitGuard of(final long maxBytes) {
+        return new LimitGuard(maxBytes);
+    }
+
+    /**
+     * Validates maximum bytes.
+     *
+     * @param maxBytes candidate inclusive frame and queue limit
+     * @return unchanged limit from 1 byte through 16 MiB
+     */
+    private static long validateMaxBytes(final long maxBytes) {
+        Assert.isTrue(
+                maxBytes > Normal._0 && maxBytes <= Builder.BYTES_16_MIB,
+                () -> new ValidateException("Frame limit must be between 1 and 16777216"));
+        return maxBytes;
     }
 
 }

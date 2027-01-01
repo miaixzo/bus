@@ -252,6 +252,49 @@ public class SocketServer implements Lifecycle {
     }
 
     /**
+     * Returns whether this server is running.
+     *
+     * @return true when running
+     */
+    @Override
+    public boolean active() {
+        final AioServer async = aioServer;
+        if (async != null) {
+            return !runtime.shuttingDown() && runtime.state() == State.RUNNING && async.state() == State.RUNNING;
+        }
+        final ServerSocketChannel current = serverChannel;
+        return !runtime.shuttingDown() && runtime.state() == State.RUNNING && current != null && current.isOpen();
+    }
+
+    /**
+     * Returns lifecycle state.
+     *
+     * @return current server lifecycle state
+     */
+    @Override
+    public State state() {
+        return runtime.state();
+    }
+
+    /**
+     * Returns bind address.
+     *
+     * @return configured TCP bind address
+     */
+    public Address address() {
+        return address;
+    }
+
+    /**
+     * Returns server attributes.
+     *
+     * @return immutable attributes
+     */
+    public Map<String, Object> attributes() {
+        return Map.of(ATTRIBUTE_OBSERVER, observer, ATTRIBUTE_SOCKET_OPTIONS, socketOptions);
+    }
+
+    /**
      * Creates a builder.
      *
      * @param context shared context
@@ -262,129 +305,30 @@ public class SocketServer implements Lifecycle {
     }
 
     /**
-     * Waits for one TLS setup future and preserves its runtime cause.
+     * Cancels this server.
      *
-     * @param future  setup future
-     * @param message checked-failure message
-     * @param <T>     result type
-     * @return completed result
+     * @return true when lifecycle changed
      */
-    private static <T> T await(final CompletableFuture<T> future, final String message) {
-        try {
-            return require(future, "Setup future").join();
-        } catch (final CompletionException e) {
-            final Throwable cause = e.getCause();
-            if (cause instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            throw new InternalException(message, cause == null ? e : cause);
-        }
+    public boolean cancel() {
+        return shutdown(false);
     }
 
     /**
-     * Quietly closes a listening channel that failed during startup.
+     * Closes this server.
      *
-     * @param channel listening channel
+     * @return true when lifecycle changed
      */
-    private static void closeServerChannel(final ServerSocketChannel channel) {
-        if (channel == null) {
-            return;
-        }
-        try {
-            channel.close();
-        } catch (final IOException ignored) {
-            // The original startup failure remains authoritative.
-        }
+    public boolean close() {
+        return shutdown(true);
     }
 
     /**
-     * Releases partially initialized AIO resources without replacing the startup failure.
+     * Executes this server by starting it.
      *
-     * @param server partially started asynchronous listener
-     * @param group  partially initialized asynchronous group
+     * @return this server
      */
-    private static void closeAsyncStartup(final AioServer server, final AioGroup group) {
-        if (server != null) {
-            try {
-                server.close();
-            } catch (final RuntimeException ignored) {
-                // The startup failure remains authoritative.
-            }
-        }
-        if (group != null) {
-            try {
-                group.close();
-            } catch (final RuntimeException ignored) {
-                // The startup failure remains authoritative.
-            }
-        }
-    }
-
-    /**
-     * Converts a duration to a saturated nanosecond interval.
-     *
-     * @param duration duration to convert
-     * @return converted nanoseconds, or {@link Long#MAX_VALUE} on overflow
-     */
-    private static long durationNanos(final Duration duration) {
-        try {
-            return duration.toNanos();
-        } catch (final ArithmeticException e) {
-            return Long.MAX_VALUE;
-        }
-    }
-
-    /**
-     * Computes non-negative elapsed nanoseconds with wrap-safe subtraction.
-     *
-     * @param now       current monotonic time
-     * @param startedAt start time
-     * @return elapsed nanoseconds
-     */
-    private static long elapsed(final long now, final long startedAt) {
-        final long value = now - startedAt;
-        return value < Normal.LONG_ZERO ? Long.MAX_VALUE : value;
-    }
-
-    /**
-     * Aggregates cleanup failures using suppressed causes.
-     *
-     * @param failure current failure
-     * @param next    next failure
-     * @return primary failure
-     */
-    private static RuntimeException append(final RuntimeException failure, final RuntimeException next) {
-        if (failure == null) {
-            return next;
-        }
-        if (failure != next) {
-            failure.addSuppressed(next);
-        }
-        return failure;
-    }
-
-    /**
-     * Validates that server TLS context and settings are configured as one pair.
-     *
-     * @param context  TLS context
-     * @param settings TLS settings
-     */
-    private static void validateTlsPair(final TlsContext context, final TlsSettings settings) {
-        if ((context == null) != (settings == null)) {
-            throw new ValidateException("TLS context and settings must be configured together");
-        }
-    }
-
-    /**
-     * Validates a required value.
-     *
-     * @param value reference to validate
-     * @param name  diagnostic parameter name
-     * @param <T>   value type
-     * @return the validated reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    public SocketServer execute() {
+        return start();
     }
 
     /**
@@ -448,76 +392,6 @@ public class SocketServer implements Lifecycle {
     }
 
     /**
-     * Executes this server by starting it.
-     *
-     * @return this server
-     */
-    public SocketServer execute() {
-        return start();
-    }
-
-    /**
-     * Closes this server.
-     *
-     * @return true when lifecycle changed
-     */
-    public boolean close() {
-        return shutdown(true);
-    }
-
-    /**
-     * Cancels this server.
-     *
-     * @return true when lifecycle changed
-     */
-    public boolean cancel() {
-        return shutdown(false);
-    }
-
-    /**
-     * Returns lifecycle state.
-     *
-     * @return current server lifecycle state
-     */
-    @Override
-    public State state() {
-        return runtime.state();
-    }
-
-    /**
-     * Returns whether this server is running.
-     *
-     * @return true when running
-     */
-    @Override
-    public boolean active() {
-        final AioServer async = aioServer;
-        if (async != null) {
-            return !runtime.shuttingDown() && runtime.state() == State.RUNNING && async.state() == State.RUNNING;
-        }
-        final ServerSocketChannel current = serverChannel;
-        return !runtime.shuttingDown() && runtime.state() == State.RUNNING && current != null && current.isOpen();
-    }
-
-    /**
-     * Returns bind address.
-     *
-     * @return configured TCP bind address
-     */
-    public Address address() {
-        return address;
-    }
-
-    /**
-     * Returns server attributes.
-     *
-     * @return immutable attributes
-     */
-    public Map<String, Object> attributes() {
-        return Map.of(ATTRIBUTE_OBSERVER, observer, ATTRIBUTE_SOCKET_OPTIONS, socketOptions);
-    }
-
-    /**
      * Accepts raw channels until shutdown closes the listening channel.
      */
     private void acceptLoop() {
@@ -554,6 +428,353 @@ public class SocketServer implements Lifecycle {
                 failServer(e);
             }
         }
+    }
+
+    /**
+     * Aggregates cleanup failures using suppressed causes.
+     *
+     * @param failure current failure
+     * @param next    next failure
+     * @return primary failure
+     */
+    private static RuntimeException append(final RuntimeException failure, final RuntimeException next) {
+        if (failure == null) {
+            return next;
+        }
+        if (failure != next) {
+            failure.addSuppressed(next);
+        }
+        return failure;
+    }
+
+    /**
+     * Builds session attributes.
+     *
+     * @param proxyHeader   parsed PROXY header
+     * @param sessionFilter session filter
+     * @return immutable attributes installed on the accepted session
+     */
+    private Map<String, Object> attributes(final ProxyHeader proxyHeader, final Filter sessionFilter) {
+        final LinkedHashMap<String, Object> values = new LinkedHashMap<>();
+        values.put(ATTRIBUTE_OBSERVER, observer);
+        values.put(ATTRIBUTE_SOCKET_OPTIONS, socketOptions);
+        if (sessionFilter != null) {
+            values.put(ATTRIBUTE_FILTER, sessionFilter);
+        }
+        if (guard != null) {
+            values.put(ATTRIBUTE_GUARD, guard);
+        }
+        if (proxyHeader != null) {
+            values.put(ATTRIBUTE_PROXY_HEADER, proxyHeader);
+        }
+        return Map.copyOf(values);
+    }
+
+    /**
+     * Waits for one TLS setup future and preserves its runtime cause.
+     *
+     * @param future  setup future
+     * @param message checked-failure message
+     * @param <T>     result type
+     * @return completed result
+     */
+    private static <T> T await(final CompletableFuture<T> future, final String message) {
+        try {
+            return require(future, "Setup future").join();
+        } catch (final CompletionException e) {
+            final Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new InternalException(message, cause == null ? e : cause);
+        }
+    }
+
+    /**
+     * Waits until all accepted resources close or the unified close timeout expires.
+     */
+    private void awaitGracefulClose() {
+        final long startedAt = context.clock().nanos();
+        final long limit = durationNanos(timeout.close());
+        while (hasAcceptedResources() && elapsed(context.clock().nanos(), startedAt) < limit) {
+            if (!ThreadKit.sleep(Normal._1)) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    /**
+     * Cancels accepted dispatch handles.
+     */
+    private void cancelHandles() {
+        runtime.cancelTasks();
+    }
+
+    /**
+     * Reads and validates the numeric peer of a blocking accepted channel.
+     *
+     * @param channel accepted channel supplying the transport peer
+     */
+    private void checkPeer(final SocketChannel channel) {
+        try {
+            checkPeer(channel.getRemoteAddress());
+        } catch (final IOException exception) {
+            throw new ProtocolException("Unable to inspect accepted socket peer address", exception);
+        }
+    }
+
+    /**
+     * Validates an accepted transport peer before TLS setup, framing, or a user handler can run.
+     *
+     * @param remote numeric remote socket address reported by the accepted channel
+     */
+    private void checkPeer(final SocketAddress remote) {
+        if (addressPolicy == null) {
+            return;
+        }
+        if (!(remote instanceof InetSocketAddress socket) || socket.getAddress() == null) {
+            throw new ProtocolException("Accepted socket peer must provide a numeric internet address");
+        }
+        new AddressGuard(addressPolicy).checkPeer(socket.getAddress());
+    }
+
+    /**
+     * Reads the transport peer of a blocking channel before validating forwarded client metadata.
+     *
+     * @param channel accepted channel
+     * @param header  parsed PROXY protocol header, or {@code null}
+     */
+    private void checkProxyPeer(final SocketChannel channel, final ProxyHeader header) {
+        try {
+            checkProxyPeer(channel.getRemoteAddress(), header);
+        } catch (final IOException exception) {
+            throw new ProtocolException("Unable to inspect PROXY transport peer address", exception);
+        }
+    }
+
+    /**
+     * Validates a forwarded client address only when the transport peer belongs to an explicitly configured peer
+     * network.
+     *
+     * @param remote numeric transport peer
+     * @param header parsed PROXY protocol header, or {@code null}
+     */
+    private void checkProxyPeer(final SocketAddress remote, final ProxyHeader header) {
+        if (addressPolicy == null || header == null) {
+            return;
+        }
+        if (!(remote instanceof InetSocketAddress socket) || socket.getAddress() == null) {
+            throw new ProtocolException("PROXY transport peer must provide a numeric internet address");
+        }
+        final AddressGuard addressGuard = new AddressGuard(addressPolicy);
+        addressGuard.checkTrustedPeer(socket.getAddress());
+        if (header.sourceAddress() == null) {
+            return;
+        }
+        try {
+            final InetAddress source = InetAddress.getByName(header.sourceAddress().host());
+            addressGuard.checkPeer(source);
+        } catch (final UnknownHostException exception) {
+            throw new ProtocolException("PROXY source address must be numeric", exception);
+        }
+    }
+
+    /**
+     * Closes one raw accepted channel without destabilizing the accept loop.
+     *
+     * @param channel accepted channel
+     */
+    private void closeAcceptedChannel(final SocketChannel channel) {
+        if (channel == null) {
+            return;
+        }
+        try {
+            channel.close();
+        } catch (final IOException e) {
+            runtime.emit(ObservationMarker.SOCKET_FAILED, new SocketException("Unable to close accepted channel", e));
+        }
+    }
+
+    /**
+     * Releases partially initialized AIO resources without replacing the startup failure.
+     *
+     * @param server partially started asynchronous listener
+     * @param group  partially initialized asynchronous group
+     */
+    private static void closeAsyncStartup(final AioServer server, final AioGroup group) {
+        if (server != null) {
+            try {
+                server.close();
+            } catch (final RuntimeException ignored) {
+                // The startup failure remains authoritative.
+            }
+        }
+        if (group != null) {
+            try {
+                group.close();
+            } catch (final RuntimeException ignored) {
+                // The startup failure remains authoritative.
+            }
+        }
+    }
+
+    /**
+     * Closes one accepted connection without destabilizing its setup activity.
+     *
+     * @param connection accepted connection
+     */
+    private void closeConnection(final Connection connection) {
+        try {
+            connection.close();
+        } catch (final RuntimeException e) {
+            runtime.emit(ObservationMarker.SOCKET_FAILED, e);
+        }
+    }
+
+    /**
+     * Quietly closes a listening channel that failed during startup.
+     *
+     * @param channel listening channel
+     */
+    private static void closeServerChannel(final ServerSocketChannel channel) {
+        if (channel == null) {
+            return;
+        }
+        try {
+            channel.close();
+        } catch (final IOException ignored) {
+            // The original startup failure remains authoritative.
+        }
+    }
+
+    /**
+     * Converts a duration to a saturated nanosecond interval.
+     *
+     * @param duration duration to convert
+     * @return converted nanoseconds, or {@link Long#MAX_VALUE} on overflow
+     */
+    private static long durationNanos(final Duration duration) {
+        try {
+            return duration.toNanos();
+        } catch (final ArithmeticException e) {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    /**
+     * Computes non-negative elapsed nanoseconds with wrap-safe subtraction.
+     *
+     * @param now       current monotonic time
+     * @param startedAt start time
+     * @return elapsed nanoseconds
+     */
+    private static long elapsed(final long now, final long startedAt) {
+        final long value = now - startedAt;
+        return value < Normal.LONG_ZERO ? Long.MAX_VALUE : value;
+    }
+
+    /**
+     * Converts a probed asynchronous channel into the shared SocketSession pipeline.
+     *
+     * @param channel accepted asynchronous channel
+     * @param proxy   optional PROXY header and prefetched application bytes
+     */
+    private void establishAccepted(final AioChannel channel, final ProxyHeaderReader.Result proxy) {
+        AioAcceptedConnection connection = null;
+        SocketSession session = null;
+        boolean transferred = false;
+        try {
+            if (runtime.shuttingDown()) {
+                return;
+            }
+            final Address peerAddress = peerAddress(channel, proxy.header());
+            connection = new AioAcceptedConnection(peerAddress, channel);
+            connections.add(connection);
+            Message opening = Message
+                    .of(peerAddress.protocol(), peerAddress, Headers.empty(), Payload.empty(), SOCKET_TAG_OPEN);
+            opening = FilterChain.apply(opening, context.filter(), filter);
+            if (guard != null) {
+                guard.check(opening).throwIfRejected();
+            }
+            final Filter sessionFilter = FilterChain.compose(context.filter(), filter);
+            session = SocketSession.createServer(
+                    peerAddress,
+                    connection,
+                    SocketCodec.forSession(frameCodec),
+                    Demuxer.noop(),
+                    attributes(proxy.header(), sessionFilter),
+                    registryListener(connection),
+                    context.options().materializeMaxBytes(),
+                    socketOptions,
+                    dispatcher,
+                    context.clock(),
+                    timeout,
+                    Cancellation.create());
+            session.startDataPlane(handler, proxy.payload());
+            transferred = true;
+            connection = null;
+            session = null;
+        } catch (final RuntimeException e) {
+            if (session != null) {
+                session.cancel();
+            }
+            if (!runtime.shuttingDown()) {
+                notifySetupFailure(e);
+            }
+        } finally {
+            if (!transferred && connection != null) {
+                connections.remove(connection);
+                closeConnection(connection);
+            } else if (!transferred) {
+                channel.close();
+            }
+        }
+    }
+
+    /**
+     * Fails the server and releases all resources after an accept-loop failure.
+     *
+     * @param cause accept-loop failure
+     */
+    private void failServer(final RuntimeException cause) {
+        if (!runtime.beginShutdown()) {
+            return;
+        }
+        RuntimeException failure = stopAccept(cause);
+        failure = terminateSessions(false, failure);
+        failure = forceClose(failure);
+        runtime.fail(failure);
+    }
+
+    /**
+     * Cancels remaining work and force-closes lower-level resources after the grace interval.
+     *
+     * @param failure current cleanup failure
+     * @return aggregated cleanup failure
+     */
+    private RuntimeException forceClose(final RuntimeException failure) {
+        RuntimeException currentFailure = failure;
+        cancelHandles();
+        currentFailure = terminateSessions(false, currentFailure);
+        for (final Connection connection : new ArrayList<>(connections)) {
+            try {
+                connection.close();
+            } catch (final RuntimeException e) {
+                currentFailure = append(currentFailure, e);
+            }
+        }
+        for (final SocketChannel channel : new ArrayList<>(acceptedChannels)) {
+            try {
+                channel.close();
+            } catch (final IOException e) {
+                currentFailure = append(currentFailure, new SocketException("Unable to close accepted channel", e));
+            }
+        }
+        runtime.clearSessions();
+        connections.clear();
+        acceptedChannels.clear();
+        return currentFailure;
     }
 
     /**
@@ -680,81 +901,121 @@ public class SocketServer implements Lifecycle {
     }
 
     /**
-     * Converts a probed asynchronous channel into the shared SocketSession pipeline.
+     * Returns whether accepted sessions or transports still own lower-level resources.
      *
-     * @param channel accepted asynchronous channel
-     * @param proxy   optional PROXY header and prefetched application bytes
+     * @return true when resources remain
      */
-    private void establishAccepted(final AioChannel channel, final ProxyHeaderReader.Result proxy) {
-        AioAcceptedConnection connection = null;
-        SocketSession session = null;
-        boolean transferred = false;
+    private boolean hasAcceptedResources() {
+        return runtime.hasSessions() || !connections.isEmpty() || !acceptedChannels.isEmpty();
+    }
+
+    /**
+     * Reports a reader or user-handler failure without changing server state.
+     *
+     * @param session session whose reader or handler failed
+     * @param cause   failure cause
+     */
+    private void notifyHandlerFailure(final SocketSession session, final Throwable cause) {
         try {
-            if (runtime.shuttingDown()) {
-                return;
-            }
-            final Address peerAddress = peerAddress(channel, proxy.header());
-            connection = new AioAcceptedConnection(peerAddress, channel);
-            connections.add(connection);
-            Message opening = Message
-                    .of(peerAddress.protocol(), peerAddress, Headers.empty(), Payload.empty(), SOCKET_TAG_OPEN);
-            opening = FilterChain.apply(opening, context.filter(), filter);
-            if (guard != null) {
-                guard.check(opening).throwIfRejected();
-            }
-            final Filter sessionFilter = FilterChain.compose(context.filter(), filter);
-            session = SocketSession.createServer(
-                    peerAddress,
-                    connection,
-                    SocketCodec.forSession(frameCodec),
-                    Demuxer.noop(),
-                    attributes(proxy.header(), sessionFilter),
-                    registryListener(connection),
-                    context.options().materializeMaxBytes(),
-                    socketOptions,
-                    dispatcher,
-                    context.clock(),
-                    timeout,
-                    Cancellation.create());
-            session.startDataPlane(handler, proxy.payload());
-            transferred = true;
-            connection = null;
-            session = null;
+            handler.failure(session, cause);
         } catch (final RuntimeException e) {
-            if (session != null) {
-                session.cancel();
-            }
-            if (!runtime.shuttingDown()) {
-                notifySetupFailure(e);
-            }
-        } finally {
-            if (!transferred && connection != null) {
-                connections.remove(connection);
-                closeConnection(connection);
-            } else if (!transferred) {
-                channel.close();
-            }
+            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
         }
     }
 
     /**
-     * Starts one long-lived background reader for an accepted session.
+     * Notifies the user listener after a session leaves the registry normally.
      *
-     * @param session accepted session whose receive loop is scheduled
+     * @param session normally closed session reported to the listener
      */
-    private void startReader(final SocketSession session) {
-        final Activity activity = Activity.of(SOCKET_ACTIVITY_READ, () -> readLoop(session));
-        final boolean candidate = latencyReader.compareAndSet(null, session);
-        if (candidate) {
-            ThreadKit.sleep(5L);
+    private void notifySessionClose(final SocketSession session) {
+        try {
+            sessionListener.close(session);
+        } catch (final RuntimeException e) {
+            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
         }
-        final boolean latencyLane = candidate && runtime.sessions().size() == Normal._1;
-        if (candidate && !latencyLane) {
-            latencyReader.compareAndSet(session, null);
+    }
+
+    /**
+     * Notifies the user listener after a failed session leaves the registry.
+     *
+     * @param session failed session reported to the listener
+     * @param cause   failure cause
+     */
+    private void notifySessionFailure(final SocketSession session, final Throwable cause) {
+        try {
+            sessionListener.failure(session, cause);
+        } catch (final RuntimeException e) {
+            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
         }
-        track(
-                latencyLane ? dispatcher.backgroundPlatform(SOCKET_ACTIVITY_READ, session, activity)
-                        : dispatcher.background(SOCKET_ACTIVITY_READ, session, activity));
+    }
+
+    /**
+     * Notifies the user listener after a session enters the registry.
+     *
+     * @param session newly registered session reported to the listener
+     */
+    private void notifySessionOpen(final SocketSession session) {
+        try {
+            sessionListener.open(session);
+        } catch (final RuntimeException e) {
+            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
+        }
+    }
+
+    /**
+     * Reports a setup failure for a connection that never became a session.
+     *
+     * @param cause setup failure
+     */
+    private void notifySetupFailure(final Throwable cause) {
+        runtime.emit(ObservationMarker.SOCKET_FAILED, cause);
+        try {
+            sessionListener.failure(null, cause);
+        } catch (final RuntimeException e) {
+            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
+        }
+    }
+
+    /**
+     * Resolves peer address.
+     *
+     * @param channel     accepted channel supplying the transport peer address
+     * @param proxyHeader parsed PROXY header
+     * @return peer address
+     */
+    private Address peerAddress(final SocketChannel channel, final ProxyHeader proxyHeader) {
+        if (proxyHeader != null && proxyHeader.sourceAddress() != null) {
+            return proxyHeader.sourceAddress();
+        }
+        try {
+            final SocketAddress remote = channel.getRemoteAddress();
+            if (!(remote instanceof InetSocketAddress socket)) {
+                throw new ProtocolException("Accepted socket remote address must be InetSocketAddress");
+            }
+            return new Address(address.scheme(), socket.getHostString(), socket.getPort(), Symbol.SLASH);
+        } catch (final IOException e) {
+            throw new ProtocolException("Unable to resolve accepted socket peer address", e);
+        }
+    }
+
+    /**
+     * Resolves the peer address of an asynchronously accepted channel.
+     *
+     * @param channel     accepted asynchronous channel
+     * @param proxyHeader parsed PROXY header
+     * @return effective peer address
+     */
+    private Address peerAddress(final AioChannel channel, final ProxyHeader proxyHeader) {
+        if (proxyHeader != null && proxyHeader.sourceAddress() != null) {
+            return proxyHeader.sourceAddress();
+        }
+        final SocketAddress remote = channel.remote();
+        if (remote instanceof InetSocketAddress socket) {
+            return new Address(address.scheme(), socket.getHostString(), socket.getPort(), Symbol.SLASH);
+        }
+        throw new ProtocolException("Accepted AIO socket remote address must be InetSocketAddress: "
+                + (remote == null ? "null" : remote.getClass().getName()));
     }
 
     /**
@@ -789,20 +1050,15 @@ public class SocketServer implements Lifecycle {
     }
 
     /**
-     * Tracks a dispatch handle until completion.
+     * Validates a required value.
      *
-     * @param handle dispatch handle
-     * @return tracked handle
+     * @param value reference to validate
+     * @param name  diagnostic parameter name
+     * @param <T>   value type
+     * @return the validated reference
      */
-    private DispatchHandle track(final DispatchHandle handle) {
-        return runtime.track(handle);
-    }
-
-    /**
-     * Cancels accepted dispatch handles.
-     */
-    private void cancelHandles() {
-        runtime.cancelTasks();
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
@@ -833,6 +1089,26 @@ public class SocketServer implements Lifecycle {
             runtime.emit(ObservationMarker.SOCKET_FAILED, failure);
         }
         return changed;
+    }
+
+    /**
+     * Starts one long-lived background reader for an accepted session.
+     *
+     * @param session accepted session whose receive loop is scheduled
+     */
+    private void startReader(final SocketSession session) {
+        final Activity activity = Activity.of(SOCKET_ACTIVITY_READ, () -> readLoop(session));
+        final boolean candidate = latencyReader.compareAndSet(null, session);
+        if (candidate) {
+            ThreadKit.sleep(5L);
+        }
+        final boolean latencyLane = candidate && runtime.sessions().size() == Normal._1;
+        if (candidate && !latencyLane) {
+            latencyReader.compareAndSet(session, null);
+        }
+        track(
+                latencyLane ? dispatcher.backgroundPlatform(SOCKET_ACTIVITY_READ, session, activity)
+                        : dispatcher.background(SOCKET_ACTIVITY_READ, session, activity));
     }
 
     /**
@@ -906,300 +1182,24 @@ public class SocketServer implements Lifecycle {
     }
 
     /**
-     * Waits until all accepted resources close or the unified close timeout expires.
+     * Tracks a dispatch handle until completion.
+     *
+     * @param handle dispatch handle
+     * @return tracked handle
      */
-    private void awaitGracefulClose() {
-        final long startedAt = context.clock().nanos();
-        final long limit = durationNanos(timeout.close());
-        while (hasAcceptedResources() && elapsed(context.clock().nanos(), startedAt) < limit) {
-            if (!ThreadKit.sleep(Normal._1)) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-        }
+    private DispatchHandle track(final DispatchHandle handle) {
+        return runtime.track(handle);
     }
 
     /**
-     * Returns whether accepted sessions or transports still own lower-level resources.
+     * Validates that server TLS context and settings are configured as one pair.
      *
-     * @return true when resources remain
+     * @param context  TLS context
+     * @param settings TLS settings
      */
-    private boolean hasAcceptedResources() {
-        return runtime.hasSessions() || !connections.isEmpty() || !acceptedChannels.isEmpty();
-    }
-
-    /**
-     * Cancels remaining work and force-closes lower-level resources after the grace interval.
-     *
-     * @param failure current cleanup failure
-     * @return aggregated cleanup failure
-     */
-    private RuntimeException forceClose(final RuntimeException failure) {
-        RuntimeException currentFailure = failure;
-        cancelHandles();
-        currentFailure = terminateSessions(false, currentFailure);
-        for (final Connection connection : new ArrayList<>(connections)) {
-            try {
-                connection.close();
-            } catch (final RuntimeException e) {
-                currentFailure = append(currentFailure, e);
-            }
-        }
-        for (final SocketChannel channel : new ArrayList<>(acceptedChannels)) {
-            try {
-                channel.close();
-            } catch (final IOException e) {
-                currentFailure = append(currentFailure, new SocketException("Unable to close accepted channel", e));
-            }
-        }
-        runtime.clearSessions();
-        connections.clear();
-        acceptedChannels.clear();
-        return currentFailure;
-    }
-
-    /**
-     * Fails the server and releases all resources after an accept-loop failure.
-     *
-     * @param cause accept-loop failure
-     */
-    private void failServer(final RuntimeException cause) {
-        if (!runtime.beginShutdown()) {
-            return;
-        }
-        RuntimeException failure = stopAccept(cause);
-        failure = terminateSessions(false, failure);
-        failure = forceClose(failure);
-        runtime.fail(failure);
-    }
-
-    /**
-     * Closes one accepted connection without destabilizing its setup activity.
-     *
-     * @param connection accepted connection
-     */
-    private void closeConnection(final Connection connection) {
-        try {
-            connection.close();
-        } catch (final RuntimeException e) {
-            runtime.emit(ObservationMarker.SOCKET_FAILED, e);
-        }
-    }
-
-    /**
-     * Closes one raw accepted channel without destabilizing the accept loop.
-     *
-     * @param channel accepted channel
-     */
-    private void closeAcceptedChannel(final SocketChannel channel) {
-        if (channel == null) {
-            return;
-        }
-        try {
-            channel.close();
-        } catch (final IOException e) {
-            runtime.emit(ObservationMarker.SOCKET_FAILED, new SocketException("Unable to close accepted channel", e));
-        }
-    }
-
-    /**
-     * Builds session attributes.
-     *
-     * @param proxyHeader   parsed PROXY header
-     * @param sessionFilter session filter
-     * @return immutable attributes installed on the accepted session
-     */
-    private Map<String, Object> attributes(final ProxyHeader proxyHeader, final Filter sessionFilter) {
-        final LinkedHashMap<String, Object> values = new LinkedHashMap<>();
-        values.put(ATTRIBUTE_OBSERVER, observer);
-        values.put(ATTRIBUTE_SOCKET_OPTIONS, socketOptions);
-        if (sessionFilter != null) {
-            values.put(ATTRIBUTE_FILTER, sessionFilter);
-        }
-        if (guard != null) {
-            values.put(ATTRIBUTE_GUARD, guard);
-        }
-        if (proxyHeader != null) {
-            values.put(ATTRIBUTE_PROXY_HEADER, proxyHeader);
-        }
-        return Map.copyOf(values);
-    }
-
-    /**
-     * Resolves peer address.
-     *
-     * @param channel     accepted channel supplying the transport peer address
-     * @param proxyHeader parsed PROXY header
-     * @return peer address
-     */
-    private Address peerAddress(final SocketChannel channel, final ProxyHeader proxyHeader) {
-        if (proxyHeader != null && proxyHeader.sourceAddress() != null) {
-            return proxyHeader.sourceAddress();
-        }
-        try {
-            final SocketAddress remote = channel.getRemoteAddress();
-            if (!(remote instanceof InetSocketAddress socket)) {
-                throw new ProtocolException("Accepted socket remote address must be InetSocketAddress");
-            }
-            return new Address(address.scheme(), socket.getHostString(), socket.getPort(), Symbol.SLASH);
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to resolve accepted socket peer address", e);
-        }
-    }
-
-    /**
-     * Resolves the peer address of an asynchronously accepted channel.
-     *
-     * @param channel     accepted asynchronous channel
-     * @param proxyHeader parsed PROXY header
-     * @return effective peer address
-     */
-    private Address peerAddress(final AioChannel channel, final ProxyHeader proxyHeader) {
-        if (proxyHeader != null && proxyHeader.sourceAddress() != null) {
-            return proxyHeader.sourceAddress();
-        }
-        final SocketAddress remote = channel.remote();
-        if (remote instanceof InetSocketAddress socket) {
-            return new Address(address.scheme(), socket.getHostString(), socket.getPort(), Symbol.SLASH);
-        }
-        throw new ProtocolException("Accepted AIO socket remote address must be InetSocketAddress: "
-                + (remote == null ? "null" : remote.getClass().getName()));
-    }
-
-    /**
-     * Reads and validates the numeric peer of a blocking accepted channel.
-     *
-     * @param channel accepted channel supplying the transport peer
-     */
-    private void checkPeer(final SocketChannel channel) {
-        try {
-            checkPeer(channel.getRemoteAddress());
-        } catch (final IOException exception) {
-            throw new ProtocolException("Unable to inspect accepted socket peer address", exception);
-        }
-    }
-
-    /**
-     * Reads the transport peer of a blocking channel before validating forwarded client metadata.
-     *
-     * @param channel accepted channel
-     * @param header  parsed PROXY protocol header, or {@code null}
-     */
-    private void checkProxyPeer(final SocketChannel channel, final ProxyHeader header) {
-        try {
-            checkProxyPeer(channel.getRemoteAddress(), header);
-        } catch (final IOException exception) {
-            throw new ProtocolException("Unable to inspect PROXY transport peer address", exception);
-        }
-    }
-
-    /**
-     * Validates an accepted transport peer before TLS setup, framing, or a user handler can run.
-     *
-     * @param remote numeric remote socket address reported by the accepted channel
-     */
-    private void checkPeer(final SocketAddress remote) {
-        if (addressPolicy == null) {
-            return;
-        }
-        if (!(remote instanceof InetSocketAddress socket) || socket.getAddress() == null) {
-            throw new ProtocolException("Accepted socket peer must provide a numeric internet address");
-        }
-        new AddressGuard(addressPolicy).checkPeer(socket.getAddress());
-    }
-
-    /**
-     * Validates a forwarded client address only when the transport peer belongs to an explicitly configured peer
-     * network.
-     *
-     * @param remote numeric transport peer
-     * @param header parsed PROXY protocol header, or {@code null}
-     */
-    private void checkProxyPeer(final SocketAddress remote, final ProxyHeader header) {
-        if (addressPolicy == null || header == null) {
-            return;
-        }
-        if (!(remote instanceof InetSocketAddress socket) || socket.getAddress() == null) {
-            throw new ProtocolException("PROXY transport peer must provide a numeric internet address");
-        }
-        final AddressGuard addressGuard = new AddressGuard(addressPolicy);
-        addressGuard.checkTrustedPeer(socket.getAddress());
-        if (header.sourceAddress() == null) {
-            return;
-        }
-        try {
-            final InetAddress source = InetAddress.getByName(header.sourceAddress().host());
-            addressGuard.checkPeer(source);
-        } catch (final UnknownHostException exception) {
-            throw new ProtocolException("PROXY source address must be numeric", exception);
-        }
-    }
-
-    /**
-     * Notifies the user listener after a session enters the registry.
-     *
-     * @param session newly registered session reported to the listener
-     */
-    private void notifySessionOpen(final SocketSession session) {
-        try {
-            sessionListener.open(session);
-        } catch (final RuntimeException e) {
-            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
-        }
-    }
-
-    /**
-     * Notifies the user listener after a session leaves the registry normally.
-     *
-     * @param session normally closed session reported to the listener
-     */
-    private void notifySessionClose(final SocketSession session) {
-        try {
-            sessionListener.close(session);
-        } catch (final RuntimeException e) {
-            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
-        }
-    }
-
-    /**
-     * Notifies the user listener after a failed session leaves the registry.
-     *
-     * @param session failed session reported to the listener
-     * @param cause   failure cause
-     */
-    private void notifySessionFailure(final SocketSession session, final Throwable cause) {
-        try {
-            sessionListener.failure(session, cause);
-        } catch (final RuntimeException e) {
-            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
-        }
-    }
-
-    /**
-     * Reports a setup failure for a connection that never became a session.
-     *
-     * @param cause setup failure
-     */
-    private void notifySetupFailure(final Throwable cause) {
-        runtime.emit(ObservationMarker.SOCKET_FAILED, cause);
-        try {
-            sessionListener.failure(null, cause);
-        } catch (final RuntimeException e) {
-            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
-        }
-    }
-
-    /**
-     * Reports a reader or user-handler failure without changing server state.
-     *
-     * @param session session whose reader or handler failed
-     * @param cause   failure cause
-     */
-    private void notifyHandlerFailure(final SocketSession session, final Throwable cause) {
-        try {
-            handler.failure(session, cause);
-        } catch (final RuntimeException e) {
-            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
+    private static void validateTlsPair(final TlsContext context, final TlsSettings settings) {
+        if ((context == null) != (settings == null)) {
+            throw new ValidateException("TLS context and settings must be configured together");
         }
     }
 
@@ -1230,13 +1230,11 @@ public class SocketServer implements Lifecycle {
         }
 
         /**
-         * Returns immutable destination metadata.
-         *
-         * @return destination metadata
+         * Closes the accepted asynchronous channel.
          */
         @Override
-        public Destination destination() {
-            return destination;
+        public void close() {
+            channel.close();
         }
 
         /**
@@ -1250,33 +1248,13 @@ public class SocketServer implements Lifecycle {
         }
 
         /**
-         * Returns the compatibility source view.
+         * Returns immutable destination metadata.
          *
-         * @return channel source
+         * @return destination metadata
          */
         @Override
-        public Source source() {
-            return channel.source();
-        }
-
-        /**
-         * Returns the compatibility sink view.
-         *
-         * @return channel sink
-         */
-        @Override
-        public Sink sink() {
-            return channel.sink();
-        }
-
-        /**
-         * Returns the transport lifecycle state.
-         *
-         * @return running while the channel is open, otherwise closed
-         */
-        @Override
-        public State state() {
-            return channel.opened() ? State.RUNNING : State.CLOSED;
+        public Destination destination() {
+            return destination;
         }
 
         /**
@@ -1300,11 +1278,33 @@ public class SocketServer implements Lifecycle {
         }
 
         /**
-         * Closes the accepted asynchronous channel.
+         * Returns the compatibility sink view.
+         *
+         * @return channel sink
          */
         @Override
-        public void close() {
-            channel.close();
+        public Sink sink() {
+            return channel.sink();
+        }
+
+        /**
+         * Returns the compatibility source view.
+         *
+         * @return channel source
+         */
+        @Override
+        public Source source() {
+            return channel.source();
+        }
+
+        /**
+         * Returns the transport lifecycle state.
+         *
+         * @return running while the channel is open, otherwise closed
+         */
+        @Override
+        public State state() {
+            return channel.opened() ? State.RUNNING : State.CLOSED;
         }
 
     }
@@ -1347,103 +1347,6 @@ public class SocketServer implements Lifecycle {
         }
 
         /**
-         * Installs the TLS conduit exactly once before its handshake begins.
-         *
-         * @param channel TLS conduit
-         */
-        private synchronized void secure(final TlsChannel channel) {
-            final TlsChannel current = require(channel, "Accepted TLS channel");
-            if (tls != null) {
-                current.close();
-                throw new StatefulException("Accepted connection already has TLS");
-            }
-            if (closed.get()) {
-                current.close();
-                throw new StatefulException("Accepted connection is closed");
-            }
-            tls = current;
-        }
-
-        /**
-         * Returns the ingress destination.
-         *
-         * @return destination associated with the accepted ingress
-         */
-        @Override
-        public Destination destination() {
-            return ingress.destination();
-        }
-
-        /**
-         * Returns the TLS plain-text boundary when configured, otherwise the raw ingress.
-         *
-         * @return active plaintext conduit for the accepted connection
-         */
-        @Override
-        public Conduit conduit() {
-            final TlsChannel current = tls;
-            return current == null ? ingress : current;
-        }
-
-        /**
-         * Returns the active protocol-layer source.
-         *
-         * @return source exposed by the active plaintext conduit
-         */
-        @Override
-        public Source source() {
-            return conduit().source();
-        }
-
-        /**
-         * Returns the active protocol-layer sink.
-         *
-         * @return sink exposed by the active plaintext conduit
-         */
-        @Override
-        public Sink sink() {
-            return conduit().sink();
-        }
-
-        /**
-         * Returns the accepted connection state.
-         *
-         * @return current lifecycle state of the accepted connection
-         */
-        @Override
-        public State state() {
-            if (closed.get()) {
-                return State.CLOSED;
-            }
-            final TlsChannel current = tls;
-            return current == null ? ingress.state() : current.state();
-        }
-
-        /**
-         * Returns whether every active layer remains open.
-         *
-         * @return true when healthy
-         */
-        @Override
-        public boolean healthy() {
-            if (closed.get() || !accepted.isOpen() || !ingress.healthy()) {
-                return false;
-            }
-            final TlsChannel current = tls;
-            return current == null || current.opened();
-        }
-
-        /**
-         * Returns whether this dedicated accepted connection is idle and reusable by its session.
-         *
-         * @return true when healthy
-         */
-        @Override
-        public boolean idle() {
-            return healthy();
-        }
-
-        /**
          * Closes TLS, ingress, and the accepted channel in that order exactly once.
          */
         @Override
@@ -1475,6 +1378,103 @@ public class SocketServer implements Lifecycle {
             }
         }
 
+        /**
+         * Returns the TLS plain-text boundary when configured, otherwise the raw ingress.
+         *
+         * @return active plaintext conduit for the accepted connection
+         */
+        @Override
+        public Conduit conduit() {
+            final TlsChannel current = tls;
+            return current == null ? ingress : current;
+        }
+
+        /**
+         * Returns the ingress destination.
+         *
+         * @return destination associated with the accepted ingress
+         */
+        @Override
+        public Destination destination() {
+            return ingress.destination();
+        }
+
+        /**
+         * Returns whether every active layer remains open.
+         *
+         * @return true when healthy
+         */
+        @Override
+        public boolean healthy() {
+            if (closed.get() || !accepted.isOpen() || !ingress.healthy()) {
+                return false;
+            }
+            final TlsChannel current = tls;
+            return current == null || current.opened();
+        }
+
+        /**
+         * Returns whether this dedicated accepted connection is idle and reusable by its session.
+         *
+         * @return true when healthy
+         */
+        @Override
+        public boolean idle() {
+            return healthy();
+        }
+
+        /**
+         * Returns the active protocol-layer sink.
+         *
+         * @return sink exposed by the active plaintext conduit
+         */
+        @Override
+        public Sink sink() {
+            return conduit().sink();
+        }
+
+        /**
+         * Returns the active protocol-layer source.
+         *
+         * @return source exposed by the active plaintext conduit
+         */
+        @Override
+        public Source source() {
+            return conduit().source();
+        }
+
+        /**
+         * Returns the accepted connection state.
+         *
+         * @return current lifecycle state of the accepted connection
+         */
+        @Override
+        public State state() {
+            if (closed.get()) {
+                return State.CLOSED;
+            }
+            final TlsChannel current = tls;
+            return current == null ? ingress.state() : current.state();
+        }
+
+        /**
+         * Installs the TLS conduit exactly once before its handshake begins.
+         *
+         * @param channel TLS conduit
+         */
+        private synchronized void secure(final TlsChannel channel) {
+            final TlsChannel current = require(channel, "Accepted TLS channel");
+            if (tls != null) {
+                current.close();
+                throw new StatefulException("Accepted connection already has TLS");
+            }
+            if (closed.get()) {
+                current.close();
+                throw new StatefulException("Accepted connection is closed");
+            }
+            tls = current;
+        }
+
     }
 
     /**
@@ -1504,17 +1504,6 @@ public class SocketServer implements Lifecycle {
         }
 
         /**
-         * Registers the opened session before forwarding the lifecycle callback.
-         *
-         * @param source newly opened session
-         */
-        @Override
-        public void open(final SocketSession source) {
-            server.runtime.register(source);
-            server.notifySessionOpen(source);
-        }
-
-        /**
          * Removes terminal ownership before forwarding the normal-close callback.
          *
          * @param source normally closed session
@@ -1535,6 +1524,17 @@ public class SocketServer implements Lifecycle {
         public void failure(final SocketSession source, final Throwable cause) {
             remove(source);
             server.notifySessionFailure(source, cause);
+        }
+
+        /**
+         * Registers the opened session before forwarding the lifecycle callback.
+         *
+         * @param source newly opened session
+         */
+        @Override
+        public void open(final SocketSession source) {
+            server.runtime.register(source);
+            server.notifySessionOpen(source);
         }
 
         /**
@@ -1592,16 +1592,6 @@ public class SocketServer implements Lifecycle {
         }
 
         /**
-         * Forwards an opened session to the configured consumer.
-         *
-         * @param source newly opened session
-         */
-        @Override
-        public void open(final SocketSession source) {
-            openHandler.accept(source);
-        }
-
-        /**
          * Forwards a session failure to the configured error consumer.
          *
          * @param source failed session
@@ -1612,12 +1602,20 @@ public class SocketServer implements Lifecycle {
             errorHandler.accept(cause);
         }
 
+        /**
+         * Forwards an opened session to the configured consumer.
+         *
+         * @param source newly opened session
+         */
+        @Override
+        public void open(final SocketSession source) {
+            openHandler.accept(source);
+        }
+
     }
 
     /**
      * Builder for socket servers.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 
@@ -1730,25 +1728,24 @@ public class SocketServer implements Lifecycle {
         }
 
         /**
-         * Validates host.
+         * Installs the server peer policy enforced immediately after every accept operation.
          *
-         * @param host bind host to validate
+         * @param addressPolicy non-null immutable peer policy
+         * @return this builder
          */
-        private static void validateHost(final String host) {
-            if (StringKit.isBlank(host) || StringKit.containsAny(host, Symbol.C_CR, Symbol.C_LF)) {
-                throw new ValidateException("Socket server host must be non-blank and single-line");
-            }
+        public Builder addressPolicy(final AddressPolicy addressPolicy) {
+            this.addressPolicy = require(addressPolicy, "Address policy");
+            return this;
         }
 
         /**
-         * Validates port.
+         * Sets listen backlog.
          *
-         * @param port bind port to validate
+         * @param value backlog
+         * @return this builder
          */
-        private static void validatePort(final int port) {
-            if (port < Normal._1 || port > Normal._65535) {
-                throw new ValidateException("Socket server port must be between 1 and 65535");
-            }
+        public Builder backlog(final int value) {
+            return socketOptions(socketOptions.toBuilder().backlog(value).build());
         }
 
         /**
@@ -1780,13 +1777,126 @@ public class SocketServer implements Lifecycle {
         }
 
         /**
-         * Sets listen backlog.
+         * Builds a socket server.
          *
-         * @param value backlog
+         * @return configured socket server in the initial state
+         */
+        public SocketServer build() {
+            if (address == null) {
+                throw new ValidateException("Socket server bind address must be set");
+            }
+            validateTlsPair(tlsContext, tlsSettings);
+            if (completionDriven && tlsContext != null) {
+                throw new ValidateException("Completion-driven Socket server does not support TLS");
+            }
+            return new SocketServer(this);
+        }
+
+        /**
+         * Adds a channel handler.
+         *
+         * @param channel channel value routed to the handler
+         * @param handler handler receiving messages for that channel
          * @return this builder
          */
-        public Builder backlog(final int value) {
-            return socketOptions(copySocketOptions().backlog(value).build());
+        public Builder channel(final String channel, final Handler handler) {
+            demuxer().channel(channel, handler);
+            return this;
+        }
+
+        /**
+         * Sets channel header.
+         *
+         * @param name header name
+         * @return this builder
+         */
+        public Builder channelHeader(final String name) {
+            demuxer().header(name);
+            return this;
+        }
+
+        /**
+         * Enables the completion-driven AIO transport for plain TCP Socket sessions.
+         *
+         * @return this builder
+         */
+        public Builder completionDriven() {
+            this.completionDriven = true;
+            return this;
+        }
+
+        /**
+         * Uses delimiter frame codec.
+         *
+         * @param delimiter byte sequence terminating each frame
+         * @return this builder
+         */
+        public Builder delimiterFrame(final byte[] delimiter) {
+            return frame(LineCodec.of(delimiter));
+        }
+
+        /**
+         * Sets fallback handler.
+         *
+         * @param handler handler receiving messages without a channel match
+         * @return this builder
+         */
+        public Builder fallback(final Handler handler) {
+            demuxer().fallback(handler);
+            return this;
+        }
+
+        /**
+         * Sets filter.
+         *
+         * @param filter optional server-level message filter
+         * @return this builder
+         */
+        public Builder filter(final Filter filter) {
+            this.filter = filter;
+            return this;
+        }
+
+        /**
+         * Uses fixed frame codec.
+         *
+         * @param length positive fixed frame length in bytes
+         * @return this builder
+         */
+        public Builder fixedFrame(final int length) {
+            return frame(FrameCodec.length(length));
+        }
+
+        /**
+         * Sets frame codec.
+         *
+         * @param codec codec used to delimit accepted-session messages
+         * @return this builder
+         */
+        public Builder frame(final FrameCodec codec) {
+            this.frameCodec = require(codec, "Frame codec");
+            return this;
+        }
+
+        /**
+         * Sets guard rule.
+         *
+         * @param guard optional rule validating opening and session messages
+         * @return this builder
+         */
+        public Builder guard(final GuardRule guard) {
+            this.guard = guard;
+            return this;
+        }
+
+        /**
+         * Sets idle timeout.
+         *
+         * @param timeout idle timeout
+         * @return this builder
+         */
+        public Builder idleTimeout(final Duration timeout) {
+            return socketOptions(socketOptions.toBuilder().idleTimeout(timeout).build());
         }
 
         /**
@@ -1796,7 +1906,147 @@ public class SocketServer implements Lifecycle {
          * @return this builder
          */
         public Builder ioThreads(final int value) {
-            return socketOptions(copySocketOptions().ioThreads(value).build());
+            return socketOptions(socketOptions.toBuilder().ioThreads(value).build());
+        }
+
+        /**
+         * Uses length-field frame codec.
+         *
+         * @return this builder
+         */
+        public Builder lengthFieldFrame() {
+            return frame(FrameCodec.lengthField());
+        }
+
+        /**
+         * Uses line frame codec.
+         *
+         * @return this builder
+         */
+        public Builder lineFrame() {
+            return frame(FrameCodec.line());
+        }
+
+        /**
+         * Sets server lifecycle listener.
+         *
+         * @param listener server lifecycle listener, or {@code null}
+         * @return this builder
+         */
+        public Builder listener(final Listener<? super SocketServer> listener) {
+            this.listener = listener;
+            return this;
+        }
+
+        /**
+         * Sets observer.
+         *
+         * @param observer observer receiving server and accepted-session events
+         * @return this builder
+         */
+        public Builder observe(final EventObserver observer) {
+            this.observer = observer == null ? EventObserver.noop() : observer;
+            return this;
+        }
+
+        /**
+         * Sets accepted session error handler.
+         *
+         * @param handler error handler
+         * @return this builder
+         */
+        public Builder onError(final ConsumerX<Throwable> handler) {
+            this.errorHandler = handler == null ? cause -> {
+            } : handler;
+            return composeSessionListener();
+        }
+
+        /**
+         * Sets message handler.
+         *
+         * @param handler handler receiving every accepted-session message, or {@code null} for no-op
+         * @return this builder
+         */
+        public Builder onMessage(final Handler handler) {
+            this.handler = handler == null ? Demuxer.noop() : handler;
+            this.demuxer = null;
+            return this;
+        }
+
+        /**
+         * Sets accepted session open handler.
+         *
+         * @param handler open handler
+         * @return this builder
+         */
+        public Builder onOpen(final ConsumerX<SocketSession> handler) {
+            this.openHandler = handler == null ? session -> {
+            } : handler;
+            return composeSessionListener();
+        }
+
+        /**
+         * Sets text handler.
+         *
+         * @param handler text handler
+         * @return this builder
+         */
+        public Builder onText(final ConsumerX<String> handler) {
+            this.demuxer = null;
+            this.handler = handler == null ? Demuxer.noop()
+                    : (session, message) -> handler.accept(message.payload().text(Charset.UTF_8));
+            return this;
+        }
+
+        /**
+         * Uses raw frame codec.
+         *
+         * @return this builder
+         */
+        public Builder rawFrame() {
+            return frame(FrameCodec.raw());
+        }
+
+        /**
+         * Sets read buffer size.
+         *
+         * @param size positive read-buffer size in bytes
+         * @return this builder
+         */
+        public Builder readBufferSize(final int size) {
+            return socketOptions(socketOptions.toBuilder().readBufferSize(size).build());
+        }
+
+        /**
+         * Sets channel resolver.
+         *
+         * @param resolver function deriving a channel value from each message
+         * @return this builder
+         */
+        public Builder resolver(final FunctionX<Message, String> resolver) {
+            demuxer().resolver(resolver);
+            return this;
+        }
+
+        /**
+         * Sets read buffer retention.
+         *
+         * @param retain retain flag
+         * @return this builder
+         */
+        public Builder retainReadBuffer(final boolean retain) {
+            return socketOptions(socketOptions.toBuilder().retainReadBuffer(retain).build());
+        }
+
+        /**
+         * Sets accepted session lifecycle listener.
+         *
+         * @param listener accepted-session lifecycle listener, or {@code null}
+         * @return this builder
+         */
+        public Builder sessionListener(final Listener<? super SocketSession> listener) {
+            this.sessionListener = listener;
+            return this;
         }
 
         /**
@@ -1811,6 +2061,15 @@ public class SocketServer implements Lifecycle {
         }
 
         /**
+         * Builds and starts a socket server.
+         *
+         * @return configured and running socket server
+         */
+        public SocketServer start() {
+            return build().start();
+        }
+
+        /**
          * Sets the unified timeout policy for accepted sessions, TLS, and shutdown.
          *
          * @param timeout timeout policy
@@ -1818,17 +2077,6 @@ public class SocketServer implements Lifecycle {
          */
         public Builder timeout(final Timeout timeout) {
             this.timeout = require(timeout, "Socket server timeout");
-            return this;
-        }
-
-        /**
-         * Installs the server peer policy enforced immediately after every accept operation.
-         *
-         * @param addressPolicy non-null immutable peer policy
-         * @return this builder
-         */
-        public Builder addressPolicy(final AddressPolicy addressPolicy) {
-            this.addressPolicy = require(addressPolicy, "Address policy");
             return this;
         }
 
@@ -1846,13 +2094,13 @@ public class SocketServer implements Lifecycle {
         }
 
         /**
-         * Sets read buffer size.
+         * Sets write chunk count.
          *
-         * @param size positive read-buffer size in bytes
+         * @param count positive retained write-chunk count hint
          * @return this builder
          */
-        public Builder readBufferSize(final int size) {
-            return socketOptions(copySocketOptions().readBufferSize(size).build());
+        public Builder writeChunkCount(final int count) {
+            return socketOptions(socketOptions.toBuilder().writeChunkCount(count).build());
         }
 
         /**
@@ -1862,297 +2110,7 @@ public class SocketServer implements Lifecycle {
          * @return this builder
          */
         public Builder writeChunkSize(final int size) {
-            return socketOptions(copySocketOptions().writeChunkSize(size).build());
-        }
-
-        /**
-         * Sets write chunk count.
-         *
-         * @param count positive retained write-chunk count hint
-         * @return this builder
-         */
-        public Builder writeChunkCount(final int count) {
-            return socketOptions(copySocketOptions().writeChunkCount(count).build());
-        }
-
-        /**
-         * Sets read buffer retention.
-         *
-         * @param retain retain flag
-         * @return this builder
-         */
-        public Builder retainReadBuffer(final boolean retain) {
-            return socketOptions(copySocketOptions().retainReadBuffer(retain).build());
-        }
-
-        /**
-         * Sets idle timeout.
-         *
-         * @param timeout idle timeout
-         * @return this builder
-         */
-        public Builder idleTimeout(final Duration timeout) {
-            return socketOptions(copySocketOptions().idleTimeout(timeout).build());
-        }
-
-        /**
-         * Enables the completion-driven AIO transport for plain TCP Socket sessions.
-         *
-         * @return this builder
-         */
-        public Builder completionDriven() {
-            this.completionDriven = true;
-            return this;
-        }
-
-        /**
-         * Sets frame codec.
-         *
-         * @param codec codec used to delimit accepted-session messages
-         * @return this builder
-         */
-        public Builder frame(final FrameCodec codec) {
-            this.frameCodec = require(codec, "Frame codec");
-            return this;
-        }
-
-        /**
-         * Uses line frame codec.
-         *
-         * @return this builder
-         */
-        public Builder lineFrame() {
-            return frame(FrameCodec.line());
-        }
-
-        /**
-         * Uses delimiter frame codec.
-         *
-         * @param delimiter byte sequence terminating each frame
-         * @return this builder
-         */
-        public Builder delimiterFrame(final byte[] delimiter) {
-            return frame(LineCodec.of(delimiter));
-        }
-
-        /**
-         * Uses fixed frame codec.
-         *
-         * @param length positive fixed frame length in bytes
-         * @return this builder
-         */
-        public Builder fixedFrame(final int length) {
-            return frame(FrameCodec.length(length));
-        }
-
-        /**
-         * Uses length-field frame codec.
-         *
-         * @return this builder
-         */
-        public Builder lengthFieldFrame() {
-            return frame(FrameCodec.lengthField());
-        }
-
-        /**
-         * Uses raw frame codec.
-         *
-         * @return this builder
-         */
-        public Builder rawFrame() {
-            return frame(FrameCodec.raw());
-        }
-
-        /**
-         * Sets message handler.
-         *
-         * @param handler handler receiving every accepted-session message, or {@code null} for no-op
-         * @return this builder
-         */
-        public Builder onMessage(final Handler handler) {
-            this.handler = handler == null ? Demuxer.noop() : handler;
-            this.demuxer = null;
-            return this;
-        }
-
-        /**
-         * Adds a channel handler.
-         *
-         * @param channel channel value routed to the handler
-         * @param handler handler receiving messages for that channel
-         * @return this builder
-         */
-        public Builder channel(final String channel, final Handler handler) {
-            demuxer().channel(channel, handler);
-            return this;
-        }
-
-        /**
-         * Sets fallback handler.
-         *
-         * @param handler handler receiving messages without a channel match
-         * @return this builder
-         */
-        public Builder fallback(final Handler handler) {
-            demuxer().fallback(handler);
-            return this;
-        }
-
-        /**
-         * Sets channel header.
-         *
-         * @param name header name
-         * @return this builder
-         */
-        public Builder channelHeader(final String name) {
-            demuxer().header(name);
-            return this;
-        }
-
-        /**
-         * Sets channel resolver.
-         *
-         * @param resolver function deriving a channel value from each message
-         * @return this builder
-         */
-        public Builder resolver(final FunctionX<Message, String> resolver) {
-            demuxer().resolver(resolver);
-            return this;
-        }
-
-        /**
-         * Sets text handler.
-         *
-         * @param handler text handler
-         * @return this builder
-         */
-        public Builder onText(final ConsumerX<String> handler) {
-            this.demuxer = null;
-            this.handler = handler == null ? Demuxer.noop()
-                    : (session, message) -> handler.accept(message.payload().text(Charset.UTF_8));
-            return this;
-        }
-
-        /**
-         * Sets accepted session open handler.
-         *
-         * @param handler open handler
-         * @return this builder
-         */
-        public Builder onOpen(final ConsumerX<SocketSession> handler) {
-            this.openHandler = handler == null ? session -> {
-            } : handler;
-            return composeSessionListener();
-        }
-
-        /**
-         * Sets accepted session error handler.
-         *
-         * @param handler error handler
-         * @return this builder
-         */
-        public Builder onError(final ConsumerX<Throwable> handler) {
-            this.errorHandler = handler == null ? cause -> {
-            } : handler;
-            return composeSessionListener();
-        }
-
-        /**
-         * Sets guard rule.
-         *
-         * @param guard optional rule validating opening and session messages
-         * @return this builder
-         */
-        public Builder guard(final GuardRule guard) {
-            this.guard = guard;
-            return this;
-        }
-
-        /**
-         * Sets filter.
-         *
-         * @param filter optional server-level message filter
-         * @return this builder
-         */
-        public Builder filter(final Filter filter) {
-            this.filter = filter;
-            return this;
-        }
-
-        /**
-         * Sets observer.
-         *
-         * @param observer observer receiving server and accepted-session events
-         * @return this builder
-         */
-        public Builder observe(final EventObserver observer) {
-            this.observer = observer == null ? EventObserver.noop() : observer;
-            return this;
-        }
-
-        /**
-         * Sets server lifecycle listener.
-         *
-         * @param listener server lifecycle listener, or {@code null}
-         * @return this builder
-         */
-        public Builder listener(final Listener<? super SocketServer> listener) {
-            this.listener = listener;
-            return this;
-        }
-
-        /**
-         * Sets accepted session lifecycle listener.
-         *
-         * @param listener accepted-session lifecycle listener, or {@code null}
-         * @return this builder
-         */
-        public Builder sessionListener(final Listener<? super SocketSession> listener) {
-            this.sessionListener = listener;
-            return this;
-        }
-
-        /**
-         * Builds a socket server.
-         *
-         * @return configured socket server in the initial state
-         */
-        public SocketServer build() {
-            if (address == null) {
-                throw new ValidateException("Socket server bind address must be set");
-            }
-            validateTlsPair(tlsContext, tlsSettings);
-            if (completionDriven && tlsContext != null) {
-                throw new ValidateException("Completion-driven Socket server does not support TLS");
-            }
-            return new SocketServer(this);
-        }
-
-        /**
-         * Builds and starts a socket server.
-         *
-         * @return configured and running socket server
-         */
-        public SocketServer start() {
-            return build().start();
-        }
-
-        /**
-         * Returns effective handler.
-         *
-         * @return configured direct handler or built channel demultiplexer
-         */
-        private Handler handler() {
-            return demuxer == null ? handler : demuxer.build();
-        }
-
-        /**
-         * Returns effective session listener.
-         *
-         * @return configured session listener or a no-op listener
-         */
-        private Listener<? super SocketSession> sessionListener() {
-            return sessionListener == null ? new NoopSessionListener() : sessionListener;
+            return socketOptions(socketOptions.toBuilder().writeChunkSize(size).build());
         }
 
         /**
@@ -2178,16 +2136,43 @@ public class SocketServer implements Lifecycle {
         }
 
         /**
-         * Copies socket options.
+         * Returns effective handler.
          *
-         * @return mutable builder initialized from the current socket options
+         * @return configured direct handler or built channel demultiplexer
          */
-        private SocketOptions.Builder copySocketOptions() {
-            return SocketOptions.builder().readBufferSize(socketOptions.readBufferSize())
-                    .writeChunkSize(socketOptions.writeChunkSize()).writeChunkCount(socketOptions.writeChunkCount())
-                    .backlog(socketOptions.backlog()).ioThreads(socketOptions.ioThreads())
-                    .socketOptions(socketOptions.socketOptions()).retainReadBuffer(socketOptions.retainReadBuffer())
-                    .idleTimeout(socketOptions.idleTimeout()).kcpWireVersion(socketOptions.kcpWireVersion());
+        private Handler handler() {
+            return demuxer == null ? handler : demuxer.build();
+        }
+
+        /**
+         * Returns effective session listener.
+         *
+         * @return configured session listener or a no-op listener
+         */
+        private Listener<? super SocketSession> sessionListener() {
+            return sessionListener == null ? new NoopSessionListener() : sessionListener;
+        }
+
+        /**
+         * Validates host.
+         *
+         * @param host bind host to validate
+         */
+        private static void validateHost(final String host) {
+            if (StringKit.isBlank(host) || StringKit.containsAny(host, Symbol.C_CR, Symbol.C_LF)) {
+                throw new ValidateException("Socket server host must be non-blank and single-line");
+            }
+        }
+
+        /**
+         * Validates port.
+         *
+         * @param port bind port to validate
+         */
+        private static void validatePort(final int port) {
+            if (port < Normal._1 || port > Normal._65535) {
+                throw new ValidateException("Socket server port must be between 1 and 65535");
+            }
         }
 
     }

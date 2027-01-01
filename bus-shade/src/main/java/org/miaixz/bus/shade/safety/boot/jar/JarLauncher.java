@@ -58,16 +58,6 @@ public class JarLauncher {
     }
 
     /**
-     * The main entry point for launching the JAR application with security features.
-     *
-     * @param args Command-line arguments.
-     * @throws Exception If an error occurs during application launch.
-     */
-    public static void main(String... args) throws Exception {
-        new JarLauncher(args).launch();
-    }
-
-    /**
      * Launches the JAR application using a custom {@link JarClassLoader} that supports encrypted resources. It
      * determines the main class from the JAR's manifest and invokes its {@code main} method.
      *
@@ -128,6 +118,16 @@ public class JarLauncher {
             Logger.error(false, "Shade", e, "Jar launcher failed: exception={}", e.getClass().getSimpleName());
             throw e;
         }
+    }
+
+    /**
+     * The main entry point for launching the JAR application with security features.
+     *
+     * @param args Command-line arguments.
+     * @throws Exception If an error occurs during application launch.
+     */
+    public static void main(String... args) throws Exception {
+        new JarLauncher(args).launch();
     }
 
 }

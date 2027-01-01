@@ -39,6 +39,38 @@ import org.miaixz.bus.health.unix.shared.jna.FreeBsdLibc;
 final class FreeBsdSensors extends AbstractSensors {
 
     /**
+     * Queries the cpu temperature.
+     *
+     * @return the query cpu temperature result
+     */
+    @Override
+    public double queryCpuTemperature() {
+        return queryKldloadCoretemp();
+    }
+
+    /**
+     * Queries the cpu voltage.
+     *
+     * @return the query cpu voltage result
+     */
+    @Override
+    public double queryCpuVoltage() {
+        // Nothing known on FreeBSD for this.
+        return 0d;
+    }
+
+    /**
+     * Queries the fan speeds.
+     *
+     * @return the query fan speeds result
+     */
+    @Override
+    public int[] queryFanSpeeds() {
+        // Nothing known on FreeBSD for this.
+        return Normal.EMPTY_INT_ARRAY;
+    }
+
+    /**
      * Queries the kldload coretemp.
      *
      * @return the query kldload coretemp result
@@ -57,38 +89,6 @@ final class FreeBsdSensors extends AbstractSensors {
             }
             return cpu > 0 ? sumTemp / cpu : Double.NaN;
         }
-    }
-
-    /**
-     * Queries the cpu temperature.
-     *
-     * @return the query cpu temperature result
-     */
-    @Override
-    public double queryCpuTemperature() {
-        return queryKldloadCoretemp();
-    }
-
-    /**
-     * Queries the fan speeds.
-     *
-     * @return the query fan speeds result
-     */
-    @Override
-    public int[] queryFanSpeeds() {
-        // Nothing known on FreeBSD for this.
-        return Normal.EMPTY_INT_ARRAY;
-    }
-
-    /**
-     * Queries the cpu voltage.
-     *
-     * @return the query cpu voltage result
-     */
-    @Override
-    public double queryCpuVoltage() {
-        // Nothing known on FreeBSD for this.
-        return 0d;
     }
 
 }

@@ -41,16 +41,6 @@ public class SamlConnector implements ProtocolConnector {
     }
 
     /**
-     * Returns the SAML protocol key that owns both registered drivers.
-     *
-     * @return SAML protocol key
-     */
-    @Override
-    public Protocol key() {
-        return Protocol.SAML;
-    }
-
-    /**
      * Binds the SAML client and server drivers as one removable registration.
      *
      * @param registry active Source registry
@@ -59,6 +49,16 @@ public class SamlConnector implements ProtocolConnector {
     public void connect(final ProtocolRegistry registry) {
         Assert.notNull(registry, "Source registry must not be null")
                 .bindAll(List.of(new SamlClientDriver(), new SamlServerDriver()));
+    }
+
+    /**
+     * Returns the SAML protocol key that owns both registered drivers.
+     *
+     * @return SAML protocol key
+     */
+    @Override
+    public Protocol key() {
+        return Protocol.SAML;
     }
 
 }

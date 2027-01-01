@@ -75,6 +75,15 @@ public class LineIterator extends ComputeIterator<String> implements IterableIte
     }
 
     /**
+     * Closes the underlying {@link BufferedReader}.
+     */
+    @Override
+    public void close() {
+        super.finish();
+        IoKit.closeQuietly(bufferedReader);
+    }
+
+    /**
      * Computes the next line to be returned by the iterator.
      *
      * @return The next valid line, or null if the end of the stream is reached.
@@ -96,15 +105,6 @@ public class LineIterator extends ComputeIterator<String> implements IterableIte
             close();
             throw new InternalException(ioe);
         }
-    }
-
-    /**
-     * Closes the underlying {@link BufferedReader}.
-     */
-    @Override
-    public void close() {
-        super.finish();
-        IoKit.closeQuietly(bufferedReader);
     }
 
     /**

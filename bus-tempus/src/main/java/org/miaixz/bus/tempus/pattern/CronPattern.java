@@ -25,7 +25,7 @@ import java.util.*;
 import org.miaixz.bus.core.center.date.Calendar;
 import org.miaixz.bus.core.center.date.Week;
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.xyz.CompareKit;
+import org.miaixz.bus.core.xyz.CollKit;
 import org.miaixz.bus.core.xyz.DateKit;
 import org.miaixz.bus.tempus.pattern.matcher.PatternMatcher;
 import org.miaixz.bus.tempus.pattern.parser.PatternParser;
@@ -101,24 +101,78 @@ public class CronPattern {
     }
 
     /**
-     * Parses a cron expression string into a {@link CronPattern} object.
+     * Checks if this CronPattern is equal to another object.
      *
-     * @param pattern The cron expression string.
-     * @return A new {@link CronPattern} instance.
+     * @param o the object to compare with
+     * @return {@code true} if the objects are equal, {@code false} otherwise
      */
-    public static CronPattern of(final String pattern) {
-        return new CronPattern(pattern);
+    @Override
+    public boolean equals(final Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        final CronPattern that = (CronPattern) o;
+        return Objects.equals(pattern, that.pattern);
     }
 
     /**
-     * Finds the first matching date after a given start date.
+     * Returns the hash code of this CronPattern.
      *
-     * @param pattern The cron pattern.
-     * @param start   The start date.
-     * @return The first matching {@link Date}.
+     * @return the hash code based on the pattern string
      */
-    public static Date nextDateAfter(final CronPattern pattern, final Date start) {
-        return DateKit.date(pattern.nextMatchAfter(Calendar.calendar(start)));
+    @Override
+    public int hashCode() {
+        return Objects.hash(pattern);
+    }
+
+    /**
+     * Checks if a given time matches the cron expression.
+     *
+     * @param millis        The time in milliseconds.
+     * @param isMatchSecond Whether to match the second field.
+     * @return {@code true} if the time matches, {@code false} otherwise.
+     */
+    public boolean match(final long millis, final boolean isMatchSecond) {
+        return match(TimeZone.getDefault(), millis, isMatchSecond);
+    }
+
+    /**
+     * Checks if a given time in a specific time zone matches the cron expression.
+     *
+     * @param timezone      The time zone.
+     * @param millis        The time in milliseconds.
+     * @param isMatchSecond Whether to match the second field.
+     * @return {@code true} if the time matches, {@code false} otherwise.
+     */
+    public boolean match(final TimeZone timezone, final long millis, final boolean isMatchSecond) {
+        final GregorianCalendar calendar = new GregorianCalendar(timezone);
+        calendar.setTimeInMillis(millis);
+        return match(calendar, isMatchSecond);
+    }
+
+    /**
+     * Checks if a given {@link java.util.Calendar} instance matches the cron expression.
+     *
+     * @param calendar      The calendar instance.
+     * @param isMatchSecond Whether to match the second field.
+     * @return {@code true} if the time matches, {@code false} otherwise.
+     */
+    public boolean match(final java.util.Calendar calendar, final boolean isMatchSecond) {
+        return match(getFields(calendar, isMatchSecond));
+    }
+
+    /**
+     * Checks if a given {@link LocalDateTime} instance matches the cron expression.
+     *
+     * @param dateTime      The {@link LocalDateTime} instance.
+     * @param isMatchSecond Whether to match the second field.
+     * @return {@code true} if the time matches, {@code false} otherwise.
+     */
+    public boolean match(final LocalDateTime dateTime, final boolean isMatchSecond) {
+        return match(getFields(dateTime, isMatchSecond));
     }
 
     /**
@@ -179,7 +233,7 @@ public class CronPattern {
         final List<Date> result = new ArrayList<>(count);
 
         java.util.Calendar calendar = pattern.nextMatchAfter(Calendar.calendar(start));
-        while (calendar.getTimeInMillis() < end) {
+        while (calendar != null && calendar.getTimeInMillis() < end) {
             result.add(DateKit.date(calendar));
             if (result.size() >= count) {
                 break;
@@ -188,6 +242,94 @@ public class CronPattern {
         }
 
         return result;
+    }
+
+    /**
+     * Finds the first matching date after a given start date.
+     *
+     * @param pattern The cron pattern.
+     * @param start   The start date.
+     * @return The first matching Date, or null if no future match exists.
+     */
+    public static Date nextDateAfter(final CronPattern pattern, final Date start) {
+        final java.util.Calendar next = pattern.nextMatchAfter(Calendar.calendar(start));
+        return next == null ? null : DateKit.date(next);
+    }
+
+    /**
+     * Starting from the specified timestamp, returns the next matching time. If the current time matches, returns
+     * directly.
+     *
+     * @param millis Timestamp
+     * @return Timestamp of the next matching time
+     */
+    public long nextMatch(long millis) {
+        return nextMatch(Calendar.calendar(millis)).getTimeInMillis();
+    }
+
+    /**
+     * Returns the next matching time. If the given time matches the pattern, the time itself is returned.
+     *
+     * @param calendar The calendar instance representing the start time.
+     * @return A new Calendar for the next matching time, or null if no valid future date exists.
+     */
+    public java.util.Calendar nextMatch(final java.util.Calendar calendar) {
+
+        final List<java.util.Calendar> nextMatches = new ArrayList<>(matchers.size());
+        for (final PatternMatcher matcher : matchers) {
+            final java.util.Calendar next = nextMatch(matcher, calendar);
+            if (null != next) {
+                nextMatches.add(next);
+            }
+        }
+        return CollKit.min(nextMatches);
+    }
+
+    /**
+     * Returns the next matching time after the given calendar time. If the given time already matches, it will find the
+     * next occurrence.
+     *
+     * @param calendar The calendar instance representing the start time.
+     * @return A new Calendar for the next matching time, or null if no valid future date exists.
+     */
+    public java.util.Calendar nextMatchAfter(java.util.Calendar calendar) {
+        // If the provided time already matches, add one second to find the *next* match.
+        if (match(calendar, true)) {
+            final java.util.Calendar newCalendar = java.util.Calendar.getInstance(calendar.getTimeZone());
+            newCalendar.setTimeInMillis(calendar.getTimeInMillis() + 1000);
+            calendar = newCalendar;
+        }
+
+        return nextMatch(calendar);
+    }
+
+    /**
+     * Starting from the current time, returns the next matching time. If the current time matches, returns directly.
+     *
+     * @return Timestamp of the next matching time
+     */
+    public long nextMatchFromNow() {
+        return nextMatch(java.util.Calendar.getInstance()).getTimeInMillis();
+    }
+
+    /**
+     * Parses a cron expression string into a {@link CronPattern} object.
+     *
+     * @param pattern The cron expression string.
+     * @return A new {@link CronPattern} instance.
+     */
+    public static CronPattern of(final String pattern) {
+        return new CronPattern(pattern);
+    }
+
+    /**
+     * Returns the string representation of this CronPattern.
+     *
+     * @return the cron pattern string
+     */
+    @Override
+    public String toString() {
+        return this.pattern;
     }
 
     /**
@@ -228,147 +370,6 @@ public class CronPattern {
     }
 
     /**
-     * Checks if a given time matches the cron expression.
-     *
-     * @param millis        The time in milliseconds.
-     * @param isMatchSecond Whether to match the second field.
-     * @return {@code true} if the time matches, {@code false} otherwise.
-     */
-    public boolean match(final long millis, final boolean isMatchSecond) {
-        return match(TimeZone.getDefault(), millis, isMatchSecond);
-    }
-
-    /**
-     * Checks if a given time in a specific time zone matches the cron expression.
-     *
-     * @param timezone      The time zone.
-     * @param millis        The time in milliseconds.
-     * @param isMatchSecond Whether to match the second field.
-     * @return {@code true} if the time matches, {@code false} otherwise.
-     */
-    public boolean match(final TimeZone timezone, final long millis, final boolean isMatchSecond) {
-        final GregorianCalendar calendar = new GregorianCalendar(timezone);
-        calendar.setTimeInMillis(millis);
-        return match(calendar, isMatchSecond);
-    }
-
-    /**
-     * Checks if a given {@link java.util.Calendar} instance matches the cron expression.
-     *
-     * @param calendar      The calendar instance.
-     * @param isMatchSecond Whether to match the second field.
-     * @return {@code true} if the time matches, {@code false} otherwise.
-     */
-    public boolean match(final java.util.Calendar calendar, final boolean isMatchSecond) {
-        return match(getFields(calendar, isMatchSecond));
-    }
-
-    /**
-     * Checks if a given {@link LocalDateTime} instance matches the cron expression.
-     *
-     * @param dateTime      The {@link LocalDateTime} instance.
-     * @param isMatchSecond Whether to match the second field.
-     * @return {@code true} if the time matches, {@code false} otherwise.
-     */
-    public boolean match(final LocalDateTime dateTime, final boolean isMatchSecond) {
-        return match(getFields(dateTime, isMatchSecond));
-    }
-
-    /**
-     * Starting from the current time, returns the next matching time. If the current time matches, returns directly.
-     *
-     * @return Timestamp of the next matching time
-     */
-    public long nextMatchFromNow() {
-        return nextMatch(java.util.Calendar.getInstance()).getTimeInMillis();
-    }
-
-    /**
-     * Returns the next matching time after the given calendar time. If the given time already matches, it will find the
-     * next occurrence.
-     *
-     * @param calendar The calendar instance representing the start time.
-     * @return A new {@link java.util.Calendar} instance for the next matching time.
-     */
-    public java.util.Calendar nextMatchAfter(java.util.Calendar calendar) {
-        // If the provided time already matches, add one second to find the *next* match.
-        if (match(calendar, true)) {
-            final java.util.Calendar newCalendar = java.util.Calendar.getInstance(calendar.getTimeZone());
-            newCalendar.setTimeInMillis(calendar.getTimeInMillis() + 1000);
-            calendar = newCalendar;
-        }
-
-        return nextMatch(calendar);
-    }
-
-    /**
-     * Starting from the specified timestamp, returns the next matching time. If the current time matches, returns
-     * directly.
-     *
-     * @param millis Timestamp
-     * @return Timestamp of the next matching time
-     */
-    public long nextMatch(long millis) {
-        return nextMatch(Calendar.calendar(millis)).getTimeInMillis();
-    }
-
-    /**
-     * Returns the next matching time. If the given time matches the pattern, the time itself is returned.
-     *
-     * @param calendar The calendar instance representing the start time.
-     * @return A new {@link java.util.Calendar} instance for the next matching time.
-     */
-    public java.util.Calendar nextMatch(final java.util.Calendar calendar) {
-        java.util.Calendar next = nextMatchAfter(getFields(calendar, true), calendar.getTimeZone());
-        if (match(next, true)) {
-            return next;
-        }
-
-        // If no match is found, advance to the beginning of the next day and try again.
-        next.set(java.util.Calendar.DAY_OF_MONTH, next.get(java.util.Calendar.DAY_OF_MONTH) + 1);
-        next = Calendar.beginOfDay(next);
-        return nextMatch(next);
-    }
-
-    /**
-     * Checks if this CronPattern is equal to another object.
-     *
-     * @param o the object to compare with
-     * @return {@code true} if the objects are equal, {@code false} otherwise
-     */
-    @Override
-    public boolean equals(final Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (o == null || getClass() != o.getClass()) {
-            return false;
-        }
-        final CronPattern that = (CronPattern) o;
-        return Objects.equals(pattern, that.pattern);
-    }
-
-    /**
-     * Returns the hash code of this CronPattern.
-     *
-     * @return the hash code based on the pattern string
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(pattern);
-    }
-
-    /**
-     * Returns the string representation of this CronPattern.
-     *
-     * @return the cron pattern string
-     */
-    @Override
-    public String toString() {
-        return this.pattern;
-    }
-
-    /**
      * Checks if the given time fields match any of the sub-patterns.
      *
      * @param fields The time fields: {second, minute, hour, dayOfMonth, month, dayOfWeek, year}.
@@ -384,24 +385,28 @@ public class CronPattern {
     }
 
     /**
-     * Gets the next earliest matching date and time from all sub-patterns.
+     * Finds the next valid match for one sub-pattern, including its day-of-week constraint.
      *
-     * @param values The time fields: {second, minute, hour, dayOfMonth, month, dayOfWeek, year}.
-     * @param zone   The time zone.
-     * @return A {@link java.util.Calendar} instance for the earliest next match, with milliseconds set to 0.
+     * @param matcher  the matcher for one sub-pattern
+     * @param calendar the inclusive search start, whose time zone is retained
+     * @return the next match with milliseconds set to zero, or null if no valid date exists
      */
-    private java.util.Calendar nextMatchAfter(final int[] values, final TimeZone zone) {
-        java.util.Calendar minMatch = null;
-        for (final PatternMatcher matcher : matchers) {
-            final java.util.Calendar nextMatch = matcher.nextMatchAfter(values, zone);
-            if (null == minMatch) {
-                minMatch = nextMatch;
-            } else {
-                minMatch = CompareKit.min(minMatch, nextMatch);
+    private static java.util.Calendar nextMatch(final PatternMatcher matcher, final java.util.Calendar calendar) {
+
+        final int maxYear = Math.max(calendar.get(java.util.Calendar.YEAR) + 40, Part.YEAR.getMax());
+
+        java.util.Calendar next = matcher.nextMatchAfter(getFields(calendar, true), calendar.getTimeZone());
+        while (null != next && !matcher.match(getFields(next, true))) {
+            if (next.get(java.util.Calendar.YEAR) > maxYear) {
+
+                return null;
             }
+
+            next.set(java.util.Calendar.DAY_OF_MONTH, next.get(java.util.Calendar.DAY_OF_MONTH) + 1);
+            next = Calendar.beginOfDay(next);
+            next = matcher.nextMatchAfter(getFields(next, true), next.getTimeZone());
         }
-        // Return the earliest match found.
-        return minMatch;
+        return next;
     }
 
 }

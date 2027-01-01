@@ -30,7 +30,6 @@ import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.wrapper.SimpleWrapper;
 import org.miaixz.bus.core.xyz.*;
-import org.miaixz.bus.crypto.Builder;
 import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.logger.Logger;
 
@@ -98,7 +97,7 @@ public class Digester extends SimpleWrapper<MessageDigest> implements Serializab
      * @param provider  The {@link Provider} to use. If {@code null}, {@link Holder} is used to find one.
      */
     public Digester(final String algorithm, final Provider provider) {
-        this(Builder.createMessageDigest(algorithm, provider));
+        this(Holder.createMessageDigest(algorithm, provider));
     }
 
     /**
@@ -108,60 +107,6 @@ public class Digester extends SimpleWrapper<MessageDigest> implements Serializab
      */
     public Digester(final MessageDigest messageDigest) {
         super(messageDigest);
-    }
-
-    /**
-     * Sets the salt content for the digester.
-     *
-     * @param salt The salt value as a byte array.
-     * @return This Digester instance.
-     */
-    public Digester setSalt(final byte[] salt) {
-        this.salt = salt;
-        return this;
-    }
-
-    /**
-     * Sets the position at which the salt is inserted into the data. This is only effective if a salt is present. The
-     * salt position refers to the index within the data byte array where the salt is inserted. For example:
-     *
-     * <pre>
-     * data: 0123456
-     * </pre>
-     * <p>
-     * If {@code saltPosition = 2}, the salt is inserted between '1' and '2', resulting in:
-     *
-     * <pre>
-     * data: 01[salt]23456
-     * </pre>
-     *
-     * @param saltPosition The position to insert the salt.
-     * @return This Digester instance.
-     */
-    public Digester setSaltPosition(final int saltPosition) {
-        this.saltPosition = saltPosition;
-        return this;
-    }
-
-    /**
-     * Sets the number of times the digest value should be computed (repeated hashing).
-     *
-     * @param digestCount The number of digest computations.
-     * @return This Digester instance.
-     */
-    public Digester setDigestCount(final int digestCount) {
-        this.digestCount = digestCount;
-        return this;
-    }
-
-    /**
-     * Resets the underlying {@link MessageDigest} to its initial state.
-     *
-     * @return This Digester instance.
-     */
-    public Digester reset() {
-        this.raw.reset();
-        return this;
     }
 
     /**
@@ -186,28 +131,6 @@ public class Digester extends SimpleWrapper<MessageDigest> implements Serializab
     }
 
     /**
-     * Generates a message digest for the given string data using the specified charset and returns it as a hexadecimal
-     * string.
-     *
-     * @param data    The string data to be digested.
-     * @param charset The character set to use for encoding the string.
-     * @return The hexadecimal string representation of the message digest.
-     */
-    public String digestHex(final String data, final java.nio.charset.Charset charset) {
-        return HexKit.encodeString(digest(data, charset));
-    }
-
-    /**
-     * Generates a message digest for the given string data using UTF-8 encoding and returns it as a hexadecimal string.
-     *
-     * @param data The string data to be digested.
-     * @return The hexadecimal string representation of the message digest.
-     */
-    public String digestHex(final String data) {
-        return digestHex(data, Charset.UTF_8);
-    }
-
-    /**
      * Generates a message digest for the given file. Uses a default buffer size of {@link Normal#_8192}.
      *
      * @param file The file to be digested.
@@ -222,18 +145,6 @@ public class Digester extends SimpleWrapper<MessageDigest> implements Serializab
         } finally {
             IoKit.closeQuietly(in);
         }
-    }
-
-    /**
-     * Generates a message digest for the given file and returns it as a hexadecimal string. Uses a default buffer size
-     * of {@link Normal#_8192}.
-     *
-     * @param file The file to be digested.
-     * @return The hexadecimal string representation of the message digest.
-     * @throws CryptoException if an I/O error occurs during file reading.
-     */
-    public String digestHex(final File file) {
-        return HexKit.encodeString(digest(file));
     }
 
     /**
@@ -266,16 +177,6 @@ public class Digester extends SimpleWrapper<MessageDigest> implements Serializab
     }
 
     /**
-     * Generates a message digest for the given byte array data and returns it as a hexadecimal string.
-     *
-     * @param data The byte array data to be digested.
-     * @return The hexadecimal string representation of the message digest.
-     */
-    public String digestHex(final byte[] data) {
-        return HexKit.encodeString(digest(data));
-    }
-
-    /**
      * Generates a message digest for the data from the given input stream. Uses a default buffer size of
      * {@link Normal#_8192}.
      *
@@ -285,18 +186,6 @@ public class Digester extends SimpleWrapper<MessageDigest> implements Serializab
      */
     public byte[] digest(final InputStream data) {
         return digest(data, Normal._8192);
-    }
-
-    /**
-     * Generates a message digest for the data from the given input stream and returns it as a hexadecimal string. Uses
-     * a default buffer size of {@link Normal#_8192}.
-     *
-     * @param data The {@link InputStream} containing the data to be digested.
-     * @return The hexadecimal string representation of the message digest.
-     * @throws InternalException if an I/O error occurs during stream reading.
-     */
-    public String digestHex(final InputStream data) {
-        return HexKit.encodeString(digest(data));
     }
 
     /**
@@ -336,6 +225,62 @@ public class Digester extends SimpleWrapper<MessageDigest> implements Serializab
     }
 
     /**
+     * Generates a message digest for the given string data using the specified charset and returns it as a hexadecimal
+     * string.
+     *
+     * @param data    The string data to be digested.
+     * @param charset The character set to use for encoding the string.
+     * @return The hexadecimal string representation of the message digest.
+     */
+    public String digestHex(final String data, final java.nio.charset.Charset charset) {
+        return HexKit.encodeString(digest(data, charset));
+    }
+
+    /**
+     * Generates a message digest for the given string data using UTF-8 encoding and returns it as a hexadecimal string.
+     *
+     * @param data The string data to be digested.
+     * @return The hexadecimal string representation of the message digest.
+     */
+    public String digestHex(final String data) {
+        return digestHex(data, Charset.UTF_8);
+    }
+
+    /**
+     * Generates a message digest for the given file and returns it as a hexadecimal string. Uses a default buffer size
+     * of {@link Normal#_8192}.
+     *
+     * @param file The file to be digested.
+     * @return The hexadecimal string representation of the message digest.
+     * @throws CryptoException if an I/O error occurs during file reading.
+     */
+    public String digestHex(final File file) {
+        return HexKit.encodeString(digest(file));
+    }
+
+    /**
+     * Generates a message digest for the given byte array data and returns it as a hexadecimal string.
+     *
+     * @param data The byte array data to be digested.
+     * @return The hexadecimal string representation of the message digest.
+     */
+    public String digestHex(final byte[] data) {
+        return HexKit.encodeString(digest(data));
+    }
+
+    /**
+     * Generates a message digest for the data from the given input stream and returns it as a hexadecimal string. Uses
+     * a default buffer size of {@link Normal#_8192}.
+     *
+     * @param data The {@link InputStream} containing the data to be digested.
+     * @return The hexadecimal string representation of the message digest.
+     * @throws InternalException if an I/O error occurs during stream reading.
+     */
+    public String digestHex(final InputStream data) {
+        return HexKit.encodeString(digest(data));
+    }
+
+    /**
      * Generates a message digest for the data from the given input stream with a specified buffer length and returns it
      * as a hexadecimal string.
      *
@@ -356,6 +301,60 @@ public class Digester extends SimpleWrapper<MessageDigest> implements Serializab
      */
     public int getDigestLength() {
         return this.raw.getDigestLength();
+    }
+
+    /**
+     * Resets the underlying {@link MessageDigest} to its initial state.
+     *
+     * @return This Digester instance.
+     */
+    public Digester reset() {
+        this.raw.reset();
+        return this;
+    }
+
+    /**
+     * Sets the number of times the digest value should be computed (repeated hashing).
+     *
+     * @param digestCount The number of digest computations.
+     * @return This Digester instance.
+     */
+    public Digester setDigestCount(final int digestCount) {
+        this.digestCount = digestCount;
+        return this;
+    }
+
+    /**
+     * Sets the salt content for the digester.
+     *
+     * @param salt The salt value as a byte array.
+     * @return This Digester instance.
+     */
+    public Digester setSalt(final byte[] salt) {
+        this.salt = salt;
+        return this;
+    }
+
+    /**
+     * Sets the position at which the salt is inserted into the data. This is only effective if a salt is present. The
+     * salt position refers to the index within the data byte array where the salt is inserted. For example:
+     *
+     * <pre>
+     * data: 0123456
+     * </pre>
+     * <p>
+     * If {@code saltPosition = 2}, the salt is inserted between '1' and '2', resulting in:
+     *
+     * <pre>
+     * data: 01[salt]23456
+     * </pre>
+     *
+     * @param saltPosition The position to insert the salt.
+     * @return This Digester instance.
+     */
+    public Digester setSaltPosition(final int saltPosition) {
+        this.saltPosition = saltPosition;
+        return this;
     }
 
     /**

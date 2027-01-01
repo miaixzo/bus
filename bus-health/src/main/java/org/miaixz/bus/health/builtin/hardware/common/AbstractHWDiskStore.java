@@ -87,13 +87,13 @@ public abstract class AbstractHWDiskStore implements HWDiskStore {
     }
 
     /**
-     * Returns the name.
+     * Returns the disk type.
      *
-     * @return the get name result
+     * @return the get disk type result
      */
     @Override
-    public String getName() {
-        return this.name;
+    public String getDiskType() {
+        return this.diskType;
     }
 
     /**
@@ -104,6 +104,16 @@ public abstract class AbstractHWDiskStore implements HWDiskStore {
     @Override
     public String getModel() {
         return this.model;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return this.name;
     }
 
     /**
@@ -124,16 +134,6 @@ public abstract class AbstractHWDiskStore implements HWDiskStore {
     @Override
     public long getSize() {
         return this.size;
-    }
-
-    /**
-     * Returns the disk type.
-     *
-     * @return the get disk type result
-     */
-    @Override
-    public String getDiskType() {
-        return this.diskType;
     }
 
     /**

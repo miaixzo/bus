@@ -28,7 +28,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the MLLPConnection type.
+ * Exchanges framed HL7 messages over a socket using MLLP release 1 or release 2 acknowledgments.
  *
  * @author Kimi Liu
  */
@@ -115,12 +115,38 @@ public class MLLPConnection implements Closeable {
     }
 
     /**
+     * Executes the close operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void close() throws IOException {
+        sock.close();
+    }
+
+    /**
      * Gets the socket.
      *
      * @return the socket.
      */
     public Socket getSocket() {
         return sock;
+    }
+
+    /**
+     * Reads the message.
+     *
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public byte[] readMessage() throws IOException {
+        byte[] b = mllpIn.readMessage();
+        if (b != null) {
+            log("{} >> {}", b, 0, b.length);
+            if (mllpRelease == MLLPRelease.MLLP2)
+                writeACK();
+        }
+        return b;
     }
 
     /**
@@ -146,57 +172,6 @@ public class MLLPConnection implements Closeable {
         mllpOut.writeMessage(b, off, len);
         if (mllpRelease == MLLPRelease.MLLP2)
             readACK();
-    }
-
-    /**
-     * Reads the message.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public byte[] readMessage() throws IOException {
-        byte[] b = mllpIn.readMessage();
-        if (b != null) {
-            log("{} >> {}", b, 0, b.length);
-            if (mllpRelease == MLLPRelease.MLLP2)
-                writeACK();
-        }
-        return b;
-    }
-
-    /**
-     * Writes the ack.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void writeACK() throws IOException {
-        Logger.debug(false, "Image", "HL7 ACK sent: protocol=hl7, socket={}", sock);
-        mllpOut.write(ACK);
-        mllpOut.finish();
-    }
-
-    /**
-     * Reads the ack.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void readACK() throws IOException {
-        byte[] b = mllpIn.readMessage();
-        if (b == null)
-            throw new IOException("Connection closed by receiver");
-        if (b.length == 1) {
-            switch (b[0]) {
-                case ACK:
-                    Logger.debug(false, "Image", "HL7 ACK received: protocol=hl7, socket={}", sock);
-                    return;
-
-                case NAK:
-                    Logger.info(false, "Image", "HL7 NAK received: protocol=hl7, socket={}", sock);
-                    throw new IOException("NAK received");
-            }
-        }
-        Logger.info(false, "Image", "HL7 acknowledgment invalid: protocol=hl7, socket={}, bytes={}", sock, b.length);
-        throw new IOException("<ACK> or <NAK> expected, but received " + b.length + " bytes");
     }
 
     /**
@@ -232,13 +207,38 @@ public class MLLPConnection implements Closeable {
     }
 
     /**
-     * Executes the close operation.
+     * Reads the ack.
      *
      * @throws IOException if the operation cannot be completed.
      */
-    @Override
-    public void close() throws IOException {
-        sock.close();
+    private void readACK() throws IOException {
+        byte[] b = mllpIn.readMessage();
+        if (b == null)
+            throw new IOException("Connection closed by receiver");
+        if (b.length == 1) {
+            switch (b[0]) {
+                case ACK:
+                    Logger.debug(false, "Image", "HL7 ACK received: protocol=hl7, socket={}", sock);
+                    return;
+
+                case NAK:
+                    Logger.info(false, "Image", "HL7 NAK received: protocol=hl7, socket={}", sock);
+                    throw new IOException("NAK received");
+            }
+        }
+        Logger.info(false, "Image", "HL7 acknowledgment invalid: protocol=hl7, socket={}, bytes={}", sock, b.length);
+        throw new IOException("<ACK> or <NAK> expected, but received " + b.length + " bytes");
+    }
+
+    /**
+     * Writes the ack.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void writeACK() throws IOException {
+        Logger.debug(false, "Image", "HL7 ACK sent: protocol=hl7, socket={}", sock);
+        mllpOut.write(ACK);
+        mllpOut.finish();
     }
 
 }

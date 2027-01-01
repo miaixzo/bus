@@ -27,37 +27,12 @@ package org.miaixz.bus.core;
 public interface Lifecycle {
 
     /**
-     * Returns the current externally observable lifecycle state.
-     *
-     * @return lifecycle state
-     */
-    State state();
-
-    /**
      * Returns whether the component is currently executing or available.
      *
      * @return {@code true} when active
      */
     default boolean active() {
         return state().active();
-    }
-
-    /**
-     * Returns whether the component completed or closed normally.
-     *
-     * @return {@code true} after successful termination
-     */
-    default boolean successful() {
-        return state().successful();
-    }
-
-    /**
-     * Returns whether no further lifecycle progress is expected.
-     *
-     * @return {@code true} in a terminal state
-     */
-    default boolean terminal() {
-        return state().terminal();
     }
 
     /**
@@ -76,6 +51,31 @@ public interface Lifecycle {
      */
     default boolean failed() {
         return state().failed();
+    }
+
+    /**
+     * Returns the current externally observable lifecycle state.
+     *
+     * @return lifecycle state
+     */
+    State state();
+
+    /**
+     * Returns whether the component completed or closed normally.
+     *
+     * @return {@code true} after successful termination
+     */
+    default boolean successful() {
+        return state().successful();
+    }
+
+    /**
+     * Returns whether no further lifecycle progress is expected.
+     *
+     * @return {@code true} in a terminal state
+     */
+    default boolean terminal() {
+        return state().terminal();
     }
 
     /**
@@ -143,6 +143,24 @@ public interface Lifecycle {
         }
 
         /**
+         * Returns whether the lifecycle ended through cancellation.
+         *
+         * @return {@code true} for {@link #CANCELLED}
+         */
+        public boolean cancelled() {
+            return this == CANCELLED;
+        }
+
+        /**
+         * Returns whether the lifecycle ended through failure.
+         *
+         * @return {@code true} for {@link #FAILED}
+         */
+        public boolean failed() {
+            return this == FAILED;
+        }
+
+        /**
          * Returns whether the component completed or closed normally.
          *
          * @return {@code true} for {@link #COMPLETED} or {@link #CLOSED}
@@ -161,24 +179,6 @@ public interface Lifecycle {
                 case COMPLETED, CLOSED, CANCELLED, FAILED -> true;
                 default -> false;
             };
-        }
-
-        /**
-         * Returns whether the lifecycle ended through cancellation.
-         *
-         * @return {@code true} for {@link #CANCELLED}
-         */
-        public boolean cancelled() {
-            return this == CANCELLED;
-        }
-
-        /**
-         * Returns whether the lifecycle ended through failure.
-         *
-         * @return {@code true} for {@link #FAILED}
-         */
-        public boolean failed() {
-            return this == FAILED;
         }
 
     }

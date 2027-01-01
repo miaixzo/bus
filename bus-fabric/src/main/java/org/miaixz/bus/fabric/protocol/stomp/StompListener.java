@@ -41,6 +41,37 @@ public abstract class StompListener implements Listener<StompSession> {
     }
 
     /**
+     * Bridges the shared close callback to the STOMP disconnected callback.
+     *
+     * @param source STOMP session forwarded unchanged to {@link #disconnected(StompSession)}
+     */
+    @Override
+    public void close(final StompSession source) {
+        disconnected(source);
+    }
+
+    /**
+     * Bridges the shared failure callback to the STOMP error callback.
+     *
+     * @param source STOMP session forwarded unchanged to {@link #error(StompSession, Throwable)}
+     * @param cause  failure forwarded unchanged to {@link #error(StompSession, Throwable)}
+     */
+    @Override
+    public void failure(final StompSession source, final Throwable cause) {
+        error(source, cause);
+    }
+
+    /**
+     * Bridges the shared open callback to the STOMP connected callback.
+     *
+     * @param source STOMP session forwarded unchanged to {@link #connected(StompSession)}
+     */
+    @Override
+    public void open(final StompSession source) {
+        connected(source);
+    }
+
+    /**
      * Handles a successfully established STOMP session.
      *
      * @param session STOMP session that completed its connection handshake
@@ -66,37 +97,6 @@ public abstract class StompListener implements Listener<StompSession> {
      */
     public void error(final StompSession session, final Throwable cause) {
         // Default listener intentionally performs no action.
-    }
-
-    /**
-     * Bridges the shared open callback to the STOMP connected callback.
-     *
-     * @param source STOMP session forwarded unchanged to {@link #connected(StompSession)}
-     */
-    @Override
-    public void open(final StompSession source) {
-        connected(source);
-    }
-
-    /**
-     * Bridges the shared close callback to the STOMP disconnected callback.
-     *
-     * @param source STOMP session forwarded unchanged to {@link #disconnected(StompSession)}
-     */
-    @Override
-    public void close(final StompSession source) {
-        disconnected(source);
-    }
-
-    /**
-     * Bridges the shared failure callback to the STOMP error callback.
-     *
-     * @param source STOMP session forwarded unchanged to {@link #error(StompSession, Throwable)}
-     * @param cause  failure forwarded unchanged to {@link #error(StompSession, Throwable)}
-     */
-    @Override
-    public void failure(final StompSession source, final Throwable cause) {
-        error(source, cause);
     }
 
 }

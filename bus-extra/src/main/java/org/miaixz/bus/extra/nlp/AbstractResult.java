@@ -40,15 +40,6 @@ public abstract class AbstractResult extends ComputeIterator<NLPWord> implements
     }
 
     /**
-     * Retrieves the next word from the word segmentation result. This method should be implemented by subclasses to
-     * provide the logic for fetching the next {@link NLPWord}. Returns {@code null} when there are no more words to be
-     * processed.
-     *
-     * @return The next {@link NLPWord} in the sequence, or {@code null} if the iteration has no more elements.
-     */
-    protected abstract NLPWord nextWord();
-
-    /**
      * Computes the next element in the iteration. This method is called by {@link ComputeIterator} to get the next
      * word. It delegates to the abstract {@link #nextWord()} method.
      *
@@ -58,5 +49,14 @@ public abstract class AbstractResult extends ComputeIterator<NLPWord> implements
     protected NLPWord computeNext() {
         return nextWord();
     }
+
+    /**
+     * Retrieves the next word from the word segmentation result. This method should be implemented by subclasses to
+     * provide the logic for fetching the next {@link NLPWord}. Returns {@code null} when there are no more words to be
+     * processed.
+     *
+     * @return The next {@link NLPWord} in the sequence, or {@code null} if the iteration has no more elements.
+     */
+    protected abstract NLPWord nextWord();
 
 }

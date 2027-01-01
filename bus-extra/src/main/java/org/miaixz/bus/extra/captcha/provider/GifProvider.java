@@ -122,59 +122,6 @@ public class GifProvider extends AbstractProvider {
     }
 
     /**
-     * Sets the image's color quantization (conversion quality to the maximum 256 colors allowed by the GIF
-     * specification). Lower values (minimum = 1) produce better colors but are significantly slower to process. 10 is
-     * the default and produces good colors at a reasonable speed. Values greater than 20 do not produce significant
-     * improvements in speed.
-     *
-     * @param quality greater than 1.
-     * @return this
-     */
-    public GifProvider setQuality(int quality) {
-        if (quality < 1) {
-            quality = 1;
-        }
-        this.quality = quality;
-        return this;
-    }
-
-    /**
-     * Sets the number of times the GIF frames should be played. The default is 0, which means an infinite loop. Must be
-     * called before the first image is added.
-     *
-     * @param repeat must be greater than or equal to 0.
-     * @return this
-     */
-    public GifProvider setRepeat(final int repeat) {
-        if (repeat >= 0) {
-            this.repeat = repeat;
-        }
-        return this;
-    }
-
-    /**
-     * Sets the maximum color range.
-     *
-     * @param maxColor the color.
-     * @return this
-     */
-    public GifProvider setMaxColor(final int maxColor) {
-        this.maxColor = maxColor;
-        return this;
-    }
-
-    /**
-     * Sets the minimum color range.
-     *
-     * @param minColor the color.
-     * @return this
-     */
-    public GifProvider setMinColor(final int minColor) {
-        this.minColor = minColor;
-        return this;
-    }
-
-    /**
      * Creates an animated GIF CAPTCHA with multiple frames. Each frame displays one character of the code with
      * different transparency and color variations for visual appeal.
      */
@@ -215,6 +162,101 @@ public class GifProvider extends AbstractProvider {
     protected Image createImage(final String code) {
         // This method is not used in the GIF provider as the image is created in the create() method.
         return null;
+    }
+
+    /**
+     * Sets the maximum color range.
+     *
+     * @param maxColor the color.
+     * @return this
+     */
+    public GifProvider setMaxColor(final int maxColor) {
+        this.maxColor = maxColor;
+        return this;
+    }
+
+    /**
+     * Sets the minimum color range.
+     *
+     * @param minColor the color.
+     * @return this
+     */
+    public GifProvider setMinColor(final int minColor) {
+        this.minColor = minColor;
+        return this;
+    }
+
+    /**
+     * Sets the image's color quantization (conversion quality to the maximum 256 colors allowed by the GIF
+     * specification). Lower values (minimum = 1) produce better colors but are significantly slower to process. 10 is
+     * the default and produces good colors at a reasonable speed. Values greater than 20 do not produce significant
+     * improvements in speed.
+     *
+     * @param quality greater than 1.
+     * @return this
+     */
+    public GifProvider setQuality(int quality) {
+        if (quality < 1) {
+            quality = 1;
+        }
+        this.quality = quality;
+        return this;
+    }
+
+    /**
+     * Sets the number of times the GIF frames should be played. The default is 0, which means an infinite loop. Must be
+     * called before the first image is added.
+     *
+     * @param repeat must be greater than or equal to 0.
+     * @return this
+     */
+    public GifProvider setRepeat(final int repeat) {
+        if (repeat >= 0) {
+            this.repeat = repeat;
+        }
+        return this;
+    }
+
+    /**
+     * Gets the transparency, from 0 to 1, and automatically calculates the step.
+     *
+     * @param v The total number of characters.
+     * @param i The current frame index.
+     * @param j The current character index.
+     * @return float transparency
+     */
+    private float getAlpha(final int v, final int i, final int j) {
+        final int num = i + j;
+        final float r = (float) 1 / v;
+        final float s = (v + 1) * r;
+        return num > v ? (num * r - s) : num * r;
+    }
+
+    /**
+     * Gets a random color within a given range.
+     *
+     * @param min The minimum color value.
+     * @param max The maximum color value.
+     * @return A random color.
+     */
+    private Color getRandomColor(int min, int max) {
+        if (min > 255) {
+            min = 255;
+        }
+        if (max > 255) {
+            max = 255;
+        }
+        if (min < 0) {
+            min = 0;
+        }
+        if (max < 0) {
+            max = 0;
+        }
+        if (min > max) {
+            min = 0;
+            max = 255;
+        }
+        return new Color(RandomKit.randomInt(min, max), RandomKit.randomInt(min, max), RandomKit.randomInt(min, max));
     }
 
     /**
@@ -262,48 +304,6 @@ public class GifProvider extends AbstractProvider {
             g2d.dispose();
         }
         return image;
-    }
-
-    /**
-     * Gets the transparency, from 0 to 1, and automatically calculates the step.
-     *
-     * @param v The total number of characters.
-     * @param i The current frame index.
-     * @param j The current character index.
-     * @return float transparency
-     */
-    private float getAlpha(final int v, final int i, final int j) {
-        final int num = i + j;
-        final float r = (float) 1 / v;
-        final float s = (v + 1) * r;
-        return num > v ? (num * r - s) : num * r;
-    }
-
-    /**
-     * Gets a random color within a given range.
-     *
-     * @param min The minimum color value.
-     * @param max The maximum color value.
-     * @return A random color.
-     */
-    private Color getRandomColor(int min, int max) {
-        if (min > 255) {
-            min = 255;
-        }
-        if (max > 255) {
-            max = 255;
-        }
-        if (min < 0) {
-            min = 0;
-        }
-        if (max < 0) {
-            max = 0;
-        }
-        if (min > max) {
-            min = 0;
-            max = 255;
-        }
-        return new Color(RandomKit.randomInt(min, max), RandomKit.randomInt(min, max), RandomKit.randomInt(min, max));
     }
 
 }

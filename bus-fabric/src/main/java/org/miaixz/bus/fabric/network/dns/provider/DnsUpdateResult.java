@@ -79,21 +79,21 @@ public class DnsUpdateResult {
     }
 
     /**
-     * Creates a refused update result.
-     *
-     * @return refused update result
-     */
-    public static DnsUpdateResult refused() {
-        return new DnsUpdateResult(REFUSED, null);
-    }
-
-    /**
      * Creates a failed update result.
      *
      * @return failed update result
      */
     public static DnsUpdateResult failed() {
         return new DnsUpdateResult(SERVFAIL, null);
+    }
+
+    /**
+     * Creates a refused update result.
+     *
+     * @return refused update result
+     */
+    public static DnsUpdateResult refused() {
+        return new DnsUpdateResult(REFUSED, null);
     }
 
     /**

@@ -75,19 +75,13 @@ public record Attribute(String name, Optional<String> nameFormat, Optional<Strin
     }
 
     /**
-     * Normalizes an optional non-empty XML attribute.
+     * Returns defensive copies of all AttributeValue XML elements.
      *
-     * @param value optional XML attribute lexical value
-     * @param label diagnostic attribute label
-     * @return normalized optional attribute value
+     * @return immutable list of copied XML elements
      */
-    private static Optional<String> text(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String actual = value.getOrNull();
-        if (actual != null) {
-            Assert.notEmpty(actual, label + " must not be empty");
-        }
-        return Optional.ofNullable(actual);
+    @Override
+    public List<byte[]> values() {
+        return elements(values);
     }
 
     /**
@@ -126,13 +120,19 @@ public record Attribute(String name, Optional<String> nameFormat, Optional<Strin
     }
 
     /**
-     * Returns defensive copies of all AttributeValue XML elements.
+     * Normalizes an optional non-empty XML attribute.
      *
-     * @return immutable list of copied XML elements
+     * @param value optional XML attribute lexical value
+     * @param label diagnostic attribute label
+     * @return normalized optional attribute value
      */
-    @Override
-    public List<byte[]> values() {
-        return elements(values);
+    private static Optional<String> text(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String actual = value.getOrNull();
+        if (actual != null) {
+            Assert.notEmpty(actual, label + " must not be empty");
+        }
+        return Optional.ofNullable(actual);
     }
 
 }

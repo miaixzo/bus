@@ -81,6 +81,20 @@ public class GenericBuilder<T> implements Builder<T> {
     }
 
     /**
+     * Builds the final object by getting an instance from the supplier and applying all the registered modification
+     * steps.
+     *
+     * @return The constructed or modified target object.
+     */
+    @Override
+    public T build() {
+        final T value = instant.get();
+        modifiers.forEach(modifier -> modifier.accept(value));
+        modifiers.clear();
+        return value;
+    }
+
+    /**
      * Creates a new {@code GenericBuilder} with a supplier for the target object.
      *
      * @param instant The supplier (e.g., a constructor reference like {@code Box::new}).
@@ -128,20 +142,6 @@ public class GenericBuilder<T> implements Builder<T> {
     public <P1, P2> GenericBuilder<T> with(final Consumer3X<T, P1, P2> consumer, final P1 p1, final P2 p2) {
         modifiers.add(instance -> consumer.accept(instance, p1, p2));
         return this;
-    }
-
-    /**
-     * Builds the final object by getting an instance from the supplier and applying all the registered modification
-     * steps.
-     *
-     * @return The constructed or modified target object.
-     */
-    @Override
-    public T build() {
-        final T value = instant.get();
-        modifiers.forEach(modifier -> modifier.accept(value));
-        modifiers.clear();
-        return value;
     }
 
 }

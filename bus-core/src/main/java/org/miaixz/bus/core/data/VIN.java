@@ -106,6 +106,112 @@ public class VIN {
     }
 
     /**
+     * Gets the VIN code.
+     *
+     * @return The VIN code.
+     */
+    public String getCode() {
+        return this.code;
+    }
+
+    /**
+     * Gets the country or region code.
+     *
+     * @return The country or region code.
+     */
+    public String getCountryCode() {
+        return this.code.substring(0, 2);
+    }
+
+    /**
+     * Gets the assembly plant code defined by the manufacturer.
+     *
+     * @return The assembly plant code.
+     */
+    public char getOemCode() {
+        return this.code.charAt(10);
+    }
+
+    /**
+     * Production sequence number. 6 digits for annual output greater than 1000, 3 digits for annual output less than
+     * 1000.
+     *
+     * @return The production sequence number.
+     */
+    public String getProdNo() {
+        return this.code.substring(isLessThan1000() ? 14 : 11, 17);
+    }
+
+    /**
+     * Gets the Vehicle Descriptor Section (VDS).
+     *
+     * @return The VDS value.
+     */
+    public String getVDS() {
+        return this.code.substring(3, 9);
+    }
+
+    /**
+     * Gets the Vehicle Descriptor Code, which, relative to the VDS, does not include the check digit.
+     *
+     * @return The Vehicle Descriptor Code.
+     */
+    public String getVehicleDescriptorCode() {
+        return this.code.substring(3, 8);
+    }
+
+    /**
+     * Gets the Vehicle Indicator Section (VIS).
+     *
+     * @return The VIS.
+     */
+    public String getVIS() {
+        return this.code.substring(9);
+    }
+
+    /**
+     * Gets the World Manufacturer Identifier (WMI). For manufacturers of 1000 or more complete or incomplete vehicles
+     * per year, the first part of the VIN is the WMI. For manufacturers of less than 1000 complete and/or incomplete
+     * vehicles per year, the third, fourth, and fifth digits of the third part, together with the three digits of the
+     * first part, constitute the WMI.
+     *
+     * @return The WMI.
+     */
+    public String getWMI() {
+        final String wmi = this.code.substring(0, 3);
+        return isLessThan1000() ? wmi + this.code.substring(11, 14) : wmi;
+    }
+
+    /**
+     * Get year.
+     *
+     * @return the year
+     */
+    public Year getYear() {
+        return getYear(1);
+    }
+
+    /**
+     * Gets year.
+     *
+     * @param multiple 1 represents the first 30-year cycle starting from 1980.
+     * @return the year
+     */
+    public Year getYear(final int multiple) {
+        final int year = 1980 + YEAR_LOOP * multiple + YEAR_MAP.get(this.code.charAt(9)) % YEAR_LOOP;
+        return Year.of(year);
+    }
+
+    /**
+     * Checks if the manufacturer produces less than 1000 vehicles per year.
+     *
+     * @return {@code true} if the annual production is less than 1000, {@code false} otherwise.
+     */
+    public boolean isLessThan1000() {
+        return Symbol.C_NINE == this.code.charAt(2);
+    }
+
+    /**
      * Creates a VIN object.
      *
      * @param vinCode The VIN code.
@@ -148,18 +254,6 @@ public class VIN {
 
         final int factor = sum % 11;
         return factor != 10 ? (char) (factor + Symbol.C_ZERO) : Symbol.C_X;
-    }
-
-    /**
-     * Gets the weight factor for the character at the specified position.
-     *
-     * @param vinCode The VIN code.
-     * @param i       The position.
-     * @return The weight factor.
-     */
-    private static int getWeightFactor(final String vinCode, final int i) {
-        final char c = vinCode.charAt(i);
-        return getVinValue(c) * WEIGHT[i];
     }
 
     /**
@@ -227,109 +321,15 @@ public class VIN {
     }
 
     /**
-     * Gets the VIN code.
+     * Gets the weight factor for the character at the specified position.
      *
-     * @return The VIN code.
+     * @param vinCode The VIN code.
+     * @param i       The position.
+     * @return The weight factor.
      */
-    public String getCode() {
-        return this.code;
-    }
-
-    /**
-     * Gets the country or region code.
-     *
-     * @return The country or region code.
-     */
-    public String getCountryCode() {
-        return this.code.substring(0, 2);
-    }
-
-    /**
-     * Gets the World Manufacturer Identifier (WMI). For manufacturers of 1000 or more complete or incomplete vehicles
-     * per year, the first part of the VIN is the WMI. For manufacturers of less than 1000 complete and/or incomplete
-     * vehicles per year, the third, fourth, and fifth digits of the third part, together with the three digits of the
-     * first part, constitute the WMI.
-     *
-     * @return The WMI.
-     */
-    public String getWMI() {
-        final String wmi = this.code.substring(0, 3);
-        return isLessThan1000() ? wmi + this.code.substring(11, 14) : wmi;
-    }
-
-    /**
-     * Checks if the manufacturer produces less than 1000 vehicles per year.
-     *
-     * @return {@code true} if the annual production is less than 1000, {@code false} otherwise.
-     */
-    public boolean isLessThan1000() {
-        return Symbol.C_NINE == this.code.charAt(2);
-    }
-
-    /**
-     * Gets the Vehicle Descriptor Section (VDS).
-     *
-     * @return The VDS value.
-     */
-    public String getVDS() {
-        return this.code.substring(3, 9);
-    }
-
-    /**
-     * Gets the Vehicle Descriptor Code, which, relative to the VDS, does not include the check digit.
-     *
-     * @return The Vehicle Descriptor Code.
-     */
-    public String getVehicleDescriptorCode() {
-        return this.code.substring(3, 8);
-    }
-
-    /**
-     * Gets the Vehicle Indicator Section (VIS).
-     *
-     * @return The VIS.
-     */
-    public String getVIS() {
-        return this.code.substring(9);
-    }
-
-    /**
-     * Get year.
-     *
-     * @return the year
-     */
-    public Year getYear() {
-        return getYear(1);
-    }
-
-    /**
-     * Gets the assembly plant code defined by the manufacturer.
-     *
-     * @return The assembly plant code.
-     */
-    public char getOemCode() {
-        return this.code.charAt(10);
-    }
-
-    /**
-     * Gets year.
-     *
-     * @param multiple 1 represents the first 30-year cycle starting from 1980.
-     * @return the year
-     */
-    public Year getYear(final int multiple) {
-        final int year = 1980 + YEAR_LOOP * multiple + YEAR_MAP.get(this.code.charAt(9)) % YEAR_LOOP;
-        return Year.of(year);
-    }
-
-    /**
-     * Production sequence number. 6 digits for annual output greater than 1000, 3 digits for annual output less than
-     * 1000.
-     *
-     * @return The production sequence number.
-     */
-    public String getProdNo() {
-        return this.code.substring(isLessThan1000() ? 14 : 11, 17);
+    private static int getWeightFactor(final String vinCode, final int i) {
+        final char c = vinCode.charAt(i);
+        return getVinValue(c) * WEIGHT[i];
     }
 
 }

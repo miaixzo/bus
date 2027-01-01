@@ -20,11 +20,11 @@
 package org.miaixz.bus.vortex.provider;
 
 import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.core.io.buffer.PooledDataBuffer;
 
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.logger.Logger;
+import org.miaixz.bus.vortex.Octets;
 import org.miaixz.bus.vortex.Provider;
 
 import reactor.core.publisher.Flux;
@@ -83,9 +83,7 @@ public class BinaryProvider implements Provider<Object, byte[]> {
                     Logger.debug(true, "Vortex", "Serializing data-buffer input: size={}", bytes.length);
                     return bytes;
                 } finally {
-                    if (dataBuffer instanceof PooledDataBuffer pooledDataBuffer && pooledDataBuffer.isAllocated()) {
-                        pooledDataBuffer.release();
-                    }
+                    Octets.release(dataBuffer);
                 }
             }
 

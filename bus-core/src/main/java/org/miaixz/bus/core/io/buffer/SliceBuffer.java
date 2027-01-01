@@ -78,70 +78,6 @@ public class SliceBuffer {
     }
 
     /**
-     * Wraps an external {@link ByteBuffer}.
-     *
-     * @param buffer the external buffer
-     * @return a slice buffer wrapper
-     */
-    public static SliceBuffer wrap(ByteBuffer buffer) {
-        return new SliceBuffer(null, buffer, 0, 0);
-    }
-
-    /**
-     * Returns the parent slab start offset.
-     *
-     * @return the parent slab start offset
-     */
-    int getParentPosition() {
-        return parentPosition;
-    }
-
-    /**
-     * Updates the parent slab start offset.
-     *
-     * @param parentPosition the new start offset
-     */
-    void setParentPosition(int parentPosition) {
-        this.parentPosition = parentPosition;
-        updateCapacity();
-    }
-
-    /**
-     * Returns the parent slab end offset.
-     *
-     * @return the parent slab end offset
-     */
-    int getParentLimit() {
-        return parentLimit;
-    }
-
-    /**
-     * Updates the parent slab end offset.
-     *
-     * @param parentLimit the new end offset
-     */
-    void setParentLimit(int parentLimit) {
-        this.parentLimit = parentLimit;
-        updateCapacity();
-    }
-
-    /**
-     * Recomputes the capacity from parent offsets.
-     */
-    private void updateCapacity() {
-        capacity = parentLimit - parentPosition;
-    }
-
-    /**
-     * Returns the represented capacity.
-     *
-     * @return the represented capacity
-     */
-    public int getCapacity() {
-        return capacity;
-    }
-
-    /**
      * Returns the leased {@link ByteBuffer}.
      *
      * @return the leased byte buffer
@@ -151,13 +87,12 @@ public class SliceBuffer {
     }
 
     /**
-     * Replaces the leased buffer and marks this lease as reusable.
+     * Returns the represented capacity.
      *
-     * @param buffer the new leased buffer
+     * @return the represented capacity
      */
-    void buffer(ByteBuffer buffer) {
-        this.buffer = buffer;
-        releaseGuard.release();
+    public int getCapacity() {
+        return capacity;
     }
 
     /**
@@ -182,6 +117,71 @@ public class SliceBuffer {
     public String toString() {
         return "SliceBuffer{" + "parentPosition=" + parentPosition + ", parentLimit=" + parentLimit
                 + Symbol.C_BRACE_RIGHT;
+    }
+
+    /**
+     * Wraps an external {@link ByteBuffer}.
+     *
+     * @param buffer the external buffer
+     * @return a slice buffer wrapper
+     */
+    public static SliceBuffer wrap(ByteBuffer buffer) {
+        return new SliceBuffer(null, buffer, 0, 0);
+    }
+
+    /**
+     * Replaces the leased buffer and marks this lease as reusable.
+     *
+     * @param buffer the new leased buffer
+     */
+    void buffer(ByteBuffer buffer) {
+        this.buffer = buffer;
+        releaseGuard.release();
+    }
+
+    /**
+     * Returns the parent slab end offset.
+     *
+     * @return the parent slab end offset
+     */
+    int getParentLimit() {
+        return parentLimit;
+    }
+
+    /**
+     * Returns the parent slab start offset.
+     *
+     * @return the parent slab start offset
+     */
+    int getParentPosition() {
+        return parentPosition;
+    }
+
+    /**
+     * Updates the parent slab end offset.
+     *
+     * @param parentLimit the new end offset
+     */
+    void setParentLimit(int parentLimit) {
+        this.parentLimit = parentLimit;
+        updateCapacity();
+    }
+
+    /**
+     * Updates the parent slab start offset.
+     *
+     * @param parentPosition the new start offset
+     */
+    void setParentPosition(int parentPosition) {
+        this.parentPosition = parentPosition;
+        updateCapacity();
+    }
+
+    /**
+     * Recomputes the capacity from parent offsets.
+     */
+    private void updateCapacity() {
+        capacity = parentLimit - parentPosition;
     }
 
 }

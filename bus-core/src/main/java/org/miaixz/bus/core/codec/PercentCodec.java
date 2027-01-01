@@ -88,16 +88,6 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
     }
 
     /**
-     * Checks if the given character is considered a safe character by this codec. Safe characters are not encoded.
-     *
-     * @param c The character to check.
-     * @return {@code true} if the character is safe, {@code false} otherwise.
-     */
-    public boolean isSafe(final char c) {
-        return this.safeCharacters.get(c);
-    }
-
-    /**
      * Encodes a byte array using percent-encoding. Each byte is processed, and if it's not a safe character (or a space
      * to be encoded as '+'), it's converted to its percent-encoded form (%HH).
      *
@@ -167,6 +157,16 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
     }
 
     /**
+     * Checks if the given character is considered a safe character by this codec. Safe characters are not encoded.
+     *
+     * @param c The character to check.
+     * @return {@code true} if the character is safe, {@code false} otherwise.
+     */
+    public boolean isSafe(final char c) {
+        return this.safeCharacters.get(c);
+    }
+
+    /**
      * Encodes a single byte into the provided {@link ByteBuffer}. If the byte represents a safe character or a space to
      * be encoded as '+', it's written directly. Otherwise, it's written as its percent-encoded form (%HH).
      *
@@ -190,8 +190,6 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
     /**
      * Builder for {@link PercentCodec}. Since {@link PercentCodec} itself should be an immutable object, its
      * construction is handled by this Builder.
-     *
-     * @author Kimi Liu
      */
     public static class Builder implements org.miaixz.bus.core.Builder<PercentCodec> {
 
@@ -210,6 +208,42 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
          */
         public Builder(final PercentCodec codec) {
             this.codec = codec;
+        }
+
+        /**
+         * Builds and returns the configured {@link PercentCodec} instance.
+         *
+         * @return A new {@link PercentCodec} instance with the configured settings.
+         */
+        @Override
+        public PercentCodec build() {
+            return codec;
+        }
+
+        /**
+         * Adds a single character to the set of safe characters. Safe characters will not be percent-encoded.
+         *
+         * @param c The character to add as a safe character.
+         * @return This {@code Builder} instance for method chaining.
+         */
+        public Builder addSafe(final char c) {
+            codec.safeCharacters.set(c);
+            return this;
+        }
+
+        /**
+         * Adds all characters from the given string to the set of safe characters. Safe characters will not be
+         * percent-encoded.
+         *
+         * @param chars The string containing characters to add as safe characters.
+         * @return This {@code Builder} instance for method chaining.
+         */
+        public Builder addSafes(final String chars) {
+            final int length = chars.length();
+            for (int i = 0; i < length; i++) {
+                addSafe(chars.charAt(i));
+            }
+            return this;
         }
 
         /**
@@ -241,28 +275,15 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
         }
 
         /**
-         * Adds a single character to the set of safe characters. Safe characters will not be percent-encoded.
+         * Performs a logical OR operation on the current set of safe characters with the safe characters from another
+         * {@link PercentCodec}. This effectively adds all safe characters from the {@code otherCodec} to this builder's
+         * safe characters.
          *
-         * @param c The character to add as a safe character.
+         * @param otherCodec The {@link PercentCodec} whose safe characters will be combined with this builder's.
          * @return This {@code Builder} instance for method chaining.
          */
-        public Builder addSafe(final char c) {
-            codec.safeCharacters.set(c);
-            return this;
-        }
-
-        /**
-         * Adds all characters from the given string to the set of safe characters. Safe characters will not be
-         * percent-encoded.
-         *
-         * @param chars The string containing characters to add as safe characters.
-         * @return This {@code Builder} instance for method chaining.
-         */
-        public Builder addSafes(final String chars) {
-            final int length = chars.length();
-            for (int i = 0; i < length; i++) {
-                addSafe(chars.charAt(i));
-            }
+        public Builder or(final PercentCodec otherCodec) {
+            codec.safeCharacters.or(otherCodec.safeCharacters);
             return this;
         }
 
@@ -279,19 +300,6 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
         }
 
         /**
-         * Performs a logical OR operation on the current set of safe characters with the safe characters from another
-         * {@link PercentCodec}. This effectively adds all safe characters from the {@code otherCodec} to this builder's
-         * safe characters.
-         *
-         * @param otherCodec The {@link PercentCodec} whose safe characters will be combined with this builder's.
-         * @return This {@code Builder} instance for method chaining.
-         */
-        public Builder or(final PercentCodec otherCodec) {
-            codec.safeCharacters.or(otherCodec.safeCharacters);
-            return this;
-        }
-
-        /**
          * Sets whether spaces should be encoded as '+' or '%20'. If {@code true}, spaces are encoded as "+". This is
          * typically used in "application/x-www-form-urlencoded". If {@code false}, spaces are encoded as "%20". This is
          * generally used in the Query part of URLs (RFC3986 specification).
@@ -302,16 +310,6 @@ public class PercentCodec implements Encoder<byte[], byte[]>, Serializable {
         public Builder setEncodeSpaceAsPlus(final boolean encodeSpaceAsPlus) {
             codec.encodeSpaceAsPlus = encodeSpaceAsPlus;
             return this;
-        }
-
-        /**
-         * Builds and returns the configured {@link PercentCodec} instance.
-         *
-         * @return A new {@link PercentCodec} instance with the configured settings.
-         */
-        @Override
-        public PercentCodec build() {
-            return codec;
         }
 
     }

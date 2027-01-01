@@ -73,66 +73,6 @@ public class MethodReflect {
     }
 
     /**
-     * Creates a new {@code MethodReflect} instance for the given class.
-     *
-     * @param clazz The class to reflect.
-     * @return A new {@code MethodReflect} instance.
-     */
-    public static MethodReflect of(final Class<?> clazz) {
-        return new MethodReflect(clazz);
-    }
-
-    /**
-     * Generates a unique key for a given method. The key format is:
-     * {@code ReturnType#MethodName:Param1Type,Param2Type...}
-     *
-     * @param method The method for which to generate the unique key.
-     * @return A unique string key for the method.
-     */
-    private static String getUniqueKey(final Method method) {
-        final StringBuilder sb = new StringBuilder();
-        sb.append(method.getReturnType().getName()).append(Symbol.C_HASH);
-        sb.append(method.getName());
-        final Class<?>[] parameters = method.getParameterTypes();
-        for (int i = 0; i < parameters.length; i++) {
-            if (i == 0) {
-                sb.append(Symbol.C_COLON);
-            } else {
-                sb.append(Symbol.C_COMMA);
-            }
-            sb.append(parameters[i].getName());
-        }
-        return sb.toString();
-    }
-
-    /**
-     * Retrieves all non-abstract (default) methods from the interfaces implemented by the given class.
-     *
-     * @param clazz The class whose interfaces are to be scanned.
-     * @return A {@link List} of non-abstract methods from the implemented interfaces.
-     */
-    private static List<Method> getDefaultMethodsFromInterface(final Class<?> clazz) {
-        final List<Method> result = new ArrayList<>();
-        for (final Class<?> ifc : clazz.getInterfaces()) {
-            for (final Method m : ifc.getMethods()) {
-                if (!ModifierKit.isAbstract(m)) {
-                    result.add(m);
-                }
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Retrieves the class associated with this {@code MethodReflect} instance.
-     *
-     * @return The reflected class.
-     */
-    public Class<?> getClazz() {
-        return clazz;
-    }
-
-    /**
      * Clears all cached method arrays. This method should be called if the class structure (methods) changes
      * dynamically.
      */
@@ -140,42 +80,6 @@ public class MethodReflect {
         publicMethods = null;
         declaredMethods = null;
         allMethods = null;
-    }
-
-    /**
-     * Retrieves all public methods of the current class and its superclasses/interfaces, equivalent to
-     * {@link Class#getMethods()}. The result is cached after the first call.
-     *
-     * @param predicate A method filter. If {@code null}, no filtering is applied.
-     * @return An array of public methods that satisfy the predicate.
-     */
-    public Method[] getPublicMethods(final PredicateX<Method> predicate) {
-        if (null == publicMethods) {
-            synchronized (MethodReflect.class) {
-                if (null == publicMethods) {
-                    publicMethods = clazz.getMethods();
-                }
-            }
-        }
-        return ArrayKit.filter(publicMethods, predicate);
-    }
-
-    /**
-     * Retrieves all methods declared directly by the current class, equivalent to {@link Class#getDeclaredMethods()}.
-     * The result is cached after the first call.
-     *
-     * @param predicate A method filter. If {@code null}, no filtering is applied.
-     * @return An array of declared methods that satisfy the predicate.
-     */
-    public Method[] getDeclaredMethods(final PredicateX<Method> predicate) {
-        if (null == declaredMethods) {
-            synchronized (MethodReflect.class) {
-                if (null == declaredMethods) {
-                    declaredMethods = clazz.getDeclaredMethods();
-                }
-            }
-        }
-        return ArrayKit.filter(declaredMethods, predicate);
     }
 
     /**
@@ -203,6 +107,33 @@ public class MethodReflect {
             }
         }
         return ArrayKit.filter(allMethods, predicate);
+    }
+
+    /**
+     * Retrieves the class associated with this {@code MethodReflect} instance.
+     *
+     * @return The reflected class.
+     */
+    public Class<?> getClazz() {
+        return clazz;
+    }
+
+    /**
+     * Retrieves all methods declared directly by the current class, equivalent to {@link Class#getDeclaredMethods()}.
+     * The result is cached after the first call.
+     *
+     * @param predicate A method filter. If {@code null}, no filtering is applied.
+     * @return An array of declared methods that satisfy the predicate.
+     */
+    public Method[] getDeclaredMethods(final PredicateX<Method> predicate) {
+        if (null == declaredMethods) {
+            synchronized (MethodReflect.class) {
+                if (null == declaredMethods) {
+                    declaredMethods = clazz.getDeclaredMethods();
+                }
+            }
+        }
+        return ArrayKit.filter(declaredMethods, predicate);
     }
 
     /**
@@ -244,6 +175,75 @@ public class MethodReflect {
         }
 
         return result.toArray(new Method[0]);
+    }
+
+    /**
+     * Retrieves all public methods of the current class and its superclasses/interfaces, equivalent to
+     * {@link Class#getMethods()}. The result is cached after the first call.
+     *
+     * @param predicate A method filter. If {@code null}, no filtering is applied.
+     * @return An array of public methods that satisfy the predicate.
+     */
+    public Method[] getPublicMethods(final PredicateX<Method> predicate) {
+        if (null == publicMethods) {
+            synchronized (MethodReflect.class) {
+                if (null == publicMethods) {
+                    publicMethods = clazz.getMethods();
+                }
+            }
+        }
+        return ArrayKit.filter(publicMethods, predicate);
+    }
+
+    /**
+     * Creates a new {@code MethodReflect} instance for the given class.
+     *
+     * @param clazz The class to reflect.
+     * @return A new {@code MethodReflect} instance.
+     */
+    public static MethodReflect of(final Class<?> clazz) {
+        return new MethodReflect(clazz);
+    }
+
+    /**
+     * Retrieves all non-abstract (default) methods from the interfaces implemented by the given class.
+     *
+     * @param clazz The class whose interfaces are to be scanned.
+     * @return A {@link List} of non-abstract methods from the implemented interfaces.
+     */
+    private static List<Method> getDefaultMethodsFromInterface(final Class<?> clazz) {
+        final List<Method> result = new ArrayList<>();
+        for (final Class<?> ifc : clazz.getInterfaces()) {
+            for (final Method m : ifc.getMethods()) {
+                if (!ModifierKit.isAbstract(m)) {
+                    result.add(m);
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Generates a unique key for a given method. The key format is:
+     * {@code ReturnType#MethodName:Param1Type,Param2Type...}
+     *
+     * @param method The method for which to generate the unique key.
+     * @return A unique string key for the method.
+     */
+    private static String getUniqueKey(final Method method) {
+        final StringBuilder sb = new StringBuilder();
+        sb.append(method.getReturnType().getName()).append(Symbol.C_HASH);
+        sb.append(method.getName());
+        final Class<?>[] parameters = method.getParameterTypes();
+        for (int i = 0; i < parameters.length; i++) {
+            if (i == 0) {
+                sb.append(Symbol.C_COLON);
+            } else {
+                sb.append(Symbol.C_COMMA);
+            }
+            sb.append(parameters[i].getName());
+        }
+        return sb.toString();
     }
 
 }

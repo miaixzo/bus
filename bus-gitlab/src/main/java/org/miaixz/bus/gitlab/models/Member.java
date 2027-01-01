@@ -57,6 +57,17 @@ public class Member extends AbstractUser<Member> {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the access level.
      *
      * @return the result
@@ -64,16 +75,6 @@ public class Member extends AbstractUser<Member> {
 
     public AccessLevel getAccessLevel() {
         return this.accessLevel;
-    }
-
-    /**
-     * Sets the access level.
-     *
-     * @param accessLevel the access level value
-     */
-
-    public void setAccessLevel(AccessLevel accessLevel) {
-        this.accessLevel = accessLevel;
     }
 
     /**
@@ -87,16 +88,6 @@ public class Member extends AbstractUser<Member> {
     }
 
     /**
-     * Sets the expires at.
-     *
-     * @param expiresAt the expires at value
-     */
-
-    public void setExpiresAt(Date expiresAt) {
-        this.expiresAt = expiresAt;
-    }
-
-    /**
      * Returns the group saml identity.
      *
      * @return the result
@@ -104,6 +95,26 @@ public class Member extends AbstractUser<Member> {
 
     public Identity getGroupSamlIdentity() {
         return groupSamlIdentity;
+    }
+
+    /**
+     * Sets the access level.
+     *
+     * @param accessLevel the access level value
+     */
+
+    public void setAccessLevel(AccessLevel accessLevel) {
+        this.accessLevel = accessLevel;
+    }
+
+    /**
+     * Sets the expires at.
+     *
+     * @param expiresAt the expires at value
+     */
+
+    public void setExpiresAt(Date expiresAt) {
+        this.expiresAt = expiresAt;
     }
 
     /**
@@ -150,17 +161,6 @@ public class Member extends AbstractUser<Member> {
     public Member withGroupSamlIdentity(Identity groupSamlIdentity) {
         this.groupSamlIdentity = groupSamlIdentity;
         return this;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

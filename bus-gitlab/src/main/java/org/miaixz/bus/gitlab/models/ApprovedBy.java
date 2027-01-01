@@ -55,27 +55,25 @@ public class ApprovedBy implements Serializable {
     }
 
     /**
-     * Returns the user.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public User getUser() {
-        return user;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
-     * Sets the user.
+     * Return the user or group that represents this ApprovedBy instance. Returned object will either be an instance of
+     * a User or Group.
      *
-     * @param user the user value
+     * @return the user or group that represents this ApprovedBy instance
      */
-
-    public void setUser(User user) {
-        if (group != null) {
-            throw new RuntimeException("ApprovedBy is already set to a group, cannot be set to a user");
-        }
-
-        this.user = user;
+    @JsonIgnore
+    public Object getApprovedBy() {
+        return (user != null ? user : group);
     }
 
     /**
@@ -86,6 +84,16 @@ public class ApprovedBy implements Serializable {
 
     public Group getGroup() {
         return group;
+    }
+
+    /**
+     * Returns the user.
+     *
+     * @return the result
+     */
+
+    public User getUser() {
+        return user;
     }
 
     /**
@@ -103,25 +111,17 @@ public class ApprovedBy implements Serializable {
     }
 
     /**
-     * Return the user or group that represents this ApprovedBy instance. Returned object will either be an instance of
-     * a User or Group.
+     * Sets the user.
      *
-     * @return the user or group that represents this ApprovedBy instance
-     */
-    @JsonIgnore
-    public Object getApprovedBy() {
-        return (user != null ? user : group);
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
+     * @param user the user value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setUser(User user) {
+        if (group != null) {
+            throw new RuntimeException("ApprovedBy is already set to a group, cannot be set to a user");
+        }
+
+        this.user = user;
     }
 
 }

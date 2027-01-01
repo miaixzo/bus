@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import org.miaixz.bus.base.mapper.SharedMapper;
 import org.miaixz.bus.core.basic.entity.Audit;
+import org.miaixz.bus.core.basic.entity.Authorize;
 import org.miaixz.bus.core.basic.entity.Entity;
 import org.miaixz.bus.core.basic.entity.Result;
 import org.miaixz.bus.core.basic.normal.Consts;
@@ -282,6 +283,215 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
     }
 
     /**
+     * Saves the entity: inserts if primary key is missing, otherwise updates (all fields).
+     *
+     * @param entity the entity to insert or update
+     * @return the number of affected rows
+     */
+    @Override
+    public Integer insertOrUpdate(T entity) {
+        if (this.pkHasValue(entity)) {
+            return this.update(entity);
+        } else {
+            return this.insert(entity);
+        }
+    }
+
+    /**
+     * Saves the entity: inserts if primary key is missing, otherwise updates (selective fields).
+     *
+     * @param entity the entity to insert or update
+     * @return the number of affected rows
+     */
+    @Override
+    public Integer insertOrUpdateSelective(T entity) {
+        if (this.pkHasValue(entity)) {
+            return this.updateSelective(entity);
+        } else {
+            return this.insertSelective(entity);
+        }
+    }
+
+    /**
+     * Performs a logical deletion.
+     * <p>
+     * Sets the entity's status to {@link Consts#MINUS_ONE} (Deleted), updates the modification metadata, and persists
+     * the change.
+     * </p>
+     *
+     * @param entity the entity to logically delete
+     * @return the number of affected rows
+     */
+    @Override
+    public Integer remove(T entity) {
+        Logger.debug(
+                true,
+                "Base",
+                "Service logical remove request received: serviceType={}, entityType={}",
+                this.getClass().getSimpleName(),
+                entity == null ? null : entity.getClass().getSimpleName());
+        this.setRemove(entity);
+        int total = mapper.updateForFieldListByPrimaryKey(entity, removalFields(entity));
+        Logger.debug(
+                false,
+                "Base",
+                "Service logical remove completed: serviceType={}, entityType={}, affectedRows={}",
+                this.getClass().getSimpleName(),
+                entity == null ? null : entity.getClass().getSimpleName(),
+                total);
+        return total;
+    }
+
+    /**
+     * Logically removes records matching the supplied condition through the removal lifecycle hook. Writes only the
+     * logical status and mapped modification audit fields, retaining the original query and concurrency predicates
+     * without changing the caller's assignments.
+     *
+     * @param entity    the source of the removal status and current operator metadata
+     * @param condition the target and concurrency conditions
+     * @return the number of affected records, including zero when the conditions no longer match
+     */
+    @Override
+    public Integer remove(T entity, Condition<T> condition) {
+        Condition<T> command = writeCondition(condition);
+        this.setRemove(entity);
+        command.getSetValues().clear();
+        for (ColumnMeta column : removalFields(entity).columns()) {
+            command.getSetValues()
+                    .add(new Criterion(column.column(), getFieldValue(entity, column.property()), column));
+        }
+        return mapper.updateByConditionSetValues(command);
+    }
+
+    /**
+     * Performs a physical deletion of the entity from the database.
+     *
+     * @param entity the entity to delete
+     * @return the number of deleted records
+     */
+    @Override
+    public Integer delete(T entity) {
+        Logger.debug(
+                true,
+                "Base",
+                "Service delete request received: serviceType={}, entityType={}",
+                this.getClass().getSimpleName(),
+                entity == null ? null : entity.getClass().getSimpleName());
+        int total = mapper.delete(entity);
+        Logger.debug(
+                false,
+                "Base",
+                "Service delete completed: serviceType={}, entityType={}, affectedRows={}",
+                this.getClass().getSimpleName(),
+                entity == null ? null : entity.getClass().getSimpleName(),
+                total);
+        return total;
+    }
+
+    /**
+     * Physically deletes an entity by its primary key.
+     *
+     * @param id the primary key
+     * @return the number of deleted records
+     */
+    @Override
+    public Integer deleteById(I id) {
+        Logger.debug(
+                true,
+                "Base",
+                "Service delete-by-id request received: serviceType={}, idProvided={}",
+                this.getClass().getSimpleName(),
+                id != null);
+        int total = mapper.deleteByPrimaryKey(id);
+        Logger.debug(
+                false,
+                "Base",
+                "Service delete-by-id completed: serviceType={}, affectedRows={}",
+                this.getClass().getSimpleName(),
+                total);
+        return total;
+    }
+
+    /**
+     * Physically deletes entities by a collection of primary keys.
+     * <p>
+     * The primary key is read from the entity's conventional {@code id} field.
+     * </p>
+     *
+     * @param ids the collection of primary keys
+     * @return the number of deleted records
+     */
+    @Override
+    public Integer deleteByIds(Collection<I> ids) {
+        Logger.debug(
+                true,
+                "Base",
+                "Service batch delete-by-ids request received: serviceType={}, batchSize={}",
+                this.getClass().getSimpleName(),
+                ids == null ? 0 : ids.size());
+        int total = this.deleteByFieldList(entity -> CastKit.cast(getFieldValue(entity, "id")), ids);
+        Logger.debug(
+                false,
+                "Base",
+                "Service batch delete-by-ids completed: serviceType={}, batchSize={}, affectedRows={}",
+                this.getClass().getSimpleName(),
+                ids == null ? 0 : ids.size(),
+                total);
+        return total;
+    }
+
+    /**
+     * Physically deletes entities that match a list of values for a specific field.
+     *
+     * @param field          the field to match against
+     * @param fieldValueList the collection of field values
+     * @param <F>            the type of the field value
+     * @return the number of deleted records
+     */
+    @Override
+    public <F> Integer deleteByFieldList(Fn<T, F> field, Collection<F> fieldValueList) {
+        Logger.debug(
+                true,
+                "Base",
+                "Service field-list delete request received: serviceType={}, batchSize={}",
+                this.getClass().getSimpleName(),
+                fieldValueList == null ? 0 : fieldValueList.size());
+        int total = mapper.deleteByFieldList(field, fieldValueList);
+        Logger.debug(
+                false,
+                "Base",
+                "Service field-list delete completed: serviceType={}, batchSize={}, affectedRows={}",
+                this.getClass().getSimpleName(),
+                fieldValueList == null ? 0 : fieldValueList.size(),
+                total);
+        return total;
+    }
+
+    /**
+     * Deletes records matching the provided {@link Condition}.
+     *
+     * @param condition the query condition
+     * @return the number of deleted records
+     */
+    @Override
+    public Integer delete(Condition<T> condition) {
+        Logger.debug(
+                true,
+                "Base",
+                "Service conditional delete request received: serviceType={}, conditionProvided={}",
+                this.getClass().getSimpleName(),
+                condition != null);
+        int total = mapper.deleteByCondition(condition);
+        Logger.debug(
+                false,
+                "Base",
+                "Service conditional delete completed: serviceType={}, affectedRows={}",
+                this.getClass().getSimpleName(),
+                total);
+        return total;
+    }
+
+    /**
      * Updates all updatable fields of an existing entity.
      * <p>
      * Automatically updates modification metadata (modifier, update time) before execution.
@@ -472,188 +682,97 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
     }
 
     /**
-     * Saves the entity: inserts if primary key is missing, otherwise updates (all fields).
+     * Updates all updatable fields of records matching the unchanged {@link Condition}.
      *
-     * @param entity the entity to insert or update
-     * @return the number of affected rows
+     * @param entity    the source of the new values
+     * @param condition the condition defining which records to update
+     * @return the number of updated records
      */
     @Override
-    public Integer insertOrUpdate(T entity) {
-        if (this.pkHasValue(entity)) {
-            return this.update(entity);
-        } else {
-            return this.insert(entity);
-        }
-    }
-
-    /**
-     * Saves the entity: inserts if primary key is missing, otherwise updates (selective fields).
-     *
-     * @param entity the entity to insert or update
-     * @return the number of affected rows
-     */
-    @Override
-    public Integer insertOrUpdateSelective(T entity) {
-        if (this.pkHasValue(entity)) {
-            return this.updateSelective(entity);
-        } else {
-            return this.insertSelective(entity);
-        }
-    }
-
-    /**
-     * Performs a logical deletion.
-     * <p>
-     * Sets the entity's status to {@link Consts#MINUS_ONE} (Deleted), updates the modification metadata, and persists
-     * the change.
-     * </p>
-     *
-     * @param entity the entity to logically delete
-     * @return the number of affected rows
-     */
-    @Override
-    public Integer remove(T entity) {
+    public Integer update(T entity, Condition<T> condition) {
         Logger.debug(
                 true,
                 "Base",
-                "Service logical remove request received: serviceType={}, entityType={}",
+                "Service conditional update request received: serviceType={}, entityType={}, conditionProvided={}",
                 this.getClass().getSimpleName(),
-                entity == null ? null : entity.getClass().getSimpleName());
-        this.setRemove(entity);
-        int total = mapper.updateForFieldListByPrimaryKey(entity, removalFields(entity));
+                entity == null ? null : entity.getClass().getSimpleName(),
+                condition != null);
+        this.setUpdate(entity);
+        int total = mapper.updateByCondition(entity, condition);
         Logger.debug(
                 false,
                 "Base",
-                "Service logical remove completed: serviceType={}, entityType={}, affectedRows={}",
+                "Service conditional update completed: serviceType={}, affectedRows={}",
                 this.getClass().getSimpleName(),
-                entity == null ? null : entity.getClass().getSimpleName(),
                 total);
         return total;
     }
 
     /**
-     * Logically removes records matching the supplied condition through the removal lifecycle hook. Writes only the
-     * logical status and mapped modification audit fields, retaining the original query and concurrency predicates
-     * without changing the caller's assignments.
+     * Updates records matching the {@link Condition} with values from the provided entity (updates only non-null
+     * fields).
      *
-     * @param entity    the source of the removal status and current operator metadata
-     * @param condition the target and concurrency conditions
-     * @return the number of affected records, including zero when the conditions no longer match
+     * @param entity    the source of the new values
+     * @param condition the condition defining which records to update
+     * @return the number of updated records
      */
     @Override
-    public Integer remove(T entity, Condition<T> condition) {
+    public Integer updateSelective(T entity, Condition<T> condition) {
+        Logger.debug(
+                true,
+                "Base",
+                "Service selective conditional update request received: serviceType={}, entityType={}, conditionProvided={}",
+                this.getClass().getSimpleName(),
+                entity == null ? null : entity.getClass().getSimpleName(),
+                condition != null);
+        this.setUpdate(entity);
+        int total = mapper.updateByConditionSelective(entity, condition);
+        Logger.debug(
+                false,
+                "Base",
+                "Service selective conditional update completed: serviceType={}, affectedRows={}",
+                this.getClass().getSimpleName(),
+                total);
+        return total;
+    }
+
+    /**
+     * Updates explicit condition assignments through the update lifecycle hook. Copies the assignments, rejects
+     * read-only mapped targets, and fills missing modification assignments without requiring a business entity
+     * constructor or changing the original query or concurrency predicates. Explicit assignments retain precedence over
+     * automatic audit defaults.
+     *
+     * @param condition the requested assignments and target or concurrency conditions
+     * @return the number of affected records, including zero when the conditions no longer match
+     * @throws IllegalArgumentException when the condition is null, its assignments are empty, or an assignment targets
+     *                                  a read-only mapped column
+     * @throws IllegalStateException    when the concrete service entity type cannot be resolved
+     */
+    @Override
+    public Integer update(Condition<T> condition) {
         Condition<T> command = writeCondition(condition);
-        this.setRemove(entity);
-        command.getSetValues().clear();
-        for (ColumnMeta column : removalFields(entity).columns()) {
-            command.getSetValues()
-                    .add(new Criterion(column.column(), getFieldValue(entity, column.property()), column));
+        Assert.notEmpty(command.getSetValues(), "Condition assignments cannot be empty");
+        Class<T> type = entityClass();
+        TableMeta table = MapperFactory.of(type);
+        for (ColumnMeta column : table.columns()) {
+            if (!column.updatable() && command.assigns(column)) {
+                throw new IllegalArgumentException("Column is not updatable: " + column.property());
+            }
+        }
+        T audit = ReflectKit.getConstructor(type) == null ? null : ReflectKit.newInstance(type);
+        this.setUpdate(audit);
+        for (ColumnMeta column : table.updateColumns()) {
+            if (!command.assigns(column)) {
+                if (Audit.Fields.modified.equals(column.property())) {
+                    Object value = audit == null ? DateKit.current() : getFieldValue(audit, column.property());
+                    command.getSetValues().add(new Criterion(column.column(), value, column));
+                } else if (Audit.Fields.modifier.equals(column.property())) {
+                    Object value = audit == null ? String.valueOf(Normal.__1) : getFieldValue(audit, column.property());
+                    command.getSetValues().add(new Criterion(column.column(), value, column));
+                }
+            }
         }
         return mapper.updateByConditionSetValues(command);
-    }
-
-    /**
-     * Performs a physical deletion of the entity from the database.
-     *
-     * @param entity the entity to delete
-     * @return the number of deleted records
-     */
-    @Override
-    public Integer delete(T entity) {
-        Logger.debug(
-                true,
-                "Base",
-                "Service delete request received: serviceType={}, entityType={}",
-                this.getClass().getSimpleName(),
-                entity == null ? null : entity.getClass().getSimpleName());
-        int total = mapper.delete(entity);
-        Logger.debug(
-                false,
-                "Base",
-                "Service delete completed: serviceType={}, entityType={}, affectedRows={}",
-                this.getClass().getSimpleName(),
-                entity == null ? null : entity.getClass().getSimpleName(),
-                total);
-        return total;
-    }
-
-    /**
-     * Physically deletes an entity by its primary key.
-     *
-     * @param id the primary key
-     * @return the number of deleted records
-     */
-    @Override
-    public Integer deleteById(I id) {
-        Logger.debug(
-                true,
-                "Base",
-                "Service delete-by-id request received: serviceType={}, idProvided={}",
-                this.getClass().getSimpleName(),
-                id != null);
-        int total = mapper.deleteByPrimaryKey(id);
-        Logger.debug(
-                false,
-                "Base",
-                "Service delete-by-id completed: serviceType={}, affectedRows={}",
-                this.getClass().getSimpleName(),
-                total);
-        return total;
-    }
-
-    /**
-     * Physically deletes entities by a collection of primary keys.
-     * <p>
-     * The primary key is read from the entity's conventional {@code id} field.
-     * </p>
-     *
-     * @param ids the collection of primary keys
-     * @return the number of deleted records
-     */
-    @Override
-    public Integer deleteByIds(Collection<I> ids) {
-        Logger.debug(
-                true,
-                "Base",
-                "Service batch delete-by-ids request received: serviceType={}, batchSize={}",
-                this.getClass().getSimpleName(),
-                ids == null ? 0 : ids.size());
-        int total = this.deleteByFieldList(entity -> CastKit.cast(getFieldValue(entity, "id")), ids);
-        Logger.debug(
-                false,
-                "Base",
-                "Service batch delete-by-ids completed: serviceType={}, batchSize={}, affectedRows={}",
-                this.getClass().getSimpleName(),
-                ids == null ? 0 : ids.size(),
-                total);
-        return total;
-    }
-
-    /**
-     * Physically deletes entities that match a list of values for a specific field.
-     *
-     * @param field          the field to match against
-     * @param fieldValueList the collection of field values
-     * @param <F>            the type of the field value
-     * @return the number of deleted records
-     */
-    @Override
-    public <F> Integer deleteByFieldList(Fn<T, F> field, Collection<F> fieldValueList) {
-        Logger.debug(
-                true,
-                "Base",
-                "Service field-list delete request received: serviceType={}, batchSize={}",
-                this.getClass().getSimpleName(),
-                fieldValueList == null ? 0 : fieldValueList.size());
-        int total = mapper.deleteByFieldList(field, fieldValueList);
-        Logger.debug(
-                false,
-                "Base",
-                "Service field-list delete completed: serviceType={}, batchSize={}, affectedRows={}",
-                this.getClass().getSimpleName(),
-                fieldValueList == null ? 0 : fieldValueList.size(),
-                total);
-        return total;
     }
 
     /**
@@ -807,134 +926,6 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
     }
 
     /**
-     * Creates and returns a new {@link Condition} instance for building complex queries.
-     *
-     * @return a new Condition object
-     */
-    @Override
-    public Condition<T> condition() {
-        return SharedService.super.condition();
-    }
-
-    /**
-     * Deletes records matching the provided {@link Condition}.
-     *
-     * @param condition the query condition
-     * @return the number of deleted records
-     */
-    @Override
-    public Integer delete(Condition<T> condition) {
-        Logger.debug(
-                true,
-                "Base",
-                "Service conditional delete request received: serviceType={}, conditionProvided={}",
-                this.getClass().getSimpleName(),
-                condition != null);
-        int total = mapper.deleteByCondition(condition);
-        Logger.debug(
-                false,
-                "Base",
-                "Service conditional delete completed: serviceType={}, affectedRows={}",
-                this.getClass().getSimpleName(),
-                total);
-        return total;
-    }
-
-    /**
-     * Updates all updatable fields of records matching the unchanged {@link Condition}.
-     *
-     * @param entity    the source of the new values
-     * @param condition the condition defining which records to update
-     * @return the number of updated records
-     */
-    @Override
-    public Integer update(T entity, Condition<T> condition) {
-        Logger.debug(
-                true,
-                "Base",
-                "Service conditional update request received: serviceType={}, entityType={}, conditionProvided={}",
-                this.getClass().getSimpleName(),
-                entity == null ? null : entity.getClass().getSimpleName(),
-                condition != null);
-        this.setUpdate(entity);
-        int total = mapper.updateByCondition(entity, condition);
-        Logger.debug(
-                false,
-                "Base",
-                "Service conditional update completed: serviceType={}, affectedRows={}",
-                this.getClass().getSimpleName(),
-                total);
-        return total;
-    }
-
-    /**
-     * Updates records matching the {@link Condition} with values from the provided entity (updates only non-null
-     * fields).
-     *
-     * @param entity    the source of the new values
-     * @param condition the condition defining which records to update
-     * @return the number of updated records
-     */
-    @Override
-    public Integer updateSelective(T entity, Condition<T> condition) {
-        Logger.debug(
-                true,
-                "Base",
-                "Service selective conditional update request received: serviceType={}, entityType={}, conditionProvided={}",
-                this.getClass().getSimpleName(),
-                entity == null ? null : entity.getClass().getSimpleName(),
-                condition != null);
-        this.setUpdate(entity);
-        int total = mapper.updateByConditionSelective(entity, condition);
-        Logger.debug(
-                false,
-                "Base",
-                "Service selective conditional update completed: serviceType={}, affectedRows={}",
-                this.getClass().getSimpleName(),
-                total);
-        return total;
-    }
-
-    /**
-     * Updates explicit condition assignments through the update lifecycle hook. Copies the assignments, rejects
-     * read-only mapped targets, and fills missing modification assignments without requiring a business entity
-     * constructor or changing the original query or concurrency predicates. Explicit assignments retain precedence over
-     * automatic audit defaults.
-     *
-     * @param condition the requested assignments and target or concurrency conditions
-     * @return the number of affected records, including zero when the conditions no longer match
-     * @throws IllegalArgumentException when the condition is null, its assignments are empty, or an assignment targets
-     *                                  a read-only mapped column
-     * @throws IllegalStateException    when the concrete service entity type cannot be resolved
-     */
-    @Override
-    public Integer update(Condition<T> condition) {
-        Condition<T> command = writeCondition(condition);
-        Assert.notEmpty(command.getSetValues(), "Condition assignments cannot be empty");
-        Class<T> type = entityClass();
-        TableMeta table = MapperFactory.of(type);
-        for (ColumnMeta column : table.columns()) {
-            if (!column.updatable() && command.assigns(column)) {
-                throw new IllegalArgumentException("Column is not updatable: " + column.property());
-            }
-        }
-        T audit = ReflectKit.getConstructor(type) == null ? null : ReflectKit.newInstance(type);
-        this.setUpdate(audit);
-        for (ColumnMeta column : table.updateColumns()) {
-            if (!command.assigns(column)) {
-                if (Audit.FIELD_MODIFIED.equals(column.property())) {
-                    Object value = audit == null ? DateKit.current() : getFieldValue(audit, column.property());
-                    command.getSetValues().add(new Criterion(column.column(), value, column));
-                } else if (Audit.FIELD_MODIFIER.equals(column.property())) {
-                    Object value = audit == null ? String.valueOf(Normal.__1) : getFieldValue(audit, column.property());
-                    command.getSetValues().add(new Criterion(column.column(), value, column));
-                }
-            }
-        }
-        return mapper.updateByConditionSetValues(command);
-    }
-
-    /**
      * Retrieves a single entity matching the provided {@link Condition}.
      *
      * @param condition the query condition
@@ -1035,20 +1026,6 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
     }
 
     /**
-     * Checks if the primary key of the provided entity is populated.
-     * <p>
-     * This uses the framework's conventional {@code id} field to read the identifier value.
-     * </p>
-     *
-     * @param entity the entity to check
-     * @return true if the primary key is not null, false otherwise
-     */
-    @Override
-    public boolean pkHasValue(T entity) {
-        return hasFieldValue(entity, "id");
-    }
-
-    /**
      * Performs a paginated query based on the parameters within the entity.
      * <p>
      * This method initializes the {@link PageContext} using the entity's conventional {@code pageNo}, {@code pageSize}
@@ -1092,6 +1069,30 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
     }
 
     /**
+     * Creates and returns a new {@link Condition} instance for building complex queries.
+     *
+     * @return a new Condition object
+     */
+    @Override
+    public Condition<T> condition() {
+        return SharedService.super.condition();
+    }
+
+    /**
+     * Checks if the primary key of the provided entity is populated.
+     * <p>
+     * This uses the framework's conventional {@code id} field to read the identifier value.
+     * </p>
+     *
+     * @param entity the entity to check
+     * @return true if the primary key is not null, false otherwise
+     */
+    @Override
+    public boolean pkHasValue(T entity) {
+        return hasFieldValue(entity, "id");
+    }
+
+    /**
      * Returns a new {@link ConditionWrapper} whose write terminals delegate to this service and its lifecycle hooks.
      *
      * @return a new ConditionWrapper instance
@@ -1118,157 +1119,6 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
     }
 
     /**
-     * Keeps selected business fields and includes mapped modification fields without accepting read-only assignments.
-     *
-     * @param entity source entity
-     * @param fields explicitly selected fields
-     * @return mapped update fields including modification metadata
-     */
-    private Fn.FnArray<T> auditedFields(T entity, Fn<T, Object>[] fields) {
-        Assert.notNull(entity, "Entity cannot be null");
-        Assert.notNull(fields, "Fields cannot be null");
-        Class<T> type = entityClass();
-        Set<String> selected = new LinkedHashSet<>();
-        if (fields != null && fields.length > 0) {
-            selected.addAll(Fn.of(type, fields).fieldNames());
-        }
-        TableMeta table = MapperFactory.of(type);
-        for (ColumnMeta column : table.columns()) {
-            if (selected.contains(column.property()) && !column.updatable()) {
-                throw new IllegalArgumentException("Column is not updatable: " + column.property());
-            }
-            if (column.updatable() && Set.of(Audit.FIELD_MODIFIER, Audit.FIELD_MODIFIED).contains(column.property())) {
-                selected.add(column.property());
-            }
-        }
-        return Fn.of(type, selected.toArray(String[]::new));
-    }
-
-    /**
-     * Restricts logical removal to the conventional status and mapped modification fields.
-     *
-     * @param entity entity whose logical removal values have been prepared
-     * @return the exact logical-removal field selection
-     * @throws IllegalArgumentException when the entity has no updatable conventional logical status
-     */
-    private Fn.FnArray<T> removalFields(T entity) {
-        Assert.notNull(entity, "Entity cannot be null");
-        TableMeta table = MapperFactory.of(entityClass());
-        if (table.updateColumns().stream().noneMatch(column -> Audit.FIELD_STATUS.equals(column.property()))) {
-            throw new IllegalArgumentException("Logical removal requires an updatable status field");
-        }
-        String[] fields = table.updateColumns().stream()
-                .filter(
-                        column -> Set.of(Audit.FIELD_STATUS, Audit.FIELD_MODIFIER, Audit.FIELD_MODIFIED)
-                                .contains(column.property()))
-                .map(ColumnMeta::property).toArray(String[]::new);
-        return Fn.of(entityClass(), fields);
-    }
-
-    /**
-     * Copies update assignments while retaining the original target conditions and concurrency values.
-     *
-     * @param condition caller-owned condition
-     * @return independent assignment list sharing unchanged query predicates
-     */
-    private Condition<T> writeCondition(Condition<T> condition) {
-        Assert.notNull(condition, "Condition cannot be null");
-        Condition<T> command = new Condition<>();
-        BeanKit.copyProperties(condition, command);
-        command.setSetValues(new ArrayList<>(condition.getSetValues()));
-        return command;
-    }
-
-    /**
-     * Applies insert-time defaults and returns the conventional {@code id} field.
-     *
-     * @param entity the entity to process
-     * @return the ID of the entity
-     */
-    protected I setInsert(T entity) {
-        if (entity == null) {
-            return null;
-        }
-        long now = DateKit.current();
-        String userId = null;
-        if (!hasFieldValue(entity, "id")) {
-            setFieldValue(entity, "id", ID.objectId());
-        }
-        if (!hasFieldValue(entity, Audit.FIELD_STATUS)) {
-            setFieldValue(entity, Audit.FIELD_STATUS, Consts.ONE);
-        }
-        if (!hasFieldValue(entity, Audit.FIELD_CREATOR)) {
-            userId = operatorId(entity);
-            setFieldValue(entity, Audit.FIELD_CREATOR, userId);
-        }
-        setFieldValue(entity, Audit.FIELD_CREATED, now);
-        if (!hasFieldValue(entity, Audit.FIELD_MODIFIER)) {
-            if (userId == null) {
-                userId = operatorId(entity);
-            }
-            setFieldValue(entity, Audit.FIELD_MODIFIER, userId);
-        }
-        setFieldValue(entity, Audit.FIELD_MODIFIED, now);
-        return CastKit.cast(getFieldValue(entity, "id"));
-    }
-
-    /**
-     * Refreshes the modification timestamp and current operator without changing creation fields.
-     * <p>
-     * Assignment-only updates reuse a no-argument entity context when available. Otherwise this hook receives
-     * {@code null} for lifecycle validation and {@link #update(Condition)} fills missing audit assignments directly.
-     * Overrides handling entities without no-argument constructors can customize that condition-based update entry.
-     *
-     * @param entity the entity to process, or {@code null} for an assignment-only update
-     */
-    protected void setUpdate(T entity) {
-        if (entity == null) {
-            return;
-        }
-        if (FieldKit.hasField(entity.getClass(), Audit.FIELD_MODIFIED)) {
-            setFieldValue(entity, Audit.FIELD_MODIFIED, DateKit.current());
-        }
-        if (FieldKit.hasField(entity.getClass(), Audit.FIELD_MODIFIER)) {
-            setFieldValue(entity, Audit.FIELD_MODIFIER, operatorId(entity));
-        }
-    }
-
-    /**
-     * Marks the entity as logically removed and delegates modification auditing to the update lifecycle hook.
-     *
-     * @param entity the entity to process
-     */
-    protected void setRemove(T entity) {
-        if (entity == null) {
-            return;
-        }
-        setFieldValue(entity, Audit.FIELD_STATUS, Consts.MINUS_ONE);
-        this.setUpdate(entity);
-    }
-
-    /**
-     * Resolves the current operator identifier from the entity.
-     *
-     * @param entity the entity to inspect
-     * @return the current operator identifier
-     */
-    protected String operatorId(T entity) {
-        Object userId = firstFieldValue(entity, "x_user_id", "X_User_Id", "X_USER_ID");
-        return ObjectKit.isEmpty(userId) ? String.valueOf(Normal.__1) : String.valueOf(userId);
-    }
-
-    /**
-     * Returns whether a conventional field exists and has a non-empty value.
-     *
-     * @param entity the entity to inspect
-     * @param field  the conventional field name
-     * @return {@code true} when the field has a value
-     */
-    protected boolean hasFieldValue(T entity, String field) {
-        return !ObjectKit.isEmpty(getFieldValue(entity, field));
-    }
-
-    /**
      * Reads a field value when the field exists.
      *
      * @param entity the entity to inspect
@@ -1286,6 +1136,28 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
             return null;
         }
         return FieldKit.getFieldValue(entity, field);
+    }
+
+    /**
+     * Returns whether a conventional field exists and has a non-empty value.
+     *
+     * @param entity the entity to inspect
+     * @param field  the conventional field name
+     * @return {@code true} when the field has a value
+     */
+    protected boolean hasFieldValue(T entity, String field) {
+        return !ObjectKit.isEmpty(getFieldValue(entity, field));
+    }
+
+    /**
+     * Resolves the current operator identifier from the entity.
+     *
+     * @param entity the entity to inspect
+     * @return the current operator identifier
+     */
+    protected String operatorId(T entity) {
+        Object userId = firstFieldValue(entity, Authorize.Fields.x_user_id, "X_User_Id", "X_USER_ID");
+        return ObjectKit.isEmpty(userId) ? String.valueOf(Normal.__1) : String.valueOf(userId);
     }
 
     /**
@@ -1311,6 +1183,101 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
     }
 
     /**
+     * Applies insert-time defaults and returns the conventional {@code id} field.
+     *
+     * @param entity the entity to process
+     * @return the ID of the entity
+     */
+    protected I setInsert(T entity) {
+        if (entity == null) {
+            return null;
+        }
+        long now = DateKit.current();
+        String userId = null;
+        if (!hasFieldValue(entity, "id")) {
+            setFieldValue(entity, "id", ID.objectId());
+        }
+        if (!hasFieldValue(entity, Audit.Fields.status)) {
+            setFieldValue(entity, Audit.Fields.status, Consts.ONE);
+        }
+        if (!hasFieldValue(entity, Audit.Fields.creator)) {
+            userId = operatorId(entity);
+            setFieldValue(entity, Audit.Fields.creator, userId);
+        }
+        setFieldValue(entity, Audit.Fields.created, now);
+        if (!hasFieldValue(entity, Audit.Fields.modifier)) {
+            if (userId == null) {
+                userId = operatorId(entity);
+            }
+            setFieldValue(entity, Audit.Fields.modifier, userId);
+        }
+        setFieldValue(entity, Audit.Fields.modified, now);
+        return CastKit.cast(getFieldValue(entity, "id"));
+    }
+
+    /**
+     * Marks the entity as logically removed and delegates modification auditing to the update lifecycle hook.
+     *
+     * @param entity the entity to process
+     */
+    protected void setRemove(T entity) {
+        if (entity == null) {
+            return;
+        }
+        setFieldValue(entity, Audit.Fields.status, Consts.MINUS_ONE);
+        this.setUpdate(entity);
+    }
+
+    /**
+     * Refreshes the modification timestamp and current operator without changing creation fields.
+     * <p>
+     * Assignment-only updates reuse a no-argument entity context when available. Otherwise this hook receives
+     * {@code null} for lifecycle validation and {@link #update(Condition)} fills missing audit assignments directly.
+     * Overrides handling entities without no-argument constructors can customize that condition-based update entry.
+     *
+     * @param entity the entity to process, or {@code null} for an assignment-only update
+     */
+    protected void setUpdate(T entity) {
+        if (entity == null) {
+            return;
+        }
+        if (FieldKit.hasField(entity.getClass(), Audit.Fields.modified)) {
+            setFieldValue(entity, Audit.Fields.modified, DateKit.current());
+        }
+        if (FieldKit.hasField(entity.getClass(), Audit.Fields.modifier)) {
+            setFieldValue(entity, Audit.Fields.modifier, operatorId(entity));
+        }
+    }
+
+    /**
+     * Keeps selected business fields and includes mapped modification fields without accepting read-only assignments.
+     *
+     * @param entity source entity
+     * @param fields explicitly selected fields
+     * @return mapped update fields including modification metadata
+     */
+    private Fn.FnArray<T> auditedFields(T entity, Fn<T, Object>[] fields) {
+        Assert.notNull(entity, "Entity cannot be null");
+        Assert.notNull(fields, "Fields cannot be null");
+        Class<T> type = entityClass();
+        Set<String> selected = new LinkedHashSet<>();
+        if (fields != null && fields.length > 0) {
+            selected.addAll(Fn.of(type, fields).fieldNames());
+        }
+        TableMeta table = MapperFactory.of(type);
+        for (ColumnMeta column : table.columns()) {
+            if (selected.contains(column.property()) && !column.updatable()) {
+                throw new IllegalArgumentException("Column is not updatable: " + column.property());
+            }
+            if (column.updatable()
+                    && Set.of(Audit.Fields.modifier, Audit.Fields.modified).contains(column.property())) {
+                selected.add(column.property());
+            }
+        }
+        return Fn.of(type, selected.toArray(String[]::new));
+    }
+
+    /**
      * Reads the first available conventional field value.
      *
      * @param entity the entity to inspect
@@ -1328,6 +1295,41 @@ public abstract class AbstractService<T, I extends Serializable, M extends Share
             }
         }
         return null;
+    }
+
+    /**
+     * Restricts logical removal to the conventional status and mapped modification fields.
+     *
+     * @param entity entity whose logical removal values have been prepared
+     * @return the exact logical-removal field selection
+     * @throws IllegalArgumentException when the entity has no updatable conventional logical status
+     */
+    private Fn.FnArray<T> removalFields(T entity) {
+        Assert.notNull(entity, "Entity cannot be null");
+        TableMeta table = MapperFactory.of(entityClass());
+        if (table.updateColumns().stream().noneMatch(column -> Audit.Fields.status.equals(column.property()))) {
+            throw new IllegalArgumentException("Logical removal requires an updatable status field");
+        }
+        String[] fields = table.updateColumns().stream()
+                .filter(
+                        column -> Set.of(Audit.Fields.status, Audit.Fields.modifier, Audit.Fields.modified)
+                                .contains(column.property()))
+                .map(ColumnMeta::property).toArray(String[]::new);
+        return Fn.of(entityClass(), fields);
+    }
+
+    /**
+     * Copies update assignments while retaining the original target conditions and concurrency values.
+     *
+     * @param condition caller-owned condition
+     * @return independent assignment list sharing unchanged query predicates
+     */
+    private Condition<T> writeCondition(Condition<T> condition) {
+        Assert.notNull(condition, "Condition cannot be null");
+        Condition<T> command = new Condition<>();
+        BeanKit.copyProperties(condition, command);
+        command.setSetValues(new ArrayList<>(condition.getSetValues()));
+        return command;
     }
 
 }

@@ -89,17 +89,6 @@ public class CompositeAnnotationScanner implements AnnotationScanner {
     }
 
     /**
-     * Returns {@code true} for all {@link AnnotatedElement} types.
-     *
-     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
-     * @return {@code true} always
-     */
-    @Override
-    public boolean support(final AnnotatedElement annotatedEle) {
-        return true;
-    }
-
-    /**
      * Dispatches scanning to the appropriate sub-scanner based on the element type, then processes each annotation
      * along with its corresponding hierarchy index.
      *
@@ -128,6 +117,17 @@ public class CompositeAnnotationScanner implements AnnotationScanner {
         else {
             scanElements(elementScanner, consumer, annotatedEle, filter);
         }
+    }
+
+    /**
+     * Returns {@code true} for all {@link AnnotatedElement} types.
+     *
+     * @param annotatedEle {@link AnnotatedElement}, e.g. Class, Method, Field, Constructor
+     * @return {@code true} always
+     */
+    @Override
+    public boolean support(final AnnotatedElement annotatedEle) {
+        return true;
     }
 
     /**

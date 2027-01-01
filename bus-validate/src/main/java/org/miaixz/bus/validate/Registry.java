@@ -86,6 +86,16 @@ public class Registry {
     }
 
     /**
+     * Checks if a validator with the specified name is registered.
+     *
+     * @param name the name of the validator.
+     * @return {@code true} if the validator is registered, {@code false} otherwise.
+     */
+    public boolean contains(String name) {
+        return COMPLEX_CACHE.containsKey(name);
+    }
+
+    /**
      * Gets the singleton instance of the validator registry.
      *
      * @return the singleton {@code Registry} instance.
@@ -137,16 +147,6 @@ public class Registry {
                 name,
                 clazz.getSimpleName(),
                 COMPLEX_CACHE.size());
-    }
-
-    /**
-     * Checks if a validator with the specified name is registered.
-     *
-     * @param name the name of the validator.
-     * @return {@code true} if the validator is registered, {@code false} otherwise.
-     */
-    public boolean contains(String name) {
-        return COMPLEX_CACHE.containsKey(name);
     }
 
     /**

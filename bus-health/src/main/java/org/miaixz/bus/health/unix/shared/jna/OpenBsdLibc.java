@@ -25,6 +25,8 @@ import com.sun.jna.Structure;
 import com.sun.jna.Structure.FieldOrder;
 import com.sun.jna.platform.unix.Resource;
 
+import org.miaixz.bus.core.lang.Normal;
+
 /**
  * C library for OpenBSD. This class should be considered non-API as it may be removed if/when its code is incorporated
  * into the JNA project.
@@ -44,9 +46,9 @@ public interface OpenBsdLibc extends CLibrary {
     int CTL_KERN = 1;
 
     /**
-     * High kernel: proc, limits
+     * Virtual memory sysctls.
      */
-    int CTL_VM = 1;
+    int CTL_VM = Normal._2;
 
     /**
      * Generic CPU/IO
@@ -107,6 +109,11 @@ public interface OpenBsdLibc extends CLibrary {
      * Array: cp_time2
      */
     int KERN_CPTIME2 = 71;
+
+    /**
+     * CPU statistics, including scheduler flags.
+     */
+    int KERN_CPUSTATS = Normal._85;
 
     /**
      * Struct uvmexp
@@ -202,14 +209,6 @@ public interface OpenBsdLibc extends CLibrary {
     int INT_SIZE = Native.getNativeSize(int.class);
 
     /**
-     * Returns the thread ID of the calling thread. This is used in the implementation of the thread library (-lpthread)
-     * and can appear in the output of system utilities such as ps and kdump.
-     *
-     * @return the thread ID of the calling thread.
-     */
-    int getthrid();
-
-    /**
      * Gets a process resource limit.
      *
      * @param resource the resource identifier
@@ -219,12 +218,18 @@ public interface OpenBsdLibc extends CLibrary {
     int getrlimit(int resource, Resource.Rlimit rlimit);
 
     /**
+     * Returns the thread ID of the calling thread. This is used in the implementation of the thread library (-lpthread)
+     * and can appear in the output of commands such as {@code ps} and {@code kdump}.
+     *
+     * @return the thread ID of the calling thread.
+     */
+    int getthrid();
+
+    /**
      * JNA wrapper for the bcachestats structure.
      * <p>
      * This class maps to the native OpenBSD buffer cache statistics structure.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "numbufs", "numbufpages", "numdirtypages", "numcleanpages", "pendingwrites", "pendingreads",
             "numwrites", "numreads", "cachehits", "busymapped", "dmapages", "highpages", "delwribufs", "kvaslots",
@@ -235,70 +240,87 @@ public interface OpenBsdLibc extends CLibrary {
          * Number of buffers allocated.
          */
         public long numbufs;
+
         /**
          * Number of pages in buffer cache.
          */
         public long numbufpages;
+
         /**
          * Number of dirty free pages.
          */
         public long numdirtypages;
+
         /**
          * Number of clean free pages.
          */
         public long numcleanpages;
+
         /**
          * Number of pending writes.
          */
         public long pendingwrites;
+
         /**
          * Number of pending reads.
          */
         public long pendingreads;
+
         /**
          * Total writes started.
          */
         public long numwrites;
+
         /**
          * Total reads started.
          */
         public long numreads;
+
         /**
          * Total reads found in cache.
          */
         public long cachehits;
+
         /**
          * Number of busy and mapped buffers.
          */
         public long busymapped;
+
         /**
          * Dma reachable pages in buffer cache.
          */
         public long dmapages;
+
         /**
          * Pages above dma region.
          */
         public long highpages;
+
         /**
          * Delayed write buffers.
          */
         public long delwribufs;
+
         /**
          * Kva slots total.
          */
         public long kvaslots;
+
         /**
          * Available kva slots.
          */
         public long kvaslots_avail;
+
         /**
          * Total flips to above DMA.
          */
         public long highflips;
+
         /**
          * Total failed flips to above DMA.
          */
         public long highflops;
+
         /**
          * Total flips from high to DMA.
          */
@@ -322,8 +344,6 @@ public interface OpenBsdLibc extends CLibrary {
      * This class maps to the native OpenBSD timeval structure: {@code struct timeval { time_t tv_sec; suseconds_t
      * tv_usec; }; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "tv_sec", "tv_usec" })
     class Timeval extends Structure {

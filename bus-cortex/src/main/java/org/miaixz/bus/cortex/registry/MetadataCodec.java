@@ -62,50 +62,83 @@ public class MetadataCodec {
     }
 
     /**
-     * Parses one complete metadata JSON object into a detached mutable root map. Java {@code null} and blank text
-     * initialize an empty object; JSON null, arrays, scalars, duplicate names and malformed documents are rejected.
+     * Converts one metadata value into the requested enum constant.
      *
-     * @param metadata raw metadata JSON
-     * @return mutable metadata root
-     * @throws IllegalArgumentException if the nonblank payload is not a valid bounded JSON object
+     * @param value metadata value
+     * @param <E>   enum type
+     * @param type  target enum type
+     * @return enum constant or {@code null}
      */
-    public static Map<String, Object> root(String metadata) {
-        if (StringKit.isBlank(metadata)) {
-            return new LinkedHashMap<>();
-        }
-        JsonValue parsed = JsonKit.readValue(metadata.getBytes(Charset.UTF_8), MAXIMUM_DEPTH, true);
-        if (!(parsed instanceof JsonValue.ObjectValue object)) {
-            throw new IllegalArgumentException("Asset metadata must be a JSON object");
-        }
-        Map<String, Object> root = new LinkedHashMap<>();
-        object.values().forEach((key, value) -> root.put(key, JsonKit.toJavaValue(value)));
-        return root;
-    }
-
-    /**
-     * Extracts the service identity object from the Cortex metadata namespace for Auth to interpret.
-     *
-     * @param metadata registered asset metadata
-     * @return detached service identity object, or null when absent
-     * @throws IllegalArgumentException if the metadata or a selected object is malformed
-     */
-    public static Map<String, Object> serviceIdentity(String metadata) {
-        return section(section(root(metadata), ROOT), "serviceIdentity");
-    }
-
-    /**
-     * Reads one optional section and rejects an explicitly declared non-object value.
-     *
-     * @param parent containing object
-     * @param name   section key
-     * @return detached section, or null when absent
-     */
-    private static Map<String, Object> section(Map<String, Object> parent, String name) {
-        if (parent == null || !parent.containsKey(name))
+    public static <E extends Enum<E>> E enumValue(Object value, Class<E> type) {
+        String text = string(value);
+        if (StringKit.isBlank(text)) {
             return null;
-        if (parent.get(name) instanceof Map<?, ?> section)
-            return object(section);
-        throw new IllegalArgumentException("Invalid asset service identity configuration");
+        }
+        return EnumKit.fromStringQuietly(Objects.requireNonNull(type), StringKit.toUpperCase(text));
+    }
+
+    /**
+     * Converts one metadata value to an {@link Integer}.
+     *
+     * @param value metadata value
+     * @return integer value or {@code null}
+     */
+    public static Integer intObject(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        try {
+            return Integer.parseInt(value.toString());
+        } catch (NumberFormatException ignore) {
+            Logger.debug(
+                    false,
+                    "Cortex",
+                    "Cortex operation skipped: provider={}, recoverable={}, exception={}",
+                    "MetadataCodec",
+                    true,
+                    ignore.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /**
+     * Converts a metadata root map to JSON.
+     *
+     * @param root metadata root
+     * @return JSON string
+     */
+    public static String json(Map<String, Object> root) {
+        return JsonKit.toJsonString(root == null ? new LinkedHashMap<>() : root);
+    }
+
+    /**
+     * Converts one metadata value to a {@link Long}.
+     *
+     * @param value metadata value
+     * @return long value or {@code null}
+     */
+    public static Long longObject(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        try {
+            return Long.parseLong(value.toString());
+        } catch (NumberFormatException ignore) {
+            Logger.debug(
+                    false,
+                    "Cortex",
+                    "Cortex operation skipped: provider={}, recoverable={}, exception={}",
+                    "MetadataCodec",
+                    true,
+                    ignore.getClass().getSimpleName());
+            return null;
+        }
     }
 
     /**
@@ -129,16 +162,6 @@ public class MetadataCodec {
             put(root, field, values.get(field));
         }
         return json(root);
-    }
-
-    /**
-     * Converts a metadata root map to JSON.
-     *
-     * @param root metadata root
-     * @return JSON string
-     */
-    public static String json(Map<String, Object> root) {
-        return JsonKit.toJsonString(root == null ? new LinkedHashMap<>() : root);
     }
 
     /**
@@ -206,6 +229,65 @@ public class MetadataCodec {
     }
 
     /**
+     * Parses one complete metadata JSON object into a detached mutable root map. Java {@code null} and blank text
+     * initialize an empty object; JSON null, arrays, scalars, duplicate names and malformed documents are rejected.
+     *
+     * @param metadata raw metadata JSON
+     * @return mutable metadata root
+     * @throws IllegalArgumentException if the nonblank payload is not a valid bounded JSON object
+     */
+    public static Map<String, Object> root(String metadata) {
+        if (StringKit.isBlank(metadata)) {
+            return new LinkedHashMap<>();
+        }
+        JsonValue parsed = JsonKit.readValue(metadata.getBytes(Charset.UTF_8), MAXIMUM_DEPTH, true);
+        if (!(parsed instanceof JsonValue.ObjectValue object)) {
+            throw new IllegalArgumentException("Asset metadata must be a JSON object");
+        }
+        Map<String, Object> root = new LinkedHashMap<>();
+        object.values().forEach((key, value) -> root.put(key, JsonKit.toJavaValue(value)));
+        return root;
+    }
+
+    /**
+     * Converts one scalar metadata element into a string.
+     *
+     * @param value metadata element
+     * @return string value or {@code null}
+     */
+    public static String scalarString(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof CharSequence || value instanceof Number || value instanceof Boolean) {
+            return value.toString();
+        }
+        try {
+            return JsonKit.toPojo(JsonKit.toJsonString(value), String.class);
+        } catch (Exception ignore) {
+            Logger.debug(
+                    false,
+                    "Cortex",
+                    "Cortex operation skipped: provider={}, recoverable={}, exception={}",
+                    "MetadataCodec",
+                    true,
+                    ignore.getClass().getSimpleName());
+            return value.toString();
+        }
+    }
+
+    /**
+     * Extracts the service identity object from the Cortex metadata namespace for Auth to interpret.
+     *
+     * @param metadata registered asset metadata
+     * @return detached service identity object, or null when absent
+     * @throws IllegalArgumentException if the metadata or a selected object is malformed
+     */
+    public static Map<String, Object> serviceIdentity(String metadata) {
+        return section(section(root(metadata), ROOT), "serviceIdentity");
+    }
+
+    /**
      * Converts one metadata value to a string.
      *
      * @param value metadata value
@@ -213,76 +295,6 @@ public class MetadataCodec {
      */
     public static String string(Object value) {
         return value == null ? null : value.toString();
-    }
-
-    /**
-     * Converts one metadata value to a {@link Long}.
-     *
-     * @param value metadata value
-     * @return long value or {@code null}
-     */
-    public static Long longObject(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
-        try {
-            return Long.parseLong(value.toString());
-        } catch (NumberFormatException ignore) {
-            Logger.debug(
-                    false,
-                    "Cortex",
-                    "Cortex operation skipped: provider={}, recoverable={}, exception={}",
-                    "MetadataCodec",
-                    true,
-                    ignore.getClass().getSimpleName());
-            return null;
-        }
-    }
-
-    /**
-     * Converts one metadata value to an {@link Integer}.
-     *
-     * @param value metadata value
-     * @return integer value or {@code null}
-     */
-    public static Integer intObject(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof Number number) {
-            return number.intValue();
-        }
-        try {
-            return Integer.parseInt(value.toString());
-        } catch (NumberFormatException ignore) {
-            Logger.debug(
-                    false,
-                    "Cortex",
-                    "Cortex operation skipped: provider={}, recoverable={}, exception={}",
-                    "MetadataCodec",
-                    true,
-                    ignore.getClass().getSimpleName());
-            return null;
-        }
-    }
-
-    /**
-     * Converts one metadata value into the requested enum constant.
-     *
-     * @param value metadata value
-     * @param <E>   enum type
-     * @param type  target enum type
-     * @return enum constant or {@code null}
-     */
-    public static <E extends Enum<E>> E enumValue(Object value, Class<E> type) {
-        String text = string(value);
-        if (StringKit.isBlank(text)) {
-            return null;
-        }
-        return EnumKit.fromStringQuietly(Objects.requireNonNull(type), StringKit.toUpperCase(text));
     }
 
     /**
@@ -317,30 +329,18 @@ public class MetadataCodec {
     }
 
     /**
-     * Converts one scalar metadata element into a string.
+     * Reads one optional section and rejects an explicitly declared non-object value.
      *
-     * @param value metadata element
-     * @return string value or {@code null}
+     * @param parent containing object
+     * @param name   section key
+     * @return detached section, or null when absent
      */
-    public static String scalarString(Object value) {
-        if (value == null) {
+    private static Map<String, Object> section(Map<String, Object> parent, String name) {
+        if (parent == null || !parent.containsKey(name))
             return null;
-        }
-        if (value instanceof CharSequence || value instanceof Number || value instanceof Boolean) {
-            return value.toString();
-        }
-        try {
-            return JsonKit.toPojo(JsonKit.toJsonString(value), String.class);
-        } catch (Exception ignore) {
-            Logger.debug(
-                    false,
-                    "Cortex",
-                    "Cortex operation skipped: provider={}, recoverable={}, exception={}",
-                    "MetadataCodec",
-                    true,
-                    ignore.getClass().getSimpleName());
-            return value.toString();
-        }
+        if (parent.get(name) instanceof Map<?, ?> section)
+            return object(section);
+        throw new IllegalArgumentException("Invalid asset service identity configuration");
     }
 
 }

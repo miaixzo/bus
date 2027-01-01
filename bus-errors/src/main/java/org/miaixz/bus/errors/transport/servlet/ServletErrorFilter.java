@@ -22,6 +22,7 @@ package org.miaixz.bus.errors.transport.servlet;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Writer;
+import java.util.Objects;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
@@ -39,6 +40,10 @@ import jakarta.servlet.http.HttpServletResponseWrapper;
 
 import org.springframework.http.HttpHeaders;
 
+import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.errors.ErrorBoundary;
+import org.miaixz.bus.errors.transport.http.HttpErrorFacts;
+
 /**
  * Guards Servlet HTTP error output before filters, MVC or container error dispatch can write a response.
  *
@@ -47,10 +52,24 @@ import org.springframework.http.HttpHeaders;
 public final class ServletErrorFilter implements Filter {
 
     /**
+     * Shared boundary used to classify Servlet failures.
+     */
+    private final ErrorBoundary boundary;
+
+    /**
      * Creates the stateless error guard for Servlet dispatches.
      */
     public ServletErrorFilter() {
-        // No initialization required.
+        this(ErrorBoundary.standard());
+    }
+
+    /**
+     * Uses the configured boundary for this listener.
+     *
+     * @param boundary configured error boundary for the listener
+     */
+    public ServletErrorFilter(ErrorBoundary boundary) {
+        this.boundary = Objects.requireNonNull(boundary, "boundary");
     }
 
     /**
@@ -70,6 +89,7 @@ public final class ServletErrorFilter implements Filter {
             chain.doFilter(request, response);
             return;
         }
+        ServletErrorHandler.operation(boundary, httpRequest);
         var guard = new Guard(httpRequest, httpResponse);
         if (httpRequest.getDispatcherType() == DispatcherType.ERROR && !guard.isCommitted()) {
             Object status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
@@ -78,7 +98,7 @@ public final class ServletErrorFilter implements Filter {
             ServletErrorHandler.fallback(
                     httpRequest,
                     guard,
-                    status instanceof Integer code ? code : 500,
+                    status instanceof Integer code ? code : Http.Status.INTERNAL_SERVER_ERROR,
                     cause instanceof Throwable failure ? failure : null,
                     HttpHeaders.EMPTY);
             return;
@@ -94,7 +114,7 @@ public final class ServletErrorFilter implements Filter {
                 throw failure;
             }
             guard.reset();
-            ServletErrorHandler.fallback(httpRequest, guard, 500, failure, HttpHeaders.EMPTY);
+            ServletErrorHandler.fallback(httpRequest, guard, 0, failure, HttpErrorFacts.headersOf(failure));
         }
     }
 
@@ -139,18 +159,22 @@ public final class ServletErrorFilter implements Filter {
          * Current request, shared with the fallback writer and observation.
          */
         private final HttpServletRequest request;
+
         /**
          * Whether an approved writer has selected the error response.
          */
         private boolean approved;
+
         /**
          * Whether the original body has been suppressed.
          */
         private boolean rejected;
+
         /**
          * Lazy wrapper around the container's binary writer.
          */
         private ServletOutputStream stream;
+
         /**
          * Lazy wrapper around the container's character writer.
          */
@@ -168,30 +192,15 @@ public final class ServletErrorFilter implements Filter {
         }
 
         /**
-         * Drops an arbitrary Servlet reason and returns the status through the shared boundary.
+         * Verifies ownership before committing buffered content.
          *
-         * @param status requested HTTP status
-         * @param reason diagnostic reason from the caller
-         * @throws IOException if the container cannot complete the response
+         * @throws IOException if the connection cannot flush
          */
         @Override
-        public void sendError(int status, String reason) throws IOException {
-            sendError(status);
-        }
-
-        /**
-         * Completes a safe Servlet error without dispatching to the default error page.
-         *
-         * @param status requested HTTP status
-         * @throws IOException if the container cannot complete the response
-         */
-        @Override
-        public void sendError(int status) throws IOException {
-            if (isCommitted()) {
-                throw new IllegalStateException("Error response already committed");
+        public void flushBuffer() throws IOException {
+            if (!rejectIfUnapproved()) {
+                super.flushBuffer();
             }
-            reset();
-            ServletErrorHandler.fallback(this.request, this, status, null, HttpHeaders.EMPTY);
         }
 
         /**
@@ -223,18 +232,6 @@ public final class ServletErrorFilter implements Filter {
         }
 
         /**
-         * Verifies ownership before committing buffered content.
-         *
-         * @throws IOException if the connection cannot flush
-         */
-        @Override
-        public void flushBuffer() throws IOException {
-            if (!rejectIfUnapproved()) {
-                super.flushBuffer();
-            }
-        }
-
-        /**
          * Resets container and guard state before preparing a replacement response.
          */
         @Override
@@ -247,13 +244,40 @@ public final class ServletErrorFilter implements Filter {
         }
 
         /**
+         * Drops an arbitrary Servlet reason and returns the status through the shared boundary.
+         *
+         * @param status requested HTTP status
+         * @param reason diagnostic reason from the caller
+         * @throws IOException if the container cannot complete the response
+         */
+        @Override
+        public void sendError(int status, String reason) throws IOException {
+            sendError(status);
+        }
+
+        /**
+         * Completes a safe Servlet error without dispatching to the default error page.
+         *
+         * @param status requested HTTP status
+         * @throws IOException if the container cannot complete the response
+         */
+        @Override
+        public void sendError(int status) throws IOException {
+            if (isCommitted()) {
+                throw new IllegalStateException("Error response already committed");
+            }
+            reset();
+            ServletErrorHandler.fallback(this.request, this, status, null, HttpHeaders.EMPTY);
+        }
+
+        /**
          * Replaces an unapproved response before the original body reaches the client.
          *
          * @return whether the original output must be discarded
          * @throws IOException if the replacement cannot be flushed
          */
         private boolean rejectIfUnapproved() throws IOException {
-            if (this.rejected || this.approved || isCommitted() || getStatus() < 400 || getStatus() > 599) {
+            if (this.rejected || this.approved || isCommitted() || !Http.Status.isError(getStatus())) {
                 return this.rejected;
             }
             int status = getStatus();
@@ -280,6 +304,30 @@ public final class ServletErrorFilter implements Filter {
              */
             private GuardedStream(ServletOutputStream delegate) {
                 this.delegate = delegate;
+            }
+
+            /**
+             * Closes only an allowed response writer.
+             *
+             * @throws IOException if an underlying input or output operation fails
+             */
+            @Override
+            public void close() throws IOException {
+                if (!rejectIfUnapproved()) {
+                    this.delegate.close();
+                }
+            }
+
+            /**
+             * Flushes only an allowed response.
+             *
+             * @throws IOException if an underlying input or output operation fails
+             */
+            @Override
+            public void flush() throws IOException {
+                if (!rejectIfUnapproved()) {
+                    this.delegate.flush();
+                }
             }
 
             /**
@@ -330,30 +378,6 @@ public final class ServletErrorFilter implements Filter {
                 }
             }
 
-            /**
-             * Flushes only an allowed response.
-             *
-             * @throws IOException if an underlying input or output operation fails
-             */
-            @Override
-            public void flush() throws IOException {
-                if (!rejectIfUnapproved()) {
-                    this.delegate.flush();
-                }
-            }
-
-            /**
-             * Closes only an allowed response writer.
-             *
-             * @throws IOException if an underlying input or output operation fails
-             */
-            @Override
-            public void close() throws IOException {
-                if (!rejectIfUnapproved()) {
-                    this.delegate.close();
-                }
-            }
-
         }
 
         /**
@@ -376,17 +400,14 @@ public final class ServletErrorFilter implements Filter {
             }
 
             /**
-             * Writes a character range after checking the response.
+             * Closes only an allowed response writer.
              *
-             * @param chars  character array to write
-             * @param offset source offset
-             * @param length character count
              * @throws IOException if an underlying input or output operation fails
              */
             @Override
-            public void write(char[] chars, int offset, int length) throws IOException {
+            public void close() throws IOException {
                 if (!rejectIfUnapproved()) {
-                    this.delegate.write(chars, offset, length);
+                    this.delegate.close();
                 }
             }
 
@@ -403,14 +424,17 @@ public final class ServletErrorFilter implements Filter {
             }
 
             /**
-             * Closes only an allowed response writer.
+             * Writes a character range after checking the response.
              *
+             * @param chars  character array to write
+             * @param offset source offset
+             * @param length character count
              * @throws IOException if an underlying input or output operation fails
              */
             @Override
-            public void close() throws IOException {
+            public void write(char[] chars, int offset, int length) throws IOException {
                 if (!rejectIfUnapproved()) {
-                    this.delegate.close();
+                    this.delegate.write(chars, offset, length);
                 }
             }
 

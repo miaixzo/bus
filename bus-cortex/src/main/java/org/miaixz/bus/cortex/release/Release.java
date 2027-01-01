@@ -25,6 +25,7 @@ import jakarta.persistence.Lob;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.SuperBuilder;
 
 import org.miaixz.bus.cortex.Nature;
 import org.miaixz.bus.cortex.Type;
@@ -36,6 +37,7 @@ import org.miaixz.bus.cortex.Type;
  */
 @Getter
 @Setter
+@SuperBuilder
 public class Release extends Nature {
 
     @Serial
@@ -63,15 +65,15 @@ public class Release extends Nature {
     private String metadata;
 
     /**
-     * Publication timestamp in epoch milliseconds.
-     */
-    private Long published;
-
-    /**
      * Human-readable release description.
      */
     @Lob
     private String description;
+
+    /**
+     * Publication timestamp in epoch milliseconds.
+     */
+    private Long published;
 
     /**
      * Creates a version record with the Cortex VERSION type.

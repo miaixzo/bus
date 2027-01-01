@@ -53,23 +53,6 @@ public abstract class AbstractComputerSystem implements ComputerSystem {
     }
 
     /**
-     * Returns the firmware.
-     *
-     * @return the get firmware result
-     */
-    @Override
-    public Firmware getFirmware() {
-        return firmware.get();
-    }
-
-    /**
-     * Instantiates the platform-specific {@link Firmware} object
-     *
-     * @return platform-specific {@link Firmware} object
-     */
-    protected abstract Firmware createFirmware();
-
-    /**
      * Returns the baseboard.
      *
      * @return the get baseboard result
@@ -80,11 +63,14 @@ public abstract class AbstractComputerSystem implements ComputerSystem {
     }
 
     /**
-     * Instantiates the platform-specific {@link Baseboard} object
+     * Returns the firmware.
      *
-     * @return platform-specific {@link Baseboard} object
+     * @return the get firmware result
      */
-    protected abstract Baseboard createBaseboard();
+    @Override
+    public Firmware getFirmware() {
+        return firmware.get();
+    }
 
     /**
      * Returns the to string result.
@@ -97,5 +83,19 @@ public abstract class AbstractComputerSystem implements ComputerSystem {
                 + getSerialNumber() + ", " + "uuid=" + getHardwareUUID();
         return sb;
     }
+
+    /**
+     * Instantiates the platform-specific {@link Baseboard} object
+     *
+     * @return platform-specific {@link Baseboard} object
+     */
+    protected abstract Baseboard createBaseboard();
+
+    /**
+     * Instantiates the platform-specific {@link Firmware} object
+     *
+     * @return platform-specific {@link Firmware} object
+     */
+    protected abstract Firmware createFirmware();
 
 }

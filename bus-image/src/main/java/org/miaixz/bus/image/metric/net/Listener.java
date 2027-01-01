@@ -23,7 +23,7 @@ import java.io.Closeable;
 import java.net.SocketAddress;
 
 /**
- * Defines the Listener contract.
+ * Exposes the bound network endpoint of a protocol listener.
  *
  * @author Kimi Liu
  */

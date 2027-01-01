@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.pay;
 
+import static org.miaixz.bus.crypto.Holder.createSignature;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,7 +28,6 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.file.Files;
 import java.security.*;
-import java.security.Provider;
 import java.security.cert.*;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
@@ -38,6 +39,7 @@ import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import javax.security.auth.x500.X500Principal;
 
 import org.miaixz.bus.core.center.date.DateTime;
 import org.miaixz.bus.core.codec.binary.Base64;
@@ -52,7 +54,6 @@ import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.builtin.Certificate;
-import org.miaixz.bus.crypto.nimble.BouncyCastleServiceProvider;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.pay.nimble.wechat.AuthType;
 import org.miaixz.bus.pay.nimble.wechat.WechatPayBuilder;
@@ -64,6 +65,9 @@ import org.miaixz.bus.pay.nimble.wechat.WechatPayBuilder;
  */
 public class Builder {
 
+    /**
+     * The signature algorithm identifier used for SM2 signing.
+     */
     private static final String SM2_SIGNATURE_ALGORITHM = "SM3withSM2";
 
     /**
@@ -74,177 +78,123 @@ public class Builder {
     }
 
     /**
-     * Gets the SM private key.
+     * Constructs a signature string.
      *
-     * @param privateKey The private key string.
-     * @return The private key.
-     * @throws Exception If an error occurs.
+     * @param method    The HTTP method (e.g., GET, POST, PUT).
+     * @param url       The request interface (e.g., /v3/certificates).
+     * @param timestamp The system timestamp when the request is initiated.
+     * @param nonceStr  The random string.
+     * @param body      The request body.
+     * @return The string to be signed.
      */
-    public static PrivateKey getSmPrivateKey(String privateKey) throws Exception {
-        byte[] encPrivate = Base64.decode(privateKey);
-        return getSmPrivateKey(encPrivate);
+    public static String buildSignMessage(String method, String url, long timestamp, String nonceStr, String body) {
+        ArrayList<String> arrayList = new ArrayList<>();
+        arrayList.add(method);
+        arrayList.add(url);
+        arrayList.add(String.valueOf(timestamp));
+        arrayList.add(nonceStr);
+        arrayList.add(body);
+        return buildSignMessage(arrayList);
     }
 
     /**
-     * Gets the SM public key.
+     * Constructs a signature string.
      *
-     * @param publicKey The public key string.
-     * @return The public key.
-     * @throws Exception If an error occurs.
+     * @param timestamp The response timestamp.
+     * @param nonceStr  The response random string.
+     * @param body      The response body.
+     * @return The response string to be signed.
      */
-    public static PublicKey getSmPublicKey(String publicKey) throws Exception {
-        byte[] encPublic = Base64.decode(publicKey);
-        return getSmPublicKey(encPublic);
+    public static String buildSignMessage(String timestamp, String nonceStr, String body) {
+        ArrayList<String> arrayList = new ArrayList<>();
+        arrayList.add(timestamp);
+        arrayList.add(nonceStr);
+        arrayList.add(body);
+        return buildSignMessage(arrayList);
     }
 
     /**
-     * Gets the SM private key.
+     * Constructs a signature string.
      *
-     * @param encPrivate The private key byte array.
-     * @return The private key.
-     * @throws Exception If an error occurs.
+     * @param signMessage The parameters to be signed.
+     * @return The constructed string to be signed.
      */
-    public static PrivateKey getSmPrivateKey(byte[] encPrivate) throws Exception {
-        KeyFactory keyFact = KeyFactory.getInstance("EC", bouncyCastleProvider());
-        return keyFact.generatePrivate(new PKCS8EncodedKeySpec(encPrivate));
+    public static String buildSignMessage(ArrayList<String> signMessage) {
+        if (signMessage == null || signMessage.size() == 0) {
+            return null;
+        }
+        StringBuilder sbf = new StringBuilder();
+        for (String text : signMessage) {
+            sbf.append(text).append(Symbol.LF);
+        }
+        return sbf.toString();
     }
 
     /**
-     * Gets the SM public key.
+     * Checks the certificate validity period, merchant identity and serial number. The display form of an X.500 subject
+     * preserves the original quoting of common names containing separators.
      *
-     * @param encPublic The public key byte array.
-     * @return The public key.
-     * @throws Exception If an error occurs.
+     * @param certificate The certificate details.
+     * @param mchId       The merchant ID.
+     * @param offsetDay   The offset days, positive for future, negative for past.
+     * @return True if valid, false otherwise.
      */
-    public static PublicKey getSmPublicKey(byte[] encPublic) throws Exception {
-        KeyFactory keyFact = KeyFactory.getInstance("EC", bouncyCastleProvider());
-        return keyFact.generatePublic(new X509EncodedKeySpec(encPublic));
+    public static boolean checkCertificateIsValid(Certificate certificate, String mchId, int offsetDay) {
+        if (null == certificate) {
+            return false;
+        }
+        Date notAfter = certificate.getNotAfter();
+        if (null == notAfter) {
+            return false;
+        }
+        // Certificate CN field
+        if (StringKit.isNotEmpty(mchId)) {
+            Principal subjectDn = certificate.getSubject();
+            if (subjectDn == null) {
+                return false;
+            }
+            String subject = subjectDn instanceof X500Principal ? subjectDn.toString() : subjectDn.getName();
+            if (!subject.contains("CN=".concat(mchId.trim()))) {
+                return false;
+            }
+        }
+        // Certificate serial number is a fixed 40-byte string
+        String serialNumber = certificate.getSerial();
+        if (StringKit.isEmpty(serialNumber) || serialNumber.length() != 40) {
+            return false;
+        }
+        // Offset time
+        DateTime dateTime = DateKit.offsetDay(notAfter, offsetDay);
+        DateTime now = DateKit.date(new Date());
+        int compare = CompareKit.compare(dateTime, now);
+        return compare >= 0;
     }
 
     /**
-     * Signs the content with SM2 and SM3.
+     * Checks if the certificate is valid.
      *
-     * @param privateKey The private key string.
-     * @param content    The content to be signed.
-     * @return The signature.
-     * @throws Exception If an error occurs.
+     * @param certificate The certificate.
+     * @param mchId       The merchant ID.
+     * @param offsetDay   The offset days, positive for future, negative for past.
+     * @return True if valid, false otherwise.
      */
-    public static String sm2SignWithSm3(String privateKey, String content) throws Exception {
-        PrivateKey smPrivateKey = getSmPrivateKey(privateKey);
-        return sm2SignWithSm3(smPrivateKey, content);
+    public static boolean checkCertificateIsValid(X509Certificate certificate, String mchId, int offsetDay) {
+        if (null == certificate) {
+            return false;
+        }
+        return checkCertificateIsValid(getCertificateInfo(certificate), mchId, offsetDay);
     }
 
     /**
-     * Signs the content with SM2 and SM3.
+     * Checks if the certificate is valid.
      *
-     * @param privateKey The private key.
-     * @param content    The content to be signed.
-     * @return The signature.
-     * @throws Exception If an error occurs.
+     * @param path      The certificate path, supporting relative and absolute paths.
+     * @param mchId     The merchant ID.
+     * @param offsetDay The offset days, positive for future, negative for past.
+     * @return True if valid, false otherwise.
      */
-    public static String sm2SignWithSm3(PrivateKey privateKey, String content) throws Exception {
-        // Generate SM2sign with sm3 signature algorithm instance
-        Signature signature = Signature.getInstance(SM2_SIGNATURE_ALGORITHM, bouncyCastleProvider());
-        // Initialize the signature instance with the private key
-        signature.initSign(privateKey);
-        // Original text to be signed
-        byte[] plainText = content.getBytes(Charset.UTF_8);
-        // Update the algorithm with the original text
-        signature.update(plainText);
-        // Calculate the signature value
-        byte[] signatureValue = signature.sign();
-        return Base64.encode(signatureValue);
-    }
-
-    /**
-     * Calculates the SM3 hash.
-     *
-     * @param content The original content.
-     * @return The hash result.
-     * @throws Exception If an error occurs.
-     */
-    public static byte[] sm3Hash(String content) throws Exception {
-        MessageDigest digest = MessageDigest.getInstance(Algorithm.SM3.getValue(), bouncyCastleProvider());
-        byte[] contentDigest = digest.digest(content.getBytes(Charset.UTF_8));
-        return Arrays.copyOf(contentDigest, 16);
-    }
-
-    /**
-     * Decrypts the platform certificate and callback notification.
-     *
-     * @param key3           The APIv3 key.
-     * @param cipherText     The ciphertext.
-     * @param nonce          The random string.
-     * @param associatedData The associated data.
-     * @return The decrypted plaintext.
-     * @throws Exception If an error occurs.
-     */
-    public static String sm4DecryptToString(String key3, String cipherText, String nonce, String associatedData)
-            throws Exception {
-        Cipher cipher = Cipher.getInstance("SM4/GCM/NoPadding", bouncyCastleProvider());
-        byte[] keyByte = Builder.sm3Hash(key3);
-        SecretKeySpec key = new SecretKeySpec(keyByte, "SM4");
-        GCMParameterSpec spec = new GCMParameterSpec(128, nonce.getBytes(Charset.UTF_8));
-        cipher.init(Cipher.DECRYPT_MODE, key, spec);
-        cipher.updateAAD(associatedData.getBytes(Charset.UTF_8));
-        return new String(cipher.doFinal(Base64.decode(cipherText)), Charset.UTF_8);
-    }
-
-    /**
-     * Verifies the SM4 signature.
-     *
-     * @param publicKey         The public key string.
-     * @param plainText         The plaintext to be verified.
-     * @param originalSignature The original signature.
-     * @return True if the signature is valid, false otherwise.
-     * @throws Exception If an error occurs.
-     */
-    public static boolean sm4Verify(String publicKey, String plainText, String originalSignature) throws Exception {
-        PublicKey smPublicKey = getSmPublicKey(publicKey);
-        return sm4Verify(smPublicKey, plainText, originalSignature);
-    }
-
-    /**
-     * Verifies the SM signature.
-     *
-     * @param publicKey         The platform certificate public key.
-     * @param data              The original data to be verified.
-     * @param originalSignature The signature value.
-     * @return The verification result.
-     * @throws Exception If an error occurs.
-     */
-    public static boolean sm4Verify(PublicKey publicKey, String data, String originalSignature) throws Exception {
-        Signature signature = Signature.getInstance(SM2_SIGNATURE_ALGORITHM, bouncyCastleProvider());
-        signature.initVerify(publicKey);
-        // Update the algorithm with the original data to be verified
-        signature.update(data.getBytes(Charset.UTF_8));
-        return signature.verify(Base64.decode(originalSignature.getBytes(Charset.UTF_8)));
-    }
-
-    /**
-     * Decrypts data using AES.
-     *
-     * @param base64Data The data to be decrypted.
-     * @param key        The key.
-     * @return The decrypted data.
-     */
-    public static String decryptData(String base64Data, String key) {
-        return org.miaixz.bus.crypto.Builder
-                .aes(StringKit.toLowerCase(org.miaixz.bus.crypto.Builder.md5(key)).getBytes())
-                .decryptString(base64Data);
-    }
-
-    /**
-     * Encrypts data using AES.
-     *
-     * @param data The data to be encrypted.
-     * @param key  The key.
-     * @return The encrypted data.
-     */
-    public static String encryptData(String data, String key) {
-        return org.miaixz.bus.crypto.Builder
-                .aes(StringKit.toLowerCase(org.miaixz.bus.crypto.Builder.md5(key)).getBytes())
-                .encryptBase64(data.getBytes());
+    public static boolean checkCertificateIsValid(String path, String mchId, int offsetDay) {
+        return checkCertificateIsValid(getCertificateInfo(path), mchId, offsetDay);
     }
 
     /**
@@ -321,110 +271,6 @@ public class Builder {
     }
 
     /**
-     * URL encodes a string.
-     *
-     * @param src The string to be encoded.
-     * @return The encoded string.
-     */
-    public static String urlEncode(String src) {
-        try {
-            return URLEncoder.encode(src, Charset.DEFAULT_UTF_8).replace(Symbol.PLUS, "%20");
-        } catch (UnsupportedEncodingException e) {
-            Logger.warn(
-                    false,
-                    "Pay",
-                    e,
-                    "URL encoding failed: inputPresent={}, exception={}",
-                    src != null,
-                    e.getClass().getSimpleName());
-            return null;
-        }
-    }
-
-    /**
-     * Iterates through a map and builds XML data.
-     *
-     * @param params The map to iterate through.
-     * @param prefix The XML prefix.
-     * @param suffix The XML suffix.
-     * @return The XML string.
-     */
-    public static StringBuffer forEachMap(Map<String, String> params, String prefix, String suffix) {
-        StringBuffer xml = new StringBuffer();
-        if (StringKit.isNotEmpty(prefix)) {
-            xml.append(prefix);
-        }
-        for (Map.Entry<String, String> entry : params.entrySet()) {
-            String key = entry.getKey();
-            String value = entry.getValue();
-            // Skip empty values
-            if (StringKit.isEmpty(value)) {
-                continue;
-            }
-            xml.append(Symbol.LT).append(key).append(Symbol.GT);
-            xml.append(entry.getValue());
-            xml.append("</").append(key).append(Symbol.GT);
-        }
-        if (StringKit.isNotEmpty(suffix)) {
-            xml.append(suffix);
-        }
-        return xml;
-    }
-
-    /**
-     * Constructs a signature string.
-     *
-     * @param method    The HTTP method (e.g., GET, POST, PUT).
-     * @param url       The request interface (e.g., /v3/certificates).
-     * @param timestamp The system timestamp when the request is initiated.
-     * @param nonceStr  The random string.
-     * @param body      The request body.
-     * @return The string to be signed.
-     */
-    public static String buildSignMessage(String method, String url, long timestamp, String nonceStr, String body) {
-        ArrayList<String> arrayList = new ArrayList<>();
-        arrayList.add(method);
-        arrayList.add(url);
-        arrayList.add(String.valueOf(timestamp));
-        arrayList.add(nonceStr);
-        arrayList.add(body);
-        return buildSignMessage(arrayList);
-    }
-
-    /**
-     * Constructs a signature string.
-     *
-     * @param timestamp The response timestamp.
-     * @param nonceStr  The response random string.
-     * @param body      The response body.
-     * @return The response string to be signed.
-     */
-    public static String buildSignMessage(String timestamp, String nonceStr, String body) {
-        ArrayList<String> arrayList = new ArrayList<>();
-        arrayList.add(timestamp);
-        arrayList.add(nonceStr);
-        arrayList.add(body);
-        return buildSignMessage(arrayList);
-    }
-
-    /**
-     * Constructs a signature string.
-     *
-     * @param signMessage The parameters to be signed.
-     * @return The constructed string to be signed.
-     */
-    public static String buildSignMessage(ArrayList<String> signMessage) {
-        if (signMessage == null || signMessage.size() == 0) {
-            return null;
-        }
-        StringBuilder sbf = new StringBuilder();
-        for (String text : signMessage) {
-            sbf.append(text).append(Symbol.LF);
-        }
-        return sbf.toString();
-    }
-
-    /**
      * Creates a v3 interface signature.
      *
      * @param signMessage The parameters to be signed.
@@ -488,6 +334,72 @@ public class Builder {
     }
 
     /**
+     * Decrypts data using AES.
+     *
+     * @param base64Data The data to be decrypted.
+     * @param key        The key.
+     * @return The decrypted data.
+     */
+    public static String decryptData(String base64Data, String key) {
+        return org.miaixz.bus.crypto.Builder
+                .aes(StringKit.toLowerCase(org.miaixz.bus.crypto.Builder.md5(key)).getBytes())
+                .decryptString(base64Data);
+    }
+
+    /**
+     * Encrypts data using AES.
+     *
+     * @param data The data to be encrypted.
+     * @param key  The key.
+     * @return The encrypted data.
+     */
+    public static String encryptData(String data, String key) {
+        return org.miaixz.bus.crypto.Builder
+                .aes(StringKit.toLowerCase(org.miaixz.bus.crypto.Builder.md5(key)).getBytes())
+                .encryptBase64(data.getBytes());
+    }
+
+    /**
+     * Iterates through a map and builds XML data.
+     *
+     * @param params The map to iterate through.
+     * @param prefix The XML prefix.
+     * @param suffix The XML suffix.
+     * @return The XML string.
+     */
+    public static StringBuffer forEachMap(Map<String, String> params, String prefix, String suffix) {
+        StringBuffer xml = new StringBuffer();
+        if (StringKit.isNotEmpty(prefix)) {
+            xml.append(prefix);
+        }
+        for (Map.Entry<String, String> entry : params.entrySet()) {
+            String key = entry.getKey();
+            String value = entry.getValue();
+            // Skip empty values
+            if (StringKit.isEmpty(value)) {
+                continue;
+            }
+            xml.append(Symbol.LT).append(key).append(Symbol.GT);
+            xml.append(entry.getValue());
+            xml.append("</").append(key).append(Symbol.GT);
+        }
+        if (StringKit.isNotEmpty(suffix)) {
+            xml.append(suffix);
+        }
+        return xml;
+    }
+
+    /**
+     * Returns the absolute path for a classpath resource.
+     *
+     * @param classPath The classpath resource path.
+     * @return The absolute path.
+     */
+    public static String getAbsolutePath(String classPath) {
+        return new ClassPathResource(classPath).getAbsolutePath();
+    }
+
+    /**
      * Gets the authorization information.
      *
      * @param mchId     The merchant ID.
@@ -515,57 +427,34 @@ public class Builder {
     }
 
     /**
-     * Gets the merchant private key.
+     * Gets the content of a certificate file by path.
      *
-     * @param keyPath  The path to the merchant private key certificate.
-     * @param authType The authentication type.
-     * @return The merchant private key.
-     * @throws Exception If an error occurs.
+     * @param path The file path.
+     * @return The file content.
+     * @throws IOException If an I/O error occurs.
      */
-    public static PrivateKey getPrivateKey(String keyPath, String authType) throws Exception {
-        String originalKey = getCertFileContent(keyPath);
-        if (StringKit.isEmpty(originalKey)) {
-            throw new RuntimeException("Failed to get merchant private key certificate");
+    public static String getCertFileContent(String path) throws IOException {
+        return IoKit.read(getCertFileInputStream(path), Charset.UTF_8);
+    }
+
+    /**
+     * Gets the input stream of a certificate file by path.
+     *
+     * @param path The file path.
+     * @return The file stream.
+     * @throws IOException If an I/O error occurs.
+     */
+    public static InputStream getCertFileInputStream(String path) throws IOException {
+        if (StringKit.isBlank(path)) {
+            return null;
         }
-        return getPrivateKeyByKeyContent(originalKey, authType);
-    }
-
-    /**
-     * Gets the merchant private key from its content.
-     *
-     * @param originalKey The private key text content.
-     * @param authType    The authentication type.
-     * @return The merchant private key.
-     * @throws Exception If an error occurs.
-     */
-    public static PrivateKey getPrivateKeyByKeyContent(String originalKey, String authType) throws Exception {
-        String privateKey = getPrivateKeyByContent(originalKey);
-        if (StringKit.equals(authType, AuthType.SM2.getCode())) {
-            return getSmPrivateKey(privateKey);
+        // Absolute path
+        File file = new File(path);
+        if (file.exists()) {
+            return Files.newInputStream(file.toPath());
         }
-        return WechatPayBuilder.loadPrivateKey(privateKey);
-    }
-
-    /**
-     * Gets the certificate content.
-     *
-     * @param originalKey The private key text content.
-     * @return The merchant private key.
-     */
-    public static String getPrivateKeyByContent(String originalKey) {
-        return originalKey.replace("-----BEGIN PRIVATE KEY-----", Normal.EMPTY)
-                .replace("-----END PRIVATE KEY-----", Normal.EMPTY).replaceAll("\\s+", Normal.EMPTY);
-    }
-
-    /**
-     * Gets the certificate content.
-     *
-     * @param originalKey The public key text content.
-     * @return The merchant public key.
-     */
-    public static String getPublicKeyByContent(String originalKey) {
-        return originalKey.replace("-----BEGIN PUBLIC KEY-----", Normal.EMPTY)
-                .replace("-----END PUBLIC KEY-----", Normal.EMPTY).replaceAll("\\s+", Normal.EMPTY);
+        // Relative path
+        return getFileToStream(path);
     }
 
     /**
@@ -576,7 +465,7 @@ public class Builder {
      */
     public static X509Certificate getCertificate(InputStream inputStream) {
         try {
-            CertificateFactory cf = CertificateFactory.getInstance("X.509", bouncyCastleProvider());
+            CertificateFactory cf = Holder.getCertificateFactory("X.509");
             X509Certificate cert = (X509Certificate) cf.generateCertificate(inputStream);
             cert.checkValidity();
             return cert;
@@ -605,21 +494,6 @@ public class Builder {
                     e.getClass().getSimpleName());
             throw new RuntimeException("Invalid certificate", e);
         }
-    }
-
-    /**
-     * Returns the registered Bouncy Castle provider, falling back to JVM registration when necessary.
-     *
-     * @return Bouncy Castle provider
-     */
-    private static Provider bouncyCastleProvider() {
-        Provider provider = Holder.getProvider();
-        if (null != provider) {
-            return provider;
-        }
-        provider = new BouncyCastleServiceProvider().create();
-        org.miaixz.bus.crypto.Builder.addProvider(provider);
-        return provider;
     }
 
     /**
@@ -659,8 +533,8 @@ public class Builder {
             return null;
         }
 
-        return Certificate.builder().self(certificate).issuer(certificate.getIssuerDN())
-                .subject(certificate.getSubjectDN()).version(String.valueOf(certificate.getVersion()))
+        return Certificate.builder().self(certificate).issuer(certificate.getIssuerX500Principal())
+                .subject(certificate.getSubjectX500Principal()).version(String.valueOf(certificate.getVersion()))
                 .notBefore(certificate.getNotBefore()).notAfter(certificate.getNotAfter())
                 .serial(certificate.getSerialNumber().toString(16)).build();
     }
@@ -676,65 +550,173 @@ public class Builder {
     }
 
     /**
-     * Checks if the certificate is valid.
+     * Gets the real file path.
      *
-     * @param certificate The certificate details.
-     * @param mchId       The merchant ID.
-     * @param offsetDay   The offset days, positive for future, negative for past.
-     * @return True if valid, false otherwise.
+     * @param path The file address.
+     * @return The real file path.
      */
-    public static boolean checkCertificateIsValid(Certificate certificate, String mchId, int offsetDay) {
-        if (null == certificate) {
-            return false;
+    public static String getFilePath(String path) {
+        if (StringKit.startWith(path, Normal.CLASSPATH)) {
+            return getAbsolutePath(path);
+        } else {
+            return path;
         }
-        Date notAfter = certificate.getNotAfter();
-        if (null == notAfter) {
-            return false;
-        }
-        // Certificate CN field
-        if (StringKit.isNotEmpty(mchId)) {
-            Principal subjectDn = certificate.getSubject();
-            if (null == subjectDn || !subjectDn.getName().contains("CN=".concat(mchId.trim()))) {
-                return false;
-            }
-        }
-        // Certificate serial number is a fixed 40-byte string
-        String serialNumber = certificate.getSerial();
-        if (StringKit.isEmpty(serialNumber) || serialNumber.length() != 40) {
-            return false;
-        }
-        // Offset time
-        DateTime dateTime = DateKit.offsetDay(notAfter, offsetDay);
-        DateTime now = DateKit.date(new Date());
-        int compare = CompareKit.compare(dateTime, now);
-        return compare >= 0;
     }
 
     /**
-     * Checks if the certificate is valid.
+     * Returns an input stream for a classpath resource.
      *
-     * @param certificate The certificate.
-     * @param mchId       The merchant ID.
-     * @param offsetDay   The offset days, positive for future, negative for past.
-     * @return True if valid, false otherwise.
+     * @param classPath The classpath resource path.
+     * @return The input stream.
      */
-    public static boolean checkCertificateIsValid(X509Certificate certificate, String mchId, int offsetDay) {
-        if (null == certificate) {
-            return false;
-        }
-        return checkCertificateIsValid(getCertificateInfo(certificate), mchId, offsetDay);
+    public static InputStream getFileToStream(String classPath) {
+        return new ClassPathResource(classPath).getStream();
     }
 
     /**
-     * Checks if the certificate is valid.
+     * Gets the merchant private key.
      *
-     * @param path      The certificate path, supporting relative and absolute paths.
-     * @param mchId     The merchant ID.
-     * @param offsetDay The offset days, positive for future, negative for past.
-     * @return True if valid, false otherwise.
+     * @param keyPath  The path to the merchant private key certificate.
+     * @param authType The authentication type.
+     * @return The merchant private key.
+     * @throws Exception If an error occurs.
      */
-    public static boolean checkCertificateIsValid(String path, String mchId, int offsetDay) {
-        return checkCertificateIsValid(getCertificateInfo(path), mchId, offsetDay);
+    public static PrivateKey getPrivateKey(String keyPath, String authType) throws Exception {
+        String originalKey = getCertFileContent(keyPath);
+        if (StringKit.isEmpty(originalKey)) {
+            throw new RuntimeException("Failed to get merchant private key certificate");
+        }
+        return getPrivateKeyByKeyContent(originalKey, authType);
+    }
+
+    /**
+     * Gets the certificate content.
+     *
+     * @param originalKey The private key text content.
+     * @return The merchant private key.
+     */
+    public static String getPrivateKeyByContent(String originalKey) {
+        return originalKey.replace("-----BEGIN PRIVATE KEY-----", Normal.EMPTY)
+                .replace("-----END PRIVATE KEY-----", Normal.EMPTY).replaceAll("\\s+", Normal.EMPTY);
+    }
+
+    /**
+     * Gets the merchant private key from its content.
+     *
+     * @param originalKey The private key text content.
+     * @param authType    The authentication type.
+     * @return The merchant private key.
+     * @throws Exception If an error occurs.
+     */
+    public static PrivateKey getPrivateKeyByKeyContent(String originalKey, String authType) throws Exception {
+        String privateKey = getPrivateKeyByContent(originalKey);
+        if (StringKit.equals(authType, AuthType.SM2.getCode())) {
+            return getSmPrivateKey(privateKey);
+        }
+        return WechatPayBuilder.loadPrivateKey(privateKey);
+    }
+
+    /**
+     * Gets the certificate content.
+     *
+     * @param originalKey The public key text content.
+     * @return The merchant public key.
+     */
+    public static String getPublicKeyByContent(String originalKey) {
+        return originalKey.replace("-----BEGIN PUBLIC KEY-----", Normal.EMPTY)
+                .replace("-----END PUBLIC KEY-----", Normal.EMPTY).replaceAll("\\s+", Normal.EMPTY);
+    }
+
+    /**
+     * Gets the SM private key.
+     *
+     * @param privateKey The private key string.
+     * @return The private key.
+     * @throws Exception If an error occurs.
+     */
+    public static PrivateKey getSmPrivateKey(String privateKey) throws Exception {
+        byte[] encPrivate = Base64.decode(privateKey);
+        return getSmPrivateKey(encPrivate);
+    }
+
+    /**
+     * Gets the SM private key.
+     *
+     * @param encPrivate The private key byte array.
+     * @return The private key.
+     * @throws Exception If an error occurs.
+     */
+    public static PrivateKey getSmPrivateKey(byte[] encPrivate) throws Exception {
+        KeyFactory keyFact = Holder.getKeyFactory("EC", Holder.requireProvider());
+        return keyFact.generatePrivate(new PKCS8EncodedKeySpec(encPrivate));
+    }
+
+    /**
+     * Gets the SM public key.
+     *
+     * @param publicKey The public key string.
+     * @return The public key.
+     * @throws Exception If an error occurs.
+     */
+    public static PublicKey getSmPublicKey(String publicKey) throws Exception {
+        byte[] encPublic = Base64.decode(publicKey);
+        return getSmPublicKey(encPublic);
+    }
+
+    /**
+     * Gets the SM public key.
+     *
+     * @param encPublic The public key byte array.
+     * @return The public key.
+     * @throws Exception If an error occurs.
+     */
+    public static PublicKey getSmPublicKey(byte[] encPublic) throws Exception {
+        KeyFactory keyFact = Holder.getKeyFactory("EC", Holder.requireProvider());
+        return keyFact.generatePublic(new X509EncodedKeySpec(encPublic));
+    }
+
+    /**
+     * Decrypts data with private key.
+     *
+     * @param cipherText The encrypted string.
+     * @param privateKey The private key.
+     * @return The decrypted data.
+     * @throws Exception If an error occurs.
+     */
+    public static String rsaDecryptOAEP(String cipherText, PrivateKey privateKey) throws Exception {
+        try {
+            Cipher cipher = Holder.getCipher("RSA/ECB/OAEPWithSHA-1AndMGF1Padding");
+            cipher.init(Cipher.DECRYPT_MODE, privateKey);
+            byte[] data = Base64.decode(cipherText);
+            return new String(cipher.doFinal(data), Charset.UTF_8);
+        } catch (NoSuchPaddingException | NoSuchAlgorithmException e) {
+            Logger.warn(
+                    false,
+                    "Pay",
+                    e,
+                    "Payment RSA decryption failed: reason=unsupportedAlgorithm, cipherBytes={}, exception={}",
+                    cipherText == null ? 0 : cipherText.length(),
+                    e.getClass().getSimpleName());
+            throw new RuntimeException("Current Java environment does not support RSA v1.5/OAEP", e);
+        } catch (InvalidKeyException e) {
+            Logger.warn(
+                    false,
+                    "Pay",
+                    e,
+                    "Payment RSA decryption failed: reason=invalidPrivateKey, cipherBytes={}, exception={}",
+                    cipherText == null ? 0 : cipherText.length(),
+                    e.getClass().getSimpleName());
+            throw new IllegalArgumentException("Invalid private key", e);
+        } catch (BadPaddingException | IllegalBlockSizeException e) {
+            Logger.warn(
+                    false,
+                    "Pay",
+                    e,
+                    "Payment RSA decryption failed: reason=decryptFailed, cipherBytes={}, exception={}",
+                    cipherText == null ? 0 : cipherText.length(),
+                    e.getClass().getSimpleName());
+            throw new BadPaddingException("Decryption failed");
+        }
     }
 
     /**
@@ -747,7 +729,7 @@ public class Builder {
      */
     public static String rsaEncryptOAEP(String data, X509Certificate certificate) throws Exception {
         try {
-            Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-1AndMGF1Padding");
+            Cipher cipher = Holder.getCipher("RSA/ECB/OAEPWithSHA-1AndMGF1Padding");
             cipher.init(Cipher.ENCRYPT_MODE, certificate.getPublicKey());
 
             byte[] dataByte = data.getBytes(Charset.UTF_8);
@@ -785,111 +767,123 @@ public class Builder {
     }
 
     /**
-     * Decrypts data with private key.
+     * Signs the content with SM2 and SM3.
      *
-     * @param cipherText The encrypted string.
-     * @param privateKey The private key.
-     * @return The decrypted data.
+     * @param privateKey The private key string.
+     * @param content    The content to be signed.
+     * @return The signature.
      * @throws Exception If an error occurs.
      */
-    public static String rsaDecryptOAEP(String cipherText, PrivateKey privateKey) throws Exception {
+    public static String sm2SignWithSm3(String privateKey, String content) throws Exception {
+        PrivateKey smPrivateKey = getSmPrivateKey(privateKey);
+        return sm2SignWithSm3(smPrivateKey, content);
+    }
+
+    /**
+     * Signs the content with SM2 and SM3.
+     *
+     * @param privateKey The private key.
+     * @param content    The content to be signed.
+     * @return The signature.
+     * @throws Exception If an error occurs.
+     */
+    public static String sm2SignWithSm3(PrivateKey privateKey, String content) throws Exception {
+        // Generate SM2sign with sm3 signature algorithm instance
+        Signature signature = createSignature(SM2_SIGNATURE_ALGORITHM, Holder.requireProvider());
+        // Initialize the signature instance with the private key
+        signature.initSign(privateKey);
+        // Original text to be signed
+        byte[] plainText = content.getBytes(Charset.UTF_8);
+        // Update the algorithm with the original text
+        signature.update(plainText);
+        // Calculate the signature value
+        byte[] signatureValue = signature.sign();
+        return Base64.encode(signatureValue);
+    }
+
+    /**
+     * Calculates the SM3 hash.
+     *
+     * @param content The original content.
+     * @return The hash result.
+     * @throws Exception If an error occurs.
+     */
+    public static byte[] sm3Hash(String content) throws Exception {
+        MessageDigest digest = Holder.getMessageDigest(Algorithm.SM3.getValue(), Holder.requireProvider());
+        byte[] contentDigest = digest.digest(content.getBytes(Charset.UTF_8));
+        return Arrays.copyOf(contentDigest, 16);
+    }
+
+    /**
+     * Decrypts the platform certificate and callback notification.
+     *
+     * @param key3           The APIv3 key.
+     * @param cipherText     The ciphertext.
+     * @param nonce          The random string.
+     * @param associatedData The associated data.
+     * @return The decrypted plaintext.
+     * @throws Exception If an error occurs.
+     */
+    public static String sm4DecryptToString(String key3, String cipherText, String nonce, String associatedData)
+            throws Exception {
+        Cipher cipher = Holder.getCipher("SM4/GCM/NoPadding", Holder.requireProvider());
+        byte[] keyByte = Builder.sm3Hash(key3);
+        SecretKeySpec key = new SecretKeySpec(keyByte, "SM4");
+        GCMParameterSpec spec = new GCMParameterSpec(128, nonce.getBytes(Charset.UTF_8));
+        cipher.init(Cipher.DECRYPT_MODE, key, spec);
+        cipher.updateAAD(associatedData.getBytes(Charset.UTF_8));
+        return new String(cipher.doFinal(Base64.decode(cipherText)), Charset.UTF_8);
+    }
+
+    /**
+     * Verifies the SM4 signature.
+     *
+     * @param publicKey         The public key string.
+     * @param plainText         The plaintext to be verified.
+     * @param originalSignature The original signature.
+     * @return True if the signature is valid, false otherwise.
+     * @throws Exception If an error occurs.
+     */
+    public static boolean sm4Verify(String publicKey, String plainText, String originalSignature) throws Exception {
+        PublicKey smPublicKey = getSmPublicKey(publicKey);
+        return sm4Verify(smPublicKey, plainText, originalSignature);
+    }
+
+    /**
+     * Verifies the SM signature.
+     *
+     * @param publicKey         The platform certificate public key.
+     * @param data              The original data to be verified.
+     * @param originalSignature The signature value.
+     * @return The verification result.
+     * @throws Exception If an error occurs.
+     */
+    public static boolean sm4Verify(PublicKey publicKey, String data, String originalSignature) throws Exception {
+        Signature signature = createSignature(SM2_SIGNATURE_ALGORITHM, Holder.requireProvider());
+        signature.initVerify(publicKey);
+        // Update the algorithm with the original data to be verified
+        signature.update(data.getBytes(Charset.UTF_8));
+        return signature.verify(Base64.decode(originalSignature.getBytes(Charset.UTF_8)));
+    }
+
+    /**
+     * URL encodes a string.
+     *
+     * @param src The string to be encoded.
+     * @return The encoded string.
+     */
+    public static String urlEncode(String src) {
         try {
-            Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPWithSHA-1AndMGF1Padding");
-            cipher.init(Cipher.DECRYPT_MODE, privateKey);
-            byte[] data = Base64.decode(cipherText);
-            return new String(cipher.doFinal(data), Charset.UTF_8);
-        } catch (NoSuchPaddingException | NoSuchAlgorithmException e) {
+            return URLEncoder.encode(src, Charset.DEFAULT_UTF_8).replace(Symbol.PLUS, "%20");
+        } catch (UnsupportedEncodingException e) {
             Logger.warn(
                     false,
                     "Pay",
                     e,
-                    "Payment RSA decryption failed: reason=unsupportedAlgorithm, cipherBytes={}, exception={}",
-                    cipherText == null ? 0 : cipherText.length(),
+                    "URL encoding failed: inputPresent={}, exception={}",
+                    src != null,
                     e.getClass().getSimpleName());
-            throw new RuntimeException("Current Java environment does not support RSA v1.5/OAEP", e);
-        } catch (InvalidKeyException e) {
-            Logger.warn(
-                    false,
-                    "Pay",
-                    e,
-                    "Payment RSA decryption failed: reason=invalidPrivateKey, cipherBytes={}, exception={}",
-                    cipherText == null ? 0 : cipherText.length(),
-                    e.getClass().getSimpleName());
-            throw new IllegalArgumentException("Invalid private key", e);
-        } catch (BadPaddingException | IllegalBlockSizeException e) {
-            Logger.warn(
-                    false,
-                    "Pay",
-                    e,
-                    "Payment RSA decryption failed: reason=decryptFailed, cipherBytes={}, exception={}",
-                    cipherText == null ? 0 : cipherText.length(),
-                    e.getClass().getSimpleName());
-            throw new BadPaddingException("Decryption failed");
-        }
-    }
-
-    /**
-     * Returns an input stream for a classpath resource.
-     *
-     * @param classPath The classpath resource path.
-     * @return The input stream.
-     */
-    public static InputStream getFileToStream(String classPath) {
-        return new ClassPathResource(classPath).getStream();
-    }
-
-    /**
-     * Returns the absolute path for a classpath resource.
-     *
-     * @param classPath The classpath resource path.
-     * @return The absolute path.
-     */
-    public static String getAbsolutePath(String classPath) {
-        return new ClassPathResource(classPath).getAbsolutePath();
-    }
-
-    /**
-     * Gets the input stream of a certificate file by path.
-     *
-     * @param path The file path.
-     * @return The file stream.
-     * @throws IOException If an I/O error occurs.
-     */
-    public static InputStream getCertFileInputStream(String path) throws IOException {
-        if (StringKit.isBlank(path)) {
             return null;
-        }
-        // Absolute path
-        File file = new File(path);
-        if (file.exists()) {
-            return Files.newInputStream(file.toPath());
-        }
-        // Relative path
-        return getFileToStream(path);
-    }
-
-    /**
-     * Gets the content of a certificate file by path.
-     *
-     * @param path The file path.
-     * @return The file content.
-     * @throws IOException If an I/O error occurs.
-     */
-    public static String getCertFileContent(String path) throws IOException {
-        return IoKit.read(getCertFileInputStream(path), Charset.UTF_8);
-    }
-
-    /**
-     * Gets the real file path.
-     *
-     * @param path The file address.
-     * @return The real file path.
-     */
-    public static String getFilePath(String path) {
-        if (StringKit.startWith(path, Normal.CLASSPATH)) {
-            return getAbsolutePath(path);
-        } else {
-            return path;
         }
     }
 

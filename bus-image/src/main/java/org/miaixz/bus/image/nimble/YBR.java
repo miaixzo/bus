@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.nimble;
 
 /**
- * Defines the YBR values.
+ * Full-range and partial-range YBR color conversions to and from RGB.
  *
  * @author Kimi Liu
  */
@@ -31,14 +31,26 @@ public enum YBR {
      */
     FULL {
 
-        @Override
-        public float[] toRGB(float[] ybr) {
-            return convert(ybr, FROM_YBR_FULL);
-        }
-
+        /**
+         * Converts the given RGB color triplet to YBR.
+         *
+         * @param rgb the RGB color triplet
+         * @return the YBR color triplet
+         */
         @Override
         public float[] fromRGB(float[] rgb) {
             return convert(rgb, TO_YBR_FULL);
+        }
+
+        /**
+         * Converts the given YBR color triplet to RGB.
+         *
+         * @param ybr the YBR color triplet
+         * @return the RGB color triplet
+         */
+        @Override
+        public float[] toRGB(float[] ybr) {
+            return convert(ybr, FROM_YBR_FULL);
         }
 
     },
@@ -47,14 +59,26 @@ public enum YBR {
      */
     PARTIAL {
 
-        @Override
-        public float[] toRGB(float[] ybr) {
-            return convert(ybr, FROM_YBR_PARTIAL);
-        }
-
+        /**
+         * Converts the given RGB color triplet to YBR.
+         *
+         * @param rgb the RGB color triplet
+         * @return the YBR color triplet
+         */
         @Override
         public float[] fromRGB(float[] rgb) {
             return convert(rgb, TO_YBR_PARTIAL);
+        }
+
+        /**
+         * Converts the given YBR color triplet to RGB.
+         *
+         * @param ybr the YBR color triplet
+         * @return the RGB color triplet
+         */
+        @Override
+        public float[] toRGB(float[] ybr) {
+            return convert(ybr, FROM_YBR_PARTIAL);
         }
 
     };
@@ -86,6 +110,22 @@ public enum YBR {
             0.4392, -0.3678, -0.0714, 0.5 };
 
     /**
+     * Executes the from rgb operation.
+     *
+     * @param rgb the rgb.
+     * @return the operation result.
+     */
+    public abstract float[] fromRGB(float[] rgb);
+
+    /**
+     * Converts this value to rgb.
+     *
+     * @param ybr the ybr.
+     * @return the operation result.
+     */
+    public abstract float[] toRGB(float[] ybr);
+
+    /**
      * Executes the convert operation.
      *
      * @param in the in.
@@ -97,21 +137,5 @@ public enum YBR {
                 (float) Math.max(0.0, Math.min(1.0, a[4] * in[0] + a[5] * in[1] + a[6] * in[2] + a[7])),
                 (float) Math.max(0.0, Math.min(1.0, a[8] * in[0] + a[9] * in[1] + a[10] * in[2] + a[11])) };
     }
-
-    /**
-     * Converts this value to rgb.
-     *
-     * @param ybr the ybr.
-     * @return the operation result.
-     */
-    public abstract float[] toRGB(float[] ybr);
-
-    /**
-     * Executes the from rgb operation.
-     *
-     * @param rgb the rgb.
-     * @return the operation result.
-     */
-    public abstract float[] fromRGB(float[] rgb);
 
 }

@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.nimble.stream;
 
 /**
- * Defines the ImageReaderDescriptor contract.
+ * Provides the image descriptor associated with an image reader or input source.
  *
  * @author Kimi Liu
  */

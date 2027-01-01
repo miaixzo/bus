@@ -46,6 +46,17 @@ public class AlwaysTrueMatcher implements PartMatcher {
     }
 
     /**
+     * Returns the input value itself, as every value is considered a match.
+     *
+     * @param value The value to find the next match after.
+     * @return The input {@code value}.
+     */
+    @Override
+    public int nextAfter(final int value) {
+        return value;
+    }
+
+    /**
      * Always returns {@code true}, indicating that any value matches.
      *
      * @param value The value to test (ignored).
@@ -57,16 +68,10 @@ public class AlwaysTrueMatcher implements PartMatcher {
     }
 
     /**
-     * Returns the input value itself, as every value is considered a match.
+     * Returns a string representation of this {@code AlwaysTrueMatcher}.
      *
-     * @param value The value to find the next match after.
-     * @return The input {@code value}.
+     * @return a string representation of this {@code AlwaysTrueMatcher}
      */
-    @Override
-    public int nextAfter(final int value) {
-        return value;
-    }
-
     @Override
     public String toString() {
         return StringKit.format("[Matcher]: always true.");

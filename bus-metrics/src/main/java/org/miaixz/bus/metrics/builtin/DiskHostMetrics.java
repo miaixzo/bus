@@ -45,6 +45,7 @@ public final class DiskHostMetrics implements MetricBinder {
      * Attribute identifying a disk device.
      */
     private static final AttributeDescriptor<String> DEVICE = AttributeDescriptor.string("system.device", true);
+
     /**
      * Attribute distinguishing read and write operations.
      */
@@ -54,6 +55,7 @@ public final class DiskHostMetrics implements MetricBinder {
      * Cached source for disk counters.
      */
     private final SnapshotCache<List<DiskSnapshot>> cache;
+
     /**
      * Registrations owned by this binder.
      */
@@ -69,35 +71,10 @@ public final class DiskHostMetrics implements MetricBinder {
     }
 
     /**
-     * Creates disk attributes for one direction.
+     * Binds this {@code DiskHostMetrics} to the given provider.
      *
-     * @param device    disk device
-     * @param direction I/O direction
-     * @return immutable disk attributes
+     * @param provider the provider
      */
-    private static Attributes attributes(String device, String direction) {
-        return Attributes.builder().put(DEVICE, device).put(DIRECTION, direction).build();
-    }
-
-    /**
-     * Creates a descriptor in the Bus instrumentation scope.
-     *
-     * @param name       metric name
-     * @param kind       instrument kind
-     * @param number     numeric representation
-     * @param unit       metric unit
-     * @param attributes ordered attribute schema
-     * @return metric descriptor
-     */
-    private static MetricDescriptor descriptor(
-            String name,
-            InstrumentKind kind,
-            NumberKind number,
-            String unit,
-            List<AttributeDescriptor<?>> attributes) {
-        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
-    }
-
     @Override
     public synchronized void bind(Provider provider) {
         if (registrations != null) {
@@ -169,12 +146,45 @@ public final class DiskHostMetrics implements MetricBinder {
         }
     }
 
+    /**
+     * Closes this {@code DiskHostMetrics} and releases any resources it holds.
+     */
     @Override
     public synchronized void close() {
         if (registrations != null) {
             registrations.close();
             registrations = null;
         }
+    }
+
+    /**
+     * Creates disk attributes for one direction.
+     *
+     * @param device    disk device
+     * @param direction I/O direction
+     * @return immutable disk attributes
+     */
+    private static Attributes attributes(String device, String direction) {
+        return Attributes.builder().put(DEVICE, device).put(DIRECTION, direction).build();
+    }
+
+    /**
+     * Creates a descriptor in the Bus instrumentation scope.
+     *
+     * @param name       metric name
+     * @param kind       instrument kind
+     * @param number     numeric representation
+     * @param unit       metric unit
+     * @param attributes ordered attribute schema
+     * @return metric descriptor
+     */
+    private static MetricDescriptor descriptor(
+            String name,
+            InstrumentKind kind,
+            NumberKind number,
+            String unit,
+            List<AttributeDescriptor<?>> attributes) {
+        return MetricDescriptor.of(name, kind, number, unit, Normal.EMPTY, attributes);
     }
 
 }

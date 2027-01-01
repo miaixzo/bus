@@ -135,192 +135,6 @@ public class ProginnSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Composes Proginn's wire-compatible OAuth operations from protocol-owned clients and codecs.
-     *
-     * @param variant         selected Proginn variant
-     * @param options         validated Source deployment options
-     * @param services        capability-limited Source services
-     * @param redirectManager shared browser correlation lifecycle
-     * @return adapter containing standard authorization and token bindings
-     */
-    private static StandardAdapter standardAdapter(
-            final VendorManifest.Variant variant,
-            final ProginnOptions options,
-            final SourceServices services,
-            final RedirectManager redirectManager) {
-        final var targets = variant.targets().resolve(options);
-        final OAuth2ClientOptions oauthSettings = new OAuth2ClientOptions(targets.authorization(), targets.token(),
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
-                options.clientId(), Set.of(options.redirectUri().getOrNull()),
-                Endpoint.Authentication.CLIENT_SECRET_POST, Optional.of(options.credential()), false, false);
-        final OAuth2Client oauthClient = new OAuth2Client(
-                new AuthorizationClient(oauthSettings,
-                        new AuthorizationRequestEncoder(targets.authorization().getOrNull())),
-                new TokenClient(oauthSettings, services, new TokenRequestEncoder(), new TokenResponseDecoder()),
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
-        return new StandardAdapter(variant, options, Optional.of(redirectManager),
-                List.of(
-                        new StandardAdapter.Binding<>(OAuth2ClientScheme.AUTHORIZATION, oauthClient::authorize),
-                        new StandardAdapter.Binding<>(OAuth2ClientScheme.TOKEN, oauthClient::token)));
-    }
-
-    /**
-     * Verifies that an OAuth error object contains only the standard members emitted by Proginn.
-     *
-     * @param object decoded error object
-     * @return whether every member has standard OAuth error semantics
-     */
-    private static boolean errorMembers(final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            if (!switch (name) {
-                case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION -> true;
-                default -> false;
-            }) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Verifies that a profile object contains only the preserved Proginn projection members.
-     *
-     * @param object decoded profile object
-     * @return whether every member belongs to the profile projection
-     */
-    private static boolean profileMembers(final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            if (!switch (name) {
-                case "uid", "nickname", "avatar", "email" -> true;
-                default -> false;
-            }) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required non-blank string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null || value.isBlank()) {
-            throw new ValidateException("Proginn response requires a non-blank string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return string value or {@code null} when absent
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("Proginn response member must be a JSON string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Maps a standard authorization error to a safe rejected outcome.
-     *
-     * @param error decoded standard authorization error branch
-     * @param <T>   expected success type
-     * @return rejected outcome retaining only the standard error identifier
-     */
-    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, "Proginn authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(Map.of(
-                                Builder.OAUTH_ERROR,
-                                new JsonValue.StringValue(error.response().error().value())))));
-    }
-
-    /**
-     * Narrows a delegated outcome through the declared capability response type.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared response class
-     * @param <S>          expected successful response type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates an immutable empty JSON object.
-     *
-     * @return implementation-neutral empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected request or platform rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using the shared Bus error taxonomy.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact frozen Proginn capability manifest.
-     *
-     * @return immutable Source authentication and OAuth capability set
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and the registered standard OAuth operations.
      *
      * @param capability exact runtime-selected capability
@@ -345,11 +159,13 @@ public class ProginnSourceAdapter implements VendorAdapter {
         }
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }
@@ -360,47 +176,86 @@ public class ProginnSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the standard authorization request around generated one-time state.
+     * Returns the exact frozen Proginn capability manifest.
      *
-     * @param initiation generated browser correlation material
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return shared-client-produced authorization redirect
+     * @return immutable Source authentication and OAuth capability set
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        if (initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(failed(ErrorCode._500, "Proginn browser material violates the frozen manifest"));
-        }
-        final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                options.redirectUri(), Optional.of(new Scope(effectiveScopes())), Optional.of(initiation.state()),
-                Optional.empty(), Optional.empty(), emptyObject());
-        return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
-                .thenApply(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<Url> success -> Outcome
-                            .succeeded(new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                    case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
-     * Extracts the required state from one strict standard callback branch.
+     * Creates an already completed asynchronous outcome.
      *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return required correlation state
+     * @param outcome completed outcome
+     * @param <T>     successful value type
+     * @return completed stage
      */
-    private String state(final Callback.Inbound callback) {
-        return switch (decode(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("Proginn authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("Proginn authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Validates callback ownership before strict standard response decoding.
+     *
+     * @param callback raw inbound callback
+     * @return discriminated standard authorization response
+     */
+    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
+        final Callback.Inbound inbound = Assert.notNull(callback, "Proginn callback must not be null");
+        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
+            throw new ValidateException("Proginn callback URI or method is invalid");
+        }
+        return callbackDecoder.decode(inbound);
+    }
+
+    /**
+     * Returns explicit scopes or the immutable manifest default.
+     *
+     * @return ordered effective Proginn scopes
+     */
+    private List<String> effectiveScopes() {
+        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    }
+
+    /**
+     * Creates an immutable empty JSON object.
+     *
+     * @return implementation-neutral empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Verifies that an OAuth error object contains only the standard members emitted by Proginn.
+     *
+     * @param object decoded error object
+     * @return whether every member has standard OAuth error semantics
+     */
+    private static boolean errorMembers(final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            if (!switch (name) {
+                case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION -> true;
+                default -> false;
+            }) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates a safe operational failure using the shared Bus error taxonomy.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
     }
 
     /**
@@ -439,6 +294,84 @@ public class ProginnSourceAdapter implements VendorAdapter {
                     case Outcome.Rejected<TokenEndpointResponse> rejected -> completed(
                             Outcome.rejected(rejected.failure()));
                     case Outcome.Failed<TokenEndpointResponse> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Maps a standard authorization error to a safe rejected outcome.
+     *
+     * @param error decoded standard authorization error branch
+     * @param <T>   expected success type
+     * @return rejected outcome retaining only the standard error identifier
+     */
+    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, "Proginn authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(Map.of(
+                                Builder.OAUTH_ERROR,
+                                new JsonValue.StringValue(error.response().error().value())))));
+    }
+
+    /**
+     * Strictly reads one bounded Proginn JSON object.
+     *
+     * @param response response whose body remains owned by the caller
+     * @return immutable implementation-neutral JSON object
+     */
+    private JsonValue.ObjectValue object(final Response response) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Proginn response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._16, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Proginn response root must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Reads one optional JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return string value or {@code null} when absent
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("Proginn response member must be a JSON string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Builds the standard authorization request around generated one-time state.
+     *
+     * @param initiation generated browser correlation material
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return shared-client-produced authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        if (initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(failed(ErrorCode._500, "Proginn browser material violates the frozen manifest"));
+        }
+        final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                options.redirectUri(), Optional.of(new Scope(effectiveScopes())), Optional.of(initiation.state()),
+                Optional.empty(), Optional.empty(), emptyObject());
+        return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
+                .thenApply(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<Url> success -> Outcome
+                            .succeeded(new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                    case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
                 });
     }
@@ -508,6 +441,96 @@ public class ProginnSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Verifies that a profile object contains only the preserved Proginn projection members.
+     *
+     * @param object decoded profile object
+     * @return whether every member belongs to the profile projection
+     */
+    private static boolean profileMembers(final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            if (!switch (name) {
+                case "uid", "nickname", "avatar", "email" -> true;
+                default -> false;
+            }) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Creates a safe expected request or platform rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required non-blank string
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null || value.isBlank()) {
+            throw new ValidateException("Proginn response requires a non-blank string member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Composes Proginn's wire-compatible OAuth operations from protocol-owned clients and codecs.
+     *
+     * @param variant         selected Proginn variant
+     * @param options         validated Source deployment options
+     * @param services        capability-limited Source services
+     * @param redirectManager shared browser correlation lifecycle
+     * @return adapter containing standard authorization and token bindings
+     */
+    private static StandardAdapter standardAdapter(
+            final VendorManifest.Variant variant,
+            final ProginnOptions options,
+            final SourceServices services,
+            final RedirectManager redirectManager) {
+        final var targets = variant.targets().resolve(options);
+        final OAuth2ClientOptions oauthSettings = new OAuth2ClientOptions(targets.authorization(), targets.token(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                options.clientId(), Set.of(options.redirectUri().getOrNull()),
+                Endpoint.Authentication.CLIENT_SECRET_POST, Optional.of(options.credential()), false, false);
+        final OAuth2Client oauthClient = new OAuth2Client(
+                new AuthorizationClient(oauthSettings,
+                        new AuthorizationRequestEncoder(targets.authorization().getOrNull())),
+                new TokenClient(oauthSettings, services, new TokenRequestEncoder(), new TokenResponseDecoder()),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+        return new StandardAdapter(variant, options, Optional.of(redirectManager),
+                List.of(
+                        new StandardAdapter.Binding<>(OAuth2ClientScheme.AUTHORIZATION, oauthClient::authorize),
+                        new StandardAdapter.Binding<>(OAuth2ClientScheme.TOKEN, oauthClient::token)));
+    }
+
+    /**
+     * Extracts the required state from one strict standard callback branch.
+     *
+     * @param callback raw inbound callback captured by the external Web project
+     * @return required correlation state
+     */
+    private String state(final Callback.Inbound callback) {
+        return switch (decode(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("Proginn authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("Proginn authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
      * Validates one public standard authorization request against the Proginn registration.
      *
      * @param request standard OAuth authorization request
@@ -539,55 +562,25 @@ public class ProginnSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates callback ownership before strict standard response decoding.
-     *
-     * @param callback raw inbound callback
-     * @return discriminated standard authorization response
-     */
-    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
-        final Callback.Inbound inbound = Assert.notNull(callback, "Proginn callback must not be null");
-        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
-            throw new ValidateException("Proginn callback URI or method is invalid");
-        }
-        return callbackDecoder.decode(inbound);
-    }
-
-    /**
-     * Strictly reads one bounded Proginn JSON object.
-     *
-     * @param response response whose body remains owned by the caller
-     * @return immutable implementation-neutral JSON object
-     */
-    private JsonValue.ObjectValue object(final Response response) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Proginn response must use application/json");
-        }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._16, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Proginn response root must be a JSON object");
-        }
-        return object;
-    }
-
-    /**
-     * Returns explicit scopes or the immutable manifest default.
-     *
-     * @return ordered effective Proginn scopes
-     */
-    private List<String> effectiveScopes() {
-        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
-    }
-
-    /**
      * Carries the exact private Proginn profile projection without creating a public protocol model.
      *
      * @param uid      stable Proginn account identifier
      * @param nickname optional display name
      * @param avatar   optional avatar URL
      * @param email    optional email address
-     * @author Kimi Liu
      */
     private record ProfileWire(String uid, String nickname, String avatar, String email) {
+
+        /**
+         * Copies present profile attributes using their exact Proginn wire names.
+         *
+         * @param attributes mutable destination owned by the identity mapper
+         */
+        private void copyAttributes(final Map<String, JsonValue> attributes) {
+            put(attributes, "nickname", nickname);
+            put(attributes, "avatar", avatar);
+            put(attributes, "email", email);
+        }
 
         /**
          * Decodes one already member-validated Proginn profile object.
@@ -611,17 +604,6 @@ public class ProginnSourceAdapter implements VendorAdapter {
             if (value != null) {
                 attributes.put(name, new JsonValue.StringValue(value));
             }
-        }
-
-        /**
-         * Copies present profile attributes using their exact Proginn wire names.
-         *
-         * @param attributes mutable destination owned by the identity mapper
-         */
-        private void copyAttributes(final Map<String, JsonValue> attributes) {
-            put(attributes, "nickname", nickname);
-            put(attributes, "avatar", avatar);
-            put(attributes, "email", email);
         }
 
     }

@@ -84,21 +84,6 @@ public class DevPath {
     }
 
     /**
-     * Queries the dev config.
-     *
-     * @return the query dev config result
-     */
-    private static String queryDevConfig() {
-        String devPath = Builder.get(Builder._DEV_PATH, Symbol.SLASH + "dev");
-        // Ensure prefix begins with path separator, but doesn't end with one
-        devPath = Symbol.C_SLASH + devPath.replaceAll("/$|^/", Normal.EMPTY);
-        if (!new File(devPath).exists()) {
-            throw new NotFoundException(Builder._DEV_PATH, "The path does not exist");
-        }
-        return devPath;
-    }
-
-    /**
      * Converts a device name below {@link #NODE_ROOT} to the configured file path below {@link #DEV}.
      *
      * @param nodeName the device name
@@ -128,6 +113,21 @@ public class DevPath {
      */
     static String reroot(String path, String from, String to) {
         return path.startsWith(from) ? to + path.substring(from.length()) : path;
+    }
+
+    /**
+     * Queries the dev config.
+     *
+     * @return the query dev config result
+     */
+    private static String queryDevConfig() {
+        String devPath = Builder.get(Builder._DEV_PATH, Symbol.SLASH + "dev");
+        // Ensure prefix begins with path separator, but doesn't end with one
+        devPath = Symbol.C_SLASH + devPath.replaceAll("/$|^/", Normal.EMPTY);
+        if (!new File(devPath).exists()) {
+            throw new NotFoundException(Builder._DEV_PATH, "The path does not exist");
+        }
+        return devPath;
     }
 
 }

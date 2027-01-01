@@ -78,52 +78,6 @@ public class GzipSink implements Sink {
     }
 
     /**
-     * Writes {@code byteCount} bytes from {@code source} to this sink, compressing them into GZIP format. The CRC32
-     * checksum is updated for the uncompressed data.
-     *
-     * @param source    The buffer containing the data to write.
-     * @param byteCount The number of bytes to read from {@code source} and write.
-     * @throws IOException              If an I/O error occurs during the write or compression operation.
-     * @throws IllegalArgumentException If {@code byteCount} is less than 0.
-     */
-    @Override
-    public void write(Buffer source, long byteCount) throws IOException {
-        if (source == null) {
-            throw new IllegalArgumentException("source == null");
-        }
-        if (byteCount < 0)
-            throw new IllegalArgumentException("byteCount < 0: " + byteCount);
-        if (closed)
-            throw new IllegalStateException("closed");
-        if (byteCount == 0)
-            return;
-        updateCrc(source, byteCount);
-        deflaterSink.write(source, byteCount);
-    }
-
-    /**
-     * Flushes any buffered compressed data to the underlying sink.
-     *
-     * @throws IOException If an I/O error occurs during the flush operation.
-     */
-    @Override
-    public void flush() throws IOException {
-        if (closed)
-            throw new IllegalStateException("closed");
-        deflaterSink.flush();
-    }
-
-    /**
-     * Returns the timeout for the underlying sink.
-     *
-     * @return The timeout object associated with the underlying sink.
-     */
-    @Override
-    public Timeout timeout() {
-        return sink.timeout();
-    }
-
-    /**
      * Closes this sink, finishes the GZIP compression, writes the GZIP footer, and releases any system resources
      * associated with the deflater and the underlying sink.
      *
@@ -159,6 +113,52 @@ public class GzipSink implements Sink {
     }
 
     /**
+     * Flushes any buffered compressed data to the underlying sink.
+     *
+     * @throws IOException If an I/O error occurs during the flush operation.
+     */
+    @Override
+    public void flush() throws IOException {
+        if (closed)
+            throw new IllegalStateException("closed");
+        deflaterSink.flush();
+    }
+
+    /**
+     * Returns the timeout for the underlying sink.
+     *
+     * @return The timeout object associated with the underlying sink.
+     */
+    @Override
+    public Timeout timeout() {
+        return sink.timeout();
+    }
+
+    /**
+     * Writes {@code byteCount} bytes from {@code source} to this sink, compressing them into GZIP format. The CRC32
+     * checksum is updated for the uncompressed data.
+     *
+     * @param source    The buffer containing the data to write.
+     * @param byteCount The number of bytes to read from {@code source} and write.
+     * @throws IOException              If an I/O error occurs during the write or compression operation.
+     * @throws IllegalArgumentException If {@code byteCount} is less than 0.
+     */
+    @Override
+    public void write(Buffer source, long byteCount) throws IOException {
+        if (source == null) {
+            throw new IllegalArgumentException("source == null");
+        }
+        if (byteCount < 0)
+            throw new IllegalArgumentException("byteCount < 0: " + byteCount);
+        if (closed)
+            throw new IllegalStateException("closed");
+        if (byteCount == 0)
+            return;
+        updateCrc(source, byteCount);
+        deflaterSink.write(source, byteCount);
+    }
+
+    /**
      * Returns the {@link Deflater} instance used by this sink. This allows access to deflater statistics, dictionary,
      * compression level, etc.
      *
@@ -169,17 +169,17 @@ public class GzipSink implements Sink {
     }
 
     /**
-     * Writes the GZIP file header to the underlying sink. The header includes the GZIP ID, compression method, flags,
-     * modification time, extra flags, and OS.
+     * Updates the CRC32 checksum with the data from the provided buffer.
+     *
+     * @param buffer    The buffer containing the data to update the checksum with.
+     * @param byteCount The number of bytes from the buffer to use for the checksum update.
      */
-    private void writeHeader() {
-        Buffer buffer = this.sink.buffer();
-        buffer.writeShort(0x1f8b); // Two-byte Gzip ID.
-        buffer.writeByte(0x08); // 8 == Deflate compression method.
-        buffer.writeByte(0x00); // No flags.
-        buffer.writeInt(0x00); // No modification time.
-        buffer.writeByte(0x00); // No extra flags.
-        buffer.writeByte(0x00); // No OS.
+    private void updateCrc(Buffer buffer, long byteCount) {
+        for (Segment head = buffer.head; byteCount > 0; head = head.next) {
+            int segmentLength = (int) Math.min(byteCount, head.limit - head.pos);
+            crc.update(head.data, head.pos, segmentLength);
+            byteCount -= segmentLength;
+        }
     }
 
     /**
@@ -196,17 +196,17 @@ public class GzipSink implements Sink {
     }
 
     /**
-     * Updates the CRC32 checksum with the data from the provided buffer.
-     *
-     * @param buffer    The buffer containing the data to update the checksum with.
-     * @param byteCount The number of bytes from the buffer to use for the checksum update.
+     * Writes the GZIP file header to the underlying sink. The header includes the GZIP ID, compression method, flags,
+     * modification time, extra flags, and OS.
      */
-    private void updateCrc(Buffer buffer, long byteCount) {
-        for (Segment head = buffer.head; byteCount > 0; head = head.next) {
-            int segmentLength = (int) Math.min(byteCount, head.limit - head.pos);
-            crc.update(head.data, head.pos, segmentLength);
-            byteCount -= segmentLength;
-        }
+    private void writeHeader() {
+        Buffer buffer = this.sink.buffer();
+        buffer.writeShort(0x1f8b); // Two-byte Gzip ID.
+        buffer.writeByte(0x08); // 8 == Deflate compression method.
+        buffer.writeByte(0x00); // No flags.
+        buffer.writeInt(0x00); // No modification time.
+        buffer.writeByte(0x00); // No extra flags.
+        buffer.writeByte(0x00); // No OS.
     }
 
 }

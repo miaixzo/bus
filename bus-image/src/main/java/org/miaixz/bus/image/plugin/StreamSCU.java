@@ -115,24 +115,13 @@ public class StreamSCU {
     private final ScheduledThreadPoolExecutor closeAssociationExecutor = createCloseAssociationExecutor();
 
     /**
-     * Creates an idle-close scheduler whose worker exits when no delayed close remains.
-     *
-     * @return the configured scheduler
-     */
-    private static ScheduledThreadPoolExecutor createCloseAssociationExecutor() {
-        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1,
-                Builder.getThreadFactory("storescu-close"));
-        executor.setRemoveOnCancelPolicy(true);
-        executor.setKeepAliveTime(20, TimeUnit.SECONDS);
-        executor.allowCoreThreadTimeOut(true);
-        return executor;
-    }
-
-    /**
      * The task to be executed for closing an idle association.
      */
     private final TimerTask closeAssociationTask = new TimerTask() {
 
+        /**
+         * Runs this streaming service until the association is closed.
+         */
         @Override
         public void run() {
             close(false);
@@ -145,6 +134,13 @@ public class StreamSCU {
      */
     private final RSPHandlerFactory rspHandlerFactory = () -> new DimseRSPHandler(this.as.nextMessageID()) {
 
+        /**
+         * Handles a DIMSE response received from the peer.
+         *
+         * @param as   the association
+         * @param cmd  the attributes
+         * @param data the data set
+         */
         @Override
         public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
             super.onDimseRSP(as, cmd, data);
@@ -296,24 +292,65 @@ public class StreamSCU {
     }
 
     /**
-     * Selects the most appropriate transfer syntax from the ones offered by the SCP.
+     * Adds a presentation context for a given SOP Class and Transfer Syntax to the association request.
      *
-     * @param as     The active association.
-     * @param cuid   The SOP Class UID.
-     * @param filets The preferred transfer syntax of the file.
-     * @return The selected transfer syntax UID.
+     * @param cuid  The SOP Class UID.
+     * @param tsuid The Transfer Syntax UID.
+     * @return {@code true} if the presentation context was added or already existed.
      */
-    public static String selectTransferSyntax(Association as, String cuid, String filets) {
-        Set<String> tss = as.getTransferSyntaxesFor(cuid);
-        if (tss.contains(filets)) {
-            return filets;
+    public boolean addData(String cuid, String tsuid) {
+        countdown.set(false);
+        if (cuid == null || tsuid == null) {
+            return false;
         }
 
-        if (tss.contains(UID.ExplicitVRLittleEndian.uid)) {
-            return UID.ExplicitVRLittleEndian.uid;
+        if (rq.containsPresentationContextFor(cuid, tsuid)) {
+            return true;
         }
 
-        return UID.ImplicitVRLittleEndian.uid;
+        if (!rq.containsPresentationContextFor(cuid)) {
+            if (relExtNeg) {
+                rq.addCommonExtendedNegotiation(relSOPClasses.getCommonExtended(cuid));
+            }
+            if (!tsuid.equals(UID.ExplicitVRLittleEndian.uid)) {
+                rq.addPresentationContext(
+                        new PresentationContext(rq.getNumberOfPresentationContexts() * 2 + 1, cuid,
+                                UID.ExplicitVRLittleEndian.uid));
+            }
+            if (!tsuid.equals(UID.ImplicitVRLittleEndian.uid)) {
+                rq.addPresentationContext(
+                        new PresentationContext(rq.getNumberOfPresentationContexts() * 2 + 1, cuid,
+                                UID.ImplicitVRLittleEndian.uid));
+            }
+        }
+        rq.addPresentationContext(new PresentationContext(rq.getNumberOfPresentationContexts() * 2 + 1, cuid, tsuid));
+        return true;
+    }
+
+    /**
+     * Closes the DICOM association.
+     *
+     * @param force If {@code true}, closes immediately. If {@code false}, only closes if the countdown is active.
+     */
+    public synchronized void close(boolean force) {
+        if (force) {
+            closeAssociation(true);
+            return;
+        }
+        if (!countdown.compareAndSet(true, false)) {
+            return;
+        }
+        if (!instanceUidsCurrentlyProcessed.isEmpty()) {
+            Logger.debug(
+                    false,
+                    "Image",
+                    "DICOM stream association idle close deferred: activeTransferCount={}",
+                    instanceUidsCurrentlyProcessed.size());
+            countdown.set(true);
+            scheduledFuture = closeAssociationExecutor.schedule(closeAssociationTask, Normal._15, TimeUnit.SECONDS);
+            return;
+        }
+        closeAssociation(false);
     }
 
     /**
@@ -361,6 +398,18 @@ public class StreamSCU {
         as.cstore(cuid, iuid, priority, dataWriter, tsuid, new DimseRSPHandler(delegate.getMessageID()) {
 
             /**
+             * Notifies the existing response handler and fails an unfinished request when its association closes.
+             *
+             * @param association the association carrying this storage request
+             */
+            @Override
+            public void onClose(Association association) {
+                super.onClose(association);
+                delegate.onClose(association);
+                response.completeExceptionally(new IOException("Association closed before receiving the C-STORE-RSP"));
+            }
+
+            /**
              * Updates the existing response handler and completes this request future with the destination command.
              *
              * @param association the association carrying this storage request
@@ -374,112 +423,8 @@ public class StreamSCU {
                 response.complete(command);
             }
 
-            /**
-             * Notifies the existing response handler and fails an unfinished request when its association closes.
-             *
-             * @param association the association carrying this storage request
-             */
-            @Override
-            public void onClose(Association association) {
-                super.onClose(association);
-                delegate.onClose(association);
-                response.completeExceptionally(new IOException("Association closed before receiving the C-STORE-RSP"));
-            }
-
         });
         return response;
-    }
-
-    /**
-     * Gets the configuration of the calling node.
-     *
-     * @return The calling node.
-     */
-    public Node getCallingNode() {
-        return new Node(ae.getAETitle(), conn.getHostname(), conn.getPort());
-    }
-
-    /**
-     * Gets the configuration of the called node.
-     *
-     * @return The called node.
-     */
-    public Node getCalledNode() {
-        return new Node(rq.getCalledAET(), remote.getHostname(), remote.getPort());
-    }
-
-    /**
-     * Gets the local node information from the active association.
-     *
-     * @return The local node, or {@code null} if not associated.
-     */
-    public Node getLocalDicomNode() {
-        return as == null ? null : Node.buildLocalDicomNode(as);
-    }
-
-    /**
-     * Gets the remote node information from the active association.
-     *
-     * @return The remote node, or {@code null} if not associated.
-     */
-    public Node getRemoteDicomNode() {
-        return as == null ? null : Node.buildRemoteDicomNode(as);
-    }
-
-    /**
-     * Selects an appropriate transfer syntax for a given SOP Class.
-     *
-     * @param cuid  The SOP Class UID.
-     * @param tsuid The preferred transfer syntax.
-     * @return The selected transfer syntax.
-     */
-    public String selectTransferSyntax(String cuid, String tsuid) {
-        return selectTransferSyntax(as, cuid, tsuid);
-    }
-
-    /**
-     * Gets the device associated with this SCU.
-     *
-     * @return The device.
-     */
-    public Device getDevice() {
-        return device;
-    }
-
-    /**
-     * Gets the A-ASSOCIATE-RQ message.
-     *
-     * @return The A-ASSOCIATE-RQ.
-     */
-    public AAssociateRQ getAAssociateRQ() {
-        return rq;
-    }
-
-    /**
-     * Gets the remote connection configuration.
-     *
-     * @return The remote connection.
-     */
-    public Connection getRemoteConnection() {
-        return remote;
-    }
-
-    /**
-     * Gets the attributes to be merged.
-     *
-     * @return The attributes.
-     */
-    public Attributes getAttributes() {
-        return attrs;
-    }
-
-    /**
-     * Sets the attributes to be merged.
-     *
-     * @param attrs The attributes.
-     */
-    public void setAttributes(Attributes attrs) {
-        this.attrs = attrs;
     }
 
     /**
@@ -492,12 +437,121 @@ public class StreamSCU {
     }
 
     /**
+     * Gets the A-ASSOCIATE-RQ message.
+     *
+     * @return The A-ASSOCIATE-RQ.
+     */
+    public AAssociateRQ getAAssociateRQ() {
+        return rq;
+    }
+
+    /**
+     * Gets the attributes to be merged.
+     *
+     * @return The attributes.
+     */
+    public Attributes getAttributes() {
+        return attrs;
+    }
+
+    /**
+     * Gets the configuration of the called node.
+     *
+     * @return The called node.
+     */
+    public Node getCalledNode() {
+        return new Node(rq.getCalledAET(), remote.getHostname(), remote.getPort());
+    }
+
+    /**
+     * Gets the configuration of the calling node.
+     *
+     * @return The calling node.
+     */
+    public Node getCallingNode() {
+        return new Node(ae.getAETitle(), conn.getHostname(), conn.getPort());
+    }
+
+    /**
+     * Gets the device associated with this SCU.
+     *
+     * @return The device.
+     */
+    public Device getDevice() {
+        return device;
+    }
+
+    /**
+     * Gets the local node information from the active association.
+     *
+     * @return The local node, or {@code null} if not associated.
+     */
+    public Node getLocalDicomNode() {
+        return as == null ? null : Node.buildLocalDicomNode(as);
+    }
+
+    /**
+     * Gets the number of sub-operations.
+     *
+     * @return The number of sub-operations.
+     */
+    public int getNumberOfSuboperations() {
+        return numberOfSuboperations;
+    }
+
+    /**
      * Gets the advanced configuration options.
      *
      * @return The arguments.
      */
     public Args getOptions() {
         return options;
+    }
+
+    /**
+     * Gets the remote connection configuration.
+     *
+     * @return The remote connection.
+     */
+    public Connection getRemoteConnection() {
+        return remote;
+    }
+
+    /**
+     * Gets the remote node information from the active association.
+     *
+     * @return The remote node, or {@code null} if not associated.
+     */
+    public Node getRemoteDicomNode() {
+        return as == null ? null : Node.buildRemoteDicomNode(as);
+    }
+
+    /**
+     * Gets the response handler factory.
+     *
+     * @return The factory.
+     */
+    public RSPHandlerFactory getRspHandlerFactory() {
+        return rspHandlerFactory;
+    }
+
+    /**
+     * Gets the current status of the operation.
+     *
+     * @return The status.
+     */
+    public Status getState() {
+        return state;
+    }
+
+    /**
+     * Gets the negotiated transfer syntaxes for a given SOP Class.
+     *
+     * @param cuid The SOP Class UID.
+     * @return A set of transfer syntax UIDs.
+     */
+    public Set<String> getTransferSyntaxesFor(String cuid) {
+        return as == null ? Collections.emptySet() : as.getTransferSyntaxesFor(cuid);
     }
 
     /**
@@ -516,52 +570,6 @@ public class StreamSCU {
      */
     public boolean isReadyForDataTransfer() {
         return as != null && as.isReadyForDataTransfer();
-    }
-
-    /**
-     * Gets the negotiated transfer syntaxes for a given SOP Class.
-     *
-     * @param cuid The SOP Class UID.
-     * @return A set of transfer syntax UIDs.
-     */
-    public Set<String> getTransferSyntaxesFor(String cuid) {
-        return as == null ? Collections.emptySet() : as.getTransferSyntaxesFor(cuid);
-    }
-
-    /**
-     * Gets the number of sub-operations.
-     *
-     * @return The number of sub-operations.
-     */
-    public int getNumberOfSuboperations() {
-        return numberOfSuboperations;
-    }
-
-    /**
-     * Sets the number of sub-operations.
-     *
-     * @param numberOfSuboperations The number of sub-operations.
-     */
-    public void setNumberOfSuboperations(int numberOfSuboperations) {
-        this.numberOfSuboperations = numberOfSuboperations;
-    }
-
-    /**
-     * Gets the current status of the operation.
-     *
-     * @return The status.
-     */
-    public Status getState() {
-        return state;
-    }
-
-    /**
-     * Gets the response handler factory.
-     *
-     * @return The factory.
-     */
-    public RSPHandlerFactory getRspHandlerFactory() {
-        return rspHandlerFactory;
     }
 
     /**
@@ -598,153 +606,6 @@ public class StreamSCU {
         }
         if (as == null) {
             throw new IOException("Cannot connect to the remote destination");
-        }
-    }
-
-    /**
-     * Closes the DICOM association.
-     *
-     * @param force If {@code true}, closes immediately. If {@code false}, only closes if the countdown is active.
-     */
-    public synchronized void close(boolean force) {
-        if (force) {
-            closeAssociation(true);
-            return;
-        }
-        if (!countdown.compareAndSet(true, false)) {
-            return;
-        }
-        if (!instanceUidsCurrentlyProcessed.isEmpty()) {
-            Logger.debug(
-                    false,
-                    "Image",
-                    "DICOM stream association idle close deferred: activeTransferCount={}",
-                    instanceUidsCurrentlyProcessed.size());
-            countdown.set(true);
-            scheduledFuture = closeAssociationExecutor.schedule(closeAssociationTask, Normal._15, TimeUnit.SECONDS);
-            return;
-        }
-        closeAssociation(false);
-    }
-
-    /**
-     * Closes the current association.
-     *
-     * @param force whether the close is forced.
-     */
-    private void closeAssociation(boolean force) {
-        cancelScheduledClose();
-        if (as != null) {
-            try {
-                Logger.debug(
-                        true,
-                        "Image",
-                        "DICOM stream association close started: force={}, associationReady={}",
-                        force,
-                        as.isReadyForDataTransfer());
-                if (as.isReadyForDataTransfer()) {
-                    drainOutstandingResponses(as);
-                    as.release();
-                }
-                as.waitForSocketClose();
-                Logger.info(false, "Image", "DICOM stream association closed: force={}", force);
-            } catch (Exception e) {
-                if (e instanceof InterruptedException) {
-                    Thread.currentThread().interrupt();
-                }
-                Logger.warn(
-                        false,
-                        "Image",
-                        e,
-                        "DICOM stream association close failed: force={}, exception={}",
-                        force,
-                        e.getClass().getSimpleName());
-            }
-            as = null;
-        }
-    }
-
-    /**
-     * Waits for outstanding DIMSE responses before releasing the association.
-     *
-     * @param association the association.
-     */
-    private void drainOutstandingResponses(Association association) {
-        Thread waiter = new Thread(() -> {
-            try {
-                association.waitForOutstandingRSP();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }, "streamscu-drain-rsp");
-        waiter.setDaemon(true);
-        waiter.start();
-        try {
-            waiter.join(OUTSTANDING_RSP_TIMEOUT_MS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        if (waiter.isAlive()) {
-            Logger.warn(
-                    false,
-                    "Image",
-                    "Timeout after {} ms waiting for outstanding C-STORE responses before closing association",
-                    OUTSTANDING_RSP_TIMEOUT_MS);
-        }
-    }
-
-    /**
-     * Adds a presentation context for a given SOP Class and Transfer Syntax to the association request.
-     *
-     * @param cuid  The SOP Class UID.
-     * @param tsuid The Transfer Syntax UID.
-     * @return {@code true} if the presentation context was added or already existed.
-     */
-    public boolean addData(String cuid, String tsuid) {
-        countdown.set(false);
-        if (cuid == null || tsuid == null) {
-            return false;
-        }
-
-        if (rq.containsPresentationContextFor(cuid, tsuid)) {
-            return true;
-        }
-
-        if (!rq.containsPresentationContextFor(cuid)) {
-            if (relExtNeg) {
-                rq.addCommonExtendedNegotiation(relSOPClasses.getCommonExtended(cuid));
-            }
-            if (!tsuid.equals(UID.ExplicitVRLittleEndian.uid)) {
-                rq.addPresentationContext(
-                        new PresentationContext(rq.getNumberOfPresentationContexts() * 2 + 1, cuid,
-                                UID.ExplicitVRLittleEndian.uid));
-            }
-            if (!tsuid.equals(UID.ImplicitVRLittleEndian.uid)) {
-                rq.addPresentationContext(
-                        new PresentationContext(rq.getNumberOfPresentationContexts() * 2 + 1, cuid,
-                                UID.ImplicitVRLittleEndian.uid));
-            }
-        }
-        rq.addPresentationContext(new PresentationContext(rq.getNumberOfPresentationContexts() * 2 + 1, cuid, tsuid));
-        return true;
-    }
-
-    /**
-     * Starts a countdown to close the association after a period of inactivity.
-     */
-    public synchronized void triggerCloseExecutor() {
-        cancelScheduledClose();
-        countdown.set(true);
-        scheduledFuture = closeAssociationExecutor.schedule(closeAssociationTask, Normal._20, TimeUnit.SECONDS);
-    }
-
-    /**
-     * Cancels the scheduled close task.
-     */
-    private void cancelScheduledClose() {
-        if (scheduledFuture != null) {
-            scheduledFuture.cancel(false);
-            scheduledFuture = null;
         }
     }
 
@@ -802,6 +663,93 @@ public class StreamSCU {
     }
 
     /**
+     * Removes a SOP Instance UID from the map of currently processed instances.
+     *
+     * @param iuid The UID to remove.
+     */
+    public void removeIUIDProcessed(String iuid) {
+        instanceUidsCurrentlyProcessed.computeIfPresent(iuid, (k, v) -> v > 1 ? v - 1 : null);
+    }
+
+    /**
+     * Selects the most appropriate transfer syntax from the ones offered by the SCP.
+     *
+     * @param as     The active association.
+     * @param cuid   The SOP Class UID.
+     * @param filets The preferred transfer syntax of the file.
+     * @return The selected transfer syntax UID.
+     */
+    public static String selectTransferSyntax(Association as, String cuid, String filets) {
+        Set<String> tss = as.getTransferSyntaxesFor(cuid);
+        if (tss.contains(filets)) {
+            return filets;
+        }
+
+        if (tss.contains(UID.ExplicitVRLittleEndian.uid)) {
+            return UID.ExplicitVRLittleEndian.uid;
+        }
+
+        return UID.ImplicitVRLittleEndian.uid;
+    }
+
+    /**
+     * Selects an appropriate transfer syntax for a given SOP Class.
+     *
+     * @param cuid  The SOP Class UID.
+     * @param tsuid The preferred transfer syntax.
+     * @return The selected transfer syntax.
+     */
+    public String selectTransferSyntax(String cuid, String tsuid) {
+        return selectTransferSyntax(as, cuid, tsuid);
+    }
+
+    /**
+     * Sets the attributes to be merged.
+     *
+     * @param attrs The attributes.
+     */
+    public void setAttributes(Attributes attrs) {
+        this.attrs = attrs;
+    }
+
+    /**
+     * Sets the number of sub-operations.
+     *
+     * @param numberOfSuboperations The number of sub-operations.
+     */
+    public void setNumberOfSuboperations(int numberOfSuboperations) {
+        this.numberOfSuboperations = numberOfSuboperations;
+    }
+
+    /**
+     * Starts a countdown to close the association after a period of inactivity.
+     */
+    public synchronized void triggerCloseExecutor() {
+        cancelScheduledClose();
+        countdown.set(true);
+        scheduledFuture = closeAssociationExecutor.schedule(closeAssociationTask, Normal._20, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Adds a SOP Instance UID to the map of currently processed instances.
+     *
+     * @param iuid The UID to add.
+     */
+    private void addIUIDProcessed(String iuid) {
+        instanceUidsCurrentlyProcessed.merge(iuid, 1, Integer::sum);
+    }
+
+    /**
+     * Cancels the scheduled close task.
+     */
+    private void cancelScheduledClose() {
+        if (scheduledFuture != null) {
+            scheduledFuture.cancel(false);
+            scheduledFuture = null;
+        }
+    }
+
+    /**
      * Handles the dynamic addition of a new transfer syntax by waiting for current transfers to complete and then
      * closing the association so it can be re-negotiated.
      *
@@ -814,6 +762,86 @@ public class StreamSCU {
             countdown.set(false);
             waitForPendingTransfers();
             close(true);
+        }
+    }
+
+    /**
+     * Closes the current association.
+     *
+     * @param force whether the close is forced.
+     */
+    private void closeAssociation(boolean force) {
+        cancelScheduledClose();
+        if (as != null) {
+            try {
+                Logger.debug(
+                        true,
+                        "Image",
+                        "DICOM stream association close started: force={}, associationReady={}",
+                        force,
+                        as.isReadyForDataTransfer());
+                if (as.isReadyForDataTransfer()) {
+                    drainOutstandingResponses(as);
+                    as.release();
+                }
+                as.waitForSocketClose();
+                Logger.info(false, "Image", "DICOM stream association closed: force={}", force);
+            } catch (Exception e) {
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                Logger.warn(
+                        false,
+                        "Image",
+                        e,
+                        "DICOM stream association close failed: force={}, exception={}",
+                        force,
+                        e.getClass().getSimpleName());
+            }
+            as = null;
+        }
+    }
+
+    /**
+     * Creates an idle-close scheduler whose worker exits when no delayed close remains.
+     *
+     * @return the configured scheduler
+     */
+    private static ScheduledThreadPoolExecutor createCloseAssociationExecutor() {
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1,
+                Builder.getThreadFactory("storescu-close"));
+        executor.setRemoveOnCancelPolicy(true);
+        executor.setKeepAliveTime(20, TimeUnit.SECONDS);
+        executor.allowCoreThreadTimeOut(true);
+        return executor;
+    }
+
+    /**
+     * Waits for outstanding DIMSE responses before releasing the association.
+     *
+     * @param association the association.
+     */
+    private void drainOutstandingResponses(Association association) {
+        Thread waiter = new Thread(() -> {
+            try {
+                association.waitForOutstandingRSP();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "streamscu-drain-rsp");
+        waiter.setDaemon(true);
+        waiter.start();
+        try {
+            waiter.join(OUTSTANDING_RSP_TIMEOUT_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (waiter.isAlive()) {
+            Logger.warn(
+                    false,
+                    "Image",
+                    "Timeout after {} ms waiting for outstanding C-STORE responses before closing association",
+                    OUTSTANDING_RSP_TIMEOUT_MS);
         }
     }
 
@@ -840,27 +868,7 @@ public class StreamSCU {
     }
 
     /**
-     * Removes a SOP Instance UID from the map of currently processed instances.
-     *
-     * @param iuid The UID to remove.
-     */
-    public void removeIUIDProcessed(String iuid) {
-        instanceUidsCurrentlyProcessed.computeIfPresent(iuid, (k, v) -> v > 1 ? v - 1 : null);
-    }
-
-    /**
-     * Adds a SOP Instance UID to the map of currently processed instances.
-     *
-     * @param iuid The UID to add.
-     */
-    private void addIUIDProcessed(String iuid) {
-        instanceUidsCurrentlyProcessed.merge(iuid, 1, Integer::sum);
-    }
-
-    /**
      * A factory for creating DIMSE response handlers.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface RSPHandlerFactory {

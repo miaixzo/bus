@@ -19,11 +19,11 @@
 */
 package org.miaixz.bus.cache.nimble;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Properties;
-import java.util.concurrent.TimeUnit;
 
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
@@ -61,7 +61,7 @@ public class GuavaCache<K, V> implements CacheX<K, V> {
      * @param expire The expiration time in milliseconds, applied as `expireAfterWrite`.
      */
     public GuavaCache(long size, long expire) {
-        this.cache = CacheBuilder.newBuilder().maximumSize(size).expireAfterWrite(expire, TimeUnit.MILLISECONDS)
+        this.cache = CacheBuilder.newBuilder().maximumSize(size).expireAfterWrite(Duration.ofMillis(expire))
                 .build(new CacheLoader<>() {
 
                     /**
@@ -105,8 +105,8 @@ public class GuavaCache<K, V> implements CacheX<K, V> {
         // Build CacheBuilder using chained method calls
         this.cache = CacheBuilder.newBuilder()
                 .maximumSize(StringKit.isNotEmpty(maximumSize) ? Long.parseLong(maximumSize) : 1000)
-                .expireAfterAccess(Long.parseLong(expireAfterAccess), TimeUnit.MILLISECONDS)
-                .expireAfterWrite(Long.parseLong(expireAfterWrite), TimeUnit.MILLISECONDS)
+                .expireAfterAccess(Duration.ofMillis(Long.parseLong(expireAfterAccess)))
+                .expireAfterWrite(Duration.ofMillis(Long.parseLong(expireAfterWrite)))
                 .initialCapacity(Integer.parseInt(initialCapacity)).build(new CacheLoader<>() {
 
                     /**
@@ -138,8 +138,20 @@ public class GuavaCache<K, V> implements CacheX<K, V> {
      * @param cacheLoader The loader to use for fetching values on cache misses.
      */
     public GuavaCache(long size, long expire, CacheLoader<K, V> cacheLoader) {
-        this.cache = CacheBuilder.newBuilder().maximumSize(size).expireAfterWrite(expire, TimeUnit.MILLISECONDS)
+        this.cache = CacheBuilder.newBuilder().maximumSize(size).expireAfterWrite(Duration.ofMillis(expire))
                 .build(cacheLoader);
+    }
+
+    /**
+     * Performs cache maintenance, such as removing expired entries.
+     * <p>
+     * <strong>Note:</strong> This method calls Guava's {@code cleanUp()}, which performs periodic maintenance. It does
+     * <strong>not</strong> clear all entries from the cache. To remove all entries, use {@code cache.invalidateAll()}.
+     * </p>
+     */
+    @Override
+    public void clear() {
+        this.cache.cleanUp();
     }
 
     /**
@@ -162,6 +174,16 @@ public class GuavaCache<K, V> implements CacheX<K, V> {
     @Override
     public Map<K, V> read(Collection<K> keys) {
         return this.cache.getAllPresent(keys);
+    }
+
+    /**
+     * Removes one or more entries from the cache.
+     *
+     * @param keys The keys of the entries to remove.
+     */
+    @Override
+    public void remove(K... keys) {
+        this.cache.invalidateAll(Arrays.asList(keys));
     }
 
     /**
@@ -193,28 +215,6 @@ public class GuavaCache<K, V> implements CacheX<K, V> {
     @Override
     public void write(Map<K, V> keyValueMap, long expire) {
         this.cache.putAll(keyValueMap);
-    }
-
-    /**
-     * Removes one or more entries from the cache.
-     *
-     * @param keys The keys of the entries to remove.
-     */
-    @Override
-    public void remove(K... keys) {
-        this.cache.invalidateAll(Arrays.asList(keys));
-    }
-
-    /**
-     * Performs cache maintenance, such as removing expired entries.
-     * <p>
-     * <strong>Note:</strong> This method calls Guava's {@code cleanUp()}, which performs periodic maintenance. It does
-     * <strong>not</strong> clear all entries from the cache. To remove all entries, use {@code cache.invalidateAll()}.
-     * </p>
-     */
-    @Override
-    public void clear() {
-        this.cache.cleanUp();
     }
 
 }

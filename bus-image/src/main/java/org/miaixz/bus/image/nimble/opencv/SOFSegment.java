@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.nimble.opencv;
 
 /**
- * Represents the SOFSegment type.
+ * JPEG frame-header metadata used by the native reader to determine precision, dimensions, components and JFIF status.
  *
  * @author Kimi Liu
  */
@@ -45,10 +45,12 @@ class SOFSegment {
      * Height.
      */
     private final int lines;
+
     /**
      * Width.
      */
     private final int samplesPerLine;
+
     /**
      * The components value.
      */
@@ -74,12 +76,21 @@ class SOFSegment {
     }
 
     /**
-     * Determines whether jfif.
+     * Gets the components.
      *
-     * @return true if the condition is met; otherwise false.
+     * @return the components.
      */
-    public boolean isJFIF() {
-        return jfif;
+    public int getComponents() {
+        return components;
+    }
+
+    /**
+     * Gets the lines.
+     *
+     * @return the lines.
+     */
+    public int getLines() {
+        return lines;
     }
 
     /**
@@ -101,15 +112,6 @@ class SOFSegment {
     }
 
     /**
-     * Gets the lines.
-     *
-     * @return the lines.
-     */
-    public int getLines() {
-        return lines;
-    }
-
-    /**
      * Gets the samples per line.
      *
      * @return the samples per line.
@@ -119,12 +121,12 @@ class SOFSegment {
     }
 
     /**
-     * Gets the components.
+     * Determines whether jfif.
      *
-     * @return the components.
+     * @return true if the condition is met; otherwise false.
      */
-    public int getComponents() {
-        return components;
+    public boolean isJFIF() {
+        return jfif;
     }
 
     /**

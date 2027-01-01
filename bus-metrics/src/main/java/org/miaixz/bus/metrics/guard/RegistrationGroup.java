@@ -37,10 +37,12 @@ public final class RegistrationGroup implements MetricRegistration {
      * Registrations in reverse release order.
      */
     private final Deque<MetricRegistration> registrations = new ArrayDeque<>();
+
     /**
      * Whether construction completed successfully.
      */
     private boolean committed;
+
     /**
      * Whether all owned registrations have been released.
      */
@@ -51,6 +53,39 @@ public final class RegistrationGroup implements MetricRegistration {
      */
     public RegistrationGroup() {
         // No initialization required.
+    }
+
+    /**
+     * Rolls back or releases the group in reverse registration order.
+     */
+    @Override
+    public synchronized void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        int failures = 0;
+        RuntimeException first = null;
+        while (!registrations.isEmpty()) {
+            try {
+                registrations.pop().close();
+            } catch (RuntimeException exception) {
+                failures++;
+                if (first == null) {
+                    first = exception;
+                } else {
+                    first.addSuppressed(exception);
+                }
+            }
+        }
+        if (failures > 0) {
+            Logger.warn(
+                    false,
+                    "Metrics",
+                    "Metric registration group close completed with failures: failureCount={}, firstError={}",
+                    failures,
+                    first == null ? null : first.getMessage());
+        }
     }
 
     /**
@@ -94,39 +129,6 @@ public final class RegistrationGroup implements MetricRegistration {
      */
     public synchronized boolean isCommitted() {
         return committed;
-    }
-
-    /**
-     * Rolls back or releases the group in reverse registration order.
-     */
-    @Override
-    public synchronized void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
-        int failures = 0;
-        RuntimeException first = null;
-        while (!registrations.isEmpty()) {
-            try {
-                registrations.pop().close();
-            } catch (RuntimeException exception) {
-                failures++;
-                if (first == null) {
-                    first = exception;
-                } else {
-                    first.addSuppressed(exception);
-                }
-            }
-        }
-        if (failures > 0) {
-            Logger.warn(
-                    false,
-                    "Metrics",
-                    "Metric registration group close completed with failures: failureCount={}, firstError={}",
-                    failures,
-                    first == null ? null : first.getMessage());
-        }
     }
 
 }

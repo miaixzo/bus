@@ -78,14 +78,34 @@ public class ProtectedBranch implements Serializable {
     }
 
     /**
-     * Returns whether the valid is enabled.
+     * Returns the string.
      *
-     * @param branch the branch value
      * @return the result
      */
 
-    public static boolean isValid(ProtectedBranch branch) {
-        return (branch != null && branch.getName() != null);
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
+     * Returns the allow force push.
+     *
+     * @return the result
+     */
+
+    public Boolean getAllowForcePush() {
+        return allowForcePush;
+    }
+
+    /**
+     * Returns the code owner approval required.
+     *
+     * @return the result
+     */
+
+    public Boolean getCodeOwnerApprovalRequired() {
+        return codeOwnerApprovalRequired;
     }
 
     /**
@@ -99,13 +119,13 @@ public class ProtectedBranch implements Serializable {
     }
 
     /**
-     * Sets the id.
+     * Returns the merge access levels.
      *
-     * @param id the id value
+     * @return the result
      */
 
-    public void setId(Long id) {
-        this.id = id;
+    public List<BranchAccessLevel> getMergeAccessLevels() {
+        return this.mergeAccessLevels;
     }
 
     /**
@@ -119,16 +139,6 @@ public class ProtectedBranch implements Serializable {
     }
 
     /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
      * Returns the push access levels.
      *
      * @return the result
@@ -136,36 +146,6 @@ public class ProtectedBranch implements Serializable {
 
     public List<BranchAccessLevel> getPushAccessLevels() {
         return this.pushAccessLevels;
-    }
-
-    /**
-     * Sets the push access levels.
-     *
-     * @param pushAccessLevels the push access levels value
-     */
-
-    public void setPushAccessLevels(List<BranchAccessLevel> pushAccessLevels) {
-        this.pushAccessLevels = pushAccessLevels;
-    }
-
-    /**
-     * Returns the merge access levels.
-     *
-     * @return the result
-     */
-
-    public List<BranchAccessLevel> getMergeAccessLevels() {
-        return this.mergeAccessLevels;
-    }
-
-    /**
-     * Sets the merge access levels.
-     *
-     * @param mergeAccessLevels the merge access levels value
-     */
-
-    public void setMergeAccessLevels(List<BranchAccessLevel> mergeAccessLevels) {
-        this.mergeAccessLevels = mergeAccessLevels;
     }
 
     /**
@@ -179,6 +159,77 @@ public class ProtectedBranch implements Serializable {
     }
 
     /**
+     * Returns whether the valid is enabled.
+     *
+     * @param branch the branch value
+     * @return the result
+     */
+
+    public static boolean isValid(ProtectedBranch branch) {
+        return (branch != null && branch.getName() != null);
+    }
+
+    /**
+     * Sets the allow force push.
+     *
+     * @param allowForcePush the allow force push value
+     */
+
+    public void setAllowForcePush(Boolean allowForcePush) {
+        this.allowForcePush = allowForcePush;
+    }
+
+    /**
+     * Sets the code owner approval required.
+     *
+     * @param codeOwnerApprovalRequired the code owner approval required value
+     */
+
+    public void setCodeOwnerApprovalRequired(Boolean codeOwnerApprovalRequired) {
+        this.codeOwnerApprovalRequired = codeOwnerApprovalRequired;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the merge access levels.
+     *
+     * @param mergeAccessLevels the merge access levels value
+     */
+
+    public void setMergeAccessLevels(List<BranchAccessLevel> mergeAccessLevels) {
+        this.mergeAccessLevels = mergeAccessLevels;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the push access levels.
+     *
+     * @param pushAccessLevels the push access levels value
+     */
+
+    public void setPushAccessLevels(List<BranchAccessLevel> pushAccessLevels) {
+        this.pushAccessLevels = pushAccessLevels;
+    }
+
+    /**
      * Sets the unprotect access levels.
      *
      * @param unprotectAccessLevels the unprotect access levels value
@@ -186,6 +237,42 @@ public class ProtectedBranch implements Serializable {
 
     public void setUnprotectAccessLevels(List<BranchAccessLevel> unprotectAccessLevels) {
         this.unprotectAccessLevels = unprotectAccessLevels;
+    }
+
+    /**
+     * Sets the allow force push and returns this instance.
+     *
+     * @param allowForcePush the allow force push value
+     * @return the result
+     */
+
+    public ProtectedBranch withAllowForcePush(Boolean allowForcePush) {
+        this.allowForcePush = allowForcePush;
+        return this;
+    }
+
+    /**
+     * Sets the code owner approval required and returns this instance.
+     *
+     * @param codeOwnerApprovalRequired the code owner approval required value
+     * @return the result
+     */
+
+    public ProtectedBranch withCodeOwnerApprovalRequired(Boolean codeOwnerApprovalRequired) {
+        this.codeOwnerApprovalRequired = codeOwnerApprovalRequired;
+        return this;
+    }
+
+    /**
+     * Sets the merge access levels and returns this instance.
+     *
+     * @param mergeAccessLevels the merge access levels value
+     * @return the result
+     */
+
+    public ProtectedBranch withMergeAccessLevels(List<BranchAccessLevel> mergeAccessLevels) {
+        this.mergeAccessLevels = mergeAccessLevels;
+        return this;
     }
 
     /**
@@ -210,93 +297,6 @@ public class ProtectedBranch implements Serializable {
     public ProtectedBranch withPushAccessLevels(List<BranchAccessLevel> pushAccessLevels) {
         this.pushAccessLevels = pushAccessLevels;
         return this;
-    }
-
-    /**
-     * Sets the merge access levels and returns this instance.
-     *
-     * @param mergeAccessLevels the merge access levels value
-     * @return the result
-     */
-
-    public ProtectedBranch withMergeAccessLevels(List<BranchAccessLevel> mergeAccessLevels) {
-        this.mergeAccessLevels = mergeAccessLevels;
-        return this;
-    }
-
-    /**
-     * Returns the code owner approval required.
-     *
-     * @return the result
-     */
-
-    public Boolean getCodeOwnerApprovalRequired() {
-        return codeOwnerApprovalRequired;
-    }
-
-    /**
-     * Sets the code owner approval required.
-     *
-     * @param codeOwnerApprovalRequired the code owner approval required value
-     */
-
-    public void setCodeOwnerApprovalRequired(Boolean codeOwnerApprovalRequired) {
-        this.codeOwnerApprovalRequired = codeOwnerApprovalRequired;
-    }
-
-    /**
-     * Sets the code owner approval required and returns this instance.
-     *
-     * @param codeOwnerApprovalRequired the code owner approval required value
-     * @return the result
-     */
-
-    public ProtectedBranch withCodeOwnerApprovalRequired(Boolean codeOwnerApprovalRequired) {
-        this.codeOwnerApprovalRequired = codeOwnerApprovalRequired;
-        return this;
-    }
-
-    /**
-     * Returns the allow force push.
-     *
-     * @return the result
-     */
-
-    public Boolean getAllowForcePush() {
-        return allowForcePush;
-    }
-
-    /**
-     * Sets the allow force push.
-     *
-     * @param allowForcePush the allow force push value
-     */
-
-    public void setAllowForcePush(Boolean allowForcePush) {
-        this.allowForcePush = allowForcePush;
-    }
-
-    /**
-     * Sets the allow force push and returns this instance.
-     *
-     * @param allowForcePush the allow force push value
-     * @return the result
-     */
-
-    public ProtectedBranch withAllowForcePush(Boolean allowForcePush) {
-        this.allowForcePush = allowForcePush;
-        return this;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

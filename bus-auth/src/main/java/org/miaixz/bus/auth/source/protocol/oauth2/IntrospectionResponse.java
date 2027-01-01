@@ -67,6 +67,16 @@ public record IntrospectionResponse(boolean active, Optional<TokenMetadata> meta
     }
 
     /**
+     * Returns a privacy-preserving diagnostic representation.
+     *
+     * @return summary exposing only whether the token is active
+     */
+    @Override
+    public String toString() {
+        return "IntrospectionResponse[active=" + active + ",tokenInformation=[REDACTED]]";
+    }
+
+    /**
      * Identifies RFC 7662 response members represented by explicit components.
      *
      * @param name exact case-sensitive member name
@@ -77,16 +87,6 @@ public record IntrospectionResponse(boolean active, Optional<TokenMetadata> meta
             case OAuth2.Parameters.ACTIVE, OAuth2.Parameters.SCOPE, OAuth2.Parameters.CLIENT_ID, OAuth2.Parameters.USERNAME, OAuth2.Parameters.TOKEN_TYPE, JwtClaims.EXPIRATION, JwtClaims.ISSUED_AT, JwtClaims.NOT_BEFORE, JwtClaims.SUBJECT, JwtClaims.AUDIENCE, JwtClaims.ISSUER, JwtClaims.JWT_ID -> true;
             default -> false;
         };
-    }
-
-    /**
-     * Returns a privacy-preserving diagnostic representation.
-     *
-     * @return summary exposing only whether the token is active
-     */
-    @Override
-    public String toString() {
-        return "IntrospectionResponse[active=" + active + ",tokenInformation=[REDACTED]]";
     }
 
     /**
@@ -103,7 +103,6 @@ public record IntrospectionResponse(boolean active, Optional<TokenMetadata> meta
      * @param audience  ordered token audience StringOrURI values
      * @param issuer    optional token issuer StringOrURI
      * @param jwtId     optional token JWT identifier
-     * @author Kimi Liu
      */
     public record TokenMetadata(Optional<Scope> scope, Optional<String> clientId, Optional<String> username,
             Optional<TokenType> tokenType, Optional<Long> exp, Optional<Long> iat, Optional<Long> nbf,

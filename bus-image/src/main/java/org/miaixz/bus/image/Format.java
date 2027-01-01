@@ -48,6 +48,7 @@ import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.DatePrecision;
 
@@ -204,49 +205,113 @@ public class Format extends java.text.Format {
     }
 
     /**
-     * A factory method to create a Format object from a string.
+     * Formats an object to produce a string.
      *
-     * @param s The format pattern string.
-     * @return a new {@code Format} instance, or {@code null} if the input is null.
+     * @param object The object to format, must be an {@link Attributes} instance.
+     * @param result A {@link StringBuffer} to append the resulting text to.
+     * @param pos    A {@link FieldPosition} tracking the formatting.
+     * @return The string buffer passed in as {@code result}.
      */
-    public static Format valueOf(String s) {
-        return s != null ? new Format(s) : null;
+    @Override
+    public StringBuffer format(Object object, StringBuffer result, FieldPosition pos) {
+        return format.format(toArgs((Attributes) object), result, pos);
     }
 
     /**
-     * Creates a new Calendar instance for a given TimeZone, with all fields cleared.
+     * Parsing is not supported by this formatter.
      *
-     * @param tz The TimeZone, or null for the default timezone.
-     * @return A cleared Calendar instance.
+     * @param source The string to parse.
+     * @param pos    The parse position.
+     * @return Throws {@link UnsupportedOperationException}.
      */
-    private static Calendar cal(TimeZone tz) {
-        Calendar cal = (tz != null) ? new GregorianCalendar(tz) : new GregorianCalendar();
-        cal.clear();
-        return cal;
+    @Override
+    public Object parseObject(String source, ParsePosition pos) {
+        throw new UnsupportedOperationException();
     }
 
     /**
-     * Creates a new Calendar instance for a given TimeZone and initializes it with a Date.
+     * Returns the original pattern string.
      *
-     * @param tz   The TimeZone, or null for the default timezone.
-     * @param date The Date to initialize the calendar with.
-     * @return An initialized Calendar instance.
+     * @return the pattern string.
      */
-    private static Calendar cal(TimeZone tz, Date date) {
-        Calendar cal = (tz != null) ? new GregorianCalendar(tz) : new GregorianCalendar();
-        cal.setTime(date);
-        return cal;
+    @Override
+    public String toString() {
+        return pattern;
     }
 
     /**
-     * Rounds up a Calendar to the end of the specified field (e.g., end of day, end of month).
+     * Combines two integer tags (for date and time) into a single long value for use as a key.
      *
-     * @param cal   The Calendar to modify.
-     * @param field The Calendar field to round up (e.g., {@code Calendar.DAY_OF_MONTH}).
+     * @param tagDate The date tag.
+     * @param tagTime The time tag.
+     * @return A long value combining both tags.
      */
-    private static void ceil(Calendar cal, int field) {
-        cal.add(field, 1);
-        cal.add(Calendar.MILLISECOND, -1);
+    public static long combineTags(int tagDate, int tagTime) {
+        return ((long) tagDate << 32) | (tagTime & 0xFFFFFFFFL);
+    }
+
+    /**
+     * Combines a {@link LocalDate} and a {@link LocalTime} into a {@link LocalDateTime}.
+     *
+     * @param date The date part. Can be null.
+     * @param time The time part. If null, the start of the day is assumed.
+     * @return The combined {@link LocalDateTime}, or null if the date is null.
+     */
+    public static LocalDateTime dateTime(LocalDate date, LocalTime time) {
+        if (date == null) {
+            return null;
+        }
+        if (time == null) {
+            return date.atStartOfDay();
+        }
+        return LocalDateTime.of(date, time);
+    }
+
+    /**
+     * Creates a legacy {@link Date} object by combining date and time values from two separate DICOM attributes.
+     *
+     * @param dcm     The DICOM attributes dataset.
+     * @param tagDate The tag for the date attribute.
+     * @param tagTime The tag for the time attribute.
+     * @return The combined {@link Date} object, or null if dcm is null.
+     */
+    public static Date dateTime(Attributes dcm, int tagDate, int tagTime) {
+        if (dcm == null) {
+            return null;
+        }
+
+        return dcm.getDate(combineTags(tagDate, tagTime));
+    }
+
+    /**
+     * Creates a legacy {@link Date} object by combining separate date and time objects.
+     *
+     * @param tz                   The time zone.
+     * @param date                 The date object.
+     * @param time                 The time object.
+     * @param acceptNullDateOrTime If false, returns null if either date or time is null.
+     * @return The combined {@link Date} object.
+     */
+    public static Date dateTime(TimeZone tz, Date date, Date time, boolean acceptNullDateOrTime) {
+        if (!acceptNullDateOrTime && (date == null || time == null)) {
+            return null;
+        }
+        Calendar calendar = tz == null || date == null ? Calendar.getInstance() : Calendar.getInstance(tz);
+
+        Calendar datePart = Calendar.getInstance();
+        datePart.setTime(date == null ? new Date(0) : date);
+        calendar.set(Calendar.YEAR, datePart.get(Calendar.YEAR));
+        calendar.set(Calendar.MONTH, datePart.get(Calendar.MONTH));
+        calendar.set(Calendar.DAY_OF_MONTH, datePart.get(Calendar.DAY_OF_MONTH));
+
+        Calendar timePart = Calendar.getInstance();
+        timePart.setTime(time == null ? new Date(0) : time);
+        calendar.set(Calendar.HOUR_OF_DAY, timePart.get(Calendar.HOUR_OF_DAY));
+        calendar.set(Calendar.MINUTE, timePart.get(Calendar.MINUTE));
+        calendar.set(Calendar.SECOND, timePart.get(Calendar.SECOND));
+        calendar.set(Calendar.MILLISECOND, timePart.get(Calendar.MILLISECOND));
+
+        return calendar.getTime();
     }
 
     /**
@@ -273,49 +338,43 @@ public class Format extends java.text.Format {
     }
 
     /**
-     * Formats a Date into a DICOM TM (Time) string "HHMMSS.sss".
+     * Formats a {@link Temporal} object into a DICOM DA string.
      *
-     * @param tz   The TimeZone.
-     * @param date The Date to format.
-     * @return The formatted TM string.
+     * @param value The temporal object (e.g., LocalDate).
+     * @return The formatted DA string.
      */
-    public static String formatTM(TimeZone tz, Date date) {
-        return formatTM(tz, date, new DatePrecision());
+    public static String formatDA(Temporal value) {
+        return DA_FORMATTER.format(value);
     }
 
     /**
-     * Formats a Date into a DICOM TM (Time) string with a specific precision.
+     * Converts a temporal object (like LocalDate, LocalTime) to a medium-style localized string.
      *
-     * @param tz        The TimeZone.
-     * @param date      The Date to format.
-     * @param precision The precision to use for formatting.
-     * @return The formatted TM string.
+     * @param date The temporal object.
+     * @return The formatted string.
      */
-    public static String formatTM(TimeZone tz, Date date, DatePrecision precision) {
-        return formatTM(cal(tz, date), new StringBuilder(10), precision.lastField).toString();
+    public static String formatDateTime(TemporalAccessor date) {
+        return formatDateTime(date, Locale.getDefault());
     }
 
     /**
-     * Formats a Calendar into a TM string.
+     * Converts a temporal object to a medium-style string for a specific locale.
      *
-     * @param cal        calendar supplying or receiving the date-time fields
-     * @param toAppendTo destination for the formatted date-time text
-     * @param lastField  last calendar field included in the formatted value
-     * @return destination containing the formatted DICOM time
+     * @param date   The temporal object.
+     * @param locale The locale for formatting.
+     * @return The formatted string.
      */
-    private static StringBuilder formatTM(Calendar cal, StringBuilder toAppendTo, int lastField) {
-        appendXX(cal.get(Calendar.HOUR_OF_DAY), toAppendTo);
-        if (lastField > Calendar.HOUR_OF_DAY) {
-            appendXX(cal.get(Calendar.MINUTE), toAppendTo);
-            if (lastField > Calendar.MINUTE) {
-                appendXX(cal.get(Calendar.SECOND), toAppendTo);
-                if (lastField > Calendar.SECOND) {
-                    toAppendTo.append(Symbol.C_DOT);
-                    appendXXX(cal.get(Calendar.MILLISECOND), toAppendTo);
-                }
-            }
+    public static String formatDateTime(TemporalAccessor date, Locale locale) {
+        if (date instanceof LocalDate) {
+            return defaultDateFormatter.withLocale(locale).format(date);
+        } else if (date instanceof LocalTime) {
+            return defaultTimeFormatter.withLocale(locale).format(date);
+        } else if (date instanceof LocalDateTime || date instanceof ZonedDateTime) {
+            return defaultDateTimeFormatter.withLocale(locale).format(date);
+        } else if (date instanceof Instant instant) {
+            return defaultDateTimeFormatter.withLocale(locale).format(instant.atZone(ZoneId.systemDefault()));
         }
-        return toAppendTo;
+        return Normal.EMPTY;
     }
 
     /**
@@ -361,22 +420,13 @@ public class Format extends java.text.Format {
     }
 
     /**
-     * Appends a timezone offset in milliseconds to a StringBuilder in "+HHMM" format.
+     * Formats a {@link Temporal} object into a DICOM DT string.
      *
-     * @param offset time-zone offset in milliseconds
-     * @param sb     destination for the formatted offset
-     * @return destination containing the signed hours-and-minutes offset
+     * @param value The temporal object.
+     * @return The formatted DT string.
      */
-    private static StringBuilder appendZZZZZ(int offset, StringBuilder sb) {
-        if (offset < 0) {
-            offset = -offset;
-            sb.append(Symbol.C_MINUS);
-        } else
-            sb.append(Symbol.C_PLUS);
-        int min = offset / 60000;
-        appendXX(min / 60, sb);
-        appendXX(min % 60, sb);
-        return sb;
+    public static String formatDT(Temporal value) {
+        return DT_FORMATTER.format(value);
     }
 
     /**
@@ -404,85 +454,36 @@ public class Format extends java.text.Format {
     }
 
     /**
-     * Formats a Calendar into a DT string up to a specified precision.
+     * Formats a Date into a DICOM TM (Time) string "HHMMSS.sss".
      *
-     * @param cal        calendar supplying or receiving the date-time fields
-     * @param toAppendTo destination for the formatted date-time text
-     * @param lastField  last calendar field included in the formatted value
-     * @return destination containing the formatted DICOM date-time
+     * @param tz   The TimeZone.
+     * @param date The Date to format.
+     * @return The formatted TM string.
      */
-    private static StringBuilder formatDT(Calendar cal, StringBuilder toAppendTo, int lastField) {
-        appendXXXX(cal.get(Calendar.YEAR), toAppendTo);
-        if (lastField > Calendar.YEAR) {
-            appendXX(cal.get(Calendar.MONTH) + 1, toAppendTo);
-            if (lastField > Calendar.MONTH) {
-                appendXX(cal.get(Calendar.DAY_OF_MONTH), toAppendTo);
-                if (lastField > Calendar.DAY_OF_MONTH) {
-                    formatTM(cal, toAppendTo, lastField);
-                }
-            }
-        }
-        return toAppendTo;
+    public static String formatTM(TimeZone tz, Date date) {
+        return formatTM(tz, date, new DatePrecision());
     }
 
     /**
-     * Appends a four-digit integer to a StringBuilder, padding with leading zeros.
+     * Formats a Date into a DICOM TM (Time) string with a specific precision.
      *
-     * @param i          calendar component value to format
-     * @param toAppendTo destination for the formatted date-time text
+     * @param tz        The TimeZone.
+     * @param date      The Date to format.
+     * @param precision The precision to use for formatting.
+     * @return The formatted TM string.
      */
-    private static void appendXXXX(int i, StringBuilder toAppendTo) {
-        if (i < 1000)
-            toAppendTo.append(Symbol.C_ZERO);
-        appendXXX(i, toAppendTo);
+    public static String formatTM(TimeZone tz, Date date, DatePrecision precision) {
+        return formatTM(cal(tz, date), new StringBuilder(10), precision.lastField).toString();
     }
 
     /**
-     * Appends a three-digit integer to a StringBuilder, padding with leading zeros.
+     * Formats a {@link Temporal} object into a DICOM TM string.
      *
-     * @param i          calendar component value to format
-     * @param toAppendTo destination for the formatted date-time text
+     * @param value The temporal object (e.g., LocalTime).
+     * @return The formatted TM string.
      */
-    private static void appendXXX(int i, StringBuilder toAppendTo) {
-        if (i < 100)
-            toAppendTo.append(Symbol.C_ZERO);
-        appendXX(i, toAppendTo);
-    }
-
-    /**
-     * Appends a two-digit integer to a StringBuilder, padding with a leading zero.
-     *
-     * @param i          calendar component value to format
-     * @param toAppendTo destination for the formatted date-time text
-     */
-    private static void appendXX(int i, StringBuilder toAppendTo) {
-        if (i < 10)
-            toAppendTo.append(Symbol.C_ZERO);
-        toAppendTo.append(i);
-    }
-
-    /**
-     * Parses a DICOM DA string into a {@link LocalDate}.
-     *
-     * @param s The DA string (e.g., "20251009" or "2025.10.09").
-     * @return The parsed {@link LocalDate}.
-     * @throws IllegalArgumentException if the string is not a valid DA format.
-     */
-    public static LocalDate parseLocalDA(String s) {
-        int length = s.length();
-        if (!(length == 8 || length == 10 && !Character.isDigit(s.charAt(4)) && s.charAt(7) == s.charAt(4)))
-            throw new IllegalArgumentException(s);
-        int pos = 0;
-        int year = parseDigit(s, pos++) * 1000 + parseDigit(s, pos++) * 100 + parseDigit(s, pos++) * 10
-                + parseDigit(s, pos++);
-        if (length == 10)
-            pos++;
-        int month = parseDigit(s, pos++) * 10 + parseDigit(s, pos++);
-        if (length == 10)
-            pos++;
-        int dayOfMonth = parseDigit(s, pos++) * 10 + parseDigit(s, pos++);
-
-        return LocalDate.of(year, month, dayOfMonth);
+    public static String formatTM(Temporal value) {
+        return TM_FORMATTER.format(value);
     }
 
     /**
@@ -523,6 +524,126 @@ public class Format extends java.text.Format {
         if (ceil)
             ceil(cal, Calendar.DAY_OF_MONTH);
         return cal.getTime();
+    }
+
+    /**
+     * Parses a DICOM DA string into a {@link LocalDate} using a formatter.
+     *
+     * @param value The DA string.
+     * @return The parsed {@link LocalDate}.
+     */
+    public static LocalDate parseDA(String value) {
+        return LocalDate.from(DA_PARSER.parse(value.trim()));
+    }
+
+    /**
+     * Parses a DICOM DT string into a legacy {@link Date}.
+     *
+     * @param tz        The default timezone.
+     * @param s         The DT string.
+     * @param precision A {@link DatePrecision} object to store the detected precision.
+     * @return The parsed {@link Date}.
+     */
+    public static Date parseDT(TimeZone tz, String s, DatePrecision precision) {
+        return parseDT(tz, s, false, precision);
+    }
+
+    /**
+     * Parses a DICOM DT string into a legacy {@link Date}, optionally rounding up.
+     *
+     * @param tz        The default timezone.
+     * @param s         The DT string.
+     * @param ceil      If true, rounds up to the end of the last specified time unit.
+     * @param precision A {@link DatePrecision} object to store the detected precision.
+     * @return The parsed {@link Date}.
+     */
+    public static Date parseDT(TimeZone tz, String s, boolean ceil, DatePrecision precision) {
+        int length = s.length();
+        TimeZone tz1 = safeTimeZone(s);
+        if (precision.includeTimezone = tz1 != null) {
+            length -= 5;
+            tz = tz1;
+        }
+        Calendar cal = cal(tz);
+        int pos = 0;
+        if (pos + 4 > length)
+            throw new IllegalArgumentException(s);
+        cal.set(
+                precision.lastField = Calendar.YEAR,
+                parseDigit(s, pos++) * 1000 + parseDigit(s, pos++) * 100 + parseDigit(s, pos++) * 10
+                        + parseDigit(s, pos++));
+        if (pos < length) {
+            if (!Character.isDigit(s.charAt(pos)))
+                pos++;
+            if (pos + 2 > length)
+                throw new IllegalArgumentException(s);
+            cal.set(precision.lastField = Calendar.MONTH, parseDigit(s, pos++) * 10 + parseDigit(s, pos++) - 1);
+            if (pos < length) {
+                if (!Character.isDigit(s.charAt(pos)))
+                    pos++;
+                if (pos + 2 > length)
+                    throw new IllegalArgumentException(s);
+                cal.set(precision.lastField = Calendar.DAY_OF_MONTH, parseDigit(s, pos++) * 10 + parseDigit(s, pos++));
+                if (pos < length)
+                    return parseTM(cal, s.substring(pos, length), ceil, precision);
+            }
+        }
+        if (ceil)
+            ceil(cal, precision.lastField);
+        return cal.getTime();
+    }
+
+    /**
+     * Parses a DICOM DT string into a {@link Temporal} object using a formatter.
+     *
+     * @param value The DT string.
+     * @return The parsed {@link Temporal}, which may be a {@link LocalDateTime} or {@link ZonedDateTime}.
+     */
+    public static Temporal parseDT(String value) {
+        TemporalAccessor temporal = DT_PARSER.parse(value.trim());
+        LocalDate date = temporal.isSupported(DAY_OF_MONTH) ? LocalDate.from(temporal)
+                : LocalDate.of(temporal.get(YEAR), getMonth(temporal), 1);
+        LocalTime time = temporal.isSupported(HOUR_OF_DAY) ? LocalTime.from(temporal) : LocalTime.MIN;
+        LocalDateTime dateTime = LocalDateTime.of(date, time);
+        return temporal.isSupported(OFFSET_SECONDS)
+                ? ZonedDateTime.of(dateTime, ZoneOffset.ofTotalSeconds(temporal.get(OFFSET_SECONDS)))
+                : dateTime;
+    }
+
+    /**
+     * Parses a DICOM DT string and returns a {@link Temporal} representing the end of the specified time range.
+     *
+     * @param value The DT string.
+     * @return The parsed {@link Temporal} adjusted to the maximum value of its precision.
+     */
+    public static Temporal parseDTMax(String value) {
+        int length = lengthWithoutZone(value);
+        return length > 8 ? parseDT(value).plus(nanosToAdd(length - 8), ChronoUnit.NANOS)
+                : parseDT(value).plus(1, yearsMonthsDays(length)).minus(1, ChronoUnit.NANOS);
+    }
+
+    /**
+     * Parses a DICOM DA string into a {@link LocalDate}.
+     *
+     * @param s The DA string (e.g., "20251009" or "2025.10.09").
+     * @return The parsed {@link LocalDate}.
+     * @throws IllegalArgumentException if the string is not a valid DA format.
+     */
+    public static LocalDate parseLocalDA(String s) {
+        int length = s.length();
+        if (!(length == 8 || length == 10 && !Character.isDigit(s.charAt(4)) && s.charAt(7) == s.charAt(4)))
+            throw new IllegalArgumentException(s);
+        int pos = 0;
+        int year = parseDigit(s, pos++) * 1000 + parseDigit(s, pos++) * 100 + parseDigit(s, pos++) * 10
+                + parseDigit(s, pos++);
+        if (length == 10)
+            pos++;
+        int month = parseDigit(s, pos++) * 10 + parseDigit(s, pos++);
+        if (length == 10)
+            pos++;
+        int dayOfMonth = parseDigit(s, pos++) * 10 + parseDigit(s, pos++);
+
+        return LocalDate.of(year, month, dayOfMonth);
     }
 
     /**
@@ -577,130 +698,6 @@ public class Format extends java.text.Format {
             }
         }
         return LocalTime.of(hour, minute, second, nanos);
-    }
-
-    /**
-     * Parses a DICOM TM string into a legacy {@link Date}.
-     *
-     * @param tz        The timezone.
-     * @param s         The TM string.
-     * @param precision A {@link DatePrecision} object to store the detected precision.
-     * @return The parsed {@link Date}.
-     */
-    public static Date parseTM(TimeZone tz, String s, DatePrecision precision) {
-        return parseTM(tz, s, false, precision);
-    }
-
-    /**
-     * Parses a DICOM TM string into a legacy {@link Date}, optionally rounding up.
-     *
-     * @param tz        The timezone.
-     * @param s         The TM string.
-     * @param ceil      If true, rounds up to the end of the last specified time unit.
-     * @param precision A {@link DatePrecision} object to store the detected precision.
-     * @return The parsed {@link Date}.
-     */
-    public static Date parseTM(TimeZone tz, String s, boolean ceil, DatePrecision precision) {
-        return parseTM(cal(tz), truncateTimeZone(s), ceil, precision);
-    }
-
-    /**
-     * Truncates the timezone part from a date-time string.
-     *
-     * @param s DICOM date-time or offset text to parse
-     * @return date-time text with its trailing time-zone suffix removed
-     */
-    private static String truncateTimeZone(String s) {
-        int length = s.length();
-        if (length > 4) {
-            char sign = s.charAt(length - 5);
-            if (sign == Symbol.C_PLUS || sign == Symbol.C_MINUS) {
-                return s.substring(0, length - 5);
-            }
-        }
-        return s;
-    }
-
-    /**
-     * Parses a TM string into a Calendar.
-     *
-     * @param cal       calendar supplying or receiving the date-time fields
-     * @param s         DICOM date-time or offset text to parse
-     * @param ceil      whether to advance to the end of the parsed precision
-     * @param precision date-time precision populated during parsing
-     * @return date represented by the parsed time and requested precision
-     */
-    private static Date parseTM(Calendar cal, String s, boolean ceil, DatePrecision precision) {
-        int length = s.length();
-        int pos = 0;
-        if (pos + 2 > length)
-            throw new IllegalArgumentException(s);
-
-        cal.set(precision.lastField = Calendar.HOUR_OF_DAY, parseDigit(s, pos++) * 10 + parseDigit(s, pos++));
-        if (pos < length) {
-            if (!Character.isDigit(s.charAt(pos)))
-                pos++;
-            if (pos + 2 > length)
-                throw new IllegalArgumentException(s);
-
-            cal.set(precision.lastField = Calendar.MINUTE, parseDigit(s, pos++) * 10 + parseDigit(s, pos++));
-            if (pos < length) {
-                if (!Character.isDigit(s.charAt(pos)))
-                    pos++;
-                if (pos + 2 > length)
-                    throw new IllegalArgumentException(s);
-                cal.set(precision.lastField = Calendar.SECOND, parseDigit(s, pos++) * 10 + parseDigit(s, pos++));
-                int n = length - pos;
-                if (n > 0) {
-                    if (s.charAt(pos++) != Symbol.C_DOT)
-                        throw new IllegalArgumentException(s);
-
-                    int d, millis = 0;
-                    for (int i = 1; i < n; ++i) {
-                        d = parseDigit(s, pos++);
-                        if (i < 4)
-                            millis += d;
-                        else if (i == 4 & d > 4) // round up
-                            millis++;
-                        if (i < 3)
-                            millis *= 10;
-                    }
-                    for (int i = n; i < 3; ++i)
-                        millis *= 10;
-                    cal.set(precision.lastField = Calendar.MILLISECOND, millis);
-                    return cal.getTime();
-                }
-            }
-        }
-        if (ceil)
-            ceil(cal, precision.lastField);
-        return cal.getTime();
-    }
-
-    /**
-     * Parses a single character into a digit.
-     *
-     * @param s     DICOM date-time or offset text to parse
-     * @param index worker index in the recyclable batch
-     * @return numeric value of the character at the requested position
-     */
-    private static int parseDigit(String s, int index) {
-        int d = s.charAt(index) - Symbol.C_ZERO;
-        if (d < 0 || d > 9)
-            throw new IllegalArgumentException(s);
-        return d;
-    }
-
-    /**
-     * Parses a DICOM DT string into a legacy {@link Date}.
-     *
-     * @param tz        The default timezone.
-     * @param s         The DT string.
-     * @param precision A {@link DatePrecision} object to store the detected precision.
-     * @return The parsed {@link Date}.
-     */
-    public static Date parseDT(TimeZone tz, String s, DatePrecision precision) {
-        return parseDT(tz, s, false, precision);
     }
 
     /**
@@ -760,152 +757,28 @@ public class Format extends java.text.Format {
     }
 
     /**
-     * Parses a timezone offset string (+HHMM or -HHMM) into a {@link TimeZone}.
+     * Parses a DICOM TM string into a legacy {@link Date}.
      *
-     * @param s The timezone offset string.
-     * @return The corresponding {@link TimeZone}.
-     * @throws IllegalArgumentException if the format is invalid.
+     * @param tz        The timezone.
+     * @param s         The TM string.
+     * @param precision A {@link DatePrecision} object to store the detected precision.
+     * @return The parsed {@link Date}.
      */
-    public static TimeZone timeZone(String s) {
-        TimeZone tz;
-        if (s.length() != 5 || (tz = safeTimeZone(s)) == null)
-            throw new IllegalArgumentException("Illegal Timezone Offset: " + s);
-        return tz;
+    public static Date parseTM(TimeZone tz, String s, DatePrecision precision) {
+        return parseTM(tz, s, false, precision);
     }
 
     /**
-     * Safely parses a timezone offset string into a {@link ZoneOffset}.
+     * Parses a DICOM TM string into a legacy {@link Date}, optionally rounding up.
      *
-     * @param s The string which may end with a timezone offset.
-     * @return The parsed {@link ZoneOffset}, or null if not present or invalid.
-     */
-    private static ZoneOffset safeZoneOffset(String s) {
-        int length = s.length();
-        if (length < 5) {
-            return null;
-        }
-
-        int pos = length - 5;
-        char sign = s.charAt(pos++);
-        if (sign != Symbol.C_PLUS && sign != Symbol.C_MINUS) {
-            return null;
-        }
-
-        try {
-            int hour = parseDigit(s, pos++) * 10 + parseDigit(s, pos++);
-            int minute = parseDigit(s, pos++) * 10 + parseDigit(s, pos++);
-
-            if (sign == Symbol.C_MINUS) {
-                hour *= -1;
-            }
-
-            return ZoneOffset.ofHoursMinutes(hour, minute);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    /**
-     * Safely parses a timezone offset string into a {@link TimeZone}.
-     *
-     * @param s The string which may end with a timezone offset.
-     * @return The parsed {@link TimeZone}, or null if not present or invalid.
-     */
-    private static TimeZone safeTimeZone(String s) {
-        String tzid = tzid(s);
-        if (tzid == null)
-            return null;
-
-        TimeZone tz = cachedTimeZone;
-        if (tz == null || !tz.getID().equals(tzid))
-            cachedTimeZone = tz = TimeZone.getTimeZone(tzid);
-
-        return tz;
-    }
-
-    /**
-     * Converts a timezone offset string (+HHMM) into a GMT-based TimeZone ID ("GMT+HH:MM").
-     *
-     * @param s DICOM date-time or offset text to parse
-     * @return GMT-based time-zone identifier corresponding to the DICOM offset
-     */
-    private static String tzid(String s) {
-        int length = s.length();
-        if (length > 4) {
-            char[] tzid = { 'G', 'M', 'T', 0, 0, 0, Symbol.C_COLON, 0, 0 };
-            s.getChars(length - 5, length - 2, tzid, 3);
-            s.getChars(length - 2, length, tzid, 7);
-            if ((tzid[3] == Symbol.C_PLUS || tzid[3] == Symbol.C_MINUS) && Character.isDigit(tzid[4])
-                    && Character.isDigit(tzid[5]) && Character.isDigit(tzid[7]) && Character.isDigit(tzid[8])) {
-                return new String(tzid);
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Parses a DICOM DT string into a legacy {@link Date}, optionally rounding up.
-     *
-     * @param tz        The default timezone.
-     * @param s         The DT string.
+     * @param tz        The timezone.
+     * @param s         The TM string.
      * @param ceil      If true, rounds up to the end of the last specified time unit.
      * @param precision A {@link DatePrecision} object to store the detected precision.
      * @return The parsed {@link Date}.
      */
-    public static Date parseDT(TimeZone tz, String s, boolean ceil, DatePrecision precision) {
-        int length = s.length();
-        TimeZone tz1 = safeTimeZone(s);
-        if (precision.includeTimezone = tz1 != null) {
-            length -= 5;
-            tz = tz1;
-        }
-        Calendar cal = cal(tz);
-        int pos = 0;
-        if (pos + 4 > length)
-            throw new IllegalArgumentException(s);
-        cal.set(
-                precision.lastField = Calendar.YEAR,
-                parseDigit(s, pos++) * 1000 + parseDigit(s, pos++) * 100 + parseDigit(s, pos++) * 10
-                        + parseDigit(s, pos++));
-        if (pos < length) {
-            if (!Character.isDigit(s.charAt(pos)))
-                pos++;
-            if (pos + 2 > length)
-                throw new IllegalArgumentException(s);
-            cal.set(precision.lastField = Calendar.MONTH, parseDigit(s, pos++) * 10 + parseDigit(s, pos++) - 1);
-            if (pos < length) {
-                if (!Character.isDigit(s.charAt(pos)))
-                    pos++;
-                if (pos + 2 > length)
-                    throw new IllegalArgumentException(s);
-                cal.set(precision.lastField = Calendar.DAY_OF_MONTH, parseDigit(s, pos++) * 10 + parseDigit(s, pos++));
-                if (pos < length)
-                    return parseTM(cal, s.substring(pos, length), ceil, precision);
-            }
-        }
-        if (ceil)
-            ceil(cal, precision.lastField);
-        return cal.getTime();
-    }
-
-    /**
-     * Parses a DICOM DA string into a {@link LocalDate} using a formatter.
-     *
-     * @param value The DA string.
-     * @return The parsed {@link LocalDate}.
-     */
-    public static LocalDate parseDA(String value) {
-        return LocalDate.from(DA_PARSER.parse(value.trim()));
-    }
-
-    /**
-     * Formats a {@link Temporal} object into a DICOM DA string.
-     *
-     * @param value The temporal object (e.g., LocalDate).
-     * @return The formatted DA string.
-     */
-    public static String formatDA(Temporal value) {
-        return DA_FORMATTER.format(value);
+    public static Date parseTM(TimeZone tz, String s, boolean ceil, DatePrecision precision) {
+        return parseTM(cal(tz), truncateTimeZone(s), ceil, precision);
     }
 
     /**
@@ -929,306 +802,33 @@ public class Format extends java.text.Format {
     }
 
     /**
-     * Formats a {@link Temporal} object into a DICOM TM string.
+     * Parses an XML Schema dateTime string (ISO 8601) into a {@link GregorianCalendar}.
      *
-     * @param value The temporal object (e.g., LocalTime).
-     * @return The formatted TM string.
+     * @param s The XML dateTime string.
+     * @return The parsed {@link GregorianCalendar}.
+     * @throws DatatypeConfigurationException if the JAXP factory cannot be configured.
+     * @throws IllegalArgumentException       if the input string is invalid.
      */
-    public static String formatTM(Temporal value) {
-        return TM_FORMATTER.format(value);
-    }
-
-    /**
-     * Parses a DICOM DT string into a {@link Temporal} object using a formatter.
-     *
-     * @param value The DT string.
-     * @return The parsed {@link Temporal}, which may be a {@link LocalDateTime} or {@link ZonedDateTime}.
-     */
-    public static Temporal parseDT(String value) {
-        TemporalAccessor temporal = DT_PARSER.parse(value.trim());
-        LocalDate date = temporal.isSupported(DAY_OF_MONTH) ? LocalDate.from(temporal)
-                : LocalDate.of(temporal.get(YEAR), getMonth(temporal), 1);
-        LocalTime time = temporal.isSupported(HOUR_OF_DAY) ? LocalTime.from(temporal) : LocalTime.MIN;
-        LocalDateTime dateTime = LocalDateTime.of(date, time);
-        return temporal.isSupported(OFFSET_SECONDS)
-                ? ZonedDateTime.of(dateTime, ZoneOffset.ofTotalSeconds(temporal.get(OFFSET_SECONDS)))
-                : dateTime;
-    }
-
-    /**
-     * Combines a {@link LocalDate} and a {@link LocalTime} into a {@link LocalDateTime}.
-     *
-     * @param date The date part. Can be null.
-     * @param time The time part. If null, the start of the day is assumed.
-     * @return The combined {@link LocalDateTime}, or null if the date is null.
-     */
-    public static LocalDateTime dateTime(LocalDate date, LocalTime time) {
-        if (date == null) {
-            return null;
+    public static GregorianCalendar parseXmlDateTime(CharSequence s) throws DatatypeConfigurationException {
+        if (!StringKit.hasText(s.toString())) {
+            throw new IllegalArgumentException("Input CharSequence cannot be null or empty");
         }
-        if (time == null) {
-            return date.atStartOfDay();
-        }
-        return LocalDateTime.of(date, time);
+        String val = s.toString().trim();
+        return DatatypeFactory.newInstance().newXMLGregorianCalendar(val).toGregorianCalendar();
     }
 
     /**
-     * Combines two integer tags (for date and time) into a single long value for use as a key.
+     * Parses a timezone offset string (+HHMM or -HHMM) into a {@link TimeZone}.
      *
-     * @param tagDate The date tag.
-     * @param tagTime The time tag.
-     * @return A long value combining both tags.
+     * @param s The timezone offset string.
+     * @return The corresponding {@link TimeZone}.
+     * @throws IllegalArgumentException if the format is invalid.
      */
-    public static long combineTags(int tagDate, int tagTime) {
-        return ((long) tagDate << 32) | (tagTime & 0xFFFFFFFFL);
-    }
-
-    /**
-     * Creates a legacy {@link Date} object by combining date and time values from two separate DICOM attributes.
-     *
-     * @param dcm     The DICOM attributes dataset.
-     * @param tagDate The tag for the date attribute.
-     * @param tagTime The tag for the time attribute.
-     * @return The combined {@link Date} object, or null if dcm is null.
-     */
-    public static Date dateTime(Attributes dcm, int tagDate, int tagTime) {
-        if (dcm == null) {
-            return null;
-        }
-
-        return dcm.getDate(combineTags(tagDate, tagTime));
-    }
-
-    /**
-     * Creates a legacy {@link Date} object by combining separate date and time objects.
-     *
-     * @param tz                   The time zone.
-     * @param date                 The date object.
-     * @param time                 The time object.
-     * @param acceptNullDateOrTime If false, returns null if either date or time is null.
-     * @return The combined {@link Date} object.
-     */
-    public static Date dateTime(TimeZone tz, Date date, Date time, boolean acceptNullDateOrTime) {
-        if (!acceptNullDateOrTime && (date == null || time == null)) {
-            return null;
-        }
-        Calendar calendar = tz == null || date == null ? Calendar.getInstance() : Calendar.getInstance(tz);
-
-        Calendar datePart = Calendar.getInstance();
-        datePart.setTime(date == null ? new Date(0) : date);
-        calendar.set(Calendar.YEAR, datePart.get(Calendar.YEAR));
-        calendar.set(Calendar.MONTH, datePart.get(Calendar.MONTH));
-        calendar.set(Calendar.DAY_OF_MONTH, datePart.get(Calendar.DAY_OF_MONTH));
-
-        Calendar timePart = Calendar.getInstance();
-        timePart.setTime(time == null ? new Date(0) : time);
-        calendar.set(Calendar.HOUR_OF_DAY, timePart.get(Calendar.HOUR_OF_DAY));
-        calendar.set(Calendar.MINUTE, timePart.get(Calendar.MINUTE));
-        calendar.set(Calendar.SECOND, timePart.get(Calendar.SECOND));
-        calendar.set(Calendar.MILLISECOND, timePart.get(Calendar.MILLISECOND));
-
-        return calendar.getTime();
-    }
-
-    /**
-     * Gets the month from a temporal accessor, defaulting to 1 if not present.
-     *
-     * @param temporal temporal value whose fields are inspected
-     * @return month of the temporal value, or one if the month is unavailable
-     */
-    private static int getMonth(TemporalAccessor temporal) {
-        return temporal.isSupported(MONTH_OF_YEAR) ? temporal.get(MONTH_OF_YEAR) : 1;
-    }
-
-    /**
-     * Parses a DICOM DT string and returns a {@link Temporal} representing the end of the specified time range.
-     *
-     * @param value The DT string.
-     * @return The parsed {@link Temporal} adjusted to the maximum value of its precision.
-     */
-    public static Temporal parseDTMax(String value) {
-        int length = lengthWithoutZone(value);
-        return length > 8 ? parseDT(value).plus(nanosToAdd(length - 8), ChronoUnit.NANOS)
-                : parseDT(value).plus(1, yearsMonthsDays(length)).minus(1, ChronoUnit.NANOS);
-    }
-
-    /**
-     * Formats a {@link Temporal} object into a DICOM DT string.
-     *
-     * @param value The temporal object.
-     * @return The formatted DT string.
-     */
-    public static String formatDT(Temporal value) {
-        return DT_FORMATTER.format(value);
-    }
-
-    /**
-     * Truncates a DICOM TM string to a specified maximum length.
-     *
-     * @param value     The TM string.
-     * @param maxLength The maximum allowed length.
-     * @return The truncated string.
-     */
-    public static String truncateTM(String value, int maxLength) {
-        if (maxLength < 2)
-            throw new IllegalArgumentException("maxLength " + maxLength + " < 2");
-
-        return truncate(value, value.length(), maxLength, 8);
-    }
-
-    /**
-     * Truncates a DICOM DT string to a specified maximum length, preserving the timezone.
-     *
-     * @param value     The DT string.
-     * @param maxLength The maximum allowed length.
-     * @return The truncated string.
-     */
-    public static String truncateDT(String value, int maxLength) {
-        if (maxLength < 4)
-            throw new IllegalArgumentException("maxLength " + maxLength + " < 4");
-
-        int index = indexOfZone(value);
-        return index < 0 ? truncate(value, value.length(), maxLength, 16)
-                : truncate(value, index, maxLength, 16) + value.substring(index);
-    }
-
-    /**
-     * Calculates nanoseconds to add to a time string to get to the end of its precision.
-     *
-     * @param tm DICOM time text whose precision is inspected
-     * @return nanoseconds needed to reach the end of the represented time precision
-     */
-    private static long nanosToAdd(String tm) {
-        int length = tm.length();
-        int index = tm.lastIndexOf(Symbol.C_COLON);
-        if (index > 0) {
-            length--;
-            if (index > 4)
-                length--;
-        }
-        return nanosToAdd(length);
-    }
-
-    /**
-     * Calculates nanoseconds to add based on the length of the time part.
-     *
-     * @param length number of characters in the represented date or time component
-     * @return nanoseconds needed to reach the end of the represented time precision
-     */
-    private static long nanosToAdd(int length) {
-        return switch (length) {
-            case 2 -> 3599999999999L; // HH -> end of hour
-            case 4 -> 59999999999L; // HHMM -> end of minute
-            case 6, 7 -> 999999999L; // HHMMSS -> end of second
-            case 8 -> 99999999L; // .F
-            case 9 -> 9999999L; // .FF
-            case 10 -> 999999L; // .FFF (ms)
-            case 11 -> 99999L;
-            case 12 -> 9999L;
-            case 13 -> 999L;
-            default -> throw new IllegalArgumentException("length: " + length);
-        };
-    }
-
-    /**
-     * Returns the appropriate ChronoUnit (YEARS, MONTHS, DAYS) based on the length of a partial DA string.
-     *
-     * @param length number of characters in the represented date or time component
-     * @return calendar unit represented by the partial DICOM date length
-     */
-    private static ChronoUnit yearsMonthsDays(int length) {
-        return switch (length) {
-            case 4 -> ChronoUnit.YEARS;
-            case 6 -> ChronoUnit.MONTHS;
-            case 8 -> ChronoUnit.DAYS;
-            default -> throw new IllegalArgumentException("length: " + length);
-        };
-    }
-
-    /**
-     * Returns the length of a DT string, excluding the timezone part.
-     *
-     * @param value date-time text to inspect or truncate
-     * @return length of the date-time text before its time-zone suffix
-     */
-    private static int lengthWithoutZone(String value) {
-        int index = indexOfZone(value);
-        return index < 0 ? value.length() : index;
-    }
-
-    /**
-     * Finds the starting index of the timezone part in a DT string.
-     *
-     * @param value date-time text to inspect or truncate
-     * @return index of the time-zone suffix, or -1 when no suffix is present
-     */
-    private static int indexOfZone(String value) {
-        int index = value.length() - 5;
-        return index >= 4 && isSign(value.charAt(index)) ? index : -1;
-    }
-
-    /**
-     * Checks if a character is a '+' or '-' sign.
-     *
-     * @param ch character to test
-     * @return whether the character is a plus or minus sign
-     */
-    private static boolean isSign(char ch) {
-        return ch == Symbol.C_PLUS || ch == Symbol.C_MINUS;
-    }
-
-    /**
-     * Truncates a string to a max length.
-     *
-     * @param value       date-time text to inspect or truncate
-     * @param length      number of characters in the represented date or time component
-     * @param maxLength   maximum number of characters to retain
-     * @param fractionPos position at which a fractional time component begins
-     * @return text truncated to the permitted component boundary
-     */
-    private static String truncate(String value, int length, int maxLength, int fractionPos) {
-        return value.substring(0, adjustMaxLength(Math.min(length, maxLength), fractionPos));
-    }
-
-    /**
-     * Adjusts max length for time values to avoid cutting in the middle of a component.
-     *
-     * @param maxLength   maximum number of characters to retain
-     * @param fractionPos position at which a fractional time component begins
-     * @return maximum length adjusted to avoid splitting a time component
-     */
-    private static int adjustMaxLength(int maxLength, int fractionPos) {
-        return maxLength < fractionPos ? maxLength & ~1 : maxLength;
-    }
-
-    /**
-     * Converts a temporal object (like LocalDate, LocalTime) to a medium-style localized string.
-     *
-     * @param date The temporal object.
-     * @return The formatted string.
-     */
-    public static String formatDateTime(TemporalAccessor date) {
-        return formatDateTime(date, Locale.getDefault());
-    }
-
-    /**
-     * Converts a temporal object to a medium-style string for a specific locale.
-     *
-     * @param date   The temporal object.
-     * @param locale The locale for formatting.
-     * @return The formatted string.
-     */
-    public static String formatDateTime(TemporalAccessor date, Locale locale) {
-        if (date instanceof LocalDate) {
-            return defaultDateFormatter.withLocale(locale).format(date);
-        } else if (date instanceof LocalTime) {
-            return defaultTimeFormatter.withLocale(locale).format(date);
-        } else if (date instanceof LocalDateTime || date instanceof ZonedDateTime) {
-            return defaultDateTimeFormatter.withLocale(locale).format(date);
-        } else if (date instanceof Instant instant) {
-            return defaultDateTimeFormatter.withLocale(locale).format(instant.atZone(ZoneId.systemDefault()));
-        }
-        return Normal.EMPTY;
+    public static TimeZone timeZone(String s) {
+        TimeZone tz;
+        if (s.length() != 5 || (tz = safeTimeZone(s)) == null)
+            throw new IllegalArgumentException("Illegal Timezone Offset: " + s);
+        return tz;
     }
 
     /**
@@ -1241,6 +841,19 @@ public class Format extends java.text.Format {
         if (date != null) {
             LocalDateTime datetime = LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault());
             return datetime.toLocalDate();
+        }
+        return null;
+    }
+
+    /**
+     * Converts a legacy {@link Date} to a {@link LocalDateTime}.
+     *
+     * @param date The date to convert.
+     * @return The converted {@link LocalDateTime}, or null if input is null.
+     */
+    public static LocalDateTime toLocalDateTime(Date date) {
+        if (date != null) {
+            return LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault());
         }
         return null;
     }
@@ -1260,75 +873,109 @@ public class Format extends java.text.Format {
     }
 
     /**
-     * Converts a legacy {@link Date} to a {@link LocalDateTime}.
+     * Truncates a DICOM DT string to a specified maximum length, preserving the timezone.
      *
-     * @param date The date to convert.
-     * @return The converted {@link LocalDateTime}, or null if input is null.
+     * @param value     The DT string.
+     * @param maxLength The maximum allowed length.
+     * @return The truncated string.
      */
-    public static LocalDateTime toLocalDateTime(Date date) {
-        if (date != null) {
-            return LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault());
-        }
-        return null;
+    public static String truncateDT(String value, int maxLength) {
+        if (maxLength < 4)
+            throw new IllegalArgumentException("maxLength " + maxLength + " < 4");
+
+        int index = indexOfZone(value);
+        return index < 0 ? truncate(value, value.length(), maxLength, 16)
+                : truncate(value, index, maxLength, 16) + value.substring(index);
     }
 
     /**
-     * Parses an XML Schema dateTime string (ISO 8601) into a {@link GregorianCalendar}.
+     * Truncates a DICOM TM string to a specified maximum length.
      *
-     * @param s The XML dateTime string.
-     * @return The parsed {@link GregorianCalendar}.
-     * @throws DatatypeConfigurationException if the JAXP factory cannot be configured.
-     * @throws IllegalArgumentException       if the input string is invalid.
+     * @param value     The TM string.
+     * @param maxLength The maximum allowed length.
+     * @return The truncated string.
      */
-    public static GregorianCalendar parseXmlDateTime(CharSequence s) throws DatatypeConfigurationException {
-        if (!StringKit.hasText(s.toString())) {
-            throw new IllegalArgumentException("Input CharSequence cannot be null or empty");
-        }
-        String val = s.toString().trim();
-        return DatatypeFactory.newInstance().newXMLGregorianCalendar(val).toGregorianCalendar();
+    public static String truncateTM(String value, int maxLength) {
+        if (maxLength < 2)
+            throw new IllegalArgumentException("maxLength " + maxLength + " < 2");
+
+        return truncate(value, value.length(), maxLength, 8);
     }
 
     /**
-     * Tokenizes the format pattern string into literal parts and placeholder parts.
+     * A factory method to create a Format object from a string.
      *
-     * @param s The pattern string.
-     * @return A list of tokens.
+     * @param s The format pattern string.
+     * @return a new {@code Format} instance, or {@code null} if the input is null.
      */
-    private List<String> tokenize(String s) {
-        List<String> result = new ArrayList<>();
-        StringTokenizer stk = new StringTokenizer(s, "{}", true);
-        String tk;
-        char delim;
-        char prevDelim = Symbol.C_BRACE_RIGHT;
-        int level = 0;
-        StringBuilder sb = new StringBuilder();
-        while (stk.hasMoreTokens()) {
-            tk = stk.nextToken();
-            delim = tk.charAt(0);
-            if (delim == Symbol.C_BRACE_LEFT) {
-                if (level++ == 0) {
-                    if (prevDelim == Symbol.C_BRACE_RIGHT)
-                        result.add(Normal.EMPTY);
-                } else {
-                    sb.append(delim);
-                }
-            } else if (delim == Symbol.C_BRACE_RIGHT) {
-                if (--level == 0) {
-                    result.add(sb.toString());
-                    sb.setLength(0);
-                } else if (level > 0) {
-                    sb.append(delim);
-                } else
-                    throw new IllegalArgumentException(s);
-            } else {
-                if (level == 0)
-                    result.add(tk);
-                else
-                    sb.append(tk);
-            }
-            prevDelim = delim;
-        }
-        return result;
+    public static Format valueOf(String s) {
+        return s != null ? new Format(s) : null;
+    }
+
+    /**
+     * Adjusts max length for time values to avoid cutting in the middle of a component.
+     *
+     * @param maxLength   maximum number of characters to retain
+     * @param fractionPos position at which a fractional time component begins
+     * @return maximum length adjusted to avoid splitting a time component
+     */
+    private static int adjustMaxLength(int maxLength, int fractionPos) {
+        return maxLength < fractionPos ? maxLength & ~1 : maxLength;
+    }
+
+    /**
+     * Appends a two-digit integer to a StringBuilder, padding with a leading zero.
+     *
+     * @param i          calendar component value to format
+     * @param toAppendTo destination for the formatted date-time text
+     */
+    private static void appendXX(int i, StringBuilder toAppendTo) {
+        if (i < 10)
+            toAppendTo.append(Symbol.C_ZERO);
+        toAppendTo.append(i);
+    }
+
+    /**
+     * Appends a three-digit integer to a StringBuilder, padding with leading zeros.
+     *
+     * @param i          calendar component value to format
+     * @param toAppendTo destination for the formatted date-time text
+     */
+    private static void appendXXX(int i, StringBuilder toAppendTo) {
+        if (i < 100)
+            toAppendTo.append(Symbol.C_ZERO);
+        appendXX(i, toAppendTo);
+    }
+
+    /**
+     * Appends a four-digit integer to a StringBuilder, padding with leading zeros.
+     *
+     * @param i          calendar component value to format
+     * @param toAppendTo destination for the formatted date-time text
+     */
+    private static void appendXXXX(int i, StringBuilder toAppendTo) {
+        if (i < 1000)
+            toAppendTo.append(Symbol.C_ZERO);
+        appendXXX(i, toAppendTo);
+    }
+
+    /**
+     * Appends a timezone offset in milliseconds to a StringBuilder in "+HHMM" format.
+     *
+     * @param offset time-zone offset in milliseconds
+     * @param sb     destination for the formatted offset
+     * @return destination containing the signed hours-and-minutes offset
+     */
+    private static StringBuilder appendZZZZZ(int offset, StringBuilder sb) {
+        if (offset < 0) {
+            offset = -offset;
+            sb.append(Symbol.C_MINUS);
+        } else
+            sb.append(Symbol.C_PLUS);
+        int min = offset / 60000;
+        appendXX(min / 60, sb);
+        appendXX(min % 60, sb);
+        return sb;
     }
 
     /**
@@ -1424,16 +1071,284 @@ public class Format extends java.text.Format {
     }
 
     /**
-     * Formats an object to produce a string.
+     * Creates a new Calendar instance for a given TimeZone, with all fields cleared.
      *
-     * @param object The object to format, must be an {@link Attributes} instance.
-     * @param result A {@link StringBuffer} to append the resulting text to.
-     * @param pos    A {@link FieldPosition} tracking the formatting.
-     * @return The string buffer passed in as {@code result}.
+     * @param tz The TimeZone, or null for the default timezone.
+     * @return A cleared Calendar instance.
      */
-    @Override
-    public StringBuffer format(Object object, StringBuffer result, FieldPosition pos) {
-        return format.format(toArgs((Attributes) object), result, pos);
+    private static Calendar cal(TimeZone tz) {
+        Calendar cal = (tz != null) ? new GregorianCalendar(tz) : new GregorianCalendar();
+        cal.clear();
+        return cal;
+    }
+
+    /**
+     * Creates a new Calendar instance for a given TimeZone and initializes it with a Date.
+     *
+     * @param tz   The TimeZone, or null for the default timezone.
+     * @param date The Date to initialize the calendar with.
+     * @return An initialized Calendar instance.
+     */
+    private static Calendar cal(TimeZone tz, Date date) {
+        Calendar cal = (tz != null) ? new GregorianCalendar(tz) : new GregorianCalendar();
+        cal.setTime(date);
+        return cal;
+    }
+
+    /**
+     * Rounds up a Calendar to the end of the specified field (e.g., end of day, end of month).
+     *
+     * @param cal   The Calendar to modify.
+     * @param field The Calendar field to round up (e.g., {@code Calendar.DAY_OF_MONTH}).
+     */
+    private static void ceil(Calendar cal, int field) {
+        cal.add(field, 1);
+        cal.add(Calendar.MILLISECOND, -1);
+    }
+
+    /**
+     * Formats a Calendar into a DT string up to a specified precision.
+     *
+     * @param cal        calendar supplying or receiving the date-time fields
+     * @param toAppendTo destination for the formatted date-time text
+     * @param lastField  last calendar field included in the formatted value
+     * @return destination containing the formatted DICOM date-time
+     */
+    private static StringBuilder formatDT(Calendar cal, StringBuilder toAppendTo, int lastField) {
+        appendXXXX(cal.get(Calendar.YEAR), toAppendTo);
+        if (lastField > Calendar.YEAR) {
+            appendXX(cal.get(Calendar.MONTH) + 1, toAppendTo);
+            if (lastField > Calendar.MONTH) {
+                appendXX(cal.get(Calendar.DAY_OF_MONTH), toAppendTo);
+                if (lastField > Calendar.DAY_OF_MONTH) {
+                    formatTM(cal, toAppendTo, lastField);
+                }
+            }
+        }
+        return toAppendTo;
+    }
+
+    /**
+     * Formats a Calendar into a TM string.
+     *
+     * @param cal        calendar supplying or receiving the date-time fields
+     * @param toAppendTo destination for the formatted date-time text
+     * @param lastField  last calendar field included in the formatted value
+     * @return destination containing the formatted DICOM time
+     */
+    private static StringBuilder formatTM(Calendar cal, StringBuilder toAppendTo, int lastField) {
+        appendXX(cal.get(Calendar.HOUR_OF_DAY), toAppendTo);
+        if (lastField > Calendar.HOUR_OF_DAY) {
+            appendXX(cal.get(Calendar.MINUTE), toAppendTo);
+            if (lastField > Calendar.MINUTE) {
+                appendXX(cal.get(Calendar.SECOND), toAppendTo);
+                if (lastField > Calendar.SECOND) {
+                    toAppendTo.append(Symbol.C_DOT);
+                    appendXXX(cal.get(Calendar.MILLISECOND), toAppendTo);
+                }
+            }
+        }
+        return toAppendTo;
+    }
+
+    /**
+     * Gets the month from a temporal accessor, defaulting to 1 if not present.
+     *
+     * @param temporal temporal value whose fields are inspected
+     * @return month of the temporal value, or one if the month is unavailable
+     */
+    private static int getMonth(TemporalAccessor temporal) {
+        return temporal.isSupported(MONTH_OF_YEAR) ? temporal.get(MONTH_OF_YEAR) : 1;
+    }
+
+    /**
+     * Finds the starting index of the timezone part in a DT string.
+     *
+     * @param value date-time text to inspect or truncate
+     * @return index of the time-zone suffix, or -1 when no suffix is present
+     */
+    private static int indexOfZone(String value) {
+        int index = value.length() - 5;
+        return index >= 4 && isSign(value.charAt(index)) ? index : -1;
+    }
+
+    /**
+     * Checks if a character is a '+' or '-' sign.
+     *
+     * @param ch character to test
+     * @return whether the character is a plus or minus sign
+     */
+    private static boolean isSign(char ch) {
+        return ch == Symbol.C_PLUS || ch == Symbol.C_MINUS;
+    }
+
+    /**
+     * Returns the length of a DT string, excluding the timezone part.
+     *
+     * @param value date-time text to inspect or truncate
+     * @return length of the date-time text before its time-zone suffix
+     */
+    private static int lengthWithoutZone(String value) {
+        int index = indexOfZone(value);
+        return index < 0 ? value.length() : index;
+    }
+
+    /**
+     * Calculates nanoseconds to add to a time string to get to the end of its precision.
+     *
+     * @param tm DICOM time text whose precision is inspected
+     * @return nanoseconds needed to reach the end of the represented time precision
+     */
+    private static long nanosToAdd(String tm) {
+        int length = tm.length();
+        int index = tm.lastIndexOf(Symbol.C_COLON);
+        if (index > 0) {
+            length--;
+            if (index > 4)
+                length--;
+        }
+        return nanosToAdd(length);
+    }
+
+    /**
+     * Calculates nanoseconds to add based on the length of the time part.
+     *
+     * @param length number of characters in the represented date or time component
+     * @return nanoseconds needed to reach the end of the represented time precision
+     */
+    private static long nanosToAdd(int length) {
+        return switch (length) {
+            case 2 -> 3599999999999L; // HH -> end of hour
+            case 4 -> 59999999999L; // HHMM -> end of minute
+            case 6, 7 -> 999999999L; // HHMMSS -> end of second
+            case 8 -> 99999999L; // .F
+            case 9 -> 9999999L; // .FF
+            case 10 -> 999999L; // .FFF (ms)
+            case 11 -> 99999L;
+            case 12 -> 9999L;
+            case 13 -> 999L;
+            default -> throw new IllegalArgumentException("length: " + length);
+        };
+    }
+
+    /**
+     * Parses a single character into a digit.
+     *
+     * @param s     DICOM date-time or offset text to parse
+     * @param index worker index in the recyclable batch
+     * @return numeric value of the character at the requested position
+     */
+    private static int parseDigit(String s, int index) {
+        int d = s.charAt(index) - Symbol.C_ZERO;
+        if (d < 0 || d > 9)
+            throw new IllegalArgumentException(s);
+        return d;
+    }
+
+    /**
+     * Parses a TM string into a Calendar.
+     *
+     * @param cal       calendar supplying or receiving the date-time fields
+     * @param s         DICOM date-time or offset text to parse
+     * @param ceil      whether to advance to the end of the parsed precision
+     * @param precision date-time precision populated during parsing
+     * @return date represented by the parsed time and requested precision
+     */
+    private static Date parseTM(Calendar cal, String s, boolean ceil, DatePrecision precision) {
+        int length = s.length();
+        int pos = 0;
+        if (pos + 2 > length)
+            throw new IllegalArgumentException(s);
+
+        cal.set(precision.lastField = Calendar.HOUR_OF_DAY, parseDigit(s, pos++) * 10 + parseDigit(s, pos++));
+        if (pos < length) {
+            if (!Character.isDigit(s.charAt(pos)))
+                pos++;
+            if (pos + 2 > length)
+                throw new IllegalArgumentException(s);
+
+            cal.set(precision.lastField = Calendar.MINUTE, parseDigit(s, pos++) * 10 + parseDigit(s, pos++));
+            if (pos < length) {
+                if (!Character.isDigit(s.charAt(pos)))
+                    pos++;
+                if (pos + 2 > length)
+                    throw new IllegalArgumentException(s);
+                cal.set(precision.lastField = Calendar.SECOND, parseDigit(s, pos++) * 10 + parseDigit(s, pos++));
+                int n = length - pos;
+                if (n > 0) {
+                    if (s.charAt(pos++) != Symbol.C_DOT)
+                        throw new IllegalArgumentException(s);
+
+                    int d, millis = 0;
+                    for (int i = 1; i < n; ++i) {
+                        d = parseDigit(s, pos++);
+                        if (i < 4)
+                            millis += d;
+                        else if (i == 4 & d > 4) // round up
+                            millis++;
+                        if (i < 3)
+                            millis *= 10;
+                    }
+                    for (int i = n; i < 3; ++i)
+                        millis *= 10;
+                    cal.set(precision.lastField = Calendar.MILLISECOND, millis);
+                    return cal.getTime();
+                }
+            }
+        }
+        if (ceil)
+            ceil(cal, precision.lastField);
+        return cal.getTime();
+    }
+
+    /**
+     * Safely parses a timezone offset string into a {@link TimeZone}.
+     *
+     * @param s The string which may end with a timezone offset.
+     * @return The parsed {@link TimeZone}, or null if not present or invalid.
+     */
+    private static TimeZone safeTimeZone(String s) {
+        String tzid = tzid(s);
+        if (tzid == null)
+            return null;
+
+        TimeZone tz = cachedTimeZone;
+        if (tz == null || !tz.getID().equals(tzid))
+            cachedTimeZone = tz = TimeZone.getTimeZone(tzid);
+
+        return tz;
+    }
+
+    /**
+     * Safely parses a timezone offset string into a {@link ZoneOffset}.
+     *
+     * @param s The string which may end with a timezone offset.
+     * @return The parsed {@link ZoneOffset}, or null if not present or invalid.
+     */
+    private static ZoneOffset safeZoneOffset(String s) {
+        int length = s.length();
+        if (length < 5) {
+            return null;
+        }
+
+        int pos = length - 5;
+        char sign = s.charAt(pos++);
+        if (sign != Symbol.C_PLUS && sign != Symbol.C_MINUS) {
+            return null;
+        }
+
+        try {
+            int hour = parseDigit(s, pos++) * 10 + parseDigit(s, pos++);
+            int minute = parseDigit(s, pos++) * 10 + parseDigit(s, pos++);
+
+            if (sign == Symbol.C_MINUS) {
+                hour *= -1;
+            }
+
+            return ZoneOffset.ofHoursMinutes(hour, minute);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /**
@@ -1463,31 +1378,115 @@ public class Format extends java.text.Format {
     }
 
     /**
-     * Parsing is not supported by this formatter.
+     * Tokenizes the format pattern string into literal parts and placeholder parts.
      *
-     * @param source The string to parse.
-     * @param pos    The parse position.
-     * @return Throws {@link UnsupportedOperationException}.
+     * @param s The pattern string.
+     * @return A list of tokens.
      */
-    @Override
-    public Object parseObject(String source, ParsePosition pos) {
-        throw new UnsupportedOperationException();
+    private List<String> tokenize(String s) {
+        List<String> result = new ArrayList<>();
+        StringTokenizer stk = new StringTokenizer(s, "{}", true);
+        String tk;
+        char delim;
+        char prevDelim = Symbol.C_BRACE_RIGHT;
+        int level = 0;
+        StringBuilder sb = new StringBuilder();
+        while (stk.hasMoreTokens()) {
+            tk = stk.nextToken();
+            delim = tk.charAt(0);
+            if (delim == Symbol.C_BRACE_LEFT) {
+                if (level++ == 0) {
+                    if (prevDelim == Symbol.C_BRACE_RIGHT)
+                        result.add(Normal.EMPTY);
+                } else {
+                    sb.append(delim);
+                }
+            } else if (delim == Symbol.C_BRACE_RIGHT) {
+                if (--level == 0) {
+                    result.add(sb.toString());
+                    sb.setLength(0);
+                } else if (level > 0) {
+                    sb.append(delim);
+                } else
+                    throw new IllegalArgumentException(s);
+            } else {
+                if (level == 0)
+                    result.add(tk);
+                else
+                    sb.append(tk);
+            }
+            prevDelim = delim;
+        }
+        return result;
     }
 
     /**
-     * Returns the original pattern string.
+     * Truncates a string to a max length.
      *
-     * @return the pattern string.
+     * @param value       date-time text to inspect or truncate
+     * @param length      number of characters in the represented date or time component
+     * @param maxLength   maximum number of characters to retain
+     * @param fractionPos position at which a fractional time component begins
+     * @return text truncated to the permitted component boundary
      */
-    @Override
-    public String toString() {
-        return pattern;
+    private static String truncate(String value, int length, int maxLength, int fractionPos) {
+        return value.substring(0, adjustMaxLength(Math.min(length, maxLength), fractionPos));
+    }
+
+    /**
+     * Truncates the timezone part from a date-time string.
+     *
+     * @param s DICOM date-time or offset text to parse
+     * @return date-time text with its trailing time-zone suffix removed
+     */
+    private static String truncateTimeZone(String s) {
+        int length = s.length();
+        if (length > 4) {
+            char sign = s.charAt(length - 5);
+            if (sign == Symbol.C_PLUS || sign == Symbol.C_MINUS) {
+                return s.substring(0, length - 5);
+            }
+        }
+        return s;
+    }
+
+    /**
+     * Converts a timezone offset string (+HHMM) into a GMT-based TimeZone ID ("GMT+HH:MM").
+     *
+     * @param s DICOM date-time or offset text to parse
+     * @return GMT-based time-zone identifier corresponding to the DICOM offset
+     */
+    private static String tzid(String s) {
+        int length = s.length();
+        if (length > 4) {
+            char[] tzid = { 'G', 'M', 'T', 0, 0, 0, Symbol.C_COLON, 0, 0 };
+            s.getChars(length - 5, length - 2, tzid, 3);
+            s.getChars(length - 2, length, tzid, 7);
+            if ((tzid[3] == Symbol.C_PLUS || tzid[3] == Symbol.C_MINUS) && Character.isDigit(tzid[4])
+                    && Character.isDigit(tzid[5]) && Character.isDigit(tzid[7]) && Character.isDigit(tzid[8])) {
+                return new String(tzid);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the appropriate ChronoUnit (YEARS, MONTHS, DAYS) based on the length of a partial DA string.
+     *
+     * @param length number of characters in the represented date or time component
+     * @return calendar unit represented by the partial DICOM date length
+     */
+    private static ChronoUnit yearsMonthsDays(int length) {
+        return switch (length) {
+            case 4 -> ChronoUnit.YEARS;
+            case 6 -> ChronoUnit.MONTHS;
+            case 8 -> ChronoUnit.DAYS;
+            default -> throw new IllegalArgumentException("length: " + length);
+        };
     }
 
     /**
      * Defines the various formatting types supported by the pattern language.
-     *
-     * @author Kimi Liu
      */
     private enum Type {
 
@@ -1496,6 +1495,17 @@ public class Format extends java.text.Format {
          */
         none {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1513,6 +1523,17 @@ public class Format extends java.text.Format {
          */
         upper {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1531,6 +1552,17 @@ public class Format extends java.text.Format {
          */
         slice {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param slice          the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1549,6 +1581,17 @@ public class Format extends java.text.Format {
          */
         number {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1566,6 +1609,17 @@ public class Format extends java.text.Format {
          */
         offset {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1583,6 +1637,17 @@ public class Format extends java.text.Format {
          */
         date {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1608,6 +1673,17 @@ public class Format extends java.text.Format {
          */
         time {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1631,6 +1707,17 @@ public class Format extends java.text.Format {
          */
         choice {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1648,6 +1735,17 @@ public class Format extends java.text.Format {
          */
         hash {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1666,6 +1764,17 @@ public class Format extends java.text.Format {
          */
         md5 {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1684,6 +1793,17 @@ public class Format extends java.text.Format {
          */
         urlencoded {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1702,6 +1822,17 @@ public class Format extends java.text.Format {
          */
         rnd {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1719,6 +1850,17 @@ public class Format extends java.text.Format {
          */
         uuid {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1736,6 +1878,17 @@ public class Format extends java.text.Format {
          */
         uid {
 
+            /**
+             * Converts the DICOM attribute value into an argument for message formatting.
+             *
+             * @param attrs          the attributes
+             * @param tag            the tag
+             * @param index          the value index
+             * @param offset         the offset
+             * @param dateTimeOffset the date-time offset context
+             * @param splice         the function applied to the formatted text
+             * @return the formatted argument
+             */
             @Override
             Object toArg(
                     Attributes attrs,
@@ -1748,6 +1901,58 @@ public class Format extends java.text.Format {
             }
 
         };
+
+        /**
+         * Computes the MD5 hash of a string and returns it in a custom base-32 format.
+         *
+         * @param s The string to hash.
+         * @return The hashed string.
+         */
+        String getMD5String(String s) {
+            try {
+                MessageDigest digest = Holder.getMessageDigest("MD5");
+                digest.update(s == null ? Normal.EMPTY_BYTE_ARRAY : s.getBytes(Charset.UTF_8));
+                return toString32(digest.digest());
+            } catch (NoSuchAlgorithmException e) {
+                return s;
+            }
+        }
+
+        /**
+         * Abstract method to convert a DICOM attribute value to an argument for MessageFormat.
+         *
+         * @param attrs          The DICOM attributes.
+         * @param tag            The DICOM tag to access.
+         * @param index          The value index for multi-valued attributes.
+         * @param offset         A numeric offset.
+         * @param dateTimeOffset A date/time offset.
+         * @param splice         A string slice operator.
+         * @return The object to be used as an argument for formatting.
+         */
+        abstract Object toArg(
+                Attributes attrs,
+                int tag,
+                int index,
+                int offset,
+                Object dateTimeOffset,
+                UnaryOperatorX<String> splice);
+
+        /**
+         * Converts a portion of a byte array into a long.
+         *
+         * @param ba     The byte array.
+         * @param offset The starting offset.
+         * @return The resulting long value.
+         */
+        static long toLong(byte[] ba, int offset) {
+            long l = 0;
+            for (int i = offset, len = offset + LONG_BYTES; i < len; i++) {
+                l |= ba[i] & 0xFF;
+                if (i < len - 1)
+                    l <<= 8;
+            }
+            return l;
+        }
 
         /**
          * Converts a 16-byte array into a 26-character base-32 string.
@@ -1774,64 +1979,10 @@ public class Format extends java.text.Format {
             return new String(ca);
         }
 
-        /**
-         * Converts a portion of a byte array into a long.
-         *
-         * @param ba     The byte array.
-         * @param offset The starting offset.
-         * @return The resulting long value.
-         */
-        static long toLong(byte[] ba, int offset) {
-            long l = 0;
-            for (int i = offset, len = offset + LONG_BYTES; i < len; i++) {
-                l |= ba[i] & 0xFF;
-                if (i < len - 1)
-                    l <<= 8;
-            }
-            return l;
-        }
-
-        /**
-         * Abstract method to convert a DICOM attribute value to an argument for MessageFormat.
-         *
-         * @param attrs          The DICOM attributes.
-         * @param tag            The DICOM tag to access.
-         * @param index          The value index for multi-valued attributes.
-         * @param offset         A numeric offset.
-         * @param dateTimeOffset A date/time offset.
-         * @param splice         A string slice operator.
-         * @return The object to be used as an argument for formatting.
-         */
-        abstract Object toArg(
-                Attributes attrs,
-                int tag,
-                int index,
-                int offset,
-                Object dateTimeOffset,
-                UnaryOperatorX<String> splice);
-
-        /**
-         * Computes the MD5 hash of a string and returns it in a custom base-32 format.
-         *
-         * @param s The string to hash.
-         * @return The hashed string.
-         */
-        String getMD5String(String s) {
-            try {
-                MessageDigest digest = MessageDigest.getInstance("MD5");
-                digest.update(s == null ? Normal.EMPTY_BYTE_ARRAY : s.getBytes(Charset.UTF_8));
-                return toString32(digest.digest());
-            } catch (NoSuchAlgorithmException e) {
-                return s;
-            }
-        }
-
     }
 
     /**
      * An operator for extracting a slice (substring) from a string.
-     *
-     * @author Kimi Liu
      */
     private class Slice implements UnaryOperatorX<String> {
 

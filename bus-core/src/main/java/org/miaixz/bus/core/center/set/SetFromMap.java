@@ -61,31 +61,22 @@ public class SetFromMap<E> extends AbstractSet<E> implements Serializable {
     }
 
     /**
+     * Adds the specified element to this set if it is not already present.
+     *
+     * @param e The element to be added to this set.
+     * @return {@code true} if this set did not already contain the specified element.
+     */
+    @Override
+    public boolean add(final E e) {
+        return map.put(e, Boolean.TRUE) == null;
+    }
+
+    /**
      * Removes all of the elements from this set. The set will be empty after this call returns.
      */
     @Override
     public void clear() {
         map.clear();
-    }
-
-    /**
-     * Returns the number of elements in this set (its cardinality).
-     *
-     * @return The number of elements in this set.
-     */
-    @Override
-    public int size() {
-        return map.size();
-    }
-
-    /**
-     * Returns {@code true} if this set contains no elements.
-     *
-     * @return {@code true} if this set contains no elements.
-     */
-    @Override
-    public boolean isEmpty() {
-        return map.isEmpty();
     }
 
     /**
@@ -100,6 +91,79 @@ public class SetFromMap<E> extends AbstractSet<E> implements Serializable {
     }
 
     /**
+     * Returns {@code true} if this set contains all of the elements of the specified collection.
+     *
+     * @param c Collection to be checked for containment in this set.
+     * @return {@code true} if this set contains all of the elements of the specified collection.
+     */
+    @Override
+    public boolean containsAll(final Collection<?> c) {
+        return set.containsAll(c);
+    }
+
+    /**
+     * Compares the specified object with this set for equality.
+     *
+     * @param o The object to be compared for equality with this set.
+     * @return {@code true} if the specified object is equal to this set.
+     */
+    @Override
+    public boolean equals(final Object o) {
+        return o == this || set.equals(o);
+    }
+
+    /**
+     * Performs the given action for each element of the {@code Iterable} until all elements have been processed or the
+     * action throws an exception.
+     *
+     * @param action The action to be performed for each element.
+     */
+    @Override
+    public void forEach(final Consumer<? super E> action) {
+        set.forEach(action);
+    }
+
+    /**
+     * Returns the hash code value for this set.
+     *
+     * @return The hash code value for this set.
+     */
+    @Override
+    public int hashCode() {
+        return set.hashCode();
+    }
+
+    /**
+     * Returns {@code true} if this set contains no elements.
+     *
+     * @return {@code true} if this set contains no elements.
+     */
+    @Override
+    public boolean isEmpty() {
+        return map.isEmpty();
+    }
+
+    /**
+     * Returns an iterator over the elements in this set.
+     *
+     * @return An {@link Iterator} over the elements in this set.
+     */
+    @Override
+    public Iterator<E> iterator() {
+        return set.iterator();
+    }
+
+    /**
+     * Returns a parallel {@link Stream} with this collection as its source.
+     *
+     * @return A parallel {@link Stream} over the elements in this set.
+     */
+    @Override
+    public Stream<E> parallelStream() {
+        return set.parallelStream();
+    }
+
+    /**
      * Removes the specified element from this set if it is present.
      *
      * @param o The element to be removed from this set, if present.
@@ -111,24 +175,67 @@ public class SetFromMap<E> extends AbstractSet<E> implements Serializable {
     }
 
     /**
-     * Adds the specified element to this set if it is not already present.
+     * Removes from this set all of its elements that are contained in the specified collection.
      *
-     * @param e The element to be added to this set.
-     * @return {@code true} if this set did not already contain the specified element.
+     * @param c Collection containing elements to be removed from this set.
+     * @return {@code true} if this set changed as a result of the call.
      */
     @Override
-    public boolean add(final E e) {
-        return map.put(e, Boolean.TRUE) == null;
+    public boolean removeAll(final Collection<?> c) {
+        return set.removeAll(c);
     }
 
     /**
-     * Returns an iterator over the elements in this set.
+     * Removes all of the elements of this collection that satisfy the given predicate.
      *
-     * @return An {@link Iterator} over the elements in this set.
+     * @param filter A predicate which returns {@code true} for elements to be removed.
+     * @return {@code true} if any elements were removed.
      */
     @Override
-    public Iterator<E> iterator() {
-        return set.iterator();
+    public boolean removeIf(final Predicate<? super E> filter) {
+        return set.removeIf(filter);
+    }
+
+    /**
+     * Retains only the elements in this set that are contained in the specified collection. In other words, removes
+     * from this set all of its elements that are not contained in the specified collection.
+     *
+     * @param c Collection containing elements to be retained in this set.
+     * @return {@code true} if this set changed as a result of the call.
+     */
+    @Override
+    public boolean retainAll(final Collection<?> c) {
+        return set.retainAll(c);
+    }
+
+    /**
+     * Returns the number of elements in this set (its cardinality).
+     *
+     * @return The number of elements in this set.
+     */
+    @Override
+    public int size() {
+        return map.size();
+    }
+
+    /**
+     * Creates a {@link Spliterator} over the elements in this set.
+     *
+     * @return A {@link Spliterator} over the elements in this set.
+     */
+    @Override
+    public Spliterator<E> spliterator() {
+        return set.spliterator();
+    }
+
+    /**
+     * Returns a sequential {@link Stream} with this collection as its source.
+     *
+     * @return A sequential {@link Stream} over the elements in this set.
+     */
+    @Override
+    public Stream<E> stream() {
+        return set.stream();
     }
 
     /**
@@ -163,113 +270,6 @@ public class SetFromMap<E> extends AbstractSet<E> implements Serializable {
     @Override
     public String toString() {
         return set.toString();
-    }
-
-    /**
-     * Returns the hash code value for this set.
-     *
-     * @return The hash code value for this set.
-     */
-    @Override
-    public int hashCode() {
-        return set.hashCode();
-    }
-
-    /**
-     * Compares the specified object with this set for equality.
-     *
-     * @param o The object to be compared for equality with this set.
-     * @return {@code true} if the specified object is equal to this set.
-     */
-    @Override
-    public boolean equals(final Object o) {
-        return o == this || set.equals(o);
-    }
-
-    /**
-     * Returns {@code true} if this set contains all of the elements of the specified collection.
-     *
-     * @param c Collection to be checked for containment in this set.
-     * @return {@code true} if this set contains all of the elements of the specified collection.
-     */
-    @Override
-    public boolean containsAll(final Collection<?> c) {
-        return set.containsAll(c);
-    }
-
-    /**
-     * Removes from this set all of its elements that are contained in the specified collection.
-     *
-     * @param c Collection containing elements to be removed from this set.
-     * @return {@code true} if this set changed as a result of the call.
-     */
-    @Override
-    public boolean removeAll(final Collection<?> c) {
-        return set.removeAll(c);
-    }
-
-    /**
-     * Retains only the elements in this set that are contained in the specified collection. In other words, removes
-     * from this set all of its elements that are not contained in the specified collection.
-     *
-     * @param c Collection containing elements to be retained in this set.
-     * @return {@code true} if this set changed as a result of the call.
-     */
-    @Override
-    public boolean retainAll(final Collection<?> c) {
-        return set.retainAll(c);
-    }
-
-    /**
-     * Performs the given action for each element of the {@code Iterable} until all elements have been processed or the
-     * action throws an exception.
-     *
-     * @param action The action to be performed for each element.
-     */
-    @Override
-    public void forEach(final Consumer<? super E> action) {
-        set.forEach(action);
-    }
-
-    /**
-     * Removes all of the elements of this collection that satisfy the given predicate.
-     *
-     * @param filter A predicate which returns {@code true} for elements to be removed.
-     * @return {@code true} if any elements were removed.
-     */
-    @Override
-    public boolean removeIf(final Predicate<? super E> filter) {
-        return set.removeIf(filter);
-    }
-
-    /**
-     * Creates a {@link Spliterator} over the elements in this set.
-     *
-     * @return A {@link Spliterator} over the elements in this set.
-     */
-    @Override
-    public Spliterator<E> spliterator() {
-        return set.spliterator();
-    }
-
-    /**
-     * Returns a sequential {@link Stream} with this collection as its source.
-     *
-     * @return A sequential {@link Stream} over the elements in this set.
-     */
-    @Override
-    public Stream<E> stream() {
-        return set.stream();
-    }
-
-    /**
-     * Returns a parallel {@link Stream} with this collection as its source.
-     *
-     * @return A parallel {@link Stream} over the elements in this set.
-     */
-    @Override
-    public Stream<E> parallelStream() {
-        return set.parallelStream();
     }
 
     /**

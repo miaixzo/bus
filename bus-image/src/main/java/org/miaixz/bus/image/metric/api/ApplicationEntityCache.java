@@ -24,7 +24,7 @@ import org.miaixz.bus.core.lang.exception.NotFoundException;
 import org.miaixz.bus.image.metric.net.ApplicationEntity;
 
 /**
- * Represents the ApplicationEntityCache type.
+ * Caches application entities retrieved from a DICOM configuration by AE title.
  *
  * @author Kimi Liu
  */
@@ -38,19 +38,6 @@ public class ApplicationEntityCache extends ConfigurationCache<DicomConfiguratio
      */
     public ApplicationEntityCache(DicomConfiguration conf) {
         super(conf);
-    }
-
-    /**
-     * Executes the find operation.
-     *
-     * @param conf the conf.
-     * @param key  the key.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    @Override
-    protected ApplicationEntity find(DicomConfiguration conf, String key) throws InternalException {
-        return conf.findApplicationEntity(key);
     }
 
     /**
@@ -68,6 +55,19 @@ public class ApplicationEntityCache extends ConfigurationCache<DicomConfiguratio
         if (!ae.isInstalled())
             throw new NotFoundException("AE: " + aet + " not installed");
         return ae;
+    }
+
+    /**
+     * Executes the find operation.
+     *
+     * @param conf the conf.
+     * @param key  the key.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    @Override
+    protected ApplicationEntity find(DicomConfiguration conf, String key) throws InternalException {
+        return conf.findApplicationEntity(key);
     }
 
 }

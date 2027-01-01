@@ -56,6 +56,16 @@ public record IntrospectionRequest(String token, Optional<String> tokenTypeHint)
     }
 
     /**
+     * Returns a diagnostic representation without the inspected token.
+     *
+     * @return redacted introspection request summary
+     */
+    @Override
+    public String toString() {
+        return "IntrospectionRequest[token=[REDACTED], tokenTypeHint=" + tokenTypeHint + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
      * Validates an extensible token type hint registration name.
      *
      * @param value hint wire value
@@ -75,16 +85,6 @@ public record IntrospectionRequest(String token, Optional<String> tokenTypeHint)
                         "OAuth 2.x introspection token type hint contains an invalid registration-name character");
             }
         }
-    }
-
-    /**
-     * Returns a diagnostic representation without the inspected token.
-     *
-     * @return redacted introspection request summary
-     */
-    @Override
-    public String toString() {
-        return "IntrospectionRequest[token=[REDACTED], tokenTypeHint=" + tokenTypeHint + Symbol.BRACKET_RIGHT;
     }
 
 }

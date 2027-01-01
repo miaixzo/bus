@@ -39,48 +39,6 @@ public class BoundedOperation {
     }
 
     /**
-     * Merges the {@code other} range with the {@code boundedRange} if they intersect. If the two ranges do not
-     * intersect, the original {@code boundedRange} is returned.
-     *
-     * @param <T>          the type of comparable objects in the ranges
-     * @param boundedRange the first range
-     * @param other        the second range to union with
-     * @return a new {@code BoundedRange} representing the union if intersected, otherwise the original
-     *         {@code boundedRange}
-     * @throws NullPointerException if {@code boundedRange} or {@code other} is {@code null}
-     */
-    public static <T extends Comparable<? super T>> BoundedRange<T> unionIfIntersected(
-            final BoundedRange<T> boundedRange,
-            final BoundedRange<T> other) {
-        Objects.requireNonNull(boundedRange);
-        Objects.requireNonNull(other);
-        if (isDisjoint(boundedRange, other)) {
-            return boundedRange;
-        }
-        return new BoundedRange<>(CompareKit.min(boundedRange.getLowerBound(), other.getLowerBound()),
-                CompareKit.max(boundedRange.getUpperBound(), other.getUpperBound()));
-    }
-
-    /**
-     * Returns the smallest {@code BoundedRange} that encloses both the {@code boundedRange} and the {@code other}
-     * range. This is also known as the convex hull of the two ranges.
-     *
-     * @param <T>          the type of comparable objects in the ranges
-     * @param boundedRange the first range
-     * @param other        the second range to span with
-     * @return a new {@code BoundedRange} representing the span of both ranges
-     * @throws NullPointerException if {@code boundedRange} or {@code other} is {@code null}
-     */
-    public static <T extends Comparable<? super T>> BoundedRange<T> span(
-            final BoundedRange<T> boundedRange,
-            final BoundedRange<T> other) {
-        Objects.requireNonNull(boundedRange);
-        Objects.requireNonNull(other);
-        return new BoundedRange<>(CompareKit.min(boundedRange.getLowerBound(), other.getLowerBound()),
-                CompareKit.max(boundedRange.getUpperBound(), other.getUpperBound()));
-    }
-
-    /**
      * If the {@code other} range is not connected to the {@code boundedRange}, this method returns the gap between the
      * two ranges. If the two ranges intersect, {@code null} is returned.
      *
@@ -125,20 +83,57 @@ public class BoundedOperation {
     }
 
     /**
-     * Truncates the {@code boundedRange} to include only the part strictly greater than {@code min}. If {@code min} is
-     * not within the current range, the original {@code boundedRange} itself is returned.
+     * Checks if the {@code boundedRange} is disjoint from the {@code other} range. Two ranges are disjoint if they have
+     * no elements in common.
      *
-     * @param <T>          the type of comparable objects in the range
-     * @param boundedRange the range to truncate
-     * @param min          the minimum value for truncation (exclusive)
-     * @return a new {@code BoundedRange} representing the truncated portion, or the original range if no truncation
-     *         occurs
+     * @param <T>          the type of comparable objects in the ranges
+     * @param boundedRange the first range
+     * @param other        the second range
+     * @return {@code true} if the ranges are disjoint, {@code false} otherwise
+     * @throws NullPointerException if {@code boundedRange} or {@code other} is {@code null}
      */
-    public static <T extends Comparable<? super T>> BoundedRange<T> subGreatThan(
+    public static <T extends Comparable<? super T>> boolean isDisjoint(
             final BoundedRange<T> boundedRange,
-            final T min) {
-        return Optional.ofNullable(min).filter(boundedRange)
-                .map(t -> new BoundedRange<>(Bound.greaterThan(t), boundedRange.getUpperBound())).orElse(boundedRange);
+            final BoundedRange<T> other) {
+        Objects.requireNonNull(boundedRange);
+        Objects.requireNonNull(other);
+        return boundedRange.getLowerBound().compareTo(other.getUpperBound()) > 0
+                || boundedRange.getUpperBound().compareTo(other.getLowerBound()) < 0;
+    }
+
+    /**
+     * Checks if the {@code boundedRange} intersects with the {@code other} range. Two ranges intersect if they have at
+     * least one element in common.
+     *
+     * @param <T>          the type of comparable objects in the ranges
+     * @param boundedRange the first range
+     * @param other        the second range
+     * @return {@code true} if the ranges intersect, {@code false} otherwise
+     * @throws NullPointerException if {@code boundedRange} or {@code other} is {@code null}
+     */
+    public static <T extends Comparable<? super T>> boolean isIntersected(
+            final BoundedRange<T> boundedRange,
+            final BoundedRange<T> other) {
+        return !isDisjoint(boundedRange, other);
+    }
+
+    /**
+     * Returns the smallest {@code BoundedRange} that encloses both the {@code boundedRange} and the {@code other}
+     * range. This is also known as the convex hull of the two ranges.
+     *
+     * @param <T>          the type of comparable objects in the ranges
+     * @param boundedRange the first range
+     * @param other        the second range to span with
+     * @return a new {@code BoundedRange} representing the span of both ranges
+     * @throws NullPointerException if {@code boundedRange} or {@code other} is {@code null}
+     */
+    public static <T extends Comparable<? super T>> BoundedRange<T> span(
+            final BoundedRange<T> boundedRange,
+            final BoundedRange<T> other) {
+        Objects.requireNonNull(boundedRange);
+        Objects.requireNonNull(other);
+        return new BoundedRange<>(CompareKit.min(boundedRange.getLowerBound(), other.getLowerBound()),
+                CompareKit.max(boundedRange.getUpperBound(), other.getUpperBound()));
     }
 
     /**
@@ -159,23 +154,6 @@ public class BoundedOperation {
     }
 
     /**
-     * Truncates the {@code boundedRange} to include only the part strictly less than {@code max}. If {@code max} is not
-     * within the current range, the original {@code boundedRange} itself is returned.
-     *
-     * @param <T>          the type of comparable objects in the range
-     * @param boundedRange the range to truncate
-     * @param max          the maximum value for truncation (exclusive)
-     * @return a new {@code BoundedRange} representing the truncated portion, or the original range if no truncation
-     *         occurs
-     */
-    public static <T extends Comparable<? super T>> BoundedRange<T> subLessThan(
-            final BoundedRange<T> boundedRange,
-            final T max) {
-        return Optional.ofNullable(max).filter(boundedRange)
-                .map(t -> new BoundedRange<>(boundedRange.getLowerBound(), Bound.lessThan(max))).orElse(boundedRange);
-    }
-
-    /**
      * Truncates the {@code boundedRange} to include only the part less than or equal to {@code max}. If {@code max} is
      * not within the current range, the original {@code boundedRange} itself is returned.
      *
@@ -193,38 +171,60 @@ public class BoundedOperation {
     }
 
     /**
-     * Checks if the {@code boundedRange} intersects with the {@code other} range. Two ranges intersect if they have at
-     * least one element in common.
+     * Truncates the {@code boundedRange} to include only the part strictly greater than {@code min}. If {@code min} is
+     * not within the current range, the original {@code boundedRange} itself is returned.
      *
-     * @param <T>          the type of comparable objects in the ranges
-     * @param boundedRange the first range
-     * @param other        the second range
-     * @return {@code true} if the ranges intersect, {@code false} otherwise
-     * @throws NullPointerException if {@code boundedRange} or {@code other} is {@code null}
+     * @param <T>          the type of comparable objects in the range
+     * @param boundedRange the range to truncate
+     * @param min          the minimum value for truncation (exclusive)
+     * @return a new {@code BoundedRange} representing the truncated portion, or the original range if no truncation
+     *         occurs
      */
-    public static <T extends Comparable<? super T>> boolean isIntersected(
+    public static <T extends Comparable<? super T>> BoundedRange<T> subGreatThan(
             final BoundedRange<T> boundedRange,
-            final BoundedRange<T> other) {
-        return !isDisjoint(boundedRange, other);
+            final T min) {
+        return Optional.ofNullable(min).filter(boundedRange)
+                .map(t -> new BoundedRange<>(Bound.greaterThan(t), boundedRange.getUpperBound())).orElse(boundedRange);
     }
 
     /**
-     * Checks if the {@code boundedRange} is disjoint from the {@code other} range. Two ranges are disjoint if they have
-     * no elements in common.
+     * Truncates the {@code boundedRange} to include only the part strictly less than {@code max}. If {@code max} is not
+     * within the current range, the original {@code boundedRange} itself is returned.
+     *
+     * @param <T>          the type of comparable objects in the range
+     * @param boundedRange the range to truncate
+     * @param max          the maximum value for truncation (exclusive)
+     * @return a new {@code BoundedRange} representing the truncated portion, or the original range if no truncation
+     *         occurs
+     */
+    public static <T extends Comparable<? super T>> BoundedRange<T> subLessThan(
+            final BoundedRange<T> boundedRange,
+            final T max) {
+        return Optional.ofNullable(max).filter(boundedRange)
+                .map(t -> new BoundedRange<>(boundedRange.getLowerBound(), Bound.lessThan(max))).orElse(boundedRange);
+    }
+
+    /**
+     * Merges the {@code other} range with the {@code boundedRange} if they intersect. If the two ranges do not
+     * intersect, the original {@code boundedRange} is returned.
      *
      * @param <T>          the type of comparable objects in the ranges
      * @param boundedRange the first range
-     * @param other        the second range
-     * @return {@code true} if the ranges are disjoint, {@code false} otherwise
+     * @param other        the second range to union with
+     * @return a new {@code BoundedRange} representing the union if intersected, otherwise the original
+     *         {@code boundedRange}
      * @throws NullPointerException if {@code boundedRange} or {@code other} is {@code null}
      */
-    public static <T extends Comparable<? super T>> boolean isDisjoint(
+    public static <T extends Comparable<? super T>> BoundedRange<T> unionIfIntersected(
             final BoundedRange<T> boundedRange,
             final BoundedRange<T> other) {
         Objects.requireNonNull(boundedRange);
         Objects.requireNonNull(other);
-        return boundedRange.getLowerBound().compareTo(other.getUpperBound()) > 0
-                || boundedRange.getUpperBound().compareTo(other.getLowerBound()) < 0;
+        if (isDisjoint(boundedRange, other)) {
+            return boundedRange;
+        }
+        return new BoundedRange<>(CompareKit.min(boundedRange.getLowerBound(), other.getLowerBound()),
+                CompareKit.max(boundedRange.getUpperBound(), other.getUpperBound()));
     }
 
 }

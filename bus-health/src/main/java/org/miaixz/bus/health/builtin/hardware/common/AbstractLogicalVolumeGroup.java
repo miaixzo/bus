@@ -65,16 +65,6 @@ public class AbstractLogicalVolumeGroup implements LogicalVolumeGroup {
     }
 
     /**
-     * Returns the name.
-     *
-     * @return the get name result
-     */
-    @Override
-    public String getName() {
-        return name;
-    }
-
-    /**
      * Returns the logical volumes.
      *
      * @return the get logical volumes result
@@ -82,6 +72,16 @@ public class AbstractLogicalVolumeGroup implements LogicalVolumeGroup {
     @Override
     public Map<String, Set<String>> getLogicalVolumes() {
         return lvMap;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return name;
     }
 
     /**

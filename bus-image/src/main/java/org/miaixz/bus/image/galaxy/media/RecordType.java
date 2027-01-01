@@ -22,7 +22,7 @@ package org.miaixz.bus.image.galaxy.media;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Defines the RecordType values.
+ * Standard DICOM directory-record categories and their record-type names.
  *
  * @author Kimi Liu
  */
@@ -174,6 +174,15 @@ public enum RecordType {
     PRIVATE;
 
     /**
+     * Executes the code operation.
+     *
+     * @return the operation result.
+     */
+    public String code() {
+        return name().replace(Symbol.C_UNDERLINE, Symbol.C_SPACE);
+    }
+
+    /**
      * Executes the for code operation.
      *
      * @param code the code.
@@ -185,15 +194,6 @@ public enum RecordType {
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(code);
         }
-    }
-
-    /**
-     * Executes the code operation.
-     *
-     * @return the operation result.
-     */
-    public String code() {
-        return name().replace(Symbol.C_UNDERLINE, Symbol.C_SPACE);
     }
 
 }

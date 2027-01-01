@@ -251,6 +251,17 @@ public abstract class AbstractIssue implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the raw issue ID node.
      *
      * @return the raw issue ID node
@@ -260,17 +271,12 @@ public abstract class AbstractIssue implements Serializable {
     }
 
     /**
-     * Sets the raw issue ID node and updates the numeric or external ID mirror.
+     * Returns the external issue ID.
      *
-     * @param id the raw issue ID node
+     * @return the external issue ID
      */
-    public void setActualId(ValueNode id) {
-        actualId = id;
-        if (actualId instanceof StringNode) {
-            externalId = actualId.asText();
-        } else if (actualId instanceof IntNode || actualId instanceof LongNode) {
-            this.id = actualId.asLong();
-        }
+    public String getExternalId() {
+        return (externalId);
     }
 
     /**
@@ -283,25 +289,17 @@ public abstract class AbstractIssue implements Serializable {
     }
 
     /**
-     * Sets the numeric issue ID and updates the raw issue ID node.
+     * Sets the raw issue ID node and updates the numeric or external ID mirror.
      *
-     * @param id the numeric issue ID
+     * @param id the raw issue ID node
      */
-    public void setId(Long id) {
-        this.id = id;
-        if (id != null) {
-            actualId = new LongNode(id);
-            externalId = null;
+    public void setActualId(ValueNode id) {
+        actualId = id;
+        if (actualId instanceof StringNode) {
+            externalId = actualId.asString();
+        } else if (actualId instanceof IntNode || actualId instanceof LongNode) {
+            this.id = actualId.asLong();
         }
-    }
-
-    /**
-     * Returns the external issue ID.
-     *
-     * @return the external issue ID
-     */
-    public String getExternalId() {
-        return (externalId);
     }
 
     /**
@@ -318,20 +316,20 @@ public abstract class AbstractIssue implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the numeric issue ID and updates the raw issue ID node.
      *
-     * @return the result
+     * @param id the numeric issue ID
      */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setId(Long id) {
+        this.id = id;
+        if (id != null) {
+            actualId = new LongNode(id);
+            externalId = null;
+        }
     }
 
     /**
      * The task completion status class.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

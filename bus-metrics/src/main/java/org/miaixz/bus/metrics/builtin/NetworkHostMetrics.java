@@ -46,18 +46,22 @@ public final class NetworkHostMetrics implements MetricBinder {
      */
     private static final AttributeDescriptor<String> INTERFACE = AttributeDescriptor
             .string("network.interface.name", true);
+
     /**
      * Attribute identifying a system network device.
      */
     private static final AttributeDescriptor<String> DEVICE = AttributeDescriptor.string("system.device", true);
+
     /**
      * Attribute distinguishing receive and transmit directions.
      */
     private static final AttributeDescriptor<String> DIRECTION = AttributeDescriptor.string("network.io.direction");
+
     /**
      * Attribute identifying a transport protocol.
      */
     private static final AttributeDescriptor<String> TRANSPORT = AttributeDescriptor.string("network.transport");
+
     /**
      * Attribute identifying a transport connection state.
      */
@@ -68,10 +72,12 @@ public final class NetworkHostMetrics implements MetricBinder {
      * Cached source for network counters and connection aggregates.
      */
     private final SnapshotCache<NetworkSnapshot> cache;
+
     /**
      * Whether transport connection metrics are enabled.
      */
     private final boolean connections;
+
     /**
      * Registrations owned by this binder.
      */
@@ -89,39 +95,10 @@ public final class NetworkHostMetrics implements MetricBinder {
     }
 
     /**
-     * Creates an observable counter descriptor.
+     * Binds this {@code NetworkHostMetrics} to the given provider.
      *
-     * @param name       metric name
-     * @param unit       metric unit
-     * @param attributes ordered attribute schema
-     * @return metric descriptor
+     * @param provider the provider
      */
-    private static MetricDescriptor descriptor(String name, String unit, List<AttributeDescriptor<?>> attributes) {
-        return MetricDescriptor.of(name, InstrumentKind.COUNTER, NumberKind.LONG, unit, Normal.EMPTY, attributes);
-    }
-
-    /**
-     * Creates semantic network-interface attributes.
-     *
-     * @param name      interface name
-     * @param direction traffic direction
-     * @return immutable attributes
-     */
-    private static Attributes interfaceAttributes(String name, String direction) {
-        return Attributes.builder().put(INTERFACE, name).put(DIRECTION, direction).build();
-    }
-
-    /**
-     * Creates system device attributes for error and drop counters.
-     *
-     * @param name      device name
-     * @param direction traffic direction
-     * @return immutable attributes
-     */
-    private static Attributes deviceAttributes(String name, String direction) {
-        return Attributes.builder().put(DEVICE, name).put(DIRECTION, direction).build();
-    }
-
     @Override
     public synchronized void bind(Provider provider) {
         if (registrations != null) {
@@ -198,12 +175,49 @@ public final class NetworkHostMetrics implements MetricBinder {
         }
     }
 
+    /**
+     * Closes this {@code NetworkHostMetrics} and releases any resources it holds.
+     */
     @Override
     public synchronized void close() {
         if (registrations != null) {
             registrations.close();
             registrations = null;
         }
+    }
+
+    /**
+     * Creates an observable counter descriptor.
+     *
+     * @param name       metric name
+     * @param unit       metric unit
+     * @param attributes ordered attribute schema
+     * @return metric descriptor
+     */
+    private static MetricDescriptor descriptor(String name, String unit, List<AttributeDescriptor<?>> attributes) {
+        return MetricDescriptor.of(name, InstrumentKind.COUNTER, NumberKind.LONG, unit, Normal.EMPTY, attributes);
+    }
+
+    /**
+     * Creates system device attributes for error and drop counters.
+     *
+     * @param name      device name
+     * @param direction traffic direction
+     * @return immutable attributes
+     */
+    private static Attributes deviceAttributes(String name, String direction) {
+        return Attributes.builder().put(DEVICE, name).put(DIRECTION, direction).build();
+    }
+
+    /**
+     * Creates semantic network-interface attributes.
+     *
+     * @param name      interface name
+     * @param direction traffic direction
+     * @return immutable attributes
+     */
+    private static Attributes interfaceAttributes(String name, String direction) {
+        return Attributes.builder().put(INTERFACE, name).put(DIRECTION, direction).build();
     }
 
 }

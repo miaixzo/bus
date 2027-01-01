@@ -21,10 +21,10 @@ package org.miaixz.bus.errors.internal;
 
 import java.util.Collection;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.miaixz.bus.errors.ErrorType;
+import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.errors.spi.ErrorDefinition;
 
 /**
@@ -37,7 +37,7 @@ public final class ErrorCatalog {
     /**
      * Immutable index of public definitions by semantic error type.
      */
-    private final Map<ErrorType, ErrorDefinition> definitions;
+    private final Map<Errors.Type, ErrorDefinition> definitions;
 
     /**
      * Builds the catalog and rejects duplicate type definitions.
@@ -46,7 +46,7 @@ public final class ErrorCatalog {
      */
     public ErrorCatalog(Collection<ErrorDefinition> definitions) {
         this.definitions = definitions.stream()
-                .collect(Collectors.toUnmodifiableMap(ErrorDefinition::type, Function.identity()));
+                .collect(Collectors.toUnmodifiableMap(ErrorDefinition::type, FunctionX.identity()));
     }
 
     /**
@@ -55,7 +55,7 @@ public final class ErrorCatalog {
      * @param type semantic type
      * @return definition, or {@code null} for a type without custom public fields
      */
-    public ErrorDefinition get(ErrorType type) {
+    public ErrorDefinition get(Errors.Type type) {
         return this.definitions.get(type);
     }
 

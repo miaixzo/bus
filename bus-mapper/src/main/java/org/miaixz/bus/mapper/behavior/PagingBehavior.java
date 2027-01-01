@@ -29,6 +29,23 @@ import org.miaixz.bus.mapper.feature.paging.Pageable;
 public interface PagingBehavior {
 
     /**
+     * Builds count SQL for the specified query.
+     *
+     * @param originalSql the original SQL query
+     * @return the count SQL query
+     */
+    String buildCountSql(String originalSql);
+
+    /**
+     * Builds paging SQL for the specified query.
+     *
+     * @param originalSql the original SQL query
+     * @param pageable    the paging information
+     * @return the paginated SQL query
+     */
+    String buildPaginationSql(String originalSql, Pageable pageable);
+
+    /**
      * Gets the SQL keyword for limiting results.
      *
      * @return the LIMIT keyword
@@ -45,22 +62,5 @@ public interface PagingBehavior {
     default String getOffsetKeyword() {
         return "OFFSET";
     }
-
-    /**
-     * Builds count SQL for the specified query.
-     *
-     * @param originalSql the original SQL query
-     * @return the count SQL query
-     */
-    String buildCountSql(String originalSql);
-
-    /**
-     * Builds paging SQL for the specified query.
-     *
-     * @param originalSql the original SQL query
-     * @param pageable    the paging information
-     * @return the paginated SQL query
-     */
-    String buildPaginationSql(String originalSql, Pageable pageable);
 
 }

@@ -74,7 +74,7 @@ public class TokenException extends UncheckedException {
      * @param desc   The detail message.
      */
     public TokenException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

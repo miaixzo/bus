@@ -85,15 +85,6 @@ public enum ImageContentHash {
     }
 
     /**
-     * Gets the algorithm.
-     *
-     * @return the algorithm.
-     */
-    public ImgHashBase getAlgorithm() {
-        return FunctionKit.getUnwrapped(algorithmFactory);
-    }
-
-    /**
      * Compares two values.
      *
      * @param imgIn  the img in.
@@ -119,6 +110,15 @@ public enum ImageContentHash {
             inHash.release();
             outHash.release();
         }
+    }
+
+    /**
+     * Gets the algorithm.
+     *
+     * @return the algorithm.
+     */
+    public ImgHashBase getAlgorithm() {
+        return FunctionKit.getUnwrapped(algorithmFactory);
     }
 
 }

@@ -48,47 +48,24 @@ import org.miaixz.bus.extra.json.JsonValue;
 public class TokenResponseEncoder {
 
     /**
+     * Whether to check Bearer credentials and reject conflicting response extensions before encoding.
+     */
+    private final boolean strict;
+
+    /**
      * Creates a standard token response encoder that serializes JSON through {@link JsonKit}.
      */
     public TokenResponseEncoder() {
-        // No initialization required.
+        this(false);
     }
 
     /**
-     * Adds one implementation-neutral extension after defensively checking its member name.
+     * Selects OAuth 2.1 wire validation for the compiled source.
      *
-     * @param members mutable insertion-ordered response members
-     * @param name    extension member name
-     * @param value   immutable implementation-neutral JSON value
+     * @param strict {@code true} for OAuth 2.1, {@code false} for the existing OAuth 2.0 contract
      */
-    private static void extension(final Map<String, JsonValue> members, final String name, final JsonValue value) {
-        members.put(name, value);
-    }
-
-    /**
-     * Adds the common successful token response components.
-     *
-     * @param members      mutable response members
-     * @param accessToken  issued token value
-     * @param tokenType    access-token usage type
-     * @param expiresIn    optional lifetime in seconds
-     * @param refreshToken optional refresh token
-     * @param scope        optional effective scope
-     */
-    private static void common(
-            final Map<String, JsonValue> members,
-            final String accessToken,
-            final TokenType tokenType,
-            final Optional<Long> expiresIn,
-            final Optional<String> refreshToken,
-            final Optional<Scope> scope) {
-        members.put(OAuth2.Parameters.ACCESS_TOKEN, new JsonValue.StringValue(accessToken));
-        members.put(OAuth2.Parameters.TOKEN_TYPE, new JsonValue.StringValue(tokenType.value()));
-        expiresIn.ifPresent(
-                value -> members
-                        .put(OAuth2.Parameters.EXPIRES_IN, new JsonValue.NumberValue(BigDecimal.valueOf(value))));
-        refreshToken.ifPresent(value -> members.put(OAuth2.Parameters.REFRESH_TOKEN, new JsonValue.StringValue(value)));
-        scope.ifPresent(value -> members.put(OAuth2.Parameters.SCOPE, new JsonValue.StringValue(value.format())));
+    public TokenResponseEncoder(final boolean strict) {
+        this.strict = strict;
     }
 
     /**
@@ -132,6 +109,50 @@ public class TokenResponseEncoder {
         return Response.builder().request(request).code(Http.Status.OK).headers(
                 Headers.of(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE, Http.Header.PRAGMA, Http.Cache.NO_CACHE))
                 .body(Body.of(body, MediaType.APPLICATION_JSON_TYPE)).build();
+    }
+
+    /**
+     * Adds the common successful token response components.
+     *
+     * @param members      mutable response members
+     * @param accessToken  issued token value
+     * @param tokenType    access-token usage type
+     * @param expiresIn    optional lifetime in seconds
+     * @param refreshToken optional refresh token
+     * @param scope        optional effective scope
+     */
+    private void common(
+            final Map<String, JsonValue> members,
+            final String accessToken,
+            final TokenType tokenType,
+            final Optional<Long> expiresIn,
+            final Optional<String> refreshToken,
+            final Optional<Scope> scope) {
+        if (strict) {
+            tokenType.validateBearer(accessToken);
+        }
+        members.put(OAuth2.Parameters.ACCESS_TOKEN, new JsonValue.StringValue(accessToken));
+        members.put(OAuth2.Parameters.TOKEN_TYPE, new JsonValue.StringValue(tokenType.value()));
+        expiresIn.ifPresent(
+                value -> members
+                        .put(OAuth2.Parameters.EXPIRES_IN, new JsonValue.NumberValue(BigDecimal.valueOf(value))));
+        refreshToken.ifPresent(value -> members.put(OAuth2.Parameters.REFRESH_TOKEN, new JsonValue.StringValue(value)));
+        scope.ifPresent(value -> members.put(OAuth2.Parameters.SCOPE, new JsonValue.StringValue(value.format())));
+    }
+
+    /**
+     * Adds one implementation-neutral extension after defensively checking its member name.
+     *
+     * @param members mutable insertion-ordered response members
+     * @param name    extension member name
+     * @param value   immutable implementation-neutral JSON value
+     * @throws ValidateException if an OAuth 2.1 extension would change the response branch
+     */
+    private void extension(final Map<String, JsonValue> members, final String name, final JsonValue value) {
+        if (strict && (OAuth2.Parameters.error(name) || OAuth2.Parameters.ISSUED_TOKEN_TYPE.equals(name))) {
+            throw new ValidateException("OAuth token extension conflicts with the response type");
+        }
+        members.put(name, value);
     }
 
 }

@@ -54,6 +54,29 @@ public class LineInputStream extends FilterInputStream implements Iterable<byte[
     }
 
     /**
+     * Returns an iterator over the lines in this input stream. Each element returned by the iterator is a byte array
+     * representing a line.
+     *
+     * @return An {@link Iterator} of byte arrays, where each array is a line from the stream.
+     */
+    @Override
+    public Iterator<byte[]> iterator() {
+        return new ComputeIterator<>() {
+
+            /**
+             * Computenext method.
+             *
+             * @return the byte[] value
+             */
+            @Override
+            protected byte[] computeNext() {
+                return readLine();
+            }
+
+        };
+    }
+
+    /**
      * Reads a line from the input stream and converts it to a {@link String} using the specified charset.
      *
      * @param charset The character set to use for decoding the bytes.
@@ -75,29 +98,6 @@ public class LineInputStream extends FilterInputStream implements Iterable<byte[
         } catch (final IOException e) {
             throw new RuntimeException(e);
         }
-    }
-
-    /**
-     * Returns an iterator over the lines in this input stream. Each element returned by the iterator is a byte array
-     * representing a line.
-     *
-     * @return An {@link Iterator} of byte arrays, where each array is a line from the stream.
-     */
-    @Override
-    public Iterator<byte[]> iterator() {
-        return new ComputeIterator<>() {
-
-            /**
-             * Computenext method.
-             *
-             * @return the byte[] value
-             */
-            @Override
-            protected byte[] computeNext() {
-                return readLine();
-            }
-
-        };
     }
 
     /**

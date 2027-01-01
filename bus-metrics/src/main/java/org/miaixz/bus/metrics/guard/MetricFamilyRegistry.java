@@ -23,10 +23,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Function;
-import java.util.function.UnaryOperator;
 
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.RunnableX;
+import org.miaixz.bus.core.center.function.UnaryOperatorX;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.metrics.nimble.MetricDescriptor;
@@ -43,32 +43,37 @@ public final class MetricFamilyRegistry {
      * Monitor guarding the registry's compound updates.
      */
     private final Object monitor = new Object();
+
     /**
      * Live families indexed by their backend-independent identity.
      */
     private final Map<MetricFamilyKey.Logical, Entry> logicalFamilies = new HashMap<>();
+
     /**
      * Export identities and the logical family that owns each one.
      */
     private final Map<MetricFamilyKey.Export, MetricFamilyKey.Logical> exportFamilies = new HashMap<>();
+
     /**
      * Final backend export names and the logical family owning each name.
      */
     private final Map<String, MetricFamilyKey.Logical> exportNameOwners = new HashMap<>();
+
     /**
      * Backend-specific final metric-name function.
      */
-    private final Function<MetricDescriptor, String> exportName;
+    private final FunctionX<MetricDescriptor, String> exportName;
+
     /**
      * Backend-specific attribute-name normalizer.
      */
-    private final UnaryOperator<String> attributeNormalizer;
+    private final UnaryOperatorX<String> attributeNormalizer;
 
     /**
      * Creates a registry whose export identity is identical to its logical names.
      */
     public MetricFamilyRegistry() {
-        this((Function<MetricDescriptor, String>) MetricDescriptor::name, UnaryOperator.identity());
+        this((FunctionX<MetricDescriptor, String>) MetricDescriptor::name, UnaryOperatorX.identity());
     }
 
     /**
@@ -77,7 +82,7 @@ public final class MetricFamilyRegistry {
      * @param nameNormalizer      metric-name normalizer
      * @param attributeNormalizer attribute-name normalizer
      */
-    public MetricFamilyRegistry(UnaryOperator<String> nameNormalizer, UnaryOperator<String> attributeNormalizer) {
+    public MetricFamilyRegistry(UnaryOperatorX<String> nameNormalizer, UnaryOperatorX<String> attributeNormalizer) {
         Objects.requireNonNull(nameNormalizer, "Metric name normalizer must not be null");
         this.exportName = descriptor -> nameNormalizer.apply(descriptor.name());
         this.attributeNormalizer = Objects.requireNonNull(attributeNormalizer, "Attribute normalizer must not be null");
@@ -89,27 +94,10 @@ public final class MetricFamilyRegistry {
      * @param exportName          final backend metric-name function
      * @param attributeNormalizer backend attribute-name normalizer
      */
-    public MetricFamilyRegistry(Function<MetricDescriptor, String> exportName,
-            UnaryOperator<String> attributeNormalizer) {
+    public MetricFamilyRegistry(FunctionX<MetricDescriptor, String> exportName,
+            UnaryOperatorX<String> attributeNormalizer) {
         this.exportName = Objects.requireNonNull(exportName, "Metric export-name function must not be null");
         this.attributeNormalizer = Objects.requireNonNull(attributeNormalizer, "Attribute normalizer must not be null");
-    }
-
-    /**
-     * Creates a consistent family-conflict exception.
-     *
-     * @param field     conflicting identity field
-     * @param requested requested descriptor
-     * @param existing  registered descriptor
-     * @return conflict exception
-     */
-    private static IllegalArgumentException conflict(
-            String field,
-            MetricDescriptor requested,
-            MetricDescriptor existing) {
-        return new IllegalArgumentException("Metric family " + requested.scope() + Symbol.SLASH + requested.name()
-                + " conflicts on " + field + "; existing description='" + existing.description()
-                + "', requested description='" + requested.description() + Symbol.SINGLE_QUOTE);
     }
 
     /**
@@ -168,6 +156,23 @@ public final class MetricFamilyRegistry {
     }
 
     /**
+     * Creates a consistent family-conflict exception.
+     *
+     * @param field     conflicting identity field
+     * @param requested requested descriptor
+     * @param existing  registered descriptor
+     * @return conflict exception
+     */
+    private static IllegalArgumentException conflict(
+            String field,
+            MetricDescriptor requested,
+            MetricDescriptor existing) {
+        return new IllegalArgumentException("Metric family " + requested.scope() + Symbol.SLASH + requested.name()
+                + " conflicts on " + field + "; existing description='" + existing.description()
+                + "', requested description='" + requested.description() + Symbol.SINGLE_QUOTE);
+    }
+
+    /**
      * Releases one family reference and removes the entry when it reaches zero.
      *
      * @param logical logical family identity
@@ -196,10 +201,12 @@ public final class MetricFamilyRegistry {
          * Canonical descriptor established by the first registration.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * Logical and export identity pair.
          */
         private final MetricFamilyKey key;
+
         /**
          * Number of live leases for the family.
          */
@@ -227,18 +234,22 @@ public final class MetricFamilyRegistry {
          * Descriptor acquired by this lease.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * Family identities acquired by this lease.
          */
         private final MetricFamilyKey key;
+
         /**
          * Whether the acquisition created a new live family.
          */
         private final boolean firstRegistration;
+
         /**
          * Registry release action.
          */
         private final RunnableX releaser;
+
         /**
          * Idempotent close state.
          */
@@ -260,21 +271,22 @@ public final class MetricFamilyRegistry {
         }
 
         /**
+         * Releases this registration lease once.
+         */
+        @Override
+        public void close() {
+            if (closed.compareAndSet(false, true)) {
+                FunctionKit.runUnwrapped(releaser);
+            }
+        }
+
+        /**
          * Returns the acquired descriptor.
          *
          * @return metric descriptor
          */
         public MetricDescriptor descriptor() {
             return descriptor;
-        }
-
-        /**
-         * Returns the family key pair.
-         *
-         * @return family keys
-         */
-        public MetricFamilyKey key() {
-            return key;
         }
 
         /**
@@ -287,13 +299,12 @@ public final class MetricFamilyRegistry {
         }
 
         /**
-         * Releases this registration lease once.
+         * Returns the family key pair.
+         *
+         * @return family keys
          */
-        @Override
-        public void close() {
-            if (closed.compareAndSet(false, true)) {
-                FunctionKit.runUnwrapped(releaser);
-            }
+        public MetricFamilyKey key() {
+            return key;
         }
 
     }

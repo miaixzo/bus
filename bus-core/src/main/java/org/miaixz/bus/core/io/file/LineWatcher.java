@@ -73,15 +73,6 @@ public class LineWatcher extends SimpleWatcher implements Runnable {
     }
 
     /**
-     * Manually triggers the line reading process. This method is typically called by a scheduled executor. It delegates
-     * to {@link #onModify(WatchEvent, WatchKey)} to perform the actual file reading.
-     */
-    @Override
-    public void run() {
-        onModify(null, null);
-    }
-
-    /**
      * This method is called when a file modification is detected (or manually triggered by {@link #run()}). It reads
      * new lines from the end of the file and passes them to the configured line handler. If the file has been
      * truncated, the file pointer is reset to the current file length.
@@ -109,6 +100,15 @@ public class LineWatcher extends SimpleWatcher implements Runnable {
         } catch (final IOException e) {
             throw new InternalException(e);
         }
+    }
+
+    /**
+     * Manually triggers the line reading process. This method is typically called by a scheduled executor. It delegates
+     * to {@link #onModify(WatchEvent, WatchKey)} to perform the actual file reading.
+     */
+    @Override
+    public void run() {
+        onModify(null, null);
     }
 
 }

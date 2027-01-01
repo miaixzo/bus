@@ -31,7 +31,7 @@ import org.miaixz.bus.image.metric.hl7.HL7Exception;
 import org.miaixz.bus.image.metric.net.DeviceExtension;
 
 /**
- * Represents the HL7DeviceExtension type.
+ * Device-owned registry of HL7 applications with shared message-listener and connection-monitor configuration.
  *
  * @author Kimi Liu
  */
@@ -68,6 +68,16 @@ public class HL7DeviceExtension extends DeviceExtension {
     }
 
     /**
+     * Executes the reconfigure operation.
+     *
+     * @param from the from.
+     */
+    @Override
+    public void reconfigure(DeviceExtension from) {
+        reconfigureHL7Applications((HL7DeviceExtension) from);
+    }
+
+    /**
      * Executes the verify not used operation.
      *
      * @param conn the conn.
@@ -90,27 +100,13 @@ public class HL7DeviceExtension extends DeviceExtension {
     }
 
     /**
-     * Removes the hl7 application.
+     * Determines whether hl7 application.
      *
      * @param name the name.
-     * @return the operation result.
-     */
-    public HL7Application removeHL7Application(String name) {
-        HL7Application hl7App = hl7apps.remove(name);
-        if (hl7App != null)
-            hl7App.setDevice(null);
-
-        return hl7App;
-    }
-
-    /**
-     * Removes the hl7 application.
-     *
-     * @param hl7App the hl7 app.
      * @return true if the condition is met; otherwise false.
      */
-    public boolean removeHL7Application(HL7Application hl7App) {
-        return removeHL7Application(hl7App.getApplicationName()) != null;
+    public boolean containsHL7Application(String name) {
+        return hl7apps.containsKey(name);
     }
 
     /**
@@ -142,16 +138,6 @@ public class HL7DeviceExtension extends DeviceExtension {
     }
 
     /**
-     * Determines whether hl7 application.
-     *
-     * @param name the name.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean containsHL7Application(String name) {
-        return hl7apps.containsKey(name);
-    }
-
-    /**
      * Gets the hl7 application names.
      *
      * @return the hl7 application names.
@@ -170,24 +156,6 @@ public class HL7DeviceExtension extends DeviceExtension {
     }
 
     /**
-     * Gets the hl7 message listener.
-     *
-     * @return the hl7 message listener.
-     */
-    public HL7MessageListener getHL7MessageListener() {
-        return hl7MessageListener;
-    }
-
-    /**
-     * Sets the hl7 message listener.
-     *
-     * @param listener the listener.
-     */
-    public void setHL7MessageListener(HL7MessageListener listener) {
-        this.hl7MessageListener = listener;
-    }
-
-    /**
      * Gets the hl7 connection monitor.
      *
      * @return the hl7 connection monitor.
@@ -197,12 +165,54 @@ public class HL7DeviceExtension extends DeviceExtension {
     }
 
     /**
+     * Gets the hl7 message listener.
+     *
+     * @return the hl7 message listener.
+     */
+    public HL7MessageListener getHL7MessageListener() {
+        return hl7MessageListener;
+    }
+
+    /**
+     * Removes the hl7 application.
+     *
+     * @param name the name.
+     * @return the operation result.
+     */
+    public HL7Application removeHL7Application(String name) {
+        HL7Application hl7App = hl7apps.remove(name);
+        if (hl7App != null)
+            hl7App.setDevice(null);
+
+        return hl7App;
+    }
+
+    /**
+     * Removes the hl7 application.
+     *
+     * @param hl7App the hl7 app.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean removeHL7Application(HL7Application hl7App) {
+        return removeHL7Application(hl7App.getApplicationName()) != null;
+    }
+
+    /**
      * Sets the hl7 connection monitor.
      *
      * @param hl7ConnectionMonitor the hl7 connection monitor.
      */
     public void setHL7ConnectionMonitor(HL7ConnectionMonitor hl7ConnectionMonitor) {
         this.hl7ConnectionMonitor = hl7ConnectionMonitor;
+    }
+
+    /**
+     * Sets the hl7 message listener.
+     *
+     * @param listener the listener.
+     */
+    public void setHL7MessageListener(HL7MessageListener listener) {
+        this.hl7MessageListener = listener;
     }
 
     /**
@@ -221,16 +231,6 @@ public class HL7DeviceExtension extends DeviceExtension {
                     .setErrorLocation(ERRSegment.RECEIVING_APPLICATION)
                     .setUserMessage("Receiving Application and/or Facility not recognized"));
         return hl7App.onMessage(conn, s, msg);
-    }
-
-    /**
-     * Executes the reconfigure operation.
-     *
-     * @param from the from.
-     */
-    @Override
-    public void reconfigure(DeviceExtension from) {
-        reconfigureHL7Applications((HL7DeviceExtension) from);
     }
 
     /**

@@ -134,6 +134,17 @@ public class Snippet implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the author.
      *
      * @return the result
@@ -141,156 +152,6 @@ public class Snippet implements Serializable {
 
     public Author getAuthor() {
         return this.author;
-    }
-
-    /**
-     * Sets the author.
-     *
-     * @param author the author value
-     */
-
-    public void setAuthor(Author author) {
-        this.author = author;
-    }
-
-    /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return this.createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the expires at.
-     *
-     * @return the result
-     */
-
-    public Date getExpiresAt() {
-        return this.expiresAt;
-    }
-
-    /**
-     * Sets the expires at.
-     *
-     * @param expiresAt the expires at value
-     */
-
-    public void setExpiresAt(Date expiresAt) {
-        this.expiresAt = expiresAt;
-    }
-
-    /**
-     * Returns the file name.
-     *
-     * @return the result
-     */
-
-    public String getFileName() {
-        return this.fileName;
-    }
-
-    /**
-     * Sets the file name.
-     *
-     * @param fileName the file name value
-     */
-
-    public void setFileName(String fileName) {
-        this.fileName = fileName;
-    }
-
-    /**
-     * Returns the id.
-     *
-     * @return the result
-     */
-
-    public Long getId() {
-        return this.id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return this.title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public String getUpdatedAt() {
-        return this.updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(String updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
-     * Returns the web url.
-     *
-     * @return the result
-     */
-
-    public String getWebUrl() {
-        return webUrl;
-    }
-
-    /**
-     * Sets the web url.
-     *
-     * @param webUrl the web url value
-     */
-
-    public void setWebUrl(String webUrl) {
-        this.webUrl = webUrl;
     }
 
     /**
@@ -304,53 +165,13 @@ public class Snippet implements Serializable {
     }
 
     /**
-     * Sets the content.
-     *
-     * @param content the content value
-     */
-
-    public void setContent(String content) {
-        this.content = content;
-    }
-
-    /**
-     * Returns the raw url.
+     * Returns the created at.
      *
      * @return the result
      */
 
-    public String getRawUrl() {
-        return rawUrl;
-    }
-
-    /**
-     * Sets the raw url.
-     *
-     * @param rawUrl the raw url value
-     */
-
-    public void setRawUrl(String rawUrl) {
-        this.rawUrl = rawUrl;
-    }
-
-    /**
-     * Returns the visibility.
-     *
-     * @return the result
-     */
-
-    public Visibility getVisibility() {
-        return visibility;
-    }
-
-    /**
-     * Sets the visibility.
-     *
-     * @param visibility the visibility value
-     */
-
-    public void setVisibility(Visibility visibility) {
-        this.visibility = visibility;
+    public Date getCreatedAt() {
+        return this.createdAt;
     }
 
     /**
@@ -364,6 +185,116 @@ public class Snippet implements Serializable {
     }
 
     /**
+     * Returns the expires at.
+     *
+     * @return the result
+     */
+
+    public Date getExpiresAt() {
+        return this.expiresAt;
+    }
+
+    /**
+     * Returns the file name.
+     *
+     * @return the result
+     */
+
+    public String getFileName() {
+        return this.fileName;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return this.id;
+    }
+
+    /**
+     * Returns the raw url.
+     *
+     * @return the result
+     */
+
+    public String getRawUrl() {
+        return rawUrl;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return this.title;
+    }
+
+    /**
+     * Returns the updated at.
+     *
+     * @return the result
+     */
+
+    public String getUpdatedAt() {
+        return this.updatedAt;
+    }
+
+    /**
+     * Returns the visibility.
+     *
+     * @return the result
+     */
+
+    public Visibility getVisibility() {
+        return visibility;
+    }
+
+    /**
+     * Returns the web url.
+     *
+     * @return the result
+     */
+
+    public String getWebUrl() {
+        return webUrl;
+    }
+
+    /**
+     * Sets the author.
+     *
+     * @param author the author value
+     */
+
+    public void setAuthor(Author author) {
+        this.author = author;
+    }
+
+    /**
+     * Sets the content.
+     *
+     * @param content the content value
+     */
+
+    public void setContent(String content) {
+        this.content = content;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
      * Sets the description.
      *
      * @param description the description value
@@ -374,14 +305,83 @@ public class Snippet implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the expires at.
      *
-     * @return the result
+     * @param expiresAt the expires at value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setExpiresAt(Date expiresAt) {
+        this.expiresAt = expiresAt;
+    }
+
+    /**
+     * Sets the file name.
+     *
+     * @param fileName the file name value
+     */
+
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the raw url.
+     *
+     * @param rawUrl the raw url value
+     */
+
+    public void setRawUrl(String rawUrl) {
+        this.rawUrl = rawUrl;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(String updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Sets the visibility.
+     *
+     * @param visibility the visibility value
+     */
+
+    public void setVisibility(Visibility visibility) {
+        this.visibility = visibility;
+    }
+
+    /**
+     * Sets the web url.
+     *
+     * @param webUrl the web url value
+     */
+
+    public void setWebUrl(String webUrl) {
+        this.webUrl = webUrl;
     }
 
 }

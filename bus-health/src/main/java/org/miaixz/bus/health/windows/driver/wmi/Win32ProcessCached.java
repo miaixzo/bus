@@ -65,24 +65,6 @@ public class Win32ProcessCached {
     }
 
     /**
-     * Get the singleton instance of this class, instantiating the map which caches command lines.
-     *
-     * @return the singleton instance
-     */
-    public static Win32ProcessCached getInstance() {
-        return INSTANCE.get();
-    }
-
-    /**
-     * Creates the instance.
-     *
-     * @return the create instance result
-     */
-    private static Win32ProcessCached createInstance() {
-        return new Win32ProcessCached();
-    }
-
-    /**
      * Gets the process command line, while also querying and caching command lines for all running processes if the
      * specified process is not in the cache.
      * <p>
@@ -138,6 +120,24 @@ public class Win32ProcessCached {
         } finally {
             commandLineCacheLock.unlock();
         }
+    }
+
+    /**
+     * Get the singleton instance of this class, instantiating the map which caches command lines.
+     *
+     * @return the singleton instance
+     */
+    public static Win32ProcessCached getInstance() {
+        return INSTANCE.get();
+    }
+
+    /**
+     * Creates the instance.
+     *
+     * @return the create instance result
+     */
+    private static Win32ProcessCached createInstance() {
+        return new Win32ProcessCached();
     }
 
 }

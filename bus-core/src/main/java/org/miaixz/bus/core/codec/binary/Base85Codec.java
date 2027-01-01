@@ -65,29 +65,6 @@ public class Base85Codec implements Encoder<byte[], byte[]>, Decoder<byte[], byt
     }
 
     /**
-     * Encodes bytes into Base85 bytes using the Ascii85 alphabet.
-     *
-     * @param data The bytes to encode.
-     * @return The encoded bytes.
-     */
-    @Override
-    public byte[] encode(final byte[] data) {
-        return encode(data, false);
-    }
-
-    /**
-     * Encodes bytes into Base85 bytes.
-     *
-     * @param data   The bytes to encode.
-     * @param useZ85 Whether to use the ZeroMQ Z85 alphabet.
-     * @return The encoded bytes.
-     */
-    public byte[] encode(final byte[] data, final boolean useZ85) {
-        final Base85Encoder encoder = useZ85 ? Base85Encoder.Z85_ENCODER : Base85Encoder.STANDARD_ENCODER;
-        return encoder.encode(data);
-    }
-
-    /**
      * Decodes Base85 bytes using the Ascii85 alphabet.
      *
      * @param encoded The Base85 bytes to decode.
@@ -96,6 +73,17 @@ public class Base85Codec implements Encoder<byte[], byte[]>, Decoder<byte[], byt
     @Override
     public byte[] decode(final byte[] encoded) {
         return decode(encoded, false);
+    }
+
+    /**
+     * Encodes bytes into Base85 bytes using the Ascii85 alphabet.
+     *
+     * @param data The bytes to encode.
+     * @return The encoded bytes.
+     */
+    @Override
+    public byte[] encode(final byte[] data) {
+        return encode(data, false);
     }
 
     /**
@@ -108,6 +96,18 @@ public class Base85Codec implements Encoder<byte[], byte[]>, Decoder<byte[], byt
     public byte[] decode(final byte[] encoded, final boolean useZ85) {
         final Base85Decoder decoder = useZ85 ? Base85Decoder.Z85_DECODER : Base85Decoder.STANDARD_DECODER;
         return decoder.decode(encoded);
+    }
+
+    /**
+     * Encodes bytes into Base85 bytes.
+     *
+     * @param data   The bytes to encode.
+     * @param useZ85 Whether to use the ZeroMQ Z85 alphabet.
+     * @return The encoded bytes.
+     */
+    public byte[] encode(final byte[] data, final boolean useZ85) {
+        final Base85Encoder encoder = useZ85 ? Base85Encoder.Z85_ENCODER : Base85Encoder.STANDARD_ENCODER;
+        return encoder.encode(data);
     }
 
     /**
@@ -163,16 +163,6 @@ public class Base85Codec implements Encoder<byte[], byte[]>, Decoder<byte[], byt
         }
 
         /**
-         * Estimates the encoded byte length for the specified input length.
-         *
-         * @param inputLength The input byte length.
-         * @return The estimated encoded byte length.
-         */
-        private static int estimateOutputLength(final int inputLength) {
-            return (int) Math.ceil(inputLength * ENCODED_CHUNK_SIZE / (double) CHUNK_SIZE);
-        }
-
-        /**
          * Encodes bytes into Base85 bytes.
          *
          * @param data The bytes to encode.
@@ -205,6 +195,16 @@ public class Base85Codec implements Encoder<byte[], byte[]>, Decoder<byte[], byt
             }
 
             return out.toByteArray();
+        }
+
+        /**
+         * Estimates the encoded byte length for the specified input length.
+         *
+         * @param inputLength The input byte length.
+         * @return The estimated encoded byte length.
+         */
+        private static int estimateOutputLength(final int inputLength) {
+            return (int) Math.ceil(inputLength * ENCODED_CHUNK_SIZE / (double) CHUNK_SIZE);
         }
 
         /**
@@ -265,34 +265,6 @@ public class Base85Codec implements Encoder<byte[], byte[]>, Decoder<byte[], byt
         }
 
         /**
-         * Writes decoded bytes from one unsigned 32-bit tuple.
-         *
-         * @param out       The output stream receiving decoded bytes.
-         * @param tuple     The decoded unsigned 32-bit tuple.
-         * @param byteCount The number of decoded bytes to emit.
-         * @throws IllegalArgumentException If the tuple exceeds the unsigned 32-bit range.
-         */
-        private static void writeDecodedTuple(final ByteArrayOutputStream out, final long tuple, final int byteCount) {
-            if (tuple > 0xffffffffL) {
-                throw new IllegalArgumentException(
-                        "Invalid Base85 encoding: group value " + tuple + " exceeds 32 bits");
-            }
-            for (int i = CHUNK_SIZE - 1; i >= CHUNK_SIZE - byteCount; i--) {
-                out.write((int) ((tuple >> (i * 8)) & 0xff));
-            }
-        }
-
-        /**
-         * Estimates the decoded byte length for the specified encoded length.
-         *
-         * @param encodedLength The encoded byte length.
-         * @return The estimated decoded byte length.
-         */
-        private static int estimateDecodedLength(final int encodedLength) {
-            return (int) Math.ceil(encodedLength * CHUNK_SIZE / (double) ENCODED_CHUNK_SIZE);
-        }
-
-        /**
          * Decodes Base85 bytes into raw bytes.
          *
          * @param encoded The Base85 bytes to decode.
@@ -337,6 +309,34 @@ public class Base85Codec implements Encoder<byte[], byte[]>, Decoder<byte[], byt
             }
 
             return out.toByteArray();
+        }
+
+        /**
+         * Estimates the decoded byte length for the specified encoded length.
+         *
+         * @param encodedLength The encoded byte length.
+         * @return The estimated decoded byte length.
+         */
+        private static int estimateDecodedLength(final int encodedLength) {
+            return (int) Math.ceil(encodedLength * CHUNK_SIZE / (double) ENCODED_CHUNK_SIZE);
+        }
+
+        /**
+         * Writes decoded bytes from one unsigned 32-bit tuple.
+         *
+         * @param out       The output stream receiving decoded bytes.
+         * @param tuple     The decoded unsigned 32-bit tuple.
+         * @param byteCount The number of decoded bytes to emit.
+         * @throws IllegalArgumentException If the tuple exceeds the unsigned 32-bit range.
+         */
+        private static void writeDecodedTuple(final ByteArrayOutputStream out, final long tuple, final int byteCount) {
+            if (tuple > 0xffffffffL) {
+                throw new IllegalArgumentException(
+                        "Invalid Base85 encoding: group value " + tuple + " exceeds 32 bits");
+            }
+            for (int i = CHUNK_SIZE - 1; i >= CHUNK_SIZE - byteCount; i--) {
+                out.write((int) ((tuple >> (i * 8)) & 0xff));
+            }
         }
 
     }

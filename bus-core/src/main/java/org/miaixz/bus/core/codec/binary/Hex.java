@@ -47,6 +47,66 @@ public class Hex {
     }
 
     /**
+     * Decodes a hexadecimal character sequence into a byte array. The decoder is case-insensitive.
+     *
+     * @param data The hexadecimal string to decode.
+     * @return A byte array.
+     * @throws InternalException if the source hexadecimal character sequence has an odd length.
+     */
+    public static byte[] decode(final CharSequence data) {
+        return Base16Provider.CODEC_LOWER.decode(data);
+    }
+
+    /**
+     * Decodes a hexadecimal character array into a byte array. The decoder is case-insensitive.
+     *
+     * @param data The hexadecimal character array to decode.
+     * @return A byte array.
+     * @throws InternalException if the source hexadecimal character array has an odd length.
+     */
+    public static byte[] decode(final char[] data) {
+        return decode(String.valueOf(data));
+    }
+
+    /**
+     * Decodes a hexadecimal string into a string using the default UTF-8 charset.
+     *
+     * @param data The hexadecimal string to decode.
+     * @return The decoded string.
+     * @throws InternalException if the source hexadecimal character sequence has an odd length.
+     */
+    public static String decodeString(final CharSequence data) {
+        return decodeString(data, Charset.UTF_8);
+    }
+
+    /**
+     * Decodes a hexadecimal string into a string.
+     *
+     * @param data    The hexadecimal string to decode.
+     * @param charset The character set to use.
+     * @return The decoded string.
+     * @throws InternalException if the source hexadecimal character sequence has an odd length.
+     */
+    public static String decodeString(final CharSequence data, final java.nio.charset.Charset charset) {
+        if (StringKit.isEmpty(data)) {
+            return StringKit.toStringOrNull(data);
+        }
+        return StringKit.toString(decode(data), charset);
+    }
+
+    /**
+     * Decodes a hexadecimal character array into a string.
+     *
+     * @param data    The hexadecimal character array to decode.
+     * @param charset The character set to use.
+     * @return The decoded string.
+     * @throws InternalException if the source hexadecimal character array has an odd length.
+     */
+    public static String decodeString(final char[] data, final java.nio.charset.Charset charset) {
+        return StringKit.toString(decode(data), charset);
+    }
+
+    /**
      * Encodes a byte array into a hexadecimal character array (lowercase).
      *
      * @param data The byte array to encode.
@@ -121,66 +181,6 @@ public class Hex {
      */
     public static String encodeString(final CharSequence data, final java.nio.charset.Charset charset) {
         return encodeString(ByteKit.toBytes(data, charset), true);
-    }
-
-    /**
-     * Decodes a hexadecimal character sequence into a byte array. The decoder is case-insensitive.
-     *
-     * @param data The hexadecimal string to decode.
-     * @return A byte array.
-     * @throws InternalException if the source hexadecimal character sequence has an odd length.
-     */
-    public static byte[] decode(final CharSequence data) {
-        return Base16Provider.CODEC_LOWER.decode(data);
-    }
-
-    /**
-     * Decodes a hexadecimal character array into a byte array. The decoder is case-insensitive.
-     *
-     * @param data The hexadecimal character array to decode.
-     * @return A byte array.
-     * @throws InternalException if the source hexadecimal character array has an odd length.
-     */
-    public static byte[] decode(final char[] data) {
-        return decode(String.valueOf(data));
-    }
-
-    /**
-     * Decodes a hexadecimal string into a string using the default UTF-8 charset.
-     *
-     * @param data The hexadecimal string to decode.
-     * @return The decoded string.
-     * @throws InternalException if the source hexadecimal character sequence has an odd length.
-     */
-    public static String decodeString(final CharSequence data) {
-        return decodeString(data, Charset.UTF_8);
-    }
-
-    /**
-     * Decodes a hexadecimal string into a string.
-     *
-     * @param data    The hexadecimal string to decode.
-     * @param charset The character set to use.
-     * @return The decoded string.
-     * @throws InternalException if the source hexadecimal character sequence has an odd length.
-     */
-    public static String decodeString(final CharSequence data, final java.nio.charset.Charset charset) {
-        if (StringKit.isEmpty(data)) {
-            return StringKit.toStringOrNull(data);
-        }
-        return StringKit.toString(decode(data), charset);
-    }
-
-    /**
-     * Decodes a hexadecimal character array into a string.
-     *
-     * @param data    The hexadecimal character array to decode.
-     * @param charset The character set to use.
-     * @return The decoded string.
-     * @throws InternalException if the source hexadecimal character array has an odd length.
-     */
-    public static String decodeString(final char[] data, final java.nio.charset.Charset charset) {
-        return StringKit.toString(decode(data), charset);
     }
 
 }

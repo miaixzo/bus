@@ -117,6 +117,37 @@ public class StreamExtractor implements Extractor {
     }
 
     /**
+     * Closes this extractor and releases any system resources.
+     * <p>
+     * Closes the archive stream and releases any associated resources. This method suppresses any exceptions that may
+     * occur.
+     * </p>
+     */
+    @Override
+    public void close() {
+        IoKit.closeQuietly(this.in);
+    }
+
+    /**
+     * Extracts (decompresses) to the specified directory. The stream is automatically closed after completion. This
+     * method can only be called once.
+     *
+     * @param targetDir The target directory.
+     * @param predicate A filter for extracted files, used to specify which files to extract. null means no filtering.
+     *                  Extracts when {@link PredicateX#test(Object)} is {@code true}.
+     */
+    @Override
+    public void extract(final File targetDir, final PredicateX<ArchiveEntry> predicate) {
+        try {
+            extractInternal(targetDir, predicate);
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        } finally {
+            close();
+        }
+    }
+
+    /**
      * Gets an InputStream for the first matching archive entry.
      * <p>
      * Retrieves an input stream for the first archive entry matching the given predicate. The returned stream is the
@@ -150,25 +181,6 @@ public class StreamExtractor implements Extractor {
     }
 
     /**
-     * Extracts (decompresses) to the specified directory. The stream is automatically closed after completion. This
-     * method can only be called once.
-     *
-     * @param targetDir The target directory.
-     * @param predicate A filter for extracted files, used to specify which files to extract. null means no filtering.
-     *                  Extracts when {@link PredicateX#test(Object)} is {@code true}.
-     */
-    @Override
-    public void extract(final File targetDir, final PredicateX<ArchiveEntry> predicate) {
-        try {
-            extractInternal(targetDir, predicate);
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        } finally {
-            close();
-        }
-    }
-
-    /**
      * Extracts (decompresses) to the specified directory.
      *
      * @param targetDir The target directory.
@@ -198,18 +210,6 @@ public class StreamExtractor implements Extractor {
                 FileKit.copy(in, outItemFile);
             }
         }
-    }
-
-    /**
-     * Closes this extractor and releases any system resources.
-     * <p>
-     * Closes the archive stream and releases any associated resources. This method suppresses any exceptions that may
-     * occur.
-     * </p>
-     */
-    @Override
-    public void close() {
-        IoKit.closeQuietly(this.in);
     }
 
 }

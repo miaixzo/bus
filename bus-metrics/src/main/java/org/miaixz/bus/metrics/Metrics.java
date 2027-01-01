@@ -60,6 +60,7 @@ public class Metrics {
      * Initial facade state before a provider is resolved or installed.
      */
     private static final State EMPTY = new State(Mode.EMPTY, null, null, null);
+
     /**
      * Atomically managed provider and lease ownership state.
      */
@@ -70,6 +71,31 @@ public class Metrics {
      */
     public Metrics() {
         // No initialization required.
+    }
+
+    /**
+     * Returns a {@link Counter} for the given name and tags.
+     *
+     * @param name   metric name
+     * @param kvTags alternating key-value tag pairs
+     * @return counter instance
+     */
+    public static Counter counter(String name, String... kvTags) {
+        return getProvider().counter(name, tags(kvTags));
+    }
+
+    /**
+     * Registers a pull-based {@link Gauge} backed by a state object.
+     *
+     * @param name   metric name
+     * @param obj    state object to sample
+     * @param fn     function extracting a double from the state object
+     * @param kvTags alternating key-value tag pairs
+     * @param <T>    type of the state object
+     * @return gauge instance
+     */
+    public static <T> Gauge gauge(String name, T obj, ToDoubleFunction<T> fn, String... kvTags) {
+        return getProvider().gauge(name, obj, fn, tags(kvTags));
     }
 
     /**
@@ -98,22 +124,14 @@ public class Metrics {
     }
 
     /**
-     * Override the provider. Typically called by Spring auto-configuration.
+     * Returns a {@link Histogram} for the given name and tags.
      *
-     * @param provider metrics provider
+     * @param name   metric name
+     * @param kvTags alternating key-value tag pairs
+     * @return histogram instance
      */
-    public static void setProvider(Provider provider) {
-        Logger.info(
-                true,
-                "Metrics",
-                "Metrics provider override started: providerClass={}",
-                null == provider ? null : provider.getClass().getName());
-        STATE.set(provider == null ? EMPTY : new State(Mode.EXPLICIT, provider, null, null));
-        Logger.info(
-                false,
-                "Metrics",
-                "Metrics provider override finished: providerClass={}",
-                null == provider ? null : provider.getClass().getName());
+    public static Histogram histogram(String name, String... kvTags) {
+        return getProvider().histogram(name, tags(kvTags));
     }
 
     /**
@@ -157,30 +175,82 @@ public class Metrics {
     }
 
     /**
-     * Restores the state captured by a provider lease when ownership still matches.
+     * Returns an {@link LlmTimer} for recording LLM call metrics (TTFT, ITL, tokens, cost).
      *
-     * @param owner      lease owner identity
-     * @param provider   leased provider
-     * @param leaseToken unique lease token
-     * @param previous   state captured before installation
+     * @param name   metric name prefix
+     * @param kvTags alternating key-value tag pairs
+     * @return LLM timer instance
      */
-    private static void restoreLease(Object owner, Provider provider, Object leaseToken, State previous) {
-        while (true) {
-            State current = STATE.get();
-            if (current.mode != Mode.LEASED || current.owner != owner || current.provider != provider
-                    || current.leaseToken != leaseToken) {
-                return;
-            }
-            if (STATE.compareAndSet(current, previous)) {
-                Logger.info(
-                        false,
-                        "Metrics",
-                        "Metrics provider lease restored previous state: providerClass={}, restoredState={}",
-                        provider.getClass().getName(),
-                        previous.mode);
-                return;
-            }
-        }
+    public static LlmTimer llmTimer(String name, String... kvTags) {
+        return getProvider().llmTimer(name, tags(kvTags));
+    }
+
+    /**
+     * Returns a {@link Meter} (EWMA rate) for the given name and tags.
+     *
+     * @param name   metric name
+     * @param kvTags alternating key-value tag pairs
+     * @return meter instance
+     */
+    public static Meter meter(String name, String... kvTags) {
+        return getProvider().meter(name, tags(kvTags));
+    }
+
+    /**
+     * Connects standard Bus errors to the active metrics provider. Terminal failures and failed attempts use separate
+     * counter names and stable component, operation and error type tags.
+     *
+     * @return subscription to close before shutting down the metrics integration
+     */
+    public static ErrorBoundary.Subscription observeErrors() {
+        return ErrorBoundary.subscribeStandard(
+                event -> counter(
+                        event.terminal() ? "bus.errors.failures" : "bus.errors.attempts",
+                        "component",
+                        event.context().listener(),
+                        "operation",
+                        event.context().protocol(),
+                        "error.type",
+                        event.type().id()).increment());
+    }
+
+    /**
+     * Returns a {@link RatePair} tracking success and error rates.
+     *
+     * @param name   metric name
+     * @param kvTags alternating key-value tag pairs
+     * @return rate pair instance
+     */
+    public static RatePair ratePair(String name, String... kvTags) {
+        return getProvider().ratePair(name, tags(kvTags));
+    }
+
+    /**
+     * Override the provider. Typically called by Spring auto-configuration.
+     *
+     * @param provider metrics provider
+     */
+    public static void setProvider(Provider provider) {
+        Logger.info(
+                true,
+                "Metrics",
+                "Metrics provider override started: providerClass={}",
+                null == provider ? null : provider.getClass().getName());
+        STATE.set(provider == null ? EMPTY : new State(Mode.EXPLICIT, provider, null, null));
+        Logger.info(
+                false,
+                "Metrics",
+                "Metrics provider override finished: providerClass={}",
+                null == provider ? null : provider.getClass().getName());
+    }
+
+    /**
+     * Returns the {@link SloTracker} from the active provider.
+     *
+     * @return SLO tracker instance
+     */
+    public static SloTracker slo() {
+        return getProvider().sloTracker();
     }
 
     /**
@@ -210,71 +280,6 @@ public class Metrics {
     }
 
     /**
-     * Returns a {@link Counter} for the given name and tags.
-     *
-     * @param name   metric name
-     * @param kvTags alternating key-value tag pairs
-     * @return counter instance
-     */
-    public static Counter counter(String name, String... kvTags) {
-        return getProvider().counter(name, tags(kvTags));
-    }
-
-    /**
-     * Connects standard Bus errors to the active metrics provider. Terminal failures and failed attempts use separate
-     * counter names and stable component, operation and error type tags.
-     *
-     * @return subscription to close before shutting down the metrics integration
-     */
-    public static ErrorBoundary.Subscription observeErrors() {
-        return ErrorBoundary.subscribeStandard(
-                event -> counter(
-                        event.terminal() ? "bus.errors.failures" : "bus.errors.attempts",
-                        "component",
-                        event.context().listener(),
-                        "operation",
-                        event.context().protocol(),
-                        "error.type",
-                        event.type().id()).increment());
-    }
-
-    /**
-     * Returns a {@link Meter} (EWMA rate) for the given name and tags.
-     *
-     * @param name   metric name
-     * @param kvTags alternating key-value tag pairs
-     * @return meter instance
-     */
-    public static Meter meter(String name, String... kvTags) {
-        return getProvider().meter(name, tags(kvTags));
-    }
-
-    /**
-     * Returns a {@link RatePair} tracking success and error rates.
-     *
-     * @param name   metric name
-     * @param kvTags alternating key-value tag pairs
-     * @return rate pair instance
-     */
-    public static RatePair ratePair(String name, String... kvTags) {
-        return getProvider().ratePair(name, tags(kvTags));
-    }
-
-    /**
-     * Registers a pull-based {@link Gauge} backed by a state object.
-     *
-     * @param name   metric name
-     * @param obj    state object to sample
-     * @param fn     function extracting a double from the state object
-     * @param kvTags alternating key-value tag pairs
-     * @param <T>    type of the state object
-     * @return gauge instance
-     */
-    public static <T> Gauge gauge(String name, T obj, ToDoubleFunction<T> fn, String... kvTags) {
-        return getProvider().gauge(name, obj, fn, tags(kvTags));
-    }
-
-    /**
      * Returns a {@link Timer} for the given name and tags.
      *
      * @param name   metric name
@@ -286,40 +291,45 @@ public class Metrics {
     }
 
     /**
-     * Returns a {@link Histogram} for the given name and tags.
+     * Restores the state captured by a provider lease when ownership still matches.
      *
-     * @param name   metric name
-     * @param kvTags alternating key-value tag pairs
-     * @return histogram instance
+     * @param owner      lease owner identity
+     * @param provider   leased provider
+     * @param leaseToken unique lease token
+     * @param previous   state captured before installation
      */
-    public static Histogram histogram(String name, String... kvTags) {
-        return getProvider().histogram(name, tags(kvTags));
+    private static void restoreLease(Object owner, Provider provider, Object leaseToken, State previous) {
+        while (true) {
+            State current = STATE.get();
+            if (current.mode != Mode.LEASED || current.owner != owner || current.provider != provider
+                    || current.leaseToken != leaseToken) {
+                return;
+            }
+            if (STATE.compareAndSet(current, previous)) {
+                Logger.info(
+                        false,
+                        "Metrics",
+                        "Metrics provider lease restored previous state: providerClass={}, restoredState={}",
+                        provider.getClass().getName(),
+                        previous.mode);
+                return;
+            }
+        }
     }
 
     /**
-     * Returns an {@link LlmTimer} for recording LLM call metrics (TTFT, ITL, tokens, cost).
+     * Immutable provider facade state.
      *
-     * @param name   metric name prefix
-     * @param kvTags alternating key-value tag pairs
-     * @return LLM timer instance
+     * @param mode       ownership mode
+     * @param provider   active provider, or {@code null}
+     * @param owner      lease owner, or {@code null}
+     * @param leaseToken unique lease token, or {@code null}
      */
-    public static LlmTimer llmTimer(String name, String... kvTags) {
-        return getProvider().llmTimer(name, tags(kvTags));
-    }
-
-    /**
-     * Returns the {@link SloTracker} from the active provider.
-     *
-     * @return SLO tracker instance
-     */
-    public static SloTracker slo() {
-        return getProvider().sloTracker();
+    private record State(Mode mode, Provider provider, Object owner, Object leaseToken) {
     }
 
     /**
      * Provider facade ownership modes.
-     *
-     * @author Kimi Liu
      */
     private enum Mode {
         /**
@@ -338,18 +348,6 @@ public class Metrics {
          * Provider is temporarily owned by a reversible runtime lease.
          */
         LEASED
-    }
-
-    /**
-     * Immutable provider facade state.
-     *
-     * @param mode       ownership mode
-     * @param provider   active provider, or {@code null}
-     * @param owner      lease owner, or {@code null}
-     * @param leaseToken unique lease token, or {@code null}
-     * @author Kimi Liu
-     */
-    private record State(Mode mode, Provider provider, Object owner, Object leaseToken) {
     }
 
 }

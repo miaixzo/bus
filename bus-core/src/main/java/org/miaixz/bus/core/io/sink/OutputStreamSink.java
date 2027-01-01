@@ -64,6 +64,46 @@ public class OutputStreamSink implements Sink {
     }
 
     /**
+     * Closes the output stream.
+     *
+     * @throws IOException if an I/O error occurs
+     */
+    @Override
+    public void close() throws IOException {
+        outputStream.close();
+    }
+
+    /**
+     * Flushes the output stream.
+     *
+     * @throws IOException if an I/O error occurs
+     */
+    @Override
+    public void flush() throws IOException {
+        outputStream.flush();
+    }
+
+    /**
+     * Returns the timeout for this sink.
+     *
+     * @return the timeout
+     */
+    @Override
+    public Timeout timeout() {
+        return timeout;
+    }
+
+    /**
+     * Returns a readable description of this sink.
+     *
+     * @return the sink description
+     */
+    @Override
+    public String toString() {
+        return "sink(" + outputStream + Symbol.PARENTHESE_RIGHT;
+    }
+
+    /**
      * Writes bytes from {@code source} to the output stream without creating intermediate byte arrays.
      *
      * @param source    the source buffer
@@ -91,46 +131,6 @@ public class OutputStreamSink implements Sink {
                 SegmentAllocator.release(head);
             }
         }
-    }
-
-    /**
-     * Flushes the output stream.
-     *
-     * @throws IOException if an I/O error occurs
-     */
-    @Override
-    public void flush() throws IOException {
-        outputStream.flush();
-    }
-
-    /**
-     * Closes the output stream.
-     *
-     * @throws IOException if an I/O error occurs
-     */
-    @Override
-    public void close() throws IOException {
-        outputStream.close();
-    }
-
-    /**
-     * Returns the timeout for this sink.
-     *
-     * @return the timeout
-     */
-    @Override
-    public Timeout timeout() {
-        return timeout;
-    }
-
-    /**
-     * Returns a readable description of this sink.
-     *
-     * @return the sink description
-     */
-    @Override
-    public String toString() {
-        return "sink(" + outputStream + Symbol.PARENTHESE_RIGHT;
     }
 
 }

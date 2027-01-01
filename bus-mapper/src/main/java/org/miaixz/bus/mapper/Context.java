@@ -26,7 +26,9 @@ import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.mapper.feature.affix.AffixRuleConfig;
 import org.miaixz.bus.mapper.feature.affix.AffixValueProvider;
 import org.miaixz.bus.mapper.feature.audit.AuditConfig;
@@ -93,28 +95,19 @@ public class Context extends org.miaixz.bus.core.Context {
     }
 
     /**
+     * Clear mapper configuration for current thread.
+     */
+    public static void clearMapperConfig() {
+        MAPPER_CONFIG.remove();
+    }
+
+    /**
      * Get mapper configuration for current thread.
      *
      * @return the mapper configuration, or null if not set
      */
     public static MapperConfig getMapperConfig() {
         return MAPPER_CONFIG.get();
-    }
-
-    /**
-     * Set mapper configuration for current thread.
-     *
-     * @param config the mapper configuration
-     */
-    public static void setMapperConfig(MapperConfig config) {
-        MAPPER_CONFIG.set(config);
-    }
-
-    /**
-     * Clear mapper configuration for current thread.
-     */
-    public static void clearMapperConfig() {
-        MAPPER_CONFIG.remove();
     }
 
     /**
@@ -145,11 +138,11 @@ public class Context extends org.miaixz.bus.core.Context {
      * @param config   the mapper configuration
      * @param runnable the operation to execute
      */
-    public static void runWith(MapperConfig config, Runnable runnable) {
+    public static void runWith(MapperConfig config, RunnableX runnable) {
         MapperConfig original = getMapperConfig();
         try {
             setMapperConfig(config);
-            runnable.run();
+            FunctionKit.runUnwrapped(runnable);
         } finally {
             if (original != null) {
                 setMapperConfig(original);
@@ -157,6 +150,78 @@ public class Context extends org.miaixz.bus.core.Context {
                 clearMapperConfig();
             }
         }
+    }
+
+    /**
+     * Sets table prefix and suffix values for the current thread.
+     *
+     * @param prefix       table prefix
+     * @param suffix       table suffix
+     * @param ignoreTables logical tables excluded from affix handling
+     */
+    public static void setAffix(String prefix, String suffix, String... ignoreTables) {
+        List<String> ignore = ignoreTables == null ? Collections.emptyList() : Arrays.asList(ignoreTables);
+        setAffix(prefix, ignore, suffix, ignore);
+    }
+
+    /**
+     * Sets independent prefix and suffix rules for the current thread.
+     *
+     * @param prefix       table prefix
+     * @param prefixIgnore logical tables excluded only from prefix handling
+     * @param suffix       table suffix
+     * @param suffixIgnore logical tables excluded only from suffix handling
+     */
+    public static void setAffix(String prefix, List<String> prefixIgnore, String suffix, List<String> suffixIgnore) {
+        MapperConfig config = getMapperConfig();
+        if (config == null) {
+            config = new MapperConfig();
+            setMapperConfig(config);
+        }
+        AffixValueProvider provider = new AffixValueProvider() {
+
+            /**
+             * Returns the configured table-name prefix.
+             *
+             * @return the table-name prefix
+             */
+            @Override
+            public String getPrefix() {
+                return prefix;
+            }
+
+            /**
+             * Returns the configured table-name suffix.
+             *
+             * @return the table-name suffix
+             */
+            @Override
+            public String getSuffix() {
+                return suffix;
+            }
+
+        };
+        config.setAffix(
+                AffixRuleConfig.builder().provider(provider).prefixIgnore(prefixIgnore).suffixIgnore(suffixIgnore)
+                        .build());
+
+        TenantConfig tenantConfig = config.getTenant();
+        if (tenantConfig != null) {
+            config.setTenant(
+                    TenantConfig.builder().mode(tenantConfig.getMode()).column(tenantConfig.getColumn())
+                            .ignore(tenantConfig.getIgnore()).ignoreMappers(tenantConfig.getIgnoreMappers())
+                            .affixPrefix(prefix).affixSuffix(suffix).enableSqlCache(tenantConfig.isEnableSqlCache())
+                            .required(tenantConfig.isRequired()).provider(tenantConfig.getProvider()).build());
+        }
+    }
+
+    /**
+     * Set mapper configuration for current thread.
+     *
+     * @param config the mapper configuration
+     */
+    public static void setMapperConfig(MapperConfig config) {
+        MAPPER_CONFIG.set(config);
     }
 
     /**
@@ -189,62 +254,7 @@ public class Context extends org.miaixz.bus.core.Context {
     }
 
     /**
-     * Sets table prefix and suffix values for the current thread.
-     *
-     * @param prefix       table prefix
-     * @param suffix       table suffix
-     * @param ignoreTables logical tables excluded from affix handling
-     */
-    public static void setAffix(String prefix, String suffix, String... ignoreTables) {
-        List<String> ignore = ignoreTables == null ? Collections.emptyList() : Arrays.asList(ignoreTables);
-        setAffix(prefix, ignore, suffix, ignore);
-    }
-
-    /**
-     * Sets independent prefix and suffix rules for the current thread.
-     *
-     * @param prefix       table prefix
-     * @param prefixIgnore logical tables excluded only from prefix handling
-     * @param suffix       table suffix
-     * @param suffixIgnore logical tables excluded only from suffix handling
-     */
-    public static void setAffix(String prefix, List<String> prefixIgnore, String suffix, List<String> suffixIgnore) {
-        MapperConfig config = getMapperConfig();
-        if (config == null) {
-            config = new MapperConfig();
-            setMapperConfig(config);
-        }
-        AffixValueProvider provider = new AffixValueProvider() {
-
-            @Override
-            public String getPrefix() {
-                return prefix;
-            }
-
-            @Override
-            public String getSuffix() {
-                return suffix;
-            }
-
-        };
-        config.setAffix(
-                AffixRuleConfig.builder().provider(provider).prefixIgnore(prefixIgnore).suffixIgnore(suffixIgnore)
-                        .build());
-
-        TenantConfig tenantConfig = config.getTenant();
-        if (tenantConfig != null) {
-            config.setTenant(
-                    TenantConfig.builder().mode(tenantConfig.getMode()).column(tenantConfig.getColumn())
-                            .ignore(tenantConfig.getIgnore()).ignoreMappers(tenantConfig.getIgnoreMappers())
-                            .affixPrefix(prefix).affixSuffix(suffix).enableSqlCache(tenantConfig.isEnableSqlCache())
-                            .required(tenantConfig.isRequired()).provider(tenantConfig.getProvider()).build());
-        }
-    }
-
-    /**
      * Unified mapper configuration holder.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter
@@ -293,8 +303,6 @@ public class Context extends org.miaixz.bus.core.Context {
 
         /**
          * Fluent builder for MapperConfig.
-         *
-         * @author Kimi Liu
          */
         public static class Builder {
 
@@ -311,13 +319,13 @@ public class Context extends org.miaixz.bus.core.Context {
             }
 
             /**
-             * Configure tenant settings.
+             * Configures prefix and suffix rewrite rules.
              *
-             * @param tenant the tenant configuration
+             * @param affix affix rule configuration
              * @return this builder
              */
-            public Builder tenant(TenantConfig tenant) {
-                config.setTenant(tenant);
+            public Builder affix(AffixRuleConfig affix) {
+                config.setAffix(affix);
                 return this;
             }
 
@@ -333,6 +341,15 @@ public class Context extends org.miaixz.bus.core.Context {
             }
 
             /**
+             * Build the configuration.
+             *
+             * @return the mapper configuration
+             */
+            public MapperConfig build() {
+                return config;
+            }
+
+            /**
              * Configure populate settings.
              *
              * @param populate the populate configuration
@@ -340,6 +357,17 @@ public class Context extends org.miaixz.bus.core.Context {
              */
             public Builder populate(PopulateConfig populate) {
                 config.setPopulate(populate);
+                return this;
+            }
+
+            /**
+             * Configure tenant settings.
+             *
+             * @param tenant the tenant configuration
+             * @return this builder
+             */
+            public Builder tenant(TenantConfig tenant) {
+                config.setTenant(tenant);
                 return this;
             }
 
@@ -352,26 +380,6 @@ public class Context extends org.miaixz.bus.core.Context {
             public Builder visible(VisibleConfig visible) {
                 config.setVisible(visible);
                 return this;
-            }
-
-            /**
-             * Configures prefix and suffix rewrite rules.
-             *
-             * @param affix affix rule configuration
-             * @return this builder
-             */
-            public Builder affix(AffixRuleConfig affix) {
-                config.setAffix(affix);
-                return this;
-            }
-
-            /**
-             * Build the configuration.
-             *
-             * @return the mapper configuration
-             */
-            public MapperConfig build() {
-                return config;
             }
 
         }

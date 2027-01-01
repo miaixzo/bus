@@ -103,19 +103,6 @@ public class OAuth2Client {
     }
 
     /**
-     * Creates a completed rejection for an operation whose endpoint is absent from the compiled Source.
-     *
-     * @param description safe missing-capability description
-     * @param <T>         operation success type
-     * @return completed rejected outcome
-     */
-    private static <T> CompletionStage<Outcome<T>> unavailable(final String description) {
-        return CompletableFuture.completedFuture(
-                Outcome.rejected(
-                        new Outcome.Failure(ErrorCode._404, description, new JsonValue.ObjectValue(Map.of()))));
-    }
-
-    /**
      * Builds the standard authorization request URL for the user agent.
      *
      * @param request standard authorization request
@@ -131,18 +118,35 @@ public class OAuth2Client {
     }
 
     /**
-     * Executes any supported grant at the standard token endpoint.
+     * Obtains device and user codes according to RFC 8628.
      *
-     * @param request standard token request
+     * @param request standard device authorization request
      * @param context immutable invocation context
      * @param timeout shared end-to-end timeout
-     * @return stage containing a standard token response or framework failure
+     * @return stage containing a standard device authorization response or framework failure
      */
-    public CompletionStage<Outcome<TokenEndpointResponse>> token(
-            final TokenRequest request,
+    public CompletionStage<Outcome<DeviceAuthorizationResponse>> deviceAuthorization(
+            final DeviceAuthorizationRequest request,
             final Context context,
             final Timeout timeout) {
-        return tokenClient.token(request, context, timeout);
+        final DeviceAuthorizationClient client = deviceAuthorizationClient.getOrNull();
+        return client == null ? unavailable("OAuth 2.x device authorization capability is not configured")
+                : client.deviceAuthorization(request, context, timeout);
+    }
+
+    /**
+     * Retrieves RFC 8414 authorization server metadata.
+     *
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return stage containing standard authorization server metadata or framework failure
+     */
+    public CompletionStage<Outcome<AuthorizationServerMetadata>> discover(
+            final Context context,
+            final Timeout timeout) {
+        final AuthorizationServerMetadataClient client = metadataClient.getOrNull();
+        return client == null ? unavailable("OAuth 2.x metadata capability is not configured")
+                : client.metadata(context, timeout);
     }
 
     /**
@@ -180,35 +184,31 @@ public class OAuth2Client {
     }
 
     /**
-     * Obtains device and user codes according to RFC 8628.
+     * Executes any supported grant at the standard token endpoint.
      *
-     * @param request standard device authorization request
+     * @param request standard token request
      * @param context immutable invocation context
      * @param timeout shared end-to-end timeout
-     * @return stage containing a standard device authorization response or framework failure
+     * @return stage containing a standard token response or framework failure
      */
-    public CompletionStage<Outcome<DeviceAuthorizationResponse>> deviceAuthorization(
-            final DeviceAuthorizationRequest request,
+    public CompletionStage<Outcome<TokenEndpointResponse>> token(
+            final TokenRequest request,
             final Context context,
             final Timeout timeout) {
-        final DeviceAuthorizationClient client = deviceAuthorizationClient.getOrNull();
-        return client == null ? unavailable("OAuth 2.x device authorization capability is not configured")
-                : client.deviceAuthorization(request, context, timeout);
+        return tokenClient.token(request, context, timeout);
     }
 
     /**
-     * Retrieves RFC 8414 authorization server metadata.
+     * Creates a completed rejection for an operation whose endpoint is absent from the compiled Source.
      *
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return stage containing standard authorization server metadata or framework failure
+     * @param description safe missing-capability description
+     * @param <T>         operation success type
+     * @return completed rejected outcome
      */
-    public CompletionStage<Outcome<AuthorizationServerMetadata>> discover(
-            final Context context,
-            final Timeout timeout) {
-        final AuthorizationServerMetadataClient client = metadataClient.getOrNull();
-        return client == null ? unavailable("OAuth 2.x metadata capability is not configured")
-                : client.metadata(context, timeout);
+    private static <T> CompletionStage<Outcome<T>> unavailable(final String description) {
+        return CompletableFuture.completedFuture(
+                Outcome.rejected(
+                        new Outcome.Failure(ErrorCode._404, description, new JsonValue.ObjectValue(Map.of()))));
     }
 
 }

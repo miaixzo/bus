@@ -104,17 +104,7 @@ public class Region {
     }
 
     /**
-     * Generates the or validate ID.
-     *
-     * @param id the ID.
-     * @return the operation result.
-     */
-    private static String generateOrValidateId(String id) {
-        return StringKit.hasText(id) ? id.trim() : UUID.randomUUID().toString();
-    }
-
-    /**
-     * Builds the segment list.
+     * Builds a mutable list of root segments, including when the input is empty.
      *
      * @param binary the binary.
      * @return the operation result.
@@ -124,7 +114,7 @@ public class Region {
     }
 
     /**
-     * Builds the segment list.
+     * Builds a mutable list of root segments, including when the input is empty.
      *
      * @param binary the binary.
      * @param offset the offset.
@@ -132,7 +122,7 @@ public class Region {
      */
     public static List<Segment> buildSegmentList(PlanarImage binary, Point offset) {
         if (binary == null) {
-            return List.of();
+            return new ArrayList<>();
         }
         var contours = new ArrayList<MatOfPoint>();
         var hierarchy = new Mat();
@@ -146,25 +136,14 @@ public class Region {
     }
 
     /**
-     * Finds the contours.
+     * Builds a mutable list of root segments, including when the input is empty.
      *
-     * @param binary    the binary.
      * @param contours  the contours.
      * @param hierarchy the hierarchy.
-     * @param offset    the offset.
+     * @return the operation result.
      */
-    private static void findContours(PlanarImage binary, List<MatOfPoint> contours, Mat hierarchy, Point offset) {
-        if (offset == null) {
-            Imgproc.findContours(binary.toMat(), contours, hierarchy, Imgproc.RETR_TREE, Imgproc.CHAIN_APPROX_SIMPLE);
-        } else {
-            Imgproc.findContours(
-                    binary.toMat(),
-                    contours,
-                    hierarchy,
-                    Imgproc.RETR_TREE,
-                    Imgproc.CHAIN_APPROX_SIMPLE,
-                    offset);
-        }
+    public static List<Segment> buildSegmentList(List<MatOfPoint> contours, Mat hierarchy) {
+        return buildSegmentListFromContours(contours, hierarchy);
     }
 
     /**
@@ -179,14 +158,120 @@ public class Region {
     }
 
     /**
-     * Builds the segment list.
+     * Executes the equals operation.
      *
-     * @param contours  the contours.
-     * @param hierarchy the hierarchy.
-     * @return the operation result.
+     * @param obj the obj.
+     * @return true if the equals condition is true; otherwise false.
      */
-    public static List<Segment> buildSegmentList(List<MatOfPoint> contours, Mat hierarchy) {
-        return buildSegmentListFromContours(contours, hierarchy);
+    @Override
+    public boolean equals(Object obj) {
+        return this == obj || (obj instanceof Region other && Objects.equals(id, other.id)
+                && numberOfPixels == other.numberOfPixels && Objects.equals(segmentList, other.segmentList)
+                && Objects.equals(attributes, other.attributes));
+    }
+
+    /**
+     * Returns the area.
+     *
+     * @return the area.
+     */
+    public double getArea() {
+        return hasValidPixelCount() ? numberOfPixels : Math.round(calculateArea(segmentList, 0));
+    }
+
+    /**
+     * Returns the attributes.
+     *
+     * @return the attributes.
+     */
+    public RegionAttributes getAttributes() {
+        return attributes;
+    }
+
+    /**
+     * Returns the ID.
+     *
+     * @return the ID.
+     */
+    public String getId() {
+        return id;
+    }
+
+    /**
+     * Returns the number of pixels.
+     *
+     * @return the number of pixels.
+     */
+    public long getNumberOfPixels() {
+        return numberOfPixels;
+    }
+
+    /**
+     * Returns the segment list.
+     *
+     * @return the segment list.
+     */
+    public List<Segment> getSegmentList() {
+        return Collections.unmodifiableList(segmentList);
+    }
+
+    /**
+     * Checks whether the hash code condition is true.
+     *
+     * @return true if the hash code condition is true; otherwise false.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(id, numberOfPixels, segmentList, attributes);
+    }
+
+    /**
+     * Checks whether the valid pixel count condition is true.
+     *
+     * @return true if the valid pixel count condition is true; otherwise false.
+     */
+    public boolean hasValidPixelCount() {
+        return numberOfPixels > UNINITIALIZED_PIXEL_COUNT;
+    }
+
+    /**
+     * Sets the attributes.
+     *
+     * @param attributes the attributes.
+     */
+    public void setAttributes(RegionAttributes attributes) {
+        this.attributes = attributes;
+    }
+
+    /**
+     * Sets the segment list.
+     *
+     * @param segmentList the segment list.
+     */
+    public void setSegmentList(List<Segment> segmentList) {
+        setSegmentList(segmentList, UNINITIALIZED_PIXEL_COUNT);
+    }
+
+    /**
+     * Sets the segment list.
+     *
+     * @param segmentList    the segment list.
+     * @param numberOfPixels the number of pixels.
+     */
+    public void setSegmentList(List<Segment> segmentList, long numberOfPixels) {
+        this.segmentList = segmentList != null ? new ArrayList<>(segmentList) : new ArrayList<>();
+        this.numberOfPixels = numberOfPixels > 0 ? numberOfPixels : UNINITIALIZED_PIXEL_COUNT;
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    @Override
+    public String toString() {
+        return "Region{id='%s', segments=%d, pixels=%d, hasAttributes=%s}"
+                .formatted(id, segmentList.size(), numberOfPixels, attributes != null);
     }
 
     /**
@@ -198,7 +283,7 @@ public class Region {
      */
     private static List<Segment> buildSegmentListFromContours(List<? extends Mat> contours, Mat hierarchy) {
         if (contours == null || hierarchy == null || contours.isEmpty()) {
-            return List.of();
+            return new ArrayList<>();
         }
         int count = contours.size();
         if (CvType.depth(hierarchy.type()) != CvType.CV_32S || hierarchy.total() * hierarchy.channels() < 4L * count) {
@@ -251,6 +336,38 @@ public class Region {
     }
 
     /**
+     * Finds the contours.
+     *
+     * @param binary    the binary.
+     * @param contours  the contours.
+     * @param hierarchy the hierarchy.
+     * @param offset    the offset.
+     */
+    private static void findContours(PlanarImage binary, List<MatOfPoint> contours, Mat hierarchy, Point offset) {
+        if (offset == null) {
+            Imgproc.findContours(binary.toMat(), contours, hierarchy, Imgproc.RETR_TREE, Imgproc.CHAIN_APPROX_SIMPLE);
+        } else {
+            Imgproc.findContours(
+                    binary.toMat(),
+                    contours,
+                    hierarchy,
+                    Imgproc.RETR_TREE,
+                    Imgproc.CHAIN_APPROX_SIMPLE,
+                    offset);
+        }
+    }
+
+    /**
+     * Generates the or validate ID.
+     *
+     * @param id the ID.
+     * @return the operation result.
+     */
+    private static String generateOrValidateId(String id) {
+        return StringKit.hasText(id) ? id.trim() : UUID.randomUUID().toString();
+    }
+
+    /**
      * Executes the polygon area operation.
      *
      * @param segment the segment.
@@ -267,123 +384,6 @@ public class Region {
             previous = current;
         }
         return Math.abs(area) / 2.0;
-    }
-
-    /**
-     * Returns the ID.
-     *
-     * @return the ID.
-     */
-    public String getId() {
-        return id;
-    }
-
-    /**
-     * Returns the segment list.
-     *
-     * @return the segment list.
-     */
-    public List<Segment> getSegmentList() {
-        return Collections.unmodifiableList(segmentList);
-    }
-
-    /**
-     * Sets the segment list.
-     *
-     * @param segmentList the segment list.
-     */
-    public void setSegmentList(List<Segment> segmentList) {
-        setSegmentList(segmentList, UNINITIALIZED_PIXEL_COUNT);
-    }
-
-    /**
-     * Sets the segment list.
-     *
-     * @param segmentList    the segment list.
-     * @param numberOfPixels the number of pixels.
-     */
-    public void setSegmentList(List<Segment> segmentList, long numberOfPixels) {
-        this.segmentList = segmentList != null ? new ArrayList<>(segmentList) : new ArrayList<>();
-        this.numberOfPixels = numberOfPixels > 0 ? numberOfPixels : UNINITIALIZED_PIXEL_COUNT;
-    }
-
-    /**
-     * Returns the attributes.
-     *
-     * @return the attributes.
-     */
-    public RegionAttributes getAttributes() {
-        return attributes;
-    }
-
-    /**
-     * Sets the attributes.
-     *
-     * @param attributes the attributes.
-     */
-    public void setAttributes(RegionAttributes attributes) {
-        this.attributes = attributes;
-    }
-
-    /**
-     * Returns the number of pixels.
-     *
-     * @return the number of pixels.
-     */
-    public long getNumberOfPixels() {
-        return numberOfPixels;
-    }
-
-    /**
-     * Checks whether the valid pixel count condition is true.
-     *
-     * @return true if the valid pixel count condition is true; otherwise false.
-     */
-    public boolean hasValidPixelCount() {
-        return numberOfPixels > UNINITIALIZED_PIXEL_COUNT;
-    }
-
-    /**
-     * Returns the area.
-     *
-     * @return the area.
-     */
-    public double getArea() {
-        return hasValidPixelCount() ? numberOfPixels : Math.round(calculateArea(segmentList, 0));
-    }
-
-    /**
-     * Executes the equals operation.
-     *
-     * @param obj the obj.
-     * @return true if the equals condition is true; otherwise false.
-     */
-    @Override
-    public boolean equals(Object obj) {
-        return this == obj || (obj instanceof Region other && Objects.equals(id, other.id)
-                && numberOfPixels == other.numberOfPixels && Objects.equals(segmentList, other.segmentList)
-                && Objects.equals(attributes, other.attributes));
-    }
-
-    /**
-     * Checks whether the hash code condition is true.
-     *
-     * @return true if the hash code condition is true; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(id, numberOfPixels, segmentList, attributes);
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        return "Region{id='%s', segments=%d, pixels=%d, hasAttributes=%s}"
-                .formatted(id, segmentList.size(), numberOfPixels, attributes != null);
     }
 
 }

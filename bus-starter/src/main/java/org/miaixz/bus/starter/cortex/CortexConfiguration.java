@@ -23,19 +23,16 @@ import java.util.*;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
+import org.springframework.context.annotation.Lazy;
 
 import org.miaixz.bus.cache.CacheX;
 import org.miaixz.bus.cache.Factory;
-import org.miaixz.bus.cache.Hybrid;
 import org.miaixz.bus.cache.Options;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.*;
 import org.miaixz.bus.cortex.Vector;
@@ -82,8 +79,10 @@ import org.miaixz.bus.cortex.setting.secret.NoOpSecretCodec;
 import org.miaixz.bus.cortex.setting.secret.SecretCodec;
 import org.miaixz.bus.cortex.setting.secret.SecretMasker;
 import org.miaixz.bus.cortex.setting.watch.WatchStore;
+import org.miaixz.bus.spring.bean.EnvironmentResolver;
 import org.miaixz.bus.spring.boot.condition.ConditionalOnEnabled;
 import org.miaixz.bus.starter.GeniusBuilder;
+import org.miaixz.bus.starter.GeniusStarter;
 import org.miaixz.bus.starter.annotation.EnableCortex;
 
 /**
@@ -91,14 +90,14 @@ import org.miaixz.bus.starter.annotation.EnableCortex;
  * <p>
  * The starter exposes the shared bus-cortex components, then initializes the static {@link Cortex} facade so
  * application code and Spring-managed beans resolve the same handles. Starter defaults come from
- * {@link CortexProperties}, while cache backend settings may also be bound directly from the Spring
- * {@link Environment}.
+ * {@link CortexProperties}, including backend selection and cache expiry defaults.
  * </p>
  *
  * @author Kimi Liu
  */
 @EnableConfigurationProperties(CortexProperties.class)
 @Configuration(proxyBeanMethods = false)
+@ImportAutoConfiguration(GeniusStarter.Bindings.class)
 @ConditionalOnClass(name = "org.miaixz.bus.cortex.Cortex")
 public class CortexConfiguration {
 
@@ -114,145 +113,6 @@ public class CortexConfiguration {
      */
     public CortexConfiguration(CortexProperties properties) {
         this.properties = properties;
-    }
-
-    /**
-     * Narrows the raw cache bean used by Spring auto-configuration to Cortex's cache key/value convention.
-     *
-     * @param cache shared cache bean
-     * @return cache view using string keys and object values
-     */
-    private static CacheX<String, Object> cache(CacheX cache) {
-        return (CacheX<String, Object>) cache;
-    }
-
-    /**
-     * Wraps the shared registry store as a typed Cortex registry store without unchecked casts in bean methods.
-     *
-     * @param store shared registry store
-     * @param type  target asset subtype
-     * @param <T>   target asset subtype
-     * @return typed store view
-     */
-    private static <T extends Assets> RegistryStore<T> typedStore(RegistryStore<Assets> store, Class<T> type) {
-        return store == null ? null : new TypedRegistryStore<>(store, type);
-    }
-
-    /**
-     * Creates the default Cortex cache through the shared cache factory.
-     * <p>
-     * Cortex first resolves {@code bus.cortex.cache.*}. When no Cortex-specific backend settings are present, it falls
-     * back to {@code bus.cache.*}. When neither prefix is present, Cortex falls back to its starter defaults.
-     * </p>
-     *
-     * @param factoryProvider optional shared cache factory provider
-     * @param environment     Spring environment used for property binding
-     * @return default Cortex cache
-     */
-    @Bean("cortexCache")
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(name = "cortexCache")
-    public CacheX<String, Object> cortexCache(ObjectProvider<Factory> factoryProvider, Environment environment) {
-        Factory factory = factoryProvider.getIfAvailable(Factory::new);
-        if (hasCortexCacheConfiguration(environment)) {
-            return factory.initializeExtended(bindCortexCacheProperties(environment));
-        }
-        if (hasGlobalCacheConfiguration(environment)) {
-            return factory.initializeExtended(bindGlobalCacheProperties(environment));
-        }
-        return factory.initializeExtended(defaultCortexCacheProperties());
-    }
-
-    /**
-     * Creates the shared watch manager for registry and setting subscriptions.
-     *
-     * @param cache shared cache abstraction
-     * @return watch manager
-     */
-    @Bean
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(WatchManager.class)
-    public WatchManager watchManager(@Qualifier("cortexCache") CacheX cache) {
-        return new WatchManager(cache(cache), properties.requireMaxWatchesPerTenant(),
-                properties.requireWatchExpireMs());
-    }
-
-    /**
-     * Exposes the default registry-side key strategy.
-     *
-     * @return registry key strategy
-     */
-    @Bean(name = "registryKeying")
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(name = "registryKeying")
-    public Keying<Keying.RegistrySpec> registryKeying() {
-        return RegistryGenerator.INSTANCE;
-    }
-
-    /**
-     * Exposes the default setting-side key strategy.
-     *
-     * @return setting key strategy
-     */
-    @Bean(name = "settingKeying")
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(name = "settingKeying")
-    public Keying<Keying.SettingSpec> settingKeying() {
-        return SettingGenerator.INSTANCE;
-    }
-
-    /**
-     * Creates the secret masker used by management-facing APIs.
-     *
-     * @return secret masker
-     */
-    @Bean
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(SecretMasker.class)
-    public SecretMasker secretMasker() {
-        return new SecretMasker();
-    }
-
-    /**
-     * Creates the default secret codec used by setting publishing and resolution.
-     *
-     * @return secret codec
-     */
-    @Bean
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(SecretCodec.class)
-    public SecretCodec secretCodec() {
-        return new NoOpSecretCodec();
-    }
-
-    /**
-     * Creates the audit logger when explicitly enabled.
-     *
-     * @param cache shared cache abstraction
-     * @return audit logger
-     */
-    @Bean
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(AuditLogger.class)
-    @ConditionalOnProperty(prefix = "bus.cortex.audit", name = "enabled", havingValue = "true")
-    public AuditLogger auditLogger(@Qualifier("cortexCache") CacheX cache) {
-        return new AuditLogger(cache(cache));
-    }
-
-    /**
-     * Registers a builtin logging watch listener when watch logging is enabled.
-     *
-     * @param watchManager watch manager
-     * @return logging watch listener
-     */
-    @Bean
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(LoggingWatchListener.class)
-    @ConditionalOnProperty(prefix = "bus.cortex.watch", name = "logging-enabled", havingValue = "true")
-    public LoggingWatchListener loggingWatchListener(WatchManager watchManager) {
-        LoggingWatchListener listener = new LoggingWatchListener();
-        watchManager.addGlobalListener(listener);
-        return listener;
     }
 
     /**
@@ -284,6 +144,162 @@ public class CortexConfiguration {
         }
         return new ApiRegistry(cache(cache), watchManager, store, syncListeners, changeLogStore.getIfAvailable(),
                 keyingProvider.getIfAvailable(() -> RegistryGenerator.INSTANCE));
+    }
+
+    /**
+     * Creates the audit logger when explicitly enabled.
+     *
+     * @param cache shared cache abstraction
+     * @return audit logger
+     */
+    @Bean
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnMissingBean(AuditLogger.class)
+    @ConditionalOnProperty(prefix = "bus.cortex.audit", name = "enabled", havingValue = "true")
+    public AuditLogger auditLogger(@Qualifier("cortexCache") CacheX cache) {
+        return new AuditLogger(cache(cache));
+    }
+
+    /**
+     * Creates the default Cortex cache through the shared cache factory.
+     *
+     * @param factoryProvider optional shared cache factory provider
+     * @param options         bound registry cache settings
+     * @return default Cortex cache
+     */
+    @Bean("cortexCache")
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnMissingBean(name = "cortexCache")
+    public CacheX<String, Object> cortexCache(
+            ObjectProvider<Factory> factoryProvider,
+            @Qualifier("cortexCache") Options options) {
+        return factoryProvider.getIfAvailable(Factory::new).initializeExtended(options);
+    }
+
+    /**
+     * Packages the assembled registries and curator into one immutable Cortex runtime bundle.
+     *
+     * @param apiRegistry     API registry
+     * @param mcpRegistry     MCP registry
+     * @param promptRegistry  prompt registry
+     * @param releaseRegistry optional release registry
+     * @param curator         optional curator provider
+     * @return Cortex runtime bundle
+     */
+    @Bean
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnMissingBean(Cortex.Runtime.class)
+    public Cortex.Runtime cortexRuntime(
+            ApiRegistry apiRegistry,
+            McpRegistry mcpRegistry,
+            PromptRegistry promptRegistry,
+            ObjectProvider<ReleaseRegistry> releaseRegistry,
+            ObjectProvider<Curator> curator) {
+        Curator optionalCurator = curator.getIfAvailable();
+        ReleaseRegistry optionalReleaseRegistry = releaseRegistry.getIfAvailable();
+        if (optionalReleaseRegistry != null) {
+            return Cortex.runtime(apiRegistry, mcpRegistry, promptRegistry, optionalReleaseRegistry, optionalCurator);
+        }
+        return Cortex.runtime(apiRegistry, mcpRegistry, promptRegistry, optionalCurator);
+    }
+
+    /**
+     * Binds the assembled runtime through its canonical lifecycle handle.
+     *
+     * @param runtime exact Spring-managed runtime assembly
+     * @return handle that releases this binding when the application context closes
+     */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnBean(Cortex.Runtime.class)
+    @ConditionalOnMissingBean(Cortex.RuntimeHandle.class)
+    public Cortex.RuntimeHandle cortexRuntimeHandle(Cortex.Runtime runtime) {
+        return Cortex.bind(runtime);
+    }
+
+    /**
+     * Assembles flow stage decision handling with the host store.
+     *
+     * @param flowStore flow records and decision transactions
+     * @return flow service
+     */
+    @Bean
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnBean(FlowStore.class)
+    @ConditionalOnMissingBean(FlowService.class)
+    public FlowService flowService(FlowStore flowStore) {
+        return new FlowService(flowStore);
+    }
+
+    /**
+     * Creates the stateless selector for application processes.
+     *
+     * @return gray selector
+     */
+    @Bean
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnMissingBean(GrayRuleMatcher.class)
+    public GrayRuleMatcher grayRuleMatcher() {
+        return new GrayRuleMatcher();
+    }
+
+    /**
+     * Creates the shared bounded definition parser without owning configuration persistence.
+     *
+     * @return definition parser
+     */
+    @Bean
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnMissingBean(ItemCodec.class)
+    public ItemCodec itemCodec() {
+        return new ItemCodec(64, 100000);
+    }
+
+    /**
+     * Creates current-definition protection and safe-view preparation.
+     *
+     * @param codec   shared definition parser
+     * @param secrets host-overridable storage protection
+     * @param masker  safe value projector
+     * @return definition editor
+     */
+    @Bean
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnMissingBean(ItemEditor.class)
+    public ItemEditor itemEditor(ItemCodec codec, SecretCodec secrets, SecretMasker masker) {
+        return new ItemEditor(codec, secrets, masker);
+    }
+
+    /**
+     * Assembles current definition management using host stores.
+     *
+     * @param items     current definitions
+     * @param revisions exact published snapshots
+     * @param editor    definition preparation
+     * @return current definition service
+     */
+    @Bean
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnBean({ ItemStore.class, RevisionStore.class })
+    @ConditionalOnMissingBean(ItemService.class)
+    public ItemService itemService(ItemStore items, RevisionStore revisions, ItemEditor editor) {
+        return new ItemService(items, revisions, editor);
+    }
+
+    /**
+     * Registers a builtin logging watch listener when watch logging is enabled.
+     *
+     * @param watchManager watch manager
+     * @return logging watch listener
+     */
+    @Bean
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnMissingBean(LoggingWatchListener.class)
+    @ConditionalOnProperty(prefix = "bus.cortex.watch", name = "logging-enabled", havingValue = "true")
+    public LoggingWatchListener loggingWatchListener(WatchManager watchManager) {
+        LoggingWatchListener listener = new LoggingWatchListener();
+        watchManager.addGlobalListener(listener);
+        return listener;
     }
 
     /**
@@ -341,37 +357,36 @@ public class CortexConfiguration {
     }
 
     /**
-     * Exposes read-only formal release records from the authoritative host store.
+     * Creates the bounded relationship-option parser.
      *
-     * @param releaseStore authoritative formal releases
-     * @param watchManager notification transport
-     * @return read-only release registry
-     */
-    @Bean("releaseRegistry")
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnBean(ReleaseStore.class)
-    @ConditionalOnMissingBean(ReleaseRegistry.class)
-    @ConditionalOnProperty(prefix = "bus.cortex.release", name = "enabled", havingValue = "true")
-    public ReleaseRegistry releaseRegistry(ReleaseStore releaseStore, WatchManager watchManager) {
-        return new ReleaseRegistry(releaseStore, watchManager);
-    }
-
-    /**
-     * Creates the registry refresh service for control-plane cache maintenance.
-     *
-     * @param apiRegistry    API registry
-     * @param mcpRegistry    MCP registry
-     * @param promptRegistry prompt registry
-     * @return registry refresh service
+     * @return relationship parser
      */
     @Bean
     @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(RegistryRefreshService.class)
-    public RegistryRefreshService registryRefreshService(
-            ApiRegistry apiRegistry,
-            McpRegistry mcpRegistry,
-            PromptRegistry promptRegistry) {
-        return new RegistryRefreshService(apiRegistry, mcpRegistry, promptRegistry);
+    @ConditionalOnMissingBean(ReferenceCodec.class)
+    public ReferenceCodec referenceCodec() {
+        return new ReferenceCodec(64, 100000);
+    }
+
+    /**
+     * Assembles explicit application relationship management without duplicate policy storage.
+     *
+     * @param references current relationships
+     * @param revisions  exact published pins
+     * @param codec      relationship parser
+     * @param editor     sensitive overlay preparation
+     * @return relationship service
+     */
+    @Bean
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnBean({ ReferenceStore.class, RevisionStore.class })
+    @ConditionalOnMissingBean(ReferenceService.class)
+    public ReferenceService referenceService(
+            ReferenceStore references,
+            RevisionStore revisions,
+            ReferenceCodec codec,
+            ItemEditor editor) {
+        return new ReferenceService(references, revisions, codec, editor);
     }
 
     /**
@@ -401,127 +416,70 @@ public class CortexConfiguration {
     }
 
     /**
-     * Creates the remote Vortex bridge listener when push-and-pull mode is enabled.
+     * Exposes the default registry-side key strategy.
      *
-     * @param changeLogStore optional host-owned delivery outbox
-     * @return bridge listener
+     * @return registry key strategy
      */
-    @Bean(name = "vortexBridge", destroyMethod = "close")
+    @Bean(name = "registryKeying")
     @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(VortexBridge.class)
-    @ConditionalOnProperty(prefix = "bus.cortex.bridge", name = "mode", havingValue = "push+pull")
-    public VortexBridge vortexBridge(ObjectProvider<CortexChangeLogStore> changeLogStore) {
-        CortexProperties.Bridge bridge = properties.getBridge();
-        String source = bridge.resolveSource();
-        return new VortexBridge(bridge.requireUrl(), bridge.requireMaxRetries(),
-                StringKit.isEmpty(source) ? "cortex" : source, Builder.DEFAULT_HEALTH_TIMEOUT_MS,
-                changeLogStore.getIfAvailable());
+    @ConditionalOnMissingBean(name = "registryKeying")
+    public Keying<Keying.RegistrySpec> registryKeying() {
+        return RegistryGenerator.INSTANCE;
     }
 
     /**
-     * Creates the shared bounded definition parser without owning configuration persistence.
+     * Creates the registry refresh service for control-plane cache maintenance.
      *
-     * @return definition parser
+     * @param apiRegistry    API registry
+     * @param mcpRegistry    MCP registry
+     * @param promptRegistry prompt registry
+     * @return registry refresh service
      */
     @Bean
     @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(ItemCodec.class)
-    public ItemCodec itemCodec() {
-        return new ItemCodec(64, 100000);
+    @ConditionalOnMissingBean(RegistryRefreshService.class)
+    public RegistryRefreshService registryRefreshService(
+            ApiRegistry apiRegistry,
+            McpRegistry mcpRegistry,
+            PromptRegistry promptRegistry) {
+        return new RegistryRefreshService(apiRegistry, mcpRegistry, promptRegistry);
     }
 
     /**
-     * Creates the bounded relationship-option parser.
+     * Assembles approved publication through the existing atomic host boundary.
      *
-     * @return relationship parser
+     * @param publications atomic formal-publication authority
+     * @param rollouts     approved rollout inputs
+     * @param releases     formal releases
+     * @param revisions    exact published snapshots
+     * @return formal release publisher
      */
     @Bean
     @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(ReferenceCodec.class)
-    public ReferenceCodec referenceCodec() {
-        return new ReferenceCodec(64, 100000);
+    @ConditionalOnBean({ PublicationStore.class, RolloutStore.class, ReleaseStore.class, RevisionStore.class })
+    @ConditionalOnMissingBean(ReleasePublisher.class)
+    public ReleasePublisher releasePublisher(
+            PublicationStore publications,
+            RolloutStore rollouts,
+            ReleaseStore releases,
+            RevisionStore revisions) {
+        return new ReleasePublisher(publications, rollouts, releases, revisions);
     }
 
     /**
-     * Creates current-definition protection and safe-view preparation.
+     * Exposes read-only formal release records from the authoritative host store.
      *
-     * @param codec   shared definition parser
-     * @param secrets host-overridable storage protection
-     * @param masker  safe value projector
-     * @return definition editor
+     * @param releaseStore authoritative formal releases
+     * @param watchManager notification transport
+     * @return read-only release registry
      */
-    @Bean
+    @Bean("releaseRegistry")
     @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(ItemEditor.class)
-    public ItemEditor itemEditor(ItemCodec codec, SecretCodec secrets, SecretMasker masker) {
-        return new ItemEditor(codec, secrets, masker);
-    }
-
-    /**
-     * Assembles current definition management using host stores.
-     *
-     * @param items     current definitions
-     * @param revisions exact published snapshots
-     * @param editor    definition preparation
-     * @return current definition service
-     */
-    @Bean
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnBean({ ItemStore.class, RevisionStore.class })
-    @ConditionalOnMissingBean(ItemService.class)
-    public ItemService itemService(ItemStore items, RevisionStore revisions, ItemEditor editor) {
-        return new ItemService(items, revisions, editor);
-    }
-
-    /**
-     * Assembles explicit application relationship management without duplicate policy storage.
-     *
-     * @param references current relationships
-     * @param revisions  exact published pins
-     * @param codec      relationship parser
-     * @param editor     sensitive overlay preparation
-     * @return relationship service
-     */
-    @Bean
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnBean({ ReferenceStore.class, RevisionStore.class })
-    @ConditionalOnMissingBean(ReferenceService.class)
-    public ReferenceService referenceService(
-            ReferenceStore references,
-            RevisionStore revisions,
-            ReferenceCodec codec,
-            ItemEditor editor) {
-        return new ReferenceService(references, revisions, codec, editor);
-    }
-
-    /**
-     * Assembles the joint current-definition and relationship transaction boundary.
-     *
-     * @param items      current definition preparation
-     * @param references relationship preparation
-     * @param store      host-owned atomic current-state transaction
-     * @return current-state coordinator
-     */
-    @Bean
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnBean({ ItemService.class, ReferenceService.class, SettingStore.class })
-    @ConditionalOnMissingBean(SettingService.class)
-    public SettingService settingService(ItemService items, ReferenceService references, SettingStore store) {
-        return new SettingService(items, references, store);
-    }
-
-    /**
-     * Assembles flow stage decision handling with the host store.
-     *
-     * @param flowStore flow records and decision transactions
-     * @return flow service
-     */
-    @Bean
-    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnBean(FlowStore.class)
-    @ConditionalOnMissingBean(FlowService.class)
-    public FlowService flowService(FlowStore flowStore) {
-        return new FlowService(flowStore);
+    @ConditionalOnBean(ReleaseStore.class)
+    @ConditionalOnMissingBean(ReleaseRegistry.class)
+    @ConditionalOnProperty(prefix = "bus.cortex.release", name = "enabled", havingValue = "true")
+    public ReleaseRegistry releaseRegistry(ReleaseStore releaseStore, WatchManager watchManager) {
+        return new ReleaseRegistry(releaseStore, watchManager);
     }
 
     /**
@@ -553,36 +511,54 @@ public class CortexConfiguration {
     }
 
     /**
-     * Assembles approved publication through the existing atomic host boundary.
+     * Creates the default secret codec used by setting publishing and resolution.
      *
-     * @param publications atomic formal-publication authority
-     * @param rollouts     approved rollout inputs
-     * @param releases     formal releases
-     * @param revisions    exact published snapshots
-     * @return formal release publisher
+     * @return secret codec
      */
     @Bean
     @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnBean({ PublicationStore.class, RolloutStore.class, ReleaseStore.class, RevisionStore.class })
-    @ConditionalOnMissingBean(ReleasePublisher.class)
-    public ReleasePublisher releasePublisher(
-            PublicationStore publications,
-            RolloutStore rollouts,
-            ReleaseStore releases,
-            RevisionStore revisions) {
-        return new ReleasePublisher(publications, rollouts, releases, revisions);
+    @ConditionalOnMissingBean(SecretCodec.class)
+    public SecretCodec secretCodec() {
+        return new NoOpSecretCodec();
     }
 
     /**
-     * Creates the stateless selector for application processes.
+     * Creates the secret masker used by management-facing APIs.
      *
-     * @return gray selector
+     * @return secret masker
      */
     @Bean
     @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(GrayRuleMatcher.class)
-    public GrayRuleMatcher grayRuleMatcher() {
-        return new GrayRuleMatcher();
+    @ConditionalOnMissingBean(SecretMasker.class)
+    public SecretMasker secretMasker() {
+        return new SecretMasker();
+    }
+
+    /**
+     * Assembles separate current-view and published-content export boundaries.
+     *
+     * @param items     current definition views
+     * @param published published-only query service
+     * @return setting export service
+     */
+    @Bean
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnBean({ ItemService.class, ItemQueryService.class })
+    @ConditionalOnMissingBean(ItemExportService.class)
+    public ItemExportService settingExportService(ItemService items, ItemQueryService published) {
+        return new ItemExportService(items, published);
+    }
+
+    /**
+     * Exposes the default setting-side key strategy.
+     *
+     * @return setting key strategy
+     */
+    @Bean(name = "settingKeying")
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnMissingBean(name = "settingKeying")
+    public Keying<Keying.SettingSpec> settingKeying() {
+        return SettingGenerator.INSTANCE;
     }
 
     /**
@@ -615,141 +591,95 @@ public class CortexConfiguration {
     }
 
     /**
-     * Assembles separate current-view and published-content export boundaries.
+     * Assembles the joint current-definition and relationship transaction boundary.
      *
-     * @param items     current definition views
-     * @param published published-only query service
-     * @return setting export service
+     * @param items      current definition preparation
+     * @param references relationship preparation
+     * @param store      host-owned atomic current-state transaction
+     * @return current-state coordinator
      */
     @Bean
     @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnBean({ ItemService.class, ItemQueryService.class })
-    @ConditionalOnMissingBean(ItemExportService.class)
-    public ItemExportService settingExportService(ItemService items, ItemQueryService published) {
-        return new ItemExportService(items, published);
+    @ConditionalOnBean({ ItemService.class, ReferenceService.class, SettingStore.class })
+    @ConditionalOnMissingBean(SettingService.class)
+    public SettingService settingService(ItemService items, ReferenceService references, SettingStore store) {
+        return new SettingService(items, references, store);
     }
 
     /**
-     * Packages the assembled registries and curator into one immutable Cortex runtime bundle.
+     * Creates the remote Vortex bridge listener when push-and-pull mode is enabled.
      *
-     * @param apiRegistry     API registry
-     * @param mcpRegistry     MCP registry
-     * @param promptRegistry  prompt registry
-     * @param releaseRegistry optional release registry
-     * @param curator         optional curator provider
-     * @return Cortex runtime bundle
+     * @param changeLogStore optional host-owned delivery outbox
+     * @return bridge listener
+     */
+    @Bean(name = "vortexBridge", destroyMethod = "close")
+    @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
+    @ConditionalOnMissingBean(VortexBridge.class)
+    @ConditionalOnProperty(prefix = "bus.cortex.bridge", name = "mode", havingValue = "push+pull")
+    public VortexBridge vortexBridge(ObjectProvider<CortexChangeLogStore> changeLogStore) {
+        CortexProperties.Bridge bridge = properties.getBridge();
+        String source = bridge.resolveSource();
+        return new VortexBridge(bridge.requireUrl(), bridge.requireMaxRetries(),
+                StringKit.isEmpty(source) ? "cortex" : source, Builder.DEFAULT_HEALTH_TIMEOUT_MS,
+                changeLogStore.getIfAvailable());
+    }
+
+    /**
+     * Creates the shared watch manager for registry and setting subscriptions.
+     *
+     * @param cache shared cache abstraction
+     * @return watch manager
      */
     @Bean
     @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnMissingBean(Cortex.Runtime.class)
-    public Cortex.Runtime cortexRuntime(
-            ApiRegistry apiRegistry,
-            McpRegistry mcpRegistry,
-            PromptRegistry promptRegistry,
-            ObjectProvider<ReleaseRegistry> releaseRegistry,
-            ObjectProvider<Curator> curator) {
-        Curator optionalCurator = curator.getIfAvailable();
-        ReleaseRegistry optionalReleaseRegistry = releaseRegistry.getIfAvailable();
-        if (optionalReleaseRegistry != null) {
-            return Cortex.runtime(apiRegistry, mcpRegistry, promptRegistry, optionalReleaseRegistry, optionalCurator);
-        }
-        return Cortex.runtime(apiRegistry, mcpRegistry, promptRegistry, optionalCurator);
+    @ConditionalOnMissingBean(WatchManager.class)
+    public WatchManager watchManager(@Qualifier("cortexCache") CacheX cache) {
+        return new WatchManager(cache(cache), properties.requireMaxWatchesPerTenant(),
+                properties.requireWatchExpireMs());
     }
 
     /**
-     * Binds the assembled runtime through its canonical lifecycle handle.
+     * Resolves the cache backend only when the built-in registry cache is requested. Local settings take priority over
+     * the shared cache settings and registry defaults.
      *
-     * @param runtime exact Spring-managed runtime assembly
-     * @return handle that releases this binding when the application context closes
+     * @param bindings application property resolver
+     * @return effective registry cache options
      */
-    @Bean(destroyMethod = "close")
+    @Bean(defaultCandidate = false)
+    @Lazy
+    @Qualifier("cortexCache")
     @ConditionalOnEnabled(annotation = EnableCortex.class, prefix = GeniusBuilder.CORTEX, member = "registry")
-    @ConditionalOnBean(Cortex.Runtime.class)
-    @ConditionalOnMissingBean(Cortex.RuntimeHandle.class)
-    public Cortex.RuntimeHandle cortexRuntimeHandle(Cortex.Runtime runtime) {
-        return Cortex.bind(runtime);
+    @ConditionalOnMissingBean(name = "cortexCache")
+    Options cortexCacheOptions(EnvironmentResolver bindings) {
+        return properties.cacheOptions(bindings.binder());
     }
 
     /**
-     * Binds Cortex-specific cache properties onto the starter default cache options.
+     * Narrows the raw cache bean used by Spring auto-configuration to Cortex's cache key/value convention.
      *
-     * @param environment Spring environment used for property binding
-     * @return bound cache options
+     * @param cache shared cache bean
+     * @return cache view using string keys and object values
      */
-    private Options bindCortexCacheProperties(Environment environment) {
-        Options options = defaultCortexCacheProperties();
-        Binder.get(environment).bind(GeniusBuilder.CORTEX + ".cache", Bindable.ofInstance(options));
-        return options;
+    private static CacheX<String, Object> cache(CacheX cache) {
+        return (CacheX<String, Object>) cache;
     }
 
     /**
-     * Binds the shared global cache properties when Cortex-specific settings are absent.
+     * Wraps the shared registry store as a typed Cortex registry store without unchecked casts in bean methods.
      *
-     * @param environment Spring environment used for property binding
-     * @return bound global cache options
+     * @param store shared registry store
+     * @param type  target asset subtype
+     * @param <T>   target asset subtype
+     * @return typed store view
      */
-    private Options bindGlobalCacheProperties(Environment environment) {
-        return Binder.get(environment).bind(GeniusBuilder.CACHE, Bindable.of(Options.class)).orElseGet(Options::new);
-    }
-
-    /**
-     * Returns the starter's default Cortex cache options.
-     *
-     * @return default cache options
-     */
-    private Options defaultCortexCacheProperties() {
-        Options options = new Options();
-        options.setType("caffeine");
-        options.setMaxSize(Hybrid.DEFAULT_MAXIMUM_SIZE);
-        options.setExpire(properties.requireCacheExpireMs());
-        return options;
-    }
-
-    /**
-     * Returns whether Cortex-specific cache backend properties are present.
-     *
-     * @param environment Spring environment used for property binding
-     * @return {@code true} when Cortex cache properties are configured
-     */
-    private boolean hasCortexCacheConfiguration(Environment environment) {
-        return properties.getCache() != null
-                || hasCacheBackendConfiguration(environment, GeniusBuilder.CORTEX + ".cache");
-    }
-
-    /**
-     * Returns whether shared global cache backend properties are present.
-     *
-     * @param environment Spring environment used for property binding
-     * @return {@code true} when global cache properties are configured
-     */
-    private boolean hasGlobalCacheConfiguration(Environment environment) {
-        return hasCacheBackendConfiguration(environment, GeniusBuilder.CACHE);
-    }
-
-    /**
-     * Checks whether any cache backend property under the given prefix is configured.
-     *
-     * @param environment Spring environment used for property binding
-     * @param prefix      cache-property prefix to inspect
-     * @return {@code true} when at least one backend property is bound
-     */
-    private boolean hasCacheBackendConfiguration(Environment environment, String prefix) {
-        Binder binder = Binder.get(environment);
-        String[] keys = { "type", "max-size", "expire", "nodes", "redis.host", "redis.port", "redis.password",
-                "redis.timeout", "redis.max-active", "redis.max-idle", "redis.min-idle", "redis.nodes" };
-        for (String key : keys) {
-            if (binder.bind(prefix + Symbol.DOT + key, Bindable.of(String.class)).isBound()) {
-                return true;
-            }
-        }
-        return false;
+    private static <T extends Assets> RegistryStore<T> typedStore(RegistryStore<Assets> store, Class<T> type) {
+        return store == null ? null : new TypedRegistryStore<>(store, type);
     }
 
     /**
      * Type-safe view over the optional durable registry store provided by the host application.
      *
      * @param <T> target asset subtype
-     * @author Kimi Liu
      */
     private static final class TypedRegistryStore<T extends Assets> implements RegistryStore<T> {
 
@@ -782,93 +712,6 @@ public class CortexConfiguration {
         @Override
         public void afterCommit(Runnable action) {
             delegate.afterCommit(action);
-        }
-
-        /**
-         * Persists one typed registry entry through the shared durable store.
-         *
-         * @param entry typed registry entry
-         */
-        @Override
-        public void save(T entry) {
-            delegate.save(entry);
-        }
-
-        /**
-         * Saves the entry using the current snapshot already resolved by the mutation coordinator.
-         *
-         * @param entry    replacement registry entry
-         * @param existing existing snapshot, or null when absent
-         */
-        @Override
-        public void save(T entry, T existing) {
-            delegate.save(entry, existing);
-        }
-
-        /**
-         * Persists a batch of typed registry entries through the shared durable store.
-         *
-         * @param entries typed registry entries
-         */
-        @Override
-        public void saveAll(List<T> entries) {
-            if (entries == null || entries.isEmpty()) {
-                return;
-            }
-            delegate.saveAll(new ArrayList<>(entries));
-        }
-
-        /**
-         * Persists one typed registry entry together with a runtime instance snapshot.
-         *
-         * @param entry    typed registry entry
-         * @param instance runtime instance snapshot
-         */
-        @Override
-        public void save(T entry, Instance instance) {
-            delegate.save(entry, instance);
-        }
-
-        /**
-         * Delegates the atomic runtime observation update to the shared durable registry store. The delegate retains
-         * responsibility for rejecting stale service or instance snapshots and avoiding registration or publication
-         * side effects.
-         *
-         * @param entry       the exact service snapshot captured before probing
-         * @param expected    the exact runtime snapshot captured before probing
-         * @param observation the completed probe result
-         * @param started     the probe start time in epoch milliseconds
-         * @param finished    the probe completion time in epoch milliseconds
-         * @return the updated runtime snapshot, or {@code null} when the captured snapshots are no longer authoritative
-         */
-        @Override
-        public Instance updateHealth(T entry, Instance expected, Status observation, long started, long finished) {
-            return delegate.updateHealth(entry, expected, observation, started, finished);
-        }
-
-        /**
-         * Delegates publication to the shared store while retaining its definition and association consistency checks.
-         *
-         * @param entry    the exact captured service definition
-         * @param instance the exact captured runtime association
-         * @param previous the retired runtime for a removal, or {@code null}
-         * @param action   the event construction and dispatch action after the originating transaction has committed
-         */
-        @Override
-        public void publish(T entry, Instance instance, Instance previous, Runnable action) {
-            delegate.publish(entry, instance, previous, action);
-        }
-
-        /**
-         * Reads runtime association snapshots for the exact typed service through the shared registry store. Does not
-         * introduce cache writes or process-level deduplication.
-         *
-         * @param entry the complete service definition, including its request verb
-         * @return the runtime association snapshots returned by the delegate
-         */
-        @Override
-        public List<Instance> queryInstances(T entry) {
-            return delegate.queryInstances(entry);
         }
 
         /**
@@ -964,6 +807,19 @@ public class CortexConfiguration {
         }
 
         /**
+         * Delegates publication to the shared store while retaining its definition and association consistency checks.
+         *
+         * @param entry    the exact captured service definition
+         * @param instance the exact captured runtime association
+         * @param previous the retired runtime for a removal, or {@code null}
+         * @param action   the event construction and dispatch action after the originating transaction has committed
+         */
+        @Override
+        public void publish(T entry, Instance instance, Instance previous, Runnable action) {
+            delegate.publish(entry, instance, previous, action);
+        }
+
+        /**
          * Forwards the original public query without changing its asset constraints or pagination.
          *
          * @param registryType registry type
@@ -1003,23 +859,15 @@ public class CortexConfiguration {
         }
 
         /**
-         * Converts an existing host query result without additional reads.
+         * Reads runtime association snapshots for the exact typed service through the shared registry store. Does not
+         * introduce cache writes or process-level deduplication.
          *
-         * @param assets host query results, or null
-         * @return converted entries in their existing order
+         * @param entry the complete service definition, including its request verb
+         * @return the runtime association snapshots returned by the delegate
          */
-        private List<T> typed(List<Assets> assets) {
-            if (assets == null || assets.isEmpty()) {
-                return List.of();
-            }
-            List<T> result = new ArrayList<>(assets.size());
-            for (Assets asset : assets) {
-                T converted = typed(asset);
-                if (converted != null) {
-                    result.add(converted);
-                }
-            }
-            return result;
+        @Override
+        public List<Instance> queryInstances(T entry) {
+            return delegate.queryInstances(entry);
         }
 
         /**
@@ -1038,6 +886,51 @@ public class CortexConfiguration {
         }
 
         /**
+         * Persists one typed registry entry through the shared durable store.
+         *
+         * @param entry typed registry entry
+         */
+        @Override
+        public void save(T entry) {
+            delegate.save(entry);
+        }
+
+        /**
+         * Saves the entry using the current snapshot already resolved by the mutation coordinator.
+         *
+         * @param entry    replacement registry entry
+         * @param existing existing snapshot, or null when absent
+         */
+        @Override
+        public void save(T entry, T existing) {
+            delegate.save(entry, existing);
+        }
+
+        /**
+         * Persists one typed registry entry together with a runtime instance snapshot.
+         *
+         * @param entry    typed registry entry
+         * @param instance runtime instance snapshot
+         */
+        @Override
+        public void save(T entry, Instance instance) {
+            delegate.save(entry, instance);
+        }
+
+        /**
+         * Persists a batch of typed registry entries through the shared durable store.
+         *
+         * @param entries typed registry entries
+         */
+        @Override
+        public void saveAll(List<T> entries) {
+            if (entries == null || entries.isEmpty()) {
+                return;
+            }
+            delegate.saveAll(new ArrayList<>(entries));
+        }
+
+        /**
          * Returns trait flags exposed by the shared durable store.
          *
          * @return trait flags
@@ -1045,6 +938,43 @@ public class CortexConfiguration {
         @Override
         public Suite storeCapabilities() {
             return delegate.storeCapabilities();
+        }
+
+        /**
+         * Delegates the atomic runtime observation update to the shared durable registry store. The delegate retains
+         * responsibility for rejecting stale service or instance snapshots and avoiding registration or publication
+         * side effects.
+         *
+         * @param entry       the exact service snapshot captured before probing
+         * @param expected    the exact runtime snapshot captured before probing
+         * @param observation the completed probe result
+         * @param started     the probe start time in epoch milliseconds
+         * @param finished    the probe completion time in epoch milliseconds
+         * @return the updated runtime snapshot, or {@code null} when the captured snapshots are no longer authoritative
+         */
+        @Override
+        public Instance updateHealth(T entry, Instance expected, Status observation, long started, long finished) {
+            return delegate.updateHealth(entry, expected, observation, started, finished);
+        }
+
+        /**
+         * Converts an existing host query result without additional reads.
+         *
+         * @param assets host query results, or null
+         * @return converted entries in their existing order
+         */
+        private List<T> typed(List<Assets> assets) {
+            if (assets == null || assets.isEmpty()) {
+                return List.of();
+            }
+            List<T> result = new ArrayList<>(assets.size());
+            for (Assets asset : assets) {
+                T converted = typed(asset);
+                if (converted != null) {
+                    result.add(converted);
+                }
+            }
+            return result;
         }
 
         /**

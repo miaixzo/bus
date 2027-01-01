@@ -27,7 +27,7 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Represents the CompressionRules type.
+ * Maintains ordered compression rules and selects the rule matching an image descriptor and peer AE title.
  *
  * @author Kimi Liu
  */
@@ -46,6 +46,16 @@ public class CompressionRules implements Iterable<CompressionRule>, Serializable
      */
     public CompressionRules() {
         // No initialization required.
+    }
+
+    /**
+     * Executes the iterator operation.
+     *
+     * @return the operation result.
+     */
+    @Override
+    public Iterator<CompressionRule> iterator() {
+        return list.iterator();
     }
 
     /**
@@ -70,16 +80,6 @@ public class CompressionRules implements Iterable<CompressionRule>, Serializable
     public void add(CompressionRules rules) {
         for (CompressionRule rule : rules)
             add(rule);
-    }
-
-    /**
-     * Executes the remove operation.
-     *
-     * @param ac the ac.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean remove(CompressionRule ac) {
-        return list.remove(ac);
     }
 
     /**
@@ -117,13 +117,13 @@ public class CompressionRules implements Iterable<CompressionRule>, Serializable
     }
 
     /**
-     * Executes the iterator operation.
+     * Executes the remove operation.
      *
-     * @return the operation result.
+     * @param ac the ac.
+     * @return true if the condition is met; otherwise false.
      */
-    @Override
-    public Iterator<CompressionRule> iterator() {
-        return list.iterator();
+    public boolean remove(CompressionRule ac) {
+        return list.remove(ac);
     }
 
 }

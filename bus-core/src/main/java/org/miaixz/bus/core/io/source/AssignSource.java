@@ -53,12 +53,13 @@ public abstract class AssignSource implements Source {
     }
 
     /**
-     * Returns the underlying {@link Source} delegate.
+     * Delegates the close operation to the underlying source.
      *
-     * @return The delegate {@link Source}.
+     * @throws IOException If an I/O error occurs during the close operation.
      */
-    public Source delegate() {
-        return delegate;
+    @Override
+    public void close() throws IOException {
+        delegate.close();
     }
 
     /**
@@ -85,16 +86,6 @@ public abstract class AssignSource implements Source {
     }
 
     /**
-     * Delegates the close operation to the underlying source.
-     *
-     * @throws IOException If an I/O error occurs during the close operation.
-     */
-    @Override
-    public void close() throws IOException {
-        delegate.close();
-    }
-
-    /**
      * Returns a string representation of this {@code AssignSource}, including its class name and the delegate source.
      *
      * @return A string representation of this object.
@@ -102,6 +93,15 @@ public abstract class AssignSource implements Source {
     @Override
     public String toString() {
         return getClass().getSimpleName() + Symbol.PARENTHESE_LEFT + delegate + Symbol.PARENTHESE_RIGHT;
+    }
+
+    /**
+     * Returns the underlying {@link Source} delegate.
+     *
+     * @return The delegate {@link Source}.
+     */
+    public Source delegate() {
+        return delegate;
     }
 
 }

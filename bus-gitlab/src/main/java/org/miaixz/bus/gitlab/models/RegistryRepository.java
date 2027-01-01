@@ -68,83 +68,14 @@ public class RegistryRepository implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the path.
-     *
-     * @return the result
-     */
-
-    public String getPath() {
-        return path;
-    }
-
-    /**
-     * Sets the path.
-     *
-     * @param path the path value
-     */
-
-    public void setPath(String path) {
-        this.path = path;
-    }
-
-    /**
-     * Returns the location.
-     *
-     * @return the result
-     */
-
-    public String getLocation() {
-        return location;
-    }
-
-    /**
-     * Sets the location.
-     *
-     * @param location the location value
-     */
-
-    public void setLocation(String location) {
-        this.location = location;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -158,6 +89,46 @@ public class RegistryRepository implements Serializable {
     }
 
     /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the location.
+     *
+     * @return the result
+     */
+
+    public String getLocation() {
+        return location;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the path.
+     *
+     * @return the result
+     */
+
+    public String getPath() {
+        return path;
+    }
+
+    /**
      * Sets the created at.
      *
      * @param createdAt the created at value
@@ -168,14 +139,43 @@ public class RegistryRepository implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the id.
      *
-     * @return the result
+     * @param id the id value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the location.
+     *
+     * @param location the location value
+     */
+
+    public void setLocation(String location) {
+        this.location = location;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the path.
+     *
+     * @param path the path value
+     */
+
+    public void setPath(String path) {
+        this.path = path;
     }
 
 }

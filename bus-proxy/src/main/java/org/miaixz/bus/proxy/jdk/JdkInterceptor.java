@@ -24,10 +24,10 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.xyz.ModifierKit;
 import org.miaixz.bus.core.xyz.ReflectKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.proxy.Aspect;
 import org.miaixz.bus.proxy.invoker.Interceptor;
@@ -100,9 +100,9 @@ public class JdkInterceptor extends Interceptor implements InvocationHandler {
                 // "After-throwing" advice (only catches exceptions from the business logic)
                 if (aspect.afterException(target, method, args, e.getTargetException())) {
                     // Rethrow if the aspect allows it
-                    throw FAILURES.propagate(ErrorType.EXECUTION_FAILURE, e);
+                    throw FAILURES.propagate(Errors.Type.EXECUTION_FAILURE, e);
                 }
-                FAILURES.attempt(ErrorType.EXECUTION_FAILURE, e);
+                FAILURES.attempt(Errors.Type.EXECUTION_FAILURE, e);
             }
 
             // "After" advice

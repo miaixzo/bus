@@ -58,27 +58,13 @@ public class Triplet<L, M, R> extends Pair<L, R> {
     }
 
     /**
-     * Creates a new triplet instance.
+     * Creates and returns a clone of this object.
      *
-     * @param <L>    the left element type
-     * @param <M>    the middle element type
-     * @param <R>    the right element type
-     * @param left   the left value, may be null
-     * @param middle the middle value, may be null
-     * @param right  the right value, may be null
-     * @return a new {@code Triplet} instance, never null
+     * @return a clone of this instance
      */
-    public static <L, M, R> Triplet<L, M, R> of(final L left, final M middle, final R right) {
-        return new Triplet<>(left, middle, right);
-    }
-
-    /**
-     * Gets the middle element from this triplet.
-     *
-     * @return the middle element, may be null
-     */
-    public M getMiddle() {
-        return this.middle;
+    @Override
+    public Triplet<L, M, R> clone() {
+        return (Triplet<L, M, R>) super.clone();
     }
 
     /**
@@ -126,13 +112,27 @@ public class Triplet<L, M, R> extends Pair<L, R> {
     }
 
     /**
-     * Creates and returns a clone of this object.
+     * Gets the middle element from this triplet.
      *
-     * @return a clone of this instance
+     * @return the middle element, may be null
      */
-    @Override
-    public Triplet<L, M, R> clone() {
-        return (Triplet<L, M, R>) super.clone();
+    public M getMiddle() {
+        return this.middle;
+    }
+
+    /**
+     * Creates a new triplet instance.
+     *
+     * @param <L>    the left element type
+     * @param <M>    the middle element type
+     * @param <R>    the right element type
+     * @param left   the left value, may be null
+     * @param middle the middle value, may be null
+     * @param right  the right value, may be null
+     * @return a new {@code Triplet} instance, never null
+     */
+    public static <L, M, R> Triplet<L, M, R> of(final L left, final M middle, final R right) {
+        return new Triplet<>(left, middle, right);
     }
 
 }

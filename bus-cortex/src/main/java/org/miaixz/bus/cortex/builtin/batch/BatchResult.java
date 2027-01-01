@@ -24,6 +24,7 @@ import java.util.List;
 
 import lombok.Getter;
 import lombok.Setter;
+import lombok.experimental.Accessors;
 
 import org.miaixz.bus.cortex.Type;
 
@@ -87,59 +88,17 @@ public class BatchResult {
     private List<Failure> errors = new ArrayList<>();
 
     /**
+     * Exception that stopped a fail-fast batch. Only the calling transaction needs this cause, so it is excluded from
+     * the serialized result and exposed through fluent accessors instead of bean properties.
+     */
+    @Accessors(fluent = true)
+    private transient Exception cause;
+
+    /**
      * Creates an empty batch result aggregate.
      */
     public BatchResult() {
         // No initialization required.
-    }
-
-    /**
-     * Records one inserted entry.
-     */
-    public void recordInsert() {
-        total++;
-        successCount++;
-        insertedCount++;
-    }
-
-    /**
-     * Records one updated entry.
-     */
-    public void recordUpdate() {
-        total++;
-        successCount++;
-        updatedCount++;
-    }
-
-    /**
-     * Records one deleted entry.
-     */
-    public void recordDelete() {
-        total++;
-        successCount++;
-        deletedCount++;
-    }
-
-    /**
-     * Records one skipped entry.
-     */
-    public void recordSkip() {
-        total++;
-        successCount++;
-        skippedCount++;
-    }
-
-    /**
-     * Records one failed entry.
-     *
-     * @param failure failure item
-     */
-    public void recordFailure(Failure failure) {
-        total++;
-        failCount++;
-        if (failure != null) {
-            errors.add(failure);
-        }
     }
 
     /**
@@ -168,9 +127,56 @@ public class BatchResult {
     }
 
     /**
-     * One failed batch entry.
+     * Records one deleted entry.
+     */
+    public void recordDelete() {
+        total++;
+        successCount++;
+        deletedCount++;
+    }
+
+    /**
+     * Records one failed entry.
      *
-     * @author Kimi Liu
+     * @param failure failure item
+     */
+    public void recordFailure(Failure failure) {
+        total++;
+        failCount++;
+        if (failure != null) {
+            errors.add(failure);
+        }
+    }
+
+    /**
+     * Records one inserted entry.
+     */
+    public void recordInsert() {
+        total++;
+        successCount++;
+        insertedCount++;
+    }
+
+    /**
+     * Records one skipped entry.
+     */
+    public void recordSkip() {
+        total++;
+        successCount++;
+        skippedCount++;
+    }
+
+    /**
+     * Records one updated entry.
+     */
+    public void recordUpdate() {
+        total++;
+        successCount++;
+        updatedCount++;
+    }
+
+    /**
+     * One failed batch entry.
      */
     @Getter
     @Setter

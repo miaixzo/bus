@@ -56,6 +56,16 @@ public record RevocationRequest(String token, Optional<String> tokenTypeHint) {
     }
 
     /**
+     * Returns a diagnostic representation without the revoked token.
+     *
+     * @return redacted revocation request summary
+     */
+    @Override
+    public String toString() {
+        return "RevocationRequest[token=[REDACTED], tokenTypeHint=" + tokenTypeHint + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
      * Validates an extensible token type hint registration name.
      *
      * @param value hint wire value
@@ -75,16 +85,6 @@ public record RevocationRequest(String token, Optional<String> tokenTypeHint) {
                         "OAuth 2.x revocation token type hint contains an invalid registration-name character");
             }
         }
-    }
-
-    /**
-     * Returns a diagnostic representation without the revoked token.
-     *
-     * @return redacted revocation request summary
-     */
-    @Override
-    public String toString() {
-        return "RevocationRequest[token=[REDACTED], tokenTypeHint=" + tokenTypeHint + Symbol.BRACKET_RIGHT;
     }
 
 }

@@ -81,6 +81,16 @@ public class DefaultObjectCreator<T> implements ObjectCreator<T> {
     }
 
     /**
+     * Creates a new instance of the object using the configured constructor and arguments.
+     *
+     * @return A new instance of type {@code T}.
+     */
+    @Override
+    public T of() {
+        return MethodInvoker.invokeHandle(constructor, args);
+    }
+
+    /**
      * Creates a default object instantiator for a class specified by its full class name.
      *
      * @param fullClassName The fully qualified name of the class to instantiate.
@@ -117,16 +127,6 @@ public class DefaultObjectCreator<T> implements ObjectCreator<T> {
             final Class<?>[] paramTypes,
             final Object[] args) {
         return new DefaultObjectCreator<>(clazz, paramTypes, args);
-    }
-
-    /**
-     * Creates a new instance of the object using the configured constructor and arguments.
-     *
-     * @return A new instance of type {@code T}.
-     */
-    @Override
-    public T of() {
-        return MethodInvoker.invokeHandle(constructor, args);
     }
 
 }

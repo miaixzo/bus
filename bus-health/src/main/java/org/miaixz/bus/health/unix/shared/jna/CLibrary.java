@@ -73,32 +73,9 @@ public interface CLibrary extends LibCAPI, Library {
     int USER_PROCESS = 7;
 
     /**
-     * Returns the process ID of the calling process. The ID is guaranteed to be unique and is useful for constructing
-     * temporary file names.
-     *
-     * @return the process ID of the calling process.
+     * Closes the utmp file. It should be called when the user code is done accessing the file with the other functions.
      */
-    int getpid();
-
-    /**
-     * Given node and service, which identify an Internet host and a service, getaddrinfo() returns one or more addrinfo
-     * structures, each of which contains an Internet address that can be specified in a call to bind(2) or connect(2).
-     *
-     * @param node    a numerical network address or a network hostname, whose network addresses are looked up and
-     *                resolved.
-     * @param service sets the port in each returned address structure.
-     * @param hints   specifies criteria for selecting the socket address structures returned in the list pointed to by
-     *                res.
-     * @param res     returned address structure
-     * @return 0 on success; sets errno on failure
-     */
-    int getaddrinfo(String node, String service, Addrinfo hints, PointerByReference res);
-
-    /*
-     * Between macOS and FreeBSD there are multiple versions of some tcp/udp/ip stats structures. Since we only need a
-     * few of the hundreds of fields, we can improve performance by selectively reading the ints from the appropriate
-     * offsets, which are consistent across the structure. These classes include the common fields and offsets.
-     */
+    void endutxent();
 
     /**
      * Frees the memory that was allocated for the dynamically allocated linked list res.
@@ -116,15 +93,52 @@ public interface CLibrary extends LibCAPI, Library {
     String gai_strerror(int e);
 
     /**
+     * Given node and service, which identify an Internet host and a service, getaddrinfo() returns one or more addrinfo
+     * structures, each of which contains an Internet address that can be specified in a call to bind(2) or connect(2).
+     *
+     * @param node    a numerical network address or a network hostname, whose network addresses are looked up and
+     *                resolved.
+     * @param service sets the port in each returned address structure.
+     * @param hints   specifies criteria for selecting the socket address structures returned in the list pointed to by
+     *                res.
+     * @param res     returned address structure
+     * @return 0 on success; sets errno on failure
+     */
+    int getaddrinfo(String node, String service, Addrinfo hints, PointerByReference res);
+
+    /**
+     * Returns the process ID of the calling process. The ID is guaranteed to be unique and is useful for constructing
+     * temporary file names.
+     *
+     * @return the process ID of the calling process.
+     */
+    int getpid();
+
+    /**
+     * Opens a file at the given absolute path.
+     *
+     * @param absolutePath The absolute path of the file to open.
+     * @param i            File access flags.
+     * @return a file descriptor on success, or -1 on failure.
+     */
+    int open(String absolutePath, int i);
+
+    /**
+     * Reads from a file descriptor at a given offset.
+     *
+     * @param fildes The file descriptor.
+     * @param buf    A buffer to read data into.
+     * @param nbyte  The number of bytes to read.
+     * @param offset The offset in the file to read from.
+     * @return the number of bytes read on success, or -1 on failure.
+     */
+    ssize_t pread(int fildes, Pointer buf, size_t nbyte, NativeLong offset);
+
+    /**
      * Rewinds the file pointer to the beginning of the utmp file. It is generally a good idea to call it before any of
      * the other functions.
      */
     void setutxent();
-
-    /**
-     * Closes the utmp file. It should be called when the user code is done accessing the file with the other functions.
-     */
-    void endutxent();
 
     /**
      * The sysctl() function retrieves system information and allows processes with appropriate privileges to set system
@@ -194,29 +208,7 @@ public interface CLibrary extends LibCAPI, Library {
     int sysctlnametomib(String name, Pointer mibp, size_t.ByReference sizep);
 
     /**
-     * Opens a file at the given absolute path.
-     *
-     * @param absolutePath The absolute path of the file to open.
-     * @param i            File access flags.
-     * @return a file descriptor on success, or -1 on failure.
-     */
-    int open(String absolutePath, int i);
-
-    /**
-     * Reads from a file descriptor at a given offset.
-     *
-     * @param fildes The file descriptor.
-     * @param buf    A buffer to read data into.
-     * @param nbyte  The number of bytes to read.
-     * @param offset The offset in the file to read from.
-     * @return the number of bytes read on success, or -1 on failure.
-     */
-    ssize_t pread(int fildes, Pointer buf, size_t nbyte, NativeLong offset);
-
-    /**
      * Socket address structure.
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "sa_family", "sa_data" })
     class Sockaddr extends Structure {
@@ -240,8 +232,6 @@ public interface CLibrary extends LibCAPI, Library {
 
         /**
          * A reference to a {@link Sockaddr} structure.
-         *
-         * @author Kimi Liu
          */
         public static class ByReference extends Sockaddr implements Structure.ByReference {
 
@@ -258,8 +248,6 @@ public interface CLibrary extends LibCAPI, Library {
 
     /**
      * TCP statistics structure for BSD.
-     *
-     * @author Kimi Liu
      */
     class BsdTcpstat {
 
@@ -329,8 +317,6 @@ public interface CLibrary extends LibCAPI, Library {
 
     /**
      * UDP statistics structure for BSD.
-     *
-     * @author Kimi Liu
      */
     class BsdUdpstat {
 
@@ -395,8 +381,6 @@ public interface CLibrary extends LibCAPI, Library {
 
     /**
      * IP statistics structure for BSD.
-     *
-     * @author Kimi Liu
      */
     class BsdIpstat {
 
@@ -446,8 +430,6 @@ public interface CLibrary extends LibCAPI, Library {
 
     /**
      * IPv6 statistics structure for BSD.
-     *
-     * @author Kimi Liu
      */
     class BsdIp6stat {
 
@@ -475,8 +457,6 @@ public interface CLibrary extends LibCAPI, Library {
      * <p>
      * The field order differs by platform: glibc declares {@code ai_addr} before {@code ai_canonname}, while BSDs and
      * macOS declare them the other way around.
-     *
-     * @author Kimi Liu
      */
     class Addrinfo extends Structure implements AutoCloseable {
 
@@ -564,6 +544,14 @@ public interface CLibrary extends LibCAPI, Library {
         }
 
         /**
+         * Closes the memory associated with this structure.
+         */
+        @Override
+        public void close() {
+            Builder.freeMemory(getPointer());
+        }
+
+        /**
          * Returns the platform-specific field order.
          *
          * @return the field order for the current platform
@@ -575,17 +563,7 @@ public interface CLibrary extends LibCAPI, Library {
         }
 
         /**
-         * Closes the memory associated with this structure.
-         */
-        @Override
-        public void close() {
-            Builder.freeMemory(getPointer());
-        }
-
-        /**
          * A reference to an {@link Addrinfo} structure.
-         *
-         * @author Kimi Liu
          */
         public static class ByReference extends Addrinfo implements Structure.ByReference {
 

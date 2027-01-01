@@ -74,7 +74,7 @@ public class NoSuchException extends UncheckedException {
      * @param desc   The detail message.
      */
     public NoSuchException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

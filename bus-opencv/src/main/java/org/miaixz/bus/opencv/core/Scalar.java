@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * A four-component scalar used for channel values, colors, and matrix initialization.
+ * <p>
+ * Up to four channel values are stored in the public val array; unused constructor components are set to zero. Color
+ * interpretation depends on the receiving operation, such as BGR ordering for many image-processing APIs.
+ *
+ * @author Kimi Liu
  */
 public class Scalar {
 
@@ -76,8 +81,8 @@ public class Scalar {
     /**
      * Creates a configured Scalar value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Scalar}; missing array entries are initialized by this
-     *             implementation
+     * @param vals channel values in the order channel 0, channel 1, channel 2, channel 3; null or missing entries are
+     *             interpreted as zero
      */
     public Scalar(double[] vals) {
         if (vals != null && vals.length == 4)
@@ -89,25 +94,9 @@ public class Scalar {
     }
 
     /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals component values in the order used by {@code Scalar}; missing array entries are initialized by this
-     *             implementation
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            val[0] = vals.length > 0 ? vals[0] : 0;
-            val[1] = vals.length > 1 ? vals[1] : 0;
-            val[2] = vals.length > 2 ? vals[2] : 0;
-            val[3] = vals.length > 3 ? vals[3] : 0;
-        } else
-            val[0] = val[1] = val[2] = val[3] = 0;
-    }
-
-    /**
      * Creates a scalar with all four channel values equal to v.
      *
-     * @param v value assigned to or compared with this object
+     * @param v value assigned to each of the four scalar components
      * @return a scalar with all four components equal to v
      */
     public static Scalar all(double v) {
@@ -124,57 +113,12 @@ public class Scalar {
     }
 
     /**
-     * Returns the component-wise product with the supplied scalar values.
-     *
-     * @param it    it channel values
-     * @param scale multiplicative scale applied by the operation
-     * @return the component-wise scaled scalar product
-     * @throws NullPointerException if it is null
-     */
-    public Scalar mul(Scalar it, double scale) {
-        return new Scalar(val[0] * it.val[0] * scale, val[1] * it.val[1] * scale, val[2] * it.val[2] * scale,
-                val[3] * it.val[3] * scale);
-    }
-
-    /**
-     * Returns the component-wise product with the supplied scalar values.
-     *
-     * @param it it channel values
-     * @return the component-wise scaled scalar product
-     */
-    public Scalar mul(Scalar it) {
-        return mul(it, 1);
-    }
-
-    /**
      * Returns the scalar conjugate with the last three components negated.
      *
      * @return a scalar with components one through three negated
      */
     public Scalar conj() {
         return new Scalar(val[0], -val[1], -val[2], -val[3]);
-    }
-
-    /**
-     * Reports whether the scalar has no imaginary components.
-     *
-     * @return true if the last three components are zero
-     */
-    public boolean isReal() {
-        return val[1] == 0 && val[2] == 0 && val[3] == 0;
-    }
-
-    /**
-     * Returns a hash code derived from this object's value.
-     *
-     * @return a hash derived from the fields used by this class's equality comparison
-     */
-    @Override
-    public int hashCode() {
-        final int prime = 31;
-        int result = 1;
-        result = prime * result + java.util.Arrays.hashCode(val);
-        return result;
     }
 
     /**
@@ -193,6 +137,67 @@ public class Scalar {
         if (!java.util.Arrays.equals(val, it.val))
             return false;
         return true;
+    }
+
+    /**
+     * Returns a hash code derived from this object's value.
+     *
+     * @return a hash derived from the fields used by this class's equality comparison
+     */
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + java.util.Arrays.hashCode(val);
+        return result;
+    }
+
+    /**
+     * Reports whether the scalar has no imaginary components.
+     *
+     * @return true if the last three components are zero
+     */
+    public boolean isReal() {
+        return val[1] == 0 && val[2] == 0 && val[3] == 0;
+    }
+
+    /**
+     * Returns the component-wise product with the supplied scalar values.
+     *
+     * @param it    scalar supplying the corresponding channel values
+     * @param scale multiplicative scale applied by the operation
+     * @return the component-wise scaled scalar product
+     * @throws NullPointerException if it is null
+     */
+    public Scalar mul(Scalar it, double scale) {
+        return new Scalar(val[0] * it.val[0] * scale, val[1] * it.val[1] * scale, val[2] * it.val[2] * scale,
+                val[3] * it.val[3] * scale);
+    }
+
+    /**
+     * Returns the component-wise product with the supplied scalar values.
+     *
+     * @param it scalar supplying the corresponding channel values
+     * @return the component-wise scaled scalar product
+     */
+    public Scalar mul(Scalar it) {
+        return mul(it, 1);
+    }
+
+    /**
+     * Updates this object from the supplied values.
+     *
+     * @param vals channel values in the order channel 0, channel 1, channel 2, channel 3; null or missing entries are
+     *             interpreted as zero
+     */
+    public void set(double[] vals) {
+        if (vals != null) {
+            val[0] = vals.length > 0 ? vals[0] : 0;
+            val[1] = vals.length > 1 ? vals[1] : 0;
+            val[2] = vals.length > 2 ? vals[2] : 0;
+            val[3] = vals.length > 3 ? vals[3] : 0;
+        } else
+            val[0] = val[1] = val[2] = val[3] = 0;
     }
 
     /**

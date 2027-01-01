@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.miaixz.bus.cache.CacheX;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
@@ -38,7 +39,6 @@ import org.miaixz.bus.core.net.url.UrlEncoder;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.pay.*;
 import org.miaixz.bus.pay.cache.PayCache;
@@ -137,6 +137,61 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
     }
 
     /**
+     * Performs a GET request.
+     *
+     * @param url     The request URL.
+     * @param formMap The request parameters.
+     * @return The result of the request.
+     */
+    public static String get(String url, Map<String, String> formMap) {
+        return FabricX.get(url, formMap);
+    }
+
+    /**
+     * Performs a GET request.
+     *
+     * @param url       The request URL.
+     * @param formMap   The request parameters.
+     * @param headerMap The request headers.
+     * @return The result of the request as a {@link Message}.
+     */
+    public static Message get(String url, Map<String, String> formMap, Map<String, String> headerMap) {
+        try {
+            FabricX.Response response = FabricX.get(url, formMap, headerMap);
+            String body = response.body();
+            Logger.info(
+                    false,
+                    "Pay",
+                    "Payment HTTP response assembled: method=GET, url={}, status={}, headerCount={}, responseBytes={}",
+                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
+                    response.code(),
+                    response.headerCount(),
+                    body == null ? 0 : body.getBytes(Charset.UTF_8).length);
+            return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
+        } catch (Exception e) {
+            FAILURES.failed(Errors.Type.DEPENDENCY_UNAVAILABLE, e);
+            Logger.error(
+                    false,
+                    "Pay",
+                    e,
+                    "Payment HTTP response read failed: method=GET, url={}, exception={}",
+                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
+                    e.getClass().getSimpleName());
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Performs a GET request.
+     *
+     * @param url The request URL.
+     * @return The result of the request.
+     */
+    public String get(String url) {
+        return FabricX.get(url);
+    }
+
+    /**
      * Gets all scopes marked as default from the {@link PayScope} array.
      *
      * @param scopes The array of scopes.
@@ -160,17 +215,6 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
             return null;
         }
         return Arrays.stream(scopes).map(PayScope::getScope).collect(Collectors.toList());
-    }
-
-    /**
-     * Performs a GET request.
-     *
-     * @param url     The request URL.
-     * @param formMap The request parameters.
-     * @return The result of the request.
-     */
-    public static String get(String url, Map<String, String> formMap) {
-        return FabricX.get(url, formMap);
     }
 
     /**
@@ -199,7 +243,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return body;
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -233,46 +277,12 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
                     e,
                     "Payment HTTP response read failed: method=POST, url={}, exception={}",
-                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
-                    e.getClass().getSimpleName());
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
-     * Performs a GET request.
-     *
-     * @param url       The request URL.
-     * @param formMap   The request parameters.
-     * @param headerMap The request headers.
-     * @return The result of the request as a {@link Message}.
-     */
-    public static Message get(String url, Map<String, String> formMap, Map<String, String> headerMap) {
-        try {
-            FabricX.Response response = FabricX.get(url, formMap, headerMap);
-            String body = response.body();
-            Logger.info(
-                    false,
-                    "Pay",
-                    "Payment HTTP response assembled: method=GET, url={}, status={}, headerCount={}, responseBytes={}",
-                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
-                    response.code(),
-                    response.headerCount(),
-                    body == null ? 0 : body.getBytes(Charset.UTF_8).length);
-            return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
-        } catch (Exception e) {
-            FAILURES.failed(ErrorType.DEPENDENCY_UNAVAILABLE, e);
-            Logger.error(
-                    false,
-                    "Pay",
-                    e,
-                    "Payment HTTP response read failed: method=GET, url={}, exception={}",
                     url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
                     e.getClass().getSimpleName());
             throw new RuntimeException(e);
@@ -301,7 +311,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -343,7 +353,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -389,7 +399,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return body;
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -436,7 +446,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return body;
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -448,6 +458,17 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     e.getClass().getSimpleName());
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * Performs a POST request.
+     *
+     * @param url     The request URL.
+     * @param formMap The request parameters.
+     * @return The result of the request.
+     */
+    public String post(String url, Map<String, String> formMap) {
+        return FabricX.post(url, formMap);
     }
 
     /**
@@ -472,7 +493,41 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
+            Logger.error(
+                    false,
+                    "Pay",
+                    e,
+                    "Payment HTTP response read failed: method=PUT, url={}, exception={}",
+                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
+                    e.getClass().getSimpleName());
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Performs a PUT request.
+     *
+     * @param url       The request URL.
+     * @param formMap   The request parameters.
+     * @param headerMap The request headers.
+     * @return The result of the request as a {@link Message}.
+     */
+    public Message put(String url, Map<String, Object> formMap, Map<String, String> headerMap) {
+        try {
+            FabricX.Response response = FabricX.put(url, headerMap, formMap);
+            String body = response.body();
+            Logger.info(
+                    false,
+                    "Pay",
+                    "Payment HTTP response assembled: method=PUT, url={}, status={}, headerCount={}, responseBytes={}",
+                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
+                    response.code(),
+                    response.headerCount(),
+                    body == null ? 0 : body.getBytes(Charset.UTF_8).length);
+            return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
+        } catch (Exception e) {
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -523,7 +578,7 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
                     body == null ? 0 : body.getBytes(Charset.UTF_8).length);
             return body;
         } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             Logger.error(
                     false,
                     "Pay",
@@ -551,34 +606,6 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
     }
 
     /**
-     * Handles exceptions and returns a unified response.
-     *
-     * @param e The specific exception.
-     * @return A {@link Message} object representing the error.
-     */
-    protected Message responseError(Exception e) {
-        FAILURES.failed(ErrorType.EXECUTION_FAILURE, e);
-        String code = ErrorCode._FAILURE.getKey();
-        String desc = e.getMessage();
-        if (e instanceof PaymentException) {
-            PaymentException authException = ((PaymentException) e);
-            code = authException.getCode();
-            if (StringKit.isNotEmpty(authException.getDesc())) {
-                desc = authException.getDesc();
-            }
-        }
-        Logger.warn(
-                false,
-                "Pay",
-                e,
-                "Payment response error assembled: provider={}, code={}, exception={}",
-                getClass().getSimpleName(),
-                code,
-                e == null ? null : e.getClass().getSimpleName());
-        return Message.builder().code(code).desc(desc).build();
-    }
-
-    /**
      * Gets the scope information separated by a separator.
      *
      * @param separator     The separator between multiple scopes.
@@ -603,58 +630,31 @@ public abstract class AbstractProvider<T extends Voucher, K extends Context> imp
     }
 
     /**
-     * Performs a GET request.
+     * Handles exceptions and returns a unified response.
      *
-     * @param url The request URL.
-     * @return The result of the request.
+     * @param e The specific exception.
+     * @return A {@link Message} object representing the error.
      */
-    public String get(String url) {
-        return FabricX.get(url);
-    }
-
-    /**
-     * Performs a POST request.
-     *
-     * @param url     The request URL.
-     * @param formMap The request parameters.
-     * @return The result of the request.
-     */
-    public String post(String url, Map<String, String> formMap) {
-        return FabricX.post(url, formMap);
-    }
-
-    /**
-     * Performs a PUT request.
-     *
-     * @param url       The request URL.
-     * @param formMap   The request parameters.
-     * @param headerMap The request headers.
-     * @return The result of the request as a {@link Message}.
-     */
-    public Message put(String url, Map<String, Object> formMap, Map<String, String> headerMap) {
-        try {
-            FabricX.Response response = FabricX.put(url, headerMap, formMap);
-            String body = response.body();
-            Logger.info(
-                    false,
-                    "Pay",
-                    "Payment HTTP response assembled: method=PUT, url={}, status={}, headerCount={}, responseBytes={}",
-                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
-                    response.code(),
-                    response.headerCount(),
-                    body == null ? 0 : body.getBytes(Charset.UTF_8).length);
-            return Message.builder().body(body).status(response.code()).headers(response.headers()).build();
-        } catch (Exception e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
-            Logger.error(
-                    false,
-                    "Pay",
-                    e,
-                    "Payment HTTP response read failed: method=PUT, url={}, exception={}",
-                    url == null ? null : url.replaceFirst("\\?.*$", Normal.EMPTY),
-                    e.getClass().getSimpleName());
-            throw new RuntimeException(e);
+    protected Message responseError(Exception e) {
+        FAILURES.failed(Errors.Type.EXECUTION_FAILURE, e);
+        String code = ErrorCode._FAILURE.getKey();
+        String desc = e.getMessage();
+        if (e instanceof PaymentException paymentException) {
+            var error = paymentException.getError();
+            code = error.getKey();
+            if (StringKit.isNotEmpty(error.getValue())) {
+                desc = error.getValue();
+            }
         }
+        Logger.warn(
+                false,
+                "Pay",
+                e,
+                "Payment response error assembled: provider={}, code={}, exception={}",
+                getClass().getSimpleName(),
+                code,
+                e == null ? null : e.getClass().getSimpleName());
+        return Message.builder().code(code).desc(desc).build();
     }
 
 }

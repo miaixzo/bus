@@ -41,16 +41,6 @@ public class GitHubConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable GitHub platform key.
-     *
-     * @return stable GitHub platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return GitHubManifest.ID;
-    }
-
-    /**
      * Binds the GitHub manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -64,6 +54,16 @@ public class GitHubConnector implements VendorConnector {
                         VendorRegistry.adapter(GitHubManifest.class, GitHubSourceAdapter::new, GitHubManifest.DEFAULT),
                         VendorRegistry
                                 .adapter(GitHubManifest.class, GitHubRealmAdapter::new, GitHubManifest.ENTERPRISE)));
+    }
+
+    /**
+     * Returns the stable GitHub platform key.
+     *
+     * @return stable GitHub platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return GitHubManifest.ID;
     }
 
 }

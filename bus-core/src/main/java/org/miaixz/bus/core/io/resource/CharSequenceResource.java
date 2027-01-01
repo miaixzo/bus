@@ -85,21 +85,21 @@ public class CharSequenceResource extends BytesResource {
     }
 
     /**
-     * Retrieves the name of the character set used for this resource.
-     *
-     * @return The name of the character set.
-     */
-    public String getCharsetName() {
-        return this.charsetName;
-    }
-
-    /**
      * Retrieves the {@link java.nio.charset.Charset} object used for this resource.
      *
      * @return The {@link java.nio.charset.Charset} object.
      */
     public java.nio.charset.Charset getCharset() {
         return Charset.charset(this.charsetName);
+    }
+
+    /**
+     * Retrieves the name of the character set used for this resource.
+     *
+     * @return The name of the character set.
+     */
+    public String getCharsetName() {
+        return this.charsetName;
     }
 
 }

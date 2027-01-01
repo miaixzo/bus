@@ -34,19 +34,11 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface NShield {
 
     /**
-     * An array of {@link Shield} annotations to specify desensitization rules for individual keys within the JSON.
+     * A comma-separated list of property names to filter out (exclude) from the JSON object.
      *
-     * @return The array of shield rules.
+     * @return The properties to filter.
      */
-    Shield[] value() default {};
-
-    /**
-     * Specifies the class type of the JSON object. This can be used for more advanced filtering or processing based on
-     * the object's structure.
-     *
-     * @return The class type of the JSON object.
-     */
-    Class<?> type();
+    String filter() default Normal.EMPTY;
 
     /**
      * A comma-separated list of property names to include from the JSON object. If specified, only these properties
@@ -57,10 +49,18 @@ public @interface NShield {
     String include() default Normal.EMPTY;
 
     /**
-     * A comma-separated list of property names to filter out (exclude) from the JSON object.
+     * Specifies the class type of the JSON object. This can be used for more advanced filtering or processing based on
+     * the object's structure.
      *
-     * @return The properties to filter.
+     * @return The class type of the JSON object.
      */
-    String filter() default Normal.EMPTY;
+    Class<?> type();
+
+    /**
+     * An array of {@link Shield} annotations to specify desensitization rules for individual keys within the JSON.
+     *
+     * @return The array of shield rules.
+     */
+    Shield[] value() default {};
 
 }

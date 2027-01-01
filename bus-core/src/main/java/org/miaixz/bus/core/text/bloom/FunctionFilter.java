@@ -60,15 +60,44 @@ public class FunctionFilter extends AbstractFilter {
     }
 
     /**
-     * Creates a new {@code FunctionFilter}.
+     * Adds a string to the filter.
      *
-     * @param size      The maximum size (number of bits) of the filter.
-     * @param hashFuncs The hash functions to use. At least one must be provided.
-     * @return A new {@code FunctionFilter} instance.
+     * @param str The string to add.
+     * @return {@code true} if at least one bit was changed from 0 to 1 (indicating the item was likely new),
+     *         {@code false} if all bits were already set.
      */
-    @SafeVarargs
-    public static FunctionFilter of(final int size, final ToIntFunction<String>... hashFuncs) {
-        return new FunctionFilter(size, hashFuncs);
+    @Override
+    public boolean add(final String str) {
+        boolean added = false;
+        int hash;
+        for (final ToIntFunction<String> hashFunc : hashFuncs) {
+            hash = hash(str, hashFunc);
+            if (!bitSet.get(hash)) {
+                bitSet.set(hash);
+                added = true;
+            }
+        }
+        return added;
+    }
+
+    /**
+     * Checks if the filter might contain the specified string.
+     * <p>
+     * Returns {@code true} if all bits corresponding to the hash functions are set. Note that false positives are
+     * possible, but false negatives are not.
+     * </p>
+     *
+     * @param str The string to check.
+     * @return {@code true} if the string might be in the filter, {@code false} if it definitely is not.
+     */
+    @Override
+    public boolean contains(final String str) {
+        for (final ToIntFunction<String> hashFunc : hashFuncs) {
+            if (!bitSet.get(hash(str, hashFunc))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -96,44 +125,15 @@ public class FunctionFilter extends AbstractFilter {
     }
 
     /**
-     * Checks if the filter might contain the specified string.
-     * <p>
-     * Returns {@code true} if all bits corresponding to the hash functions are set. Note that false positives are
-     * possible, but false negatives are not.
-     * </p>
+     * Creates a new {@code FunctionFilter}.
      *
-     * @param str The string to check.
-     * @return {@code true} if the string might be in the filter, {@code false} if it definitely is not.
+     * @param size      The maximum size (number of bits) of the filter.
+     * @param hashFuncs The hash functions to use. At least one must be provided.
+     * @return A new {@code FunctionFilter} instance.
      */
-    @Override
-    public boolean contains(final String str) {
-        for (final ToIntFunction<String> hashFunc : hashFuncs) {
-            if (!bitSet.get(hash(str, hashFunc))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Adds a string to the filter.
-     *
-     * @param str The string to add.
-     * @return {@code true} if at least one bit was changed from 0 to 1 (indicating the item was likely new),
-     *         {@code false} if all bits were already set.
-     */
-    @Override
-    public boolean add(final String str) {
-        boolean added = false;
-        int hash;
-        for (final ToIntFunction<String> hashFunc : hashFuncs) {
-            hash = hash(str, hashFunc);
-            if (!bitSet.get(hash)) {
-                bitSet.set(hash);
-                added = true;
-            }
-        }
-        return added;
+    @SafeVarargs
+    public static FunctionFilter of(final int size, final ToIntFunction<String>... hashFuncs) {
+        return new FunctionFilter(size, hashFuncs);
     }
 
 }

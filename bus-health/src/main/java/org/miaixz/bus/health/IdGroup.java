@@ -64,12 +64,15 @@ public class IdGroup {
     }
 
     /**
-     * Checks if the current process has elevated privileges, such as sudo or Administrator.
+     * Retrieves the group name associated with the given group ID.
      *
-     * @return {@code true} if the current process has elevated privileges, {@code false} otherwise.
+     * @param groupId The group ID.
+     * @return The group name corresponding to the group ID, or {@link Normal#UNKNOWN} if not found.
      */
-    public static boolean isElevated() {
-        return ELEVATED;
+    public static String getGroupName(String groupId) {
+        // If the value is in the cached /etc/group, return it; otherwise, execute getent group gid.
+        String name = GROUPS_ID_MAP.get().get(groupId);
+        return name == null ? getentGroup(groupId) : name;
     }
 
     /**
@@ -80,27 +83,36 @@ public class IdGroup {
      */
     public static String getUser(String userId) {
         // If the value is in the cached /etc/passwd, return it; otherwise, execute getent passwd uid.
-        return USERS_ID_MAP.get().getOrDefault(userId, getentPasswd(userId));
+        String name = USERS_ID_MAP.get().get(userId);
+        return name == null ? getentPasswd(userId) : name;
     }
 
     /**
-     * Retrieves the group name associated with the given group ID.
+     * Checks if the current process has elevated privileges, such as sudo or Administrator.
+     *
+     * @return {@code true} if the current process has elevated privileges, {@code false} otherwise.
+     */
+    public static boolean isElevated() {
+        return ELEVATED;
+    }
+
+    /**
+     * Retrieves the group name for a given group ID using the {@code getent group} command.
      *
      * @param groupId The group ID.
-     * @return The group name corresponding to the group ID, or {@link Normal#UNKNOWN} if not found.
+     * @return The group name, or {@link Normal#UNKNOWN} if it cannot be retrieved.
      */
-    public static String getGroupName(String groupId) {
-        // If the value is in the cached /etc/group, return it; otherwise, execute getent group gid.
-        return GROUPS_ID_MAP.get().getOrDefault(groupId, getentGroup(groupId));
-    }
-
-    /**
-     * Retrieves a map of user IDs to usernames.
-     *
-     * @return A map of user IDs to usernames parsed from the {@code /etc/passwd} file.
-     */
-    private static Map<String, String> getUserMap() {
-        return parsePasswd(Builder.readFile("/etc/passwd"));
+    private static String getentGroup(String groupId) {
+        if (Platform.isAIX()) {
+            return Normal.UNKNOWN;
+        }
+        Map<String, String> newGroups = parseGroup(Executor.runNative("getent group " + groupId));
+        // Add new groups to the group map for subsequent queries
+        Map<String, String> groups = GROUPS_ID_MAP.get();
+        groups.putAll(newGroups);
+        String name = newGroups.getOrDefault(groupId, Normal.UNKNOWN);
+        String cached = groups.putIfAbsent(groupId, name);
+        return cached == null ? name : cached;
     }
 
     /**
@@ -115,8 +127,49 @@ public class IdGroup {
         }
         Map<String, String> newUsers = parsePasswd(Executor.runNative("getent passwd " + userId));
         // Add new users to the user map for subsequent queries
-        USERS_ID_MAP.get().putAll(newUsers);
-        return newUsers.getOrDefault(userId, Normal.UNKNOWN);
+        Map<String, String> users = USERS_ID_MAP.get();
+        users.putAll(newUsers);
+        String name = newUsers.getOrDefault(userId, Normal.UNKNOWN);
+        String cached = users.putIfAbsent(userId, name);
+        return cached == null ? name : cached;
+    }
+
+    /**
+     * Retrieves a map of group IDs to group names.
+     *
+     * @return A map of group IDs to group names parsed from the {@code /etc/group} file.
+     */
+    private static Map<String, String> getGroupMap() {
+        return parseGroup(Builder.readFile("/etc/group"));
+    }
+
+    /**
+     * Retrieves a map of user IDs to usernames.
+     *
+     * @return A map of user IDs to usernames parsed from the {@code /etc/passwd} file.
+     */
+    private static Map<String, String> getUserMap() {
+        return parsePasswd(Builder.readFile("/etc/passwd"));
+    }
+
+    /**
+     * Parses the content of a group file to generate a map of group IDs to group names.
+     *
+     * @param group A list of lines from the group file content.
+     * @return A map of group IDs to group names.
+     */
+    private static Map<String, String> parseGroup(List<String> group) {
+        Map<String, String> groupMap = new ConcurrentHashMap<>();
+        // See man 5 group for field information
+        for (String entry : group) {
+            String[] split = entry.split(Symbol.COLON);
+            if (split.length > 2) {
+                String groupName = split[0];
+                String gid = split[2];
+                groupMap.putIfAbsent(gid, groupName);
+            }
+        }
+        return groupMap;
     }
 
     /**
@@ -138,51 +191,6 @@ public class IdGroup {
             }
         }
         return userMap;
-    }
-
-    /**
-     * Retrieves a map of group IDs to group names.
-     *
-     * @return A map of group IDs to group names parsed from the {@code /etc/group} file.
-     */
-    private static Map<String, String> getGroupMap() {
-        return parseGroup(Builder.readFile("/etc/group"));
-    }
-
-    /**
-     * Retrieves the group name for a given group ID using the {@code getent group} command.
-     *
-     * @param groupId The group ID.
-     * @return The group name, or {@link Normal#UNKNOWN} if it cannot be retrieved.
-     */
-    private static String getentGroup(String groupId) {
-        if (Platform.isAIX()) {
-            return Normal.UNKNOWN;
-        }
-        Map<String, String> newGroups = parseGroup(Executor.runNative("getent group " + groupId));
-        // Add new groups to the group map for subsequent queries
-        GROUPS_ID_MAP.get().putAll(newGroups);
-        return newGroups.getOrDefault(groupId, Normal.UNKNOWN);
-    }
-
-    /**
-     * Parses the content of a group file to generate a map of group IDs to group names.
-     *
-     * @param group A list of lines from the group file content.
-     * @return A map of group IDs to group names.
-     */
-    private static Map<String, String> parseGroup(List<String> group) {
-        Map<String, String> groupMap = new ConcurrentHashMap<>();
-        // See man 5 group for field information
-        for (String entry : group) {
-            String[] split = entry.split(Symbol.COLON);
-            if (split.length > 2) {
-                String groupName = split[0];
-                String gid = split[2];
-                groupMap.putIfAbsent(gid, groupName);
-            }
-        }
-        return groupMap;
     }
 
 }

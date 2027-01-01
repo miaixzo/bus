@@ -19,7 +19,7 @@
 */
 package org.miaixz.bus.cache;
 
-import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.lang.Normal;
 
 /**
  * Core cache backend options shared by cache consumers and starter-side property binding.
@@ -61,21 +61,12 @@ public class Options {
     }
 
     /**
-     * Returns the configured backend type.
+     * Returns the default expiration in milliseconds.
      *
-     * @return backend type
+     * @return expiration in milliseconds
      */
-    public String getType() {
-        return type;
-    }
-
-    /**
-     * Sets the backend type.
-     *
-     * @param type backend type
-     */
-    public void setType(String type) {
-        this.type = type;
+    public long getExpire() {
+        return expire;
     }
 
     /**
@@ -88,48 +79,12 @@ public class Options {
     }
 
     /**
-     * Sets the maximum cache size.
-     *
-     * @param maxSize maximum number of entries
-     */
-    public void setMaxSize(long maxSize) {
-        this.maxSize = maxSize;
-    }
-
-    /**
-     * Returns the default expiration in milliseconds.
-     *
-     * @return expiration in milliseconds
-     */
-    public long getExpire() {
-        return expire;
-    }
-
-    /**
-     * Sets the default expiration in milliseconds.
-     *
-     * @param expire expiration in milliseconds
-     */
-    public void setExpire(long expire) {
-        this.expire = expire;
-    }
-
-    /**
      * Returns the configured server list for node-based backends.
      *
      * @return comma-separated host list
      */
     public String getNodes() {
         return nodes;
-    }
-
-    /**
-     * Sets the configured server list for node-based backends.
-     *
-     * @param nodes comma-separated host list
-     */
-    public void setNodes(String nodes) {
-        this.nodes = nodes;
     }
 
     /**
@@ -142,6 +97,42 @@ public class Options {
     }
 
     /**
+     * Returns the configured backend type.
+     *
+     * @return backend type
+     */
+    public String getType() {
+        return type;
+    }
+
+    /**
+     * Sets the default expiration in milliseconds.
+     *
+     * @param expire expiration in milliseconds
+     */
+    public void setExpire(long expire) {
+        this.expire = expire;
+    }
+
+    /**
+     * Sets the maximum cache size.
+     *
+     * @param maxSize maximum number of entries
+     */
+    public void setMaxSize(long maxSize) {
+        this.maxSize = maxSize;
+    }
+
+    /**
+     * Sets the configured server list for node-based backends.
+     *
+     * @param nodes comma-separated host list
+     */
+    public void setNodes(String nodes) {
+        this.nodes = nodes;
+    }
+
+    /**
      * Sets the Redis-specific options block.
      *
      * @param redis Redis options
@@ -151,16 +142,23 @@ public class Options {
     }
 
     /**
-     * Redis connection and pool settings.
+     * Sets the backend type.
      *
-     * @author Kimi Liu
+     * @param type backend type
+     */
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    /**
+     * Redis connection and pool settings.
      */
     public static class Redis {
 
         /**
          * Redis server hostname. Applies to single-node ({@code redis}) mode.
          */
-        private String host = Protocol.HOST_LOCAL;
+        private String host = Normal.LOCALHOST;
 
         /**
          * Redis server port. Applies to single-node ({@code redis}) mode.
@@ -214,84 +212,12 @@ public class Options {
         }
 
         /**
-         * Sets the Redis host name.
-         *
-         * @param host Redis host
-         */
-        public void setHost(String host) {
-            this.host = host;
-        }
-
-        /**
-         * Returns the Redis port.
-         *
-         * @return Redis port
-         */
-        public int getPort() {
-            return port;
-        }
-
-        /**
-         * Sets the Redis port.
-         *
-         * @param port Redis port
-         */
-        public void setPort(int port) {
-            this.port = port;
-        }
-
-        /**
-         * Returns the Redis password.
-         *
-         * @return Redis password
-         */
-        public String getPassword() {
-            return password;
-        }
-
-        /**
-         * Sets the Redis password.
-         *
-         * @param password Redis password
-         */
-        public void setPassword(String password) {
-            this.password = password;
-        }
-
-        /**
-         * Returns the Redis timeout in milliseconds.
-         *
-         * @return timeout in milliseconds
-         */
-        public int getTimeout() {
-            return timeout;
-        }
-
-        /**
-         * Sets the Redis timeout in milliseconds.
-         *
-         * @param timeout timeout in milliseconds
-         */
-        public void setTimeout(int timeout) {
-            this.timeout = timeout;
-        }
-
-        /**
          * Returns the maximum number of active pooled connections.
          *
          * @return maximum active connections
          */
         public int getMaxActive() {
             return maxActive;
-        }
-
-        /**
-         * Sets the maximum number of active pooled connections.
-         *
-         * @param maxActive maximum active connections
-         */
-        public void setMaxActive(int maxActive) {
-            this.maxActive = maxActive;
         }
 
         /**
@@ -304,30 +230,12 @@ public class Options {
         }
 
         /**
-         * Sets the maximum number of idle pooled connections.
-         *
-         * @param maxIdle maximum idle connections
-         */
-        public void setMaxIdle(int maxIdle) {
-            this.maxIdle = maxIdle;
-        }
-
-        /**
          * Returns the minimum number of idle pooled connections.
          *
          * @return minimum idle connections
          */
         public int getMinIdle() {
             return minIdle;
-        }
-
-        /**
-         * Sets the minimum number of idle pooled connections.
-         *
-         * @param minIdle minimum idle connections
-         */
-        public void setMinIdle(int minIdle) {
-            this.minIdle = minIdle;
         }
 
         /**
@@ -340,12 +248,102 @@ public class Options {
         }
 
         /**
+         * Returns the Redis password.
+         *
+         * @return Redis password
+         */
+        public String getPassword() {
+            return password;
+        }
+
+        /**
+         * Returns the Redis port.
+         *
+         * @return Redis port
+         */
+        public int getPort() {
+            return port;
+        }
+
+        /**
+         * Returns the Redis timeout in milliseconds.
+         *
+         * @return timeout in milliseconds
+         */
+        public int getTimeout() {
+            return timeout;
+        }
+
+        /**
+         * Sets the Redis host name.
+         *
+         * @param host Redis host
+         */
+        public void setHost(String host) {
+            this.host = host;
+        }
+
+        /**
+         * Sets the maximum number of active pooled connections.
+         *
+         * @param maxActive maximum active connections
+         */
+        public void setMaxActive(int maxActive) {
+            this.maxActive = maxActive;
+        }
+
+        /**
+         * Sets the maximum number of idle pooled connections.
+         *
+         * @param maxIdle maximum idle connections
+         */
+        public void setMaxIdle(int maxIdle) {
+            this.maxIdle = maxIdle;
+        }
+
+        /**
+         * Sets the minimum number of idle pooled connections.
+         *
+         * @param minIdle minimum idle connections
+         */
+        public void setMinIdle(int minIdle) {
+            this.minIdle = minIdle;
+        }
+
+        /**
          * Sets the configured Redis cluster node list.
          *
          * @param nodes cluster node list
          */
         public void setNodes(String nodes) {
             this.nodes = nodes;
+        }
+
+        /**
+         * Sets the Redis password.
+         *
+         * @param password Redis password
+         */
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        /**
+         * Sets the Redis port.
+         *
+         * @param port Redis port
+         */
+        public void setPort(int port) {
+            this.port = port;
+        }
+
+        /**
+         * Sets the Redis timeout in milliseconds.
+         *
+         * @param timeout timeout in milliseconds
+         */
+        public void setTimeout(int timeout) {
+            this.timeout = timeout;
         }
 
     }

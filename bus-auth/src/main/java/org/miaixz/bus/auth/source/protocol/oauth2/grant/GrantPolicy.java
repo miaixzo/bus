@@ -37,25 +37,11 @@ import org.miaixz.bus.auth.source.protocol.oauth2.GrantType;
 public interface GrantPolicy {
 
     /**
-     * Returns the canonical authorization-server issuer.
+     * Returns the maximum issued access-token lifetime.
      *
-     * @return issuer identifier
+     * @return access-token lifetime
      */
-    String issuer();
-
-    /**
-     * Returns scopes supported by the authorization server.
-     *
-     * @return immutable supported scopes
-     */
-    Set<String> scopesSupported();
-
-    /**
-     * Returns supported standard grant types.
-     *
-     * @return immutable supported grant types
-     */
-    Set<GrantType> grantTypesSupported();
+    Duration accessTokenLifetime();
 
     /**
      * Returns the maximum one-time authorization-code lifetime.
@@ -65,18 +51,18 @@ public interface GrantPolicy {
     Duration authorizationCodeLifetime();
 
     /**
-     * Returns the maximum issued access-token lifetime.
+     * Returns supported standard grant types.
      *
-     * @return access-token lifetime
+     * @return immutable supported grant types
      */
-    Duration accessTokenLifetime();
+    Set<GrantType> grantTypesSupported();
 
     /**
-     * Returns the maximum refresh-token authorization lifetime.
+     * Returns the canonical authorization-server issuer.
      *
-     * @return refresh-token lifetime
+     * @return issuer identifier
      */
-    Duration refreshTokenLifetime();
+    String issuer();
 
     /**
      * Tests whether every authorization-code request requires PKCE.
@@ -86,10 +72,24 @@ public interface GrantPolicy {
     boolean pkceRequired();
 
     /**
+     * Returns the maximum refresh-token authorization lifetime.
+     *
+     * @return refresh-token lifetime
+     */
+    Duration refreshTokenLifetime();
+
+    /**
      * Tests whether each refresh operation must rotate its token.
      *
      * @return whether rotation is required
      */
     boolean refreshTokenRotationRequired();
+
+    /**
+     * Returns scopes supported by the authorization server.
+     *
+     * @return immutable supported scopes
+     */
+    Set<String> scopesSupported();
 
 }

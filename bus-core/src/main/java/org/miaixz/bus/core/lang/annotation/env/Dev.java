@@ -26,7 +26,7 @@ import java.lang.annotation.*;
  * environment</strong>.
  * <p>
  * This annotation serves as a warning that the annotated component is not suitable for production use. It can be
- * applied to test utilities, mock objects, experimental features, or any other code that should be excluded from a
+ * applied to test fixtures, mock objects, experimental features, or any other code that should be excluded from a
  * production build.
  * <p>
  * While it is primarily for documentation, it can also be used by build scripts or static analysis tools to enforce

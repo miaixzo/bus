@@ -122,32 +122,6 @@ public class IniSectionService extends AbstractElement implements IniSection {
     }
 
     /**
-     * If the {@code value} changed, change the originalValue
-     *
-     * @param newValue when {@code value} changes, like {@link #setValue(String)} or {@link #setValue(FunctionX)}
-     * @return new originalValue
-     */
-    @Override
-    protected String valueChanged(String newValue) {
-        return Symbol.BRACKET_LEFT + newValue + Symbol.BRACKET_RIGHT;
-    }
-
-    /**
-     * toString, with all iniProperties value.
-     *
-     * @return string with properties value.
-     */
-    @Override
-    public String toPropertiesString() {
-        StringJoiner joiner = new StringJoiner(System.getProperty(Keys.LINE_SEPARATOR, Symbol.LF));
-        joiner.add(toString());
-        for (IniProperty p : this) {
-            joiner.add(p);
-        }
-        return joiner.toString();
-    }
-
-    /**
      * get IniProperty list. will copy a new list.
      *
      * @return list.
@@ -180,9 +154,40 @@ public class IniSectionService extends AbstractElement implements IniSection {
         return properties;
     }
 
+    /**
+     * Returns whether this {@code IniSectionService} is empty.
+     *
+     * @return {@code true} if this {@code IniSectionService} holds no elements or content
+     */
     @Override
     public boolean isEmpty() {
         return super.isEmpty();
+    }
+
+    /**
+     * toString, with all iniProperties value.
+     *
+     * @return string with properties value.
+     */
+    @Override
+    public String toPropertiesString() {
+        StringJoiner joiner = new StringJoiner(System.getProperty(Keys.LINE_SEPARATOR, Symbol.LF));
+        joiner.add(toString());
+        for (IniProperty p : this) {
+            joiner.add(p);
+        }
+        return joiner.toString();
+    }
+
+    /**
+     * If the {@code value} changed, change the originalValue
+     *
+     * @param newValue when {@code value} changes, like {@link #setValue(String)} or {@link #setValue(FunctionX)}
+     * @return new originalValue
+     */
+    @Override
+    protected String valueChanged(String newValue) {
+        return Symbol.BRACKET_LEFT + newValue + Symbol.BRACKET_RIGHT;
     }
 
 }

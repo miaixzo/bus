@@ -79,6 +79,16 @@ public class Version implements Comparable<Version>, Serializable {
     private final List<Object> build;
 
     /**
+     * Cached comparison-consistent hash, excluded from serialized state so older streams remain compatible.
+     */
+    private transient int cachedHash;
+
+    /**
+     * Publishes the cached hash to other threads and distinguishes an uncomputed hash from a computed zero.
+     */
+    private transient volatile boolean hashComputed;
+
+    /**
      * Constructs a {@code Version} object by parsing a version string. The format is defined as
      * {@code tok+ ( '-' tok+)? ( '+' tok+)?}, where tokens are separated by '.' or '-'. Numeric parts are compared by
      * value, while string parts are compared lexicographically.
@@ -175,135 +185,6 @@ public class Version implements Comparable<Version>, Serializable {
     }
 
     /**
-     * Parses a version string into a {@code Version} object.
-     *
-     * @param v The version string to parse.
-     * @return The resulting {@code Version} object.
-     * @throws IllegalArgumentException if {@code v} is {@code null}, empty, or cannot be parsed.
-     */
-    public static Version of(final String v) {
-        return new Version(v);
-    }
-
-    /**
-     * Returns the complete version string of the current library.
-     *
-     * @return The current library version string.
-     */
-    public static String all() {
-        return _VERSION;
-    }
-
-    /**
-     * Resolves the current library version from the package implementation version written into {@code MANIFEST.MF}.
-     * Local fallbacks only support source-tree execution where no packaged manifest exists.
-     *
-     * @return The resolved version string.
-     */
-    private static String resolveCurrentVersion() {
-        String version = clean(Version.class.getPackage().getImplementationVersion());
-        if (version != null) {
-            return version;
-        }
-        version = clean(Keys.get(Keys.VERSION));
-        if (version != null) {
-            return version;
-        }
-        version = readLocalVersionFile();
-        if (version != null) {
-            return version;
-        }
-        return Normal.UNKNOWN;
-    }
-
-    /**
-     * Reads the version from the nearest local repository {@code VERSION} file.
-     *
-     * @return The local version, or {@code null} when unavailable.
-     */
-    private static String readLocalVersionFile() {
-        String userDir = Keys.get(Keys.USER_DIR);
-        if (userDir == null) {
-            return null;
-        }
-        Path current = Path.of(userDir).toAbsolutePath();
-        while (current != null) {
-            Path versionFile = current.resolve("VERSION");
-            if (Files.isRegularFile(versionFile)) {
-                try {
-                    return clean(Files.readString(versionFile, Charset.UTF_8));
-                } catch (IOException e) {
-                    return null;
-                }
-            }
-            current = current.getParent();
-        }
-        return null;
-    }
-
-    /**
-     * Normalizes a version candidate.
-     *
-     * @param value The version candidate.
-     * @return The normalized version, or {@code null} when blank.
-     */
-    private static String clean(final String value) {
-        if (value == null) {
-            return null;
-        }
-        String version = value.trim();
-        return version.isEmpty() ? null : version;
-    }
-
-    /**
-     * Parses a sequence of digits from the string starting at a given index and adds the resulting integer to the list.
-     *
-     * @param s   The string to parse.
-     * @param i   The starting index.
-     * @param acc The list to which the parsed number is added.
-     * @return The index of the first character not consumed.
-     */
-    private static int takeNumber(final String s, int i, final List<Object> acc) {
-        char c = s.charAt(i);
-        int d = (c - Symbol.C_ZERO);
-        final int n = s.length();
-        while (++i < n) {
-            c = s.charAt(i);
-            if (CharKit.isNumber(c)) {
-                d = d * 10 + (c - Symbol.C_ZERO);
-                continue;
-            }
-            break;
-        }
-        acc.add(d);
-        return i;
-    }
-
-    /**
-     * Parses a sequence of non-digit, non-separator characters from the string and adds it to the list. The sequence
-     * ends at the next '.', '-', '+', or digit.
-     *
-     * @param s   The string to parse.
-     * @param i   The starting index.
-     * @param acc The list to which the parsed string is added.
-     * @return The index of the first character not consumed.
-     */
-    private static int takeString(final String s, int i, final List<Object> acc) {
-        final int b = i;
-        final int n = s.length();
-        while (++i < n) {
-            final char c = s.charAt(i);
-            if (c != Symbol.C_DOT && c != Symbol.C_MINUS && c != Symbol.C_PLUS
-                    && !(c >= Symbol.C_ZERO && c <= Symbol.C_NINE)) {
-                continue;
-            }
-            break;
-        }
-        acc.add(s.substring(b, i));
-        return i;
-    }
-
-    /**
      * Compares this version to another. The comparison is performed by comparing the main version sequences, then the
      * pre-release identifiers, and finally the build metadata. A version with a pre-release identifier is considered
      * older than one without.
@@ -350,13 +231,20 @@ public class Version implements Comparable<Version>, Serializable {
     }
 
     /**
-     * Computes the hash code for this version. The hash code is based on the original version string.
+     * Returns a lazily cached hash of the comparison tokens, ignoring trailing numeric zero tokens. The first call
+     * computes the hash; later calls do not traverse or allocate token strings. Deserialization resets the cache.
+     * Concurrent initial calls may compute the same deterministic hash more than once; the volatile completion flag
+     * publishes the cached value, including zero, without locking subsequent reads.
      *
      * @return The hash code for this version.
      */
     @Override
     public int hashCode() {
-        return version.hashCode();
+        if (!hashComputed) {
+            cachedHash = 31 * (31 * tokenHash(sequence) + tokenHash(pre)) + tokenHash(build);
+            hashComputed = true;
+        }
+        return cachedHash;
     }
 
     /**
@@ -370,7 +258,41 @@ public class Version implements Comparable<Version>, Serializable {
     }
 
     /**
-     * Compares two lists of version tokens (which can be Integers or Strings).
+     * Returns the complete version string of the current library.
+     *
+     * @return The current library version string.
+     */
+    public static String all() {
+        return _VERSION;
+    }
+
+    /**
+     * Parses a version string into a {@code Version} object.
+     *
+     * @param v The version string to parse.
+     * @return The resulting {@code Version} object.
+     * @throws IllegalArgumentException if {@code v} is {@code null}, empty, or cannot be parsed.
+     */
+    public static Version of(final String v) {
+        return new Version(v);
+    }
+
+    /**
+     * Normalizes a version candidate.
+     *
+     * @param value The version candidate.
+     * @return The normalized version, or {@code null} when blank.
+     */
+    private static String clean(final String value) {
+        if (value == null) {
+            return null;
+        }
+        String version = value.trim();
+        return version.isEmpty() ? null : version;
+    }
+
+    /**
+     * Compares two lists of version tokens (Integer, Long or String values).
      *
      * @param ts1 The first list of tokens.
      * @param ts2 The second list of tokens.
@@ -382,7 +304,14 @@ public class Version implements Comparable<Version>, Serializable {
         for (int i = 0; i < n; i++) {
             final Object o1 = ts1.get(i);
             final Object o2 = ts2.get(i);
-            if ((o1 instanceof Integer && o2 instanceof Integer) || (o1 instanceof String && o2 instanceof String)) {
+            if (o1 instanceof Number && o2 instanceof Number) {
+                final int c = Long.compare(((Number) o1).longValue(), ((Number) o2).longValue());
+                if (c == 0) {
+                    continue;
+                }
+                return c;
+            }
+            if (o1 instanceof String && o2 instanceof String) {
                 final int c = CompareKit.compare(o1, o2, null);
                 if (c == 0) {
                     continue;
@@ -400,12 +329,131 @@ public class Version implements Comparable<Version>, Serializable {
         final int e = rest.size();
         for (int i = n; i < e; i++) {
             final Object o = rest.get(i);
-            if (o instanceof Integer && ((Integer) o) == 0) {
+            if (o instanceof Number && ((Number) o).longValue() == 0) {
                 continue;
             }
             return ts1.size() - ts2.size();
         }
         return 0;
+    }
+
+    /**
+     * Reads the version from the nearest local repository {@code VERSION} file.
+     *
+     * @return The local version, or {@code null} when unavailable.
+     */
+    private static String readLocalVersionFile() {
+        String userDir = Keys.get(Keys.USER_DIR);
+        if (userDir == null) {
+            return null;
+        }
+        Path current = Path.of(userDir).toAbsolutePath();
+        while (current != null) {
+            Path versionFile = current.resolve("VERSION");
+            if (Files.isRegularFile(versionFile)) {
+                try {
+                    return clean(Files.readString(versionFile, Charset.UTF_8));
+                } catch (IOException e) {
+                    return null;
+                }
+            }
+            current = current.getParent();
+        }
+        return null;
+    }
+
+    /**
+     * Resolves the current library version from the package implementation version written into {@code MANIFEST.MF}.
+     * Local fallbacks only support source-tree execution where no packaged manifest exists.
+     *
+     * @return The resolved version string.
+     */
+    private static String resolveCurrentVersion() {
+        String version = clean(Version.class.getPackage().getImplementationVersion());
+        if (version != null) {
+            return version;
+        }
+        version = clean(Keys.get(Keys.VERSION));
+        if (version != null) {
+            return version;
+        }
+        version = readLocalVersionFile();
+        if (version != null) {
+            return version;
+        }
+        return Normal.UNKNOWN;
+    }
+
+    /**
+     * Parses a numeric segment, retaining Integer values where possible and Long values for larger segments. Values
+     * beyond the long range saturate at Long.MAX_VALUE rather than wrapping.
+     *
+     * @param s   The string to parse.
+     * @param i   The starting index.
+     * @param acc The list to which the parsed number is added.
+     * @return The index of the first character not consumed.
+     */
+    private static int takeNumber(final String s, int i, final List<Object> acc) {
+        char c = s.charAt(i);
+        long d = (c - Symbol.C_ZERO);
+        final int n = s.length();
+        while (++i < n) {
+            c = s.charAt(i);
+            if (CharKit.isNumber(c)) {
+                final int digit = c - Symbol.C_ZERO;
+                d = d > (Long.MAX_VALUE - digit) / 10 ? Long.MAX_VALUE : d * 10 + digit;
+                continue;
+            }
+            break;
+        }
+        if (d <= Integer.MAX_VALUE) {
+            acc.add((int) d);
+        } else {
+            acc.add(d);
+        }
+        return i;
+    }
+
+    /**
+     * Parses a sequence of non-digit, non-separator characters from the string and adds it to the list. The sequence
+     * ends at the next '.', '-', '+', or digit.
+     *
+     * @param s   The string to parse.
+     * @param i   The starting index.
+     * @param acc The list to which the parsed string is added.
+     * @return The index of the first character not consumed.
+     */
+    private static int takeString(final String s, int i, final List<Object> acc) {
+        final int b = i;
+        final int n = s.length();
+        while (++i < n) {
+            final char c = s.charAt(i);
+            if (c != Symbol.C_DOT && c != Symbol.C_MINUS && c != Symbol.C_PLUS
+                    && !(c >= Symbol.C_ZERO && c <= Symbol.C_NINE)) {
+                continue;
+            }
+            break;
+        }
+        acc.add(s.substring(b, i));
+        return i;
+    }
+
+    /**
+     * Hashes comparison tokens after removing insignificant trailing numeric zeros.
+     *
+     * @param tokens The version component tokens.
+     * @return A hash consistent with token comparison.
+     */
+    private static int tokenHash(final List<Object> tokens) {
+        int size = tokens.size();
+        while (size > 0 && tokens.get(size - 1) instanceof Number && ((Number) tokens.get(size - 1)).longValue() == 0) {
+            size--;
+        }
+        int hash = 1;
+        for (int i = 0; i < size; i++) {
+            hash = 31 * hash + tokens.get(i).toString().hashCode();
+        }
+        return hash;
     }
 
 }

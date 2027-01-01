@@ -85,13 +85,59 @@ public class HealthService {
     }
 
     /**
-     * Converts an availability state to its response representation.
+     * Marks application readiness as accepting traffic.
      *
-     * @param state current availability state, possibly {@code null}
-     * @return the state name, or {@code UNKNOWN} when no state is available
+     * @return immutable result containing the new state and change timestamp
      */
-    private static String state(Object state) {
-        return state == null ? "UNKNOWN" : state.toString();
+    public Map<String, Object> accept() {
+        AvailabilityChangeEvent.publish(this.publisher, this, ReadinessState.ACCEPTING_TRAFFIC);
+        return builder(EnumValue.Probe.ACCEPT);
+    }
+
+    /**
+     * Appends one availability state or collected Bus Health detail to an existing result map.
+     *
+     * @param type availability or Bus Health detail identifier
+     * @param map  mutable target map receiving the resolved value
+     */
+    public void append(String type, Map<String, Object> map) {
+        if (TID.LIVENESS.equals(type)) {
+            map.put(type, state(this.availability.getLivenessState()));
+        } else if (TID.READINESS.equals(type)) {
+            map.put(type, state(this.availability.getReadinessState()));
+        } else {
+            this.collector.append(type, map);
+        }
+    }
+
+    /**
+     * Marks application liveness as broken.
+     *
+     * @return immutable result containing the new state and change timestamp
+     */
+    public Map<String, Object> broken() {
+        AvailabilityChangeEvent.publish(this.publisher, this, LivenessState.BROKEN);
+        return builder(EnumValue.Probe.BROKEN);
+    }
+
+    /**
+     * Builds an immutable availability state-change result.
+     *
+     * @param probe availability transition represented in the result
+     * @return immutable map containing the state value and current timestamp
+     */
+    public Map<String, Object> builder(EnumValue.Probe probe) {
+        return BeanKit.beanToMap(new Transition(probe.getValue(), DateKit.current()));
+    }
+
+    /**
+     * Marks application liveness as correct.
+     *
+     * @return immutable result containing the new state and change timestamp
+     */
+    public Map<String, Object> correct() {
+        AvailabilityChangeEvent.publish(this.publisher, this, LivenessState.CORRECT);
+        return builder(EnumValue.Probe.CORRECT);
     }
 
     /**
@@ -126,36 +172,6 @@ public class HealthService {
     }
 
     /**
-     * Marks application liveness as broken.
-     *
-     * @return immutable result containing the new state and change timestamp
-     */
-    public Map<String, Object> broken() {
-        AvailabilityChangeEvent.publish(this.publisher, this, LivenessState.BROKEN);
-        return builder(EnumValue.Probe.BROKEN);
-    }
-
-    /**
-     * Marks application liveness as correct.
-     *
-     * @return immutable result containing the new state and change timestamp
-     */
-    public Map<String, Object> correct() {
-        AvailabilityChangeEvent.publish(this.publisher, this, LivenessState.CORRECT);
-        return builder(EnumValue.Probe.CORRECT);
-    }
-
-    /**
-     * Marks application readiness as accepting traffic.
-     *
-     * @return immutable result containing the new state and change timestamp
-     */
-    public Map<String, Object> accept() {
-        AvailabilityChangeEvent.publish(this.publisher, this, ReadinessState.ACCEPTING_TRAFFIC);
-        return builder(EnumValue.Probe.ACCEPT);
-    }
-
-    /**
      * Marks application readiness as refusing traffic.
      *
      * @return immutable result containing the new state and change timestamp
@@ -163,32 +179,6 @@ public class HealthService {
     public Map<String, Object> refuse() {
         AvailabilityChangeEvent.publish(this.publisher, this, ReadinessState.REFUSING_TRAFFIC);
         return builder(EnumValue.Probe.REFUSE);
-    }
-
-    /**
-     * Builds an immutable availability state-change result.
-     *
-     * @param probe availability transition represented in the result
-     * @return immutable map containing the state value and current timestamp
-     */
-    public Map<String, Object> builder(EnumValue.Probe probe) {
-        return BeanKit.beanToMap(new Transition(probe.getValue(), DateKit.current()));
-    }
-
-    /**
-     * Appends one availability state or collected Bus Health detail to an existing result map.
-     *
-     * @param type availability or Bus Health detail identifier
-     * @param map  mutable target map receiving the resolved value
-     */
-    public void append(String type, Map<String, Object> map) {
-        if (TID.LIVENESS.equals(type)) {
-            map.put(type, state(this.availability.getLivenessState()));
-        } else if (TID.READINESS.equals(type)) {
-            map.put(type, state(this.availability.getReadinessState()));
-        } else {
-            this.collector.append(type, map);
-        }
     }
 
     /**
@@ -230,6 +220,16 @@ public class HealthService {
     }
 
     /**
+     * Converts an availability state to its response representation.
+     *
+     * @param state current availability state, possibly {@code null}
+     * @return the state name, or {@code UNKNOWN} when no state is available
+     */
+    private static String state(Object state) {
+        return state == null ? "UNKNOWN" : state.toString();
+    }
+
+    /**
      * Fixed availability response with optional dynamically selected system measurements.
      *
      * @param liveness  application liveness state
@@ -237,7 +237,6 @@ public class HealthService {
      * @param source    selected measurement source
      * @param details   optional measurements indexed by requested detail identifier
      * @param status    aggregate health status
-     * @author Kimi Liu
      */
     public record Health(String liveness, String readiness, String source, Map<String, Object> details, String status) {
 
@@ -248,7 +247,6 @@ public class HealthService {
      *
      * @param state     selected transition state
      * @param timestamp transition timestamp
-     * @author Kimi Liu
      */
     public record Transition(String state, long timestamp) {
 

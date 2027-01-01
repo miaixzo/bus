@@ -42,9 +42,7 @@ import org.miaixz.bus.health.Builder;
 public interface Struct {
 
     /**
-     * The CloseableSysinfo class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for Linux system information with explicit native-buffer cleanup.
      */
     class CloseableSysinfo extends Sysinfo implements AutoCloseable {
 
@@ -70,9 +68,7 @@ public interface Struct {
      */
 
     /**
-     * The CloseableHostCpuLoadInfo class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for macOS host CPU tick counters with explicit native-buffer cleanup.
      */
     class CloseableHostCpuLoadInfo extends HostCpuLoadInfo implements AutoCloseable {
 
@@ -94,9 +90,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableProcTaskInfo class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for macOS process task information with explicit native-buffer cleanup.
      */
     class CloseableProcTaskInfo extends ProcTaskInfo implements AutoCloseable {
 
@@ -118,9 +112,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableProcTaskAllInfo class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for macOS process and task information with explicit native-buffer cleanup.
      */
     class CloseableProcTaskAllInfo extends ProcTaskAllInfo implements AutoCloseable {
 
@@ -142,9 +134,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableRUsageInfoV2 class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for version 2 macOS process resource usage with explicit native-buffer cleanup.
      */
     class CloseableRUsageInfoV2 extends RUsageInfoV2 implements AutoCloseable {
 
@@ -166,9 +156,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableTimeval class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for a native seconds-and-microseconds timestamp with explicit native-buffer cleanup.
      */
     class CloseableTimeval extends Timeval implements AutoCloseable {
 
@@ -190,9 +178,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableVMStatistics class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for macOS virtual-memory counters with explicit native-buffer cleanup.
      */
     class CloseableVMStatistics extends VMStatistics implements AutoCloseable {
 
@@ -214,9 +200,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableVnodePathInfo class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for macOS process vnode path information with explicit native-buffer cleanup.
      */
     class CloseableVnodePathInfo extends VnodePathInfo implements AutoCloseable {
 
@@ -238,9 +222,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableXswUsage class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for macOS swap usage with explicit native-buffer cleanup.
      */
     class CloseableXswUsage extends XswUsage implements AutoCloseable {
 
@@ -266,9 +248,7 @@ public interface Struct {
      */
 
     /**
-     * The CloseableMibIfRow class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for legacy Windows network interface counters with explicit native-buffer cleanup.
      */
     class CloseableMibIfRow extends MIB_IFROW implements AutoCloseable {
 
@@ -290,9 +270,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableMibIfRow2 class.
-     *
-     * @author Kimi Liu
+     * Wraps Windows network interface information and counters in a closeable JNA structure.
      */
     class CloseableMibIfRow2 extends MIB_IF_ROW2 implements AutoCloseable {
 
@@ -314,9 +292,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableMibTcpStats class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for Windows TCP counters with explicit native-buffer cleanup.
      */
     class CloseableMibTcpStats extends MIB_TCPSTATS implements AutoCloseable {
 
@@ -338,9 +314,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableMibUdpStats class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for Windows UDP counters with explicit native-buffer cleanup.
      */
     class CloseableMibUdpStats extends MIB_UDPSTATS implements AutoCloseable {
 
@@ -362,9 +336,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseablePdhRawCounter class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for a Windows PDH raw counter sample with explicit native-buffer cleanup.
      */
     class CloseablePdhRawCounter extends PDH_RAW_COUNTER implements AutoCloseable {
 
@@ -386,9 +358,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseablePerformanceInformation class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for Windows memory and performance information with explicit native-buffer cleanup.
      */
     class CloseablePerformanceInformation extends PERFORMANCE_INFORMATION implements AutoCloseable {
 
@@ -410,9 +380,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableSpDeviceInterfaceData class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for Windows SetupAPI device interface information with explicit native-buffer cleanup.
      */
     class CloseableSpDeviceInterfaceData extends SP_DEVICE_INTERFACE_DATA implements AutoCloseable {
 
@@ -434,9 +402,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableSpDevinfoData class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for Windows SetupAPI device instance information with explicit native-buffer cleanup.
      */
     class CloseableSpDevinfoData extends SP_DEVINFO_DATA implements AutoCloseable {
 
@@ -458,9 +424,7 @@ public interface Struct {
     }
 
     /**
-     * The CloseableSystemInfo class.
-     *
-     * @author Kimi Liu
+     * Wraps the JNA structure for Windows processor and address-space information with explicit native-buffer cleanup.
      */
     class CloseableSystemInfo extends SYSTEM_INFO implements AutoCloseable {
 

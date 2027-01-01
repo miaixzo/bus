@@ -27,8 +27,8 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Wrapper;
 import org.miaixz.bus.core.xyz.ObjectKit;
@@ -59,7 +59,7 @@ public class MapWrapper<K, V>
      *
      * @param mapFactory A supplier that provides an empty {@link Map} instance.
      */
-    public MapWrapper(final Supplier<Map<K, V>> mapFactory) {
+    public MapWrapper(final SupplierX<Map<K, V>> mapFactory) {
         this(mapFactory.get());
     }
 
@@ -74,33 +74,65 @@ public class MapWrapper<K, V>
     }
 
     /**
-     * Retrieves the underlying raw map that this wrapper delegates to.
-     *
-     * @return The raw {@link Map} instance.
+     * Removes all of the mappings from this map. The map will be empty after this call returns.
      */
     @Override
-    public Map<K, V> getRaw() {
-        return this.raw;
+    public void clear() {
+        raw.clear();
     }
 
     /**
-     * Returns the number of key-value mappings in this map.
+     * Creates and returns a shallow copy of this {@code MapWrapper}. The underlying map is also cloned. The keys and
+     * values themselves are not cloned.
      *
-     * @return the number of key-value mappings in this map
+     * @return A shallow copy of this instance.
+     * @throws CloneNotSupportedException If the underlying map is not cloneable.
      */
     @Override
-    public int size() {
-        return raw.size();
+    public MapWrapper<K, V> clone() throws CloneNotSupportedException {
+        final MapWrapper<K, V> clone = (MapWrapper<K, V>) super.clone();
+        clone.raw = ObjectKit.clone(raw);
+        return clone;
     }
 
     /**
-     * Returns {@code true} if this map contains no key-value mappings.
+     * Attempts to compute a mapping for the specified key and its current mapped value (or {@code null} if there is no
+     * current mapping).
      *
-     * @return {@code true} if this map contains no key-value mappings
+     * @param key               key with which the specified value is to be associated
+     * @param remappingFunction the function to compute a value
+     * @return the new value associated with the specified key, or {@code null} if none
      */
     @Override
-    public boolean isEmpty() {
-        return raw.isEmpty();
+    public V compute(final K key, final BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
+        return raw.compute(key, remappingFunction);
+    }
+
+    /**
+     * If the specified key is not already associated with a value, attempts to compute its value using the given
+     * mapping function and enters it into this map unless {@code null}.
+     *
+     * @param key             key with which the specified value is to be associated
+     * @param mappingFunction the function to compute a value
+     * @return the current (existing or computed) value associated with the specified key, or {@code null} if the
+     *         computed value is {@code null}
+     */
+    @Override
+    public V computeIfAbsent(final K key, final Function<? super K, ? extends V> mappingFunction) {
+        return raw.computeIfAbsent(key, mappingFunction);
+    }
+
+    /**
+     * If the value for the specified key is present and non-null, attempts to compute a new mapping given the key and
+     * its current mapped value.
+     *
+     * @param key               key with which the specified value is to be associated
+     * @param remappingFunction the function to compute a value
+     * @return the new value associated with the specified key, or {@code null} if none
+     */
+    @Override
+    public V computeIfPresent(final K key, final BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
+        return raw.computeIfPresent(key, remappingFunction);
     }
 
     /**
@@ -126,6 +158,38 @@ public class MapWrapper<K, V>
     }
 
     /**
+     * Returns a {@link Set} view of the mappings contained in this map.
+     *
+     * @return a set view of the mappings contained in this map
+     */
+    @Override
+    public Set<Entry<K, V>> entrySet() {
+        return raw.entrySet();
+    }
+
+    /**
+     * Compares the specified object with this map for equality.
+     *
+     * @param o the object to be compared for equality with this map
+     * @return {@code true} if the specified object is equal to this map
+     */
+    @Override
+    public boolean equals(final Object o) {
+        return raw.equals(o);
+    }
+
+    /**
+     * Performs the given action for each entry in this map until all entries have been processed or the action throws
+     * an exception.
+     *
+     * @param action The action to be performed for each entry
+     */
+    @Override
+    public void forEach(final BiConsumer<? super K, ? super V> action) {
+        raw.forEach(action);
+    }
+
+    /**
      * Returns the value to which the specified key is mapped, or {@code null} if this map contains no mapping for the
      * key.
      *
@@ -136,6 +200,86 @@ public class MapWrapper<K, V>
     @Override
     public V get(final Object key) {
         return raw.get(key);
+    }
+
+    /**
+     * Returns the value to which the specified key is mapped, or {@code defaultValue} if this map contains no mapping
+     * for the key.
+     *
+     * @param key          the key whose associated value is to be returned
+     * @param defaultValue the default mapping of the key
+     * @return the value to which the specified key is mapped, or {@code defaultValue} if this map contains no mapping
+     *         for the key
+     */
+    @Override
+    public V getOrDefault(final Object key, final V defaultValue) {
+        return raw.getOrDefault(key, defaultValue);
+    }
+
+    /**
+     * Retrieves the underlying raw map that this wrapper delegates to.
+     *
+     * @return The raw {@link Map} instance.
+     */
+    @Override
+    public Map<K, V> getRaw() {
+        return this.raw;
+    }
+
+    /**
+     * Returns the hash code value for this map.
+     *
+     * @return the hash code value for this map
+     */
+    @Override
+    public int hashCode() {
+        return raw.hashCode();
+    }
+
+    /**
+     * Returns {@code true} if this map contains no key-value mappings.
+     *
+     * @return {@code true} if this map contains no key-value mappings
+     */
+    @Override
+    public boolean isEmpty() {
+        return raw.isEmpty();
+    }
+
+    /**
+     * Returns an iterator over the entries in this map.
+     *
+     * @return an iterator over the entries in this map
+     */
+    @Override
+    public Iterator<Entry<K, V>> iterator() {
+        return this.entrySet().iterator();
+    }
+
+    /**
+     * Returns a {@link Set} view of the keys contained in this map.
+     *
+     * @return a set view of the keys contained in this map
+     */
+    @Override
+    public Set<K> keySet() {
+        return raw.keySet();
+    }
+
+    /**
+     * If the specified key is not already associated with a value or is associated with {@code null}, associates it
+     * with the given non-null value.
+     *
+     * @param key               key with which the resulting value is to be associated
+     * @param value             the non-null value to be merged with the existing value associated with the key or, if
+     *                          no existing value or a null value is associated with the key, to be associated with the
+     *                          key
+     * @param remappingFunction the function to reapply a value to the key if it exists
+     * @return the new value associated with the specified key, or {@code null} if none
+     */
+    @Override
+    public V merge(final K key, final V value, final BiFunction<? super V, ? super V, ? extends V> remappingFunction) {
+        return raw.merge(key, value, remappingFunction);
     }
 
     /**
@@ -151,17 +295,6 @@ public class MapWrapper<K, V>
     }
 
     /**
-     * Removes the mapping for a key from this map if it is present.
-     *
-     * @param key key whose mapping is to be removed from the map
-     * @return the previous value associated with {@code key}, or {@code null} if there was no mapping for {@code key}
-     */
-    @Override
-    public V remove(final Object key) {
-        return raw.remove(key);
-    }
-
-    /**
      * Copies all of the mappings from the specified map to this map.
      *
      * @param m mappings to be stored in this map
@@ -169,107 +302,6 @@ public class MapWrapper<K, V>
     @Override
     public void putAll(final Map<? extends K, ? extends V> m) {
         raw.putAll(m);
-    }
-
-    /**
-     * Removes all of the mappings from this map. The map will be empty after this call returns.
-     */
-    @Override
-    public void clear() {
-        raw.clear();
-    }
-
-    /**
-     * Returns a {@link Collection} view of the values contained in this map.
-     *
-     * @return a collection view of the values contained in this map
-     */
-    @Override
-    public Collection<V> values() {
-        return raw.values();
-    }
-
-    /**
-     * Returns a {@link Set} view of the keys contained in this map.
-     *
-     * @return a set view of the keys contained in this map
-     */
-    @Override
-    public Set<K> keySet() {
-        return raw.keySet();
-    }
-
-    /**
-     * Returns a {@link Set} view of the mappings contained in this map.
-     *
-     * @return a set view of the mappings contained in this map
-     */
-    @Override
-    public Set<Entry<K, V>> entrySet() {
-        return raw.entrySet();
-    }
-
-    /**
-     * Returns an iterator over the entries in this map.
-     *
-     * @return an iterator over the entries in this map
-     */
-    @Override
-    public Iterator<Entry<K, V>> iterator() {
-        return this.entrySet().iterator();
-    }
-
-    /**
-     * Compares the specified object with this map for equality.
-     *
-     * @param o the object to be compared for equality with this map
-     * @return {@code true} if the specified object is equal to this map
-     */
-    @Override
-    public boolean equals(final Object o) {
-        return raw.equals(o);
-    }
-
-    /**
-     * Returns the hash code value for this map.
-     *
-     * @return the hash code value for this map
-     */
-    @Override
-    public int hashCode() {
-        return raw.hashCode();
-    }
-
-    /**
-     * Returns the string representation of this map.
-     *
-     * @return the string representation of this map
-     */
-    @Override
-    public String toString() {
-        return raw.toString();
-    }
-
-    /**
-     * Performs the given action for each entry in this map until all entries have been processed or the action throws
-     * an exception.
-     *
-     * @param action The action to be performed for each entry
-     */
-    @Override
-    public void forEach(final BiConsumer<? super K, ? super V> action) {
-        raw.forEach(action);
-    }
-
-    /**
-     * Replaces each entry's value with the result of invoking the given function on that entry until all entries have
-     * been processed or the function throws an exception.
-     *
-     * @param function the function to apply to each entry
-     */
-    @Override
-    public void replaceAll(final BiFunction<? super K, ? super V, ? extends V> function) {
-        raw.replaceAll(function);
     }
 
     /**
@@ -283,6 +315,17 @@ public class MapWrapper<K, V>
     @Override
     public V putIfAbsent(final K key, final V value) {
         return raw.putIfAbsent(key, value);
+    }
+
+    /**
+     * Removes the mapping for a key from this map if it is present.
+     *
+     * @param key key whose mapping is to be removed from the map
+     * @return the previous value associated with {@code key}, or {@code null} if there was no mapping for {@code key}
+     */
+    @Override
+    public V remove(final Object key) {
+        return raw.remove(key);
     }
 
     /**
@@ -323,98 +366,44 @@ public class MapWrapper<K, V>
     }
 
     /**
-     * If the specified key is not already associated with a value, attempts to compute its value using the given
-     * mapping function and enters it into this map unless {@code null}.
+     * Replaces each entry's value with the result of invoking the given function on that entry until all entries have
+     * been processed or the function throws an exception.
      *
-     * @param key             key with which the specified value is to be associated
-     * @param mappingFunction the function to compute a value
-     * @return the current (existing or computed) value associated with the specified key, or {@code null} if the
-     *         computed value is {@code null}
+     * @param function the function to apply to each entry
      */
     @Override
-    public V computeIfAbsent(final K key, final Function<? super K, ? extends V> mappingFunction) {
-        return raw.computeIfAbsent(key, mappingFunction);
+    public void replaceAll(final BiFunction<? super K, ? super V, ? extends V> function) {
+        raw.replaceAll(function);
     }
 
     /**
-     * Returns the value to which the specified key is mapped, or {@code defaultValue} if this map contains no mapping
-     * for the key.
+     * Returns the number of key-value mappings in this map.
      *
-     * @param key          the key whose associated value is to be returned
-     * @param defaultValue the default mapping of the key
-     * @return the value to which the specified key is mapped, or {@code defaultValue} if this map contains no mapping
-     *         for the key
+     * @return the number of key-value mappings in this map
      */
     @Override
-    public V getOrDefault(final Object key, final V defaultValue) {
-        return raw.getOrDefault(key, defaultValue);
+    public int size() {
+        return raw.size();
     }
 
     /**
-     * If the value for the specified key is present and non-null, attempts to compute a new mapping given the key and
-     * its current mapped value.
+     * Returns the string representation of this map.
      *
-     * @param key               key with which the specified value is to be associated
-     * @param remappingFunction the function to compute a value
-     * @return the new value associated with the specified key, or {@code null} if none
+     * @return the string representation of this map
      */
     @Override
-    public V computeIfPresent(final K key, final BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
-        return raw.computeIfPresent(key, remappingFunction);
+    public String toString() {
+        return raw.toString();
     }
 
     /**
-     * Attempts to compute a mapping for the specified key and its current mapped value (or {@code null} if there is no
-     * current mapping).
+     * Returns a {@link Collection} view of the values contained in this map.
      *
-     * @param key               key with which the specified value is to be associated
-     * @param remappingFunction the function to compute a value
-     * @return the new value associated with the specified key, or {@code null} if none
+     * @return a collection view of the values contained in this map
      */
     @Override
-    public V compute(final K key, final BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
-        return raw.compute(key, remappingFunction);
-    }
-
-    /**
-     * If the specified key is not already associated with a value or is associated with {@code null}, associates it
-     * with the given non-null value.
-     *
-     * @param key               key with which the resulting value is to be associated
-     * @param value             the non-null value to be merged with the existing value associated with the key or, if
-     *                          no existing value or a null value is associated with the key, to be associated with the
-     *                          key
-     * @param remappingFunction the function to reapply a value to the key if it exists
-     * @return the new value associated with the specified key, or {@code null} if none
-     */
-    @Override
-    public V merge(final K key, final V value, final BiFunction<? super V, ? super V, ? extends V> remappingFunction) {
-        return raw.merge(key, value, remappingFunction);
-    }
-
-    /**
-     * Creates and returns a shallow copy of this {@code MapWrapper}. The underlying map is also cloned. The keys and
-     * values themselves are not cloned.
-     *
-     * @return A shallow copy of this instance.
-     * @throws CloneNotSupportedException If the underlying map is not cloneable.
-     */
-    @Override
-    public MapWrapper<K, V> clone() throws CloneNotSupportedException {
-        final MapWrapper<K, V> clone = (MapWrapper<K, V>) super.clone();
-        clone.raw = ObjectKit.clone(raw);
-        return clone;
-    }
-
-    /**
-     * Serializes this {@code MapWrapper} instance.
-     *
-     * @param out The {@link ObjectOutputStream} to write to.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void writeObject(final ObjectOutputStream out) throws IOException {
-        out.defaultWriteObject();
-        out.writeObject(this.raw);
+    public Collection<V> values() {
+        return raw.values();
     }
 
     /**
@@ -427,6 +416,17 @@ public class MapWrapper<K, V>
     private void readObject(final ObjectInputStream in) throws IOException, ClassNotFoundException {
         in.defaultReadObject();
         raw = (Map<K, V>) in.readObject();
+    }
+
+    /**
+     * Serializes this {@code MapWrapper} instance.
+     *
+     * @param out The {@link ObjectOutputStream} to write to.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void writeObject(final ObjectOutputStream out) throws IOException {
+        out.defaultWriteObject();
+        out.writeObject(this.raw);
     }
 
 }

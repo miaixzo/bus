@@ -34,6 +34,7 @@ import org.miaixz.bus.core.lang.thread.ExponentialBackoff;
 import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
+import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.fabric.*;
@@ -167,6 +168,114 @@ final class FabricHttpTransportClient implements TransportHttpClient {
     }
 
     /**
+     * Stops the asynchronous executor, cancels pending exchanges, and releases the Fabric runtime.
+     */
+    @Override
+    public void close() {
+        this.executor.shutdownNow();
+        this.pending.forEach(future -> future.cancel(true));
+        this.context.close();
+    }
+
+    /**
+     * Executes a blocking request through Fabric.
+     *
+     * @param endpointId Elasticsearch endpoint identifier
+     * @param node       target node, or {@code null} to let this client choose one
+     * @param request    HTTP request
+     * @param options    transport options whose headers and parameters take precedence
+     * @return HTTP response
+     * @throws IOException if the exchange fails
+     */
+    @Override
+    public Response performRequest(String endpointId, Node node, Request request, TransportOptions options)
+            throws IOException {
+        return execute(
+                endpointId,
+                candidates(node, options),
+                request,
+                options,
+                toBytes(request.body()),
+                Cancellation.none());
+    }
+
+    /**
+     * Executes a request asynchronously through a Fabric call.
+     * <p>
+     * The returned future is backed by {@link Call#cancel()}, so cancelling it aborts the in-flight exchange instead of
+     * only marking the future as cancelled. A virtual thread waits for the call result, keeping the blocking wait
+     * cheap.
+     * </p>
+     *
+     * @param endpointId Elasticsearch endpoint identifier
+     * @param node       target node, or {@code null}
+     * @param request    HTTP request
+     * @param options    transport options
+     * @return future completed with the HTTP response
+     */
+    @Override
+    public CompletableFuture<Response> performRequestAsync(
+            String endpointId,
+            Node node,
+            Request request,
+            TransportOptions options) {
+        try {
+            final List<Node> candidates = candidates(node, options);
+            final byte[] body = toBytes(request.body());
+            final Cancellation cancellation = Cancellation.create();
+            Call<Response> operation = MonoCall.create(
+                    "elastic-request",
+                    "elastic-request",
+                    this.context.reactor().dispatcher(),
+                    EventObserver.noop(),
+                    null,
+                    () -> execute(endpointId, candidates, request, options, body, cancellation),
+                    cancellation::cancel);
+            CompletableFuture<Response> future = operation.toFuture(
+                    this.executor,
+                    IoKit::closeQuietly,
+                    failure -> failure instanceof InternalException && failure.getCause() instanceof IOException
+                            ? failure.getCause()
+                            : failure);
+            this.pending.add(future);
+            future.whenComplete((response, failure) -> this.pending.remove(future));
+            if (this.executor.isShutdown()) {
+                future.cancel(true);
+            }
+            return future;
+        } catch (Throwable exception) {
+            return CompletableFuture.failedFuture(exception);
+        }
+    }
+
+    /**
+     * Checks whether the HTTP operation is eligible for replay after a possible delivery.
+     *
+     * @param endpointId Elasticsearch endpoint identifier, or {@code null} if unspecified
+     * @param method     HTTP method, defaulting to {@code GET} when {@code null}
+     * @return {@code true} for safe read methods or a recognized read-only {@code POST} endpoint
+     */
+    static boolean safeReplay(String endpointId, String method) {
+        method = method == null ? "GET" : method;
+        return "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method)
+                || "POST".equalsIgnoreCase(method) && endpointId != null && READ_ENDPOINTS.contains(endpointId);
+    }
+
+    /**
+     * Creates a Basic authorization header when credentials are configured.
+     *
+     * @param username configured username
+     * @param password configured password
+     * @return authorization header value, or {@code null}
+     */
+    private static String basicAuthorization(String username, String password) {
+        if (StringKit.isBlank(username)) {
+            return null;
+        }
+        return HttpAuth.basic(username, password == null ? Normal.EMPTY : password).value();
+    }
+
+    /**
      * Builds the Fabric context, mapping the Elasticsearch timeout, pool, TLS and keepalive settings.
      *
      * @param properties bound Elasticsearch properties
@@ -206,44 +315,6 @@ final class FabricHttpTransportClient implements TransportHttpClient {
                 .with(Builder.HTTP2_PING_INTERVAL, properties.getHttp2PingInterval())
                 .with(Builder.HTTP2_PING_TIMEOUT, properties.getHttp2PingTimeout());
         return Context.builder().options(options).timeout(timeout).build();
-    }
-
-    /**
-     * Resolves ALPN identifiers from the configured HTTP version.
-     *
-     * @param version {@code auto}, {@code 1.1} or {@code 2}
-     * @return ALPN identifiers in preference order
-     */
-    private static List<String> protocols(String version) {
-        if ("1.1".equals(version)) {
-            return List.of("http/1.1");
-        }
-        if ("2".equals(version)) {
-            return List.of("h2");
-        }
-        return List.of("h2", "http/1.1");
-    }
-
-    /**
-     * Executes a blocking request through Fabric.
-     *
-     * @param endpointId Elasticsearch endpoint identifier
-     * @param node       target node, or {@code null} to let this client choose one
-     * @param request    HTTP request
-     * @param options    transport options whose headers and parameters take precedence
-     * @return HTTP response
-     * @throws IOException if the exchange fails
-     */
-    @Override
-    public Response performRequest(String endpointId, Node node, Request request, TransportOptions options)
-            throws IOException {
-        return execute(
-                endpointId,
-                candidates(node, options),
-                request,
-                options,
-                toBytes(request.body()),
-                Cancellation.none());
     }
 
     /**
@@ -295,64 +366,52 @@ final class FabricHttpTransportClient implements TransportHttpClient {
     }
 
     /**
-     * Wraps a Fabric response in the transport contract without materializing the body.
+     * Selects eligible nodes once, or probes the earliest isolated node if none are eligible.
      *
-     * @param selected serving node
-     * @param response Fabric response
-     * @return transport response whose body is streamed from Fabric
+     * @param node    explicit node, or {@code null} to select from the configured nodes
+     * @param options transport options controlling SDK retry ownership
+     * @return ordered candidates for this request
      */
-    private static Response toResponse(Node selected, HttpResponse response) {
-        String contentType = response.headers().get(Http.Header.CONTENT_TYPE);
-        return new FabricResponse(selected, response.code(), response.headers(), response.body(),
-                StringKit.isBlank(contentType) ? MediaType.APPLICATION_JSON : contentType, response);
+    private List<Node> candidates(Node node, TransportOptions options) {
+        if (node != null) {
+            return List.of(node);
+        }
+        long now = this.clock.nanos();
+        List<URI> eligible = new ArrayList<>();
+        URI earliest = null;
+        long earliestDelay = Long.MAX_VALUE;
+        for (URI uri : this.nodes) {
+            Pair<Integer, Long> state = this.deadNodes.get(uri);
+            if (state == null || now - state.getRight() >= 0) {
+                eligible.add(uri);
+            } else if (state.getRight() - now < earliestDelay) {
+                earliest = uri;
+                earliestDelay = state.getRight() - now;
+            }
+        }
+        if (eligible.isEmpty()) {
+            return List.of(new Node(earliest));
+        }
+        int start = Math.floorMod(this.cursor.getAndIncrement(), eligible.size());
+        int count = sdkRetries(options) ? 1 : eligible.size();
+        List<Node> selected = new ArrayList<>(count);
+        for (int index = 0; index < count; index++) {
+            selected.add(new Node(eligible.get((start + index) % eligible.size())));
+        }
+        return selected;
     }
 
     /**
-     * Executes a request asynchronously through a Fabric call.
-     * <p>
-     * The returned future is backed by {@link Call#cancel()}, so cancelling it aborts the in-flight exchange instead of
-     * only marking the future as cancelled. A virtual thread waits for the call result, keeping the blocking wait
-     * cheap.
-     * </p>
+     * Releases the previous response before a follow-up attempt and captures any close failure.
      *
-     * @param endpointId Elasticsearch endpoint identifier
-     * @param node       target node, or {@code null}
-     * @param request    HTTP request
-     * @param options    transport options
-     * @return future completed with the HTTP response
+     * @param response response being discarded
+     * @param failures prior failures that will be attached if the exchange ultimately fails
      */
-    @Override
-    public CompletableFuture<Response> performRequestAsync(
-            String endpointId,
-            Node node,
-            Request request,
-            TransportOptions options) {
+    private static void discard(HttpResponse response, List<IOException> failures) {
         try {
-            final List<Node> candidates = candidates(node, options);
-            final byte[] body = toBytes(request.body());
-            final Cancellation cancellation = Cancellation.create();
-            Call<Response> operation = MonoCall.create(
-                    "elastic-request",
-                    "elastic-request",
-                    this.context.reactor().dispatcher(),
-                    EventObserver.noop(),
-                    null,
-                    () -> execute(endpointId, candidates, request, options, body, cancellation),
-                    cancellation::cancel);
-            CompletableFuture<Response> future = operation.toFuture(
-                    this.executor,
-                    IoKit::closeQuietly,
-                    failure -> failure instanceof InternalException && failure.getCause() instanceof IOException
-                            ? failure.getCause()
-                            : failure);
-            this.pending.add(future);
-            future.whenComplete((response, failure) -> this.pending.remove(future));
-            if (this.executor.isShutdown()) {
-                future.cancel(true);
-            }
-            return future;
-        } catch (Throwable exception) {
-            return CompletableFuture.failedFuture(exception);
+            response.close();
+        } catch (RuntimeException exception) {
+            failures.add(new IOException("Failed to close discarded Elasticsearch response", exception));
         }
     }
 
@@ -429,42 +488,6 @@ final class FabricHttpTransportClient implements TransportHttpClient {
     }
 
     /**
-     * Selects eligible nodes once, or probes the earliest isolated node if none are eligible.
-     *
-     * @param node    explicit node, or {@code null} to select from the configured nodes
-     * @param options transport options controlling SDK retry ownership
-     * @return ordered candidates for this request
-     */
-    private List<Node> candidates(Node node, TransportOptions options) {
-        if (node != null) {
-            return List.of(node);
-        }
-        long now = this.clock.nanos();
-        List<URI> eligible = new ArrayList<>();
-        URI earliest = null;
-        long earliestDelay = Long.MAX_VALUE;
-        for (URI uri : this.nodes) {
-            Pair<Integer, Long> state = this.deadNodes.get(uri);
-            if (state == null || now - state.getRight() >= 0) {
-                eligible.add(uri);
-            } else if (state.getRight() - now < earliestDelay) {
-                earliest = uri;
-                earliestDelay = state.getRight() - now;
-            }
-        }
-        if (eligible.isEmpty()) {
-            return List.of(new Node(earliest));
-        }
-        int start = Math.floorMod(this.cursor.getAndIncrement(), eligible.size());
-        int count = sdkRetries(options) ? 1 : eligible.size();
-        List<Node> selected = new ArrayList<>(count);
-        for (int index = 0; index < count; index++) {
-            selected.add(new Node(eligible.get((start + index) % eligible.size())));
-        }
-        return selected;
-    }
-
-    /**
      * Records a node failure and sets the time at which the node can be selected again.
      *
      * @param node node whose exchange failed
@@ -478,40 +501,36 @@ final class FabricHttpTransportClient implements TransportHttpClient {
     }
 
     /**
-     * Checks whether the SDK controls additional attempts.
+     * Parses a content type with a safe JSON fallback.
      *
-     * @param options transport options, or {@code null} when none are supplied
-     * @return {@code true} if the supplied options enable SDK retries
+     * @param contentType raw content type
+     * @return parsed media type
      */
-    private static boolean sdkRetries(TransportOptions options) {
-        return options != null && options.retryConfig() != null && options.retryConfig().isEnabled();
-    }
-
-    /**
-     * Releases the previous response before a follow-up attempt and captures any close failure.
-     *
-     * @param response response being discarded
-     * @param failures prior failures that will be attached if the exchange ultimately fails
-     */
-    private static void discard(HttpResponse response, List<IOException> failures) {
+    private static MediaType mediaType(String contentType) {
+        if (StringKit.isBlank(contentType)) {
+            return MediaType.APPLICATION_JSON_TYPE;
+        }
         try {
-            response.close();
-        } catch (RuntimeException exception) {
-            failures.add(new IOException("Failed to close discarded Elasticsearch response", exception));
+            return MediaType.valueOf(contentType);
+        } catch (RuntimeException ignored) {
+            return MediaType.APPLICATION_JSON_TYPE;
         }
     }
 
     /**
-     * Checks whether the HTTP operation is eligible for replay after a possible delivery.
+     * Resolves ALPN identifiers from the configured HTTP version.
      *
-     * @param endpointId Elasticsearch endpoint identifier, or {@code null} if unspecified
-     * @param method     HTTP method, defaulting to {@code GET} when {@code null}
-     * @return {@code true} for safe read methods or a recognized read-only {@code POST} endpoint
+     * @param version {@code auto}, {@code 1.1} or {@code 2}
+     * @return ALPN identifiers in preference order
      */
-    static boolean safeReplay(String endpointId, String method) {
-        method = method == null ? "GET" : method;
-        return "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method)
-                || "POST".equalsIgnoreCase(method) && endpointId != null && READ_ENDPOINTS.contains(endpointId);
+    private static List<String> protocols(String version) {
+        if ("1.1".equals(version)) {
+            return List.of(Protocol.HTTP_1_1.getAlpn());
+        }
+        if ("2".equals(version)) {
+            return List.of(Protocol.HTTP_2.getAlpn());
+        }
+        return List.of(Protocol.HTTP_2.getAlpn(), Protocol.HTTP_1_1.getAlpn());
     }
 
     /**
@@ -552,27 +571,13 @@ final class FabricHttpTransportClient implements TransportHttpClient {
     }
 
     /**
-     * Stops the asynchronous executor, cancels pending exchanges, and releases the Fabric runtime.
-     */
-    @Override
-    public void close() {
-        this.executor.shutdownNow();
-        this.pending.forEach(future -> future.cancel(true));
-        this.context.close();
-    }
-
-    /**
-     * Creates a Basic authorization header when credentials are configured.
+     * Checks whether the SDK controls additional attempts.
      *
-     * @param username configured username
-     * @param password configured password
-     * @return authorization header value, or {@code null}
+     * @param options transport options, or {@code null} when none are supplied
+     * @return {@code true} if the supplied options enable SDK retries
      */
-    private static String basicAuthorization(String username, String password) {
-        if (StringKit.isBlank(username)) {
-            return null;
-        }
-        return HttpAuth.basic(username, password == null ? Normal.EMPTY : password).value();
+    private static boolean sdkRetries(TransportOptions options) {
+        return options != null && options.retryConfig() != null && options.retryConfig().isEnabled();
     }
 
     /**
@@ -596,20 +601,16 @@ final class FabricHttpTransportClient implements TransportHttpClient {
     }
 
     /**
-     * Parses a content type with a safe JSON fallback.
+     * Wraps a Fabric response in the transport contract without materializing the body.
      *
-     * @param contentType raw content type
-     * @return parsed media type
+     * @param selected serving node
+     * @param response Fabric response
+     * @return transport response whose body is streamed from Fabric
      */
-    private static MediaType mediaType(String contentType) {
-        if (StringKit.isBlank(contentType)) {
-            return MediaType.APPLICATION_JSON_TYPE;
-        }
-        try {
-            return MediaType.valueOf(contentType);
-        } catch (RuntimeException ignored) {
-            return MediaType.APPLICATION_JSON_TYPE;
-        }
+    private static Response toResponse(Node selected, HttpResponse response) {
+        String contentType = response.headers().get(Http.Header.CONTENT_TYPE);
+        return new FabricResponse(selected, response.code(), response.headers(), response.body(),
+                StringKit.isBlank(contentType) ? MediaType.APPLICATION_JSON : contentType, response);
     }
 
     /**
@@ -668,23 +669,21 @@ final class FabricHttpTransportClient implements TransportHttpClient {
         }
 
         /**
-         * Identifies the Elasticsearch node that served the request.
+         * Wraps the response payload for the Elasticsearch decoder.
          *
-         * @return responding node
+         * @return streaming view of the response body
          */
         @Override
-        public Node node() {
-            return this.node;
+        public BinaryData body() {
+            return new FabricBinaryData(this.body, this.contentType);
         }
 
         /**
-         * Returns the status of the underlying HTTP response.
-         *
-         * @return HTTP status code
+         * Closes the underlying response and releases its transport resources.
          */
         @Override
-        public int statusCode() {
-            return this.status;
+        public void close() {
+            this.original.close();
         }
 
         /**
@@ -710,13 +709,13 @@ final class FabricHttpTransportClient implements TransportHttpClient {
         }
 
         /**
-         * Wraps the response payload for the Elasticsearch decoder.
+         * Identifies the Elasticsearch node that served the request.
          *
-         * @return streaming view of the response body
+         * @return responding node
          */
         @Override
-        public BinaryData body() {
-            return new FabricBinaryData(this.body, this.contentType);
+        public Node node() {
+            return this.node;
         }
 
         /**
@@ -730,11 +729,13 @@ final class FabricHttpTransportClient implements TransportHttpClient {
         }
 
         /**
-         * Closes the underlying response and releases its transport resources.
+         * Returns the status of the underlying HTTP response.
+         *
+         * @return HTTP status code
          */
         @Override
-        public void close() {
-            this.original.close();
+        public int statusCode() {
+            return this.status;
         }
 
     }
@@ -776,29 +777,6 @@ final class FabricHttpTransportClient implements TransportHttpClient {
         }
 
         /**
-         * Returns the media type used to decode the response.
-         *
-         * @return response content type
-         */
-        @Override
-        public String contentType() {
-            return this.contentType;
-        }
-
-        /**
-         * Transfers the response payload and closes its input stream.
-         *
-         * @param output destination stream, which remains open
-         * @throws IOException if the payload cannot be copied or closed
-         */
-        @Override
-        public void writeTo(OutputStream output) throws IOException {
-            try (InputStream input = asInputStream()) {
-                input.transferTo(output);
-            }
-        }
-
-        /**
          * Materializes the response body within the configured fallback limit.
          *
          * @return buffer containing the body bytes
@@ -819,6 +797,16 @@ final class FabricHttpTransportClient implements TransportHttpClient {
         }
 
         /**
+         * Returns the media type used to decode the response.
+         *
+         * @return response content type
+         */
+        @Override
+        public String contentType() {
+            return this.contentType;
+        }
+
+        /**
          * Indicates whether the streaming body can be read repeatedly.
          *
          * @return {@code false} for this single-use body
@@ -836,6 +824,19 @@ final class FabricHttpTransportClient implements TransportHttpClient {
         @Override
         public long size() {
             return this.body.length();
+        }
+
+        /**
+         * Transfers the response payload and closes its input stream.
+         *
+         * @param output destination stream, which remains open
+         * @throws IOException if the payload cannot be copied or closed
+         */
+        @Override
+        public void writeTo(OutputStream output) throws IOException {
+            try (InputStream input = asInputStream()) {
+                input.transferTo(output);
+            }
         }
 
     }

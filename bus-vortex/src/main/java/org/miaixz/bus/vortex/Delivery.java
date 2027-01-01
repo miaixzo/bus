@@ -32,22 +32,36 @@ public enum Delivery {
     /**
      * A bounded response that must be fully materialized before it is written.
      */
-    BUFFERED,
+    BUFFERED(1),
 
     /**
      * A bounded response whose representation is transformed before it is written.
      */
-    TRANSFORMING,
+    TRANSFORMING(null),
 
     /**
      * A backpressure-aware, latency-sensitive response such as SSE or LLM output.
      */
-    STREAMING,
+    STREAMING(2),
 
     /**
      * A backpressure-aware file response governed by download-specific admission and progress limits.
      */
-    DOWNLOAD;
+    DOWNLOAD(3);
+
+    /**
+     * Persisted route delivery code, absent for an internal-only mode.
+     */
+    private final Integer code;
+
+    /**
+     * Associates a delivery mode with its persisted route value.
+     *
+     * @param code persisted delivery code, or {@code null} for an internal mode
+     */
+    Delivery(Integer code) {
+        this.code = code;
+    }
 
     /**
      * Resolves the mandatory route-asset value.
@@ -57,14 +71,10 @@ public enum Delivery {
      * @throws IllegalStateException when the value is null or outside the supported range
      */
     public static Delivery of(Integer value) {
-        if (Integer.valueOf(1).equals(value)) {
-            return BUFFERED;
-        }
-        if (Integer.valueOf(2).equals(value)) {
-            return STREAMING;
-        }
-        if (Integer.valueOf(3).equals(value)) {
-            return DOWNLOAD;
+        for (Delivery delivery : values()) {
+            if (delivery.code != null && delivery.code.equals(value)) {
+                return delivery;
+            }
         }
         throw new IllegalStateException("Route asset stream must be explicitly set to 1, 2 or 3");
     }

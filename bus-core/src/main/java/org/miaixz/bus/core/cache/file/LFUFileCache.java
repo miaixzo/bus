@@ -76,7 +76,7 @@ public class LFUFileCache extends AbstractFileCache {
     protected Cache<File, byte[]> initCache() {
         // The cache capacity is managed by the parent class in terms of byte size,
         // while the underlying LFUCache manages the number of items.
-        return new LFUCache<>(this.capacity, this.timeout) {
+        return new LFUCache<>(0, this.timeout) {
 
             @Serial
             private static final long serialVersionUID = 2535380000001L;
@@ -88,7 +88,21 @@ public class LFUFileCache extends AbstractFileCache {
              */
             @Override
             public boolean isFull() {
-                return LFUFileCache.this.usedSize > this.capacity;
+                return (long) LFUFileCache.this.usedSize + LFUFileCache.this.pendingSize > LFUFileCache.this.capacity;
+            }
+
+            /**
+             * Removes expired entries and successive least-used frequency groups until the byte budget is met. The
+             * enclosing file cache monitor excludes accesses while the bulk-pruning snapshot is processed.
+             *
+             * @return the number of removed files
+             */
+            @Override
+            protected int pruneCache() {
+                final long excess = (long) LFUFileCache.this.usedSize + LFUFileCache.this.pendingSize
+                        - LFUFileCache.this.capacity;
+                // Small byte deficits usually need few groups; avoid allocating a sorting snapshot for those.
+                return pruneCacheToFit(excess <= LFUFileCache.this.capacity / 64 ? 32 : 4);
             }
 
             /**

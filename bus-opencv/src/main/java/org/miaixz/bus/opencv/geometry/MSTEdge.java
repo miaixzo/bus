@@ -21,6 +21,11 @@ package org.miaixz.bus.opencv.geometry;
 
 /**
  * A native edge record used by minimum-spanning-tree operations.
+ * <p>
+ * Source and target identify graph vertices, and weight stores the native edge cost. Getter and setter calls access the
+ * owned native record, whose binding handle is registered with the shared cleaner.
+ *
+ * @author Kimi Liu
  */
 public class MSTEdge {
 
@@ -38,15 +43,6 @@ public class MSTEdge {
         nativeObj = addr;
         long nativeObjCopy = nativeObj;
         org.miaixz.bus.opencv.core.Mat.cleaner.register(this, () -> delete(nativeObjCopy));
-    }
-
-    /**
-     * Returns the opaque native handle associated with this Java wrapper.
-     *
-     * @return the opaque native handle
-     */
-    public long getNativeObjAddr() {
-        return nativeObj;
     }
 
     /**
@@ -70,30 +66,12 @@ public class MSTEdge {
     }
 
     /**
-     * Sets source vertex index.
-     *
-     * @param source index of the source vertex of the graph edge
-     */
-    public void set_source(int source) {
-        set_source_0(nativeObj, source);
-    }
-
-    /**
      * Returns destination vertex index.
      *
      * @return destination vertex index
      */
     public int get_target() {
         return get_target_0(nativeObj);
-    }
-
-    /**
-     * Sets destination vertex index.
-     *
-     * @param target index of the destination vertex of the graph edge
-     */
-    public void set_target(int target) {
-        set_target_0(nativeObj, target);
     }
 
     /**
@@ -106,6 +84,33 @@ public class MSTEdge {
     }
 
     /**
+     * Returns the opaque native handle associated with this Java wrapper.
+     *
+     * @return the opaque native handle
+     */
+    public long getNativeObjAddr() {
+        return nativeObj;
+    }
+
+    /**
+     * Sets source vertex index.
+     *
+     * @param source index of the source vertex of the graph edge
+     */
+    public void set_source(int source) {
+        set_source_0(nativeObj, source);
+    }
+
+    /**
+     * Sets destination vertex index.
+     *
+     * @param target index of the destination vertex of the graph edge
+     */
+    public void set_target(int target) {
+        set_target_0(nativeObj, target);
+    }
+
+    /**
      * Sets graph edge weight.
      *
      * @param weight weight assigned to the graph edge
@@ -113,6 +118,13 @@ public class MSTEdge {
     public void set_weight(double weight) {
         set_weight_0(nativeObj, weight);
     }
+
+    /**
+     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
+     *
+     * @param nativeObj native binding handle of this {@code MSTEdge} instance
+     */
+    private static native void delete(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.geometry.MSTEdge#get_source()}.
@@ -123,28 +135,12 @@ public class MSTEdge {
     private static native int get_source_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.MSTEdge#set_source(int)}.
-     *
-     * @param nativeObj native binding handle of this {@code MSTEdge} instance
-     * @param source    index of the source vertex of the graph edge
-     */
-    private static native void set_source_0(long nativeObj, int source);
-
-    /**
      * Native implementation of {@link org.miaixz.bus.opencv.geometry.MSTEdge#get_target()}.
      *
      * @param nativeObj native binding handle of this {@code MSTEdge} instance
      * @return destination vertex index
      */
     private static native int get_target_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.geometry.MSTEdge#set_target(int)}.
-     *
-     * @param nativeObj native binding handle of this {@code MSTEdge} instance
-     * @param target    index of the destination vertex of the graph edge
-     */
-    private static native void set_target_0(long nativeObj, int target);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.geometry.MSTEdge#get_weight()}.
@@ -155,18 +151,27 @@ public class MSTEdge {
     private static native double get_weight_0(long nativeObj);
 
     /**
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.MSTEdge#set_source(int)}.
+     *
+     * @param nativeObj native binding handle of this {@code MSTEdge} instance
+     * @param source    index of the source vertex of the graph edge
+     */
+    private static native void set_source_0(long nativeObj, int source);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.geometry.MSTEdge#set_target(int)}.
+     *
+     * @param nativeObj native binding handle of this {@code MSTEdge} instance
+     * @param target    index of the destination vertex of the graph edge
+     */
+    private static native void set_target_0(long nativeObj, int target);
+
+    /**
      * Native implementation of {@link org.miaixz.bus.opencv.geometry.MSTEdge#set_weight(double)}.
      *
      * @param nativeObj native binding handle of this {@code MSTEdge} instance
      * @param weight    weight assigned to the graph edge
      */
     private static native void set_weight_0(long nativeObj, double weight);
-
-    /**
-     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
-     *
-     * @param nativeObj native binding handle of this {@code MSTEdge} instance
-     */
-    private static native void delete(long nativeObj);
 
 }

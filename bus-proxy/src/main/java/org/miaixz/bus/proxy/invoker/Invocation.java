@@ -30,11 +30,11 @@ import java.lang.reflect.Method;
 public interface Invocation {
 
     /**
-     * Gets the proxy instance that the method was invoked on.
+     * Gets the array of arguments that were passed to the method.
      *
-     * @return The proxy instance.
+     * @return The method arguments.
      */
-    Object getProxy();
+    Object[] getArguments();
 
     /**
      * Gets the {@link Method} object for the method that was invoked.
@@ -44,11 +44,11 @@ public interface Invocation {
     Method getMethod();
 
     /**
-     * Gets the array of arguments that were passed to the method.
+     * Gets the proxy instance that the method was invoked on.
      *
-     * @return The method arguments.
+     * @return The proxy instance.
      */
-    Object[] getArguments();
+    Object getProxy();
 
     /**
      * Proceeds with the invocation of the original method on the target object.

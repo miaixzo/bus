@@ -47,17 +47,6 @@ public final class FlowService {
     }
 
     /**
-     * Reads the recorded stage decisions for a tenant's rollout.
-     *
-     * @param context   operation coordinates
-     * @param rolloutId rollout identifier
-     * @return immutable list of flow records
-     */
-    public List<Flow> query(SettingProvider.Context context, String rolloutId) {
-        return List.copyOf(store.query(context.tenant(), rolloutId));
-    }
-
-    /**
      * Records a stage decision for the frozen plan. The host transaction rechecks the policy and rollout state.
      *
      * @param context        operation coordinates
@@ -86,6 +75,17 @@ public final class FlowService {
         Flow flow = Flow.builder().tenant_id(context.tenant()).rollout_id(rolloutId).target_id(target).stage(stage)
                 .checksum(frozenChecksum).decision(decision).comment(comment).build();
         return store.decide(context, rolloutId, edition, frozenChecksum, flow);
+    }
+
+    /**
+     * Reads the recorded stage decisions for a tenant's rollout.
+     *
+     * @param context   operation coordinates
+     * @param rolloutId rollout identifier
+     * @return immutable list of flow records
+     */
+    public List<Flow> query(SettingProvider.Context context, String rolloutId) {
+        return List.copyOf(store.query(context.tenant(), rolloutId));
     }
 
 }

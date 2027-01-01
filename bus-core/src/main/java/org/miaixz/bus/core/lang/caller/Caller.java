@@ -37,14 +37,6 @@ public interface Caller {
     Class<?> getCaller();
 
     /**
-     * Retrieves the caller of the immediate caller. This typically represents the class that invoked the method
-     * containing the call to {@code getCaller()}.
-     *
-     * @return The {@link Class} object representing the caller's caller.
-     */
-    Class<?> getCallers();
-
-    /**
      * Retrieves the calling class at a specific depth in the call stack. The depth is relative to the {@link CallerKit}
      * class itself.
      *
@@ -63,6 +55,14 @@ public interface Caller {
      * @return The {@link Class} object at the specified call stack depth.
      */
     Class<?> getCaller(int depth);
+
+    /**
+     * Retrieves the caller of the immediate caller. This typically represents the class that invoked the method
+     * containing the call to {@code getCaller()}.
+     *
+     * @return The {@link Class} object representing the caller's caller.
+     */
+    Class<?> getCallers();
 
     /**
      * Checks if the current method is called by a specific class.

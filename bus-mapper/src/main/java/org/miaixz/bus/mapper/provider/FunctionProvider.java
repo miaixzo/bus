@@ -43,6 +43,43 @@ public class FunctionProvider {
     }
 
     /**
+     * Selects a single entity or a batch of entities based on entity field conditions, with support for dynamic
+     * selection of query fields. The number of results is defined by the method.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String selectColumns(ProviderContext context) {
+        return SqlScript.caching(context, new SqlScript() {
+
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
+            @Override
+            public String getSql(TableMeta entity) {
+                return "SELECT " + choose(
+                        () -> whenTest("fns != null and fns.isNotEmpty()", () -> "${fns.baseColumnAsPropertyList()}")
+                                + otherwise(() -> entity.baseColumnAsPropertyList()))
+                        + " FROM " + entity.tableName()
+                        + ifParameterNotNull(
+                                () -> where(
+                                        () -> entity.whereColumns().stream()
+                                                .map(
+                                                        column -> ifTest(
+                                                                column.notNullTest("entity."),
+                                                                () -> "AND " + column.columnEqualsProperty("entity.")))
+                                                .collect(Collectors.joining(Symbol.LF))))
+                        + entity.groupByColumn().orElse(Normal.EMPTY) + entity.havingColumn().orElse(Normal.EMPTY)
+                        + entity.orderByColumn().orElse(Normal.EMPTY);
+            }
+
+        });
+    }
+
+    /**
      * Updates non-null fields of an entity by its primary key, and forcibly updates specified fields (regardless of
      * nullness).
      *
@@ -52,6 +89,12 @@ public class FunctionProvider {
     public static String updateByPrimaryKeySelectiveWithForceFields(ProviderContext context) {
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 return "UPDATE " + entity.tableName() + set(
@@ -82,6 +125,12 @@ public class FunctionProvider {
     public static String updateForFieldListByPrimaryKey(ProviderContext context) {
         return SqlScript.caching(context, new SqlScript() {
 
+            /**
+             * Returns the SQL statement for the given table metadata.
+             *
+             * @param entity the table metadata
+             * @return the SQL statement
+             */
             @Override
             public String getSql(TableMeta entity) {
                 return "UPDATE " + entity.tableName() + set(
@@ -96,37 +145,6 @@ public class FunctionProvider {
                         + where(
                                 () -> entity.idColumns().stream().map(column -> column.columnEqualsProperty("entity."))
                                         .collect(Collectors.joining(" AND ")));
-            }
-
-        });
-    }
-
-    /**
-     * Selects a single entity or a batch of entities based on entity field conditions, with support for dynamic
-     * selection of query fields. The number of results is defined by the method.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String selectColumns(ProviderContext context) {
-        return SqlScript.caching(context, new SqlScript() {
-
-            @Override
-            public String getSql(TableMeta entity) {
-                return "SELECT " + choose(
-                        () -> whenTest("fns != null and fns.isNotEmpty()", () -> "${fns.baseColumnAsPropertyList()}")
-                                + otherwise(() -> entity.baseColumnAsPropertyList()))
-                        + " FROM " + entity.tableName()
-                        + ifParameterNotNull(
-                                () -> where(
-                                        () -> entity.whereColumns().stream()
-                                                .map(
-                                                        column -> ifTest(
-                                                                column.notNullTest("entity."),
-                                                                () -> "AND " + column.columnEqualsProperty("entity.")))
-                                                .collect(Collectors.joining(Symbol.LF))))
-                        + entity.groupByColumn().orElse(Normal.EMPTY) + entity.havingColumn().orElse(Normal.EMPTY)
-                        + entity.orderByColumn().orElse(Normal.EMPTY);
             }
 
         });

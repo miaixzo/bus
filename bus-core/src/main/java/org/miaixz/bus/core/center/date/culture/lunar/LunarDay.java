@@ -62,45 +62,6 @@ public class LunarDay extends AbstractDay {
     }
 
     /**
-     * Creates a LunarDay from year, month, and day components.
-     *
-     * @param year  the lunar year
-     * @param month the lunar month (negative value indicates a leap month)
-     * @param day   the lunar day
-     * @return a new LunarDay instance
-     */
-    public static LunarDay fromYmd(int year, int month, int day) {
-        return new LunarDay(year, month, day);
-    }
-
-    /**
-     * Validates the lunar year, month, and day.
-     *
-     * @param year  the lunar year
-     * @param month the lunar month
-     * @param day   the lunar day
-     * @throws IllegalArgumentException if the day is invalid
-     */
-    public static void validate(int year, int month, int day) {
-        if (day < 1) {
-            throw new IllegalArgumentException("illegal lunar day: " + day);
-        }
-        LunarMonth m = LunarMonth.fromYm(year, month);
-        if (day > m.getDayCount()) {
-            throw new IllegalArgumentException(String.format("illegal day %d in %s", day, m));
-        }
-    }
-
-    /**
-     * Gets the lunar month for this day.
-     *
-     * @return the lunar month
-     */
-    public LunarMonth getLunarMonth() {
-        return LunarMonth.fromYm(year, month);
-    }
-
-    /**
      * Gets the Chinese name of this lunar day.
      *
      * @return the localized lunar day name
@@ -110,13 +71,12 @@ public class LunarDay extends AbstractDay {
     }
 
     /**
-     * Returns the string representation of this object.
+     * Gets the day of week for this lunar day.
      *
-     * @return the string representation
+     * @return the day of week
      */
-    @Override
-    public String toString() {
-        return getLunarMonth() + getName();
+    public Week getWeek() {
+        return getSolarDay().getWeek();
     }
 
     /**
@@ -130,41 +90,35 @@ public class LunarDay extends AbstractDay {
     }
 
     /**
-     * Checks if this lunar day is before the target lunar day.
+     * Returns the string representation of this object.
      *
-     * @param target the lunar day to compare with
-     * @return true if this day is before the target, false otherwise
+     * @return the string representation
      */
-    public boolean isBefore(LunarDay target) {
-        return super.isBefore(target);
+    @Override
+    public String toString() {
+        return getLunarMonth() + getName();
     }
 
     /**
-     * Checks if this lunar day is after the target lunar day.
+     * Creates a LunarDay from year, month, and day components.
      *
-     * @param target the lunar day to compare with
-     * @return true if this day is after the target, false otherwise
+     * @param year  the lunar year
+     * @param month the lunar month (negative value indicates a leap month)
+     * @param day   the lunar day
+     * @return a new LunarDay instance
      */
-    public boolean isAfter(LunarDay target) {
-        return super.isAfter(target);
+    public static LunarDay fromYmd(int year, int month, int day) {
+        return new LunarDay(year, month, day);
     }
 
     /**
-     * Gets the day of week for this lunar day.
+     * Gets the list of activities to avoid for this day.
      *
-     * @return the day of week
+     * @return the list of taboos representing activities to avoid
+     * @see SixtyCycleDay#getAvoids()
      */
-    public Week getWeek() {
-        return getSolarDay().getWeek();
-    }
-
-    /**
-     * Gets the Sixty Cycle (Gan-Zhi) for this day.
-     *
-     * @return the Sixty Cycle
-     */
-    public SixtyCycle getSixtyCycle() {
-        return SixtyCycle.fromIndex((int) getLunarMonth().getFirstJulianDay().next(day - 12).getDay());
+    public List<Taboo> getAvoids() {
+        return getSixtyCycleDay().getAvoids();
     }
 
     /**
@@ -178,13 +132,67 @@ public class LunarDay extends AbstractDay {
     }
 
     /**
-     * Gets the twelve stars (Huangdao-Heidao twelve gods).
+     * Gets the lunar festival for this day, if any.
      *
-     * @return the twelve star spirit
-     * @see SixtyCycleDay
+     * @return the lunar festival, or null if this day is not a festival
      */
-    public TwelveStar getTwelveStar() {
-        return getSixtyCycleDay().getTwelveStar();
+    public LunarFestival getFestival() {
+        return LunarFestival.fromYmd(year, month, day);
+    }
+
+    /**
+     * Gets the fetus spirit for this day.
+     *
+     * @return the fetus day
+     */
+    public FetusDay getFetusDay() {
+        return FetusDay.fromLunarDay(this);
+    }
+
+    /**
+     * Gets the list of gods and spirits (auspicious and inauspicious) for this day.
+     *
+     * @return the list of gods
+     * @see SixtyCycleDay#getGods()
+     */
+    public List<God> getGods() {
+        return getSixtyCycleDay().getGods();
+    }
+
+    /**
+     * Gets the list of lunar hours for this day.
+     *
+     * @return the 13 hour starts, including midnight and late-night Zi hours
+     */
+    public List<LunarHour> getHours() {
+        return buildList(13, i -> LunarHour.fromYmdHms(year, month, day, i == 0 ? 0 : i * 2 - 1, 0, 0));
+    }
+
+    /**
+     * Gets the Jupiter direction (Tai Sui position) for this day.
+     *
+     * @return the direction
+     */
+    public Direction getJupiterDirection() {
+        return Direction.dayJupiter(LunarYear.fromYear(year).getJupiterDirection(), getSixtyCycle());
+    }
+
+    /**
+     * Gets the lunar month for this day.
+     *
+     * @return the lunar month
+     */
+    public LunarMonth getLunarMonth() {
+        return LunarMonth.fromYm(year, month);
+    }
+
+    /**
+     * Gets the Minor Six Ren divination for this day.
+     *
+     * @return the Minor Six Ren
+     */
+    public MinorRen getMinorRen() {
+        return getLunarMonth().getMinorRen().next(day - 1);
     }
 
     /**
@@ -218,35 +226,6 @@ public class LunarDay extends AbstractDay {
     }
 
     /**
-     * Gets the Jupiter direction (Tai Sui position) for this day.
-     *
-     * @return the direction
-     */
-    public Direction getJupiterDirection() {
-        int index = getSixtyCycle().getIndex();
-        return index % 12 < 6 ? Element.fromIndex(index / 12).getDirection()
-                : LunarYear.fromYear(year).getJupiterDirection();
-    }
-
-    /**
-     * Gets the fetus spirit for this day.
-     *
-     * @return the fetus day
-     */
-    public FetusDay getFetusDay() {
-        return FetusDay.fromLunarDay(this);
-    }
-
-    /**
-     * Gets the moon phase day information.
-     *
-     * @return the moon phase day
-     */
-    public Phase.PhaseDay getPhaseDay() {
-        return getSolarDay().getPhaseDay();
-    }
-
-    /**
      * Gets the moon phase for this day.
      *
      * @return the moon phase
@@ -256,68 +235,12 @@ public class LunarDay extends AbstractDay {
     }
 
     /**
-     * Gets the six stars for this day.
+     * Gets the moon phase day information.
      *
-     * @return the six star
+     * @return the moon phase day
      */
-    public SixStar getSixStar() {
-        return SixStar.fromIndex((Math.abs(month) + day - 2) % 6);
-    }
-
-    /**
-     * Gets the solar day corresponding to this lunar day.
-     *
-     * @return the solar day
-     */
-    public SolarDay getSolarDay() {
-        return getLunarMonth().getFirstJulianDay().next(day - 1).getSolarDay();
-    }
-
-    /**
-     * Gets the Sixty Cycle day for this lunar day.
-     *
-     * @return the Sixty Cycle day
-     */
-    public SixtyCycleDay getSixtyCycleDay() {
-        return getSolarDay().getSixtyCycleDay();
-    }
-
-    /**
-     * Gets the twenty-eight star mansions for this day.
-     *
-     * @return the twenty-eight star mansion
-     */
-    public TwentyEightStar getTwentyEightStar() {
-        return TwentyEightStar.fromIndex(10 + 8 * getWeek().getIndex())
-                .next(-7 * getSixtyCycle().getEarthBranch().getIndex());
-    }
-
-    /**
-     * Gets the lunar festival for this day, if any.
-     *
-     * @return the lunar festival, or null if this day is not a festival
-     */
-    public LunarFestival getFestival() {
-        return LunarFestival.fromYmd(year, month, day);
-    }
-
-    /**
-     * Gets the list of lunar hours for this day.
-     *
-     * @return the 13 hour starts, including midnight and late-night Zi hours
-     */
-    public List<LunarHour> getHours() {
-        return buildList(13, i -> LunarHour.fromYmdHms(year, month, day, i == 0 ? 0 : i * 2 - 1, 0, 0));
-    }
-
-    /**
-     * Gets the list of gods and spirits (auspicious and inauspicious) for this day.
-     *
-     * @return the list of gods
-     * @see SixtyCycleDay#getGods()
-     */
-    public List<God> getGods() {
-        return getSixtyCycleDay().getGods();
+    public Phase.PhaseDay getPhaseDay() {
+        return getSolarDay().getPhaseDay();
     }
 
     /**
@@ -331,22 +254,39 @@ public class LunarDay extends AbstractDay {
     }
 
     /**
-     * Gets the list of activities to avoid for this day.
+     * Gets the six stars for this day.
      *
-     * @return the list of taboos representing activities to avoid
-     * @see SixtyCycleDay#getAvoids()
+     * @return the six star
      */
-    public List<Taboo> getAvoids() {
-        return getSixtyCycleDay().getAvoids();
+    public SixStar getSixStar() {
+        return SixStar.fromIndex((Math.abs(month) + day - 2) % 6);
     }
 
     /**
-     * Gets the Minor Six Ren divination for this day.
+     * Gets the Sixty Cycle (Gan-Zhi) for this day.
      *
-     * @return the Minor Six Ren
+     * @return the Sixty Cycle
      */
-    public MinorRen getMinorRen() {
-        return getLunarMonth().getMinorRen().next(day - 1);
+    public SixtyCycle getSixtyCycle() {
+        return SixtyCycle.fromIndex((int) getLunarMonth().getFirstJulianDay().next(day - 12).getDay());
+    }
+
+    /**
+     * Gets the Sixty Cycle day for this lunar day.
+     *
+     * @return the Sixty Cycle day
+     */
+    public SixtyCycleDay getSixtyCycleDay() {
+        return getSolarDay().getSixtyCycleDay();
+    }
+
+    /**
+     * Gets the solar day corresponding to this lunar day.
+     *
+     * @return the solar day
+     */
+    public SolarDay getSolarDay() {
+        return getLunarMonth().getFirstJulianDay().next(day - 1).getSolarDay();
     }
 
     /**
@@ -356,6 +296,63 @@ public class LunarDay extends AbstractDay {
      */
     public ThreePillars getThreePillars() {
         return getSixtyCycleDay().getThreePillars();
+    }
+
+    /**
+     * Gets the twelve stars (Huangdao-Heidao twelve gods).
+     *
+     * @return the twelve star spirit
+     * @see SixtyCycleDay
+     */
+    public TwelveStar getTwelveStar() {
+        return getSixtyCycleDay().getTwelveStar();
+    }
+
+    /**
+     * Gets the twenty-eight star mansions for this day.
+     *
+     * @return the twenty-eight star mansion
+     */
+    public TwentyEightStar getTwentyEightStar() {
+        return TwentyEightStar.fromDay(getSixtyCycle(), getWeek());
+    }
+
+    /**
+     * Checks if this lunar day is after the target lunar day.
+     *
+     * @param target the lunar day to compare with
+     * @return true if this day is after the target, false otherwise
+     */
+    public boolean isAfter(LunarDay target) {
+        return super.isAfter(target);
+    }
+
+    /**
+     * Checks if this lunar day is before the target lunar day.
+     *
+     * @param target the lunar day to compare with
+     * @return true if this day is before the target, false otherwise
+     */
+    public boolean isBefore(LunarDay target) {
+        return super.isBefore(target);
+    }
+
+    /**
+     * Validates the lunar year, month, and day.
+     *
+     * @param year  the lunar year
+     * @param month the lunar month
+     * @param day   the lunar day
+     * @throws IllegalArgumentException if the day is invalid
+     */
+    public static void validate(int year, int month, int day) {
+        if (day < 1) {
+            throw new IllegalArgumentException("illegal lunar day: " + day);
+        }
+        LunarMonth m = LunarMonth.fromYm(year, month);
+        if (day > m.getDayCount()) {
+            throw new IllegalArgumentException(String.format("illegal day %d in %s", day, m));
+        }
     }
 
 }

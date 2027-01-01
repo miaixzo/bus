@@ -29,6 +29,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.RandomKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 
 /**
  * Generates opaque OAuth token material and derives irreversible Source-isolated cache keys.
@@ -52,6 +53,17 @@ public class TokenMaterial {
     private final int tokenBytes;
 
     /**
+     * Authorization codes retain their fixed 32-byte input even when token entropy is configured separately.
+     *
+     * @param sourceId identifier of the Source that issued the credential
+     * @throws IllegalArgumentException if the Source identifier is blank
+     */
+    TokenMaterial(final String sourceId) {
+        this.sourceId = Assert.notBlank(sourceId, "OAuth 2.x Source id must not be blank");
+        this.tokenBytes = Normal._32;
+    }
+
+    /**
      * Creates a Source-isolated token generator using the runtime security rules.
      *
      * @param sourceId exact Source identifier
@@ -72,7 +84,7 @@ public class TokenMaterial {
      * @return opaque token material
      */
     public String create() {
-        final byte[] bytes = RandomKit.randomBytes(tokenBytes, RandomKit.getSecureRandom());
+        final byte[] bytes = RandomKit.randomBytes(tokenBytes, Holder.getSecureRandom());
         try {
             return Base64.encodeUrlSafe(bytes);
         } finally {

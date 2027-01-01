@@ -46,16 +46,21 @@ public class CRC16X25 extends CRC16Checksum {
     }
 
     /**
+     * Returns the computed CRC value.
+     *
+     * @return the CRC value
+     */
+    @Override
+    public long getValue() {
+        return (wCRCin ^ 0xffff) & 0xffff;
+    }
+
+    /**
      * Resets the CRC16-X25 calculation to its initial state (0xFFFF).
      */
     @Override
     public void reset() {
         this.wCRCin = 0xffff;
-    }
-
-    @Override
-    public long getValue() {
-        return (wCRCin ^ 0xffff) & 0xffff;
     }
 
     /**

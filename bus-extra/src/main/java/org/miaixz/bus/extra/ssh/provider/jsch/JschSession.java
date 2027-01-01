@@ -78,45 +78,6 @@ public class JschSession implements Session {
     }
 
     /**
-     * Gets the underlying raw JSch session. This method is designed to be overridden by subclasses for custom session
-     * access.
-     * <p>
-     * Subclasses may override to add validation or wrapping.
-     *
-     * @return The raw JSch {@link com.jcraft.jsch.Session}.
-     */
-    @Override
-    public com.jcraft.jsch.Session getRaw() {
-        return this.raw;
-    }
-
-    /**
-     * Checks if the session is connected. This method is designed to be overridden by subclasses for custom connection
-     * checks.
-     * <p>
-     * Subclasses may override to add additional connection validation.
-     *
-     * @return {@code true} if the session is connected, {@code false} otherwise.
-     */
-    @Override
-    public boolean isConnected() {
-        return null != this.raw && this.raw.isConnected();
-    }
-
-    /**
-     * Closes the session and releases all resources. This method is designed to be overridden by subclasses for custom
-     * cleanup logic.
-     * <p>
-     * Subclasses should call {@code super.close()} to ensure proper cleanup.
-     *
-     * @throws IOException if an error occurs during closing.
-     */
-    @Override
-    public void close() throws IOException {
-        JschKit.close(this.raw);
-    }
-
-    /**
      * Binds a local port to a remote address (local port forwarding). This method is designed to be overridden by
      * subclasses for custom port forwarding logic.
      * <p>
@@ -137,23 +98,6 @@ public class JschSession implements Session {
                     remoteAddress.getPort());
         } catch (final JSchException e) {
             throw new InternalException(e, "From [{}] mapping to [{}] error！", localAddress, remoteAddress);
-        }
-    }
-
-    /**
-     * Unbinds a local port forwarding. This method is designed to be overridden by subclasses for custom port unbinding
-     * logic.
-     * <p>
-     * Subclasses may override to add logging or validation.
-     *
-     * @param localAddress The local address to unbind.
-     */
-    @Override
-    public void unBindLocalPort(final InetSocketAddress localAddress) {
-        try {
-            this.raw.delPortForwardingL(localAddress.getHostName(), localAddress.getPort());
-        } catch (final JSchException e) {
-            throw new InternalException(e);
         }
     }
 
@@ -182,6 +126,62 @@ public class JschSession implements Session {
     }
 
     /**
+     * Closes the session and releases all resources. This method is designed to be overridden by subclasses for custom
+     * cleanup logic.
+     * <p>
+     * Subclasses should call {@code super.close()} to ensure proper cleanup.
+     *
+     * @throws IOException if an error occurs during closing.
+     */
+    @Override
+    public void close() throws IOException {
+        JschKit.close(this.raw);
+    }
+
+    /**
+     * Gets the underlying raw JSch session. This method is designed to be overridden by subclasses for custom session
+     * access.
+     * <p>
+     * Subclasses may override to add validation or wrapping.
+     *
+     * @return The raw JSch {@link com.jcraft.jsch.Session}.
+     */
+    @Override
+    public com.jcraft.jsch.Session getRaw() {
+        return this.raw;
+    }
+
+    /**
+     * Checks if the session is connected. This method is designed to be overridden by subclasses for custom connection
+     * checks.
+     * <p>
+     * Subclasses may override to add additional connection validation.
+     *
+     * @return {@code true} if the session is connected, {@code false} otherwise.
+     */
+    @Override
+    public boolean isConnected() {
+        return null != this.raw && this.raw.isConnected();
+    }
+
+    /**
+     * Unbinds a local port forwarding. This method is designed to be overridden by subclasses for custom port unbinding
+     * logic.
+     * <p>
+     * Subclasses may override to add logging or validation.
+     *
+     * @param localAddress The local address to unbind.
+     */
+    @Override
+    public void unBindLocalPort(final InetSocketAddress localAddress) {
+        try {
+            this.raw.delPortForwardingL(localAddress.getHostName(), localAddress.getPort());
+        } catch (final JSchException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
      * Unbinds a remote port forwarding. This method is designed to be overridden by subclasses for custom port
      * unbinding logic.
      * <p>
@@ -206,35 +206,6 @@ public class JschSession implements Session {
      */
     public Channel createChannel(final ChannelType channelType) {
         return JschKit.createChannel(this.raw, channelType, this.timeout);
-    }
-
-    /**
-     * Opens and connects an interactive Shell channel.
-     *
-     * @return A connected {@link ChannelShell} object.
-     */
-    public ChannelShell openShell() {
-        return (ChannelShell) openChannel(ChannelType.SHELL);
-    }
-
-    /**
-     * Opens and connects an SSH channel of a specified type.
-     *
-     * @param channelType The type of channel to open (e.g., shell, sftp), see {@link ChannelType}.
-     * @return A connected JSch {@link Channel} object.
-     */
-    public Channel openChannel(final ChannelType channelType) {
-        return JschKit.openChannel(this.raw, channelType, this.timeout);
-    }
-
-    /**
-     * Opens an SFTP session, returning a wrapper for SFTP operations.
-     *
-     * @param charset The character set to use for file names.
-     * @return A {@link JschSftp} instance for performing SFTP operations.
-     */
-    public JschSftp openSftp(final java.nio.charset.Charset charset) {
-        return new JschSftp(this.raw, charset, this.timeout);
     }
 
     /**
@@ -323,6 +294,35 @@ public class JschSession implements Session {
                 shell.disconnect();
             }
         }
+    }
+
+    /**
+     * Opens and connects an SSH channel of a specified type.
+     *
+     * @param channelType The type of channel to open (e.g., shell, sftp), see {@link ChannelType}.
+     * @return A connected JSch {@link Channel} object.
+     */
+    public Channel openChannel(final ChannelType channelType) {
+        return JschKit.openChannel(this.raw, channelType, this.timeout);
+    }
+
+    /**
+     * Opens an SFTP session, returning a wrapper for SFTP operations.
+     *
+     * @param charset The character set to use for file names.
+     * @return A {@link JschSftp} instance for performing SFTP operations.
+     */
+    public JschSftp openSftp(final java.nio.charset.Charset charset) {
+        return new JschSftp(this.raw, charset, this.timeout);
+    }
+
+    /**
+     * Opens and connects an interactive Shell channel.
+     *
+     * @return A connected {@link ChannelShell} object.
+     */
+    public ChannelShell openShell() {
+        return (ChannelShell) openChannel(ChannelType.SHELL);
     }
 
 }

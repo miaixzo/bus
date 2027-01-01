@@ -24,7 +24,7 @@ import java.util.Locale;
 import javax.imageio.ImageWriteParam;
 
 /**
- * Represents the J2kImageWriteParam type.
+ * JPEG 2000 ImageIO write parameters with lossless/lossy selection and a compression-ratio setting.
  *
  * @author Kimi Liu
  */
@@ -55,16 +55,12 @@ public class J2kImageWriteParam extends ImageWriteParam {
     }
 
     /**
-     * Sets the compression type.
+     * Gets the compression ratiofactor.
      *
-     * @param compressionType the compression type.
+     * @return the compression ratiofactor.
      */
-    @Override
-    public void setCompressionType(String compressionType) {
-        super.setCompressionType(compressionType);
-        if (isCompressionLossless()) {
-            this.compressionRatiofactor = 0;
-        }
+    public int getCompressionRatiofactor() {
+        return compressionRatiofactor;
     }
 
     /**
@@ -78,15 +74,6 @@ public class J2kImageWriteParam extends ImageWriteParam {
     }
 
     /**
-     * Gets the compression ratiofactor.
-     *
-     * @return the compression ratiofactor.
-     */
-    public int getCompressionRatiofactor() {
-        return compressionRatiofactor;
-    }
-
-    /**
      * Set the lossy compression factor Near-lossless compression ratios of 5:1 to 20:1 (e.g. compressionRatiofactor =
      * 10) Lossy compression with acceptable degradation can have ratios of 30:1 to 100:1 (e.g. compressionRatiofactor =
      * 50)
@@ -95,6 +82,19 @@ public class J2kImageWriteParam extends ImageWriteParam {
      */
     public void setCompressionRatiofactor(int compressionRatiofactor) {
         this.compressionRatiofactor = compressionRatiofactor;
+    }
+
+    /**
+     * Sets the compression type.
+     *
+     * @param compressionType the compression type.
+     */
+    @Override
+    public void setCompressionType(String compressionType) {
+        super.setCompressionType(compressionType);
+        if (isCompressionLossless()) {
+            this.compressionRatiofactor = 0;
+        }
     }
 
 }

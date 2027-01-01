@@ -83,17 +83,6 @@ public class AbstractMinimalEpic<E extends AbstractMinimalEpic<E>> implements Se
     }
 
     /**
-     * Sets the title and returns this minimal epic model.
-     *
-     * @param title the epic title
-     * @return this minimal epic model
-     */
-    public E withTitle(String title) {
-        this.title = title;
-        return (E) (this);
-    }
-
-    /**
      * Returns the string.
      *
      * @return the result
@@ -102,6 +91,17 @@ public class AbstractMinimalEpic<E extends AbstractMinimalEpic<E>> implements Se
     @Override
     public String toString() {
         return (JacksonJson.toJsonString(this));
+    }
+
+    /**
+     * Sets the title and returns this minimal epic model.
+     *
+     * @param title the epic title
+     * @return this minimal epic model
+     */
+    public E withTitle(String title) {
+        this.title = title;
+        return (E) (this);
     }
 
 }

@@ -59,6 +59,41 @@ public class EnumConverter extends AbstractConverter implements MatcherConverter
     }
 
     /**
+     * Match method.
+     *
+     * @param targetType The target type.
+     * @param rawType    The raw class of the target type.
+     * @param value      The value to be converted.
+     * @return the boolean value
+     */
+    @Override
+    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
+        return rawType.isEnum();
+    }
+
+    /**
+     * Convertinternal method.
+     *
+     * @param targetClass The target class to convert to.
+     * @param value       The non-null value to be converted.
+     * @return the Object value
+     */
+    @Override
+    protected Object convertInternal(final Class<?> targetClass, final Object value) {
+        Enum enumValue = tryConvertEnum(value, targetClass);
+        if (null == enumValue && !(value instanceof String)) {
+            // Finally try to convert value to String first, then valueOf conversion
+            enumValue = Enum.valueOf((Class) targetClass, convertToString(value));
+        }
+
+        if (null != enumValue) {
+            return enumValue;
+        }
+
+        throw new ConvertException("Can not support {} to {}", value, targetClass);
+    }
+
+    /**
      * Attempts conversion with the following rules:
      * <ul>
      * <li>If implementing {@link Enumers} interface, call fromInt or fromStr for conversion</li>
@@ -143,41 +178,6 @@ public class EnumConverter extends AbstractConverter implements MatcherConverter
                         .filter(m -> m.getReturnType() == enumClass).filter(m -> m.getParameterCount() == 1)
                         .filter(m -> !"valueOf".equals(m.getName()))
                         .collect(Collectors.toMap(m -> m.getParameterTypes()[0], m -> m, (k1, k2) -> k1)));
-    }
-
-    /**
-     * Match method.
-     *
-     * @param targetType The target type.
-     * @param rawType    The raw class of the target type.
-     * @param value      The value to be converted.
-     * @return the boolean value
-     */
-    @Override
-    public boolean match(final Type targetType, final Class<?> rawType, final Object value) {
-        return rawType.isEnum();
-    }
-
-    /**
-     * Convertinternal method.
-     *
-     * @param targetClass The target class to convert to.
-     * @param value       The non-null value to be converted.
-     * @return the Object value
-     */
-    @Override
-    protected Object convertInternal(final Class<?> targetClass, final Object value) {
-        Enum enumValue = tryConvertEnum(value, targetClass);
-        if (null == enumValue && !(value instanceof String)) {
-            // Finally try to convert value to String first, then valueOf conversion
-            enumValue = Enum.valueOf((Class) targetClass, convertToString(value));
-        }
-
-        if (null != enumValue) {
-            return enumValue;
-        }
-
-        throw new ConvertException("Can not support {} to {}", value, targetClass);
     }
 
 }

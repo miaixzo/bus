@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * External secret-backend adapters, request-owned cloud credentials and shared authenticated transport helpers.
+ * Adapts external secret backends and manages request-owned cloud credentials and authenticated requests.
  *
  * @author Kimi Liu
  */

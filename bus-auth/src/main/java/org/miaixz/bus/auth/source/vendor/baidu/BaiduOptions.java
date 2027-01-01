@@ -91,16 +91,14 @@ public record BaiduOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
     }
 
     /**
-     * Tests one value against the historical Baidu authorization scope vocabulary.
+     * Returns a diagnostic representation without client, credential, or callback data.
      *
-     * @param value scope value
-     * @return whether Baidu accepts the scope
+     * @return redacted options description
      */
-    private static boolean scope(final String value) {
-        return switch (value) {
-            case "basic", "super_msg", "netdisk", "public", "hao123" -> true;
-            default -> false;
-        };
+    @Override
+    public String toString() {
+        return "BaiduOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.BRACKET_RIGHT;
     }
 
     /**
@@ -114,14 +112,16 @@ public record BaiduOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
     }
 
     /**
-     * Returns a diagnostic representation without client, credential, or callback data.
+     * Tests one value against the historical Baidu authorization scope vocabulary.
      *
-     * @return redacted options description
+     * @param value scope value
+     * @return whether Baidu accepts the scope
      */
-    @Override
-    public String toString() {
-        return "BaiduOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.BRACKET_RIGHT;
+    private static boolean scope(final String value) {
+        return switch (value) {
+            case "basic", "super_msg", "netdisk", "public", "hao123" -> true;
+            default -> false;
+        };
     }
 
 }

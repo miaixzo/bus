@@ -33,7 +33,7 @@
  * <li>{@link org.miaixz.bus.vortex.registry.ServerRegistry}: Manages server connection information and health
  * status.</li>
  * <li>{@link org.miaixz.bus.vortex.registry.AbstractRegistry}: Base class for all registry implementations, providing
- * common functionality including two-level caching support.</li>
+ * common storage and lookup statistics.</li>
  * </ul>
  *
  * @author Kimi Liu

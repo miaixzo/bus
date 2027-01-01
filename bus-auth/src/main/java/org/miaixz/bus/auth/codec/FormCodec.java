@@ -53,24 +53,45 @@ public class FormCodec implements DualCodec<List<NameValue>, byte[]> {
     }
 
     /**
-     * Decodes one non-empty ampersand-delimited form sequence.
+     * Decodes a UTF-8 form body to ordered decoded parameters.
      *
-     * @param bytes complete form body bytes
-     * @param start inclusive sequence offset
-     * @param end   exclusive sequence offset
-     * @return decoded name/value parameter
+     * @param encoded raw form body bytes
+     * @return immutable ordered parameters with duplicates retained
+     * @throws ValidateException        if percent encoding or UTF-8 is malformed
+     * @throws IllegalArgumentException if the byte array is {@code null}
      */
-    private static NameValue decodeParameter(final byte[] bytes, final int start, final int end) {
-        int separator = end;
-        for (int index = start; index < end; index++) {
-            if (bytes[index] == Symbol.C_EQUAL) {
-                separator = index;
-                break;
+    @Override
+    public List<NameValue> decode(final byte[] encoded) {
+        Assert.notNull(encoded, "Encoded form body must not be null");
+        final List<NameValue> parameters = new ArrayList<>();
+        int start = 0;
+        for (int index = 0; index <= encoded.length; index++) {
+            if (index == encoded.length || encoded[index] == Symbol.C_AND) {
+                if (index > start) {
+                    parameters.add(decodeParameter(encoded, start, index));
+                }
+                start = index + 1;
             }
         }
-        final String name = decodeComponent(bytes, start, separator);
-        final String value = separator == end ? Normal.EMPTY : decodeComponent(bytes, separator + 1, end);
-        return new NameValue(name, value);
+        return List.copyOf(parameters);
+    }
+
+    /**
+     * Encodes ordered decoded parameters to a UTF-8 form body.
+     *
+     * @param data ordered parameters with duplicates retained
+     * @return newly allocated UTF-8 form bytes
+     * @throws IllegalArgumentException if the list or an entry is {@code null}
+     */
+    @Override
+    public byte[] encode(final List<NameValue> data) {
+        Assert.notNull(data, "Form parameters must not be null");
+        final UrlQuery query = UrlQuery.of(UrlQuery.EncodeMode.FORM_URL_ENCODED);
+        for (NameValue parameter : data) {
+            final NameValue value = Assert.notNull(parameter, "Form parameter must not be null");
+            query.add(value.name(), value.value());
+        }
+        return query.build(Charset.UTF_8).getBytes(Charset.UTF_8);
     }
 
     /**
@@ -112,6 +133,27 @@ public class FormCodec implements DualCodec<List<NameValue>, byte[]> {
     }
 
     /**
+     * Decodes one non-empty ampersand-delimited form sequence.
+     *
+     * @param bytes complete form body bytes
+     * @param start inclusive sequence offset
+     * @param end   exclusive sequence offset
+     * @return decoded name/value parameter
+     */
+    private static NameValue decodeParameter(final byte[] bytes, final int start, final int end) {
+        int separator = end;
+        for (int index = start; index < end; index++) {
+            if (bytes[index] == Symbol.C_EQUAL) {
+                separator = index;
+                break;
+            }
+        }
+        final String name = decodeComponent(bytes, start, separator);
+        final String value = separator == end ? Normal.EMPTY : decodeComponent(bytes, separator + 1, end);
+        return new NameValue(name, value);
+    }
+
+    /**
      * Converts one ASCII hexadecimal byte to its numeric value.
      *
      * @param value candidate ASCII byte
@@ -128,48 +170,6 @@ public class FormCodec implements DualCodec<List<NameValue>, byte[]> {
             return value - Symbol.C_LOWER_A + 10;
         }
         return -1;
-    }
-
-    /**
-     * Encodes ordered decoded parameters to a UTF-8 form body.
-     *
-     * @param data ordered parameters with duplicates retained
-     * @return newly allocated UTF-8 form bytes
-     * @throws IllegalArgumentException if the list or an entry is {@code null}
-     */
-    @Override
-    public byte[] encode(final List<NameValue> data) {
-        Assert.notNull(data, "Form parameters must not be null");
-        final UrlQuery query = UrlQuery.of(UrlQuery.EncodeMode.FORM_URL_ENCODED);
-        for (NameValue parameter : data) {
-            final NameValue value = Assert.notNull(parameter, "Form parameter must not be null");
-            query.add(value.name(), value.value());
-        }
-        return query.build(Charset.UTF_8).getBytes(Charset.UTF_8);
-    }
-
-    /**
-     * Decodes a UTF-8 form body to ordered decoded parameters.
-     *
-     * @param encoded raw form body bytes
-     * @return immutable ordered parameters with duplicates retained
-     * @throws ValidateException        if percent encoding or UTF-8 is malformed
-     * @throws IllegalArgumentException if the byte array is {@code null}
-     */
-    @Override
-    public List<NameValue> decode(final byte[] encoded) {
-        Assert.notNull(encoded, "Encoded form body must not be null");
-        final List<NameValue> parameters = new ArrayList<>();
-        int start = 0;
-        for (int index = 0; index <= encoded.length; index++) {
-            if (index == encoded.length || encoded[index] == Symbol.C_AND) {
-                if (index > start) {
-                    parameters.add(decodeParameter(encoded, start, index));
-                }
-                start = index + 1;
-            }
-        }
-        return List.copyOf(parameters);
     }
 
 }

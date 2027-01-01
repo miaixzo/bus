@@ -107,6 +107,7 @@ public record NetworkSnapshot(List<InterfaceSnapshot> interfaces, List<Connectio
          * Supported transport dimensions.
          */
         private static final Set<String> TRANSPORTS = Set.of("tcp", "udp", "unix", "pipe", "quic", "other");
+
         /**
          * Supported connection-state dimensions.
          */

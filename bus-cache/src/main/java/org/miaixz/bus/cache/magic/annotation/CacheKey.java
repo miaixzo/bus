@@ -38,17 +38,6 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface CacheKey {
 
     /**
-     * A SpEL (Spring Expression Language) expression to extract a value from the annotated parameter.
-     * <p>
-     * The result of this expression will be used as a part of the cache key. If the expression is empty, the string
-     * representation of the entire parameter object will be used.
-     * </p>
-     *
-     * @return The SpEL expression to select a portion of the parameter for the key.
-     */
-    String value() default Normal.EMPTY;
-
-    /**
      * Specifies the name of a field to be used for mapping in multi-key operations.
      * <p>
      * This is typically used when a cached method returns a {@code Collection} of objects. The {@code field} indicates
@@ -59,5 +48,16 @@ public @interface CacheKey {
      * @return The name of the field to be used for key mapping.
      */
     String field() default Normal.EMPTY;
+
+    /**
+     * A SpEL (Spring Expression Language) expression to extract a value from the annotated parameter.
+     * <p>
+     * The result of this expression will be used as a part of the cache key. If the expression is empty, the string
+     * representation of the entire parameter object will be used.
+     * </p>
+     *
+     * @return The SpEL expression to select a portion of the parameter for the key.
+     */
+    String value() default Normal.EMPTY;
 
 }

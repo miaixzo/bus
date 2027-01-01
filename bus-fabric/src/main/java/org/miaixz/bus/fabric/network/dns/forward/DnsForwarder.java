@@ -103,276 +103,6 @@ public class DnsForwarder {
     }
 
     /**
-     * Forwards one request to one upstream.
-     *
-     * @param upstream upstream DNS server
-     * @param request  DNS request bytes
-     * @param timeout  effective request timeout
-     * @return upstream DNS response bytes
-     */
-    private static byte[] forward(final DnsUpstream upstream, final byte[] request, final Duration timeout) {
-        if (upstream.transport() == DnsUpstreamTransport.TCP) {
-            return forwardTcp(upstream, request, timeout);
-        }
-        if (upstream.transport() == DnsUpstreamTransport.DOT) {
-            return forwardDot(upstream, request, timeout);
-        }
-        if (upstream.transport() == DnsUpstreamTransport.DOH) {
-            return forwardDoh(upstream, request, timeout);
-        }
-        if (upstream.transport() == DnsUpstreamTransport.DOQ) {
-            return forwardDoq(upstream);
-        }
-        return forwardUdp(upstream, request, timeout);
-    }
-
-    /**
-     * Forwards one request to a UDP upstream.
-     *
-     * @param upstream UDP upstream DNS server
-     * @param request  DNS request bytes
-     * @param timeout  effective request timeout
-     * @return upstream DNS response bytes
-     */
-    private static byte[] forwardUdp(final DnsUpstream upstream, final byte[] request, final Duration timeout) {
-        try (DatagramSocket socket = new DatagramSocket()) {
-            socket.setSoTimeout(timeoutMillis(timeout));
-            final DatagramPacket query = new DatagramPacket(request, request.length, upstream.socketAddress());
-            socket.send(query);
-            final byte[] response = new byte[DnsCodec.MAX_MESSAGE_BYTES];
-            final DatagramPacket packet = new DatagramPacket(response, response.length);
-            socket.receive(packet);
-            final byte[] copy = new byte[packet.getLength()];
-            System.arraycopy(packet.getData(), packet.getOffset(), copy, 0, packet.getLength());
-            return copy;
-        } catch (final SocketTimeoutException e) {
-            throw new SocketException("DNS upstream timed out: " + upstream.authority(), e);
-        } catch (final IOException e) {
-            throw new SocketException("DNS upstream failed: " + upstream.authority(), e);
-        }
-    }
-
-    /**
-     * Forwards one request to a TCP upstream.
-     *
-     * @param upstream TCP upstream DNS server
-     * @param request  DNS request bytes
-     * @param timeout  effective request timeout
-     * @return upstream DNS response bytes
-     */
-    private static byte[] forwardTcp(final DnsUpstream upstream, final byte[] request, final Duration timeout) {
-        try (Socket socket = new Socket()) {
-            socket.connect(upstream.socketAddress(), timeoutMillis(timeout));
-            socket.setSoTimeout(timeoutMillis(timeout));
-            return exchangeLengthPrefixed(socket, request, "DNS TCP upstream");
-        } catch (final SocketTimeoutException e) {
-            throw new SocketException("DNS TCP upstream timed out: " + upstream.authority(), e);
-        } catch (final IOException e) {
-            throw new SocketException("DNS TCP upstream failed: " + upstream.authority(), e);
-        }
-    }
-
-    /**
-     * Forwards one request to a DNS-over-TLS upstream.
-     *
-     * @param upstream DoT upstream DNS server
-     * @param request  DNS request bytes
-     * @param timeout  effective request timeout
-     * @return upstream DNS response bytes
-     */
-    private static byte[] forwardDot(final DnsUpstream upstream, final byte[] request, final Duration timeout) {
-        try (SSLSocket socket = (SSLSocket) socketFactory(upstream.tlsPolicy()).createSocket()) {
-            socket.connect(upstream.socketAddress(), timeoutMillis(timeout));
-            socket.setSoTimeout(timeoutMillis(timeout));
-            configureTlsSocket(socket, upstream);
-            socket.startHandshake();
-            return exchangeLengthPrefixed(socket, request, "DNS-over-TLS upstream");
-        } catch (final SocketTimeoutException e) {
-            throw new SocketException("DNS-over-TLS upstream timed out: " + upstream.authority(), e);
-        } catch (final IOException e) {
-            throw new SocketException("DNS-over-TLS upstream failed: " + upstream.authority(), e);
-        }
-    }
-
-    /**
-     * Forwards one request to a DNS-over-HTTPS upstream.
-     *
-     * @param upstream DoH upstream DNS server
-     * @param request  DNS request bytes
-     * @param timeout  effective request timeout
-     * @return upstream DNS response bytes
-     */
-    private static byte[] forwardDoh(final DnsUpstream upstream, final byte[] request, final Duration timeout) {
-        try {
-            final HttpRequest httpRequest = HttpRequest.newBuilder(upstream.endpointUri()).timeout(timeout)
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_DNS_MESSAGE)
-                    .header(Http.Header.CONTENT_TYPE, MediaType.APPLICATION_DNS_MESSAGE)
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(request)).build();
-            final HttpResponse<byte[]> response = httpClient(upstream, timeout)
-                    .send(httpRequest, HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode() != 200) {
-                throw new SocketException("DNS-over-HTTPS upstream returned HTTP " + response.statusCode());
-            }
-            final byte[] body = response.body();
-            if (body == null || body.length == 0 || body.length > DnsCodec.MAX_MESSAGE_BYTES) {
-                throw new SocketException("DNS-over-HTTPS upstream returned an invalid DNS message length");
-            }
-            return body;
-        } catch (final InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new SocketException("DNS-over-HTTPS upstream was interrupted", e);
-        } catch (final IOException e) {
-            throw new SocketException("DNS-over-HTTPS upstream failed: " + upstream.endpointUri(), e);
-        }
-    }
-
-    /**
-     * Fails a DNS-over-QUIC upstream when the isolated QUIC adapter is unavailable.
-     *
-     * @param upstream DoQ upstream definition
-     * @return never returns normally
-     */
-    private static byte[] forwardDoq(final DnsUpstream upstream) {
-        final String label = "upstream " + upstream.authority();
-        DnsQuicRuntime.requireAvailable(label);
-        throw DnsQuicRuntime.adapterUnavailable(label);
-    }
-
-    /**
-     * Exchanges one length-prefixed DNS request over an already connected stream socket.
-     *
-     * @param socket  connected stream socket
-     * @param request DNS request bytes
-     * @param label   diagnostic upstream label
-     * @return DNS response bytes
-     * @throws IOException if the stream fails
-     */
-    private static byte[] exchangeLengthPrefixed(final Socket socket, final byte[] request, final String label)
-            throws IOException {
-        final DataOutputStream output = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
-        final DataInputStream input = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
-        output.writeShort(request.length);
-        output.write(request);
-        output.flush();
-        final int length = input.readUnsignedShort();
-        if (length <= 0 || length > DnsCodec.MAX_MESSAGE_BYTES) {
-            throw new SocketException(label + " returned an invalid response length");
-        }
-        final byte[] response = input.readNBytes(length);
-        if (response.length != length) {
-            throw new SocketException(label + " response was truncated");
-        }
-        return response;
-    }
-
-    /**
-     * Builds an HTTP client for one DNS-over-HTTPS forwarding attempt.
-     *
-     * @param upstream DoH upstream definition
-     * @param timeout  effective connection timeout
-     * @return configured HTTP client
-     */
-    private static HttpClient httpClient(final DnsUpstream upstream, final Duration timeout) {
-        final HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(timeout)
-                .version(HttpClient.Version.HTTP_2);
-        if (upstream.tlsPolicy() != null) {
-            builder.sslContext(upstream.tlsPolicy().context().context());
-            builder.sslParameters(sslParameters(upstream.tlsPolicy()));
-        }
-        return builder.build();
-    }
-
-    /**
-     * Builds a SERVFAIL response when no more budgeted attempts may be sent.
-     *
-     * @param request original DNS request wire bytes
-     * @return SERVFAIL response wire bytes
-     */
-    private static byte[] servfail(final byte[] request) {
-        final DnsQuery query = DnsCodec.decodeQuery(request);
-        return DnsCodec.encodeResponse(DnsResponse.empty(query, DnsResponseCode.SERVFAIL, false));
-    }
-
-    /**
-     * Converts a positive duration to a socket timeout in milliseconds.
-     *
-     * @param timeout effective timeout
-     * @return timeout milliseconds from 1 through {@link Integer#MAX_VALUE}
-     */
-    private static int timeoutMillis(final Duration timeout) {
-        if (timeout == null || timeout.isNegative() || timeout.isZero()) {
-            throw new ValidateException("DNS upstream effective timeout must be positive");
-        }
-        final long millis = timeout.toMillis();
-        if (millis <= 0L) {
-            return 1;
-        }
-        return millis > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) millis;
-    }
-
-    /**
-     * Creates an SSL socket factory for a secure upstream.
-     *
-     * @param tlsPolicy TLS policy, or {@code null} for the JDK default context
-     * @return SSL socket factory
-     */
-    private static SSLSocketFactory socketFactory(final TlsPolicy tlsPolicy) {
-        return tlsPolicy == null ? (SSLSocketFactory) SSLSocketFactory.getDefault()
-                : tlsPolicy.context().context().getSocketFactory();
-    }
-
-    /**
-     * Configures a TLS client socket from an upstream TLS policy.
-     *
-     * @param socket   TLS socket
-     * @param upstream upstream definition
-     */
-    private static void configureTlsSocket(final SSLSocket socket, final DnsUpstream upstream) {
-        socket.setUseClientMode(true);
-        final SSLParameters parameters = sslParameters(upstream.tlsPolicy());
-        if (parameters.getApplicationProtocols().length == 0) {
-            parameters.setApplicationProtocols(new String[] { DnsTransport.DOT.alpn() });
-        }
-        socket.setSSLParameters(parameters);
-        if (upstream.tlsPolicy() != null) {
-            final TlsSettings settings = upstream.tlsPolicy().settings();
-            if (!settings.versions().isEmpty()) {
-                socket.setEnabledProtocols(settings.versions().toArray(String[]::new));
-            }
-            if (!settings.ciphers().isEmpty()) {
-                socket.setEnabledCipherSuites(settings.ciphers().toArray(String[]::new));
-            }
-        }
-    }
-
-    /**
-     * Builds SSL parameters for an upstream TLS client.
-     *
-     * @param tlsPolicy TLS policy, or {@code null} for default protocol and cipher settings
-     * @return SSL parameters with endpoint identification enabled
-     */
-    private static SSLParameters sslParameters(final TlsPolicy tlsPolicy) {
-        final SSLParameters parameters = tlsPolicy == null ? new SSLParameters()
-                : tlsPolicy.context().context().getDefaultSSLParameters();
-        if (tlsPolicy != null) {
-            final TlsSettings settings = tlsPolicy.settings();
-            if (!settings.versions().isEmpty()) {
-                parameters.setProtocols(settings.versions().toArray(String[]::new));
-            }
-            if (!settings.ciphers().isEmpty()) {
-                parameters.setCipherSuites(settings.ciphers().toArray(String[]::new));
-            }
-            if (settings.supportsTlsExtensions() && !settings.applicationProtocols().isEmpty()) {
-                parameters.setApplicationProtocols(settings.applicationProtocols().toArray(String[]::new));
-            }
-        }
-        if (tlsPolicy == null || tlsPolicy.settings().verifyHostname()) {
-            parameters.setEndpointIdentificationAlgorithm("HTTPS");
-        }
-        return parameters;
-    }
-
-    /**
      * Forwards one wire-format DNS request.
      *
      * @param request DNS request bytes
@@ -431,6 +161,276 @@ public class DnsForwarder {
             return servfail(request);
         }
         throw new SocketException("All DNS upstreams failed", failure);
+    }
+
+    /**
+     * Configures a TLS client socket from an upstream TLS policy.
+     *
+     * @param socket   TLS socket
+     * @param upstream upstream definition
+     */
+    private static void configureTlsSocket(final SSLSocket socket, final DnsUpstream upstream) {
+        socket.setUseClientMode(true);
+        final SSLParameters parameters = sslParameters(upstream.tlsPolicy());
+        if (parameters.getApplicationProtocols().length == 0) {
+            parameters.setApplicationProtocols(new String[] { DnsTransport.DOT.alpn() });
+        }
+        socket.setSSLParameters(parameters);
+        if (upstream.tlsPolicy() != null) {
+            final TlsSettings settings = upstream.tlsPolicy().settings();
+            if (!settings.versions().isEmpty()) {
+                socket.setEnabledProtocols(settings.versions().toArray(String[]::new));
+            }
+            if (!settings.ciphers().isEmpty()) {
+                socket.setEnabledCipherSuites(settings.ciphers().toArray(String[]::new));
+            }
+        }
+    }
+
+    /**
+     * Exchanges one length-prefixed DNS request over an already connected stream socket.
+     *
+     * @param socket  connected stream socket
+     * @param request DNS request bytes
+     * @param label   diagnostic upstream label
+     * @return DNS response bytes
+     * @throws IOException if the stream fails
+     */
+    private static byte[] exchangeLengthPrefixed(final Socket socket, final byte[] request, final String label)
+            throws IOException {
+        final DataOutputStream output = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
+        final DataInputStream input = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
+        output.writeShort(request.length);
+        output.write(request);
+        output.flush();
+        final int length = input.readUnsignedShort();
+        if (length <= 0 || length > DnsCodec.MAX_MESSAGE_BYTES) {
+            throw new SocketException(label + " returned an invalid response length");
+        }
+        final byte[] response = input.readNBytes(length);
+        if (response.length != length) {
+            throw new SocketException(label + " response was truncated");
+        }
+        return response;
+    }
+
+    /**
+     * Forwards one request to one upstream.
+     *
+     * @param upstream upstream DNS server
+     * @param request  DNS request bytes
+     * @param timeout  effective request timeout
+     * @return upstream DNS response bytes
+     */
+    private static byte[] forward(final DnsUpstream upstream, final byte[] request, final Duration timeout) {
+        if (upstream.transport() == DnsUpstreamTransport.TCP) {
+            return forwardTcp(upstream, request, timeout);
+        }
+        if (upstream.transport() == DnsUpstreamTransport.DOT) {
+            return forwardDot(upstream, request, timeout);
+        }
+        if (upstream.transport() == DnsUpstreamTransport.DOH) {
+            return forwardDoh(upstream, request, timeout);
+        }
+        if (upstream.transport() == DnsUpstreamTransport.DOQ) {
+            return forwardDoq(upstream);
+        }
+        return forwardUdp(upstream, request, timeout);
+    }
+
+    /**
+     * Forwards one request to a DNS-over-HTTPS upstream.
+     *
+     * @param upstream DoH upstream DNS server
+     * @param request  DNS request bytes
+     * @param timeout  effective request timeout
+     * @return upstream DNS response bytes
+     */
+    private static byte[] forwardDoh(final DnsUpstream upstream, final byte[] request, final Duration timeout) {
+        try {
+            final HttpRequest httpRequest = HttpRequest.newBuilder(upstream.endpointUri()).timeout(timeout)
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_DNS_MESSAGE)
+                    .header(Http.Header.CONTENT_TYPE, MediaType.APPLICATION_DNS_MESSAGE)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(request)).build();
+            final HttpResponse<byte[]> response = httpClient(upstream, timeout)
+                    .send(httpRequest, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() != 200) {
+                throw new SocketException("DNS-over-HTTPS upstream returned HTTP " + response.statusCode());
+            }
+            final byte[] body = response.body();
+            if (body == null || body.length == 0 || body.length > DnsCodec.MAX_MESSAGE_BYTES) {
+                throw new SocketException("DNS-over-HTTPS upstream returned an invalid DNS message length");
+            }
+            return body;
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SocketException("DNS-over-HTTPS upstream was interrupted", e);
+        } catch (final IOException e) {
+            throw new SocketException("DNS-over-HTTPS upstream failed: " + upstream.endpointUri(), e);
+        }
+    }
+
+    /**
+     * Fails a DNS-over-QUIC upstream when the isolated QUIC adapter is unavailable.
+     *
+     * @param upstream DoQ upstream definition
+     * @return never returns normally
+     */
+    private static byte[] forwardDoq(final DnsUpstream upstream) {
+        final String label = "upstream " + upstream.authority();
+        DnsQuicRuntime.requireAvailable(label);
+        throw DnsQuicRuntime.adapterUnavailable(label);
+    }
+
+    /**
+     * Forwards one request to a DNS-over-TLS upstream.
+     *
+     * @param upstream DoT upstream DNS server
+     * @param request  DNS request bytes
+     * @param timeout  effective request timeout
+     * @return upstream DNS response bytes
+     */
+    private static byte[] forwardDot(final DnsUpstream upstream, final byte[] request, final Duration timeout) {
+        try (SSLSocket socket = (SSLSocket) socketFactory(upstream.tlsPolicy()).createSocket()) {
+            socket.connect(upstream.socketAddress(), timeoutMillis(timeout));
+            socket.setSoTimeout(timeoutMillis(timeout));
+            configureTlsSocket(socket, upstream);
+            socket.startHandshake();
+            return exchangeLengthPrefixed(socket, request, "DNS-over-TLS upstream");
+        } catch (final SocketTimeoutException e) {
+            throw new SocketException("DNS-over-TLS upstream timed out: " + upstream.authority(), e);
+        } catch (final IOException e) {
+            throw new SocketException("DNS-over-TLS upstream failed: " + upstream.authority(), e);
+        }
+    }
+
+    /**
+     * Forwards one request to a TCP upstream.
+     *
+     * @param upstream TCP upstream DNS server
+     * @param request  DNS request bytes
+     * @param timeout  effective request timeout
+     * @return upstream DNS response bytes
+     */
+    private static byte[] forwardTcp(final DnsUpstream upstream, final byte[] request, final Duration timeout) {
+        try (Socket socket = new Socket()) {
+            socket.connect(upstream.socketAddress(), timeoutMillis(timeout));
+            socket.setSoTimeout(timeoutMillis(timeout));
+            return exchangeLengthPrefixed(socket, request, "DNS TCP upstream");
+        } catch (final SocketTimeoutException e) {
+            throw new SocketException("DNS TCP upstream timed out: " + upstream.authority(), e);
+        } catch (final IOException e) {
+            throw new SocketException("DNS TCP upstream failed: " + upstream.authority(), e);
+        }
+    }
+
+    /**
+     * Forwards one request to a UDP upstream.
+     *
+     * @param upstream UDP upstream DNS server
+     * @param request  DNS request bytes
+     * @param timeout  effective request timeout
+     * @return upstream DNS response bytes
+     */
+    private static byte[] forwardUdp(final DnsUpstream upstream, final byte[] request, final Duration timeout) {
+        try (DatagramSocket socket = new DatagramSocket()) {
+            socket.setSoTimeout(timeoutMillis(timeout));
+            final DatagramPacket query = new DatagramPacket(request, request.length, upstream.socketAddress());
+            socket.send(query);
+            final byte[] response = new byte[DnsCodec.MAX_MESSAGE_BYTES];
+            final DatagramPacket packet = new DatagramPacket(response, response.length);
+            socket.receive(packet);
+            final byte[] copy = new byte[packet.getLength()];
+            System.arraycopy(packet.getData(), packet.getOffset(), copy, 0, packet.getLength());
+            return copy;
+        } catch (final SocketTimeoutException e) {
+            throw new SocketException("DNS upstream timed out: " + upstream.authority(), e);
+        } catch (final IOException e) {
+            throw new SocketException("DNS upstream failed: " + upstream.authority(), e);
+        }
+    }
+
+    /**
+     * Builds an HTTP client for one DNS-over-HTTPS forwarding attempt.
+     *
+     * @param upstream DoH upstream definition
+     * @param timeout  effective connection timeout
+     * @return configured HTTP client
+     */
+    private static HttpClient httpClient(final DnsUpstream upstream, final Duration timeout) {
+        final HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(timeout)
+                .version(HttpClient.Version.HTTP_2);
+        if (upstream.tlsPolicy() != null) {
+            builder.sslContext(upstream.tlsPolicy().context().context());
+            builder.sslParameters(sslParameters(upstream.tlsPolicy()));
+        }
+        return builder.build();
+    }
+
+    /**
+     * Builds a SERVFAIL response when no more budgeted attempts may be sent.
+     *
+     * @param request original DNS request wire bytes
+     * @return SERVFAIL response wire bytes
+     */
+    private static byte[] servfail(final byte[] request) {
+        final DnsQuery query = DnsCodec.decodeQuery(request);
+        return DnsCodec.encodeResponse(DnsResponse.empty(query, DnsResponseCode.SERVFAIL, false));
+    }
+
+    /**
+     * Creates an SSL socket factory for a secure upstream.
+     *
+     * @param tlsPolicy TLS policy, or {@code null} for the JDK default context
+     * @return SSL socket factory
+     */
+    private static SSLSocketFactory socketFactory(final TlsPolicy tlsPolicy) {
+        return tlsPolicy == null ? (SSLSocketFactory) SSLSocketFactory.getDefault()
+                : tlsPolicy.context().context().getSocketFactory();
+    }
+
+    /**
+     * Builds SSL parameters for an upstream TLS client.
+     *
+     * @param tlsPolicy TLS policy, or {@code null} for default protocol and cipher settings
+     * @return SSL parameters with endpoint identification enabled
+     */
+    private static SSLParameters sslParameters(final TlsPolicy tlsPolicy) {
+        final SSLParameters parameters = tlsPolicy == null ? new SSLParameters()
+                : tlsPolicy.context().context().getDefaultSSLParameters();
+        if (tlsPolicy != null) {
+            final TlsSettings settings = tlsPolicy.settings();
+            if (!settings.versions().isEmpty()) {
+                parameters.setProtocols(settings.versions().toArray(String[]::new));
+            }
+            if (!settings.ciphers().isEmpty()) {
+                parameters.setCipherSuites(settings.ciphers().toArray(String[]::new));
+            }
+            if (settings.supportsTlsExtensions() && !settings.applicationProtocols().isEmpty()) {
+                parameters.setApplicationProtocols(settings.applicationProtocols().toArray(String[]::new));
+            }
+        }
+        if (tlsPolicy == null || tlsPolicy.settings().verifyHostname()) {
+            parameters.setEndpointIdentificationAlgorithm("HTTPS");
+        }
+        return parameters;
+    }
+
+    /**
+     * Converts a positive duration to a socket timeout in milliseconds.
+     *
+     * @param timeout effective timeout
+     * @return timeout milliseconds from 1 through {@link Integer#MAX_VALUE}
+     */
+    private static int timeoutMillis(final Duration timeout) {
+        if (timeout == null || timeout.isNegative() || timeout.isZero()) {
+            throw new ValidateException("DNS upstream effective timeout must be positive");
+        }
+        final long millis = timeout.toMillis();
+        if (millis <= 0L) {
+            return 1;
+        }
+        return millis > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) millis;
     }
 
 }

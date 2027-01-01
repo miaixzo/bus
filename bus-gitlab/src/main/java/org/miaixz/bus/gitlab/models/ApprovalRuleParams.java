@@ -86,25 +86,16 @@ public class ApprovalRuleParams implements Serializable {
     }
 
     /**
-     * Executes the rule. operation.
+     * Get the form params specified by this instance.
      *
-     * @param approvalsRequired The number of required approvals for this rule.
-     * @return this ApprovalRuleParams instance
+     * @return a GitLabApiForm instance holding the form parameters for this ApprovalRuleParams instance
      */
-    public ApprovalRuleParams withApprovalsRequired(Integer approvalsRequired) {
-        this.approvalsRequired = approvalsRequired;
-        return (this);
-    }
-
-    /**
-     * Executes the rule. operation.
-     *
-     * @param name The name of the approval rule.
-     * @return this ApprovalRuleParams instance
-     */
-    public ApprovalRuleParams withName(String name) {
-        this.name = name;
-        return (this);
+    public GitLabForm getForm() {
+        return new GitLabForm().withParam("approvals_required", approvalsRequired, true).withParam("name", name, true)
+                .withParam("applies_to_all_protected_branches", appliesToAllProtectedBranches)
+                .withParam("group_ids", groupIds).withParam("protected_branch_ids", protectedBranchIds)
+                .withParam("report_type", reportType).withParam("rule_type", ruleType).withParam("user_ids", userIds)
+                .withParam("usernames", usernames);
     }
 
     /**
@@ -121,6 +112,17 @@ public class ApprovalRuleParams implements Serializable {
     }
 
     /**
+     * Executes the rule. operation.
+     *
+     * @param approvalsRequired The number of required approvals for this rule.
+     * @return this ApprovalRuleParams instance
+     */
+    public ApprovalRuleParams withApprovalsRequired(Integer approvalsRequired) {
+        this.approvalsRequired = approvalsRequired;
+        return (this);
+    }
+
+    /**
      * Executes the approvers. operation.
      *
      * @param groupIds The IDs of groups as approvers.
@@ -128,6 +130,17 @@ public class ApprovalRuleParams implements Serializable {
      */
     public ApprovalRuleParams withGroupIds(List<Long> groupIds) {
         this.groupIds = groupIds;
+        return (this);
+    }
+
+    /**
+     * Executes the rule. operation.
+     *
+     * @param name The name of the approval rule.
+     * @return this ApprovalRuleParams instance
+     */
+    public ApprovalRuleParams withName(String name) {
+        this.name = name;
         return (this);
     }
 
@@ -188,19 +201,6 @@ public class ApprovalRuleParams implements Serializable {
     public ApprovalRuleParams withUsernames(List<String> usernames) {
         this.usernames = usernames;
         return (this);
-    }
-
-    /**
-     * Get the form params specified by this instance.
-     *
-     * @return a GitLabApiForm instance holding the form parameters for this ApprovalRuleParams instance
-     */
-    public GitLabForm getForm() {
-        return new GitLabForm().withParam("approvals_required", approvalsRequired, true).withParam("name", name, true)
-                .withParam("applies_to_all_protected_branches", appliesToAllProtectedBranches)
-                .withParam("group_ids", groupIds).withParam("protected_branch_ids", protectedBranchIds)
-                .withParam("report_type", reportType).withParam("rule_type", ruleType).withParam("user_ids", userIds)
-                .withParam("usernames", usernames);
     }
 
 }

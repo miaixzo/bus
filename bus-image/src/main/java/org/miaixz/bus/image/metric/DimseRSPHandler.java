@@ -27,7 +27,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Represents the DimseRSPHandler type.
+ * Handles responses for one DIMSE message ID and manages its timeout and cancellation state.
  *
  * @author Kimi Liu
  */
@@ -68,12 +68,14 @@ public class DimseRSPHandler {
     }
 
     /**
-     * Sets the pc.
+     * Determines whether cel.
      *
-     * @param pc the pc.
+     * @param as the as.
+     * @throws IOException if the operation cannot be completed.
      */
-    public void setPC(PresentationContext pc) {
-        this.pc = pc;
+    public void cancel(Association as) throws IOException {
+        as.cancel(pc, msgId);
+        canceled = true;
     }
 
     /**
@@ -86,14 +88,12 @@ public class DimseRSPHandler {
     }
 
     /**
-     * Sets the timeout.
+     * Determines whether canceled.
      *
-     * @param timeout       the timeout.
-     * @param stopOnPending the stop on pending.
+     * @return true if the condition is met; otherwise false.
      */
-    public void setTimeout(Timeout timeout, boolean stopOnPending) {
-        this.timeout = timeout;
-        this.stopOnPending = stopOnPending;
+    public boolean isCanceled() {
+        return canceled;
     }
 
     /**
@@ -106,23 +106,12 @@ public class DimseRSPHandler {
     }
 
     /**
-     * Determines whether canceled.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isCanceled() {
-        return canceled;
-    }
-
-    /**
-     * Determines whether cel.
+     * Executes the on close operation.
      *
      * @param as the as.
-     * @throws IOException if the operation cannot be completed.
      */
-    public void cancel(Association as) throws IOException {
-        as.cancel(pc, msgId);
-        canceled = true;
+    public void onClose(Association as) {
+        stopTimeout(as);
     }
 
     /**
@@ -138,12 +127,23 @@ public class DimseRSPHandler {
     }
 
     /**
-     * Executes the on close operation.
+     * Sets the pc.
      *
-     * @param as the as.
+     * @param pc the pc.
      */
-    public void onClose(Association as) {
-        stopTimeout(as);
+    public void setPC(PresentationContext pc) {
+        this.pc = pc;
+    }
+
+    /**
+     * Sets the timeout.
+     *
+     * @param timeout       the timeout.
+     * @param stopOnPending the stop on pending.
+     */
+    public void setTimeout(Timeout timeout, boolean stopOnPending) {
+        this.timeout = timeout;
+        this.stopOnPending = stopOnPending;
     }
 
     /**

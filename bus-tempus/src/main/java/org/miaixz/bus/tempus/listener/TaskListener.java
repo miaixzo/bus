@@ -30,6 +30,14 @@ import org.miaixz.bus.tempus.Executor;
 public interface TaskListener {
 
     /**
+     * Triggered when a task fails to execute.
+     *
+     * @param executor  The {@link Executor} for the task that has failed.
+     * @param exception The exception that caused the failure.
+     */
+    void onFailed(Executor executor, Throwable exception);
+
+    /**
      * Triggered when a task is about to start.
      *
      * @param executor The {@link Executor} for the task that is starting.
@@ -42,13 +50,5 @@ public interface TaskListener {
      * @param executor The {@link Executor} for the task that has succeeded.
      */
     void onSucceeded(Executor executor);
-
-    /**
-     * Triggered when a task fails to execute.
-     *
-     * @param executor  The {@link Executor} for the task that has failed.
-     * @param exception The exception that caused the failure.
-     */
-    void onFailed(Executor executor, Throwable exception);
 
 }

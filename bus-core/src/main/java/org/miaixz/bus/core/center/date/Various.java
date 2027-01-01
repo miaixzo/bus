@@ -134,6 +134,15 @@ public enum Various {
     }
 
     /**
+     * Gets the corresponding value in {@link Calendar}.
+     *
+     * @return The corresponding value in {@link Calendar}.
+     */
+    public int getValue() {
+        return this.value;
+    }
+
+    /**
      * Converts a {@link Calendar} field int value to a {@link Various} enum object.
      *
      * @param calendarPartIntValue The int value of the field in Calendar.
@@ -189,15 +198,6 @@ public enum Various {
             default:
                 return null;
         }
-    }
-
-    /**
-     * Gets the corresponding value in {@link Calendar}.
-     *
-     * @return The corresponding value in {@link Calendar}.
-     */
-    public int getValue() {
-        return this.value;
     }
 
 }

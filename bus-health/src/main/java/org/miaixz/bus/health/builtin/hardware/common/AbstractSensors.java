@@ -70,11 +70,14 @@ public abstract class AbstractSensors implements Sensors {
     }
 
     /**
-     * Queries the cpu temperature.
+     * Returns the cpu voltage.
      *
-     * @return the CPU temperature in degrees Celsius, or {@code 0} or {@link Double#NaN} if unavailable
+     * @return the get cpu voltage result
      */
-    protected abstract double queryCpuTemperature();
+    @Override
+    public double getCpuVoltage() {
+        return cpuVoltage.get();
+    }
 
     /**
      * Returns the fan speeds.
@@ -87,30 +90,6 @@ public abstract class AbstractSensors implements Sensors {
     }
 
     /**
-     * Queries the fan speeds.
-     *
-     * @return the query fan speeds result
-     */
-    protected abstract int[] queryFanSpeeds();
-
-    /**
-     * Returns the cpu voltage.
-     *
-     * @return the get cpu voltage result
-     */
-    @Override
-    public double getCpuVoltage() {
-        return cpuVoltage.get();
-    }
-
-    /**
-     * Queries the cpu voltage.
-     *
-     * @return the query cpu voltage result
-     */
-    protected abstract double queryCpuVoltage();
-
-    /**
      * Returns the to string result.
      *
      * @return the to string result
@@ -121,5 +100,26 @@ public abstract class AbstractSensors implements Sensors {
                 + ", " + "CPU Voltage=" + getCpuVoltage();
         return sb;
     }
+
+    /**
+     * Queries the cpu temperature.
+     *
+     * @return the CPU temperature in degrees Celsius, or {@code 0} or {@link Double#NaN} if unavailable
+     */
+    protected abstract double queryCpuTemperature();
+
+    /**
+     * Queries the cpu voltage.
+     *
+     * @return the query cpu voltage result
+     */
+    protected abstract double queryCpuVoltage();
+
+    /**
+     * Queries the fan speeds.
+     *
+     * @return the query fan speeds result
+     */
+    protected abstract int[] queryFanSpeeds();
 
 }

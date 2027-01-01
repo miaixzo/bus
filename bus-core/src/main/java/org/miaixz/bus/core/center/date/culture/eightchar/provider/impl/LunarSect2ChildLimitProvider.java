@@ -39,6 +39,19 @@ public class LunarSect2ChildLimitProvider extends AbstractChildLimitProvider {
     }
 
     /**
+     * Calculates and returns the Child Limit information based on Lunar Sect 2 rules.
+     *
+     * @param birthTime The Gregorian birth time.
+     * @param term      The solar term (节令) relevant to the calculation.
+     * @return The {@link ChildLimitInfo} containing details about the Child Limit.
+     */
+    @Override
+    public ChildLimitInfo getInfo(SolarTime birthTime, SolarTerms term) {
+        SecondParts t = compute(birthTime, term);
+        return next(birthTime, t.getYear(), t.getMonth(), t.getDay(), t.getHour(), 0, 0);
+    }
+
+    /**
      * Converts the birth-time distance from a solar term using sect-two ratios.
      *
      * @param birthTime birth time
@@ -57,19 +70,6 @@ public class LunarSect2ChildLimitProvider extends AbstractChildLimitProvider {
         int hour = minutes * 2;
         return new SecondParts(year, month, day, hour, 0, 0) {
         };
-    }
-
-    /**
-     * Calculates and returns the Child Limit information based on Lunar Sect 2 rules.
-     *
-     * @param birthTime The Gregorian birth time.
-     * @param term      The solar term (节令) relevant to the calculation.
-     * @return The {@link ChildLimitInfo} containing details about the Child Limit.
-     */
-    @Override
-    public ChildLimitInfo getInfo(SolarTime birthTime, SolarTerms term) {
-        SecondParts t = compute(birthTime, term);
-        return next(birthTime, t.getYear(), t.getMonth(), t.getDay(), t.getHour(), 0, 0);
     }
 
 }

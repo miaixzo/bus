@@ -23,7 +23,7 @@ import java.awt.color.ColorSpace;
 import java.io.Serial;
 
 /**
- * Represents the YBRColorSpace type.
+ * Java color-space adapter for full-range or partial-range YBR components and RGB/CIEXYZ conversions.
  *
  * @author Kimi Liu
  */
@@ -55,14 +55,14 @@ public class YBRColorSpace extends ColorSpace {
     }
 
     /**
-     * Converts this value to rgb.
+     * Executes the from ciexyz operation.
      *
-     * @param ybr the ybr.
+     * @param xyzvalue the xyzvalue.
      * @return the operation result.
      */
     @Override
-    public float[] toRGB(float[] ybr) {
-        return this.ybr.toRGB(ybr);
+    public float[] fromCIEXYZ(float[] xyzvalue) {
+        return fromRGB(csRGB.fromCIEXYZ(xyzvalue));
     }
 
     /**
@@ -88,14 +88,14 @@ public class YBRColorSpace extends ColorSpace {
     }
 
     /**
-     * Executes the from ciexyz operation.
+     * Converts this value to rgb.
      *
-     * @param xyzvalue the xyzvalue.
+     * @param ybr the ybr.
      * @return the operation result.
      */
     @Override
-    public float[] fromCIEXYZ(float[] xyzvalue) {
-        return fromRGB(csRGB.fromCIEXYZ(xyzvalue));
+    public float[] toRGB(float[] ybr) {
+        return this.ybr.toRGB(ybr);
     }
 
 }

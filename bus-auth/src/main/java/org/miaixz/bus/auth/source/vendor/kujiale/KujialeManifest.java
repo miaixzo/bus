@@ -25,7 +25,6 @@ import java.util.Set;
 import org.miaixz.bus.auth.Capability;
 import org.miaixz.bus.auth.Credential;
 import org.miaixz.bus.auth.Endpoint;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.Scheme;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
@@ -40,7 +39,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the immutable Kujiale OAuth 2.0 Vendor manifest and its private account-resolution wire contract.
@@ -88,25 +86,32 @@ public class KujialeManifest implements VendorManifest<KujialeOptions> {
      */
     private static final VendorManifest.Variant VARIANT = new VendorManifest.Variant(ID, DEFAULT, Protocol.OAUTH2,
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of("get_user_info"),
-            new VendorTargets(Optional
-                    .of(fixed("https://oauth.kujiale.com/oauth2/show", Http.Method.GET, Endpoint.Authentication.NONE)),
+            new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
+                                    "https://oauth.kujiale.com/oauth2/show",
+                                    Http.Method.GET,
+                                    Endpoint.Authentication.NONE)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
                                     "https://oauth.kujiale.com/oauth2/auth/token",
                                     Http.Method.POST,
                                     CLIENT_SECRET_QUERY)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth.kujiale.com/oauth2/openapi/user",
                                     Http.Method.GET,
                                     ACCESS_TOKEN_QUERY)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth.kujiale.com/oauth2/auth/token/refresh",
                                     Http.Method.POST,
                                     CLIENT_SECRET_QUERY)),
                     Optional.of(
-                            fixed("https://oauth.kujiale.com/oauth2/auth/user", Http.Method.GET, ACCESS_TOKEN_QUERY)),
+                            VendorTargets.Fixed.of(
+                                    "https://oauth.kujiale.com/oauth2/auth/user",
+                                    Http.Method.GET,
+                                    ACCESS_TOKEN_QUERY)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
             CAPABILITIES,
             List.of(
@@ -228,23 +233,51 @@ public class KujialeManifest implements VendorManifest<KujialeOptions> {
      */
     public KujialeManifest() {
         // No initialization required.
-        // All manifest state is frozen in immutable constants.
     }
 
     /**
-     * Creates one immutable fixed HTTPS endpoint.
+     * Returns non-sensitive Kujiale management metadata.
      *
-     * @param value          exact endpoint URL
-     * @param method         exact HTTP method
-     * @param authentication endpoint authentication method
-     * @return immutable endpoint target
+     * @return immutable presentation metadata
      */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Kujiale", "Kujiale account authorization", "kujiale");
+    }
+
+    /**
+     * Resolves the sole supported Kujiale variant.
+     *
+     * @param variant requested variant
+     * @return immutable default manifest
+     * @throws ValidateException if another variant is requested
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Kujiale Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the immutable single Kujiale variant manifest.
+     *
+     * @return single-element variant list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Kujiale routing identifier.
+     *
+     * @return Kujiale platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -268,51 +301,6 @@ public class KujialeManifest implements VendorManifest<KujialeOptions> {
             final Http.Method method,
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, standardName, mediaType, method, enveloped);
-    }
-
-    /**
-     * Returns the stable Kujiale routing identifier.
-     *
-     * @return Kujiale platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Kujiale management metadata.
-     *
-     * @return immutable presentation metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Kujiale", "Kujiale account authorization", "kujiale");
-    }
-
-    /**
-     * Returns the immutable single Kujiale variant manifest.
-     *
-     * @return single-element variant list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the sole supported Kujiale variant.
-     *
-     * @param variant requested variant
-     * @return immutable default manifest
-     * @throws ValidateException if another variant is requested
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Kujiale Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

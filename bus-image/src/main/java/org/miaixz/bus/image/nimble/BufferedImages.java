@@ -38,7 +38,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.VR;
 
 /**
- * Represents the BufferedImages type.
+ * Converts Java2D images, constructs DICOM Image Pixel attributes, and merges frame metadata.
  *
  * @author Kimi Liu
  */
@@ -49,6 +49,88 @@ public class BufferedImages {
      */
     public BufferedImages() {
         // No initialization required.
+    }
+
+    /**
+     * Executes the convert color operation.
+     *
+     * @param bi         the bi.
+     * @param colorModel the color model.
+     * @return the operation result.
+     */
+    public static BufferedImage convertColor(BufferedImage bi, ColorModel colorModel) {
+        BufferedImage dest = new BufferedImage(colorModel, Raster
+                .createWritableRaster(colorModel.createCompatibleSampleModel(bi.getWidth(), bi.getHeight()), null),
+                false, null);
+        new ColorConvertOp(null).filter(bi, dest);
+        return dest;
+    }
+
+    /**
+     * Executes the convert paletteto rgb operation.
+     *
+     * @param src the src.
+     * @param dst the dst.
+     * @return the operation result.
+     */
+    public static BufferedImage convertPalettetoRGB(BufferedImage src, BufferedImage dst) {
+        ColorModel pcm = src.getColorModel();
+        if (!(pcm instanceof PaletteColorModel || pcm instanceof IndexColorModel)) {
+            throw new UnsupportedOperationException("Cannot convert " + pcm.getClass().getName() + " to RGB");
+        }
+
+        int width = src.getWidth();
+        int height = src.getHeight();
+        if (dst == null) {
+            ColorModel cmodel = new ComponentColorModel(pcm.getColorSpace(), new int[] { 8, 8, 8 }, false, false,
+                    Transparency.OPAQUE, DataBuffer.TYPE_BYTE);
+            SampleModel sampleModel = cmodel.createCompatibleSampleModel(width, height);
+            DataBuffer dataBuffer = sampleModel.createDataBuffer();
+            WritableRaster rasterDst = Raster.createWritableRaster(sampleModel, dataBuffer, null);
+            dst = new BufferedImage(cmodel, rasterDst, false, null);
+        }
+        WritableRaster rasterDst = dst.getRaster();
+        WritableRaster raster = src.getRaster();
+        byte[] b = new byte[3];
+        for (int i = 0; i < height; i++) {
+            for (int j = 0; j < width; j++) {
+                int rgb = pcm.getRGB(raster.getSample(j, i, 0));
+                b[0] = (byte) ((rgb >> 16) & 0xff);
+                b[1] = (byte) ((rgb >> 8) & 0xff);
+                b[2] = (byte) (rgb & 0xff);
+                rasterDst.setDataElements(j, i, b);
+            }
+        }
+        return dst;
+    }
+
+    /**
+     * Executes the convert shorts to bytes operation.
+     *
+     * @param src the src.
+     * @param dst the dst.
+     * @return the operation result.
+     */
+    public static BufferedImage convertShortsToBytes(BufferedImage src, BufferedImage dst) {
+        if (dst == null) {
+            dst = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_BYTE_GRAY);
+        }
+        DataBuffer srcBuffer = src.getRaster().getDataBuffer();
+
+        if (srcBuffer instanceof DataBufferByte) {
+            byte[] srcData = ((DataBufferByte) srcBuffer).getData();
+            byte[] dstData = ((DataBufferByte) dst.getRaster().getDataBuffer()).getData();
+            System.arraycopy(srcData, 0, dstData, 0, srcData.length);
+            return dst;
+        }
+
+        short[] srcData = srcBuffer instanceof DataBufferUShort ? ((DataBufferUShort) srcBuffer).getData()
+                : ((DataBufferShort) srcBuffer).getData();
+        byte[] dstData = ((DataBufferByte) dst.getRaster().getDataBuffer()).getData();
+        for (int i = 0; i < srcData.length; i++) {
+            dstData[i] = (byte) srcData[i];
+        }
+        return dst;
     }
 
     /**
@@ -129,73 +211,6 @@ public class BufferedImages {
     }
 
     /**
-     * Executes the convert paletteto rgb operation.
-     *
-     * @param src the src.
-     * @param dst the dst.
-     * @return the operation result.
-     */
-    public static BufferedImage convertPalettetoRGB(BufferedImage src, BufferedImage dst) {
-        ColorModel pcm = src.getColorModel();
-        if (!(pcm instanceof PaletteColorModel || pcm instanceof IndexColorModel)) {
-            throw new UnsupportedOperationException("Cannot convert " + pcm.getClass().getName() + " to RGB");
-        }
-
-        int width = src.getWidth();
-        int height = src.getHeight();
-        if (dst == null) {
-            ColorModel cmodel = new ComponentColorModel(pcm.getColorSpace(), new int[] { 8, 8, 8 }, false, false,
-                    Transparency.OPAQUE, DataBuffer.TYPE_BYTE);
-            SampleModel sampleModel = cmodel.createCompatibleSampleModel(width, height);
-            DataBuffer dataBuffer = sampleModel.createDataBuffer();
-            WritableRaster rasterDst = Raster.createWritableRaster(sampleModel, dataBuffer, null);
-            dst = new BufferedImage(cmodel, rasterDst, false, null);
-        }
-        WritableRaster rasterDst = dst.getRaster();
-        WritableRaster raster = src.getRaster();
-        byte[] b = new byte[3];
-        for (int i = 0; i < height; i++) {
-            for (int j = 0; j < width; j++) {
-                int rgb = pcm.getRGB(raster.getSample(j, i, 0));
-                b[0] = (byte) ((rgb >> 16) & 0xff);
-                b[1] = (byte) ((rgb >> 8) & 0xff);
-                b[2] = (byte) (rgb & 0xff);
-                rasterDst.setDataElements(j, i, b);
-            }
-        }
-        return dst;
-    }
-
-    /**
-     * Executes the convert shorts to bytes operation.
-     *
-     * @param src the src.
-     * @param dst the dst.
-     * @return the operation result.
-     */
-    public static BufferedImage convertShortsToBytes(BufferedImage src, BufferedImage dst) {
-        if (dst == null) {
-            dst = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_BYTE_GRAY);
-        }
-        DataBuffer srcBuffer = src.getRaster().getDataBuffer();
-
-        if (srcBuffer instanceof DataBufferByte) {
-            byte[] srcData = ((DataBufferByte) srcBuffer).getData();
-            byte[] dstData = ((DataBufferByte) dst.getRaster().getDataBuffer()).getData();
-            System.arraycopy(srcData, 0, dstData, 0, srcData.length);
-            return dst;
-        }
-
-        short[] srcData = srcBuffer instanceof DataBufferUShort ? ((DataBufferUShort) srcBuffer).getData()
-                : ((DataBufferShort) srcBuffer).getData();
-        byte[] dstData = ((DataBufferByte) dst.getRaster().getDataBuffer()).getData();
-        for (int i = 0; i < srcData.length; i++) {
-            dstData[i] = (byte) srcData[i];
-        }
-        return dst;
-    }
-
-    /**
      * Executes the replace color model operation.
      *
      * @param bi         the bi.
@@ -204,21 +219,6 @@ public class BufferedImages {
      */
     public static BufferedImage replaceColorModel(BufferedImage bi, ColorModel colorModel) {
         return new BufferedImage(colorModel, bi.getRaster(), false, null);
-    }
-
-    /**
-     * Executes the convert color operation.
-     *
-     * @param bi         the bi.
-     * @param colorModel the color model.
-     * @return the operation result.
-     */
-    public static BufferedImage convertColor(BufferedImage bi, ColorModel colorModel) {
-        BufferedImage dest = new BufferedImage(colorModel, Raster
-                .createWritableRaster(colorModel.createCompatibleSampleModel(bi.getWidth(), bi.getHeight()), null),
-                false, null);
-        new ColorConvertOp(null).filter(bi, dest);
-        return dest;
     }
 
     /**
@@ -299,203 +299,6 @@ public class BufferedImages {
     }
 
     /**
-     * Executes the merge frame operation.
-     *
-     * @param graphics the graphics.
-     * @param src      the src.
-     * @param metadata the metadata.
-     * @throws IIOInvalidTreeException if the operation cannot be completed.
-     */
-    private static void mergeFrame(Graphics graphics, BufferedImage src, Node metadata) throws IIOInvalidTreeException {
-        Node imageDescriptor = getChildNode(metadata, "ImageDescriptor");
-        graphics.drawImage(
-                src,
-                getIntAttribute(imageDescriptor, "imageLeftPosition"),
-                getIntAttribute(imageDescriptor, "imageTopPosition"),
-                null);
-    }
-
-    /**
-     * Gets the metadata.
-     *
-     * @param iioImage the iio image.
-     * @return the metadata.
-     */
-    private static Node getMetadata(IIOImage iioImage) {
-        return iioImage.getMetadata().getAsTree("javax_imageio_gif_image_1.0");
-    }
-
-    /**
-     * Gets the delay time.
-     *
-     * @param node the node.
-     * @return the delay time.
-     * @throws IIOInvalidTreeException if the operation cannot be completed.
-     */
-    private static String getDelayTime(Node node) throws IIOInvalidTreeException {
-        return getStringAttribute(getChildNode(node, "GraphicControlExtension"), "delayTime");
-    }
-
-    /**
-     * Gets the string attribute.
-     *
-     * @param node the node.
-     * @param name the name.
-     * @return the string attribute.
-     * @throws IIOInvalidTreeException if the operation cannot be completed.
-     */
-    private static String getStringAttribute(Node node, String name) throws IIOInvalidTreeException {
-        Node attr = node.getAttributes().getNamedItem(name);
-        if (attr == null) {
-            throw new IIOInvalidTreeException("Required attribute " + name + " not present!", node);
-        }
-        return attr.getNodeValue();
-    }
-
-    /**
-     * Gets the int attribute.
-     *
-     * @param node the node.
-     * @param name the name.
-     * @return the int attribute.
-     * @throws IIOInvalidTreeException if the operation cannot be completed.
-     */
-    private static int getIntAttribute(Node node, String name) throws IIOInvalidTreeException {
-        try {
-            return Integer.parseInt(getStringAttribute(node, name));
-        } catch (NumberFormatException e) {
-            throw new IIOInvalidTreeException("Bad value for " + node.getNodeName() + " attribute " + name + Symbol.NOT,
-                    node);
-        }
-    }
-
-    /**
-     * Gets the child node.
-     *
-     * @param root the root.
-     * @param name the name.
-     * @return the child node.
-     * @throws IIOInvalidTreeException if the operation cannot be completed.
-     */
-    private static Node getChildNode(Node root, String name) throws IIOInvalidTreeException {
-        Node child = root.getFirstChild();
-        while (child != null) {
-            if (name.equals(child.getLocalName())) {
-                return child;
-            }
-            child = child.getNextSibling();
-        }
-        throw new IIOInvalidTreeException("Required child " + name + " not present!", root);
-    }
-
-    /**
-     * Converts this value to pixeldata.
-     *
-     * @param frames the frames.
-     * @return the operation result.
-     */
-    private static byte[] toPixeldata(List<byte[]> frames) {
-        byte[] pixeldata = new byte[frames.get(0).length * frames.size()];
-        int pos = 0;
-        for (byte[] frame : frames) {
-            System.arraycopy(frame, 0, pixeldata, pos, frame.length);
-            pos += frame.length;
-        }
-        return pixeldata;
-    }
-
-    /**
-     * Sets the frame time vector.
-     *
-     * @param attrs      the attrs.
-     * @param delayTimes the delay times.
-     */
-    private static void setFrameTimeVector(Attributes attrs, List<String> delayTimes) {
-        String delayTime0 = delayTimes.get(0);
-        for (int i = 1; i < delayTimes.size(); i++) {
-            if (!delayTime0.equals(delayTimes.get(i))) {
-                attrs.setString(Tag.FrameTimeVector, VR.DS, toFrameTimes(delayTimes));
-                attrs.setInt(Tag.FrameIncrementPointer, VR.AT, Tag.FrameTimeVector);
-            }
-        }
-        attrs.setString(Tag.FrameTime, VR.DS, toFrameTime(delayTime0));
-        attrs.setInt(Tag.FrameIncrementPointer, VR.AT, Tag.FrameTimeVector);
-    }
-
-    /**
-     * Converts this value to frame times.
-     *
-     * @param delayTimes the delay times.
-     * @return the operation result.
-     */
-    private static String[] toFrameTimes(List<String> delayTimes) {
-        String[] frameTimes = new String[delayTimes.size()];
-        for (int i = 0; i < frameTimes.length; i++) {
-            frameTimes[i] = toFrameTime(delayTimes.get(i));
-        }
-        return frameTimes;
-    }
-
-    /**
-     * Converts this value to frame time.
-     *
-     * @param delayTime the delay time.
-     * @return the operation result.
-     */
-    private static String toFrameTime(String delayTime) {
-        return Symbol.ZERO.equals(delayTime) ? Symbol.ZERO : (delayTime + Symbol.ZERO);
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @param cs the cs.
-     * @return the string representation.
-     */
-    private static String toString(ColorSpace cs) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0, n = cs.getNumComponents(); i < n; i++) {
-            sb.append(i > 0 ? ", 0" : "ColorSpace[").append(cs.getName(i));
-        }
-        return sb.append(Symbol.C_BRACKET_RIGHT).toString();
-    }
-
-    /**
-     * Converts this value to monochrome2 pixel data.
-     *
-     * @param raster the raster.
-     * @return the operation result.
-     */
-    private static byte[] toMonochrome2PixelData(Raster raster) {
-        ComponentSampleModel csb = getComponentSampleModel(raster);
-        int pixelStride = csb.getPixelStride();
-        int scanlineStride = csb.getScanlineStride();
-        int h = csb.getHeight();
-        int w = csb.getWidth();
-        int offset = csb.getOffset(0, 0);
-        byte[] src = getData(raster);
-        byte[] dest = new byte[h * w];
-        for (int y = 0, j = 0; y < h; y++) {
-            for (int x = 0, i = y * scanlineStride; x < w; x++, i += pixelStride) {
-                dest[j++] = src[i + offset];
-            }
-        }
-        return dest;
-    }
-
-    /**
-     * Converts this value to rgb pixel data.
-     *
-     * @param raster the raster.
-     * @return the operation result.
-     */
-    private static byte[] toRGBPixelData(Raster raster) {
-        byte[] dest = new byte[raster.getHeight() * raster.getWidth() * 3];
-        copyRGBPixelDataTo(raster, dest, 0);
-        return dest;
-    }
-
-    /**
      * Copies the rgb pixel data to.
      *
      * @param raster the raster.
@@ -522,17 +325,22 @@ public class BufferedImages {
     }
 
     /**
-     * Gets the data.
+     * Gets the child node.
      *
-     * @param raster the raster.
-     * @return the data.
+     * @param root the root.
+     * @param name the name.
+     * @return the child node.
+     * @throws IIOInvalidTreeException if the operation cannot be completed.
      */
-    private static byte[] getData(Raster raster) {
-        DataBuffer dataBuffer = raster.getDataBuffer();
-        if (!(dataBuffer instanceof DataBufferByte) || dataBuffer.getNumBanks() > 1) {
-            throw new UnsupportedOperationException(raster.toString());
+    private static Node getChildNode(Node root, String name) throws IIOInvalidTreeException {
+        Node child = root.getFirstChild();
+        while (child != null) {
+            if (name.equals(child.getLocalName())) {
+                return child;
+            }
+            child = child.getNextSibling();
         }
-        return ((DataBufferByte) dataBuffer).getData();
+        throw new IIOInvalidTreeException("Required child " + name + " not present!", root);
     }
 
     /**
@@ -547,6 +355,133 @@ public class BufferedImages {
             throw new UnsupportedOperationException(sb.toString());
         }
         return (ComponentSampleModel) sb;
+    }
+
+    /**
+     * Gets the data.
+     *
+     * @param raster the raster.
+     * @return the data.
+     */
+    private static byte[] getData(Raster raster) {
+        DataBuffer dataBuffer = raster.getDataBuffer();
+        if (!(dataBuffer instanceof DataBufferByte) || dataBuffer.getNumBanks() > 1) {
+            throw new UnsupportedOperationException(raster.toString());
+        }
+        return ((DataBufferByte) dataBuffer).getData();
+    }
+
+    /**
+     * Gets the delay time.
+     *
+     * @param node the node.
+     * @return the delay time.
+     * @throws IIOInvalidTreeException if the operation cannot be completed.
+     */
+    private static String getDelayTime(Node node) throws IIOInvalidTreeException {
+        return getStringAttribute(getChildNode(node, "GraphicControlExtension"), "delayTime");
+    }
+
+    /**
+     * Gets the int attribute.
+     *
+     * @param node the node.
+     * @param name the name.
+     * @return the int attribute.
+     * @throws IIOInvalidTreeException if the operation cannot be completed.
+     */
+    private static int getIntAttribute(Node node, String name) throws IIOInvalidTreeException {
+        try {
+            return Integer.parseInt(getStringAttribute(node, name));
+        } catch (NumberFormatException e) {
+            throw new IIOInvalidTreeException("Bad value for " + node.getNodeName() + " attribute " + name + Symbol.NOT,
+                    node);
+        }
+    }
+
+    /**
+     * Gets the metadata.
+     *
+     * @param iioImage the iio image.
+     * @return the metadata.
+     */
+    private static Node getMetadata(IIOImage iioImage) {
+        return iioImage.getMetadata().getAsTree("javax_imageio_gif_image_1.0");
+    }
+
+    /**
+     * Gets the string attribute.
+     *
+     * @param node the node.
+     * @param name the name.
+     * @return the string attribute.
+     * @throws IIOInvalidTreeException if the operation cannot be completed.
+     */
+    private static String getStringAttribute(Node node, String name) throws IIOInvalidTreeException {
+        Node attr = node.getAttributes().getNamedItem(name);
+        if (attr == null) {
+            throw new IIOInvalidTreeException("Required attribute " + name + " not present!", node);
+        }
+        return attr.getNodeValue();
+    }
+
+    /**
+     * Executes the merge frame operation.
+     *
+     * @param graphics the graphics.
+     * @param src      the src.
+     * @param metadata the metadata.
+     * @throws IIOInvalidTreeException if the operation cannot be completed.
+     */
+    private static void mergeFrame(Graphics graphics, BufferedImage src, Node metadata) throws IIOInvalidTreeException {
+        Node imageDescriptor = getChildNode(metadata, "ImageDescriptor");
+        graphics.drawImage(
+                src,
+                getIntAttribute(imageDescriptor, "imageLeftPosition"),
+                getIntAttribute(imageDescriptor, "imageTopPosition"),
+                null);
+    }
+
+    /**
+     * Sets the frame time vector.
+     *
+     * @param attrs      the attrs.
+     * @param delayTimes the delay times.
+     */
+    private static void setFrameTimeVector(Attributes attrs, List<String> delayTimes) {
+        String delayTime0 = delayTimes.get(0);
+        for (int i = 1; i < delayTimes.size(); i++) {
+            if (!delayTime0.equals(delayTimes.get(i))) {
+                attrs.setString(Tag.FrameTimeVector, VR.DS, toFrameTimes(delayTimes));
+                attrs.setInt(Tag.FrameIncrementPointer, VR.AT, Tag.FrameTimeVector);
+            }
+        }
+        attrs.setString(Tag.FrameTime, VR.DS, toFrameTime(delayTime0));
+        attrs.setInt(Tag.FrameIncrementPointer, VR.AT, Tag.FrameTimeVector);
+    }
+
+    /**
+     * Converts this value to frame time.
+     *
+     * @param delayTime the delay time.
+     * @return the operation result.
+     */
+    private static String toFrameTime(String delayTime) {
+        return Symbol.ZERO.equals(delayTime) ? Symbol.ZERO : (delayTime + Symbol.ZERO);
+    }
+
+    /**
+     * Converts this value to frame times.
+     *
+     * @param delayTimes the delay times.
+     * @return the operation result.
+     */
+    private static String[] toFrameTimes(List<String> delayTimes) {
+        String[] frameTimes = new String[delayTimes.size()];
+        for (int i = 0; i < frameTimes.length; i++) {
+            frameTimes[i] = toFrameTime(delayTimes.get(i));
+        }
+        return frameTimes;
     }
 
     /**
@@ -583,6 +518,71 @@ public class BufferedImages {
         attrs.setInt(Tag.PixelRepresentation, VR.US, 0);
         attrs.setBytes(Tag.PixelData, VR.OB, pixelData);
         return attrs;
+    }
+
+    /**
+     * Converts this value to monochrome2 pixel data.
+     *
+     * @param raster the raster.
+     * @return the operation result.
+     */
+    private static byte[] toMonochrome2PixelData(Raster raster) {
+        ComponentSampleModel csb = getComponentSampleModel(raster);
+        int pixelStride = csb.getPixelStride();
+        int scanlineStride = csb.getScanlineStride();
+        int h = csb.getHeight();
+        int w = csb.getWidth();
+        int offset = csb.getOffset(0, 0);
+        byte[] src = getData(raster);
+        byte[] dest = new byte[h * w];
+        for (int y = 0, j = 0; y < h; y++) {
+            for (int x = 0, i = y * scanlineStride; x < w; x++, i += pixelStride) {
+                dest[j++] = src[i + offset];
+            }
+        }
+        return dest;
+    }
+
+    /**
+     * Converts this value to pixeldata.
+     *
+     * @param frames the frames.
+     * @return the operation result.
+     */
+    private static byte[] toPixeldata(List<byte[]> frames) {
+        byte[] pixeldata = new byte[frames.get(0).length * frames.size()];
+        int pos = 0;
+        for (byte[] frame : frames) {
+            System.arraycopy(frame, 0, pixeldata, pos, frame.length);
+            pos += frame.length;
+        }
+        return pixeldata;
+    }
+
+    /**
+     * Converts this value to rgb pixel data.
+     *
+     * @param raster the raster.
+     * @return the operation result.
+     */
+    private static byte[] toRGBPixelData(Raster raster) {
+        byte[] dest = new byte[raster.getHeight() * raster.getWidth() * 3];
+        copyRGBPixelDataTo(raster, dest, 0);
+        return dest;
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @param cs the cs.
+     * @return the string representation.
+     */
+    private static String toString(ColorSpace cs) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0, n = cs.getNumComponents(); i < n; i++) {
+            sb.append(i > 0 ? ", 0" : "ColorSpace[").append(cs.getName(i));
+        }
+        return sb.append(Symbol.C_BRACKET_RIGHT).toString();
     }
 
 }

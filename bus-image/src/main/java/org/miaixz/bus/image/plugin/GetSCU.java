@@ -119,6 +119,16 @@ public class GetSCU implements AutoCloseable {
      */
     private final BasicCStoreSCP storageSCP = new BasicCStoreSCP(Symbol.STAR) {
 
+        /**
+         * Stores one received DICOM instance.
+         *
+         * @param as   the association
+         * @param pc   the presentation context
+         * @param rq   the request command
+         * @param data the data set
+         * @param rsp  the response attributes
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         protected void store(Association as, PresentationContext pc, Attributes rq, PDVInputStream data, Attributes rsp)
                 throws IOException {
@@ -209,54 +219,84 @@ public class GetSCU implements AutoCloseable {
     }
 
     /**
-     * Stores the incoming DICOM data to a file.
+     * Closes the DICOM association.
      *
-     * @param as   The association.
-     * @param fmi  The File Meta Information.
-     * @param data The input stream containing the DICOM data.
-     * @param file The file to store the data in.
-     * @throws IOException if an I/O error occurs.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
      */
-    public static void storeTo(Association as, Attributes fmi, PDVInputStream data, File file) throws IOException {
-        Logger.debug(true, "Image", "{}: M-WRITE {}", as, file);
-        file.getParentFile().mkdirs();
-        try (ImageOutputStream out = new ImageOutputStream(file)) {
-            out.writeFileMetaInformation(fmi);
-            data.copyTo(out);
+    @Override
+    public void close() throws IOException, InterruptedException {
+        ImageProgress progress = state.getProgress();
+        if (progress != null) {
+            progress.removeCancelListener(cancelListener);
+        }
+        if (as != null && as.isReadyForDataTransfer()) {
+            as.waitForOutstandingRSP();
+            as.release();
         }
     }
 
     /**
-     * Renames a file.
-     *
-     * @param as   The association, used for logging.
-     * @param from The source file.
-     * @param dest The destination file.
-     * @throws IOException if the rename operation fails.
+     * Aborts the active C-GET association immediately.
      */
-    private static void renameTo(Association as, File from, File dest) throws IOException {
-        Logger.info(false, "Image", "{}: M-RENAME {} to {}", as, from, dest);
-        Builder.prepareToWriteFile(dest);
-        if (!from.renameTo(dest))
-            throw new IOException("Failed to rename " + from + " to " + dest);
+    public void abortRetrieve() {
+        if (as != null && as.isReadyForDataTransfer()) {
+            Logger.info(false, "Image", "Aborting the C-GET association of {}", rq.getCalledAET());
+            as.abort();
+        }
     }
 
     /**
-     * Gets the Application Entity of this SCU.
+     * Adds a key-value pair to the query attributes.
      *
-     * @return The Application Entity.
+     * @param tag The attribute tag.
+     * @param ss  The string values for the attribute.
      */
-    public ApplicationEntity getApplicationEntity() {
-        return ae;
+    public void addKey(int tag, String... ss) {
+        VR vr = ElementDictionary.vrOf(tag, keys.getPrivateCreator(tag));
+        keys.setString(tag, vr, ss);
     }
 
     /**
-     * Gets the remote connection configuration.
+     * Adds the Query/Retrieve Level key to the query attributes.
      *
-     * @return The remote connection.
+     * @param s The level string (e.g., "STUDY", "SERIES").
      */
-    public Connection getRemoteConnection() {
-        return remote;
+    public void addLevel(String s) {
+        keys.setString(Tag.QueryRetrieveLevel, VR.CS, s);
+    }
+
+    /**
+     * Offers a storage SOP class for C-STORE sub-operations while a presentation context identifier is available.
+     *
+     * @param cuid   The SOP Class UID.
+     * @param tsuids The transfer syntax UIDs to offer for this SOP class.
+     */
+    public void addOfferedStorageSOPClass(String cuid, String... tsuids) {
+        if (rq.getNumberOfPresentationContexts() >= CGet.MAX_PRESENTATION_CONTEXTS) {
+            Logger.warn(false, "Image", "No presentation context left for storage class {}", cuid);
+            return;
+        }
+        if (!rq.containsPresentationContextFor(cuid)) {
+            rq.addRoleSelection(new RoleSelection(cuid, false, true));
+        }
+        rq.addPresentationContext(new PresentationContext(2 * rq.getNumberOfPresentationContexts() + 1, cuid, tsuids));
+    }
+
+    /**
+     * Sends a C-CANCEL request for the current C-GET operation.
+     */
+    public void cancelRetrieve() {
+        if (rspHandler == null || as == null || !as.isReadyForDataTransfer()) {
+            return;
+        }
+        if (cancelSent.compareAndSet(false, true)) {
+            try {
+                rspHandler.cancel(as);
+            } catch (IOException e) {
+                Logger.error(false, "Image", "Cancel C-GET", e);
+            }
+        }
     }
 
     /**
@@ -269,12 +309,30 @@ public class GetSCU implements AutoCloseable {
     }
 
     /**
+     * Gets the Application Entity of this SCU.
+     *
+     * @return The Application Entity.
+     */
+    public ApplicationEntity getApplicationEntity() {
+        return ae;
+    }
+
+    /**
      * Gets the current DICOM association.
      *
      * @return The association, or {@code null} if not connected.
      */
     public Association getAssociation() {
         return as;
+    }
+
+    /**
+     * Gets the local connection configuration.
+     *
+     * @return The connection.
+     */
+    public Connection getConnection() {
+        return conn;
     }
 
     /**
@@ -296,37 +354,79 @@ public class GetSCU implements AutoCloseable {
     }
 
     /**
-     * Creates the DICOM service registry and adds the C-STORE SCP service.
+     * Gets the remote connection configuration.
      *
-     * @return The configured service registry.
+     * @return The remote connection.
      */
-    private ImageServiceRegistry createServiceRegistry() {
-        ImageServiceRegistry serviceRegistry = new ImageServiceRegistry();
-        serviceRegistry.addDicomService(storageSCP);
-        return serviceRegistry;
+    public Connection getRemoteConnection() {
+        return remote;
     }
 
     /**
-     * Sets the directory where retrieved DICOM files will be stored.
+     * Gets the current status of the C-GET operation.
      *
-     * @param storageDir The storage directory.
+     * @return The status.
      */
-    public void setStorageDirectory(File storageDir) {
-        if (storageDir != null) {
-            if (storageDir.mkdirs()) {
-                Logger.info(true, "Image", "M-WRITE {}", storageDir);
-            }
+    public Status getState() {
+        return state;
+    }
+
+    /**
+     * Gets the total size in bytes of all files retrieved so far.
+     *
+     * @return The total size.
+     */
+    public long getTotalSize() {
+        return totalSize;
+    }
+
+    /**
+     * Establishes a DICOM association with the remote AE.
+     *
+     * @throws IOException              if an I/O error occurs.
+     * @throws InterruptedException     if the connection is interrupted.
+     * @throws InternalException        if a configuration error occurs.
+     * @throws GeneralSecurityException if a security error occurs.
+     */
+    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
+        as = ae.connect(conn, remote, rq);
+    }
+
+    /**
+     * Performs a C-GET retrieve operation using query keys from a file.
+     *
+     * @param f The file containing the query keys.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
+     */
+    public void retrieve(File f) throws IOException, InterruptedException {
+        Attributes attrs = new Attributes();
+        try (ImageInputStream dis = new ImageInputStream(f)) {
+            attrs.addSelected(dis.readDataset(), inFilter);
         }
-        this.storageDir = storageDir;
+        attrs.addAll(keys);
+        retrieve(attrs);
     }
 
     /**
-     * Sets the priority for the C-GET operation.
+     * Performs a C-GET retrieve operation using the currently configured keys.
      *
-     * @param priority The priority value (0=Medium, 1=High, 2=Low).
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
      */
-    public void setPriority(int priority) {
-        this.priority = priority;
+    public void retrieve() throws IOException, InterruptedException {
+        retrieve(keys);
+    }
+
+    /**
+     * Performs a C-GET retrieve operation with a custom response handler.
+     *
+     * @param rspHandler The custom response handler.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
+     */
+    public void retrieve(DimseRSPHandler rspHandler) throws IOException, InterruptedException {
+        retrieve(keys, rspHandler);
     }
 
     /**
@@ -357,26 +457,6 @@ public class GetSCU implements AutoCloseable {
     }
 
     /**
-     * Adds the Query/Retrieve Level key to the query attributes.
-     *
-     * @param s The level string (e.g., "STUDY", "SERIES").
-     */
-    public void addLevel(String s) {
-        keys.setString(Tag.QueryRetrieveLevel, VR.CS, s);
-    }
-
-    /**
-     * Adds a key-value pair to the query attributes.
-     *
-     * @param tag The attribute tag.
-     * @param ss  The string values for the attribute.
-     */
-    public void addKey(int tag, String... ss) {
-        VR vr = ElementDictionary.vrOf(tag, keys.getPrivateCreator(tag));
-        keys.setString(tag, vr, ss);
-    }
-
-    /**
      * Sets a filter for attributes to be read from an input file.
      *
      * @param inFilter An array of attribute tags to include.
@@ -386,84 +466,59 @@ public class GetSCU implements AutoCloseable {
     }
 
     /**
-     * Adds an offered storage SOP class for the C-STORE sub-operations.
+     * Sets the priority for the C-GET operation.
      *
-     * @param cuid   The SOP Class UID.
-     * @param tsuids The transfer syntax UIDs to offer for this SOP class.
+     * @param priority The priority value (0=Medium, 1=High, 2=Low).
      */
-    public void addOfferedStorageSOPClass(String cuid, String... tsuids) {
-        if (!rq.containsPresentationContextFor(cuid)) {
-            rq.addRoleSelection(new RoleSelection(cuid, false, true));
+    public void setPriority(int priority) {
+        this.priority = priority;
+    }
+
+    /**
+     * Sets the directory where retrieved DICOM files will be stored.
+     *
+     * @param storageDir The storage directory.
+     */
+    public void setStorageDirectory(File storageDir) {
+        if (storageDir != null) {
+            if (storageDir.mkdirs()) {
+                Logger.info(true, "Image", "M-WRITE {}", storageDir);
+            }
         }
-        rq.addPresentationContext(new PresentationContext(2 * rq.getNumberOfPresentationContexts() + 1, cuid, tsuids));
+        this.storageDir = storageDir;
     }
 
     /**
-     * Establishes a DICOM association with the remote AE.
-     *
-     * @throws IOException              if an I/O error occurs.
-     * @throws InterruptedException     if the connection is interrupted.
-     * @throws InternalException        if a configuration error occurs.
-     * @throws GeneralSecurityException if a security error occurs.
+     * Stops the SCU by closing the association and shutting down the device's executors.
      */
-    public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
-        as = ae.connect(conn, remote, rq);
-    }
-
-    /**
-     * Closes the DICOM association.
-     *
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    @Override
-    public void close() throws IOException, InterruptedException {
-        ImageProgress progress = state.getProgress();
-        if (progress != null) {
-            progress.removeCancelListener(cancelListener);
+    public void stop() {
+        try {
+            close();
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
         }
-        if (as != null && as.isReadyForDataTransfer()) {
-            as.waitForOutstandingRSP();
-            as.release();
+        Builder.shutdown((ExecutorService) device.getExecutor());
+        Builder.shutdown(device.getScheduledExecutor());
+    }
+
+    /**
+     * Stores the incoming DICOM data to a file.
+     *
+     * @param as   The association.
+     * @param fmi  The File Meta Information.
+     * @param data The input stream containing the DICOM data.
+     * @param file The file to store the data in.
+     * @throws IOException if an I/O error occurs.
+     */
+    public static void storeTo(Association as, Attributes fmi, PDVInputStream data, File file) throws IOException {
+        Logger.debug(true, "Image", "{}: M-WRITE {}", as, file);
+        file.getParentFile().mkdirs();
+        try (ImageOutputStream out = new ImageOutputStream(file)) {
+            out.writeFileMetaInformation(fmi);
+            data.copyTo(out);
         }
-    }
-
-    /**
-     * Performs a C-GET retrieve operation using query keys from a file.
-     *
-     * @param f The file containing the query keys.
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    public void retrieve(File f) throws IOException, InterruptedException {
-        Attributes attrs = new Attributes();
-        try (ImageInputStream dis = new ImageInputStream(f)) {
-            attrs.addSelected(dis.readDataset(), inFilter);
-        }
-        attrs.addAll(keys);
-        retrieve(attrs);
-    }
-
-    /**
-     * Performs a C-GET retrieve operation using the currently configured keys.
-     *
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    public void retrieve() throws IOException, InterruptedException {
-        retrieve(keys);
-    }
-
-    /**
-     * Performs the C-GET retrieve operation with the given keys.
-     *
-     * @param keys The query keys.
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    private void retrieve(Attributes keys) throws IOException, InterruptedException {
-        retrieve(keys, createResponseHandler());
-        scheduleCancellationIfNeeded();
     }
 
     /**
@@ -474,6 +529,13 @@ public class GetSCU implements AutoCloseable {
     private DimseRSPHandler createResponseHandler() {
         return new DimseRSPHandler(as.nextMessageID()) {
 
+            /**
+             * Handles a DIMSE response received from the peer.
+             *
+             * @param as   the association
+             * @param cmd  the attributes
+             * @param data the data set
+             */
             @Override
             public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
                 super.onDimseRSP(as, cmd, data);
@@ -484,12 +546,14 @@ public class GetSCU implements AutoCloseable {
     }
 
     /**
-     * Schedules a timeout cancellation when configured.
+     * Creates the DICOM service registry and adds the C-STORE SCP service.
+     *
+     * @return The configured service registry.
      */
-    private void scheduleCancellationIfNeeded() {
-        if (cancelAfter > 0) {
-            device.schedule(this::cancelRetrieve, cancelAfter, TimeUnit.MILLISECONDS);
-        }
+    private ImageServiceRegistry createServiceRegistry() {
+        ImageServiceRegistry serviceRegistry = new ImageServiceRegistry();
+        serviceRegistry.addDicomService(storageSCP);
+        return serviceRegistry;
     }
 
     /**
@@ -505,40 +569,30 @@ public class GetSCU implements AutoCloseable {
     }
 
     /**
-     * Sends a C-CANCEL request for the current C-GET operation.
-     */
-    public void cancelRetrieve() {
-        if (rspHandler == null || as == null || !as.isReadyForDataTransfer()) {
-            return;
-        }
-        if (cancelSent.compareAndSet(false, true)) {
-            try {
-                rspHandler.cancel(as);
-            } catch (IOException e) {
-                Logger.error(false, "Image", "Cancel C-GET", e);
-            }
-        }
-    }
-
-    /**
-     * Aborts the active C-GET association immediately.
-     */
-    public void abortRetrieve() {
-        if (as != null && as.isReadyForDataTransfer()) {
-            Logger.info(false, "Image", "Aborting the C-GET association of {}", rq.getCalledAET());
-            as.abort();
-        }
-    }
-
-    /**
-     * Performs a C-GET retrieve operation with a custom response handler.
+     * Renames a file.
      *
-     * @param rspHandler The custom response handler.
+     * @param as   The association, used for logging.
+     * @param from The source file.
+     * @param dest The destination file.
+     * @throws IOException if the rename operation fails.
+     */
+    private static void renameTo(Association as, File from, File dest) throws IOException {
+        Logger.info(false, "Image", "{}: M-RENAME {} to {}", as, from, dest);
+        Builder.prepareToWriteFile(dest);
+        if (!from.renameTo(dest))
+            throw new IOException("Failed to rename " + from + " to " + dest);
+    }
+
+    /**
+     * Performs the C-GET retrieve operation with the given keys.
+     *
+     * @param keys The query keys.
      * @throws IOException          if an I/O error occurs.
      * @throws InterruptedException if the operation is interrupted.
      */
-    public void retrieve(DimseRSPHandler rspHandler) throws IOException, InterruptedException {
-        retrieve(keys, rspHandler);
+    private void retrieve(Attributes keys) throws IOException, InterruptedException {
+        retrieve(keys, createResponseHandler());
+        scheduleCancellationIfNeeded();
     }
 
     /**
@@ -563,45 +617,12 @@ public class GetSCU implements AutoCloseable {
     }
 
     /**
-     * Gets the local connection configuration.
-     *
-     * @return The connection.
+     * Schedules a timeout cancellation when configured.
      */
-    public Connection getConnection() {
-        return conn;
-    }
-
-    /**
-     * Gets the current status of the C-GET operation.
-     *
-     * @return The status.
-     */
-    public Status getState() {
-        return state;
-    }
-
-    /**
-     * Gets the total size in bytes of all files retrieved so far.
-     *
-     * @return The total size.
-     */
-    public long getTotalSize() {
-        return totalSize;
-    }
-
-    /**
-     * Stops the SCU by closing the association and shutting down the device's executors.
-     */
-    public void stop() {
-        try {
-            close();
-        } catch (Exception e) {
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
+    private void scheduleCancellationIfNeeded() {
+        if (cancelAfter > 0) {
+            device.schedule(this::cancelRetrieve, cancelAfter, TimeUnit.MILLISECONDS);
         }
-        Builder.shutdown((ExecutorService) device.getExecutor());
-        Builder.shutdown(device.getScheduledExecutor());
     }
 
     /**
@@ -622,8 +643,6 @@ public class GetSCU implements AutoCloseable {
 
     /**
      * Enumeration of the supported DICOM Information Models for C-GET.
-     *
-     * @author Kimi Liu
      */
     public enum InformationModel {
 

@@ -60,13 +60,15 @@ public abstract class AbstractWrappedAnnotationAttribute implements WrappedAnnot
     }
 
     /**
-     * Returns the wrapped original {@link AnnotationAttribute} object.
+     * Traverses the tree structure rooted at this instance and collects all non-wrapped leaf attributes.
      *
-     * @return the original annotation attribute
+     * @return all non-wrapped leaf attributes in the tree
      */
     @Override
-    public AnnotationAttribute getOriginal() {
-        return original;
+    public Collection<AnnotationAttribute> getAllLinkedNonWrappedAttributes() {
+        final List<AnnotationAttribute> leafAttributes = new ArrayList<>();
+        collectLeafAttribute(this, leafAttributes);
+        return leafAttributes;
     }
 
     /**
@@ -97,15 +99,13 @@ public abstract class AbstractWrappedAnnotationAttribute implements WrappedAnnot
     }
 
     /**
-     * Traverses the tree structure rooted at this instance and collects all non-wrapped leaf attributes.
+     * Returns the wrapped original {@link AnnotationAttribute} object.
      *
-     * @return all non-wrapped leaf attributes in the tree
+     * @return the original annotation attribute
      */
     @Override
-    public Collection<AnnotationAttribute> getAllLinkedNonWrappedAttributes() {
-        final List<AnnotationAttribute> leafAttributes = new ArrayList<>();
-        collectLeafAttribute(this, leafAttributes);
-        return leafAttributes;
+    public AnnotationAttribute getOriginal() {
+        return original;
     }
 
     /**

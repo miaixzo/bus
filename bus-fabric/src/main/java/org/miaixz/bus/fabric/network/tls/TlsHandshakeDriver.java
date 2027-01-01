@@ -135,37 +135,12 @@ final class TlsHandshakeDriver {
     }
 
     /**
-     * Begins and synchronously drives the initial handshake to a stable state.
-     */
-    void handshake() {
-        try {
-            engine.beginHandshake();
-        } catch (final IOException e) {
-            throw new SocketException("Unable to start TLS handshake", e);
-        }
-        drive(engine.getHandshakeStatus());
-    }
-
-    /**
-     * Re-enters the state machine when an application-data operation reports post-handshake work.
+     * Returns the cached application-buffer allocation size.
      *
-     * @param status handshake status returned by the application-data operation
+     * @return positive application-buffer size after stability is reached, otherwise zero
      */
-    void driveIfNeeded(final SSLEngineResult.HandshakeStatus status) {
-        if (status != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING
-                && status != SSLEngineResult.HandshakeStatus.FINISHED) {
-            stable = false;
-            drive(status);
-        }
-    }
-
-    /**
-     * Returns whether negotiated metadata is ready for the stable application-data path.
-     *
-     * @return true after the most recent handshake transition completed
-     */
-    boolean stable() {
-        return stable;
+    int applicationBufferSize() {
+        return applicationBufferSize;
     }
 
     /**
@@ -187,12 +162,28 @@ final class TlsHandshakeDriver {
     }
 
     /**
-     * Returns the cached negotiated session.
+     * Re-enters the state machine when an application-data operation reports post-handshake work.
      *
-     * @return SSL session, or null before stability is reached
+     * @param status handshake status returned by the application-data operation
      */
-    SSLSession session() {
-        return session;
+    void driveIfNeeded(final SSLEngineResult.HandshakeStatus status) {
+        if (status != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING
+                && status != SSLEngineResult.HandshakeStatus.FINISHED) {
+            stable = false;
+            drive(status);
+        }
+    }
+
+    /**
+     * Begins and synchronously drives the initial handshake to a stable state.
+     */
+    void handshake() {
+        try {
+            engine.beginHandshake();
+        } catch (final IOException e) {
+            throw new SocketException("Unable to start TLS handshake", e);
+        }
+        drive(engine.getHandshakeStatus());
     }
 
     /**
@@ -205,12 +196,33 @@ final class TlsHandshakeDriver {
     }
 
     /**
-     * Returns the cached application-buffer allocation size.
+     * Returns the cached negotiated session.
      *
-     * @return positive application-buffer size after stability is reached, otherwise zero
+     * @return SSL session, or null before stability is reached
      */
-    int applicationBufferSize() {
-        return applicationBufferSize;
+    SSLSession session() {
+        return session;
+    }
+
+    /**
+     * Returns whether negotiated metadata is ready for the stable application-data path.
+     *
+     * @return true after the most recent handshake transition completed
+     */
+    boolean stable() {
+        return stable;
+    }
+
+    /**
+     * Freezes the negotiated session, ALPN, cipher suite, and buffer sizes for the stable application-data path.
+     */
+    private void cacheStableSession() {
+        session = engine.getSession();
+        applicationProtocol = adapter.applicationProtocol();
+        cipherSuite = session.getCipherSuite();
+        packetBufferSize = adapter.packetBufferSize();
+        applicationBufferSize = adapter.applicationBufferSize();
+        stable = true;
     }
 
     /**
@@ -240,26 +252,27 @@ final class TlsHandshakeDriver {
     }
 
     /**
-     * Produces and writes handshake records, growing encrypted output on overflow.
-     *
-     * @return handshake status reported by the successful wrap
+     * Compacts unconsumed encrypted input, grows a full buffer, and reads additional bytes from the conduit.
      */
-    private SSLEngineResult.HandshakeStatus wrapHandshake() {
-        for (;;) {
-            encryptedOutput.clear();
-            final SSLEngineResult result = adapter.wrap(EMPTY.duplicate(), encryptedOutput);
-            if (result.getStatus() == SSLEngineResult.Status.BUFFER_OVERFLOW) {
-                encryptedOutput = ByteBuffer
-                        .allocateDirect(Math.max(adapter.packetBufferSize(), encryptedOutput.capacity() << 1));
-                continue;
-            }
-            if (result.getStatus() == SSLEngineResult.Status.CLOSED) {
-                throw new SocketException("TLS handshake closed during wrap");
-            }
-            encryptedOutput.flip();
-            writeAll(encryptedOutput);
-            return result.getHandshakeStatus();
+    private void readMore() {
+        encryptedInput.compact();
+        if (!encryptedInput.hasRemaining()) {
+            encryptedInput.flip();
+            final ByteBuffer grown = ByteBuffer.allocateDirect(encryptedInput.capacity() << 1);
+            grown.put(encryptedInput);
+            encryptedInput = grown;
         }
+        final long read;
+        try {
+            read = transport.readSynchronously(bridge, encryptedInput.remaining());
+        } catch (final IOException e) {
+            throw new SocketException("TLS handshake read failed", e);
+        }
+        if (read <= 0L) {
+            throw new SocketException("TLS handshake transport ended");
+        }
+        bridge.readTo(encryptedInput, (int) read);
+        encryptedInput.flip();
     }
 
     /**
@@ -289,27 +302,26 @@ final class TlsHandshakeDriver {
     }
 
     /**
-     * Compacts unconsumed encrypted input, grows a full buffer, and reads additional bytes from the conduit.
+     * Produces and writes handshake records, growing encrypted output on overflow.
+     *
+     * @return handshake status reported by the successful wrap
      */
-    private void readMore() {
-        encryptedInput.compact();
-        if (!encryptedInput.hasRemaining()) {
-            encryptedInput.flip();
-            final ByteBuffer grown = ByteBuffer.allocateDirect(encryptedInput.capacity() << 1);
-            grown.put(encryptedInput);
-            encryptedInput = grown;
+    private SSLEngineResult.HandshakeStatus wrapHandshake() {
+        for (;;) {
+            encryptedOutput.clear();
+            final SSLEngineResult result = adapter.wrap(EMPTY.duplicate(), encryptedOutput);
+            if (result.getStatus() == SSLEngineResult.Status.BUFFER_OVERFLOW) {
+                encryptedOutput = ByteBuffer
+                        .allocateDirect(Math.max(adapter.packetBufferSize(), encryptedOutput.capacity() << 1));
+                continue;
+            }
+            if (result.getStatus() == SSLEngineResult.Status.CLOSED) {
+                throw new SocketException("TLS handshake closed during wrap");
+            }
+            encryptedOutput.flip();
+            writeAll(encryptedOutput);
+            return result.getHandshakeStatus();
         }
-        final long read;
-        try {
-            read = transport.readSynchronously(bridge, encryptedInput.remaining());
-        } catch (final IOException e) {
-            throw new SocketException("TLS handshake read failed", e);
-        }
-        if (read <= 0L) {
-            throw new SocketException("TLS handshake transport ended");
-        }
-        bridge.readTo(encryptedInput, (int) read);
-        encryptedInput.flip();
     }
 
     /**
@@ -329,18 +341,6 @@ final class TlsHandshakeDriver {
         } catch (final IOException e) {
             throw new SocketException("TLS handshake write failed", e);
         }
-    }
-
-    /**
-     * Freezes the negotiated session, ALPN, cipher suite, and buffer sizes for the stable application-data path.
-     */
-    private void cacheStableSession() {
-        session = engine.getSession();
-        applicationProtocol = adapter.applicationProtocol();
-        cipherSuite = session.getCipherSuite();
-        packetBufferSize = adapter.packetBufferSize();
-        applicationBufferSize = adapter.applicationBufferSize();
-        stable = true;
     }
 
 }

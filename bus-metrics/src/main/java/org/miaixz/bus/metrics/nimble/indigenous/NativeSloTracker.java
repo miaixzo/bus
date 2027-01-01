@@ -60,100 +60,15 @@ public class NativeSloTracker implements SloTracker {
     }
 
     /**
-     * Validates a non-blank SLO or metric name.
+     * Returns the burn rate for the named SLO. Returns 0.0 if unknown.
      *
-     * @param label field label
-     * @param value field value
-     * @return validated value
-     */
-    private static String requireName(String label, String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(label + " must not be blank");
-        }
-        return value;
-    }
-
-    /**
-     * Validates an SLO target.
-     *
-     * @param target target fraction
-     * @return validated target
-     */
-    private static double requireTarget(double target) {
-        if (!Double.isFinite(target) || target <= 0 || target > 1) {
-            throw new IllegalArgumentException("SLO target must be greater than 0 and no greater than 1");
-        }
-        return target;
-    }
-
-    /**
-     * Defensively copies metric metadata tags.
-     *
-     * @param tags source tags
-     * @return immutable-by-ownership tag array
-     */
-    private static Tag[] copyTags(Tag[] tags) {
-        Tag[] copied = tags == null ? new Tag[0] : tags.clone();
-        for (Tag tag : copied) {
-            Objects.requireNonNull(tag, "SLO tag must not be null");
-        }
-        return copied;
-    }
-
-    /**
-     * Register a latency-based SLO.
-     *
-     * @param sloName     unique SLO name
-     * @param timerName   name of the timer metric to observe
-     * @param thresholdMs latency threshold in milliseconds; requests below this count as good
-     * @param target      SLO target fraction, e.g. 0.999 for 99.9%
-     * @param tags        optional tag filters
-     * @return this (fluent)
+     * @param sloName SLO name
+     * @return burn rate; &gt;1.0 means budget is burning faster than allowed
      */
     @Override
-    public SloTracker trackLatency(String sloName, String timerName, long thresholdMs, double target, Tag... tags) {
-        if (thresholdMs < 0) {
-            throw new IllegalArgumentException("Latency threshold must be non-negative");
-        }
-        String checkedName = requireName("SLO name", sloName);
-        String checkedMetric = requireName("Timer name", timerName);
-        double checkedTarget = requireTarget(target);
-        definitions.put(
-                checkedName,
-                new SloDefinition(checkedMetric, true, thresholdMs, 0, checkedTarget, copyTags(tags),
-                        new ErrorBudget(checkedTarget, DEFAULT_WINDOW_MILLIS), new AtomicBoolean()));
-        return this;
-    }
-
-    /**
-     * Register an availability SLO.
-     *
-     * @param sloName       unique SLO name
-     * @param meterName     name of the meter/ratePair metric
-     * @param maxErrorRatio maximum allowed error ratio, e.g. 0.001 for 0.1%
-     * @param target        SLO target fraction
-     * @param tags          optional tag filters
-     * @return this (fluent)
-     */
-    @Override
-    public SloTracker trackAvailability(
-            String sloName,
-            String meterName,
-            double maxErrorRatio,
-            double target,
-            Tag... tags) {
-        if (!Double.isFinite(maxErrorRatio) || maxErrorRatio < 0 || maxErrorRatio >= 1) {
-            throw new IllegalArgumentException("Maximum error ratio must be at least 0 and less than 1");
-        }
-        String checkedName = requireName("SLO name", sloName);
-        String checkedMetric = requireName("Meter name", meterName);
-        double checkedTarget = requireTarget(target);
-        double effectiveTarget = Math.max(checkedTarget, 1.0 - maxErrorRatio);
-        definitions.put(
-                checkedName,
-                new SloDefinition(checkedMetric, false, 0, maxErrorRatio, effectiveTarget, copyTags(tags),
-                        new ErrorBudget(effectiveTarget, DEFAULT_WINDOW_MILLIS), new AtomicBoolean()));
-        return this;
+    public double burnRate(String sloName) {
+        SloDefinition def = definitions.get(sloName);
+        return def == null ? 0.0 : def.budget().burnRate();
     }
 
     /**
@@ -178,18 +93,6 @@ public class NativeSloTracker implements SloTracker {
     public double errorBudgetRemaining(String sloName) {
         SloDefinition def = definitions.get(sloName);
         return def == null ? 1.0 : def.budget().errorBudgetRemaining();
-    }
-
-    /**
-     * Returns the burn rate for the named SLO. Returns 0.0 if unknown.
-     *
-     * @param sloName SLO name
-     * @return burn rate; &gt;1.0 means budget is burning faster than allowed
-     */
-    @Override
-    public double burnRate(String sloName) {
-        SloDefinition def = definitions.get(sloName);
-        return def == null ? 0.0 : def.budget().burnRate();
     }
 
     /**
@@ -248,6 +151,103 @@ public class NativeSloTracker implements SloTracker {
     }
 
     /**
+     * Register an availability SLO.
+     *
+     * @param sloName       unique SLO name
+     * @param meterName     name of the meter/ratePair metric
+     * @param maxErrorRatio maximum allowed error ratio, e.g. 0.001 for 0.1%
+     * @param target        SLO target fraction
+     * @param tags          optional tag filters
+     * @return this (fluent)
+     */
+    @Override
+    public SloTracker trackAvailability(
+            String sloName,
+            String meterName,
+            double maxErrorRatio,
+            double target,
+            Tag... tags) {
+        if (!Double.isFinite(maxErrorRatio) || maxErrorRatio < 0 || maxErrorRatio >= 1) {
+            throw new IllegalArgumentException("Maximum error ratio must be at least 0 and less than 1");
+        }
+        String checkedName = requireName("SLO name", sloName);
+        String checkedMetric = requireName("Meter name", meterName);
+        double checkedTarget = requireTarget(target);
+        double effectiveTarget = Math.max(checkedTarget, 1.0 - maxErrorRatio);
+        definitions.put(
+                checkedName,
+                new SloDefinition(checkedMetric, false, 0, maxErrorRatio, effectiveTarget, copyTags(tags),
+                        new ErrorBudget(effectiveTarget, DEFAULT_WINDOW_MILLIS), new AtomicBoolean()));
+        return this;
+    }
+
+    /**
+     * Register a latency-based SLO.
+     *
+     * @param sloName     unique SLO name
+     * @param timerName   name of the timer metric to observe
+     * @param thresholdMs latency threshold in milliseconds; requests below this count as good
+     * @param target      SLO target fraction, e.g. 0.999 for 99.9%
+     * @param tags        optional tag filters
+     * @return this (fluent)
+     */
+    @Override
+    public SloTracker trackLatency(String sloName, String timerName, long thresholdMs, double target, Tag... tags) {
+        if (thresholdMs < 0) {
+            throw new IllegalArgumentException("Latency threshold must be non-negative");
+        }
+        String checkedName = requireName("SLO name", sloName);
+        String checkedMetric = requireName("Timer name", timerName);
+        double checkedTarget = requireTarget(target);
+        definitions.put(
+                checkedName,
+                new SloDefinition(checkedMetric, true, thresholdMs, 0, checkedTarget, copyTags(tags),
+                        new ErrorBudget(checkedTarget, DEFAULT_WINDOW_MILLIS), new AtomicBoolean()));
+        return this;
+    }
+
+    /**
+     * Defensively copies metric metadata tags.
+     *
+     * @param tags source tags
+     * @return immutable-by-ownership tag array
+     */
+    private static Tag[] copyTags(Tag[] tags) {
+        Tag[] copied = tags == null ? new Tag[0] : tags.clone();
+        for (Tag tag : copied) {
+            Objects.requireNonNull(tag, "SLO tag must not be null");
+        }
+        return copied;
+    }
+
+    /**
+     * Validates a non-blank SLO or metric name.
+     *
+     * @param label field label
+     * @param value field value
+     * @return validated value
+     */
+    private static String requireName(String label, String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(label + " must not be blank");
+        }
+        return value;
+    }
+
+    /**
+     * Validates an SLO target.
+     *
+     * @param target target fraction
+     * @return validated target
+     */
+    private static double requireTarget(double target) {
+        if (!Double.isFinite(target) || target <= 0 || target > 1) {
+            throw new IllegalArgumentException("SLO target must be greater than 0 and no greater than 1");
+        }
+        return target;
+    }
+
+    /**
      * Immutable definition of a registered SLO, including its associated {@link ErrorBudget}.
      *
      * @param timerOrMeterName name of the timer or meter metric being observed
@@ -258,7 +258,6 @@ public class NativeSloTracker implements SloTracker {
      * @param tags             optional tag filters
      * @param budget           the error budget tracking instance
      * @param exhausted        edge-trigger state
-     * @author Kimi Liu
      */
     private record SloDefinition(String timerOrMeterName, boolean isLatency, long thresholdMs, double maxErrorRatio,
             double target, Tag[] tags, ErrorBudget budget, AtomicBoolean exhausted) {

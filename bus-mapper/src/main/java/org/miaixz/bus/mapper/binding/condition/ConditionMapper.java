@@ -40,15 +40,6 @@ import org.miaixz.bus.mapper.provider.ConditionProvider;
 public interface ConditionMapper<T, E> {
 
     /**
-     * Creates and returns a new {@link Condition} object.
-     *
-     * @return A new {@link Condition} object.
-     */
-    default Condition<T> condition() {
-        return new Condition<>();
-    }
-
-    /**
      * Deletes records based on the given {@link Condition}.
      *
      * @param condition The condition object.
@@ -129,5 +120,14 @@ public interface ConditionMapper<T, E> {
      * @return A list of entity objects for the current page.
      */
     List<T> selectByCondition(E condition, RowBounds rowBounds);
+
+    /**
+     * Creates and returns a new {@link Condition} object.
+     *
+     * @return A new {@link Condition} object.
+     */
+    default Condition<T> condition() {
+        return new Condition<>();
+    }
 
 }

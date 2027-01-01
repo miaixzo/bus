@@ -43,19 +43,6 @@ public class SAXParserFactory {
     }
 
     /**
-     * Gets the global {@link javax.xml.parsers.SAXParserFactory} instance.
-     * <ul>
-     * <li>Default: not validating.</li>
-     * <li>Default: namespace support enabled.</li>
-     * </ul>
-     *
-     * @return The global {@link javax.xml.parsers.SAXParserFactory} instance.
-     */
-    public static javax.xml.parsers.SAXParserFactory getFactory() {
-        return factory.get();
-    }
-
-    /**
      * Creates a new {@link javax.xml.parsers.SAXParserFactory} instance.
      *
      * @param validating     {@code true} to enable validation, {@code false} otherwise.
@@ -70,6 +57,19 @@ public class SAXParserFactory {
         factory.setNamespaceAware(namespaceAware);
 
         return XXE.disableXXE(factory);
+    }
+
+    /**
+     * Gets the global {@link javax.xml.parsers.SAXParserFactory} instance.
+     * <ul>
+     * <li>Default: not validating.</li>
+     * <li>Default: namespace support enabled.</li>
+     * </ul>
+     *
+     * @return The global {@link javax.xml.parsers.SAXParserFactory} instance.
+     */
+    public static javax.xml.parsers.SAXParserFactory getFactory() {
+        return factory.get();
     }
 
 }

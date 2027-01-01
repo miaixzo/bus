@@ -38,15 +38,6 @@ public interface RegistryBatchResolver {
     }
 
     /**
-     * Returns whether this resolver can handle the operation.
-     *
-     * @param operation  batch operation
-     * @param operations controlled registry operations
-     * @return {@code true} if this resolver should be used
-     */
-    boolean supports(BatchOperation operation, RegistryBatchOperations operations);
-
-    /**
      * Resolves existing assets for the supplied operation.
      *
      * @param operation  batch operation
@@ -54,5 +45,14 @@ public interface RegistryBatchResolver {
      * @return lookup result
      */
     RegistryBatchLookup resolve(BatchOperation operation, RegistryBatchOperations operations);
+
+    /**
+     * Returns whether this resolver can handle the operation.
+     *
+     * @param operation  batch operation
+     * @param operations controlled registry operations
+     * @return {@code true} if this resolver should be used
+     */
+    boolean supports(BatchOperation operation, RegistryBatchOperations operations);
 
 }

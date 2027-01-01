@@ -99,83 +99,14 @@ public class SystemHook implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns the url.
-     *
-     * @return the result
-     */
-
-    public String getUrl() {
-        return url;
-    }
-
-    /**
-     * Sets the url.
-     *
-     * @param url the url value
-     */
-
-    public void setUrl(String url) {
-        this.url = url;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -189,53 +120,13 @@ public class SystemHook implements Serializable {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the push events.
+     * Returns the description.
      *
      * @return the result
      */
 
-    public Boolean getPushEvents() {
-        return pushEvents;
-    }
-
-    /**
-     * Sets the push events.
-     *
-     * @param pushEvents the push events value
-     */
-
-    public void setPushEvents(Boolean pushEvents) {
-        this.pushEvents = pushEvents;
-    }
-
-    /**
-     * Returns the tag push events.
-     *
-     * @return the result
-     */
-
-    public Boolean getTagPushEvents() {
-        return tagPushEvents;
-    }
-
-    /**
-     * Sets the tag push events.
-     *
-     * @param tagPushEvents the tag push events value
-     */
-
-    public void setTagPushEvents(Boolean tagPushEvents) {
-        this.tagPushEvents = tagPushEvents;
+    public String getDescription() {
+        return description;
     }
 
     /**
@@ -249,33 +140,13 @@ public class SystemHook implements Serializable {
     }
 
     /**
-     * Sets the enable ssl verification.
-     *
-     * @param enableSslVerification the enable ssl verification value
-     */
-
-    public void setEnableSslVerification(Boolean enableSslVerification) {
-        this.enableSslVerification = enableSslVerification;
-    }
-
-    /**
-     * Returns the repository update events.
+     * Returns the id.
      *
      * @return the result
      */
 
-    public Boolean getRepositoryUpdateEvents() {
-        return repositoryUpdateEvents;
-    }
-
-    /**
-     * Sets the repository update events.
-     *
-     * @param repositoryUpdateEvents the repository update events value
-     */
-
-    public void setRepositoryUpdateEvents(Boolean repositoryUpdateEvents) {
-        this.repositoryUpdateEvents = repositoryUpdateEvents;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -289,13 +160,53 @@ public class SystemHook implements Serializable {
     }
 
     /**
-     * Sets the merge requests events.
+     * Returns the name.
      *
-     * @param mergeRequestsEvents the merge requests events value
+     * @return the result
      */
 
-    public void setMergeRequestsEvents(Boolean mergeRequestsEvents) {
-        this.mergeRequestsEvents = mergeRequestsEvents;
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the push events.
+     *
+     * @return the result
+     */
+
+    public Boolean getPushEvents() {
+        return pushEvents;
+    }
+
+    /**
+     * Returns the repository update events.
+     *
+     * @return the result
+     */
+
+    public Boolean getRepositoryUpdateEvents() {
+        return repositoryUpdateEvents;
+    }
+
+    /**
+     * Returns the tag push events.
+     *
+     * @return the result
+     */
+
+    public Boolean getTagPushEvents() {
+        return tagPushEvents;
+    }
+
+    /**
+     * Returns the url.
+     *
+     * @return the result
+     */
+
+    public String getUrl() {
+        return url;
     }
 
     /**
@@ -309,6 +220,106 @@ public class SystemHook implements Serializable {
     }
 
     /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the enable ssl verification.
+     *
+     * @param enableSslVerification the enable ssl verification value
+     */
+
+    public void setEnableSslVerification(Boolean enableSslVerification) {
+        this.enableSslVerification = enableSslVerification;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the merge requests events.
+     *
+     * @param mergeRequestsEvents the merge requests events value
+     */
+
+    public void setMergeRequestsEvents(Boolean mergeRequestsEvents) {
+        this.mergeRequestsEvents = mergeRequestsEvents;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the push events.
+     *
+     * @param pushEvents the push events value
+     */
+
+    public void setPushEvents(Boolean pushEvents) {
+        this.pushEvents = pushEvents;
+    }
+
+    /**
+     * Sets the repository update events.
+     *
+     * @param repositoryUpdateEvents the repository update events value
+     */
+
+    public void setRepositoryUpdateEvents(Boolean repositoryUpdateEvents) {
+        this.repositoryUpdateEvents = repositoryUpdateEvents;
+    }
+
+    /**
+     * Sets the tag push events.
+     *
+     * @param tagPushEvents the tag push events value
+     */
+
+    public void setTagPushEvents(Boolean tagPushEvents) {
+        this.tagPushEvents = tagPushEvents;
+    }
+
+    /**
+     * Sets the url.
+     *
+     * @param url the url value
+     */
+
+    public void setUrl(String url) {
+        this.url = url;
+    }
+
+    /**
      * Sets the url variables.
      *
      * @param urlVariables the url variables value
@@ -319,26 +330,14 @@ public class SystemHook implements Serializable {
     }
 
     /**
-     * Sets the id and returns this instance.
+     * Sets the created at and returns this instance.
      *
-     * @param id the id value
+     * @param createdAt the created at value
      * @return the result
      */
 
-    public SystemHook withId(Long id) {
-        this.id = id;
-        return this;
-    }
-
-    /**
-     * Sets the name and returns this instance.
-     *
-     * @param name the name value
-     * @return the result
-     */
-
-    public SystemHook withName(String name) {
-        this.name = name;
+    public SystemHook withCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
         return this;
     }
 
@@ -355,54 +354,6 @@ public class SystemHook implements Serializable {
     }
 
     /**
-     * Sets the url and returns this instance.
-     *
-     * @param url the url value
-     * @return the result
-     */
-
-    public SystemHook withUrl(String url) {
-        this.url = url;
-        return this;
-    }
-
-    /**
-     * Sets the created at and returns this instance.
-     *
-     * @param createdAt the created at value
-     * @return the result
-     */
-
-    public SystemHook withCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-        return this;
-    }
-
-    /**
-     * Sets the push events and returns this instance.
-     *
-     * @param pushEvents the push events value
-     * @return the result
-     */
-
-    public SystemHook withPushEvents(Boolean pushEvents) {
-        this.pushEvents = pushEvents;
-        return this;
-    }
-
-    /**
-     * Sets the tag push events and returns this instance.
-     *
-     * @param tagPushEvents the tag push events value
-     * @return the result
-     */
-
-    public SystemHook withTagPushEvents(Boolean tagPushEvents) {
-        this.tagPushEvents = tagPushEvents;
-        return this;
-    }
-
-    /**
      * Sets the enable ssl verification and returns this instance.
      *
      * @param enableSslVerification the enable ssl verification value
@@ -415,14 +366,14 @@ public class SystemHook implements Serializable {
     }
 
     /**
-     * Sets the repository update events and returns this instance.
+     * Sets the id and returns this instance.
      *
-     * @param repositoryUpdateEvents the repository update events value
+     * @param id the id value
      * @return the result
      */
 
-    public SystemHook withRepositoryUpdateEvents(Boolean repositoryUpdateEvents) {
-        this.repositoryUpdateEvents = repositoryUpdateEvents;
+    public SystemHook withId(Long id) {
+        this.id = id;
         return this;
     }
 
@@ -439,20 +390,67 @@ public class SystemHook implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the name and returns this instance.
      *
+     * @param name the name value
      * @return the result
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public SystemHook withName(String name) {
+        this.name = name;
+        return this;
+    }
+
+    /**
+     * Sets the push events and returns this instance.
+     *
+     * @param pushEvents the push events value
+     * @return the result
+     */
+
+    public SystemHook withPushEvents(Boolean pushEvents) {
+        this.pushEvents = pushEvents;
+        return this;
+    }
+
+    /**
+     * Sets the repository update events and returns this instance.
+     *
+     * @param repositoryUpdateEvents the repository update events value
+     * @return the result
+     */
+
+    public SystemHook withRepositoryUpdateEvents(Boolean repositoryUpdateEvents) {
+        this.repositoryUpdateEvents = repositoryUpdateEvents;
+        return this;
+    }
+
+    /**
+     * Sets the tag push events and returns this instance.
+     *
+     * @param tagPushEvents the tag push events value
+     * @return the result
+     */
+
+    public SystemHook withTagPushEvents(Boolean tagPushEvents) {
+        this.tagPushEvents = tagPushEvents;
+        return this;
+    }
+
+    /**
+     * Sets the url and returns this instance.
+     *
+     * @param url the url value
+     * @return the result
+     */
+
+    public SystemHook withUrl(String url) {
+        this.url = url;
+        return this;
     }
 
     /**
      * The URL variable class.
-     *
-     * @author Kimi Liu
      */
     public static class UrlVariable implements Serializable {
 
@@ -469,6 +467,17 @@ public class SystemHook implements Serializable {
          */
         public UrlVariable() {
             // No initialization required.
+        }
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (JacksonJson.toJsonString(this));
         }
 
         /**
@@ -489,17 +498,6 @@ public class SystemHook implements Serializable {
 
         public void setKey(String key) {
             this.key = key;
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (JacksonJson.toJsonString(this));
         }
 
     }

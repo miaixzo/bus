@@ -48,6 +48,427 @@ public class NotesApi extends AbstractApi {
     }
 
     /**
+     * Create a epics's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/epics/:epic_id/notes/:note_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance @param groupIdOrPath
+     *                      the group ID to create the epics for
+     * @param epicId        the epic ID (not the IID!) to create the notes for
+     * @param body          the content of note
+     * @return the created Note instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Note createEpicNote(Object groupIdOrPath, Long epicId, String body) throws RelevantException {
+        return (createEpicNote(groupIdOrPath, epicId, body, null, null));
+    }
+
+    /**
+     * Create a epics's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/epics/:epic_id/notes/:note_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param epicId        the epic ID (not the IID!) to create the notes for
+     * @param body          the content of note
+     * @param createdAt     the created time of note
+     * @return the created Note instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Note createEpicNote(Object groupIdOrPath, Long epicId, String body, Date createdAt)
+            throws RelevantException {
+        return (createEpicNote(groupIdOrPath, epicId, body, null, null));
+    }
+
+    /**
+     * Create a epics's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /groups/:id/epics/:epic_id/notes/:note_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param epicId        the epic ID (not the IID!) to create the notes for
+     * @param body          the content of note
+     * @param createdAt     the created time of note
+     * @param internal      whether the note shall be marked 'internal'
+     * @return the created Note instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Note createEpicNote(Object groupIdOrPath, Long epicId, String body, Date createdAt, Boolean internal)
+            throws RelevantException {
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("body", body, true).withParam("created_at", createdAt)
+                .withParam("internal", internal);
+        ;
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "epics",
+                epicId,
+                "notes");
+        return (response.readEntity(Note.class));
+    }
+
+    /**
+     * Create a issues's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/notes/:note_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance @param
+     *                        projectIdOrPath the project ID to create the issues for
+     * @param issueIid        the issue IID to create the notes for
+     * @param body            the content of note
+     * @return the created Note instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Note createIssueNote(Object projectIdOrPath, Long issueIid, String body) throws RelevantException {
+        return (createIssueNote(projectIdOrPath, issueIid, body, null, null));
+    }
+
+    /**
+     * Create a issues's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/notes/:note_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the issue IID to create the notes for
+     * @param body            the content of note
+     * @param createdAt       the created time of note
+     * @return the created Note instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Note createIssueNote(Object projectIdOrPath, Long issueIid, String body, Date createdAt)
+            throws RelevantException {
+        return (createIssueNote(projectIdOrPath, issueIid, body, null, null));
+    }
+
+    /**
+     * Create a issues's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/notes/:note_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the issue IID to create the notes for
+     * @param body            the content of note
+     * @param createdAt       the created time of note
+     * @param internal        whether the note shall be marked 'internal'
+     * @return the created Note instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Note createIssueNote(Object projectIdOrPath, Long issueIid, String body, Date createdAt, Boolean internal)
+            throws RelevantException {
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("body", body, true).withParam("created_at", createdAt)
+                .withParam("internal", internal);
+        ;
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "notes");
+        return (response.readEntity(Note.class));
+    }
+
+    /**
+     * Create a merge request's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/notes/:note_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the merge request IID to create the notes for
+     * @param body            the content of note
+     * @param createdAt       date the discussion was created (requires admin or project/group owner rights) (Optional)
+     * @param internal        the internal value
+     * @return the created Note instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Note createMergeRequestNote(
+            Object projectIdOrPath,
+            Long mergeRequestIid,
+            String body,
+            Date createdAt,
+            Boolean internal) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("body", body, true).withParam("internal", internal);
+        if (createdAt != null) {
+            formData.withParam("created_at", ISO8601.toString(createdAt));
+        }
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "notes");
+        return (response.readEntity(Note.class));
+    }
+
+    /**
+     * Create a merge request's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/notes/:note_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the merge request IID to create the notes for
+     * @param body            the content of note
+     * @return the created Note instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Note createMergeRequestNote(Object projectIdOrPath, Long mergeRequestIid, String body)
+            throws RelevantException {
+        return createMergeRequestNote(projectIdOrPath, mergeRequestIid, body, null, false);
+    }
+
+    /**
+     * Delete the specified epics's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /groups/:id/epics/:epic_id/notes/:note_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param epicId        the epic ID (not the IID!) to delete the notes for
+     * @param noteId        the ID of the node to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteEpicNote(Object groupIdOrPath, Long epicId, Long noteId) throws RelevantException {
+
+        if (epicId == null) {
+            throw new RuntimeException("epicId cannot be null");
+        }
+
+        if (noteId == null) {
+            throw new RuntimeException("noteId cannot be null");
+        }
+
+        delete(
+                Response.Status.NO_CONTENT,
+                getDefaultPerPageParam(),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "epics",
+                epicId,
+                "notes",
+                noteId);
+    }
+
+    /**
+     * Delete the specified issues's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/issues/:issue_iid/notes/:note_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the issue IID to delete the notes for
+     * @param noteId          the ID of the node to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteIssueNote(Object projectIdOrPath, Long issueIid, Long noteId) throws RelevantException {
+
+        if (issueIid == null) {
+            throw new RuntimeException("issueIid cannot be null");
+        }
+
+        if (noteId == null) {
+            throw new RuntimeException("noteId cannot be null");
+        }
+
+        delete(
+                Response.Status.NO_CONTENT,
+                getDefaultPerPageParam(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "notes",
+                noteId);
+    }
+
+    /**
+     * Delete the specified merge request's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/merge_requests/:merge_request_iid/notes/:note_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the merge request IID to delete the notes for
+     * @param noteId          the ID of the node to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteMergeRequestNote(Object projectIdOrPath, Long mergeRequestIid, Long noteId)
+            throws RelevantException {
+
+        if (mergeRequestIid == null) {
+            throw new RuntimeException("mergeRequestIid cannot be null");
+        }
+
+        if (noteId == null) {
+            throw new RuntimeException("noteId cannot be null");
+        }
+
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "notes",
+                noteId);
+    }
+
+    /**
+     * Get the specified epics's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/epics/:epic_id/notes/:note_id</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param epicId        the epic ID (not the IID!) to get the notes for
+     * @param noteId        the ID of the Note to get
+     * @return a Note instance for the specified IDs
+     * @throws RelevantException if any exception occurs
+     */
+    public Note getEpicNote(Object groupIdOrPath, Long epicId, Long noteId) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getDefaultPerPageParam(),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "epics",
+                epicId,
+                "notes",
+                noteId);
+        return (response.readEntity(Note.class));
+    }
+
+    /**
+     * Get a list of the epics's notes.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/epics/:epic_id/notes</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param epicId        the epic ID (not the IID!) to get the notes for
+     * @return a list of the epics's notes
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Note> getEpicNotes(Object groupIdOrPath, Long epicId) throws RelevantException {
+        return (getEpicNotes(groupIdOrPath, epicId, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of the epic's notes using the specified page and per page settings.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/epics/:epic_id/notes</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param epicId        the epic ID (not the IID!) to get the notes for
+     * @param page          the page to get
+     * @param perPage       the number of notes per page
+     * @return the list of notes in the specified range
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Note> getEpicNotes(Object groupIdOrPath, Long epicId, int page, int perPage) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "groups",
+                getGroupIdOrPath(groupIdOrPath),
+                "epics",
+                epicId,
+                "notes");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Pager of epics's notes.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/epics/:epic_id/notes</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param epicId        the epic ID (not the IID!) to get the notes for
+     * @param itemsPerPage  the number of notes per page
+     * @return the list of notes in the specified range
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Note> getEpicNotes(Object groupIdOrPath, Long epicId, int itemsPerPage) throws RelevantException {
+        return (new Pager<Note>(this, Note.class, itemsPerPage, null, "groups", getGroupIdOrPath(groupIdOrPath),
+                "epics", epicId, "notes"));
+    }
+
+    /**
+     * Get a Stream of the epics's notes.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/epics/:epic_id/notes</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param epicId        the epic ID (not the IID!) to get the notes for
+     * @return a Stream of the epics's notes
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Note> getEpicNotesStream(Object groupIdOrPath, Long epicId) throws RelevantException {
+        return (getEpicNotes(groupIdOrPath, epicId, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get the specified issues's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/notes/:note_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the issue IID to get the notes for
+     * @param noteId          the ID of the Note to get
+     * @return a Note instance for the specified IDs
+     * @throws RelevantException if any exception occurs
+     */
+    public Note getIssueNote(Object projectIdOrPath, Long issueIid, Long noteId) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getDefaultPerPageParam(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "notes",
+                noteId);
+        return (response.readEntity(Note.class));
+    }
+
+    /**
      * Get a list of the issues's notes.
      *
      * <pre>
@@ -126,161 +547,30 @@ public class NotesApi extends AbstractApi {
     }
 
     /**
-     * Get the specified issues's note.
+     * Get the specified merge request's note.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/notes/:note_id</code>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/notes/:note_id</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the issue IID to get the notes for
+     * @param mergeRequestIid the merge request IID to get the notes for
      * @param noteId          the ID of the Note to get
      * @return a Note instance for the specified IDs
      * @throws RelevantException if any exception occurs
      */
-    public Note getIssueNote(Object projectIdOrPath, Long issueIid, Long noteId) throws RelevantException {
+    public Note getMergeRequestNote(Object projectIdOrPath, Long mergeRequestIid, Long noteId)
+            throws RelevantException {
         Response response = get(
                 Response.Status.OK,
                 getDefaultPerPageParam(),
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
+                "merge_requests",
+                mergeRequestIid,
                 "notes",
                 noteId);
         return (response.readEntity(Note.class));
-    }
-
-    /**
-     * Create a issues's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/notes/:note_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance @param
-     *                        projectIdOrPath the project ID to create the issues for
-     * @param issueIid        the issue IID to create the notes for
-     * @param body            the content of note
-     * @return the created Note instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Note createIssueNote(Object projectIdOrPath, Long issueIid, String body) throws RelevantException {
-        return (createIssueNote(projectIdOrPath, issueIid, body, null, null));
-    }
-
-    /**
-     * Create a issues's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/notes/:note_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the issue IID to create the notes for
-     * @param body            the content of note
-     * @param createdAt       the created time of note
-     * @return the created Note instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Note createIssueNote(Object projectIdOrPath, Long issueIid, String body, Date createdAt)
-            throws RelevantException {
-        return (createIssueNote(projectIdOrPath, issueIid, body, null, null));
-    }
-
-    /**
-     * Create a issues's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/notes/:note_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the issue IID to create the notes for
-     * @param body            the content of note
-     * @param createdAt       the created time of note
-     * @param internal        whether the note shall be marked 'internal'
-     * @return the created Note instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Note createIssueNote(Object projectIdOrPath, Long issueIid, String body, Date createdAt, Boolean internal)
-            throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("body", body, true).withParam("created_at", createdAt)
-                .withParam("internal", internal);
-        ;
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "notes");
-        return (response.readEntity(Note.class));
-    }
-
-    /**
-     * Update the specified issues's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid/notes/:note_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the issue IID to update the notes for
-     * @param noteId          the ID of the node to update
-     * @param body            the update content for the Note
-     * @return the modified Note instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Note updateIssueNote(Object projectIdOrPath, Long issueIid, Long noteId, String body)
-            throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("body", body, true);
-        Response response = put(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "notes",
-                noteId);
-        return (response.readEntity(Note.class));
-    }
-
-    /**
-     * Delete the specified issues's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/issues/:issue_iid/notes/:note_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the issue IID to delete the notes for
-     * @param noteId          the ID of the node to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteIssueNote(Object projectIdOrPath, Long issueIid, Long noteId) throws RelevantException {
-
-        if (issueIid == null) {
-            throw new RuntimeException("issueIid cannot be null");
-        }
-
-        if (noteId == null) {
-            throw new RuntimeException("noteId cannot be null");
-        }
-
-        delete(
-                Response.Status.NO_CONTENT,
-                getDefaultPerPageParam(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "notes",
-                noteId);
     }
 
     /**
@@ -397,23 +687,6 @@ public class NotesApi extends AbstractApi {
     }
 
     /**
-     * Gets a Stream of all notes for a single merge request
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/notes</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the issue ID to get the notes for
-     * @return a Stream of the merge request's notes
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Note> getMergeRequestNotesStream(Object projectIdOrPath, Long mergeRequestIid)
-            throws RelevantException {
-        return (getMergeRequestNotes(projectIdOrPath, mergeRequestIid, null, null, getDefaultPerPage()).stream());
-    }
-
-    /**
      * Get a Pager of all notes for a single merge request
      *
      * <pre>
@@ -442,6 +715,23 @@ public class NotesApi extends AbstractApi {
     }
 
     /**
+     * Gets a Stream of all notes for a single merge request
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/notes</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the issue ID to get the notes for
+     * @return a Stream of the merge request's notes
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Note> getMergeRequestNotesStream(Object projectIdOrPath, Long mergeRequestIid)
+            throws RelevantException {
+        return (getMergeRequestNotes(projectIdOrPath, mergeRequestIid, null, null, getDefaultPerPage()).stream());
+    }
+
+    /**
      * Gets a Stream of all notes for a single merge request.
      *
      * <pre>
@@ -462,323 +752,6 @@ public class NotesApi extends AbstractApi {
             Note.OrderBy orderBy) throws RelevantException {
         return (getMergeRequestNotes(projectIdOrPath, mergeRequestIid, sortOrder, orderBy, getDefaultPerPage())
                 .stream());
-    }
-
-    /**
-     * Get the specified merge request's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/merge_requests/:merge_request_iid/notes/:note_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the merge request IID to get the notes for
-     * @param noteId          the ID of the Note to get
-     * @return a Note instance for the specified IDs
-     * @throws RelevantException if any exception occurs
-     */
-    public Note getMergeRequestNote(Object projectIdOrPath, Long mergeRequestIid, Long noteId)
-            throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getDefaultPerPageParam(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "notes",
-                noteId);
-        return (response.readEntity(Note.class));
-    }
-
-    /**
-     * Create a merge request's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/notes/:note_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the merge request IID to create the notes for
-     * @param body            the content of note
-     * @param createdAt       date the discussion was created (requires admin or project/group owner rights) (Optional)
-     * @param internal        the internal value
-     * @return the created Note instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Note createMergeRequestNote(
-            Object projectIdOrPath,
-            Long mergeRequestIid,
-            String body,
-            Date createdAt,
-            Boolean internal) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("body", body, true).withParam("internal", internal);
-        if (createdAt != null) {
-            formData.withParam("created_at", ISO8601.toString(createdAt));
-        }
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "notes");
-        return (response.readEntity(Note.class));
-    }
-
-    /**
-     * Create a merge request's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/merge_requests/:merge_request_iid/notes/:note_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the merge request IID to create the notes for
-     * @param body            the content of note
-     * @return the created Note instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Note createMergeRequestNote(Object projectIdOrPath, Long mergeRequestIid, String body)
-            throws RelevantException {
-        return createMergeRequestNote(projectIdOrPath, mergeRequestIid, body, null, false);
-    }
-
-    /**
-     * Update the specified merge request's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/merge_requests/:merge_request_iid/notes/:note_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the merge request IID to update the notes for
-     * @param noteId          the ID of the node to update
-     * @param body            the update content for the Note
-     * @return the modified Note instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Note updateMergeRequestNote(Object projectIdOrPath, Long mergeRequestIid, Long noteId, String body)
-            throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("body", body, true);
-        Response response = put(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "notes",
-                noteId);
-        return (response.readEntity(Note.class));
-    }
-
-    /**
-     * Delete the specified merge request's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/merge_requests/:merge_request_iid/notes/:note_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param mergeRequestIid the merge request IID to delete the notes for
-     * @param noteId          the ID of the node to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteMergeRequestNote(Object projectIdOrPath, Long mergeRequestIid, Long noteId)
-            throws RelevantException {
-
-        if (mergeRequestIid == null) {
-            throw new RuntimeException("mergeRequestIid cannot be null");
-        }
-
-        if (noteId == null) {
-            throw new RuntimeException("noteId cannot be null");
-        }
-
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "merge_requests",
-                mergeRequestIid,
-                "notes",
-                noteId);
-    }
-
-    /**
-     * Get a list of the epics's notes.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/epics/:epic_id/notes</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param epicId        the epic ID (not the IID!) to get the notes for
-     * @return a list of the epics's notes
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Note> getEpicNotes(Object groupIdOrPath, Long epicId) throws RelevantException {
-        return (getEpicNotes(groupIdOrPath, epicId, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of the epic's notes using the specified page and per page settings.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/epics/:epic_id/notes</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param epicId        the epic ID (not the IID!) to get the notes for
-     * @param page          the page to get
-     * @param perPage       the number of notes per page
-     * @return the list of notes in the specified range
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Note> getEpicNotes(Object groupIdOrPath, Long epicId, int page, int perPage) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "epics",
-                epicId,
-                "notes");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a Pager of epics's notes.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/epics/:epic_id/notes</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param epicId        the epic ID (not the IID!) to get the notes for
-     * @param itemsPerPage  the number of notes per page
-     * @return the list of notes in the specified range
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Note> getEpicNotes(Object groupIdOrPath, Long epicId, int itemsPerPage) throws RelevantException {
-        return (new Pager<Note>(this, Note.class, itemsPerPage, null, "groups", getGroupIdOrPath(groupIdOrPath),
-                "epics", epicId, "notes"));
-    }
-
-    /**
-     * Get a Stream of the epics's notes.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/epics/:epic_id/notes</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param epicId        the epic ID (not the IID!) to get the notes for
-     * @return a Stream of the epics's notes
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Note> getEpicNotesStream(Object groupIdOrPath, Long epicId) throws RelevantException {
-        return (getEpicNotes(groupIdOrPath, epicId, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get the specified epics's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/epics/:epic_id/notes/:note_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param epicId        the epic ID (not the IID!) to get the notes for
-     * @param noteId        the ID of the Note to get
-     * @return a Note instance for the specified IDs
-     * @throws RelevantException if any exception occurs
-     */
-    public Note getEpicNote(Object groupIdOrPath, Long epicId, Long noteId) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getDefaultPerPageParam(),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "epics",
-                epicId,
-                "notes",
-                noteId);
-        return (response.readEntity(Note.class));
-    }
-
-    /**
-     * Create a epics's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/epics/:epic_id/notes/:note_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance @param groupIdOrPath
-     *                      the group ID to create the epics for
-     * @param epicId        the epic ID (not the IID!) to create the notes for
-     * @param body          the content of note
-     * @return the created Note instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Note createEpicNote(Object groupIdOrPath, Long epicId, String body) throws RelevantException {
-        return (createEpicNote(groupIdOrPath, epicId, body, null, null));
-    }
-
-    /**
-     * Create a epics's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/epics/:epic_id/notes/:note_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param epicId        the epic ID (not the IID!) to create the notes for
-     * @param body          the content of note
-     * @param createdAt     the created time of note
-     * @return the created Note instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Note createEpicNote(Object groupIdOrPath, Long epicId, String body, Date createdAt)
-            throws RelevantException {
-        return (createEpicNote(groupIdOrPath, epicId, body, null, null));
-    }
-
-    /**
-     * Create a epics's note.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /groups/:id/epics/:epic_id/notes/:note_id</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param epicId        the epic ID (not the IID!) to create the notes for
-     * @param body          the content of note
-     * @param createdAt     the created time of note
-     * @param internal      whether the note shall be marked 'internal'
-     * @return the created Note instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Note createEpicNote(Object groupIdOrPath, Long epicId, String body, Date createdAt, Boolean internal)
-            throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("body", body, true).withParam("created_at", createdAt)
-                .withParam("internal", internal);
-        ;
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "epics",
-                epicId,
-                "notes");
-        return (response.readEntity(Note.class));
     }
 
     /**
@@ -811,36 +784,63 @@ public class NotesApi extends AbstractApi {
     }
 
     /**
-     * Delete the specified epics's note.
+     * Update the specified issues's note.
      *
      * <pre>
-     * <code>GitLab Endpoint: DELETE /groups/:id/epics/:epic_id/notes/:note_id</code>
+     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid/notes/:note_id</code>
      * </pre>
      *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param epicId        the epic ID (not the IID!) to delete the notes for
-     * @param noteId        the ID of the node to delete
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the issue IID to update the notes for
+     * @param noteId          the ID of the node to update
+     * @param body            the update content for the Note
+     * @return the modified Note instance
      * @throws RelevantException if any exception occurs
      */
-    public void deleteEpicNote(Object groupIdOrPath, Long epicId, Long noteId) throws RelevantException {
+    public Note updateIssueNote(Object projectIdOrPath, Long issueIid, Long noteId, String body)
+            throws RelevantException {
 
-        if (epicId == null) {
-            throw new RuntimeException("epicId cannot be null");
-        }
-
-        if (noteId == null) {
-            throw new RuntimeException("noteId cannot be null");
-        }
-
-        delete(
-                Response.Status.NO_CONTENT,
-                getDefaultPerPageParam(),
-                "groups",
-                getGroupIdOrPath(groupIdOrPath),
-                "epics",
-                epicId,
+        GitLabApiForm formData = new GitLabApiForm().withParam("body", body, true);
+        Response response = put(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
                 "notes",
                 noteId);
+        return (response.readEntity(Note.class));
+    }
+
+    /**
+     * Update the specified merge request's note.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/merge_requests/:merge_request_iid/notes/:note_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param mergeRequestIid the merge request IID to update the notes for
+     * @param noteId          the ID of the node to update
+     * @param body            the update content for the Note
+     * @return the modified Note instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Note updateMergeRequestNote(Object projectIdOrPath, Long mergeRequestIid, Long noteId, String body)
+            throws RelevantException {
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("body", body, true);
+        Response response = put(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "merge_requests",
+                mergeRequestIid,
+                "notes",
+                noteId);
+        return (response.readEntity(Note.class));
     }
 
 }

@@ -54,15 +54,6 @@ public class RuntimeDescriptor {
     }
 
     /**
-     * Returns all exact Source choices in deterministic module order.
-     *
-     * @return immutable Source descriptor list
-     */
-    public List<SourceDescriptor> sources() {
-        return sourceLookup.descriptors();
-    }
-
-    /**
      * Finds one exact Source choice by its stable descriptor identifier.
      *
      * @param id stable descriptor identifier
@@ -80,6 +71,15 @@ public class RuntimeDescriptor {
      */
     public Optional<SourceDescriptor> source(final Source source) {
         return sourceLookup.descriptor(Assert.notNull(source, "Runtime descriptor Source must not be null"));
+    }
+
+    /**
+     * Returns all exact Source choices in deterministic module order.
+     *
+     * @return immutable Source descriptor list
+     */
+    public List<SourceDescriptor> sources() {
+        return sourceLookup.descriptors();
     }
 
     /**

@@ -24,6 +24,11 @@ import org.miaixz.bus.opencv.core.Mat;
 
 /**
  * Base class for computing image hashes and comparing hash values.
+ * <p>
+ * compute() writes a hash into the supplied output matrix, and compare() interprets two hashes using the concrete
+ * algorithm's comparison metric. The inherited Algorithm wrapper manages the native algorithm handle.
+ *
+ * @author Kimi Liu
  */
 public class ImgHashBase extends Algorithm {
 
@@ -48,9 +53,21 @@ public class ImgHashBase extends Algorithm {
     }
 
     /**
-     * Computes hash of the input image.
+     * Compares two hashes using the concrete algorithm's metric.
      *
-     * @param inputArr  input image want to compute hash value
+     * @param hashOne first encoded image hash
+     * @param hashTwo second encoded image hash
+     * @return algorithm-specific comparison score; its interpretation depends on the concrete hash algorithm
+     * @throws NullPointerException if hashOne, hashTwo is null
+     */
+    public double compare(Mat hashOne, Mat hashTwo) {
+        return compare_0(nativeObj, hashOne.nativeObj, hashTwo.nativeObj);
+    }
+
+    /**
+     * Computes the input image hash into the supplied output matrix.
+     *
+     * @param inputArr  input image whose hash is computed
      * @param outputArr hash of the image
      * @throws NullPointerException if inputArr, outputArr is null
      */
@@ -59,17 +76,14 @@ public class ImgHashBase extends Algorithm {
     }
 
     /**
-     * Compare the hash value between inOne and inTwo.
+     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.ImgHashBase#compare(Mat,Mat)}.
      *
-     * @param hashOne Hash value one
-     * @param hashTwo Hash value two
-     * @return value indicate similarity between inOne and inTwo, the meaning of the value vary from algorithms to
-     *         algorithms
-     * @throws NullPointerException if hashOne, hashTwo is null
+     * @param nativeObj         native binding handle of this {@code ImgHashBase} instance
+     * @param hashOne_nativeObj native matrix or object handle for {@code hashOne}; first encoded image hash
+     * @param hashTwo_nativeObj native matrix or object handle for {@code hashTwo}; second encoded image hash
+     * @return algorithm-specific comparison score; its interpretation depends on the concrete hash algorithm
      */
-    public double compare(Mat hashOne, Mat hashTwo) {
-        return compare_0(nativeObj, hashOne.nativeObj, hashTwo.nativeObj);
-    }
+    private static native double compare_0(long nativeObj, long hashOne_nativeObj, long hashTwo_nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.img_hash.ImgHashBase#compute(Mat,Mat)}.
@@ -80,17 +94,6 @@ public class ImgHashBase extends Algorithm {
      * @param outputArr_nativeObj native matrix or object handle for {@code outputArr}; hash of the image
      */
     private static native void compute_0(long nativeObj, long inputArr_nativeObj, long outputArr_nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.ImgHashBase#compare(Mat,Mat)}.
-     *
-     * @param nativeObj         native binding handle of this {@code ImgHashBase} instance
-     * @param hashOne_nativeObj native matrix or object handle for {@code hashOne}; Hash value one
-     * @param hashTwo_nativeObj native matrix or object handle for {@code hashTwo}; Hash value two
-     * @return value indicate similarity between inOne and inTwo, the meaning of the value vary from algorithms to
-     *         algorithms
-     */
-    private static native double compare_0(long nativeObj, long hashOne_nativeObj, long hashTwo_nativeObj);
 
     /**
      * Deletes the native {@code ImgHashBase} binding handle. This compatibility declaration is retained in addition to

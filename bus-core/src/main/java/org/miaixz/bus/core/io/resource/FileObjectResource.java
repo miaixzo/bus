@@ -55,15 +55,6 @@ public class FileObjectResource implements Resource {
     }
 
     /**
-     * Retrieves the original {@link FileObject} instance.
-     *
-     * @return The wrapped {@link FileObject}.
-     */
-    public FileObject getFileObject() {
-        return this.fileObject;
-    }
-
-    /**
      * Returns the name of the file object.
      *
      * @return The name of the file.
@@ -71,6 +62,40 @@ public class FileObjectResource implements Resource {
     @Override
     public String getName() {
         return this.fileObject.getName();
+    }
+
+    /**
+     * Returns a buffered reader for the file object.
+     * <p>
+     * The charset parameter is ignored by the underlying {@code FileObject.openReader()} method.
+     *
+     * @param charset The character set (ignored).
+     * @return A buffered reader for reading the file.
+     */
+    @Override
+    public BufferedReader getReader(final Charset charset) {
+        try {
+            // The charset parameter is ignored by openReader(boolean ignoreEncodingErrors) in FileObject,
+            // but it's kept for consistency with the Resource interface.
+            return IoKit.toBuffered(this.fileObject.openReader(false));
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Returns an input stream for the file object.
+     *
+     * @return An input stream for reading the file.
+     * @throws InternalException If an I/O error occurs while opening the stream.
+     */
+    @Override
+    public InputStream getStream() {
+        try {
+            return this.fileObject.openInputStream();
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
     }
 
     /**
@@ -98,37 +123,12 @@ public class FileObjectResource implements Resource {
     }
 
     /**
-     * Returns an input stream for the file object.
+     * Retrieves the original {@link FileObject} instance.
      *
-     * @return An input stream for reading the file.
-     * @throws InternalException If an I/O error occurs while opening the stream.
+     * @return The wrapped {@link FileObject}.
      */
-    @Override
-    public InputStream getStream() {
-        try {
-            return this.fileObject.openInputStream();
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Returns a buffered reader for the file object.
-     * <p>
-     * The charset parameter is ignored by the underlying {@code FileObject.openReader()} method.
-     *
-     * @param charset The character set (ignored).
-     * @return A buffered reader for reading the file.
-     */
-    @Override
-    public BufferedReader getReader(final Charset charset) {
-        try {
-            // The charset parameter is ignored by openReader(boolean ignoreEncodingErrors) in FileObject,
-            // but it's kept for consistency with the Resource interface.
-            return IoKit.toBuffered(this.fileObject.openReader(false));
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
+    public FileObject getFileObject() {
+        return this.fileObject;
     }
 
 }

@@ -101,225 +101,6 @@ public class IDWithIssuer {
     }
 
     /**
-     * Creates an {@code IDWithIssuer} instance from {@link Attributes} containing the ID and Issuer of Patient ID
-     * Sequence.
-     *
-     * @param attrs        The {@link Attributes} to extract information from.
-     * @param idTag        The tag for the identifier (e.g., {@link Tag#PatientID}).
-     * @param issuerSeqTag The tag for the Issuer of Patient ID Sequence (e.g., {@link Tag#IssuerOfPatientID}).
-     * @return An {@code IDWithIssuer} instance, or {@code null} if the ID is not found.
-     */
-    public static IDWithIssuer valueOf(Attributes attrs, int idTag, int issuerSeqTag) {
-        String id = attrs.getString(idTag);
-        if (id == null)
-            return null;
-
-        return new IDWithIssuer(id, Issuer.valueOf(attrs.getNestedDataset(issuerSeqTag)));
-    }
-
-    /**
-     * Creates an {@code IDWithIssuer} instance representing a Patient ID from the given {@link Attributes}. This method
-     * extracts Patient ID (0010,0020), Issuer of Patient ID (0010,0021), Type of Patient ID (0008,0005), and Identifier
-     * Type Code (0040,0032) from the attributes.
-     *
-     * @param attrs The {@link Attributes} to extract patient ID information from.
-     * @return An {@code IDWithIssuer} instance for the Patient ID, or {@code null} if Patient ID is not found.
-     */
-    public static IDWithIssuer pidOf(Attributes attrs) {
-        String id = attrs.getString(Tag.PatientID);
-        if (id == null)
-            return null;
-
-        IDWithIssuer result = new IDWithIssuer(id, Issuer.fromIssuerOfPatientID(attrs));
-        result.setTypeOfPatientID(attrs.getString(Tag.TypeOfPatientID));
-        result.setIdentifierTypeCode(identifierTypeCodeOf(attrs));
-        return result;
-    }
-
-    /**
-     * Extracts the Identifier Type Code (0040,0032) from the Issuer of Patient ID Qualifiers Sequence (0040,0033).
-     *
-     * @param attrs The {@link Attributes} containing the sequence.
-     * @return The Identifier Type Code string, or {@code null} if not found.
-     */
-    private static String identifierTypeCodeOf(Attributes attrs) {
-        Attributes qualifiers = attrs.getNestedDataset(Tag.IssuerOfPatientIDQualifiersSequence);
-        return qualifiers != null ? qualifiers.getString(Tag.IdentifierTypeCode) : null;
-    }
-
-    /**
-     * Retrieves all Patient IDs (including Other Patient IDs) from the given {@link Attributes}.
-     *
-     * @param attrs The {@link Attributes} to extract patient IDs from.
-     * @return A {@link Set} of {@code IDWithIssuer} objects representing all patient IDs.
-     */
-    public static Set<IDWithIssuer> pidsOf(Attributes attrs) {
-        IDWithIssuer pid = IDWithIssuer.pidOf(attrs);
-        Sequence opidseq = attrs.getSequence(Tag.OtherPatientIDsSequence);
-        if (opidseq == null || opidseq.isEmpty())
-            if (pid == null)
-                return Collections.emptySet();
-            else
-                return Collections.singleton(pid);
-
-        Set<IDWithIssuer> pids = new LinkedHashSet<>((1 + opidseq.size()) << 1);
-        if (pid != null)
-            pids.add(pid);
-        for (Attributes item : opidseq)
-            addTo(IDWithIssuer.pidOf(item), pids);
-        return pids;
-    }
-
-    /**
-     * Retrieves Other Patient IDs from the given {@link Attributes}.
-     *
-     * @param attrs The {@link Attributes} to extract other patient IDs from.
-     * @return A {@link Set} of {@code IDWithIssuer} objects representing other patient IDs.
-     */
-    public static Set<IDWithIssuer> opidsOf(Attributes attrs) {
-        Sequence opidseq = attrs.getSequence(Tag.OtherPatientIDsSequence);
-        if (opidseq == null || opidseq.isEmpty())
-            return Collections.emptySet();
-
-        Set<IDWithIssuer> pids = new LinkedHashSet<>((opidseq.size()) << 1);
-        for (Attributes item : opidseq)
-            addTo(IDWithIssuer.pidOf(item), pids);
-        return pids;
-    }
-
-    /**
-     * Adds an {@code IDWithIssuer} to a set, handling potential duplicates and qualification. If a less qualified
-     * matching ID already exists in the set, it is replaced by the more qualified one.
-     *
-     * @param pid  The {@code IDWithIssuer} to add.
-     * @param pids The {@link Set} to add to.
-     */
-    private static void addTo(IDWithIssuer pid, Set<IDWithIssuer> pids) {
-        if (pid == null)
-            return;
-
-        for (Iterator<IDWithIssuer> itr = pids.iterator(); itr.hasNext();) {
-            IDWithIssuer next = itr.next();
-            if (next.matches(pid, true, false)) {
-                // replace existing matching pid if it is lesser qualified
-                if (pid.issuer != null && (next.issuer == null || next.issuer.isLesserQualifiedThan(pid.issuer)))
-                    itr.remove();
-                else
-                    return;
-            }
-        }
-        pids.add(pid);
-    }
-
-    /**
-     * Returns a new {@code IDWithIssuer} instance with the same ID but without any issuer information.
-     *
-     * @return A new {@code IDWithIssuer} instance.
-     */
-    public IDWithIssuer withoutIssuer() {
-        return issuer == null ? this : new IDWithIssuer(id, (Issuer) null);
-    }
-
-    /**
-     * Returns the identifier string.
-     *
-     * @return The ID string.
-     */
-    public String getID() {
-        return id;
-    }
-
-    /**
-     * Returns the Type of Patient ID (0008,0005).
-     *
-     * @return The Type of Patient ID string, or {@code null}.
-     */
-    public String getTypeOfPatientID() {
-        return typeOfPatientID;
-    }
-
-    /**
-     * Sets the Type of Patient ID (0008,0005).
-     *
-     * @param typeOfPatientID The Type of Patient ID string to set.
-     */
-    public void setTypeOfPatientID(String typeOfPatientID) {
-        this.typeOfPatientID = typeOfPatientID;
-    }
-
-    /**
-     * Returns the Identifier Type Code (0040,0032).
-     *
-     * @return The Identifier Type Code string, or {@code null}.
-     */
-    public String getIdentifierTypeCode() {
-        return identifierTypeCode;
-    }
-
-    /**
-     * Sets the Identifier Type Code (0040,0032).
-     *
-     * @param identifierTypeCode The Identifier Type Code string to set.
-     */
-    public void setIdentifierTypeCode(String identifierTypeCode) {
-        this.identifierTypeCode = identifierTypeCode;
-    }
-
-    /**
-     * Returns the {@link Issuer} of this identifier.
-     *
-     * @return The {@link Issuer} object, or {@code null}.
-     */
-    public Issuer getIssuer() {
-        return issuer;
-    }
-
-    /**
-     * Sets the {@link Issuer} of this identifier.
-     *
-     * @param issuer The {@link Issuer} object to set.
-     */
-    public void setIssuer(Issuer issuer) {
-        this.issuer = issuer;
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        if (issuer == null && identifierTypeCode == null)
-            return HL7Separator.escapeAll(id);
-
-        StringBuilder sb = new StringBuilder(HL7Separator.escapeAll(id));
-        sb.append("^^^");
-        if (issuer != null)
-            sb.append(issuer.toString(Symbol.C_AND));
-        if (identifierTypeCode != null)
-            sb.append(Symbol.C_CARET).append(HL7Separator.escapeAll(identifierTypeCode));
-        return sb.toString();
-    }
-
-    /**
-     * Returns the hash code.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public int hashCode() {
-        int result = id.hashCode();
-        if (typeOfPatientID != null)
-            result += typeOfPatientID.hashCode() * 31;
-        if (identifierTypeCode != null)
-            result += identifierTypeCode.hashCode() * 31;
-        if (issuer != null)
-            result += issuer.hashCode() * 31;
-        return result;
-    }
-
-    /**
      * Compares this instance with another object for equality.
      *
      * @param object the object.
@@ -334,35 +115,6 @@ public class IDWithIssuer {
         return (Objects.equals(id, other.getID())) && (Objects.equals(typeOfPatientID, other.getTypeOfPatientID()))
                 && (Objects.equals(identifierTypeCode, other.getIdentifierTypeCode()))
                 && (Objects.equals(issuer, other.issuer));
-    }
-
-    /**
-     * Tests if this ID equals another ID and this issuer matches the other issuer. If this ID equals the other ID but
-     * only this or the other is qualified by an issuer, the test fails.
-     *
-     * @param other The {@code IDWithIssuer} to compare.
-     * @return {@code true} if this ID equals the other ID and this issuer matches the other issuer, otherwise
-     *         {@code false}.
-     */
-    public boolean matches(IDWithIssuer other) {
-        return matches(other, false, false);
-    }
-
-    /**
-     * Tests if this ID equals another ID and this issuer matches the other issuer. If this ID equals the other ID but
-     * only this or the other is qualified by an issuer, the test returns the value passed by parameter
-     * {@code matchNoIssuer}.
-     *
-     * @param other             The {@code IDWithIssuer} to compare.
-     * @param matchNoIssuer     Value returned if only this or the other is qualified by an issuer.
-     * @param matchOnNoMismatch Value returned if the issuer of this and the other includes different types of
-     *                          identifiers.
-     * @return {@code true} if this ID equals the other ID and this issuer matches the other issuer, otherwise
-     *         {@code false}.
-     */
-    public boolean matches(IDWithIssuer other, boolean matchNoIssuer, boolean matchOnNoMismatch) {
-        return id.equals(other.id) && (issuer == null ? (other.issuer == null || matchNoIssuer)
-                : issuer.matches(other.issuer, matchNoIssuer, matchOnNoMismatch));
     }
 
     /**
@@ -396,6 +148,254 @@ public class IDWithIssuer {
             item.setString(Tag.IdentifierTypeCode, VR.CS, identifierTypeCode);
         }
         return attrs;
+    }
+
+    /**
+     * Returns the identifier string.
+     *
+     * @return The ID string.
+     */
+    public String getID() {
+        return id;
+    }
+
+    /**
+     * Returns the Identifier Type Code (0040,0032).
+     *
+     * @return The Identifier Type Code string, or {@code null}.
+     */
+    public String getIdentifierTypeCode() {
+        return identifierTypeCode;
+    }
+
+    /**
+     * Returns the {@link Issuer} of this identifier.
+     *
+     * @return The {@link Issuer} object, or {@code null}.
+     */
+    public Issuer getIssuer() {
+        return issuer;
+    }
+
+    /**
+     * Returns the Type of Patient ID (0008,0005).
+     *
+     * @return The Type of Patient ID string, or {@code null}.
+     */
+    public String getTypeOfPatientID() {
+        return typeOfPatientID;
+    }
+
+    /**
+     * Returns the hash code.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public int hashCode() {
+        int result = id.hashCode();
+        if (typeOfPatientID != null)
+            result += typeOfPatientID.hashCode() * 31;
+        if (identifierTypeCode != null)
+            result += identifierTypeCode.hashCode() * 31;
+        if (issuer != null)
+            result += issuer.hashCode() * 31;
+        return result;
+    }
+
+    /**
+     * Tests if this ID equals another ID and this issuer matches the other issuer. If this ID equals the other ID but
+     * only this or the other is qualified by an issuer, the test fails.
+     *
+     * @param other The {@code IDWithIssuer} to compare.
+     * @return {@code true} if this ID equals the other ID and this issuer matches the other issuer, otherwise
+     *         {@code false}.
+     */
+    public boolean matches(IDWithIssuer other) {
+        return matches(other, false, false);
+    }
+
+    /**
+     * Tests if this ID equals another ID and this issuer matches the other issuer. If this ID equals the other ID but
+     * only this or the other is qualified by an issuer, the test returns the value passed by parameter
+     * {@code matchNoIssuer}.
+     *
+     * @param other             The {@code IDWithIssuer} to compare.
+     * @param matchNoIssuer     Value returned if only this or the other is qualified by an issuer.
+     * @param matchOnNoMismatch Value returned if the issuer of this and the other includes different types of
+     *                          identifiers.
+     * @return {@code true} if this ID equals the other ID and this issuer matches the other issuer, otherwise
+     *         {@code false}.
+     */
+    public boolean matches(IDWithIssuer other, boolean matchNoIssuer, boolean matchOnNoMismatch) {
+        return id.equals(other.id) && (issuer == null ? (other.issuer == null || matchNoIssuer)
+                : issuer.matches(other.issuer, matchNoIssuer, matchOnNoMismatch));
+    }
+
+    /**
+     * Retrieves Other Patient IDs from the given {@link Attributes}.
+     *
+     * @param attrs The {@link Attributes} to extract other patient IDs from.
+     * @return A {@link Set} of {@code IDWithIssuer} objects representing other patient IDs.
+     */
+    public static Set<IDWithIssuer> opidsOf(Attributes attrs) {
+        Sequence opidseq = attrs.getSequence(Tag.OtherPatientIDsSequence);
+        if (opidseq == null || opidseq.isEmpty())
+            return Collections.emptySet();
+
+        Set<IDWithIssuer> pids = new LinkedHashSet<>((opidseq.size()) << 1);
+        for (Attributes item : opidseq)
+            addTo(IDWithIssuer.pidOf(item), pids);
+        return pids;
+    }
+
+    /**
+     * Creates an {@code IDWithIssuer} instance representing a Patient ID from the given {@link Attributes}. This method
+     * extracts Patient ID (0010,0020), Issuer of Patient ID (0010,0021), Type of Patient ID (0008,0005), and Identifier
+     * Type Code (0040,0032) from the attributes.
+     *
+     * @param attrs The {@link Attributes} to extract patient ID information from.
+     * @return An {@code IDWithIssuer} instance for the Patient ID, or {@code null} if Patient ID is not found.
+     */
+    public static IDWithIssuer pidOf(Attributes attrs) {
+        String id = attrs.getString(Tag.PatientID);
+        if (id == null)
+            return null;
+
+        IDWithIssuer result = new IDWithIssuer(id, Issuer.fromIssuerOfPatientID(attrs));
+        result.setTypeOfPatientID(attrs.getString(Tag.TypeOfPatientID));
+        result.setIdentifierTypeCode(identifierTypeCodeOf(attrs));
+        return result;
+    }
+
+    /**
+     * Retrieves all Patient IDs (including Other Patient IDs) from the given {@link Attributes}.
+     *
+     * @param attrs The {@link Attributes} to extract patient IDs from.
+     * @return A {@link Set} of {@code IDWithIssuer} objects representing all patient IDs.
+     */
+    public static Set<IDWithIssuer> pidsOf(Attributes attrs) {
+        IDWithIssuer pid = IDWithIssuer.pidOf(attrs);
+        Sequence opidseq = attrs.getSequence(Tag.OtherPatientIDsSequence);
+        if (opidseq == null || opidseq.isEmpty())
+            if (pid == null)
+                return Collections.emptySet();
+            else
+                return Collections.singleton(pid);
+
+        Set<IDWithIssuer> pids = new LinkedHashSet<>((1 + opidseq.size()) << 1);
+        if (pid != null)
+            pids.add(pid);
+        for (Attributes item : opidseq)
+            addTo(IDWithIssuer.pidOf(item), pids);
+        return pids;
+    }
+
+    /**
+     * Sets the Identifier Type Code (0040,0032).
+     *
+     * @param identifierTypeCode The Identifier Type Code string to set.
+     */
+    public void setIdentifierTypeCode(String identifierTypeCode) {
+        this.identifierTypeCode = identifierTypeCode;
+    }
+
+    /**
+     * Sets the {@link Issuer} of this identifier.
+     *
+     * @param issuer The {@link Issuer} object to set.
+     */
+    public void setIssuer(Issuer issuer) {
+        this.issuer = issuer;
+    }
+
+    /**
+     * Sets the Type of Patient ID (0008,0005).
+     *
+     * @param typeOfPatientID The Type of Patient ID string to set.
+     */
+    public void setTypeOfPatientID(String typeOfPatientID) {
+        this.typeOfPatientID = typeOfPatientID;
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    @Override
+    public String toString() {
+        if (issuer == null && identifierTypeCode == null)
+            return HL7Separator.escapeAll(id);
+
+        StringBuilder sb = new StringBuilder(HL7Separator.escapeAll(id));
+        sb.append("^^^");
+        if (issuer != null)
+            sb.append(issuer.toString(Symbol.C_AND));
+        if (identifierTypeCode != null)
+            sb.append(Symbol.C_CARET).append(HL7Separator.escapeAll(identifierTypeCode));
+        return sb.toString();
+    }
+
+    /**
+     * Creates an {@code IDWithIssuer} instance from {@link Attributes} containing the ID and Issuer of Patient ID
+     * Sequence.
+     *
+     * @param attrs        The {@link Attributes} to extract information from.
+     * @param idTag        The tag for the identifier (e.g., {@link Tag#PatientID}).
+     * @param issuerSeqTag The tag for the Issuer of Patient ID Sequence (e.g., {@link Tag#IssuerOfPatientID}).
+     * @return An {@code IDWithIssuer} instance, or {@code null} if the ID is not found.
+     */
+    public static IDWithIssuer valueOf(Attributes attrs, int idTag, int issuerSeqTag) {
+        String id = attrs.getString(idTag);
+        if (id == null)
+            return null;
+
+        return new IDWithIssuer(id, Issuer.valueOf(attrs.getNestedDataset(issuerSeqTag)));
+    }
+
+    /**
+     * Returns a new {@code IDWithIssuer} instance with the same ID but without any issuer information.
+     *
+     * @return A new {@code IDWithIssuer} instance.
+     */
+    public IDWithIssuer withoutIssuer() {
+        return issuer == null ? this : new IDWithIssuer(id, (Issuer) null);
+    }
+
+    /**
+     * Adds an {@code IDWithIssuer} to a set, handling potential duplicates and qualification. If a less qualified
+     * matching ID already exists in the set, it is replaced by the more qualified one.
+     *
+     * @param pid  The {@code IDWithIssuer} to add.
+     * @param pids The {@link Set} to add to.
+     */
+    private static void addTo(IDWithIssuer pid, Set<IDWithIssuer> pids) {
+        if (pid == null)
+            return;
+
+        for (Iterator<IDWithIssuer> itr = pids.iterator(); itr.hasNext();) {
+            IDWithIssuer next = itr.next();
+            if (next.matches(pid, true, false)) {
+                // replace existing matching pid if it is lesser qualified
+                if (pid.issuer != null && (next.issuer == null || next.issuer.isLesserQualifiedThan(pid.issuer)))
+                    itr.remove();
+                else
+                    return;
+            }
+        }
+        pids.add(pid);
+    }
+
+    /**
+     * Extracts the Identifier Type Code (0040,0032) from the Issuer of Patient ID Qualifiers Sequence (0040,0033).
+     *
+     * @param attrs The {@link Attributes} containing the sequence.
+     * @return The Identifier Type Code string, or {@code null} if not found.
+     */
+    private static String identifierTypeCodeOf(Attributes attrs) {
+        Attributes qualifiers = attrs.getNestedDataset(Tag.IssuerOfPatientIDQualifiersSequence);
+        return qualifiers != null ? qualifiers.getString(Tag.IdentifierTypeCode) : null;
     }
 
 }

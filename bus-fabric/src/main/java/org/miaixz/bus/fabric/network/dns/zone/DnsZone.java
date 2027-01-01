@@ -143,14 +143,68 @@ public class DnsZone {
     }
 
     /**
-     * Creates an override zone.
+     * Creates a blocking zone.
      *
-     * @param origin  canonical zone origin
-     * @param records resource records
-     * @return override zone
+     * @param origin canonical zone origin
+     * @return blocking zone
      */
-    public static DnsZone override(final String origin, final List<DnsRecord> records) {
-        return new DnsZone(origin, DnsZoneMode.OVERRIDE, records);
+    public static DnsZone block(final String origin) {
+        return new DnsZone(origin, DnsZoneMode.BLOCK, List.of());
+    }
+
+    /**
+     * Returns CNAME records for a name.
+     *
+     * @param name        owner name
+     * @param recordClass query class code
+     * @return matching CNAME records
+     */
+    public List<DnsRecord> cnameRecords(final String name, final int recordClass) {
+        return records(name, DnsRecordType.CNAME.code(), recordClass);
+    }
+
+    /**
+     * Returns whether a name belongs to this zone.
+     *
+     * @param name candidate owner name
+     * @return true when the name lies at or below the origin
+     */
+    public boolean contains(final String name) {
+        return DnsName.inZone(name, origin);
+    }
+
+    /**
+     * Finds the nearest DNAME record covering a descendant query name.
+     *
+     * @param name        query owner name
+     * @param recordClass query class code
+     * @return nearest DNAME record, or {@code null}
+     */
+    public DnsRecord coveringDname(final String name, final int recordClass) {
+        final String normalized = DnsName.normalize(name);
+        final String[] labels = DnsName.labels(normalized);
+        for (int index = 1; index < labels.length; index++) {
+            final String owner = DnsName.fromLabels(labels, index, labels.length);
+            if (!contains(owner) || owner.equals(normalized)) {
+                continue;
+            }
+            final List<DnsRecord> records = dnameRecords(owner, recordClass);
+            if (!records.isEmpty()) {
+                return records.getFirst();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns DNAME records for a name.
+     *
+     * @param name        owner name
+     * @param recordClass query class code
+     * @return matching DNAME records
+     */
+    public List<DnsRecord> dnameRecords(final String name, final int recordClass) {
+        return records(name, DnsRecordType.DNAME.code(), recordClass);
     }
 
     /**
@@ -165,158 +219,13 @@ public class DnsZone {
     }
 
     /**
-     * Creates a stub zone.
+     * Returns whether the zone contains any record at a name.
      *
-     * @param origin    canonical zone origin
-     * @param upstreams zone-specific upstream DNS servers
-     * @return stub zone
+     * @param name owner name
+     * @return true when at least one record exists for the name
      */
-    public static DnsZone stub(final String origin, final List<DnsUpstream> upstreams) {
-        return new DnsZone(origin, DnsZoneMode.STUB, List.of(), upstreams);
-    }
-
-    /**
-     * Creates a blocking zone.
-     *
-     * @param origin canonical zone origin
-     * @return blocking zone
-     */
-    public static DnsZone block(final String origin) {
-        return new DnsZone(origin, DnsZoneMode.BLOCK, List.of());
-    }
-
-    /**
-     * Validates and copies zone-specific upstreams.
-     *
-     * @param upstreams source upstreams
-     * @return immutable upstreams
-     */
-    private static List<DnsUpstream> immutableUpstreams(final List<DnsUpstream> upstreams) {
-        if (upstreams == null) {
-            throw new ValidateException("DNS zone upstreams must not be null");
-        }
-        for (final DnsUpstream upstream : upstreams) {
-            if (upstream == null) {
-                throw new ValidateException("DNS zone upstreams must not contain null");
-            }
-        }
-        return List.copyOf(upstreams);
-    }
-
-    /**
-     * Builds the owner-name index.
-     *
-     * @param records records to index
-     * @return immutable owner-name index
-     */
-    private static Map<String, List<DnsRecord>> indexRecords(final List<DnsRecord> records) {
-        final HashMap<String, List<DnsRecord>> mutable = new HashMap<>();
-        for (final DnsRecord record : records) {
-            mutable.computeIfAbsent(record.name(), ignored -> new ArrayList<>()).add(record);
-        }
-        final HashMap<String, List<DnsRecord>> immutable = new HashMap<>();
-        for (final Map.Entry<String, List<DnsRecord>> entry : mutable.entrySet()) {
-            immutable.put(entry.getKey(), List.copyOf(entry.getValue()));
-        }
-        return Map.copyOf(immutable);
-    }
-
-    /**
-     * Rewrites record owner names for wildcard expansion.
-     *
-     * @param records source records
-     * @param owner   replacement owner name
-     * @return records with rewritten owner names
-     */
-    private static List<DnsRecord> rewriteOwner(final List<DnsRecord> records, final String owner) {
-        final ArrayList<DnsRecord> rewritten = new ArrayList<>(records.size());
-        for (final DnsRecord record : records) {
-            rewritten.add(record.withName(owner));
-        }
-        return List.copyOf(rewritten);
-    }
-
-    /**
-     * Returns whether an owner that contains CNAME has disallowed companion records.
-     *
-     * @param named records sharing one owner name
-     * @return true when a non-CNAME companion is not DNSSEC metadata allowed at the same owner
-     */
-    private static boolean containsNonCnameCompanion(final List<DnsRecord> named) {
-        for (final DnsRecord record : named) {
-            if (record.typeCode() != DnsRecordType.CNAME.code() && !sameOwnerDnssecMetadata(record)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns whether a record type may coexist with CNAME at the same owner.
-     *
-     * @param record record being inspected
-     * @return true when the record is DNSSEC metadata tied to the same owner name
-     */
-    private static boolean sameOwnerDnssecMetadata(final DnsRecord record) {
-        final int typeCode = record.typeCode();
-        return typeCode == DnsRecordType.RRSIG.code() || typeCode == DnsRecordType.NSEC.code()
-                || typeCode == DnsRecordType.NSEC3.code();
-    }
-
-    /**
-     * Requires RRSIG coverage for each non-RRSIG RRSet at one owner name.
-     *
-     * @param owner owner name being validated
-     * @param named records sharing the owner name
-     */
-    private static void validateDnssecCoverage(final String owner, final List<DnsRecord> named) {
-        for (final DnsRecord record : named) {
-            if (record.typeCode() != DnsRecordType.RRSIG.code()
-                    && !hasCoveringRrsig(named, record.typeCode(), record.recordClass())) {
-                throw new ValidateException("DNSSEC signed zone RRSet lacks RRSIG coverage: " + owner);
-            }
-        }
-    }
-
-    /**
-     * Returns whether one owner name has an RRSIG covering a type and class.
-     *
-     * @param named       records sharing one owner name
-     * @param typeCode    covered type code
-     * @param recordClass covered record class
-     * @return true when a matching RRSIG exists
-     */
-    private static boolean hasCoveringRrsig(final List<DnsRecord> named, final int typeCode, final int recordClass) {
-        for (final DnsRecord record : named) {
-            if (record.typeCode() == DnsRecordType.RRSIG.code() && record.recordClass() == recordClass
-                    && rrsigTypeCovered(record) == typeCode) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Reads the covered type from RRSIG RDATA.
-     *
-     * @param record RRSIG record
-     * @return covered DNS type code
-     */
-    private static int rrsigTypeCovered(final DnsRecord record) {
-        final byte[] data = record.wireData();
-        if (data.length < Short.BYTES) {
-            throw new ValidateException("DNSSEC RRSIG record is truncated");
-        }
-        return DnsCodec.readUnsignedShort(data, 0);
-    }
-
-    /**
-     * Returns the zone origin.
-     *
-     * @return canonical zone origin
-     */
-    public String origin() {
-        return origin;
+    public boolean hasName(final String name) {
+        return recordsByName.containsKey(DnsName.normalize(name));
     }
 
     /**
@@ -329,30 +238,32 @@ public class DnsZone {
     }
 
     /**
+     * Returns the zone origin.
+     *
+     * @return canonical zone origin
+     */
+    public String origin() {
+        return origin;
+    }
+
+    /**
+     * Creates an override zone.
+     *
+     * @param origin  canonical zone origin
+     * @param records resource records
+     * @return override zone
+     */
+    public static DnsZone override(final String origin, final List<DnsRecord> records) {
+        return new DnsZone(origin, DnsZoneMode.OVERRIDE, records);
+    }
+
+    /**
      * Returns all zone records.
      *
      * @return immutable resource records
      */
     public List<DnsRecord> records() {
         return records;
-    }
-
-    /**
-     * Returns zone-specific upstream DNS servers.
-     *
-     * @return immutable upstream DNS servers
-     */
-    public List<DnsUpstream> upstreams() {
-        return upstreams;
-    }
-
-    /**
-     * Returns zone-specific DNSSEC signing keys.
-     *
-     * @return immutable signing keys
-     */
-    public List<DnsSigningKey> signingKeys() {
-        return signingKeys;
     }
 
     /**
@@ -378,25 +289,41 @@ public class DnsZone {
     }
 
     /**
-     * Returns CNAME records for a name.
+     * Returns zone-specific DNSSEC signing keys.
      *
-     * @param name        owner name
-     * @param recordClass query class code
-     * @return matching CNAME records
+     * @return immutable signing keys
      */
-    public List<DnsRecord> cnameRecords(final String name, final int recordClass) {
-        return records(name, DnsRecordType.CNAME.code(), recordClass);
+    public List<DnsSigningKey> signingKeys() {
+        return signingKeys;
     }
 
     /**
-     * Returns DNAME records for a name.
+     * Returns SOA records for this zone origin.
      *
-     * @param name        owner name
-     * @param recordClass query class code
-     * @return matching DNAME records
+     * @return SOA records at the zone origin
      */
-    public List<DnsRecord> dnameRecords(final String name, final int recordClass) {
-        return records(name, DnsRecordType.DNAME.code(), recordClass);
+    public List<DnsRecord> soaRecords() {
+        return records(origin, DnsRecordType.SOA.code(), DnsRecord.CLASS_IN);
+    }
+
+    /**
+     * Creates a stub zone.
+     *
+     * @param origin    canonical zone origin
+     * @param upstreams zone-specific upstream DNS servers
+     * @return stub zone
+     */
+    public static DnsZone stub(final String origin, final List<DnsUpstream> upstreams) {
+        return new DnsZone(origin, DnsZoneMode.STUB, List.of(), upstreams);
+    }
+
+    /**
+     * Returns zone-specific upstream DNS servers.
+     *
+     * @return immutable upstream DNS servers
+     */
+    public List<DnsUpstream> upstreams() {
+        return upstreams;
     }
 
     /**
@@ -427,55 +354,51 @@ public class DnsZone {
     }
 
     /**
-     * Finds the nearest DNAME record covering a descendant query name.
+     * Returns whether an owner that contains CNAME has disallowed companion records.
      *
-     * @param name        query owner name
-     * @param recordClass query class code
-     * @return nearest DNAME record, or {@code null}
+     * @param named records sharing one owner name
+     * @return true when a non-CNAME companion is not DNSSEC metadata allowed at the same owner
      */
-    public DnsRecord coveringDname(final String name, final int recordClass) {
-        final String normalized = DnsName.normalize(name);
-        final String[] labels = DnsName.labels(normalized);
-        for (int index = 1; index < labels.length; index++) {
-            final String owner = DnsName.fromLabels(labels, index, labels.length);
-            if (!contains(owner) || owner.equals(normalized)) {
-                continue;
-            }
-            final List<DnsRecord> records = dnameRecords(owner, recordClass);
-            if (!records.isEmpty()) {
-                return records.getFirst();
+    private static boolean containsNonCnameCompanion(final List<DnsRecord> named) {
+        for (final DnsRecord record : named) {
+            if (record.typeCode() != DnsRecordType.CNAME.code() && !sameOwnerDnssecMetadata(record)) {
+                return true;
             }
         }
-        return null;
+        return false;
     }
 
     /**
-     * Returns SOA records for this zone origin.
+     * Returns whether the zone contains at least one record of a type.
      *
-     * @return SOA records at the zone origin
+     * @param type record type
+     * @return true when the type is present
      */
-    public List<DnsRecord> soaRecords() {
-        return records(origin, DnsRecordType.SOA.code(), DnsRecord.CLASS_IN);
+    private boolean containsType(final DnsRecordType type) {
+        for (final DnsRecord record : records) {
+            if (record.typeCode() == type.code()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
-     * Returns whether the zone contains any record at a name.
+     * Returns whether one owner name has an RRSIG covering a type and class.
      *
-     * @param name owner name
-     * @return true when at least one record exists for the name
+     * @param named       records sharing one owner name
+     * @param typeCode    covered type code
+     * @param recordClass covered record class
+     * @return true when a matching RRSIG exists
      */
-    public boolean hasName(final String name) {
-        return recordsByName.containsKey(DnsName.normalize(name));
-    }
-
-    /**
-     * Returns whether a name belongs to this zone.
-     *
-     * @param name candidate owner name
-     * @return true when the name lies at or below the origin
-     */
-    public boolean contains(final String name) {
-        return DnsName.inZone(name, origin);
+    private static boolean hasCoveringRrsig(final List<DnsRecord> named, final int typeCode, final int recordClass) {
+        for (final DnsRecord record : named) {
+            if (record.typeCode() == DnsRecordType.RRSIG.code() && record.recordClass() == recordClass
+                    && rrsigTypeCovered(record) == typeCode) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -521,21 +444,39 @@ public class DnsZone {
     }
 
     /**
-     * Validates mode-specific zone invariants.
+     * Validates and copies zone-specific upstreams.
+     *
+     * @param upstreams source upstreams
+     * @return immutable upstreams
      */
-    private void validateZoneSemantics() {
-        if (mode == DnsZoneMode.AUTHORITATIVE) {
-            requireAuthoritativeBase();
+    private static List<DnsUpstream> immutableUpstreams(final List<DnsUpstream> upstreams) {
+        if (upstreams == null) {
+            throw new ValidateException("DNS zone upstreams must not be null");
         }
-        if ((mode == DnsZoneMode.FORWARD || mode == DnsZoneMode.STUB) && upstreams.isEmpty()) {
-            throw new ValidateException("DNS forward and stub zones must contain at least one upstream");
+        for (final DnsUpstream upstream : upstreams) {
+            if (upstream == null) {
+                throw new ValidateException("DNS zone upstreams must not contain null");
+            }
         }
-        if (mode != DnsZoneMode.AUTHORITATIVE && !signingKeys.isEmpty()) {
-            throw new ValidateException("DNS signing keys are allowed only on authoritative zones");
+        return List.copyOf(upstreams);
+    }
+
+    /**
+     * Builds the owner-name index.
+     *
+     * @param records records to index
+     * @return immutable owner-name index
+     */
+    private static Map<String, List<DnsRecord>> indexRecords(final List<DnsRecord> records) {
+        final HashMap<String, List<DnsRecord>> mutable = new HashMap<>();
+        for (final DnsRecord record : records) {
+            mutable.computeIfAbsent(record.name(), ignored -> new ArrayList<>()).add(record);
         }
-        validateCnameExclusivity();
-        validateDnameDescendants();
-        validateDnssecCoverage();
+        final HashMap<String, List<DnsRecord>> immutable = new HashMap<>();
+        for (final Map.Entry<String, List<DnsRecord>> entry : mutable.entrySet()) {
+            immutable.put(entry.getKey(), List.copyOf(entry.getValue()));
+        }
+        return Map.copyOf(immutable);
     }
 
     /**
@@ -548,6 +489,47 @@ public class DnsZone {
         if (records(origin, DnsRecordType.NS.code(), DnsRecord.CLASS_IN).isEmpty()) {
             throw new ValidateException("Authoritative DNS zone must contain an NS record");
         }
+    }
+
+    /**
+     * Rewrites record owner names for wildcard expansion.
+     *
+     * @param records source records
+     * @param owner   replacement owner name
+     * @return records with rewritten owner names
+     */
+    private static List<DnsRecord> rewriteOwner(final List<DnsRecord> records, final String owner) {
+        final ArrayList<DnsRecord> rewritten = new ArrayList<>(records.size());
+        for (final DnsRecord record : records) {
+            rewritten.add(record.withName(owner));
+        }
+        return List.copyOf(rewritten);
+    }
+
+    /**
+     * Reads the covered type from RRSIG RDATA.
+     *
+     * @param record RRSIG record
+     * @return covered DNS type code
+     */
+    private static int rrsigTypeCovered(final DnsRecord record) {
+        final byte[] data = record.wireData();
+        if (data.length < Short.BYTES) {
+            throw new ValidateException("DNSSEC RRSIG record is truncated");
+        }
+        return DnsCodec.readUnsignedShort(data, 0);
+    }
+
+    /**
+     * Returns whether a record type may coexist with CNAME at the same owner.
+     *
+     * @param record record being inspected
+     * @return true when the record is DNSSEC metadata tied to the same owner name
+     */
+    private static boolean sameOwnerDnssecMetadata(final DnsRecord record) {
+        final int typeCode = record.typeCode();
+        return typeCode == DnsRecordType.RRSIG.code() || typeCode == DnsRecordType.NSEC.code()
+                || typeCode == DnsRecordType.NSEC3.code();
     }
 
     /**
@@ -593,6 +575,21 @@ public class DnsZone {
     }
 
     /**
+     * Requires RRSIG coverage for each non-RRSIG RRSet at one owner name.
+     *
+     * @param owner owner name being validated
+     * @param named records sharing the owner name
+     */
+    private static void validateDnssecCoverage(final String owner, final List<DnsRecord> named) {
+        for (final DnsRecord record : named) {
+            if (record.typeCode() != DnsRecordType.RRSIG.code()
+                    && !hasCoveringRrsig(named, record.typeCode(), record.recordClass())) {
+                throw new ValidateException("DNSSEC signed zone RRSet lacks RRSIG coverage: " + owner);
+            }
+        }
+    }
+
+    /**
      * Requires RRSIG coverage for each RRSet when the zone publishes DNSKEY records.
      */
     private void validateDnssecCoverage() {
@@ -605,18 +602,21 @@ public class DnsZone {
     }
 
     /**
-     * Returns whether the zone contains at least one record of a type.
-     *
-     * @param type record type
-     * @return true when the type is present
+     * Validates mode-specific zone invariants.
      */
-    private boolean containsType(final DnsRecordType type) {
-        for (final DnsRecord record : records) {
-            if (record.typeCode() == type.code()) {
-                return true;
-            }
+    private void validateZoneSemantics() {
+        if (mode == DnsZoneMode.AUTHORITATIVE) {
+            requireAuthoritativeBase();
         }
-        return false;
+        if ((mode == DnsZoneMode.FORWARD || mode == DnsZoneMode.STUB) && upstreams.isEmpty()) {
+            throw new ValidateException("DNS forward and stub zones must contain at least one upstream");
+        }
+        if (mode != DnsZoneMode.AUTHORITATIVE && !signingKeys.isEmpty()) {
+            throw new ValidateException("DNS signing keys are allowed only on authoritative zones");
+        }
+        validateCnameExclusivity();
+        validateDnameDescendants();
+        validateDnssecCoverage();
     }
 
 }

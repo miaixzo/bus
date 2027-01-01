@@ -31,7 +31,7 @@ import reactor.netty.DisposableServer;
 import reactor.netty.http.server.HttpServer;
 
 /**
- * Manages the Reactor Netty HTTP listener for Vortex.
+ * Manages the Reactor Netty listener that serves Vortex HTTP routes and optional native gRPC.
  * <p>
  * The {@link SmartLifecycle} integration binds the listener on Spring startup and disposes it on shutdown. Applications
  * managing the lifecycle directly can call {@link #start()} and {@link #stop()} and use {@link #await()} to wait for
@@ -59,7 +59,7 @@ public class Vortex implements SmartLifecycle {
     /**
      * Holds the disposable server resource once the server is bound to a port.
      */
-    private DisposableServer disposableServer;
+    private volatile DisposableServer disposableServer;
 
     /**
      * Constructs a new {@code Vortex} server manager.
@@ -71,14 +71,25 @@ public class Vortex implements SmartLifecycle {
     }
 
     /**
+     * Checks if the server is currently running.
+     *
+     * @return {@code true} if the server is running, {@code false} otherwise.
+     */
+    @Override
+    public boolean isRunning() {
+        return running.get();
+    }
+
+    /**
      * Binds the configured gateway listener to its port if it is not already running.
      *
      * @throws RuntimeException if the listener cannot be bound
      */
     @Override
-    public void start() {
+    public synchronized void start() {
         if (running.compareAndSet(false, true)) {
             try {
+                Holder.retain();
                 disposableServer = httpServer.bindNow();
                 Logger.info(true, "Vortex", "Gateway listener started: port={}", disposableServer.port());
             } catch (Exception e) {
@@ -86,8 +97,35 @@ public class Vortex implements SmartLifecycle {
                 if (disposableServer != null) {
                     disposableServer.disposeNow();
                 }
+                Holder.release(LIFECYCLE);
                 ErrorBoundary.diagnose(LIFECYCLE, "gateway-start", e, null);
                 throw new RuntimeException("Failed to bind Vortex server", e);
+            }
+        }
+    }
+
+    /**
+     * Disposes the gateway listener and releases shared runtime resources.
+     * <p>
+     * Shutdown disposes the gRPC connection pool before closing the shared outbound HTTP resources and event loops. It
+     * also releases the memory sampler and request capacity resources.
+     */
+    @Override
+    public synchronized void stop() {
+        if (running.compareAndSet(true, false) && disposableServer != null) {
+            try {
+                disposableServer.disposeNow();
+                Logger.info(false, "Vortex", "Gateway listener stopped: port={}", disposableServer.port());
+            } catch (Exception e) {
+                ErrorBoundary.diagnose(LIFECYCLE, "gateway-stop", e, null);
+            }
+
+            disposableServer = null;
+
+            try {
+                Holder.release(LIFECYCLE);
+            } catch (Exception e) {
+                ErrorBoundary.diagnose(LIFECYCLE, "capacity-resources-close", e, null);
             }
         }
     }
@@ -103,43 +141,6 @@ public class Vortex implements SmartLifecycle {
             throw new IllegalStateException("Vortex listener has not started");
         }
         server.onDispose().block();
-    }
-
-    /**
-     * Disposes the gateway listener and releases shared runtime resources.
-     * <p>
-     * Shutdown then closes the outbound HTTP resources, memory sampler, and byte budgets, which also ends any queued
-     * capacity waits.
-     */
-    @Override
-    public void stop() {
-        if (running.compareAndSet(true, false) && disposableServer != null) {
-            try {
-                disposableServer.disposeNow();
-                Logger.info(false, "Vortex", "Gateway listener stopped: port={}", disposableServer.port());
-            } catch (Exception e) {
-                ErrorBoundary.diagnose(LIFECYCLE, "gateway-stop", e, null);
-            }
-
-            Egress.Http.close(LIFECYCLE);
-
-            try {
-                Holder.closeCapacityResources();
-                Logger.info(false, "Vortex", "Runtime capacity resources closed");
-            } catch (Exception e) {
-                ErrorBoundary.diagnose(LIFECYCLE, "capacity-resources-close", e, null);
-            }
-        }
-    }
-
-    /**
-     * Checks if the server is currently running.
-     *
-     * @return {@code true} if the server is running, {@code false} otherwise.
-     */
-    @Override
-    public boolean isRunning() {
-        return running.get();
     }
 
 }

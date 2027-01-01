@@ -56,16 +56,6 @@ public class MirrorLinkAnnotationPostProcessor extends AbstractLinkAnnotationPos
     }
 
     /**
-     * Returns the relation types handled by this processor: only {@link RelationType#MIRROR_FOR}.
-     *
-     * @return an array containing only {@link RelationType#MIRROR_FOR}
-     */
-    @Override
-    protected RelationType[] processTypes() {
-        return PROCESSED_RELATION_TYPES;
-    }
-
-    /**
      * Wraps the pair of mirrored synthesized annotation attributes as {@link MirroredAnnotationAttribute} objects, and
      * replaces the corresponding {@link AnnotationAttribute} in each synthesized annotation instance.
      *
@@ -105,6 +95,16 @@ public class MirrorLinkAnnotationPostProcessor extends AbstractLinkAnnotationPos
         final AnnotationAttribute mirroredTargetAttribute = new MirroredAnnotationAttribute(linkedAttribute,
                 originalAttribute);
         linkedAnnotation.setAttribute(annotation.attribute(), mirroredTargetAttribute);
+    }
+
+    /**
+     * Returns the relation types handled by this processor: only {@link RelationType#MIRROR_FOR}.
+     *
+     * @return an array containing only {@link RelationType#MIRROR_FOR}
+     */
+    @Override
+    protected RelationType[] processTypes() {
+        return PROCESSED_RELATION_TYPES;
     }
 
     /**

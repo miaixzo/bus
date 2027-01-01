@@ -57,43 +57,14 @@ public class IssueLink implements Serializable {
     }
 
     /**
-     * Returns the source issue.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Issue getSourceIssue() {
-        return sourceIssue;
-    }
-
-    /**
-     * Sets the source issue.
-     *
-     * @param sourceIssue the source issue value
-     */
-
-    public void setSourceIssue(Issue sourceIssue) {
-        this.sourceIssue = sourceIssue;
-    }
-
-    /**
-     * Returns the target issue.
-     *
-     * @return the result
-     */
-
-    public Issue getTargetIssue() {
-        return targetIssue;
-    }
-
-    /**
-     * Sets the target issue.
-     *
-     * @param targetIssue the target issue value
-     */
-
-    public void setTargetIssue(Issue targetIssue) {
-        this.targetIssue = targetIssue;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -107,6 +78,26 @@ public class IssueLink implements Serializable {
     }
 
     /**
+     * Returns the source issue.
+     *
+     * @return the result
+     */
+
+    public Issue getSourceIssue() {
+        return sourceIssue;
+    }
+
+    /**
+     * Returns the target issue.
+     *
+     * @return the result
+     */
+
+    public Issue getTargetIssue() {
+        return targetIssue;
+    }
+
+    /**
      * Sets the link type.
      *
      * @param linkType the link type value
@@ -117,14 +108,23 @@ public class IssueLink implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the source issue.
      *
-     * @return the result
+     * @param sourceIssue the source issue value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setSourceIssue(Issue sourceIssue) {
+        this.sourceIssue = sourceIssue;
+    }
+
+    /**
+     * Sets the target issue.
+     *
+     * @param targetIssue the target issue value
+     */
+
+    public void setTargetIssue(Issue targetIssue) {
+        this.targetIssue = targetIssue;
     }
 
 }

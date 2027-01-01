@@ -24,8 +24,6 @@ import java.io.Serializable;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
-import org.miaixz.bus.core.xyz.CollKit;
-
 /**
  * An implementation of a weighted random selection algorithm.
  * <p>
@@ -81,7 +79,7 @@ public class WeightRandomSelector<T> implements Selector<T>, Serializable {
      */
     public WeightRandomSelector(final Iterable<WeightObject<T>> weightObjs) {
         this();
-        if (CollKit.isNotEmpty(weightObjs)) {
+        if (null != weightObjs) {
             for (final WeightObject<T> weightObj : weightObjs) {
                 add(weightObj);
             }
@@ -101,13 +99,16 @@ public class WeightRandomSelector<T> implements Selector<T>, Serializable {
     }
 
     /**
-     * Creates a new, empty {@code WeightRandomSelector}.
+     * Selects a random object based on its weight.
      *
-     * @param <T> the type of the object to be selected
-     * @return a new {@code WeightRandomSelector} instance
+     * @return the selected random object
+     * @throws java.util.NoSuchElementException if the selector is empty
      */
-    public static <T> WeightRandomSelector<T> of() {
-        return new WeightRandomSelector<>();
+    @Override
+    public T select() {
+        final int randomWeight = (int) (this.weightMap.lastKey() * Math.random());
+        final SortedMap<Integer, T> tailMap = this.weightMap.tailMap(randomWeight, false);
+        return this.weightMap.get(tailMap.firstKey());
     }
 
     /**
@@ -151,16 +152,13 @@ public class WeightRandomSelector<T> implements Selector<T>, Serializable {
     }
 
     /**
-     * Selects a random object based on its weight.
+     * Creates a new, empty {@code WeightRandomSelector}.
      *
-     * @return the selected random object
-     * @throws java.util.NoSuchElementException if the selector is empty
+     * @param <T> the type of the object to be selected
+     * @return a new {@code WeightRandomSelector} instance
      */
-    @Override
-    public T select() {
-        final int randomWeight = (int) (this.weightMap.lastKey() * Math.random());
-        final SortedMap<Integer, T> tailMap = this.weightMap.tailMap(randomWeight, false);
-        return this.weightMap.get(tailMap.firstKey());
+    public static <T> WeightRandomSelector<T> of() {
+        return new WeightRandomSelector<>();
     }
 
 }

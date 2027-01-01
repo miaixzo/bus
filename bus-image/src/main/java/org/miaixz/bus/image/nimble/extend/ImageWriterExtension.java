@@ -25,7 +25,7 @@ import org.miaixz.bus.image.metric.net.DeviceExtension;
 import org.miaixz.bus.image.nimble.codec.ImageWriterFactory;
 
 /**
- * Represents the ImageWriterExtension type.
+ * Device configuration extension carrying an image-writer factory and its reconfiguration behavior.
  *
  * @author Kimi Liu
  */
@@ -51,12 +51,13 @@ public class ImageWriterExtension extends DeviceExtension {
     }
 
     /**
-     * Gets the image writer factory.
+     * Creates a distinct device extension using the same codec factory as reconfiguration.
      *
-     * @return the image writer factory.
+     * @return a detached extension retaining the source factory
      */
-    public ImageWriterFactory getImageWriterFactory() {
-        return factory;
+    @Override
+    public DeviceExtension newExtension() {
+        return getClass() == ImageWriterExtension.class ? new ImageWriterExtension(factory) : super.newExtension();
     }
 
     /**
@@ -67,6 +68,15 @@ public class ImageWriterExtension extends DeviceExtension {
     @Override
     public void reconfigure(DeviceExtension from) {
         reconfigureImageWriter((ImageWriterExtension) from);
+    }
+
+    /**
+     * Gets the image writer factory.
+     *
+     * @return the image writer factory.
+     */
+    public ImageWriterFactory getImageWriterFactory() {
+        return factory;
     }
 
     /**

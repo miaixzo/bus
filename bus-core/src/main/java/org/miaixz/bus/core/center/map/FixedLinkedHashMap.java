@@ -47,7 +47,7 @@ public class FixedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
     private static final long serialVersionUID = 2535836359801L;
 
     /**
-     * The maximum capacity of the map. When the size exceeds this, the eldest entry is removed.
+     * The maximum entry count; zero means unlimited. Positive limits evict the least recently used entries.
      */
     private int capacity;
 
@@ -59,7 +59,7 @@ public class FixedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
     /**
      * Constructs a {@code FixedLinkedHashMap} with the specified capacity.
      *
-     * @param capacity The maximum number of entries the map can hold.
+     * @param capacity The maximum number of entries, or zero for no limit.
      * @throws IllegalArgumentException if the capacity is negative
      */
     public FixedLinkedHashMap(final int capacity) {
@@ -68,6 +68,19 @@ public class FixedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
             throw new IllegalArgumentException("capacity must not be negative");
         }
         this.capacity = capacity;
+    }
+
+    /**
+     * Determines whether the eldest entry should be removed. This method is called by {@code put} and {@code putAll}
+     * after inserting a new entry into the map.
+     *
+     * @param eldest The least recently inserted or accessed entry in the map.
+     * @return {@code false}, because excess entries are removed directly before listeners are notified
+     */
+    @Override
+    protected boolean removeEldestEntry(final Entry<K, V> eldest) {
+        removeExcessEntries();
+        return false;
     }
 
     /**
@@ -83,7 +96,7 @@ public class FixedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
      * Sets the maximum capacity and immediately removes excess entries in least-recently-used order. The bound is
      * restored before removal listeners are notified.
      *
-     * @param capacity The new capacity.
+     * @param capacity The new capacity, or zero for no limit.
      * @throws IllegalArgumentException if capacity is negative
      * @throws RuntimeException         if a removal listener fails after the bound has been restored and remaining
      *                                  notifications have been attempted
@@ -106,26 +119,13 @@ public class FixedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
     }
 
     /**
-     * Determines whether the eldest entry should be removed. This method is called by {@code put} and {@code putAll}
-     * after inserting a new entry into the map.
-     *
-     * @param eldest The least recently inserted or accessed entry in the map.
-     * @return {@code false}, because excess entries are removed directly before listeners are notified
-     */
-    @Override
-    protected boolean removeEldestEntry(final Entry<K, V> eldest) {
-        removeExcessEntries();
-        return false;
-    }
-
-    /**
      * Restores the configured bound before invoking removal callbacks. Callback failures do not leave unremoved excess
      * entries, and later callbacks are still delivered when an earlier callback throws a runtime exception.
      *
      * @throws RuntimeException if at least one listener callback fails; later failures are suppressed on the first
      */
     private void removeExcessEntries() {
-        if (size() <= capacity) {
+        if (capacity == 0 || size() <= capacity) {
             return;
         }
         final ConsumerX<Entry<K, V>> listener = removeListener;

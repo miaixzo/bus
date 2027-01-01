@@ -212,32 +212,74 @@ public class SmcKit {
     }
 
     /**
-     * Open a connection to SMC.
+     * Gets the keys to read for CPU voltage, in the order they should be tried.
      *
-     * @return The connection if successful, null if failure
+     * @return The keys to read for CPU voltage, never {@code null}.
      */
-    public static IOConnect smcOpen() {
-        IOService smcService = IOKitUtil.getMatchingService("AppleSMC");
-        if (smcService != null) {
-            try (CloseablePointerByReference connPtr = new CloseablePointerByReference()) {
-                int result = IO.IOServiceOpen(smcService, SystemB.INSTANCE.mach_task_self(), 0, connPtr);
-                if (result == 0) {
-                    Pointer conn = connPtr.getValue();
-                    if (conn == null) {
-                        OPEN_FAILURE.nullConnection();
-                    } else {
-                        return new IOConnect(conn);
-                    }
-                } else {
-                    OPEN_FAILURE.openFailed(result);
-                }
-            } finally {
-                smcService.release();
-            }
-        } else {
-            OPEN_FAILURE.serviceNotFound();
+    public static List<String> getCpuVoltageKeys() {
+        List<String> configured = SmcKeyIndex
+                .parseConfiguredKeys(Builder.get(Builder._MAC_SENSORS_CPUVOLTAGE_KEYS, Normal.EMPTY));
+        return configured.isEmpty() ? SMC_KEYS_CPU_VOLTAGE : configured;
+    }
+
+    /**
+     * Gets the keys to read for fan speeds.
+     *
+     * @return The keys to read for fan speeds, never {@code null}.
+     */
+    public static List<String> getFanSpeedKeys() {
+        return FAN_KEYS.get(SmcKit::discoverFanSpeedKeys);
+    }
+
+    /**
+     * Gets Apple Silicon GPU temperature keys for this machine.
+     *
+     * @return The keys to read for GPU temperature, never {@code null}.
+     */
+    public static List<String> getGpuTemperatureKeys() {
+        return GPU_KEYS.get(SmcKit::discoverGpuTemperatureKeys);
+    }
+
+    /**
+     * Tests whether a reading is plausible as a temperature.
+     *
+     * @param celsius The reading to test, in degrees Celsius.
+     * @return {@code true} if the reading is plausible.
+     */
+    public static boolean isPlausibleTemperature(double celsius) {
+        return celsius >= MIN_PLAUSIBLE_TEMPERATURE;
+    }
+
+    /**
+     * Tests whether a reading is plausible as a CPU voltage.
+     *
+     * @param volts The reading to test, in volts.
+     * @return {@code true} if the reading is plausible.
+     */
+    public static boolean isPlausibleVoltage(double volts) {
+        return SmcSensorValues.isPlausibleVoltage(volts);
+    }
+
+    /**
+     * Call SMC
+     *
+     * @param conn            The connection
+     * @param index           Kernel index
+     * @param inputStructure  Key data input
+     * @param outputStructure Key data output
+     * @return 0 if successful, nonzero if failure
+     */
+    public static int smcCall(IOConnect conn, int index, SMCKeyData inputStructure, SMCKeyData outputStructure) {
+        try (CloseableNativeLongByReference size = new CloseableNativeLongByReference(
+                new NativeLong(outputStructure.size()))) {
+            return IO.IOConnectCallStructMethod(
+                    conn,
+                    index,
+                    inputStructure,
+                    new NativeLong(inputStructure.size()),
+                    outputStructure,
+                    size);
         }
-        return null;
     }
 
     /**
@@ -248,6 +290,72 @@ public class SmcKit {
      */
     public static int smcClose(IOConnect conn) {
         return IO.IOServiceClose(conn);
+    }
+
+    /**
+     * Gets the SMC data type of a key, for example {@code flt} or {@code sp78}.
+     *
+     * @param conn The connection.
+     * @param key  The key to query.
+     * @return The data type, or an empty string if it could not be read.
+     */
+    public static String smcGetDataType(IOConnect conn, String key) {
+        try (SMCVal val = new SMCVal()) {
+            if (smcReadKey(conn, key, val) != 0 || val.dataType == null) {
+                return Normal.EMPTY;
+            }
+            StringBuilder sb = new StringBuilder(4);
+            for (byte b : val.dataType) {
+                if (b == 0) {
+                    break;
+                }
+                sb.append((char) b);
+            }
+            return sb.toString().trim();
+        }
+    }
+
+    /**
+     * Get the first positive value from a list of SMC keys.
+     *
+     * @param conn The connection
+     * @param keys The keys to try in order
+     * @return The first value greater than 0, or 0 if all keys fail
+     */
+    public static double smcGetFirstFloat(IOConnect conn, List<String> keys) {
+        for (String key : keys) {
+            double val = smcGetFloat(conn, key);
+            if (val > 0d) {
+                return val;
+            }
+        }
+        return 0d;
+    }
+
+    /**
+     * Gets the first plausible temperature from a list of SMC keys.
+     *
+     * @param conn The connection.
+     * @param keys The keys to try in order.
+     * @return The first plausible temperature, or {@code 0} if no key returned one.
+     */
+    public static double smcGetFirstTemperature(IOConnect conn, List<String> keys) {
+        return SmcKeyIndex
+                .firstPlausible(keys, key -> smcGetFloat(conn, key), SmcKit::isPlausibleTemperature, "temperature");
+    }
+
+    /**
+     * Gets the first plausible CPU voltage from a list of SMC keys.
+     *
+     * @param conn The connection.
+     * @param keys The keys to try in order.
+     * @return The first plausible voltage, or {@code 0} if no key returned one.
+     */
+    public static double smcGetFirstVoltage(IOConnect conn, List<String> keys) {
+        return SmcKeyIndex.firstPlausible(keys, key -> {
+            double raw = smcGetFloat(conn, key);
+            return raw == 0d ? 0d : SmcSensorValues.scaleVoltage(raw, smcGetDataType(conn, key));
+        }, SmcKit::isPlausibleVoltage, "voltage");
     }
 
     /**
@@ -276,215 +384,6 @@ public class SmcKit {
         }
         // Read failed
         return 0d;
-    }
-
-    /**
-     * Get the first positive value from a list of SMC keys.
-     *
-     * @param conn The connection
-     * @param keys The keys to try in order
-     * @return The first value greater than 0, or 0 if all keys fail
-     */
-    public static double smcGetFirstFloat(IOConnect conn, List<String> keys) {
-        for (String key : keys) {
-            double val = smcGetFloat(conn, key);
-            if (val > 0d) {
-                return val;
-            }
-        }
-        return 0d;
-    }
-
-    /**
-     * Tests whether a reading is plausible as a temperature.
-     *
-     * @param celsius The reading to test, in degrees Celsius.
-     * @return {@code true} if the reading is plausible.
-     */
-    public static boolean isPlausibleTemperature(double celsius) {
-        return celsius >= MIN_PLAUSIBLE_TEMPERATURE;
-    }
-
-    /**
-     * Gets the first plausible temperature from a list of SMC keys.
-     *
-     * @param conn The connection.
-     * @param keys The keys to try in order.
-     * @return The first plausible temperature, or {@code 0} if no key returned one.
-     */
-    public static double smcGetFirstTemperature(IOConnect conn, List<String> keys) {
-        return SmcKeyIndex
-                .firstPlausible(keys, key -> smcGetFloat(conn, key), SmcKit::isPlausibleTemperature, "temperature");
-    }
-
-    /**
-     * Gets the highest plausible temperature among a list of SMC keys.
-     *
-     * @param conn The connection.
-     * @param keys The keys to read.
-     * @return The highest plausible temperature, or {@code 0} if none were plausible.
-     */
-    public static double smcGetMaxTemperature(IOConnect conn, List<String> keys) {
-        return SmcKeyIndex.maxPlausible(keys, key -> smcGetFloat(conn, key), SmcKit::isPlausibleTemperature);
-    }
-
-    /**
-     * Gets the name of the key at an index in the SMC key index.
-     *
-     * @param conn  The connection.
-     * @param index The index to read.
-     * @return The four-character key name, or {@code null} if it could not be read.
-     */
-    public static String smcReadKeyAtIndex(IOConnect conn, int index) {
-        try (SMCKeyData input = new SMCKeyData(); SMCKeyData output = new SMCKeyData()) {
-            input.data8 = SMC_CMD_READ_INDEX;
-            input.data32 = index;
-            if (smcCall(conn, KERNEL_INDEX_SMC, input, output) != 0) {
-                return null;
-            }
-            byte[] keyBytes = Parsing.longToByteArray(output.key, 4, 4);
-            StringBuilder sb = new StringBuilder(4);
-            for (byte b : keyBytes) {
-                sb.append((char) (b & 0xFF));
-            }
-            return sb.toString();
-        }
-    }
-
-    /**
-     * Gets the SMC data type of a key, for example {@code flt} or {@code sp78}.
-     *
-     * @param conn The connection.
-     * @param key  The key to query.
-     * @return The data type, or an empty string if it could not be read.
-     */
-    public static String smcGetDataType(IOConnect conn, String key) {
-        try (SMCVal val = new SMCVal()) {
-            if (smcReadKey(conn, key, val) != 0 || val.dataType == null) {
-                return Normal.EMPTY;
-            }
-            StringBuilder sb = new StringBuilder(4);
-            for (byte b : val.dataType) {
-                if (b == 0) {
-                    break;
-                }
-                sb.append((char) b);
-            }
-            return sb.toString().trim();
-        }
-    }
-
-    /**
-     * Gets Apple Silicon GPU temperature keys for this machine.
-     *
-     * @return The keys to read for GPU temperature, never {@code null}.
-     */
-    public static List<String> getGpuTemperatureKeys() {
-        return GPU_KEYS.get(SmcKit::discoverGpuTemperatureKeys);
-    }
-
-    /**
-     * Gets the keys to read for fan speeds.
-     *
-     * @return The keys to read for fan speeds, never {@code null}.
-     */
-    public static List<String> getFanSpeedKeys() {
-        return FAN_KEYS.get(SmcKit::discoverFanSpeedKeys);
-    }
-
-    /**
-     * Discovers fan speed keys from the SMC key index.
-     *
-     * @return The keys to read, or {@code null} if neither the key index nor {@code FNum} could be read.
-     */
-    private static List<String> discoverFanSpeedKeys() {
-        IOConnect conn = smcOpen();
-        if (conn == null) {
-            return null;
-        }
-        try {
-            int keyCount = (int) smcGetLong(conn, SMC_KEY_COUNT);
-            List<String> discovered = SmcKeyIndex
-                    .findKeys(keyCount, i -> smcReadKeyAtIndex(conn, i), FAN_KEY_PREFIX, SmcKeyIndex::isFanSpeedKey);
-            return SmcKeyIndex.reconcileFanKeys(discovered, smcGetLong(conn, SMC_KEY_FAN_NUM));
-        } finally {
-            smcClose(conn);
-        }
-    }
-
-    /**
-     * Gets the keys to read for CPU voltage, in the order they should be tried.
-     *
-     * @return The keys to read for CPU voltage, never {@code null}.
-     */
-    public static List<String> getCpuVoltageKeys() {
-        List<String> configured = SmcKeyIndex
-                .parseConfiguredKeys(Builder.get(Builder._MAC_SENSORS_CPUVOLTAGE_KEYS, Normal.EMPTY));
-        return configured.isEmpty() ? SMC_KEYS_CPU_VOLTAGE : configured;
-    }
-
-    /**
-     * Tests whether a reading is plausible as a CPU voltage.
-     *
-     * @param volts The reading to test, in volts.
-     * @return {@code true} if the reading is plausible.
-     */
-    public static boolean isPlausibleVoltage(double volts) {
-        return SmcSensorValues.isPlausibleVoltage(volts);
-    }
-
-    /**
-     * Gets the first plausible CPU voltage from a list of SMC keys.
-     *
-     * @param conn The connection.
-     * @param keys The keys to try in order.
-     * @return The first plausible voltage, or {@code 0} if no key returned one.
-     */
-    public static double smcGetFirstVoltage(IOConnect conn, List<String> keys) {
-        return SmcKeyIndex.firstPlausible(keys, key -> {
-            double raw = smcGetFloat(conn, key);
-            return raw == 0d ? 0d : SmcSensorValues.scaleVoltage(raw, smcGetDataType(conn, key));
-        }, SmcKit::isPlausibleVoltage, "voltage");
-    }
-
-    /**
-     * Discovers Apple Silicon GPU temperature keys from the SMC key index.
-     *
-     * @return The discovered keys, or {@code null} if the SMC key index could not be read.
-     */
-    private static List<String> discoverGpuTemperatureKeys() {
-        IOConnect conn = smcOpen();
-        if (conn == null) {
-            return null;
-        }
-        try {
-            int keyCount = (int) smcGetLong(conn, SMC_KEY_COUNT);
-            return SmcKeyIndex.findKeys(
-                    keyCount,
-                    i -> smcReadKeyAtIndex(conn, i),
-                    GPU_KEY_PREFIX,
-                    SmcKeyIndex::isGpuTemperatureKey);
-        } finally {
-            smcClose(conn);
-        }
-    }
-
-    /**
-     * Get a 64-bit integer value from SMC
-     *
-     * @param conn The connection
-     * @param key  The key to retrieve
-     * @return Long representing the value
-     */
-    public static long smcGetLong(IOConnect conn, String key) {
-        try (SMCVal val = new SMCVal()) {
-            int result = smcReadKey(conn, key, val);
-            if (result == 0) {
-                return Parsing.byteArrayToLong(val.bytes, val.dataSize);
-            }
-        }
-        // Read failed
-        return 0;
     }
 
     /**
@@ -517,6 +416,64 @@ public class SmcKit {
     }
 
     /**
+     * Get a 64-bit integer value from SMC
+     *
+     * @param conn The connection
+     * @param key  The key to retrieve
+     * @return Long representing the value
+     */
+    public static long smcGetLong(IOConnect conn, String key) {
+        try (SMCVal val = new SMCVal()) {
+            int result = smcReadKey(conn, key, val);
+            if (result == 0) {
+                return Parsing.byteArrayToLong(val.bytes, val.dataSize);
+            }
+        }
+        // Read failed
+        return 0;
+    }
+
+    /**
+     * Gets the highest plausible temperature among a list of SMC keys.
+     *
+     * @param conn The connection.
+     * @param keys The keys to read.
+     * @return The highest plausible temperature, or {@code 0} if none were plausible.
+     */
+    public static double smcGetMaxTemperature(IOConnect conn, List<String> keys) {
+        return SmcKeyIndex.maxPlausible(keys, key -> smcGetFloat(conn, key), SmcKit::isPlausibleTemperature);
+    }
+
+    /**
+     * Open a connection to SMC.
+     *
+     * @return The connection if successful, null if failure
+     */
+    public static IOConnect smcOpen() {
+        IOService smcService = IOKitUtil.getMatchingService("AppleSMC");
+        if (smcService != null) {
+            try (CloseablePointerByReference connPtr = new CloseablePointerByReference()) {
+                int result = IO.IOServiceOpen(smcService, SystemB.INSTANCE.mach_task_self(), 0, connPtr);
+                if (result == 0) {
+                    Pointer conn = connPtr.getValue();
+                    if (conn == null) {
+                        OPEN_FAILURE.nullConnection();
+                    } else {
+                        return new IOConnect(conn);
+                    }
+                } else {
+                    OPEN_FAILURE.openFailed(result);
+                }
+            } finally {
+                smcService.release();
+            }
+        } else {
+            OPEN_FAILURE.serviceNotFound();
+        }
+        return null;
+    }
+
+    /**
      * Read a key from SMC
      *
      * @param conn The connection
@@ -546,24 +503,67 @@ public class SmcKit {
     }
 
     /**
-     * Call SMC
+     * Gets the name of the key at an index in the SMC key index.
      *
-     * @param conn            The connection
-     * @param index           Kernel index
-     * @param inputStructure  Key data input
-     * @param outputStructure Key data output
-     * @return 0 if successful, nonzero if failure
+     * @param conn  The connection.
+     * @param index The index to read.
+     * @return The four-character key name, or {@code null} if it could not be read.
      */
-    public static int smcCall(IOConnect conn, int index, SMCKeyData inputStructure, SMCKeyData outputStructure) {
-        try (CloseableNativeLongByReference size = new CloseableNativeLongByReference(
-                new NativeLong(outputStructure.size()))) {
-            return IO.IOConnectCallStructMethod(
-                    conn,
-                    index,
-                    inputStructure,
-                    new NativeLong(inputStructure.size()),
-                    outputStructure,
-                    size);
+    public static String smcReadKeyAtIndex(IOConnect conn, int index) {
+        try (SMCKeyData input = new SMCKeyData(); SMCKeyData output = new SMCKeyData()) {
+            input.data8 = SMC_CMD_READ_INDEX;
+            input.data32 = index;
+            if (smcCall(conn, KERNEL_INDEX_SMC, input, output) != 0) {
+                return null;
+            }
+            byte[] keyBytes = Parsing.longToByteArray(output.key, 4, 4);
+            StringBuilder sb = new StringBuilder(4);
+            for (byte b : keyBytes) {
+                sb.append((char) (b & 0xFF));
+            }
+            return sb.toString();
+        }
+    }
+
+    /**
+     * Discovers fan speed keys from the SMC key index.
+     *
+     * @return The keys to read, or {@code null} if neither the key index nor {@code FNum} could be read.
+     */
+    private static List<String> discoverFanSpeedKeys() {
+        IOConnect conn = smcOpen();
+        if (conn == null) {
+            return null;
+        }
+        try {
+            int keyCount = (int) smcGetLong(conn, SMC_KEY_COUNT);
+            List<String> discovered = SmcKeyIndex
+                    .findKeys(keyCount, i -> smcReadKeyAtIndex(conn, i), FAN_KEY_PREFIX, SmcKeyIndex::isFanSpeedKey);
+            return SmcKeyIndex.reconcileFanKeys(discovered, smcGetLong(conn, SMC_KEY_FAN_NUM));
+        } finally {
+            smcClose(conn);
+        }
+    }
+
+    /**
+     * Discovers Apple Silicon GPU temperature keys from the SMC key index.
+     *
+     * @return The discovered keys, or {@code null} if the SMC key index could not be read.
+     */
+    private static List<String> discoverGpuTemperatureKeys() {
+        IOConnect conn = smcOpen();
+        if (conn == null) {
+            return null;
+        }
+        try {
+            int keyCount = (int) smcGetLong(conn, SMC_KEY_COUNT);
+            return SmcKeyIndex.findKeys(
+                    keyCount,
+                    i -> smcReadKeyAtIndex(conn, i),
+                    GPU_KEY_PREFIX,
+                    SmcKeyIndex::isGpuTemperatureKey);
+        } finally {
+            smcClose(conn);
         }
     }
 

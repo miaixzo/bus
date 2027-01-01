@@ -33,7 +33,7 @@ import org.miaixz.bus.opencv.core.MatOfInt;
 import org.miaixz.bus.opencv.imgcodecs.Imgcodecs;
 
 /**
- * Represents the NativeJPEGImageWriter type.
+ * ImageIO writer that validates sample layout, selects codec color space and configures native JPEG encoding.
  *
  * @author Kimi Liu
  */
@@ -49,30 +49,6 @@ public class NativeJPEGImageWriter extends AbstractNativeImageWriter {
     }
 
     /**
-     * Gets the codec color space.
-     *
-     * @param pi the pi.
-     * @return the codec color space.
-     */
-    private static int getCodecColorSpace(Photometric pi) {
-        if (Photometric.MONOCHROME1 == pi) {
-            return Imgcodecs.EPI_Monochrome1;
-        } else if (Photometric.MONOCHROME2 == pi) {
-            return Imgcodecs.EPI_Monochrome2;
-        } else if (Photometric.RGB == pi) {
-            return Imgcodecs.EPI_RGB;
-        } else if (Photometric.YBR_FULL == pi) {
-            return Imgcodecs.EPI_YBR_Full;
-        } else if (Photometric.YBR_FULL_422 == pi) {
-            return Imgcodecs.EPI_YBR_Full_422;
-        } else if (Photometric.YBR_PARTIAL_422 == pi) {
-            return Imgcodecs.EPI_YBR_Partial_422;
-        } else { // Palette, HSV, ARGB, CMYK
-            return Imgcodecs.EPI_Unknown;
-        }
-    }
-
-    /**
      * Gets the default write param.
      *
      * @return the default write param.
@@ -80,41 +56,6 @@ public class NativeJPEGImageWriter extends AbstractNativeImageWriter {
     @Override
     public ImageWriteParam getDefaultWriteParam() {
         return new JPEGImageWriteParam(getLocale());
-    }
-
-    /**
-     * Gets the codec name.
-     *
-     * @return the codec name.
-     */
-    @Override
-    String codecName() {
-        return "JPEG";
-    }
-
-    /**
-     * Validates the write parameters.
-     *
-     * @param param the write param.
-     * @param desc  the image descriptor.
-     */
-    @Override
-    void validate(ImageWriteParam param, ImageDescriptor desc) {
-        rejectChromaSubsampledLossless(param.isCompressionLossless(), desc.getPhotometricInterpretation());
-    }
-
-    /**
-     * Converts the image to a native matrix.
-     *
-     * @param image the image.
-     * @param param the write param.
-     * @param desc  the image descriptor.
-     * @return the native matrix.
-     */
-    @Override
-    ImageCV toMat(RenderedImage image, ImageWriteParam param, ImageDescriptor desc) {
-        // Band interleaved mode (PlanarConfiguration = 1) is converted to pixel interleaved.
-        return ImageConversion.toMat(image, param.getSourceRegion(), false);
     }
 
     /**
@@ -157,6 +98,65 @@ public class NativeJPEGImageWriter extends AbstractNativeImageWriter {
         params[Imgcodecs.DICOM_PARAM_JPEG_PREDICTION] = jpegParams.getPrediction(); // JPEG lossless prediction
         params[Imgcodecs.DICOM_PARAM_JPEG_PT_TRANSFORM] = jpegParams.getPointTransform();
         return new MatOfInt(params);
+    }
+
+    /**
+     * Gets the codec name.
+     *
+     * @return the codec name.
+     */
+    @Override
+    String codecName() {
+        return "JPEG";
+    }
+
+    /**
+     * Converts the image to a native matrix.
+     *
+     * @param image the image.
+     * @param param the write param.
+     * @param desc  the image descriptor.
+     * @return the native matrix.
+     */
+    @Override
+    ImageCV toMat(RenderedImage image, ImageWriteParam param, ImageDescriptor desc) {
+        // Band interleaved mode (PlanarConfiguration = 1) is converted to pixel interleaved.
+        return ImageConversion.toMat(image, param.getSourceRegion(), false);
+    }
+
+    /**
+     * Validates the write parameters.
+     *
+     * @param param the write param.
+     * @param desc  the image descriptor.
+     */
+    @Override
+    void validate(ImageWriteParam param, ImageDescriptor desc) {
+        rejectChromaSubsampledLossless(param.isCompressionLossless(), desc.getPhotometricInterpretation());
+    }
+
+    /**
+     * Gets the codec color space.
+     *
+     * @param pi the pi.
+     * @return the codec color space.
+     */
+    private static int getCodecColorSpace(Photometric pi) {
+        if (Photometric.MONOCHROME1 == pi) {
+            return Imgcodecs.EPI_Monochrome1;
+        } else if (Photometric.MONOCHROME2 == pi) {
+            return Imgcodecs.EPI_Monochrome2;
+        } else if (Photometric.RGB == pi) {
+            return Imgcodecs.EPI_RGB;
+        } else if (Photometric.YBR_FULL == pi) {
+            return Imgcodecs.EPI_YBR_Full;
+        } else if (Photometric.YBR_FULL_422 == pi) {
+            return Imgcodecs.EPI_YBR_Full_422;
+        } else if (Photometric.YBR_PARTIAL_422 == pi) {
+            return Imgcodecs.EPI_YBR_Partial_422;
+        } else { // Palette, HSV, ARGB, CMYK
+            return Imgcodecs.EPI_Unknown;
+        }
     }
 
 }

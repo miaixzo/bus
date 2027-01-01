@@ -71,201 +71,6 @@ public class ScimDiscoveryCodec {
     }
 
     /**
-     * Encodes one ResourceType without constructing an intermediate HTTP response.
-     *
-     * @param value standard ResourceType resource
-     * @return implementation-neutral discovery JSON object
-     */
-    private static JsonValue.ObjectValue resourceType(final ResourceType value) {
-        final Map<String, JsonValue> members = base(value.schemas(), value.meta());
-        put(members, Scim.Attributes.ID, value.id());
-        members.put(Scim.Attributes.RESOURCE_NAME, string(value.name()));
-        put(members, Scim.Attributes.DESCRIPTION, value.description());
-        members.put(Scim.Attributes.ENDPOINT, string(value.endpoint()));
-        members.put(Scim.Attributes.SCHEMA, string(value.schema()));
-        if (!value.schemaExtensions().isEmpty()) {
-            final List<JsonValue> extensions = new ArrayList<>(value.schemaExtensions().size());
-            for (ResourceType.SchemaExtension extension : value.schemaExtensions()) {
-                extensions.add(
-                        new JsonValue.ObjectValue(Map.of(
-                                Scim.Attributes.SCHEMA,
-                                string(extension.schema()),
-                                Scim.Attributes.REQUIRED,
-                                bool(extension.required()))));
-            }
-            members.put(Scim.Attributes.SCHEMA_EXTENSIONS, new JsonValue.ArrayValue(extensions));
-        }
-        return new JsonValue.ObjectValue(members);
-    }
-
-    /**
-     * Encodes one Schema without constructing an intermediate HTTP response.
-     *
-     * @param value standard Schema resource
-     * @return implementation-neutral discovery JSON object
-     */
-    private static JsonValue.ObjectValue schema(final Schema value) {
-        final Map<String, JsonValue> members = base(value.schemas(), value.meta());
-        members.put(Scim.Attributes.ID, string(value.id()));
-        put(members, Scim.Attributes.RESOURCE_NAME, value.name());
-        put(members, Scim.Attributes.DESCRIPTION, value.description());
-        final List<JsonValue> attributes = new ArrayList<>(value.attributes().size());
-        for (Schema.AttributeDefinition definition : value.attributes()) {
-            attributes.add(attribute(definition));
-        }
-        members.put(Scim.Attributes.ATTRIBUTES, new JsonValue.ArrayValue(attributes));
-        return new JsonValue.ObjectValue(members);
-    }
-
-    /**
-     * Encodes one recursive RFC 7643 schema attribute definition.
-     *
-     * @param value typed attribute definition
-     * @return implementation-neutral attribute JSON object
-     */
-    private static JsonValue.ObjectValue attribute(final Schema.AttributeDefinition value) {
-        final Map<String, JsonValue> members = new LinkedHashMap<>();
-        members.put(Scim.Attributes.RESOURCE_NAME, string(value.name()));
-        members.put(Scim.Attributes.TYPE, string(value.type().value()));
-        members.put(Scim.Attributes.MULTI_VALUED, bool(value.multiValued()));
-        put(members, Scim.Attributes.DESCRIPTION, value.description());
-        members.put(Scim.Attributes.REQUIRED, bool(value.required()));
-        members.put(Scim.Attributes.CASE_EXACT, bool(value.caseExact()));
-        members.put(Scim.Attributes.MUTABILITY, string(value.mutability().value()));
-        members.put(Scim.Attributes.RETURNED, string(value.returned().value()));
-        members.put(Scim.Attributes.UNIQUENESS, string(value.uniqueness().value()));
-        if (!value.canonicalValues().isEmpty()) {
-            members.put(Scim.Attributes.CANONICAL_VALUES, ScimResourceCodec.array(value.canonicalValues()));
-        }
-        if (!value.referenceTypes().isEmpty()) {
-            members.put(Scim.Attributes.REFERENCE_TYPES, ScimResourceCodec.array(value.referenceTypes()));
-        }
-        if (!value.subAttributes().isEmpty()) {
-            final List<JsonValue> subAttributes = new ArrayList<>(value.subAttributes().size());
-            for (Schema.AttributeDefinition child : value.subAttributes()) {
-                subAttributes.add(attribute(child));
-            }
-            members.put(Scim.Attributes.SUB_ATTRIBUTES, new JsonValue.ArrayValue(subAttributes));
-        }
-        return new JsonValue.ObjectValue(members);
-    }
-
-    /**
-     * Creates common discovery resource members with optional standard Meta.
-     *
-     * @param schemas standard resource schema identifiers
-     * @param meta    optional service-provider-maintained metadata
-     * @return ordered mutable member map
-     */
-    private static Map<String, JsonValue> base(final List<String> schemas, final Optional<Resource.Meta> meta) {
-        final Map<String, JsonValue> members = new LinkedHashMap<>();
-        members.put(Scim.Attributes.SCHEMAS, ScimResourceCodec.array(schemas));
-        if (!meta.isEmpty()) {
-            members.put(Scim.Attributes.META, ScimResourceCodec.encodeMeta(meta.getOrThrow()));
-        }
-        return members;
-    }
-
-    /**
-     * Encodes one simple feature support object.
-     *
-     * @param value typed feature support declaration
-     * @return JSON object containing the standard supported member
-     */
-    private static JsonValue.ObjectValue supported(final ServiceProviderConfig.Supported value) {
-        return new JsonValue.ObjectValue(Map.of(Scim.Attributes.SUPPORTED, bool(value.supported())));
-    }
-
-    /**
-     * Encodes the Bulk feature support declaration and limits.
-     *
-     * @param value typed Bulk support declaration
-     * @return standard Bulk support JSON object
-     */
-    private static JsonValue.ObjectValue bulk(final ServiceProviderConfig.Bulk value) {
-        return new JsonValue.ObjectValue(Map.of(
-                Scim.Attributes.SUPPORTED,
-                bool(value.supported()),
-                Scim.Attributes.MAX_OPERATIONS,
-                number(value.maxOperations()),
-                Scim.Attributes.MAX_PAYLOAD_SIZE,
-                number(value.maxPayloadSize())));
-    }
-
-    /**
-     * Encodes the filter support declaration and maximum result count.
-     *
-     * @param value typed filter support declaration
-     * @return standard filter support JSON object
-     */
-    private static JsonValue.ObjectValue filter(final ServiceProviderConfig.FilterSupport value) {
-        return new JsonValue.ObjectValue(Map.of(
-                Scim.Attributes.SUPPORTED,
-                bool(value.supported()),
-                Scim.Attributes.MAX_RESULTS,
-                number(value.maxResults())));
-    }
-
-    /**
-     * Creates an exact JSON string value.
-     *
-     * @param value decoded text
-     * @return implementation-neutral string value
-     */
-    private static JsonValue.StringValue string(final String value) {
-        return new JsonValue.StringValue(value);
-    }
-
-    /**
-     * Creates an exact JSON boolean value.
-     *
-     * @param value boolean value
-     * @return implementation-neutral boolean value
-     */
-    private static JsonValue.BooleanValue bool(final boolean value) {
-        return new JsonValue.BooleanValue(value);
-    }
-
-    /**
-     * Creates an exact JSON integral number value.
-     *
-     * @param value integral value
-     * @return implementation-neutral number value
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Adds a present optional string to an ordered JSON object.
-     *
-     * @param values target members
-     * @param name   exact wire member name
-     * @param value  optional text value
-     */
-    private static void put(final Map<String, JsonValue> values, final String name, final Optional<String> value) {
-        if (!value.isEmpty()) {
-            values.put(name, string(value.getOrThrow()));
-        }
-    }
-
-    /**
-     * Adds a present optional integer to an ordered JSON object.
-     *
-     * @param values target members
-     * @param name   exact wire member name
-     * @param value  optional integer value
-     */
-    private static void putNumber(
-            final Map<String, JsonValue> values,
-            final String name,
-            final Optional<Integer> value) {
-        if (!value.isEmpty()) {
-            values.put(name, number(value.getOrThrow()));
-        }
-    }
-
-    /**
      * Encodes one ServiceProviderConfig discovery resource as HTTP 200.
      *
      * @param request  originating Fabric HTTP request
@@ -381,6 +186,162 @@ public class ScimDiscoveryCodec {
     }
 
     /**
+     * Encodes one recursive RFC 7643 schema attribute definition.
+     *
+     * @param value typed attribute definition
+     * @return implementation-neutral attribute JSON object
+     */
+    private static JsonValue.ObjectValue attribute(final Schema.AttributeDefinition value) {
+        final Map<String, JsonValue> members = new LinkedHashMap<>();
+        members.put(Scim.Attributes.RESOURCE_NAME, string(value.name()));
+        members.put(Scim.Attributes.TYPE, string(value.type().value()));
+        members.put(Scim.Attributes.MULTI_VALUED, bool(value.multiValued()));
+        put(members, Scim.Attributes.DESCRIPTION, value.description());
+        members.put(Scim.Attributes.REQUIRED, bool(value.required()));
+        members.put(Scim.Attributes.CASE_EXACT, bool(value.caseExact()));
+        members.put(Scim.Attributes.MUTABILITY, string(value.mutability().value()));
+        members.put(Scim.Attributes.RETURNED, string(value.returned().value()));
+        members.put(Scim.Attributes.UNIQUENESS, string(value.uniqueness().value()));
+        if (!value.canonicalValues().isEmpty()) {
+            members.put(Scim.Attributes.CANONICAL_VALUES, ScimResourceCodec.array(value.canonicalValues()));
+        }
+        if (!value.referenceTypes().isEmpty()) {
+            members.put(Scim.Attributes.REFERENCE_TYPES, ScimResourceCodec.array(value.referenceTypes()));
+        }
+        if (!value.subAttributes().isEmpty()) {
+            final List<JsonValue> subAttributes = new ArrayList<>(value.subAttributes().size());
+            for (Schema.AttributeDefinition child : value.subAttributes()) {
+                subAttributes.add(attribute(child));
+            }
+            members.put(Scim.Attributes.SUB_ATTRIBUTES, new JsonValue.ArrayValue(subAttributes));
+        }
+        return new JsonValue.ObjectValue(members);
+    }
+
+    /**
+     * Creates common discovery resource members with optional standard Meta.
+     *
+     * @param schemas standard resource schema identifiers
+     * @param meta    optional service-provider-maintained metadata
+     * @return ordered mutable member map
+     */
+    private static Map<String, JsonValue> base(final List<String> schemas, final Optional<Resource.Meta> meta) {
+        final Map<String, JsonValue> members = new LinkedHashMap<>();
+        members.put(Scim.Attributes.SCHEMAS, ScimResourceCodec.array(schemas));
+        if (!meta.isEmpty()) {
+            members.put(Scim.Attributes.META, ScimResourceCodec.encodeMeta(meta.getOrThrow()));
+        }
+        return members;
+    }
+
+    /**
+     * Creates an exact JSON boolean value.
+     *
+     * @param value boolean value
+     * @return implementation-neutral boolean value
+     */
+    private static JsonValue.BooleanValue bool(final boolean value) {
+        return new JsonValue.BooleanValue(value);
+    }
+
+    /**
+     * Encodes the Bulk feature support declaration and limits.
+     *
+     * @param value typed Bulk support declaration
+     * @return standard Bulk support JSON object
+     */
+    private static JsonValue.ObjectValue bulk(final ServiceProviderConfig.Bulk value) {
+        return new JsonValue.ObjectValue(Map.of(
+                Scim.Attributes.SUPPORTED,
+                bool(value.supported()),
+                Scim.Attributes.MAX_OPERATIONS,
+                number(value.maxOperations()),
+                Scim.Attributes.MAX_PAYLOAD_SIZE,
+                number(value.maxPayloadSize())));
+    }
+
+    /**
+     * Encodes the filter support declaration and maximum result count.
+     *
+     * @param value typed filter support declaration
+     * @return standard filter support JSON object
+     */
+    private static JsonValue.ObjectValue filter(final ServiceProviderConfig.FilterSupport value) {
+        return new JsonValue.ObjectValue(Map.of(
+                Scim.Attributes.SUPPORTED,
+                bool(value.supported()),
+                Scim.Attributes.MAX_RESULTS,
+                number(value.maxResults())));
+    }
+
+    /**
+     * Creates an exact JSON integral number value.
+     *
+     * @param value integral value
+     * @return implementation-neutral number value
+     */
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Adds a present optional string to an ordered JSON object.
+     *
+     * @param values target members
+     * @param name   exact wire member name
+     * @param value  optional text value
+     */
+    private static void put(final Map<String, JsonValue> values, final String name, final Optional<String> value) {
+        if (!value.isEmpty()) {
+            values.put(name, string(value.getOrThrow()));
+        }
+    }
+
+    /**
+     * Adds a present optional integer to an ordered JSON object.
+     *
+     * @param values target members
+     * @param name   exact wire member name
+     * @param value  optional integer value
+     */
+    private static void putNumber(
+            final Map<String, JsonValue> values,
+            final String name,
+            final Optional<Integer> value) {
+        if (!value.isEmpty()) {
+            values.put(name, number(value.getOrThrow()));
+        }
+    }
+
+    /**
+     * Encodes one ResourceType without constructing an intermediate HTTP response.
+     *
+     * @param value standard ResourceType resource
+     * @return implementation-neutral discovery JSON object
+     */
+    private static JsonValue.ObjectValue resourceType(final ResourceType value) {
+        final Map<String, JsonValue> members = base(value.schemas(), value.meta());
+        put(members, Scim.Attributes.ID, value.id());
+        members.put(Scim.Attributes.RESOURCE_NAME, string(value.name()));
+        put(members, Scim.Attributes.DESCRIPTION, value.description());
+        members.put(Scim.Attributes.ENDPOINT, string(value.endpoint()));
+        members.put(Scim.Attributes.SCHEMA, string(value.schema()));
+        if (!value.schemaExtensions().isEmpty()) {
+            final List<JsonValue> extensions = new ArrayList<>(value.schemaExtensions().size());
+            for (ResourceType.SchemaExtension extension : value.schemaExtensions()) {
+                extensions.add(
+                        new JsonValue.ObjectValue(Map.of(
+                                Scim.Attributes.SCHEMA,
+                                string(extension.schema()),
+                                Scim.Attributes.REQUIRED,
+                                bool(extension.required()))));
+            }
+            members.put(Scim.Attributes.SCHEMA_EXTENSIONS, new JsonValue.ArrayValue(extensions));
+        }
+        return new JsonValue.ObjectValue(members);
+    }
+
+    /**
      * Serializes one discovery object to a bounded non-cacheable HTTP 200 response.
      *
      * @param request originating Fabric HTTP request
@@ -405,6 +366,45 @@ public class ScimDiscoveryCodec {
         }
         return Response.builder().request(origin).code(Http.Status.OK).headers(headers.build())
                 .body(Body.of(body, MediaType.APPLICATION_SCIM_JSON_TYPE)).build();
+    }
+
+    /**
+     * Encodes one Schema without constructing an intermediate HTTP response.
+     *
+     * @param value standard Schema resource
+     * @return implementation-neutral discovery JSON object
+     */
+    private static JsonValue.ObjectValue schema(final Schema value) {
+        final Map<String, JsonValue> members = base(value.schemas(), value.meta());
+        members.put(Scim.Attributes.ID, string(value.id()));
+        put(members, Scim.Attributes.RESOURCE_NAME, value.name());
+        put(members, Scim.Attributes.DESCRIPTION, value.description());
+        final List<JsonValue> attributes = new ArrayList<>(value.attributes().size());
+        for (Schema.AttributeDefinition definition : value.attributes()) {
+            attributes.add(attribute(definition));
+        }
+        members.put(Scim.Attributes.ATTRIBUTES, new JsonValue.ArrayValue(attributes));
+        return new JsonValue.ObjectValue(members);
+    }
+
+    /**
+     * Creates an exact JSON string value.
+     *
+     * @param value decoded text
+     * @return implementation-neutral string value
+     */
+    private static JsonValue.StringValue string(final String value) {
+        return new JsonValue.StringValue(value);
+    }
+
+    /**
+     * Encodes one simple feature support object.
+     *
+     * @param value typed feature support declaration
+     * @return JSON object containing the standard supported member
+     */
+    private static JsonValue.ObjectValue supported(final ServiceProviderConfig.Supported value) {
+        return new JsonValue.ObjectValue(Map.of(Scim.Attributes.SUPPORTED, bool(value.supported())));
     }
 
 }

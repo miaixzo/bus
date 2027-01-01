@@ -31,7 +31,7 @@ import org.miaixz.bus.image.metric.Commands;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Represents the BasicQueryTask type.
+ * Runs a C-FIND query, emits pending and final responses, and tracks cancellation and unsupported optional keys.
  *
  * @author Kimi Liu
  */
@@ -83,24 +83,6 @@ public class BasicQueryTask implements QueryTask {
     }
 
     /**
-     * Determines whether optional keys not supported.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isOptionalKeysNotSupported() {
-        return optionalKeysNotSupported;
-    }
-
-    /**
-     * Sets the optional keys not supported.
-     *
-     * @param optionalKeysNotSupported the optional keys not supported.
-     */
-    public void setOptionalKeysNotSupported(boolean optionalKeysNotSupported) {
-        this.optionalKeysNotSupported = optionalKeysNotSupported;
-    }
-
-    /**
      * Executes the on cancel rq operation.
      *
      * @param as the as.
@@ -141,29 +123,21 @@ public class BasicQueryTask implements QueryTask {
     }
 
     /**
-     * Executes the close operation.
-     */
-    protected void close() {
-    }
-
-    /**
-     * Executes the next match operation.
-     *
-     * @return the operation result.
-     * @throws ImageServiceException if the operation cannot be completed.
-     */
-    protected Attributes nextMatch() throws ImageServiceException {
-        throw new NoSuchElementException();
-    }
-
-    /**
-     * Determines whether more matches.
+     * Determines whether optional keys not supported.
      *
      * @return true if the condition is met; otherwise false.
-     * @throws ImageServiceException if the operation cannot be completed.
      */
-    protected boolean hasMoreMatches() throws ImageServiceException {
-        return false;
+    public boolean isOptionalKeysNotSupported() {
+        return optionalKeysNotSupported;
+    }
+
+    /**
+     * Sets the optional keys not supported.
+     *
+     * @param optionalKeysNotSupported the optional keys not supported.
+     */
+    public void setOptionalKeysNotSupported(boolean optionalKeysNotSupported) {
+        this.optionalKeysNotSupported = optionalKeysNotSupported;
     }
 
     /**
@@ -187,6 +161,32 @@ public class BasicQueryTask implements QueryTask {
         filtered.addSelected(match, keys);
         filtered.supplementEmpty(keys);
         return filtered;
+    }
+
+    /**
+     * Executes the close operation.
+     */
+    protected void close() {
+    }
+
+    /**
+     * Determines whether more matches.
+     *
+     * @return true if the condition is met; otherwise false.
+     * @throws ImageServiceException if the operation cannot be completed.
+     */
+    protected boolean hasMoreMatches() throws ImageServiceException {
+        return false;
+    }
+
+    /**
+     * Executes the next match operation.
+     *
+     * @return the operation result.
+     * @throws ImageServiceException if the operation cannot be completed.
+     */
+    protected Attributes nextMatch() throws ImageServiceException {
+        throw new NoSuchElementException();
     }
 
 }

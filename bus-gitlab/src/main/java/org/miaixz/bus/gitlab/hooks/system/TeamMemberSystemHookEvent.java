@@ -119,46 +119,6 @@ public class TeamMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
      * Returns the event name.
      *
      * @return the result
@@ -170,13 +130,14 @@ public class TeamMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the event name.
+     * Returns the string.
      *
-     * @param eventName the event name value
+     * @return the result
      */
 
-    public void setEventName(String eventName) {
-        this.eventName = eventName;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -190,53 +151,13 @@ public class TeamMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the access level.
-     *
-     * @param accessLevel the access level value
-     */
-
-    public void setAccessLevel(String accessLevel) {
-        this.accessLevel = accessLevel;
-    }
-
-    /**
-     * Returns the project name.
+     * Returns the created at.
      *
      * @return the result
      */
 
-    public String getProjectName() {
-        return projectName;
-    }
-
-    /**
-     * Sets the project name.
-     *
-     * @param projectName the project name value
-     */
-
-    public void setProjectName(String projectName) {
-        this.projectName = projectName;
-    }
-
-    /**
-     * Returns the project path.
-     *
-     * @return the result
-     */
-
-    public String getProjectPath() {
-        return projectPath;
-    }
-
-    /**
-     * Sets the project path.
-     *
-     * @param projectPath the project path value
-     */
-
-    public void setProjectPath(String projectPath) {
-        this.projectPath = projectPath;
+    public Date getCreatedAt() {
+        return createdAt;
     }
 
     /**
@@ -250,13 +171,23 @@ public class TeamMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the project id.
+     * Returns the project name.
      *
-     * @param projectId the project id value
+     * @return the result
      */
 
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
+    public String getProjectName() {
+        return projectName;
+    }
+
+    /**
+     * Returns the project path.
+     *
+     * @return the result
+     */
+
+    public String getProjectPath() {
+        return projectPath;
     }
 
     /**
@@ -270,13 +201,23 @@ public class TeamMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the project path with namespace.
+     * Returns the project visibility.
      *
-     * @param projectPathWithNamespace the project path with namespace value
+     * @return the result
      */
 
-    public void setProjectPathWithNamespace(String projectPathWithNamespace) {
-        this.projectPathWithNamespace = projectPathWithNamespace;
+    public Visibility getProjectVisibility() {
+        return projectVisibility;
+    }
+
+    /**
+     * Returns the updated at.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAt() {
+        return updatedAt;
     }
 
     /**
@@ -290,13 +231,13 @@ public class TeamMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the user email.
+     * Returns the user id.
      *
-     * @param userEmail the user email value
+     * @return the result
      */
 
-    public void setUserEmail(String userEmail) {
-        this.userEmail = userEmail;
+    public Long getUserId() {
+        return userId;
     }
 
     /**
@@ -310,16 +251,6 @@ public class TeamMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the user name.
-     *
-     * @param userName the user name value
-     */
-
-    public void setUserName(String userName) {
-        this.userName = userName;
-    }
-
-    /**
      * Returns the user username.
      *
      * @return the result
@@ -330,43 +261,73 @@ public class TeamMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the user username.
+     * Sets the access level.
      *
-     * @param userUsername the user username value
+     * @param accessLevel the access level value
      */
 
-    public void setUserUsername(String userUsername) {
-        this.userUsername = userUsername;
+    public void setAccessLevel(String accessLevel) {
+        this.accessLevel = accessLevel;
     }
 
     /**
-     * Returns the user id.
+     * Sets the created at.
      *
-     * @return the result
+     * @param createdAt the created at value
      */
 
-    public Long getUserId() {
-        return userId;
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
     }
 
     /**
-     * Sets the user id.
+     * Sets the event name.
      *
-     * @param userId the user id value
+     * @param eventName the event name value
      */
 
-    public void setUserId(Long userId) {
-        this.userId = userId;
+    public void setEventName(String eventName) {
+        this.eventName = eventName;
     }
 
     /**
-     * Returns the project visibility.
+     * Sets the project id.
      *
-     * @return the result
+     * @param projectId the project id value
      */
 
-    public Visibility getProjectVisibility() {
-        return projectVisibility;
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
+     * Sets the project name.
+     *
+     * @param projectName the project name value
+     */
+
+    public void setProjectName(String projectName) {
+        this.projectName = projectName;
+    }
+
+    /**
+     * Sets the project path.
+     *
+     * @param projectPath the project path value
+     */
+
+    public void setProjectPath(String projectPath) {
+        this.projectPath = projectPath;
+    }
+
+    /**
+     * Sets the project path with namespace.
+     *
+     * @param projectPathWithNamespace the project path with namespace value
+     */
+
+    public void setProjectPathWithNamespace(String projectPathWithNamespace) {
+        this.projectPathWithNamespace = projectPathWithNamespace;
     }
 
     /**
@@ -380,14 +341,53 @@ public class TeamMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the updated at.
      *
-     * @return the result
+     * @param updatedAt the updated at value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Sets the user email.
+     *
+     * @param userEmail the user email value
+     */
+
+    public void setUserEmail(String userEmail) {
+        this.userEmail = userEmail;
+    }
+
+    /**
+     * Sets the user id.
+     *
+     * @param userId the user id value
+     */
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
+    }
+
+    /**
+     * Sets the user name.
+     *
+     * @param userName the user name value
+     */
+
+    public void setUserName(String userName) {
+        this.userName = userName;
+    }
+
+    /**
+     * Sets the user username.
+     *
+     * @param userUsername the user username value
+     */
+
+    public void setUserUsername(String userUsername) {
+        this.userUsername = userUsername;
     }
 
 }

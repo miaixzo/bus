@@ -90,19 +90,13 @@ public record ScimServerOptions(URI baseUri, ServiceProviderConfig serviceProvid
     }
 
     /**
-     * Validates one secure credential-free service base URI.
+     * Returns this already immutable SCIM server configuration snapshot.
      *
-     * @param value candidate URI
-     * @return unchanged valid URI
+     * @return this immutable options value
      */
-    private static URI secureBaseUri(final URI value) {
-        final URI uri = Assert.notNull(value, "SCIM Service Provider base URI must not be null");
-        if (!uri.isAbsolute() || !Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
-                || uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null) {
-            throw new ValidateException(
-                    "SCIM Service Provider base URI must be absolute credential-free HTTPS without query or fragment");
-        }
-        return uri;
+    @Override
+    public ScimServerOptions snapshot() {
+        return this;
     }
 
     /**
@@ -113,16 +107,6 @@ public record ScimServerOptions(URI baseUri, ServiceProviderConfig serviceProvid
     @Override
     public Class<ScimServerOptions> type() {
         return ScimServerOptions.class;
-    }
-
-    /**
-     * Returns this already immutable SCIM server configuration snapshot.
-     *
-     * @return this immutable options value
-     */
-    @Override
-    public ScimServerOptions snapshot() {
-        return this;
     }
 
     /**
@@ -143,6 +127,22 @@ public record ScimServerOptions(URI baseUri, ServiceProviderConfig serviceProvid
      */
     public boolean supportsSchema(final String schema) {
         return resourceTypes.stream().anyMatch(resourceType -> resourceType.schema().equals(schema));
+    }
+
+    /**
+     * Validates one secure credential-free service base URI.
+     *
+     * @param value candidate URI
+     * @return unchanged valid URI
+     */
+    private static URI secureBaseUri(final URI value) {
+        final URI uri = Assert.notNull(value, "SCIM Service Provider base URI must not be null");
+        if (!uri.isAbsolute() || !Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                || uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null) {
+            throw new ValidateException(
+                    "SCIM Service Provider base URI must be absolute credential-free HTTPS without query or fragment");
+        }
+        return uri;
     }
 
 }

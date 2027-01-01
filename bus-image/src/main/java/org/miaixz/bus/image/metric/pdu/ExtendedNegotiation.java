@@ -24,7 +24,7 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.UID;
 
 /**
- * Represents the ExtendedNegotiation type.
+ * SOP Class extended negotiation item carrying service-specific application information bytes.
  *
  * @author Kimi Liu
  */
@@ -55,12 +55,14 @@ public class ExtendedNegotiation {
     }
 
     /**
-     * Gets the sop class uid.
+     * Gets the field.
      *
-     * @return the sop class uid.
+     * @param index the index.
+     * @param def   the def.
+     * @return the field.
      */
-    public String getSOPClassUID() {
-        return cuid;
+    public byte getField(int index, byte def) {
+        return index < info.length ? info[index] : def;
     }
 
     /**
@@ -73,14 +75,12 @@ public class ExtendedNegotiation {
     }
 
     /**
-     * Gets the field.
+     * Gets the sop class uid.
      *
-     * @param index the index.
-     * @param def   the def.
-     * @return the field.
+     * @return the sop class uid.
      */
-    public byte getField(int index, byte def) {
-        return index < info.length ? info[index] : def;
+    public String getSOPClassUID() {
+        return cuid;
     }
 
     /**

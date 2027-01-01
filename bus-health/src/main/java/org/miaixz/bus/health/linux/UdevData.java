@@ -77,30 +77,6 @@ public class UdevData {
     }
 
     /**
-     * Reads properties for a network interface.
-     *
-     * @param ifindex the interface index
-     * @return the interface properties
-     */
-    public static Map<String, String> queryNetworkInterface(int ifindex) {
-        return queryNetworkInterface(RUN_UDEV_DATA, ifindex);
-    }
-
-    /**
-     * Reads properties for a network interface from a selected database directory.
-     *
-     * @param dataDir the database directory
-     * @param ifindex the interface index
-     * @return the interface properties
-     */
-    public static Map<String, String> queryNetworkInterface(String dataDir, int ifindex) {
-        if (ifindex <= Normal._0) {
-            return Collections.emptyMap();
-        }
-        return parseProperties(Builder.readFile(dataDir + "n" + ifindex, false));
-    }
-
-    /**
      * Reads properties for a device without a device node, such as a PCI function.
      *
      * @param subsystem the device subsystem
@@ -124,6 +100,30 @@ public class UdevData {
             return Collections.emptyMap();
         }
         return parseProperties(Builder.readFile(dataDir + Symbol.PLUS + subsystem + Symbol.COLON + sysname, false));
+    }
+
+    /**
+     * Reads properties for a network interface.
+     *
+     * @param ifindex the interface index
+     * @return the interface properties
+     */
+    public static Map<String, String> queryNetworkInterface(int ifindex) {
+        return queryNetworkInterface(RUN_UDEV_DATA, ifindex);
+    }
+
+    /**
+     * Reads properties for a network interface from a selected database directory.
+     *
+     * @param dataDir the database directory
+     * @param ifindex the interface index
+     * @return the interface properties
+     */
+    public static Map<String, String> queryNetworkInterface(String dataDir, int ifindex) {
+        if (ifindex <= Normal._0) {
+            return Collections.emptyMap();
+        }
+        return parseProperties(Builder.readFile(dataDir + "n" + ifindex, false));
     }
 
     /**

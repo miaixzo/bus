@@ -50,6 +50,50 @@ public class GuardChain implements GuardRule {
     }
 
     /**
+     * Runs all rules in order until rejection.
+     *
+     * @param message message passed unchanged to every evaluated rule
+     * @return first non-passing result, or a passing result when all rules pass
+     * @throws ValidateException if {@code message} is {@code null} or a rule returns {@code null}
+     */
+    @Override
+    public GuardResult check(final Message message) {
+        final Message checkedMessage = Assert.notNull(message, () -> new ValidateException("Message must not be null"));
+        for (final GuardRule rule : rules) {
+            final GuardResult result = Assert
+                    .notNull(rule.check(checkedMessage), () -> new ValidateException("Guard result must not be null"));
+            if (!result.passed()) {
+                return result;
+            }
+        }
+        return GuardResult.pass();
+    }
+
+    /**
+     * Returns the stable composite-rule name.
+     *
+     * @return stable composite guard name
+     */
+    @Override
+    public String name() {
+        return Builder.GUARD_CHAIN_NAME;
+    }
+
+    /**
+     * Returns a new chain with an appended rule.
+     *
+     * @param rule non-null rule appended after all existing rules
+     * @return new immutable chain; this chain remains unchanged
+     * @throws ValidateException if {@code rule} is {@code null}
+     */
+    public GuardChain add(final GuardRule rule) {
+        validateRule(rule);
+        final ArrayList<GuardRule> copy = new ArrayList<>(rules);
+        copy.add(rule);
+        return new GuardChain(copy);
+    }
+
+    /**
      * Creates an empty guard chain.
      *
      * @return immutable chain that always passes non-null messages
@@ -82,19 +126,12 @@ public class GuardChain implements GuardRule {
     }
 
     /**
-     * Validates rule list.
+     * Returns rules snapshot.
      *
-     * @param rules candidate ordered rule list
-     * @return same list reference after validating the list and every element
-     * @throws ValidateException if the list or one of its elements is {@code null}
+     * @return immutable ordered rule list retained by this chain
      */
-    private static List<GuardRule> validateRules(final List<GuardRule> rules) {
-        final List<GuardRule> checkedRules = Assert
-                .notNull(rules, () -> new ValidateException("Guard rules must not be null"));
-        for (final GuardRule rule : checkedRules) {
-            validateRule(rule);
-        }
-        return checkedRules;
+    public List<GuardRule> rules() {
+        return List.copyOf(rules);
     }
 
     /**
@@ -108,56 +145,19 @@ public class GuardChain implements GuardRule {
     }
 
     /**
-     * Returns the stable composite-rule name.
+     * Validates rule list.
      *
-     * @return stable composite guard name
+     * @param rules candidate ordered rule list
+     * @return same list reference after validating the list and every element
+     * @throws ValidateException if the list or one of its elements is {@code null}
      */
-    @Override
-    public String name() {
-        return Builder.GUARD_CHAIN_NAME;
-    }
-
-    /**
-     * Runs all rules in order until rejection.
-     *
-     * @param message message passed unchanged to every evaluated rule
-     * @return first non-passing result, or a passing result when all rules pass
-     * @throws ValidateException if {@code message} is {@code null} or a rule returns {@code null}
-     */
-    @Override
-    public GuardResult check(final Message message) {
-        final Message checkedMessage = Assert.notNull(message, () -> new ValidateException("Message must not be null"));
-        for (final GuardRule rule : rules) {
-            final GuardResult result = Assert
-                    .notNull(rule.check(checkedMessage), () -> new ValidateException("Guard result must not be null"));
-            if (!result.passed()) {
-                return result;
-            }
+    private static List<GuardRule> validateRules(final List<GuardRule> rules) {
+        final List<GuardRule> checkedRules = Assert
+                .notNull(rules, () -> new ValidateException("Guard rules must not be null"));
+        for (final GuardRule rule : checkedRules) {
+            validateRule(rule);
         }
-        return GuardResult.pass();
-    }
-
-    /**
-     * Returns a new chain with an appended rule.
-     *
-     * @param rule non-null rule appended after all existing rules
-     * @return new immutable chain; this chain remains unchanged
-     * @throws ValidateException if {@code rule} is {@code null}
-     */
-    public GuardChain add(final GuardRule rule) {
-        validateRule(rule);
-        final ArrayList<GuardRule> copy = new ArrayList<>(rules);
-        copy.add(rule);
-        return new GuardChain(copy);
-    }
-
-    /**
-     * Returns rules snapshot.
-     *
-     * @return immutable ordered rule list retained by this chain
-     */
-    public List<GuardRule> rules() {
-        return List.copyOf(rules);
+        return checkedRules;
     }
 
 }

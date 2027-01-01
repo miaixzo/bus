@@ -149,6 +149,69 @@ public class GroupedSet extends HashMap<String, LinkedHashSet<String>> {
     }
 
     /**
+     * Checks if a group contains one or more specified values.
+     *
+     * @param group       The group name.
+     * @param value       The primary value to check for.
+     * @param otherValues Additional values to check for.
+     * @return {@code true} if the group's set contains the value(s).
+     */
+    public boolean contains(final String group, final String value, final String... otherValues) {
+        if (ArrayKit.isNotEmpty(otherValues)) {
+            final List<String> valueList = new ArrayList<>(otherValues.length + 1);
+            valueList.add(value);
+            Collections.addAll(valueList, otherValues);
+            return contains(group, valueList);
+        } else {
+            final LinkedHashSet<String> valueSet = getValues(group);
+            return valueSet != null && valueSet.contains(value);
+        }
+    }
+
+    /**
+     * Checks if a group contains all values from a given collection.
+     *
+     * @param group  The group name.
+     * @param values The collection of values to check for.
+     * @return {@code true} if the group's set contains all the specified values.
+     */
+    public boolean contains(final String group, final Collection<String> values) {
+        final LinkedHashSet<String> valueSet = getValues(group);
+        return CollKit.isNotEmpty(values) && CollKit.isNotEmpty(valueSet) && valueSet.containsAll(values);
+    }
+
+    /**
+     * Returns all group names.
+     *
+     * @return A set of all group names.
+     */
+    public Set<String> getGroups() {
+        return super.keySet();
+    }
+
+    /**
+     * Returns the path of the loaded settings file.
+     *
+     * @return The path of the loaded settings file.
+     */
+    public String getPath() {
+        return groupedSetUrl != null ? groupedSetUrl.getPath() : null;
+    }
+
+    /**
+     * Gets the set of values for a specific group.
+     *
+     * @param group The group name. If null, the default (ungrouped) group is used.
+     * @return The set of values, or null if the group does not exist.
+     */
+    public LinkedHashSet<String> getValues(String group) {
+        if (group == null) {
+            group = Normal.EMPTY;
+        }
+        return super.get(group);
+    }
+
+    /**
      * Initializes this {@code GroupedSet} by loading from a URL.
      *
      * @param groupedSetUrl The URL of the configuration file.
@@ -181,13 +244,6 @@ public class GroupedSet extends HashMap<String, LinkedHashSet<String>> {
             return false;
         }
         return true;
-    }
-
-    /**
-     * Reloads the configuration file from the original URL.
-     */
-    public void reload() {
-        this.load(groupedSetUrl);
     }
 
     /**
@@ -225,66 +281,10 @@ public class GroupedSet extends HashMap<String, LinkedHashSet<String>> {
     }
 
     /**
-     * Returns the path of the loaded settings file.
-     *
-     * @return The path of the loaded settings file.
+     * Reloads the configuration file from the original URL.
      */
-    public String getPath() {
-        return groupedSetUrl != null ? groupedSetUrl.getPath() : null;
-    }
-
-    /**
-     * Returns all group names.
-     *
-     * @return A set of all group names.
-     */
-    public Set<String> getGroups() {
-        return super.keySet();
-    }
-
-    /**
-     * Gets the set of values for a specific group.
-     *
-     * @param group The group name. If null, the default (ungrouped) group is used.
-     * @return The set of values, or null if the group does not exist.
-     */
-    public LinkedHashSet<String> getValues(String group) {
-        if (group == null) {
-            group = Normal.EMPTY;
-        }
-        return super.get(group);
-    }
-
-    /**
-     * Checks if a group contains one or more specified values.
-     *
-     * @param group       The group name.
-     * @param value       The primary value to check for.
-     * @param otherValues Additional values to check for.
-     * @return {@code true} if the group's set contains the value(s).
-     */
-    public boolean contains(final String group, final String value, final String... otherValues) {
-        if (ArrayKit.isNotEmpty(otherValues)) {
-            final List<String> valueList = new ArrayList<>(otherValues.length + 1);
-            valueList.add(value);
-            Collections.addAll(valueList, otherValues);
-            return contains(group, valueList);
-        } else {
-            final LinkedHashSet<String> valueSet = getValues(group);
-            return valueSet != null && valueSet.contains(value);
-        }
-    }
-
-    /**
-     * Checks if a group contains all values from a given collection.
-     *
-     * @param group  The group name.
-     * @param values The collection of values to check for.
-     * @return {@code true} if the group's set contains all the specified values.
-     */
-    public boolean contains(final String group, final Collection<String> values) {
-        final LinkedHashSet<String> valueSet = getValues(group);
-        return CollKit.isNotEmpty(values) && CollKit.isNotEmpty(valueSet) && valueSet.containsAll(values);
+    public void reload() {
+        this.load(groupedSetUrl);
     }
 
 }

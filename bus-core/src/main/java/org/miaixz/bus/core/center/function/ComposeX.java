@@ -20,7 +20,6 @@
 package org.miaixz.bus.core.center.function;
 
 import java.io.Serial;
-import java.io.Serializable;
 import java.util.function.Function;
 
 import org.miaixz.bus.core.lang.Assert;
@@ -34,7 +33,7 @@ import org.miaixz.bus.core.lang.Assert;
  * @param <C> The final result type.
  * @author Kimi Liu
  */
-public class ComposeX<A, B, C> implements Function<A, C>, Serializable {
+public class ComposeX<A, B, C> implements FunctionX<A, C> {
 
     @Serial
     private static final long serialVersionUID = 2535695000001L;
@@ -61,6 +60,28 @@ public class ComposeX<A, B, C> implements Function<A, C>, Serializable {
     }
 
     /**
+     * Applies this composite function to the given argument.
+     *
+     * @param a The input argument of type A.
+     * @return The result of applying the composite function, of type C.
+     */
+    @Override
+    public C apply(final A a) {
+        return g.apply(f.apply(a));
+    }
+
+    /**
+     * Applies the first function to the input, then passes its result to the second function.
+     *
+     * @param a the input to the first function
+     * @return the result of the second function
+     */
+    @Override
+    public C applying(final A a) {
+        return apply(a);
+    }
+
+    /**
      * Creates a composite function that combines two functions. Composes {@code f: A->B} and {@code g: B->C}, such that
      * the effect is equivalent to: {@code h(a) == g(f(a))}.
      *
@@ -73,17 +94,6 @@ public class ComposeX<A, B, C> implements Function<A, C>, Serializable {
      */
     public static <A, B, C> ComposeX<A, B, C> of(final Function<B, C> g, final Function<A, ? extends B> f) {
         return new ComposeX<>(g, f);
-    }
-
-    /**
-     * Applies this composite function to the given argument.
-     *
-     * @param a The input argument of type A.
-     * @return The result of applying the composite function, of type C.
-     */
-    @Override
-    public C apply(final A a) {
-        return g.apply(f.apply(a));
     }
 
 }

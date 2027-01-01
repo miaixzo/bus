@@ -57,39 +57,21 @@ public class SopInstanceReference extends DicomModule {
     }
 
     /**
+     * Gets the instance number.
+     *
+     * @return the instance number.
+     */
+    public Integer getInstanceNumber() {
+        return dcmItems.contains(Tag.InstanceNumber) ? dcmItems.getInt(Tag.InstanceNumber, 0) : null;
+    }
+
+    /**
      * Gets the referenced frame number.
      *
      * @return the referenced frame number.
      */
     public int[] getReferencedFrameNumber() {
         return dcmItems.getInts(Tag.ReferencedFrameNumber);
-    }
-
-    /**
-     * Sets the referenced frame number.
-     *
-     * @param frameNumbers the frame numbers.
-     */
-    public void setReferencedFrameNumber(int... frameNumbers) {
-        dcmItems.setInt(Tag.ReferencedFrameNumber, VR.IS, frameNumbers);
-    }
-
-    /**
-     * Gets the referenced sop instance uid.
-     *
-     * @return the referenced sop instance uid.
-     */
-    public String getReferencedSOPInstanceUID() {
-        return dcmItems.getString(Tag.ReferencedSOPInstanceUID);
-    }
-
-    /**
-     * Sets the referenced sop instance uid.
-     *
-     * @param instanceUID the instance uid.
-     */
-    public void setReferencedSOPInstanceUID(String instanceUID) {
-        dcmItems.setString(Tag.ReferencedSOPInstanceUID, VR.UI, instanceUID);
     }
 
     /**
@@ -102,21 +84,12 @@ public class SopInstanceReference extends DicomModule {
     }
 
     /**
-     * Sets the referenced sop class uid.
+     * Gets the referenced sop instance uid.
      *
-     * @param classUID the class uid.
+     * @return the referenced sop instance uid.
      */
-    public void setReferencedSOPClassUID(String classUID) {
-        dcmItems.setString(Tag.ReferencedSOPClassUID, VR.UI, classUID);
-    }
-
-    /**
-     * Gets the instance number.
-     *
-     * @return the instance number.
-     */
-    public Integer getInstanceNumber() {
-        return dcmItems.contains(Tag.InstanceNumber) ? dcmItems.getInt(Tag.InstanceNumber, 0) : null;
+    public String getReferencedSOPInstanceUID() {
+        return dcmItems.getString(Tag.ReferencedSOPInstanceUID);
     }
 
     /**
@@ -128,6 +101,33 @@ public class SopInstanceReference extends DicomModule {
         if (instanceNumber != null) {
             dcmItems.setInt(Tag.InstanceNumber, VR.IS, instanceNumber);
         }
+    }
+
+    /**
+     * Sets the referenced frame number.
+     *
+     * @param frameNumbers the frame numbers.
+     */
+    public void setReferencedFrameNumber(int... frameNumbers) {
+        dcmItems.setInt(Tag.ReferencedFrameNumber, VR.IS, frameNumbers);
+    }
+
+    /**
+     * Sets the referenced sop class uid.
+     *
+     * @param classUID the class uid.
+     */
+    public void setReferencedSOPClassUID(String classUID) {
+        dcmItems.setString(Tag.ReferencedSOPClassUID, VR.UI, classUID);
+    }
+
+    /**
+     * Sets the referenced sop instance uid.
+     *
+     * @param instanceUID the instance uid.
+     */
+    public void setReferencedSOPInstanceUID(String instanceUID) {
+        dcmItems.setString(Tag.ReferencedSOPInstanceUID, VR.UI, instanceUID);
     }
 
 }

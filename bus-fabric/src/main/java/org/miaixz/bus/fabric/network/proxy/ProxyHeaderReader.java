@@ -122,6 +122,25 @@ public class ProxyHeaderReader {
     }
 
     /**
+     * Creates an empty payload buffer.
+     *
+     * @return new empty mutable buffer
+     */
+    private static Buffer empty() {
+        return new Buffer();
+    }
+
+    /**
+     * Creates payload from consumed bytes.
+     *
+     * @param consumed bytes tentatively read while testing the PROXY signature
+     * @return new buffer containing those bytes for replay as application payload
+     */
+    private static Buffer payload(final ByteArrayOutputStream consumed) {
+        return new Buffer().write(consumed.toByteArray());
+    }
+
+    /**
      * Reads one byte.
      *
      * @param channel socket channel from which one byte is polled
@@ -143,22 +162,23 @@ public class ProxyHeaderReader {
     }
 
     /**
-     * Creates an empty payload buffer.
+     * PROXY header read result.
      *
-     * @return new empty mutable buffer
+     * @param header  parsed PROXY metadata, or null when no complete signature was found
+     * @param payload prefetched application bytes consumed during signature detection
      */
-    private static Buffer empty() {
-        return new Buffer();
-    }
+    public record Result(ProxyHeader header, Buffer payload) {
 
-    /**
-     * Creates payload from consumed bytes.
-     *
-     * @param consumed bytes tentatively read while testing the PROXY signature
-     * @return new buffer containing those bytes for replay as application payload
-     */
-    private static Buffer payload(final ByteArrayOutputStream consumed) {
-        return new Buffer().write(consumed.toByteArray());
+        /**
+         * Creates a result.
+         *
+         * @param header  parsed PROXY metadata, or null
+         * @param payload prefetched application bytes, or null to allocate an empty buffer
+         */
+        public Result {
+            payload = payload == null ? new Buffer() : payload;
+        }
+
     }
 
     /**
@@ -199,40 +219,17 @@ public class ProxyHeaderReader {
         }
 
         /**
-         * Requests the remaining signature bytes.
-         */
-        private void readPrefix() {
-            read(PREFIX.length - consumed.size(), this::prefixRead);
-        }
-
-        /**
-         * Evaluates newly completed signature bytes.
+         * Publishes the result or failure exactly once.
          *
-         * @param count completed byte count
-         * @param cause terminal read failure
+         * @param result optional-header result
+         * @param cause  terminal failure
          */
-        private void prefixRead(final Long count, final Throwable cause) {
-            if (!valid(count, cause, false)) {
+        private void complete(final Result result, final Throwable cause) {
+            if (terminal) {
                 return;
             }
-            for (int index = Normal._0; index < consumed.size(); index++) {
-                if (consumed.getByte(index) != PREFIX[index]) {
-                    complete(new Result(null, consumed), null);
-                    return;
-                }
-            }
-            if (consumed.size() < PREFIX.length) {
-                readPrefix();
-            } else {
-                readLine();
-            }
-        }
-
-        /**
-         * Requests the next header-line byte.
-         */
-        private void readLine() {
-            read(Normal._1, this::lineRead);
+            terminal = true;
+            completion.accept(result, cause);
         }
 
         /**
@@ -260,6 +257,29 @@ public class ProxyHeaderReader {
         }
 
         /**
+         * Evaluates newly completed signature bytes.
+         *
+         * @param count completed byte count
+         * @param cause terminal read failure
+         */
+        private void prefixRead(final Long count, final Throwable cause) {
+            if (!valid(count, cause, false)) {
+                return;
+            }
+            for (int index = Normal._0; index < consumed.size(); index++) {
+                if (consumed.getByte(index) != PREFIX[index]) {
+                    complete(new Result(null, consumed), null);
+                    return;
+                }
+            }
+            if (consumed.size() < PREFIX.length) {
+                readPrefix();
+            } else {
+                readLine();
+            }
+        }
+
+        /**
          * Submits a guarded callback read.
          *
          * @param byteCount maximum byte count
@@ -271,6 +291,20 @@ public class ProxyHeaderReader {
             } catch (final RuntimeException e) {
                 complete(null, e);
             }
+        }
+
+        /**
+         * Requests the next header-line byte.
+         */
+        private void readLine() {
+            read(Normal._1, this::lineRead);
+        }
+
+        /**
+         * Requests the remaining signature bytes.
+         */
+        private void readPrefix() {
+            read(PREFIX.length - consumed.size(), this::prefixRead);
         }
 
         /**
@@ -307,40 +341,6 @@ public class ProxyHeaderReader {
                 return false;
             }
             return true;
-        }
-
-        /**
-         * Publishes the result or failure exactly once.
-         *
-         * @param result optional-header result
-         * @param cause  terminal failure
-         */
-        private void complete(final Result result, final Throwable cause) {
-            if (terminal) {
-                return;
-            }
-            terminal = true;
-            completion.accept(result, cause);
-        }
-
-    }
-
-    /**
-     * PROXY header read result.
-     *
-     * @param header  parsed PROXY metadata, or null when no complete signature was found
-     * @param payload prefetched application bytes consumed during signature detection
-     */
-    public record Result(ProxyHeader header, Buffer payload) {
-
-        /**
-         * Creates a result.
-         *
-         * @param header  parsed PROXY metadata, or null
-         * @param payload prefetched application bytes, or null to allocate an empty buffer
-         */
-        public Result {
-            payload = payload == null ? new Buffer() : payload;
         }
 
     }

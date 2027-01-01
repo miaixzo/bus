@@ -71,36 +71,112 @@ public class LdapMessageDecoder implements Decoder<byte[], LdapMessage> {
     }
 
     /**
-     * Dispatches one exact RFC 4511 protocolOp APPLICATION tag.
+     * Decodes one complete LDAPMessage and validates every nested ASN.1 boundary.
      *
-     * @param element bounded protocol-operation element
-     * @return matching immutable protocol operation
+     * @param encoded complete LDAPMessage TLV
+     * @return immutable standard LDAP message
+     * @throws ProtocolException if the bytes are malformed, unsupported, trailing, or outside configured limits
      */
-    private static LdapMessage.ProtocolOp protocolOp(final BerCodec.Element element) {
-        return switch (element.tag()) {
-            case Ldap.BIND_REQUEST_TAG -> bindRequest(element.reader());
-            case Ldap.BIND_RESPONSE_TAG -> bindResponse(element.reader());
-            case Ldap.UNBIND_REQUEST_TAG -> unbindRequest(element);
-            case Ldap.SEARCH_REQUEST_TAG -> searchRequest(element.reader());
-            case Ldap.SEARCH_RESULT_ENTRY_TAG -> searchResultEntry(element.reader());
-            case Ldap.SEARCH_RESULT_DONE_TAG -> new SearchResultDone(resultOnly(element.reader()));
-            case Ldap.MODIFY_REQUEST_TAG -> modifyRequest(element.reader());
-            case Ldap.MODIFY_RESPONSE_TAG -> new ModifyResponse(resultOnly(element.reader()));
-            case Ldap.ADD_REQUEST_TAG -> addRequest(element.reader());
-            case Ldap.ADD_RESPONSE_TAG -> new AddResponse(resultOnly(element.reader()));
-            case Ldap.DELETE_REQUEST_TAG -> new DeleteRequest(dn(element.utf8()));
-            case Ldap.DELETE_RESPONSE_TAG -> new DeleteResponse(resultOnly(element.reader()));
-            case Ldap.MODIFY_DN_REQUEST_TAG -> modifyDnRequest(element.reader());
-            case Ldap.MODIFY_DN_RESPONSE_TAG -> new ModifyDNResponse(resultOnly(element.reader()));
-            case Ldap.COMPARE_REQUEST_TAG -> compareRequest(element.reader());
-            case Ldap.COMPARE_RESPONSE_TAG -> new CompareResponse(resultOnly(element.reader()));
-            case Ldap.ABANDON_REQUEST_TAG -> abandonRequest(element);
-            case Ldap.SEARCH_RESULT_REFERENCE_TAG -> searchResultReference(element.reader());
-            case Ldap.EXTENDED_REQUEST_TAG -> extendedRequest(element.reader());
-            case Ldap.EXTENDED_RESPONSE_TAG -> extendedResponse(element.reader());
-            case Ldap.INTERMEDIATE_RESPONSE_TAG -> intermediateResponse(element.reader());
-            default -> throw new ProtocolException("LDAP protocolOp uses an unknown APPLICATION tag");
-        };
+    @Override
+    public LdapMessage decode(final byte[] encoded) {
+        if (encoded == null || encoded.length == 0 || encoded.length > maximumMessageBytes) {
+            throw new ProtocolException("LDAP message bytes are absent or exceed the configured limit");
+        }
+        try {
+            final BerCodec.Reader root = new BerCodec.Reader(encoded, maximumDepth);
+            final BerCodec.Reader message = root.read(Ldap.BER_SEQUENCE).reader();
+            root.requireFinished();
+            final int messageId = message.read(Ldap.BER_INTEGER).integerValue();
+            if (messageId < 0) {
+                throw new ProtocolException("LDAP messageID must not be negative");
+            }
+            final LdapMessage.ProtocolOp operation = protocolOp(message.read());
+            final List<Control> controls = message.hasRemaining() ? controls(message.read(Ldap.CONTROLS_TAG).reader())
+                    : List.of();
+            message.requireFinished();
+            return new LdapMessage(messageId, operation, controls);
+        } catch (ProtocolException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new ProtocolException("LDAP message violates its RFC 4511 model", exception);
+        }
+    }
+
+    /**
+     * Decodes the primitive AbandonRequest target message identifier.
+     *
+     * @param element AbandonRequest element
+     * @return standard Abandon request
+     */
+    private static AbandonRequest abandonRequest(final BerCodec.Element element) {
+        return new AbandonRequest(element.integerValue());
+    }
+
+    /**
+     * Decodes one AddRequest and its non-empty Attribute values.
+     *
+     * @param reader AddRequest content reader
+     * @return standard Add request
+     */
+    private static AddRequest addRequest(final BerCodec.Reader reader) {
+        final DistinguishedName entry = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
+        final List<LdapAttribute> attributes = attributes(reader.read(Ldap.BER_SEQUENCE).reader());
+        reader.requireFinished();
+        return new AddRequest(entry, attributes);
+    }
+
+    /**
+     * Decodes one AttributeValueAssertion sequence content.
+     *
+     * @param reader assertion content reader
+     * @return standard attribute-value assertion
+     */
+    private static SearchRequest.AttributeValueAssertion assertion(final BerCodec.Reader reader) {
+        final String type = reader.read(Ldap.BER_OCTET_STRING).utf8();
+        final SearchRequest.AssertionValue value = assertionValue(reader.read(Ldap.BER_OCTET_STRING));
+        reader.requireFinished();
+        return new SearchRequest.AttributeValueAssertion(type, value);
+    }
+
+    /**
+     * Wraps one opaque assertion-value OCTET STRING.
+     *
+     * @param element primitive assertion element
+     * @return immutable assertion value
+     */
+    private static SearchRequest.AssertionValue assertionValue(final BerCodec.Element element) {
+        return new SearchRequest.AssertionValue(element.octets());
+    }
+
+    /**
+     * Decodes one PartialAttribute sequence including its ASN.1 SET OF values.
+     *
+     * @param reader partial-attribute content reader
+     * @return immutable LDAP attribute
+     */
+    private static LdapAttribute attribute(final BerCodec.Reader reader) {
+        final String type = reader.read(Ldap.BER_OCTET_STRING).utf8();
+        final BerCodec.Reader valuesReader = reader.read(Ldap.BER_SET).reader();
+        final Set<LdapAttribute.AttributeValue> values = new LinkedHashSet<>();
+        while (valuesReader.hasRemaining()) {
+            values.add(new LdapAttribute.AttributeValue(valuesReader.read(Ldap.BER_OCTET_STRING).octets()));
+        }
+        reader.requireFinished();
+        return new LdapAttribute(type, values);
+    }
+
+    /**
+     * Decodes a SEQUENCE OF PartialAttribute values.
+     *
+     * @param reader attribute-list content reader
+     * @return attributes in wire order
+     */
+    private static List<LdapAttribute> attributes(final BerCodec.Reader reader) {
+        final List<LdapAttribute> attributes = new ArrayList<>();
+        while (reader.hasRemaining()) {
+            attributes.add(attribute(reader.read(Ldap.BER_SEQUENCE).reader()));
+        }
+        return attributes;
     }
 
     /**
@@ -147,40 +223,81 @@ public class LdapMessageDecoder implements Decoder<byte[], LdapMessage> {
     }
 
     /**
-     * Decodes the zero-length primitive UnbindRequest.
+     * Decodes one CompareRequest and its AttributeValueAssertion sequence.
      *
-     * @param element UnbindRequest element
-     * @return unique Unbind request value
+     * @param reader CompareRequest content reader
+     * @return standard Compare request
      */
-    private static UnbindRequest unbindRequest(final BerCodec.Element element) {
-        if (element.octets().length != 0) {
-            throw new ProtocolException("LDAP UnbindRequest must have empty content");
-        }
-        return new UnbindRequest();
+    private static CompareRequest compareRequest(final BerCodec.Reader reader) {
+        final DistinguishedName entry = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
+        final SearchRequest.AttributeValueAssertion assertion = assertion(reader.read(Ldap.BER_SEQUENCE).reader());
+        reader.requireFinished();
+        return new CompareRequest(entry, assertion);
     }
 
     /**
-     * Decodes all standard SearchRequest fields and its recursive filter.
+     * Decodes the implicit Controls sequence and each standard Control field.
      *
-     * @param reader SearchRequest content reader
-     * @return standard Search request
+     * @param reader controls content reader
+     * @return controls in wire order
      */
-    private static SearchRequest searchRequest(final BerCodec.Reader reader) {
-        final DistinguishedName base = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
-        final SearchRequest.Scope scope = new SearchRequest.Scope(reader.read(Ldap.BER_ENUMERATED).integerValue());
-        final SearchRequest.DerefAliases deref = new SearchRequest.DerefAliases(
-                reader.read(Ldap.BER_ENUMERATED).integerValue());
-        final int sizeLimit = reader.read(Ldap.BER_INTEGER).integerValue();
-        final int timeLimit = reader.read(Ldap.BER_INTEGER).integerValue();
-        final boolean typesOnly = reader.read(Ldap.BER_BOOLEAN).booleanValue();
-        final SearchRequest.Filter filter = filter(reader.read());
-        final BerCodec.Reader selection = reader.read(Ldap.BER_SEQUENCE).reader();
-        final List<String> attributes = new ArrayList<>();
-        while (selection.hasRemaining()) {
-            attributes.add(selection.read(Ldap.BER_OCTET_STRING).utf8());
+    private static List<Control> controls(final BerCodec.Reader reader) {
+        final List<Control> controls = new ArrayList<>();
+        while (reader.hasRemaining()) {
+            final BerCodec.Reader control = reader.read(Ldap.BER_SEQUENCE).reader();
+            final String type = control.read(Ldap.BER_OCTET_STRING).utf8();
+            final boolean criticality = control.hasRemaining() && control.peekTag() == Ldap.BER_BOOLEAN
+                    && control.read(Ldap.BER_BOOLEAN).booleanValue();
+            final Optional<byte[]> value = control.hasRemaining()
+                    ? Optional.of(control.read(Ldap.BER_OCTET_STRING).octets())
+                    : Optional.empty();
+            control.requireFinished();
+            controls.add(new Control(type, criticality, value));
         }
+        return controls;
+    }
+
+    /**
+     * Creates one LDAP distinguished-name value from its strict UTF-8 lexical representation.
+     *
+     * @param value RFC 4514 lexical distinguished name
+     * @return validated DN value
+     */
+    private static DistinguishedName dn(final String value) {
+        return new DistinguishedName(value);
+    }
+
+    /**
+     * Decodes one ExtendedRequest with optional opaque request value.
+     *
+     * @param reader ExtendedRequest content reader
+     * @return standard Extended request
+     */
+    private static ExtendedRequest extendedRequest(final BerCodec.Reader reader) {
+        final String name = reader.read(Ldap.EXTENDED_REQUEST_NAME_TAG).utf8();
+        final Optional<byte[]> value = reader.hasRemaining()
+                ? Optional.of(reader.read(Ldap.EXTENDED_REQUEST_VALUE_TAG).octets())
+                : Optional.empty();
         reader.requireFinished();
-        return new SearchRequest(base, scope, deref, sizeLimit, timeLimit, typesOnly, filter, attributes);
+        return new ExtendedRequest(name, value);
+    }
+
+    /**
+     * Decodes one ExtendedResponse after its common LDAPResult fields.
+     *
+     * @param reader ExtendedResponse content reader
+     * @return standard Extended response
+     */
+    private static ExtendedResponse extendedResponse(final BerCodec.Reader reader) {
+        final LdapResult result = ldapResult(reader);
+        final Optional<String> name = reader.hasRemaining() && reader.peekTag() == Ldap.EXTENDED_RESPONSE_NAME_TAG
+                ? Optional.of(reader.read(Ldap.EXTENDED_RESPONSE_NAME_TAG).utf8())
+                : Optional.empty();
+        final Optional<byte[]> value = reader.hasRemaining()
+                ? Optional.of(reader.read(Ldap.EXTENDED_RESPONSE_VALUE_TAG).octets())
+                : Optional.empty();
+        reader.requireFinished();
+        return new ExtendedResponse(result, name, value);
     }
 
     /**
@@ -226,207 +343,6 @@ public class LdapMessageDecoder implements Decoder<byte[], LdapMessage> {
     }
 
     /**
-     * Decodes one AttributeValueAssertion sequence content.
-     *
-     * @param reader assertion content reader
-     * @return standard attribute-value assertion
-     */
-    private static SearchRequest.AttributeValueAssertion assertion(final BerCodec.Reader reader) {
-        final String type = reader.read(Ldap.BER_OCTET_STRING).utf8();
-        final SearchRequest.AssertionValue value = assertionValue(reader.read(Ldap.BER_OCTET_STRING));
-        reader.requireFinished();
-        return new SearchRequest.AttributeValueAssertion(type, value);
-    }
-
-    /**
-     * Wraps one opaque assertion-value OCTET STRING.
-     *
-     * @param element primitive assertion element
-     * @return immutable assertion value
-     */
-    private static SearchRequest.AssertionValue assertionValue(final BerCodec.Element element) {
-        return new SearchRequest.AssertionValue(element.octets());
-    }
-
-    /**
-     * Decodes one SubstringFilter and its ordered non-empty substring sequence.
-     *
-     * @param reader substring-filter content reader
-     * @return standard substring filter
-     */
-    private static SearchRequest.SubstringFilter substringFilter(final BerCodec.Reader reader) {
-        final String type = reader.read(Ldap.BER_OCTET_STRING).utf8();
-        final BerCodec.Reader values = reader.read(Ldap.BER_SEQUENCE).reader();
-        final List<SearchRequest.Substring> substrings = new ArrayList<>();
-        while (values.hasRemaining()) {
-            final BerCodec.Element element = values.read();
-            final SearchRequest.AssertionValue value = assertionValue(element);
-            substrings.add(switch (element.tag()) {
-                case Ldap.SUBSTRING_INITIAL_TAG -> new SearchRequest.Initial(value);
-                case Ldap.SUBSTRING_ANY_TAG -> new SearchRequest.Any(value);
-                case Ldap.SUBSTRING_FINAL_TAG -> new SearchRequest.Final(value);
-                default -> throw new ProtocolException("LDAP substring uses an unknown CHOICE tag");
-            });
-        }
-        reader.requireFinished();
-        return new SearchRequest.SubstringFilter(type, substrings);
-    }
-
-    /**
-     * Decodes one MatchingRuleAssertion with its context-specific implicit fields.
-     *
-     * @param reader matching-rule assertion content reader
-     * @return standard matching-rule assertion
-     */
-    private static SearchRequest.MatchingRuleAssertion matchingRuleAssertion(final BerCodec.Reader reader) {
-        Optional<String> matchingRule = Optional.empty();
-        Optional<String> type = Optional.empty();
-        if (reader.hasRemaining() && reader.peekTag() == Ldap.MATCHING_RULE_TAG) {
-            matchingRule = Optional.of(reader.read(Ldap.MATCHING_RULE_TAG).utf8());
-        }
-        if (reader.hasRemaining() && reader.peekTag() == Ldap.MATCHING_TYPE_TAG) {
-            type = Optional.of(reader.read(Ldap.MATCHING_TYPE_TAG).utf8());
-        }
-        final SearchRequest.AssertionValue matchValue = assertionValue(reader.read(Ldap.MATCH_VALUE_TAG));
-        final boolean dnAttributes = reader.hasRemaining() && reader.read(Ldap.DN_ATTRIBUTES_TAG).booleanValue();
-        reader.requireFinished();
-        return new SearchRequest.MatchingRuleAssertion(matchingRule, type, matchValue, dnAttributes);
-    }
-
-    /**
-     * Decodes one SearchResultEntry and its PartialAttribute list.
-     *
-     * @param reader entry content reader
-     * @return standard Search result entry
-     */
-    private static SearchResultEntry searchResultEntry(final BerCodec.Reader reader) {
-        final DistinguishedName objectName = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
-        final List<LdapAttribute> attributes = attributes(reader.read(Ldap.BER_SEQUENCE).reader());
-        reader.requireFinished();
-        return new SearchResultEntry(objectName, attributes);
-    }
-
-    /**
-     * Decodes one SearchResultReference URI sequence.
-     *
-     * @param reader reference content reader
-     * @return standard Search result reference
-     */
-    private static SearchResultReference searchResultReference(final BerCodec.Reader reader) {
-        final List<String> uris = strings(reader);
-        return new SearchResultReference(uris);
-    }
-
-    /**
-     * Decodes one ordered ModifyRequest change sequence.
-     *
-     * @param reader ModifyRequest content reader
-     * @return standard Modify request
-     */
-    private static ModifyRequest modifyRequest(final BerCodec.Reader reader) {
-        final DistinguishedName object = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
-        final BerCodec.Reader changesReader = reader.read(Ldap.BER_SEQUENCE).reader();
-        final List<ModifyRequest.Change> changes = new ArrayList<>();
-        while (changesReader.hasRemaining()) {
-            final BerCodec.Reader change = changesReader.read(Ldap.BER_SEQUENCE).reader();
-            final ModifyRequest.Operation operation = new ModifyRequest.Operation(
-                    change.read(Ldap.BER_ENUMERATED).integerValue());
-            final LdapAttribute modification = attribute(change.read(Ldap.BER_SEQUENCE).reader());
-            change.requireFinished();
-            changes.add(new ModifyRequest.Change(operation, modification));
-        }
-        reader.requireFinished();
-        return new ModifyRequest(object, changes);
-    }
-
-    /**
-     * Decodes one AddRequest and its non-empty Attribute values.
-     *
-     * @param reader AddRequest content reader
-     * @return standard Add request
-     */
-    private static AddRequest addRequest(final BerCodec.Reader reader) {
-        final DistinguishedName entry = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
-        final List<LdapAttribute> attributes = attributes(reader.read(Ldap.BER_SEQUENCE).reader());
-        reader.requireFinished();
-        return new AddRequest(entry, attributes);
-    }
-
-    /**
-     * Decodes one ModifyDNRequest including optional newSuperior.
-     *
-     * @param reader ModifyDNRequest content reader
-     * @return standard Modify DN request
-     */
-    private static ModifyDNRequest modifyDnRequest(final BerCodec.Reader reader) {
-        final DistinguishedName entry = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
-        final ModifyDNRequest.RelativeDistinguishedName newRdn = new ModifyDNRequest.RelativeDistinguishedName(
-                reader.read(Ldap.BER_OCTET_STRING).utf8());
-        final boolean deleteOldRdn = reader.read(Ldap.BER_BOOLEAN).booleanValue();
-        final Optional<DistinguishedName> newSuperior = reader.hasRemaining()
-                ? Optional.of(dn(reader.read(Ldap.NEW_SUPERIOR_TAG).utf8()))
-                : Optional.empty();
-        reader.requireFinished();
-        return new ModifyDNRequest(entry, newRdn, deleteOldRdn, newSuperior);
-    }
-
-    /**
-     * Decodes one CompareRequest and its AttributeValueAssertion sequence.
-     *
-     * @param reader CompareRequest content reader
-     * @return standard Compare request
-     */
-    private static CompareRequest compareRequest(final BerCodec.Reader reader) {
-        final DistinguishedName entry = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
-        final SearchRequest.AttributeValueAssertion assertion = assertion(reader.read(Ldap.BER_SEQUENCE).reader());
-        reader.requireFinished();
-        return new CompareRequest(entry, assertion);
-    }
-
-    /**
-     * Decodes the primitive AbandonRequest target message identifier.
-     *
-     * @param element AbandonRequest element
-     * @return standard Abandon request
-     */
-    private static AbandonRequest abandonRequest(final BerCodec.Element element) {
-        return new AbandonRequest(element.integerValue());
-    }
-
-    /**
-     * Decodes one ExtendedRequest with optional opaque request value.
-     *
-     * @param reader ExtendedRequest content reader
-     * @return standard Extended request
-     */
-    private static ExtendedRequest extendedRequest(final BerCodec.Reader reader) {
-        final String name = reader.read(Ldap.EXTENDED_REQUEST_NAME_TAG).utf8();
-        final Optional<byte[]> value = reader.hasRemaining()
-                ? Optional.of(reader.read(Ldap.EXTENDED_REQUEST_VALUE_TAG).octets())
-                : Optional.empty();
-        reader.requireFinished();
-        return new ExtendedRequest(name, value);
-    }
-
-    /**
-     * Decodes one ExtendedResponse after its common LDAPResult fields.
-     *
-     * @param reader ExtendedResponse content reader
-     * @return standard Extended response
-     */
-    private static ExtendedResponse extendedResponse(final BerCodec.Reader reader) {
-        final LdapResult result = ldapResult(reader);
-        final Optional<String> name = reader.hasRemaining() && reader.peekTag() == Ldap.EXTENDED_RESPONSE_NAME_TAG
-                ? Optional.of(reader.read(Ldap.EXTENDED_RESPONSE_NAME_TAG).utf8())
-                : Optional.empty();
-        final Optional<byte[]> value = reader.hasRemaining()
-                ? Optional.of(reader.read(Ldap.EXTENDED_RESPONSE_VALUE_TAG).octets())
-                : Optional.empty();
-        reader.requireFinished();
-        return new ExtendedResponse(result, name, value);
-    }
-
-    /**
      * Decodes one IntermediateResponse with independently optional name and value.
      *
      * @param reader IntermediateResponse content reader
@@ -463,6 +379,100 @@ public class LdapMessageDecoder implements Decoder<byte[], LdapMessage> {
     }
 
     /**
+     * Decodes one MatchingRuleAssertion with its context-specific implicit fields.
+     *
+     * @param reader matching-rule assertion content reader
+     * @return standard matching-rule assertion
+     */
+    private static SearchRequest.MatchingRuleAssertion matchingRuleAssertion(final BerCodec.Reader reader) {
+        Optional<String> matchingRule = Optional.empty();
+        Optional<String> type = Optional.empty();
+        if (reader.hasRemaining() && reader.peekTag() == Ldap.MATCHING_RULE_TAG) {
+            matchingRule = Optional.of(reader.read(Ldap.MATCHING_RULE_TAG).utf8());
+        }
+        if (reader.hasRemaining() && reader.peekTag() == Ldap.MATCHING_TYPE_TAG) {
+            type = Optional.of(reader.read(Ldap.MATCHING_TYPE_TAG).utf8());
+        }
+        final SearchRequest.AssertionValue matchValue = assertionValue(reader.read(Ldap.MATCH_VALUE_TAG));
+        final boolean dnAttributes = reader.hasRemaining() && reader.read(Ldap.DN_ATTRIBUTES_TAG).booleanValue();
+        reader.requireFinished();
+        return new SearchRequest.MatchingRuleAssertion(matchingRule, type, matchValue, dnAttributes);
+    }
+
+    /**
+     * Decodes one ModifyDNRequest including optional newSuperior.
+     *
+     * @param reader ModifyDNRequest content reader
+     * @return standard Modify DN request
+     */
+    private static ModifyDNRequest modifyDnRequest(final BerCodec.Reader reader) {
+        final DistinguishedName entry = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
+        final ModifyDNRequest.RelativeDistinguishedName newRdn = new ModifyDNRequest.RelativeDistinguishedName(
+                reader.read(Ldap.BER_OCTET_STRING).utf8());
+        final boolean deleteOldRdn = reader.read(Ldap.BER_BOOLEAN).booleanValue();
+        final Optional<DistinguishedName> newSuperior = reader.hasRemaining()
+                ? Optional.of(dn(reader.read(Ldap.NEW_SUPERIOR_TAG).utf8()))
+                : Optional.empty();
+        reader.requireFinished();
+        return new ModifyDNRequest(entry, newRdn, deleteOldRdn, newSuperior);
+    }
+
+    /**
+     * Decodes one ordered ModifyRequest change sequence.
+     *
+     * @param reader ModifyRequest content reader
+     * @return standard Modify request
+     */
+    private static ModifyRequest modifyRequest(final BerCodec.Reader reader) {
+        final DistinguishedName object = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
+        final BerCodec.Reader changesReader = reader.read(Ldap.BER_SEQUENCE).reader();
+        final List<ModifyRequest.Change> changes = new ArrayList<>();
+        while (changesReader.hasRemaining()) {
+            final BerCodec.Reader change = changesReader.read(Ldap.BER_SEQUENCE).reader();
+            final ModifyRequest.Operation operation = new ModifyRequest.Operation(
+                    change.read(Ldap.BER_ENUMERATED).integerValue());
+            final LdapAttribute modification = attribute(change.read(Ldap.BER_SEQUENCE).reader());
+            change.requireFinished();
+            changes.add(new ModifyRequest.Change(operation, modification));
+        }
+        reader.requireFinished();
+        return new ModifyRequest(object, changes);
+    }
+
+    /**
+     * Dispatches one exact RFC 4511 protocolOp APPLICATION tag.
+     *
+     * @param element bounded protocol-operation element
+     * @return matching immutable protocol operation
+     */
+    private static LdapMessage.ProtocolOp protocolOp(final BerCodec.Element element) {
+        return switch (element.tag()) {
+            case Ldap.BIND_REQUEST_TAG -> bindRequest(element.reader());
+            case Ldap.BIND_RESPONSE_TAG -> bindResponse(element.reader());
+            case Ldap.UNBIND_REQUEST_TAG -> unbindRequest(element);
+            case Ldap.SEARCH_REQUEST_TAG -> searchRequest(element.reader());
+            case Ldap.SEARCH_RESULT_ENTRY_TAG -> searchResultEntry(element.reader());
+            case Ldap.SEARCH_RESULT_DONE_TAG -> new SearchResultDone(resultOnly(element.reader()));
+            case Ldap.MODIFY_REQUEST_TAG -> modifyRequest(element.reader());
+            case Ldap.MODIFY_RESPONSE_TAG -> new ModifyResponse(resultOnly(element.reader()));
+            case Ldap.ADD_REQUEST_TAG -> addRequest(element.reader());
+            case Ldap.ADD_RESPONSE_TAG -> new AddResponse(resultOnly(element.reader()));
+            case Ldap.DELETE_REQUEST_TAG -> new DeleteRequest(dn(element.utf8()));
+            case Ldap.DELETE_RESPONSE_TAG -> new DeleteResponse(resultOnly(element.reader()));
+            case Ldap.MODIFY_DN_REQUEST_TAG -> modifyDnRequest(element.reader());
+            case Ldap.MODIFY_DN_RESPONSE_TAG -> new ModifyDNResponse(resultOnly(element.reader()));
+            case Ldap.COMPARE_REQUEST_TAG -> compareRequest(element.reader());
+            case Ldap.COMPARE_RESPONSE_TAG -> new CompareResponse(resultOnly(element.reader()));
+            case Ldap.ABANDON_REQUEST_TAG -> abandonRequest(element);
+            case Ldap.SEARCH_RESULT_REFERENCE_TAG -> searchResultReference(element.reader());
+            case Ldap.EXTENDED_REQUEST_TAG -> extendedRequest(element.reader());
+            case Ldap.EXTENDED_RESPONSE_TAG -> extendedResponse(element.reader());
+            case Ldap.INTERMEDIATE_RESPONSE_TAG -> intermediateResponse(element.reader());
+            default -> throw new ProtocolException("LDAP protocolOp uses an unknown APPLICATION tag");
+        };
+    }
+
+    /**
      * Decodes an operation content that consists only of common LDAPResult fields.
      *
      * @param reader response content reader
@@ -473,6 +483,54 @@ public class LdapMessageDecoder implements Decoder<byte[], LdapMessage> {
         final LdapResult result = ldapResult(reader);
         reader.requireFinished();
         return result;
+    }
+
+    /**
+     * Decodes all standard SearchRequest fields and its recursive filter.
+     *
+     * @param reader SearchRequest content reader
+     * @return standard Search request
+     */
+    private static SearchRequest searchRequest(final BerCodec.Reader reader) {
+        final DistinguishedName base = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
+        final SearchRequest.Scope scope = new SearchRequest.Scope(reader.read(Ldap.BER_ENUMERATED).integerValue());
+        final SearchRequest.DerefAliases deref = new SearchRequest.DerefAliases(
+                reader.read(Ldap.BER_ENUMERATED).integerValue());
+        final int sizeLimit = reader.read(Ldap.BER_INTEGER).integerValue();
+        final int timeLimit = reader.read(Ldap.BER_INTEGER).integerValue();
+        final boolean typesOnly = reader.read(Ldap.BER_BOOLEAN).booleanValue();
+        final SearchRequest.Filter filter = filter(reader.read());
+        final BerCodec.Reader selection = reader.read(Ldap.BER_SEQUENCE).reader();
+        final List<String> attributes = new ArrayList<>();
+        while (selection.hasRemaining()) {
+            attributes.add(selection.read(Ldap.BER_OCTET_STRING).utf8());
+        }
+        reader.requireFinished();
+        return new SearchRequest(base, scope, deref, sizeLimit, timeLimit, typesOnly, filter, attributes);
+    }
+
+    /**
+     * Decodes one SearchResultEntry and its PartialAttribute list.
+     *
+     * @param reader entry content reader
+     * @return standard Search result entry
+     */
+    private static SearchResultEntry searchResultEntry(final BerCodec.Reader reader) {
+        final DistinguishedName objectName = dn(reader.read(Ldap.BER_OCTET_STRING).utf8());
+        final List<LdapAttribute> attributes = attributes(reader.read(Ldap.BER_SEQUENCE).reader());
+        reader.requireFinished();
+        return new SearchResultEntry(objectName, attributes);
+    }
+
+    /**
+     * Decodes one SearchResultReference URI sequence.
+     *
+     * @param reader reference content reader
+     * @return standard Search result reference
+     */
+    private static SearchResultReference searchResultReference(final BerCodec.Reader reader) {
+        final List<String> uris = strings(reader);
+        return new SearchResultReference(uris);
     }
 
     /**
@@ -490,98 +548,40 @@ public class LdapMessageDecoder implements Decoder<byte[], LdapMessage> {
     }
 
     /**
-     * Decodes a SEQUENCE OF PartialAttribute values.
+     * Decodes one SubstringFilter and its ordered non-empty substring sequence.
      *
-     * @param reader attribute-list content reader
-     * @return attributes in wire order
+     * @param reader substring-filter content reader
+     * @return standard substring filter
      */
-    private static List<LdapAttribute> attributes(final BerCodec.Reader reader) {
-        final List<LdapAttribute> attributes = new ArrayList<>();
-        while (reader.hasRemaining()) {
-            attributes.add(attribute(reader.read(Ldap.BER_SEQUENCE).reader()));
-        }
-        return attributes;
-    }
-
-    /**
-     * Decodes one PartialAttribute sequence including its ASN.1 SET OF values.
-     *
-     * @param reader partial-attribute content reader
-     * @return immutable LDAP attribute
-     */
-    private static LdapAttribute attribute(final BerCodec.Reader reader) {
+    private static SearchRequest.SubstringFilter substringFilter(final BerCodec.Reader reader) {
         final String type = reader.read(Ldap.BER_OCTET_STRING).utf8();
-        final BerCodec.Reader valuesReader = reader.read(Ldap.BER_SET).reader();
-        final Set<LdapAttribute.AttributeValue> values = new LinkedHashSet<>();
-        while (valuesReader.hasRemaining()) {
-            values.add(new LdapAttribute.AttributeValue(valuesReader.read(Ldap.BER_OCTET_STRING).octets()));
+        final BerCodec.Reader values = reader.read(Ldap.BER_SEQUENCE).reader();
+        final List<SearchRequest.Substring> substrings = new ArrayList<>();
+        while (values.hasRemaining()) {
+            final BerCodec.Element element = values.read();
+            final SearchRequest.AssertionValue value = assertionValue(element);
+            substrings.add(switch (element.tag()) {
+                case Ldap.SUBSTRING_INITIAL_TAG -> new SearchRequest.Initial(value);
+                case Ldap.SUBSTRING_ANY_TAG -> new SearchRequest.Any(value);
+                case Ldap.SUBSTRING_FINAL_TAG -> new SearchRequest.Final(value);
+                default -> throw new ProtocolException("LDAP substring uses an unknown CHOICE tag");
+            });
         }
         reader.requireFinished();
-        return new LdapAttribute(type, values);
+        return new SearchRequest.SubstringFilter(type, substrings);
     }
 
     /**
-     * Decodes the implicit Controls sequence and each standard Control field.
+     * Decodes the zero-length primitive UnbindRequest.
      *
-     * @param reader controls content reader
-     * @return controls in wire order
+     * @param element UnbindRequest element
+     * @return unique Unbind request value
      */
-    private static List<Control> controls(final BerCodec.Reader reader) {
-        final List<Control> controls = new ArrayList<>();
-        while (reader.hasRemaining()) {
-            final BerCodec.Reader control = reader.read(Ldap.BER_SEQUENCE).reader();
-            final String type = control.read(Ldap.BER_OCTET_STRING).utf8();
-            final boolean criticality = control.hasRemaining() && control.peekTag() == Ldap.BER_BOOLEAN
-                    && control.read(Ldap.BER_BOOLEAN).booleanValue();
-            final Optional<byte[]> value = control.hasRemaining()
-                    ? Optional.of(control.read(Ldap.BER_OCTET_STRING).octets())
-                    : Optional.empty();
-            control.requireFinished();
-            controls.add(new Control(type, criticality, value));
+    private static UnbindRequest unbindRequest(final BerCodec.Element element) {
+        if (element.octets().length != 0) {
+            throw new ProtocolException("LDAP UnbindRequest must have empty content");
         }
-        return controls;
-    }
-
-    /**
-     * Creates one LDAP distinguished-name value from its strict UTF-8 lexical representation.
-     *
-     * @param value RFC 4514 lexical distinguished name
-     * @return validated DN value
-     */
-    private static DistinguishedName dn(final String value) {
-        return new DistinguishedName(value);
-    }
-
-    /**
-     * Decodes one complete LDAPMessage and validates every nested ASN.1 boundary.
-     *
-     * @param encoded complete LDAPMessage TLV
-     * @return immutable standard LDAP message
-     * @throws ProtocolException if the bytes are malformed, unsupported, trailing, or outside configured limits
-     */
-    @Override
-    public LdapMessage decode(final byte[] encoded) {
-        if (encoded == null || encoded.length == 0 || encoded.length > maximumMessageBytes) {
-            throw new ProtocolException("LDAP message bytes are absent or exceed the configured limit");
-        }
-        try {
-            final BerCodec.Reader root = new BerCodec.Reader(encoded, maximumDepth);
-            final BerCodec.Reader message = root.read(Ldap.BER_SEQUENCE).reader();
-            root.requireFinished();
-            final int messageId = message.read(Ldap.BER_INTEGER).integerValue();
-            if (messageId < 0) {
-                throw new ProtocolException("LDAP messageID must not be negative");
-            }
-            final LdapMessage.ProtocolOp operation = protocolOp(message.read());
-            final List<Control> controls = message.hasRemaining() ? controls(message.read(Ldap.CONTROLS_TAG).reader())
-                    : List.of();
-            message.requireFinished();
-            return new LdapMessage(messageId, operation, controls);
-        } catch (ProtocolException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
-            throw new ProtocolException("LDAP message violates its RFC 4511 model", exception);
-        }
+        return new UnbindRequest();
     }
 
 }

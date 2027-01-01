@@ -1,3 +1,36 @@
+#############################################################################
+#                                                                           #
+# Copyright (c) 2015-2026 miaixz.org and other contributors.                #
+#                                                                           #
+# Licensed under the Apache License, Version 2.0 (the "License");           #
+# you may not use this file except in compliance with the License.          #
+# You may obtain a copy of the License at                                   #
+#                                                                           #
+#      https://www.apache.org/licenses/LICENSE-2.0                          #
+#                                                                           #
+# Unless required by applicable law or agreed to in writing, software       #
+# distributed under the License is distributed on an "AS IS" BASIS,         #
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.  #
+# See the License for the specific language governing permissions and       #
+# limitations under the License.                                            #
+#                                                                           #
+#############################################################################
+
+# Create a GitHub release for an existing tag after the Central workflow succeeds.
+# Manual dispatch is an independent notes-only operation. It does not certify Maven publication.
+# Pin the notes to the local tag commit and check the live reference again before writing.
+#
+# Fetch the full history so the version resolver can read VERSION at the requested tag and
+# find the first version tag on a preceding commit in topological history.
+# Ignore aliases on the target commit. For multiple tags on an earlier commit, take
+# the first in descending Git version order. A missing tag or a version input that
+# disagrees with the tagged revision stops release creation.
+#
+# Group non-merge commits into bilingual release notes. An explicit commit type takes precedence
+# over an emoji prefix and free-text keywords used for older commits. Without a previous version tag, use the
+# history reachable from the requested tag. The prerelease input or a hyphenated
+# version marks the GitHub release as a prerelease. This job does not publish Maven artifacts.
+
 name: Create Release
 
 on:
@@ -20,7 +53,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Git tag to release.'
+        description: 'Existing tag for GitHub release notes only. This does not publish or confirm Maven artifacts.'
         required: true
         type: string
       version:
@@ -41,58 +74,51 @@ jobs:
   create-release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
+    concurrency:
+      group: github-release-${{ inputs.tag }}
+      queue: max
     steps:
       - name: Check Out Code
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Print Banner
+        run: cat .github/scripts/banner.txt
+
+      - name: Set Up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
 
       - name: Resolve Release Metadata
         id: release
+        shell: bash
         env:
           INPUT_TAG: ${{ inputs.tag }}
           INPUT_VERSION: ${{ inputs.version || '' }}
-        run: |
-          set -euo pipefail
-
-          if [ -z "$INPUT_TAG" ]; then
-            echo "::error::Release tag is required"
-            exit 1
-          fi
-
-          VERSION="$INPUT_VERSION"
-          if [ -z "$VERSION" ]; then
-            VERSION="${INPUT_TAG#v}"
-          fi
-
-          echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        run: node .github/scripts/bundle.cjs version tag "$INPUT_VERSION" "$INPUT_TAG" >> "$GITHUB_OUTPUT"
 
       - name: Resolve Release Notes
         id: notes
         env:
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          PREVIOUS_TAG: ${{ steps.release.outputs.previous }}
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
 
-          git fetch --force --tags
-
-          if git rev-parse -q --verify "refs/tags/${RELEASE_TAG}" >/dev/null; then
-            target_ref="$RELEASE_TAG"
-          else
-            target_ref="HEAD"
+          target_ref="refs/tags/$RELEASE_TAG"
+          commit="$(git rev-parse "$target_ref^{commit}")"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF" == "$target_ref" ]]; then
+            [[ "$commit" == "$(git rev-parse "$GITHUB_SHA^{commit}")" ]] ||
+              { echo "::error::The release tag changed after the build"; exit 1; }
           fi
-
-          previous_tag="$(
-            git tag --sort=-creatordate --merged "$target_ref" \
-              | grep -v "^${RELEASE_TAG}$" \
-              | head -n 1 || true
-          )"
-
-          if [ -n "$previous_tag" ]; then
-            commit_range="${previous_tag}..${target_ref}"
-            range_title="Changes since ${previous_tag} / 自 ${previous_tag} 以来的变更"
+          if [ -n "$PREVIOUS_TAG" ]; then
+            commit_range="refs/tags/${PREVIOUS_TAG}..${target_ref}"
+            range_title="Changes since ${PREVIOUS_TAG} / 自 ${PREVIOUS_TAG} 以来的变更"
           else
             commit_range="$target_ref"
             range_title="Initial release changes / 初始发布变更"
@@ -107,34 +133,47 @@ jobs:
           export RANGE_TITLE="$range_title"
 
           ruby <<'RUBY'
-          section_titles = [
-            '🐣 New Features / 新特性',
-            '🐛 Bug Fixes / Bug 修复',
-            '🔄 Refactoring / 重构',
-            '📚 Documentation / 文档',
-            '🧰 Build and Release / 构建与发布'
-          ]
+          section_titles = {
+            feature: '🐣 New Features / 新特性',
+            fix: '🐛 Bug Fixes / Bug 修复',
+            refactor: '🔄 Refactoring / 重构',
+            docs: '📚 Documentation / 文档',
+            build: '🧰 Build and Release / 构建与发布'
+          }
 
-          sections = section_titles.to_h { |title| [title, []] }
+          sections = section_titles.transform_values { [] }
           other = []
 
           def normalize_commit(commit)
             commit.sub(/\s+`{3,}(?=\s+\([0-9a-f]+\)\z)/i, '')
           end
 
+          # Preserve the author's explicit category when the subject mentions other categories.
+          # Fall back to a leading emoji and then to the existing multilingual keyword rules.
           def classify(commit)
             subject = commit.sub(/\A:\w+:\s+/, '')
 
-            return '🐛 Bug Fixes / Bug 修复' if commit.match?(/:bug:/i) ||
-              subject.match?(/\Afix(\(.+\))?(:|\b)|\b(bugfix|bug)\b|修复|修正|问题/i)
-            return '📚 Documentation / 文档' if commit.match?(/:memo:|:speech_balloon:/i) ||
-              subject.match?(/\Adocs?(\(.+\))?(:|\b)|\b(readme|docs?|document|documentation|javadoc)\b|文档|说明|注释/i)
-            return '🔄 Refactoring / 重构' if commit.match?(/:recycle:/i) ||
-              subject.match?(/\Arefactor(\(.+\))?(:|\b)|\b(refactor|cleanup|standardize|simplify|remove|reorganize)\b|重构|清理|优化|精简|移除/i)
-            return '🧰 Build and Release / 构建与发布' if commit.match?(/:boom:|:hammer:|:construction_worker:/i) ||
-              subject.match?(/\A(build|ci)(\(.+\))?(:|\b)|\b(release|workflow|maven|version|tag|pom|dependency|dependencies|native image|reflect config|reflection entries|proxy config|serialization config|resource config|module descriptors?|configuration|index)\b|构建|发布|工作流|版本/i)
-            return '🐣 New Features / 新特性' if commit.match?(/:sparkles:/i) ||
-              subject.match?(/\A(feat|feature)(\(.+\))?(:|\b)|\A(add(ed)?|enhance(d)?|support(s|ed)?)\b|新增|新特性|添加|增强|支持/i)
+            type = subject[/\A([a-z]+)(?:\([^)]+\))?!?:/i, 1]&.downcase
+            case type
+            when 'feat', 'feature' then return :feature
+            when 'fix' then return :fix
+            when 'refactor' then return :refactor
+            when 'doc', 'docs' then return :docs
+            when 'build', 'ci' then return :build
+            end
+            case commit[/\A:(\w+):/i, 1]&.downcase
+            when 'bug' then return :fix
+            when 'memo', 'speech_balloon' then return :docs
+            when 'recycle' then return :refactor
+            when 'boom', 'hammer', 'construction_worker' then return :build
+            when 'sparkles', 'feat' then return :feature
+            end
+
+            return :fix if subject.match?(/\Afix\b|\b(bugfix|bug)\b|修复|修正|问题/i)
+            return :docs if subject.match?(/\b(readme|docs?|document|documentation|javadoc)\b|文档|说明|注释/i)
+            return :refactor if subject.match?(/\b(refactor|cleanup|standardize|simplify|remove|reorganize)\b|重构|清理|优化|精简|移除/i)
+            return :build if subject.match?(/\b(build|ci|release|workflow|maven|version|tag|pom|dependency|dependencies|native image|reflect config|reflection entries|proxy config|serialization config|resource config|module descriptors?|configuration|index)\b|构建|发布|工作流|版本/i)
+            return :feature if subject.match?(/\A(feat|feature|add(ed)?|enhance(d)?|support(s|ed)?)\b|新增|新特性|添加|增强|支持/i)
 
             nil
           end
@@ -162,11 +201,11 @@ jobs:
             file.puts "- Tag / 标签：#{ENV.fetch('RELEASE_TAG')}"
             file.puts
 
-            sections.each do |title, commits|
+            sections.each do |category, commits|
               next if commits.empty?
 
               file.puts '---'
-              file.puts title
+              file.puts section_titles.fetch(category)
               file.puts
               commits.each { |commit| file.puts "- #{commit}" }
               file.puts
@@ -186,11 +225,18 @@ jobs:
           echo "Release notes: $body_path"
 
       - name: Create Release
-        uses: ./.github/actions/create-release
-        with:
-          tag: ${{ steps.release.outputs.tag }}
-          version: ${{ steps.release.outputs.version }}
-          prerelease: ${{ inputs.prerelease }}
-          body_path: ${{ steps.notes.outputs.body_path }}
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_COMMIT: ${{ steps.notes.outputs.commit }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          PRERELEASE: ${{ inputs.prerelease || steps.release.outputs.is-prerelease == 'true' }}
+          BODY_PATH: ${{ steps.notes.outputs.body_path }}
+        run: |
+          set -euo pipefail
+          # Re-running the notes job updates the existing release. A missing tag must never be recreated.
+          operation="$(node .github/scripts/bundle.cjs verify-tag "$RELEASE_TAG" "$RELEASE_COMMIT")"
+          [[ "$operation" == create || "$operation" == edit ]]
+          gh release "$operation" "$RELEASE_TAG" --verify-tag --title "$RELEASE_VERSION" \
+            --prerelease="$PRERELEASE" --notes-file "$BODY_PATH"

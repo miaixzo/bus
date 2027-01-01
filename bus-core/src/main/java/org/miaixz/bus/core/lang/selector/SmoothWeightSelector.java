@@ -77,13 +77,36 @@ public class SmoothWeightSelector<T> implements Selector<T> {
     }
 
     /**
-     * Creates a new, empty {@code SmoothWeightSelector}.
+     * Selects an object using the smooth weighted round-robin algorithm.
      *
-     * @param <T> the type of the object
-     * @return a new {@code SmoothWeightSelector} instance
+     * @return the selected object, or {@code null} if the selector is empty
      */
-    public static <T> SmoothWeightSelector<T> of() {
-        return new SmoothWeightSelector<>();
+    @Override
+    public T select() {
+        if (CollKit.isEmpty(this.objList)) {
+            return null;
+        }
+        int totalWeight = 0;
+        SmoothWeightObject<T> selected = null;
+
+        for (final SmoothWeightObject<T> object : objList) {
+            totalWeight += object.getWeight();
+            final int currentWeight = object.getCurrentWeight() + object.getWeight();
+            object.setCurrentWeight(currentWeight);
+            if (null == selected || currentWeight > selected.getCurrentWeight()) {
+                selected = object;
+            }
+        }
+
+        if (null == selected) {
+            // Should not happen if list is not empty
+            return null;
+        }
+
+        // Update the current weight of the selected object
+        selected.setCurrentWeight(selected.getCurrentWeight() - totalWeight);
+
+        return selected.getObject();
     }
 
     /**
@@ -115,36 +138,13 @@ public class SmoothWeightSelector<T> implements Selector<T> {
     }
 
     /**
-     * Selects an object using the smooth weighted round-robin algorithm.
+     * Creates a new, empty {@code SmoothWeightSelector}.
      *
-     * @return the selected object, or {@code null} if the selector is empty
+     * @param <T> the type of the object
+     * @return a new {@code SmoothWeightSelector} instance
      */
-    @Override
-    public T select() {
-        if (CollKit.isEmpty(this.objList)) {
-            return null;
-        }
-        int totalWeight = 0;
-        SmoothWeightObject<T> selected = null;
-
-        for (final SmoothWeightObject<T> object : objList) {
-            totalWeight += object.getWeight();
-            final int currentWeight = object.getCurrentWeight() + object.getWeight();
-            object.setCurrentWeight(currentWeight);
-            if (null == selected || currentWeight > selected.getCurrentWeight()) {
-                selected = object;
-            }
-        }
-
-        if (null == selected) {
-            // Should not happen if list is not empty
-            return null;
-        }
-
-        // Update the current weight of the selected object
-        selected.setCurrentWeight(selected.getCurrentWeight() - totalWeight);
-
-        return selected.getObject();
+    public static <T> SmoothWeightSelector<T> of() {
+        return new SmoothWeightSelector<>();
     }
 
 }

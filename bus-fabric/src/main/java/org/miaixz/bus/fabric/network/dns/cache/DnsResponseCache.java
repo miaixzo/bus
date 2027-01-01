@@ -255,12 +255,41 @@ public class DnsResponseCache {
     }
 
     /**
+     * Clears all entries.
+     */
+    public void clear() {
+        for (final Shard shard : shards) {
+            shard.clear();
+        }
+        entryCount.set(0);
+        estimatedBytes.set(0L);
+    }
+
+    /**
      * Returns a disabled cache.
      *
      * @return disabled cache
      */
     public static DnsResponseCache disabled() {
         return DISABLED;
+    }
+
+    /**
+     * Returns the current number of retained entries.
+     *
+     * @return retained entry count
+     */
+    public int entryCount() {
+        return entryCount.get();
+    }
+
+    /**
+     * Returns the current estimated retained bytes.
+     *
+     * @return estimated retained bytes
+     */
+    public long estimatedBytes() {
+        return estimatedBytes.get();
     }
 
     /**
@@ -283,75 +312,6 @@ public class DnsResponseCache {
                         response.length,
                         CHARACTER_BYTES
                                 * (long) (key.name().length() + key.viewName().length() + key.ecsScope().length())));
-    }
-
-    /**
-     * Returns the default lower TTL for a cache TTL.
-     *
-     * @param ttl cache TTL cap
-     * @return default lower TTL not exceeding the cache TTL cap
-     */
-    private static Duration defaultMinTtl(final Duration ttl) {
-        if (ttl == null || ttl.isNegative() || ttl.isZero()) {
-            return DEFAULT_MIN_TTL;
-        }
-        return DEFAULT_MIN_TTL.compareTo(ttl) <= 0 ? DEFAULT_MIN_TTL : ttl;
-    }
-
-    /**
-     * Computes the timing-wheel tick size for a cache TTL and stale window.
-     *
-     * @param ttl           cache TTL cap
-     * @param serveStaleTtl serve-stale window
-     * @return timing-wheel tick size in nanoseconds
-     */
-    private static long wheelTickNanos(final Duration ttl, final Duration serveStaleTtl) {
-        return Math.max(1L, saturatedAdd(durationToNanos(ttl), durationToNanos(serveStaleTtl)) / TIMING_WHEEL_SLOTS);
-    }
-
-    /**
-     * Converts a duration to nanoseconds with saturation.
-     *
-     * @param duration source duration
-     * @return nanoseconds, or {@link Long#MAX_VALUE} when conversion overflows
-     */
-    private static long durationToNanos(final Duration duration) {
-        try {
-            return duration.toNanos();
-        } catch (final ArithmeticException e) {
-            return Long.MAX_VALUE;
-        }
-    }
-
-    /**
-     * Adds a nanosecond delta to a monotonic timestamp with saturation.
-     *
-     * @param timestamp monotonic timestamp
-     * @param delta     nanosecond delta
-     * @return saturated timestamp
-     */
-    private static long saturatedAdd(final long timestamp, final long delta) {
-        if (delta > 0L && timestamp > Long.MAX_VALUE - delta) {
-            return Long.MAX_VALUE;
-        }
-        if (delta < 0L && timestamp < Long.MIN_VALUE - delta) {
-            return Long.MIN_VALUE;
-        }
-        return timestamp + delta;
-    }
-
-    /**
-     * Copies a cached response and restores the active query identifier.
-     *
-     * @param entry cached response entry
-     * @param query current query
-     * @return response bytes for the current query id
-     */
-    private static byte[] responseWithQueryId(final Entry entry, final DnsQuery query) {
-        final byte[] copy = Arrays.copyOf(entry.response, entry.response.length);
-        copy[0] = (byte) ((query.id() >>> 8) & 0xff);
-        copy[1] = (byte) (query.id() & 0xff);
-        return copy;
     }
 
     /**
@@ -404,6 +364,15 @@ public class DnsResponseCache {
     }
 
     /**
+     * Returns the configured maximum estimated retained bytes.
+     *
+     * @return maximum estimated retained bytes
+     */
+    public long maxEstimatedBytes() {
+        return maxEstimatedBytes;
+    }
+
+    /**
      * Stores a response for a query.
      *
      * @param query    decoded query
@@ -450,41 +419,47 @@ public class DnsResponseCache {
     }
 
     /**
-     * Clears all entries.
+     * Finds the coldest LRU candidate across all shards.
+     *
+     * @return coldest eviction candidate, or {@code null}
      */
-    public void clear() {
+    private EvictionCandidate coldestCandidate() {
+        EvictionCandidate coldest = null;
         for (final Shard shard : shards) {
-            shard.clear();
+            final EvictionCandidate candidate = shard.eldest();
+            if (candidate != null
+                    && (coldest == null || candidate.entry().lastAccessNanos < coldest.entry().lastAccessNanos)) {
+                coldest = candidate;
+            }
         }
-        entryCount.set(0);
-        estimatedBytes.set(0L);
+        return coldest;
     }
 
     /**
-     * Returns the current number of retained entries.
+     * Returns the default lower TTL for a cache TTL.
      *
-     * @return retained entry count
+     * @param ttl cache TTL cap
+     * @return default lower TTL not exceeding the cache TTL cap
      */
-    public int entryCount() {
-        return entryCount.get();
+    private static Duration defaultMinTtl(final Duration ttl) {
+        if (ttl == null || ttl.isNegative() || ttl.isZero()) {
+            return DEFAULT_MIN_TTL;
+        }
+        return DEFAULT_MIN_TTL.compareTo(ttl) <= 0 ? DEFAULT_MIN_TTL : ttl;
     }
 
     /**
-     * Returns the current estimated retained bytes.
+     * Converts a duration to nanoseconds with saturation.
      *
-     * @return estimated retained bytes
+     * @param duration source duration
+     * @return nanoseconds, or {@link Long#MAX_VALUE} when conversion overflows
      */
-    public long estimatedBytes() {
-        return estimatedBytes.get();
-    }
-
-    /**
-     * Returns the configured maximum estimated retained bytes.
-     *
-     * @return maximum estimated retained bytes
-     */
-    public long maxEstimatedBytes() {
-        return maxEstimatedBytes;
+    private static long durationToNanos(final Duration duration) {
+        try {
+            return duration.toNanos();
+        } catch (final ArithmeticException e) {
+            return Long.MAX_VALUE;
+        }
     }
 
     /**
@@ -527,33 +502,6 @@ public class DnsResponseCache {
     }
 
     /**
-     * Finds the coldest LRU candidate across all shards.
-     *
-     * @return coldest eviction candidate, or {@code null}
-     */
-    private EvictionCandidate coldestCandidate() {
-        EvictionCandidate coldest = null;
-        for (final Shard shard : shards) {
-            final EvictionCandidate candidate = shard.eldest();
-            if (candidate != null
-                    && (coldest == null || candidate.entry().lastAccessNanos < coldest.entry().lastAccessNanos)) {
-                coldest = candidate;
-            }
-        }
-        return coldest;
-    }
-
-    /**
-     * Returns the shard that owns a key.
-     *
-     * @param key cache key
-     * @return owning shard
-     */
-    private Shard shard(final DnsCacheKey key) {
-        return shards[Math.floorMod(key.hashCode(), shards.length)];
-    }
-
-    /**
      * Creates all response-cache shards.
      *
      * @return cache shards
@@ -567,9 +515,83 @@ public class DnsResponseCache {
     }
 
     /**
-     * Cached response metadata returned to the DNS server hot path.
+     * Copies a cached response and restores the active query identifier.
      *
-     * @author Kimi Liu
+     * @param entry cached response entry
+     * @param query current query
+     * @return response bytes for the current query id
+     */
+    private static byte[] responseWithQueryId(final Entry entry, final DnsQuery query) {
+        final byte[] copy = Arrays.copyOf(entry.response, entry.response.length);
+        copy[0] = (byte) ((query.id() >>> 8) & 0xff);
+        copy[1] = (byte) (query.id() & 0xff);
+        return copy;
+    }
+
+    /**
+     * Adds a nanosecond delta to a monotonic timestamp with saturation.
+     *
+     * @param timestamp monotonic timestamp
+     * @param delta     nanosecond delta
+     * @return saturated timestamp
+     */
+    private static long saturatedAdd(final long timestamp, final long delta) {
+        if (delta > 0L && timestamp > Long.MAX_VALUE - delta) {
+            return Long.MAX_VALUE;
+        }
+        if (delta < 0L && timestamp < Long.MIN_VALUE - delta) {
+            return Long.MIN_VALUE;
+        }
+        return timestamp + delta;
+    }
+
+    /**
+     * Returns the shard that owns a key.
+     *
+     * @param key cache key
+     * @return owning shard
+     */
+    private Shard shard(final DnsCacheKey key) {
+        return shards[Math.floorMod(key.hashCode(), shards.length)];
+    }
+
+    /**
+     * Computes the timing-wheel tick size for a cache TTL and stale window.
+     *
+     * @param ttl           cache TTL cap
+     * @param serveStaleTtl serve-stale window
+     * @return timing-wheel tick size in nanoseconds
+     */
+    private static long wheelTickNanos(final Duration ttl, final Duration serveStaleTtl) {
+        return Math.max(1L, saturatedAdd(durationToNanos(ttl), durationToNanos(serveStaleTtl)) / TIMING_WHEEL_SLOTS);
+    }
+
+    /**
+     * Candidate selected for global overflow eviction.
+     *
+     * @param shard owning shard
+     * @param key   cache key
+     * @param entry cache entry
+     */
+    private record EvictionCandidate(Shard shard, DnsCacheKey key, Entry entry) {
+
+        /**
+         * Creates an eviction candidate.
+         *
+         * @param shard owning shard
+         * @param key   cache key
+         * @param entry cache entry
+         */
+        private EvictionCandidate {
+            if (shard == null || key == null || entry == null) {
+                throw new ValidateException("DNS cache eviction candidate must be complete");
+            }
+        }
+
+    }
+
+    /**
+     * Cached response metadata returned to the DNS server hot path.
      */
     public static class CachedResponse {
 
@@ -602,33 +624,6 @@ public class DnsResponseCache {
         }
 
         /**
-         * Returns the response bytes.
-         *
-         * @return response bytes with the active query identifier
-         */
-        public byte[] response() {
-            return Arrays.copyOf(response, response.length);
-        }
-
-        /**
-         * Returns whether the response is stale.
-         *
-         * @return true when the response is outside the normal TTL and inside the stale window
-         */
-        public boolean stale() {
-            return stale;
-        }
-
-        /**
-         * Returns whether this hit is inside the automatic prefetch window.
-         *
-         * @return true when a caller may attempt prefetch
-         */
-        public boolean prefetchDue() {
-            return prefetchEntry != null;
-        }
-
-        /**
          * Attempts to acquire the single prefetch slot for this cache entry.
          *
          * @return true when the caller should start a background refresh
@@ -646,12 +641,37 @@ public class DnsResponseCache {
             }
         }
 
+        /**
+         * Returns whether this hit is inside the automatic prefetch window.
+         *
+         * @return true when a caller may attempt prefetch
+         */
+        public boolean prefetchDue() {
+            return prefetchEntry != null;
+        }
+
+        /**
+         * Returns the response bytes.
+         *
+         * @return response bytes with the active query identifier
+         */
+        public byte[] response() {
+            return Arrays.copyOf(response, response.length);
+        }
+
+        /**
+         * Returns whether the response is stale.
+         *
+         * @return true when the response is outside the normal TTL and inside the stale window
+         */
+        public boolean stale() {
+            return stale;
+        }
+
     }
 
     /**
      * Cached response entry.
-     *
-     * @author Kimi Liu
      */
     private static final class Entry {
 
@@ -714,34 +734,7 @@ public class DnsResponseCache {
     }
 
     /**
-     * Candidate selected for global overflow eviction.
-     *
-     * @param shard owning shard
-     * @param key   cache key
-     * @param entry cache entry
-     * @author Kimi Liu
-     */
-    private record EvictionCandidate(Shard shard, DnsCacheKey key, Entry entry) {
-
-        /**
-         * Creates an eviction candidate.
-         *
-         * @param shard owning shard
-         * @param key   cache key
-         * @param entry cache entry
-         */
-        private EvictionCandidate {
-            if (shard == null || key == null || entry == null) {
-                throw new ValidateException("DNS cache eviction candidate must be complete");
-            }
-        }
-
-    }
-
-    /**
      * One response-cache shard with access-order LRU and a lazy timing wheel.
-     *
-     * @author Kimi Liu
      */
     private final class Shard {
 
@@ -776,55 +769,50 @@ public class DnsResponseCache {
         }
 
         /**
-         * Returns a cached response from this shard.
+         * Cleans expired entries using the timing wheel.
          *
-         * @param key   cache key
-         * @param query current query
-         * @param now   current monotonic time
-         * @return cached response metadata, or {@code null}
+         * @param now current monotonic time
          */
-        private CachedResponse lookup(final DnsCacheKey key, final DnsQuery query, final long now) {
-            lock.lock();
-            try {
-                cleanup(now);
-                final Entry entry = entries.get(key);
-                if (entry == null) {
-                    return null;
-                }
-                if (entry.staleExpiresAtNanos <= now) {
-                    removeIfSame(key, entry);
-                    return null;
-                }
-                entry.lastAccessNanos = now;
-                final boolean stale = entry.expiresAtNanos <= now;
-                final boolean prefetchDue = !stale && entry.prefetchAtNanos <= now;
-                return new CachedResponse(responseWithQueryId(entry, query), stale, prefetchDue ? entry : null);
-            } finally {
-                lock.unlock();
+        private void cleanup(final long now) {
+            final long currentTick = now / wheelTickNanos;
+            if (lastWheelTick == Long.MIN_VALUE) {
+                lastWheelTick = currentTick;
+                return;
             }
+            if (currentTick <= lastWheelTick) {
+                return;
+            }
+            final long elapsedTicks = currentTick - lastWheelTick;
+            final long ticksToProcess = Math.min(elapsedTicks, TIMING_WHEEL_SLOTS);
+            for (long offset = 1L; offset <= ticksToProcess; offset++) {
+                cleanupSlot((int) Math.floorMod(lastWheelTick + offset, TIMING_WHEEL_SLOTS), now);
+            }
+            lastWheelTick = currentTick;
         }
 
         /**
-         * Stores a response entry in this shard.
+         * Cleans one timing-wheel slot.
          *
-         * @param key   cache key
-         * @param entry response entry
-         * @param now   current monotonic time
+         * @param slot slot index
+         * @param now  current monotonic time
          */
-        private void put(final DnsCacheKey key, final Entry entry, final long now) {
-            lock.lock();
-            try {
-                cleanup(now);
-                final Entry previous = entries.put(key, entry);
-                if (previous == null) {
-                    entryCount.incrementAndGet();
-                } else {
-                    estimatedBytes.addAndGet(-previous.estimatedBytes);
+        private void cleanupSlot(final int slot, final long now) {
+            final ArrayDeque<DnsCacheKey> bucket = timingWheel[slot];
+            final int scheduled = bucket.size();
+            for (int index = 0; index < scheduled; index++) {
+                final DnsCacheKey key = bucket.pollFirst();
+                if (key == null) {
+                    return;
                 }
-                estimatedBytes.addAndGet(entry.estimatedBytes);
-                schedule(key, entry.staleExpiresAtNanos);
-            } finally {
-                lock.unlock();
+                final Entry entry = entries.get(key);
+                if (entry == null) {
+                    continue;
+                }
+                if (entry.staleExpiresAtNanos <= now) {
+                    removeIfSame(key, entry);
+                } else {
+                    schedule(key, entry.staleExpiresAtNanos);
+                }
             }
         }
 
@@ -880,61 +868,69 @@ public class DnsResponseCache {
         }
 
         /**
-         * Cleans expired entries using the timing wheel.
+         * Returns a cached response from this shard.
          *
-         * @param now current monotonic time
+         * @param key   cache key
+         * @param query current query
+         * @param now   current monotonic time
+         * @return cached response metadata, or {@code null}
          */
-        private void cleanup(final long now) {
-            final long currentTick = now / wheelTickNanos;
-            if (lastWheelTick == Long.MIN_VALUE) {
-                lastWheelTick = currentTick;
-                return;
-            }
-            if (currentTick <= lastWheelTick) {
-                return;
-            }
-            final long elapsedTicks = currentTick - lastWheelTick;
-            final long ticksToProcess = Math.min(elapsedTicks, TIMING_WHEEL_SLOTS);
-            for (long offset = 1L; offset <= ticksToProcess; offset++) {
-                cleanupSlot((int) Math.floorMod(lastWheelTick + offset, TIMING_WHEEL_SLOTS), now);
-            }
-            lastWheelTick = currentTick;
-        }
-
-        /**
-         * Cleans one timing-wheel slot.
-         *
-         * @param slot slot index
-         * @param now  current monotonic time
-         */
-        private void cleanupSlot(final int slot, final long now) {
-            final ArrayDeque<DnsCacheKey> bucket = timingWheel[slot];
-            final int scheduled = bucket.size();
-            for (int index = 0; index < scheduled; index++) {
-                final DnsCacheKey key = bucket.pollFirst();
-                if (key == null) {
-                    return;
-                }
+        private CachedResponse lookup(final DnsCacheKey key, final DnsQuery query, final long now) {
+            lock.lock();
+            try {
+                cleanup(now);
                 final Entry entry = entries.get(key);
                 if (entry == null) {
-                    continue;
+                    return null;
                 }
                 if (entry.staleExpiresAtNanos <= now) {
                     removeIfSame(key, entry);
-                } else {
-                    schedule(key, entry.staleExpiresAtNanos);
+                    return null;
                 }
+                entry.lastAccessNanos = now;
+                final boolean stale = entry.expiresAtNanos <= now;
+                final boolean prefetchDue = !stale && entry.prefetchAtNanos <= now;
+                return new CachedResponse(responseWithQueryId(entry, query), stale, prefetchDue ? entry : null);
+            } finally {
+                lock.unlock();
             }
         }
 
         /**
-         * Schedules a key for timing-wheel cleanup.
+         * Creates an empty timing wheel.
          *
-         * @param key            cache key
-         * @param expiresAtNanos discard timestamp
+         * @return timing wheel buckets
          */
-        private void schedule(final DnsCacheKey key, final long expiresAtNanos) {
-            timingWheel[(int) Math.floorMod(expiresAtNanos / wheelTickNanos, TIMING_WHEEL_SLOTS)].addLast(key);
+        private ArrayDeque<DnsCacheKey>[] newTimingWheel() {
+            final ArrayDeque<DnsCacheKey>[] wheel = new ArrayDeque[TIMING_WHEEL_SLOTS];
+            for (int index = 0; index < wheel.length; index++) {
+                wheel[index] = new ArrayDeque<>();
+            }
+            return wheel;
+        }
+
+        /**
+         * Stores a response entry in this shard.
+         *
+         * @param key   cache key
+         * @param entry response entry
+         * @param now   current monotonic time
+         */
+        private void put(final DnsCacheKey key, final Entry entry, final long now) {
+            lock.lock();
+            try {
+                cleanup(now);
+                final Entry previous = entries.put(key, entry);
+                if (previous == null) {
+                    entryCount.incrementAndGet();
+                } else {
+                    estimatedBytes.addAndGet(-previous.estimatedBytes);
+                }
+                estimatedBytes.addAndGet(entry.estimatedBytes);
+                schedule(key, entry.staleExpiresAtNanos);
+            } finally {
+                lock.unlock();
+            }
         }
 
         /**
@@ -956,16 +952,13 @@ public class DnsResponseCache {
         }
 
         /**
-         * Creates an empty timing wheel.
+         * Schedules a key for timing-wheel cleanup.
          *
-         * @return timing wheel buckets
+         * @param key            cache key
+         * @param expiresAtNanos discard timestamp
          */
-        private ArrayDeque<DnsCacheKey>[] newTimingWheel() {
-            final ArrayDeque<DnsCacheKey>[] wheel = new ArrayDeque[TIMING_WHEEL_SLOTS];
-            for (int index = 0; index < wheel.length; index++) {
-                wheel[index] = new ArrayDeque<>();
-            }
-            return wheel;
+        private void schedule(final DnsCacheKey key, final long expiresAtNanos) {
+            timingWheel[(int) Math.floorMod(expiresAtNanos / wheelTickNanos, TIMING_WHEEL_SLOTS)].addLast(key);
         }
 
     }

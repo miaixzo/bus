@@ -132,12 +132,49 @@ public class HL7Rcv {
     }
 
     /**
+     * Gets the network connection configuration.
+     *
+     * @return The connection.
+     */
+    public Connection getConn() {
+        return conn;
+    }
+
+    /**
+     * Gets the main device object for this receiver.
+     *
+     * @return The device.
+     */
+    public Device getDevice() {
+        return device;
+    }
+
+    /**
+     * Sets the default character set to use if not specified in the MSH-18 field.
+     *
+     * @param charset The name of the character set.
+     */
+    public void setCharacterSet(String charset) {
+        this.charset = charset;
+    }
+
+    /**
      * Sets the directory where received HL7 messages will be stored.
      *
      * @param storageDir The path to the storage directory.
      */
     public void setStorageDirectory(String storageDir) {
         this.storageDir = storageDir;
+    }
+
+    /**
+     * Sets whether to use a UUID for the filename when storing messages. If false, the Message Control ID (MSH-10) is
+     * used.
+     *
+     * @param useUUIDForFilename {@code true} to use UUIDs, {@code false} otherwise.
+     */
+    public void setUseUUIDForFilename(boolean useUUIDForFilename) {
+        this.useUUIDForFilename = useUUIDForFilename;
     }
 
     /**
@@ -157,25 +194,6 @@ public class HL7Rcv {
      */
     public void setXSLTParameters(String[] xsltParams) {
         this.xsltParams = xsltParams;
-    }
-
-    /**
-     * Sets the default character set to use if not specified in the MSH-18 field.
-     *
-     * @param charset The name of the character set.
-     */
-    public void setCharacterSet(String charset) {
-        this.charset = charset;
-    }
-
-    /**
-     * Sets whether to use a UUID for the filename when storing messages. If false, the Message Control ID (MSH-10) is
-     * used.
-     *
-     * @param useUUIDForFilename {@code true} to use UUIDs, {@code false} otherwise.
-     */
-    public void setUseUUIDForFilename(boolean useUUIDForFilename) {
-        this.useUUIDForFilename = useUUIDForFilename;
     }
 
     /**
@@ -237,24 +255,6 @@ public class HL7Rcv {
         th.setResult(new SAXResult(new HL7ContentHandler(new OutputStreamWriter(out, charsetName))));
         new HL7Parser(th).parse(new InputStreamReader(new ByteArrayInputStream(msg.data()), charsetName));
         return out.toByteArray();
-    }
-
-    /**
-     * Gets the main device object for this receiver.
-     *
-     * @return The device.
-     */
-    public Device getDevice() {
-        return device;
-    }
-
-    /**
-     * Gets the network connection configuration.
-     *
-     * @return The connection.
-     */
-    public Connection getConn() {
-        return conn;
     }
 
 }

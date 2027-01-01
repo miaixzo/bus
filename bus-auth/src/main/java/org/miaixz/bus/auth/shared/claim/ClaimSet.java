@@ -85,7 +85,6 @@ public record ClaimSet(List<Entry> claims) {
      * @param value     exact implementation-neutral JSON value
      * @param origin    source attribute or evidence provenance
      * @param sensitive whether callers must suppress the value from logs and general display
-     * @author Kimi Liu
      */
     public record Entry(String name, JsonValue value, Origin origin, boolean sensitive) {
 
@@ -113,7 +112,6 @@ public record ClaimSet(List<Entry> claims) {
      * @param sourceName exact source attribute or evidence claim name
      * @param issuer     optional verified evidence issuer or explicit mapping filter
      * @param verifiedAt optional evidence verification instant
-     * @author Kimi Liu
      */
     public record Origin(ClaimMapping.Source source, String sourceName, Optional<String> issuer,
             Optional<Instant> verifiedAt) {

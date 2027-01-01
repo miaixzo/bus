@@ -27,8 +27,8 @@ import java.util.Set;
 
 import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.Timeout;
-import org.miaixz.bus.auth.guard.SecretGuard;
-import org.miaixz.bus.auth.guard.TimeGuard;
+import org.miaixz.bus.auth.guard.verify.SecretGuard;
+import org.miaixz.bus.auth.guard.verify.TimeGuard;
 import org.miaixz.bus.auth.shared.jose.JoseHeader;
 import org.miaixz.bus.auth.shared.jose.JwaAlgorithm;
 import org.miaixz.bus.auth.shared.jose.Jwk;
@@ -94,59 +94,6 @@ public class DpopVerifier {
     }
 
     /**
-     * Validates header fields needed before using the embedded JWK for signature verification.
-     *
-     * @param header parsed protected JOSE header
-     */
-    private static void validateProtectedHeader(final JoseHeader header) {
-        final Set<String> required = Set.of(JoseHeader.TYPE, JoseHeader.ALGORITHM, JoseHeader.JSON_WEB_KEY);
-        if (!header.unprotectedParameters().values().isEmpty()
-                || !header.protectedParameters().values().keySet().containsAll(required)) {
-            throw new ValidateException("DPoP proof requires protected-only typ, alg, and jwk parameters");
-        }
-        if (header.type().filter(DpopProof.TYPE::equalsIgnoreCase).isEmpty()) {
-            throw new ValidateException("DPoP proof typ must be dpop+jwt");
-        }
-        final JwaAlgorithm.Registration registration = JwaAlgorithm.of(header.algorithm())
-                .require(JwaAlgorithm.Kind.SIGNATURE);
-        if (registration.keyTypes().contains("oct")) {
-            throw new ValidateException("DPoP proof requires an asymmetric signature algorithm");
-        }
-    }
-
-    /**
-     * Computes the RFC 9449 access-token hash over exact visible ASCII octets.
-     *
-     * @param accessToken presented access-token wire value
-     * @return unpadded Base64URL SHA-256 hash
-     */
-    private static String accessTokenHash(final String accessToken) {
-        validateAscii(accessToken, "DPoP access token");
-        final byte[] bytes = accessToken.getBytes(Charset.US_ASCII);
-        try {
-            return Base64.encodeUrlSafe(Builder.sha256(bytes));
-        } finally {
-            Arrays.fill(bytes, (byte) 0);
-        }
-    }
-
-    /**
-     * Validates a non-empty visible ASCII protocol value before byte-level hashing.
-     *
-     * @param value candidate wire value
-     * @param label safe semantic label
-     */
-    private static void validateAscii(final String value, final String label) {
-        Assert.notBlank(value, label + " must not be blank");
-        for (int index = 0; index < value.length(); index++) {
-            final char character = value.charAt(index);
-            if (character < 0x21 || character > 0x7e) {
-                throw new ValidateException(label + " must contain visible ASCII characters only");
-            }
-        }
-    }
-
-    /**
      * Verifies the compact signature before parsing and validating the request-bound Claims Set.
      *
      * @param compact received three-segment DPoP proof
@@ -175,6 +122,79 @@ public class DpopVerifier {
         final DpopProof proof = new DpopProof(compact, signature.header(), new JwtClaims(object));
         validateRequestBinding(proof, request, timeout);
         return proof;
+    }
+
+    /**
+     * Computes the RFC 9449 access-token hash over exact visible ASCII octets.
+     *
+     * @param accessToken presented access-token wire value
+     * @return unpadded Base64URL SHA-256 hash
+     */
+    private static String accessTokenHash(final String accessToken) {
+        validateAscii(accessToken, "DPoP access token");
+        final byte[] bytes = accessToken.getBytes(Charset.US_ASCII);
+        try {
+            return Base64.encodeUrlSafe(Builder.sha256(bytes));
+        } finally {
+            Arrays.fill(bytes, (byte) 0);
+        }
+    }
+
+    /**
+     * Compares two protocol values in constant time and clears temporary character arrays.
+     *
+     * @param expected  trusted expected value
+     * @param presented proof-supplied value
+     * @param message   safe refusal message
+     */
+    private void compare(final String expected, final String presented, final String message) {
+        final char[] expectedCharacters = expected.toCharArray();
+        final char[] presentedCharacters = presented.toCharArray();
+        try {
+            if (!secretGuard.matches(expectedCharacters, presentedCharacters)) {
+                throw new ValidateException(message);
+            }
+        } finally {
+            Arrays.fill(expectedCharacters, Symbol.C_NUL);
+            Arrays.fill(presentedCharacters, Symbol.C_NUL);
+        }
+    }
+
+    /**
+     * Validates a non-empty visible ASCII protocol value before byte-level hashing.
+     *
+     * @param value candidate wire value
+     * @param label safe semantic label
+     */
+    private static void validateAscii(final String value, final String label) {
+        Assert.notBlank(value, label + " must not be blank");
+        for (int index = 0; index < value.length(); index++) {
+            final char character = value.charAt(index);
+            if (character < 0x21 || character > 0x7e) {
+                throw new ValidateException(label + " must contain visible ASCII characters only");
+            }
+        }
+    }
+
+    /**
+     * Validates header fields needed before using the embedded JWK for signature verification.
+     *
+     * @param header parsed protected JOSE header
+     */
+    private static void validateProtectedHeader(final JoseHeader header) {
+        final Set<String> required = Set.of(JoseHeader.TYPE, JoseHeader.ALGORITHM, JoseHeader.JSON_WEB_KEY);
+        if (!header.unprotectedParameters().values().isEmpty()
+                || !header.protectedParameters().values().keySet().containsAll(required)) {
+            throw new ValidateException("DPoP proof requires protected-only typ, alg, and jwk parameters");
+        }
+        if (header.type().filter(DpopProof.TYPE::equalsIgnoreCase).isEmpty()) {
+            throw new ValidateException("DPoP proof typ must be dpop+jwt");
+        }
+        final JwaAlgorithm.Registration registration = JwaAlgorithm.of(header.algorithm())
+                .require(JwaAlgorithm.Kind.SIGNATURE);
+        if (registration.keyTypes().contains("oct")) {
+            throw new ValidateException("DPoP proof requires an asymmetric signature algorithm");
+        }
     }
 
     /**
@@ -219,49 +239,6 @@ public class DpopVerifier {
     }
 
     /**
-     * Compares two protocol values in constant time and clears temporary character arrays.
-     *
-     * @param expected  trusted expected value
-     * @param presented proof-supplied value
-     * @param message   safe refusal message
-     */
-    private void compare(final String expected, final String presented, final String message) {
-        final char[] expectedCharacters = expected.toCharArray();
-        final char[] presentedCharacters = presented.toCharArray();
-        try {
-            if (!secretGuard.matches(expectedCharacters, presentedCharacters)) {
-                throw new ValidateException(message);
-            }
-        } finally {
-            Arrays.fill(expectedCharacters, Symbol.C_NUL);
-            Arrays.fill(presentedCharacters, Symbol.C_NUL);
-        }
-    }
-
-    /**
-     * Converts a structurally validated public JWK into the exact asymmetric verification key used by JWS.
-     * <p>
-     * Implementations must be deterministic and local. They must not perform Roster access, remote discovery, or trust
-     * decisions; the proof itself supplies the public key.
-     * </p>
-     *
-     * @author Kimi Liu
-     */
-    @FunctionalInterface
-    public interface PublicKeyFactory {
-
-        /**
-         * Converts one public asymmetric JWK into a JCA verification key.
-         *
-         * @param publicJwk validated RSA, EC, or OKP public JWK
-         * @return corresponding verification key
-         * @throws ValidateException if the key type, curve, or parameters cannot be converted safely
-         */
-        Key create(Jwk publicJwk);
-
-    }
-
-    /**
      * Defines the exact receiving HTTP request and freshness policy for one proof.
      *
      * @param method      receiving standard HTTP method
@@ -270,7 +247,6 @@ public class DpopVerifier {
      * @param nonce       optional server-issued nonce required in the proof
      * @param maximumAge  positive maximum proof age from {@code iat}
      * @param critical    exact JOSE critical extensions processed by the caller
-     * @author Kimi Liu
      */
     public record Request(Http.Method method, Url uri, Optional<String> accessToken, Optional<String> nonce,
             Duration maximumAge, Set<String> critical) {
@@ -310,6 +286,27 @@ public class DpopVerifier {
                 Assert.notBlank(name, "DPoP understood critical parameter must not be blank");
             }
         }
+
+    }
+
+    /**
+     * Converts a structurally validated public JWK into the exact asymmetric verification key used by JWS.
+     * <p>
+     * Implementations must be deterministic and local. They must not perform Roster access, remote discovery, or trust
+     * decisions; the proof itself supplies the public key.
+     * </p>
+     */
+    @FunctionalInterface
+    public interface PublicKeyFactory {
+
+        /**
+         * Converts one public asymmetric JWK into a JCA verification key.
+         *
+         * @param publicJwk validated RSA, EC, or OKP public JWK
+         * @return corresponding verification key
+         * @throws ValidateException if the key type, curve, or parameters cannot be converted safely
+         */
+        Key create(Jwk publicJwk);
 
     }
 

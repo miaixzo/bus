@@ -37,6 +37,14 @@ public interface User32 extends StdCallLibrary {
     User32 INSTANCE = Native.load("user32", User32.class);
 
     /**
+     * Retrieves display configuration information about a target device.
+     *
+     * @param requestPacket a target device name request packet
+     * @return {@code ERROR_SUCCESS} on success, otherwise a Win32 error code
+     */
+    int DisplayConfigGetDeviceInfo(Pointer requestPacket);
+
+    /**
      * Retrieves the size of the buffers required to call {@code QueryDisplayConfig}.
      *
      * @param flags                    a combination of QDC flags
@@ -67,13 +75,5 @@ public interface User32 extends StdCallLibrary {
             IntByReference numModeInfoArrayElements,
             Pointer modeInfoArray,
             Pointer currentTopologyId);
-
-    /**
-     * Retrieves display configuration information about a target device.
-     *
-     * @param requestPacket a target device name request packet
-     * @return {@code ERROR_SUCCESS} on success, otherwise a Win32 error code
-     */
-    int DisplayConfigGetDeviceInfo(Pointer requestPacket);
 
 }

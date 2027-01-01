@@ -142,200 +142,6 @@ public class TaobaoSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
-     *
-     * @param lease open secret lease owned by the caller
-     * @return transient string required by the HTTP query builder
-     */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            Arrays.fill(material, Symbol.C_NUL);
-        }
-    }
-
-    /**
-     * Verifies that every decoded token member has registered Taobao semantics.
-     *
-     * @param object decoded token object
-     * @return whether every member belongs to the token union
-     */
-    private static boolean tokenMembers(final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            if (!switch (name) {
-                case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION, OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.TOKEN_TYPE, OpenIdConnect.Parameters.ID_TOKEN, OAuth2.Parameters.REFRESH_TOKEN, "taobao_user_id", "taobao_open_uid", "taobao_user_nick" -> true;
-                default -> false;
-            }) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required non-blank string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null) {
-            throw new ValidateException("Taobao response requires a non-blank string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional non-blank JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return string value or {@code null} when absent or explicit null
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Taobao response member must be a non-blank string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one exact positive integral JSON number.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return positive long value
-     */
-    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("Taobao response requires a numeric member: " + name);
-        }
-        try {
-            final long exact = number.value().longValueExact();
-            if (exact <= 0L) {
-                throw new ValidateException("Taobao numeric member must be positive: " + name);
-            }
-            return exact;
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("Taobao numeric member must be an exact long: " + name, cause);
-        }
-    }
-
-    /**
-     * Classifies one HTTP status without exposing upstream response content.
-     *
-     * @param status      HTTP response status
-     * @param description safe operation description
-     * @param <T>         expected success type
-     * @return rejected request or operational failure
-     */
-    private static <T> Outcome<T> status(final int status, final String description) {
-        if (status == Http.Status.TOO_MANY_REQUESTS) {
-            return failed(ErrorCode._429, description);
-        }
-        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(ErrorCode._502, description);
-        }
-        return rejected(description);
-    }
-
-    /**
-     * Maps one standard authorization error to a safe rejected outcome.
-     *
-     * @param error decoded standard authorization error branch
-     * @param <T>   expected success type
-     * @return rejected outcome retaining only the standard error identifier
-     */
-    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, "Taobao authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(Map.of(
-                                Builder.OAUTH_ERROR,
-                                new JsonValue.StringValue(error.response().error().value())))));
-    }
-
-    /**
-     * Narrows a delegated outcome through the declared capability response type.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared response class
-     * @param <S>          expected successful response type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates an immutable empty JSON object.
-     *
-     * @return implementation-neutral empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected request or platform rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using the shared Bus error taxonomy.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact frozen Taobao capability manifest.
-     *
-     * @return immutable Source authentication and OAuth capability set
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and registered standard OAuth operations.
      *
      * @param capability exact runtime-selected capability
@@ -360,11 +166,13 @@ public class TaobaoSourceAdapter implements VendorAdapter {
         }
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }
@@ -375,36 +183,13 @@ public class TaobaoSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the Taobao redirect around generated one-time state.
+     * Returns the exact frozen Taobao capability manifest.
      *
-     * @param initiation generated browser correlation material
-     * @param context    immutable invocation context retained by the uniform signature
-     * @param timeout    shared end-to-end timeout
-     * @return prepared authorization redirect
+     * @return immutable Source authentication and OAuth capability set
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(context, "Taobao authorization context must not be null");
-        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(failed(ErrorCode._500, "Taobao browser material violates the frozen manifest"));
-        }
-        try {
-            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.empty(), Optional.of(initiation.state()), Optional.empty(),
-                    Optional.empty(), emptyObject());
-            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
-                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(rejected("Taobao authorization request is invalid"));
-        }
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
     }
 
     /**
@@ -431,32 +216,49 @@ public class TaobaoSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates one public standard authorization request against the configured Source.
+     * Creates an already completed asynchronous outcome.
      *
-     * @param request standard OAuth authorization request
-     * @return whether every public field matches the selected Source
+     * @param outcome completed outcome
+     * @param <T>     successful value type
+     * @return completed stage
      */
-    private boolean valid(final AuthorizationRequest request) {
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && request.scope().isEmpty()
-                && request.state().isPresent() && request.codeChallenge().isEmpty()
-                && request.codeChallengeMethod().isEmpty() && request.extensions().values().isEmpty();
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
-     * Extracts required state from one strict standard callback branch.
+     * Validates callback ownership before strict standard response decoding.
      *
      * @param callback raw inbound callback
-     * @return unique correlation state
+     * @return discriminated standard authorization response
      */
-    private String state(final Callback.Inbound callback) {
-        return switch (decode(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("Taobao authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("Taobao authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
+        final Callback.Inbound inbound = Assert.notNull(callback, "Taobao callback must not be null");
+        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
+            throw new ValidateException("Taobao callback URI or method is invalid");
+        }
+        return callbackDecoder.decode(inbound);
+    }
+
+    /**
+     * Creates an immutable empty JSON object.
+     *
+     * @return implementation-neutral empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure using the shared Bus error taxonomy.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
     }
 
     /**
@@ -496,136 +298,6 @@ public class TaobaoSourceAdapter implements VendorAdapter {
                     case Outcome.Failed<TokenEndpointResponse> failed -> Outcome.failed(failed.failure());
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
                 });
-    }
-
-    /**
-     * Executes one supported standard authorization-code token request.
-     *
-     * @param request standard token request
-     * @param context immutable invocation context used for secret resolution
-     * @param timeout shared end-to-end timeout
-     * @return standard token response with exact Taobao extensions
-     */
-    private CompletionStage<Outcome<TokenResponse>> token(
-            final TokenRequest request,
-            final Context context,
-            final Timeout timeout) {
-        if (!valid(request)) {
-            return completed(rejected("Taobao token request differs from the registered grant contract"));
-        }
-        try {
-            final CompletionStage<Outcome<SecretLease>> resolution = Outcome.mapStage(
-                    () -> services.secretLoader()
-                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
-                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
-            if (resolution == null) {
-                return completed(failed(ErrorCode._502, "Taobao secret loader returned no stage"));
-            }
-            return resolution
-                    .handle(
-                            (outcome, cause) -> cause == null && outcome != null ? outcome
-                                    : TaobaoSourceAdapter
-                                            .<SecretLease>failed(ErrorCode._502, "Taobao secret resolution failed"))
-                    .thenCompose(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<SecretLease> success -> CompletableFuture.supplyAsync(() -> {
-                            try (SecretLease secret = success.value()) {
-                                return sendToken(request, secret, timeout);
-                            } catch (RuntimeException cause) {
-                                return failed(ErrorCode._502, "Taobao token operation failed");
-                            }
-                        }, services.executor());
-                        case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
-                        case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(failed(ErrorCode._502, "Taobao secret resolution failed"));
-        }
-    }
-
-    /**
-     * Validates Taobao's only public standard token request shape.
-     *
-     * @param request standard token request
-     * @return whether the request is an exact authorization-code grant without PKCE or extensions
-     */
-    private boolean valid(final TokenRequest request) {
-        if (request == null || !request.extensions().values().isEmpty()
-                || !(request.grant() instanceof AuthorizationCodeGrant grant)) {
-            return false;
-        }
-        final String clientId = grant.clientId().getOrNull();
-        return options.redirectUri().equals(grant.redirectUri())
-                && (clientId == null || options.clientId().equals(clientId)) && grant.codeVerifier().isEmpty();
-    }
-
-    /**
-     * Sends Taobao's historical credential-bearing query POST with an empty form body.
-     *
-     * @param request validated standard token request
-     * @param secret  open client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return standard token response or safely classified failure
-     */
-    private Outcome<TokenResponse> sendToken(
-            final TokenRequest request,
-            final SecretLease secret,
-            final Timeout timeout) {
-        if (timeout.expired()) {
-            return failed(ErrorCode._408, "Taobao token request has no remaining timeout");
-        }
-        try {
-            final AuthorizationCodeGrant grant = (AuthorizationCodeGrant) request.grant();
-            final var endpoint = variant.targets().resolve(options).token().getOrNull();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.POST).query(OAuth2.Parameters.CODE, grant.code())
-                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
-                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
-                return token(response);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Taobao token request failed");
-        }
-    }
-
-    /**
-     * Strictly maps one Taobao token document to the standard token response and registered extensions.
-     *
-     * @param response owned token endpoint response
-     * @return standard token response or safely classified failure
-     */
-    private Outcome<TokenResponse> token(final Response response) {
-        if (response.code() < Http.Status.OK || response.code() >= Http.Status.MULTIPLE_CHOICES) {
-            return status(response.code(), "Taobao token endpoint rejected or failed the request");
-        }
-        try {
-            final JsonValue.ObjectValue object = object(response);
-            if (!tokenMembers(object)) {
-                return failed(ErrorCode._502, "Taobao token response contains an unknown member");
-            }
-            final JsonValue error = object.values().get(OAuth2.Parameters.ERROR);
-            if (error != null && !(error instanceof JsonValue.NullValue)) {
-                return rejected("Taobao token endpoint rejected the request");
-            }
-            final TokenType tokenType = new TokenType(requiredString(object, OAuth2.Parameters.TOKEN_TYPE));
-            final TokenIdentity identity = TokenIdentity.decode(object);
-            final Map<String, JsonValue> extensions = new LinkedHashMap<>(identity.extensions().values());
-            final String idToken = optionalString(object, OpenIdConnect.Parameters.ID_TOKEN);
-            if (idToken != null) {
-                extensions.put(OpenIdConnect.Parameters.ID_TOKEN, new JsonValue.StringValue(idToken));
-            }
-            return Outcome.succeeded(
-                    new TokenResponse(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN), tokenType,
-                            Optional.of(requiredPositiveLong(object, OAuth2.Parameters.EXPIRES_IN)),
-                            Optional.ofNullable(optionalString(object, OAuth2.Parameters.REFRESH_TOKEN)),
-                            Optional.empty(), new JsonValue.ObjectValue(extensions)));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Taobao token endpoint returned an invalid response");
-        }
     }
 
     /**
@@ -675,17 +347,18 @@ public class TaobaoSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates callback ownership before strict standard response decoding.
+     * Maps one standard authorization error to a safe rejected outcome.
      *
-     * @param callback raw inbound callback
-     * @return discriminated standard authorization response
+     * @param error decoded standard authorization error branch
+     * @param <T>   expected success type
+     * @return rejected outcome retaining only the standard error identifier
      */
-    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
-        final Callback.Inbound inbound = Assert.notNull(callback, "Taobao callback must not be null");
-        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
-            throw new ValidateException("Taobao callback URI or method is invalid");
-        }
-        return callbackDecoder.decode(inbound);
+    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, "Taobao authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(Map.of(
+                                Builder.OAUTH_ERROR,
+                                new JsonValue.StringValue(error.response().error().value())))));
     }
 
     /**
@@ -706,12 +379,321 @@ public class TaobaoSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Reads one optional non-blank JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return string value or {@code null} when absent or explicit null
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Taobao response member must be a non-blank string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Builds the Taobao redirect around generated one-time state.
+     *
+     * @param initiation generated browser correlation material
+     * @param context    immutable invocation context retained by the uniform signature
+     * @param timeout    shared end-to-end timeout
+     * @return prepared authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "Taobao authorization context must not be null");
+        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(failed(ErrorCode._500, "Taobao browser material violates the frozen manifest"));
+        }
+        try {
+            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.empty(), Optional.of(initiation.state()), Optional.empty(),
+                    Optional.empty(), emptyObject());
+            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
+                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        } catch (RuntimeException cause) {
+            return completed(rejected("Taobao authorization request is invalid"));
+        }
+    }
+
+    /**
+     * Creates a safe expected request or platform rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Reads one exact positive integral JSON number.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return positive long value
+     */
+    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("Taobao response requires a numeric member: " + name);
+        }
+        try {
+            final long exact = number.value().longValueExact();
+            if (exact <= 0L) {
+                throw new ValidateException("Taobao numeric member must be positive: " + name);
+            }
+            return exact;
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("Taobao numeric member must be an exact long: " + name, cause);
+        }
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required non-blank string
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null) {
+            throw new ValidateException("Taobao response requires a non-blank string member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
+     *
+     * @param lease open secret lease owned by the caller
+     * @return transient string required by the HTTP query builder
+     */
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
+        try {
+            return new String(material);
+        } finally {
+            Arrays.fill(material, Symbol.C_NUL);
+        }
+    }
+
+    /**
+     * Sends Taobao's historical credential-bearing query POST with an empty form body.
+     *
+     * @param request validated standard token request
+     * @param secret  open client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return standard token response or safely classified failure
+     */
+    private Outcome<TokenResponse> sendToken(
+            final TokenRequest request,
+            final SecretLease secret,
+            final Timeout timeout) {
+        if (timeout.expired()) {
+            return failed(ErrorCode._408, "Taobao token request has no remaining timeout");
+        }
+        try {
+            final AuthorizationCodeGrant grant = (AuthorizationCodeGrant) request.grant();
+            final var endpoint = variant.targets().resolve(options).token().getOrNull();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.POST).query(OAuth2.Parameters.CODE, grant.code())
+                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
+                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
+                return token(response);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Taobao token request failed");
+        }
+    }
+
+    /**
+     * Extracts required state from one strict standard callback branch.
+     *
+     * @param callback raw inbound callback
+     * @return unique correlation state
+     */
+    private String state(final Callback.Inbound callback) {
+        return switch (decode(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("Taobao authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("Taobao authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
+    }
+
+    /**
+     * Classifies one HTTP status without exposing upstream response content.
+     *
+     * @param status      HTTP response status
+     * @param description safe operation description
+     * @param <T>         expected success type
+     * @return rejected request or operational failure
+     */
+    private static <T> Outcome<T> status(final int status, final String description) {
+        if (status == Http.Status.TOO_MANY_REQUESTS) {
+            return failed(ErrorCode._429, description);
+        }
+        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(ErrorCode._502, description);
+        }
+        return rejected(description);
+    }
+
+    /**
+     * Executes one supported standard authorization-code token request.
+     *
+     * @param request standard token request
+     * @param context immutable invocation context used for secret resolution
+     * @param timeout shared end-to-end timeout
+     * @return standard token response with exact Taobao extensions
+     */
+    private CompletionStage<Outcome<TokenResponse>> token(
+            final TokenRequest request,
+            final Context context,
+            final Timeout timeout) {
+        if (!valid(request)) {
+            return completed(rejected("Taobao token request differs from the registered grant contract"));
+        }
+        try {
+            final CompletionStage<Outcome<SecretLease>> resolution = Outcome.mapStage(
+                    () -> services.secretLoader()
+                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
+                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
+            if (resolution == null) {
+                return completed(failed(ErrorCode._502, "Taobao secret loader returned no stage"));
+            }
+            return resolution
+                    .handle(
+                            (outcome, cause) -> cause == null && outcome != null ? outcome
+                                    : TaobaoSourceAdapter
+                                            .<SecretLease>failed(ErrorCode._502, "Taobao secret resolution failed"))
+                    .thenCompose(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<SecretLease> success -> CompletableFuture.supplyAsync(() -> {
+                            try (SecretLease secret = success.value()) {
+                                return sendToken(request, secret, timeout);
+                            } catch (RuntimeException cause) {
+                                return failed(ErrorCode._502, "Taobao token operation failed");
+                            }
+                        }, services.executor());
+                        case Outcome.Rejected<SecretLease> rejected -> completed(Outcome.rejected(rejected.failure()));
+                        case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+        } catch (RuntimeException cause) {
+            return completed(failed(ErrorCode._502, "Taobao secret resolution failed"));
+        }
+    }
+
+    /**
+     * Strictly maps one Taobao token document to the standard token response and registered extensions.
+     *
+     * @param response owned token endpoint response
+     * @return standard token response or safely classified failure
+     */
+    private Outcome<TokenResponse> token(final Response response) {
+        if (response.code() < Http.Status.OK || response.code() >= Http.Status.MULTIPLE_CHOICES) {
+            return status(response.code(), "Taobao token endpoint rejected or failed the request");
+        }
+        try {
+            final JsonValue.ObjectValue object = object(response);
+            if (!tokenMembers(object)) {
+                return failed(ErrorCode._502, "Taobao token response contains an unknown member");
+            }
+            final JsonValue error = object.values().get(OAuth2.Parameters.ERROR);
+            if (error != null && !(error instanceof JsonValue.NullValue)) {
+                return rejected("Taobao token endpoint rejected the request");
+            }
+            final TokenType tokenType = new TokenType(requiredString(object, OAuth2.Parameters.TOKEN_TYPE));
+            final TokenIdentity identity = TokenIdentity.decode(object);
+            final Map<String, JsonValue> extensions = new LinkedHashMap<>(identity.extensions().values());
+            final String idToken = optionalString(object, OpenIdConnect.Parameters.ID_TOKEN);
+            if (idToken != null) {
+                extensions.put(OpenIdConnect.Parameters.ID_TOKEN, new JsonValue.StringValue(idToken));
+            }
+            return Outcome.succeeded(
+                    new TokenResponse(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN), tokenType,
+                            Optional.of(requiredPositiveLong(object, OAuth2.Parameters.EXPIRES_IN)),
+                            Optional.ofNullable(optionalString(object, OAuth2.Parameters.REFRESH_TOKEN)),
+                            Optional.empty(), new JsonValue.ObjectValue(extensions)));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Taobao token endpoint returned an invalid response");
+        }
+    }
+
+    /**
+     * Verifies that every decoded token member has registered Taobao semantics.
+     *
+     * @param object decoded token object
+     * @return whether every member belongs to the token union
+     */
+    private static boolean tokenMembers(final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            if (!switch (name) {
+                case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION, OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.TOKEN_TYPE, OpenIdConnect.Parameters.ID_TOKEN, OAuth2.Parameters.REFRESH_TOKEN, "taobao_user_id", "taobao_open_uid", "taobao_user_nick" -> true;
+                default -> false;
+            }) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Validates one public standard authorization request against the configured Source.
+     *
+     * @param request standard OAuth authorization request
+     * @return whether every public field matches the selected Source
+     */
+    private boolean valid(final AuthorizationRequest request) {
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && request.scope().isEmpty()
+                && request.state().isPresent() && request.codeChallenge().isEmpty()
+                && request.codeChallengeMethod().isEmpty() && request.extensions().values().isEmpty();
+    }
+
+    /**
+     * Validates Taobao's only public standard token request shape.
+     *
+     * @param request standard token request
+     * @return whether the request is an exact authorization-code grant without PKCE or extensions
+     */
+    private boolean valid(final TokenRequest request) {
+        if (request == null || !request.extensions().values().isEmpty()
+                || !(request.grant() instanceof AuthorizationCodeGrant grant)) {
+            return false;
+        }
+        final String clientId = grant.clientId().getOrNull();
+        return options.redirectUri().equals(grant.redirectUri())
+                && (clientId == null || options.clientId().equals(clientId)) && grant.codeVerifier().isEmpty();
+    }
+
+    /**
      * Carries Taobao's private identity-bearing token extensions as one typed association.
      *
      * @param userId          optional Taobao user identifier value
      * @param openUid         optional Taobao OpenUID value
      * @param encodedNickname optional URL-encoded nickname value
-     * @author Kimi Liu
      */
     private record TokenIdentity(JsonValue userId, JsonValue openUid, JsonValue encodedNickname) {
 
@@ -727,15 +709,16 @@ public class TaobaoSourceAdapter implements VendorAdapter {
         }
 
         /**
-         * Returns one present non-null JSON value.
+         * Returns a standard extension object retaining exact Taobao wire values.
          *
-         * @param object decoded token object
-         * @param name   exact Taobao member name
-         * @return retained value or {@code null}
+         * @return immutable token extension object
          */
-        private static JsonValue value(final JsonValue.ObjectValue object, final String name) {
-            final JsonValue value = object.values().get(name);
-            return value instanceof JsonValue.NullValue ? null : value;
+        private JsonValue.ObjectValue extensions() {
+            final Map<String, JsonValue> values = new LinkedHashMap<>();
+            put(values, "taobao_user_id", userId);
+            put(values, "taobao_open_uid", openUid);
+            put(values, "taobao_user_nick", encodedNickname);
+            return new JsonValue.ObjectValue(values);
         }
 
         /**
@@ -752,16 +735,15 @@ public class TaobaoSourceAdapter implements VendorAdapter {
         }
 
         /**
-         * Returns a standard extension object retaining exact Taobao wire values.
+         * Returns one present non-null JSON value.
          *
-         * @return immutable token extension object
+         * @param object decoded token object
+         * @param name   exact Taobao member name
+         * @return retained value or {@code null}
          */
-        private JsonValue.ObjectValue extensions() {
-            final Map<String, JsonValue> values = new LinkedHashMap<>();
-            put(values, "taobao_user_id", userId);
-            put(values, "taobao_open_uid", openUid);
-            put(values, "taobao_user_nick", encodedNickname);
-            return new JsonValue.ObjectValue(values);
+        private static JsonValue value(final JsonValue.ObjectValue object, final String name) {
+            final JsonValue value = object.values().get(name);
+            return value instanceof JsonValue.NullValue ? null : value;
         }
 
     }

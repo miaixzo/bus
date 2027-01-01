@@ -28,7 +28,7 @@ import org.miaixz.bus.image.IOD;
 import org.miaixz.bus.image.Tag;
 
 /**
- * Represents the ValidationResult type.
+ * Collects IOD validation failures, including missing attributes, invalid values and nested sequence-item results.
  *
  * @author Kimi Liu
  */
@@ -62,92 +62,6 @@ public class ValidationResult {
     }
 
     /**
-     * Executes the error comment operation.
-     *
-     * @param sb     the sb.
-     * @param prompt the prompt.
-     * @param tags   the tags.
-     * @return the operation result.
-     */
-    private static StringBuilder errorComment(StringBuilder sb, String prompt, int[] tags) {
-        sb.append(prompt);
-        String prefix = tags.length > 1 ? "s: " : ": ";
-        for (int tag : tags) {
-            sb.append(prefix).append(Tag.toString(tag));
-            prefix = ", ";
-        }
-        return sb;
-    }
-
-    /**
-     * Determines whether missing attributes.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean hasMissingAttributes() {
-        return missingAttributes != null;
-    }
-
-    /**
-     * Determines whether missing attribute values.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean hasMissingAttributeValues() {
-        return missingAttributeValues != null;
-    }
-
-    /**
-     * Determines whether invalid attribute values.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean hasInvalidAttributeValues() {
-        return invalidAttributeValues != null;
-    }
-
-    /**
-     * Determines whether not allowed attributes.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean hasNotAllowedAttributes() {
-        return notAllowedAttributes != null;
-    }
-
-    /**
-     * Determines whether valid.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isValid() {
-        return !hasMissingAttributes() && !hasMissingAttributeValues() && !hasInvalidAttributeValues()
-                && !hasNotAllowedAttributes();
-    }
-
-    /**
-     * Adds the missing attribute.
-     *
-     * @param dataElement the data element.
-     */
-    public void addMissingAttribute(IOD.DataElement dataElement) {
-        if (missingAttributes == null)
-            missingAttributes = new ArrayList<>();
-        missingAttributes.add(dataElement);
-    }
-
-    /**
-     * Adds the missing attribute value.
-     *
-     * @param dataElement the data element.
-     */
-    public void addMissingAttributeValue(IOD.DataElement dataElement) {
-        if (missingAttributeValues == null)
-            missingAttributeValues = new ArrayList<>();
-        missingAttributeValues.add(dataElement);
-    }
-
-    /**
      * Adds the invalid attribute value.
      *
      * @param dataElement the data element.
@@ -176,6 +90,28 @@ public class ValidationResult {
     }
 
     /**
+     * Adds the missing attribute.
+     *
+     * @param dataElement the data element.
+     */
+    public void addMissingAttribute(IOD.DataElement dataElement) {
+        if (missingAttributes == null)
+            missingAttributes = new ArrayList<>();
+        missingAttributes.add(dataElement);
+    }
+
+    /**
+     * Adds the missing attribute value.
+     *
+     * @param dataElement the data element.
+     */
+    public void addMissingAttributeValue(IOD.DataElement dataElement) {
+        if (missingAttributeValues == null)
+            missingAttributeValues = new ArrayList<>();
+        missingAttributeValues.add(dataElement);
+    }
+
+    /**
      * Adds the not allowed attribute.
      *
      * @param el the el.
@@ -187,30 +123,95 @@ public class ValidationResult {
     }
 
     /**
-     * Executes the tags of not allowed attributes operation.
+     * Executes the as text operation.
      *
+     * @param attrs the attrs.
      * @return the operation result.
      */
-    public int[] tagsOfNotAllowedAttributes() {
-        return tagsOf(notAllowedAttributes);
+    public String asText(Attributes attrs) {
+        if (isValid())
+            return "VALID";
+
+        StringBuilder sb = new StringBuilder();
+        appendTextTo(0, attrs, sb);
+        return sb.substring(0, sb.length() - 1);
     }
 
     /**
-     * Executes the tags of missing attribute values operation.
+     * Gets the error comment.
      *
-     * @return the operation result.
+     * @return the error comment.
      */
-    public int[] tagsOfMissingAttributeValues() {
-        return tagsOf(missingAttributeValues);
+    public String getErrorComment() {
+        StringBuilder sb = new StringBuilder();
+        if (notAllowedAttributes != null)
+            return errorComment(sb, "Not allowed Attribute", tagsOfNotAllowedAttributes()).toString();
+        if (missingAttributes != null)
+            return errorComment(sb, "Missing Attribute", tagsOfMissingAttributes()).toString();
+        if (missingAttributeValues != null)
+            return errorComment(sb, "Missing Value of Attribute", tagsOfMissingAttributeValues()).toString();
+        if (invalidAttributeValues != null)
+            return errorComment(sb, "Invalid Attribute", tagsOfInvalidAttributeValues()).toString();
+        return null;
     }
 
     /**
-     * Executes the tags of missing attributes operation.
+     * Gets the offending elements.
      *
-     * @return the operation result.
+     * @return the offending elements.
      */
-    public int[] tagsOfMissingAttributes() {
-        return tagsOf(missingAttributes);
+    public int[] getOffendingElements() {
+        return cat(
+                tagsOfMissingAttributes(),
+                tagsOfMissingAttributeValues(),
+                tagsOfInvalidAttributeValues(),
+                tagsOfNotAllowedAttributes());
+    }
+
+    /**
+     * Determines whether invalid attribute values.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean hasInvalidAttributeValues() {
+        return invalidAttributeValues != null;
+    }
+
+    /**
+     * Determines whether missing attributes.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean hasMissingAttributes() {
+        return missingAttributes != null;
+    }
+
+    /**
+     * Determines whether missing attribute values.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean hasMissingAttributeValues() {
+        return missingAttributeValues != null;
+    }
+
+    /**
+     * Determines whether not allowed attributes.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean hasNotAllowedAttributes() {
+        return notAllowedAttributes != null;
+    }
+
+    /**
+     * Determines whether valid.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isValid() {
+        return !hasMissingAttributes() && !hasMissingAttributeValues() && !hasInvalidAttributeValues()
+                && !hasNotAllowedAttributes();
     }
 
     /**
@@ -230,69 +231,30 @@ public class ValidationResult {
     }
 
     /**
-     * Gets the offending elements.
+     * Executes the tags of missing attributes operation.
      *
-     * @return the offending elements.
-     */
-    public int[] getOffendingElements() {
-        return cat(
-                tagsOfMissingAttributes(),
-                tagsOfMissingAttributeValues(),
-                tagsOfInvalidAttributeValues(),
-                tagsOfNotAllowedAttributes());
-    }
-
-    /**
-     * Executes the cat operation.
-     *
-     * @param iss the iss.
      * @return the operation result.
      */
-    private int[] cat(int[]... iss) {
-        int length = 0;
-        for (int[] is : iss)
-            length += is.length;
-        int[] tags = new int[length];
-        int off = 0;
-        for (int[] is : iss) {
-            System.arraycopy(is, 0, tags, off, is.length);
-            off += is.length;
-        }
-        return tags;
+    public int[] tagsOfMissingAttributes() {
+        return tagsOf(missingAttributes);
     }
 
     /**
-     * Executes the tags of operation.
+     * Executes the tags of missing attribute values operation.
      *
-     * @param list the list.
      * @return the operation result.
      */
-    private int[] tagsOf(List<IOD.DataElement> list) {
-        if (list == null)
-            return new int[] {};
-
-        int[] tags = new int[list.size()];
-        for (int i = 0; i < tags.length; i++)
-            tags[i] = list.get(i).tag;
-        return tags;
+    public int[] tagsOfMissingAttributeValues() {
+        return tagsOf(missingAttributeValues);
     }
 
     /**
-     * Gets the error comment.
+     * Executes the tags of not allowed attributes operation.
      *
-     * @return the error comment.
+     * @return the operation result.
      */
-    public String getErrorComment() {
-        StringBuilder sb = new StringBuilder();
-        if (notAllowedAttributes != null)
-            return errorComment(sb, "Not allowed Attribute", tagsOfNotAllowedAttributes()).toString();
-        if (missingAttributes != null)
-            return errorComment(sb, "Missing Attribute", tagsOfMissingAttributes()).toString();
-        if (missingAttributeValues != null)
-            return errorComment(sb, "Missing Value of Attribute", tagsOfMissingAttributeValues()).toString();
-        if (invalidAttributeValues != null)
-            return errorComment(sb, "Invalid Attribute", tagsOfInvalidAttributeValues()).toString();
-        return null;
+    public int[] tagsOfNotAllowedAttributes() {
+        return tagsOf(notAllowedAttributes);
     }
 
     /**
@@ -320,66 +282,15 @@ public class ValidationResult {
     }
 
     /**
-     * Executes the as text operation.
-     *
-     * @param attrs the attrs.
-     * @return the operation result.
-     */
-    public String asText(Attributes attrs) {
-        if (isValid())
-            return "VALID";
-
-        StringBuilder sb = new StringBuilder();
-        appendTextTo(0, attrs, sb);
-        return sb.substring(0, sb.length() - 1);
-    }
-
-    /**
-     * Executes the append text to operation.
+     * Executes the append attribute operation.
      *
      * @param level the level.
-     * @param attrs the attrs.
+     * @param tag   the tag.
      * @param sb    the sb.
      */
-    private void appendTextTo(int level, Attributes attrs, StringBuilder sb) {
-        if (notAllowedAttributes != null)
-            appendTextTo(level, attrs, "Not allowed Attributes:", notAllowedAttributes, sb);
-        if (missingAttributes != null)
-            appendTextTo(level, attrs, "Missing Attributes:", missingAttributes, sb);
-        if (missingAttributeValues != null)
-            appendTextTo(level, attrs, "Missing Attribute Values:", missingAttributeValues, sb);
-        if (invalidAttributeValues != null)
-            appendInvalidAttributeValues(level, attrs, "Invalid Attribute Values:", sb);
-    }
-
-    /**
-     * Executes the append text to operation.
-     *
-     * @param level the level.
-     * @param attrs the attrs.
-     * @param title the title.
-     * @param list  the list.
-     * @param sb    the sb.
-     */
-    private void appendTextTo(int level, Attributes attrs, String title, List<IOD.DataElement> list, StringBuilder sb) {
+    private void appendAttribute(int level, int tag, StringBuilder sb) {
         appendPrefixTo(level, sb);
-        sb.append(title).append(Builder.LINE_SEPARATOR);
-        for (IOD.DataElement el : list) {
-            appendAttribute(level, el.tag, sb);
-            appendIODRef(el.getLineNumber(), sb);
-            sb.append(Builder.LINE_SEPARATOR);
-        }
-    }
-
-    /**
-     * Executes the append iod ref operation.
-     *
-     * @param lineNumber the line number.
-     * @param sb         the sb.
-     */
-    private void appendIODRef(int lineNumber, StringBuilder sb) {
-        if (lineNumber > 0)
-            sb.append(" // IOD line #").append(lineNumber);
+        sb.append(Tag.toString(tag)).append(Symbol.C_SPACE).append(ElementDictionary.keywordOf(tag, null));
     }
 
     /**
@@ -431,15 +342,14 @@ public class ValidationResult {
     }
 
     /**
-     * Executes the append attribute operation.
+     * Executes the append iod ref operation.
      *
-     * @param level the level.
-     * @param tag   the tag.
-     * @param sb    the sb.
+     * @param lineNumber the line number.
+     * @param sb         the sb.
      */
-    private void appendAttribute(int level, int tag, StringBuilder sb) {
-        appendPrefixTo(level, sb);
-        sb.append(Tag.toString(tag)).append(Symbol.C_SPACE).append(ElementDictionary.keywordOf(tag, null));
+    private void appendIODRef(int lineNumber, StringBuilder sb) {
+        if (lineNumber > 0)
+            sb.append(" // IOD line #").append(lineNumber);
     }
 
     /**
@@ -454,9 +364,97 @@ public class ValidationResult {
     }
 
     /**
-     * Defines the Invalid values.
+     * Executes the append text to operation.
      *
-     * @author Kimi Liu
+     * @param level the level.
+     * @param attrs the attrs.
+     * @param sb    the sb.
+     */
+    private void appendTextTo(int level, Attributes attrs, StringBuilder sb) {
+        if (notAllowedAttributes != null)
+            appendTextTo(level, attrs, "Not allowed Attributes:", notAllowedAttributes, sb);
+        if (missingAttributes != null)
+            appendTextTo(level, attrs, "Missing Attributes:", missingAttributes, sb);
+        if (missingAttributeValues != null)
+            appendTextTo(level, attrs, "Missing Attribute Values:", missingAttributeValues, sb);
+        if (invalidAttributeValues != null)
+            appendInvalidAttributeValues(level, attrs, "Invalid Attribute Values:", sb);
+    }
+
+    /**
+     * Executes the append text to operation.
+     *
+     * @param level the level.
+     * @param attrs the attrs.
+     * @param title the title.
+     * @param list  the list.
+     * @param sb    the sb.
+     */
+    private void appendTextTo(int level, Attributes attrs, String title, List<IOD.DataElement> list, StringBuilder sb) {
+        appendPrefixTo(level, sb);
+        sb.append(title).append(Builder.LINE_SEPARATOR);
+        for (IOD.DataElement el : list) {
+            appendAttribute(level, el.tag, sb);
+            appendIODRef(el.getLineNumber(), sb);
+            sb.append(Builder.LINE_SEPARATOR);
+        }
+    }
+
+    /**
+     * Executes the cat operation.
+     *
+     * @param iss the iss.
+     * @return the operation result.
+     */
+    private int[] cat(int[]... iss) {
+        int length = 0;
+        for (int[] is : iss)
+            length += is.length;
+        int[] tags = new int[length];
+        int off = 0;
+        for (int[] is : iss) {
+            System.arraycopy(is, 0, tags, off, is.length);
+            off += is.length;
+        }
+        return tags;
+    }
+
+    /**
+     * Executes the error comment operation.
+     *
+     * @param sb     the sb.
+     * @param prompt the prompt.
+     * @param tags   the tags.
+     * @return the operation result.
+     */
+    private static StringBuilder errorComment(StringBuilder sb, String prompt, int[] tags) {
+        sb.append(prompt);
+        String prefix = tags.length > 1 ? "s: " : ": ";
+        for (int tag : tags) {
+            sb.append(prefix).append(Tag.toString(tag));
+            prefix = ", ";
+        }
+        return sb;
+    }
+
+    /**
+     * Executes the tags of operation.
+     *
+     * @param list the list.
+     * @return the operation result.
+     */
+    private int[] tagsOf(List<IOD.DataElement> list) {
+        if (list == null)
+            return new int[] {};
+
+        int[] tags = new int[list.size()];
+        for (int i = 0; i < tags.length; i++)
+            tags[i] = list.get(i).tag;
+        return tags;
+    }
+
+    /**
+     * Categories of IOD violations involving VR, multiplicity, value content, sequence items or coded values.
      */
     public enum Invalid {
         /**
@@ -487,9 +485,7 @@ public class ValidationResult {
     }
 
     /**
-     * Represents the InvalidAttributeValue type.
-     *
-     * @author Kimi Liu
+     * An invalid data-element value together with its reason and any nested item validation details.
      */
     public class InvalidAttributeValue {
 

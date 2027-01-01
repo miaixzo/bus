@@ -53,19 +53,6 @@ public class JsonSerializer extends AbstractSerializer {
     }
 
     /**
-     * Serializes the object to a UTF-8 JSON byte array.
-     *
-     * @param object the object to serialize
-     * @return the UTF-8 encoded JSON byte array
-     * @throws Throwable if an error occurs during serialization
-     */
-    @Override
-    protected byte[] doSerialize(Object object) throws Throwable {
-        String json = JsonKit.toJsonString(object);
-        return json.getBytes(Charset.DEFAULT_UTF_8);
-    }
-
-    /**
      * Deserializes a UTF-8 JSON byte array into an object of the configured target type.
      *
      * @param bytes the UTF-8 encoded JSON byte array
@@ -76,6 +63,19 @@ public class JsonSerializer extends AbstractSerializer {
     protected Object doDeserialize(byte[] bytes) throws Throwable {
         String json = new String(bytes, Charset.DEFAULT_UTF_8);
         return JsonKit.toPojo(json, type);
+    }
+
+    /**
+     * Serializes the object to a UTF-8 JSON byte array.
+     *
+     * @param object the object to serialize
+     * @return the UTF-8 encoded JSON byte array
+     * @throws Throwable if an error occurs during serialization
+     */
+    @Override
+    protected byte[] doSerialize(Object object) throws Throwable {
+        String json = JsonKit.toJsonString(object);
+        return json.getBytes(Charset.DEFAULT_UTF_8);
     }
 
 }

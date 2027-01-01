@@ -71,83 +71,14 @@ public class SharedGroup implements Serializable {
     }
 
     /**
-     * Returns the group id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public long getGroupId() {
-        return groupId;
-    }
-
-    /**
-     * Sets the group id.
-     *
-     * @param groupId the group id value
-     */
-
-    public void setGroupId(long groupId) {
-        this.groupId = groupId;
-    }
-
-    /**
-     * Returns the group name.
-     *
-     * @return the result
-     */
-
-    public String getGroupName() {
-        return groupName;
-    }
-
-    /**
-     * Sets the group name.
-     *
-     * @param groupName the group name value
-     */
-
-    public void setGroupName(String groupName) {
-        this.groupName = groupName;
-    }
-
-    /**
-     * Returns the group access level.
-     *
-     * @return the result
-     */
-
-    public AccessLevel getGroupAccessLevel() {
-        return (groupAccessLevel);
-    }
-
-    /**
-     * Sets the group access level.
-     *
-     * @param accessLevel the access level value
-     */
-
-    public void setGroupAccessLevel(AccessLevel accessLevel) {
-        this.groupAccessLevel = accessLevel;
-    }
-
-    /**
-     * Returns the group full path.
-     *
-     * @return the result
-     */
-
-    public String getGroupFullPath() {
-        return groupFullPath;
-    }
-
-    /**
-     * Sets the group full path.
-     *
-     * @param groupFullPath the group full path value
-     */
-
-    public void setGroupFullPath(String groupFullPath) {
-        this.groupFullPath = groupFullPath;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -161,6 +92,46 @@ public class SharedGroup implements Serializable {
     }
 
     /**
+     * Returns the group access level.
+     *
+     * @return the result
+     */
+
+    public AccessLevel getGroupAccessLevel() {
+        return (groupAccessLevel);
+    }
+
+    /**
+     * Returns the group full path.
+     *
+     * @return the result
+     */
+
+    public String getGroupFullPath() {
+        return groupFullPath;
+    }
+
+    /**
+     * Returns the group id.
+     *
+     * @return the result
+     */
+
+    public long getGroupId() {
+        return groupId;
+    }
+
+    /**
+     * Returns the group name.
+     *
+     * @return the result
+     */
+
+    public String getGroupName() {
+        return groupName;
+    }
+
+    /**
      * Sets the expires at.
      *
      * @param expiresAt the expires at value
@@ -171,14 +142,43 @@ public class SharedGroup implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the group access level.
      *
-     * @return the result
+     * @param accessLevel the access level value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setGroupAccessLevel(AccessLevel accessLevel) {
+        this.groupAccessLevel = accessLevel;
+    }
+
+    /**
+     * Sets the group full path.
+     *
+     * @param groupFullPath the group full path value
+     */
+
+    public void setGroupFullPath(String groupFullPath) {
+        this.groupFullPath = groupFullPath;
+    }
+
+    /**
+     * Sets the group id.
+     *
+     * @param groupId the group id value
+     */
+
+    public void setGroupId(long groupId) {
+        this.groupId = groupId;
+    }
+
+    /**
+     * Sets the group name.
+     *
+     * @param groupName the group name value
+     */
+
+    public void setGroupName(String groupName) {
+        this.groupName = groupName;
     }
 
 }

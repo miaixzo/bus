@@ -29,7 +29,7 @@ import org.miaixz.bus.image.metric.net.IdentityNegotiator;
 import org.miaixz.bus.image.metric.pdu.*;
 
 /**
- * Represents the AssociationHandler type.
+ * Negotiates incoming DICOM association requests, including presentation contexts and user identity.
  *
  * @author Kimi Liu
  */
@@ -67,6 +67,33 @@ public class AssociationHandler {
     }
 
     /**
+     * Executes the make a associate ac operation.
+     *
+     * @param as           the as.
+     * @param rq           the rq.
+     * @param userIdentity the user identity.
+     * @return the operation result.
+     */
+    protected AAssociateAC makeAAssociateAC(Association as, AAssociateRQ rq, IdentityAC userIdentity) {
+        AAssociateAC ac = new AAssociateAC();
+        ac.setImplVersionName(Implementation.getVersionName());
+        ac.setCalledAET(rq.getCalledAET());
+        ac.setCallingAET(rq.getCallingAET());
+        Connection conn = as.getConnection();
+        ac.setMaxPDULength(conn.getReceivePDULength());
+        ac.setMaxOpsInvoked(Association.minZeroAsMax(rq.getMaxOpsInvoked(), conn.getMaxOpsPerformed()));
+        ac.setMaxOpsPerformed(Association.minZeroAsMax(rq.getMaxOpsPerformed(), conn.getMaxOpsInvoked()));
+        ac.setIdentityAC(userIdentity);
+        ApplicationEntity ae = as.getApplicationEntity().transferCapabilitiesAE();
+        for (PresentationContext rqpc : rq.getPresentationContexts())
+            ac.addPresentationContext(
+                    ae != null ? ae.negotiate(rq, ac, rqpc)
+                            : new PresentationContext(rqpc.getPCID(), PresentationContext.ABSTRACT_SYNTAX_NOT_SUPPORTED,
+                                    rqpc.getTransferSyntax()));
+        return ac;
+    }
+
+    /**
      * Executes the negotiate operation.
      *
      * @param as the as.
@@ -94,33 +121,6 @@ public class AssociationHandler {
             throw new AAssociateRJ(AAssociateRJ.RESULT_REJECTED_TRANSIENT, AAssociateRJ.SOURCE_SERVICE_PROVIDER_PRES,
                     AAssociateRJ.REASON_LOCAL_LIMIT_EXCEEDED);
         return makeAAssociateAC(as, rq, userIdentity);
-    }
-
-    /**
-     * Executes the make a associate ac operation.
-     *
-     * @param as           the as.
-     * @param rq           the rq.
-     * @param userIdentity the user identity.
-     * @return the operation result.
-     */
-    protected AAssociateAC makeAAssociateAC(Association as, AAssociateRQ rq, IdentityAC userIdentity) {
-        AAssociateAC ac = new AAssociateAC();
-        ac.setImplVersionName(Implementation.getVersionName());
-        ac.setCalledAET(rq.getCalledAET());
-        ac.setCallingAET(rq.getCallingAET());
-        Connection conn = as.getConnection();
-        ac.setMaxPDULength(conn.getReceivePDULength());
-        ac.setMaxOpsInvoked(Association.minZeroAsMax(rq.getMaxOpsInvoked(), conn.getMaxOpsPerformed()));
-        ac.setMaxOpsPerformed(Association.minZeroAsMax(rq.getMaxOpsPerformed(), conn.getMaxOpsInvoked()));
-        ac.setIdentityAC(userIdentity);
-        ApplicationEntity ae = as.getApplicationEntity().transferCapabilitiesAE();
-        for (PresentationContext rqpc : rq.getPresentationContexts())
-            ac.addPresentationContext(
-                    ae != null ? ae.negotiate(rq, ac, rqpc)
-                            : new PresentationContext(rqpc.getPCID(), PresentationContext.ABSTRACT_SYNTAX_NOT_SUPPORTED,
-                                    rqpc.getTransferSyntax()));
-        return ac;
     }
 
     /**

@@ -24,6 +24,7 @@ import java.util.List;
 
 import jakarta.servlet.DispatcherType;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -40,7 +41,10 @@ import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExc
 
 import org.miaixz.bus.core.lang.annotation.Nullable;
 import org.miaixz.bus.errors.ErrorBoundary;
+import org.miaixz.bus.errors.ErrorEngine;
 import org.miaixz.bus.errors.ErrorObserver;
+import org.miaixz.bus.errors.spi.ErrorClassifier;
+import org.miaixz.bus.errors.spi.ErrorDefinition;
 import org.miaixz.bus.errors.transport.http.HttpErrorPolicy;
 import org.miaixz.bus.errors.transport.mvc.MvcErrorAdvice;
 import org.miaixz.bus.errors.transport.mvc.MvcPublicMessageAdvice;
@@ -66,18 +70,6 @@ public class ErrorsConfiguration {
     }
 
     /**
-     * Installs standard Bus error logging and releases this context's subscription on shutdown.
-     *
-     * @return subscription owned by the application context
-     */
-    @Bean(destroyMethod = "close")
-    @ConditionalOnProperty(prefix = GeniusBuilder.ERRORS_LOGGING, name = "enabled", matchIfMissing = true)
-    @ConditionalOnMissingBean(name = "busErrorLogging")
-    ErrorBoundary.Subscription busErrorLogging() {
-        return ErrorObserver.install();
-    }
-
-    /**
      * Compiles the shared native HTTP rules once for a selected listener.
      *
      * @param properties bound Bus error settings
@@ -93,9 +85,38 @@ public class ErrorsConfiguration {
     }
 
     /**
-     * Isolates the Servlet resolver from applications without Spring MVC.
+     * Builds the shared error boundary with the application's mappings and extensions.
      *
-     * @author Kimi Liu
+     * @param properties  bound Bus error settings
+     * @param classifiers ordered application classifiers
+     * @param definitions application-provided public error definitions
+     * @return the configured error boundary for the application context
+     */
+    @Bean
+    @ConditionalOnMissingBean(ErrorBoundary.class)
+    ErrorBoundary busErrorBoundary(
+            ErrorsProperties properties,
+            ObjectProvider<ErrorClassifier> classifiers,
+            ObjectProvider<ErrorDefinition> definitions) {
+        var engine = new ErrorEngine(classifiers.orderedStream().toList(), definitions.orderedStream().toList(),
+                properties.statusByCode());
+        return new ErrorBoundary(engine, org.miaixz.bus.errors.spi.ErrorObserver.NOOP);
+    }
+
+    /**
+     * Installs standard Bus error logging and releases this context's subscription on shutdown.
+     *
+     * @return subscription owned by the application context
+     */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnProperty(prefix = GeniusBuilder.ERRORS_LOGGING, name = "enabled", matchIfMissing = true)
+    @ConditionalOnMissingBean(name = "busErrorLogging")
+    ErrorBoundary.Subscription busErrorLogging() {
+        return ErrorObserver.install();
+    }
+
+    /**
+     * Isolates the Servlet resolver from applications without Spring MVC.
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -107,31 +128,6 @@ public class ErrorsConfiguration {
          */
         Mvc() {
             // No initialization required.
-        }
-
-        /**
-         * Installs the Servlet guard before application filters and across container error dispatch.
-         *
-         * @return dispatch-aware filter registration
-         */
-        @Bean
-        FilterRegistrationBean<ServletErrorFilter> busServletErrors() {
-            var registration = new FilterRegistrationBean<>(new ServletErrorFilter());
-            registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
-            registration.setAsyncSupported(true);
-            registration
-                    .setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR));
-            return registration;
-        }
-
-        /**
-         * Installs public validation for the existing MVC business envelope.
-         *
-         * @return advice for legacy Message errors
-         */
-        @Bean
-        MvcPublicMessageAdvice busPublicMessageAdvice() {
-            return new MvcPublicMessageAdvice();
         }
 
         /**
@@ -148,6 +144,32 @@ public class ErrorsConfiguration {
                 }
             }
             resolvers.add(MvcErrorAdvice::resolveFallback);
+        }
+
+        /**
+         * Installs public validation for the existing MVC business envelope.
+         *
+         * @return advice for legacy Message errors
+         */
+        @Bean
+        MvcPublicMessageAdvice busPublicMessageAdvice() {
+            return new MvcPublicMessageAdvice();
+        }
+
+        /**
+         * Installs the Servlet guard before application filters and across container error dispatch.
+         *
+         * @return dispatch-aware filter registration
+         * @param boundary configured error boundary for the listener
+         */
+        @Bean
+        FilterRegistrationBean<ServletErrorFilter> busServletErrors(ErrorBoundary boundary) {
+            var registration = new FilterRegistrationBean<>(new ServletErrorFilter(boundary));
+            registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+            registration.setAsyncSupported(true);
+            registration
+                    .setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR));
+            return registration;
         }
 
         /**

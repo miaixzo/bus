@@ -133,6 +133,37 @@ public class BatchProvider extends BasicProvider {
     }
 
     /**
+     * Builds a multi-row {@code INSERT} statement containing only non-null fields.
+     *
+     * <p>
+     * Generates SQL similar to:
+     * </p>
+     *
+     * <pre>
+     * INSERT INTO table
+     * &lt;trim prefix="(" suffix=")" suffixOverrides=","&gt;
+     *   &lt;if test="list[0].col1 != null"&gt;col1,&lt;/if&gt;
+     *   &lt;if test="list[0].col2 != null"&gt;col2,&lt;/if&gt;
+     * &lt;/trim&gt;
+     * VALUES
+     * &lt;foreach collection="list" item="item" separator=","&gt;
+     *   &lt;trim prefix="(" suffix=")" suffixOverrides=","&gt;
+     *     &lt;if test="item.col1 != null"&gt;#{item.col1},&lt;/if&gt;
+     *     &lt;if test="item.col2 != null"&gt;#{item.col2},&lt;/if&gt;
+     *   &lt;/trim&gt;
+     * &lt;/foreach&gt;
+     * </pre>
+     *
+     * @param context provider context containing entity metadata
+     * @param list    batch entities; must not be {@code null} or empty
+     * @return generated SQL statement
+     */
+    public static String insertSelectiveBatch(ProviderContext context, @Param("list") List<?> list) {
+        Assert.notEmpty(list, "Parameter cannot be empty");
+        return cacheSqlDynamic(context, BatchProvider::insertSelectiveBatch);
+    }
+
+    /**
      * Builds a dialect-specific batch upsert statement.
      *
      * <p>
@@ -168,37 +199,6 @@ public class BatchProvider extends BasicProvider {
     public static String insertUpBatch(ProviderContext context, @Param("list") List<?> list) {
         Assert.notEmpty(list, "Parameter cannot be empty");
         return cacheSqlDynamic(context, BatchProvider::insertUpBatch);
-    }
-
-    /**
-     * Builds a multi-row {@code INSERT} statement containing only non-null fields.
-     *
-     * <p>
-     * Generates SQL similar to:
-     * </p>
-     *
-     * <pre>
-     * INSERT INTO table
-     * &lt;trim prefix="(" suffix=")" suffixOverrides=","&gt;
-     *   &lt;if test="list[0].col1 != null"&gt;col1,&lt;/if&gt;
-     *   &lt;if test="list[0].col2 != null"&gt;col2,&lt;/if&gt;
-     * &lt;/trim&gt;
-     * VALUES
-     * &lt;foreach collection="list" item="item" separator=","&gt;
-     *   &lt;trim prefix="(" suffix=")" suffixOverrides=","&gt;
-     *     &lt;if test="item.col1 != null"&gt;#{item.col1},&lt;/if&gt;
-     *     &lt;if test="item.col2 != null"&gt;#{item.col2},&lt;/if&gt;
-     *   &lt;/trim&gt;
-     * &lt;/foreach&gt;
-     * </pre>
-     *
-     * @param context provider context containing entity metadata
-     * @param list    batch entities; must not be {@code null} or empty
-     * @return generated SQL statement
-     */
-    public static String insertSelectiveBatch(ProviderContext context, @Param("list") List<?> list) {
-        Assert.notEmpty(list, "Parameter cannot be empty");
-        return cacheSqlDynamic(context, BatchProvider::insertSelectiveBatch);
     }
 
     /**
@@ -252,6 +252,23 @@ public class BatchProvider extends BasicProvider {
     }
 
     /**
+     * Build batch INSERT SQL function (insert only non-null fields) that accepts Dialect parameter.
+     *
+     * <p>
+     * This method returns a function that generates INSERT SQL. Although INSERT syntax is standard across databases, we
+     * use {@code FunctionX<Dialect, String>} for consistency with other selective batch methods.
+     * </p>
+     *
+     * @param entity Table metadata
+     * @return FunctionX that accepts Dialect and returns INSERT SQL
+     */
+    protected static FunctionX<Dialect, String> insertSelectiveBatch(TableMeta entity) {
+        return dialect -> "INSERT INTO " + entity.tableName() + Symbol.LF
+                + buildDynamicColumnList(entity, "list", Symbol.ZERO) + Symbol.LF + "VALUES" + Symbol.LF
+                + buildBatchDynamicRows(entity);
+    }
+
+    /**
      * Builds a dialect-aware native batch UPSERT SQL function.
      *
      * @param entity the table metadata
@@ -276,23 +293,6 @@ public class BatchProvider extends BasicProvider {
                         dialect.getDatabase() + " does not support native batch UPSERT SQL");
             };
         };
-    }
-
-    /**
-     * Build batch INSERT SQL function (insert only non-null fields) that accepts Dialect parameter.
-     *
-     * <p>
-     * This method returns a function that generates INSERT SQL. Although INSERT syntax is standard across databases, we
-     * use {@code FunctionX<Dialect, String>} for consistency with other selective batch methods.
-     * </p>
-     *
-     * @param entity Table metadata
-     * @return FunctionX that accepts Dialect and returns INSERT SQL
-     */
-    protected static FunctionX<Dialect, String> insertSelectiveBatch(TableMeta entity) {
-        return dialect -> "INSERT INTO " + entity.tableName() + Symbol.LF
-                + buildDynamicColumnList(entity, "list", Symbol.ZERO) + Symbol.LF + "VALUES" + Symbol.LF
-                + buildBatchDynamicRows(entity);
     }
 
     /**
@@ -329,19 +329,14 @@ public class BatchProvider extends BasicProvider {
     }
 
     /**
-     * Builds a MySQL-style native batch UPSERT statement.
+     * Builds dynamic multi-row value tuples for selective batch statements.
      *
      * @param entity the table metadata
-     * @return the generated SQL
+     * @return the generated {@code <foreach>} block
      */
-    private static String buildBatchInsertOnDuplicate(TableMeta entity) {
-        return "INSERT INTO " + entity.tableName() + " (" + insertColumnList(entity) + ") VALUES" + Symbol.LF
-                + buildBatchRowValues(entity) + Symbol.LF + "ON DUPLICATE KEY UPDATE "
-                + entity.updateColumns().stream()
-                        .map(
-                                col -> col.column() + Symbol.SPACE + Symbol.EQUAL + Symbol.SPACE + "VALUES("
-                                        + col.column() + Symbol.PARENTHESE_RIGHT)
-                        .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
+    private static String buildBatchDynamicRows(TableMeta entity) {
+        return "<foreach collection=\"list\" item=\"item\" separator=\",\">" + Symbol.LF
+                + buildDynamicValuesList(entity, "item") + Symbol.LF + "</foreach>";
     }
 
     /**
@@ -361,33 +356,31 @@ public class BatchProvider extends BasicProvider {
     }
 
     /**
-     * Builds a SQLite-style native batch UPSERT statement.
+     * Builds a PostgreSQL-style native batch selective UPSERT statement.
      *
      * @param entity the table metadata
      * @return the generated SQL
      */
-    private static String buildBatchInsertOrReplace(TableMeta entity) {
-        if (hasInsertOnlyColumns(entity)) {
-            return "INSERT INTO " + entity.tableName() + " (" + insertColumnList(entity) + ") VALUES" + Symbol.LF
-                    + buildBatchRowValues(entity) + Symbol.LF + "ON CONFLICT DO UPDATE SET "
-                    + buildUpdateAssignments(entity, "EXCLUDED", Normal.EMPTY, false);
-        }
-        return "INSERT OR REPLACE INTO " + entity.tableName() + " (" + insertColumnList(entity) + ") VALUES" + Symbol.LF
-                + buildBatchRowValues(entity);
+    private static String buildBatchInsertOnConflictSelective(TableMeta entity) {
+        return "INSERT INTO " + entity.tableName() + Symbol.LF + buildDynamicColumnList(entity, "list", Symbol.ZERO)
+                + Symbol.LF + "VALUES" + Symbol.LF + buildBatchDynamicRows(entity) + Symbol.LF + "ON CONFLICT ("
+                + keyColumnList(entity) + ") DO UPDATE SET" + Symbol.LF + buildSelectiveAssignments(entity, "EXCLUDED");
     }
 
     /**
-     * Builds an H2-style native batch UPSERT statement.
+     * Builds a MySQL-style native batch UPSERT statement.
      *
      * @param entity the table metadata
      * @return the generated SQL
      */
-    private static String buildBatchMergeIntoKey(TableMeta entity) {
-        if (hasInsertOnlyColumns(entity)) {
-            return buildBatchMergeUsingValues(entity, false);
-        }
-        return "MERGE INTO " + entity.tableName() + " (" + insertColumnList(entity) + ") KEY(" + keyColumnList(entity)
-                + ") VALUES" + Symbol.LF + buildBatchRowValues(entity);
+    private static String buildBatchInsertOnDuplicate(TableMeta entity) {
+        return "INSERT INTO " + entity.tableName() + " (" + insertColumnList(entity) + ") VALUES" + Symbol.LF
+                + buildBatchRowValues(entity) + Symbol.LF + "ON DUPLICATE KEY UPDATE "
+                + entity.updateColumns().stream()
+                        .map(
+                                col -> col.column() + Symbol.SPACE + Symbol.EQUAL + Symbol.SPACE + "VALUES("
+                                        + col.column() + Symbol.PARENTHESE_RIGHT)
+                        .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
     }
 
     /**
@@ -403,15 +396,19 @@ public class BatchProvider extends BasicProvider {
     }
 
     /**
-     * Builds a PostgreSQL-style native batch selective UPSERT statement.
+     * Builds a SQLite-style native batch UPSERT statement.
      *
      * @param entity the table metadata
      * @return the generated SQL
      */
-    private static String buildBatchInsertOnConflictSelective(TableMeta entity) {
-        return "INSERT INTO " + entity.tableName() + Symbol.LF + buildDynamicColumnList(entity, "list", Symbol.ZERO)
-                + Symbol.LF + "VALUES" + Symbol.LF + buildBatchDynamicRows(entity) + Symbol.LF + "ON CONFLICT ("
-                + keyColumnList(entity) + ") DO UPDATE SET" + Symbol.LF + buildSelectiveAssignments(entity, "EXCLUDED");
+    private static String buildBatchInsertOrReplace(TableMeta entity) {
+        if (hasInsertOnlyColumns(entity)) {
+            return "INSERT INTO " + entity.tableName() + " (" + insertColumnList(entity) + ") VALUES" + Symbol.LF
+                    + buildBatchRowValues(entity) + Symbol.LF + "ON CONFLICT DO UPDATE SET "
+                    + buildUpdateAssignments(entity, "EXCLUDED", Normal.EMPTY, false);
+        }
+        return "INSERT OR REPLACE INTO " + entity.tableName() + " (" + insertColumnList(entity) + ") VALUES" + Symbol.LF
+                + buildBatchRowValues(entity);
     }
 
     /**
@@ -432,6 +429,20 @@ public class BatchProvider extends BasicProvider {
     }
 
     /**
+     * Builds an H2-style native batch UPSERT statement.
+     *
+     * @param entity the table metadata
+     * @return the generated SQL
+     */
+    private static String buildBatchMergeIntoKey(TableMeta entity) {
+        if (hasInsertOnlyColumns(entity)) {
+            return buildBatchMergeUsingValues(entity, false);
+        }
+        return "MERGE INTO " + entity.tableName() + " (" + insertColumnList(entity) + ") KEY(" + keyColumnList(entity)
+                + ") VALUES" + Symbol.LF + buildBatchRowValues(entity);
+    }
+
+    /**
      * Builds an H2-style native selective batch UPSERT statement.
      *
      * @param entity the table metadata
@@ -444,31 +455,6 @@ public class BatchProvider extends BasicProvider {
         return "MERGE INTO " + entity.tableName() + Symbol.LF + buildDynamicColumnList(entity, "list", Symbol.ZERO)
                 + Symbol.LF + "KEY(" + keyColumnList(entity) + Symbol.PARENTHESE_RIGHT + Symbol.LF + "VALUES"
                 + Symbol.LF + buildBatchDynamicRows(entity);
-    }
-
-    /**
-     * Builds the static multi-row value tuples used by native batch statements.
-     *
-     * @param entity the table metadata
-     * @return the generated {@code <foreach>} block
-     */
-    private static String buildBatchRowValues(TableMeta entity) {
-        String valuesPlaceholder = entity.insertColumns().stream()
-                .map(col -> "#{item." + col.property() + Symbol.BRACE_RIGHT)
-                .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
-        return "  <foreach collection=\"list\" item=\"item\" separator=\",\">" + Symbol.LF + "    (" + valuesPlaceholder
-                + Symbol.PARENTHESE_RIGHT + Symbol.LF + "  </foreach>";
-    }
-
-    /**
-     * Builds dynamic multi-row value tuples for selective batch statements.
-     *
-     * @param entity the table metadata
-     * @return the generated {@code <foreach>} block
-     */
-    private static String buildBatchDynamicRows(TableMeta entity) {
-        return "<foreach collection=\"list\" item=\"item\" separator=\",\">" + Symbol.LF
-                + buildDynamicValuesList(entity, "item") + Symbol.LF + "</foreach>";
     }
 
     /**
@@ -506,6 +492,20 @@ public class BatchProvider extends BasicProvider {
                         : buildUpdateAssignments(entity, "SOURCE", "source", false))
                 + Symbol.LF + "WHEN NOT MATCHED THEN INSERT " + columns + " VALUES "
                 + (selective ? values : Symbol.PARENTHESE_LEFT + values + Symbol.PARENTHESE_RIGHT);
+    }
+
+    /**
+     * Builds the static multi-row value tuples used by native batch statements.
+     *
+     * @param entity the table metadata
+     * @return the generated {@code <foreach>} block
+     */
+    private static String buildBatchRowValues(TableMeta entity) {
+        String valuesPlaceholder = entity.insertColumns().stream()
+                .map(col -> "#{item." + col.property() + Symbol.BRACE_RIGHT)
+                .collect(Collectors.joining(Symbol.COMMA + Symbol.SPACE));
+        return "  <foreach collection=\"list\" item=\"item\" separator=\",\">" + Symbol.LF + "    (" + valuesPlaceholder
+                + Symbol.PARENTHESE_RIGHT + Symbol.LF + "  </foreach>";
     }
 
     /**

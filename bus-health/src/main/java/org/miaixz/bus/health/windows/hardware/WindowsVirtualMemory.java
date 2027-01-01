@@ -21,21 +21,16 @@ package org.miaixz.bus.health.windows.hardware;
 
 import java.util.Map;
 
-import com.sun.jna.platform.win32.Kernel32;
-import com.sun.jna.platform.win32.Psapi;
-
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
-import org.miaixz.bus.core.lang.tuple.Triplet;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractVirtualMemory;
-import org.miaixz.bus.health.builtin.jna.Struct;
 import org.miaixz.bus.health.windows.driver.perfmon.MemoryInformation;
 import org.miaixz.bus.health.windows.driver.perfmon.MemoryInformation.PageSwapProperty;
 import org.miaixz.bus.health.windows.driver.perfmon.PagingFile;
 import org.miaixz.bus.health.windows.driver.perfmon.PagingFile.PagingPercentProperty;
-import org.miaixz.bus.logger.Logger;
 
 /**
  * Memory obtained from WMI
@@ -57,12 +52,6 @@ final class WindowsVirtualMemory extends AbstractVirtualMemory {
             .memoize(WindowsVirtualMemory::querySwapUsed, Memoizer.defaultExpiration());
 
     /**
-     * The totalVmaxVused value.
-     */
-    private final SupplierX<Triplet<Long, Long, Long>> totalVmaxVused = Memoizer
-            .memoize(WindowsVirtualMemory::querySwapTotalVirtMaxVirtUsed, Memoizer.defaultExpiration());
-
-    /**
      * The swapInOut value.
      */
     private final SupplierX<Pair<Long, Long>> swapInOut = Memoizer
@@ -75,89 +64,6 @@ final class WindowsVirtualMemory extends AbstractVirtualMemory {
      */
     WindowsVirtualMemory(WindowsGlobalMemory windowsGlobalMemory) {
         this.global = windowsGlobalMemory;
-    }
-
-    /**
-     * Queries the swap used.
-     *
-     * @return the query swap used result
-     */
-    private static long querySwapUsed() {
-        return PagingFile.querySwapUsed().getOrDefault(PagingPercentProperty.PERCENTUSAGE, 0L);
-    }
-
-    /**
-     * Queries the swap total virt max virt used.
-     *
-     * @return the query swap total virt max virt used result
-     */
-    private static Triplet<Long, Long, Long> querySwapTotalVirtMaxVirtUsed() {
-        try (Struct.CloseablePerformanceInformation perfInfo = new Struct.CloseablePerformanceInformation()) {
-            if (!Psapi.INSTANCE.GetPerformanceInfo(perfInfo, perfInfo.size())) {
-                Logger.error(
-                        false,
-                        "Health",
-                        "Failed to get Performance Info. Error code: {}",
-                        Kernel32.INSTANCE.GetLastError());
-                return Triplet.of(0L, 0L, 0L);
-            }
-            return Triplet.of(
-                    perfInfo.CommitLimit.longValue() - perfInfo.PhysicalTotal.longValue(),
-                    perfInfo.CommitLimit.longValue(),
-                    perfInfo.CommitTotal.longValue());
-        }
-    }
-
-    /**
-     * Queries the page swaps.
-     *
-     * @return the query page swaps result
-     */
-    private static Pair<Long, Long> queryPageSwaps() {
-        Map<PageSwapProperty, Long> valueMap = MemoryInformation.queryPageSwaps();
-        return Pair.of(
-                valueMap.getOrDefault(PageSwapProperty.PAGESINPUTPERSEC, 0L),
-                valueMap.getOrDefault(PageSwapProperty.PAGESOUTPUTPERSEC, 0L));
-    }
-
-    /**
-     * Returns the swap used.
-     *
-     * @return the get swap used result
-     */
-    @Override
-    public long getSwapUsed() {
-        return this.global.getPageSize() * used.get();
-    }
-
-    /**
-     * Returns the swap total.
-     *
-     * @return the get swap total result
-     */
-    @Override
-    public long getSwapTotal() {
-        return this.global.getPageSize() * totalVmaxVused.get().getLeft();
-    }
-
-    /**
-     * Returns the virtual max.
-     *
-     * @return the get virtual max result
-     */
-    @Override
-    public long getVirtualMax() {
-        return this.global.getPageSize() * totalVmaxVused.get().getMiddle();
-    }
-
-    /**
-     * Returns the virtual in use.
-     *
-     * @return the get virtual in use result
-     */
-    @Override
-    public long getVirtualInUse() {
-        return this.global.getPageSize() * totalVmaxVused.get().getRight();
     }
 
     /**
@@ -178,6 +84,68 @@ final class WindowsVirtualMemory extends AbstractVirtualMemory {
     @Override
     public long getSwapPagesOut() {
         return swapInOut.get().getRight();
+    }
+
+    /**
+     * Returns the swap total.
+     *
+     * @return the get swap total result
+     */
+    @Override
+    public long getSwapTotal() {
+        WindowsGlobalMemory.MemorySnapshot snapshot = global.memorySnapshot();
+        return Math.max(0L, snapshot.commitLimit() - snapshot.total());
+    }
+
+    /**
+     * Returns the swap used.
+     *
+     * @return the get swap used result
+     */
+    @Override
+    public long getSwapUsed() {
+        return getSwapTotal() * used.get() / Normal._100;
+    }
+
+    /**
+     * Returns the virtual in use.
+     *
+     * @return the get virtual in use result
+     */
+    @Override
+    public long getVirtualInUse() {
+        return global.memorySnapshot().commitTotal();
+    }
+
+    /**
+     * Returns the virtual max.
+     *
+     * @return the get virtual max result
+     */
+    @Override
+    public long getVirtualMax() {
+        return global.memorySnapshot().commitLimit();
+    }
+
+    /**
+     * Queries the page swaps.
+     *
+     * @return the query page swaps result
+     */
+    private static Pair<Long, Long> queryPageSwaps() {
+        Map<PageSwapProperty, Long> valueMap = MemoryInformation.queryPageSwaps();
+        return Pair.of(
+                valueMap.getOrDefault(PageSwapProperty.PAGESINPUTPERSEC, 0L),
+                valueMap.getOrDefault(PageSwapProperty.PAGESOUTPUTPERSEC, 0L));
+    }
+
+    /**
+     * Queries the swap used.
+     *
+     * @return the query swap used result
+     */
+    private static long querySwapUsed() {
+        return PagingFile.querySwapUsed().getOrDefault(PagingPercentProperty.PERCENTUSAGE, 0L);
     }
 
 }

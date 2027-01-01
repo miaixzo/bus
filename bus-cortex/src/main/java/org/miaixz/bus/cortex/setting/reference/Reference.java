@@ -112,8 +112,6 @@ public class Reference extends Tenant {
 
     /**
      * Revision selection strategies derived from the relationship rather than persisted separately.
-     *
-     * @author Kimi Liu
      */
     public enum Strategy {
         /**
@@ -129,8 +127,6 @@ public class Reference extends Tenant {
 
     /**
      * Current ownership and consumption relationship categories.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
         /**

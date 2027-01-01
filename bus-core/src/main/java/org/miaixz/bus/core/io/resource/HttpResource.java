@@ -70,6 +70,16 @@ public class HttpResource implements Resource, Serializable {
     }
 
     /**
+     * Returns an input stream for the underlying resource.
+     *
+     * @return An input stream for reading the resource.
+     */
+    @Override
+    public InputStream getStream() {
+        return resource.getStream();
+    }
+
+    /**
      * Returns the URL of the underlying resource.
      *
      * @return The URL of the resource.
@@ -87,16 +97,6 @@ public class HttpResource implements Resource, Serializable {
     @Override
     public long size() {
         return resource.size();
-    }
-
-    /**
-     * Returns an input stream for the underlying resource.
-     *
-     * @return An input stream for reading the resource.
-     */
-    @Override
-    public InputStream getStream() {
-        return resource.getStream();
     }
 
     /**

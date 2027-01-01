@@ -27,6 +27,13 @@ package org.miaixz.bus.setting.nimble.ini;
 public interface IniComment extends IniElement {
 
     /**
+     * clear comment (if exists).
+     */
+    @Override
+    default void clearComment() {
+    }
+
+    /**
      * there may be comments at the end of each element. or null. if this element is comment, return itself. so,
      * nullable, or see {@link #getCommentOptional}.
      *
@@ -36,13 +43,6 @@ public interface IniComment extends IniElement {
     @Override
     default IniComment getComment() {
         return null;
-    }
-
-    /**
-     * clear comment (if exists).
-     */
-    @Override
-    default void clearComment() {
     }
 
     /**

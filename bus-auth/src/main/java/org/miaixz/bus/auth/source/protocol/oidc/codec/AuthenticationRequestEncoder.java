@@ -53,64 +53,6 @@ public class AuthenticationRequestEncoder {
     }
 
     /**
-     * Validates the already encoded OAuth URL before OIDC parameters are appended.
-     *
-     * @param url candidate OAuth authorization URL
-     * @throws ValidateException if transport, authority, userinfo, fragment, or query ownership is invalid
-     */
-    private static void validateBase(final Url url) {
-        final URI uri = url.toUri();
-        if (!uri.isAbsolute() || !Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
-                || uri.getRawUserInfo() != null || uri.getRawFragment() != null) {
-            throw new ValidateException(
-                    "OpenID Connect OAuth authorization URL must be absolute userinfo-free HTTPS without fragment");
-        }
-        for (String name : url.queryParameterNames()) {
-            if (registered(name)) {
-                throw new ValidateException(
-                        "OpenID Connect OAuth authorization URL already contains an OIDC parameter: " + name);
-            }
-        }
-    }
-
-    /**
-     * Appends one caller-defined scalar OIDC extension parameter.
-     *
-     * @param url   destination URL builder
-     * @param name  exact extension name
-     * @param value implementation-neutral scalar value
-     * @throws ValidateException if a registered name or non-scalar JSON value is supplied
-     */
-    private static void extension(final UrlBuilder url, final String name, final JsonValue value) {
-        Assert.notBlank(name, "OpenID Connect Authentication extension name must not be blank");
-        if (registered(name)) {
-            throw new ValidateException("OpenID Connect Authentication extension duplicates a registered parameter");
-        }
-        if (value instanceof JsonValue.StringValue string) {
-            url.query(name, string.value());
-        } else if (value instanceof JsonValue.NumberValue number) {
-            url.query(name, number.value().toString());
-        } else if (value instanceof JsonValue.BooleanValue flag) {
-            url.query(name, Boolean.toString(flag.value()));
-        } else {
-            throw new ValidateException("OpenID Connect Authentication query extensions must be JSON scalars");
-        }
-    }
-
-    /**
-     * Identifies OpenID Connect request parameters represented by explicit components.
-     *
-     * @param name exact query parameter name
-     * @return {@code true} for a typed OpenID Connect request parameter
-     */
-    private static boolean registered(final String name) {
-        return switch (name) {
-            case OpenIdConnect.Parameters.NONCE, OpenIdConnect.Parameters.DISPLAY, OpenIdConnect.Parameters.PROMPT, OpenIdConnect.Parameters.MAX_AGE, OpenIdConnect.Parameters.UI_LOCALES, OpenIdConnect.Parameters.ID_TOKEN_HINT, OpenIdConnect.Parameters.LOGIN_HINT, OpenIdConnect.Parameters.ACR_VALUES, OpenIdConnect.Parameters.CLAIMS, OpenIdConnect.Parameters.RESPONSE_MODE, OpenIdConnect.Parameters.REQUEST, OpenIdConnect.Parameters.REQUEST_URI -> true;
-            default -> false;
-        };
-    }
-
-    /**
      * Appends one typed OIDC request to the corresponding OAuth authorization URL.
      *
      * @param oauthAuthorizationUrl URL already encoded from {@code request.authorizationRequest()}
@@ -143,6 +85,30 @@ public class AuthenticationRequestEncoder {
     }
 
     /**
+     * Appends one caller-defined scalar OIDC extension parameter.
+     *
+     * @param url   destination URL builder
+     * @param name  exact extension name
+     * @param value implementation-neutral scalar value
+     * @throws ValidateException if a registered name or non-scalar JSON value is supplied
+     */
+    private static void extension(final UrlBuilder url, final String name, final JsonValue value) {
+        Assert.notBlank(name, "OpenID Connect Authentication extension name must not be blank");
+        if (registered(name)) {
+            throw new ValidateException("OpenID Connect Authentication extension duplicates a registered parameter");
+        }
+        if (value instanceof JsonValue.StringValue string) {
+            url.query(name, string.value());
+        } else if (value instanceof JsonValue.NumberValue number) {
+            url.query(name, number.value().toString());
+        } else if (value instanceof JsonValue.BooleanValue flag) {
+            url.query(name, Boolean.toString(flag.value()));
+        } else {
+            throw new ValidateException("OpenID Connect Authentication query extensions must be JSON scalars");
+        }
+    }
+
+    /**
      * Serializes a claims request as compact implementation-neutral UTF-8 JSON.
      *
      * @param claims claims request object
@@ -150,6 +116,40 @@ public class AuthenticationRequestEncoder {
      */
     private String json(final JsonValue.ObjectValue claims) {
         return new String(JsonKit.writeValue(claims), Charset.UTF_8);
+    }
+
+    /**
+     * Identifies OpenID Connect request parameters represented by explicit components.
+     *
+     * @param name exact query parameter name
+     * @return {@code true} for a typed OpenID Connect request parameter
+     */
+    private static boolean registered(final String name) {
+        return switch (name) {
+            case OpenIdConnect.Parameters.NONCE, OpenIdConnect.Parameters.DISPLAY, OpenIdConnect.Parameters.PROMPT, OpenIdConnect.Parameters.MAX_AGE, OpenIdConnect.Parameters.UI_LOCALES, OpenIdConnect.Parameters.ID_TOKEN_HINT, OpenIdConnect.Parameters.LOGIN_HINT, OpenIdConnect.Parameters.ACR_VALUES, OpenIdConnect.Parameters.CLAIMS, OpenIdConnect.Parameters.RESPONSE_MODE, OpenIdConnect.Parameters.REQUEST, OpenIdConnect.Parameters.REQUEST_URI -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Validates the already encoded OAuth URL before OIDC parameters are appended.
+     *
+     * @param url candidate OAuth authorization URL
+     * @throws ValidateException if transport, authority, userinfo, fragment, or query ownership is invalid
+     */
+    private static void validateBase(final Url url) {
+        final URI uri = url.toUri();
+        if (!uri.isAbsolute() || !Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                || uri.getRawUserInfo() != null || uri.getRawFragment() != null) {
+            throw new ValidateException(
+                    "OpenID Connect OAuth authorization URL must be absolute userinfo-free HTTPS without fragment");
+        }
+        for (String name : url.queryParameterNames()) {
+            if (registered(name)) {
+                throw new ValidateException(
+                        "OpenID Connect OAuth authorization URL already contains an OIDC parameter: " + name);
+            }
+        }
     }
 
 }

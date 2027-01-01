@@ -39,11 +39,12 @@ public interface SolarisLibKstat extends Library {
     SolarisLibKstat INSTANCE = Native.load("kstat", SolarisLibKstat.class);
 
     /**
-     * Opens the kstat control structure.
+     * Synchronizes the user's kstat chain with the kernel.
      *
-     * @return an opaque control pointer, or {@code null} on failure
+     * @param kc the opaque control pointer
+     * @return the new chain identifier, {@code 0} when unchanged, or {@code -1} on failure
      */
-    Pointer kstat_open();
+    int kstat_chain_update(Pointer kc);
 
     /**
      * Closes a kstat control structure.
@@ -54,12 +55,13 @@ public interface SolarisLibKstat extends Library {
     int kstat_close(Pointer kc);
 
     /**
-     * Synchronizes the user's kstat chain with the kernel.
+     * Looks up a named data value in a kstat record.
      *
-     * @param kc the opaque control pointer
-     * @return the new chain identifier, {@code 0} when unchanged, or {@code -1} on failure
+     * @param ksp  the kstat record
+     * @param name the data name
+     * @return the requested data pointer, or {@code null}
      */
-    int kstat_chain_update(Pointer kc);
+    Pointer kstat_data_lookup(Kstat ksp, String name);
 
     /**
      * Looks up a kstat record.
@@ -73,6 +75,13 @@ public interface SolarisLibKstat extends Library {
     Kstat kstat_lookup(Pointer kc, String ks_module, int ks_instance, String ks_name);
 
     /**
+     * Opens the kstat control structure.
+     *
+     * @return an opaque control pointer, or {@code null} on failure
+     */
+    Pointer kstat_open();
+
+    /**
      * Reads the selected kstat record.
      *
      * @param kc  the opaque control pointer
@@ -81,14 +90,5 @@ public interface SolarisLibKstat extends Library {
      * @return the current chain identifier, or {@code -1} on failure
      */
     int kstat_read(Pointer kc, Kstat ksp, Pointer p);
-
-    /**
-     * Looks up a named data value in a kstat record.
-     *
-     * @param ksp  the kstat record
-     * @param name the data name
-     * @return the requested data pointer, or {@code null}
-     */
-    Pointer kstat_data_lookup(Kstat ksp, String name);
 
 }

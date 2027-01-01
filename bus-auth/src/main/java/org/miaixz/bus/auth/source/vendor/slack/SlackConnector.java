@@ -41,16 +41,6 @@ public class SlackConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Slack platform key.
-     *
-     * @return stable Slack platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return SlackManifest.ID;
-    }
-
-    /**
      * Binds the Slack manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -63,6 +53,16 @@ public class SlackConnector implements VendorConnector {
                 List.of(
                         VendorRegistry.adapter(SlackManifest.class, SlackSourceAdapter::new, SlackManifest.DEFAULT),
                         VendorRegistry.adapter(SlackManifest.class, SlackRealmAdapter::new, SlackManifest.SCIM)));
+    }
+
+    /**
+     * Returns the stable Slack platform key.
+     *
+     * @return stable Slack platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return SlackManifest.ID;
     }
 
 }

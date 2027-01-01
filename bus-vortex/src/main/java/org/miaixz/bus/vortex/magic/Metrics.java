@@ -130,21 +130,21 @@ public class Metrics {
     }
 
     /**
-     * Calculates the success rate (0.0 - 1.0).
-     *
-     * @return success rate, or 0.0 if no requests
-     */
-    public double getSuccessRate() {
-        return totalRequests > 0 ? (double) successRequests / totalRequests : 0.0;
-    }
-
-    /**
      * Calculates the failure rate (0.0 - 1.0).
      *
      * @return failure rate, or 0.0 if no requests
      */
     public double getFailureRate() {
         return totalRequests > 0 ? (double) failureRequests / totalRequests : 0.0;
+    }
+
+    /**
+     * Calculates the success rate (0.0 - 1.0).
+     *
+     * @return success rate, or 0.0 if no requests
+     */
+    public double getSuccessRate() {
+        return totalRequests > 0 ? (double) successRequests / totalRequests : 0.0;
     }
 
 }

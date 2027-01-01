@@ -75,12 +75,12 @@ public class RoutePrefixProperties {
     }
 
     /**
-     * Returns whether route-prefix handling is enabled.
+     * Returns the configured controller package roots.
      *
-     * @return whether route-prefix handling is enabled
+     * @return controller package roots
      */
-    public boolean isEnabled() {
-        return enabled;
+    public List<String> getBasePackages() {
+        return basePackages;
     }
 
     /**
@@ -93,12 +93,12 @@ public class RoutePrefixProperties {
     }
 
     /**
-     * Returns the configured controller package roots.
+     * Returns whether route-prefix handling is enabled.
      *
-     * @return controller package roots
+     * @return whether route-prefix handling is enabled
      */
-    public List<String> getBasePackages() {
-        return basePackages;
+    public boolean isEnabled() {
+        return enabled;
     }
 
     /**

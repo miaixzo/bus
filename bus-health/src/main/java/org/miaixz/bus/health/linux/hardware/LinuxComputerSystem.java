@@ -59,60 +59,33 @@ final class LinuxComputerSystem extends AbstractComputerSystem {
     private final SupplierX<String> uuid = Memoizer.memoize(LinuxComputerSystem::queryUUID);
 
     /**
-     * Queries the model.
+     * Creates the baseboard.
      *
-     * @return the query model result
+     * @return the create baseboard result
      */
-    private static String queryModel() {
-        String result;
-        if ((result = Sysfs.queryProductModel()) == null && (result = Devicetree.queryModel()) == null
-                && (result = Lshw.queryModel()) == null) {
-            return Normal.UNKNOWN;
-        }
-        return result;
+    @Override
+    public Baseboard createBaseboard() {
+        return new LinuxBaseboard();
     }
 
     /**
-     * Queries the manufacturer.
+     * Creates the firmware.
      *
-     * @return the query manufacturer result
+     * @return the create firmware result
      */
-    private static String queryManufacturer() {
-        String result;
-        if ((result = Sysfs.querySystemVendor()) == null && (result = Devicetree.queryManufacturer()) == null
-                && (result = CpuInfo.queryCpuManufacturer()) == null) {
-            return Normal.UNKNOWN;
-        }
-        return result;
+    @Override
+    public Firmware createFirmware() {
+        return new LinuxFirmware();
     }
 
     /**
-     * Queries the serial number.
+     * Returns the hardware uuid.
      *
-     * @return the query serial number result
+     * @return the get hardware uuid result
      */
-    private static String querySerialNumber() {
-        String result;
-        if ((result = Sysfs.queryProductSerial()) == null && (result = Devicetree.querySerialNumber()) == null
-                && (result = Dmidecode.querySerialNumber()) == null && (result = Lshal.querySerialNumber()) == null
-                && (result = Lshw.querySerialNumber()) == null) {
-            return Normal.UNKNOWN;
-        }
-        return result;
-    }
-
-    /**
-     * Queries the uuid.
-     *
-     * @return the query uuid result
-     */
-    private static String queryUUID() {
-        String result;
-        if ((result = Sysfs.queryUUID()) == null && (result = Dmidecode.queryUUID()) == null
-                && (result = Lshal.queryUUID()) == null && (result = Lshw.queryUUID()) == null) {
-            return Normal.UNKNOWN;
-        }
-        return result;
+    @Override
+    public String getHardwareUUID() {
+        return uuid.get();
     }
 
     /**
@@ -146,33 +119,60 @@ final class LinuxComputerSystem extends AbstractComputerSystem {
     }
 
     /**
-     * Returns the hardware uuid.
+     * Queries the manufacturer.
      *
-     * @return the get hardware uuid result
+     * @return the query manufacturer result
      */
-    @Override
-    public String getHardwareUUID() {
-        return uuid.get();
+    private static String queryManufacturer() {
+        String result;
+        if ((result = Sysfs.querySystemVendor()) == null && (result = Devicetree.queryManufacturer()) == null
+                && (result = CpuInfo.queryCpuManufacturer()) == null) {
+            return Normal.UNKNOWN;
+        }
+        return result;
     }
 
     /**
-     * Creates the firmware.
+     * Queries the model.
      *
-     * @return the create firmware result
+     * @return the query model result
      */
-    @Override
-    public Firmware createFirmware() {
-        return new LinuxFirmware();
+    private static String queryModel() {
+        String result;
+        if ((result = Sysfs.queryProductModel()) == null && (result = Devicetree.queryModel()) == null
+                && (result = Lshw.queryModel()) == null) {
+            return Normal.UNKNOWN;
+        }
+        return result;
     }
 
     /**
-     * Creates the baseboard.
+     * Queries the serial number.
      *
-     * @return the create baseboard result
+     * @return the query serial number result
      */
-    @Override
-    public Baseboard createBaseboard() {
-        return new LinuxBaseboard();
+    private static String querySerialNumber() {
+        String result;
+        if ((result = Sysfs.queryProductSerial()) == null && (result = Devicetree.querySerialNumber()) == null
+                && (result = Dmidecode.querySerialNumber()) == null && (result = Lshal.querySerialNumber()) == null
+                && (result = Lshw.querySerialNumber()) == null) {
+            return Normal.UNKNOWN;
+        }
+        return result;
+    }
+
+    /**
+     * Queries the uuid.
+     *
+     * @return the query uuid result
+     */
+    private static String queryUUID() {
+        String result;
+        if ((result = Sysfs.queryUUID()) == null && (result = Dmidecode.queryUUID()) == null
+                && (result = Lshal.queryUUID()) == null && (result = Lshw.queryUUID()) == null) {
+            return Normal.UNKNOWN;
+        }
+        return result;
     }
 
 }

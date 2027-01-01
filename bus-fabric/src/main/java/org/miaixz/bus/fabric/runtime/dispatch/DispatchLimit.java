@@ -49,6 +49,20 @@ public record DispatchLimit(int max, int perKey) {
     }
 
     /**
+     * Returns whether another handle may be promoted.
+     *
+     * @param runningTotal  total running handles
+     * @param runningForKey running handles for the same key
+     * @return true when promotion is allowed
+     */
+    public boolean canPromote(final int runningTotal, final int runningForKey) {
+        if (runningTotal < Normal._0 || runningForKey < Normal._0) {
+            throw new ValidateException("Running counts must not be negative");
+        }
+        return runningTotal < max && runningForKey < perKey;
+    }
+
+    /**
      * Returns default limits.
      *
      * @return default limits
@@ -57,6 +71,16 @@ public record DispatchLimit(int max, int perKey) {
         return Instances.get(
                 DispatchLimit.class.getName() + Symbol.DOT + "defaults",
                 () -> new DispatchLimit(Normal._64, Normal._5));
+    }
+
+    /**
+     * Returns the global running limit.
+     *
+     * @return global running limit
+     */
+    @Override
+    public int max() {
+        return max;
     }
 
     /**
@@ -71,16 +95,6 @@ public record DispatchLimit(int max, int perKey) {
     }
 
     /**
-     * Returns the global running limit.
-     *
-     * @return global running limit
-     */
-    @Override
-    public int max() {
-        return max;
-    }
-
-    /**
      * Returns the per-key running limit.
      *
      * @return per-key running limit
@@ -88,20 +102,6 @@ public record DispatchLimit(int max, int perKey) {
     @Override
     public int perKey() {
         return perKey;
-    }
-
-    /**
-     * Returns whether another handle may be promoted.
-     *
-     * @param runningTotal  total running handles
-     * @param runningForKey running handles for the same key
-     * @return true when promotion is allowed
-     */
-    public boolean canPromote(final int runningTotal, final int runningForKey) {
-        if (runningTotal < Normal._0 || runningForKey < Normal._0) {
-            throw new ValidateException("Running counts must not be negative");
-        }
-        return runningTotal < max && runningForKey < perKey;
     }
 
 }

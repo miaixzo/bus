@@ -136,11 +136,8 @@ public class IssueFilter implements Serializable {
      */
     private String iterationTitle;
 
-    /*
-     * Return issues without these parameters
-     */
     /**
-     * The not value.
+     * Field values to exclude from the issue results using GitLab's {@code not} filter.
      */
     private Map<IssueField, Object> not;
 
@@ -149,6 +146,46 @@ public class IssueFilter implements Serializable {
      */
     public IssueFilter() {
         // No initialization required.
+    }
+
+    /**
+     * Returns the assignee id.
+     *
+     * @return the result
+     */
+
+    public Long getAssigneeId() {
+        return assigneeId;
+    }
+
+    /**
+     * Returns the author id.
+     *
+     * @return the result
+     */
+
+    public Long getAuthorId() {
+        return authorId;
+    }
+
+    /**
+     * Returns the created after.
+     *
+     * @return the result
+     */
+
+    public Date getCreatedAfter() {
+        return createdAfter;
+    }
+
+    /**
+     * Returns the created before.
+     *
+     * @return the result
+     */
+
+    public Date getCreatedBefore() {
+        return createdBefore;
     }
 
     /*
@@ -165,16 +202,6 @@ public class IssueFilter implements Serializable {
     }
 
     /**
-     * Sets the iids.
-     *
-     * @param iids the iids value
-     */
-
-    public void setIids(List<Long> iids) {
-        this.iids = iids;
-    }
-
-    /**
      * Returns the in.
      *
      * @return the result
@@ -182,311 +209,6 @@ public class IssueFilter implements Serializable {
 
     public List<String> getIn() {
         return in;
-    }
-
-    /**
-     * Sets the in.
-     *
-     * @param in the in value
-     */
-
-    public void setIn(List<String> in) {
-        this.in = in;
-    }
-
-    /**
-     * Returns the state.
-     *
-     * @return the result
-     */
-
-    public IssueState getState() {
-        return state;
-    }
-
-    /**
-     * Sets the state.
-     *
-     * @param state the state value
-     */
-
-    public void setState(IssueState state) {
-        this.state = state;
-    }
-
-    /*
-     * - builder -
-     */
-
-    /**
-     * Sets the iids and returns this instance.
-     *
-     * @param iids the iids value
-     * @return the result
-     */
-    public IssueFilter withIids(List<Long> iids) {
-        this.iids = iids;
-        return (this);
-    }
-
-    /**
-     * Returns the labels.
-     *
-     * @return the result
-     */
-
-    public List<String> getLabels() {
-        return labels;
-    }
-
-    /**
-     * Sets the labels.
-     *
-     * @param labels the labels value
-     */
-
-    public void setLabels(List<String> labels) {
-        this.labels = labels;
-    }
-
-    /**
-     * Returns the milestone.
-     *
-     * @return the result
-     */
-
-    public String getMilestone() {
-        return milestone;
-    }
-
-    /**
-     * Sets the milestone.
-     *
-     * @param milestone the milestone value
-     */
-
-    public void setMilestone(String milestone) {
-        this.milestone = milestone;
-    }
-
-    /**
-     * Returns the scope.
-     *
-     * @return the result
-     */
-
-    public IssueScope getScope() {
-        return scope;
-    }
-
-    /**
-     * Sets the scope.
-     *
-     * @param scope the scope value
-     */
-
-    public void setScope(IssueScope scope) {
-        this.scope = scope;
-    }
-
-    /**
-     * Returns the author id.
-     *
-     * @return the result
-     */
-
-    public Long getAuthorId() {
-        return authorId;
-    }
-
-    /**
-     * Sets the author id.
-     *
-     * @param authorId the author id value
-     */
-
-    public void setAuthorId(Long authorId) {
-        this.authorId = authorId;
-    }
-
-    /**
-     * Returns the assignee id.
-     *
-     * @return the result
-     */
-
-    public Long getAssigneeId() {
-        return assigneeId;
-    }
-
-    /**
-     * Sets the assignee id.
-     *
-     * @param assigneeId the assignee id value
-     */
-
-    public void setAssigneeId(Long assigneeId) {
-        this.assigneeId = assigneeId;
-    }
-
-    /**
-     * Returns the my reaction emoji.
-     *
-     * @return the result
-     */
-
-    public String getMyReactionEmoji() {
-        return myReactionEmoji;
-    }
-
-    /**
-     * Sets the my reaction emoji.
-     *
-     * @param myReactionEmoji the my reaction emoji value
-     */
-
-    public void setMyReactionEmoji(String myReactionEmoji) {
-        this.myReactionEmoji = myReactionEmoji;
-    }
-
-    /**
-     * Returns the order by.
-     *
-     * @return the result
-     */
-
-    public IssueOrderBy getOrderBy() {
-        return orderBy;
-    }
-
-    /**
-     * Sets the order by.
-     *
-     * @param orderBy the order by value
-     */
-
-    public void setOrderBy(IssueOrderBy orderBy) {
-        this.orderBy = orderBy;
-    }
-
-    /**
-     * Returns the sort.
-     *
-     * @return the result
-     */
-
-    public SortOrder getSort() {
-        return sort;
-    }
-
-    /**
-     * Sets the sort.
-     *
-     * @param sort the sort value
-     */
-
-    public void setSort(SortOrder sort) {
-        this.sort = sort;
-    }
-
-    /**
-     * Returns the search.
-     *
-     * @return the result
-     */
-
-    public String getSearch() {
-        return search;
-    }
-
-    /**
-     * Sets the search.
-     *
-     * @param search the search value
-     */
-
-    public void setSearch(String search) {
-        this.search = search;
-    }
-
-    /**
-     * Returns the created after.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAfter() {
-        return createdAfter;
-    }
-
-    /**
-     * Sets the created after.
-     *
-     * @param createdAfter the created after value
-     */
-
-    public void setCreatedAfter(Date createdAfter) {
-        this.createdAfter = createdAfter;
-    }
-
-    /**
-     * Returns the created before.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedBefore() {
-        return createdBefore;
-    }
-
-    /**
-     * Sets the created before.
-     *
-     * @param createdBefore the created before value
-     */
-
-    public void setCreatedBefore(Date createdBefore) {
-        this.createdBefore = createdBefore;
-    }
-
-    /**
-     * Returns the updated after.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAfter() {
-        return updatedAfter;
-    }
-
-    /**
-     * Sets the updated after.
-     *
-     * @param updatedAfter the updated after value
-     */
-
-    public void setUpdatedAfter(Date updatedAfter) {
-        this.updatedAfter = updatedAfter;
-    }
-
-    /**
-     * Returns the updated before.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedBefore() {
-        return updatedBefore;
-    }
-
-    /**
-     * Sets the updated before.
-     *
-     * @param updatedBefore the updated before value
-     */
-
-    public void setUpdatedBefore(Date updatedBefore) {
-        this.updatedBefore = updatedBefore;
     }
 
     /**
@@ -500,13 +222,33 @@ public class IssueFilter implements Serializable {
     }
 
     /**
-     * Sets the iteration title.
+     * Returns the labels.
      *
-     * @param iterationTitle the iteration title value
+     * @return the result
      */
 
-    public void setIterationTitle(String iterationTitle) {
-        this.iterationTitle = iterationTitle;
+    public List<String> getLabels() {
+        return labels;
+    }
+
+    /**
+     * Returns the milestone.
+     *
+     * @return the result
+     */
+
+    public String getMilestone() {
+        return milestone;
+    }
+
+    /**
+     * Returns the my reaction emoji.
+     *
+     * @return the result
+     */
+
+    public String getMyReactionEmoji() {
+        return myReactionEmoji;
     }
 
     /**
@@ -520,13 +262,13 @@ public class IssueFilter implements Serializable {
     }
 
     /**
-     * Sets the not.
+     * Returns the order by.
      *
-     * @param not the not value
+     * @return the result
      */
 
-    public void setNot(Map<IssueField, Object> not) {
-        this.not = not;
+    public IssueOrderBy getOrderBy() {
+        return orderBy;
     }
 
     /*
@@ -546,14 +288,337 @@ public class IssueFilter implements Serializable {
     }
 
     /**
-     * Sets the state and returns this instance.
+     * Returns the query params.
      *
-     * @param state the state value
      * @return the result
      */
 
-    public IssueFilter withState(IssueState state) {
+    @JsonIgnore
+    public GitLabForm getQueryParams() {
+        return (new GitLabForm().withParam("iids", iids).withParam("state", state)
+                .withParam("labels", (labels != null ? String.join(Symbol.COMMA, labels) : null))
+                .withParam("in", (in != null ? String.join(Symbol.COMMA, in) : null)).withParam("milestone", milestone)
+                .withParam("scope", scope).withParam("author_id", authorId).withParam("assignee_id", assigneeId)
+                .withParam("my_reaction_emoji", myReactionEmoji).withParam("order_by", orderBy).withParam("sort", sort)
+                .withParam("search", search).withParam("created_after", ISO8601.toString(createdAfter, false))
+                .withParam("created_before", ISO8601.toString(createdBefore, false))
+                .withParam("updated_after", ISO8601.toString(updatedAfter, false))
+                .withParam("updated_before", ISO8601.toString(updatedBefore, false)))
+                        .withParam("iteration_title", iterationTitle).withParam("not", toStringMap(not), false);
+    }
+
+    /**
+     * Returns the scope.
+     *
+     * @return the result
+     */
+
+    public IssueScope getScope() {
+        return scope;
+    }
+
+    /**
+     * Returns the search.
+     *
+     * @return the result
+     */
+
+    public String getSearch() {
+        return search;
+    }
+
+    /**
+     * Returns the sort.
+     *
+     * @return the result
+     */
+
+    public SortOrder getSort() {
+        return sort;
+    }
+
+    /**
+     * Returns the state.
+     *
+     * @return the result
+     */
+
+    public IssueState getState() {
+        return state;
+    }
+
+    /**
+     * Returns the updated after.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAfter() {
+        return updatedAfter;
+    }
+
+    /**
+     * Returns the updated before.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedBefore() {
+        return updatedBefore;
+    }
+
+    /**
+     * Sets the assignee id.
+     *
+     * @param assigneeId the assignee id value
+     */
+
+    public void setAssigneeId(Long assigneeId) {
+        this.assigneeId = assigneeId;
+    }
+
+    /**
+     * Sets the author id.
+     *
+     * @param authorId the author id value
+     */
+
+    public void setAuthorId(Long authorId) {
+        this.authorId = authorId;
+    }
+
+    /**
+     * Sets the created after.
+     *
+     * @param createdAfter the created after value
+     */
+
+    public void setCreatedAfter(Date createdAfter) {
+        this.createdAfter = createdAfter;
+    }
+
+    /**
+     * Sets the created before.
+     *
+     * @param createdBefore the created before value
+     */
+
+    public void setCreatedBefore(Date createdBefore) {
+        this.createdBefore = createdBefore;
+    }
+
+    /**
+     * Sets the iids.
+     *
+     * @param iids the iids value
+     */
+
+    public void setIids(List<Long> iids) {
+        this.iids = iids;
+    }
+
+    /**
+     * Sets the in.
+     *
+     * @param in the in value
+     */
+
+    public void setIn(List<String> in) {
+        this.in = in;
+    }
+
+    /**
+     * Sets the iteration title.
+     *
+     * @param iterationTitle the iteration title value
+     */
+
+    public void setIterationTitle(String iterationTitle) {
+        this.iterationTitle = iterationTitle;
+    }
+
+    /**
+     * Sets the labels.
+     *
+     * @param labels the labels value
+     */
+
+    public void setLabels(List<String> labels) {
+        this.labels = labels;
+    }
+
+    /**
+     * Sets the milestone.
+     *
+     * @param milestone the milestone value
+     */
+
+    public void setMilestone(String milestone) {
+        this.milestone = milestone;
+    }
+
+    /**
+     * Sets the my reaction emoji.
+     *
+     * @param myReactionEmoji the my reaction emoji value
+     */
+
+    public void setMyReactionEmoji(String myReactionEmoji) {
+        this.myReactionEmoji = myReactionEmoji;
+    }
+
+    /**
+     * Sets the not.
+     *
+     * @param not the not value
+     */
+
+    public void setNot(Map<IssueField, Object> not) {
+        this.not = not;
+    }
+
+    /**
+     * Sets the order by.
+     *
+     * @param orderBy the order by value
+     */
+
+    public void setOrderBy(IssueOrderBy orderBy) {
+        this.orderBy = orderBy;
+    }
+
+    /**
+     * Sets the scope.
+     *
+     * @param scope the scope value
+     */
+
+    public void setScope(IssueScope scope) {
+        this.scope = scope;
+    }
+
+    /**
+     * Sets the search.
+     *
+     * @param search the search value
+     */
+
+    public void setSearch(String search) {
+        this.search = search;
+    }
+
+    /**
+     * Sets the sort.
+     *
+     * @param sort the sort value
+     */
+
+    public void setSort(SortOrder sort) {
+        this.sort = sort;
+    }
+
+    /**
+     * Sets the state.
+     *
+     * @param state the state value
+     */
+
+    public void setState(IssueState state) {
         this.state = state;
+    }
+
+    /**
+     * Sets the updated after.
+     *
+     * @param updatedAfter the updated after value
+     */
+
+    public void setUpdatedAfter(Date updatedAfter) {
+        this.updatedAfter = updatedAfter;
+    }
+
+    /**
+     * Sets the updated before.
+     *
+     * @param updatedBefore the updated before value
+     */
+
+    public void setUpdatedBefore(Date updatedBefore) {
+        this.updatedBefore = updatedBefore;
+    }
+
+    /**
+     * Sets the assignee id and returns this instance.
+     *
+     * @param assigneeId the assignee id value
+     * @return the result
+     */
+
+    public IssueFilter withAssigneeId(Long assigneeId) {
+        this.assigneeId = assigneeId;
+        return (this);
+    }
+
+    /**
+     * Sets the author id and returns this instance.
+     *
+     * @param authorId the author id value
+     * @return the result
+     */
+
+    public IssueFilter withAuthorId(Long authorId) {
+        this.authorId = authorId;
+        return (this);
+    }
+
+    /**
+     * Sets the created after and returns this instance.
+     *
+     * @param createdAfter the created after value
+     * @return the result
+     */
+
+    public IssueFilter withCreatedAfter(Date createdAfter) {
+        this.createdAfter = createdAfter;
+        return (this);
+    }
+
+    /**
+     * Sets the created before and returns this instance.
+     *
+     * @param createdBefore the created before value
+     * @return the result
+     */
+
+    public IssueFilter withCreatedBefore(Date createdBefore) {
+        this.createdBefore = createdBefore;
+        return (this);
+    }
+
+    /*
+     * - builder -
+     */
+
+    /**
+     * Sets the iids and returns this instance.
+     *
+     * @param iids the iids value
+     * @return the result
+     */
+    public IssueFilter withIids(List<Long> iids) {
+        this.iids = iids;
+        return (this);
+    }
+
+    /**
+     * Sets the iteration title and returns this instance.
+     *
+     * @param iterationTitle the iteration title value
+     * @return the result
+     */
+
+    public IssueFilter withIterationTitle(String iterationTitle) {
+        this.iterationTitle = iterationTitle;
         return (this);
     }
 
@@ -582,42 +647,6 @@ public class IssueFilter implements Serializable {
     }
 
     /**
-     * Sets the scope and returns this instance.
-     *
-     * @param scope the scope value
-     * @return the result
-     */
-
-    public IssueFilter withScope(IssueScope scope) {
-        this.scope = scope;
-        return (this);
-    }
-
-    /**
-     * Sets the author id and returns this instance.
-     *
-     * @param authorId the author id value
-     * @return the result
-     */
-
-    public IssueFilter withAuthorId(Long authorId) {
-        this.authorId = authorId;
-        return (this);
-    }
-
-    /**
-     * Sets the assignee id and returns this instance.
-     *
-     * @param assigneeId the assignee id value
-     * @return the result
-     */
-
-    public IssueFilter withAssigneeId(Long assigneeId) {
-        this.assigneeId = assigneeId;
-        return (this);
-    }
-
-    /**
      * Sets the my reaction emoji and returns this instance.
      *
      * @param myReactionEmoji the my reaction emoji value
@@ -626,102 +655,6 @@ public class IssueFilter implements Serializable {
 
     public IssueFilter withMyReactionEmoji(String myReactionEmoji) {
         this.myReactionEmoji = myReactionEmoji;
-        return (this);
-    }
-
-    /**
-     * Sets the order by and returns this instance.
-     *
-     * @param orderBy the order by value
-     * @return the result
-     */
-
-    public IssueFilter withOrderBy(IssueOrderBy orderBy) {
-        this.orderBy = orderBy;
-        return (this);
-    }
-
-    /**
-     * Sets the sort and returns this instance.
-     *
-     * @param sort the sort value
-     * @return the result
-     */
-
-    public IssueFilter withSort(SortOrder sort) {
-        this.sort = sort;
-        return (this);
-    }
-
-    /**
-     * Sets the search and returns this instance.
-     *
-     * @param search the search value
-     * @return the result
-     */
-
-    public IssueFilter withSearch(String search) {
-        this.search = search;
-        return (this);
-    }
-
-    /**
-     * Sets the created after and returns this instance.
-     *
-     * @param createdAfter the created after value
-     * @return the result
-     */
-
-    public IssueFilter withCreatedAfter(Date createdAfter) {
-        this.createdAfter = createdAfter;
-        return (this);
-    }
-
-    /**
-     * Sets the created before and returns this instance.
-     *
-     * @param createdBefore the created before value
-     * @return the result
-     */
-
-    public IssueFilter withCreatedBefore(Date createdBefore) {
-        this.createdBefore = createdBefore;
-        return (this);
-    }
-
-    /**
-     * Sets the updated after and returns this instance.
-     *
-     * @param updatedAfter the updated after value
-     * @return the result
-     */
-
-    public IssueFilter withUpdatedAfter(Date updatedAfter) {
-        this.updatedAfter = updatedAfter;
-        return (this);
-    }
-
-    /**
-     * Sets the updated before and returns this instance.
-     *
-     * @param updatedBefore the updated before value
-     * @return the result
-     */
-
-    public IssueFilter withUpdatedBefore(Date updatedBefore) {
-        this.updatedBefore = updatedBefore;
-        return (this);
-    }
-
-    /**
-     * Sets the iteration title and returns this instance.
-     *
-     * @param iterationTitle the iteration title value
-     * @return the result
-     */
-
-    public IssueFilter withIterationTitle(String iterationTitle) {
-        this.iterationTitle = iterationTitle;
         return (this);
     }
 
@@ -752,43 +685,15 @@ public class IssueFilter implements Serializable {
     }
 
     /**
-     * Add labels to the 'not' filter entry.
+     * Sets the order by and returns this instance.
      *
-     * @param labels the labels to add to the filter
-     * @return the reference to this IssueFilter instance
+     * @param orderBy the order by value
+     * @return the result
      */
-    public IssueFilter withoutLabels(String... labels) {
-        return withNot(IssueField.LABELS, String.join(Symbol.COMMA, labels));
-    }
 
-    /**
-     * Add iids to the 'not' filter entry.
-     *
-     * @param iids the iids to add to the filter
-     * @return the reference to this IssueFilter instance
-     */
-    public IssueFilter withoutIids(String... iids) {
-        return withNot(IssueField.IIDS, String.join(Symbol.COMMA, iids));
-    }
-
-    /**
-     * Add author_id to the 'not' filter entry.
-     *
-     * @param authorId the id of the author to add to the filter
-     * @return the reference to this IssueFilter instance
-     */
-    public IssueFilter withoutAuthorId(Long authorId) {
-        return withNot(IssueField.AUTHOR_ID, authorId);
-    }
-
-    /**
-     * Add author_username to the 'not' filter entry.
-     *
-     * @param authorUsername the username of the author to add to the filter
-     * @return the reference to this IssueFilter instance
-     */
-    public IssueFilter withoutAuthorUsername(String authorUsername) {
-        return withNot(IssueField.AUTHOR_USERNAME, authorUsername);
+    public IssueFilter withOrderBy(IssueOrderBy orderBy) {
+        this.orderBy = orderBy;
+        return (this);
     }
 
     /**
@@ -812,6 +717,36 @@ public class IssueFilter implements Serializable {
     }
 
     /**
+     * Add author_id to the 'not' filter entry.
+     *
+     * @param authorId the id of the author to add to the filter
+     * @return the reference to this IssueFilter instance
+     */
+    public IssueFilter withoutAuthorId(Long authorId) {
+        return withNot(IssueField.AUTHOR_ID, authorId);
+    }
+
+    /**
+     * Add author_username to the 'not' filter entry.
+     *
+     * @param authorUsername the username of the author to add to the filter
+     * @return the reference to this IssueFilter instance
+     */
+    public IssueFilter withoutAuthorUsername(String authorUsername) {
+        return withNot(IssueField.AUTHOR_USERNAME, authorUsername);
+    }
+
+    /**
+     * Add iids to the 'not' filter entry.
+     *
+     * @param iids the iids to add to the filter
+     * @return the reference to this IssueFilter instance
+     */
+    public IssueFilter withoutIids(String... iids) {
+        return withNot(IssueField.IIDS, String.join(Symbol.COMMA, iids));
+    }
+
+    /**
      * Add iteration_id to the 'not' filter entry.
      *
      * @param iterationId the id of the iteration to add to the filter
@@ -832,13 +767,13 @@ public class IssueFilter implements Serializable {
     }
 
     /**
-     * Add milestone_id to the 'not' filter entry.
+     * Add labels to the 'not' filter entry.
      *
-     * @param milestoneId the id of the milestone to add to the filter
+     * @param labels the labels to add to the filter
      * @return the reference to this IssueFilter instance
      */
-    public IssueFilter withoutMilestoneId(Long milestoneId) {
-        return withNot(IssueField.MILESTONE_ID, milestoneId);
+    public IssueFilter withoutLabels(String... labels) {
+        return withNot(IssueField.LABELS, String.join(Symbol.COMMA, labels));
     }
 
     /**
@@ -852,23 +787,85 @@ public class IssueFilter implements Serializable {
     }
 
     /**
-     * Returns the query params.
+     * Add milestone_id to the 'not' filter entry.
      *
+     * @param milestoneId the id of the milestone to add to the filter
+     * @return the reference to this IssueFilter instance
+     */
+    public IssueFilter withoutMilestoneId(Long milestoneId) {
+        return withNot(IssueField.MILESTONE_ID, milestoneId);
+    }
+
+    /**
+     * Sets the scope and returns this instance.
+     *
+     * @param scope the scope value
      * @return the result
      */
 
-    @JsonIgnore
-    public GitLabForm getQueryParams() {
-        return (new GitLabForm().withParam("iids", iids).withParam("state", state)
-                .withParam("labels", (labels != null ? String.join(Symbol.COMMA, labels) : null))
-                .withParam("in", (in != null ? String.join(Symbol.COMMA, in) : null)).withParam("milestone", milestone)
-                .withParam("scope", scope).withParam("author_id", authorId).withParam("assignee_id", assigneeId)
-                .withParam("my_reaction_emoji", myReactionEmoji).withParam("order_by", orderBy).withParam("sort", sort)
-                .withParam("search", search).withParam("created_after", ISO8601.toString(createdAfter, false))
-                .withParam("created_before", ISO8601.toString(createdBefore, false))
-                .withParam("updated_after", ISO8601.toString(updatedAfter, false))
-                .withParam("updated_before", ISO8601.toString(updatedBefore, false)))
-                        .withParam("iteration_title", iterationTitle).withParam("not", toStringMap(not), false);
+    public IssueFilter withScope(IssueScope scope) {
+        this.scope = scope;
+        return (this);
+    }
+
+    /**
+     * Sets the search and returns this instance.
+     *
+     * @param search the search value
+     * @return the result
+     */
+
+    public IssueFilter withSearch(String search) {
+        this.search = search;
+        return (this);
+    }
+
+    /**
+     * Sets the sort and returns this instance.
+     *
+     * @param sort the sort value
+     * @return the result
+     */
+
+    public IssueFilter withSort(SortOrder sort) {
+        this.sort = sort;
+        return (this);
+    }
+
+    /**
+     * Sets the state and returns this instance.
+     *
+     * @param state the state value
+     * @return the result
+     */
+
+    public IssueFilter withState(IssueState state) {
+        this.state = state;
+        return (this);
+    }
+
+    /**
+     * Sets the updated after and returns this instance.
+     *
+     * @param updatedAfter the updated after value
+     * @return the result
+     */
+
+    public IssueFilter withUpdatedAfter(Date updatedAfter) {
+        this.updatedAfter = updatedAfter;
+        return (this);
+    }
+
+    /**
+     * Sets the updated before and returns this instance.
+     *
+     * @param updatedBefore the updated before value
+     * @return the result
+     */
+
+    public IssueFilter withUpdatedBefore(Date updatedBefore) {
+        this.updatedBefore = updatedBefore;
+        return (this);
     }
 
     /**
@@ -890,8 +887,6 @@ public class IssueFilter implements Serializable {
 
     /**
      * The issue field enum.
-     *
-     * @author Kimi Liu
      */
     public enum IssueField {
 
@@ -942,6 +937,17 @@ public class IssueFilter implements Serializable {
         private static JacksonJsonEnumCodec<IssueField> enumCodec = new JacksonJsonEnumCodec<>(IssueField.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -961,17 +967,6 @@ public class IssueFilter implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

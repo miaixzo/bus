@@ -46,12 +46,6 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
     private final LinuxGlobalMemory global;
 
     /**
-     * The usedTotalCommitLim value.
-     */
-    private final SupplierX<Triplet<Long, Long, Long>> usedTotalCommitLim = Memoizer
-            .memoize(LinuxVirtualMemory::queryMemInfo, Memoizer.defaultExpiration());
-
-    /**
      * The inOut value.
      */
     private final SupplierX<Pair<Long, Long>> inOut = Memoizer
@@ -67,17 +61,80 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Queries the mem info.
+     * Returns the swap pages in.
      *
+     * @return the get swap pages in result
+     */
+    @Override
+    public long getSwapPagesIn() {
+        return inOut.get().getLeft();
+    }
+
+    /**
+     * Returns the swap pages out.
+     *
+     * @return the get swap pages out result
+     */
+    @Override
+    public long getSwapPagesOut() {
+        return inOut.get().getRight();
+    }
+
+    /**
+     * Returns the swap total.
+     *
+     * @return the get swap total result
+     */
+    @Override
+    public long getSwapTotal() {
+        return global.swapUsedTotalCommitLimit().getMiddle();
+    }
+
+    /**
+     * Returns the swap used.
+     *
+     * @return the get swap used result
+     */
+    @Override
+    public long getSwapUsed() {
+        return global.swapUsedTotalCommitLimit().getLeft();
+    }
+
+    /**
+     * Returns the virtual in use.
+     *
+     * @return the get virtual in use result
+     */
+    @Override
+    public long getVirtualInUse() {
+        return this.global.getTotal() - this.global.getAvailable() + getSwapUsed();
+    }
+
+    /**
+     * Returns the virtual max.
+     *
+     * @return the get virtual max result
+     */
+    @Override
+    public long getVirtualMax() {
+        return global.swapUsedTotalCommitLimit().getRight();
+    }
+
+    /**
+     * Parses swap and commit information.
+     *
+     * @param procMemInfo the lines from {@code /proc/meminfo}
      * @return the query mem info result
      */
-    private static Triplet<Long, Long, Long> queryMemInfo() {
+    static Triplet<Long, Long, Long> parseMemInfo(List<String> procMemInfo) {
         long swapFree = 0L;
         long swapTotal = 0L;
         long commitLimit = 0L;
 
-        List<String> procMemInfo = Builder.readFile(ProcPath.MEMINFO);
         for (String checkLine : procMemInfo) {
+            if (!checkLine.startsWith("Swap") && !checkLine.startsWith("CommitLimit:")) {
+                continue;
+            }
             String[] memorySplit = Pattern.SPACES_PATTERN.split(checkLine, 2);
             if (memorySplit.length > 1) {
                 switch (memorySplit[0]) {
@@ -112,6 +169,9 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
         long swapPagesOut = 0L;
         List<String> procVmStat = Builder.readFile(ProcPath.VMSTAT);
         for (String checkLine : procVmStat) {
+            if (!checkLine.startsWith("pswp")) {
+                continue;
+            }
             String[] memorySplit = Pattern.SPACES_PATTERN.split(checkLine);
             if (memorySplit.length > 1) {
                 switch (memorySplit[0]) {
@@ -130,66 +190,6 @@ final class LinuxVirtualMemory extends AbstractVirtualMemory {
             }
         }
         return Pair.of(swapPagesIn, swapPagesOut);
-    }
-
-    /**
-     * Returns the swap used.
-     *
-     * @return the get swap used result
-     */
-    @Override
-    public long getSwapUsed() {
-        return usedTotalCommitLim.get().getLeft();
-    }
-
-    /**
-     * Returns the swap total.
-     *
-     * @return the get swap total result
-     */
-    @Override
-    public long getSwapTotal() {
-        return usedTotalCommitLim.get().getMiddle();
-    }
-
-    /**
-     * Returns the virtual max.
-     *
-     * @return the get virtual max result
-     */
-    @Override
-    public long getVirtualMax() {
-        return usedTotalCommitLim.get().getRight();
-    }
-
-    /**
-     * Returns the virtual in use.
-     *
-     * @return the get virtual in use result
-     */
-    @Override
-    public long getVirtualInUse() {
-        return this.global.getTotal() - this.global.getAvailable() + getSwapUsed();
-    }
-
-    /**
-     * Returns the swap pages in.
-     *
-     * @return the get swap pages in result
-     */
-    @Override
-    public long getSwapPagesIn() {
-        return inOut.get().getLeft();
-    }
-
-    /**
-     * Returns the swap pages out.
-     *
-     * @return the get swap pages out result
-     */
-    @Override
-    public long getSwapPagesOut() {
-        return inOut.get().getRight();
     }
 
 }

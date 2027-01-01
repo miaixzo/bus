@@ -100,7 +100,6 @@ public record Context(RequestId requestId, Attributes attributes, Locale locale,
      * Identifies one framework invocation across Roster, worker ports, parsers, and protocol layers.
      *
      * @param value non-blank request correlation value
-     * @author Kimi Liu
      */
     public record RequestId(String value) {
 
@@ -120,7 +119,6 @@ public record Context(RequestId requestId, Attributes attributes, Locale locale,
      * Wraps an immutable implementation-neutral attribute object for framework extensions.
      *
      * @param value attributes that contain no credential, code, or token material
-     * @author Kimi Liu
      */
     public record Attributes(JsonValue.ObjectValue value) {
 
@@ -143,7 +141,6 @@ public record Context(RequestId requestId, Attributes attributes, Locale locale,
      * @param remoteAddress remote network address as observed by the trusted boundary
      * @param userAgent     optional original user-agent field value
      * @param connection    optional connection snapshot supplied by a trusted connection-oriented transport boundary
-     * @author Kimi Liu
      */
     public record Network(String remoteAddress, Optional<String> userAgent, Optional<Connection> connection) {
 
@@ -173,7 +170,6 @@ public record Context(RequestId requestId, Attributes attributes, Locale locale,
          *
          * @param id        stable connection identifier assigned by the trusted transport boundary
          * @param transport effective connection transport for the current invocation
-         * @author Kimi Liu
          */
         public record Connection(String id, Endpoint.Transport transport) {
 
@@ -204,7 +200,6 @@ public record Context(RequestId requestId, Attributes attributes, Locale locale,
      * @param session                    active framework session established by the authentication event
      * @param authenticationContextClass optional authentication context class reference
      * @param authenticationMethods      ordered, duplicate-free authentication method references
-     * @author Kimi Liu
      */
     public record Authentication(Session session, Optional<String> authenticationContextClass,
             List<String> authenticationMethods) {

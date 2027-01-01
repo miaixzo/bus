@@ -27,20 +27,11 @@ package org.miaixz.bus.office.excel.reader;
 public interface ExcelReadListener {
 
     /**
-     * Called before workbook streaming starts.
+     * Called periodically while streaming rows.
      *
-     * @param workbook workbook context.
+     * @param progress progress snapshot.
      */
-    default void onWorkbookStart(final ExcelReadState.WorkbookContext workbook) {
-        // pass
-    }
-
-    /**
-     * Called when a new sheet starts producing rows.
-     *
-     * @param sheet sheet context.
-     */
-    default void onSheetStart(final ExcelReadState.SheetContext sheet) {
+    default void onProgress(final ExcelReadState.Progress progress) {
         // pass
     }
 
@@ -54,11 +45,11 @@ public interface ExcelReadListener {
     }
 
     /**
-     * Called periodically while streaming rows.
+     * Called when a new sheet starts producing rows.
      *
-     * @param progress progress snapshot.
+     * @param sheet sheet context.
      */
-    default void onProgress(final ExcelReadState.Progress progress) {
+    default void onSheetStart(final ExcelReadState.SheetContext sheet) {
         // pass
     }
 
@@ -68,6 +59,15 @@ public interface ExcelReadListener {
      * @param progress final progress snapshot.
      */
     default void onWorkbookEnd(final ExcelReadState.Progress progress) {
+        // pass
+    }
+
+    /**
+     * Called before workbook streaming starts.
+     *
+     * @param workbook workbook context.
+     */
+    default void onWorkbookStart(final ExcelReadState.WorkbookContext workbook) {
         // pass
     }
 

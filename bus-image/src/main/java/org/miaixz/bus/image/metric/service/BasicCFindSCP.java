@@ -28,7 +28,7 @@ import org.miaixz.bus.image.metric.Association;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Represents the BasicCFindSCP type.
+ * C-FIND service-provider base that dispatches requests to a query task supplied by a matching hook.
  *
  * @author Kimi Liu
  */

@@ -124,25 +124,26 @@ public record KcpPacket(int version, Type type, long sequence, long acknowledgem
     }
 
     /**
-     * Creates a data packet.
+     * Creates an ACK packet.
      *
-     * @param sequence unsigned 32-bit packet sequence number
-     * @param payload  packet payload bytes
-     * @return V1 data packet with default window and current timestamp
+     * @param acknowledgement acknowledged sequence
+     * @return V1 acknowledgement packet with default window and current timestamp
      */
-    public static KcpPacket of(final long sequence, final byte[] payload) {
-        return of(sequence, payload == null ? null : ByteString.of(payload));
+    public static KcpPacket ack(final long acknowledgement) {
+        return ack(acknowledgement, Normal._32, System.currentTimeMillis());
     }
 
     /**
-     * Creates a data packet.
+     * Creates an ACK packet.
      *
-     * @param sequence     unsigned 32-bit packet sequence number
-     * @param payloadBytes payload bytes
-     * @return V1 data packet with default window and current timestamp
+     * @param acknowledgement acknowledged sequence
+     * @param window          advertised window
+     * @param timestamp       non-negative sender timestamp in milliseconds
+     * @return V1 acknowledgement packet carrying the supplied transport metadata
      */
-    public static KcpPacket of(final long sequence, final ByteString payloadBytes) {
-        return data(sequence, payloadBytes, Normal._32, System.currentTimeMillis());
+    public static KcpPacket ack(final long acknowledgement, final int window, final long timestamp) {
+        return new KcpPacket(Normal._1, Type.ACK, Normal._0, acknowledgement, window, timestamp, Normal._0, Normal._0,
+                Normal._0, ByteString.EMPTY);
     }
 
     /**
@@ -174,6 +175,31 @@ public record KcpPacket(int version, Type type, long sequence, long acknowledgem
             final long timestamp) {
         return new KcpPacket(Normal._1, Type.DATA, sequence, Normal._0, window, timestamp, Normal._0, Normal._0,
                 Normal._0, payloadBytes);
+    }
+
+    /**
+     * Encodes this packet to datagram bytes.
+     *
+     * @return datagram bytes
+     */
+    public byte[] datagram() {
+        if (version == Normal._0) {
+            throw new ProtocolException("Legacy KCP packets are decode-only");
+        }
+        final Buffer buffer = new Buffer();
+        buffer.writeByte(version);
+        buffer.writeByte(type.wire);
+        buffer.writeInt((int) sequence);
+        buffer.writeInt((int) acknowledgement);
+        buffer.writeShort(window);
+        buffer.writeLong(timestamp);
+        if (version == Normal._2) {
+            buffer.writeInt((int) messageId);
+            buffer.writeShort(fragmentIndex);
+            buffer.writeShort(fragmentCount);
+        }
+        buffer.write(payloadBytes);
+        return buffer.readByteArray();
     }
 
     /**
@@ -228,29 +254,6 @@ public record KcpPacket(int version, Type type, long sequence, long acknowledgem
             final int fragmentCount) {
         return new KcpPacket(Normal._2, Type.DATA, sequence, Normal._0, window, timestamp, messageId, fragmentIndex,
                 fragmentCount, payloadBytes);
-    }
-
-    /**
-     * Creates an ACK packet.
-     *
-     * @param acknowledgement acknowledged sequence
-     * @return V1 acknowledgement packet with default window and current timestamp
-     */
-    public static KcpPacket ack(final long acknowledgement) {
-        return ack(acknowledgement, Normal._32, System.currentTimeMillis());
-    }
-
-    /**
-     * Creates an ACK packet.
-     *
-     * @param acknowledgement acknowledged sequence
-     * @param window          advertised window
-     * @param timestamp       non-negative sender timestamp in milliseconds
-     * @return V1 acknowledgement packet carrying the supplied transport metadata
-     */
-    public static KcpPacket ack(final long acknowledgement, final int window, final long timestamp) {
-        return new KcpPacket(Normal._1, Type.ACK, Normal._0, acknowledgement, window, timestamp, Normal._0, Normal._0,
-                Normal._0, ByteString.EMPTY);
     }
 
     /**
@@ -341,6 +344,28 @@ public record KcpPacket(int version, Type type, long sequence, long acknowledgem
     }
 
     /**
+     * Creates a data packet.
+     *
+     * @param sequence unsigned 32-bit packet sequence number
+     * @param payload  packet payload bytes
+     * @return V1 data packet with default window and current timestamp
+     */
+    public static KcpPacket of(final long sequence, final byte[] payload) {
+        return of(sequence, payload == null ? null : ByteString.of(payload));
+    }
+
+    /**
+     * Creates a data packet.
+     *
+     * @param sequence     unsigned 32-bit packet sequence number
+     * @param payloadBytes payload bytes
+     * @return V1 data packet with default window and current timestamp
+     */
+    public static KcpPacket of(final long sequence, final ByteString payloadBytes) {
+        return data(sequence, payloadBytes, Normal._32, System.currentTimeMillis());
+    }
+
+    /**
      * Builds a decoded packet and maps validation failures to wire protocol failures.
      *
      * @param version         wire version
@@ -375,6 +400,21 @@ public record KcpPacket(int version, Type type, long sequence, long acknowledgem
     }
 
     /**
+     * Returns the maximum payload for a wire version.
+     *
+     * @param version wire version
+     * @return maximum payload bytes
+     */
+    private static int maxPayloadBytes(final int version) {
+        return switch (version) {
+            case Normal._0 -> maxDatagramBytes() - Long.BYTES;
+            case Normal._1 -> Builder.KCP_PACKET_V1_MAX_PAYLOAD;
+            case Normal._2 -> Builder.KCP_PACKET_V2_MAX_PAYLOAD;
+            default -> throw new ValidateException("Unsupported KCP version");
+        };
+    }
+
+    /**
      * Validates sequence and acknowledgement numbers before they are serialized into 32-bit wire fields.
      *
      * @param value sequence value
@@ -396,46 +436,6 @@ public record KcpPacket(int version, Type type, long sequence, long acknowledgem
      */
     private static void validateUnsignedShort(final int value, final String name) {
         Assert.checkBetween(value, Normal._0, Normal._65535, () -> new ValidateException(name + " out of range"));
-    }
-
-    /**
-     * Returns the maximum payload for a wire version.
-     *
-     * @param version wire version
-     * @return maximum payload bytes
-     */
-    private static int maxPayloadBytes(final int version) {
-        return switch (version) {
-            case Normal._0 -> maxDatagramBytes() - Long.BYTES;
-            case Normal._1 -> Builder.KCP_PACKET_V1_MAX_PAYLOAD;
-            case Normal._2 -> Builder.KCP_PACKET_V2_MAX_PAYLOAD;
-            default -> throw new ValidateException("Unsupported KCP version");
-        };
-    }
-
-    /**
-     * Encodes this packet to datagram bytes.
-     *
-     * @return datagram bytes
-     */
-    public byte[] datagram() {
-        if (version == Normal._0) {
-            throw new ProtocolException("Legacy KCP packets are decode-only");
-        }
-        final Buffer buffer = new Buffer();
-        buffer.writeByte(version);
-        buffer.writeByte(type.wire);
-        buffer.writeInt((int) sequence);
-        buffer.writeInt((int) acknowledgement);
-        buffer.writeShort(window);
-        buffer.writeLong(timestamp);
-        if (version == Normal._2) {
-            buffer.writeInt((int) messageId);
-            buffer.writeShort(fragmentIndex);
-            buffer.writeShort(fragmentCount);
-        }
-        buffer.write(payloadBytes);
-        return buffer.readByteArray();
     }
 
     /**

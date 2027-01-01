@@ -36,14 +36,14 @@ import org.miaixz.bus.core.io.timout.Timeout;
 public interface Sink extends Closeable, Flushable {
 
     /**
-     * Writes exactly {@code byteCount} bytes from {@code source} to this sink. Implementations may consume whole
-     * segments directly or expose them as NIO buffers for gathering writes.
+     * Pushes any buffered data to the ultimate destination and then releases any system resources associated with this
+     * sink. After the sink has been closed, further write operations will throw an {@link IOException}. Closing a
+     * previously closed sink has no effect.
      *
-     * @param source    The buffer containing the data to write.
-     * @param byteCount The number of bytes to read from {@code source} and write to this sink.
-     * @throws IOException If an I/O error occurs during the read or write operation.
+     * @throws IOException If an I/O error occurs during the close operation.
      */
-    void write(Buffer source, long byteCount) throws IOException;
+    @Override
+    void close() throws IOException;
 
     /**
      * Flushes any buffered data to the ultimate destination. This method forces any buffered output bytes to be written
@@ -62,13 +62,13 @@ public interface Sink extends Closeable, Flushable {
     Timeout timeout();
 
     /**
-     * Pushes any buffered data to the ultimate destination and then releases any system resources associated with this
-     * sink. After the sink has been closed, further write operations will throw an {@link IOException}. Closing a
-     * previously closed sink has no effect.
+     * Writes exactly {@code byteCount} bytes from {@code source} to this sink. Implementations may consume whole
+     * segments directly or expose them as NIO buffers for gathering writes.
      *
-     * @throws IOException If an I/O error occurs during the close operation.
+     * @param source    The buffer containing the data to write.
+     * @param byteCount The number of bytes to read from {@code source} and write to this sink.
+     * @throws IOException If an I/O error occurs during the read or write operation.
      */
-    @Override
-    void close() throws IOException;
+    void write(Buffer source, long byteCount) throws IOException;
 
 }

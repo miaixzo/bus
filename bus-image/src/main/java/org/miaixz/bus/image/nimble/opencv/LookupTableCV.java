@@ -172,231 +172,6 @@ public class LookupTableCV {
     }
 
     /**
-     * Validates the byte array input.
-     *
-     * @param data    the data.
-     * @param offsets the offsets.
-     */
-    private static void validateByteArrayInput(byte[][] data, int[] offsets) {
-        Objects.requireNonNull(data, NULL_DATA_ARRAY_MESSAGE);
-        Objects.requireNonNull(offsets, "Offsets array must not be null");
-
-        if (data.length == 0 || data[0].length == 0) {
-            throw new IllegalArgumentException("Data array must not be empty");
-        }
-        if (offsets.length != data.length) {
-            throw new IllegalArgumentException("Offsets array must match the number of bands");
-        }
-    }
-
-    /**
-     * Creates the offsets.
-     *
-     * @param length the length.
-     * @param offset the offset.
-     * @return the operation result.
-     */
-    private static int[] createOffsets(int length, int offset) {
-        int[] offsets = new int[length];
-        Arrays.fill(offsets, offset);
-        return offsets;
-    }
-
-    /**
-     * Extracts source data from a Mat.
-     *
-     * @param src  the source Mat.
-     * @param size the element count.
-     * @return the extracted primitive array.
-     */
-    private static Object extractSourceData(Mat src, int size) {
-        int depth = CvType.depth(src.type());
-        if (depth == CvType.CV_8U || depth == CvType.CV_8S) {
-            byte[] byteData = new byte[size];
-            src.get(0, 0, byteData);
-            return byteData;
-        }
-        if (depth == CvType.CV_16U || depth == CvType.CV_16S) {
-            short[] shortData = new short[size];
-            src.get(0, 0, shortData);
-            return shortData;
-        }
-        throw new IllegalArgumentException(
-                "Unsupported dataType for LUT transformation: " + CvType.typeToString(src.type()));
-    }
-
-    /**
-     * Creates an image Mat from byte data.
-     *
-     * @param height the image height.
-     * @param width  the image width.
-     * @param type   the OpenCV type.
-     * @param data   the image data.
-     * @return the created image.
-     */
-    private static ImageCV toMat(int height, int width, int type, byte[] data) {
-        var dst = new ImageCV(height, width, type);
-        dst.put(0, 0, data);
-        return dst;
-    }
-
-    /**
-     * Creates an image Mat from short data.
-     *
-     * @param height the image height.
-     * @param width  the image width.
-     * @param type   the OpenCV type.
-     * @param data   the image data.
-     * @return the created image.
-     */
-    private static ImageCV toMat(int height, int width, int type, short[] data) {
-        var dst = new ImageCV(height, width, type);
-        dst.put(0, 0, data);
-        return dst;
-    }
-
-    /**
-     * Expands one byte band to the requested number of channels.
-     *
-     * @param bandData the band data.
-     * @param channels the channel count.
-     * @return the expanded bands.
-     */
-    private static byte[][] expandToChannels(byte[] bandData, int channels) {
-        byte[][] expanded = new byte[channels][];
-        Arrays.fill(expanded, bandData);
-        return expanded;
-    }
-
-    /**
-     * Expands one short band to the requested number of channels.
-     *
-     * @param bandData the band data.
-     * @param channels the channel count.
-     * @return the expanded bands.
-     */
-    private static short[][] expandToChannels(short[] bandData, int channels) {
-        short[][] expanded = new short[channels][];
-        Arrays.fill(expanded, bandData);
-        return expanded;
-    }
-
-    /**
-     * Clamps a pixel value to a table index.
-     *
-     * @param pixel    the pixel value.
-     * @param offset   the table offset.
-     * @param maxIndex the maximum table index.
-     * @return the clamped index.
-     */
-    private static int clampIndex(int pixel, int offset, int maxIndex) {
-        return Math.max(0, Math.min(pixel - offset, maxIndex));
-    }
-
-    /**
-     * Resolves the number of channels to read from the source.
-     *
-     * @param srcLength the source array length.
-     * @param dstLength the destination array length.
-     * @param numBands  the destination band count.
-     * @return the source channel count.
-     */
-    private static int sourceChannels(int srcLength, int dstLength, int numBands) {
-        return srcLength < dstLength ? 1 : numBands;
-    }
-
-    /**
-     * Applies a byte table to byte source data.
-     *
-     * @param src the source data.
-     * @param dst the destination data.
-     * @param ctx the LUT context.
-     */
-    private static void lookupByteToByte(byte[] src, byte[] dst, LutContext ctx) {
-        int numBands = ctx.numBands();
-        int srcChannels = sourceChannels(src.length, dst.length, numBands);
-        for (int b = 0; b < numBands; b++) {
-            byte[] table = ctx.byteData()[b];
-            int offset = ctx.offsets()[b];
-            int maxIndex = table.length - 1;
-            for (int s = srcChannels == 1 ? 0 : b, d = b; d < dst.length; s += srcChannels, d += numBands) {
-                dst[d] = table[clampIndex(src[s] & 0xFF, offset, maxIndex)];
-            }
-        }
-    }
-
-    /**
-     * Applies a byte table to short source data.
-     *
-     * @param src  the source data.
-     * @param dst  the destination data.
-     * @param ctx  the LUT context.
-     * @param mask the source mask.
-     */
-    private static void lookupShortToByte(short[] src, byte[] dst, LutContext ctx, int mask) {
-        int numBands = ctx.numBands();
-        int srcChannels = sourceChannels(src.length, dst.length, numBands);
-        for (int b = 0; b < numBands; b++) {
-            byte[] table = ctx.byteData()[b];
-            int offset = ctx.offsets()[b];
-            int maxIndex = table.length - 1;
-            for (int s = srcChannels == 1 ? 0 : b, d = b; d < dst.length; s += srcChannels, d += numBands) {
-                dst[d] = table[clampIndex(src[s] & mask, offset, maxIndex)];
-            }
-        }
-    }
-
-    /**
-     * Applies a short table to byte source data.
-     *
-     * @param src the source data.
-     * @param dst the destination data.
-     * @param ctx the LUT context.
-     */
-    private static void lookupByteToShort(byte[] src, short[] dst, LutContext ctx) {
-        int numBands = ctx.numBands();
-        int srcChannels = sourceChannels(src.length, dst.length, numBands);
-        for (int b = 0; b < numBands; b++) {
-            short[] table = ctx.shortData()[b];
-            int offset = ctx.offsets()[b];
-            int maxIndex = table.length - 1;
-            for (int s = srcChannels == 1 ? 0 : b, d = b; d < dst.length; s += srcChannels, d += numBands) {
-                dst[d] = table[clampIndex(src[s] & 0xFF, offset, maxIndex)];
-            }
-        }
-    }
-
-    /**
-     * Applies a short table to short source data.
-     *
-     * @param src  the source data.
-     * @param dst  the destination data.
-     * @param ctx  the LUT context.
-     * @param mask the source mask.
-     */
-    private static void lookupShortToShort(short[] src, short[] dst, LutContext ctx, int mask) {
-        int numBands = ctx.numBands();
-        int srcChannels = sourceChannels(src.length, dst.length, numBands);
-        for (int b = 0; b < numBands; b++) {
-            short[] table = ctx.shortData()[b];
-            int offset = ctx.offsets()[b];
-            int maxIndex = table.length - 1;
-            for (int s = srcChannels == 1 ? 0 : b, d = b; d < dst.length; s += srcChannels, d += numBands) {
-                dst[d] = table[clampIndex(src[s] & mask, offset, maxIndex)];
-            }
-        }
-    }
-
-    /**
-     * Gets the data.
-     *
-     * @return the data.
-     */
-    public DataBuffer getData() {
-        return data;
-    }
-
-    /**
      * Gets the byte data.
      *
      * @return the byte data.
@@ -419,6 +194,70 @@ public class LookupTableCV {
             return buffer.getData(band);
         }
         return null;
+    }
+
+    /**
+     * Gets the data.
+     *
+     * @return the data.
+     */
+    public DataBuffer getData() {
+        return data;
+    }
+
+    /**
+     * Gets the data type.
+     *
+     * @return the data type.
+     */
+    public int getDataType() {
+        return data.getDataType();
+    }
+
+    /**
+     * Gets the num bands.
+     *
+     * @return the num bands.
+     */
+    public int getNumBands() {
+        return data.getNumBanks();
+    }
+
+    /**
+     * Gets the num entries.
+     *
+     * @return the num entries.
+     */
+    public int getNumEntries() {
+        return data.getSize();
+    }
+
+    /**
+     * Gets the offset.
+     *
+     * @return the offset.
+     */
+    public int getOffset() {
+        return offsets[0];
+    }
+
+    /**
+     * Returns the index offset of entry 0 for a specific band.
+     *
+     * @param band the band value
+     * @return the result
+     */
+    public int getOffset(int band) {
+        return offsets[band];
+    }
+
+    /**
+     * Gets the offsets.
+     *
+     * @return the offsets.
+     */
+    public int[] getOffsets() {
+        return Arrays.copyOf(offsets, offsets.length);
     }
 
     /**
@@ -448,61 +287,6 @@ public class LookupTableCV {
             return bufferShort.getData(band);
         }
         return null;
-    }
-
-    /**
-     * Gets the offsets.
-     *
-     * @return the offsets.
-     */
-    public int[] getOffsets() {
-        return Arrays.copyOf(offsets, offsets.length);
-    }
-
-    /**
-     * Gets the offset.
-     *
-     * @return the offset.
-     */
-    public int getOffset() {
-        return offsets[0];
-    }
-
-    /**
-     * Returns the index offset of entry 0 for a specific band.
-     *
-     * @param band the band value
-     * @return the result
-     */
-    public int getOffset(int band) {
-        return offsets[band];
-    }
-
-    /**
-     * Gets the num bands.
-     *
-     * @return the num bands.
-     */
-    public int getNumBands() {
-        return data.getNumBanks();
-    }
-
-    /**
-     * Gets the num entries.
-     *
-     * @return the num entries.
-     */
-    public int getNumEntries() {
-        return data.getSize();
-    }
-
-    /**
-     * Gets the data type.
-     *
-     * @return the data type.
-     */
-    public int getDataType() {
-        return data.getDataType();
     }
 
     /**
@@ -560,6 +344,170 @@ public class LookupTableCV {
     }
 
     /**
+     * Clamps a pixel value to a table index.
+     *
+     * @param pixel    the pixel value.
+     * @param offset   the table offset.
+     * @param maxIndex the maximum table index.
+     * @return the clamped index.
+     */
+    private static int clampIndex(int pixel, int offset, int maxIndex) {
+        return Math.max(0, Math.min(pixel - offset, maxIndex));
+    }
+
+    /**
+     * Creates the offsets.
+     *
+     * @param length the length.
+     * @param offset the offset.
+     * @return the operation result.
+     */
+    private static int[] createOffsets(int length, int offset) {
+        int[] offsets = new int[length];
+        Arrays.fill(offsets, offset);
+        return offsets;
+    }
+
+    /**
+     * Expands one byte band to the requested number of channels.
+     *
+     * @param bandData the band data.
+     * @param channels the channel count.
+     * @return the expanded bands.
+     */
+    private static byte[][] expandToChannels(byte[] bandData, int channels) {
+        byte[][] expanded = new byte[channels][];
+        Arrays.fill(expanded, bandData);
+        return expanded;
+    }
+
+    /**
+     * Expands one short band to the requested number of channels.
+     *
+     * @param bandData the band data.
+     * @param channels the channel count.
+     * @return the expanded bands.
+     */
+    private static short[][] expandToChannels(short[] bandData, int channels) {
+        short[][] expanded = new short[channels][];
+        Arrays.fill(expanded, bandData);
+        return expanded;
+    }
+
+    /**
+     * Copies integer matrix samples into a primitive array, converting boolean depth to readable zero and one bytes.
+     * Temporary byte-depth matrices are released without changing the source matrix.
+     *
+     * @param src  the source Mat.
+     * @param size the element count.
+     * @return the extracted primitive array.
+     */
+    private static Object extractSourceData(Mat src, int size) {
+        int depth = CvType.depth(src.type());
+        if (depth == CvType.CV_8U || depth == CvType.CV_8S || depth == CvType.CV_Bool) {
+            byte[] byteData = new byte[size];
+            Mat bytes = ImageConversion.boolToByteDepth(src);
+            try {
+                bytes.get(0, 0, byteData);
+            } finally {
+                if (bytes != src) {
+                    bytes.release();
+                }
+            }
+            return byteData;
+        }
+        if (depth == CvType.CV_16U || depth == CvType.CV_16S) {
+            short[] shortData = new short[size];
+            src.get(0, 0, shortData);
+            return shortData;
+        }
+        throw new IllegalArgumentException(
+                "Unsupported dataType for LUT transformation: " + CvType.typeToString(src.type()));
+    }
+
+    /**
+     * Applies a byte table to byte source data.
+     *
+     * @param src the source data.
+     * @param dst the destination data.
+     * @param ctx the LUT context.
+     */
+    private static void lookupByteToByte(byte[] src, byte[] dst, LutContext ctx) {
+        int numBands = ctx.numBands();
+        int srcChannels = sourceChannels(src.length, dst.length, numBands);
+        for (int b = 0; b < numBands; b++) {
+            byte[] table = ctx.byteData()[b];
+            int offset = ctx.offsets()[b];
+            int maxIndex = table.length - 1;
+            for (int s = srcChannels == 1 ? 0 : b, d = b; d < dst.length; s += srcChannels, d += numBands) {
+                dst[d] = table[clampIndex(src[s] & 0xFF, offset, maxIndex)];
+            }
+        }
+    }
+
+    /**
+     * Applies a short table to byte source data.
+     *
+     * @param src the source data.
+     * @param dst the destination data.
+     * @param ctx the LUT context.
+     */
+    private static void lookupByteToShort(byte[] src, short[] dst, LutContext ctx) {
+        int numBands = ctx.numBands();
+        int srcChannels = sourceChannels(src.length, dst.length, numBands);
+        for (int b = 0; b < numBands; b++) {
+            short[] table = ctx.shortData()[b];
+            int offset = ctx.offsets()[b];
+            int maxIndex = table.length - 1;
+            for (int s = srcChannels == 1 ? 0 : b, d = b; d < dst.length; s += srcChannels, d += numBands) {
+                dst[d] = table[clampIndex(src[s] & 0xFF, offset, maxIndex)];
+            }
+        }
+    }
+
+    /**
+     * Applies a byte table to short source data.
+     *
+     * @param src  the source data.
+     * @param dst  the destination data.
+     * @param ctx  the LUT context.
+     * @param mask the source mask.
+     */
+    private static void lookupShortToByte(short[] src, byte[] dst, LutContext ctx, int mask) {
+        int numBands = ctx.numBands();
+        int srcChannels = sourceChannels(src.length, dst.length, numBands);
+        for (int b = 0; b < numBands; b++) {
+            byte[] table = ctx.byteData()[b];
+            int offset = ctx.offsets()[b];
+            int maxIndex = table.length - 1;
+            for (int s = srcChannels == 1 ? 0 : b, d = b; d < dst.length; s += srcChannels, d += numBands) {
+                dst[d] = table[clampIndex(src[s] & mask, offset, maxIndex)];
+            }
+        }
+    }
+
+    /**
+     * Applies a short table to short source data.
+     *
+     * @param src  the source data.
+     * @param dst  the destination data.
+     * @param ctx  the LUT context.
+     * @param mask the source mask.
+     */
+    private static void lookupShortToShort(short[] src, short[] dst, LutContext ctx, int mask) {
+        int numBands = ctx.numBands();
+        int srcChannels = sourceChannels(src.length, dst.length, numBands);
+        for (int b = 0; b < numBands; b++) {
+            short[] table = ctx.shortData()[b];
+            int offset = ctx.offsets()[b];
+            int maxIndex = table.length - 1;
+            for (int s = srcChannels == 1 ? 0 : b, d = b; d < dst.length; s += srcChannels, d += numBands) {
+                dst[d] = table[clampIndex(src[s] & mask, offset, maxIndex)];
+            }
+        }
+    }
+
+    /**
      * Prepares the LUT context for the source channel count.
      *
      * @param channels the source channel count.
@@ -588,13 +536,72 @@ public class LookupTableCV {
     }
 
     /**
+     * Resolves the number of channels to read from the source.
+     *
+     * @param srcLength the source array length.
+     * @param dstLength the destination array length.
+     * @param numBands  the destination band count.
+     * @return the source channel count.
+     */
+    private static int sourceChannels(int srcLength, int dstLength, int numBands) {
+        return srcLength < dstLength ? 1 : numBands;
+    }
+
+    /**
+     * Creates an image Mat from byte data.
+     *
+     * @param height the image height.
+     * @param width  the image width.
+     * @param type   the OpenCV type.
+     * @param data   the image data.
+     * @return the created image.
+     */
+    private static ImageCV toMat(int height, int width, int type, byte[] data) {
+        var dst = new ImageCV(height, width, type);
+        dst.put(0, 0, data);
+        return dst;
+    }
+
+    /**
+     * Creates an image Mat from short data.
+     *
+     * @param height the image height.
+     * @param width  the image width.
+     * @param type   the OpenCV type.
+     * @param data   the image data.
+     * @return the created image.
+     */
+    private static ImageCV toMat(int height, int width, int type, short[] data) {
+        var dst = new ImageCV(height, width, type);
+        dst.put(0, 0, data);
+        return dst;
+    }
+
+    /**
+     * Validates the byte array input.
+     *
+     * @param data    the data.
+     * @param offsets the offsets.
+     */
+    private static void validateByteArrayInput(byte[][] data, int[] offsets) {
+        Objects.requireNonNull(data, NULL_DATA_ARRAY_MESSAGE);
+        Objects.requireNonNull(offsets, "Offsets array must not be null");
+
+        if (data.length == 0 || data[0].length == 0) {
+            throw new IllegalArgumentException("Data array must not be empty");
+        }
+        if (offsets.length != data.length) {
+            throw new IllegalArgumentException("Offsets array must match the number of bands");
+        }
+    }
+
+    /**
      * Stores LUT parameters used during one lookup operation.
      *
      * @param numBands  the number of destination bands.
      * @param offsets   the table offsets.
      * @param byteData  the byte table data.
      * @param shortData the short table data.
-     * @author Kimi Liu
      */
     private record LutContext(int numBands, int[] offsets, byte[][] byteData, short[][] shortData) {
 

@@ -83,31 +83,50 @@ public abstract class AbstractLinkAnnotationPostProcessor implements Synthesized
     }
 
     /**
-     * Returns the {@link RelationType} values that this processor handles. Only attributes whose {@link Link#type()} is
-     * among the returned values will be processed.
+     * Validates that the return types of two annotation attributes are consistent.
      *
-     * @return the supported {@link RelationType} values
+     * @param original the original attribute
+     * @param alias    the alias attribute
      */
-    protected abstract RelationType[] processTypes();
+    protected void checkAttributeType(final AnnotationAttribute original, final AnnotationAttribute alias) {
+        Assert.equals(
+                original.getAttributeType(),
+                alias.getAttributeType(),
+                "return type of the linked attribute [{}] is inconsistent with the original [{}]",
+                original.getAttribute(),
+                alias.getAttribute());
+    }
 
     /**
-     * Processes the linked synthesized annotation object and its associated attribute.
+     * Checks whether the annotation attribute pointed to by {@link Link} exists.
      *
-     * @param synthesizer        the annotation synthesizer
-     * @param annotation         the {@link Link} annotation object on {@code originalAttribute}
-     * @param originalAnnotation the {@link SynthesizedAnnotation} currently being processed
-     * @param originalAttribute  the attribute to be processed on {@code originalAnnotation}
-     * @param linkedAnnotation   the linked annotation object pointed to by {@link Link}
-     * @param linkedAttribute    the linked attribute in {@code linkedAnnotation} pointed to by {@link Link}; this
-     *                           parameter may be {@code null}
+     * @param original        the source annotation attribute with the {@link Link} annotation
+     * @param linkedAttribute the target annotation attribute pointed to by {@link Link}
+     * @param annotation      the {@link Link} annotation
      */
-    protected abstract void processLinkedAttribute(
-            AnnotationSynthesizer synthesizer,
-            Link annotation,
-            SynthesizedAnnotation originalAnnotation,
-            AnnotationAttribute originalAttribute,
-            SynthesizedAnnotation linkedAnnotation,
-            AnnotationAttribute linkedAttribute);
+    protected void checkLinkedAttributeNotNull(
+            final AnnotationAttribute original,
+            final AnnotationAttribute linkedAttribute,
+            final Link annotation) {
+        Assert.notNull(
+                linkedAttribute,
+                "cannot find linked attribute [{}] of original [{}] in [{}]",
+                original.getAttribute(),
+                annotation.attribute(),
+                getLinkedAnnotationType(annotation, original.getAnnotationType()));
+    }
+
+    /**
+     * Checks whether the annotation attribute pointed to by {@link Link} is the attribute itself.
+     *
+     * @param original the source annotation attribute with the {@link Link} annotation
+     * @param linked   the target annotation attribute pointed to by {@link Link}
+     */
+    protected void checkLinkedSelf(final AnnotationAttribute original, final AnnotationAttribute linked) {
+        final boolean linkSelf = (original == linked)
+                || ObjectKit.equals(original.getAttribute(), linked.getAttribute());
+        Assert.isFalse(linkSelf, "cannot link self [{}]", original.getAttribute());
+    }
 
     /**
      * Retrieves the {@link Link} annotation of the specified relation type from an annotation attribute.
@@ -151,49 +170,30 @@ public abstract class AbstractLinkAnnotationPostProcessor implements Synthesized
     }
 
     /**
-     * Validates that the return types of two annotation attributes are consistent.
+     * Processes the linked synthesized annotation object and its associated attribute.
      *
-     * @param original the original attribute
-     * @param alias    the alias attribute
+     * @param synthesizer        the annotation synthesizer
+     * @param annotation         the {@link Link} annotation object on {@code originalAttribute}
+     * @param originalAnnotation the {@link SynthesizedAnnotation} currently being processed
+     * @param originalAttribute  the attribute to be processed on {@code originalAnnotation}
+     * @param linkedAnnotation   the linked annotation object pointed to by {@link Link}
+     * @param linkedAttribute    the linked attribute in {@code linkedAnnotation} pointed to by {@link Link}; this
+     *                           parameter may be {@code null}
      */
-    protected void checkAttributeType(final AnnotationAttribute original, final AnnotationAttribute alias) {
-        Assert.equals(
-                original.getAttributeType(),
-                alias.getAttributeType(),
-                "return type of the linked attribute [{}] is inconsistent with the original [{}]",
-                original.getAttribute(),
-                alias.getAttribute());
-    }
+    protected abstract void processLinkedAttribute(
+            AnnotationSynthesizer synthesizer,
+            Link annotation,
+            SynthesizedAnnotation originalAnnotation,
+            AnnotationAttribute originalAttribute,
+            SynthesizedAnnotation linkedAnnotation,
+            AnnotationAttribute linkedAttribute);
 
     /**
-     * Checks whether the annotation attribute pointed to by {@link Link} is the attribute itself.
+     * Returns the {@link RelationType} values that this processor handles. Only attributes whose {@link Link#type()} is
+     * among the returned values will be processed.
      *
-     * @param original the source annotation attribute with the {@link Link} annotation
-     * @param linked   the target annotation attribute pointed to by {@link Link}
+     * @return the supported {@link RelationType} values
      */
-    protected void checkLinkedSelf(final AnnotationAttribute original, final AnnotationAttribute linked) {
-        final boolean linkSelf = (original == linked)
-                || ObjectKit.equals(original.getAttribute(), linked.getAttribute());
-        Assert.isFalse(linkSelf, "cannot link self [{}]", original.getAttribute());
-    }
-
-    /**
-     * Checks whether the annotation attribute pointed to by {@link Link} exists.
-     *
-     * @param original        the source annotation attribute with the {@link Link} annotation
-     * @param linkedAttribute the target annotation attribute pointed to by {@link Link}
-     * @param annotation      the {@link Link} annotation
-     */
-    protected void checkLinkedAttributeNotNull(
-            final AnnotationAttribute original,
-            final AnnotationAttribute linkedAttribute,
-            final Link annotation) {
-        Assert.notNull(
-                linkedAttribute,
-                "cannot find linked attribute [{}] of original [{}] in [{}]",
-                original.getAttribute(),
-                annotation.attribute(),
-                getLinkedAnnotationType(annotation, original.getAnnotationType()));
-    }
+    protected abstract RelationType[] processTypes();
 
 }

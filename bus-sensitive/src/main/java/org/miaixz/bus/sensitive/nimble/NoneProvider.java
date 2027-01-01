@@ -39,16 +39,6 @@ public class NoneProvider extends AbstractProvider {
     }
 
     /**
-     * Returns the masking strategy used to register this pass-through provider.
-     *
-     * @return {@link EnumValue.Masking#NONE}
-     */
-    @Override
-    public EnumValue.Masking type() {
-        return EnumValue.Masking.NONE;
-    }
-
-    /**
      * Returns the original object's string representation without any modification.
      *
      * @param object  The original object.
@@ -61,6 +51,16 @@ public class NoneProvider extends AbstractProvider {
             return null;
         }
         return object.toString();
+    }
+
+    /**
+     * Returns the masking strategy used to register this pass-through provider.
+     *
+     * @return {@link EnumValue.Masking#NONE}
+     */
+    @Override
+    public EnumValue.Masking type() {
+        return EnumValue.Masking.NONE;
     }
 
 }

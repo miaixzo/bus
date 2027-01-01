@@ -27,7 +27,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the FutureDimseRSP type.
+ * Buffers asynchronous DIMSE responses behind a blocking response iterator, with cancellation and capacity limits.
  *
  * @author Kimi Liu
  */
@@ -65,82 +65,6 @@ public class FutureDimseRSP extends DimseRSPHandler implements DimseRSP {
      */
     public FutureDimseRSP(int msgID) {
         super(msgID);
-    }
-
-    /**
-     * Executes the on dimse rsp operation.
-     *
-     * @param as   the as.
-     * @param cmd  the cmd.
-     * @param data the data.
-     */
-    @Override
-    public synchronized void onDimseRSP(Association as, Attributes cmd, Attributes data) {
-        super.onDimseRSP(as, cmd, data);
-        Entry last = entry;
-        while (last.next != null)
-            last = last.next;
-
-        last.next = new Entry(cmd, data);
-        if (Status.isPending(cmd.getInt(Tag.Status, 0))) {
-            if (autoCancel > 0 && --autoCancel == 0)
-                try {
-                    super.cancel(as);
-                } catch (IOException e) {
-                    ex = e;
-                }
-        } else {
-            finished = true;
-        }
-        notifyAll();
-        if (!finished && --remainingCapacity == 0) {
-            try {
-                Logger.debug(false, "Image", "Wait for consuming DIMSE RSP");
-                while (ex != null && remainingCapacity == 0) {
-                    wait();
-                }
-                Logger.debug(false, "Image", "Stop waiting for consuming DIMSE RSP");
-            } catch (InterruptedException e) {
-                Logger.warn(false, "Image", "Failed to wait for consuming DIMSE RSP", e);
-            }
-        }
-    }
-
-    /**
-     * Executes the on close operation.
-     *
-     * @param as the as.
-     */
-    @Override
-    public synchronized void onClose(Association as) {
-        super.onClose(as);
-        if (!finished) {
-            ex = as.getException();
-            if (ex == null)
-                ex = new IOException(
-                        "Association to " + as.getRemoteAET() + " released before receive of outstanding DIMSE RSP");
-            notifyAll();
-        }
-    }
-
-    /**
-     * Sets the auto cancel.
-     *
-     * @param autoCancel the auto cancel.
-     */
-    public synchronized void setAutoCancel(int autoCancel) {
-        this.autoCancel = autoCancel;
-    }
-
-    /**
-     * Sets the capacity.
-     *
-     * @param capacity the capacity.
-     */
-    public void setCapacity(int capacity) {
-        if (capacity <= 0)
-            throw new IllegalArgumentException("capacity: " + capacity);
-        this.remainingCapacity = capacity;
     }
 
     /**
@@ -205,9 +129,83 @@ public class FutureDimseRSP extends DimseRSPHandler implements DimseRSP {
     }
 
     /**
-     * Represents the Entry type.
+     * Executes the on close operation.
      *
-     * @author Kimi Liu
+     * @param as the as.
+     */
+    @Override
+    public synchronized void onClose(Association as) {
+        super.onClose(as);
+        if (!finished) {
+            ex = as.getException();
+            if (ex == null)
+                ex = new IOException(
+                        "Association to " + as.getRemoteAET() + " released before receive of outstanding DIMSE RSP");
+            notifyAll();
+        }
+    }
+
+    /**
+     * Executes the on dimse rsp operation.
+     *
+     * @param as   the as.
+     * @param cmd  the cmd.
+     * @param data the data.
+     */
+    @Override
+    public synchronized void onDimseRSP(Association as, Attributes cmd, Attributes data) {
+        super.onDimseRSP(as, cmd, data);
+        Entry last = entry;
+        while (last.next != null)
+            last = last.next;
+
+        last.next = new Entry(cmd, data);
+        if (Status.isPending(cmd.getInt(Tag.Status, 0))) {
+            if (autoCancel > 0 && --autoCancel == 0)
+                try {
+                    super.cancel(as);
+                } catch (IOException e) {
+                    ex = e;
+                }
+        } else {
+            finished = true;
+        }
+        notifyAll();
+        if (!finished && --remainingCapacity == 0) {
+            try {
+                Logger.debug(false, "Image", "Wait for consuming DIMSE RSP");
+                while (ex != null && remainingCapacity == 0) {
+                    wait();
+                }
+                Logger.debug(false, "Image", "Stop waiting for consuming DIMSE RSP");
+            } catch (InterruptedException e) {
+                Logger.warn(false, "Image", "Failed to wait for consuming DIMSE RSP", e);
+            }
+        }
+    }
+
+    /**
+     * Sets the auto cancel.
+     *
+     * @param autoCancel the auto cancel.
+     */
+    public synchronized void setAutoCancel(int autoCancel) {
+        this.autoCancel = autoCancel;
+    }
+
+    /**
+     * Sets the capacity.
+     *
+     * @param capacity the capacity.
+     */
+    public void setCapacity(int capacity) {
+        if (capacity <= 0)
+            throw new IllegalArgumentException("capacity: " + capacity);
+        this.remainingCapacity = capacity;
+    }
+
+    /**
+     * One command/dataset pair in the linked queue of received DIMSE responses.
      */
     private static class Entry {
 

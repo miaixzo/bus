@@ -51,6 +51,17 @@ public class ClobStringer implements FunctionX<Object, String> {
     }
 
     /**
+     * Apply method.
+     *
+     * @param o The input object.
+     * @return the String value
+     */
+    @Override
+    public String applying(final Object o) {
+        return toString((Clob) o);
+    }
+
+    /**
      * Converts a {@link Clob} object to a String.
      *
      * @param clob The {@link Clob} to be converted.
@@ -67,17 +78,6 @@ public class ClobStringer implements FunctionX<Object, String> {
         } finally {
             IoKit.closeQuietly(reader);
         }
-    }
-
-    /**
-     * Apply method.
-     *
-     * @param o The input object.
-     * @return the String value
-     */
-    @Override
-    public String applying(final Object o) {
-        return toString((Clob) o);
     }
 
 }

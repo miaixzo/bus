@@ -21,6 +21,11 @@ package org.miaixz.bus.opencv.core;
 
 /**
  * A native timer that accumulates elapsed ticks across measured intervals.
+ * <p>
+ * Calls to start() and stop() accumulate elapsed intervals until reset(). Unit-specific getters convert the accumulated
+ * native tick count; the wrapper registers its native timer handle for automatic cleanup.
+ *
+ * @author Kimi Liu
  */
 public class TickMeter {
 
@@ -41,12 +46,12 @@ public class TickMeter {
     }
 
     /**
-     * Returns the opaque native handle associated with this Java wrapper.
-     *
-     * @return the opaque native handle
+     * Creates an empty TickMeter value.
      */
-    public long getNativeObjAddr() {
-        return nativeObj;
+    public TickMeter() {
+        nativeObj = TickMeter_0();
+        long nativeObjCopy = nativeObj;
+        org.miaixz.bus.opencv.core.Mat.cleaner.register(this, () -> delete(nativeObjCopy));
     }
 
     /**
@@ -61,71 +66,39 @@ public class TickMeter {
     }
 
     /**
-     * Creates an empty TickMeter value.
-     */
-    public TickMeter() {
-        nativeObj = TickMeter_0();
-        long nativeObjCopy = nativeObj;
-        org.miaixz.bus.opencv.core.Mat.cleaner.register(this, () -> delete(nativeObjCopy));
-    }
-
-    /**
-     * Starts timing an interval.
-     */
-    public void start() {
-        start_0(nativeObj);
-    }
-
-    /**
-     * Stops the current timing interval and adds its duration to the accumulated measurement.
-     */
-    public void stop() {
-        stop_0(nativeObj);
-    }
-
-    /**
-     * Returns accumulated elapsed timer ticks.
+     * Returns average milliseconds per completed interval; zero when no interval is completed.
      *
-     * @return accumulated elapsed timer ticks
+     * @return average milliseconds per completed interval; zero when no interval is completed
      */
-    public long getTimeTicks() {
-        return getTimeTicks_0(nativeObj);
+    public double getAvgTimeMilli() {
+        return getAvgTimeMilli_0(nativeObj);
     }
 
     /**
-     * Returns accumulated elapsed time in microseconds.
+     * Returns average seconds per completed interval; zero when no interval is completed.
      *
-     * @return accumulated elapsed time in microseconds
+     * @return average seconds per completed interval; zero when no interval is completed
      */
-    public double getTimeMicro() {
-        return getTimeMicro_0(nativeObj);
+    public double getAvgTimeSec() {
+        return getAvgTimeSec_0(nativeObj);
     }
 
     /**
-     * Returns accumulated elapsed time in milliseconds.
+     * Returns number of completed timing intervals.
      *
-     * @return accumulated elapsed time in milliseconds
+     * @return number of completed timing intervals
      */
-    public double getTimeMilli() {
-        return getTimeMilli_0(nativeObj);
+    public long getCounter() {
+        return getCounter_0(nativeObj);
     }
 
     /**
-     * Returns accumulated elapsed time in seconds.
+     * Returns completed interval count divided by accumulated seconds; zero when no time is accumulated.
      *
-     * @return accumulated elapsed time in seconds
+     * @return completed interval count divided by accumulated seconds; zero when no time is accumulated
      */
-    public double getTimeSec() {
-        return getTimeSec_0(nativeObj);
-    }
-
-    /**
-     * Returns elapsed timer ticks of the most recent completed interval.
-     *
-     * @return elapsed timer ticks of the most recent completed interval
-     */
-    public long getLastTimeTicks() {
-        return getLastTimeTicks_0(nativeObj);
+    public double getFPS() {
+        return getFPS_0(nativeObj);
     }
 
     /**
@@ -156,39 +129,57 @@ public class TickMeter {
     }
 
     /**
-     * Returns number of completed timing intervals.
+     * Returns elapsed timer ticks of the most recent completed interval.
      *
-     * @return number of completed timing intervals
+     * @return elapsed timer ticks of the most recent completed interval
      */
-    public long getCounter() {
-        return getCounter_0(nativeObj);
+    public long getLastTimeTicks() {
+        return getLastTimeTicks_0(nativeObj);
     }
 
     /**
-     * Returns completed interval count divided by accumulated seconds; zero when no time is accumulated.
+     * Returns the opaque native handle associated with this Java wrapper.
      *
-     * @return completed interval count divided by accumulated seconds; zero when no time is accumulated
+     * @return the opaque native handle
      */
-    public double getFPS() {
-        return getFPS_0(nativeObj);
+    public long getNativeObjAddr() {
+        return nativeObj;
     }
 
     /**
-     * Returns average seconds per completed interval; zero when no interval is completed.
+     * Returns accumulated elapsed time in microseconds.
      *
-     * @return average seconds per completed interval; zero when no interval is completed
+     * @return accumulated elapsed time in microseconds
      */
-    public double getAvgTimeSec() {
-        return getAvgTimeSec_0(nativeObj);
+    public double getTimeMicro() {
+        return getTimeMicro_0(nativeObj);
     }
 
     /**
-     * Returns average milliseconds per completed interval; zero when no interval is completed.
+     * Returns accumulated elapsed time in milliseconds.
      *
-     * @return average milliseconds per completed interval; zero when no interval is completed
+     * @return accumulated elapsed time in milliseconds
      */
-    public double getAvgTimeMilli() {
-        return getAvgTimeMilli_0(nativeObj);
+    public double getTimeMilli() {
+        return getTimeMilli_0(nativeObj);
+    }
+
+    /**
+     * Returns accumulated elapsed time in seconds.
+     *
+     * @return accumulated elapsed time in seconds
+     */
+    public double getTimeSec() {
+        return getTimeSec_0(nativeObj);
+    }
+
+    /**
+     * Returns accumulated elapsed timer ticks.
+     *
+     * @return accumulated elapsed timer ticks
+     */
+    public long getTimeTicks() {
+        return getTimeTicks_0(nativeObj);
     }
 
     /**
@@ -199,65 +190,57 @@ public class TickMeter {
     }
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#TickMeter()}.
-     *
-     * @return a newly allocated native {@code TickMeter} binding handle
+     * Starts timing an interval.
      */
-    private static native long TickMeter_0();
+    public void start() {
+        start_0(nativeObj);
+    }
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#start()}.
+     * Stops the current timing interval and adds its duration to the accumulated measurement.
+     */
+    public void stop() {
+        stop_0(nativeObj);
+    }
+
+    /**
+     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
      *
      * @param nativeObj native binding handle of this {@code TickMeter} instance
      */
-    private static native void start_0(long nativeObj);
+    private static native void delete(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#stop()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getAvgTimeMilli()}.
      *
      * @param nativeObj native binding handle of this {@code TickMeter} instance
+     * @return average milliseconds per completed interval; zero when no interval is completed
      */
-    private static native void stop_0(long nativeObj);
+    private static native double getAvgTimeMilli_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getTimeTicks()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getAvgTimeSec()}.
      *
      * @param nativeObj native binding handle of this {@code TickMeter} instance
-     * @return accumulated elapsed timer ticks
+     * @return average seconds per completed interval; zero when no interval is completed
      */
-    private static native long getTimeTicks_0(long nativeObj);
+    private static native double getAvgTimeSec_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getTimeMicro()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getCounter()}.
      *
      * @param nativeObj native binding handle of this {@code TickMeter} instance
-     * @return accumulated elapsed time in microseconds
+     * @return number of completed timing intervals
      */
-    private static native double getTimeMicro_0(long nativeObj);
+    private static native long getCounter_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getTimeMilli()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getFPS()}.
      *
      * @param nativeObj native binding handle of this {@code TickMeter} instance
-     * @return accumulated elapsed time in milliseconds
+     * @return completed interval count divided by accumulated seconds; zero when no time is accumulated
      */
-    private static native double getTimeMilli_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getTimeSec()}.
-     *
-     * @param nativeObj native binding handle of this {@code TickMeter} instance
-     * @return accumulated elapsed time in seconds
-     */
-    private static native double getTimeSec_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getLastTimeTicks()}.
-     *
-     * @param nativeObj native binding handle of this {@code TickMeter} instance
-     * @return elapsed timer ticks of the most recent completed interval
-     */
-    private static native long getLastTimeTicks_0(long nativeObj);
+    private static native double getFPS_0(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getLastTimeMicro()}.
@@ -284,36 +267,44 @@ public class TickMeter {
     private static native double getLastTimeSec_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getCounter()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getLastTimeTicks()}.
      *
      * @param nativeObj native binding handle of this {@code TickMeter} instance
-     * @return number of completed timing intervals
+     * @return elapsed timer ticks of the most recent completed interval
      */
-    private static native long getCounter_0(long nativeObj);
+    private static native long getLastTimeTicks_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getFPS()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getTimeMicro()}.
      *
      * @param nativeObj native binding handle of this {@code TickMeter} instance
-     * @return completed interval count divided by accumulated seconds; zero when no time is accumulated
+     * @return accumulated elapsed time in microseconds
      */
-    private static native double getFPS_0(long nativeObj);
+    private static native double getTimeMicro_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getAvgTimeSec()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getTimeMilli()}.
      *
      * @param nativeObj native binding handle of this {@code TickMeter} instance
-     * @return average seconds per completed interval; zero when no interval is completed
+     * @return accumulated elapsed time in milliseconds
      */
-    private static native double getAvgTimeSec_0(long nativeObj);
+    private static native double getTimeMilli_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getAvgTimeMilli()}.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getTimeSec()}.
      *
      * @param nativeObj native binding handle of this {@code TickMeter} instance
-     * @return average milliseconds per completed interval; zero when no interval is completed
+     * @return accumulated elapsed time in seconds
      */
-    private static native double getAvgTimeMilli_0(long nativeObj);
+    private static native double getTimeSec_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#getTimeTicks()}.
+     *
+     * @param nativeObj native binding handle of this {@code TickMeter} instance
+     * @return accumulated elapsed timer ticks
+     */
+    private static native long getTimeTicks_0(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#reset()}.
@@ -323,10 +314,24 @@ public class TickMeter {
     private static native void reset_0(long nativeObj);
 
     /**
-     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#start()}.
      *
      * @param nativeObj native binding handle of this {@code TickMeter} instance
      */
-    private static native void delete(long nativeObj);
+    private static native void start_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#stop()}.
+     *
+     * @param nativeObj native binding handle of this {@code TickMeter} instance
+     */
+    private static native void stop_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.core.TickMeter#TickMeter()}.
+     *
+     * @return a newly allocated native {@code TickMeter} binding handle
+     */
+    private static native long TickMeter_0();
 
 }

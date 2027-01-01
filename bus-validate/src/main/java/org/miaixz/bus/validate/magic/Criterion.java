@@ -108,19 +108,6 @@ public class Criterion {
     }
 
     /**
-     * Adds a parent validation annotation's properties. This is used for handling meta-annotations where one validation
-     * annotation is composed of others.
-     *
-     * @param criterion The parent validation criterion to add.
-     */
-    public void addParentProperty(Criterion criterion) {
-        if (CollKit.isEmpty(this.list)) {
-            this.list = new ArrayList<>();
-        }
-        this.list.add(criterion);
-    }
-
-    /**
      * Adds a parameter for string interpolation in the error message.
      *
      * @param name  The name of the placeholder in the message template.
@@ -135,6 +122,19 @@ public class Criterion {
             throw new ValidateException("Error message already exists:" + name);
         }
         this.param.put(name, value);
+    }
+
+    /**
+     * Adds a parent validation annotation's properties. This is used for handling meta-annotations where one validation
+     * annotation is composed of others.
+     *
+     * @param criterion The parent validation criterion to add.
+     */
+    public void addParentProperty(Criterion criterion) {
+        if (CollKit.isEmpty(this.list)) {
+            this.list = new ArrayList<>();
+        }
+        this.list.add(criterion);
     }
 
     /**

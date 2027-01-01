@@ -38,22 +38,6 @@ public class NamingRules {
     }
 
     /**
-     * Converts a database table name to a Java class name, applying camel case convention. The first letter of the
-     * resulting class name will be capitalized.
-     *
-     * @param table The database table name (e.g., "user_info").
-     * @return The corresponding Java class name (e.g., "UserInfo").
-     */
-    public static String getClassName(String table) {
-        table = changeToJavaFiled(table, true);
-        StringBuilder sbuilder = new StringBuilder();
-        char[] cs = table.toCharArray();
-        cs[0] -= Normal._32;
-        sbuilder.append(String.valueOf(cs));
-        return sbuilder.toString();
-    }
-
-    /**
      * Converts a database field name to a Java field name, applying camel case convention. If {@code named} is true, it
      * converts underscores to camel case (e.g., "user_name" to "userName"). If {@code named} is false, the field name
      * is returned as is.
@@ -74,6 +58,22 @@ public class NamingRules {
             cs[0] -= Normal._32;
             sbuilder.append(String.valueOf(cs));
         }
+        return sbuilder.toString();
+    }
+
+    /**
+     * Converts a database table name to a Java class name, applying camel case convention. The first letter of the
+     * resulting class name will be capitalized.
+     *
+     * @param table The database table name (e.g., "user_info").
+     * @return The corresponding Java class name (e.g., "UserInfo").
+     */
+    public static String getClassName(String table) {
+        table = changeToJavaFiled(table, true);
+        StringBuilder sbuilder = new StringBuilder();
+        char[] cs = table.toCharArray();
+        cs[0] -= Normal._32;
+        sbuilder.append(String.valueOf(cs));
         return sbuilder.toString();
     }
 

@@ -35,7 +35,7 @@ import org.miaixz.bus.image.metric.net.ApplicationEntityInfo;
 import org.miaixz.bus.image.metric.net.KeycloakClient;
 
 /**
- * Represents the JsonConfiguration type.
+ * Serializes and loads device, application-entity and web-application configurations with extension support.
  *
  * @author Kimi Liu
  */
@@ -64,20 +64,6 @@ public class JsonConfiguration {
     }
 
     /**
-     * Removes the json configuration extension.
-     *
-     * @param ext the ext.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean removeJsonConfigurationExtension(JsonConfigurationExtension ext) {
-        if (!extensions.remove(ext))
-            return false;
-
-        ext.setJsonConfiguration(null);
-        return true;
-    }
-
-    /**
      * Gets the json configuration extension.
      *
      * @param clazz the clazz.
@@ -93,180 +79,20 @@ public class JsonConfiguration {
     }
 
     /**
-     * Writes the to.
+     * Loads the bulkdata descriptors.
      *
-     * @param deviceInfo the device info.
-     * @param gen        the gen.
+     * @param descriptors the descriptors.
+     * @param reader      the reader.
      */
-    public void writeTo(Device deviceInfo, JsonGenerator gen) {
-        JSONWriter writer = new JSONWriter(gen);
-        gen.writeStartObject();
-        gen.write("dicomDeviceName", deviceInfo.getDeviceName());
-        writer.writeNotNullOrDef("dicomDescription", deviceInfo.getDescription(), null);
-        writer.writeNotNullOrDef("dicomManufacturer", deviceInfo.getManufacturer(), null);
-        writer.writeNotNullOrDef("dicomManufacturerModelName", deviceInfo.getManufacturerModelName(), null);
-        writer.writeNotEmpty("dicomSoftwareVersion", deviceInfo.getSoftwareVersions());
-        writer.writeNotNullOrDef("dicomStationName", deviceInfo.getStationName(), null);
-        writer.writeNotEmpty("dicomInstitutionName", deviceInfo.getInstitutionNames());
-        writer.writeNotEmpty("dicomInstitutionDepartmentName", deviceInfo.getInstitutionalDepartmentNames());
-        writer.writeNotEmpty("dicomPrimaryDeviceType", deviceInfo.getPrimaryDeviceTypes());
-        gen.write("dicomInstalled", deviceInfo.isInstalled());
-        gen.write("hasArcDevExt", deviceInfo.getArcDevExt());
-        gen.writeEnd();
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param aetInfo the aet info.
-     * @param gen     the gen.
-     */
-    public void writeTo(ApplicationEntityInfo aetInfo, JsonGenerator gen) {
-        JSONWriter writer = new JSONWriter(gen);
-        gen.writeStartObject();
-        writer.writeNotNullOrDef("dicomDeviceName", aetInfo.getDeviceName(), null);
-        writer.writeNotNullOrDef("dicomAETitle", aetInfo.getAETitle(), null);
-        writer.writeNotEmpty("dcmOtherAETitle", aetInfo.getOtherAETitle());
-        writer.writeNotNullOrDef("dicomDescription", aetInfo.getDescription(), null);
-        gen.write("dicomAssociationInitiator", aetInfo.getAssociationInitiator());
-        gen.write("dicomAssociationAcceptor", aetInfo.getAssociationAcceptor());
-        writer.writeNotEmpty("dicomApplicationCluster", aetInfo.getApplicationClusters());
-        writer.writeNotNull("dicomInstalled", aetInfo.getInstalled());
-        writer.writeNotNullOrDef("hl7ApplicationName", aetInfo.getHl7ApplicationName(), null);
-        writeNotExtendedConns(aetInfo.getConnections(), writer);
-        gen.writeEnd();
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param webapp the webapp.
-     * @param gen    the gen.
-     */
-    public void writeTo(WebApplication webapp, JsonGenerator gen) {
-        writeTo(webapp, gen, webapp.getKeycloakClientID());
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param webapp           the webapp.
-     * @param gen              the gen.
-     * @param keycloakClientID the keycloak client id.
-     */
-    public void writeTo(WebApplication webapp, JsonGenerator gen, String keycloakClientID) {
-        JSONWriter writer = new JSONWriter(gen);
-        gen.writeStartObject();
-        writer.writeNotNullOrDef("dicomDeviceName", webapp.getDeviceName(), null);
-        writer.writeNotNullOrDef("dcmWebAppName", webapp.getApplicationName(), null);
-        writer.writeNotNullOrDef("dicomDescription", webapp.getDescription(), null);
-        writer.writeNotNullOrDef("dcmWebServicePath", webapp.getServicePath(), null);
-        writer.writeNotNullOrDef("dcmKeycloakClientID", keycloakClientID, null);
-        writer.writeNotEmpty("dcmWebServiceClass", webapp.getServiceClasses());
-        writer.writeNotNullOrDef("dicomAETitle", webapp.getAETitle(), null);
-        writer.writeNotEmpty("dicomApplicationCluster", webapp.getApplicationClusters());
-        writer.writeNotEmpty("dcmProperty", webapp.getProperties());
-        writer.writeNotNull("dicomInstalled", webapp.getInstalled());
-        writeNotExtendedConns(webapp.getConnections(), writer);
-        gen.writeEnd();
-    }
-
-    /**
-     * Writes the not extended conns.
-     *
-     * @param connections the connections.
-     * @param writer      the writer.
-     */
-    private void writeNotExtendedConns(List<Connection> connections, JSONWriter writer) {
-        if (!connections.isEmpty()) {
-            writer.writeStartArray("dicomNetworkConnection");
-            for (Connection conn : connections)
-                writeTo(conn, writer, false);
-            writer.writeEnd();
+    public void loadBulkdataDescriptors(Map<String, BasicBulkDataDescriptor> descriptors, JSONReader reader) {
+        reader.next();
+        reader.expect(JsonParser.Event.START_ARRAY);
+        while (reader.next() == JsonParser.Event.START_OBJECT) {
+            BasicBulkDataDescriptor descriptor = new BasicBulkDataDescriptor();
+            loadFrom(descriptor, reader);
+            descriptors.put(descriptor.getBulkDataDescriptorID(), descriptor);
         }
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param hl7AppInfo the hl7 app info.
-     * @param gen        the gen.
-     */
-    public void writeTo(HL7ApplicationInfo hl7AppInfo, JsonGenerator gen) {
-        JSONWriter writer = new JSONWriter(gen);
-        gen.writeStartObject();
-        writer.writeNotNullOrDef("dicomDeviceName", hl7AppInfo.getDeviceName(), null);
-        writer.writeNotNullOrDef("hl7ApplicationName", hl7AppInfo.getHl7ApplicationName(), null);
-        writer.writeNotEmpty("hl7OtherApplicationName", hl7AppInfo.getHl7OtherApplicationName());
-        writer.writeNotNullOrDef("dicomDescription", hl7AppInfo.getDescription(), null);
-        writer.writeNotEmpty("dicomApplicationCluster", hl7AppInfo.getApplicationClusters());
-        writer.writeNotNull("dicomInstalled", hl7AppInfo.getInstalled());
-        writeNotExtendedConns(hl7AppInfo.getConnections(), writer);
-        gen.writeEnd();
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param device   the device.
-     * @param gen      the gen.
-     * @param extended the extended.
-     */
-    public void writeTo(Device device, JsonGenerator gen, boolean extended) {
-        JSONWriter writer = new JSONWriter(gen);
-        writer.writeStartObject();
-        writer.writeNotNullOrDef("dicomDeviceName", device.getDeviceName(), null);
-        writer.writeNotNullOrDef("dicomDescription", device.getDescription(), null);
-        writer.writeNotNullOrDef("dicomDeviceUID", device.getDeviceUID(), null);
-        writer.writeNotNullOrDef("dicomManufacturer", device.getManufacturer(), null);
-        writer.writeNotNullOrDef("dicomManufacturerModelName", device.getManufacturerModelName(), null);
-        writer.writeNotEmpty("dicomSoftwareVersion", device.getSoftwareVersions());
-        writer.writeNotNullOrDef("dicomStationName", device.getStationName(), null);
-        writer.writeNotNullOrDef("dicomDeviceSerialNumber", device.getDeviceSerialNumber(), null);
-        writer.writeNotNullOrDef("dicomIssuerOfPatientID", device.getIssuerOfPatientID(), null);
-        writer.writeNotNullOrDef("dicomIssuerOfAccessionNumber", device.getIssuerOfAccessionNumber(), null);
-        writer.writeNotNullOrDef("dicomOrderPlacerIdentifier", device.getOrderPlacerIdentifier(), null);
-        writer.writeNotNullOrDef("dicomOrderFillerIdentifier", device.getOrderFillerIdentifier(), null);
-        writer.writeNotNullOrDef("dicomIssuerOfAdmissionID", device.getIssuerOfAdmissionID(), null);
-        writer.writeNotNullOrDef("dicomIssuerOfServiceEpisodeID", device.getIssuerOfServiceEpisodeID(), null);
-        writer.writeNotNullOrDef("dicomIssuerOfContainerIdentifier", device.getIssuerOfContainerIdentifier(), null);
-        writer.writeNotNullOrDef("dicomIssuerOfSpecimenIdentifier", device.getIssuerOfSpecimenIdentifier(), null);
-        writer.writeNotEmpty("dicomInstitutionName", device.getInstitutionNames());
-        writer.writeNotEmpty("dicomInstitutionCode", device.getInstitutionCodes());
-        writer.writeNotEmpty("dicomInstitutionAddress", device.getInstitutionAddresses());
-        writer.writeNotEmpty("dicomInstitutionDepartmentName", device.getInstitutionalDepartmentNames());
-        writer.writeNotEmpty("dicomPrimaryDeviceType", device.getPrimaryDeviceTypes());
-        writer.writeNotEmpty("dicomRelatedDeviceReference", device.getRelatedDeviceRefs());
-        writer.writeNotEmpty("dicomAuthorizedNodeCertificateReference", device.getAuthorizedNodeCertificateRefs());
-        writer.writeNotEmpty("dicomThisNodeCertificateReference", device.getThisNodeCertificateRefs());
-        writer.write("dicomVendorData", device.getVendorData().length > 0);
-        writer.write("dicomInstalled", device.isInstalled());
-        writeConnectionsTo(device, writer, extended);
-        writeApplicationAEsTo(device, writer, extended);
-
-        if (extended) {
-            gen.writeStartObject("dcmDevice");
-            writer.writeNotDef("dcmRoleSelectionNegotiationLenient", device.isRoleSelectionNegotiationLenient(), false);
-            writer.writeNotDef("dcmLimitOpenAssociations", device.getLimitOpenAssociations(), 0);
-            writer.writeNotEmpty("dcmLimitAssociationsInitiatedBy", device.getLimitAssociationsInitiatedBy());
-            writer.writeNotNullOrDef("dcmTrustStoreURL", device.getTrustStoreURL(), null);
-            writer.writeNotNullOrDef("dcmTrustStoreType", device.getTrustStoreType(), null);
-            writer.writeNotNullOrDef("dcmTrustStorePin", device.getTrustStorePin(), null);
-            writer.writeNotNullOrDef("dcmTrustStorePinProperty", device.getTrustStorePinProperty(), null);
-            writer.writeNotNullOrDef("dcmKeyStoreURL", device.getKeyStoreURL(), null);
-            writer.writeNotNullOrDef("dcmKeyStoreType", device.getKeyStoreType(), null);
-            writer.writeNotNullOrDef("dcmKeyStorePin", device.getKeyStorePin(), null);
-            writer.writeNotNullOrDef("dcmKeyStorePinProperty", device.getKeyStorePinProperty(), null);
-            writer.writeNotNullOrDef("dcmKeyStoreKeyPin", device.getKeyStoreKeyPin(), null);
-            writer.writeNotNullOrDef("dcmKeyStoreKeyPinProperty", device.getKeyStoreKeyPinProperty(), null);
-            writer.writeNotNullOrDef("dcmTimeZoneOfDevice", device.getTimeZoneOfDevice(), null);
-            writeWebApplicationsTo(device, writer);
-            writeKeycloackClientsTo(device, writer);
-            for (JsonConfigurationExtension ext : extensions)
-                ext.storeTo(device, writer);
-            gen.writeEnd();
-        }
-        gen.writeEnd();
+        reader.expect(JsonParser.Event.END_ARRAY);
     }
 
     /**
@@ -486,91 +312,236 @@ public class JsonConfiguration {
     }
 
     /**
-     * Loads the device extension.
+     * Removes the json configuration extension.
      *
-     * @param device the device.
-     * @param reader the reader.
-     * @param config the config.
+     * @param ext the ext.
      * @return true if the condition is met; otherwise false.
-     * @throws InternalException if the operation cannot be completed.
      */
-    private boolean loadDeviceExtension(Device device, JSONReader reader, ConfigurationDelegate config)
-            throws InternalException {
-        for (JsonConfigurationExtension ext : extensions)
-            if (ext.loadDeviceExtension(device, reader, config))
-                return true;
-        return false;
+    public boolean removeJsonConfigurationExtension(JsonConfigurationExtension ext) {
+        if (!extensions.remove(ext))
+            return false;
+
+        ext.setJsonConfiguration(null);
+        return true;
     }
 
     /**
-     * Writes the connections to.
+     * Writes the bulkdata descriptors.
      *
-     * @param device   the device.
-     * @param writer   the writer.
-     * @param extended the extended.
+     * @param descriptors the descriptors.
+     * @param writer      the writer.
      */
-    private void writeConnectionsTo(Device device, JSONWriter writer, boolean extended) {
-        List<Connection> conns = device.listConnections();
-        if (conns.isEmpty())
+    public void writeBulkdataDescriptors(Map<String, BasicBulkDataDescriptor> descriptors, JSONWriter writer) {
+        if (descriptors.isEmpty())
             return;
 
-        writer.writeStartArray("dicomNetworkConnection");
-        for (Connection conn : conns)
-            writeTo(conn, writer, extended);
+        writer.writeStartArray("dcmBulkDataDescriptor");
+        for (BasicBulkDataDescriptor descriptor : descriptors.values())
+            writeTo(descriptor, writer);
         writer.writeEnd();
     }
 
     /**
      * Writes the to.
      *
-     * @param conn     the conn.
-     * @param writer   the writer.
+     * @param deviceInfo the device info.
+     * @param gen        the gen.
+     */
+    public void writeTo(Device deviceInfo, JsonGenerator gen) {
+        JSONWriter writer = new JSONWriter(gen);
+        gen.writeStartObject();
+        gen.write("dicomDeviceName", deviceInfo.getDeviceName());
+        writer.writeNotNullOrDef("dicomDescription", deviceInfo.getDescription(), null);
+        writer.writeNotNullOrDef("dicomManufacturer", deviceInfo.getManufacturer(), null);
+        writer.writeNotNullOrDef("dicomManufacturerModelName", deviceInfo.getManufacturerModelName(), null);
+        writer.writeNotEmpty("dicomSoftwareVersion", deviceInfo.getSoftwareVersions());
+        writer.writeNotNullOrDef("dicomStationName", deviceInfo.getStationName(), null);
+        writer.writeNotEmpty("dicomInstitutionName", deviceInfo.getInstitutionNames());
+        writer.writeNotEmpty("dicomInstitutionDepartmentName", deviceInfo.getInstitutionalDepartmentNames());
+        writer.writeNotEmpty("dicomPrimaryDeviceType", deviceInfo.getPrimaryDeviceTypes());
+        gen.write("dicomInstalled", deviceInfo.isInstalled());
+        gen.write("hasArcDevExt", deviceInfo.getArcDevExt());
+        gen.writeEnd();
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param aetInfo the aet info.
+     * @param gen     the gen.
+     */
+    public void writeTo(ApplicationEntityInfo aetInfo, JsonGenerator gen) {
+        JSONWriter writer = new JSONWriter(gen);
+        gen.writeStartObject();
+        writer.writeNotNullOrDef("dicomDeviceName", aetInfo.getDeviceName(), null);
+        writer.writeNotNullOrDef("dicomAETitle", aetInfo.getAETitle(), null);
+        writer.writeNotEmpty("dcmOtherAETitle", aetInfo.getOtherAETitle());
+        writer.writeNotNullOrDef("dicomDescription", aetInfo.getDescription(), null);
+        gen.write("dicomAssociationInitiator", aetInfo.getAssociationInitiator());
+        gen.write("dicomAssociationAcceptor", aetInfo.getAssociationAcceptor());
+        writer.writeNotEmpty("dicomApplicationCluster", aetInfo.getApplicationClusters());
+        writer.writeNotNull("dicomInstalled", aetInfo.getInstalled());
+        writer.writeNotNullOrDef("hl7ApplicationName", aetInfo.getHl7ApplicationName(), null);
+        writeNotExtendedConns(aetInfo.getConnections(), writer);
+        gen.writeEnd();
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param webapp the webapp.
+     * @param gen    the gen.
+     */
+    public void writeTo(WebApplication webapp, JsonGenerator gen) {
+        writeTo(webapp, gen, webapp.getKeycloakClientID());
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param webapp           the webapp.
+     * @param gen              the gen.
+     * @param keycloakClientID the keycloak client id.
+     */
+    public void writeTo(WebApplication webapp, JsonGenerator gen, String keycloakClientID) {
+        JSONWriter writer = new JSONWriter(gen);
+        gen.writeStartObject();
+        writer.writeNotNullOrDef("dicomDeviceName", webapp.getDeviceName(), null);
+        writer.writeNotNullOrDef("dcmWebAppName", webapp.getApplicationName(), null);
+        writer.writeNotNullOrDef("dicomDescription", webapp.getDescription(), null);
+        writer.writeNotNullOrDef("dcmWebServicePath", webapp.getServicePath(), null);
+        writer.writeNotNullOrDef("dcmKeycloakClientID", keycloakClientID, null);
+        writer.writeNotEmpty("dcmWebServiceClass", webapp.getServiceClasses());
+        writer.writeNotNullOrDef("dicomAETitle", webapp.getAETitle(), null);
+        writer.writeNotEmpty("dicomApplicationCluster", webapp.getApplicationClusters());
+        writer.writeNotEmpty("dcmProperty", webapp.getProperties());
+        writer.writeNotNull("dicomInstalled", webapp.getInstalled());
+        writeNotExtendedConns(webapp.getConnections(), writer);
+        gen.writeEnd();
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param hl7AppInfo the hl7 app info.
+     * @param gen        the gen.
+     */
+    public void writeTo(HL7ApplicationInfo hl7AppInfo, JsonGenerator gen) {
+        JSONWriter writer = new JSONWriter(gen);
+        gen.writeStartObject();
+        writer.writeNotNullOrDef("dicomDeviceName", hl7AppInfo.getDeviceName(), null);
+        writer.writeNotNullOrDef("hl7ApplicationName", hl7AppInfo.getHl7ApplicationName(), null);
+        writer.writeNotEmpty("hl7OtherApplicationName", hl7AppInfo.getHl7OtherApplicationName());
+        writer.writeNotNullOrDef("dicomDescription", hl7AppInfo.getDescription(), null);
+        writer.writeNotEmpty("dicomApplicationCluster", hl7AppInfo.getApplicationClusters());
+        writer.writeNotNull("dicomInstalled", hl7AppInfo.getInstalled());
+        writeNotExtendedConns(hl7AppInfo.getConnections(), writer);
+        gen.writeEnd();
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param device   the device.
+     * @param gen      the gen.
      * @param extended the extended.
      */
-    private void writeTo(Connection conn, JSONWriter writer, boolean extended) {
+    public void writeTo(Device device, JsonGenerator gen, boolean extended) {
+        JSONWriter writer = new JSONWriter(gen);
         writer.writeStartObject();
-        writer.writeNotNullOrDef("cn", conn.getCommonName(), null);
-        writer.writeNotNullOrDef("dicomHostname", conn.getHostname(), null);
-        writer.writeNotDef("dicomPort", conn.getPort(), Connection.NOT_LISTENING);
-        writer.writeNotEmpty("dicomTLSCipherSuite", conn.getTlsCipherSuites());
-        writer.writeNotNull("dicomInstalled", conn.getInstalled());
+        writer.writeNotNullOrDef("dicomDeviceName", device.getDeviceName(), null);
+        writer.writeNotNullOrDef("dicomDescription", device.getDescription(), null);
+        writer.writeNotNullOrDef("dicomDeviceUID", device.getDeviceUID(), null);
+        writer.writeNotNullOrDef("dicomManufacturer", device.getManufacturer(), null);
+        writer.writeNotNullOrDef("dicomManufacturerModelName", device.getManufacturerModelName(), null);
+        writer.writeNotEmpty("dicomSoftwareVersion", device.getSoftwareVersions());
+        writer.writeNotNullOrDef("dicomStationName", device.getStationName(), null);
+        writer.writeNotNullOrDef("dicomDeviceSerialNumber", device.getDeviceSerialNumber(), null);
+        writer.writeNotNullOrDef("dicomIssuerOfPatientID", device.getIssuerOfPatientID(), null);
+        writer.writeNotNullOrDef("dicomIssuerOfAccessionNumber", device.getIssuerOfAccessionNumber(), null);
+        writer.writeNotNullOrDef("dicomOrderPlacerIdentifier", device.getOrderPlacerIdentifier(), null);
+        writer.writeNotNullOrDef("dicomOrderFillerIdentifier", device.getOrderFillerIdentifier(), null);
+        writer.writeNotNullOrDef("dicomIssuerOfAdmissionID", device.getIssuerOfAdmissionID(), null);
+        writer.writeNotNullOrDef("dicomIssuerOfServiceEpisodeID", device.getIssuerOfServiceEpisodeID(), null);
+        writer.writeNotNullOrDef("dicomIssuerOfContainerIdentifier", device.getIssuerOfContainerIdentifier(), null);
+        writer.writeNotNullOrDef("dicomIssuerOfSpecimenIdentifier", device.getIssuerOfSpecimenIdentifier(), null);
+        writer.writeNotEmpty("dicomInstitutionName", device.getInstitutionNames());
+        writer.writeNotEmpty("dicomInstitutionCode", device.getInstitutionCodes());
+        writer.writeNotEmpty("dicomInstitutionAddress", device.getInstitutionAddresses());
+        writer.writeNotEmpty("dicomInstitutionDepartmentName", device.getInstitutionalDepartmentNames());
+        writer.writeNotEmpty("dicomPrimaryDeviceType", device.getPrimaryDeviceTypes());
+        writer.writeNotEmpty("dicomRelatedDeviceReference", device.getRelatedDeviceRefs());
+        writer.writeNotEmpty("dicomAuthorizedNodeCertificateReference", device.getAuthorizedNodeCertificateRefs());
+        writer.writeNotEmpty("dicomThisNodeCertificateReference", device.getThisNodeCertificateRefs());
+        writer.write("dicomVendorData", device.getVendorData().length > 0);
+        writer.write("dicomInstalled", device.isInstalled());
+        writeConnectionsTo(device, writer, extended);
+        writeApplicationAEsTo(device, writer, extended);
+
         if (extended) {
-            writer.writeStartObject("dcmNetworkConnection");
-            writer.writeNotNullOrDef("dcmProtocol", conn.getProtocol(), Connection.Protocol.DICOM);
-            writer.writeNotNullOrDef("dcmHTTPProxy", conn.getHttpProxy(), null);
-            writer.writeNotEmpty("dcmBlacklistedHostname", conn.getBlacklist());
-            writer.writeNotDef("dcmTCPBacklog", conn.getBacklog(), Connection.DEF_BACKLOG);
-            writer.writeNotDef("dcmTCPConnectTimeout", conn.getConnectTimeout(), Connection.NO_TIMEOUT);
-            writer.writeNotDef("dcmAARQTimeout", conn.getRequestTimeout(), Connection.NO_TIMEOUT);
-            writer.writeNotDef("dcmAAACTimeout", conn.getAcceptTimeout(), Connection.NO_TIMEOUT);
-            writer.writeNotDef("dcmARRPTimeout", conn.getReleaseTimeout(), Connection.NO_TIMEOUT);
-            writer.writeNotDef("dcmSendTimeout", conn.getSendTimeout(), Connection.NO_TIMEOUT);
-            writer.writeNotDef("dcmStoreTimeout", conn.getStoreTimeout(), Connection.NO_TIMEOUT);
-            writer.writeNotDef("dcmResponseTimeout", conn.getResponseTimeout(), Connection.NO_TIMEOUT);
-            writer.writeNotDef("dcmRetrieveTimeout", conn.getRetrieveTimeout(), Connection.NO_TIMEOUT);
-            writer.writeNotDef("dcmRetrieveTimeoutTotal", conn.isRetrieveTimeoutTotal(), false);
-            writer.writeNotDef("dcmIdleTimeout", conn.getIdleTimeout(), Connection.NO_TIMEOUT);
-            writer.writeNotDef("dcmAATimeout", conn.getAbortTimeout(), Connection.DEF_ABORT_TIMEOUT);
-            writer.writeNotDef("dcmTCPCloseDelay", conn.getSocketCloseDelay(), Connection.DEF_SOCKETDELAY);
-            writer.writeNotDef("dcmTCPSendBufferSize", conn.getSendBufferSize(), Connection.DEF_BUFFERSIZE);
-            writer.writeNotDef("dcmTCPReceiveBufferSize", conn.getReceiveBufferSize(), Connection.DEF_BUFFERSIZE);
-            writer.writeNotDef("dcmTCPNoDelay", conn.isTcpNoDelay(), true);
-            writer.writeNotNullOrDef("dcmBindAddress", conn.getBindAddress(), null);
-            writer.writeNotNullOrDef("dcmClientBindAddress", conn.getClientBindAddress(), null);
-            writer.writeNotDef("dcmSendPDULength", conn.getSendPDULength(), Connection.DEF_MAX_PDU_LENGTH);
-            writer.writeNotDef("dcmReceivePDULength", conn.getReceivePDULength(), Connection.DEF_MAX_PDU_LENGTH);
-            writer.writeNotDef("dcmMaxOpsPerformed", conn.getMaxOpsPerformed(), Connection.SYNCHRONOUS_MODE);
-            writer.writeNotDef("dcmMaxOpsInvoked", conn.getMaxOpsInvoked(), Connection.SYNCHRONOUS_MODE);
-            writer.writeNotDef("dcmPackPDV", conn.isPackPDV(), true);
-            writer.writeNotEmpty("dcmTLSProtocol", conn.getTlsProtocols(), Connection.DEFAULT_TLS_PROTOCOLS);
-            writer.writeNotDef("dcmTLSNeedClientAuth", conn.isTlsNeedClientAuth(), true);
-            writer.writeNotNullOrDef(
-                    "dcmTLSEndpointIdentificationAlgorithm",
-                    conn.getTlsEndpointIdentificationAlgorithm(),
-                    null);
-            writer.writeEnd();
+            gen.writeStartObject("dcmDevice");
+            writer.writeNotDef("dcmRoleSelectionNegotiationLenient", device.isRoleSelectionNegotiationLenient(), false);
+            writer.writeNotDef("dcmLimitOpenAssociations", device.getLimitOpenAssociations(), 0);
+            writer.writeNotEmpty("dcmLimitAssociationsInitiatedBy", device.getLimitAssociationsInitiatedBy());
+            writer.writeNotNullOrDef("dcmTrustStoreURL", device.getTrustStoreURL(), null);
+            writer.writeNotNullOrDef("dcmTrustStoreType", device.getTrustStoreType(), null);
+            writer.writeNotNullOrDef("dcmTrustStorePin", device.getTrustStorePin(), null);
+            writer.writeNotNullOrDef("dcmTrustStorePinProperty", device.getTrustStorePinProperty(), null);
+            writer.writeNotNullOrDef("dcmKeyStoreURL", device.getKeyStoreURL(), null);
+            writer.writeNotNullOrDef("dcmKeyStoreType", device.getKeyStoreType(), null);
+            writer.writeNotNullOrDef("dcmKeyStorePin", device.getKeyStorePin(), null);
+            writer.writeNotNullOrDef("dcmKeyStorePinProperty", device.getKeyStorePinProperty(), null);
+            writer.writeNotNullOrDef("dcmKeyStoreKeyPin", device.getKeyStoreKeyPin(), null);
+            writer.writeNotNullOrDef("dcmKeyStoreKeyPinProperty", device.getKeyStoreKeyPinProperty(), null);
+            writer.writeNotNullOrDef("dcmTimeZoneOfDevice", device.getTimeZoneOfDevice(), null);
+            writeWebApplicationsTo(device, writer);
+            writeKeycloackClientsTo(device, writer);
+            for (JsonConfigurationExtension ext : extensions)
+                ext.storeTo(device, writer);
+            gen.writeEnd();
         }
-        writer.writeEnd();
+        gen.writeEnd();
+    }
+
+    /**
+     * Loads the application entities.
+     *
+     * @param device the device.
+     * @param reader the reader.
+     * @param config the config.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    private void loadApplicationEntities(Device device, JSONReader reader, ConfigurationDelegate config)
+            throws InternalException {
+        reader.next();
+        reader.expect(JsonParser.Event.START_ARRAY);
+        while (reader.next() == JsonParser.Event.START_OBJECT) {
+            ApplicationEntity ae = new ApplicationEntity();
+            loadFrom(ae, reader, device, config);
+            device.addApplicationEntity(ae);
+        }
+        reader.expect(JsonParser.Event.END_ARRAY);
+    }
+
+    /**
+     * Loads the application entity extension.
+     *
+     * @param device the device.
+     * @param ae     the ae.
+     * @param reader the reader.
+     * @param config the config.
+     * @return true if the condition is met; otherwise false.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    private boolean loadApplicationEntityExtension(
+            Device device,
+            ApplicationEntity ae,
+            JSONReader reader,
+            ConfigurationDelegate config) throws InternalException {
+        for (JsonConfigurationExtension ext : extensions)
+            if (ext.loadApplicationEntityExtension(device, ae, reader, config))
+                return true;
+        return false;
     }
 
     /**
@@ -588,6 +559,23 @@ public class JsonConfiguration {
             device.addConnection(conn);
         }
         reader.expect(JsonParser.Event.END_ARRAY);
+    }
+
+    /**
+     * Loads the device extension.
+     *
+     * @param device the device.
+     * @param reader the reader.
+     * @param config the config.
+     * @return true if the condition is met; otherwise false.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    private boolean loadDeviceExtension(Device device, JSONReader reader, ConfigurationDelegate config)
+            throws InternalException {
+        for (JsonConfigurationExtension ext : extensions)
+            if (ext.loadDeviceExtension(device, reader, config))
+                return true;
+        return false;
     }
 
     /**
@@ -756,87 +744,6 @@ public class JsonConfiguration {
     }
 
     /**
-     * Writes the application a es to.
-     *
-     * @param device   the device.
-     * @param writer   the writer.
-     * @param extended the extended.
-     */
-    private void writeApplicationAEsTo(Device device, JSONWriter writer, boolean extended) {
-        Collection<ApplicationEntity> aes = device.getApplicationEntities();
-        if (aes.isEmpty())
-            return;
-
-        List<Connection> conns = device.listConnections();
-        writer.writeStartArray("dicomNetworkAE");
-        for (ApplicationEntity ae : aes)
-            writeTo(ae, conns, writer, extended);
-        writer.writeEnd();
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param ae       the ae.
-     * @param conns    the conns.
-     * @param writer   the writer.
-     * @param extended the extended.
-     */
-    private void writeTo(ApplicationEntity ae, List<Connection> conns, JSONWriter writer, boolean extended) {
-        writer.writeStartObject();
-        writer.writeNotNullOrDef("dicomAETitle", ae.getAETitle(), null);
-        writer.writeNotNullOrDef("dicomDescription", ae.getDescription(), null);
-        writer.writeNotEmpty("dicomApplicationCluster", ae.getApplicationClusters());
-        writer.writeNotEmpty("dicomPreferredCallingAETitle", ae.getPreferredCallingAETitles());
-        writer.writeNotEmpty("dicomPreferredCalledAETitle", ae.getPreferredCalledAETitles());
-        writer.write("dicomAssociationInitiator", ae.isAssociationInitiator());
-        writer.write("dicomAssociationAcceptor", ae.isAssociationAcceptor());
-        writer.writeConnRefs(conns, ae.getConnections());
-        writer.writeNotEmpty("dicomSupportedCharacterSet", ae.getSupportedCharacterSets());
-        writer.writeNotNull("dicomInstalled", ae.getInstalled());
-        writeTransferCapabilitiesTo(ae, writer, extended);
-        if (extended) {
-            writer.writeStartObject("dcmNetworkAE");
-            writer.writeNotNull("dcmRoleSelectionNegotiationLenient", ae.getRoleSelectionNegotiationLenient());
-            writer.writeNotEmpty("dcmPreferredTransferSyntax", ae.getPreferredTransferSyntaxes());
-            writer.writeNotEmpty("dcmAcceptedCallingAETitle", ae.getAcceptedCallingAETitles());
-            writer.writeNotEmpty("dcmOtherAETitle", ae.getOtherAETitles());
-            writer.writeNotEmpty("dcmNoAsyncModeCalledAETitle", ae.getNoAsyncModeCalledAETitles());
-            writer.writeNotEmpty("dcmMasqueradeCallingAETitle", ae.getMasqueradeCallingAETitles());
-            writer.writeNotEmpty("dcmMasqueradeCalledAETitle", ae.getMasqueradeCalledAETitles());
-            writer.writeNotNullOrDef(
-                    "dcmShareTransferCapabilitiesFromAETitle",
-                    ae.getShareTransferCapabilitiesFromAETitle(),
-                    null);
-            writer.writeNotNullOrDef("hl7ApplicationName", ae.getHl7ApplicationName(), null);
-            for (JsonConfigurationExtension ext : extensions)
-                ext.storeTo(ae, writer);
-            writer.writeEnd();
-        }
-        writer.writeEnd();
-    }
-
-    /**
-     * Loads the application entities.
-     *
-     * @param device the device.
-     * @param reader the reader.
-     * @param config the config.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    private void loadApplicationEntities(Device device, JSONReader reader, ConfigurationDelegate config)
-            throws InternalException {
-        reader.next();
-        reader.expect(JsonParser.Event.START_ARRAY);
-        while (reader.next() == JsonParser.Event.START_OBJECT) {
-            ApplicationEntity ae = new ApplicationEntity();
-            loadFrom(ae, reader, device, config);
-            device.addApplicationEntity(ae);
-        }
-        reader.expect(JsonParser.Event.END_ARRAY);
-    }
-
-    /**
      * Loads the from.
      *
      * @param ae     the ae.
@@ -950,96 +857,6 @@ public class JsonConfiguration {
     }
 
     /**
-     * Loads the application entity extension.
-     *
-     * @param device the device.
-     * @param ae     the ae.
-     * @param reader the reader.
-     * @param config the config.
-     * @return true if the condition is met; otherwise false.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    private boolean loadApplicationEntityExtension(
-            Device device,
-            ApplicationEntity ae,
-            JSONReader reader,
-            ConfigurationDelegate config) throws InternalException {
-        for (JsonConfigurationExtension ext : extensions)
-            if (ext.loadApplicationEntityExtension(device, ae, reader, config))
-                return true;
-        return false;
-    }
-
-    /**
-     * Writes the transfer capabilities to.
-     *
-     * @param ae       the ae.
-     * @param writer   the writer.
-     * @param extended the extended.
-     */
-    private void writeTransferCapabilitiesTo(ApplicationEntity ae, JSONWriter writer, boolean extended) {
-        writer.writeStartArray("dicomTransferCapability");
-        for (TransferCapability tc : ae.getTransferCapabilities())
-            writeTo(tc, writer, extended);
-        writer.writeEnd();
-
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param tc       the tc.
-     * @param writer   the writer.
-     * @param extended the extended.
-     */
-    private void writeTo(TransferCapability tc, JSONWriter writer, boolean extended) {
-        writer.writeStartObject();
-        writer.writeNotNullOrDef("cn", tc.getCommonName(), null);
-        writer.writeNotNullOrDef("dicomSOPClass", tc.getSopClass(), null);
-        writer.writeNotNullOrDef("dicomTransferRole", tc.getRole().toString(), null);
-        writer.writeNotEmpty("dicomTransferSyntax", tc.getTransferSyntaxes());
-        if (extended) {
-            EnumSet<QueryOption> queryOpts = tc.getQueryOptions();
-            StorageOptions storageOpts = tc.getStorageOptions();
-            String[] preferredTransferSyntaxes = tc.getPreferredTransferSyntaxes();
-            if (queryOpts != null || storageOpts != null || preferredTransferSyntaxes.length > 0) {
-                writer.writeStartObject("dcmTransferCapability");
-                writer.writeNotEmpty("dcmPreferredTransferSyntax", preferredTransferSyntaxes);
-                if (queryOpts != null) {
-                    writer.writeNotDef("dcmRelationalQueries", queryOpts.contains(QueryOption.RELATIONAL), false);
-                    writer.writeNotDef("dcmCombinedDateTimeMatching", queryOpts.contains(QueryOption.DATETIME), false);
-                    writer.writeNotDef("dcmFuzzySemanticMatching", queryOpts.contains(QueryOption.FUZZY), false);
-                    writer.writeNotDef("dcmTimezoneQueryAdjustment", queryOpts.contains(QueryOption.TIMEZONE), false);
-                }
-                if (storageOpts != null) {
-                    writer.write("dcmStorageConformance", storageOpts.getLevelOfSupport().ordinal());
-                    writer.write("dcmDigitalSignatureSupport", storageOpts.getDigitalSignatureSupport().ordinal());
-                    writer.write("dcmDataElementCoercion", storageOpts.getElementCoercion().ordinal());
-                }
-                writer.writeEnd();
-            }
-        }
-        writer.writeEnd();
-    }
-
-    /**
-     * Loads the transfer capabilities.
-     *
-     * @param ae     the ae.
-     * @param reader the reader.
-     */
-    private void loadTransferCapabilities(ApplicationEntity ae, JSONReader reader) {
-        reader.next();
-        reader.expect(JsonParser.Event.START_ARRAY);
-        while (reader.next() == JsonParser.Event.START_OBJECT) {
-            TransferCapability tc = new TransferCapability();
-            loadFrom(tc, reader);
-            ae.addTransferCapability(tc);
-        }
-        reader.expect(JsonParser.Event.END_ARRAY);
-    }
-
-    /**
      * Loads the from.
      *
      * @param tc     the tc.
@@ -1144,63 +961,6 @@ public class JsonConfiguration {
     }
 
     /**
-     * Writes the web applications to.
-     *
-     * @param device the device.
-     * @param writer the writer.
-     */
-    private void writeWebApplicationsTo(Device device, JSONWriter writer) {
-        Collection<WebApplication> webapps = device.getWebApplications();
-        if (webapps.isEmpty())
-            return;
-
-        List<Connection> conns = device.listConnections();
-        writer.writeStartArray("dcmWebApp");
-        for (WebApplication webapp : webapps)
-            writeTo(webapp, conns, writer);
-        writer.writeEnd();
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param webapp the webapp.
-     * @param conns  the conns.
-     * @param writer the writer.
-     */
-    private void writeTo(WebApplication webapp, List<Connection> conns, JSONWriter writer) {
-        writer.writeStartObject();
-        writer.writeNotNullOrDef("dcmWebAppName", webapp.getApplicationName(), null);
-        writer.writeNotNullOrDef("dicomDescription", webapp.getDescription(), null);
-        writer.writeNotNullOrDef("dcmWebServicePath", webapp.getServicePath(), null);
-        writer.writeNotNullOrDef("dcmKeycloakClientID", webapp.getKeycloakClientID(), null);
-        writer.writeNotEmpty("dcmWebServiceClass", webapp.getServiceClasses());
-        writer.writeNotNullOrDef("dicomAETitle", webapp.getAETitle(), null);
-        writer.writeNotEmpty("dicomApplicationCluster", webapp.getApplicationClusters());
-        writer.writeNotEmpty("dcmProperty", webapp.getProperties());
-        writer.writeConnRefs(conns, webapp.getConnections());
-        writer.writeNotNull("dicomInstalled", webapp.getInstalled());
-        writer.writeEnd();
-    }
-
-    /**
-     * Loads the web applications.
-     *
-     * @param device the device.
-     * @param reader the reader.
-     */
-    private void loadWebApplications(Device device, JSONReader reader) {
-        reader.next();
-        reader.expect(JsonParser.Event.START_ARRAY);
-        while (reader.next() == JsonParser.Event.START_OBJECT) {
-            WebApplication webapp = new WebApplication();
-            loadFrom(webapp, reader, device);
-            device.addWebApplication(webapp);
-        }
-        reader.expect(JsonParser.Event.END_ARRAY);
-    }
-
-    /**
      * Loads the from.
      *
      * @param webapp the webapp.
@@ -1262,51 +1022,6 @@ public class JsonConfiguration {
     }
 
     /**
-     * Writes the keycloack clients to.
-     *
-     * @param device the device.
-     * @param writer the writer.
-     */
-    private void writeKeycloackClientsTo(Device device, JSONWriter writer) {
-        Collection<KeycloakClient> clients = device.getKeycloakClients();
-        if (clients.isEmpty())
-            return;
-
-        writer.writeStartArray("dcmKeycloakClient");
-        for (KeycloakClient client : clients) {
-            writer.writeStartObject();
-            writer.writeNotNullOrDef("dcmKeycloakClientID", client.getKeycloakClientID(), null);
-            writer.writeNotNullOrDef("dcmURI", client.getKeycloakServerURL(), null);
-            writer.writeNotNullOrDef("dcmKeycloakRealm", client.getKeycloakRealm(), null);
-            writer.writeNotNullOrDef("dcmKeycloakGrantType", client.getKeycloakGrantType(), null);
-            writer.writeNotNullOrDef("dcmKeycloakClientSecret", client.getKeycloakClientSecret(), null);
-            writer.writeNotDef("dcmTLSAllowAnyHostname", client.isTLSAllowAnyHostname(), false);
-            writer.writeNotDef("dcmTLSDisableTrustManager", client.isTLSDisableTrustManager(), false);
-            writer.writeNotNullOrDef("uid", client.getUserID(), null);
-            writer.writeNotNullOrDef("userPassword", client.getPassword(), null);
-            writer.writeEnd();
-        }
-        writer.writeEnd();
-    }
-
-    /**
-     * Loads the keycloak clients.
-     *
-     * @param device the device.
-     * @param reader the reader.
-     */
-    private void loadKeycloakClients(Device device, JSONReader reader) {
-        reader.next();
-        reader.expect(JsonParser.Event.START_ARRAY);
-        while (reader.next() == JsonParser.Event.START_OBJECT) {
-            KeycloakClient client = new KeycloakClient();
-            loadFrom(client, reader);
-            device.addKeycloakClient(client);
-        }
-        reader.expect(JsonParser.Event.END_ARRAY);
-    }
-
-    /**
      * Loads the from.
      *
      * @param client the client.
@@ -1361,54 +1076,6 @@ public class JsonConfiguration {
     }
 
     /**
-     * Writes the bulkdata descriptors.
-     *
-     * @param descriptors the descriptors.
-     * @param writer      the writer.
-     */
-    public void writeBulkdataDescriptors(Map<String, BasicBulkDataDescriptor> descriptors, JSONWriter writer) {
-        if (descriptors.isEmpty())
-            return;
-
-        writer.writeStartArray("dcmBulkDataDescriptor");
-        for (BasicBulkDataDescriptor descriptor : descriptors.values())
-            writeTo(descriptor, writer);
-        writer.writeEnd();
-    }
-
-    /**
-     * Writes the to.
-     *
-     * @param descriptor the descriptor.
-     * @param writer     the writer.
-     */
-    private void writeTo(BasicBulkDataDescriptor descriptor, JSONWriter writer) {
-        writer.writeStartObject();
-        writer.writeNotNullOrDef("dcmBulkDataDescriptorID", descriptor.getBulkDataDescriptorID(), null);
-        writer.writeNotDef("dcmBulkDataExcludeDefaults", descriptor.isExcludeDefaults(), false);
-        writer.writeNotEmpty("dcmAttributeSelector", descriptor.getAttributeSelectors());
-        writer.writeNotEmpty("dcmBulkDataVRLengthThreshold", descriptor.getLengthsThresholdsAsStrings());
-        writer.writeEnd();
-    }
-
-    /**
-     * Loads the bulkdata descriptors.
-     *
-     * @param descriptors the descriptors.
-     * @param reader      the reader.
-     */
-    public void loadBulkdataDescriptors(Map<String, BasicBulkDataDescriptor> descriptors, JSONReader reader) {
-        reader.next();
-        reader.expect(JsonParser.Event.START_ARRAY);
-        while (reader.next() == JsonParser.Event.START_OBJECT) {
-            BasicBulkDataDescriptor descriptor = new BasicBulkDataDescriptor();
-            loadFrom(descriptor, reader);
-            descriptors.put(descriptor.getBulkDataDescriptorID(), descriptor);
-        }
-        reader.expect(JsonParser.Event.END_ARRAY);
-    }
-
-    /**
      * Loads the from.
      *
      * @param descriptor the descriptor.
@@ -1440,6 +1107,339 @@ public class JsonConfiguration {
         reader.expect(JsonParser.Event.END_OBJECT);
         if (descriptor.getBulkDataDescriptorID() == null)
             throw new JsonParsingException("Missing property: dcmBulkDataDescriptorID", reader.getLocation());
+    }
+
+    /**
+     * Loads the keycloak clients.
+     *
+     * @param device the device.
+     * @param reader the reader.
+     */
+    private void loadKeycloakClients(Device device, JSONReader reader) {
+        reader.next();
+        reader.expect(JsonParser.Event.START_ARRAY);
+        while (reader.next() == JsonParser.Event.START_OBJECT) {
+            KeycloakClient client = new KeycloakClient();
+            loadFrom(client, reader);
+            device.addKeycloakClient(client);
+        }
+        reader.expect(JsonParser.Event.END_ARRAY);
+    }
+
+    /**
+     * Loads the transfer capabilities.
+     *
+     * @param ae     the ae.
+     * @param reader the reader.
+     */
+    private void loadTransferCapabilities(ApplicationEntity ae, JSONReader reader) {
+        reader.next();
+        reader.expect(JsonParser.Event.START_ARRAY);
+        while (reader.next() == JsonParser.Event.START_OBJECT) {
+            TransferCapability tc = new TransferCapability();
+            loadFrom(tc, reader);
+            ae.addTransferCapability(tc);
+        }
+        reader.expect(JsonParser.Event.END_ARRAY);
+    }
+
+    /**
+     * Loads the web applications.
+     *
+     * @param device the device.
+     * @param reader the reader.
+     */
+    private void loadWebApplications(Device device, JSONReader reader) {
+        reader.next();
+        reader.expect(JsonParser.Event.START_ARRAY);
+        while (reader.next() == JsonParser.Event.START_OBJECT) {
+            WebApplication webapp = new WebApplication();
+            loadFrom(webapp, reader, device);
+            device.addWebApplication(webapp);
+        }
+        reader.expect(JsonParser.Event.END_ARRAY);
+    }
+
+    /**
+     * Writes the application a es to.
+     *
+     * @param device   the device.
+     * @param writer   the writer.
+     * @param extended the extended.
+     */
+    private void writeApplicationAEsTo(Device device, JSONWriter writer, boolean extended) {
+        Collection<ApplicationEntity> aes = device.getApplicationEntities();
+        if (aes.isEmpty())
+            return;
+
+        List<Connection> conns = device.listConnections();
+        writer.writeStartArray("dicomNetworkAE");
+        for (ApplicationEntity ae : aes)
+            writeTo(ae, conns, writer, extended);
+        writer.writeEnd();
+    }
+
+    /**
+     * Writes the connections to.
+     *
+     * @param device   the device.
+     * @param writer   the writer.
+     * @param extended the extended.
+     */
+    private void writeConnectionsTo(Device device, JSONWriter writer, boolean extended) {
+        List<Connection> conns = device.listConnections();
+        if (conns.isEmpty())
+            return;
+
+        writer.writeStartArray("dicomNetworkConnection");
+        for (Connection conn : conns)
+            writeTo(conn, writer, extended);
+        writer.writeEnd();
+    }
+
+    /**
+     * Writes the keycloack clients to.
+     *
+     * @param device the device.
+     * @param writer the writer.
+     */
+    private void writeKeycloackClientsTo(Device device, JSONWriter writer) {
+        Collection<KeycloakClient> clients = device.getKeycloakClients();
+        if (clients.isEmpty())
+            return;
+
+        writer.writeStartArray("dcmKeycloakClient");
+        for (KeycloakClient client : clients) {
+            writer.writeStartObject();
+            writer.writeNotNullOrDef("dcmKeycloakClientID", client.getKeycloakClientID(), null);
+            writer.writeNotNullOrDef("dcmURI", client.getKeycloakServerURL(), null);
+            writer.writeNotNullOrDef("dcmKeycloakRealm", client.getKeycloakRealm(), null);
+            writer.writeNotNullOrDef("dcmKeycloakGrantType", client.getKeycloakGrantType(), null);
+            writer.writeNotNullOrDef("dcmKeycloakClientSecret", client.getKeycloakClientSecret(), null);
+            writer.writeNotDef("dcmTLSAllowAnyHostname", client.isTLSAllowAnyHostname(), false);
+            writer.writeNotDef("dcmTLSDisableTrustManager", client.isTLSDisableTrustManager(), false);
+            writer.writeNotNullOrDef("uid", client.getUserID(), null);
+            writer.writeNotNullOrDef("userPassword", client.getPassword(), null);
+            writer.writeEnd();
+        }
+        writer.writeEnd();
+    }
+
+    /**
+     * Writes the not extended conns.
+     *
+     * @param connections the connections.
+     * @param writer      the writer.
+     */
+    private void writeNotExtendedConns(List<Connection> connections, JSONWriter writer) {
+        if (!connections.isEmpty()) {
+            writer.writeStartArray("dicomNetworkConnection");
+            for (Connection conn : connections)
+                writeTo(conn, writer, false);
+            writer.writeEnd();
+        }
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param conn     the conn.
+     * @param writer   the writer.
+     * @param extended the extended.
+     */
+    private void writeTo(Connection conn, JSONWriter writer, boolean extended) {
+        writer.writeStartObject();
+        writer.writeNotNullOrDef("cn", conn.getCommonName(), null);
+        writer.writeNotNullOrDef("dicomHostname", conn.getHostname(), null);
+        writer.writeNotDef("dicomPort", conn.getPort(), Connection.NOT_LISTENING);
+        writer.writeNotEmpty("dicomTLSCipherSuite", conn.getTlsCipherSuites());
+        writer.writeNotNull("dicomInstalled", conn.getInstalled());
+        if (extended) {
+            writer.writeStartObject("dcmNetworkConnection");
+            writer.writeNotNullOrDef("dcmProtocol", conn.getProtocol(), Connection.Protocol.DICOM);
+            writer.writeNotNullOrDef("dcmHTTPProxy", conn.getHttpProxy(), null);
+            writer.writeNotEmpty("dcmBlacklistedHostname", conn.getBlacklist());
+            writer.writeNotDef("dcmTCPBacklog", conn.getBacklog(), Connection.DEF_BACKLOG);
+            writer.writeNotDef("dcmTCPConnectTimeout", conn.getConnectTimeout(), Connection.NO_TIMEOUT);
+            writer.writeNotDef("dcmAARQTimeout", conn.getRequestTimeout(), Connection.NO_TIMEOUT);
+            writer.writeNotDef("dcmAAACTimeout", conn.getAcceptTimeout(), Connection.NO_TIMEOUT);
+            writer.writeNotDef("dcmARRPTimeout", conn.getReleaseTimeout(), Connection.NO_TIMEOUT);
+            writer.writeNotDef("dcmSendTimeout", conn.getSendTimeout(), Connection.NO_TIMEOUT);
+            writer.writeNotDef("dcmStoreTimeout", conn.getStoreTimeout(), Connection.NO_TIMEOUT);
+            writer.writeNotDef("dcmResponseTimeout", conn.getResponseTimeout(), Connection.NO_TIMEOUT);
+            writer.writeNotDef("dcmRetrieveTimeout", conn.getRetrieveTimeout(), Connection.NO_TIMEOUT);
+            writer.writeNotDef("dcmRetrieveTimeoutTotal", conn.isRetrieveTimeoutTotal(), false);
+            writer.writeNotDef("dcmIdleTimeout", conn.getIdleTimeout(), Connection.NO_TIMEOUT);
+            writer.writeNotDef("dcmAATimeout", conn.getAbortTimeout(), Connection.DEF_ABORT_TIMEOUT);
+            writer.writeNotDef("dcmTCPCloseDelay", conn.getSocketCloseDelay(), Connection.DEF_SOCKETDELAY);
+            writer.writeNotDef("dcmTCPSendBufferSize", conn.getSendBufferSize(), Connection.DEF_BUFFERSIZE);
+            writer.writeNotDef("dcmTCPReceiveBufferSize", conn.getReceiveBufferSize(), Connection.DEF_BUFFERSIZE);
+            writer.writeNotDef("dcmTCPNoDelay", conn.isTcpNoDelay(), true);
+            writer.writeNotNullOrDef("dcmBindAddress", conn.getBindAddress(), null);
+            writer.writeNotNullOrDef("dcmClientBindAddress", conn.getClientBindAddress(), null);
+            writer.writeNotDef("dcmSendPDULength", conn.getSendPDULength(), Connection.DEF_MAX_PDU_LENGTH);
+            writer.writeNotDef("dcmReceivePDULength", conn.getReceivePDULength(), Connection.DEF_MAX_PDU_LENGTH);
+            writer.writeNotDef("dcmMaxOpsPerformed", conn.getMaxOpsPerformed(), Connection.SYNCHRONOUS_MODE);
+            writer.writeNotDef("dcmMaxOpsInvoked", conn.getMaxOpsInvoked(), Connection.SYNCHRONOUS_MODE);
+            writer.writeNotDef("dcmPackPDV", conn.isPackPDV(), true);
+            writer.writeNotEmpty("dcmTLSProtocol", conn.getTlsProtocols(), Connection.DEFAULT_TLS_PROTOCOLS);
+            writer.writeNotDef("dcmTLSNeedClientAuth", conn.isTlsNeedClientAuth(), true);
+            writer.writeNotNullOrDef(
+                    "dcmTLSEndpointIdentificationAlgorithm",
+                    conn.getTlsEndpointIdentificationAlgorithm(),
+                    null);
+            writer.writeEnd();
+        }
+        writer.writeEnd();
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param ae       the ae.
+     * @param conns    the conns.
+     * @param writer   the writer.
+     * @param extended the extended.
+     */
+    private void writeTo(ApplicationEntity ae, List<Connection> conns, JSONWriter writer, boolean extended) {
+        writer.writeStartObject();
+        writer.writeNotNullOrDef("dicomAETitle", ae.getAETitle(), null);
+        writer.writeNotNullOrDef("dicomDescription", ae.getDescription(), null);
+        writer.writeNotEmpty("dicomApplicationCluster", ae.getApplicationClusters());
+        writer.writeNotEmpty("dicomPreferredCallingAETitle", ae.getPreferredCallingAETitles());
+        writer.writeNotEmpty("dicomPreferredCalledAETitle", ae.getPreferredCalledAETitles());
+        writer.write("dicomAssociationInitiator", ae.isAssociationInitiator());
+        writer.write("dicomAssociationAcceptor", ae.isAssociationAcceptor());
+        writer.writeConnRefs(conns, ae.getConnections());
+        writer.writeNotEmpty("dicomSupportedCharacterSet", ae.getSupportedCharacterSets());
+        writer.writeNotNull("dicomInstalled", ae.getInstalled());
+        writeTransferCapabilitiesTo(ae, writer, extended);
+        if (extended) {
+            writer.writeStartObject("dcmNetworkAE");
+            writer.writeNotNull("dcmRoleSelectionNegotiationLenient", ae.getRoleSelectionNegotiationLenient());
+            writer.writeNotEmpty("dcmPreferredTransferSyntax", ae.getPreferredTransferSyntaxes());
+            writer.writeNotEmpty("dcmAcceptedCallingAETitle", ae.getAcceptedCallingAETitles());
+            writer.writeNotEmpty("dcmOtherAETitle", ae.getOtherAETitles());
+            writer.writeNotEmpty("dcmNoAsyncModeCalledAETitle", ae.getNoAsyncModeCalledAETitles());
+            writer.writeNotEmpty("dcmMasqueradeCallingAETitle", ae.getMasqueradeCallingAETitles());
+            writer.writeNotEmpty("dcmMasqueradeCalledAETitle", ae.getMasqueradeCalledAETitles());
+            writer.writeNotNullOrDef(
+                    "dcmShareTransferCapabilitiesFromAETitle",
+                    ae.getShareTransferCapabilitiesFromAETitle(),
+                    null);
+            writer.writeNotNullOrDef("hl7ApplicationName", ae.getHl7ApplicationName(), null);
+            for (JsonConfigurationExtension ext : extensions)
+                ext.storeTo(ae, writer);
+            writer.writeEnd();
+        }
+        writer.writeEnd();
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param tc       the tc.
+     * @param writer   the writer.
+     * @param extended the extended.
+     */
+    private void writeTo(TransferCapability tc, JSONWriter writer, boolean extended) {
+        writer.writeStartObject();
+        writer.writeNotNullOrDef("cn", tc.getCommonName(), null);
+        writer.writeNotNullOrDef("dicomSOPClass", tc.getSopClass(), null);
+        writer.writeNotNullOrDef("dicomTransferRole", tc.getRole().toString(), null);
+        writer.writeNotEmpty("dicomTransferSyntax", tc.getTransferSyntaxes());
+        if (extended) {
+            EnumSet<QueryOption> queryOpts = tc.getQueryOptions();
+            StorageOptions storageOpts = tc.getStorageOptions();
+            String[] preferredTransferSyntaxes = tc.getPreferredTransferSyntaxes();
+            if (queryOpts != null || storageOpts != null || preferredTransferSyntaxes.length > 0) {
+                writer.writeStartObject("dcmTransferCapability");
+                writer.writeNotEmpty("dcmPreferredTransferSyntax", preferredTransferSyntaxes);
+                if (queryOpts != null) {
+                    writer.writeNotDef("dcmRelationalQueries", queryOpts.contains(QueryOption.RELATIONAL), false);
+                    writer.writeNotDef("dcmCombinedDateTimeMatching", queryOpts.contains(QueryOption.DATETIME), false);
+                    writer.writeNotDef("dcmFuzzySemanticMatching", queryOpts.contains(QueryOption.FUZZY), false);
+                    writer.writeNotDef("dcmTimezoneQueryAdjustment", queryOpts.contains(QueryOption.TIMEZONE), false);
+                }
+                if (storageOpts != null) {
+                    writer.write("dcmStorageConformance", storageOpts.getLevelOfSupport().ordinal());
+                    writer.write("dcmDigitalSignatureSupport", storageOpts.getDigitalSignatureSupport().ordinal());
+                    writer.write("dcmDataElementCoercion", storageOpts.getElementCoercion().ordinal());
+                }
+                writer.writeEnd();
+            }
+        }
+        writer.writeEnd();
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param webapp the webapp.
+     * @param conns  the conns.
+     * @param writer the writer.
+     */
+    private void writeTo(WebApplication webapp, List<Connection> conns, JSONWriter writer) {
+        writer.writeStartObject();
+        writer.writeNotNullOrDef("dcmWebAppName", webapp.getApplicationName(), null);
+        writer.writeNotNullOrDef("dicomDescription", webapp.getDescription(), null);
+        writer.writeNotNullOrDef("dcmWebServicePath", webapp.getServicePath(), null);
+        writer.writeNotNullOrDef("dcmKeycloakClientID", webapp.getKeycloakClientID(), null);
+        writer.writeNotEmpty("dcmWebServiceClass", webapp.getServiceClasses());
+        writer.writeNotNullOrDef("dicomAETitle", webapp.getAETitle(), null);
+        writer.writeNotEmpty("dicomApplicationCluster", webapp.getApplicationClusters());
+        writer.writeNotEmpty("dcmProperty", webapp.getProperties());
+        writer.writeConnRefs(conns, webapp.getConnections());
+        writer.writeNotNull("dicomInstalled", webapp.getInstalled());
+        writer.writeEnd();
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param descriptor the descriptor.
+     * @param writer     the writer.
+     */
+    private void writeTo(BasicBulkDataDescriptor descriptor, JSONWriter writer) {
+        writer.writeStartObject();
+        writer.writeNotNullOrDef("dcmBulkDataDescriptorID", descriptor.getBulkDataDescriptorID(), null);
+        writer.writeNotDef("dcmBulkDataExcludeDefaults", descriptor.isExcludeDefaults(), false);
+        writer.writeNotEmpty("dcmAttributeSelector", descriptor.getAttributeSelectors());
+        writer.writeNotEmpty("dcmBulkDataVRLengthThreshold", descriptor.getLengthsThresholdsAsStrings());
+        writer.writeEnd();
+    }
+
+    /**
+     * Writes the transfer capabilities to.
+     *
+     * @param ae       the ae.
+     * @param writer   the writer.
+     * @param extended the extended.
+     */
+    private void writeTransferCapabilitiesTo(ApplicationEntity ae, JSONWriter writer, boolean extended) {
+        writer.writeStartArray("dicomTransferCapability");
+        for (TransferCapability tc : ae.getTransferCapabilities())
+            writeTo(tc, writer, extended);
+        writer.writeEnd();
+
+    }
+
+    /**
+     * Writes the web applications to.
+     *
+     * @param device the device.
+     * @param writer the writer.
+     */
+    private void writeWebApplicationsTo(Device device, JSONWriter writer) {
+        Collection<WebApplication> webapps = device.getWebApplications();
+        if (webapps.isEmpty())
+            return;
+
+        List<Connection> conns = device.listConnections();
+        writer.writeStartArray("dcmWebApp");
+        for (WebApplication webapp : webapps)
+            writeTo(webapp, conns, writer);
+        writer.writeEnd();
     }
 
 }

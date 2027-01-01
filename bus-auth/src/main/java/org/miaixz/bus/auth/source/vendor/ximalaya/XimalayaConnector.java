@@ -41,16 +41,6 @@ public class XimalayaConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Ximalaya platform key.
-     *
-     * @return stable Ximalaya platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return XimalayaManifest.ID;
-    }
-
-    /**
      * Binds the Ximalaya manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -69,6 +59,16 @@ public class XimalayaConnector implements VendorConnector {
                                 XimalayaManifest.class,
                                 XimalayaSourceAdapter::new,
                                 XimalayaManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Ximalaya platform key.
+     *
+     * @return stable Ximalaya platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return XimalayaManifest.ID;
     }
 
 }

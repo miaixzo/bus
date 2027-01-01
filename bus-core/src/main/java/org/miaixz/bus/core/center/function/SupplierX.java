@@ -36,28 +36,6 @@ import org.miaixz.bus.core.xyz.ExceptionKit;
 public interface SupplierX<R> extends Supplier<R>, Serializable {
 
     /**
-     * Returns the last {@code SupplierX} from a given array of suppliers. If the array is empty, it returns a supplier
-     * that supplies {@code null}.
-     *
-     * @param serSups An array of {@code SupplierX} instances to choose from.
-     * @param <T>     The type of results supplied by the suppliers.
-     * @return The last {@code SupplierX} instance in the array, or a supplier that returns {@code null} if the array is
-     *         empty.
-     */
-    @SafeVarargs
-    static <T> SupplierX<T> last(final SupplierX<T>... serSups) {
-        return Stream.of(serSups).reduce((l, r) -> r).orElseGet(() -> () -> null);
-    }
-
-    /**
-     * Gets a result, potentially throwing an exception.
-     *
-     * @return A result.
-     * @throws Throwable Any throwable exception that might occur during the operation.
-     */
-    R getting() throws Throwable;
-
-    /**
      * Gets a result, automatically handling checked exceptions by wrapping them in a {@link RuntimeException}.
      *
      * @return A result.
@@ -70,6 +48,28 @@ public interface SupplierX<R> extends Supplier<R>, Serializable {
         } catch (final Throwable e) {
             throw ExceptionKit.wrapRuntime(e);
         }
+    }
+
+    /**
+     * Gets a result, potentially throwing an exception.
+     *
+     * @return A result.
+     * @throws Throwable Any throwable exception that might occur during the operation.
+     */
+    R getting() throws Throwable;
+
+    /**
+     * Returns the last {@code SupplierX} from a given array of suppliers. If the array is empty, it returns a supplier
+     * that supplies {@code null}.
+     *
+     * @param serSups An array of {@code SupplierX} instances to choose from.
+     * @param <T>     The type of results supplied by the suppliers.
+     * @return The last {@code SupplierX} instance in the array, or a supplier that returns {@code null} if the array is
+     *         empty.
+     */
+    @SafeVarargs
+    static <T> SupplierX<T> last(final SupplierX<T>... serSups) {
+        return Stream.of(serSups).reduce((l, r) -> r).orElseGet(() -> () -> null);
     }
 
 }

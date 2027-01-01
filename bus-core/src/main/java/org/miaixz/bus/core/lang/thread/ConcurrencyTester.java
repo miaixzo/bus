@@ -71,21 +71,22 @@ public class ConcurrencyTester implements Closeable {
     }
 
     /**
-     * Executes the given {@link Runnable} concurrently using the configured number of threads. After the test, the
-     * thread pool will not be automatically closed. Call {@link #close()} to release resources.
+     * Closes the underlying {@link SyncFinisher} and releases its resources.
      *
-     * @param runnable The {@link Runnable} task to be executed concurrently.
-     * @return This {@code ConcurrencyTester} instance for method chaining.
+     * @throws IOException If an I/O error occurs during closing.
      */
-    public ConcurrencyTester test(final Runnable runnable) {
-        this.sf.clearWorker();
+    @Override
+    public void close() throws IOException {
+        this.sf.close();
+    }
 
-        timeInterval.start();
-        this.sf.addRepeatWorker(runnable).setBeginAtSameTime(true).start();
-
-        timeInterval.stop();
-        this.interval = timeInterval.getLastTaskTimeMillis();
-        return this;
+    /**
+     * Retrieves the execution time of the last concurrent test run.
+     *
+     * @return The execution time in milliseconds.
+     */
+    public long getInterval() {
+        return this.interval;
     }
 
     /**
@@ -104,22 +105,21 @@ public class ConcurrencyTester implements Closeable {
     }
 
     /**
-     * Retrieves the execution time of the last concurrent test run.
+     * Executes the given {@link Runnable} concurrently using the configured number of threads. After the test, the
+     * thread pool will not be automatically closed. Call {@link #close()} to release resources.
      *
-     * @return The execution time in milliseconds.
+     * @param runnable The {@link Runnable} task to be executed concurrently.
+     * @return This {@code ConcurrencyTester} instance for method chaining.
      */
-    public long getInterval() {
-        return this.interval;
-    }
+    public ConcurrencyTester test(final Runnable runnable) {
+        this.sf.clearWorker();
 
-    /**
-     * Closes the underlying {@link SyncFinisher} and releases its resources.
-     *
-     * @throws IOException If an I/O error occurs during closing.
-     */
-    @Override
-    public void close() throws IOException {
-        this.sf.close();
+        timeInterval.start();
+        this.sf.addRepeatWorker(runnable).setBeginAtSameTime(true).start();
+
+        timeInterval.stop();
+        this.interval = timeInterval.getLastTaskTimeMillis();
+        return this;
     }
 
 }

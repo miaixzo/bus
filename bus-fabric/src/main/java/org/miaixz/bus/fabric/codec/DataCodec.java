@@ -33,6 +33,29 @@ import org.miaixz.bus.fabric.Payload;
 public interface DataCodec<T> {
 
     /**
+     * Decodes a payload into a value.
+     *
+     * @param payload encoded payload to decode
+     * @return decoded application value
+     */
+    T decode(Payload payload);
+
+    /**
+     * Encodes a value into a payload.
+     *
+     * @param value application value to encode
+     * @return encoded payload
+     */
+    Payload encode(T value);
+
+    /**
+     * Returns this codec media type.
+     *
+     * @return media type represented by this codec
+     */
+    MediaType media();
+
+    /**
      * Composes an encoder and decoder into one codec.
      *
      * @param encoder contravariant encoder used for every value
@@ -52,17 +75,6 @@ public interface DataCodec<T> {
         return new DataCodec<>() {
 
             /**
-             * Encodes a value with the supplied encoder.
-             *
-             * @param value application value passed unchanged to the supplied encoder
-             * @return payload produced by the supplied encoder
-             */
-            @Override
-            public Payload encode(final T value) {
-                return encoder.encode(value);
-            }
-
-            /**
              * Decodes a payload with the supplied decoder.
              *
              * @param payload encoded payload passed unchanged to the supplied decoder
@@ -71,6 +83,17 @@ public interface DataCodec<T> {
             @Override
             public T decode(final Payload payload) {
                 return decoder.decode(payload);
+            }
+
+            /**
+             * Encodes a value with the supplied encoder.
+             *
+             * @param value application value passed unchanged to the supplied encoder
+             * @return payload produced by the supplied encoder
+             */
+            @Override
+            public Payload encode(final T value) {
+                return encoder.encode(value);
             }
 
             /**
@@ -85,28 +108,5 @@ public interface DataCodec<T> {
 
         };
     }
-
-    /**
-     * Encodes a value into a payload.
-     *
-     * @param value application value to encode
-     * @return encoded payload
-     */
-    Payload encode(T value);
-
-    /**
-     * Decodes a payload into a value.
-     *
-     * @param payload encoded payload to decode
-     * @return decoded application value
-     */
-    T decode(Payload payload);
-
-    /**
-     * Returns this codec media type.
-     *
-     * @return media type represented by this codec
-     */
-    MediaType media();
 
 }

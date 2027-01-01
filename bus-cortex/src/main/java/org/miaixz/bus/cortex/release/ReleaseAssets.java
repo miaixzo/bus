@@ -81,6 +81,66 @@ public class ReleaseAssets extends Assets {
     }
 
     /**
+     * Returns artifact coordinates or a download URL for this version.
+     *
+     * @return artifact coordinates or URL
+     */
+    public String artifact() {
+        return meta().getArtifact();
+    }
+
+    /**
+     * Stores artifact coordinates or a download URL into version metadata.
+     *
+     * @param artifact artifact coordinates or URL
+     */
+    public void artifact(String artifact) {
+        Meta meta = meta();
+        meta.setArtifact(artifact);
+        meta(meta);
+    }
+
+    /**
+     * Returns the human-readable changelog for this version.
+     *
+     * @return changelog text
+     */
+    public String changelog() {
+        return meta().getChangelog();
+    }
+
+    /**
+     * Stores the changelog text into version metadata.
+     *
+     * @param changelog changelog text
+     */
+    public void changelog(String changelog) {
+        Meta meta = meta();
+        meta.setChangelog(changelog);
+        meta(meta);
+    }
+
+    /**
+     * Returns the compatible API or schema range.
+     *
+     * @return compatible range expression
+     */
+    public String compatibleRange() {
+        return meta().getCompatibleRange();
+    }
+
+    /**
+     * Stores the compatible API or schema range into version metadata.
+     *
+     * @param compatibleRange compatible range expression
+     */
+    public void compatibleRange(String compatibleRange) {
+        Meta meta = meta();
+        meta.setCompatibleRange(compatibleRange);
+        meta(meta);
+    }
+
+    /**
      * Returns version-specific metadata parsed from the raw asset metadata JSON payload.
      *
      * @return version metadata
@@ -113,86 +173,6 @@ public class ReleaseAssets extends Assets {
     }
 
     /**
-     * Returns the semantic version string.
-     *
-     * @return semantic version string
-     */
-    public String semver() {
-        return meta().getSemver();
-    }
-
-    /**
-     * Stores the semantic version string into version metadata.
-     *
-     * @param semver semantic version string
-     */
-    public void semver(String semver) {
-        Meta meta = meta();
-        meta.setSemver(semver);
-        meta(meta);
-    }
-
-    /**
-     * Returns the human-readable changelog for this version.
-     *
-     * @return changelog text
-     */
-    public String changelog() {
-        return meta().getChangelog();
-    }
-
-    /**
-     * Stores the changelog text into version metadata.
-     *
-     * @param changelog changelog text
-     */
-    public void changelog(String changelog) {
-        Meta meta = meta();
-        meta.setChangelog(changelog);
-        meta(meta);
-    }
-
-    /**
-     * Returns artifact coordinates or a download URL for this version.
-     *
-     * @return artifact coordinates or URL
-     */
-    public String artifact() {
-        return meta().getArtifact();
-    }
-
-    /**
-     * Stores artifact coordinates or a download URL into version metadata.
-     *
-     * @param artifact artifact coordinates or URL
-     */
-    public void artifact(String artifact) {
-        Meta meta = meta();
-        meta.setArtifact(artifact);
-        meta(meta);
-    }
-
-    /**
-     * Returns the compatible API or schema range.
-     *
-     * @return compatible range expression
-     */
-    public String compatibleRange() {
-        return meta().getCompatibleRange();
-    }
-
-    /**
-     * Stores the compatible API or schema range into version metadata.
-     *
-     * @param compatibleRange compatible range expression
-     */
-    public void compatibleRange(String compatibleRange) {
-        Meta meta = meta();
-        meta.setCompatibleRange(compatibleRange);
-        meta(meta);
-    }
-
-    /**
      * Returns the release timestamp in epoch milliseconds.
      *
      * @return release timestamp
@@ -209,6 +189,26 @@ public class ReleaseAssets extends Assets {
     public void releasedAt(Long releasedAt) {
         Meta meta = meta();
         meta.setReleasedAt(releasedAt);
+        meta(meta);
+    }
+
+    /**
+     * Returns the semantic version string.
+     *
+     * @return semantic version string
+     */
+    public String semver() {
+        return meta().getSemver();
+    }
+
+    /**
+     * Stores the semantic version string into version metadata.
+     *
+     * @param semver semantic version string
+     */
+    public void semver(String semver) {
+        Meta meta = meta();
+        meta.setSemver(semver);
         meta(meta);
     }
 
@@ -234,8 +234,6 @@ public class ReleaseAssets extends Assets {
 
     /**
      * Version-specific metadata payload stored directly in the raw asset metadata JSON payload.
-     *
-     * @author Kimi Liu
      */
     @Getter
     @Setter

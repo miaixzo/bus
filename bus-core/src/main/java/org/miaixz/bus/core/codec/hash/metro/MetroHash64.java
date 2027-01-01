@@ -74,13 +74,14 @@ public class MetroHash64 extends AbstractMetroHash<MetroHash64> implements Hash6
     }
 
     /**
-     * Creates a new {@code MetroHash64} instance.
+     * Calculates the 64-bit hash for the given byte array.
      *
-     * @param seed The seed value.
-     * @return A new {@code MetroHash64} instance.
+     * @param bytes The input byte array.
+     * @return The 64-bit hash value.
      */
-    public static MetroHash64 of(final long seed) {
-        return new MetroHash64(seed);
+    @Override
+    public long hash64(final byte[] bytes) {
+        return apply(ByteBuffer.wrap(bytes)).get();
     }
 
     /**
@@ -94,26 +95,6 @@ public class MetroHash64 extends AbstractMetroHash<MetroHash64> implements Hash6
         v0 = v1 = v2 = v3 = hash;
         nChunks = 0;
         return this;
-    }
-
-    /**
-     * Gets the final 64-bit hash value after all data has been processed.
-     *
-     * @return The 64-bit hash value.
-     */
-    public long get() {
-        return hash;
-    }
-
-    /**
-     * Calculates the 64-bit hash for the given byte array.
-     *
-     * @param bytes The input byte array.
-     * @return The 64-bit hash value.
-     */
-    @Override
-    public long hash64(final byte[] bytes) {
-        return apply(ByteBuffer.wrap(bytes)).get();
     }
 
     /**
@@ -188,14 +169,32 @@ public class MetroHash64 extends AbstractMetroHash<MetroHash64> implements Hash6
     }
 
     /**
-     * Applies the finalization logic for inputs that were larger than 32 bytes.
+     * Gets the final 64-bit hash value after all data has been processed.
+     *
+     * @return The 64-bit hash value.
      */
-    private void metroHash64_32() {
-        v2 ^= Long.rotateRight(((v0 + v3) * K0) + v1, 37) * K1;
-        v3 ^= Long.rotateRight(((v1 + v2) * K1) + v0, 37) * K0;
-        v0 ^= Long.rotateRight(((v0 + v2) * K0) + v3, 37) * K1;
-        v1 ^= Long.rotateRight(((v1 + v3) * K1) + v2, 37) * K0;
-        hash += v0 ^ v1;
+    public long get() {
+        return hash;
+    }
+
+    /**
+     * Creates a new {@code MetroHash64} instance.
+     *
+     * @param seed The seed value.
+     * @return A new {@code MetroHash64} instance.
+     */
+    public static MetroHash64 of(final long seed) {
+        return new MetroHash64(seed);
+    }
+
+    /**
+     * Applies the hashing logic for a 1-byte chunk.
+     *
+     * @param bb The ByteBuffer containing the data.
+     */
+    private void metroHash64_1(final ByteBuffer bb) {
+        hash += grab(bb, 1) * K3;
+        hash ^= Long.rotateRight(hash, 37) * K1;
     }
 
     /**
@@ -214,13 +213,24 @@ public class MetroHash64 extends AbstractMetroHash<MetroHash64> implements Hash6
     }
 
     /**
-     * Applies the hashing logic for an 8-byte chunk.
+     * Applies the hashing logic for a 2-byte chunk.
      *
      * @param bb The ByteBuffer containing the data.
      */
-    private void metroHash64_8(final ByteBuffer bb) {
-        hash += grab(bb, 8) * K3;
-        hash ^= Long.rotateRight(hash, 55) * K1;
+    private void metroHash64_2(final ByteBuffer bb) {
+        hash += grab(bb, 2) * K3;
+        hash ^= Long.rotateRight(hash, 48) * K1;
+    }
+
+    /**
+     * Applies the finalization logic for inputs that were larger than 32 bytes.
+     */
+    private void metroHash64_32() {
+        v2 ^= Long.rotateRight(((v0 + v3) * K0) + v1, 37) * K1;
+        v3 ^= Long.rotateRight(((v1 + v2) * K1) + v0, 37) * K0;
+        v0 ^= Long.rotateRight(((v0 + v2) * K0) + v3, 37) * K1;
+        v1 ^= Long.rotateRight(((v1 + v3) * K1) + v2, 37) * K0;
+        hash += v0 ^ v1;
     }
 
     /**
@@ -234,23 +244,13 @@ public class MetroHash64 extends AbstractMetroHash<MetroHash64> implements Hash6
     }
 
     /**
-     * Applies the hashing logic for a 2-byte chunk.
+     * Applies the hashing logic for an 8-byte chunk.
      *
      * @param bb The ByteBuffer containing the data.
      */
-    private void metroHash64_2(final ByteBuffer bb) {
-        hash += grab(bb, 2) * K3;
-        hash ^= Long.rotateRight(hash, 48) * K1;
-    }
-
-    /**
-     * Applies the hashing logic for a 1-byte chunk.
-     *
-     * @param bb The ByteBuffer containing the data.
-     */
-    private void metroHash64_1(final ByteBuffer bb) {
-        hash += grab(bb, 1) * K3;
-        hash ^= Long.rotateRight(hash, 37) * K1;
+    private void metroHash64_8(final ByteBuffer bb) {
+        hash += grab(bb, 8) * K3;
+        hash ^= Long.rotateRight(hash, 55) * K1;
     }
 
 }

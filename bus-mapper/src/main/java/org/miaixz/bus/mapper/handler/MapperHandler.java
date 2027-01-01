@@ -54,15 +54,13 @@ import org.miaixz.bus.mapper.Charter;
 public interface MapperHandler<T> extends Handler<T> {
 
     /**
-     * Returns the SQL interception hooks supported by this handler.
-     * <p>
-     * The default includes every operation so custom handlers remain functional without reflective method inspection,
-     * including in native images. Implementations may return a smaller set to reduce no-op dispatches.
+     * Pre-processes before the `getBoundSql` method of a {@link StatementHandler} is executed. This is only called in
+     * `BatchExecutor` and `ReuseExecutor` and can be used to modify the bound SQL.
      *
-     * @return supported SQL interception hooks
+     * @param statementHandler The statement handler, which may be a proxy object.
      */
-    default EnumSet<Charter.Handler> hooks() {
-        return EnumSet.allOf(Charter.Handler.class);
+    default void getBoundSql(StatementHandler statementHandler) {
+
     }
 
     /**
@@ -79,38 +77,15 @@ public interface MapperHandler<T> extends Handler<T> {
     }
 
     /**
-     * Pre-processes before the `prepare` method of a {@link StatementHandler} is executed. This can be used to modify
-     * the SQL or connection configuration.
+     * Returns the SQL interception hooks supported by this handler.
+     * <p>
+     * The default includes every operation so custom handlers remain functional without reflective method inspection,
+     * including in native images. Implementations may return a smaller set to reduce no-op dispatches.
      *
-     * @param statementHandler The statement handler, which may be a proxy object.
+     * @return supported SQL interception hooks
      */
-    default void prepare(StatementHandler statementHandler) {
-
-    }
-
-    /**
-     * Determines whether to execute the `update` method of an {@link Executor}. If this returns false, the update
-     * operation will not be executed, and the number of affected rows will be -1.
-     *
-     * @param executor        The MyBatis executor, which may be a proxy object.
-     * @param mappedStatement The mapped statement, containing SQL configuration.
-     * @param parameter       The update parameters.
-     * @return {@code true} to continue with the update, {@code false} to terminate it.
-     */
-    default boolean isUpdate(Executor executor, MappedStatement mappedStatement, Object parameter) {
-        return true;
-    }
-
-    /**
-     * Pre-processes before the `update` method of an {@link Executor} is executed. This can be used to modify the SQL
-     * or parameters.
-     *
-     * @param executor        The MyBatis executor, which may be a proxy object.
-     * @param mappedStatement The mapped statement, containing SQL configuration.
-     * @param parameter       The update parameters.
-     */
-    default void update(Executor executor, MappedStatement mappedStatement, Object parameter) {
-
+    default EnumSet<Charter.Handler> hooks() {
+        return EnumSet.allOf(Charter.Handler.class);
     }
 
     /**
@@ -133,6 +108,29 @@ public interface MapperHandler<T> extends Handler<T> {
             ResultHandler resultHandler,
             BoundSql boundSql) {
         return true;
+    }
+
+    /**
+     * Determines whether to execute the `update` method of an {@link Executor}. If this returns false, the update
+     * operation will not be executed, and the number of affected rows will be -1.
+     *
+     * @param executor        The MyBatis executor, which may be a proxy object.
+     * @param mappedStatement The mapped statement, containing SQL configuration.
+     * @param parameter       The update parameters.
+     * @return {@code true} to continue with the update, {@code false} to terminate it.
+     */
+    default boolean isUpdate(Executor executor, MappedStatement mappedStatement, Object parameter) {
+        return true;
+    }
+
+    /**
+     * Pre-processes before the `prepare` method of a {@link StatementHandler} is executed. This can be used to modify
+     * the SQL or connection configuration.
+     *
+     * @param statementHandler The statement handler, which may be a proxy object.
+     */
+    default void prepare(StatementHandler statementHandler) {
+
     }
 
     /**
@@ -159,12 +157,14 @@ public interface MapperHandler<T> extends Handler<T> {
     }
 
     /**
-     * Pre-processes before the `getBoundSql` method of a {@link StatementHandler} is executed. This is only called in
-     * `BatchExecutor` and `ReuseExecutor` and can be used to modify the bound SQL.
+     * Pre-processes before the `update` method of an {@link Executor} is executed. This can be used to modify the SQL
+     * or parameters.
      *
-     * @param statementHandler The statement handler, which may be a proxy object.
+     * @param executor        The MyBatis executor, which may be a proxy object.
+     * @param mappedStatement The mapped statement, containing SQL configuration.
+     * @param parameter       The update parameters.
      */
-    default void getBoundSql(StatementHandler statementHandler) {
+    default void update(Executor executor, MappedStatement mappedStatement, Object parameter) {
 
     }
 

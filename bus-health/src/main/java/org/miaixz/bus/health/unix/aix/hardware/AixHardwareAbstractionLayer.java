@@ -21,15 +21,14 @@ package org.miaixz.bus.health.unix.aix.hardware;
 
 import java.util.List;
 
-import com.sun.jna.platform.unix.aix.Perfstat.perfstat_disk_t;
-
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.hardware.*;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractHardwareAbstractionLayer;
 import org.miaixz.bus.health.unix.aix.driver.Lscfg;
-import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatDisk;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer.DiskRow;
 import org.miaixz.bus.health.unix.shared.hardware.CupsPrinter;
 import org.miaixz.bus.health.unix.shared.hardware.UnixDisplay;
 
@@ -50,8 +49,8 @@ public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     /**
      * Memoized disk stats to pass to disk object(s).
      */
-    private final SupplierX<perfstat_disk_t[]> diskStats = Memoizer
-            .memoize(PerfstatDisk::queryDiskStats, Memoizer.defaultExpiration());
+    private final SupplierX<List<DiskRow>> diskStats = Memoizer
+            .memoize(PerfstatBuffer::queryDiskRows, Memoizer.defaultExpiration());
 
     /**
      * Constructs a new AixHardwareAbstractionLayer instance.
@@ -101,33 +100,23 @@ public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     }
 
     /**
-     * Returns the power sources.
-     *
-     * @return the get power sources result
-     */
-    @Override
-    public List<PowerSource> getPowerSources() {
-        return AixPowerSource.getPowerSources();
-    }
-
-    /**
      * Returns the disk stores.
      *
      * @return the get disk stores result
      */
     @Override
     public List<HWDiskStore> getDiskStores() {
-        return AixHWDiskStore.getDisks(diskStats);
+        return AixHWDiskStore.getDisksFromRows(diskStats);
     }
 
     /**
-     * Returns the displays.
+     * Returns the active AIX logical volume groups.
      *
-     * @return the get displays result
+     * @return the logical volume groups
      */
     @Override
-    protected List<Display> createDisplays() {
-        return UnixDisplay.getDisplays();
+    public List<LogicalVolumeGroup> getLogicalVolumeGroups() {
+        return AixLogicalVolumeGroup.getLogicalVolumeGroups();
     }
 
     /**
@@ -142,23 +131,33 @@ public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     }
 
     /**
-     * Returns the usb devices.
+     * Returns the power sources.
      *
-     * @return the get usb devices result
+     * @return the get power sources result
      */
     @Override
-    protected List<UsbDevice> createUsbDevices() {
-        return AixUsbDevice.getUsbDevices(true, lscfg);
+    public List<PowerSource> getPowerSources() {
+        return AixPowerSource.getPowerSources();
     }
 
     /**
-     * Returns the sound cards.
+     * Returns the printers.
      *
-     * @return the get sound cards result
+     * @return the get printers result
      */
     @Override
-    protected List<SoundCard> createSoundCards() {
-        return AixSoundCard.getSoundCards(lscfg);
+    public List<Printer> getPrinters() {
+        return CupsPrinter.getPrinters();
+    }
+
+    /**
+     * Returns the displays.
+     *
+     * @return the get displays result
+     */
+    @Override
+    protected List<Display> createDisplays() {
+        return UnixDisplay.getDisplays();
     }
 
     /**
@@ -172,13 +171,23 @@ public class AixHardwareAbstractionLayer extends AbstractHardwareAbstractionLaye
     }
 
     /**
-     * Returns the printers.
+     * Returns the sound cards.
      *
-     * @return the get printers result
+     * @return the get sound cards result
      */
     @Override
-    public List<Printer> getPrinters() {
-        return CupsPrinter.getPrinters();
+    protected List<SoundCard> createSoundCards() {
+        return AixSoundCard.getSoundCards(lscfg);
+    }
+
+    /**
+     * Returns the usb devices.
+     *
+     * @return the get usb devices result
+     */
+    @Override
+    protected List<UsbDevice> createUsbDevices() {
+        return AixUsbDevice.getUsbDevices(true, lscfg);
     }
 
 }

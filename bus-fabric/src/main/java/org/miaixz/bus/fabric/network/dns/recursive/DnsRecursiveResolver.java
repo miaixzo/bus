@@ -162,6 +162,148 @@ public class DnsRecursiveResolver {
     }
 
     /**
+     * Builds the immutable QNAME-minimization plan for one decoded client query.
+     *
+     * @param query decoded caller query
+     * @return immutable recursion plan
+     */
+    public DnsRecursionPlanner.DnsRecursionPlan plan(final DnsQuery query) {
+        return recursionPlanner.plan(query);
+    }
+
+    /**
+     * Resolves one query by forwarding to roots and following referrals that contain usable glue.
+     *
+     * @param query   decoded caller query
+     * @param request original query wire bytes
+     * @return DNS response model with recursion available
+     */
+    public DnsResponse resolve(final DnsQuery query, final byte[] request) {
+        return resolve(query, request, new HashSet<>(), DnsRetryBudget.recursive());
+    }
+
+    /**
+     * Converts an address record into an IP literal.
+     *
+     * @param record A or AAAA record
+     * @return IP address literal
+     */
+    private static String addressLiteral(final DnsRecord record) {
+        try {
+            return InetAddress.getByAddress(record.wireData()).getHostAddress();
+        } catch (final UnknownHostException e) {
+            throw new ValidateException("DNS referral glue address length is invalid", e);
+        }
+    }
+
+    /**
+     * Returns whether a record can be used as glue address data.
+     *
+     * @param record candidate record
+     * @return true when the record is A or AAAA
+     */
+    private static boolean addressRecord(final DnsRecord record) {
+        return record.typeCode() == DnsRecordType.A.code() || record.typeCode() == DnsRecordType.AAAA.code();
+    }
+
+    /**
+     * Appends a suppressed failure while retaining the first failure.
+     *
+     * @param current current first failure, or {@code null}
+     * @param next    next failure
+     * @return first failure
+     */
+    private static RuntimeException appendFailure(final RuntimeException current, final RuntimeException next) {
+        if (current == null) {
+            return next;
+        }
+        current.addSuppressed(next);
+        return current;
+    }
+
+    /**
+     * Appends upstreams resolved from one internal address lookup.
+     *
+     * @param upstreams          mutable target upstream list
+     * @param query              original query used to derive the internal identifier
+     * @param nameserver         referred name-server host name
+     * @param typeCode           address query type code
+     * @param addressLookupStack name-server address lookups currently in progress
+     */
+    private void appendResolvedAddressUpstreams(
+            final ArrayList<DnsUpstream> upstreams,
+            final DnsQuery query,
+            final String nameserver,
+            final int typeCode,
+            final Set<String> addressLookupStack) {
+        final String lookupKey = nameserver + Symbol.OR + typeCode;
+        if (!addressLookupStack.add(lookupKey)) {
+            return;
+        }
+        final DnsQuery addressQuery = new DnsQuery(internalQueryId(query, nameserver, typeCode), DnsQuery.OPCODE_QUERY,
+                true, new DnsQuestion(nameserver, typeCode, DnsRecord.CLASS_IN), 0, false);
+        try {
+            final DnsResponse response = resolve(
+                    addressQuery,
+                    encodeInternalQuery(addressQuery),
+                    addressLookupStack,
+                    DnsRetryBudget.recursive());
+            if (response.responseCode() != DnsResponseCode.NOERROR) {
+                return;
+            }
+            for (final DnsRecord answer : response.answers()) {
+                if (answer.typeCode() == typeCode) {
+                    upstreams.add(DnsUpstream.udp(addressLiteral(answer), referralPort, referralTimeout));
+                }
+            }
+        } catch (final RuntimeException ignored) {
+            return;
+        } finally {
+            addressLookupStack.remove(lookupKey);
+        }
+    }
+
+    /**
+     * Returns whether a record list contains a type.
+     *
+     * @param records records to scan
+     * @param type    record type
+     * @return true when the type is present
+     */
+    private static boolean containsType(final List<DnsRecord> records, final DnsRecordType type) {
+        for (final DnsRecord record : records) {
+            if (record.typeCode() == type.code()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Encodes an internal standard DNS query without EDNS options.
+     *
+     * @param query internal address query
+     * @return DNS query wire bytes
+     */
+    private static byte[] encodeInternalQuery(final DnsQuery query) {
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream output = new DataOutputStream(bytes)) {
+            output.writeShort(query.id());
+            output.writeShort(query.recursionDesired() ? FLAG_RD : 0);
+            output.writeShort(1);
+            output.writeShort(0);
+            output.writeShort(0);
+            output.writeShort(0);
+            DnsName.write(output, query.question().name());
+            output.writeShort(query.question().typeCode());
+            output.writeShort(query.question().recordClass());
+        } catch (final IOException e) {
+            throw new ProtocolException("Unable to encode internal DNS recursive query", e);
+        }
+        return bytes.toByteArray();
+    }
+
+    /**
      * Returns whether a decoded response is final for this resolver.
      *
      * @param response decoded response
@@ -190,30 +332,6 @@ public class DnsRecursiveResolver {
     }
 
     /**
-     * Encodes an internal standard DNS query without EDNS options.
-     *
-     * @param query internal address query
-     * @return DNS query wire bytes
-     */
-    private static byte[] encodeInternalQuery(final DnsQuery query) {
-        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream output = new DataOutputStream(bytes)) {
-            output.writeShort(query.id());
-            output.writeShort(query.recursionDesired() ? FLAG_RD : 0);
-            output.writeShort(1);
-            output.writeShort(0);
-            output.writeShort(0);
-            output.writeShort(0);
-            DnsName.write(output, query.question().name());
-            output.writeShort(query.question().typeCode());
-            output.writeShort(query.question().recordClass());
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to encode internal DNS recursive query", e);
-        }
-        return bytes.toByteArray();
-    }
-
-    /**
      * Extracts NS target names from authority records.
      *
      * @param records authority records
@@ -230,92 +348,31 @@ public class DnsRecursiveResolver {
     }
 
     /**
-     * Returns whether a record can be used as glue address data.
+     * Extracts referral upstreams from NS authority records and matching A or AAAA glue.
      *
-     * @param record candidate record
-     * @return true when the record is A or AAAA
+     * @param query              original query used to derive internal lookup identifiers
+     * @param response           decoded referral response
+     * @param addressLookupStack name-server address lookups currently in progress
+     * @return referral upstreams, or an empty list when no usable glue is present
      */
-    private static boolean addressRecord(final DnsRecord record) {
-        return record.typeCode() == DnsRecordType.A.code() || record.typeCode() == DnsRecordType.AAAA.code();
-    }
-
-    /**
-     * Converts an address record into an IP literal.
-     *
-     * @param record A or AAAA record
-     * @return IP address literal
-     */
-    private static String addressLiteral(final DnsRecord record) {
-        try {
-            return InetAddress.getByAddress(record.wireData()).getHostAddress();
-        } catch (final UnknownHostException e) {
-            throw new ValidateException("DNS referral glue address length is invalid", e);
+    private List<DnsUpstream> referralUpstreams(
+            final DnsQuery query,
+            final DnsDecodedResponse response,
+            final Set<String> addressLookupStack) {
+        final Set<String> nameservers = nameserverNames(response.authorities());
+        if (nameservers.isEmpty()) {
+            return List.of();
         }
-    }
-
-    /**
-     * Returns whether a record list contains a type.
-     *
-     * @param records records to scan
-     * @param type    record type
-     * @return true when the type is present
-     */
-    private static boolean containsType(final List<DnsRecord> records, final DnsRecordType type) {
-        for (final DnsRecord record : records) {
-            if (record.typeCode() == type.code()) {
-                return true;
+        final ArrayList<DnsUpstream> upstreams = new ArrayList<>();
+        for (final DnsRecord record : response.additionals()) {
+            if (nameservers.contains(record.name()) && addressRecord(record)) {
+                upstreams.add(DnsUpstream.udp(addressLiteral(record), referralPort, referralTimeout));
             }
         }
-        return false;
-    }
-
-    /**
-     * Appends a suppressed failure while retaining the first failure.
-     *
-     * @param current current first failure, or {@code null}
-     * @param next    next failure
-     * @return first failure
-     */
-    private static RuntimeException appendFailure(final RuntimeException current, final RuntimeException next) {
-        if (current == null) {
-            return next;
+        if (!upstreams.isEmpty()) {
+            return List.copyOf(upstreams);
         }
-        current.addSuppressed(next);
-        return current;
-    }
-
-    /**
-     * Validates a DNS port number.
-     *
-     * @param port port number
-     * @return validated port
-     */
-    private static int validatePort(final int port) {
-        if (port < Normal._1 || port > Normal._65535) {
-            throw new ValidateException("DNS recursive referral port is out of range");
-        }
-        return port;
-    }
-
-    /**
-     * Builds the immutable QNAME-minimization plan for one decoded client query.
-     *
-     * @param query decoded caller query
-     * @return immutable recursion plan
-     */
-    public DnsRecursionPlanner.DnsRecursionPlan plan(final DnsQuery query) {
-        return recursionPlanner.plan(query);
-    }
-
-    /**
-     * Resolves one query by forwarding to roots and following referrals that contain usable glue.
-     *
-     * @param query   decoded caller query
-     * @param request original query wire bytes
-     * @return DNS response model with recursion available
-     */
-    public DnsResponse resolve(final DnsQuery query, final byte[] request) {
-        return resolve(query, request, new HashSet<>(), DnsRetryBudget.recursive());
+        return resolveNameserverAddresses(query, nameservers, addressLookupStack);
     }
 
     /**
@@ -374,34 +431,6 @@ public class DnsRecursiveResolver {
     }
 
     /**
-     * Extracts referral upstreams from NS authority records and matching A or AAAA glue.
-     *
-     * @param query              original query used to derive internal lookup identifiers
-     * @param response           decoded referral response
-     * @param addressLookupStack name-server address lookups currently in progress
-     * @return referral upstreams, or an empty list when no usable glue is present
-     */
-    private List<DnsUpstream> referralUpstreams(
-            final DnsQuery query,
-            final DnsDecodedResponse response,
-            final Set<String> addressLookupStack) {
-        final Set<String> nameservers = nameserverNames(response.authorities());
-        if (nameservers.isEmpty()) {
-            return List.of();
-        }
-        final ArrayList<DnsUpstream> upstreams = new ArrayList<>();
-        for (final DnsRecord record : response.additionals()) {
-            if (nameservers.contains(record.name()) && addressRecord(record)) {
-                upstreams.add(DnsUpstream.udp(addressLiteral(record), referralPort, referralTimeout));
-            }
-        }
-        if (!upstreams.isEmpty()) {
-            return List.copyOf(upstreams);
-        }
-        return resolveNameserverAddresses(query, nameservers, addressLookupStack);
-    }
-
-    /**
      * Resolves name-server host names when a referral did not carry glue.
      *
      * @param query              original query used to derive internal lookup identifiers
@@ -422,45 +451,16 @@ public class DnsRecursiveResolver {
     }
 
     /**
-     * Appends upstreams resolved from one internal address lookup.
+     * Validates a DNS port number.
      *
-     * @param upstreams          mutable target upstream list
-     * @param query              original query used to derive the internal identifier
-     * @param nameserver         referred name-server host name
-     * @param typeCode           address query type code
-     * @param addressLookupStack name-server address lookups currently in progress
+     * @param port port number
+     * @return validated port
      */
-    private void appendResolvedAddressUpstreams(
-            final ArrayList<DnsUpstream> upstreams,
-            final DnsQuery query,
-            final String nameserver,
-            final int typeCode,
-            final Set<String> addressLookupStack) {
-        final String lookupKey = nameserver + Symbol.OR + typeCode;
-        if (!addressLookupStack.add(lookupKey)) {
-            return;
+    private static int validatePort(final int port) {
+        if (port < Normal._1 || port > Normal._65535) {
+            throw new ValidateException("DNS recursive referral port is out of range");
         }
-        final DnsQuery addressQuery = new DnsQuery(internalQueryId(query, nameserver, typeCode), DnsQuery.OPCODE_QUERY,
-                true, new DnsQuestion(nameserver, typeCode, DnsRecord.CLASS_IN), 0, false);
-        try {
-            final DnsResponse response = resolve(
-                    addressQuery,
-                    encodeInternalQuery(addressQuery),
-                    addressLookupStack,
-                    DnsRetryBudget.recursive());
-            if (response.responseCode() != DnsResponseCode.NOERROR) {
-                return;
-            }
-            for (final DnsRecord answer : response.answers()) {
-                if (answer.typeCode() == typeCode) {
-                    upstreams.add(DnsUpstream.udp(addressLiteral(answer), referralPort, referralTimeout));
-                }
-            }
-        } catch (final RuntimeException ignored) {
-            return;
-        } finally {
-            addressLookupStack.remove(lookupKey);
-        }
+        return port;
     }
 
 }

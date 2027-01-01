@@ -74,107 +74,26 @@ final class StompRunner {
     }
 
     /**
-     * Parses a strict {@code sx,sy} CONNECTED heartbeat header.
+     * Builds the CONNECT frame.
      *
-     * @param value header value, or null when the server disables heartbeats
-     * @return server send and receive values
-     * @throws ProtocolException if the header is not exactly two non-negative decimal components
+     * @return CONNECT frame containing version, host, optional credentials, and configured headers
      */
-    private static long[] heartbeatPair(final String value) {
-        if (value == null) {
-            return new long[] { Normal.LONG_ZERO, Normal.LONG_ZERO };
+    StompFrame connectFrame() {
+        final Headers.Builder builder = Headers.builder()
+                .add(Builder.STOMP_HEADER_ACCEPT_VERSION, Builder.STOMP_VERSION_1_2)
+                .add(Builder.HOST, spec.address().host());
+        if (spec.login() != null) {
+            builder.add(Builder.STOMP_HEADER_LOGIN, spec.login());
         }
-        final int comma = value.indexOf(Symbol.C_COMMA);
-        if (comma <= Normal._0 || comma != value.lastIndexOf(Symbol.C_COMMA) || comma == value.length() - Normal._1) {
-            throw new ProtocolException("Invalid STOMP CONNECTED heart-beat header");
+        if (spec.passcode() != null) {
+            builder.add(Builder.STOMP_HEADER_PASSCODE, spec.passcode());
         }
-        return new long[] { unsignedMillis(value, Normal._0, comma),
-                unsignedMillis(value, comma + Normal._1, value.length()) };
-    }
-
-    /**
-     * Parses one non-negative decimal millisecond component.
-     *
-     * @param value complete heartbeat header text
-     * @param start inclusive component start index
-     * @param end   exclusive component end index
-     * @return non-negative millisecond component
-     * @throws ProtocolException if the component is non-decimal or overflows {@code long}
-     */
-    private static long unsignedMillis(final String value, final int start, final int end) {
-        long result = Normal.LONG_ZERO;
-        for (int index = start; index < end; index++) {
-            final int digit = value.charAt(index) - Symbol.C_ZERO;
-            if (digit < Normal._0 || digit > Normal._9 || result > (Long.MAX_VALUE - digit) / Normal._10) {
-                throw new ProtocolException("Invalid STOMP CONNECTED heart-beat header");
+        for (final Map.Entry<String, List<String>> entry : spec.headers().asMap().entrySet()) {
+            for (final String value : entry.getValue()) {
+                builder.add(entry.getKey(), value);
             }
-            result = result * Normal._10 + digit;
         }
-        return result;
-    }
-
-    /**
-     * Creates a millisecond Duration while preserving protocol error semantics.
-     *
-     * @param millis negotiated millisecond interval
-     * @param name   component name
-     * @return duration representing the interval
-     * @throws ProtocolException if the duration cannot represent the interval
-     */
-    private static Duration duration(final long millis, final String name) {
-        try {
-            return Duration.ofMillis(millis);
-        } catch (final ArithmeticException e) {
-            throw new ProtocolException(name + " is too large", e);
-        }
-    }
-
-    /**
-     * Returns half a positive value rounded up.
-     *
-     * @param value positive integer interval
-     * @return half of the interval rounded toward positive infinity
-     */
-    private static long halfCeiling(final long value) {
-        return value / Normal._2 + value % Normal._2;
-    }
-
-    /**
-     * Converts a Duration to nanoseconds with saturation.
-     *
-     * @param duration timeout duration to convert
-     * @return exact nanoseconds or {@link Long#MAX_VALUE} when conversion overflows
-     */
-    private static long durationNanos(final Duration duration) {
-        try {
-            return duration.toNanos();
-        } catch (final ArithmeticException e) {
-            return Long.MAX_VALUE;
-        }
-    }
-
-    /**
-     * Calculates monotonic elapsed nanoseconds.
-     *
-     * @param started monotonic start reading
-     * @param current monotonic current reading
-     * @return non-negative elapsed nanoseconds
-     */
-    private static long elapsed(final long started, final long current) {
-        return Math.max(Normal.LONG_ZERO, current - started);
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  logical field name included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     * @throws ValidateException if {@code value} is {@code null}
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+        return StompFrame.of(Builder.STOMP_COMMAND_CONNECT, builder.build(), Payload.empty());
     }
 
     /**
@@ -322,29 +241,6 @@ final class StompRunner {
     }
 
     /**
-     * Builds the CONNECT frame.
-     *
-     * @return CONNECT frame containing version, host, optional credentials, and configured headers
-     */
-    StompFrame connectFrame() {
-        final Headers.Builder builder = Headers.builder()
-                .add(Builder.STOMP_HEADER_ACCEPT_VERSION, Builder.STOMP_VERSION_1_2)
-                .add(Builder.HOST, spec.address().host());
-        if (spec.login() != null) {
-            builder.add(Builder.STOMP_HEADER_LOGIN, spec.login());
-        }
-        if (spec.passcode() != null) {
-            builder.add(Builder.STOMP_HEADER_PASSCODE, spec.passcode());
-        }
-        for (final Map.Entry<String, List<String>> entry : spec.headers().asMap().entrySet()) {
-            for (final String value : entry.getValue()) {
-                builder.add(entry.getKey(), value);
-            }
-        }
-        return StompFrame.of(Builder.STOMP_COMMAND_CONNECT, builder.build(), Payload.empty());
-    }
-
-    /**
      * Waits for CONNECTED.
      *
      * @param connected    future completed by the first CONNECTED frame or an opening failure
@@ -376,6 +272,159 @@ final class StompRunner {
             }
             throw new ProtocolException("STOMP CONNECT failed", cause);
         }
+    }
+
+    /**
+     * Waits for the CONNECT frame to be written.
+     *
+     * @param call deferred CONNECT-frame send operation to await
+     */
+    private void awaitSend(final Call<Void> call) {
+        final Duration writeTimeout = spec.timeout().write();
+        if (writeTimeout.isZero()) {
+            call.await();
+        } else {
+            call.await(writeTimeout);
+        }
+    }
+
+    /**
+     * Checks the optional guard.
+     *
+     * @param message filtered opening or frame message to authorize
+     */
+    private void checkGuard(final Message message) {
+        if (spec.guard() == null) {
+            return;
+        }
+        Logger.debug(
+                true,
+                "Fabric",
+                "STOMP guard check started: host={}, port={}, destinationPresent={}",
+                spec.address().host(),
+                spec.address().port(),
+                spec.destination() != null);
+        spec.guard().check(message).throwIfRejected();
+        Logger.debug(
+                false,
+                "Fabric",
+                "STOMP guard check accepted: host={}, port={}, destinationPresent={}",
+                spec.address().host(),
+                spec.address().port(),
+                spec.destination() != null);
+    }
+
+    /**
+     * Returns the timeout used for the STOMP CONNECTED handshake.
+     *
+     * @return handshake timeout
+     */
+    private Duration connectTimeout() {
+        return spec.timeout().call().isZero() ? spec.timeout().connect() : spec.timeout().call();
+    }
+
+    /**
+     * Creates a millisecond Duration while preserving protocol error semantics.
+     *
+     * @param millis negotiated millisecond interval
+     * @param name   component name
+     * @return duration representing the interval
+     * @throws ProtocolException if the duration cannot represent the interval
+     */
+    private static Duration duration(final long millis, final String name) {
+        try {
+            return Duration.ofMillis(millis);
+        } catch (final ArithmeticException e) {
+            throw new ProtocolException(name + " is too large", e);
+        }
+    }
+
+    /**
+     * Converts a Duration to nanoseconds with saturation.
+     *
+     * @param duration timeout duration to convert
+     * @return exact nanoseconds or {@link Long#MAX_VALUE} when conversion overflows
+     */
+    private static long durationNanos(final Duration duration) {
+        try {
+            return duration.toNanos();
+        } catch (final ArithmeticException e) {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    /**
+     * Calculates monotonic elapsed nanoseconds.
+     *
+     * @param started monotonic start reading
+     * @param current monotonic current reading
+     * @return non-negative elapsed nanoseconds
+     */
+    private static long elapsed(final long started, final long current) {
+        return Math.max(Normal.LONG_ZERO, current - started);
+    }
+
+    /**
+     * Emits a STOMP event.
+     *
+     * @param marker      STOMP lifecycle marker to publish
+     * @param cause       failure attached to the event, or {@code null}
+     * @param operationId identifier correlating events for this opening operation
+     */
+    private void emit(final ObservationMarker marker, final Throwable cause, final String operationId) {
+        FabricEvent.Builder event = FabricEvent.builder(marker, spec.context().clock())
+                .tag(Builder.TAG_OPERATION_ID, operationId).tag(Builder.TAG_PROTOCOL, spec.address().scheme())
+                .tag(Builder.HOST, spec.address().host())
+                .tag(Builder.TAG_PORT, Integer.toString(spec.address().port()));
+        if (cause != null) {
+            event = event.cause(cause);
+        }
+        spec.observer().emit(event.build());
+    }
+
+    /**
+     * Applies configured STOMP filters to a frame.
+     *
+     * @param frame STOMP frame whose headers and body pass through the filter chain
+     * @param tag   lifecycle tag associated with the filtered message
+     * @return frame preserving the command and using filtered headers and payload
+     */
+    private StompFrame filter(final StompFrame frame, final Object tag) {
+        final Message filtered = FilterChain.apply(
+                Message.of(Protocol.STOMP, spec.address(), frame.headers(), frame.body(), tag),
+                spec.context().filter(),
+                spec.filter());
+        checkGuard(filtered);
+        return StompFrame.of(frame.command(), filtered.headers(), filtered.payload());
+    }
+
+    /**
+     * Returns half a positive value rounded up.
+     *
+     * @param value positive integer interval
+     * @return half of the interval rounded toward positive infinity
+     */
+    private static long halfCeiling(final long value) {
+        return value / Normal._2 + value % Normal._2;
+    }
+
+    /**
+     * Parses a strict {@code sx,sy} CONNECTED heartbeat header.
+     *
+     * @param value header value, or null when the server disables heartbeats
+     * @return server send and receive values
+     * @throws ProtocolException if the header is not exactly two non-negative decimal components
+     */
+    private static long[] heartbeatPair(final String value) {
+        if (value == null) {
+            return new long[] { Normal.LONG_ZERO, Normal.LONG_ZERO };
+        }
+        final int comma = value.indexOf(Symbol.C_COMMA);
+        if (comma <= Normal._0 || comma != value.lastIndexOf(Symbol.C_COMMA) || comma == value.length() - Normal._1) {
+            throw new ProtocolException("Invalid STOMP CONNECTED heart-beat header");
+        }
+        return new long[] { unsignedMillis(value, Normal._0, comma),
+                unsignedMillis(value, comma + Normal._1, value.length()) };
     }
 
     /**
@@ -428,26 +477,12 @@ final class StompRunner {
     }
 
     /**
-     * Waits for the CONNECT frame to be written.
+     * Creates the filtered CONNECT frame.
      *
-     * @param call deferred CONNECT-frame send operation to await
+     * @return filtered CONNECT frame
      */
-    private void awaitSend(final Call<Void> call) {
-        final Duration writeTimeout = spec.timeout().write();
-        if (writeTimeout.isZero()) {
-            call.await();
-        } else {
-            call.await(writeTimeout);
-        }
-    }
-
-    /**
-     * Returns the timeout used for the STOMP CONNECTED handshake.
-     *
-     * @return handshake timeout
-     */
-    private Duration connectTimeout() {
-        return spec.timeout().call().isZero() ? spec.timeout().connect() : spec.timeout().call();
+    private StompFrame prepareConnectFrame() {
+        return filter(connectFrame(), Builder.STOMP_TAG_CONNECT);
     }
 
     /**
@@ -470,72 +505,37 @@ final class StompRunner {
     }
 
     /**
-     * Creates the filtered CONNECT frame.
+     * Validates required references.
      *
-     * @return filtered CONNECT frame
+     * @param value reference to validate
+     * @param name  logical field name included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     * @throws ValidateException if {@code value} is {@code null}
      */
-    private StompFrame prepareConnectFrame() {
-        return filter(connectFrame(), Builder.STOMP_TAG_CONNECT);
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
-     * Checks the optional guard.
+     * Parses one non-negative decimal millisecond component.
      *
-     * @param message filtered opening or frame message to authorize
+     * @param value complete heartbeat header text
+     * @param start inclusive component start index
+     * @param end   exclusive component end index
+     * @return non-negative millisecond component
+     * @throws ProtocolException if the component is non-decimal or overflows {@code long}
      */
-    private void checkGuard(final Message message) {
-        if (spec.guard() == null) {
-            return;
+    private static long unsignedMillis(final String value, final int start, final int end) {
+        long result = Normal.LONG_ZERO;
+        for (int index = start; index < end; index++) {
+            final int digit = value.charAt(index) - Symbol.C_ZERO;
+            if (digit < Normal._0 || digit > Normal._9 || result > (Long.MAX_VALUE - digit) / Normal._10) {
+                throw new ProtocolException("Invalid STOMP CONNECTED heart-beat header");
+            }
+            result = result * Normal._10 + digit;
         }
-        Logger.debug(
-                true,
-                "Fabric",
-                "STOMP guard check started: host={}, port={}, destinationPresent={}",
-                spec.address().host(),
-                spec.address().port(),
-                spec.destination() != null);
-        spec.guard().check(message).throwIfRejected();
-        Logger.debug(
-                false,
-                "Fabric",
-                "STOMP guard check accepted: host={}, port={}, destinationPresent={}",
-                spec.address().host(),
-                spec.address().port(),
-                spec.destination() != null);
-    }
-
-    /**
-     * Applies configured STOMP filters to a frame.
-     *
-     * @param frame STOMP frame whose headers and body pass through the filter chain
-     * @param tag   lifecycle tag associated with the filtered message
-     * @return frame preserving the command and using filtered headers and payload
-     */
-    private StompFrame filter(final StompFrame frame, final Object tag) {
-        final Message filtered = FilterChain.apply(
-                Message.of(Protocol.STOMP, spec.address(), frame.headers(), frame.body(), tag),
-                spec.context().filter(),
-                spec.filter());
-        checkGuard(filtered);
-        return StompFrame.of(frame.command(), filtered.headers(), filtered.payload());
-    }
-
-    /**
-     * Emits a STOMP event.
-     *
-     * @param marker      STOMP lifecycle marker to publish
-     * @param cause       failure attached to the event, or {@code null}
-     * @param operationId identifier correlating events for this opening operation
-     */
-    private void emit(final ObservationMarker marker, final Throwable cause, final String operationId) {
-        FabricEvent.Builder event = FabricEvent.builder(marker, spec.context().clock())
-                .tag(Builder.TAG_OPERATION_ID, operationId).tag(Builder.TAG_PROTOCOL, spec.address().scheme())
-                .tag(Builder.HOST, spec.address().host())
-                .tag(Builder.TAG_PORT, Integer.toString(spec.address().port()));
-        if (cause != null) {
-            event = event.cause(cause);
-        }
-        spec.observer().emit(event.build());
+        return result;
     }
 
 }

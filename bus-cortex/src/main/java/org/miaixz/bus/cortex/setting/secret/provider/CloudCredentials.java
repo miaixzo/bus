@@ -41,14 +41,17 @@ public final class CloudCredentials implements AutoCloseable {
      * Signing key identifier; null distinguishes standalone-token credentials.
      */
     private final String accessKeyId;
+
     /**
      * Known absolute identity expiration, or null when the source cannot determine it.
      */
     private final Instant expiresAt;
+
     /**
      * Owned signing-secret or standalone-token characters; null after close.
      */
     private transient char[] secret;
+
     /**
      * Optional immutable temporary signing-session token; its reference is released on close.
      */
@@ -101,119 +104,6 @@ public final class CloudCredentials implements AutoCloseable {
     }
 
     /**
-     * Creates standalone Azure/Vault token credentials, copying the input and rejecting whitespace, controls and
-     * non-ASCII characters before header construction.
-     *
-     * @param material  non-null character input copied into privately owned storage; the caller retains responsibility
-     *                  for wiping its input
-     * @param expiresAt absolute backend or identity expiration; null means unknown, not unlimited validity
-     * @return caller-owned token credentials
-     */
-    public static CloudCredentials forToken(char[] material, Instant expiresAt) {
-        return new CloudCredentials(material, expiresAt);
-    }
-
-    /**
-     * Checks that the credential is live and matches the requested signing or standalone-token representation.
-     *
-     * @param signing true requires AK/SK credentials; false requires a standalone access token
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    private void requireKind(boolean signing) {
-        check();
-        if ((accessKeyId != null) != signing) {
-            throw new ForbiddenException("Secret access denied");
-        }
-    }
-
-    /**
-     * Reads a live standalone access token for a request header. The returned JVM string cannot be erased; it must not
-     * be logged or persisted.
-     *
-     * @return standalone token header value
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    synchronized String header() {
-        requireKind(false);
-        return new String(secret);
-    }
-
-    /**
-     * Rejects a closed credential or one whose known absolute expiration has been reached.
-     *
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    synchronized void check() {
-        if (secret == null) {
-            throw new CryptoException("Secret resource is closed");
-        }
-        if (expiresAt != null && !Instant.now().isBefore(expiresAt)) {
-            throw new ForbiddenException("Secret access denied");
-        }
-    }
-
-    /**
-     * Reads the access-key identifier after checking signing representation, lifetime and open state.
-     *
-     * @return signing identity access-key identifier
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    synchronized String accessKeyId() {
-        requireKind(true);
-        return accessKeyId;
-    }
-
-    /**
-     * Reads the optional signing session token after checking representation and lifetime. This is not the standalone
-     * Azure/Vault token.
-     *
-     * @return session token, or null when not supplied
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    synchronized String token() {
-        requireKind(true);
-        return token;
-    }
-
-    /**
-     * Creates protocol-specific UTF-8 key bytes around the live signing secret. The caller must erase the returned
-     * array after HMAC derivation.
-     *
-     * @param prefix protocol-specific prefix added before the signing secret
-     * @param suffix protocol-specific suffix added after the signing secret
-     * @return new caller-owned signing-key bytes
-     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
-     *                                                               representation is not permitted
-     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
-     *                                                               checks fail; inspect the exception type;
-     *                                                               diagnostics are deliberately sanitized
-     */
-    synchronized byte[] signingKey(String prefix, String suffix) {
-        requireKind(true);
-        return (prefix + new String(secret) + suffix).getBytes(Charset.UTF_8);
-    }
-
-    /**
      * Releases owned sensitive state. Repeated calls are safe; input arrays and temporary JVM or HTTP string copies are
      * not owned by this object.
      */
@@ -237,11 +127,122 @@ public final class CloudCredentials implements AutoCloseable {
     }
 
     /**
+     * Creates standalone Azure/Vault token credentials, copying the input and rejecting whitespace, controls and
+     * non-ASCII characters before header construction.
+     *
+     * @param material  non-null character input copied into privately owned storage; the caller retains responsibility
+     *                  for wiping its input
+     * @param expiresAt absolute backend or identity expiration; null means unknown, not unlimited validity
+     * @return caller-owned token credentials
+     */
+    public static CloudCredentials forToken(char[] material, Instant expiresAt) {
+        return new CloudCredentials(material, expiresAt);
+    }
+
+    /**
+     * Reads the access-key identifier after checking signing representation, lifetime and open state.
+     *
+     * @return signing identity access-key identifier
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    synchronized String accessKeyId() {
+        requireKind(true);
+        return accessKeyId;
+    }
+
+    /**
+     * Rejects a closed credential or one whose known absolute expiration has been reached.
+     *
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    synchronized void check() {
+        if (secret == null) {
+            throw new CryptoException("Secret resource is closed");
+        }
+        if (expiresAt != null && !Instant.now().isBefore(expiresAt)) {
+            throw new ForbiddenException("Secret access denied");
+        }
+    }
+
+    /**
+     * Reads a live standalone access token for a request header. The returned JVM string cannot be erased; it must not
+     * be logged or persisted.
+     *
+     * @return standalone token header value
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    synchronized String header() {
+        requireKind(false);
+        return new String(secret);
+    }
+
+    /**
+     * Creates protocol-specific UTF-8 key bytes around the live signing secret. The caller must erase the returned
+     * array after HMAC derivation.
+     *
+     * @param prefix protocol-specific prefix added before the signing secret
+     * @param suffix protocol-specific suffix added after the signing secret
+     * @return new caller-owned signing-key bytes
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    synchronized byte[] signingKey(String prefix, String suffix) {
+        requireKind(true);
+        return (prefix + new String(secret) + suffix).getBytes(Charset.UTF_8);
+    }
+
+    /**
+     * Reads the optional signing session token after checking representation and lifetime. This is not the standalone
+     * Azure/Vault token.
+     *
+     * @return session token, or null when not supplied
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    synchronized String token() {
+        requireKind(true);
+        return token;
+    }
+
+    /**
+     * Checks that the credential is live and matches the requested signing or standalone-token representation.
+     *
+     * @param signing true requires AK/SK credentials; false requires a standalone access token
+     * @throws org.miaixz.bus.core.lang.exception.ForbiddenException if access is denied or the supplied credential
+     *                                                               representation is not permitted
+     * @throws org.miaixz.bus.core.lang.exception.CryptoException    if the deadline, lifecycle, backend or payload
+     *                                                               checks fail; inspect the exception type;
+     *                                                               diagnostics are deliberately sanitized
+     */
+    private void requireKind(boolean signing) {
+        check();
+        if ((accessKeyId != null) != signing) {
+            throw new ForbiddenException("Secret access denied");
+        }
+    }
+
+    /**
      * Supplies externally bootstrapped credentials without implicit discovery or fallback accounts. Each acquire must
      * honor the absolute deadline and transfer a fresh instance to the provider. Implementations shared by providers
      * must support concurrent calls.
-     *
-     * @author Kimi Liu
      */
     @FunctionalInterface
     public interface Source {

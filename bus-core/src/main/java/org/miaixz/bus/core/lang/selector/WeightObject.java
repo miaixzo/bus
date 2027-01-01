@@ -19,6 +19,7 @@
 */
 package org.miaixz.bus.core.lang.selector;
 
+import java.io.Serial;
 import java.util.Objects;
 
 /**
@@ -27,7 +28,10 @@ import java.util.Objects;
  * @param <T> the type of the wrapped object
  * @author Kimi Liu
  */
-public class WeightObject<T> {
+public class WeightObject<T> implements java.io.Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 2538100000001L;
 
     /**
      * The weight of the object.
@@ -48,33 +52,6 @@ public class WeightObject<T> {
     public WeightObject(final T object, final int weight) {
         this.object = object;
         this.weight = weight;
-    }
-
-    /**
-     * Gets the wrapped object.
-     *
-     * @return the wrapped object
-     */
-    public T getObject() {
-        return object;
-    }
-
-    /**
-     * Sets the wrapped object.
-     *
-     * @param object the new object to wrap
-     */
-    public void setObject(final T object) {
-        this.object = object;
-    }
-
-    /**
-     * Gets the weight of the object.
-     *
-     * @return the weight of the object
-     */
-    public int getWeight() {
-        return weight;
     }
 
     /**
@@ -104,6 +81,33 @@ public class WeightObject<T> {
     @Override
     public int hashCode() {
         return Objects.hash(object, weight);
+    }
+
+    /**
+     * Gets the wrapped object.
+     *
+     * @return the wrapped object
+     */
+    public T getObject() {
+        return object;
+    }
+
+    /**
+     * Gets the weight of the object.
+     *
+     * @return the weight of the object
+     */
+    public int getWeight() {
+        return weight;
+    }
+
+    /**
+     * Sets the wrapped object.
+     *
+     * @param object the new object to wrap
+     */
+    public void setObject(final T object) {
+        this.object = object;
     }
 
 }

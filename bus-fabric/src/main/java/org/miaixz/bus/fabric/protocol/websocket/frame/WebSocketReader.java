@@ -69,116 +69,6 @@ public class WebSocketReader {
     }
 
     /**
-     * Validates control-frame fragmentation and length rules.
-     *
-     * @param fin     whether the frame carries the FIN bit
-     * @param control whether the opcode identifies a control frame
-     * @param length  decoded payload length
-     */
-    private static void validateControl(final boolean fin, final boolean control, final long length) {
-        if (control && !fin) {
-            throw new ProtocolException("WebSocket control frames must set FIN");
-        }
-        if (control && length > Builder.WEBSOCKET_CONTROL_PAYLOAD_MAX_BYTES) {
-            throw new ProtocolException("WebSocket control payload exceeds 125 bytes");
-        }
-    }
-
-    /**
-     * Strictly validates a complete text frame.
-     *
-     * @param opcode  decoded frame opcode
-     * @param fin     whether this is the final fragment
-     * @param payload immutable frame payload
-     */
-    private static void validateText(final int opcode, final boolean fin, final ByteString payload) {
-        if (opcode == Normal._1 && fin) {
-            decodeUtf8(payload, "WebSocket text payload");
-        }
-    }
-
-    /**
-     * Validates close code and strict UTF-8 close reason.
-     *
-     * @param opcode  decoded frame opcode
-     * @param payload immutable frame payload containing an optional close status and reason
-     */
-    private static void validateClose(final int opcode, final ByteString payload) {
-        if (opcode != Normal._8 || payload.size() == Normal._0) {
-            return;
-        }
-        if (payload.size() == Normal._1) {
-            throw new ProtocolException("WebSocket close payload cannot contain one byte");
-        }
-        final Buffer value = new Buffer().write(payload);
-        final int code = Short.toUnsignedInt(value.readShort());
-        final String reason = decodeUtf8(value.readByteString(), "WebSocket close reason");
-        try {
-            WebSocketClose.of(code, reason);
-        } catch (final ValidateException e) {
-            throw new ProtocolException("Invalid WebSocket close code or reason", e);
-        }
-    }
-
-    /**
-     * Decodes UTF-8 with malformed and unmappable input reporting enabled.
-     *
-     * @param value encoded bytes to decode without replacement
-     * @param field field label included in protocol errors
-     * @return strictly decoded UTF-8 text
-     */
-    private static String decodeUtf8(final ByteString value, final String field) {
-        try {
-            return Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(value.asByteBuffer()).toString();
-        } catch (final CharacterCodingException e) {
-            throw new ProtocolException(field + " is invalid UTF-8; close code 1007 is required", e);
-        }
-    }
-
-    /**
-     * Applies the four-byte WebSocket mask in place.
-     *
-     * @param payload mutable payload buffer to transform in place
-     * @param mask    four-byte masking key
-     * @param length  number of payload bytes to transform
-     */
-    private static void unmask(final Buffer payload, final byte[] mask, final long length) {
-        if (length == Normal.LONG_ZERO) {
-            return;
-        }
-        final Buffer.UnsafeCursor cursor = new Buffer.UnsafeCursor();
-        payload.readAndWriteUnsafe(cursor);
-        try {
-            long processed = Normal.LONG_ZERO;
-            int available = cursor.seek(Normal.LONG_ZERO);
-            while (available != Normal.__1 && processed < length) {
-                for (int index = cursor.start; index < cursor.end && processed < length; index++) {
-                    cursor.data[index] = (byte) (cursor.data[index] ^ mask[(int) (processed & Normal._3)]);
-                    processed++;
-                }
-                if (processed < length) {
-                    available = cursor.next();
-                }
-            }
-        } finally {
-            cursor.close();
-        }
-    }
-
-    /**
-     * Validates a required reference.
-     *
-     * @param value reference to validate
-     * @param name  field label included in the validation error
-     * @param <T>   reference type
-     * @return validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
      * Reads and validates one complete WebSocket frame.
      *
      * @return validated immutable frame with an unmasked payload snapshot
@@ -214,6 +104,22 @@ public class WebSocketReader {
     }
 
     /**
+     * Decodes UTF-8 with malformed and unmappable input reporting enabled.
+     *
+     * @param value encoded bytes to decode without replacement
+     * @param field field label included in protocol errors
+     * @return strictly decoded UTF-8 text
+     */
+    private static String decodeUtf8(final ByteString value, final String field) {
+        try {
+            return Charset.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(value.asByteBuffer()).toString();
+        } catch (final CharacterCodingException e) {
+            throw new ProtocolException(field + " is invalid UTF-8; close code 1007 is required", e);
+        }
+    }
+
+    /**
      * Decodes a canonical payload length.
      *
      * @param marker seven-bit length marker from the second frame-header byte
@@ -241,6 +147,19 @@ public class WebSocketReader {
     }
 
     /**
+     * Reads an exact payload buffer.
+     *
+     * @param length exact number of bytes to move from the reusable input buffer
+     * @return new buffer containing the requested payload bytes
+     */
+    private Buffer readBuffer(final int length) {
+        requireBytes(length);
+        final Buffer payload = new Buffer();
+        payload.write(input, length);
+        return payload;
+    }
+
+    /**
      * Reads one byte from the buffered source.
      *
      * @return unsigned value from 0 through 255
@@ -248,26 +167,6 @@ public class WebSocketReader {
     private int readByte() {
         requireBytes(Byte.BYTES);
         return input.readByte() & Builder.UNSIGNED_BYTE_MASK;
-    }
-
-    /**
-     * Reads one network-order unsigned short from the buffered source.
-     *
-     * @return unsigned value from 0 through 65535
-     */
-    private int readUnsignedShort() {
-        requireBytes(Short.BYTES);
-        return Short.toUnsignedInt(input.readShort());
-    }
-
-    /**
-     * Reads one network-order signed long from the buffered source.
-     *
-     * @return decoded 64-bit value
-     */
-    private long readLong() {
-        requireBytes(Long.BYTES);
-        return input.readLong();
     }
 
     /**
@@ -286,16 +185,35 @@ public class WebSocketReader {
     }
 
     /**
-     * Reads an exact payload buffer.
+     * Reads one network-order signed long from the buffered source.
      *
-     * @param length exact number of bytes to move from the reusable input buffer
-     * @return new buffer containing the requested payload bytes
+     * @return decoded 64-bit value
      */
-    private Buffer readBuffer(final int length) {
-        requireBytes(length);
-        final Buffer payload = new Buffer();
-        payload.write(input, length);
-        return payload;
+    private long readLong() {
+        requireBytes(Long.BYTES);
+        return input.readLong();
+    }
+
+    /**
+     * Reads one network-order unsigned short from the buffered source.
+     *
+     * @return unsigned value from 0 through 65535
+     */
+    private int readUnsignedShort() {
+        requireBytes(Short.BYTES);
+        return Short.toUnsignedInt(input.readShort());
+    }
+
+    /**
+     * Validates a required reference.
+     *
+     * @param value reference to validate
+     * @param name  field label included in the validation error
+     * @param <T>   reference type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
@@ -313,6 +231,88 @@ public class WebSocketReader {
             }
         } catch (final IOException e) {
             throw new SocketException("Unable to read WebSocket frame", e);
+        }
+    }
+
+    /**
+     * Applies the four-byte WebSocket mask in place.
+     *
+     * @param payload mutable payload buffer to transform in place
+     * @param mask    four-byte masking key
+     * @param length  number of payload bytes to transform
+     */
+    private static void unmask(final Buffer payload, final byte[] mask, final long length) {
+        if (length == Normal.LONG_ZERO) {
+            return;
+        }
+        final Buffer.UnsafeCursor cursor = new Buffer.UnsafeCursor();
+        payload.readAndWriteUnsafe(cursor);
+        try {
+            long processed = Normal.LONG_ZERO;
+            int available = cursor.seek(Normal.LONG_ZERO);
+            while (available != Normal.__1 && processed < length) {
+                for (int index = cursor.start; index < cursor.end && processed < length; index++) {
+                    cursor.data[index] = (byte) (cursor.data[index] ^ mask[(int) (processed & Normal._3)]);
+                    processed++;
+                }
+                if (processed < length) {
+                    available = cursor.next();
+                }
+            }
+        } finally {
+            cursor.close();
+        }
+    }
+
+    /**
+     * Validates close code and strict UTF-8 close reason.
+     *
+     * @param opcode  decoded frame opcode
+     * @param payload immutable frame payload containing an optional close status and reason
+     */
+    private static void validateClose(final int opcode, final ByteString payload) {
+        if (opcode != Normal._8 || payload.size() == Normal._0) {
+            return;
+        }
+        if (payload.size() == Normal._1) {
+            throw new ProtocolException("WebSocket close payload cannot contain one byte");
+        }
+        final Buffer value = new Buffer().write(payload);
+        final int code = Short.toUnsignedInt(value.readShort());
+        final String reason = decodeUtf8(value.readByteString(), "WebSocket close reason");
+        try {
+            WebSocketClose.of(code, reason);
+        } catch (final ValidateException e) {
+            throw new ProtocolException("Invalid WebSocket close code or reason", e);
+        }
+    }
+
+    /**
+     * Validates control-frame fragmentation and length rules.
+     *
+     * @param fin     whether the frame carries the FIN bit
+     * @param control whether the opcode identifies a control frame
+     * @param length  decoded payload length
+     */
+    private static void validateControl(final boolean fin, final boolean control, final long length) {
+        if (control && !fin) {
+            throw new ProtocolException("WebSocket control frames must set FIN");
+        }
+        if (control && length > Builder.WEBSOCKET_CONTROL_PAYLOAD_MAX_BYTES) {
+            throw new ProtocolException("WebSocket control payload exceeds 125 bytes");
+        }
+    }
+
+    /**
+     * Strictly validates a complete text frame.
+     *
+     * @param opcode  decoded frame opcode
+     * @param fin     whether this is the final fragment
+     * @param payload immutable frame payload
+     */
+    private static void validateText(final int opcode, final boolean fin, final ByteString payload) {
+        if (opcode == Normal._1 && fin) {
+            decodeUtf8(payload, "WebSocket text payload");
         }
     }
 

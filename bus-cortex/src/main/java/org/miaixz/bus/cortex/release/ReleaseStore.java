@@ -36,24 +36,13 @@ import org.miaixz.bus.core.xyz.DateKit;
 public interface ReleaseStore {
 
     /**
-     * Applies the release-domain policy for serving active and deprecated resources.
+     * Reads one exact immutable release by tenant and ID without scanning versions.
      *
-     * @param status persisted lifecycle phase key
-     * @return true when this release domain permits continued service
+     * @param tenant  owning tenant
+     * @param release exact published identity
+     * @return exact record or absent
      */
-    static boolean isServable(Integer status) {
-        return EnumValue.Phase.ACTIVE.matches(status) || EnumValue.Phase.DEPRECATED.matches(status);
-    }
-
-    /**
-     * Returns the comparator used to select the current release.
-     *
-     * @return current release comparator
-     */
-    static Comparator<Release> currentComparator() {
-        return Comparator.comparing(Release::getPublished, Comparator.nullsFirst(Long::compareTo))
-                .thenComparing(Release::getVersion, Comparator.nullsFirst(ReleaseStore::compareVersion));
-    }
+    Release byId(String tenant, String release);
 
     /**
      * Compares two version identifiers using numeric-aware segments.
@@ -87,98 +76,27 @@ public interface ReleaseStore {
     }
 
     /**
-     * Returns whether two release records describe the same track and version.
-     *
-     * @param left  first release record
-     * @param right second release record
-     * @return {@code true} when both records describe the same release
-     */
-    private static boolean sameRelease(Release left, Release right) {
-        return left != null && right != null
-                && Objects
-                        .equals(EnumValue.Track.normalize(left.getTrack()), EnumValue.Track.normalize(right.getTrack()))
-                && Objects.equals(left.getVersion(), right.getVersion());
-    }
-
-    /**
-     * Compares one parsed version segment.
-     *
-     * @param left  left segment
-     * @param right right segment
-     * @return negative, zero, or positive comparison result
-     */
-    private static int comparePart(String left, String right) {
-        boolean leftNumeric = left.chars().allMatch(Character::isDigit);
-        boolean rightNumeric = right.chars().allMatch(Character::isDigit);
-        if (leftNumeric && rightNumeric) {
-            return compareNumericPart(left, right);
-        }
-        return left.compareToIgnoreCase(right);
-    }
-
-    /**
-     * Compares numeric version segments without integer overflow.
-     *
-     * @param left  left numeric segment
-     * @param right right numeric segment
-     * @return negative, zero, or positive comparison result
-     */
-    private static int compareNumericPart(String left, String right) {
-        String normalizedLeft = trimLeadingZero(left);
-        String normalizedRight = trimLeadingZero(right);
-        int lengthCompared = Integer.compare(normalizedLeft.length(), normalizedRight.length());
-        if (lengthCompared != 0) {
-            return lengthCompared;
-        }
-        return normalizedLeft.compareTo(normalizedRight);
-    }
-
-    /**
-     * Removes leading zeroes while preserving a single zero for empty values.
-     *
-     * @param value raw numeric segment
-     * @return normalized numeric segment
-     */
-    private static String trimLeadingZero(String value) {
-        String stripped = value == null ? Normal.EMPTY : value.replaceFirst("^0+(?!$)", Normal.EMPTY);
-        return stripped.isEmpty() ? Symbol.ZERO : stripped;
-    }
-
-    /**
-     * Reads one exact immutable release by tenant and ID without scanning versions.
-     *
-     * @param tenant  owning tenant
-     * @param release exact published identity
-     * @return exact record or absent
-     */
-    Release byId(String tenant, String release);
-
-    /**
-     * Saves or replaces a release record.
-     *
-     * @param record release record to persist
-     * @return persisted release record
-     */
-    Release save(Release record);
-
-    /**
-     * Finds a release record by tenantId, version, and release track.
+     * Returns the current active release for a tenantId and track.
      *
      * @param tenantId release tenantId
-     * @param version  release version
      * @param track    release track
-     * @return matching release record or {@code null}
+     * @return active release record or {@code null}
      */
-    Release find(String tenantId, String version, String track);
+    default Release current(String tenantId, String track) {
+        return list(tenantId, EnumValue.Track.normalize(track)).stream()
+                .filter(record -> EnumValue.Phase.ACTIVE.matches(record.getStatus()))
+                .max(ReleaseStore.currentComparator()).orElse(null);
+    }
 
     /**
-     * Lists release records within a tenantId and optional release track.
+     * Returns the comparator used to select the current release.
      *
-     * @param tenantId release tenantId
-     * @param track    release track, or {@code null} to list every track
-     * @return matching release records
+     * @return current release comparator
      */
-    List<Release> list(String tenantId, String track);
+    static Comparator<Release> currentComparator() {
+        return Comparator.comparing(Release::getPublished, Comparator.nullsFirst(Long::compareTo))
+                .thenComparing(Release::getVersion, Comparator.nullsFirst(ReleaseStore::compareVersion));
+    }
 
     /**
      * Deletes a release record by tenantId, version, and release track.
@@ -191,17 +109,79 @@ public interface ReleaseStore {
     Release delete(String tenantId, String version, String track);
 
     /**
-     * Returns the current active release for a tenantId and track.
+     * Marks one release as deprecated.
      *
      * @param tenantId release tenantId
+     * @param version  release version
      * @param track    release track
-     * @return active release record or {@code null}
+     * @return persisted deprecated release or {@code null}
      */
-    default Release current(String tenantId, String track) {
-        return list(tenantId, EnumValue.Track.normalize(track)).stream()
-                .filter(record -> EnumValue.Phase.ACTIVE.matches(record.getStatus()))
-                .max(ReleaseStore.currentComparator()).orElse(null);
+    default Release deprecate(String tenantId, String version, String track) {
+        Release record = find(tenantId, version, track);
+        if (record == null) {
+            return null;
+        }
+        record.setStatus(EnumValue.Phase.DEPRECATED.key());
+        return save(record);
     }
+
+    /**
+     * Finds a release record by tenantId, version, and release track.
+     *
+     * @param tenantId release tenantId
+     * @param version  release version
+     * @param track    release track
+     * @return matching release record or {@code null}
+     */
+    Release find(String tenantId, String version, String track);
+
+    /**
+     * Applies the release-domain policy for serving active and deprecated resources.
+     *
+     * @param status persisted lifecycle phase key
+     * @return true when this release domain permits continued service
+     */
+    static boolean isServable(Integer status) {
+        return EnumValue.Phase.ACTIVE.matches(status) || EnumValue.Phase.DEPRECATED.matches(status);
+    }
+
+    /**
+     * Lists release records within a tenantId and optional release track.
+     *
+     * @param tenantId release tenantId
+     * @param track    release track, or {@code null} to list every track
+     * @return matching release records
+     */
+    List<Release> list(String tenantId, String track);
+
+    /**
+     * Promotes a release from one track to another and makes it current on the target track.
+     *
+     * @param tenantId    release tenantId
+     * @param version     release version
+     * @param sourceTrack source release track
+     * @param targetTrack target release track
+     * @return promoted release record or {@code null}
+     */
+    default Release promote(String tenantId, String version, String sourceTrack, String targetTrack) {
+        Release record = find(tenantId, version, sourceTrack);
+        if (record == null) {
+            return null;
+        }
+        record.setTrack(EnumValue.Track.normalize(targetTrack));
+        record.setStatus(EnumValue.Phase.ACTIVE.key());
+        record.setPublished(DateKit.current());
+        save(record);
+        return setCurrent(tenantId, record.getTrack(), record.getVersion());
+    }
+
+    /**
+     * Saves or replaces a release record.
+     *
+     * @param record release record to persist
+     * @return persisted release record
+     */
+    Release save(Release record);
 
     /**
      * Marks one release version as current and deprecates the previous active version.
@@ -233,41 +213,61 @@ public interface ReleaseStore {
     }
 
     /**
-     * Promotes a release from one track to another and makes it current on the target track.
+     * Compares numeric version segments without integer overflow.
      *
-     * @param tenantId    release tenantId
-     * @param version     release version
-     * @param sourceTrack source release track
-     * @param targetTrack target release track
-     * @return promoted release record or {@code null}
+     * @param left  left numeric segment
+     * @param right right numeric segment
+     * @return negative, zero, or positive comparison result
      */
-    default Release promote(String tenantId, String version, String sourceTrack, String targetTrack) {
-        Release record = find(tenantId, version, sourceTrack);
-        if (record == null) {
-            return null;
+    private static int compareNumericPart(String left, String right) {
+        String normalizedLeft = trimLeadingZero(left);
+        String normalizedRight = trimLeadingZero(right);
+        int lengthCompared = Integer.compare(normalizedLeft.length(), normalizedRight.length());
+        if (lengthCompared != 0) {
+            return lengthCompared;
         }
-        record.setTrack(EnumValue.Track.normalize(targetTrack));
-        record.setStatus(EnumValue.Phase.ACTIVE.key());
-        record.setPublished(DateKit.current());
-        save(record);
-        return setCurrent(tenantId, record.getTrack(), record.getVersion());
+        return normalizedLeft.compareTo(normalizedRight);
     }
 
     /**
-     * Marks one release as deprecated.
+     * Compares one parsed version segment.
      *
-     * @param tenantId release tenantId
-     * @param version  release version
-     * @param track    release track
-     * @return persisted deprecated release or {@code null}
+     * @param left  left segment
+     * @param right right segment
+     * @return negative, zero, or positive comparison result
      */
-    default Release deprecate(String tenantId, String version, String track) {
-        Release record = find(tenantId, version, track);
-        if (record == null) {
-            return null;
+    private static int comparePart(String left, String right) {
+        boolean leftNumeric = left.chars().allMatch(Character::isDigit);
+        boolean rightNumeric = right.chars().allMatch(Character::isDigit);
+        if (leftNumeric && rightNumeric) {
+            return compareNumericPart(left, right);
         }
-        record.setStatus(EnumValue.Phase.DEPRECATED.key());
-        return save(record);
+        return left.compareToIgnoreCase(right);
+    }
+
+    /**
+     * Returns whether two release records describe the same track and version.
+     *
+     * @param left  first release record
+     * @param right second release record
+     * @return {@code true} when both records describe the same release
+     */
+    private static boolean sameRelease(Release left, Release right) {
+        return left != null && right != null
+                && Objects
+                        .equals(EnumValue.Track.normalize(left.getTrack()), EnumValue.Track.normalize(right.getTrack()))
+                && Objects.equals(left.getVersion(), right.getVersion());
+    }
+
+    /**
+     * Removes leading zeroes while preserving a single zero for empty values.
+     *
+     * @param value raw numeric segment
+     * @return normalized numeric segment
+     */
+    private static String trimLeadingZero(String value) {
+        String stripped = value == null ? Normal.EMPTY : value.replaceFirst("^0+(?!$)", Normal.EMPTY);
+        return stripped.isEmpty() ? Symbol.ZERO : stripped;
     }
 
 }

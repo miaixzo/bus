@@ -94,145 +94,13 @@ public class HipChatService extends NotificationService {
     }
 
     /**
-     * Sets the push events and returns this instance.
-     *
-     * @param pushEvents the push events value
-     * @return the result
-     */
-
-    public HipChatService withPushEvents(Boolean pushEvents) {
-        return withPushEvents(pushEvents, this);
-    }
-
-    /**
-     * Sets the issues events and returns this instance.
-     *
-     * @param issuesEvents the issues events value
-     * @return the result
-     */
-
-    public HipChatService withIssuesEvents(Boolean issuesEvents) {
-        return withIssuesEvents(issuesEvents, this);
-    }
-
-    /**
-     * Sets the confidential issues events and returns this instance.
-     *
-     * @param confidentialIssuesEvents the confidential issues events value
-     * @return the result
-     */
-
-    public HipChatService withConfidentialIssuesEvents(Boolean confidentialIssuesEvents) {
-        return withConfidentialIssuesEvents(confidentialIssuesEvents, this);
-    }
-
-    /**
-     * Sets the merge requests events and returns this instance.
-     *
-     * @param mergeRequestsEvents the merge requests events value
-     * @return the result
-     */
-
-    public HipChatService withMergeRequestsEvents(Boolean mergeRequestsEvents) {
-        return withMergeRequestsEvents(mergeRequestsEvents, this);
-    }
-
-    /**
-     * Sets the tag push events and returns this instance.
-     *
-     * @param tagPushEvents the tag push events value
-     * @return the result
-     */
-
-    public HipChatService withTagPushEvents(Boolean tagPushEvents) {
-        return withTagPushEvents(tagPushEvents, this);
-    }
-
-    /**
-     * Sets the note events and returns this instance.
-     *
-     * @param noteEvents the note events value
-     * @return the result
-     */
-
-    public HipChatService withNoteEvents(Boolean noteEvents) {
-        return withNoteEvents(noteEvents, this);
-    }
-
-    /**
-     * Sets the confidential note events and returns this instance.
-     *
-     * @param confidentialNoteEvents the confidential note events value
-     * @return the result
-     */
-
-    public HipChatService withConfidentialNoteEvents(Boolean confidentialNoteEvents) {
-        return withConfidentialNoteEvents(confidentialNoteEvents, this);
-    }
-
-    /**
-     * Sets the pipeline events and returns this instance.
-     *
-     * @param pipelineEvents the pipeline events value
-     * @return the result
-     */
-
-    public HipChatService withPipelineEvents(Boolean pipelineEvents) {
-        return withPipelineEvents(pipelineEvents, this);
-    }
-
-    /**
-     * Sets the wiki page events and returns this instance.
-     *
-     * @param wikiPageEvents the wiki page events value
-     * @return the result
-     */
-
-    public HipChatService withWikiPageEvents(Boolean wikiPageEvents) {
-        return withWikiPageEvents(wikiPageEvents, this);
-    }
-
-    /**
-     * Sets the job events and returns this instance.
-     *
-     * @param jobEvents the job events value
-     * @return the result
-     */
-
-    public HipChatService withJobEvents(Boolean jobEvents) {
-        return withPipelineEvents(jobEvents, this);
-    }
-
-    /**
-     * Returns the token.
+     * Returns the api version.
      *
      * @return the result
      */
 
-    public String getToken() {
-        return ((String) getProperty(TOKEN_PROP));
-    }
-
-    /**
-     * Sets the token.
-     *
-     * @param token the token value
-     */
-
-    public void setToken(String token) {
-        setProperty(TOKEN_PROP, token);
-    }
-
-    /**
-     * Sets the token and returns this instance.
-     *
-     * @param token the token value
-     * @return the result
-     */
-
-    public HipChatService withToken(String token) {
-        setToken(token);
-        return (this);
+    public String getApiVersion() {
+        return getProperty(API_VERSION_PROP);
     }
 
     /**
@@ -246,28 +114,6 @@ public class HipChatService extends NotificationService {
     }
 
     /**
-     * Sets the color.
-     *
-     * @param color the color value
-     */
-
-    public void setColor(String color) {
-        setProperty(COLOR_PROP, color);
-    }
-
-    /**
-     * Sets the color and returns this instance.
-     *
-     * @param color the color value
-     * @return the result
-     */
-
-    public HipChatService withColor(String color) {
-        setColor(color);
-        return (this);
-    }
-
-    /**
      * Returns the notify.
      *
      * @return the result
@@ -278,25 +124,14 @@ public class HipChatService extends NotificationService {
     }
 
     /**
-     * Sets the notify.
+     * Returns the notify only broken pipelines.
      *
-     * @param notify the notify value
-     */
-
-    public void setNotify(Boolean notify) {
-        setProperty(NOTIFY_PROP, notify);
-    }
-
-    /**
-     * Sets the notify and returns this instance.
-     *
-     * @param notify the notify value
      * @return the result
      */
 
-    public HipChatService withNotify(Boolean notify) {
-        setNotify(notify);
-        return (this);
+    @JsonIgnore
+    public Boolean getNotifyOnlyBrokenPipelines() {
+        return ((Boolean) getProperty(NOTIFY_ONLY_BROKEN_PIPELINES_PROP, Boolean.FALSE));
     }
 
     /**
@@ -310,35 +145,23 @@ public class HipChatService extends NotificationService {
     }
 
     /**
-     * Sets the room.
-     *
-     * @param room the room value
-     */
-
-    public void setRoom(String room) {
-        setProperty(ROOM_PROP, room);
-    }
-
-    /**
-     * Sets the room and returns this instance.
-     *
-     * @param room the room value
-     * @return the result
-     */
-
-    public HipChatService withRoom(String room) {
-        setRoom(room);
-        return (this);
-    }
-
-    /**
-     * Returns the api version.
+     * Returns the server.
      *
      * @return the result
      */
 
-    public String getApiVersion() {
-        return getProperty(API_VERSION_PROP);
+    public String getServer() {
+        return getProperty(SERVER_PROP);
+    }
+
+    /**
+     * Returns the token.
+     *
+     * @return the result
+     */
+
+    public String getToken() {
+        return ((String) getProperty(TOKEN_PROP));
     }
 
     /**
@@ -349,6 +172,66 @@ public class HipChatService extends NotificationService {
 
     public void setApiVersion(String apiVersion) {
         setProperty(API_VERSION_PROP, apiVersion);
+    }
+
+    /**
+     * Sets the color.
+     *
+     * @param color the color value
+     */
+
+    public void setColor(String color) {
+        setProperty(COLOR_PROP, color);
+    }
+
+    /**
+     * Sets the notify.
+     *
+     * @param notify the notify value
+     */
+
+    public void setNotify(Boolean notify) {
+        setProperty(NOTIFY_PROP, notify);
+    }
+
+    /**
+     * Sets the notify only broken pipelines.
+     *
+     * @param notifyOnlyBrokenPipelines the notify only broken pipelines value
+     */
+
+    public void setNotifyOnlyBrokenPipelines(Boolean notifyOnlyBrokenPipelines) {
+        setProperty(NOTIFY_ONLY_BROKEN_PIPELINES_PROP, notifyOnlyBrokenPipelines);
+    }
+
+    /**
+     * Sets the room.
+     *
+     * @param room the room value
+     */
+
+    public void setRoom(String room) {
+        setProperty(ROOM_PROP, room);
+    }
+
+    /**
+     * Sets the server.
+     *
+     * @param server the server value
+     */
+
+    public void setServer(String server) {
+        setProperty(SERVER_PROP, server);
+    }
+
+    /**
+     * Sets the token.
+     *
+     * @param token the token value
+     */
+
+    public void setToken(String token) {
+        setProperty(TOKEN_PROP, token);
     }
 
     /**
@@ -364,23 +247,139 @@ public class HipChatService extends NotificationService {
     }
 
     /**
-     * Returns the server.
+     * Sets the color and returns this instance.
      *
+     * @param color the color value
      * @return the result
      */
 
-    public String getServer() {
-        return getProperty(SERVER_PROP);
+    public HipChatService withColor(String color) {
+        setColor(color);
+        return (this);
     }
 
     /**
-     * Sets the server.
+     * Sets the confidential issues events and returns this instance.
      *
-     * @param server the server value
+     * @param confidentialIssuesEvents the confidential issues events value
+     * @return the result
      */
 
-    public void setServer(String server) {
-        setProperty(SERVER_PROP, server);
+    public HipChatService withConfidentialIssuesEvents(Boolean confidentialIssuesEvents) {
+        return withConfidentialIssuesEvents(confidentialIssuesEvents, this);
+    }
+
+    /**
+     * Sets the confidential note events and returns this instance.
+     *
+     * @param confidentialNoteEvents the confidential note events value
+     * @return the result
+     */
+
+    public HipChatService withConfidentialNoteEvents(Boolean confidentialNoteEvents) {
+        return withConfidentialNoteEvents(confidentialNoteEvents, this);
+    }
+
+    /**
+     * Sets the issues events and returns this instance.
+     *
+     * @param issuesEvents the issues events value
+     * @return the result
+     */
+
+    public HipChatService withIssuesEvents(Boolean issuesEvents) {
+        return withIssuesEvents(issuesEvents, this);
+    }
+
+    /**
+     * Sets the job events and returns this instance.
+     *
+     * @param jobEvents the job events value
+     * @return the result
+     */
+
+    public HipChatService withJobEvents(Boolean jobEvents) {
+        return withPipelineEvents(jobEvents, this);
+    }
+
+    /**
+     * Sets the merge requests events and returns this instance.
+     *
+     * @param mergeRequestsEvents the merge requests events value
+     * @return the result
+     */
+
+    public HipChatService withMergeRequestsEvents(Boolean mergeRequestsEvents) {
+        return withMergeRequestsEvents(mergeRequestsEvents, this);
+    }
+
+    /**
+     * Sets the note events and returns this instance.
+     *
+     * @param noteEvents the note events value
+     * @return the result
+     */
+
+    public HipChatService withNoteEvents(Boolean noteEvents) {
+        return withNoteEvents(noteEvents, this);
+    }
+
+    /**
+     * Sets the notify and returns this instance.
+     *
+     * @param notify the notify value
+     * @return the result
+     */
+
+    public HipChatService withNotify(Boolean notify) {
+        setNotify(notify);
+        return (this);
+    }
+
+    /**
+     * Sets the notify only broken pipelines and returns this instance.
+     *
+     * @param notifyOnlyBrokenPipelines the notify only broken pipelines value
+     * @return the result
+     */
+
+    public HipChatService withNotifyOnlyBrokenPipelines(Boolean notifyOnlyBrokenPipelines) {
+        setNotifyOnlyBrokenPipelines(notifyOnlyBrokenPipelines);
+        return (this);
+    }
+
+    /**
+     * Sets the pipeline events and returns this instance.
+     *
+     * @param pipelineEvents the pipeline events value
+     * @return the result
+     */
+
+    public HipChatService withPipelineEvents(Boolean pipelineEvents) {
+        return withPipelineEvents(pipelineEvents, this);
+    }
+
+    /**
+     * Sets the push events and returns this instance.
+     *
+     * @param pushEvents the push events value
+     * @return the result
+     */
+
+    public HipChatService withPushEvents(Boolean pushEvents) {
+        return withPushEvents(pushEvents, this);
+    }
+
+    /**
+     * Sets the room and returns this instance.
+     *
+     * @param room the room value
+     * @return the result
+     */
+
+    public HipChatService withRoom(String room) {
+        setRoom(room);
+        return (this);
     }
 
     /**
@@ -396,36 +395,37 @@ public class HipChatService extends NotificationService {
     }
 
     /**
-     * Returns the notify only broken pipelines.
+     * Sets the tag push events and returns this instance.
      *
+     * @param tagPushEvents the tag push events value
      * @return the result
      */
 
-    @JsonIgnore
-    public Boolean getNotifyOnlyBrokenPipelines() {
-        return ((Boolean) getProperty(NOTIFY_ONLY_BROKEN_PIPELINES_PROP, Boolean.FALSE));
+    public HipChatService withTagPushEvents(Boolean tagPushEvents) {
+        return withTagPushEvents(tagPushEvents, this);
     }
 
     /**
-     * Sets the notify only broken pipelines.
+     * Sets the token and returns this instance.
      *
-     * @param notifyOnlyBrokenPipelines the notify only broken pipelines value
-     */
-
-    public void setNotifyOnlyBrokenPipelines(Boolean notifyOnlyBrokenPipelines) {
-        setProperty(NOTIFY_ONLY_BROKEN_PIPELINES_PROP, notifyOnlyBrokenPipelines);
-    }
-
-    /**
-     * Sets the notify only broken pipelines and returns this instance.
-     *
-     * @param notifyOnlyBrokenPipelines the notify only broken pipelines value
+     * @param token the token value
      * @return the result
      */
 
-    public HipChatService withNotifyOnlyBrokenPipelines(Boolean notifyOnlyBrokenPipelines) {
-        setNotifyOnlyBrokenPipelines(notifyOnlyBrokenPipelines);
+    public HipChatService withToken(String token) {
+        setToken(token);
         return (this);
+    }
+
+    /**
+     * Sets the wiki page events and returns this instance.
+     *
+     * @param wikiPageEvents the wiki page events value
+     * @return the result
+     */
+
+    public HipChatService withWikiPageEvents(Boolean wikiPageEvents) {
+        return withWikiPageEvents(wikiPageEvents, this);
     }
 
 }

@@ -54,14 +54,13 @@ import org.miaixz.bus.image.nimble.stream.SegmentedInputImageStream;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Reads header and image data from a DICOM object. Supports compressed and uncompressed images from a DicomMetaData
- * object, an InputStream/DicomInputStream or an ImageInputStream. For ImageInputStream, the access supports random/out
- * of order reading from the input for everything except deflated streams. For InputStream type data, only sequential
- * access to images is supported, including deflated. For DicomMetaData, random access is fully supported, and can have
- * been read from a deflated stream. Objects without pixel data are also supported, although only the metadata can be
- * read from them (mostly for the use case that it is unknown whether or not there is pixel data). Tag values after the
- * pixel data are not read up-front for performance reasons/ability to actually read them up front. Call the relevant
- * methods below to read that data.
+ * Reads DICOM metadata and compressed or native pixel frames through the Java ImageIO API.
+ * <p>
+ * Accepts {@link ImageioMetaData}, an {@link InputStream} (including the DICOM-specific {@link ImageInputStream}), or a
+ * {@link javax.imageio.stream.ImageInputStream}. Stream inputs provide sequential frame access; seekable image inputs
+ * support random access except where deflation requires sequential decoding. Metadata-backed inputs use the pixel
+ * values or bulk-data references held by the supplied dataset. Datasets without pixel data still expose metadata.
+ * Attributes following pixel data are deferred until explicitly requested.
  *
  * @author Kimi Liu
  */
@@ -227,162 +226,39 @@ public class ImageioReader extends ImageReader implements Closeable {
     }
 
     /**
-     * Executes the ignore invalid overlay operation.
+     * Determines whether read raster.
      *
-     * @param overlayGroupOffset the overlay group offset.
-     * @param e                  the e.
-     * @return the operation result.
-     */
-    private static String ignoreInvalidOverlay(int overlayGroupOffset, IllegalArgumentException e) {
-        return String.format("Ignore invalid Overlay (60%02X,eeee) with %s", overlayGroupOffset, e.getMessage());
-    }
-
-    /**
-     * Creates an offset/length table based on the frame positions
-     *
-     * @param pixelData        the pixel data fragments
-     * @param frames           the number of frames
-     * @param basicOffsetTable the basic offset table
-     * @param start            the starting stream position
-     */
-    public static void generateOffsetLengths(Fragments pixelData, int frames, byte[] basicOffsetTable, long start) {
-        long lastOffset = 0;
-        BulkData lastFrag = null;
-        for (int frame = 0; frame < frames; frame++) {
-            long offset = frame > 0 ? 1 : 0;
-            int offsetStart = frame * 4;
-            if (basicOffsetTable.length >= offsetStart + 4) {
-                offset = ByteKit.bytesToIntLE(basicOffsetTable, offsetStart);
-                if (offset != 1) {
-                    // Handle > 4 gb total image size by assuming incrementing modulo 4gb
-                    offset = offset | (lastOffset & 0xFFFFFF00000000L);
-                    if (offset < lastOffset)
-                        offset += 0x100000000L;
-                    lastOffset = offset;
-                    Logger.trace(false, "Image", "Found offset {} for frame {}", offset, frame);
-                }
-            }
-            long position = -1;
-            if (offset != 1) {
-                position = start + offset + 8;
-            }
-            BulkData frag = new BulkData("compressedPixelData://", position, -1, false);
-            if (lastFrag != null && position != -1) {
-                lastFrag.setLength(position - 8 - lastFrag.offset());
-            }
-            lastFrag = frag;
-            pixelData.add(frag);
-            if (offset == 0 && frame > 0) {
-                start = -1;
-            }
-        }
-    }
-
-    /**
-     * Sets the input.
-     *
-     * @param input           the input.
-     * @param seekForwardOnly the seek forward only.
-     * @param ignoreMetadata  the ignore metadata.
+     * @return true if the condition is met; otherwise false.
      */
     @Override
-    public void setInput(Object input, boolean seekForwardOnly, boolean ignoreMetadata) {
-        super.setInput(input, seekForwardOnly, ignoreMetadata);
+    public boolean canReadRaster() {
+        return true;
+    }
+
+    /**
+     * Executes the close operation.
+     */
+    @Override
+    public void close() {
+        dispose();
+    }
+
+    /**
+     * Executes the dispose operation.
+     */
+    @Override
+    public void dispose() {
         resetInternalState();
-        if (input instanceof InputStream) {
-            try {
-                dis = (input instanceof ImageInputStream) ? (ImageInputStream) input
-                        : new ImageInputStream((InputStream) input);
-            } catch (IOException e) {
-                throw new IllegalArgumentException(e.getMessage());
-            }
-        } else if (input instanceof ImageioMetaData metadata) {
-            initPixelDataFromAttributes(metadata.getAttributes());
-            initPixelDataFile();
-            setMetadata(metadata);
-        } else {
-            iis = (javax.imageio.stream.ImageInputStream) input;
-        }
     }
 
     /**
-     * Executes the init pixel data from attributes operation.
+     * Gets the default read param.
      *
-     * @param ds the ds.
-     */
-    private void initPixelDataFromAttributes(Attributes ds) {
-        VR.Holder holder = new VR.Holder();
-        Object value = ds.getValue(Tag.PixelData, holder);
-        if (value != null) {
-            imageDescriptor = new ImageDescriptor(ds);
-            pixelDataVR = holder.vr;
-            if (value instanceof BulkData) {
-                pixelData = (BulkData) value;
-                pixelDataLength = pixelData.longLength();
-            } else if (value instanceof byte[]) {
-                pixeldataBytes = (byte[]) value;
-                pixelDataLength = pixeldataBytes.length;
-            } else { // value instanceof Fragments
-                pixelDataFragments = (Fragments) value;
-                pixelDataLength = -1;
-            }
-        }
-    }
-
-    /**
-     * Executes the init pixel data file operation.
-     */
-    private void initPixelDataFile() {
-        if (pixelData != null)
-            pixelDataFile = pixelData.getFile();
-        else if (pixelDataFragments != null)
-            pixelDataFile = pixelDataFragmentsFile(pixelDataFragments);
-    }
-
-    /**
-     * Executes the pixel data fragments file operation.
-     *
-     * @param pixelDataFragments the pixel data fragments.
-     * @return the operation result.
-     */
-    private File pixelDataFragmentsFile(Fragments pixelDataFragments) {
-        File f = null;
-        for (Object frag : pixelDataFragments) {
-            if (frag instanceof BulkData)
-                if (f == null)
-                    f = ((BulkData) frag).getFile();
-                else if (!f.equals(((BulkData) frag).getFile()))
-                    throw new UnsupportedOperationException(
-                            "data fragments in individual bulk data files not supported");
-        }
-        return f;
-    }
-
-    /**
-     * Gets the num images.
-     *
-     * @param allowSearch the allow search.
-     * @return the num images.
-     * @throws IOException if the operation cannot be completed.
+     * @return the default read param.
      */
     @Override
-    public int getNumImages(boolean allowSearch) throws IOException {
-        readMetadata();
-        return frames;
-    }
-
-    /**
-     * Gets the width.
-     *
-     * @param frameIndex the frame index.
-     * @return the width.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int getWidth(int frameIndex) throws IOException {
-        readMetadata();
-        checkIndex(frameIndex);
-        return width;
+    public ImageReadParam getDefaultReadParam() {
+        return new ImageioReadParam();
     }
 
     /**
@@ -400,30 +276,14 @@ public class ImageioReader extends ImageReader implements Closeable {
     }
 
     /**
-     * Gets the raw image type.
+     * Gets the image metadata.
      *
      * @param frameIndex the frame index.
-     * @return the raw image type.
-     * @throws IOException if the operation cannot be completed.
+     * @return the image metadata.
      */
     @Override
-    public ImageTypeSpecifier getRawImageType(int frameIndex) throws IOException {
-        readMetadata();
-        checkIndex(frameIndex);
-        ColorSpace cspace = colorSpaceOfFrame(frameIndex).orElse(sRGB);
-        if (decompressor == null)
-            return createImageType(bitsStored, dataType, banded, cspace);
-
-        if (rle)
-            return createImageType(bitsStored, dataType, true, cspace);
-
-        openiis();
-        try {
-            decompressor.setInput(iisOfFrame(0));
-            return decompressor.getRawImageType(0);
-        } finally {
-            closeiis();
-        }
+    public IIOMetadata getImageMetadata(int frameIndex) {
+        return null;
     }
 
     /**
@@ -459,40 +319,43 @@ public class ImageioReader extends ImageReader implements Closeable {
     }
 
     /**
-     * Opens the iis.
+     * Gets the num images.
      *
+     * @param allowSearch the allow search.
+     * @return the num images.
      * @throws IOException if the operation cannot be completed.
-     */
-    private void openiis() throws IOException {
-        if (iis == null) {
-            if (pixelDataFile != null) {
-                iis = new FileImageInputStream(pixelDataFile);
-            } else if (pixeldataBytes != null) {
-                iis = new SegmentedInputImageStream(pixeldataBytes);
-            }
-        }
-    }
-
-    /**
-     * Closes the iis.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void closeiis() throws IOException {
-        if ((pixelDataFile != null || pixeldataBytes != null) && iis != null) {
-            iis.close();
-            iis = null;
-        }
-    }
-
-    /**
-     * Gets the default read param.
-     *
-     * @return the default read param.
      */
     @Override
-    public ImageReadParam getDefaultReadParam() {
-        return new ImageioReadParam();
+    public int getNumImages(boolean allowSearch) throws IOException {
+        readMetadata();
+        return frames;
+    }
+
+    /**
+     * Gets the raw image type.
+     *
+     * @param frameIndex the frame index.
+     * @return the raw image type.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public ImageTypeSpecifier getRawImageType(int frameIndex) throws IOException {
+        readMetadata();
+        checkIndex(frameIndex);
+        ColorSpace cspace = colorSpaceOfFrame(frameIndex).orElse(sRGB);
+        if (decompressor == null)
+            return createImageType(bitsStored, dataType, banded, cspace);
+
+        if (rle)
+            return createImageType(bitsStored, dataType, true, cspace);
+
+        openiis();
+        try {
+            decompressor.setInput(iisOfFrame(0));
+            return decompressor.getRawImageType(0);
+        } finally {
+            closeiis();
+        }
     }
 
     /**
@@ -529,24 +392,54 @@ public class ImageioReader extends ImageReader implements Closeable {
     }
 
     /**
-     * Gets the image metadata.
+     * Gets the width.
      *
      * @param frameIndex the frame index.
-     * @return the image metadata.
+     * @return the width.
+     * @throws IOException if the operation cannot be completed.
      */
     @Override
-    public IIOMetadata getImageMetadata(int frameIndex) {
-        return null;
+    public int getWidth(int frameIndex) throws IOException {
+        readMetadata();
+        checkIndex(frameIndex);
+        return width;
     }
 
     /**
-     * Determines whether read raster.
+     * Executes the read operation.
      *
-     * @return true if the condition is met; otherwise false.
+     * @param frameIndex the frame index.
+     * @param param      the param.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
      */
     @Override
-    public boolean canReadRaster() {
-        return true;
+    public BufferedImage read(int frameIndex, ImageReadParam param) throws IOException {
+        readMetadata();
+        checkIndex(frameIndex);
+
+        BufferedImage bi = null;
+        WritableRaster raster;
+        if (decompressor != null) {
+            openiis();
+            try {
+                javax.imageio.stream.ImageInputStream iisOfFrame = iisOfFrame(frameIndex);
+                // Reading this up front sets the required values so that opencv succeeds - it is less than optimal
+                // performance wise
+                iisOfFrame.length();
+                decompressor.setInput(iisOfFrame);
+                Logger.debug(true, "Image", "Start decompressing frame #{}", (frameIndex + 1));
+                bi = decompressor.read(0, decompressParam(param));
+                Logger.debug(false, "Image", "Finished decompressing frame #{}", (frameIndex + 1));
+            } finally {
+                closeiis();
+            }
+            raster = bi.getRaster();
+        } else {
+            raster = (WritableRaster) readRaster(frameIndex, param);
+        }
+        return pmi.isMonochrome() ? applyGrayscaleTransformations(frameIndex, param, raster)
+                : applyColorTransformations(frameIndex, param, raster, bi);
     }
 
     /**
@@ -611,107 +504,149 @@ public class ImageioReader extends ImageReader implements Closeable {
     }
 
     /**
-     * Executes the big endian operation.
+     * Sets the input.
      *
-     * @return true if the condition is met; otherwise false.
-     */
-    private boolean bigEndian() {
-        return metadata.bigEndian();
-    }
-
-    /**
-     * Gets the transfer syntax uid.
-     *
-     * @return the transfer syntax uid.
-     */
-    private String getTransferSyntaxUID() {
-        return metadata.getTransferSyntaxUID();
-    }
-
-    /**
-     * Executes the decompress param operation.
-     *
-     * @param param the param.
-     * @return the operation result.
-     */
-    private ImageReadParam decompressParam(ImageReadParam param) {
-        ImageReadParam decompressParam = decompressor.getDefaultReadParam();
-        ImageTypeSpecifier imageType = null;
-        BufferedImage dest = null;
-        if (param != null) {
-            imageType = param.getDestinationType();
-            dest = param.getDestination();
-        }
-        if (rle && imageType == null && dest == null)
-            imageType = createImageType(bitsStored, dataType, true, sRGB);
-        decompressParam.setDestinationType(imageType);
-        decompressParam.setDestination(dest);
-        return decompressParam;
-    }
-
-    /**
-     * Executes the read operation.
-     *
-     * @param frameIndex the frame index.
-     * @param param      the param.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
+     * @param input           the input.
+     * @param seekForwardOnly the seek forward only.
+     * @param ignoreMetadata  the ignore metadata.
      */
     @Override
-    public BufferedImage read(int frameIndex, ImageReadParam param) throws IOException {
-        readMetadata();
-        checkIndex(frameIndex);
-
-        BufferedImage bi = null;
-        WritableRaster raster;
-        if (decompressor != null) {
-            openiis();
+    public void setInput(Object input, boolean seekForwardOnly, boolean ignoreMetadata) {
+        super.setInput(input, seekForwardOnly, ignoreMetadata);
+        resetInternalState();
+        if (input instanceof InputStream) {
             try {
-                javax.imageio.stream.ImageInputStream iisOfFrame = iisOfFrame(frameIndex);
-                // Reading this up front sets the required values so that opencv succeeds - it is less than optimal
-                // performance wise
-                iisOfFrame.length();
-                decompressor.setInput(iisOfFrame);
-                Logger.debug(true, "Image", "Start decompressing frame #{}", (frameIndex + 1));
-                bi = decompressor.read(0, decompressParam(param));
-                Logger.debug(false, "Image", "Finished decompressing frame #{}", (frameIndex + 1));
-            } finally {
-                closeiis();
+                dis = (input instanceof ImageInputStream) ? (ImageInputStream) input
+                        : new ImageInputStream((InputStream) input);
+            } catch (IOException e) {
+                throw new IllegalArgumentException(e.getMessage());
             }
-            raster = bi.getRaster();
+        } else if (input instanceof ImageioMetaData metadata) {
+            initPixelDataFromAttributes(metadata.getAttributes());
+            initPixelDataFile();
+            setMetadata(metadata);
         } else {
-            raster = (WritableRaster) readRaster(frameIndex, param);
+            iis = (javax.imageio.stream.ImageInputStream) input;
         }
-        return pmi.isMonochrome() ? applyGrayscaleTransformations(frameIndex, param, raster)
-                : applyColorTransformations(frameIndex, param, raster, bi);
     }
 
     /**
-     * Applies the grayscale transformations.
+     * Executes the color space of frame operation.
      *
      * @param frameIndex the frame index.
-     * @param param      the param.
-     * @param raster     the raster.
      * @return the operation result.
      */
-    private BufferedImage applyGrayscaleTransformations(int frameIndex, ImageReadParam param, WritableRaster raster) {
-        int[] overlayGroupOffsets = getActiveOverlayGroupOffsets(param);
-        byte[][] overlayData = new byte[overlayGroupOffsets.length][];
-        for (int i = 0; i < overlayGroupOffsets.length; i++) {
-            overlayData[i] = extractOverlay(overlayGroupOffsets[i], raster);
+    public Optional<ColorSpace> colorSpaceOfFrame(int frameIndex) {
+        ICCProfile.ColorSpaceFactory colorSpaceFactory = this.colorSpaceFactory;
+        if (colorSpaceFactory == null) {
+            this.colorSpaceFactory = colorSpaceFactory = ICCProfile.colorSpaceFactoryOf(metadata.getAttributes());
         }
-        SampleModel sm = new PixelInterleavedSampleModel(DataBuffer.TYPE_BYTE, width, height, 1, width, new int[1]);
-        raster = applyLUTs(raster, frameIndex, param, sm, 8);
-        for (int i = 0; i < overlayGroupOffsets.length; i++) {
-            try {
-                applyOverlayMonochrome(overlayGroupOffsets[i], raster, frameIndex, param, overlayData[i]);
-            } catch (IllegalArgumentException e) {
-                Logger.info(false, "Image", ignoreInvalidOverlay(overlayGroupOffsets[i], e));
+        return colorSpaceFactory.getColorSpace(frameIndex);
+    }
+
+    /**
+     * Creates an offset/length table based on the frame positions
+     *
+     * @param pixelData        the pixel data fragments
+     * @param frames           the number of frames
+     * @param basicOffsetTable the basic offset table
+     * @param start            the starting stream position
+     */
+    public static void generateOffsetLengths(Fragments pixelData, int frames, byte[] basicOffsetTable, long start) {
+        long lastOffset = 0;
+        BulkData lastFrag = null;
+        for (int frame = 0; frame < frames; frame++) {
+            long offset = frame > 0 ? 1 : 0;
+            int offsetStart = frame * 4;
+            if (basicOffsetTable.length >= offsetStart + 4) {
+                offset = ByteKit.bytesToIntLE(basicOffsetTable, offsetStart);
+                if (offset != 1) {
+                    // Handle > 4 gb total image size by assuming incrementing modulo 4gb
+                    offset = offset | (lastOffset & 0xFFFFFF00000000L);
+                    if (offset < lastOffset)
+                        offset += 0x100000000L;
+                    lastOffset = offset;
+                    Logger.trace(false, "Image", "Found offset {} for frame {}", offset, frame);
+                }
+            }
+            long position = -1;
+            if (offset != 1) {
+                position = start + offset + 8;
+            }
+            BulkData frag = new BulkData("compressedPixelData://", position, -1, false);
+            if (lastFrag != null && position != -1) {
+                lastFrag.setLength(position - 8 - lastFrag.offset());
+            }
+            lastFrag = frag;
+            pixelData.add(frag);
+            if (offset == 0 && frame > 0) {
+                start = -1;
             }
         }
-        ColorModel cm = ColorModelFactory.createMonochromeColorModel(8, DataBuffer.TYPE_BYTE);
-        BufferedImage bi = new BufferedImage(cm, raster, false, null);
-        return bi;
+    }
+
+    /**
+     * Generate an image input stream for the given frame, -1 for all frames (video, multi-component single frame) Does
+     * not necessarily support the length operation without seeking/reading to the end of the input.
+     *
+     * @param frameIndex the frame index, or {@code -1} for all frames
+     * @return the image input stream for the requested frame
+     * @throws IOException if the frame stream cannot be created
+     */
+    public javax.imageio.stream.ImageInputStream iisOfFrame(int frameIndex) throws IOException {
+        javax.imageio.stream.ImageInputStream iisOfFrame;
+        if (epdiis != null) {
+            seekFrame(frameIndex);
+            iisOfFrame = epdiis;
+        } else if (pixelDataFragments == null) {
+            return null;
+        } else if (frames == 1 || frameIndex < 0) {
+            iisOfFrame = new SegmentedInputImageStream(iis, pixelDataFragments, -1);
+            ((SegmentedInputImageStream) iisOfFrame).setImageDescriptor(imageDescriptor);
+            ((SegmentedInputImageStream) iisOfFrame).setFile(pixelDataFile);
+        } else {
+            int[] starts = frameStartFragments();
+            int first = starts[frameIndex];
+            int last = frameIndex + 1 < starts.length ? starts[frameIndex + 1] : pixelDataFragments.size();
+            iisOfFrame = new SegmentedInputImageStream(iis, pixelDataFragments, first, last);
+            ((SegmentedInputImageStream) iisOfFrame).setImageDescriptor(imageDescriptor);
+            ((SegmentedInputImageStream) iisOfFrame).setFile(pixelDataFile);
+        }
+        return patchJpegLS != null ? new PatchJPEGLSInputStream(iisOfFrame, patchJpegLS) : iisOfFrame;
+    }
+
+    /**
+     * Reads post-pixel data tags, will skip past any remaining images (which may be very slow), and add any post-pixel
+     * data information to the attributes object. NOTE: This read will read past image data, and may end up
+     * scanning/seeking through multiframe or video data in order to find the post pixel data. This may be slow.
+     * Replaces the attributes object with a new one, thus is thread safe for other uses of the object.
+     *
+     * @return the result
+     * @throws IOException if the operation fails
+     */
+    public Attributes readPostPixeldata() throws IOException {
+        if (frames == 0)
+            return metadata.getAttributes();
+
+        if (dis != null) {
+            if (flushedFrames > frames) {
+                return metadata.getAttributes();
+            }
+            dis.skipFully((long) (frames - flushedFrames) * frameLength);
+            flushedFrames = frames + 1;
+            return readPostAttr(dis);
+        }
+        long offset;
+        if (pixelData != null) {
+            offset = pixelData.offset() + pixelData.longLength();
+        } else {
+            SegmentedInputImageStream siis = (SegmentedInputImageStream) iisOfFrame(-1);
+            offset = siis.getOffsetPostPixelData();
+        }
+        iis.seek(offset);
+
+        ImageInputStream dis = new ImageInputStream(new ImageInputStreamAdapter(iis), getTransferSyntaxUID());
+        return readPostAttr(dis);
     }
 
     /**
@@ -770,275 +705,31 @@ public class ImageioReader extends ImageReader implements Closeable {
     }
 
     /**
-     * Executes the extract overlay operation.
+     * Applies the grayscale transformations.
      *
-     * @param gg0000 the gg0000.
-     * @param raster the raster.
+     * @param frameIndex the frame index.
+     * @param param      the param.
+     * @param raster     the raster.
      * @return the operation result.
      */
-    private byte[] extractOverlay(int gg0000, WritableRaster raster) {
-        Attributes attrs = metadata.getAttributes();
-
-        if (attrs.getInt(Tag.OverlayBitsAllocated | gg0000, 1) == 1)
-            return null;
-
-        int ovlyRows = attrs.getInt(Tag.OverlayRows | gg0000, 0);
-        int ovlyColumns = attrs.getInt(Tag.OverlayColumns | gg0000, 0);
-        int bitPosition = attrs.getInt(Tag.OverlayBitPosition | gg0000, 0);
-
-        int mask = 1 << bitPosition;
-        int length = ovlyRows * ovlyColumns;
-
-        byte[] ovlyData = new byte[(((length + 7) >>> 3) + 1) & (~1)];
-        if (bitPosition < bitsStored)
-            Logger.info(
-                    false,
-                    "Image",
-                    "Ignore embedded overlay #{} from bit #{} < bits stored: bitsStored={}",
-                    (gg0000 >>> 17) + 1,
-                    bitPosition,
-                    bitsStored);
-        else
-            Overlays.extractFromPixeldata(raster, mask, ovlyData, 0, length);
-        return ovlyData;
-    }
-
-    /**
-     * Generate an image input stream for the given frame, -1 for all frames (video, multi-component single frame) Does
-     * not necessarily support the length operation without seeking/reading to the end of the input.
-     *
-     * @param frameIndex the frame index, or {@code -1} for all frames
-     * @return the image input stream for the requested frame
-     * @throws IOException if the frame stream cannot be created
-     */
-    public javax.imageio.stream.ImageInputStream iisOfFrame(int frameIndex) throws IOException {
-        javax.imageio.stream.ImageInputStream iisOfFrame;
-        if (epdiis != null) {
-            seekFrame(frameIndex);
-            iisOfFrame = epdiis;
-        } else if (pixelDataFragments == null) {
-            return null;
-        } else if (frames == 1 || frameIndex < 0) {
-            iisOfFrame = new SegmentedInputImageStream(iis, pixelDataFragments, -1);
-            ((SegmentedInputImageStream) iisOfFrame).setImageDescriptor(imageDescriptor);
-            ((SegmentedInputImageStream) iisOfFrame).setFile(pixelDataFile);
-        } else {
-            int[] starts = frameStartFragments();
-            int first = starts[frameIndex];
-            int last = frameIndex + 1 < starts.length ? starts[frameIndex + 1] : pixelDataFragments.size();
-            iisOfFrame = new SegmentedInputImageStream(iis, pixelDataFragments, first, last);
-            ((SegmentedInputImageStream) iisOfFrame).setImageDescriptor(imageDescriptor);
-            ((SegmentedInputImageStream) iisOfFrame).setFile(pixelDataFile);
+    private BufferedImage applyGrayscaleTransformations(int frameIndex, ImageReadParam param, WritableRaster raster) {
+        int[] overlayGroupOffsets = getActiveOverlayGroupOffsets(param);
+        byte[][] overlayData = new byte[overlayGroupOffsets.length][];
+        for (int i = 0; i < overlayGroupOffsets.length; i++) {
+            overlayData[i] = extractOverlay(overlayGroupOffsets[i], raster);
         }
-        return patchJpegLS != null ? new PatchJPEGLSInputStream(iisOfFrame, patchJpegLS) : iisOfFrame;
-    }
-
-    /**
-     * Gets the cached frame start fragments.
-     *
-     * @return the frame start fragments
-     * @throws IOException if the operation cannot be completed
-     */
-    private int[] frameStartFragments() throws IOException {
-        if (frameStartFragments == null) {
-            frameStartFragments = resolveFrameFragments();
-        }
-        return frameStartFragments;
-    }
-
-    /**
-     * Resolves the fragment index at which each frame starts.
-     *
-     * @return the frame start fragments
-     * @throws IOException if the frame fragments cannot be resolved
-     */
-    private int[] resolveFrameFragments() throws IOException {
-        if (pixelDataFragments.size() < 2) {
-            return identityFrameStarts();
-        }
-        Object frag1 = pixelDataFragments.get(1);
-        if (!(frag1 instanceof BulkData)) {
-            return identityFrameStarts();
-        }
-        if (pixelDataFragments.size() - 1 > frames) {
-            return groupFragmentsIntoFrames();
-        }
-        BulkData firstFrag = (BulkData) frag1;
-        long start = firstFrag.offset() - 8;
-        if (start < 0) {
-            return identityFrameStarts();
-        }
-        openiis();
-        byte[] hdr = new byte[8];
-        iis.seek(start);
-        iis.readFully(hdr);
-        if (ByteKit.bytesToTagLE(hdr, 0) != Tag.Item || ByteKit.bytesToIntLE(hdr, 4) == firstFrag.length()) {
-            return identityFrameStarts();
-        }
-        rebuildPerFragment(start);
-        return groupFragmentsIntoFrames();
-    }
-
-    /**
-     * Rebuilds the pixel data fragments using the real item boundaries.
-     *
-     * @param start the first item header offset
-     * @throws IOException if the fragments cannot be rebuilt
-     */
-    private void rebuildPerFragment(long start) throws IOException {
-        boolean bigEndian = pixelDataFragments.bigEndian();
-        Fragments perFragment = new Fragments(pixelDataVR, bigEndian, frames);
-        perFragment.add(pixelDataFragments.get(0));
-        byte[] hdr = new byte[8];
-        long pos = start;
-        while (true) {
-            iis.seek(pos);
+        SampleModel sm = new PixelInterleavedSampleModel(DataBuffer.TYPE_BYTE, width, height, 1, width, new int[1]);
+        raster = applyLUTs(raster, frameIndex, param, sm, 8);
+        for (int i = 0; i < overlayGroupOffsets.length; i++) {
             try {
-                iis.readFully(hdr);
-            } catch (EOFException e) {
-                break;
-            }
-            if (ByteKit.bytesToTagLE(hdr, 0) != Tag.Item) {
-                break;
-            }
-            int len = ByteKit.bytesToIntLE(hdr, 4);
-            perFragment.add(new BulkData("compressedPixelData://", pos + 8, len, bigEndian));
-            pos += 8 + (len & 0xFFFFFFFFL);
-        }
-        pixelDataFragments = perFragment;
-    }
-
-    /**
-     * Groups one fragment per {@link BulkData} into frame start indices.
-     *
-     * @return the frame start fragments
-     * @throws IOException if the fragments cannot be grouped
-     */
-    private int[] groupFragmentsIntoFrames() throws IOException {
-        openiis();
-        return SegmentedInputImageStream.frameStartFragments(pixelDataFragments, frames, iis);
-    }
-
-    /**
-     * Creates frame starts for the legacy one-fragment-per-frame mapping.
-     *
-     * @return the frame start fragments
-     */
-    private int[] identityFrameStarts() {
-        int[] starts = new int[frames];
-        for (int i = 0; i < frames; i++) {
-            starts[i] = i + 1;
-        }
-        return starts;
-    }
-
-    /**
-     * Executes the color space of frame operation.
-     *
-     * @param frameIndex the frame index.
-     * @return the operation result.
-     */
-    public Optional<ColorSpace> colorSpaceOfFrame(int frameIndex) {
-        ICCProfile.ColorSpaceFactory colorSpaceFactory = this.colorSpaceFactory;
-        if (colorSpaceFactory == null) {
-            this.colorSpaceFactory = colorSpaceFactory = ICCProfile.colorSpaceFactoryOf(metadata.getAttributes());
-        }
-        return colorSpaceFactory.getColorSpace(frameIndex);
-    }
-
-    /**
-     * Executes the seek frame operation.
-     *
-     * @param frameIndex the frame index.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void seekFrame(int frameIndex) throws IOException {
-        assert frameIndex >= flushedFrames;
-        if (frameIndex == flushedFrames)
-            epdiis.seekCurrentFrame();
-        else
-            while (frameIndex > flushedFrames) {
-                if (!epdiis.seekNextFrame()) {
-                    throw new IOException("Data Fragments only contains " + (flushedFrames + 1) + " frames");
-                }
-                flushedFrames++;
-            }
-    }
-
-    /**
-     * Applies the overlay monochrome.
-     *
-     * @param gg0000     the gg0000.
-     * @param raster     the raster.
-     * @param frameIndex the frame index.
-     * @param param      the param.
-     * @param ovlyData   the ovly data.
-     */
-    private void applyOverlayMonochrome(
-            int gg0000,
-            WritableRaster raster,
-            int frameIndex,
-            ImageReadParam param,
-            byte[] ovlyData) {
-        Attributes ovlyAttrs = metadata.getAttributes();
-        int[] pixelValue = new int[] { 0xff };
-        if (param instanceof ImageioReadParam dParam) {
-            pixelValue = new int[] { dParam.getOverlayGrayscaleValue() >> 8 };
-            Attributes psAttrs = dParam.getPresentationState();
-            if (psAttrs != null) {
-                if (psAttrs.containsValue(Tag.OverlayData | gg0000))
-                    ovlyAttrs = psAttrs;
-                pixelValue = Overlays.getRecommendedGrayscalePixelValue(psAttrs, gg0000, 8);
+                applyOverlayMonochrome(overlayGroupOffsets[i], raster, frameIndex, param, overlayData[i]);
+            } catch (IllegalArgumentException e) {
+                Logger.info(false, "Image", ignoreInvalidOverlay(overlayGroupOffsets[i], e));
             }
         }
-        Overlays.applyOverlay(ovlyData != null ? 0 : frameIndex, raster, ovlyAttrs, gg0000, pixelValue, ovlyData);
-    }
-
-    /**
-     * Applies the overlay color.
-     *
-     * @param gg0000     the gg0000.
-     * @param raster     the raster.
-     * @param frameIndex the frame index.
-     * @param param      the param.
-     * @param cspace     the cspace.
-     */
-    private void applyOverlayColor(
-            int gg0000,
-            WritableRaster raster,
-            int frameIndex,
-            ImageReadParam param,
-            ColorSpace cspace) {
-        Attributes ovlyAttrs = metadata.getAttributes();
-        int[] pixelValue = new int[] { 0xff, 0xff, 0xff };
-        if (param instanceof ImageioReadParam dParam) {
-            pixelValue = dParam.getOverlayRGBPixelValue();
-            Attributes psAttrs = dParam.getPresentationState();
-            if (psAttrs != null) {
-                if (psAttrs.containsValue(Tag.OverlayData | gg0000))
-                    ovlyAttrs = psAttrs;
-                pixelValue = Overlays.getRecommendedRGBPixelValue(psAttrs, gg0000, cspace);
-            }
-        }
-        Overlays.applyOverlay(frameIndex, raster, ovlyAttrs, gg0000, pixelValue, null);
-    }
-
-    /**
-     * Gets the active overlay group offsets.
-     *
-     * @param param the param.
-     * @return the active overlay group offsets.
-     */
-    private int[] getActiveOverlayGroupOffsets(ImageReadParam param) {
-        if (param instanceof ImageioReadParam dParam) {
-            Attributes psAttrs = dParam.getPresentationState();
-            if (psAttrs != null)
-                return Overlays.getActiveOverlayGroupOffsets(psAttrs);
-            else
-                return Overlays
-                        .getActiveOverlayGroupOffsets(metadata.getAttributes(), dParam.getOverlayActivationMask());
-        }
-        return Overlays.getActiveOverlayGroupOffsets(metadata.getAttributes(), 0xffff);
+        ColorModel cm = ColorModelFactory.createMonochromeColorModel(8, DataBuffer.TYPE_BYTE);
+        BufferedImage bi = new BufferedImage(cm, raster, false, null);
+        return bi;
     }
 
     /**
@@ -1098,6 +789,531 @@ public class ImageioReader extends ImageReader implements Closeable {
     }
 
     /**
+     * Applies the overlay color.
+     *
+     * @param gg0000     the gg0000.
+     * @param raster     the raster.
+     * @param frameIndex the frame index.
+     * @param param      the param.
+     * @param cspace     the cspace.
+     */
+    private void applyOverlayColor(
+            int gg0000,
+            WritableRaster raster,
+            int frameIndex,
+            ImageReadParam param,
+            ColorSpace cspace) {
+        Attributes ovlyAttrs = metadata.getAttributes();
+        int[] pixelValue = new int[] { 0xff, 0xff, 0xff };
+        if (param instanceof ImageioReadParam dParam) {
+            pixelValue = dParam.getOverlayRGBPixelValue();
+            Attributes psAttrs = dParam.getPresentationState();
+            if (psAttrs != null) {
+                if (psAttrs.containsValue(Tag.OverlayData | gg0000))
+                    ovlyAttrs = psAttrs;
+                pixelValue = Overlays.getRecommendedRGBPixelValue(psAttrs, gg0000, cspace);
+            }
+        }
+        Overlays.applyOverlay(frameIndex, raster, ovlyAttrs, gg0000, pixelValue, null);
+    }
+
+    /**
+     * Applies the overlay monochrome.
+     *
+     * @param gg0000     the gg0000.
+     * @param raster     the raster.
+     * @param frameIndex the frame index.
+     * @param param      the param.
+     * @param ovlyData   the ovly data.
+     */
+    private void applyOverlayMonochrome(
+            int gg0000,
+            WritableRaster raster,
+            int frameIndex,
+            ImageReadParam param,
+            byte[] ovlyData) {
+        Attributes ovlyAttrs = metadata.getAttributes();
+        int[] pixelValue = new int[] { 0xff };
+        if (param instanceof ImageioReadParam dParam) {
+            pixelValue = new int[] { dParam.getOverlayGrayscaleValue() >> 8 };
+            Attributes psAttrs = dParam.getPresentationState();
+            if (psAttrs != null) {
+                if (psAttrs.containsValue(Tag.OverlayData | gg0000))
+                    ovlyAttrs = psAttrs;
+                pixelValue = Overlays.getRecommendedGrayscalePixelValue(psAttrs, gg0000, 8);
+            }
+        }
+        Overlays.applyOverlay(ovlyData != null ? 0 : frameIndex, raster, ovlyAttrs, gg0000, pixelValue, ovlyData);
+    }
+
+    /**
+     * Executes the big endian operation.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    private boolean bigEndian() {
+        return metadata.bigEndian();
+    }
+
+    /**
+     * Executes the check index operation.
+     *
+     * @param frameIndex the frame index.
+     */
+    private void checkIndex(int frameIndex) {
+        if (frames == 0)
+            throw new IllegalStateException("Missing Pixel Data");
+
+        if (frameIndex < 0 || frameIndex >= frames)
+            throw new IndexOutOfBoundsException("imageIndex: " + frameIndex);
+
+        if (dis != null && frameIndex < flushedFrames)
+            throw new IllegalStateException("input stream position already after requested frame #" + (frameIndex + 1));
+    }
+
+    /**
+     * Closes the iis.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void closeiis() throws IOException {
+        if ((pixelDataFile != null || pixeldataBytes != null) && iis != null) {
+            iis.close();
+            iis = null;
+        }
+    }
+
+    /**
+     * Creates the color model.
+     *
+     * @param bits     the bits.
+     * @param dataType the data type.
+     * @param cspace   the cspace.
+     * @return the operation result.
+     */
+    private ColorModel createColorModel(int bits, int dataType, ColorSpace cspace) {
+        return pmiAfterDecompression.createColorModel(bits, dataType, cspace, metadata.getAttributes());
+    }
+
+    /**
+     * Creates the image type.
+     *
+     * @param bits     the bits.
+     * @param dataType the data type.
+     * @param banded   the banded.
+     * @param cspace   the cspace.
+     * @return the operation result.
+     */
+    private ImageTypeSpecifier createImageType(int bits, int dataType, boolean banded, ColorSpace cspace) {
+        return new ImageTypeSpecifier(createColorModel(bits, dataType, cspace), createSampleModel(dataType, banded));
+    }
+
+    /**
+     * Creates the sample model.
+     *
+     * @param dataType the data type.
+     * @param banded   the banded.
+     * @return the operation result.
+     */
+    private SampleModel createSampleModel(int dataType, boolean banded) {
+        return pmi.createSampleModel(dataType, width, height, samples, banded);
+    }
+
+    /**
+     * Executes the decompress param operation.
+     *
+     * @param param the param.
+     * @return the operation result.
+     */
+    private ImageReadParam decompressParam(ImageReadParam param) {
+        ImageReadParam decompressParam = decompressor.getDefaultReadParam();
+        ImageTypeSpecifier imageType = null;
+        BufferedImage dest = null;
+        if (param != null) {
+            imageType = param.getDestinationType();
+            dest = param.getDestination();
+        }
+        if (rle && imageType == null && dest == null)
+            imageType = createImageType(bitsStored, dataType, true, sRGB);
+        decompressParam.setDestinationType(imageType);
+        decompressParam.setDestination(dest);
+        return decompressParam;
+    }
+
+    /**
+     * Executes the extract overlay operation.
+     *
+     * @param gg0000 the gg0000.
+     * @param raster the raster.
+     * @return the operation result.
+     */
+    private byte[] extractOverlay(int gg0000, WritableRaster raster) {
+        Attributes attrs = metadata.getAttributes();
+
+        if (attrs.getInt(Tag.OverlayBitsAllocated | gg0000, 1) == 1)
+            return null;
+
+        int ovlyRows = attrs.getInt(Tag.OverlayRows | gg0000, 0);
+        int ovlyColumns = attrs.getInt(Tag.OverlayColumns | gg0000, 0);
+        int bitPosition = attrs.getInt(Tag.OverlayBitPosition | gg0000, 0);
+
+        int mask = 1 << bitPosition;
+        int length = ovlyRows * ovlyColumns;
+
+        byte[] ovlyData = new byte[(((length + 7) >>> 3) + 1) & (~1)];
+        if (bitPosition < bitsStored)
+            Logger.info(
+                    false,
+                    "Image",
+                    "Ignore embedded overlay #{} from bit #{} < bits stored: bitsStored={}",
+                    (gg0000 >>> 17) + 1,
+                    bitPosition,
+                    bitsStored);
+        else
+            Overlays.extractFromPixeldata(raster, mask, ovlyData, 0, length);
+        return ovlyData;
+    }
+
+    /**
+     * Gets the cached frame start fragments.
+     *
+     * @return the frame start fragments
+     * @throws IOException if the operation cannot be completed
+     */
+    private int[] frameStartFragments() throws IOException {
+        if (frameStartFragments == null) {
+            frameStartFragments = resolveFrameFragments();
+        }
+        return frameStartFragments;
+    }
+
+    /**
+     * Gets the active overlay group offsets.
+     *
+     * @param param the param.
+     * @return the active overlay group offsets.
+     */
+    private int[] getActiveOverlayGroupOffsets(ImageReadParam param) {
+        if (param instanceof ImageioReadParam dParam) {
+            Attributes psAttrs = dParam.getPresentationState();
+            if (psAttrs != null)
+                return Overlays.getActiveOverlayGroupOffsets(psAttrs);
+            else
+                return Overlays
+                        .getActiveOverlayGroupOffsets(metadata.getAttributes(), dParam.getOverlayActivationMask());
+        }
+        return Overlays.getActiveOverlayGroupOffsets(metadata.getAttributes(), 0xffff);
+    }
+
+    /**
+     * Gets the transfer syntax uid.
+     *
+     * @return the transfer syntax uid.
+     */
+    private String getTransferSyntaxUID() {
+        return metadata.getTransferSyntaxUID();
+    }
+
+    /**
+     * Groups one fragment per {@link BulkData} into frame start indices.
+     *
+     * @return the frame start fragments
+     * @throws IOException if the fragments cannot be grouped
+     */
+    private int[] groupFragmentsIntoFrames() throws IOException {
+        openiis();
+        return SegmentedInputImageStream.frameStartFragments(pixelDataFragments, frames, iis);
+    }
+
+    /**
+     * Creates frame starts for the legacy one-fragment-per-frame mapping.
+     *
+     * @return the frame start fragments
+     */
+    private int[] identityFrameStarts() {
+        int[] starts = new int[frames];
+        for (int i = 0; i < frames; i++) {
+            starts[i] = i + 1;
+        }
+        return starts;
+    }
+
+    /**
+     * Executes the ignore invalid overlay operation.
+     *
+     * @param overlayGroupOffset the overlay group offset.
+     * @param e                  the e.
+     * @return the operation result.
+     */
+    private static String ignoreInvalidOverlay(int overlayGroupOffset, IllegalArgumentException e) {
+        return String.format("Ignore invalid Overlay (60%02X,eeee) with %s", overlayGroupOffset, e.getMessage());
+    }
+
+    /**
+     * Executes the init pixel data file operation.
+     */
+    private void initPixelDataFile() {
+        if (pixelData != null)
+            pixelDataFile = pixelData.getFile();
+        else if (pixelDataFragments != null)
+            pixelDataFile = pixelDataFragmentsFile(pixelDataFragments);
+    }
+
+    /**
+     * Executes the init pixel data from attributes operation.
+     *
+     * @param ds the ds.
+     */
+    private void initPixelDataFromAttributes(Attributes ds) {
+        VR.Holder holder = new VR.Holder();
+        Object value = ds.getValue(Tag.PixelData, holder);
+        if (value != null) {
+            imageDescriptor = new ImageDescriptor(ds);
+            pixelDataVR = holder.vr;
+            if (value instanceof BulkData) {
+                pixelData = (BulkData) value;
+                pixelDataLength = pixelData.longLength();
+            } else if (value instanceof byte[]) {
+                pixeldataBytes = (byte[]) value;
+                pixelDataLength = pixeldataBytes.length;
+            } else { // value instanceof Fragments
+                pixelDataFragments = (Fragments) value;
+                pixelDataLength = -1;
+            }
+        }
+    }
+
+    /**
+     * Initializes the pixel data reading from an image input stream
+     *
+     * @param dis DICOM input stream positioned for pixel-data initialization
+     * @throws IOException if an underlying input or output operation fails
+     */
+    private void initPixelDataIIS(ImageInputStream dis) throws IOException {
+        if (pixelDataLength == 0)
+            return;
+        if (pixelDataLength > 0) {
+            pixelData = new BulkData("pixeldata://", dis.getPosition(), dis.length(), dis.bigEndian());
+            metadata.getAttributes().setValue(Tag.PixelData, pixelDataVR, pixelData);
+            return;
+        }
+        dis.readItemHeader();
+        byte[] b = new byte[dis.length()];
+        dis.readFully(b);
+
+        long start = dis.getPosition();
+        pixelDataFragments = new Fragments(pixelDataVR, dis.bigEndian(), frames);
+        pixelDataFragments.add(b);
+
+        generateOffsetLengths(pixelDataFragments, frames, b, start);
+    }
+
+    /**
+     * Opens the iis.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void openiis() throws IOException {
+        if (iis == null) {
+            if (pixelDataFile != null) {
+                iis = new FileImageInputStream(pixelDataFile);
+            } else if (pixeldataBytes != null) {
+                iis = new SegmentedInputImageStream(pixeldataBytes);
+            }
+        }
+    }
+
+    /**
+     * Executes the pixel data fragments file operation.
+     *
+     * @param pixelDataFragments the pixel data fragments.
+     * @return the operation result.
+     */
+    private File pixelDataFragmentsFile(Fragments pixelDataFragments) {
+        File f = null;
+        for (Object frag : pixelDataFragments) {
+            if (frag instanceof BulkData)
+                if (f == null)
+                    f = ((BulkData) frag).getFile();
+                else if (!f.equals(((BulkData) frag).getFile()))
+                    throw new UnsupportedOperationException(
+                            "data fragments in individual bulk data files not supported");
+        }
+        return f;
+    }
+
+    /**
+     * Reads the metadata.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void readMetadata() throws IOException {
+        if (metadata != null)
+            return;
+
+        if (dis != null) {
+            Attributes fmi = dis.readFileMetaInformation();
+            Attributes ds = dis.readDatasetUntilPixelData();
+            if (dis.tag() == Tag.PixelData) {
+                imageDescriptor = new ImageDescriptor(ds);
+                pixelDataVR = dis.vr();
+                pixelDataLength = dis.unsignedLength();
+                if (pixelDataLength == -1)
+                    epdiis = new EncapsulatedPixelDataImageInputStream(dis, imageDescriptor);
+            } else {
+                try {
+                    dis.readAllAttributes(ds);
+                } catch (EOFException e) {
+                }
+            }
+            setMetadata(new ImageioMetaData(fmi, ds));
+            return;
+        }
+        if (iis == null)
+            throw new IllegalStateException("Input not set");
+
+        ImageInputStream dis = new ImageInputStream(new ImageInputStreamAdapter(iis));
+        dis.setIncludeBulkData(ImageInputStream.IncludeBulkData.URI);
+        dis.setBulkDataDescriptor(BulkDataDescriptor.PIXELDATA);
+        dis.setURI("java:iis"); // avoid copy of pixeldata to temporary file
+        Attributes fmi = dis.readFileMetaInformation();
+        Attributes ds = dis.readDatasetUntilPixelData();
+        if (dis.tag() == Tag.PixelData) {
+            imageDescriptor = new ImageDescriptor(ds);
+            pixelDataVR = dis.vr();
+            pixelDataLength = dis.unsignedLength();
+        } else {
+            try {
+                dis.readAllAttributes(ds);
+            } catch (EOFException e) {
+            }
+        }
+        setMetadata(new ImageioMetaData(fmi, ds));
+        initPixelDataIIS(dis);
+    }
+
+    /**
+     * Reads the post attr.
+     *
+     * @param dis the dis.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private Attributes readPostAttr(ImageInputStream dis) throws IOException {
+        Attributes postAttr = dis.readDataset();
+        postAttr.addAll(metadata.getAttributes());
+        metadata = new ImageioMetaData(metadata.getFileMetaInformation(), postAttr);
+        return postAttr;
+    }
+
+    /**
+     * Rebuilds the pixel data fragments using the real item boundaries.
+     *
+     * @param start the first item header offset
+     * @throws IOException if the fragments cannot be rebuilt
+     */
+    private void rebuildPerFragment(long start) throws IOException {
+        boolean bigEndian = pixelDataFragments.bigEndian();
+        Fragments perFragment = new Fragments(pixelDataVR, bigEndian, frames);
+        perFragment.add(pixelDataFragments.get(0));
+        byte[] hdr = new byte[8];
+        long pos = start;
+        while (true) {
+            iis.seek(pos);
+            try {
+                iis.readFully(hdr);
+            } catch (EOFException e) {
+                break;
+            }
+            if (ByteKit.bytesToTagLE(hdr, 0) != Tag.Item) {
+                break;
+            }
+            int len = ByteKit.bytesToIntLE(hdr, 4);
+            perFragment.add(new BulkData("compressedPixelData://", pos + 8, len, bigEndian));
+            pos += 8 + (len & 0xFFFFFFFFL);
+        }
+        pixelDataFragments = perFragment;
+    }
+
+    /**
+     * Resets the internal state.
+     */
+    private void resetInternalState() {
+        dis = null;
+        metadata = null;
+        pixelData = null;
+        pixelDataFragments = null;
+        pixelDataVR = null;
+        pixelDataLength = 0;
+        pixeldataBytes = null;
+        pixelDataFile = null;
+        frames = 0;
+        frameStartFragments = null;
+        flushedFrames = 0;
+        width = 0;
+        height = 0;
+        if (decompressor != null) {
+            decompressor.dispose();
+            decompressor = null;
+        }
+        patchJpegLS = null;
+        pmi = null;
+        colorSpaceFactory = null;
+    }
+
+    /**
+     * Resolves the fragment index at which each frame starts.
+     *
+     * @return the frame start fragments
+     * @throws IOException if the frame fragments cannot be resolved
+     */
+    private int[] resolveFrameFragments() throws IOException {
+        if (pixelDataFragments.size() < 2) {
+            return identityFrameStarts();
+        }
+        Object frag1 = pixelDataFragments.get(1);
+        if (!(frag1 instanceof BulkData)) {
+            return identityFrameStarts();
+        }
+        if (pixelDataFragments.size() - 1 > frames) {
+            return groupFragmentsIntoFrames();
+        }
+        BulkData firstFrag = (BulkData) frag1;
+        long start = firstFrag.offset() - 8;
+        if (start < 0) {
+            return identityFrameStarts();
+        }
+        openiis();
+        byte[] hdr = new byte[8];
+        iis.seek(start);
+        iis.readFully(hdr);
+        if (ByteKit.bytesToTagLE(hdr, 0) != Tag.Item || ByteKit.bytesToIntLE(hdr, 4) == firstFrag.length()) {
+            return identityFrameStarts();
+        }
+        rebuildPerFragment(start);
+        return groupFragmentsIntoFrames();
+    }
+
+    /**
+     * Executes the seek frame operation.
+     *
+     * @param frameIndex the frame index.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void seekFrame(int frameIndex) throws IOException {
+        assert frameIndex >= flushedFrames;
+        if (frameIndex == flushedFrames)
+            epdiis.seekCurrentFrame();
+        else
+            while (frameIndex > flushedFrames) {
+                if (!epdiis.seekNextFrame()) {
+                    throw new IOException("Data Fragments only contains " + (flushedFrames + 1) + " frames");
+                }
+                flushedFrames++;
+            }
+    }
+
+    /**
      * Executes the select fct group operation.
      *
      * @param imgAttrs        the img attrs.
@@ -1152,81 +1368,6 @@ public class ImageioReader extends ImageReader implements Closeable {
     }
 
     /**
-     * Reads the metadata.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void readMetadata() throws IOException {
-        if (metadata != null)
-            return;
-
-        if (dis != null) {
-            Attributes fmi = dis.readFileMetaInformation();
-            Attributes ds = dis.readDatasetUntilPixelData();
-            if (dis.tag() == Tag.PixelData) {
-                imageDescriptor = new ImageDescriptor(ds);
-                pixelDataVR = dis.vr();
-                pixelDataLength = dis.unsignedLength();
-                if (pixelDataLength == -1)
-                    epdiis = new EncapsulatedPixelDataImageInputStream(dis, imageDescriptor);
-            } else {
-                try {
-                    dis.readAllAttributes(ds);
-                } catch (EOFException e) {
-                }
-            }
-            setMetadata(new ImageioMetaData(fmi, ds));
-            return;
-        }
-        if (iis == null)
-            throw new IllegalStateException("Input not set");
-
-        ImageInputStream dis = new ImageInputStream(new ImageInputStreamAdapter(iis));
-        dis.setIncludeBulkData(ImageInputStream.IncludeBulkData.URI);
-        dis.setBulkDataDescriptor(BulkDataDescriptor.PIXELDATA);
-        dis.setURI("java:iis"); // avoid copy of pixeldata to temporary file
-        Attributes fmi = dis.readFileMetaInformation();
-        Attributes ds = dis.readDatasetUntilPixelData();
-        if (dis.tag() == Tag.PixelData) {
-            imageDescriptor = new ImageDescriptor(ds);
-            pixelDataVR = dis.vr();
-            pixelDataLength = dis.unsignedLength();
-        } else {
-            try {
-                dis.readAllAttributes(ds);
-            } catch (EOFException e) {
-            }
-        }
-        setMetadata(new ImageioMetaData(fmi, ds));
-        initPixelDataIIS(dis);
-    }
-
-    /**
-     * Initializes the pixel data reading from an image input stream
-     *
-     * @param dis DICOM input stream positioned for pixel-data initialization
-     * @throws IOException if an underlying input or output operation fails
-     */
-    private void initPixelDataIIS(ImageInputStream dis) throws IOException {
-        if (pixelDataLength == 0)
-            return;
-        if (pixelDataLength > 0) {
-            pixelData = new BulkData("pixeldata://", dis.getPosition(), dis.length(), dis.bigEndian());
-            metadata.getAttributes().setValue(Tag.PixelData, pixelDataVR, pixelData);
-            return;
-        }
-        dis.readItemHeader();
-        byte[] b = new byte[dis.length()];
-        dis.readFully(b);
-
-        long start = dis.getPosition();
-        pixelDataFragments = new Fragments(pixelDataVR, dis.bigEndian(), frames);
-        pixelDataFragments.add(b);
-
-        generateOffsetLengths(pixelDataFragments, frames, b, start);
-    }
-
-    /**
      * Sets the metadata.
      *
      * @param metadata the metadata.
@@ -1275,148 +1416,6 @@ public class ImageioReader extends ImageReader implements Closeable {
                 this.patchJpegLS = param.patchJPEGLS;
             }
         }
-    }
-
-    /**
-     * Creates the sample model.
-     *
-     * @param dataType the data type.
-     * @param banded   the banded.
-     * @return the operation result.
-     */
-    private SampleModel createSampleModel(int dataType, boolean banded) {
-        return pmi.createSampleModel(dataType, width, height, samples, banded);
-    }
-
-    /**
-     * Creates the image type.
-     *
-     * @param bits     the bits.
-     * @param dataType the data type.
-     * @param banded   the banded.
-     * @param cspace   the cspace.
-     * @return the operation result.
-     */
-    private ImageTypeSpecifier createImageType(int bits, int dataType, boolean banded, ColorSpace cspace) {
-        return new ImageTypeSpecifier(createColorModel(bits, dataType, cspace), createSampleModel(dataType, banded));
-    }
-
-    /**
-     * Creates the color model.
-     *
-     * @param bits     the bits.
-     * @param dataType the data type.
-     * @param cspace   the cspace.
-     * @return the operation result.
-     */
-    private ColorModel createColorModel(int bits, int dataType, ColorSpace cspace) {
-        return pmiAfterDecompression.createColorModel(bits, dataType, cspace, metadata.getAttributes());
-    }
-
-    /**
-     * Resets the internal state.
-     */
-    private void resetInternalState() {
-        dis = null;
-        metadata = null;
-        pixelData = null;
-        pixelDataFragments = null;
-        pixelDataVR = null;
-        pixelDataLength = 0;
-        pixeldataBytes = null;
-        pixelDataFile = null;
-        frames = 0;
-        frameStartFragments = null;
-        flushedFrames = 0;
-        width = 0;
-        height = 0;
-        if (decompressor != null) {
-            decompressor.dispose();
-            decompressor = null;
-        }
-        patchJpegLS = null;
-        pmi = null;
-        colorSpaceFactory = null;
-    }
-
-    /**
-     * Executes the check index operation.
-     *
-     * @param frameIndex the frame index.
-     */
-    private void checkIndex(int frameIndex) {
-        if (frames == 0)
-            throw new IllegalStateException("Missing Pixel Data");
-
-        if (frameIndex < 0 || frameIndex >= frames)
-            throw new IndexOutOfBoundsException("imageIndex: " + frameIndex);
-
-        if (dis != null && frameIndex < flushedFrames)
-            throw new IllegalStateException("input stream position already after requested frame #" + (frameIndex + 1));
-    }
-
-    /**
-     * Reads post-pixel data tags, will skip past any remaining images (which may be very slow), and add any post-pixel
-     * data information to the attributes object. NOTE: This read will read past image data, and may end up
-     * scanning/seeking through multiframe or video data in order to find the post pixel data. This may be slow.
-     * Replaces the attributes object with a new one, thus is thread safe for other uses of the object.
-     *
-     * @return the result
-     * @throws IOException if the operation fails
-     */
-    public Attributes readPostPixeldata() throws IOException {
-        if (frames == 0)
-            return metadata.getAttributes();
-
-        if (dis != null) {
-            if (flushedFrames > frames) {
-                return metadata.getAttributes();
-            }
-            dis.skipFully((long) (frames - flushedFrames) * frameLength);
-            flushedFrames = frames + 1;
-            return readPostAttr(dis);
-        }
-        long offset;
-        if (pixelData != null) {
-            offset = pixelData.offset() + pixelData.longLength();
-        } else {
-            SegmentedInputImageStream siis = (SegmentedInputImageStream) iisOfFrame(-1);
-            offset = siis.getOffsetPostPixelData();
-        }
-        iis.seek(offset);
-
-        ImageInputStream dis = new ImageInputStream(new ImageInputStreamAdapter(iis), getTransferSyntaxUID());
-        return readPostAttr(dis);
-    }
-
-    /**
-     * Reads the post attr.
-     *
-     * @param dis the dis.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private Attributes readPostAttr(ImageInputStream dis) throws IOException {
-        Attributes postAttr = dis.readDataset();
-        postAttr.addAll(metadata.getAttributes());
-        metadata = new ImageioMetaData(metadata.getFileMetaInformation(), postAttr);
-        return postAttr;
-    }
-
-    /**
-     * Executes the dispose operation.
-     */
-    @Override
-    public void dispose() {
-        resetInternalState();
-    }
-
-    /**
-     * Executes the close operation.
-     */
-    @Override
-    public void close() {
-        dispose();
     }
 
 }

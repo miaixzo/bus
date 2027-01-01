@@ -32,7 +32,7 @@ import javax.imageio.stream.ImageOutputStream;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Represents the NativeJPEGImageWriterSpi type.
+ * ImageIO service provider advertising supported input types and the native JPEG writer.
  *
  * @author Kimi Liu
  */
@@ -55,6 +55,39 @@ public class NativeJPEGImageWriterSpi extends ImageWriterSpi {
                 NativeJPEGImageReaderSpi.MIMES, writer.getName(), new Class[] { ImageOutputStream.class },
                 new String[] { NativeJPEGImageReaderSpi.class.getName() }, false, null, null, null, null, false, null,
                 null, null, null);
+    }
+
+    /**
+     * Determines whether encode image.
+     *
+     * @param type the type.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean canEncodeImage(ImageTypeSpecifier type) {
+        return checkCommonJpgRequirement(type);
+    }
+
+    /**
+     * Creates the writer instance.
+     *
+     * @param extension the extension.
+     * @return the operation result.
+     */
+    @Override
+    public ImageWriter createWriterInstance(Object extension) {
+        return new NativeJPEGImageWriter(this);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "Natively-accelerated JPEG Image Writer (8/12/16 bits, IJG 6b based)";
     }
 
     /**
@@ -101,39 +134,6 @@ public class NativeJPEGImageWriterSpi extends ImageWriterSpi {
         // Check number of bands.
         int numBands = sampleModel.getNumBands();
         return numBands == 1 || numBands == 3 || numBands == 4;
-    }
-
-    /**
-     * Determines whether encode image.
-     *
-     * @param type the type.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean canEncodeImage(ImageTypeSpecifier type) {
-        return checkCommonJpgRequirement(type);
-    }
-
-    /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "Natively-accelerated JPEG Image Writer (8/12/16 bits, IJG 6b based)";
-    }
-
-    /**
-     * Creates the writer instance.
-     *
-     * @param extension the extension.
-     * @return the operation result.
-     */
-    @Override
-    public ImageWriter createWriterInstance(Object extension) {
-        return new NativeJPEGImageWriter(this);
     }
 
 }

@@ -50,16 +50,6 @@ public class QrEncoder implements Encoder<CharSequence, BitMatrix> {
     }
 
     /**
-     * Creates a QrEncoder.
-     *
-     * @param config {@link QrConfig}
-     * @return QrEncoder
-     */
-    public static QrEncoder of(final QrConfig config) {
-        return new QrEncoder(config);
-    }
-
-    /**
      * Encodes the given content into a {@link BitMatrix}.
      *
      * @param content The content to encode.
@@ -79,6 +69,16 @@ public class QrEncoder implements Encoder<CharSequence, BitMatrix> {
         }
 
         return bitMatrix;
+    }
+
+    /**
+     * Creates a QrEncoder.
+     *
+     * @param config {@link QrConfig}
+     * @return QrEncoder
+     */
+    public static QrEncoder of(final QrConfig config) {
+        return new QrEncoder(config);
     }
 
 }

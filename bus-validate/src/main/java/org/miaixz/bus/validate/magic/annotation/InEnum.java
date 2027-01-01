@@ -42,22 +42,6 @@ import org.miaixz.bus.validate.nimble.InEnumMatcher;
 public @interface InEnum {
 
     /**
-     * The enum class to check against.
-     *
-     * @return the enum class.
-     */
-    @Filler("enumClass")
-    Class<? extends Enum> enumClass();
-
-    /**
-     * The method to invoke on the enum constant. The result of this method will be compared with the validated object
-     * for equality. Defaults to "name", which compares against the enum constant's name.
-     *
-     * @return the name of the method.
-     */
-    String method() default "name";
-
-    /**
      * The error code to be used when validation fails.
      *
      * @return the error code.
@@ -72,11 +56,12 @@ public @interface InEnum {
     String desc() default ErrorCode._IN_ENUM_VALUE;
 
     /**
-     * The validation groups this constraint belongs to.
+     * The enum class to check against.
      *
-     * @return an array of group names.
+     * @return the enum class.
      */
-    String[] group() default {};
+    @Filler("enumClass")
+    Class<? extends Enum> enumClass();
 
     /**
      * The name of the field being validated.
@@ -84,5 +69,20 @@ public @interface InEnum {
      * @return the field name.
      */
     String field() default Builder.DEFAULT_FIELD;
+
+    /**
+     * The validation groups this constraint belongs to.
+     *
+     * @return an array of group names.
+     */
+    String[] group() default {};
+
+    /**
+     * The method to invoke on the enum constant. The result of this method will be compared with the validated object
+     * for equality. Defaults to "name", which compares against the enum constant's name.
+     *
+     * @return the name of the method.
+     */
+    String method() default "name";
 
 }

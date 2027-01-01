@@ -21,8 +21,9 @@ package org.miaixz.bus.mapper.handler;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.function.Consumer;
+
+import org.apache.ibatis.mapping.BoundSql;
 
 /**
  * Thread-bound SQL rewrite context for one MyBatis executor invocation.
@@ -39,69 +40,97 @@ final class SqlRewriteContext {
     /**
      * Stack of SQL rewrite scopes for nested executor calls on the current thread.
      */
-    private static final ThreadLocal<Deque<Map<String, String>>> SCOPES = ThreadLocal.withInitial(ArrayDeque::new);
+    private static final ThreadLocal<Deque<SqlRewriteContext>> SCOPES = ThreadLocal.withInitial(ArrayDeque::new);
 
     /**
-     * Prevents instantiation.
+     * Identifier of the statement rewritten in this executor invocation.
      */
-    private SqlRewriteContext() {
-        // No initialization required.
-    }
+    private String statementId;
 
     /**
-     * Opens a new SQL rewrite scope for the current executor invocation.
+     * Latest SQL after all participating handlers.
      */
-    static void open() {
-        SCOPES.get().push(new HashMap<>());
-    }
+    private String sql;
 
     /**
-     * Stores the final SQL for a mapped statement in the current scope.
+     * Deferred write bindings for the statement handler's actual BoundSql.
+     */
+    private Consumer<BoundSql> bindings;
+
+    /**
+     * Applies write bindings once, even when a batch or reuse executor requests SQL before preparation.
      *
-     * @param statementId the mapped statement id
-     * @param sql         the final SQL
+     * @param target statement to bind
      */
-    static void put(String statementId, String sql) {
-        if (statementId == null || sql == null) {
-            return;
+    static void bind(BoundSql target) {
+        SqlRewriteContext scope = SCOPES.get().peek();
+        if (scope.bindings != null) {
+            scope.bindings.accept(target);
+            scope.bindings = null;
         }
-        Deque<Map<String, String>> scopes = SCOPES.get();
-        if (scopes.isEmpty()) {
-            scopes.push(new HashMap<>());
-        }
-        scopes.peek().put(statementId, sql);
-    }
-
-    /**
-     * Reads the final SQL for a mapped statement from the nearest active scope.
-     *
-     * @param statementId the mapped statement id
-     * @return the final SQL, or {@code null} when no rewrite exists
-     */
-    static String get(String statementId) {
-        if (statementId == null) {
-            return null;
-        }
-        for (Map<String, String> scope : SCOPES.get()) {
-            String sql = scope.get(statementId);
-            if (sql != null) {
-                return sql;
-            }
-        }
-        return null;
     }
 
     /**
      * Closes the current SQL rewrite scope.
      */
     static void close() {
-        Deque<Map<String, String>> scopes = SCOPES.get();
+        Deque<SqlRewriteContext> scopes = SCOPES.get();
         if (!scopes.isEmpty()) {
             scopes.pop();
         }
         if (scopes.isEmpty()) {
             SCOPES.remove();
         }
+    }
+
+    /**
+     * Returns the SQL for this invocation only.
+     *
+     * @param statementId mapped statement identifier
+     * @return rewritten SQL or null
+     */
+    static String get(String statementId) {
+        SqlRewriteContext scope = SCOPES.get().peek();
+        return scope != null && statementId != null && statementId.equals(scope.statementId) ? scope.sql : null;
+    }
+
+    /**
+     * Opens an isolated scope, including for recursive invocations of the same statement.
+     */
+    static void open() {
+        SCOPES.get().push(new SqlRewriteContext());
+    }
+
+    /**
+     * Records a rewrite without discarding pending parameter changes from an earlier handler.
+     *
+     * @param statementId mapped statement identifier
+     * @param sql         rewritten statement
+     */
+    static void put(String statementId, String sql) {
+        put(statementId, sql, null);
+    }
+
+    /**
+     * Associates a rewrite and its deferred parameter changes with the current invocation.
+     *
+     * @param statementId mapped statement identifier
+     * @param sql         rewritten statement
+     * @param bindings    optional parameter adjustment
+     */
+    static void put(String statementId, String sql, Consumer<BoundSql> bindings) {
+        if (statementId == null || sql == null) {
+            return;
+        }
+        if (SCOPES.get().isEmpty()) {
+            open();
+        }
+        SqlRewriteContext scope = SCOPES.get().peek();
+        if (bindings != null || !statementId.equals(scope.statementId)) {
+            scope.bindings = bindings;
+        }
+        scope.statementId = statementId;
+        scope.sql = sql;
     }
 
 }

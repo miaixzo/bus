@@ -24,8 +24,6 @@ import java.lang.reflect.Array;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 
-import org.springframework.core.env.Environment;
-
 import org.miaixz.bus.core.xyz.MethodKit;
 
 /**
@@ -46,32 +44,14 @@ public class PlaceholderHandler implements InvocationHandler {
     private final PlaceholderBinder binder;
 
     /**
-     * Environment supplying placeholder properties.
-     */
-    private final Environment environment;
-
-    /**
-     * Creates an annotation invocation handler.
+     * Creates a handler that uses the same binder for the source annotation and its nested attributes.
      *
-     * @param delegate    source annotation
-     * @param binder      placeholder binder
-     * @param environment environment used for resolution
+     * @param delegate source annotation
+     * @param binder   resolver for string attributes
      */
-    public PlaceholderHandler(Annotation delegate, PlaceholderBinder binder, Environment environment) {
+    public PlaceholderHandler(Annotation delegate, PlaceholderBinder binder) {
         this.delegate = delegate;
         this.binder = binder;
-        this.environment = environment;
-    }
-
-    /**
-     * Returns whether a method represents standard object behavior.
-     *
-     * @param method method to inspect
-     * @return {@code true} for object methods
-     */
-    public static boolean isObjectMethod(Method method) {
-        return method != null && (method.getDeclaringClass() == Object.class || MethodKit.isEqualsMethod(method)
-                || MethodKit.isHashCodeMethod(method) || MethodKit.isToStringMethod(method));
     }
 
     /**
@@ -90,6 +70,16 @@ public class PlaceholderHandler implements InvocationHandler {
             return resolvePlaceholder(result);
         }
         return result;
+    }
+
+    /**
+     * Returns whether a method represents standard object behavior.
+     *
+     * @param method method to inspect
+     * @return {@code true} for object methods
+     */
+    public static boolean isObjectMethod(Method method) {
+        return MethodKit.isObjectMethod(method);
     }
 
     /**
@@ -118,11 +108,10 @@ public class PlaceholderHandler implements InvocationHandler {
      */
     private Object doResolvePlaceholder(Object origin) {
         if (origin instanceof String string) {
-            return this.binder.bind(this.environment, string);
+            return this.binder.bind(string);
         }
         if (origin instanceof Annotation annotation && !(origin instanceof WrapperAnnotation)) {
-            return AnnotationWrapper.of(annotation).withBinder(this.binder).withEnvironment(this.environment)
-                    .wrap(annotation);
+            return AnnotationWrapper.of(annotation).withBinder(this.binder).wrap(annotation);
         }
         return origin;
     }

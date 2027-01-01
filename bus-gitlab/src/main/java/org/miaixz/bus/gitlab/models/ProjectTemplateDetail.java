@@ -89,75 +89,12 @@ public class ProjectTemplateDetail extends ProjectTemplate {
     }
 
     /**
-     * Gets the short display name for the template.
+     * Gets the conditions that apply to the template.
      *
-     * @return the template nickname
+     * @return the template conditions
      */
-    public String getNickname() {
-        return nickname;
-    }
-
-    /**
-     * Sets the short display name for the template.
-     *
-     * @param nickname the template nickname
-     */
-    public void setNickname(String nickname) {
-        this.nickname = nickname;
-    }
-
-    /**
-     * Gets whether this template is popular.
-     *
-     * @return {@code true} if the template is popular
-     */
-    public Boolean getPopular() {
-        return popular;
-    }
-
-    /**
-     * Sets whether this template is popular.
-     *
-     * @param popular {@code true} if the template is popular
-     */
-    public void setPopular(Boolean popular) {
-        this.popular = popular;
-    }
-
-    /**
-     * Gets the HTML URL for the template.
-     *
-     * @return the template HTML URL
-     */
-    public String getHtmlUrl() {
-        return htmlUrl;
-    }
-
-    /**
-     * Sets the HTML URL for the template.
-     *
-     * @param htmlUrl the template HTML URL
-     */
-    public void setHtmlUrl(String htmlUrl) {
-        this.htmlUrl = htmlUrl;
-    }
-
-    /**
-     * Gets the source URL for the template.
-     *
-     * @return the template source URL
-     */
-    public String getSourceUrl() {
-        return sourceUrl;
-    }
-
-    /**
-     * Sets the source URL for the template.
-     *
-     * @param sourceUrl the template source URL
-     */
-    public void setSourceUrl(String sourceUrl) {
-        this.sourceUrl = sourceUrl;
+    public List<String> getConditions() {
+        return conditions;
     }
 
     /**
@@ -170,15 +107,6 @@ public class ProjectTemplateDetail extends ProjectTemplate {
     }
 
     /**
-     * Sets the template content.
-     *
-     * @param content the template content
-     */
-    public void setContent(String content) {
-        this.content = content;
-    }
-
-    /**
      * Gets the template description.
      *
      * @return the template description
@@ -188,48 +116,12 @@ public class ProjectTemplateDetail extends ProjectTemplate {
     }
 
     /**
-     * Sets the template description.
+     * Gets the HTML URL for the template.
      *
-     * @param description the template description
+     * @return the template HTML URL
      */
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Gets the conditions that apply to the template.
-     *
-     * @return the template conditions
-     */
-    public List<String> getConditions() {
-        return conditions;
-    }
-
-    /**
-     * Sets the conditions that apply to the template.
-     *
-     * @param conditions the template conditions
-     */
-    public void setConditions(List<String> conditions) {
-        this.conditions = conditions;
-    }
-
-    /**
-     * Gets the permissions associated with the template.
-     *
-     * @return the template permissions
-     */
-    public List<String> getPermissions() {
-        return permissions;
-    }
-
-    /**
-     * Sets the permissions associated with the template.
-     *
-     * @param permissions the template permissions
-     */
-    public void setPermissions(List<String> permissions) {
-        this.permissions = permissions;
+    public String getHtmlUrl() {
+        return htmlUrl;
     }
 
     /**
@@ -242,12 +134,120 @@ public class ProjectTemplateDetail extends ProjectTemplate {
     }
 
     /**
+     * Gets the short display name for the template.
+     *
+     * @return the template nickname
+     */
+    public String getNickname() {
+        return nickname;
+    }
+
+    /**
+     * Gets the permissions associated with the template.
+     *
+     * @return the template permissions
+     */
+    public List<String> getPermissions() {
+        return permissions;
+    }
+
+    /**
+     * Gets whether this template is popular.
+     *
+     * @return {@code true} if the template is popular
+     */
+    public Boolean getPopular() {
+        return popular;
+    }
+
+    /**
+     * Gets the source URL for the template.
+     *
+     * @return the template source URL
+     */
+    public String getSourceUrl() {
+        return sourceUrl;
+    }
+
+    /**
+     * Sets the conditions that apply to the template.
+     *
+     * @param conditions the template conditions
+     */
+    public void setConditions(List<String> conditions) {
+        this.conditions = conditions;
+    }
+
+    /**
+     * Sets the template content.
+     *
+     * @param content the template content
+     */
+    public void setContent(String content) {
+        this.content = content;
+    }
+
+    /**
+     * Sets the template description.
+     *
+     * @param description the template description
+     */
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the HTML URL for the template.
+     *
+     * @param htmlUrl the template HTML URL
+     */
+    public void setHtmlUrl(String htmlUrl) {
+        this.htmlUrl = htmlUrl;
+    }
+
+    /**
      * Sets the limitations that apply to the template.
      *
      * @param limitations the template limitations
      */
     public void setLimitations(List<String> limitations) {
         this.limitations = limitations;
+    }
+
+    /**
+     * Sets the short display name for the template.
+     *
+     * @param nickname the template nickname
+     */
+    public void setNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    /**
+     * Sets the permissions associated with the template.
+     *
+     * @param permissions the template permissions
+     */
+    public void setPermissions(List<String> permissions) {
+        this.permissions = permissions;
+    }
+
+    /**
+     * Sets whether this template is popular.
+     *
+     * @param popular {@code true} if the template is popular
+     */
+    public void setPopular(Boolean popular) {
+        this.popular = popular;
+    }
+
+    /**
+     * Sets the source URL for the template.
+     *
+     * @param sourceUrl the template source URL
+     */
+    public void setSourceUrl(String sourceUrl) {
+        this.sourceUrl = sourceUrl;
     }
 
 }

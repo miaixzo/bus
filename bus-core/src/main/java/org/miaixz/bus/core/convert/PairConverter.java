@@ -59,26 +59,6 @@ public class PairConverter extends ConverterWithRoot implements Serializable {
     }
 
     /**
-     * Converts string to single key-value Map, supporting separators {@code :}, {@code =}, {@code ,}
-     *
-     * @param text the string
-     * @return map or null
-     */
-    private static Map<CharSequence, CharSequence> strToMap(final CharSequence text) {
-        // data:value data=value data,value
-        final int index = StringKit.indexOf(
-                text,
-                c -> c == Symbol.C_COLON || c == Symbol.C_EQUAL || c == Symbol.C_COMMA,
-                0,
-                text.length());
-
-        if (index > -1) {
-            return MapKit.of(text.subSequence(0, index), text.subSequence(index + 1, text.length()));
-        }
-        return null;
-    }
-
-    /**
      * Convert method.
      *
      * @param targetType The target type to convert to.
@@ -95,32 +75,6 @@ public class PairConverter extends ConverterWithRoot implements Serializable {
         final Type rightType = TypeKit.getTypeArgument(targetType, 1);
 
         return convert(leftType, rightType, value);
-    }
-
-    /**
-     * Converts Map to Pair
-     *
-     * @param keyType   the key type
-     * @param valueType the value type
-     * @param map       the map to convert
-     * @return the Pair
-     */
-    private Pair<?, ?> mapToPair(final Type keyType, final Type valueType, final Map map) {
-        final Object left;
-        final Object right;
-        if (1 == map.size()) {
-            final Map.Entry entry = (Map.Entry) map.entrySet().iterator().next();
-            left = entry.getKey();
-            right = entry.getValue();
-        } else {
-            // Ignore other properties in Map
-            left = map.get("left");
-            right = map.get("right");
-        }
-
-        return Pair.of(
-                TypeKit.isUnknown(keyType) ? left : converter.convert(keyType, left),
-                TypeKit.isUnknown(valueType) ? right : converter.convert(valueType, right));
     }
 
     /**
@@ -152,6 +106,52 @@ public class PairConverter extends ConverterWithRoot implements Serializable {
         }
 
         throw new ConvertException("Unsupported to map from [{}] of type: {}", value, value.getClass().getName());
+    }
+
+    /**
+     * Converts Map to Pair
+     *
+     * @param keyType   the key type
+     * @param valueType the value type
+     * @param map       the map to convert
+     * @return the Pair
+     */
+    private Pair<?, ?> mapToPair(final Type keyType, final Type valueType, final Map map) {
+        final Object left;
+        final Object right;
+        if (1 == map.size()) {
+            final Map.Entry entry = (Map.Entry) map.entrySet().iterator().next();
+            left = entry.getKey();
+            right = entry.getValue();
+        } else {
+            // Ignore other properties in Map
+            left = map.get("left");
+            right = map.get("right");
+        }
+
+        return Pair.of(
+                TypeKit.isUnknown(keyType) ? left : converter.convert(keyType, left),
+                TypeKit.isUnknown(valueType) ? right : converter.convert(valueType, right));
+    }
+
+    /**
+     * Converts string to single key-value Map, supporting separators {@code :}, {@code =}, {@code ,}
+     *
+     * @param text the string
+     * @return map or null
+     */
+    private static Map<CharSequence, CharSequence> strToMap(final CharSequence text) {
+        // data:value data=value data,value
+        final int index = StringKit.indexOf(
+                text,
+                c -> c == Symbol.C_COLON || c == Symbol.C_EQUAL || c == Symbol.C_COMMA,
+                0,
+                text.length());
+
+        if (index > -1) {
+            return MapKit.of(text.subSequence(0, index), text.subSequence(index + 1, text.length()));
+        }
+        return null;
     }
 
 }

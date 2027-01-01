@@ -104,102 +104,172 @@ public class MathKit extends NumberValidator {
     }
 
     /**
-     * Provides precise subtraction. Returns 0 if the input array is null or empty.
+     * Appends a range of integers to an existing collection.
      *
-     * @param values The numbers to be subtracted.
-     * @return The difference as a BigDecimal.
+     * @param start  The inclusive start number.
+     * @param stop   The inclusive end number.
+     * @param values The collection to append to.
+     * @return The modified collection.
      */
-    public static BigDecimal sub(final Number... values) {
-        if (ArrayKit.isEmpty(values)) {
-            return BigDecimal.ZERO;
-        }
-
-        Number value = values[0];
-        BigDecimal result = toBigDecimal(value);
-        for (int i = 1; i < values.length; i++) {
-            value = values[i];
-            if (null != value) {
-                result = result.subtract(toBigDecimal(value));
-            }
-        }
-        return result;
+    public static Collection<Integer> appendRange(final int start, final int stop, final Collection<Integer> values) {
+        return appendRange(start, stop, 1, values);
     }
 
     /**
-     * Provides precise subtraction for string representations of numbers.
+     * Appends a range of integers to an existing collection with a given step.
      *
-     * @param values The string numbers to be subtracted.
-     * @return The difference as a BigDecimal.
+     * @param startInclude The inclusive start number.
+     * @param stopInclude  The inclusive end number.
+     * @param step         The step increment.
+     * @param values       The collection to append to.
+     * @return The modified collection.
      */
-    public static BigDecimal sub(final String... values) {
-        if (ArrayKit.isEmpty(values)) {
-            return BigDecimal.ZERO;
+    public static Collection<Integer> appendRange(
+            final int startInclude,
+            final int stopInclude,
+            int step,
+            final Collection<Integer> values) {
+        if (startInclude < stopInclude) {
+            step = Math.abs(step);
+        } else if (startInclude > stopInclude) {
+            step = -Math.abs(step);
+        } else {
+            values.add(startInclude);
+            return values;
         }
 
-        String value = values[0];
-        BigDecimal result = toBigDecimal(value);
-        for (int i = 1; i < values.length; i++) {
-            value = values[i];
-            if (StringKit.isNotBlank(value)) {
-                result = result.subtract(toBigDecimal(value));
-            }
+        for (int i = startInclude; (step > 0) ? i <= stopInclude : i >= stopInclude; i += step) {
+            values.add(i);
         }
-        return result;
+        return values;
     }
 
     /**
-     * Provides precise multiplication. Returns 0 if the input array is null or empty, or contains a null.
+     * Calculates the number of arrangements (permutations), i.e., P(n, m) = n! / (n-m)!.
      *
-     * @param values The numbers to be multiplied.
-     * @return The product as a BigDecimal.
+     * @param n The total number of items.
+     * @param m The number of items to choose.
+     * @return The number of arrangements.
      */
-    public static BigDecimal mul(final Number... values) {
-        if (ArrayKit.isEmpty(values) || ArrayKit.hasNull(values)) {
-            return BigDecimal.ZERO;
-        }
-
-        Number value = values[0];
-        if (isZero(value)) {
-            return BigDecimal.ZERO;
-        }
-
-        BigDecimal result = toBigDecimal(value);
-        for (int i = 1; i < values.length; i++) {
-            value = values[i];
-            if (isZero(value)) {
-                return BigDecimal.ZERO;
-            }
-            result = result.multiply(toBigDecimal(value));
-        }
-        return result;
+    public static long arrangementCount(final int n, final int m) {
+        return Arrangement.count(n, m);
     }
 
     /**
-     * Provides precise multiplication for string representations of numbers.
+     * Calculates the number of arrangements of n items, i.e., P(n, n) = n!.
      *
-     * @param values The string numbers to be multiplied.
-     * @return The product as a BigDecimal.
+     * @param n The total number of items.
+     * @return The number of arrangements.
      */
-    public static BigDecimal mul(final String... values) {
-        if (ArrayKit.isEmpty(values) || ArrayKit.hasNull(values)) {
-            return BigDecimal.ZERO;
-        }
+    public static long arrangementCount(final int n) {
+        return Arrangement.count(n);
+    }
 
-        BigDecimal result = toBigDecimal(values[0]);
-        if (isZero(result)) {
-            return BigDecimal.ZERO;
-        }
+    /**
+     * Selects `m` permutations from a list of items.
+     *
+     * @param datas The list of items.
+     * @param m     The number of items to choose.
+     * @return A list of all permutations.
+     */
+    public static List<String[]> arrangementSelect(final String[] datas, final int m) {
+        return new Arrangement(datas).select(m);
+    }
 
-        BigDecimal ele;
-        for (int i = 1; i < values.length; i++) {
-            ele = toBigDecimal(values[i]);
-            if (isZero(ele)) {
-                return BigDecimal.ZERO;
-            }
-            result = result.multiply(ele);
-        }
+    /**
+     * Selects all permutations from a list of items.
+     *
+     * @param datas The list of items.
+     * @return A list of all permutations.
+     */
+    public static List<String[]> arrangementSelect(final String[] datas) {
+        return new Arrangement(datas).select();
+    }
 
-        return result;
+    /**
+     * Converts a binary string to an integer.
+     *
+     * @param binaryStr The binary string.
+     * @return The integer.
+     */
+    public static int binaryToInt(final String binaryStr) {
+        return Integer.parseInt(binaryStr, 2);
+    }
+
+    /**
+     * Converts a binary string to a long.
+     *
+     * @param binaryStr The binary string.
+     * @return The long.
+     */
+    public static long binaryToLong(final String binaryStr) {
+        return Long.parseLong(binaryStr, 2);
+    }
+
+    /**
+     * Calculates the value of a mathematical expression (supports +, -, *, /, %).
+     *
+     * @param expression The mathematical expression.
+     * @return The result.
+     */
+    public static double calculate(final String expression) {
+        return Calculator.conversion(expression);
+    }
+
+    /**
+     * Ceiling division for integers. Complements `Math.floorDiv()`.
+     *
+     * @param v1 The dividend.
+     * @param v2 The divisor.
+     * @return The ceiling of the division.
+     */
+    public static int ceilDiv(final int v1, final int v2) {
+        return (int) Math.ceil((double) v1 / v2);
+    }
+
+    /**
+     * Converts an amount in cents to yuan.
+     *
+     * @param cent The amount in cents.
+     * @return The amount in yuan.
+     */
+    public static double centToYuan(final long cent) {
+        final long yuan = cent / 100;
+        final int centPart = (int) (cent % 100);
+        return new Money(yuan, centPart).getAmount().doubleValue();
+    }
+
+    /**
+     * Calculates the number of combinations, i.e., C(n, m) = n! / ((n-m)! * m!).
+     *
+     * @param n The total number of items.
+     * @param m The number of items to choose.
+     * @return The number of combinations.
+     */
+    public static long combinationCount(final int n, final int m) {
+        return Combination.count(n, m);
+    }
+
+    /**
+     * Selects `m` combinations from a list of items.
+     *
+     * @param datas The list of items.
+     * @param m     The number of items to choose.
+     * @return A list of all combinations.
+     */
+    public static List<String[]> combinationSelect(final String[] datas, final int m) {
+        return new Combination(datas).select(m);
+    }
+
+    /**
+     * Calculates the number of partitions.
+     *
+     * @param total    The total number of items.
+     * @param pageSize The size of each partition.
+     * @return The number of partitions.
+     */
+    public static int count(final int total, final int pageSize) {
+        return total == 0 ? 0 : (total - 1) / pageSize + 1;
     }
 
     /**
@@ -285,112 +355,94 @@ public class MathKit extends NumberValidator {
     }
 
     /**
-     * Ceiling division for integers. Complements `Math.floorDiv()`.
+     * Checks if two numbers are equal. Special handling for `BigDecimal` to ignore scale.
      *
-     * @param v1 The dividend.
-     * @param v2 The divisor.
-     * @return The ceiling of the division.
+     * @param number1 The first number.
+     * @param number2 The second number.
+     * @return `true` if they are equal.
      */
-    public static int ceilDiv(final int v1, final int v2) {
-        return (int) Math.ceil((double) v1 / v2);
-    }
-
-    /**
-     * Rounds a number to a specified number of decimal places using `RoundingMode.HALF_UP`.
-     *
-     * @param number The number.
-     * @param scale  The number of decimal places to keep.
-     * @return The rounded number.
-     */
-    public static BigDecimal round(final Number number, final int scale) {
-        return round(number, scale, RoundingMode.HALF_UP);
-    }
-
-    /**
-     * Rounds a number to a specified number of decimal places with a given rounding mode.
-     *
-     * @param number       The number.
-     * @param scale        The number of decimal places to keep.
-     * @param roundingMode The rounding mode.
-     * @return The rounded number.
-     */
-    public static BigDecimal round(final Number number, int scale, RoundingMode roundingMode) {
-        final BigDecimal bigDecimal = toBigDecimal(number);
-        if (scale < 0) {
-            scale = 0;
+    public static boolean equals(final Number number1, final Number number2) {
+        if (number1 instanceof BigDecimal && number2 instanceof BigDecimal) {
+            return CompareKit.equals((BigDecimal) number1, (BigDecimal) number2);
         }
-        if (null == roundingMode) {
-            roundingMode = RoundingMode.HALF_UP;
+        return Objects.equals(number1, number2);
+    }
+
+    /**
+     * Calculates the factorial of a `BigInteger`.
+     *
+     * @param n The number.
+     * @return The factorial result.
+     */
+    public static BigInteger factorial(final BigInteger n) {
+        if (n.equals(BigInteger.ZERO)) {
+            return BigInteger.ONE;
         }
-        return bigDecimal.setScale(scale, roundingMode);
+        return factorial(n, BigInteger.ZERO);
     }
 
     /**
-     * Rounds a number string to a specified number of decimal places using `RoundingMode.HALF_UP`.
+     * Calculates the factorial over a range.
      *
-     * @param numberStr The number string.
-     * @param scale     The number of decimal places to keep.
-     * @return The rounded number as a string.
+     * @param start The start of the factorial (inclusive).
+     * @param end   The end of the factorial (exclusive).
+     * @return The result.
      */
-    public static String roundString(final String numberStr, final int scale) {
-        return roundString(numberStr, scale, RoundingMode.HALF_UP);
+    public static BigInteger factorial(BigInteger start, BigInteger end) {
+        Assert.notNull(start, "Factorial start must be not null!");
+        Assert.notNull(end, "Factorial end must be not null!");
+        if (start.compareTo(BigInteger.ZERO) < 0 || end.compareTo(BigInteger.ZERO) < 0) {
+            throw new IllegalArgumentException(
+                    StringKit.format("Factorial start and end both must be > 0, but got start={}, end={}", start, end));
+        }
+        if (start.equals(BigInteger.ZERO)) {
+            start = BigInteger.ONE;
+        }
+        if (end.compareTo(BigInteger.ONE) < 0) {
+            end = BigInteger.ONE;
+        }
+        BigInteger result = start;
+        end = end.add(BigInteger.ONE);
+        while (start.compareTo(end) > 0) {
+            start = start.subtract(BigInteger.ONE);
+            result = result.multiply(start);
+        }
+        return result;
     }
 
     /**
-     * Rounds a number to a specified number of decimal places using `RoundingMode.HALF_UP`.
+     * Calculates the factorial over a range for `long` values.
      *
-     * @param number The number.
-     * @param scale  The number of decimal places to keep.
-     * @return The rounded number as a string.
+     * @param start The start of the factorial (inclusive).
+     * @param end   The end of the factorial (exclusive).
+     * @return The result.
      */
-    public static String roundString(final Number number, final int scale) {
-        return roundString(number, scale, RoundingMode.HALF_UP);
+    public static long factorial(final long start, final long end) {
+        if (start < 0 || end < 0) {
+            throw new IllegalArgumentException(StringKit
+                    .format("Factorial start and end both must be >= 0, but got start={}, end={}", start, end));
+        }
+        if (0L == start || start == end) {
+            return 1L;
+        }
+        if (start < end) {
+            return 0L;
+        }
+        return factorialMultiplyAndCheck(start, factorial(start - 1, end));
     }
 
     /**
-     * Rounds a number string to a specified number of decimal places with a given rounding mode.
+     * Calculates the factorial of a number (0-20).
      *
-     * @param numberStr    The number string.
-     * @param scale        The number of decimal places to keep.
-     * @param roundingMode The rounding mode.
-     * @return The rounded number as a string.
+     * @param n The number.
+     * @return The factorial result.
      */
-    public static String roundString(final String numberStr, final int scale, final RoundingMode roundingMode) {
-        return roundString(toBigDecimal(numberStr), scale, roundingMode);
-    }
-
-    /**
-     * Rounds a number to a specified number of decimal places with a given rounding mode.
-     *
-     * @param number       The number.
-     * @param scale        The number of decimal places to keep.
-     * @param roundingMode The rounding mode.
-     * @return The rounded number as a string.
-     */
-    public static String roundString(final Number number, final int scale, final RoundingMode roundingMode) {
-        return round(number, scale, roundingMode).toPlainString();
-    }
-
-    /**
-     * Rounds a number using the "round half to even" method (also known as banker's rounding).
-     *
-     * @param number The number.
-     * @param scale  The number of decimal places to keep.
-     * @return The rounded number.
-     */
-    public static BigDecimal roundHalfEven(final Number number, final int scale) {
-        return round(toBigDecimal(number), scale, RoundingMode.HALF_EVEN);
-    }
-
-    /**
-     * Rounds a number down (truncates).
-     *
-     * @param number The number.
-     * @param scale  The number of decimal places to keep.
-     * @return The rounded number.
-     */
-    public static BigDecimal roundDown(final Number number, final int scale) {
-        return round(toBigDecimal(number), scale, RoundingMode.DOWN);
+    public static long factorial(final long n) {
+        if (n < 0 || n > 20) {
+            throw new IllegalArgumentException(
+                    StringKit.format("Factorial must have n >= 0 and n <= 20 for n!, but got n = {}", n));
+        }
+        return FACTORIALS[(int) n];
     }
 
     /**
@@ -483,97 +535,32 @@ public class MathKit extends NumberValidator {
     }
 
     /**
-     * Generates an array of integers from 0 to `stopIncluded - 1`.
+     * Calculates the greatest common divisor (GCD).
      *
-     * @param stopIncluded The exclusive end number.
-     * @return The array of integers.
+     * @param a The first value.
+     * @param b The second value.
+     * @return The GCD.
      */
-    public static int[] range(final int stopIncluded) {
-        return range(0, stopIncluded, 1);
-    }
-
-    /**
-     * Generates an array of integers from `startInclude` to `stopIncluded`.
-     *
-     * @param startInclude The inclusive start number.
-     * @param stopIncluded The inclusive end number.
-     * @return The array of integers.
-     */
-    public static int[] range(final int startInclude, final int stopIncluded) {
-        return range(startInclude, stopIncluded, 1);
-    }
-
-    /**
-     * Generates an array of integers within a range with a given step.
-     *
-     * @param startInclude The inclusive start number.
-     * @param stopIncluded The exclusive end number.
-     * @param step         The step increment.
-     * @return The array of integers.
-     */
-    public static int[] range(int startInclude, int stopIncluded, int step) {
-        if (startInclude > stopIncluded) {
-            final int tmp = startInclude;
-            startInclude = stopIncluded;
-            stopIncluded = tmp;
+    public static int gcd(int a, int b) {
+        Assert.isTrue(a >= 0, "a must be >= 0");
+        Assert.isTrue(b >= 0, "b must be >= 0");
+        if (a == 0) {
+            return b;
+        } else if (b == 0) {
+            return a;
         }
-
-        if (step <= 0) {
-            step = 1;
+        final int aTwos = Integer.numberOfTrailingZeros(a);
+        a >>= aTwos;
+        final int bTwos = Integer.numberOfTrailingZeros(b);
+        b >>= bTwos;
+        while (a != b) {
+            final int delta = a - b;
+            final int minDeltaOrZero = delta & (delta >> (Integer.SIZE - 1));
+            a = delta - minDeltaOrZero - minDeltaOrZero;
+            b += minDeltaOrZero;
+            a >>= Integer.numberOfTrailingZeros(a);
         }
-
-        final int deviation = stopIncluded + 1 - startInclude;
-        int length = deviation / step;
-        if (deviation % step != 0) {
-            length += 1;
-        }
-        final int[] range = new int[length];
-        for (int i = 0; i < length; i++) {
-            range[i] = startInclude;
-            startInclude += step;
-        }
-        return range;
-    }
-
-    /**
-     * Appends a range of integers to an existing collection.
-     *
-     * @param start  The inclusive start number.
-     * @param stop   The inclusive end number.
-     * @param values The collection to append to.
-     * @return The modified collection.
-     */
-    public static Collection<Integer> appendRange(final int start, final int stop, final Collection<Integer> values) {
-        return appendRange(start, stop, 1, values);
-    }
-
-    /**
-     * Appends a range of integers to an existing collection with a given step.
-     *
-     * @param startInclude The inclusive start number.
-     * @param stopInclude  The inclusive end number.
-     * @param step         The step increment.
-     * @param values       The collection to append to.
-     * @return The modified collection.
-     */
-    public static Collection<Integer> appendRange(
-            final int startInclude,
-            final int stopInclude,
-            int step,
-            final Collection<Integer> values) {
-        if (startInclude < stopInclude) {
-            step = Math.abs(step);
-        } else if (startInclude > stopInclude) {
-            step = -Math.abs(step);
-        } else {
-            values.add(startInclude);
-            return values;
-        }
-
-        for (int i = startInclude; (step > 0) ? i <= stopInclude : i >= stopInclude; i += step) {
-            values.add(i);
-        }
-        return values;
+        return a << Math.min(aTwos, bTwos);
     }
 
     /**
@@ -623,208 +610,198 @@ public class MathKit extends NumberValidator {
     }
 
     /**
-     * Converts a binary string to an integer.
+     * Converts an integer to a Roman numeral.
      *
-     * @param binaryStr The binary string.
-     * @return The integer.
+     * @param num An integer between 1 and 3999.
+     * @return The Roman numeral string.
      */
-    public static int binaryToInt(final String binaryStr) {
-        return Integer.parseInt(binaryStr, 2);
+    public static String intToRoman(final int num) {
+        return RomanNumberFormatter.intToRoman(num);
     }
 
     /**
-     * Converts a binary string to a long.
-     *
-     * @param binaryStr The binary string.
-     * @return The long.
-     */
-    public static long binaryToLong(final String binaryStr) {
-        return Long.parseLong(binaryStr, 2);
-    }
-
-    /**
-     * Checks if two numbers are equal. Special handling for `BigDecimal` to ignore scale.
+     * Checks if two numbers are adjacent (their absolute difference is 1).
      *
      * @param number1 The first number.
      * @param number2 The second number.
-     * @return `true` if they are equal.
+     * @return `true` if they are adjacent.
      */
-    public static boolean equals(final Number number1, final Number number2) {
-        if (number1 instanceof BigDecimal && number2 instanceof BigDecimal) {
-            return CompareKit.equals((BigDecimal) number1, (BigDecimal) number2);
-        }
-        return Objects.equals(number1, number2);
+    public static boolean isBeside(final long number1, final long number2) {
+        return number1 != number2 && Math.min(number1, number2) + 1 == Math.max(number1, number2);
     }
 
     /**
-     * Converts a number to a string, returning a default value if the number is null.
+     * Checks if two numbers are adjacent.
      *
-     * @param number       The number.
-     * @param defaultValue The default value.
-     * @return The string representation.
+     * @param number1 The first number.
+     * @param number2 The second number.
+     * @return `true` if they are adjacent.
      */
-    public static String toString(final Number number, final String defaultValue) {
-        return (null == number) ? defaultValue : toString(number);
+    public static boolean isBeside(final int number1, final int number2) {
+        return number1 != number2 && Math.min(number1, number2) + 1 == Math.max(number1, number2);
     }
 
     /**
-     * Converts a number to a string, stripping trailing zeros from the decimal part.
+     * Checks if a number is even.
      *
-     * @param number The number.
-     * @return The string representation.
+     * @param num The number.
+     * @return `true` if even.
      */
-    public static String toString(final Number number) {
-        return toString(number, true);
+    public static boolean isEven(final int num) {
+        return !isOdd(num);
     }
 
     /**
-     * Converts a number to a string.
+     * Checks if a number is odd.
      *
-     * @param number               The number.
-     * @param isStripTrailingZeros If true, strips trailing zeros from the decimal part.
-     * @return The string representation.
+     * @param num The number.
+     * @return `true` if odd.
      */
-    public static String toString(final Number number, final boolean isStripTrailingZeros) {
-        Assert.notNull(number, "Number is null !");
-
-        if (number instanceof BigDecimal) {
-            return toString((BigDecimal) number, isStripTrailingZeros);
-        }
-
-        Assert.isTrue(isValidNumber(number), "Number is non-finite!");
-        String string = number.toString();
-        if (isStripTrailingZeros) {
-            if (string.indexOf(Symbol.C_DOT) > 0 && string.indexOf('e') < 0 && string.indexOf('E') < 0) {
-                while (string.endsWith(Symbol.ZERO)) {
-                    string = string.substring(0, string.length() - 1);
-                }
-                if (string.endsWith(Symbol.DOT)) {
-                    string = string.substring(0, string.length() - 1);
-                }
-            }
-        }
-        return string;
+    public static boolean isOdd(final int num) {
+        return (num & 1) == 1;
     }
 
     /**
-     * Converts a `BigDecimal` to a string, stripping trailing zeros.
+     * Checks if an integer is a power of two.
      *
-     * @param bigDecimal The `BigDecimal`.
-     * @return The string representation.
+     * @param n The integer to check.
+     * @return `true` if n is a power of two.
      */
-    public static String toString(final BigDecimal bigDecimal) {
-        return toString(bigDecimal, true);
+    public static boolean isPowerOfTwo(final long n) {
+        return (n > 0) && ((n & (n - 1)) == 0);
     }
 
     /**
-     * Converts a `BigDecimal` to a string.
+     * Checks if a `double` is valid (not infinite or NaN).
      *
-     * @param bigDecimal           The `BigDecimal`.
-     * @param isStripTrailingZeros If true, strips trailing zeros.
-     * @return The string representation using `toPlainString()`.
+     * @param number The double to check.
+     * @return `true` if valid.
      */
-    public static String toString(BigDecimal bigDecimal, final boolean isStripTrailingZeros) {
-        Assert.notNull(bigDecimal, "BigDecimal is null !");
-        if (isStripTrailingZeros) {
-            bigDecimal = bigDecimal.stripTrailingZeros();
-        }
-        return bigDecimal.toPlainString();
+    public static boolean isValid(final double number) {
+        return !(Double.isNaN(number) || Double.isInfinite(number));
     }
 
     /**
-     * Converts a `Number` to a `BigDecimal`. `null` is converted to `BigDecimal.ZERO`.
+     * Checks if a `float` is valid (not infinite or NaN).
      *
-     * @param number The number.
-     * @return The `BigDecimal`.
+     * @param number The float to check.
+     * @return `true` if valid.
      */
-    public static BigDecimal toBigDecimal(final Number number) {
+    public static boolean isValid(final float number) {
+        return !(Float.isNaN(number) || Float.isInfinite(number));
+    }
+
+    /**
+     * Checks if a `Number` is valid (not infinite or NaN).
+     *
+     * @param number The number to check.
+     * @return `true` if the number is valid.
+     */
+    public static boolean isValidNumber(final Number number) {
         if (null == number) {
+            return false;
+        }
+        if (number instanceof Double) {
+            return (!((Double) number).isInfinite()) && (!((Double) number).isNaN());
+        } else if (number instanceof Float) {
+            return (!((Float) number).isInfinite()) && (!((Float) number).isNaN());
+        }
+        return true;
+    }
+
+    /**
+     * Checks if a number is zero.
+     *
+     * @param n The number.
+     * @return `true` if the number is zero.
+     */
+    public static boolean isZero(final Number n) {
+        Assert.notNull(n);
+
+        if (n instanceof Byte || n instanceof Short || n instanceof Integer || n instanceof Long) {
+            return 0L == n.longValue();
+        } else if (n instanceof BigInteger) {
+            return equals(BigInteger.ZERO, n);
+        } else if (n instanceof Float) {
+            return 0f == n.floatValue();
+        } else if (n instanceof Double) {
+            return 0d == n.doubleValue();
+        }
+        return equals(toBigDecimal(n), BigDecimal.ZERO);
+    }
+
+    /**
+     * Provides precise multiplication. Returns 0 if the input array is null or empty, or contains a null.
+     *
+     * @param values The numbers to be multiplied.
+     * @return The product as a BigDecimal.
+     */
+    public static BigDecimal mul(final Number... values) {
+        if (ArrayKit.isEmpty(values) || ArrayKit.hasNull(values)) {
             return BigDecimal.ZERO;
         }
 
-        if (number instanceof BigDecimal) {
-            return (BigDecimal) number;
-        } else if (number instanceof Long) {
-            return new BigDecimal((Long) number);
-        } else if (number instanceof Integer) {
-            return new BigDecimal((Integer) number);
-        } else if (number instanceof BigInteger) {
-            return new BigDecimal((BigInteger) number);
+        Number value = values[0];
+        if (isZero(value)) {
+            return BigDecimal.ZERO;
         }
 
-        return new BigDecimal(number.toString());
-    }
-
-    /**
-     * Converts a string to a `BigDecimal`.
-     *
-     * @param numberStr The number string.
-     * @return The `BigDecimal`.
-     * @throws IllegalArgumentException if the string is blank.
-     */
-    public static BigDecimal toBigDecimal(final String numberStr) throws IllegalArgumentException {
-        Assert.notBlank(numberStr, "Number text must be not blank!");
-        try {
-            return new BigDecimal(numberStr);
-        } catch (final Exception ignore) {
-            // ignore
+        BigDecimal result = toBigDecimal(value);
+        for (int i = 1; i < values.length; i++) {
+            value = values[i];
+            if (isZero(value)) {
+                return BigDecimal.ZERO;
+            }
+            result = result.multiply(toBigDecimal(value));
         }
-        return toBigDecimal(parseNumber(numberStr));
+        return result;
     }
 
     /**
-     * Converts a `Number` to a `BigInteger`.
+     * Provides precise multiplication for string representations of numbers.
      *
-     * @param number The number.
-     * @return The `BigInteger`.
+     * @param values The string numbers to be multiplied.
+     * @return The product as a BigDecimal.
      */
-    public static BigInteger toBigInteger(final Number number) {
-        Assert.notNull(number, "Number must be not null!");
-
-        if (number instanceof BigInteger) {
-            return (BigInteger) number;
-        } else if (number instanceof Long) {
-            return BigInteger.valueOf((Long) number);
+    public static BigDecimal mul(final String... values) {
+        if (ArrayKit.isEmpty(values) || ArrayKit.hasNull(values)) {
+            return BigDecimal.ZERO;
         }
 
-        return toBigInteger(number.longValue());
-    }
-
-    /**
-     * Converts a string to a `BigInteger`.
-     *
-     * @param numberStr The number string.
-     * @return The `BigInteger`.
-     */
-    public static BigInteger toBigInteger(final String numberStr) {
-        Assert.notBlank(numberStr, "Number text must be not blank!");
-        try {
-            return new BigInteger(numberStr);
-        } catch (final Exception ignore) {
-            // ignore
+        BigDecimal result = toBigDecimal(values[0]);
+        if (isZero(result)) {
+            return BigDecimal.ZERO;
         }
-        return parseBigInteger(numberStr);
+
+        BigDecimal ele;
+        for (int i = 1; i < values.length; i++) {
+            ele = toBigDecimal(values[i]);
+            if (isZero(ele)) {
+                return BigDecimal.ZERO;
+            }
+            result = result.multiply(ele);
+        }
+
+        return result;
     }
 
     /**
-     * Calculates the number of partitions.
+     * Calculates the least common multiple (LCM).
      *
-     * @param total    The total number of items.
-     * @param pageSize The size of each partition.
-     * @return The number of partitions.
+     * @param m The first value.
+     * @param n The second value.
+     * @return The LCM.
      */
-    public static int count(final int total, final int pageSize) {
-        return total == 0 ? 0 : (total - 1) / pageSize + 1;
-    }
-
-    /**
-     * Returns 1 if the given value is 0, otherwise returns the original value.
-     *
-     * @param value The value.
-     * @return 1 or the non-zero value.
-     */
-    public static int zeroToOne(final int value) {
-        return 0 == value ? 1 : value;
+    public static int multiple(final int m, final int n) {
+        // Compute the greatest common divisor first.
+        final int gcd = gcd(m, n);
+        // Use long arithmetic to avoid overflow before converting the result back to int.
+        final long result = (long) m / gcd * (long) n;
+        // Verify that the result still fits within the int range.
+        if (result > Integer.MAX_VALUE || result < Integer.MIN_VALUE) {
+            throw new ArithmeticException("Integer overflow: " + m + " * " + n + " / " + gcd);
+        }
+        return (int) result;
     }
 
     /**
@@ -918,104 +895,59 @@ public class MathKit extends NumberValidator {
     }
 
     /**
-     * Checks if two numbers are adjacent (their absolute difference is 1).
+     * Parses a string into a `Double`, returning a default value on failure.
      *
-     * @param number1 The first number.
-     * @param number2 The second number.
-     * @return `true` if they are adjacent.
+     * @param numberStr    The number string.
+     * @param defaultValue The default value.
+     * @return The parsed `Double` or the default value.
      */
-    public static boolean isBeside(final long number1, final long number2) {
-        return Math.abs(number1 - number2) == 1;
-    }
-
-    /**
-     * Checks if two numbers are adjacent.
-     *
-     * @param number1 The first number.
-     * @param number2 The second number.
-     * @return `true` if they are adjacent.
-     */
-    public static boolean isBeside(final int number1, final int number2) {
-        return Math.abs(number1 - number2) == 1;
-    }
-
-    /**
-     * Divides a total into a number of parts, returning the size of each part.
-     *
-     * @param total     The total number.
-     * @param partCount The number of parts.
-     * @return The size of each part.
-     */
-    public static int partValue(final int total, final int partCount) {
-        return partValue(total, partCount, true);
-    }
-
-    /**
-     * Divides a total into a number of parts, returning the size of each part.
-     *
-     * @param total               The total number.
-     * @param partCount           The number of parts.
-     * @param isPlusOneWhenHasRem If true, adds 1 to each part if there is a remainder.
-     * @return The size of each part.
-     */
-    public static int partValue(final int total, final int partCount, final boolean isPlusOneWhenHasRem) {
-        int partValue = total / partCount;
-        if (isPlusOneWhenHasRem && total % partCount > 0) {
-            partValue++;
+    public static Double parseDouble(final String numberStr, final Double defaultValue) {
+        if (StringKit.isNotBlank(numberStr)) {
+            try {
+                return parseDouble(numberStr);
+            } catch (final NumberFormatException ignore) {
+                // ignore
+            }
         }
-        return partValue;
+        return defaultValue;
     }
 
     /**
-     * Provides precise exponentiation.
+     * Parses a string into a `double`.
      *
-     * @param number The base.
-     * @param n      The exponent.
-     * @return The result of the exponentiation.
+     * @param numberStr The number string.
+     * @return The parsed `double`.
      */
-    public static BigDecimal pow(final Number number, final int n) {
-        return pow(toBigDecimal(number), n);
+    public static double parseDouble(final String numberStr) {
+        return NumberParser.INSTANCE.parseDouble(numberStr);
     }
 
     /**
-     * Provides precise exponentiation. If n is negative, returns 1 / (a^-n).
+     * Parses a string into a `Float`, returning a default value on failure.
      *
-     * @param number The base.
-     * @param n      The exponent.
-     * @return The result.
+     * @param numberStr    The number string.
+     * @param defaultValue The default value.
+     * @return The parsed `Float` or the default value.
      */
-    public static BigDecimal pow(final BigDecimal number, final int n) {
-        return pow(number, n, 2, RoundingMode.HALF_UP);
-    }
-
-    /**
-     * Provides precise exponentiation with a specified scale and rounding mode for negative exponents.
-     *
-     * @param number       The base.
-     * @param n            The exponent.
-     * @param scale        The scale for division when the exponent is negative.
-     * @param roundingMode The rounding mode for division.
-     * @return The result.
-     */
-    public static BigDecimal pow(
-            final BigDecimal number,
-            final int n,
-            final int scale,
-            final RoundingMode roundingMode) {
-        if (n < 0) {
-            return BigDecimal.ONE.divide(pow(number, -n), scale, roundingMode);
+    public static Float parseFloat(final String numberStr, final Float defaultValue) {
+        if (StringKit.isNotBlank(numberStr)) {
+            try {
+                return parseFloat(numberStr);
+            } catch (final NumberFormatException ignore) {
+                // ignore
+            }
         }
-        return number.pow(n);
+        return defaultValue;
     }
 
     /**
-     * Checks if an integer is a power of two.
+     * Parses a string into a `float`.
      *
-     * @param n The integer to check.
-     * @return `true` if n is a power of two.
+     * @param numberStr The number string.
+     * @return The parsed `float`.
      */
-    public static boolean isPowerOfTwo(final long n) {
-        return (n > 0) && ((n & (n - 1)) == 0);
+    public static float parseFloat(final String numberStr) {
+        return NumberParser.INSTANCE.parseFloat(numberStr);
     }
 
     /**
@@ -1088,62 +1020,6 @@ public class MathKit extends NumberValidator {
     }
 
     /**
-     * Parses a string into a `Float`, returning a default value on failure.
-     *
-     * @param numberStr    The number string.
-     * @param defaultValue The default value.
-     * @return The parsed `Float` or the default value.
-     */
-    public static Float parseFloat(final String numberStr, final Float defaultValue) {
-        if (StringKit.isNotBlank(numberStr)) {
-            try {
-                return parseFloat(numberStr);
-            } catch (final NumberFormatException ignore) {
-                // ignore
-            }
-        }
-        return defaultValue;
-    }
-
-    /**
-     * Parses a string into a `float`.
-     *
-     * @param numberStr The number string.
-     * @return The parsed `float`.
-     */
-    public static float parseFloat(final String numberStr) {
-        return NumberParser.INSTANCE.parseFloat(numberStr);
-    }
-
-    /**
-     * Parses a string into a `Double`, returning a default value on failure.
-     *
-     * @param numberStr    The number string.
-     * @param defaultValue The default value.
-     * @return The parsed `Double` or the default value.
-     */
-    public static Double parseDouble(final String numberStr, final Double defaultValue) {
-        if (StringKit.isNotBlank(numberStr)) {
-            try {
-                return parseDouble(numberStr);
-            } catch (final NumberFormatException ignore) {
-                // ignore
-            }
-        }
-        return defaultValue;
-    }
-
-    /**
-     * Parses a string into a `double`.
-     *
-     * @param numberStr The number string.
-     * @return The parsed `double`.
-     */
-    public static double parseDouble(final String numberStr) {
-        return NumberParser.INSTANCE.parseDouble(numberStr);
-    }
-
-    /**
      * Parses a string into a `Number`, returning a default value on failure.
      *
      * @param numberStr    The number string.
@@ -1185,116 +1061,134 @@ public class MathKit extends NumberValidator {
     }
 
     /**
-     * Checks if a `Number` is valid (not infinite or NaN).
+     * Divides a total into a number of parts, returning the size of each part.
      *
-     * @param number The number to check.
-     * @return `true` if the number is valid.
+     * @param total     The total number.
+     * @param partCount The number of parts.
+     * @return The size of each part.
      */
-    public static boolean isValidNumber(final Number number) {
-        if (null == number) {
-            return false;
+    public static int partValue(final int total, final int partCount) {
+        return partValue(total, partCount, true);
+    }
+
+    /**
+     * Divides a total into a number of parts, returning the size of each part.
+     *
+     * @param total               The total number.
+     * @param partCount           The number of parts.
+     * @param isPlusOneWhenHasRem If true, adds 1 to each part if there is a remainder.
+     * @return The size of each part.
+     */
+    public static int partValue(final int total, final int partCount, final boolean isPlusOneWhenHasRem) {
+        int partValue = total / partCount;
+        if (isPlusOneWhenHasRem && total % partCount > 0) {
+            partValue++;
         }
-        if (number instanceof Double) {
-            return (!((Double) number).isInfinite()) && (!((Double) number).isNaN());
-        } else if (number instanceof Float) {
-            return (!((Float) number).isInfinite()) && (!((Float) number).isNaN());
-        }
-        return true;
+        return partValue;
     }
 
     /**
-     * Checks if a `double` is valid (not infinite or NaN).
+     * Provides precise exponentiation.
      *
-     * @param number The double to check.
-     * @return `true` if valid.
+     * @param number The base.
+     * @param n      The exponent.
+     * @return The result of the exponentiation.
      */
-    public static boolean isValid(final double number) {
-        return !(Double.isNaN(number) || Double.isInfinite(number));
+    public static BigDecimal pow(final Number number, final int n) {
+        return pow(toBigDecimal(number), n);
     }
 
     /**
-     * Checks if a `float` is valid (not infinite or NaN).
+     * Provides precise exponentiation. If n is negative, returns 1 / (a^-n).
      *
-     * @param number The float to check.
-     * @return `true` if valid.
-     */
-    public static boolean isValid(final float number) {
-        return !(Float.isNaN(number) || Float.isInfinite(number));
-    }
-
-    /**
-     * Calculates the value of a mathematical expression (supports +, -, *, /, %).
-     *
-     * @param expression The mathematical expression.
+     * @param number The base.
+     * @param n      The exponent.
      * @return The result.
      */
-    public static double calculate(final String expression) {
-        return Calculator.conversion(expression);
+    public static BigDecimal pow(final BigDecimal number, final int n) {
+        return pow(number, n, 2, RoundingMode.HALF_UP);
     }
 
     /**
-     * Converts a `Number` value to a `double` with better precision for `Float`.
+     * Provides precise exponentiation with a specified scale and rounding mode for negative exponents.
      *
-     * @param value The number to convert.
-     * @return The double value.
+     * @param number       The base.
+     * @param n            The exponent.
+     * @param scale        The scale for division when the exponent is negative.
+     * @param roundingMode The rounding mode for division.
+     * @return The result.
      */
-    public static double toDouble(final Number value) {
-        if (value instanceof Float) {
-            return Double.parseDouble(value.toString());
-        } else {
-            return value.doubleValue();
+    public static BigDecimal pow(
+            final BigDecimal number,
+            final int n,
+            final int scale,
+            final RoundingMode roundingMode) {
+        if (n < 0) {
+            return BigDecimal.ONE.divide(pow(number, -n), scale, roundingMode);
         }
+        return number.pow(n);
     }
 
     /**
-     * Checks if a number is odd.
+     * Calculates the number of combinations for lottery-style selections.
      *
-     * @param num The number.
-     * @return `true` if odd.
+     * @param selectNum The number of items selected.
+     * @param minNum    The number of items in a combination.
+     * @return The number of combinations.
      */
-    public static boolean isOdd(final int num) {
-        return (num & 1) == 1;
+    public static int processMultiple(final int selectNum, final int minNum) {
+        final int result;
+        result = mathSubNode(selectNum, minNum) / mathNode(selectNum - minNum);
+        return result;
     }
 
     /**
-     * Checks if a number is even.
+     * Generates an array of integers from 0 to `stopIncluded - 1`.
      *
-     * @param num The number.
-     * @return `true` if even.
+     * @param stopIncluded The exclusive end number.
+     * @return The array of integers.
      */
-    public static boolean isEven(final int num) {
-        return !isOdd(num);
+    public static int[] range(final int stopIncluded) {
+        return range(0, stopIncluded, 1);
     }
 
     /**
-     * Checks if a number is zero.
+     * Generates an array of integers from `startInclude` to `stopIncluded`.
      *
-     * @param n The number.
-     * @return `true` if the number is zero.
+     * @param startInclude The inclusive start number.
+     * @param stopIncluded The inclusive end number.
+     * @return The array of integers.
      */
-    public static boolean isZero(final Number n) {
-        Assert.notNull(n);
+    public static int[] range(final int startInclude, final int stopIncluded) {
+        return range(startInclude, stopIncluded, 1);
+    }
 
-        if (n instanceof Byte || n instanceof Short || n instanceof Integer || n instanceof Long) {
-            return 0L == n.longValue();
-        } else if (n instanceof BigInteger) {
-            return equals(BigInteger.ZERO, n);
-        } else if (n instanceof Float) {
-            return 0f == n.floatValue();
-        } else if (n instanceof Double) {
-            return 0d == n.doubleValue();
+    /**
+     * Generates an inclusive integer range in the direction from start to end, using the absolute step magnitude.
+     *
+     * @param startInclude The inclusive start number.
+     * @param stopIncluded The inclusive end bound, included only when reached by a whole number of steps.
+     * @param step         The step magnitude; zero is treated as one and negative steps use their absolute value.
+     * @return The array of integers.
+     * @throws IllegalArgumentException if the required array length exceeds Integer.MAX_VALUE
+     */
+    public static int[] range(final int startInclude, final int stopIncluded, int step) {
+
+        if (step == 0) {
+            step = 1;
         }
-        return equals(toBigDecimal(n), BigDecimal.ZERO);
-    }
 
-    /**
-     * Converts an integer to a Roman numeral.
-     *
-     * @param num An integer between 1 and 3999.
-     * @return The Roman numeral string.
-     */
-    public static String intToRoman(final int num) {
-        return RomanNumberFormatter.intToRoman(num);
+        final long distance = (long) stopIncluded - startInclude;
+        final long stride = Math.abs((long) step);
+        final long size = Math.abs(distance) / stride + 1;
+        Assert.isTrue(size <= Integer.MAX_VALUE, "Range is too large for an array");
+
+        final int[] values = new int[(int) size];
+        final long increment = distance < 0 ? -stride : stride;
+        for (int i = 0; i < values.length; i++) {
+            values[i] = (int) (startInclude + i * increment);
+        }
+        return values;
     }
 
     /**
@@ -1309,180 +1203,112 @@ public class MathKit extends NumberValidator {
     }
 
     /**
-     * Calculates the number of arrangements (permutations), i.e., P(n, m) = n! / (n-m)!.
+     * Rounds a number to a specified number of decimal places using `RoundingMode.HALF_UP`.
      *
-     * @param n The total number of items.
-     * @param m The number of items to choose.
-     * @return The number of arrangements.
+     * @param number The number.
+     * @param scale  The number of decimal places to keep.
+     * @return The rounded number.
      */
-    public static long arrangementCount(final int n, final int m) {
-        return Arrangement.count(n, m);
+    public static BigDecimal round(final Number number, final int scale) {
+        return round(number, scale, RoundingMode.HALF_UP);
     }
 
     /**
-     * Calculates the number of arrangements of n items, i.e., P(n, n) = n!.
+     * Rounds a number to a specified number of decimal places with a given rounding mode.
      *
-     * @param n The total number of items.
-     * @return The number of arrangements.
+     * @param number       The number.
+     * @param scale        The number of decimal places to keep.
+     * @param roundingMode The rounding mode.
+     * @return The rounded number.
      */
-    public static long arrangementCount(final int n) {
-        return Arrangement.count(n);
-    }
-
-    /**
-     * Selects `m` permutations from a list of items.
-     *
-     * @param datas The list of items.
-     * @param m     The number of items to choose.
-     * @return A list of all permutations.
-     */
-    public static List<String[]> arrangementSelect(final String[] datas, final int m) {
-        return new Arrangement(datas).select(m);
-    }
-
-    /**
-     * Selects all permutations from a list of items.
-     *
-     * @param datas The list of items.
-     * @return A list of all permutations.
-     */
-    public static List<String[]> arrangementSelect(final String[] datas) {
-        return new Arrangement(datas).select();
-    }
-
-    /**
-     * Calculates the number of combinations, i.e., C(n, m) = n! / ((n-m)! * m!).
-     *
-     * @param n The total number of items.
-     * @param m The number of items to choose.
-     * @return The number of combinations.
-     */
-    public static long combinationCount(final int n, final int m) {
-        return Combination.count(n, m);
-    }
-
-    /**
-     * Selects `m` combinations from a list of items.
-     *
-     * @param datas The list of items.
-     * @param m     The number of items to choose.
-     * @return A list of all combinations.
-     */
-    public static List<String[]> combinationSelect(final String[] datas, final int m) {
-        return new Combination(datas).select(m);
-    }
-
-    /**
-     * Converts an amount in yuan to cents.
-     *
-     * @param yuan The amount in yuan.
-     * @return The amount in cents.
-     */
-    public static long yuanToCent(final double yuan) {
-        return new Money(yuan).getCent();
-    }
-
-    /**
-     * Converts an amount in cents to yuan.
-     *
-     * @param cent The amount in cents.
-     * @return The amount in yuan.
-     */
-    public static double centToYuan(final long cent) {
-        final long yuan = cent / 100;
-        final int centPart = (int) (cent % 100);
-        return new Money(yuan, centPart).getAmount().doubleValue();
-    }
-
-    /**
-     * Calculates the factorial of a `BigInteger`.
-     *
-     * @param n The number.
-     * @return The factorial result.
-     */
-    public static BigInteger factorial(final BigInteger n) {
-        if (n.equals(BigInteger.ZERO)) {
-            return BigInteger.ONE;
+    public static BigDecimal round(final Number number, int scale, RoundingMode roundingMode) {
+        final BigDecimal bigDecimal = toBigDecimal(number);
+        if (scale < 0) {
+            scale = 0;
         }
-        return factorial(n, BigInteger.ZERO);
+        if (null == roundingMode) {
+            roundingMode = RoundingMode.HALF_UP;
+        }
+        return bigDecimal.setScale(scale, roundingMode);
     }
 
     /**
-     * Calculates the factorial over a range.
+     * Rounds a number down (truncates).
      *
-     * @param start The start of the factorial (inclusive).
-     * @param end   The end of the factorial (exclusive).
-     * @return The result.
+     * @param number The number.
+     * @param scale  The number of decimal places to keep.
+     * @return The rounded number.
      */
-    public static BigInteger factorial(BigInteger start, BigInteger end) {
-        Assert.notNull(start, "Factorial start must be not null!");
-        Assert.notNull(end, "Factorial end must be not null!");
-        if (start.compareTo(BigInteger.ZERO) < 0 || end.compareTo(BigInteger.ZERO) < 0) {
-            throw new IllegalArgumentException(
-                    StringKit.format("Factorial start and end both must be > 0, but got start={}, end={}", start, end));
-        }
-        if (start.equals(BigInteger.ZERO)) {
-            start = BigInteger.ONE;
-        }
-        if (end.compareTo(BigInteger.ONE) < 0) {
-            end = BigInteger.ONE;
-        }
-        BigInteger result = start;
-        end = end.add(BigInteger.ONE);
-        while (start.compareTo(end) > 0) {
-            start = start.subtract(BigInteger.ONE);
-            result = result.multiply(start);
-        }
-        return result;
+    public static BigDecimal roundDown(final Number number, final int scale) {
+        return round(toBigDecimal(number), scale, RoundingMode.DOWN);
     }
 
     /**
-     * Calculates the factorial over a range for `long` values.
+     * Rounds a number using the "round half to even" method (also known as banker's rounding).
      *
-     * @param start The start of the factorial (inclusive).
-     * @param end   The end of the factorial (exclusive).
-     * @return The result.
+     * @param number The number.
+     * @param scale  The number of decimal places to keep.
+     * @return The rounded number.
      */
-    public static long factorial(final long start, final long end) {
-        if (start < 0 || end < 0) {
-            throw new IllegalArgumentException(StringKit
-                    .format("Factorial start and end both must be >= 0, but got start={}, end={}", start, end));
-        }
-        if (0L == start || start == end) {
-            return 1L;
-        }
-        if (start < end) {
-            return 0L;
-        }
-        return factorialMultiplyAndCheck(start, factorial(start - 1, end));
+    public static BigDecimal roundHalfEven(final Number number, final int scale) {
+        return round(toBigDecimal(number), scale, RoundingMode.HALF_EVEN);
     }
 
     /**
-     * Calculates factorial, checking for overflow.
+     * Rounds a number string to a specified number of decimal places using `RoundingMode.HALF_UP`.
      *
-     * @param a multiplier
-     * @param b multiplicand
-     * @return the result of a * b, or throw an exception if overflow occurs
+     * @param numberStr The number string.
+     * @param scale     The number of decimal places to keep.
+     * @return The rounded number as a string.
      */
-    private static long factorialMultiplyAndCheck(final long a, final long b) {
-        if (a <= Long.MAX_VALUE / b) {
-            return a * b;
-        }
-        throw new IllegalArgumentException(StringKit.format("Overflow in multiplication: {} * {}", a, b));
+    public static String roundString(final String numberStr, final int scale) {
+        return roundString(numberStr, scale, RoundingMode.HALF_UP);
     }
 
     /**
-     * Calculates the factorial of a number (0-20).
+     * Rounds a number to a specified number of decimal places using `RoundingMode.HALF_UP`.
      *
-     * @param n The number.
-     * @return The factorial result.
+     * @param number The number.
+     * @param scale  The number of decimal places to keep.
+     * @return The rounded number as a string.
      */
-    public static long factorial(final long n) {
-        if (n < 0 || n > 20) {
-            throw new IllegalArgumentException(
-                    StringKit.format("Factorial must have n >= 0 and n <= 20 for n!, but got n = {}", n));
-        }
-        return FACTORIALS[(int) n];
+    public static String roundString(final Number number, final int scale) {
+        return roundString(number, scale, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Rounds a number string to a specified number of decimal places with a given rounding mode.
+     *
+     * @param numberStr    The number string.
+     * @param scale        The number of decimal places to keep.
+     * @param roundingMode The rounding mode.
+     * @return The rounded number as a string.
+     */
+    public static String roundString(final String numberStr, final int scale, final RoundingMode roundingMode) {
+        return roundString(toBigDecimal(numberStr), scale, roundingMode);
+    }
+
+    /**
+     * Rounds a number to a specified number of decimal places with a given rounding mode.
+     *
+     * @param number       The number.
+     * @param scale        The number of decimal places to keep.
+     * @param roundingMode The rounding mode.
+     * @return The rounded number as a string.
+     */
+    public static String roundString(final Number number, final int scale, final RoundingMode roundingMode) {
+        return round(number, scale, roundingMode).toPlainString();
+    }
+
+    /**
+     * Adds nonnegative counters, saturating at the largest representable count.
+     *
+     * @param left  current count, at least zero
+     * @param right increment, at least zero
+     * @return the sum, capped at {@link Long#MAX_VALUE}
+     */
+    public static long saturatedAdd(final long left, final long right) {
+        return left > Long.MAX_VALUE - right ? Long.MAX_VALUE : left + right;
     }
 
     /**
@@ -1508,64 +1334,261 @@ public class MathKit extends NumberValidator {
     }
 
     /**
-     * Calculates the number of combinations for lottery-style selections.
+     * Provides precise subtraction. Returns 0 if the input array is null or empty.
      *
-     * @param selectNum The number of items selected.
-     * @param minNum    The number of items in a combination.
-     * @return The number of combinations.
+     * @param values The numbers to be subtracted.
+     * @return The difference as a BigDecimal.
      */
-    public static int processMultiple(final int selectNum, final int minNum) {
-        final int result;
-        result = mathSubNode(selectNum, minNum) / mathNode(selectNum - minNum);
+    public static BigDecimal sub(final Number... values) {
+        if (ArrayKit.isEmpty(values)) {
+            return BigDecimal.ZERO;
+        }
+
+        Number value = values[0];
+        BigDecimal result = toBigDecimal(value);
+        for (int i = 1; i < values.length; i++) {
+            value = values[i];
+            if (null != value) {
+                result = result.subtract(toBigDecimal(value));
+            }
+        }
         return result;
     }
 
     /**
-     * Calculates the greatest common divisor (GCD).
+     * Provides precise subtraction for string representations of numbers.
      *
-     * @param a The first value.
-     * @param b The second value.
-     * @return The GCD.
+     * @param values The string numbers to be subtracted.
+     * @return The difference as a BigDecimal.
      */
-    public static int gcd(int a, int b) {
-        Assert.isTrue(a >= 0, "a must be >= 0");
-        Assert.isTrue(b >= 0, "b must be >= 0");
-        if (a == 0) {
-            return b;
-        } else if (b == 0) {
-            return a;
+    public static BigDecimal sub(final String... values) {
+        if (ArrayKit.isEmpty(values)) {
+            return BigDecimal.ZERO;
         }
-        final int aTwos = Integer.numberOfTrailingZeros(a);
-        a >>= aTwos;
-        final int bTwos = Integer.numberOfTrailingZeros(b);
-        b >>= bTwos;
-        while (a != b) {
-            final int delta = a - b;
-            final int minDeltaOrZero = delta & (delta >> (Integer.SIZE - 1));
-            a = delta - minDeltaOrZero - minDeltaOrZero;
-            b += minDeltaOrZero;
-            a >>= Integer.numberOfTrailingZeros(a);
+
+        String value = values[0];
+        BigDecimal result = toBigDecimal(value);
+        for (int i = 1; i < values.length; i++) {
+            value = values[i];
+            if (StringKit.isNotBlank(value)) {
+                result = result.subtract(toBigDecimal(value));
+            }
         }
-        return a << Math.min(aTwos, bTwos);
+        return result;
     }
 
     /**
-     * Calculates the least common multiple (LCM).
+     * Converts a `Number` to a `BigDecimal`. `null` is converted to `BigDecimal.ZERO`.
      *
-     * @param m The first value.
-     * @param n The second value.
-     * @return The LCM.
+     * @param number The number.
+     * @return The `BigDecimal`.
      */
-    public static int multiple(final int m, final int n) {
-        // Compute the greatest common divisor first.
-        final int gcd = gcd(m, n);
-        // Use long arithmetic to avoid overflow before converting the result back to int.
-        final long result = (long) m / gcd * (long) n;
-        // Verify that the result still fits within the int range.
-        if (result > Integer.MAX_VALUE || result < Integer.MIN_VALUE) {
-            throw new ArithmeticException("Integer overflow: " + m + " * " + n + " / " + gcd);
+    public static BigDecimal toBigDecimal(final Number number) {
+        if (null == number) {
+            return BigDecimal.ZERO;
         }
-        return (int) result;
+
+        if (number instanceof BigDecimal) {
+            return (BigDecimal) number;
+        } else if (number instanceof Long) {
+            return new BigDecimal((Long) number);
+        } else if (number instanceof Integer) {
+            return new BigDecimal((Integer) number);
+        } else if (number instanceof BigInteger) {
+            return new BigDecimal((BigInteger) number);
+        }
+
+        return new BigDecimal(number.toString());
+    }
+
+    /**
+     * Converts a string to a `BigDecimal`.
+     *
+     * @param numberStr The number string.
+     * @return The `BigDecimal`.
+     * @throws IllegalArgumentException if the string is blank.
+     */
+    public static BigDecimal toBigDecimal(final String numberStr) throws IllegalArgumentException {
+        Assert.notBlank(numberStr, "Number text must be not blank!");
+        try {
+            return new BigDecimal(numberStr);
+        } catch (final Exception ignore) {
+            // ignore
+        }
+        return toBigDecimal(parseNumber(numberStr));
+    }
+
+    /**
+     * Converts a `Number` to a `BigInteger`.
+     *
+     * @param number The number.
+     * @return The `BigInteger`.
+     */
+    public static BigInteger toBigInteger(final Number number) {
+        Assert.notNull(number, "Number must be not null!");
+
+        if (number instanceof BigInteger) {
+            return (BigInteger) number;
+        } else if (number instanceof Long) {
+            return BigInteger.valueOf((Long) number);
+        } else if (number instanceof BigDecimal || number instanceof Double || number instanceof Float) {
+            return toBigDecimal(number).toBigInteger();
+        }
+
+        return toBigInteger(number.longValue());
+    }
+
+    /**
+     * Converts a string to a `BigInteger`.
+     *
+     * @param numberStr The number string.
+     * @return The `BigInteger`.
+     */
+    public static BigInteger toBigInteger(final String numberStr) {
+        Assert.notBlank(numberStr, "Number text must be not blank!");
+        try {
+            return new BigInteger(numberStr);
+        } catch (final Exception ignore) {
+            // ignore
+        }
+        return parseBigInteger(numberStr);
+    }
+
+    /**
+     * Converts a `Number` value to a `double` with better precision for `Float`.
+     *
+     * @param value The number to convert.
+     * @return The double value.
+     */
+    public static double toDouble(final Number value) {
+        if (value instanceof Float) {
+            return Double.parseDouble(value.toString());
+        } else {
+            return value.doubleValue();
+        }
+    }
+
+    /**
+     * Converts a number to a string, returning a default value if the number is null.
+     *
+     * @param number       The number.
+     * @param defaultValue The default value.
+     * @return The string representation.
+     */
+    public static String toString(final Number number, final String defaultValue) {
+        return (null == number) ? defaultValue : toString(number);
+    }
+
+    /**
+     * Converts a number to a string, stripping trailing zeros from the decimal part.
+     *
+     * @param number The number.
+     * @return The string representation.
+     */
+    public static String toString(final Number number) {
+        return toString(number, true);
+    }
+
+    /**
+     * Converts a number to a string.
+     *
+     * @param number               The number.
+     * @param isStripTrailingZeros If true, strips trailing zeros from the decimal part.
+     * @return The string representation.
+     */
+    public static String toString(final Number number, final boolean isStripTrailingZeros) {
+        Assert.notNull(number, "Number is null !");
+
+        if (number instanceof BigDecimal) {
+            return toString((BigDecimal) number, isStripTrailingZeros);
+        }
+
+        Assert.isTrue(isValidNumber(number), "Number is non-finite!");
+        String string = number.toString();
+        if (isStripTrailingZeros) {
+            if (string.indexOf(Symbol.C_DOT) > 0 && string.indexOf('e') < 0 && string.indexOf('E') < 0) {
+                while (string.endsWith(Symbol.ZERO)) {
+                    string = string.substring(0, string.length() - 1);
+                }
+                if (string.endsWith(Symbol.DOT)) {
+                    string = string.substring(0, string.length() - 1);
+                }
+            }
+        }
+        return string;
+    }
+
+    /**
+     * Converts a `BigDecimal` to a string, stripping trailing zeros.
+     *
+     * @param bigDecimal The `BigDecimal`.
+     * @return The string representation.
+     */
+    public static String toString(final BigDecimal bigDecimal) {
+        return toString(bigDecimal, true);
+    }
+
+    /**
+     * Converts a `BigDecimal` to a string.
+     *
+     * @param bigDecimal           The `BigDecimal`.
+     * @param isStripTrailingZeros If true, strips trailing zeros.
+     * @return The string representation using `toPlainString()`.
+     */
+    public static String toString(BigDecimal bigDecimal, final boolean isStripTrailingZeros) {
+        Assert.notNull(bigDecimal, "BigDecimal is null !");
+        if (isStripTrailingZeros) {
+            bigDecimal = bigDecimal.stripTrailingZeros();
+        }
+        return bigDecimal.toPlainString();
+    }
+
+    /**
+     * Converts an amount in yuan to cents.
+     *
+     * @param yuan The amount in yuan.
+     * @return The amount in cents.
+     */
+    public static long yuanToCent(final double yuan) {
+        return new Money(yuan).getCent();
+    }
+
+    /**
+     * Returns 1 if the given value is 0, otherwise returns the original value.
+     *
+     * @param value The value.
+     * @return 1 or the non-zero value.
+     */
+    public static int zeroToOne(final int value) {
+        return 0 == value ? 1 : value;
+    }
+
+    /**
+     * Calculates factorial, checking for overflow.
+     *
+     * @param a multiplier
+     * @param b multiplicand
+     * @return the result of a * b, or throw an exception if overflow occurs
+     */
+    private static long factorialMultiplyAndCheck(final long a, final long b) {
+        if (a <= Long.MAX_VALUE / b) {
+            return a * b;
+        }
+        throw new IllegalArgumentException(StringKit.format("Overflow in multiplication: {} * {}", a, b));
+    }
+
+    /**
+     * Calculates factorials.
+     *
+     * @param selectNum The number to calculate factorial for.
+     * @return The factorial result.
+     */
+    private static int mathNode(final int selectNum) {
+        if (selectNum == 0) {
+            return 1;
+        } else {
+            return selectNum * mathNode(selectNum - 1);
+        }
     }
 
     /**
@@ -1580,20 +1603,6 @@ public class MathKit extends NumberValidator {
             return 1;
         } else {
             return selectNum * mathSubNode(selectNum - 1, minNum);
-        }
-    }
-
-    /**
-     * Calculates factorials.
-     *
-     * @param selectNum The number to calculate factorial for.
-     * @return The factorial result.
-     */
-    private static int mathNode(final int selectNum) {
-        if (selectNum == 0) {
-            return 1;
-        } else {
-            return selectNum * mathNode(selectNum - 1);
         }
     }
 

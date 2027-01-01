@@ -156,113 +156,13 @@ public class ClassScanner implements Serializable {
     }
 
     /**
-     * Scans all packages (including those in other loaded JARs or classes) for classes annotated with the specified
-     * annotation.
+     * After scanning with {@code ignoreLoadError} set to true, this method returns the set of class names that failed
+     * to load during the scan.
      *
-     * @param packageName     The package path. {@code null} or empty string indicates scanning all packages.
-     * @param annotationClass The annotation class to search for.
-     * @return A set of classes that are annotated with the specified annotation.
+     * @return A set of class names that encountered loading errors.
      */
-    public static Set<Class<?>> scanAllPackageByAnnotation(
-            final String packageName,
-            final Class<? extends Annotation> annotationClass) {
-        return scanAllPackage(packageName, clazz -> clazz.isAnnotationPresent(annotationClass));
-    }
-
-    /**
-     * Scans the specified package path for classes annotated with the specified annotation. If classes are already
-     * present in the classpath, other loaded JARs or classes are not scanned.
-     *
-     * @param packageName     The package path. {@code null} or empty string indicates scanning all packages.
-     * @param annotationClass The annotation class to search for.
-     * @return A set of classes that are annotated with the specified annotation.
-     */
-    public static Set<Class<?>> scanPackageByAnnotation(
-            final String packageName,
-            final Class<? extends Annotation> annotationClass) {
-        return scanPackage(packageName, clazz -> clazz.isAnnotationPresent(annotationClass));
-    }
-
-    /**
-     * Scans all packages (including those in other loaded JARs or classes) for subclasses or implementations of the
-     * specified superclass or interface. The superclass itself is excluded.
-     *
-     * @param packageName The package path. {@code null} or empty string indicates scanning all packages.
-     * @param superClass  The superclass or interface (excluded from results).
-     * @return A set of classes that are subclasses or implementations of the specified superclass/interface.
-     */
-    public static Set<Class<?>> scanAllPackageBySuper(final String packageName, final Class<?> superClass) {
-        return scanAllPackage(packageName, clazz -> superClass.isAssignableFrom(clazz) && !superClass.equals(clazz));
-    }
-
-    /**
-     * Scans the specified package path for subclasses or implementations of the specified superclass or interface. The
-     * superclass itself is excluded. If classes are already present in the classpath, other loaded JARs or classes are
-     * not scanned.
-     *
-     * @param packageName The package path. {@code null} or empty string indicates scanning all packages.
-     * @param superClass  The superclass or interface (excluded from results).
-     * @return A set of classes that are subclasses or implementations of the specified superclass/interface.
-     */
-    public static Set<Class<?>> scanPackageBySuper(final String packageName, final Class<?> superClass) {
-        return scanPackage(packageName, clazz -> superClass.isAssignableFrom(clazz) && !superClass.equals(clazz));
-    }
-
-    /**
-     * Scans all class files in the entire classpath, including those in other loaded JARs or classes.
-     *
-     * @return A set of all scanned classes.
-     */
-    public static Set<Class<?>> scanAllPackage() {
-        return scanAllPackage(Normal.EMPTY, null);
-    }
-
-    /**
-     * Scans all class files in the classpath. If classes are already present in the classpath, other loaded JARs or
-     * classes are not scanned.
-     *
-     * @return A set of all scanned classes.
-     */
-    public static Set<Class<?>> scanPackage() {
-        return scanPackage(Normal.EMPTY, null);
-    }
-
-    /**
-     * Scans all class files within the specified package path.
-     *
-     * @param packageName The package path (e.g., "com", "com.", "com.abs", "com.abs.").
-     * @return A set of classes found in the specified package.
-     */
-    public static Set<Class<?>> scanPackage(final String packageName) {
-        return scanPackage(packageName, null);
-    }
-
-    /**
-     * Scans all class files in the specified package path and all loaded classes in the classpath that satisfy the
-     * class filter conditions. If the package path is "com.abs" and a class is "com.abs.A.class", but the input is
-     * "abs", it may cause a ClassNotFoundException because the className should be "com.abs.A" but becomes "abs.A".
-     * This class handles such exceptions by ignoring them.
-     *
-     * @param packageName The package path (e.g., "com", "com.", "com.abs", "com.abs.").
-     * @param classFilter The class filter predicate to filter out unwanted classes. Can be {@code null}.
-     * @return A set of classes that satisfy the filter conditions.
-     */
-    public static Set<Class<?>> scanAllPackage(final String packageName, final PredicateX<Class<?>> classFilter) {
-        return new ClassScanner(packageName, classFilter).scan(true);
-    }
-
-    /**
-     * Scans all class files in the specified package path that satisfy the class filter conditions. If the package path
-     * is "com.abs" and a class is "com.abs.A.class", but the input is "abs", it may cause a ClassNotFoundException
-     * because the className should be "com.abs.A" but becomes "abs.A". This class handles such exceptions by ignoring
-     * them.
-     *
-     * @param packageName The package path (e.g., "com", "com.", "com.abs", "com.abs.").
-     * @param classFilter The class filter predicate to filter out unwanted classes. Can be {@code null}.
-     * @return A set of classes that satisfy the filter conditions.
-     */
-    public static Set<Class<?>> scanPackage(final String packageName, final PredicateX<Class<?>> classFilter) {
-        return new ClassScanner(packageName, classFilter).scan();
+    public Set<String> getClassesOfLoadError() {
+        return Collections.unmodifiableSet(this.classesOfLoadError);
     }
 
     /**
@@ -309,13 +209,122 @@ public class ClassScanner implements Serializable {
     }
 
     /**
-     * After scanning with {@code ignoreLoadError} set to true, this method returns the set of class names that failed
-     * to load during the scan.
+     * Scans all class files in the entire classpath, including those in other loaded JARs or classes.
      *
-     * @return A set of class names that encountered loading errors.
+     * @return A set of all scanned classes.
      */
-    public Set<String> getClassesOfLoadError() {
-        return Collections.unmodifiableSet(this.classesOfLoadError);
+    public static Set<Class<?>> scanAllPackage() {
+        return scanAllPackage(Normal.EMPTY, null);
+    }
+
+    /**
+     * Scans all class files in the specified package path and all loaded classes in the classpath that satisfy the
+     * class filter conditions. If the package path is "com.abs" and a class is "com.abs.A.class", but the input is
+     * "abs", it may cause a ClassNotFoundException because the className should be "com.abs.A" but becomes "abs.A".
+     * This class handles such exceptions by ignoring them.
+     *
+     * @param packageName The package path (e.g., "com", "com.", "com.abs", "com.abs.").
+     * @param classFilter The class filter predicate to filter out unwanted classes. Can be {@code null}.
+     * @return A set of classes that satisfy the filter conditions.
+     */
+    public static Set<Class<?>> scanAllPackage(final String packageName, final PredicateX<Class<?>> classFilter) {
+        return new ClassScanner(packageName, classFilter).scan(true);
+    }
+
+    /**
+     * Scans all packages (including those in other loaded JARs or classes) for classes annotated with the specified
+     * annotation.
+     *
+     * @param packageName     The package path. {@code null} or empty string indicates scanning all packages.
+     * @param annotationClass The annotation class to search for.
+     * @return A set of classes that are annotated with the specified annotation.
+     */
+    public static Set<Class<?>> scanAllPackageByAnnotation(
+            final String packageName,
+            final Class<? extends Annotation> annotationClass) {
+        return scanAllPackage(packageName, clazz -> clazz.isAnnotationPresent(annotationClass));
+    }
+
+    /**
+     * Scans all packages (including those in other loaded JARs or classes) for subclasses or implementations of the
+     * specified superclass or interface. The superclass itself is excluded.
+     *
+     * @param packageName The package path. {@code null} or empty string indicates scanning all packages.
+     * @param superClass  The superclass or interface (excluded from results).
+     * @return A set of classes that are subclasses or implementations of the specified superclass/interface.
+     */
+    public static Set<Class<?>> scanAllPackageBySuper(final String packageName, final Class<?> superClass) {
+        return scanAllPackage(packageName, clazz -> superClass.isAssignableFrom(clazz) && !superClass.equals(clazz));
+    }
+
+    /**
+     * Scans all class files in the classpath. If classes are already present in the classpath, other loaded JARs or
+     * classes are not scanned.
+     *
+     * @return A set of all scanned classes.
+     */
+    public static Set<Class<?>> scanPackage() {
+        return scanPackage(Normal.EMPTY, null);
+    }
+
+    /**
+     * Scans all class files within the specified package path.
+     *
+     * @param packageName The package path (e.g., "com", "com.", "com.abs", "com.abs.").
+     * @return A set of classes found in the specified package.
+     */
+    public static Set<Class<?>> scanPackage(final String packageName) {
+        return scanPackage(packageName, null);
+    }
+
+    /**
+     * Scans all class files in the specified package path that satisfy the class filter conditions. If the package path
+     * is "com.abs" and a class is "com.abs.A.class", but the input is "abs", it may cause a ClassNotFoundException
+     * because the className should be "com.abs.A" but becomes "abs.A". This class handles such exceptions by ignoring
+     * them.
+     *
+     * @param packageName The package path (e.g., "com", "com.", "com.abs", "com.abs.").
+     * @param classFilter The class filter predicate to filter out unwanted classes. Can be {@code null}.
+     * @return A set of classes that satisfy the filter conditions.
+     */
+    public static Set<Class<?>> scanPackage(final String packageName, final PredicateX<Class<?>> classFilter) {
+        return new ClassScanner(packageName, classFilter).scan();
+    }
+
+    /**
+     * Scans the specified package path for classes annotated with the specified annotation. If classes are already
+     * present in the classpath, other loaded JARs or classes are not scanned.
+     *
+     * @param packageName     The package path. {@code null} or empty string indicates scanning all packages.
+     * @param annotationClass The annotation class to search for.
+     * @return A set of classes that are annotated with the specified annotation.
+     */
+    public static Set<Class<?>> scanPackageByAnnotation(
+            final String packageName,
+            final Class<? extends Annotation> annotationClass) {
+        return scanPackage(packageName, clazz -> clazz.isAnnotationPresent(annotationClass));
+    }
+
+    /**
+     * Scans the specified package path for subclasses or implementations of the specified superclass or interface. The
+     * superclass itself is excluded. If classes are already present in the classpath, other loaded JARs or classes are
+     * not scanned.
+     *
+     * @param packageName The package path. {@code null} or empty string indicates scanning all packages.
+     * @param superClass  The superclass or interface (excluded from results).
+     * @return A set of classes that are subclasses or implementations of the specified superclass/interface.
+     */
+    public static Set<Class<?>> scanPackageBySuper(final String packageName, final Class<?> superClass) {
+        return scanPackage(packageName, clazz -> superClass.isAssignableFrom(clazz) && !superClass.equals(clazz));
+    }
+
+    /**
+     * Sets a custom class loader to be used for loading classes during the scan.
+     *
+     * @param classLoader The custom class loader.
+     */
+    public void setClassLoader(final ClassLoader classLoader) {
+        this.classLoader = classLoader;
     }
 
     /**
@@ -335,87 +344,6 @@ public class ClassScanner implements Serializable {
      */
     public void setInitialize(final boolean initialize) {
         this.initialize = initialize;
-    }
-
-    /**
-     * Sets a custom class loader to be used for loading classes during the scan.
-     *
-     * @param classLoader The custom class loader.
-     */
-    public void setClassLoader(final ClassLoader classLoader) {
-        this.classLoader = classLoader;
-    }
-
-    /**
-     * Scans the Java specified ClassPath paths. This method iterates through all entries in the Java classpath and
-     * scans them for classes.
-     */
-    private void scanJavaClassPaths() {
-        final String[] javaClassPaths = Keys.getJavaClassPaths();
-        for (String classPath : javaClassPaths) {
-            // Bug fix: JARs not found due to spaces and Chinese characters in the path.
-            classPath = UrlDecoder.decode(classPath, Charset.defaultCharset());
-
-            scanFile(new File(classPath), null);
-        }
-    }
-
-    /**
-     * Scans for classes within a given file or directory.
-     *
-     * @param file    The file or directory to scan.
-     * @param rootDir The absolute path of the classpath corresponding to the package name. If {@code null}, it will be
-     *                determined from the file path.
-     */
-    private void scanFile(final File file, final String rootDir) {
-        if (file.isFile()) {
-            final String fileName = file.getAbsolutePath();
-            if (fileName.endsWith(FileType.CLASS)) {
-                final String className = fileName//
-                        // 8 is the length of "classes", fileName.length() - 6 is the length of ".class"
-                        .substring(rootDir.length(), fileName.length() - 6)//
-                        .replace(File.separatorChar, Symbol.C_DOT);//
-                // Add classes that meet the conditions
-                addIfAccept(className);
-            } else if (fileName.endsWith(FileType.JAR)) {
-                try {
-                    scanJar(new JarFile(file));
-                } catch (final IOException e) {
-                    throw new InternalException(e);
-                }
-            }
-        } else if (file.isDirectory()) {
-            final File[] files = file.listFiles();
-            if (null != files) {
-                for (final File subFile : files) {
-                    scanFile(subFile, (null == rootDir) ? subPathBeforePackage(file) : rootDir);
-                }
-            }
-        }
-    }
-
-    /**
-     * Scans a JAR file for classes. The JAR file is closed after scanning.
-     *
-     * @param jar The JAR file to scan.
-     */
-    private void scanJar(final JarFile jar) {
-        try {
-            String name;
-            for (final JarEntry entry : new EnumerationIterator<>(jar.entries())) {
-                name = StringKit.removePrefix(entry.getName(), Symbol.SLASH);
-                if (StringKit.isEmpty(packagePath) || name.startsWith(this.packagePath)) {
-                    if (name.endsWith(FileType.CLASS) && !entry.isDirectory()) {
-                        final String className = name//
-                                .substring(0, name.length() - 6)//
-                                .replace(Symbol.C_SLASH, Symbol.C_DOT);//
-                        addIfAccept(loadClass(className));
-                    }
-                }
-            }
-        } finally {
-            IoKit.closeQuietly(jar);
-        }
     }
 
     /**
@@ -486,6 +414,78 @@ public class ClassScanner implements Serializable {
             if (classFilter == null || classFilter.test(clazz)) {
                 this.classes.add(clazz);
             }
+        }
+    }
+
+    /**
+     * Scans for classes within a given file or directory.
+     *
+     * @param file    The file or directory to scan.
+     * @param rootDir The absolute path of the classpath corresponding to the package name. If {@code null}, it will be
+     *                determined from the file path.
+     */
+    private void scanFile(final File file, final String rootDir) {
+        if (file.isFile()) {
+            final String fileName = file.getAbsolutePath();
+            if (fileName.endsWith(FileType.CLASS)) {
+                final String className = fileName//
+                        // 8 is the length of "classes", fileName.length() - 6 is the length of ".class"
+                        .substring(rootDir.length(), fileName.length() - 6)//
+                        .replace(File.separatorChar, Symbol.C_DOT);//
+                // Add classes that meet the conditions
+                addIfAccept(className);
+            } else if (fileName.endsWith(FileType.JAR)) {
+                try {
+                    scanJar(new JarFile(file));
+                } catch (final IOException e) {
+                    throw new InternalException(e);
+                }
+            }
+        } else if (file.isDirectory()) {
+            final File[] files = file.listFiles();
+            if (null != files) {
+                for (final File subFile : files) {
+                    scanFile(subFile, (null == rootDir) ? subPathBeforePackage(file) : rootDir);
+                }
+            }
+        }
+    }
+
+    /**
+     * Scans a JAR file for classes. The JAR file is closed after scanning.
+     *
+     * @param jar The JAR file to scan.
+     */
+    private void scanJar(final JarFile jar) {
+        try {
+            String name;
+            for (final JarEntry entry : new EnumerationIterator<>(jar.entries())) {
+                name = StringKit.removePrefix(entry.getName(), Symbol.SLASH);
+                if (StringKit.isEmpty(packagePath) || name.startsWith(this.packagePath)) {
+                    if (name.endsWith(FileType.CLASS) && !entry.isDirectory()) {
+                        final String className = name//
+                                .substring(0, name.length() - 6)//
+                                .replace(Symbol.C_SLASH, Symbol.C_DOT);//
+                        addIfAccept(loadClass(className));
+                    }
+                }
+            }
+        } finally {
+            IoKit.closeQuietly(jar);
+        }
+    }
+
+    /**
+     * Scans the Java specified ClassPath paths. This method iterates through all entries in the Java classpath and
+     * scans them for classes.
+     */
+    private void scanJavaClassPaths() {
+        final String[] javaClassPaths = Keys.getJavaClassPaths();
+        for (String classPath : javaClassPaths) {
+            // Bug fix: JARs not found due to spaces and Chinese characters in the path.
+            classPath = UrlDecoder.decode(classPath, Charset.defaultCharset());
+
+            scanFile(new File(classPath), null);
         }
     }
 

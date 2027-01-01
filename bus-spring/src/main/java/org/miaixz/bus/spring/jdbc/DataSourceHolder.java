@@ -69,32 +69,6 @@ public class DataSourceHolder {
     }
 
     /**
-     * Selects an explicit JDBC routing key.
-     *
-     * @param key routing key; {@code null} removes the explicit selection
-     */
-    public void setKey(String key) {
-        if (key == null) {
-            remove();
-        } else {
-            this.currentKey.set(key);
-        }
-    }
-
-    /**
-     * Sets the default JDBC routing key.
-     *
-     * @param key configured primary datasource key
-     */
-    public void setDefaultKey(String key) {
-        String value = StringKit.trim(key);
-        if (StringKit.isEmpty(value)) {
-            throw new IllegalArgumentException("Default JDBC datasource key must not be blank");
-        }
-        this.defaultKey = value;
-    }
-
-    /**
      * Removes the explicit JDBC routing key from the current thread.
      */
     public void remove() {
@@ -112,9 +86,33 @@ public class DataSourceHolder {
     }
 
     /**
-     * Lexical JDBC routing scope with idempotent parent-state restoration.
+     * Sets the default JDBC routing key.
      *
-     * @author Kimi Liu
+     * @param key configured primary datasource key
+     */
+    public void setDefaultKey(String key) {
+        String value = StringKit.trim(key);
+        if (StringKit.isEmpty(value)) {
+            throw new IllegalArgumentException("Default JDBC datasource key must not be blank");
+        }
+        this.defaultKey = value;
+    }
+
+    /**
+     * Selects an explicit JDBC routing key.
+     *
+     * @param key routing key; {@code null} removes the explicit selection
+     */
+    public void setKey(String key) {
+        if (key == null) {
+            remove();
+        } else {
+            this.currentKey.set(key);
+        }
+    }
+
+    /**
+     * Lexical JDBC routing scope with idempotent parent-state restoration.
      */
     public class Scope implements AutoCloseable {
 

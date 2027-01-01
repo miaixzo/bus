@@ -119,6 +119,16 @@ public class MapperLocationResolver {
     }
 
     /**
+     * Returns whether a mapper location is a classpath pattern that may legally match no resources.
+     *
+     * @param location mapper resource location
+     * @return {@code true} when the location contains a wildcard
+     */
+    private static boolean isPattern(String location) {
+        return location.contains(Symbol.STAR) || location.contains(Symbol.QUESTION_MARK);
+    }
+
+    /**
      * Normalizes one mapper resource location.
      *
      * @param location mapper resource location
@@ -148,16 +158,6 @@ public class MapperLocationResolver {
                     "Mapper XML location at configured index " + index + " must contain a classpath pattern");
         }
         return pattern;
-    }
-
-    /**
-     * Returns whether a mapper location is a classpath pattern that may legally match no resources.
-     *
-     * @param location mapper resource location
-     * @return {@code true} when the location contains a wildcard
-     */
-    private static boolean isPattern(String location) {
-        return location.contains(Symbol.STAR) || location.contains(Symbol.QUESTION_MARK);
     }
 
     /**

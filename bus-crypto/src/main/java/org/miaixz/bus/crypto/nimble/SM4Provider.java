@@ -44,13 +44,20 @@ public class SM4Provider implements Provider {
     }
 
     /**
-     * Returns the stable SM4 algorithm name used to register this provider.
+     * Decrypts the given content using SM4 with the provided key. The key is expected to be a hexadecimal string.
      *
-     * @return {@link Algorithm#SM4} algorithm value
+     * @param key     The decryption key as a hexadecimal string.
+     * @param content The content to be decrypted as a byte array.
+     * @return The decrypted content as a byte array.
+     * @throws InternalException if the key is null or empty.
      */
     @Override
-    public String type() {
-        return Algorithm.SM4.getValue();
+    public byte[] decrypt(String key, byte[] content) {
+        if (StringKit.isEmpty(key)) {
+            throw new InternalException("key is null!");
+        }
+        SM4 sm4 = new SM4(HexKit.decode(key));
+        return sm4.decrypt(content);
     }
 
     /**
@@ -71,20 +78,13 @@ public class SM4Provider implements Provider {
     }
 
     /**
-     * Decrypts the given content using SM4 with the provided key. The key is expected to be a hexadecimal string.
+     * Returns the stable SM4 algorithm name used to register this provider.
      *
-     * @param key     The decryption key as a hexadecimal string.
-     * @param content The content to be decrypted as a byte array.
-     * @return The decrypted content as a byte array.
-     * @throws InternalException if the key is null or empty.
+     * @return {@link Algorithm#SM4} algorithm value
      */
     @Override
-    public byte[] decrypt(String key, byte[] content) {
-        if (StringKit.isEmpty(key)) {
-            throw new InternalException("key is null!");
-        }
-        SM4 sm4 = new SM4(HexKit.decode(key));
-        return sm4.decrypt(content);
+    public String type() {
+        return Algorithm.SM4.getValue();
     }
 
 }

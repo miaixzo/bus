@@ -52,121 +52,24 @@ public class Lpstat {
     }
 
     /**
-     * Query the default printer name.
+     * Determine if a device URI represents a local printer.
      *
-     * @return the default printer name, or empty string if none
+     * @param uri the device URI
+     * @return {@code true} if the URI indicates a local printer, {@code false} otherwise
      */
-    public static String queryDefaultPrinter() {
-        return queryDefaultPrinter(Executor.runNative(new String[] { "lpstat", "-d" }));
-    }
-
-    /**
-     * Parse the default printer from {@code lpstat -d} output.
-     *
-     * @param lines output of {@code lpstat -d}
-     * @return the default printer name, or empty string if none
-     */
-    static String queryDefaultPrinter(List<String> lines) {
-        for (String line : lines) {
-            if (line.contains("default destination:")) {
-                String[] parts = line.split(Symbol.COLON, 2);
-                if (parts.length >= 2) {
-                    return parts[1].trim();
-                }
+    public static boolean isLocalUri(String uri) {
+        if (uri == null) {
+            return false;
+        }
+        if (uri.startsWith(Symbol.SLASH + "dev")) {
+            return true;
+        }
+        for (String prefix : LOCAL_URI_PREFIXES) {
+            if (uri.startsWith(prefix)) {
+                return true;
             }
         }
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Query the port map for all printers.
-     *
-     * @return map of printer name to device URI
-     */
-    public static Map<String, String> queryPortMap() {
-        return queryPortMap(Executor.runNative(new String[] { "lpstat", "-v" }));
-    }
-
-    /**
-     * Parse the port map from {@code lpstat -v} output.
-     *
-     * @param lines output of {@code lpstat -v}
-     * @return map of printer name to device URI
-     */
-    static Map<String, String> queryPortMap(List<String> lines) {
-        Map<String, String> map = new HashMap<>();
-        for (String line : lines) {
-            int forIdx = line.indexOf("device for ");
-            if (forIdx >= 0) {
-                int nameStart = forIdx + 11;
-                int colonIdx = line.indexOf(Symbol.C_COLON, nameStart);
-                if (colonIdx > nameStart) {
-                    map.put(line.substring(nameStart, colonIdx).trim(), line.substring(colonIdx + 1).trim());
-                }
-            }
-        }
-        return map;
-    }
-
-    /**
-     * Query the description map for all printers.
-     *
-     * @return map of printer name to description
-     */
-    public static Map<String, String> queryDescriptionMap() {
-        return queryDescriptionMap(Executor.runNative(new String[] { "lpstat", "-l", "-p" }));
-    }
-
-    /**
-     * Parse the description map from {@code lpstat -l -p} output.
-     *
-     * @param lines output of {@code lpstat -l -p}
-     * @return map of printer name to description
-     */
-    static Map<String, String> queryDescriptionMap(List<String> lines) {
-        Map<String, String> map = new HashMap<>();
-        String currentPrinter = null;
-        for (String line : lines) {
-            if (line.startsWith("printer ")) {
-                String[] parts = line.split("\\s+");
-                if (parts.length >= 2) {
-                    currentPrinter = parts[1];
-                }
-            } else if (currentPrinter != null && line.trim().startsWith("Description:")) {
-                map.put(currentPrinter, line.substring(line.indexOf(Symbol.C_COLON) + 1).trim());
-            }
-        }
-        return map;
-    }
-
-    /**
-     * Query the driver name for a specific printer.
-     *
-     * @param printerName the printer name
-     * @return the driver string, or empty string if unknown
-     */
-    public static String queryDriver(String printerName) {
-        return queryDriver(Executor.runNative(new String[] { "lpoptions", "-p", printerName }));
-    }
-
-    /**
-     * Parse the driver name from {@code lpoptions} output.
-     *
-     * @param lines output of {@code lpoptions -p <printer>}
-     * @return the driver string, or empty string if unknown
-     */
-    static String queryDriver(List<String> lines) {
-        for (String line : lines) {
-            int idx = line.indexOf("printer-make-and-model='");
-            if (idx >= 0) {
-                int start = idx + 24;
-                int end = line.indexOf(Symbol.C_SINGLE_QUOTE, start);
-                if (end > start) {
-                    return line.substring(start, end);
-                }
-            }
-        }
-        return Normal.EMPTY;
+        return false;
     }
 
     /**
@@ -207,24 +110,121 @@ public class Lpstat {
     }
 
     /**
-     * Determine if a device URI represents a local printer.
+     * Query the default printer name.
      *
-     * @param uri the device URI
-     * @return {@code true} if the URI indicates a local printer, {@code false} otherwise
+     * @return the default printer name, or empty string if none
      */
-    public static boolean isLocalUri(String uri) {
-        if (uri == null) {
-            return false;
-        }
-        if (uri.startsWith(Symbol.SLASH + "dev")) {
-            return true;
-        }
-        for (String prefix : LOCAL_URI_PREFIXES) {
-            if (uri.startsWith(prefix)) {
-                return true;
+    public static String queryDefaultPrinter() {
+        return queryDefaultPrinter(Executor.runNative(new String[] { "lpstat", "-d" }));
+    }
+
+    /**
+     * Query the description map for all printers.
+     *
+     * @return map of printer name to description
+     */
+    public static Map<String, String> queryDescriptionMap() {
+        return queryDescriptionMap(Executor.runNative(new String[] { "lpstat", "-l", "-p" }));
+    }
+
+    /**
+     * Query the driver name for a specific printer.
+     *
+     * @param printerName the printer name
+     * @return the driver string, or empty string if unknown
+     */
+    public static String queryDriver(String printerName) {
+        return queryDriver(Executor.runNative(new String[] { "lpoptions", "-p", printerName }));
+    }
+
+    /**
+     * Query the port map for all printers.
+     *
+     * @return map of printer name to device URI
+     */
+    public static Map<String, String> queryPortMap() {
+        return queryPortMap(Executor.runNative(new String[] { "lpstat", "-v" }));
+    }
+
+    /**
+     * Parse the default printer from {@code lpstat -d} output.
+     *
+     * @param lines output of {@code lpstat -d}
+     * @return the default printer name, or empty string if none
+     */
+    static String queryDefaultPrinter(List<String> lines) {
+        for (String line : lines) {
+            if (line.contains("default destination:")) {
+                String[] parts = line.split(Symbol.COLON, 2);
+                if (parts.length >= 2) {
+                    return parts[1].trim();
+                }
             }
         }
-        return false;
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Parse the description map from {@code lpstat -l -p} output.
+     *
+     * @param lines output of {@code lpstat -l -p}
+     * @return map of printer name to description
+     */
+    static Map<String, String> queryDescriptionMap(List<String> lines) {
+        Map<String, String> map = new HashMap<>();
+        String currentPrinter = null;
+        for (String line : lines) {
+            if (line.startsWith("printer ")) {
+                String[] parts = line.split("\\s+");
+                if (parts.length >= 2) {
+                    currentPrinter = parts[1];
+                }
+            } else if (currentPrinter != null && line.trim().startsWith("Description:")) {
+                map.put(currentPrinter, line.substring(line.indexOf(Symbol.C_COLON) + 1).trim());
+            }
+        }
+        return map;
+    }
+
+    /**
+     * Parse the driver name from {@code lpoptions} output.
+     *
+     * @param lines output of {@code lpoptions -p <printer>}
+     * @return the driver string, or empty string if unknown
+     */
+    static String queryDriver(List<String> lines) {
+        for (String line : lines) {
+            int idx = line.indexOf("printer-make-and-model='");
+            if (idx >= 0) {
+                int start = idx + 24;
+                int end = line.indexOf(Symbol.C_SINGLE_QUOTE, start);
+                if (end > start) {
+                    return line.substring(start, end);
+                }
+            }
+        }
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Parse the port map from {@code lpstat -v} output.
+     *
+     * @param lines output of {@code lpstat -v}
+     * @return map of printer name to device URI
+     */
+    static Map<String, String> queryPortMap(List<String> lines) {
+        Map<String, String> map = new HashMap<>();
+        for (String line : lines) {
+            int forIdx = line.indexOf("device for ");
+            if (forIdx >= 0) {
+                int nameStart = forIdx + 11;
+                int colonIdx = line.indexOf(Symbol.C_COLON, nameStart);
+                if (colonIdx > nameStart) {
+                    map.put(line.substring(nameStart, colonIdx).trim(), line.substring(colonIdx + 1).trim());
+                }
+            }
+        }
+        return map;
     }
 
 }

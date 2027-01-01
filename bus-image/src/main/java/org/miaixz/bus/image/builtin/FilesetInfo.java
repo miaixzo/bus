@@ -87,104 +87,6 @@ public class FilesetInfo {
     }
 
     /**
-     * Retrieves the Unique Identifier (UID) of the fileset.
-     *
-     * @return The fileset UID.
-     */
-    public String getFilesetUID() {
-        return uid;
-    }
-
-    /**
-     * Sets the Unique Identifier (UID) of the fileset.
-     *
-     * @param uid The new fileset UID.
-     * @return This fileset information instance.
-     */
-    public FilesetInfo setFilesetUID(String uid) {
-        this.uid = uid;
-        return this;
-    }
-
-    /**
-     * Retrieves the identifier of the fileset.
-     *
-     * @return The fileset ID.
-     */
-    public String getFilesetID() {
-        return id;
-    }
-
-    /**
-     * Sets the identifier of the fileset.
-     *
-     * @param id The new fileset ID.
-     * @return This fileset information instance.
-     */
-    public FilesetInfo setFilesetID(String id) {
-        this.id = id;
-        return this;
-    }
-
-    /**
-     * Retrieves the descriptor file associated with the fileset.
-     *
-     * @return The descriptor file.
-     */
-    public Optional<Path> getDescriptorFile() {
-        return Optional.ofNullable(descriptorFile);
-    }
-
-    /**
-     * Sets the descriptor file associated with the fileset.
-     *
-     * @param descriptorFile The new descriptor file.
-     * @return This fileset information instance.
-     */
-    public FilesetInfo setDescriptorFile(Path descriptorFile) {
-        this.descriptorFile = descriptorFile;
-        return this;
-    }
-
-    /**
-     * Retrieves the character set used for the descriptor file.
-     *
-     * @return The descriptor file character set.
-     */
-    public Optional<String> getDescriptorFileCharset() {
-        return Optional.ofNullable(descriptorFileCharset);
-    }
-
-    /**
-     * Sets the character set used for the descriptor file.
-     *
-     * @param descriptorFileCharset the descriptor file character set.
-     * @return This fileset information instance.
-     */
-    public FilesetInfo setDescriptorFileCharset(String descriptorFileCharset) {
-        this.descriptorFileCharset = descriptorFileCharset;
-        return this;
-    }
-
-    /**
-     * Determines whether this fileset information is complete.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isComplete() {
-        return hasValidIdentifiers() && descriptorFile != null;
-    }
-
-    /**
-     * Determines whether this fileset information has valid identifiers.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean hasValidIdentifiers() {
-        return uid != null && !uid.trim().isEmpty() && id != null && !id.trim().isEmpty();
-    }
-
-    /**
      * Compares this instance with another object for equality.
      *
      * @param object the object.
@@ -205,6 +107,42 @@ public class FilesetInfo {
     }
 
     /**
+     * Retrieves the descriptor file associated with the fileset.
+     *
+     * @return The descriptor file.
+     */
+    public Optional<Path> getDescriptorFile() {
+        return Optional.ofNullable(descriptorFile);
+    }
+
+    /**
+     * Retrieves the character set used for the descriptor file.
+     *
+     * @return The descriptor file character set.
+     */
+    public Optional<String> getDescriptorFileCharset() {
+        return Optional.ofNullable(descriptorFileCharset);
+    }
+
+    /**
+     * Retrieves the identifier of the fileset.
+     *
+     * @return The fileset ID.
+     */
+    public String getFilesetID() {
+        return id;
+    }
+
+    /**
+     * Retrieves the Unique Identifier (UID) of the fileset.
+     *
+     * @return The fileset UID.
+     */
+    public String getFilesetUID() {
+        return uid;
+    }
+
+    /**
      * Returns the hash code.
      *
      * @return the hash code.
@@ -212,6 +150,68 @@ public class FilesetInfo {
     @Override
     public int hashCode() {
         return Objects.hash(uid, id, descriptorFile, descriptorFileCharset);
+    }
+
+    /**
+     * Determines whether this fileset information has valid identifiers.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean hasValidIdentifiers() {
+        return uid != null && !uid.trim().isEmpty() && id != null && !id.trim().isEmpty();
+    }
+
+    /**
+     * Determines whether this fileset information is complete.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isComplete() {
+        return hasValidIdentifiers() && descriptorFile != null;
+    }
+
+    /**
+     * Sets the descriptor file associated with the fileset.
+     *
+     * @param descriptorFile The new descriptor file.
+     * @return This fileset information instance.
+     */
+    public FilesetInfo setDescriptorFile(Path descriptorFile) {
+        this.descriptorFile = descriptorFile;
+        return this;
+    }
+
+    /**
+     * Sets the character set used for the descriptor file.
+     *
+     * @param descriptorFileCharset the descriptor file character set.
+     * @return This fileset information instance.
+     */
+    public FilesetInfo setDescriptorFileCharset(String descriptorFileCharset) {
+        this.descriptorFileCharset = descriptorFileCharset;
+        return this;
+    }
+
+    /**
+     * Sets the identifier of the fileset.
+     *
+     * @param id The new fileset ID.
+     * @return This fileset information instance.
+     */
+    public FilesetInfo setFilesetID(String id) {
+        this.id = id;
+        return this;
+    }
+
+    /**
+     * Sets the Unique Identifier (UID) of the fileset.
+     *
+     * @param uid The new fileset UID.
+     * @return This fileset information instance.
+     */
+    public FilesetInfo setFilesetUID(String uid) {
+        this.uid = uid;
+        return this;
     }
 
     /**

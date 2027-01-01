@@ -121,6 +121,52 @@ public class Xml2Dcm {
     }
 
     /**
+     * Deletes any temporary bulk data files that were created during the parsing process.
+     */
+    public void delBulkDataFiles() {
+        if (bulkDataFiles != null) {
+            for (File f : bulkDataFiles) {
+                if (!f.delete()) {
+                    // Log or handle the failure to delete the file
+                }
+            }
+        }
+    }
+
+    /**
+     * Reads a DICOM XML file and merges its content into the current dataset.
+     *
+     * @param fname The name of the XML file.
+     * @throws Exception if an error occurs during parsing or merging.
+     */
+    public void mergeXML(String fname) throws Exception {
+        ContentHandlerAdapter ch = new ContentHandlerAdapter(dataset, lenient);
+        parseXML(fname, ch);
+        dataset = ch.getDataset();
+        Attributes fmi2 = ch.getFileMetaInformation();
+        if (fmi2 != null)
+            fmi = fmi2;
+    }
+
+    /**
+     * Parses a DICOM input stream to provide a base dataset.
+     *
+     * @param dis The DICOM input stream.
+     * @throws IOException if an I/O error occurs.
+     */
+    public void parse(ImageInputStream dis) throws IOException {
+        dis.setIncludeBulkData(includeBulkData);
+        dis.setBulkDataDescriptor(bulkDataDescriptor);
+        dis.setBulkDataDirectory(blkDirectory);
+        dis.setBulkDataFilePrefix(blkFilePrefix);
+        dis.setBulkDataFileSuffix(blkFileSuffix);
+        dis.setConcatenateBulkDataFiles(catBlkFiles);
+        dataset = dis.readDataset();
+        fmi = dis.getFileMetaInformation();
+        bulkDataFiles = dis.getBulkDataFiles();
+    }
+
+    /**
      * Parses a DICOM XML file and returns its content as an {@link Attributes} object.
      *
      * @param fname The name of the XML file, or "-" for standard input.
@@ -135,47 +181,12 @@ public class Xml2Dcm {
     }
 
     /**
-     * Parses a DICOM XML file using a provided SAX content handler.
+     * Sets the directory for storing bulk data files.
      *
-     * @param fname The name of the XML file, or "-" for standard input.
-     * @param ch    The {@link ContentHandlerAdapter} to handle SAX events.
-     * @throws Exception if a parsing error occurs.
+     * @param blkDirectory The bulk data directory.
      */
-    private static void parseXML(String fname, ContentHandlerAdapter ch) throws Exception {
-        SAXParserFactory f = SAXParserFactory.newInstance();
-        SAXParser p = f.newSAXParser();
-        if (fname.equals(Symbol.MINUS)) {
-            p.parse(System.in, ch);
-        } else {
-            p.parse(new File(fname), ch);
-        }
-    }
-
-    /**
-     * Sets whether the XML parser should be lenient about the XML structure.
-     *
-     * @param lenient {@code true} for lenient parsing, {@code false} for strict.
-     */
-    public void setLenient(boolean lenient) {
-        this.lenient = lenient;
-    }
-
-    /**
-     * Sets the mode for including bulk data.
-     *
-     * @param includeBulkData The bulk data inclusion mode.
-     */
-    public void setIncludeBulkData(ImageInputStream.IncludeBulkData includeBulkData) {
-        this.includeBulkData = includeBulkData;
-    }
-
-    /**
-     * Sets whether to concatenate bulk data into a single file.
-     *
-     * @param catBlkFiles {@code true} to concatenate.
-     */
-    public void setConcatenateBulkDataFiles(boolean catBlkFiles) {
-        this.catBlkFiles = catBlkFiles;
+    public void setBulkDataDirectory(File blkDirectory) {
+        this.blkDirectory = blkDirectory;
     }
 
     /**
@@ -197,12 +208,12 @@ public class Xml2Dcm {
     }
 
     /**
-     * Sets the directory for storing bulk data files.
+     * Sets the length thresholds for treating data as bulk data.
      *
-     * @param blkDirectory The bulk data directory.
+     * @param thresholds An array of threshold strings.
      */
-    public void setBulkDataDirectory(File blkDirectory) {
-        this.blkDirectory = blkDirectory;
+    public void setBulkDataLengthsThresholdsFromStrings(String[] thresholds) {
+        bulkDataDescriptor.setLengthsThresholdsFromStrings(thresholds);
     }
 
     /**
@@ -215,12 +226,48 @@ public class Xml2Dcm {
     }
 
     /**
-     * Sets the length thresholds for treating data as bulk data.
+     * Sets whether to concatenate bulk data into a single file.
      *
-     * @param thresholds An array of threshold strings.
+     * @param catBlkFiles {@code true} to concatenate.
      */
-    public void setBulkDataLengthsThresholdsFromStrings(String[] thresholds) {
-        bulkDataDescriptor.setLengthsThresholdsFromStrings(thresholds);
+    public void setConcatenateBulkDataFiles(boolean catBlkFiles) {
+        this.catBlkFiles = catBlkFiles;
+    }
+
+    /**
+     * Sets the encoding options for writing the DICOM file.
+     *
+     * @param encOpts The encoding options.
+     */
+    public void setEncodingOptions(ImageEncodingOptions encOpts) {
+        this.encOpts = encOpts;
+    }
+
+    /**
+     * Sets the mode for including bulk data.
+     *
+     * @param includeBulkData The bulk data inclusion mode.
+     */
+    public void setIncludeBulkData(ImageInputStream.IncludeBulkData includeBulkData) {
+        this.includeBulkData = includeBulkData;
+    }
+
+    /**
+     * Sets whether the XML parser should be lenient about the XML structure.
+     *
+     * @param lenient {@code true} for lenient parsing, {@code false} for strict.
+     */
+    public void setLenient(boolean lenient) {
+        this.lenient = lenient;
+    }
+
+    /**
+     * Sets whether to exclude the File Meta Information from the output file.
+     *
+     * @param nofmi {@code true} to exclude FMI.
+     */
+    public void setNoFileMetaInformation(boolean nofmi) {
+        this.nofmi = nofmi;
     }
 
     /**
@@ -239,24 +286,6 @@ public class Xml2Dcm {
      */
     public void setWithFileMetaInformation(boolean withfmi) {
         this.withfmi = withfmi;
-    }
-
-    /**
-     * Sets whether to exclude the File Meta Information from the output file.
-     *
-     * @param nofmi {@code true} to exclude FMI.
-     */
-    public void setNoFileMetaInformation(boolean nofmi) {
-        this.nofmi = nofmi;
-    }
-
-    /**
-     * Sets the encoding options for writing the DICOM file.
-     *
-     * @param encOpts The encoding options.
-     */
-    public void setEncodingOptions(ImageEncodingOptions encOpts) {
-        this.encOpts = encOpts;
     }
 
     /**
@@ -282,49 +311,20 @@ public class Xml2Dcm {
     }
 
     /**
-     * Deletes any temporary bulk data files that were created during the parsing process.
+     * Parses a DICOM XML file using a provided SAX content handler.
+     *
+     * @param fname The name of the XML file, or "-" for standard input.
+     * @param ch    The {@link ContentHandlerAdapter} to handle SAX events.
+     * @throws Exception if a parsing error occurs.
      */
-    public void delBulkDataFiles() {
-        if (bulkDataFiles != null) {
-            for (File f : bulkDataFiles) {
-                if (!f.delete()) {
-                    // Log or handle the failure to delete the file
-                }
-            }
+    private static void parseXML(String fname, ContentHandlerAdapter ch) throws Exception {
+        SAXParserFactory f = SAXParserFactory.newInstance();
+        SAXParser p = f.newSAXParser();
+        if (fname.equals(Symbol.MINUS)) {
+            p.parse(System.in, ch);
+        } else {
+            p.parse(new File(fname), ch);
         }
-    }
-
-    /**
-     * Parses a DICOM input stream to provide a base dataset.
-     *
-     * @param dis The DICOM input stream.
-     * @throws IOException if an I/O error occurs.
-     */
-    public void parse(ImageInputStream dis) throws IOException {
-        dis.setIncludeBulkData(includeBulkData);
-        dis.setBulkDataDescriptor(bulkDataDescriptor);
-        dis.setBulkDataDirectory(blkDirectory);
-        dis.setBulkDataFilePrefix(blkFilePrefix);
-        dis.setBulkDataFileSuffix(blkFileSuffix);
-        dis.setConcatenateBulkDataFiles(catBlkFiles);
-        dataset = dis.readDataset();
-        fmi = dis.getFileMetaInformation();
-        bulkDataFiles = dis.getBulkDataFiles();
-    }
-
-    /**
-     * Reads a DICOM XML file and merges its content into the current dataset.
-     *
-     * @param fname The name of the XML file.
-     * @throws Exception if an error occurs during parsing or merging.
-     */
-    public void mergeXML(String fname) throws Exception {
-        ContentHandlerAdapter ch = new ContentHandlerAdapter(dataset, lenient);
-        parseXML(fname, ch);
-        dataset = ch.getDataset();
-        Attributes fmi2 = ch.getFileMetaInformation();
-        if (fmi2 != null)
-            fmi = fmi2;
     }
 
 }

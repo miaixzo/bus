@@ -41,14 +41,6 @@ import org.miaixz.bus.validate.nimble.NotInMatcher;
 public @interface NotIn {
 
     /**
-     * The array of strings that the annotated element must not be one of.
-     *
-     * @return the array of forbidden strings.
-     */
-    @Filler("value")
-    String[] value() default {};
-
-    /**
      * The error code to be used when validation fails.
      *
      * @return the error code.
@@ -63,6 +55,13 @@ public @interface NotIn {
     String desc() default ErrorCode._NOT_IN_VALUE;
 
     /**
+     * The name of the field being validated.
+     *
+     * @return the field name.
+     */
+    String field() default Builder.DEFAULT_FIELD;
+
+    /**
      * The validation groups this constraint belongs to.
      *
      * @return an array of group names.
@@ -70,10 +69,11 @@ public @interface NotIn {
     String[] group() default {};
 
     /**
-     * The name of the field being validated.
+     * The array of strings that the annotated element must not be one of.
      *
-     * @return the field name.
+     * @return the array of forbidden strings.
      */
-    String field() default Builder.DEFAULT_FIELD;
+    @Filler("value")
+    String[] value() default {};
 
 }

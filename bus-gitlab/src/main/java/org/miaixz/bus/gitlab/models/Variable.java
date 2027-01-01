@@ -95,6 +95,17 @@ public class Variable implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Create a List of Variable from the provided Map.
      *
      * @param variables the Map to convert to a List of Variable
@@ -112,6 +123,16 @@ public class Variable implements Serializable {
     }
 
     /**
+     * Returns the environment scope.
+     *
+     * @return the result
+     */
+
+    public String getEnvironmentScope() {
+        return environmentScope;
+    }
+
+    /**
      * Returns the key.
      *
      * @return the result
@@ -119,76 +140,6 @@ public class Variable implements Serializable {
 
     public String getKey() {
         return key;
-    }
-
-    /**
-     * Sets the key.
-     *
-     * @param key the key value
-     */
-
-    public void setKey(String key) {
-        this.key = key;
-    }
-
-    /**
-     * Returns the value.
-     *
-     * @return the result
-     */
-
-    public String getValue() {
-        return value;
-    }
-
-    /**
-     * Sets the value.
-     *
-     * @param value the value value
-     */
-
-    public void setValue(String value) {
-        this.value = value;
-    }
-
-    /**
-     * Returns the variable type.
-     *
-     * @return the result
-     */
-
-    public Type getVariableType() {
-        return variableType;
-    }
-
-    /**
-     * Sets the variable type.
-     *
-     * @param variableType the variable type value
-     */
-
-    public void setVariableType(Type variableType) {
-        this.variableType = variableType;
-    }
-
-    /**
-     * Returns the protected.
-     *
-     * @return the result
-     */
-
-    public Boolean getProtected() {
-        return isProtected;
-    }
-
-    /**
-     * Sets the protected.
-     *
-     * @param isProtected the is protected value
-     */
-
-    public void setProtected(Boolean isProtected) {
-        this.isProtected = isProtected;
     }
 
     /**
@@ -202,23 +153,33 @@ public class Variable implements Serializable {
     }
 
     /**
-     * Sets the masked.
-     *
-     * @param masked the masked value
-     */
-
-    public void setMasked(Boolean masked) {
-        this.isMasked = masked;
-    }
-
-    /**
-     * Returns the environment scope.
+     * Returns the protected.
      *
      * @return the result
      */
 
-    public String getEnvironmentScope() {
-        return environmentScope;
+    public Boolean getProtected() {
+        return isProtected;
+    }
+
+    /**
+     * Returns the value.
+     *
+     * @return the result
+     */
+
+    public String getValue() {
+        return value;
+    }
+
+    /**
+     * Returns the variable type.
+     *
+     * @return the result
+     */
+
+    public Type getVariableType() {
+        return variableType;
     }
 
     /**
@@ -232,20 +193,57 @@ public class Variable implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the key.
      *
-     * @return the result
+     * @param key the key value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    /**
+     * Sets the masked.
+     *
+     * @param masked the masked value
+     */
+
+    public void setMasked(Boolean masked) {
+        this.isMasked = masked;
+    }
+
+    /**
+     * Sets the protected.
+     *
+     * @param isProtected the is protected value
+     */
+
+    public void setProtected(Boolean isProtected) {
+        this.isProtected = isProtected;
+    }
+
+    /**
+     * Sets the value.
+     *
+     * @param value the value value
+     */
+
+    public void setValue(String value) {
+        this.value = value;
+    }
+
+    /**
+     * Sets the variable type.
+     *
+     * @param variableType the variable type value
+     */
+
+    public void setVariableType(Type variableType) {
+        this.variableType = variableType;
     }
 
     /**
      * Enum for the various Commit build status values.
-     *
-     * @author Kimi Liu
      */
     public enum Type {
 
@@ -262,6 +260,17 @@ public class Variable implements Serializable {
          * The enum codec value.
          */
         private static JacksonJsonEnumCodec<Type> enumCodec = new JacksonJsonEnumCodec<>(Type.class);
+
+        /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
 
         /**
          * Returns the value.
@@ -283,17 +292,6 @@ public class Variable implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

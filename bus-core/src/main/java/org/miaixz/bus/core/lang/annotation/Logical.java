@@ -37,12 +37,13 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface Logical {
 
     /**
-     * The value that represents a logically deleted or inactive state. For example, this could be "-1", "DELETED", or
-     * even "null".
+     * A hint for query generation, indicating whether to use an equals condition for active records. Using an equals
+     * condition (e.g., {@code WHERE status = '1'}) is often more efficient for database indexes than a not-equals
+     * condition (e.g., {@code WHERE status != '-1'}).
      *
-     * @return The string representation of the deleted state value, defaulting to "-1".
+     * @return {@code true} to suggest using an equals condition for queries, {@code false} otherwise.
      */
-    String value() default Normal.EMPTY + Normal.__1;
+    boolean useEqualsCondition() default false;
 
     /**
      * The value that represents a valid or active state.
@@ -52,12 +53,11 @@ public @interface Logical {
     String valid() default Normal.EMPTY + Normal._1;
 
     /**
-     * A hint for query generation, indicating whether to use an equals condition for active records. Using an equals
-     * condition (e.g., {@code WHERE status = '1'}) is often more efficient for database indexes than a not-equals
-     * condition (e.g., {@code WHERE status != '-1'}).
+     * The value that represents a logically deleted or inactive state. For example, this could be "-1", "DELETED", or
+     * even "null".
      *
-     * @return {@code true} to suggest using an equals condition for queries, {@code false} otherwise.
+     * @return The string representation of the deleted state value, defaulting to "-1".
      */
-    boolean useEqualsCondition() default false;
+    String value() default Normal.EMPTY + Normal.__1;
 
 }

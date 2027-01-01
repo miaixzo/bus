@@ -65,6 +65,76 @@ public record AdaptiveObjectCreator<T>(Class<T> clazz) implements ObjectCreator<
     }
 
     /**
+     * Creates a new instance of the object based on its type and available constructors. This method attempts to create
+     * an instance in the following order:
+     * <ol>
+     * <li>If it's a primitive type, return its default value.</li>
+     * <li>If it's an interface or abstract class, resolve to a default concrete implementation (e.g., {@code List} to
+     * {@code ArrayList}).</li>
+     * <li>Attempt to instantiate using a no-argument constructor.</li>
+     * <li>Use the model's discovered Builder when it provides one.</li>
+     * <li>If it's an enum, return the first enum constant.</li>
+     * <li>If it's an array, return an empty array of that component type.</li>
+     * <li>Iterate through all available constructors and attempt to instantiate using default values for
+     * parameters.</li>
+     * </ol>
+     *
+     * @return A new instance of type {@code T}, or {@code null} if instantiation fails.
+     */
+    @Override
+    public T of() {
+        Class<T> type = this.clazz;
+
+        // Primitive types
+        if (type.isPrimitive()) {
+            return (T) ClassKit.getPrimitiveDefaultValue(type);
+        }
+
+        // Handle default implementations for interfaces and abstract classes
+        type = (Class<T>) resolveType(type);
+
+        // Attempt instantiation using a default (no-arg) constructor
+        try {
+            return DefaultObjectCreator.of(type).of();
+        } catch (final Exception e) {
+            // ignore
+        }
+
+        var factory = BuilderCreator.find(clazz);
+        if (factory != null) {
+            return factory.get();
+        }
+
+        // Enums
+        if (type.isEnum()) {
+            return type.getEnumConstants()[0];
+        }
+
+        // Arrays
+        if (type.isArray()) {
+            return (T) Array.newInstance(type.getComponentType(), 0);
+        }
+
+        // Find a suitable constructor
+        final Constructor<T>[] constructors = ReflectKit.getConstructors(type);
+        Class<?>[] parameterTypes;
+        for (final Constructor<T> constructor : constructors) {
+            parameterTypes = constructor.getParameterTypes();
+            if (0 == parameterTypes.length) {
+                continue;
+            }
+
+            try {
+                ReflectKit.setAccessible(constructor);
+                return constructor.newInstance(ClassKit.getDefaultValues(parameterTypes));
+            } catch (final Exception ignore) {
+                // If constructor fails, continue to try the next one.
+            }
+        }
+        return null;
+    }
+
+    /**
      * Creates a new {@code AdaptiveObjectCreator} instance for the given class.
      *
      * @param clazz The class to be instantiated.
@@ -100,70 +170,6 @@ public record AdaptiveObjectCreator<T>(Class<T> clazz) implements ObjectCreator<
         }
 
         return type;
-    }
-
-    /**
-     * Creates a new instance of the object based on its type and available constructors. This method attempts to create
-     * an instance in the following order:
-     * <ol>
-     * <li>If it's a primitive type, return its default value.</li>
-     * <li>If it's an interface or abstract class, resolve to a default concrete implementation (e.g., {@code List} to
-     * {@code ArrayList}).</li>
-     * <li>Attempt to instantiate using a no-argument constructor.</li>
-     * <li>If it's an enum, return the first enum constant.</li>
-     * <li>If it's an array, return an empty array of that component type.</li>
-     * <li>Iterate through all available constructors and attempt to instantiate using default values for
-     * parameters.</li>
-     * </ol>
-     *
-     * @return A new instance of type {@code T}, or {@code null} if instantiation fails.
-     */
-    @Override
-    public T of() {
-        Class<T> type = this.clazz;
-
-        // Primitive types
-        if (type.isPrimitive()) {
-            return (T) ClassKit.getPrimitiveDefaultValue(type);
-        }
-
-        // Handle default implementations for interfaces and abstract classes
-        type = (Class<T>) resolveType(type);
-
-        // Attempt instantiation using a default (no-arg) constructor
-        try {
-            return DefaultObjectCreator.of(type).of();
-        } catch (final Exception e) {
-            // ignore
-        }
-
-        // Enums
-        if (type.isEnum()) {
-            return type.getEnumConstants()[0];
-        }
-
-        // Arrays
-        if (type.isArray()) {
-            return (T) Array.newInstance(type.getComponentType(), 0);
-        }
-
-        // Find a suitable constructor
-        final Constructor<T>[] constructors = ReflectKit.getConstructors(type);
-        Class<?>[] parameterTypes;
-        for (final Constructor<T> constructor : constructors) {
-            parameterTypes = constructor.getParameterTypes();
-            if (0 == parameterTypes.length) {
-                continue;
-            }
-
-            try {
-                ReflectKit.setAccessible(constructor);
-                return constructor.newInstance(ClassKit.getDefaultValues(parameterTypes));
-            } catch (final Exception ignore) {
-                // If constructor fails, continue to try the next one.
-            }
-        }
-        return null;
     }
 
 }

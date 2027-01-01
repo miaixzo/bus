@@ -49,6 +49,87 @@ public class TopicsApi extends AbstractApi {
     }
 
     /**
+     * Creates a new Topic. Available only for users who can create topics.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /topics</code>
+     * </pre>
+     *
+     * @param params a TopicParams instance holding the parameters for the topic creation
+     * @return the created Topic instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Topic createTopic(TopicParams params) throws RelevantException {
+        Response response = post(Response.Status.CREATED, new GitLabApiForm(params.getForm(true)), "topics");
+        return (response.readEntity(Topic.class));
+    }
+
+    /**
+     * Delete a topic. You must be an administrator to delete a project topic. When you delete a project topic, you also
+     * delete the topic assignment for projects.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /topics/:id</code>
+     * </pre>
+     *
+     * @param id the topic to deleted in the form of an Integer
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteTopic(Integer id) throws RelevantException {
+        delete(Response.Status.NO_CONTENT, null, "topics", id);
+    }
+
+    /**
+     * Delete the topic's avatar for the specified topic.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /topics/:id</code>
+     * </pre>
+     *
+     * @param id the topic in the form of an Integer
+     * @return the updated Topic instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Topic deleteTopicAvatar(final Integer id) throws RelevantException {
+        Response response = putUpload(Response.Status.OK, "avatar", null, "topics", id);
+        return (response.readEntity(Topic.class));
+    }
+
+    /**
+     * Get all details of a topic as an Optional instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /topics/:id</code>
+     * </pre>
+     *
+     * @param id the topic ID
+     * @return the Topic for the specified topic id as an Optional instance
+     */
+    public Optional<Topic> getOptionalTopic(Integer id) {
+        try {
+            return (Optional.ofNullable(getTopic(id)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get all details of a topic.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /topics/:id</code>
+     * </pre>
+     *
+     * @param id the topic ID
+     * @return the topic for the specified topic id
+     * @throws RelevantException if any exception occurs
+     */
+    public Topic getTopic(Integer id) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "topics", id);
+        return (response.readEntity(Topic.class));
+    }
+
+    /**
      * <p>
      * Get a list of Topics.
      * </p>
@@ -116,52 +197,24 @@ public class TopicsApi extends AbstractApi {
     }
 
     /**
-     * Get all details of a topic.
+     * Merge two topics together. You must be an administrator to merge a source topic into a target topic. When you
+     * merge topics, you delete the source topic and move all assigned projects to the target topic.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /topics/:id</code>
+     * <code>GitLab Endpoint: POST /topics/merge</code>
      * </pre>
      *
-     * @param id the topic ID
-     * @return the topic for the specified topic id
+     * @param sourceTopicId ID of source project topic
+     * @param targetTopicId ID of target project topic
+     * @return the merged Topic instance
      * @throws RelevantException if any exception occurs
      */
-    public Topic getTopic(Integer id) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "topics", id);
-        return (response.readEntity(Topic.class));
-    }
-
-    /**
-     * Get all details of a topic as an Optional instance.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /topics/:id</code>
-     * </pre>
-     *
-     * @param id the topic ID
-     * @return the Topic for the specified topic id as an Optional instance
-     */
-    public Optional<Topic> getOptionalTopic(Integer id) {
-        try {
-            return (Optional.ofNullable(getTopic(id)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Creates a new Topic. Available only for users who can create topics.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /topics</code>
-     * </pre>
-     *
-     * @param params a TopicParams instance holding the parameters for the topic creation
-     * @return the created Topic instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Topic createTopic(TopicParams params) throws RelevantException {
-        Response response = post(Response.Status.CREATED, new GitLabApiForm(params.getForm(true)), "topics");
+    public Topic mergeTopics(Integer sourceTopicId, Integer targetTopicId) throws RelevantException {
+        Response response = post(
+                Response.Status.OK,
+                new GitLabApiForm().withParam("source_topic_id", sourceTopicId)
+                        .withParam("target_topic_id", targetTopicId),
+                "topics/merge");
         return (response.readEntity(Topic.class));
     }
 
@@ -196,59 +249,6 @@ public class TopicsApi extends AbstractApi {
      */
     public Topic updateTopicAvatar(final Integer id, File avatarFile) throws RelevantException {
         Response response = putUpload(Response.Status.OK, "avatar", avatarFile, "topics", id);
-        return (response.readEntity(Topic.class));
-    }
-
-    /**
-     * Delete the topic's avatar for the specified topic.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /topics/:id</code>
-     * </pre>
-     *
-     * @param id the topic in the form of an Integer
-     * @return the updated Topic instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Topic deleteTopicAvatar(final Integer id) throws RelevantException {
-        Response response = putUpload(Response.Status.OK, "avatar", null, "topics", id);
-        return (response.readEntity(Topic.class));
-    }
-
-    /**
-     * Delete a topic. You must be an administrator to delete a project topic. When you delete a project topic, you also
-     * delete the topic assignment for projects.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /topics/:id</code>
-     * </pre>
-     *
-     * @param id the topic to deleted in the form of an Integer
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteTopic(Integer id) throws RelevantException {
-        delete(Response.Status.NO_CONTENT, null, "topics", id);
-    }
-
-    /**
-     * Merge two topics together. You must be an administrator to merge a source topic into a target topic. When you
-     * merge topics, you delete the source topic and move all assigned projects to the target topic.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /topics/merge</code>
-     * </pre>
-     *
-     * @param sourceTopicId ID of source project topic
-     * @param targetTopicId ID of target project topic
-     * @return the merged Topic instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Topic mergeTopics(Integer sourceTopicId, Integer targetTopicId) throws RelevantException {
-        Response response = post(
-                Response.Status.OK,
-                new GitLabApiForm().withParam("source_topic_id", sourceTopicId)
-                        .withParam("target_topic_id", targetTopicId),
-                "topics/merge");
         return (response.readEntity(Topic.class));
     }
 

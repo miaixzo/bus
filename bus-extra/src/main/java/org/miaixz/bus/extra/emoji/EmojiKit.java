@@ -44,16 +44,6 @@ public class EmojiKit {
     }
 
     /**
-     * Checks if the given string consists of a single emoji character.
-     *
-     * @param text The string to be tested.
-     * @return {@code true} if the string is a single emoji, {@code false} otherwise.
-     */
-    public static boolean isEmoji(final String text) {
-        return EmojiManager.isEmoji(text);
-    }
-
-    /**
      * Checks if the given string contains any emoji characters.
      *
      * @param text The string to be tested.
@@ -64,13 +54,13 @@ public class EmojiKit {
     }
 
     /**
-     * Retrieves a set of all emojis associated with a given tag.
+     * Extracts all emoji characters from a string.
      *
-     * @param tag The tag to search for, e.g., "happy".
-     * @return A {@link Set} of {@link Emoji} objects, or null if no emojis are found for the tag.
+     * @param text The string containing emoji characters.
+     * @return A {@link List} of all emoji characters found in the string.
      */
-    public static Set<Emoji> getByTag(final String tag) {
-        return EmojiManager.getForTag(tag);
+    public static List<String> extractEmojis(final String text) {
+        return EmojiParser.extractEmojis(text);
     }
 
     /**
@@ -84,22 +74,33 @@ public class EmojiKit {
     }
 
     /**
-     * Converts emoji aliases (e.g., {@code :smile:}) and their HTML representations (e.g., {@code &#128516;}) in a
-     * string to their corresponding Unicode emoji characters.
-     * <p>
-     * Examples:
+     * Retrieves a set of all emojis associated with a given tag.
      *
-     * <pre>
-     *  {@code :smile:} is replaced by {@code 😄}
-     *  {@code &#128516;} is replaced by {@code 😄}
-     *  {@code :boy|type_6:} is replaced by {@code 👦🏿}
-     * </pre>
-     *
-     * @param text The string containing emoji aliases or HTML representations.
-     * @return The string with aliases and HTML representations replaced by Unicode characters.
+     * @param tag The tag to search for, e.g., "happy".
+     * @return A {@link Set} of {@link Emoji} objects, or null if no emojis are found for the tag.
      */
-    public static String toUnicode(final String text) {
-        return EmojiParser.parseToUnicode(text);
+    public static Set<Emoji> getByTag(final String tag) {
+        return EmojiManager.getForTag(tag);
+    }
+
+    /**
+     * Checks if the given string consists of a single emoji character.
+     *
+     * @param text The string to be tested.
+     * @return {@code true} if the string is a single emoji, {@code false} otherwise.
+     */
+    public static boolean isEmoji(final String text) {
+        return EmojiManager.isEmoji(text);
+    }
+
+    /**
+     * Removes all emoji characters from a string.
+     *
+     * @param text The string containing emoji characters.
+     * @return The string with all emoji characters removed.
+     */
+    public static String removeAllEmojis(final String text) {
+        return EmojiParser.removeAllEmojis(text);
     }
 
     /**
@@ -135,18 +136,6 @@ public class EmojiKit {
     }
 
     /**
-     * Converts Unicode emoji characters in a string to their HTML hexadecimal representation.
-     * <p>
-     * Example: {@code 👦🏿} is converted to {@code &#x1f466;}
-     *
-     * @param text The string containing Unicode emoji characters.
-     * @return The string with Unicode emojis replaced by their HTML hexadecimal representations.
-     */
-    public static String toHtmlHex(final String text) {
-        return toHtml(text, true);
-    }
-
-    /**
      * Converts Unicode emoji characters in a string to their HTML decimal representation.
      * <p>
      * Example: {@code 👦🏿} is converted to {@code &#128102;}
@@ -177,23 +166,34 @@ public class EmojiKit {
     }
 
     /**
-     * Removes all emoji characters from a string.
+     * Converts Unicode emoji characters in a string to their HTML hexadecimal representation.
+     * <p>
+     * Example: {@code 👦🏿} is converted to {@code &#x1f466;}
      *
-     * @param text The string containing emoji characters.
-     * @return The string with all emoji characters removed.
+     * @param text The string containing Unicode emoji characters.
+     * @return The string with Unicode emojis replaced by their HTML hexadecimal representations.
      */
-    public static String removeAllEmojis(final String text) {
-        return EmojiParser.removeAllEmojis(text);
+    public static String toHtmlHex(final String text) {
+        return toHtml(text, true);
     }
 
     /**
-     * Extracts all emoji characters from a string.
+     * Converts emoji aliases (e.g., {@code :smile:}) and their HTML representations (e.g., {@code &#128516;}) in a
+     * string to their corresponding Unicode emoji characters.
+     * <p>
+     * Examples:
      *
-     * @param text The string containing emoji characters.
-     * @return A {@link List} of all emoji characters found in the string.
+     * <pre>
+     *  {@code :smile:} is replaced by {@code 😄}
+     *  {@code &#128516;} is replaced by {@code 😄}
+     *  {@code :boy|type_6:} is replaced by {@code 👦🏿}
+     * </pre>
+     *
+     * @param text The string containing emoji aliases or HTML representations.
+     * @return The string with aliases and HTML representations replaced by Unicode characters.
      */
-    public static List<String> extractEmojis(final String text) {
-        return EmojiParser.extractEmojis(text);
+    public static String toUnicode(final String text) {
+        return EmojiParser.parseToUnicode(text);
     }
 
 }

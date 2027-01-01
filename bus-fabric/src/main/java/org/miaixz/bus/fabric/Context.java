@@ -83,12 +83,13 @@ public class Context implements AutoCloseable {
     }
 
     /**
-     * Creates a default context with shared runtime collaborators.
-     *
-     * @return context with default options, a newly owned reactor, and the system DNS resolver
+     * Releases this context view's runtime lease once, closing the reactor only when the final view is released.
      */
-    public static Context create() {
-        return builder().build();
+    @Override
+    public void close() {
+        if (closed.compareAndSet(false, true)) {
+            runtime.release();
+        }
     }
 
     /**
@@ -98,6 +99,71 @@ public class Context implements AutoCloseable {
      */
     public static Builder builder() {
         return new Builder();
+    }
+
+    /**
+     * Returns the reactor clock shared by all context operations.
+     *
+     * @return clock supplied by the shared reactor
+     */
+    public Clock clock() {
+        return reactor.clock();
+    }
+
+    /**
+     * Creates a default context with shared runtime collaborators.
+     *
+     * @return context with default options, a newly owned reactor, and the system DNS resolver
+     */
+    public static Context create() {
+        return builder().build();
+    }
+
+    /**
+     * Returns the shared protocol-neutral filter.
+     *
+     * @return shared filter, or {@code null} when disabled
+     */
+    public Filter filter() {
+        return filter;
+    }
+
+    /**
+     * Returns the shared lifecycle listener.
+     *
+     * @return shared lifecycle listener, or {@code null} when disabled
+     */
+    public Listener<Object> listener() {
+        return listener;
+    }
+
+    /**
+     * Returns the shared options.
+     *
+     * @return immutable option snapshot used by this context
+     */
+    public Options options() {
+        return options;
+    }
+
+    /**
+     * Returns the shared reactor.
+     *
+     * @return reactor shared by this context and its derived views
+     */
+    public Reactor reactor() {
+        return reactor;
+    }
+
+    /**
+     * Returns a context view sharing runtime services with a replacement filter.
+     *
+     * @param filter replacement filter, or {@code null} to disable filtering in the new view
+     * @return new context view sharing the runtime, options, resolver, and listener
+     * @throws ValidateException if this context's runtime has already been fully released
+     */
+    public Context withFilter(final Filter filter) {
+        return new Context(runtime.retain(), options, listener, filter);
     }
 
     /**
@@ -117,75 +183,7 @@ public class Context implements AutoCloseable {
     }
 
     /**
-     * Returns the shared reactor.
-     *
-     * @return reactor shared by this context and its derived views
-     */
-    public Reactor reactor() {
-        return reactor;
-    }
-
-    /**
-     * Returns the shared options.
-     *
-     * @return immutable option snapshot used by this context
-     */
-    public Options options() {
-        return options;
-    }
-
-    /**
-     * Returns the reactor clock shared by all context operations.
-     *
-     * @return clock supplied by the shared reactor
-     */
-    public Clock clock() {
-        return reactor.clock();
-    }
-
-    /**
-     * Returns the shared lifecycle listener.
-     *
-     * @return shared lifecycle listener, or {@code null} when disabled
-     */
-    public Listener<Object> listener() {
-        return listener;
-    }
-
-    /**
-     * Returns the shared protocol-neutral filter.
-     *
-     * @return shared filter, or {@code null} when disabled
-     */
-    public Filter filter() {
-        return filter;
-    }
-
-    /**
-     * Returns a context view sharing runtime services with a replacement filter.
-     *
-     * @param filter replacement filter, or {@code null} to disable filtering in the new view
-     * @return new context view sharing the runtime, options, resolver, and listener
-     * @throws ValidateException if this context's runtime has already been fully released
-     */
-    public Context withFilter(final Filter filter) {
-        return new Context(runtime.retain(), options, listener, filter);
-    }
-
-    /**
-     * Releases this context view's runtime lease once, closing the reactor only when the final view is released.
-     */
-    @Override
-    public void close() {
-        if (closed.compareAndSet(false, true)) {
-            runtime.release();
-        }
-    }
-
-    /**
      * Builder for immutable contexts.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 
@@ -217,76 +215,6 @@ public class Context implements AutoCloseable {
         }
 
         /**
-         * Sets the reactor whose ownership is transferred to the built context.
-         *
-         * @param reactor reactor to share across the context and its derived views
-         * @return this builder
-         * @throws ValidateException if {@code reactor} is {@code null}
-         */
-        public Builder reactor(final Reactor reactor) {
-            this.reactor = require(reactor, "Reactor");
-            return this;
-        }
-
-        /**
-         * Adds a policy through the protocol-neutral policy contract.
-         *
-         * @param policy policy to add to the immutable option snapshot
-         * @return this builder
-         * @throws ValidateException if {@code policy} is {@code null}
-         */
-        public Builder policy(final Policy policy) {
-            this.options = require(policy, "Policy").from(options);
-            return this;
-        }
-
-        /**
-         * Replaces the immutable option snapshot inherited by the built context.
-         *
-         * @param options immutable option snapshot
-         * @return this builder
-         * @throws ValidateException if {@code options} is {@code null}
-         */
-        public Builder options(final Options options) {
-            this.options = require(options, "Options");
-            return this;
-        }
-
-        /**
-         * Sets the shared timeout value.
-         *
-         * @param timeout immutable timeout value
-         * @return this builder
-         * @throws ValidateException if {@code timeout} is {@code null}
-         */
-        public Builder timeout(final Timeout timeout) {
-            this.options = options.with(OPTION_TIMEOUT, require(timeout, "Timeout"));
-            return this;
-        }
-
-        /**
-         * Sets the shared lifecycle listener.
-         *
-         * @param listener lifecycle listener, or {@code null} to disable lifecycle notifications
-         * @return this builder
-         */
-        public Builder listener(final Listener<Object> listener) {
-            this.listener = listener;
-            return this;
-        }
-
-        /**
-         * Sets the shared protocol-neutral filter.
-         *
-         * @param filter protocol-neutral filter, or {@code null} to disable filtering
-         * @return this builder
-         */
-        public Builder filter(final Filter filter) {
-            this.filter = filter;
-            return this;
-        }
-
-        /**
          * Builds an immutable context and transfers ownership of its final reactor only after success.
          *
          * @return immutable context owning either the supplied reactor or a newly created reactor
@@ -309,6 +237,76 @@ public class Context implements AutoCloseable {
                 }
                 throw failure;
             }
+        }
+
+        /**
+         * Sets the shared protocol-neutral filter.
+         *
+         * @param filter protocol-neutral filter, or {@code null} to disable filtering
+         * @return this builder
+         */
+        public Builder filter(final Filter filter) {
+            this.filter = filter;
+            return this;
+        }
+
+        /**
+         * Sets the shared lifecycle listener.
+         *
+         * @param listener lifecycle listener, or {@code null} to disable lifecycle notifications
+         * @return this builder
+         */
+        public Builder listener(final Listener<Object> listener) {
+            this.listener = listener;
+            return this;
+        }
+
+        /**
+         * Replaces the immutable option snapshot inherited by the built context.
+         *
+         * @param options immutable option snapshot
+         * @return this builder
+         * @throws ValidateException if {@code options} is {@code null}
+         */
+        public Builder options(final Options options) {
+            this.options = require(options, "Options");
+            return this;
+        }
+
+        /**
+         * Adds a policy through the protocol-neutral policy contract.
+         *
+         * @param policy policy to add to the immutable option snapshot
+         * @return this builder
+         * @throws ValidateException if {@code policy} is {@code null}
+         */
+        public Builder policy(final Policy policy) {
+            this.options = require(policy, "Policy").from(options);
+            return this;
+        }
+
+        /**
+         * Sets the reactor whose ownership is transferred to the built context.
+         *
+         * @param reactor reactor to share across the context and its derived views
+         * @return this builder
+         * @throws ValidateException if {@code reactor} is {@code null}
+         */
+        public Builder reactor(final Reactor reactor) {
+            this.reactor = require(reactor, "Reactor");
+            return this;
+        }
+
+        /**
+         * Sets the shared timeout value.
+         *
+         * @param timeout immutable timeout value
+         * @return this builder
+         * @throws ValidateException if {@code timeout} is {@code null}
+         */
+        public Builder timeout(final Timeout timeout) {
+            this.options = options.with(OPTION_TIMEOUT, require(timeout, "Timeout"));
+            return this;
         }
 
     }
@@ -342,6 +340,21 @@ public class Context implements AutoCloseable {
         }
 
         /**
+         * Releases one context view and closes the reactor when the count reaches zero.
+         *
+         * @throws IllegalStateException if releases outnumber successful retains
+         */
+        private void release() {
+            final int remaining = references.decrementAndGet();
+            if (remaining < 0) {
+                throw new IllegalStateException("Context runtime reference underflow");
+            }
+            if (remaining == 0) {
+                reactor.close();
+            }
+        }
+
+        /**
          * Adds one context view to the shared ownership count.
          *
          * @return this lease
@@ -356,21 +369,6 @@ public class Context implements AutoCloseable {
                 if (references.compareAndSet(current, current + 1)) {
                     return this;
                 }
-            }
-        }
-
-        /**
-         * Releases one context view and closes the reactor when the count reaches zero.
-         *
-         * @throws IllegalStateException if releases outnumber successful retains
-         */
-        private void release() {
-            final int remaining = references.decrementAndGet();
-            if (remaining < 0) {
-                throw new IllegalStateException("Context runtime reference underflow");
-            }
-            if (remaining == 0) {
-                reactor.close();
             }
         }
 

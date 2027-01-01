@@ -91,43 +91,14 @@ public class HealthCheckInfo implements Serializable {
     }
 
     /**
-     * Returns the db check.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public HealthCheckItem getDbCheck() {
-        return this.dbCheck;
-    }
-
-    /**
-     * Sets the db check.
-     *
-     * @param dbCheck the db check value
-     */
-
-    public void setDbCheck(HealthCheckItem dbCheck) {
-        this.dbCheck = dbCheck;
-    }
-
-    /**
-     * Returns the redis check.
-     *
-     * @return the result
-     */
-
-    public HealthCheckItem getRedisCheck() {
-        return this.redisCheck;
-    }
-
-    /**
-     * Sets the redis check.
-     *
-     * @param redisCheck the redis check value
-     */
-
-    public void setRedisCheck(HealthCheckItem redisCheck) {
-        this.redisCheck = redisCheck;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -141,53 +112,13 @@ public class HealthCheckInfo implements Serializable {
     }
 
     /**
-     * Sets the cache check.
-     *
-     * @param cacheCheck the cache check value
-     */
-
-    public void setCacheCheck(HealthCheckItem cacheCheck) {
-        this.cacheCheck = cacheCheck;
-    }
-
-    /**
-     * Returns the queues check.
+     * Returns the db check.
      *
      * @return the result
      */
 
-    public HealthCheckItem getQueuesCheck() {
-        return this.queuesCheck;
-    }
-
-    /**
-     * Sets the queues check.
-     *
-     * @param queuesCheck the queues check value
-     */
-
-    public void setQueuesCheck(HealthCheckItem queuesCheck) {
-        this.queuesCheck = queuesCheck;
-    }
-
-    /**
-     * Returns the shared state check.
-     *
-     * @return the result
-     */
-
-    public HealthCheckItem getSharedStateCheck() {
-        return this.sharedStateCheck;
-    }
-
-    /**
-     * Sets the shared state check.
-     *
-     * @param sharedStateCheck the shared state check value
-     */
-
-    public void setSharedStateCheck(HealthCheckItem sharedStateCheck) {
-        this.sharedStateCheck = sharedStateCheck;
+    public HealthCheckItem getDbCheck() {
+        return this.dbCheck;
     }
 
     /**
@@ -201,16 +132,6 @@ public class HealthCheckInfo implements Serializable {
     }
 
     /**
-     * Sets the fs shards check.
-     *
-     * @param fsShardsCheck the fs shards check value
-     */
-
-    public void setFsShardsCheck(HealthCheckItem fsShardsCheck) {
-        this.fsShardsCheck = fsShardsCheck;
-    }
-
-    /**
      * Returns the gitaly check.
      *
      * @return the result
@@ -218,6 +139,66 @@ public class HealthCheckInfo implements Serializable {
 
     public HealthCheckItem getGitalyCheck() {
         return this.gitalyCheck;
+    }
+
+    /**
+     * Returns the queues check.
+     *
+     * @return the result
+     */
+
+    public HealthCheckItem getQueuesCheck() {
+        return this.queuesCheck;
+    }
+
+    /**
+     * Returns the redis check.
+     *
+     * @return the result
+     */
+
+    public HealthCheckItem getRedisCheck() {
+        return this.redisCheck;
+    }
+
+    /**
+     * Returns the shared state check.
+     *
+     * @return the result
+     */
+
+    public HealthCheckItem getSharedStateCheck() {
+        return this.sharedStateCheck;
+    }
+
+    /**
+     * Sets the cache check.
+     *
+     * @param cacheCheck the cache check value
+     */
+
+    public void setCacheCheck(HealthCheckItem cacheCheck) {
+        this.cacheCheck = cacheCheck;
+    }
+
+    /**
+     * Sets the db check.
+     *
+     * @param dbCheck the db check value
+     */
+
+    public void setDbCheck(HealthCheckItem dbCheck) {
+        this.dbCheck = dbCheck;
+    }
+
+    /**
+     * Sets the fs shards check.
+     *
+     * @param fsShardsCheck the fs shards check value
+     */
+
+    public void setFsShardsCheck(HealthCheckItem fsShardsCheck) {
+        this.fsShardsCheck = fsShardsCheck;
     }
 
     /**
@@ -231,21 +212,38 @@ public class HealthCheckInfo implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the queues check.
      *
-     * @return the result
+     * @param queuesCheck the queues check value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setQueuesCheck(HealthCheckItem queuesCheck) {
+        this.queuesCheck = queuesCheck;
+    }
+
+    /**
+     * Sets the redis check.
+     *
+     * @param redisCheck the redis check value
+     */
+
+    public void setRedisCheck(HealthCheckItem redisCheck) {
+        this.redisCheck = redisCheck;
+    }
+
+    /**
+     * Sets the shared state check.
+     *
+     * @param sharedStateCheck the shared state check value
+     */
+
+    public void setSharedStateCheck(HealthCheckItem sharedStateCheck) {
+        this.sharedStateCheck = sharedStateCheck;
     }
 
     /**
      * This desrializer can deserialize on object containing a HealthCheckItem or an array containing a single
      * HealthCheckItem.
-     *
-     * @author Kimi Liu
      */
     private static class HealthCheckItemDeserializer extends ValueDeserializer<HealthCheckItem> {
 

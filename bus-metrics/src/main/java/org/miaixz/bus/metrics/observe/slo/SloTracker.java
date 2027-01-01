@@ -35,29 +35,12 @@ import org.miaixz.bus.metrics.observe.tag.Tag;
 public interface SloTracker {
 
     /**
-     * Registers a latency-based SLO. A non-error observation at or below {@code thresholdMs} is good.
+     * Error burn rate: > 1.0 means budget is burning faster than the SLO allows. Returns 0.0 if unknown.
      *
-     * @param sloName     unique SLO name
-     * @param timerName   name of the timer metric to observe
-     * @param thresholdMs latency threshold in milliseconds
-     * @param target      SLO target (e.g. 0.999 = 99.9%)
-     * @param tags        optional tag filters
-     * @return this (fluent)
+     * @param sloName SLO name
+     * @return burn rate
      */
-    SloTracker trackLatency(String sloName, String timerName, long thresholdMs, double target, Tag... tags);
-
-    /**
-     * Registers an availability SLO. Its effective target is the stricter value of {@code target} and
-     * {@code 1 - maxErrorRatio}.
-     *
-     * @param sloName       unique SLO name
-     * @param meterName     name of the meter/ratePair metric
-     * @param maxErrorRatio maximum allowed error ratio (e.g. 0.001 = 0.1%)
-     * @param target        SLO target
-     * @param tags          optional tag filters
-     * @return this (fluent)
-     */
-    SloTracker trackAvailability(String sloName, String meterName, double maxErrorRatio, double target, Tag... tags);
+    double burnRate(String sloName);
 
     /**
      * Current compliance ratio (0.0–1.0) for the given SLO. Returns 1.0 if unknown.
@@ -76,14 +59,6 @@ public interface SloTracker {
     double errorBudgetRemaining(String sloName);
 
     /**
-     * Error burn rate: > 1.0 means budget is burning faster than the SLO allows. Returns 0.0 if unknown.
-     *
-     * @param sloName SLO name
-     * @return burn rate
-     */
-    double burnRate(String sloName);
-
-    /**
      * Register a callback fired when the error budget is exhausted (budgetRemaining ≤ 0).
      *
      * @param sloName  name of the SLO to watch
@@ -100,5 +75,30 @@ public interface SloTracker {
      * @param error      true if the request ended in error
      */
     void record(String sloName, long durationMs, boolean error);
+
+    /**
+     * Registers an availability SLO. Its effective target is the stricter value of {@code target} and
+     * {@code 1 - maxErrorRatio}.
+     *
+     * @param sloName       unique SLO name
+     * @param meterName     name of the meter/ratePair metric
+     * @param maxErrorRatio maximum allowed error ratio (e.g. 0.001 = 0.1%)
+     * @param target        SLO target
+     * @param tags          optional tag filters
+     * @return this (fluent)
+     */
+    SloTracker trackAvailability(String sloName, String meterName, double maxErrorRatio, double target, Tag... tags);
+
+    /**
+     * Registers a latency-based SLO. A non-error observation at or below {@code thresholdMs} is good.
+     *
+     * @param sloName     unique SLO name
+     * @param timerName   name of the timer metric to observe
+     * @param thresholdMs latency threshold in milliseconds
+     * @param target      SLO target (e.g. 0.999 = 99.9%)
+     * @param tags        optional tag filters
+     * @return this (fluent)
+     */
+    SloTracker trackLatency(String sloName, String timerName, long thresholdMs, double target, Tag... tags);
 
 }

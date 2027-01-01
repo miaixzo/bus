@@ -25,7 +25,7 @@ import java.io.InputStream;
 import org.miaixz.bus.image.metric.DataWriter;
 
 /**
- * Represents the InputStreamDataWriter type.
+ * Copies an existing encoded dataset stream into DIMSE presentation data.
  *
  * @author Kimi Liu
  */

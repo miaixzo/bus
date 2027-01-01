@@ -51,13 +51,14 @@ public class JcsegWord implements NLPWord {
     }
 
     /**
-     * Retrieves the text of the word from the wrapped Jcseg {@link IWord}.
+     * Retrieves the ending character offset of this word within the original text. This is calculated based on the
+     * starting offset and the length of the word.
      *
-     * @return The text of the word as a {@link String}.
+     * @return The ending position (exclusive) of the word.
      */
     @Override
-    public String getText() {
-        return word.getValue();
+    public int getEndOffset() {
+        return getStartOffset() + word.getLength();
     }
 
     /**
@@ -72,14 +73,13 @@ public class JcsegWord implements NLPWord {
     }
 
     /**
-     * Retrieves the ending character offset of this word within the original text. This is calculated based on the
-     * starting offset and the length of the word.
+     * Retrieves the text of the word from the wrapped Jcseg {@link IWord}.
      *
-     * @return The ending position (exclusive) of the word.
+     * @return The text of the word as a {@link String}.
      */
     @Override
-    public int getEndOffset() {
-        return getStartOffset() + word.getLength();
+    public String getText() {
+        return word.getValue();
     }
 
     /**

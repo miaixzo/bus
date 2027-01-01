@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric.net;
 
 /**
- * Represents the Priority type.
+ * DIMSE priority codes for normal, high and low priority operations.
  *
  * @author Kimi Liu
  */

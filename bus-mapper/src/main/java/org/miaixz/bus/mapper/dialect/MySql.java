@@ -24,11 +24,14 @@ import java.sql.SQLException;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.regex.Pattern;
 
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.mapper.Charter.Behavior;
 import org.miaixz.bus.mapper.feature.paging.Pageable;
 import org.miaixz.bus.mapper.feature.schema.SqlTypeDescriptor;
@@ -47,15 +50,22 @@ import org.miaixz.bus.mapper.parsing.*;
 public class MySql extends AbstractDialect {
 
     /**
-     * Reads unique MySQL indexes with exactly one functional key part.
+     * MySQL keywords that need delimiters when used as mapped physical column names.
      */
-    private static final String CONDITIONAL_INDEXES_QUERY = """
-            SELECT INDEX_NAME, EXPRESSION FROM information_schema.STATISTICS
-            WHERE TABLE_SCHEMA=? AND TABLE_NAME=? AND NON_UNIQUE=0
-            AND INDEX_NAME IN (
-                SELECT INDEX_NAME FROM information_schema.STATISTICS
-                WHERE TABLE_SCHEMA=? AND TABLE_NAME=? GROUP BY INDEX_NAME HAVING COUNT(*)=1
-            ) AND EXPRESSION IS NOT NULL
+    private static final Set<String> DELIMITED_COLUMNS = Set.of("KEYS", "SCHEMA");
+
+    /**
+     * Reads properties omitted by JDBC and the expression of a single-part functional unique index.
+     */
+    private static final String INDEX_STATE = """
+            SELECT s.INDEX_NAME,
+                   MIN(s.INDEX_TYPE = 'BTREE' AND s.SUB_PART IS NULL AND s.IS_VISIBLE = 'YES'
+                       AND COALESCE(s.COLLATION, 'A') = 'A') AS complete,
+                   CASE WHEN COUNT(s.INDEX_NAME) = 1 AND MIN(s.NON_UNIQUE) = 0
+                        THEN MIN(s.EXPRESSION) END AS conditional_expression
+              FROM information_schema.STATISTICS s
+             WHERE BINARY s.TABLE_SCHEMA = BINARY ? AND BINARY s.TABLE_NAME = BINARY ?
+             GROUP BY s.INDEX_NAME
             """;
 
     /**
@@ -84,55 +94,6 @@ public class MySql extends AbstractDialect {
     private static final String TO = "TO";
 
     /**
-     * Creates the MySQL dialect.
-     */
-    public MySql() {
-        super("MySQL", "jdbc:mysql:");
-    }
-
-    /**
-     * Returns the UPSERT family used by MySQL.
-     *
-     * @return {@link Behavior#INSERT_ON_DUPLICATE}
-     */
-    @Override
-    public Behavior getUpsertType() {
-        return Behavior.INSERT_ON_DUPLICATE;
-    }
-
-    /**
-     * Returns the database behavior set advertised by this dialect.
-     *
-     * @return the supported behavior set
-     */
-    @Override
-    public EnumSet<Behavior> types() {
-        var types = schemaTypes(getUpsertType());
-        types.add(Behavior.REORDER_COLUMNS);
-        return types;
-    }
-
-    /**
-     * Reports the native column default removal supported by this dialect.
-     *
-     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
-     */
-    @Override
-    protected boolean supportsStandardColumnDefault() {
-        return true;
-    }
-
-    /**
-     * Supplies the MySQL identifier delimiter for physical maintenance operations.
-     *
-     * @return MySQL backtick delimiter
-     */
-    @Override
-    protected String schemaQuote() {
-        return Symbol.BACKTICK;
-    }
-
-    /**
      * Matches only the functional index expression generated for an integer-equality predicate.
      */
     private static final Pattern CONDITIONAL_KEY = Pattern.compile(
@@ -140,13 +101,46 @@ public class MySql extends AbstractDialect {
             Pattern.CASE_INSENSITIVE);
 
     /**
-     * Reports support for single-column conditional unique functional indexes on MySQL 8+.
+     * Creates the MySQL dialect.
+     */
+    public MySql() {
+        super("MySQL", "jdbc:mysql:");
+    }
+
+    /**
+     * Builds paginated SQL using MySQL {@code LIMIT/OFFSET} syntax.
      *
-     * @return whether the dialect can represent a conditional uniqueness rule
+     * @param originalSql the original SQL statement
+     * @param pageable    the requested pagination information
+     * @return the paginated SQL statement
      */
     @Override
-    public boolean supportsConditionalUniqueIndexes() {
-        return true;
+    public String buildPaginationSql(String originalSql, Pageable pageable) {
+        return buildPaginatedSql(originalSql, pageable);
+    }
+
+    /**
+     * Delimits mapped MySQL keywords while preserving the configured spelling.
+     *
+     * @param name physical column name
+     * @return the rendered column name
+     */
+    @Override
+    public String column(String name) {
+        return name != null && DELIMITED_COLUMNS.contains(StringKit.toUpperCase(name, Locale.ROOT))
+                ? Symbol.BACKTICK + name + Symbol.BACKTICK
+                : name;
+    }
+
+    /**
+     * Creates an explicitly selected MySQL database namespace if it is missing.
+     *
+     * @param schema destination MySQL catalog
+     * @return the generated create-database statement
+     */
+    @Override
+    public String createSchema(String schema) {
+        return CREATE_DATABASE_IF_ABSENT + Symbol.SPACE + quotePhysicalIdentifier(schema, schemaQuote());
     }
 
     /**
@@ -173,57 +167,83 @@ public class MySql extends AbstractDialect {
     }
 
     /**
-     * Reads native and conditional functional indexes using JDBC and the MySQL server's metadata.
+     * Builds the DDL used to drop a MySQL foreign key.
      *
-     * @param connection active MySQL connection
-     * @param table      physical table whose indexes are inspected
-     * @return index metadata, including recognized conditional expressions
-     * @throws SQLException when an index catalogue cannot be read
+     * @param table      the mapper table metadata
+     * @param foreignKey the mapper foreign key metadata
+     * @return the generated drop-foreign-key SQL
      */
     @Override
-    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
-        List<IndexMeta> indexes = super.readIndexes(connection, table);
-        if (connection.getMetaData().getDatabaseMajorVersion() < 8
-                || indexes.stream().noneMatch(index -> index.unique() && index.columns().isEmpty())) {
-            return indexes;
-        }
-        String catalog = table.catalog() == null ? connection.getCatalog() : unquote(table.catalog());
-        String tableName = unquote(table.table());
-        if (tableName.indexOf(Symbol.C_DOT) >= 0) {
-            return indexes;
-        }
-        try (var query = connection.prepareStatement(CONDITIONAL_INDEXES_QUERY)) {
-            query.setString(1, catalog);
-            query.setString(2, tableName);
-            query.setString(3, catalog);
-            query.setString(4, tableName);
-            try (var rows = query.executeQuery()) {
-                while (rows.next()) {
-                    String name = rows.getString(1);
-                    var match = CONDITIONAL_KEY.matcher(rows.getString(2).strip());
-                    if (match.matches()) {
-                        for (var index : indexes) {
-                            if (index.name().equals(name) && index.columns().isEmpty()) {
-                                index.predicate(match.group(1) + " = " + match.group(2));
-                                index.columns().add(match.group(3));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return indexes;
+    public String dropForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
+        return "ALTER TABLE " + tableName(table) + " DROP FOREIGN KEY " + identifier(foreignKey.name());
     }
 
     /**
-     * Creates an explicitly selected MySQL database namespace if it is missing.
+     * Builds the DDL used to drop an index from a table.
      *
-     * @param schema destination MySQL catalog
-     * @return the generated create-database statement
+     * @param table the mapper table metadata
+     * @param index the mapper index metadata
+     * @return the generated drop-index SQL
      */
     @Override
-    public String createSchema(String schema) {
-        return CREATE_DATABASE_IF_ABSENT + Symbol.SPACE + quotePhysicalIdentifier(schema, schemaQuote());
+    public String dropIndex(TableMeta table, IndexMeta index) {
+        return mysqlDropIndex(table, index);
+    }
+
+    /**
+     * Builds the DDL used to drop a MySQL primary key.
+     *
+     * @param table      the mapper table metadata
+     * @param primaryKey the mapper primary key metadata
+     * @return the generated drop-primary-key SQL
+     */
+    @Override
+    public String dropPrimaryKey(TableMeta table, PrimaryKeyMeta primaryKey) {
+        return "ALTER TABLE " + tableName(table) + " DROP PRIMARY KEY";
+    }
+
+    /**
+     * Returns the UPSERT family used by MySQL.
+     *
+     * @return {@link Behavior#INSERT_ON_DUPLICATE}
+     */
+    @Override
+    public Behavior getUpsertType() {
+        return Behavior.INSERT_ON_DUPLICATE;
+    }
+
+    /**
+     * Identifies MySQL's duplicate index name error.
+     *
+     * @param failure the index creation error
+     * @return whether MySQL reported a duplicate key name
+     */
+    @Override
+    public boolean isDuplicateIndexName(SQLException failure) {
+        return failure.getErrorCode() == 1061 || super.isDuplicateIndexName(failure);
+    }
+
+    /**
+     * Builds the DDL used to set a MySQL column comment.
+     *
+     * @param table  the mapper table metadata
+     * @param column the mapper column metadata
+     * @return the generated column-comment SQL
+     */
+    @Override
+    public String modifyColumnComment(TableMeta table, ColumnMeta column) {
+        return mysqlModifyColumnComment(table, column);
+    }
+
+    /**
+     * Builds the DDL used to set a MySQL table comment.
+     *
+     * @param table the mapper table metadata
+     * @return the generated table-comment SQL
+     */
+    @Override
+    public String modifyTableComment(TableMeta table) {
+        return mysqlModifyTableComment(table);
     }
 
     /**
@@ -238,6 +258,59 @@ public class MySql extends AbstractDialect {
         return RENAME_TABLE + Symbol.SPACE + tableName(table) + Symbol.SPACE + TO + Symbol.SPACE
                 + quotePhysicalIdentifier(schema, schemaQuote()) + Symbol.DOT
                 + quotePhysicalIdentifier(unquote(table.table()), schemaQuote());
+    }
+
+    /**
+     * Reads native and conditional functional indexes using JDBC and the MySQL server's metadata.
+     *
+     * @param connection active MySQL connection
+     * @param table      physical table whose indexes are inspected
+     * @return index metadata, including recognized conditional expressions
+     * @throws SQLException when an index catalogue cannot be read
+     */
+    @Override
+    public List<IndexMeta> readIndexes(Connection connection, TableMeta table) throws SQLException {
+        List<IndexMeta> indexes = super.readIndexes(connection, table);
+        if (indexes.isEmpty() || connection.getMetaData().getDatabaseMajorVersion() < 8) {
+            return indexes;
+        }
+        MetadataTarget target = metadataTarget(connection.getMetaData(), table);
+        try (var query = connection.prepareStatement(INDEX_STATE)) {
+            query.setString(1, target.catalog());
+            query.setString(2, target.table());
+            try (var rows = query.executeQuery()) {
+                while (rows.next()) {
+                    String name = rows.getString(1);
+                    boolean complete = rows.getBoolean(2);
+                    String expression = rows.getString(3);
+                    for (var index : indexes) {
+                        if (!index.name().equals(name))
+                            continue;
+                        if (!complete) {
+                            index.columns().clear();
+                        } else if (expression != null && index.columns().isEmpty()) {
+                            var match = CONDITIONAL_KEY.matcher(expression.strip());
+                            if (match.matches()) {
+                                index.predicate(match.group(1) + " = " + match.group(2));
+                                index.columns().add(match.group(3));
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        return indexes;
+    }
+
+    /**
+     * Enables keyword delimiters when the framework generates mapper SQL.
+     *
+     * @return true for MySQL
+     */
+    @Override
+    public boolean rendersColumns() {
+        return true;
     }
 
     /**
@@ -302,6 +375,128 @@ public class MySql extends AbstractDialect {
     }
 
     /**
+     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
+     *
+     * @param column the mapper column metadata
+     * @return the SQL type descriptor for the column
+     */
+    @Override
+    public SqlTypeDescriptor resolveType(ColumnMeta column) {
+        return mysqlType(column);
+    }
+
+    /**
+     * Restores a named check constraint from a single catalogue definition in this dialect.
+     *
+     * @param table      physical table receiving the check
+     * @param name       actual constraint name
+     * @param definition complete CHECK clause from the database catalogue
+     * @return native DDL for the named constraint
+     */
+    @Override
+    public String restoreCheck(TableMeta table, String name, String definition) {
+        return standardRestoreCheck(table, name, definition);
+    }
+
+    /**
+     * Reports support for single-column conditional unique functional indexes on MySQL 8+.
+     *
+     * @return whether the dialect can represent a conditional uniqueness rule
+     */
+    @Override
+    public boolean supportsConditionalUniqueIndexes() {
+        return true;
+    }
+
+    /**
+     * Returns the database behavior set advertised by this dialect.
+     *
+     * @return the supported behavior set
+     */
+    @Override
+    public EnumSet<Behavior> types() {
+        var types = schemaTypes(getUpsertType());
+        types.add(Behavior.REORDER_COLUMNS);
+        return types;
+    }
+
+    /**
+     * Applies the same identifier delimiters to generated schema statements.
+     *
+     * @param identifier physical identifier
+     * @return the rendered identifier
+     */
+    @Override
+    protected String identifier(String identifier) {
+        return column(identifier);
+    }
+
+    /**
+     * Builds the dialect-specific DDL used to replace or modify a column definition.
+     *
+     * @param table  the mapper table metadata
+     * @param column the mapper column metadata
+     * @return the generated column modification SQL
+     */
+    @Override
+    protected String modifyColumn(TableMeta table, ColumnMeta column) {
+        return mysqlModifyColumn(table, column);
+    }
+
+    /**
+     * Supplies the MySQL identifier delimiter for physical maintenance operations.
+     *
+     * @return MySQL backtick delimiter
+     */
+    @Override
+    protected String schemaQuote() {
+        return Symbol.BACKTICK;
+    }
+
+    /**
+     * Reports the native column default removal supported by this dialect.
+     *
+     * @return true when an ALTER COLUMN DROP DEFAULT statement can be generated
+     */
+    @Override
+    protected boolean supportsStandardColumnDefault() {
+        return true;
+    }
+
+    /**
+     * Reports MySQL's table-local index naming.
+     *
+     * @return true for MySQL
+     */
+    @Override
+    protected boolean tableLocalIndexNames() {
+        return true;
+    }
+
+    /**
+     * Extracts an actual column name from the start of a MySQL catalogue definition.
+     *
+     * @param definition intact column definition beginning with a quoted identifier
+     * @return unescaped physical column name
+     * @throws SQLException when the column identifier is incomplete
+     */
+    private String columnName(String definition) throws SQLException {
+        StringBuilder result = new StringBuilder();
+        for (int i = 1; i < definition.length(); i++) {
+            char ch = definition.charAt(i);
+            if (ch == Symbol.C_BACKTICK
+                    && (i + 1 == definition.length() || definition.charAt(i + 1) != Symbol.C_BACKTICK)) {
+                return result.toString();
+            }
+            if (ch == Symbol.C_BACKTICK) {
+                i++;
+            }
+            result.append(ch);
+        }
+        throw new SQLException("Incomplete physical column identifier");
+    }
+
+    /**
      * Splits the server's table body at top-level commas, preserving quoted contents and nested expressions.
      *
      * @param body               server-generated column and constraint definitions
@@ -344,136 +539,6 @@ public class MySql extends AbstractDialect {
         }
         result.add(body.substring(start).strip());
         return result;
-    }
-
-    /**
-     * Extracts an actual column name from the start of a MySQL catalogue definition.
-     *
-     * @param definition intact column definition beginning with a quoted identifier
-     * @return unescaped physical column name
-     * @throws SQLException when the column identifier is incomplete
-     */
-    private String columnName(String definition) throws SQLException {
-        StringBuilder result = new StringBuilder();
-        for (int i = 1; i < definition.length(); i++) {
-            char ch = definition.charAt(i);
-            if (ch == Symbol.C_BACKTICK
-                    && (i + 1 == definition.length() || definition.charAt(i + 1) != Symbol.C_BACKTICK)) {
-                return result.toString();
-            }
-            if (ch == Symbol.C_BACKTICK) {
-                i++;
-            }
-            result.append(ch);
-        }
-        throw new SQLException("Incomplete physical column identifier");
-    }
-
-    /**
-     * Restores a named check constraint from a single catalogue definition in this dialect.
-     *
-     * @param table      physical table receiving the check
-     * @param name       actual constraint name
-     * @param definition complete CHECK clause from the database catalogue
-     * @return native DDL for the named constraint
-     */
-    @Override
-    public String restoreCheck(TableMeta table, String name, String definition) {
-        return standardRestoreCheck(table, name, definition);
-    }
-
-    /**
-     * Resolves the SQL type descriptor used by this dialect for the supplied mapper column.
-     *
-     * @param column the mapper column metadata
-     * @return the SQL type descriptor for the column
-     */
-    @Override
-    public SqlTypeDescriptor resolveType(ColumnMeta column) {
-        return mysqlType(column);
-    }
-
-    /**
-     * Builds the dialect-specific DDL used to replace or modify a column definition.
-     *
-     * @param table  the mapper table metadata
-     * @param column the mapper column metadata
-     * @return the generated column modification SQL
-     */
-    @Override
-    protected String modifyColumn(TableMeta table, ColumnMeta column) {
-        return mysqlModifyColumn(table, column);
-    }
-
-    /**
-     * Builds the DDL used to set a MySQL table comment.
-     *
-     * @param table the mapper table metadata
-     * @return the generated table-comment SQL
-     */
-    @Override
-    public String modifyTableComment(TableMeta table) {
-        return mysqlModifyTableComment(table);
-    }
-
-    /**
-     * Builds the DDL used to set a MySQL column comment.
-     *
-     * @param table  the mapper table metadata
-     * @param column the mapper column metadata
-     * @return the generated column-comment SQL
-     */
-    @Override
-    public String modifyColumnComment(TableMeta table, ColumnMeta column) {
-        return mysqlModifyColumnComment(table, column);
-    }
-
-    /**
-     * Builds the DDL used to drop an index from a table.
-     *
-     * @param table the mapper table metadata
-     * @param index the mapper index metadata
-     * @return the generated drop-index SQL
-     */
-    @Override
-    public String dropIndex(TableMeta table, IndexMeta index) {
-        return mysqlDropIndex(table, index);
-    }
-
-    /**
-     * Builds the DDL used to drop a MySQL primary key.
-     *
-     * @param table      the mapper table metadata
-     * @param primaryKey the mapper primary key metadata
-     * @return the generated drop-primary-key SQL
-     */
-    @Override
-    public String dropPrimaryKey(TableMeta table, PrimaryKeyMeta primaryKey) {
-        return "ALTER TABLE " + tableName(table) + " DROP PRIMARY KEY";
-    }
-
-    /**
-     * Builds the DDL used to drop a MySQL foreign key.
-     *
-     * @param table      the mapper table metadata
-     * @param foreignKey the mapper foreign key metadata
-     * @return the generated drop-foreign-key SQL
-     */
-    @Override
-    public String dropForeignKey(TableMeta table, ForeignKeyMeta foreignKey) {
-        return "ALTER TABLE " + tableName(table) + " DROP FOREIGN KEY " + identifier(foreignKey.name());
-    }
-
-    /**
-     * Builds paginated SQL using MySQL {@code LIMIT/OFFSET} syntax.
-     *
-     * @param originalSql the original SQL statement
-     * @param pageable    the requested pagination information
-     * @return the paginated SQL statement
-     */
-    @Override
-    public String buildPaginationSql(String originalSql, Pageable pageable) {
-        return buildPaginatedSql(originalSql, pageable);
     }
 
 }

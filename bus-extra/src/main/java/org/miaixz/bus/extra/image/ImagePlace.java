@@ -63,6 +63,35 @@ public class ImagePlace {
     }
 
     /**
+     * Determines if two colors are within a given tolerance.
+     *
+     * @param color1    The first color.
+     * @param color2    The second color.
+     * @param tolerance The tolerance value.
+     * @return {@code true} if the colors are within tolerance, {@code false} otherwise.
+     */
+    public static boolean areColorsWithinTolerance(final Color color1, final Color color2, final int tolerance) {
+        return areColorsWithinTolerance(color1, color2, new Color(tolerance, tolerance, tolerance));
+    }
+
+    /**
+     * Determines if two colors are within a given tolerance for each RGB component.
+     *
+     * @param color1    The first color.
+     * @param color2    The second color.
+     * @param tolerance The tolerance for each RGB component.
+     * @return {@code true} if the colors are within tolerance, {@code false} otherwise.
+     */
+    public static boolean areColorsWithinTolerance(final Color color1, final Color color2, final Color tolerance) {
+        return (color1.getRed() - color2.getRed() < tolerance.getRed()
+                && color1.getRed() - color2.getRed() > -tolerance.getRed())
+                && (color1.getBlue() - color2.getBlue() < tolerance.getBlue()
+                        && color1.getBlue() - color2.getBlue() > -tolerance.getBlue())
+                && (color1.getGreen() - color2.getGreen() < tolerance.getGreen()
+                        && color1.getGreen() - color2.getGreen() > -tolerance.getGreen());
+    }
+
+    /**
      * Removes the background from an image with a solid color, making it transparent. It samples pixels from the image
      * edges to determine the background color, then adds a tolerance and sets the alpha of matching pixels to 0.
      *
@@ -178,95 +207,6 @@ public class ImagePlace {
     }
 
     /**
-     * Gets the RGB elements to be removed by sampling 8 points from the image's border.
-     *
-     * @param image The image stream.
-     * @return A String array containing the hexadecimal RGB values of the sampled points.
-     */
-    private static String[] getRemoveRgb(final BufferedImage image) {
-        // Get the width and height of the image stream
-        final int width = image.getWidth() - 1;
-        final int height = image.getHeight() - 1;
-        // Top-left
-        final int leftUpPixel = image.getRGB(1, 1);
-        final String leftUp = ColorKit
-                .toHex((leftUpPixel & 0xff0000) >> 16, (leftUpPixel & 0xff00) >> 8, (leftUpPixel & 0xff));
-        // Top-middle
-        final int upMiddlePixel = image.getRGB(width / 2, 1);
-        final String upMiddle = ColorKit
-                .toHex((upMiddlePixel & 0xff0000) >> 16, (upMiddlePixel & 0xff00) >> 8, (upMiddlePixel & 0xff));
-        // Top-right
-        final int rightUpPixel = image.getRGB(width, 1);
-        final String rightUp = ColorKit
-                .toHex((rightUpPixel & 0xff0000) >> 16, (rightUpPixel & 0xff00) >> 8, (rightUpPixel & 0xff));
-        // Middle-right
-        final int rightMiddlePixel = image.getRGB(width, height / 2);
-        final String rightMiddle = ColorKit.toHex(
-                (rightMiddlePixel & 0xff0000) >> 16,
-                (rightMiddlePixel & 0xff00) >> 8,
-                (rightMiddlePixel & 0xff));
-        // Bottom-right
-        final int lowerRightPixel = image.getRGB(width, height);
-        final String lowerRight = ColorKit
-                .toHex((lowerRightPixel & 0xff0000) >> 16, (lowerRightPixel & 0xff00) >> 8, (lowerRightPixel & 0xff));
-        // Bottom-middle
-        final int lowerMiddlePixel = image.getRGB(width / 2, height);
-        final String lowerMiddle = ColorKit.toHex(
-                (lowerMiddlePixel & 0xff0000) >> 16,
-                (lowerMiddlePixel & 0xff00) >> 8,
-                (lowerMiddlePixel & 0xff));
-        // Bottom-left
-        final int leftLowerPixel = image.getRGB(1, height);
-        final String leftLower = ColorKit
-                .toHex((leftLowerPixel & 0xff0000) >> 16, (leftLowerPixel & 0xff00) >> 8, (leftLowerPixel & 0xff));
-        // Middle-left
-        final int leftMiddlePixel = image.getRGB(1, height / 2);
-        final String leftMiddle = ColorKit
-                .toHex((leftMiddlePixel & 0xff0000) >> 16, (leftMiddlePixel & 0xff00) >> 8, (leftMiddlePixel & 0xff));
-        // RGB elements to be removed
-        return new String[] { leftUp, upMiddle, rightUp, rightMiddle, lowerRight, lowerMiddle, leftLower, leftMiddle };
-    }
-
-    /**
-     * Converts a hexadecimal color code to an RGB Color object.
-     *
-     * @param hex The hexadecimal color code (e.g., "#FF0000").
-     * @return The corresponding {@link Color} object.
-     */
-    public static Color hexToRgb(final String hex) {
-        return new Color(Integer.parseInt(hex.substring(1), 16));
-    }
-
-    /**
-     * Determines if two colors are within a given tolerance.
-     *
-     * @param color1    The first color.
-     * @param color2    The second color.
-     * @param tolerance The tolerance value.
-     * @return {@code true} if the colors are within tolerance, {@code false} otherwise.
-     */
-    public static boolean areColorsWithinTolerance(final Color color1, final Color color2, final int tolerance) {
-        return areColorsWithinTolerance(color1, color2, new Color(tolerance, tolerance, tolerance));
-    }
-
-    /**
-     * Determines if two colors are within a given tolerance for each RGB component.
-     *
-     * @param color1    The first color.
-     * @param color2    The second color.
-     * @param tolerance The tolerance for each RGB component.
-     * @return {@code true} if the colors are within tolerance, {@code false} otherwise.
-     */
-    public static boolean areColorsWithinTolerance(final Color color1, final Color color2, final Color tolerance) {
-        return (color1.getRed() - color2.getRed() < tolerance.getRed()
-                && color1.getRed() - color2.getRed() > -tolerance.getRed())
-                && (color1.getBlue() - color2.getBlue() < tolerance.getBlue()
-                        && color1.getBlue() - color2.getBlue() > -tolerance.getBlue())
-                && (color1.getGreen() - color2.getGreen() < tolerance.getGreen()
-                        && color1.getGreen() - color2.getGreen() > -tolerance.getGreen());
-    }
-
-    /**
      * Gets the approximate dominant color of an image by finding the most frequent RGB value.
      *
      * @param input The path to the image file.
@@ -343,6 +283,16 @@ public class ImagePlace {
     }
 
     /**
+     * Converts a hexadecimal color code to an RGB Color object.
+     *
+     * @param hex The hexadecimal color code (e.g., "#FF0000").
+     * @return The corresponding {@link Color} object.
+     */
+    public static Color hexToRgb(final String hex) {
+        return new Color(Integer.parseInt(hex.substring(1), 16));
+    }
+
+    /**
      * Validates the file type against a list of allowed types.
      *
      * @param input      The file to validate.
@@ -356,6 +306,56 @@ public class ImagePlace {
         if (!ArrayKit.contains(imagesType, type)) {
             throw new IllegalArgumentException(StringKit.format("Format {} of File not supported!", type));
         }
+    }
+
+    /**
+     * Gets the RGB elements to be removed by sampling 8 points from the image's border.
+     *
+     * @param image The image stream.
+     * @return A String array containing the hexadecimal RGB values of the sampled points.
+     */
+    private static String[] getRemoveRgb(final BufferedImage image) {
+        // Get the width and height of the image stream
+        final int width = image.getWidth() - 1;
+        final int height = image.getHeight() - 1;
+        // Top-left
+        final int leftUpPixel = image.getRGB(1, 1);
+        final String leftUp = ColorKit
+                .toHex((leftUpPixel & 0xff0000) >> 16, (leftUpPixel & 0xff00) >> 8, (leftUpPixel & 0xff));
+        // Top-middle
+        final int upMiddlePixel = image.getRGB(width / 2, 1);
+        final String upMiddle = ColorKit
+                .toHex((upMiddlePixel & 0xff0000) >> 16, (upMiddlePixel & 0xff00) >> 8, (upMiddlePixel & 0xff));
+        // Top-right
+        final int rightUpPixel = image.getRGB(width, 1);
+        final String rightUp = ColorKit
+                .toHex((rightUpPixel & 0xff0000) >> 16, (rightUpPixel & 0xff00) >> 8, (rightUpPixel & 0xff));
+        // Middle-right
+        final int rightMiddlePixel = image.getRGB(width, height / 2);
+        final String rightMiddle = ColorKit.toHex(
+                (rightMiddlePixel & 0xff0000) >> 16,
+                (rightMiddlePixel & 0xff00) >> 8,
+                (rightMiddlePixel & 0xff));
+        // Bottom-right
+        final int lowerRightPixel = image.getRGB(width, height);
+        final String lowerRight = ColorKit
+                .toHex((lowerRightPixel & 0xff0000) >> 16, (lowerRightPixel & 0xff00) >> 8, (lowerRightPixel & 0xff));
+        // Bottom-middle
+        final int lowerMiddlePixel = image.getRGB(width / 2, height);
+        final String lowerMiddle = ColorKit.toHex(
+                (lowerMiddlePixel & 0xff0000) >> 16,
+                (lowerMiddlePixel & 0xff00) >> 8,
+                (lowerMiddlePixel & 0xff));
+        // Bottom-left
+        final int leftLowerPixel = image.getRGB(1, height);
+        final String leftLower = ColorKit
+                .toHex((leftLowerPixel & 0xff0000) >> 16, (leftLowerPixel & 0xff00) >> 8, (leftLowerPixel & 0xff));
+        // Middle-left
+        final int leftMiddlePixel = image.getRGB(1, height / 2);
+        final String leftMiddle = ColorKit
+                .toHex((leftMiddlePixel & 0xff0000) >> 16, (leftMiddlePixel & 0xff00) >> 8, (leftMiddlePixel & 0xff));
+        // RGB elements to be removed
+        return new String[] { leftUp, upMiddle, rightUp, rightMiddle, lowerRight, lowerMiddle, leftLower, leftMiddle };
     }
 
 }

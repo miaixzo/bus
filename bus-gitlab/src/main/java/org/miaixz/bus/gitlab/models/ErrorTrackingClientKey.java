@@ -66,43 +66,14 @@ public class ErrorTrackingClientKey implements Serializable {
     }
 
     /**
-     * Returns the public key.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getPublicKey() {
-        return publicKey;
-    }
-
-    /**
-     * Sets the public key.
-     *
-     * @param publicKey the public key value
-     */
-
-    public void setPublicKey(String publicKey) {
-        this.publicKey = publicKey;
-    }
-
-    /**
-     * Returns the id.
-     *
-     * @return the result
-     */
-
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -116,13 +87,23 @@ public class ErrorTrackingClientKey implements Serializable {
     }
 
     /**
-     * Sets the active.
+     * Returns the id.
      *
-     * @param active the active value
+     * @return the result
      */
 
-    public void setActive(Boolean active) {
-        this.active = active;
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the public key.
+     *
+     * @return the result
+     */
+
+    public String getPublicKey() {
+        return publicKey;
     }
 
     /**
@@ -136,6 +117,36 @@ public class ErrorTrackingClientKey implements Serializable {
     }
 
     /**
+     * Sets the active.
+     *
+     * @param active the active value
+     */
+
+    public void setActive(Boolean active) {
+        this.active = active;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the public key.
+     *
+     * @param publicKey the public key value
+     */
+
+    public void setPublicKey(String publicKey) {
+        this.publicKey = publicKey;
+    }
+
+    /**
      * Sets the sentry dsn.
      *
      * @param sentryDsn the sentry dsn value
@@ -143,17 +154,6 @@ public class ErrorTrackingClientKey implements Serializable {
 
     public void setSentryDsn(String sentryDsn) {
         this.sentryDsn = sentryDsn;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

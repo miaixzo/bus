@@ -21,7 +21,6 @@ package org.miaixz.bus.vortex.strategy.request;
 
 import java.util.Set;
 
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ServerWebExchange;
@@ -31,8 +30,8 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.logger.Logger;
-import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.magic.ErrorCode;
 import org.miaixz.bus.vortex.routing.slug.SlugRouteMatcher;
 import org.miaixz.bus.vortex.strategy.RequestStrategy;
@@ -67,38 +66,6 @@ public class SlugRequestStrategy extends RequestStrategy {
     }
 
     /**
-     * Returns this strategy's dynamic protocol.
-     *
-     * @return slug protocol number
-     */
-    @Override
-    public Integer protocol() {
-        return Args.ROUTE_SLUG;
-    }
-
-    /**
-     * Selects a visible slug or a method mismatch that affects the configured route status.
-     *
-     * @param exchange current exchange
-     * @return {@code true} when matched
-     */
-    @Override
-    public boolean supports(ServerWebExchange exchange) {
-        if (this.matcher.match(exchange) != null) {
-            return true;
-        }
-        if (!ReactiveErrorHandler.needsRouteMethodFacts(exchange)) {
-            return false;
-        }
-        var methods = this.matcher.publicMethods(exchange);
-        if (methods.isEmpty()) {
-            return false;
-        }
-        exchange.getAttributes().put(ALLOWED_METHODS, Set.copyOf(methods));
-        return true;
-    }
-
-    /**
      * Initializes slug request metadata and continues the strategy chain.
      *
      * @param exchange current exchange
@@ -111,28 +78,57 @@ public class SlugRequestStrategy extends RequestStrategy {
             Set<HttpMethod> methods = exchange.getAttribute(ALLOWED_METHODS);
             if (methods != null) {
                 if (!ReactiveErrorHandler.usesNativeStatus(exchange, HttpStatus.METHOD_NOT_ALLOWED)) {
-                    return Mono.error(
-                            new RouteFailure(ErrorCode._BLOCKED, HttpStatus.METHOD_NOT_ALLOWED, HttpHeaders.EMPTY));
+                    return Mono.error(RouteFailure.methodNotAllowed(ErrorCode._BLOCKED, Set.of()));
                 }
-                HttpHeaders headers = new HttpHeaders();
-                headers.setAllow(methods);
-                return Mono.error(new RouteFailure(ErrorCode._100800, HttpStatus.METHOD_NOT_ALLOWED, headers));
+                return Mono.error(RouteFailure.methodNotAllowed(ErrorCode._100800, methods));
             }
             if (this.matcher.match(exchange) == null) {
                 return Mono.error(new ValidateException(ErrorCode._100800));
             }
             final Context context = contextView.get(Context.class);
             ServerWebExchange prepared = prepare(exchange, context, false);
-            context.getParameters().putAll(context.getQuery());
+            context.getParameters().putAll(context.getQueryValues());
             Logger.debug(
                     true,
                     "Vortex",
-                    "Public slug request parameters: clientIp={}, path={}, parameters={}",
+                    "Public slug request parameters: clientIp={}, path={}, parameterNames={}",
                     context.getX_request_ip(),
                     exchange.getRequest().getURI().getPath(),
-                    context.getParameters());
-            return chain.apply(prepared);
+                    context.getParameters().keySet());
+            return passthrough(prepared, chain, context);
         });
+    }
+
+    /**
+     * Returns this strategy's dynamic protocol.
+     *
+     * @return slug protocol number
+     */
+    @Override
+    public Integer protocol() {
+        return Family.SLUG.code();
+    }
+
+    /**
+     * Selects a visible slug or a method mismatch that affects the configured route status.
+     *
+     * @param exchange current exchange
+     * @return {@code true} when matched
+     */
+    @Override
+    protected boolean matches(ServerWebExchange exchange) {
+        if (this.matcher.match(exchange) != null) {
+            return true;
+        }
+        if (!ReactiveErrorHandler.needsRouteMethodFacts(exchange)) {
+            return false;
+        }
+        var methods = this.matcher.publicMethods(exchange);
+        if (methods.isEmpty()) {
+            return false;
+        }
+        exchange.getAttributes().put(ALLOWED_METHODS, Set.copyOf(methods));
+        return true;
     }
 
 }

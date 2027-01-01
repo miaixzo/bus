@@ -139,7 +139,7 @@ public class Range<T> implements Iterable<T>, Serializable {
             @Override
             public boolean hasNext() {
                 if (0 == this.index && includeStart) {
-                    return true;
+                    return includeEnd || !start.equals(end);
                 }
                 if (null == this.next) {
                     return false;
@@ -243,7 +243,6 @@ public class Range<T> implements Iterable<T>, Serializable {
      * </pre>
      *
      * @param <T> the type of object to be stepped
-     * @author Kimi Liu
      */
     public interface Stepper<T> {
 

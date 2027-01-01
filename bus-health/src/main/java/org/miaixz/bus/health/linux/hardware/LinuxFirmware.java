@@ -85,12 +85,53 @@ final class LinuxFirmware extends AbstractFirmware {
     private final SupplierX<String> name = Memoizer.memoize(this::queryName);
 
     /**
-     * Queries the vc gen cmd.
+     * Returns the description.
      *
-     * @return the query vc gen cmd result
+     * @return the get description result
      */
-    private static VcGenCmdStrings queryVcGenCmd() {
-        return queryVcGenCmd(Executor.runNative("vcgencmd version"));
+    @Override
+    public String getDescription() {
+        return description.get();
+    }
+
+    /**
+     * Returns the manufacturer.
+     *
+     * @return the get manufacturer result
+     */
+    @Override
+    public String getManufacturer() {
+        return manufacturer.get();
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the get name result
+     */
+    @Override
+    public String getName() {
+        return name.get();
+    }
+
+    /**
+     * Returns the release date.
+     *
+     * @return the get release date result
+     */
+    @Override
+    public String getReleaseDate() {
+        return releaseDate.get();
+    }
+
+    /**
+     * Returns the version.
+     *
+     * @return the get version result
+     */
+    @Override
+    public String getVersion() {
+        return version.get();
     }
 
     /**
@@ -124,69 +165,6 @@ final class LinuxFirmware extends AbstractFirmware {
     }
 
     /**
-     * Returns the manufacturer.
-     *
-     * @return the get manufacturer result
-     */
-    @Override
-    public String getManufacturer() {
-        return manufacturer.get();
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the get description result
-     */
-    @Override
-    public String getDescription() {
-        return description.get();
-    }
-
-    /**
-     * Returns the version.
-     *
-     * @return the get version result
-     */
-    @Override
-    public String getVersion() {
-        return version.get();
-    }
-
-    /**
-     * Returns the release date.
-     *
-     * @return the get release date result
-     */
-    @Override
-    public String getReleaseDate() {
-        return releaseDate.get();
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the get name result
-     */
-    @Override
-    public String getName() {
-        return name.get();
-    }
-
-    /**
-     * Queries the manufacturer.
-     *
-     * @return the query manufacturer result
-     */
-    private String queryManufacturer() {
-        String result;
-        if ((result = Sysfs.queryBiosVendor()) == null && (result = vcGenCmd.get().getManufacturer()) == null) {
-            return Normal.UNKNOWN;
-        }
-        return result;
-    }
-
-    /**
      * Queries the description.
      *
      * @return the query description result
@@ -200,27 +178,13 @@ final class LinuxFirmware extends AbstractFirmware {
     }
 
     /**
-     * Queries the version.
+     * Queries the manufacturer.
      *
-     * @return the query version result
+     * @return the query manufacturer result
      */
-    private String queryVersion() {
+    private String queryManufacturer() {
         String result;
-        if ((result = Sysfs.queryBiosVersion(this.biosNameRev.get().getRight())) == null
-                && (result = vcGenCmd.get().getVersion()) == null) {
-            return Normal.UNKNOWN;
-        }
-        return result;
-    }
-
-    /**
-     * Queries the release date.
-     *
-     * @return the query release date result
-     */
-    private String queryReleaseDate() {
-        String result;
-        if ((result = Sysfs.queryBiosReleaseDate()) == null && (result = vcGenCmd.get().getReleaseDate()) == null) {
+        if ((result = Sysfs.queryBiosVendor()) == null && (result = vcGenCmd.get().getManufacturer()) == null) {
             return Normal.UNKNOWN;
         }
         return result;
@@ -240,9 +204,43 @@ final class LinuxFirmware extends AbstractFirmware {
     }
 
     /**
-     * The VcGenCmdStrings class.
+     * Queries the release date.
      *
-     * @author Kimi Liu
+     * @return the query release date result
+     */
+    private String queryReleaseDate() {
+        String result;
+        if ((result = Sysfs.queryBiosReleaseDate()) == null && (result = vcGenCmd.get().getReleaseDate()) == null) {
+            return Normal.UNKNOWN;
+        }
+        return result;
+    }
+
+    /**
+     * Queries the vc gen cmd.
+     *
+     * @return the query vc gen cmd result
+     */
+    private static VcGenCmdStrings queryVcGenCmd() {
+        return queryVcGenCmd(Executor.runNative("vcgencmd version"));
+    }
+
+    /**
+     * Queries the version.
+     *
+     * @return the query version result
+     */
+    private String queryVersion() {
+        String result;
+        if ((result = Sysfs.queryBiosVersion(this.biosNameRev.get().getRight())) == null
+                && (result = vcGenCmd.get().getVersion()) == null) {
+            return Normal.UNKNOWN;
+        }
+        return result;
+    }
+
+    /**
+     * Holds Raspberry Pi firmware details parsed from the output of {@code vcgencmd}.
      */
     static final class VcGenCmdStrings {
 
@@ -289,12 +287,12 @@ final class LinuxFirmware extends AbstractFirmware {
         }
 
         /**
-         * Returns the release date.
+         * Returns the description.
          *
-         * @return the release date
+         * @return the description
          */
-        String getReleaseDate() {
-            return releaseDate;
+        String getDescription() {
+            return description;
         }
 
         /**
@@ -307,15 +305,6 @@ final class LinuxFirmware extends AbstractFirmware {
         }
 
         /**
-         * Returns the version.
-         *
-         * @return the version
-         */
-        String getVersion() {
-            return version;
-        }
-
-        /**
          * Returns the name.
          *
          * @return the name
@@ -325,12 +314,21 @@ final class LinuxFirmware extends AbstractFirmware {
         }
 
         /**
-         * Returns the description.
+         * Returns the release date.
          *
-         * @return the description
+         * @return the release date
          */
-        String getDescription() {
-            return description;
+        String getReleaseDate() {
+            return releaseDate;
+        }
+
+        /**
+         * Returns the version.
+         *
+         * @return the version
+         */
+        String getVersion() {
+            return version;
         }
 
     }

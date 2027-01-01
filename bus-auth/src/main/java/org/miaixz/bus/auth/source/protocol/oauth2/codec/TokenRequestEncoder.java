@@ -48,106 +48,6 @@ public class TokenRequestEncoder implements Encoder<TokenRequest, List<NameValue
     }
 
     /**
-     * Adds standard authorization-code grant fields.
-     *
-     * @param parameters destination parameter list
-     * @param grant      authorization-code grant
-     */
-    private static void authorizationCode(final List<NameValue> parameters, final AuthorizationCodeGrant grant) {
-        parameters.add(new NameValue(OAuth2.Parameters.CODE, grant.code()));
-        grant.redirectUri().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.REDIRECT_URI, value)));
-        grant.clientId().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, value)));
-        grant.codeVerifier().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.CODE_VERIFIER, value)));
-    }
-
-    /**
-     * Adds standard refresh-token grant fields.
-     *
-     * @param parameters destination parameter list
-     * @param grant      refresh-token grant
-     */
-    private static void refreshToken(final List<NameValue> parameters, final RefreshTokenGrant grant) {
-        parameters.add(new NameValue(OAuth2.Parameters.REFRESH_TOKEN, grant.refreshToken()));
-        grant.scope().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.SCOPE, value.format())));
-    }
-
-    /**
-     * Adds standard client-credentials grant fields.
-     *
-     * @param parameters destination parameter list
-     * @param grant      client-credentials grant
-     */
-    private static void clientCredentials(final List<NameValue> parameters, final ClientCredentialsGrant grant) {
-        grant.scope().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.SCOPE, value.format())));
-    }
-
-    /**
-     * Adds RFC 8693 token-exchange grant fields in registered wire order.
-     *
-     * @param parameters destination parameter list
-     * @param grant      token-exchange grant
-     */
-    private static void exchange(final List<NameValue> parameters, final TokenExchangeGrant grant) {
-        grant.resource().forEach(value -> parameters.add(new NameValue(OAuth2.Parameters.RESOURCE, value)));
-        grant.audience().forEach(value -> parameters.add(new NameValue(OAuth2.Parameters.AUDIENCE, value)));
-        parameters.add(new NameValue(OAuth2.Parameters.SUBJECT_TOKEN, grant.subjectToken()));
-        parameters.add(new NameValue(OAuth2.Parameters.SUBJECT_TOKEN_TYPE, grant.subjectTokenType()));
-        grant.requestedTokenType()
-                .ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.REQUESTED_TOKEN_TYPE, value)));
-        grant.actorToken().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.ACTOR_TOKEN, value)));
-        grant.actorTokenType()
-                .ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.ACTOR_TOKEN_TYPE, value)));
-        grant.scope().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.SCOPE, value.format())));
-    }
-
-    /**
-     * Adds RFC 8628 device-code grant fields.
-     *
-     * @param parameters destination parameter list
-     * @param grant      device-code grant
-     */
-    private static void deviceCode(final List<NameValue> parameters, final DeviceCodeGrant grant) {
-        parameters.add(new NameValue(OAuth2.Parameters.DEVICE_CODE, grant.deviceCode()));
-        grant.clientId().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, value)));
-    }
-
-    /**
-     * Adds one non-registered scalar extension parameter.
-     *
-     * @param parameters destination parameter list
-     * @param name       extension parameter name
-     * @param value      implementation-neutral extension value
-     * @throws ValidateException if the name is registered or the value is not a scalar
-     */
-    private static void extension(final List<NameValue> parameters, final String name, final JsonValue value) {
-        if (registered(name)) {
-            throw new ValidateException("OAuth 2.x token request extension duplicates a registered parameter");
-        }
-        if (value instanceof JsonValue.StringValue text) {
-            parameters.add(new NameValue(name, text.value()));
-        } else if (value instanceof JsonValue.NumberValue number) {
-            parameters.add(new NameValue(name, number.value().toString()));
-        } else if (value instanceof JsonValue.BooleanValue flag) {
-            parameters.add(new NameValue(name, Boolean.toString(flag.value())));
-        } else {
-            throw new ValidateException("OAuth 2.x token request extensions must be JSON scalars");
-        }
-    }
-
-    /**
-     * Identifies parameters represented by the token request and supported grant objects.
-     *
-     * @param name exact form parameter name
-     * @return {@code true} for a typed token request component
-     */
-    private static boolean registered(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.GRANT_TYPE, OAuth2.Parameters.CODE, OAuth2.Parameters.REDIRECT_URI, OAuth2.Parameters.CLIENT_ID, OAuth2.Parameters.CODE_VERIFIER, OAuth2.Parameters.REFRESH_TOKEN, OAuth2.Parameters.SCOPE, OAuth2.Parameters.RESOURCE, OAuth2.Parameters.AUDIENCE, OAuth2.Parameters.SUBJECT_TOKEN, OAuth2.Parameters.SUBJECT_TOKEN_TYPE, OAuth2.Parameters.REQUESTED_TOKEN_TYPE, OAuth2.Parameters.ACTOR_TOKEN, OAuth2.Parameters.ACTOR_TOKEN_TYPE, OAuth2.Parameters.DEVICE_CODE -> true;
-            default -> false;
-        };
-    }
-
-    /**
      * Encodes one concrete grant followed by its scalar extension parameters.
      *
      * @param data validated standard token request
@@ -170,6 +70,93 @@ public class TokenRequestEncoder implements Encoder<TokenRequest, List<NameValue
         }
         data.extensions().values().forEach((name, value) -> extension(parameters, name, value));
         return List.copyOf(parameters);
+    }
+
+    /**
+     * Adds standard authorization-code grant fields.
+     *
+     * @param parameters destination parameter list
+     * @param grant      authorization-code grant
+     */
+    private static void authorizationCode(final List<NameValue> parameters, final AuthorizationCodeGrant grant) {
+        parameters.add(new NameValue(OAuth2.Parameters.CODE, grant.code()));
+        grant.redirectUri().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.REDIRECT_URI, value)));
+        grant.clientId().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, value)));
+        grant.codeVerifier().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.CODE_VERIFIER, value)));
+    }
+
+    /**
+     * Adds standard client-credentials grant fields.
+     *
+     * @param parameters destination parameter list
+     * @param grant      client-credentials grant
+     */
+    private static void clientCredentials(final List<NameValue> parameters, final ClientCredentialsGrant grant) {
+        grant.scope().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.SCOPE, value.format())));
+    }
+
+    /**
+     * Adds RFC 8628 device-code grant fields.
+     *
+     * @param parameters destination parameter list
+     * @param grant      device-code grant
+     */
+    private static void deviceCode(final List<NameValue> parameters, final DeviceCodeGrant grant) {
+        parameters.add(new NameValue(OAuth2.Parameters.DEVICE_CODE, grant.deviceCode()));
+        grant.clientId().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.CLIENT_ID, value)));
+    }
+
+    /**
+     * Adds RFC 8693 token-exchange grant fields in registered wire order.
+     *
+     * @param parameters destination parameter list
+     * @param grant      token-exchange grant
+     */
+    private static void exchange(final List<NameValue> parameters, final TokenExchangeGrant grant) {
+        grant.resource().forEach(value -> parameters.add(new NameValue(OAuth2.Parameters.RESOURCE, value)));
+        grant.audience().forEach(value -> parameters.add(new NameValue(OAuth2.Parameters.AUDIENCE, value)));
+        parameters.add(new NameValue(OAuth2.Parameters.SUBJECT_TOKEN, grant.subjectToken()));
+        parameters.add(new NameValue(OAuth2.Parameters.SUBJECT_TOKEN_TYPE, grant.subjectTokenType()));
+        grant.requestedTokenType()
+                .ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.REQUESTED_TOKEN_TYPE, value)));
+        grant.actorToken().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.ACTOR_TOKEN, value)));
+        grant.actorTokenType()
+                .ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.ACTOR_TOKEN_TYPE, value)));
+        grant.scope().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.SCOPE, value.format())));
+    }
+
+    /**
+     * Adds one non-registered scalar extension parameter.
+     *
+     * @param parameters destination parameter list
+     * @param name       extension parameter name
+     * @param value      implementation-neutral extension value
+     * @throws ValidateException if the name is registered or the value is not a scalar
+     */
+    private static void extension(final List<NameValue> parameters, final String name, final JsonValue value) {
+        if (OAuth2.Parameters.token(name)) {
+            throw new ValidateException("OAuth 2.x token request extension duplicates a registered parameter");
+        }
+        if (value instanceof JsonValue.StringValue text) {
+            parameters.add(new NameValue(name, text.value()));
+        } else if (value instanceof JsonValue.NumberValue number) {
+            parameters.add(new NameValue(name, number.value().toString()));
+        } else if (value instanceof JsonValue.BooleanValue flag) {
+            parameters.add(new NameValue(name, Boolean.toString(flag.value())));
+        } else {
+            throw new ValidateException("OAuth 2.x token request extensions must be JSON scalars");
+        }
+    }
+
+    /**
+     * Adds standard refresh-token grant fields.
+     *
+     * @param parameters destination parameter list
+     * @param grant      refresh-token grant
+     */
+    private static void refreshToken(final List<NameValue> parameters, final RefreshTokenGrant grant) {
+        parameters.add(new NameValue(OAuth2.Parameters.REFRESH_TOKEN, grant.refreshToken()));
+        grant.scope().ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.SCOPE, value.format())));
     }
 
 }

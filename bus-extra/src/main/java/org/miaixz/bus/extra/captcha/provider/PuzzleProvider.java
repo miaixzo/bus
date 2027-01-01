@@ -63,18 +63,6 @@ public class PuzzleProvider extends AbstractProvider {
     }
 
     /**
-     * Creates the CAPTCHA image.
-     *
-     * @param code The CAPTCHA code to be rendered in the image.
-     * @return The generated CAPTCHA image.
-     */
-    @Override
-    protected Image createImage(String code) {
-        // TODO: Implementation for creating the puzzle CAPTCHA image goes here.
-        return null;
-    }
-
-    /**
      * Gets the CAPTCHA code or related data.
      *
      * @return A string representing the CAPTCHA data to be verified.
@@ -119,6 +107,18 @@ public class PuzzleProvider extends AbstractProvider {
         }
         double stddev = sum2 / list.size();
         return stddev != 0;
+    }
+
+    /**
+     * Creates the CAPTCHA image.
+     *
+     * @param code The CAPTCHA code to be rendered in the image.
+     * @return The generated CAPTCHA image.
+     */
+    @Override
+    protected Image createImage(String code) {
+        // TODO: Implementation for creating the puzzle CAPTCHA image goes here.
+        return null;
     }
 
 }

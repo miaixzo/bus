@@ -76,6 +76,45 @@ public class Z85 implements Encoder<byte[], String>, Decoder<String, byte[]>, Se
     }
 
     /**
+     * Decodes a Z85-encoded string into a byte array.
+     * <p>
+     * The encoded string must have a length that is divisible by 5. This implementation supports inputs that are not
+     * divisible by 5 by padding.
+     *
+     * @param encoded the Z85-encoded string to decode.
+     * @return the decoded byte array.
+     */
+    @Override
+    public byte[] decode(String encoded) {
+        final int remainder = encoded.length() % 5;
+        final int padding = 5 - (remainder == 0 ? 5 : remainder);
+        encoded = encoded + String.valueOf(ENCODE_TABLE[ENCODE_TABLE.length - 1]).repeat(padding);
+        final int length = encoded.length();
+        final byte[] bytes = new byte[((length << 2) / 5) - padding];
+        long value = 0;
+        int index = 0;
+        for (int i = 0; i < length; ++i) {
+            // Accumulate the characters into a long.
+            final int code = encoded.charAt(i) - 32;
+            value = value * 85 + DECODE_TABLE[code];
+
+            // Encode every 5 characters into 4 octets.
+            if ((i + 1) % 5 == 0) {
+                for (int j = 0; j < 4; ++j) {
+                    final int idx = index + 3 - j;
+                    if (idx < bytes.length) {
+                        bytes[idx] = (byte) (value & 0xFF);
+                    }
+                    value >>>= 8;
+                }
+                index += 4;
+                value = 0;
+            }
+        }
+        return bytes;
+    }
+
+    /**
      * Encodes a byte array into a Z85-encoded string.
      * <p>
      * The binary frame must have a length that is divisible by 4. This implementation supports inputs that are not
@@ -118,45 +157,6 @@ public class Z85 implements Encoder<byte[], String>, Decoder<String, byte[]>, Se
             }
         }
         return new String(chars);
-    }
-
-    /**
-     * Decodes a Z85-encoded string into a byte array.
-     * <p>
-     * The encoded string must have a length that is divisible by 5. This implementation supports inputs that are not
-     * divisible by 5 by padding.
-     *
-     * @param encoded the Z85-encoded string to decode.
-     * @return the decoded byte array.
-     */
-    @Override
-    public byte[] decode(String encoded) {
-        final int remainder = encoded.length() % 5;
-        final int padding = 5 - (remainder == 0 ? 5 : remainder);
-        encoded = encoded + String.valueOf(ENCODE_TABLE[ENCODE_TABLE.length - 1]).repeat(padding);
-        final int length = encoded.length();
-        final byte[] bytes = new byte[((length << 2) / 5) - padding];
-        long value = 0;
-        int index = 0;
-        for (int i = 0; i < length; ++i) {
-            // Accumulate the characters into a long.
-            final int code = encoded.charAt(i) - 32;
-            value = value * 85 + DECODE_TABLE[code];
-
-            // Encode every 5 characters into 4 octets.
-            if ((i + 1) % 5 == 0) {
-                for (int j = 0; j < 4; ++j) {
-                    final int idx = index + 3 - j;
-                    if (idx < bytes.length) {
-                        bytes[idx] = (byte) (value & 0xFF);
-                    }
-                    value >>>= 8;
-                }
-                index += 4;
-                value = 0;
-            }
-        }
-        return bytes;
     }
 
 }

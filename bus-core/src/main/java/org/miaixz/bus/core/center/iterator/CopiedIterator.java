@@ -66,17 +66,6 @@ public class CopiedIterator<E> implements IterableIterator<E>, Serializable {
     }
 
     /**
-     * Creates a new {@code CopiedIterator} from the given {@link Iterator}.
-     *
-     * @param iterator the iterator to be copied
-     * @param <E>      the type of elements returned by this iterator
-     * @return a new {@code CopiedIterator} instance
-     */
-    public static <E> CopiedIterator<E> copyOf(final Iterator<E> iterator) {
-        return new CopiedIterator<>(iterator);
-    }
-
-    /**
      * Returns {@code true} if the iteration has more elements.
      *
      * @return {@code true} if the iteration has more elements
@@ -105,6 +94,17 @@ public class CopiedIterator<E> implements IterableIterator<E>, Serializable {
     @Override
     public void remove() throws UnsupportedOperationException {
         throw new UnsupportedOperationException("This is a read-only iterator.");
+    }
+
+    /**
+     * Creates a new {@code CopiedIterator} from the given {@link Iterator}.
+     *
+     * @param iterator the iterator to be copied
+     * @param <E>      the type of elements returned by this iterator
+     * @return a new {@code CopiedIterator} instance
+     */
+    public static <E> CopiedIterator<E> copyOf(final Iterator<E> iterator) {
+        return new CopiedIterator<>(iterator);
     }
 
 }

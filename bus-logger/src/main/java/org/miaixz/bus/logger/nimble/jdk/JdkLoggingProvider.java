@@ -71,77 +71,6 @@ public class JdkLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Fills the {@link LogRecord} with the source class name and method name of the caller.
-     *
-     * @param fqcn   the fully qualified class name of the caller.
-     * @param record the {@link LogRecord} to update.
-     */
-    private static void fill(final String fqcn, final LogRecord record) {
-        final StackTraceElement[] steArray = Thread.currentThread().getStackTrace();
-
-        int found = -1;
-        String className;
-        for (int i = steArray.length - 2; i > -1; i--) {
-            // The initial value here is length-2, which means that the check starts from the penultimate stack.
-            // If it is the last one, the caller will not be able to get it.
-            className = steArray[i].getClassName();
-            if (fqcn.equals(className)) {
-                found = i;
-                break;
-            }
-        }
-
-        if (found > -1) {
-            final StackTraceElement ste = steArray[found + 1];
-            record.setSourceClassName(ste.getClassName());
-            record.setSourceMethodName(ste.getMethodName());
-        }
-    }
-
-    /**
-     * Gets the name of this logger.
-     *
-     * @return the name of this logger.
-     */
-    @Override
-    public String getName() {
-        return logger.getName();
-    }
-
-    /**
-     * Checks if logging at the TRACE level is enabled.
-     *
-     * @return {@code true} if TRACE level is enabled, {@code false} otherwise.
-     */
-    @Override
-    public boolean isTraceEnabled() {
-        return logger.isLoggable(Level.FINEST);
-    }
-
-    /**
-     * Logs a formatted message with a throwable at the TRACE level, specifying the fully qualified class name (FQCN).
-     *
-     * @param fqcn   the fully qualified class name of the logger.
-     * @param t      the throwable to log.
-     * @param format the message format.
-     * @param args   the arguments for the message format.
-     */
-    @Override
-    public void trace(final String fqcn, final Throwable t, final String format, final Object... args) {
-        logIfEnabled(fqcn, Level.FINEST, t, format, args);
-    }
-
-    /**
-     * Checks if logging at the DEBUG level is enabled.
-     *
-     * @return {@code true} if DEBUG level is enabled, {@code false} otherwise.
-     */
-    @Override
-    public boolean isDebugEnabled() {
-        return logger.isLoggable(Level.FINE);
-    }
-
-    /**
      * Logs a formatted message with a throwable at the DEBUG level, specifying the fully qualified class name (FQCN).
      *
      * @param fqcn   the fully qualified class name of the logger.
@@ -155,13 +84,47 @@ public class JdkLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Checks if logging at the INFO level is enabled.
+     * Logs a formatted message with a throwable at the ERROR level, specifying the fully qualified class name (FQCN).
      *
-     * @return {@code true} if INFO level is enabled, {@code false} otherwise.
+     * @param fqcn   the fully qualified class name of the logger.
+     * @param t      the throwable to log.
+     * @param format the message format.
+     * @param args   the arguments for the message format.
      */
     @Override
-    public boolean isInfoEnabled() {
-        return logger.isLoggable(Level.INFO);
+    public void error(final String fqcn, final Throwable t, final String format, final Object... args) {
+        logIfEnabled(fqcn, Level.SEVERE, t, format, args);
+    }
+
+    /**
+     * Gets the current logging level.
+     *
+     * @return the current logging level, or {@link Level#OFF} if it cannot be determined.
+     */
+    @Override
+    public org.miaixz.bus.logger.Level getLevel() {
+        Level jdkLevel = logger.getLevel();
+        if (jdkLevel == null) {
+            return org.miaixz.bus.logger.Level.OFF;
+        }
+        return switch (jdkLevel.getName()) {
+            case "FINEST" -> org.miaixz.bus.logger.Level.TRACE;
+            case "FINE", "FINER" -> org.miaixz.bus.logger.Level.DEBUG;
+            case "INFO" -> org.miaixz.bus.logger.Level.INFO;
+            case "WARNING" -> org.miaixz.bus.logger.Level.WARN;
+            case "SEVERE" -> org.miaixz.bus.logger.Level.ERROR;
+            default -> org.miaixz.bus.logger.Level.OFF;
+        };
+    }
+
+    /**
+     * Gets the name of this logger.
+     *
+     * @return the name of this logger.
+     */
+    @Override
+    public String getName() {
+        return logger.getName();
     }
 
     /**
@@ -178,26 +141,13 @@ public class JdkLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Checks if logging at the WARN level is enabled.
+     * Checks if logging at the DEBUG level is enabled.
      *
-     * @return {@code true} if WARN level is enabled, {@code false} otherwise.
+     * @return {@code true} if DEBUG level is enabled, {@code false} otherwise.
      */
     @Override
-    public boolean isWarnEnabled() {
-        return logger.isLoggable(Level.WARNING);
-    }
-
-    /**
-     * Logs a formatted message with a throwable at the WARN level, specifying the fully qualified class name (FQCN).
-     *
-     * @param fqcn   the fully qualified class name of the logger.
-     * @param t      the throwable to log.
-     * @param format the message format.
-     * @param args   the arguments for the message format.
-     */
-    @Override
-    public void warn(final String fqcn, final Throwable t, final String format, final Object... args) {
-        logIfEnabled(fqcn, Level.WARNING, t, format, args);
+    public boolean isDebugEnabled() {
+        return logger.isLoggable(Level.FINE);
     }
 
     /**
@@ -211,16 +161,33 @@ public class JdkLoggingProvider extends AbstractProvider {
     }
 
     /**
-     * Logs a formatted message with a throwable at the ERROR level, specifying the fully qualified class name (FQCN).
+     * Checks if logging at the INFO level is enabled.
      *
-     * @param fqcn   the fully qualified class name of the logger.
-     * @param t      the throwable to log.
-     * @param format the message format.
-     * @param args   the arguments for the message format.
+     * @return {@code true} if INFO level is enabled, {@code false} otherwise.
      */
     @Override
-    public void error(final String fqcn, final Throwable t, final String format, final Object... args) {
-        logIfEnabled(fqcn, Level.SEVERE, t, format, args);
+    public boolean isInfoEnabled() {
+        return logger.isLoggable(Level.INFO);
+    }
+
+    /**
+     * Checks if logging at the TRACE level is enabled.
+     *
+     * @return {@code true} if TRACE level is enabled, {@code false} otherwise.
+     */
+    @Override
+    public boolean isTraceEnabled() {
+        return logger.isLoggable(Level.FINEST);
+    }
+
+    /**
+     * Checks if logging at the WARN level is enabled.
+     *
+     * @return {@code true} if WARN level is enabled, {@code false} otherwise.
+     */
+    @Override
+    public boolean isWarnEnabled() {
+        return logger.isLoggable(Level.WARNING);
     }
 
     /**
@@ -268,6 +235,60 @@ public class JdkLoggingProvider extends AbstractProvider {
     }
 
     /**
+     * Logs a formatted message with a throwable at the TRACE level, specifying the fully qualified class name (FQCN).
+     *
+     * @param fqcn   the fully qualified class name of the logger.
+     * @param t      the throwable to log.
+     * @param format the message format.
+     * @param args   the arguments for the message format.
+     */
+    @Override
+    public void trace(final String fqcn, final Throwable t, final String format, final Object... args) {
+        logIfEnabled(fqcn, Level.FINEST, t, format, args);
+    }
+
+    /**
+     * Logs a formatted message with a throwable at the WARN level, specifying the fully qualified class name (FQCN).
+     *
+     * @param fqcn   the fully qualified class name of the logger.
+     * @param t      the throwable to log.
+     * @param format the message format.
+     * @param args   the arguments for the message format.
+     */
+    @Override
+    public void warn(final String fqcn, final Throwable t, final String format, final Object... args) {
+        logIfEnabled(fqcn, Level.WARNING, t, format, args);
+    }
+
+    /**
+     * Fills the {@link LogRecord} with the source class name and method name of the caller.
+     *
+     * @param fqcn   the fully qualified class name of the caller.
+     * @param record the {@link LogRecord} to update.
+     */
+    private static void fill(final String fqcn, final LogRecord record) {
+        final StackTraceElement[] steArray = Thread.currentThread().getStackTrace();
+
+        int found = -1;
+        String className;
+        for (int i = steArray.length - 2; i > -1; i--) {
+            // The initial value here is length-2, which means that the check starts from the penultimate stack.
+            // If it is the last one, the caller will not be able to get it.
+            className = steArray[i].getClassName();
+            if (fqcn.equals(className)) {
+                found = i;
+                break;
+            }
+        }
+
+        if (found > -1) {
+            final StackTraceElement ste = steArray[found + 1];
+            record.setSourceClassName(ste.getClassName());
+            record.setSourceMethodName(ste.getMethodName());
+        }
+    }
+
+    /**
      * Logs a message at the specified level if it is enabled.
      *
      * @param fqcn      the fully qualified class name of the caller.
@@ -289,27 +310,6 @@ public class JdkLoggingProvider extends AbstractProvider {
             fill(fqcn, record);
             logger.log(record);
         }
-    }
-
-    /**
-     * Gets the current logging level.
-     *
-     * @return the current logging level, or {@link Level#OFF} if it cannot be determined.
-     */
-    @Override
-    public org.miaixz.bus.logger.Level getLevel() {
-        Level jdkLevel = logger.getLevel();
-        if (jdkLevel == null) {
-            return org.miaixz.bus.logger.Level.OFF;
-        }
-        return switch (jdkLevel.getName()) {
-            case "FINEST" -> org.miaixz.bus.logger.Level.TRACE;
-            case "FINE", "FINER" -> org.miaixz.bus.logger.Level.DEBUG;
-            case "INFO" -> org.miaixz.bus.logger.Level.INFO;
-            case "WARNING" -> org.miaixz.bus.logger.Level.WARN;
-            case "SEVERE" -> org.miaixz.bus.logger.Level.ERROR;
-            default -> org.miaixz.bus.logger.Level.OFF;
-        };
     }
 
 }

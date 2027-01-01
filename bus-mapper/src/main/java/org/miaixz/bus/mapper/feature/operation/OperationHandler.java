@@ -109,18 +109,6 @@ public class OperationHandler<T> extends AbstractSqlHandler implements MapperHan
     }
 
     /**
-     * Installs flattened Mapper configuration used for database-specific safety settings.
-     *
-     * @param properties flattened mapper configuration
-     * @return {@code true} when configuration is available
-     */
-    @Override
-    public boolean setProperties(Properties properties) {
-        this.properties = properties;
-        return properties != null;
-    }
-
-    /**
      * Returns the execution order for the operation safety handler in the mapper interceptor chain.
      *
      * @return the handler order value
@@ -149,6 +137,18 @@ public class OperationHandler<T> extends AbstractSqlHandler implements MapperHan
             String sql = boundSql.getSql();
             checkSqlSafety(sql, sct);
         }
+    }
+
+    /**
+     * Installs flattened Mapper configuration used for database-specific safety settings.
+     *
+     * @param properties flattened mapper configuration
+     * @return {@code true} when configuration is available
+     */
+    @Override
+    public boolean setProperties(Properties properties) {
+        this.properties = properties;
+        return properties != null;
     }
 
     /**

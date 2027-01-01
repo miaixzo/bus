@@ -23,11 +23,34 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.image.metric.hl7.net.HL7Application;
 
 /**
- * Defines the IHL7ApplicationCache contract.
+ * Lookup and expiration controls for cached HL7 application configurations.
  *
  * @author Kimi Liu
  */
 public interface IHL7ApplicationCache {
+
+    /**
+     * Executes the clear operation.
+     */
+    void clear();
+
+    /**
+     * Finds the hl7 application.
+     *
+     * @param name the name.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    HL7Application findHL7Application(String name) throws InternalException;
+
+    /**
+     * Executes the get operation.
+     *
+     * @param name the name.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    HL7Application get(String name) throws InternalException;
 
     /**
      * Gets the stale timeout.
@@ -42,28 +65,5 @@ public interface IHL7ApplicationCache {
      * @param staleTimeout the stale timeout.
      */
     void setStaleTimeout(int staleTimeout);
-
-    /**
-     * Executes the clear operation.
-     */
-    void clear();
-
-    /**
-     * Executes the get operation.
-     *
-     * @param name the name.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    HL7Application get(String name) throws InternalException;
-
-    /**
-     * Finds the hl7 application.
-     *
-     * @param name the name.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    HL7Application findHL7Application(String name) throws InternalException;
 
 }

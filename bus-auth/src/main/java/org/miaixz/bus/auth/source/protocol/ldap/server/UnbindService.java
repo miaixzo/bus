@@ -69,26 +69,6 @@ public class UnbindService {
     }
 
     /**
-     * Determines whether an unsupported critical control suppresses store execution.
-     *
-     * @param message complete request message
-     * @return whether the request must be ignored without a response
-     */
-    private static boolean hasCriticalControl(final LdapMessage message) {
-        return message.controls().stream().anyMatch(control -> control.criticality());
-    }
-
-    /**
-     * Creates a safe operational failure without protocol payload data.
-     *
-     * @param description fixed non-sensitive description
-     * @return closed operational failure
-     */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
      * Releases external connection state and never produces an LDAP response message.
      *
      * @param message complete Unbind request message
@@ -125,6 +105,26 @@ public class UnbindService {
         return stage.handle(
                 (outcome, thrown) -> thrown == null && outcome != null ? outcome
                         : Outcome.failed(failure("LDAP Unbind directory store failed")));
+    }
+
+    /**
+     * Creates a safe operational failure without protocol payload data.
+     *
+     * @param description fixed non-sensitive description
+     * @return closed operational failure
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Determines whether an unsupported critical control suppresses store execution.
+     *
+     * @param message complete request message
+     * @return whether the request must be ignored without a response
+     */
+    private static boolean hasCriticalControl(final LdapMessage message) {
+        return message.controls().stream().anyMatch(control -> control.criticality());
     }
 
 }

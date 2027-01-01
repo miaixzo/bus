@@ -95,31 +95,6 @@ public class TolerantMap<K, V> extends MapWrapper<K, V> {
     }
 
     /**
-     * Creates a new {@code TolerantMap} that wraps the given map and provides a default value.
-     *
-     * @param <K>          The type of keys.
-     * @param <V>          The type of values.
-     * @param map          The underlying {@link Map} to wrap.
-     * @param defaultValue The value to return for non-existent keys.
-     * @return A new {@code TolerantMap} instance.
-     */
-    public static <K, V> TolerantMap<K, V> of(final Map<K, V> map, final V defaultValue) {
-        return new TolerantMap<>(map, defaultValue);
-    }
-
-    /**
-     * Returns the value for the specified key. If the key is not found, it returns the predefined default value instead
-     * of {@code null}.
-     *
-     * @param key The key whose associated value is to be returned.
-     * @return The value associated with the key, or the default value if the key is not present.
-     */
-    @Override
-    public V get(final Object key) {
-        return getOrDefault(key, defaultValue);
-    }
-
-    /**
      * Compares this {@code TolerantMap} with another object for equality. The result is {@code true} if and only if the
      * argument is also a {@code TolerantMap} with an equal underlying map and an equal default value.
      *
@@ -142,6 +117,18 @@ public class TolerantMap<K, V> extends MapWrapper<K, V> {
     }
 
     /**
+     * Returns the value for the specified key. If the key is not found, it returns the predefined default value instead
+     * of {@code null}.
+     *
+     * @param key The key whose associated value is to be returned.
+     * @return The value associated with the key, or the default value if the key is not present.
+     */
+    @Override
+    public V get(final Object key) {
+        return getOrDefault(key, defaultValue);
+    }
+
+    /**
      * Returns the hash code for this map. The hash code is derived from the underlying map and the default value.
      *
      * @return The hash code for this map.
@@ -159,6 +146,19 @@ public class TolerantMap<K, V> extends MapWrapper<K, V> {
     @Override
     public String toString() {
         return "TolerantMap{" + "map=" + getRaw() + ", defaultValue=" + defaultValue + Symbol.C_BRACE_RIGHT;
+    }
+
+    /**
+     * Creates a new {@code TolerantMap} that wraps the given map and provides a default value.
+     *
+     * @param <K>          The type of keys.
+     * @param <V>          The type of values.
+     * @param map          The underlying {@link Map} to wrap.
+     * @param defaultValue The value to return for non-existent keys.
+     * @return A new {@code TolerantMap} instance.
+     */
+    public static <K, V> TolerantMap<K, V> of(final Map<K, V> map, final V defaultValue) {
+        return new TolerantMap<>(map, defaultValue);
     }
 
 }

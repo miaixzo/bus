@@ -336,46 +336,6 @@ public class DnsQuery {
     }
 
     /**
-     * Validates a DNS opcode.
-     *
-     * @param value opcode value
-     * @return validated opcode
-     */
-    private static int validateOpcode(final int value) {
-        if (value < 0 || value > 0x0f) {
-            throw new ValidateException("DNS opcode must be a 4-bit value");
-        }
-        return value;
-    }
-
-    /**
-     * Returns the transaction identifier.
-     *
-     * @return unsigned 16-bit query identifier
-     */
-    public int id() {
-        return id;
-    }
-
-    /**
-     * Returns the DNS opcode.
-     *
-     * @return DNS opcode
-     */
-    public int opcode() {
-        return opcode;
-    }
-
-    /**
-     * Returns whether recursion was requested.
-     *
-     * @return true when the RD flag is set
-     */
-    public boolean recursionDesired() {
-        return recursionDesired;
-    }
-
-    /**
      * Returns whether DNSSEC validation checking was disabled by the client.
      *
      * @return true when the CD flag is set
@@ -385,12 +345,21 @@ public class DnsQuery {
     }
 
     /**
-     * Returns the decoded question.
+     * Returns the EDNS Client Subnet value.
      *
-     * @return DNS question
+     * @return EDNS Client Subnet value, or {@code null} when absent
      */
-    public DnsQuestion question() {
-        return question;
+    public DnsClientSubnet clientSubnet() {
+        return clientSubnet;
+    }
+
+    /**
+     * Returns whether the EDNS DNSSEC OK flag was set.
+     *
+     * @return true when the DO bit was set
+     */
+    public boolean dnssecOk() {
+        return dnssecOk;
     }
 
     /**
@@ -412,21 +381,48 @@ public class DnsQuery {
     }
 
     /**
-     * Returns whether the EDNS DNSSEC OK flag was set.
+     * Returns the transaction identifier.
      *
-     * @return true when the DO bit was set
+     * @return unsigned 16-bit query identifier
      */
-    public boolean dnssecOk() {
-        return dnssecOk;
+    public int id() {
+        return id;
     }
 
     /**
-     * Returns the EDNS Client Subnet value.
+     * Returns the IXFR base SOA serial supplied by the client.
      *
-     * @return EDNS Client Subnet value, or {@code null} when absent
+     * @return IXFR base serial, or {@code null} when the query did not include one
      */
-    public DnsClientSubnet clientSubnet() {
-        return clientSubnet;
+    public Long ixfrSerial() {
+        return ixfrSerial;
+    }
+
+    /**
+     * Returns the DNS opcode.
+     *
+     * @return DNS opcode
+     */
+    public int opcode() {
+        return opcode;
+    }
+
+    /**
+     * Returns the decoded question.
+     *
+     * @return DNS question
+     */
+    public DnsQuestion question() {
+        return question;
+    }
+
+    /**
+     * Returns whether recursion was requested.
+     *
+     * @return true when the RD flag is set
+     */
+    public boolean recursionDesired() {
+        return recursionDesired;
     }
 
     /**
@@ -448,21 +444,25 @@ public class DnsQuery {
     }
 
     /**
-     * Returns the IXFR base SOA serial supplied by the client.
-     *
-     * @return IXFR base serial, or {@code null} when the query did not include one
-     */
-    public Long ixfrSerial() {
-        return ixfrSerial;
-    }
-
-    /**
      * Returns the structured Dynamic Update command.
      *
      * @return update command, or {@code null} when the query is not UPDATE
      */
     public DnsUpdateCommand updateCommand() {
         return updateCommand;
+    }
+
+    /**
+     * Validates a DNS opcode.
+     *
+     * @param value opcode value
+     * @return validated opcode
+     */
+    private static int validateOpcode(final int value) {
+        if (value < 0 || value > 0x0f) {
+            throw new ValidateException("DNS opcode must be a 4-bit value");
+        }
+        return value;
     }
 
 }

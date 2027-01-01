@@ -49,6 +49,7 @@ import org.miaixz.bus.core.lang.annotation.Writables;
 import org.miaixz.bus.core.lang.exception.BeanException;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.mutable.MutableEntry;
+import org.miaixz.bus.core.lang.reflect.creator.BuilderCreator;
 
 /**
  * Reads, writes, and converts bean properties.
@@ -65,311 +66,6 @@ public class BeanKit {
      */
     public BeanKit() {
         // No initialization required.
-    }
-
-    /**
-     * Creates a Bean through its no-argument constructor.
-     *
-     * @param <T>       The Bean type.
-     * @param beanClass The Bean class.
-     * @return A new Bean instance.
-     * @throws InternalException If the Bean cannot be instantiated.
-     */
-    public static <T> T createBean(final Class<T> beanClass) throws InternalException {
-        return ReflectKit.newInstance(beanClass);
-    }
-
-    /**
-     * Creates a dynamic Bean.
-     *
-     * @param bean A regular Bean or a Map.
-     * @return A {@link DynaBean} instance.
-     */
-    public static DynaBean createDynaBean(final Object bean) {
-        return DynaBean.of(bean);
-    }
-
-    /**
-     * Finds a type converter {@link PropertyEditor}.
-     *
-     * @param type The target type that needs to be converted.
-     * @return A {@link PropertyEditor} instance.
-     */
-    public static PropertyEditor findEditor(final Class<?> type) {
-        return PropertyEditorManager.findEditor(type);
-    }
-
-    /**
-     * Retrieves {@link BeanDesc} Bean description information.
-     *
-     * @param clazz The Bean class.
-     * @return A {@link BeanDesc} instance.
-     */
-    public static BeanDesc getBeanDesc(final Class<?> clazz) {
-        return BeanDescFactory.getBeanDesc(clazz);
-    }
-
-    /**
-     * Iterates through the properties of a Bean.
-     *
-     * @param clazz  The Bean class.
-     * @param action The consumer to process each property description.
-     */
-    public static void descForEach(final Class<?> clazz, final ConsumerX<? super PropDesc> action) {
-        getBeanDesc(clazz).getProps().forEach(action);
-    }
-
-    /**
-     * Retrieves an array of Bean field descriptions.
-     *
-     * @param clazz The Bean class.
-     * @return An array of field descriptions.
-     * @throws BeanException If an error occurs while getting properties.
-     */
-    public static PropertyDescriptor[] getPropertyDescriptors(final Class<?> clazz) throws BeanException {
-        final BeanInfo beanInfo;
-        try {
-            beanInfo = Introspector.getBeanInfo(clazz);
-        } catch (final IntrospectionException e) {
-            throw new BeanException(e);
-        }
-        return ArrayKit.filter(beanInfo.getPropertyDescriptors(), t -> {
-            // Filter out the getClass method
-            return !"class".equals(t.getName());
-        });
-    }
-
-    /**
-     * Retrieves a map of field names to field descriptions. The result is cached in {@link BeanCache}.
-     *
-     * @param clazz      The Bean class.
-     * @param ignoreCase Whether to ignore case for field names.
-     * @return A map of field names to field descriptions.
-     * @throws BeanException If an error occurs while getting properties.
-     */
-    public static Map<String, PropertyDescriptor> getPropertyDescriptorMap(
-            final Class<?> clazz,
-            final boolean ignoreCase) throws BeanException {
-        return BeanCache.INSTANCE
-                .getPropertyDescriptorMap(clazz, ignoreCase, () -> internalGetPropertyDescriptorMap(clazz, ignoreCase));
-    }
-
-    /**
-     * Retrieves a map of field names to field descriptions. Internal use, directly gets PropertyDescriptor of the Bean
-     * class.
-     *
-     * @param clazz      The Bean class.
-     * @param ignoreCase Whether to ignore case for field names.
-     * @return A map of field names to field descriptions.
-     * @throws BeanException If an error occurs while getting properties.
-     */
-    private static Map<String, PropertyDescriptor> internalGetPropertyDescriptorMap(
-            final Class<?> clazz,
-            final boolean ignoreCase) throws BeanException {
-        final PropertyDescriptor[] propertyDescriptors = getPropertyDescriptors(clazz);
-        final Map<String, PropertyDescriptor> map = ignoreCase
-                ? new CaseInsensitiveMap<>(propertyDescriptors.length, 1f)
-                : new HashMap<>(propertyDescriptors.length, 1);
-
-        for (final PropertyDescriptor propertyDescriptor : propertyDescriptors) {
-            map.put(propertyDescriptor.getName(), propertyDescriptor);
-        }
-        return map;
-    }
-
-    /**
-     * Retrieves the property descriptor for a Bean class, case-sensitive.
-     *
-     * @param clazz     The Bean class.
-     * @param fieldName The field name.
-     * @return The PropertyDescriptor, or {@code null} if not found.
-     * @throws BeanException If an error occurs while getting properties.
-     */
-    public static PropertyDescriptor getPropertyDescriptor(final Class<?> clazz, final String fieldName)
-            throws BeanException {
-        return getPropertyDescriptor(clazz, fieldName, false);
-    }
-
-    /**
-     * Retrieves the property descriptor for a Bean class.
-     *
-     * @param clazz      The Bean class.
-     * @param fieldName  The field name.
-     * @param ignoreCase Whether to ignore case for field names.
-     * @return The PropertyDescriptor, or {@code null} if not found.
-     * @throws BeanException If an error occurs while getting properties.
-     */
-    public static PropertyDescriptor getPropertyDescriptor(
-            final Class<?> clazz,
-            final String fieldName,
-            final boolean ignoreCase) throws BeanException {
-        final Map<String, PropertyDescriptor> map = getPropertyDescriptorMap(clazz, ignoreCase);
-        return (null == map) ? null : map.get(fieldName);
-    }
-
-    /**
-     * Retrieves the field value directly via reflection, without invoking getter methods. Supports Map types, where
-     * {@code fieldNameOrIndex} is the key.
-     * <ul>
-     * <li>Map: {@code fieldNameOrIndex} should be the key to get the corresponding value.</li>
-     * <li>Collection: If {@code fieldNameOrIndex} is a number, returns the value at that index. If not a number,
-     * iterates the collection and returns the value of the sub-bean's corresponding name.</li>
-     * <li>Array: If {@code fieldNameOrIndex} is a number, returns the value at that index. If not a number, iterates
-     * the array and returns the value of the sub-bean's corresponding name.</li>
-     * </ul>
-     *
-     * @param bean             The Bean object.
-     * @param fieldNameOrIndex The field name or index (supports negative numbers).
-     * @return The field value.
-     */
-    public static Object getFieldValue(final Object bean, final String fieldNameOrIndex) {
-        if (null == bean || null == fieldNameOrIndex) {
-            return null;
-        }
-
-        if (bean instanceof Map) {
-            return ((Map<?, ?>) bean).get(fieldNameOrIndex);
-        } else if (bean instanceof Collection) {
-            try {
-                return CollKit.get((Collection<?>) bean, Integer.parseInt(fieldNameOrIndex));
-            } catch (final NumberFormatException e) {
-                // Not a number
-                return CollKit.map((Collection<?>) bean, (beanEle) -> getFieldValue(beanEle, fieldNameOrIndex), false);
-            }
-        } else if (ArrayKit.isArray(bean)) {
-            try {
-                return ArrayKit.get(bean, Integer.parseInt(fieldNameOrIndex));
-            } catch (final NumberFormatException e) {
-                // Not a number
-                return ArrayKit.map(bean, Object.class, (beanEle) -> getFieldValue(beanEle, fieldNameOrIndex));
-            }
-        } else {// Regular Bean object
-            return FieldKit.getFieldValue(bean, fieldNameOrIndex);
-        }
-    }
-
-    /**
-     * Retrieves the property value from a Bean.
-     *
-     * @param <T>        The type of the property value.
-     * @param bean       The Bean object, supports Map, List, Collection, Array.
-     * @param expression The expression, e.g., "person.friend[5].name".
-     * @return The Bean property value. Returns {@code null} if bean is {@code null} or expression is empty.
-     * @see BeanPath#getValue(Object)
-     */
-    public static <T> T getProperty(final Object bean, final String expression) {
-        if (null == bean || StringKit.isBlank(expression)) {
-            return null;
-        }
-
-        // First try to get the property directly
-        if (bean instanceof Map<?, ?> map) {
-            if (map.containsKey(expression)) {
-                return (T) map.get(expression);
-            }
-        }
-        return (T) BeanPath.of(expression).getValue(bean);
-    }
-
-    /**
-     * Sets the property value in a Bean.
-     *
-     * @param bean       The Bean object, supports Map, List, Collection, Array.
-     * @param expression The expression, e.g., "person.friend[5].name".
-     * @param value      The property value.
-     * @see BeanPath#setValue(Object, Object)
-     */
-    public static void setProperty(final Object bean, final String expression, final Object value) {
-        BeanPath.of(expression).setValue(bean, value);
-    }
-
-    /**
-     * Converts an object or Map to a Bean.
-     *
-     * @param <T>    The type of the Bean to convert to.
-     * @param source The Bean object or Map.
-     * @param clazz  The target Bean type.
-     * @return The Bean object.
-     */
-    public static <T> T toBean(final Object source, final Class<T> clazz) {
-        return toBean(source, clazz, null);
-    }
-
-    /**
-     * Converts an object or Map to a Bean.
-     *
-     * @param <T>     The type of the Bean to convert to.
-     * @param source  The Bean object or Map.
-     * @param clazz   The target Bean type.
-     * @param options Property copy options.
-     * @return The Bean object.
-     */
-    public static <T> T toBean(final Object source, final Class<T> clazz, final CopyOptions options) {
-        return toBean(source, () -> ReflectKit.newInstanceIfPossible(clazz), options);
-    }
-
-    /**
-     * Converts an object or Map to a Bean.
-     *
-     * @param <T>            The type of the Bean to convert to.
-     * @param source         The Bean object, Map, or {@link ValueProvider}.
-     * @param targetSupplier The supplier for creating the target Bean.
-     * @param options        Property copy options.
-     * @return The Bean object.
-     */
-    public static <T> T toBean(final Object source, final SupplierX<T> targetSupplier, final CopyOptions options) {
-        if (null == source || null == targetSupplier) {
-            return null;
-        }
-        final T target = targetSupplier.get();
-        copyProperties(source, target, options);
-        return target;
-    }
-
-    /**
-     * Core method for filling a Bean.
-     *
-     * @param <T>           The Bean type.
-     * @param bean          The Bean instance.
-     * @param valueProvider The value provider.
-     * @param copyOptions   Copy options, see {@link CopyOptions}.
-     * @return The filled Bean.
-     */
-    public static <T> T fillBean(
-            final T bean,
-            final ValueProvider<String> valueProvider,
-            final CopyOptions copyOptions) {
-        if (null == valueProvider) {
-            return bean;
-        }
-
-        return BeanCopier.of(valueProvider, bean, copyOptions).copy();
-    }
-
-    /**
-     * Fills a Bean object with values from a Map.
-     *
-     * @param <T>         The Bean type.
-     * @param map         The Map.
-     * @param bean        The Bean instance.
-     * @param copyOptions Property copy options {@link CopyOptions}.
-     * @return The filled Bean.
-     */
-    public static <T> T fillBeanWithMap(final Map<?, ?> map, final T bean, final CopyOptions copyOptions) {
-        if (MapKit.isEmpty(map)) {
-            return bean;
-        }
-        return copyProperties(map, bean, copyOptions);
-    }
-
-    /**
-     * Wraps a Bean into a Map form.
-     *
-     * @param bean The Bean instance.
-     * @return A {@link BeanMap} instance.
-     */
-    public static Map<String, Object> toBeanMap(final Object bean) {
-        return BeanMap.of(bean);
     }
 
     /**
@@ -533,6 +229,30 @@ public class BeanKit {
     }
 
     /**
+     * Checks a Bean. Iterates through the fields of the Bean and asserts them. If the assertion for a field is
+     * {@code true}, returns {@code true} and stops checking subsequent fields. If the assertion for a field is
+     * {@code false}, continues checking subsequent fields.
+     *
+     * @param bean      The Bean instance.
+     * @param predicate The predicate to apply to each field.
+     * @return {@code true} if any field triggers the predicate to be true, {@code false} otherwise.
+     */
+    public static boolean checkBean(final Object bean, final PredicateX<Field> predicate) {
+        if (null == bean) {
+            return true;
+        }
+        for (final Field field : FieldKit.getFields(bean.getClass())) {
+            if (ModifierKit.isStatic(field)) {
+                continue;
+            }
+            if (predicate.test(field)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Creates a corresponding Class object based on the Bean object's properties, ignoring certain properties.
      *
      * @param <T>              The object type.
@@ -649,22 +369,36 @@ public class BeanKit {
     }
 
     /**
-     * Checks if the given Bean's class name matches the specified class name string. If {@code isSimple} is
-     * {@code true}, only the class name is matched, ignoring the package name. For example: "org.miaixz.TestEntity"
-     * matches "TestEntity". If {@code isSimple} is {@code false}, the full class name including package is matched. For
-     * example: "org.miaixz.TestEntity" matches "org.miaixz.TestEntity".
+     * Creates a Bean through its discovered Builder or no-argument constructor.
      *
-     * @param bean          The Bean instance.
-     * @param beanClassName The class name of the Bean.
-     * @param isSimple      Whether to match only the class name and ignore the package name.
-     * @return {@code true} if the class name matches, {@code false} otherwise.
+     * @param <T>       The Bean type.
+     * @param beanClass The Bean class.
+     * @return A new Bean instance.
+     * @throws InternalException If the Bean cannot be instantiated.
      */
-    public static boolean isMatchName(final Object bean, final String beanClassName, final boolean isSimple) {
-        if (null == bean || StringKit.isBlank(beanClassName)) {
-            return false;
-        }
-        return ClassKit.getClassName(bean, isSimple)
-                .equals(isSimple ? StringKit.upperFirst(beanClassName) : beanClassName);
+    public static <T> T createBean(final Class<T> beanClass) throws InternalException {
+        var factory = BuilderCreator.find(beanClass);
+        return factory == null ? ReflectKit.newInstance(beanClass) : factory.get();
+    }
+
+    /**
+     * Creates a dynamic Bean.
+     *
+     * @param bean A regular Bean or a Map.
+     * @return A {@link DynaBean} instance.
+     */
+    public static DynaBean createDynaBean(final Object bean) {
+        return DynaBean.of(bean);
+    }
+
+    /**
+     * Iterates through the properties of a Bean.
+     *
+     * @param clazz  The Bean class.
+     * @param action The consumer to process each property description.
+     */
+    public static void descForEach(final Class<?> clazz, final ConsumerX<? super PropDesc> action) {
+        getBeanDesc(clazz).getProps().forEach(action);
     }
 
     /**
@@ -692,34 +426,307 @@ public class BeanKit {
     }
 
     /**
-     * Trims String fields in a Bean. This method directly modifies the passed Bean. Typically, when a bean is used to
-     * bind input from a page, user input may have leading/trailing spaces, which usually need to be removed before
-     * saving to the database.
+     * Core method for filling a Bean.
+     *
+     * @param <T>           The Bean type.
+     * @param bean          The Bean instance.
+     * @param valueProvider The value provider.
+     * @param copyOptions   Copy options, see {@link CopyOptions}.
+     * @return The filled Bean.
+     */
+    public static <T> T fillBean(
+            final T bean,
+            final ValueProvider<String> valueProvider,
+            final CopyOptions copyOptions) {
+        if (null == valueProvider) {
+            return bean;
+        }
+
+        return BeanCopier.of(valueProvider, bean, copyOptions).copy();
+    }
+
+    /**
+     * Fills a Bean object with values from a Map.
      *
      * @param <T>         The Bean type.
-     * @param bean        The Bean object.
-     * @param ignoreField A list of field names (case-insensitive) to ignore during trimming.
-     * @return The processed Bean object.
+     * @param map         The Map.
+     * @param bean        The Bean instance.
+     * @param copyOptions Property copy options {@link CopyOptions}.
+     * @return The filled Bean.
      */
-    public static <T> T trimStringField(final T bean, final String... ignoreField) {
-        return edit(bean, (field) -> {
-            if (ignoreField != null && ArrayKit.containsIgnoreCase(ignoreField, field.getName())) {
-                // Do not process ignored fields
-                return field;
+    public static <T> T fillBeanWithMap(final Map<?, ?> map, final T bean, final CopyOptions copyOptions) {
+        if (MapKit.isEmpty(map)) {
+            return bean;
+        }
+        return copyProperties(map, bean, copyOptions);
+    }
+
+    /**
+     * Finds a type converter {@link PropertyEditor}.
+     *
+     * @param type The target type that needs to be converted.
+     * @return A {@link PropertyEditor} instance.
+     */
+    public static PropertyEditor findEditor(final Class<?> type) {
+        return PropertyEditorManager.findEditor(type);
+    }
+
+    /**
+     * Retrieves {@link BeanDesc} Bean description information.
+     *
+     * @param clazz The Bean class.
+     * @return A {@link BeanDesc} instance.
+     */
+    public static BeanDesc getBeanDesc(final Class<?> clazz) {
+        return BeanDescFactory.getBeanDesc(clazz);
+    }
+
+    /**
+     * Retrieves the field name corresponding to a Getter or Setter method name. The rules are as follows:
+     * <ul>
+     * <li>getXxxx gets xxxx, e.g., getName gets name.</li>
+     * <li>setXxxx gets xxxx, e.g., setName gets name.</li>
+     * <li>isXxxx gets xxxx, e.g., isName gets name.</li>
+     * <li>Other method names that do not satisfy the rules throw {@link IllegalArgumentException}.</li>
+     * </ul>
+     *
+     * @param getterOrSetterName The Getter or Setter method name.
+     * @return The field name.
+     * @throws IllegalArgumentException If it is not a Getter or Setter method.
+     */
+    public static String getFieldName(final String getterOrSetterName) {
+        if (getterOrSetterName.startsWith("get") || getterOrSetterName.startsWith("set")) {
+            return StringKit.removePreAndLowerFirst(getterOrSetterName, 3);
+        } else if (getterOrSetterName.startsWith("is")) {
+            return StringKit.removePreAndLowerFirst(getterOrSetterName, 2);
+        } else {
+            throw new IllegalArgumentException("Invalid Getter or Setter name: " + getterOrSetterName);
+        }
+    }
+
+    /**
+     * Retrieves the field value directly via reflection, without invoking getter methods. Supports Map types, where
+     * {@code fieldNameOrIndex} is the key.
+     * <ul>
+     * <li>Map: {@code fieldNameOrIndex} should be the key to get the corresponding value.</li>
+     * <li>Collection: If {@code fieldNameOrIndex} is a number, returns the value at that index. If not a number,
+     * iterates the collection and returns the value of the sub-bean's corresponding name.</li>
+     * <li>Array: If {@code fieldNameOrIndex} is a number, returns the value at that index. If not a number, iterates
+     * the array and returns the value of the sub-bean's corresponding name.</li>
+     * </ul>
+     *
+     * @param bean             The Bean object.
+     * @param fieldNameOrIndex The field name or index (supports negative numbers).
+     * @return The field value.
+     */
+    public static Object getFieldValue(final Object bean, final String fieldNameOrIndex) {
+        if (null == bean || null == fieldNameOrIndex) {
+            return null;
+        }
+
+        if (bean instanceof Map) {
+            return ((Map<?, ?>) bean).get(fieldNameOrIndex);
+        } else if (bean instanceof Collection) {
+            try {
+                return CollKit.get((Collection<?>) bean, Integer.parseInt(fieldNameOrIndex));
+            } catch (final NumberFormatException e) {
+                // Not a number
+                return CollKit.map((Collection<?>) bean, (beanEle) -> getFieldValue(beanEle, fieldNameOrIndex), false);
             }
-            if (String.class.equals(field.getType())) {
-                // Only process String fields
-                final String val = (String) FieldKit.getFieldValue(bean, field);
-                if (null != val) {
-                    final String trimVal = StringKit.trim(val);
-                    if (!val.equals(trimVal)) {
-                        // Only process if field value is not null and has leading/trailing spaces
-                        FieldKit.setFieldValue(bean, field, trimVal);
+        } else if (ArrayKit.isArray(bean)) {
+            try {
+                return ArrayKit.get(bean, Integer.parseInt(fieldNameOrIndex));
+            } catch (final NumberFormatException e) {
+                // Not a number
+                return ArrayKit.map(bean, Object.class, (beanEle) -> getFieldValue(beanEle, fieldNameOrIndex));
+            }
+        } else {// Regular Bean object
+            return FieldKit.getFieldValue(bean, fieldNameOrIndex);
+        }
+    }
+
+    /**
+     * Retrieves the property value from a Bean.
+     *
+     * @param <T>        The type of the property value.
+     * @param bean       The Bean object, supports Map, List, Collection, Array.
+     * @param expression The expression, e.g., "person.friend[5].name".
+     * @return The Bean property value. Returns {@code null} if bean is {@code null} or expression is empty.
+     * @see BeanPath#getValue(Object)
+     */
+    public static <T> T getProperty(final Object bean, final String expression) {
+        if (null == bean || StringKit.isBlank(expression)) {
+            return null;
+        }
+
+        // First try to get the property directly
+        if (bean instanceof Map<?, ?> map) {
+            if (map.containsKey(expression)) {
+                return (T) map.get(expression);
+            }
+        }
+        return (T) BeanPath.of(expression).getValue(bean);
+    }
+
+    /**
+     * Retrieves the property descriptor for a Bean class, case-sensitive.
+     *
+     * @param clazz     The Bean class.
+     * @param fieldName The field name.
+     * @return The PropertyDescriptor, or {@code null} if not found.
+     * @throws BeanException If an error occurs while getting properties.
+     */
+    public static PropertyDescriptor getPropertyDescriptor(final Class<?> clazz, final String fieldName)
+            throws BeanException {
+        return getPropertyDescriptor(clazz, fieldName, false);
+    }
+
+    /**
+     * Retrieves the property descriptor for a Bean class.
+     *
+     * @param clazz      The Bean class.
+     * @param fieldName  The field name.
+     * @param ignoreCase Whether to ignore case for field names.
+     * @return The PropertyDescriptor, or {@code null} if not found.
+     * @throws BeanException If an error occurs while getting properties.
+     */
+    public static PropertyDescriptor getPropertyDescriptor(
+            final Class<?> clazz,
+            final String fieldName,
+            final boolean ignoreCase) throws BeanException {
+        final Map<String, PropertyDescriptor> map = getPropertyDescriptorMap(clazz, ignoreCase);
+        return (null == map) ? null : map.get(fieldName);
+    }
+
+    /**
+     * Retrieves a map of field names to field descriptions. The result is cached in {@link BeanCache}.
+     *
+     * @param clazz      The Bean class.
+     * @param ignoreCase Whether to ignore case for field names.
+     * @return A map of field names to field descriptions.
+     * @throws BeanException If an error occurs while getting properties.
+     */
+    public static Map<String, PropertyDescriptor> getPropertyDescriptorMap(
+            final Class<?> clazz,
+            final boolean ignoreCase) throws BeanException {
+        return BeanCache.INSTANCE
+                .getPropertyDescriptorMap(clazz, ignoreCase, () -> internalGetPropertyDescriptorMap(clazz, ignoreCase));
+    }
+
+    /**
+     * Retrieves an array of Bean field descriptions.
+     *
+     * @param clazz The Bean class.
+     * @return An array of field descriptions.
+     * @throws BeanException If an error occurs while getting properties.
+     */
+    public static PropertyDescriptor[] getPropertyDescriptors(final Class<?> clazz) throws BeanException {
+        final BeanInfo beanInfo;
+        try {
+            beanInfo = Introspector.getBeanInfo(clazz);
+        } catch (final IntrospectionException e) {
+            throw new BeanException(e);
+        }
+        return ArrayKit.filter(beanInfo.getPropertyDescriptors(), t -> {
+            // Filter out the getClass method
+            return !"class".equals(t.getName());
+        });
+    }
+
+    /**
+     * Checks if the Bean contains properties with {@code null} values, or if a {@link CharSequence} field is empty
+     * (null or ""). Returns {@code true} if the Bean itself is {@code null}.
+     *
+     * @param bean             The Bean object.
+     * @param ignoreFieldNames Field names to ignore during check.
+     * @return {@code true} if it contains {@code null} or empty properties, {@code false} otherwise.
+     */
+    public static boolean hasEmptyField(final Object bean, final String... ignoreFieldNames) {
+        return checkBean(
+                bean,
+                field -> (!ArrayKit.contains(ignoreFieldNames, field.getName()))
+                        && ObjectKit.isEmptyIfString(FieldKit.getFieldValue(bean, field)));
+    }
+
+    /**
+     * Checks if there is a getXXX or isXXX method.
+     *
+     * @param clazz The class to test.
+     * @return {@code true} if a getXXX or isXXX method exists, {@code false} otherwise.
+     */
+    public static boolean hasGetter(final Class<?> clazz) {
+        if (ClassKit.isNormalClass(clazz)) {
+            for (final Method method : clazz.getMethods()) {
+                if (method.getParameterCount() == 0) {
+                    final String name = method.getName();
+                    if (name.startsWith("get") || name.startsWith("is")) {
+                        if (!"getClass".equals(name)) {
+                            return true;
+                        }
                     }
                 }
             }
-            return field;
-        });
+        }
+        return false;
+    }
+
+    /**
+     * Checks if the Bean contains properties with {@code null} values. Returns {@code true} if the Bean itself is
+     * {@code null}.
+     *
+     * @param bean             The Bean object.
+     * @param ignoreFieldNames Field names to ignore during check.
+     * @return {@code true} if it contains {@code null} properties, {@code false} otherwise.
+     */
+    public static boolean hasNullField(final Object bean, final String... ignoreFieldNames) {
+        return checkBean(
+                bean,
+                field -> (!ArrayKit.contains(ignoreFieldNames, field.getName()))
+                        && null == FieldKit.getFieldValue(bean, field));
+    }
+
+    /**
+     * Checks if the specified class has public fields (excluding static fields).
+     *
+     * @param clazz The class to test.
+     * @return {@code true} if public fields exist, {@code false} otherwise.
+     */
+    public static boolean hasPublicField(final Class<?> clazz) {
+        if (ClassKit.isNormalClass(clazz)) {
+            for (final Field field : clazz.getFields()) {
+                if (ModifierKit.isPublic(field) && !ModifierKit.isStatic(field)) {
+                    // Non-static public fields
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks if there is a Setter method. Determines if there is a setXXX method with only one parameter.
+     *
+     * @param clazz The class to test.
+     * @return {@code true} if a Setter method exists, {@code false} otherwise.
+     */
+    public static boolean hasSetter(final Class<?> clazz) {
+        if (null == clazz) {
+            return false;
+        }
+        // Exclude predefined classes that define setXXX
+        if (Dictionary.class == clazz) {
+            return false;
+        }
+
+        if (ClassKit.isNormalClass(clazz)) {
+            for (final Method method : clazz.getMethods()) {
+                if (method.getParameterCount() == 1 && method.getName().startsWith("set")) {
+                    // A standard JavaBean is considered to have a standard setXXX method
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -733,6 +740,25 @@ public class BeanKit {
     public static boolean isEmpty(final Object bean, final String... ignoreFieldNames) {
         // Does not contain non-null fields
         return !isNotEmpty(bean, ignoreFieldNames);
+    }
+
+    /**
+     * Checks if the given Bean's class name matches the specified class name string. If {@code isSimple} is
+     * {@code true}, only the class name is matched, ignoring the package name. For example: "org.miaixz.TestEntity"
+     * matches "TestEntity". If {@code isSimple} is {@code false}, the full class name including package is matched. For
+     * example: "org.miaixz.TestEntity" matches "org.miaixz.TestEntity".
+     *
+     * @param bean          The Bean instance.
+     * @param beanClassName The class name of the Bean.
+     * @param isSimple      Whether to match only the class name and ignore the package name.
+     * @return {@code true} if the class name matches, {@code false} otherwise.
+     */
+    public static boolean isMatchName(final Object bean, final String beanClassName, final boolean isSimple) {
+        if (null == bean || StringKit.isBlank(beanClassName)) {
+            return false;
+        }
+        return ClassKit.getClassName(bean, isSimple)
+                .equals(isSimple ? StringKit.upperFirst(beanClassName) : beanClassName);
     }
 
     /**
@@ -815,146 +841,122 @@ public class BeanKit {
     }
 
     /**
-     * Checks if there is a Setter method. Determines if there is a setXXX method with only one parameter.
+     * Sets the property value in a Bean.
      *
-     * @param clazz The class to test.
-     * @return {@code true} if a Setter method exists, {@code false} otherwise.
+     * @param bean       The Bean object, supports Map, List, Collection, Array.
+     * @param expression The expression, e.g., "person.friend[5].name".
+     * @param value      The property value.
+     * @see BeanPath#setValue(Object, Object)
      */
-    public static boolean hasSetter(final Class<?> clazz) {
-        if (null == clazz) {
-            return false;
-        }
-        // Exclude predefined classes that define setXXX
-        if (Dictionary.class == clazz) {
-            return false;
-        }
-
-        if (ClassKit.isNormalClass(clazz)) {
-            for (final Method method : clazz.getMethods()) {
-                if (method.getParameterCount() == 1 && method.getName().startsWith("set")) {
-                    // A standard JavaBean is considered to have a standard setXXX method
-                    return true;
-                }
-            }
-        }
-        return false;
+    public static void setProperty(final Object bean, final String expression, final Object value) {
+        BeanPath.of(expression).setValue(bean, value);
     }
 
     /**
-     * Checks if there is a getXXX or isXXX method.
+     * Converts an object or Map to a Bean.
      *
-     * @param clazz The class to test.
-     * @return {@code true} if a getXXX or isXXX method exists, {@code false} otherwise.
+     * @param <T>    The type of the Bean to convert to.
+     * @param source The Bean object or Map.
+     * @param clazz  The target Bean type.
+     * @return The Bean object.
      */
-    public static boolean hasGetter(final Class<?> clazz) {
-        if (ClassKit.isNormalClass(clazz)) {
-            for (final Method method : clazz.getMethods()) {
-                if (method.getParameterCount() == 0) {
-                    final String name = method.getName();
-                    if (name.startsWith("get") || name.startsWith("is")) {
-                        if (!"getClass".equals(name)) {
-                            return true;
-                        }
+    public static <T> T toBean(final Object source, final Class<T> clazz) {
+        return toBean(source, clazz, null);
+    }
+
+    /**
+     * Converts an object or Map to a Bean.
+     *
+     * @param <T>     The type of the Bean to convert to.
+     * @param source  The Bean object or Map.
+     * @param clazz   The target Bean type.
+     * @param options Property copy options.
+     * @return The Bean object.
+     */
+    public static <T> T toBean(final Object source, final Class<T> clazz, final CopyOptions options) {
+        return toBean(source, () -> ReflectKit.newInstanceIfPossible(clazz), options);
+    }
+
+    /**
+     * Converts an object or Map to a Bean.
+     *
+     * @param <T>            The type of the Bean to convert to.
+     * @param source         The Bean object, Map, or {@link ValueProvider}.
+     * @param targetSupplier The supplier for creating the target Bean.
+     * @param options        Property copy options.
+     * @return The Bean object.
+     */
+    public static <T> T toBean(final Object source, final SupplierX<T> targetSupplier, final CopyOptions options) {
+        if (null == source || null == targetSupplier) {
+            return null;
+        }
+        final T target = targetSupplier.get();
+        copyProperties(source, target, options);
+        return target;
+    }
+
+    /**
+     * Wraps a Bean into a Map form.
+     *
+     * @param bean The Bean instance.
+     * @return A {@link BeanMap} instance.
+     */
+    public static Map<String, Object> toBeanMap(final Object bean) {
+        return BeanMap.of(bean);
+    }
+
+    /**
+     * Trims String fields in a Bean. This method directly modifies the passed Bean. Typically, when a bean is used to
+     * bind input from a page, user input may have leading/trailing spaces, which usually need to be removed before
+     * saving to the database.
+     *
+     * @param <T>         The Bean type.
+     * @param bean        The Bean object.
+     * @param ignoreField A list of field names (case-insensitive) to ignore during trimming.
+     * @return The processed Bean object.
+     */
+    public static <T> T trimStringField(final T bean, final String... ignoreField) {
+        return edit(bean, (field) -> {
+            if (ignoreField != null && ArrayKit.containsIgnoreCase(ignoreField, field.getName())) {
+                // Do not process ignored fields
+                return field;
+            }
+            if (String.class.equals(field.getType())) {
+                // Only process String fields
+                final String val = (String) FieldKit.getFieldValue(bean, field);
+                if (null != val) {
+                    final String trimVal = StringKit.trim(val);
+                    if (!val.equals(trimVal)) {
+                        // Only process if field value is not null and has leading/trailing spaces
+                        FieldKit.setFieldValue(bean, field, trimVal);
                     }
                 }
             }
-        }
-        return false;
+            return field;
+        });
     }
 
     /**
-     * Checks if the specified class has public fields (excluding static fields).
+     * Retrieves a map of field names to field descriptions. Internal use, directly gets PropertyDescriptor of the Bean
+     * class.
      *
-     * @param clazz The class to test.
-     * @return {@code true} if public fields exist, {@code false} otherwise.
+     * @param clazz      The Bean class.
+     * @param ignoreCase Whether to ignore case for field names.
+     * @return A map of field names to field descriptions.
+     * @throws BeanException If an error occurs while getting properties.
      */
-    public static boolean hasPublicField(final Class<?> clazz) {
-        if (ClassKit.isNormalClass(clazz)) {
-            for (final Field field : clazz.getFields()) {
-                if (ModifierKit.isPublic(field) && !ModifierKit.isStatic(field)) {
-                    // Non-static public fields
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
+    private static Map<String, PropertyDescriptor> internalGetPropertyDescriptorMap(
+            final Class<?> clazz,
+            final boolean ignoreCase) throws BeanException {
+        final PropertyDescriptor[] propertyDescriptors = getPropertyDescriptors(clazz);
+        final Map<String, PropertyDescriptor> map = ignoreCase
+                ? new CaseInsensitiveMap<>(propertyDescriptors.length, 1f)
+                : new HashMap<>(propertyDescriptors.length, 1);
 
-    /**
-     * Checks if the Bean contains properties with {@code null} values. Returns {@code true} if the Bean itself is
-     * {@code null}.
-     *
-     * @param bean             The Bean object.
-     * @param ignoreFieldNames Field names to ignore during check.
-     * @return {@code true} if it contains {@code null} properties, {@code false} otherwise.
-     */
-    public static boolean hasNullField(final Object bean, final String... ignoreFieldNames) {
-        return checkBean(
-                bean,
-                field -> (!ArrayKit.contains(ignoreFieldNames, field.getName()))
-                        && null == FieldKit.getFieldValue(bean, field));
-    }
-
-    /**
-     * Checks if the Bean contains properties with {@code null} values, or if a {@link CharSequence} field is empty
-     * (null or ""). Returns {@code true} if the Bean itself is {@code null}.
-     *
-     * @param bean             The Bean object.
-     * @param ignoreFieldNames Field names to ignore during check.
-     * @return {@code true} if it contains {@code null} or empty properties, {@code false} otherwise.
-     */
-    public static boolean hasEmptyField(final Object bean, final String... ignoreFieldNames) {
-        return checkBean(
-                bean,
-                field -> (!ArrayKit.contains(ignoreFieldNames, field.getName()))
-                        && ObjectKit.isEmptyIfString(FieldKit.getFieldValue(bean, field)));
-    }
-
-    /**
-     * Checks a Bean. Iterates through the fields of the Bean and asserts them. If the assertion for a field is
-     * {@code true}, returns {@code true} and stops checking subsequent fields. If the assertion for a field is
-     * {@code false}, continues checking subsequent fields.
-     *
-     * @param bean      The Bean instance.
-     * @param predicate The predicate to apply to each field.
-     * @return {@code true} if any field triggers the predicate to be true, {@code false} otherwise.
-     */
-    public static boolean checkBean(final Object bean, final PredicateX<Field> predicate) {
-        if (null == bean) {
-            return true;
+        for (final PropertyDescriptor propertyDescriptor : propertyDescriptors) {
+            map.put(propertyDescriptor.getName(), propertyDescriptor);
         }
-        for (final Field field : FieldKit.getFields(bean.getClass())) {
-            if (ModifierKit.isStatic(field)) {
-                continue;
-            }
-            if (predicate.test(field)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Retrieves the field name corresponding to a Getter or Setter method name. The rules are as follows:
-     * <ul>
-     * <li>getXxxx gets xxxx, e.g., getName gets name.</li>
-     * <li>setXxxx gets xxxx, e.g., setName gets name.</li>
-     * <li>isXxxx gets xxxx, e.g., isName gets name.</li>
-     * <li>Other method names that do not satisfy the rules throw {@link IllegalArgumentException}.</li>
-     * </ul>
-     *
-     * @param getterOrSetterName The Getter or Setter method name.
-     * @return The field name.
-     * @throws IllegalArgumentException If it is not a Getter or Setter method.
-     */
-    public static String getFieldName(final String getterOrSetterName) {
-        if (getterOrSetterName.startsWith("get") || getterOrSetterName.startsWith("set")) {
-            return StringKit.removePreAndLowerFirst(getterOrSetterName, 3);
-        } else if (getterOrSetterName.startsWith("is")) {
-            return StringKit.removePreAndLowerFirst(getterOrSetterName, 2);
-        } else {
-            throw new IllegalArgumentException("Invalid Getter or Setter name: " + getterOrSetterName);
-        }
+        return map;
     }
 
 }

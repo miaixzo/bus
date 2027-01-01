@@ -101,160 +101,6 @@ public class BCCipher implements Cipher, Wrapper<Object> {
     }
 
     /**
-     * Gets the raw underlying BouncyCastle cipher object.
-     *
-     * @return The raw cipher object.
-     */
-    @Override
-    public Object getRaw() {
-        if (null != this.bufferedBlockCipher) {
-            return this.bufferedBlockCipher;
-        }
-        if (null != this.blockCipher) {
-            return this.blockCipher;
-        }
-        if (null != this.aeadBlockCipher) {
-            return this.aeadBlockCipher;
-        }
-        return this.streamCipher;
-    }
-
-    /**
-     * Gets the name of the algorithm.
-     *
-     * @return The algorithm name.
-     */
-    @Override
-    public String getAlgorithm() {
-        if (null != this.bufferedBlockCipher) {
-            return this.bufferedBlockCipher.getUnderlyingCipher().getAlgorithmName();
-        }
-        if (null != this.blockCipher) {
-            return this.blockCipher.getAlgorithmName();
-        }
-        if (null != this.aeadBlockCipher) {
-            return this.aeadBlockCipher.getUnderlyingCipher().getAlgorithmName();
-        }
-        return this.streamCipher.getAlgorithmName();
-    }
-
-    /**
-     * Supplies additional authenticated data to an initialized Bouncy Castle AEAD cipher.
-     *
-     * @param aad additional authenticated data; an empty array is permitted
-     * @throws IllegalArgumentException if {@code aad} is {@code null}
-     * @throws CryptoException          if this wrapper does not contain an AEAD cipher
-     */
-    @Override
-    public void updateAad(final byte[] aad) {
-        Assert.notNull(aad, "Additional authenticated data must not be null");
-        if (aeadBlockCipher == null) {
-            throw new CryptoException("Additional authenticated data requires an AEAD cipher");
-        }
-        aeadBlockCipher.processAADBytes(aad, 0, aad.length);
-    }
-
-    /**
-     * Gets the block size of the cipher.
-     *
-     * @return The block size, or -1 for stream ciphers.
-     */
-    @Override
-    public int getBlockSize() {
-        if (null != this.bufferedBlockCipher) {
-            return this.bufferedBlockCipher.getBlockSize();
-        }
-        if (null != this.blockCipher) {
-            return this.blockCipher.getBlockSize();
-        }
-        if (null != this.aeadBlockCipher) {
-            return this.aeadBlockCipher.getUnderlyingCipher().getBlockSize();
-        }
-        return -1;
-    }
-
-    /**
-     * Initializes the cipher with a mode and parameters.
-     *
-     * @param mode       The operation mode (encrypt or decrypt).
-     * @param parameters The parameters for the cipher.
-     */
-    @Override
-    public void init(final Algorithm.Type mode, final Parameters parameters) {
-        Assert.isInstanceOf(BCParameters.class, parameters, "Only support BCParameters!");
-
-        final boolean forEncryption;
-        if (mode == Algorithm.Type.ENCRYPT) {
-            forEncryption = true;
-        } else if (mode == Algorithm.Type.DECRYPT) {
-            forEncryption = false;
-        } else {
-            throw new IllegalArgumentException("Invalid mode: " + mode.name());
-        }
-        final CipherParameters cipherParameters = ((BCParameters) parameters).parameters;
-
-        if (null != this.bufferedBlockCipher) {
-            this.bufferedBlockCipher.init(forEncryption, cipherParameters);
-            return;
-        }
-        if (null != this.blockCipher) {
-            this.blockCipher.init(forEncryption, cipherParameters);
-        }
-        if (null != this.aeadBlockCipher) {
-            this.aeadBlockCipher.init(forEncryption, cipherParameters);
-            return;
-        }
-        this.streamCipher.init(forEncryption, cipherParameters);
-    }
-
-    /**
-     * Gets the required size for the output buffer.
-     *
-     * @param len The length of the input data.
-     * @return The required output buffer size.
-     */
-    @Override
-    public int getOutputSize(final int len) {
-        if (null != this.bufferedBlockCipher) {
-            return this.bufferedBlockCipher.getOutputSize(len);
-        }
-        if (null != this.aeadBlockCipher) {
-            return this.aeadBlockCipher.getOutputSize(len);
-        }
-        return -1;
-    }
-
-    /**
-     * Processes a block of data.
-     *
-     * @param in     The input buffer.
-     * @param inOff  The offset in the input buffer.
-     * @param len    The length of the input data.
-     * @param out    The output buffer.
-     * @param outOff The offset in the output buffer.
-     * @return The number of bytes processed.
-     */
-    @Override
-    public int process(final byte[] in, final int inOff, final int len, final byte[] out, final int outOff) {
-        if (null != this.bufferedBlockCipher) {
-            return this.bufferedBlockCipher.processBytes(in, inOff, len, out, outOff);
-        }
-        if (null != this.blockCipher) {
-            final byte[] subBytes;
-            if (inOff + len < in.length) {
-                subBytes = Arrays.copyOf(in, inOff + len);
-            } else {
-                subBytes = in;
-            }
-            return this.blockCipher.processBlock(subBytes, inOff, out, outOff);
-        }
-        if (null != this.aeadBlockCipher) {
-            return this.aeadBlockCipher.processBytes(in, inOff, len, out, outOff);
-        }
-        return this.streamCipher.processBytes(in, inOff, len, out, outOff);
-    }
-
-    /**
      * Finishes the encryption/decryption operation.
      *
      * @param out    The output buffer.
@@ -299,9 +145,161 @@ public class BCCipher implements Cipher, Wrapper<Object> {
     }
 
     /**
-     * A wrapper for BouncyCastle's {@link CipherParameters}.
+     * Gets the name of the algorithm.
      *
-     * @author Kimi Liu
+     * @return The algorithm name.
+     */
+    @Override
+    public String getAlgorithm() {
+        if (null != this.bufferedBlockCipher) {
+            return this.bufferedBlockCipher.getUnderlyingCipher().getAlgorithmName();
+        }
+        if (null != this.blockCipher) {
+            return this.blockCipher.getAlgorithmName();
+        }
+        if (null != this.aeadBlockCipher) {
+            return this.aeadBlockCipher.getUnderlyingCipher().getAlgorithmName();
+        }
+        return this.streamCipher.getAlgorithmName();
+    }
+
+    /**
+     * Gets the block size of the cipher.
+     *
+     * @return The block size, or -1 for stream ciphers.
+     */
+    @Override
+    public int getBlockSize() {
+        if (null != this.bufferedBlockCipher) {
+            return this.bufferedBlockCipher.getBlockSize();
+        }
+        if (null != this.blockCipher) {
+            return this.blockCipher.getBlockSize();
+        }
+        if (null != this.aeadBlockCipher) {
+            return this.aeadBlockCipher.getUnderlyingCipher().getBlockSize();
+        }
+        return -1;
+    }
+
+    /**
+     * Gets the required size for the output buffer.
+     *
+     * @param len The length of the input data.
+     * @return The required output buffer size.
+     */
+    @Override
+    public int getOutputSize(final int len) {
+        if (null != this.bufferedBlockCipher) {
+            return this.bufferedBlockCipher.getOutputSize(len);
+        }
+        if (null != this.aeadBlockCipher) {
+            return this.aeadBlockCipher.getOutputSize(len);
+        }
+        return -1;
+    }
+
+    /**
+     * Gets the raw underlying BouncyCastle cipher object.
+     *
+     * @return The raw cipher object.
+     */
+    @Override
+    public Object getRaw() {
+        if (null != this.bufferedBlockCipher) {
+            return this.bufferedBlockCipher;
+        }
+        if (null != this.blockCipher) {
+            return this.blockCipher;
+        }
+        if (null != this.aeadBlockCipher) {
+            return this.aeadBlockCipher;
+        }
+        return this.streamCipher;
+    }
+
+    /**
+     * Initializes the cipher with a mode and parameters.
+     *
+     * @param mode       The operation mode (encrypt or decrypt).
+     * @param parameters The parameters for the cipher.
+     */
+    @Override
+    public void init(final Algorithm.Type mode, final Parameters parameters) {
+        Assert.isInstanceOf(BCParameters.class, parameters, "Only support BCParameters!");
+
+        final boolean forEncryption;
+        if (mode == Algorithm.Type.ENCRYPT) {
+            forEncryption = true;
+        } else if (mode == Algorithm.Type.DECRYPT) {
+            forEncryption = false;
+        } else {
+            throw new IllegalArgumentException("Invalid mode: " + mode.name());
+        }
+        final CipherParameters cipherParameters = ((BCParameters) parameters).parameters;
+
+        if (null != this.bufferedBlockCipher) {
+            this.bufferedBlockCipher.init(forEncryption, cipherParameters);
+            return;
+        }
+        if (null != this.blockCipher) {
+            this.blockCipher.init(forEncryption, cipherParameters);
+        }
+        if (null != this.aeadBlockCipher) {
+            this.aeadBlockCipher.init(forEncryption, cipherParameters);
+            return;
+        }
+        this.streamCipher.init(forEncryption, cipherParameters);
+    }
+
+    /**
+     * Processes a block of data.
+     *
+     * @param in     The input buffer.
+     * @param inOff  The offset in the input buffer.
+     * @param len    The length of the input data.
+     * @param out    The output buffer.
+     * @param outOff The offset in the output buffer.
+     * @return The number of bytes processed.
+     */
+    @Override
+    public int process(final byte[] in, final int inOff, final int len, final byte[] out, final int outOff) {
+        if (null != this.bufferedBlockCipher) {
+            return this.bufferedBlockCipher.processBytes(in, inOff, len, out, outOff);
+        }
+        if (null != this.blockCipher) {
+            final byte[] subBytes;
+            if (inOff + len < in.length) {
+                subBytes = Arrays.copyOf(in, inOff + len);
+            } else {
+                subBytes = in;
+            }
+            return this.blockCipher.processBlock(subBytes, inOff, out, outOff);
+        }
+        if (null != this.aeadBlockCipher) {
+            return this.aeadBlockCipher.processBytes(in, inOff, len, out, outOff);
+        }
+        return this.streamCipher.processBytes(in, inOff, len, out, outOff);
+    }
+
+    /**
+     * Supplies additional authenticated data to an initialized Bouncy Castle AEAD cipher.
+     *
+     * @param aad additional authenticated data; an empty array is permitted
+     * @throws IllegalArgumentException if {@code aad} is {@code null}
+     * @throws CryptoException          if this wrapper does not contain an AEAD cipher
+     */
+    @Override
+    public void updateAad(final byte[] aad) {
+        Assert.notNull(aad, "Additional authenticated data must not be null");
+        if (aeadBlockCipher == null) {
+            throw new CryptoException("Additional authenticated data requires an AEAD cipher");
+        }
+        aeadBlockCipher.processAADBytes(aad, 0, aad.length);
+    }
+
+    /**
+     * A wrapper for BouncyCastle's {@link CipherParameters}.
      */
     public static class BCParameters implements Parameters {
 

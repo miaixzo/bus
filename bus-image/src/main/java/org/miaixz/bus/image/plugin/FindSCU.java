@@ -204,47 +204,19 @@ public class FindSCU implements AutoCloseable {
     }
 
     /**
-     * Merges query keys, with special handling for nested sequences.
+     * Closes the DICOM association and any open output streams.
      *
-     * @param attrs The primary attributes.
-     * @param keys  The keys to merge into the attributes.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
      */
-    static void mergeKeys(Attributes attrs, Attributes keys) {
-        try {
-            attrs.accept(new MergeNested(keys), false);
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
+    @Override
+    public void close() throws IOException, InterruptedException {
+        if (as != null && as.isReadyForDataTransfer()) {
+            as.waitForOutstandingRSP();
+            as.release();
         }
-        attrs.addAll(keys);
-    }
-
-    /**
-     * Sets the priority for the C-FIND operation.
-     *
-     * @param priority The priority value (0=Medium, 1=High, 2=Low).
-     */
-    public void setPriority(int priority) {
-        this.priority = priority;
-    }
-
-    /**
-     * Sets the information model and transfer syntaxes for the C-FIND operation.
-     *
-     * @param model        The information model to use.
-     * @param tss          An array of transfer syntax UIDs to propose.
-     * @param queryOptions A set of query options for extended negotiation.
-     */
-    public void setInformationModel(InformationModel model, String[] tss, EnumSet<QueryOption> queryOptions) {
-        this.model = model;
-        rq.addPresentationContext(new PresentationContext(1, model.cuid, tss));
-        if (!queryOptions.isEmpty()) {
-            model.adjustQueryOptions(queryOptions);
-            rq.addExtendedNegotiation(
-                    new ExtendedNegotiation(model.cuid, QueryOption.toExtendedNegotiationInformation(queryOptions)));
-        }
-        if (model.level != null) {
-            addLevel(model.level);
-        }
+        IoKit.close(out);
+        out = null;
     }
 
     /**
@@ -257,94 +229,12 @@ public class FindSCU implements AutoCloseable {
     }
 
     /**
-     * Sets the number of matches after which the C-FIND request should be automatically cancelled.
+     * Gets the A-ASSOCIATE-RQ message.
      *
-     * @param cancelAfter The number of matches.
+     * @return The A-ASSOCIATE-RQ.
      */
-    public void setCancelAfter(int cancelAfter) {
-        this.cancelAfter = cancelAfter;
-    }
-
-    /**
-     * Sets the output directory for storing response files.
-     *
-     * @param outDir The output directory.
-     */
-    public void setOutputDirectory(File outDir) {
-        outDir.mkdirs();
-        this.outDir = outDir;
-    }
-
-    /**
-     * Sets the format for the output filenames.
-     *
-     * @param outFileFormat A {@link DecimalFormat} pattern.
-     */
-    public void setOutputFileFormat(String outFileFormat) {
-        this.outFileFormat = new DecimalFormat(outFileFormat);
-    }
-
-    /**
-     * Sets an XSLT file to be applied to the XML output.
-     *
-     * @param xsltFile The XSLT file.
-     */
-    public void setXSLT(File xsltFile) {
-        this.xsltFile = xsltFile;
-    }
-
-    /**
-     * Sets whether to output the results in XML format.
-     *
-     * @param xml {@code true} for XML output, {@code false} for DICOM.
-     */
-    public void setXML(boolean xml) {
-        this.xml = xml;
-    }
-
-    /**
-     * Sets whether to indent the XML output.
-     *
-     * @param indent {@code true} to indent the XML.
-     */
-    public void setXMLIndent(boolean indent) {
-        this.xmlIndent = indent;
-    }
-
-    /**
-     * Sets whether to include DICOM keywords in the XML output.
-     *
-     * @param includeKeyword {@code true} to include keywords.
-     */
-    public void setXMLIncludeKeyword(boolean includeKeyword) {
-        this.xmlIncludeKeyword = includeKeyword;
-    }
-
-    /**
-     * Sets whether to include the namespace declaration in the XML output.
-     *
-     * @param includeNamespaceDeclaration {@code true} to include the namespace.
-     */
-    public void setXMLIncludeNamespaceDeclaration(boolean includeNamespaceDeclaration) {
-        this.xmlIncludeNamespaceDeclaration = includeNamespaceDeclaration;
-    }
-
-    /**
-     * Sets whether to concatenate all responses into a single output file.
-     *
-     * @param catOut {@code true} to concatenate the output.
-     */
-    public void setConcatenateOutputFiles(boolean catOut) {
-        this.catOut = catOut;
-    }
-
-    /**
-     * Sets a filter for attributes to be read from an input file.
-     *
-     * @param inFilter An array of attribute tags to include.
-     */
-    public void setInputFilter(int[] inFilter) {
-        this.inFilter = inFilter;
+    public AAssociateRQ getAAssociateRQ() {
+        return rq;
     }
 
     /**
@@ -357,30 +247,21 @@ public class FindSCU implements AutoCloseable {
     }
 
     /**
-     * Gets the remote connection configuration.
-     *
-     * @return The remote connection.
-     */
-    public Connection getRemoteConnection() {
-        return remote;
-    }
-
-    /**
-     * Gets the A-ASSOCIATE-RQ message.
-     *
-     * @return The A-ASSOCIATE-RQ.
-     */
-    public AAssociateRQ getAAssociateRQ() {
-        return rq;
-    }
-
-    /**
      * Gets the current DICOM association.
      *
      * @return The association, or {@code null} if not connected.
      */
     public Association getAssociation() {
         return as;
+    }
+
+    /**
+     * Gets the local connection configuration.
+     *
+     * @return The connection.
+     */
+    public Connection getConnection() {
+        return conn;
     }
 
     /**
@@ -402,6 +283,40 @@ public class FindSCU implements AutoCloseable {
     }
 
     /**
+     * Returns the requested query options the SCP did not accept in the association (PS3.4 C.5.1.1), empty before
+     * {@link #open()}. A rejected {@link QueryOption#FUZZY} means literal matching of Person Names.
+     *
+     * @return the requested query options the SCP did not accept in the association (PS3.4 C.5.1.1), empty before
+     *         {@link #open()}. A rejected {@link QueryOption#FUZZY} means literal matching of Person Names
+     */
+    public EnumSet<QueryOption> getRejectedQueryOptions() {
+        if (as == null || model == null) {
+            return EnumSet.noneOf(QueryOption.class);
+        }
+        EnumSet<QueryOption> rejected = as.getRequestedQueryOptionsFor(model.cuid);
+        rejected.removeAll(as.getQueryOptionsFor(model.cuid));
+        return rejected;
+    }
+
+    /**
+     * Gets the remote connection configuration.
+     *
+     * @return The remote connection.
+     */
+    public Connection getRemoteConnection() {
+        return remote;
+    }
+
+    /**
+     * Gets the current status of the C-FIND operation.
+     *
+     * @return The status.
+     */
+    public Status getState() {
+        return state;
+    }
+
+    /**
      * Establishes a DICOM association with the remote AE.
      *
      * @throws IOException              if an I/O error occurs.
@@ -411,22 +326,6 @@ public class FindSCU implements AutoCloseable {
      */
     public void open() throws IOException, InterruptedException, InternalException, GeneralSecurityException {
         as = ae.connect(conn, remote, rq);
-    }
-
-    /**
-     * Closes the DICOM association and any open output streams.
-     *
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    @Override
-    public void close() throws IOException, InterruptedException {
-        if (as != null && as.isReadyForDataTransfer()) {
-            as.waitForOutstandingRSP();
-            as.release();
-        }
-        IoKit.close(out);
-        out = null;
     }
 
     /**
@@ -466,45 +365,6 @@ public class FindSCU implements AutoCloseable {
     }
 
     /**
-     * Performs a C-FIND query with the given keys and a default response handler.
-     *
-     * @param keys The query keys.
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
-     */
-    private void query(Attributes keys) throws IOException, InterruptedException {
-        DimseRSPHandler rspHandler = new DimseRSPHandler(as.nextMessageID()) {
-
-            /**
-             * Number of pending C-FIND matches received by this response handler.
-             */
-            int numMatches;
-
-            @Override
-            public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
-                super.onDimseRSP(as, cmd, data);
-                int status = cmd.getInt(Tag.Status, -1);
-                if (Status.isPending(status)) {
-                    onResult(data);
-                    ++numMatches;
-                    if (cancelAfter != 0 && numMatches >= cancelAfter) {
-                        try {
-                            cancel(as);
-                        } catch (IOException e) {
-                            Logger.error(false, "Image", "Building response", e);
-                        }
-                    }
-                } else {
-                    state.setStatus(status);
-                }
-            }
-
-        };
-
-        query(keys, rspHandler);
-    }
-
-    /**
      * Performs a C-FIND query with the configured keys and a custom response handler.
      *
      * @param rspHandler The custom response handler.
@@ -516,15 +376,174 @@ public class FindSCU implements AutoCloseable {
     }
 
     /**
-     * Performs the C-FIND operation.
+     * Sets the number of matches after which the C-FIND request should be automatically cancelled.
      *
-     * @param keys       The query keys.
-     * @param rspHandler The response handler.
-     * @throws IOException          if an I/O error occurs.
-     * @throws InterruptedException if the operation is interrupted.
+     * @param cancelAfter The number of matches.
      */
-    private void query(Attributes keys, DimseRSPHandler rspHandler) throws IOException, InterruptedException {
-        as.cfind(model.cuid, priority, keys, null, rspHandler);
+    public void setCancelAfter(int cancelAfter) {
+        this.cancelAfter = cancelAfter;
+    }
+
+    /**
+     * Sets whether to concatenate all responses into a single output file.
+     *
+     * @param catOut {@code true} to concatenate the output.
+     */
+    public void setConcatenateOutputFiles(boolean catOut) {
+        this.catOut = catOut;
+    }
+
+    /**
+     * Sets the information model and transfer syntaxes for the C-FIND operation.
+     *
+     * @param model        The information model to use.
+     * @param tss          An array of transfer syntax UIDs to propose.
+     * @param queryOptions A set of query options for extended negotiation.
+     */
+    public void setInformationModel(InformationModel model, String[] tss, EnumSet<QueryOption> queryOptions) {
+        this.model = model;
+        rq.addPresentationContext(new PresentationContext(1, model.cuid, tss));
+        if (!queryOptions.isEmpty()) {
+            model.adjustQueryOptions(queryOptions);
+            rq.addExtendedNegotiation(
+                    new ExtendedNegotiation(model.cuid, QueryOption.toExtendedNegotiationInformation(queryOptions)));
+        }
+        if (model.level != null) {
+            addLevel(model.level);
+        }
+    }
+
+    /**
+     * Sets a filter for attributes to be read from an input file.
+     *
+     * @param inFilter An array of attribute tags to include.
+     */
+    public void setInputFilter(int[] inFilter) {
+        this.inFilter = inFilter;
+    }
+
+    /**
+     * Sets the output directory for storing response files.
+     *
+     * @param outDir The output directory.
+     */
+    public void setOutputDirectory(File outDir) {
+        outDir.mkdirs();
+        this.outDir = outDir;
+    }
+
+    /**
+     * Sets the format for the output filenames.
+     *
+     * @param outFileFormat A {@link DecimalFormat} pattern.
+     */
+    public void setOutputFileFormat(String outFileFormat) {
+        this.outFileFormat = new DecimalFormat(outFileFormat);
+    }
+
+    /**
+     * Sets the priority for the C-FIND operation.
+     *
+     * @param priority The priority value (0=Medium, 1=High, 2=Low).
+     */
+    public void setPriority(int priority) {
+        this.priority = priority;
+    }
+
+    /**
+     * Sets whether to output the results in XML format.
+     *
+     * @param xml {@code true} for XML output, {@code false} for DICOM.
+     */
+    public void setXML(boolean xml) {
+        this.xml = xml;
+    }
+
+    /**
+     * Sets whether to include DICOM keywords in the XML output.
+     *
+     * @param includeKeyword {@code true} to include keywords.
+     */
+    public void setXMLIncludeKeyword(boolean includeKeyword) {
+        this.xmlIncludeKeyword = includeKeyword;
+    }
+
+    /**
+     * Sets whether to include the namespace declaration in the XML output.
+     *
+     * @param includeNamespaceDeclaration {@code true} to include the namespace.
+     */
+    public void setXMLIncludeNamespaceDeclaration(boolean includeNamespaceDeclaration) {
+        this.xmlIncludeNamespaceDeclaration = includeNamespaceDeclaration;
+    }
+
+    /**
+     * Sets whether to indent the XML output.
+     *
+     * @param indent {@code true} to indent the XML.
+     */
+    public void setXMLIndent(boolean indent) {
+        this.xmlIndent = indent;
+    }
+
+    /**
+     * Sets an XSLT file to be applied to the XML output.
+     *
+     * @param xsltFile The XSLT file.
+     */
+    public void setXSLT(File xsltFile) {
+        this.xsltFile = xsltFile;
+    }
+
+    /**
+     * Merges query keys, with special handling for nested sequences.
+     *
+     * @param attrs The primary attributes.
+     * @param keys  The keys to merge into the attributes.
+     */
+    static void mergeKeys(Attributes attrs, Attributes keys) {
+        try {
+            attrs.accept(new MergeNested(keys), false);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        attrs.addAll(keys);
+    }
+
+    /**
+     * Generates a filename for a given match number.
+     *
+     * @param i The match number.
+     * @return The formatted filename.
+     */
+    private String fname(int i) {
+        synchronized (outFileFormat) {
+            return outFileFormat.format(i);
+        }
+    }
+
+    /**
+     * Gets a configured {@link TransformerHandler} for XML processing, optionally with an XSLT.
+     *
+     * @return The configured transformer handler.
+     * @throws Exception if an error occurs during handler creation.
+     */
+    private TransformerHandler getTransformerHandler() throws Exception {
+        SAXTransformerFactory tf = saxtf;
+        if (tf == null) {
+            saxtf = tf = (SAXTransformerFactory) TransformerFactory.newInstance();
+            tf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        }
+        if (xsltFile == null) {
+            return tf.newTransformerHandler();
+        }
+
+        Templates tpls = xsltTpls;
+        if (tpls == null) {
+            xsltTpls = tpls = tf.newTemplates(new StreamSource(xsltFile));
+        }
+
+        return tf.newTransformerHandler(tpls);
     }
 
     /**
@@ -565,15 +584,61 @@ public class FindSCU implements AutoCloseable {
     }
 
     /**
-     * Generates a filename for a given match number.
+     * Performs a C-FIND query with the given keys and a default response handler.
      *
-     * @param i The match number.
-     * @return The formatted filename.
+     * @param keys The query keys.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
      */
-    private String fname(int i) {
-        synchronized (outFileFormat) {
-            return outFileFormat.format(i);
-        }
+    private void query(Attributes keys) throws IOException, InterruptedException {
+        DimseRSPHandler rspHandler = new DimseRSPHandler(as.nextMessageID()) {
+
+            /**
+             * Number of pending C-FIND matches received by this response handler.
+             */
+            int numMatches;
+
+            /**
+             * Handles a DIMSE response received from the peer.
+             *
+             * @param as   the association
+             * @param cmd  the attributes
+             * @param data the data set
+             */
+            @Override
+            public void onDimseRSP(Association as, Attributes cmd, Attributes data) {
+                super.onDimseRSP(as, cmd, data);
+                int status = cmd.getInt(Tag.Status, -1);
+                if (Status.isPending(status)) {
+                    onResult(data);
+                    ++numMatches;
+                    if (cancelAfter != 0 && numMatches >= cancelAfter) {
+                        try {
+                            cancel(as);
+                        } catch (IOException e) {
+                            Logger.error(false, "Image", "Building response", e);
+                        }
+                    }
+                } else {
+                    state.setStatus(status);
+                }
+            }
+
+        };
+
+        query(keys, rspHandler);
+    }
+
+    /**
+     * Performs the C-FIND operation.
+     *
+     * @param keys       The query keys.
+     * @param rspHandler The response handler.
+     * @throws IOException          if an I/O error occurs.
+     * @throws InterruptedException if the operation is interrupted.
+     */
+    private void query(Attributes keys, DimseRSPHandler rspHandler) throws IOException, InterruptedException {
+        as.cfind(model.cuid, priority, keys, null, rspHandler);
     }
 
     /**
@@ -594,51 +659,7 @@ public class FindSCU implements AutoCloseable {
     }
 
     /**
-     * Gets a configured {@link TransformerHandler} for XML processing, optionally with an XSLT.
-     *
-     * @return The configured transformer handler.
-     * @throws Exception if an error occurs during handler creation.
-     */
-    private TransformerHandler getTransformerHandler() throws Exception {
-        SAXTransformerFactory tf = saxtf;
-        if (tf == null) {
-            saxtf = tf = (SAXTransformerFactory) TransformerFactory.newInstance();
-            tf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-        }
-        if (xsltFile == null) {
-            return tf.newTransformerHandler();
-        }
-
-        Templates tpls = xsltTpls;
-        if (tpls == null) {
-            xsltTpls = tpls = tf.newTemplates(new StreamSource(xsltFile));
-        }
-
-        return tf.newTransformerHandler(tpls);
-    }
-
-    /**
-     * Gets the local connection configuration.
-     *
-     * @return The connection.
-     */
-    public Connection getConnection() {
-        return conn;
-    }
-
-    /**
-     * Gets the current status of the C-FIND operation.
-     *
-     * @return The status.
-     */
-    public Status getState() {
-        return state;
-    }
-
-    /**
      * Enumeration of the supported DICOM Information Models for C-FIND.
-     *
-     * @author Kimi Liu
      */
     public enum InformationModel {
 
@@ -725,8 +746,6 @@ public class FindSCU implements AutoCloseable {
 
     /**
      * A visitor to merge attributes in nested sequences.
-     *
-     * @author Kimi Liu
      */
     private static class MergeNested implements Visitor {
 
@@ -742,16 +761,6 @@ public class FindSCU implements AutoCloseable {
          */
         MergeNested(Attributes keys) {
             this.keys = keys;
-        }
-
-        /**
-         * Checks if a value is a non-empty sequence.
-         *
-         * @param val The value to check.
-         * @return {@code true} if it is a non-empty sequence.
-         */
-        private static boolean isNotEmptySequence(Object val) {
-            return val instanceof Sequence && !((Sequence) val).isEmpty();
         }
 
         /**
@@ -773,22 +782,16 @@ public class FindSCU implements AutoCloseable {
             return true;
         }
 
-    }
-
-    /**
-     * Returns the requested query options the SCP did not accept in the association (PS3.4 C.5.1.1), empty before
-     * {@link #open()}. A rejected {@link QueryOption#FUZZY} means literal matching of Person Names.
-     *
-     * @return the requested query options the SCP did not accept in the association (PS3.4 C.5.1.1), empty before
-     *         {@link #open()}. A rejected {@link QueryOption#FUZZY} means literal matching of Person Names
-     */
-    public EnumSet<QueryOption> getRejectedQueryOptions() {
-        if (as == null || model == null) {
-            return EnumSet.noneOf(QueryOption.class);
+        /**
+         * Checks if a value is a non-empty sequence.
+         *
+         * @param val The value to check.
+         * @return {@code true} if it is a non-empty sequence.
+         */
+        private static boolean isNotEmptySequence(Object val) {
+            return val instanceof Sequence && !((Sequence) val).isEmpty();
         }
-        EnumSet<QueryOption> rejected = as.getRequestedQueryOptionsFor(model.cuid);
-        rejected.removeAll(as.getQueryOptionsFor(model.cuid));
-        return rejected;
+
     }
 
 }

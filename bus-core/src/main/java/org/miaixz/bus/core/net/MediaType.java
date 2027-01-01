@@ -127,6 +127,26 @@ public class MediaType {
     public static final MediaType APPLICATION_X_PROTOBUF_TYPE = new MediaType("application", "x-protobuf");
 
     /**
+     * The base media type for native gRPC.
+     */
+    public static final String APPLICATION_GRPC = "application/grpc";
+
+    /**
+     * The typed representation of {@value #APPLICATION_GRPC}.
+     */
+    public static final MediaType APPLICATION_GRPC_TYPE = new MediaType("application", "grpc");
+
+    /**
+     * The media type for native gRPC with Protocol Buffers payloads.
+     */
+    public static final String APPLICATION_GRPC_PROTO = "application/grpc+proto";
+
+    /**
+     * The typed representation of {@value #APPLICATION_GRPC_PROTO}.
+     */
+    public static final MediaType APPLICATION_GRPC_PROTO_TYPE = new MediaType("application", "grpc+proto");
+
+    /**
      * A {@code String} constant representing {@value #MULTIPART_MIXED} media type.
      */
     public static final String MULTIPART_MIXED = "multipart/mixed";
@@ -948,92 +968,102 @@ public class MediaType {
     }
 
     /**
-     * Parses a media type string into a MediaType object.
+     * Returns the charset of this media type, or null if this media type does not specify a charset.
      *
-     * @param text the media type string to parse
-     * @return the parsed MediaType
-     * @throws IllegalArgumentException if the string is not a valid media type
+     * @return the charset of this media type, or null
      */
-    public static MediaType valueOf(String text) {
-        return parse(text);
+    public java.nio.charset.Charset charset() {
+        return charset(null);
     }
 
     /**
-     * Parses a media type string into a MediaType object.
+     * Returns the charset of this media type, or {@code defaultValue} if this media type does not specify a charset or
+     * the current runtime does not support the charset.
      *
-     * @param text the media type string to parse
-     * @return the parsed MediaType
+     * @param defaultValue the default charset to return if none is specified
+     * @return the charset of this media type, or the default value
      */
-    public static MediaType parse(final String text) {
-        if (text == null || text.isBlank()) {
-            throw new ValidateException("Media value must be non-blank");
+    public java.nio.charset.Charset charset(java.nio.charset.Charset defaultValue) {
+        try {
+            return null != charset ? java.nio.charset.Charset.forName(charset) : defaultValue;
+        } catch (IllegalArgumentException e) {
+            return defaultValue;
         }
-        final Matcher typeSubtype = TYPE_SUBTYPE.matcher(text);
-        if (!typeSubtype.lookingAt()) {
-            throw new ProtocolException("No subtype found for: " + Symbol.DOUBLE_QUOTES + text + Symbol.DOUBLE_QUOTES);
-        }
-        final String type = StringKit.toLowerCase(typeSubtype.group(1));
-        final String subtype = StringKit.toLowerCase(typeSubtype.group(2));
-        final LinkedHashMap<String, String> parameters = new LinkedHashMap<>();
-        String charset = null;
-        final Matcher parameter = PARAMETER.matcher(text);
-        for (int start = typeSubtype.end(); start < text.length(); start = parameter.end()) {
-            parameter.region(start, text.length());
-            if (!parameter.lookingAt() || parameter.group(1) == null) {
-                throw new ProtocolException(
-                        "Parameter is not formatted correctly: " + text.substring(start) + " for:" + text);
-            }
-            final String name = StringKit.toLowerCase(parameter.group(1));
-            String validValue = null == parameter.group(2) ? parameter.group(3) : parameter.group(2);
-            if (validValue != null && validValue.length() >= 2 && validValue.startsWith(Symbol.DOUBLE_QUOTES)
-                    && validValue.endsWith(Symbol.DOUBLE_QUOTES)) {
-                validValue = validValue.substring(1, validValue.length() - 1);
-            }
-            if (validValue == null || validValue.isBlank() || validValue.indexOf(Symbol.C_CR) >= 0
-                    || validValue.indexOf(Symbol.C_LF) >= 0) {
-                throw new ValidateException("Media parameter value must be non-blank and single-line");
-            }
-            if (CHARSET_PARAMETER.equals(name)) {
-                try {
-                    java.nio.charset.Charset.forName(validValue);
-                } catch (final IllegalArgumentException e) {
-                    throw new ProtocolException("Invalid media charset", e);
-                }
-                if (null != charset && !validValue.equalsIgnoreCase(charset)) {
-                    throw new ProtocolException(
-                            "Multiple charsets defined: " + charset + " and: " + validValue + " for: " + text);
-                }
-                charset = validValue;
-            }
-            parameters.put(name, validValue);
-        }
-        return new MediaType(null, type, subtype, charset, parameters);
     }
 
     /**
-     * Creates a case-insensitive parameters map from the specified initial values.
+     * Compares this media type to the specified object for equality.
      *
-     * @param initialValues the initial values for the map
-     * @return a new TreeMap with case-insensitive keys
+     * @param object the object to compare with
+     * @return true if the objects are equal, false otherwise
      */
-    private static TreeMap<String, String> createParametersMap(Map<String, String> initialValues) {
-        TreeMap<String, String> map = new TreeMap<>((o1, o2) -> o1.compareToIgnoreCase(o2));
-        if (null != initialValues) {
-            for (final Entry<String, String> e : initialValues.entrySet()) {
-                final String name = e.getKey();
-                if (name == null || name.isBlank() || name.indexOf(Symbol.C_CR) >= 0
-                        || name.indexOf(Symbol.C_LF) >= 0) {
-                    throw new ValidateException("Media parameter name must be non-blank and single-line");
-                }
-                final String value = e.getValue();
-                if (value == null || value.isBlank() || value.indexOf(Symbol.C_CR) >= 0
-                        || value.indexOf(Symbol.C_LF) >= 0) {
-                    throw new ValidateException("Media parameter value must be non-blank and single-line");
-                }
-                map.put(StringKit.toLowerCase(name), value);
-            }
+    public boolean equals(Object object) {
+        if (!(object instanceof MediaType)) {
+            return false;
+        } else {
+            MediaType other = (MediaType) object;
+            return this.type.equalsIgnoreCase(other.type) && this.subtype.equalsIgnoreCase(other.subtype)
+                    && this.parameters.equals(other.parameters);
         }
-        return map;
+    }
+
+    /**
+     * Compares two media types for equality, ignoring parameters.
+     *
+     * @param type1 the first media type
+     * @param type2 the second media type
+     * @return true if the types and subtypes are equal (case-insensitive), false otherwise
+     */
+    public static boolean equalsIgnoreParameters(MediaType type1, MediaType type2) {
+        return type1.getType().equalsIgnoreCase(type2.getType())
+                && type1.getSubtype().equalsIgnoreCase(type2.getSubtype());
+    }
+
+    /**
+     * Extracts the part type from a multipart/related media type.
+     *
+     * @param mediaType the multipart/related media type
+     * @return the part type, or WILDCARD_TYPE if not a multipart/related type
+     */
+    public static MediaType getMultiPartRelatedType(MediaType mediaType) {
+        if (!MULTIPART_RELATED_TYPE.isCompatible(mediaType))
+            return null;
+
+        String type = mediaType.getParameters().get("type");
+        if (type == null)
+            return MediaType.WILDCARD_TYPE;
+
+        MediaType partType = MediaType.valueOf(type);
+        if (mediaType.getParameters().size() > 1) {
+            Map<String, String> params = new HashMap<>(mediaType.getParameters());
+            params.remove("type");
+            partType = new MediaType(partType.getType(), partType.getSubtype(), params);
+        }
+        return partType;
+    }
+
+    /**
+     * Returns a hash code value for this media type.
+     *
+     * @return a hash code value for this media type
+     */
+    public int hashCode() {
+        return (StringKit.toLowerCase(this.type) + StringKit.toLowerCase(this.subtype)).hashCode()
+                + this.parameters.hashCode();
+    }
+
+    /**
+     * Checks if this media type is compatible with another media type. For example, image/* is compatible with
+     * image/jpeg, image/png, etc. Media type parameters are ignored. This function is commutative.
+     *
+     * @param mediaType the media type to compare with
+     * @return true if the types are compatible, false otherwise
+     */
+    public boolean isCompatible(MediaType mediaType) {
+        return null != mediaType && (type.equals(MEDIA_TYPE_WILDCARD) || mediaType.type.equals(MEDIA_TYPE_WILDCARD)
+                || (type.equalsIgnoreCase(mediaType.type)
+                        && (subtype.equals(MEDIA_TYPE_WILDCARD) || mediaType.subtype.equals(MEDIA_TYPE_WILDCARD)))
+                || (type.equalsIgnoreCase(mediaType.type) && this.subtype.equalsIgnoreCase(mediaType.subtype)));
     }
 
     /**
@@ -1094,104 +1124,6 @@ public class MediaType {
     }
 
     /**
-     * Compares two media types for equality, ignoring parameters.
-     *
-     * @param type1 the first media type
-     * @param type2 the second media type
-     * @return true if the types and subtypes are equal (case-insensitive), false otherwise
-     */
-    public static boolean equalsIgnoreParameters(MediaType type1, MediaType type2) {
-        return type1.getType().equalsIgnoreCase(type2.getType())
-                && type1.getSubtype().equalsIgnoreCase(type2.getSubtype());
-    }
-
-    /**
-     * Extracts the part type from a multipart/related media type.
-     *
-     * @param mediaType the multipart/related media type
-     * @return the part type, or WILDCARD_TYPE if not a multipart/related type
-     */
-    public static MediaType getMultiPartRelatedType(MediaType mediaType) {
-        if (!MULTIPART_RELATED_TYPE.isCompatible(mediaType))
-            return null;
-
-        String type = mediaType.getParameters().get("type");
-        if (type == null)
-            return MediaType.WILDCARD_TYPE;
-
-        MediaType partType = MediaType.valueOf(type);
-        if (mediaType.getParameters().size() > 1) {
-            Map<String, String> params = new HashMap<>(mediaType.getParameters());
-            params.remove("type");
-            partType = new MediaType(partType.getType(), partType.getSubtype(), params);
-        }
-        return partType;
-    }
-
-    /**
-     * Compares this media type to the specified object for equality.
-     *
-     * @param object the object to compare with
-     * @return true if the objects are equal, false otherwise
-     */
-    public boolean equals(Object object) {
-        if (!(object instanceof MediaType)) {
-            return false;
-        } else {
-            MediaType other = (MediaType) object;
-            return this.type.equalsIgnoreCase(other.type) && this.subtype.equalsIgnoreCase(other.subtype)
-                    && this.parameters.equals(other.parameters);
-        }
-    }
-
-    /**
-     * Returns a hash code value for this media type.
-     *
-     * @return a hash code value for this media type
-     */
-    public int hashCode() {
-        return (StringKit.toLowerCase(this.type) + StringKit.toLowerCase(this.subtype)).hashCode()
-                + this.parameters.hashCode();
-    }
-
-    /**
-     * Returns the encoded media type string, such as "text/plain;charset=utf-8", suitable for use in a Content-Type
-     * header.
-     *
-     * @return the string representation of this media type
-     */
-    public String toString() {
-        return mediaType;
-    }
-
-    /**
-     * Returns the encoded media type value.
-     *
-     * @return media type value
-     */
-    public String value() {
-        return mediaType;
-    }
-
-    /**
-     * Returns the high-level media type, such as "text", "image", "audio", "video", or "application".
-     *
-     * @return the primary type of this media type
-     */
-    public String type() {
-        return type;
-    }
-
-    /**
-     * Returns the specific media subtype, such as "plain", "png", "mpeg", "mp4", or "xml".
-     *
-     * @return the subtype of this media type
-     */
-    public String subtype() {
-        return subtype;
-    }
-
-    /**
      * Returns a parameter value by name.
      *
      * @param name parameter name
@@ -1205,27 +1137,103 @@ public class MediaType {
     }
 
     /**
-     * Returns the charset of this media type, or null if this media type does not specify a charset.
+     * Parses a media type string into a MediaType object.
      *
-     * @return the charset of this media type, or null
+     * @param text the media type string to parse
+     * @return the parsed MediaType
      */
-    public java.nio.charset.Charset charset() {
-        return charset(null);
+    public static MediaType parse(final String text) {
+        if (text == null || text.isBlank()) {
+            throw new ValidateException("Media value must be non-blank");
+        }
+        final Matcher typeSubtype = TYPE_SUBTYPE.matcher(text);
+        if (!typeSubtype.lookingAt()) {
+            throw new ProtocolException("No subtype found for: " + Symbol.DOUBLE_QUOTES + text + Symbol.DOUBLE_QUOTES);
+        }
+        final String type = StringKit.toLowerCase(typeSubtype.group(1));
+        final String subtype = StringKit.toLowerCase(typeSubtype.group(2));
+        final LinkedHashMap<String, String> parameters = new LinkedHashMap<>();
+        String charset = null;
+        final Matcher parameter = PARAMETER.matcher(text);
+        for (int start = typeSubtype.end(); start < text.length(); start = parameter.end()) {
+            parameter.region(start, text.length());
+            if (!parameter.lookingAt() || parameter.group(1) == null) {
+                throw new ProtocolException(
+                        "Parameter is not formatted correctly: " + text.substring(start) + " for:" + text);
+            }
+            final String name = StringKit.toLowerCase(parameter.group(1));
+            String validValue = null == parameter.group(2) ? parameter.group(3) : parameter.group(2);
+            if (validValue != null && validValue.length() >= 2 && validValue.startsWith(Symbol.DOUBLE_QUOTES)
+                    && validValue.endsWith(Symbol.DOUBLE_QUOTES)) {
+                validValue = validValue.substring(1, validValue.length() - 1);
+            }
+            if (validValue == null || validValue.isBlank() || validValue.indexOf(Symbol.C_CR) >= 0
+                    || validValue.indexOf(Symbol.C_LF) >= 0) {
+                throw new ValidateException("Media parameter value must be non-blank and single-line");
+            }
+            if (CHARSET_PARAMETER.equals(name)) {
+                try {
+                    java.nio.charset.Charset.forName(validValue);
+                } catch (final IllegalArgumentException e) {
+                    throw new ProtocolException("Invalid media charset", e);
+                }
+                if (null != charset && !validValue.equalsIgnoreCase(charset)) {
+                    throw new ProtocolException(
+                            "Multiple charsets defined: " + charset + " and: " + validValue + " for: " + text);
+                }
+                charset = validValue;
+            }
+            parameters.put(name, validValue);
+        }
+        return new MediaType(null, type, subtype, charset, parameters);
     }
 
     /**
-     * Returns the charset of this media type, or {@code defaultValue} if this media type does not specify a charset or
-     * the current runtime does not support the charset.
+     * Returns the specific media subtype, such as "plain", "png", "mpeg", "mp4", or "xml".
      *
-     * @param defaultValue the default charset to return if none is specified
-     * @return the charset of this media type, or the default value
+     * @return the subtype of this media type
      */
-    public java.nio.charset.Charset charset(java.nio.charset.Charset defaultValue) {
-        try {
-            return null != charset ? java.nio.charset.Charset.forName(charset) : defaultValue;
-        } catch (IllegalArgumentException e) {
-            return defaultValue;
-        }
+    public String subtype() {
+        return subtype;
+    }
+
+    /**
+     * Returns the encoded media type string, such as "text/plain;charset=utf-8", suitable for use in a Content-Type
+     * header.
+     *
+     * @return the string representation of this media type
+     */
+    public String toString() {
+        return mediaType;
+    }
+
+    /**
+     * Returns the high-level media type, such as "text", "image", "audio", "video", or "application".
+     *
+     * @return the primary type of this media type
+     */
+    public String type() {
+        return type;
+    }
+
+    /**
+     * Returns the encoded media type value.
+     *
+     * @return media type value
+     */
+    public String value() {
+        return mediaType;
+    }
+
+    /**
+     * Parses a media type string into a MediaType object.
+     *
+     * @param text the media type string to parse
+     * @return the parsed MediaType
+     * @throws IllegalArgumentException if the string is not a valid media type
+     */
+    public static MediaType valueOf(String text) {
+        return parse(text);
     }
 
     /**
@@ -1244,17 +1252,29 @@ public class MediaType {
     }
 
     /**
-     * Checks if this media type is compatible with another media type. For example, image/* is compatible with
-     * image/jpeg, image/png, etc. Media type parameters are ignored. This function is commutative.
+     * Creates a case-insensitive parameters map from the specified initial values.
      *
-     * @param mediaType the media type to compare with
-     * @return true if the types are compatible, false otherwise
+     * @param initialValues the initial values for the map
+     * @return a new TreeMap with case-insensitive keys
      */
-    public boolean isCompatible(MediaType mediaType) {
-        return null != mediaType && (type.equals(MEDIA_TYPE_WILDCARD) || mediaType.type.equals(MEDIA_TYPE_WILDCARD)
-                || (type.equalsIgnoreCase(mediaType.type)
-                        && (subtype.equals(MEDIA_TYPE_WILDCARD) || mediaType.subtype.equals(MEDIA_TYPE_WILDCARD)))
-                || (type.equalsIgnoreCase(mediaType.type) && this.subtype.equalsIgnoreCase(mediaType.subtype)));
+    private static TreeMap<String, String> createParametersMap(Map<String, String> initialValues) {
+        TreeMap<String, String> map = new TreeMap<>((o1, o2) -> o1.compareToIgnoreCase(o2));
+        if (null != initialValues) {
+            for (final Entry<String, String> e : initialValues.entrySet()) {
+                final String name = e.getKey();
+                if (name == null || name.isBlank() || name.indexOf(Symbol.C_CR) >= 0
+                        || name.indexOf(Symbol.C_LF) >= 0) {
+                    throw new ValidateException("Media parameter name must be non-blank and single-line");
+                }
+                final String value = e.getValue();
+                if (value == null || value.isBlank() || value.indexOf(Symbol.C_CR) >= 0
+                        || value.indexOf(Symbol.C_LF) >= 0) {
+                    throw new ValidateException("Media parameter value must be non-blank and single-line");
+                }
+                map.put(StringKit.toLowerCase(name), value);
+            }
+        }
+        return map;
     }
 
 }

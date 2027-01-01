@@ -2,10 +2,16 @@
   {
     "latest": true,
     "metadata-version": "2.15.0",
-    "description": "Gson JSON library",
+    "source-code-url": "https://repo.maven.apache.org/maven2/com/google/code/gson/gson/$version$/gson-$version$-sources.jar",
+    "repository-url": "https://github.com/google/gson",
+    "documentation-url": "https://repo.maven.apache.org/maven2/com/google/code/gson/gson/$version$/gson-$version$-javadoc.jar",
+    "description": "Gson converts Java objects to and from JSON.",
     "tested-versions": [
       "2.14.0",
       "2.15.0"
+    ],
+    "allowed-packages": [
+      "com.google.gson"
     ]
   }
 ]

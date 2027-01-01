@@ -51,6 +51,17 @@ public class DnsServerPolicy implements Policy {
     }
 
     /**
+     * Writes this policy into options.
+     *
+     * @param options immutable option source
+     * @return option snapshot containing this policy
+     */
+    @Override
+    public Options from(final Options options) {
+        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
+    }
+
+    /**
      * Creates a DNS server policy.
      *
      * @param options DNS server startup options
@@ -58,16 +69,6 @@ public class DnsServerPolicy implements Policy {
      */
     public static DnsServerPolicy of(final DnsServerOptions options) {
         return new DnsServerPolicy(options);
-    }
-
-    /**
-     * Resolves the DNS server policy from an option snapshot.
-     *
-     * @param options option snapshot
-     * @return configured DNS server policy, or {@code null}
-     */
-    public static DnsServerPolicy resolve(final Options options) {
-        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).get(OPTION);
     }
 
     /**
@@ -80,14 +81,13 @@ public class DnsServerPolicy implements Policy {
     }
 
     /**
-     * Writes this policy into options.
+     * Resolves the DNS server policy from an option snapshot.
      *
-     * @param options immutable option source
-     * @return option snapshot containing this policy
+     * @param options option snapshot
+     * @return configured DNS server policy, or {@code null}
      */
-    @Override
-    public Options from(final Options options) {
-        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
+    public static DnsServerPolicy resolve(final Options options) {
+        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).get(OPTION);
     }
 
 }

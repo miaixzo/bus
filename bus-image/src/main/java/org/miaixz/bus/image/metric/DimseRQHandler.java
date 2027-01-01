@@ -27,11 +27,18 @@ import org.miaixz.bus.image.metric.net.PDVInputStream;
 import org.miaixz.bus.image.metric.pdu.PresentationContext;
 
 /**
- * Defines the DimseRQHandler contract.
+ * Handles incoming DIMSE requests and association-close notifications.
  *
  * @author Kimi Liu
  */
 public interface DimseRQHandler {
+
+    /**
+     * Executes the on close operation.
+     *
+     * @param as the as.
+     */
+    void onClose(Association as);
 
     /**
      * Executes the on dimse rq operation.
@@ -45,12 +52,5 @@ public interface DimseRQHandler {
      */
     void onDimseRQ(Association as, PresentationContext pc, Dimse dimse, Attributes cmd, PDVInputStream data)
             throws IOException;
-
-    /**
-     * Executes the on close operation.
-     *
-     * @param as the as.
-     */
-    void onClose(Association as);
 
 }

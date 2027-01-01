@@ -48,6 +48,92 @@ public class ReleasesApi extends AbstractApi {
     }
 
     /**
+     * Create a Release. You need push access to the repository to create a Release.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/releases</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param params          a ReleaseParams instance holding the parameters for the release
+     * @return a Release instance containing the newly created Release info
+     * @throws RelevantException if any exception occurs
+     */
+    public Release createRelease(Object projectIdOrPath, ReleaseParams params) throws RelevantException {
+        Response response = post(
+                Response.Status.CREATED,
+                params,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "releases");
+        return (response.readEntity(Release.class));
+    }
+
+    /**
+     * Delete a Release. Deleting a Release will not delete the associated tag.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/releases/:tag_name</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param tagName         the tag name that the release was created from
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteRelease(Object projectIdOrPath, String tagName) throws RelevantException {
+        delete(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "releases",
+                urlEncode(tagName));
+    }
+
+    /**
+     * Get an Optional instance holding a Release instance for the specific tag name.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/releases/:tagName</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param tagName         the name of the tag to fetch the Release for
+     * @return an Optional instance with the specified Release as the value
+     * @throws RelevantException if any exception occurs
+     */
+    public Optional<Release> getOptionalRelease(Object projectIdOrPath, String tagName) throws RelevantException {
+        try {
+            return (Optional.ofNullable(getRelease(projectIdOrPath, tagName)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get a Release for the given tag name.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/releases/:tagName</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param tagName         the name of the tag to fetch the Release for
+     * @return a Releases instance with info on the specified tag
+     * @throws RelevantException if any exception occurs
+     */
+    public Release getRelease(Object projectIdOrPath, String tagName) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "releases",
+                urlEncode(tagName));
+        return (response.readEntity(Release.class));
+    }
+
+    /**
      * Get a list of releases for a project, sorted by release date.
      *
      * <pre>
@@ -95,71 +181,6 @@ public class ReleasesApi extends AbstractApi {
     }
 
     /**
-     * Get a Release for the given tag name.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/releases/:tagName</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param tagName         the name of the tag to fetch the Release for
-     * @return a Releases instance with info on the specified tag
-     * @throws RelevantException if any exception occurs
-     */
-    public Release getRelease(Object projectIdOrPath, String tagName) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "releases",
-                urlEncode(tagName));
-        return (response.readEntity(Release.class));
-    }
-
-    /**
-     * Get an Optional instance holding a Release instance for the specific tag name.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/releases/:tagName</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param tagName         the name of the tag to fetch the Release for
-     * @return an Optional instance with the specified Release as the value
-     * @throws RelevantException if any exception occurs
-     */
-    public Optional<Release> getOptionalRelease(Object projectIdOrPath, String tagName) throws RelevantException {
-        try {
-            return (Optional.ofNullable(getRelease(projectIdOrPath, tagName)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Create a Release. You need push access to the repository to create a Release.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/releases</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param params          a ReleaseParams instance holding the parameters for the release
-     * @return a Release instance containing the newly created Release info
-     * @throws RelevantException if any exception occurs
-     */
-    public Release createRelease(Object projectIdOrPath, ReleaseParams params) throws RelevantException {
-        Response response = post(
-                Response.Status.CREATED,
-                params,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "releases");
-        return (response.readEntity(Release.class));
-    }
-
-    /**
      * Updates the release notes of a given release.
      *
      * <pre>
@@ -186,27 +207,6 @@ public class ReleasesApi extends AbstractApi {
                 "releases",
                 urlEncode(tagName));
         return (response.readEntity(Release.class));
-    }
-
-    /**
-     * Delete a Release. Deleting a Release will not delete the associated tag.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/releases/:tag_name</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param tagName         the tag name that the release was created from
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteRelease(Object projectIdOrPath, String tagName) throws RelevantException {
-        delete(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "releases",
-                urlEncode(tagName));
     }
 
 }

@@ -29,6 +29,7 @@ import org.miaixz.bus.auth.Context;
 import org.miaixz.bus.auth.Endpoint;
 import org.miaixz.bus.auth.Outcome;
 import org.miaixz.bus.auth.Timeout;
+import org.miaixz.bus.auth.shared.jose.JwaAlgorithm;
 import org.miaixz.bus.auth.shared.pkce.PkceMethod;
 import org.miaixz.bus.auth.source.protocol.oauth2.*;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
@@ -55,60 +56,30 @@ public class AuthorizationServerMetadataService {
     private final OAuth2ServerOptions options;
 
     /**
+     * Signing algorithms available to the compiled token authenticator, in discovery order.
+     */
+    private final List<JwaAlgorithm> signing;
+
+    /**
      * Creates a metadata service for one validated OAuth authorization server.
      *
      * @param options validated immutable authorization-server options
      * @throws IllegalArgumentException if options are {@code null}
      */
     public AuthorizationServerMetadataService(final OAuth2ServerOptions options) {
+        this(options, List.of());
+    }
+
+    /**
+     * Projects only the signing algorithms available to the configured token authenticator.
+     *
+     * @param options validated options for this Source
+     * @param signing usable asymmetric signing algorithms, empty when private key JWT is disabled
+     * @throws IllegalArgumentException if the server options are {@code null}
+     */
+    public AuthorizationServerMetadataService(final OAuth2ServerOptions options, final List<JwaAlgorithm> signing) {
+        this.signing = List.copyOf(signing);
         this.options = Assert.notNull(options, "OAuth 2.x authorization server options must not be null");
-    }
-
-    /**
-     * Converts an optional endpoint into its exact validated URL string.
-     *
-     * @param endpoint optional endpoint declaration
-     * @return optional endpoint URL
-     */
-    private static Optional<String> url(final Endpoint endpoint) {
-        return endpoint == null ? Optional.empty() : Optional.of(endpoint.url().toString());
-    }
-
-    /**
-     * Maps declared endpoint authentication identifiers to deterministic OAuth metadata values.
-     *
-     * @param endpoint optional endpoint declaration
-     * @return sorted immutable client-authentication method list
-     */
-    private static List<ClientAuthenticationMethod> authentication(final Endpoint endpoint) {
-        if (endpoint == null) {
-            return List.of();
-        }
-        return endpoint.authentication().stream().map(Endpoint.Authentication::value)
-                .map(ClientAuthenticationMethod::new).sorted(Comparator.comparing(ClientAuthenticationMethod::value))
-                .toList();
-    }
-
-    /**
-     * Creates a non-sensitive framework failure without a custom exception type.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic description
-     * @return immutable framework failure
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates an already-completed asynchronous outcome.
-     *
-     * @param <T>     successful value type
-     * @param outcome closed operation outcome
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -137,6 +108,21 @@ public class AuthorizationServerMetadataService {
     }
 
     /**
+     * Maps declared endpoint authentication identifiers to deterministic OAuth metadata values.
+     *
+     * @param endpoint optional endpoint declaration
+     * @return sorted immutable client-authentication method list
+     */
+    private static List<ClientAuthenticationMethod> authentication(final Endpoint endpoint) {
+        if (endpoint == null) {
+            return List.of();
+        }
+        return endpoint.authentication().stream().map(Endpoint.Authentication::value)
+                .map(ClientAuthenticationMethod::new).sorted(Comparator.comparing(ClientAuthenticationMethod::value))
+                .toList();
+    }
+
+    /**
      * Builds the RFC 8414 wire model without consulting mutable runtime state.
      *
      * @return immutable authorization server metadata
@@ -155,11 +141,43 @@ public class AuthorizationServerMetadataService {
                 options.grantTypesSupported().stream().sorted(Comparator.comparing(GrantType::value)).toList(),
                 options.tokenEndpointAuthMethodsSupported().stream()
                         .sorted(Comparator.comparing(ClientAuthenticationMethod::value)).toList(),
-                List.of(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), url(revocation),
+                signing, Optional.empty(), List.of(), Optional.empty(), Optional.empty(), url(revocation),
                 authentication(revocation), List.of(), url(introspection), authentication(introspection), List.of(),
                 authorizationEnabled && options.pkceRequired() ? List.of(PkceMethod.S256) : List.of(), Optional.empty(),
                 url(device), authorizationEnabled ? Optional.of(Boolean.TRUE) : Optional.empty(), List.of(),
                 new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Creates an already-completed asynchronous outcome.
+     *
+     * @param <T>     successful value type
+     * @param outcome closed operation outcome
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Creates a non-sensitive framework failure without a custom exception type.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic description
+     * @return immutable framework failure
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Converts an optional endpoint into its exact validated URL string.
+     *
+     * @param endpoint optional endpoint declaration
+     * @return optional endpoint URL
+     */
+    private static Optional<String> url(final Endpoint endpoint) {
+        return endpoint == null ? Optional.empty() : Optional.of(endpoint.url().toString());
     }
 
 }

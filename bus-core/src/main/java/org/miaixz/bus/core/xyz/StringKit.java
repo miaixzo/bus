@@ -43,21 +43,289 @@ public class StringKit extends CharsBacker {
     }
 
     /**
-     * Trims whitespace from the beginning and end of all strings in the given array.
+     * Builds a new string by combining parts of an original string with a middle part.
      *
-     * @param args The array of strings.
+     * @param original     The original object (will be converted to a string).
+     * @param middle       The middle part to insert.
+     * @param prefixLength The length of the prefix to take from the original string.
+     * @return The newly constructed string.
      */
-    public static void trim(final String[] args) {
-        if (null == args) {
-            return;
+    public static String build(final Object original, final String middle, final int prefixLength) {
+        if (ObjectKit.isNull(original)) {
+            return null;
         }
-        String text;
-        for (int i = 0; i < args.length; i++) {
-            text = args[i];
-            if (null != text) {
-                args[i] = trim(text);
+        final String string = original.toString();
+        final int stringLength = string.length();
+        String prefix;
+        if (stringLength >= prefixLength) {
+            prefix = string.substring(0, prefixLength);
+        } else {
+            prefix = string.substring(0, stringLength);
+        }
+        String suffix = Normal.EMPTY;
+        int suffixLength = stringLength - prefix.length() - middle.length();
+        if (suffixLength > 0) {
+            suffix = string.substring(stringLength - suffixLength);
+        }
+        return prefix + middle + suffix;
+    }
+
+    /**
+     * Creates a new `StringBuilder` object.
+     *
+     * @return A `StringBuilder` object.
+     */
+    public static StringBuilder builder() {
+        return new StringBuilder();
+    }
+
+    /**
+     * Creates a new `StringBuilder` object with a specified initial capacity.
+     *
+     * @param capacity The initial capacity.
+     * @return A `StringBuilder` object.
+     */
+    public static StringBuilder builder(final int capacity) {
+        return new StringBuilder(capacity);
+    }
+
+    /**
+     * Capitalizes the first character of a string.
+     *
+     * <pre>
+     * StringKit.capitalize(null)  = null
+     * StringKit.capitalize("")    = ""
+     * StringKit.capitalize("cat") = "Cat"
+     * StringKit.capitalize("cAt") = "CAt"
+     * </pre>
+     *
+     * @param text The string to capitalize.
+     * @return The capitalized string, or `null` if the input is `null`.
+     */
+    public static String capitalize(final String text) {
+        int strLen;
+        if (null == text || (strLen = text.length()) == 0) {
+            return text;
+        }
+        final int firstCodepoint = text.codePointAt(0);
+        final int newCodePoint = Character.toTitleCase(firstCodepoint);
+        if (firstCodepoint == newCodePoint) {
+            return text;
+        }
+        final int[] newCodePoints = new int[strLen];
+        int outOffset = 0;
+        newCodePoints[outOffset++] = newCodePoint;
+        for (int inOffset = Character.charCount(firstCodepoint); inOffset < strLen;) {
+            final int codepoint = text.codePointAt(inOffset);
+            newCodePoints[outOffset++] = codepoint;
+            inOffset += Character.charCount(codepoint);
+        }
+        return new String(newCodePoints, 0, outOffset);
+    }
+
+    /**
+     * Pads a string to a specified length with a given character.
+     *
+     * @param text       The string to pad.
+     * @param filledChar The character to pad with.
+     * @param len        The target length.
+     * @param isPre      If true, pads at the beginning; otherwise, pads at the end.
+     * @return The padded string.
+     */
+    public static String fill(final String text, final char filledChar, final int len, final boolean isPre) {
+        final int strLen = text.length();
+        if (strLen > len) {
+            return text;
+        }
+        final String filledStr = repeat(filledChar, len - strLen);
+        return isPre ? filledStr.concat(text) : text.concat(filledStr);
+    }
+
+    /**
+     * Creates a string by repeating a character a specified number of times.
+     *
+     * @param count   The number of times to repeat.
+     * @param charVal The character.
+     * @return The resulting string.
+     */
+    public static String fill(int count, char charVal) {
+        if (count < 0) {
+            throw new IllegalArgumentException("count must be greater than or equal to 0.");
+        }
+        char[] chs = new char[count];
+        for (int i = 0; i < count; i++) {
+            chs[i] = charVal;
+        }
+        return new String(chs);
+    }
+
+    /**
+     * Creates a string by repeating a string a specified number of times.
+     *
+     * @param count  The number of times to repeat.
+     * @param strVal The string.
+     * @return The resulting string.
+     */
+    public static String fill(int count, String strVal) {
+        if (count < 0) {
+            throw new IllegalArgumentException("count must be greater than or equal to 0.");
+        }
+        StringBuilder sb = new StringBuilder(count * strVal.length());
+        for (int i = 0; i < count; i++) {
+            sb.append(strVal);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Pads a string to a specified length with a given character at the end.
+     *
+     * @param text       The string to pad.
+     * @param filledChar The character to pad with.
+     * @param len        The target length.
+     * @return The padded string.
+     */
+    public static String fillAfter(final String text, final char filledChar, final int len) {
+        return fill(text, filledChar, len, false);
+    }
+
+    /**
+     * Pads a string to a specified length with a given character at the beginning. If the string is already longer than
+     * the specified length, it is returned unchanged.
+     *
+     * @param text       The string to pad.
+     * @param filledChar The character to pad with.
+     * @param len        The target length.
+     * @return The padded string.
+     */
+    public static String fillBefore(final String text, final char filledChar, final int len) {
+        return fill(text, filledChar, len, true);
+    }
+
+    /**
+     * Gets a `StringReader` for a `CharSequence`.
+     *
+     * @param text The `CharSequence`.
+     * @return A `StringReader`.
+     */
+    public static StringReader getReader(final CharSequence text) {
+        if (null == text) {
+            return null;
+        }
+        return new StringReader(text.toString());
+    }
+
+    /**
+     * Gets a new `StringWriter`.
+     *
+     * @return A `StringWriter`.
+     */
+    public static StringWriter getWriter() {
+        return new StringWriter();
+    }
+
+    /**
+     * Checks if a `String` contains actual text.
+     *
+     * @param text The `String` to check (may be `null`).
+     * @return `true` if the `String` is not `null`, has a length greater than 0, and contains at least one
+     *         non-whitespace character.
+     */
+    public static boolean hasText(String text) {
+        if (null == text || text.isEmpty()) {
+            return false;
+        }
+        int strLen = text.length();
+        for (int i = 0; i < strLen; i++) {
+            if (!Character.isWhitespace(text.charAt(i))) {
+                return true;
             }
         }
+        return false;
+    }
+
+    /**
+     * Checks if all strings in an array contain actual text.
+     *
+     * @param text The array of strings to check.
+     * @return `true` if all strings contain text.
+     */
+    public static boolean hasText(String... text) {
+        for (String string : text) {
+            if (!hasText(string)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Reverses a string by Unicode code points. Example: "A😀B" becomes "B😀A". Valid surrogate pairs are preserved;
+     * combining sequences and ZWJ sequences are not treated as a single grapheme cluster.
+     *
+     * @param text The string to reverse.
+     * @return The reversed string.
+     */
+    public static String reverse(final String text) {
+        if (isBlank(text)) {
+            return text;
+        }
+        return reverseByCodePoint(text);
+    }
+
+    /**
+     * Reverses a string.
+     * <p>
+     * This method reverses the string by Unicode code points and preserves valid surrogate pairs, such as those used by
+     * supplementary characters. Combining marks and ZWJ sequences remain separate code points; this is not a
+     * grapheme-cluster reversal.
+     * <p>
+     * {@code "abcd"} → {@code "dcba"}<br>
+     * {@code "abc"} → {@code "cba"}<br>
+     *
+     * @param text the string to be reversed
+     * @return the reversed string; returns {@code null} if the input is {@code null}
+     */
+    public static String reverseByCodePoint(String text) {
+        if (null == text) {
+            return null;
+        }
+
+        // Perform reversal by Unicode code point
+        final StringBuilder result = new StringBuilder();
+        for (int i = text.length(); i > 0;) {
+            // Get the code point before the specified position
+            final int codePoint = text.codePointBefore(i);
+            // Adjust the index based on the number of chars occupied by the code point
+            i -= Character.charCount(codePoint);
+            // Append the code point to the result
+            result.appendCodePoint(codePoint);
+        }
+
+        return result.toString();
+    }
+
+    /**
+     * Calculates the similarity between two strings.
+     *
+     * @param str1 The first string.
+     * @param str2 The second string.
+     * @return The similarity score.
+     */
+    public static double similar(final String str1, final String str2) {
+        return TextSimilarity.similar(str1, str2);
+    }
+
+    /**
+     * Calculates the similarity between two strings as a percentage.
+     *
+     * @param str1  The first string.
+     * @param str2  The second string.
+     * @param scale The number of decimal places for the percentage.
+     * @return The similarity percentage string.
+     */
+    public static String similar(final String str1, final String str2, final int scale) {
+        return TextSimilarity.similar(str1, str2, scale);
     }
 
     /**
@@ -178,257 +446,21 @@ public class StringKit extends CharsBacker {
     }
 
     /**
-     * Creates a new `StringBuilder` object.
+     * Trims whitespace from the beginning and end of all strings in the given array.
      *
-     * @return A `StringBuilder` object.
+     * @param args The array of strings.
      */
-    public static StringBuilder builder() {
-        return new StringBuilder();
-    }
-
-    /**
-     * Creates a new `StringBuilder` object with a specified initial capacity.
-     *
-     * @param capacity The initial capacity.
-     * @return A `StringBuilder` object.
-     */
-    public static StringBuilder builder(final int capacity) {
-        return new StringBuilder(capacity);
-    }
-
-    /**
-     * Gets a `StringReader` for a `CharSequence`.
-     *
-     * @param text The `CharSequence`.
-     * @return A `StringReader`.
-     */
-    public static StringReader getReader(final CharSequence text) {
-        if (null == text) {
-            return null;
+    public static void trim(final String[] args) {
+        if (null == args) {
+            return;
         }
-        return new StringReader(text.toString());
-    }
-
-    /**
-     * Gets a new `StringWriter`.
-     *
-     * @return A `StringWriter`.
-     */
-    public static StringWriter getWriter() {
-        return new StringWriter();
-    }
-
-    /**
-     * Reverses a string by Unicode code points. Example: "A😀B" becomes "B😀A". Valid surrogate pairs are preserved;
-     * combining sequences and ZWJ sequences are not treated as a single grapheme cluster.
-     *
-     * @param text The string to reverse.
-     * @return The reversed string.
-     */
-    public static String reverse(final String text) {
-        if (isBlank(text)) {
-            return text;
-        }
-        return reverseByCodePoint(text);
-    }
-
-    /**
-     * Pads a string to a specified length with a given character at the beginning. If the string is already longer than
-     * the specified length, it is returned unchanged.
-     *
-     * @param text       The string to pad.
-     * @param filledChar The character to pad with.
-     * @param len        The target length.
-     * @return The padded string.
-     */
-    public static String fillBefore(final String text, final char filledChar, final int len) {
-        return fill(text, filledChar, len, true);
-    }
-
-    /**
-     * Pads a string to a specified length with a given character at the end.
-     *
-     * @param text       The string to pad.
-     * @param filledChar The character to pad with.
-     * @param len        The target length.
-     * @return The padded string.
-     */
-    public static String fillAfter(final String text, final char filledChar, final int len) {
-        return fill(text, filledChar, len, false);
-    }
-
-    /**
-     * Pads a string to a specified length with a given character.
-     *
-     * @param text       The string to pad.
-     * @param filledChar The character to pad with.
-     * @param len        The target length.
-     * @param isPre      If true, pads at the beginning; otherwise, pads at the end.
-     * @return The padded string.
-     */
-    public static String fill(final String text, final char filledChar, final int len, final boolean isPre) {
-        final int strLen = text.length();
-        if (strLen > len) {
-            return text;
-        }
-        final String filledStr = repeat(filledChar, len - strLen);
-        return isPre ? filledStr.concat(text) : text.concat(filledStr);
-    }
-
-    /**
-     * Creates a string by repeating a character a specified number of times.
-     *
-     * @param count   The number of times to repeat.
-     * @param charVal The character.
-     * @return The resulting string.
-     */
-    public static String fill(int count, char charVal) {
-        if (count < 0) {
-            throw new IllegalArgumentException("count must be greater than or equal to 0.");
-        }
-        char[] chs = new char[count];
-        for (int i = 0; i < count; i++) {
-            chs[i] = charVal;
-        }
-        return new String(chs);
-    }
-
-    /**
-     * Creates a string by repeating a string a specified number of times.
-     *
-     * @param count  The number of times to repeat.
-     * @param strVal The string.
-     * @return The resulting string.
-     */
-    public static String fill(int count, String strVal) {
-        if (count < 0) {
-            throw new IllegalArgumentException("count must be greater than or equal to 0.");
-        }
-        StringBuilder sb = new StringBuilder(count * strVal.length());
-        for (int i = 0; i < count; i++) {
-            sb.append(strVal);
-        }
-        return sb.toString();
-    }
-
-    /**
-     * Calculates the similarity between two strings.
-     *
-     * @param str1 The first string.
-     * @param str2 The second string.
-     * @return The similarity score.
-     */
-    public static double similar(final String str1, final String str2) {
-        return TextSimilarity.similar(str1, str2);
-    }
-
-    /**
-     * Calculates the similarity between two strings as a percentage.
-     *
-     * @param str1  The first string.
-     * @param str2  The second string.
-     * @param scale The number of decimal places for the percentage.
-     * @return The similarity percentage string.
-     */
-    public static String similar(final String str1, final String str2, final int scale) {
-        return TextSimilarity.similar(str1, str2, scale);
-    }
-
-    /**
-     * Checks if a `String` contains actual text.
-     *
-     * @param text The `String` to check (may be `null`).
-     * @return `true` if the `String` is not `null`, has a length greater than 0, and contains at least one
-     *         non-whitespace character.
-     */
-    public static boolean hasText(String text) {
-        if (null == text || text.isEmpty()) {
-            return false;
-        }
-        int strLen = text.length();
-        for (int i = 0; i < strLen; i++) {
-            if (!Character.isWhitespace(text.charAt(i))) {
-                return true;
+        String text;
+        for (int i = 0; i < args.length; i++) {
+            text = args[i];
+            if (null != text) {
+                args[i] = trim(text);
             }
         }
-        return false;
-    }
-
-    /**
-     * Checks if all strings in an array contain actual text.
-     *
-     * @param text The array of strings to check.
-     * @return `true` if all strings contain text.
-     */
-    public static boolean hasText(String... text) {
-        for (String string : text) {
-            if (!hasText(string)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Builds a new string by combining parts of an original string with a middle part.
-     *
-     * @param original     The original object (will be converted to a string).
-     * @param middle       The middle part to insert.
-     * @param prefixLength The length of the prefix to take from the original string.
-     * @return The newly constructed string.
-     */
-    public static String build(final Object original, final String middle, final int prefixLength) {
-        if (ObjectKit.isNull(original)) {
-            return null;
-        }
-        final String string = original.toString();
-        final int stringLength = string.length();
-        String prefix;
-        if (stringLength >= prefixLength) {
-            prefix = string.substring(0, prefixLength);
-        } else {
-            prefix = string.substring(0, stringLength);
-        }
-        String suffix = Normal.EMPTY;
-        int suffixLength = stringLength - prefix.length() - middle.length();
-        if (suffixLength > 0) {
-            suffix = string.substring(stringLength - suffixLength);
-        }
-        return prefix + middle + suffix;
-    }
-
-    /**
-     * Capitalizes the first character of a string.
-     *
-     * <pre>
-     * StringKit.capitalize(null)  = null
-     * StringKit.capitalize("")    = ""
-     * StringKit.capitalize("cat") = "Cat"
-     * StringKit.capitalize("cAt") = "CAt"
-     * </pre>
-     *
-     * @param text The string to capitalize.
-     * @return The capitalized string, or `null` if the input is `null`.
-     */
-    public static String capitalize(final String text) {
-        int strLen;
-        if (null == text || (strLen = text.length()) == 0) {
-            return text;
-        }
-        final int firstCodepoint = text.codePointAt(0);
-        final int newCodePoint = Character.toTitleCase(firstCodepoint);
-        if (firstCodepoint == newCodePoint) {
-            return text;
-        }
-        final int[] newCodePoints = new int[strLen];
-        int outOffset = 0;
-        newCodePoints[outOffset++] = newCodePoint;
-        for (int inOffset = Character.charCount(firstCodepoint); inOffset < strLen;) {
-            final int codepoint = text.codePointAt(inOffset);
-            newCodePoints[outOffset++] = codepoint;
-            inOffset += Character.charCount(codepoint);
-        }
-        return new String(newCodePoints, 0, outOffset);
     }
 
     /**
@@ -463,38 +495,6 @@ public class StringKit extends CharsBacker {
             inOffset += Character.charCount(codepoint);
         }
         return new String(newCodePoints, 0, outOffset);
-    }
-
-    /**
-     * Reverses a string.
-     * <p>
-     * This method reverses the string by Unicode code points and preserves valid surrogate pairs, such as those used by
-     * supplementary characters. Combining marks and ZWJ sequences remain separate code points; this is not a
-     * grapheme-cluster reversal.
-     * <p>
-     * {@code "abcd"} → {@code "dcba"}<br>
-     * {@code "abc"} → {@code "cba"}<br>
-     *
-     * @param text the string to be reversed
-     * @return the reversed string; returns {@code null} if the input is {@code null}
-     */
-    public static String reverseByCodePoint(String text) {
-        if (null == text) {
-            return null;
-        }
-
-        // Perform reversal by Unicode code point
-        final StringBuilder result = new StringBuilder();
-        for (int i = text.length(); i > 0;) {
-            // Get the code point before the specified position
-            final int codePoint = text.codePointBefore(i);
-            // Adjust the index based on the number of chars occupied by the code point
-            i -= Character.charCount(codePoint);
-            // Append the code point to the result
-            result.appendCodePoint(codePoint);
-        }
-
-        return result.toString();
     }
 
 }

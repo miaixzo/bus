@@ -89,60 +89,6 @@ final class ConnectionBucket {
     }
 
     /**
-     * Returns this partition's destination key.
-     *
-     * @return immutable destination
-     */
-    Destination destination() {
-        return destination;
-    }
-
-    /**
-     * Adds a newly idle non-multiplex connection as the newest candidate and wakes the oldest waiter.
-     *
-     * @param entry     non-null pooled entry whose connection is not multiplex-capable
-     * @param expiresAt non-null computed idle-expiration instant
-     */
-    void offerIdle(final PooledConnection entry, final Instant expiresAt) {
-        if (entry == null || expiresAt == null || entry.connection().multiplex()) {
-            throw new ValidateException("Invalid HTTP/1 idle entry");
-        }
-        lock.lock();
-        try {
-            idle.addLast(entry);
-            if (earliestExpiry == null || expiresAt.isBefore(earliestExpiry)) {
-                earliestExpiry = expiresAt;
-            }
-            signalHead();
-        } finally {
-            lock.unlock();
-        }
-    }
-
-    /**
-     * Removes and returns the newest healthy HTTP/1 idle entry, closing unhealthy entries encountered first.
-     *
-     * @return newest healthy entry, or null when no idle candidate remains
-     */
-    PooledConnection pollIdle() {
-        lock.lock();
-        try {
-            PooledConnection entry = idle.pollLast();
-            while (entry != null && !entry.connection().healthy()) {
-                entry.connection().close();
-                physicalCount = Math.max(0, physicalCount - 1);
-                entry = idle.pollLast();
-            }
-            if (idle.isEmpty()) {
-                earliestExpiry = null;
-            }
-            return entry;
-        } finally {
-            lock.unlock();
-        }
-    }
-
-    /**
      * Registers a multiplex-capable physical connection if an equal candidate is not already present.
      *
      * @param connection non-null multiplex-capable connection
@@ -163,14 +109,16 @@ final class ConnectionBucket {
     }
 
     /**
-     * Removes the first multiplex candidate equal to the supplied connection.
+     * Appends a thread to the FIFO waiter queue unless an equal reference is already queued.
      *
-     * @param connection connection to remove, or null when no candidate should match
+     * @param thread waiter thread to register
      */
-    void removeMultiplex(final Connection connection) {
+    void addWaiter(final Thread thread) {
         lock.lock();
         try {
-            multiplex.remove(connection);
+            if (!waiters.contains(thread)) {
+                waiters.addLast(thread);
+            }
         } finally {
             lock.unlock();
         }
@@ -205,6 +153,45 @@ final class ConnectionBucket {
     }
 
     /**
+     * Decrements physical ownership without going below zero and wakes the oldest waiter.
+     *
+     * @return resulting non-negative physical connection count
+     */
+    int decrementPhysical() {
+        lock.lock();
+        try {
+            physicalCount = Math.max(0, physicalCount - 1);
+            signalHead();
+            return physicalCount;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Returns this partition's destination key.
+     *
+     * @return immutable destination
+     */
+    Destination destination() {
+        return destination;
+    }
+
+    /**
+     * Returns the earliest known idle expiration.
+     *
+     * @return earliest recorded expiration, or null when no idle entry remains
+     */
+    Instant earliestExpiry() {
+        lock.lock();
+        try {
+            return earliestExpiry;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
      * Increments physical connection ownership under the partition lock.
      *
      * @return incremented physical connection count
@@ -219,16 +206,22 @@ final class ConnectionBucket {
     }
 
     /**
-     * Decrements physical ownership without going below zero and wakes the oldest waiter.
+     * Adds a newly idle non-multiplex connection as the newest candidate and wakes the oldest waiter.
      *
-     * @return resulting non-negative physical connection count
+     * @param entry     non-null pooled entry whose connection is not multiplex-capable
+     * @param expiresAt non-null computed idle-expiration instant
      */
-    int decrementPhysical() {
+    void offerIdle(final PooledConnection entry, final Instant expiresAt) {
+        if (entry == null || expiresAt == null || entry.connection().multiplex()) {
+            throw new ValidateException("Invalid HTTP/1 idle entry");
+        }
         lock.lock();
         try {
-            physicalCount = Math.max(0, physicalCount - 1);
+            idle.addLast(entry);
+            if (earliestExpiry == null || expiresAt.isBefore(earliestExpiry)) {
+                earliestExpiry = expiresAt;
+            }
             signalHead();
-            return physicalCount;
         } finally {
             lock.unlock();
         }
@@ -249,30 +242,37 @@ final class ConnectionBucket {
     }
 
     /**
-     * Returns the earliest known idle expiration.
+     * Removes and returns the newest healthy HTTP/1 idle entry, closing unhealthy entries encountered first.
      *
-     * @return earliest recorded expiration, or null when no idle entry remains
+     * @return newest healthy entry, or null when no idle candidate remains
      */
-    Instant earliestExpiry() {
+    PooledConnection pollIdle() {
         lock.lock();
         try {
-            return earliestExpiry;
+            PooledConnection entry = idle.pollLast();
+            while (entry != null && !entry.connection().healthy()) {
+                entry.connection().close();
+                physicalCount = Math.max(0, physicalCount - 1);
+                entry = idle.pollLast();
+            }
+            if (idle.isEmpty()) {
+                earliestExpiry = null;
+            }
+            return entry;
         } finally {
             lock.unlock();
         }
     }
 
     /**
-     * Appends a thread to the FIFO waiter queue unless an equal reference is already queued.
+     * Removes the first multiplex candidate equal to the supplied connection.
      *
-     * @param thread waiter thread to register
+     * @param connection connection to remove, or null when no candidate should match
      */
-    void addWaiter(final Thread thread) {
+    void removeMultiplex(final Connection connection) {
         lock.lock();
         try {
-            if (!waiters.contains(thread)) {
-                waiters.addLast(thread);
-            }
+            multiplex.remove(connection);
         } finally {
             lock.unlock();
         }

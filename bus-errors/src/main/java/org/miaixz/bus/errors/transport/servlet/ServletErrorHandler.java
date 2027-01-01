@@ -27,15 +27,20 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 
+import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.MediaType;
+import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.xyz.UnicodeKit;
 import org.miaixz.bus.errors.ErrorBoundary;
 import org.miaixz.bus.errors.ErrorContext;
 import org.miaixz.bus.errors.ErrorDecision.Action;
 import org.miaixz.bus.errors.FailureFacts;
 import org.miaixz.bus.errors.transport.ProtocolErrorBoundary;
-import org.miaixz.bus.errors.transport.http.HttpErrorResponse;
-import org.miaixz.bus.errors.transport.http.PublicHttpError;
+import org.miaixz.bus.errors.transport.http.HttpErrorFacts;
 
 /**
  * Handles public Servlet rejections, MVC fallbacks and committed failures.
@@ -47,7 +52,8 @@ public final class ServletErrorHandler {
     /**
      * Stable label for direct Servlet rejection before MVC dispatch.
      */
-    private static final ErrorContext CONTEXT = new ErrorContext("servlet", "http", ErrorContext.Phase.OPEN);
+    private static final ErrorContext CONTEXT = new ErrorContext(Consts.SERVLET, Protocol.HTTP.name,
+            ErrorContext.Phase.OPEN);
 
     /**
      * Request attribute sharing the terminal observation across Servlet and MVC dispatches.
@@ -55,43 +61,20 @@ public final class ServletErrorHandler {
     private static final String OPERATION = ServletErrorHandler.class.getName() + ".operation";
 
     /**
-     * Prevents construction of the stateless Servlet error utility.
+     * Private constructor for static servlet error handling operations.
      */
     private ServletErrorHandler() {
         // No initialization required.
     }
 
     /**
-     * Rejects a request with an empty, boundary-owned HTTP error.
+     * Shares a previously selected context with subsequent Servlet error handlers.
      *
-     * @param boundary shared classifier and observer for Servlet
-     * @param response response associated with the request
-     * @param status   verified rejection status
-     * @param cause    optional diagnostic cause
-     * @throws IOException if the container cannot send the error
+     * @param request current HTTP request, if available
+     * @param context error context for the current boundary and phase
      */
-    public static void reject(ErrorBoundary boundary, HttpServletResponse response, int status, Throwable cause)
-            throws IOException {
-        write(boundary, null, response, status, cause, HttpHeaders.EMPTY, null, false);
-    }
-
-    /**
-     * Writes a verified empty error and optional cache directive without invoking a container error page.
-     *
-     * @param request      active request for correlation
-     * @param response     uncommitted response
-     * @param status       verified status
-     * @param cause        diagnostic failure
-     * @param cacheControl public cache directive, or null
-     * @throws IOException if the connection cannot complete the response
-     */
-    public static void write(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            int status,
-            Throwable cause,
-            String cacheControl) throws IOException {
-        write(ErrorBoundary.standard(), request, response, status, cause, HttpHeaders.EMPTY, cacheControl, false);
+    public static void bindContext(HttpServletRequest request, ErrorContext context) {
+        request.setAttribute(ErrorContext.class.getName(), context);
     }
 
     /**
@@ -133,18 +116,96 @@ public final class ServletErrorHandler {
     }
 
     /**
+     * Writes the public HTTP rejection for the current dispatch using its existing error boundary.
+     *
+     * @param request  active request
+     * @param response active response
+     * @param status   confirmed HTTP error status
+     * @throws IOException if the response cannot be written
+     */
+    public static void reject(HttpServletRequest request, HttpServletResponse response, int status) throws IOException {
+        fallback(request, response, status, null, HttpHeaders.EMPTY);
+    }
+
+    /**
+     * Rejects a request with an empty, boundary-owned HTTP error.
+     *
+     * @param boundary shared classifier and observer for Servlet
+     * @param response response associated with the request
+     * @param status   verified rejection status
+     * @param cause    optional diagnostic cause
+     * @throws IOException if the container cannot send the error
+     */
+    public static void reject(ErrorBoundary boundary, HttpServletResponse response, int status, Throwable cause)
+            throws IOException {
+        write(boundary, null, response, status, cause, HttpHeaders.EMPTY, null, false);
+    }
+
+    /**
      * Records a failed response which has already been committed.
      *
      * @param request active request for correlation
      * @param cause   diagnostic failure
      */
     public static void terminate(HttpServletRequest request, Throwable cause) {
-        var context = new ErrorContext("servlet", "http", ErrorContext.Phase.COMMITTED);
+        var context = new ErrorContext(Consts.SERVLET, Protocol.HTTP.name, ErrorContext.Phase.COMMITTED);
         var operation = operation(ErrorBoundary.standard(), request);
         var decision = operation.decide(context, FailureFacts.UNKNOWN, cause);
         if (decision.action() == Action.TERMINATE) {
             ProtocolErrorBoundary.claim(operation, context, decision, cause, request.getRequestId());
         }
+    }
+
+    /**
+     * Writes a verified empty error and optional cache directive without invoking a container error page.
+     *
+     * @param request      active request for correlation
+     * @param response     uncommitted response
+     * @param status       verified status
+     * @param cause        diagnostic failure
+     * @param cacheControl public cache directive, or null
+     * @throws IOException if the connection cannot complete the response
+     */
+    public static void write(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            int status,
+            Throwable cause,
+            String cacheControl) throws IOException {
+        write(ErrorBoundary.standard(), request, response, status, cause, HttpHeaders.EMPTY, cacheControl, false);
+    }
+
+    /**
+     * Reads the shared error context for the current Servlet request.
+     *
+     * @param request current HTTP request, if available
+     * @return the request context when bound, or the default Servlet context
+     */
+    private static ErrorContext context(HttpServletRequest request) {
+        return request != null && request.getAttribute(ErrorContext.class.getName()) instanceof ErrorContext selected
+                ? selected
+                : CONTEXT;
+    }
+
+    /**
+     * Escapes a public string for inclusion in the Servlet JSON error body.
+     *
+     * @param value original error description
+     * @return a quoted JSON string
+     */
+    private static String jsonString(String value) {
+        var escaped = new StringBuilder().append(Symbol.C_DOUBLE_QUOTES);
+        value.codePoints().forEach(point -> {
+            if (point < Symbol.C_SPACE) {
+                escaped.append(UnicodeKit.toUnicode(point));
+            } else {
+                if (point == Symbol.C_DOUBLE_QUOTES || point == Symbol.C_BACKSLASH) {
+                    escaped.append(Symbol.C_BACKSLASH);
+                }
+                escaped.appendCodePoint(point);
+            }
+        });
+        return escaped.append(Symbol.C_DOUBLE_QUOTES).toString();
     }
 
     /**
@@ -173,24 +234,26 @@ public final class ServletErrorHandler {
             return;
         }
         var operation = operation(boundary, request);
-        int errorStatus = status >= 400 && status <= 599 ? status : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
-        var decision = operation.decide(CONTEXT, new FailureFacts(FailureFacts.Source.LOCAL, null, errorStatus), cause);
+        int errorStatus = Http.Status.isError(status) ? status : HttpErrorFacts.statusOf(cause);
+        var context = context(request);
+        var decision = operation.decide(context, new FailureFacts(FailureFacts.Source.LOCAL, null, errorStatus), cause);
         if (decision.action() == Action.RENDER) {
-            var selected = HttpErrorResponse.empty(
+            var selected = HttpErrorFacts.empty(
                     HttpStatusCode.valueOf(decision.status()),
                     headers,
                     cacheControl == null ? Normal.EMPTY : cacheControl);
-            operation.complete(CONTEXT, decision, cause, request == null ? null : request.getRequestId(), () -> {
+            operation.complete(context, decision, cause, request == null ? null : request.getRequestId(), () -> {
                 ServletErrorFilter.approve(response);
                 response.setStatus(selected.status().value());
                 selected.headers().forEach((name, values) -> values.forEach(value -> response.addHeader(name, value)));
                 if (fallbackBody) {
-                    var error = PublicHttpError.forStatus(selected.status());
-                    byte[] body = ("{\"status\":" + selected.status().value() + ",\"error\":\"" + error.description()
-                            + "\"}").getBytes(Charset.UTF_8);
-                    response.setContentType("application/json");
+                    var error = decision.publicError();
+                    byte[] body = (Symbol.BRACE_LEFT + jsonString(Consts.CODE) + Symbol.COLON
+                            + jsonString(error.getKey()) + Symbol.COMMA + jsonString(Consts.DESC) + Symbol.COLON
+                            + jsonString(error.getValue()) + Symbol.BRACE_RIGHT).getBytes(Charset.UTF_8);
+                    response.setContentType(MediaType.APPLICATION_JSON);
                     response.setContentLength(body.length);
-                    if (request == null || !"HEAD".equals(request.getMethod())) {
+                    if (request == null || !Http.Method.HEAD.value().equals(request.getMethod())) {
                         response.getOutputStream().write(body);
                     }
                 } else {

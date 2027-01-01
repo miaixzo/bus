@@ -38,13 +38,6 @@ import org.miaixz.bus.validate.nimble.DateMatcher;
 public @interface Date {
 
     /**
-     * The date format to be used for validation.
-     *
-     * @return the date format pattern.
-     */
-    String format() default Fields.NORM_DATETIME;
-
-    /**
      * The error code to be used when validation fails.
      *
      * @return the error code.
@@ -59,17 +52,24 @@ public @interface Date {
     String desc() default ErrorCode._DATE_VALUE;
 
     /**
-     * The validation groups this constraint belongs to.
-     *
-     * @return an array of group names.
-     */
-    String[] group() default {};
-
-    /**
      * The name of the field being validated.
      *
      * @return the field name.
      */
     String field() default Builder.DEFAULT_FIELD;
+
+    /**
+     * The date format to be used for validation.
+     *
+     * @return the date format pattern.
+     */
+    String format() default Fields.NORM_DATETIME;
+
+    /**
+     * The validation groups this constraint belongs to.
+     *
+     * @return an array of group names.
+     */
+    String[] group() default {};
 
 }

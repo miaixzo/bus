@@ -61,47 +61,6 @@ public abstract class AbstractEvent implements Event {
     }
 
     /**
-     * Returns the webhook event type.
-     *
-     * @return the webhook event type
-     */
-    public String getEventType() {
-        return eventType;
-    }
-
-    /**
-     * Sets the webhook event type.
-     *
-     * @param eventType the webhook event type
-     */
-    public void setEventType(String eventType) {
-        this.eventType = eventType;
-    }
-
-    /**
-     * Returns the request url.
-     *
-     * @return the result
-     */
-
-    @Override
-    @JsonIgnore
-    public String getRequestUrl() {
-        return (requestUrl);
-    }
-
-    /**
-     * Sets the request url.
-     *
-     * @param requestUrl the request url value
-     */
-
-    @Override
-    public void setRequestUrl(String requestUrl) {
-        this.requestUrl = requestUrl;
-    }
-
-    /**
      * Returns the request query string.
      *
      * @return the result
@@ -111,17 +70,6 @@ public abstract class AbstractEvent implements Event {
     @JsonIgnore
     public String getRequestQueryString() {
         return (requestQueryString);
-    }
-
-    /**
-     * Sets the request query string.
-     *
-     * @param requestQueryString the request query string value
-     */
-
-    @Override
-    public void setRequestQueryString(String requestQueryString) {
-        this.requestQueryString = requestQueryString;
     }
 
     /**
@@ -137,6 +85,29 @@ public abstract class AbstractEvent implements Event {
     }
 
     /**
+     * Returns the request url.
+     *
+     * @return the result
+     */
+
+    @Override
+    @JsonIgnore
+    public String getRequestUrl() {
+        return (requestUrl);
+    }
+
+    /**
+     * Sets the request query string.
+     *
+     * @param requestQueryString the request query string value
+     */
+
+    @Override
+    public void setRequestQueryString(String requestQueryString) {
+        this.requestQueryString = requestQueryString;
+    }
+
+    /**
      * Sets the request secret token.
      *
      * @param secretToken the secret token value
@@ -145,6 +116,35 @@ public abstract class AbstractEvent implements Event {
     @Override
     public void setRequestSecretToken(String secretToken) {
         this.secretToken = secretToken;
+    }
+
+    /**
+     * Sets the request url.
+     *
+     * @param requestUrl the request url value
+     */
+
+    @Override
+    public void setRequestUrl(String requestUrl) {
+        this.requestUrl = requestUrl;
+    }
+
+    /**
+     * Returns the webhook event type.
+     *
+     * @return the webhook event type
+     */
+    public String getEventType() {
+        return eventType;
+    }
+
+    /**
+     * Sets the webhook event type.
+     *
+     * @param eventType the webhook event type
+     */
+    public void setEventType(String eventType) {
+        this.eventType = eventType;
     }
 
 }

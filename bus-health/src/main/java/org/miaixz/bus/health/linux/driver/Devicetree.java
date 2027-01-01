@@ -46,46 +46,6 @@ public class Devicetree {
     }
 
     /**
-     * Query the model from the devicetree
-     *
-     * @return The model if available, null otherwise
-     */
-    public static String queryModel() {
-        return queryModel(SysPath.DEVICETREE);
-    }
-
-    /**
-     * Queries the model from a selected device-tree directory.
-     *
-     * @param base the device-tree directory
-     * @return the model, or {@code null} if unavailable
-     */
-    static String queryModel(String base) {
-        List<String> model = readStrings(base + "model");
-        return model.isEmpty() ? null : model.get(Normal._0).replace("Machine: ", Normal.EMPTY);
-    }
-
-    /**
-     * Queries the board serial number.
-     *
-     * @return the serial number, or {@code null} if unavailable
-     */
-    public static String querySerialNumber() {
-        return querySerialNumber(SysPath.DEVICETREE);
-    }
-
-    /**
-     * Queries the serial number from a selected device-tree directory.
-     *
-     * @param base the device-tree directory
-     * @return the serial number, or {@code null} if unavailable
-     */
-    static String querySerialNumber(String base) {
-        List<String> serial = readStrings(base + "serial-number");
-        return serial.isEmpty() ? null : serial.get(Normal._0);
-    }
-
-    /**
      * Queries the board manufacturer from its first compatible string.
      *
      * @return the manufacturer, or {@code null} if unavailable
@@ -95,14 +55,21 @@ public class Devicetree {
     }
 
     /**
-     * Queries the manufacturer from a selected device-tree directory.
+     * Query the model from the devicetree
      *
-     * @param base the device-tree directory
-     * @return the manufacturer, or {@code null} if unavailable
+     * @return The model if available, null otherwise
      */
-    static String queryManufacturer(String base) {
-        List<String> compatible = readStrings(base + "compatible");
-        return compatible.isEmpty() ? null : queryVendor(compatible.get(Normal._0));
+    public static String queryModel() {
+        return queryModel(SysPath.DEVICETREE);
+    }
+
+    /**
+     * Queries the board serial number.
+     *
+     * @return the serial number, or {@code null} if unavailable
+     */
+    public static String querySerialNumber() {
+        return querySerialNumber(SysPath.DEVICETREE);
     }
 
     /**
@@ -122,6 +89,39 @@ public class Devicetree {
         }
         String name = Builder.readProperties(Builder._DEVICETREE_PROPERTIES).getProperty(vendor);
         return StringKit.isBlank(name) ? vendor : name;
+    }
+
+    /**
+     * Queries the manufacturer from a selected device-tree directory.
+     *
+     * @param base the device-tree directory
+     * @return the manufacturer, or {@code null} if unavailable
+     */
+    static String queryManufacturer(String base) {
+        List<String> compatible = readStrings(base + "compatible");
+        return compatible.isEmpty() ? null : queryVendor(compatible.get(Normal._0));
+    }
+
+    /**
+     * Queries the model from a selected device-tree directory.
+     *
+     * @param base the device-tree directory
+     * @return the model, or {@code null} if unavailable
+     */
+    static String queryModel(String base) {
+        List<String> model = readStrings(base + "model");
+        return model.isEmpty() ? null : model.get(Normal._0).replace("Machine: ", Normal.EMPTY);
+    }
+
+    /**
+     * Queries the serial number from a selected device-tree directory.
+     *
+     * @param base the device-tree directory
+     * @return the serial number, or {@code null} if unavailable
+     */
+    static String querySerialNumber(String base) {
+        List<String> serial = readStrings(base + "serial-number");
+        return serial.isEmpty() ? null : serial.get(Normal._0);
     }
 
     /**

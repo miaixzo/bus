@@ -22,7 +22,6 @@ package org.miaixz.bus.core.io.file;
 import java.io.*;
 import java.nio.file.WatchEvent;
 import java.nio.file.WatchKey;
-import java.util.Stack;
 import java.util.concurrent.*;
 
 import org.miaixz.bus.core.center.date.Chrono;
@@ -158,21 +157,6 @@ public class FileTailer implements Serializable {
     }
 
     /**
-     * Checks the validity of the provided file.
-     *
-     * @param file The file to check. Must not be {@code null}.
-     * @throws InternalException if the file does not exist or is not a regular file.
-     */
-    private static void checkFile(final File file) {
-        if (!file.exists()) {
-            throw new InternalException("File [{}] not exist !", file.getAbsolutePath());
-        }
-        if (!file.isFile()) {
-            throw new InternalException("Path [{}] is not a file !", file.getAbsolutePath());
-        }
-    }
-
-    /**
      * Sets whether the tailer should stop and throw an exception if the monitored file is removed.
      *
      * @param stopOnRemove {@code true} to stop and throw an exception on file removal; {@code false} otherwise.
@@ -265,8 +249,23 @@ public class FileTailer implements Serializable {
     }
 
     /**
-     * Reads the initial lines from the tail of the file based on {@link #initReadLine}. The file pointer is then set to
-     * the end of the file.
+     * Checks the validity of the provided file.
+     *
+     * @param file The file to check. Must not be {@code null}.
+     * @throws InternalException if the file does not exist or is not a regular file.
+     */
+    private static void checkFile(final File file) {
+        if (!file.exists()) {
+            throw new InternalException("File [{}] not exist !", file.getAbsolutePath());
+        }
+        if (!file.isFile()) {
+            throw new InternalException("Path [{}] is not a file !", file.getAbsolutePath());
+        }
+    }
+
+    /**
+     * Reads the initial lines from the tail of the file based on {@link #initReadLine}, using an ASCII-compatible
+     * encoding such as UTF-8 or GBK, not UTF-16 or UTF-32. The file pointer is then set to the end of the file.
      *
      * @throws IOException       if an I/O error occurs during file access.
      * @throws InternalException if an I/O error occurs.
@@ -275,61 +274,24 @@ public class FileTailer implements Serializable {
         final long len = this.randomAccessFile.length();
 
         if (initReadLine > 0) {
-            final Stack<String> stack = new Stack<>();
 
-            final long start = this.randomAccessFile.getFilePointer();
-            long nextEnd = (len - 1) < 0 ? 0 : len - 1;
-            this.randomAccessFile.seek(nextEnd);
-            int c;
-            int currentLine = 0;
-            while (nextEnd > start) {
-                // If the desired number of initial lines has been read, stop.
-                if (currentLine >= initReadLine) {
-                    // initReadLine is the number of lines, starting from 1. currentLine is the line number, starting
-                    // from 0.
-                    // Therefore, currentLine == initReadLine means reading is complete.
-                    break;
-                }
-
-                c = this.randomAccessFile.read();
-                if (c == Symbol.C_LF || c == Symbol.C_CR) {
-                    final String line = FileKit.readLine(this.randomAccessFile, this.charset);
-                    if (null != line) {
-                        stack.push(line);
-                    }
-                    currentLine++;
-                    nextEnd--;
-                }
-                nextEnd--;
-                this.randomAccessFile.seek(nextEnd);
-                if (nextEnd == 0) {
-                    // When the file pointer retreats to the beginning of the file, read the first line.
-                    final String line = FileKit.readLine(this.randomAccessFile, this.charset);
-                    if (null != line) {
-                        stack.push(line);
-                    }
-                    break;
-                }
-            }
-
-            // Output the content in the buffer stack in correct order (LIFO)
-            while (!stack.isEmpty()) {
-                this.lineHandler.accept(stack.pop());
+            final long currentPosition = this.randomAccessFile.getFilePointer();
+            final long tailStart = Math.max(findTailStart(len), currentPosition);
+            this.randomAccessFile.seek(tailStart);
+            while (this.randomAccessFile.getFilePointer() < len) {
+                FileKit.readLine(this.randomAccessFile, this.charset, this.lineHandler);
             }
         }
 
-        // Set the pointer to the end of the file for continuous tailing
         try {
             this.randomAccessFile.seek(len);
-        } catch (final IOException e) {
+        } catch (IOException e) {
             throw new InternalException(e);
         }
     }
 
     /**
      * A concrete implementation of {@link ConsumerX} that prints each accepted string (line) to the console.
-     *
-     * @author Kimi Liu
      */
     public static class ConsoleLineHandler implements ConsumerX<String> {
 
@@ -353,6 +315,41 @@ public class FileTailer implements Serializable {
             Console.log(line);
         }
 
+    }
+
+    /**
+     * Locates the first of the requested trailing lines by scanning backwards in bounded blocks. CR, LF and CRLF are
+     * recognized; the encoding must be ASCII-compatible.
+     *
+     * @param len the file length to scan
+     * @return the starting byte offset, or zero if the file has fewer lines
+     * @throws IOException if reading or seeking fails
+     */
+    private long findTailStart(final long len) throws IOException {
+        int lineCount = 0;
+
+        int next = -1;
+        long position = len;
+        final byte[] buffer = new byte[8192];
+        while (position > 0) {
+            final int readLen = (int) Math.min(buffer.length, position);
+            final long chunkStart = position - readLen;
+            this.randomAccessFile.seek(chunkStart);
+            this.randomAccessFile.readFully(buffer, 0, readLen);
+            for (int i = readLen - 1; i >= 0; i--) {
+                final int c = buffer[i] & 0xFF;
+
+                if (position < len && (c == Symbol.C_LF || (c == Symbol.C_CR && next != Symbol.C_LF))) {
+                    lineCount++;
+                    if (lineCount >= this.initReadLine) {
+                        return position;
+                    }
+                }
+                next = c;
+                position--;
+            }
+        }
+        return 0;
     }
 
 }

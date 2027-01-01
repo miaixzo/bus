@@ -24,7 +24,7 @@ import java.util.Locale;
 import javax.imageio.ImageWriteParam;
 
 /**
- * Represents the JPEGLSImageWriteParam type.
+ * JPEG-LS ImageIO write parameters, including the near-lossless error bound.
  *
  * @author Kimi Liu
  */
@@ -55,6 +55,16 @@ public class JPEGLSImageWriteParam extends ImageWriteParam {
     }
 
     /**
+     * Determines whether compression lossless.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isCompressionLossless() {
+        return nearLossless == 0;
+    }
+
+    /**
      * Sets the near lossless.
      *
      * @param nearLossless the near lossless.
@@ -63,16 +73,6 @@ public class JPEGLSImageWriteParam extends ImageWriteParam {
         if (nearLossless < 0)
             throw new IllegalArgumentException("nearLossless: " + nearLossless);
         this.nearLossless = nearLossless;
-    }
-
-    /**
-     * Determines whether compression lossless.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isCompressionLossless() {
-        return nearLossless == 0;
     }
 
 }

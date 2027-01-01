@@ -113,223 +113,14 @@ public class ApprovalRule implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the rule type.
-     *
-     * @return the result
-     */
-
-    public String getRuleType() {
-        return ruleType;
-    }
-
-    /**
-     * Sets the rule type.
-     *
-     * @param ruleType the rule type value
-     */
-
-    public void setRuleType(String ruleType) {
-        this.ruleType = ruleType;
-    }
-
-    /**
-     * Returns the report type.
-     *
-     * @return the result
-     */
-
-    public String getReportType() {
-        return reportType;
-    }
-
-    /**
-     * Sets the report type.
-     *
-     * @param reportType the report type value
-     */
-
-    public void setReportType(String reportType) {
-        this.reportType = reportType;
-    }
-
-    /**
-     * Returns the eligible approvers.
-     *
-     * @return the result
-     */
-
-    public List<User> getEligibleApprovers() {
-        return eligibleApprovers;
-    }
-
-    /**
-     * Sets the eligible approvers.
-     *
-     * @param eligibleApprovers the eligible approvers value
-     */
-
-    public void setEligibleApprovers(List<User> eligibleApprovers) {
-        this.eligibleApprovers = eligibleApprovers;
-    }
-
-    /**
-     * Returns the approvals required.
-     *
-     * @return the result
-     */
-
-    public Integer getApprovalsRequired() {
-        return approvalsRequired;
-    }
-
-    /**
-     * Sets the approvals required.
-     *
-     * @param approvalsRequired the approvals required value
-     */
-
-    public void setApprovalsRequired(Integer approvalsRequired) {
-        this.approvalsRequired = approvalsRequired;
-    }
-
-    /**
-     * Returns the source rule.
-     *
-     * @return the result
-     */
-
-    public ApprovalRule getSourceRule() {
-        return sourceRule;
-    }
-
-    /**
-     * Sets the source rule.
-     *
-     * @param sourceRule the source rule value
-     */
-
-    public void setSourceRule(ApprovalRule sourceRule) {
-        this.sourceRule = sourceRule;
-    }
-
-    /**
-     * Returns the users.
-     *
-     * @return the result
-     */
-
-    public List<User> getUsers() {
-        return users;
-    }
-
-    /**
-     * Sets the users.
-     *
-     * @param users the users value
-     */
-
-    public void setUsers(List<User> users) {
-        this.users = users;
-    }
-
-    /**
-     * Returns the groups.
-     *
-     * @return the result
-     */
-
-    public List<Group> getGroups() {
-        return groups;
-    }
-
-    /**
-     * Sets the groups.
-     *
-     * @param groups the groups value
-     */
-
-    public void setGroups(List<Group> groups) {
-        this.groups = groups;
-    }
-
-    /**
-     * Returns the contains hidden groups.
-     *
-     * @return the result
-     */
-
-    public Boolean getContainsHiddenGroups() {
-        return containsHiddenGroups;
-    }
-
-    /**
-     * Sets the contains hidden groups.
-     *
-     * @param containsHiddenGroups the contains hidden groups value
-     */
-
-    public void setContainsHiddenGroups(Boolean containsHiddenGroups) {
-        this.containsHiddenGroups = containsHiddenGroups;
-    }
-
-    /**
-     * Returns the approved by.
-     *
-     * @return the result
-     */
-
-    public List<User> getApprovedBy() {
-        return approvedBy;
-    }
-
-    /**
-     * Sets the approved by.
-     *
-     * @param approvedBy the approved by value
-     */
-
-    public void setApprovedBy(List<User> approvedBy) {
-        this.approvedBy = approvedBy;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -343,13 +134,13 @@ public class ApprovalRule implements Serializable {
     }
 
     /**
-     * Sets the applies to all protected branches.
+     * Returns the approvals required.
      *
-     * @param appliesToAllProtectedBranches the applies to all protected branches value
+     * @return the result
      */
 
-    public void setAppliesToAllProtectedBranches(Boolean appliesToAllProtectedBranches) {
-        this.appliesToAllProtectedBranches = appliesToAllProtectedBranches;
+    public Integer getApprovalsRequired() {
+        return approvalsRequired;
     }
 
     /**
@@ -363,13 +154,63 @@ public class ApprovalRule implements Serializable {
     }
 
     /**
-     * Sets the approved.
+     * Returns the approved by.
      *
-     * @param approved the approved value
+     * @return the result
      */
 
-    public void setApproved(Boolean approved) {
-        this.approved = approved;
+    public List<User> getApprovedBy() {
+        return approvedBy;
+    }
+
+    /**
+     * Returns the contains hidden groups.
+     *
+     * @return the result
+     */
+
+    public Boolean getContainsHiddenGroups() {
+        return containsHiddenGroups;
+    }
+
+    /**
+     * Returns the eligible approvers.
+     *
+     * @return the result
+     */
+
+    public List<User> getEligibleApprovers() {
+        return eligibleApprovers;
+    }
+
+    /**
+     * Returns the groups.
+     *
+     * @return the result
+     */
+
+    public List<Group> getGroups() {
+        return groups;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
     }
 
     /**
@@ -383,6 +224,136 @@ public class ApprovalRule implements Serializable {
     }
 
     /**
+     * Returns the report type.
+     *
+     * @return the result
+     */
+
+    public String getReportType() {
+        return reportType;
+    }
+
+    /**
+     * Returns the rule type.
+     *
+     * @return the result
+     */
+
+    public String getRuleType() {
+        return ruleType;
+    }
+
+    /**
+     * Returns the source rule.
+     *
+     * @return the result
+     */
+
+    public ApprovalRule getSourceRule() {
+        return sourceRule;
+    }
+
+    /**
+     * Returns the users.
+     *
+     * @return the result
+     */
+
+    public List<User> getUsers() {
+        return users;
+    }
+
+    /**
+     * Sets the applies to all protected branches.
+     *
+     * @param appliesToAllProtectedBranches the applies to all protected branches value
+     */
+
+    public void setAppliesToAllProtectedBranches(Boolean appliesToAllProtectedBranches) {
+        this.appliesToAllProtectedBranches = appliesToAllProtectedBranches;
+    }
+
+    /**
+     * Sets the approvals required.
+     *
+     * @param approvalsRequired the approvals required value
+     */
+
+    public void setApprovalsRequired(Integer approvalsRequired) {
+        this.approvalsRequired = approvalsRequired;
+    }
+
+    /**
+     * Sets the approved.
+     *
+     * @param approved the approved value
+     */
+
+    public void setApproved(Boolean approved) {
+        this.approved = approved;
+    }
+
+    /**
+     * Sets the approved by.
+     *
+     * @param approvedBy the approved by value
+     */
+
+    public void setApprovedBy(List<User> approvedBy) {
+        this.approvedBy = approvedBy;
+    }
+
+    /**
+     * Sets the contains hidden groups.
+     *
+     * @param containsHiddenGroups the contains hidden groups value
+     */
+
+    public void setContainsHiddenGroups(Boolean containsHiddenGroups) {
+        this.containsHiddenGroups = containsHiddenGroups;
+    }
+
+    /**
+     * Sets the eligible approvers.
+     *
+     * @param eligibleApprovers the eligible approvers value
+     */
+
+    public void setEligibleApprovers(List<User> eligibleApprovers) {
+        this.eligibleApprovers = eligibleApprovers;
+    }
+
+    /**
+     * Sets the groups.
+     *
+     * @param groups the groups value
+     */
+
+    public void setGroups(List<Group> groups) {
+        this.groups = groups;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
      * Sets the protected branches.
      *
      * @param protectedBranches the protected branches value
@@ -393,14 +364,43 @@ public class ApprovalRule implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the report type.
      *
-     * @return the result
+     * @param reportType the report type value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setReportType(String reportType) {
+        this.reportType = reportType;
+    }
+
+    /**
+     * Sets the rule type.
+     *
+     * @param ruleType the rule type value
+     */
+
+    public void setRuleType(String ruleType) {
+        this.ruleType = ruleType;
+    }
+
+    /**
+     * Sets the source rule.
+     *
+     * @param sourceRule the source rule value
+     */
+
+    public void setSourceRule(ApprovalRule sourceRule) {
+        this.sourceRule = sourceRule;
+    }
+
+    /**
+     * Sets the users.
+     *
+     * @param users the users value
+     */
+
+    public void setUsers(List<User> users) {
+        this.users = users;
     }
 
 }

@@ -54,13 +54,13 @@ public class Dog extends Samsara {
     }
 
     /**
-     * Creates a {@code Dog} instance from its name.
+     * Gets the next {@code Dog} in the cycle.
      *
-     * @param name The name of the Sanfu period.
-     * @return A new {@code Dog} instance.
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Dog} instance.
      */
-    public static Dog fromName(String name) {
-        return new Dog(name);
+    public Dog next(int n) {
+        return fromIndex(nextIndex(n));
     }
 
     /**
@@ -74,13 +74,13 @@ public class Dog extends Samsara {
     }
 
     /**
-     * Gets the next {@code Dog} in the cycle.
+     * Creates a {@code Dog} instance from its name.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Dog} instance.
+     * @param name The name of the Sanfu period.
+     * @return A new {@code Dog} instance.
      */
-    public Dog next(int n) {
-        return fromIndex(nextIndex(n));
+    public static Dog fromName(String name) {
+        return new Dog(name);
     }
 
 }

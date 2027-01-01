@@ -157,6 +157,45 @@ final class Http2StreamBuffer {
     }
 
     /**
+     * Publishes local cancellation, releases all queued buffer references, and wakes the waiter.
+     */
+    void cancel() {
+        cancelled = true;
+        clear();
+        signalWaiter();
+    }
+
+    /**
+     * Publishes a terminal stream failure.
+     *
+     * @param problem non-null failure
+     */
+    void fail(final RuntimeException problem) {
+        if (problem == null) {
+            throw new ValidateException("HTTP/2 stream failure must not be null");
+        }
+        failure = problem;
+        signalWaiter();
+    }
+
+    /**
+     * Publishes a clean remote end-of-stream and wakes the waiting request thread.
+     */
+    void finish() {
+        finished = true;
+        signalWaiter();
+    }
+
+    /**
+     * Returns whether any clean, cancelled, or failed terminal state has been published.
+     *
+     * @return true after finish, cancellation, or failure
+     */
+    boolean isTerminal() {
+        return finished || cancelled || failure != null;
+    }
+
+    /**
      * Transfers readable bytes from the reader-owned source into the queue.
      *
      * @param source source whose segment ownership is transferred
@@ -208,6 +247,15 @@ final class Http2StreamBuffer {
         PRODUCER_INDEX.setRelease(this, producer + 1L);
         signalWaiter();
         return true;
+    }
+
+    /**
+     * Returns the currently retained body-byte count.
+     *
+     * @return published bytes not yet consumed or cleared
+     */
+    long queuedBytes() {
+        return queuedBytes.get();
     }
 
     /**
@@ -316,54 +364,6 @@ final class Http2StreamBuffer {
                 throw new IOException("Interrupted while reading HTTP/2 stream");
             }
         }
-    }
-
-    /**
-     * Publishes a clean remote end-of-stream and wakes the waiting request thread.
-     */
-    void finish() {
-        finished = true;
-        signalWaiter();
-    }
-
-    /**
-     * Publishes a terminal stream failure.
-     *
-     * @param problem non-null failure
-     */
-    void fail(final RuntimeException problem) {
-        if (problem == null) {
-            throw new ValidateException("HTTP/2 stream failure must not be null");
-        }
-        failure = problem;
-        signalWaiter();
-    }
-
-    /**
-     * Publishes local cancellation, releases all queued buffer references, and wakes the waiter.
-     */
-    void cancel() {
-        cancelled = true;
-        clear();
-        signalWaiter();
-    }
-
-    /**
-     * Returns the currently retained body-byte count.
-     *
-     * @return published bytes not yet consumed or cleared
-     */
-    long queuedBytes() {
-        return queuedBytes.get();
-    }
-
-    /**
-     * Returns whether any clean, cancelled, or failed terminal state has been published.
-     *
-     * @return true after finish, cancellation, or failure
-     */
-    boolean isTerminal() {
-        return finished || cancelled || failure != null;
     }
 
     /**

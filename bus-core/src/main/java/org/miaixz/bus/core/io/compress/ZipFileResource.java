@@ -51,18 +51,13 @@ public class ZipFileResource implements ZipResource {
     }
 
     /**
-     * Read method.
+     * Close method.
      *
-     * @param consumer    The {@link ZipEntry} processor.
-     * @param maxSizeDiff The maximum size difference multiplier for ZipBomb check. A value of -1 indicates no ZipBomb
-     *                    check.
+     * @throws IOException if an underlying input or output operation fails
      */
     @Override
-    public void read(final ConsumerX<ZipEntry> consumer, final int maxSizeDiff) {
-        final Enumeration<? extends ZipEntry> em = zipFile.entries();
-        while (em.hasMoreElements()) {
-            consumer.accept(ZipSecurity.checkZipBomb(em.nextElement(), maxSizeDiff));
-        }
+    public void close() throws IOException {
+        IoKit.closeQuietly(this.zipFile);
     }
 
     /**
@@ -93,13 +88,18 @@ public class ZipFileResource implements ZipResource {
     }
 
     /**
-     * Close method.
+     * Read method.
      *
-     * @throws IOException if an underlying input or output operation fails
+     * @param consumer    The {@link ZipEntry} processor.
+     * @param maxSizeDiff The maximum size difference multiplier for ZipBomb check. A value of -1 indicates no ZipBomb
+     *                    check.
      */
     @Override
-    public void close() throws IOException {
-        IoKit.closeQuietly(this.zipFile);
+    public void read(final ConsumerX<ZipEntry> consumer, final int maxSizeDiff) {
+        final Enumeration<? extends ZipEntry> em = zipFile.entries();
+        while (em.hasMoreElements()) {
+            consumer.accept(ZipSecurity.checkZipBomb(em.nextElement(), maxSizeDiff));
+        }
     }
 
 }

@@ -27,9 +27,10 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.Enumeration;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.shade.safety.Builder;
 import org.miaixz.bus.shade.safety.algorithm.Key;
@@ -85,23 +86,7 @@ public class JarClassLoader extends URLClassLoader {
      */
     @Override
     public URL findResource(String name) {
-        URL url = super.findResource(name);
-        if (null == url) {
-            return null;
-        }
-        try {
-            return new URL(url.getProtocol(), url.getHost(), url.getPort(), url.getFile(), jarURLHandler);
-        } catch (MalformedURLException e) {
-            Logger.warn(
-                    false,
-                    "Shade",
-                    e,
-                    "Jar resource URL wrap failed: resourceName={}, protocol={}, exception={}",
-                    name,
-                    url.getProtocol(),
-                    e.getClass().getSimpleName());
-            return url;
-        }
+        return wrap(super.findResource(name));
     }
 
     /**
@@ -164,7 +149,7 @@ public class JarClassLoader extends URLClassLoader {
                         bytes.length);
                 return definedClass;
             } catch (Throwable t) {
-                FAILURES.failed(ErrorType.INVALID_DATA, t);
+                FAILURES.failed(Errors.Type.INVALID_DATA, t);
                 Logger.warn(
                         false,
                         "Shade",
@@ -178,9 +163,31 @@ public class JarClassLoader extends URLClassLoader {
     }
 
     /**
-     * An internal enumeration wrapper that applies the custom {@link JarURLHandler} to each URL.
+     * Wraps a located resource for index-based decryption, retaining the original URL on failure.
      *
-     * @author Kimi Liu
+     * @param url located resource or {@code null} for a miss
+     * @return the resource URL or {@code null} for a miss
+     */
+    private URL wrap(URL url) {
+        if (null == url) {
+            return null;
+        }
+        try {
+            return UrlKit.parseURL(url.toExternalForm(), jarURLHandler);
+        } catch (MalformedURLException e) {
+            Logger.warn(
+                    false,
+                    "Shade",
+                    e,
+                    "Jar resource URL wrap failed: protocol={}, exception={}",
+                    url.getProtocol(),
+                    e.getClass().getSimpleName());
+            return url;
+        }
+    }
+
+    /**
+     * An internal enumeration wrapper that applies the custom {@link JarURLHandler} to each URL.
      */
     private class XJarEnumeration implements Enumeration<URL> {
 
@@ -216,22 +223,7 @@ public class JarClassLoader extends URLClassLoader {
          */
         @Override
         public URL nextElement() {
-            URL url = enumeration.nextElement();
-            if (null == url) {
-                return null;
-            }
-            try {
-                return new URL(url.getProtocol(), url.getHost(), url.getPort(), url.getFile(), jarURLHandler);
-            } catch (MalformedURLException e) {
-                Logger.warn(
-                        false,
-                        "Shade",
-                        e,
-                        "Jar resource enumeration URL wrap failed: protocol={}, exception={}",
-                        url.getProtocol(),
-                        e.getClass().getSimpleName());
-                return url;
-            }
+            return wrap(enumeration.nextElement());
         }
 
     }

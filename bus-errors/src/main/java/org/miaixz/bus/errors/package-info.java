@@ -21,7 +21,7 @@
  * Shared classification and execution boundaries for Bus failures.
  *
  * <p>
- * Use {@link org.miaixz.bus.errors.ErrorDescriptor} to carry a failure as a value, or
+ * Use {@link org.miaixz.bus.core.basic.normal.Errors.Entry} to carry a failure as a value, or
  * {@link org.miaixz.bus.errors.ClassifiedException} when it needs to travel through an exception boundary. The
  * descriptor carries structured message data. Use the engine's public projection before rendering a new response
  * contract. The exception retains diagnostics separately in its cause.

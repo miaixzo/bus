@@ -35,7 +35,7 @@ Bouncy Castle, it offers a unified, developer-friendly API for all your security
 | **Multiple Modes**             | ECB, CBC, CTR, OFB, CFB, GCM, etc.                     |
 | **Flexible Padding**           | PKCS5Padding, PKCS7Padding, NoPadding, ISO10126Padding |
 | **Stream & Block Ciphers**     | Support for both encryption paradigms                  |
-| **Bouncy Castle Integration**  | Optional BC provider for extended algorithms           |
+| **Bouncy Castle Integration**  | Bus-managed provider for extended algorithms           |
 | **Thread-Safe Operations**     | Safe for concurrent use in multi-threaded environments |
 
 ### 🛡️ Security Best Practices
@@ -399,15 +399,12 @@ boolean valid = sm2.verify(data, signature);
 ```java
 import org.miaixz.bus.crypto.Builder;
 import org.miaixz.bus.crypto.center.FPE;
-import org.bouncycastle.crypto.AlphabetMapper;
+import java.nio.charset.StandardCharsets;
 
-// Encrypt credit card numbers (preserves format)
-AlphabetMapper digitMapper = AlphabetMapper.digitsOnly();
 FPE fpe = Builder.fpe(
     FPE.FPEMode.FF1,
-    "16-byte-key-12345".getBytes(),
-    digitMapper,
-    "tweak".getBytes()
+    "0123456789abcdef".getBytes(StandardCharsets.UTF_8),
+    "tweak".getBytes(StandardCharsets.UTF_8)
 );
 
 // "1234567890123456" becomes another 16-digit number
@@ -450,21 +447,45 @@ boolean valid = totp.verify("secret-key", code);
 #### Using Custom Providers
 
 ```java
-import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 
-// Add BouncyCastle provider
-Builder.addProvider(new BouncyCastleProvider());
-
-// Now all crypto operations can use BC algorithms
-AES aes = Builder.aes();
-```
-
-#### Disable Custom Provider
-
-```java
-// Use only JDK default provider
+Holder.setUseCustomProvider(true);
+var digest = Builder.createMessageDigest("SHA-256", null);
 Builder.disableCustomProvider();
+var platformDigest = Builder.createMessageDigest("SHA-256", null);
 ```
+
+The `bcpkix-jdk18on` dependency is optional. Maven consumers do not inherit its dependency on
+`bcprov-jdk18on`. Applications using `Builder`, `Keeper` or the JPMS module must supply `bcprov-jdk18on`
+even when the custom provider is disabled. Only extended certificate processing needs `bcpkix-jdk18on`.
+
+The switch applies to newly created engines. Existing engines retain their provider. On the JVM, Bus passes the
+provider instance directly and preserves global provider order. When disabled, automatic JCA selection excludes BC
+even if the host registered it. Operations requiring the custom provider use `Holder.requireProvider()` and fail
+if it is unavailable. The switch does not affect low-level lightweight algorithm APIs.
+
+- `Holder` selects providers and creates platform engines, including MACs, signatures, key and certificate
+  factories and XML signature factories. It delegates TLS context construction to Core's `SSLContextBuilder`.
+- `Builder` and `Keeper` retain the existing convenience methods and delegate platform lookups to `Holder`.
+
+For checked platform lookups on the classpath without BC, call
+`Holder.createSignature(algorithm, null)` or `Holder.getKeyFactory(algorithm, null)`.
+Passing `null` requests platform lookup under the current provider policy. The original single-argument
+convenience methods retain their provider preference and exception handling.
+
+#### Provider scope and protocol adapters
+
+Use `Holder.getSecureRandom()` when creating secrets, salts, IVs and nonces. An explicitly supplied generator
+keeps its original behavior. The switch excludes BC from Bus JCA lookups. Other registered providers
+remain eligible. It does not reconfigure engines created internally by a protocol SDK.
+
+On JDK 21 and 25, placing BC before SunEC can prevent SunEC from constructing its EC key pair generator
+even when selected explicitly. For applications that disable BC, leave the JDK providers first and let
+Bus use a private BC instance when enabled. Bus does not reorder the host provider list.
+
+Bus Crypto has no dependency on SSHJ, SMBJ or the AWS SDK. Bus Extra adapts SSH clients to the host key policy.
+Bus Storage uses the default SMBJ client and delegates S3 request signing to the S3 SDK.
 
 -----
 
@@ -737,7 +758,7 @@ public class SecurityConfig {
 
 | Bus Crypto Version | JDK Version | Bouncy Castle Version |
 |:-------------------|:------------|:----------------------|
-| 8.x                | 17+         | 1.70+ (optional)      |
+| 8.8.51 | 21+ | 1.87 |
 | 7.x                | 11+         | 1.60+ (optional)      |
 
 -----
@@ -789,23 +810,10 @@ random.nextBytes(key);  // Predictable!
 
 ## GraalVM Native Image metadata
 
-Bus Crypto uses the [official reachability metadata repository](https://github.com/oracle/graalvm-reachability-metadata/tree/master/metadata/org.bouncycastle/bcpkix-jdk18on) for Bouncy Castle. The official `1.77` metadata set explicitly lists the currently managed Bouncy Castle `1.85` as tested; the metadata directory does not need to match the dependency version.
-
-The application building the native executable must enable the metadata repository and declare the optional `org.bouncycastle:bcpkix-jdk18on` dependency when using Bouncy Castle. Applications inheriting `bus-parent` receive the repository configuration when they activate its managed `native-maven-plugin`. For other applications, configure their existing plugin with:
-
-```xml
-<configuration>
-    <metadataRepository>
-        <enabled>true</enabled>
-    </metadataRepository>
-</configuration>
-```
-
-The native build must resolve an official repository release containing the tested `1.85` entry (verified with Native Build Tools and metadata repository `1.1.18`). Merely adding the Bus Crypto dependency does not activate that repository. Offline builds must supply the same repository through the plugin's local repository configuration.
-
-Bus Crypto retains only 25 conditional Bouncy Castle constructor registrations missing from that official set, shipped in `bus-preset` under `org.bouncycastle/bcpkix-jdk18on/1.85`: 10 dynamically loaded algorithm mappings, 14 JCA services and the provider constructor. Directly constructed helper classes and package-wide resource globs are not duplicated. Bus reflection metadata, the exact Bus SPI resource and Bus initialization remain in place. Bouncy Castle initialization settings are also maintained in `bus-preset`. Recheck this delta when upgrading Bouncy Castle or the official metadata.
-
-JSON schema checks, member checks and JVM smoke tests do not replace native validation. Before releasing a native application, test the algorithms it uses with `--exact-reachability-metadata` and `-XX:MissingRegistrationReportingMode=Exit`.
+`bus-preset` provides metadata under `org.bouncycastle/bcprov-jdk18on/1.87` for versions 1.85 and 1.87.
+`bus-crypto` supplies its SPI resource and initialization options. Native Image captures the provider at build time.
+The runtime switch still controls subsequent engine selection. Keep these resources and the GraalVM metadata
+repository enabled, and exercise the required algorithms and provider modes in a strict native build.
 
 -----
 

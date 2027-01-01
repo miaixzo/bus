@@ -20,38 +20,44 @@
 package org.miaixz.bus.vortex.routing.rest;
 
 import java.net.URI;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.PooledDataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.MultipartBodyBuilder;
+import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.http.codec.multipart.Part;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import org.springframework.web.server.ResponseStatusException;
 
-import org.miaixz.bus.auth.guard.SignValidator;
+import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.NonNull;
+import org.miaixz.bus.core.lang.mutable.MutableObject;
 import org.miaixz.bus.core.net.Http;
+import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.core.xyz.UrlKit;
 import org.miaixz.bus.cortex.Assets;
+import org.miaixz.bus.cortex.registry.MetadataCodec;
 import org.miaixz.bus.cortex.registry.ServiceRoutes;
+import org.miaixz.bus.errors.ClassifiedException;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.errors.transport.reactive.ReactiveErrorHandler;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.extra.json.JsonValue;
@@ -88,6 +94,13 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
     private static final ComponentFailure FAILURES = new ComponentFailure("vortex", "rest-request");
 
     /**
+     * Creates the REST executor used to relay requests to the selected route.
+     */
+    public RestExecutor() {
+        // No initialization required.
+    }
+
+    /**
      * Executes the HTTP request using the provided context and ServerRequest.
      * <p>
      * This method is required by the {@link Executor} interface. For REST executors, the {@code input} parameter is
@@ -100,561 +113,36 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
     @NonNull
     @Override
     public Mono<ServerResponse> execute(Context context, ServerRequest request) {
-        final String method = request.method().name();
-        final String path = request.path();
-        final String ip = context.getX_request_ip();
+        Assets selected = context.getAssets();
+        return Mono.defer(() -> {
+            var route = context.route();
+            if (route == null || !canSwitch(selected, request, context)) {
+                var response = exchange(context, request, selected, null);
+                return route == null ? response : response.doOnError(failure -> route.failed(selected, failure));
+            }
 
-        String baseUrl = ServiceRoutes.resolve(context.getAssets()).toASCIIString();
-        Logger.info(
-                true,
-                "Vortex",
-                "Base URL: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_BASEURL, {}",
-                ip,
-                method,
-                path,
-                baseUrl);
-
-        Assets assets = context.getAssets();
-        URI targetUri = buildTargetUri(
-                assets,
-                context,
-                baseUrl,
-                Boolean.TRUE.equals(request.exchange().getAttribute(Context.JSON_ARRAY_BODY_ATTRIBUTE)));
-        Logger.info(
-                true,
-                "Vortex",
-                "Target URI: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_URI, {}",
-                ip,
-                method,
-                path,
-                targetUri);
-
-        HttpMethod downstreamMethod = HttpMethod.valueOf(context.getHttpMethod().value());
-        WebClient.RequestBodySpec bodySpec = Egress.Http.request(downstreamMethod, targetUri);
-        Logger.info(
-                true,
-                "Vortex",
-                "HTTP method: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_METHOD, {}",
-                ip,
-                method,
-                path,
-                context.getHttpMethod());
-
-        bodySpec.headers(headers -> {
-            headers.addAll(request.headers().asHttpHeaders());
-            context.getHeaders().forEach((name, value) -> {
-                if (StringKit.isNotBlank(name) && value != null) {
-                    headers.remove(name);
-                    headers.add(name, value);
-                }
-            });
-            headers.remove(Http.Auth.FORWARD_PROOF_HEADER);
-            headers.clearContentHeaders();
+            var prepared = new AtomicBoolean();
+            return exchange(context, request, selected, prepared)
+                    .onErrorResume(WebClientRequestException.class, failure -> {
+                        if (prepared.get() || !Egress.Http.refused(failure))
+                            return Mono.error(failure);
+                        route.failed(selected, failure);
+                        Assets next = route.alternative();
+                        if (next == null)
+                            return Mono.error(failure);
+                        Logger.info(
+                                true,
+                                "Vortex",
+                                "Switching listener before HTTP send: requestId={}",
+                                context.getX_request_id());
+                        return exchange(context, request, next, prepared).doOnError(error -> route.failed(next, error));
+                    }).onErrorMap(WebClientRequestException.class, failure -> {
+                        // Preserve local policy failures raised inside the connector's pre-write callback.
+                        Throwable cause = failure.getCause();
+                        return cause instanceof RouteFailure || cause instanceof ResponseStatusException
+                                || cause instanceof ClassifiedException ? cause : failure;
+                    });
         });
-        Logger.debug(
-                true,
-                "Vortex",
-                "Request header snapshot: protocol=http, clientIp={}, method={}, path={}, targetUri={}",
-                ip,
-                method,
-                path,
-                targetUri);
-        Logger.debug(
-                true,
-                "Vortex",
-                "Request header names: protocol=http, clientIp={}, method={}, path={}, headerNames={}",
-                ip,
-                method,
-                path,
-                context.getHeaders().keySet());
-        Logger.debug(
-                true,
-                "Vortex",
-                "Request parameter names: protocol=http, clientIp={}, method={}, path={}, parameterNames={}",
-                ip,
-                method,
-                path,
-                context.getParameters().keySet());
-        Logger.info(
-                true,
-                "Vortex",
-                "Headers configured: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_HEADERS",
-                ip,
-                method,
-                path);
-
-        var proof = context.getForwardProof();
-        if (proof != null && context.getHttpMethod() == Http.Method.POST) {
-            MediaType mediaType = request.headers().contentType().orElse(null);
-            if (mediaType == null
-                    || !(MediaType.APPLICATION_FORM_URLENCODED.isCompatibleWith(mediaType)
-                            || org.miaixz.bus.core.net.MediaType.isJson(mediaType.toString()))
-                    || Boolean.TRUE.equals(request.exchange().getAttribute(Context.JSON_ARRAY_BODY_ATTRIBUTE))
-                    || Boolean.TRUE.equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE))) {
-                return Mono.error(new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE));
-            }
-            byte[] body = encodeJsonRequest(context, context.forwardJsonRequestBody());
-            if (body.length > SignValidator.FORWARD_BODY_LIMIT)
-                return Mono.error(new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE));
-            bodySpec.headers(headers -> {
-                headers.remove(Http.Header.CONTENT_ENCODING);
-                headers.set(Http.Auth.FORWARD_PROOF_HEADER, proof.apply(targetUri, body));
-            }).contentType(MediaType.APPLICATION_JSON).contentLength(body.length).bodyValue(body);
-        } else if (context.getHttpMethod() != Http.Method.GET) {
-            if (proof != null)
-                return Mono.error(new ResponseStatusException(HttpStatus.METHOD_NOT_ALLOWED));
-            MediaType mediaType = request.headers().contentType().orElse(null);
-            if (mediaType != null) {
-                if (Boolean.TRUE.equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE))) {
-                    bodySpec.contentType(mediaType);
-                    request.headers().contentLength().ifPresent(bodySpec::contentLength);
-                    bodySpec.body(
-                            BodyInserters.fromDataBuffers(
-                                    request.exchange().getRequest().getBody()
-                                            .doOnDiscard(PooledDataBuffer.class, Octets::release)));
-                } else if (MediaType.MULTIPART_FORM_DATA.isCompatibleWith(mediaType)) {
-                    handleMultipartBody(bodySpec, context, ip, method, path);
-                } else if (org.miaixz.bus.core.net.MediaType.isJson(mediaType.toString())) {
-                    handleJsonRequestBody(bodySpec, request, context, ip, method, path);
-                } else if (MediaType.APPLICATION_FORM_URLENCODED.isCompatibleWith(mediaType)) {
-                    handleFormRequestBody(bodySpec, context, ip, method, path);
-                } else {
-                    Logger.info(
-                            true,
-                            "Vortex",
-                            "Unsupported media type: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_UNSUPPORTED, {}",
-                            ip,
-                            method,
-                            path,
-                            mediaType);
-                    handleFormRequestBody(bodySpec, context, ip, method, path);
-                }
-            } else {
-                Logger.info(
-                        true,
-                        "Vortex",
-                        "No Content-Type header, defaulting to form data: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_DEFAULT",
-                        ip,
-                        method,
-                        path);
-                handleFormRequestBody(bodySpec, context, ip, method, path);
-            }
-        } else {
-            if (proof != null)
-                bodySpec.header(Http.Auth.FORWARD_PROOF_HEADER, proof.apply(targetUri, null));
-            Logger.info(
-                    true,
-                    "Vortex",
-                    "GET request, no content processing: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_GET",
-                    ip,
-                    method,
-                    path);
-        }
-
-        Logger.info(
-                true,
-                "Vortex",
-                "Sending request: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SEND",
-                ip,
-                method,
-                path);
-
-        Delivery delivery = Delivery.of(assets.getStream());
-        boolean isStreaming = delivery != Delivery.BUFFERED;
-
-        if (isStreaming) {
-            Logger.info(
-                    true,
-                    "Vortex",
-                    "Using STREAMING mode (stream=2, exchangeToMono): protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_STRATEGY",
-                    ip,
-                    method,
-                    path);
-            return executeStreaming(bodySpec, assets, targetUri, delivery, ip, method, path, context.getX_request_id());
-        } else {
-            Logger.info(
-                    true,
-                    "Vortex",
-                    "Using ATOMIC mode (stream=1, buffered passthrough): protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_STRATEGY",
-                    ip,
-                    method,
-                    path);
-            return executeBuffering(bodySpec, assets, targetUri, ip, method, path, context.getX_request_id());
-        }
-    }
-
-    /**
-     * Handles a JSON request body.
-     *
-     * @param bodySpec The request body specification.
-     * @param request  The current server request.
-     * @param context  The request context.
-     * @param ip       The client IP for logging.
-     * @param method   The HTTP method for logging.
-     * @param path     The request path for logging.
-     */
-    private void handleJsonRequestBody(
-            WebClient.RequestBodySpec bodySpec,
-            ServerRequest request,
-            Context context,
-            String ip,
-            String method,
-            String path) {
-        if (Boolean.TRUE.equals(request.exchange().getAttribute(Context.JSON_ARRAY_BODY_ATTRIBUTE))) {
-            MediaType mediaType = request.headers().contentType().orElse(MediaType.APPLICATION_JSON);
-            bodySpec.contentType(mediaType);
-            request.headers().contentLength().ifPresent(length -> bodySpec.contentLength(length));
-            bodySpec.body(BodyInserters.fromDataBuffers(request.exchange().getRequest().getBody()));
-            Logger.info(
-                    true,
-                    "Vortex",
-                    "JSON array content configured: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_JSON_ARRAY",
-                    ip,
-                    method,
-                    path);
-            return;
-        }
-
-        JsonValue.ObjectValue exactBody = context.forwardJsonRequestBody();
-        if (exactBody != null || !context.getParameters().isEmpty()) {
-            byte[] body = encodeJsonRequest(context, exactBody);
-            Logger.debug(
-                    true,
-                    "Vortex",
-                    "JSON prepared: protocol=http, clientIp={}, method={}, path={}, event=HTTP_BEFORE_SEND, bytes={}",
-                    ip,
-                    method,
-                    path,
-                    body.length);
-
-            bodySpec.contentType(MediaType.APPLICATION_JSON).contentLength(body.length).bodyValue(body);
-
-            Logger.info(
-                    true,
-                    "Vortex",
-                    "JSON content configured: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_JSON, parameterCount={}",
-                    ip,
-                    method,
-                    path,
-                    exactBody == null ? context.getParameters().size() : exactBody.values().size());
-        } else {
-            Logger.info(
-                    true,
-                    "Vortex",
-                    "No JSON parameters to configure: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_JSON",
-                    ip,
-                    method,
-                    path);
-        }
-    }
-
-    /**
-     * Serializes the outgoing JSON once, using the same representation for signing and forwarding.
-     *
-     * @param context   request context with the legacy parameter fallback
-     * @param exactBody merged JSON request object, when parsed from a JSON body
-     * @return downstream HTTP body bytes
-     */
-    private byte[] encodeJsonRequest(Context context, JsonValue.ObjectValue exactBody) {
-        return exactBody == null
-                ? fixJsonEncoding(JsonKit.toJsonString(context.getParameters())).getBytes(Charset.UTF_8)
-                : JsonKit.writeValue(exactBody);
-    }
-
-    /**
-     * Handles a form-urlencoded request body.
-     *
-     * @param bodySpec The request body specification.
-     * @param context  The request context.
-     * @param ip       The client IP for logging.
-     * @param method   The HTTP method for logging.
-     * @param path     The request path for logging.
-     */
-    private void handleFormRequestBody(
-            WebClient.RequestBodySpec bodySpec,
-            Context context,
-            String ip,
-            String method,
-            String path) {
-        Map<String, Object> params = context.getParameters();
-        if (!params.isEmpty()) {
-            MultiValueMap<String, String> multiValueMap = new LinkedMultiValueMap<>(params.size());
-            params.forEach((k, v) -> multiValueMap.add(k, String.valueOf(v)));
-            bodySpec.contentType(MediaType.APPLICATION_FORM_URLENCODED).bodyValue(multiValueMap);
-            Logger.info(
-                    true,
-                    "Vortex",
-                    "Form content configured: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_FORM, parameterCount={}, fieldNames={}",
-                    ip,
-                    method,
-                    path,
-                    params.size(),
-                    params.keySet());
-        } else {
-            Logger.info(
-                    true,
-                    "Vortex",
-                    "No form parameters to configure: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_FORM",
-                    ip,
-                    method,
-                    path);
-        }
-    }
-
-    /**
-     * Handles a multipart/form-data request body.
-     *
-     * @param bodySpec The request body specification.
-     * @param context  The request context.
-     * @param ip       The client IP for logging.
-     * @param method   The HTTP method for logging.
-     * @param path     The request path for logging.
-     */
-    private void handleMultipartBody(
-            WebClient.RequestBodySpec bodySpec,
-            Context context,
-            String ip,
-            String method,
-            String path) {
-        Map<String, Part> fileParts = context.getFileParts();
-        Map<String, Object> params = context.getParameters();
-        if (!fileParts.isEmpty() || !params.isEmpty()) {
-            MultiValueMap<String, Object> multipartData = new LinkedMultiValueMap<>();
-            fileParts.forEach(multipartData::add);
-            params.forEach((k, v) -> multipartData.add(k, String.valueOf(v)));
-            bodySpec.body(BodyInserters.fromMultipartData(multipartData));
-            Logger.info(
-                    true,
-                    "Vortex",
-                    "Multipart content configured: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_MULTIPART, fileCount={}, parameterCount={}",
-                    ip,
-                    method,
-                    path,
-                    fileParts.size(),
-                    params.size());
-        }
-    }
-
-    /**
-     * Builds the target URI for the downstream request.
-     *
-     * @param assets  The configured assets for the target executor.
-     * @param context The request context.
-     * @param baseUrl The already resolved downstream base URL for a relative route.
-     * @param array   whether the original body is a JSON array whose verified context belongs in the query
-     * @return The constructed target URI string, including query parameters.
-     */
-    private URI buildTargetUri(Assets assets, Context context, String baseUrl, boolean array) {
-        URI routeUri = UrlKit.toURI(assets.getUrl());
-        String routeUrl = stripQueryAndFragment(assets.getUrl());
-        String routeBaseUrl = routeUri.isAbsolute() ? routeUrl : joinPath(baseUrl, routeUrl);
-        String rawQuery = buildForwardQuery(context, routeUri.getRawQuery(), array);
-        return UrlKit
-                .toURI(StringKit.isBlank(rawQuery) ? routeBaseUrl : routeBaseUrl + Symbol.QUESTION_MARK + rawQuery);
-    }
-
-    /**
-     * Builds the downstream REST query string after removing gateway control parameters.
-     *
-     * @param context       request context
-     * @param assetRawQuery query configured on the route URL, if any
-     * @param array         whether to forward verified parameters instead of the untrusted original array query
-     * @return raw query string
-     */
-    private String buildForwardQuery(Context context, String assetRawQuery, boolean array) {
-        List<String> parts = new ArrayList<>();
-        if (StringKit.isNotBlank(assetRawQuery)) {
-            parts.add(assetRawQuery);
-        }
-        Map<String, String> query = context.getQuery();
-        if (!array && !query.isEmpty()) {
-            query.forEach((key, value) -> addQueryPair(parts, key, value));
-        }
-
-        if (context.getHttpMethod() == Http.Method.GET || array) {
-            Map<String, Object> parameters = context.getParameters();
-            if (!parameters.isEmpty()) {
-                parameters.forEach((key, value) -> {
-                    parts.removeIf(part -> part.startsWith(key + Symbol.EQUAL));
-                    addQueryPair(parts, key, String.valueOf(value));
-                });
-            }
-        }
-
-        return String.join(Symbol.AND, parts);
-    }
-
-    /**
-     * Adds one query pair using UrlKit encoding rules.
-     *
-     * @param parts query parts
-     * @param key   parameter key
-     * @param value parameter value
-     */
-    private void addQueryPair(List<String> parts, String key, String value) {
-        if (Args.isForwardingControlParameter(key)) {
-            return;
-        }
-        parts.add(UrlKit.toQuery(Map.of(key, StringKit.toStringOrEmpty(value)), Charset.UTF_8));
-    }
-
-    /**
-     * Appends a path to a base URL with one separator.
-     *
-     * @param baseUrl base URL
-     * @param path    path suffix
-     * @return joined URL
-     */
-    private String joinPath(String baseUrl, String path) {
-        if (StringKit.isBlank(path)) {
-            return baseUrl;
-        }
-        boolean baseEnds = baseUrl.endsWith(Symbol.SLASH);
-        boolean pathStarts = path.startsWith(Symbol.SLASH);
-        if (baseEnds && pathStarts) {
-            return baseUrl + path.substring(1);
-        }
-        if (!baseEnds && !pathStarts) {
-            return baseUrl + Symbol.SLASH + path;
-        }
-        return baseUrl + path;
-    }
-
-    /**
-     * Removes query and fragment from one URL.
-     *
-     * @param url source URL
-     * @return URL without query and fragment
-     */
-    private String stripQueryAndFragment(String url) {
-        int queryIndex = url.indexOf(Symbol.C_QUESTION_MARK);
-        int fragmentIndex = url.indexOf(Symbol.C_HASH);
-        int end = url.length();
-        if (queryIndex >= 0) {
-            end = Math.min(end, queryIndex);
-        }
-        if (fragmentIndex >= 0) {
-            end = Math.min(end, fragmentIndex);
-        }
-        return url.substring(0, end);
-    }
-
-    /**
-     * Handles a realtime-streaming or download response without materializing its body.
-     * <p>
-     * The response entity exposes a downstream {@link DataBuffer} stream that is written with a raw data-buffer body
-     * inserter so long-lived streams and large files are not materialized in memory. The mode-specific lease remains
-     * owned until response termination.
-     * </p>
-     *
-     * @param bodySpec  downstream request specification
-     * @param assets    resolved route asset used by retry policy
-     * @param targetUri downstream target URI used by retry diagnostics
-     * @param delivery  realtime-stream or download delivery mode
-     * @param ip        client IP for logging
-     * @param method    incoming HTTP method
-     * @param path      incoming request path
-     * @param requestId server-generated identifier for cancellation diagnostics
-     * @return proxied streaming response
-     */
-    private Mono<ServerResponse> executeStreaming(
-            WebClient.RequestBodySpec bodySpec,
-            Assets assets,
-            URI targetUri,
-            Delivery delivery,
-            String ip,
-            String method,
-            String path,
-            String requestId) {
-        HttpMethod httpMethod = HttpMethod.valueOf(method);
-        Mono<ResponseEntity<Flux<DataBuffer>>> response = bodySpec.retrieve()
-                .onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure)
-                .toEntityFlux(DataBuffer.class);
-        return Egress.Http
-                .guard(response, 0, Egress.Http.retryAttempts(assets, httpMethod), "rest-streaming", method, targetUri)
-                .flatMap(responseEntity -> buildStreamingResponse(responseEntity, delivery, ip, method, path))
-                .doOnSubscribe(
-                        subscription -> Logger.info(
-                                true,
-                                "Vortex",
-                                "Request subscribed (Streaming).: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SUBSCRIBE",
-                                ip,
-                                method,
-                                path))
-                .doOnSuccess(
-                        serverResponse -> Logger.info(
-                                false,
-                                "Vortex",
-                                "Successfully built ServerResponse with status: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SUCCESS, {} (Streaming)",
-                                ip,
-                                method,
-                                path,
-                                serverResponse.statusCode()))
-                .doOnCancel(() -> FAILURES.failed(ErrorType.CANCELLED, 0, null, requestId));
-    }
-
-    /**
-     * Handles the execution for an ATOMIC request using buffered downstream response passthrough.
-     * <p>
-     * A downstream response with Content-Length acquires that exact logical capacity. A response without it acquires
-     * the configured buffered-response maximum before source subscription. Both are materialized into bounded segments
-     * before the {@link ServerResponse} is returned, and ownership remains active through the gateway network write,
-     * including cancellation.
-     * </p>
-     *
-     * @param bodySpec  the downstream request specification
-     * @param assets    resolved route asset used by retry policy
-     * @param targetUri downstream target URI used by retry diagnostics
-     * @param ip        the client IP for logging
-     * @param method    the incoming request method for logging
-     * @param path      the incoming request path for logging
-     * @param requestId server-generated identifier for cancellation diagnostics
-     * @return a buffered {@link ServerResponse}
-     */
-    private Mono<ServerResponse> executeBuffering(
-            WebClient.RequestBodySpec bodySpec,
-            Assets assets,
-            URI targetUri,
-            String ip,
-            String method,
-            String path,
-            String requestId) {
-        HttpMethod httpMethod = HttpMethod.valueOf(method);
-        Mono<ResponseEntity<Flux<DataBuffer>>> response = bodySpec.retrieve()
-                .onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure)
-                .toEntityFlux(DataBuffer.class);
-        return Egress.Http
-                .guard(response, 0, Egress.Http.retryAttempts(assets, httpMethod), "rest-atomic", method, targetUri)
-                .flatMap(responseEntity -> {
-                    Logger.info(
-                            false,
-                            "Vortex",
-                            "Received downstream status: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_RECV_BUFFERED, {}",
-                            ip,
-                            method,
-                            path,
-                            responseEntity.getStatusCode());
-
-                    return buildBufferedResponse(responseEntity, ip, method, path);
-                })
-                .doOnSubscribe(
-                        subscription -> Logger.info(
-                                true,
-                                "Vortex",
-                                "Request subscribed (Buffering).: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SUBSCRIBE",
-                                ip,
-                                method,
-                                path))
-                .doOnSuccess(
-                        serverResponse -> Logger.info(
-                                false,
-                                "Vortex",
-                                "Successfully built ServerResponse with status: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SUCCESS, {} (Buffering)",
-                                ip,
-                                method,
-                                path,
-                                serverResponse.statusCode()))
-                .doOnCancel(() -> FAILURES.failed(ErrorType.CANCELLED, 0, null, requestId));
     }
 
     /**
@@ -737,31 +225,6 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
     }
 
     /**
-     * Collects a downstream response body while enforcing the buffered-response size limit.
-     *
-     * @param bodyFlux       downstream response buffers
-     * @param declaredLength validated downstream Content-Length, or {@code -1} when absent
-     * @return buffered body with an attached response-byte lease
-     */
-    private Mono<Octets.BufferedBody> collectBufferedBody(Flux<DataBuffer> bodyFlux, long declaredLength) {
-        return Octets.readForRelay(
-                bodyFlux,
-                Math.toIntExact(Holder.get().getMaxBufferedResponseSize()),
-                Holder.responseBufferBudget(),
-                declaredLength);
-    }
-
-    /**
-     * Drains a downstream body that cannot be forwarded and releases every received pooled buffer.
-     *
-     * @param bodyFlux downstream response buffers
-     * @return completion after the connection is reusable
-     */
-    private Mono<Void> discardResponseBody(Flux<DataBuffer> bodyFlux) {
-        return Octets.discard(bodyFlux);
-    }
-
-    /**
      * Builds an empty buffered response.
      *
      * @param responseBuilder response builder
@@ -837,6 +300,59 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
     }
 
     /**
+     * Builds the target URI for the downstream request.
+     *
+     * @param assets  The configured assets for the target executor.
+     * @param context The request context.
+     * @param baseUrl The already resolved downstream base URL for a relative route.
+     * @param array   whether the original body is a JSON array whose verified context belongs in the query
+     * @return The constructed target URI string, including query parameters.
+     */
+    private URI buildTargetUri(Assets assets, Context context, String baseUrl, boolean array) {
+        URI routeUri = UrlKit.toURI(assets.getUrl());
+        String routeUrl = ServiceRoutes.stripQueryAndFragment(assets.getUrl());
+        String routeBaseUrl = routeUri.isAbsolute() ? routeUrl : ServiceRoutes.joinPath(baseUrl, routeUrl);
+        if (StringKit.isNotBlank(routeUri.getRawQuery())) {
+            routeBaseUrl += Symbol.QUESTION_MARK + routeUri.getRawQuery();
+        }
+        return context.forwardUri(routeBaseUrl, context.getHttpMethod() == Http.Method.GET || array);
+    }
+
+    /**
+     * Restricts connection fallback to registered buffered operations with materialized inputs. Ordinary safe methods
+     * retain their existing retry budget. Streams and multipart parts never get a second subscriber.
+     *
+     * @param asset   admitted operation
+     * @param request inbound HTTP request
+     * @param context authorized request state
+     * @return whether another socket may be tried before this request starts writing
+     */
+    private boolean canSwitch(Assets asset, ServerRequest request, Context context) {
+        return asset.getInstances() != null && asset.getInstances().size() == 1
+                && !Egress.Http.isRetrySafe(context.getHttpMethod().name())
+                && Delivery.of(asset.getStream()) == Delivery.BUFFERED
+                && !Boolean.TRUE.equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE))
+                && !Boolean.TRUE.equals(request.exchange().getAttribute(Context.JSON_ARRAY_BODY_ATTRIBUTE))
+                && request.headers().contentType()
+                        .filter(org.springframework.http.MediaType.MULTIPART_FORM_DATA::isCompatibleWith).isEmpty();
+    }
+
+    /**
+     * Collects a downstream response body while enforcing the buffered-response size limit.
+     *
+     * @param bodyFlux       downstream response buffers
+     * @param declaredLength validated downstream Content-Length, or {@code -1} when absent
+     * @return buffered body with an attached response-byte lease
+     */
+    private Mono<Octets.BufferedBody> collectBufferedBody(Flux<DataBuffer> bodyFlux, long declaredLength) {
+        return Octets.readForRelay(
+                bodyFlux,
+                Math.toIntExact(Holder.get().getMaxBufferedResponseSize()),
+                Holder.responseBufferBudget(),
+                declaredLength);
+    }
+
+    /**
      * Copies downstream response headers to the gateway response.
      *
      * @param responseBuilder response builder
@@ -845,10 +361,567 @@ public class RestExecutor extends Coordinator<ServerRequest, ServerResponse> {
     private void copyResponseHeaders(ServerResponse.BodyBuilder responseBuilder, HttpHeaders source) {
         responseBuilder.headers(headers -> {
             headers.addAll(source);
-            headers.remove(HttpHeaders.HOST);
-            headers.remove(HttpHeaders.TRANSFER_ENCODING);
-            headers.remove(HttpHeaders.CONTENT_LENGTH);
+            headers.remove(Http.Header.HOST);
+            headers.remove(Http.Header.TRANSFER_ENCODING);
+            headers.remove(Http.Header.CONTENT_LENGTH);
+            headers.remove(Http.Auth.FORWARD_PROOF_HEADER);
         });
+    }
+
+    /**
+     * Drains a downstream body that cannot be forwarded and releases every received pooled buffer.
+     *
+     * @param bodyFlux downstream response buffers
+     * @return completion after the connection is reusable
+     */
+    private Mono<Void> discardResponseBody(Flux<DataBuffer> bodyFlux) {
+        return Octets.discard(bodyFlux);
+    }
+
+    /**
+     * Serializes the outgoing JSON while preserving the normalized request values.
+     *
+     * @param context   request context with the normalized parameter fallback
+     * @param exactBody merged JSON request object, when parsed from a JSON body
+     * @return downstream HTTP body bytes
+     */
+    private byte[] encodeJsonRequest(Context context, JsonValue.ObjectValue exactBody) {
+        return exactBody == null
+                ? fixJsonEncoding(JsonKit.toJsonString(context.getParameters())).getBytes(Charset.UTF_8)
+                : JsonKit.writeValue(exactBody);
+    }
+
+    /**
+     * Prepares a transport attempt using only the verified operation and its original request data.
+     *
+     * @param context  admitted exchange
+     * @param request  original HTTP request
+     * @param assets   candidate bound to one listener
+     * @param prepared shared preparation gate, or null for the ordinary transport
+     * @return response from the selected connection
+     */
+    private Mono<ServerResponse> exchange(
+            Context context,
+            ServerRequest request,
+            Assets assets,
+            AtomicBoolean prepared) {
+        final String method = request.method().name();
+        final String path = request.path();
+        final String ip = context.getX_request_ip();
+
+        URI deployment = ServiceRoutes.resolve(assets);
+        String baseUrl = deployment.toASCIIString();
+        URI targetUri = buildTargetUri(
+                assets,
+                context,
+                baseUrl,
+                Boolean.TRUE.equals(request.exchange().getAttribute(Context.JSON_ARRAY_BODY_ATTRIBUTE)) || Boolean.TRUE
+                        .equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE)));
+        Logger.info(
+                true,
+                "Vortex",
+                "Route selected: protocol=http, method={}, appId={}, requestId={}, event=HTTP_ROUTER_URI",
+                method,
+                assets.getApp_id(),
+                context.getX_request_id());
+
+        HttpMethod downstreamMethod = HttpMethod.valueOf(context.getHttpMethod().value());
+        if (RetiredForwarding.declared(assets)) {
+            return Mono.error(new ResponseStatusException(HttpStatusCode.valueOf(Http.Status.SERVICE_UNAVAILABLE)));
+        }
+        boolean single = prepared != null
+                || context.isAuthenticated() && !Egress.Http.isRetrySafe(downstreamMethod.name());
+        WebClient.RequestBodySpec bodySpec;
+        if (prepared != null) {
+            bodySpec = Egress.Http.requestOnce(downstreamMethod, targetUri, prepared).httpRequest(outgoing -> {
+                if (!targetUri.equals(outgoing.getURI()) || !deployment.equals(ServiceRoutes.resolve(assets)))
+                    throw RouteFailure.unavailable();
+                identity(outgoing.getHeaders(), context.outboundIdentity(targetUri, assets));
+            });
+        } else {
+            bodySpec = single ? Egress.Http.requestOnce(downstreamMethod, targetUri)
+                    : Egress.Http.request(downstreamMethod, targetUri);
+        }
+        Logger.info(
+                true,
+                "Vortex",
+                "HTTP method: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_METHOD, {}",
+                ip,
+                method,
+                path,
+                context.getHttpMethod());
+
+        bodySpec.headers(headers -> {
+            Egress.Http.headers(request.headers().asHttpHeaders(), context.getHeaders(), headers);
+            headers.remove(Http.Auth.SERVICE_TOKEN_HEADER);
+            if (prepared == null)
+                identity(headers, context.outboundIdentity(targetUri));
+            headers.clearContentHeaders();
+        });
+        Logger.debug(
+                true,
+                "Vortex",
+                "Request header names: protocol=http, clientIp={}, method={}, path={}, headerNames={}",
+                ip,
+                method,
+                path,
+                context.getHeaders().keySet());
+        Logger.debug(
+                true,
+                "Vortex",
+                "Request parameter names: protocol=http, clientIp={}, method={}, path={}, parameterNames={}",
+                ip,
+                method,
+                path,
+                context.getParameters().keySet());
+        Logger.info(
+                true,
+                "Vortex",
+                "Headers configured: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_HEADERS",
+                ip,
+                method,
+                path);
+
+        if (context.getHttpMethod() != Http.Method.GET) {
+            org.springframework.http.MediaType mediaType = request.headers().contentType().orElse(null);
+            if (mediaType != null) {
+                if (Boolean.TRUE.equals(request.exchange().getAttribute(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE))) {
+                    bodySpec.contentType(mediaType);
+                    request.headers().contentLength().ifPresent(bodySpec::contentLength);
+                    bodySpec.body(
+                            BodyInserters.fromDataBuffers(
+                                    request.exchange().getRequest().getBody()
+                                            .doOnDiscard(PooledDataBuffer.class, Octets::release)));
+                } else if (org.springframework.http.MediaType.MULTIPART_FORM_DATA.isCompatibleWith(mediaType)) {
+                    handleMultipartBody(bodySpec, request, context, ip, method, path);
+                } else if (MediaType.isJson(mediaType.toString())) {
+                    handleJsonRequestBody(bodySpec, request, context, ip, method, path);
+                } else if (org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED.isCompatibleWith(mediaType)) {
+                    handleFormRequestBody(bodySpec, context, ip, method, path);
+                } else {
+                    Logger.info(
+                            true,
+                            "Vortex",
+                            "Unsupported media type: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_UNSUPPORTED, {}",
+                            ip,
+                            method,
+                            path,
+                            mediaType);
+                    handleFormRequestBody(bodySpec, context, ip, method, path);
+                }
+            } else {
+                Logger.info(
+                        true,
+                        "Vortex",
+                        "No Content-Type header, defaulting to form data: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_DEFAULT",
+                        ip,
+                        method,
+                        path);
+                handleFormRequestBody(bodySpec, context, ip, method, path);
+            }
+        } else {
+            Logger.info(
+                    true,
+                    "Vortex",
+                    "GET request, no content processing: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_GET",
+                    ip,
+                    method,
+                    path);
+        }
+
+        Logger.info(
+                true,
+                "Vortex",
+                "Sending request: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SEND",
+                ip,
+                method,
+                path);
+
+        return send(bodySpec, assets, targetUri, ip, method, path, context.getX_request_id(), single);
+    }
+
+    /**
+     * Handles the execution for an ATOMIC request using buffered downstream response passthrough.
+     * <p>
+     * A downstream response with Content-Length acquires that exact logical capacity. A response without it acquires
+     * the configured buffered-response maximum before source subscription. Both are materialized into bounded segments
+     * before the {@link ServerResponse} is returned, and ownership remains active through the gateway network write,
+     * including cancellation.
+     * </p>
+     *
+     * @param bodySpec  the downstream request specification
+     * @param assets    resolved route asset used by retry policy
+     * @param targetUri downstream target URI used by retry diagnostics
+     * @param ip        the client IP for logging
+     * @param method    the incoming request method for logging
+     * @param path      the incoming request path for logging
+     * @param requestId server-generated identifier for cancellation diagnostics
+     * @param single    whether the request must be sent at most once
+     * @return a buffered {@link ServerResponse}
+     */
+    private Mono<ServerResponse> executeBuffering(
+            WebClient.RequestBodySpec bodySpec,
+            Assets assets,
+            URI targetUri,
+            String ip,
+            String method,
+            String path,
+            String requestId,
+            boolean single) {
+        HttpMethod httpMethod = HttpMethod.valueOf(method);
+        Mono<ResponseEntity<Flux<DataBuffer>>> response = bodySpec.retrieve()
+                .onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure)
+                .toEntityFlux(DataBuffer.class);
+        var guarded = single ? Egress.Http.guard(response, Normal._0)
+                : Egress.Http.guard(
+                        response,
+                        Normal._0,
+                        Egress.Http.retryAttempts(assets, httpMethod),
+                        "rest-atomic",
+                        method,
+                        targetUri);
+        return guarded.flatMap(responseEntity -> {
+            Logger.info(
+                    false,
+                    "Vortex",
+                    "Received downstream status: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_RECV_BUFFERED, {}",
+                    ip,
+                    method,
+                    path,
+                    responseEntity.getStatusCode());
+
+            return buildBufferedResponse(responseEntity, ip, method, path);
+        }).doOnSubscribe(
+                (ConsumerX<Object>) ignored -> Logger.info(
+                        true,
+                        "Vortex",
+                        "Request subscribed (Buffering).: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SUBSCRIBE",
+                        ip,
+                        method,
+                        path))
+                .doOnSuccess(
+                        serverResponse -> Logger.info(
+                                false,
+                                "Vortex",
+                                "Successfully built ServerResponse with status: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SUCCESS, {} (Buffering)",
+                                ip,
+                                method,
+                                path,
+                                serverResponse.statusCode()))
+                .doOnCancel(() -> FAILURES.failed(Errors.Type.CANCELLED, 0, null, requestId));
+    }
+
+    /**
+     * Handles a realtime-streaming or download response without materializing its body.
+     * <p>
+     * The response entity exposes a downstream {@link DataBuffer} stream that is written with a raw data-buffer body
+     * inserter so long-lived streams and large files are not materialized in memory. The mode-specific lease remains
+     * owned until response termination.
+     * </p>
+     *
+     * @param bodySpec  downstream request specification
+     * @param assets    resolved route asset used by retry policy
+     * @param targetUri downstream target URI used by retry diagnostics
+     * @param delivery  realtime-stream or download delivery mode
+     * @param ip        client IP for logging
+     * @param method    incoming HTTP method
+     * @param path      incoming request path
+     * @param requestId server-generated identifier for cancellation diagnostics
+     * @param single    whether the request must be sent at most once
+     * @return proxied streaming response
+     */
+    private Mono<ServerResponse> executeStreaming(
+            WebClient.RequestBodySpec bodySpec,
+            Assets assets,
+            URI targetUri,
+            Delivery delivery,
+            String ip,
+            String method,
+            String path,
+            String requestId,
+            boolean single) {
+        HttpMethod httpMethod = HttpMethod.valueOf(method);
+        Mono<ResponseEntity<Flux<DataBuffer>>> response = bodySpec.retrieve()
+                .onStatus(status -> status.isError(), ReactiveErrorHandler::upstreamFailure)
+                .toEntityFlux(DataBuffer.class);
+        var guarded = single ? Egress.Http.guard(response, Normal._0)
+                : Egress.Http.guard(
+                        response,
+                        Normal._0,
+                        Egress.Http.retryAttempts(assets, httpMethod),
+                        "rest-streaming",
+                        method,
+                        targetUri);
+        return guarded.flatMap(responseEntity -> buildStreamingResponse(responseEntity, delivery, ip, method, path))
+                .doOnSubscribe(
+                        (ConsumerX<Object>) ignored -> Logger.info(
+                                true,
+                                "Vortex",
+                                "Request subscribed (Streaming).: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SUBSCRIBE",
+                                ip,
+                                method,
+                                path))
+                .doOnSuccess(
+                        serverResponse -> Logger.info(
+                                false,
+                                "Vortex",
+                                "Successfully built ServerResponse with status: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_SUCCESS, {} (Streaming)",
+                                ip,
+                                method,
+                                path,
+                                serverResponse.statusCode()))
+                .doOnCancel(() -> FAILURES.failed(Errors.Type.CANCELLED, 0, null, requestId));
+    }
+
+    /**
+     * Handles a form-urlencoded request body.
+     *
+     * @param bodySpec The request body specification.
+     * @param context  The request context.
+     * @param ip       The client IP for logging.
+     * @param method   The HTTP method for logging.
+     * @param path     The request path for logging.
+     */
+    private void handleFormRequestBody(
+            WebClient.RequestBodySpec bodySpec,
+            Context context,
+            String ip,
+            String method,
+            String path) {
+        Map<String, Object> params = context.getParameters();
+        if (!params.isEmpty()) {
+            var form = new MutableObject<BodyInserters.FormInserter<String>>();
+            context.forEachParameter((name, value) -> {
+                if (form.get() == null) {
+                    form.set(BodyInserters.fromFormData(name, value));
+                } else {
+                    form.get().with(name, value);
+                }
+            });
+            bodySpec.contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED);
+            if (form.get() != null) {
+                bodySpec.body(form.get());
+            }
+            Logger.info(
+                    true,
+                    "Vortex",
+                    "Form content configured: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_FORM, parameterCount={}, fieldNames={}",
+                    ip,
+                    method,
+                    path,
+                    params.size(),
+                    params.keySet());
+        } else {
+            Logger.info(
+                    true,
+                    "Vortex",
+                    "No form parameters to configure: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_FORM",
+                    ip,
+                    method,
+                    path);
+        }
+    }
+
+    /**
+     * Handles a JSON request body.
+     *
+     * @param bodySpec The request body specification.
+     * @param request  The current server request.
+     * @param context  The request context.
+     * @param ip       The client IP for logging.
+     * @param method   The HTTP method for logging.
+     * @param path     The request path for logging.
+     */
+    private void handleJsonRequestBody(
+            WebClient.RequestBodySpec bodySpec,
+            ServerRequest request,
+            Context context,
+            String ip,
+            String method,
+            String path) {
+        if (Boolean.TRUE.equals(request.exchange().getAttribute(Context.JSON_ARRAY_BODY_ATTRIBUTE))) {
+            org.springframework.http.MediaType mediaType = request.headers().contentType()
+                    .orElse(org.springframework.http.MediaType.APPLICATION_JSON);
+            bodySpec.contentType(mediaType);
+            request.headers().contentLength().ifPresent(length -> bodySpec.contentLength(length));
+            bodySpec.body(BodyInserters.fromDataBuffers(request.exchange().getRequest().getBody()));
+            Logger.info(
+                    true,
+                    "Vortex",
+                    "JSON array content configured: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_JSON_ARRAY",
+                    ip,
+                    method,
+                    path);
+            return;
+        }
+
+        JsonValue.ObjectValue exactBody = context.forwardJsonRequestBody();
+        if (exactBody != null || !context.getParameters().isEmpty()) {
+            byte[] body = encodeJsonRequest(context, exactBody);
+            Logger.debug(
+                    true,
+                    "Vortex",
+                    "JSON prepared: protocol=http, clientIp={}, method={}, path={}, event=HTTP_BEFORE_SEND, bytes={}",
+                    ip,
+                    method,
+                    path,
+                    body.length);
+
+            bodySpec.contentType(org.springframework.http.MediaType.APPLICATION_JSON).contentLength(body.length)
+                    .bodyValue(body);
+
+            Logger.info(
+                    true,
+                    "Vortex",
+                    "JSON content configured: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_JSON, parameterCount={}",
+                    ip,
+                    method,
+                    path,
+                    exactBody == null ? context.getParameters().size() : exactBody.values().size());
+        } else {
+            Logger.info(
+                    true,
+                    "Vortex",
+                    "No JSON parameters to configure: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_JSON",
+                    ip,
+                    method,
+                    path);
+        }
+    }
+
+    /**
+     * Writes the qualified multipart values using the cached input for ordering. WebFlux writes each attachment
+     * directly from its original part without aggregating it in the gateway.
+     *
+     * @param bodySpec downstream request body
+     * @param request  incoming request with cached multipart data
+     * @param context  qualified request context
+     * @param ip       client IP for logging
+     * @param method   HTTP method for logging
+     * @param path     request path for logging
+     */
+    private void handleMultipartBody(
+            WebClient.RequestBodySpec bodySpec,
+            ServerRequest request,
+            Context context,
+            String ip,
+            String method,
+            String path) {
+        var attachments = context.getFilePartValues();
+        Map<String, Object> params = context.getParameters();
+        if (!attachments.isEmpty() || !params.isEmpty()) {
+            Mono<? extends Map<String, List<Part>>> order = attachments.keySet().stream().anyMatch(params::containsKey)
+                    ? request.exchange().getMultipartData()
+                    : Mono.just(Map.of());
+            bodySpec.body((output, hints) -> order.flatMap(original -> {
+                var multipart = new MultipartBodyBuilder();
+                context.forEachMultipart(original, (name, value) -> {
+                    var part = multipart.part(name, value);
+                    // Spring omits an explicitly empty filename, which would turn a file into a form field.
+                    if (value instanceof FilePart file && StringKit.isBlank(file.filename())) {
+                        part.headers(headers -> headers.setContentDisposition(file.headers().getContentDisposition()));
+                    }
+                });
+                return BodyInserters.fromMultipartData(multipart.build()).insert(output, hints);
+            }));
+            Logger.info(
+                    true,
+                    "Vortex",
+                    "Multipart content configured: protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_MULTIPART, attachmentFields={}, parameterCount={}",
+                    ip,
+                    method,
+                    path,
+                    attachments.size(),
+                    params.size());
+        }
+    }
+
+    /**
+     * Supplies only the gateway-issued identity for the final HTTP destination.
+     *
+     * @param headers outgoing request headers
+     * @param token   service credential, or null when disabled
+     */
+    private void identity(HttpHeaders headers, String token) {
+        if (token != null) {
+            headers.remove(Http.Header.HOST);
+            headers.set(Http.Auth.SERVICE_TOKEN_HEADER, token);
+        }
+    }
+
+    /**
+     * Executes the prepared request through Egress with the configured response delivery mode.
+     *
+     * @param bodySpec  prepared downstream request
+     * @param assets    selected route
+     * @param targetUri final downstream URI
+     * @param ip        client IP
+     * @param method    incoming HTTP method
+     * @param path      incoming request path
+     * @param requestId gateway request identifier
+     * @param single    whether the operation must be sent at most once
+     * @return proxied response
+     */
+    private Mono<ServerResponse> send(
+            WebClient.RequestBodySpec bodySpec,
+            Assets assets,
+            URI targetUri,
+            String ip,
+            String method,
+            String path,
+            String requestId,
+            boolean single) {
+        Delivery delivery = Delivery.of(assets.getStream());
+        boolean isStreaming = delivery != Delivery.BUFFERED;
+
+        if (isStreaming) {
+            Logger.info(
+                    true,
+                    "Vortex",
+                    "Using STREAMING mode (stream=2, exchangeToMono): protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_STRATEGY",
+                    ip,
+                    method,
+                    path);
+            return executeStreaming(bodySpec, assets, targetUri, delivery, ip, method, path, requestId, single);
+        } else {
+            Logger.info(
+                    true,
+                    "Vortex",
+                    "Using ATOMIC mode (stream=1, buffered passthrough): protocol=http, clientIp={}, method={}, path={}, event=HTTP_ROUTER_STRATEGY",
+                    ip,
+                    method,
+                    path);
+            return executeBuffering(bodySpec, assets, targetUri, ip, method, path, requestId, single);
+        }
+    }
+
+    /**
+     * Represents the retired forwarding options so their presence can be rejected before Egress.
+     *
+     * @param forwardDecision former forwarding decision option
+     * @param forward         former forwarding option
+     */
+    private record RetiredForwarding(JsonValue forwardDecision, JsonValue forward) {
+
+        /**
+         * Checks whether the reserved platform metadata still declares either retired option.
+         *
+         * @param asset qualified REST route
+         * @return whether the route declares a retired option
+         */
+        private static boolean declared(Assets asset) {
+            if (StringKit.isBlank(asset.getMetadata())) {
+                return false;
+            }
+            JsonValue decoded = JsonKit.readValue(asset.getMetadata().getBytes(Charset.UTF_8), 64, true);
+            if (decoded instanceof JsonValue.ObjectValue root
+                    && root.values().get(MetadataCodec.ROOT) instanceof JsonValue.ObjectValue platform) {
+                RetiredForwarding options = Egress.configuration(platform, RetiredForwarding.class);
+                return options.forwardDecision() != null || options.forward() != null;
+            }
+            return false;
+        }
+
     }
 
 }

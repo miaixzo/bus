@@ -42,16 +42,6 @@ public class BandCardProvider extends AbstractProvider {
     }
 
     /**
-     * Returns the masking strategy used to register this bank-card provider.
-     *
-     * @return {@link EnumValue.Masking#BANK_CARD}
-     */
-    @Override
-    public EnumValue.Masking type() {
-        return EnumValue.Masking.BANK_CARD;
-    }
-
-    /**
      * Applies bank card-specific desensitization logic to the provided value.
      *
      * @param object  The object containing the bank card number to be desensitized.
@@ -69,6 +59,16 @@ public class BandCardProvider extends AbstractProvider {
                 StringKit.removePrefix(
                         StringKit.padPre(StringKit.right(bankCard, 4), StringKit.length(bankCard), shield.shadow()),
                         StringKit.fill(3, shield.shadow())));
+    }
+
+    /**
+     * Returns the masking strategy used to register this bank-card provider.
+     *
+     * @return {@link EnumValue.Masking#BANK_CARD}
+     */
+    @Override
+    public EnumValue.Masking type() {
+        return EnumValue.Masking.BANK_CARD;
     }
 
 }

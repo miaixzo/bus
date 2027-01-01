@@ -21,14 +21,14 @@ package org.miaixz.bus.metrics.nimble;
 
 import java.util.*;
 import java.util.Comparator;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.metrics.Provider;
 
 /**
@@ -57,7 +57,7 @@ public final class ProviderSelection {
             "org.miaixz.bus.metrics.nimble.prometheus.PrometheusProvider");
 
     /**
-     * Prevents utility-class instantiation.
+     * Private constructor for static metrics provider selection operations.
      */
     private ProviderSelection() {
         // No initialization required.
@@ -97,7 +97,7 @@ public final class ProviderSelection {
         try {
             return Objects.requireNonNull(selected.factory().orElseThrow().get(), "Provider factory returned null");
         } catch (RuntimeException exception) {
-            FAILURES.failed(ErrorType.CONFIGURATION_FAILURE, exception);
+            FAILURES.failed(Errors.Type.CONFIGURATION_FAILURE, exception);
             throw new IllegalStateException(
                     "Metrics provider construction failed for " + StringKit.toLowerCase(selected.type().name()),
                     exception);
@@ -127,9 +127,73 @@ public final class ProviderSelection {
     }
 
     /**
-     * Supported provider selections.
+     * Lazy description of one provider candidate.
      *
-     * @author Kimi Liu
+     * @param type      provider type represented by the candidate
+     * @param external  whether the candidate depends on an external telemetry runtime
+     * @param available whether the candidate can be selected
+     * @param reason    stable explanation when the candidate is unavailable
+     * @param factory   lazy provider factory when the candidate is available
+     */
+    public record Candidate(Type type, boolean external, boolean available, String reason,
+            Optional<SupplierX<Provider>> factory) {
+
+        /**
+         * Validates candidate availability and lazy factory consistency.
+         *
+         * @param type      provider type represented by the candidate
+         * @param external  whether the candidate depends on an external telemetry runtime
+         * @param available whether the candidate can be selected
+         * @param reason    stable explanation when the candidate is unavailable
+         * @param factory   lazy provider factory when the candidate is available
+         * @throws IllegalArgumentException if the candidate represents {@link Type#AUTO} or its availability and
+         *                                  factory state disagree
+         */
+        public Candidate {
+            type = Objects.requireNonNull(type, "Provider candidate type must not be null");
+            if (type == Type.AUTO) {
+                throw new IllegalArgumentException("AUTO is a selection policy, not a provider candidate");
+            }
+            reason = reason == null ? Normal.EMPTY : reason;
+            factory = Objects.requireNonNull(factory, "Provider candidate factory must not be null");
+            if (available != factory.isPresent()) {
+                throw new IllegalArgumentException("Available provider candidates must have exactly one factory");
+            }
+        }
+
+        /**
+         * Creates an available candidate.
+         *
+         * @param type     provider type
+         * @param external whether the provider depends on an external telemetry runtime
+         * @param factory  lazy provider factory
+         * @return available candidate
+         */
+        public static Candidate available(Type type, boolean external, SupplierX<Provider> factory) {
+            return new Candidate(type, external, true, Normal.EMPTY,
+                    Optional.of(Objects.requireNonNull(factory, "Provider candidate factory must not be null")));
+        }
+
+        /**
+         * Creates an unavailable candidate with a stable explanation.
+         *
+         * @param type     provider type
+         * @param external whether the provider depends on an external telemetry runtime
+         * @param reason   stable unavailability explanation
+         * @return unavailable candidate
+         * @throws IllegalArgumentException if the reason is blank
+         */
+        public static Candidate unavailable(Type type, boolean external, String reason) {
+            if (reason == null || reason.isBlank()) {
+                throw new IllegalArgumentException("Unavailable provider candidate requires a reason");
+            }
+            return new Candidate(type, external, false, reason, Optional.empty());
+        }
+
+    }
+
+    /**
+     * Supported provider selections.
      */
     public enum Type {
 
@@ -171,73 +235,6 @@ public final class ProviderSelection {
                 throw new IllegalArgumentException("Unsupported bus.metrics.provider: " + value
                         + "; expected native, micrometer, opentelemetry, prometheus or auto", exception);
             }
-        }
-
-    }
-
-    /**
-     * Lazy description of one provider candidate.
-     *
-     * @param type      provider type represented by the candidate
-     * @param external  whether the candidate depends on an external telemetry runtime
-     * @param available whether the candidate can be selected
-     * @param reason    stable explanation when the candidate is unavailable
-     * @param factory   lazy provider factory when the candidate is available
-     * @author Kimi Liu
-     */
-    public record Candidate(Type type, boolean external, boolean available, String reason,
-            Optional<Supplier<Provider>> factory) {
-
-        /**
-         * Validates candidate availability and lazy factory consistency.
-         *
-         * @param type      provider type represented by the candidate
-         * @param external  whether the candidate depends on an external telemetry runtime
-         * @param available whether the candidate can be selected
-         * @param reason    stable explanation when the candidate is unavailable
-         * @param factory   lazy provider factory when the candidate is available
-         * @throws IllegalArgumentException if the candidate represents {@link Type#AUTO} or its availability and
-         *                                  factory state disagree
-         */
-        public Candidate {
-            type = Objects.requireNonNull(type, "Provider candidate type must not be null");
-            if (type == Type.AUTO) {
-                throw new IllegalArgumentException("AUTO is a selection policy, not a provider candidate");
-            }
-            reason = reason == null ? Normal.EMPTY : reason;
-            factory = Objects.requireNonNull(factory, "Provider candidate factory must not be null");
-            if (available != factory.isPresent()) {
-                throw new IllegalArgumentException("Available provider candidates must have exactly one factory");
-            }
-        }
-
-        /**
-         * Creates an available candidate.
-         *
-         * @param type     provider type
-         * @param external whether the provider depends on an external telemetry runtime
-         * @param factory  lazy provider factory
-         * @return available candidate
-         */
-        public static Candidate available(Type type, boolean external, Supplier<Provider> factory) {
-            return new Candidate(type, external, true, Normal.EMPTY,
-                    Optional.of(Objects.requireNonNull(factory, "Provider candidate factory must not be null")));
-        }
-
-        /**
-         * Creates an unavailable candidate with a stable explanation.
-         *
-         * @param type     provider type
-         * @param external whether the provider depends on an external telemetry runtime
-         * @param reason   stable unavailability explanation
-         * @return unavailable candidate
-         * @throws IllegalArgumentException if the reason is blank
-         */
-        public static Candidate unavailable(Type type, boolean external, String reason) {
-            if (reason == null || reason.isBlank()) {
-                throw new IllegalArgumentException("Unavailable provider candidate requires a reason");
-            }
-            return new Candidate(type, external, false, reason, Optional.empty());
         }
 
     }

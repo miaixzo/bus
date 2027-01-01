@@ -75,21 +75,21 @@ public enum DnsTransport {
     }
 
     /**
-     * Returns the underlying bus protocol token.
-     *
-     * @return protocol token
-     */
-    public String protocolName() {
-        return protocolName;
-    }
-
-    /**
      * Returns the TLS or QUIC ALPN token for this DNS transport.
      *
      * @return ALPN token, or {@code null} when unavailable
      */
     public String alpn() {
         return alpn;
+    }
+
+    /**
+     * Returns the underlying bus protocol token.
+     *
+     * @return protocol token
+     */
+    public String protocolName() {
+        return protocolName;
     }
 
 }

@@ -46,6 +46,15 @@ public class BitStatus {
     }
 
     /**
+     * Clears all statuses, returning 0.
+     *
+     * @return 0
+     */
+    public static int clear() {
+        return 0;
+    }
+
+    /**
      * Checks if a status is present.
      *
      * @param states The original status collection.
@@ -70,15 +79,6 @@ public class BitStatus {
             return states ^ stat;
         }
         return states;
-    }
-
-    /**
-     * Clears all statuses, returning 0.
-     *
-     * @return 0
-     */
-    public static int clear() {
-        return 0;
     }
 
     /**

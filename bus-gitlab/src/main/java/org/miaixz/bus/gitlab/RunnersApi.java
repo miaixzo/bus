@@ -51,135 +51,65 @@ public class RunnersApi extends AbstractApi {
     }
 
     /**
-     * Get a list of all available runners available to the user.
+     * Deletes a registered Runner.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /runners</code>
+     * <code>GitLab Endpoint: DELETE /runners/</code>
      * </pre>
      *
-     * @return List of Runners
+     * @param token the runners authentication token
      * @throws RelevantException if any exception occurs
      */
-    public List<Runner> getRunners() throws RelevantException {
-        return (getRunners(null, null, getDefaultPerPage()).all());
+    public void deleteRunner(String token) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("token", token, true);
+        delete(Response.Status.NO_CONTENT, formData.asMap(), "runners");
     }
 
     /**
-     * Get a list of all available runners available to the user with pagination support.
+     * Disable a specific runner from the project. It works only if the project isn't the only project associated with
+     * the specified runner. If so, an error is returned. Use the {@link #removeRunner(Long)} instead.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /runners</code>
+     * <code>GitLab Endpoint: DELETE /projects/:id/runners/:runner_id</code>
      * </pre>
      *
-     * @param page    The page offset of runners
-     * @param perPage The number of runners to get after the page offset
-     * @return List of Runners
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param runnerId        The ID of a runner
+     * @return Runner instance of the Runner disabled
      * @throws RelevantException if any exception occurs
      */
-    public List<Runner> getRunners(int page, int perPage) throws RelevantException {
-        return getRunners(null, null, page, perPage);
+    public Runner disableRunner(Object projectIdOrPath, Long runnerId) throws RelevantException {
+        Response response = delete(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "runners",
+                runnerId);
+        return (response.readEntity(Runner.class));
     }
 
     /**
-     * Get a list of all available runners available to the user.
+     * Enable an available specific runner in the project.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /runners</code>
+     * <code>GitLab Endpoint: POST /projects/:id/runners</code>
      * </pre>
      *
-     * @param itemsPerPage the number of Runner instances that will be fetched per page
-     * @return a Pager containing the Runners for the user
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param runnerId        The ID of a runner
+     * @return Runner instance of the Runner enabled
      * @throws RelevantException if any exception occurs
      */
-    public Pager<Runner> getRunners(int itemsPerPage) throws RelevantException {
-        return (getRunners(null, null, itemsPerPage));
-    }
-
-    /**
-     * Get a Stream of all available runners available to the user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /runners</code>
-     * </pre>
-     *
-     * @return Stream of Runners
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Runner> getRunnersStream() throws RelevantException {
-        return (getRunners(null, null, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of all available runners available to the user with pagination support.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /runners</code>
-     * </pre>
-     *
-     * @param type   the type of runners to show, one of: instance_type, group_type, project_type, or null
-     * @param status the status of runners to show, one of: active, paused, online, offline, or null
-     * @return List of Runners
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Runner> getRunners(RunnerType type, RunnerStatus status) throws RelevantException {
-        return (getRunners(type, status, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of specific runners available to the user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /runners</code>
-     * </pre>
-     *
-     * @param type    the type of runners to show, one of: instance_type, group_type, project_type, or null
-     * @param status  the status of runners to show, one of: active, paused, online, offline, or null
-     * @param page    the page offset of runners
-     * @param perPage the number of runners to get after the page offset
-     * @return List of Runners
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Runner> getRunners(RunnerType type, RunnerStatus status, int page, int perPage)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm(page, perPage).withParam("type", type, false)
-                .withParam("status", status, false);
-        Response response = get(Response.Status.OK, formData.asMap(), "runners");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a list of specific runners available to the user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /runners</code>
-     * </pre>
-     *
-     * @param type         the type of runners to show, one of: instance_type, group_type, project_type, or null
-     * @param status       the status of runners to show, one of: active, paused, online, offline, or null
-     * @param itemsPerPage The number of Runner instances that will be fetched per page
-     * @return a Pager containing the Runners for the user
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Runner> getRunners(RunnerType type, RunnerStatus status, int itemsPerPage) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("type", type, false).withParam("status", status, false);
-        return (new Pager<>(this, Runner.class, itemsPerPage, formData.asMap(), "runners"));
-    }
-
-    /**
-     * Get a Stream of all available runners available to the user with pagination support.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /runners</code>
-     * </pre>
-     *
-     * @param type   the type of runners to show, one of: instance_type, group_type, project_type, or null
-     * @param status the status of runners to show, one of: active, paused, online, offline, or null
-     * @return Stream of Runners
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Runner> getRunnersStream(RunnerType type, RunnerStatus status) throws RelevantException {
-        return (getRunners(type, status, getDefaultPerPage()).stream());
+    public Runner enableRunner(Object projectIdOrPath, Long runnerId) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("runner_id", runnerId, true);
+        Response response = post(
+                Response.Status.CREATED,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "runners");
+        return (response.readEntity(Runner.class));
     }
 
     /**
@@ -228,21 +158,6 @@ public class RunnersApi extends AbstractApi {
      */
     public Pager<Runner> getAllRunners(int itemsPerPage) throws RelevantException {
         return getAllRunners(null, null, itemsPerPage);
-    }
-
-    /**
-     * Get a Stream of all runners in the GitLab instance (specific and shared). Access is restricted to users with
-     * admin privileges.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /runners/all</code>
-     * </pre>
-     *
-     * @return a Stream of Runners
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Runner> getAllRunnersStream() throws RelevantException {
-        return (getAllRunners(null, null, getDefaultPerPage()).stream());
     }
 
     /**
@@ -314,6 +229,21 @@ public class RunnersApi extends AbstractApi {
      * <code>GitLab Endpoint: GET /runners/all</code>
      * </pre>
      *
+     * @return a Stream of Runners
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Runner> getAllRunnersStream() throws RelevantException {
+        return (getAllRunners(null, null, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of all runners in the GitLab instance (specific and shared). Access is restricted to users with
+     * admin privileges.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /runners/all</code>
+     * </pre>
+     *
      * @param type   the type of runners to show, one of: instance_type, group_type, project_type, or null
      * @param status the status of runners to show, one of: active, paused, online, offline, or null
      * @return a Stream of Runners
@@ -321,83 +251,6 @@ public class RunnersApi extends AbstractApi {
      */
     public Stream<Runner> getAllRunnersStream(RunnerType type, RunnerStatus status) throws RelevantException {
         return (getAllRunners(type, status, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get details of a runner.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /runners/:id</code>
-     * </pre>
-     *
-     * @param runnerId Runner id to get details for
-     * @return RunnerDetail instance.
-     * @throws RelevantException if any exception occurs
-     */
-    public RunnerDetail getRunnerDetail(Long runnerId) throws RelevantException {
-
-        if (runnerId == null) {
-            throw new RuntimeException("runnerId cannot be null");
-        }
-
-        Response response = get(Response.Status.OK, null, "runners", runnerId);
-        return (response.readEntity(RunnerDetail.class));
-    }
-
-    /**
-     * Update details of a runner.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /runners/:id</code>
-     * </pre>
-     *
-     * @param runnerId    The ID of a runner
-     * @param description The description of a runner
-     * @param active      The state of a runner; can be set to true or false
-     * @param tagList     The list of tags for a runner; put array of tags, that should be finally assigned to a runner
-     * @param runUntagged Flag indicating the runner can execute untagged jobs
-     * @param locked      Flag indicating the runner is locked
-     * @param accessLevel The access_level of the runner; not_protected or ref_protected
-     * @return RunnerDetail instance.
-     * @throws RelevantException if any exception occurs
-     */
-    public RunnerDetail updateRunner(
-            Long runnerId,
-            String description,
-            Boolean active,
-            List<String> tagList,
-            Boolean runUntagged,
-            Boolean locked,
-            RunnerDetail.RunnerAccessLevel accessLevel) throws RelevantException {
-        if (runnerId == null) {
-            throw new RuntimeException("runnerId cannot be null");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("description", description, false)
-                .withParam("active", active, false).withParam("tag_list", tagList, false)
-                .withParam("run_untagged", runUntagged, false).withParam("locked", locked, false)
-                .withParam("access_level", accessLevel, false);
-        Response response = put(Response.Status.OK, formData.asMap(), "runners", runnerId);
-        return (response.readEntity(RunnerDetail.class));
-    }
-
-    /**
-     * Remove a runner.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /runners/:id</code>
-     * </pre>
-     *
-     * @param runnerId The ID of a runner
-     * @throws RelevantException if any exception occurs
-     */
-    public void removeRunner(Long runnerId) throws RelevantException {
-
-        if (runnerId == null) {
-            throw new RuntimeException("runnerId cannot be null");
-        }
-
-        delete(Response.Status.NO_CONTENT, null, "runners", runnerId);
     }
 
     /**
@@ -416,21 +269,6 @@ public class RunnersApi extends AbstractApi {
     }
 
     /**
-     * Get a Stream of jobs that are being processed or were processed by specified Runner.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /runners/:id/jobs</code>
-     * </pre>
-     *
-     * @param runnerId The ID of a runner
-     * @return a Stream of jobs that are being processed or were processed by specified Runner
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Job> getJobsStream(Long runnerId) throws RelevantException {
-        return (getJobs(runnerId, null, getDefaultPerPage()).stream());
-    }
-
-    /**
      * List jobs that are being processed or were processed by specified Runner.
      *
      * <pre>
@@ -444,22 +282,6 @@ public class RunnersApi extends AbstractApi {
      */
     public List<Job> getJobs(Long runnerId, JobStatus status) throws RelevantException {
         return (getJobs(runnerId, status, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Stream of jobs that are being processed or were processed by specified Runner.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /runners/:id/jobs</code>
-     * </pre>
-     *
-     * @param runnerId The ID of a runner
-     * @param status   Status of the job; one of: running, success, failed, canceled
-     * @return a Stream of jobs that are being processed or were processed by specified Runner
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Job> getJobsStream(Long runnerId, JobStatus status) throws RelevantException {
-        return (getJobs(runnerId, status, getDefaultPerPage()).stream());
     }
 
     /**
@@ -502,6 +324,37 @@ public class RunnersApi extends AbstractApi {
     }
 
     /**
+     * Get a Stream of jobs that are being processed or were processed by specified Runner.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /runners/:id/jobs</code>
+     * </pre>
+     *
+     * @param runnerId The ID of a runner
+     * @return a Stream of jobs that are being processed or were processed by specified Runner
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Job> getJobsStream(Long runnerId) throws RelevantException {
+        return (getJobs(runnerId, null, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of jobs that are being processed or were processed by specified Runner.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /runners/:id/jobs</code>
+     * </pre>
+     *
+     * @param runnerId The ID of a runner
+     * @param status   Status of the job; one of: running, success, failed, canceled
+     * @return a Stream of jobs that are being processed or were processed by specified Runner
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Job> getJobsStream(Long runnerId, JobStatus status) throws RelevantException {
+        return (getJobs(runnerId, status, getDefaultPerPage()).stream());
+    }
+
+    /**
      * List all runners (specific and shared) available in the project. Shared runners are listed if at least one shared
      * runner is defined and shared runners usage is enabled in the project's settings.
      *
@@ -515,22 +368,6 @@ public class RunnersApi extends AbstractApi {
      */
     public List<Runner> getProjectRunners(Object projectIdOrPath) throws RelevantException {
         return (getProjectRunners(projectIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Stream all runners (specific and shared) available in the project. Shared runners are listed if at least
-     * one shared runner is defined and shared runners usage is enabled in the project's settings.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/runners</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a Stream of all Runner available in the project
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Runner> getProjectRunnersStream(Object projectIdOrPath) throws RelevantException {
-        return (getProjectRunners(projectIdOrPath, getDefaultPerPage()).stream());
     }
 
     /**
@@ -552,50 +389,172 @@ public class RunnersApi extends AbstractApi {
     }
 
     /**
-     * Enable an available specific runner in the project.
+     * Get a Stream all runners (specific and shared) available in the project. Shared runners are listed if at least
+     * one shared runner is defined and shared runners usage is enabled in the project's settings.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/runners</code>
+     * <code>GitLab Endpoint: GET /projects/:id/runners</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param runnerId        The ID of a runner
-     * @return Runner instance of the Runner enabled
+     * @return a Stream of all Runner available in the project
      * @throws RelevantException if any exception occurs
      */
-    public Runner enableRunner(Object projectIdOrPath, Long runnerId) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("runner_id", runnerId, true);
-        Response response = post(
-                Response.Status.CREATED,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "runners");
-        return (response.readEntity(Runner.class));
+    public Stream<Runner> getProjectRunnersStream(Object projectIdOrPath) throws RelevantException {
+        return (getProjectRunners(projectIdOrPath, getDefaultPerPage()).stream());
     }
 
     /**
-     * Disable a specific runner from the project. It works only if the project isn't the only project associated with
-     * the specified runner. If so, an error is returned. Use the {@link #removeRunner(Long)} instead.
+     * Get details of a runner.
      *
      * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/runners/:runner_id</code>
+     * <code>GitLab Endpoint: GET /runners/:id</code>
      * </pre>
      *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param runnerId        The ID of a runner
-     * @return Runner instance of the Runner disabled
+     * @param runnerId Runner id to get details for
+     * @return RunnerDetail instance.
      * @throws RelevantException if any exception occurs
      */
-    public Runner disableRunner(Object projectIdOrPath, Long runnerId) throws RelevantException {
-        Response response = delete(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "runners",
-                runnerId);
-        return (response.readEntity(Runner.class));
+    public RunnerDetail getRunnerDetail(Long runnerId) throws RelevantException {
+
+        if (runnerId == null) {
+            throw new RuntimeException("runnerId cannot be null");
+        }
+
+        Response response = get(Response.Status.OK, null, "runners", runnerId);
+        return (response.readEntity(RunnerDetail.class));
+    }
+
+    /**
+     * Get a list of all available runners available to the user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /runners</code>
+     * </pre>
+     *
+     * @return List of Runners
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Runner> getRunners() throws RelevantException {
+        return (getRunners(null, null, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of all available runners available to the user with pagination support.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /runners</code>
+     * </pre>
+     *
+     * @param page    The page offset of runners
+     * @param perPage The number of runners to get after the page offset
+     * @return List of Runners
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Runner> getRunners(int page, int perPage) throws RelevantException {
+        return getRunners(null, null, page, perPage);
+    }
+
+    /**
+     * Get a list of all available runners available to the user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /runners</code>
+     * </pre>
+     *
+     * @param itemsPerPage the number of Runner instances that will be fetched per page
+     * @return a Pager containing the Runners for the user
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Runner> getRunners(int itemsPerPage) throws RelevantException {
+        return (getRunners(null, null, itemsPerPage));
+    }
+
+    /**
+     * Get a list of all available runners available to the user with pagination support.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /runners</code>
+     * </pre>
+     *
+     * @param type   the type of runners to show, one of: instance_type, group_type, project_type, or null
+     * @param status the status of runners to show, one of: active, paused, online, offline, or null
+     * @return List of Runners
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Runner> getRunners(RunnerType type, RunnerStatus status) throws RelevantException {
+        return (getRunners(type, status, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of specific runners available to the user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /runners</code>
+     * </pre>
+     *
+     * @param type    the type of runners to show, one of: instance_type, group_type, project_type, or null
+     * @param status  the status of runners to show, one of: active, paused, online, offline, or null
+     * @param page    the page offset of runners
+     * @param perPage the number of runners to get after the page offset
+     * @return List of Runners
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Runner> getRunners(RunnerType type, RunnerStatus status, int page, int perPage)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm(page, perPage).withParam("type", type, false)
+                .withParam("status", status, false);
+        Response response = get(Response.Status.OK, formData.asMap(), "runners");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a list of specific runners available to the user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /runners</code>
+     * </pre>
+     *
+     * @param type         the type of runners to show, one of: instance_type, group_type, project_type, or null
+     * @param status       the status of runners to show, one of: active, paused, online, offline, or null
+     * @param itemsPerPage The number of Runner instances that will be fetched per page
+     * @return a Pager containing the Runners for the user
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Runner> getRunners(RunnerType type, RunnerStatus status, int itemsPerPage) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("type", type, false).withParam("status", status, false);
+        return (new Pager<>(this, Runner.class, itemsPerPage, formData.asMap(), "runners"));
+    }
+
+    /**
+     * Get a Stream of all available runners available to the user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /runners</code>
+     * </pre>
+     *
+     * @return Stream of Runners
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Runner> getRunnersStream() throws RelevantException {
+        return (getRunners(null, null, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of all available runners available to the user with pagination support.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /runners</code>
+     * </pre>
+     *
+     * @param type   the type of runners to show, one of: instance_type, group_type, project_type, or null
+     * @param status the status of runners to show, one of: active, paused, online, offline, or null
+     * @return Stream of Runners
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Runner> getRunnersStream(RunnerType type, RunnerStatus status) throws RelevantException {
+        return (getRunners(type, status, getDefaultPerPage()).stream());
     }
 
     /**
@@ -634,18 +593,59 @@ public class RunnersApi extends AbstractApi {
     }
 
     /**
-     * Deletes a registered Runner.
+     * Remove a runner.
      *
      * <pre>
-     * <code>GitLab Endpoint: DELETE /runners/</code>
+     * <code>GitLab Endpoint: DELETE /runners/:id</code>
      * </pre>
      *
-     * @param token the runners authentication token
+     * @param runnerId The ID of a runner
      * @throws RelevantException if any exception occurs
      */
-    public void deleteRunner(String token) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("token", token, true);
-        delete(Response.Status.NO_CONTENT, formData.asMap(), "runners");
+    public void removeRunner(Long runnerId) throws RelevantException {
+
+        if (runnerId == null) {
+            throw new RuntimeException("runnerId cannot be null");
+        }
+
+        delete(Response.Status.NO_CONTENT, null, "runners", runnerId);
+    }
+
+    /**
+     * Update details of a runner.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /runners/:id</code>
+     * </pre>
+     *
+     * @param runnerId    The ID of a runner
+     * @param description The description of a runner
+     * @param active      The state of a runner; can be set to true or false
+     * @param tagList     The list of tags for a runner; put array of tags, that should be finally assigned to a runner
+     * @param runUntagged Flag indicating the runner can execute untagged jobs
+     * @param locked      Flag indicating the runner is locked
+     * @param accessLevel The access_level of the runner; not_protected or ref_protected
+     * @return RunnerDetail instance.
+     * @throws RelevantException if any exception occurs
+     */
+    public RunnerDetail updateRunner(
+            Long runnerId,
+            String description,
+            Boolean active,
+            List<String> tagList,
+            Boolean runUntagged,
+            Boolean locked,
+            RunnerDetail.RunnerAccessLevel accessLevel) throws RelevantException {
+        if (runnerId == null) {
+            throw new RuntimeException("runnerId cannot be null");
+        }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("description", description, false)
+                .withParam("active", active, false).withParam("tag_list", tagList, false)
+                .withParam("run_untagged", runUntagged, false).withParam("locked", locked, false)
+                .withParam("access_level", accessLevel, false);
+        Response response = put(Response.Status.OK, formData.asMap(), "runners", runnerId);
+        return (response.readEntity(RunnerDetail.class));
     }
 
 }

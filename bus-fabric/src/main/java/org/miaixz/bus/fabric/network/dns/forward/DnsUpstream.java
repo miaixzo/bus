@@ -132,89 +132,12 @@ public class DnsUpstream {
     }
 
     /**
-     * Creates a UDP upstream.
+     * Returns the upstream host and port authority.
      *
-     * @param host upstream host or address literal
-     * @param port upstream DNS port from 1 through 65535
-     * @return upstream definition with a three-second timeout
+     * @return upstream authority in {@code host:port} form
      */
-    public static DnsUpstream udp(final String host, final int port) {
-        return new DnsUpstream(host, port, Duration.ofSeconds(3));
-    }
-
-    /**
-     * Creates a UDP upstream with an explicit timeout.
-     *
-     * @param host    upstream host or address literal
-     * @param port    upstream DNS port from 1 through 65535
-     * @param timeout per-query timeout
-     * @return upstream definition
-     */
-    public static DnsUpstream udp(final String host, final int port, final Duration timeout) {
-        return new DnsUpstream(host, port, timeout, DnsUpstreamTransport.UDP);
-    }
-
-    /**
-     * Creates a TCP upstream.
-     *
-     * @param host upstream host or address literal
-     * @param port upstream DNS port from 1 through 65535
-     * @return upstream definition with a three-second timeout
-     */
-    public static DnsUpstream tcp(final String host, final int port) {
-        return new DnsUpstream(host, port, Duration.ofSeconds(3), DnsUpstreamTransport.TCP);
-    }
-
-    /**
-     * Creates a TCP upstream with an explicit timeout.
-     *
-     * @param host    upstream host or address literal
-     * @param port    upstream DNS port from 1 through 65535
-     * @param timeout per-query timeout
-     * @return upstream definition
-     */
-    public static DnsUpstream tcp(final String host, final int port, final Duration timeout) {
-        return new DnsUpstream(host, port, timeout, DnsUpstreamTransport.TCP);
-    }
-
-    /**
-     * Creates a DNS-over-TLS upstream.
-     *
-     * @param host upstream host or address literal
-     * @param port upstream DNS port from 1 through 65535
-     * @return upstream definition with a three-second timeout
-     */
-    public static DnsUpstream dot(final String host, final int port) {
-        return dot(host, port, Duration.ofSeconds(3));
-    }
-
-    /**
-     * Creates a DNS-over-TLS upstream with an explicit timeout.
-     *
-     * @param host    upstream host or address literal
-     * @param port    upstream DNS port from 1 through 65535
-     * @param timeout per-query timeout
-     * @return upstream definition
-     */
-    public static DnsUpstream dot(final String host, final int port, final Duration timeout) {
-        return dot(host, port, timeout, null);
-    }
-
-    /**
-     * Creates a DNS-over-TLS upstream with an explicit TLS policy.
-     *
-     * @param host      upstream host or address literal
-     * @param port      upstream DNS port from 1 through 65535
-     * @param timeout   per-query timeout
-     * @param tlsPolicy TLS policy used by the upstream client, or {@code null} to use JDK defaults
-     * @return upstream definition
-     */
-    public static DnsUpstream dot(
-            final String host,
-            final int port,
-            final Duration timeout,
-            final TlsPolicy tlsPolicy) {
-        return new DnsUpstream(host, port, timeout, DnsUpstreamTransport.DOT, null, tlsPolicy);
+    public String authority() {
+        return host + Symbol.COLON + port;
     }
 
     /**
@@ -304,6 +227,186 @@ public class DnsUpstream {
     }
 
     /**
+     * Creates a DNS-over-TLS upstream.
+     *
+     * @param host upstream host or address literal
+     * @param port upstream DNS port from 1 through 65535
+     * @return upstream definition with a three-second timeout
+     */
+    public static DnsUpstream dot(final String host, final int port) {
+        return dot(host, port, Duration.ofSeconds(3));
+    }
+
+    /**
+     * Creates a DNS-over-TLS upstream with an explicit timeout.
+     *
+     * @param host    upstream host or address literal
+     * @param port    upstream DNS port from 1 through 65535
+     * @param timeout per-query timeout
+     * @return upstream definition
+     */
+    public static DnsUpstream dot(final String host, final int port, final Duration timeout) {
+        return dot(host, port, timeout, null);
+    }
+
+    /**
+     * Creates a DNS-over-TLS upstream with an explicit TLS policy.
+     *
+     * @param host      upstream host or address literal
+     * @param port      upstream DNS port from 1 through 65535
+     * @param timeout   per-query timeout
+     * @param tlsPolicy TLS policy used by the upstream client, or {@code null} to use JDK defaults
+     * @return upstream definition
+     */
+    public static DnsUpstream dot(
+            final String host,
+            final int port,
+            final Duration timeout,
+            final TlsPolicy tlsPolicy) {
+        return new DnsUpstream(host, port, timeout, DnsUpstreamTransport.DOT, null, tlsPolicy);
+    }
+
+    /**
+     * Returns the DNS-over-HTTPS endpoint URI.
+     *
+     * @return DoH endpoint URI, or {@code null} for socket transports
+     */
+    public URI endpointUri() {
+        return endpointUri;
+    }
+
+    /**
+     * Returns the stable health key for this upstream.
+     *
+     * @return health key including target and transport
+     */
+    public String healthKey() {
+        return target() + Symbol.OR + transport;
+    }
+
+    /**
+     * Returns the upstream host.
+     *
+     * @return upstream host or address literal
+     */
+    public String host() {
+        return host;
+    }
+
+    /**
+     * Returns the upstream port.
+     *
+     * @return DNS port
+     */
+    public int port() {
+        return port;
+    }
+
+    /**
+     * Creates a socket address for this upstream.
+     *
+     * @return internet socket address
+     */
+    public InetSocketAddress socketAddress() {
+        return new InetSocketAddress(host, port);
+    }
+
+    /**
+     * Returns the stable upstream target used for diagnostics and health tracking.
+     *
+     * @return endpoint URI for DoH, otherwise {@link #authority()}
+     */
+    public String target() {
+        return endpointUri == null ? authority() : endpointUri.toASCIIString();
+    }
+
+    /**
+     * Creates a TCP upstream.
+     *
+     * @param host upstream host or address literal
+     * @param port upstream DNS port from 1 through 65535
+     * @return upstream definition with a three-second timeout
+     */
+    public static DnsUpstream tcp(final String host, final int port) {
+        return new DnsUpstream(host, port, Duration.ofSeconds(3), DnsUpstreamTransport.TCP);
+    }
+
+    /**
+     * Creates a TCP upstream with an explicit timeout.
+     *
+     * @param host    upstream host or address literal
+     * @param port    upstream DNS port from 1 through 65535
+     * @param timeout per-query timeout
+     * @return upstream definition
+     */
+    public static DnsUpstream tcp(final String host, final int port, final Duration timeout) {
+        return new DnsUpstream(host, port, timeout, DnsUpstreamTransport.TCP);
+    }
+
+    /**
+     * Returns the per-query timeout.
+     *
+     * @return positive timeout
+     */
+    public Duration timeout() {
+        return timeout;
+    }
+
+    /**
+     * Returns the TLS policy for secure upstream transports.
+     *
+     * @return TLS policy, or {@code null} when the JDK default TLS context is used
+     */
+    public TlsPolicy tlsPolicy() {
+        return tlsPolicy;
+    }
+
+    /**
+     * Returns the upstream transport.
+     *
+     * @return upstream transport
+     */
+    public DnsUpstreamTransport transport() {
+        return transport;
+    }
+
+    /**
+     * Creates a UDP upstream.
+     *
+     * @param host upstream host or address literal
+     * @param port upstream DNS port from 1 through 65535
+     * @return upstream definition with a three-second timeout
+     */
+    public static DnsUpstream udp(final String host, final int port) {
+        return new DnsUpstream(host, port, Duration.ofSeconds(3));
+    }
+
+    /**
+     * Creates a UDP upstream with an explicit timeout.
+     *
+     * @param host    upstream host or address literal
+     * @param port    upstream DNS port from 1 through 65535
+     * @param timeout per-query timeout
+     * @return upstream definition
+     */
+    public static DnsUpstream udp(final String host, final int port, final Duration timeout) {
+        return new DnsUpstream(host, port, timeout, DnsUpstreamTransport.UDP);
+    }
+
+    /**
+     * Resolves the effective URI port after applying the scheme default.
+     *
+     * @param endpoint normalized or candidate endpoint URI
+     * @return effective TCP port
+     */
+    private static int effectivePort(final URI endpoint) {
+        if (endpoint.getPort() > 0) {
+            return endpoint.getPort();
+        }
+        return Protocol.HTTP.name.equalsIgnoreCase(endpoint.getScheme()) ? 80 : 443;
+    }
+
+    /**
      * Normalizes a DNS-over-HTTPS endpoint URI.
      *
      * @param endpoint candidate DoH endpoint
@@ -328,109 +431,6 @@ public class DnsUpstream {
         } catch (final URISyntaxException e) {
             throw new ValidateException("DNS-over-HTTPS upstream URI is invalid", e);
         }
-    }
-
-    /**
-     * Resolves the effective URI port after applying the scheme default.
-     *
-     * @param endpoint normalized or candidate endpoint URI
-     * @return effective TCP port
-     */
-    private static int effectivePort(final URI endpoint) {
-        if (endpoint.getPort() > 0) {
-            return endpoint.getPort();
-        }
-        return Protocol.HTTP.name.equalsIgnoreCase(endpoint.getScheme()) ? 80 : 443;
-    }
-
-    /**
-     * Returns the upstream host.
-     *
-     * @return upstream host or address literal
-     */
-    public String host() {
-        return host;
-    }
-
-    /**
-     * Returns the upstream port.
-     *
-     * @return DNS port
-     */
-    public int port() {
-        return port;
-    }
-
-    /**
-     * Returns the per-query timeout.
-     *
-     * @return positive timeout
-     */
-    public Duration timeout() {
-        return timeout;
-    }
-
-    /**
-     * Returns the upstream transport.
-     *
-     * @return upstream transport
-     */
-    public DnsUpstreamTransport transport() {
-        return transport;
-    }
-
-    /**
-     * Returns the DNS-over-HTTPS endpoint URI.
-     *
-     * @return DoH endpoint URI, or {@code null} for socket transports
-     */
-    public URI endpointUri() {
-        return endpointUri;
-    }
-
-    /**
-     * Returns the TLS policy for secure upstream transports.
-     *
-     * @return TLS policy, or {@code null} when the JDK default TLS context is used
-     */
-    public TlsPolicy tlsPolicy() {
-        return tlsPolicy;
-    }
-
-    /**
-     * Creates a socket address for this upstream.
-     *
-     * @return internet socket address
-     */
-    public InetSocketAddress socketAddress() {
-        return new InetSocketAddress(host, port);
-    }
-
-    /**
-     * Returns the upstream host and port authority.
-     *
-     * @return upstream authority in {@code host:port} form
-     */
-    public String authority() {
-        return host + Symbol.COLON + port;
-    }
-
-    /**
-     * Returns the stable upstream target used for diagnostics and health tracking.
-     *
-     * @return endpoint URI for DoH, otherwise {@link #authority()}
-     */
-    public String target() {
-        return endpointUri == null ? authority() : endpointUri.toASCIIString();
-    }
-
-    /**
-     * Returns the stable health key for this upstream.
-     *
-     * @return health key including target and transport
-     */
-    public String healthKey() {
-        return target() + Symbol.OR + transport;
     }
 
 }

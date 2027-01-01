@@ -31,14 +31,13 @@ import org.miaixz.bus.cortex.builtin.batch.BatchOperation;
 public interface RegistryBatchOperations extends RegistryOperations {
 
     /**
-     * Upserts one entry using the snapshot already resolved for the current batch.
+     * Returns whether execution should continue after one failed entry.
      *
-     * @param entry    entry to store
-     * @param existing existing snapshot or {@code null} when the route is absent
-     * @return stored entry
+     * @param operation batch operation
+     * @return continue-on-error flag
      */
-    default Assets upsert(Assets entry, Assets existing) {
-        return upsert(entry);
+    default boolean continueOnError(BatchOperation operation) {
+        return operation != null && operation.isContinueOnError();
     }
 
     /**
@@ -54,6 +53,16 @@ public interface RegistryBatchOperations extends RegistryOperations {
     }
 
     /**
+     * Returns whether execution should skip durable mutation.
+     *
+     * @param operation batch operation
+     * @return dry-run flag
+     */
+    default boolean dryRun(BatchOperation operation) {
+        return operation != null && operation.isDryRun();
+    }
+
+    /**
      * Prepares a source entry with operation defaults.
      *
      * @param operation batch operation
@@ -63,23 +72,14 @@ public interface RegistryBatchOperations extends RegistryOperations {
     Assets prepareEntry(BatchOperation operation, Assets source);
 
     /**
-     * Returns whether execution should continue after one failed entry.
+     * Upserts one entry using the snapshot already resolved for the current batch.
      *
-     * @param operation batch operation
-     * @return continue-on-error flag
+     * @param entry    entry to store
+     * @param existing existing snapshot or {@code null} when the route is absent
+     * @return stored entry
      */
-    default boolean continueOnError(BatchOperation operation) {
-        return operation != null && operation.isContinueOnError();
-    }
-
-    /**
-     * Returns whether execution should skip durable mutation.
-     *
-     * @param operation batch operation
-     * @return dry-run flag
-     */
-    default boolean dryRun(BatchOperation operation) {
-        return operation != null && operation.isDryRun();
+    default Assets upsert(Assets entry, Assets existing) {
+        return upsert(entry);
     }
 
 }

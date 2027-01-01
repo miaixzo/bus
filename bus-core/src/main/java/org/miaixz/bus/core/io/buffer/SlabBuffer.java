@@ -74,17 +74,6 @@ public class SlabBuffer {
     }
 
     /**
-     * Allocates a physical buffer.
-     *
-     * @param size   the buffer size
-     * @param direct whether to allocate a direct buffer
-     * @return the allocated buffer
-     */
-    private ByteBuffer allocate(int size, boolean direct) {
-        return direct ? ByteBuffer.allocateDirect(size) : ByteBuffer.allocate(size);
-    }
-
-    /**
      * Allocates a slice from this slab.
      *
      * @param size the requested size
@@ -96,6 +85,94 @@ public class SlabBuffer {
         }
         SliceBuffer sliceBuffer = allocateFromSlab(size);
         return sliceBuffer == null ? new SliceBuffer(null, allocate(size, false), 0, 0) : sliceBuffer;
+    }
+
+    /**
+     * Returns a readable description of this slab.
+     *
+     * @return the slab description
+     */
+    @Override
+    public String toString() {
+        return "SlabBuffer{" + "availableSlices=" + availableSlices + ", releasedSlices=" + releasedSlices
+                + Symbol.C_BRACE_RIGHT;
+    }
+
+    /**
+     * Compacts queued releases when this slab remains idle across compaction cycles.
+     */
+    void compact() {
+        if (!idle) {
+            idle = true;
+            return;
+        }
+        if (!releasedSlices.isEmpty() && lock.tryLock()) {
+            try {
+                SliceBuffer releasedSlice;
+                while ((releasedSlice = releasedSlices.poll()) != null) {
+                    release(releasedSlice, false);
+                }
+            } finally {
+                lock.unlock();
+            }
+        }
+    }
+
+    /**
+     * Queues a slice for recycling.
+     *
+     * @param releasedSlice the slice to release
+     */
+    void release(SliceBuffer releasedSlice) {
+        releasedSlices.offer(releasedSlice);
+    }
+
+    /**
+     * Releases this slab.
+     */
+    void release() {
+        buffer.clear();
+    }
+
+    /**
+     * Allocates a physical buffer.
+     *
+     * @param size   the buffer size
+     * @param direct whether to allocate a direct buffer
+     * @return the allocated buffer
+     */
+    private ByteBuffer allocate(int size, boolean direct) {
+        return direct ? ByteBuffer.allocateDirect(size) : ByteBuffer.allocate(size);
+    }
+
+    /**
+     * Allocates a slice range from a free range.
+     *
+     * @param size      the requested size
+     * @param freeSlice the free range
+     * @return a slice buffer, or {@code null}
+     */
+    private SliceBuffer allocate(int size, SliceBuffer freeSlice) {
+        int capacity = freeSlice.getCapacity();
+        if (capacity < size) {
+            return null;
+        }
+        SliceBuffer allocatedSlice;
+        if (capacity == size) {
+            buffer.limit(freeSlice.getParentLimit());
+            buffer.position(freeSlice.getParentPosition());
+            freeSlice.buffer(buffer.slice());
+            allocatedSlice = freeSlice;
+        } else {
+            buffer.limit(freeSlice.getParentPosition() + size);
+            buffer.position(freeSlice.getParentPosition());
+            allocatedSlice = new SliceBuffer(this, buffer.slice(), buffer.position(), buffer.limit());
+            freeSlice.setParentPosition(buffer.limit());
+        }
+        if (allocatedSlice.buffer().remaining() != size) {
+            throw new IllegalStateException("allocate " + size + ", buffer:" + allocatedSlice);
+        }
+        return allocatedSlice;
     }
 
     /**
@@ -155,86 +232,6 @@ public class SlabBuffer {
     }
 
     /**
-     * Allocates by scanning multiple free ranges.
-     *
-     * @param size the requested size
-     * @return a slice buffer, or {@code null}
-     */
-    private SliceBuffer slowAllocate(int size) {
-        Iterator<SliceBuffer> iterator = availableSlices.listIterator(0);
-        while (iterator.hasNext()) {
-            SliceBuffer freeSlice = iterator.next();
-            SliceBuffer allocatedSlice = allocate(size, freeSlice);
-            if (freeSlice == allocatedSlice) {
-                iterator.remove();
-            }
-            if (allocatedSlice != null) {
-                return allocatedSlice;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Allocates a slice range from a free range.
-     *
-     * @param size      the requested size
-     * @param freeSlice the free range
-     * @return a slice buffer, or {@code null}
-     */
-    private SliceBuffer allocate(int size, SliceBuffer freeSlice) {
-        int capacity = freeSlice.getCapacity();
-        if (capacity < size) {
-            return null;
-        }
-        SliceBuffer allocatedSlice;
-        if (capacity == size) {
-            buffer.limit(freeSlice.getParentLimit());
-            buffer.position(freeSlice.getParentPosition());
-            freeSlice.buffer(buffer.slice());
-            allocatedSlice = freeSlice;
-        } else {
-            buffer.limit(freeSlice.getParentPosition() + size);
-            buffer.position(freeSlice.getParentPosition());
-            allocatedSlice = new SliceBuffer(this, buffer.slice(), buffer.position(), buffer.limit());
-            freeSlice.setParentPosition(buffer.limit());
-        }
-        if (allocatedSlice.buffer().remaining() != size) {
-            throw new IllegalStateException("allocate " + size + ", buffer:" + allocatedSlice);
-        }
-        return allocatedSlice;
-    }
-
-    /**
-     * Queues a slice for recycling.
-     *
-     * @param releasedSlice the slice to release
-     */
-    void release(SliceBuffer releasedSlice) {
-        releasedSlices.offer(releasedSlice);
-    }
-
-    /**
-     * Compacts queued releases when this slab remains idle across compaction cycles.
-     */
-    void compact() {
-        if (!idle) {
-            idle = true;
-            return;
-        }
-        if (!releasedSlices.isEmpty() && lock.tryLock()) {
-            try {
-                SliceBuffer releasedSlice;
-                while ((releasedSlice = releasedSlices.poll()) != null) {
-                    release(releasedSlice, false);
-                }
-            } finally {
-                lock.unlock();
-            }
-        }
-    }
-
-    /**
      * Merges a released slice back into the free list.
      *
      * @param releasedSlice the slice to merge
@@ -275,21 +272,24 @@ public class SlabBuffer {
     }
 
     /**
-     * Releases this slab.
-     */
-    void release() {
-        buffer.clear();
-    }
-
-    /**
-     * Returns a readable description of this slab.
+     * Allocates by scanning multiple free ranges.
      *
-     * @return the slab description
+     * @param size the requested size
+     * @return a slice buffer, or {@code null}
      */
-    @Override
-    public String toString() {
-        return "SlabBuffer{" + "availableSlices=" + availableSlices + ", releasedSlices=" + releasedSlices
-                + Symbol.C_BRACE_RIGHT;
+    private SliceBuffer slowAllocate(int size) {
+        Iterator<SliceBuffer> iterator = availableSlices.listIterator(0);
+        while (iterator.hasNext()) {
+            SliceBuffer freeSlice = iterator.next();
+            SliceBuffer allocatedSlice = allocate(size, freeSlice);
+            if (freeSlice == allocatedSlice) {
+                iterator.remove();
+            }
+            if (allocatedSlice != null) {
+                return allocatedSlice;
+            }
+        }
+        return null;
     }
 
 }

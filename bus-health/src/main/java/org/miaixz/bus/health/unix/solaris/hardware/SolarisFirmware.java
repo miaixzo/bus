@@ -69,16 +69,6 @@ final class SolarisFirmware extends AbstractFirmware {
     }
 
     /**
-     * Returns the version.
-     *
-     * @return the get version result
-     */
-    @Override
-    public String getVersion() {
-        return version;
-    }
-
-    /**
      * Returns the release date.
      *
      * @return the get release date result
@@ -86,6 +76,16 @@ final class SolarisFirmware extends AbstractFirmware {
     @Override
     public String getReleaseDate() {
         return releaseDate;
+    }
+
+    /**
+     * Returns the version.
+     *
+     * @return the get version result
+     */
+    @Override
+    public String getVersion() {
+        return version;
     }
 
 }

@@ -313,20 +313,6 @@ public class Keys {
     }
 
     /**
-     * Sets a system property. If {@code value} is {@code null}, the property is removed.
-     *
-     * @param key   The name of the property to set or remove.
-     * @param value The value to set for the property, or {@code null} to remove the property.
-     */
-    public static void set(final String key, final String value) {
-        if (null == value) {
-            System.clearProperty(key);
-        } else {
-            System.setProperty(key, value);
-        }
-    }
-
-    /**
      * Retrieves a system property or environment variable value. If a {@link SecurityException} occurs due to Java
      * security restrictions, the error is logged, and the {@code defaultValue} is returned.
      *
@@ -411,6 +397,23 @@ public class Keys {
     }
 
     /**
+     * Retrieves attributes for a specified JNDI URI from the naming service. For example, to get DNS attributes, the
+     * URI might be {@code "dns:miaixz.org"}.
+     *
+     * @param uri     The URI string, typically in the format {@code [scheme:][name]/[domain]}.
+     * @param attrIds An array of attribute IDs to retrieve.
+     * @return An {@link Attributes} object containing the requested attributes.
+     * @throws InternalException if a {@link NamingException} occurs during the operation.
+     */
+    public static Attributes getAttributes(final String uri, final String... attrIds) {
+        try {
+            return initialDirContext(null).getAttributes(uri, attrIds);
+        } catch (final NamingException e) {
+            throw new InternalException(e);
+        }
+    }
+
+    /**
      * Retrieves a system property or environment variable value and converts it to a boolean.
      *
      * @param key          The name of the property or environment variable.
@@ -435,6 +438,46 @@ public class Keys {
      */
     public static int getInt(final String key, final int defaultValue) {
         return Convert.toInt(get(key), defaultValue);
+    }
+
+    /**
+     * Retrieves the Java ClassPath entries, excluding JRE-specific paths.
+     *
+     * @return An array of strings representing the Java ClassPath entries.
+     */
+    public static String[] getJavaClassPaths() {
+        return get(JAVA_CLASS_PATH).split(get(PATH_SEPARATOR));
+    }
+
+    /**
+     * Retrieves the name of the Java Virtual Machine (JVM).
+     *
+     * @return The JVM name.
+     */
+    public static String getJvmName() {
+        return getQuietly(JAVA_VM_NAME);
+    }
+
+    /**
+     * Retrieves the major version number of the JVM based on the {@code java.specification.version} property. Defaults
+     * to 17 if the version cannot be determined or is not explicitly set.
+     *
+     * @return The major JVM version number.
+     */
+    public static int getJvmVersion() {
+        int jvmVersion = 17;
+
+        String javaSpecVer = getQuietly(JAVA_SPECIFICATION_VERSION);
+        if (StringKit.isNotBlank(javaSpecVer)) {
+            if (javaSpecVer.startsWith("1.")) {
+                javaSpecVer = javaSpecVer.substring(2);
+            }
+            if (javaSpecVer.indexOf(Symbol.C_DOT) == -1) {
+                jvmVersion = Integer.parseInt(javaSpecVer);
+            }
+        }
+
+        return jvmVersion;
     }
 
     /**
@@ -471,12 +514,12 @@ public class Keys {
     }
 
     /**
-     * Retrieves the Java ClassPath entries, excluding JRE-specific paths.
+     * Retrieves the default temporary directory path.
      *
-     * @return An array of strings representing the Java ClassPath entries.
+     * @return The absolute path to the temporary directory.
      */
-    public static String[] getJavaClassPaths() {
-        return get(JAVA_CLASS_PATH).split(get(PATH_SEPARATOR));
+    public static String getTmpDir() {
+        return get(JAVA_IO_TMPDIR);
     }
 
     /**
@@ -489,59 +532,16 @@ public class Keys {
     }
 
     /**
-     * Retrieves the default temporary directory path.
+     * Sets a system property. If {@code value} is {@code null}, the property is removed.
      *
-     * @return The absolute path to the temporary directory.
+     * @param key   The name of the property to set or remove.
+     * @param value The value to set for the property, or {@code null} to remove the property.
      */
-    public static String getTmpDir() {
-        return get(JAVA_IO_TMPDIR);
-    }
-
-    /**
-     * Retrieves the name of the Java Virtual Machine (JVM).
-     *
-     * @return The JVM name.
-     */
-    public static String getJvmName() {
-        return getQuietly(JAVA_VM_NAME);
-    }
-
-    /**
-     * Retrieves the major version number of the JVM based on the {@code java.specification.version} property. Defaults
-     * to 17 if the version cannot be determined or is not explicitly set.
-     *
-     * @return The major JVM version number.
-     */
-    public static int getJvmVersion() {
-        int jvmVersion = 17;
-
-        String javaSpecVer = getQuietly(JAVA_SPECIFICATION_VERSION);
-        if (StringKit.isNotBlank(javaSpecVer)) {
-            if (javaSpecVer.startsWith("1.")) {
-                javaSpecVer = javaSpecVer.substring(2);
-            }
-            if (javaSpecVer.indexOf(Symbol.C_DOT) == -1) {
-                jvmVersion = Integer.parseInt(javaSpecVer);
-            }
-        }
-
-        return jvmVersion;
-    }
-
-    /**
-     * Retrieves attributes for a specified JNDI URI from the naming service. For example, to get DNS attributes, the
-     * URI might be {@code "dns:miaixz.org"}.
-     *
-     * @param uri     The URI string, typically in the format {@code [scheme:][name]/[domain]}.
-     * @param attrIds An array of attribute IDs to retrieve.
-     * @return An {@link Attributes} object containing the requested attributes.
-     * @throws InternalException if a {@link NamingException} occurs during the operation.
-     */
-    public static Attributes getAttributes(final String uri, final String... attrIds) {
-        try {
-            return initialDirContext(null).getAttributes(uri, attrIds);
-        } catch (final NamingException e) {
-            throw new InternalException(e);
+    public static void set(final String key, final String value) {
+        if (null == value) {
+            System.clearProperty(key);
+        } else {
+            System.setProperty(key, value);
         }
     }
 

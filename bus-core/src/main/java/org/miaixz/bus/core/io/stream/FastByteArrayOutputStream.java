@@ -62,23 +62,22 @@ public class FastByteArrayOutputStream extends OutputStream {
     }
 
     /**
-     * Creates a {@code FastByteArrayOutputStream} object based on the total length of the input stream. If the length
-     * of the input stream is uncertain, and greater than the limit, the limit will be used as the initial size.
-     *
-     * @param in    The input stream to determine the length from.
-     * @param limit The maximum allowed size for the output stream. If the input stream's length exceeds this, this
-     *              limit is used.
-     * @return A new {@code FastByteArrayOutputStream} instance.
+     * Closes this output stream. This method has no effect as the {@code FastByteArrayOutputStream} does not hold any
+     * system resources that need to be closed. No {@link IOException} will be thrown.
      */
-    public static FastByteArrayOutputStream of(final InputStream in, final int limit) {
-        int length = IoKit.length(in);
-        if (length < 0 || length > limit) {
-            length = limit;
-        }
-        if (length < 0) {
-            length = Normal._1024;
-        }
-        return new FastByteArrayOutputStream(length);
+    @Override
+    public void close() {
+        // nop
+    }
+
+    /**
+     * Converts the buffer's contents into a {@link String} using the default character set.
+     *
+     * @return A {@link String} representation of the buffer's contents.
+     */
+    @Override
+    public String toString() {
+        return toString(Charset.defaultCharset());
     }
 
     /**
@@ -105,21 +104,33 @@ public class FastByteArrayOutputStream extends OutputStream {
     }
 
     /**
-     * Returns the current size of the buffer, which is the number of valid bytes written to the stream.
+     * Retrieves the byte at the specified index in the buffer.
      *
-     * @return The current size of the buffer.
+     * @param index The index of the byte to retrieve.
+     * @return The byte at the specified index.
      */
-    public int size() {
-        return Math.toIntExact(buffer.size());
+    public byte get(final int index) {
+        return buffer.getByte(index);
     }
 
     /**
-     * Closes this output stream. This method has no effect as the {@code FastByteArrayOutputStream} does not hold any
-     * system resources that need to be closed. No {@link IOException} will be thrown.
+     * Creates a {@code FastByteArrayOutputStream} object based on the total length of the input stream. If the length
+     * of the input stream is uncertain, and greater than the limit, the limit will be used as the initial size.
+     *
+     * @param in    The input stream to determine the length from.
+     * @param limit The maximum allowed size for the output stream. If the input stream's length exceeds this, this
+     *              limit is used.
+     * @return A new {@code FastByteArrayOutputStream} instance.
      */
-    @Override
-    public void close() {
-        // nop
+    public static FastByteArrayOutputStream of(final InputStream in, final int limit) {
+        int length = IoKit.length(in);
+        if (length < 0 || length > limit) {
+            length = limit;
+        }
+        if (length < 0) {
+            length = Normal._1024;
+        }
+        return new FastByteArrayOutputStream(length);
     }
 
     /**
@@ -131,17 +142,12 @@ public class FastByteArrayOutputStream extends OutputStream {
     }
 
     /**
-     * Writes the complete contents of this {@code FastByteArrayOutputStream} to the specified output stream.
+     * Returns the current size of the buffer, which is the number of valid bytes written to the stream.
      *
-     * @param out The output stream to write to.
-     * @throws InternalException If an {@link IOException} occurs during writing.
+     * @return The current size of the buffer.
      */
-    public void writeTo(final OutputStream out) throws InternalException {
-        try {
-            buffer.copyTo(out);
-        } catch (final IOException e) {
-            throw new InternalException(e);
-        }
+    public int size() {
+        return Math.toIntExact(buffer.size());
     }
 
     /**
@@ -192,26 +198,6 @@ public class FastByteArrayOutputStream extends OutputStream {
     }
 
     /**
-     * Retrieves the byte at the specified index in the buffer.
-     *
-     * @param index The index of the byte to retrieve.
-     * @return The byte at the specified index.
-     */
-    public byte get(final int index) {
-        return buffer.getByte(index);
-    }
-
-    /**
-     * Converts the buffer's contents into a {@link String} using the default character set.
-     *
-     * @return A {@link String} representation of the buffer's contents.
-     */
-    @Override
-    public String toString() {
-        return toString(Charset.defaultCharset());
-    }
-
-    /**
      * Converts the buffer's contents into a {@link String} using the specified character set.
      *
      * @param charset The character set to use for decoding the bytes. If {@code null}, the default character set will
@@ -220,6 +206,20 @@ public class FastByteArrayOutputStream extends OutputStream {
      */
     public String toString(final java.nio.charset.Charset charset) {
         return new String(toByteArray(), ObjectKit.defaultIfNull(charset, Charset::defaultCharset));
+    }
+
+    /**
+     * Writes the complete contents of this {@code FastByteArrayOutputStream} to the specified output stream.
+     *
+     * @param out The output stream to write to.
+     * @throws InternalException If an {@link IOException} occurs during writing.
+     */
+    public void writeTo(final OutputStream out) throws InternalException {
+        try {
+            buffer.copyTo(out);
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
     }
 
 }

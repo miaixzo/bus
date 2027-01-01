@@ -111,15 +111,6 @@ public class SchemaDiff {
     private List<String> cutover = List.of();
 
     /**
-     * Lists all structural statements prepared for this difference.
-     *
-     * @return structural SQL in execution order
-     */
-    public List<String> statements() {
-        return Stream.concat(preparation.stream(), cutover.stream()).toList();
-    }
-
-    /**
      * Constructs a new SchemaDiff instance.
      */
     public SchemaDiff() {
@@ -137,6 +128,15 @@ public class SchemaDiff {
      */
     public static SchemaDiff of(Behavior type, Risk riskLevel, TableMeta table, String message) {
         return new SchemaDiff().type(type).riskLevel(riskLevel).tableMeta(table).message(message);
+    }
+
+    /**
+     * Lists all structural statements prepared for this difference.
+     *
+     * @return structural SQL in execution order
+     */
+    public List<String> statements() {
+        return Stream.concat(preparation.stream(), cutover.stream()).toList();
     }
 
 }

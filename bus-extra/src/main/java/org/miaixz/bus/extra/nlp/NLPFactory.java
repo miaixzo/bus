@@ -45,24 +45,6 @@ public class NLPFactory {
     }
 
     /**
-     * Automatically creates and retrieves a singleton instance of the corresponding word segmentation engine object.
-     * The engine is determined based on the NLP engine JARs introduced by the user via SPI mechanism. The chosen
-     * engine's simple name (without "Engine" suffix) is logged for informational purposes.
-     *
-     * @return A singleton instance of {@link NLPProvider}.
-     */
-    public static NLPProvider getEngine() {
-        Logger.debug(true, "Extra", "Default segmentation engine lookup started");
-        final NLPProvider engine = Instances.get(NLPProvider.class.getName(), NLPFactory::createEngine);
-        Logger.debug(
-                false,
-                "Extra",
-                "Default segmentation engine selected: engine={}",
-                StringKit.removeSuffix(engine.getClass().getSimpleName(), "Engine"));
-        return engine;
-    }
-
-    /**
      * Automatically creates a new instance of the corresponding word segmentation engine object. The engine is
      * determined based on the NLP engine JARs introduced by the user via SPI mechanism.
      *
@@ -141,6 +123,24 @@ public class NLPFactory {
                 requested,
                 list.getServiceNames().size());
         throw new InternalException("No such provider named: " + requested);
+    }
+
+    /**
+     * Automatically creates and retrieves a singleton instance of the corresponding word segmentation engine object.
+     * The engine is determined based on the NLP engine JARs introduced by the user via SPI mechanism. The chosen
+     * engine's simple name (without "Engine" suffix) is logged for informational purposes.
+     *
+     * @return A singleton instance of {@link NLPProvider}.
+     */
+    public static NLPProvider getEngine() {
+        Logger.debug(true, "Extra", "Default segmentation engine lookup started");
+        final NLPProvider engine = Instances.get(NLPProvider.class.getName(), NLPFactory::createEngine);
+        Logger.debug(
+                false,
+                "Extra",
+                "Default segmentation engine selected: engine={}",
+                StringKit.removeSuffix(engine.getClass().getSimpleName(), "Engine"));
+        return engine;
     }
 
     /**

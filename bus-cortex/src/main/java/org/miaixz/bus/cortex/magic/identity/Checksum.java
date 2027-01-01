@@ -32,7 +32,7 @@ import org.miaixz.bus.crypto.Builder;
 public final class Checksum {
 
     /**
-     * Prevents instantiation of this static utility.
+     * Private constructor for static checksum computation operations.
      */
     private Checksum() {
         // No initialization required.

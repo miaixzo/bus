@@ -63,6 +63,20 @@ public class NioBuffer implements AutoCloseable {
     }
 
     /**
+     * Returns this buffer to the owner allocator when it is reusable.
+     */
+    @Override
+    public void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        if (reusable && allocator != null) {
+            allocator.release(buffer);
+        }
+    }
+
+    /**
      * Returns the leased NIO buffer.
      *
      * @return the leased NIO buffer
@@ -82,61 +96,6 @@ public class NioBuffer implements AutoCloseable {
     public int capacity() {
         assertOpen();
         return buffer.capacity();
-    }
-
-    /**
-     * Returns whether the buffer is direct.
-     *
-     * @return {@code true} if the underlying buffer is direct
-     * @throws IllegalStateException if this lease is already closed
-     */
-    public boolean isDirect() {
-        assertOpen();
-        return buffer.isDirect();
-    }
-
-    /**
-     * Returns the current position of the underlying buffer.
-     *
-     * @return the current position
-     * @throws IllegalStateException if this lease is already closed
-     */
-    public int position() {
-        assertOpen();
-        return buffer.position();
-    }
-
-    /**
-     * Returns the current limit of the underlying buffer.
-     *
-     * @return the current limit
-     * @throws IllegalStateException if this lease is already closed
-     */
-    public int limit() {
-        assertOpen();
-        return buffer.limit();
-    }
-
-    /**
-     * Returns the number of bytes between the current position and limit.
-     *
-     * @return the number of remaining bytes
-     * @throws IllegalStateException if this lease is already closed
-     */
-    public int remaining() {
-        assertOpen();
-        return buffer.remaining();
-    }
-
-    /**
-     * Returns whether bytes remain between the current position and limit.
-     *
-     * @return {@code true} if bytes remain
-     * @throws IllegalStateException if this lease is already closed
-     */
-    public boolean hasRemaining() {
-        assertOpen();
-        return buffer.hasRemaining();
     }
 
     /**
@@ -161,6 +120,50 @@ public class NioBuffer implements AutoCloseable {
         assertOpen();
         buffer.flip();
         return this;
+    }
+
+    /**
+     * Returns whether bytes remain between the current position and limit.
+     *
+     * @return {@code true} if bytes remain
+     * @throws IllegalStateException if this lease is already closed
+     */
+    public boolean hasRemaining() {
+        assertOpen();
+        return buffer.hasRemaining();
+    }
+
+    /**
+     * Returns whether the buffer is direct.
+     *
+     * @return {@code true} if the underlying buffer is direct
+     * @throws IllegalStateException if this lease is already closed
+     */
+    public boolean isDirect() {
+        assertOpen();
+        return buffer.isDirect();
+    }
+
+    /**
+     * Returns the current limit of the underlying buffer.
+     *
+     * @return the current limit
+     * @throws IllegalStateException if this lease is already closed
+     */
+    public int limit() {
+        assertOpen();
+        return buffer.limit();
+    }
+
+    /**
+     * Returns the current position of the underlying buffer.
+     *
+     * @return the current position
+     * @throws IllegalStateException if this lease is already closed
+     */
+    public int position() {
+        assertOpen();
+        return buffer.position();
     }
 
     /**
@@ -190,6 +193,17 @@ public class NioBuffer implements AutoCloseable {
             throw new IllegalArgumentException("source == null");
         }
         return source.readTo(buffer, Math.min(maxBytes, buffer.remaining()));
+    }
+
+    /**
+     * Returns the number of bytes between the current position and limit.
+     *
+     * @return the number of remaining bytes
+     * @throws IllegalStateException if this lease is already closed
+     */
+    public int remaining() {
+        assertOpen();
+        return buffer.remaining();
     }
 
     /**
@@ -235,20 +249,6 @@ public class NioBuffer implements AutoCloseable {
             buffer.limit(originalLimit);
         }
         return byteCount;
-    }
-
-    /**
-     * Returns this buffer to the owner allocator when it is reusable.
-     */
-    @Override
-    public void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
-        if (reusable && allocator != null) {
-            allocator.release(buffer);
-        }
     }
 
     /**

@@ -95,57 +95,6 @@ public class Selector {
     }
 
     /**
-     * Validates route references.
-     *
-     * @param route route reference to validate
-     */
-    private static void require(final Route route) {
-        Assert.notNull(route, () -> new ValidateException("Route must not be null"));
-    }
-
-    /**
-     * Validates clock references.
-     *
-     * @param clock clock reference to validate
-     */
-    private static void require(final Clock clock) {
-        Assert.notNull(clock, () -> new ValidateException("Clock must not be null"));
-    }
-
-    /**
-     * Validates required references.
-     *
-     * @param value reference to validate
-     * @param name  field name included in the validation failure
-     * @param <T>   reference type
-     * @return validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
-     * Returns exponential backoff for a failure count.
-     *
-     * @param failures failure count
-     * @return exponentially increasing retry delay capped by the selector maximum
-     */
-    private static Duration backoff(final int failures) {
-        final int shift = Math.min(Normal._8, Math.max(Normal._0, failures - Normal._1));
-        final Duration backoff = Builder.DURATION_1_SECOND.multipliedBy(1L << shift);
-        return backoff.compareTo(Builder.SELECTOR_MAX_BACKOFF) > 0 ? Builder.SELECTOR_MAX_BACKOFF : backoff;
-    }
-
-    /**
-     * Sets route observer.
-     *
-     * @param observer replacement observer receiving route state events
-     */
-    public void observer(final EventObserver observer) {
-        this.observer = EventObserver.safe(require(observer, "Route observer"));
-    }
-
-    /**
      * Adds a route candidate.
      *
      * @param route candidate to append when not already tracked
@@ -158,33 +107,27 @@ public class Selector {
     }
 
     /**
-     * Returns the next route candidate.
+     * Marks a route as connected.
      *
-     * @return first ready route, otherwise an eligible failed route, or {@code null} when empty
+     * @param route successfully connected route to restore to the ready queue
      */
-    public synchronized Route next() {
-        return next(clock);
+    public synchronized void connected(final Route route) {
+        require(route);
+        failures.remove(route);
+        failed.remove(route);
+        if (!ready.contains(route)) {
+            ready.addLast(route);
+        }
+        emit(ObservationMarker.ROUTE_READY, route, Normal._0, Duration.ZERO, clock);
     }
 
     /**
-     * Returns the next route candidate at a point in time.
+     * Returns whether no routes are available.
      *
-     * @param clock clock supplying the retry eligibility instant
-     * @return first ready route, otherwise an eligible failed route, or {@code null} when empty
+     * @return true when empty
      */
-    public synchronized Route next(final Clock clock) {
-        require(clock);
-        if (!ready.isEmpty()) {
-            return ready.peekFirst();
-        }
-        final Instant now = clock.now();
-        for (final Route route : failed) {
-            final Backoff backoff = failures.get(route);
-            if (backoff == null || !backoff.postponed(now)) {
-                return route;
-            }
-        }
-        return failed.peekFirst();
+    public synchronized boolean empty() {
+        return ready.isEmpty() && failed.isEmpty();
     }
 
     /**
@@ -218,38 +161,51 @@ public class Selector {
     }
 
     /**
-     * Marks a route as connected.
-     *
-     * @param route successfully connected route to restore to the ready queue
-     */
-    public synchronized void connected(final Route route) {
-        require(route);
-        failures.remove(route);
-        failed.remove(route);
-        if (!ready.contains(route)) {
-            ready.addLast(route);
-        }
-        emit(ObservationMarker.ROUTE_READY, route, Normal._0, Duration.ZERO, clock);
-    }
-
-    /**
-     * Returns all route candidates.
-     *
-     * @return immutable route snapshot
-     */
-    public synchronized List<Route> snapshot() {
-        final ArrayList<Route> snapshot = new ArrayList<>(ready);
-        snapshot.addAll(failed);
-        return List.copyOf(snapshot);
-    }
-
-    /**
      * Returns a backoff memory snapshot.
      *
      * @return immutable snapshot of current route backoff records
      */
     public synchronized List<Backoff> failures() {
         return List.copyOf(failures.values());
+    }
+
+    /**
+     * Returns the next route candidate.
+     *
+     * @return first ready route, otherwise an eligible failed route, or {@code null} when empty
+     */
+    public synchronized Route next() {
+        return next(clock);
+    }
+
+    /**
+     * Returns the next route candidate at a point in time.
+     *
+     * @param clock clock supplying the retry eligibility instant
+     * @return first ready route, otherwise an eligible failed route, or {@code null} when empty
+     */
+    public synchronized Route next(final Clock clock) {
+        require(clock);
+        if (!ready.isEmpty()) {
+            return ready.peekFirst();
+        }
+        final Instant now = clock.now();
+        for (final Route route : failed) {
+            final Backoff backoff = failures.get(route);
+            if (backoff == null || !backoff.postponed(now)) {
+                return route;
+            }
+        }
+        return failed.peekFirst();
+    }
+
+    /**
+     * Sets route observer.
+     *
+     * @param observer replacement observer receiving route state events
+     */
+    public void observer(final EventObserver observer) {
+        this.observer = EventObserver.safe(require(observer, "Route observer"));
     }
 
     /**
@@ -267,12 +223,26 @@ public class Selector {
     }
 
     /**
-     * Returns whether no routes are available.
+     * Returns all route candidates.
      *
-     * @return true when empty
+     * @return immutable route snapshot
      */
-    public synchronized boolean empty() {
-        return ready.isEmpty() && failed.isEmpty();
+    public synchronized List<Route> snapshot() {
+        final ArrayList<Route> snapshot = new ArrayList<>(ready);
+        snapshot.addAll(failed);
+        return List.copyOf(snapshot);
+    }
+
+    /**
+     * Returns exponential backoff for a failure count.
+     *
+     * @param failures failure count
+     * @return exponentially increasing retry delay capped by the selector maximum
+     */
+    private static Duration backoff(final int failures) {
+        final int shift = Math.min(Normal._8, Math.max(Normal._0, failures - Normal._1));
+        final Duration backoff = Builder.DURATION_1_SECOND.multipliedBy(1L << shift);
+        return backoff.compareTo(Builder.SELECTOR_MAX_BACKOFF) > 0 ? Builder.SELECTOR_MAX_BACKOFF : backoff;
     }
 
     /**
@@ -294,6 +264,36 @@ public class Selector {
                 FabricEvent.builder(marker, clock).tag(Builder.TAG_OPERATION_ID, route.id())
                         .tag(Builder.TAG_KEY, route.id()).tag(Builder.TAG_ATTEMPT, Integer.toString(attempts))
                         .tag(Builder.TAG_DELAY, delay.toString()).build());
+    }
+
+    /**
+     * Validates route references.
+     *
+     * @param route route reference to validate
+     */
+    private static void require(final Route route) {
+        Assert.notNull(route, () -> new ValidateException("Route must not be null"));
+    }
+
+    /**
+     * Validates clock references.
+     *
+     * @param clock clock reference to validate
+     */
+    private static void require(final Clock clock) {
+        Assert.notNull(clock, () -> new ValidateException("Clock must not be null"));
+    }
+
+    /**
+     * Validates required references.
+     *
+     * @param value reference to validate
+     * @param name  field name included in the validation failure
+     * @param <T>   reference type
+     * @return validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
 }

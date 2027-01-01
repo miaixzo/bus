@@ -72,92 +72,6 @@ public class BindService {
     }
 
     /**
-     * Converts one external store outcome to the complete correlated Bind response.
-     *
-     * @param messageId request message identifier
-     * @param outcome   external store outcome
-     * @param thrown    asynchronous store failure
-     * @return correlated Bind outcome
-     */
-    private static Outcome<LdapMessage> map(
-            final int messageId,
-            final Outcome<BindResponse> outcome,
-            final Throwable thrown) {
-        if (thrown != null || outcome == null) {
-            return Outcome.failed(failure("LDAP Bind directory store failed"));
-        }
-        return switch (outcome) {
-            case Outcome.Succeeded<BindResponse> succeeded -> succeeded.value() == null
-                    ? Outcome.failed(failure("LDAP Bind directory store returned no response"))
-                    : Outcome.succeeded(new LdapMessage(messageId, succeeded.value(), List.of()));
-            case Outcome.Rejected<BindResponse> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<BindResponse> failed -> Outcome.failed(failed.failure());
-            default -> Outcome.failed(failure("LDAP Bind directory store returned an unsupported outcome"));
-        };
-    }
-
-    /**
-     * Returns the required trusted connection snapshot.
-     *
-     * @param context immutable invocation context
-     * @return trusted connection snapshot
-     * @throws IllegalArgumentException if no connection snapshot is present
-     */
-    private static Context.Network.Connection connection(final Context context) {
-        Assert.isTrue(context.network().connection().isPresent(), "LDAP Bind requires a trusted connection snapshot");
-        return context.network().connection().getOrThrow();
-    }
-
-    /**
-     * Determines whether the message carries an unsupported critical control.
-     *
-     * @param message complete request message
-     * @return whether execution must be rejected before reaching the store
-     */
-    private static boolean hasCriticalControl(final LdapMessage message) {
-        return message.controls().stream().anyMatch(control -> control.criticality());
-    }
-
-    /**
-     * Creates one complete local Bind response with no SASL credentials or response controls.
-     *
-     * @param messageId  request identifier, normalized to zero only for an invalid envelope
-     * @param code       standard LDAP result code
-     * @param diagnostic fixed non-sensitive diagnostic
-     * @return successful framework outcome carrying the formal response
-     */
-    private static Outcome<LdapMessage> response(
-            final int messageId,
-            final LdapResultCode code,
-            final String diagnostic) {
-        final LdapResult result = new LdapResult(code, new DistinguishedName(Normal.EMPTY), diagnostic,
-                Optional.empty());
-        final BindResponse response = new BindResponse(result, Optional.empty());
-        return Outcome.succeeded(new LdapMessage(Math.max(0, messageId), response, List.of()));
-    }
-
-    /**
-     * Creates a safe shared Bus store or timeout failure.
-     *
-     * @param description fixed non-sensitive failure description
-     * @return closed operational failure
-     */
-    private static Outcome.Failure failure(final String description) {
-        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates an already completed stage.
-     *
-     * @param outcome completed value
-     * @param <T>     success value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Executes one complete LDAPv3 Bind message after standard version, mechanism, control, and TLS checks.
      *
      * @param message complete Bind request message
@@ -210,6 +124,92 @@ public class BindService {
             return completed(Outcome.failed(failure("LDAP Bind directory store returned no stage")));
         }
         return stage.handle((outcome, thrown) -> map(message.messageId(), outcome, thrown));
+    }
+
+    /**
+     * Creates an already completed stage.
+     *
+     * @param outcome completed value
+     * @param <T>     success value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Returns the required trusted connection snapshot.
+     *
+     * @param context immutable invocation context
+     * @return trusted connection snapshot
+     * @throws IllegalArgumentException if no connection snapshot is present
+     */
+    private static Context.Network.Connection connection(final Context context) {
+        Assert.isTrue(context.network().connection().isPresent(), "LDAP Bind requires a trusted connection snapshot");
+        return context.network().connection().getOrThrow();
+    }
+
+    /**
+     * Creates a safe shared Bus store or timeout failure.
+     *
+     * @param description fixed non-sensitive failure description
+     * @return closed operational failure
+     */
+    private static Outcome.Failure failure(final String description) {
+        return new Outcome.Failure(ErrorCode._503, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Determines whether the message carries an unsupported critical control.
+     *
+     * @param message complete request message
+     * @return whether execution must be rejected before reaching the store
+     */
+    private static boolean hasCriticalControl(final LdapMessage message) {
+        return message.controls().stream().anyMatch(control -> control.criticality());
+    }
+
+    /**
+     * Converts one external store outcome to the complete correlated Bind response.
+     *
+     * @param messageId request message identifier
+     * @param outcome   external store outcome
+     * @param thrown    asynchronous store failure
+     * @return correlated Bind outcome
+     */
+    private static Outcome<LdapMessage> map(
+            final int messageId,
+            final Outcome<BindResponse> outcome,
+            final Throwable thrown) {
+        if (thrown != null || outcome == null) {
+            return Outcome.failed(failure("LDAP Bind directory store failed"));
+        }
+        return switch (outcome) {
+            case Outcome.Succeeded<BindResponse> succeeded -> succeeded.value() == null
+                    ? Outcome.failed(failure("LDAP Bind directory store returned no response"))
+                    : Outcome.succeeded(new LdapMessage(messageId, succeeded.value(), List.of()));
+            case Outcome.Rejected<BindResponse> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<BindResponse> failed -> Outcome.failed(failed.failure());
+            default -> Outcome.failed(failure("LDAP Bind directory store returned an unsupported outcome"));
+        };
+    }
+
+    /**
+     * Creates one complete local Bind response with no SASL credentials or response controls.
+     *
+     * @param messageId  request identifier, normalized to zero only for an invalid envelope
+     * @param code       standard LDAP result code
+     * @param diagnostic fixed non-sensitive diagnostic
+     * @return successful framework outcome carrying the formal response
+     */
+    private static Outcome<LdapMessage> response(
+            final int messageId,
+            final LdapResultCode code,
+            final String diagnostic) {
+        final LdapResult result = new LdapResult(code, new DistinguishedName(Normal.EMPTY), diagnostic,
+                Optional.empty());
+        final BindResponse response = new BindResponse(result, Optional.empty());
+        return Outcome.succeeded(new LdapMessage(Math.max(0, messageId), response, List.of()));
     }
 
     /**

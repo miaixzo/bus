@@ -20,29 +20,27 @@
 package org.miaixz.bus.spring.context.web;
 
 import java.io.IOException;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.Set;
 
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.miaixz.bus.core.basic.entity.Authorize;
-import org.miaixz.bus.core.bean.copier.CopyOptions;
-import org.miaixz.bus.core.center.map.CaseInsensitiveMap;
+import org.springframework.web.util.WebUtils;
+
+import org.miaixz.bus.auth.guard.service.inbound.InboundDecision;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.data.id.ID;
-import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.net.MediaType;
-import org.miaixz.bus.core.xyz.BeanKit;
-import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
 import org.miaixz.bus.spring.context.ContextBuilder;
 import org.miaixz.bus.spring.context.ContextScope;
 import org.miaixz.bus.spring.context.ContextState;
 import org.miaixz.bus.spring.context.ContextTransfer;
 import org.miaixz.bus.spring.context.resolver.ContextResolver;
-import org.miaixz.bus.spring.context.spi.ContextProvider;
-import org.miaixz.bus.spring.web.RequestContext;
+import org.miaixz.bus.spring.context.resolver.ContextResolver.Source;
+import org.miaixz.bus.spring.web.accessor.ServletRequestAccessor;
+import org.miaixz.bus.spring.web.binding.RequestBinding;
 import org.miaixz.bus.spring.web.wrapper.CachedBodyRequestWrapper;
 
 /**
@@ -75,54 +73,108 @@ public final class ContextBindingFilter implements Filter {
     /**
      * Stateless request-boundary accessor used to normalize HTTP headers.
      */
-    private final RequestContext requestContext;
+    private final ServletRequestAccessor accessor;
 
     /**
-     * Positive body limit enabling identity projection from a host's trusted gateway request boundary; zero disables
-     * it.
+     * Maximum JSON body size to cache for downstream readers, or zero to skip caching.
      */
-    private final long metadataLimit;
+    private final long bodyLimit;
 
     /**
-     * Creates a filter using a default stateless request accessor.
+     * Scalar request fields to include in an explicitly enabled snapshot.
+     */
+    private final Set<String> parameters;
+
+    /**
+     * Maximum nesting of the cached JSON document during field selection.
+     */
+    private final int maxJsonDepth;
+
+    /**
+     * Installs the application resolver with its effective service settings.
      *
-     * @param providers ordered authenticated-context providers
+     * @param resolver     configured source selector
+     * @param accessor     servlet request reader
+     * @param bodyLimit    maximum cached bytes
+     * @param parameters   business parameters to capture
+     * @param maxJsonDepth maximum document depth
      */
-    public ContextBindingFilter(List<ContextProvider> providers) {
-        this(providers, new RequestContext());
+    public ContextBindingFilter(ContextResolver resolver, ServletRequestAccessor accessor, long bodyLimit,
+            Set<String> parameters, int maxJsonDepth) {
+        Assert.isTrue(bodyLimit >= 0 && bodyLimit <= Integer.MAX_VALUE, "Request body limit is out of range");
+        this.resolver = resolver;
+        this.accessor = Assert.notNull(accessor, () -> new NullPointerException("accessor"));
+        this.bodyLimit = bodyLimit;
+        this.parameters = Set.copyOf(parameters);
+        this.maxJsonDepth = maxJsonDepth;
     }
 
     /**
-     * Creates a filter from its context providers and request-boundary accessor.
+     * Resolves, installs, captures, and finally removes context state around one Servlet dispatch.
      *
-     * @param providers      ordered authenticated-context providers
-     * @param requestContext stateless accessor used to normalize HTTP headers
-     * @throws NullPointerException when {@code requestContext} is {@code null}
+     * @param request  incoming Servlet request
+     * @param response outgoing Servlet response
+     * @param chain    remaining filter chain
+     * @throws ServletException when the request is not HTTP or downstream processing fails
+     * @throws IOException      when downstream I/O fails
      */
-    public ContextBindingFilter(List<ContextProvider> providers, RequestContext requestContext) {
-        this(providers, requestContext, 0);
-    }
-
-    /**
-     * Creates a filter with optional identity projection at a trusted gateway boundary.
-     * <p>
-     * Identity verification remains the responsibility of the identity service. Servlet integration supplies the
-     * existing body limit for metadata forwarded by the gateway after verification. An authenticated provider result
-     * takes precedence over forwarded request metadata.
-     *
-     * @param providers      ordered authenticated-context providers
-     * @param requestContext accessor for forwarded parameters and cached JSON values
-     * @param metadataLimit  maximum cached JSON bytes, or zero to disable forwarded identity projection
-     * @throws IllegalArgumentException when the limit is negative or exceeds the supported body size
-     * @throws NullPointerException     when {@code requestContext} is {@code null}
-     */
-    public ContextBindingFilter(List<ContextProvider> providers, RequestContext requestContext, long metadataLimit) {
-        if (metadataLimit < 0 || metadataLimit > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("Request metadata body limit is out of range");
+    @Override
+    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        if (!(request instanceof HttpServletRequest httpRequest)
+                || !(response instanceof HttpServletResponse httpResponse)) {
+            throw new ServletException("ContextBindingFilter only supports HTTP requests");
         }
-        this.resolver = new ContextResolver(providers);
-        this.requestContext = Objects.requireNonNull(requestContext, "requestContext");
-        this.metadataLimit = metadataLimit;
+        if (request.getAttribute(FILTERED_ATTRIBUTE) != null) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        if (this.bodyLimit > 0 && httpRequest.getDispatcherType() == DispatcherType.REQUEST
+                && RequestBinding.jsonBody(httpRequest.getMethod(), httpRequest.getContentType())) {
+            var cached = WebUtils.getNativeRequest(httpRequest, CachedBodyRequestWrapper.class);
+            if (cached == null) {
+                httpRequest = new CachedBodyRequestWrapper(httpRequest, bodyLimit);
+            } else if (cached.bodySize() > bodyLimit) {
+                throw RouteFailure.contentTooLarge(null);
+            }
+        }
+        request.setAttribute(FILTERED_ATTRIBUTE, Boolean.TRUE);
+        boolean completed = false;
+        try {
+            if (httpRequest.getDispatcherType() == DispatcherType.REQUEST) {
+                this.accessor.prepareFormAccess(httpRequest);
+            }
+            Source source = httpRequest.getDispatcherType() == DispatcherType.REQUEST
+                    ? resolver.source((InboundDecision) request.getAttribute(InboundDecision.ATTRIBUTE))
+                    : Source.NONE;
+            boolean capture = !ServletRequestAccessor.preservesFormBody(request)
+                    && resolver.needsFields(parameters, source);
+            var view = accessor.view(httpRequest, maxJsonDepth, capture);
+            ContextState state = resolveState(httpRequest, capture ? view : null, source);
+            try (ContextScope ignored = ContextTransfer.install(state, view)) {
+                try {
+                    chain.doFilter(httpRequest, httpResponse);
+                    completed = true;
+                } finally {
+                    httpRequest.setAttribute(STATE_ATTRIBUTE, ContextBuilder.capture());
+                }
+            }
+        } finally {
+            request.removeAttribute(FILTERED_ATTRIBUTE);
+            finishDispatch(httpRequest, completed);
+        }
+    }
+
+    /**
+     * Removes context-lifecycle attributes from a completed request.
+     *
+     * @param request request whose context lifecycle has completed
+     */
+    private static void cleanup(ServletRequest request) {
+        request.removeAttribute(STATE_ATTRIBUTE);
+        request.removeAttribute(ASYNC_LISTENER_ATTRIBUTE);
+        ServletRequestAccessor.clearFormAccess(request);
     }
 
     /**
@@ -161,72 +213,17 @@ public final class ContextBindingFilter implements Filter {
     }
 
     /**
-     * Removes context-lifecycle attributes from a completed request.
-     *
-     * @param request request whose context lifecycle has completed
-     */
-    private static void cleanup(ServletRequest request) {
-        request.removeAttribute(STATE_ATTRIBUTE);
-        request.removeAttribute(ASYNC_LISTENER_ATTRIBUTE);
-        RequestContext.clearFormAccess(request);
-    }
-
-    /**
-     * Resolves, installs, captures, and finally removes context state around one Servlet dispatch.
-     *
-     * @param request  incoming Servlet request
-     * @param response outgoing Servlet response
-     * @param chain    remaining filter chain
-     * @throws ServletException when the request is not HTTP or downstream processing fails
-     * @throws IOException      when downstream I/O fails
-     */
-    @Override
-    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
-            throws ServletException, IOException {
-        if (!(request instanceof HttpServletRequest httpRequest)
-                || !(response instanceof HttpServletResponse httpResponse)) {
-            throw new ServletException("ContextBindingFilter only supports HTTP requests");
-        }
-        if (request.getAttribute(FILTERED_ATTRIBUTE) != null) {
-            chain.doFilter(request, response);
-            return;
-        }
-
-        if (this.metadataLimit > 0 && httpRequest.getDispatcherType() == DispatcherType.REQUEST
-                && !(httpRequest instanceof CachedBodyRequestWrapper) && MediaType.isJson(httpRequest.getContentType())
-                && (Http.Method.POST.value().equals(httpRequest.getMethod())
-                        || Http.Method.PUT.value().equals(httpRequest.getMethod())
-                        || Http.Method.PATCH.value().equals(httpRequest.getMethod()))) {
-            httpRequest = new CachedBodyRequestWrapper(httpRequest, this.metadataLimit);
-        }
-        request.setAttribute(FILTERED_ATTRIBUTE, Boolean.TRUE);
-        boolean completed = false;
-        try {
-            if (httpRequest.getDispatcherType() == DispatcherType.REQUEST) {
-                this.requestContext.prepareFormAccess(httpRequest);
-            }
-            ContextState state = resolveState(httpRequest);
-            try (ContextScope ignored = ContextTransfer.install(state)) {
-                try {
-                    chain.doFilter(httpRequest, httpResponse);
-                    completed = true;
-                } finally {
-                    httpRequest.setAttribute(STATE_ATTRIBUTE, ContextBuilder.capture());
-                }
-            }
-        } finally {
-            request.removeAttribute(FILTERED_ATTRIBUTE);
-            finishDispatch(httpRequest, completed);
-        }
-    }
-
-    /**
      * Reuses a state from an earlier dispatch or resolves a new state for an initial request.
      *
      * @param request current HTTP request
+     * @param fields  memoized request fields, or {@code null} when capture is disabled
+     * @param source  effective server identity source
      * @return immutable state for this dispatch
      */
-    private ContextState resolveState(HttpServletRequest request) {
+    private ContextState resolveState(
+            HttpServletRequest request,
+            SupplierX<ContextResolver.Request> fields,
+            Source source) {
         Object existing = request.getAttribute(STATE_ATTRIBUTE);
         if (existing instanceof ContextState state) {
             return state;
@@ -235,39 +232,18 @@ public final class ContextBindingFilter implements Filter {
             return ContextState.empty();
         }
 
-        Map<String, String> headers = this.requestContext.getHeaders(request);
-        Http.Auth.Credential tokenCredential = Http.Auth.bearerCredential(headers);
-        Http.Auth.Credential apiKeyCredential = Http.Auth.apiKeyCredential(headers);
-        ContextState state = this.resolver.resolve(ID.objectId(), tokenCredential, apiKeyCredential);
-        // Parameter access would consume a form whose original bytes are owned by the endpoint.
-        if (state.getAuthorize() == null && this.metadataLimit > 0 && !RequestContext.preservesFormBody(request)) {
-            Map<String, Object> metadata = new CaseInsensitiveMap<>();
-            metadata.putAll(this.requestContext.getParameters(request));
-            metadata.putAll(this.requestContext.getJsonBody(request));
-            Authorize authorize = new Authorize();
-            BeanKit.copyProperties(
-                    metadata,
-                    authorize,
-                    CopyOptions.of().setTransientSupport(false).setIgnoreCase(true)
-                            .setPropertiesFilter((field, value) -> field.getDeclaringClass() == Authorize.class));
-            if (BeanKit.getBeanDesc(Authorize.class).getProps().stream()
-                    .filter(
-                            property -> property.getField() != null
-                                    && property.getField().getDeclaringClass() == Authorize.class)
-                    .map(property -> property.getValue(authorize, false)).anyMatch(
-                            value -> value != null
-                                    && (!(value instanceof String text) || StringKit.isNotBlank(text)))) {
-                state = state.withAuthorize(authorize);
-            }
-        }
+        var state = resolver.resolve(
+                ID.objectId(),
+                accessor.headerValues(request),
+                source,
+                fields == null ? ContextResolver.Request.EMPTY : fields.get(),
+                parameters);
         request.setAttribute(STATE_ATTRIBUTE, state);
         return state;
     }
 
     /**
      * Retains immutable state across asynchronous restarts and clears it at terminal events.
-     *
-     * @author Kimi Liu
      */
     private static final class ContextAsyncListener implements AsyncListener {
 
@@ -289,23 +265,12 @@ public final class ContextBindingFilter implements Filter {
         }
 
         /**
-         * Retains the request snapshot for timeout handlers and any subsequent asynchronous or error dispatch.
-         *
-         * @param event asynchronous timeout event
-         */
-        @Override
-        public void onTimeout(AsyncEvent event) {
-            // Completion or the final dispatch owns cleanup; a timeout callback may still dispatch the request.
-        }
-
-        /**
          * Retains the request snapshot until error handling or asynchronous completion has finished.
          *
          * @param event asynchronous error event
          */
         @Override
         public void onError(AsyncEvent event) {
-            // Completion or the final dispatch owns cleanup; error handlers may still redispatch the request.
         }
 
         /**
@@ -320,6 +285,15 @@ public final class ContextBindingFilter implements Filter {
                 request.setAttribute(STATE_ATTRIBUTE, ContextBuilder.capture());
             }
             event.getAsyncContext().addListener(this);
+        }
+
+        /**
+         * Retains the request snapshot for timeout handlers and any subsequent asynchronous or error dispatch.
+         *
+         * @param event asynchronous timeout event
+         */
+        @Override
+        public void onTimeout(AsyncEvent event) {
         }
 
     }

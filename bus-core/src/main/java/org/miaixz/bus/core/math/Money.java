@@ -70,7 +70,7 @@ public class Money implements Serializable, Comparable<Money> {
      * Here, "minor unit" refers to the smallest unit of the currency, and "major unit" is the most commonly used unit.
      * Different currencies have different conversion factors, such as 100 for USD (dollar to cent) and 1 for JPY (yen).
      */
-    private static final int[] CENT_FACTORS = new int[] { 1, 10, 100, 1000 };
+    private static final int[] CENT_FACTORS = new int[] { 1, 10, 100, 1000, 10000 };
 
     /**
      * The currency.
@@ -236,59 +236,18 @@ public class Money implements Serializable, Comparable<Money> {
     }
 
     /**
-     * Gets the amount represented by this Money object.
+     * Compares this Money object with another Money object. Throws an {@code IllegalArgumentException} if the
+     * currencies are different. Returns -1 if this amount is less than the other's, 0 if they are equal, and 1 if it is
+     * greater.
      *
-     * @return The amount in major units.
+     * @param other The other Money object.
+     * @return -1, 0, or 1 as this amount is less than, equal to, or greater than the other's.
+     * @throws IllegalArgumentException if the currencies are different.
      */
-    public BigDecimal getAmount() {
-        return BigDecimal.valueOf(cent, currency.getDefaultFractionDigits());
-    }
-
-    /**
-     * Sets the amount represented by this Money object.
-     *
-     * @param amount The amount in major units.
-     */
-    public void setAmount(final BigDecimal amount) {
-        if (amount != null) {
-            cent = rounding(amount.movePointRight(currency.getDefaultFractionDigits()), RoundingMode.HALF_EVEN);
-        }
-    }
-
-    /**
-     * Gets the amount represented by this Money object in minor units.
-     *
-     * @return The amount in minor units (cents).
-     */
-    public long getCent() {
-        return cent;
-    }
-
-    /**
-     * Sets the minor unit value of the currency.
-     *
-     * @param cent The minor unit value.
-     */
-    public void setCent(final long cent) {
-        this.cent = cent;
-    }
-
-    /**
-     * Gets the currency of this Money object.
-     *
-     * @return The currency of this Money object.
-     */
-    public Currency getCurrency() {
-        return currency;
-    }
-
-    /**
-     * Gets the conversion factor between the major and minor units of this currency.
-     *
-     * @return The conversion factor.
-     */
-    public int getCentFactor() {
-        return CENT_FACTORS[currency.getDefaultFractionDigits()];
+    @Override
+    public int compareTo(final Money other) {
+        assertSameCurrencyAs(other);
+        return Long.compare(cent, other.cent);
     }
 
     /**
@@ -310,22 +269,6 @@ public class Money implements Serializable, Comparable<Money> {
     }
 
     /**
-     * Checks if this Money object is equal to another Money object.
-     * <p>
-     * A Money object is equal to another Money object if and only if:
-     * <ul>
-     * <li>The amounts are the same.</li>
-     * <li>The currencies are the same.</li>
-     * </ul>
-     *
-     * @param other The other Money object to compare with.
-     * @return {@code true} if equal, {@code false} otherwise.
-     */
-    public boolean equals(final Money other) {
-        return currency.equals(other.currency) && (cent == other.cent);
-    }
-
-    /**
      * Computes the hash code for this Money object.
      *
      * @return The hash code.
@@ -336,30 +279,13 @@ public class Money implements Serializable, Comparable<Money> {
     }
 
     /**
-     * Compares this Money object with another Money object. Throws an {@code IllegalArgumentException} if the
-     * currencies are different. Returns -1 if this amount is less than the other's, 0 if they are equal, and 1 if it is
-     * greater.
+     * Generates the default string representation of this object.
      *
-     * @param other The other Money object.
-     * @return -1, 0, or 1 as this amount is less than, equal to, or greater than the other's.
-     * @throws IllegalArgumentException if the currencies are different.
+     * @return formatted monetary amount
      */
     @Override
-    public int compareTo(final Money other) {
-        assertSameCurrencyAs(other);
-        return Long.compare(cent, other.cent);
-    }
-
-    /**
-     * Checks if this Money object is greater than another Money object. Throws an {@code IllegalArgumentException} if
-     * the currencies are different.
-     *
-     * @param other The other Money object.
-     * @return {@code true} if this amount is greater, {@code false} otherwise.
-     * @throws IllegalArgumentException if the currencies are different.
-     */
-    public boolean greaterThan(final Money other) {
-        return compareTo(other) > 0;
+    public String toString() {
+        return getAmount().toString();
     }
 
     /**
@@ -392,129 +318,93 @@ public class Money implements Serializable, Comparable<Money> {
     }
 
     /**
-     * Subtracts another Money object from this one. If the currencies are the same, returns a new Money object with the
-     * difference of the amounts. This object's value remains unchanged. Throws an {@code IllegalArgumentException} if
-     * the currencies are different.
+     * Allocates this Money object into a specified number of targets as evenly as possible. If the amount cannot be
+     * divided evenly, the remainder is distributed among the first few targets. This operation ensures that no amount
+     * is lost.
      *
-     * @param other The Money object to subtract.
-     * @return The result of the subtraction.
-     * @throws IllegalArgumentException if the currencies are different.
+     * @param targets The number of targets to allocate to.
+     * @return Independent Money objects whose sum equals this amount. Earlier shares receive any signed remainder, and
+     *         any two shares differ by at most one minor unit.
      */
-    public Money subtract(final Money other) {
-        assertSameCurrencyAs(other);
-        return newMoneyWithSameCurrency(cent - other.cent);
+    public Money[] allocate(final int targets) {
+        final Money[] results = new Money[targets];
+
+        final long lowCent = cent / targets;
+
+        final long highCent = lowCent + Long.signum(cent);
+        final int remainder = (int) Math.abs(cent % targets);
+
+        for (int i = 0; i < targets; i++) {
+
+            results[i] = newMoneyWithSameCurrency(i < remainder ? highCent : lowCent);
+        }
+
+        return results;
     }
 
     /**
-     * Subtracts another Money object from this one, modifying this object. If the currencies are the same, this
-     * object's amount becomes the difference of the two amounts. Throws an {@code IllegalArgumentException} if the
-     * currencies are different.
+     * Allocates this Money object into several parts according to the given ratios. The remainder is distributed
+     * sequentially among positive-ratio parts. Zero-ratio parts receive nothing, including any remainder.
      *
-     * @param other The Money object to subtract.
-     * @return This Money object after subtraction.
-     * @throws IllegalArgumentException if the currencies are different.
+     * @param ratios Non-negative relative weights, with a positive total for a nonempty array.
+     * @return Independent Money objects with the same sign and total as this amount; an empty array stays empty.
+     * @throws IllegalArgumentException if a ratio is negative
+     * @throws ArithmeticException      if a nonempty array contains only zero ratios
      */
-    public Money subtractFrom(final Money other) {
-        assertSameCurrencyAs(other);
-        this.cent -= other.cent;
-        return this;
-    }
+    public Money[] allocate(final long[] ratios) {
+        final Money[] results = new Money[ratios.length];
 
-    /**
-     * Multiplies this Money object by a factor. Returns a new Money object with the same currency and the multiplied
-     * amount. This object's value remains unchanged.
-     *
-     * @param val The multiplier.
-     * @return The result of the multiplication.
-     */
-    public Money multiply(final long val) {
-        return newMoneyWithSameCurrency(cent * val);
-    }
+        long total = 0;
+        java.math.BigInteger largeTotal = null;
 
-    /**
-     * Multiplies this Money object by a factor, modifying this object.
-     *
-     * @param val The multiplier.
-     * @return This Money object after multiplication.
-     */
-    public Money multiplyBy(final long val) {
-        this.cent *= val;
-        return this;
-    }
+        for (final long element : ratios) {
+            if (element < 0) {
+                throw new IllegalArgumentException("Allocation ratios must not be negative");
+            }
+            if (largeTotal != null) {
+                largeTotal = largeTotal.add(java.math.BigInteger.valueOf(element));
+            } else {
+                try {
+                    total = Math.addExact(total, element);
+                } catch (final ArithmeticException e) {
+                    largeTotal = java.math.BigInteger.valueOf(total).add(java.math.BigInteger.valueOf(element));
+                }
+            }
+        }
 
-    /**
-     * Multiplies this Money object by a factor. Returns a new Money object with the same currency and the multiplied
-     * amount. This object's value remains unchanged. If the result cannot be converted to an integer minor unit, it is
-     * rounded half-up.
-     *
-     * @param val The multiplier.
-     * @return The result of the multiplication.
-     */
-    public Money multiply(final double val) {
-        return newMoneyWithSameCurrency(Math.round(cent * val));
-    }
+        long remainder = cent;
 
-    /**
-     * Multiplies this Money object by a factor, modifying this object. If the result cannot be converted to an integer
-     * minor unit, it is rounded half-up.
-     *
-     * @param val The multiplier.
-     * @return This Money object after multiplication.
-     */
-    public Money multiplyBy(final double val) {
-        this.cent = Math.round(this.cent * val);
-        return this;
-    }
+        for (int i = 0; i < results.length; i++) {
+            long share;
+            if (largeTotal != null) {
+                share = java.math.BigInteger.valueOf(cent).multiply(java.math.BigInteger.valueOf(ratios[i]))
+                        .divide(largeTotal).longValueExact();
+            } else {
+                try {
+                    share = Math.multiplyExact(cent, ratios[i]) / total;
+                } catch (final ArithmeticException e) {
+                    share = java.math.BigInteger.valueOf(cent).multiply(java.math.BigInteger.valueOf(ratios[i]))
+                            .divide(java.math.BigInteger.valueOf(total)).longValueExact();
+                }
+            }
+            results[i] = newMoneyWithSameCurrency(share);
+            remainder -= results[i].cent;
+        }
 
-    /**
-     * Multiplies this Money object by a factor. Returns a new Money object with the same currency and the multiplied
-     * amount. This object's value remains unchanged. If the result cannot be converted to an integer minor unit, the
-     * default rounding mode is used.
-     *
-     * @param val The multiplier.
-     * @return The result of the multiplication.
-     */
-    public Money multiply(final BigDecimal val) {
-        return multiply(val, RoundingMode.HALF_EVEN);
-    }
+        final int step = Long.signum(remainder);
+        int i = 0;
+        while (remainder != 0) {
+            if (ratios[i] != 0) {
+                results[i].cent += step;
+                remainder -= step;
+            }
+            i++;
+            if (i == results.length) {
+                i = 0;
+            }
+        }
 
-    /**
-     * Multiplies this Money object by a factor, modifying this object. If the result cannot be converted to an integer
-     * minor unit, the default rounding mode is used.
-     *
-     * @param val The multiplier.
-     * @return This Money object after multiplication.
-     */
-    public Money multiplyBy(final BigDecimal val) {
-        return multiplyBy(val, RoundingMode.HALF_EVEN);
-    }
-
-    /**
-     * Multiplies this Money object by a factor. Returns a new Money object with the same currency and the multiplied
-     * amount. This object's value remains unchanged. If the result cannot be converted to an integer minor unit, the
-     * specified rounding mode is used.
-     *
-     * @param val          The multiplier.
-     * @param roundingMode The rounding mode.
-     * @return The result of the multiplication.
-     */
-    public Money multiply(final BigDecimal val, final RoundingMode roundingMode) {
-        final BigDecimal newCent = BigDecimal.valueOf(cent).multiply(val);
-        return newMoneyWithSameCurrency(rounding(newCent, roundingMode));
-    }
-
-    /**
-     * Multiplies this Money object by a factor, modifying this object. If the result cannot be converted to an integer
-     * minor unit, the specified rounding mode is used.
-     *
-     * @param val          The multiplier.
-     * @param roundingMode The rounding mode.
-     * @return This Money object after multiplication.
-     */
-    public Money multiplyBy(final BigDecimal val, final RoundingMode roundingMode) {
-        final BigDecimal newCent = BigDecimal.valueOf(cent).multiply(val);
-        this.cent = rounding(newCent, roundingMode);
-        return this;
+        return results;
     }
 
     /**
@@ -527,18 +417,6 @@ public class Money implements Serializable, Comparable<Money> {
      */
     public Money divide(final double val) {
         return newMoneyWithSameCurrency(Math.round(cent / val));
-    }
-
-    /**
-     * Divides this Money object by a divisor, modifying this object. If the result cannot be converted to an integer
-     * minor unit, it is rounded half-up.
-     *
-     * @param val The divisor.
-     * @return This Money object after division.
-     */
-    public Money divideBy(final double val) {
-        this.cent = Math.round(this.cent / val);
-        return this;
     }
 
     /**
@@ -569,6 +447,18 @@ public class Money implements Serializable, Comparable<Money> {
 
     /**
      * Divides this Money object by a divisor, modifying this object. If the result cannot be converted to an integer
+     * minor unit, it is rounded half-up.
+     *
+     * @param val The divisor.
+     * @return This Money object after division.
+     */
+    public Money divideBy(final double val) {
+        this.cent = Math.round(this.cent / val);
+        return this;
+    }
+
+    /**
+     * Divides this Money object by a divisor, modifying this object. If the result cannot be converted to an integer
      * minor unit, the default rounding mode is used.
      *
      * @param val The divisor.
@@ -593,71 +483,223 @@ public class Money implements Serializable, Comparable<Money> {
     }
 
     /**
-     * Allocates this Money object into a specified number of targets as evenly as possible. If the amount cannot be
-     * divided evenly, the remainder is distributed among the first few targets. This operation ensures that no amount
-     * is lost.
+     * Generates a string representation of the internal variables of this object, for debugging purposes.
      *
-     * @param targets The number of targets to allocate to.
-     * @return An array of Money objects, with a length equal to the number of targets. The elements are sorted in
-     *         descending order, and the difference between any two amounts is at most 1 minor unit.
+     * @return A string representation of the internal variables.
      */
-    public Money[] allocate(final int targets) {
-        final Money[] results = new Money[targets];
-
-        final Money lowResult = newMoneyWithSameCurrency(cent / targets);
-        final Money highResult = newMoneyWithSameCurrency(lowResult.cent + 1);
-
-        final int remainder = (int) (cent % targets);
-
-        for (int i = 0; i < remainder; i++) {
-            results[i] = highResult;
-        }
-
-        for (int i = remainder; i < targets; i++) {
-            results[i] = lowResult;
-        }
-
-        return results;
+    public String dump() {
+        return StringKit.builder().append("cent = ").append(this.cent).append(File.separatorChar).append("currency = ")
+                .append(this.currency).toString();
     }
 
     /**
-     * Allocates this Money object into several parts according to the given ratios. The remainder is distributed
-     * sequentially from the first part. This operation ensures that no amount is lost.
+     * Checks if this Money object is equal to another Money object.
+     * <p>
+     * A Money object is equal to another Money object if and only if:
+     * <ul>
+     * <li>The amounts are the same.</li>
+     * <li>The currencies are the same.</li>
+     * </ul>
      *
-     * @param ratios An array of allocation ratios. Each ratio is a long representing a relative part of the total.
-     * @return An array of Money objects, with a length equal to the length of the ratios array.
+     * @param other The other Money object to compare with.
+     * @return {@code true} if equal, {@code false} otherwise.
      */
-    public Money[] allocate(final long[] ratios) {
-        final Money[] results = new Money[ratios.length];
-
-        long total = 0;
-
-        for (final long element : ratios) {
-            total += element;
-        }
-
-        long remainder = cent;
-
-        for (int i = 0; i < results.length; i++) {
-            results[i] = newMoneyWithSameCurrency((cent * ratios[i]) / total);
-            remainder -= results[i].cent;
-        }
-
-        for (int i = 0; i < remainder; i++) {
-            results[i].cent++;
-        }
-
-        return results;
+    public boolean equals(final Money other) {
+        return currency.equals(other.currency) && (cent == other.cent);
     }
 
     /**
-     * Generates the default string representation of this object.
+     * Gets the amount represented by this Money object.
      *
-     * @return formatted monetary amount
+     * @return The amount in major units.
      */
-    @Override
-    public String toString() {
-        return getAmount().toString();
+    public BigDecimal getAmount() {
+        return BigDecimal.valueOf(cent, currency.getDefaultFractionDigits());
+    }
+
+    /**
+     * Gets the amount represented by this Money object in minor units.
+     *
+     * @return The amount in minor units (cents).
+     */
+    public long getCent() {
+        return cent;
+    }
+
+    /**
+     * Gets the conversion factor between the major and minor units of this currency.
+     *
+     * @return The conversion factor.
+     */
+    public int getCentFactor() {
+        return CENT_FACTORS[currency.getDefaultFractionDigits()];
+    }
+
+    /**
+     * Gets the currency of this Money object.
+     *
+     * @return The currency of this Money object.
+     */
+    public Currency getCurrency() {
+        return currency;
+    }
+
+    /**
+     * Checks if this Money object is greater than another Money object. Throws an {@code IllegalArgumentException} if
+     * the currencies are different.
+     *
+     * @param other The other Money object.
+     * @return {@code true} if this amount is greater, {@code false} otherwise.
+     * @throws IllegalArgumentException if the currencies are different.
+     */
+    public boolean greaterThan(final Money other) {
+        return compareTo(other) > 0;
+    }
+
+    /**
+     * Multiplies this Money object by a factor. Returns a new Money object with the same currency and the multiplied
+     * amount. This object's value remains unchanged.
+     *
+     * @param val The multiplier.
+     * @return The result of the multiplication.
+     */
+    public Money multiply(final long val) {
+        return newMoneyWithSameCurrency(cent * val);
+    }
+
+    /**
+     * Multiplies this Money object by a factor. Returns a new Money object with the same currency and the multiplied
+     * amount. This object's value remains unchanged. If the result cannot be converted to an integer minor unit, it is
+     * rounded half-up.
+     *
+     * @param val The multiplier.
+     * @return The result of the multiplication.
+     */
+    public Money multiply(final double val) {
+        return newMoneyWithSameCurrency(Math.round(cent * val));
+    }
+
+    /**
+     * Multiplies this Money object by a factor. Returns a new Money object with the same currency and the multiplied
+     * amount. This object's value remains unchanged. If the result cannot be converted to an integer minor unit, the
+     * default rounding mode is used.
+     *
+     * @param val The multiplier.
+     * @return The result of the multiplication.
+     */
+    public Money multiply(final BigDecimal val) {
+        return multiply(val, RoundingMode.HALF_EVEN);
+    }
+
+    /**
+     * Multiplies this Money object by a factor. Returns a new Money object with the same currency and the multiplied
+     * amount. This object's value remains unchanged. If the result cannot be converted to an integer minor unit, the
+     * specified rounding mode is used.
+     *
+     * @param val          The multiplier.
+     * @param roundingMode The rounding mode.
+     * @return The result of the multiplication.
+     */
+    public Money multiply(final BigDecimal val, final RoundingMode roundingMode) {
+        final BigDecimal newCent = BigDecimal.valueOf(cent).multiply(val);
+        return newMoneyWithSameCurrency(rounding(newCent, roundingMode));
+    }
+
+    /**
+     * Multiplies this Money object by a factor, modifying this object.
+     *
+     * @param val The multiplier.
+     * @return This Money object after multiplication.
+     */
+    public Money multiplyBy(final long val) {
+        this.cent *= val;
+        return this;
+    }
+
+    /**
+     * Multiplies this Money object by a factor, modifying this object. If the result cannot be converted to an integer
+     * minor unit, it is rounded half-up.
+     *
+     * @param val The multiplier.
+     * @return This Money object after multiplication.
+     */
+    public Money multiplyBy(final double val) {
+        this.cent = Math.round(this.cent * val);
+        return this;
+    }
+
+    /**
+     * Multiplies this Money object by a factor, modifying this object. If the result cannot be converted to an integer
+     * minor unit, the default rounding mode is used.
+     *
+     * @param val The multiplier.
+     * @return This Money object after multiplication.
+     */
+    public Money multiplyBy(final BigDecimal val) {
+        return multiplyBy(val, RoundingMode.HALF_EVEN);
+    }
+
+    /**
+     * Multiplies this Money object by a factor, modifying this object. If the result cannot be converted to an integer
+     * minor unit, the specified rounding mode is used.
+     *
+     * @param val          The multiplier.
+     * @param roundingMode The rounding mode.
+     * @return This Money object after multiplication.
+     */
+    public Money multiplyBy(final BigDecimal val, final RoundingMode roundingMode) {
+        final BigDecimal newCent = BigDecimal.valueOf(cent).multiply(val);
+        this.cent = rounding(newCent, roundingMode);
+        return this;
+    }
+
+    /**
+     * Sets the amount represented by this Money object.
+     *
+     * @param amount The amount in major units.
+     */
+    public void setAmount(final BigDecimal amount) {
+        if (amount != null) {
+            cent = rounding(amount.movePointRight(currency.getDefaultFractionDigits()), RoundingMode.HALF_EVEN);
+        }
+    }
+
+    /**
+     * Sets the minor unit value of the currency.
+     *
+     * @param cent The minor unit value.
+     */
+    public void setCent(final long cent) {
+        this.cent = cent;
+    }
+
+    /**
+     * Subtracts another Money object from this one. If the currencies are the same, returns a new Money object with the
+     * difference of the amounts. This object's value remains unchanged. Throws an {@code IllegalArgumentException} if
+     * the currencies are different.
+     *
+     * @param other The Money object to subtract.
+     * @return The result of the subtraction.
+     * @throws IllegalArgumentException if the currencies are different.
+     */
+    public Money subtract(final Money other) {
+        assertSameCurrencyAs(other);
+        return newMoneyWithSameCurrency(cent - other.cent);
+    }
+
+    /**
+     * Subtracts another Money object from this one, modifying this object. If the currencies are the same, this
+     * object's amount becomes the difference of the two amounts. Throws an {@code IllegalArgumentException} if the
+     * currencies are different.
+     *
+     * @param other The Money object to subtract.
+     * @return This Money object after subtraction.
+     * @throws IllegalArgumentException if the currencies are different.
+     */
+    public Money subtractFrom(final Money other) {
+        assertSameCurrencyAs(other);
+        this.cent -= other.cent;
+        return this;
     }
 
     /**
@@ -674,17 +716,6 @@ public class Money implements Serializable, Comparable<Money> {
     }
 
     /**
-     * Rounds a BigDecimal value using the specified rounding mode.
-     *
-     * @param val          The BigDecimal value to round.
-     * @param roundingMode The rounding mode.
-     * @return The rounded long value.
-     */
-    protected long rounding(final BigDecimal val, final RoundingMode roundingMode) {
-        return val.setScale(0, roundingMode).longValue();
-    }
-
-    /**
      * Creates a new Money object with the same currency and the specified amount.
      *
      * @param cent The amount in minor units.
@@ -697,13 +728,14 @@ public class Money implements Serializable, Comparable<Money> {
     }
 
     /**
-     * Generates a string representation of the internal variables of this object, for debugging purposes.
+     * Rounds a BigDecimal value using the specified rounding mode.
      *
-     * @return A string representation of the internal variables.
+     * @param val          The BigDecimal value to round.
+     * @param roundingMode The rounding mode.
+     * @return The rounded long value.
      */
-    public String dump() {
-        return StringKit.builder().append("cent = ").append(this.cent).append(File.separatorChar).append("currency = ")
-                .append(this.currency).toString();
+    protected long rounding(final BigDecimal val, final RoundingMode roundingMode) {
+        return val.setScale(0, roundingMode).longValue();
     }
 
 }

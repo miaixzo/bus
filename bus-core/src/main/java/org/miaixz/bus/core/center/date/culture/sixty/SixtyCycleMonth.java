@@ -57,6 +57,36 @@ public class SixtyCycleMonth extends Loops {
     }
 
     /**
+     * Gets the name of this Sixty-Year Cycle Month.
+     *
+     * @return The name of the month as a formatted string.
+     */
+    public String getName() {
+        return month + "月";
+    }
+
+    /**
+     * Gets the next {@code SixtyCycleMonth} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code SixtyCycleMonth} instance.
+     */
+    public SixtyCycleMonth next(int n) {
+        return new SixtyCycleMonth(SixtyCycleYear.fromYear((year.getYear() * 12 + getIndexInYear() + n) / 12),
+                month.next(n));
+    }
+
+    /**
+     * Returns a string representation of this Sixty-Year Cycle Month, including the year and month.
+     *
+     * @return A string representation of the Sixty-Year Cycle Month.
+     */
+    @Override
+    public String toString() {
+        return year + getName();
+    }
+
+    /**
      * Creates a {@code SixtyCycleMonth} instance from a year and month index.
      *
      * @param year  The year.
@@ -65,6 +95,66 @@ public class SixtyCycleMonth extends Loops {
      */
     public static SixtyCycleMonth fromIndex(int year, int index) {
         return SixtyCycleYear.fromYear(year).getFirstMonth().next(index);
+    }
+
+    /**
+     * Gets a list of all Sixty-Year Cycle Days within this month.
+     *
+     * @return A list of {@link SixtyCycleDay} objects.
+     */
+    public List<SixtyCycleDay> getDays() {
+        List<SixtyCycleDay> l = new ArrayList<>();
+        SixtyCycleDay d = getFirstDay();
+        while (d.getSixtyCycleMonth().equals(this)) {
+            l.add(d);
+            d = d.next(1);
+        }
+        return l;
+    }
+
+    /**
+     * Gets the first day of this Sixty-Year Cycle month, aligned to the opening solar term.
+     *
+     * @return The {@link SixtyCycleDay} instance representing the first day.
+     */
+    public SixtyCycleDay getFirstDay() {
+        return SixtyCycleDay.fromSolarDay(SolarTerms.fromIndex(year.getYear(), 3 + getIndexInYear() * 2).getSolarDay());
+    }
+
+    /**
+     * Gets the index of this month within the year, where the Yin month is zero.
+     *
+     * @return The index of the month in the year.
+     */
+    public int getIndexInYear() {
+        return month.getEarthBranch().next(-2).getIndex();
+    }
+
+    /**
+     * Gets the Jupiter direction for this month.
+     *
+     * @return The {@link Direction} of Jupiter.
+     */
+    public Direction getJupiterDirection() {
+        return Direction.monthJupiter(month);
+    }
+
+    /**
+     * Gets the nine-star marker associated with this month.
+     *
+     * @return The {@link NineStar} instance.
+     */
+    public NineStar getNineStar() {
+        return NineStar.fromYm(year, month);
+    }
+
+    /**
+     * Gets the month pillar.
+     *
+     * @return The {@link SixtyCycle} instance representing the month.
+     */
+    public SixtyCycle getSixtyCycle() {
+        return month;
     }
 
     /**
@@ -83,97 +173,6 @@ public class SixtyCycleMonth extends Loops {
      */
     public SixtyCycle getYear() {
         return year.getSixtyCycle();
-    }
-
-    /**
-     * Gets the month pillar.
-     *
-     * @return The {@link SixtyCycle} instance representing the month.
-     */
-    public SixtyCycle getSixtyCycle() {
-        return month;
-    }
-
-    /**
-     * Gets the name of this Sixty-Year Cycle Month.
-     *
-     * @return The name of the month as a formatted string.
-     */
-    public String getName() {
-        return month + "月";
-    }
-
-    /**
-     * Returns a string representation of this Sixty-Year Cycle Month, including the year and month.
-     *
-     * @return A string representation of the Sixty-Year Cycle Month.
-     */
-    @Override
-    public String toString() {
-        return year + getName();
-    }
-
-    /**
-     * Gets the next {@code SixtyCycleMonth} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code SixtyCycleMonth} instance.
-     */
-    public SixtyCycleMonth next(int n) {
-        return new SixtyCycleMonth(SixtyCycleYear.fromYear((year.getYear() * 12 + getIndexInYear() + n) / 12),
-                month.next(n));
-    }
-
-    /**
-     * Gets the index of this month within the year, where the Yin month is zero.
-     *
-     * @return The index of the month in the year.
-     */
-    public int getIndexInYear() {
-        return month.getEarthBranch().next(-2).getIndex();
-    }
-
-    /**
-     * Gets the nine-star marker associated with this month.
-     *
-     * @return The {@link NineStar} instance.
-     */
-    public NineStar getNineStar() {
-        return NineStar.fromYm(year, month);
-    }
-
-    /**
-     * Gets the Jupiter direction for this month.
-     *
-     * @return The {@link Direction} of Jupiter.
-     */
-    public Direction getJupiterDirection() {
-        int n = new int[] { 7, -1, 1, 3 }[month.getEarthBranch().next(-2).getIndex() % 4];
-        return n == -1 ? month.getHeavenStem().getDirection() : Direction.fromIndex(n);
-    }
-
-    /**
-     * Gets the first day of this Sixty-Year Cycle month, aligned to the opening solar term.
-     *
-     * @return The {@link SixtyCycleDay} instance representing the first day.
-     */
-    public SixtyCycleDay getFirstDay() {
-        return SixtyCycleDay.fromSolarDay(SolarTerms.fromIndex(year.getYear(), 3 + getIndexInYear() * 2).getSolarDay());
-    }
-
-    /**
-     * Gets a list of all Sixty-Year Cycle Days within this month.
-     *
-     * @return A list of {@link SixtyCycleDay} objects.
-     */
-    public List<SixtyCycleDay> getDays() {
-        List<SixtyCycleDay> l = new ArrayList<>();
-        SixtyCycleDay d = getFirstDay();
-        while (d.getSixtyCycleMonth().equals(this)) {
-            l.add(d);
-            d = d.next(1);
-        }
-        return l;
     }
 
 }

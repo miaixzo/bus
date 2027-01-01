@@ -48,6 +48,112 @@ public class DeployKeysApi extends AbstractApi {
     }
 
     /**
+     * Creates a new deploy key for a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/deploy_keys</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param title           the new deploy key's title, required
+     * @param key             the new deploy key, required
+     * @param canPush         can deploy key push to the project's repository, optional
+     * @return an DeployKey instance with info on the added deploy key
+     * @throws RelevantException if any exception occurs
+     */
+    public DeployKey addDeployKey(Object projectIdOrPath, String title, String key, Boolean canPush)
+            throws RelevantException {
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true).withParam("key", key, true)
+                .withParam("can_push", canPush);
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "deploy_keys");
+        return (response.readEntity(DeployKey.class));
+    }
+
+    /**
+     * Removes a deploy key from the project. If the deploy key is used only for this project,it will be deleted from
+     * the system.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/deploy_keys/:key_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param keyId           the ID of the deploy key to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteDeployKey(Object projectIdOrPath, Long keyId) throws RelevantException {
+
+        if (keyId == null) {
+            throw new RuntimeException("keyId cannot be null");
+        }
+
+        delete(Response.Status.OK, null, "projects", getProjectIdOrPath(projectIdOrPath), "deploy_keys", keyId);
+    }
+
+    /**
+     * Enables a deploy key for a project so this can be used. Returns the enabled key when successful.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/deploy_keys/:key_id/enable</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param keyId           the ID of the deploy key to enable
+     * @return an DeployKey instance with info on the enabled deploy key
+     * @throws RelevantException if any exception occurs
+     */
+    public DeployKey enableDeployKey(Object projectIdOrPath, Long keyId) throws RelevantException {
+
+        if (keyId == null) {
+            throw new RuntimeException("keyId cannot be null");
+        }
+
+        Response response = post(
+                Response.Status.CREATED,
+                (Form) null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "deploy_keys",
+                keyId,
+                "enable");
+        return (response.readEntity(DeployKey.class));
+    }
+
+    /**
+     * Get a single deploy key for the specified project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/deploy_keys/:key_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param keyId           the ID of the deploy key to delete
+     * @return the DeployKey instance for the specified project ID and key ID
+     * @throws RelevantException if any exception occurs
+     */
+    public DeployKey getDeployKey(Object projectIdOrPath, Long keyId) throws RelevantException {
+
+        if (keyId == null) {
+            throw new RuntimeException("keyId cannot be null");
+        }
+
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "deploy_keys",
+                keyId);
+        return (response.readEntity(DeployKey.class));
+    }
+
+    /**
      * Get a list of all deploy keys across all projects of the GitLab instance. This method requires admin access.
      *
      * <pre>
@@ -107,6 +213,25 @@ public class DeployKeysApi extends AbstractApi {
      */
     public Stream<DeployKey> getDeployKeysStream() throws RelevantException {
         return (getDeployKeys(getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a single deploy key for the specified project as an Optional instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/deploy_keys/:key_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param keyId           the ID of the deploy key to delete
+     * @return the DeployKey for the specified project ID and key ID as an Optional instance
+     */
+    public Optional<DeployKey> getOptionalDeployKey(Object projectIdOrPath, Long keyId) {
+        try {
+            return (Optional.ofNullable(getDeployKey(projectIdOrPath, keyId)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
     }
 
     /**
@@ -184,81 +309,6 @@ public class DeployKeysApi extends AbstractApi {
     }
 
     /**
-     * Get a single deploy key for the specified project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/deploy_keys/:key_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param keyId           the ID of the deploy key to delete
-     * @return the DeployKey instance for the specified project ID and key ID
-     * @throws RelevantException if any exception occurs
-     */
-    public DeployKey getDeployKey(Object projectIdOrPath, Long keyId) throws RelevantException {
-
-        if (keyId == null) {
-            throw new RuntimeException("keyId cannot be null");
-        }
-
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "deploy_keys",
-                keyId);
-        return (response.readEntity(DeployKey.class));
-    }
-
-    /**
-     * Get a single deploy key for the specified project as an Optional instance.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/deploy_keys/:key_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param keyId           the ID of the deploy key to delete
-     * @return the DeployKey for the specified project ID and key ID as an Optional instance
-     */
-    public Optional<DeployKey> getOptionalDeployKey(Object projectIdOrPath, Long keyId) {
-        try {
-            return (Optional.ofNullable(getDeployKey(projectIdOrPath, keyId)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Creates a new deploy key for a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/deploy_keys</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param title           the new deploy key's title, required
-     * @param key             the new deploy key, required
-     * @param canPush         can deploy key push to the project's repository, optional
-     * @return an DeployKey instance with info on the added deploy key
-     * @throws RelevantException if any exception occurs
-     */
-    public DeployKey addDeployKey(Object projectIdOrPath, String title, String key, Boolean canPush)
-            throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("title", title, true).withParam("key", key, true)
-                .withParam("can_push", canPush);
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "deploy_keys");
-        return (response.readEntity(DeployKey.class));
-    }
-
-    /**
      * Updates an existing project deploy key.
      *
      * <pre>
@@ -290,56 +340,6 @@ public class DeployKeysApi extends AbstractApi {
                 "deploy_keys",
                 deployKeyId);
 
-        return (response.readEntity(DeployKey.class));
-    }
-
-    /**
-     * Removes a deploy key from the project. If the deploy key is used only for this project,it will be deleted from
-     * the system.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/deploy_keys/:key_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param keyId           the ID of the deploy key to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteDeployKey(Object projectIdOrPath, Long keyId) throws RelevantException {
-
-        if (keyId == null) {
-            throw new RuntimeException("keyId cannot be null");
-        }
-
-        delete(Response.Status.OK, null, "projects", getProjectIdOrPath(projectIdOrPath), "deploy_keys", keyId);
-    }
-
-    /**
-     * Enables a deploy key for a project so this can be used. Returns the enabled key when successful.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/deploy_keys/:key_id/enable</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param keyId           the ID of the deploy key to enable
-     * @return an DeployKey instance with info on the enabled deploy key
-     * @throws RelevantException if any exception occurs
-     */
-    public DeployKey enableDeployKey(Object projectIdOrPath, Long keyId) throws RelevantException {
-
-        if (keyId == null) {
-            throw new RuntimeException("keyId cannot be null");
-        }
-
-        Response response = post(
-                Response.Status.CREATED,
-                (Form) null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "deploy_keys",
-                keyId,
-                "enable");
         return (response.readEntity(DeployKey.class));
     }
 

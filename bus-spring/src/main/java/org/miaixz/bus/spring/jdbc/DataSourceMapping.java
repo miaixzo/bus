@@ -59,6 +59,23 @@ public class DataSourceMapping {
     }
 
     /**
+     * Compares the primary route and datasource definitions.
+     *
+     * @param object candidate object
+     * @return {@code true} when both mapping values match
+     */
+    @Override
+    public boolean equals(Object object) {
+        if (this == object) {
+            return true;
+        }
+        if (!(object instanceof DataSourceMapping that)) {
+            return false;
+        }
+        return Objects.equals(this.primary, that.primary) && Objects.equals(this.sources, that.sources);
+    }
+
+    /**
      * Returns the primary datasource routing name.
      *
      * @return primary routing name
@@ -74,23 +91,6 @@ public class DataSourceMapping {
      */
     public Map<String, DataSourceDefinition> getSources() {
         return this.sources;
-    }
-
-    /**
-     * Compares the primary route and datasource definitions.
-     *
-     * @param object candidate object
-     * @return {@code true} when both mapping values match
-     */
-    @Override
-    public boolean equals(Object object) {
-        if (this == object) {
-            return true;
-        }
-        if (!(object instanceof DataSourceMapping that)) {
-            return false;
-        }
-        return Objects.equals(this.primary, that.primary) && Objects.equals(this.sources, that.sources);
     }
 
     /**

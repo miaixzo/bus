@@ -54,25 +54,13 @@ public interface SynthesizedAggregateAnnotation
         extends AggregateAnnotation, Hierarchical, AnnotationSynthesizer, AnnotationAttributeValueProvider {
 
     /**
-     * Returns the vertical distance from this aggregate to its root object. Since the aggregate annotation is itself
-     * the root, this always returns {@code 0}.
+     * Returns the annotation type of this aggregate, which is the class of this instance.
      *
-     * @return {@code 0}
+     * @return the annotation type
      */
     @Override
-    default int getVerticalDistance() {
-        return 0;
-    }
-
-    /**
-     * Returns the horizontal distance from this aggregate to its root object. Since the aggregate annotation is itself
-     * the root, this always returns {@code 0}.
-     *
-     * @return {@code 0}
-     */
-    @Override
-    default int getHorizontalDistance() {
-        return 0;
+    default Class<? extends Annotation> annotationType() {
+        return this.getClass();
     }
 
     /**
@@ -92,16 +80,6 @@ public interface SynthesizedAggregateAnnotation
     SynthesizedAnnotationAttributeProcessor getAnnotationAttributeProcessor();
 
     /**
-     * Returns the annotation type of this aggregate, which is the class of this instance.
-     *
-     * @return the annotation type
-     */
-    @Override
-    default Class<? extends Annotation> annotationType() {
-        return this.getClass();
-    }
-
-    /**
      * Retrieves the attribute value of the specified name and type from this aggregate.
      *
      * @param attributeName the attribute name
@@ -110,5 +88,27 @@ public interface SynthesizedAggregateAnnotation
      */
     @Override
     Object getAttributeValue(String attributeName, Class<?> attributeType);
+
+    /**
+     * Returns the horizontal distance from this aggregate to its root object. Since the aggregate annotation is itself
+     * the root, this always returns {@code 0}.
+     *
+     * @return {@code 0}
+     */
+    @Override
+    default int getHorizontalDistance() {
+        return 0;
+    }
+
+    /**
+     * Returns the vertical distance from this aggregate to its root object. Since the aggregate annotation is itself
+     * the root, this always returns {@code 0}.
+     *
+     * @return {@code 0}
+     */
+    @Override
+    default int getVerticalDistance() {
+        return 0;
+    }
 
 }

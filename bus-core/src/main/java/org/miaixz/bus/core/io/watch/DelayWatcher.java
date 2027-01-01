@@ -77,25 +77,6 @@ public class DelayWatcher implements Watcher {
     }
 
     /**
-     * Handles file modification events. If the delay is active ({@code delay >= 1}), this method debounces multiple
-     * modify events for the same file within the delay period. Otherwise, it delegates the event directly to the
-     * wrapped {@link Watcher}.
-     *
-     * @param event The {@link WatchEvent} that occurred. The modified file or directory name can be obtained via
-     *              {@link WatchEvent#context()}.
-     * @param key   The {@link WatchKey} on which the event occurred. The monitored path can be obtained via
-     *              {@link WatchKey#watchable()}.
-     */
-    @Override
-    public void onModify(final WatchEvent<?> event, final WatchKey key) {
-        if (this.delay < 1) {
-            this.watcher.onModify(event, key);
-        } else {
-            onDelayModify(event, key);
-        }
-    }
-
-    /**
      * Handles file creation events. This method directly delegates the event to the wrapped {@link Watcher} without any
      * delay.
      *
@@ -121,6 +102,25 @@ public class DelayWatcher implements Watcher {
     @Override
     public void onDelete(final WatchEvent<?> event, final WatchKey key) {
         watcher.onDelete(event, key);
+    }
+
+    /**
+     * Handles file modification events. If the delay is active ({@code delay >= 1}), this method debounces multiple
+     * modify events for the same file within the delay period. Otherwise, it delegates the event directly to the
+     * wrapped {@link Watcher}.
+     *
+     * @param event The {@link WatchEvent} that occurred. The modified file or directory name can be obtained via
+     *              {@link WatchEvent#context()}.
+     * @param key   The {@link WatchKey} on which the event occurred. The monitored path can be obtained via
+     *              {@link WatchKey#watchable()}.
+     */
+    @Override
+    public void onModify(final WatchEvent<?> event, final WatchKey key) {
+        if (this.delay < 1) {
+            this.watcher.onModify(event, key);
+        } else {
+            onDelayModify(event, key);
+        }
     }
 
     /**

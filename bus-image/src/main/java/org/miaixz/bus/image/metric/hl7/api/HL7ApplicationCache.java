@@ -24,7 +24,7 @@ import org.miaixz.bus.image.metric.api.ConfigurationCache;
 import org.miaixz.bus.image.metric.hl7.net.HL7Application;
 
 /**
- * Represents the HL7ApplicationCache type.
+ * Caches configured HL7 applications by application/facility identity.
  *
  * @author Kimi Liu
  */
@@ -41,19 +41,6 @@ public class HL7ApplicationCache extends ConfigurationCache<HL7Configuration, HL
     }
 
     /**
-     * Executes the find operation.
-     *
-     * @param conf the conf.
-     * @param key  the key.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    @Override
-    protected HL7Application find(HL7Configuration conf, String key) throws InternalException {
-        return conf.findHL7Application(key);
-    }
-
-    /**
      * Finds the hl7 application.
      *
      * @param hl7AppFacility the hl7 app facility.
@@ -65,6 +52,19 @@ public class HL7ApplicationCache extends ConfigurationCache<HL7Configuration, HL
         if (hl7App == null)
             throw new InternalException("Unknown HL7 Application: " + hl7AppFacility);
         return hl7App;
+    }
+
+    /**
+     * Executes the find operation.
+     *
+     * @param conf the conf.
+     * @param key  the key.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    @Override
+    protected HL7Application find(HL7Configuration conf, String key) throws InternalException {
+        return conf.findHL7Application(key);
     }
 
 }

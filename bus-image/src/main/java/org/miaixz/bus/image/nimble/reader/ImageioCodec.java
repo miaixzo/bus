@@ -49,12 +49,19 @@ public class ImageioCodec {
     }
 
     /**
-     * Gets the reader mime types.
-     *
-     * @return the reader mime types.
+     * Executes the disable disk cache operation.
      */
-    public static String[] getReaderMIMETypes() {
-        return ImageIO.getReaderMIMETypes();
+    public static void disableDiskCache() {
+        setUseCache(false);
+    }
+
+    /**
+     * Gets the codec name.
+     *
+     * @return the codec name.
+     */
+    public static String getCodecName() {
+        return NAME;
     }
 
     /**
@@ -67,12 +74,12 @@ public class ImageioCodec {
     }
 
     /**
-     * Gets the writer mime types.
+     * Gets the reader mime types.
      *
-     * @return the writer mime types.
+     * @return the reader mime types.
      */
-    public static String[] getWriterMIMETypes() {
-        return ImageIO.getWriterMIMETypes();
+    public static String[] getReaderMIMETypes() {
+        return ImageIO.getReaderMIMETypes();
     }
 
     /**
@@ -82,6 +89,15 @@ public class ImageioCodec {
      */
     public static String[] getWriterExtensions() {
         return ImageIO.getWriterFileSuffixes();
+    }
+
+    /**
+     * Gets the writer mime types.
+     *
+     * @return the writer mime types.
+     */
+    public static String[] getWriterMIMETypes() {
+        return ImageIO.getWriterMIMETypes();
     }
 
     /**
@@ -132,22 +148,6 @@ public class ImageioCodec {
      */
     public static void setUseCache(boolean useCache) {
         ImageIO.setUseCache(useCache);
-    }
-
-    /**
-     * Executes the disable disk cache operation.
-     */
-    public static void disableDiskCache() {
-        setUseCache(false);
-    }
-
-    /**
-     * Gets the codec name.
-     *
-     * @return the codec name.
-     */
-    public static String getCodecName() {
-        return NAME;
     }
 
     /**

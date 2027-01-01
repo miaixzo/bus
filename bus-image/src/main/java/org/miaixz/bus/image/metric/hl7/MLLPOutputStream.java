@@ -24,7 +24,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 /**
- * Represents the MLLPOutputStream type.
+ * Writes message bytes with MLLP start-of-block and end-of-message framing.
  *
  * @author Kimi Liu
  */
@@ -81,6 +81,19 @@ public class MLLPOutputStream extends FilterOutputStream {
     }
 
     /**
+     * Executes the finish operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    public synchronized void finish() throws IOException {
+        if (!somWritten)
+            throw new IllegalStateException();
+        out.write(EOM);
+        out.flush();
+        somWritten = false;
+    }
+
+    /**
      * Writes the message.
      *
      * @param b the b.
@@ -120,19 +133,6 @@ public class MLLPOutputStream extends FilterOutputStream {
             out.write(SOM);
             somWritten = true;
         }
-    }
-
-    /**
-     * Executes the finish operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    public synchronized void finish() throws IOException {
-        if (!somWritten)
-            throw new IllegalStateException();
-        out.write(EOM);
-        out.flush();
-        somWritten = false;
     }
 
 }

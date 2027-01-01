@@ -110,18 +110,6 @@ public class SecureRandom extends java.security.SecureRandom {
     }
 
     /**
-     * Fills the specified byte array with random bytes from the internal seed data. The internal index is advanced by
-     * the length of the byte array.
-     *
-     * @param bytes The byte array to fill with random bytes.
-     */
-    public void nextBytes(byte[] bytes) {
-        System.arraycopy(_data, _index, bytes, 0, bytes.length);
-
-        _index += bytes.length;
-    }
-
-    /**
      * Generates a seed of the specified number of bytes using the internal seed data.
      *
      * @param numBytes The number of bytes to generate for the seed.
@@ -133,6 +121,18 @@ public class SecureRandom extends java.security.SecureRandom {
         this.nextBytes(bytes);
 
         return bytes;
+    }
+
+    /**
+     * Fills the specified byte array with random bytes from the internal seed data. The internal index is advanced by
+     * the length of the byte array.
+     *
+     * @param bytes The byte array to fill with random bytes.
+     */
+    public void nextBytes(byte[] bytes) {
+        System.arraycopy(_data, _index, bytes, 0, bytes.length);
+
+        _index += bytes.length;
     }
 
     /**

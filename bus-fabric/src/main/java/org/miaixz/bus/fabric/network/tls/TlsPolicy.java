@@ -54,14 +54,14 @@ public record TlsPolicy(TlsContext context, TlsSettings settings) implements Pol
     }
 
     /**
-     * Creates a TLS policy.
+     * Writes this complete TLS policy into its network-owned typed option.
      *
-     * @param context  TLS engine context
-     * @param settings immutable handshake settings
-     * @return validated TLS policy
+     * @param options immutable option source
+     * @return option snapshot containing this TLS policy
      */
-    public static TlsPolicy of(final TlsContext context, final TlsSettings settings) {
-        return new TlsPolicy(context, settings);
+    @Override
+    public Options from(final Options options) {
+        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
     }
 
     /**
@@ -76,6 +76,17 @@ public record TlsPolicy(TlsContext context, TlsSettings settings) implements Pol
     }
 
     /**
+     * Creates a TLS policy.
+     *
+     * @param context  TLS engine context
+     * @param settings immutable handshake settings
+     * @return validated TLS policy
+     */
+    public static TlsPolicy of(final TlsContext context, final TlsSettings settings) {
+        return new TlsPolicy(context, settings);
+    }
+
+    /**
      * Resolves the configured TLS policy.
      *
      * @param options immutable option source
@@ -85,17 +96,6 @@ public record TlsPolicy(TlsContext context, TlsSettings settings) implements Pol
         final TlsPolicy configured = Assert.notNull(options, () -> new ValidateException("Options must not be null"))
                 .get(OPTION);
         return configured == null ? defaults() : configured;
-    }
-
-    /**
-     * Writes this complete TLS policy into its network-owned typed option.
-     *
-     * @param options immutable option source
-     * @return option snapshot containing this TLS policy
-     */
-    @Override
-    public Options from(final Options options) {
-        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
     }
 
 }

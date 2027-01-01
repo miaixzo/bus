@@ -41,14 +41,6 @@ import org.miaixz.bus.validate.nimble.InMatcher;
 public @interface In {
 
     /**
-     * The array of strings that the annotated element must be one of.
-     *
-     * @return the array of allowed strings.
-     */
-    @Filler("value")
-    String[] value() default {};
-
-    /**
      * The error code to be used when validation fails.
      *
      * @return the error code.
@@ -63,6 +55,13 @@ public @interface In {
     String desc() default ErrorCode._IN_VALUE;
 
     /**
+     * The name of the field being validated.
+     *
+     * @return the field name.
+     */
+    String field() default Builder.DEFAULT_FIELD;
+
+    /**
      * The validation groups this constraint belongs to.
      *
      * @return an array of group names.
@@ -70,10 +69,11 @@ public @interface In {
     String[] group() default {};
 
     /**
-     * The name of the field being validated.
+     * The array of strings that the annotated element must be one of.
      *
-     * @return the field name.
+     * @return the array of allowed strings.
      */
-    String field() default Builder.DEFAULT_FIELD;
+    @Filler("value")
+    String[] value() default {};
 
 }

@@ -54,6 +54,16 @@ public class Ecliptic extends Samsara {
     }
 
     /**
+     * Gets the next {@code Ecliptic} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Ecliptic} instance.
+     */
+    public Ecliptic next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates an {@code Ecliptic} instance from its index.
      *
      * @param index The index of the path.
@@ -71,16 +81,6 @@ public class Ecliptic extends Samsara {
      */
     public static Ecliptic fromName(String name) {
         return new Ecliptic(name);
-    }
-
-    /**
-     * Gets the next {@code Ecliptic} in the cycle.
-     *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Ecliptic} instance.
-     */
-    public Ecliptic next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
     /**

@@ -53,29 +53,6 @@ public class JavaAuthenticatorBridge implements HttpAuthenticator {
     }
 
     /**
-     * Wraps a JDK authenticator.
-     *
-     * @param authenticator JDK credential provider borrowed by the bridge
-     * @return HTTP authenticator backed by the supplied credential provider
-     * @throws ValidateException if {@code authenticator} is {@code null}
-     */
-    public static JavaAuthenticatorBridge of(final Authenticator authenticator) {
-        return new JavaAuthenticatorBridge(authenticator);
-    }
-
-    /**
-     * Validates bridge inputs before calling the JDK authentication API.
-     *
-     * @param value reference to validate
-     * @param name  field name used in validation messages
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
      * Uses the wrapped JDK authenticator to obtain credentials for the first response challenge and constructs a Basic
      * authentication retry.
      *
@@ -101,6 +78,17 @@ public class JavaAuthenticatorBridge implements HttpAuthenticator {
         }
         return HttpAuth.basic(authentication.getUserName(), new String(authentication.getPassword()))
                 .authenticate(current, HttpAuthenticator.challenge(challenge, proxy));
+    }
+
+    /**
+     * Wraps a JDK authenticator.
+     *
+     * @param authenticator JDK credential provider borrowed by the bridge
+     * @return HTTP authenticator backed by the supplied credential provider
+     * @throws ValidateException if {@code authenticator} is {@code null}
+     */
+    public static JavaAuthenticatorBridge of(final Authenticator authenticator) {
+        return new JavaAuthenticatorBridge(authenticator);
     }
 
     /**
@@ -130,6 +118,18 @@ public class JavaAuthenticatorBridge implements HttpAuthenticator {
         } catch (final MalformedURLException e) {
             throw new ProtocolException("Invalid authentication URL", e);
         }
+    }
+
+    /**
+     * Validates bridge inputs before calling the JDK authentication API.
+     *
+     * @param value reference to validate
+     * @param name  field name used in validation messages
+     * @param <T>   reference type
+     * @return the validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
 }

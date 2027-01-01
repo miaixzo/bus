@@ -37,19 +37,19 @@ import org.miaixz.bus.limiter.magic.FlowGrade;
 public @interface Downgrade {
 
     /**
-     * Specifies the flow grade for the downgrade rule. This determines the type of metric used for limiting, e.g., QPS
-     * or thread count.
-     *
-     * @return The {@link FlowGrade} for the downgrade rule.
-     */
-    FlowGrade grade();
-
-    /**
      * Specifies the threshold count for the downgrade rule. When the resource usage exceeds this count, the downgrade
      * mechanism is triggered.
      *
      * @return The count threshold for the downgrade rule.
      */
     int count();
+
+    /**
+     * Specifies the flow grade for the downgrade rule. This determines the type of metric used for limiting, e.g., QPS
+     * or thread count.
+     *
+     * @return The {@link FlowGrade} for the downgrade rule.
+     */
+    FlowGrade grade();
 
 }

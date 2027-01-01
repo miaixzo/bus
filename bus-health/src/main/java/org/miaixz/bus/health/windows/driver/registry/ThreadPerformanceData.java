@@ -52,62 +52,6 @@ public class ThreadPerformanceData {
     }
 
     /**
-     * Query the registry for thread performance counters
-     *
-     * @param pids An optional collection of thread IDs to filter the list to. May be null for no filtering.
-     * @return A map with Thread ID as the key and a {@link PerfCounterBlock} object populated with performance counter
-     *         information if successful, or null otherwise.
-     */
-    public static Map<Integer, PerfCounterBlock> buildThreadMapFromRegistry(Collection<Integer> pids) {
-        // Grab the data from the registry.
-        Triplet<List<Map<ThreadPerformanceProperty, Object>>, Long, Long> threadData = HkeyPerformanceDataKit
-                .readPerfDataFromRegistry(THREAD, ThreadPerformanceProperty.class);
-        if (threadData == null) {
-            return null;
-        }
-        List<Map<ThreadPerformanceProperty, Object>> threadInstanceMaps = threadData.getLeft();
-        long perfTime100nSec = threadData.getMiddle(); // 1601
-        long now = threadData.getRight(); // 1970 epoch
-
-        // Create a map and fill it
-        Map<Integer, PerfCounterBlock> threadMap = new HashMap<>();
-        // Iterate instances.
-        for (Map<ThreadPerformanceProperty, Object> threadInstanceMap : threadInstanceMaps) {
-            Integer pid = ((Integer) threadInstanceMap.get(ThreadPerformanceProperty.IDPROCESS)).intValue();
-            int tid = ((Integer) threadInstanceMap.get(ThreadPerformanceProperty.IDTHREAD)).intValue();
-            // Skip synthetic or idle rows that have no backing thread.
-            if (tid != 0 && (pids == null || pids.contains(pid)) && pid > 0) {
-                String name = (String) threadInstanceMap.get(ThreadPerformanceProperty.NAME);
-                long upTime = (perfTime100nSec - (Long) threadInstanceMap.get(ThreadPerformanceProperty.ELAPSEDTIME))
-                        / 10_000L;
-                if (upTime < 1) {
-                    upTime = 1;
-                }
-                long user = ((Long) threadInstanceMap.get(ThreadPerformanceProperty.PERCENTUSERTIME)).longValue()
-                        / 10_000L;
-                long kernel = ((Long) threadInstanceMap.get(ThreadPerformanceProperty.PERCENTPRIVILEGEDTIME))
-                        .longValue() / 10_000L;
-                int priority = ((Integer) threadInstanceMap.get(ThreadPerformanceProperty.PRIORITYCURRENT)).intValue();
-                int threadState = ((Integer) threadInstanceMap.get(ThreadPerformanceProperty.THREADSTATE)).intValue();
-                int threadWaitReason = ((Integer) threadInstanceMap.get(ThreadPerformanceProperty.THREADWAITREASON))
-                        .intValue();
-                // Start address is pointer sized when fetched from registry, so this could be
-                // either Integer (uint32) or Long depending on OS bitness
-                Object addr = threadInstanceMap.get(ThreadPerformanceProperty.STARTADDRESS);
-                long startAddr = addr.getClass().equals(Long.class) ? (Long) addr
-                        : Integer.toUnsignedLong((Integer) addr);
-                long contextSwitches = Integer.toUnsignedLong(
-                        (Integer) threadInstanceMap.get(ThreadPerformanceProperty.CONTEXTSWITCHESPERSEC));
-                threadMap.put(
-                        tid,
-                        new PerfCounterBlock(name, tid, pid, now - upTime, user, kernel, priority, threadState,
-                                threadWaitReason, startAddr, contextSwitches));
-            }
-        }
-        return threadMap;
-    }
-
-    /**
      * Query PerfMon for thread performance counters
      *
      * @param pids An optional collection of process IDs to filter the list to. May be null for no filtering.
@@ -187,9 +131,63 @@ public class ThreadPerformanceData {
     }
 
     /**
-     * Class to encapsulate data from the registry performance counter block
+     * Query the registry for thread performance counters
      *
-     * @author Kimi Liu
+     * @param pids An optional collection of thread IDs to filter the list to. May be null for no filtering.
+     * @return A map with Thread ID as the key and a {@link PerfCounterBlock} object populated with performance counter
+     *         information if successful, or null otherwise.
+     */
+    public static Map<Integer, PerfCounterBlock> buildThreadMapFromRegistry(Collection<Integer> pids) {
+        // Grab the data from the registry.
+        Triplet<List<Map<ThreadPerformanceProperty, Object>>, Long, Long> threadData = HkeyPerformanceDataKit
+                .readPerfDataFromRegistry(THREAD, ThreadPerformanceProperty.class);
+        if (threadData == null) {
+            return null;
+        }
+        List<Map<ThreadPerformanceProperty, Object>> threadInstanceMaps = threadData.getLeft();
+        long perfTime100nSec = threadData.getMiddle(); // 1601
+        long now = threadData.getRight(); // 1970 epoch
+
+        // Create a map and fill it
+        Map<Integer, PerfCounterBlock> threadMap = new HashMap<>();
+        // Iterate instances.
+        for (Map<ThreadPerformanceProperty, Object> threadInstanceMap : threadInstanceMaps) {
+            Integer pid = ((Integer) threadInstanceMap.get(ThreadPerformanceProperty.IDPROCESS)).intValue();
+            int tid = ((Integer) threadInstanceMap.get(ThreadPerformanceProperty.IDTHREAD)).intValue();
+            // Skip synthetic or idle rows that have no backing thread.
+            if (tid != 0 && (pids == null || pids.contains(pid)) && pid > 0) {
+                String name = (String) threadInstanceMap.get(ThreadPerformanceProperty.NAME);
+                long upTime = (perfTime100nSec - (Long) threadInstanceMap.get(ThreadPerformanceProperty.ELAPSEDTIME))
+                        / 10_000L;
+                if (upTime < 1) {
+                    upTime = 1;
+                }
+                long user = ((Long) threadInstanceMap.get(ThreadPerformanceProperty.PERCENTUSERTIME)).longValue()
+                        / 10_000L;
+                long kernel = ((Long) threadInstanceMap.get(ThreadPerformanceProperty.PERCENTPRIVILEGEDTIME))
+                        .longValue() / 10_000L;
+                int priority = ((Integer) threadInstanceMap.get(ThreadPerformanceProperty.PRIORITYCURRENT)).intValue();
+                int threadState = ((Integer) threadInstanceMap.get(ThreadPerformanceProperty.THREADSTATE)).intValue();
+                int threadWaitReason = ((Integer) threadInstanceMap.get(ThreadPerformanceProperty.THREADWAITREASON))
+                        .intValue();
+                // Start address is pointer sized when fetched from registry, so this could be
+                // either Integer (uint32) or Long depending on OS bitness
+                Object addr = threadInstanceMap.get(ThreadPerformanceProperty.STARTADDRESS);
+                long startAddr = addr.getClass().equals(Long.class) ? (Long) addr
+                        : Integer.toUnsignedLong((Integer) addr);
+                long contextSwitches = Integer.toUnsignedLong(
+                        (Integer) threadInstanceMap.get(ThreadPerformanceProperty.CONTEXTSWITCHESPERSEC));
+                threadMap.put(
+                        tid,
+                        new PerfCounterBlock(name, tid, pid, now - upTime, user, kernel, priority, threadState,
+                                threadWaitReason, startAddr, contextSwitches));
+            }
+        }
+        return threadMap;
+    }
+
+    /**
+     * Class to encapsulate data from the registry performance counter block
      */
     @Immutable
     public static class PerfCounterBlock {
@@ -281,48 +279,12 @@ public class ThreadPerformanceData {
         }
 
         /**
-         * Returns the thread name.
+         * Returns the context switches.
          *
-         * @return the name
+         * @return the contextSwitches
          */
-        public String getName() {
-            return name;
-        }
-
-        /**
-         * Returns the thread identifier.
-         *
-         * @return the threadID
-         */
-        public int getThreadID() {
-            return threadID;
-        }
-
-        /**
-         * Returns the owning process identifier.
-         *
-         * @return the owningProcessID
-         */
-        public int getOwningProcessID() {
-            return owningProcessID;
-        }
-
-        /**
-         * Returns the thread start time.
-         *
-         * @return the startTime
-         */
-        public long getStartTime() {
-            return startTime;
-        }
-
-        /**
-         * Returns the user time.
-         *
-         * @return the userTime
-         */
-        public long getUserTime() {
-            return userTime;
+        public long getContextSwitches() {
+            return contextSwitches;
         }
 
         /**
@@ -335,12 +297,57 @@ public class ThreadPerformanceData {
         }
 
         /**
+         * Returns the thread name.
+         *
+         * @return the name
+         */
+        public String getName() {
+            return name;
+        }
+
+        /**
+         * Returns the owning process identifier.
+         *
+         * @return the owningProcessID
+         */
+        public int getOwningProcessID() {
+            return owningProcessID;
+        }
+
+        /**
          * Returns the priority.
          *
          * @return the priority
          */
         public int getPriority() {
             return priority;
+        }
+
+        /**
+         * Returns the start memory address.
+         *
+         * @return the startMemoryAddress
+         */
+        public long getStartAddress() {
+            return startAddress;
+        }
+
+        /**
+         * Returns the thread start time.
+         *
+         * @return the startTime
+         */
+        public long getStartTime() {
+            return startTime;
+        }
+
+        /**
+         * Returns the thread identifier.
+         *
+         * @return the threadID
+         */
+        public int getThreadID() {
+            return threadID;
         }
 
         /**
@@ -362,21 +369,12 @@ public class ThreadPerformanceData {
         }
 
         /**
-         * Returns the start memory address.
+         * Returns the user time.
          *
-         * @return the startMemoryAddress
+         * @return the userTime
          */
-        public long getStartAddress() {
-            return startAddress;
-        }
-
-        /**
-         * Returns the context switches.
-         *
-         * @return the contextSwitches
-         */
-        public long getContextSwitches() {
-            return contextSwitches;
+        public long getUserTime() {
+            return userTime;
         }
 
     }

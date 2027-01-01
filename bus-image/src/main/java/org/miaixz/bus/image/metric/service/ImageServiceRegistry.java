@@ -22,9 +22,9 @@ package org.miaixz.bus.image.metric.service;
 import java.io.IOException;
 import java.util.HashMap;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.image.Dimse;
 import org.miaixz.bus.image.Status;
 import org.miaixz.bus.image.Tag;
@@ -59,6 +59,45 @@ public class ImageServiceRegistry implements DimseRQHandler {
      */
     public ImageServiceRegistry() {
         // No initialization required.
+    }
+
+    /**
+     * Notifies registered DIMSE handlers when the association closes.
+     *
+     * @param as closed DICOM association
+     */
+    @Override
+    public void onClose(Association as) {
+        for (DimseRQHandler service : services.values())
+            service.onClose(as);
+    }
+
+    /**
+     * Dispatches a DIMSE request and writes the original protocol error if the service rejects it.
+     *
+     * @param as    association that received the request
+     * @param pc    presentation context negotiated for the request
+     * @param dimse DIMSE request command
+     * @param cmd   request command attributes
+     * @param data  request data stream, when the command carries a data set
+     * @throws IOException if the selected service cannot read or process the request stream
+     */
+    @Override
+    public void onDimseRQ(Association as, PresentationContext pc, Dimse dimse, Attributes cmd, PDVInputStream data)
+            throws IOException {
+        try {
+            lookupService(as, dimse, cmd).onDimseRQ(as, pc, dimse, cmd, data);
+        } catch (ImageServiceException e) {
+            FAILURES.failed(Errors.Type.EXECUTION_FAILURE, e);
+            Logger.info(
+                    false,
+                    "Image",
+                    "{}: processing {} failed. Caused by:\t",
+                    as,
+                    dimse.toString(cmd, pc.getPCID(), pc.getTransferSyntax()),
+                    e);
+            rspForDimseRQException(as, pc, dimse, cmd, e);
+        }
     }
 
     /**
@@ -101,53 +140,6 @@ public class ImageServiceRegistry implements DimseRQHandler {
     }
 
     /**
-     * Dispatches a DIMSE request and writes the original protocol error if the service rejects it.
-     *
-     * @param as    association that received the request
-     * @param pc    presentation context negotiated for the request
-     * @param dimse DIMSE request command
-     * @param cmd   request command attributes
-     * @param data  request data stream, when the command carries a data set
-     * @throws IOException if the selected service cannot read or process the request stream
-     */
-    @Override
-    public void onDimseRQ(Association as, PresentationContext pc, Dimse dimse, Attributes cmd, PDVInputStream data)
-            throws IOException {
-        try {
-            lookupService(as, dimse, cmd).onDimseRQ(as, pc, dimse, cmd, data);
-        } catch (ImageServiceException e) {
-            FAILURES.failed(ErrorType.EXECUTION_FAILURE, e);
-            Logger.info(
-                    false,
-                    "Image",
-                    "{}: processing {} failed. Caused by:\t",
-                    as,
-                    dimse.toString(cmd, pc.getPCID(), pc.getTransferSyntax()),
-                    e);
-            rspForDimseRQException(as, pc, dimse, cmd, e);
-        }
-    }
-
-    /**
-     * Constructs and attempts to write the DIMSE failure response for the original request.
-     *
-     * @param as    association that received the request
-     * @param pc    presentation context negotiated for the request
-     * @param dimse DIMSE request command
-     * @param cmd   request command attributes
-     * @param e     failure carrying the original protocol status and optional data set
-     */
-    private void rspForDimseRQException(
-            Association as,
-            PresentationContext pc,
-            Dimse dimse,
-            Attributes cmd,
-            ImageServiceException e) {
-        Attributes rsp = e.mkRSP(dimse.commandFieldOfRSP(), cmd.getInt(Tag.MessageID, 0));
-        as.tryWriteDimseRSP(pc, rsp, e.getDataset());
-    }
-
-    /**
      * Selects a handler by SOP Class UID and applies negotiated C-STORE fallback rules.
      *
      * @param as    association that received the request
@@ -185,14 +177,22 @@ public class ImageServiceRegistry implements DimseRQHandler {
     }
 
     /**
-     * Notifies registered DIMSE handlers when the association closes.
+     * Constructs and attempts to write the DIMSE failure response for the original request.
      *
-     * @param as closed DICOM association
+     * @param as    association that received the request
+     * @param pc    presentation context negotiated for the request
+     * @param dimse DIMSE request command
+     * @param cmd   request command attributes
+     * @param e     failure carrying the original protocol status and optional data set
      */
-    @Override
-    public void onClose(Association as) {
-        for (DimseRQHandler service : services.values())
-            service.onClose(as);
+    private void rspForDimseRQException(
+            Association as,
+            PresentationContext pc,
+            Dimse dimse,
+            Attributes cmd,
+            ImageServiceException e) {
+        Attributes rsp = e.mkRSP(dimse.commandFieldOfRSP(), cmd.getInt(Tag.MessageID, 0));
+        as.tryWriteDimseRSP(pc, rsp, e.getDataset());
     }
 
 }

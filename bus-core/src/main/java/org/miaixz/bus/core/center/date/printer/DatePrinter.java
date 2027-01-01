@@ -30,6 +30,13 @@ import java.util.TimeZone;
 public interface DatePrinter {
 
     /**
+     * Gets the locale information.
+     *
+     * @return The {@link Locale} object.
+     */
+    Locale getLocale();
+
+    /**
      * Gets the pattern for date formatting or conversion.
      *
      * @return The format string compatible with {@link java.text.SimpleDateFormat}.
@@ -42,12 +49,5 @@ public interface DatePrinter {
      * @return The {@link TimeZone} object.
      */
     TimeZone getTimeZone();
-
-    /**
-     * Gets the locale information.
-     *
-     * @return The {@link Locale} object.
-     */
-    Locale getLocale();
 
 }

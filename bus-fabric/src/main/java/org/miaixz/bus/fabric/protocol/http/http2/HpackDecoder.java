@@ -211,31 +211,394 @@ final class HpackDecoder {
     }
 
     /**
-     * Calculates entry size.
+     * Decodes headers from a core buffer.
      *
-     * @param header header field whose HPACK entry size is requested
-     * @return HPACK entry size in bytes, including the fixed overhead
+     * @param source buffer containing an HPACK header block; consumed during decoding
+     * @return immutable decoded HTTP/2 header list
      */
-    private static int size(final Http2Header header) {
-        return header.hpackSize();
+    public List<Http2Header> decode(final Buffer source) {
+        final Buffer checkedSource = Assert
+                .notNull(source, () -> new ValidateException("HPACK source must not be null"));
+        if (checkedSource.size() > maxHeaderBlockBytes) {
+            throw new ProtocolException("HPACK header block exceeds max size");
+        }
+        final ArrayList<Http2Header> headers = new ArrayList<>();
+        int headerListBytes = 0;
+        boolean fieldsStarted = false;
+        int sizeUpdates = 0;
+        while (checkedSource.size() > Normal._0) {
+            final int first = checkedSource.getByte(Normal._0) & Builder.UNSIGNED_BYTE_MASK;
+            if ((first & Normal._128) != 0) {
+                headerListBytes = addHeader(headers, headerListBytes, indexed(checkedSource));
+                fieldsStarted = true;
+            } else if ((first & Normal._64) != 0) {
+                final Http2Header header = literal(checkedSource, Normal._6);
+                headerListBytes = addHeader(headers, headerListBytes, header);
+                insert(header);
+                fieldsStarted = true;
+            } else if ((first & Normal._32) != 0) {
+                if (fieldsStarted || ++sizeUpdates > Normal._2) {
+                    throw new ProtocolException("HPACK table size update must precede header fields");
+                }
+                final int size = readInteger(checkedSource, Normal._5);
+                updateTableSize(size);
+            } else {
+                headerListBytes = addHeader(headers, headerListBytes, literal(checkedSource, Normal._4));
+                fieldsStarted = true;
+            }
+        }
+        validatePseudoOrder(headers);
+        return List.copyOf(headers);
     }
 
     /**
-     * Writes an HPACK string using Huffman coding only when it shortens the value.
+     * Encodes headers.
      *
-     * @param output HPACK destination writer
-     * @param value  text to encode as UTF-8
+     * @param headers ordered HTTP/2 header fields to encode
+     * @return buffer containing the encoded HPACK header block
      */
-    private static void writeString(final ByteWriter output, final String value) {
-        final byte[] bytes = value.getBytes(Charset.UTF_8);
-        final int huffmanLength = huffmanLength(bytes);
-        if (huffmanLength < bytes.length) {
-            writeInteger(output, huffmanLength, Normal._128, Normal._7);
-            writeHuffman(output, bytes);
-        } else {
-            writeInteger(output, bytes.length, Normal._0, Normal._7);
-            output.write(bytes);
+    public Buffer encodeBuffer(final List<Http2Header> headers) {
+        final List<Http2Header> checkedHeaders = Assert
+                .notNull(headers, () -> new ValidateException("HTTP/2 headers must not contain null values"));
+        if (checkedHeaders.size() > maxHeaderCount) {
+            throw new ProtocolException("HPACK header field count exceeds maximum");
         }
+        int headerListBytes = 0;
+        for (final Http2Header header : checkedHeaders) {
+            final Http2Header checkedHeader = Assert
+                    .notNull(header, () -> new ValidateException("HTTP/2 headers must not contain null values"));
+            headerListBytes = enforceHeaderBudget(headerListBytes, checkedHeader);
+        }
+        validatePseudoOrder(checkedHeaders);
+        final ByteWriter output = writer.reset(Math.max(Normal._32, checkedHeaders.size() << Normal._4));
+        for (final Http2Header header : checkedHeaders) {
+            final int exact = exactIndex(header);
+            if (exact > Normal._0 && !header.sensitive()) {
+                writeInteger(output, exact, Normal._128, Normal._7);
+                continue;
+            }
+            final int name = nameIndex(header.name());
+            final boolean sensitive = header.sensitive();
+            if (name > Normal._0) {
+                writeInteger(output, name, sensitive ? Normal._16 : Normal._64, sensitive ? Normal._4 : Normal._6);
+                writeString(output, header.value());
+            } else {
+                writeInteger(output, Normal._0, sensitive ? Normal._16 : Normal._64, sensitive ? Normal._4 : Normal._6);
+                writeString(output, header.name());
+                writeString(output, header.value());
+            }
+            if (!sensitive) {
+                insert(header);
+            }
+        }
+        return output.buffer();
+    }
+
+    /**
+     * Sets maximum compressed header block bytes.
+     *
+     * @param size maximum bytes
+     */
+    public void maxHeaderBlockBytes(final int size) {
+        if (size <= Normal._0) {
+            throw new ValidateException("HPACK max header block bytes must be positive");
+        }
+        this.maxHeaderBlockBytes = size;
+    }
+
+    /**
+     * Sets the maximum number of decoded fields in one block.
+     *
+     * @param count maximum decoded header fields per block
+     */
+    public void maxHeaderCount(final int count) {
+        if (count <= Normal._0 || count > 256) {
+            throw new ValidateException("HPACK max header count must be between 1 and 256");
+        }
+        this.maxHeaderCount = count;
+    }
+
+    /**
+     * Sets maximum bytes for one decoded header name or value.
+     *
+     * @param size maximum bytes
+     */
+    public void maxHeaderFieldBytes(final int size) {
+        if (size <= Normal._0) {
+            throw new ValidateException("HPACK max header field bytes must be positive");
+        }
+        this.maxHeaderFieldBytes = size;
+    }
+
+    /**
+     * Sets maximum decompressed header list bytes.
+     *
+     * @param size maximum bytes
+     */
+    public void maxHeaderListSize(final int size) {
+        if (size < Normal._0) {
+            throw new ValidateException("HPACK max header list size must be non-negative");
+        }
+        this.maxHeaderListSize = size;
+    }
+
+    /**
+     * Returns maximum decompressed header list bytes.
+     *
+     * @return max header list size
+     */
+    public int maxHeaderListSize() {
+        return maxHeaderListSize;
+    }
+
+    /**
+     * Sets the maximum dynamic table size accepted from peer updates.
+     *
+     * @param size maximum peer-advertised dynamic-table capacity in bytes
+     */
+    public void maxTableSize(final int size) {
+        if (size < Normal._0 || size > Builder.BYTES_64_KIB) {
+            throw new ValidateException("HPACK maximum table size must be between 0 and " + Builder.BYTES_64_KIB);
+        }
+        this.maxTableSize = size;
+        if (tableSize > size) {
+            tableSize = size;
+            evict();
+        }
+    }
+
+    /**
+     * Returns the maximum dynamic table size.
+     *
+     * @return maximum accepted dynamic-table capacity in bytes
+     */
+    public int maxTableSize() {
+        return maxTableSize;
+    }
+
+    /**
+     * Resets codec state.
+     */
+    public void reset() {
+        clearDynamicTable();
+        tableSize = Normal._4096;
+        maxTableSize = Normal._4096;
+        maxHeaderBlockBytes = Builder.BYTES_64_KIB;
+        maxHeaderListSize = Builder.BYTES_64_KIB;
+        maxHeaderFieldBytes = Normal._16384;
+        maxHeaderCount = 256;
+    }
+
+    /**
+     * Sets the dynamic table size.
+     *
+     * @param size effective dynamic-table capacity in bytes
+     */
+    public void tableSize(final int size) {
+        if (size < Normal._0 || size > maxTableSize) {
+            throw new ValidateException("HPACK table size must be between 0 and " + maxTableSize);
+        }
+        this.tableSize = size;
+        evict();
+    }
+
+    /**
+     * Returns the dynamic table size.
+     *
+     * @return effective dynamic-table capacity in bytes
+     */
+    public int tableSize() {
+        return tableSize;
+    }
+
+    /**
+     * Returns current dynamic table entry count.
+     *
+     * @return dynamic table entry count
+     */
+    int dynamicTableLength() {
+        return dynamicTable.size();
+    }
+
+    /**
+     * Returns current dynamic table bytes.
+     *
+     * @return dynamic table bytes
+     */
+    int tableBytes() {
+        return tableBytes;
+    }
+
+    /**
+     * Adds a decoded header and enforces decompressed header-list budgets.
+     *
+     * @param headers         decoded headers
+     * @param headerListBytes current header list bytes
+     * @param header          new header
+     * @return updated header list bytes
+     */
+    private int addHeader(final List<Http2Header> headers, final int headerListBytes, final Http2Header header) {
+        final int next = enforceHeaderBudget(headerListBytes, header);
+        if (headers.size() >= maxHeaderCount) {
+            throw new ProtocolException("HPACK header field count exceeds maximum");
+        }
+        headers.add(header);
+        return next;
+    }
+
+    /**
+     * Clears all dynamic table storage and lookup sidecars.
+     */
+    private void clearDynamicTable() {
+        dynamicTable.clear();
+        dynamicSequences.clear();
+        dynamicExactIndex.clear();
+        dynamicNameIndex.clear();
+        tableBytes = Normal._0;
+    }
+
+    /**
+     * Decodes an HPACK Huffman string with a decoded-byte budget.
+     *
+     * @param bytes    encoded bytes
+     * @param maxBytes decoded byte budget
+     * @return decoded bytes
+     */
+    private static byte[] decodeHuffman(final ByteString bytes, final int maxBytes) {
+        final ByteArrayOutputStream output = new ByteArrayOutputStream(Math.min(bytes.size(), maxBytes));
+        HuffmanNode node = HUFFMAN_ROOT;
+        int residualBits = Normal._0;
+        int residualValue = Normal._0;
+        for (int byteIndex = Normal._0; byteIndex < bytes.size(); byteIndex++) {
+            final byte current = bytes.getByte(byteIndex);
+            final int value = current & Builder.UNSIGNED_BYTE_MASK;
+            for (int bitIndex = Normal._7; bitIndex >= Normal._0; bitIndex--) {
+                final int bit = (value >>> bitIndex) & Normal._1;
+                node = bit == Normal._0 ? node.zero : node.one;
+                if (node == null) {
+                    throw new ProtocolException("Invalid HPACK Huffman code");
+                }
+                residualBits++;
+                residualValue = (residualValue << 1) | bit;
+                if (node.symbol >= Normal._0) {
+                    if (output.size() >= maxBytes) {
+                        throw new ProtocolException("HPACK Huffman string exceeds max size");
+                    }
+                    output.write(node.symbol);
+                    node = HUFFMAN_ROOT;
+                    residualBits = Normal._0;
+                    residualValue = Normal._0;
+                } else if (residualBits > Normal._30) {
+                    throw new ProtocolException("Invalid HPACK Huffman EOS");
+                }
+            }
+        }
+        if (node != HUFFMAN_ROOT) {
+            if (residualBits > Normal._7 || residualValue != (Normal._1 << residualBits) - Normal._1) {
+                throw new ProtocolException("Invalid HPACK Huffman padding");
+            }
+        }
+        return output.toByteArray();
+    }
+
+    /**
+     * Converts an insertion sequence to the current HPACK dynamic index.
+     *
+     * @param sequence dynamic-table insertion sequence, or {@code null}
+     * @return current HPACK index, or zero when the entry is absent
+     */
+    private int dynamicIndex(final Long sequence) {
+        if (sequence == null) {
+            return Normal._0;
+        }
+        final long offset = dynamicSequence - sequence;
+        if (offset < Normal._0 || offset >= dynamicTable.size()) {
+            return Normal._0;
+        }
+        return STATIC_NAMES.length + (int) offset + Normal._1;
+    }
+
+    /**
+     * Finds an exact empty-value static index.
+     *
+     * @param name  header name to locate in the static table
+     * @param value candidate value, which must be empty
+     * @return one-based empty-value static-table index, or zero when absent
+     */
+    private static int emptyStaticIndex(final String name, final String value) {
+        if (!value.isEmpty()) {
+            return Normal._0;
+        }
+        final Integer index = STATIC_NAME_INDEX.get(name);
+        return index != null && STATIC_VALUES[index - Normal._1].isEmpty() ? index : Normal._0;
+    }
+
+    /**
+     * Enforces decompressed header-list budgets.
+     *
+     * @param headerListBytes current header list bytes
+     * @param header          header whose HPACK field size is added
+     * @return updated header list bytes
+     */
+    private int enforceHeaderBudget(final int headerListBytes, final Http2Header header) {
+        final int nameBytes = utf8Length(header.name());
+        final int valueBytes = utf8Length(header.value());
+        if (nameBytes > maxHeaderFieldBytes || valueBytes > maxHeaderFieldBytes) {
+            throw new ProtocolException("HPACK header field exceeds max size");
+        }
+        final int fieldBytes = safeAdd(safeAdd(nameBytes, valueBytes), Normal._32);
+        final int next = safeAdd(headerListBytes, fieldBytes);
+        if (next > maxHeaderListSize) {
+            throw new ProtocolException("HPACK header list exceeds max size");
+        }
+        return next;
+    }
+
+    /**
+     * Evicts dynamic entries to fit the configured size.
+     */
+    private void evict() {
+        while (tableBytes > tableSize && !dynamicTable.isEmpty()) {
+            final Http2Header removed = dynamicTable.remove(dynamicTable.size() - Normal._1);
+            final long removedSequence = dynamicSequences.remove(dynamicSequences.size() - Normal._1);
+            dynamicExactIndex.remove(removed, removedSequence);
+            dynamicNameIndex.remove(removed.name(), removedSequence);
+            tableBytes -= size(removed);
+        }
+    }
+
+    /**
+     * Finds an exact table index.
+     *
+     * @param header header field to locate by exact name and value
+     * @return one-based HPACK table index, or zero when absent
+     */
+    private int exactIndex(final Http2Header header) {
+        final int exact = staticExactIndex(header.name(), header.value());
+        if (exact > Normal._0) {
+            return exact;
+        }
+        return dynamicIndex(dynamicExactIndex.get(header));
+    }
+
+    /**
+     * Returns an indexed header.
+     *
+     * @param index one-based HPACK static or dynamic table index
+     * @return header field stored at the index
+     */
+    private Http2Header header(final int index) {
+        if (index <= Normal._0) {
+            throw new ProtocolException("HPACK index must be positive");
+        }
+        if (index <= STATIC_NAMES.length) {
+            return Http2Header.of(STATIC_NAMES[index - Normal._1], STATIC_VALUES[index - Normal._1]);
+        }
+        final int dynamic = index - STATIC_NAMES.length - Normal._1;
+        if (dynamic < Normal._0 || dynamic >= dynamicTable.size()) {
+            throw new ProtocolException("HPACK index is out of range");
+        }
+        return dynamicTable.get(dynamic);
     }
 
     /**
@@ -254,28 +617,166 @@ final class HpackDecoder {
     }
 
     /**
-     * Writes an RFC 7541 Huffman sequence with EOS-prefix padding.
+     * Builds the HPACK Huffman decoding tree.
      *
-     * @param output encoded destination
-     * @param bytes  uncompressed UTF-8 bytes
+     * @return root node
      */
-    private static void writeHuffman(final ByteWriter output, final byte[] bytes) {
-        long pending = Normal._0;
-        int pendingBits = Normal._0;
-        for (final byte value : bytes) {
-            final int symbol = value & Builder.UNSIGNED_BYTE_MASK;
+    private static HuffmanNode huffmanRoot() {
+        final HuffmanNode root = new HuffmanNode();
+        for (int symbol = Normal._0; symbol < HUFFMAN_CODES.length; symbol++) {
+            HuffmanNode node = root;
+            final int code = HUFFMAN_CODES[symbol];
             final int length = HUFFMAN_LENGTHS[symbol];
-            pending = (pending << length) | (HUFFMAN_CODES[symbol] & Builder.UNSIGNED_INT_MASK);
-            pendingBits += length;
-            while (pendingBits >= Normal._8) {
-                pendingBits -= Normal._8;
-                output.write((int) (pending >>> pendingBits));
-                pending &= pendingBits == Normal._0 ? Normal._0 : (1L << pendingBits) - Normal._1;
+            for (int bit = length - Normal._1; bit >= Normal._0; bit--) {
+                if (node.symbol >= Normal._0) {
+                    throw new IllegalStateException("Invalid HPACK Huffman prefix table");
+                }
+                if (((code >>> bit) & Normal._1) == Normal._0) {
+                    if (node.zero == null) {
+                        node.zero = new HuffmanNode();
+                    }
+                    node = node.zero;
+                } else {
+                    if (node.one == null) {
+                        node.one = new HuffmanNode();
+                    }
+                    node = node.one;
+                }
+            }
+            if (node.symbol >= Normal._0 || node.zero != null || node.one != null) {
+                throw new IllegalStateException("Invalid HPACK Huffman table");
+            }
+            node.symbol = symbol;
+        }
+        return root;
+    }
+
+    /**
+     * Decodes an indexed header.
+     *
+     * @param input HPACK input positioned at an indexed representation
+     * @return header resolved from the static or dynamic table
+     */
+    private Http2Header indexed(final Buffer input) {
+        return header(readInteger(input, Normal._7));
+    }
+
+    /**
+     * Inserts a dynamic table entry.
+     *
+     * @param header non-sensitive header field to add as the newest entry
+     */
+    private void insert(final Http2Header header) {
+        final int size = size(header);
+        if (size > tableSize) {
+            clearDynamicTable();
+            return;
+        }
+        final long sequence = ++dynamicSequence;
+        dynamicTable.add(Normal._0, header);
+        dynamicSequences.add(Normal._0, sequence);
+        dynamicExactIndex.put(header, sequence);
+        dynamicNameIndex.put(header.name(), sequence);
+        tableBytes += size;
+        evict();
+    }
+
+    /**
+     * Decodes a literal header.
+     *
+     * @param input      HPACK input positioned at a literal representation
+     * @param prefixBits number of low-order bits carrying the name index prefix
+     * @return decoded literal header field
+     */
+    private Http2Header literal(final Buffer input, final int prefixBits) {
+        final int index = readInteger(input, prefixBits);
+        final String name = index == Normal._0 ? readString(input, maxHeaderFieldBytes) : name(index);
+        final String value = readString(input, maxHeaderFieldBytes);
+        return Http2Header.of(name, value);
+    }
+
+    /**
+     * Returns an indexed name.
+     *
+     * @param index one-based HPACK static or dynamic table index
+     * @return header name stored at the index
+     */
+    private String name(final int index) {
+        if (index <= Normal._0) {
+            throw new ProtocolException("HPACK name index must be positive");
+        }
+        if (index <= STATIC_NAMES.length) {
+            return STATIC_NAMES[index - Normal._1];
+        }
+        final int dynamic = index - STATIC_NAMES.length - Normal._1;
+        if (dynamic < Normal._0 || dynamic >= dynamicTable.size()) {
+            throw new ProtocolException("HPACK name index is out of range");
+        }
+        return dynamicTable.get(dynamic).name();
+    }
+
+    /**
+     * Finds a name table index.
+     *
+     * @param name header name to locate
+     * @return one-based HPACK table index, or zero when absent
+     */
+    private int nameIndex(final String name) {
+        final Integer index = STATIC_NAME_INDEX.get(name);
+        if (index != null) {
+            return index;
+        }
+        return dynamicIndex(dynamicNameIndex.get(name));
+    }
+
+    /**
+     * Reads a fixed number of bytes from a core buffer.
+     *
+     * @param input  source buffer consumed by the read
+     * @param length exact number of bytes to read
+     * @return byte string containing the requested bytes
+     */
+    private static ByteString readByteString(final Buffer input, final int length) {
+        try {
+            return input.readByteString(length);
+        } catch (final EOFException e) {
+            throw new ProtocolException("Truncated HPACK bytes", e);
+        }
+    }
+
+    /**
+     * Reads an HPACK integer.
+     *
+     * @param input      HPACK input positioned at the integer's first byte
+     * @param prefixBits number of low-order integer bits in the first byte
+     * @return decoded non-negative HPACK integer
+     */
+    private static int readInteger(final Buffer input, final int prefixBits) {
+        if (input.size() == Normal._0) {
+            throw new ProtocolException("Truncated HPACK integer");
+        }
+        final int first = input.readByte() & Builder.UNSIGNED_BYTE_MASK;
+        final int maxPrefix = (Normal._1 << prefixBits) - Normal._1;
+        long value = first & maxPrefix;
+        if (value < maxPrefix) {
+            return (int) value;
+        }
+        int shift = Normal._0;
+        while (input.size() > Normal._0) {
+            final int next = input.readByte() & Builder.UNSIGNED_BYTE_MASK;
+            value += (long) (next & Builder.UNSIGNED_7_BIT_MASK) << shift;
+            if (value > Integer.MAX_VALUE) {
+                throw new ProtocolException("HPACK integer overflow");
+            }
+            if ((next & Normal._128) == Normal._0) {
+                return (int) value;
+            }
+            shift += Normal._7;
+            if (shift > Normal._28) {
+                throw new ProtocolException("HPACK integer overflow");
             }
         }
-        if (pendingBits != Normal._0) {
-            output.write((int) ((pending << (Normal._8 - pendingBits)) | (0xff >>> pendingBits)));
-        }
+        throw new ProtocolException("Truncated HPACK integer continuation");
     }
 
     /**
@@ -320,111 +821,13 @@ final class HpackDecoder {
     }
 
     /**
-     * Writes an HPACK integer.
+     * Calculates entry size.
      *
-     * @param output     HPACK destination writer
-     * @param value      non-negative integer to encode
-     * @param prefixMask representation bits placed above the integer prefix
-     * @param prefixBits number of low-order bits available in the first byte
+     * @param header header field whose HPACK entry size is requested
+     * @return HPACK entry size in bytes, including the fixed overhead
      */
-    private static void writeInteger(
-            final ByteWriter output,
-            final int value,
-            final int prefixMask,
-            final int prefixBits) {
-        final int maxPrefix = (Normal._1 << prefixBits) - Normal._1;
-        if (value < maxPrefix) {
-            output.write(prefixMask | value);
-            return;
-        }
-        output.write(prefixMask | maxPrefix);
-        int remaining = value - maxPrefix;
-        while (remaining >= Normal._128) {
-            output.write((remaining & Builder.UNSIGNED_7_BIT_MASK) | Normal._128);
-            remaining >>>= Normal._7;
-        }
-        output.write(remaining);
-    }
-
-    /**
-     * Reads an HPACK integer.
-     *
-     * @param input      HPACK input positioned at the integer's first byte
-     * @param prefixBits number of low-order integer bits in the first byte
-     * @return decoded non-negative HPACK integer
-     */
-    private static int readInteger(final Buffer input, final int prefixBits) {
-        if (input.size() == Normal._0) {
-            throw new ProtocolException("Truncated HPACK integer");
-        }
-        final int first = input.readByte() & Builder.UNSIGNED_BYTE_MASK;
-        final int maxPrefix = (Normal._1 << prefixBits) - Normal._1;
-        long value = first & maxPrefix;
-        if (value < maxPrefix) {
-            return (int) value;
-        }
-        int shift = Normal._0;
-        while (input.size() > Normal._0) {
-            final int next = input.readByte() & Builder.UNSIGNED_BYTE_MASK;
-            value += (long) (next & Builder.UNSIGNED_7_BIT_MASK) << shift;
-            if (value > Integer.MAX_VALUE) {
-                throw new ProtocolException("HPACK integer overflow");
-            }
-            if ((next & Normal._128) == Normal._0) {
-                return (int) value;
-            }
-            shift += Normal._7;
-            if (shift > Normal._28) {
-                throw new ProtocolException("HPACK integer overflow");
-            }
-        }
-        throw new ProtocolException("Truncated HPACK integer continuation");
-    }
-
-    /**
-     * Reads a fixed number of bytes from a core buffer.
-     *
-     * @param input  source buffer consumed by the read
-     * @param length exact number of bytes to read
-     * @return byte string containing the requested bytes
-     */
-    private static ByteString readByteString(final Buffer input, final int length) {
-        try {
-            return input.readByteString(length);
-        } catch (final EOFException e) {
-            throw new ProtocolException("Truncated HPACK bytes", e);
-        }
-    }
-
-    /**
-     * Validates pseudo-header order.
-     *
-     * @param headers decoded or pending header fields in wire order
-     */
-    private static void validatePseudoOrder(final List<Http2Header> headers) {
-        boolean regular = false;
-        for (final Http2Header header : headers) {
-            if (header.pseudo()) {
-                if (regular) {
-                    throw new ProtocolException("HTTP/2 pseudo headers must precede regular headers");
-                }
-            } else {
-                regular = true;
-            }
-        }
-    }
-
-    /**
-     * Builds the static name index map.
-     *
-     * @return name index map
-     */
-    private static Map<String, Integer> staticNameIndex() {
-        final HashMap<String, Integer> indexes = new HashMap<>(STATIC_NAMES.length << Normal._1);
-        for (int i = Normal._0; i < STATIC_NAMES.length; i++) {
-            indexes.putIfAbsent(STATIC_NAMES[i], i + Normal._1);
-        }
-        return Map.copyOf(indexes);
+    private static int size(final Http2Header header) {
+        return header.hpackSize();
     }
 
     /**
@@ -489,18 +892,29 @@ final class HpackDecoder {
     }
 
     /**
-     * Finds an exact empty-value static index.
+     * Builds the static name index map.
      *
-     * @param name  header name to locate in the static table
-     * @param value candidate value, which must be empty
-     * @return one-based empty-value static-table index, or zero when absent
+     * @return name index map
      */
-    private static int emptyStaticIndex(final String name, final String value) {
-        if (!value.isEmpty()) {
-            return Normal._0;
+    private static Map<String, Integer> staticNameIndex() {
+        final HashMap<String, Integer> indexes = new HashMap<>(STATIC_NAMES.length << Normal._1);
+        for (int i = Normal._0; i < STATIC_NAMES.length; i++) {
+            indexes.putIfAbsent(STATIC_NAMES[i], i + Normal._1);
         }
-        final Integer index = STATIC_NAME_INDEX.get(name);
-        return index != null && STATIC_VALUES[index - Normal._1].isEmpty() ? index : Normal._0;
+        return Map.copyOf(indexes);
+    }
+
+    /**
+     * Applies an HPACK dynamic table size update from a header block.
+     *
+     * @param size requested size
+     */
+    private void updateTableSize(final int size) {
+        try {
+            tableSize(size);
+        } catch (final ValidateException e) {
+            throw new ProtocolException("HPACK table size update exceeds maximum", e);
+        }
     }
 
     /**
@@ -529,505 +943,91 @@ final class HpackDecoder {
     }
 
     /**
-     * Decodes an HPACK Huffman string with a decoded-byte budget.
+     * Validates pseudo-header order.
      *
-     * @param bytes    encoded bytes
-     * @param maxBytes decoded byte budget
-     * @return decoded bytes
+     * @param headers decoded or pending header fields in wire order
      */
-    private static byte[] decodeHuffman(final ByteString bytes, final int maxBytes) {
-        final ByteArrayOutputStream output = new ByteArrayOutputStream(Math.min(bytes.size(), maxBytes));
-        HuffmanNode node = HUFFMAN_ROOT;
-        int residualBits = Normal._0;
-        int residualValue = Normal._0;
-        for (int byteIndex = Normal._0; byteIndex < bytes.size(); byteIndex++) {
-            final byte current = bytes.getByte(byteIndex);
-            final int value = current & Builder.UNSIGNED_BYTE_MASK;
-            for (int bitIndex = Normal._7; bitIndex >= Normal._0; bitIndex--) {
-                final int bit = (value >>> bitIndex) & Normal._1;
-                node = bit == Normal._0 ? node.zero : node.one;
-                if (node == null) {
-                    throw new ProtocolException("Invalid HPACK Huffman code");
+    private static void validatePseudoOrder(final List<Http2Header> headers) {
+        boolean regular = false;
+        for (final Http2Header header : headers) {
+            if (header.pseudo()) {
+                if (regular) {
+                    throw new ProtocolException("HTTP/2 pseudo headers must precede regular headers");
                 }
-                residualBits++;
-                residualValue = (residualValue << 1) | bit;
-                if (node.symbol >= Normal._0) {
-                    if (output.size() >= maxBytes) {
-                        throw new ProtocolException("HPACK Huffman string exceeds max size");
-                    }
-                    output.write(node.symbol);
-                    node = HUFFMAN_ROOT;
-                    residualBits = Normal._0;
-                    residualValue = Normal._0;
-                } else if (residualBits > Normal._30) {
-                    throw new ProtocolException("Invalid HPACK Huffman EOS");
-                }
+            } else {
+                regular = true;
             }
         }
-        if (node != HUFFMAN_ROOT) {
-            if (residualBits > Normal._7 || residualValue != (Normal._1 << residualBits) - Normal._1) {
-                throw new ProtocolException("Invalid HPACK Huffman padding");
-            }
-        }
-        return output.toByteArray();
     }
 
     /**
-     * Builds the HPACK Huffman decoding tree.
+     * Writes an RFC 7541 Huffman sequence with EOS-prefix padding.
      *
-     * @return root node
+     * @param output encoded destination
+     * @param bytes  uncompressed UTF-8 bytes
      */
-    private static HuffmanNode huffmanRoot() {
-        final HuffmanNode root = new HuffmanNode();
-        for (int symbol = Normal._0; symbol < HUFFMAN_CODES.length; symbol++) {
-            HuffmanNode node = root;
-            final int code = HUFFMAN_CODES[symbol];
+    private static void writeHuffman(final ByteWriter output, final byte[] bytes) {
+        long pending = Normal._0;
+        int pendingBits = Normal._0;
+        for (final byte value : bytes) {
+            final int symbol = value & Builder.UNSIGNED_BYTE_MASK;
             final int length = HUFFMAN_LENGTHS[symbol];
-            for (int bit = length - Normal._1; bit >= Normal._0; bit--) {
-                if (node.symbol >= Normal._0) {
-                    throw new IllegalStateException("Invalid HPACK Huffman prefix table");
-                }
-                if (((code >>> bit) & Normal._1) == Normal._0) {
-                    if (node.zero == null) {
-                        node.zero = new HuffmanNode();
-                    }
-                    node = node.zero;
-                } else {
-                    if (node.one == null) {
-                        node.one = new HuffmanNode();
-                    }
-                    node = node.one;
-                }
-            }
-            if (node.symbol >= Normal._0 || node.zero != null || node.one != null) {
-                throw new IllegalStateException("Invalid HPACK Huffman table");
-            }
-            node.symbol = symbol;
-        }
-        return root;
-    }
-
-    /**
-     * Encodes headers.
-     *
-     * @param headers ordered HTTP/2 header fields to encode
-     * @return buffer containing the encoded HPACK header block
-     */
-    public Buffer encodeBuffer(final List<Http2Header> headers) {
-        final List<Http2Header> checkedHeaders = Assert
-                .notNull(headers, () -> new ValidateException("HTTP/2 headers must not contain null values"));
-        if (checkedHeaders.size() > maxHeaderCount) {
-            throw new ProtocolException("HPACK header field count exceeds maximum");
-        }
-        int headerListBytes = 0;
-        for (final Http2Header header : checkedHeaders) {
-            final Http2Header checkedHeader = Assert
-                    .notNull(header, () -> new ValidateException("HTTP/2 headers must not contain null values"));
-            headerListBytes = enforceHeaderBudget(headerListBytes, checkedHeader);
-        }
-        validatePseudoOrder(checkedHeaders);
-        final ByteWriter output = writer.reset(Math.max(Normal._32, checkedHeaders.size() << Normal._4));
-        for (final Http2Header header : checkedHeaders) {
-            final int exact = exactIndex(header);
-            if (exact > Normal._0 && !header.sensitive()) {
-                writeInteger(output, exact, Normal._128, Normal._7);
-                continue;
-            }
-            final int name = nameIndex(header.name());
-            final boolean sensitive = header.sensitive();
-            if (name > Normal._0) {
-                writeInteger(output, name, sensitive ? Normal._16 : Normal._64, sensitive ? Normal._4 : Normal._6);
-                writeString(output, header.value());
-            } else {
-                writeInteger(output, Normal._0, sensitive ? Normal._16 : Normal._64, sensitive ? Normal._4 : Normal._6);
-                writeString(output, header.name());
-                writeString(output, header.value());
-            }
-            if (!sensitive) {
-                insert(header);
+            pending = (pending << length) | (HUFFMAN_CODES[symbol] & Builder.UNSIGNED_INT_MASK);
+            pendingBits += length;
+            while (pendingBits >= Normal._8) {
+                pendingBits -= Normal._8;
+                output.write((int) (pending >>> pendingBits));
+                pending &= pendingBits == Normal._0 ? Normal._0 : (1L << pendingBits) - Normal._1;
             }
         }
-        return output.buffer();
-    }
-
-    /**
-     * Decodes headers from a core buffer.
-     *
-     * @param source buffer containing an HPACK header block; consumed during decoding
-     * @return immutable decoded HTTP/2 header list
-     */
-    public List<Http2Header> decode(final Buffer source) {
-        final Buffer checkedSource = Assert
-                .notNull(source, () -> new ValidateException("HPACK source must not be null"));
-        if (checkedSource.size() > maxHeaderBlockBytes) {
-            throw new ProtocolException("HPACK header block exceeds max size");
-        }
-        final ArrayList<Http2Header> headers = new ArrayList<>();
-        int headerListBytes = 0;
-        boolean fieldsStarted = false;
-        int sizeUpdates = 0;
-        while (checkedSource.size() > Normal._0) {
-            final int first = checkedSource.getByte(Normal._0) & Builder.UNSIGNED_BYTE_MASK;
-            if ((first & Normal._128) != 0) {
-                headerListBytes = addHeader(headers, headerListBytes, indexed(checkedSource));
-                fieldsStarted = true;
-            } else if ((first & Normal._64) != 0) {
-                final Http2Header header = literal(checkedSource, Normal._6);
-                headerListBytes = addHeader(headers, headerListBytes, header);
-                insert(header);
-                fieldsStarted = true;
-            } else if ((first & Normal._32) != 0) {
-                if (fieldsStarted || ++sizeUpdates > Normal._2) {
-                    throw new ProtocolException("HPACK table size update must precede header fields");
-                }
-                final int size = readInteger(checkedSource, Normal._5);
-                updateTableSize(size);
-            } else {
-                headerListBytes = addHeader(headers, headerListBytes, literal(checkedSource, Normal._4));
-                fieldsStarted = true;
-            }
-        }
-        validatePseudoOrder(headers);
-        return List.copyOf(headers);
-    }
-
-    /**
-     * Sets the dynamic table size.
-     *
-     * @param size effective dynamic-table capacity in bytes
-     */
-    public void tableSize(final int size) {
-        if (size < Normal._0 || size > maxTableSize) {
-            throw new ValidateException("HPACK table size must be between 0 and " + maxTableSize);
-        }
-        this.tableSize = size;
-        evict();
-    }
-
-    /**
-     * Returns the dynamic table size.
-     *
-     * @return effective dynamic-table capacity in bytes
-     */
-    public int tableSize() {
-        return tableSize;
-    }
-
-    /**
-     * Sets the maximum dynamic table size accepted from peer updates.
-     *
-     * @param size maximum peer-advertised dynamic-table capacity in bytes
-     */
-    public void maxTableSize(final int size) {
-        if (size < Normal._0 || size > Builder.BYTES_64_KIB) {
-            throw new ValidateException("HPACK maximum table size must be between 0 and " + Builder.BYTES_64_KIB);
-        }
-        this.maxTableSize = size;
-        if (tableSize > size) {
-            tableSize = size;
-            evict();
+        if (pendingBits != Normal._0) {
+            output.write((int) ((pending << (Normal._8 - pendingBits)) | (0xff >>> pendingBits)));
         }
     }
 
     /**
-     * Returns the maximum dynamic table size.
+     * Writes an HPACK integer.
      *
-     * @return maximum accepted dynamic-table capacity in bytes
+     * @param output     HPACK destination writer
+     * @param value      non-negative integer to encode
+     * @param prefixMask representation bits placed above the integer prefix
+     * @param prefixBits number of low-order bits available in the first byte
      */
-    public int maxTableSize() {
-        return maxTableSize;
-    }
-
-    /**
-     * Sets maximum compressed header block bytes.
-     *
-     * @param size maximum bytes
-     */
-    public void maxHeaderBlockBytes(final int size) {
-        if (size <= Normal._0) {
-            throw new ValidateException("HPACK max header block bytes must be positive");
-        }
-        this.maxHeaderBlockBytes = size;
-    }
-
-    /**
-     * Sets maximum decompressed header list bytes.
-     *
-     * @param size maximum bytes
-     */
-    public void maxHeaderListSize(final int size) {
-        if (size < Normal._0) {
-            throw new ValidateException("HPACK max header list size must be non-negative");
-        }
-        this.maxHeaderListSize = size;
-    }
-
-    /**
-     * Returns maximum decompressed header list bytes.
-     *
-     * @return max header list size
-     */
-    public int maxHeaderListSize() {
-        return maxHeaderListSize;
-    }
-
-    /**
-     * Sets maximum bytes for one decoded header name or value.
-     *
-     * @param size maximum bytes
-     */
-    public void maxHeaderFieldBytes(final int size) {
-        if (size <= Normal._0) {
-            throw new ValidateException("HPACK max header field bytes must be positive");
-        }
-        this.maxHeaderFieldBytes = size;
-    }
-
-    /**
-     * Sets the maximum number of decoded fields in one block.
-     *
-     * @param count maximum decoded header fields per block
-     */
-    public void maxHeaderCount(final int count) {
-        if (count <= Normal._0 || count > 256) {
-            throw new ValidateException("HPACK max header count must be between 1 and 256");
-        }
-        this.maxHeaderCount = count;
-    }
-
-    /**
-     * Returns current dynamic table bytes.
-     *
-     * @return dynamic table bytes
-     */
-    int tableBytes() {
-        return tableBytes;
-    }
-
-    /**
-     * Returns current dynamic table entry count.
-     *
-     * @return dynamic table entry count
-     */
-    int dynamicTableLength() {
-        return dynamicTable.size();
-    }
-
-    /**
-     * Resets codec state.
-     */
-    public void reset() {
-        clearDynamicTable();
-        tableSize = Normal._4096;
-        maxTableSize = Normal._4096;
-        maxHeaderBlockBytes = Builder.BYTES_64_KIB;
-        maxHeaderListSize = Builder.BYTES_64_KIB;
-        maxHeaderFieldBytes = Normal._16384;
-        maxHeaderCount = 256;
-    }
-
-    /**
-     * Decodes an indexed header.
-     *
-     * @param input HPACK input positioned at an indexed representation
-     * @return header resolved from the static or dynamic table
-     */
-    private Http2Header indexed(final Buffer input) {
-        return header(readInteger(input, Normal._7));
-    }
-
-    /**
-     * Decodes a literal header.
-     *
-     * @param input      HPACK input positioned at a literal representation
-     * @param prefixBits number of low-order bits carrying the name index prefix
-     * @return decoded literal header field
-     */
-    private Http2Header literal(final Buffer input, final int prefixBits) {
-        final int index = readInteger(input, prefixBits);
-        final String name = index == Normal._0 ? readString(input, maxHeaderFieldBytes) : name(index);
-        final String value = readString(input, maxHeaderFieldBytes);
-        return Http2Header.of(name, value);
-    }
-
-    /**
-     * Applies an HPACK dynamic table size update from a header block.
-     *
-     * @param size requested size
-     */
-    private void updateTableSize(final int size) {
-        try {
-            tableSize(size);
-        } catch (final ValidateException e) {
-            throw new ProtocolException("HPACK table size update exceeds maximum", e);
-        }
-    }
-
-    /**
-     * Adds a decoded header and enforces decompressed header-list budgets.
-     *
-     * @param headers         decoded headers
-     * @param headerListBytes current header list bytes
-     * @param header          new header
-     * @return updated header list bytes
-     */
-    private int addHeader(final List<Http2Header> headers, final int headerListBytes, final Http2Header header) {
-        final int next = enforceHeaderBudget(headerListBytes, header);
-        if (headers.size() >= maxHeaderCount) {
-            throw new ProtocolException("HPACK header field count exceeds maximum");
-        }
-        headers.add(header);
-        return next;
-    }
-
-    /**
-     * Enforces decompressed header-list budgets.
-     *
-     * @param headerListBytes current header list bytes
-     * @param header          header whose HPACK field size is added
-     * @return updated header list bytes
-     */
-    private int enforceHeaderBudget(final int headerListBytes, final Http2Header header) {
-        final int nameBytes = utf8Length(header.name());
-        final int valueBytes = utf8Length(header.value());
-        if (nameBytes > maxHeaderFieldBytes || valueBytes > maxHeaderFieldBytes) {
-            throw new ProtocolException("HPACK header field exceeds max size");
-        }
-        final int fieldBytes = safeAdd(safeAdd(nameBytes, valueBytes), Normal._32);
-        final int next = safeAdd(headerListBytes, fieldBytes);
-        if (next > maxHeaderListSize) {
-            throw new ProtocolException("HPACK header list exceeds max size");
-        }
-        return next;
-    }
-
-    /**
-     * Returns an indexed header.
-     *
-     * @param index one-based HPACK static or dynamic table index
-     * @return header field stored at the index
-     */
-    private Http2Header header(final int index) {
-        if (index <= Normal._0) {
-            throw new ProtocolException("HPACK index must be positive");
-        }
-        if (index <= STATIC_NAMES.length) {
-            return Http2Header.of(STATIC_NAMES[index - Normal._1], STATIC_VALUES[index - Normal._1]);
-        }
-        final int dynamic = index - STATIC_NAMES.length - Normal._1;
-        if (dynamic < Normal._0 || dynamic >= dynamicTable.size()) {
-            throw new ProtocolException("HPACK index is out of range");
-        }
-        return dynamicTable.get(dynamic);
-    }
-
-    /**
-     * Returns an indexed name.
-     *
-     * @param index one-based HPACK static or dynamic table index
-     * @return header name stored at the index
-     */
-    private String name(final int index) {
-        if (index <= Normal._0) {
-            throw new ProtocolException("HPACK name index must be positive");
-        }
-        if (index <= STATIC_NAMES.length) {
-            return STATIC_NAMES[index - Normal._1];
-        }
-        final int dynamic = index - STATIC_NAMES.length - Normal._1;
-        if (dynamic < Normal._0 || dynamic >= dynamicTable.size()) {
-            throw new ProtocolException("HPACK name index is out of range");
-        }
-        return dynamicTable.get(dynamic).name();
-    }
-
-    /**
-     * Finds an exact table index.
-     *
-     * @param header header field to locate by exact name and value
-     * @return one-based HPACK table index, or zero when absent
-     */
-    private int exactIndex(final Http2Header header) {
-        final int exact = staticExactIndex(header.name(), header.value());
-        if (exact > Normal._0) {
-            return exact;
-        }
-        return dynamicIndex(dynamicExactIndex.get(header));
-    }
-
-    /**
-     * Finds a name table index.
-     *
-     * @param name header name to locate
-     * @return one-based HPACK table index, or zero when absent
-     */
-    private int nameIndex(final String name) {
-        final Integer index = STATIC_NAME_INDEX.get(name);
-        if (index != null) {
-            return index;
-        }
-        return dynamicIndex(dynamicNameIndex.get(name));
-    }
-
-    /**
-     * Converts an insertion sequence to the current HPACK dynamic index.
-     *
-     * @param sequence dynamic-table insertion sequence, or {@code null}
-     * @return current HPACK index, or zero when the entry is absent
-     */
-    private int dynamicIndex(final Long sequence) {
-        if (sequence == null) {
-            return Normal._0;
-        }
-        final long offset = dynamicSequence - sequence;
-        if (offset < Normal._0 || offset >= dynamicTable.size()) {
-            return Normal._0;
-        }
-        return STATIC_NAMES.length + (int) offset + Normal._1;
-    }
-
-    /**
-     * Inserts a dynamic table entry.
-     *
-     * @param header non-sensitive header field to add as the newest entry
-     */
-    private void insert(final Http2Header header) {
-        final int size = size(header);
-        if (size > tableSize) {
-            clearDynamicTable();
+    private static void writeInteger(
+            final ByteWriter output,
+            final int value,
+            final int prefixMask,
+            final int prefixBits) {
+        final int maxPrefix = (Normal._1 << prefixBits) - Normal._1;
+        if (value < maxPrefix) {
+            output.write(prefixMask | value);
             return;
         }
-        final long sequence = ++dynamicSequence;
-        dynamicTable.add(Normal._0, header);
-        dynamicSequences.add(Normal._0, sequence);
-        dynamicExactIndex.put(header, sequence);
-        dynamicNameIndex.put(header.name(), sequence);
-        tableBytes += size;
-        evict();
-    }
-
-    /**
-     * Evicts dynamic entries to fit the configured size.
-     */
-    private void evict() {
-        while (tableBytes > tableSize && !dynamicTable.isEmpty()) {
-            final Http2Header removed = dynamicTable.remove(dynamicTable.size() - Normal._1);
-            final long removedSequence = dynamicSequences.remove(dynamicSequences.size() - Normal._1);
-            dynamicExactIndex.remove(removed, removedSequence);
-            dynamicNameIndex.remove(removed.name(), removedSequence);
-            tableBytes -= size(removed);
+        output.write(prefixMask | maxPrefix);
+        int remaining = value - maxPrefix;
+        while (remaining >= Normal._128) {
+            output.write((remaining & Builder.UNSIGNED_7_BIT_MASK) | Normal._128);
+            remaining >>>= Normal._7;
         }
+        output.write(remaining);
     }
 
     /**
-     * Clears all dynamic table storage and lookup sidecars.
+     * Writes an HPACK string using Huffman coding only when it shortens the value.
+     *
+     * @param output HPACK destination writer
+     * @param value  text to encode as UTF-8
      */
-    private void clearDynamicTable() {
-        dynamicTable.clear();
-        dynamicSequences.clear();
-        dynamicExactIndex.clear();
-        dynamicNameIndex.clear();
-        tableBytes = Normal._0;
+    private static void writeString(final ByteWriter output, final String value) {
+        final byte[] bytes = value.getBytes(Charset.UTF_8);
+        final int huffmanLength = huffmanLength(bytes);
+        if (huffmanLength < bytes.length) {
+            writeInteger(output, huffmanLength, Normal._128, Normal._7);
+            writeHuffman(output, bytes);
+        } else {
+            writeInteger(output, bytes.length, Normal._0, Normal._7);
+            output.write(bytes);
+        }
     }
 
     /**
@@ -1077,47 +1077,12 @@ final class HpackDecoder {
         }
 
         /**
-         * Writes one byte.
-         *
-         * @param value byte value
-         */
-        private void write(final int value) {
-            ensure(Normal._1);
-            bytes[length++] = (byte) value;
-        }
-
-        /**
-         * Writes bytes.
-         *
-         * @param value bytes
-         */
-        private void write(final byte[] value) {
-            ensure(value.length);
-            System.arraycopy(value, Normal._0, bytes, length, value.length);
-            length += value.length;
-        }
-
-        /**
          * Returns a readable buffer.
          *
          * @return buffer
          */
         private Buffer buffer() {
             return new Buffer().write(bytes, 0, length);
-        }
-
-        /**
-         * Clears written bytes while retaining capacity for the next connection-local header block.
-         *
-         * @param capacity minimum desired capacity
-         * @return this writer
-         */
-        private ByteWriter reset(final int capacity) {
-            length = Normal._0;
-            if (bytes.length < capacity) {
-                bytes = new byte[capacity];
-            }
-            return this;
         }
 
         /**
@@ -1137,6 +1102,41 @@ final class HpackDecoder {
             final byte[] copy = new byte[capacity];
             System.arraycopy(bytes, Normal._0, copy, Normal._0, length);
             bytes = copy;
+        }
+
+        /**
+         * Clears written bytes while retaining capacity for the next connection-local header block.
+         *
+         * @param capacity minimum desired capacity
+         * @return this writer
+         */
+        private ByteWriter reset(final int capacity) {
+            length = Normal._0;
+            if (bytes.length < capacity) {
+                bytes = new byte[capacity];
+            }
+            return this;
+        }
+
+        /**
+         * Writes one byte.
+         *
+         * @param value byte value
+         */
+        private void write(final int value) {
+            ensure(Normal._1);
+            bytes[length++] = (byte) value;
+        }
+
+        /**
+         * Writes bytes.
+         *
+         * @param value bytes
+         */
+        private void write(final byte[] value) {
+            ensure(value.length);
+            System.arraycopy(value, Normal._0, bytes, length, value.length);
+            length += value.length;
         }
 
     }

@@ -53,6 +53,17 @@ public class NormalDateParser implements PredicateDateParser {
     }
 
     /**
+     * Parses a date string into a {@link DateTime} object. This method is thread-safe.
+     *
+     * @param source The date string to parse.
+     * @return The parsed {@link DateTime} object.
+     */
+    @Override
+    public DateTime parse(final CharSequence source) {
+        return (DateTime) parser.parse(source);
+    }
+
+    /**
      * Tests if this parser is applicable to the given date string. This implementation always returns {@code true} as
      * it serves as a fallback parser.
      *
@@ -65,14 +76,30 @@ public class NormalDateParser implements PredicateDateParser {
     }
 
     /**
-     * Parses a date string into a {@link DateTime} object. This method is thread-safe.
+     * Registers a custom compiled {@link Pattern} for date parsing.
      *
-     * @param source The date string to parse.
-     * @return The parsed {@link DateTime} object.
+     * @param pattern The date regex pattern.
      */
-    @Override
-    public DateTime parse(final CharSequence source) {
-        return (DateTime) parser.parse(source);
+    public synchronized void registerPattern(final Pattern pattern) {
+        parser.addPattern(pattern);
+    }
+
+    /**
+     * Registers a custom regular expression for date parsing.
+     *
+     * @param regex The date regular expression.
+     */
+    public synchronized void registerRegex(final String regex) {
+        parser.addRegex(regex);
+    }
+
+    /**
+     * Sets the preference for parsing ambiguous date formats (e.g., '01/02/2023').
+     *
+     * @param preferMonthFirst if {@code true}, parse as MM/dd; if {@code false}, parse as dd/MM.
+     */
+    public synchronized void setPreferMonthFirst(final boolean preferMonthFirst) {
+        parser.setPreferMonthFirst(preferMonthFirst);
     }
 
     /**
@@ -119,33 +146,6 @@ public class NormalDateParser implements PredicateDateParser {
 
                 // Purely numeric date-time strings
                 "^(?<number>\\d{4,19})$");
-    }
-
-    /**
-     * Sets the preference for parsing ambiguous date formats (e.g., '01/02/2023').
-     *
-     * @param preferMonthFirst if {@code true}, parse as MM/dd; if {@code false}, parse as dd/MM.
-     */
-    public synchronized void setPreferMonthFirst(final boolean preferMonthFirst) {
-        parser.setPreferMonthFirst(preferMonthFirst);
-    }
-
-    /**
-     * Registers a custom regular expression for date parsing.
-     *
-     * @param regex The date regular expression.
-     */
-    public synchronized void registerRegex(final String regex) {
-        parser.addRegex(regex);
-    }
-
-    /**
-     * Registers a custom compiled {@link Pattern} for date parsing.
-     *
-     * @param pattern The date regex pattern.
-     */
-    public synchronized void registerPattern(final Pattern pattern) {
-        parser.addPattern(pattern);
     }
 
 }

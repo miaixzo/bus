@@ -62,6 +62,30 @@ public class JmsProducer implements Producer {
     }
 
     /**
+     * Closes the underlying JMS {@link MessageProducer} and releases any associated resources.
+     *
+     * @throws IOException if an I/O error occurs during the closing process.
+     */
+    @Override
+    public void close() throws IOException {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "JMS producer close requested");
+        // Safely close the JMS producer, suppressing any exceptions
+        IoKit.closeQuietly(this.producer);
+        Logger.debug(false, "Extra", "JMS producer closed: elapsedMs={}", (System.nanoTime() - startedAt) / 1_000_000L);
+    }
+
+    /**
+     * Reports support for native message headers.
+     *
+     * @return true because this adapter maps headers to broker metadata
+     */
+    @Override
+    public boolean headers() {
+        return true;
+    }
+
+    /**
      * Sends a {@link Message} to the configured JMS destination (queue or topic). The content of the {@link Message} is
      * converted into a JMS {@link BytesMessage}.
      *
@@ -84,6 +108,9 @@ public class JmsProducer implements Producer {
             bytesMessage = this.session.createBytesMessage();
             // Write the content of the bus.extra.mq.Message into the BytesMessage
             bytesMessage.writeBytes(content);
+            for (var header : message.headers().entrySet()) {
+                bytesMessage.setStringProperty(header.getKey(), header.getValue());
+            }
             // Send the BytesMessage using the JMS MessageProducer
             this.producer.send(bytesMessage);
             Logger.debug(
@@ -106,20 +133,6 @@ public class JmsProducer implements Producer {
             // Wrap any JMSException in an MQueueException for consistent error handling
             throw new MQueueException(e);
         }
-    }
-
-    /**
-     * Closes the underlying JMS {@link MessageProducer} and releases any associated resources.
-     *
-     * @throws IOException if an I/O error occurs during the closing process.
-     */
-    @Override
-    public void close() throws IOException {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "JMS producer close requested");
-        // Safely close the JMS producer, suppressing any exceptions
-        IoKit.closeQuietly(this.producer);
-        Logger.debug(false, "Extra", "JMS producer closed: elapsedMs={}", (System.nanoTime() - startedAt) / 1_000_000L);
     }
 
 }

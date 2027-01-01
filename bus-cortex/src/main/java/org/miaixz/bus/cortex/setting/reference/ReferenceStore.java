@@ -31,15 +31,6 @@ import java.util.Set;
 public interface ReferenceStore {
 
     /**
-     * Reads current relationships for one source.
-     *
-     * @param tenant exact tenant identifier
-     * @param item   source item identifier
-     * @return current relationships for the source item
-     */
-    List<Reference> byItem(String tenant, String item);
-
-    /**
      * Reads current relationships for one application.
      *
      * @param tenant exact tenant identifier
@@ -58,22 +49,13 @@ public interface ReferenceStore {
     List<Reference> byApps(String tenant, Set<String> apps);
 
     /**
-     * Counts distinct current target applications per source.
+     * Reads current relationships for one source.
      *
      * @param tenant exact tenant identifier
-     * @param items  source item identifiers
-     * @return distinct target application counts keyed by source item identifier
+     * @param item   source item identifier
+     * @return current relationships for the source item
      */
-    Map<String, Long> countByItem(String tenant, Set<String> items);
-
-    /**
-     * Counts distinct current source configurations per application.
-     *
-     * @param tenant exact tenant identifier
-     * @param apps   target application identifiers
-     * @return distinct source item counts keyed by target application identifier
-     */
-    Map<String, Long> countByApp(String tenant, Set<String> apps);
+    List<Reference> byItem(String tenant, String item);
 
     /**
      * Replaces the complete relationship set atomically, checking membership, editions, ownership, alias uniqueness,
@@ -86,5 +68,23 @@ public interface ReferenceStore {
      * @return committed replacement relationship set
      */
     List<Reference> compareAndSet(String tenant, String item, List<Reference> next, Map<String, Long> expected);
+
+    /**
+     * Counts distinct current source configurations per application.
+     *
+     * @param tenant exact tenant identifier
+     * @param apps   target application identifiers
+     * @return distinct source item counts keyed by target application identifier
+     */
+    Map<String, Long> countByApp(String tenant, Set<String> apps);
+
+    /**
+     * Counts distinct current target applications per source.
+     *
+     * @param tenant exact tenant identifier
+     * @param items  source item identifiers
+     * @return distinct target application counts keyed by source item identifier
+     */
+    Map<String, Long> countByItem(String tenant, Set<String> items);
 
 }

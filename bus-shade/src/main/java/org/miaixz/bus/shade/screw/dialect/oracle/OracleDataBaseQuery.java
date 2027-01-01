@@ -79,39 +79,43 @@ public class OracleDataBaseQuery extends AbstractDatabaseQuery {
     }
 
     /**
-     * Retrieves information for all tables in the database.
+     * Retrieves primary key information for a specific table.
      *
-     * @return A list of {@link OracleTable} objects, each representing a table.
+     * @param table The name of the table.
+     * @return A list of {@link PrimaryKey} objects for the specified table.
      * @throws InternalException if an error occurs during the query.
      */
     @Override
-    public List<OracleTable> getTables() throws InternalException {
+    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
         ResultSet resultSet = null;
         try {
-            // Initial query to get basic table information.
-            resultSet = getMetaData()
-                    .getTables(getCatalog(), getSchema(), Builder.PERCENT_SIGN, new String[] { "TABLE" });
-            List<OracleTable> list = Mapping.convertList(resultSet, OracleTable.class);
-
-            // Custom SQL to fetch table comments for performance reasons.
-            String sql = "SELECT TABLE_NAME, COMMENTS AS REMARKS FROM USER_TAB_COMMENTS WHERE TABLE_TYPE = 'TABLE'";
-            if (isDda()) {
-                // If the user has DBA privileges, query DBA_TAB_COMMENTS to handle different schemas.
-                sql = "SELECT TABLE_NAME, COMMENTS AS REMARKS FROM DBA_TAB_COMMENTS WHERE TABLE_TYPE = 'TABLE' AND OWNER = '"
-                        + getSchema() + Symbol.SINGLE_QUOTE;
-            }
-            resultSet = prepareStatement(String.format(sql, getSchema())).executeQuery();
-            List<OracleTable> inquires = Mapping.convertList(resultSet, OracleTable.class);
-
-            // Merge comments into the table list.
-            list.forEach(
-                    model -> inquires.stream().filter(inquire -> model.getTableName().equals(inquire.getTableName()))
-                            .forEachOrdered(inquire -> model.setRemarks(inquire.getRemarks())));
-            return list;
+            resultSet = getMetaData().getPrimaryKeys(getCatalog(), getSchema(), table);
+            return Mapping.convertList(resultSet, OraclePrimaryKey.class);
         } catch (SQLException e) {
             throw new InternalException(e);
         } finally {
             close(resultSet, this.connection);
+        }
+    }
+
+    /**
+     * Retrieves primary key information for all tables.
+     *
+     * @return A list of {@link PrimaryKey} objects for all tables.
+     * @throws InternalException if an error occurs during the query.
+     */
+    @Override
+    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
+        ResultSet resultSet = null;
+        try {
+            // Custom SQL for better performance when querying all primary keys.
+            String sql = "SELECT NULL AS TABLE_CAT, C.OWNER AS TABLE_SCHEM, C.TABLE_NAME, C.COLUMN_NAME, C.POSITION AS KEY_SEQ, C.CONSTRAINT_NAME AS PK_NAME FROM ALL_CONS_COLUMNS C, ALL_CONSTRAINTS K WHERE K.CONSTRAINT_TYPE = 'P' AND K.OWNER LIKE '%s' ESCAPE '/' AND K.CONSTRAINT_NAME = C.CONSTRAINT_NAME AND K.TABLE_NAME = C.TABLE_NAME AND K.OWNER = C.OWNER ORDER BY COLUMN_NAME ";
+            resultSet = prepareStatement(String.format(sql, getDataBase().getDatabase())).executeQuery();
+            return Mapping.convertList(resultSet, OraclePrimaryKey.class);
+        } catch (SQLException e) {
+            throw new InternalException(e);
+        } finally {
+            close(resultSet);
         }
     }
 
@@ -198,43 +202,39 @@ public class OracleDataBaseQuery extends AbstractDatabaseQuery {
     }
 
     /**
-     * Retrieves primary key information for a specific table.
+     * Retrieves information for all tables in the database.
      *
-     * @param table The name of the table.
-     * @return A list of {@link PrimaryKey} objects for the specified table.
+     * @return A list of {@link OracleTable} objects, each representing a table.
      * @throws InternalException if an error occurs during the query.
      */
     @Override
-    public List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException {
+    public List<OracleTable> getTables() throws InternalException {
         ResultSet resultSet = null;
         try {
-            resultSet = getMetaData().getPrimaryKeys(getCatalog(), getSchema(), table);
-            return Mapping.convertList(resultSet, OraclePrimaryKey.class);
+            // Initial query to get basic table information.
+            resultSet = getMetaData()
+                    .getTables(getCatalog(), getSchema(), Builder.PERCENT_SIGN, new String[] { "TABLE" });
+            List<OracleTable> list = Mapping.convertList(resultSet, OracleTable.class);
+
+            // Custom SQL to fetch table comments for performance reasons.
+            String sql = "SELECT TABLE_NAME, COMMENTS AS REMARKS FROM USER_TAB_COMMENTS WHERE TABLE_TYPE = 'TABLE'";
+            if (isDda()) {
+                // If the user has DBA privileges, query DBA_TAB_COMMENTS to handle different schemas.
+                sql = "SELECT TABLE_NAME, COMMENTS AS REMARKS FROM DBA_TAB_COMMENTS WHERE TABLE_TYPE = 'TABLE' AND OWNER = '"
+                        + getSchema() + Symbol.SINGLE_QUOTE;
+            }
+            resultSet = prepareStatement(String.format(sql, getSchema())).executeQuery();
+            List<OracleTable> inquires = Mapping.convertList(resultSet, OracleTable.class);
+
+            // Merge comments into the table list.
+            list.forEach(
+                    model -> inquires.stream().filter(inquire -> model.getTableName().equals(inquire.getTableName()))
+                            .forEachOrdered(inquire -> model.setRemarks(inquire.getRemarks())));
+            return list;
         } catch (SQLException e) {
             throw new InternalException(e);
         } finally {
             close(resultSet, this.connection);
-        }
-    }
-
-    /**
-     * Retrieves primary key information for all tables.
-     *
-     * @return A list of {@link PrimaryKey} objects for all tables.
-     * @throws InternalException if an error occurs during the query.
-     */
-    @Override
-    public List<? extends PrimaryKey> getPrimaryKeys() throws InternalException {
-        ResultSet resultSet = null;
-        try {
-            // Custom SQL for better performance when querying all primary keys.
-            String sql = "SELECT NULL AS TABLE_CAT, C.OWNER AS TABLE_SCHEM, C.TABLE_NAME, C.COLUMN_NAME, C.POSITION AS KEY_SEQ, C.CONSTRAINT_NAME AS PK_NAME FROM ALL_CONS_COLUMNS C, ALL_CONSTRAINTS K WHERE K.CONSTRAINT_TYPE = 'P' AND K.OWNER LIKE '%s' ESCAPE '/' AND K.CONSTRAINT_NAME = C.CONSTRAINT_NAME AND K.TABLE_NAME = C.TABLE_NAME AND K.OWNER = C.OWNER ORDER BY COLUMN_NAME ";
-            resultSet = prepareStatement(String.format(sql, getDataBase().getDatabase())).executeQuery();
-            return Mapping.convertList(resultSet, OraclePrimaryKey.class);
-        } catch (SQLException e) {
-            throw new InternalException(e);
-        } finally {
-            close(resultSet);
         }
     }
 

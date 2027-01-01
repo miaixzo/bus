@@ -93,23 +93,41 @@ public class TableMap<K, V> implements Map<K, V>, Iterable<Map.Entry<K, V>>, Ser
     }
 
     /**
-     * Returns the number of stored pairs, counting duplicate keys and duplicate mappings separately.
-     *
-     * @return the number of key/value list positions
+     * Removes all key and value list positions, including duplicate mappings.
      */
     @Override
-    public int size() {
-        return keys.size();
+    public void clear() {
+        keys.clear();
+        values.clear();
     }
 
     /**
-     * Tests whether the backing key list contains no pairs.
+     * For each entry with the specified key, including entries whose current value is null, computes a new value using
+     * the given remapping function. If the function returns {@code null}, the entry is removed.
      *
-     * @return {@code true} if no pairs are stored
+     * @param key               The key to compute a new value for.
+     * @param remappingFunction The function to compute the new value.
+     * @return The last computed value, or {@code null} if no value was computed or the last one was {@code null}.
+     * @throws NullPointerException if the remapping function is {@code null}, even when no pair matches
      */
     @Override
-    public boolean isEmpty() {
-        return CollKit.isEmpty(keys);
+    public V computeIfPresent(final K key, final BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
+        Objects.requireNonNull(remappingFunction, "remappingFunction");
+
+        V lastValue = null;
+        for (int i = 0; i < size(); i++) {
+            if (ObjectKit.equals(key, keys.get(i))) {
+                final V newValue = remappingFunction.apply(key, values.get(i));
+                lastValue = newValue;
+                if (null != newValue) {
+                    values.set(i, newValue);
+                } else {
+                    removeByIndex(i);
+                    i--; // Re-check the current index since the list has shifted.
+                }
+            }
+        }
+        return lastValue;
     }
 
     /**
@@ -135,151 +153,6 @@ public class TableMap<K, V> implements Map<K, V>, Iterable<Map.Entry<K, V>>, Ser
     }
 
     /**
-     * Returns the value associated with the first occurrence of the specified key. If multiple entries exist for the
-     * same key, only the value of the first one is returned.
-     *
-     * @param key The key whose associated value is to be returned.
-     * @return The value for the first matching key, or {@code null} if the key is not found.
-     */
-    @Override
-    public V get(final Object key) {
-        final int index = keys.indexOf(key);
-        if (index > -1) {
-            return values.get(index);
-        }
-        return null;
-    }
-
-    /**
-     * Retrieves the key associated with the first occurrence of the specified value.
-     *
-     * @param value The value whose associated key is to be returned.
-     * @return The key for the first matching value, or {@code null} if the value is not found.
-     */
-    public K getKey(final V value) {
-        final int index = values.indexOf(value);
-        if (index > -1) {
-            return keys.get(index);
-        }
-        return null;
-    }
-
-    /**
-     * Retrieves all values associated with the specified key.
-     *
-     * @param key The key whose associated values are to be returned.
-     * @return A {@link List} of all values associated with the key.
-     */
-    public List<V> getValues(final K key) {
-        return CollKit.getAny(this.values, CollKit.indexOfAll(this.keys, (ele) -> ObjectKit.equals(ele, key)));
-    }
-
-    /**
-     * Retrieves all keys associated with the specified value.
-     *
-     * @param value The value whose associated keys are to be returned.
-     * @return A {@link List} of all keys associated with the value.
-     */
-    public List<K> getKeys(final V value) {
-        return CollKit.getAny(this.keys, CollKit.indexOfAll(this.values, (ele) -> ObjectKit.equals(ele, value)));
-    }
-
-    /**
-     * Adds a new key-value pair to the map. This method always adds a new entry, even if the key already exists. It
-     * deviates from the standard {@link Map#put} contract, as it does not replace an existing value.
-     *
-     * @param key   The key to add.
-     * @param value The value to add.
-     * @return Always returns {@code null} because no existing value is replaced.
-     */
-    @Override
-    public V put(final K key, final V value) {
-        keys.add(key);
-        values.add(value);
-        return null;
-    }
-
-    /**
-     * Removes all entries associated with the specified key.
-     *
-     * @param key The key whose mappings are to be removed.
-     * @return The value of the last removed entry, or {@code null} if no mapping was found.
-     */
-    @Override
-    public V remove(final Object key) {
-        V lastValue = null;
-        int index;
-        while ((index = keys.indexOf(key)) > -1) {
-            lastValue = removeByIndex(index);
-        }
-        return lastValue;
-    }
-
-    /**
-     * Removes the key-value pair at the specified index.
-     *
-     * @param index The index of the entry to remove.
-     * @return The value that was removed.
-     * @throws IndexOutOfBoundsException if the index is out of range ({@code index < 0 || index >= size()}).
-     */
-    public V removeByIndex(final int index) {
-        keys.remove(index);
-        return values.remove(index);
-    }
-
-    /**
-     * Adds all mappings from the specified map to this map. Each entry is added as a new key-value pair, preserving
-     * duplicates.
-     *
-     * @param m The map whose entries are to be added.
-     */
-    @Override
-    public void putAll(final Map<? extends K, ? extends V> m) {
-        for (final Map.Entry<? extends K, ? extends V> entry : m.entrySet()) {
-            this.put(entry.getKey(), entry.getValue());
-        }
-    }
-
-    /**
-     * Removes all key and value list positions, including duplicate mappings.
-     */
-    @Override
-    public void clear() {
-        keys.clear();
-        values.clear();
-    }
-
-    /**
-     * Returns a detached {@link Set} snapshot of the unique keys contained in this map. Changing this set does not
-     * modify the map.
-     *
-     * @return A set containing the unique keys from this map.
-     */
-    @Override
-    public Set<K> keySet() {
-        return new HashSet<>(this.keys);
-    }
-
-    /**
-     * Returns an unmodifiable {@link List} view of all keys in this map, including duplicates.
-     *
-     * @return A list of all keys in insertion order.
-     */
-    public List<K> keys() {
-        return Collections.unmodifiableList(this.keys);
-    }
-
-    /**
-     * Returns an unmodifiable {@link Collection} view of the values contained in this map.
-     *
-     * @return A collection of all values in insertion order.
-     */
-    @Override
-    public Collection<V> values() {
-        return Collections.unmodifiableList(this.values);
-    }
-
-    /**
      * Returns a detached {@link Set} snapshot of the unique key-value mappings in this map. If the map contains
      * duplicate key-value pairs (e.g., two entries of {@code (key1, value1)}), the returned set contains only one such
      * entry. Neither set changes nor entry changes write through to this map.
@@ -296,6 +169,45 @@ public class TableMap<K, V> implements Map<K, V>, Iterable<Map.Entry<K, V>>, Ser
     }
 
     /**
+     * Invokes the action for every stored pair in insertion order, including duplicate keys.
+     *
+     * @param action action receiving each stored key and value
+     * @throws NullPointerException if the action is {@code null} and at least one pair is visited
+     */
+    @Override
+    public void forEach(final BiConsumer<? super K, ? super V> action) {
+        for (int i = 0; i < size(); i++) {
+            action.accept(keys.get(i), values.get(i));
+        }
+    }
+
+    /**
+     * Returns the value associated with the first occurrence of the specified key. If multiple entries exist for the
+     * same key, only the value of the first one is returned.
+     *
+     * @param key The key whose associated value is to be returned.
+     * @return The value for the first matching key, or {@code null} if the key is not found.
+     */
+    @Override
+    public V get(final Object key) {
+        final int index = keys.indexOf(key);
+        if (index > -1) {
+            return values.get(index);
+        }
+        return null;
+    }
+
+    /**
+     * Tests whether the backing key list contains no pairs.
+     *
+     * @return {@code true} if no pairs are stored
+     */
+    @Override
+    public boolean isEmpty() {
+        return CollKit.isEmpty(keys);
+    }
+
+    /**
      * Returns an insertion-ordered iterator over all stored pairs, including duplicates. Entry objects are detached;
      * iterator removal deletes the corresponding key and value list positions together.
      *
@@ -303,12 +215,13 @@ public class TableMap<K, V> implements Map<K, V>, Iterable<Map.Entry<K, V>>, Ser
      */
     @Override
     public Iterator<Map.Entry<K, V>> iterator() {
-        return new Iterator<Map.Entry<K, V>>() {
+        return new Iterator<>() {
 
             /**
              * Iterator over the key list, advanced and removed together with the value iterator.
              */
             private final Iterator<K> keysIter = keys.iterator();
+
             /**
              * Iterator over the value list, kept at the same position as the key iterator.
              */
@@ -355,16 +268,58 @@ public class TableMap<K, V> implements Map<K, V>, Iterable<Map.Entry<K, V>>, Ser
     }
 
     /**
-     * Invokes the action for every stored pair in insertion order, including duplicate keys.
+     * Returns a detached {@link Set} snapshot of the unique keys contained in this map. Changing this set does not
+     * modify the map.
      *
-     * @param action action receiving each stored key and value
-     * @throws NullPointerException if the action is {@code null} and at least one pair is visited
+     * @return A set containing the unique keys from this map.
      */
     @Override
-    public void forEach(final BiConsumer<? super K, ? super V> action) {
-        for (int i = 0; i < size(); i++) {
-            action.accept(keys.get(i), values.get(i));
+    public Set<K> keySet() {
+        return new HashSet<>(this.keys);
+    }
+
+    /**
+     * Adds a new key-value pair to the map. This method always adds a new entry, even if the key already exists. It
+     * deviates from the standard {@link Map#put} contract, as it does not replace an existing value.
+     *
+     * @param key   The key to add.
+     * @param value The value to add.
+     * @return Always returns {@code null} because no existing value is replaced.
+     */
+    @Override
+    public V put(final K key, final V value) {
+        keys.add(key);
+        values.add(value);
+        return null;
+    }
+
+    /**
+     * Adds all mappings from the specified map to this map. Each entry is added as a new key-value pair, preserving
+     * duplicates.
+     *
+     * @param m The map whose entries are to be added.
+     */
+    @Override
+    public void putAll(final Map<? extends K, ? extends V> m) {
+        for (final Map.Entry<? extends K, ? extends V> entry : m.entrySet()) {
+            this.put(entry.getKey(), entry.getValue());
         }
+    }
+
+    /**
+     * Removes all entries associated with the specified key.
+     *
+     * @param key The key whose mappings are to be removed.
+     * @return The value of the last removed entry, or {@code null} if no mapping was found.
+     */
+    @Override
+    public V remove(final Object key) {
+        V lastValue = null;
+        int index;
+        while ((index = keys.indexOf(key)) > -1) {
+            lastValue = removeByIndex(index);
+        }
+        return lastValue;
     }
 
     /**
@@ -388,21 +343,6 @@ public class TableMap<K, V> implements Map<K, V>, Iterable<Map.Entry<K, V>>, Ser
     }
 
     /**
-     * Replaces the value at every list position with the function result. Duplicate keys are processed separately, and
-     * a null result is retained as a value rather than removing the pair.
-     *
-     * @param function function receiving each stored key and current value
-     * @throws NullPointerException if the function is {@code null} and at least one pair is processed
-     */
-    @Override
-    public void replaceAll(final BiFunction<? super K, ? super V, ? extends V> function) {
-        for (int i = 0; i < size(); i++) {
-            final V newValue = function.apply(keys.get(i), values.get(i));
-            values.set(i, newValue);
-        }
-    }
-
-    /**
      * Replaces the value of all entries that have the specified key.
      *
      * @param key   The key whose associated values are to be replaced.
@@ -421,32 +361,93 @@ public class TableMap<K, V> implements Map<K, V>, Iterable<Map.Entry<K, V>>, Ser
     }
 
     /**
-     * For each entry with the specified key, including entries whose current value is null, computes a new value using
-     * the given remapping function. If the function returns {@code null}, the entry is removed.
+     * Replaces the value at every list position with the function result. Duplicate keys are processed separately, and
+     * a null result is retained as a value rather than removing the pair.
      *
-     * @param key               The key to compute a new value for.
-     * @param remappingFunction The function to compute the new value.
-     * @return The last computed value, or {@code null} if no value was computed or the last one was {@code null}.
-     * @throws NullPointerException if the remapping function is {@code null}, even when no pair matches
+     * @param function function receiving each stored key and current value
+     * @throws NullPointerException if the function is {@code null} and at least one pair is processed
      */
     @Override
-    public V computeIfPresent(final K key, final BiFunction<? super K, ? super V, ? extends V> remappingFunction) {
-        Objects.requireNonNull(remappingFunction, "remappingFunction");
-
-        V lastValue = null;
+    public void replaceAll(final BiFunction<? super K, ? super V, ? extends V> function) {
         for (int i = 0; i < size(); i++) {
-            if (ObjectKit.equals(key, keys.get(i))) {
-                final V newValue = remappingFunction.apply(key, values.get(i));
-                lastValue = newValue;
-                if (null != newValue) {
-                    values.set(i, newValue);
-                } else {
-                    removeByIndex(i);
-                    i--; // Re-check the current index since the list has shifted.
-                }
-            }
+            final V newValue = function.apply(keys.get(i), values.get(i));
+            values.set(i, newValue);
         }
-        return lastValue;
+    }
+
+    /**
+     * Returns the number of stored pairs, counting duplicate keys and duplicate mappings separately.
+     *
+     * @return the number of key/value list positions
+     */
+    @Override
+    public int size() {
+        return keys.size();
+    }
+
+    /**
+     * Returns an unmodifiable {@link Collection} view of the values contained in this map.
+     *
+     * @return A collection of all values in insertion order.
+     */
+    @Override
+    public Collection<V> values() {
+        return Collections.unmodifiableList(this.values);
+    }
+
+    /**
+     * Retrieves the key associated with the first occurrence of the specified value.
+     *
+     * @param value The value whose associated key is to be returned.
+     * @return The key for the first matching value, or {@code null} if the value is not found.
+     */
+    public K getKey(final V value) {
+        final int index = values.indexOf(value);
+        if (index > -1) {
+            return keys.get(index);
+        }
+        return null;
+    }
+
+    /**
+     * Retrieves all keys associated with the specified value.
+     *
+     * @param value The value whose associated keys are to be returned.
+     * @return A {@link List} of all keys associated with the value.
+     */
+    public List<K> getKeys(final V value) {
+        return CollKit.getAny(this.keys, CollKit.indexOfAll(this.values, (ele) -> ObjectKit.equals(ele, value)));
+    }
+
+    /**
+     * Retrieves all values associated with the specified key.
+     *
+     * @param key The key whose associated values are to be returned.
+     * @return A {@link List} of all values associated with the key.
+     */
+    public List<V> getValues(final K key) {
+        return CollKit.getAny(this.values, CollKit.indexOfAll(this.keys, (ele) -> ObjectKit.equals(ele, key)));
+    }
+
+    /**
+     * Returns an unmodifiable {@link List} view of all keys in this map, including duplicates.
+     *
+     * @return A list of all keys in insertion order.
+     */
+    public List<K> keys() {
+        return Collections.unmodifiableList(this.keys);
+    }
+
+    /**
+     * Removes the key-value pair at the specified index.
+     *
+     * @param index The index of the entry to remove.
+     * @return The value that was removed.
+     * @throws IndexOutOfBoundsException if the index is out of range ({@code index < 0 || index >= size()}).
+     */
+    public V removeByIndex(final int index) {
+        keys.remove(index);
+        return values.remove(index);
     }
 
 }

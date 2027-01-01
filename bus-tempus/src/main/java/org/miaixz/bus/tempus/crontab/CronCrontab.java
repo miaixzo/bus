@@ -84,6 +84,15 @@ public class CronCrontab implements Crontab {
     }
 
     /**
+     * Gets the raw, underlying task.
+     *
+     * @return The original {@link Crontab} instance.
+     */
+    public Crontab getRaw() {
+        return this.crontab;
+    }
+
+    /**
      * Sets a new cron pattern for this task.
      *
      * @param pattern The new cron pattern.
@@ -92,15 +101,6 @@ public class CronCrontab implements Crontab {
     public CronCrontab setPattern(final CronPattern pattern) {
         this.pattern = pattern;
         return this;
-    }
-
-    /**
-     * Gets the raw, underlying task.
-     *
-     * @return The original {@link Crontab} instance.
-     */
-    public Crontab getRaw() {
-        return this.crontab;
     }
 
 }

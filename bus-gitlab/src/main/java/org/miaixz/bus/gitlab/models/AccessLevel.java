@@ -96,6 +96,17 @@ public enum AccessLevel {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (value.toString());
+    }
+
+    /**
      * Returns the access level for the numeric GitLab value.
      *
      * @param value the numeric GitLab access level value
@@ -120,17 +131,6 @@ public enum AccessLevel {
     @JsonValue
     public Integer toValue() {
         return (value);
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (value.toString());
     }
 
 }

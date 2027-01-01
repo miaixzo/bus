@@ -24,11 +24,37 @@ import org.miaixz.bus.image.metric.hl7.net.HL7Application;
 import org.miaixz.bus.image.metric.hl7.net.HL7ApplicationInfo;
 
 /**
- * Defines the HL7Configuration contract.
+ * Registration, lookup and discovery contract for configured HL7 applications.
  *
  * @author Kimi Liu
  */
 public interface HL7Configuration {
+
+    /**
+     * Finds the hl7 application.
+     *
+     * @param name the name.
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    HL7Application findHL7Application(String name) throws InternalException;
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @param keys the keys.
+     * @return the result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    HL7ApplicationInfo[] listHL7AppInfos(HL7ApplicationInfo keys) throws InternalException;
+
+    /**
+     * Executes the list registered hl7 application names operation.
+     *
+     * @return the operation result.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    String[] listRegisteredHL7ApplicationNames() throws InternalException;
 
     /**
      * Executes the register hl7 application operation.
@@ -46,31 +72,5 @@ public interface HL7Configuration {
      * @throws InternalException if the operation cannot be completed.
      */
     void unregisterHL7Application(String name) throws InternalException;
-
-    /**
-     * Finds the hl7 application.
-     *
-     * @param name the name.
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    HL7Application findHL7Application(String name) throws InternalException;
-
-    /**
-     * Executes the list registered hl7 application names operation.
-     *
-     * @return the operation result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    String[] listRegisteredHL7ApplicationNames() throws InternalException;
-
-    /**
-     * Provides DICOM processing details.
-     *
-     * @param keys the keys.
-     * @return the result.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    HL7ApplicationInfo[] listHL7AppInfos(HL7ApplicationInfo keys) throws InternalException;
 
 }

@@ -56,21 +56,39 @@ public class BucketWindow {
     }
 
     /**
+     * Advances the window by one second and clears the newly active bucket.
+     */
+    public synchronized void advance() {
+        int next = (currentBucket + 1) % RING_SIZE;
+        buckets[next].reset();
+        currentBucket = next;
+    }
+
+    /**
+     * Returns the sum of all values recorded in the last 300 seconds.
+     *
+     * @return five-minute sum
+     */
+    public long fiveMinuteSum() {
+        return sum(300);
+    }
+
+    /**
+     * Returns the sum of all values recorded in the last 60 seconds.
+     *
+     * @return one-minute sum
+     */
+    public long oneMinuteSum() {
+        return sum(60);
+    }
+
+    /**
      * Record a value into the current bucket.
      *
      * @param value the value to add
      */
     public synchronized void record(long value) {
         buckets[currentBucket].add(value);
-    }
-
-    /**
-     * Advances this independent utility by one second and clears the newly active bucket.
-     */
-    public synchronized void advance() {
-        int next = (currentBucket + 1) % RING_SIZE;
-        buckets[next].reset();
-        currentBucket = next;
     }
 
     /**
@@ -91,24 +109,6 @@ public class BucketWindow {
             total += buckets[idx].sum();
         }
         return total;
-    }
-
-    /**
-     * Returns the sum of all values recorded in the last 60 seconds.
-     *
-     * @return one-minute sum
-     */
-    public long oneMinuteSum() {
-        return sum(60);
-    }
-
-    /**
-     * Returns the sum of all values recorded in the last 300 seconds.
-     *
-     * @return five-minute sum
-     */
-    public long fiveMinuteSum() {
-        return sum(300);
     }
 
 }

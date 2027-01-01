@@ -27,6 +27,7 @@ import java.security.spec.AlgorithmParameterSpec;
 
 import javax.crypto.ShortBufferException;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Algorithm;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.exception.CryptoException;
@@ -34,7 +35,6 @@ import org.miaixz.bus.core.lang.wrapper.SimpleWrapper;
 import org.miaixz.bus.crypto.Builder;
 import org.miaixz.bus.crypto.Cipher;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -67,6 +67,32 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
      */
     public JceCipher(final javax.crypto.Cipher cipher) {
         super(Assert.notNull(cipher));
+    }
+
+    /**
+     * Finishes a multi-part encryption or decryption operation. This method is designed to be overridden by subclasses.
+     * Implementations should finalize the cipher operation and write any remaining output data.
+     *
+     * @param out    The output buffer.
+     * @param outOff The offset in the output buffer where the result should be stored.
+     * @return The number of bytes stored in the {@code out} buffer.
+     */
+    @Override
+    public int doFinal(final byte[] out, final int outOff) {
+        try {
+            return this.raw.doFinal(out, outOff);
+        } catch (final Exception e) {
+            FAILURES.failed(Errors.Type.SECURITY_FAILURE, e);
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "JCE cipher finalization failed: algorithm={}, outputOffset={}, exception={}",
+                    getAlgorithm(),
+                    outOff,
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
+        }
     }
 
     /**
@@ -118,7 +144,7 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
         try {
             init(mode.getValue(), (JceParameters) parameters);
         } catch (final InvalidAlgorithmParameterException | InvalidKeyException e) {
-            FAILURES.failed(ErrorType.SECURITY_FAILURE, e);
+            FAILURES.failed(Errors.Type.SECURITY_FAILURE, e);
             Logger.warn(
                     false,
                     "Crypto",
@@ -128,6 +154,63 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
                     mode,
                     ((JceParameters) parameters).key != null,
                     ((JceParameters) parameters).parameterSpec != null,
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
+        }
+    }
+
+    /**
+     * Continues a multi-part encryption or decryption operation. This method is designed to be overridden by
+     * subclasses. Implementations should process the given input data and return the result.
+     *
+     * @param in     The input buffer.
+     * @param inOff  The offset in the input buffer where the data begins.
+     * @param len    The length of the data to process.
+     * @param out    The output buffer where the result should be stored.
+     * @param outOff The offset in the output buffer where the result should be stored.
+     * @return The number of bytes stored in the {@code out} buffer.
+     */
+    @Override
+    public int process(final byte[] in, final int inOff, final int len, final byte[] out, final int outOff) {
+        try {
+            return this.raw.update(in, inOff, len, out, outOff);
+        } catch (final ShortBufferException e) {
+            FAILURES.failed(Errors.Type.INVALID_REQUEST, e);
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
+                    "JceCipher",
+                    false,
+                    e.getClass().getSimpleName());
+            throw new CryptoException(e);
+        }
+    }
+
+    /**
+     * Processes the final data block and finishes the encryption or decryption operation. This method is designed to be
+     * overridden by subclasses. Implementations should process the final data block and return the complete result.
+     *
+     * @param data     The input data.
+     * @param inOffset The offset in the input data where processing should begin.
+     * @param inputLen The length of the input data to process.
+     * @return The result of the encryption or decryption operation.
+     */
+    @Override
+    public byte[] processFinal(final byte[] data, final int inOffset, final int inputLen) {
+        try {
+            return this.raw.doFinal(data, inOffset, inputLen);
+        } catch (final Exception e) {
+            FAILURES.failed(Errors.Type.SECURITY_FAILURE, e);
+            Logger.warn(
+                    false,
+                    "Crypto",
+                    e,
+                    "JCE cipher final block failed: algorithm={}, inputBytes={}, inputOffset={}, exception={}",
+                    getAlgorithm(),
+                    inputLen,
+                    inOffset,
                     e.getClass().getSimpleName());
             throw new CryptoException(e);
         }
@@ -146,52 +229,8 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
         try {
             this.raw.updateAAD(aad);
         } catch (final IllegalArgumentException | IllegalStateException cause) {
-            FAILURES.failed(ErrorType.INVALID_REQUEST, cause);
+            FAILURES.failed(Errors.Type.INVALID_REQUEST, cause);
             throw new CryptoException(cause);
-        }
-    }
-
-    /**
-     * Continues a multi-part encryption or decryption operation (depending on how this cipher was initialized),
-     * processing another data part. The first {@code inputLen} bytes in the {@code input} buffer, starting at
-     * {@code inputOffset}, are processed, and the result is stored in the output buffer.
-     *
-     * @param in    The input buffer.
-     * @param inOff The offset in the input buffer where the data begins.
-     * @param len   The length of the data to process.
-     * @return A new buffer containing the result. Returns {@code null} if the underlying cipher is a block cipher and
-     *         the input data is too short to produce a new block.
-     */
-    public byte[] process(final byte[] in, final int inOff, final int len) {
-        return this.raw.update(in, inOff, len);
-    }
-
-    /**
-     * Continues a multi-part encryption or decryption operation (depending on how this cipher was initialized),
-     * processing another data part. The first {@code inputLen} bytes in the {@code input} buffer, starting at
-     * {@code inputOffset}, are processed, and the result is stored in the {@code output} buffer.
-     *
-     * @param in    The input buffer.
-     * @param inOff The offset in the input buffer where the data begins.
-     * @param len   The length of the data to process.
-     * @param out   The output buffer where the result should be stored.
-     * @return The number of bytes stored in the {@code out} buffer.
-     * @throws CryptoException if a {@link ShortBufferException} occurs.
-     */
-    public int process(final byte[] in, final int inOff, final int len, final byte[] out) {
-        try {
-            return this.raw.update(in, inOff, len, out);
-        } catch (final ShortBufferException e) {
-            FAILURES.failed(ErrorType.INVALID_REQUEST, e);
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "Crypto operation failed: provider={}, recoverable={}, exception={}",
-                    "JceCipher",
-                    false,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
         }
     }
 
@@ -234,22 +273,37 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
     }
 
     /**
-     * Continues a multi-part encryption or decryption operation. This method is designed to be overridden by
-     * subclasses. Implementations should process the given input data and return the result.
+     * Continues a multi-part encryption or decryption operation (depending on how this cipher was initialized),
+     * processing another data part. The first {@code inputLen} bytes in the {@code input} buffer, starting at
+     * {@code inputOffset}, are processed, and the result is stored in the output buffer.
      *
-     * @param in     The input buffer.
-     * @param inOff  The offset in the input buffer where the data begins.
-     * @param len    The length of the data to process.
-     * @param out    The output buffer where the result should be stored.
-     * @param outOff The offset in the output buffer where the result should be stored.
-     * @return The number of bytes stored in the {@code out} buffer.
+     * @param in    The input buffer.
+     * @param inOff The offset in the input buffer where the data begins.
+     * @param len   The length of the data to process.
+     * @return A new buffer containing the result. Returns {@code null} if the underlying cipher is a block cipher and
+     *         the input data is too short to produce a new block.
      */
-    @Override
-    public int process(final byte[] in, final int inOff, final int len, final byte[] out, final int outOff) {
+    public byte[] process(final byte[] in, final int inOff, final int len) {
+        return this.raw.update(in, inOff, len);
+    }
+
+    /**
+     * Continues a multi-part encryption or decryption operation (depending on how this cipher was initialized),
+     * processing another data part. The first {@code inputLen} bytes in the {@code input} buffer, starting at
+     * {@code inputOffset}, are processed, and the result is stored in the {@code output} buffer.
+     *
+     * @param in    The input buffer.
+     * @param inOff The offset in the input buffer where the data begins.
+     * @param len   The length of the data to process.
+     * @param out   The output buffer where the result should be stored.
+     * @return The number of bytes stored in the {@code out} buffer.
+     * @throws CryptoException if a {@link ShortBufferException} occurs.
+     */
+    public int process(final byte[] in, final int inOff, final int len, final byte[] out) {
         try {
-            return this.raw.update(in, inOff, len, out, outOff);
+            return this.raw.update(in, inOff, len, out);
         } catch (final ShortBufferException e) {
-            FAILURES.failed(ErrorType.INVALID_REQUEST, e);
+            FAILURES.failed(Errors.Type.INVALID_REQUEST, e);
             Logger.warn(
                     false,
                     "Crypto",
@@ -263,64 +317,8 @@ public class JceCipher extends SimpleWrapper<javax.crypto.Cipher> implements Cip
     }
 
     /**
-     * Finishes a multi-part encryption or decryption operation. This method is designed to be overridden by subclasses.
-     * Implementations should finalize the cipher operation and write any remaining output data.
-     *
-     * @param out    The output buffer.
-     * @param outOff The offset in the output buffer where the result should be stored.
-     * @return The number of bytes stored in the {@code out} buffer.
-     */
-    @Override
-    public int doFinal(final byte[] out, final int outOff) {
-        try {
-            return this.raw.doFinal(out, outOff);
-        } catch (final Exception e) {
-            FAILURES.failed(ErrorType.SECURITY_FAILURE, e);
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "JCE cipher finalization failed: algorithm={}, outputOffset={}, exception={}",
-                    getAlgorithm(),
-                    outOff,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        }
-    }
-
-    /**
-     * Processes the final data block and finishes the encryption or decryption operation. This method is designed to be
-     * overridden by subclasses. Implementations should process the final data block and return the complete result.
-     *
-     * @param data     The input data.
-     * @param inOffset The offset in the input data where processing should begin.
-     * @param inputLen The length of the input data to process.
-     * @return The result of the encryption or decryption operation.
-     */
-    @Override
-    public byte[] processFinal(final byte[] data, final int inOffset, final int inputLen) {
-        try {
-            return this.raw.doFinal(data, inOffset, inputLen);
-        } catch (final Exception e) {
-            FAILURES.failed(ErrorType.SECURITY_FAILURE, e);
-            Logger.warn(
-                    false,
-                    "Crypto",
-                    e,
-                    "JCE cipher final block failed: algorithm={}, inputBytes={}, inputOffset={}, exception={}",
-                    getAlgorithm(),
-                    inputLen,
-                    inOffset,
-                    e.getClass().getSimpleName());
-            throw new CryptoException(e);
-        }
-    }
-
-    /**
      * A wrapper class for JCE's {@link AlgorithmParameterSpec} and related parameters. This class holds the key,
      * algorithm parameter specification, and secure random generator required for initializing a JCE cipher.
-     *
-     * @author Kimi Liu
      */
     public static class JceParameters implements Parameters {
 

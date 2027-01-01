@@ -59,133 +59,41 @@ public class LinkedDeque<E extends Linked<E>> extends AbstractCollection<E> impl
     }
 
     /**
-     * Links the element to the front of the deque so that it becomes the first element.
+     * Adds the specified element as the tail (last element) of this deque.
      *
-     * @param e the unlinked element
-     */
-    void linkFirst(final E e) {
-        final E f = first;
-        first = e;
-
-        if (f == null) {
-            last = e;
-        } else {
-            f.setPrevious(e);
-            e.setNext(f);
-        }
-    }
-
-    /**
-     * Links the element to the back of the deque so that it becomes the last element.
-     *
-     * @param e the unlinked element
-     */
-    void linkLast(final E e) {
-        final E l = last;
-        last = e;
-
-        if (l == null) {
-            first = e;
-        } else {
-            l.setNext(e);
-            e.setPrevious(l);
-        }
-    }
-
-    /**
-     * Unlinks the non-null first element.
-     *
-     * @return element removed from the front of the deque
-     */
-    E unlinkFirst() {
-        final E f = first;
-        final E next = f.getNext();
-        f.setNext(null);
-
-        first = next;
-        if (next == null) {
-            last = null;
-        } else {
-            next.setPrevious(null);
-        }
-        return f;
-    }
-
-    /**
-     * Unlinks the non-null last element.
-     *
-     * @return element removed from the end of the deque
-     */
-    E unlinkLast() {
-        final E l = last;
-        final E prev = l.getPrevious();
-        l.setPrevious(null);
-        last = prev;
-        if (prev == null) {
-            first = null;
-        } else {
-            prev.setNext(null);
-        }
-        return l;
-    }
-
-    /**
-     * Unlinks the non-null element.
-     *
-     * @param e node to unlink from the deque
-     */
-    void unlink(final E e) {
-        final E prev = e.getPrevious();
-        final E next = e.getNext();
-
-        if (prev == null) {
-            first = next;
-        } else {
-            prev.setNext(next);
-            e.setPrevious(null);
-        }
-
-        if (next == null) {
-            last = prev;
-        } else {
-            next.setPrevious(prev);
-            e.setNext(null);
-        }
-    }
-
-    /**
-     * Returns {@code true} if this deque contains no elements.
-     *
-     * @return {@code true} if this deque contains no elements
+     * @param e the element to add
+     * @return {@code true}
+     * @throws IllegalArgumentException if the element is already present
      */
     @Override
-    public boolean isEmpty() {
-        return (first == null);
+    public boolean add(final E e) {
+        return offerLast(e);
     }
 
     /**
-     * Requires this deque to contain at least one element.
+     * Inserts the specified element at the front of this deque.
      *
-     * @throws NoSuchElementException if the deque is empty
-     */
-    void checkNotEmpty() {
-        if (isEmpty()) {
-            throw new NoSuchElementException();
-        }
-    }
-
-    /**
-     * Beware that, unlike in most collections, this method is <em>NOT</em> a constant-time operation.
-     *
-     * @return The number of properties.
+     * @param e the element to insert
+     * @throws IllegalArgumentException if the element is already present
      */
     @Override
-    public int size() {
-        int size = 0;
-        for (E e = first; e != null; e = e.getNext()) {
-            size++;
+    public void addFirst(final E e) {
+        if (!offerFirst(e)) {
+            throw new IllegalArgumentException();
         }
-        return size;
+    }
+
+    /**
+     * Inserts the specified element at the end of this deque.
+     *
+     * @param e the element to insert
+     * @throws IllegalArgumentException if the element is already present
+     */
+    @Override
+    public void addLast(final E e) {
+        if (!offerLast(e)) {
+            throw new IllegalArgumentException();
+        }
     }
 
     /**
@@ -214,68 +122,36 @@ public class LinkedDeque<E extends Linked<E>> extends AbstractCollection<E> impl
     }
 
     /**
-     * Tests membership using the element's links and the deque head.
+     * Returns an iterator over the elements in this deque in reverse sequential order.
      *
-     * @param e linked element
-     * @return {@code true} when the element belongs to this deque
-     */
-    boolean contains(final Linked<?> e) {
-        return (e.getPrevious() != null) || (e.getNext() != null) || (e == first);
-    }
-
-    /**
-     * Moves the element to the front of the deque so that it becomes the first element.
-     *
-     * @param e the linked element
-     */
-    public void moveToFront(final E e) {
-        if (e != first) {
-            unlink(e);
-            linkFirst(e);
-        }
-    }
-
-    /**
-     * Moves the element to the back of the deque so that it becomes the last element.
-     *
-     * @param e the linked element
-     */
-    public void moveToBack(final E e) {
-        if (e != last) {
-            unlink(e);
-            linkLast(e);
-        }
-    }
-
-    /**
-     * Retrieves, but does not remove, the head of the queue represented by this deque (in other words, the first
-     * element of this deque), or returns {@code null} if this deque is empty.
-     *
-     * @return the head of the queue, or {@code null} if this deque is empty
+     * @return an iterator over the elements in this deque in reverse order
      */
     @Override
-    public E peek() {
-        return peekFirst();
+    public Iterator<E> descendingIterator() {
+        return new AbstractLinkedIterator(last) {
+
+            /**
+             * Computenext method.
+             *
+             * @return the E value
+             */
+            @Override
+            E computeNext() {
+                return cursor.getPrevious();
+            }
+
+        };
     }
 
     /**
-     * Retrieves, but does not remove, the first element of this deque, or returns {@code null} if this deque is empty.
+     * Retrieves, but does not remove, the head of the queue represented by this deque.
      *
-     * @return the first element of this deque, or {@code null} if this deque is empty
+     * @return the head of the queue
+     * @throws NoSuchElementException if this deque is empty
      */
     @Override
-    public E peekFirst() {
-        return first;
-    }
-
-    /**
-     * Retrieves, but does not remove, the last element of this deque, or returns {@code null} if this deque is empty.
-     *
-     * @return the last element of this deque, or {@code null} if this deque is empty
-     */
-    @Override
-    public E peekLast() {
-        return last;
+    public E element() {
+        return getFirst();
     }
 
     /**
@@ -305,14 +181,35 @@ public class LinkedDeque<E extends Linked<E>> extends AbstractCollection<E> impl
     }
 
     /**
-     * Retrieves, but does not remove, the head of the queue represented by this deque.
+     * Returns {@code true} if this deque contains no elements.
      *
-     * @return the head of the queue
-     * @throws NoSuchElementException if this deque is empty
+     * @return {@code true} if this deque contains no elements
      */
     @Override
-    public E element() {
-        return getFirst();
+    public boolean isEmpty() {
+        return (first == null);
+    }
+
+    /**
+     * Returns an iterator over the elements in this deque in proper sequence.
+     *
+     * @return an iterator over the elements in this deque in proper sequence
+     */
+    @Override
+    public Iterator<E> iterator() {
+        return new AbstractLinkedIterator(first) {
+
+            /**
+             * Computenext method.
+             *
+             * @return the E value
+             */
+            @Override
+            E computeNext() {
+                return cursor.getNext();
+            }
+
+        };
     }
 
     /**
@@ -357,41 +254,34 @@ public class LinkedDeque<E extends Linked<E>> extends AbstractCollection<E> impl
     }
 
     /**
-     * Adds the specified element as the tail (last element) of this deque.
+     * Retrieves, but does not remove, the head of the queue represented by this deque (in other words, the first
+     * element of this deque), or returns {@code null} if this deque is empty.
      *
-     * @param e the element to add
-     * @return {@code true}
-     * @throws IllegalArgumentException if the element is already present
+     * @return the head of the queue, or {@code null} if this deque is empty
      */
     @Override
-    public boolean add(final E e) {
-        return offerLast(e);
+    public E peek() {
+        return peekFirst();
     }
 
     /**
-     * Inserts the specified element at the front of this deque.
+     * Retrieves, but does not remove, the first element of this deque, or returns {@code null} if this deque is empty.
      *
-     * @param e the element to insert
-     * @throws IllegalArgumentException if the element is already present
+     * @return the first element of this deque, or {@code null} if this deque is empty
      */
     @Override
-    public void addFirst(final E e) {
-        if (!offerFirst(e)) {
-            throw new IllegalArgumentException();
-        }
+    public E peekFirst() {
+        return first;
     }
 
     /**
-     * Inserts the specified element at the end of this deque.
+     * Retrieves, but does not remove, the last element of this deque, or returns {@code null} if this deque is empty.
      *
-     * @param e the element to insert
-     * @throws IllegalArgumentException if the element is already present
+     * @return the last element of this deque, or {@code null} if this deque is empty
      */
     @Override
-    public void addLast(final E e) {
-        if (!offerLast(e)) {
-            throw new IllegalArgumentException();
-        }
+    public E peekLast() {
+        return last;
     }
 
     /**
@@ -426,6 +316,27 @@ public class LinkedDeque<E extends Linked<E>> extends AbstractCollection<E> impl
     }
 
     /**
+     * Pops an element from the stack represented by this deque (in other words, removes and returns the first element
+     * of this deque).
+     *
+     * @return the element at the front of this deque
+     */
+    @Override
+    public E pop() {
+        return removeFirst();
+    }
+
+    /**
+     * Pushes an element onto the stack represented by this deque (in other words, at the head of this deque).
+     *
+     * @param e the element to push
+     */
+    @Override
+    public void push(final E e) {
+        addFirst(e);
+    }
+
+    /**
      * Retrieves and removes the head of the queue represented by this deque.
      *
      * @return the head of the queue
@@ -448,17 +359,18 @@ public class LinkedDeque<E extends Linked<E>> extends AbstractCollection<E> impl
     }
 
     /**
-     * Removes a linked element when it belongs to this deque.
+     * Removes all of this deque's elements that are also contained in the specified collection.
      *
-     * @param e linked element
-     * @return {@code true} when the element was removed
+     * @param c the collection containing elements to remove
+     * @return {@code true} if the deque was modified
      */
-    boolean remove(final E e) {
-        if (contains(e)) {
-            unlink(e);
-            return true;
+    @Override
+    public boolean removeAll(final Collection<?> c) {
+        boolean modified = false;
+        for (final Object o : c) {
+            modified |= remove(o);
         }
-        return false;
+        return modified;
     }
 
     /**
@@ -508,83 +420,171 @@ public class LinkedDeque<E extends Linked<E>> extends AbstractCollection<E> impl
     }
 
     /**
-     * Removes all of this deque's elements that are also contained in the specified collection.
+     * Beware that, unlike in most collections, this method is <em>NOT</em> a constant-time operation.
      *
-     * @param c the collection containing elements to remove
-     * @return {@code true} if the deque was modified
+     * @return The number of properties.
      */
     @Override
-    public boolean removeAll(final Collection<?> c) {
-        boolean modified = false;
-        for (final Object o : c) {
-            modified |= remove(o);
+    public int size() {
+        int size = 0;
+        for (E e = first; e != null; e = e.getNext()) {
+            size++;
         }
-        return modified;
+        return size;
     }
 
     /**
-     * Pushes an element onto the stack represented by this deque (in other words, at the head of this deque).
+     * Moves the element to the back of the deque so that it becomes the last element.
      *
-     * @param e the element to push
+     * @param e the linked element
      */
-    @Override
-    public void push(final E e) {
-        addFirst(e);
+    public void moveToBack(final E e) {
+        if (e != last) {
+            unlink(e);
+            linkLast(e);
+        }
     }
 
     /**
-     * Pops an element from the stack represented by this deque (in other words, removes and returns the first element
-     * of this deque).
+     * Moves the element to the front of the deque so that it becomes the first element.
      *
-     * @return the element at the front of this deque
+     * @param e the linked element
      */
-    @Override
-    public E pop() {
-        return removeFirst();
+    public void moveToFront(final E e) {
+        if (e != first) {
+            unlink(e);
+            linkFirst(e);
+        }
     }
 
     /**
-     * Returns an iterator over the elements in this deque in proper sequence.
+     * Requires this deque to contain at least one element.
      *
-     * @return an iterator over the elements in this deque in proper sequence
+     * @throws NoSuchElementException if the deque is empty
      */
-    @Override
-    public Iterator<E> iterator() {
-        return new AbstractLinkedIterator(first) {
-
-            /**
-             * Computenext method.
-             *
-             * @return the E value
-             */
-            @Override
-            E computeNext() {
-                return cursor.getNext();
-            }
-
-        };
+    void checkNotEmpty() {
+        if (isEmpty()) {
+            throw new NoSuchElementException();
+        }
     }
 
     /**
-     * Returns an iterator over the elements in this deque in reverse sequential order.
+     * Tests membership using the element's links and the deque head.
      *
-     * @return an iterator over the elements in this deque in reverse order
+     * @param e linked element
+     * @return {@code true} when the element belongs to this deque
      */
-    @Override
-    public Iterator<E> descendingIterator() {
-        return new AbstractLinkedIterator(last) {
+    boolean contains(final Linked<?> e) {
+        return (e.getPrevious() != null) || (e.getNext() != null) || (e == first);
+    }
 
-            /**
-             * Computenext method.
-             *
-             * @return the E value
-             */
-            @Override
-            E computeNext() {
-                return cursor.getPrevious();
-            }
+    /**
+     * Links the element to the front of the deque so that it becomes the first element.
+     *
+     * @param e the unlinked element
+     */
+    void linkFirst(final E e) {
+        final E f = first;
+        first = e;
 
-        };
+        if (f == null) {
+            last = e;
+        } else {
+            f.setPrevious(e);
+            e.setNext(f);
+        }
+    }
+
+    /**
+     * Links the element to the back of the deque so that it becomes the last element.
+     *
+     * @param e the unlinked element
+     */
+    void linkLast(final E e) {
+        final E l = last;
+        last = e;
+
+        if (l == null) {
+            first = e;
+        } else {
+            l.setNext(e);
+            e.setPrevious(l);
+        }
+    }
+
+    /**
+     * Removes a linked element when it belongs to this deque.
+     *
+     * @param e linked element
+     * @return {@code true} when the element was removed
+     */
+    boolean remove(final E e) {
+        if (contains(e)) {
+            unlink(e);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Unlinks the non-null element.
+     *
+     * @param e node to unlink from the deque
+     */
+    void unlink(final E e) {
+        final E prev = e.getPrevious();
+        final E next = e.getNext();
+
+        if (prev == null) {
+            first = next;
+        } else {
+            prev.setNext(next);
+            e.setPrevious(null);
+        }
+
+        if (next == null) {
+            last = prev;
+        } else {
+            next.setPrevious(prev);
+            e.setNext(null);
+        }
+    }
+
+    /**
+     * Unlinks the non-null first element.
+     *
+     * @return element removed from the front of the deque
+     */
+    E unlinkFirst() {
+        final E f = first;
+        final E next = f.getNext();
+        f.setNext(null);
+
+        first = next;
+        if (next == null) {
+            last = null;
+        } else {
+            next.setPrevious(null);
+        }
+        return f;
+    }
+
+    /**
+     * Unlinks the non-null last element.
+     *
+     * @return element removed from the end of the deque
+     */
+    E unlinkLast() {
+        final E l = last;
+        final E prev = l.getPrevious();
+        l.setPrevious(null);
+        last = prev;
+        if (prev == null) {
+            first = null;
+        } else {
+            prev.setNext(null);
+        }
+        return l;
     }
 
     /**
@@ -593,8 +593,6 @@ public class LinkedDeque<E extends Linked<E>> extends AbstractCollection<E> impl
      * This class provides the basic iteration functionality for the LinkedDeque, allowing traversal in either forward
      * or reverse direction depending on the implementation of the {@link #computeNext()} method.
      * </p>
-     *
-     * @author Kimi Liu
      */
     abstract class AbstractLinkedIterator implements Iterator<E> {
 

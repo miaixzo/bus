@@ -24,7 +24,7 @@ import java.net.InetAddress;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the ReverseDNS type.
+ * Resolves host names from network addresses, with an option to disable reverse DNS lookups.
  *
  * @author Kimi Liu
  */
@@ -40,21 +40,6 @@ public class ReverseDNS {
      */
     public ReverseDNS() {
         // No initialization required.
-    }
-
-    /**
-     * Determines whether false.
-     *
-     * @param name the name.
-     * @return true if the condition is met; otherwise false.
-     */
-    private static boolean isFalse(String name) {
-        try {
-            String s = System.getProperty(name);
-            return ((s != null) && s.equalsIgnoreCase("false"));
-        } catch (IllegalArgumentException | NullPointerException e) {
-        }
-        return false;
     }
 
     /**
@@ -77,6 +62,21 @@ public class ReverseDNS {
         long end = System.nanoTime();
         Logger.debug(false, "Image", "rDNS {} -> {} in {} ms", hostAddress, hostName, (end - start) / 1000);
         return hostName;
+    }
+
+    /**
+     * Determines whether false.
+     *
+     * @param name the name.
+     * @return true if the condition is met; otherwise false.
+     */
+    private static boolean isFalse(String name) {
+        try {
+            String s = System.getProperty(name);
+            return ((s != null) && s.equalsIgnoreCase("false"));
+        } catch (IllegalArgumentException | NullPointerException e) {
+        }
+        return false;
     }
 
 }

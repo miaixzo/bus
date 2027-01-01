@@ -19,8 +19,6 @@
 */
 package org.miaixz.bus.vortex.routing;
 
-import java.util.Map;
-
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.web.reactive.function.server.ServerRequest;
@@ -31,6 +29,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Holder;
 import org.miaixz.bus.vortex.Octets;
 import org.miaixz.bus.vortex.Router;
@@ -70,6 +69,16 @@ public class MqRouter implements Router<ServerRequest, ServerResponse> {
      */
     public MqRouter(MqExecutor executor) {
         this.executor = executor;
+    }
+
+    /**
+     * Identifies the protocol used for automatic router registration.
+     *
+     * @return the {@link Family#MQ} dispatch family
+     */
+    @Override
+    public Family family() {
+        return Family.MQ;
     }
 
     /**
@@ -123,13 +132,8 @@ public class MqRouter implements Router<ServerRequest, ServerResponse> {
                                 context.getX_request_ip(),
                                 input.path(),
                                 body.length());
-                        Logger.debug(
-                                true,
-                                "Vortex",
-                                "Request parameters: protocol=mq, clientIp={}, parameters={}",
-                                context.getX_request_ip(),
-                                Map.of("body", body));
-                        return executor.execute(context, body).doFinally(signal -> bufferedBody.close());
+                        return executor.execute(context, body, input.headers().asHttpHeaders())
+                                .doFinally(signal -> bufferedBody.close());
                     });
         });
     }

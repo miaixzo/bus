@@ -26,12 +26,12 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.util.ServletRequestPathUtils;
 
+import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.errors.ErrorBoundary;
-import org.miaixz.bus.errors.ErrorContext;
 import org.miaixz.bus.errors.FailureFacts;
 import org.miaixz.bus.errors.policy.PolicySnapshot.Mode;
+import org.miaixz.bus.errors.transport.http.HttpErrorFacts;
 import org.miaixz.bus.errors.transport.http.HttpErrorPolicy;
-import org.miaixz.bus.errors.transport.http.HttpErrorResponse;
 import org.miaixz.bus.errors.transport.servlet.ServletErrorFilter;
 import org.miaixz.bus.errors.transport.servlet.ServletErrorHandler;
 
@@ -45,7 +45,13 @@ public final class MvcRouteErrorResolver {
     /**
      * Route policy for the Servlet listener, or null to defer to the resolver chain.
      */
+    static final String POLICY_VERSION = MvcRouteErrorResolver.class.getName() + ".version";
+
+    /**
+     * Route policy that selects native HTTP responses.
+     */
     private final HttpErrorPolicy policy;
+
     /**
      * Classifier and observer shared by this MVC listener.
      */
@@ -75,7 +81,9 @@ public final class MvcRouteErrorResolver {
                 || !error.getStatusCode().isError()) {
             return null;
         }
-        var context = new ErrorContext("mvc", "http", ErrorContext.Phase.OPEN, this.policy.version());
+        request.setAttribute(POLICY_VERSION, this.policy.version());
+        var context = MvcErrorAdvice.context(request);
+        ServletErrorHandler.bindContext(request, context);
         var operation = ServletErrorHandler.operation(this.boundary, request);
         var decision = operation.decide(
                 context,
@@ -95,11 +103,13 @@ public final class MvcRouteErrorResolver {
             return null;
         }
         return operation.complete(context, decision, failure, MvcErrorAdvice.requestId(request), () -> {
-            var selected = HttpErrorResponse
-                    .empty(error.getStatusCode(), error.getHeaders(), this.policy.cacheControl());
+            var selected = HttpErrorFacts.empty(
+                    org.springframework.http.HttpStatusCode.valueOf(decision.status()),
+                    error.getHeaders(),
+                    this.policy.cacheControl());
             response.reset();
             selected.headers().forEach((name, values) -> {
-                if ("Cache-Control".equalsIgnoreCase(name) && !this.policy.cacheControl().isBlank()) {
+                if (Http.Header.CACHE_CONTROL.equalsIgnoreCase(name) && !this.policy.cacheControl().isBlank()) {
                     response.setHeader(name, values.getFirst());
                 } else {
                     values.forEach(value -> response.addHeader(name, value));

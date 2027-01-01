@@ -45,13 +45,15 @@ public class Lock {
     }
 
     /**
-     * Creates a new {@link StampedLock} instance. {@link StampedLock} is a capability-based lock with three modes for
-     * controlling read/write access.
+     * Creates a segment lock with weak references, using {@link java.util.concurrent.locks.ReentrantLock} for each
+     * segment. Locks are lazily initialized and can be garbage collected if not in use.
      *
-     * @return A new {@link StampedLock}.
+     * @param segments The number of segments, must be greater than 0.
+     * @return A {@link SegmentLock} instance managing weakly-referenced {@link java.util.concurrent.locks.Lock}s.
+     * @throws IllegalArgumentException if {@code segments} is not greater than 0.
      */
-    public static StampedLock createStampLock() {
-        return new StampedLock();
+    public static SegmentLock<java.util.concurrent.locks.Lock> createLazySegmentLock(final int segments) {
+        return SegmentLock.lazyWeakLock(segments);
     }
 
     /**
@@ -104,15 +106,36 @@ public class Lock {
     }
 
     /**
-     * Creates a segment lock with weak references, using {@link java.util.concurrent.locks.ReentrantLock} for each
-     * segment. Locks are lazily initialized and can be garbage collected if not in use.
+     * Creates a new {@link StampedLock} instance. {@link StampedLock} is a capability-based lock with three modes for
+     * controlling read/write access.
      *
-     * @param segments The number of segments, must be greater than 0.
-     * @return A {@link SegmentLock} instance managing weakly-referenced {@link java.util.concurrent.locks.Lock}s.
+     * @return A new {@link StampedLock}.
+     */
+    public static StampedLock createStampLock() {
+        return new StampedLock();
+    }
+
+    /**
+     * Retrieves a weakly-referenced segment lock (lazy-loaded) based on a given key. The key is used to determine which
+     * segment's lock to return.
+     *
+     * @param segments The total number of segments, must be greater than 0.
+     * @param key      The key used to map to a specific segment.
+     * @return The {@link java.util.concurrent.locks.Lock} instance corresponding to the key's segment.
      * @throws IllegalArgumentException if {@code segments} is not greater than 0.
      */
-    public static SegmentLock<java.util.concurrent.locks.Lock> createLazySegmentLock(final int segments) {
-        return SegmentLock.lazyWeakLock(segments);
+    public static java.util.concurrent.locks.Lock getLazySegmentLock(final int segments, final Object key) {
+        return SegmentLock.lazyWeakLock(segments).get(key);
+    }
+
+    /**
+     * Returns a singleton instance of {@link NoLock}, which is a no-operation lock. This can be used when a lock
+     * interface is required but no actual locking is desired.
+     *
+     * @return The singleton {@link NoLock} instance.
+     */
+    public static NoLock getNoLock() {
+        return NO_LOCK;
     }
 
     /**
@@ -142,19 +165,6 @@ public class Lock {
     }
 
     /**
-     * Retrieves a segment write lock (strong reference) based on a given key. The key is used to determine which
-     * segment's write lock to return.
-     *
-     * @param segments The total number of segments, must be greater than 0.
-     * @param key      The key used to map to a specific segment.
-     * @return The write {@link java.util.concurrent.locks.Lock} instance corresponding to the key's segment.
-     * @throws IllegalArgumentException if {@code segments} is not greater than 0.
-     */
-    public static java.util.concurrent.locks.Lock getSegmentWriteLock(final int segments, final Object key) {
-        return SegmentLock.readWriteLock(segments).get(key).writeLock();
-    }
-
-    /**
      * Retrieves a segment semaphore (strong reference) based on a given key. The key is used to determine which
      * segment's semaphore to return.
      *
@@ -169,26 +179,16 @@ public class Lock {
     }
 
     /**
-     * Retrieves a weakly-referenced segment lock (lazy-loaded) based on a given key. The key is used to determine which
-     * segment's lock to return.
+     * Retrieves a segment write lock (strong reference) based on a given key. The key is used to determine which
+     * segment's write lock to return.
      *
      * @param segments The total number of segments, must be greater than 0.
      * @param key      The key used to map to a specific segment.
-     * @return The {@link java.util.concurrent.locks.Lock} instance corresponding to the key's segment.
+     * @return The write {@link java.util.concurrent.locks.Lock} instance corresponding to the key's segment.
      * @throws IllegalArgumentException if {@code segments} is not greater than 0.
      */
-    public static java.util.concurrent.locks.Lock getLazySegmentLock(final int segments, final Object key) {
-        return SegmentLock.lazyWeakLock(segments).get(key);
-    }
-
-    /**
-     * Returns a singleton instance of {@link NoLock}, which is a no-operation lock. This can be used when a lock
-     * interface is required but no actual locking is desired.
-     *
-     * @return The singleton {@link NoLock} instance.
-     */
-    public static NoLock getNoLock() {
-        return NO_LOCK;
+    public static java.util.concurrent.locks.Lock getSegmentWriteLock(final int segments, final Object key) {
+        return SegmentLock.readWriteLock(segments).get(key).writeLock();
     }
 
 }

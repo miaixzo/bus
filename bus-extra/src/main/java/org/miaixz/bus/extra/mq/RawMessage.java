@@ -19,13 +19,48 @@
 */
 package org.miaixz.bus.extra.mq;
 
+import java.util.Map;
+
 /**
  * Raw message encapsulation.
  *
  * @param topic   the message topic
  * @param content the message content
+ * @param headers native broker message headers
  * @author Kimi Liu
  */
-public record RawMessage(String topic, byte[] content) implements Message {
+public record RawMessage(String topic, byte[] content, Map<String, String> headers) implements Message {
+
+    /**
+     * Takes an immutable snapshot of the supplied message headers.
+     *
+     * @param topic   destination topic
+     * @param content raw payload
+     * @param headers native message headers
+     */
+    public RawMessage {
+        headers = Map.copyOf(headers);
+    }
+
+    /**
+     * Creates a message without headers.
+     *
+     * @param topic   destination topic
+     * @param content raw payload
+     */
+    public RawMessage(String topic, byte[] content) {
+        this(topic, content, Map.of());
+    }
+
+    /**
+     * Reports the message shape without exposing payloads or header values.
+     *
+     * @return log-safe message description
+     */
+    @Override
+    public String toString() {
+        return "RawMessage[topic=" + topic + ", contentLength=" + (content == null ? 0 : content.length)
+                + ", headerCount=" + headers.size() + "]";
+    }
 
 }

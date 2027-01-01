@@ -36,9 +36,9 @@ import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.Identity.Evidence;
 import org.miaixz.bus.auth.codec.FormCodec;
 import org.miaixz.bus.auth.codec.NameValue;
-import org.miaixz.bus.auth.guard.AlgorithmGuard;
-import org.miaixz.bus.auth.guard.IssuerValidator;
-import org.miaixz.bus.auth.guard.TimeGuard;
+import org.miaixz.bus.auth.guard.verify.AlgorithmGuard;
+import org.miaixz.bus.auth.guard.verify.IssuerValidator;
+import org.miaixz.bus.auth.guard.verify.TimeGuard;
 import org.miaixz.bus.auth.resolver.KeyMaterial;
 import org.miaixz.bus.auth.shared.jose.*;
 import org.miaixz.bus.auth.shared.jwt.JwtClaims;
@@ -232,236 +232,6 @@ public class AppleSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Applies Apple success constraints without changing the standard token response model.
-     *
-     * @param response decoded standard token response
-     * @param grant    grant that produced the response
-     * @return unchanged valid response or safe rejection
-     */
-    private static Outcome<TokenEndpointResponse> validateToken(
-            final TokenEndpointResponse response,
-            final TokenRequest.Grant grant) {
-        if (!(response instanceof TokenResponse oauthResponse)) {
-            return rejected("Sign in with Apple token endpoint returned an unsupported success type");
-        }
-        final TokenEndpointResponse normalized;
-        try {
-            normalized = oauthResponse.extensions().values().containsKey(OpenIdConnect.Parameters.ID_TOKEN)
-                    ? OpenIdTokenResponse.from(oauthResponse)
-                    : oauthResponse;
-        } catch (RuntimeException cause) {
-            return rejected("Sign in with Apple token response contains an invalid id_token");
-        }
-        final TokenResponse oauth = normalized instanceof OpenIdTokenResponse openId ? openId.tokenResponse()
-                : (TokenResponse) normalized;
-        if (!TokenType.BEARER.equals(oauth.tokenType())) {
-            return rejected("Sign in with Apple token response requires Bearer");
-        }
-        if (oauth.expiresIn().isPresent() && oauth.expiresIn().getOrNull() <= 0L) {
-            return rejected("Sign in with Apple token response contains an invalid expires_in");
-        }
-        if (grant instanceof AuthorizationCodeGrant
-                && (!(normalized instanceof OpenIdTokenResponse) || oauth.refreshToken().isEmpty())) {
-            return rejected("Sign in with Apple authorization-code response requires refresh_token and id_token");
-        }
-        return Outcome.succeeded(normalized);
-    }
-
-    /**
-     * Copies one optional claim after enforcing its exact JSON type and non-blank string semantics.
-     *
-     * @param source source claim object
-     * @param target verified identity attributes
-     * @param name   exact claim name
-     * @param type   required JSON value type
-     */
-    private static void copyClaim(
-            final JsonValue.ObjectValue source,
-            final Map<String, JsonValue> target,
-            final String name,
-            final Class<? extends JsonValue> type) {
-        final JsonValue value = source.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return;
-        }
-        if (!type.isInstance(value) || value instanceof JsonValue.StringValue string && string.value().isBlank()) {
-            throw new ValidateException("Sign in with Apple identity claim has an invalid type or value");
-        }
-        target.put(name, value);
-    }
-
-    /**
-     * Converts one selected RSA JWK through the shared bus-crypto key primitive.
-     *
-     * @param jwk selected public RSA JWK
-     * @return JCA RSA public verification key
-     */
-    private static PublicKey rsaPublicKey(final Jwk jwk) {
-        if (!"RSA".equals(jwk.keyType()) || jwk.hasPrivateMaterial()) {
-            throw new ValidateException("Sign in with Apple ID Token requires a public RSA JWK");
-        }
-        final byte[] modulus = binary(jwk, "n");
-        final byte[] exponent = binary(jwk, "e");
-        try {
-            return Keeper.getRSAPublicKey(new BigInteger(1, modulus), new BigInteger(1, exponent));
-        } finally {
-            Arrays.fill(modulus, (byte) 0);
-            Arrays.fill(exponent, (byte) 0);
-        }
-    }
-
-    /**
-     * Decodes one required unpadded Base64URL JWK integer member.
-     *
-     * @param jwk  source JWK
-     * @param name exact member name
-     * @return newly allocated unsigned integer octets
-     */
-    private static byte[] binary(final Jwk jwk, final String name) {
-        final JsonValue value = jwk.parameter(name)
-                .orElseThrow(() -> new ValidateException("Sign in with Apple RSA JWK lacks required member"));
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("Sign in with Apple RSA JWK member must be a Base64URL string");
-        }
-        final byte[] decoded = Base64.decode(string.value());
-        if (decoded == null || decoded.length == 0) {
-            throw new ValidateException("Sign in with Apple RSA JWK integer must not be empty");
-        }
-        return decoded;
-    }
-
-    /**
-     * Validates the Apple-registered redirect URI security profile.
-     *
-     * @param value exact registered redirect URI
-     * @throws ValidateException if the URI is not HTTPS, is local or numeric, or contains query or fragment data
-     */
-    private static void validateRedirectUri(final String value) {
-        final URI redirect;
-        try {
-            redirect = URI.create(value);
-        } catch (RuntimeException cause) {
-            throw new ValidateException("Sign in with Apple redirect URI is invalid", cause);
-        }
-        final String host = redirect.getHost();
-        if (!Protocol.HTTPS.name.equalsIgnoreCase(redirect.getScheme()) || host == null
-                || Protocol.HOST_LOCAL.equalsIgnoreCase(host) || Validator.isIpv4(host) || Validator.isIpv6(host)
-                || redirect.getRawUserInfo() != null || redirect.getRawQuery() != null
-                || redirect.getRawFragment() != null) {
-            throw new ValidateException(
-                    "Sign in with Apple redirect URI must be registered HTTPS on a non-local DNS host");
-        }
-    }
-
-    /**
-     * Creates one immutable implementation-neutral empty JSON object.
-     *
-     * @return empty extension object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates a implementation-neutral JSON integer.
-     *
-     * @param value integer value
-     * @return JSON numeric value
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Narrows an operation outcome through its declared response type.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared response class
-     * @param <S>          expected successful response type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome value
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected protocol or upstream rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates a safe internal failure without a custom exception or sensitive detail.
-     *
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final String description) {
-        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Creates a safe operational failure using one shared Bus error code.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of())));
-    }
-
-    /**
-     * Accepts one callback value only once.
-     *
-     * @param current previously decoded value or {@code null}
-     * @param value   next non-blank value
-     * @return next value
-     * @throws ValidateException if the member already appeared
-     */
-    private static String unique(final String current, final String value) {
-        if (current != null) {
-            throw new ValidateException("Sign in with Apple callback parameters must be unique");
-        }
-        return value;
-    }
-
-    /**
-     * Returns the exact capability manifest frozen by the selected Apple manifest.
-     *
-     * @return immutable Source authentication, token, revocation, discovery, and JWK Set manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes only capabilities declared by the selected Sign in with Apple variant.
      *
      * @param capability exact runtime-selected capability
@@ -486,70 +256,169 @@ public class AppleSourceAdapter implements VendorAdapter {
         }
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::complete, context, timeout),
                     capability.responseType());
         }
         if (capability.equals(OAuth2ClientScheme.TOKEN) && request instanceof TokenRequest tokenRequest) {
-            return narrow(token(tokenRequest, context, timeout), capability.responseType());
+            return Outcome.narrow(token(tokenRequest, context, timeout), capability.responseType());
         }
         if (capability.equals(OAuth2ClientScheme.REVOCATION) && request instanceof RevocationRequest revocation) {
-            return narrow(revoke(revocation, context, timeout), capability.responseType());
+            return Outcome.narrow(revoke(revocation, context, timeout), capability.responseType());
         }
         if (capability.equals(OpenIdClientScheme.DISCOVERY) && request == null) {
-            return narrow(discover(context, timeout), capability.responseType());
+            return Outcome.narrow(discover(context, timeout), capability.responseType());
         }
         if (capability.equals(OpenIdClientScheme.JWK_SET) && request == null) {
-            return narrow(jwks(context, timeout), capability.responseType());
+            return Outcome.narrow(jwks(context, timeout), capability.responseType());
         }
         return completed(rejected("Sign in with Apple capability request is invalid"));
     }
 
     /**
-     * Builds Apple's authorization-code request using standard OAuth fields plus registered Apple query extensions.
+     * Returns the exact capability manifest frozen by the selected Apple manifest.
      *
-     * @param initiation generated state and OpenID Connect nonce
-     * @param context    immutable invocation context retained for the uniform operation signature
-     * @param timeout    shared end-to-end timeout
-     * @return prepared Apple form-post authorization redirect
+     * @return immutable Source authentication, token, revocation, discovery, and JWK Set manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(context, "Sign in with Apple authorization context must not be null");
-        Assert.notNull(timeout, "Sign in with Apple authorization timeout must not be null");
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Strictly recognizes one Apple JSON error response without retaining its description or body.
+     *
+     * @param response owned revocation response inspected before its enclosing resource scope closes
+     * @return whether the response is a bounded JSON object with a non-blank {@code error} string
+     */
+    private boolean appleError(final Response response) {
         try {
-            final String nonce = initiation.nonce().getOrNull();
-            if (nonce == null || initiation.codeChallenge().isPresent()) {
-                return completed(rejected("Sign in with Apple requires nonce and prohibits PKCE"));
+            if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())
+                    || response.body().length() > Normal.MEBI) {
+                return false;
             }
-            final Map<String, JsonValue> extensions = new LinkedHashMap<>();
-            extensions.put("nonce", new JsonValue.StringValue(nonce));
-            extensions.put("response_mode", new JsonValue.StringValue("form_post"));
-            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.of(new Scope(requestedScopes())), Optional.of(initiation.state()),
-                    Optional.empty(), Optional.empty(), new JsonValue.ObjectValue(extensions));
-            final Url redirect = authorizationRequestEncoder.encode(request);
-            return completed(Outcome.succeeded(new RedirectManager.Prepared(redirect.toString(), initiation.state())));
+            final JsonValue value = JsonKit.readValue(response.bytes(Normal.MEBI), 16, true);
+            if (!(value instanceof JsonValue.ObjectValue object)) {
+                return false;
+            }
+            for (String member : object.values().keySet()) {
+                switch (member) {
+                    case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION, OAuth2.Parameters.ERROR_URI -> {
+                        // Registered Apple error member.
+                    }
+                    default -> {
+                        return false;
+                    }
+                }
+            }
+            final JsonValue error = object.values().get(OAuth2.Parameters.ERROR);
+            return error instanceof JsonValue.StringValue string && !string.value().isBlank();
         } catch (RuntimeException cause) {
-            return completed(rejected("Sign in with Apple authorization request is invalid"));
+            return false;
         }
     }
 
     /**
-     * Extracts the unique state from an exact POST form callback.
+     * Decodes one required unpadded Base64URL JWK integer member.
      *
-     * @param callback raw inbound callback captured by the external Web project
-     * @return unique non-blank state value
-     * @throws ValidateException if transport, target, multiplicity, or branch shape is invalid
+     * @param jwk  source JWK
+     * @param name exact member name
+     * @return newly allocated unsigned integer octets
      */
-    private String state(final Callback.Inbound callback) {
-        return callback(callback).state();
+    private static byte[] binary(final Jwk jwk, final String name) {
+        final JsonValue value = jwk.parameter(name)
+                .orElseThrow(() -> new ValidateException("Sign in with Apple RSA JWK lacks required member"));
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("Sign in with Apple RSA JWK member must be a Base64URL string");
+        }
+        final byte[] decoded = Base64.decode(string.value());
+        if (decoded == null || decoded.length == 0) {
+            throw new ValidateException("Sign in with Apple RSA JWK integer must not be empty");
+        }
+        return decoded;
+    }
+
+    /**
+     * Validates and indexes one exact Apple form-post callback.
+     *
+     * @param callback raw inbound callback
+     * @return typed private Apple callback value
+     * @throws ValidateException if the callback violates the frozen Apple transport or branch contract
+     */
+    private CallbackWire callback(final Callback.Inbound callback) {
+        Assert.notNull(callback, "Sign in with Apple callback must not be null");
+        final List<String> contentTypes = callback.headers().values(Http.Header.CONTENT_TYPE);
+        final String contentType = contentTypes.size() == 1 ? contentTypes.get(0) : null;
+        if (!options.redirectUri().getOrNull().equals(callback.requestUri()) || callback.method() != Http.Method.POST
+                || contentType == null
+                || !MediaType.APPLICATION_FORM_URLENCODED_TYPE.isCompatible(MediaType.parse(contentType))) {
+            throw new ValidateException("Sign in with Apple callback must use the exact registered POST target");
+        }
+        String code = null;
+        String state = null;
+        String idToken = null;
+        String user = null;
+        String error = null;
+        for (Callback.Parameter parameter : callback.parameters()) {
+            final String value = Assert
+                    .notBlank(parameter.value(), "Sign in with Apple callback value must not be blank");
+            switch (parameter.name()) {
+                case OAuth2.Parameters.CODE -> code = unique(code, value);
+                case OAuth2.Parameters.STATE -> state = unique(state, value);
+                case OpenIdConnect.Parameters.ID_TOKEN -> idToken = unique(idToken, value);
+                case "user" -> user = unique(user, value);
+                case OAuth2.Parameters.ERROR -> error = unique(error, value);
+                default -> throw new ValidateException(
+                        "Sign in with Apple callback contains an unregistered parameter");
+            }
+        }
+        final boolean success = code != null && error == null;
+        final boolean rejected = error != null && code == null && idToken == null && user == null;
+        if ((!success && !rejected) || state == null) {
+            throw new ValidateException("Sign in with Apple callback must contain one success or error branch");
+        }
+        return new CallbackWire(code, state, idToken, user, error);
+    }
+
+    /**
+     * Resolves the configured EC private key and produces a five-minute Apple client-secret JWT.
+     *
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return dynamic client-secret JWT outcome
+     */
+    private CompletionStage<Outcome<String>> clientSecret(final Context context, final Timeout timeout) {
+        final Instant now = timeout.clock().now();
+        final KeyLoader.Request query = new KeyLoader.Request(services.entry(), ISSUER,
+                Optional.of(options.credential().id()), Builder.SIGNATURE, JwaAlgorithm.ES256.name(), now);
+        final CompletionStage<Outcome<KeyMaterial>> resolution;
+        try {
+            resolution = Outcome.mapStage(
+                    () -> services.keyLoader().load(query, context, timeout),
+                    loaded -> services.keyParser().parse(services.entry(), query, loaded));
+        } catch (RuntimeException cause) {
+            return completed(failed("Sign in with Apple signing key resolution failed"));
+        }
+        if (resolution == null) {
+            return completed(failed("Sign in with Apple signing key loader returned no stage"));
+        }
+        return resolution.handle((outcome, cause) -> {
+            if (cause != null || outcome == null) {
+                return AppleSourceAdapter.<String>failed("Sign in with Apple signing key resolution failed");
+            }
+            return switch (outcome) {
+                case Outcome.Succeeded<KeyMaterial> success -> sign(success.value(), now);
+                case Outcome.Rejected<KeyMaterial> rejected -> Outcome.rejected(rejected.failure());
+                case Outcome.Failed<KeyMaterial> failed -> Outcome.failed(failed.failure());
+                default -> throw new IllegalStateException("Unsupported Outcome implementation");
+            };
+        });
     }
 
     /**
@@ -596,95 +465,251 @@ public class AppleSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes one standard authorization-code or refresh-token request with Apple's dynamic client credential.
+     * Creates an already completed asynchronous outcome.
      *
-     * @param request standard OAuth token request
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return decoded standard token response
+     * @param outcome completed outcome value
+     * @param <T>     successful value type
+     * @return completed stage
      */
-    private CompletionStage<Outcome<TokenEndpointResponse>> token(
-            final TokenRequest request,
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Copies one optional claim after enforcing its exact JSON type and non-blank string semantics.
+     *
+     * @param source source claim object
+     * @param target verified identity attributes
+     * @param name   exact claim name
+     * @param type   required JSON value type
+     */
+    private static void copyClaim(
+            final JsonValue.ObjectValue source,
+            final Map<String, JsonValue> target,
+            final String name,
+            final Class<? extends JsonValue> type) {
+        final JsonValue value = source.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return;
+        }
+        if (!type.isInstance(value) || value instanceof JsonValue.StringValue string && string.value().isBlank()) {
+            throw new ValidateException("Sign in with Apple identity claim has an invalid type or value");
+        }
+        target.put(name, value);
+    }
+
+    /**
+     * Retrieves and validates Apple's OpenID Provider Metadata without allowing discovery to rewrite fixed endpoints.
+     *
+     * @param context immutable invocation context retained for the uniform operation signature
+     * @param timeout shared end-to-end timeout
+     * @return standard issuer-bound OpenID Provider Metadata
+     */
+    private CompletionStage<Outcome<OpenIdProviderMetadata>> discover(final Context context, final Timeout timeout) {
+        Assert.notNull(context, "Sign in with Apple discovery context must not be null");
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                if (timeout.expired()) {
+                    return failed(ErrorCode._408, "Sign in with Apple discovery has no remaining timeout");
+                }
+                final String endpoint = variant.targets().resolve(options).discovery().getOrNull().url().toString();
+                final OpenIdProviderMetadata metadata = metadataCodec.decode(
+                        FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint).method(Http.Method.GET)
+                                .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute());
+                return validateMetadata(metadata);
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Sign in with Apple discovery request failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Creates one immutable implementation-neutral empty JSON object.
+     *
+     * @return empty extension object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe internal failure without a custom exception or sensitive detail.
+     *
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final String description) {
+        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Creates a safe operational failure using one shared Bus error code.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Maps only verified ID Token claims and optional first-authorization user data into an external identity.
+     *
+     * @param claims       verified token-endpoint ID Token claims
+     * @param callbackUser optional Apple first-authorization user JSON
+     * @param timeout      shared clock used to timestamp verification evidence
+     * @return verified external identity or safe rejection
+     */
+    private Outcome<Identity> identity(final IdTokenClaims claims, final String callbackUser, final Timeout timeout) {
+        try {
+            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+            copyClaim(claims.extensions(), attributes, "email", JsonValue.StringValue.class);
+            copyClaim(claims.extensions(), attributes, "email_verified", JsonValue.BooleanValue.class);
+            copyClaim(claims.extensions(), attributes, "is_private_email", JsonValue.BooleanValue.class);
+            if (callbackUser != null) {
+                final byte[] userBytes = callbackUser.getBytes(Charset.UTF_8);
+                if (userBytes.length > Normal.MEBI) {
+                    throw new ValidateException("Sign in with Apple callback user exceeds one MiB");
+                }
+                final JsonValue value = JsonKit.readValue(userBytes, 32, true);
+                if (!(value instanceof JsonValue.ObjectValue user)) {
+                    throw new ValidateException("Sign in with Apple callback user must be a JSON object");
+                }
+                for (String member : user.values().keySet()) {
+                    if (!"name".equals(member) && !"email".equals(member)) {
+                        throw new ValidateException("Sign in with Apple callback user contains an unregistered member");
+                    }
+                }
+                final JsonValue callbackEmail = user.values().get("email");
+                if (callbackEmail != null) {
+                    if (!(callbackEmail instanceof JsonValue.StringValue email) || email.value().isBlank()) {
+                        throw new ValidateException("Sign in with Apple callback email is invalid");
+                    }
+                    final JsonValue verifiedEmail = attributes.get("email");
+                    if (verifiedEmail instanceof JsonValue.StringValue verified
+                            && !verified.value().equals(email.value())) {
+                        throw new ValidateException("Sign in with Apple callback email does not match ID Token");
+                    }
+                    attributes.putIfAbsent("email", callbackEmail);
+                }
+                final JsonValue name = user.values().get("name");
+                if (name != null) {
+                    if (!(name instanceof JsonValue.ObjectValue object)) {
+                        throw new ValidateException("Sign in with Apple callback name is invalid");
+                    }
+                    for (String member : object.values().keySet()) {
+                        if (!"firstName".equals(member) && !"lastName".equals(member)) {
+                            throw new ValidateException(
+                                    "Sign in with Apple callback name contains an unregistered member");
+                        }
+                    }
+                    final Map<String, JsonValue> checkedName = new LinkedHashMap<>();
+                    copyClaim(object, checkedName, "firstName", JsonValue.StringValue.class);
+                    copyClaim(object, checkedName, "lastName", JsonValue.StringValue.class);
+                    if (!checkedName.isEmpty()) {
+                        attributes.put("name", new JsonValue.ObjectValue(checkedName));
+                    }
+                }
+            }
+            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                    new Evidence.Claim(JwtClaims.SUBJECT, new JsonValue.StringValue(claims.subject()), ISSUER,
+                            timeout.clock().now()));
+            return Outcome.succeeded(
+                    new Identity(sourceId, claims.subject(), new JsonValue.ObjectValue(attributes), List.of(evidence)));
+        } catch (RuntimeException cause) {
+            return rejected("Sign in with Apple identity claims are invalid");
+        }
+    }
+
+    /**
+     * Retrieves Apple's current public JWK Set through the strict standard resource codec.
+     *
+     * @param context immutable invocation context retained for the uniform operation signature
+     * @param timeout shared end-to-end timeout
+     * @return current standard public JWK Set
+     */
+    private CompletionStage<Outcome<JwkSet>> jwks(final Context context, final Timeout timeout) {
+        Assert.notNull(context, "Sign in with Apple JWK Set context must not be null");
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                if (timeout.expired()) {
+                    return failed(ErrorCode._408, "Sign in with Apple JWK Set request has no remaining timeout");
+                }
+                final String endpoint = variant.targets().resolve(options).jwks().getOrNull().url().toString();
+                return Outcome.succeeded(
+                        jwkSetCodec.decode(
+                                FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
+                                        .method(Http.Method.GET)
+                                        .header(Http.Header.ACCEPT, MediaType.APPLICATION_JWK_SET_JSON).execute()));
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Sign in with Apple JWK Set request failed");
+            }
+        }, services.executor());
+    }
+
+    /**
+     * Creates a implementation-neutral JSON integer.
+     *
+     * @param value integer value
+     * @return JSON numeric value
+     */
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Builds Apple's authorization-code request using standard OAuth fields plus registered Apple query extensions.
+     *
+     * @param initiation generated state and OpenID Connect nonce
+     * @param context    immutable invocation context retained for the uniform operation signature
+     * @param timeout    shared end-to-end timeout
+     * @return prepared Apple form-post authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
             final Context context,
             final Timeout timeout) {
-        if (!valid(request)) {
-            return completed(rejected("Sign in with Apple token request differs from the registered OAuth manifest"));
-        }
-        return clientSecret(context, timeout).thenCompose(secret -> switch (secret) {
-            case Outcome.Succeeded<String> success -> CompletableFuture
-                    .supplyAsync(() -> sendToken(request, success.value(), timeout), services.executor());
-            case Outcome.Rejected<String> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<String> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Validates the complete standard token request against the frozen Apple registration.
-     *
-     * @param request standard OAuth token request
-     * @return whether the request uses one supported grant and exact registration bindings
-     */
-    private boolean valid(final TokenRequest request) {
-        if (request == null || !request.extensions().values().isEmpty()) {
-            return false;
-        }
-        if (request.grant() instanceof AuthorizationCodeGrant grant) {
-            return options.redirectUri().equals(grant.redirectUri()) && grant.codeVerifier().isEmpty()
-                    && (grant.clientId().isEmpty() || options.clientId().equals(grant.clientId().getOrNull()));
-        }
-        if (request.grant() instanceof RefreshTokenGrant grant) {
-            return grant.scope().isEmpty();
-        }
-        return false;
-    }
-
-    /**
-     * Sends one standard Apple token form and decodes exactly one standard OAuth response branch.
-     *
-     * @param request      validated standard token request
-     * @param clientSecret sensitive short-lived Apple client-secret JWT
-     * @param timeout      shared end-to-end timeout
-     * @return standard token response or safely classified failure
-     */
-    private Outcome<TokenEndpointResponse> sendToken(
-            final TokenRequest request,
-            final String clientSecret,
-            final Timeout timeout) {
-        byte[] body = null;
+        Assert.notNull(context, "Sign in with Apple authorization context must not be null");
+        Assert.notNull(timeout, "Sign in with Apple authorization timeout must not be null");
         try {
-            if (timeout.expired()) {
-                return failed(ErrorCode._408, "Sign in with Apple token request has no remaining timeout");
+            final String nonce = initiation.nonce().getOrNull();
+            if (nonce == null || initiation.codeChallenge().isPresent()) {
+                return completed(rejected("Sign in with Apple requires nonce and prohibits PKCE"));
             }
-            final List<NameValue> fields = new ArrayList<>(tokenRequestEncoder.encode(request));
-            fields.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
-            fields.add(new NameValue(OAuth2.Parameters.CLIENT_SECRET, clientSecret));
-            body = formCodec.encode(fields);
-            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
-            final Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
-                    .method(Http.Method.POST).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute();
-            if (response.code() == Http.Status.TOO_MANY_REQUESTS) {
-                response.close();
-                return failed(ErrorCode._429, "Sign in with Apple token endpoint rate limited the request");
-            }
-            if (response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
-                response.close();
-                return failed(ErrorCode._502, "Sign in with Apple token endpoint is unavailable");
-            }
-            return switch (tokenResponseDecoder.decode(response)) {
-                case TokenResponseDecoder.Success success -> validateToken(success.response(), request.grant());
-                case TokenResponseDecoder.Error error -> rejected(
-                        "Sign in with Apple token endpoint rejected the request");
-                default -> throw new IllegalStateException("Unsupported protocol model implementation");
-            };
+            final Map<String, JsonValue> extensions = new LinkedHashMap<>();
+            extensions.put("nonce", new JsonValue.StringValue(nonce));
+            extensions.put("response_mode", new JsonValue.StringValue("form_post"));
+            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.of(new Scope(requestedScopes())), Optional.of(initiation.state()),
+                    Optional.empty(), Optional.empty(), new JsonValue.ObjectValue(extensions));
+            final Url redirect = authorizationRequestEncoder.encode(request);
+            return completed(Outcome.succeeded(new RedirectManager.Prepared(redirect.toString(), initiation.state())));
         } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Sign in with Apple token request failed");
-        } finally {
-            if (body != null) {
-                Arrays.fill(body, (byte) 0);
-            }
+            return completed(rejected("Sign in with Apple authorization request is invalid"));
         }
+    }
+
+    /**
+     * Creates a safe expected protocol or upstream rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(Map.of())));
+    }
+
+    /**
+     * Returns explicit registered scopes or the immutable Apple defaults.
+     *
+     * @return ordered effective Sign in with Apple scopes
+     */
+    private List<String> requestedScopes() {
+        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
     }
 
     /**
@@ -711,6 +736,26 @@ public class AppleSourceAdapter implements VendorAdapter {
             case Outcome.Failed<String> failed -> completed(Outcome.failed(failed.failure()));
             default -> throw new IllegalStateException("Unsupported Outcome implementation");
         });
+    }
+
+    /**
+     * Converts one selected RSA JWK through the shared bus-crypto key primitive.
+     *
+     * @param jwk selected public RSA JWK
+     * @return JCA RSA public verification key
+     */
+    private static PublicKey rsaPublicKey(final Jwk jwk) {
+        if (!"RSA".equals(jwk.keyType()) || jwk.hasPrivateMaterial()) {
+            throw new ValidateException("Sign in with Apple ID Token requires a public RSA JWK");
+        }
+        final byte[] modulus = binary(jwk, "n");
+        final byte[] exponent = binary(jwk, "e");
+        try {
+            return Keeper.getRSAPublicKey(new BigInteger(1, modulus), new BigInteger(1, exponent));
+        } finally {
+            Arrays.fill(modulus, (byte) 0);
+            Arrays.fill(exponent, (byte) 0);
+        }
     }
 
     /**
@@ -768,38 +813,51 @@ public class AppleSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Resolves the configured EC private key and produces a five-minute Apple client-secret JWT.
+     * Sends one standard Apple token form and decodes exactly one standard OAuth response branch.
      *
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return dynamic client-secret JWT outcome
+     * @param request      validated standard token request
+     * @param clientSecret sensitive short-lived Apple client-secret JWT
+     * @param timeout      shared end-to-end timeout
+     * @return standard token response or safely classified failure
      */
-    private CompletionStage<Outcome<String>> clientSecret(final Context context, final Timeout timeout) {
-        final Instant now = timeout.clock().now();
-        final KeyLoader.Request query = new KeyLoader.Request(services.entry(), ISSUER,
-                Optional.of(options.credential().id()), Builder.SIGNATURE, JwaAlgorithm.ES256.name(), now);
-        final CompletionStage<Outcome<KeyMaterial>> resolution;
+    private Outcome<TokenEndpointResponse> sendToken(
+            final TokenRequest request,
+            final String clientSecret,
+            final Timeout timeout) {
+        byte[] body = null;
         try {
-            resolution = Outcome.mapStage(
-                    () -> services.keyLoader().load(query, context, timeout),
-                    loaded -> services.keyParser().parse(services.entry(), query, loaded));
-        } catch (RuntimeException cause) {
-            return completed(failed("Sign in with Apple signing key resolution failed"));
-        }
-        if (resolution == null) {
-            return completed(failed("Sign in with Apple signing key loader returned no stage"));
-        }
-        return resolution.handle((outcome, cause) -> {
-            if (cause != null || outcome == null) {
-                return AppleSourceAdapter.<String>failed("Sign in with Apple signing key resolution failed");
+            if (timeout.expired()) {
+                return failed(ErrorCode._408, "Sign in with Apple token request has no remaining timeout");
             }
-            return switch (outcome) {
-                case Outcome.Succeeded<KeyMaterial> success -> sign(success.value(), now);
-                case Outcome.Rejected<KeyMaterial> rejected -> Outcome.rejected(rejected.failure());
-                case Outcome.Failed<KeyMaterial> failed -> Outcome.failed(failed.failure());
-                default -> throw new IllegalStateException("Unsupported Outcome implementation");
+            final List<NameValue> fields = new ArrayList<>(tokenRequestEncoder.encode(request));
+            fields.add(new NameValue(OAuth2.Parameters.CLIENT_ID, options.clientId()));
+            fields.add(new NameValue(OAuth2.Parameters.CLIENT_SECRET, clientSecret));
+            body = formCodec.encode(fields);
+            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
+            final Response response = FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
+                    .method(Http.Method.POST).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .body(body, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute();
+            if (response.code() == Http.Status.TOO_MANY_REQUESTS) {
+                response.close();
+                return failed(ErrorCode._429, "Sign in with Apple token endpoint rate limited the request");
+            }
+            if (response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
+                response.close();
+                return failed(ErrorCode._502, "Sign in with Apple token endpoint is unavailable");
+            }
+            return switch (tokenResponseDecoder.decode(response)) {
+                case TokenResponseDecoder.Success success -> validateToken(success.response(), request.grant());
+                case TokenResponseDecoder.Error error -> rejected(
+                        "Sign in with Apple token endpoint rejected the request");
+                default -> throw new IllegalStateException("Unsupported protocol model implementation");
             };
-        });
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Sign in with Apple token request failed");
+        } finally {
+            if (body != null) {
+                Arrays.fill(body, (byte) 0);
+            }
+        }
     }
 
     /**
@@ -841,28 +899,73 @@ public class AppleSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Retrieves and validates Apple's OpenID Provider Metadata without allowing discovery to rewrite fixed endpoints.
+     * Extracts the unique state from an exact POST form callback.
      *
-     * @param context immutable invocation context retained for the uniform operation signature
-     * @param timeout shared end-to-end timeout
-     * @return standard issuer-bound OpenID Provider Metadata
+     * @param callback raw inbound callback captured by the external Web project
+     * @return unique non-blank state value
+     * @throws ValidateException if transport, target, multiplicity, or branch shape is invalid
      */
-    private CompletionStage<Outcome<OpenIdProviderMetadata>> discover(final Context context, final Timeout timeout) {
-        Assert.notNull(context, "Sign in with Apple discovery context must not be null");
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                if (timeout.expired()) {
-                    return failed(ErrorCode._408, "Sign in with Apple discovery has no remaining timeout");
-                }
-                final String endpoint = variant.targets().resolve(options).discovery().getOrNull().url().toString();
-                final OpenIdProviderMetadata metadata = metadataCodec.decode(
-                        FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint).method(Http.Method.GET)
-                                .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute());
-                return validateMetadata(metadata);
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Sign in with Apple discovery request failed");
-            }
-        }, services.executor());
+    private String state(final Callback.Inbound callback) {
+        return callback(callback).state();
+    }
+
+    /**
+     * Executes one standard authorization-code or refresh-token request with Apple's dynamic client credential.
+     *
+     * @param request standard OAuth token request
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return decoded standard token response
+     */
+    private CompletionStage<Outcome<TokenEndpointResponse>> token(
+            final TokenRequest request,
+            final Context context,
+            final Timeout timeout) {
+        if (!valid(request)) {
+            return completed(rejected("Sign in with Apple token request differs from the registered OAuth manifest"));
+        }
+        return clientSecret(context, timeout).thenCompose(secret -> switch (secret) {
+            case Outcome.Succeeded<String> success -> CompletableFuture
+                    .supplyAsync(() -> sendToken(request, success.value(), timeout), services.executor());
+            case Outcome.Rejected<String> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<String> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
+    /**
+     * Accepts one callback value only once.
+     *
+     * @param current previously decoded value or {@code null}
+     * @param value   next non-blank value
+     * @return next value
+     * @throws ValidateException if the member already appeared
+     */
+    private static String unique(final String current, final String value) {
+        if (current != null) {
+            throw new ValidateException("Sign in with Apple callback parameters must be unique");
+        }
+        return value;
+    }
+
+    /**
+     * Validates the complete standard token request against the frozen Apple registration.
+     *
+     * @param request standard OAuth token request
+     * @return whether the request uses one supported grant and exact registration bindings
+     */
+    private boolean valid(final TokenRequest request) {
+        if (request == null || !request.extensions().values().isEmpty()) {
+            return false;
+        }
+        if (request.grant() instanceof AuthorizationCodeGrant grant) {
+            return options.redirectUri().equals(grant.redirectUri()) && grant.codeVerifier().isEmpty()
+                    && (grant.clientId().isEmpty() || options.clientId().equals(grant.clientId().getOrNull()));
+        }
+        if (request.grant() instanceof RefreshTokenGrant grant) {
+            return grant.scope().isEmpty();
+        }
+        return false;
     }
 
     /**
@@ -891,74 +994,62 @@ public class AppleSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Retrieves Apple's current public JWK Set through the strict standard resource codec.
+     * Validates the Apple-registered redirect URI security profile.
      *
-     * @param context immutable invocation context retained for the uniform operation signature
-     * @param timeout shared end-to-end timeout
-     * @return current standard public JWK Set
+     * @param value exact registered redirect URI
+     * @throws ValidateException if the URI is not HTTPS, is local or numeric, or contains query or fragment data
      */
-    private CompletionStage<Outcome<JwkSet>> jwks(final Context context, final Timeout timeout) {
-        Assert.notNull(context, "Sign in with Apple JWK Set context must not be null");
-        return CompletableFuture.supplyAsync(() -> {
-            try {
-                if (timeout.expired()) {
-                    return failed(ErrorCode._408, "Sign in with Apple JWK Set request has no remaining timeout");
-                }
-                final String endpoint = variant.targets().resolve(options).jwks().getOrNull().url().toString();
-                return Outcome.succeeded(
-                        jwkSetCodec.decode(
-                                FabricX.http(Protocol.OIDC, timeout, services.policies()).url(endpoint)
-                                        .method(Http.Method.GET)
-                                        .header(Http.Header.ACCEPT, MediaType.APPLICATION_JWK_SET_JSON).execute()));
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Sign in with Apple JWK Set request failed");
-            }
-        }, services.executor());
+    private static void validateRedirectUri(final String value) {
+        final URI redirect;
+        try {
+            redirect = URI.create(value);
+        } catch (RuntimeException cause) {
+            throw new ValidateException("Sign in with Apple redirect URI is invalid", cause);
+        }
+        final String host = redirect.getHost();
+        if (!Protocol.HTTPS.name.equalsIgnoreCase(redirect.getScheme()) || host == null
+                || Normal.LOCALHOST.equalsIgnoreCase(host) || Validator.isIpv4(host) || Validator.isIpv6(host)
+                || redirect.getRawUserInfo() != null || redirect.getRawQuery() != null
+                || redirect.getRawFragment() != null) {
+            throw new ValidateException(
+                    "Sign in with Apple redirect URI must be registered HTTPS on a non-local DNS host");
+        }
     }
 
     /**
-     * Verifies the token-endpoint ID Token and an optional independently returned callback ID Token.
+     * Applies Apple success constraints without changing the standard token response model.
      *
-     * @param token      standard token endpoint response
-     * @param callback   validated callback parameters
-     * @param completion consumed browser correlation
-     * @param context    immutable invocation context
-     * @param timeout    shared end-to-end timeout
-     * @return verified Apple external identity
+     * @param response decoded standard token response
+     * @param grant    grant that produced the response
+     * @return unchanged valid response or safe rejection
      */
-    private CompletionStage<Outcome<Identity>> verifyToken(
-            final OpenIdTokenResponse token,
-            final CallbackWire callback,
-            final RedirectManager.Completion completion,
-            final Context context,
-            final Timeout timeout) {
-        final String compact = token.idToken().compact();
-        return jwks(context, timeout).thenCompose(keys -> switch (keys) {
-            case Outcome.Succeeded<JwkSet> success -> verifyIdToken(
-                    compact,
-                    success.value(),
-                    token.accessToken(),
-                    callback.code(),
-                    completion,
-                    context,
-                    timeout).thenCompose(primary -> switch (primary) {
-                        case Outcome.Succeeded<IdTokenClaims> claims -> verifyCallbackToken(
-                                claims.value(),
-                                success.value(),
-                                token,
-                                callback,
-                                completion,
-                                context,
-                                timeout);
-                        case Outcome.Rejected<IdTokenClaims> rejected -> completed(
-                                Outcome.rejected(rejected.failure()));
-                        case Outcome.Failed<IdTokenClaims> failed -> completed(Outcome.failed(failed.failure()));
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-            case Outcome.Rejected<JwkSet> rejected -> completed(Outcome.rejected(rejected.failure()));
-            case Outcome.Failed<JwkSet> failed -> completed(Outcome.failed(failed.failure()));
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
+    private static Outcome<TokenEndpointResponse> validateToken(
+            final TokenEndpointResponse response,
+            final TokenRequest.Grant grant) {
+        if (!(response instanceof TokenResponse oauthResponse)) {
+            return rejected("Sign in with Apple token endpoint returned an unsupported success type");
+        }
+        final TokenEndpointResponse normalized;
+        try {
+            normalized = oauthResponse.extensions().values().containsKey(OpenIdConnect.Parameters.ID_TOKEN)
+                    ? OpenIdTokenResponse.from(oauthResponse)
+                    : oauthResponse;
+        } catch (RuntimeException cause) {
+            return rejected("Sign in with Apple token response contains an invalid id_token");
+        }
+        final TokenResponse oauth = normalized instanceof OpenIdTokenResponse openId ? openId.tokenResponse()
+                : (TokenResponse) normalized;
+        if (!TokenType.BEARER.equals(oauth.tokenType())) {
+            return rejected("Sign in with Apple token response requires Bearer");
+        }
+        if (oauth.expiresIn().isPresent() && oauth.expiresIn().getOrNull() <= 0L) {
+            return rejected("Sign in with Apple token response contains an invalid expires_in");
+        }
+        if (grant instanceof AuthorizationCodeGrant
+                && (!(normalized instanceof OpenIdTokenResponse) || oauth.refreshToken().isEmpty())) {
+            return rejected("Sign in with Apple authorization-code response requires refresh_token and id_token");
+        }
+        return Outcome.succeeded(normalized);
     }
 
     /**
@@ -1044,156 +1135,48 @@ public class AppleSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Maps only verified ID Token claims and optional first-authorization user data into an external identity.
+     * Verifies the token-endpoint ID Token and an optional independently returned callback ID Token.
      *
-     * @param claims       verified token-endpoint ID Token claims
-     * @param callbackUser optional Apple first-authorization user JSON
-     * @param timeout      shared clock used to timestamp verification evidence
-     * @return verified external identity or safe rejection
+     * @param token      standard token endpoint response
+     * @param callback   validated callback parameters
+     * @param completion consumed browser correlation
+     * @param context    immutable invocation context
+     * @param timeout    shared end-to-end timeout
+     * @return verified Apple external identity
      */
-    private Outcome<Identity> identity(final IdTokenClaims claims, final String callbackUser, final Timeout timeout) {
-        try {
-            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-            copyClaim(claims.extensions(), attributes, "email", JsonValue.StringValue.class);
-            copyClaim(claims.extensions(), attributes, "email_verified", JsonValue.BooleanValue.class);
-            copyClaim(claims.extensions(), attributes, "is_private_email", JsonValue.BooleanValue.class);
-            if (callbackUser != null) {
-                final byte[] userBytes = callbackUser.getBytes(Charset.UTF_8);
-                if (userBytes.length > Normal.MEBI) {
-                    throw new ValidateException("Sign in with Apple callback user exceeds one MiB");
-                }
-                final JsonValue value = JsonKit.readValue(userBytes, 32, true);
-                if (!(value instanceof JsonValue.ObjectValue user)) {
-                    throw new ValidateException("Sign in with Apple callback user must be a JSON object");
-                }
-                for (String member : user.values().keySet()) {
-                    if (!"name".equals(member) && !"email".equals(member)) {
-                        throw new ValidateException("Sign in with Apple callback user contains an unregistered member");
-                    }
-                }
-                final JsonValue callbackEmail = user.values().get("email");
-                if (callbackEmail != null) {
-                    if (!(callbackEmail instanceof JsonValue.StringValue email) || email.value().isBlank()) {
-                        throw new ValidateException("Sign in with Apple callback email is invalid");
-                    }
-                    final JsonValue verifiedEmail = attributes.get("email");
-                    if (verifiedEmail instanceof JsonValue.StringValue verified
-                            && !verified.value().equals(email.value())) {
-                        throw new ValidateException("Sign in with Apple callback email does not match ID Token");
-                    }
-                    attributes.putIfAbsent("email", callbackEmail);
-                }
-                final JsonValue name = user.values().get("name");
-                if (name != null) {
-                    if (!(name instanceof JsonValue.ObjectValue object)) {
-                        throw new ValidateException("Sign in with Apple callback name is invalid");
-                    }
-                    for (String member : object.values().keySet()) {
-                        if (!"firstName".equals(member) && !"lastName".equals(member)) {
-                            throw new ValidateException(
-                                    "Sign in with Apple callback name contains an unregistered member");
-                        }
-                    }
-                    final Map<String, JsonValue> checkedName = new LinkedHashMap<>();
-                    copyClaim(object, checkedName, "firstName", JsonValue.StringValue.class);
-                    copyClaim(object, checkedName, "lastName", JsonValue.StringValue.class);
-                    if (!checkedName.isEmpty()) {
-                        attributes.put("name", new JsonValue.ObjectValue(checkedName));
-                    }
-                }
-            }
-            final Evidence evidence = new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                    new Evidence.Claim(JwtClaims.SUBJECT, new JsonValue.StringValue(claims.subject()), ISSUER,
-                            timeout.clock().now()));
-            return Outcome.succeeded(
-                    new Identity(sourceId, claims.subject(), new JsonValue.ObjectValue(attributes), List.of(evidence)));
-        } catch (RuntimeException cause) {
-            return rejected("Sign in with Apple identity claims are invalid");
-        }
-    }
-
-    /**
-     * Validates and indexes one exact Apple form-post callback.
-     *
-     * @param callback raw inbound callback
-     * @return typed private Apple callback value
-     * @throws ValidateException if the callback violates the frozen Apple transport or branch contract
-     */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        Assert.notNull(callback, "Sign in with Apple callback must not be null");
-        final List<String> contentTypes = callback.headers().values(Http.Header.CONTENT_TYPE);
-        final String contentType = contentTypes.size() == 1 ? contentTypes.get(0) : null;
-        if (!options.redirectUri().getOrNull().equals(callback.requestUri()) || callback.method() != Http.Method.POST
-                || contentType == null
-                || !MediaType.APPLICATION_FORM_URLENCODED_TYPE.isCompatible(MediaType.parse(contentType))) {
-            throw new ValidateException("Sign in with Apple callback must use the exact registered POST target");
-        }
-        String code = null;
-        String state = null;
-        String idToken = null;
-        String user = null;
-        String error = null;
-        for (Callback.Parameter parameter : callback.parameters()) {
-            final String value = Assert
-                    .notBlank(parameter.value(), "Sign in with Apple callback value must not be blank");
-            switch (parameter.name()) {
-                case OAuth2.Parameters.CODE -> code = unique(code, value);
-                case OAuth2.Parameters.STATE -> state = unique(state, value);
-                case OpenIdConnect.Parameters.ID_TOKEN -> idToken = unique(idToken, value);
-                case "user" -> user = unique(user, value);
-                case OAuth2.Parameters.ERROR -> error = unique(error, value);
-                default -> throw new ValidateException(
-                        "Sign in with Apple callback contains an unregistered parameter");
-            }
-        }
-        final boolean success = code != null && error == null;
-        final boolean rejected = error != null && code == null && idToken == null && user == null;
-        if ((!success && !rejected) || state == null) {
-            throw new ValidateException("Sign in with Apple callback must contain one success or error branch");
-        }
-        return new CallbackWire(code, state, idToken, user, error);
-    }
-
-    /**
-     * Strictly recognizes one Apple JSON error response without retaining its description or body.
-     *
-     * @param response owned revocation response inspected before its enclosing resource scope closes
-     * @return whether the response is a bounded JSON object with a non-blank {@code error} string
-     */
-    private boolean appleError(final Response response) {
-        try {
-            if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())
-                    || response.body().length() > Normal.MEBI) {
-                return false;
-            }
-            final JsonValue value = JsonKit.readValue(response.bytes(Normal.MEBI), 16, true);
-            if (!(value instanceof JsonValue.ObjectValue object)) {
-                return false;
-            }
-            for (String member : object.values().keySet()) {
-                switch (member) {
-                    case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION, OAuth2.Parameters.ERROR_URI -> {
-                        // Registered Apple error member.
-                    }
-                    default -> {
-                        return false;
-                    }
-                }
-            }
-            final JsonValue error = object.values().get(OAuth2.Parameters.ERROR);
-            return error instanceof JsonValue.StringValue string && !string.value().isBlank();
-        } catch (RuntimeException cause) {
-            return false;
-        }
-    }
-
-    /**
-     * Returns explicit registered scopes or the immutable Apple defaults.
-     *
-     * @return ordered effective Sign in with Apple scopes
-     */
-    private List<String> requestedScopes() {
-        return options.scopes().isEmpty() ? variant.defaultScopes() : options.scopes();
+    private CompletionStage<Outcome<Identity>> verifyToken(
+            final OpenIdTokenResponse token,
+            final CallbackWire callback,
+            final RedirectManager.Completion completion,
+            final Context context,
+            final Timeout timeout) {
+        final String compact = token.idToken().compact();
+        return jwks(context, timeout).thenCompose(keys -> switch (keys) {
+            case Outcome.Succeeded<JwkSet> success -> verifyIdToken(
+                    compact,
+                    success.value(),
+                    token.accessToken(),
+                    callback.code(),
+                    completion,
+                    context,
+                    timeout).thenCompose(primary -> switch (primary) {
+                        case Outcome.Succeeded<IdTokenClaims> claims -> verifyCallbackToken(
+                                claims.value(),
+                                success.value(),
+                                token,
+                                callback,
+                                completion,
+                                context,
+                                timeout);
+                        case Outcome.Rejected<IdTokenClaims> rejected -> completed(
+                                Outcome.rejected(rejected.failure()));
+                        case Outcome.Failed<IdTokenClaims> failed -> completed(Outcome.failed(failed.failure()));
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
+            case Outcome.Rejected<JwkSet> rejected -> completed(Outcome.rejected(rejected.failure()));
+            case Outcome.Failed<JwkSet> failed -> completed(Outcome.failed(failed.failure()));
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
     }
 
     /**
@@ -1204,7 +1187,6 @@ public class AppleSourceAdapter implements VendorAdapter {
      * @param idToken optional front-channel ID Token
      * @param user    optional first-authorization user JSON
      * @param error   registered OAuth error on the rejection branch
-     * @author Kimi Liu
      */
     private record CallbackWire(String code, String state, String idToken, String user, String error) {
 

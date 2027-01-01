@@ -118,35 +118,6 @@ public class FPE implements Serializable {
     }
 
     /**
-     * Encrypts data.
-     *
-     * @param data The data, which must be within the range defined in the {@link AlphabetMapper} passed to the
-     *             constructor.
-     * @return The ciphertext result.
-     */
-    public String encrypt(final String data) {
-        if (null == data) {
-            return null;
-        }
-        return new String(encrypt(data.toCharArray()));
-    }
-
-    /**
-     * Encrypts data.
-     *
-     * @param data The data, which must be within the range defined in the {@link AlphabetMapper} passed to the
-     *             constructor.
-     * @return The ciphertext result.
-     */
-    public char[] encrypt(final char[] data) {
-        if (null == data) {
-            return null;
-        }
-        // Use the mapper to convert the ciphertext output back to the original format
-        return mapper.convertToChars(aes.encrypt(mapper.convertToIndexes(data)));
-    }
-
-    /**
      * Decrypts data.
      *
      * @param data The ciphertext data, which must be within the range defined in the {@link AlphabetMapper} passed to
@@ -176,9 +147,36 @@ public class FPE implements Serializable {
     }
 
     /**
-     * FPE Mode. FPE includes two modes: FF1 and FF3 (FF2 is deprecated). Both are based on a Feistel network structure.
+     * Encrypts data.
      *
-     * @author Kimi Liu
+     * @param data The data, which must be within the range defined in the {@link AlphabetMapper} passed to the
+     *             constructor.
+     * @return The ciphertext result.
+     */
+    public String encrypt(final String data) {
+        if (null == data) {
+            return null;
+        }
+        return new String(encrypt(data.toCharArray()));
+    }
+
+    /**
+     * Encrypts data.
+     *
+     * @param data The data, which must be within the range defined in the {@link AlphabetMapper} passed to the
+     *             constructor.
+     * @return The ciphertext result.
+     */
+    public char[] encrypt(final char[] data) {
+        if (null == data) {
+            return null;
+        }
+        // Use the mapper to convert the ciphertext output back to the original format
+        return mapper.convertToChars(aes.encrypt(mapper.convertToIndexes(data)));
+    }
+
+    /**
+     * FPE Mode. FPE includes two modes: FF1 and FF3 (FF2 is deprecated). Both are based on a Feistel network structure.
      */
     public enum FPEMode {
 

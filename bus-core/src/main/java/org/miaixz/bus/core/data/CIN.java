@@ -128,16 +128,6 @@ public class CIN {
     }
 
     /**
-     * Creates a CIN object.
-     *
-     * @param code The ID card number.
-     * @return A CIN object.
-     */
-    public static CIN of(final String code) {
-        return new CIN(code);
-    }
-
-    /**
      * Converts a 15-digit ID card number to an 18-digit one. The 15-digit ID card number follows the GB 11643-1989
      * standard.
      *
@@ -188,6 +178,139 @@ public class CIN {
     }
 
     /**
+     * Gets the age based on the ID number.
+     *
+     * @return The age.
+     */
+    public int getAge() {
+        return getAge(DateKit.now());
+    }
+
+    /**
+     * Calculates the age (in full years) as of a specified date, based on the ID number. According to the second
+     * article of the Interpretation of the Supreme People's Court on Several Issues Concerning the Specific Application
+     * of Law in the Trial of Criminal Cases of Minors, a 'full year' as stipulated in Article 17 of the Criminal Law is
+     * calculated according to the Gregorian calendar year, month, and day, starting from the day after the birthday.
+     * <ul>
+     * <li>Born on 2022-03-01, the age is 0 on 2023-03-01, and 1 on 2023-03-02.</li>
+     * <li>Born on 1999-02-28, the age is 1 on 2000-02-29.</li>
+     * </ul>
+     *
+     * @param dateToCompare The date to compare with to calculate the age.
+     * @return The age.
+     */
+    public int getAge(final Date dateToCompare) {
+        return DateKit.age(getBirthDate(), dateToCompare);
+    }
+
+    /**
+     * Gets the date of birth (yyyyMMdd) from the ID number.
+     *
+     * @return The date of birth.
+     */
+    public String getBirth() {
+        return this.code.substring(6, 14);
+    }
+
+    /**
+     * Gets the date of birth as a DateTime object from the ID number.
+     *
+     * @return The date of birth.
+     */
+    public DateTime getBirthDate() {
+        final String birth = getBirth();
+        return DateKit.parse(birth, Formatter.PURE_DATE_FORMAT);
+    }
+
+    /**
+     * Gets the day of birth (dd) from the ID number.
+     *
+     * @return The day of birth.
+     */
+    public Short getBirthDay() {
+        return Short.valueOf(this.code.substring(12, 14));
+    }
+
+    /**
+     * Gets the month of birth (MM) from the ID number.
+     *
+     * @return The month of birth.
+     */
+    public Short getBirthMonth() {
+        return Short.valueOf(this.code.substring(10, 12));
+    }
+
+    /**
+     * Gets the year of birth (yyyy) from the ID number.
+     *
+     * @return The year of birth.
+     */
+    public Short getBirthYear() {
+        return Short.valueOf(this.code.substring(6, 10));
+    }
+
+    /**
+     * Gets the city-level code (4 digits) from the ID number.
+     *
+     * @return The city-level code.
+     */
+    public String getCityCode() {
+        return this.code.substring(0, 4);
+    }
+
+    /**
+     * Gets the district/county-level code (6 digits) from the ID number.
+     *
+     * @return The district/county-level code.
+     */
+    public String getDistrictCode() {
+        return this.code.substring(0, 6);
+    }
+
+    /**
+     * Gets the gender from the ID number.
+     *
+     * @return Gender (1 for male, 0 for female).
+     */
+    public int getGender() {
+        final char sCardChar = this.code.charAt(16);
+        return (sCardChar % 2 != 0) ? 1 : 0;
+    }
+
+    /**
+     * Gets the province name from the ID number.
+     *
+     * @return The province name.
+     */
+    public String getProvince() {
+        final String code = getProvinceCode();
+        if (StringKit.isNotBlank(code)) {
+            return CITY_CODES.get(code);
+        }
+        return null;
+    }
+
+    /**
+     * Gets the province code from the ID number.
+     *
+     * @return The province code.
+     */
+    public String getProvinceCode() {
+        final String code = this.code;
+        return code.startsWith(Symbol.NINE) ? code.substring(1, 3) : code.substring(0, 2);
+    }
+
+    /**
+     * Creates a CIN object.
+     *
+     * @param code The ID card number.
+     * @return A CIN object.
+     */
+    public static CIN of(final String code) {
+        return new CIN(code);
+    }
+
+    /**
      * Validates an 18-digit ID card number. The calculation method for the 18th digit (checksum) is as follows:
      * <ol>
      * <li>Multiply the first 17 digits of the ID card number by different coefficients. The coefficients from the first
@@ -232,6 +355,22 @@ public class CIN {
             return CharKit.equals(val, idCard.charAt(17), ignoreCase);
         }
         return false;
+    }
+
+    /**
+     * Calculates the weighted sum of the ID card digits.
+     *
+     * @param iArr The array of ID card digits.
+     * @return The weighted sum.
+     */
+    private static int getPowerSum(final char[] iArr) {
+        int iSum = 0;
+        if (POWER.length == iArr.length) {
+            for (int i = 0; i < iArr.length; i++) {
+                iSum += Integer.parseInt(String.valueOf(iArr[i])) * POWER[i];
+            }
+        }
+        return iSum;
     }
 
     /**
@@ -289,145 +428,6 @@ public class CIN {
             default:
                 return Symbol.C_SPACE;
         }
-    }
-
-    /**
-     * Calculates the weighted sum of the ID card digits.
-     *
-     * @param iArr The array of ID card digits.
-     * @return The weighted sum.
-     */
-    private static int getPowerSum(final char[] iArr) {
-        int iSum = 0;
-        if (POWER.length == iArr.length) {
-            for (int i = 0; i < iArr.length; i++) {
-                iSum += Integer.parseInt(String.valueOf(iArr[i])) * POWER[i];
-            }
-        }
-        return iSum;
-    }
-
-    /**
-     * Gets the province code from the ID number.
-     *
-     * @return The province code.
-     */
-    public String getProvinceCode() {
-        final String code = this.code;
-        return code.startsWith(Symbol.NINE) ? code.substring(1, 3) : code.substring(0, 2);
-    }
-
-    /**
-     * Gets the province name from the ID number.
-     *
-     * @return The province name.
-     */
-    public String getProvince() {
-        final String code = getProvinceCode();
-        if (StringKit.isNotBlank(code)) {
-            return CITY_CODES.get(code);
-        }
-        return null;
-    }
-
-    /**
-     * Gets the city-level code (4 digits) from the ID number.
-     *
-     * @return The city-level code.
-     */
-    public String getCityCode() {
-        return this.code.substring(0, 4);
-    }
-
-    /**
-     * Gets the district/county-level code (6 digits) from the ID number.
-     *
-     * @return The district/county-level code.
-     */
-    public String getDistrictCode() {
-        return this.code.substring(0, 6);
-    }
-
-    /**
-     * Gets the date of birth (yyyyMMdd) from the ID number.
-     *
-     * @return The date of birth.
-     */
-    public String getBirth() {
-        return this.code.substring(6, 14);
-    }
-
-    /**
-     * Gets the date of birth as a DateTime object from the ID number.
-     *
-     * @return The date of birth.
-     */
-    public DateTime getBirthDate() {
-        final String birth = getBirth();
-        return DateKit.parse(birth, Formatter.PURE_DATE_FORMAT);
-    }
-
-    /**
-     * Gets the age based on the ID number.
-     *
-     * @return The age.
-     */
-    public int getAge() {
-        return getAge(DateKit.now());
-    }
-
-    /**
-     * Calculates the age (in full years) as of a specified date, based on the ID number. According to the second
-     * article of the Interpretation of the Supreme People's Court on Several Issues Concerning the Specific Application
-     * of Law in the Trial of Criminal Cases of Minors, a 'full year' as stipulated in Article 17 of the Criminal Law is
-     * calculated according to the Gregorian calendar year, month, and day, starting from the day after the birthday.
-     * <ul>
-     * <li>Born on 2022-03-01, the age is 0 on 2023-03-01, and 1 on 2023-03-02.</li>
-     * <li>Born on 1999-02-28, the age is 1 on 2000-02-29.</li>
-     * </ul>
-     *
-     * @param dateToCompare The date to compare with to calculate the age.
-     * @return The age.
-     */
-    public int getAge(final Date dateToCompare) {
-        return DateKit.age(getBirthDate(), dateToCompare);
-    }
-
-    /**
-     * Gets the year of birth (yyyy) from the ID number.
-     *
-     * @return The year of birth.
-     */
-    public Short getBirthYear() {
-        return Short.valueOf(this.code.substring(6, 10));
-    }
-
-    /**
-     * Gets the month of birth (MM) from the ID number.
-     *
-     * @return The month of birth.
-     */
-    public Short getBirthMonth() {
-        return Short.valueOf(this.code.substring(10, 12));
-    }
-
-    /**
-     * Gets the day of birth (dd) from the ID number.
-     *
-     * @return The day of birth.
-     */
-    public Short getBirthDay() {
-        return Short.valueOf(this.code.substring(12, 14));
-    }
-
-    /**
-     * Gets the gender from the ID number.
-     *
-     * @return Gender (1 for male, 0 for female).
-     */
-    public int getGender() {
-        final char sCardChar = this.code.charAt(16);
-        return (sCardChar % 2 != 0) ? 1 : 0;
     }
 
 }

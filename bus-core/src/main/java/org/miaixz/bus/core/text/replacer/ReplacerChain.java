@@ -53,16 +53,6 @@ public class ReplacerChain extends StringReplacer implements Chain<StringReplace
     }
 
     /**
-     * Returns an iterator over elements of type T.
-     *
-     * @return an Iterator
-     */
-    @Override
-    public Iterator<StringReplacer> iterator() {
-        return replacers.iterator();
-    }
-
-    /**
      * Addchain method.
      *
      * @param element comparator or replacer to append to the chain
@@ -72,6 +62,16 @@ public class ReplacerChain extends StringReplacer implements Chain<StringReplace
     public ReplacerChain addChain(final StringReplacer element) {
         replacers.add(element);
         return this;
+    }
+
+    /**
+     * Returns an iterator over elements of type T.
+     *
+     * @return an Iterator
+     */
+    @Override
+    public Iterator<StringReplacer> iterator() {
+        return replacers.iterator();
     }
 
     /**

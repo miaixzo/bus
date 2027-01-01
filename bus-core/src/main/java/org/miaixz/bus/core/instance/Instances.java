@@ -47,6 +47,28 @@ public class Instances {
     }
 
     /**
+     * Clears all singleton objects from the pool.
+     */
+    public static void destroy() {
+        InstanceFactory.getInstance().destroy();
+    }
+
+    /**
+     * Checks if an object of a certain class exists in the pool.
+     *
+     * @param clazz The class.
+     * @param args  The constructor arguments.
+     * @return {@code true} if the object exists, {@code false} otherwise.
+     */
+    public static boolean exists(final Class<?> clazz, final Object... args) {
+        if (null != clazz) {
+            final String key = buildKey(clazz.getName(), args);
+            return InstanceFactory.getInstance().exists(key);
+        }
+        return false;
+    }
+
+    /**
      * Gets the singleton object of the specified class. If the object exists in the pool, it is returned; otherwise, it
      * is created. Each call to this method for the same class and arguments will return the same object. Note: The
      * singleton is specific to the class and its arguments, meaning that only when the class and arguments are
@@ -77,6 +99,26 @@ public class Instances {
     }
 
     /**
+     * Gets all classes that exist in the singleton pool.
+     *
+     * @return A set of unique classes.
+     */
+    public static Set<Class<?>> getExistClass() {
+        return InstanceFactory.getInstance().getExistClass();
+    }
+
+    /**
+     * Gets a new instance (multiple instances).
+     *
+     * @param <T>   The generic type.
+     * @param clazz The class.
+     * @return A new instance.
+     */
+    public static <T> T multiple(Class<T> clazz) {
+        return InstanceFactory.getInstance().multiple(clazz);
+    }
+
+    /**
      * Puts an existing object into the singleton pool, using its class name as the key.
      *
      * @param object The object to put into the pool.
@@ -94,30 +136,6 @@ public class Instances {
      */
     public static void put(final String key, final Object object) {
         InstanceFactory.getInstance().put(key, object);
-    }
-
-    /**
-     * Checks if an object of a certain class exists in the pool.
-     *
-     * @param clazz The class.
-     * @param args  The constructor arguments.
-     * @return {@code true} if the object exists, {@code false} otherwise.
-     */
-    public static boolean exists(final Class<?> clazz, final Object... args) {
-        if (null != clazz) {
-            final String key = buildKey(clazz.getName(), args);
-            return InstanceFactory.getInstance().exists(key);
-        }
-        return false;
-    }
-
-    /**
-     * Gets all classes that exist in the singleton pool.
-     *
-     * @return A set of unique classes.
-     */
-    public static Set<Class<?>> getExistClass() {
-        return InstanceFactory.getInstance().getExistClass();
     }
 
     /**
@@ -141,13 +159,6 @@ public class Instances {
     }
 
     /**
-     * Clears all singleton objects from the pool.
-     */
-    public static void destroy() {
-        InstanceFactory.getInstance().destroy();
-    }
-
-    /**
      * Gets a singleton instance using a static method.
      *
      * @param <T>   The generic type.
@@ -168,40 +179,6 @@ public class Instances {
      */
     public static <T> T singletion(Class<T> clazz, final String groupName) {
         return InstanceFactory.getInstance().singleton(clazz, groupName);
-    }
-
-    /**
-     * Gets a thread-local instance, ensuring that the same instance is returned for the same thread.
-     *
-     * @param <T>   The generic type.
-     * @param clazz The class.
-     * @return The thread-local instance.
-     */
-    public static <T> T threadLocal(Class<T> clazz) {
-        return InstanceFactory.getInstance().threadLocal(clazz);
-    }
-
-    /**
-     * Gets a thread-safe instance. If the class is marked with {@link ThreadSafe}, a singleton is returned; otherwise,
-     * a new instance is returned.
-     *
-     * @param <T>   The generic type.
-     * @param clazz The class.
-     * @return The thread-safe instance.
-     */
-    public static <T> T threadSafe(Class<T> clazz) {
-        return InstanceFactory.getInstance().threadSafe(clazz);
-    }
-
-    /**
-     * Gets a new instance (multiple instances).
-     *
-     * @param <T>   The generic type.
-     * @param clazz The class.
-     * @return A new instance.
-     */
-    public static <T> T multiple(Class<T> clazz) {
-        return InstanceFactory.getInstance().multiple(clazz);
     }
 
     /**
@@ -247,6 +224,29 @@ public class Instances {
         Assert.notBlank(className, "Class name must be not blank !");
         final Class<T> clazz = ClassKit.loadClass(className);
         return singletion(clazz, args);
+    }
+
+    /**
+     * Gets a thread-local instance, ensuring that the same instance is returned for the same thread.
+     *
+     * @param <T>   The generic type.
+     * @param clazz The class.
+     * @return The thread-local instance.
+     */
+    public static <T> T threadLocal(Class<T> clazz) {
+        return InstanceFactory.getInstance().threadLocal(clazz);
+    }
+
+    /**
+     * Gets a thread-safe instance. If the class is marked with {@link ThreadSafe}, a singleton is returned; otherwise,
+     * a new instance is returned.
+     *
+     * @param <T>   The generic type.
+     * @param clazz The class.
+     * @return The thread-safe instance.
+     */
+    public static <T> T threadSafe(Class<T> clazz) {
+        return InstanceFactory.getInstance().threadSafe(clazz);
     }
 
     /**

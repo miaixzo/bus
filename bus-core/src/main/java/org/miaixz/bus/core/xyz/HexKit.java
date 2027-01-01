@@ -48,6 +48,27 @@ public class HexKit extends Hex {
     }
 
     /**
+     * Converts a byte value to its hexadecimal representation and appends it to a {@link StringBuilder}.
+     *
+     * @param builder     The {@link StringBuilder} to append to.
+     * @param b           The byte value.
+     * @param toLowerCase {@code true} to use lowercase hexadecimal characters, {@code false} for uppercase.
+     */
+    public static void appendHex(final StringBuilder builder, final byte b, final boolean toLowerCase) {
+        (toLowerCase ? Base16Provider.CODEC_LOWER : Base16Provider.CODEC_UPPER).appendHex(builder, b);
+    }
+
+    /**
+     * Decodes a hexadecimal color string into a {@link Color} object.
+     *
+     * @param hexColor The hexadecimal color string, which can start with '#' or '0x'.
+     * @return The {@link Color} object represented by the hexadecimal string.
+     */
+    public static Color decodeColor(final String hexColor) {
+        return Color.decode(hexColor);
+    }
+
+    /**
      * Encodes a {@link Color} object into its hexadecimal string representation.
      *
      * @param color The {@link Color} object to encode.
@@ -83,189 +104,6 @@ public class HexKit extends Hex {
         }
         builder.append(colorHex);
         return builder.toString();
-    }
-
-    /**
-     * Decodes a hexadecimal color string into a {@link Color} object.
-     *
-     * @param hexColor The hexadecimal color string, which can start with '#' or '0x'.
-     * @return The {@link Color} object represented by the hexadecimal string.
-     */
-    public static Color decodeColor(final String hexColor) {
-        return Color.decode(hexColor);
-    }
-
-    /**
-     * Checks if the given string is a valid hexadecimal number. If it is, it can be decoded using the {@code decode}
-     * method of the corresponding numeric type object, for example, {@code Integer.decode} for an int type hexadecimal
-     * number.
-     *
-     * @param value The string value to check.
-     * @return {@code true} if the string is a hexadecimal number, {@code false} otherwise.
-     */
-    public static boolean isHexNumber(final String value) {
-        if (StringKit.isEmpty(value) || StringKit.startWith(value, Symbol.C_MINUS)) {
-            return false;
-        }
-        int index = 0;
-        if (value.startsWith("0x", index) || value.startsWith("0X", index)) {
-            index += 2;
-        } else if (value.startsWith(Symbol.HASH, index)) {
-            index++;
-        }
-        try {
-            new BigInteger(value.substring(index), 16);
-        } catch (final NumberFormatException e) {
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * Converts a given int value to its Unicode hexadecimal string representation. This is commonly used for converting
-     * special characters (e.g., Chinese characters) to Unicode form. If the hexadecimal string after 'u' is less than 4
-     * digits, it will be padded with leading zeros. For example:
-     *
-     * <pre>
-     * A sample CJK character maps to a Unicode escape such as \u4f60.
-     * </pre>
-     *
-     * @param value The int value, which can also be a char.
-     * @return The Unicode hexadecimal representation.
-     */
-    public static String toUnicodeHex(final int value) {
-        final StringBuilder builder = new StringBuilder(6);
-
-        builder.append("\\u");
-        final String hex = toHex(value);
-        final int len = hex.length();
-        if (len < 4) {
-            builder.append("0000", 0, 4 - len); // Pad with leading zeros if less than 4 digits
-        }
-        builder.append(hex);
-
-        return builder.toString();
-    }
-
-    /**
-     * Converts a given char value to its Unicode hexadecimal string representation. This is commonly used for
-     * converting special characters (e.g., Chinese characters) to Unicode form. If the hexadecimal string after 'u' is
-     * less than 4 digits, it will be padded with leading zeros. For example:
-     *
-     * <pre>
-     * A sample CJK character maps to a Unicode escape such as \u4f60.
-     * </pre>
-     *
-     * @param ch The char value.
-     * @return The Unicode hexadecimal representation.
-     */
-    public static String toUnicodeHex(final char ch) {
-        return Base16Provider.CODEC_LOWER.toUnicodeHex(ch);
-    }
-
-    /**
-     * Converts an int value to its hexadecimal string representation.
-     *
-     * @param value The int value.
-     * @return The hexadecimal string representation.
-     */
-    public static String toHex(final int value) {
-        return Integer.toHexString(value);
-    }
-
-    /**
-     * Converts a hexadecimal string to an int value.
-     *
-     * @param value The hexadecimal string.
-     * @return The int value represented by the hexadecimal string.
-     */
-    public static int hexToInt(final String value) {
-        return Integer.parseInt(removeHexPrefix(value), 16);
-    }
-
-    /**
-     * Converts a long value to its hexadecimal string representation.
-     *
-     * @param value The long value.
-     * @return The hexadecimal string representation.
-     */
-    public static String toHex(final long value) {
-        return Long.toHexString(value);
-    }
-
-    /**
-     * Converts a hexadecimal string to a long value.
-     *
-     * @param value The hexadecimal string.
-     * @return The long value represented by the hexadecimal string.
-     */
-    public static long hexToLong(final String value) {
-        return Long.parseLong(removeHexPrefix(value), 16);
-    }
-
-    /**
-     * Converts a float value to its hexadecimal string representation.
-     *
-     * @param value the float value to convert
-     * @return the hexadecimal string
-     */
-    public static String toHex(final float value) {
-        return Integer.toHexString(Float.floatToIntBits(value));
-    }
-
-    /**
-     * Converts a hexadecimal string to a float value.
-     *
-     * @param value the hexadecimal string
-     * @return the float value derived from the hex string
-     */
-    public static float hexToFloat(final String value) {
-        return Float.intBitsToFloat(Integer.parseUnsignedInt(removeHexPrefix(value), 16));
-    }
-
-    /**
-     * Converts a double value to its hexadecimal string representation.
-     *
-     * @param value the double value to convert
-     * @return the hexadecimal string
-     */
-    public static String toHex(final double value) {
-        return Long.toHexString(Double.doubleToLongBits(value));
-    }
-
-    /**
-     * Converts a hexadecimal string to a double value.
-     *
-     * @param value the hexadecimal string
-     * @return the double value derived from the hex string
-     */
-    public static double hexToDouble(final String value) {
-        return Double.longBitsToDouble(Long.parseUnsignedLong(removeHexPrefix(value), 16));
-    }
-
-    /**
-     * Converts a byte value to its hexadecimal representation and appends it to a {@link StringBuilder}.
-     *
-     * @param builder     The {@link StringBuilder} to append to.
-     * @param b           The byte value.
-     * @param toLowerCase {@code true} to use lowercase hexadecimal characters, {@code false} for uppercase.
-     */
-    public static void appendHex(final StringBuilder builder, final byte b, final boolean toLowerCase) {
-        (toLowerCase ? Base16Provider.CODEC_LOWER : Base16Provider.CODEC_UPPER).appendHex(builder, b);
-    }
-
-    /**
-     * Converts a hexadecimal string to a {@link BigInteger}.
-     *
-     * @param text The hexadecimal string.
-     * @return The {@link BigInteger} represented by the hexadecimal string, or {@code null} if the input string is
-     *         {@code null}.
-     */
-    public static BigInteger toBigInteger(final String text) {
-        if (null == text) {
-            return null;
-        }
-        return new BigInteger(removeHexPrefix(text), 16);
     }
 
     /**
@@ -338,6 +176,168 @@ public class HexKit extends Hex {
             builder.append(normalizedHex.charAt(i + 1));
         }
         return builder.toString();
+    }
+
+    /**
+     * Converts a hexadecimal string to a double value.
+     *
+     * @param value the hexadecimal string
+     * @return the double value derived from the hex string
+     */
+    public static double hexToDouble(final String value) {
+        return Double.longBitsToDouble(Long.parseUnsignedLong(removeHexPrefix(value), 16));
+    }
+
+    /**
+     * Converts a hexadecimal string to a float value.
+     *
+     * @param value the hexadecimal string
+     * @return the float value derived from the hex string
+     */
+    public static float hexToFloat(final String value) {
+        return Float.intBitsToFloat(Integer.parseUnsignedInt(removeHexPrefix(value), 16));
+    }
+
+    /**
+     * Converts a hexadecimal string to an int value.
+     *
+     * @param value The hexadecimal string.
+     * @return The int value represented by the hexadecimal string.
+     */
+    public static int hexToInt(final String value) {
+        return Integer.parseInt(removeHexPrefix(value), 16);
+    }
+
+    /**
+     * Converts a hexadecimal string to a long value.
+     *
+     * @param value The hexadecimal string.
+     * @return The long value represented by the hexadecimal string.
+     */
+    public static long hexToLong(final String value) {
+        return Long.parseLong(removeHexPrefix(value), 16);
+    }
+
+    /**
+     * Checks if the given string is a valid hexadecimal number. If it is, it can be decoded using the {@code decode}
+     * method of the corresponding numeric type object, for example, {@code Integer.decode} for an int type hexadecimal
+     * number.
+     *
+     * @param value The string value to check.
+     * @return {@code true} if the string is a hexadecimal number, {@code false} otherwise.
+     */
+    public static boolean isHexNumber(final String value) {
+        if (StringKit.isEmpty(value) || StringKit.startWith(value, Symbol.C_MINUS)) {
+            return false;
+        }
+        int index = 0;
+        if (value.startsWith("0x", index) || value.startsWith("0X", index)) {
+            index += 2;
+        } else if (value.startsWith(Symbol.HASH, index)) {
+            index++;
+        }
+        try {
+            new BigInteger(value.substring(index), 16);
+        } catch (final NumberFormatException e) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Converts a hexadecimal string to a {@link BigInteger}.
+     *
+     * @param text The hexadecimal string.
+     * @return The {@link BigInteger} represented by the hexadecimal string, or {@code null} if the input string is
+     *         {@code null}.
+     */
+    public static BigInteger toBigInteger(final String text) {
+        if (null == text) {
+            return null;
+        }
+        return new BigInteger(removeHexPrefix(text), 16);
+    }
+
+    /**
+     * Converts an int value to its hexadecimal string representation.
+     *
+     * @param value The int value.
+     * @return The hexadecimal string representation.
+     */
+    public static String toHex(final int value) {
+        return Integer.toHexString(value);
+    }
+
+    /**
+     * Converts a long value to its hexadecimal string representation.
+     *
+     * @param value The long value.
+     * @return The hexadecimal string representation.
+     */
+    public static String toHex(final long value) {
+        return Long.toHexString(value);
+    }
+
+    /**
+     * Converts a float value to its hexadecimal string representation.
+     *
+     * @param value the float value to convert
+     * @return the hexadecimal string
+     */
+    public static String toHex(final float value) {
+        return Integer.toHexString(Float.floatToIntBits(value));
+    }
+
+    /**
+     * Converts a double value to its hexadecimal string representation.
+     *
+     * @param value the double value to convert
+     * @return the hexadecimal string
+     */
+    public static String toHex(final double value) {
+        return Long.toHexString(Double.doubleToLongBits(value));
+    }
+
+    /**
+     * Converts a given int value to its Unicode hexadecimal string representation. This is commonly used for converting
+     * special characters (e.g., Chinese characters) to Unicode form. If the hexadecimal string after 'u' is less than 4
+     * digits, it will be padded with leading zeros. For example:
+     *
+     * <pre>
+     * A sample CJK character maps to a Unicode escape such as \u4f60.
+     * </pre>
+     *
+     * @param value The int value, which can also be a char.
+     * @return The Unicode hexadecimal representation.
+     */
+    public static String toUnicodeHex(final int value) {
+        final StringBuilder builder = new StringBuilder(6);
+
+        builder.append("\\u");
+        final String hex = toHex(value);
+        final int len = hex.length();
+        if (len < 4) {
+            builder.append("0000", 0, 4 - len); // Pad with leading zeros if less than 4 digits
+        }
+        builder.append(hex);
+
+        return builder.toString();
+    }
+
+    /**
+     * Converts a given char value to its Unicode hexadecimal string representation. This is commonly used for
+     * converting special characters (e.g., Chinese characters) to Unicode form. If the hexadecimal string after 'u' is
+     * less than 4 digits, it will be padded with leading zeros. For example:
+     *
+     * <pre>
+     * A sample CJK character maps to a Unicode escape such as \u4f60.
+     * </pre>
+     *
+     * @param ch The char value.
+     * @return The Unicode hexadecimal representation.
+     */
+    public static String toUnicodeHex(final char ch) {
+        return Base16Provider.CODEC_LOWER.toUnicodeHex(ch);
     }
 
     /**

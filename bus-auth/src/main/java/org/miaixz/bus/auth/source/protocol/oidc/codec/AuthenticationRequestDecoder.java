@@ -67,90 +67,6 @@ public class AuthenticationRequestDecoder implements Decoder<Request, Authentica
     }
 
     /**
-     * Removes one required non-empty string-valued OIDC parameter.
-     *
-     * @param parameters mutable OAuth extension map
-     * @param name       exact registered parameter name
-     * @return required wire value
-     * @throws ValidateException if absent, empty, or not represented as a scalar string
-     */
-    private static String requiredString(final Map<String, JsonValue> parameters, final String name) {
-        final String value = optionalString(parameters, name);
-        if (value == null || value.isEmpty()) {
-            throw new ValidateException("OpenID Connect Authentication Request requires non-empty " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Removes one optional scalar string-valued OIDC parameter.
-     *
-     * @param parameters mutable OAuth extension map
-     * @param name       exact registered parameter name
-     * @return wire value or {@code null}
-     * @throws ValidateException if a present value is not a JSON string scalar
-     */
-    private static String optionalString(final Map<String, JsonValue> parameters, final String name) {
-        final JsonValue value = parameters.remove(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("OpenID Connect Authentication Request parameter must be a string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Parses the {@code max_age} ABNF as a non-negative decimal integer without signs or coercion.
-     *
-     * @param value exact wire value
-     * @return non-negative whole seconds
-     * @throws ValidateException if syntax or range is invalid
-     */
-    private static long maximumAge(final String value) {
-        if (value.isEmpty()) {
-            throw new ValidateException("OpenID Connect max_age must contain at least one decimal digit");
-        }
-        for (int index = 0; index < value.length(); index++) {
-            if (value.charAt(index) < Symbol.C_ZERO || value.charAt(index) > Symbol.C_NINE) {
-                throw new ValidateException("OpenID Connect max_age must contain only decimal digits");
-            }
-        }
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException exception) {
-            throw new ValidateException("OpenID Connect max_age exceeds the supported integer range", exception);
-        }
-    }
-
-    /**
-     * Parses one strict single-space-delimited OIDC string sequence.
-     *
-     * @param value optional wire value
-     * @param label safe parameter label
-     * @return immutable sequence, empty when the parameter is absent
-     * @throws ValidateException if a present value is empty or contains repeated separators
-     */
-    private static List<String> spaceSeparated(final String value, final String label) {
-        if (value == null) {
-            return List.of();
-        }
-        if (value.isEmpty()) {
-            throw new ValidateException(label + " must not be empty when present");
-        }
-        final String[] parts = value.split(Symbol.SPACE, -1);
-        final List<String> values = new ArrayList<>(parts.length);
-        for (String part : parts) {
-            if (part.isEmpty()) {
-                throw new ValidateException(label + " must use one ASCII space between values");
-            }
-            values.add(part);
-        }
-        return List.copyOf(values);
-    }
-
-    /**
      * Decodes one strict OIDC Authentication Request without executing authentication policy.
      *
      * @param encoded immutable Fabric HTTP request
@@ -218,6 +134,90 @@ public class AuthenticationRequestDecoder implements Decoder<Request, Authentica
             throw new ValidateException("OpenID Connect claims parameter root must be a JSON object");
         }
         return new JsonValue.ObjectValue(object.values());
+    }
+
+    /**
+     * Parses the {@code max_age} ABNF as a non-negative decimal integer without signs or coercion.
+     *
+     * @param value exact wire value
+     * @return non-negative whole seconds
+     * @throws ValidateException if syntax or range is invalid
+     */
+    private static long maximumAge(final String value) {
+        if (value.isEmpty()) {
+            throw new ValidateException("OpenID Connect max_age must contain at least one decimal digit");
+        }
+        for (int index = 0; index < value.length(); index++) {
+            if (value.charAt(index) < Symbol.C_ZERO || value.charAt(index) > Symbol.C_NINE) {
+                throw new ValidateException("OpenID Connect max_age must contain only decimal digits");
+            }
+        }
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException exception) {
+            throw new ValidateException("OpenID Connect max_age exceeds the supported integer range", exception);
+        }
+    }
+
+    /**
+     * Removes one optional scalar string-valued OIDC parameter.
+     *
+     * @param parameters mutable OAuth extension map
+     * @param name       exact registered parameter name
+     * @return wire value or {@code null}
+     * @throws ValidateException if a present value is not a JSON string scalar
+     */
+    private static String optionalString(final Map<String, JsonValue> parameters, final String name) {
+        final JsonValue value = parameters.remove(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("OpenID Connect Authentication Request parameter must be a string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Removes one required non-empty string-valued OIDC parameter.
+     *
+     * @param parameters mutable OAuth extension map
+     * @param name       exact registered parameter name
+     * @return required wire value
+     * @throws ValidateException if absent, empty, or not represented as a scalar string
+     */
+    private static String requiredString(final Map<String, JsonValue> parameters, final String name) {
+        final String value = optionalString(parameters, name);
+        if (value == null || value.isEmpty()) {
+            throw new ValidateException("OpenID Connect Authentication Request requires non-empty " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Parses one strict single-space-delimited OIDC string sequence.
+     *
+     * @param value optional wire value
+     * @param label safe parameter label
+     * @return immutable sequence, empty when the parameter is absent
+     * @throws ValidateException if a present value is empty or contains repeated separators
+     */
+    private static List<String> spaceSeparated(final String value, final String label) {
+        if (value == null) {
+            return List.of();
+        }
+        if (value.isEmpty()) {
+            throw new ValidateException(label + " must not be empty when present");
+        }
+        final String[] parts = value.split(Symbol.SPACE, -1);
+        final List<String> values = new ArrayList<>(parts.length);
+        for (String part : parts) {
+            if (part.isEmpty()) {
+                throw new ValidateException(label + " must use one ASCII space between values");
+            }
+            values.add(part);
+        }
+        return List.copyOf(values);
     }
 
 }

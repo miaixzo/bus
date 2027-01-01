@@ -68,8 +68,6 @@ public interface SystemConfiguration extends Library {
 
     /**
      * A reference to an SCNetworkInterface object.
-     *
-     * @author Kimi Liu
      */
     class SCNetworkInterfaceRef extends CFTypeRef {
 

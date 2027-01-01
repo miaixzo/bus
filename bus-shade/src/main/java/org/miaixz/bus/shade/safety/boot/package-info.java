@@ -18,8 +18,8 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides utilities for encrypting and decrypting Spring Boot JAR packages. When no specific filter is provided, it
- * encrypts all resources under {@code BOOT-INF/}, including project-specific resources and dependent JARs.
+ * Encrypts and decrypts Spring Boot JARs. By default, encryption covers all resources under {@code BOOT-INF/},
+ * including project-specific resources and dependent JARs.
  *
  * @author Kimi Liu
  */

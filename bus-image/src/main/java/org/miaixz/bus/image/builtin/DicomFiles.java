@@ -184,8 +184,6 @@ public abstract class DicomFiles {
 
     /**
      * Callback interface for processing each DICOM file found during a scan operation.
-     *
-     * @author Kimi Liu
      */
     public interface Callback {
 

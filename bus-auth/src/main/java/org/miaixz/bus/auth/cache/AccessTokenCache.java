@@ -73,6 +73,16 @@ public class AccessTokenCache extends AuthCache<AccessTokenCache.Entry> {
     }
 
     /**
+     * Finds access-token validation state without consuming it.
+     *
+     * @param key purpose-local irreversible token digest
+     * @return stage containing validation state or {@code null}
+     */
+    public CompletionStage<ExpiringValue<Entry>> find(final String key) {
+        return super.doFind(key);
+    }
+
+    /**
      * Stores access-token validation state when the digest key is absent.
      *
      * @param key   purpose-local irreversible token digest
@@ -81,16 +91,6 @@ public class AccessTokenCache extends AuthCache<AccessTokenCache.Entry> {
      */
     public CompletionStage<Boolean> issue(final String key, final ExpiringValue<Entry> value) {
         return super.doIssue(key, value);
-    }
-
-    /**
-     * Finds access-token validation state without consuming it.
-     *
-     * @param key purpose-local irreversible token digest
-     * @return stage containing validation state or {@code null}
-     */
-    public CompletionStage<ExpiringValue<Entry>> find(final String key) {
-        return super.doFind(key);
     }
 
     /**
@@ -115,7 +115,6 @@ public class AccessTokenCache extends AuthCache<AccessTokenCache.Entry> {
      * @param actorSubjectId  optional RFC 8693 acting-subject identifier for delegated token exchange
      * @param confirmation    optional safe sender-constraining key confirmation identifier
      * @param openIdBinding   optional OpenID Connect authorization context inherited from an authorization code
-     * @author Kimi Liu
      */
     public record Entry(String sourceId, String clientId, String subjectId, String authorizationId, List<String> scope,
             List<String> audience, Optional<String> actorSubjectId, Optional<String> confirmation,

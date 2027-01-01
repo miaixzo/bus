@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
@@ -37,7 +36,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Xiaomi OAuth 2.0 browser Vendor manifest.
@@ -146,14 +144,21 @@ public class MiManifest implements VendorManifest<MiOptions> {
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, DEFAULT_SCOPES,
             new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://account.xiaomi.com/oauth2/authorize",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
-                    Optional.of(fixed("https://account.xiaomi.com/OIDC/token", Http.Method.GET, CLIENT_SECRET_QUERY)),
                     Optional.of(
-                            fixed("https://open.account.xiaomi.com/user/profile", Http.Method.GET, CLIENT_TOKEN_QUERY)),
-                    Optional.of(fixed("https://account.xiaomi.com/OIDC/token", Http.Method.GET, CLIENT_SECRET_QUERY)),
+                            VendorTargets.Fixed
+                                    .of("https://account.xiaomi.com/OIDC/token", Http.Method.GET, CLIENT_SECRET_QUERY)),
+                    Optional.of(
+                            VendorTargets.Fixed.of(
+                                    "https://open.account.xiaomi.com/user/profile",
+                                    Http.Method.GET,
+                                    CLIENT_TOKEN_QUERY)),
+                    Optional.of(
+                            VendorTargets.Fixed
+                                    .of("https://account.xiaomi.com/OIDC/token", Http.Method.GET, CLIENT_SECRET_QUERY)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty()),
             CAPABILITIES, DEVIATIONS);
@@ -163,23 +168,51 @@ public class MiManifest implements VendorManifest<MiOptions> {
      */
     public MiManifest() {
         // No initialization required.
-        // All manifest state is held by immutable class constants.
     }
 
     /**
-     * Creates one fixed credential-free HTTPS endpoint target.
+     * Returns non-sensitive Xiaomi presentation metadata.
      *
-     * @param value          exact endpoint URL
-     * @param method         operation HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
+     * @return immutable management metadata
      */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Xiaomi", "Xiaomi account OAuth sign-in", "xiaomi");
+    }
+
+    /**
+     * Returns the exact default Xiaomi manifest.
+     *
+     * @param variant requested variant
+     * @return immutable default manifest
+     * @throws ValidateException if the variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (!DEFAULT.equals(variant)) {
+            throw new ValidateException("Xiaomi Vendor variant is not supported");
+        }
+        return VARIANT;
+    }
+
+    /**
+     * Returns the sole supported Xiaomi variant.
+     *
+     * @return immutable single-element manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Xiaomi routing identifier.
+     *
+     * @return stable platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -204,51 +237,6 @@ public class MiManifest implements VendorManifest<MiOptions> {
             final boolean enveloped) {
         return new VendorDeviation(operation, location, vendorName, Optional.ofNullable(standardName), mediaType,
                 method, enveloped);
-    }
-
-    /**
-     * Returns the stable Xiaomi routing identifier.
-     *
-     * @return stable platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Xiaomi presentation metadata.
-     *
-     * @return immutable management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Xiaomi", "Xiaomi account OAuth sign-in", "xiaomi");
-    }
-
-    /**
-     * Returns the sole supported Xiaomi variant.
-     *
-     * @return immutable single-element manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Returns the exact default Xiaomi manifest.
-     *
-     * @param variant requested variant
-     * @return immutable default manifest
-     * @throws ValidateException if the variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (!DEFAULT.equals(variant)) {
-            throw new ValidateException("Xiaomi Vendor variant is not supported");
-        }
-        return VARIANT;
     }
 
 }

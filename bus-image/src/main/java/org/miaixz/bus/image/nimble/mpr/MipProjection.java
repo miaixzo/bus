@@ -61,19 +61,6 @@ public enum MipProjection {
     }
 
     /**
-     * Validates the sources.
-     *
-     * @param sources the sources.
-     * @return the operation result.
-     */
-    private static List<PlanarImage> validateSources(List<PlanarImage> sources) {
-        if (Objects.requireNonNull(sources, "sources").isEmpty()) {
-            throw new IllegalArgumentException("sources cannot be empty");
-        }
-        return sources;
-    }
-
-    /**
      * Executes the apply operation.
      *
      * @param sources the sources.
@@ -86,6 +73,19 @@ public enum MipProjection {
             case MEAN -> ImageCV.meanStack(validateSources(sources));
             case MAX -> ImageCV.maxStack(validateSources(sources));
         };
+    }
+
+    /**
+     * Validates the sources.
+     *
+     * @param sources the sources.
+     * @return the operation result.
+     */
+    private static List<PlanarImage> validateSources(List<PlanarImage> sources) {
+        if (Objects.requireNonNull(sources, "sources").isEmpty()) {
+            throw new IllegalArgumentException("sources cannot be empty");
+        }
+        return sources;
     }
 
 }

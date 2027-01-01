@@ -59,6 +59,46 @@ public class EntityProvider extends BasicProvider {
     }
 
     /**
+     * Counts records by entity field conditions.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String countByCondition(ProviderContext context) {
+        return cacheSql(context, entity -> buildCountSelective(entity, null));
+    }
+
+    /**
+     * Deletes records in batch based on entity field conditions.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String delete(ProviderContext context) {
+        return cacheSql(context, entity -> "DELETE FROM " + entity.tableName() + buildWhereSelective(entity, null));
+    }
+
+    /**
+     * Deletes a record by its primary key.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String deleteByPrimaryKey(ProviderContext context) {
+        return cacheSql(context, BasicProvider::buildDeleteByPrimaryKey);
+    }
+
+    /**
+     * Checks if a record exists by its primary key.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String existsWithPrimaryKey(ProviderContext context) {
+        return cacheSql(context, BasicProvider::buildExistsByPrimaryKey);
+    }
+
+    /**
      * Saves an entity by inserting all its fields.
      *
      * @param context The provider context, containing method and interface information.
@@ -66,16 +106,6 @@ public class EntityProvider extends BasicProvider {
      */
     public static String insert(ProviderContext context) {
         return cacheSql(context, BasicProvider::buildInsertAll);
-    }
-
-    /**
-     * Upserts an entity (insert if not exists, update if exists).
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String insertUp(ProviderContext context) {
-        return cacheSqlDynamic(context, BasicProvider::buildInsertUp);
     }
 
     /**
@@ -89,6 +119,16 @@ public class EntityProvider extends BasicProvider {
     }
 
     /**
+     * Upserts an entity (insert if not exists, update if exists).
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String insertUp(ProviderContext context) {
+        return cacheSqlDynamic(context, BasicProvider::buildInsertUp);
+    }
+
+    /**
      * Upserts an entity with only non-null fields.
      *
      * @param context The provider context, containing method and interface information.
@@ -96,6 +136,74 @@ public class EntityProvider extends BasicProvider {
      */
     public static String insertUpSelective(ProviderContext context) {
         return cacheSqlDynamic(context, BasicProvider::buildInsertUpSelective);
+    }
+
+    /**
+     * Selects a single entity or a batch of entities based on entity field conditions. The number of results is defined
+     * by the method.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String select(ProviderContext context) {
+        return cacheSql(
+                context,
+                entity -> "SELECT " + entity.baseColumnAsPropertyList() + " FROM " + entity.tableName()
+                        + buildWhereSelective(entity, null));
+    }
+
+    /**
+     * Selects all entities.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String selectAll(ProviderContext context) {
+        return cacheSql(context, BasicProvider::buildSelectAll);
+    }
+
+    /**
+     * Selects an entity by its primary key.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String selectByPrimaryKey(ProviderContext context) {
+        return cacheSql(context, BasicProvider::buildSelectByPrimaryKey);
+    }
+
+    /**
+     * Counts the total number of records based on entity field conditions.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String selectCount(ProviderContext context) {
+        return cacheSql(context, BasicProvider::buildCount);
+    }
+
+    /**
+     * Selects a single entity based on entity field conditions.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     */
+    public static String selectOne(ProviderContext context) {
+        return cacheSql(
+                context,
+                entity -> "SELECT " + entity.baseColumnAsPropertyList() + " FROM " + entity.tableName()
+                        + buildWhereSelective(entity, null) + " LIMIT 1");
+    }
+
+    /**
+     * Marks a method as unavailable and throws an exception.
+     *
+     * @param context The provider context, containing method and interface information.
+     * @return The cache key.
+     * @throws UnsupportedOperationException if the method is not available.
+     */
+    public static String unsupported(ProviderContext context) {
+        throw new UnsupportedOperationException(context.getMapperMethod().getName() + " method not available");
     }
 
     /**
@@ -116,114 +224,6 @@ public class EntityProvider extends BasicProvider {
      */
     public static String updateByPrimaryKeySelective(ProviderContext context) {
         return cacheSql(context, BasicProvider::buildUpdateSelective);
-    }
-
-    /**
-     * Selects an entity by its primary key.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String selectByPrimaryKey(ProviderContext context) {
-        return cacheSql(context, BasicProvider::buildSelectByPrimaryKey);
-    }
-
-    /**
-     * Selects all entities.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String selectAll(ProviderContext context) {
-        return cacheSql(context, BasicProvider::buildSelectAll);
-    }
-
-    /**
-     * Selects a single entity or a batch of entities based on entity field conditions. The number of results is defined
-     * by the method.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String select(ProviderContext context) {
-        return cacheSql(
-                context,
-                entity -> "SELECT " + entity.baseColumnAsPropertyList() + " FROM " + entity.tableName()
-                        + buildWhereSelective(entity, null));
-    }
-
-    /**
-     * Selects a single entity based on entity field conditions.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String selectOne(ProviderContext context) {
-        return cacheSql(
-                context,
-                entity -> "SELECT " + entity.baseColumnAsPropertyList() + " FROM " + entity.tableName()
-                        + buildWhereSelective(entity, null) + " LIMIT 1");
-    }
-
-    /**
-     * Deletes a record by its primary key.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String deleteByPrimaryKey(ProviderContext context) {
-        return cacheSql(context, BasicProvider::buildDeleteByPrimaryKey);
-    }
-
-    /**
-     * Deletes records in batch based on entity field conditions.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String delete(ProviderContext context) {
-        return cacheSql(context, entity -> "DELETE FROM " + entity.tableName() + buildWhereSelective(entity, null));
-    }
-
-    /**
-     * Counts the total number of records based on entity field conditions.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String selectCount(ProviderContext context) {
-        return cacheSql(context, BasicProvider::buildCount);
-    }
-
-    /**
-     * Counts records by entity field conditions.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String countByCondition(ProviderContext context) {
-        return cacheSql(context, entity -> buildCountSelective(entity, null));
-    }
-
-    /**
-     * Checks if a record exists by its primary key.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     */
-    public static String existsWithPrimaryKey(ProviderContext context) {
-        return cacheSql(context, BasicProvider::buildExistsByPrimaryKey);
-    }
-
-    /**
-     * Marks a method as unavailable and throws an exception.
-     *
-     * @param context The provider context, containing method and interface information.
-     * @return The cache key.
-     * @throws UnsupportedOperationException if the method is not available.
-     */
-    public static String unsupported(ProviderContext context) {
-        throw new UnsupportedOperationException(context.getMapperMethod().getName() + " method not available");
     }
 
 }

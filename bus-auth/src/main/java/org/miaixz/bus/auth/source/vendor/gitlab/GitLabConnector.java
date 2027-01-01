@@ -42,16 +42,6 @@ public class GitLabConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable GitLab platform key.
-     *
-     * @return stable GitLab platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return GitLabManifest.ID;
-    }
-
-    /**
      * Binds the GitLab manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -68,6 +58,16 @@ public class GitLabConnector implements VendorConnector {
                         VendorRegistry.adapter(GitLabManifest.class, GitLabSourceAdapter::new, GitLabManifest.DEFAULT),
                         VendorRegistry
                                 .adapter(GitLabManifest.class, GitLabRealmAdapter::new, GitLabManifest.ENTERPRISE)));
+    }
+
+    /**
+     * Returns the stable GitLab platform key.
+     *
+     * @return stable GitLab platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return GitLabManifest.ID;
     }
 
 }

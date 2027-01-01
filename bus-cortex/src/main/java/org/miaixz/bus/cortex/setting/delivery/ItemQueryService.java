@@ -59,30 +59,37 @@ public final class ItemQueryService implements Curator {
      * Formal release authority.
      */
     private final ReleaseStore releases;
+
     /**
      * Immutable published snapshots.
      */
     private final RevisionStore revisions;
+
     /**
      * Protected content handling.
      */
     private final ItemEditor editor;
+
     /**
      * Sole definition parser/renderer.
      */
     private final ItemCodec codec;
+
     /**
      * Current-process gray selector.
      */
     private final GrayRuleMatcher matcher;
+
     /**
      * Durable subscription evidence.
      */
     private final WatchStore watches;
+
     /**
      * Notification transport, not a publication authority.
      */
     private final WatchManager transport;
+
     /**
      * Invocation and current process data, independent of authentication.
      */
@@ -113,28 +120,6 @@ public final class ItemQueryService implements Curator {
     }
 
     /**
-     * Reads exact published content.
-     *
-     * @param query application-qualified request
-     * @return encoded content or genuinely absent
-     */
-    @Override
-    public String get(ItemQuery query) {
-        return get(provider.current(), query);
-    }
-
-    /**
-     * Reads published content for explicit operation coordinates without requiring an ambient login context.
-     *
-     * @param context operation coordinates
-     * @param query   application-qualified request
-     * @return encoded published content, or null when absent
-     */
-    public String get(SettingProvider.Context context, ItemQuery query) {
-        return read(context, List.of(query), null).get(key(query));
-    }
-
-    /**
      * Groups lookups by selected formal release and loads each exact snapshot set once.
      *
      * @param queries application-qualified requests
@@ -143,6 +128,17 @@ public final class ItemQueryService implements Curator {
     @Override
     public Map<String, String> batchGet(List<ItemQuery> queries) {
         return read(provider.current(), queries, null);
+    }
+
+    /**
+     * Reads exact published content.
+     *
+     * @param query application-qualified request
+     * @return encoded content or genuinely absent
+     */
+    @Override
+    public String get(ItemQuery query) {
+        return get(provider.current(), query);
     }
 
     /**
@@ -156,6 +152,22 @@ public final class ItemQueryService implements Curator {
     public String getOrDefault(ItemQuery query, String fallback) {
         String value = get(query);
         return value == null ? fallback : value;
+    }
+
+    /**
+     * Removes only an tenant-qualified exact subscription.
+     *
+     * @param watch_id transport identity
+     */
+    @Override
+    public void unwatch(String watch_id) {
+        SettingProvider.Context context = provider.current();
+        var entry = transport.entries().get(watch_id);
+        if (entry != null && !context.tenant().equals(entry.getTenant_id()))
+            throw new IllegalArgumentException("Watch tenant mismatch");
+        if (watches.find(context.tenant(), watch_id) != null)
+            watches.delete(context.tenant(), watch_id);
+        transport.remove(watch_id);
     }
 
     /**
@@ -207,19 +219,84 @@ public final class ItemQueryService implements Curator {
     }
 
     /**
-     * Removes only an tenant-qualified exact subscription.
+     * Reads published content for explicit operation coordinates without requiring an ambient login context.
      *
-     * @param watch_id transport identity
+     * @param context operation coordinates
+     * @param query   application-qualified request
+     * @return encoded published content, or null when absent
      */
-    @Override
-    public void unwatch(String watch_id) {
-        SettingProvider.Context context = provider.current();
-        var entry = transport.entries().get(watch_id);
-        if (entry != null && !context.tenant().equals(entry.getTenant_id()))
-            throw new IllegalArgumentException("Watch tenant mismatch");
-        if (watches.find(context.tenant(), watch_id) != null)
-            watches.delete(context.tenant(), watch_id);
-        transport.remove(watch_id);
+    public String get(SettingProvider.Context context, ItemQuery query) {
+        return read(context, List.of(query), null).get(key(query));
+    }
+
+    /**
+     * Resolves an exact source ID or application-local alias against the verified published graph.
+     *
+     * @param state verified graph and immutable snapshots
+     * @param query application-qualified source request
+     * @return exact published usage or absent
+     */
+    private ReleaseCodec.Binding binding(Loaded state, ItemQuery query) {
+        ReleaseCodec.Binding binding = null;
+        for (ReleaseCodec.Binding candidate : state.document().applications()
+                .getOrDefault(query.getApp_id(), List.of())) {
+            Revision snapshot = state.snapshots().get(candidate.source());
+            String alias = candidate.options().alias().isEmpty() ? snapshot.getCode() : candidate.options().alias();
+            if (query.getId() != null ? query.getId().equals(snapshot.getItem_id())
+                    : Objects.equals(query.getCode(), alias)) {
+                if (binding != null)
+                    throw new IllegalArgumentException("Ambiguous published source; use an alias");
+                binding = candidate;
+            }
+        }
+        return binding;
+    }
+
+    /**
+     * Reads current process coordinates for selection and subscription evidence. This checks data scope and the current
+     * heartbeat lease; the host authenticates the caller and authorizes access to the process. The provider must not
+     * return retired sessions as active process data.
+     *
+     * @param context invocation coordinates
+     * @param app     requested application
+     * @return current process, or null for a process-free read
+     */
+    private Instance instance(SettingProvider.Context context, String app) {
+        Instance value = provider.instance(context, app);
+        if (value != null && (!context.tenant().equals(value.getTenant_id()) || !app.equals(value.getApp_id())
+                || value.getId() == null || value.getId().isBlank() || !value.isOnline(System.currentTimeMillis())))
+            throw new IllegalStateException("Current process coordinates mismatch");
+        return value;
+    }
+
+    /**
+     * Uses existing application-qualified identity encoding.
+     *
+     * @param query exact request
+     * @return qualified key
+     */
+    private String key(ItemQuery query) {
+        return SettingGenerator.INSTANCE.key(SettingSpec.export(query));
+    }
+
+    /**
+     * Loads/verifies the exact complete immutable graph once.
+     *
+     * @param context operation coordinates
+     * @param release selected formal record
+     * @return invocation-local source set
+     */
+    private Loaded load(SettingProvider.Context context, Release release) {
+        if (!context.tenant().equals(release.getTenant_id()) || !ReleaseStore.isServable(release.getStatus()))
+            throw new IllegalStateException("Release not servable");
+        ReleaseCodec.Document document = ReleaseCodec.decode(release);
+        Set<String> ids = new TreeSet<>();
+        document.applications().values().forEach(list -> list.forEach(b -> ids.add(b.source())));
+        Map<String, Revision> snapshots = new TreeMap<>();
+        for (Revision revision : revisions.findAll(context.tenant(), ids))
+            if (snapshots.put(revision.getId(), revision) != null)
+                throw new IllegalStateException("Duplicate published snapshot");
+        return new Loaded(ReleaseCodec.verify(release, snapshots), Map.copyOf(snapshots), new HashMap<>());
     }
 
     /**
@@ -283,23 +360,6 @@ public final class ItemQueryService implements Curator {
     }
 
     /**
-     * Reads current process coordinates for selection and subscription evidence. This checks data scope and the current
-     * heartbeat lease; the host authenticates the caller and authorizes access to the process. The provider must not
-     * return retired sessions as active process data.
-     *
-     * @param context invocation coordinates
-     * @param app     requested application
-     * @return current process, or null for a process-free read
-     */
-    private Instance instance(SettingProvider.Context context, String app) {
-        Instance value = provider.instance(context, app);
-        if (value != null && (!context.tenant().equals(value.getTenant_id()) || !app.equals(value.getApp_id())
-                || value.getId() == null || value.getId().isBlank() || !value.isOnline(System.currentTimeMillis())))
-            throw new IllegalStateException("Current process coordinates mismatch");
-        return value;
-    }
-
-    /**
      * Selects the same published track for reads and subscription identity resolution.
      *
      * @param stable   current stable release or absent
@@ -319,49 +379,6 @@ public final class ItemQueryService implements Curator {
     }
 
     /**
-     * Resolves an exact source ID or application-local alias against the verified published graph.
-     *
-     * @param state verified graph and immutable snapshots
-     * @param query application-qualified source request
-     * @return exact published usage or absent
-     */
-    private ReleaseCodec.Binding binding(Loaded state, ItemQuery query) {
-        ReleaseCodec.Binding binding = null;
-        for (ReleaseCodec.Binding candidate : state.document().applications()
-                .getOrDefault(query.getApp_id(), List.of())) {
-            Revision snapshot = state.snapshots().get(candidate.source());
-            String alias = candidate.options().alias().isEmpty() ? snapshot.getCode() : candidate.options().alias();
-            if (query.getId() != null ? query.getId().equals(snapshot.getItem_id())
-                    : Objects.equals(query.getCode(), alias)) {
-                if (binding != null)
-                    throw new IllegalArgumentException("Ambiguous published source; use an alias");
-                binding = candidate;
-            }
-        }
-        return binding;
-    }
-
-    /**
-     * Loads/verifies the exact complete immutable graph once.
-     *
-     * @param context operation coordinates
-     * @param release selected formal record
-     * @return invocation-local source set
-     */
-    private Loaded load(SettingProvider.Context context, Release release) {
-        if (!context.tenant().equals(release.getTenant_id()) || !ReleaseStore.isServable(release.getStatus()))
-            throw new IllegalStateException("Release not servable");
-        ReleaseCodec.Document document = ReleaseCodec.decode(release);
-        Set<String> ids = new TreeSet<>();
-        document.applications().values().forEach(list -> list.forEach(b -> ids.add(b.source())));
-        Map<String, Revision> snapshots = new TreeMap<>();
-        for (Revision revision : revisions.findAll(context.tenant(), ids))
-            if (snapshots.put(revision.getId(), revision) != null)
-                throw new IllegalStateException("Duplicate published snapshot");
-        return new Loaded(ReleaseCodec.verify(release, snapshots), Map.copyOf(snapshots), new HashMap<>());
-    }
-
-    /**
      * Rejects management/foreign request coordinates before any lookup.
      *
      * @param context operation coordinates
@@ -376,22 +393,11 @@ public final class ItemQueryService implements Curator {
     }
 
     /**
-     * Uses existing application-qualified identity encoding.
-     *
-     * @param query exact request
-     * @return qualified key
-     */
-    private String key(ItemQuery query) {
-        return SettingGenerator.INSTANCE.key(SettingSpec.export(query));
-    }
-
-    /**
      * Invocation-local parsed formal state; never cached globally.
      *
      * @param document    verified graph
      * @param snapshots   exact snapshots
      * @param definitions parsed protected definitions
-     * @author Kimi Liu
      */
     private record Loaded(ReleaseCodec.Document document, Map<String, Revision> snapshots,
             Map<String, ItemCodec.Document> definitions) {

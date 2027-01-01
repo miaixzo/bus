@@ -83,43 +83,14 @@ public class MergeRequestVersion implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the head commit sha.
-     *
-     * @return the result
-     */
-
-    public String getHeadCommitSha() {
-        return headCommitSha;
-    }
-
-    /**
-     * Sets the head commit sha.
-     *
-     * @param headCommitSha the head commit sha value
-     */
-
-    public void setHeadCommitSha(String headCommitSha) {
-        this.headCommitSha = headCommitSha;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -133,36 +104,6 @@ public class MergeRequestVersion implements Serializable {
     }
 
     /**
-     * Sets the base commit sha.
-     *
-     * @param baseCommitSha the base commit sha value
-     */
-
-    public void setBaseCommitSha(String baseCommitSha) {
-        this.baseCommitSha = baseCommitSha;
-    }
-
-    /**
-     * Returns the start commit sha.
-     *
-     * @return the result
-     */
-
-    public String getStartCommitSha() {
-        return startCommitSha;
-    }
-
-    /**
-     * Sets the start commit sha.
-     *
-     * @param startCommitSha the start commit sha value
-     */
-
-    public void setStartCommitSha(String startCommitSha) {
-        this.startCommitSha = startCommitSha;
-    }
-
-    /**
      * Returns the created at.
      *
      * @return the result
@@ -173,13 +114,23 @@ public class MergeRequestVersion implements Serializable {
     }
 
     /**
-     * Sets the created at.
+     * Returns the head commit sha.
      *
-     * @param createdAt the created at value
+     * @return the result
      */
 
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
+    public String getHeadCommitSha() {
+        return headCommitSha;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -193,13 +144,23 @@ public class MergeRequestVersion implements Serializable {
     }
 
     /**
-     * Sets the merge request id.
+     * Returns the real size.
      *
-     * @param mergeRequestId the merge request id value
+     * @return the result
      */
 
-    public void setMergeRequestId(Long mergeRequestId) {
-        this.mergeRequestId = mergeRequestId;
+    public String getRealSize() {
+        return realSize;
+    }
+
+    /**
+     * Returns the start commit sha.
+     *
+     * @return the result
+     */
+
+    public String getStartCommitSha() {
+        return startCommitSha;
     }
 
     /**
@@ -213,23 +174,53 @@ public class MergeRequestVersion implements Serializable {
     }
 
     /**
-     * Sets the state.
+     * Sets the base commit sha.
      *
-     * @param state the state value
+     * @param baseCommitSha the base commit sha value
      */
 
-    public void setState(String state) {
-        this.state = state;
+    public void setBaseCommitSha(String baseCommitSha) {
+        this.baseCommitSha = baseCommitSha;
     }
 
     /**
-     * Returns the real size.
+     * Sets the created at.
      *
-     * @return the result
+     * @param createdAt the created at value
      */
 
-    public String getRealSize() {
-        return realSize;
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the head commit sha.
+     *
+     * @param headCommitSha the head commit sha value
+     */
+
+    public void setHeadCommitSha(String headCommitSha) {
+        this.headCommitSha = headCommitSha;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the merge request id.
+     *
+     * @param mergeRequestId the merge request id value
+     */
+
+    public void setMergeRequestId(Long mergeRequestId) {
+        this.mergeRequestId = mergeRequestId;
     }
 
     /**
@@ -243,14 +234,23 @@ public class MergeRequestVersion implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the start commit sha.
      *
-     * @return the result
+     * @param startCommitSha the start commit sha value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setStartCommitSha(String startCommitSha) {
+        this.startCommitSha = startCommitSha;
+    }
+
+    /**
+     * Sets the state.
+     *
+     * @param state the state value
+     */
+
+    public void setState(String state) {
+        this.state = state;
     }
 
 }

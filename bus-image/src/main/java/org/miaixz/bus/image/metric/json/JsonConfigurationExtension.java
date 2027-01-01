@@ -24,7 +24,7 @@ import org.miaixz.bus.image.Device;
 import org.miaixz.bus.image.metric.net.ApplicationEntity;
 
 /**
- * Represents the JsonConfigurationExtension type.
+ * Hooks for writing and loading additional device or application-entity settings in JSON configurations.
  *
  * @author Kimi Liu
  */
@@ -49,6 +49,38 @@ public class JsonConfigurationExtension {
      */
     public JsonConfiguration getJsonConfiguration() {
         return config;
+    }
+
+    /**
+     * Loads the application entity extension.
+     *
+     * @param device the device.
+     * @param ae     the ae.
+     * @param reader the reader.
+     * @param config the config.
+     * @return true if the condition is met; otherwise false.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    public boolean loadApplicationEntityExtension(
+            Device device,
+            ApplicationEntity ae,
+            JSONReader reader,
+            ConfigurationDelegate config) throws InternalException {
+        return false;
+    }
+
+    /**
+     * Loads the device extension.
+     *
+     * @param device the device.
+     * @param reader the reader.
+     * @param config the config.
+     * @return true if the condition is met; otherwise false.
+     * @throws InternalException if the operation cannot be completed.
+     */
+    public boolean loadDeviceExtension(Device device, JSONReader reader, ConfigurationDelegate config)
+            throws InternalException {
+        return false;
     }
 
     /**
@@ -78,38 +110,6 @@ public class JsonConfigurationExtension {
      * @param writer the writer.
      */
     protected void storeTo(ApplicationEntity ae, JSONWriter writer) {
-    }
-
-    /**
-     * Loads the device extension.
-     *
-     * @param device the device.
-     * @param reader the reader.
-     * @param config the config.
-     * @return true if the condition is met; otherwise false.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    public boolean loadDeviceExtension(Device device, JSONReader reader, ConfigurationDelegate config)
-            throws InternalException {
-        return false;
-    }
-
-    /**
-     * Loads the application entity extension.
-     *
-     * @param device the device.
-     * @param ae     the ae.
-     * @param reader the reader.
-     * @param config the config.
-     * @return true if the condition is met; otherwise false.
-     * @throws InternalException if the operation cannot be completed.
-     */
-    public boolean loadApplicationEntityExtension(
-            Device device,
-            ApplicationEntity ae,
-            JSONReader reader,
-            ConfigurationDelegate config) throws InternalException {
-        return false;
     }
 
 }

@@ -72,25 +72,12 @@ public class DnsEndpoint {
     }
 
     /**
-     * Creates a UDP endpoint.
+     * Returns the endpoint host and port authority.
      *
-     * @param host bind host
-     * @param port bind port
-     * @return UDP endpoint
+     * @return endpoint authority in {@code host:port} form
      */
-    public static DnsEndpoint udp(final String host, final int port) {
-        return new DnsEndpoint(DnsTransport.UDP, host, port);
-    }
-
-    /**
-     * Creates a TCP endpoint.
-     *
-     * @param host bind host
-     * @param port bind port
-     * @return TCP endpoint
-     */
-    public static DnsEndpoint tcp(final String host, final int port) {
-        return new DnsEndpoint(DnsTransport.TCP, host, port);
+    public String authority() {
+        return host + Symbol.COLON + port;
     }
 
     /**
@@ -127,12 +114,16 @@ public class DnsEndpoint {
     }
 
     /**
-     * Returns the listener transport.
+     * Creates a Fabric address for this endpoint with the supplied protocol.
      *
-     * @return DNS listener transport
+     * @param protocol Fabric protocol
+     * @return Fabric address
      */
-    public DnsTransport transport() {
-        return transport;
+    public Address fabricAddress(final Protocol protocol) {
+        if (protocol == null) {
+            throw new ValidateException("DNS endpoint fabric protocol must not be null");
+        }
+        return new Address(protocol.name, host, port, Symbol.SLASH);
     }
 
     /**
@@ -163,25 +154,34 @@ public class DnsEndpoint {
     }
 
     /**
-     * Returns the endpoint host and port authority.
+     * Creates a TCP endpoint.
      *
-     * @return endpoint authority in {@code host:port} form
+     * @param host bind host
+     * @param port bind port
+     * @return TCP endpoint
      */
-    public String authority() {
-        return host + Symbol.COLON + port;
+    public static DnsEndpoint tcp(final String host, final int port) {
+        return new DnsEndpoint(DnsTransport.TCP, host, port);
     }
 
     /**
-     * Creates a Fabric address for this endpoint with the supplied protocol.
+     * Returns the listener transport.
      *
-     * @param protocol Fabric protocol
-     * @return Fabric address
+     * @return DNS listener transport
      */
-    public Address fabricAddress(final Protocol protocol) {
-        if (protocol == null) {
-            throw new ValidateException("DNS endpoint fabric protocol must not be null");
-        }
-        return new Address(protocol.name, host, port, Symbol.SLASH);
+    public DnsTransport transport() {
+        return transport;
+    }
+
+    /**
+     * Creates a UDP endpoint.
+     *
+     * @param host bind host
+     * @param port bind port
+     * @return UDP endpoint
+     */
+    public static DnsEndpoint udp(final String host, final int port) {
+        return new DnsEndpoint(DnsTransport.UDP, host, port);
     }
 
 }

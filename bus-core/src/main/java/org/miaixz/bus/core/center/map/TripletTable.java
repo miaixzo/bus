@@ -106,120 +106,54 @@ public class TripletTable<L, M, R> implements Iterable<Triplet<L, M, R>>, Serial
     }
 
     /**
-     * Retrieves the left value associated with the first occurrence of the specified middle value.
+     * Returns an iterator over elements of type T.
      *
-     * @param mValue The middle value to search for.
-     * @return The left value, or {@code null} if the middle value is not found.
+     * @return an Iterator
      */
-    public L getLeftByMiddle(final M mValue) {
-        final int index = this.middles.indexOf(mValue);
-        if (index > -1) {
-            return this.lefts.get(index);
-        }
-        return null;
+    @Override
+    public Iterator<Triplet<L, M, R>> iterator() {
+        final int size = this.size();
+        return new Iterator<>() {
+
+            /**
+             * Index of the most recently returned triplet, initially before the first entry.
+             */
+            private int index = -1;
+
+            /**
+             * Returns true if the iteration has more elements.
+             *
+             * @return true if the iteration has more elements
+             */
+            @Override
+            public boolean hasNext() {
+                return index + 1 < size;
+            }
+
+            /**
+             * Returns the next element in the iteration.
+             *
+             * @return the next element
+             */
+            @Override
+            public Triplet<L, M, R> next() {
+                index++;
+                return new Triplet<>(getLeft(index), getMiddle(index), getRight(index));
+            }
+
+        };
     }
 
     /**
-     * Retrieves the left value associated with the first occurrence of the specified right value.
+     * Clears all entries from the table.
      *
-     * @param rValue The right value to search for.
-     * @return The left value, or {@code null} if the right value is not found.
+     * @return This {@code TripleTable} instance for method chaining.
      */
-    public L getLeftByRight(final R rValue) {
-        final int index = this.rights.indexOf(rValue);
-        if (index > -1) {
-            return this.lefts.get(index);
-        }
-        return null;
-    }
-
-    /**
-     * Retrieves the middle value associated with the first occurrence of the specified left value.
-     *
-     * @param lValue The left value to search for.
-     * @return The middle value, or {@code null} if the left value is not found.
-     */
-    public M getMiddleByLeft(final L lValue) {
-        final int index = this.lefts.indexOf(lValue);
-        if (index > -1) {
-            return this.middles.get(index);
-        }
-        return null;
-    }
-
-    /**
-     * Retrieves the middle value associated with the first occurrence of the specified right value.
-     *
-     * @param rValue The right value to search for.
-     * @return The middle value, or {@code null} if the right value is not found.
-     */
-    public M getMiddleByRight(final R rValue) {
-        final int index = this.rights.indexOf(rValue);
-        if (index > -1) {
-            return this.middles.get(index);
-        }
-        return null;
-    }
-
-    /**
-     * Retrieves the left value at the specified index.
-     *
-     * @param index The index of the triplet.
-     * @return The left value at the given index.
-     * @throws IndexOutOfBoundsException if the index is out of range ({@code index < 0 || index >= size()}).
-     */
-    public L getLeft(final int index) {
-        return this.lefts.get(index);
-    }
-
-    /**
-     * Retrieves the middle value at the specified index.
-     *
-     * @param index The index of the triplet.
-     * @return The middle value at the given index.
-     * @throws IndexOutOfBoundsException if the index is out of range ({@code index < 0 || index >= size()}).
-     */
-    public M getMiddle(final int index) {
-        return this.middles.get(index);
-    }
-
-    /**
-     * Retrieves the right value at the specified index.
-     *
-     * @param index The index of the triplet.
-     * @return The right value at the given index.
-     * @throws IndexOutOfBoundsException if the index is out of range ({@code index < 0 || index >= size()}).
-     */
-    public R getRight(final int index) {
-        return this.rights.get(index);
-    }
-
-    /**
-     * Retrieves the right value associated with the first occurrence of the specified left value.
-     *
-     * @param lValue The left value to search for.
-     * @return The right value, or {@code null} if the left value is not found.
-     */
-    public R getRightByLeft(final L lValue) {
-        final int index = this.lefts.indexOf(lValue);
-        if (index > -1) {
-            return this.rights.get(index);
-        }
-        return null;
-    }
-
-    /**
-     * Retrieves the right value associated with the first occurrence of the specified middle value.
-     *
-     * @param mValue The middle value to search for.
-     * @return The right value, or {@code null} if the middle value is not found.
-     */
-    public R getRightByMiddle(final M mValue) {
-        final int index = this.middles.indexOf(mValue);
-        if (index > -1) {
-            return this.rights.get(index);
-        }
-        return null;
+    public TripletTable<L, M, R> clear() {
+        this.lefts.clear();
+        this.middles.clear();
+        this.rights.clear();
+        return this;
     }
 
     /**
@@ -250,36 +184,6 @@ public class TripletTable<L, M, R> implements Iterable<Triplet<L, M, R>>, Serial
      */
     public boolean containRight(final R right) {
         return this.rights.contains(right);
-    }
-
-    /**
-     * Retrieves the index of the first occurrence of the specified left value.
-     *
-     * @param left The left value to search for.
-     * @return The index of the first occurrence of the left value, or -1 if not found.
-     */
-    public int indexOfLeft(final L left) {
-        return this.lefts.indexOf(left);
-    }
-
-    /**
-     * Retrieves the index of the first occurrence of the specified middle value.
-     *
-     * @param middle The middle value to search for.
-     * @return The index of the first occurrence of the middle value, or -1 if not found.
-     */
-    public int indexOfMiddle(final M middle) {
-        return this.middles.indexOf(middle);
-    }
-
-    /**
-     * Retrieves the index of the first occurrence of the specified right value.
-     *
-     * @param right The right value to search for.
-     * @return The index of the first occurrence of the right value, or -1 if not found.
-     */
-    public int indexOfRight(final R right) {
-        return this.rights.indexOf(right);
     }
 
     /**
@@ -328,12 +232,90 @@ public class TripletTable<L, M, R> implements Iterable<Triplet<L, M, R>>, Serial
     }
 
     /**
+     * Retrieves the left value at the specified index.
+     *
+     * @param index The index of the triplet.
+     * @return The left value at the given index.
+     * @throws IndexOutOfBoundsException if the index is out of range ({@code index < 0 || index >= size()}).
+     */
+    public L getLeft(final int index) {
+        return this.lefts.get(index);
+    }
+
+    /**
+     * Retrieves the left value associated with the first occurrence of the specified middle value.
+     *
+     * @param mValue The middle value to search for.
+     * @return The left value, or {@code null} if the middle value is not found.
+     */
+    public L getLeftByMiddle(final M mValue) {
+        final int index = this.middles.indexOf(mValue);
+        if (index > -1) {
+            return this.lefts.get(index);
+        }
+        return null;
+    }
+
+    /**
+     * Retrieves the left value associated with the first occurrence of the specified right value.
+     *
+     * @param rValue The right value to search for.
+     * @return The left value, or {@code null} if the right value is not found.
+     */
+    public L getLeftByRight(final R rValue) {
+        final int index = this.rights.indexOf(rValue);
+        if (index > -1) {
+            return this.lefts.get(index);
+        }
+        return null;
+    }
+
+    /**
      * Returns an unmodifiable list of all left values in the table.
      *
      * @return An unmodifiable {@link List} of left values.
      */
     public List<L> getLefts() {
         return ListKit.view(this.lefts);
+    }
+
+    /**
+     * Retrieves the middle value at the specified index.
+     *
+     * @param index The index of the triplet.
+     * @return The middle value at the given index.
+     * @throws IndexOutOfBoundsException if the index is out of range ({@code index < 0 || index >= size()}).
+     */
+    public M getMiddle(final int index) {
+        return this.middles.get(index);
+    }
+
+    /**
+     * Retrieves the middle value associated with the first occurrence of the specified left value.
+     *
+     * @param lValue The left value to search for.
+     * @return The middle value, or {@code null} if the left value is not found.
+     */
+    public M getMiddleByLeft(final L lValue) {
+        final int index = this.lefts.indexOf(lValue);
+        if (index > -1) {
+            return this.middles.get(index);
+        }
+        return null;
+    }
+
+    /**
+     * Retrieves the middle value associated with the first occurrence of the specified right value.
+     *
+     * @param rValue The right value to search for.
+     * @return The middle value, or {@code null} if the right value is not found.
+     */
+    public M getMiddleByRight(final R rValue) {
+        final int index = this.rights.indexOf(rValue);
+        if (index > -1) {
+            return this.middles.get(index);
+        }
+        return null;
     }
 
     /**
@@ -346,6 +328,45 @@ public class TripletTable<L, M, R> implements Iterable<Triplet<L, M, R>>, Serial
     }
 
     /**
+     * Retrieves the right value at the specified index.
+     *
+     * @param index The index of the triplet.
+     * @return The right value at the given index.
+     * @throws IndexOutOfBoundsException if the index is out of range ({@code index < 0 || index >= size()}).
+     */
+    public R getRight(final int index) {
+        return this.rights.get(index);
+    }
+
+    /**
+     * Retrieves the right value associated with the first occurrence of the specified left value.
+     *
+     * @param lValue The left value to search for.
+     * @return The right value, or {@code null} if the left value is not found.
+     */
+    public R getRightByLeft(final L lValue) {
+        final int index = this.lefts.indexOf(lValue);
+        if (index > -1) {
+            return this.rights.get(index);
+        }
+        return null;
+    }
+
+    /**
+     * Retrieves the right value associated with the first occurrence of the specified middle value.
+     *
+     * @param mValue The middle value to search for.
+     * @return The right value, or {@code null} if the middle value is not found.
+     */
+    public R getRightByMiddle(final M mValue) {
+        final int index = this.middles.indexOf(mValue);
+        if (index > -1) {
+            return this.rights.get(index);
+        }
+        return null;
+    }
+
+    /**
      * Returns an unmodifiable list of all right values in the table.
      *
      * @return An unmodifiable {@link List} of right values.
@@ -355,12 +376,33 @@ public class TripletTable<L, M, R> implements Iterable<Triplet<L, M, R>>, Serial
     }
 
     /**
-     * Returns the number of entries (triplets) in this table.
+     * Retrieves the index of the first occurrence of the specified left value.
      *
-     * @return The number of entries.
+     * @param left The left value to search for.
+     * @return The index of the first occurrence of the left value, or -1 if not found.
      */
-    public int size() {
-        return this.lefts.size();
+    public int indexOfLeft(final L left) {
+        return this.lefts.indexOf(left);
+    }
+
+    /**
+     * Retrieves the index of the first occurrence of the specified middle value.
+     *
+     * @param middle The middle value to search for.
+     * @return The index of the first occurrence of the middle value, or -1 if not found.
+     */
+    public int indexOfMiddle(final M middle) {
+        return this.middles.indexOf(middle);
+    }
+
+    /**
+     * Retrieves the index of the first occurrence of the specified right value.
+     *
+     * @param right The right value to search for.
+     * @return The index of the first occurrence of the right value, or -1 if not found.
+     */
+    public int indexOfRight(final R right) {
+        return this.rights.indexOf(right);
     }
 
     /**
@@ -375,6 +417,20 @@ public class TripletTable<L, M, R> implements Iterable<Triplet<L, M, R>>, Serial
         this.lefts.add(lValue);
         this.middles.add(mValue);
         this.rights.add(rValue);
+        return this;
+    }
+
+    /**
+     * Removes the entry (triplet) at the specified index from the table.
+     *
+     * @param index The index of the entry to remove.
+     * @return This {@code TripleTable} instance for method chaining.
+     * @throws IndexOutOfBoundsException if the index is out of range.
+     */
+    public TripletTable<L, M, R> remove(final int index) {
+        this.lefts.remove(index);
+        this.middles.remove(index);
+        this.rights.remove(index);
         return this;
     }
 
@@ -418,68 +474,12 @@ public class TripletTable<L, M, R> implements Iterable<Triplet<L, M, R>>, Serial
     }
 
     /**
-     * Clears all entries from the table.
+     * Returns the number of entries (triplets) in this table.
      *
-     * @return This {@code TripleTable} instance for method chaining.
+     * @return The number of entries.
      */
-    public TripletTable<L, M, R> clear() {
-        this.lefts.clear();
-        this.middles.clear();
-        this.rights.clear();
-        return this;
-    }
-
-    /**
-     * Removes the entry (triplet) at the specified index from the table.
-     *
-     * @param index The index of the entry to remove.
-     * @return This {@code TripleTable} instance for method chaining.
-     * @throws IndexOutOfBoundsException if the index is out of range.
-     */
-    public TripletTable<L, M, R> remove(final int index) {
-        this.lefts.remove(index);
-        this.middles.remove(index);
-        this.rights.remove(index);
-        return this;
-    }
-
-    /**
-     * Returns an iterator over elements of type T.
-     *
-     * @return an Iterator
-     */
-    @Override
-    public Iterator<Triplet<L, M, R>> iterator() {
-        final int size = this.size();
-        return new Iterator<>() {
-
-            /**
-             * Index of the most recently returned triplet, initially before the first entry.
-             */
-            private int index = -1;
-
-            /**
-             * Returns true if the iteration has more elements.
-             *
-             * @return true if the iteration has more elements
-             */
-            @Override
-            public boolean hasNext() {
-                return index + 1 < size;
-            }
-
-            /**
-             * Returns the next element in the iteration.
-             *
-             * @return the next element
-             */
-            @Override
-            public Triplet<L, M, R> next() {
-                index++;
-                return new Triplet<>(getLeft(index), getMiddle(index), getRight(index));
-            }
-
-        };
+    public int size() {
+        return this.lefts.size();
     }
 
 }

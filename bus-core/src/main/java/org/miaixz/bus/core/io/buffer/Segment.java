@@ -120,23 +120,26 @@ public class Segment {
     }
 
     /**
-     * Returns a new segment that shares the underlying byte array with this. Adjusting pos and limit are safe but
-     * writes are forbidden. This also marks the current segment as shared, which prevents it from being cached.
+     * Compacts this segment by moving its data to the previous segment if possible. This operation is only allowed if
+     * the previous segment is owned and has enough space. If successful, this segment is released.
      *
-     * @return A new shared {@link Segment} instance.
+     * @throws IllegalStateException if this segment is the only segment in the list (i.e., {@code prev == this}).
      */
-    public Segment sharedCopy() {
-        shared = true;
-        return new Segment(data, pos, limit, true, false);
-    }
-
-    /**
-     * Returns a new segment that has its own private copy of the underlying byte array.
-     *
-     * @return A new unshared {@link Segment} instance with a copy of the data.
-     */
-    public Segment unsharedCopy() {
-        return new Segment(data.clone(), pos, limit, false, true);
+    public void compact() {
+        if (prev == this) {
+            throw new IllegalStateException();
+        }
+        if (!prev.owner) {
+            return;
+        }
+        int byteCount = limit - pos;
+        int availableByteCount = SIZE - prev.limit + (prev.shared ? 0 : prev.pos);
+        if (byteCount > availableByteCount) {
+            return;
+        }
+        writeTo(prev, byteCount);
+        pop();
+        SegmentAllocator.release(this);
     }
 
     /**
@@ -166,6 +169,17 @@ public class Segment {
         next.prev = segment;
         next = segment;
         return segment;
+    }
+
+    /**
+     * Returns a new segment that shares the underlying byte array with this. Adjusting pos and limit are safe but
+     * writes are forbidden. This also marks the current segment as shared, which prevents it from being cached.
+     *
+     * @return A new shared {@link Segment} instance.
+     */
+    public Segment sharedCopy() {
+        shared = true;
+        return new Segment(data, pos, limit, true, false);
     }
 
     /**
@@ -204,26 +218,12 @@ public class Segment {
     }
 
     /**
-     * Compacts this segment by moving its data to the previous segment if possible. This operation is only allowed if
-     * the previous segment is owned and has enough space. If successful, this segment is released.
+     * Returns a new segment that has its own private copy of the underlying byte array.
      *
-     * @throws IllegalStateException if this segment is the only segment in the list (i.e., {@code prev == this}).
+     * @return A new unshared {@link Segment} instance with a copy of the data.
      */
-    public void compact() {
-        if (prev == this) {
-            throw new IllegalStateException();
-        }
-        if (!prev.owner) {
-            return;
-        }
-        int byteCount = limit - pos;
-        int availableByteCount = SIZE - prev.limit + (prev.shared ? 0 : prev.pos);
-        if (byteCount > availableByteCount) {
-            return;
-        }
-        writeTo(prev, byteCount);
-        pop();
-        SegmentAllocator.release(this);
+    public Segment unsharedCopy() {
+        return new Segment(data.clone(), pos, limit, false, true);
     }
 
     /**

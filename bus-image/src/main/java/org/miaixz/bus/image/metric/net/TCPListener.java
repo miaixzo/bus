@@ -24,6 +24,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketAddress;
 import java.security.GeneralSecurityException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
@@ -34,11 +36,16 @@ import org.miaixz.bus.image.metric.Connection;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the TCPListener type.
+ * Accepts incoming TCP connections, optionally using TLS, and delegates sockets to a protocol handler.
  *
  * @author Kimi Liu
  */
 public class TCPListener implements Listener {
+
+    /**
+     * Maximum time in milliseconds to wait for the accepting thread after closing the server socket.
+     */
+    private static final long ACCEPT_EXIT_TIMEOUT_MS = 5000;
 
     /**
      * The conn value.
@@ -54,6 +61,12 @@ public class TCPListener implements Listener {
      * The ss value.
      */
     private final ServerSocket ss;
+
+    /**
+     * Held while accepting a connection. Closing waits for this lock because Linux may retain the listening port until
+     * the accepting thread has left the blocking socket call, even after the server socket has been closed.
+     */
+    private final ReentrantLock acceptLock = new ReentrantLock();
 
     /**
      * Creates a new instance.
@@ -90,6 +103,40 @@ public class TCPListener implements Listener {
     }
 
     /**
+     * Closes the server socket and waits up to five seconds for the accepting thread to leave the blocking socket call,
+     * allowing the listening port to be rebound. An interruption or timeout ends the wait; the caller's interrupt
+     * status is preserved.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void close() throws IOException {
+        try {
+            ss.close();
+        } catch (Throwable e) {
+            Logger.error(
+                    false,
+                    "Image",
+                    e,
+                    "TCP listener close failed: endpoint={}, exception={}",
+                    ss.getLocalSocketAddress(),
+                    e.getClass().getSimpleName());
+            // Ignore errors when closing server socket
+        }
+        awaitAcceptExited();
+    }
+
+    /**
+     * Gets the end point.
+     *
+     * @return the end point.
+     */
+    @Override
+    public SocketAddress getEndPoint() {
+        return ss.getLocalSocketAddress();
+    }
+
+    /**
      * Creates the tls server socket.
      *
      * @param conn the conn.
@@ -116,7 +163,7 @@ public class TCPListener implements Listener {
         try {
             while (!ss.isClosed()) {
                 Logger.debug(true, "Image", "Wait for connection on {}", sockAddr);
-                Socket s = ss.accept();
+                Socket s = accept();
                 ConnectionMonitor monitor = conn.getDevice() != null ? conn.getDevice().getConnectionMonitor() : null;
                 if (conn.isBlackListed(s.getInetAddress())) {
                     if (monitor != null)
@@ -165,33 +212,48 @@ public class TCPListener implements Listener {
     }
 
     /**
-     * Gets the end point.
+     * Accepts a connection while tracking whether the server socket is inside its blocking accept call.
      *
-     * @return the end point.
+     * @return the accepted socket
+     * @throws IOException if the socket is closed or accepting a connection fails
      */
-    @Override
-    public SocketAddress getEndPoint() {
-        return ss.getLocalSocketAddress();
+    private Socket accept() throws IOException {
+        acceptLock.lock();
+        try {
+            return ss.accept();
+        } finally {
+            acceptLock.unlock();
+        }
     }
 
     /**
-     * Executes the close operation.
-     *
-     * @throws IOException if the operation cannot be completed.
+     * Waits for any in-flight accept call to finish without allowing a pre-existing interrupt to skip the wait.
+     * Restores the interrupt flag if it was already set or the wait is interrupted.
      */
-    @Override
-    public void close() throws IOException {
+    private void awaitAcceptExited() {
+        boolean interrupted = Thread.interrupted();
         try {
-            ss.close();
-        } catch (Throwable e) {
-            Logger.error(
+            if (acceptLock.tryLock(ACCEPT_EXIT_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                acceptLock.unlock();
+            } else {
+                Logger.warn(
+                        false,
+                        "Image",
+                        "TCP Listener on {} did not leave accept() within {} ms after close",
+                        ss.getLocalSocketAddress(),
+                        ACCEPT_EXIT_TIMEOUT_MS);
+            }
+        } catch (InterruptedException e) {
+            interrupted = true;
+            Logger.warn(
                     false,
                     "Image",
-                    e,
-                    "TCP listener close failed: endpoint={}, exception={}",
-                    ss.getLocalSocketAddress(),
-                    e.getClass().getSimpleName());
-            // Ignore errors when closing server socket
+                    "Interrupted while waiting for TCP Listener on {} to leave accept()",
+                    ss.getLocalSocketAddress());
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 

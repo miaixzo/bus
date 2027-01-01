@@ -131,85 +131,33 @@ public record AuthnRequest(String id, String version, Instant issueInstant, Opti
     }
 
     /**
-     * Validates one XML NCName using the subset required for SAML IDs.
+     * Returns defensive copies of all ordered extension elements.
      *
-     * @param value candidate value
-     * @param label safe diagnostic label
-     * @return unchanged validated value
+     * @return immutable list of copied XML elements
      */
-    private static String ncName(final String value, final String label) {
-        final String actual = Assert.notBlank(value, label + " must not be blank");
-        if (!actual.matches("[A-Za-z_][A-Za-z0-9._-]*")) {
-            throw new ValidateException(label + " must be an XML NCName");
-        }
-        return actual;
+    @Override
+    public List<byte[]> extensions() {
+        return elements(extensions, "SAML AuthnRequest extension");
     }
 
     /**
-     * Normalizes an optional absolute URI.
+     * Returns a defensive copy of the optional Scoping element.
      *
-     * @param value optional URI
-     * @param label safe diagnostic label
-     * @return normalized optional URI
+     * @return optional copied Scoping bytes
      */
-    private static Optional<String> uri(final Optional<String> value, final String label) {
-        final Optional<String> normalized = text(value, label);
-        final String actual = normalized.getOrNull();
-        if (actual != null) {
-            try {
-                if (!new URI(actual).isAbsolute()) {
-                    throw new ValidateException(label + " must be absolute");
-                }
-            } catch (URISyntaxException exception) {
-                throw new ValidateException(label + " is not a valid URI", exception);
-            }
-        }
-        return normalized;
+    @Override
+    public Optional<byte[]> scoping() {
+        return copied(scoping);
     }
 
     /**
-     * Normalizes a schema-optional non-empty string.
+     * Returns a defensive copy of the optional XML Signature element.
      *
-     * @param value optional value
-     * @param label safe diagnostic label
-     * @return normalized optional value
+     * @return optional copied signature bytes
      */
-    private static Optional<String> text(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String actual = value.getOrNull();
-        if (actual != null) {
-            Assert.notEmpty(actual, label + " must not be empty");
-        }
-        return Optional.ofNullable(actual);
-    }
-
-    /**
-     * Normalizes an optional unsigned-short metadata index.
-     *
-     * @param value optional index
-     * @param label safe diagnostic label
-     * @return normalized optional index
-     */
-    private static Optional<Integer> index(final Optional<Integer> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final Integer actual = value.getOrNull();
-        if (actual != null && (actual < 0 || actual > 65_535)) {
-            throw new ValidateException(label + " must be an XML unsignedShort");
-        }
-        return Optional.ofNullable(actual);
-    }
-
-    /**
-     * Normalizes a generic optional container.
-     *
-     * @param value   optional container
-     * @param message null-container diagnostic
-     * @param <T>     contained value type
-     * @return normalized optional value
-     */
-    private static <T> Optional<T> optional(final Optional<T> value, final String message) {
-        Assert.notNull(value, message);
-        return Optional.ofNullable(value.getOrNull());
+    @Override
+    public Optional<byte[]> signature() {
+        return copied(signature);
     }
 
     /**
@@ -225,6 +173,17 @@ public record AuthnRequest(String id, String version, Instant issueInstant, Opti
         if (actual != null && actual.length == 0) {
             throw new ValidateException(label + " element must not be empty");
         }
+        return Optional.ofNullable(actual == null ? null : actual.clone());
+    }
+
+    /**
+     * Copies an already normalized optional byte sequence.
+     *
+     * @param value optional owned byte sequence
+     * @return optional defensive copy
+     */
+    private static Optional<byte[]> copied(final Optional<byte[]> value) {
+        final byte[] actual = value.getOrNull();
         return Optional.ofNullable(actual == null ? null : actual.clone());
     }
 
@@ -249,44 +208,85 @@ public record AuthnRequest(String id, String version, Instant issueInstant, Opti
     }
 
     /**
-     * Copies an already normalized optional byte sequence.
+     * Normalizes an optional unsigned-short metadata index.
      *
-     * @param value optional owned byte sequence
-     * @return optional defensive copy
+     * @param value optional index
+     * @param label safe diagnostic label
+     * @return normalized optional index
      */
-    private static Optional<byte[]> copied(final Optional<byte[]> value) {
-        final byte[] actual = value.getOrNull();
-        return Optional.ofNullable(actual == null ? null : actual.clone());
+    private static Optional<Integer> index(final Optional<Integer> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final Integer actual = value.getOrNull();
+        if (actual != null && (actual < 0 || actual > 65_535)) {
+            throw new ValidateException(label + " must be an XML unsignedShort");
+        }
+        return Optional.ofNullable(actual);
     }
 
     /**
-     * Returns a defensive copy of the optional XML Signature element.
+     * Validates one XML NCName using the subset required for SAML IDs.
      *
-     * @return optional copied signature bytes
+     * @param value candidate value
+     * @param label safe diagnostic label
+     * @return unchanged validated value
      */
-    @Override
-    public Optional<byte[]> signature() {
-        return copied(signature);
+    private static String ncName(final String value, final String label) {
+        final String actual = Assert.notBlank(value, label + " must not be blank");
+        if (!actual.matches("[A-Za-z_][A-Za-z0-9._-]*")) {
+            throw new ValidateException(label + " must be an XML NCName");
+        }
+        return actual;
     }
 
     /**
-     * Returns defensive copies of all ordered extension elements.
+     * Normalizes a generic optional container.
      *
-     * @return immutable list of copied XML elements
+     * @param value   optional container
+     * @param message null-container diagnostic
+     * @param <T>     contained value type
+     * @return normalized optional value
      */
-    @Override
-    public List<byte[]> extensions() {
-        return elements(extensions, "SAML AuthnRequest extension");
+    private static <T> Optional<T> optional(final Optional<T> value, final String message) {
+        Assert.notNull(value, message);
+        return Optional.ofNullable(value.getOrNull());
     }
 
     /**
-     * Returns a defensive copy of the optional Scoping element.
+     * Normalizes a schema-optional non-empty string.
      *
-     * @return optional copied Scoping bytes
+     * @param value optional value
+     * @param label safe diagnostic label
+     * @return normalized optional value
      */
-    @Override
-    public Optional<byte[]> scoping() {
-        return copied(scoping);
+    private static Optional<String> text(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String actual = value.getOrNull();
+        if (actual != null) {
+            Assert.notEmpty(actual, label + " must not be empty");
+        }
+        return Optional.ofNullable(actual);
+    }
+
+    /**
+     * Normalizes an optional absolute URI.
+     *
+     * @param value optional URI
+     * @param label safe diagnostic label
+     * @return normalized optional URI
+     */
+    private static Optional<String> uri(final Optional<String> value, final String label) {
+        final Optional<String> normalized = text(value, label);
+        final String actual = normalized.getOrNull();
+        if (actual != null) {
+            try {
+                if (!new URI(actual).isAbsolute()) {
+                    throw new ValidateException(label + " must be absolute");
+                }
+            } catch (URISyntaxException exception) {
+                throw new ValidateException(label + " is not a valid URI", exception);
+            }
+        }
+        return normalized;
     }
 
 }

@@ -144,14 +144,13 @@ public class WatchSubscription<T> {
     }
 
     /**
-     * Updates the watch access timestamps.
+     * Completes one pending delivery attempt and updates delivery diagnostics.
      *
-     * @param now      current timestamp
-     * @param expireMs expiry window in milliseconds
+     * @param now current timestamp
      */
-    public void touch(long now, long expireMs) {
-        this.lastAccess = now;
-        this.expiresAt = now + Math.max(expireMs, 0L);
+    public synchronized void completeDelivery(long now) {
+        releasePending();
+        lastDeliveredAt = now;
     }
 
     /**
@@ -162,6 +161,29 @@ public class WatchSubscription<T> {
      */
     public synchronized void enqueueDispatch(Runnable task, Executor executor) {
         dispatchTail = dispatchTail.handle((ignored, failure) -> null).thenRunAsync(task, executor);
+    }
+
+    /**
+     * Marks one event as dropped before listener delivery.
+     *
+     * @param now         current timestamp
+     * @param errorReason optional diagnostic reason
+     */
+    public synchronized void recordDrop(long now, String errorReason) {
+        droppedCount++;
+        lastDroppedAt = now;
+        if (errorReason != null && !errorReason.isBlank()) {
+            lastError = errorReason;
+        }
+    }
+
+    /**
+     * Releases one pending slot without marking the event as successfully delivered.
+     */
+    public synchronized void releasePending() {
+        if (pendingCount > 0) {
+            pendingCount--;
+        }
     }
 
     /**
@@ -182,36 +204,14 @@ public class WatchSubscription<T> {
     }
 
     /**
-     * Marks one event as dropped before listener delivery.
+     * Updates the watch access timestamps.
      *
-     * @param now         current timestamp
-     * @param errorReason optional diagnostic reason
+     * @param now      current timestamp
+     * @param expireMs expiry window in milliseconds
      */
-    public synchronized void recordDrop(long now, String errorReason) {
-        droppedCount++;
-        lastDroppedAt = now;
-        if (errorReason != null && !errorReason.isBlank()) {
-            lastError = errorReason;
-        }
-    }
-
-    /**
-     * Completes one pending delivery attempt and updates delivery diagnostics.
-     *
-     * @param now current timestamp
-     */
-    public synchronized void completeDelivery(long now) {
-        releasePending();
-        lastDeliveredAt = now;
-    }
-
-    /**
-     * Releases one pending slot without marking the event as successfully delivered.
-     */
-    public synchronized void releasePending() {
-        if (pendingCount > 0) {
-            pendingCount--;
-        }
+    public void touch(long now, long expireMs) {
+        this.lastAccess = now;
+        this.expiresAt = now + Math.max(expireMs, 0L);
     }
 
 }

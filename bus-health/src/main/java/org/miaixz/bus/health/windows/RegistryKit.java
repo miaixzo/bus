@@ -127,43 +127,6 @@ public class RegistryKit {
     }
 
     /**
-     * Converts a raw registry value object to a {@code long}.
-     * <p>
-     * Supports {@code Integer} and {@code String} (date) inputs. If the value is an {@code Integer} and appears to be a
-     * Unix timestamp (seconds) within the last 30 years, it is converted to milliseconds.
-     * </p>
-     *
-     * @param val The registry value object.
-     * @return The converted long value, or 0L if conversion fails or input is null.
-     */
-    private static long registryValueToLong(Object val) {
-        if (val == null) {
-            return 0L;
-        }
-
-        // Calculate reasonable timestamp bounds (current time to 30 years ago)
-        long currentTimeSecs = System.currentTimeMillis() / 1000L;
-        long minSaneTimestamp = currentTimeSecs - THIRTY_YEARS_IN_SECS;
-        if (val instanceof Integer) {
-            long value = Integer.toUnsignedLong((Integer) val);
-            if (value > minSaneTimestamp && value < currentTimeSecs) {
-                return value * 1000L;
-            }
-            return value;
-        } else if (val instanceof String) {
-            String dateStr = ((String) val).trim();
-            // Try yyyyMMdd first
-            long epoch = Parsing.parseDateToEpoch(dateStr, Fields.PURE_DATE);
-            if (epoch == 0) {
-                // If that fails, try MM/dd/yyyy
-                epoch = Parsing.parseDateToEpoch(dateStr, "MM/dd/yyyy");
-            }
-            return epoch;
-        }
-        return 0L;
-    }
-
-    /**
      * Retrieves a registry value as a {@code String}. (No extra access flags)
      * <p>
      * Currently supports converting Registry types REG_SZ (String), REG_DWORD (Integer), and REG_BINARY (byte[]) to
@@ -201,6 +164,43 @@ public class RegistryKit {
     public static String getStringValue(HKEY root, String path, String key, int accessFlag) {
         Object val = getRegistryValueOrNull(root, path, key, accessFlag);
         return registryValueToString(val);
+    }
+
+    /**
+     * Converts a raw registry value object to a {@code long}.
+     * <p>
+     * Supports {@code Integer} and {@code String} (date) inputs. If the value is an {@code Integer} and appears to be a
+     * Unix timestamp (seconds) within the last 30 years, it is converted to milliseconds.
+     * </p>
+     *
+     * @param val The registry value object.
+     * @return The converted long value, or 0L if conversion fails or input is null.
+     */
+    private static long registryValueToLong(Object val) {
+        if (val == null) {
+            return 0L;
+        }
+
+        // Calculate reasonable timestamp bounds (current time to 30 years ago)
+        long currentTimeSecs = System.currentTimeMillis() / 1000L;
+        long minSaneTimestamp = currentTimeSecs - THIRTY_YEARS_IN_SECS;
+        if (val instanceof Integer) {
+            long value = Integer.toUnsignedLong((Integer) val);
+            if (value > minSaneTimestamp && value < currentTimeSecs) {
+                return value * 1000L;
+            }
+            return value;
+        } else if (val instanceof String) {
+            String dateStr = ((String) val).trim();
+            // Try yyyyMMdd first
+            long epoch = Parsing.parseDateToEpoch(dateStr, Fields.PURE_DATE);
+            if (epoch == 0) {
+                // If that fails, try MM/dd/yyyy
+                epoch = Parsing.parseDateToEpoch(dateStr, "MM/dd/yyyy");
+            }
+            return epoch;
+        }
+        return 0L;
     }
 
     /**

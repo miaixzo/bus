@@ -21,6 +21,12 @@ package org.miaixz.bus.opencv.img_hash;
 
 /**
  * An image hash algorithm based on a Marr-Hildreth image representation.
+ * <p>
+ * Use create() to obtain a native algorithm instance, then the inherited compute() and compare() methods to generate or
+ * compare hashes. Hash parameters and comparison metrics are algorithm-specific; Algorithm registers the native binding
+ * handle for cleanup.
+ *
+ * @author Kimi Liu
  */
 public class MarrHildrethHash extends ImgHashBase {
 
@@ -42,6 +48,36 @@ public class MarrHildrethHash extends ImgHashBase {
      */
     public static MarrHildrethHash __fromPtr__(long addr) {
         return new MarrHildrethHash(addr);
+    }
+
+    /**
+     * Creates a native MarrHildrethHash image-hash algorithm.
+     *
+     * @param alpha int scale factor for marr wavelet (default=2)
+     * @param scale int level of scale factor (default = 1)
+     * @return a new {@code MarrHildrethHash} wrapper configured with the selected options
+     */
+    public static MarrHildrethHash create(float alpha, float scale) {
+        return MarrHildrethHash.__fromPtr__(create_0(alpha, scale));
+    }
+
+    /**
+     * Creates a native MarrHildrethHash image-hash algorithm.
+     *
+     * @param alpha int scale factor for marr wavelet (default=2)
+     * @return a new {@code MarrHildrethHash} wrapper configured with the selected options
+     */
+    public static MarrHildrethHash create(float alpha) {
+        return MarrHildrethHash.__fromPtr__(create_1(alpha));
+    }
+
+    /**
+     * Creates a native MarrHildrethHash image-hash algorithm.
+     *
+     * @return a new {@code MarrHildrethHash} wrapper configured with the selected options
+     */
+    public static MarrHildrethHash create() {
+        return MarrHildrethHash.__fromPtr__(create_2());
     }
 
     /**
@@ -71,61 +107,6 @@ public class MarrHildrethHash extends ImgHashBase {
     public void setKernelParam(float alpha, float scale) {
         setKernelParam_0(nativeObj, alpha, scale);
     }
-
-    /**
-     * Creates a configured MarrHildrethHash instance using the supplied options.
-     *
-     * @param alpha int scale factor for marr wavelet (default=2)
-     * @param scale int level of scale factor (default = 1)
-     * @return a new {@code MarrHildrethHash} wrapper configured with the selected options
-     */
-    public static MarrHildrethHash create(float alpha, float scale) {
-        return MarrHildrethHash.__fromPtr__(create_0(alpha, scale));
-    }
-
-    /**
-     * Creates a configured MarrHildrethHash instance using the supplied options.
-     *
-     * @param alpha int scale factor for marr wavelet (default=2)
-     * @return a new {@code MarrHildrethHash} wrapper configured with the selected options
-     */
-    public static MarrHildrethHash create(float alpha) {
-        return MarrHildrethHash.__fromPtr__(create_1(alpha));
-    }
-
-    /**
-     * Creates a configured MarrHildrethHash instance using the supplied options.
-     *
-     * @return a new {@code MarrHildrethHash} wrapper configured with the selected options
-     */
-    public static MarrHildrethHash create() {
-        return MarrHildrethHash.__fromPtr__(create_2());
-    }
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.MarrHildrethHash#getAlpha()}.
-     *
-     * @param nativeObj native binding handle of this {@code MarrHildrethHash} instance
-     * @return Marr-Hildreth kernel parameter alpha
-     */
-    private static native float getAlpha_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.MarrHildrethHash#getScale()}.
-     *
-     * @param nativeObj native binding handle of this {@code MarrHildrethHash} instance
-     * @return Marr-Hildreth kernel scale
-     */
-    private static native float getScale_0(long nativeObj);
-
-    /**
-     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.MarrHildrethHash#setKernelParam(float,float)}.
-     *
-     * @param nativeObj native binding handle of this {@code MarrHildrethHash} instance
-     * @param alpha     int scale factor for marr wavelet (default=2)
-     * @param scale     int level of scale factor (default = 1)
-     */
-    private static native void setKernelParam_0(long nativeObj, float alpha, float scale);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.img_hash.MarrHildrethHash#create(float,float)}.
@@ -158,5 +139,30 @@ public class MarrHildrethHash extends ImgHashBase {
      * @param nativeObj native binding handle of the matching algorithm type
      */
     private static native void delete(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.MarrHildrethHash#getAlpha()}.
+     *
+     * @param nativeObj native binding handle of this {@code MarrHildrethHash} instance
+     * @return Marr-Hildreth kernel parameter alpha
+     */
+    private static native float getAlpha_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.MarrHildrethHash#getScale()}.
+     *
+     * @param nativeObj native binding handle of this {@code MarrHildrethHash} instance
+     * @return Marr-Hildreth kernel scale
+     */
+    private static native float getScale_0(long nativeObj);
+
+    /**
+     * Native implementation of {@link org.miaixz.bus.opencv.img_hash.MarrHildrethHash#setKernelParam(float,float)}.
+     *
+     * @param nativeObj native binding handle of this {@code MarrHildrethHash} instance
+     * @param alpha     int scale factor for marr wavelet (default=2)
+     * @param scale     int level of scale factor (default = 1)
+     */
+    private static native void setKernelParam_0(long nativeObj, float alpha, float scale);
 
 }

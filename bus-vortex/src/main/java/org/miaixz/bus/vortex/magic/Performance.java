@@ -22,6 +22,7 @@ package org.miaixz.bus.vortex.magic;
 import java.util.List;
 
 import lombok.Builder;
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
@@ -39,7 +40,7 @@ import lombok.experimental.SuperBuilder;
  * <li>Streaming and download concurrency isolation</li>
  * <li>Connection pool sizing for HTTP clients</li>
  * <li>Cache size limits for MQ producers</li>
- * <li>Registry L2 cache configuration (Caffeine)</li>
+ * <li>Bounded cache and LLM client retention</li>
  * <li>Cluster synchronization configuration</li>
  * <li>Null-like request parameter sanitization</li>
  * </ul>
@@ -76,8 +77,8 @@ import lombok.experimental.SuperBuilder;
  * <li>outboundMaxLifeMinutes: 5 minutes</li>
  * <li>outboundEvictSeconds: 30 seconds</li>
  * <li>maxProducerCacheSize: 1000</li>
- * <li>registryL2CacheSize: 10,000 (assets)</li>
- * <li>registryL2CacheExpireMs: 300,000 (5 minutes)</li>
+ * <li>cacheSize: 10,000 entries</li>
+ * <li>cacheExpireMs: 300,000 (5 minutes)</li>
  * <li>clusterSyncIntervalSeconds: 60 (1 minute)</li>
  * <li>clusterFullSyncOnStartup: true</li>
  * <li>clusterStartupDelaySeconds: 10</li>
@@ -89,6 +90,7 @@ import lombok.experimental.SuperBuilder;
 @Getter
 @Setter
 @SuperBuilder
+@EqualsAndHashCode
 public class Performance {
 
     /**
@@ -196,6 +198,24 @@ public class Performance {
     private double directMemoryLowWatermark = 0.50d;
 
     /**
+     * Heap ratio at which emergency admission rules apply.
+     */
+    @Builder.Default
+    private double heapMemoryEmergencyWatermark = 0.85d;
+
+    /**
+     * Heap ratio at which buffered requests are throttled.
+     */
+    @Builder.Default
+    private double heapMemoryHighWatermark = 0.75d;
+
+    /**
+     * Heap ratio below which throttled traffic may recover.
+     */
+    @Builder.Default
+    private double heapMemoryLowWatermark = 0.65d;
+
+    /**
      * Sampling interval for heap and direct-memory pressure.
      */
     @Builder.Default
@@ -292,21 +312,43 @@ public class Performance {
     private int maxProducerCacheSize = 1000;
 
     /**
-     * Registry L2 cache maximum size (number of assets).
-     * <p>
-     * Used by AbstractRegistry's Caffeine cache for the second-level cache layer. When the cache exceeds this size,
-     * least-recently-used entries will be evicted.
-     * </p>
+     * Core MQ send workers. Zero derives the limit from available processors.
+     */
+    @Builder.Default
+    private int mqCoreThreads = 0;
+
+    /**
+     * Maximum MQ send workers. Zero derives the limit from available processors.
+     */
+    @Builder.Default
+    private int mqMaxThreads = 0;
+
+    /**
+     * Maximum number of MQ sends awaiting a worker.
+     */
+    @Builder.Default
+    private int mqQueueCapacity = 1000;
+
+    /**
+     * Time in seconds extra MQ workers can remain idle.
+     */
+    @Builder.Default
+    private int mqWorkerIdleSeconds = 60;
+
+    /**
+     * Time in seconds to wait for accepted MQ sends when stopping.
+     */
+    @Builder.Default
+    private int mqShutdownSeconds = 5;
+
+    /**
+     * Maximum number of entries in a standalone cache or LLM client cache.
      */
     @Builder.Default
     private long cacheSize = 10_000L;
 
     /**
-     * Registry L2 cache expiration time in milliseconds.
-     * <p>
-     * Used by AbstractRegistry's Caffeine cache for time-based eviction. Entries that haven't been accessed within this
-     * duration will be automatically evicted. Default: 300,000ms (5 minutes).
-     * </p>
+     * Expiration time in milliseconds for standalone caches and LLM clients.
      */
     @Builder.Default
     private long cacheExpireMs = 300_000L;

@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides GIF image processing utilities.
+ * Reads, writes, and manipulates GIF images, including animated GIFs.
  * <p>
  * This package contains classes for reading, writing, and manipulating GIF (Graphics Interchange Format) image files,
  * including support for animated GIFs.

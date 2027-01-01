@@ -71,8 +71,6 @@ public class Win32PhysicalMemory {
 
     /**
      * Physical Memory properties for Win10 and later.
-     *
-     * @author Kimi Liu
      */
     public enum PhysicalMemoryProperty {
         /**
@@ -108,8 +106,6 @@ public class Win32PhysicalMemory {
 
     /**
      * Physical Memory properties for Win8 and earlier.
-     *
-     * @author Kimi Liu
      */
     public enum PhysicalMemoryPropertyWin8 {
         /**

@@ -26,7 +26,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the AAbort type.
+ * DICOM A-ABORT source and reason codes represented as an association-abort exception.
  *
  * @author Kimi Liu
  */
@@ -131,31 +131,11 @@ public class AAbort extends IOException {
     /**
      * Returns the string representation.
      *
-     * @param ss the ss.
-     * @param i  the i.
      * @return the string representation.
      */
-    private static String toString(String[] ss, int i) {
-        try {
-            return ss[i];
-        } catch (IndexOutOfBoundsException e) {
-            return Integer.toString(i);
-        }
-    }
-
-    /**
-     * Converts this value to reason.
-     *
-     * @param source the source.
-     * @param reason the reason.
-     * @return the operation result.
-     */
-    private static String toReason(int source, int reason) {
-        try {
-            return toString(REASONS[source], reason);
-        } catch (IndexOutOfBoundsException e) {
-            return Integer.toString(reason);
-        }
+    @Override
+    public String toString() {
+        return getMessage();
     }
 
     /**
@@ -177,13 +157,33 @@ public class AAbort extends IOException {
     }
 
     /**
+     * Converts this value to reason.
+     *
+     * @param source the source.
+     * @param reason the reason.
+     * @return the operation result.
+     */
+    private static String toReason(int source, int reason) {
+        try {
+            return toString(REASONS[source], reason);
+        } catch (IndexOutOfBoundsException e) {
+            return Integer.toString(reason);
+        }
+    }
+
+    /**
      * Returns the string representation.
      *
+     * @param ss the ss.
+     * @param i  the i.
      * @return the string representation.
      */
-    @Override
-    public String toString() {
-        return getMessage();
+    private static String toString(String[] ss, int i) {
+        try {
+            return ss[i];
+        } catch (IndexOutOfBoundsException e) {
+            return Integer.toString(i);
+        }
     }
 
 }

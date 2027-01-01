@@ -19,23 +19,21 @@
 */
 package org.miaixz.bus.health.mac.software;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import com.sun.jna.platform.mac.SystemB;
-
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
-import org.miaixz.bus.health.Executor;
-import org.miaixz.bus.health.Parsing;
+import org.miaixz.bus.health.Memoizer;
+import org.miaixz.bus.health.builtin.jna.ByRef.CloseableIntByReference;
 import org.miaixz.bus.health.builtin.jna.Struct;
 import org.miaixz.bus.health.builtin.software.*;
 import org.miaixz.bus.health.mac.SysctlKit;
 import org.miaixz.bus.health.mac.driver.Who;
 import org.miaixz.bus.health.mac.driver.WindowInfo;
+import org.miaixz.bus.health.mac.jna.SystemB;
 
 /**
  * macOS, previously Mac OS X and later OS X) is a series of proprietary graphical operating systems developed and
@@ -47,27 +45,10 @@ import org.miaixz.bus.health.mac.driver.WindowInfo;
 public class MacOperatingSystemJNA extends MacOperatingSystem {
 
     /**
-     * The BOOTTIME constant.
+     * Shares the connection sample across IPv4 and IPv6 queries.
      */
-    private static final long BOOTTIME;
-
-    static {
-        try (Struct.CloseableTimeval tv = new Struct.CloseableTimeval()) {
-            if (!SysctlKit.sysctl("kern.boottime", tv) || tv.tv_sec.longValue() == 0L) {
-                // Usually this works. If it doesn't, fall back to text parsing.
-                // Boot time will be the first consecutive string of digits.
-                BOOTTIME = Parsing.parseLongOrDefault(
-                        Executor.getFirstAnswer("sysctl -n kern.boottime").split(Symbol.COMMA)[0]
-                                .replaceAll("\\D", Normal.EMPTY),
-                        System.currentTimeMillis() / 1000);
-            } else {
-                // tv now points to a 64-bit timeval structure for boot time.
-                // First 4 bytes are seconds, second 4 bytes are microseconds
-                // (we ignore)
-                BOOTTIME = tv.tv_sec.longValue();
-            }
-        }
-    }
+    private final SupplierX<InternetProtocolStats> ipStats = Memoizer
+            .memoize(() -> new MacInternetProtocolStats(isElevated()));
 
     /**
      * Creates a new MacOperatingSystemJNA instance.
@@ -86,13 +67,14 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     }
 
     /**
-     * Returns the system boot time.
+     * Returns the desktop windows.
      *
-     * @return the get system boot time result
+     * @param visibleOnly the visible only
+     * @return the get desktop windows result
      */
     @Override
-    public long getSystemBootTime() {
-        return BOOTTIME;
+    public List<OSDesktopWindow> getDesktopWindows(boolean visibleOnly) {
+        return WindowInfo.queryDesktopWindows(visibleOnly);
     }
 
     /**
@@ -112,7 +94,112 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
      */
     @Override
     public InternetProtocolStats getInternetProtocolStats() {
-        return new MacInternetProtocolStats(isElevated());
+        return ipStats.get();
+    }
+
+    /**
+     * Returns the network params.
+     *
+     * @return the get network params result
+     */
+    @Override
+    public NetworkParams getNetworkParams() {
+        return new MacNetworkParams();
+    }
+
+    /**
+     * Returns the process.
+     *
+     * @param pid the pid
+     * @return the get process result
+     */
+    @Override
+    public OSProcess getProcess(int pid) {
+        OSProcess proc = new MacOSProcess(pid, this.major, this.minor, this);
+        return proc.getState().equals(OSProcess.State.INVALID) ? null : proc;
+    }
+
+    /**
+     * Returns the process count.
+     *
+     * @return the get process count result
+     */
+    @Override
+    public int getProcessCount() {
+        return queryPids(SystemB.PROC_ALL_PIDS, Normal._0).length;
+    }
+
+    /**
+     * Returns the process id.
+     *
+     * @return the get process id result
+     */
+    @Override
+    public int getProcessId() {
+        return SystemB.INSTANCE.getpid();
+    }
+
+    /**
+     * Returns the sessions.
+     *
+     * @return the get sessions result
+     */
+    @Override
+    public List<OSSession> getSessions() {
+        return USE_WHO_COMMAND ? super.getSessions() : Who.queryUtxent();
+    }
+
+    /**
+     * Returns the system boot time.
+     *
+     * @return the get system boot time result
+     */
+    @Override
+    protected long queryBootTime() {
+        long boot = nativeBootTime();
+        return boot > 0L ? boot : queryKernBootTime();
+    }
+
+    /**
+     * Reads the clock-adjusted kernel boot time for every uptime sample.
+     *
+     * @return Seconds since boot, or zero on failure.
+     */
+    @Override
+    protected long queryUptime() {
+        return uptimeFromKernelBootTime(nativeBootTime());
+    }
+
+    /**
+     * Reads the seconds field of the native boot timestamp.
+     *
+     * @return Epoch seconds, or zero on failure.
+     */
+    private static long nativeBootTime() {
+        try (Struct.CloseableTimeval tv = new Struct.CloseableTimeval()) {
+            return SysctlKit.sysctl("kern.boottime", tv) ? tv.tv_sec.longValue() : 0L;
+        }
+    }
+
+    /**
+     * Returns the thread count.
+     *
+     * @return the get thread count result
+     */
+    @Override
+    public int getThreadCount() {
+        int count = queryProcessorSetThreadCount();
+        return count >= Normal._0 ? count : sumProcessThreadCounts();
+    }
+
+    /**
+     * Queries the all processes.
+     *
+     * @return the query all processes result
+     */
+    @Override
+    public List<OSProcess> queryAllProcesses() {
+        return queryProcesses(Arrays.stream(queryPids(SystemB.PROC_ALL_PIDS, Normal._0)));
     }
 
     /**
@@ -130,119 +217,76 @@ public class MacOperatingSystemJNA extends MacOperatingSystem {
     }
 
     /**
-     * Returns the sessions.
+     * Returns the identifiers of the child processes of the given process.
      *
-     * @return the get sessions result
+     * @param parentPid the parent process identifier
+     * @return the child process identifiers
      */
     @Override
-    public List<OSSession> getSessions() {
-        return USE_WHO_COMMAND ? super.getSessions() : Who.queryUtxent();
+    protected int[] queryChildPids(int parentPid) {
+        return queryPids(Normal._6, parentPid);
     }
 
     /**
-     * Queries the all processes.
+     * Lists PIDs using the native size estimate and a small allowance for newly started processes.
      *
-     * @return the query all processes result
+     * @param type     The proc_listpids filter type.
+     * @param typeInfo The optional filter argument, such as the parent PID.
+     * @return The PIDs written by the kernel.
      */
-    @Override
-    public List<OSProcess> queryAllProcesses() {
-        List<OSProcess> procs = new ArrayList<>();
-        int[] pids = new int[this.maxProc];
-        Arrays.fill(pids, -1);
-        int numberOfProcesses = SystemB.INSTANCE
-                .proc_listpids(SystemB.PROC_ALL_PIDS, 0, pids, pids.length * SystemB.INT_SIZE) / SystemB.INT_SIZE;
-        for (int i = 0; i < numberOfProcesses; i++) {
-            if (pids[i] >= 0) {
-                OSProcess proc = getProcess(pids[i]);
-                if (proc != null) {
-                    procs.add(proc);
-                }
+    private static int[] queryPids(int type, int typeInfo) {
+        int estimate = SystemB.INSTANCE.proc_listpids(type, typeInfo, null, Normal._0);
+        int[] pids = new int[Math.max(Normal._0, estimate / SystemB.INT_SIZE) + Normal._10];
+        int count = SystemB.INSTANCE.proc_listpids(type, typeInfo, pids, pids.length * SystemB.INT_SIZE)
+                / SystemB.INT_SIZE;
+        return Arrays.copyOf(pids, Math.max(Normal._0, Math.min(count, pids.length)));
+    }
+
+    /**
+     * Gets the system-wide thread count from the Mach processor set.
+     *
+     * @return the thread count, or {@code -1} when unavailable
+     */
+    private static int queryProcessorSetThreadCount() {
+        SystemB lib = SystemB.INSTANCE;
+        int host = lib.mach_host_self();
+        try (CloseableIntByReference pset = new CloseableIntByReference()) {
+            if (lib.processor_set_default(host, pset) != Normal._0) {
+                return -1;
             }
+            try (CloseableIntByReference count = new CloseableIntByReference(Normal._4)) {
+                // PROCESSOR_SET_LOAD_INFO contains the task count, thread count, load average and Mach factor.
+                int[] info = new int[Normal._4];
+                if (lib.processor_set_statistics(pset.getValue(), Normal._4, info, count) != Normal._0
+                        || count.getValue() < Normal._2) {
+                    return -1;
+                }
+                return info[Normal._1];
+            } finally {
+                lib.mach_port_deallocate(lib.mach_task_self(), pset.getValue());
+            }
+        } finally {
+            lib.mach_port_deallocate(lib.mach_task_self(), host);
         }
-        return procs;
     }
 
     /**
-     * Returns the process.
+     * Counts threads by enumerating processes when processor-set statistics are unavailable.
      *
-     * @param pid the pid
-     * @return the get process result
+     * @return the number of observed threads
      */
-    @Override
-    public OSProcess getProcess(int pid) {
-        OSProcess proc = new MacOSProcess(pid, this.major, this.minor, this);
-        return proc.getState().equals(OSProcess.State.INVALID) ? null : proc;
-    }
-
-    /**
-     * Returns the process id.
-     *
-     * @return the get process id result
-     */
-    @Override
-    public int getProcessId() {
-        return SystemB.INSTANCE.getpid();
-    }
-
-    /**
-     * Returns the process count.
-     *
-     * @return the get process count result
-     */
-    @Override
-    public int getProcessCount() {
-        int[] pids = new int[SystemB.INSTANCE.proc_listpids(SystemB.PROC_ALL_PIDS, 0, null, 0) / SystemB.INT_SIZE
-                + Normal._10];
-        return Math.min(
-                SystemB.INSTANCE.proc_listpids(SystemB.PROC_ALL_PIDS, 0, pids, pids.length * SystemB.INT_SIZE)
-                        / SystemB.INT_SIZE,
-                pids.length);
-    }
-
-    /**
-     * Returns the thread count.
-     *
-     * @return the get thread count result
-     */
-    @Override
-    public int getThreadCount() {
-        // Get current pids, then slightly pad in case new process starts while
-        // allocating array space
-        int[] pids = new int[getProcessCount() + 10];
-        int numberOfProcesses = SystemB.INSTANCE
-                .proc_listpids(SystemB.PROC_ALL_PIDS, 0, pids, pids.length * SystemB.INT_SIZE) / SystemB.INT_SIZE;
+    private int sumProcessThreadCounts() {
+        int[] pids = queryPids(SystemB.PROC_ALL_PIDS, Normal._0);
         int numberOfThreads = 0;
         try (Struct.CloseableProcTaskInfo taskInfo = new Struct.CloseableProcTaskInfo()) {
-            for (int i = 0; i < numberOfProcesses; i++) {
-                int exit = SystemB.INSTANCE
-                        .proc_pidinfo(pids[i], SystemB.PROC_PIDTASKINFO, 0, taskInfo, taskInfo.size());
+            for (int pid : pids) {
+                int exit = SystemB.INSTANCE.proc_pidinfo(pid, SystemB.PROC_PIDTASKINFO, 0, taskInfo, taskInfo.size());
                 if (exit > 0) {
                     numberOfThreads += taskInfo.pti_threadnum;
                 }
             }
         }
         return numberOfThreads;
-    }
-
-    /**
-     * Returns the network params.
-     *
-     * @return the get network params result
-     */
-    @Override
-    public NetworkParams getNetworkParams() {
-        return new MacNetworkParams();
-    }
-
-    /**
-     * Returns the desktop windows.
-     *
-     * @param visibleOnly the visible only
-     * @return the get desktop windows result
-     */
-    @Override
-    public List<OSDesktopWindow> getDesktopWindows(boolean visibleOnly) {
-        return WindowInfo.queryDesktopWindows(visibleOnly);
     }
 
 }

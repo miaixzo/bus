@@ -55,18 +55,6 @@ public class LazyFunLoader<T> extends LazyLoader<T> {
     }
 
     /**
-     * Static factory method for creating a {@code LazyFunLoader}.
-     *
-     * @param supplier The supplier function for generating the object.
-     * @param <T>      The type of the object.
-     * @return a new {@code LazyFunLoader} instance.
-     */
-    public static <T> LazyFunLoader<T> of(final SupplierX<T> supplier) {
-        Assert.notNull(supplier, "supplier must be not null!");
-        return new LazyFunLoader<>(supplier);
-    }
-
-    /**
      * Initializes the object by calling the supplier. The supplier is then set to `null` to be garbage collected.
      *
      * @return The initialized object.
@@ -76,6 +64,18 @@ public class LazyFunLoader<T> extends LazyLoader<T> {
         final T t = this.supplier.get();
         this.supplier = null; // Discard the supplier to free up memory
         return t;
+    }
+
+    /**
+     * Static factory method for creating a {@code LazyFunLoader}.
+     *
+     * @param supplier The supplier function for generating the object.
+     * @param <T>      The type of the object.
+     * @return a new {@code LazyFunLoader} instance.
+     */
+    public static <T> LazyFunLoader<T> of(final SupplierX<T> supplier) {
+        Assert.notNull(supplier, "supplier must be not null!");
+        return new LazyFunLoader<>(supplier);
     }
 
 }

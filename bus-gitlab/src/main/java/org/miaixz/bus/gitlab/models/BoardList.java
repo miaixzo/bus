@@ -92,63 +92,14 @@ public class BoardList implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the label.
-     *
-     * @return the result
-     */
-
-    public Label getLabel() {
-        return label;
-    }
-
-    /**
-     * Sets the label.
-     *
-     * @param label the label value
-     */
-
-    public void setLabel(Label label) {
-        this.label = label;
-    }
-
-    /**
-     * Returns the position.
-     *
-     * @return the result
-     */
-
-    public Integer getPosition() {
-        return position;
-    }
-
-    /**
-     * Sets the position.
-     *
-     * @param position the position value
-     */
-
-    public void setPosition(Integer position) {
-        this.position = position;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -162,33 +113,13 @@ public class BoardList implements Serializable {
     }
 
     /**
-     * Sets the assignee.
-     *
-     * @param assignee the assignee value
-     */
-
-    public void setAssignee(Assignee assignee) {
-        this.assignee = assignee;
-    }
-
-    /**
-     * Returns the milestone.
+     * Returns the id.
      *
      * @return the result
      */
 
-    public Milestone getMilestone() {
-        return milestone;
-    }
-
-    /**
-     * Sets the milestone.
-     *
-     * @param milestone the milestone value
-     */
-
-    public void setMilestone(Milestone milestone) {
-        this.milestone = milestone;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -202,53 +133,13 @@ public class BoardList implements Serializable {
     }
 
     /**
-     * Sets the iteration.
-     *
-     * @param iteration the iteration value
-     */
-
-    public void setIteration(Iteration iteration) {
-        this.iteration = iteration;
-    }
-
-    /**
-     * Returns the max issue count.
+     * Returns the label.
      *
      * @return the result
      */
 
-    public Integer getMaxIssueCount() {
-        return maxIssueCount;
-    }
-
-    /**
-     * Sets the max issue count.
-     *
-     * @param maxIssueCount the max issue count value
-     */
-
-    public void setMaxIssueCount(Integer maxIssueCount) {
-        this.maxIssueCount = maxIssueCount;
-    }
-
-    /**
-     * Returns the max issue weight.
-     *
-     * @return the result
-     */
-
-    public Integer getMaxIssueWeight() {
-        return maxIssueWeight;
-    }
-
-    /**
-     * Sets the max issue weight.
-     *
-     * @param maxIssueWeight the max issue weight value
-     */
-
-    public void setMaxIssueWeight(Integer maxIssueWeight) {
-        this.maxIssueWeight = maxIssueWeight;
+    public Label getLabel() {
+        return label;
     }
 
     /**
@@ -262,16 +153,6 @@ public class BoardList implements Serializable {
     }
 
     /**
-     * Sets the limit metric.
-     *
-     * @param limitMetric the limit metric value
-     */
-
-    public void setLimitMetric(Integer limitMetric) {
-        this.limitMetric = limitMetric;
-    }
-
-    /**
      * Returns the list type.
      *
      * @return the result
@@ -279,6 +160,96 @@ public class BoardList implements Serializable {
 
     public String getListType() {
         return listType;
+    }
+
+    /**
+     * Returns the max issue count.
+     *
+     * @return the result
+     */
+
+    public Integer getMaxIssueCount() {
+        return maxIssueCount;
+    }
+
+    /**
+     * Returns the max issue weight.
+     *
+     * @return the result
+     */
+
+    public Integer getMaxIssueWeight() {
+        return maxIssueWeight;
+    }
+
+    /**
+     * Returns the milestone.
+     *
+     * @return the result
+     */
+
+    public Milestone getMilestone() {
+        return milestone;
+    }
+
+    /**
+     * Returns the position.
+     *
+     * @return the result
+     */
+
+    public Integer getPosition() {
+        return position;
+    }
+
+    /**
+     * Sets the assignee.
+     *
+     * @param assignee the assignee value
+     */
+
+    public void setAssignee(Assignee assignee) {
+        this.assignee = assignee;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the iteration.
+     *
+     * @param iteration the iteration value
+     */
+
+    public void setIteration(Iteration iteration) {
+        this.iteration = iteration;
+    }
+
+    /**
+     * Sets the label.
+     *
+     * @param label the label value
+     */
+
+    public void setLabel(Label label) {
+        this.label = label;
+    }
+
+    /**
+     * Sets the limit metric.
+     *
+     * @param limitMetric the limit metric value
+     */
+
+    public void setLimitMetric(Integer limitMetric) {
+        this.limitMetric = limitMetric;
     }
 
     /**
@@ -292,14 +263,43 @@ public class BoardList implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the max issue count.
      *
-     * @return the result
+     * @param maxIssueCount the max issue count value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setMaxIssueCount(Integer maxIssueCount) {
+        this.maxIssueCount = maxIssueCount;
+    }
+
+    /**
+     * Sets the max issue weight.
+     *
+     * @param maxIssueWeight the max issue weight value
+     */
+
+    public void setMaxIssueWeight(Integer maxIssueWeight) {
+        this.maxIssueWeight = maxIssueWeight;
+    }
+
+    /**
+     * Sets the milestone.
+     *
+     * @param milestone the milestone value
+     */
+
+    public void setMilestone(Milestone milestone) {
+        this.milestone = milestone;
+    }
+
+    /**
+     * Sets the position.
+     *
+     * @param position the position value
+     */
+
+    public void setPosition(Integer position) {
+        this.position = position;
     }
 
 }

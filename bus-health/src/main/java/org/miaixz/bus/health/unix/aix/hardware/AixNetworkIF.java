@@ -20,6 +20,8 @@
 package org.miaixz.bus.health.unix.aix.hardware;
 
 import java.net.NetworkInterface;
+import java.net.SocketException;
+import java.util.Arrays;
 import java.util.List;
 
 import com.sun.jna.Native;
@@ -30,7 +32,8 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.hardware.NetworkIF;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractNetworkIF;
-import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatNetInterface;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer;
+import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatBuffer.NetworkRow;
 
 /**
  * AIXNetworks class.
@@ -41,9 +44,19 @@ import org.miaixz.bus.health.unix.aix.driver.perfstat.PerfstatNetInterface;
 public class AixNetworkIF extends AbstractNetworkIF {
 
     /**
+     * The interface type reported by perfstat.
+     */
+    private volatile int ifType;
+
+    /**
+     * The interface state from the kernel flags.
+     */
+    private volatile IfOperStatus ifOperStatus = IfOperStatus.UNKNOWN;
+
+    /**
      * The netstats value.
      */
-    private final SupplierX<perfstat_netinterface_t[]> netstats;
+    private final SupplierX<List<NetworkRow>> netstats;
 
     /**
      * The bytesRecv value.
@@ -104,21 +117,23 @@ public class AixNetworkIF extends AbstractNetworkIF {
      */
     public AixNetworkIF(NetworkInterface netint, SupplierX<perfstat_netinterface_t[]> netstats)
             throws InstantiationException {
-        super(netint);
-        this.netstats = netstats;
-        updateAttributes();
+        this(() -> Arrays.stream(netstats.get()).map(
+                stat -> new NetworkRow(Native.toString(stat.name), stat.type, stat.ipackets, stat.ibytes, stat.ierrors,
+                        stat.opackets, stat.obytes, stat.oerrors, stat.collisions, stat.bitrate, stat.if_iqdrops))
+                .toList(), netint);
     }
 
     /**
-     * Gets all network interfaces on this machine
+     * Creates an interface using selectively decoded counters.
      *
-     * @param includeLocalInterfaces include local interfaces in the result
-     * @return A list of {@link NetworkIF} objects representing the interfaces
+     * @param netstats the network counters
+     * @param netint   the network interface
+     * @throws InstantiationException if the interface cannot be initialized
      */
-    public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
-        SupplierX<perfstat_netinterface_t[]> netstats = Memoizer
-                .memoize(PerfstatNetInterface::queryNetInterfaces, Memoizer.defaultExpiration());
-        return getNetworks(includeLocalInterfaces, ni -> new AixNetworkIF(ni, netstats));
+    private AixNetworkIF(SupplierX<List<NetworkRow>> netstats, NetworkInterface netint) throws InstantiationException {
+        super(netint);
+        this.netstats = netstats;
+        updateAttributes();
     }
 
     /**
@@ -142,23 +157,43 @@ public class AixNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Returns the packets recv.
+     * Returns the collisions.
      *
-     * @return the get packets recv result
+     * @return the get collisions result
      */
     @Override
-    public long getPacketsRecv() {
-        return this.packetsRecv;
+    public long getCollisions() {
+        return this.collisions;
     }
 
     /**
-     * Returns the packets sent.
+     * Returns the interface operational status.
      *
-     * @return the get packets sent result
+     * @return the state observed during the latest refresh
      */
     @Override
-    public long getPacketsSent() {
-        return this.packetsSent;
+    public IfOperStatus getIfOperStatus() {
+        return ifOperStatus;
+    }
+
+    /**
+     * Returns the interface type.
+     *
+     * @return the type reported by perfstat
+     */
+    @Override
+    public int getIfType() {
+        return ifType;
+    }
+
+    /**
+     * Returns the in drops.
+     *
+     * @return the get in drops result
+     */
+    @Override
+    public long getInDrops() {
+        return this.inDrops;
     }
 
     /**
@@ -182,23 +217,23 @@ public class AixNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Returns the in drops.
+     * Returns the packets recv.
      *
-     * @return the get in drops result
+     * @return the get packets recv result
      */
     @Override
-    public long getInDrops() {
-        return this.inDrops;
+    public long getPacketsRecv() {
+        return this.packetsRecv;
     }
 
     /**
-     * Returns the collisions.
+     * Returns the packets sent.
      *
-     * @return the get collisions result
+     * @return the get packets sent result
      */
     @Override
-    public long getCollisions() {
-        return this.collisions;
+    public long getPacketsSent() {
+        return this.packetsSent;
     }
 
     /**
@@ -228,25 +263,43 @@ public class AixNetworkIF extends AbstractNetworkIF {
      */
     @Override
     public synchronized boolean updateAttributes() {
-        perfstat_netinterface_t[] stats = netstats.get();
+        List<NetworkRow> stats = netstats.get();
         long now = System.currentTimeMillis();
-        for (perfstat_netinterface_t stat : stats) {
-            String name = Native.toString(stat.name);
+        for (NetworkRow stat : stats) {
+            String name = stat.name();
             if (name.equals(this.getName())) {
-                this.bytesSent = stat.obytes;
-                this.bytesRecv = stat.ibytes;
-                this.packetsSent = stat.opackets;
-                this.packetsRecv = stat.ipackets;
-                this.outErrors = stat.oerrors;
-                this.inErrors = stat.ierrors;
-                this.collisions = stat.collisions;
-                this.inDrops = stat.if_iqdrops;
-                this.speed = stat.bitrate;
+                this.bytesSent = stat.obytes();
+                this.bytesRecv = stat.ibytes();
+                this.packetsSent = stat.opackets();
+                this.packetsRecv = stat.ipackets();
+                this.outErrors = stat.oerrors();
+                this.inErrors = stat.ierrors();
+                this.collisions = stat.collisions();
+                this.inDrops = stat.if_iqdrops();
+                this.speed = stat.bitrate();
+                this.ifType = Byte.toUnsignedInt(stat.type());
+                try {
+                    this.ifOperStatus = queryNetworkInterface().isUp() ? IfOperStatus.UP : IfOperStatus.DOWN;
+                } catch (SocketException e) {
+                    this.ifOperStatus = IfOperStatus.UNKNOWN;
+                }
                 this.timeStamp = now;
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Gets all network interfaces on this machine
+     *
+     * @param includeLocalInterfaces include local interfaces in the result
+     * @return A list of {@link NetworkIF} objects representing the interfaces
+     */
+    public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
+        SupplierX<List<NetworkRow>> netstats = Memoizer
+                .memoize(PerfstatBuffer::queryNetworkRows, Memoizer.defaultExpiration());
+        return getNetworks(includeLocalInterfaces, ni -> new AixNetworkIF(netstats, ni));
     }
 
 }

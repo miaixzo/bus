@@ -40,19 +40,6 @@ public class ZoneKit {
     }
 
     /**
-     * Converts a {@link TimeZone} to a {@link ZoneId}.
-     *
-     * @param timeZone The `TimeZone`. If `null`, returns the system default `ZoneId`.
-     * @return The corresponding `ZoneId`.
-     */
-    public static ZoneId toZoneId(final TimeZone timeZone) {
-        if (null == timeZone) {
-            return ZoneId.systemDefault();
-        }
-        return timeZone.toZoneId();
-    }
-
-    /**
      * Gets an available `TimeZone` ID for a given raw offset.
      *
      * @param rawOffset The offset from UTC.
@@ -63,18 +50,6 @@ public class ZoneKit {
         final String[] availableIDs = TimeZone
                 .getAvailableIDs((int) ObjectKit.defaultIfNull(timeUnit, TimeUnit.MILLISECONDS).toMillis(rawOffset));
         return ArrayKit.isEmpty(availableIDs) ? null : availableIDs[0];
-    }
-
-    /**
-     * Gets an available `TimeZone` for a given raw offset.
-     *
-     * @param rawOffset The offset from UTC.
-     * @param timeUnit  The unit of the offset.
-     * @return The `TimeZone`, or `null` if not found.
-     */
-    public static TimeZone getTimeZoneByOffset(final int rawOffset, final TimeUnit timeUnit) {
-        final String id = getAvailableID(rawOffset, timeUnit);
-        return null == id ? null : TimeZone.getTimeZone(id);
     }
 
     /**
@@ -115,6 +90,31 @@ public class ZoneKit {
                 Keys.IS_AT_LEAST_JDK25 && Keys.getBoolean("TimeZone.mapShortIDs", true)
                         ? ZoneId.SHORT_IDS.getOrDefault(id, id)
                         : id);
+    }
+
+    /**
+     * Gets an available `TimeZone` for a given raw offset.
+     *
+     * @param rawOffset The offset from UTC.
+     * @param timeUnit  The unit of the offset.
+     * @return The `TimeZone`, or `null` if not found.
+     */
+    public static TimeZone getTimeZoneByOffset(final int rawOffset, final TimeUnit timeUnit) {
+        final String id = getAvailableID(rawOffset, timeUnit);
+        return null == id ? null : TimeZone.getTimeZone(id);
+    }
+
+    /**
+     * Converts a {@link TimeZone} to a {@link ZoneId}.
+     *
+     * @param timeZone The `TimeZone`. If `null`, returns the system default `ZoneId`.
+     * @return The corresponding `ZoneId`.
+     */
+    public static ZoneId toZoneId(final TimeZone timeZone) {
+        if (null == timeZone) {
+            return ZoneId.systemDefault();
+        }
+        return timeZone.toZoneId();
     }
 
 }

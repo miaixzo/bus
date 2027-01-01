@@ -82,6 +82,16 @@ public class FreeBsdPowerSource extends AbstractPowerSource {
     }
 
     /**
+     * Queries the power sources.
+     *
+     * @return the query power sources result
+     */
+    @Override
+    protected List<PowerSource> queryPowerSources() {
+        return getPowerSources();
+    }
+
+    /**
      * Gets Battery Information
      *
      * @return A list of PowerSource objects representing batteries, etc.
@@ -232,16 +242,6 @@ public class FreeBsdPowerSource extends AbstractPowerSource {
                 capacityUnits, currentCapacity, maxCapacity, designCapacity, cycleCount,
                 psMap.getOrDefault("Type", Normal.UNKNOWN), null, psMap.getOrDefault("OEM info", Normal.UNKNOWN),
                 psMap.getOrDefault("Serial number", Normal.UNKNOWN), 0D);
-    }
-
-    /**
-     * Queries the power sources.
-     *
-     * @return the query power sources result
-     */
-    @Override
-    protected List<PowerSource> queryPowerSources() {
-        return getPowerSources();
     }
 
 }

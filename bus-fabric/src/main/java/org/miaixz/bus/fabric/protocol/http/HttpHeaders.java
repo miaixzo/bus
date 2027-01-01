@@ -50,32 +50,6 @@ public class HttpHeaders {
     }
 
     /**
-     * Returns headers with a Host value when absent.
-     *
-     * @param url     request URL supplying scheme, host, and effective port
-     * @param headers source headers to preserve
-     * @return original headers when Host is present, otherwise a copy with a formatted Host field
-     * @throws ProtocolException if a missing Host field must be generated for a non-HTTP scheme
-     * @throws ValidateException if the URL, headers, or generated host is invalid
-     */
-    public static Headers host(final UnoUrl url, final Headers headers) {
-        require(url, "URL");
-        final Headers source = require(headers, "Headers");
-        if (source.contains(Http.Header.HOST)) {
-            return source;
-        }
-        final String scheme = url.address().scheme();
-        final String host = url.address().host();
-        final int port = url.address().port();
-        if (host.isBlank()) {
-            throw new ValidateException("Host must be non-blank");
-        }
-        final int defaultPort = defaultPort(scheme);
-        final String value = port == defaultPort ? formatHost(host) : formatHost(host) + Symbol.COLON + port;
-        return source.with(Http.Header.HOST, value);
-    }
-
-    /**
      * Returns headers with a Content-Length policy.
      *
      * @param headers source headers
@@ -107,31 +81,64 @@ public class HttpHeaders {
     }
 
     /**
-     * Returns whether cached and request headers satisfy response Vary fields.
+     * Returns headers with a Host value when absent.
      *
-     * @param cached   request headers stored with the cached response
-     * @param request  current request headers to compare
-     * @param response cached response headers declaring Vary field names
-     * @return {@code true} when no wildcard is present and every declared field has the same ordered values
-     * @throws ValidateException if any header collection is {@code null}
+     * @param url     request URL supplying scheme, host, and effective port
+     * @param headers source headers to preserve
+     * @return original headers when Host is present, otherwise a copy with a formatted Host field
+     * @throws ProtocolException if a missing Host field must be generated for a non-HTTP scheme
+     * @throws ValidateException if the URL, headers, or generated host is invalid
      */
-    public static boolean varyMatches(final Headers cached, final Headers request, final Headers response) {
-        require(cached, "Cached headers");
-        require(request, "Request headers");
-        require(response, "Response headers");
-        final Map<String, String> vary = new LinkedHashMap<>();
-        for (final String name : values(response, Http.Header.VARY)) {
-            if (Symbol.STAR.equals(name)) {
-                return false;
-            }
-            vary.putIfAbsent(StringKit.toLowerCase(name), name);
+    public static Headers host(final UnoUrl url, final Headers headers) {
+        require(url, "URL");
+        final Headers source = require(headers, "Headers");
+        if (source.contains(Http.Header.HOST)) {
+            return source;
         }
-        for (final String name : vary.values()) {
-            if (!values(cached, name).equals(values(request, name))) {
-                return false;
-            }
+        final String scheme = url.address().scheme();
+        final String host = url.address().host();
+        final int port = url.address().port();
+        if (host.isBlank()) {
+            throw new ValidateException("Host must be non-blank");
         }
-        return true;
+        final int defaultPort = defaultPort(scheme);
+        final String value = port == defaultPort ? formatHost(host) : formatHost(host) + Symbol.COLON + port;
+        return source.with(Http.Header.HOST, value);
+    }
+
+    /**
+     * Returns a builder initialized from an immutable header snapshot for batch updates.
+     *
+     * @param headers source headers
+     * @return initialized builder
+     */
+    public static Headers.Builder newBuilder(final Headers headers) {
+        return require(headers, "Headers").newBuilder();
+    }
+
+    /**
+     * Returns a redacted header snapshot for logging and observation.
+     *
+     * @param headers source headers whose values are sanitized independently
+     * @return immutable header snapshot preserving names and multiplicity with sensitive content fingerprinted
+     * @throws ValidateException if {@code headers} is {@code null}
+     */
+    public static Headers redacted(final Headers headers) {
+        final Headers source = require(headers, "Headers");
+        final Headers.Builder builder = Headers.builder();
+        source.asMap()
+                .forEach((name, values) -> values.forEach(value -> builder.add(name, Tags.sanitize(name, value))));
+        return builder.build();
+    }
+
+    /**
+     * Parses the last User-Agent header value.
+     *
+     * @param headers source headers whose final User-Agent field is parsed
+     * @return parsed User-Agent, or null when absent or blank
+     */
+    public static UserAgent userAgent(final Headers headers) {
+        return UserAgent.parse(require(headers, "Headers").get(Http.Header.USER_AGENT));
     }
 
     /**
@@ -193,50 +200,31 @@ public class HttpHeaders {
     }
 
     /**
-     * Returns a builder initialized from an immutable header snapshot for batch updates.
+     * Returns whether cached and request headers satisfy response Vary fields.
      *
-     * @param headers source headers
-     * @return initialized builder
+     * @param cached   request headers stored with the cached response
+     * @param request  current request headers to compare
+     * @param response cached response headers declaring Vary field names
+     * @return {@code true} when no wildcard is present and every declared field has the same ordered values
+     * @throws ValidateException if any header collection is {@code null}
      */
-    public static Headers.Builder newBuilder(final Headers headers) {
-        return require(headers, "Headers").newBuilder();
-    }
-
-    /**
-     * Parses the last User-Agent header value.
-     *
-     * @param headers source headers whose final User-Agent field is parsed
-     * @return parsed User-Agent, or null when absent or blank
-     */
-    public static UserAgent userAgent(final Headers headers) {
-        return UserAgent.parse(require(headers, "Headers").get(Http.Header.USER_AGENT));
-    }
-
-    /**
-     * Returns a redacted header snapshot for logging and observation.
-     *
-     * @param headers source headers whose values are sanitized independently
-     * @return immutable header snapshot preserving names and multiplicity with sensitive content fingerprinted
-     * @throws ValidateException if {@code headers} is {@code null}
-     */
-    public static Headers redacted(final Headers headers) {
-        final Headers source = require(headers, "Headers");
-        final Headers.Builder builder = Headers.builder();
-        source.asMap()
-                .forEach((name, values) -> values.forEach(value -> builder.add(name, Tags.sanitize(name, value))));
-        return builder.build();
-    }
-
-    /**
-     * Formats a host for header usage.
-     *
-     * @param host host name or address literal
-     * @return IPv6-like colon-containing host enclosed in brackets, or unchanged host text
-     */
-    private static String formatHost(final String host) {
-        return host.indexOf(Symbol.COLON) >= 0 && !host.startsWith(Symbol.BRACKET_LEFT)
-                ? Symbol.BRACKET_LEFT + host + Symbol.BRACKET_RIGHT
-                : host;
+    public static boolean varyMatches(final Headers cached, final Headers request, final Headers response) {
+        require(cached, "Cached headers");
+        require(request, "Request headers");
+        require(response, "Response headers");
+        final Map<String, String> vary = new LinkedHashMap<>();
+        for (final String name : values(response, Http.Header.VARY)) {
+            if (Symbol.STAR.equals(name)) {
+                return false;
+            }
+            vary.putIfAbsent(StringKit.toLowerCase(name), name);
+        }
+        for (final String name : vary.values()) {
+            if (!values(cached, name).equals(values(request, name))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -257,17 +245,15 @@ public class HttpHeaders {
     }
 
     /**
-     * Validates a header name.
+     * Formats a host for header usage.
      *
-     * @param name header field name to validate
-     * @return unchanged non-blank, single-line field name
-     * @throws ValidateException if the name is blank or contains a line break
+     * @param host host name or address literal
+     * @return IPv6-like colon-containing host enclosed in brackets, or unchanged host text
      */
-    private static String validateName(final String name) {
-        Assert.isFalse(
-                StringKit.isBlank(name) || StringKit.containsAny(name, Symbol.C_CR, Symbol.C_LF),
-                () -> new ValidateException("Header name must be non-blank and single-line"));
-        return name;
+    private static String formatHost(final String host) {
+        return host.indexOf(Symbol.COLON) >= 0 && !host.startsWith(Symbol.BRACKET_LEFT)
+                ? Symbol.BRACKET_LEFT + host + Symbol.BRACKET_RIGHT
+                : host;
     }
 
     /**
@@ -281,6 +267,20 @@ public class HttpHeaders {
      */
     private static <T> T require(final T value, final String name) {
         return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
+     * Validates a header name.
+     *
+     * @param name header field name to validate
+     * @return unchanged non-blank, single-line field name
+     * @throws ValidateException if the name is blank or contains a line break
+     */
+    private static String validateName(final String name) {
+        Assert.isFalse(
+                StringKit.isBlank(name) || StringKit.containsAny(name, Symbol.C_CR, Symbol.C_LF),
+                () -> new ValidateException("Header name must be non-blank and single-line"));
+        return name;
     }
 
 }

@@ -29,7 +29,7 @@ import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Defines the Photometric values.
+ * DICOM photometric interpretations with color-model, sampling-layout and compression-mapping behavior.
  *
  * @author Kimi Liu
  */
@@ -40,6 +40,15 @@ public enum Photometric {
      */
     MONOCHROME1(true, true, false, false) {
 
+        /**
+         * Creates the color model for this photometric interpretation.
+         *
+         * @param bits     the number of bits per sample
+         * @param dataType the data type
+         * @param cspace   the color space
+         * @param ds       the data set
+         * @return the color model
+         */
         @Override
         public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
             return ColorModelFactory.createMonochromeColorModel(bits, dataType);
@@ -51,6 +60,15 @@ public enum Photometric {
      */
     MONOCHROME2(true, false, false, false) {
 
+        /**
+         * Creates the color model for this photometric interpretation.
+         *
+         * @param bits     the number of bits per sample
+         * @param dataType the data type
+         * @param cspace   the color space
+         * @param ds       the data set
+         * @return the color model
+         */
         @Override
         public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
             return ColorModelFactory.createMonochromeColorModel(bits, dataType);
@@ -62,14 +80,28 @@ public enum Photometric {
      */
     PALETTE_COLOR(false, false, false, false) {
 
-        @Override
-        public String toString() {
-            return "PALETTE COLOR";
-        }
-
+        /**
+         * Creates the color model for this photometric interpretation.
+         *
+         * @param bits     the number of bits per sample
+         * @param dataType the data type
+         * @param cspace   the color space
+         * @param ds       the data set
+         * @return the color model
+         */
         @Override
         public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
             return ColorModelFactory.createPaletteColorModel(bits, dataType, cspace, ds);
+        }
+
+        /**
+         * Returns a string representation of this photometric interpretation.
+         *
+         * @return a string representation of this photometric interpretation
+         */
+        @Override
+        public String toString() {
+            return "PALETTE COLOR";
         }
 
     },
@@ -78,11 +110,12 @@ public enum Photometric {
      */
     RGB(false, false, false, false) {
 
-        @Override
-        public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
-            return ColorModelFactory.createRGBColorModel(bits, dataType, cspace);
-        }
-
+        /**
+         * Returns the photometric interpretation used with the given transfer syntax.
+         *
+         * @param tsuid the transfer syntax UID
+         * @return the effective photometric interpretation
+         */
         @Override
         public Photometric compress(String tsuid) {
             switch (UID.from(tsuid)) {
@@ -113,12 +146,35 @@ public enum Photometric {
             return this;
         }
 
+        /**
+         * Creates the color model for this photometric interpretation.
+         *
+         * @param bits     the number of bits per sample
+         * @param dataType the data type
+         * @param cspace   the color space
+         * @param ds       the data set
+         * @return the color model
+         */
+        @Override
+        public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
+            return ColorModelFactory.createRGBColorModel(bits, dataType, cspace);
+        }
+
     },
     /**
      * The ybr full value.
      */
     YBR_FULL(false, false, true, false) {
 
+        /**
+         * Creates the color model for this photometric interpretation.
+         *
+         * @param bits     the number of bits per sample
+         * @param dataType the data type
+         * @param cspace   the color space
+         * @param ds       the data set
+         * @return the color model
+         */
         @Override
         public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
             return ColorModelFactory.createYBRFullColorModel(bits, dataType, new YBRColorSpace(cspace, YBR.FULL));
@@ -130,11 +186,15 @@ public enum Photometric {
      */
     YBR_FULL_422(false, false, true, true) {
 
-        @Override
-        public int frameLength(int w, int h, int samples, int bitsAllocated) {
-            return ColorSubsampling.YBR_XXX_422.frameLength(w, h);
-        }
-
+        /**
+         * Creates the color model for this photometric interpretation.
+         *
+         * @param bits     the number of bits per sample
+         * @param dataType the data type
+         * @param cspace   the color space
+         * @param ds       the data set
+         * @return the color model
+         */
         @Override
         public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
             return ColorModelFactory.createYBRColorModel(
@@ -144,9 +204,33 @@ public enum Photometric {
                     ColorSubsampling.YBR_XXX_422);
         }
 
+        /**
+         * Creates the sample model for this photometric interpretation.
+         *
+         * @param dataType the data type
+         * @param w        the width
+         * @param h        the height
+         * @param samples  the number of samples per pixel
+         * @param banded   whether the samples are banded
+         * @return the sample model
+         */
         @Override
         public SampleModel createSampleModel(int dataType, int w, int h, int samples, boolean banded) {
             return new SampledSampleModel(w, h, ColorSubsampling.YBR_XXX_422);
+        }
+
+        /**
+         * Returns the number of bytes occupied by a frame with the given dimensions and sample layout.
+         *
+         * @param w             the width
+         * @param h             the height
+         * @param samples       the number of samples per pixel
+         * @param bitsAllocated the number of allocated bits
+         * @return the frame length in bytes
+         */
+        @Override
+        public int frameLength(int w, int h, int samples, int bitsAllocated) {
+            return ColorSubsampling.YBR_XXX_422.frameLength(w, h);
         }
 
     },
@@ -155,6 +239,15 @@ public enum Photometric {
      */
     YBR_ICT(false, false, true, false) {
 
+        /**
+         * Creates the color model for this photometric interpretation.
+         *
+         * @param bits     the number of bits per sample
+         * @param dataType the data type
+         * @param cspace   the color space
+         * @param ds       the data set
+         * @return the color model
+         */
         @Override
         public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
             throw new UnsupportedOperationException();
@@ -166,11 +259,15 @@ public enum Photometric {
      */
     YBR_PARTIAL_420(false, false, true, true) {
 
-        @Override
-        public int frameLength(int w, int h, int samples, int bitsAllocated) {
-            return ColorSubsampling.YBR_XXX_420.frameLength(w, h);
-        }
-
+        /**
+         * Creates the color model for this photometric interpretation.
+         *
+         * @param bits     the number of bits per sample
+         * @param dataType the data type
+         * @param cspace   the color space
+         * @param ds       the data set
+         * @return the color model
+         */
         @Override
         public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
             return ColorModelFactory.createYBRColorModel(
@@ -180,9 +277,33 @@ public enum Photometric {
                     ColorSubsampling.YBR_XXX_420);
         }
 
+        /**
+         * Creates the sample model for this photometric interpretation.
+         *
+         * @param dataType the data type
+         * @param w        the width
+         * @param h        the height
+         * @param samples  the number of samples per pixel
+         * @param banded   whether the samples are banded
+         * @return the sample model
+         */
         @Override
         public SampleModel createSampleModel(int dataType, int w, int h, int samples, boolean banded) {
             return new SampledSampleModel(w, h, ColorSubsampling.YBR_XXX_420);
+        }
+
+        /**
+         * Returns the number of bytes occupied by a frame with the given dimensions and sample layout.
+         *
+         * @param w             the width
+         * @param h             the height
+         * @param samples       the number of samples per pixel
+         * @param bitsAllocated the number of allocated bits
+         * @return the frame length in bytes
+         */
+        @Override
+        public int frameLength(int w, int h, int samples, int bitsAllocated) {
+            return ColorSubsampling.YBR_XXX_420.frameLength(w, h);
         }
 
     },
@@ -191,11 +312,15 @@ public enum Photometric {
      */
     YBR_PARTIAL_422(false, false, true, true) {
 
-        @Override
-        public int frameLength(int w, int h, int samples, int bitsAllocated) {
-            return ColorSubsampling.YBR_XXX_422.frameLength(w, h);
-        }
-
+        /**
+         * Creates the color model for this photometric interpretation.
+         *
+         * @param bits     the number of bits per sample
+         * @param dataType the data type
+         * @param cspace   the color space
+         * @param ds       the data set
+         * @return the color model
+         */
         @Override
         public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
             return ColorModelFactory.createYBRColorModel(
@@ -205,9 +330,33 @@ public enum Photometric {
                     ColorSubsampling.YBR_XXX_422);
         }
 
+        /**
+         * Creates the sample model for this photometric interpretation.
+         *
+         * @param dataType the data type
+         * @param w        the width
+         * @param h        the height
+         * @param samples  the number of samples per pixel
+         * @param banded   whether the samples are banded
+         * @return the sample model
+         */
         @Override
         public SampleModel createSampleModel(int dataType, int w, int h, int samples, boolean banded) {
             return new SampledSampleModel(w, h, ColorSubsampling.YBR_XXX_422);
+        }
+
+        /**
+         * Returns the number of bytes occupied by a frame with the given dimensions and sample layout.
+         *
+         * @param w             the width
+         * @param h             the height
+         * @param samples       the number of samples per pixel
+         * @param bitsAllocated the number of allocated bits
+         * @return the frame length in bytes
+         */
+        @Override
+        public int frameLength(int w, int h, int samples, int bitsAllocated) {
+            return ColorSubsampling.YBR_XXX_422.frameLength(w, h);
         }
 
     },
@@ -216,6 +365,15 @@ public enum Photometric {
      */
     YBR_RCT(false, false, true, false) {
 
+        /**
+         * Creates the color model for this photometric interpretation.
+         *
+         * @param bits     the number of bits per sample
+         * @param dataType the data type
+         * @param cspace   the color space
+         * @param ds       the data set
+         * @return the color model
+         */
         @Override
         public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
             throw new UnsupportedOperationException();
@@ -227,6 +385,15 @@ public enum Photometric {
      */
     XYB(false, false, true, false) {
 
+        /**
+         * Creates the color model for this photometric interpretation.
+         *
+         * @param bits     the number of bits per sample
+         * @param dataType the data type
+         * @param cspace   the color space
+         * @param ds       the data set
+         * @return the color model
+         */
         @Override
         public ColorModel createColorModel(int bits, int dataType, ColorSpace cspace, Attributes ds) {
             throw new UnsupportedOperationException();
@@ -270,47 +437,6 @@ public enum Photometric {
     }
 
     /**
-     * Creates a value from the supplied input.
-     *
-     * @param s the s.
-     * @return the operation result.
-     */
-    public static Photometric fromString(String s) {
-        return s.equals("PALETTE COLOR") ? PALETTE_COLOR : valueOf(s);
-    }
-
-    /**
-     * Executes the frame length operation.
-     *
-     * @param w             the w.
-     * @param h             the h.
-     * @param samples       the samples.
-     * @param bitsAllocated the bits allocated.
-     * @return the operation result.
-     */
-    public int frameLength(int w, int h, int samples, int bitsAllocated) {
-        return w * h * samples * bitsAllocated / 8;
-    }
-
-    /**
-     * Determines whether monochrome.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isMonochrome() {
-        return monochrome;
-    }
-
-    /**
-     * Determines whether ybr.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isYBR() {
-        return ybr;
-    }
-
-    /**
      * Executes the compress operation.
      *
      * @param tsuid the tsuid.
@@ -318,24 +444,6 @@ public enum Photometric {
      */
     public Photometric compress(String tsuid) {
         return this;
-    }
-
-    /**
-     * Determines whether inverse.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isInverse() {
-        return inverse;
-    }
-
-    /**
-     * Determines whether sub sampled.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isSubSampled() {
-        return subSampled;
     }
 
     /**
@@ -365,6 +473,65 @@ public enum Photometric {
             indicies[i] = i;
         return banded && samples > 1 ? new BandedSampleModel(dataType, w, h, w, indicies, new int[samples])
                 : new PixelInterleavedSampleModel(dataType, w, h, samples, w * samples, indicies);
+    }
+
+    /**
+     * Executes the frame length operation.
+     *
+     * @param w             the w.
+     * @param h             the h.
+     * @param samples       the samples.
+     * @param bitsAllocated the bits allocated.
+     * @return the operation result.
+     */
+    public int frameLength(int w, int h, int samples, int bitsAllocated) {
+        return w * h * samples * bitsAllocated / 8;
+    }
+
+    /**
+     * Creates a value from the supplied input.
+     *
+     * @param s the s.
+     * @return the operation result.
+     */
+    public static Photometric fromString(String s) {
+        return s.equals("PALETTE COLOR") ? PALETTE_COLOR : valueOf(s);
+    }
+
+    /**
+     * Determines whether inverse.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isInverse() {
+        return inverse;
+    }
+
+    /**
+     * Determines whether monochrome.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isMonochrome() {
+        return monochrome;
+    }
+
+    /**
+     * Determines whether sub sampled.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isSubSampled() {
+        return subSampled;
+    }
+
+    /**
+     * Determines whether ybr.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isYBR() {
+        return ybr;
     }
 
 }

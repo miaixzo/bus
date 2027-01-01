@@ -62,6 +62,17 @@ public record JwkSet(List<Jwk> keys, JsonValue.ObjectValue extensions) {
     }
 
     /**
+     * Returns every key whose optional identifier exactly matches the requested value.
+     *
+     * @param keyId case-sensitive key identifier
+     * @return immutable matches in original wire order
+     */
+    public List<Jwk> byKeyId(final String keyId) {
+        Assert.notBlank(keyId, "JWK key identifier must not be blank");
+        return keys.stream().filter(key -> key.keyId().filter(keyId::equals).isPresent()).toList();
+    }
+
+    /**
      * Parses a implementation-neutral RFC 7517 JWK Set object.
      *
      * @param value complete JSON object containing the required {@code keys} array
@@ -86,30 +97,12 @@ public record JwkSet(List<Jwk> keys, JsonValue.ObjectValue extensions) {
     }
 
     /**
-     * Encodes the set using the exact RFC 7517 {@code keys} member and retained extensions.
+     * Returns the IANA media type already defined by bus-core for JWK Set representations.
      *
-     * @return implementation-neutral JWK Set JSON object
+     * @return {@code application/jwk-set+json} media type
      */
-    public JsonValue.ObjectValue toJson() {
-        final Map<String, JsonValue> values = new LinkedHashMap<>();
-        final List<JsonValue> keyValues = new ArrayList<>(keys.size());
-        for (Jwk key : keys) {
-            keyValues.add(key.parameters());
-        }
-        values.put(KEYS, new JsonValue.ArrayValue(keyValues));
-        values.putAll(extensions.values());
-        return new JsonValue.ObjectValue(values);
-    }
-
-    /**
-     * Returns every key whose optional identifier exactly matches the requested value.
-     *
-     * @param keyId case-sensitive key identifier
-     * @return immutable matches in original wire order
-     */
-    public List<Jwk> byKeyId(final String keyId) {
-        Assert.notBlank(keyId, "JWK key identifier must not be blank");
-        return keys.stream().filter(key -> key.keyId().filter(keyId::equals).isPresent()).toList();
+    public MediaType mediaType() {
+        return MediaType.APPLICATION_JWK_SET_JSON_TYPE;
     }
 
     /**
@@ -123,12 +116,19 @@ public record JwkSet(List<Jwk> keys, JsonValue.ObjectValue extensions) {
     }
 
     /**
-     * Returns the IANA media type already defined by bus-core for JWK Set representations.
+     * Encodes the set using the exact RFC 7517 {@code keys} member and retained extensions.
      *
-     * @return {@code application/jwk-set+json} media type
+     * @return implementation-neutral JWK Set JSON object
      */
-    public MediaType mediaType() {
-        return MediaType.APPLICATION_JWK_SET_JSON_TYPE;
+    public JsonValue.ObjectValue toJson() {
+        final Map<String, JsonValue> values = new LinkedHashMap<>();
+        final List<JsonValue> keyValues = new ArrayList<>(keys.size());
+        for (Jwk key : keys) {
+            keyValues.add(key.parameters());
+        }
+        values.put(KEYS, new JsonValue.ArrayValue(keyValues));
+        values.putAll(extensions.values());
+        return new JsonValue.ObjectValue(values);
     }
 
 }

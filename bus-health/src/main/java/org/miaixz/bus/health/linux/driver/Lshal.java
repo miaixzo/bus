@@ -51,6 +51,16 @@ public class Lshal {
     }
 
     /**
+     * Query the UUID from lshal
+     *
+     * @return The UUID if available, null otherwise
+     */
+    public static String queryUUID() {
+        // if lshal command available (HAL deprecated in newer linuxes)
+        return queryUUID(Executor.runNative("lshal"));
+    }
+
+    /**
      * Parse the serial number from lshal output.
      *
      * @param lines output of {@code lshal}
@@ -64,16 +74,6 @@ public class Lshal {
             }
         }
         return null;
-    }
-
-    /**
-     * Query the UUID from lshal
-     *
-     * @return The UUID if available, null otherwise
-     */
-    public static String queryUUID() {
-        // if lshal command available (HAL deprecated in newer linuxes)
-        return queryUUID(Executor.runNative("lshal"));
     }
 
     /**

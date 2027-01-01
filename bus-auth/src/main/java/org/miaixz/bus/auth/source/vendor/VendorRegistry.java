@@ -43,24 +43,6 @@ import org.miaixz.bus.extra.json.JsonValue;
 public interface VendorRegistry extends Registry<Vendor.Id, VendorConnector> {
 
     /**
-     * Adapts one common six-component immutable Options constructor to the complete Options factory contract.
-     *
-     * @param constructor exact six-component Options constructor
-     * @param <O>         concrete immutable Vendor options type
-     * @return validated complete Options factory
-     */
-    static <O extends VendorOptions<?>> VendorOptions.Factory<O> options(final OptionsConstructor<O> constructor) {
-        final OptionsConstructor<O> checked = Assert
-                .notNull(constructor, "Vendor Options constructor must not be null");
-        return (variant, clientId, credential, callback, scopes, parameters) -> {
-            if (!parameters.values().isEmpty()) {
-                throw new ValidateException("Vendor variant does not declare additional Options parameters");
-            }
-            return checked.create(variant.platform(), variant.variant(), clientId, credential, callback, scopes);
-        };
-    }
-
-    /**
      * Creates one typed adapter declaration covering the supplied exact variants.
      *
      * @param manifestType concrete platform manifest type
@@ -80,74 +62,6 @@ public interface VendorRegistry extends Registry<Vendor.Id, VendorConnector> {
         Assert.notNull(variants, "Vendor adapter variants must not be null");
         return new Adapter<>(List.of(variants), (tenantId, sourceId, manifest, variant, options, services) -> checked
                 .create(tenantId, sourceId, type.cast(manifest), variant, options, services));
-    }
-
-    /**
-     * Reads one required string parameter without coercion.
-     *
-     * @param parameters exact external parameter object
-     * @param name       required parameter name
-     * @return non-blank parameter value
-     * @throws ValidateException if the parameter is absent, non-string, or blank
-     */
-    static String requiredString(final JsonValue.ObjectValue parameters, final String name) {
-        final JsonValue value = Assert.notNull(parameters, "Vendor Options parameters must not be null").values()
-                .get(Assert.notBlank(name, "Vendor Options parameter name must not be blank"));
-        if (!(value instanceof JsonValue.StringValue string)) {
-            throw new ValidateException("Vendor Options parameter must be a string: " + name);
-        }
-        return Assert.notBlank(string.value(), "Vendor Options parameter must not be blank");
-    }
-
-    /**
-     * Reads one optional string parameter without coercion.
-     *
-     * @param parameters exact external parameter object
-     * @param name       optional parameter name
-     * @return optional non-blank parameter value
-     * @throws ValidateException if a present parameter is non-string or blank
-     */
-    static Optional<String> optionalString(final JsonValue.ObjectValue parameters, final String name) {
-        final JsonValue.ObjectValue checked = Assert.notNull(parameters, "Vendor Options parameters must not be null");
-        final String checkedName = Assert.notBlank(name, "Vendor Options parameter name must not be blank");
-        return checked.values().containsKey(checkedName) ? Optional.of(requiredString(checked, checkedName))
-                : Optional.empty();
-    }
-
-    /**
-     * Reads one string parameter or returns a non-sensitive default.
-     *
-     * @param parameters   exact external parameter object
-     * @param name         optional parameter name
-     * @param defaultValue non-sensitive fallback value
-     * @return present non-blank value or the supplied fallback
-     * @throws ValidateException if a present parameter is non-string or blank
-     */
-    static String string(final JsonValue.ObjectValue parameters, final String name, final String defaultValue) {
-        final JsonValue.ObjectValue checked = Assert.notNull(parameters, "Vendor Options parameters must not be null");
-        final String checkedName = Assert.notBlank(name, "Vendor Options parameter name must not be blank");
-        return checked.values().containsKey(checkedName) ? requiredString(checked, checkedName) : defaultValue;
-    }
-
-    /**
-     * Reads one boolean parameter or returns a non-sensitive default.
-     *
-     * @param parameters   exact external parameter object
-     * @param name         optional parameter name
-     * @param defaultValue fallback boolean value
-     * @return present boolean value or the supplied fallback
-     * @throws ValidateException if a present parameter is not boolean
-     */
-    static boolean bool(final JsonValue.ObjectValue parameters, final String name, final boolean defaultValue) {
-        final JsonValue value = Assert.notNull(parameters, "Vendor Options parameters must not be null").values()
-                .get(Assert.notBlank(name, "Vendor Options parameter name must not be blank"));
-        if (value == null) {
-            return defaultValue;
-        }
-        if (!(value instanceof JsonValue.BooleanValue bool)) {
-            throw new ValidateException("Vendor Options parameter must be a boolean: " + name);
-        }
-        return bool.value();
     }
 
     /**
@@ -173,6 +87,60 @@ public interface VendorRegistry extends Registry<Vendor.Id, VendorConnector> {
             Collection<? extends Adapter<O>> adapters);
 
     /**
+     * Reads one boolean parameter or returns a non-sensitive default.
+     *
+     * @param parameters   exact external parameter object
+     * @param name         optional parameter name
+     * @param defaultValue fallback boolean value
+     * @return present boolean value or the supplied fallback
+     * @throws ValidateException if a present parameter is not boolean
+     */
+    static boolean bool(final JsonValue.ObjectValue parameters, final String name, final boolean defaultValue) {
+        final JsonValue value = Assert.notNull(parameters, "Vendor Options parameters must not be null").values()
+                .get(Assert.notBlank(name, "Vendor Options parameter name must not be blank"));
+        if (value == null) {
+            return defaultValue;
+        }
+        if (!(value instanceof JsonValue.BooleanValue bool)) {
+            throw new ValidateException("Vendor Options parameter must be a boolean: " + name);
+        }
+        return bool.value();
+    }
+
+    /**
+     * Reads one optional string parameter without coercion.
+     *
+     * @param parameters exact external parameter object
+     * @param name       optional parameter name
+     * @return optional non-blank parameter value
+     * @throws ValidateException if a present parameter is non-string or blank
+     */
+    static Optional<String> optionalString(final JsonValue.ObjectValue parameters, final String name) {
+        final JsonValue.ObjectValue checked = Assert.notNull(parameters, "Vendor Options parameters must not be null");
+        final String checkedName = Assert.notBlank(name, "Vendor Options parameter name must not be blank");
+        return checked.values().containsKey(checkedName) ? Optional.of(requiredString(checked, checkedName))
+                : Optional.empty();
+    }
+
+    /**
+     * Adapts one common six-component immutable Options constructor to the complete Options factory contract.
+     *
+     * @param constructor exact six-component Options constructor
+     * @param <O>         concrete immutable Vendor options type
+     * @return validated complete Options factory
+     */
+    static <O extends VendorOptions<?>> VendorOptions.Factory<O> options(final OptionsConstructor<O> constructor) {
+        final OptionsConstructor<O> checked = Assert
+                .notNull(constructor, "Vendor Options constructor must not be null");
+        return (variant, clientId, credential, callback, scopes, parameters) -> {
+            if (!parameters.values().isEmpty()) {
+                throw new ValidateException("Vendor variant does not declare additional Options parameters");
+            }
+            return checked.create(variant.platform(), variant.variant(), clientId, credential, callback, scopes);
+        };
+    }
+
+    /**
      * Registers one complete Vendor registration.
      *
      * @param connector Vendor connector to register
@@ -189,6 +157,38 @@ public interface VendorRegistry extends Registry<Vendor.Id, VendorConnector> {
      */
     @Override
     VendorRegistry registerAll(Collection<? extends VendorConnector> connectors);
+
+    /**
+     * Reads one required string parameter without coercion.
+     *
+     * @param parameters exact external parameter object
+     * @param name       required parameter name
+     * @return non-blank parameter value
+     * @throws ValidateException if the parameter is absent, non-string, or blank
+     */
+    static String requiredString(final JsonValue.ObjectValue parameters, final String name) {
+        final JsonValue value = Assert.notNull(parameters, "Vendor Options parameters must not be null").values()
+                .get(Assert.notBlank(name, "Vendor Options parameter name must not be blank"));
+        if (!(value instanceof JsonValue.StringValue string)) {
+            throw new ValidateException("Vendor Options parameter must be a string: " + name);
+        }
+        return Assert.notBlank(string.value(), "Vendor Options parameter must not be blank");
+    }
+
+    /**
+     * Reads one string parameter or returns a non-sensitive default.
+     *
+     * @param parameters   exact external parameter object
+     * @param name         optional parameter name
+     * @param defaultValue non-sensitive fallback value
+     * @return present non-blank value or the supplied fallback
+     * @throws ValidateException if a present parameter is non-string or blank
+     */
+    static String string(final JsonValue.ObjectValue parameters, final String name, final String defaultValue) {
+        final JsonValue.ObjectValue checked = Assert.notNull(parameters, "Vendor Options parameters must not be null");
+        final String checkedName = Assert.notBlank(name, "Vendor Options parameter name must not be blank");
+        return checked.values().containsKey(checkedName) ? requiredString(checked, checkedName) : defaultValue;
+    }
 
     /**
      * Removes the complete Vendor registration owned by one platform key.
@@ -209,10 +209,41 @@ public interface VendorRegistry extends Registry<Vendor.Id, VendorConnector> {
     VendorRegistry unregisterAll(Collection<? extends Vendor.Id> keys);
 
     /**
+     * Declares one immutable adapter factory and the exact variants it serves.
+     *
+     * @param variants exact non-empty variant list
+     * @param factory  typed adapter factory
+     * @param <O>      concrete immutable Vendor options type
+     */
+    record Adapter<O extends VendorOptions<?>>(List<Vendor.Variant> variants, VendorAdapter.Factory<O> factory) {
+
+        /**
+         * Validates and freezes one typed adapter declaration.
+         *
+         * @param variants exact non-empty variant list
+         * @param factory  typed adapter factory
+         */
+        public Adapter {
+            Assert.notNull(variants, "Vendor adapter variants must not be null");
+            variants = List.copyOf(variants);
+            if (variants.isEmpty()) {
+                throw new ValidateException("Vendor adapter declaration must contain at least one variant");
+            }
+            if (variants.stream().distinct().count() != variants.size()) {
+                throw new ValidateException("Vendor adapter declaration must not contain duplicate variants");
+            }
+            for (Vendor.Variant variant : variants) {
+                Assert.notNull(variant, "Vendor adapter variant must not be null");
+            }
+            factory = Assert.notNull(factory, "Vendor adapter factory must not be null");
+        }
+
+    }
+
+    /**
      * Represents one concrete immutable Options constructor with the common six components.
      *
      * @param <O> concrete immutable Vendor options type
-     * @author Kimi Liu
      */
     @FunctionalInterface
     interface OptionsConstructor<O extends VendorOptions<?>> {
@@ -243,7 +274,6 @@ public interface VendorRegistry extends Registry<Vendor.Id, VendorConnector> {
      *
      * @param <M> concrete platform manifest type
      * @param <O> concrete immutable Vendor options type
-     * @author Kimi Liu
      */
     @FunctionalInterface
     interface AdapterConstructor<M extends VendorManifest<O>, O extends VendorOptions<?>> {
@@ -266,39 +296,6 @@ public interface VendorRegistry extends Registry<Vendor.Id, VendorConnector> {
                 VendorManifest.Variant variant,
                 O options,
                 SourceServices services);
-
-    }
-
-    /**
-     * Declares one immutable adapter factory and the exact variants it serves.
-     *
-     * @param variants exact non-empty variant list
-     * @param factory  typed adapter factory
-     * @param <O>      concrete immutable Vendor options type
-     * @author Kimi Liu
-     */
-    record Adapter<O extends VendorOptions<?>>(List<Vendor.Variant> variants, VendorAdapter.Factory<O> factory) {
-
-        /**
-         * Validates and freezes one typed adapter declaration.
-         *
-         * @param variants exact non-empty variant list
-         * @param factory  typed adapter factory
-         */
-        public Adapter {
-            Assert.notNull(variants, "Vendor adapter variants must not be null");
-            variants = List.copyOf(variants);
-            if (variants.isEmpty()) {
-                throw new ValidateException("Vendor adapter declaration must contain at least one variant");
-            }
-            if (variants.stream().distinct().count() != variants.size()) {
-                throw new ValidateException("Vendor adapter declaration must not contain duplicate variants");
-            }
-            for (Vendor.Variant variant : variants) {
-                Assert.notNull(variant, "Vendor adapter variant must not be null");
-            }
-            factory = Assert.notNull(factory, "Vendor adapter factory must not be null");
-        }
 
     }
 

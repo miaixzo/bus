@@ -148,6 +148,43 @@ public class AbstractEpic<E extends AbstractEpic<E>> extends AbstractMinimalEpic
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
+     * Returns a link by its API link name.
+     *
+     * @param name the link name
+     * @return the matching link or {@code null}
+     */
+    @JsonIgnore
+    public String getLinkByName(String name) {
+        if (links == null || links.isEmpty()) {
+            return (null);
+        }
+
+        return (links.get(name));
+    }
+
+    /**
+     * Sets the author and returns this epic model.
+     *
+     * @param author the epic author
+     * @return this epic model
+     */
+    public E withAuthor(Author author) {
+        this.author = author;
+        return (E) (this);
+    }
+
+    /**
      * Sets the description and returns this epic model.
      *
      * @param description the epic description
@@ -159,13 +196,13 @@ public class AbstractEpic<E extends AbstractEpic<E>> extends AbstractMinimalEpic
     }
 
     /**
-     * Sets the author and returns this epic model.
+     * Sets the end date and returns this epic model.
      *
-     * @param author the epic author
+     * @param endDate the epic end date
      * @return this epic model
      */
-    public E withAuthor(Author author) {
-        this.author = author;
+    public E withEndDate(Date endDate) {
+        this.endDate = endDate;
         return (E) (this);
     }
 
@@ -192,46 +229,7 @@ public class AbstractEpic<E extends AbstractEpic<E>> extends AbstractMinimalEpic
     }
 
     /**
-     * Sets the end date and returns this epic model.
-     *
-     * @param endDate the epic end date
-     * @return this epic model
-     */
-    public E withEndDate(Date endDate) {
-        this.endDate = endDate;
-        return (E) (this);
-    }
-
-    /**
-     * Returns a link by its API link name.
-     *
-     * @param name the link name
-     * @return the matching link or {@code null}
-     */
-    @JsonIgnore
-    public String getLinkByName(String name) {
-        if (links == null || links.isEmpty()) {
-            return (null);
-        }
-
-        return (links.get(name));
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
-    }
-
-    /**
      * The epic state enum.
-     *
-     * @author Kimi Liu
      */
     public enum EpicState {
 
@@ -254,6 +252,17 @@ public class AbstractEpic<E extends AbstractEpic<E>> extends AbstractMinimalEpic
         private static JacksonJsonEnumCodec<EpicState> enumCodec = new JacksonJsonEnumCodec<>(EpicState.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Resolves the epic state from the API value.
          *
          * @param value the API value
@@ -271,17 +280,6 @@ public class AbstractEpic<E extends AbstractEpic<E>> extends AbstractMinimalEpic
          */
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

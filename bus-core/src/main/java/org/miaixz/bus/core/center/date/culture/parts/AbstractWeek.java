@@ -39,14 +39,11 @@ public abstract class AbstractWeek extends WeekParts {
     }
 
     /**
-     * Gets the abstract month.
+     * Returns the {@code AbstractWeek} that is the given number of steps from this one.
      *
-     * @return the abstract month
+     * @param n the number of steps
+     * @return the resulting {@code AbstractWeek}
      */
-    public AbstractMonth getAbstractMonth() {
-        throw new UnsupportedOperationException();
-    }
-
     @Override
     public AbstractWeek next(final int n) {
         int d = index + n;
@@ -74,9 +71,23 @@ public abstract class AbstractWeek extends WeekParts {
         };
     }
 
+    /**
+     * Returns a string representation of this {@code AbstractWeek}.
+     *
+     * @return a string representation of this {@code AbstractWeek}
+     */
     @Override
     public String toString() {
         return getAbstractMonth() + getName();
+    }
+
+    /**
+     * Gets the abstract month.
+     *
+     * @return the abstract month
+     */
+    public AbstractMonth getAbstractMonth() {
+        throw new UnsupportedOperationException();
     }
 
 }

@@ -110,103 +110,6 @@ public class CupsPrinter extends AbstractPrinter {
     }
 
     /**
-     * Returns the printers from lib cups.
-     *
-     * @return the get printers from lib cups result
-     */
-    private static List<Printer> getPrintersFromLibCups() {
-        List<Printer> printers = new ArrayList<>();
-        PointerByReference destsRef = new PointerByReference();
-        int numDests = Cups.INSTANCE.cupsGetDests(destsRef);
-        Pointer destsPtr = destsRef.getValue();
-
-        if (destsPtr != null && numDests > 0) {
-            try {
-                Cups.CupsDest[] dests = (Cups.CupsDest[]) new Cups.CupsDest(destsPtr).toArray(numDests);
-                for (Cups.CupsDest dest : dests) {
-                    if (dest.name == null) {
-                        continue;
-                    }
-                    String name = dest.name;
-                    boolean isDefault = dest.is_default != 0;
-
-                    String deviceUri = Normal.EMPTY;
-                    String printerInfo = Normal.EMPTY;
-                    String printerMakeModel = Normal.EMPTY;
-                    String printerState = Normal.EMPTY;
-                    String stateReasons = Normal.EMPTY;
-
-                    if (dest.num_options > 0 && dest.options != null) {
-                        deviceUri = getOption(dest, "device-uri");
-                        printerInfo = getOption(dest, "printer-info");
-                        printerMakeModel = getOption(dest, "printer-make-and-model");
-                        printerState = getOption(dest, "printer-state");
-                        stateReasons = getOption(dest, "printer-state-reasons");
-                    }
-
-                    PrinterStatus status = parseStateFromCups(printerState, stateReasons);
-                    String statusReason = "none".equals(stateReasons) ? Normal.EMPTY : stateReasons;
-                    // Use printer-type bit flag for locality (device-uri not available to non-root)
-                    int printerType = Parsing.parseIntOrDefault(getOption(dest, "printer-type"), 0);
-                    boolean isLocal = (printerType & Cups.CUPS_PRINTER_REMOTE) == 0;
-
-                    printers.add(
-                            new CupsPrinter(name, printerMakeModel, printerInfo, status, statusReason, isDefault,
-                                    isLocal, deviceUri));
-                }
-            } finally {
-                Cups.INSTANCE.cupsFreeDests(numDests, destsPtr);
-            }
-        }
-        return printers;
-    }
-
-    /**
-     * Returns the option.
-     *
-     * @param dest       the dest
-     * @param optionName the option name
-     * @return the get option result
-     */
-    private static String getOption(Cups.CupsDest dest, String optionName) {
-        String value = Cups.INSTANCE.cupsGetOption(optionName, dest.num_options, dest.options);
-        return value != null ? value : Normal.EMPTY;
-    }
-
-    /**
-     * Parses the state from cups.
-     *
-     * @param state        the state
-     * @param stateReasons the state reasons
-     * @return the parse state from cups result
-     */
-    static PrinterStatus parseStateFromCups(String state, String stateReasons) {
-        if (!stateReasons.isEmpty() && !"none".equals(stateReasons)) {
-            String lower = StringKit.toLowerCase(stateReasons);
-            if (lower.contains("error") || lower.contains("fault")) {
-                return PrinterStatus.ERROR;
-            }
-        }
-        if (state.isEmpty()) {
-            return PrinterStatus.UNKNOWN;
-        }
-        int stateInt = Parsing.parseIntOrDefault(state, -1);
-        switch (stateInt) {
-            case IPP_PRINTER_IDLE:
-                return PrinterStatus.IDLE;
-
-            case IPP_PRINTER_PROCESSING:
-                return PrinterStatus.PRINTING;
-
-            case IPP_PRINTER_STOPPED:
-                return PrinterStatus.OFFLINE;
-
-            default:
-                return PrinterStatus.UNKNOWN;
-        }
-    }
-
-    /**
      * Gets printers by parsing lpstat command output.
      *
      * @param factory function to create concrete printer instances
@@ -282,9 +185,104 @@ public class CupsPrinter extends AbstractPrinter {
     }
 
     /**
-     * Factory interface for creating concrete printer instances.
+     * Parses the state from cups.
      *
-     * @author Kimi Liu
+     * @param state        the state
+     * @param stateReasons the state reasons
+     * @return the parse state from cups result
+     */
+    static PrinterStatus parseStateFromCups(String state, String stateReasons) {
+        if (!stateReasons.isEmpty() && !"none".equals(stateReasons)) {
+            String lower = StringKit.toLowerCase(stateReasons);
+            if (lower.contains("error") || lower.contains("fault")) {
+                return PrinterStatus.ERROR;
+            }
+        }
+        if (state.isEmpty()) {
+            return PrinterStatus.UNKNOWN;
+        }
+        int stateInt = Parsing.parseIntOrDefault(state, -1);
+        switch (stateInt) {
+            case IPP_PRINTER_IDLE:
+                return PrinterStatus.IDLE;
+
+            case IPP_PRINTER_PROCESSING:
+                return PrinterStatus.PRINTING;
+
+            case IPP_PRINTER_STOPPED:
+                return PrinterStatus.OFFLINE;
+
+            default:
+                return PrinterStatus.UNKNOWN;
+        }
+    }
+
+    /**
+     * Returns the option.
+     *
+     * @param dest       the dest
+     * @param optionName the option name
+     * @return the get option result
+     */
+    private static String getOption(Cups.CupsDest dest, String optionName) {
+        String value = Cups.INSTANCE.cupsGetOption(optionName, dest.num_options, dest.options);
+        return value != null ? value : Normal.EMPTY;
+    }
+
+    /**
+     * Returns the printers from lib cups.
+     *
+     * @return the get printers from lib cups result
+     */
+    private static List<Printer> getPrintersFromLibCups() {
+        List<Printer> printers = new ArrayList<>();
+        PointerByReference destsRef = new PointerByReference();
+        int numDests = Cups.INSTANCE.cupsGetDests(destsRef);
+        Pointer destsPtr = destsRef.getValue();
+
+        if (destsPtr != null && numDests > 0) {
+            try {
+                Cups.CupsDest[] dests = (Cups.CupsDest[]) new Cups.CupsDest(destsPtr).toArray(numDests);
+                for (Cups.CupsDest dest : dests) {
+                    if (dest.name == null) {
+                        continue;
+                    }
+                    String name = dest.name;
+                    boolean isDefault = dest.is_default != 0;
+
+                    String deviceUri = Normal.EMPTY;
+                    String printerInfo = Normal.EMPTY;
+                    String printerMakeModel = Normal.EMPTY;
+                    String printerState = Normal.EMPTY;
+                    String stateReasons = Normal.EMPTY;
+
+                    if (dest.num_options > 0 && dest.options != null) {
+                        deviceUri = getOption(dest, "device-uri");
+                        printerInfo = getOption(dest, "printer-info");
+                        printerMakeModel = getOption(dest, "printer-make-and-model");
+                        printerState = getOption(dest, "printer-state");
+                        stateReasons = getOption(dest, "printer-state-reasons");
+                    }
+
+                    PrinterStatus status = parseStateFromCups(printerState, stateReasons);
+                    String statusReason = "none".equals(stateReasons) ? Normal.EMPTY : stateReasons;
+                    // Use printer-type bit flag for locality (device-uri not available to non-root)
+                    int printerType = Parsing.parseIntOrDefault(getOption(dest, "printer-type"), 0);
+                    boolean isLocal = (printerType & Cups.CUPS_PRINTER_REMOTE) == 0;
+
+                    printers.add(
+                            new CupsPrinter(name, printerMakeModel, printerInfo, status, statusReason, isDefault,
+                                    isLocal, deviceUri));
+                }
+            } finally {
+                Cups.INSTANCE.cupsFreeDests(numDests, destsPtr);
+            }
+        }
+        return printers;
+    }
+
+    /**
+     * Factory interface for creating concrete printer instances.
      */
     @FunctionalInterface
     protected interface PrinterFactory {

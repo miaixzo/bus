@@ -40,6 +40,17 @@ import org.miaixz.bus.core.lang.Optional;
 public interface ScimResourceStore {
 
     /**
+     * Executes ordered Bulk operations with standard fail-on-errors stopping behavior.
+     *
+     * @param sourceId compiled server-role Source identifier
+     * @param request  typed standard Bulk request
+     * @param context  immutable invocation context
+     * @param timeout  shared end-to-end timeout
+     * @return stage containing an ordered BulkResponse or a closed failure
+     */
+    CompletionStage<Outcome<BulkResponse>> bulk(String sourceId, BulkRequest request, Context context, Timeout timeout);
+
+    /**
      * Persists one newly created User or Group.
      *
      * @param sourceId compiled server-role Source identifier
@@ -51,19 +62,32 @@ public interface ScimResourceStore {
     CompletionStage<Outcome<Resource>> create(String sourceId, Resource resource, Context context, Timeout timeout);
 
     /**
-     * Retrieves one User or Group.
+     * Deletes one User or Group using its conditional version.
      *
      * @param sourceId compiled server-role Source identifier
      * @param target   typed target resource reference
+     * @param ifMatch  optional HTTP entity tag precondition
      * @param context  immutable invocation context
      * @param timeout  shared end-to-end timeout
-     * @return stage containing the current resource or a closed failure
+     * @return stage containing empty success or a closed failure
      */
-    CompletionStage<Outcome<Resource>> retrieve(
+    CompletionStage<Outcome<Void>> delete(
             String sourceId,
             ResourceTarget target,
+            Optional<String> ifMatch,
             Context context,
             Timeout timeout);
+
+    /**
+     * Atomically applies one ordered RFC 7644 PatchOp.
+     *
+     * @param sourceId compiled server-role Source identifier
+     * @param request  target and ordered patch operations
+     * @param context  immutable invocation context
+     * @param timeout  shared end-to-end timeout
+     * @return stage containing the patched representation or a closed failure
+     */
+    CompletionStage<Outcome<Resource>> patch(String sourceId, PatchRequest request, Context context, Timeout timeout);
 
     /**
      * Atomically replaces one User or Group.
@@ -85,32 +109,39 @@ public interface ScimResourceStore {
             Timeout timeout);
 
     /**
-     * Atomically applies one ordered RFC 7644 PatchOp.
+     * Loads ResourceType discovery resources for the current SCIM Service Provider Source.
      *
      * @param sourceId compiled server-role Source identifier
-     * @param request  target and ordered patch operations
      * @param context  immutable invocation context
      * @param timeout  shared end-to-end timeout
-     * @return stage containing the patched representation or a closed failure
+     * @return stage containing a ResourceType-only ListResponse or a closed failure
      */
-    CompletionStage<Outcome<Resource>> patch(String sourceId, PatchRequest request, Context context, Timeout timeout);
+    CompletionStage<Outcome<ListResponse>> resourceTypes(String sourceId, Context context, Timeout timeout);
 
     /**
-     * Deletes one User or Group using its conditional version.
+     * Retrieves one User or Group.
      *
      * @param sourceId compiled server-role Source identifier
      * @param target   typed target resource reference
-     * @param ifMatch  optional HTTP entity tag precondition
      * @param context  immutable invocation context
      * @param timeout  shared end-to-end timeout
-     * @return stage containing empty success or a closed failure
+     * @return stage containing the current resource or a closed failure
      */
-    CompletionStage<Outcome<Void>> delete(
+    CompletionStage<Outcome<Resource>> retrieve(
             String sourceId,
             ResourceTarget target,
-            Optional<String> ifMatch,
             Context context,
             Timeout timeout);
+
+    /**
+     * Loads Schema discovery resources for the current SCIM Service Provider Source.
+     *
+     * @param sourceId compiled server-role Source identifier
+     * @param context  immutable invocation context
+     * @param timeout  shared end-to-end timeout
+     * @return stage containing a Schema-only ListResponse or a closed failure
+     */
+    CompletionStage<Outcome<ListResponse>> schemas(String sourceId, Context context, Timeout timeout);
 
     /**
      * Searches User and/or Group resources.
@@ -141,36 +172,5 @@ public interface ScimResourceStore {
             SearchRequest request,
             Context context,
             Timeout timeout);
-
-    /**
-     * Executes ordered Bulk operations with standard fail-on-errors stopping behavior.
-     *
-     * @param sourceId compiled server-role Source identifier
-     * @param request  typed standard Bulk request
-     * @param context  immutable invocation context
-     * @param timeout  shared end-to-end timeout
-     * @return stage containing an ordered BulkResponse or a closed failure
-     */
-    CompletionStage<Outcome<BulkResponse>> bulk(String sourceId, BulkRequest request, Context context, Timeout timeout);
-
-    /**
-     * Loads ResourceType discovery resources for the current SCIM Service Provider Source.
-     *
-     * @param sourceId compiled server-role Source identifier
-     * @param context  immutable invocation context
-     * @param timeout  shared end-to-end timeout
-     * @return stage containing a ResourceType-only ListResponse or a closed failure
-     */
-    CompletionStage<Outcome<ListResponse>> resourceTypes(String sourceId, Context context, Timeout timeout);
-
-    /**
-     * Loads Schema discovery resources for the current SCIM Service Provider Source.
-     *
-     * @param sourceId compiled server-role Source identifier
-     * @param context  immutable invocation context
-     * @param timeout  shared end-to-end timeout
-     * @return stage containing a Schema-only ListResponse or a closed failure
-     */
-    CompletionStage<Outcome<ListResponse>> schemas(String sourceId, Context context, Timeout timeout);
 
 }

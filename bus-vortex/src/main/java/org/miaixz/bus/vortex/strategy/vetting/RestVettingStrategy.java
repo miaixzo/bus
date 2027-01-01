@@ -24,7 +24,7 @@ import java.util.Objects;
 import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.auth.guard.GuardConfig.Signing;
-import org.miaixz.bus.auth.guard.SignValidator;
+import org.miaixz.bus.auth.guard.verify.SignValidator;
 import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.exception.ValidateException;
@@ -33,6 +33,7 @@ import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.Formats;
 import org.miaixz.bus.vortex.magic.ErrorCode;
 import org.miaixz.bus.vortex.strategy.VettingStrategy;
@@ -62,6 +63,17 @@ public class RestVettingStrategy extends VettingStrategy {
      */
     public RestVettingStrategy(Signing signing) {
         this.signing = Objects.requireNonNull(signing);
+    }
+
+    /**
+     * Reports whether the gateway chain uses this stage.
+     *
+     * @param family requested gateway family
+     * @return whether this stage serves the requested family
+     */
+    @Override
+    public boolean supports(Family family) {
+        return family == Family.REST;
     }
 
     /**
@@ -98,19 +110,6 @@ public class RestVettingStrategy extends VettingStrategy {
     }
 
     /**
-     * Requires a non-blank request parameter.
-     *
-     * @param context request context
-     * @param key     required parameter name
-     * @param errors  error code raised when the parameter is missing
-     */
-    private void requireParameter(Context context, String key, Errors errors) {
-        if (StringKit.isBlank(value(context, key))) {
-            throw new ValidateException(errors);
-        }
-    }
-
-    /**
      * Validates the request timestamp against the configured tolerance window.
      *
      * @param context request context
@@ -135,6 +134,19 @@ public class RestVettingStrategy extends VettingStrategy {
             }
             return (Void) null;
         }).onErrorMap(NumberFormatException.class, ex -> new ValidateException(ErrorCode._100111));
+    }
+
+    /**
+     * Requires a non-blank request parameter.
+     *
+     * @param context request context
+     * @param key     required parameter name
+     * @param errors  error code raised when the parameter is missing
+     */
+    private void requireParameter(Context context, String key, Errors errors) {
+        if (StringKit.isBlank(value(context, key))) {
+            throw new ValidateException(errors);
+        }
     }
 
 }

@@ -58,6 +58,37 @@ public class NativeWorkflowAdapter {
     }
 
     /**
+     * Creates a typed activity stub without Temporal's Jackson 2-bound activity invocation handler.
+     *
+     * @param activityClass activity interface
+     * @param options       activity options
+     * @param <A>           activity interface type
+     * @return typed activity stub
+     * @throws NullPointerException     if {@code activityClass} is {@code null}
+     * @throws IllegalArgumentException if invoked methods are not declared on an {@link ActivityInterface}
+     */
+    public static <A> A newActivityStub(Class<A> activityClass, ActivityOptions options) {
+        Objects.requireNonNull(activityClass, "activityClass must not be null");
+        ActivityStub stub = Workflow.newUntypedActivityStub(options);
+        InvocationHandler handler = (proxy, method, args) -> {
+            if (method.getDeclaringClass() == Object.class) {
+                return objectMethod(proxy, method, args);
+            }
+            ActivityInterface activityInterface = activityInterface(activityClass, method);
+            String activityName = activityTypeName(activityInterface, method);
+            Object result = stub.execute(
+                    activityName,
+                    method.getReturnType(),
+                    method.getGenericReturnType(),
+                    args == null ? Normal.EMPTY_OBJECT_ARRAY : args);
+            return defaultValue(result, method.getReturnType());
+        };
+        Object proxy = Proxy
+                .newProxyInstance(activityClass.getClassLoader(), new Class<?>[] { activityClass }, handler);
+        return activityClass.cast(proxy);
+    }
+
+    /**
      * Registers activity implementations with a Temporal worker.
      * <p>
      * Bypasses Temporal 1.35 metadata validation methods that hard-link Jackson 2 while preserving the same activity
@@ -122,34 +153,60 @@ public class NativeWorkflowAdapter {
     }
 
     /**
-     * Creates a typed activity stub without Temporal's Jackson 2-bound activity invocation handler.
+     * Creates Temporal's internal POJO activity executor for the supplied implementation method.
+     * <p>
+     * This mirrors the SDK's normal executor construction while avoiding the metadata validation path that requires
+     * Jackson 2. The data converter, interceptors, context propagators and execution context factory are reused from
+     * the existing worker task handler.
      *
-     * @param activityClass activity interface
-     * @param options       activity options
-     * @param <A>           activity interface type
-     * @return typed activity stub
-     * @throws NullPointerException     if {@code activityClass} is {@code null}
-     * @throws IllegalArgumentException if invoked methods are not declared on an {@link ActivityInterface}
+     * @param taskHandler Temporal internal activity task handler
+     * @param activity    activity implementation instance
+     * @param method      activity method to execute
+     * @return Temporal internal activity executor
+     * @throws ReflectiveOperationException if the expected Temporal internal constructor or fields are unavailable
      */
-    public static <A> A newActivityStub(Class<A> activityClass, ActivityOptions options) {
-        Objects.requireNonNull(activityClass, "activityClass must not be null");
-        ActivityStub stub = Workflow.newUntypedActivityStub(options);
-        InvocationHandler handler = (proxy, method, args) -> {
-            if (method.getDeclaringClass() == Object.class) {
-                return objectMethod(proxy, method, args);
-            }
-            ActivityInterface activityInterface = activityInterface(activityClass, method);
-            String activityName = activityTypeName(activityInterface, method);
-            Object result = stub.execute(
-                    activityName,
-                    method.getReturnType(),
-                    method.getGenericReturnType(),
-                    args == null ? Normal.EMPTY_OBJECT_ARRAY : args);
-            return defaultValue(result, method.getReturnType());
-        };
-        Object proxy = Proxy
-                .newProxyInstance(activityClass.getClassLoader(), new Class<?>[] { activityClass }, handler);
-        return activityClass.cast(proxy);
+    private static Object activityExecutor(Object taskHandler, Object activity, Method method)
+            throws ReflectiveOperationException {
+        Constructor<?> constructor = Class
+                .forName("io.temporal.internal.activity.ActivityTaskExecutors$POJOActivityImplementation")
+                .getDeclaredConstructor(
+                        Method.class,
+                        Object.class,
+                        Class.forName("io.temporal.common.converter.DataConverter"),
+                        List.class,
+                        Class.forName("[Lio.temporal.common.interceptors.WorkerInterceptor;"),
+                        Class.forName("io.temporal.internal.activity.ActivityExecutionContextFactory"));
+        constructor.setAccessible(true);
+        return constructor.newInstance(
+                method,
+                activity,
+                field(taskHandler, "dataConverter"),
+                field(taskHandler, "contextPropagators"),
+                field(taskHandler, "interceptors"),
+                field(taskHandler, "executionContextFactory"));
+    }
+
+    /**
+     * Locates the {@link ActivityInterface} annotation that applies to an activity method.
+     * <p>
+     * The method declaring interface is checked first because that is the normal Temporal contract location. The
+     * activity class itself is used as a fallback for implementations that place the annotation directly on the class.
+     *
+     * @param activityClass activity interface or implementation class used by the proxy
+     * @param method        invoked activity method
+     * @return resolved activity interface annotation
+     * @throws IllegalArgumentException if neither the method declaration nor activity class is annotated
+     */
+    private static ActivityInterface activityInterface(Class<?> activityClass, Method method) {
+        ActivityInterface activityInterface = method.getDeclaringClass().getAnnotation(ActivityInterface.class);
+        if (activityInterface != null) {
+            return activityInterface;
+        }
+        activityInterface = activityClass.getAnnotation(ActivityInterface.class);
+        if (activityInterface != null) {
+            return activityInterface;
+        }
+        throw new IllegalArgumentException("Activity method is not declared on an @ActivityInterface: " + method);
     }
 
     /**
@@ -194,40 +251,6 @@ public class NativeWorkflowAdapter {
     }
 
     /**
-     * Creates Temporal's internal POJO activity executor for the supplied implementation method.
-     * <p>
-     * This mirrors the SDK's normal executor construction while avoiding the metadata validation path that requires
-     * Jackson 2. The data converter, interceptors, context propagators and execution context factory are reused from
-     * the existing worker task handler.
-     *
-     * @param taskHandler Temporal internal activity task handler
-     * @param activity    activity implementation instance
-     * @param method      activity method to execute
-     * @return Temporal internal activity executor
-     * @throws ReflectiveOperationException if the expected Temporal internal constructor or fields are unavailable
-     */
-    private static Object activityExecutor(Object taskHandler, Object activity, Method method)
-            throws ReflectiveOperationException {
-        Constructor<?> constructor = Class
-                .forName("io.temporal.internal.activity.ActivityTaskExecutors$POJOActivityImplementation")
-                .getDeclaredConstructor(
-                        Method.class,
-                        Object.class,
-                        Class.forName("io.temporal.common.converter.DataConverter"),
-                        List.class,
-                        Class.forName("[Lio.temporal.common.interceptors.WorkerInterceptor;"),
-                        Class.forName("io.temporal.internal.activity.ActivityExecutionContextFactory"));
-        constructor.setAccessible(true);
-        return constructor.newInstance(
-                method,
-                activity,
-                field(taskHandler, "dataConverter"),
-                field(taskHandler, "contextPropagators"),
-                field(taskHandler, "interceptors"),
-                field(taskHandler, "executionContextFactory"));
-    }
-
-    /**
      * Resolves the Temporal activity type name for a method.
      * <p>
      * Explicit {@link ActivityMethod#name()} values have priority. Otherwise the name is built from the activity
@@ -244,29 +267,6 @@ public class NativeWorkflowAdapter {
         }
         String name = method.getName();
         return activityInterface.namePrefix() + StringKit.toUpperCase(name.substring(0, 1)) + name.substring(1);
-    }
-
-    /**
-     * Locates the {@link ActivityInterface} annotation that applies to an activity method.
-     * <p>
-     * The method declaring interface is checked first because that is the normal Temporal contract location. The
-     * activity class itself is used as a fallback for implementations that place the annotation directly on the class.
-     *
-     * @param activityClass activity interface or implementation class used by the proxy
-     * @param method        invoked activity method
-     * @return resolved activity interface annotation
-     * @throws IllegalArgumentException if neither the method declaration nor activity class is annotated
-     */
-    private static ActivityInterface activityInterface(Class<?> activityClass, Method method) {
-        ActivityInterface activityInterface = method.getDeclaringClass().getAnnotation(ActivityInterface.class);
-        if (activityInterface != null) {
-            return activityInterface;
-        }
-        activityInterface = activityClass.getAnnotation(ActivityInterface.class);
-        if (activityInterface != null) {
-            return activityInterface;
-        }
-        throw new IllegalArgumentException("Activity method is not declared on an @ActivityInterface: " + method);
     }
 
     /**
@@ -311,6 +311,22 @@ public class NativeWorkflowAdapter {
     }
 
     /**
+     * Reads a private field from a Temporal internal object.
+     * <p>
+     * The adapter intentionally keeps this reflective access in one place because it depends on Temporal SDK internals.
+     *
+     * @param target object that owns the field
+     * @param name   field name
+     * @return field value
+     * @throws ReflectiveOperationException if the field cannot be found or read
+     */
+    private static Object field(Object target, String name) throws ReflectiveOperationException {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
+
+    /**
      * Handles {@link Object} methods invoked on a generated activity proxy.
      * <p>
      * Activity method calls are dispatched to Temporal, but {@code toString}, {@code hashCode} and {@code equals} must
@@ -334,22 +350,6 @@ public class NativeWorkflowAdapter {
             return proxy == args[0];
         }
         throw new UnsupportedOperationException("Unsupported Object method: " + name);
-    }
-
-    /**
-     * Reads a private field from a Temporal internal object.
-     * <p>
-     * The adapter intentionally keeps this reflective access in one place because it depends on Temporal SDK internals.
-     *
-     * @param target object that owns the field
-     * @param name   field name
-     * @return field value
-     * @throws ReflectiveOperationException if the field cannot be found or read
-     */
-    private static Object field(Object target, String name) throws ReflectiveOperationException {
-        Field field = target.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(target);
     }
 
 }

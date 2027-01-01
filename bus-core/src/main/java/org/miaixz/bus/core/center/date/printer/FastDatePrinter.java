@@ -64,25 +64,6 @@ public class FastDatePrinter extends SimpleDatePrinter implements FormatPrinter 
     }
 
     /**
-     * Formats a {@link Date}, {@link Calendar}, or {@link Long} (milliseconds) object into a date string.
-     *
-     * @param obj The object to format.
-     * @return The formatted string.
-     * @throws IllegalArgumentException if the object type is not supported.
-     */
-    public String format(final Object obj) {
-        if (obj instanceof Date) {
-            return format((Date) obj);
-        } else if (obj instanceof Calendar) {
-            return format((Calendar) obj);
-        } else if (obj instanceof Long) {
-            return format((Long) obj);
-        } else {
-            throw new IllegalArgumentException("Unknown class: " + (obj == null ? "<null>" : obj.getClass().getName()));
-        }
-    }
-
-    /**
      * Formats a {@link Date} object into a date string.
      *
      * @param date The date object.
@@ -159,6 +140,34 @@ public class FastDatePrinter extends SimpleDatePrinter implements FormatPrinter 
     }
 
     /**
+     * Formats a {@link Date}, {@link Calendar}, or {@link Long} (milliseconds) object into a date string.
+     *
+     * @param obj The object to format.
+     * @return The formatted string.
+     * @throws IllegalArgumentException if the object type is not supported.
+     */
+    public String format(final Object obj) {
+        if (obj instanceof Date) {
+            return format((Date) obj);
+        } else if (obj instanceof Calendar) {
+            return format((Calendar) obj);
+        } else if (obj instanceof Long) {
+            return format((Long) obj);
+        } else {
+            throw new IllegalArgumentException("Unknown class: " + (obj == null ? "<null>" : obj.getClass().getName()));
+        }
+    }
+
+    /**
+     * Gets an estimate of the maximum length that the formatted date string could have.
+     *
+     * @return The estimated maximum length.
+     */
+    public int getMaxLengthEstimate() {
+        return datePattern.getEstimateLength();
+    }
+
+    /**
      * Applies the formatting rules to a timestamp, appending the result to a buffer. This method uses a cached
      * {@link Calendar} instance to reduce object creation overhead.
      *
@@ -176,15 +185,6 @@ public class FastDatePrinter extends SimpleDatePrinter implements FormatPrinter 
         final B b = datePattern.applyRules(calendar, buf);
         queue.offer(calendar);
         return b;
-    }
-
-    /**
-     * Gets an estimate of the maximum length that the formatted date string could have.
-     *
-     * @return The estimated maximum length.
-     */
-    public int getMaxLengthEstimate() {
-        return datePattern.getEstimateLength();
     }
 
 }

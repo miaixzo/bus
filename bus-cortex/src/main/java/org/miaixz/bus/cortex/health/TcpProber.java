@@ -60,17 +60,6 @@ public class TcpProber implements Prober {
     }
 
     /**
-     * Returns whether this prober can attempt a TCP connection to the supplied instance.
-     *
-     * @param instance candidate instance
-     * @return true when instance, host and port are non-null; host text and port range are not validated
-     */
-    @Override
-    public boolean supports(Instance instance) {
-        return instance != null && instance.getHost() != null && instance.getPort() != null;
-    }
-
-    /**
      * Attempts a TCP socket connection to the instance's host and port.
      *
      * @param instance non-null instance; an absent port defaults to 80, and supports is not called automatically
@@ -107,6 +96,17 @@ public class TcpProber implements Prober {
             return Status.fail("TCP check failed: " + e.getMessage(), name()).detail("host", host)
                     .detail("port", Integer.toString(port));
         }
+    }
+
+    /**
+     * Returns whether this prober can attempt a TCP connection to the supplied instance.
+     *
+     * @param instance candidate instance
+     * @return true when instance, host and port are non-null; host text and port range are not validated
+     */
+    @Override
+    public boolean supports(Instance instance) {
+        return instance != null && instance.getHost() != null && instance.getPort() != null;
     }
 
 }

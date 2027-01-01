@@ -89,26 +89,6 @@ public class WorkflowPublisherManager implements Publisher {
     }
 
     /**
-     * Completes workflow binding options with publisher binding defaults.
-     *
-     * @param source  source workflow binding options
-     * @param binding workflow binding
-     * @return completed workflow binding options
-     */
-    private static WorkflowBindingOptions completeOptions(
-            WorkflowBindingOptions source,
-            WorkflowPublisherBinding binding) {
-        WorkflowBindingOptions target = source == null ? WorkflowBindingOptions.defaults() : source;
-        if (!StringKit.hasText(target.getTaskQueue())) {
-            target.setTaskQueue(binding.getTaskQueue());
-        }
-        if (!StringKit.hasText(target.getWorkflowType())) {
-            target.setWorkflowType(binding.getWorkflowType());
-        }
-        return target;
-    }
-
-    /**
      * Publishes a workflow execution with the specified arguments.
      * <p>
      * On transient connection errors, the cached client is invalidated and the publish is retried once.
@@ -180,6 +160,26 @@ public class WorkflowPublisherManager implements Publisher {
     }
 
     /**
+     * Completes workflow binding options with publisher binding defaults.
+     *
+     * @param source  source workflow binding options
+     * @param binding workflow binding
+     * @return completed workflow binding options
+     */
+    private static WorkflowBindingOptions completeOptions(
+            WorkflowBindingOptions source,
+            WorkflowPublisherBinding binding) {
+        WorkflowBindingOptions target = source == null ? WorkflowBindingOptions.defaults() : source;
+        if (!StringKit.hasText(target.getTaskQueue())) {
+            target.setTaskQueue(binding.getTaskQueue());
+        }
+        if (!StringKit.hasText(target.getWorkflowType())) {
+            target.setWorkflowType(binding.getWorkflowType());
+        }
+        return target;
+    }
+
+    /**
      * Executes a single publish attempt.
      *
      * @param args the workflow arguments
@@ -247,34 +247,6 @@ public class WorkflowPublisherManager implements Publisher {
     }
 
     /**
-     * Returns {@code true} if the exception indicates a transient connection error.
-     *
-     * @param ex the throwable to inspect
-     * @return {@code true} if the error is connection-related
-     */
-    private boolean isConnectionError(Throwable ex) {
-        Throwable current = ex;
-        while (current != null) {
-            String grpcStatusCode = extractGrpcStatusCode(current);
-            if ("UNAVAILABLE".equals(grpcStatusCode) || "DEADLINE_EXCEEDED".equals(grpcStatusCode)
-                    || "CANCELLED".equals(grpcStatusCode)) {
-                return true;
-            }
-            String msg = current.getMessage();
-            if (StringKit.hasText(msg)
-                    && (msg.contains("UNAVAILABLE") || msg.contains("DEADLINE_EXCEEDED") || msg.contains("CANCELLED")
-                            || msg.contains("connection reset") || msg.contains("connection refused"))) {
-                return true;
-            }
-            if (current instanceof IOException) {
-                return true;
-            }
-            current = current.getCause();
-        }
-        return false;
-    }
-
-    /**
      * Extracts the gRPC status code from a throwable without introducing a direct gRPC compile-time dependency.
      *
      * @param throwable the throwable to inspect
@@ -320,6 +292,34 @@ public class WorkflowPublisherManager implements Publisher {
                     e.getClass().getSimpleName());
             return null;
         }
+    }
+
+    /**
+     * Returns {@code true} if the exception indicates a transient connection error.
+     *
+     * @param ex the throwable to inspect
+     * @return {@code true} if the error is connection-related
+     */
+    private boolean isConnectionError(Throwable ex) {
+        Throwable current = ex;
+        while (current != null) {
+            String grpcStatusCode = extractGrpcStatusCode(current);
+            if ("UNAVAILABLE".equals(grpcStatusCode) || "DEADLINE_EXCEEDED".equals(grpcStatusCode)
+                    || "CANCELLED".equals(grpcStatusCode)) {
+                return true;
+            }
+            String msg = current.getMessage();
+            if (StringKit.hasText(msg)
+                    && (msg.contains("UNAVAILABLE") || msg.contains("DEADLINE_EXCEEDED") || msg.contains("CANCELLED")
+                            || msg.contains("connection reset") || msg.contains("connection refused"))) {
+                return true;
+            }
+            if (current instanceof IOException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
 }

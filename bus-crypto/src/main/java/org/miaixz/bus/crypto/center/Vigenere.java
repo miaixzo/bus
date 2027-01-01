@@ -37,36 +37,6 @@ public class Vigenere {
     }
 
     /**
-     * Encrypts the data.
-     *
-     * @param data      The data to encrypt.
-     * @param cipherKey The key.
-     * @return The ciphertext.
-     */
-    public static String encrypt(final CharSequence data, final CharSequence cipherKey) {
-        Assert.notNull(data, "data must not be null");
-        Assert.notNull(cipherKey, "cipherKey must not be null");
-        final int dataLen = data.length();
-        final int cipherKeyLen = cipherKey.length();
-        if (cipherKeyLen == 0) {
-            throw new IllegalArgumentException("cipherKey must not be empty");
-        }
-
-        final char[] cipherArray = new char[dataLen];
-        for (int i = 0; i < dataLen / cipherKeyLen + 1; i++) {
-            for (int t = 0; t < cipherKeyLen; t++) {
-                if (t + i * cipherKeyLen < dataLen) {
-                    final char dataChar = data.charAt(t + i * cipherKeyLen);
-                    final char cipherKeyChar = cipherKey.charAt(t);
-                    cipherArray[t + i * cipherKeyLen] = (char) ((dataChar + cipherKeyChar - 64) % 95 + 32);
-                }
-            }
-        }
-
-        return String.valueOf(cipherArray);
-    }
-
-    /**
      * Decrypts the data.
      *
      * @param data      The ciphertext.
@@ -97,6 +67,36 @@ public class Vigenere {
             }
         }
         return String.valueOf(clearArray);
+    }
+
+    /**
+     * Encrypts the data.
+     *
+     * @param data      The data to encrypt.
+     * @param cipherKey The key.
+     * @return The ciphertext.
+     */
+    public static String encrypt(final CharSequence data, final CharSequence cipherKey) {
+        Assert.notNull(data, "data must not be null");
+        Assert.notNull(cipherKey, "cipherKey must not be null");
+        final int dataLen = data.length();
+        final int cipherKeyLen = cipherKey.length();
+        if (cipherKeyLen == 0) {
+            throw new IllegalArgumentException("cipherKey must not be empty");
+        }
+
+        final char[] cipherArray = new char[dataLen];
+        for (int i = 0; i < dataLen / cipherKeyLen + 1; i++) {
+            for (int t = 0; t < cipherKeyLen; t++) {
+                if (t + i * cipherKeyLen < dataLen) {
+                    final char dataChar = data.charAt(t + i * cipherKeyLen);
+                    final char cipherKeyChar = cipherKey.charAt(t);
+                    cipherArray[t + i * cipherKeyLen] = (char) ((dataChar + cipherKeyChar - 64) % 95 + 32);
+                }
+            }
+        }
+
+        return String.valueOf(cipherArray);
     }
 
 }

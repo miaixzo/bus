@@ -169,22 +169,6 @@ public enum Ansi4BitColor implements AnsiElement {
     }
 
     /**
-     * Retrieves the {@code Ansi4BitColor} enum constant corresponding to the given ANSI code.
-     *
-     * @param code The 4-bit ANSI color code.
-     * @return The {@code Ansi4BitColor} enum constant.
-     * @throws IllegalArgumentException if no matching {@code Ansi4BitColor} instance is found for the given code.
-     */
-    public static Ansi4BitColor of(int code) {
-        for (Ansi4BitColor item : Ansi4BitColor.values()) {
-            if (item.getCode() == code) {
-                return item;
-            }
-        }
-        throw new IllegalArgumentException(StringKit.format("No matched Ansi4BitColor instance, code={}", code));
-    }
-
-    /**
      * Retrieves the ANSI code for this color, assuming it's a foreground color.
      *
      * @return The ANSI code for the foreground color.
@@ -192,6 +176,26 @@ public enum Ansi4BitColor implements AnsiElement {
     @Override
     public int getCode() {
         return getCode(false);
+    }
+
+    /**
+     * Returns the string representation of the ANSI code for this color.
+     *
+     * @return The ANSI code as a string.
+     */
+    @Override
+    public String toString() {
+        return StringKit.toString(this.code);
+    }
+
+    /**
+     * Returns the corresponding background color for this foreground color. If this enum constant already represents a
+     * background color, it returns itself.
+     *
+     * @return An {@code Ansi4BitColor} representing the background version of this color.
+     */
+    public Ansi4BitColor asBackground() {
+        return Ansi4BitColor.of(getCode(true));
     }
 
     /**
@@ -207,23 +211,19 @@ public enum Ansi4BitColor implements AnsiElement {
     }
 
     /**
-     * Returns the corresponding background color for this foreground color. If this enum constant already represents a
-     * background color, it returns itself.
+     * Retrieves the {@code Ansi4BitColor} enum constant corresponding to the given ANSI code.
      *
-     * @return An {@code Ansi4BitColor} representing the background version of this color.
+     * @param code The 4-bit ANSI color code.
+     * @return The {@code Ansi4BitColor} enum constant.
+     * @throws IllegalArgumentException if no matching {@code Ansi4BitColor} instance is found for the given code.
      */
-    public Ansi4BitColor asBackground() {
-        return Ansi4BitColor.of(getCode(true));
-    }
-
-    /**
-     * Returns the string representation of the ANSI code for this color.
-     *
-     * @return The ANSI code as a string.
-     */
-    @Override
-    public String toString() {
-        return StringKit.toString(this.code);
+    public static Ansi4BitColor of(int code) {
+        for (Ansi4BitColor item : Ansi4BitColor.values()) {
+            if (item.getCode() == code) {
+                return item;
+            }
+        }
+        throw new IllegalArgumentException(StringKit.format("No matched Ansi4BitColor instance, code={}", code));
     }
 
 }

@@ -51,6 +51,26 @@ public abstract class Replenish extends Tradition {
     }
 
     /**
+     * Gets the name of the underlying traditional element.
+     *
+     * @return The name of the tradition.
+     */
+    @Override
+    public String getName() {
+        return tradition.getName();
+    }
+
+    /**
+     * Returns the string representation of this object.
+     *
+     * @return the string representation
+     */
+    @Override
+    public String toString() {
+        return String.format("%s第%d天", tradition, dayIndex + 1);
+    }
+
+    /**
      * Gets the day index within the event.
      *
      * @return The 0-based day index.
@@ -66,26 +86,6 @@ public abstract class Replenish extends Tradition {
      */
     protected Almanac getTradition() {
         return tradition;
-    }
-
-    /**
-     * Returns the string representation of this object.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        return String.format("%s第%d天", tradition, dayIndex + 1);
-    }
-
-    /**
-     * Gets the name of the underlying traditional element.
-     *
-     * @return The name of the tradition.
-     */
-    @Override
-    public String getName() {
-        return tradition.getName();
     }
 
 }

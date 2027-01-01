@@ -56,40 +56,6 @@ public abstract class FormatCache<F extends Format> {
     }
 
     /**
-     * Retrieves the date/time format pattern based on the specified date and time styles and locale.
-     *
-     * @param dateStyle The date style: FULL, LONG, MEDIUM, or SHORT; {@code null} means no date.
-     * @param timeStyle The time style: FULL, LONG, MEDIUM, or SHORT; {@code null} means no time.
-     * @param locale    The non-null locale.
-     * @return The localized standard date/time format pattern.
-     * @throws IllegalArgumentException if the locale does not define a date/time pattern.
-     */
-    static String getPatternForStyle(final Integer dateStyle, final Integer timeStyle, final Locale locale) {
-        final Tuple key = new Tuple(dateStyle, timeStyle, locale);
-        String pattern = C_DATE_TIME_INSTANCE_CACHE.get(key);
-        if (pattern == null) {
-            try {
-                final DateFormat formatter;
-                if (dateStyle == null) {
-                    formatter = DateFormat.getTimeInstance(timeStyle, locale);
-                } else if (timeStyle == null) {
-                    formatter = DateFormat.getDateInstance(dateStyle, locale);
-                } else {
-                    formatter = DateFormat.getDateTimeInstance(dateStyle, timeStyle, locale);
-                }
-                pattern = ((SimpleDateFormat) formatter).toPattern();
-                final String previous = C_DATE_TIME_INSTANCE_CACHE.putIfAbsent(key, pattern);
-                if (previous != null) {
-                    pattern = previous;
-                }
-            } catch (final ClassCastException ex) {
-                throw new IllegalArgumentException("No date time pattern for locale: " + locale);
-            }
-        }
-        return pattern;
-    }
-
-    /**
      * Retrieves a cached formatter instance using default pattern, time zone, and locale.
      *
      * @return A date/time formatter.
@@ -139,6 +105,20 @@ public abstract class FormatCache<F extends Format> {
     abstract protected F createInstance(String pattern, TimeZone timeZone, Locale locale);
 
     /**
+     * Retrieves a date formatter instance based on the specified date style, time zone, and locale.
+     *
+     * @param dateStyle The date style: FULL, LONG, MEDIUM, or SHORT.
+     * @param timeZone  The optional time zone, overriding the time zone for formatting dates; {@code null} means use
+     *                  default locale.
+     * @param locale    The optional locale, overriding the system locale.
+     * @return The localized standard date formatter.
+     * @throws IllegalArgumentException if the locale does not define a date pattern.
+     */
+    F getDateInstance(final int dateStyle, final TimeZone timeZone, final Locale locale) {
+        return getDateTimeInstance(dateStyle, null, timeZone, locale);
+    }
+
+    /**
      * Retrieves a formatter instance based on the specified date and time styles, time zone, and locale.
      *
      * @param dateStyle The date style: FULL, LONG, MEDIUM, or SHORT; {@code null} means no date.
@@ -158,17 +138,37 @@ public abstract class FormatCache<F extends Format> {
     }
 
     /**
-     * Retrieves a date formatter instance based on the specified date style, time zone, and locale.
+     * Retrieves the date/time format pattern based on the specified date and time styles and locale.
      *
-     * @param dateStyle The date style: FULL, LONG, MEDIUM, or SHORT.
-     * @param timeZone  The optional time zone, overriding the time zone for formatting dates; {@code null} means use
-     *                  default locale.
-     * @param locale    The optional locale, overriding the system locale.
-     * @return The localized standard date formatter.
-     * @throws IllegalArgumentException if the locale does not define a date pattern.
+     * @param dateStyle The date style: FULL, LONG, MEDIUM, or SHORT; {@code null} means no date.
+     * @param timeStyle The time style: FULL, LONG, MEDIUM, or SHORT; {@code null} means no time.
+     * @param locale    The non-null locale.
+     * @return The localized standard date/time format pattern.
+     * @throws IllegalArgumentException if the locale does not define a date/time pattern.
      */
-    F getDateInstance(final int dateStyle, final TimeZone timeZone, final Locale locale) {
-        return getDateTimeInstance(dateStyle, null, timeZone, locale);
+    static String getPatternForStyle(final Integer dateStyle, final Integer timeStyle, final Locale locale) {
+        final Tuple key = new Tuple(dateStyle, timeStyle, locale);
+        String pattern = C_DATE_TIME_INSTANCE_CACHE.get(key);
+        if (pattern == null) {
+            try {
+                final DateFormat formatter;
+                if (dateStyle == null) {
+                    formatter = DateFormat.getTimeInstance(timeStyle, locale);
+                } else if (timeStyle == null) {
+                    formatter = DateFormat.getDateInstance(dateStyle, locale);
+                } else {
+                    formatter = DateFormat.getDateTimeInstance(dateStyle, timeStyle, locale);
+                }
+                pattern = ((SimpleDateFormat) formatter).toPattern();
+                final String previous = C_DATE_TIME_INSTANCE_CACHE.putIfAbsent(key, pattern);
+                if (previous != null) {
+                    pattern = previous;
+                }
+            } catch (final ClassCastException ex) {
+                throw new IllegalArgumentException("No date time pattern for locale: " + locale);
+            }
+        }
+        return pattern;
     }
 
     /**

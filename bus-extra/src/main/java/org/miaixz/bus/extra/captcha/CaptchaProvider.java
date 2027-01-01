@@ -30,16 +30,16 @@ import java.io.OutputStream;
 public interface CaptchaProvider {
 
     /**
-     * Creates a CAPTCHA. Implementations should generate both a random CAPTCHA string and a CAPTCHA image.
-     */
-    void of();
-
-    /**
      * Retrieves the text content of the generated CAPTCHA.
      *
      * @return The text content of the CAPTCHA.
      */
     String get();
+
+    /**
+     * Creates a CAPTCHA. Implementations should generate both a random CAPTCHA string and a CAPTCHA image.
+     */
+    void of();
 
     /**
      * Verifies if the user-provided CAPTCHA input matches the generated CAPTCHA text. It is recommended to perform a

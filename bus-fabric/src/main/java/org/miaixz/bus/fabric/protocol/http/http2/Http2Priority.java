@@ -53,6 +53,18 @@ public record Http2Priority(int dependencyStreamId, int weight, boolean exclusiv
     }
 
     /**
+     * Encodes priority metadata as immutable payload bytes.
+     *
+     * @return payload
+     */
+    public ByteString encodeBytes() {
+        final Buffer payload = new Buffer();
+        payload.writeInt(exclusive ? dependencyStreamId | Builder.HTTP2_PRIORITY_EXCLUSIVE_MASK : dependencyStreamId);
+        payload.writeByte(weight - Normal._1);
+        return payload.readByteString();
+    }
+
+    /**
      * Creates priority metadata.
      *
      * @param dependencyStreamId dependency stream id
@@ -82,24 +94,6 @@ public record Http2Priority(int dependencyStreamId, int weight, boolean exclusiv
     }
 
     /**
-     * Decodes priority metadata from a readable view.
-     *
-     * @param view     priority view
-     * @param streamId owning stream id
-     * @return priority
-     */
-    private static Http2Priority decodeView(final Buffer view, final int streamId) {
-        final int dependency = view.readInt();
-        final boolean exclusive = (dependency & Builder.HTTP2_PRIORITY_EXCLUSIVE_MASK) != Normal._0;
-        final int dependencyStreamId = dependency & Integer.MAX_VALUE;
-        if (streamId > Normal._0 && dependencyStreamId == streamId) {
-            throw new ProtocolException("HTTP/2 stream cannot depend on itself");
-        }
-        return new Http2Priority(dependencyStreamId, (view.readByte() & Builder.UNSIGNED_BYTE_MASK) + Normal._1,
-                exclusive);
-    }
-
-    /**
      * Decodes priority metadata from a core buffer.
      *
      * @param payload  priority payload
@@ -118,15 +112,21 @@ public record Http2Priority(int dependencyStreamId, int weight, boolean exclusiv
     }
 
     /**
-     * Encodes priority metadata as immutable payload bytes.
+     * Decodes priority metadata from a readable view.
      *
-     * @return payload
+     * @param view     priority view
+     * @param streamId owning stream id
+     * @return priority
      */
-    public ByteString encodeBytes() {
-        final Buffer payload = new Buffer();
-        payload.writeInt(exclusive ? dependencyStreamId | Builder.HTTP2_PRIORITY_EXCLUSIVE_MASK : dependencyStreamId);
-        payload.writeByte(weight - Normal._1);
-        return payload.readByteString();
+    private static Http2Priority decodeView(final Buffer view, final int streamId) {
+        final int dependency = view.readInt();
+        final boolean exclusive = (dependency & Builder.HTTP2_PRIORITY_EXCLUSIVE_MASK) != Normal._0;
+        final int dependencyStreamId = dependency & Integer.MAX_VALUE;
+        if (streamId > Normal._0 && dependencyStreamId == streamId) {
+            throw new ProtocolException("HTTP/2 stream cannot depend on itself");
+        }
+        return new Http2Priority(dependencyStreamId, (view.readByte() & Builder.UNSIGNED_BYTE_MASK) + Normal._1,
+                exclusive);
     }
 
 }

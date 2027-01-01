@@ -40,19 +40,19 @@ import org.miaixz.bus.validate.magic.Matcher;
 public @interface Complex {
 
     /**
-     * Specifies the name of the validator to be used. This is used to look up the validator in the {@link Registry}. If
-     * both {@code value} and {@code clazz} are specified, {@code clazz} takes precedence.
-     *
-     * @return the name of the validator.
-     */
-    String value() default Normal.EMPTY;
-
-    /**
      * Specifies the {@link Matcher} class that implements the validation logic. This provides a direct, type-safe way
      * to link the annotation to its validator, and it is prioritized over the {@code value} attribute.
      *
      * @return the validator class.
      */
     Class<? extends Matcher> clazz() default Matcher.class;
+
+    /**
+     * Specifies the name of the validator to be used. This is used to look up the validator in the {@link Registry}. If
+     * both {@code value} and {@code clazz} are specified, {@code clazz} takes precedence.
+     *
+     * @return the name of the validator.
+     */
+    String value() default Normal.EMPTY;
 
 }

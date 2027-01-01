@@ -196,14 +196,134 @@ public class GroupHookParams implements Serializable {
     }
 
     /**
-     * Sets the url.
+     * Sets the confidential issues events.
      *
-     * @param url the url value
+     * @param confidentialIssuesEvents the confidential issues events value
      * @return the result
      */
 
-    public GroupHookParams setUrl(String url) {
-        this.url = url;
+    public GroupHookParams setConfidentialIssuesEvents(Boolean confidentialIssuesEvents) {
+        this.confidentialIssuesEvents = confidentialIssuesEvents;
+        return this;
+    }
+
+    /**
+     * Sets the confidential note events.
+     *
+     * @param confidentialNoteEvents the confidential note events value
+     * @return the result
+     */
+
+    public GroupHookParams setConfidentialNoteEvents(Boolean confidentialNoteEvents) {
+        this.confidentialNoteEvents = confidentialNoteEvents;
+        return this;
+    }
+
+    /**
+     * Sets the custom webhook template.
+     *
+     * @param customWebhookTemplate the custom webhook template value
+     * @return the result
+     */
+
+    public GroupHookParams setCustomWebhookTemplate(String customWebhookTemplate) {
+        this.customWebhookTemplate = customWebhookTemplate;
+        return this;
+    }
+
+    /**
+     * Sets the deployment events.
+     *
+     * @param deploymentEvents the deployment events value
+     * @return the result
+     */
+
+    public GroupHookParams setDeploymentEvents(Boolean deploymentEvents) {
+        this.deploymentEvents = deploymentEvents;
+        return this;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     * @return the result
+     */
+
+    public GroupHookParams setDescription(String description) {
+        this.description = description;
+        return this;
+    }
+
+    /**
+     * Sets the enable ssl verification.
+     *
+     * @param enableSslVerification the enable ssl verification value
+     * @return the result
+     */
+
+    public GroupHookParams setEnableSslVerification(Boolean enableSslVerification) {
+        this.enableSslVerification = enableSslVerification;
+        return this;
+    }
+
+    /**
+     * Sets the feature flag events.
+     *
+     * @param featureFlagEvents the feature flag events value
+     * @return the result
+     */
+
+    public GroupHookParams setFeatureFlagEvents(Boolean featureFlagEvents) {
+        this.featureFlagEvents = featureFlagEvents;
+        return this;
+    }
+
+    /**
+     * Sets the issues events.
+     *
+     * @param issuesEvents the issues events value
+     * @return the result
+     */
+
+    public GroupHookParams setIssuesEvents(Boolean issuesEvents) {
+        this.issuesEvents = issuesEvents;
+        return this;
+    }
+
+    /**
+     * Sets the job events.
+     *
+     * @param jobEvents the job events value
+     * @return the result
+     */
+
+    public GroupHookParams setJobEvents(Boolean jobEvents) {
+        this.jobEvents = jobEvents;
+        return this;
+    }
+
+    /**
+     * Sets the member events.
+     *
+     * @param memberEvents the member events value
+     * @return the result
+     */
+
+    public GroupHookParams setMemberEvents(Boolean memberEvents) {
+        this.memberEvents = memberEvents;
+        return this;
+    }
+
+    /**
+     * Sets the merge requests events.
+     *
+     * @param mergeRequestsEvents the merge requests events value
+     * @return the result
+     */
+
+    public GroupHookParams setMergeRequestsEvents(Boolean mergeRequestsEvents) {
+        this.mergeRequestsEvents = mergeRequestsEvents;
         return this;
     }
 
@@ -220,14 +340,26 @@ public class GroupHookParams implements Serializable {
     }
 
     /**
-     * Sets the description.
+     * Sets the note events.
      *
-     * @param description the description value
+     * @param noteEvents the note events value
      * @return the result
      */
 
-    public GroupHookParams setDescription(String description) {
-        this.description = description;
+    public GroupHookParams setNoteEvents(Boolean noteEvents) {
+        this.noteEvents = noteEvents;
+        return this;
+    }
+
+    /**
+     * Sets the pipeline events.
+     *
+     * @param pipelineEvents the pipeline events value
+     * @return the result
+     */
+
+    public GroupHookParams setPipelineEvents(Boolean pipelineEvents) {
+        this.pipelineEvents = pipelineEvents;
         return this;
     }
 
@@ -256,138 +388,6 @@ public class GroupHookParams implements Serializable {
     }
 
     /**
-     * Sets the issues events.
-     *
-     * @param issuesEvents the issues events value
-     * @return the result
-     */
-
-    public GroupHookParams setIssuesEvents(Boolean issuesEvents) {
-        this.issuesEvents = issuesEvents;
-        return this;
-    }
-
-    /**
-     * Sets the confidential issues events.
-     *
-     * @param confidentialIssuesEvents the confidential issues events value
-     * @return the result
-     */
-
-    public GroupHookParams setConfidentialIssuesEvents(Boolean confidentialIssuesEvents) {
-        this.confidentialIssuesEvents = confidentialIssuesEvents;
-        return this;
-    }
-
-    /**
-     * Sets the merge requests events.
-     *
-     * @param mergeRequestsEvents the merge requests events value
-     * @return the result
-     */
-
-    public GroupHookParams setMergeRequestsEvents(Boolean mergeRequestsEvents) {
-        this.mergeRequestsEvents = mergeRequestsEvents;
-        return this;
-    }
-
-    /**
-     * Sets the tag push events.
-     *
-     * @param tagPushEvents the tag push events value
-     * @return the result
-     */
-
-    public GroupHookParams setTagPushEvents(Boolean tagPushEvents) {
-        this.tagPushEvents = tagPushEvents;
-        return this;
-    }
-
-    /**
-     * Sets the note events.
-     *
-     * @param noteEvents the note events value
-     * @return the result
-     */
-
-    public GroupHookParams setNoteEvents(Boolean noteEvents) {
-        this.noteEvents = noteEvents;
-        return this;
-    }
-
-    /**
-     * Sets the confidential note events.
-     *
-     * @param confidentialNoteEvents the confidential note events value
-     * @return the result
-     */
-
-    public GroupHookParams setConfidentialNoteEvents(Boolean confidentialNoteEvents) {
-        this.confidentialNoteEvents = confidentialNoteEvents;
-        return this;
-    }
-
-    /**
-     * Sets the job events.
-     *
-     * @param jobEvents the job events value
-     * @return the result
-     */
-
-    public GroupHookParams setJobEvents(Boolean jobEvents) {
-        this.jobEvents = jobEvents;
-        return this;
-    }
-
-    /**
-     * Sets the pipeline events.
-     *
-     * @param pipelineEvents the pipeline events value
-     * @return the result
-     */
-
-    public GroupHookParams setPipelineEvents(Boolean pipelineEvents) {
-        this.pipelineEvents = pipelineEvents;
-        return this;
-    }
-
-    /**
-     * Sets the wiki page events.
-     *
-     * @param wikiPageEvents the wiki page events value
-     * @return the result
-     */
-
-    public GroupHookParams setWikiPageEvents(Boolean wikiPageEvents) {
-        this.wikiPageEvents = wikiPageEvents;
-        return this;
-    }
-
-    /**
-     * Sets the deployment events.
-     *
-     * @param deploymentEvents the deployment events value
-     * @return the result
-     */
-
-    public GroupHookParams setDeploymentEvents(Boolean deploymentEvents) {
-        this.deploymentEvents = deploymentEvents;
-        return this;
-    }
-
-    /**
-     * Sets the feature flag events.
-     *
-     * @param featureFlagEvents the feature flag events value
-     * @return the result
-     */
-
-    public GroupHookParams setFeatureFlagEvents(Boolean featureFlagEvents) {
-        this.featureFlagEvents = featureFlagEvents;
-        return this;
-    }
-
-    /**
      * Sets the releases events.
      *
      * @param releasesEvents the releases events value
@@ -396,54 +396,6 @@ public class GroupHookParams implements Serializable {
 
     public GroupHookParams setReleasesEvents(Boolean releasesEvents) {
         this.releasesEvents = releasesEvents;
-        return this;
-    }
-
-    /**
-     * Sets the subgroup events.
-     *
-     * @param subgroupEvents the subgroup events value
-     * @return the result
-     */
-
-    public GroupHookParams setSubgroupEvents(Boolean subgroupEvents) {
-        this.subgroupEvents = subgroupEvents;
-        return this;
-    }
-
-    /**
-     * Sets the member events.
-     *
-     * @param memberEvents the member events value
-     * @return the result
-     */
-
-    public GroupHookParams setMemberEvents(Boolean memberEvents) {
-        this.memberEvents = memberEvents;
-        return this;
-    }
-
-    /**
-     * Sets the enable ssl verification.
-     *
-     * @param enableSslVerification the enable ssl verification value
-     * @return the result
-     */
-
-    public GroupHookParams setEnableSslVerification(Boolean enableSslVerification) {
-        this.enableSslVerification = enableSslVerification;
-        return this;
-    }
-
-    /**
-     * Sets the token.
-     *
-     * @param token the token value
-     * @return the result
-     */
-
-    public GroupHookParams setToken(String token) {
-        this.token = token;
         return this;
     }
 
@@ -460,14 +412,62 @@ public class GroupHookParams implements Serializable {
     }
 
     /**
-     * Sets the custom webhook template.
+     * Sets the subgroup events.
      *
-     * @param customWebhookTemplate the custom webhook template value
+     * @param subgroupEvents the subgroup events value
      * @return the result
      */
 
-    public GroupHookParams setCustomWebhookTemplate(String customWebhookTemplate) {
-        this.customWebhookTemplate = customWebhookTemplate;
+    public GroupHookParams setSubgroupEvents(Boolean subgroupEvents) {
+        this.subgroupEvents = subgroupEvents;
+        return this;
+    }
+
+    /**
+     * Sets the tag push events.
+     *
+     * @param tagPushEvents the tag push events value
+     * @return the result
+     */
+
+    public GroupHookParams setTagPushEvents(Boolean tagPushEvents) {
+        this.tagPushEvents = tagPushEvents;
+        return this;
+    }
+
+    /**
+     * Sets the token.
+     *
+     * @param token the token value
+     * @return the result
+     */
+
+    public GroupHookParams setToken(String token) {
+        this.token = token;
+        return this;
+    }
+
+    /**
+     * Sets the url.
+     *
+     * @param url the url value
+     * @return the result
+     */
+
+    public GroupHookParams setUrl(String url) {
+        this.url = url;
+        return this;
+    }
+
+    /**
+     * Sets the wiki page events.
+     *
+     * @param wikiPageEvents the wiki page events value
+     * @return the result
+     */
+
+    public GroupHookParams setWikiPageEvents(Boolean wikiPageEvents) {
+        this.wikiPageEvents = wikiPageEvents;
         return this;
     }
 

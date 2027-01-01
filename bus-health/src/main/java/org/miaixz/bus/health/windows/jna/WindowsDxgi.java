@@ -103,6 +103,73 @@ public class WindowsDxgi {
         // No initialization required.
     }
 
+    /*
+     * Adapter matching.
+     */
+
+    /**
+     * Finds the best-matching DXGI adapter for a given vendor ID, device ID, and adapter name.
+     *
+     * <p>
+     * Matching priority:
+     * <ol>
+     * <li>Vendor ID + Device ID (exact, both non-zero)</li>
+     * <li>Normalized name match (case-insensitive, ignoring {@code (R)}, {@code (TM)}, extra spaces)</li>
+     * </ol>
+     *
+     * <p>
+     * If multiple adapters share the same vendor+device ID (e.g. multi-GPU), the first one is returned. If no confident
+     * match is found, returns {@code null}.
+     *
+     * @param adapters    list from {@link #queryAdapters()}
+     * @param vendorId    PCI vendor ID parsed from the registry key (0 if unknown)
+     * @param deviceId    PCI device ID parsed from the registry key (0 if unknown)
+     * @param adapterName adapter name from the registry {@code DriverDesc} value
+     * @return best-matching adapter, or {@code null}
+     */
+    public static DxgiAdapterInfo findMatch(
+            List<DxgiAdapterInfo> adapters,
+            int vendorId,
+            int deviceId,
+            String adapterName) {
+        // Priority 1: vendor + device ID
+        if (vendorId != 0 && deviceId != 0) {
+            for (DxgiAdapterInfo a : adapters) {
+                if (a.getVendorId() == vendorId && a.getDeviceId() == deviceId) {
+                    return a;
+                }
+            }
+        }
+        // Priority 2: normalized name
+        if (adapterName != null && !adapterName.isEmpty()) {
+            String norm = normalizeName(adapterName);
+            for (DxgiAdapterInfo a : adapters) {
+                if (normalizeName(a.getDescription()).equals(norm)) {
+                    return a;
+                }
+            }
+        }
+        return null;
+    }
+
+    /*
+     * Adapter name normalization.
+     */
+
+    /**
+     * Normalizes an adapter name for fuzzy matching: lower-case, strips {@code (R)}/{@code (TM)}, collapses whitespace.
+     *
+     * @param name the raw adapter name, may be {@code null}
+     * @return normalized name, never {@code null}
+     */
+    public static String normalizeName(String name) {
+        if (name == null) {
+            return Normal.EMPTY;
+        }
+        return StringKit.toLowerCase(name).replace("(r)", Normal.EMPTY).replace("(tm)", Normal.EMPTY)
+                .replaceAll("\\s+", Symbol.SPACE).trim();
+    }
+
     /**
      * Enumerates all DXGI display adapters and returns their identity and dedicated video memory.
      *
@@ -188,55 +255,6 @@ public class WindowsDxgi {
     }
 
     /*
-     * Adapter matching.
-     */
-
-    /**
-     * Finds the best-matching DXGI adapter for a given vendor ID, device ID, and adapter name.
-     *
-     * <p>
-     * Matching priority:
-     * <ol>
-     * <li>Vendor ID + Device ID (exact, both non-zero)</li>
-     * <li>Normalized name match (case-insensitive, ignoring {@code (R)}, {@code (TM)}, extra spaces)</li>
-     * </ol>
-     *
-     * <p>
-     * If multiple adapters share the same vendor+device ID (e.g. multi-GPU), the first one is returned. If no confident
-     * match is found, returns {@code null}.
-     *
-     * @param adapters    list from {@link #queryAdapters()}
-     * @param vendorId    PCI vendor ID parsed from the registry key (0 if unknown)
-     * @param deviceId    PCI device ID parsed from the registry key (0 if unknown)
-     * @param adapterName adapter name from the registry {@code DriverDesc} value
-     * @return best-matching adapter, or {@code null}
-     */
-    public static DxgiAdapterInfo findMatch(
-            List<DxgiAdapterInfo> adapters,
-            int vendorId,
-            int deviceId,
-            String adapterName) {
-        // Priority 1: vendor + device ID
-        if (vendorId != 0 && deviceId != 0) {
-            for (DxgiAdapterInfo a : adapters) {
-                if (a.getVendorId() == vendorId && a.getDeviceId() == deviceId) {
-                    return a;
-                }
-            }
-        }
-        // Priority 2: normalized name
-        if (adapterName != null && !adapterName.isEmpty()) {
-            String norm = normalizeName(adapterName);
-            for (DxgiAdapterInfo a : adapters) {
-                if (normalizeName(a.getDescription()).equals(norm)) {
-                    return a;
-                }
-            }
-        }
-        return null;
-    }
-
-    /*
      * Registry value conversion.
      */
 
@@ -269,31 +287,11 @@ public class WindowsDxgi {
     }
 
     /*
-     * Adapter name normalization.
-     */
-
-    /**
-     * Normalizes an adapter name for fuzzy matching: lower-case, strips {@code (R)}/{@code (TM)}, collapses whitespace.
-     *
-     * @param name the raw adapter name, may be {@code null}
-     * @return normalized name, never {@code null}
-     */
-    public static String normalizeName(String name) {
-        if (name == null) {
-            return Normal.EMPTY;
-        }
-        return StringKit.toLowerCase(name).replace("(r)", Normal.EMPTY).replace("(tm)", Normal.EMPTY)
-                .replaceAll("\\s+", Symbol.SPACE).trim();
-    }
-
-    /*
      * Native DXGI library binding.
      */
 
     /**
      * Minimal binding to {@code dxgi.dll} just to call {@code CreateDXGIFactory}.
-     *
-     * @author Kimi Liu
      */
     private interface DxgiLib extends StdCallLibrary {
 
@@ -329,8 +327,6 @@ public class WindowsDxgi {
      * <li>SharedSystemMemory: SIZE_T = 8 bytes</li>
      * <li>AdapterLuid: LUID = 8 bytes</li>
      * </ul>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "Description", "VendorId", "DeviceId", "SubSysId", "Revision", "DedicatedVideoMemory",
             "DedicatedSystemMemory", "SharedSystemMemory", "AdapterLuidLowPart", "AdapterLuidHighPart" })
@@ -413,8 +409,6 @@ public class WindowsDxgi {
      * slot 8  GetDesc         (IDXGIAdapter)
      * slot 9  CheckInterfaceSupport (IDXGIAdapter)
      * </pre>
-     *
-     * @author Kimi Liu
      */
     private static final class DxgiAdapter extends COMInvoker {
 
@@ -464,8 +458,6 @@ public class WindowsDxgi {
      * slot 6  GetParent       (IDXGIObject)
      * slot 7  EnumAdapters    (IDXGIFactory)
      * </pre>
-     *
-     * @author Kimi Liu
      */
     private static final class DxgiFactory extends COMInvoker {
 

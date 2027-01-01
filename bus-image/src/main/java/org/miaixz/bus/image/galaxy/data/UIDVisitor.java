@@ -22,7 +22,7 @@ package org.miaixz.bus.image.galaxy.data;
 import java.util.Map;
 
 /**
- * Represents the UIDVisitor type.
+ * Visits UID-valued attributes to apply a configured mapping and record replaced values.
  *
  * @author Kimi Liu
  */

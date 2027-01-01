@@ -32,9 +32,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BiConsumer;
 
 import org.miaixz.bus.core.Lifecycle;
+import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.Assert;
@@ -165,9 +165,6 @@ public class WebSocketServer implements Lifecycle {
     private final AtomicBoolean started;
 
     /**
-     * Terminal shutdown guard.
-     */
-    /**
      * Accepted transports, including TLS and HTTP handshakes still in progress.
      */
     private final Queue<AcceptedTransport> transports;
@@ -177,9 +174,6 @@ public class WebSocketServer implements Lifecycle {
      */
     private final Queue<SocketChannel> acceptedChannels;
 
-    /**
-     * Sessions registered only after successful HTTP upgrade.
-     */
     /**
      * Listening server channel.
      */
@@ -220,6 +214,45 @@ public class WebSocketServer implements Lifecycle {
     }
 
     /**
+     * Returns whether this server is accepting connections.
+     *
+     * @return true when running
+     */
+    @Override
+    public boolean active() {
+        final ServerSocketChannel current = serverChannel;
+        return !runtime.shuttingDown() && runtime.state() == State.RUNNING && current != null && current.isOpen();
+    }
+
+    /**
+     * Returns lifecycle state.
+     *
+     * @return current server lifecycle state
+     */
+    @Override
+    public State state() {
+        return runtime.state();
+    }
+
+    /**
+     * Returns bind address.
+     *
+     * @return configured listening address
+     */
+    public Address address() {
+        return address;
+    }
+
+    /**
+     * Returns immutable server attributes.
+     *
+     * @return immutable observer and socket-option attributes exposed by the server
+     */
+    public Map<String, Object> attributes() {
+        return Map.of(ATTRIBUTE_OBSERVER, observer, ATTRIBUTE_SOCKET_OPTIONS, socketOptions);
+    }
+
+    /**
      * Creates a builder.
      *
      * @param context shared context
@@ -230,128 +263,30 @@ public class WebSocketServer implements Lifecycle {
     }
 
     /**
-     * Waits for one TLS setup future and preserves its runtime cause.
+     * Cancels this server and all accepted resources immediately.
      *
-     * @param future  setup future
-     * @param message checked-failure message
-     * @param <T>     result type
-     * @return completed result
+     * @return true when lifecycle changed
      */
-    private static <T> T await(final CompletableFuture<T> future, final String message) {
-        try {
-            return require(future, "Setup future").join();
-        } catch (final CompletionException e) {
-            final Throwable cause = e.getCause();
-            if (cause instanceof RuntimeException runtime) {
-                throw runtime;
-            }
-            throw new InternalException(message, cause == null ? e : cause);
-        }
+    public boolean cancel() {
+        return shutdown(false);
     }
 
     /**
-     * Builds a stable dispatch key for one accepted session.
+     * Sends close code 1001, waits for the configured close interval, and releases remaining resources.
      *
-     * @param peerAddress peer address
-     * @return dispatch key
+     * @return true when lifecycle changed
      */
-    private static String dispatchKey(final Address peerAddress) {
-        return peerAddress.scheme() + Symbol.COLON + Symbol.SLASH + Symbol.SLASH + peerAddress.host() + Symbol.C_COLON
-                + peerAddress.port();
+    public boolean close() {
+        return shutdown(true);
     }
 
     /**
-     * Quietly closes a listening channel that failed during startup.
+     * Executes this server by starting it.
      *
-     * @param channel listening channel
+     * @return this server
      */
-    private static void closeServerChannel(final ServerSocketChannel channel) {
-        if (channel == null) {
-            return;
-        }
-        try {
-            channel.close();
-        } catch (final IOException ignored) {
-            // The original startup failure remains authoritative.
-        }
-    }
-
-    /**
-     * Converts a duration to a saturated nanosecond interval.
-     *
-     * @param duration interval to convert
-     * @return interval in nanoseconds, or {@link Long#MAX_VALUE} on overflow
-     */
-    private static long durationNanos(final Duration duration) {
-        try {
-            return duration.toNanos();
-        } catch (final ArithmeticException e) {
-            return Long.MAX_VALUE;
-        }
-    }
-
-    /**
-     * Computes non-negative elapsed nanoseconds with wrap-safe subtraction.
-     *
-     * @param now       current monotonic time
-     * @param startedAt start time
-     * @return elapsed nanoseconds
-     */
-    private static long elapsed(final long now, final long startedAt) {
-        final long value = now - startedAt;
-        return value < Normal.LONG_ZERO ? Long.MAX_VALUE : value;
-    }
-
-    /**
-     * Aggregates cleanup failures using suppressed causes.
-     *
-     * @param failure current failure
-     * @param next    next failure
-     * @return primary failure
-     */
-    private static RuntimeException append(final RuntimeException failure, final RuntimeException next) {
-        if (failure == null) {
-            return next;
-        }
-        if (failure != next) {
-            failure.addSuppressed(next);
-        }
-        return failure;
-    }
-
-    /**
-     * Returns a timeout policy with one replacement automatic ping interval.
-     *
-     * @param timeout source timeout
-     * @param ping    ping interval
-     * @return updated timeout
-     */
-    private static Timeout withPing(final Timeout timeout, final Duration ping) {
-        return new Timeout(timeout.connect(), timeout.read(), timeout.write(), timeout.call(), ping, timeout.close());
-    }
-
-    /**
-     * Validates that server TLS context and settings are configured as one pair.
-     *
-     * @param context  TLS context
-     * @param settings TLS settings
-     */
-    private static void validateTlsPair(final TlsContext context, final TlsSettings settings) {
-        if ((context == null) != (settings == null)) {
-            throw new ValidateException("TLS context and settings must be configured together");
-        }
-    }
-
-    /**
-     * Validates a required value.
-     *
-     * @param value reference to validate
-     * @param name  field name included in the validation failure
-     * @param <T>   reference type
-     * @return validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    public WebSocketServer execute() {
+        return start();
     }
 
     /**
@@ -398,72 +333,6 @@ public class WebSocketServer implements Lifecycle {
     }
 
     /**
-     * Executes this server by starting it.
-     *
-     * @return this server
-     */
-    public WebSocketServer execute() {
-        return start();
-    }
-
-    /**
-     * Sends close code 1001, waits for the configured close interval, and releases remaining resources.
-     *
-     * @return true when lifecycle changed
-     */
-    public boolean close() {
-        return shutdown(true);
-    }
-
-    /**
-     * Cancels this server and all accepted resources immediately.
-     *
-     * @return true when lifecycle changed
-     */
-    public boolean cancel() {
-        return shutdown(false);
-    }
-
-    /**
-     * Returns lifecycle state.
-     *
-     * @return current server lifecycle state
-     */
-    @Override
-    public State state() {
-        return runtime.state();
-    }
-
-    /**
-     * Returns whether this server is accepting connections.
-     *
-     * @return true when running
-     */
-    @Override
-    public boolean active() {
-        final ServerSocketChannel current = serverChannel;
-        return !runtime.shuttingDown() && runtime.state() == State.RUNNING && current != null && current.isOpen();
-    }
-
-    /**
-     * Returns bind address.
-     *
-     * @return configured listening address
-     */
-    public Address address() {
-        return address;
-    }
-
-    /**
-     * Returns immutable server attributes.
-     *
-     * @return immutable observer and socket-option attributes exposed by the server
-     */
-    public Map<String, Object> attributes() {
-        return Map.of(ATTRIBUTE_OBSERVER, observer, ATTRIBUTE_SOCKET_OPTIONS, socketOptions);
-    }
-
-    /**
      * Accepts raw channels until shutdown closes the listening channel.
      */
     private void acceptLoop() {
@@ -500,6 +369,193 @@ public class WebSocketServer implements Lifecycle {
                 failServer(e);
             }
         }
+    }
+
+    /**
+     * Aggregates cleanup failures using suppressed causes.
+     *
+     * @param failure current failure
+     * @param next    next failure
+     * @return primary failure
+     */
+    private static RuntimeException append(final RuntimeException failure, final RuntimeException next) {
+        if (failure == null) {
+            return next;
+        }
+        if (failure != next) {
+            failure.addSuppressed(next);
+        }
+        return failure;
+    }
+
+    /**
+     * Waits for one TLS setup future and preserves its runtime cause.
+     *
+     * @param future  setup future
+     * @param message checked-failure message
+     * @param <T>     result type
+     * @return completed result
+     */
+    private static <T> T await(final CompletableFuture<T> future, final String message) {
+        try {
+            return require(future, "Setup future").join();
+        } catch (final CompletionException e) {
+            final Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new InternalException(message, cause == null ? e : cause);
+        }
+    }
+
+    /**
+     * Waits until all accepted resources close or the unified close timeout expires.
+     */
+    private void awaitGracefulClose() {
+        final long startedAt = context.clock().nanos();
+        final long limit = durationNanos(timeout.close());
+        while (hasAcceptedResources() && elapsed(context.clock().nanos(), startedAt) < limit) {
+            if (!ThreadKit.sleep(Normal._1)) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    /**
+     * Cancels and clears all tracked handles.
+     */
+    private void cancelHandles() {
+        runtime.cancelTasks();
+    }
+
+    /**
+     * Closes one raw accepted channel without destabilizing the accept loop.
+     *
+     * @param channel accepted channel
+     */
+    private void closeAcceptedChannel(final SocketChannel channel) {
+        if (channel == null) {
+            return;
+        }
+        try {
+            channel.close();
+        } catch (final IOException e) {
+            runtime.emit(
+                    ObservationMarker.WEBSOCKET_FAILED,
+                    new SocketException("Unable to close accepted WebSocket channel", e));
+        }
+    }
+
+    /**
+     * Quietly closes a listening channel that failed during startup.
+     *
+     * @param channel listening channel
+     */
+    private static void closeServerChannel(final ServerSocketChannel channel) {
+        if (channel == null) {
+            return;
+        }
+        try {
+            channel.close();
+        } catch (final IOException ignored) {
+            // The original startup failure remains authoritative.
+        }
+    }
+
+    /**
+     * Closes one accepted transport without destabilizing its setup activity.
+     *
+     * @param transport accepted transport
+     */
+    private void closeTransport(final AcceptedTransport transport) {
+        try {
+            transport.close();
+        } catch (final RuntimeException e) {
+            runtime.emit(ObservationMarker.WEBSOCKET_FAILED, e);
+        }
+    }
+
+    /**
+     * Builds a stable dispatch key for one accepted session.
+     *
+     * @param peerAddress peer address
+     * @return dispatch key
+     */
+    private static String dispatchKey(final Address peerAddress) {
+        return peerAddress.scheme() + Symbol.COLON + Symbol.SLASH + Symbol.SLASH + peerAddress.host() + Symbol.C_COLON
+                + peerAddress.port();
+    }
+
+    /**
+     * Converts a duration to a saturated nanosecond interval.
+     *
+     * @param duration interval to convert
+     * @return interval in nanoseconds, or {@link Long#MAX_VALUE} on overflow
+     */
+    private static long durationNanos(final Duration duration) {
+        try {
+            return duration.toNanos();
+        } catch (final ArithmeticException e) {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    /**
+     * Computes non-negative elapsed nanoseconds with wrap-safe subtraction.
+     *
+     * @param now       current monotonic time
+     * @param startedAt start time
+     * @return elapsed nanoseconds
+     */
+    private static long elapsed(final long now, final long startedAt) {
+        final long value = now - startedAt;
+        return value < Normal.LONG_ZERO ? Long.MAX_VALUE : value;
+    }
+
+    /**
+     * Fails the server and releases all resources after an accept-loop failure.
+     *
+     * @param cause accept-loop failure
+     */
+    private void failServer(final RuntimeException cause) {
+        if (!runtime.beginShutdown()) {
+            return;
+        }
+        RuntimeException failure = stopAccept(cause);
+        failure = terminateSessions(false, failure);
+        failure = forceClose(failure);
+        runtime.fail(failure);
+    }
+
+    /**
+     * Cancels remaining work and force-closes lower-level resources.
+     *
+     * @param failure current cleanup failure
+     * @return aggregated cleanup failure
+     */
+    private RuntimeException forceClose(final RuntimeException failure) {
+        RuntimeException currentFailure = failure;
+        cancelHandles();
+        currentFailure = terminateSessions(false, currentFailure);
+        for (final AcceptedTransport transport : new ArrayList<>(transports)) {
+            try {
+                transport.close();
+            } catch (final RuntimeException e) {
+                currentFailure = append(currentFailure, e);
+            }
+        }
+        for (final SocketChannel channel : new ArrayList<>(acceptedChannels)) {
+            try {
+                channel.close();
+            } catch (final IOException e) {
+                currentFailure = append(currentFailure, new SocketException("Unable to close accepted channel", e));
+            }
+        }
+        runtime.clearSessions();
+        transports.clear();
+        acceptedChannels.clear();
+        return currentFailure;
     }
 
     /**
@@ -583,16 +639,89 @@ public class WebSocketServer implements Lifecycle {
     }
 
     /**
-     * Applies the configured opening filter and guard before the upgrade response is written.
+     * Returns whether accepted sessions or transports still own resources.
      *
-     * @param peerAddress peer address
-     * @param headers     request headers
+     * @return true when resources remain
      */
-    private void validateOpening(final Address peerAddress, final Headers headers) {
-        Message opening = Message.of(peerAddress.protocol(), peerAddress, headers, Payload.empty(), WEBSOCKET_OPEN);
-        opening = FilterChain.apply(opening, context.filter(), filter);
-        if (guard != null) {
-            guard.check(opening).throwIfRejected();
+    private boolean hasAcceptedResources() {
+        return runtime.hasSessions() || !transports.isEmpty() || !acceptedChannels.isEmpty();
+    }
+
+    /**
+     * Notifies the user listener after a session leaves the registry normally.
+     *
+     * @param session normally closed WebSocket session removed from the registry
+     */
+    private void notifySessionClose(final WebSocketSession session) {
+        try {
+            sessionListener.close(session);
+        } catch (final RuntimeException e) {
+            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
+        }
+    }
+
+    /**
+     * Notifies the user listener after a failed session leaves the registry.
+     *
+     * @param session failed WebSocket session removed from the registry
+     * @param cause   failure cause
+     */
+    private void notifySessionFailure(final WebSocketSession session, final Throwable cause) {
+        try {
+            sessionListener.failure(session, cause);
+        } catch (final RuntimeException e) {
+            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
+        }
+    }
+
+    /**
+     * Notifies the user listener after a session enters the registry.
+     *
+     * @param session newly registered WebSocket session
+     */
+    private void notifySessionOpen(final WebSocketSession session) {
+        try {
+            sessionListener.open(session);
+        } catch (final RuntimeException e) {
+            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
+        }
+    }
+
+    /**
+     * Reports a setup failure for a connection that never became a session.
+     *
+     * @param cause setup failure
+     */
+    private void notifySetupFailure(final Throwable cause) {
+        runtime.emit(ObservationMarker.WEBSOCKET_FAILED, cause);
+        try {
+            sessionListener.failure(null, cause);
+        } catch (final RuntimeException e) {
+            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
+        }
+    }
+
+    /**
+     * Resolves one peer address and assigns the effective WS or WSS scheme.
+     *
+     * @param channel     accepted channel
+     * @param proxyHeader optional PROXY metadata
+     * @return peer address
+     */
+    private Address peerAddress(final SocketChannel channel, final ProxyHeader proxyHeader) {
+        final String scheme = tlsContext == null ? Protocol.WS.name : Protocol.WSS.name;
+        if (proxyHeader != null && proxyHeader.sourceAddress() != null) {
+            final Address source = proxyHeader.sourceAddress();
+            return new Address(scheme, source.host(), source.port(), Symbol.SLASH);
+        }
+        try {
+            final SocketAddress remote = channel.getRemoteAddress();
+            if (!(remote instanceof InetSocketAddress socket)) {
+                throw new ProtocolException("Accepted WebSocket peer address must be InetSocketAddress");
+            }
+            return new Address(scheme, socket.getHostString(), socket.getPort(), Symbol.SLASH);
+        } catch (final IOException e) {
+            throw new ProtocolException("Unable to resolve accepted WebSocket peer address", e);
         }
     }
 
@@ -604,17 +733,6 @@ public class WebSocketServer implements Lifecycle {
      */
     private Listener<WebSocketSession> registryListener(final AcceptedTransport transport) {
         return new Listener<>() {
-
-            /**
-             * Registers the opened session before forwarding the lifecycle callback.
-             *
-             * @param source newly opened WebSocket session
-             */
-            @Override
-            public void open(final WebSocketSession source) {
-                runtime.register(source);
-                notifySessionOpen(source);
-            }
 
             /**
              * Removes terminal ownership before forwarding the normal-close callback.
@@ -640,6 +758,17 @@ public class WebSocketServer implements Lifecycle {
             }
 
             /**
+             * Registers the opened session before forwarding the lifecycle callback.
+             *
+             * @param source newly opened WebSocket session
+             */
+            @Override
+            public void open(final WebSocketSession source) {
+                runtime.register(source);
+                notifySessionOpen(source);
+            }
+
+            /**
              * Removes session and transport ownership before forwarding the terminal callback.
              *
              * @param source terminal session
@@ -653,20 +782,33 @@ public class WebSocketServer implements Lifecycle {
     }
 
     /**
-     * Tracks a dispatch handle until completion.
+     * Validates a required value.
      *
-     * @param handle dispatch handle to retain until its future completes
-     * @return the same handle after registration
+     * @param value reference to validate
+     * @param name  field name included in the validation failure
+     * @param <T>   reference type
+     * @return validated non-null reference
      */
-    private DispatchHandle track(final DispatchHandle handle) {
-        return runtime.track(handle);
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
     /**
-     * Cancels and clears all tracked handles.
+     * Builds immutable session attributes from the validated upgrade.
+     *
+     * @param headers     request headers
+     * @param proxyHeader optional PROXY metadata
+     * @return attributes
      */
-    private void cancelHandles() {
-        runtime.cancelTasks();
+    private Map<String, Object> sessionAttributes(final Headers headers, final ProxyHeader proxyHeader) {
+        final LinkedHashMap<String, Object> values = new LinkedHashMap<>();
+        values.put(ATTRIBUTE_HEADERS, headers);
+        values.put(ATTRIBUTE_OBSERVER, observer);
+        values.put(ATTRIBUTE_SOCKET_OPTIONS, socketOptions);
+        if (proxyHeader != null) {
+            values.put(ATTRIBUTE_PROXY_HEADER, proxyHeader);
+        }
+        return Map.copyOf(values);
     }
 
     /**
@@ -752,198 +894,50 @@ public class WebSocketServer implements Lifecycle {
     }
 
     /**
-     * Waits until all accepted resources close or the unified close timeout expires.
+     * Tracks a dispatch handle until completion.
+     *
+     * @param handle dispatch handle to retain until its future completes
+     * @return the same handle after registration
      */
-    private void awaitGracefulClose() {
-        final long startedAt = context.clock().nanos();
-        final long limit = durationNanos(timeout.close());
-        while (hasAcceptedResources() && elapsed(context.clock().nanos(), startedAt) < limit) {
-            if (!ThreadKit.sleep(Normal._1)) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-        }
+    private DispatchHandle track(final DispatchHandle handle) {
+        return runtime.track(handle);
     }
 
     /**
-     * Returns whether accepted sessions or transports still own resources.
+     * Applies the configured opening filter and guard before the upgrade response is written.
      *
-     * @return true when resources remain
-     */
-    private boolean hasAcceptedResources() {
-        return runtime.hasSessions() || !transports.isEmpty() || !acceptedChannels.isEmpty();
-    }
-
-    /**
-     * Cancels remaining work and force-closes lower-level resources.
-     *
-     * @param failure current cleanup failure
-     * @return aggregated cleanup failure
-     */
-    private RuntimeException forceClose(final RuntimeException failure) {
-        RuntimeException currentFailure = failure;
-        cancelHandles();
-        currentFailure = terminateSessions(false, currentFailure);
-        for (final AcceptedTransport transport : new ArrayList<>(transports)) {
-            try {
-                transport.close();
-            } catch (final RuntimeException e) {
-                currentFailure = append(currentFailure, e);
-            }
-        }
-        for (final SocketChannel channel : new ArrayList<>(acceptedChannels)) {
-            try {
-                channel.close();
-            } catch (final IOException e) {
-                currentFailure = append(currentFailure, new SocketException("Unable to close accepted channel", e));
-            }
-        }
-        runtime.clearSessions();
-        transports.clear();
-        acceptedChannels.clear();
-        return currentFailure;
-    }
-
-    /**
-     * Fails the server and releases all resources after an accept-loop failure.
-     *
-     * @param cause accept-loop failure
-     */
-    private void failServer(final RuntimeException cause) {
-        if (!runtime.beginShutdown()) {
-            return;
-        }
-        RuntimeException failure = stopAccept(cause);
-        failure = terminateSessions(false, failure);
-        failure = forceClose(failure);
-        runtime.fail(failure);
-    }
-
-    /**
-     * Builds immutable session attributes from the validated upgrade.
-     *
+     * @param peerAddress peer address
      * @param headers     request headers
-     * @param proxyHeader optional PROXY metadata
-     * @return attributes
      */
-    private Map<String, Object> sessionAttributes(final Headers headers, final ProxyHeader proxyHeader) {
-        final LinkedHashMap<String, Object> values = new LinkedHashMap<>();
-        values.put(ATTRIBUTE_HEADERS, headers);
-        values.put(ATTRIBUTE_OBSERVER, observer);
-        values.put(ATTRIBUTE_SOCKET_OPTIONS, socketOptions);
-        if (proxyHeader != null) {
-            values.put(ATTRIBUTE_PROXY_HEADER, proxyHeader);
-        }
-        return Map.copyOf(values);
-    }
-
-    /**
-     * Resolves one peer address and assigns the effective WS or WSS scheme.
-     *
-     * @param channel     accepted channel
-     * @param proxyHeader optional PROXY metadata
-     * @return peer address
-     */
-    private Address peerAddress(final SocketChannel channel, final ProxyHeader proxyHeader) {
-        final String scheme = tlsContext == null ? Protocol.WS.name : Protocol.WSS.name;
-        if (proxyHeader != null && proxyHeader.sourceAddress() != null) {
-            final Address source = proxyHeader.sourceAddress();
-            return new Address(scheme, source.host(), source.port(), Symbol.SLASH);
-        }
-        try {
-            final SocketAddress remote = channel.getRemoteAddress();
-            if (!(remote instanceof InetSocketAddress socket)) {
-                throw new ProtocolException("Accepted WebSocket peer address must be InetSocketAddress");
-            }
-            return new Address(scheme, socket.getHostString(), socket.getPort(), Symbol.SLASH);
-        } catch (final IOException e) {
-            throw new ProtocolException("Unable to resolve accepted WebSocket peer address", e);
+    private void validateOpening(final Address peerAddress, final Headers headers) {
+        Message opening = Message.of(peerAddress.protocol(), peerAddress, headers, Payload.empty(), WEBSOCKET_OPEN);
+        opening = FilterChain.apply(opening, context.filter(), filter);
+        if (guard != null) {
+            guard.check(opening).throwIfRejected();
         }
     }
 
     /**
-     * Notifies the user listener after a session enters the registry.
+     * Validates that server TLS context and settings are configured as one pair.
      *
-     * @param session newly registered WebSocket session
+     * @param context  TLS context
+     * @param settings TLS settings
      */
-    private void notifySessionOpen(final WebSocketSession session) {
-        try {
-            sessionListener.open(session);
-        } catch (final RuntimeException e) {
-            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
+    private static void validateTlsPair(final TlsContext context, final TlsSettings settings) {
+        if ((context == null) != (settings == null)) {
+            throw new ValidateException("TLS context and settings must be configured together");
         }
     }
 
     /**
-     * Notifies the user listener after a session leaves the registry normally.
+     * Returns a timeout policy with one replacement automatic ping interval.
      *
-     * @param session normally closed WebSocket session removed from the registry
+     * @param timeout source timeout
+     * @param ping    ping interval
+     * @return updated timeout
      */
-    private void notifySessionClose(final WebSocketSession session) {
-        try {
-            sessionListener.close(session);
-        } catch (final RuntimeException e) {
-            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
-        }
-    }
-
-    /**
-     * Notifies the user listener after a failed session leaves the registry.
-     *
-     * @param session failed WebSocket session removed from the registry
-     * @param cause   failure cause
-     */
-    private void notifySessionFailure(final WebSocketSession session, final Throwable cause) {
-        try {
-            sessionListener.failure(session, cause);
-        } catch (final RuntimeException e) {
-            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
-        }
-    }
-
-    /**
-     * Reports a setup failure for a connection that never became a session.
-     *
-     * @param cause setup failure
-     */
-    private void notifySetupFailure(final Throwable cause) {
-        runtime.emit(ObservationMarker.WEBSOCKET_FAILED, cause);
-        try {
-            sessionListener.failure(null, cause);
-        } catch (final RuntimeException e) {
-            runtime.emit(ObservationMarker.LISTENER_FAILED, e);
-        }
-    }
-
-    /**
-     * Closes one accepted transport without destabilizing its setup activity.
-     *
-     * @param transport accepted transport
-     */
-    private void closeTransport(final AcceptedTransport transport) {
-        try {
-            transport.close();
-        } catch (final RuntimeException e) {
-            runtime.emit(ObservationMarker.WEBSOCKET_FAILED, e);
-        }
-    }
-
-    /**
-     * Closes one raw accepted channel without destabilizing the accept loop.
-     *
-     * @param channel accepted channel
-     */
-    private void closeAcceptedChannel(final SocketChannel channel) {
-        if (channel == null) {
-            return;
-        }
-        try {
-            channel.close();
-        } catch (final IOException e) {
-            runtime.emit(
-                    ObservationMarker.WEBSOCKET_FAILED,
-                    new SocketException("Unable to close accepted WebSocket channel", e));
-        }
+    private static Timeout withPing(final Timeout timeout, final Duration ping) {
+        return new Timeout(timeout.connect(), timeout.read(), timeout.write(), timeout.call(), ping, timeout.close());
     }
 
     /**
@@ -984,24 +978,6 @@ public class WebSocketServer implements Lifecycle {
         }
 
         /**
-         * Installs one TLS boundary before its handshake begins.
-         *
-         * @param channel TLS channel
-         */
-        private synchronized void secure(final TlsChannel channel) {
-            final TlsChannel current = require(channel, "Accepted TLS channel");
-            if (tls != null) {
-                current.close();
-                throw new StatefulException("Accepted WebSocket transport already has TLS");
-            }
-            if (closed.get()) {
-                current.close();
-                throw new StatefulException("Accepted WebSocket transport is closed");
-            }
-            tls = current;
-        }
-
-        /**
          * Closes TLS, ingress, and the raw accepted channel in order exactly once.
          */
         @Override
@@ -1033,12 +1009,28 @@ public class WebSocketServer implements Lifecycle {
             }
         }
 
+        /**
+         * Installs one TLS boundary before its handshake begins.
+         *
+         * @param channel TLS channel
+         */
+        private synchronized void secure(final TlsChannel channel) {
+            final TlsChannel current = require(channel, "Accepted TLS channel");
+            if (tls != null) {
+                current.close();
+                throw new StatefulException("Accepted WebSocket transport already has TLS");
+            }
+            if (closed.get()) {
+                current.close();
+                throw new StatefulException("Accepted WebSocket transport is closed");
+            }
+            tls = current;
+        }
+
     }
 
     /**
      * Builder for WebSocket servers.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 
@@ -1139,37 +1131,13 @@ public class WebSocketServer implements Lifecycle {
         }
 
         /**
-         * Rejects response headers owned by the upgrade protocol.
+         * Sets listen backlog.
          *
-         * @param name header name
+         * @param value backlog
+         * @return this builder
          */
-        private static void rejectReservedHeader(final String name) {
-            if (Http.Header.UPGRADE.equalsIgnoreCase(name) || Http.Header.CONNECTION.equalsIgnoreCase(name)
-                    || Http.WebSocket.ACCEPT.equalsIgnoreCase(name)) {
-                throw new ValidateException("WebSocket server response header is reserved: " + name);
-            }
-        }
-
-        /**
-         * Validates host.
-         *
-         * @param host candidate local bind host
-         */
-        private static void validateHost(final String host) {
-            if (StringKit.isBlank(host) || StringKit.containsAny(host, Symbol.C_CR, Symbol.C_LF)) {
-                throw new ValidateException("WebSocket server host must be non-blank and single-line");
-            }
-        }
-
-        /**
-         * Validates port.
-         *
-         * @param port candidate local listening port
-         */
-        private static void validatePort(final int port) {
-            if (port < Normal._1 || port > Normal._65535) {
-                throw new ValidateException("WebSocket server port must be between 1 and 65535");
-            }
+        public Builder backlog(final int value) {
+            return socketOptions(copySocketOptions().backlog(value).build());
         }
 
         /**
@@ -1201,72 +1169,71 @@ public class WebSocketServer implements Lifecycle {
         }
 
         /**
-         * Sets route path.
+         * Builds a server.
          *
-         * @param value absolute path
-         * @return this builder
+         * @return configured WebSocket server in its initial lifecycle state
          */
-        public Builder path(final String value) {
-            if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)
-                    || !value.startsWith(Symbol.SLASH)) {
-                throw new ValidateException("WebSocket server path must be absolute and single-line");
+        public WebSocketServer build() {
+            if (address == null) {
+                throw new ValidateException("WebSocket server bind address must be set");
             }
-            this.path = value;
+            validateTlsPair(tlsContext, tlsSettings);
+            return new WebSocketServer(this);
+        }
+
+        /**
+         * Adds channel handler.
+         *
+         * @param channel channel identifier selected by the demultiplexer
+         * @param handler handler invoked for messages on the channel
+         * @return this builder
+         */
+        public Builder channel(final String channel, final Handler handler) {
+            demuxer().channel(channel, handler);
             return this;
         }
 
         /**
-         * Sets listen backlog.
+         * Sets channel header.
          *
-         * @param value backlog
+         * @param name header name
          * @return this builder
          */
-        public Builder backlog(final int value) {
-            return socketOptions(copySocketOptions().backlog(value).build());
-        }
-
-        /**
-         * Sets I/O thread count.
-         *
-         * @param value I/O thread count
-         * @return this builder
-         */
-        public Builder ioThreads(final int value) {
-            return socketOptions(copySocketOptions().ioThreads(value).build());
-        }
-
-        /**
-         * Sets socket options.
-         *
-         * @param options complete listening and accepted-channel socket options
-         * @return this builder
-         */
-        public Builder socketOptions(final SocketOptions options) {
-            this.socketOptions = require(options, "Socket options");
+        public Builder channelHeader(final String name) {
+            demuxer().header(name);
             return this;
         }
 
         /**
-         * Sets the unified timeout policy for TLS, sessions, and shutdown.
+         * Sets fallback handler.
          *
-         * @param timeout timeout policy
+         * @param handler fallback for unmatched channels
          * @return this builder
          */
-        public Builder timeout(final Timeout timeout) {
-            this.timeout = require(timeout, "WebSocket server timeout");
+        public Builder fallback(final Handler handler) {
+            demuxer().fallback(handler);
             return this;
         }
 
         /**
-         * Enables server-side TLS with context and settings configured as one pair.
+         * Sets filter.
          *
-         * @param context  TLS context
-         * @param settings TLS settings
+         * @param filter applied during opening and message processing
          * @return this builder
          */
-        public Builder tls(final TlsContext context, final TlsSettings settings) {
-            this.tlsContext = require(context, "TLS context");
-            this.tlsSettings = require(settings, "TLS settings");
+        public Builder filter(final Filter filter) {
+            this.filter = filter;
+            return this;
+        }
+
+        /**
+         * Sets guard.
+         *
+         * @param guard rule applied during opening and message processing
+         * @return this builder
+         */
+        public Builder guard(final GuardRule guard) {
+            this.guard = guard;
             return this;
         }
 
@@ -1301,16 +1268,99 @@ public class WebSocketServer implements Lifecycle {
         }
 
         /**
-         * Sets the selected subprotocol returned after validating that the client requested it.
+         * Sets I/O thread count.
          *
-         * @param protocol subprotocol
+         * @param value I/O thread count
          * @return this builder
          */
-        public Builder subprotocol(final String protocol) {
-            if (StringKit.isBlank(protocol) || StringKit.containsAny(protocol, Symbol.C_CR, Symbol.C_LF)) {
-                throw new ValidateException("WebSocket subprotocol must be non-blank and single-line");
+        public Builder ioThreads(final int value) {
+            return socketOptions(copySocketOptions().ioThreads(value).build());
+        }
+
+        /**
+         * Sets server listener.
+         *
+         * @param listener server lifecycle listener
+         * @return this builder
+         */
+        public Builder listener(final Listener<? super WebSocketServer> listener) {
+            this.listener = listener;
+            return this;
+        }
+
+        /**
+         * Sets observer.
+         *
+         * @param observer server and session event observer, or {@code null} for no observation
+         * @return this builder
+         */
+        public Builder observe(final EventObserver observer) {
+            this.observer = observer == null ? EventObserver.noop() : observer;
+            return this;
+        }
+
+        /**
+         * Sets error handler.
+         *
+         * @param handler error handler
+         * @return this builder
+         */
+        public Builder onError(final ConsumerX<Throwable> handler) {
+            this.errorHandler = handler == null ? cause -> {
+            } : handler;
+            return composeSessionListener();
+        }
+
+        /**
+         * Sets message handler.
+         *
+         * @param handler message handler, or {@code null} to install a no-op handler
+         * @return this builder
+         */
+        public Builder onMessage(final Handler handler) {
+            this.handler = handler == null ? Demuxer.noop() : handler;
+            this.demuxer = null;
+            return this;
+        }
+
+        /**
+         * Sets open handler.
+         *
+         * @param handler open handler
+         * @return this builder
+         */
+        public Builder onOpen(final ConsumerX<WebSocketSession> handler) {
+            this.openHandler = handler == null ? session -> {
+            } : handler;
+            return composeSessionListener();
+        }
+
+        /**
+         * Sets text handler.
+         *
+         * @param handler text handler
+         * @return this builder
+         */
+        public Builder onText(final BiConsumerX<WebSocketSession, String> handler) {
+            this.demuxer = null;
+            this.handler = handler == null ? Demuxer.noop()
+                    : (session, message) -> handler
+                            .accept((WebSocketSession) session, message.payload().text(Charset.UTF_8));
+            return this;
+        }
+
+        /**
+         * Sets route path.
+         *
+         * @param value absolute path
+         * @return this builder
+         */
+        public Builder path(final String value) {
+            if (StringKit.isBlank(value) || StringKit.containsAny(value, Symbol.C_CR, Symbol.C_LF)
+                    || !value.startsWith(Symbol.SLASH)) {
+                throw new ValidateException("WebSocket server path must be absolute and single-line");
             }
-            responseHeaders = responseHeaders.with(Http.WebSocket.PROTOCOL, protocol);
+            this.path = value;
             return this;
         }
 
@@ -1330,52 +1380,6 @@ public class WebSocketServer implements Lifecycle {
         }
 
         /**
-         * Sets message handler.
-         *
-         * @param handler message handler, or {@code null} to install a no-op handler
-         * @return this builder
-         */
-        public Builder onMessage(final Handler handler) {
-            this.handler = handler == null ? Demuxer.noop() : handler;
-            this.demuxer = null;
-            return this;
-        }
-
-        /**
-         * Adds channel handler.
-         *
-         * @param channel channel identifier selected by the demultiplexer
-         * @param handler handler invoked for messages on the channel
-         * @return this builder
-         */
-        public Builder channel(final String channel, final Handler handler) {
-            demuxer().channel(channel, handler);
-            return this;
-        }
-
-        /**
-         * Sets fallback handler.
-         *
-         * @param handler fallback for unmatched channels
-         * @return this builder
-         */
-        public Builder fallback(final Handler handler) {
-            demuxer().fallback(handler);
-            return this;
-        }
-
-        /**
-         * Sets channel header.
-         *
-         * @param name header name
-         * @return this builder
-         */
-        public Builder channelHeader(final String name) {
-            demuxer().header(name);
-            return this;
-        }
-
-        /**
          * Sets channel resolver.
          *
          * @param resolver function that resolves a channel identifier from each message
@@ -1383,88 +1387,6 @@ public class WebSocketServer implements Lifecycle {
          */
         public Builder resolver(final FunctionX<Message, String> resolver) {
             demuxer().resolver(resolver);
-            return this;
-        }
-
-        /**
-         * Sets text handler.
-         *
-         * @param handler text handler
-         * @return this builder
-         */
-        public Builder onText(final BiConsumer<WebSocketSession, String> handler) {
-            this.demuxer = null;
-            this.handler = handler == null ? Demuxer.noop()
-                    : (session, message) -> handler
-                            .accept((WebSocketSession) session, message.payload().text(Charset.UTF_8));
-            return this;
-        }
-
-        /**
-         * Sets open handler.
-         *
-         * @param handler open handler
-         * @return this builder
-         */
-        public Builder onOpen(final ConsumerX<WebSocketSession> handler) {
-            this.openHandler = handler == null ? session -> {
-            } : handler;
-            return composeSessionListener();
-        }
-
-        /**
-         * Sets error handler.
-         *
-         * @param handler error handler
-         * @return this builder
-         */
-        public Builder onError(final ConsumerX<Throwable> handler) {
-            this.errorHandler = handler == null ? cause -> {
-            } : handler;
-            return composeSessionListener();
-        }
-
-        /**
-         * Sets guard.
-         *
-         * @param guard rule applied during opening and message processing
-         * @return this builder
-         */
-        public Builder guard(final GuardRule guard) {
-            this.guard = guard;
-            return this;
-        }
-
-        /**
-         * Sets filter.
-         *
-         * @param filter applied during opening and message processing
-         * @return this builder
-         */
-        public Builder filter(final Filter filter) {
-            this.filter = filter;
-            return this;
-        }
-
-        /**
-         * Sets observer.
-         *
-         * @param observer server and session event observer, or {@code null} for no observation
-         * @return this builder
-         */
-        public Builder observe(final EventObserver observer) {
-            this.observer = observer == null ? EventObserver.noop() : observer;
-            return this;
-        }
-
-        /**
-         * Sets server listener.
-         *
-         * @param listener server lifecycle listener
-         * @return this builder
-         */
-        public Builder listener(final Listener<? super WebSocketServer> listener) {
-            this.listener = listener;
             return this;
         }
 
@@ -1480,16 +1402,14 @@ public class WebSocketServer implements Lifecycle {
         }
 
         /**
-         * Builds a server.
+         * Sets socket options.
          *
-         * @return configured WebSocket server in its initial lifecycle state
+         * @param options complete listening and accepted-channel socket options
+         * @return this builder
          */
-        public WebSocketServer build() {
-            if (address == null) {
-                throw new ValidateException("WebSocket server bind address must be set");
-            }
-            validateTlsPair(tlsContext, tlsSettings);
-            return new WebSocketServer(this);
+        public Builder socketOptions(final SocketOptions options) {
+            this.socketOptions = require(options, "Socket options");
+            return this;
         }
 
         /**
@@ -1502,22 +1422,41 @@ public class WebSocketServer implements Lifecycle {
         }
 
         /**
-         * Returns effective handler.
+         * Sets the selected subprotocol returned after validating that the client requested it.
          *
-         * @return configured direct handler or assembled channel demultiplexer
+         * @param protocol subprotocol
+         * @return this builder
          */
-        private Handler handler() {
-            return demuxer == null ? handler : demuxer.build();
+        public Builder subprotocol(final String protocol) {
+            if (StringKit.isBlank(protocol) || StringKit.containsAny(protocol, Symbol.C_CR, Symbol.C_LF)) {
+                throw new ValidateException("WebSocket subprotocol must be non-blank and single-line");
+            }
+            responseHeaders = responseHeaders.with(Http.WebSocket.PROTOCOL, protocol);
+            return this;
         }
 
         /**
-         * Returns effective session listener.
+         * Sets the unified timeout policy for TLS, sessions, and shutdown.
          *
-         * @return configured session listener or a no-op listener
+         * @param timeout timeout policy
+         * @return this builder
          */
-        private Listener<? super WebSocketSession> sessionListener() {
-            return sessionListener == null ? new Listener<>() {
-            } : sessionListener;
+        public Builder timeout(final Timeout timeout) {
+            this.timeout = require(timeout, "WebSocket server timeout");
+            return this;
+        }
+
+        /**
+         * Enables server-side TLS with context and settings configured as one pair.
+         *
+         * @param context  TLS context
+         * @param settings TLS settings
+         * @return this builder
+         */
+        public Builder tls(final TlsContext context, final TlsSettings settings) {
+            this.tlsContext = require(context, "TLS context");
+            this.tlsSettings = require(settings, "TLS settings");
+            return this;
         }
 
         /**
@@ -1527,16 +1466,6 @@ public class WebSocketServer implements Lifecycle {
          */
         private Builder composeSessionListener() {
             this.sessionListener = new Listener<>() {
-
-                /**
-                 * Forwards an opened session to the configured consumer.
-                 *
-                 * @param source newly opened WebSocket session
-                 */
-                @Override
-                public void open(final WebSocketSession source) {
-                    openHandler.accept(source);
-                }
 
                 /**
                  * Forwards a session failure to the configured error consumer.
@@ -1549,8 +1478,31 @@ public class WebSocketServer implements Lifecycle {
                     errorHandler.accept(cause);
                 }
 
+                /**
+                 * Forwards an opened session to the configured consumer.
+                 *
+                 * @param source newly opened WebSocket session
+                 */
+                @Override
+                public void open(final WebSocketSession source) {
+                    openHandler.accept(source);
+                }
+
             };
             return this;
+        }
+
+        /**
+         * Copies socket options without losing idle timeout or KCP wire version.
+         *
+         * @return mutable builder initialized from the current socket options
+         */
+        private SocketOptions.Builder copySocketOptions() {
+            return SocketOptions.builder().readBufferSize(socketOptions.readBufferSize())
+                    .writeChunkSize(socketOptions.writeChunkSize()).writeChunkCount(socketOptions.writeChunkCount())
+                    .backlog(socketOptions.backlog()).ioThreads(socketOptions.ioThreads())
+                    .socketOptions(socketOptions.socketOptions()).retainReadBuffer(socketOptions.retainReadBuffer())
+                    .idleTimeout(socketOptions.idleTimeout()).kcpWireVersion(socketOptions.kcpWireVersion());
         }
 
         /**
@@ -1566,16 +1518,56 @@ public class WebSocketServer implements Lifecycle {
         }
 
         /**
-         * Copies socket options without losing idle timeout or KCP wire version.
+         * Returns effective handler.
          *
-         * @return mutable builder initialized from the current socket options
+         * @return configured direct handler or assembled channel demultiplexer
          */
-        private SocketOptions.Builder copySocketOptions() {
-            return SocketOptions.builder().readBufferSize(socketOptions.readBufferSize())
-                    .writeChunkSize(socketOptions.writeChunkSize()).writeChunkCount(socketOptions.writeChunkCount())
-                    .backlog(socketOptions.backlog()).ioThreads(socketOptions.ioThreads())
-                    .socketOptions(socketOptions.socketOptions()).retainReadBuffer(socketOptions.retainReadBuffer())
-                    .idleTimeout(socketOptions.idleTimeout()).kcpWireVersion(socketOptions.kcpWireVersion());
+        private Handler handler() {
+            return demuxer == null ? handler : demuxer.build();
+        }
+
+        /**
+         * Rejects response headers owned by the upgrade protocol.
+         *
+         * @param name header name
+         */
+        private static void rejectReservedHeader(final String name) {
+            if (Http.Header.UPGRADE.equalsIgnoreCase(name) || Http.Header.CONNECTION.equalsIgnoreCase(name)
+                    || Http.WebSocket.ACCEPT.equalsIgnoreCase(name)) {
+                throw new ValidateException("WebSocket server response header is reserved: " + name);
+            }
+        }
+
+        /**
+         * Returns effective session listener.
+         *
+         * @return configured session listener or a no-op listener
+         */
+        private Listener<? super WebSocketSession> sessionListener() {
+            return sessionListener == null ? new Listener<>() {
+            } : sessionListener;
+        }
+
+        /**
+         * Validates host.
+         *
+         * @param host candidate local bind host
+         */
+        private static void validateHost(final String host) {
+            if (StringKit.isBlank(host) || StringKit.containsAny(host, Symbol.C_CR, Symbol.C_LF)) {
+                throw new ValidateException("WebSocket server host must be non-blank and single-line");
+            }
+        }
+
+        /**
+         * Validates port.
+         *
+         * @param port candidate local listening port
+         */
+        private static void validatePort(final int port) {
+            if (port < Normal._1 || port > Normal._65535) {
+                throw new ValidateException("WebSocket server port must be between 1 and 65535");
+            }
         }
 
     }

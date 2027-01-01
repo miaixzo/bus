@@ -83,15 +83,12 @@ public class INI {
     }
 
     /**
-     * Sets the creator function for sections.
+     * Builds the final {@link IniSetting} object from the added elements.
      *
-     * @param iniSectionCreator The {@link IniSectionCreator} to use.
-     * @return This builder instance for chaining.
+     * @return The constructed {@link IniSetting}.
      */
-    public INI sectionCreator(IniSectionCreator iniSectionCreator) {
-        Objects.requireNonNull(iniSectionCreator);
-        this.iniSectionCreator = iniSectionCreator;
-        return this;
+    public IniSetting build() {
+        return new IniSetting(elements);
     }
 
     /**
@@ -103,32 +100,6 @@ public class INI {
     public INI commentCreator(IniCommentCreator iniCommentCreator) {
         Objects.requireNonNull(iniCommentCreator);
         this.iniCommentCreator = iniCommentCreator;
-        return this;
-    }
-
-    /**
-     * Sets the creator function for properties.
-     *
-     * @param iniPropertyCreator The {@link IniPropertyCreator} to use.
-     * @return This builder instance for chaining.
-     */
-    public INI propertyCreator(IniPropertyCreator iniPropertyCreator) {
-        Objects.requireNonNull(iniPropertyCreator);
-        this.iniPropertyCreator = iniPropertyCreator;
-        return this;
-    }
-
-    /**
-     * Skips a specified number of lines by adding null elements, which represent empty lines.
-     *
-     * @param length The number of lines to skip.
-     * @return This builder instance for chaining.
-     */
-    public INI skipLine(int length) {
-        for (int i = 0; i < length; i++) {
-            elements.add(null);
-            line++;
-        }
         return this;
     }
 
@@ -157,90 +128,14 @@ public class INI {
     }
 
     /**
-     * Adds a new section.
+     * Adds a comment line.
      *
-     * @param value The name of the section.
+     * @param value The text of the comment.
      * @return This builder instance for chaining.
      */
-    public INI plusSection(String value) {
-        final IniSection section = iniSectionCreator.create(value, line++, null);
-        elements.add(section);
-        this.lastSection = section;
-        checkProps();
-        return this;
-    }
-
-    /**
-     * Adds a new section with a comment.
-     *
-     * @param value   The name of the section.
-     * @param comment The comment to associate with the section.
-     * @return This builder instance for chaining.
-     */
-    public INI plusSection(String value, IniComment comment) {
-        final IniSection section = iniSectionCreator.create(value, line++, comment);
-        elements.add(section);
-        this.lastSection = section;
-        checkProps();
-        return this;
-    }
-
-    /**
-     * Adds a new section with a comment string.
-     *
-     * @param value        The name of the section.
-     * @param commentValue The text of the comment.
-     * @return This builder instance for chaining.
-     */
-    public INI plusSection(String value, String commentValue) {
-        final int lineNumber = line++;
-        final IniComment comment = iniCommentCreator.create(commentValue, lineNumber);
-        final IniSection section = iniSectionCreator.create(value, lineNumber, comment);
-        elements.add(section);
-        this.lastSection = section;
-        checkProps();
-        return this;
-    }
-
-    /**
-     * Adds a new property (key-value pair) to the current section.
-     *
-     * @param key   The property key.
-     * @param value The property value.
-     * @return This builder instance for chaining.
-     */
-    public INI plusProperty(String key, String value) {
-        checkProps(() -> iniPropertyCreator.create(key, value, line++, null));
-        return this;
-    }
-
-    /**
-     * Adds a new property to the current section with a comment.
-     *
-     * @param key     The property key.
-     * @param value   The property value.
-     * @param comment The comment to associate with the property.
-     * @return This builder instance for chaining.
-     */
-    public INI plusProperty(String key, String value, IniComment comment) {
-        checkProps(() -> iniPropertyCreator.create(key, value, line++, comment));
-        return this;
-    }
-
-    /**
-     * Adds a new property to the current section with a comment string.
-     *
-     * @param key          The property key.
-     * @param value        The property value.
-     * @param commentValue The text of the comment.
-     * @return This builder instance for chaining.
-     */
-    public INI plusProperty(String key, String value, String commentValue) {
-        checkProps(() -> {
-            final int lineNumber = line++;
-            IniComment comment = iniCommentCreator.create(commentValue, lineNumber);
-            return iniPropertyCreator.create(key, value, lineNumber, comment);
-        });
+    public INI plusComment(String value) {
+        final IniComment comment = iniCommentCreator.create(value, line++);
+        elements.add(comment);
         return this;
     }
 
@@ -296,24 +191,129 @@ public class INI {
     }
 
     /**
-     * Adds a comment line.
+     * Adds a new property (key-value pair) to the current section.
      *
-     * @param value The text of the comment.
+     * @param key   The property key.
+     * @param value The property value.
      * @return This builder instance for chaining.
      */
-    public INI plusComment(String value) {
-        final IniComment comment = iniCommentCreator.create(value, line++);
-        elements.add(comment);
+    public INI plusProperty(String key, String value) {
+        checkProps(() -> iniPropertyCreator.create(key, value, line++, null));
         return this;
     }
 
     /**
-     * Builds the final {@link IniSetting} object from the added elements.
+     * Adds a new property to the current section with a comment.
      *
-     * @return The constructed {@link IniSetting}.
+     * @param key     The property key.
+     * @param value   The property value.
+     * @param comment The comment to associate with the property.
+     * @return This builder instance for chaining.
      */
-    public IniSetting build() {
-        return new IniSetting(elements);
+    public INI plusProperty(String key, String value, IniComment comment) {
+        checkProps(() -> iniPropertyCreator.create(key, value, line++, comment));
+        return this;
+    }
+
+    /**
+     * Adds a new property to the current section with a comment string.
+     *
+     * @param key          The property key.
+     * @param value        The property value.
+     * @param commentValue The text of the comment.
+     * @return This builder instance for chaining.
+     */
+    public INI plusProperty(String key, String value, String commentValue) {
+        checkProps(() -> {
+            final int lineNumber = line++;
+            IniComment comment = iniCommentCreator.create(commentValue, lineNumber);
+            return iniPropertyCreator.create(key, value, lineNumber, comment);
+        });
+        return this;
+    }
+
+    /**
+     * Adds a new section.
+     *
+     * @param value The name of the section.
+     * @return This builder instance for chaining.
+     */
+    public INI plusSection(String value) {
+        final IniSection section = iniSectionCreator.create(value, line++, null);
+        elements.add(section);
+        this.lastSection = section;
+        checkProps();
+        return this;
+    }
+
+    /**
+     * Adds a new section with a comment.
+     *
+     * @param value   The name of the section.
+     * @param comment The comment to associate with the section.
+     * @return This builder instance for chaining.
+     */
+    public INI plusSection(String value, IniComment comment) {
+        final IniSection section = iniSectionCreator.create(value, line++, comment);
+        elements.add(section);
+        this.lastSection = section;
+        checkProps();
+        return this;
+    }
+
+    /**
+     * Adds a new section with a comment string.
+     *
+     * @param value        The name of the section.
+     * @param commentValue The text of the comment.
+     * @return This builder instance for chaining.
+     */
+    public INI plusSection(String value, String commentValue) {
+        final int lineNumber = line++;
+        final IniComment comment = iniCommentCreator.create(commentValue, lineNumber);
+        final IniSection section = iniSectionCreator.create(value, lineNumber, comment);
+        elements.add(section);
+        this.lastSection = section;
+        checkProps();
+        return this;
+    }
+
+    /**
+     * Sets the creator function for properties.
+     *
+     * @param iniPropertyCreator The {@link IniPropertyCreator} to use.
+     * @return This builder instance for chaining.
+     */
+    public INI propertyCreator(IniPropertyCreator iniPropertyCreator) {
+        Objects.requireNonNull(iniPropertyCreator);
+        this.iniPropertyCreator = iniPropertyCreator;
+        return this;
+    }
+
+    /**
+     * Sets the creator function for sections.
+     *
+     * @param iniSectionCreator The {@link IniSectionCreator} to use.
+     * @return This builder instance for chaining.
+     */
+    public INI sectionCreator(IniSectionCreator iniSectionCreator) {
+        Objects.requireNonNull(iniSectionCreator);
+        this.iniSectionCreator = iniSectionCreator;
+        return this;
+    }
+
+    /**
+     * Skips a specified number of lines by adding null elements, which represent empty lines.
+     *
+     * @param length The number of lines to skip.
+     * @return This builder instance for chaining.
+     */
+    public INI skipLine(int length) {
+        for (int i = 0; i < length; i++) {
+            elements.add(null);
+            line++;
+        }
+        return this;
     }
 
     /**

@@ -34,7 +34,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.Sequence;
 
 /**
- * Represents the ICCProfile type.
+ * Finds embedded ICC profiles and supplies frame-aware color spaces for DICOM images.
  *
  * @author Kimi Liu
  */
@@ -45,16 +45,6 @@ public class ICCProfile {
      */
     public ICCProfile() {
         // No initialization required.
-    }
-
-    /**
-     * Determines whether present in.
-     *
-     * @param attrs the attrs.
-     * @return true if the condition is met; otherwise false.
-     */
-    public static boolean isPresentIn(Attributes attrs) {
-        return attrs.containsValue(Tag.ICCProfile) || attrs.containsValue(Tag.OpticalPathSequence);
     }
 
     /**
@@ -79,6 +69,16 @@ public class ICCProfile {
         }
         Optional<ColorSpace> cs = Optional.of(new ICC_ColorSpace(ICC_Profile.getInstance(b)));
         return frameIndex -> cs;
+    }
+
+    /**
+     * Determines whether present in.
+     *
+     * @param attrs the attrs.
+     * @return true if the condition is met; otherwise false.
+     */
+    public static boolean isPresentIn(Attributes attrs) {
+        return attrs.containsValue(Tag.ICCProfile) || attrs.containsValue(Tag.OpticalPathSequence);
     }
 
     /**
@@ -107,9 +107,7 @@ public class ICCProfile {
     }
 
     /**
-     * Defines the Option values.
-     *
-     * @author Kimi Liu
+     * Color-management modes controlling profile adjustment and conversion to a selected RGB color space.
      */
     public enum Option {
 
@@ -118,6 +116,12 @@ public class ICCProfile {
          */
         none {
 
+            /**
+             * Converts the image to the color space of this option.
+             *
+             * @param bi the source image
+             * @return the converted image
+             */
             @Override
             protected BufferedImage convertColor(BufferedImage bi) {
                 return isCS_sRGB(bi) ? bi : BufferedImages.convertColor(bi, CM_sRGB);
@@ -129,6 +133,12 @@ public class ICCProfile {
          */
         no {
 
+            /**
+             * Converts the image to the color space of this option.
+             *
+             * @param bi the source image
+             * @return the converted image
+             */
             @Override
             protected BufferedImage convertColor(BufferedImage bi) {
                 return isCS_sRGB(bi) ? bi : BufferedImages.replaceColorModel(bi, CM_sRGB);
@@ -140,6 +150,12 @@ public class ICCProfile {
          */
         yes {
 
+            /**
+             * Converts the image to the color space of this option.
+             *
+             * @param bi the source image
+             * @return the converted image
+             */
             @Override
             protected BufferedImage convertColor(BufferedImage bi) {
                 ColorModel model = srgb.getColorModel() == null ? CM_sRGB : srgb.getColorModel();
@@ -199,6 +215,36 @@ public class ICCProfile {
         }
 
         /**
+         * Executes the adjust operation.
+         *
+         * @param bi the bi.
+         * @return the operation result.
+         */
+        public BufferedImage adjust(BufferedImage bi) {
+            ColorModel cm = bi.getColorModel();
+            return cm.getNumColorComponents() == 3 ? convertColor(toRGB(bi, cm)) : bi;
+        }
+
+        /**
+         * Executes the convert color operation.
+         *
+         * @param bi the bi.
+         * @return the operation result.
+         */
+        protected BufferedImage convertColor(BufferedImage bi) {
+            return colorModel == null ? none.convertColor(bi) : BufferedImages.convertColor(bi, colorModel);
+        }
+
+        /**
+         * Gets the color model.
+         *
+         * @return the color model.
+         */
+        private ColorModel getColorModel() {
+            return colorModel;
+        }
+
+        /**
          * Determines whether cs s rgb.
          *
          * @param bi the bi.
@@ -221,42 +267,10 @@ public class ICCProfile {
                             : bi;
         }
 
-        /**
-         * Gets the color model.
-         *
-         * @return the color model.
-         */
-        private ColorModel getColorModel() {
-            return colorModel;
-        }
-
-        /**
-         * Executes the adjust operation.
-         *
-         * @param bi the bi.
-         * @return the operation result.
-         */
-        public BufferedImage adjust(BufferedImage bi) {
-            ColorModel cm = bi.getColorModel();
-            return cm.getNumColorComponents() == 3 ? convertColor(toRGB(bi, cm)) : bi;
-        }
-
-        /**
-         * Executes the convert color operation.
-         *
-         * @param bi the bi.
-         * @return the operation result.
-         */
-        protected BufferedImage convertColor(BufferedImage bi) {
-            return colorModel == null ? none.convertColor(bi) : BufferedImages.convertColor(bi, colorModel);
-        }
-
     }
 
     /**
-     * Defines the ColorSpaceFactory contract.
-     *
-     * @author Kimi Liu
+     * Resolves the applicable color space for a requested image frame.
      */
     @FunctionalInterface
     public interface ColorSpaceFactory {

@@ -24,7 +24,7 @@ import java.io.IOException;
 import org.miaixz.bus.image.metric.net.PDVOutputStream;
 
 /**
- * Defines the DataWriter contract.
+ * Writes a DIMSE dataset to a presentation-data output stream using a specified transfer syntax.
  *
  * @author Kimi Liu
  */

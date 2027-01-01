@@ -124,27 +124,6 @@ public final class Diff {
     }
 
     /**
-     * Configuration graph change.
-     *
-     * @author Kimi Liu
-     */
-    public enum Kind {
-        /**
-         * Newly included configuration.
-         */
-        ADDED,
-        /**
-         * Changed content or usage.
-         */
-        MODIFIED,
-        /**
-         * Removed configuration.
-         */
-        DELETED
-
-    }
-
-    /**
      * Safe application-local change coordinates.
      *
      * @param app    application
@@ -152,7 +131,6 @@ public final class Diff {
      * @param kind   change type
      * @param before prior digest
      * @param after  candidate digest
-     * @author Kimi Liu
      */
     public record Change(String app, String alias, Kind kind, String before, String after) {
 
@@ -165,7 +143,6 @@ public final class Diff {
      * @param added    new count
      * @param modified changed count
      * @param deleted  removed count
-     * @author Kimi Liu
      */
     public record Result(List<Change> changes, int added, int modified, int deleted) {
 
@@ -180,6 +157,25 @@ public final class Diff {
         public Result {
             changes = List.copyOf(changes);
         }
+
+    }
+
+    /**
+     * Configuration graph change.
+     */
+    public enum Kind {
+        /**
+         * Newly included configuration.
+         */
+        ADDED,
+        /**
+         * Changed content or usage.
+         */
+        MODIFIED,
+        /**
+         * Removed configuration.
+         */
+        DELETED
 
     }
 

@@ -19,8 +19,9 @@
 */
 package org.miaixz.bus.metrics.bridge;
 
-import java.util.Objects;
 import java.util.OptionalLong;
+
+import org.miaixz.bus.core.xyz.MathKit;
 
 /**
  * Immutable paging-space usage and cumulative paging-operation snapshot.
@@ -45,37 +46,12 @@ public record PagingSnapshot(long totalBytes, long usedBytes, long freeBytes, Op
      * @param pageOuts   cumulative page-out operations when available
      */
     public PagingSnapshot {
-        pageIns = checked(pageIns, "Page-in count");
-        pageOuts = checked(pageOuts, "Page-out count");
-        if (totalBytes < 0 || usedBytes < 0 || freeBytes < 0 || saturatedAdd(usedBytes, freeBytes) != totalBytes) {
+        pageIns = HostMetricSource.checked(pageIns, "Page-in count");
+        pageOuts = HostMetricSource.checked(pageOuts, "Page-out count");
+        if (totalBytes < 0 || usedBytes < 0 || freeBytes < 0
+                || MathKit.saturatedAdd(usedBytes, freeBytes) != totalBytes) {
             throw new IllegalArgumentException("Paging values must be non-negative and used + free must equal total");
         }
-    }
-
-    /**
-     * Validates one optional cumulative paging value.
-     *
-     * @param value optional value
-     * @param label diagnostic label
-     * @return the validated value
-     */
-    private static OptionalLong checked(OptionalLong value, String label) {
-        Objects.requireNonNull(value, label + " must not be null");
-        if (value.isPresent() && value.getAsLong() < 0) {
-            throw new IllegalArgumentException(label + " must not be negative");
-        }
-        return value;
-    }
-
-    /**
-     * Adds two non-negative values without overflowing.
-     *
-     * @param left  left operand
-     * @param right right operand
-     * @return the sum, or {@link Long#MAX_VALUE} when it would overflow
-     */
-    private static long saturatedAdd(long left, long right) {
-        return left > Long.MAX_VALUE - right ? Long.MAX_VALUE : left + right;
     }
 
 }

@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.shared.jwt.JwtClaims;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2;
@@ -42,7 +41,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the frozen Google OpenID Connect login and Workspace Realm manifests.
@@ -119,39 +117,39 @@ public class GoogleManifest implements VendorManifest<GoogleOptions> {
             VendorManifest.Pkce.REQUIRED, Credential.Type.CLIENT_SECRET, List.of("openid", "profile", "email"),
             new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://accounts.google.com/o/oauth2/v2/auth",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth2.googleapis.com/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://openidconnect.googleapis.com/v1/userinfo",
                                     Http.Method.GET,
                                     Endpoint.Authentication.BEARER)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth2.googleapis.com/token",
                                     Http.Method.POST,
                                     Endpoint.Authentication.CLIENT_SECRET_POST)),
                     Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://oauth2.googleapis.com/revoke",
                                     Http.Method.POST,
                                     Endpoint.Authentication.NONE)),
                     Optional.empty(),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://accounts.google.com/.well-known/openid-configuration",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://www.googleapis.com/oauth2/v3/certs",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
@@ -172,8 +170,9 @@ public class GoogleManifest implements VendorManifest<GoogleOptions> {
      */
     private static final VendorManifest.Variant WORKSPACE_VARIANT = new VendorManifest.Variant(ID, WORKSPACE,
             Protocol.HTTPS, VendorManifest.Pkce.DISABLED, Credential.Type.PRIVATE_KEY, WORKSPACE_SCOPES,
-            new VendorTargets(Optional.empty(), Optional
-                    .of(fixed("https://oauth2.googleapis.com/token", Http.Method.POST, Endpoint.Authentication.NONE)),
+            new VendorTargets(Optional.empty(), Optional.of(
+                    VendorTargets.Fixed
+                            .of("https://oauth2.googleapis.com/token", Http.Method.POST, Endpoint.Authentication.NONE)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.empty(), Optional.empty(), managementTargets()),
             REALM_CAPABILITIES, List.of());
@@ -183,101 +182,6 @@ public class GoogleManifest implements VendorManifest<GoogleOptions> {
      */
     public GoogleManifest() {
         // No initialization required.
-    }
-
-    /**
-     * Returns the frozen Google Workspace Realm coverage description.
-     *
-     * @return immutable Workspace Realm description
-     */
-    static Realm.Description realmDescription() {
-        return REALM_DESCRIPTION;
-    }
-
-    /**
-     * Creates the exact ordered Google Admin SDK management target declarations.
-     *
-     * @return immutable-by-construction management target map
-     */
-    private static Map<String, VendorTargets.Target> managementTargets() {
-        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
-        targets.put(
-                Builder.REALM_USERS,
-                fixed(
-                        "https://admin.googleapis.com/admin/directory/v1/users",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_USER,
-                fixed(
-                        "https://admin.googleapis.com/admin/directory/v1/users",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_ORGANIZATIONS,
-                fixed(
-                        "https://admin.googleapis.com/admin/directory/v1/customer",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_ORGANIZATION,
-                fixed(
-                        "https://admin.googleapis.com/admin/directory/v1/customer",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_GROUPS,
-                fixed(
-                        "https://admin.googleapis.com/admin/directory/v1/groups",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_GROUP,
-                fixed(
-                        "https://admin.googleapis.com/admin/directory/v1/groups",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_GROUP_MEMBERS,
-                fixed(
-                        "https://admin.googleapis.com/admin/directory/v1/groups",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_ROLES,
-                fixed(
-                        "https://admin.googleapis.com/admin/directory/v1/customer",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_ROLE_MEMBERS,
-                fixed(
-                        "https://admin.googleapis.com/admin/directory/v1/customer",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        targets.put(
-                Builder.REALM_ROLE_ASSIGNMENTS,
-                fixed(
-                        "https://admin.googleapis.com/admin/directory/v1/customer",
-                        Http.Method.GET,
-                        Endpoint.Authentication.BEARER));
-        return targets;
-    }
-
-    /**
-     * Creates one fixed HTTPS endpoint.
-     *
-     * @param value          exact credential-free endpoint URL
-     * @param method         HTTP method used by the standard operation
-     * @param authentication endpoint authentication
-     * @return immutable fixed endpoint target
-     */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
     }
 
     /**
@@ -300,16 +204,6 @@ public class GoogleManifest implements VendorManifest<GoogleOptions> {
     }
 
     /**
-     * Returns the stable platform identifier used to select this manifest.
-     *
-     * @return stable Google routing identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
      * Returns non-sensitive Google presentation metadata for external management catalogs.
      *
      * @return immutable Google presentation metadata
@@ -317,16 +211,6 @@ public class GoogleManifest implements VendorManifest<GoogleOptions> {
     @Override
     public Scheme.Metadata metadata() {
         return new Scheme.Metadata("Google", "Google OpenID Connect sign-in", "google");
-    }
-
-    /**
-     * Returns the Google login Variant followed by the Workspace Realm Variant.
-     *
-     * @return immutable two-Variant manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT, WORKSPACE_VARIANT);
     }
 
     /**
@@ -345,6 +229,105 @@ public class GoogleManifest implements VendorManifest<GoogleOptions> {
             return WORKSPACE_VARIANT;
         }
         throw new ValidateException("Google Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the Google login Variant followed by the Workspace Realm Variant.
+     *
+     * @return immutable two-Variant manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT, WORKSPACE_VARIANT);
+    }
+
+    /**
+     * Returns the stable platform identifier used to select this manifest.
+     *
+     * @return stable Google routing identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
+    }
+
+    /**
+     * Returns the frozen Google Workspace Realm coverage description.
+     *
+     * @return immutable Workspace Realm description
+     */
+    static Realm.Description realmDescription() {
+        return REALM_DESCRIPTION;
+    }
+
+    /**
+     * Creates the exact ordered Google Admin SDK management target declarations.
+     *
+     * @return immutable-by-construction management target map
+     */
+    private static Map<String, VendorTargets.Target> managementTargets() {
+        final Map<String, VendorTargets.Target> targets = new LinkedHashMap<>();
+        targets.put(
+                Builder.REALM_USERS,
+                VendorTargets.Fixed.of(
+                        "https://admin.googleapis.com/admin/directory/v1/users",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_USER,
+                VendorTargets.Fixed.of(
+                        "https://admin.googleapis.com/admin/directory/v1/users",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_ORGANIZATIONS,
+                VendorTargets.Fixed.of(
+                        "https://admin.googleapis.com/admin/directory/v1/customer",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_ORGANIZATION,
+                VendorTargets.Fixed.of(
+                        "https://admin.googleapis.com/admin/directory/v1/customer",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_GROUPS,
+                VendorTargets.Fixed.of(
+                        "https://admin.googleapis.com/admin/directory/v1/groups",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_GROUP,
+                VendorTargets.Fixed.of(
+                        "https://admin.googleapis.com/admin/directory/v1/groups",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_GROUP_MEMBERS,
+                VendorTargets.Fixed.of(
+                        "https://admin.googleapis.com/admin/directory/v1/groups",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_ROLES,
+                VendorTargets.Fixed.of(
+                        "https://admin.googleapis.com/admin/directory/v1/customer",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_ROLE_MEMBERS,
+                VendorTargets.Fixed.of(
+                        "https://admin.googleapis.com/admin/directory/v1/customer",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        targets.put(
+                Builder.REALM_ROLE_ASSIGNMENTS,
+                VendorTargets.Fixed.of(
+                        "https://admin.googleapis.com/admin/directory/v1/customer",
+                        Http.Method.GET,
+                        Endpoint.Authentication.BEARER));
+        return targets;
     }
 
 }

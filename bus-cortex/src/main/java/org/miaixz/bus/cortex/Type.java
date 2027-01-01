@@ -127,38 +127,12 @@ public enum Type {
     }
 
     /**
-     * Returns whether two types share the same stable key.
+     * Returns the human-readable type description.
      *
-     * @param left  first type
-     * @param right second type
-     * @return {@code true} when both types share the same key
+     * @return type description
      */
-    public static boolean same(Type left, Type right) {
-        return left != null && left.is(right);
-    }
-
-    /**
-     * Resolves one type from its stable numeric key.
-     *
-     * @param key raw numeric key
-     * @return resolved type
-     * @throws IllegalArgumentException when the key is null or unknown
-     */
-    public static Type fromKey(Integer key) {
-        return requireKnownKey(key);
-    }
-
-    /**
-     * Attempts to resolve one type from its stable numeric key.
-     *
-     * @param key raw numeric key
-     * @return optional resolved type
-     */
-    public static Optional<Type> tryFromKey(Integer key) {
-        if (key == null) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(EnumKit.getBy(Type.class, type -> type.key == key));
+    public String desc() {
+        return desc;
     }
 
     /**
@@ -173,132 +147,14 @@ public enum Type {
     }
 
     /**
-     * Attempts to resolve one type from a persisted key, with text fallback for legacy metadata.
-     *
-     * @param value raw type value
-     * @return optional resolved type
-     */
-    public static Optional<Type> tryFrom(String value) {
-        if (value == null || value.isBlank()) {
-            return Optional.empty();
-        }
-        try {
-            return tryFromKey(Integer.valueOf(value));
-        } catch (NumberFormatException ignore) {
-            Logger.debug(
-                    false,
-                    "Cortex",
-                    "Cortex operation skipped: provider={}, recoverable={}, exception={}",
-                    "Type",
-                    true,
-                    ignore.getClass().getSimpleName());
-        }
-        return Optional.ofNullable(
-                EnumKit.getBy(
-                        Type.class,
-                        type -> type.name().equalsIgnoreCase(value) || type.desc.equalsIgnoreCase(value)));
-    }
-
-    /**
-     * Resolves one required type from its stable numeric key.
+     * Resolves one type from its stable numeric key.
      *
      * @param key raw numeric key
      * @return resolved type
      * @throws IllegalArgumentException when the key is null or unknown
      */
-    public static Type requireKnownKey(Integer key) {
-        return tryFromKey(key).orElseThrow(() -> new IllegalArgumentException("Unknown Cortex type key: " + key));
-    }
-
-    /**
-     * Resolves one required type from its persisted value.
-     *
-     * @param value raw type value
-     * @return resolved type
-     * @throws IllegalArgumentException when the value is null, blank, or unknown
-     */
-    public static Type requireKnown(String value) {
-        return tryFrom(value).orElseThrow(() -> new IllegalArgumentException("Unknown Cortex type value: " + value));
-    }
-
-    /**
-     * Returns the built-in registry asset types in their stable scan order.
-     *
-     * @return registry asset types
-     */
-    public static List<Type> registry() {
-        return List.of(API, MCP, PROMPT);
-    }
-
-    /**
-     * Returns the built-in setting-domain resource types in their stable order.
-     *
-     * @return setting-domain resource types
-     */
-    public static List<Type> setting() {
-        return List.of(APP, ITEM, REVISION, REFERENCE, INSTANCE, WATCH, ROLLOUT);
-    }
-
-    /**
-     * Resolves one registry type from its stable key.
-     *
-     * @param key raw type key
-     * @return registry type
-     */
-    public static Type registryFromKey(Integer key) {
-        return requireRegistryKey(key);
-    }
-
-    /**
-     * Resolves one required registry type from its stable key.
-     *
-     * @param key raw type key
-     * @return registry type
-     * @throws IllegalArgumentException when the key is null, unknown, or not a registry type
-     */
-    public static Type requireRegistryKey(Integer key) {
-        return requireRegistry(requireKnownKey(key));
-    }
-
-    /**
-     * Ensures the supplied type belongs to the registry asset type set.
-     *
-     * @param type candidate type
-     * @return the supplied type
-     * @throws IllegalArgumentException when the type is null or not a registry type
-     */
-    public static Type requireRegistry(Type type) {
-        if (type == null || !type.isRegistry()) {
-            throw new IllegalArgumentException("Unsupported registry type: " + type);
-        }
-        return type;
-    }
-
-    /**
-     * Returns the stable numeric key for compact persistence and indexing.
-     *
-     * @return stable numeric key
-     */
-    public int key() {
-        return key;
-    }
-
-    /**
-     * Returns the stable numeric key for bean/JSON access.
-     *
-     * @return stable numeric key
-     */
-    public int getKey() {
-        return key;
-    }
-
-    /**
-     * Returns the human-readable type description.
-     *
-     * @return type description
-     */
-    public String desc() {
-        return desc;
+    public static Type fromKey(Integer key) {
+        return requireKnownKey(key);
     }
 
     /**
@@ -311,19 +167,22 @@ public enum Type {
     }
 
     /**
-     * Returns the cache-key segment used by registry and current version storage.
+     * Returns the stable numeric key for bean/JSON access.
      *
-     * @return cache-key segment
-     * @throws IllegalStateException if this is a setting-domain type without a registry cache segment
+     * @return stable numeric key
      */
-    public String segment() {
-        return switch (this) {
-            case API -> "service";
-            case MCP -> "mcp";
-            case PROMPT -> "prompt";
-            case VERSION -> "version";
-            default -> throw new IllegalStateException("Setting types do not have cache key segments");
-        };
+    public int getKey() {
+        return key;
+    }
+
+    /**
+     * Returns whether the supplied type has the same stable key.
+     *
+     * @param type candidate type
+     * @return {@code true} when both types share the same key
+     */
+    public boolean is(Type type) {
+        return type != null && key == type.key;
     }
 
     /**
@@ -355,19 +214,158 @@ public enum Type {
     }
 
     /**
-     * Returns whether the supplied type has the same stable key.
+     * Returns the stable numeric key for compact persistence and indexing.
+     *
+     * @return stable numeric key
+     */
+    public int key() {
+        return key;
+    }
+
+    /**
+     * Returns the built-in registry asset types in their stable scan order.
+     *
+     * @return registry asset types
+     */
+    public static List<Type> registry() {
+        return List.of(API, MCP, PROMPT);
+    }
+
+    /**
+     * Resolves one registry type from its stable key.
+     *
+     * @param key raw type key
+     * @return registry type
+     */
+    public static Type registryFromKey(Integer key) {
+        return requireRegistryKey(key);
+    }
+
+    /**
+     * Resolves one required type from its persisted value.
+     *
+     * @param value raw type value
+     * @return resolved type
+     * @throws IllegalArgumentException when the value is null, blank, or unknown
+     */
+    public static Type requireKnown(String value) {
+        return tryFrom(value).orElseThrow(() -> new IllegalArgumentException("Unknown Cortex type value: " + value));
+    }
+
+    /**
+     * Resolves one required type from its stable numeric key.
+     *
+     * @param key raw numeric key
+     * @return resolved type
+     * @throws IllegalArgumentException when the key is null or unknown
+     */
+    public static Type requireKnownKey(Integer key) {
+        return tryFromKey(key).orElseThrow(() -> new IllegalArgumentException("Unknown Cortex type key: " + key));
+    }
+
+    /**
+     * Ensures the supplied type belongs to the registry asset type set.
      *
      * @param type candidate type
+     * @return the supplied type
+     * @throws IllegalArgumentException when the type is null or not a registry type
+     */
+    public static Type requireRegistry(Type type) {
+        if (type == null || !type.isRegistry()) {
+            throw new IllegalArgumentException("Unsupported registry type: " + type);
+        }
+        return type;
+    }
+
+    /**
+     * Resolves one required registry type from its stable key.
+     *
+     * @param key raw type key
+     * @return registry type
+     * @throws IllegalArgumentException when the key is null, unknown, or not a registry type
+     */
+    public static Type requireRegistryKey(Integer key) {
+        return requireRegistry(requireKnownKey(key));
+    }
+
+    /**
+     * Returns whether two types share the same stable key.
+     *
+     * @param left  first type
+     * @param right second type
      * @return {@code true} when both types share the same key
      */
-    public boolean is(Type type) {
-        return type != null && key == type.key;
+    public static boolean same(Type left, Type right) {
+        return left != null && left.is(right);
+    }
+
+    /**
+     * Returns the cache-key segment used by registry and current version storage.
+     *
+     * @return cache-key segment
+     * @throws IllegalStateException if this is a setting-domain type without a registry cache segment
+     */
+    public String segment() {
+        return switch (this) {
+            case API -> "service";
+            case MCP -> "mcp";
+            case PROMPT -> "prompt";
+            case VERSION -> "version";
+            default -> throw new IllegalStateException("Setting types do not have cache key segments");
+        };
+    }
+
+    /**
+     * Returns the built-in setting-domain resource types in their stable order.
+     *
+     * @return setting-domain resource types
+     */
+    public static List<Type> setting() {
+        return List.of(APP, ITEM, REVISION, REFERENCE, INSTANCE, WATCH, ROLLOUT);
+    }
+
+    /**
+     * Attempts to resolve one type from a persisted key, with text fallback for legacy metadata.
+     *
+     * @param value raw type value
+     * @return optional resolved type
+     */
+    public static Optional<Type> tryFrom(String value) {
+        if (value == null || value.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return tryFromKey(Integer.valueOf(value));
+        } catch (NumberFormatException ignore) {
+            Logger.debug(
+                    false,
+                    "Cortex",
+                    "Cortex operation skipped: provider={}, recoverable={}, exception={}",
+                    "Type",
+                    true,
+                    ignore.getClass().getSimpleName());
+        }
+        return Optional.ofNullable(
+                EnumKit.getBy(
+                        Type.class,
+                        type -> type.name().equalsIgnoreCase(value) || type.desc.equalsIgnoreCase(value)));
+    }
+
+    /**
+     * Attempts to resolve one type from its stable numeric key.
+     *
+     * @param key raw numeric key
+     * @return optional resolved type
+     */
+    public static Optional<Type> tryFromKey(Integer key) {
+        if (key == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(EnumKit.getBy(Type.class, type -> type.key == key));
     }
 
     /**
      * Internal type-domain classifier used to keep registry, setting and version boundaries explicit.
-     *
-     * @author Kimi Liu
      */
     private enum Domain {
         /**

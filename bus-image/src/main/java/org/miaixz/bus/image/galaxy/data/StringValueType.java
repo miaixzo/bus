@@ -48,11 +48,22 @@ public enum StringValueType implements ValueType {
      */
     STRING(Symbol.BACKSLASH, null) {
 
+        /**
+         * Returns whether this value type uses the specific character set.
+         *
+         * @return {@code true} if the specific character set applies
+         */
         @Override
         public boolean useSpecificCharacterSet() {
             return true;
         }
 
+        /**
+         * Returns the effective character set for the given character set.
+         *
+         * @param cs the specific character set
+         * @return the effective character set
+         */
         @Override
         protected SpecificCharacterSet cs(SpecificCharacterSet cs) {
             return cs;
@@ -66,21 +77,45 @@ public enum StringValueType implements ValueType {
      */
     TEXT("\t\n\f\r", null) {
 
+        /**
+         * Returns whether this value type uses the specific character set.
+         *
+         * @return {@code true} if the specific character set applies
+         */
         @Override
         public boolean useSpecificCharacterSet() {
             return true;
         }
 
+        /**
+         * Returns the effective character set for the given character set.
+         *
+         * @param cs the specific character set
+         * @return the effective character set
+         */
         @Override
         protected SpecificCharacterSet cs(SpecificCharacterSet cs) {
             return cs;
         }
 
+        /**
+         * Splits the string into individual values and trims each of them.
+         *
+         * @param s  the string value
+         * @param cs the specific character set
+         * @return the split values
+         */
         @Override
         protected Object splitAndTrim(String s, SpecificCharacterSet cs) {
             return cs.toText(Builder.trimTrailing(s));
         }
 
+        /**
+         * Converts the string into a multi-valued object.
+         *
+         * @param s the string value
+         * @return the multi-valued object
+         */
         @Override
         protected Object toMultiValue(String s) {
             return s;
@@ -94,11 +129,24 @@ public enum StringValueType implements ValueType {
      */
     UR(null, null) {
 
+        /**
+         * Splits the string into individual values and trims each of them.
+         *
+         * @param s  the string value
+         * @param cs the specific character set
+         * @return the split values
+         */
         @Override
         protected Object splitAndTrim(String s, SpecificCharacterSet cs) {
             return Builder.trimTrailing(s);
         }
 
+        /**
+         * Converts the string into a multi-valued object.
+         *
+         * @param s the string value
+         * @return the multi-valued object
+         */
         @Override
         protected Object toMultiValue(String s) {
             return s;
@@ -127,11 +175,22 @@ public enum StringValueType implements ValueType {
      */
     PN("^=\\", null) {
 
+        /**
+         * Returns whether this value type uses the specific character set.
+         *
+         * @return {@code true} if the specific character set applies
+         */
         @Override
         public boolean useSpecificCharacterSet() {
             return true;
         }
 
+        /**
+         * Returns the effective character set for the given character set.
+         *
+         * @param cs the specific character set
+         * @return the effective character set
+         */
         @Override
         protected SpecificCharacterSet cs(SpecificCharacterSet cs) {
             return cs;
@@ -145,6 +204,30 @@ public enum StringValueType implements ValueType {
      */
     DS(Symbol.BACKSLASH, null) {
 
+        /**
+         * Appends the textual form of the value to the buffer.
+         *
+         * @param val       the value
+         * @param bigEndian whether the bytes are big-endian
+         * @param cs        the specific character set
+         * @param maxChars  the maximum number of characters
+         * @param sb        the buffer receiving the text
+         * @return whether the value fits within the given limit
+         */
+        @Override
+        public boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb) {
+            if (val instanceof double[])
+                val = toStrings((double[]) val);
+            return super.prompt(val, bigEndian, cs, maxChars, sb);
+        }
+
+        /**
+         * Encodes the value into a byte array.
+         *
+         * @param val the value
+         * @param cs  the specific character set
+         * @return the encoded bytes
+         */
         @Override
         public byte[] toBytes(Object val, SpecificCharacterSet cs) {
             if (val instanceof double[])
@@ -152,6 +235,73 @@ public enum StringValueType implements ValueType {
             return super.toBytes(val, cs);
         }
 
+        /**
+         * Returns the double value at the given index, or the default when unavailable.
+         *
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
+         * @param valueIndex the value index
+         * @param defVal     the default value
+         * @return the double value
+         */
+        @Override
+        public double toDouble(Object val, boolean bigEndian, int valueIndex, double defVal) {
+            double[] ds = (double[]) val;
+            return valueIndex < ds.length && !Double.isNaN(ds[valueIndex]) ? ds[valueIndex] : defVal;
+        }
+
+        /**
+         * Decodes the value into a double array.
+         *
+         * @param val       the value
+         * @param bigEndian whether the bytes are big-endian
+         * @return the double array
+         */
+        @Override
+        public double[] toDoubles(Object val, boolean bigEndian) {
+            return (double[]) val;
+        }
+
+        /**
+         * Returns the float value at the given index, or the default when unavailable.
+         *
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
+         * @param valueIndex the value index
+         * @param defVal     the default value
+         * @return the float value
+         */
+        @Override
+        public float toFloat(Object val, boolean bigEndian, int valueIndex, float defVal) {
+            double[] ds = (double[]) val;
+            return valueIndex < ds.length && !Double.isNaN(ds[valueIndex]) ? (float) ds[valueIndex] : defVal;
+        }
+
+        /**
+         * Decodes the value into a float array.
+         *
+         * @param val       the value
+         * @param bigEndian whether the bytes are big-endian
+         * @return the float array
+         */
+        @Override
+        public float[] toFloats(Object val, boolean bigEndian) {
+            double[] ds = (double[]) val;
+            float[] fs = new float[ds.length];
+            for (int i = 0; i < fs.length; i++)
+                fs[i] = (float) ds[i];
+            return fs;
+        }
+
+        /**
+         * Returns the string value at the given index, or the default when unavailable.
+         *
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
+         * @param valueIndex the value index
+         * @param defVal     the default value
+         * @return the string value
+         */
         @Override
         public String toString(Object val, boolean bigEndian, int valueIndex, String defVal) {
             if (val instanceof double[] ds) {
@@ -161,9 +311,50 @@ public enum StringValueType implements ValueType {
             return super.toString(val, bigEndian, valueIndex, defVal);
         }
 
+        /**
+         * Decodes the value into its textual representation.
+         *
+         * @param val       the value
+         * @param bigEndian whether the bytes are big-endian
+         * @param cs        the specific character set
+         * @return the decoded textual value
+         */
         @Override
         public Object toStrings(Object val, boolean bigEndian, SpecificCharacterSet cs) {
             return (val instanceof double[]) ? toStrings((double[]) val) : super.toStrings(val, bigEndian, cs);
+        }
+
+        /**
+         * Combines the given float array into a single value object.
+         *
+         * @param fs        the float array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the combined value
+         */
+        @Override
+        public Object toValue(float[] fs, boolean bigEndian) {
+            if (fs == null || fs.length == 0)
+                return Value.NULL;
+            if (fs.length == 1)
+                return Builder.formatDS(fs[0]);
+            String[] ss = new String[fs.length];
+            for (int i = 0; i < fs.length; i++)
+                ss[i] = Builder.formatDS(fs[i]);
+            return ss;
+        }
+
+        /**
+         * Combines the given double array into a single value object.
+         *
+         * @param ds        the double array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the combined value
+         */
+        @Override
+        public Object toValue(double[] ds, boolean bigEndian) {
+            if (ds == null || ds.length == 0)
+                return Value.NULL;
+            return ds;
         }
 
         /**
@@ -181,58 +372,6 @@ public enum StringValueType implements ValueType {
             return ss;
         }
 
-        @Override
-        public float toFloat(Object val, boolean bigEndian, int valueIndex, float defVal) {
-            double[] ds = (double[]) val;
-            return valueIndex < ds.length && !Double.isNaN(ds[valueIndex]) ? (float) ds[valueIndex] : defVal;
-        }
-
-        @Override
-        public float[] toFloats(Object val, boolean bigEndian) {
-            double[] ds = (double[]) val;
-            float[] fs = new float[ds.length];
-            for (int i = 0; i < fs.length; i++)
-                fs[i] = (float) ds[i];
-            return fs;
-        }
-
-        @Override
-        public double toDouble(Object val, boolean bigEndian, int valueIndex, double defVal) {
-            double[] ds = (double[]) val;
-            return valueIndex < ds.length && !Double.isNaN(ds[valueIndex]) ? ds[valueIndex] : defVal;
-        }
-
-        @Override
-        public double[] toDoubles(Object val, boolean bigEndian) {
-            return (double[]) val;
-        }
-
-        @Override
-        public Object toValue(float[] fs, boolean bigEndian) {
-            if (fs == null || fs.length == 0)
-                return Value.NULL;
-            if (fs.length == 1)
-                return Builder.formatDS(fs[0]);
-            String[] ss = new String[fs.length];
-            for (int i = 0; i < fs.length; i++)
-                ss[i] = Builder.formatDS(fs[i]);
-            return ss;
-        }
-
-        @Override
-        public Object toValue(double[] ds, boolean bigEndian) {
-            if (ds == null || ds.length == 0)
-                return Value.NULL;
-            return ds;
-        }
-
-        @Override
-        public boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb) {
-            if (val instanceof double[])
-                val = toStrings((double[]) val);
-            return super.prompt(val, bigEndian, cs, maxChars, sb);
-        }
-
     },
 
     /**
@@ -241,11 +380,40 @@ public enum StringValueType implements ValueType {
      */
     IS(Symbol.BACKSLASH, null) {
 
+        /**
+         * Returns whether this value type is represented as an integer.
+         *
+         * @return {@code true} if the value type is integral
+         */
         @Override
         public boolean isIntValue() {
             return true;
         }
 
+        /**
+         * Appends the textual form of the value to the buffer.
+         *
+         * @param val       the value
+         * @param bigEndian whether the bytes are big-endian
+         * @param cs        the specific character set
+         * @param maxChars  the maximum number of characters
+         * @param sb        the buffer receiving the text
+         * @return whether the value fits within the given limit
+         */
+        @Override
+        public boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb) {
+            if (val instanceof long[])
+                val = toStrings((long[]) val);
+            return super.prompt(val, bigEndian, cs, maxChars, sb);
+        }
+
+        /**
+         * Encodes the value into a byte array.
+         *
+         * @param val the value
+         * @param cs  the specific character set
+         * @return the encoded bytes
+         */
         @Override
         public byte[] toBytes(Object val, SpecificCharacterSet cs) {
             if (val instanceof long[])
@@ -253,6 +421,68 @@ public enum StringValueType implements ValueType {
             return super.toBytes(val, cs);
         }
 
+        /**
+         * Returns the integer value at the given index, or the default when unavailable.
+         *
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
+         * @param valueIndex the value index
+         * @param defVal     the default value
+         * @return the integer value
+         */
+        @Override
+        public int toInt(Object val, boolean bigEndian, int valueIndex, int defVal) {
+            return (int) toLong(val, bigEndian, valueIndex, defVal);
+        }
+
+        /**
+         * Decodes the value into an int array.
+         *
+         * @param val       the value
+         * @param bigEndian whether the bytes are big-endian
+         * @return the int array
+         */
+        @Override
+        public int[] toInts(Object val, boolean bigEndian) {
+            return longsToInts((long[]) val);
+        }
+
+        /**
+         * Returns the long value at the given index, or the default when unavailable.
+         *
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
+         * @param valueIndex the value index
+         * @param defVal     the default value
+         * @return the long value
+         */
+        @Override
+        public long toLong(Object val, boolean bigEndian, int valueIndex, long defVal) {
+            long[] is = (long[]) val;
+            return valueIndex < is.length && is[valueIndex] != Integer.MIN_VALUE ? is[valueIndex] : defVal;
+        }
+
+        /**
+         * Decodes the value into a long array.
+         *
+         * @param val       the value
+         * @param bigEndian whether the bytes are big-endian
+         * @return the long array
+         */
+        @Override
+        public long[] toLongs(Object val, boolean bigEndian) {
+            return (long[]) val;
+        }
+
+        /**
+         * Returns the string value at the given index, or the default when unavailable.
+         *
+         * @param val        the value
+         * @param bigEndian  whether the bytes are big-endian
+         * @param valueIndex the value index
+         * @param defVal     the default value
+         * @return the string value
+         */
         @Override
         public String toString(Object val, boolean bigEndian, int valueIndex, String defVal) {
             if (val instanceof long[] ls) {
@@ -262,9 +492,45 @@ public enum StringValueType implements ValueType {
             return super.toString(val, bigEndian, valueIndex, defVal);
         }
 
+        /**
+         * Decodes the value into its textual representation.
+         *
+         * @param val       the value
+         * @param bigEndian whether the bytes are big-endian
+         * @param cs        the specific character set
+         * @return the decoded textual value
+         */
         @Override
         public Object toStrings(Object val, boolean bigEndian, SpecificCharacterSet cs) {
             return (val instanceof long[]) ? toStrings((long[]) val) : super.toStrings(val, bigEndian, cs);
+        }
+
+        /**
+         * Combines the given int array into a single value object.
+         *
+         * @param is        the int array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the combined value
+         */
+        @Override
+        public Object toValue(int[] is, boolean bigEndian) {
+            if (is == null || is.length == 0)
+                return Value.NULL;
+            return intsToLong(is);
+        }
+
+        /**
+         * Combines the given long array into a single value object.
+         *
+         * @param ls        the long array
+         * @param bigEndian whether the bytes are big-endian
+         * @return the combined value
+         */
+        @Override
+        public Object toValue(long[] ls, boolean bigEndian) {
+            if (ls == null || ls.length == 0)
+                return Value.NULL;
+            return ls;
         }
 
         /**
@@ -280,48 +546,6 @@ public enum StringValueType implements ValueType {
             for (int i = 0; i < ls.length; i++)
                 ss[i] = ls[i] != Integer.MIN_VALUE ? Long.toString(ls[i]) : Normal.EMPTY;
             return ss;
-        }
-
-        @Override
-        public int toInt(Object val, boolean bigEndian, int valueIndex, int defVal) {
-            return (int) toLong(val, bigEndian, valueIndex, defVal);
-        }
-
-        @Override
-        public int[] toInts(Object val, boolean bigEndian) {
-            return longsToInts((long[]) val);
-        }
-
-        @Override
-        public Object toValue(int[] is, boolean bigEndian) {
-            if (is == null || is.length == 0)
-                return Value.NULL;
-            return intsToLong(is);
-        }
-
-        @Override
-        public long toLong(Object val, boolean bigEndian, int valueIndex, long defVal) {
-            long[] is = (long[]) val;
-            return valueIndex < is.length && is[valueIndex] != Integer.MIN_VALUE ? is[valueIndex] : defVal;
-        }
-
-        @Override
-        public long[] toLongs(Object val, boolean bigEndian) {
-            return (long[]) val;
-        }
-
-        @Override
-        public Object toValue(long[] ls, boolean bigEndian) {
-            if (ls == null || ls.length == 0)
-                return Value.NULL;
-            return ls;
-        }
-
-        @Override
-        public boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb) {
-            if (val instanceof long[])
-                val = toStrings((long[]) val);
-            return super.prompt(val, bigEndian, cs, maxChars, sb);
         }
 
     };
@@ -348,70 +572,13 @@ public enum StringValueType implements ValueType {
     }
 
     /**
-     * Appends a trimmed string to a StringBuilder, respecting a maximum character limit.
+     * Determines whether int value.
      *
-     * @param s        The string to append.
-     * @param maxChars The maximum number of characters to add.
-     * @param sb       The StringBuilder to append to.
-     * @return {@code true} if the limit was not exceeded, {@code false} otherwise.
+     * @return true if the condition is met; otherwise false.
      */
-    static boolean prompt(String s, int maxChars, StringBuilder sb) {
-        int maxLength = sb.length() + maxChars;
-        sb.append(s.trim());
-        if (sb.length() > maxLength) {
-            sb.setLength(maxLength + 1);
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * Appends an array of strings to a StringBuilder, separated by backslashes, respecting a maximum character limit.
-     *
-     * @param ss       The array of strings to append.
-     * @param maxChars The maximum number of characters to add.
-     * @param sb       The StringBuilder to append to.
-     * @return {@code true} if the limit was not exceeded, {@code false} otherwise.
-     */
-    static boolean prompt(String[] ss, int maxChars, StringBuilder sb) {
-        int maxLength = sb.length() + maxChars;
-        for (String s : ss) {
-            if (s != null)
-                sb.append(s);
-            if (sb.length() > maxLength) {
-                sb.setLength(maxLength + 1);
-                return false;
-            }
-            sb.append(Symbol.C_BACKSLASH);
-        }
-        sb.setLength(sb.length() - 1);
-        return true;
-    }
-
-    /**
-     * Converts a long array to an int array. This is faster than using streams.
-     *
-     * @param in The input long array.
-     * @return The converted int array.
-     */
-    public static int[] longsToInts(long[] in) {
-        int[] out = new int[in.length];
-        for (int i = 0; i < in.length; i++)
-            out[i] = (int) in[i];
-        return out;
-    }
-
-    /**
-     * Converts an int array to a long array. This is faster than using streams.
-     *
-     * @param in The input int array.
-     * @return The converted long array.
-     */
-    public static long[] intsToLong(int[] in) {
-        long[] out = new long[in.length];
-        for (int i = 0; i < in.length; i++)
-            out[i] = in[i];
-        return out;
+    @Override
+    public boolean isIntValue() {
+        return false;
     }
 
     /**
@@ -422,16 +589,6 @@ public enum StringValueType implements ValueType {
     @Override
     public boolean isStringValue() {
         return true;
-    }
-
-    /**
-     * Determines whether int value.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isIntValue() {
-        return false;
     }
 
     /**
@@ -455,35 +612,24 @@ public enum StringValueType implements ValueType {
     }
 
     /**
-     * Converts this value to ggle endian.
+     * Executes the prompt operation.
      *
-     * @param b        the b.
-     * @param preserve the preserve.
-     * @return the operation result.
-     */
-    @Override
-    public byte[] toggleEndian(byte[] b, boolean preserve) {
-        return b;
-    }
-
-    /**
-     * Executes the use specific character set operation.
-     *
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @param cs        the cs.
+     * @param maxChars  the max chars.
+     * @param sb        the sb.
      * @return true if the condition is met; otherwise false.
      */
     @Override
-    public boolean useSpecificCharacterSet() {
-        return false;
-    }
-
-    /**
-     * Returns the appropriate character set for encoding/decoding.
-     *
-     * @param cs The currently configured Specific Character Set.
-     * @return The character set to use (either ASCII or the provided one).
-     */
-    protected SpecificCharacterSet cs(SpecificCharacterSet cs) {
-        return SpecificCharacterSet.ASCII;
+    public boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb) {
+        if (val instanceof byte[])
+            return prompt(cs(cs).decode((byte[]) val, delimiters), maxChars, sb);
+        if (val instanceof String)
+            return prompt((String) val, maxChars, sb);
+        if (val instanceof String[])
+            return prompt((String[]) val, maxChars, sb);
+        return prompt(val.toString(), maxChars, sb);
     }
 
     /**
@@ -501,183 +647,6 @@ public enum StringValueType implements ValueType {
             return cs(cs).encode((String) val, delimiters);
         if (val instanceof String[])
             return cs(cs).encode(Builder.concat((String[]) val, Symbol.C_BACKSLASH), delimiters);
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @param val        the val.
-     * @param bigEndian  the big endian.
-     * @param valueIndex the value index.
-     * @param defVal     the def val.
-     * @return the string representation.
-     */
-    @Override
-    public String toString(Object val, boolean bigEndian, int valueIndex, String defVal) {
-        if (val instanceof String)
-            return (String) (valueIndex == 0 ? val : defVal);
-        if (val instanceof String[] ss) {
-            return (valueIndex < ss.length && ss[valueIndex] != null && !ss[valueIndex].isEmpty()) ? ss[valueIndex]
-                    : defVal;
-        }
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to strings.
-     *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @param cs        the cs.
-     * @return the operation result.
-     */
-    @Override
-    public Object toStrings(Object val, boolean bigEndian, SpecificCharacterSet cs) {
-        if (val instanceof byte[]) {
-            return splitAndTrim(cs(cs).decode((byte[]) val, delimiters), cs);
-        }
-        if (val instanceof String || val instanceof String[])
-            return val;
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Splits and trims a string according to the type's delimiter rules.
-     *
-     * @param s  The string to process.
-     * @param cs The specific character set.
-     * @return A trimmed String or a String array.
-     */
-    protected Object splitAndTrim(String s, SpecificCharacterSet cs) {
-        return Builder.splitAndTrim(s, Symbol.C_BACKSLASH);
-    }
-
-    /**
-     * Converts this value to int.
-     *
-     * @param val        the val.
-     * @param bigEndian  the big endian.
-     * @param valueIndex the value index.
-     * @param defVal     the def val.
-     * @return the operation result.
-     */
-    @Override
-    public int toInt(Object val, boolean bigEndian, int valueIndex, int defVal) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to ints.
-     *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @return the operation result.
-     */
-    @Override
-    public int[] toInts(Object val, boolean bigEndian) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to long.
-     *
-     * @param val        the val.
-     * @param bigEndian  the big endian.
-     * @param valueIndex the value index.
-     * @param defVal     the def val.
-     * @return the operation result.
-     */
-    @Override
-    public long toLong(Object val, boolean bigEndian, int valueIndex, long defVal) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to longs.
-     *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @return the operation result.
-     */
-    @Override
-    public long[] toLongs(Object val, boolean bigEndian) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to float.
-     *
-     * @param val        the val.
-     * @param bigEndian  the big endian.
-     * @param valueIndex the value index.
-     * @param defVal     the def val.
-     * @return the operation result.
-     */
-    @Override
-    public float toFloat(Object val, boolean bigEndian, int valueIndex, float defVal) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to floats.
-     *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @return the operation result.
-     */
-    @Override
-    public float[] toFloats(Object val, boolean bigEndian) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to double.
-     *
-     * @param val        the val.
-     * @param bigEndian  the big endian.
-     * @param valueIndex the value index.
-     * @param defVal     the def val.
-     * @return the operation result.
-     */
-    @Override
-    public double toDouble(Object val, boolean bigEndian, int valueIndex, double defVal) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to doubles.
-     *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @return the operation result.
-     */
-    @Override
-    public double[] toDoubles(Object val, boolean bigEndian) {
-        throw new UnsupportedOperationException();
-    }
-
-    /**
-     * Converts this value to temporal.
-     *
-     * @param val        the val.
-     * @param valueIndex the value index.
-     * @param precision  the precision.
-     * @return the operation result.
-     */
-    @Override
-    public Temporal toTemporal(Object val, int valueIndex, DatePrecision precision) {
-        if (temporalType == null)
-            throw new UnsupportedOperationException();
-        if (val instanceof String) {
-            return valueIndex == 0 ? temporalType.parseTemporal((String) val, precision) : null;
-        }
-        if (val instanceof String[]) {
-            String[] ss = (String[]) val;
-            return (valueIndex < ss.length && ss[valueIndex] != null)
-                    ? temporalType.parseTemporal(ss[valueIndex], precision)
-                    : null;
-        }
         throw new UnsupportedOperationException();
     }
 
@@ -739,6 +708,184 @@ public enum StringValueType implements ValueType {
     }
 
     /**
+     * Converts this value to double.
+     *
+     * @param val        the val.
+     * @param bigEndian  the big endian.
+     * @param valueIndex the value index.
+     * @param defVal     the def val.
+     * @return the operation result.
+     */
+    @Override
+    public double toDouble(Object val, boolean bigEndian, int valueIndex, double defVal) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to doubles.
+     *
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @return the operation result.
+     */
+    @Override
+    public double[] toDoubles(Object val, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to float.
+     *
+     * @param val        the val.
+     * @param bigEndian  the big endian.
+     * @param valueIndex the value index.
+     * @param defVal     the def val.
+     * @return the operation result.
+     */
+    @Override
+    public float toFloat(Object val, boolean bigEndian, int valueIndex, float defVal) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to floats.
+     *
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @return the operation result.
+     */
+    @Override
+    public float[] toFloats(Object val, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to ggle endian.
+     *
+     * @param b        the b.
+     * @param preserve the preserve.
+     * @return the operation result.
+     */
+    @Override
+    public byte[] toggleEndian(byte[] b, boolean preserve) {
+        return b;
+    }
+
+    /**
+     * Converts this value to int.
+     *
+     * @param val        the val.
+     * @param bigEndian  the big endian.
+     * @param valueIndex the value index.
+     * @param defVal     the def val.
+     * @return the operation result.
+     */
+    @Override
+    public int toInt(Object val, boolean bigEndian, int valueIndex, int defVal) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to ints.
+     *
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @return the operation result.
+     */
+    @Override
+    public int[] toInts(Object val, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to long.
+     *
+     * @param val        the val.
+     * @param bigEndian  the big endian.
+     * @param valueIndex the value index.
+     * @param defVal     the def val.
+     * @return the operation result.
+     */
+    @Override
+    public long toLong(Object val, boolean bigEndian, int valueIndex, long defVal) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to longs.
+     *
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @return the operation result.
+     */
+    @Override
+    public long[] toLongs(Object val, boolean bigEndian) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @param val        the val.
+     * @param bigEndian  the big endian.
+     * @param valueIndex the value index.
+     * @param defVal     the def val.
+     * @return the string representation.
+     */
+    @Override
+    public String toString(Object val, boolean bigEndian, int valueIndex, String defVal) {
+        if (val instanceof String)
+            return (String) (valueIndex == 0 ? val : defVal);
+        if (val instanceof String[] ss) {
+            return (valueIndex < ss.length && ss[valueIndex] != null && !ss[valueIndex].isEmpty()) ? ss[valueIndex]
+                    : defVal;
+        }
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to strings.
+     *
+     * @param val       the val.
+     * @param bigEndian the big endian.
+     * @param cs        the cs.
+     * @return the operation result.
+     */
+    @Override
+    public Object toStrings(Object val, boolean bigEndian, SpecificCharacterSet cs) {
+        if (val instanceof byte[]) {
+            return splitAndTrim(cs(cs).decode((byte[]) val, delimiters), cs);
+        }
+        if (val instanceof String || val instanceof String[])
+            return val;
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts this value to temporal.
+     *
+     * @param val        the val.
+     * @param valueIndex the value index.
+     * @param precision  the precision.
+     * @return the operation result.
+     */
+    @Override
+    public Temporal toTemporal(Object val, int valueIndex, DatePrecision precision) {
+        if (temporalType == null)
+            throw new UnsupportedOperationException();
+        if (val instanceof String) {
+            return valueIndex == 0 ? temporalType.parseTemporal((String) val, precision) : null;
+        }
+        if (val instanceof String[]) {
+            String[] ss = (String[]) val;
+            return (valueIndex < ss.length && ss[valueIndex] != null)
+                    ? temporalType.parseTemporal(ss[valueIndex], precision)
+                    : null;
+        }
+        throw new UnsupportedOperationException();
+    }
+
+    /**
      * Converts this value to value.
      *
      * @param b the b.
@@ -761,16 +908,6 @@ public enum StringValueType implements ValueType {
         if (s == null || s.isEmpty())
             return Value.NULL;
         return toMultiValue(s);
-    }
-
-    /**
-     * Converts a string into a multi-valued object (String array) based on delimiters.
-     *
-     * @param s The input string.
-     * @return A String or String array object.
-     */
-    protected Object toMultiValue(String s) {
-        return Builder.splitAndTrim(s, Symbol.C_BACKSLASH);
     }
 
     /**
@@ -861,24 +998,13 @@ public enum StringValueType implements ValueType {
     }
 
     /**
-     * Executes the prompt operation.
+     * Executes the use specific character set operation.
      *
-     * @param val       the val.
-     * @param bigEndian the big endian.
-     * @param cs        the cs.
-     * @param maxChars  the max chars.
-     * @param sb        the sb.
      * @return true if the condition is met; otherwise false.
      */
     @Override
-    public boolean prompt(Object val, boolean bigEndian, SpecificCharacterSet cs, int maxChars, StringBuilder sb) {
-        if (val instanceof byte[])
-            return prompt(cs(cs).decode((byte[]) val, delimiters), maxChars, sb);
-        if (val instanceof String)
-            return prompt((String) val, maxChars, sb);
-        if (val instanceof String[])
-            return prompt((String[]) val, maxChars, sb);
-        return prompt(val.toString(), maxChars, sb);
+    public boolean useSpecificCharacterSet() {
+        return false;
     }
 
     /**
@@ -895,6 +1021,104 @@ public enum StringValueType implements ValueType {
             return ss.length;
         }
         throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Converts an int array to a long array. This is faster than using streams.
+     *
+     * @param in The input int array.
+     * @return The converted long array.
+     */
+    public static long[] intsToLong(int[] in) {
+        long[] out = new long[in.length];
+        for (int i = 0; i < in.length; i++)
+            out[i] = in[i];
+        return out;
+    }
+
+    /**
+     * Converts a long array to an int array. This is faster than using streams.
+     *
+     * @param in The input long array.
+     * @return The converted int array.
+     */
+    public static int[] longsToInts(long[] in) {
+        int[] out = new int[in.length];
+        for (int i = 0; i < in.length; i++)
+            out[i] = (int) in[i];
+        return out;
+    }
+
+    /**
+     * Returns the appropriate character set for encoding/decoding.
+     *
+     * @param cs The currently configured Specific Character Set.
+     * @return The character set to use (either ASCII or the provided one).
+     */
+    protected SpecificCharacterSet cs(SpecificCharacterSet cs) {
+        return SpecificCharacterSet.ASCII;
+    }
+
+    /**
+     * Splits and trims a string according to the type's delimiter rules.
+     *
+     * @param s  The string to process.
+     * @param cs The specific character set.
+     * @return A trimmed String or a String array.
+     */
+    protected Object splitAndTrim(String s, SpecificCharacterSet cs) {
+        return Builder.splitAndTrim(s, Symbol.C_BACKSLASH);
+    }
+
+    /**
+     * Converts a string into a multi-valued object (String array) based on delimiters.
+     *
+     * @param s The input string.
+     * @return A String or String array object.
+     */
+    protected Object toMultiValue(String s) {
+        return Builder.splitAndTrim(s, Symbol.C_BACKSLASH);
+    }
+
+    /**
+     * Appends a trimmed string to a StringBuilder, respecting a maximum character limit.
+     *
+     * @param s        The string to append.
+     * @param maxChars The maximum number of characters to add.
+     * @param sb       The StringBuilder to append to.
+     * @return {@code true} if the limit was not exceeded, {@code false} otherwise.
+     */
+    static boolean prompt(String s, int maxChars, StringBuilder sb) {
+        int maxLength = sb.length() + maxChars;
+        sb.append(s.trim());
+        if (sb.length() > maxLength) {
+            sb.setLength(maxLength + 1);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Appends an array of strings to a StringBuilder, separated by backslashes, respecting a maximum character limit.
+     *
+     * @param ss       The array of strings to append.
+     * @param maxChars The maximum number of characters to add.
+     * @param sb       The StringBuilder to append to.
+     * @return {@code true} if the limit was not exceeded, {@code false} otherwise.
+     */
+    static boolean prompt(String[] ss, int maxChars, StringBuilder sb) {
+        int maxLength = sb.length() + maxChars;
+        for (String s : ss) {
+            if (s != null)
+                sb.append(s);
+            if (sb.length() > maxLength) {
+                sb.setLength(maxLength + 1);
+                return false;
+            }
+            sb.append(Symbol.C_BACKSLASH);
+        }
+        sb.setLength(sb.length() - 1);
+        return true;
     }
 
 }

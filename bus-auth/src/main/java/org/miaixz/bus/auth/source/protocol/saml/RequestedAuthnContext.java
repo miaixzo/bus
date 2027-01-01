@@ -84,9 +84,47 @@ public record RequestedAuthnContext(List<ClassReference> classReferences,
     }
 
     /**
-     * Defines the standard {@code AuthnContextComparisonType} values.
+     * Represents one absolute Authentication Context Class reference URI.
      *
-     * @author Kimi Liu
+     * @param value absolute reference URI
+     */
+    public record ClassReference(URI value) {
+
+        /**
+         * Validates one class reference.
+         *
+         * @param value absolute reference URI
+         * @throws IllegalArgumentException if {@code value} is {@code null}
+         * @throws ValidateException        if {@code value} is not absolute
+         */
+        public ClassReference {
+            requireAbsolute(value, "SAML AuthnContextClassRef");
+        }
+
+    }
+
+    /**
+     * Represents one absolute Authentication Context Declaration reference URI.
+     *
+     * @param value absolute reference URI
+     */
+    public record DeclarationReference(URI value) {
+
+        /**
+         * Validates one declaration reference.
+         *
+         * @param value absolute reference URI
+         * @throws IllegalArgumentException if {@code value} is {@code null}
+         * @throws ValidateException        if {@code value} is not absolute
+         */
+        public DeclarationReference {
+            requireAbsolute(value, "SAML AuthnContextDeclRef");
+        }
+
+    }
+
+    /**
+     * Defines the standard {@code AuthnContextComparisonType} values.
      */
     public enum Comparison {
 
@@ -131,48 +169,6 @@ public record RequestedAuthnContext(List<ClassReference> classReferences,
          */
         public String value() {
             return value;
-        }
-
-    }
-
-    /**
-     * Represents one absolute Authentication Context Class reference URI.
-     *
-     * @param value absolute reference URI
-     * @author Kimi Liu
-     */
-    public record ClassReference(URI value) {
-
-        /**
-         * Validates one class reference.
-         *
-         * @param value absolute reference URI
-         * @throws IllegalArgumentException if {@code value} is {@code null}
-         * @throws ValidateException        if {@code value} is not absolute
-         */
-        public ClassReference {
-            requireAbsolute(value, "SAML AuthnContextClassRef");
-        }
-
-    }
-
-    /**
-     * Represents one absolute Authentication Context Declaration reference URI.
-     *
-     * @param value absolute reference URI
-     * @author Kimi Liu
-     */
-    public record DeclarationReference(URI value) {
-
-        /**
-         * Validates one declaration reference.
-         *
-         * @param value absolute reference URI
-         * @throws IllegalArgumentException if {@code value} is {@code null}
-         * @throws ValidateException        if {@code value} is not absolute
-         */
-        public DeclarationReference {
-            requireAbsolute(value, "SAML AuthnContextDeclRef");
         }
 
     }

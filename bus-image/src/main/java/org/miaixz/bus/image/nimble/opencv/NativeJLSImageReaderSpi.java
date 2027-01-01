@@ -29,7 +29,7 @@ import javax.imageio.stream.ImageInputStream;
 import org.miaixz.bus.core.Version;
 
 /**
- * Represents the NativeJLSImageReaderSpi type.
+ * ImageIO service provider for detecting JPEG-LS inputs and creating the native image reader.
  *
  * @author Kimi Liu
  */
@@ -62,17 +62,6 @@ public class NativeJLSImageReaderSpi extends ImageReaderSpi {
                 null, // extraStreamMetadataFormatClassNames
                 false, // supportsStandardImageMetadataFormat
                 null, null, null, null);
-    }
-
-    /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "Natively-accelerated JPEG-LS Image Reader (CharLS based)";
     }
 
     /**
@@ -111,6 +100,17 @@ public class NativeJLSImageReaderSpi extends ImageReaderSpi {
     @Override
     public ImageReader createReaderInstance(Object extension) {
         return new NativeImageReader(this, false);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "Natively-accelerated JPEG-LS Image Reader (CharLS based)";
     }
 
 }

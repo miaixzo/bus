@@ -64,6 +64,17 @@ public class MultiFileResource extends MultiResource {
     }
 
     /**
+     * Adds a single resource to this composite resource.
+     *
+     * @param resource The {@link Resource} to add.
+     * @return This {@code MultiFileResource} instance for method chaining.
+     */
+    @Override
+    public MultiFileResource add(final Resource resource) {
+        return (MultiFileResource) super.add(resource);
+    }
+
+    /**
      * Adds one or more {@link File} resources to this composite resource.
      *
      * @param files An array of {@link File} objects to add.
@@ -100,17 +111,6 @@ public class MultiFileResource extends MultiResource {
             this.add(new FileResource(file));
         }
         return this;
-    }
-
-    /**
-     * Adds a single resource to this composite resource.
-     *
-     * @param resource The {@link Resource} to add.
-     * @return This {@code MultiFileResource} instance for method chaining.
-     */
-    @Override
-    public MultiFileResource add(final Resource resource) {
-        return (MultiFileResource) super.add(resource);
     }
 
 }

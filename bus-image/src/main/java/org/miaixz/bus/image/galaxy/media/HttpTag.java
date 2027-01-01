@@ -65,17 +65,6 @@ public class HttpTag {
     }
 
     /**
-     * Creates a value from the supplied input.
-     *
-     * @param key   the key.
-     * @param value the value.
-     * @return the operation result.
-     */
-    public static HttpTag of(String key, String value) {
-        return new HttpTag(key, value);
-    }
-
-    /**
      * Executes the authorization operation.
      *
      * @param token the token.
@@ -95,6 +84,97 @@ public class HttpTag {
     public static HttpTag contentType(String contentType) {
         return new HttpTag(Http.Header.CONTENT_TYPE,
                 Objects.requireNonNull(contentType, "Content type cannot be null"));
+    }
+
+    /**
+     * Compares this instance with another object for equality.
+     *
+     * @param object the object.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean equals(Object object) {
+        return this == object || (object instanceof HttpTag other && Objects.equals(key, other.key)
+                && Objects.equals(value, other.value));
+    }
+
+    /**
+     * Gets the key.
+     *
+     * @return the key.
+     */
+    public String getKey() {
+        return key;
+    }
+
+    /**
+     * Gets the value.
+     *
+     * @return the value.
+     */
+    public String getValue() {
+        return value;
+    }
+
+    /**
+     * Returns the hash code.
+     *
+     * @return the hash code.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(key, value);
+    }
+
+    /**
+     * Determines whether authorization header.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isAuthorizationHeader() {
+        return Http.Header.AUTHORIZATION.equalsIgnoreCase(key);
+    }
+
+    /**
+     * Determines whether sensitive.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isSensitive() {
+        String lowerKey = StringKit.toLowerCase(key);
+        return lowerKey.contains("auth") || lowerKey.contains("token") || lowerKey.contains("password")
+                || lowerKey.contains("secret") || lowerKey.contains("key");
+    }
+
+    /**
+     * Creates a value from the supplied input.
+     *
+     * @param key   the key.
+     * @param value the value.
+     * @return the operation result.
+     */
+    public static HttpTag of(String key, String value) {
+        return new HttpTag(key, value);
+    }
+
+    /**
+     * Converts this value to header string.
+     *
+     * @return the operation result.
+     */
+    public String toHeaderString() {
+        return key + Symbol.COLON + Symbol.SPACE + value;
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    @Override
+    public String toString() {
+        return isSensitive() ? "HttpTag{key='" + key + "', value='[REDACTED]'}"
+                : "HttpTag{key='" + key + "', value='" + value + "'}";
     }
 
     /**
@@ -129,86 +209,6 @@ public class HttpTag {
             throw new IllegalArgumentException("HTTP header value contains invalid control characters");
         }
         return trimmed;
-    }
-
-    /**
-     * Gets the key.
-     *
-     * @return the key.
-     */
-    public String getKey() {
-        return key;
-    }
-
-    /**
-     * Gets the value.
-     *
-     * @return the value.
-     */
-    public String getValue() {
-        return value;
-    }
-
-    /**
-     * Determines whether authorization header.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isAuthorizationHeader() {
-        return Http.Header.AUTHORIZATION.equalsIgnoreCase(key);
-    }
-
-    /**
-     * Determines whether sensitive.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isSensitive() {
-        String lowerKey = StringKit.toLowerCase(key);
-        return lowerKey.contains("auth") || lowerKey.contains("token") || lowerKey.contains("password")
-                || lowerKey.contains("secret") || lowerKey.contains("key");
-    }
-
-    /**
-     * Converts this value to header string.
-     *
-     * @return the operation result.
-     */
-    public String toHeaderString() {
-        return key + Symbol.COLON + Symbol.SPACE + value;
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        return isSensitive() ? "HttpTag{key='" + key + "', value='[REDACTED]'}"
-                : "HttpTag{key='" + key + "', value='" + value + "'}";
-    }
-
-    /**
-     * Compares this instance with another object for equality.
-     *
-     * @param object the object.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean equals(Object object) {
-        return this == object || (object instanceof HttpTag other && Objects.equals(key, other.key)
-                && Objects.equals(value, other.value));
-    }
-
-    /**
-     * Returns the hash code.
-     *
-     * @return the hash code.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(key, value);
     }
 
 }

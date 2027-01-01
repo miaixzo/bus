@@ -19,12 +19,17 @@
 */
 package org.miaixz.bus.health.builtin.software.common;
 
-import org.miaixz.bus.core.center.function.SupplierX;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
+import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Memoizer;
 import org.miaixz.bus.health.builtin.software.OSProcess;
+import org.miaixz.bus.logger.Logger;
 
 /**
  * A process is an instance of a computer program that is being executed. It contains the program code and its current
@@ -57,35 +62,6 @@ public abstract class AbstractOSProcess implements OSProcess {
     }
 
     /**
-     * Returns the process id.
-     *
-     * @return the get process id result
-     */
-    @Override
-    public int getProcessID() {
-        return this.processID;
-    }
-
-    /**
-     * Returns the process cpu load cumulative.
-     *
-     * @return the get process cpu load cumulative result
-     */
-    @Override
-    public double getProcessCpuLoadCumulative() {
-        return cumulativeCpuLoad.get();
-    }
-
-    /**
-     * Queries the cumulative cpu load.
-     *
-     * @return the query cumulative cpu load result
-     */
-    private double queryCumulativeCpuLoad() {
-        return getUpTime() > 0d ? (getKernelTime() + getUserTime()) / (double) getUpTime() : 0d;
-    }
-
-    /**
      * Returns the process cpu load between ticks.
      *
      * @param priorSnapshot the prior snapshot
@@ -102,6 +78,26 @@ public abstract class AbstractOSProcess implements OSProcess {
     }
 
     /**
+     * Returns the process cpu load cumulative.
+     *
+     * @return the get process cpu load cumulative result
+     */
+    @Override
+    public double getProcessCpuLoadCumulative() {
+        return cumulativeCpuLoad.get();
+    }
+
+    /**
+     * Returns the process id.
+     *
+     * @return the get process id result
+     */
+    @Override
+    public int getProcessID() {
+        return this.processID;
+    }
+
+    /**
      * Returns the to string result.
      *
      * @return the to string result
@@ -111,6 +107,40 @@ public abstract class AbstractOSProcess implements OSProcess {
         String builder = "OSProcess@" + Integer.toHexString(hashCode()) + "[processID=" + this.processID + ", name="
                 + getName() + Symbol.C_BRACKET_RIGHT;
         return builder;
+    }
+
+    /**
+     * Reads the procfs working-directory link without resolving its target filesystem.
+     *
+     * @param link the procfs link
+     * @return the working directory, or an empty string if the link cannot be read
+     */
+    protected String readWorkingDirectoryLink(String link) {
+        try {
+            String cwd = Files.readSymbolicLink(Path.of(link)).toString();
+            int end = cwd.length();
+            while (end > Normal._1 && cwd.charAt(end - Normal._1) == Symbol.C_SLASH) {
+                end--;
+            }
+            return cwd.substring(Normal._0, end);
+        } catch (IOException e) {
+            Logger.trace(
+                    false,
+                    "Health",
+                    "Couldn't find cwd for pid {}: {}",
+                    getProcessID(),
+                    e.getClass().getSimpleName());
+            return Normal.EMPTY;
+        }
+    }
+
+    /**
+     * Queries the cumulative cpu load.
+     *
+     * @return the query cumulative cpu load result
+     */
+    private double queryCumulativeCpuLoad() {
+        return getUpTime() > 0d ? (getKernelTime() + getUserTime()) / (double) getUpTime() : 0d;
     }
 
 }

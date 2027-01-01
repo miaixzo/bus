@@ -26,7 +26,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Consumer;
 import java.util.function.ToDoubleFunction;
 
 import org.miaixz.bus.core.center.function.ConsumerX;
@@ -60,19 +59,23 @@ public class NativeProvider implements Provider {
      * Provider-local cardinality policies and observed values.
      */
     private final CardinalityGuard.Scope cardinalityGuard;
+
     /**
      * Backend-independent family identity registry.
      */
     private final MetricFamilyRegistry familyRegistry = new MetricFamilyRegistry(
             NativePrometheusTextEncoder::exportName, NativePrometheusTextEncoder::normalizeName);
+
     /**
      * Provider-owned scheduler for rate and rolling-window updates.
      */
     private final ScheduledExecutorService scheduler;
+
     /**
      * Monotonic identifier source for observable registrations.
      */
     private final AtomicLong observableSequence = new AtomicLong();
+
     /**
      * Whether this provider has released its owned resources.
      */
@@ -82,30 +85,37 @@ public class NativeProvider implements Provider {
      * Active counter series indexed by canonical family and attributes.
      */
     private final ConcurrentHashMap<String, ActiveMetric<Counter>> counters = new ConcurrentHashMap<>();
+
     /**
      * Legacy meter series indexed by their canonical key.
      */
     private final ConcurrentHashMap<String, NativeMeter> meters = new ConcurrentHashMap<>();
+
     /**
      * Legacy rate-pair series indexed by their canonical key.
      */
     private final ConcurrentHashMap<String, RatePair> ratePairs = new ConcurrentHashMap<>();
+
     /**
      * Active gauge series indexed by canonical family and attributes.
      */
     private final ConcurrentHashMap<String, ActiveMetric<Gauge>> gauges = new ConcurrentHashMap<>();
+
     /**
      * Active timer series indexed by canonical family and attributes.
      */
     private final ConcurrentHashMap<String, ActiveMetric<Timer>> timers = new ConcurrentHashMap<>();
+
     /**
      * Active histogram series indexed by canonical family and attributes.
      */
     private final ConcurrentHashMap<String, ActiveMetric<Histogram>> histograms = new ConcurrentHashMap<>();
+
     /**
      * Legacy LLM timer series indexed by their canonical key.
      */
     private final ConcurrentHashMap<String, NativeLlmTimer> llmTimers = new ConcurrentHashMap<>();
+
     /**
      * Live observable registrations indexed by their provider-local identifiers.
      */
@@ -115,22 +125,27 @@ public class NativeProvider implements Provider {
      * Legacy service-level objective tracker.
      */
     private final NativeSloTracker sloTracker = new NativeSloTracker();
+
     /**
      * Encoder used by the provider's scrape capability.
      */
     private final NativePrometheusTextEncoder textEncoder = new NativePrometheusTextEncoder();
+
     /**
      * Provider self-diagnostics implementation.
      */
     private final MetricDiagnostics diagnostics;
+
     /**
      * Reentrancy guard preventing a diagnostic metric from recursively reporting its own cardinality decision.
      */
     private final ThreadLocal<Boolean> cardinalityDiagnosticInProgress = ThreadLocal.withInitial(() -> false);
+
     /**
      * Listener that publishes cardinality decisions through provider diagnostics.
      */
-    private final Consumer<CardinalityViolation> cardinalityListener;
+    private final ConsumerX<CardinalityViolation> cardinalityListener;
+
     /**
      * Capabilities exposed to binders and exporters.
      */
@@ -158,19 +173,23 @@ public class NativeProvider implements Provider {
         ScrapeSupport scrape = new ScrapeSupport() {
 
             /**
-             * {@inheritDoc}
-             */
-            @Override
-            public String scrape() {
-                return textEncoder.encode(snapshot());
-            }
-
-            /**
-             * {@inheritDoc}
+             * Returns the content type of the rendered metrics.
+             *
+             * @return the content type
              */
             @Override
             public String contentType() {
                 return Builder.PROMETHEUS_CONTENT_TYPE;
+            }
+
+            /**
+             * Renders the current metrics in a provider-specific text format.
+             *
+             * @return the rendered metrics
+             */
+            @Override
+            public String scrape() {
+                return textEncoder.encode(snapshot());
             }
 
         };
@@ -199,6 +218,316 @@ public class NativeProvider implements Provider {
     }
 
     /**
+     * Returns the capabilities supported by this {@code NativeProvider}.
+     *
+     * @return the supported capabilities
+     */
+    @Override
+    public ProviderCapabilities capabilities() {
+        return capabilities;
+    }
+
+    /**
+     * Closes this {@code NativeProvider} and releases any resources it holds.
+     */
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
+        cardinalityGuard.removeViolationListener(cardinalityListener);
+        scheduler.shutdownNow();
+        new ArrayList<>(observables.values()).forEach(ObservableRegistration::close);
+        closeActive(counters.values());
+        closeActive(gauges.values());
+        closeActive(timers.values());
+        closeActive(histograms.values());
+        counters.clear();
+        meters.clear();
+        ratePairs.clear();
+        gauges.clear();
+        timers.clear();
+        histograms.clear();
+        llmTimers.clear();
+    }
+
+    /**
+     * Returns the counter with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the counter
+     */
+    @Override
+    public Counter counter(String name, Tag... tags) {
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        Attributes attributes = Attributes.fromTags(guarded);
+        return counter(MetricDescriptor.counter(name, attributes), attributes);
+    }
+
+    /**
+     * Returns the counter with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the counter
+     */
+    @Override
+    public Counter counter(MetricDescriptor descriptor, Attributes attributes) {
+        validateActive(descriptor, InstrumentKind.COUNTER, NumberKind.LONG);
+        Attributes guarded = guard(descriptor, attributes);
+        return active(descriptor, guarded, counters, () -> new ValidatingCounter(new NativeCounter()));
+    }
+
+    /**
+     * Returns the counters known to this {@code NativeProvider}.
+     *
+     * @return the known counters
+     */
+    @Override
+    public Iterable<Counter> counters() {
+        return counters.values().stream().map(ActiveMetric::instrument).toList();
+    }
+
+    /**
+     * Returns the diagnostics sink of this {@code NativeProvider}.
+     *
+     * @return the diagnostics sink
+     */
+    @Override
+    public MetricDiagnostics diagnostics() {
+        return diagnostics;
+    }
+
+    /**
+     * Returns the gauge with the given name and tags, creating it when absent.
+     *
+     * @param name     the metric name
+     * @param stateObj the object supplying the observed value
+     * @param fn       the function reading the observed value
+     * @param tags     the metric tags
+     * @return the gauge
+     */
+    @Override
+    public <T> Gauge gauge(String name, T stateObj, ToDoubleFunction<T> fn, Tag... tags) {
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        Attributes attributes = Attributes.fromTags(guarded);
+        return gauge(MetricDescriptor.gauge(name, attributes), attributes, stateObj, fn);
+    }
+
+    /**
+     * Returns the gauge with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @param stateObj   the object supplying the observed value
+     * @param fn         the function reading the observed value
+     * @return the gauge
+     */
+    @Override
+    public <T> Gauge gauge(MetricDescriptor descriptor, Attributes attributes, T stateObj, ToDoubleFunction<T> fn) {
+        validateActive(descriptor, InstrumentKind.GAUGE, NumberKind.DOUBLE);
+        Objects.requireNonNull(stateObj, "Gauge state must not be null");
+        Objects.requireNonNull(fn, "Gauge function must not be null");
+        Attributes guarded = guard(descriptor, attributes);
+        return active(descriptor, guarded, gauges, () -> new NativeGauge<>(stateObj, fn));
+    }
+
+    /**
+     * Returns the gauges known to this {@code NativeProvider}.
+     *
+     * @return the known gauges
+     */
+    @Override
+    public Iterable<Gauge> gauges() {
+        return gauges.values().stream().map(ActiveMetric::instrument).toList();
+    }
+
+    /**
+     * Returns the histogram with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the histogram
+     */
+    @Override
+    public Histogram histogram(String name, Tag... tags) {
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        Attributes attributes = Attributes.fromTags(guarded);
+        return histogram(MetricDescriptor.histogram(name, attributes), attributes);
+    }
+
+    /**
+     * Returns the histogram with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the histogram
+     */
+    @Override
+    public Histogram histogram(MetricDescriptor descriptor, Attributes attributes) {
+        validateActive(descriptor, InstrumentKind.HISTOGRAM, NumberKind.DOUBLE);
+        Attributes guarded = guard(descriptor, attributes);
+        return active(
+                descriptor,
+                guarded,
+                histograms,
+                () -> new ValidatingHistogram(new NativeHistogram(descriptor.name(), guarded.toTags())));
+    }
+
+    /**
+     * Returns the histograms known to this {@code NativeProvider}.
+     *
+     * @return the known histograms
+     */
+    @Override
+    public Iterable<Histogram> histograms() {
+        return histograms.values().stream().map(ActiveMetric::instrument).toList();
+    }
+
+    /**
+     * Returns the LLM timer with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the LLM timer
+     */
+    @Override
+    public LlmTimer llmTimer(String name, Tag... tags) {
+        ensureOpen();
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        return llmTimers.computeIfAbsent(key(name, guarded), ignored -> new NativeLlmTimer(name, guarded, this));
+    }
+
+    /**
+     * Returns the LLM timers known to this {@code NativeProvider}.
+     *
+     * @return the known LLM timers
+     */
+    @Override
+    public Iterable<LlmTimer> llmTimers() {
+        return List.copyOf(llmTimers.values());
+    }
+
+    /**
+     * Returns the meter with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the meter
+     */
+    @Override
+    public Meter meter(String name, Tag... tags) {
+        ensureOpen();
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        return meters.computeIfAbsent(key(name, guarded), ignored -> new NativeMeter());
+    }
+
+    /**
+     * Returns the meters known to this {@code NativeProvider}.
+     *
+     * @return the known meters
+     */
+    @Override
+    public Iterable<Meter> meters() {
+        return List.copyOf(meters.values());
+    }
+
+    /**
+     * Returns the success/error rate pair with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the rate pair
+     */
+    @Override
+    public RatePair ratePair(String name, Tag... tags) {
+        ensureOpen();
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        return ratePairs.computeIfAbsent(key(name, guarded), ignored -> RatePair.create(this, name, guarded));
+    }
+
+    /**
+     * Registers an observable metric backed by the given callback.
+     *
+     * @param descriptor the metric descriptor
+     * @param callback   the callback producing observed values
+     * @return the registration, which can be used to cancel observation
+     */
+    @Override
+    public MetricRegistration registerObservable(MetricDescriptor descriptor, ObservableCallback callback) {
+        ensureOpen();
+        Objects.requireNonNull(descriptor, "Metric descriptor must not be null");
+        Objects.requireNonNull(callback, "Observable callback must not be null");
+        if (descriptor.kind() == InstrumentKind.TIMER || descriptor.kind() == InstrumentKind.HISTOGRAM) {
+            throw new IllegalArgumentException("Observable distributions are not supported: " + descriptor.name());
+        }
+        MetricFamilyRegistry.Lease familyLease = familyRegistry.acquire(descriptor);
+        long id = observableSequence.incrementAndGet();
+        ObservableRegistration registration = new ObservableRegistration(id, descriptor, callback, familyLease);
+        try {
+            registration.seed();
+            observables.put(id, registration);
+            return registration;
+        } catch (RuntimeException exception) {
+            familyLease.close();
+            throw exception;
+        }
+    }
+
+    /**
+     * Returns the SLO tracker of this {@code NativeProvider}.
+     *
+     * @return the SLO tracker
+     */
+    @Override
+    public SloTracker sloTracker() {
+        return sloTracker;
+    }
+
+    /**
+     * Returns the timer with the given name and tags, creating it when absent.
+     *
+     * @param name the metric name
+     * @param tags the metric tags
+     * @return the timer
+     */
+    @Override
+    public Timer timer(String name, Tag... tags) {
+        Tag[] guarded = cardinalityGuard.enforce(name, tags);
+        Attributes attributes = Attributes.fromTags(guarded);
+        return timer(MetricDescriptor.timer(name, attributes), attributes);
+    }
+
+    /**
+     * Returns the timer with the given name and tags, creating it when absent.
+     *
+     * @param descriptor the metric descriptor
+     * @param attributes the attributes
+     * @return the timer
+     */
+    @Override
+    public Timer timer(MetricDescriptor descriptor, Attributes attributes) {
+        validateActive(descriptor, InstrumentKind.TIMER, NumberKind.DOUBLE);
+        Attributes guarded = guard(descriptor, attributes);
+        return active(
+                descriptor,
+                guarded,
+                timers,
+                () -> new ValidatingTimer(new NativeTimer(descriptor.name(), guarded.toTags())));
+    }
+
+    /**
+     * Returns the timers known to this {@code NativeProvider}.
+     *
+     * @return the known timers
+     */
+    @Override
+    public Iterable<Timer> timers() {
+        return timers.values().stream().map(ActiveMetric::instrument).toList();
+    }
+
+    /**
      * Builds the legacy canonical registry key with tags sorted by key.
      *
      * @param name metric name
@@ -222,42 +551,31 @@ public class NativeProvider implements Provider {
     }
 
     /**
-     * Validates that a descriptor matches an active instrument API.
+     * Returns or atomically creates one active instrument series.
      *
-     * @param descriptor descriptor to validate
-     * @param kind       expected instrument kind
-     * @param numberKind expected numeric kind
+     * @param descriptor family descriptor
+     * @param attributes series attributes
+     * @param registry   instrument registry
+     * @param factory    instrument factory
+     * @param <T>        instrument type
+     * @return existing or newly created instrument
      */
-    private static void validateActive(MetricDescriptor descriptor, InstrumentKind kind, NumberKind numberKind) {
-        Objects.requireNonNull(descriptor, "Metric descriptor must not be null");
-        if (descriptor.kind() != kind || descriptor.numberKind() != numberKind) {
-            throw new IllegalArgumentException(
-                    "Metric descriptor is incompatible with active " + kind + " API: " + descriptor.name());
-        }
-    }
-
-    /**
-     * Returns the divisor that converts nanoseconds to the descriptor unit.
-     *
-     * @param unit descriptor unit
-     * @return nanosecond divisor
-     */
-    private static double nanosDivisor(String unit) {
-        return switch (unit) {
-            case "s" -> 1_000_000_000.0;
-            case "ms" -> 1_000_000.0;
-            case "us" -> 1_000.0;
-            default -> 1.0;
-        };
-    }
-
-    /**
-     * Releases every family lease in an active registry.
-     *
-     * @param metrics active metrics to release
-     */
-    private static void closeActive(Collection<? extends ActiveMetric<?>> metrics) {
-        metrics.forEach(value -> value.lease().close());
+    private <T> T active(
+            MetricDescriptor descriptor,
+            Attributes attributes,
+            ConcurrentHashMap<String, ActiveMetric<T>> registry,
+            SupplierX<T> factory) {
+        ensureOpen();
+        String activeKey = MetricFamilyKey.identity(descriptor).logical() + attributes.toString();
+        return registry.computeIfAbsent(activeKey, ignored -> {
+            MetricFamilyRegistry.Lease lease = familyRegistry.acquire(descriptor);
+            try {
+                return new ActiveMetric<>(descriptor, attributes, FunctionKit.getUnwrapped(factory), lease);
+            } catch (RuntimeException exception) {
+                lease.close();
+                throw exception;
+            }
+        }).instrument();
     }
 
     /**
@@ -290,253 +608,63 @@ public class NativeProvider implements Provider {
     }
 
     /**
-     * {@inheritDoc}
+     * Releases every family lease in an active registry.
+     *
+     * @param metrics active metrics to release
      */
-    @Override
-    public Counter counter(String name, Tag... tags) {
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        Attributes attributes = Attributes.fromTags(guarded);
-        return counter(MetricDescriptor.counter(name, attributes), attributes);
+    private static void closeActive(Collection<? extends ActiveMetric<?>> metrics) {
+        metrics.forEach(value -> value.lease().close());
     }
 
     /**
-     * {@inheritDoc}
+     * Ensures that the provider still accepts operations.
      */
-    @Override
-    public Counter counter(MetricDescriptor descriptor, Attributes attributes) {
-        validateActive(descriptor, InstrumentKind.COUNTER, NumberKind.LONG);
-        Attributes guarded = guard(descriptor, attributes);
-        return active(descriptor, guarded, counters, () -> new ValidatingCounter(new NativeCounter()));
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Meter meter(String name, Tag... tags) {
-        ensureOpen();
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        return meters.computeIfAbsent(key(name, guarded), ignored -> new NativeMeter());
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public RatePair ratePair(String name, Tag... tags) {
-        ensureOpen();
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        return ratePairs.computeIfAbsent(key(name, guarded), ignored -> RatePair.create(this, name, guarded));
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public <T> Gauge gauge(String name, T stateObj, ToDoubleFunction<T> fn, Tag... tags) {
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        Attributes attributes = Attributes.fromTags(guarded);
-        return gauge(MetricDescriptor.gauge(name, attributes), attributes, stateObj, fn);
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public <T> Gauge gauge(MetricDescriptor descriptor, Attributes attributes, T stateObj, ToDoubleFunction<T> fn) {
-        validateActive(descriptor, InstrumentKind.GAUGE, NumberKind.DOUBLE);
-        Objects.requireNonNull(stateObj, "Gauge state must not be null");
-        Objects.requireNonNull(fn, "Gauge function must not be null");
-        Attributes guarded = guard(descriptor, attributes);
-        return active(descriptor, guarded, gauges, () -> new NativeGauge<>(stateObj, fn));
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Timer timer(String name, Tag... tags) {
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        Attributes attributes = Attributes.fromTags(guarded);
-        return timer(MetricDescriptor.timer(name, attributes), attributes);
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Timer timer(MetricDescriptor descriptor, Attributes attributes) {
-        validateActive(descriptor, InstrumentKind.TIMER, NumberKind.DOUBLE);
-        Attributes guarded = guard(descriptor, attributes);
-        return active(
-                descriptor,
-                guarded,
-                timers,
-                () -> new ValidatingTimer(new NativeTimer(descriptor.name(), guarded.toTags())));
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Histogram histogram(String name, Tag... tags) {
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        Attributes attributes = Attributes.fromTags(guarded);
-        return histogram(MetricDescriptor.histogram(name, attributes), attributes);
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Histogram histogram(MetricDescriptor descriptor, Attributes attributes) {
-        validateActive(descriptor, InstrumentKind.HISTOGRAM, NumberKind.DOUBLE);
-        Attributes guarded = guard(descriptor, attributes);
-        return active(
-                descriptor,
-                guarded,
-                histograms,
-                () -> new ValidatingHistogram(new NativeHistogram(descriptor.name(), guarded.toTags())));
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public LlmTimer llmTimer(String name, Tag... tags) {
-        ensureOpen();
-        Tag[] guarded = cardinalityGuard.enforce(name, tags);
-        return llmTimers.computeIfAbsent(key(name, guarded), ignored -> new NativeLlmTimer(name, guarded, this));
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public MetricRegistration registerObservable(MetricDescriptor descriptor, ObservableCallback callback) {
-        ensureOpen();
-        Objects.requireNonNull(descriptor, "Metric descriptor must not be null");
-        Objects.requireNonNull(callback, "Observable callback must not be null");
-        if (descriptor.kind() == InstrumentKind.TIMER || descriptor.kind() == InstrumentKind.HISTOGRAM) {
-            throw new IllegalArgumentException("Observable distributions are not supported: " + descriptor.name());
-        }
-        MetricFamilyRegistry.Lease familyLease = familyRegistry.acquire(descriptor);
-        long id = observableSequence.incrementAndGet();
-        ObservableRegistration registration = new ObservableRegistration(id, descriptor, callback, familyLease);
-        try {
-            registration.seed();
-            observables.put(id, registration);
-            return registration;
-        } catch (RuntimeException exception) {
-            familyLease.close();
-            throw exception;
-        }
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public MetricDiagnostics diagnostics() {
-        return diagnostics;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public ProviderCapabilities capabilities() {
-        return capabilities;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public SloTracker sloTracker() {
-        return sloTracker;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Iterable<Counter> counters() {
-        return counters.values().stream().map(ActiveMetric::instrument).toList();
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Iterable<Meter> meters() {
-        return List.copyOf(meters.values());
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Iterable<Gauge> gauges() {
-        return gauges.values().stream().map(ActiveMetric::instrument).toList();
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Iterable<Timer> timers() {
-        return timers.values().stream().map(ActiveMetric::instrument).toList();
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Iterable<Histogram> histograms() {
-        return histograms.values().stream().map(ActiveMetric::instrument).toList();
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public Iterable<LlmTimer> llmTimers() {
-        return List.copyOf(llmTimers.values());
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        cardinalityGuard.removeViolationListener(cardinalityListener);
-        scheduler.shutdownNow();
-        new ArrayList<>(observables.values()).forEach(ObservableRegistration::close);
-        closeActive(counters.values());
-        closeActive(gauges.values());
-        closeActive(timers.values());
-        closeActive(histograms.values());
-        counters.clear();
-        meters.clear();
-        ratePairs.clear();
-        gauges.clear();
-        timers.clear();
-        histograms.clear();
-        llmTimers.clear();
-    }
-
-    /**
-     * Advances provider-owned legacy meters.
-     */
-    private void tick() {
+    private void ensureOpen() {
         if (closed.get()) {
-            return;
+            throw new IllegalStateException("Native metrics provider is closed");
         }
-        meters.values().forEach(NativeMeter::tick);
+    }
+
+    /**
+     * Validates and cardinality-guards a series attribute set.
+     *
+     * @param descriptor family descriptor
+     * @param attributes proposed attributes
+     * @return guarded attributes
+     */
+    private Attributes guard(MetricDescriptor descriptor, Attributes attributes) {
+        descriptor.validateAttributes(attributes);
+        Attributes guarded = cardinalityGuard.enforce(descriptor.name(), attributes);
+        descriptor.validateAttributes(guarded);
+        return guarded;
+    }
+
+    /**
+     * Converts a native histogram into a distribution point.
+     *
+     * @param active active histogram and its metadata
+     * @return immutable distribution point
+     */
+    private DistributionMetricPoint histogramPoint(ActiveMetric<Histogram> active) {
+        Histogram histogram = active.instrument();
+        double max = histogram.count() == 0 ? 0 : histogram.max();
+        return new DistributionMetricPoint(active.attributes(), histogram.count(), histogram.totalAmount(), max,
+                List.of());
+    }
+
+    /**
+     * Returns the divisor that converts nanoseconds to the descriptor unit.
+     *
+     * @param unit descriptor unit
+     * @return nanosecond divisor
+     */
+    private static double nanosDivisor(String unit) {
+        return switch (unit) {
+            case "s" -> 1_000_000_000.0;
+            case "ms" -> 1_000_000.0;
+            case "us" -> 1_000.0;
+            default -> 1.0;
+        };
     }
 
     /**
@@ -574,6 +702,16 @@ public class NativeProvider implements Provider {
     }
 
     /**
+     * Advances provider-owned legacy meters.
+     */
+    private void tick() {
+        if (closed.get()) {
+            return;
+        }
+        meters.values().forEach(NativeMeter::tick);
+    }
+
+    /**
      * Converts a native timer into a distribution point.
      *
      * @param active active timer and its metadata
@@ -593,66 +731,17 @@ public class NativeProvider implements Provider {
     }
 
     /**
-     * Converts a native histogram into a distribution point.
+     * Validates that a descriptor matches an active instrument API.
      *
-     * @param active active histogram and its metadata
-     * @return immutable distribution point
+     * @param descriptor descriptor to validate
+     * @param kind       expected instrument kind
+     * @param numberKind expected numeric kind
      */
-    private DistributionMetricPoint histogramPoint(ActiveMetric<Histogram> active) {
-        Histogram histogram = active.instrument();
-        double max = histogram.count() == 0 ? 0 : histogram.max();
-        return new DistributionMetricPoint(active.attributes(), histogram.count(), histogram.totalAmount(), max,
-                List.of());
-    }
-
-    /**
-     * Returns or atomically creates one active instrument series.
-     *
-     * @param descriptor family descriptor
-     * @param attributes series attributes
-     * @param registry   instrument registry
-     * @param factory    instrument factory
-     * @param <T>        instrument type
-     * @return existing or newly created instrument
-     */
-    private <T> T active(
-            MetricDescriptor descriptor,
-            Attributes attributes,
-            ConcurrentHashMap<String, ActiveMetric<T>> registry,
-            SupplierX<T> factory) {
-        ensureOpen();
-        String activeKey = MetricFamilyKey.identity(descriptor).logical() + attributes.toString();
-        return registry.computeIfAbsent(activeKey, ignored -> {
-            MetricFamilyRegistry.Lease lease = familyRegistry.acquire(descriptor);
-            try {
-                return new ActiveMetric<>(descriptor, attributes, FunctionKit.getUnwrapped(factory), lease);
-            } catch (RuntimeException exception) {
-                lease.close();
-                throw exception;
-            }
-        }).instrument();
-    }
-
-    /**
-     * Validates and cardinality-guards a series attribute set.
-     *
-     * @param descriptor family descriptor
-     * @param attributes proposed attributes
-     * @return guarded attributes
-     */
-    private Attributes guard(MetricDescriptor descriptor, Attributes attributes) {
-        descriptor.validateAttributes(attributes);
-        Attributes guarded = cardinalityGuard.enforce(descriptor.name(), attributes);
-        descriptor.validateAttributes(guarded);
-        return guarded;
-    }
-
-    /**
-     * Ensures that the provider still accepts operations.
-     */
-    private void ensureOpen() {
-        if (closed.get()) {
-            throw new IllegalStateException("Native metrics provider is closed");
+    private static void validateActive(MetricDescriptor descriptor, InstrumentKind kind, NumberKind numberKind) {
+        Objects.requireNonNull(descriptor, "Metric descriptor must not be null");
+        if (descriptor.kind() != kind || descriptor.numberKind() != numberKind) {
+            throw new IllegalArgumentException(
+                    "Metric descriptor is incompatible with active " + kind + " API: " + descriptor.name());
         }
     }
 
@@ -678,6 +767,7 @@ public class NativeProvider implements Provider {
          * Canonical family descriptor.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * First point observed for each unique attribute set.
          */
@@ -732,7 +822,17 @@ public class NativeProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the number of recorded events.
+         *
+         * @return the number of recorded events
+         */
+        @Override
+        public long count() {
+            return delegate.count();
+        }
+
+        /**
+         * Increments this {@code ValidatingCounter} by one.
          */
         @Override
         public void increment() {
@@ -740,7 +840,9 @@ public class NativeProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Increments this {@code ValidatingCounter} by the given amount.
+         *
+         * @param amount the recorded amount
          */
         @Override
         public void increment(long amount) {
@@ -748,14 +850,6 @@ public class NativeProvider implements Provider {
                 throw new IllegalArgumentException("Counter increment must be non-negative");
             }
             delegate.increment(amount);
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public long count() {
-            return delegate.count();
         }
 
     }
@@ -780,26 +874,9 @@ public class NativeProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
-         */
-        @Override
-        public Sample start() {
-            return delegate.start();
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public void record(long amount, TimeUnit unit) {
-            if (amount < 0) {
-                throw new IllegalArgumentException("Timer amount must be non-negative");
-            }
-            delegate.record(amount, unit);
-        }
-
-        /**
-         * {@inheritDoc}
+         * Returns the number of recorded events.
+         *
+         * @return the number of recorded events
          */
         @Override
         public long count() {
@@ -807,15 +884,10 @@ public class NativeProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
-         */
-        @Override
-        public double totalTime(TimeUnit unit) {
-            return delegate.totalTime(unit);
-        }
-
-        /**
-         * {@inheritDoc}
+         * Returns the maximum recorded amount in the given time unit.
+         *
+         * @param unit the time unit
+         * @return the maximum recorded amount
          */
         @Override
         public double max(TimeUnit unit) {
@@ -823,23 +895,14 @@ public class NativeProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
-         */
-        @Override
-        public double percentile(double percentile, TimeUnit unit) {
-            return delegate.percentile(percentile, unit);
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public double percentile(double percentile, TimeUnit unit, Window window) {
-            return delegate.percentile(percentile, unit, window);
-        }
-
-        /**
-         * {@inheritDoc}
+         * Configures a percentile violation check for this {@code ValidatingTimer}.
+         *
+         * @param percentile the percentile to compute
+         * @param threshold  the threshold value
+         * @param unit       the time unit
+         * @param checkEvery the number of samples between checks
+         * @param callback   the consumer notified when a violation is detected
+         * @return this {@code ValidatingTimer} for chaining
          */
         @Override
         public Timer onViolation(
@@ -853,11 +916,73 @@ public class NativeProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the requested percentile of the recorded amounts in the given time unit.
+         *
+         * @param percentile the percentile to compute
+         * @param unit       the time unit
+         * @return the requested percentile
+         */
+        @Override
+        public double percentile(double percentile, TimeUnit unit) {
+            return delegate.percentile(percentile, unit);
+        }
+
+        /**
+         * Returns the requested percentile of the recorded amounts in the given time unit.
+         *
+         * @param percentile the percentile to compute
+         * @param unit       the time unit
+         * @param window     the time window
+         * @return the requested percentile
+         */
+        @Override
+        public double percentile(double percentile, TimeUnit unit, Window window) {
+            return delegate.percentile(percentile, unit, window);
+        }
+
+        /**
+         * Records the given amount.
+         *
+         * @param amount the recorded amount
+         * @param unit   the time unit
+         */
+        @Override
+        public void record(long amount, TimeUnit unit) {
+            if (amount < 0) {
+                throw new IllegalArgumentException("Timer amount must be non-negative");
+            }
+            delegate.record(amount, unit);
+        }
+
+        /**
+         * Returns a point-in-time snapshot of this {@code ValidatingTimer}.
+         *
+         * @return the snapshot
          */
         @Override
         public TimerSnapshot snapshot() {
             return delegate.snapshot();
+        }
+
+        /**
+         * Starts a new timing sample.
+         *
+         * @return the started sample
+         */
+        @Override
+        public Sample start() {
+            return delegate.start();
+        }
+
+        /**
+         * Returns the total recorded time in the given time unit.
+         *
+         * @param unit the time unit
+         * @return the total recorded time
+         */
+        @Override
+        public double totalTime(TimeUnit unit) {
+            return delegate.totalTime(unit);
         }
 
     }
@@ -882,7 +1007,40 @@ public class NativeProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Returns the number of recorded events.
+         *
+         * @return the number of recorded events
+         */
+        @Override
+        public long count() {
+            return delegate.count();
+        }
+
+        /**
+         * Returns the maximum recorded value.
+         *
+         * @return the maximum recorded value
+         */
+        @Override
+        public double max() {
+            return delegate.max();
+        }
+
+        /**
+         * Returns the requested percentile of the recorded amounts in the given time unit.
+         *
+         * @param percentile the percentile to compute
+         * @return the requested percentile
+         */
+        @Override
+        public double percentile(double percentile) {
+            return delegate.percentile(percentile);
+        }
+
+        /**
+         * Records the given amount.
+         *
+         * @param value the value
          */
         @Override
         public void record(double value) {
@@ -893,43 +1051,23 @@ public class NativeProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
-         */
-        @Override
-        public long count() {
-            return delegate.count();
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public double totalAmount() {
-            return delegate.totalAmount();
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public double max() {
-            return delegate.max();
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public double percentile(double percentile) {
-            return delegate.percentile(percentile);
-        }
-
-        /**
-         * {@inheritDoc}
+         * Returns a point-in-time snapshot of this {@code ValidatingHistogram}.
+         *
+         * @return the snapshot
          */
         @Override
         public TimerSnapshot snapshot() {
             return delegate.snapshot();
+        }
+
+        /**
+         * Returns the total of all recorded amounts.
+         *
+         * @return the total of all recorded amounts
+         */
+        @Override
+        public double totalAmount() {
+            return delegate.totalAmount();
         }
 
     }
@@ -943,18 +1081,22 @@ public class NativeProvider implements Provider {
          * Provider-local registration identifier.
          */
         private final long id;
+
         /**
          * Registered family descriptor.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * User callback invoked for each collection.
          */
         private final ObservableCallback callback;
+
         /**
          * Lease protecting the registered family identity.
          */
         private final MetricFamilyRegistry.Lease familyLease;
+
         /**
          * Whether this registration has been closed.
          */
@@ -982,20 +1124,14 @@ public class NativeProvider implements Provider {
         }
 
         /**
-         * Returns the provider-local identifier used for deterministic ordering.
-         *
-         * @return registration identifier
+         * Closes this {@code ObservableRegistration} and releases any resources it holds.
          */
-        private long id() {
-            return id;
-        }
-
-        /**
-         * Runs the callback once to freeze the allowed resource inventory.
-         */
-        private void seed() {
-            Measurement measurement = observe(true);
-            seededAttributes = Set.copyOf(measurement.points.keySet());
+        @Override
+        public void close() {
+            if (registrationClosed.compareAndSet(false, true)) {
+                observables.remove(id, this);
+                familyLease.close();
+            }
         }
 
         /**
@@ -1016,6 +1152,15 @@ public class NativeProvider implements Provider {
         }
 
         /**
+         * Returns the provider-local identifier used for deterministic ordering.
+         *
+         * @return registration identifier
+         */
+        private long id() {
+            return id;
+        }
+
+        /**
          * Invokes the callback into a fresh measurement buffer.
          *
          * @param seed whether this invocation establishes the resource inventory
@@ -1028,14 +1173,11 @@ public class NativeProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
+         * Runs the callback once to freeze the allowed resource inventory.
          */
-        @Override
-        public void close() {
-            if (registrationClosed.compareAndSet(false, true)) {
-                observables.remove(id, this);
-                familyLease.close();
-            }
+        private void seed() {
+            Measurement measurement = observe(true);
+            seededAttributes = Set.copyOf(measurement.points.keySet());
         }
 
     }
@@ -1049,10 +1191,12 @@ public class NativeProvider implements Provider {
          * Descriptor that determines valid point shape.
          */
         private final MetricDescriptor descriptor;
+
         /**
          * Seeded resource identities, or {@code null} while seeding.
          */
         private final Set<Attributes> allowedAttributes;
+
         /**
          * Collected points indexed by their unique attributes.
          */
@@ -1070,19 +1214,10 @@ public class NativeProvider implements Provider {
         }
 
         /**
-         * {@inheritDoc}
-         */
-        @Override
-        public void recordLong(long value, Attributes attributes) {
-            if (descriptor.numberKind() != NumberKind.LONG) {
-                diagnostics.collectionError("native", "number_kind");
-                return;
-            }
-            record(attributes, checked -> new LongMetricPoint(checked, value));
-        }
-
-        /**
-         * {@inheritDoc}
+         * Records the given double value.
+         *
+         * @param value      the value
+         * @param attributes the attributes
          */
         @Override
         public void recordDouble(double value, Attributes attributes) {
@@ -1091,6 +1226,21 @@ public class NativeProvider implements Provider {
                 return;
             }
             record(attributes, checked -> new DoubleMetricPoint(checked, value));
+        }
+
+        /**
+         * Records the given long value.
+         *
+         * @param value      the value
+         * @param attributes the attributes
+         */
+        @Override
+        public void recordLong(long value, Attributes attributes) {
+            if (descriptor.numberKind() != NumberKind.LONG) {
+                diagnostics.collectionError("native", "number_kind");
+                return;
+            }
+            record(attributes, checked -> new LongMetricPoint(checked, value));
         }
 
         /**

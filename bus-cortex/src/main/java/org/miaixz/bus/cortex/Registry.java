@@ -30,24 +30,6 @@ import java.util.List;
 public interface Registry<T extends Assets> {
 
     /**
-     * Registers a single entry.
-     *
-     * @param entry entry to register
-     */
-    void register(T entry);
-
-    /**
-     * Registers a runtime instance under an existing service definition.
-     *
-     * @param service  service definition owning the instance
-     * @param instance runtime instance to register
-     * @throws UnsupportedOperationException by default, unless runtime registration is implemented
-     */
-    default void register(T service, Instance instance) {
-        throw new UnsupportedOperationException("Runtime registration not supported");
-    }
-
-    /**
      * Deregisters a single entry.
      *
      * @param tenantId entry tenantId
@@ -78,26 +60,6 @@ public interface Registry<T extends Assets> {
     List<T> query(Vector vector);
 
     /**
-     * Refreshes matching entries from durable state when supported.
-     *
-     * @param vector vector condition
-     * @return refreshed entries
-     */
-    default List<T> refresh(Vector vector) {
-        return query(vector);
-    }
-
-    /**
-     * Rebuilds cached projections in the requested scope when supported.
-     *
-     * @param vector vector condition
-     * @return rebuilt entries
-     */
-    default List<T> rebuild(Vector vector) {
-        return refresh(vector);
-    }
-
-    /**
      * Queries runtime process snapshots associated with the selected service route.
      *
      * @param tenantId tenantId containing the service
@@ -111,11 +73,58 @@ public interface Registry<T extends Assets> {
     }
 
     /**
+     * Rebuilds cached projections in the requested scope when supported.
+     *
+     * @param vector vector condition
+     * @return rebuilt entries
+     */
+    default List<T> rebuild(Vector vector) {
+        return refresh(vector);
+    }
+
+    /**
+     * Refreshes matching entries from durable state when supported.
+     *
+     * @param vector vector condition
+     * @return refreshed entries
+     */
+    default List<T> refresh(Vector vector) {
+        return query(vector);
+    }
+
+    /**
+     * Registers a single entry.
+     *
+     * @param entry entry to register
+     */
+    void register(T entry);
+
+    /**
+     * Registers a runtime instance under an existing service definition.
+     *
+     * @param service  service definition owning the instance
+     * @param instance runtime instance to register
+     * @throws UnsupportedOperationException by default, unless runtime registration is implemented
+     */
+    default void register(T service, Instance instance) {
+        throw new UnsupportedOperationException("Runtime registration not supported");
+    }
+
+    /**
      * Returns whether the registry supports runtime-instance management.
      *
      * @return {@code true} when runtime instances are supported
      */
     default boolean supportsInstances() {
+        return false;
+    }
+
+    /**
+     * Returns whether the registry supports durable refresh or rebuild semantics.
+     *
+     * @return {@code true} when refresh semantics are supported
+     */
+    default boolean supportsRefresh() {
         return false;
     }
 
@@ -129,13 +138,11 @@ public interface Registry<T extends Assets> {
     }
 
     /**
-     * Returns whether the registry supports durable refresh or rebuild semantics.
+     * Cancels a prior watch.
      *
-     * @return {@code true} when refresh semantics are supported
+     * @param watch_id watch identifier
      */
-    default boolean supportsRefresh() {
-        return false;
-    }
+    void unwatch(String watch_id);
 
     /**
      * Subscribes to matching entry changes.
@@ -145,12 +152,5 @@ public interface Registry<T extends Assets> {
      * @return watch identifier
      */
     String watch(Vector vector, Listener<Watch<T>> listener);
-
-    /**
-     * Cancels a prior watch.
-     *
-     * @param watch_id watch identifier
-     */
-    void unwatch(String watch_id);
 
 }

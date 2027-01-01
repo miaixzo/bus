@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides utilities and wrappers related to XML and JAXB (Java Architecture for XML Binding).
+ * Reads, writes, and queries XML documents.
  * <p>
  * Note: As JDK 11+ has removed "javax.xml.bind" related types, this package is encapsulated within the 'extra' module.
  *

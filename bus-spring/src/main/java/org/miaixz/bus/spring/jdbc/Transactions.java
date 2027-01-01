@@ -20,16 +20,17 @@
 package org.miaixz.bus.spring.jdbc;
 
 import java.util.Objects;
-import java.util.function.Consumer;
-import java.util.function.Function;
 
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import org.miaixz.bus.core.center.function.ConsumerX;
+import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.lang.annotation.Transactional.Isolation;
 import org.miaixz.bus.core.lang.annotation.Transactional.Propagation;
+import org.miaixz.bus.core.xyz.FunctionKit;
 
 /**
  * Immutable transaction operations backed by the application's existing transaction manager. Configured variants are
@@ -43,18 +44,22 @@ public final class Transactions {
      * Existing transaction manager that owns resource binding, commit, and rollback.
      */
     private final PlatformTransactionManager manager;
+
     /**
      * Participation rule applied by this configured operations instance.
      */
     private final Propagation propagation;
+
     /**
      * Isolation level requested when this instance starts a new transaction.
      */
     private final Isolation isolation;
+
     /**
      * Read-only hint applied to newly created transactions.
      */
     private final boolean readOnly;
+
     /**
      * Transaction timeout in seconds; -1 retains the transaction manager's default.
      */
@@ -90,13 +95,75 @@ public final class Transactions {
     }
 
     /**
-     * Returns an independent variant with the requested participation rule.
+     * Obtains the scope of a declaratively advised transaction. Callback users receive their scope as an argument.
      *
-     * @param value propagation rule
-     * @return configured operations
+     * @return scope of the currently advised transaction
      */
-    public Transactions propagation(Propagation value) {
-        return new Transactions(manager, value, isolation, readOnly, timeout);
+    public static TransactionScope current() {
+        try {
+            return new TransactionScope(TransactionAspectSupport.currentTransactionStatus());
+        } catch (RuntimeException failure) {
+            throw JdbcErrorTranslator.translate(failure);
+        }
+    }
+
+    /**
+     * Reads the current transaction isolation declaration.
+     *
+     * @return declared isolation metadata for the current transaction
+     */
+    public static Isolation currentIsolation() {
+        return Isolation.of(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel());
+    }
+
+    /**
+     * Runs work and returns only after the transaction has committed or rolled back.
+     *
+     * @param work synchronous work using this transaction scope
+     * @param <T>  result type
+     * @return result after commit or rollback
+     */
+    public <T> T execute(FunctionX<TransactionScope, T> work) {
+        Objects.requireNonNull(work);
+        var template = new TransactionTemplate(manager);
+        template.setPropagationBehavior(propagation.value());
+        template.setIsolationLevel(isolation.value());
+        template.setReadOnly(readOnly);
+        template.setTimeout(timeout);
+        try {
+            return template.execute(status -> {
+                var scope = new TransactionScope(status);
+                try {
+                    return FunctionKit.applyUnwrapped(work, scope);
+                } finally {
+                    scope.finish();
+                }
+            });
+        } catch (RuntimeException failure) {
+            throw JdbcErrorTranslator.translate(failure);
+        }
+    }
+
+    /**
+     * Runs work with no returned value.
+     *
+     * @param work synchronous work using this transaction scope
+     */
+    public void executeWithoutResult(ConsumerX<TransactionScope> work) {
+        Objects.requireNonNull(work);
+        execute(scope -> {
+            FunctionKit.acceptUnwrapped(work, scope);
+            return null;
+        });
+    }
+
+    /**
+     * Checks whether the current thread owns an active physical transaction.
+     *
+     * @return whether a real transaction is active on this thread
+     */
+    public static boolean isActive() {
+        return TransactionSynchronizationManager.isActualTransactionActive();
     }
 
     /**
@@ -107,6 +174,16 @@ public final class Transactions {
      */
     public Transactions isolation(Isolation value) {
         return new Transactions(manager, propagation, value, readOnly, timeout);
+    }
+
+    /**
+     * Returns an independent variant with the requested participation rule.
+     *
+     * @param value propagation rule
+     * @return configured operations
+     */
+    public Transactions propagation(Propagation value) {
+        return new Transactions(manager, value, isolation, readOnly, timeout);
     }
 
     /**
@@ -127,78 +204,6 @@ public final class Transactions {
      */
     public Transactions timeout(int seconds) {
         return new Transactions(manager, propagation, isolation, readOnly, seconds);
-    }
-
-    /**
-     * Runs work and returns only after the transaction has committed or rolled back.
-     *
-     * @param work synchronous work using this transaction scope
-     * @param <T>  result type
-     * @return result after commit or rollback
-     */
-    public <T> T execute(Function<TransactionScope, T> work) {
-        Objects.requireNonNull(work);
-        var template = new TransactionTemplate(manager);
-        template.setPropagationBehavior(propagation.value());
-        template.setIsolationLevel(isolation.value());
-        template.setReadOnly(readOnly);
-        template.setTimeout(timeout);
-        try {
-            return template.execute(status -> {
-                var scope = new TransactionScope(status);
-                try {
-                    return work.apply(scope);
-                } finally {
-                    scope.finish();
-                }
-            });
-        } catch (RuntimeException failure) {
-            throw JdbcErrorTranslator.translate(failure);
-        }
-    }
-
-    /**
-     * Runs work with no returned value.
-     *
-     * @param work synchronous work using this transaction scope
-     */
-    public void executeWithoutResult(Consumer<TransactionScope> work) {
-        Objects.requireNonNull(work);
-        execute(scope -> {
-            work.accept(scope);
-            return null;
-        });
-    }
-
-    /**
-     * Checks whether the current thread owns an active physical transaction.
-     *
-     * @return whether a real transaction is active on this thread
-     */
-    public static boolean isActive() {
-        return TransactionSynchronizationManager.isActualTransactionActive();
-    }
-
-    /**
-     * Reads the current transaction isolation declaration.
-     *
-     * @return declared isolation metadata for the current transaction
-     */
-    public static Isolation currentIsolation() {
-        return Isolation.of(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel());
-    }
-
-    /**
-     * Obtains the scope of a declaratively advised transaction. Callback users receive their scope as an argument.
-     *
-     * @return scope of the currently advised transaction
-     */
-    public static TransactionScope current() {
-        try {
-            return new TransactionScope(TransactionAspectSupport.currentTransactionStatus());
-        } catch (RuntimeException failure) {
-            throw JdbcErrorTranslator.translate(failure);
-        }
     }
 
 }

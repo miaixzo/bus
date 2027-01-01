@@ -70,6 +70,32 @@ public class ExcelSaxKit {
     }
 
     /**
+     * Calculates the number of null cells between two cells in the same row.
+     *
+     * @param preRef The coordinate of the previous cell, e.g., A1.
+     * @param ref    The coordinate of the current cell, e.g., A8.
+     * @return The number of empty cells between the two cells in the same row.
+     */
+    public static int countNullCell(final String preRef, final String ref) {
+        // Excel 2007 maximum row count is 1048576, maximum column count is 16384, last column name is XFD.
+        // Remove row information from column names.
+        String preXfd = ObjectKit.defaultIfNull(preRef, Symbol.AT).replaceAll("\\d+", Normal.EMPTY);
+        String xfd = ObjectKit.defaultIfNull(ref, Symbol.AT).replaceAll("\\d+", Normal.EMPTY);
+
+        // A represents 65, @ represents 64. If A is counted as 1, then @ represents 0.
+        // Pad to a maximum of 3 digits.
+        preXfd = StringKit.fillBefore(preXfd, Symbol.C_AT, Normal._3);
+        xfd = StringKit.fillBefore(xfd, Symbol.C_AT, Normal._3);
+
+        final char[] preLetter = preXfd.toCharArray();
+        final char[] letter = xfd.toCharArray();
+        // For letters, maximum three digits, increment by one every 26 letters.
+        final int res = (letter[0] - preLetter[0]) * 26 * 26 + (letter[1] - preLetter[1]) * 26
+                + (letter[2] - preLetter[2]);
+        return res - 1;
+    }
+
+    /**
      * Creates an {@link ExcelSaxReader} instance.
      *
      * @param isXlsx     {@code true} if the Excel file is in XLSX format (07 format), {@code false} otherwise.
@@ -132,6 +158,25 @@ public class ExcelSaxKit {
             final boolean readOnlySharedStrings) {
         return isXlsx ? new Excel07SaxReader(rowHandler, padCellAtEndOfRow, includeColumns, readOnlySharedStrings)
                 : new Excel03SaxReader(rowHandler);
+    }
+
+    /**
+     * Formats a number or date value.
+     *
+     * @param value        The value to format.
+     * @param numFmtIndex  The index of the number format.
+     * @param numFmtString The number format string.
+     * @return The formatted value.
+     */
+    public static String formatCellContent(String value, final int numFmtIndex, final String numFmtString) {
+        if (null != numFmtString) {
+            try {
+                value = new DataFormatter().formatRawCellContents(Double.parseDouble(value), numFmtIndex, numFmtString);
+            } catch (final NumberFormatException e) {
+                // ignore
+            }
+        }
+        return value;
     }
 
     /**
@@ -210,48 +255,69 @@ public class ExcelSaxKit {
     }
 
     /**
-     * Formats a number or date value.
+     * Gets a {@link DateTime} object from a cell value string.
      *
-     * @param value        The value to format.
-     * @param numFmtIndex  The index of the number format.
-     * @param numFmtString The number format string.
-     * @return The formatted value.
+     * @param value The cell value string.
+     * @return A {@link DateTime} object.
      */
-    public static String formatCellContent(String value, final int numFmtIndex, final String numFmtString) {
-        if (null != numFmtString) {
-            try {
-                value = new DataFormatter().formatRawCellContents(Double.parseDouble(value), numFmtIndex, numFmtString);
-            } catch (final NumberFormatException e) {
-                // ignore
-            }
-        }
-        return value;
+    public static DateTime getDateValue(final String value) {
+        return getDateValue(Double.parseDouble(value));
     }
 
     /**
-     * Calculates the number of null cells between two cells in the same row.
+     * Gets a {@link DateTime} object from a cell value (double).
      *
-     * @param preRef The coordinate of the previous cell, e.g., A1.
-     * @param ref    The coordinate of the current cell, e.g., A8.
-     * @return The number of empty cells between the two cells in the same row.
+     * @param value The cell value (double).
+     * @return A {@link DateTime} object.
      */
-    public static int countNullCell(final String preRef, final String ref) {
-        // Excel 2007 maximum row count is 1048576, maximum column count is 16384, last column name is XFD.
-        // Remove row information from column names.
-        String preXfd = ObjectKit.defaultIfNull(preRef, Symbol.AT).replaceAll("\\d+", Normal.EMPTY);
-        String xfd = ObjectKit.defaultIfNull(ref, Symbol.AT).replaceAll("\\d+", Normal.EMPTY);
+    public static DateTime getDateValue(final double value) {
+        return DateKit.date(DateUtil.getJavaDate(value, false));
+    }
 
-        // A represents 65, @ represents 64. If A is counted as 1, then @ represents 0.
-        // Pad to a maximum of 3 digits.
-        preXfd = StringKit.fillBefore(preXfd, Symbol.C_AT, Normal._3);
-        xfd = StringKit.fillBefore(xfd, Symbol.C_AT, Normal._3);
+    /**
+     * Gets the result value of a date or number type in Excel 03 SAX reading.
+     *
+     * @param cell           The cell record.
+     * @param value          The value.
+     * @param formatListener The {@link FormatTrackingHSSFListener}.
+     * @return The value, which can be {@link DateTime}, {@link Double}, or {@link Long}.
+     */
+    public static Object getNumberOrDateValue(
+            final CellValueRecordInterface cell,
+            final double value,
+            final FormatTrackingHSSFListener formatListener) {
+        if (isDateFormat(cell, formatListener)) {
+            // May be date format.
+            return getDateValue(value);
+        }
+        return getNumberValue(value, formatListener.getFormatString(cell));
+    }
 
-        final char[] preLetter = preXfd.toCharArray();
-        final char[] letter = xfd.toCharArray();
-        // For letters, maximum three digits, increment by one every 26 letters.
-        final int res = (letter[0] - preLetter[0]) * 26 * 26 + (letter[1] - preLetter[1]) * 26
-                + (letter[2] - preLetter[2]);
-        return res - 1;
+    /**
+     * Checks if a numeric record in Excel 03 SAX reading is a date format.
+     *
+     * @param cell           The cell record.
+     * @param formatListener The {@link FormatTrackingHSSFListener}.
+     * @return {@code true} if it is a date format, {@code false} otherwise.
+     */
+    public static boolean isDateFormat(
+            final CellValueRecordInterface cell,
+            final FormatTrackingHSSFListener formatListener) {
+        final int formatIndex = formatListener.getFormatIndex(cell);
+        final String formatString = formatListener.getFormatString(cell);
+        return isDateFormat(formatIndex, formatString);
+    }
+
+    /**
+     * Checks if the given format index and format string represent a date format.
+     *
+     * @param formatIndex  The format index, usually for built-in formats.
+     * @param formatString The format string.
+     * @return {@code true} if it is a date format, {@code false} otherwise.
+     * @see Builder#isDateFormat(int, String)
+     */
+    public static boolean isDateFormat(final int formatIndex, final String formatString) {
+        return Builder.isDateFormat(formatIndex, formatString);
     }
 
     /**
@@ -317,72 +383,6 @@ public class ExcelSaxKit {
                     e.getClass().getSimpleName());
             // This exception is thrown by the user to force termination of reading.
         }
-    }
-
-    /**
-     * Checks if a numeric record in Excel 03 SAX reading is a date format.
-     *
-     * @param cell           The cell record.
-     * @param formatListener The {@link FormatTrackingHSSFListener}.
-     * @return {@code true} if it is a date format, {@code false} otherwise.
-     */
-    public static boolean isDateFormat(
-            final CellValueRecordInterface cell,
-            final FormatTrackingHSSFListener formatListener) {
-        final int formatIndex = formatListener.getFormatIndex(cell);
-        final String formatString = formatListener.getFormatString(cell);
-        return isDateFormat(formatIndex, formatString);
-    }
-
-    /**
-     * Checks if the given format index and format string represent a date format.
-     *
-     * @param formatIndex  The format index, usually for built-in formats.
-     * @param formatString The format string.
-     * @return {@code true} if it is a date format, {@code false} otherwise.
-     * @see Builder#isDateFormat(int, String)
-     */
-    public static boolean isDateFormat(final int formatIndex, final String formatString) {
-        return Builder.isDateFormat(formatIndex, formatString);
-    }
-
-    /**
-     * Gets a {@link DateTime} object from a cell value string.
-     *
-     * @param value The cell value string.
-     * @return A {@link DateTime} object.
-     */
-    public static DateTime getDateValue(final String value) {
-        return getDateValue(Double.parseDouble(value));
-    }
-
-    /**
-     * Gets a {@link DateTime} object from a cell value (double).
-     *
-     * @param value The cell value (double).
-     * @return A {@link DateTime} object.
-     */
-    public static DateTime getDateValue(final double value) {
-        return DateKit.date(DateUtil.getJavaDate(value, false));
-    }
-
-    /**
-     * Gets the result value of a date or number type in Excel 03 SAX reading.
-     *
-     * @param cell           The cell record.
-     * @param value          The value.
-     * @param formatListener The {@link FormatTrackingHSSFListener}.
-     * @return The value, which can be {@link DateTime}, {@link Double}, or {@link Long}.
-     */
-    public static Object getNumberOrDateValue(
-            final CellValueRecordInterface cell,
-            final double value,
-            final FormatTrackingHSSFListener formatListener) {
-        if (isDateFormat(cell, formatListener)) {
-            // May be date format.
-            return getDateValue(value);
-        }
-        return getNumberValue(value, formatListener.getFormatString(cell));
     }
 
     /**

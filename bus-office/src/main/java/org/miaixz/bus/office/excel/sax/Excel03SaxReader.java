@@ -130,133 +130,6 @@ public class Excel03SaxReader implements HSSFListener, ExcelSaxReader<Excel03Sax
     }
 
     /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param file               the Excel file to read
-     * @param idOrRidOrSheetName the sheet identifier (sheet ID, rID, or sheet name)
-     * @return this reader instance for chaining
-     * @throws InternalException if an IOException occurs
-     */
-    @Override
-    public Excel03SaxReader read(final File file, final String idOrRidOrSheetName) throws InternalException {
-        try (final POIFSFileSystem poifsFileSystem = new POIFSFileSystem(file, true)) {
-            return read(poifsFileSystem, idOrRidOrSheetName);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel 2003 SAX file read failed: fileName={}, sheetSelectorPresent={}, exception={}",
-                    file == null ? null : file.getName(),
-                    idOrRidOrSheetName != null,
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Implements the behavior defined by the supertype.
-     *
-     * @param excelStream        the input stream containing the Excel data
-     * @param idOrRidOrSheetName the sheet identifier (sheet ID, rID, or sheet name)
-     * @return this reader instance for chaining
-     * @throws InternalException if an IOException occurs
-     */
-    @Override
-    public Excel03SaxReader read(final InputStream excelStream, final String idOrRidOrSheetName)
-            throws InternalException {
-        try {
-            return read(new POIFSFileSystem(excelStream), idOrRidOrSheetName);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel 2003 SAX stream read failed: streamPresent={}, sheetSelectorPresent={}, exception={}",
-                    excelStream != null,
-                    idOrRidOrSheetName != null,
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Reads an Excel file using SAX parsing.
-     *
-     * @param fs                 The {@link POIFSFileSystem} representing the Excel file.
-     * @param idOrRidOrSheetName The sheet identifier in Excel, which can be a sheet ID, an rId (prefixed with "rId",
-     *                           e.g., "rId0"), or a sheet name. If -1, all sheets are processed.
-     * @return This reader instance, for chaining.
-     * @throws InternalException If an I/O error occurs or a POI-related exception occurs.
-     */
-    public Excel03SaxReader read(final POIFSFileSystem fs, final String idOrRidOrSheetName) throws InternalException {
-        this.initSheetIndexOrSheetName(idOrRidOrSheetName);
-
-        formatListener = new FormatTrackingHSSFListener(new MissingRecordAwareHSSFListener(this));
-        final HSSFRequest request = new HSSFRequest();
-        if (isOutputFormulaValues) {
-            request.addListenerForAllRecords(formatListener);
-        } else {
-            workbookBuildingListener = new SheetRecordCollectingListener(formatListener);
-            request.addListenerForAllRecords(workbookBuildingListener);
-        }
-        final HSSFEventFactory factory = new HSSFEventFactory();
-        try {
-            factory.processWorkbookEvents(request, fs);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Office",
-                    e,
-                    "Excel 2003 SAX workbook event processing failed: fileSystemPresent={}, sheetSelectorPresent={}, exception={}",
-                    fs != null,
-                    idOrRidOrSheetName != null,
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        } catch (final TerminateException e) {
-            Logger.debug(
-                    false,
-                    "Office",
-                    "Excel 2003 SAX workbook event processing terminated: fileSystemPresent={}, sheetSelectorPresent={}, exception={}",
-                    fs != null,
-                    idOrRidOrSheetName != null,
-                    e.getClass().getSimpleName());
-            // User throws this exception to force end reading.
-        } finally {
-            IoKit.closeQuietly(fs);
-        }
-        return this;
-    }
-
-    /**
-     * Gets the sheet index to be processed. If all sheets are processed, returns the maximum sheet index. The index is
-     * 0-based.
-     *
-     * @return The sheet index.
-     */
-    public int getSheetIndex() {
-        return this.sheetIndex;
-    }
-
-    /**
-     * Gets the sheet name. If all sheets are processed, returns the name of the current sheet being processed. The
-     * index is 0-based.
-     *
-     * @return The sheet name.
-     */
-    public String getSheetName() {
-        if (null != this.sheetName) {
-            return this.sheetName;
-        }
-
-        if (this.boundSheetRecords.size() > this.sheetIndex) {
-            return this.boundSheetRecords.get(this.sheetIndex > -1 ? this.sheetIndex : this.curRid).getSheetname();
-        }
-
-        return null;
-    }
-
-    /**
      * HSSFListener callback method, processes each {@link Record}.
      *
      * @param record The record to process.
@@ -312,6 +185,133 @@ public class Excel03SaxReader implements HSSFListener, ExcelSaxReader<Excel03Sax
     }
 
     /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param file               the Excel file to read
+     * @param idOrRidOrSheetName the sheet identifier (sheet ID, rID, or sheet name)
+     * @return this reader instance for chaining
+     * @throws InternalException if an IOException occurs
+     */
+    @Override
+    public Excel03SaxReader read(final File file, final String idOrRidOrSheetName) throws InternalException {
+        try (final POIFSFileSystem poifsFileSystem = new POIFSFileSystem(file, true)) {
+            return read(poifsFileSystem, idOrRidOrSheetName);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel 2003 SAX file read failed: fileName={}, sheetSelectorPresent={}, exception={}",
+                    file == null ? null : file.getName(),
+                    idOrRidOrSheetName != null,
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Implements the behavior defined by the supertype.
+     *
+     * @param excelStream        the input stream containing the Excel data
+     * @param idOrRidOrSheetName the sheet identifier (sheet ID, rID, or sheet name)
+     * @return this reader instance for chaining
+     * @throws InternalException if an IOException occurs
+     */
+    @Override
+    public Excel03SaxReader read(final InputStream excelStream, final String idOrRidOrSheetName)
+            throws InternalException {
+        try {
+            return read(new POIFSFileSystem(excelStream), idOrRidOrSheetName);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel 2003 SAX stream read failed: streamPresent={}, sheetSelectorPresent={}, exception={}",
+                    excelStream != null,
+                    idOrRidOrSheetName != null,
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Gets the sheet index to be processed. If all sheets are processed, returns the maximum sheet index. The index is
+     * 0-based.
+     *
+     * @return The sheet index.
+     */
+    public int getSheetIndex() {
+        return this.sheetIndex;
+    }
+
+    /**
+     * Gets the sheet name. If all sheets are processed, returns the name of the current sheet being processed. The
+     * index is 0-based.
+     *
+     * @return The sheet name.
+     */
+    public String getSheetName() {
+        if (null != this.sheetName) {
+            return this.sheetName;
+        }
+
+        if (this.boundSheetRecords.size() > this.sheetIndex) {
+            return this.boundSheetRecords.get(this.sheetIndex > -1 ? this.sheetIndex : this.curRid).getSheetname();
+        }
+
+        return null;
+    }
+
+    /**
+     * Reads an Excel file using SAX parsing.
+     *
+     * @param fs                 The {@link POIFSFileSystem} representing the Excel file.
+     * @param idOrRidOrSheetName The sheet identifier in Excel, which can be a sheet ID, an rId (prefixed with "rId",
+     *                           e.g., "rId0"), or a sheet name. If -1, all sheets are processed.
+     * @return This reader instance, for chaining.
+     * @throws InternalException If an I/O error occurs or a POI-related exception occurs.
+     */
+    public Excel03SaxReader read(final POIFSFileSystem fs, final String idOrRidOrSheetName) throws InternalException {
+        this.initSheetIndexOrSheetName(idOrRidOrSheetName);
+
+        formatListener = new FormatTrackingHSSFListener(new MissingRecordAwareHSSFListener(this));
+        final HSSFRequest request = new HSSFRequest();
+        if (isOutputFormulaValues) {
+            request.addListenerForAllRecords(formatListener);
+        } else {
+            workbookBuildingListener = new SheetRecordCollectingListener(formatListener);
+            request.addListenerForAllRecords(workbookBuildingListener);
+        }
+        final HSSFEventFactory factory = new HSSFEventFactory();
+        try {
+            factory.processWorkbookEvents(request, fs);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Office",
+                    e,
+                    "Excel 2003 SAX workbook event processing failed: fileSystemPresent={}, sheetSelectorPresent={}, exception={}",
+                    fs != null,
+                    idOrRidOrSheetName != null,
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        } catch (final TerminateException e) {
+            Logger.debug(
+                    false,
+                    "Office",
+                    "Excel 2003 SAX workbook event processing terminated: fileSystemPresent={}, sheetSelectorPresent={}, exception={}",
+                    fs != null,
+                    idOrRidOrSheetName != null,
+                    e.getClass().getSimpleName());
+            // User throws this exception to force end reading.
+        } finally {
+            IoKit.closeQuietly(fs);
+        }
+        return this;
+    }
+
+    /**
      * Adds an empty cell to the row list.
      *
      * @param record The {@link MissingCellDummyRecord} representing the missing cell.
@@ -347,6 +347,47 @@ public class Excel03SaxReader implements HSSFListener, ExcelSaxReader<Excel03Sax
 
         this.rowCellList.add(columnIndex, value);
         this.rowHandler.handleCell(this.curRid, rowIndex, columnIndex, value, null);
+    }
+
+    /**
+     * Initializes the sheet index or sheet name based on the input string.
+     * <ul>
+     * <li>If the input starts with 'rId', the 'rId' prefix is removed directly.</li>
+     * <li>If the input is a pure number, it is treated as a sheet index and converted to rId.</li>
+     * </ul>
+     *
+     * @param idOrRidOrSheetName The sheet identifier in Excel, which can be a sheet ID, an rId (prefixed with "rId",
+     *                           e.g., "rId0"), or a sheet name. If -1, all sheets are processed.
+     */
+    private void initSheetIndexOrSheetName(final String idOrRidOrSheetName) {
+        Assert.notBlank(idOrRidOrSheetName, "id or rid or sheetName must be not blank!");
+
+        // Handle rId directly
+        if (StringKit.startWithIgnoreCase(idOrRidOrSheetName, RID_PREFIX)) {
+            // rId counts from 1, convert to 0-based index here
+            this.sheetIndex = Integer.parseInt(StringKit.removePrefixIgnoreCase(idOrRidOrSheetName, RID_PREFIX)) - 1;
+        } else if (StringKit.startWithIgnoreCase(idOrRidOrSheetName, SHEET_NAME_PREFIX)) {
+            // Support arbitrary names
+            this.sheetName = StringKit.removePrefixIgnoreCase(idOrRidOrSheetName, SHEET_NAME_PREFIX);
+        } else {
+            // Pure number input represents sheetIndex
+            try {
+                this.sheetIndex = Integer.parseInt(idOrRidOrSheetName);
+            } catch (final NumberFormatException ignore) {
+                // If non-number input, treat as sheet name
+                this.sheetName = idOrRidOrSheetName;
+            }
+        }
+    }
+
+    /**
+     * Checks if the current sheet should be processed.
+     *
+     * @return {@code true} if the current sheet should be processed, {@code false} otherwise.
+     */
+    private boolean isProcessCurrentSheet() {
+        // If rid < 0 and sheet name exists, it means no sheet name matched.
+        return (this.sheetIndex < 0 && null == this.sheetName) || this.sheetIndex == this.curRid;
     }
 
     /**
@@ -444,47 +485,6 @@ public class Excel03SaxReader implements HSSFListener, ExcelSaxReader<Excel03Sax
         }
         this.rowHandler.doAfterAllAnalysed();
         this.rowCellList = new ArrayList<>();
-    }
-
-    /**
-     * Checks if the current sheet should be processed.
-     *
-     * @return {@code true} if the current sheet should be processed, {@code false} otherwise.
-     */
-    private boolean isProcessCurrentSheet() {
-        // If rid < 0 and sheet name exists, it means no sheet name matched.
-        return (this.sheetIndex < 0 && null == this.sheetName) || this.sheetIndex == this.curRid;
-    }
-
-    /**
-     * Initializes the sheet index or sheet name based on the input string.
-     * <ul>
-     * <li>If the input starts with 'rId', the 'rId' prefix is removed directly.</li>
-     * <li>If the input is a pure number, it is treated as a sheet index and converted to rId.</li>
-     * </ul>
-     *
-     * @param idOrRidOrSheetName The sheet identifier in Excel, which can be a sheet ID, an rId (prefixed with "rId",
-     *                           e.g., "rId0"), or a sheet name. If -1, all sheets are processed.
-     */
-    private void initSheetIndexOrSheetName(final String idOrRidOrSheetName) {
-        Assert.notBlank(idOrRidOrSheetName, "id or rid or sheetName must be not blank!");
-
-        // Handle rId directly
-        if (StringKit.startWithIgnoreCase(idOrRidOrSheetName, RID_PREFIX)) {
-            // rId counts from 1, convert to 0-based index here
-            this.sheetIndex = Integer.parseInt(StringKit.removePrefixIgnoreCase(idOrRidOrSheetName, RID_PREFIX)) - 1;
-        } else if (StringKit.startWithIgnoreCase(idOrRidOrSheetName, SHEET_NAME_PREFIX)) {
-            // Support arbitrary names
-            this.sheetName = StringKit.removePrefixIgnoreCase(idOrRidOrSheetName, SHEET_NAME_PREFIX);
-        } else {
-            // Pure number input represents sheetIndex
-            try {
-                this.sheetIndex = Integer.parseInt(idOrRidOrSheetName);
-            } catch (final NumberFormatException ignore) {
-                // If non-number input, treat as sheet name
-                this.sheetName = idOrRidOrSheetName;
-            }
-        }
     }
 
 }

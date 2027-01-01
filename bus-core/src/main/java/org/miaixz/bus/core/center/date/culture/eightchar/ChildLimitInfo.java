@@ -86,12 +86,12 @@ public class ChildLimitInfo {
     }
 
     /**
-     * Gets the start time (birth time) of the Child Limit.
+     * Gets the number of days in the Child Limit.
      *
-     * @return The {@link SolarTime} instance representing the start time.
+     * @return The number of days.
      */
-    public SolarTime getStartTime() {
-        return startTime;
+    public int getDayCount() {
+        return dayCount;
     }
 
     /**
@@ -101,33 +101,6 @@ public class ChildLimitInfo {
      */
     public SolarTime getEndTime() {
         return endTime;
-    }
-
-    /**
-     * Gets the number of years in the Child Limit.
-     *
-     * @return The number of years.
-     */
-    public int getYearCount() {
-        return yearCount;
-    }
-
-    /**
-     * Gets the number of months in the Child Limit.
-     *
-     * @return The number of months.
-     */
-    public int getMonthCount() {
-        return monthCount;
-    }
-
-    /**
-     * Gets the number of days in the Child Limit.
-     *
-     * @return The number of days.
-     */
-    public int getDayCount() {
-        return dayCount;
     }
 
     /**
@@ -146,6 +119,33 @@ public class ChildLimitInfo {
      */
     public int getMinuteCount() {
         return minuteCount;
+    }
+
+    /**
+     * Gets the number of months in the Child Limit.
+     *
+     * @return The number of months.
+     */
+    public int getMonthCount() {
+        return monthCount;
+    }
+
+    /**
+     * Gets the start time (birth time) of the Child Limit.
+     *
+     * @return The {@link SolarTime} instance representing the start time.
+     */
+    public SolarTime getStartTime() {
+        return startTime;
+    }
+
+    /**
+     * Gets the number of years in the Child Limit.
+     *
+     * @return The number of years.
+     */
+    public int getYearCount() {
+        return yearCount;
     }
 
 }

@@ -20,14 +20,19 @@
 package org.miaixz.bus.spring.bean;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
-import org.springframework.core.env.Environment;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.core.env.PropertyResolver;
+import org.springframework.core.env.PropertySources;
 
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.spring.boot.environment.EnvironmentSnapshotPropertySource;
 
 /**
- * Read-only, deterministic access to one Spring Environment.
+ * Provides read-only access to application properties, active profiles and typed configuration binding.
  *
  * @author Kimi Liu
  */
@@ -54,72 +59,48 @@ public class EnvironmentResolver {
     private static final String PRODUCTION_PROFILE = "prod";
 
     /**
-     * Spring environment used for property and profile resolution.
+     * Resolves individual properties and placeholders using the application's conversion rules.
      */
-    private final Environment environment;
+    private final PropertyResolver properties;
 
     /**
-     * Creates a resolver for one Environment without modifying it.
-     *
-     * @param environment Spring environment
+     * Supplies the current active profiles on each lookup.
      */
-    public EnvironmentResolver(Environment environment) {
-        this.environment = Objects.requireNonNull(environment, "environment");
+    private final Supplier<String[]> profiles;
+
+    /**
+     * Binds configuration roots against the application's ordered property sources.
+     */
+    private final Binder binder;
+
+    /**
+     * Live property sources used to select isolated startup snapshots.
+     */
+    private final PropertySources sources;
+
+    /**
+     * Creates a resolver with the configuration services of one application context.
+     *
+     * @param properties resolver for individual values and placeholders
+     * @param profiles   supplier of the active profiles
+     * @param binder     binder for typed configuration
+     * @param sources    ordered property sources for isolated snapshot binding
+     */
+    public EnvironmentResolver(PropertyResolver properties, Supplier<String[]> profiles, Binder binder,
+            PropertySources sources) {
+        this.properties = Objects.requireNonNull(properties, "properties");
+        this.profiles = Objects.requireNonNull(profiles, "profiles");
+        this.binder = Objects.requireNonNull(binder, "binder");
+        this.sources = Objects.requireNonNull(sources, "sources");
     }
 
     /**
-     * Validates the key.
+     * Returns the typed binder using this application's property sources and placeholder rules.
      *
-     * @param key lookup key
-     * @return the trimmed, non-empty property key
+     * @return binder for configuration roots selected at runtime
      */
-    private static String requireKey(String key) {
-        if (key == null || key.isBlank()) {
-            throw new IllegalArgumentException("Property key must not be blank");
-        }
-        return key;
-    }
-
-    /**
-     * Returns a property value, or null when absent.
-     *
-     * @param key lookup key
-     * @return the property
-     */
-    public String getProperty(String key) {
-        return this.environment.getProperty(requireKey(key));
-    }
-
-    /**
-     * Returns a converted property value, or null when absent.
-     *
-     * @param <T>        result type
-     * @param key        lookup key
-     * @param targetType required target type
-     * @return the property
-     */
-    public <T> T getProperty(String key, Class<T> targetType) {
-        return this.environment.getProperty(requireKey(key), Objects.requireNonNull(targetType, "targetType"));
-    }
-
-    /**
-     * Returns a property value or the supplied default when absent.
-     *
-     * @param key          lookup key
-     * @param defaultValue fallback value
-     * @return the property
-     */
-    public String getProperty(String key, String defaultValue) {
-        return this.environment.getProperty(requireKey(key), defaultValue);
-    }
-
-    /**
-     * Returns an isolated copy of the active profiles.
-     *
-     * @return the active profiles
-     */
-    public String[] getActiveProfiles() {
-        return this.environment.getActiveProfiles().clone();
+    public Binder binder() {
+        return binder;
     }
 
     /**
@@ -133,6 +114,15 @@ public class EnvironmentResolver {
     }
 
     /**
+     * Returns an isolated copy of the active profiles.
+     *
+     * @return the active profiles
+     */
+    public String[] getActiveProfiles() {
+        return this.profiles.get().clone();
+    }
+
+    /**
      * Returns the configured Spring application name.
      *
      * @return the application name
@@ -142,30 +132,36 @@ public class EnvironmentResolver {
     }
 
     /**
-     * Returns whether the development profile is active.
+     * Returns a property value, or null when absent.
      *
-     * @return whether dev mode
+     * @param key lookup key
+     * @return the property
      */
-    public boolean isDevMode() {
-        return hasProfile(DEVELOPMENT_PROFILE);
+    public String getProperty(String key) {
+        return this.properties.getProperty(requireKey(key));
     }
 
     /**
-     * Returns whether the test profile is active.
+     * Returns a converted property value, or null when absent.
      *
-     * @return whether test mode
+     * @param <T>        result type
+     * @param key        lookup key
+     * @param targetType required target type
+     * @return the property
      */
-    public boolean isTestMode() {
-        return hasProfile(TEST_PROFILE);
+    public <T> T getProperty(String key, Class<T> targetType) {
+        return this.properties.getProperty(requireKey(key), Objects.requireNonNull(targetType, "targetType"));
     }
 
     /**
-     * Returns whether the production profile is active.
+     * Returns a property value or the supplied default when absent.
      *
-     * @return whether prod mode
+     * @param key          lookup key
+     * @param defaultValue fallback value
+     * @return the property
      */
-    public boolean isProdMode() {
-        return hasProfile(PRODUCTION_PROFILE);
+    public String getProperty(String key, String defaultValue) {
+        return this.properties.getProperty(requireKey(key), defaultValue);
     }
 
     /**
@@ -178,13 +174,50 @@ public class EnvironmentResolver {
     }
 
     /**
+     * Returns whether the development profile is active.
+     *
+     * @return whether dev mode
+     */
+    public boolean isDevMode() {
+        return hasProfile(DEVELOPMENT_PROFILE);
+    }
+
+    /**
+     * Selects the first startup snapshot owning any of the requested configuration roots.
+     *
+     * @param roots configuration prefixes in lookup order
+     * @return binder that preserves literal snapshot values, or {@code null} when no snapshot owns the roots
+     */
+    public Binder isolatedBinder(List<String> roots) {
+        return EnvironmentSnapshotPropertySource.isolatedBinder(sources, roots);
+    }
+
+    /**
+     * Returns whether the production profile is active.
+     *
+     * @return whether prod mode
+     */
+    public boolean isProdMode() {
+        return hasProfile(PRODUCTION_PROFILE);
+    }
+
+    /**
+     * Returns whether the test profile is active.
+     *
+     * @return whether test mode
+     */
+    public boolean isTestMode() {
+        return hasProfile(TEST_PROFILE);
+    }
+
+    /**
      * Resolves known placeholders while leaving unresolved placeholders unchanged.
      *
      * @param text text to validate
      * @return text with placeholders replaced
      */
     public String replacePlaceholders(String text) {
-        return this.environment.resolvePlaceholders(Objects.requireNonNull(text, "text"));
+        return this.properties.resolvePlaceholders(Objects.requireNonNull(text, "text"));
     }
 
     /**
@@ -199,6 +232,19 @@ public class EnvironmentResolver {
             Objects.requireNonNull(profile, "Active profile name must not be null");
             return expected.equals(StringKit.toLowerCase(profile));
         });
+    }
+
+    /**
+     * Validates the key.
+     *
+     * @param key lookup key
+     * @return the trimmed, non-empty property key
+     */
+    private static String requireKey(String key) {
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException("Property key must not be blank");
+        }
+        return key;
     }
 
 }

@@ -33,12 +33,12 @@ import jakarta.mail.*;
 import jakarta.mail.internet.*;
 
 import org.miaixz.bus.core.basic.entity.Message;
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.xyz.ArrayKit;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.extra.mail.MailAuthenticator;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.notify.Context;
@@ -87,7 +87,7 @@ public class GenericEmailProvider extends AbstractProvider<GenericNotice, Contex
         try {
             Transport.send(build(entity));
         } catch (MessagingException e) {
-            FAILURES.failed(ErrorType.OUTCOME_UNKNOWN, e);
+            FAILURES.failed(Errors.Type.OUTCOME_UNKNOWN, e);
             String message = e.getMessage();
             if (e instanceof SendFailedException) {
                 // When the address is invalid, display more detailed invalid address information
@@ -144,48 +144,6 @@ public class GenericEmailProvider extends AbstractProvider<GenericNotice, Contex
         }
 
         return addresses;
-    }
-
-    /**
-     * Converts an array of string email addresses into a list of {@link InternetAddress} objects. Each string address
-     * can be a single address or multiple addresses merged into one string.
-     *
-     * @param address An array of address strings.
-     * @param charset The character set for encoding (mainly for Chinese usernames).
-     * @return An array of {@link InternetAddress} objects.
-     */
-    private InternetAddress[] getAddress(String[] address, Charset charset) {
-        final List<InternetAddress> resultList = new ArrayList<>(address.length);
-        InternetAddress[] addrs;
-        for (int i = 0; i < address.length; i++) {
-            addrs = getAddress(address[i], charset);
-            if (ArrayKit.isNotEmpty(addrs)) {
-                for (int j = 0; j < addrs.length; j++) {
-                    resultList.add(addrs[j]);
-                }
-            }
-        }
-        return resultList.toArray(new InternetAddress[resultList.size()]);
-    }
-
-    /**
-     * Parses the first address from an address string.
-     *
-     * @param address The address string.
-     * @param charset The character set for encoding.
-     * @return The first {@link InternetAddress} object.
-     * @throws InternalException if there is an error parsing the address.
-     */
-    private InternetAddress getFirstAddress(String address, Charset charset) {
-        final InternetAddress[] internetAddresses = getAddress(address, charset);
-        if (ArrayKit.isEmpty(internetAddresses)) {
-            try {
-                return new InternetAddress(address);
-            } catch (AddressException e) {
-                throw new InternalException(e);
-            }
-        }
-        return internetAddresses[0];
     }
 
     /**
@@ -267,6 +225,48 @@ public class GenericEmailProvider extends AbstractProvider<GenericNotice, Contex
                     getAddress(StringKit.splitToArray(entity.getBccs(), Symbol.COMMA), charset));
         }
         return msg;
+    }
+
+    /**
+     * Converts an array of string email addresses into a list of {@link InternetAddress} objects. Each string address
+     * can be a single address or multiple addresses merged into one string.
+     *
+     * @param address An array of address strings.
+     * @param charset The character set for encoding (mainly for Chinese usernames).
+     * @return An array of {@link InternetAddress} objects.
+     */
+    private InternetAddress[] getAddress(String[] address, Charset charset) {
+        final List<InternetAddress> resultList = new ArrayList<>(address.length);
+        InternetAddress[] addrs;
+        for (int i = 0; i < address.length; i++) {
+            addrs = getAddress(address[i], charset);
+            if (ArrayKit.isNotEmpty(addrs)) {
+                for (int j = 0; j < addrs.length; j++) {
+                    resultList.add(addrs[j]);
+                }
+            }
+        }
+        return resultList.toArray(new InternetAddress[resultList.size()]);
+    }
+
+    /**
+     * Parses the first address from an address string.
+     *
+     * @param address The address string.
+     * @param charset The character set for encoding.
+     * @return The first {@link InternetAddress} object.
+     * @throws InternalException if there is an error parsing the address.
+     */
+    private InternetAddress getFirstAddress(String address, Charset charset) {
+        final InternetAddress[] internetAddresses = getAddress(address, charset);
+        if (ArrayKit.isEmpty(internetAddresses)) {
+            try {
+                return new InternetAddress(address);
+            } catch (AddressException e) {
+                throw new InternalException(e);
+            }
+        }
+        return internetAddresses[0];
     }
 
     /**

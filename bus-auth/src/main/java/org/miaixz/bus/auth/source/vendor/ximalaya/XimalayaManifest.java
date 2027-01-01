@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.miaixz.bus.auth.*;
-import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.source.SourceWorkflow;
 import org.miaixz.bus.auth.source.protocol.oauth2.client.OAuth2ClientScheme;
 import org.miaixz.bus.auth.source.vendor.Vendor;
@@ -36,7 +35,6 @@ import org.miaixz.bus.core.lang.exception.ValidateException;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
-import org.miaixz.bus.core.net.tls.TlsClientAuth;
 
 /**
  * Declares the immutable Ximalaya OAuth 2.0 browser-login manifest.
@@ -156,17 +154,20 @@ public class XimalayaManifest implements VendorManifest<XimalayaOptions> {
             VendorManifest.Pkce.DISABLED, Credential.Type.CLIENT_SECRET, List.of(),
             new VendorTargets(
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://api.ximalaya.com/oauth2/js/authorize",
                                     Http.Method.GET,
                                     Endpoint.Authentication.NONE)),
                     Optional.of(
-                            fixed(
+                            VendorTargets.Fixed.of(
                                     "https://api.ximalaya.com/oauth2/v2/access_token",
                                     Http.Method.POST,
                                     CLIENT_SECRET_POST)),
                     Optional.of(
-                            fixed("https://api.ximalaya.com/profile/user_info", Http.Method.GET, SIGNED_PROFILE_QUERY)),
+                            VendorTargets.Fixed.of(
+                                    "https://api.ximalaya.com/profile/user_info",
+                                    Http.Method.GET,
+                                    SIGNED_PROFILE_QUERY)),
                     Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
                     Optional.empty(), Optional.empty()),
             CAPABILITIES, DEVIATIONS);
@@ -176,23 +177,69 @@ public class XimalayaManifest implements VendorManifest<XimalayaOptions> {
      */
     public XimalayaManifest() {
         // No initialization required.
-        // Immutable manifest state is retained by class constants.
     }
 
     /**
-     * Creates one fixed Ximalaya HTTPS endpoint.
+     * Returns the one-time Ximalaya client form including device and application selectors.
      *
-     * @param value          exact credential-free endpoint URL
-     * @param method         operation HTTP method
-     * @param authentication endpoint authentication declaration
-     * @return immutable fixed endpoint target
+     * @param variant exact Ximalaya variant whose form is requested
+     * @return immutable Ximalaya client configuration form
      */
-    private static VendorTargets.Fixed fixed(
-            final String value,
-            final Http.Method method,
-            final Endpoint.Authentication authentication) {
-        return new VendorTargets.Fixed(new Endpoint(Url.parse(value), Endpoint.Transport.HTTPS, Optional.of(method),
-                Set.of(authentication), Optional.empty(), TlsClientAuth.NONE));
+    @Override
+    public Scheme.Form form(final Vendor.Variant variant) {
+        final VendorManifest.Variant selected = variant(variant);
+        return VendorManifest.Forms.extended(
+                selected,
+                List.of(
+                        VendorManifest.Forms.field("deviceId", "Device identifier", Scheme.Form.Type.TEXT, true),
+                        VendorManifest.Forms
+                                .field("clientOsType", "Client operating-system type", Scheme.Form.Type.TEXT, true),
+                        VendorManifest.Forms.field("packageId", "Package identifier", Scheme.Form.Type.TEXT, true)));
+    }
+
+    /**
+     * Returns non-sensitive Ximalaya presentation metadata.
+     *
+     * @return immutable Ximalaya management metadata
+     */
+    @Override
+    public Scheme.Metadata metadata() {
+        return new Scheme.Metadata("Ximalaya", "Ximalaya account authorization", "ximalaya");
+    }
+
+    /**
+     * Resolves the exact default Ximalaya manifest.
+     *
+     * @param variant requested Ximalaya variant
+     * @return immutable default manifest
+     * @throws ValidateException if the requested variant is unsupported
+     */
+    @Override
+    public VendorManifest.Variant variant(final Vendor.Variant variant) {
+        if (DEFAULT.equals(variant)) {
+            return VARIANT;
+        }
+        throw new ValidateException("Ximalaya Vendor variant is not supported");
+    }
+
+    /**
+     * Returns the sole supported Ximalaya variant.
+     *
+     * @return immutable singleton manifest list
+     */
+    @Override
+    public List<VendorManifest.Variant> variants() {
+        return List.of(VARIANT);
+    }
+
+    /**
+     * Returns the stable Ximalaya routing identifier.
+     *
+     * @return Ximalaya platform identifier
+     */
+    @Override
+    public Vendor.Id vendor() {
+        return ID;
     }
 
     /**
@@ -220,72 +267,7 @@ public class XimalayaManifest implements VendorManifest<XimalayaOptions> {
     }
 
     /**
-     * Returns the one-time Ximalaya client form including device and application selectors.
-     *
-     * @param variant exact Ximalaya variant whose form is requested
-     * @return immutable Ximalaya client configuration form
-     */
-    @Override
-    public Scheme.Form form(final Vendor.Variant variant) {
-        final VendorManifest.Variant selected = variant(variant);
-        return VendorManifest.Forms.extended(
-                selected,
-                List.of(
-                        VendorManifest.Forms.field("deviceId", "Device identifier", Scheme.Form.Type.TEXT, true),
-                        VendorManifest.Forms
-                                .field("clientOsType", "Client operating-system type", Scheme.Form.Type.TEXT, true),
-                        VendorManifest.Forms.field("packageId", "Package identifier", Scheme.Form.Type.TEXT, true)));
-    }
-
-    /**
-     * Returns the stable Ximalaya routing identifier.
-     *
-     * @return Ximalaya platform identifier
-     */
-    @Override
-    public Vendor.Id vendor() {
-        return ID;
-    }
-
-    /**
-     * Returns non-sensitive Ximalaya presentation metadata.
-     *
-     * @return immutable Ximalaya management metadata
-     */
-    @Override
-    public Scheme.Metadata metadata() {
-        return new Scheme.Metadata("Ximalaya", "Ximalaya account authorization", "ximalaya");
-    }
-
-    /**
-     * Returns the sole supported Ximalaya variant.
-     *
-     * @return immutable singleton manifest list
-     */
-    @Override
-    public List<VendorManifest.Variant> variants() {
-        return List.of(VARIANT);
-    }
-
-    /**
-     * Resolves the exact default Ximalaya manifest.
-     *
-     * @param variant requested Ximalaya variant
-     * @return immutable default manifest
-     * @throws ValidateException if the requested variant is unsupported
-     */
-    @Override
-    public VendorManifest.Variant variant(final Vendor.Variant variant) {
-        if (DEFAULT.equals(variant)) {
-            return VARIANT;
-        }
-        throw new ValidateException("Ximalaya Vendor variant is not supported");
-    }
-
-    /**
      * Defines Ximalaya-specific wire parameter and response member names that are not owned by OAuth 2.0.
-     *
-     * @author Kimi Liu
      */
     public static class Parameters {
 

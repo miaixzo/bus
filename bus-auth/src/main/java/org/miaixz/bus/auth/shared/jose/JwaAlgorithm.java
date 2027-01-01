@@ -394,6 +394,36 @@ public class JwaAlgorithm {
     }
 
     /**
+     * Compares algorithm identifiers exactly as required by JOSE.
+     *
+     * @param other comparison value
+     * @return {@code true} only for another value with the same case-sensitive name
+     */
+    @Override
+    public boolean equals(final Object other) {
+        return this == other || other instanceof JwaAlgorithm algorithm && name.equals(algorithm.name);
+    }
+
+    /**
+     * Returns a hash derived from the case-sensitive identifier.
+     *
+     * @return stable value hash
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(name);
+    }
+
+    /**
+     * Returns the exact case-sensitive wire identifier.
+     *
+     * @return JOSE algorithm identifier
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
      * Returns a canonical known value or preserves an unknown legal algorithm identifier.
      *
      * @param name case-sensitive IANA registration or collision-resistant StringOrURI
@@ -407,6 +437,45 @@ public class JwaAlgorithm {
             }
         }
         return new JwaAlgorithm(validated);
+    }
+
+    /**
+     * Looks up immutable framework metadata without enabling the algorithm.
+     *
+     * @return local RFC 7518 registration metadata when understood
+     */
+    public Optional<Registration> registration() {
+        return Optional.ofNullable(registration);
+    }
+
+    /**
+     * Requires a known secured algorithm of the requested semantic kind.
+     *
+     * @param kind operation kind expected by the caller
+     * @return matching immutable local registration metadata
+     * @throws ValidateException if the identifier is unknown, unsecured, or registered for another kind
+     */
+    public Registration require(final Kind kind) {
+        Assert.notNull(kind, "Required JWA algorithm kind must not be null");
+        final Registration registration = registration()
+                .orElseThrow(() -> new ValidateException("JOSE algorithm is not understood by this framework"));
+        if (registration.kind() == Kind.UNSECURED) {
+            throw new ValidateException("Unsecured JOSE algorithm none must not execute");
+        }
+        if (registration.kind() != kind) {
+            throw new ValidateException("JOSE algorithm is not registered for the requested operation kind");
+        }
+        return registration;
+    }
+
+    /**
+     * Returns the wire identifier for diagnostics without revealing key material.
+     *
+     * @return case-sensitive algorithm name
+     */
+    @Override
+    public String toString() {
+        return name;
     }
 
     /**
@@ -453,100 +522,6 @@ public class JwaAlgorithm {
     }
 
     /**
-     * Returns the exact case-sensitive wire identifier.
-     *
-     * @return JOSE algorithm identifier
-     */
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Looks up immutable framework metadata without enabling the algorithm.
-     *
-     * @return local RFC 7518 registration metadata when understood
-     */
-    public Optional<Registration> registration() {
-        return Optional.ofNullable(registration);
-    }
-
-    /**
-     * Requires a known secured algorithm of the requested semantic kind.
-     *
-     * @param kind operation kind expected by the caller
-     * @return matching immutable local registration metadata
-     * @throws ValidateException if the identifier is unknown, unsecured, or registered for another kind
-     */
-    public Registration require(final Kind kind) {
-        Assert.notNull(kind, "Required JWA algorithm kind must not be null");
-        final Registration registration = registration()
-                .orElseThrow(() -> new ValidateException("JOSE algorithm is not understood by this framework"));
-        if (registration.kind() == Kind.UNSECURED) {
-            throw new ValidateException("Unsecured JOSE algorithm none must not execute");
-        }
-        if (registration.kind() != kind) {
-            throw new ValidateException("JOSE algorithm is not registered for the requested operation kind");
-        }
-        return registration;
-    }
-
-    /**
-     * Compares algorithm identifiers exactly as required by JOSE.
-     *
-     * @param other comparison value
-     * @return {@code true} only for another value with the same case-sensitive name
-     */
-    @Override
-    public boolean equals(final Object other) {
-        return this == other || other instanceof JwaAlgorithm algorithm && name.equals(algorithm.name);
-    }
-
-    /**
-     * Returns a hash derived from the case-sensitive identifier.
-     *
-     * @return stable value hash
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(name);
-    }
-
-    /**
-     * Returns the wire identifier for diagnostics without revealing key material.
-     *
-     * @return case-sensitive algorithm name
-     */
-    @Override
-    public String toString() {
-        return name;
-    }
-
-    /**
-     * Identifies the semantic operation family assigned by the JOSE algorithm registry.
-     *
-     * @author Kimi Liu
-     */
-    public enum Kind {
-        /**
-         * Algorithm deliberately provides no integrity protection.
-         */
-        UNSECURED,
-        /**
-         * Algorithm computes or verifies a JWS signature or MAC.
-         */
-        SIGNATURE,
-        /**
-         * Algorithm encrypts, wraps, derives, or directly supplies a JWE content-encryption key.
-         */
-        KEY_MANAGEMENT,
-        /**
-         * Algorithm performs authenticated encryption of JWE plaintext.
-         */
-        CONTENT_ENCRYPTION
-
-    }
-
-    /**
      * Describes one locally understood RFC 7518 registration without activating it for any profile.
      *
      * @param name           exact case-sensitive wire identifier
@@ -554,7 +529,6 @@ public class JwaAlgorithm {
      * @param keyTypes       compatible case-sensitive JWK {@code kty} values
      * @param coreAlgorithm  exact bus-core Algorithm mapping when available
      * @param minimumKeyBits minimum permitted key strength in bits
-     * @author Kimi Liu
      */
     public record Registration(String name, Kind kind, Set<String> keyTypes, Optional<Algorithm> coreAlgorithm,
             int minimumKeyBits) {
@@ -581,6 +555,29 @@ public class JwaAlgorithm {
                 throw new ValidateException("JWA registration key requirements do not match its operation kind");
             }
         }
+
+    }
+
+    /**
+     * Identifies the semantic operation family assigned by the JOSE algorithm registry.
+     */
+    public enum Kind {
+        /**
+         * Algorithm deliberately provides no integrity protection.
+         */
+        UNSECURED,
+        /**
+         * Algorithm computes or verifies a JWS signature or MAC.
+         */
+        SIGNATURE,
+        /**
+         * Algorithm encrypts, wraps, derives, or directly supplies a JWE content-encryption key.
+         */
+        KEY_MANAGEMENT,
+        /**
+         * Algorithm performs authenticated encryption of JWE plaintext.
+         */
+        CONTENT_ENCRYPTION
 
     }
 

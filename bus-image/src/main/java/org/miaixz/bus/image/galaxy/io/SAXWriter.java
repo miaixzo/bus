@@ -31,7 +31,7 @@ import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.image.galaxy.data.*;
 
 /**
- * Represents the SAXWriter type.
+ * Emits DICOM datasets as SAX NativeDicomModel events, optionally including keywords and namespace declarations.
  *
  * @author Kimi Liu
  */
@@ -87,6 +87,132 @@ public class SAXWriter implements ImageInputHandler {
     }
 
     /**
+     * Executes the end dataset operation.
+     *
+     * @param dis the dis.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void endDataset(ImageInputStream dis) throws IOException {
+        try {
+            endDocument();
+        } catch (SAXException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /**
+     * Reads the value.
+     *
+     * @param dis   the dis.
+     * @param attrs the attrs.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void readValue(ImageInputStream dis, Attributes attrs) throws IOException {
+        int tag = dis.tag();
+        VR vr = dis.vr();
+        long len = dis.unsignedLength();
+        if (Tag.isGroupLength(tag) || Tag.isPrivateCreator(tag)) {
+            dis.readValue(dis, attrs);
+        } else if (dis.isExcludeBulkData()) {
+            if (len == -1)
+                dis.readValue(dis, attrs);
+            else
+                dis.skipFully(len);
+        } else
+            try {
+                String privateCreator = attrs.getPrivateCreator(tag);
+                addAttributes(tag, vr, privateCreator);
+                startElement("DicomAttribute");
+                if (vr == VR.SQ || len == -1) {
+                    dis.readValue(dis, attrs);
+                } else if (len > 0) {
+                    if (dis.isIncludeBulkDataURI()) {
+                        writeBulkData(dis.createBulkData(dis));
+                    } else {
+                        byte[] b = dis.readValue();
+                        if (tag == Tag.TransferSyntaxUID || tag == Tag.SpecificCharacterSet
+                                || tag == Tag.PixelRepresentation)
+                            attrs.setBytes(tag, vr, b);
+                        if (vr.isInlineBinary())
+                            writeInlineBinary(dis.bigEndian() ? vr.toggleEndian(b, false) : b);
+                        else
+                            writeValues(vr, b, dis.bigEndian(), attrs.getSpecificCharacterSet(vr));
+                    }
+                }
+                endElement("DicomAttribute");
+            } catch (SAXException e) {
+                throw new IOException(e);
+            }
+    }
+
+    /**
+     * Reads the value.
+     *
+     * @param dis the dis.
+     * @param seq the seq.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void readValue(ImageInputStream dis, Sequence seq) throws IOException {
+        try {
+            startElement("Item", "number", seq.size() + 1);
+            dis.readValue(dis, seq);
+            endElement("Item");
+        } catch (SAXException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /**
+     * Reads the value.
+     *
+     * @param dis   the dis.
+     * @param frags the frags.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void readValue(ImageInputStream dis, Fragments frags) throws IOException {
+        long len = dis.unsignedLength();
+        if (dis.isExcludeBulkData()) {
+            dis.skipFully(len);
+        } else
+            try {
+                frags.add(new byte[] {}); // increment size
+                if (len > 0) {
+                    startElement("DataFragment", "number", frags.size());
+                    if (dis.isIncludeBulkDataURI()) {
+                        writeBulkData(dis.createBulkData(dis));
+                    } else {
+                        byte[] b = dis.readValue();
+                        if (dis.bigEndian())
+                            frags.vr().toggleEndian(b, false);
+                        writeInlineBinary(b);
+                    }
+                    endElement("DataFragment");
+                }
+            } catch (SAXException e) {
+                throw new IOException(e);
+            }
+    }
+
+    /**
+     * Executes the start dataset operation.
+     *
+     * @param dis the dis.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void startDataset(ImageInputStream dis) throws IOException {
+        try {
+            startDocument();
+        } catch (SAXException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /**
      * Determines whether include keyword.
      *
      * @return true if the condition is met; otherwise false.
@@ -96,21 +222,21 @@ public class SAXWriter implements ImageInputHandler {
     }
 
     /**
-     * Sets the include keyword.
-     *
-     * @param includeKeyword the include keyword.
-     */
-    public void setIncludeKeyword(boolean includeKeyword) {
-        this.includeKeyword = includeKeyword;
-    }
-
-    /**
      * Determines whether include namespace declaration.
      *
      * @return true if the condition is met; otherwise false.
      */
     public boolean isIncludeNamespaceDeclaration() {
         return namespace == NAMESPACE;
+    }
+
+    /**
+     * Sets the include keyword.
+     *
+     * @param includeKeyword the include keyword.
+     */
+    public void setIncludeKeyword(boolean includeKeyword) {
+        this.includeKeyword = includeKeyword;
     }
 
     /**
@@ -135,58 +261,54 @@ public class SAXWriter implements ImageInputHandler {
     }
 
     /**
-     * Writes the item.
+     * Adds the attribute.
      *
-     * @param item the item.
+     * @param name  the name.
+     * @param value the value.
+     */
+    private void addAttribute(String name, String value) {
+        atts.addAttribute(namespace, name, name, "NMTOKEN", value);
+    }
+
+    /**
+     * Adds the attributes.
+     *
+     * @param tag            the tag.
+     * @param vr             the vr.
+     * @param privateCreator the private creator.
+     */
+    private void addAttributes(int tag, VR vr, String privateCreator) {
+        if (includeKeyword) {
+            String keyword = ElementDictionary.keywordOf(tag, privateCreator);
+            if (keyword != null && !keyword.isEmpty())
+                addAttribute("keyword", keyword);
+        }
+        if (privateCreator != null)
+            tag &= 0xffff00ff;
+        addAttribute("tag", Tag.toHexString(tag));
+        if (privateCreator != null)
+            addAttribute("privateCreator", privateCreator);
+        addAttribute("vr", vr.name());
+    }
+
+    /**
+     * Executes the end document operation.
+     *
      * @throws SAXException if the operation cannot be completed.
      */
-    private void writeItem(final Attributes item) throws SAXException {
-        final SpecificCharacterSet cs = item.getSpecificCharacterSet();
-        try {
-            item.accept(new Visitor() {
-
-                @Override
-                public boolean visit(Attributes attrs, int tag, VR vr, Object value) throws Exception {
-                    writeAttribute(tag, vr, value, cs, item);
-                    return true;
-                }
-
-            }, false);
-        } catch (SAXException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+    private void endDocument() throws SAXException {
+        endElement("NativeDicomModel");
+        ch.endDocument();
     }
 
     /**
-     * Executes the start dataset operation.
+     * Executes the end element operation.
      *
-     * @param dis the dis.
-     * @throws IOException if the operation cannot be completed.
+     * @param name the name.
+     * @throws SAXException if the operation cannot be completed.
      */
-    @Override
-    public void startDataset(ImageInputStream dis) throws IOException {
-        try {
-            startDocument();
-        } catch (SAXException e) {
-            throw new IOException(e);
-        }
-    }
-
-    /**
-     * Executes the end dataset operation.
-     *
-     * @param dis the dis.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void endDataset(ImageInputStream dis) throws IOException {
-        try {
-            endDocument();
-        } catch (SAXException e) {
-            throw new IOException(e);
-        }
+    private void endElement(String name) throws SAXException {
+        ch.endElement(namespace, name, name);
     }
 
     /**
@@ -198,16 +320,6 @@ public class SAXWriter implements ImageInputHandler {
         ch.startDocument();
         atts.addAttribute(Normal.EMPTY, "space", "xml:space", "NMTOKEN", "preserve");
         startElement("NativeDicomModel");
-    }
-
-    /**
-     * Executes the end document operation.
-     *
-     * @throws SAXException if the operation cannot be completed.
-     */
-    private void endDocument() throws SAXException {
-        endElement("NativeDicomModel");
-        ch.endDocument();
     }
 
     /**
@@ -244,26 +356,6 @@ public class SAXWriter implements ImageInputHandler {
     private void startElement(String name) throws SAXException {
         ch.startElement(namespace, name, name, atts);
         atts.clear();
-    }
-
-    /**
-     * Executes the end element operation.
-     *
-     * @param name the name.
-     * @throws SAXException if the operation cannot be completed.
-     */
-    private void endElement(String name) throws SAXException {
-        ch.endElement(namespace, name, name);
-    }
-
-    /**
-     * Adds the attribute.
-     *
-     * @param name  the name.
-     * @param value the value.
-     */
-    private void addAttribute(String name, String value) {
-        atts.addAttribute(namespace, name, name, "NMTOKEN", value);
     }
 
     /**
@@ -336,120 +428,121 @@ public class SAXWriter implements ImageInputHandler {
     }
 
     /**
-     * Reads the value.
+     * Writes the bulk data.
      *
-     * @param dis   the dis.
-     * @param attrs the attrs.
-     * @throws IOException if the operation cannot be completed.
+     * @param bulkData the bulk data.
+     * @throws SAXException if the operation cannot be completed.
      */
-    @Override
-    public void readValue(ImageInputStream dis, Attributes attrs) throws IOException {
-        int tag = dis.tag();
-        VR vr = dis.vr();
-        long len = dis.unsignedLength();
-        if (Tag.isGroupLength(tag) || Tag.isPrivateCreator(tag)) {
-            dis.readValue(dis, attrs);
-        } else if (dis.isExcludeBulkData()) {
-            if (len == -1)
-                dis.readValue(dis, attrs);
-            else
-                dis.skipFully(len);
-        } else
-            try {
-                String privateCreator = attrs.getPrivateCreator(tag);
-                addAttributes(tag, vr, privateCreator);
-                startElement("DicomAttribute");
-                if (vr == VR.SQ || len == -1) {
-                    dis.readValue(dis, attrs);
-                } else if (len > 0) {
-                    if (dis.isIncludeBulkDataURI()) {
-                        writeBulkData(dis.createBulkData(dis));
-                    } else {
-                        byte[] b = dis.readValue();
-                        if (tag == Tag.TransferSyntaxUID || tag == Tag.SpecificCharacterSet
-                                || tag == Tag.PixelRepresentation)
-                            attrs.setBytes(tag, vr, b);
-                        if (vr.isInlineBinary())
-                            writeInlineBinary(dis.bigEndian() ? vr.toggleEndian(b, false) : b);
-                        else
-                            writeValues(vr, b, dis.bigEndian(), attrs.getSpecificCharacterSet(vr));
-                    }
-                }
-                endElement("DicomAttribute");
-            } catch (SAXException e) {
-                throw new IOException(e);
-            }
+    private void writeBulkData(BulkData bulkData) throws SAXException {
+        if (bulkData.getUUID() != null)
+            addAttribute("uuid", bulkData.getUUID());
+        if (bulkData.getURI() != null)
+            addAttribute("uri", bulkData.getURI());
+        startElement("BulkData");
+        endElement("BulkData");
     }
 
     /**
-     * Adds the attributes.
+     * Writes the element.
      *
-     * @param tag            the tag.
-     * @param vr             the vr.
-     * @param privateCreator the private creator.
+     * @param qname the qname.
+     * @param s     the s.
+     * @throws SAXException if the operation cannot be completed.
      */
-    private void addAttributes(int tag, VR vr, String privateCreator) {
-        if (includeKeyword) {
-            String keyword = ElementDictionary.keywordOf(tag, privateCreator);
-            if (keyword != null && !keyword.isEmpty())
-                addAttribute("keyword", keyword);
+    private void writeElement(String qname, String s) throws SAXException {
+        if (s != null) {
+            startElement(qname);
+            writeText(s);
+            endElement(qname);
         }
-        if (privateCreator != null)
-            tag &= 0xffff00ff;
-        addAttribute("tag", Tag.toHexString(tag));
-        if (privateCreator != null)
-            addAttribute("privateCreator", privateCreator);
-        addAttribute("vr", vr.name());
     }
 
     /**
-     * Reads the value.
+     * Writes the inline binary.
      *
-     * @param dis the dis.
-     * @param seq the seq.
-     * @throws IOException if the operation cannot be completed.
+     * @param b the b.
+     * @throws SAXException if the operation cannot be completed.
      */
-    @Override
-    public void readValue(ImageInputStream dis, Sequence seq) throws IOException {
+    private void writeInlineBinary(byte[] b) throws SAXException {
+        startElement("InlineBinary");
+        char[] buf = buffer;
+        for (int off = 0; off < b.length;) {
+            int len = Math.min(b.length - off, BASE64_CHUNK_LENGTH);
+            Builder.encode(b, off, len, buf, 0);
+            ch.characters(buf, 0, (len * 4 / 3 + 3) & ~3);
+            off += len;
+        }
+        endElement("InlineBinary");
+    }
+
+    /**
+     * Writes the item.
+     *
+     * @param item the item.
+     * @throws SAXException if the operation cannot be completed.
+     */
+    private void writeItem(final Attributes item) throws SAXException {
+        final SpecificCharacterSet cs = item.getSpecificCharacterSet();
         try {
-            startElement("Item", "number", seq.size() + 1);
-            dis.readValue(dis, seq);
-            endElement("Item");
+            item.accept(new Visitor() {
+
+                /**
+                 * Visits one attribute value.
+                 *
+                 * @param attrs the attributes
+                 * @param tag   the tag
+                 * @param vr    the value representation
+                 * @param value the value
+                 * @return whether traversal should continue
+                 * @throws Exception if the visit fails
+                 */
+                @Override
+                public boolean visit(Attributes attrs, int tag, VR vr, Object value) throws Exception {
+                    writeAttribute(tag, vr, value, cs, item);
+                    return true;
+                }
+
+            }, false);
         } catch (SAXException e) {
-            throw new IOException(e);
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException(e);
         }
     }
 
     /**
-     * Reads the value.
+     * Writes the pn group.
      *
-     * @param dis   the dis.
-     * @param frags the frags.
-     * @throws IOException if the operation cannot be completed.
+     * @param qname the qname.
+     * @param pn    the pn.
+     * @param group the group.
+     * @throws SAXException if the operation cannot be completed.
      */
-    @Override
-    public void readValue(ImageInputStream dis, Fragments frags) throws IOException {
-        long len = dis.unsignedLength();
-        if (dis.isExcludeBulkData()) {
-            dis.skipFully(len);
-        } else
-            try {
-                frags.add(new byte[] {}); // increment size
-                if (len > 0) {
-                    startElement("DataFragment", "number", frags.size());
-                    if (dis.isIncludeBulkDataURI()) {
-                        writeBulkData(dis.createBulkData(dis));
-                    } else {
-                        byte[] b = dis.readValue();
-                        if (dis.bigEndian())
-                            frags.vr().toggleEndian(b, false);
-                        writeInlineBinary(b);
-                    }
-                    endElement("DataFragment");
-                }
-            } catch (SAXException e) {
-                throw new IOException(e);
-            }
+    private void writePNGroup(String qname, PersonName pn, PersonName.Group group) throws SAXException {
+        if (pn.contains(group)) {
+            startElement(qname);
+            writeElement("FamilyName", pn.get(group, PersonName.Component.FamilyName));
+            writeElement("GivenName", pn.get(group, PersonName.Component.GivenName));
+            writeElement("MiddleName", pn.get(group, PersonName.Component.MiddleName));
+            writeElement("NamePrefix", pn.get(group, PersonName.Component.NamePrefix));
+            writeElement("NameSuffix", pn.get(group, PersonName.Component.NameSuffix));
+            endElement(qname);
+        }
+    }
+
+    /**
+     * Writes the text.
+     *
+     * @param s the s.
+     * @throws SAXException if the operation cannot be completed.
+     */
+    private void writeText(String s) throws SAXException {
+        char[] buf = buffer;
+        for (int off = 0, totlen = s.length(); off < totlen;) {
+            int len = Math.min(totlen - off, buf.length);
+            s.getChars(off, off += len, buf, 0);
+            ch.characters(buf, 0, len);
+        }
     }
 
     /**
@@ -481,89 +574,6 @@ public class SAXWriter implements ImageInputHandler {
                     writeText(s);
                 endElement("Value");
             }
-        }
-    }
-
-    /**
-     * Writes the inline binary.
-     *
-     * @param b the b.
-     * @throws SAXException if the operation cannot be completed.
-     */
-    private void writeInlineBinary(byte[] b) throws SAXException {
-        startElement("InlineBinary");
-        char[] buf = buffer;
-        for (int off = 0; off < b.length;) {
-            int len = Math.min(b.length - off, BASE64_CHUNK_LENGTH);
-            Builder.encode(b, off, len, buf, 0);
-            ch.characters(buf, 0, (len * 4 / 3 + 3) & ~3);
-            off += len;
-        }
-        endElement("InlineBinary");
-    }
-
-    /**
-     * Writes the bulk data.
-     *
-     * @param bulkData the bulk data.
-     * @throws SAXException if the operation cannot be completed.
-     */
-    private void writeBulkData(BulkData bulkData) throws SAXException {
-        if (bulkData.getUUID() != null)
-            addAttribute("uuid", bulkData.getUUID());
-        if (bulkData.getURI() != null)
-            addAttribute("uri", bulkData.getURI());
-        startElement("BulkData");
-        endElement("BulkData");
-    }
-
-    /**
-     * Writes the element.
-     *
-     * @param qname the qname.
-     * @param s     the s.
-     * @throws SAXException if the operation cannot be completed.
-     */
-    private void writeElement(String qname, String s) throws SAXException {
-        if (s != null) {
-            startElement(qname);
-            writeText(s);
-            endElement(qname);
-        }
-    }
-
-    /**
-     * Writes the text.
-     *
-     * @param s the s.
-     * @throws SAXException if the operation cannot be completed.
-     */
-    private void writeText(String s) throws SAXException {
-        char[] buf = buffer;
-        for (int off = 0, totlen = s.length(); off < totlen;) {
-            int len = Math.min(totlen - off, buf.length);
-            s.getChars(off, off += len, buf, 0);
-            ch.characters(buf, 0, len);
-        }
-    }
-
-    /**
-     * Writes the pn group.
-     *
-     * @param qname the qname.
-     * @param pn    the pn.
-     * @param group the group.
-     * @throws SAXException if the operation cannot be completed.
-     */
-    private void writePNGroup(String qname, PersonName pn, PersonName.Group group) throws SAXException {
-        if (pn.contains(group)) {
-            startElement(qname);
-            writeElement("FamilyName", pn.get(group, PersonName.Component.FamilyName));
-            writeElement("GivenName", pn.get(group, PersonName.Component.GivenName));
-            writeElement("MiddleName", pn.get(group, PersonName.Component.MiddleName));
-            writeElement("NamePrefix", pn.get(group, PersonName.Component.NamePrefix));
-            writeElement("NameSuffix", pn.get(group, PersonName.Component.NameSuffix));
-            endElement(qname);
         }
     }
 

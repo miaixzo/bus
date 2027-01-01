@@ -109,30 +109,44 @@ public class LinuxFileSystem extends AbstractFileSystem {
     }
 
     /**
-     * Queries the statvfs.
+     * Returns the file stores.
      *
-     * @param path the path
-     * @return the query statvfs result
+     * @param localOnly the local only
+     * @return the get file stores result
      */
-    static long[] queryStatvfs(String path) {
-        try {
-            LibC.Statvfs vfsStat = new LibC.Statvfs();
-            if (0 == LibC.INSTANCE.statvfs(path, vfsStat)) {
-                long frsize = vfsStat.f_frsize.longValue();
-                return new long[] { vfsStat.f_files.longValue(), vfsStat.f_ffree.longValue(),
-                        vfsStat.f_blocks.longValue() * frsize, vfsStat.f_bavail.longValue() * frsize,
-                        vfsStat.f_bfree.longValue() * frsize };
-            }
-            Logger.warn(
-                    false,
-                    "Health",
-                    "Failed to get information to use statvfs. path: {}, Error code: {}",
-                    path,
-                    Native.getLastError());
-        } catch (UnsatisfiedLinkError | NoClassDefFoundError e) {
-            Logger.error(false, "Health", "Failed to get file counts from statvfs. {}", e.getClass().getSimpleName());
-        }
-        return null;
+    @Override
+    public List<OSFileStore> getFileStores(boolean localOnly) {
+        return getFileStoreMatching(null, buildUuidMap(), localOnly);
+    }
+
+    /**
+     * Returns the max file descriptors.
+     *
+     * @return the get max file descriptors result
+     */
+    @Override
+    public long getMaxFileDescriptors() {
+        return getFileDescriptors(2);
+    }
+
+    /**
+     * Returns the max file descriptors per process.
+     *
+     * @return the get max file descriptors per process result
+     */
+    @Override
+    public long getMaxFileDescriptorsPerProcess() {
+        return getFileDescriptorsPerProcess();
+    }
+
+    /**
+     * Returns the open file descriptors.
+     *
+     * @return the get open file descriptors result
+     */
+    @Override
+    public long getOpenFileDescriptors() {
+        return getFileDescriptors(0);
     }
 
     /**
@@ -343,21 +357,60 @@ public class LinuxFileSystem extends AbstractFileSystem {
     }
 
     /**
-     * Attempts a TCP connection to the target host and port.
+     * Queries the statvfs.
      *
-     * @param host      the target host
-     * @param port      the target port
-     * @param timeoutMs the connection timeout in milliseconds
-     * @return {@code true} if the connection succeeds, otherwise {@code false}
+     * @param path the path
+     * @return the query statvfs result
      */
-    private static boolean tcpReachable(String host, int port, int timeoutMs) {
-        try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(host, port), timeoutMs);
-            return true;
-        } catch (IOException e) {
-            Logger.debug(false, "Health", "NFS host {} not reachable on port {}: {}", host, port, e.getMessage());
-            return false;
+    static long[] queryStatvfs(String path) {
+        try {
+            LibC.Statvfs vfsStat = new LibC.Statvfs();
+            if (0 == LibC.INSTANCE.statvfs(path, vfsStat)) {
+                long frsize = vfsStat.f_frsize.longValue();
+                return new long[] { vfsStat.f_files.longValue(), vfsStat.f_ffree.longValue(),
+                        vfsStat.f_blocks.longValue() * frsize, vfsStat.f_bavail.longValue() * frsize,
+                        vfsStat.f_bfree.longValue() * frsize };
+            }
+            Logger.warn(
+                    false,
+                    "Health",
+                    "Failed to get information to use statvfs. path: {}, Error code: {}",
+                    path,
+                    Native.getLastError());
+        } catch (UnsatisfiedLinkError | NoClassDefFoundError e) {
+            Logger.error(false, "Health", "Failed to get file counts from statvfs. {}", e.getClass().getSimpleName());
         }
+        return null;
+    }
+
+    /**
+     * Returns a value from the Linux system file /proc/sys/fs/file-nr.
+     *
+     * @param index The index of the value to retrieve. 0 returns the total allocated file descriptors. 1 returns the
+     *              number of used file descriptors for kernel 2.4, or the number of unused file descriptors for kernel
+     *              2.6. 2 returns the maximum number of file descriptors that can be allocated.
+     * @return Corresponding file descriptor value from the Linux system file.
+     */
+    private static long getFileDescriptors(int index) {
+        String filename = ProcPath.SYS_FS_FILE_NR;
+        if (index < 0 || index > 2) {
+            throw new IllegalArgumentException("Index must be between 0 and 2.");
+        }
+        List<String> osDescriptors = Builder.readFile(filename);
+        if (!osDescriptors.isEmpty()) {
+            String[] splittedLine = osDescriptors.get(0).split("\\D+");
+            return Parsing.parseLongOrDefault(splittedLine[index], 0L);
+        }
+        return 0L;
+    }
+
+    /**
+     * Returns the file descriptors per process.
+     *
+     * @return the get file descriptors per process result
+     */
+    private static long getFileDescriptorsPerProcess() {
+        return Builder.getLongFromFile(ProcPath.SYS_FS_FILE_MAX);
     }
 
     /**
@@ -412,74 +465,21 @@ public class LinuxFileSystem extends AbstractFileSystem {
     }
 
     /**
-     * Returns a value from the Linux system file /proc/sys/fs/file-nr.
+     * Attempts a TCP connection to the target host and port.
      *
-     * @param index The index of the value to retrieve. 0 returns the total allocated file descriptors. 1 returns the
-     *              number of used file descriptors for kernel 2.4, or the number of unused file descriptors for kernel
-     *              2.6. 2 returns the maximum number of file descriptors that can be allocated.
-     * @return Corresponding file descriptor value from the Linux system file.
+     * @param host      the target host
+     * @param port      the target port
+     * @param timeoutMs the connection timeout in milliseconds
+     * @return {@code true} if the connection succeeds, otherwise {@code false}
      */
-    private static long getFileDescriptors(int index) {
-        String filename = ProcPath.SYS_FS_FILE_NR;
-        if (index < 0 || index > 2) {
-            throw new IllegalArgumentException("Index must be between 0 and 2.");
+    private static boolean tcpReachable(String host, int port, int timeoutMs) {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(host, port), timeoutMs);
+            return true;
+        } catch (IOException e) {
+            Logger.debug(false, "Health", "NFS host {} not reachable on port {}: {}", host, port, e.getMessage());
+            return false;
         }
-        List<String> osDescriptors = Builder.readFile(filename);
-        if (!osDescriptors.isEmpty()) {
-            String[] splittedLine = osDescriptors.get(0).split("\\D+");
-            return Parsing.parseLongOrDefault(splittedLine[index], 0L);
-        }
-        return 0L;
-    }
-
-    /**
-     * Returns the file descriptors per process.
-     *
-     * @return the get file descriptors per process result
-     */
-    private static long getFileDescriptorsPerProcess() {
-        return Builder.getLongFromFile(ProcPath.SYS_FS_FILE_MAX);
-    }
-
-    /**
-     * Returns the file stores.
-     *
-     * @param localOnly the local only
-     * @return the get file stores result
-     */
-    @Override
-    public List<OSFileStore> getFileStores(boolean localOnly) {
-        return getFileStoreMatching(null, buildUuidMap(), localOnly);
-    }
-
-    /**
-     * Returns the open file descriptors.
-     *
-     * @return the get open file descriptors result
-     */
-    @Override
-    public long getOpenFileDescriptors() {
-        return getFileDescriptors(0);
-    }
-
-    /**
-     * Returns the max file descriptors.
-     *
-     * @return the get max file descriptors result
-     */
-    @Override
-    public long getMaxFileDescriptors() {
-        return getFileDescriptors(2);
-    }
-
-    /**
-     * Returns the max file descriptors per process.
-     *
-     * @return the get max file descriptors per process result
-     */
-    @Override
-    public long getMaxFileDescriptorsPerProcess() {
-        return getFileDescriptorsPerProcess();
     }
 
 }

@@ -72,13 +72,92 @@ public record Capability<Q, S>(Key key, Class<Q> requestType, Class<S> responseT
     }
 
     /**
+     * Identifies either an industry-standard protocol operation or an application-level framework operation.
+     * <p>
+     * A present protocol means that the operation is defined by that protocol. An empty protocol is reserved for
+     * application-level framework capabilities such as Source authentication orchestration and must never be exposed as
+     * protocol metadata or serialized on a protocol wire boundary.
+     * </p>
+     *
+     * @param protocol  protocol that formally defines the operation, or empty for an application-level capability
+     * @param operation stable operation name used only for internal routing
+     */
+    public record Key(Optional<Protocol> protocol, String operation) {
+
+        /**
+         * Creates an internal capability key.
+         *
+         * @param protocol  protocol that defines the operation, or empty for an application-level capability
+         * @param operation non-blank internal operation name
+         * @throws IllegalArgumentException if the protocol is {@code null} or the operation is blank
+         */
+        public Key {
+            Assert.notNull(protocol, "Capability protocol must not be null");
+            Assert.notBlank(operation, "Capability operation must not be blank");
+        }
+
+        /**
+         * Creates a key for an application-level framework operation that is not defined by one protocol.
+         *
+         * @param operation globally stable framework operation name
+         * @return application-scoped capability key
+         * @throws IllegalArgumentException if the operation is blank
+         */
+        public static Key application(final String operation) {
+            return new Key(Optional.empty(), operation);
+        }
+
+        /**
+         * Creates a key for an operation formally defined by an industry protocol.
+         *
+         * @param protocol  protocol that defines the operation
+         * @param operation stable operation name within the protocol
+         * @return protocol-scoped capability key
+         * @throws IllegalArgumentException if the protocol is {@code null} or the operation is blank
+         */
+        public static Key standard(final Protocol protocol, final String operation) {
+            return new Key(Optional.of(Assert.notNull(protocol, "Capability protocol must not be null")), operation);
+        }
+
+    }
+
+    /**
+     * Holds the immutable capabilities implemented by one profile or Source worker.
+     * <p>
+     * Entries preserve declaration order and must have unique {@link Key} values. A manifest is internal compilation
+     * metadata, not a protocol response or user-visible conformance claim by itself.
+     * </p>
+     *
+     * @param capabilities implemented capabilities in stable declaration order
+     */
+    public record Manifest(List<Capability<?, ?>> capabilities) {
+
+        /**
+         * Creates an immutable manifest after checking key uniqueness.
+         *
+         * @param capabilities implemented capabilities in stable declaration order
+         * @throws IllegalArgumentException if the list, an entry, or an entry key is duplicated
+         */
+        public Manifest {
+            Assert.notNull(capabilities, "Capability manifest entries must not be null");
+            final List<Capability<?, ?>> copy = new ArrayList<>(capabilities.size());
+            final Set<Key> keys = new HashSet<>(capabilities.size());
+            for (Capability<?, ?> capability : capabilities) {
+                final Capability<?, ?> entry = Assert.notNull(capability, "Capability manifest entry must not be null");
+                Assert.isTrue(keys.add(entry.key()), "Capability manifest contains duplicate key: {}", entry.key());
+                copy.add(entry);
+            }
+            capabilities = List.copyOf(copy);
+        }
+
+    }
+
+    /**
      * Identifies the protocol role implemented by a compiled Source worker.
      * <p>
      * These values describe protocol roles and do not identify the persistence {@link Provider} or {@link Source}
      * entity category. Both directions are selected and configured by a Source configuration.
      * </p>
-     *
-     * @author Kimi Liu
      */
     public enum Direction {
 
@@ -96,8 +175,6 @@ public record Capability<Q, S>(Key key, Class<Q> requestType, Class<S> responseT
 
     /**
      * Describes the user or device interaction required to complete an operation.
-     *
-     * @author Kimi Liu
      */
     public enum Interaction {
 
@@ -120,8 +197,6 @@ public record Capability<Q, S>(Key key, Class<Q> requestType, Class<S> responseT
 
     /**
      * Describes the authentication boundary required before invoking a capability.
-     *
-     * @author Kimi Liu
      */
     public enum Security {
 
@@ -139,89 +214,6 @@ public record Capability<Q, S>(Key key, Class<Q> requestType, Class<S> responseT
          * Operation requires an authenticated subject context.
          */
         SUBJECT_AUTHENTICATED
-
-    }
-
-    /**
-     * Identifies either an industry-standard protocol operation or an application-level framework operation.
-     * <p>
-     * A present protocol means that the operation is defined by that protocol. An empty protocol is reserved for
-     * application-level framework capabilities such as Source authentication orchestration and must never be exposed as
-     * protocol metadata or serialized on a protocol wire boundary.
-     * </p>
-     *
-     * @param protocol  protocol that formally defines the operation, or empty for an application-level capability
-     * @param operation stable operation name used only for internal routing
-     * @author Kimi Liu
-     */
-    public record Key(Optional<Protocol> protocol, String operation) {
-
-        /**
-         * Creates an internal capability key.
-         *
-         * @param protocol  protocol that defines the operation, or empty for an application-level capability
-         * @param operation non-blank internal operation name
-         * @throws IllegalArgumentException if the protocol is {@code null} or the operation is blank
-         */
-        public Key {
-            Assert.notNull(protocol, "Capability protocol must not be null");
-            Assert.notBlank(operation, "Capability operation must not be blank");
-        }
-
-        /**
-         * Creates a key for an operation formally defined by an industry protocol.
-         *
-         * @param protocol  protocol that defines the operation
-         * @param operation stable operation name within the protocol
-         * @return protocol-scoped capability key
-         * @throws IllegalArgumentException if the protocol is {@code null} or the operation is blank
-         */
-        public static Key standard(final Protocol protocol, final String operation) {
-            return new Key(Optional.of(Assert.notNull(protocol, "Capability protocol must not be null")), operation);
-        }
-
-        /**
-         * Creates a key for an application-level framework operation that is not defined by one protocol.
-         *
-         * @param operation globally stable framework operation name
-         * @return application-scoped capability key
-         * @throws IllegalArgumentException if the operation is blank
-         */
-        public static Key application(final String operation) {
-            return new Key(Optional.empty(), operation);
-        }
-
-    }
-
-    /**
-     * Holds the immutable capabilities implemented by one profile or Source worker.
-     * <p>
-     * Entries preserve declaration order and must have unique {@link Key} values. A manifest is internal compilation
-     * metadata, not a protocol response or user-visible conformance claim by itself.
-     * </p>
-     *
-     * @param capabilities implemented capabilities in stable declaration order
-     * @author Kimi Liu
-     */
-    public record Manifest(List<Capability<?, ?>> capabilities) {
-
-        /**
-         * Creates an immutable manifest after checking key uniqueness.
-         *
-         * @param capabilities implemented capabilities in stable declaration order
-         * @throws IllegalArgumentException if the list, an entry, or an entry key is duplicated
-         */
-        public Manifest {
-            Assert.notNull(capabilities, "Capability manifest entries must not be null");
-            final List<Capability<?, ?>> copy = new ArrayList<>(capabilities.size());
-            final Set<Key> keys = new HashSet<>(capabilities.size());
-            for (Capability<?, ?> capability : capabilities) {
-                final Capability<?, ?> entry = Assert.notNull(capability, "Capability manifest entry must not be null");
-                Assert.isTrue(keys.add(entry.key()), "Capability manifest contains duplicate key: {}", entry.key());
-                copy.add(entry);
-            }
-            capabilities = List.copyOf(copy);
-        }
 
     }
 

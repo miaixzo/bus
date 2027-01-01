@@ -26,7 +26,7 @@ import javax.imageio.ImageWriteParam;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the JPEGImageWriteParam type.
+ * JPEG ImageIO write parameters for compression mode, lossless prediction and point transform.
  *
  * @author Kimi Liu
  */
@@ -91,15 +91,6 @@ public class JPEGImageWriteParam extends ImageWriteParam {
     }
 
     /**
-     * Gets the prediction.
-     *
-     * @return the prediction.
-     */
-    public int getPrediction() {
-        return isCompressionLossless() ? (compressionType.charAt(9) - Symbol.C_ZERO) : 0;
-    }
-
-    /**
      * Gets the point transform.
      *
      * @return the point transform.
@@ -109,12 +100,12 @@ public class JPEGImageWriteParam extends ImageWriteParam {
     }
 
     /**
-     * Sets the point transform.
+     * Gets the prediction.
      *
-     * @param pointTransform the point transform.
+     * @return the prediction.
      */
-    public void setPointTransform(int pointTransform) {
-        this.pointTransform = pointTransform;
+    public int getPrediction() {
+        return isCompressionLossless() ? (compressionType.charAt(9) - Symbol.C_ZERO) : 0;
     }
 
     /**
@@ -125,6 +116,15 @@ public class JPEGImageWriteParam extends ImageWriteParam {
     @Override
     public boolean isCompressionLossless() {
         return compressionType.charAt(0) == Symbol.C_L;
+    }
+
+    /**
+     * Sets the point transform.
+     *
+     * @param pointTransform the point transform.
+     */
+    public void setPointTransform(int pointTransform) {
+        this.pointTransform = pointTransform;
     }
 
 }

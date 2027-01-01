@@ -58,6 +58,38 @@ public class NotificationSettingsApi extends AbstractApi {
     }
 
     /**
+     * Get the notification settings for a group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/notification_settings</code>
+     * </pre>
+     *
+     * @param groupId the group ID to get the notification settings for
+     * @return a NotificationSettings instance containing the specified group's notification settings
+     * @throws RelevantException if any exception occurs
+     */
+    public NotificationSettings getGroupNotificationSettings(long groupId) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "groups", groupId, "notification_settings");
+        return (response.readEntity(NotificationSettings.class));
+    }
+
+    /**
+     * Get the notification settings for a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/notification_settings</code>
+     * </pre>
+     *
+     * @param projectId the project ID to get the notification settings for
+     * @return a NotificationSettings instance containing the specified project's notification settings
+     * @throws RelevantException if any exception occurs
+     */
+    public NotificationSettings getProjectNotificationSettings(long projectId) throws RelevantException {
+        Response response = get(Response.Status.OK, null, "projects", projectId, "notification_settings");
+        return (response.readEntity(NotificationSettings.class));
+    }
+
+    /**
      * Update the global notification settings.
      *
      * <pre>
@@ -89,22 +121,6 @@ public class NotificationSettingsApi extends AbstractApi {
         }
 
         Response response = put(Response.Status.OK, formData.asMap(), "notification_settings");
-        return (response.readEntity(NotificationSettings.class));
-    }
-
-    /**
-     * Get the notification settings for a group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/notification_settings</code>
-     * </pre>
-     *
-     * @param groupId the group ID to get the notification settings for
-     * @return a NotificationSettings instance containing the specified group's notification settings
-     * @throws RelevantException if any exception occurs
-     */
-    public NotificationSettings getGroupNotificationSettings(long groupId) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "groups", groupId, "notification_settings");
         return (response.readEntity(NotificationSettings.class));
     }
 
@@ -141,22 +157,6 @@ public class NotificationSettingsApi extends AbstractApi {
         }
 
         Response response = put(Response.Status.OK, formData.asMap(), "groups", groupId, "notification_settings");
-        return (response.readEntity(NotificationSettings.class));
-    }
-
-    /**
-     * Get the notification settings for a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/notification_settings</code>
-     * </pre>
-     *
-     * @param projectId the project ID to get the notification settings for
-     * @return a NotificationSettings instance containing the specified project's notification settings
-     * @throws RelevantException if any exception occurs
-     */
-    public NotificationSettings getProjectNotificationSettings(long projectId) throws RelevantException {
-        Response response = get(Response.Status.OK, null, "projects", projectId, "notification_settings");
         return (response.readEntity(NotificationSettings.class));
     }
 

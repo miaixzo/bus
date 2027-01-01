@@ -29,7 +29,7 @@ import javax.imageio.stream.ImageOutputStream;
 import org.miaixz.bus.core.Version;
 
 /**
- * Represents the NativeJLSImageWriterSpi type.
+ * ImageIO service provider advertising supported input types and the native JPEG-LS writer.
  *
  * @author Kimi Liu
  */
@@ -66,17 +66,6 @@ public class NativeJLSImageWriterSpi extends ImageWriterSpi {
     }
 
     /**
-     * Gets the description.
-     *
-     * @param locale the locale.
-     * @return the description.
-     */
-    @Override
-    public String getDescription(Locale locale) {
-        return "Natively-accelerated JPEG-LS Image Writer (CharLS based)";
-    }
-
-    /**
      * Creates the writer instance.
      *
      * @param extension the extension.
@@ -85,6 +74,17 @@ public class NativeJLSImageWriterSpi extends ImageWriterSpi {
     @Override
     public ImageWriter createWriterInstance(Object extension) {
         return new NativeJLSImageWriter(this);
+    }
+
+    /**
+     * Gets the description.
+     *
+     * @param locale the locale.
+     * @return the description.
+     */
+    @Override
+    public String getDescription(Locale locale) {
+        return "Natively-accelerated JPEG-LS Image Writer (CharLS based)";
     }
 
 }

@@ -19,10 +19,12 @@
 */
 package org.miaixz.bus.health.unix.solaris.hardware;
 
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.miaixz.bus.core.center.function.SupplierX;
+import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.core.lang.tuple.Pair;
 import org.miaixz.bus.health.Executor;
@@ -64,14 +66,8 @@ final class SolarisVirtualMemory extends AbstractVirtualMemory {
     /**
      * The pagesIn value.
      */
-    private final SupplierX<Long> pagesIn = Memoizer
-            .memoize(SolarisVirtualMemory::queryPagesIn, Memoizer.defaultExpiration());
-
-    /**
-     * The pagesOut value.
-     */
-    private final SupplierX<Long> pagesOut = Memoizer
-            .memoize(SolarisVirtualMemory::queryPagesOut, Memoizer.defaultExpiration());
+    private final SupplierX<Pair<Long, Long>> pagesInOut = Memoizer
+            .memoize(SystemPages::querySwapPagesInOut, Memoizer.defaultExpiration());
 
     /**
      * Constructor for SolarisVirtualMemory.
@@ -83,56 +79,23 @@ final class SolarisVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Queries the pages in.
+     * Returns the swap pages in.
      *
-     * @return the query pages in result
-     */
-    private static long queryPagesIn() {
-        long swapPagesIn = 0L;
-        for (String s : Executor.runNative("kstat -p cpu_stat:::pgswapin")) {
-            swapPagesIn += Parsing.parseLastLong(s, 0L);
-        }
-        return swapPagesIn;
-    }
-
-    /**
-     * Queries the pages out.
-     *
-     * @return the query pages out result
-     */
-    private static long queryPagesOut() {
-        long swapPagesOut = 0L;
-        for (String s : Executor.runNative("kstat -p cpu_stat:::pgswapout")) {
-            swapPagesOut += Parsing.parseLastLong(s, 0L);
-        }
-        return swapPagesOut;
-    }
-
-    /**
-     * Queries the swap info.
-     *
-     * @return the query swap info result
-     */
-    private static Pair<Long, Long> querySwapInfo() {
-        long swapTotal = 0L;
-        long swapUsed = 0L;
-        String swap = Executor.getAnswerAt("swap -lk", 1);
-        Matcher m = SWAP_INFO.matcher(swap);
-        if (m.matches()) {
-            swapTotal = Parsing.parseLongOrDefault(m.group(1), 0L) << 10;
-            swapUsed = swapTotal - (Parsing.parseLongOrDefault(m.group(2), 0L) << 10);
-        }
-        return Pair.of(swapUsed, swapTotal);
-    }
-
-    /**
-     * Returns the swap used.
-     *
-     * @return the get swap used result
+     * @return the get swap pages in result
      */
     @Override
-    public long getSwapUsed() {
-        return usedTotal.get().getLeft();
+    public long getSwapPagesIn() {
+        return pagesInOut.get().getLeft();
+    }
+
+    /**
+     * Returns the swap pages out.
+     *
+     * @return the get swap pages out result
+     */
+    @Override
+    public long getSwapPagesOut() {
+        return pagesInOut.get().getRight();
     }
 
     /**
@@ -146,13 +109,13 @@ final class SolarisVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Returns the virtual max.
+     * Returns the swap used.
      *
-     * @return the get virtual max result
+     * @return the get swap used result
      */
     @Override
-    public long getVirtualMax() {
-        return this.global.getPageSize() * availTotal.get().getRight() + getSwapTotal();
+    public long getSwapUsed() {
+        return usedTotal.get().getLeft();
     }
 
     /**
@@ -166,23 +129,41 @@ final class SolarisVirtualMemory extends AbstractVirtualMemory {
     }
 
     /**
-     * Returns the swap pages in.
+     * Returns the virtual max.
      *
-     * @return the get swap pages in result
+     * @return the get virtual max result
      */
     @Override
-    public long getSwapPagesIn() {
-        return pagesIn.get();
+    public long getVirtualMax() {
+        return this.global.getPageSize() * availTotal.get().getRight() + getSwapTotal();
     }
 
     /**
-     * Returns the swap pages out.
+     * Sums the used and total space of all swap areas.
      *
-     * @return the get swap pages out result
+     * @param lines the output from {@code swap -lk}
+     * @return used and total swap space, in bytes
      */
-    @Override
-    public long getSwapPagesOut() {
-        return pagesOut.get();
+    static Pair<Long, Long> parseSwapInfo(List<String> lines) {
+        long swapTotal = 0L;
+        long swapFree = 0L;
+        for (String line : lines) {
+            Matcher m = SWAP_INFO.matcher(line);
+            if (m.matches()) {
+                swapTotal += Parsing.parseLongOrDefault(m.group(Normal._1), 0L) << Normal._10;
+                swapFree += Parsing.parseLongOrDefault(m.group(Normal._2), 0L) << Normal._10;
+            }
+        }
+        return Pair.of(swapTotal - swapFree, swapTotal);
+    }
+
+    /**
+     * Queries the swap info.
+     *
+     * @return the query swap info result
+     */
+    private static Pair<Long, Long> querySwapInfo() {
+        return parseSwapInfo(Executor.runNative("swap -lk"));
     }
 
 }

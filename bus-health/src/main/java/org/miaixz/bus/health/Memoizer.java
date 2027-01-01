@@ -22,6 +22,7 @@ package org.miaixz.bus.health;
 import java.io.Serial;
 import java.util.concurrent.TimeUnit;
 
+import org.miaixz.bus.core.center.function.PredicateX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 
@@ -49,21 +50,14 @@ public class Memoizer {
     }
 
     /**
-     * Queries the memoizer expiration configuration.
+     * Returns the default expiration time (in nanoseconds) for memoized values, after which they will be refreshed.
+     * This can be updated by setting the {@link Builder} property {@code bus.health.memoizer.expiration} to a value in
+     * milliseconds.
      *
-     * @return The configured expiration time in nanoseconds.
+     * @return The time in nanoseconds that memoized values are held before being refreshed.
      */
-    private static long queryExpirationConfig() {
-        return TimeUnit.MILLISECONDS.toNanos(Builder.get(Builder._MEMOIZER_EXPIRATION, 300));
-    }
-
-    /**
-     * Returns the expiration time for slowly changing hardware state, such as connected displays or USB devices.
-     *
-     * @return The expiration time in nanoseconds, currently 3 seconds.
-     */
-    public static long slowExpiration() {
-        return TimeUnit.SECONDS.toNanos(3);
+    public static long defaultExpiration() {
+        return DEFAULT_EXPIRATION_NANOS.get();
     }
 
     /**
@@ -73,17 +67,6 @@ public class Memoizer {
      */
     public static long installedAppsExpiration() {
         return TimeUnit.MINUTES.toNanos(1);
-    }
-
-    /**
-     * Returns the default expiration time (in nanoseconds) for memoized values, after which they will be refreshed.
-     * This can be updated by setting the {@link Builder} property {@code bus.health.memoizer.expiration} to a value in
-     * milliseconds.
-     *
-     * @return The time in nanoseconds that memoized values are held before being refreshed.
-     */
-    public static long defaultExpiration() {
-        return DEFAULT_EXPIRATION_NANOS.get();
     }
 
     /**
@@ -153,6 +136,62 @@ public class Memoizer {
      */
     public static <T> SupplierX<T> memoize(SupplierX<T> original) {
         return memoize(original, -1L);
+    }
+
+    /**
+     * Retains a valid result indefinitely; an invalid result is retried after the specified interval.
+     *
+     * @param <T>        The result type.
+     * @param original   The supplier to memoize.
+     * @param valid      The test for a result to retain indefinitely.
+     * @param retryNanos The cache lifetime in nanoseconds before a retry.
+     * @return The memoized supplier.
+     */
+    public static <T> SupplierX<T> memoizeOnceValid(SupplierX<T> original, PredicateX<T> valid, long retryNanos) {
+        SupplierX<T> retrying = memoize(original, retryNanos);
+        return new SupplierX<>() {
+
+            /**
+             * The first valid result, once available.
+             */
+            private volatile T retained;
+
+            /**
+             * Returns the memoized value, computing it when no valid value is retained yet.
+             *
+             * @return the memoized value
+             */
+            @Override
+            public T getting() {
+                T value = retained;
+                if (value == null) {
+                    value = retrying.get();
+                    if (valid.test(value)) {
+                        retained = value;
+                    }
+                }
+                return value;
+            }
+
+        };
+    }
+
+    /**
+     * Returns the expiration time for slowly changing hardware state, such as connected displays or USB devices.
+     *
+     * @return The expiration time in nanoseconds, currently 3 seconds.
+     */
+    public static long slowExpiration() {
+        return TimeUnit.SECONDS.toNanos(3);
+    }
+
+    /**
+     * Queries the memoizer expiration configuration.
+     *
+     * @return The configured expiration time in nanoseconds.
+     */
+    private static long queryExpirationConfig() {
+        return TimeUnit.MILLISECONDS.toNanos(Builder.get(Builder._MEMOIZER_EXPIRATION, 300));
     }
 
 }

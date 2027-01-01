@@ -25,7 +25,7 @@ import org.miaixz.bus.image.nimble.Overlays;
 import org.miaixz.bus.image.nimble.Photometric;
 
 /**
- * Represents the ImageDescriptor type.
+ * Pixel-module metadata needed by codecs, including dimensions, sample layout, bit depth, frame count and overlays.
  *
  * @author Kimi Liu
  */
@@ -130,48 +130,21 @@ public class ImageDescriptor {
     }
 
     /**
-     * Gets the rows.
-     *
-     * @return the rows.
-     */
-    public int getRows() {
-        return rows;
-    }
-
-    /**
-     * Gets the columns.
-     *
-     * @return the columns.
-     */
-    public int getColumns() {
-        return columns;
-    }
-
-    /**
-     * Gets the samples.
-     *
-     * @return the samples.
-     */
-    public int getSamples() {
-        return samples;
-    }
-
-    /**
-     * Gets the photometric interpretation.
-     *
-     * @return the photometric interpretation.
-     */
-    public Photometric getPhotometricInterpretation() {
-        return photometric;
-    }
-
-    /**
      * Gets the bits allocated.
      *
      * @return the bits allocated.
      */
     public int getBitsAllocated() {
         return bitsAllocated;
+    }
+
+    /**
+     * Gets the bits compressed.
+     *
+     * @return the bits compressed.
+     */
+    public int getBitsCompressed() {
+        return bitsCompressed;
     }
 
     /**
@@ -184,12 +157,66 @@ public class ImageDescriptor {
     }
 
     /**
-     * Gets the bits compressed.
+     * Gets the body part examined.
      *
-     * @return the bits compressed.
+     * @return the body part examined.
      */
-    public int getBitsCompressed() {
-        return bitsCompressed;
+    public String getBodyPartExamined() {
+        return bodyPartExamined;
+    }
+
+    /**
+     * Gets the columns.
+     *
+     * @return the columns.
+     */
+    public int getColumns() {
+        return columns;
+    }
+
+    /**
+     * Gets the embedded overlays.
+     *
+     * @return the embedded overlays.
+     */
+    public int[] getEmbeddedOverlays() {
+        return embeddedOverlays;
+    }
+
+    /**
+     * Gets the frame length.
+     *
+     * @return the frame length.
+     */
+    public int getFrameLength() {
+        return rows * columns * samples * bitsAllocated / 8;
+    }
+
+    /**
+     * Gets the frames.
+     *
+     * @return the frames.
+     */
+    public int getFrames() {
+        return frames;
+    }
+
+    /**
+     * Gets the length.
+     *
+     * @return the length.
+     */
+    public int getLength() {
+        return getFrameLength() * frames;
+    }
+
+    /**
+     * Gets the photometric interpretation.
+     *
+     * @return the photometric interpretation.
+     */
+    public Photometric getPhotometricInterpretation() {
+        return photometric;
     }
 
     /**
@@ -211,6 +238,24 @@ public class ImageDescriptor {
     }
 
     /**
+     * Gets the rows.
+     *
+     * @return the rows.
+     */
+    public int getRows() {
+        return rows;
+    }
+
+    /**
+     * Gets the samples.
+     *
+     * @return the samples.
+     */
+    public int getSamples() {
+        return samples;
+    }
+
+    /**
      * Gets the sop class uid.
      *
      * @return the sop class uid.
@@ -220,57 +265,12 @@ public class ImageDescriptor {
     }
 
     /**
-     * Gets the body part examined.
-     *
-     * @return the body part examined.
-     */
-    public String getBodyPartExamined() {
-        return bodyPartExamined;
-    }
-
-    /**
-     * Gets the frames.
-     *
-     * @return the frames.
-     */
-    public int getFrames() {
-        return frames;
-    }
-
-    /**
-     * Determines whether multiframe.
+     * Determines whether 16 bits allocated8 bits stored.
      *
      * @return true if the condition is met; otherwise false.
      */
-    public boolean isMultiframe() {
-        return frames > 1;
-    }
-
-    /**
-     * Gets the frame length.
-     *
-     * @return the frame length.
-     */
-    public int getFrameLength() {
-        return rows * columns * samples * bitsAllocated / 8;
-    }
-
-    /**
-     * Gets the length.
-     *
-     * @return the length.
-     */
-    public int getLength() {
-        return getFrameLength() * frames;
-    }
-
-    /**
-     * Determines whether signed.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isSigned() {
-        return pixelRepresentation != 0;
+    public boolean is16BitsAllocated8BitsStored() {
+        return bitsAllocated == 16 && bitsStored == 8;
     }
 
     /**
@@ -283,12 +283,12 @@ public class ImageDescriptor {
     }
 
     /**
-     * Gets the embedded overlays.
+     * Determines whether multiframe.
      *
-     * @return the embedded overlays.
+     * @return true if the condition is met; otherwise false.
      */
-    public int[] getEmbeddedOverlays() {
-        return embeddedOverlays;
+    public boolean isMultiframe() {
+        return frames > 1;
     }
 
     /**
@@ -301,12 +301,12 @@ public class ImageDescriptor {
     }
 
     /**
-     * Determines whether 16 bits allocated8 bits stored.
+     * Determines whether signed.
      *
      * @return true if the condition is met; otherwise false.
      */
-    public boolean is16BitsAllocated8BitsStored() {
-        return bitsAllocated == 16 && bitsStored == 8;
+    public boolean isSigned() {
+        return pixelRepresentation != 0;
     }
 
 }

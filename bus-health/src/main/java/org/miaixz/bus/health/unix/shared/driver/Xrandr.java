@@ -71,18 +71,32 @@ public class Xrandr {
     }
 
     /**
-     * Tests whether a property line starts an EDID block.
+     * Finds the output matching a DRM connector identifier or, as a fallback, the first 128 EDID bytes.
      *
-     * @param trimmed a whitespace-trimmed line from {@code xrandr --verbose}
-     * @return {@code true} if the line names an EDID property
+     * @param outputs     the shared xrandr output data
+     * @param connectorId the DRM connector identifier, or {@code -1} if unavailable
+     * @param edid        the display EDID
+     * @return the matching output, or an empty optional
      */
-    private static boolean isEdidProperty(String trimmed) {
-        for (String property : EDID_PROPERTIES) {
-            if (property.equals(trimmed)) {
-                return true;
+    public static Optional<Output> findOutput(List<Output> outputs, int connectorId, byte[] edid) {
+        if (connectorId >= Normal._0) {
+            for (Output output : outputs) {
+                if (output.getConnectorId() == connectorId) {
+                    return Optional.of(output);
+                }
             }
         }
-        return false;
+        if (edid.length >= Normal._128) {
+            byte[] edid128 = Arrays.copyOf(edid, Normal._128);
+            for (Output output : outputs) {
+                byte[] outputEdid = output.edid;
+                if (outputEdid.length >= Normal._128
+                        && Arrays.equals(edid128, Arrays.copyOf(outputEdid, Normal._128))) {
+                    return Optional.of(output);
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     /**
@@ -95,6 +109,15 @@ public class Xrandr {
     }
 
     /**
+     * Gets connected outputs from the running X server.
+     *
+     * @return connected outputs that report at least 128 bytes of EDID data
+     */
+    public static List<Output> getOutputs() {
+        return getOutputs(runXrandr());
+    }
+
+    /**
      * Parses EDID byte arrays from verbose xrandr output.
      *
      * @param xrandr verbose xrandr output
@@ -103,15 +126,6 @@ public class Xrandr {
     static List<byte[]> getEdidArrays(List<String> xrandr) {
         return Collections
                 .unmodifiableList(getOutputs(xrandr).stream().map(Output::getEdid).collect(Collectors.toList()));
-    }
-
-    /**
-     * Gets connected outputs from the running X server.
-     *
-     * @return connected outputs that report at least 128 bytes of EDID data
-     */
-    public static List<Output> getOutputs() {
-        return getOutputs(runXrandr());
     }
 
     /**
@@ -174,32 +188,18 @@ public class Xrandr {
     }
 
     /**
-     * Finds the output matching a DRM connector identifier or, as a fallback, the first 128 EDID bytes.
+     * Tests whether a property line starts an EDID block.
      *
-     * @param outputs     the shared xrandr output data
-     * @param connectorId the DRM connector identifier, or {@code -1} if unavailable
-     * @param edid        the display EDID
-     * @return the matching output, or an empty optional
+     * @param trimmed a whitespace-trimmed line from {@code xrandr --verbose}
+     * @return {@code true} if the line names an EDID property
      */
-    public static Optional<Output> findOutput(List<Output> outputs, int connectorId, byte[] edid) {
-        if (connectorId >= Normal._0) {
-            for (Output output : outputs) {
-                if (output.getConnectorId() == connectorId) {
-                    return Optional.of(output);
-                }
+    private static boolean isEdidProperty(String trimmed) {
+        for (String property : EDID_PROPERTIES) {
+            if (property.equals(trimmed)) {
+                return true;
             }
         }
-        if (edid.length >= Normal._128) {
-            byte[] edid128 = Arrays.copyOf(edid, Normal._128);
-            for (Output output : outputs) {
-                byte[] outputEdid = output.edid;
-                if (outputEdid.length >= Normal._128
-                        && Arrays.equals(edid128, Arrays.copyOf(outputEdid, Normal._128))) {
-                    return Optional.of(output);
-                }
-            }
-        }
-        return Optional.empty();
+        return false;
     }
 
     /**
@@ -263,15 +263,6 @@ public class Xrandr {
         }
 
         /**
-         * Gets the xrandr output name.
-         *
-         * @return the output name
-         */
-        public String getName() {
-            return this.name;
-        }
-
-        /**
          * Gets the DRM connector identifier.
          *
          * @return the connector identifier, or {@code -1}
@@ -296,6 +287,15 @@ public class Xrandr {
          */
         public Optional<DisplayMode> getMode() {
             return Optional.ofNullable(this.mode);
+        }
+
+        /**
+         * Gets the xrandr output name.
+         *
+         * @return the output name
+         */
+        public String getName() {
+            return this.name;
         }
 
         /**
@@ -406,30 +406,6 @@ public class Xrandr {
         }
 
         /**
-         * Parses one line from the output's mode list.
-         *
-         * @param trimmed a whitespace-trimmed mode line
-         */
-        private void parseModeLine(String trimmed) {
-            if (trimmed.startsWith("h:")) {
-                if (this.inCurrentMode) {
-                    this.modeWidth = parseTimingValue(trimmed, "width");
-                }
-            } else if (trimmed.startsWith("v:")) {
-                if (this.inCurrentMode) {
-                    this.modeHeight = parseTimingValue(trimmed, "height");
-                    String last = trimmed.substring(trimmed.lastIndexOf(Symbol.C_SPACE) + Normal._1);
-                    if (last.endsWith("Hz") && !last.endsWith("KHz") && !last.endsWith("MHz")) {
-                        this.refreshRate = Parsing
-                                .parseDoubleOrDefault(last.substring(Normal._0, last.length() - Normal._2), Normal._0);
-                    }
-                }
-            } else if (trimmed.contains("MHz")) {
-                this.inCurrentMode = trimmed.contains("*current");
-            }
-        }
-
-        /**
          * Builds the immutable output.
          *
          * @param edidBytes the validated EDID bytes
@@ -452,20 +428,27 @@ public class Xrandr {
         }
 
         /**
-         * Extracts an integer following a timing key.
+         * Parses one line from the output's mode list.
          *
-         * @param line the timing line
-         * @param key  the key to find
-         * @return the parsed value, or 0
+         * @param trimmed a whitespace-trimmed mode line
          */
-        private static int parseTimingValue(String line, String key) {
-            String[] tokens = Pattern.SPACES_PATTERN.split(line, Normal.__1);
-            for (int i = Normal._1; i < tokens.length - Normal._1; i++) {
-                if (key.equals(tokens[i])) {
-                    return Parsing.parseIntOrDefault(tokens[i + Normal._1], Normal._0);
+        private void parseModeLine(String trimmed) {
+            if (trimmed.startsWith("h:")) {
+                if (this.inCurrentMode) {
+                    this.modeWidth = parseTimingValue(trimmed, "width");
                 }
+            } else if (trimmed.startsWith("v:")) {
+                if (this.inCurrentMode) {
+                    this.modeHeight = parseTimingValue(trimmed, "height");
+                    String last = trimmed.substring(trimmed.lastIndexOf(Symbol.C_SPACE) + Normal._1);
+                    if (last.endsWith("Hz") && !last.endsWith("KHz") && !last.endsWith("MHz")) {
+                        this.refreshRate = Parsing
+                                .parseDoubleOrDefault(last.substring(Normal._0, last.length() - Normal._2), Normal._0);
+                    }
+                }
+            } else if (trimmed.contains("MHz")) {
+                this.inCurrentMode = trimmed.contains("*current");
             }
-            return Normal._0;
         }
 
         /**
@@ -492,6 +475,23 @@ public class Xrandr {
                 default:
                     return defaultRotation;
             }
+        }
+
+        /**
+         * Extracts an integer following a timing key.
+         *
+         * @param line the timing line
+         * @param key  the key to find
+         * @return the parsed value, or 0
+         */
+        private static int parseTimingValue(String line, String key) {
+            String[] tokens = Pattern.SPACES_PATTERN.split(line, Normal.__1);
+            for (int i = Normal._1; i < tokens.length - Normal._1; i++) {
+                if (key.equals(tokens[i])) {
+                    return Parsing.parseIntOrDefault(tokens[i + Normal._1], Normal._0);
+                }
+            }
+            return Normal._0;
         }
 
     }

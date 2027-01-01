@@ -49,14 +49,13 @@ public interface LinuxLibc extends LibC, CLibrary {
             : ((Platform.isARM() && Platform.is64Bit()) ? 224 : 178));
 
     /**
-     * Reads a line from the current file position in the utmp file. It returns a pointer to a structure containing the
-     * fields of the line.
-     * <p>
-     * Not thread safe
+     * Returns resource usage for the specified target.
      *
-     * @return a {@link LinuxUtmpx} on success, and NULL on failure (which includes the "record not found" case)
+     * @param who    the usage target, such as {@link #RUSAGE_SELF}
+     * @param rusage the resource usage structure to populate
+     * @return 0 on success; -1 on failure
      */
-    LinuxUtmpx getutxent();
+    int getrusage(int who, Rusage rusage);
 
     /**
      * Returns the caller's thread ID (TID). In a single-threaded process, the thread ID is equal to the process ID. In
@@ -65,6 +64,16 @@ public interface LinuxLibc extends LibC, CLibrary {
      * @return the thread ID of the calling thread.
      */
     int gettid();
+
+    /**
+     * Reads a line from the current file position in the utmp file. It returns a pointer to a structure containing the
+     * fields of the line.
+     * <p>
+     * Not thread safe
+     *
+     * @return a {@link LinuxUtmpx} on success, and NULL on failure (which includes the "record not found" case)
+     */
+    LinuxUtmpx getutxent();
 
     /**
      * syscall() performs the system call whose assembly language interface has the specified number with the specified
@@ -78,18 +87,7 @@ public interface LinuxLibc extends LibC, CLibrary {
     NativeLong syscall(NativeLong number, Object... args);
 
     /**
-     * Returns resource usage for the specified target.
-     *
-     * @param who    the usage target, such as {@link #RUSAGE_SELF}
-     * @param rusage the resource usage structure to populate
-     * @return 0 on success; -1 on failure
-     */
-    int getrusage(int who, Rusage rusage);
-
-    /**
      * JNA wrapper for the rusage structure.
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "ru_utime_sec", "ru_utime_usec", "ru_stime_sec", "ru_stime_usec", "ru_maxrss", "ru_ixrss", "ru_idrss",
             "ru_isrss", "ru_minflt", "ru_majflt", "ru_nswap", "ru_inblock", "ru_oublock", "ru_msgsnd", "ru_msgrcv",
@@ -209,8 +207,6 @@ public interface LinuxLibc extends LibC, CLibrary {
      * struct exit_status ut_exit; int ut_session; struct timeval ut_tv; int32_t ut_addr_v6[4]; char reserved[20];
      * }; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "ut_type", "ut_pid", "ut_line", "ut_id", "ut_user", "ut_host", "ut_exit", "ut_session", "ut_tv",
             "ut_addr_v6", "reserved" })
@@ -220,42 +216,52 @@ public interface LinuxLibc extends LibC, CLibrary {
          * Type of login.
          */
         public short ut_type;
+
         /**
          * Process ID of login process.
          */
         public int ut_pid;
+
         /**
          * Devicename.
          */
         public byte[] ut_line = new byte[UT_LINESIZE];
+
         /**
          * Inittab ID.
          */
         public byte[] ut_id = new byte[4];
+
         /**
          * Username.
          */
         public byte[] ut_user = new byte[UT_NAMESIZE];
+
         /**
          * Hostname for remote login.
          */
         public byte[] ut_host = new byte[UT_HOSTSIZE];
+
         /**
          * Exit status of a process marked as DEAD_PROCESS.
          */
         public Exit_status ut_exit;
+
         /**
          * Session ID, used for windowing.
          */
         public int ut_session;
+
         /**
          * Time entry was made.
          */
         public Ut_Tv ut_tv;
+
         /**
          * Internet address of remote host; IPv4 address uses just ut_addr_v6[0].
          */
         public int[] ut_addr_v6 = new int[4];
+
         /**
          * Reserved for future use.
          */
@@ -275,8 +281,6 @@ public interface LinuxLibc extends LibC, CLibrary {
      * <p>
      * This class maps to the native Linux exit_status structure which is part of utmpx.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "e_termination", "e_exit" })
     class Exit_status extends Structure {
@@ -285,6 +289,7 @@ public interface LinuxLibc extends LibC, CLibrary {
          * Process termination status.
          */
         public short e_termination;
+
         /**
          * Process exit status.
          */
@@ -304,8 +309,6 @@ public interface LinuxLibc extends LibC, CLibrary {
      * <p>
      * This class maps to the native Linux timeval structure: {@code struct timeval { int tv_sec; int tv_usec; }; }
      * </p>
-     *
-     * @author Kimi Liu
      */
     @FieldOrder({ "tv_sec", "tv_usec" })
     class Ut_Tv extends Structure {
@@ -314,6 +317,7 @@ public interface LinuxLibc extends LibC, CLibrary {
          * Seconds.
          */
         public int tv_sec;
+
         /**
          * Microseconds.
          */

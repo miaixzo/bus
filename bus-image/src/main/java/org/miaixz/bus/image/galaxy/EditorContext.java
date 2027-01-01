@@ -100,48 +100,12 @@ public class EditorContext {
     }
 
     /**
-     * Sets the abort status for the editing operation.
-     *
-     * @param abort The {@link Abort} status to set.
-     */
-    public void setAbort(Abort abort) {
-        this.abort = Objects.requireNonNullElse(abort, Abort.NONE);
-    }
-
-    /**
      * Returns the abort message, if any.
      *
      * @return The abort message string.
      */
     public String getAbortMessage() {
         return abortMessage;
-    }
-
-    /**
-     * Sets the abort message for the editing operation.
-     *
-     * @param abortMessage The message to set.
-     */
-    public void setAbortMessage(String abortMessage) {
-        this.abortMessage = abortMessage;
-    }
-
-    /**
-     * Returns the Transfer Syntax UID.
-     *
-     * @return The TSUID string.
-     */
-    public String getTsuid() {
-        return tsuid;
-    }
-
-    /**
-     * Returns the source node.
-     *
-     * @return The {@link Node} representing the source.
-     */
-    public Node getSourceNode() {
-        return sourceNode;
     }
 
     /**
@@ -154,21 +118,21 @@ public class EditorContext {
     }
 
     /**
+     * Returns an {@link Editable} representation of a {@link PlanarImage} based on the current mask area.
+     *
+     * @return An {@link Editable} image.
+     */
+    public Editable<PlanarImage> getEditable() {
+        return getMaskedImage(getMaskArea());
+    }
+
+    /**
      * Returns the mask area applied during image processing.
      *
      * @return The {@link MaskArea} object, or {@code null} if no mask is applied.
      */
     public MaskArea getMaskArea() {
         return maskArea;
-    }
-
-    /**
-     * Sets the mask area for image processing.
-     *
-     * @param maskArea The {@link MaskArea} object to set.
-     */
-    public void setMaskArea(MaskArea maskArea) {
-        this.maskArea = maskArea;
     }
 
     /**
@@ -181,12 +145,21 @@ public class EditorContext {
     }
 
     /**
-     * Returns an {@link Editable} representation of a {@link PlanarImage} based on the current mask area.
+     * Returns the source node.
      *
-     * @return An {@link Editable} image.
+     * @return The {@link Node} representing the source.
      */
-    public Editable<PlanarImage> getEditable() {
-        return getMaskedImage(getMaskArea());
+    public Node getSourceNode() {
+        return sourceNode;
+    }
+
+    /**
+     * Returns the Transfer Syntax UID.
+     *
+     * @return The TSUID string.
+     */
+    public String getTsuid() {
+        return tsuid;
     }
 
     /**
@@ -199,6 +172,15 @@ public class EditorContext {
     }
 
     /**
+     * Sets the abort status for the editing operation.
+     *
+     * @param abort The {@link Abort} status to set.
+     */
+    public void setAbort(Abort abort) {
+        this.abort = Objects.requireNonNullElse(abort, Abort.NONE);
+    }
+
+    /**
      * Sets the abort status with a message.
      *
      * @param abort   The abort status to set.
@@ -207,6 +189,24 @@ public class EditorContext {
     public void setAbort(Abort abort, String message) {
         setAbort(abort);
         setAbortMessage(message);
+    }
+
+    /**
+     * Sets the abort message for the editing operation.
+     *
+     * @param abortMessage The message to set.
+     */
+    public void setAbortMessage(String abortMessage) {
+        this.abortMessage = abortMessage;
+    }
+
+    /**
+     * Sets the mask area for image processing.
+     *
+     * @param maskArea The {@link MaskArea} object to set.
+     */
+    public void setMaskArea(MaskArea maskArea) {
+        this.maskArea = maskArea;
     }
 
     /**
@@ -233,8 +233,6 @@ public class EditorContext {
 
     /**
      * Abort status allows to skip the file transfer or abort the DICOM association.
-     *
-     * @author Kimi Liu
      */
     public enum Abort {
         /**

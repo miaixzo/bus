@@ -30,7 +30,7 @@ import org.xml.sax.SAXException;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Represents the SAXReader type.
+ * Parses DICOM Native XML into attribute datasets through the SAX content-handler adapter.
  *
  * @author Kimi Liu
  */

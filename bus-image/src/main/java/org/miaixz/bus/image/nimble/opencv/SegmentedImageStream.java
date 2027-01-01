@@ -24,7 +24,7 @@ import java.io.File;
 import org.miaixz.bus.image.nimble.codec.ImageDescriptor;
 
 /**
- * Represents the SegmentedImageStream type.
+ * File location, segment offsets and lengths, and descriptor for a segmented encoded image.
  *
  * @author Kimi Liu
  */
@@ -95,24 +95,6 @@ public class SegmentedImageStream {
     }
 
     /**
-     * Gets the segment positions.
-     *
-     * @return the segment positions.
-     */
-    public long[] getSegmentPositions() {
-        return segmentPositions;
-    }
-
-    /**
-     * Gets the segment lengths.
-     *
-     * @return the segment lengths.
-     */
-    public long[] getSegmentLengths() {
-        return segmentLengths;
-    }
-
-    /**
      * Gets the file.
      *
      * @return the file.
@@ -128,6 +110,24 @@ public class SegmentedImageStream {
      */
     public ImageDescriptor getImageDescriptor() {
         return imageDescriptor;
+    }
+
+    /**
+     * Gets the segment lengths.
+     *
+     * @return the segment lengths.
+     */
+    public long[] getSegmentLengths() {
+        return segmentLengths;
+    }
+
+    /**
+     * Gets the segment positions.
+     *
+     * @return the segment positions.
+     */
+    public long[] getSegmentPositions() {
+        return segmentPositions;
     }
 
 }

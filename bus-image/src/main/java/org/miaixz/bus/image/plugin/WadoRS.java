@@ -29,7 +29,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.Base64;
 import java.util.HashMap;
@@ -46,6 +45,8 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.IoKit;
+import org.miaixz.bus.core.xyz.UrlKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.image.galaxy.media.MultipartParser;
 import org.miaixz.bus.logger.Logger;
 
@@ -101,6 +102,174 @@ public class WadoRS {
     }
 
     /**
+     * Creates an SSLContext that trusts all certificates.
+     *
+     * @return The configured SSLContext.
+     * @throws GeneralSecurityException if a security error occurs.
+     */
+    SSLContext sslContext() throws GeneralSecurityException {
+        return Holder.getSSLContext(null, trustManagers());
+    }
+
+    /**
+     * Creates an array of TrustManagers that do not validate certificate chains.
+     *
+     * @return An array containing a permissive X509TrustManager.
+     */
+    TrustManager[] trustManagers() {
+        return new TrustManager[] { new X509TrustManager() {
+
+            /**
+             * Accepts the client certificate chain without validation.
+             *
+             * @param certs    client certificate chain supplied to this permissive trust manager
+             * @param authType client authentication algorithm
+             */
+            public void checkClientTrusted(X509Certificate[] certs, String authType) {
+            }
+
+            /**
+             * Accepts the server certificate chain without validation.
+             *
+             * @param certs    server certificate chain supplied to this permissive trust manager
+             * @param authType server authentication algorithm
+             */
+            public void checkServerTrusted(X509Certificate[] certs, String authType) {
+            }
+
+            /**
+             * Returns the empty issuer list used by this permissive trust manager.
+             *
+             * @return empty array of accepted issuers
+             */
+            public X509Certificate[] getAcceptedIssuers() {
+                return new X509Certificate[0];
+            }
+
+        } };
+    }
+
+    /**
+     * Appends the `accept` parameter to the URL for content negotiation.
+     *
+     * @param url The original URL.
+     * @return The URL with the accept parameter appended.
+     */
+    private String appendAcceptToURL(String url) {
+        return url + (url.contains(Symbol.QUESTION_MARK) ? Symbol.AND : Symbol.QUESTION_MARK) + "accept=" + accept;
+    }
+
+    /**
+     * Creates a Basic Authentication header value.
+     *
+     * @param user The username and password in "username:password" format.
+     * @return The Base64 encoded "Basic" authorization string.
+     */
+    private static String basicAuth(String user) {
+        byte[] userPswdBytes = user.getBytes();
+        return "Basic " + Base64.getEncoder().encodeToString(userPswdBytes);
+    }
+
+    /**
+     * Extracts the boundary string from a multipart content type header.
+     *
+     * @param contentType The full Content-Type header value.
+     * @return The boundary string, or {@code null} if not found.
+     */
+    private String boundary(String contentType) {
+        String[] respContentTypeParams = contentType.split(Symbol.SEMICOLON);
+        for (String respContentTypeParam : respContentTypeParams)
+            if (respContentTypeParam.trim().startsWith("boundary" + Symbol.EQUAL))
+                return respContentTypeParam.substring(respContentTypeParam.indexOf(Symbol.EQUAL) + 1)
+                        .replace(Symbol.DOUBLE_QUOTES, Normal.EMPTY);
+
+        return null;
+    }
+
+    /**
+     * Generates a filename for a response part.
+     *
+     * @param partNumber The part number.
+     * @param uid        The base UID for the filename.
+     * @param ext        The file extension.
+     * @return The generated filename.
+     */
+    private String fileName(int partNumber, String uid, String ext) {
+        return uid + Symbol.MINUS + String.format("%03d", partNumber) + Symbol.DOT + ext;
+    }
+
+    /**
+     * Logs the incoming HTTP response headers.
+     *
+     * @param respCode     The HTTP response code.
+     * @param respMsg      The HTTP response message.
+     * @param headerFields The map of response headers.
+     */
+    private void logIncoming(int respCode, String respMsg, Map<String, List<String>> headerFields) {
+        Logger.info(false, "Image", "< HTTP/1.1 Response: " + respCode + Symbol.SPACE + respMsg);
+        for (Map.Entry<String, List<String>> header : headerFields.entrySet())
+            if (header.getKey() != null)
+                Logger.info(
+                        false,
+                        "Image",
+                        "< " + header.getKey() + " : " + String.join(Symbol.SEMICOLON, header.getValue()));
+    }
+
+    /**
+     * Logs the outgoing HTTP request headers.
+     *
+     * @param url          The request URL.
+     * @param headerFields The map of request headers.
+     */
+    private void logOutgoing(URL url, Map<String, List<String>> headerFields) {
+        Logger.info(false, "Image", "> GET " + url.toString());
+        headerFields.forEach((k, v) -> Logger.info(false, "Image", "> " + k + " : " + String.join(Symbol.COMMA, v)));
+    }
+
+    /**
+     * Extracts a file extension from a content type string.
+     *
+     * @param partContentType The content type string.
+     * @return The derived file extension.
+     */
+    private String partExtension(String partContentType) {
+        String contentType = partContentType.split(Symbol.SEMICOLON)[0].replaceAll("[-+/]", Symbol.UNDERLINE);
+        return contentType.substring(contentType.lastIndexOf(Symbol.UNDERLINE) + 1);
+    }
+
+    /**
+     * Processes the response from an HTTPS WADO-RS request.
+     *
+     * @param connection The active HttpsURLConnection.
+     * @param uid        The UID associated with the request.
+     * @throws Exception if an error occurs.
+     */
+    private void processWadoHttpsResp(HttpsURLConnection connection, String uid) throws Exception {
+        int respCode = connection.getResponseCode();
+        logIncoming(respCode, connection.getResponseMessage(), connection.getHeaderFields());
+        if (respCode != 200 && respCode != 206)
+            return;
+
+        unpack(connection.getInputStream(), connection.getContentType(), uid);
+    }
+
+    /**
+     * Processes the response from an HTTP WADO-RS request.
+     *
+     * @param connection The active HttpURLConnection.
+     * @param uid        The UID associated with the request.
+     * @throws Exception if an error occurs.
+     */
+    private void processWadoResp(HttpURLConnection connection, String uid) throws Exception {
+        int respCode = connection.getResponseCode();
+        logIncoming(respCode, connection.getResponseMessage(), connection.getHeaderFields());
+        if (respCode != 200 && respCode != 206)
+            return;
+
+        unpack(connection.getInputStream(), connection.getContentType(), uid);
+    }
+
+    /**
      * Creates a map of HTTP request properties (headers) from an array of strings.
      *
      * @param httpHeaders An array of custom headers in "Name:Value" format.
@@ -121,31 +290,6 @@ public class WadoRS {
     }
 
     /**
-     * Creates a Basic Authentication header value.
-     *
-     * @param user The username and password in "username:password" format.
-     * @return The Base64 encoded "Basic" authorization string.
-     */
-    private static String basicAuth(String user) {
-        byte[] userPswdBytes = user.getBytes();
-        return "Basic " + Base64.getEncoder().encodeToString(userPswdBytes);
-    }
-
-    /**
-     * Writes the content of an InputStream to a file.
-     *
-     * @param in       The input stream to read from.
-     * @param fileName The name of the file to write to.
-     * @throws IOException if an I/O error occurs.
-     */
-    private static void write(InputStream in, String fileName) throws IOException {
-        Path path = outDir != null ? Files.createDirectories(Paths.get(outDir)).resolve(fileName) : Paths.get(fileName);
-        try (OutputStream out = Files.newOutputStream(path)) {
-            IoKit.copy(in, out);
-        }
-    }
-
-    /**
      * Sets the Accept header value from a list of content types.
      *
      * @param accept An array of content type strings.
@@ -157,121 +301,6 @@ public class WadoRS {
             sb.append(Symbol.COMMA).append(!header ? accept[i].replace(Symbol.PLUS, "%2B") : accept[i]);
 
         WadoRS.accept = sb.toString();
-    }
-
-    /**
-     * Initiates a WADO-RS request for a given URL.
-     *
-     * @param url The WADO-RS URL.
-     * @throws Exception if an error occurs during the request.
-     */
-    private void wado(String url) throws Exception {
-        final String uid = uidFrom(url);
-        if (!header)
-            url = appendAcceptToURL(url);
-        if (url.startsWith(Protocol.HTTPS.name))
-            wadoHttps(new URL(url), uid);
-        else
-            wado(new URL(url), uid);
-    }
-
-    /**
-     * Performs a WADO-RS request over HTTP.
-     *
-     * @param url The URL of the WADO-RS service.
-     * @param uid A UID extracted from the URL, used for naming the output file.
-     * @throws Exception if an error occurs.
-     */
-    private void wado(URL url, String uid) throws Exception {
-        final HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-        connection.setDoOutput(true);
-        connection.setDoInput(true);
-        connection.setRequestMethod(Http.Method.GET.value());
-        requestProperties.forEach(connection::setRequestProperty);
-        logOutgoing(url, connection.getRequestProperties());
-        processWadoResp(connection, uid);
-        connection.disconnect();
-    }
-
-    /**
-     * Performs a WADO-RS request over HTTPS.
-     *
-     * @param url The URL of the WADO-RS service.
-     * @param uid A UID extracted from the URL, used for naming the output file.
-     * @throws Exception if an error occurs.
-     */
-    private void wadoHttps(URL url, String uid) throws Exception {
-        final HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
-        connection.setDoOutput(true);
-        connection.setDoInput(true);
-        connection.setRequestMethod(Http.Method.GET.value());
-        requestProperties.forEach(connection::setRequestProperty);
-        if (disableTM)
-            connection.setSSLSocketFactory(sslContext().getSocketFactory());
-        connection.setHostnameVerifier((hostname, session) -> allowAnyHost);
-        logOutgoing(url, connection.getRequestProperties());
-        processWadoHttpsResp(connection, uid);
-        connection.disconnect();
-    }
-
-    /**
-     * Creates an SSLContext that trusts all certificates.
-     *
-     * @return The configured SSLContext.
-     * @throws GeneralSecurityException if a security error occurs.
-     */
-    SSLContext sslContext() throws GeneralSecurityException {
-        SSLContext ctx = SSLContext.getInstance("TLS");
-        ctx.init(null, trustManagers(), new SecureRandom());
-        return ctx;
-    }
-
-    /**
-     * Creates an array of TrustManagers that do not validate certificate chains.
-     *
-     * @return An array containing a permissive X509TrustManager.
-     */
-    TrustManager[] trustManagers() {
-        return new TrustManager[] { new X509TrustManager() {
-
-            /**
-             * Returns the empty issuer list used by this permissive trust manager.
-             *
-             * @return empty array of accepted issuers
-             */
-            public X509Certificate[] getAcceptedIssuers() {
-                return new X509Certificate[0];
-            }
-
-            /**
-             * Accepts the client certificate chain without validation.
-             *
-             * @param certs    client certificate chain supplied to this permissive trust manager
-             * @param authType client authentication algorithm
-             */
-            public void checkClientTrusted(X509Certificate[] certs, String authType) {
-            }
-
-            /**
-             * Accepts the server certificate chain without validation.
-             *
-             * @param certs    server certificate chain supplied to this permissive trust manager
-             * @param authType server authentication algorithm
-             */
-            public void checkServerTrusted(X509Certificate[] certs, String authType) {
-            }
-
-        } };
-    }
-
-    /**
-     * Appends the `accept` parameter to the URL for content negotiation.
-     *
-     * @param url The original URL.
-     * @return The URL with the accept parameter appended.
-     */
-    private String appendAcceptToURL(String url) {
-        return url + (url.contains(Symbol.QUESTION_MARK) ? Symbol.AND : Symbol.QUESTION_MARK) + "accept=" + accept;
     }
 
     /**
@@ -292,66 +321,6 @@ public class WadoRS {
                                                 .lastIndexOf(Symbol.C_SLASH) + 1,
                                         url.indexOf(Symbol.C_QUESTION_MARK))
                                 : url.substring(url.lastIndexOf(Symbol.C_SLASH) + 1);
-    }
-
-    /**
-     * Logs the outgoing HTTP request headers.
-     *
-     * @param url          The request URL.
-     * @param headerFields The map of request headers.
-     */
-    private void logOutgoing(URL url, Map<String, List<String>> headerFields) {
-        Logger.info(false, "Image", "> GET " + url.toString());
-        headerFields.forEach((k, v) -> Logger.info(false, "Image", "> " + k + " : " + String.join(Symbol.COMMA, v)));
-    }
-
-    /**
-     * Processes the response from an HTTP WADO-RS request.
-     *
-     * @param connection The active HttpURLConnection.
-     * @param uid        The UID associated with the request.
-     * @throws Exception if an error occurs.
-     */
-    private void processWadoResp(HttpURLConnection connection, String uid) throws Exception {
-        int respCode = connection.getResponseCode();
-        logIncoming(respCode, connection.getResponseMessage(), connection.getHeaderFields());
-        if (respCode != 200 && respCode != 206)
-            return;
-
-        unpack(connection.getInputStream(), connection.getContentType(), uid);
-    }
-
-    /**
-     * Processes the response from an HTTPS WADO-RS request.
-     *
-     * @param connection The active HttpsURLConnection.
-     * @param uid        The UID associated with the request.
-     * @throws Exception if an error occurs.
-     */
-    private void processWadoHttpsResp(HttpsURLConnection connection, String uid) throws Exception {
-        int respCode = connection.getResponseCode();
-        logIncoming(respCode, connection.getResponseMessage(), connection.getHeaderFields());
-        if (respCode != 200 && respCode != 206)
-            return;
-
-        unpack(connection.getInputStream(), connection.getContentType(), uid);
-    }
-
-    /**
-     * Logs the incoming HTTP response headers.
-     *
-     * @param respCode     The HTTP response code.
-     * @param respMsg      The HTTP response message.
-     * @param headerFields The map of response headers.
-     */
-    private void logIncoming(int respCode, String respMsg, Map<String, List<String>> headerFields) {
-        Logger.info(false, "Image", "< HTTP/1.1 Response: " + respCode + Symbol.SPACE + respMsg);
-        for (Map.Entry<String, List<String>> header : headerFields.entrySet())
-            if (header.getKey() != null)
-                Logger.info(
-                        false,
-                        "Image",
-                        "< " + header.getKey() + " : " + String.join(Symbol.SEMICOLON, header.getValue()));
     }
 
     /**
@@ -395,6 +364,76 @@ public class WadoRS {
     }
 
     /**
+     * Initiates a WADO-RS request for a given URL.
+     *
+     * @param url The WADO-RS URL.
+     * @throws Exception if an error occurs during the request.
+     */
+    private void wado(String url) throws Exception {
+        final String uid = uidFrom(url);
+        if (!header)
+            url = appendAcceptToURL(url);
+        URL target = UrlKit.parseURL(url);
+        if (url.startsWith(Protocol.HTTPS.name))
+            wadoHttps(target, uid);
+        else
+            wado(target, uid);
+    }
+
+    /**
+     * Performs a WADO-RS request over HTTP.
+     *
+     * @param url The URL of the WADO-RS service.
+     * @param uid A UID extracted from the URL, used for naming the output file.
+     * @throws Exception if an error occurs.
+     */
+    private void wado(URL url, String uid) throws Exception {
+        final HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setDoOutput(true);
+        connection.setDoInput(true);
+        connection.setRequestMethod(Http.Method.GET.value());
+        requestProperties.forEach(connection::setRequestProperty);
+        logOutgoing(url, connection.getRequestProperties());
+        processWadoResp(connection, uid);
+        connection.disconnect();
+    }
+
+    /**
+     * Performs a WADO-RS request over HTTPS.
+     *
+     * @param url The URL of the WADO-RS service.
+     * @param uid A UID extracted from the URL, used for naming the output file.
+     * @throws Exception if an error occurs.
+     */
+    private void wadoHttps(URL url, String uid) throws Exception {
+        final HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
+        connection.setDoOutput(true);
+        connection.setDoInput(true);
+        connection.setRequestMethod(Http.Method.GET.value());
+        requestProperties.forEach(connection::setRequestProperty);
+        if (disableTM)
+            connection.setSSLSocketFactory(sslContext().getSocketFactory());
+        connection.setHostnameVerifier((hostname, session) -> allowAnyHost);
+        logOutgoing(url, connection.getRequestProperties());
+        processWadoHttpsResp(connection, uid);
+        connection.disconnect();
+    }
+
+    /**
+     * Writes the content of an InputStream to a file.
+     *
+     * @param in       The input stream to read from.
+     * @param fileName The name of the file to write to.
+     * @throws IOException if an I/O error occurs.
+     */
+    private static void write(InputStream in, String fileName) throws IOException {
+        Path path = outDir != null ? Files.createDirectories(Paths.get(outDir)).resolve(fileName) : Paths.get(fileName);
+        try (OutputStream out = Files.newOutputStream(path)) {
+            IoKit.copy(in, out);
+        }
+    }
+
+    /**
      * Writes a single-part response to a file.
      *
      * @param uid The UID for the filename.
@@ -406,45 +445,6 @@ public class WadoRS {
         String fileName = fileName(1, uid, ext);
         Logger.info(false, "Image", "Extract {} to {}", ext, fileName);
         write(is, fileName);
-    }
-
-    /**
-     * Extracts a file extension from a content type string.
-     *
-     * @param partContentType The content type string.
-     * @return The derived file extension.
-     */
-    private String partExtension(String partContentType) {
-        String contentType = partContentType.split(Symbol.SEMICOLON)[0].replaceAll("[-+/]", Symbol.UNDERLINE);
-        return contentType.substring(contentType.lastIndexOf(Symbol.UNDERLINE) + 1);
-    }
-
-    /**
-     * Extracts the boundary string from a multipart content type header.
-     *
-     * @param contentType The full Content-Type header value.
-     * @return The boundary string, or {@code null} if not found.
-     */
-    private String boundary(String contentType) {
-        String[] respContentTypeParams = contentType.split(Symbol.SEMICOLON);
-        for (String respContentTypeParam : respContentTypeParams)
-            if (respContentTypeParam.trim().startsWith("boundary" + Symbol.EQUAL))
-                return respContentTypeParam.substring(respContentTypeParam.indexOf(Symbol.EQUAL) + 1)
-                        .replace(Symbol.DOUBLE_QUOTES, Normal.EMPTY);
-
-        return null;
-    }
-
-    /**
-     * Generates a filename for a response part.
-     *
-     * @param partNumber The part number.
-     * @param uid        The base UID for the filename.
-     * @param ext        The file extension.
-     * @return The generated filename.
-     */
-    private String fileName(int partNumber, String uid, String ext) {
-        return uid + Symbol.MINUS + String.format("%03d", partNumber) + Symbol.DOT + ext;
     }
 
 }

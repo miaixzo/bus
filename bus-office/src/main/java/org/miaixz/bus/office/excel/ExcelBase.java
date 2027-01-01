@@ -87,125 +87,14 @@ public class ExcelBase<T extends ExcelBase<T, C>, C extends ExcelConfig> impleme
     }
 
     /**
-     * Gets the Excel configuration.
-     *
-     * @return The Excel configuration.
+     * Closes the workbook. If a target file is set, the workbook will be flushed to it before closing.
      */
-    public C getConfig() {
-        return this.config;
-    }
-
-    /**
-     * Sets the Excel configuration.
-     *
-     * @param config The Excel configuration.
-     * @return This {@code ExcelBase} instance, for chaining.
-     */
-    public T setConfig(final C config) {
-        this.config = config;
-        return (T) this;
-    }
-
-    /**
-     * Gets the underlying {@link Workbook}.
-     *
-     * @return The {@link Workbook} instance.
-     */
-    public Workbook getWorkbook() {
-        return this.workbook;
-    }
-
-    /**
-     * Returns the number of sheets in the workbook.
-     *
-     * @return The total number of sheets.
-     */
-    public int getSheetCount() {
-        return this.workbook.getNumberOfSheets();
-    }
-
-    /**
-     * Gets all sheets in this workbook.
-     *
-     * @return A list of {@link Sheet} objects.
-     */
-    public List<Sheet> getSheets() {
-        final int totalSheet = getSheetCount();
-        final List<Sheet> result = new ArrayList<>(totalSheet);
-        for (int i = 0; i < totalSheet; i++) {
-            result.add(this.workbook.getSheetAt(i));
-        }
-        return result;
-    }
-
-    /**
-     * Gets the names of all sheets in this workbook.
-     *
-     * @return A list of sheet names.
-     */
-    public List<String> getSheetNames() {
-        final int totalSheet = workbook.getNumberOfSheets();
-        final List<String> result = new ArrayList<>(totalSheet);
-        for (int i = 0; i < totalSheet; i++) {
-            result.add(this.workbook.getSheetAt(i).getSheetName());
-        }
-        return result;
-    }
-
-    /**
-     * Gets the current active {@link Sheet}.
-     *
-     * @return The current {@link Sheet}.
-     */
-    public Sheet getSheet() {
-        return this.sheet;
-    }
-
-    /**
-     * Sets the sheet to read from or write to. If the given sheet does not exist, it will be created. In reading, this
-     * method is used to switch the sheet to read from. In writing, this method is used to create or switch sheets.
-     *
-     * @param sheetName The name of the sheet.
-     * @return This {@code ExcelBase} instance, for chaining.
-     */
-    public T setSheet(final String sheetName) {
-        return setSheet(SheetKit.getOrCreateSheet(this.workbook, sheetName));
-    }
-
-    /**
-     * Sets the sheet to read from or write to. If the given sheet index does not exist, it will be created (with a
-     * default name). In reading, this method is used to switch the sheet to read from. In writing, this method is used
-     * to create or switch sheets.
-     *
-     * @param sheetIndex The index of the sheet, starting from 0.
-     * @return This {@code ExcelBase} instance, for chaining.
-     */
-    public T setSheet(final int sheetIndex) {
-        return setSheet(SheetKit.getOrCreateSheet(this.workbook, sheetIndex));
-    }
-
-    /**
-     * Sets the custom {@link Sheet}.
-     *
-     * @param sheet The custom {@link Sheet} instance, which can be created using
-     *              {@link SheetKit#getOrCreateSheet(Workbook, String)}.
-     * @return This {@code ExcelBase} instance, for chaining.
-     */
-    public T setSheet(final Sheet sheet) {
-        this.sheet = sheet;
-        return (T) this;
-    }
-
-    /**
-     * Renames the current active sheet.
-     *
-     * @param newName The new name for the sheet.
-     * @return This {@code ExcelBase} instance, for chaining.
-     * @see Workbook#setSheetName(int, String)
-     */
-    public T renameSheet(final String newName) {
-        this.workbook.setSheetName(this.workbook.getSheetIndex(this.sheet), newName);
-        return (T) this;
+    @Override
+    public void close() {
+        IoKit.closeQuietly(this.workbook);
+        this.sheet = null;
+        this.workbook = null;
+        this.isClosed = true;
     }
 
     /**
@@ -230,128 +119,6 @@ public class ExcelBase<T extends ExcelBase<T, C>, C extends ExcelConfig> impleme
             this.sheet = sheet;
         }
         return (T) this;
-    }
-
-    /**
-     * Gets the cell at the specified coordinates. Returns {@code null} if the cell does not exist.
-     *
-     * @param locationRef The cell address identifier, e.g., A11, B5.
-     * @return The {@link Cell} at the specified location, or {@code null} if not found.
-     */
-    public Cell getCell(final String locationRef) {
-        final CellReference cellReference = new CellReference(locationRef);
-        return getCell(cellReference.getCol(), cellReference.getRow());
-    }
-
-    /**
-     * Gets the cell at the specified coordinates. Returns {@code null} if the cell does not exist.
-     *
-     * @param x X-coordinate (column index), starting from 0.
-     * @param y Y-coordinate (row index), starting from 0.
-     * @return The {@link Cell} at the specified coordinates, or {@code null} if not found.
-     */
-    public Cell getCell(final int x, final int y) {
-        return getCell(x, y, false);
-    }
-
-    /**
-     * Gets or creates the cell at the specified coordinates.
-     *
-     * @param locationRef The cell address identifier, e.g., A11, B5.
-     * @return The {@link Cell} at the specified location.
-     */
-    public Cell getOrCreateCell(final String locationRef) {
-        final CellReference cellReference = new CellReference(locationRef);
-        return getOrCreateCell(cellReference.getCol(), cellReference.getRow());
-    }
-
-    /**
-     * Gets or creates the cell at the specified coordinates.
-     *
-     * @param x X-coordinate (column index), starting from 0.
-     * @param y Y-coordinate (row index), starting from 0.
-     * @return The {@link Cell} at the specified coordinates.
-     */
-    public Cell getOrCreateCell(final int x, final int y) {
-        return getCell(x, y, true);
-    }
-
-    /**
-     * Gets the cell at the specified coordinates. If {@code isCreateIfNotExist} is {@code false}, returns {@code null}
-     * if the cell does not exist.
-     *
-     * @param locationRef        The cell address identifier, e.g., A11, B5.
-     * @param isCreateIfNotExist {@code true} to create the cell if it does not exist, {@code false} otherwise.
-     * @return The {@link Cell} at the specified location.
-     */
-    public Cell getCell(final String locationRef, final boolean isCreateIfNotExist) {
-        final CellReference cellReference = new CellReference(locationRef);
-        return getCell(cellReference.getCol(), cellReference.getRow(), isCreateIfNotExist);
-    }
-
-    /**
-     * Gets the cell at the specified coordinates. If {@code isCreateIfNotExist} is {@code false}, returns {@code null}
-     * if the cell does not exist.
-     *
-     * @param x                  X-coordinate (column index), starting from 0.
-     * @param y                  Y-coordinate (row index), starting from 0.
-     * @param isCreateIfNotExist {@code true} to create the cell if it does not exist, {@code false} otherwise.
-     * @return The {@link Cell} at the specified coordinates.
-     */
-    public Cell getCell(final int x, final int y, final boolean isCreateIfNotExist) {
-        return CellKit.getCell(this.sheet, x, y, isCreateIfNotExist);
-    }
-
-    /**
-     * Gets or creates a row at the specified index.
-     *
-     * @param y Y-coordinate (row index), starting from 0.
-     * @return The {@link Row} at the specified index.
-     */
-    public Row getOrCreateRow(final int y) {
-        return RowKit.getOrCreateRow(this.sheet, y);
-    }
-
-    /**
-     * Gets the total number of rows in the current sheet. The calculation method is: {@code last row index + 1}.
-     *
-     * @return The total number of rows.
-     */
-    public int getRowCount() {
-        return this.sheet.getLastRowNum() + 1;
-    }
-
-    /**
-     * Gets the number of physical rows (rows with content) in the current sheet. The calculation method is:
-     * {@code last row index - first row index + 1}.
-     *
-     * @return The number of physical rows.
-     */
-    public int getPhysicalRowCount() {
-        return this.sheet.getPhysicalNumberOfRows();
-    }
-
-    /**
-     * Gets or creates the cell style for the specified cell. After obtaining the style, its content can be set.
-     *
-     * @param locationRef The cell address identifier, e.g., A11, B5.
-     * @return The {@link CellStyle} for the specified cell.
-     */
-    public CellStyle getOrCreateCellStyle(final String locationRef) {
-        final CellReference cellReference = new CellReference(locationRef);
-        return getOrCreateCellStyle(cellReference.getCol(), cellReference.getRow());
-    }
-
-    /**
-     * Gets or creates the cell style for the specified cell. After obtaining the style, its content can be set.
-     *
-     * @param x X-coordinate (column index), starting from 0.
-     * @param y Y-coordinate (row index), starting from 0.
-     * @return The {@link CellStyle} for the specified cell.
-     */
-    public CellStyle getOrCreateCellStyle(final int x, final int y) {
-        final CellStyle cellStyle = getOrCreateCell(x, y).getCellStyle();
-        return StyleKit.isNullOrDefaultStyle(this.workbook, cellStyle) ? createCellStyle(x, y) : cellStyle;
     }
 
     /**
@@ -387,44 +154,6 @@ public class ExcelBase<T extends ExcelBase<T, C>, C extends ExcelConfig> impleme
      */
     public CellStyle createCellStyle() {
         return StyleKit.createCellStyle(this.workbook);
-    }
-
-    /**
-     * Gets or creates the row style for a specific row. After obtaining the style, its content can be set. Note that
-     * setting the background color via row style might be overwritten after setting cell values; individual cell styles
-     * should be set for that.
-     *
-     * @param y Y-coordinate (row index), starting from 0.
-     * @return The {@link CellStyle} for the specified row.
-     */
-    public CellStyle getOrCreateRowStyle(final int y) {
-        final CellStyle rowStyle = getOrCreateRow(y).getRowStyle();
-        return StyleKit.isNullOrDefaultStyle(this.workbook, rowStyle) ? createRowStyle(y) : rowStyle;
-    }
-
-    /**
-     * Creates a new row style for a specific row. After obtaining the style, its content can be set.
-     *
-     * @param y Y-coordinate (row index), starting from 0.
-     * @return The newly created {@link CellStyle} for the specified row.
-     */
-    public CellStyle createRowStyle(final int y) {
-        final CellStyle rowStyle = this.workbook.createCellStyle();
-        getOrCreateRow(y).setRowStyle(rowStyle);
-        return rowStyle;
-    }
-
-    /**
-     * Gets or creates the column style for a specific column. After obtaining the style, its content can be set. Note
-     * that setting the background color via column style might be overwritten after setting cell values; individual
-     * cell styles should be set for that.
-     *
-     * @param x X-coordinate (column index), starting from 0.
-     * @return The {@link CellStyle} for the specified column.
-     */
-    public CellStyle getOrCreateColumnStyle(final int x) {
-        final CellStyle columnStyle = this.sheet.getColumnStyle(x);
-        return StyleKit.isNullOrDefaultStyle(this.workbook, columnStyle) ? createColumnStyle(x) : columnStyle;
     }
 
     /**
@@ -475,6 +204,66 @@ public class ExcelBase<T extends ExcelBase<T, C>, C extends ExcelConfig> impleme
     }
 
     /**
+     * Creates a new row style for a specific row. After obtaining the style, its content can be set.
+     *
+     * @param y Y-coordinate (row index), starting from 0.
+     * @return The newly created {@link CellStyle} for the specified row.
+     */
+    public CellStyle createRowStyle(final int y) {
+        final CellStyle rowStyle = this.workbook.createCellStyle();
+        getOrCreateRow(y).setRowStyle(rowStyle);
+        return rowStyle;
+    }
+
+    /**
+     * Gets the cell at the specified coordinates. Returns {@code null} if the cell does not exist.
+     *
+     * @param locationRef The cell address identifier, e.g., A11, B5.
+     * @return The {@link Cell} at the specified location, or {@code null} if not found.
+     */
+    public Cell getCell(final String locationRef) {
+        final CellReference cellReference = new CellReference(locationRef);
+        return getCell(cellReference.getCol(), cellReference.getRow());
+    }
+
+    /**
+     * Gets the cell at the specified coordinates. Returns {@code null} if the cell does not exist.
+     *
+     * @param x X-coordinate (column index), starting from 0.
+     * @param y Y-coordinate (row index), starting from 0.
+     * @return The {@link Cell} at the specified coordinates, or {@code null} if not found.
+     */
+    public Cell getCell(final int x, final int y) {
+        return getCell(x, y, false);
+    }
+
+    /**
+     * Gets the cell at the specified coordinates. If {@code isCreateIfNotExist} is {@code false}, returns {@code null}
+     * if the cell does not exist.
+     *
+     * @param locationRef        The cell address identifier, e.g., A11, B5.
+     * @param isCreateIfNotExist {@code true} to create the cell if it does not exist, {@code false} otherwise.
+     * @return The {@link Cell} at the specified location.
+     */
+    public Cell getCell(final String locationRef, final boolean isCreateIfNotExist) {
+        final CellReference cellReference = new CellReference(locationRef);
+        return getCell(cellReference.getCol(), cellReference.getRow(), isCreateIfNotExist);
+    }
+
+    /**
+     * Gets the cell at the specified coordinates. If {@code isCreateIfNotExist} is {@code false}, returns {@code null}
+     * if the cell does not exist.
+     *
+     * @param x                  X-coordinate (column index), starting from 0.
+     * @param y                  Y-coordinate (row index), starting from 0.
+     * @param isCreateIfNotExist {@code true} to create the cell if it does not exist, {@code false} otherwise.
+     * @return The {@link Cell} at the specified coordinates.
+     */
+    public Cell getCell(final int x, final int y, final boolean isCreateIfNotExist) {
+        return CellKit.getCell(this.sheet, x, y, isCreateIfNotExist);
+    }
+
+    /**
      * Gets the total number of columns in the first row. The calculation method is: {@code last column index + 1}.
      *
      * @return The total number of columns.
@@ -499,12 +288,12 @@ public class ExcelBase<T extends ExcelBase<T, C>, C extends ExcelConfig> impleme
     }
 
     /**
-     * Checks if the Excel file is in XLSX format (Excel 2007+ format).
+     * Gets the Excel configuration.
      *
-     * @return {@code true} if it is an XLSX format Excel file, {@code false} otherwise.
+     * @return The Excel configuration.
      */
-    public boolean isXlsx() {
-        return this.sheet instanceof XSSFSheet || this.sheet instanceof SXSSFSheet;
+    public C getConfig() {
+        return this.config;
     }
 
     /**
@@ -521,14 +310,225 @@ public class ExcelBase<T extends ExcelBase<T, C>, C extends ExcelConfig> impleme
     }
 
     /**
-     * Closes the workbook. If a target file is set, the workbook will be flushed to it before closing.
+     * Gets or creates the cell at the specified coordinates.
+     *
+     * @param locationRef The cell address identifier, e.g., A11, B5.
+     * @return The {@link Cell} at the specified location.
      */
-    @Override
-    public void close() {
-        IoKit.closeQuietly(this.workbook);
-        this.sheet = null;
-        this.workbook = null;
-        this.isClosed = true;
+    public Cell getOrCreateCell(final String locationRef) {
+        final CellReference cellReference = new CellReference(locationRef);
+        return getOrCreateCell(cellReference.getCol(), cellReference.getRow());
+    }
+
+    /**
+     * Gets or creates the cell at the specified coordinates.
+     *
+     * @param x X-coordinate (column index), starting from 0.
+     * @param y Y-coordinate (row index), starting from 0.
+     * @return The {@link Cell} at the specified coordinates.
+     */
+    public Cell getOrCreateCell(final int x, final int y) {
+        return getCell(x, y, true);
+    }
+
+    /**
+     * Gets or creates the cell style for the specified cell. After obtaining the style, its content can be set.
+     *
+     * @param locationRef The cell address identifier, e.g., A11, B5.
+     * @return The {@link CellStyle} for the specified cell.
+     */
+    public CellStyle getOrCreateCellStyle(final String locationRef) {
+        final CellReference cellReference = new CellReference(locationRef);
+        return getOrCreateCellStyle(cellReference.getCol(), cellReference.getRow());
+    }
+
+    /**
+     * Gets or creates the cell style for the specified cell. After obtaining the style, its content can be set.
+     *
+     * @param x X-coordinate (column index), starting from 0.
+     * @param y Y-coordinate (row index), starting from 0.
+     * @return The {@link CellStyle} for the specified cell.
+     */
+    public CellStyle getOrCreateCellStyle(final int x, final int y) {
+        final CellStyle cellStyle = getOrCreateCell(x, y).getCellStyle();
+        return StyleKit.isNullOrDefaultStyle(this.workbook, cellStyle) ? createCellStyle(x, y) : cellStyle;
+    }
+
+    /**
+     * Gets or creates the column style for a specific column. After obtaining the style, its content can be set. Note
+     * that setting the background color via column style might be overwritten after setting cell values; individual
+     * cell styles should be set for that.
+     *
+     * @param x X-coordinate (column index), starting from 0.
+     * @return The {@link CellStyle} for the specified column.
+     */
+    public CellStyle getOrCreateColumnStyle(final int x) {
+        final CellStyle columnStyle = this.sheet.getColumnStyle(x);
+        return StyleKit.isNullOrDefaultStyle(this.workbook, columnStyle) ? createColumnStyle(x) : columnStyle;
+    }
+
+    /**
+     * Gets or creates a row at the specified index.
+     *
+     * @param y Y-coordinate (row index), starting from 0.
+     * @return The {@link Row} at the specified index.
+     */
+    public Row getOrCreateRow(final int y) {
+        return RowKit.getOrCreateRow(this.sheet, y);
+    }
+
+    /**
+     * Gets or creates the row style for a specific row. After obtaining the style, its content can be set. Note that
+     * setting the background color via row style might be overwritten after setting cell values; individual cell styles
+     * should be set for that.
+     *
+     * @param y Y-coordinate (row index), starting from 0.
+     * @return The {@link CellStyle} for the specified row.
+     */
+    public CellStyle getOrCreateRowStyle(final int y) {
+        final CellStyle rowStyle = getOrCreateRow(y).getRowStyle();
+        return StyleKit.isNullOrDefaultStyle(this.workbook, rowStyle) ? createRowStyle(y) : rowStyle;
+    }
+
+    /**
+     * Gets the number of physical rows (rows with content) in the current sheet. The calculation method is:
+     * {@code last row index - first row index + 1}.
+     *
+     * @return The number of physical rows.
+     */
+    public int getPhysicalRowCount() {
+        return this.sheet.getPhysicalNumberOfRows();
+    }
+
+    /**
+     * Gets the total number of rows in the current sheet. The calculation method is: {@code last row index + 1}.
+     *
+     * @return The total number of rows.
+     */
+    public int getRowCount() {
+        return this.sheet.getLastRowNum() + 1;
+    }
+
+    /**
+     * Gets the current active {@link Sheet}.
+     *
+     * @return The current {@link Sheet}.
+     */
+    public Sheet getSheet() {
+        return this.sheet;
+    }
+
+    /**
+     * Returns the number of sheets in the workbook.
+     *
+     * @return The total number of sheets.
+     */
+    public int getSheetCount() {
+        return this.workbook.getNumberOfSheets();
+    }
+
+    /**
+     * Gets the names of all sheets in this workbook.
+     *
+     * @return A list of sheet names.
+     */
+    public List<String> getSheetNames() {
+        final int totalSheet = workbook.getNumberOfSheets();
+        final List<String> result = new ArrayList<>(totalSheet);
+        for (int i = 0; i < totalSheet; i++) {
+            result.add(this.workbook.getSheetAt(i).getSheetName());
+        }
+        return result;
+    }
+
+    /**
+     * Gets all sheets in this workbook.
+     *
+     * @return A list of {@link Sheet} objects.
+     */
+    public List<Sheet> getSheets() {
+        final int totalSheet = getSheetCount();
+        final List<Sheet> result = new ArrayList<>(totalSheet);
+        for (int i = 0; i < totalSheet; i++) {
+            result.add(this.workbook.getSheetAt(i));
+        }
+        return result;
+    }
+
+    /**
+     * Gets the underlying {@link Workbook}.
+     *
+     * @return The {@link Workbook} instance.
+     */
+    public Workbook getWorkbook() {
+        return this.workbook;
+    }
+
+    /**
+     * Checks if the Excel file is in XLSX format (Excel 2007+ format).
+     *
+     * @return {@code true} if it is an XLSX format Excel file, {@code false} otherwise.
+     */
+    public boolean isXlsx() {
+        return this.sheet instanceof XSSFSheet || this.sheet instanceof SXSSFSheet;
+    }
+
+    /**
+     * Renames the current active sheet.
+     *
+     * @param newName The new name for the sheet.
+     * @return This {@code ExcelBase} instance, for chaining.
+     * @see Workbook#setSheetName(int, String)
+     */
+    public T renameSheet(final String newName) {
+        this.workbook.setSheetName(this.workbook.getSheetIndex(this.sheet), newName);
+        return (T) this;
+    }
+
+    /**
+     * Sets the Excel configuration.
+     *
+     * @param config The Excel configuration.
+     * @return This {@code ExcelBase} instance, for chaining.
+     */
+    public T setConfig(final C config) {
+        this.config = config;
+        return (T) this;
+    }
+
+    /**
+     * Sets the sheet to read from or write to. If the given sheet does not exist, it will be created. In reading, this
+     * method is used to switch the sheet to read from. In writing, this method is used to create or switch sheets.
+     *
+     * @param sheetName The name of the sheet.
+     * @return This {@code ExcelBase} instance, for chaining.
+     */
+    public T setSheet(final String sheetName) {
+        return setSheet(SheetKit.getOrCreateSheet(this.workbook, sheetName));
+    }
+
+    /**
+     * Sets the sheet to read from or write to. If the given sheet index does not exist, it will be created (with a
+     * default name). In reading, this method is used to switch the sheet to read from. In writing, this method is used
+     * to create or switch sheets.
+     *
+     * @param sheetIndex The index of the sheet, starting from 0.
+     * @return This {@code ExcelBase} instance, for chaining.
+     */
+    public T setSheet(final int sheetIndex) {
+        return setSheet(SheetKit.getOrCreateSheet(this.workbook, sheetIndex));
+    }
+
+    /**
+     * Sets the custom {@link Sheet}.
+     *
+     * @param sheet The custom {@link Sheet} instance, which can be created using
+     *              {@link SheetKit#getOrCreateSheet(Workbook, String)}.
+     * @return This {@code ExcelBase} instance, for chaining.
+     */
+    public T setSheet(final Sheet sheet) {
+        this.sheet = sheet;
+        return (T) this;
     }
 
     /**

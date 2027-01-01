@@ -20,39 +20,87 @@
 package org.miaixz.bus.vortex;
 
 import java.io.IOException;
+import java.lang.reflect.Type;
 import java.net.ConnectException;
-import java.net.SocketTimeoutException;
+import java.net.NoRouteToHostException;
 import java.net.URI;
 import java.time.Duration;
-import java.util.Objects;
-import java.util.concurrent.*;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.reactive.JdkClientHttpConnector;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.web.reactive.function.BodyInserters;
+import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
 import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
+import org.springframework.web.reactive.socket.WebSocketSession;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.server.ServerWebExchange;
 
-import org.miaixz.bus.core.cache.provider.LRUCache;
+import org.miaixz.bus.auth.source.protocol.oauth2.GrantType;
+import org.miaixz.bus.auth.source.protocol.oauth2.OAuth2.Parameters;
+import org.miaixz.bus.auth.source.protocol.oauth2.TokenExchangeGrant;
+import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.bean.copier.ValueProvider;
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.ConsumerX;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.convert.Convert;
+import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.Http.Auth;
+import org.miaixz.bus.core.net.Http.Header;
+import org.miaixz.bus.core.net.Http.Status;
+import org.miaixz.bus.core.net.Protocol;
+import org.miaixz.bus.core.text.NamingCase;
+import org.miaixz.bus.core.xyz.ExceptionKit;
+import org.miaixz.bus.core.xyz.RecordKit;
+import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.cortex.Assets;
-import org.miaixz.bus.errors.*;
+import org.miaixz.bus.errors.ErrorBoundary;
+import org.miaixz.bus.errors.ErrorContext;
+import org.miaixz.bus.errors.FailureFacts;
 import org.miaixz.bus.errors.recovery.RecoveryCoordinator;
 import org.miaixz.bus.errors.recovery.RecoveryPlan;
-import org.miaixz.bus.extra.mq.*;
+import org.miaixz.bus.extra.json.JsonKit;
+import org.miaixz.bus.extra.json.JsonValue;
+import org.miaixz.bus.fabric.Context;
+import org.miaixz.bus.fabric.Fabric;
+import org.miaixz.bus.fabric.protocol.http.HttpResponse;
+import org.miaixz.bus.fabric.protocol.http.HttpX;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.vortex.magic.Performance;
+import org.miaixz.bus.vortex.routing.grpc.GrpcExecutor;
+import org.miaixz.bus.vortex.routing.mq.MqExecutor;
+import org.miaixz.bus.vortex.routing.ws.WsExecutor;
 
+import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelOption;
+import io.netty.handler.codec.http.HttpHeaders;
+import reactor.core.CorePublisher;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.netty.ByteBufFlux;
 import reactor.netty.http.client.HttpClient;
+import reactor.netty.http.client.HttpClientResponse;
 import reactor.netty.http.client.PrematureCloseException;
 import reactor.netty.resources.ConnectionProvider;
 import reactor.netty.resources.LoopResources;
 import reactor.util.retry.Retry;
 
 /**
- * Provides outbound HTTP, gRPC gateway and message broker resources for Vortex routes.
+ * Owns the shared outbound transports and credential handling for Vortex.
  *
  * @author Kimi Liu
  */
@@ -66,21 +114,67 @@ public class Egress {
     }
 
     /**
-     * Returns the deepest cause in one exception chain.
+     * Binds route metadata to a typed protocol configuration. Property spelling follows the same camel-case conversion
+     * for hyphenated, underscored and camel-case names.
      *
-     * @param error source error
-     * @return deepest cause, or the source error when no nested cause exists
+     * @param metadata configured route JSON
+     * @param type     protocol configuration record
+     * @param <T>      configuration type
+     * @return bound configuration, or null if no configuration was specified
+     * @throws IllegalArgumentException if the metadata is not an object or its properties normalize to duplicate names
      */
-    public static Throwable rootCause(Throwable error) {
-        if (error == null) {
+    public static <T extends Record> T configuration(String metadata, Class<T> type) {
+        if (StringKit.isBlank(metadata)) {
             return null;
         }
-        Throwable current = error;
-        int depth = 0;
-        while (current.getCause() != null && current.getCause() != current && depth++ < 64) {
-            current = current.getCause();
+        JsonValue document = JsonKit.readValue(metadata.getBytes(Charset.UTF_8), 64, true);
+        if (!(document instanceof JsonValue.ObjectValue options)) {
+            throw new IllegalArgumentException("Route metadata must be a JSON object");
         }
-        return current;
+        return configuration(options, type);
+    }
+
+    /**
+     * Binds a decoded object to an outbound configuration record with normalized property names.
+     *
+     * @param options decoded route metadata
+     * @param type    protocol configuration record
+     * @param <T>     configuration type
+     * @return bound configuration
+     * @throws IllegalArgumentException if multiple properties normalize to the same name
+     */
+    public static <T extends Record> T configuration(JsonValue.ObjectValue options, Class<T> type) {
+        Map<String, JsonValue> members = members(options);
+        return type.cast(RecordKit.newInstance(type, new ValueProvider<>() {
+
+            /**
+             * Checks whether the configuration supplied a member for the record component.
+             *
+             * @param key normalized name of the record component
+             * @return whether the member is present
+             */
+            @Override
+            public boolean containsKey(String key) {
+                return members.containsKey(key);
+            }
+
+            /**
+             * Reads a record property and converts it to the component type when needed.
+             *
+             * @param key    normalized name of the record component
+             * @param target record component type
+             * @return the converted value, the original JSON value for a JSON component, or {@code null} if absent
+             */
+            @Override
+            public Object value(String key, Type target) {
+                JsonValue value = members.get(key);
+                if (value == null || target == JsonValue.class) {
+                    return value;
+                }
+                return Convert.convert(target, properties(value));
+            }
+
+        }));
     }
 
     /**
@@ -97,70 +191,410 @@ public class Egress {
     }
 
     /**
+     * Normalizes the property names of one object while preserving its JSON values.
+     *
+     * @param object decoded configuration object
+     * @return normalized configuration members
+     */
+    private static Map<String, JsonValue> members(JsonValue.ObjectValue object) {
+        Map<String, JsonValue> result = new LinkedHashMap<>();
+        object.values().forEach((key, member) -> {
+            String name = NamingCase.toCamelCase(key.replace(Symbol.C_MINUS, Symbol.C_UNDERLINE));
+            if (result.putIfAbsent(name, member) != null) {
+                throw new IllegalArgumentException("Duplicate configuration property " + name);
+            }
+        });
+        return result;
+    }
+
+    /**
+     * Normalizes configuration property names before binding and rejects ambiguous declarations.
+     *
+     * @param value parsed configuration value
+     * @return Java value with consistently named properties
+     */
+    private static Object properties(JsonValue value) {
+        if (value instanceof JsonValue.ObjectValue object) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            members(object).forEach((name, member) -> result.put(name, properties(member)));
+            return result;
+        }
+        if (value instanceof JsonValue.ArrayValue array) {
+            return array.values().stream().map(Egress::properties).toList();
+        }
+        return JsonKit.toJavaValue(value);
+    }
+
+    /**
+     * Creates the shared Reactor Netty HTTP client from the gateway runtime resources.
+     *
+     * @return client using the configured connection pool and event loops
+     */
+    private static HttpClient reactorClient() {
+        return HttpClient.create(Holder.connectionProvider()).runOn(Holder.loopResources(), false)
+                .option(ChannelOption.ALLOCATOR, Holder.allocator());
+    }
+
+    /**
+     * Ensures a configured credential recipient is an absolute HTTP endpoint without embedded credentials.
+     *
+     * @param target configured provider or token endpoint
+     */
+    private static void validateHttpTarget(URI target) {
+        String scheme = target.getScheme();
+        if (!(Protocol.HTTP.toString().equalsIgnoreCase(scheme) || Protocol.HTTPS.toString().equalsIgnoreCase(scheme))
+                || target.getHost() == null || target.getUserInfo() != null || target.getFragment() != null) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Status.BAD_GATEWAY));
+        }
+    }
+
+    /**
+     * Selects standard credentials for protocols that opt in to relaying the caller's Bearer token.
+     */
+    public enum Authorization {
+
+        /**
+         * Retains delivery without a caller credential.
+         */
+        NONE,
+
+        /**
+         * Uses the configured provider credential.
+         */
+        PROVIDER,
+
+        /**
+         * Relays the caller's original Bearer value to the selected upstream.
+         */
+        RELAY,
+
+        /**
+         * Uses an OAuth 2.0 token exchange for the selected recipient.
+         */
+        EXCHANGE;
+
+        /**
+         * Allowed syntax for a single RFC 6750 Bearer credential.
+         */
+        private static final Pattern BEARER = Pattern.compile("(?i:Bearer) +[A-Za-z0-9._~+/-]+=*");
+
+        /**
+         * Maximum accepted lifetime in seconds of a token placed on a queue.
+         */
+        private static final int MAX_QUEUE_TOKEN_LIFETIME = 300;
+
+        /**
+         * Exchanges the qualified Bearer token for a short-lived token scoped to the configured consumer.
+         *
+         * @param headers        qualified inbound headers
+         * @param exchange       configured OAuth token endpoint and registered client
+         * @param timeoutSeconds route deadline
+         * @return Bearer credential to place in the native message header
+         */
+        public static Mono<String> exchange(
+                org.springframework.http.HttpHeaders headers,
+                TokenExchange exchange,
+                long timeoutSeconds) {
+            String subject = Auth.bearerToken(Map.of(Header.AUTHORIZATION, relay(headers)));
+            URI endpoint = URI.create(exchange.tokenEndpoint());
+
+            validateHttpTarget(endpoint);
+            var form = BodyInserters.fromFormData(Parameters.GRANT_TYPE, GrantType.TOKEN_EXCHANGE.value())
+                    .with(Parameters.SUBJECT_TOKEN, subject)
+                    .with(Parameters.SUBJECT_TOKEN_TYPE, TokenExchangeGrant.ACCESS_TOKEN_TYPE)
+                    .with(Parameters.REQUESTED_TOKEN_TYPE, TokenExchangeGrant.ACCESS_TOKEN_TYPE)
+                    .with(Parameters.AUDIENCE, exchange.audience()).with(Parameters.CLIENT_ID, exchange.clientId());
+            if (exchange.clientSecret() != null) {
+                form.with(Parameters.CLIENT_SECRET, exchange.clientSecret());
+            }
+
+            return Http
+                    .guard(
+                            Http.requestOnce(HttpMethod.POST, endpoint)
+                                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                                    .accept(MediaType.APPLICATION_JSON).body(form)
+                                    .exchangeToMono(
+                                            response -> response.statusCode().is2xxSuccessful()
+                                                    ? response.bodyToMono(byte[].class)
+                                                            .map(body -> exchanged(body, subject))
+                                                    : Mono.error(
+                                                            new ResponseStatusException(
+                                                                    HttpStatusCode.valueOf(Status.BAD_GATEWAY))))
+                                    .switchIfEmpty(
+                                            Mono.error(
+                                                    new ResponseStatusException(
+                                                            HttpStatusCode.valueOf(Status.BAD_GATEWAY)))),
+                            timeoutSeconds)
+                    .onErrorMap(
+                            error -> new ResponseStatusException(
+                                    error instanceof TimeoutException ? HttpStatusCode.valueOf(Status.GATEWAY_TIMEOUT)
+                                            : HttpStatusCode.valueOf(Status.BAD_GATEWAY)));
+        }
+
+        /**
+         * Parses the explicitly supported authorization mode for a configured protocol.
+         *
+         * @param mode      configured authorization mode
+         * @param fallback  mode for existing routes with no explicit setting
+         * @param supported modes supported by this protocol
+         * @return outbound credential policy
+         */
+        public static Authorization read(String mode, Authorization fallback, Set<Authorization> supported) {
+            if (mode == null) {
+                return fallback;
+            }
+            for (Authorization candidate : supported) {
+                if (candidate.name().equalsIgnoreCase(mode)) {
+                    return candidate;
+                }
+            }
+            throw new IllegalArgumentException("Unsupported outbound authorization mode");
+        }
+
+        /**
+         * Reads the exact Bearer value from the qualified request. Multiple values are ambiguous and are rejected.
+         *
+         * @param headers qualified inbound headers
+         * @return standard Authorization value for the configured upstream
+         */
+        public static String relay(org.springframework.http.HttpHeaders headers) {
+            List<String> values = headers.getOrEmpty(Header.AUTHORIZATION);
+            if (values.size() != 1 || !BEARER.matcher(values.getFirst()).matches()) {
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Status.UNAUTHORIZED));
+            }
+            return values.getFirst();
+        }
+
+        /**
+         * Validates the exchange response before any message is submitted to the broker.
+         *
+         * @param body    token response bytes
+         * @param subject original caller token
+         * @return validated short-lived Bearer value
+         */
+        private static String exchanged(byte[] body, String subject) {
+            if (JsonKit.readValue(body, 64, true) instanceof JsonValue.ObjectValue token) {
+                String accessToken = required(token, Parameters.ACCESS_TOKEN);
+                String value = Auth.BEARER_PREFIX + accessToken;
+                if (!accessToken.equals(subject) && Auth.BEARER.equalsIgnoreCase(required(token, Parameters.TOKEN_TYPE))
+                        && TokenExchangeGrant.ACCESS_TOKEN_TYPE.equals(required(token, Parameters.ISSUED_TOKEN_TYPE))
+                        && token.values().get(Parameters.EXPIRES_IN) instanceof JsonValue.NumberValue expires
+                        && expires.value().intValueExact() > 0
+                        && expires.value().intValueExact() <= MAX_QUEUE_TOKEN_LIFETIME
+                        && BEARER.matcher(value).matches()) {
+                    return value;
+                }
+            }
+            throw new ResponseStatusException(HttpStatusCode.valueOf(Status.BAD_GATEWAY));
+        }
+
+        /**
+         * Reads a required OAuth option without coercing JSON values.
+         *
+         * @param options typed JSON metadata
+         * @param name    standard field name
+         * @return configured string value
+         */
+        private static String required(JsonValue.ObjectValue options, String name) {
+            if (options.values().get(name) instanceof JsonValue.StringValue value
+                    && StringKit.isNotBlank(value.value())) {
+                return value.value();
+            }
+            throw new IllegalArgumentException("Missing or invalid OAuth field " + name);
+        }
+
+        /**
+         * OAuth client registration used to exchange the caller credential for a consumer token.
+         *
+         * @param tokenEndpoint trusted token endpoint
+         * @param audience      configured recipient
+         * @param clientId      registered OAuth client
+         * @param clientSecret  optional registered client credential
+         */
+        public record TokenExchange(String tokenEndpoint, String audience, String clientId, String clientSecret) {
+
+            /**
+             * Requires the token endpoint, recipient and client to be explicitly configured.
+             *
+             * @param tokenEndpoint trusted OAuth token endpoint
+             * @param audience      configured token recipient
+             * @param clientId      registered OAuth client identifier
+             * @param clientSecret  optional registered client credential
+             * @throws IllegalArgumentException if the endpoint, audience, or client identifier is blank
+             */
+            public TokenExchange {
+                if (StringKit.isBlank(tokenEndpoint) || StringKit.isBlank(audience) || StringKit.isBlank(clientId)) {
+                    throw new IllegalArgumentException("Incomplete token exchange configuration");
+                }
+            }
+
+            /**
+             * Describes the configured recipient without recording any credential.
+             *
+             * @return recipient identifier
+             */
+            @Override
+            public String toString() {
+                return audience;
+            }
+
+        }
+
+    }
+
+    /**
+     * Upgrades both connections and relays WebSocket frames between them.
+     */
+    public static final class Ws {
+
+        /**
+         * Keeps transport setup on the shared gateway resources.
+         */
+        private Ws() {
+            // No initialization required.
+        }
+
+        /**
+         * Opens the configured upstream before upgrading the downstream connection. Each hop generates its own
+         * handshake headers and the downstream receives the protocol accepted by the upstream.
+         *
+         * @param exchange qualified inbound exchange
+         * @param context  qualified routing context
+         * @param endpoint selected upstream endpoint
+         * @param opened   downstream session registration
+         * @param closed   downstream session removal
+         * @return completion of the upgraded connection
+         */
+        public static Mono<Void> proxy(
+                ServerWebExchange exchange,
+                org.miaixz.bus.vortex.Context context,
+                URI endpoint,
+                ConsumerX<WebSocketSession> opened,
+                ConsumerX<String> closed) {
+            return WsExecutor.proxy(exchange, context, endpoint, opened, closed, reactorClient());
+        }
+
+    }
+
+    /**
      * Creates outbound requests using the shared HTTP client and connection pool from {@link Holder}.
      */
     public static final class Http {
 
         /**
-         * Utility entry point for the shared HTTP client.
+         * Prevents instantiation of the static outbound HTTP API.
          */
         private Http() {
             // No initialization required.
         }
 
         /**
-         * Releases initialized HTTP resources in the order coordinated by the gateway lifecycle.
+         * Opens the provider request with its configured API key or an explicitly permitted caller credential. Caller
+         * credentials use a single-send client that cannot follow redirects.
          *
-         * @param lifecycle error reporting context for gateway shutdown
+         * @param target        actual configured provider endpoint
+         * @param apiKey        configured provider key
+         * @param authorization selected caller credential, or null for provider-key authentication
+         * @return provider request with a single Authorization header
          */
-        static void close(ErrorContext lifecycle) {
-            try {
-                ConnectionProvider provider = Holder.getConnectionProviderIfPresent();
-                if (provider != null) {
-                    provider.dispose();
-                    Logger.info(false, "Vortex", "Runtime HTTP connection pool closed");
-                }
-            } catch (Exception error) {
-                ErrorBoundary.diagnose(lifecycle, "connection-pool-close", error, null);
+        public static WebClient.RequestBodySpec authorizedRequest(URI target, String apiKey, String authorization) {
+            if (authorization != null) {
+                validateHttpTarget(target);
+                return requestOnce(HttpMethod.POST, target).header(Header.AUTHORIZATION, authorization);
             }
-
-            try {
-                LoopResources loops = Holder.getLoopResourcesIfPresent();
-                if (loops != null) {
-                    loops.disposeLater().block(Duration.ofSeconds(5));
-                    Logger.info(false, "Vortex", "Runtime HTTP event loops closed");
-                }
-            } catch (Exception error) {
-                ErrorBoundary.diagnose(lifecycle, "event-loops-close", error, null);
+            if (StringKit.isBlank(apiKey)) {
+                throw new ResponseStatusException(HttpStatusCode.valueOf(Status.UNAUTHORIZED));
             }
+            return request(HttpMethod.POST, target).header(Header.AUTHORIZATION, Auth.BEARER_PREFIX + apiKey);
         }
 
         /**
-         * Creates a downstream request spec from the shared outbound {@link WebClient}.
-         * <p>
-         * The returned spec is still configured by the caller for headers, body insertion and response handling. This
-         * keeps protocol-specific proxy behavior in the executor while centralizing the underlying HTTP client
-         * resources here.
+         * Creates the signed gateway client's HTTP transport. Redirects are disabled to keep signed requests on the
+         * configured endpoint, and the response buffering limit is applied to the client's codecs.
          *
-         * @param method The downstream HTTP method.
-         * @param uri    The downstream URI.
-         * @return The request body spec for the outbound HTTP exchange.
+         * @param gateway          target base URI
+         * @param maxResponseBytes maximum buffered response size
+         * @param filter           request filter for signing and target validation
+         * @return gateway HTTP client
          */
-        public static WebClient.RequestBodySpec request(HttpMethod method, URI uri) {
-            return client().method(method).uri(uri);
+        public static WebClient client(URI gateway, int maxResponseBytes, ExchangeFilterFunction filter) {
+            var transport = java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(Normal._5))
+                    .followRedirects(java.net.http.HttpClient.Redirect.NEVER).build();
+            return WebClient.builder().baseUrl(gateway.toASCIIString())
+                    .clientConnector(new JdkClientHttpConnector(transport))
+                    .codecs(codecs -> codecs.defaultCodecs().maxInMemorySize(maxResponseBytes)).filter(filter).build();
         }
 
         /**
-         * Returns the shared outbound {@link WebClient}.
-         * <p>
-         * This method is exposed for framework-level integration points that need direct WebClient access. Changes
-         * applied to the shared client construction, such as global filters or codecs, apply to all consumers of this
-         * facade.
+         * Executes a direct HTTP request using an already owned Fabric context.
          *
-         * @return The shared WebClient.
+         * @param transport HTTP transport that is available during early startup
+         * @param configure function that completes the request builder before execution
+         * @return response that the caller must close after consumption
          */
-        public static WebClient webClient() {
-            return client();
+        public static HttpResponse direct(Context transport, FunctionX<HttpX.Builder, HttpX.Builder> configure) {
+            return configure.apply(Fabric.http(transport)).execute();
+        }
+
+        /**
+         * Applies a response deadline without replaying a single-send request.
+         *
+         * @param mono           outbound publisher
+         * @param timeoutSeconds timeout in seconds, or nonpositive for no deadline
+         * @param <T>            response type
+         * @return timeout-guarded publisher
+         */
+        public static <T> Mono<T> guard(Mono<T> mono, long timeoutSeconds) {
+            return timeoutSeconds > 0 ? mono.timeout(Duration.ofSeconds(timeoutSeconds)) : mono;
+        }
+
+        /**
+         * Applies timeout and retry protection to one outbound request.
+         *
+         * @param mono           outbound publisher
+         * @param timeoutSeconds timeout in seconds; values below or equal to zero disable timeout
+         * @param retries        max retry attempts; values below or equal to zero disable retry
+         * @param scene          logical outbound scene
+         * @param method         outbound HTTP method
+         * @param uri            outbound URI
+         * @param <T>            response type
+         * @return guarded publisher
+         */
+        public static <T> Mono<T> guard(
+                Mono<T> mono,
+                long timeoutSeconds,
+                int retries,
+                String scene,
+                String method,
+                URI uri) {
+            int effectiveRetries = Math.max(retries, 0);
+            Mono<T> guarded = guard(mono, timeoutSeconds);
+            if (effectiveRetries <= 0) {
+                return guarded;
+            }
+            return guarded.retryWhen(retrySpec(effectiveRetries, scene, method, uri));
+        }
+
+        /**
+         * Copies sanitized request headers and applies values deliberately changed by the gateway. Equal values retain
+         * the complete list from the original header.
+         *
+         * @param incoming  qualified inbound headers
+         * @param qualified request headers normalized and enriched by the gateway
+         * @param outgoing  outbound HTTP headers
+         */
+        public static void headers(
+                org.springframework.http.HttpHeaders incoming,
+                Map<String, String> qualified,
+                org.springframework.http.HttpHeaders outgoing) {
+            outgoing.addAll(incoming);
+            outgoing.remove(Auth.SERVICE_TOKEN_HEADER);
+            qualified.forEach((name, value) -> {
+                if (StringKit.isNotBlank(name) && value != null && !value.equals(outgoing.getFirst(name))) {
+                    outgoing.set(name, value);
+                }
+            });
+            outgoing.headerNames().stream().filter(Args::isPrivateHeader).toList().forEach(outgoing::remove);
         }
 
         /**
@@ -182,60 +616,76 @@ public class Egress {
          * @return {@code true} when the cause chain represents a transient outbound failure
          */
         public static boolean isRetryable(Throwable error) {
-            Throwable current = error;
-            int depth = 0;
-            while (current != null && depth++ < 64) {
-                if (current instanceof TimeoutException || current instanceof SocketTimeoutException
-                        || current instanceof ConnectException || current instanceof PrematureCloseException
-                        || current instanceof IOException) {
-                    return true;
-                }
-                current = current.getCause();
-            }
-            return false;
+            return ExceptionKit.getThrowableList(error).stream().anyMatch(
+                    cause -> cause instanceof TimeoutException || cause instanceof PrematureCloseException
+                            || cause instanceof IOException);
         }
 
         /**
-         * Builds a shared retry policy for outbound requests.
+         * Reports whether an outbound method is eligible for replay before response headers arrive.
          *
-         * @param retries max retry attempts; values below or equal to zero disable retry
-         * @param scene   logical outbound scene
-         * @param method  outbound HTTP method
-         * @param uri     outbound URI retained in the public retry API
-         * @return retry specification
+         * @param method HTTP method name
+         * @return whether an attempt can safely be replayed before response headers arrive
          */
-        public static Retry retrySpec(int retries, String scene, String method, URI uri) {
-            boolean replayable = RecoveryCoordinator
-                    .canReplay(isRetrySafe(method), true, RecoveryPlan.Delivery.REPLAY_SAFE);
-            int maxRetries = replayable ? Math.min(Math.max(retries, 0), Holder.get().getMaxRetries()) : 0;
-            if (maxRetries <= 0) {
-                return Retry.max(0).filter(error -> false);
-            }
-            return Retry.from(signals -> {
-                var plan = new RecoveryPlan("vortex-egress", maxRetries, Duration.ofNanos(Long.MAX_VALUE));
-                var coordinator = new RecoveryCoordinator(plan);
-                var operation = ErrorBoundary.standard().open();
-                var context = new ErrorContext("vortex-egress", scene == null ? "retry" : scene,
-                        ErrorContext.Phase.LOCAL);
-                var facts = new FailureFacts(FailureFacts.Source.LOCAL,
-                        ErrorEngine.descriptor(ErrorType.DEPENDENCY_UNAVAILABLE), 0);
-                return Retry.backoff(maxRetries, Duration.ofMillis(Holder.outboundRetryBackoffMillis()))
-                        .maxBackoff(Duration.ofMillis(Holder.outboundRetryMaxBackoffMillis()))
-                        .filter(
-                                error -> isRetryable(error) && coordinator
-                                        .tryRetry(plan.owner(), true, true, RecoveryPlan.Delivery.REPLAY_SAFE, false))
-                        .doBeforeRetry(retrySignal -> {
-                            Throwable failure = retrySignal.failure();
-                            var decision = operation.decide(context, facts, failure);
-                            operation.observe(
-                                    context,
-                                    decision,
-                                    false,
-                                    failure,
-                                    null,
-                                    "retry-" + (retrySignal.totalRetries() + 1) + "-of-" + maxRetries);
-                        }).onRetryExhaustedThrow((retryBackoffSpec, retrySignal) -> retrySignal.failure())
-                        .generateCompanion(signals);
+        public static boolean isRetrySafe(String method) {
+            return HttpMethod.GET.matches(method) || HttpMethod.HEAD.matches(method)
+                    || HttpMethod.OPTIONS.matches(method);
+        }
+
+        /**
+         * Recognizes only failures to establish a direct connection. The caller must separately check that request
+         * preparation has not begun. Resets, early closes and timeouts are ambiguous.
+         *
+         * @param failure transport error for one attempt
+         * @return whether the connector failed before opening the socket
+         */
+        public static boolean refused(Throwable failure) {
+            if (!(failure instanceof WebClientRequestException))
+                return false;
+            Throwable cause = ExceptionKit.getRootCause(failure);
+            return (cause instanceof ConnectException && !(cause instanceof io.netty.channel.ConnectTimeoutException))
+                    || cause instanceof NoRouteToHostException;
+        }
+
+        /**
+         * Creates a downstream request spec from the shared outbound {@link WebClient}.
+         * <p>
+         * The returned spec is still configured by the caller for headers, body insertion and response handling. This
+         * keeps protocol-specific proxy behavior in the executor while centralizing the underlying HTTP client
+         * resources here.
+         *
+         * @param method The downstream HTTP method.
+         * @param uri    The downstream URI.
+         * @return The request body spec for the outbound HTTP exchange.
+         */
+        public static WebClient.RequestBodySpec request(HttpMethod method, URI uri) {
+            return client().method(method).uri(uri);
+        }
+
+        /**
+         * Creates a request that the shared HTTP transport will never automatically replay or redirect.
+         *
+         * @param method downstream HTTP method
+         * @param uri    final downstream URI
+         * @return request that callers must also exclude from response retries
+         */
+        public static WebClient.RequestBodySpec requestOnce(HttpMethod method, URI uri) {
+            return ClientHolder.get().once().method(method).uri(uri);
+        }
+
+        /**
+         * Marks the first request preparation on the actual connection. Both candidates share the same gate. Once
+         * claimed, even a failure in a header callback must not trigger a second send.
+         *
+         * @param method   downstream HTTP method
+         * @param uri      candidate destination
+         * @param prepared one gate per logical operation
+         * @return single-send request with the preparation guard installed
+         */
+        public static WebClient.RequestBodySpec requestOnce(HttpMethod method, URI uri, AtomicBoolean prepared) {
+            return requestOnce(method, uri).httpRequest(request -> {
+                if (!prepared.compareAndSet(false, true))
+                    throw new IllegalStateException("Request already prepared");
             });
         }
 
@@ -267,41 +717,78 @@ public class Egress {
         }
 
         /**
-         * Reports whether an outbound method is eligible for replay before response headers arrive.
+         * Builds a shared retry policy for outbound requests.
          *
-         * @param method HTTP method name
-         * @return whether an attempt can safely be replayed before response headers arrive
+         * @param retries max retry attempts; values below or equal to zero disable retry
+         * @param scene   logical outbound scene
+         * @param method  outbound HTTP method
+         * @param uri     outbound URI retained in the public retry API
+         * @return retry specification
          */
-        public static boolean isRetrySafe(String method) {
-            return HttpMethod.GET.matches(method) || HttpMethod.HEAD.matches(method)
-                    || HttpMethod.OPTIONS.matches(method);
+        public static Retry retrySpec(int retries, String scene, String method, URI uri) {
+            boolean replayable = RecoveryCoordinator
+                    .canReplay(isRetrySafe(method), true, RecoveryPlan.Delivery.REPLAY_SAFE);
+            int maxRetries = replayable ? Math.min(Math.max(retries, 0), Holder.get().getMaxRetries()) : 0;
+            if (maxRetries <= 0) {
+                return Retry.max(0).filter(error -> false);
+            }
+            FunctionX<Flux<Retry.RetrySignal>, Flux<Long>> companion = signals -> {
+                var plan = new RecoveryPlan("vortex-egress", maxRetries, Duration.ofNanos(Long.MAX_VALUE));
+                var coordinator = new RecoveryCoordinator(plan);
+                var operation = ErrorBoundary.standard().open();
+                var context = new ErrorContext("vortex-egress", scene == null ? "retry" : scene,
+                        ErrorContext.Phase.LOCAL);
+                var facts = new FailureFacts(FailureFacts.Source.LOCAL,
+                        Errors.Entry.of(Errors.Type.DEPENDENCY_UNAVAILABLE), 0);
+                return Retry.backoff(maxRetries, Duration.ofMillis(Holder.outboundRetryBackoffMillis()))
+                        .maxBackoff(Duration.ofMillis(Holder.outboundRetryMaxBackoffMillis()))
+                        .filter(
+                                error -> isRetryable(error) && coordinator
+                                        .tryRetry(plan.owner(), true, true, RecoveryPlan.Delivery.REPLAY_SAFE, false))
+                        .doBeforeRetry(retrySignal -> {
+                            Throwable failure = retrySignal.failure();
+                            var decision = operation.decide(context, facts, failure);
+                            operation.observe(
+                                    context,
+                                    decision,
+                                    false,
+                                    failure,
+                                    null,
+                                    "retry-" + (retrySignal.totalRetries() + 1) + "-of-" + maxRetries);
+                        }).onRetryExhaustedThrow((retryBackoffSpec, retrySignal) -> retrySignal.failure())
+                        .generateCompanion(signals);
+            };
+            return Retry.from(companion);
         }
 
         /**
-         * Applies timeout and retry protection to one outbound request.
+         * Releases initialized HTTP resources in the order coordinated by the gateway lifecycle.
          *
-         * @param mono           outbound publisher
-         * @param timeoutSeconds timeout in seconds; values below or equal to zero disable timeout
-         * @param retries        max retry attempts; values below or equal to zero disable retry
-         * @param scene          logical outbound scene
-         * @param method         outbound HTTP method
-         * @param uri            outbound URI
-         * @param <T>            response type
-         * @return guarded publisher
+         * @param lifecycle error reporting context for gateway shutdown
          */
-        public static <T> Mono<T> guard(
-                Mono<T> mono,
-                long timeoutSeconds,
-                int retries,
-                String scene,
-                String method,
-                URI uri) {
-            int effectiveRetries = Math.max(retries, 0);
-            Mono<T> guarded = timeoutSeconds > 0 ? mono.timeout(Duration.ofSeconds(timeoutSeconds)) : mono;
-            if (effectiveRetries <= 0) {
-                return guarded;
+        static void close(ErrorContext lifecycle) {
+            synchronized (ClientHolder.class) {
+                ClientHolder.clients = null;
             }
-            return guarded.retryWhen(retrySpec(effectiveRetries, scene, method, uri));
+            try {
+                ConnectionProvider provider = Holder.getConnectionProviderIfPresent();
+                if (provider != null) {
+                    provider.dispose();
+                    Logger.info(false, "Vortex", "Runtime HTTP connection pool closed");
+                }
+            } catch (Exception error) {
+                ErrorBoundary.diagnose(lifecycle, "connection-pool-close", error, null);
+            }
+
+            try {
+                LoopResources loops = Holder.getLoopResourcesIfPresent();
+                if (loops != null) {
+                    loops.disposeLater().block(Duration.ofSeconds(5));
+                    Logger.info(false, "Vortex", "Runtime HTTP event loops closed");
+                }
+            } catch (Exception error) {
+                ErrorBoundary.diagnose(lifecycle, "event-loops-close", error, null);
+            }
         }
 
         /**
@@ -310,28 +797,28 @@ public class Egress {
          * @return The shared outbound WebClient.
          */
         private static WebClient client() {
-            return ClientHolder.get();
+            return ClientHolder.get().standard();
         }
 
         /**
-         * Creates the shared WebClient facade backed by Reactor Netty.
+         * Creates both outbound WebClient facades backed by Reactor Netty.
          * <p>
          * The {@link HttpClient} is created from the existing Vortex connection provider so current connection pool
-         * performance settings continue to apply. The {@link ExchangeStrategies} instance keeps the previous codec
-         * memory limit while moving the configuration out of individual executors.
+         * performance settings apply to both facades. Single-send requests also disable connection-reset replay.
          *
-         * @return The newly created outbound WebClient.
+         * @return clients sharing the connection pool, event loops, and codec limits
          */
-        private static WebClient create() {
-            HttpClient httpClient = HttpClient.create(Holder.connectionProvider()).runOn(Holder.loopResources(), false)
-                    .option(ChannelOption.ALLOCATOR, Holder.allocator());
+        private static Clients create() {
+            HttpClient httpClient = reactorClient();
             ExchangeStrategies strategies = ExchangeStrategies.builder()
                     .codecs(
                             configurer -> configurer.defaultCodecs()
                                     .maxInMemorySize(Math.toIntExact(Holder.get().getMaxBufferedResponseSize())))
                     .build();
-            WebClient webClient = WebClient.builder().clientConnector(new ReactorClientHttpConnector(httpClient))
-                    .exchangeStrategies(strategies).build();
+            var builder = WebClient.builder().exchangeStrategies(strategies);
+            WebClient standard = builder.clientConnector(new ReactorClientHttpConnector(httpClient)).build();
+            HttpClient singleSend = httpClient.disableRetry(true).followRedirect(false);
+            WebClient once = builder.clientConnector(new ReactorClientHttpConnector(singleSend)).build();
 
             Logger.info(
                     true,
@@ -339,7 +826,16 @@ public class Egress {
                     "Outbound HTTP client initialized: implementation={}, transport={}",
                     "reactor-netty",
                     "nio");
-            return webClient;
+            return new Clients(standard, once);
+        }
+
+        /**
+         * Holds the two outbound facades with their respective transport replay settings.
+         *
+         * @param standard ordinary proxy client
+         * @param once     client for requests that require a single send
+         */
+        private record Clients(WebClient standard, WebClient once) {
         }
 
         /**
@@ -348,15 +844,13 @@ public class Egress {
          * The holder uses double-checked locking so the connection provider is not touched during class loading. This
          * avoids creating HTTP resources before {@link Holder#of(Performance)} has applied the runtime performance
          * configuration.
-         *
-         * @author Kimi Liu
          */
         private static final class ClientHolder {
 
             /**
-             * Shared outbound WebClient, initialized on the first outbound proxy request.
+             * Shared outbound WebClients, initialized on the first outbound proxy request.
              */
-            private static volatile WebClient client;
+            private static volatile Clients clients;
 
             /**
              * Keeps the shared outbound HTTP client inside its holder.
@@ -366,18 +860,18 @@ public class Egress {
             }
 
             /**
-             * Returns the shared client, creating it once when first requested.
+             * Returns the shared clients, creating them together when first requested.
              *
-             * @return The shared outbound WebClient.
+             * @return shared outbound WebClients
              */
-            private static WebClient get() {
-                WebClient current = client;
+            private static Clients get() {
+                Clients current = clients;
                 if (current == null) {
                     synchronized (ClientHolder.class) {
-                        current = client;
+                        current = clients;
                         if (current == null) {
                             current = create();
-                            client = current;
+                            clients = current;
                         }
                     }
                 }
@@ -390,7 +884,7 @@ public class Egress {
              * @return {@code true} if resources are already initialized.
              */
             private static boolean initialized() {
-                return client != null;
+                return clients != null;
             }
 
         }
@@ -398,26 +892,44 @@ public class Egress {
     }
 
     /**
-     * Builds JSON requests to a gRPC gateway using the shared outbound HTTP client.
+     * Owns the outbound HTTP/2 clients and connection pool used by native gRPC. Cleartext targets use h2c and HTTPS
+     * targets negotiate HTTP/2 with TLS. Each exchange opens one stream without automatic replay.
      */
     public static final class Grpc {
 
         /**
-         * Utility entry point for gRPC gateway requests.
+         * Keeps the gRPC transport on the shared static entry points.
          */
         private Grpc() {
             // No initialization required.
         }
 
         /**
-         * Creates the HTTP POST used to invoke a gRPC gateway method.
+         * Opens one upstream HTTP/2 stream using the client for the endpoint scheme. The relay handles the upstream
+         * response while the stream is open, including any trailers after the DATA frames.
          *
-         * @param uri     gateway method URI
-         * @param payload serialized JSON request
-         * @return outbound request with its JSON body
+         * @param <T>      element type returned by the response relay
+         * @param endpoint authorized upstream origin and exact RPC path
+         * @param timeout  maximum interval between network reads from the upstream response
+         * @param headers  callback that supplies approved outbound metadata
+         * @param body     stream of outbound gRPC DATA buffers
+         * @param relay    handler for upstream response headers, body and trailers
+         * @return results produced by the response relay
          */
-        public static WebClient.RequestHeadersSpec<?> request(URI uri, String payload) {
-            return Http.request(HttpMethod.POST, uri).contentType(MediaType.APPLICATION_JSON).bodyValue(payload);
+        public static <T> Flux<T> exchange(
+                URI endpoint,
+                Duration timeout,
+                ConsumerX<HttpHeaders> headers,
+                CorePublisher<ByteBuf> body,
+                BiFunctionX<HttpClientResponse, ByteBufFlux, ? extends CorePublisher<T>> relay) {
+            return GrpcExecutor.Transport.exchange(endpoint, timeout, headers, body, relay);
+        }
+
+        /**
+         * Releases the protocol pool during gateway shutdown.
+         */
+        static void close() {
+            GrpcExecutor.Transport.close();
         }
 
     }
@@ -425,196 +937,13 @@ public class Egress {
     /**
      * Owns message broker producers and the worker pool used for blocking sends.
      */
-    public static final class Mq implements AutoCloseable {
+    public static final class Mq extends MqExecutor.Transport {
 
         /**
-         * Reports producer cleanup failures without interrupting release of other producers.
-         */
-        private static final ComponentFailure FAILURES = new ComponentFailure("vortex", "mq-cleanup");
-
-        /**
-         * Broker resources cached by address, also used as the lock protecting their active sends.
-         */
-        private final LRUCache<String, CachedProducer> producerCache;
-
-        /**
-         * Worker pool that drains accepted sends before closing the producer cache.
-         */
-        private final ThreadPoolExecutor workers;
-
-        /**
-         * Creates the bounded producer cache and the dedicated sending pool.
+         * Creates the outbound message transport managed by the gateway.
          */
         public Mq() {
-            this.producerCache = new LRUCache<>(Holder.getMaxProducerCacheSize(), 0);
-            this.producerCache.setListener((key, entry) -> {
-                entry.evicted = true;
-                if (entry.activeSends == 0) {
-                    closeEntry(entry);
-                }
-            });
-
-            int processors = Runtime.getRuntime().availableProcessors();
-            this.workers = new ThreadPoolExecutor(processors * 2, processors * 4, 60L, TimeUnit.SECONDS,
-                    new LinkedBlockingQueue<>(1000), task -> {
-                        Thread thread = new Thread(task, "vortex-mq-producer-pool");
-                        thread.setDaemon(true);
-                        thread.setPriority(Thread.NORM_PRIORITY);
-                        return thread;
-                    }, new ThreadPoolExecutor.AbortPolicy()) {
-
-                /**
-                 * Closes the cache after all admitted sends have finished.
-                 */
-                @Override
-                protected void terminated() {
-                    synchronized (producerCache) {
-                        producerCache.clear();
-                    }
-                    Logger.info(false, "Vortex", "MQ resources stopped: protocol=mq");
-                }
-
-            };
-        }
-
-        /**
-         * Sends a message using a cached producer on the MQ worker pool.
-         *
-         * @param brokerUrl broker address and port
-         * @param message   message to send
-         * @return completion after the producer accepts the message
-         */
-        public Mono<Void> send(String brokerUrl, Message message) {
-            return Mono.create(sink -> {
-                try {
-                    workers.execute(() -> {
-                        try {
-                            sendMessage(brokerUrl, message);
-                            sink.success();
-                        } catch (Throwable error) {
-                            sink.error(error);
-                        }
-                    });
-                } catch (RejectedExecutionException error) {
-                    sink.error(error);
-                }
-            });
-        }
-
-        /**
-         * Pins the producer until the blocking send finishes so cache eviction can defer closing it.
-         *
-         * @param brokerUrl broker address and port
-         * @param message   message to send
-         */
-        private void sendMessage(String brokerUrl, Message message) {
-            CachedProducer entry;
-            synchronized (producerCache) {
-                entry = producerCache.get(brokerUrl, true, 0, () -> {
-                    Logger.info(true, "Vortex", "Creating MQ producer: brokerUrlChars={}", brokerUrl.length());
-                    MQProvider provider = MQFactory.createEngine(MQConfig.of(brokerUrl));
-                    try {
-                        return new CachedProducer(provider, Objects.requireNonNull(provider.getProducer()));
-                    } catch (RuntimeException | Error error) {
-                        if (provider instanceof AutoCloseable resource) {
-                            closeResource(resource);
-                        }
-                        throw error;
-                    }
-                });
-                entry.activeSends++;
-            }
-            try {
-                synchronized (entry) {
-                    entry.producer.send(message);
-                }
-            } finally {
-                boolean close;
-                synchronized (producerCache) {
-                    close = --entry.activeSends == 0 && entry.evicted;
-                }
-                if (close) {
-                    closeEntry(entry);
-                }
-            }
-        }
-
-        /**
-         * Closes the producer and any connections owned by its provider.
-         *
-         * @param entry retired broker resources
-         */
-        private void closeEntry(CachedProducer entry) {
-            closeResource(entry.producer);
-            if (entry.provider instanceof AutoCloseable resource && resource != entry.producer) {
-                closeResource(resource);
-            }
-        }
-
-        /**
-         * Closes one MQ resource and reports cleanup failures.
-         *
-         * @param resource producer or provider
-         */
-        private void closeResource(AutoCloseable resource) {
-            try {
-                resource.close();
-            } catch (Exception error) {
-                FAILURES.failed(ErrorType.IO_FAILURE, error);
-            }
-        }
-
-        /**
-         * Stops accepting sends and waits for the pool to release its producers.
-         */
-        @Override
-        public void close() {
-            workers.shutdown();
-            try {
-                if (!workers.awaitTermination(5, TimeUnit.SECONDS)) {
-                    Logger.warn("MQ workers are still draining accepted sends");
-                }
-            } catch (InterruptedException error) {
-                Thread.currentThread().interrupt();
-            }
-        }
-
-        /**
-         * Holds a producer until all sends using it have finished, including sends pending during eviction.
-         */
-        private static final class CachedProducer {
-
-            /**
-             * Provider that owns the connection used by the producer.
-             */
-            private final MQProvider provider;
-
-            /**
-             * Producer associated with one broker.
-             */
-            private final Producer producer;
-
-            /**
-             * Number of active sends using the producer.
-             */
-            private int activeSends;
-
-            /**
-             * Whether the producer has been removed from the cache.
-             */
-            private boolean evicted;
-
-            /**
-             * Wraps a producer for use in the cache.
-             *
-             * @param provider initialized broker provider
-             * @param producer broker producer
-             */
-            private CachedProducer(MQProvider provider, Producer producer) {
-                this.provider = provider;
-                this.producer = producer;
-            }
-
+            // No initialization required.
         }
 
     }

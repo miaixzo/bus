@@ -67,7 +67,7 @@ public class SegmentedInputImageStream extends ImageInputStreamImpl {
     private int curSegment = 0;
 
     /**
-     * Constants for the first segment, last segment values.
+     * Inclusive start and exclusive end of the fragment range for this stream.
      */
     private int firstSegment = 1, lastSegment = Integer.MAX_VALUE;
 
@@ -173,91 +173,72 @@ public class SegmentedInputImageStream extends ImageInputStreamImpl {
     }
 
     /**
-     * Groups a one-{@link BulkData}-per-fragment list into the fragment index where each frame starts. The Basic Offset
-     * Table is used when it covers all frames; otherwise the first code-stream word is used as the frame boundary
-     * marker.
+     * Executes the length operation.
      *
-     * @param fragments the pixel data fragments
-     * @param frames    the frame count
-     * @param stream    the source stream
-     * @return the first fragment index of each frame
-     * @throws IOException if the frame starts cannot be resolved
+     * @return the operation result.
      */
-    public static int[] frameStartFragments(List<Object> fragments, int frames, ImageInputStream stream)
-            throws IOException {
-        int fragmentCount = fragments.size() - 1;
-        int[] starts = new int[frames];
-        if (fragmentCount <= frames) {
-            for (int i = 0; i < frames; i++) {
-                starts[i] = i + 1;
-            }
-            return starts;
+    @Override
+    public long length() {
+        try {
+            long wasPos = this.getStreamPosition();
+            seek(Long.MAX_VALUE);
+            long ret = this.getStreamPosition();
+            seek(wasPos);
+            Logger.debug(false, "Image", "wasPos {} end {}", wasPos, ret);
+            return ret;
+        } catch (IOException e) {
+            Logger.warn(false, "Image", "Caught error determining length:{}", e);
+            Logger.debug(false, "Image", "Stack trace", e);
+            return -1;
         }
-        long start = ((BulkData) fragments.get(1)).offset() - 8;
-        byte[] bot = fragments.get(0) instanceof byte[] ? (byte[]) fragments.get(0) : Normal.EMPTY_BYTE_ARRAY;
-        boolean useBot = bot.length >= frames * 4;
-        int n = 0;
-        int frameStartWord = -1;
-        for (int idx = 1; idx <= fragmentCount && n < frames; idx++) {
-            BulkData frag = (BulkData) fragments.get(idx);
-            boolean frameStart;
-            if (useBot) {
-                frameStart = (frag.offset() - 8 - start) == (ByteKit.bytesToIntLE(bot, n * 4) & 0xFFFFFFFFL);
-            } else {
-                stream.seek(frag.offset());
-                int word = (stream.read() << 8) | stream.read();
-                if (idx == 1) {
-                    frameStartWord = word;
-                    frameStart = true;
-                } else {
-                    frameStart = word == frameStartWord;
-                }
-            }
-            if (frameStart) {
-                starts[n++] = idx;
-            }
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int read() throws IOException {
+        if (!prepareRead())
+            return -1;
+
+        bitOffset = 0;
+        int val = stream.read();
+        if (val != -1) {
+            ++streamPos;
         }
-        if (n != frames) {
-            throw new IOException("Cannot map " + fragmentCount + " pixel data fragments to " + frames
-                    + " frames (found " + n + " frame starts)");
+        return val;
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @param b   the b.
+     * @param off the off.
+     * @param len the len.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int read(byte[] b, int off, int len) throws IOException {
+        if (!prepareRead())
+            return -1;
+
+        bitOffset = 0;
+        int bytesToRead = Math.min(len, (int) (curSegmentEnd - streamPos));
+        int nbytes;
+        if (byteFrag != null) {
+            System.arraycopy(byteFrag, (int) (streamPos - curSegmentEnd + byteFrag.length), b, off, bytesToRead);
+            nbytes = bytesToRead;
+        } else {
+            nbytes = stream.read(b, off, bytesToRead);
         }
-        return starts;
-    }
-
-    /**
-     * Gets the image descriptor.
-     *
-     * @return the image descriptor.
-     */
-    public ImageDescriptor getImageDescriptor() {
-        return imageDescriptor;
-    }
-
-    /**
-     * Sets the image descriptor.
-     *
-     * @param imageDescriptor the image descriptor.
-     */
-    public void setImageDescriptor(ImageDescriptor imageDescriptor) {
-        this.imageDescriptor = imageDescriptor;
-    }
-
-    /**
-     * Gets the backing file.
-     *
-     * @return the backing file, or {@code null} when the fragments are not backed by a file
-     */
-    public File getFile() {
-        return file;
-    }
-
-    /**
-     * Sets the backing file.
-     *
-     * @param file the backing file
-     */
-    public void setFile(File file) {
-        this.file = file;
+        if (nbytes != -1) {
+            streamPos += nbytes;
+        }
+        return nbytes;
     }
 
     /**
@@ -322,37 +303,179 @@ public class SegmentedInputImageStream extends ImageInputStreamImpl {
     }
 
     /**
-     * Updates the bulk data.
+     * Groups a one-{@link BulkData}-per-fragment list into the fragment index where each frame starts. The Basic Offset
+     * Table is used when it covers all frames; otherwise the first code-stream word is used as the frame boundary
+     * marker.
      *
-     * @param endBulk the end bulk.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
+     * @param fragments the pixel data fragments
+     * @param frames    the frame count
+     * @param stream    the source stream
+     * @return the first fragment index of each frame
+     * @throws IOException if the frame starts cannot be resolved
      */
-    BulkData updateBulkData(int endBulk) throws IOException {
-        BulkData last = null;
-        for (int i = 1; i <= endBulk; i++) {
-            BulkData bulk = null;
-            long bulkOffset = -1;
-            int bulkLength = -1;
-            synchronized (fragments) {
-                if (i < fragments.size()) {
-                    bulk = (BulkData) fragments.get(i);
-                    bulkOffset = bulk.offset();
-                    bulkLength = bulk.length();
+    public static int[] frameStartFragments(List<Object> fragments, int frames, ImageInputStream stream)
+            throws IOException {
+        int fragmentCount = fragments.size() - 1;
+        int[] starts = new int[frames];
+        if (fragmentCount <= frames) {
+            for (int i = 0; i < frames; i++) {
+                starts[i] = i + 1;
+            }
+            return starts;
+        }
+        long start = ((BulkData) fragments.get(1)).offset() - 8;
+        byte[] bot = fragments.get(0) instanceof byte[] ? (byte[]) fragments.get(0) : Normal.EMPTY_BYTE_ARRAY;
+        boolean useBot = bot.length >= frames * 4;
+        int n = 0;
+        int frameStartWord = -1;
+        for (int idx = 1; idx <= fragmentCount && n < frames; idx++) {
+            BulkData frag = (BulkData) fragments.get(idx);
+            boolean frameStart;
+            if (useBot) {
+                frameStart = (frag.offset() - 8 - start) == (ByteKit.bytesToIntLE(bot, n * 4) & 0xFFFFFFFFL);
+            } else {
+                stream.seek(frag.offset());
+                int word = (stream.read() << 8) | stream.read();
+                if (idx == 1) {
+                    frameStartWord = word;
+                    frameStart = true;
+                } else {
+                    frameStart = word == frameStartWord;
                 }
             }
-            if (bulkOffset == -1) {
-                long testOffset = last.offset() + (0xFFFFFFFFL & last.length());
-                bulk = readBulkAt(testOffset, i);
-            } else if (bulkLength == -1) {
-                bulk = readBulkAt(bulkOffset - 8, i);
+            if (frameStart) {
+                starts[n++] = idx;
             }
-            if (bulk == null) {
-                return null;
-            }
-            last = bulk;
         }
-        return last;
+        if (n != frames) {
+            throw new IOException("Cannot map " + fragmentCount + " pixel data fragments to " + frames
+                    + " frames (found " + n + " frame starts)");
+        }
+        return starts;
+    }
+
+    /**
+     * Gets the cur segment.
+     *
+     * @return the cur segment.
+     */
+    public int getCurSegment() {
+        return curSegment;
+    }
+
+    /**
+     * Gets the backing file.
+     *
+     * @return the backing file, or {@code null} when the fragments are not backed by a file
+     */
+    public File getFile() {
+        return file;
+    }
+
+    /**
+     * Gets the fragments.
+     *
+     * @return the fragments.
+     */
+    public List<Object> getFragments() {
+        return fragments;
+    }
+
+    /**
+     * Gets the image descriptor.
+     *
+     * @return the image descriptor.
+     */
+    public ImageDescriptor getImageDescriptor() {
+        return imageDescriptor;
+    }
+
+    /**
+     * Gets the last segment.
+     *
+     * @return the last segment.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public Integer getLastSegment() throws IOException {
+        seek(Long.MAX_VALUE);
+        return lastSegment;
+    }
+
+    /**
+     * Gets the last segment end.
+     *
+     * @return the last segment end.
+     */
+    public long getLastSegmentEnd() {
+        synchronized (fragments) {
+            BulkData bulk = (BulkData) fragments.get(fragments.size() - 1);
+            return bulk.getSegmentEnd();
+        }
+    }
+
+    /**
+     * Gets the offset post pixel data.
+     *
+     * @return the offset post pixel data.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public long getOffsetPostPixelData() throws IOException {
+        long ret = getLastSegmentEnd();
+        if (ret != -1) {
+            return ret + 8;
+        }
+        // Support up to 1024 additional fragments of a single image.
+        updateBulkData(fragments.size() + 1025);
+        ret = getLastSegmentEnd();
+        return ret + 8;
+    }
+
+    /**
+     * Gets the stream.
+     *
+     * @return the stream.
+     */
+    public ImageInputStream getStream() {
+        return stream;
+    }
+
+    /**
+     * Sets the backing file.
+     *
+     * @param file the backing file
+     */
+    public void setFile(File file) {
+        this.file = file;
+    }
+
+    /**
+     * Sets the image descriptor.
+     *
+     * @param imageDescriptor the image descriptor.
+     */
+    public void setImageDescriptor(ImageDescriptor imageDescriptor) {
+        this.imageDescriptor = imageDescriptor;
+    }
+
+    /**
+     * Reads all bytes from this input stream and writes the bytes to the given output stream. This method does not
+     * close either stream.
+     *
+     * @param out the output stream, non-null
+     * @return the number of bytes transferred
+     * @throws IOException          if an I/O error occurs when reading or writing
+     * @throws NullPointerException if out is {@code null}
+     */
+    public long transferTo(OutputStream out) throws IOException {
+        Objects.requireNonNull(out, "out");
+        long transferred = 0;
+        byte[] buffer = new byte[DEFAULT_BUFFER_SIZE];
+        int read;
+        while ((read = this.read(buffer, 0, DEFAULT_BUFFER_SIZE)) > 0) {
+            out.write(buffer, 0, read);
+            transferred += read;
+        }
+        return transferred;
     }
 
     /**
@@ -395,22 +518,37 @@ public class SegmentedInputImageStream extends ImageInputStreamImpl {
     }
 
     /**
-     * Executes the read operation.
+     * Updates the bulk data.
      *
+     * @param endBulk the end bulk.
      * @return the operation result.
      * @throws IOException if the operation cannot be completed.
      */
-    @Override
-    public int read() throws IOException {
-        if (!prepareRead())
-            return -1;
-
-        bitOffset = 0;
-        int val = stream.read();
-        if (val != -1) {
-            ++streamPos;
+    BulkData updateBulkData(int endBulk) throws IOException {
+        BulkData last = null;
+        for (int i = 1; i <= endBulk; i++) {
+            BulkData bulk = null;
+            long bulkOffset = -1;
+            int bulkLength = -1;
+            synchronized (fragments) {
+                if (i < fragments.size()) {
+                    bulk = (BulkData) fragments.get(i);
+                    bulkOffset = bulk.offset();
+                    bulkLength = bulk.length();
+                }
+            }
+            if (bulkOffset == -1) {
+                long testOffset = last.offset() + (0xFFFFFFFFL & last.length());
+                bulk = readBulkAt(testOffset, i);
+            } else if (bulkLength == -1) {
+                bulk = readBulkAt(bulkOffset - 8, i);
+            }
+            if (bulk == null) {
+                return null;
+            }
+            last = bulk;
         }
-        return val;
+        return last;
     }
 
     /**
@@ -429,144 +567,6 @@ public class SegmentedInputImageStream extends ImageInputStreamImpl {
         seek(streamPos);
 
         return curSegment >= 0 && curSegment < lastSegment;
-    }
-
-    /**
-     * Executes the read operation.
-     *
-     * @param b   the b.
-     * @param off the off.
-     * @param len the len.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int read(byte[] b, int off, int len) throws IOException {
-        if (!prepareRead())
-            return -1;
-
-        bitOffset = 0;
-        int bytesToRead = Math.min(len, (int) (curSegmentEnd - streamPos));
-        int nbytes;
-        if (byteFrag != null) {
-            System.arraycopy(byteFrag, (int) (streamPos - curSegmentEnd + byteFrag.length), b, off, bytesToRead);
-            nbytes = bytesToRead;
-        } else {
-            nbytes = stream.read(b, off, bytesToRead);
-        }
-        if (nbytes != -1) {
-            streamPos += nbytes;
-        }
-        return nbytes;
-    }
-
-    /**
-     * Gets the last segment end.
-     *
-     * @return the last segment end.
-     */
-    public long getLastSegmentEnd() {
-        synchronized (fragments) {
-            BulkData bulk = (BulkData) fragments.get(fragments.size() - 1);
-            return bulk.getSegmentEnd();
-        }
-    }
-
-    /**
-     * Gets the offset post pixel data.
-     *
-     * @return the offset post pixel data.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public long getOffsetPostPixelData() throws IOException {
-        long ret = getLastSegmentEnd();
-        if (ret != -1) {
-            return ret + 8;
-        }
-        // Support up to 1024 additional fragments of a single image.
-        updateBulkData(fragments.size() + 1025);
-        ret = getLastSegmentEnd();
-        return ret + 8;
-    }
-
-    /**
-     * Reads all bytes from this input stream and writes the bytes to the given output stream. This method does not
-     * close either stream.
-     *
-     * @param out the output stream, non-null
-     * @return the number of bytes transferred
-     * @throws IOException          if an I/O error occurs when reading or writing
-     * @throws NullPointerException if out is {@code null}
-     */
-    public long transferTo(OutputStream out) throws IOException {
-        Objects.requireNonNull(out, "out");
-        long transferred = 0;
-        byte[] buffer = new byte[DEFAULT_BUFFER_SIZE];
-        int read;
-        while ((read = this.read(buffer, 0, DEFAULT_BUFFER_SIZE)) > 0) {
-            out.write(buffer, 0, read);
-            transferred += read;
-        }
-        return transferred;
-    }
-
-    /**
-     * Executes the length operation.
-     *
-     * @return the operation result.
-     */
-    @Override
-    public long length() {
-        try {
-            long wasPos = this.getStreamPosition();
-            seek(Long.MAX_VALUE);
-            long ret = this.getStreamPosition();
-            seek(wasPos);
-            Logger.debug(false, "Image", "wasPos {} end {}", wasPos, ret);
-            return ret;
-        } catch (IOException e) {
-            Logger.warn(false, "Image", "Caught error determining length:{}", e);
-            Logger.debug(false, "Image", "Stack trace", e);
-            return -1;
-        }
-    }
-
-    /**
-     * Gets the stream.
-     *
-     * @return the stream.
-     */
-    public ImageInputStream getStream() {
-        return stream;
-    }
-
-    /**
-     * Gets the cur segment.
-     *
-     * @return the cur segment.
-     */
-    public int getCurSegment() {
-        return curSegment;
-    }
-
-    /**
-     * Gets the fragments.
-     *
-     * @return the fragments.
-     */
-    public List<Object> getFragments() {
-        return fragments;
-    }
-
-    /**
-     * Gets the last segment.
-     *
-     * @return the last segment.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public Integer getLastSegment() throws IOException {
-        seek(Long.MAX_VALUE);
-        return lastSegment;
     }
 
 }

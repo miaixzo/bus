@@ -2,10 +2,16 @@
   {
     "latest": true,
     "metadata-version": "1.41.0",
-    "description": "Temporal Workflow Java SDK",
+    "source-code-url": "https://repo.maven.apache.org/maven2/io/temporal/temporal-serviceclient/$version$/temporal-serviceclient-$version$-sources.jar",
+    "repository-url": "https://github.com/temporalio/sdk-java",
+    "documentation-url": "https://repo.maven.apache.org/maven2/io/temporal/temporal-serviceclient/$version$/temporal-serviceclient-$version$-javadoc.jar",
+    "description": "Temporal service clients and generated gRPC stubs for communication with Temporal servers.",
     "tested-versions": [
       "1.41.0",
       "1.41.1"
+    ],
+    "allowed-packages": [
+      "io.temporal"
     ]
   }
 ]

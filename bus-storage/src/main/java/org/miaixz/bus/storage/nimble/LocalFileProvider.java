@@ -40,7 +40,6 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 import org.miaixz.bus.storage.Builder;
 import org.miaixz.bus.storage.Context;
@@ -70,6 +69,305 @@ public class LocalFileProvider extends AbstractProvider {
 
         Assert.notBlank(this.context.getBucket(), "[bucket] cannot be blank");
         Assert.notBlank(this.context.getRegion(), "[region] cannot be blank");
+    }
+
+    /**
+     * Downloads a file from the default storage bucket.
+     *
+     * @param fileName The name of the file to download.
+     * @return A {@link Message} containing the result of the operation, including the file content as a byte array if
+     *         successful.
+     */
+    @Override
+    public Message<byte[]> download(String fileName) {
+        return download(this.context.getBucket(), fileName);
+    }
+
+    /**
+     * Downloads a file from the specified storage bucket and returns its content as a byte array.
+     * <p>
+     * This method reads the entire file content into memory as a byte array, making it suitable for images, PDFs, DOCX
+     * files, and other binary files. The underlying input stream is automatically closed using try-with-resources to
+     * prevent resource leaks.
+     * </p>
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param fileName The name of the file to download.
+     * @return A {@link Message} containing the result of the operation. If successful, the data field contains the file
+     *         content as a byte array; otherwise, it contains error information.
+     */
+    @Override
+    public Message<byte[]> download(String bucket, String fileName) {
+        try {
+            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+            String objectKey = Builder.buildObjectKey(prefix, Normal.EMPTY, fileName);
+            Path filePath = Paths.get(context.getRegion(), bucket, objectKey);
+
+            if (!Files.exists(filePath)) {
+                throw new IOException("File does not exist: " + filePath);
+            }
+
+            // Read all bytes directly from the file
+            byte[] content = Files.readAllBytes(filePath);
+
+            return Message.<byte[]>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(content).build();
+        } catch (IOException e) {
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage download failed; provider={}, bucket={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<byte[]>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Downloads a file from the default storage bucket and saves it to a local file.
+     *
+     * @param fileName The name of the file to download.
+     * @param file     The target local file to save the downloaded content.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> download(String fileName, File file) {
+        return download(this.context.getBucket(), fileName, file);
+    }
+
+    /**
+     * Downloads a file from the specified storage bucket and saves it directly to a local file.
+     * <p>
+     * This method uses file system copy operations, making it memory-efficient and suitable for large files.
+     * </p>
+     * <p>
+     * <strong>Recommended for:</strong> Large files, videos, archives, or any scenario where you need to persist the
+     * file locally without loading it entirely into memory.
+     * </p>
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param fileName The name of the file to download.
+     * @param file     The target local file to save the downloaded content.
+     * @return A {@link Message} containing the result of the operation. If successful, the file is saved to the
+     *         specified location; otherwise, error information is returned.
+     */
+    @Override
+    public Message<Void> download(String bucket, String fileName, File file) {
+        try {
+            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+            String objectKey = Builder.buildObjectKey(prefix, Normal.EMPTY, fileName);
+            Path sourcePath = Paths.get(context.getRegion(), bucket, objectKey);
+
+            if (!Files.exists(sourcePath)) {
+                throw new IOException("File does not exist: " + sourcePath);
+            }
+
+            Files.copy(sourcePath, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+
+            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .build();
+        } catch (IOException e) {
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage download-to-local failed; provider={}, bucket={}, object={}, targetProvided={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    fileName,
+                    file != null,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Lists files in the default storage bucket.
+     *
+     * @return A {@link Message} containing the result of the operation, including a list of {@link Blob} objects if
+     *         successful.
+     */
+    @Override
+    public Message<List<Blob>> list() {
+        try {
+            Path bucketPath = Paths.get(context.getRegion(), this.context.getBucket());
+            if (!Files.exists(bucketPath)) {
+                throw new IOException("Bucket directory does not exist: " + bucketPath);
+            }
+            return Message.<List<Blob>>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(Files.walk(bucketPath).filter(Files::isRegularFile).map(path -> {
+                        String relativePath = bucketPath.relativize(path).toString();
+                        Map<String, Object> extend = new HashMap<>();
+                        try {
+                            extend.put("lastModified", Files.getLastModifiedTime(path).toInstant());
+                        } catch (IOException e) {
+                            FAILURES.failed(Errors.Type.IO_FAILURE, e);
+                            extend.put("lastModified", null);
+                        }
+                        return Blob.builder().name(relativePath).size(StringKit.toString(path.toFile().length()))
+                                .extend(extend).build();
+                    }).collect(Collectors.toList())).build();
+        } catch (IOException e) {
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage list failed; provider={}, bucket={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    this.context.getBucket(),
+                    e.getMessage(),
+                    e);
+            return Message.<List<Blob>>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Removes a file from the default storage bucket.
+     *
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String fileName) {
+        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket.
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String fileName) {
+        return remove(bucket, Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket and path.
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param path     The storage path where the file is located.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String path, String fileName) {
+        try {
+            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+            String objectKey = Builder.buildObjectKey(prefix, path, fileName);
+            Path filePath = Paths.get(context.getRegion(), bucket, objectKey);
+
+            Files.deleteIfExists(filePath);
+
+            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .build();
+        } catch (IOException e) {
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    path,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Removes a file from the specified storage bucket based on its path.
+     *
+     * @param bucket The name of the storage bucket.
+     * @param path   The target path of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, Path path) {
+        return remove(bucket, path.toString(), Normal.EMPTY);
+    }
+
+    /**
+     * Renames a file in the default storage bucket.
+     *
+     * @param oldName The current name of the file.
+     * @param newName The new name for the file.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> rename(String oldName, String newName) {
+        return rename(this.context.getBucket(), Normal.EMPTY, oldName, newName);
+    }
+
+    /**
+     * Renames a file within a specified path in the default storage bucket.
+     *
+     * @param path    The path where the file is located.
+     * @param oldName The current name of the file.
+     * @param newName The new name for the file.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> rename(String path, String oldName, String newName) {
+        return rename(this.context.getBucket(), path, oldName, newName);
+    }
+
+    /**
+     * Renames a file within the specified bucket and path.
+     *
+     * @param bucket  The name of the storage bucket.
+     * @param path    The path where the file is located.
+     * @param oldName The current name of the file.
+     * @param newName The new name for the file.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> rename(String bucket, String path, String oldName, String newName) {
+        try {
+            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
+            String oldObjectKey = Builder.buildObjectKey(prefix, path, oldName);
+            String newObjectKey = Builder.buildObjectKey(prefix, path, newName);
+            Path oldPath = Paths.get(context.getRegion(), bucket, oldObjectKey);
+            Path newPath = Paths.get(context.getRegion(), bucket, newObjectKey);
+
+            if (!Files.exists(oldPath)) {
+                throw new IOException("Source file does not exist: " + oldPath);
+            }
+
+            Files.createDirectories(newPath.getParent());
+            Files.move(oldPath, newPath, StandardCopyOption.REPLACE_EXISTING);
+
+            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .build();
+        } catch (IOException e) {
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage rename failed; provider={}, bucket={}, path={}, sourceObject={}, targetObject={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    path,
+                    oldName,
+                    newName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
     }
 
     /**
@@ -141,7 +439,7 @@ public class LocalFileProvider extends AbstractProvider {
                     .build();
         } catch (Exception e) {
             FAILURES.failed(
-                    e instanceof IllegalArgumentException ? ErrorType.INVALID_REQUEST : ErrorType.IO_FAILURE,
+                    e instanceof IllegalArgumentException ? Errors.Type.INVALID_REQUEST : Errors.Type.IO_FAILURE,
                     e);
             Errors error = e instanceof IllegalArgumentException ? ErrorCode._113006 : ErrorCode._113010;
             Logger.error(
@@ -227,7 +525,7 @@ public class LocalFileProvider extends AbstractProvider {
                     .build();
         } catch (Exception e) {
             FAILURES.failed(
-                    e instanceof IllegalArgumentException ? ErrorType.INVALID_REQUEST : ErrorType.IO_FAILURE,
+                    e instanceof IllegalArgumentException ? Errors.Type.INVALID_REQUEST : Errors.Type.IO_FAILURE,
                     e);
             Errors error = e instanceof IllegalArgumentException ? ErrorCode._113006 : ErrorCode._113010;
             Logger.error(
@@ -241,234 +539,6 @@ public class LocalFileProvider extends AbstractProvider {
                     e.getMessage(),
                     e);
             return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        }
-    }
-
-    /**
-     * Downloads a file from the default storage bucket.
-     *
-     * @param fileName The name of the file to download.
-     * @return A {@link Message} containing the result of the operation, including the file content as a byte array if
-     *         successful.
-     */
-    @Override
-    public Message<byte[]> download(String fileName) {
-        return download(this.context.getBucket(), fileName);
-    }
-
-    /**
-     * Downloads a file from the specified storage bucket and returns its content as a byte array.
-     * <p>
-     * This method reads the entire file content into memory as a byte array, making it suitable for images, PDFs, DOCX
-     * files, and other binary files. The underlying input stream is automatically closed using try-with-resources to
-     * prevent resource leaks.
-     * </p>
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param fileName The name of the file to download.
-     * @return A {@link Message} containing the result of the operation. If successful, the data field contains the file
-     *         content as a byte array; otherwise, it contains error information.
-     */
-    @Override
-    public Message<byte[]> download(String bucket, String fileName) {
-        try {
-            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-            String objectKey = Builder.buildObjectKey(prefix, Normal.EMPTY, fileName);
-            Path filePath = Paths.get(context.getRegion(), bucket, objectKey);
-
-            if (!Files.exists(filePath)) {
-                throw new IOException("File does not exist: " + filePath);
-            }
-
-            // Read all bytes directly from the file
-            byte[] content = Files.readAllBytes(filePath);
-
-            return Message.<byte[]>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(content).build();
-        } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage download failed; provider={}, bucket={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<byte[]>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Downloads a file from the default storage bucket and saves it to a local file.
-     *
-     * @param fileName The name of the file to download.
-     * @param file     The target local file to save the downloaded content.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> download(String fileName, File file) {
-        return download(this.context.getBucket(), fileName, file);
-    }
-
-    /**
-     * Downloads a file from the specified storage bucket and saves it directly to a local file.
-     * <p>
-     * This method uses file system copy operations, making it memory-efficient and suitable for large files.
-     * </p>
-     * <p>
-     * <strong>Recommended for:</strong> Large files, videos, archives, or any scenario where you need to persist the
-     * file locally without loading it entirely into memory.
-     * </p>
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param fileName The name of the file to download.
-     * @param file     The target local file to save the downloaded content.
-     * @return A {@link Message} containing the result of the operation. If successful, the file is saved to the
-     *         specified location; otherwise, error information is returned.
-     */
-    @Override
-    public Message<Void> download(String bucket, String fileName, File file) {
-        try {
-            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-            String objectKey = Builder.buildObjectKey(prefix, Normal.EMPTY, fileName);
-            Path sourcePath = Paths.get(context.getRegion(), bucket, objectKey);
-
-            if (!Files.exists(sourcePath)) {
-                throw new IOException("File does not exist: " + sourcePath);
-            }
-
-            Files.copy(sourcePath, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-
-            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .build();
-        } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage download-to-local failed; provider={}, bucket={}, object={}, targetProvided={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    fileName,
-                    file != null,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Lists files in the default storage bucket.
-     *
-     * @return A {@link Message} containing the result of the operation, including a list of {@link Blob} objects if
-     *         successful.
-     */
-    @Override
-    public Message<List<Blob>> list() {
-        try {
-            Path bucketPath = Paths.get(context.getRegion(), this.context.getBucket());
-            if (!Files.exists(bucketPath)) {
-                throw new IOException("Bucket directory does not exist: " + bucketPath);
-            }
-            return Message.<List<Blob>>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(Files.walk(bucketPath).filter(Files::isRegularFile).map(path -> {
-                        String relativePath = bucketPath.relativize(path).toString();
-                        Map<String, Object> extend = new HashMap<>();
-                        try {
-                            extend.put("lastModified", Files.getLastModifiedTime(path).toInstant());
-                        } catch (IOException e) {
-                            FAILURES.failed(ErrorType.IO_FAILURE, e);
-                            extend.put("lastModified", null);
-                        }
-                        return Blob.builder().name(relativePath).size(StringKit.toString(path.toFile().length()))
-                                .extend(extend).build();
-                    }).collect(Collectors.toList())).build();
-        } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage list failed; provider={}, bucket={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    this.context.getBucket(),
-                    e.getMessage(),
-                    e);
-            return Message.<List<Blob>>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Renames a file in the default storage bucket.
-     *
-     * @param oldName The current name of the file.
-     * @param newName The new name for the file.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> rename(String oldName, String newName) {
-        return rename(this.context.getBucket(), Normal.EMPTY, oldName, newName);
-    }
-
-    /**
-     * Renames a file within a specified path in the default storage bucket.
-     *
-     * @param path    The path where the file is located.
-     * @param oldName The current name of the file.
-     * @param newName The new name for the file.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> rename(String path, String oldName, String newName) {
-        return rename(this.context.getBucket(), path, oldName, newName);
-    }
-
-    /**
-     * Renames a file within the specified bucket and path.
-     *
-     * @param bucket  The name of the storage bucket.
-     * @param path    The path where the file is located.
-     * @param oldName The current name of the file.
-     * @param newName The new name for the file.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> rename(String bucket, String path, String oldName, String newName) {
-        try {
-            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-            String oldObjectKey = Builder.buildObjectKey(prefix, path, oldName);
-            String newObjectKey = Builder.buildObjectKey(prefix, path, newName);
-            Path oldPath = Paths.get(context.getRegion(), bucket, oldObjectKey);
-            Path newPath = Paths.get(context.getRegion(), bucket, newObjectKey);
-
-            if (!Files.exists(oldPath)) {
-                throw new IOException("Source file does not exist: " + oldPath);
-            }
-
-            Files.createDirectories(newPath.getParent());
-            Files.move(oldPath, newPath, StandardCopyOption.REPLACE_EXISTING);
-
-            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .build();
-        } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage rename failed; provider={}, bucket={}, path={}, sourceObject={}, targetObject={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    path,
-                    oldName,
-                    newName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
         }
     }
 
@@ -560,7 +630,7 @@ public class LocalFileProvider extends AbstractProvider {
             return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
                     .data(Blob.builder().name(fileName).path(objectKey).build()).build();
         } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
+            FAILURES.failed(Errors.Type.IO_FAILURE, e);
             Logger.error(
                     false,
                     "Storage",
@@ -574,77 +644,6 @@ public class LocalFileProvider extends AbstractProvider {
             return Message.<Blob>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
                     .build();
         }
-    }
-
-    /**
-     * Removes a file from the default storage bucket.
-     *
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String fileName) {
-        return remove(this.context.getBucket(), Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket.
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String fileName) {
-        return remove(bucket, Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket and path.
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param path     The storage path where the file is located.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String path, String fileName) {
-        try {
-            String prefix = Builder.buildNormalizedPrefix(context.getPrefix());
-            String objectKey = Builder.buildObjectKey(prefix, path, fileName);
-            Path filePath = Paths.get(context.getRegion(), bucket, objectKey);
-
-            Files.deleteIfExists(filePath);
-
-            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .build();
-        } catch (IOException e) {
-            FAILURES.failed(ErrorType.IO_FAILURE, e);
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    path,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Removes a file from the specified storage bucket based on its path.
-     *
-     * @param bucket The name of the storage bucket.
-     * @param path   The target path of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, Path path) {
-        return remove(bucket, path.toString(), Normal.EMPTY);
     }
 
 }

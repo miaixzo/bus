@@ -2,11 +2,17 @@
   {
     "latest": true,
     "metadata-version": "7.0.0",
-    "description": "Spring Web",
+    "source-code-url": "https://repo.maven.apache.org/maven2/org/springframework/spring-web/$version$/spring-web-$version$-sources.jar",
+    "repository-url": "https://github.com/spring-projects/spring-framework",
+    "documentation-url": "https://repo.maven.apache.org/maven2/org/springframework/spring-web/$version$/spring-web-$version$-javadoc.jar",
+    "description": "Spring web infrastructure for HTTP messages, data binding and request mapping.",
     "tested-versions": [
       "7.0.0",
       "7.0.9",
       "7.1.0"
+    ],
+    "allowed-packages": [
+      "org.springframework.web"
     ]
   }
 ]

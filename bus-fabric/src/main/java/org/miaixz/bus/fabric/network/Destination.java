@@ -75,6 +75,89 @@ public class Destination {
     }
 
     /**
+     * Returns the address.
+     *
+     * @return remote network address
+     */
+    public Address address() {
+        return address;
+    }
+
+    /**
+     * Compares destinations by value, including option snapshots.
+     *
+     * @param other object compared with this normalized destination
+     * @return {@code true} when protocol, address, retained option values, and complete TLS-policy identity are
+     *         equivalent
+     */
+    @Override
+    public boolean equals(final Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof Destination that)) {
+            return false;
+        }
+        return protocol == that.protocol && address.equals(that.address)
+                && Objects.equals(options.get(Builder.OPTION_TLS), that.options.get(Builder.OPTION_TLS))
+                && Objects.equals(options.get(Builder.OPTION_SECURE), that.options.get(Builder.OPTION_SECURE))
+                && Objects.equals(options.get(Builder.OPTION_MULTIPLEX), that.options.get(Builder.OPTION_MULTIPLEX))
+                && Objects.equals(options.get(Builder.OPTION_PROTOCOL), that.options.get(Builder.OPTION_PROTOCOL))
+                && Objects.equals(
+                        options.get(Builder.OPTION_MAX_MULTIPLEX_STREAMS),
+                        that.options.get(Builder.OPTION_MAX_MULTIPLEX_STREAMS))
+                && sameTlsPolicy(that)
+                && Objects.equals(options.get(Builder.OPTION_ROUTE_PROXY), that.options.get(Builder.OPTION_ROUTE_PROXY))
+                && Objects.equals(
+                        options.get(Builder.OPTION_ROUTE_TUNNEL),
+                        that.options.get(Builder.OPTION_ROUTE_TUNNEL));
+    }
+
+    /**
+     * Returns a stable hash over all destination fields.
+     *
+     * @return hash code
+     */
+    @Override
+    public int hashCode() {
+        return hashCode;
+    }
+
+    /**
+     * Returns maximum concurrent logical streams for a multiplex destination.
+     *
+     * @return configured positive stream limit, or 100 when no limit is retained
+     * @throws ValidateException if the retained stream limit is not positive
+     */
+    public int maxMultiplexStreams() {
+        final Integer value = options.get(Builder.OPTION_MAX_MULTIPLEX_STREAMS);
+        if (value == null) {
+            return Normal._100;
+        }
+        Assert.isTrue(value > Normal._0, () -> new ValidateException("Max multiplex streams must be positive"));
+        return value;
+    }
+
+    /**
+     * Returns whether this destination can share a single physical connection across concurrent logical streams.
+     *
+     * @return explicit multiplex option when present; otherwise {@code true} for HTTP/2 protocol identities
+     */
+    public boolean multiplex() {
+        final Boolean explicit = options.get(Builder.OPTION_MULTIPLEX);
+        if (explicit != null) {
+            return explicit;
+        }
+        if (protocol == Protocol.HTTP_2 || protocol == Protocol.H2_PRIOR_KNOWLEDGE) {
+            return true;
+        }
+        final String selected = options.get(Builder.OPTION_PROTOCOL);
+        return selected != null && (Protocol.HTTP_2.name.equalsIgnoreCase(selected)
+                || Protocol.HTTP_2.getAlpn().equalsIgnoreCase(selected)
+                || Protocol.H2_PRIOR_KNOWLEDGE.name.equalsIgnoreCase(selected));
+    }
+
+    /**
      * Creates a connection destination.
      *
      * @param protocol application protocol used for pooling
@@ -89,21 +172,60 @@ public class Destination {
     }
 
     /**
-     * Builds the stable option subset used as part of a connection reuse key.
+     * Returns the options.
      *
-     * @param source complete source option snapshot
-     * @return immutable subset containing only normalized connection-reuse identity options
+     * @return normalized immutable connection-reuse option subset
      */
-    private static Options stableOptions(final Options source) {
-        Options stable = Options.empty();
-        stable = copyBoolean(source, stable, Builder.OPTION_TLS);
-        stable = copyBoolean(source, stable, Builder.OPTION_SECURE);
-        stable = copyBoolean(source, stable, Builder.OPTION_MULTIPLEX);
-        stable = copy(source, stable, Builder.OPTION_PROTOCOL);
-        stable = copy(source, stable, Builder.OPTION_MAX_MULTIPLEX_STREAMS);
-        stable = copy(source, stable, TlsPolicy.OPTION);
-        stable = copyProxy(source, stable);
-        return copyBoolean(source, stable, Builder.OPTION_ROUTE_TUNNEL);
+    public Options options() {
+        return options;
+    }
+
+    /**
+     * Returns the protocol.
+     *
+     * @return application protocol used for pooling
+     */
+    public Protocol protocol() {
+        return protocol;
+    }
+
+    /**
+     * Returns whether this destination describes a secure connection.
+     *
+     * @return {@code true} when the address is secure or either retained TLS or secure option is explicitly true
+     */
+    public boolean secure() {
+        return address.secure() || Boolean.TRUE.equals(options.get(Builder.OPTION_TLS))
+                || Boolean.TRUE.equals(options.get(Builder.OPTION_SECURE));
+    }
+
+    /**
+     * Computes the immutable connection-key hash once during construction.
+     *
+     * @return hash code of the immutable connection-key coordinates
+     */
+    private int computeHashCode() {
+        int result = 31 * protocol.hashCode() + address.hashCode();
+        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_TLS));
+        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_SECURE));
+        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_MULTIPLEX));
+        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_PROTOCOL));
+        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_MAX_MULTIPLEX_STREAMS));
+        result = 31 * result + System.identityHashCode(contextIdentity(options));
+        result = 31 * result + Objects.hashCode(settings(options));
+        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_ROUTE_PROXY));
+        return 31 * result + Objects.hashCode(options.get(Builder.OPTION_ROUTE_TUNNEL));
+    }
+
+    /**
+     * Returns stable wrapped SSL context identity without materializing an option map.
+     *
+     * @param source normalized options containing an optional complete TLS policy
+     * @return wrapped SSL-context identity reference, or {@code null} when no policy is retained
+     */
+    private static Object contextIdentity(final Options source) {
+        final TlsPolicy policy = source.get(TlsPolicy.OPTION);
+        return policy == null ? null : policy.context().identity();
     }
 
     /**
@@ -167,14 +289,14 @@ public class Destination {
     }
 
     /**
-     * Returns stable wrapped SSL context identity without materializing an option map.
+     * Compares complete TLS policies by wrapped-context identity and immutable settings value.
      *
-     * @param source normalized options containing an optional complete TLS policy
-     * @return wrapped SSL-context identity reference, or {@code null} when no policy is retained
+     * @param other normalized destination whose TLS policy is compared
+     * @return {@code true} when context identities and settings match
      */
-    private static Object contextIdentity(final Options source) {
-        final TlsPolicy policy = source.get(TlsPolicy.OPTION);
-        return policy == null ? null : policy.context().identity();
+    private boolean sameTlsPolicy(final Destination other) {
+        return contextIdentity(options) == contextIdentity(other.options)
+                && Objects.equals(settings(options), settings(other.options));
     }
 
     /**
@@ -189,142 +311,21 @@ public class Destination {
     }
 
     /**
-     * Returns the protocol.
+     * Builds the stable option subset used as part of a connection reuse key.
      *
-     * @return application protocol used for pooling
+     * @param source complete source option snapshot
+     * @return immutable subset containing only normalized connection-reuse identity options
      */
-    public Protocol protocol() {
-        return protocol;
-    }
-
-    /**
-     * Returns the address.
-     *
-     * @return remote network address
-     */
-    public Address address() {
-        return address;
-    }
-
-    /**
-     * Returns the options.
-     *
-     * @return normalized immutable connection-reuse option subset
-     */
-    public Options options() {
-        return options;
-    }
-
-    /**
-     * Returns whether this destination describes a secure connection.
-     *
-     * @return {@code true} when the address is secure or either retained TLS or secure option is explicitly true
-     */
-    public boolean secure() {
-        return address.secure() || Boolean.TRUE.equals(options.get(Builder.OPTION_TLS))
-                || Boolean.TRUE.equals(options.get(Builder.OPTION_SECURE));
-    }
-
-    /**
-     * Returns whether this destination can share a single physical connection across concurrent logical streams.
-     *
-     * @return explicit multiplex option when present; otherwise {@code true} for HTTP/2 protocol identities
-     */
-    public boolean multiplex() {
-        final Boolean explicit = options.get(Builder.OPTION_MULTIPLEX);
-        if (explicit != null) {
-            return explicit;
-        }
-        if (protocol == Protocol.HTTP_2 || protocol == Protocol.H2_PRIOR_KNOWLEDGE) {
-            return true;
-        }
-        final String selected = options.get(Builder.OPTION_PROTOCOL);
-        return selected != null && (Protocol.HTTP_2.name.equalsIgnoreCase(selected)
-                || "http/2".equalsIgnoreCase(selected) || Protocol.H2_PRIOR_KNOWLEDGE.name.equalsIgnoreCase(selected));
-    }
-
-    /**
-     * Returns maximum concurrent logical streams for a multiplex destination.
-     *
-     * @return configured positive stream limit, or 100 when no limit is retained
-     * @throws ValidateException if the retained stream limit is not positive
-     */
-    public int maxMultiplexStreams() {
-        final Integer value = options.get(Builder.OPTION_MAX_MULTIPLEX_STREAMS);
-        if (value == null) {
-            return Normal._100;
-        }
-        Assert.isTrue(value > Normal._0, () -> new ValidateException("Max multiplex streams must be positive"));
-        return value;
-    }
-
-    /**
-     * Compares destinations by value, including option snapshots.
-     *
-     * @param other object compared with this normalized destination
-     * @return {@code true} when protocol, address, retained option values, and complete TLS-policy identity are
-     *         equivalent
-     */
-    @Override
-    public boolean equals(final Object other) {
-        if (this == other) {
-            return true;
-        }
-        if (!(other instanceof Destination that)) {
-            return false;
-        }
-        return protocol == that.protocol && address.equals(that.address)
-                && Objects.equals(options.get(Builder.OPTION_TLS), that.options.get(Builder.OPTION_TLS))
-                && Objects.equals(options.get(Builder.OPTION_SECURE), that.options.get(Builder.OPTION_SECURE))
-                && Objects.equals(options.get(Builder.OPTION_MULTIPLEX), that.options.get(Builder.OPTION_MULTIPLEX))
-                && Objects.equals(options.get(Builder.OPTION_PROTOCOL), that.options.get(Builder.OPTION_PROTOCOL))
-                && Objects.equals(
-                        options.get(Builder.OPTION_MAX_MULTIPLEX_STREAMS),
-                        that.options.get(Builder.OPTION_MAX_MULTIPLEX_STREAMS))
-                && sameTlsPolicy(that)
-                && Objects.equals(options.get(Builder.OPTION_ROUTE_PROXY), that.options.get(Builder.OPTION_ROUTE_PROXY))
-                && Objects.equals(
-                        options.get(Builder.OPTION_ROUTE_TUNNEL),
-                        that.options.get(Builder.OPTION_ROUTE_TUNNEL));
-    }
-
-    /**
-     * Returns a stable hash over all destination fields.
-     *
-     * @return hash code
-     */
-    @Override
-    public int hashCode() {
-        return hashCode;
-    }
-
-    /**
-     * Computes the immutable connection-key hash once during construction.
-     *
-     * @return hash code of the immutable connection-key coordinates
-     */
-    private int computeHashCode() {
-        int result = 31 * protocol.hashCode() + address.hashCode();
-        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_TLS));
-        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_SECURE));
-        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_MULTIPLEX));
-        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_PROTOCOL));
-        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_MAX_MULTIPLEX_STREAMS));
-        result = 31 * result + System.identityHashCode(contextIdentity(options));
-        result = 31 * result + Objects.hashCode(settings(options));
-        result = 31 * result + Objects.hashCode(options.get(Builder.OPTION_ROUTE_PROXY));
-        return 31 * result + Objects.hashCode(options.get(Builder.OPTION_ROUTE_TUNNEL));
-    }
-
-    /**
-     * Compares complete TLS policies by wrapped-context identity and immutable settings value.
-     *
-     * @param other normalized destination whose TLS policy is compared
-     * @return {@code true} when context identities and settings match
-     */
-    private boolean sameTlsPolicy(final Destination other) {
-        return contextIdentity(options) == contextIdentity(other.options)
-                && Objects.equals(settings(options), settings(other.options));
+    private static Options stableOptions(final Options source) {
+        Options stable = Options.empty();
+        stable = copyBoolean(source, stable, Builder.OPTION_TLS);
+        stable = copyBoolean(source, stable, Builder.OPTION_SECURE);
+        stable = copyBoolean(source, stable, Builder.OPTION_MULTIPLEX);
+        stable = copy(source, stable, Builder.OPTION_PROTOCOL);
+        stable = copy(source, stable, Builder.OPTION_MAX_MULTIPLEX_STREAMS);
+        stable = copy(source, stable, TlsPolicy.OPTION);
+        stable = copyProxy(source, stable);
+        return copyBoolean(source, stable, Builder.OPTION_ROUTE_TUNNEL);
     }
 
 }

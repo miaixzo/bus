@@ -92,123 +92,14 @@ public class ImportStatus implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the name with namespace.
-     *
-     * @return the result
-     */
-
-    public String getNameWithNamespace() {
-        return nameWithNamespace;
-    }
-
-    /**
-     * Sets the name with namespace.
-     *
-     * @param nameWithNamespace the name with namespace value
-     */
-
-    public void setNameWithNamespace(String nameWithNamespace) {
-        this.nameWithNamespace = nameWithNamespace;
-    }
-
-    /**
-     * Returns the path.
-     *
-     * @return the result
-     */
-
-    public String getPath() {
-        return path;
-    }
-
-    /**
-     * Sets the path.
-     *
-     * @param path the path value
-     */
-
-    public void setPath(String path) {
-        this.path = path;
-    }
-
-    /**
-     * Returns the path with namespace.
-     *
-     * @return the result
-     */
-
-    public String getPathWithNamespace() {
-        return pathWithNamespace;
-    }
-
-    /**
-     * Sets the path with namespace.
-     *
-     * @param pathWithNamespace the path with namespace value
-     */
-
-    public void setPathWithNamespace(String pathWithNamespace) {
-        this.pathWithNamespace = pathWithNamespace;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -222,33 +113,23 @@ public class ImportStatus implements Serializable {
     }
 
     /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the import status.
+     * Returns the description.
      *
      * @return the result
      */
 
-    public Status getImportStatus() {
-        return importStatus;
+    public String getDescription() {
+        return description;
     }
 
     /**
-     * Sets the import status.
+     * Returns the id.
      *
-     * @param importStatus the import status value
+     * @return the result
      */
 
-    public void setImportStatus(Status importStatus) {
-        this.importStatus = importStatus;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -262,6 +143,86 @@ public class ImportStatus implements Serializable {
     }
 
     /**
+     * Returns the import status.
+     *
+     * @return the result
+     */
+
+    public Status getImportStatus() {
+        return importStatus;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the name with namespace.
+     *
+     * @return the result
+     */
+
+    public String getNameWithNamespace() {
+        return nameWithNamespace;
+    }
+
+    /**
+     * Returns the path.
+     *
+     * @return the result
+     */
+
+    public String getPath() {
+        return path;
+    }
+
+    /**
+     * Returns the path with namespace.
+     *
+     * @return the result
+     */
+
+    public String getPathWithNamespace() {
+        return pathWithNamespace;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
      * Sets the import error.
      *
      * @param importError the import error value
@@ -272,20 +233,57 @@ public class ImportStatus implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the import status.
      *
-     * @return the result
+     * @param importStatus the import status value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setImportStatus(Status importStatus) {
+        this.importStatus = importStatus;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the name with namespace.
+     *
+     * @param nameWithNamespace the name with namespace value
+     */
+
+    public void setNameWithNamespace(String nameWithNamespace) {
+        this.nameWithNamespace = nameWithNamespace;
+    }
+
+    /**
+     * Sets the path.
+     *
+     * @param path the path value
+     */
+
+    public void setPath(String path) {
+        this.path = path;
+    }
+
+    /**
+     * Sets the path with namespace.
+     *
+     * @param pathWithNamespace the path with namespace value
+     */
+
+    public void setPathWithNamespace(String pathWithNamespace) {
+        this.pathWithNamespace = pathWithNamespace;
     }
 
     /**
      * Enum representing the status of the import.
-     *
-     * @author Kimi Liu
      */
     public enum Status {
 
@@ -316,6 +314,17 @@ public class ImportStatus implements Serializable {
         private static JacksonJsonEnumCodec<Status> enumCodec = new JacksonJsonEnumCodec<>(Status.class);
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (enumCodec.toString(this));
+        }
+
+        /**
          * Returns the value.
          *
          * @param value the value value
@@ -335,17 +344,6 @@ public class ImportStatus implements Serializable {
 
         @JsonValue
         public String toValue() {
-            return (enumCodec.toString(this));
-        }
-
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
             return (enumCodec.toString(this));
         }
 

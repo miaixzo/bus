@@ -60,19 +60,198 @@ public class RepositoryApi extends AbstractApi {
     }
 
     /**
-     * Get the filename from the "Content-Disposition" header of a JAX-RS response.
+     * Compare branches, tags or commits. This can be accessed without authentication if the repository is publicly
+     * accessible.
      *
-     * @param response the JAX-RS Response instance to get the "Content-Disposition" header filename from
-     * @return the filename from the "Content-Disposition" header of a JAX-RS response, or null if the
-     *         "Content-Disposition" header is not present in the response
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param from            the commit SHA or branch name
+     * @param to              the commit SHA or branch name
+     * @param straight        specifies the comparison method, true for direct comparison between from and to
+     *                        (from..to), false to compare using merge base (from...to)
+     * @return a CompareResults containing the results of the comparison
+     * @throws RelevantException if any exception occurs
      */
-    public static String getFilenameFromContentDisposition(Response response) {
+    public CompareResults compare(Object projectIdOrPath, String from, String to, boolean straight)
+            throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("from", from, true).withParam("to", to, true)
+                .withParam("straight", straight);
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "compare");
+        return (response.readEntity(CompareResults.class));
+    }
 
-        String disposition = response.getHeaderString("Content-Disposition");
-        if (disposition == null || disposition.trim().length() == 0)
-            return (null);
+    /**
+     * Compare branches, tags or commits.
+     *
+     * @param projectIdOrPath the project in the form of a Long(ID), String(path), or Project instance
+     * @param from            the commit SHA or branch name
+     * @param to              the commit SHA or branch name
+     * @param fromProjectId   the ID to compare from
+     * @param straight        specifies the comparison method
+     * @return a CompareResults containing the results of the comparison
+     * @throws RelevantException if any exception occurs
+     */
+    public CompareResults compare(Object projectIdOrPath, String from, String to, Long fromProjectId, Boolean straight)
+            throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("from", from, true).withParam("to", to, true)
+                .withParam("straight", straight).withParam("from_project_id", fromProjectId);
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "compare");
+        return (response.readEntity(CompareResults.class));
+    }
 
-        return (disposition.replaceFirst("(?i)^.*filename=\"([^\"]+)\".*$", "$1"));
+    /**
+     * Compare branches, tags or commits. This can be accessed without authentication if the repository is publicly
+     * accessible.
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param from            the commit SHA or branch name
+     * @param to              the commit SHA or branch name
+     * @return a CompareResults containing the results of the comparison
+     * @throws RelevantException if any exception occurs
+     */
+    public CompareResults compare(Object projectIdOrPath, String from, String to) throws RelevantException {
+        return (compare(projectIdOrPath, from, to, false));
+    }
+
+    /**
+     * Creates a branch for the project. Support as of version 6.8.x
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/repository/branches</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param branchName      the name of the branch to create
+     * @param ref             Source to create the branch from, can be an existing branch, tag or commit SHA
+     * @return the branch info for the created branch
+     * @throws RelevantException if any exception occurs
+     */
+    public Branch createBranch(Object projectIdOrPath, String branchName, String ref) throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("branch", branchName, true).withParam("ref", ref, true);
+        Response response = post(
+                Response.Status.CREATED,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "branches");
+        return (response.readEntity(Branch.class));
+    }
+
+    /**
+     * Delete a single project repository branch.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/repository/branches/:branch</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param branchName      the name of the branch to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteBranch(Object projectIdOrPath, String branchName) throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "branches",
+                urlEncode(branchName));
+    }
+
+    /**
+     * <p>
+     * Delete all branches that are merged into the project's default branch.
+     * </p>
+     * NOTE: Protected branches will not be deleted as part of this operation.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: /projects/:id/repository/merged_branches</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteMergedBranches(Object projectIdOrPath) throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "merged_branches");
+    }
+
+    /**
+     * Generate changelog data based on commits in a repository.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/repository/changelog</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param version         the version to generate the changelog for
+     * @throws RelevantException if any exception occurs
+     */
+    public void generateChangelog(Object projectIdOrPath, String version) throws RelevantException {
+        generateChangelog(projectIdOrPath, new ChangelogPayload(version));
+    }
+
+    /**
+     * Generate changelog data based on commits in a repository.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/repository/changelog</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param payload         the payload to generate the changelog for
+     * @throws RelevantException if any exception occurs
+     */
+    public void generateChangelog(Object projectIdOrPath, ChangelogPayload payload) throws RelevantException {
+        post(
+                Response.Status.OK,
+                new GitLabApiForm(payload.getFormData()),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "changelog");
+    }
+
+    /**
+     * Get a single project repository branch.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/branches/:branch</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param branchName      the name of the branch to get
+     * @return the branch info for the specified project ID/branch name pair
+     * @throws RelevantException if any exception occurs
+     */
+    public Branch getBranch(Object projectIdOrPath, String branchName) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "branches",
+                urlEncode(branchName));
+        return (response.readEntity(Branch.class));
     }
 
     /**
@@ -132,45 +311,6 @@ public class RepositoryApi extends AbstractApi {
     }
 
     /**
-     * Get a Stream of repository branches from a project, sorted by name alphabetically.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/branches</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a Stream of repository branches for the specified project
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Branch> getBranchesStream(Object projectIdOrPath) throws RelevantException {
-        return getBranches(projectIdOrPath, null, getDefaultPerPage()).stream();
-    }
-
-    /**
-     * Get a single project repository branch.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/branches/:branch</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param branchName      the name of the branch to get
-     * @return the branch info for the specified project ID/branch name pair
-     * @throws RelevantException if any exception occurs
-     */
-    public Branch getBranch(Object projectIdOrPath, String branchName) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "branches",
-                urlEncode(branchName));
-        return (response.readEntity(Branch.class));
-    }
-
-    /**
      * Get a List of repository branches from a project, sorted by name alphabetically, filter by the search term.
      *
      * <pre>
@@ -208,6 +348,21 @@ public class RepositoryApi extends AbstractApi {
     }
 
     /**
+     * Get a Stream of repository branches from a project, sorted by name alphabetically.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/branches</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a Stream of repository branches for the specified project
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Branch> getBranchesStream(Object projectIdOrPath) throws RelevantException {
+        return getBranches(projectIdOrPath, null, getDefaultPerPage()).stream();
+    }
+
+    /**
      * Get a Stream of repository branches from a project, sorted by name alphabetically, filter by the search term.
      *
      * <pre>
@@ -221,6 +376,170 @@ public class RepositoryApi extends AbstractApi {
      */
     public Stream<Branch> getBranchesStream(Object projectIdOrPath, String search) throws RelevantException {
         return (getBranches(projectIdOrPath, search, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a list of contributors from a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/contributors</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a List containing the contributors for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Contributor> getContributors(Object projectIdOrPath) throws RelevantException {
+        return (getContributors(projectIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of contributors from a project and in the specified page range.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/contributors</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param page            the page to get
+     * @param perPage         the number of projects per page
+     * @return a List containing the contributors for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Contributor> getContributors(Object projectIdOrPath, int page, int perPage) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "contributors");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a list of contributors from a project and in the specified page range, sorted by specified param.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/contributors</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param page            the page to get
+     * @param perPage         the number of projects per page
+     * @param orderBy         (optional param) returns contributors ordered by NAME, EMAIL, or COMMITS. Default is
+     *                        COMMITS
+     * @param sortOrder       (optional param) returns contributors sorted in ASC or DESC order. Default is ASC
+     * @return a List containing the contributors for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Contributor> getContributors(
+            Object projectIdOrPath,
+            int page,
+            int perPage,
+            ContributorOrderBy orderBy,
+            SortOrder sortOrder) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam(PAGE_PARAM, page).withParam(PER_PAGE_PARAM, perPage);
+        if (sortOrder != null) {
+            formData.withParam("sort", sortOrder, false);
+        }
+
+        if (orderBy != null) {
+            formData.withParam("order_by", orderBy, false);
+        }
+
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "contributors");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Pager of contributors from a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/contributors</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param itemsPerPage    the number of Project instances that will be fetched per page
+     * @return a Pager containing the contributors for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Contributor> getContributors(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
+        return new Pager<Contributor>(this, Contributor.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "repository", "contributors");
+    }
+
+    /**
+     * Get a list of contributors from a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/contributors</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a List containing the contributors for the specified project ID
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Contributor> getContributorsStream(Object projectIdOrPath) throws RelevantException {
+        return (getContributors(projectIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get the filename from the "Content-Disposition" header of a JAX-RS response.
+     *
+     * @param response the JAX-RS Response instance to get the "Content-Disposition" header filename from
+     * @return the filename from the "Content-Disposition" header of a JAX-RS response, or null if the
+     *         "Content-Disposition" header is not present in the response
+     */
+    public static String getFilenameFromContentDisposition(Response response) {
+
+        String disposition = response.getHeaderString("Content-Disposition");
+        if (disposition == null || disposition.trim().length() == 0)
+            return (null);
+
+        return (disposition.replaceFirst("(?i)^.*filename=\"([^\"]+)\".*$", "$1"));
+    }
+
+    /**
+     * Get the common ancestor for 2 or more refs (commit SHAs, branch names or tags).
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/merge_base</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param refs            a List of 2 or more refs (commit SHAs, branch names or tags)
+     * @return the Commit instance containing the common ancestor
+     * @throws RelevantException if any exception occurs
+     */
+    public Commit getMergeBase(Object projectIdOrPath, List<String> refs) throws RelevantException {
+
+        if (refs == null || refs.size() < 2) {
+            throw new RuntimeException("refs must conatin at least 2 refs");
+        }
+
+        List<String> encodedRefs = new ArrayList<>(refs.size());
+        for (String ref : refs) {
+            encodedRefs.add(urlEncode(ref));
+        }
+
+        GitLabApiForm queryParams = new GitLabApiForm().withParam("refs", encodedRefs, true);
+        Response response = get(
+                Response.Status.OK,
+                queryParams.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "repository",
+                "merge_base");
+        return (response.readEntity(Commit.class));
     }
 
     /**
@@ -243,290 +562,24 @@ public class RepositoryApi extends AbstractApi {
     }
 
     /**
-     * Creates a branch for the project. Support as of version 6.8.x
+     * Get an Optional instance with the value of the common ancestor for 2 or more refs (commit SHAs, branch names or
+     * tags).
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/repository/branches</code>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/merge_base</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param branchName      the name of the branch to create
-     * @param ref             Source to create the branch from, can be an existing branch, tag or commit SHA
-     * @return the branch info for the created branch
+     * @param refs            a List of 2 or more refs (commit SHAs, branch names or tags)
+     * @return an Optional instance with the Commit instance containing the common ancestor as the value
      * @throws RelevantException if any exception occurs
      */
-    public Branch createBranch(Object projectIdOrPath, String branchName, String ref) throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("branch", branchName, true).withParam("ref", ref, true);
-        Response response = post(
-                Response.Status.CREATED,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "branches");
-        return (response.readEntity(Branch.class));
-    }
-
-    /**
-     * Delete a single project repository branch.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/repository/branches/:branch</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param branchName      the name of the branch to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteBranch(Object projectIdOrPath, String branchName) throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "branches",
-                urlEncode(branchName));
-    }
-
-    /**
-     * Protects a single project repository branch. This is an idempotent function, protecting an already protected
-     * repository branch will not produce an error.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/repository/branches/:branch/protect</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param branchName      the name of the branch to protect
-     * @return the branch info for the protected branch
-     * @throws RelevantException if any exception occurs
-     */
-    public Branch protectBranch(Object projectIdOrPath, String branchName) throws RelevantException {
-        Response response = put(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "branches",
-                urlEncode(branchName),
-                "protect");
-        return (response.readEntity(Branch.class));
-    }
-
-    /**
-     * Unprotects a single project repository branch. This is an idempotent function, unprotecting an already
-     * unprotected repository branch will not produce an error.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/repository/branches/:branch/unprotect</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param branchName      the name of the branch to un-protect
-     * @return the branch info for the unprotected branch
-     * @throws RelevantException if any exception occurs
-     */
-    public Branch unprotectBranch(Object projectIdOrPath, String branchName) throws RelevantException {
-        Response response = put(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "branches",
-                urlEncode(branchName),
-                "unprotect");
-        return (response.readEntity(Branch.class));
-    }
-
-    /**
-     * Get a list of repository files and directories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a tree with the root directories and files of a project
-     * @throws RelevantException if any exception occurs
-     */
-    public List<TreeItem> getTree(Object projectIdOrPath) throws RelevantException {
-        return (getTree(projectIdOrPath, Symbol.SLASH, "master"));
-    }
-
-    /**
-     * Get a Pager of repository files and directories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param itemsPerPage    the number of Project instances that will be fetched per page
-     * @return a Pager containing a tree with the root directories and files of a project
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<TreeItem> getTree(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
-        return (getTree(projectIdOrPath, Symbol.SLASH, "master", false, itemsPerPage));
-    }
-
-    /**
-     * Get a Stream of repository files and directories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a Stream containing a tree with the root directories and files of a project
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<TreeItem> getTreeStream(Object projectIdOrPath) throws RelevantException {
-        return (getTreeStream(projectIdOrPath, Symbol.SLASH, "master"));
-    }
-
-    /**
-     * Get a list of repository files and directories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
-     * </pre>
-     * <p>
-     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get content of
-     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filePath        the path inside repository, used to get content of subdirectories
-     * @param refName         the name of a repository branch or tag or if not given the default branch
-     * @return a tree with the directories and files of a project
-     * @throws RelevantException if any exception occurs
-     */
-    public List<TreeItem> getTree(Object projectIdOrPath, String filePath, String refName) throws RelevantException {
-        return (getTree(projectIdOrPath, filePath, refName, false));
-    }
-
-    /**
-     * Get a Pager of repository files and directories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
-     * </pre>
-     * <p>
-     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get content of
-     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filePath        the path inside repository, used to get content of subdirectories
-     * @param refName         the name of a repository branch or tag or if not given the default branch
-     * @param itemsPerPage    the number of Project instances that will be fetched per page
-     * @return a Pager containing a tree with the directories and files of a project
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<TreeItem> getTree(Object projectIdOrPath, String filePath, String refName, int itemsPerPage)
-            throws RelevantException {
-        return (getTree(projectIdOrPath, filePath, refName, false, itemsPerPage));
-    }
-
-    /**
-     * Get a Stream of repository files and directories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
-     * </pre>
-     * <p>
-     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get content of
-     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filePath        the path inside repository, used to get content of subdirectories
-     * @param refName         the name of a repository branch or tag or if not given the default branch
-     * @return a Stream containing a tree with the directories and files of a project
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<TreeItem> getTreeStream(Object projectIdOrPath, String filePath, String refName)
-            throws RelevantException {
-        return (getTreeStream(projectIdOrPath, filePath, refName, false));
-    }
-
-    /**
-     * Get a list of repository files and directories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
-     * </pre>
-     * <p>
-     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get contend of
-     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
-     * recursive (optional) - Boolean value used to get a recursive tree (false by default)
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filePath        the path inside repository, used to get content of subdirectories
-     * @param refName         the name of a repository branch or tag or if not given the default branch
-     * @param recursive       flag to get a recursive tree or not
-     * @return a tree with the directories and files of a project
-     * @throws RelevantException if any exception occurs
-     */
-    public List<TreeItem> getTree(Object projectIdOrPath, String filePath, String refName, Boolean recursive)
-            throws RelevantException {
-        return (getTree(projectIdOrPath, filePath, refName, recursive, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of repository files and directories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
-     * </pre>
-     * <p>
-     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get contend of
-     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
-     * recursive (optional) - Boolean value used to get a recursive tree (false by default)
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filePath        the path inside repository, used to get content of subdirectories
-     * @param refName         the name of a repository branch or tag or if not given the default branch
-     * @param recursive       flag to get a recursive tree or not
-     * @param itemsPerPage    the number of Project instances that will be fetched per page
-     * @return a tree with the directories and files of a project
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<TreeItem> getTree(
-            Object projectIdOrPath,
-            String filePath,
-            String refName,
-            Boolean recursive,
-            int itemsPerPage) throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("id", getProjectIdOrPath(projectIdOrPath), true)
-                .withParam("path", filePath, false)
-                .withParam("ref", (refName != null ? urlEncode(refName) : null), false)
-                .withParam("recursive", recursive, false);
-        return (new Pager<>(this, TreeItem.class, itemsPerPage, formData.asMap(), "projects",
-                getProjectIdOrPath(projectIdOrPath), "repository", "tree"));
-    }
-
-    /**
-     * Get a Stream of repository files and directories in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
-     * </pre>
-     * <p>
-     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get contend of
-     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
-     * recursive (optional) - Boolean value used to get a recursive tree (false by default)
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filePath        the path inside repository, used to get content of subdirectories
-     * @param refName         the name of a repository branch or tag or if not given the default branch
-     * @param recursive       flag to get a recursive tree or not
-     * @return a Stream containing a tree with the directories and files of a project
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<TreeItem> getTreeStream(Object projectIdOrPath, String filePath, String refName, Boolean recursive)
-            throws RelevantException {
-        return (getTree(projectIdOrPath, filePath, refName, recursive, getDefaultPerPage()).stream());
+    public Optional<Commit> getOptionalMergeBase(Object projectIdOrPath, List<String> refs) throws RelevantException {
+        try {
+            return (Optional.ofNullable(getMergeBase(projectIdOrPath, refs)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
     }
 
     /**
@@ -789,296 +842,243 @@ public class RepositoryApi extends AbstractApi {
     }
 
     /**
-     * Compare branches, tags or commits. This can be accessed without authentication if the repository is publicly
-     * accessible.
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param from            the commit SHA or branch name
-     * @param to              the commit SHA or branch name
-     * @param straight        specifies the comparison method, true for direct comparison between from and to
-     *                        (from..to), false to compare using merge base (from...to)
-     * @return a CompareResults containing the results of the comparison
-     * @throws RelevantException if any exception occurs
-     */
-    public CompareResults compare(Object projectIdOrPath, String from, String to, boolean straight)
-            throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("from", from, true).withParam("to", to, true)
-                .withParam("straight", straight);
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "compare");
-        return (response.readEntity(CompareResults.class));
-    }
-
-    /**
-     * Compare branches, tags or commits.
-     *
-     * @param projectIdOrPath the project in the form of a Long(ID), String(path), or Project instance
-     * @param from            the commit SHA or branch name
-     * @param to              the commit SHA or branch name
-     * @param fromProjectId   the ID to compare from
-     * @param straight        specifies the comparison method
-     * @return a CompareResults containing the results of the comparison
-     * @throws RelevantException if any exception occurs
-     */
-    public CompareResults compare(Object projectIdOrPath, String from, String to, Long fromProjectId, Boolean straight)
-            throws RelevantException {
-        Form formData = new GitLabApiForm().withParam("from", from, true).withParam("to", to, true)
-                .withParam("straight", straight).withParam("from_project_id", fromProjectId);
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "compare");
-        return (response.readEntity(CompareResults.class));
-    }
-
-    /**
-     * Compare branches, tags or commits. This can be accessed without authentication if the repository is publicly
-     * accessible.
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param from            the commit SHA or branch name
-     * @param to              the commit SHA or branch name
-     * @return a CompareResults containing the results of the comparison
-     * @throws RelevantException if any exception occurs
-     */
-    public CompareResults compare(Object projectIdOrPath, String from, String to) throws RelevantException {
-        return (compare(projectIdOrPath, from, to, false));
-    }
-
-    /**
-     * Get a list of contributors from a project.
+     * Get a list of repository files and directories in a project.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/contributors</code>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a List containing the contributors for the specified project ID
+     * @return a tree with the root directories and files of a project
      * @throws RelevantException if any exception occurs
      */
-    public List<Contributor> getContributors(Object projectIdOrPath) throws RelevantException {
-        return (getContributors(projectIdOrPath, getDefaultPerPage()).all());
+    public List<TreeItem> getTree(Object projectIdOrPath) throws RelevantException {
+        return (getTree(projectIdOrPath, Symbol.SLASH, "master"));
     }
 
     /**
-     * Get a list of contributors from a project and in the specified page range.
+     * Get a Pager of repository files and directories in a project.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/contributors</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param page            the page to get
-     * @param perPage         the number of projects per page
-     * @return a List containing the contributors for the specified project ID
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Contributor> getContributors(Object projectIdOrPath, int page, int perPage) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "contributors");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a list of contributors from a project and in the specified page range, sorted by specified param.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/contributors</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param page            the page to get
-     * @param perPage         the number of projects per page
-     * @param orderBy         (optional param) returns contributors ordered by NAME, EMAIL, or COMMITS. Default is
-     *                        COMMITS
-     * @param sortOrder       (optional param) returns contributors sorted in ASC or DESC order. Default is ASC
-     * @return a List containing the contributors for the specified project ID
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Contributor> getContributors(
-            Object projectIdOrPath,
-            int page,
-            int perPage,
-            ContributorOrderBy orderBy,
-            SortOrder sortOrder) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam(PAGE_PARAM, page).withParam(PER_PAGE_PARAM, perPage);
-        if (sortOrder != null) {
-            formData.withParam("sort", sortOrder, false);
-        }
-
-        if (orderBy != null) {
-            formData.withParam("order_by", orderBy, false);
-        }
-
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "contributors");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a Pager of contributors from a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/contributors</code>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
      * @param itemsPerPage    the number of Project instances that will be fetched per page
-     * @return a Pager containing the contributors for the specified project ID
+     * @return a Pager containing a tree with the root directories and files of a project
      * @throws RelevantException if any exception occurs
      */
-    public Pager<Contributor> getContributors(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
-        return new Pager<Contributor>(this, Contributor.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "repository", "contributors");
+    public Pager<TreeItem> getTree(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
+        return (getTree(projectIdOrPath, Symbol.SLASH, "master", false, itemsPerPage));
     }
 
     /**
-     * Get a list of contributors from a project.
+     * Get a list of repository files and directories in a project.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/contributors</code>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
      * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a List containing the contributors for the specified project ID
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Contributor> getContributorsStream(Object projectIdOrPath) throws RelevantException {
-        return (getContributors(projectIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get the common ancestor for 2 or more refs (commit SHAs, branch names or tags).
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/merge_base</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param refs            a List of 2 or more refs (commit SHAs, branch names or tags)
-     * @return the Commit instance containing the common ancestor
-     * @throws RelevantException if any exception occurs
-     */
-    public Commit getMergeBase(Object projectIdOrPath, List<String> refs) throws RelevantException {
-
-        if (refs == null || refs.size() < 2) {
-            throw new RuntimeException("refs must conatin at least 2 refs");
-        }
-
-        List<String> encodedRefs = new ArrayList<>(refs.size());
-        for (String ref : refs) {
-            encodedRefs.add(urlEncode(ref));
-        }
-
-        GitLabApiForm queryParams = new GitLabApiForm().withParam("refs", encodedRefs, true);
-        Response response = get(
-                Response.Status.OK,
-                queryParams.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "repository",
-                "merge_base");
-        return (response.readEntity(Commit.class));
-    }
-
-    /**
-     * Get an Optional instance with the value of the common ancestor for 2 or more refs (commit SHAs, branch names or
-     * tags).
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/repository/merge_base</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param refs            a List of 2 or more refs (commit SHAs, branch names or tags)
-     * @return an Optional instance with the Commit instance containing the common ancestor as the value
-     * @throws RelevantException if any exception occurs
-     */
-    public Optional<Commit> getOptionalMergeBase(Object projectIdOrPath, List<String> refs) throws RelevantException {
-        try {
-            return (Optional.ofNullable(getMergeBase(projectIdOrPath, refs)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
      * <p>
-     * Delete all branches that are merged into the project's default branch.
-     * </p>
-     * NOTE: Protected branches will not be deleted as part of this operation.
+     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get content of
+     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filePath        the path inside repository, used to get content of subdirectories
+     * @param refName         the name of a repository branch or tag or if not given the default branch
+     * @return a tree with the directories and files of a project
+     * @throws RelevantException if any exception occurs
+     */
+    public List<TreeItem> getTree(Object projectIdOrPath, String filePath, String refName) throws RelevantException {
+        return (getTree(projectIdOrPath, filePath, refName, false));
+    }
+
+    /**
+     * Get a Pager of repository files and directories in a project.
      *
      * <pre>
-     * <code>GitLab Endpoint: /projects/:id/repository/merged_branches</code>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
+     * </pre>
+     * <p>
+     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get content of
+     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filePath        the path inside repository, used to get content of subdirectories
+     * @param refName         the name of a repository branch or tag or if not given the default branch
+     * @param itemsPerPage    the number of Project instances that will be fetched per page
+     * @return a Pager containing a tree with the directories and files of a project
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<TreeItem> getTree(Object projectIdOrPath, String filePath, String refName, int itemsPerPage)
+            throws RelevantException {
+        return (getTree(projectIdOrPath, filePath, refName, false, itemsPerPage));
+    }
+
+    /**
+     * Get a list of repository files and directories in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
+     * </pre>
+     * <p>
+     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get contend of
+     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
+     * recursive (optional) - Boolean value used to get a recursive tree (false by default)
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filePath        the path inside repository, used to get content of subdirectories
+     * @param refName         the name of a repository branch or tag or if not given the default branch
+     * @param recursive       flag to get a recursive tree or not
+     * @return a tree with the directories and files of a project
+     * @throws RelevantException if any exception occurs
+     */
+    public List<TreeItem> getTree(Object projectIdOrPath, String filePath, String refName, Boolean recursive)
+            throws RelevantException {
+        return (getTree(projectIdOrPath, filePath, refName, recursive, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of repository files and directories in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
+     * </pre>
+     * <p>
+     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get contend of
+     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
+     * recursive (optional) - Boolean value used to get a recursive tree (false by default)
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filePath        the path inside repository, used to get content of subdirectories
+     * @param refName         the name of a repository branch or tag or if not given the default branch
+     * @param recursive       flag to get a recursive tree or not
+     * @param itemsPerPage    the number of Project instances that will be fetched per page
+     * @return a tree with the directories and files of a project
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<TreeItem> getTree(
+            Object projectIdOrPath,
+            String filePath,
+            String refName,
+            Boolean recursive,
+            int itemsPerPage) throws RelevantException {
+        Form formData = new GitLabApiForm().withParam("id", getProjectIdOrPath(projectIdOrPath), true)
+                .withParam("path", filePath, false)
+                .withParam("ref", (refName != null ? urlEncode(refName) : null), false)
+                .withParam("recursive", recursive, false);
+        return (new Pager<>(this, TreeItem.class, itemsPerPage, formData.asMap(), "projects",
+                getProjectIdOrPath(projectIdOrPath), "repository", "tree"));
+    }
+
+    /**
+     * Get a Stream of repository files and directories in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a Stream containing a tree with the root directories and files of a project
      * @throws RelevantException if any exception occurs
      */
-    public void deleteMergedBranches(Object projectIdOrPath) throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
+    public Stream<TreeItem> getTreeStream(Object projectIdOrPath) throws RelevantException {
+        return (getTreeStream(projectIdOrPath, Symbol.SLASH, "master"));
+    }
+
+    /**
+     * Get a Stream of repository files and directories in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
+     * </pre>
+     * <p>
+     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get content of
+     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filePath        the path inside repository, used to get content of subdirectories
+     * @param refName         the name of a repository branch or tag or if not given the default branch
+     * @return a Stream containing a tree with the directories and files of a project
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<TreeItem> getTreeStream(Object projectIdOrPath, String filePath, String refName)
+            throws RelevantException {
+        return (getTreeStream(projectIdOrPath, filePath, refName, false));
+    }
+
+    /**
+     * Get a Stream of repository files and directories in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/repository/tree</code>
+     * </pre>
+     * <p>
+     * id (required) - The ID of a project path (optional) - The path inside repository. Used to get contend of
+     * subdirectories ref_name (optional) - The name of a repository branch or tag or if not given the default branch
+     * recursive (optional) - Boolean value used to get a recursive tree (false by default)
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filePath        the path inside repository, used to get content of subdirectories
+     * @param refName         the name of a repository branch or tag or if not given the default branch
+     * @param recursive       flag to get a recursive tree or not
+     * @return a Stream containing a tree with the directories and files of a project
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<TreeItem> getTreeStream(Object projectIdOrPath, String filePath, String refName, Boolean recursive)
+            throws RelevantException {
+        return (getTree(projectIdOrPath, filePath, refName, recursive, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Protects a single project repository branch. This is an idempotent function, protecting an already protected
+     * repository branch will not produce an error.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/repository/branches/:branch/protect</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param branchName      the name of the branch to protect
+     * @return the branch info for the protected branch
+     * @throws RelevantException if any exception occurs
+     */
+    public Branch protectBranch(Object projectIdOrPath, String branchName) throws RelevantException {
+        Response response = put(
+                Response.Status.OK,
                 null,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "repository",
-                "merged_branches");
+                "branches",
+                urlEncode(branchName),
+                "protect");
+        return (response.readEntity(Branch.class));
     }
 
     /**
-     * Generate changelog data based on commits in a repository.
+     * Unprotects a single project repository branch. This is an idempotent function, unprotecting an already
+     * unprotected repository branch will not produce an error.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/repository/changelog</code>
+     * <code>GitLab Endpoint: PUT /projects/:id/repository/branches/:branch/unprotect</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param version         the version to generate the changelog for
+     * @param branchName      the name of the branch to un-protect
+     * @return the branch info for the unprotected branch
      * @throws RelevantException if any exception occurs
      */
-    public void generateChangelog(Object projectIdOrPath, String version) throws RelevantException {
-        generateChangelog(projectIdOrPath, new ChangelogPayload(version));
-    }
-
-    /**
-     * Generate changelog data based on commits in a repository.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/repository/changelog</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param payload         the payload to generate the changelog for
-     * @throws RelevantException if any exception occurs
-     */
-    public void generateChangelog(Object projectIdOrPath, ChangelogPayload payload) throws RelevantException {
-        post(
+    public Branch unprotectBranch(Object projectIdOrPath, String branchName) throws RelevantException {
+        Response response = put(
                 Response.Status.OK,
-                new GitLabApiForm(payload.getFormData()),
+                null,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "repository",
-                "changelog");
+                "branches",
+                urlEncode(branchName),
+                "unprotect");
+        return (response.readEntity(Branch.class));
     }
 
 }

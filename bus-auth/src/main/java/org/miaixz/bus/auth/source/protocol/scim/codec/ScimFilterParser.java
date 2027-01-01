@@ -27,6 +27,7 @@ import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
+import org.miaixz.bus.core.xyz.CharKit;
 import org.miaixz.bus.core.xyz.StringKit;
 
 /**
@@ -82,6 +83,25 @@ public class ScimFilterParser {
     }
 
     /**
+     * Parses the complete source into an immutable RFC 7644 filter AST.
+     *
+     * @return parsed filter expression
+     * @throws ValidateException if the source is empty, malformed, unsupported, too deep, or has trailing input
+     */
+    public Filter parse() {
+        if (input.isEmpty()) {
+            throw new ValidateException("SCIM filter must contain an expression");
+        }
+        index = 0;
+        depth = 1;
+        final Filter result = parseOr();
+        if (index != input.length()) {
+            throw new ValidateException("SCIM filter contains trailing or malformed input");
+        }
+        return result;
+    }
+
+    /**
      * Validates one RFC 7644 attribute path without accepting a filter or PATCH value selector.
      *
      * @param input candidate attribute path
@@ -126,63 +146,28 @@ public class ScimFilterParser {
     }
 
     /**
-     * Maps one canonicalized RFC 7644 comparison operator to the shared AST constant.
+     * Tests whether a schema prefix is a syntactically valid absolute URI.
      *
-     * @param value lowercase operator token
-     * @return registered comparison operator
+     * @param value candidate schema URI
+     * @return whether Java's RFC 3986 URI parser accepts an absolute URI
      */
-    private static Filter.Operator comparisonOperator(final String value) {
-        return switch (value) {
-            case "eq" -> Filter.Operator.EQ;
-            case "ne" -> Filter.Operator.NE;
-            case "co" -> Filter.Operator.CO;
-            case "sw" -> Filter.Operator.SW;
-            case "ew" -> Filter.Operator.EW;
-            case "gt" -> Filter.Operator.GT;
-            case "lt" -> Filter.Operator.LT;
-            case "ge" -> Filter.Operator.GE;
-            case "le" -> Filter.Operator.LE;
-            default -> throw new ValidateException("SCIM filter comparison operator is not recognized");
-        };
-    }
-
-    /**
-     * Validates one complete RFC 7644 attrPath lexical value.
-     *
-     * @param value candidate complete path
-     */
-    private static void validateAttributePathValue(final String value) {
-        if (!validAttributePath(value)) {
-            throw new ValidateException("SCIM attribute path does not match RFC 7644 attrPath");
+    private static boolean absoluteUri(final String value) {
+        try {
+            return URI.create(value).isAbsolute();
+        } catch (IllegalArgumentException exception) {
+            return false;
         }
     }
 
     /**
-     * Tests one candidate against {@code [URI ":"] ATTRNAME *1subAttr}.
+     * Tests an ASCII alphabetic character.
      *
-     * @param value candidate lexical value
-     * @return whether the complete candidate is a valid attrPath
+     * @param value candidate UTF-16 code unit
+     * @return whether it is A-Z or a-z
      */
-    private static boolean validAttributePath(final String value) {
-        if (value == null || value.isEmpty()) {
-            return false;
-        }
-        final int separator = value.lastIndexOf(Symbol.C_COLON);
-        final String attribute;
-        if (separator >= 0) {
-            if (separator == 0 || separator == value.length() - 1 || !absoluteUri(value.substring(0, separator))) {
-                return false;
-            }
-            attribute = value.substring(separator + 1);
-        } else {
-            attribute = value;
-        }
-        final int dot = attribute.indexOf(Symbol.C_DOT);
-        if (dot >= 0 && attribute.indexOf(Symbol.C_DOT, dot + 1) >= 0) {
-            return false;
-        }
-        return dot < 0 ? attributeName(attribute)
-                : attributeName(attribute.substring(0, dot)) && attributeName(attribute.substring(dot + 1));
+    private static boolean alpha(final char value) {
+        return value >= Symbol.C_UPPER_A && value <= Symbol.C_UPPER_Z
+                || value >= Symbol.C_LOWER_A && value <= Symbol.C_LOWER_Z;
     }
 
     /**
@@ -204,17 +189,87 @@ public class ScimFilterParser {
     }
 
     /**
-     * Tests whether a schema prefix is a syntactically valid absolute URI.
+     * Tests a comparison-value boundary.
      *
-     * @param value candidate schema URI
-     * @return whether Java's RFC 3986 URI parser accepts an absolute URI
+     * @param value next source character
+     * @return whether the character can terminate a JSON primitive in the filter grammar
      */
-    private static boolean absoluteUri(final String value) {
-        try {
-            return URI.create(value).isAbsolute();
-        } catch (IllegalArgumentException exception) {
+    private static boolean boundary(final char value) {
+        return value == Symbol.C_SPACE || value == Symbol.C_PARENTHESE_RIGHT || value == Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Maps one canonicalized RFC 7644 comparison operator to the shared AST constant.
+     *
+     * @param value lowercase operator token
+     * @return registered comparison operator
+     */
+    private static Filter.Operator comparisonOperator(final String value) {
+        return switch (value) {
+            case "eq" -> Filter.Operator.EQ;
+            case "ne" -> Filter.Operator.NE;
+            case "co" -> Filter.Operator.CO;
+            case "sw" -> Filter.Operator.SW;
+            case "ew" -> Filter.Operator.EW;
+            case "gt" -> Filter.Operator.GT;
+            case "lt" -> Filter.Operator.LT;
+            case "ge" -> Filter.Operator.GE;
+            case "le" -> Filter.Operator.LE;
+            default -> throw new ValidateException("SCIM filter comparison operator is not recognized");
+        };
+    }
+
+    /**
+     * Enters one grouping or valuePath nesting level.
+     */
+    private void enter() {
+        depth++;
+        if (depth > maximumDepth) {
+            throw new ValidateException("SCIM filter exceeds the configured nesting depth");
+        }
+    }
+
+    /**
+     * Leaves one grouping or valuePath nesting level.
+     */
+    private void exit() {
+        depth--;
+    }
+
+    /**
+     * Matches a case-insensitive operator keyword at the current cursor with a token boundary.
+     *
+     * @param value lowercase keyword
+     * @return whether the keyword was consumed
+     */
+    private boolean keyword(final String value) {
+        if (index + value.length() > input.length() || !input.regionMatches(true, index, value, 0, value.length())) {
             return false;
         }
+        final int end = index + value.length();
+        if (end < input.length() && nameCharacter(input.charAt(end))) {
+            return false;
+        }
+        index = end;
+        return true;
+    }
+
+    /**
+     * Matches a case-sensitive JSON literal at the current cursor with a value boundary.
+     *
+     * @param value lowercase JSON literal
+     * @return whether the literal was consumed
+     */
+    private boolean literal(final String value) {
+        if (!input.startsWith(value, index)) {
+            return false;
+        }
+        final int end = index + value.length();
+        if (end < input.length() && !boundary(input.charAt(end))) {
+            return false;
+        }
+        index = end;
+        return true;
     }
 
     /**
@@ -228,81 +283,13 @@ public class ScimFilterParser {
     }
 
     /**
-     * Tests an ASCII alphabetic character.
-     *
-     * @param value candidate UTF-16 code unit
-     * @return whether it is A-Z or a-z
-     */
-    private static boolean alpha(final char value) {
-        return value >= Symbol.C_UPPER_A && value <= Symbol.C_UPPER_Z
-                || value >= Symbol.C_LOWER_A && value <= Symbol.C_LOWER_Z;
-    }
-
-    /**
-     * Tests an ASCII decimal digit.
-     *
-     * @param value candidate UTF-16 code unit
-     * @return whether it is 0-9
-     */
-    private static boolean digit(final char value) {
-        return value >= Symbol.C_ZERO && value <= Symbol.C_NINE;
-    }
-
-    /**
      * Tests an RFC 7644 nameChar.
      *
      * @param value candidate UTF-16 code unit
      * @return whether it is an ASCII letter, digit, hyphen, or underscore
      */
     private static boolean nameCharacter(final char value) {
-        return alpha(value) || digit(value) || value == Symbol.C_MINUS || value == Symbol.C_UNDERLINE;
-    }
-
-    /**
-     * Tests a comparison-value boundary.
-     *
-     * @param value next source character
-     * @return whether the character can terminate a JSON primitive in the filter grammar
-     */
-    private static boolean boundary(final char value) {
-        return value == Symbol.C_SPACE || value == Symbol.C_PARENTHESE_RIGHT || value == Symbol.C_BRACKET_RIGHT;
-    }
-
-    /**
-     * Parses the complete source into an immutable RFC 7644 filter AST.
-     *
-     * @return parsed filter expression
-     * @throws ValidateException if the source is empty, malformed, unsupported, too deep, or has trailing input
-     */
-    public Filter parse() {
-        if (input.isEmpty()) {
-            throw new ValidateException("SCIM filter must contain an expression");
-        }
-        index = 0;
-        depth = 1;
-        final Filter result = parseOr();
-        if (index != input.length()) {
-            throw new ValidateException("SCIM filter contains trailing or malformed input");
-        }
-        return result;
-    }
-
-    /**
-     * Parses the lowest-precedence logical OR chain.
-     *
-     * @return parsed OR expression or its single operand
-     */
-    private Filter parseOr() {
-        Filter left = parseAnd();
-        while (true) {
-            final int checkpoint = index;
-            if (!spaces() || !keyword("or")) {
-                index = checkpoint;
-                return left;
-            }
-            requireSpaces("SCIM logical or requires surrounding spaces");
-            left = new Filter.Or(left, parseAnd());
-        }
+        return alpha(value) || CharKit.isNumber(value) || value == Symbol.C_MINUS || value == Symbol.C_UNDERLINE;
     }
 
     /**
@@ -324,56 +311,48 @@ public class ScimFilterParser {
     }
 
     /**
-     * Parses a logical NOT expression or delegates to a grouped/attribute primary expression.
+     * Parses one ASCII SCIM attribute name from the current cursor.
      *
-     * @return parsed unary expression
+     * @return original attribute name
      */
-    private Filter parseUnary() {
-        final int checkpoint = index;
-        if (keyword("not")) {
-            spaces();
-            require(Symbol.C_PARENTHESE_LEFT, "SCIM logical not requires a parenthesized operand");
-            enter();
-            final Filter operand = parseOr();
-            exit();
-            require(Symbol.C_PARENTHESE_RIGHT, "SCIM logical not requires a closing parenthesis");
-            return new Filter.Not(operand);
+    private String parseAttributeName() {
+        final int start = index;
+        if (index >= input.length() || !alpha(input.charAt(index))) {
+            throw new ValidateException("SCIM attribute name must begin with an ASCII letter");
         }
-        index = checkpoint;
-        return parsePrimary();
+        index++;
+        while (index < input.length() && nameCharacter(input.charAt(index))) {
+            index++;
+        }
+        return input.substring(start, index);
     }
 
     /**
-     * Parses an explicit grouping, valuePath, presence expression, or comparison expression.
+     * Parses and validates one complete attribute path token at the current cursor.
      *
-     * @return parsed primary expression
+     * @return original attribute path lexical value
      */
-    private Filter parsePrimary() {
-        if (peek(Symbol.C_PARENTHESE_LEFT)) {
+    private Filter.AttributePath parseAttributePath() {
+        final int start = index;
+        while (index < input.length()) {
+            final char character = input.charAt(index);
+            if (character == Symbol.C_SPACE) {
+                break;
+            }
+            if (character == Symbol.C_BRACKET_LEFT && validAttributePath(input.substring(start, index))) {
+                break;
+            }
+            if (character == Symbol.C_PARENTHESE_RIGHT || character == Symbol.C_BRACKET_RIGHT) {
+                break;
+            }
             index++;
-            enter();
-            final Filter grouped = parseOr();
-            exit();
-            require(Symbol.C_PARENTHESE_RIGHT, "SCIM filter grouping requires a closing parenthesis");
-            return grouped;
         }
-        final Filter.AttributePath path = parseAttributePath();
-        if (peek(Symbol.C_BRACKET_LEFT)) {
-            index++;
-            enter();
-            final Filter nested = parseOr();
-            exit();
-            require(Symbol.C_BRACKET_RIGHT, "SCIM valuePath requires a closing bracket");
-            return new Filter.ValuePath(path, nested);
+        if (index == start) {
+            throw new ValidateException("SCIM filter requires an attribute path");
         }
-        requireSpaces("SCIM attribute expression requires a spaced operator");
-        final String operator = StringKit.toLowerCase(parseWord());
-        if ("pr".equals(operator)) {
-            return new Filter.Present(path);
-        }
-        final Filter.Operator comparisonOperator = comparisonOperator(operator);
-        requireSpaces("SCIM comparison operator requires a spaced value");
-        return new Filter.Compare(path, comparisonOperator, parseComparisonValue());
+        final String value = input.substring(start, index);
+        validateAttributePathValue(value);
+        return Filter.AttributePath.parse(value);
     }
 
     /**
@@ -395,6 +374,45 @@ public class ScimFilterParser {
             return new Filter.NullValue();
         }
         return new Filter.NumberValue(parseJsonNumber());
+    }
+
+    /**
+     * Parses one exact JSON number and preserves arbitrary decimal precision.
+     *
+     * @return exact decimal value
+     */
+    private BigDecimal parseJsonNumber() {
+        final int start = index;
+        if (peek(Symbol.C_MINUS)) {
+            index++;
+        }
+        if (peek(Symbol.C_ZERO)) {
+            index++;
+            if (index < input.length() && CharKit.isNumber(input.charAt(index))) {
+                throw new ValidateException("SCIM filter number must not contain a leading zero");
+            }
+        } else {
+            requireDigits("SCIM filter number requires an integer part");
+        }
+        if (peek(Symbol.C_DOT)) {
+            index++;
+            requireDigits("SCIM filter number fraction requires digits");
+        }
+        if (peek('e') || peek('E')) {
+            index++;
+            if (peek(Symbol.C_PLUS) || peek(Symbol.C_MINUS)) {
+                index++;
+            }
+            requireDigits("SCIM filter number exponent requires digits");
+        }
+        if (index == start || index == start + 1 && input.charAt(start) == Symbol.C_MINUS) {
+            throw new ValidateException("SCIM filter comparison requires a JSON primitive value");
+        }
+        try {
+            return new BigDecimal(input.substring(start, index));
+        } catch (NumberFormatException exception) {
+            throw new ValidateException("SCIM filter number is invalid", exception);
+        }
     }
 
     /**
@@ -437,6 +455,77 @@ public class ScimFilterParser {
     }
 
     /**
+     * Parses the lowest-precedence logical OR chain.
+     *
+     * @return parsed OR expression or its single operand
+     */
+    private Filter parseOr() {
+        Filter left = parseAnd();
+        while (true) {
+            final int checkpoint = index;
+            if (!spaces() || !keyword("or")) {
+                index = checkpoint;
+                return left;
+            }
+            requireSpaces("SCIM logical or requires surrounding spaces");
+            left = new Filter.Or(left, parseAnd());
+        }
+    }
+
+    /**
+     * Parses an explicit grouping, valuePath, presence expression, or comparison expression.
+     *
+     * @return parsed primary expression
+     */
+    private Filter parsePrimary() {
+        if (peek(Symbol.C_PARENTHESE_LEFT)) {
+            index++;
+            enter();
+            final Filter grouped = parseOr();
+            exit();
+            require(Symbol.C_PARENTHESE_RIGHT, "SCIM filter grouping requires a closing parenthesis");
+            return grouped;
+        }
+        final Filter.AttributePath path = parseAttributePath();
+        if (peek(Symbol.C_BRACKET_LEFT)) {
+            index++;
+            enter();
+            final Filter nested = parseOr();
+            exit();
+            require(Symbol.C_BRACKET_RIGHT, "SCIM valuePath requires a closing bracket");
+            return new Filter.ValuePath(path, nested);
+        }
+        requireSpaces("SCIM attribute expression requires a spaced operator");
+        final String operator = StringKit.toLowerCase(parseWord());
+        if ("pr".equals(operator)) {
+            return new Filter.Present(path);
+        }
+        final Filter.Operator comparisonOperator = comparisonOperator(operator);
+        requireSpaces("SCIM comparison operator requires a spaced value");
+        return new Filter.Compare(path, comparisonOperator, parseComparisonValue());
+    }
+
+    /**
+     * Parses a logical NOT expression or delegates to a grouped/attribute primary expression.
+     *
+     * @return parsed unary expression
+     */
+    private Filter parseUnary() {
+        final int checkpoint = index;
+        if (keyword("not")) {
+            spaces();
+            require(Symbol.C_PARENTHESE_LEFT, "SCIM logical not requires a parenthesized operand");
+            enter();
+            final Filter operand = parseOr();
+            exit();
+            require(Symbol.C_PARENTHESE_RIGHT, "SCIM logical not requires a closing parenthesis");
+            return new Filter.Not(operand);
+        }
+        index = checkpoint;
+        return parsePrimary();
+    }
+
+    /**
      * Parses the four hexadecimal digits following a JSON Unicode escape.
      *
      * @return decoded UTF-16 code unit
@@ -457,90 +546,6 @@ public class ScimFilterParser {
     }
 
     /**
-     * Parses one exact JSON number and preserves arbitrary decimal precision.
-     *
-     * @return exact decimal value
-     */
-    private BigDecimal parseJsonNumber() {
-        final int start = index;
-        if (peek(Symbol.C_MINUS)) {
-            index++;
-        }
-        if (peek(Symbol.C_ZERO)) {
-            index++;
-            if (index < input.length() && digit(input.charAt(index))) {
-                throw new ValidateException("SCIM filter number must not contain a leading zero");
-            }
-        } else {
-            requireDigits("SCIM filter number requires an integer part");
-        }
-        if (peek(Symbol.C_DOT)) {
-            index++;
-            requireDigits("SCIM filter number fraction requires digits");
-        }
-        if (peek('e') || peek('E')) {
-            index++;
-            if (peek(Symbol.C_PLUS) || peek(Symbol.C_MINUS)) {
-                index++;
-            }
-            requireDigits("SCIM filter number exponent requires digits");
-        }
-        if (index == start || index == start + 1 && input.charAt(start) == Symbol.C_MINUS) {
-            throw new ValidateException("SCIM filter comparison requires a JSON primitive value");
-        }
-        try {
-            return new BigDecimal(input.substring(start, index));
-        } catch (NumberFormatException exception) {
-            throw new ValidateException("SCIM filter number is invalid", exception);
-        }
-    }
-
-    /**
-     * Parses and validates one complete attribute path token at the current cursor.
-     *
-     * @return original attribute path lexical value
-     */
-    private Filter.AttributePath parseAttributePath() {
-        final int start = index;
-        while (index < input.length()) {
-            final char character = input.charAt(index);
-            if (character == Symbol.C_SPACE) {
-                break;
-            }
-            if (character == Symbol.C_BRACKET_LEFT && validAttributePath(input.substring(start, index))) {
-                break;
-            }
-            if (character == Symbol.C_PARENTHESE_RIGHT || character == Symbol.C_BRACKET_RIGHT) {
-                break;
-            }
-            index++;
-        }
-        if (index == start) {
-            throw new ValidateException("SCIM filter requires an attribute path");
-        }
-        final String value = input.substring(start, index);
-        validateAttributePathValue(value);
-        return Filter.AttributePath.parse(value);
-    }
-
-    /**
-     * Parses one ASCII SCIM attribute name from the current cursor.
-     *
-     * @return original attribute name
-     */
-    private String parseAttributeName() {
-        final int start = index;
-        if (index >= input.length() || !alpha(input.charAt(index))) {
-            throw new ValidateException("SCIM attribute name must begin with an ASCII letter");
-        }
-        index++;
-        while (index < input.length() && nameCharacter(input.charAt(index))) {
-            index++;
-        }
-        return input.substring(start, index);
-    }
-
-    /**
      * Parses an ASCII alphabetic operator token.
      *
      * @return operator lexical value
@@ -557,39 +562,41 @@ public class ScimFilterParser {
     }
 
     /**
-     * Matches a case-insensitive operator keyword at the current cursor with a token boundary.
+     * Tests the current source character.
      *
-     * @param value lowercase keyword
-     * @return whether the keyword was consumed
+     * @param character candidate character
+     * @return whether the cursor points to the candidate
      */
-    private boolean keyword(final String value) {
-        if (index + value.length() > input.length() || !input.regionMatches(true, index, value, 0, value.length())) {
-            return false;
-        }
-        final int end = index + value.length();
-        if (end < input.length() && nameCharacter(input.charAt(end))) {
-            return false;
-        }
-        index = end;
-        return true;
+    private boolean peek(final char character) {
+        return index < input.length() && input.charAt(index) == character;
     }
 
     /**
-     * Matches a case-sensitive JSON literal at the current cursor with a value boundary.
+     * Requires one exact punctuation character at the current cursor.
      *
-     * @param value lowercase JSON literal
-     * @return whether the literal was consumed
+     * @param character required punctuation
+     * @param message   validation message used on mismatch
      */
-    private boolean literal(final String value) {
-        if (!input.startsWith(value, index)) {
-            return false;
+    private void require(final char character, final String message) {
+        if (!peek(character)) {
+            throw new ValidateException(message);
         }
-        final int end = index + value.length();
-        if (end < input.length() && !boundary(input.charAt(end))) {
-            return false;
+        index++;
+    }
+
+    /**
+     * Requires one or more decimal digits.
+     *
+     * @param message validation message used when no digit is present
+     */
+    private void requireDigits(final String message) {
+        final int start = index;
+        while (index < input.length() && CharKit.isNumber(input.charAt(index))) {
+            index++;
         }
-        index = end;
-        return true;
+        if (index == start) {
+            throw new ValidateException(message);
+        }
     }
 
     /**
@@ -617,58 +624,42 @@ public class ScimFilterParser {
     }
 
     /**
-     * Requires one or more decimal digits.
+     * Validates one complete RFC 7644 attrPath lexical value.
      *
-     * @param message validation message used when no digit is present
+     * @param value candidate complete path
      */
-    private void requireDigits(final String message) {
-        final int start = index;
-        while (index < input.length() && digit(input.charAt(index))) {
-            index++;
-        }
-        if (index == start) {
-            throw new ValidateException(message);
+    private static void validateAttributePathValue(final String value) {
+        if (!validAttributePath(value)) {
+            throw new ValidateException("SCIM attribute path does not match RFC 7644 attrPath");
         }
     }
 
     /**
-     * Requires one exact punctuation character at the current cursor.
+     * Tests one candidate against {@code [URI ":"] ATTRNAME *1subAttr}.
      *
-     * @param character required punctuation
-     * @param message   validation message used on mismatch
+     * @param value candidate lexical value
+     * @return whether the complete candidate is a valid attrPath
      */
-    private void require(final char character, final String message) {
-        if (!peek(character)) {
-            throw new ValidateException(message);
+    private static boolean validAttributePath(final String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
         }
-        index++;
-    }
-
-    /**
-     * Tests the current source character.
-     *
-     * @param character candidate character
-     * @return whether the cursor points to the candidate
-     */
-    private boolean peek(final char character) {
-        return index < input.length() && input.charAt(index) == character;
-    }
-
-    /**
-     * Enters one grouping or valuePath nesting level.
-     */
-    private void enter() {
-        depth++;
-        if (depth > maximumDepth) {
-            throw new ValidateException("SCIM filter exceeds the configured nesting depth");
+        final int separator = value.lastIndexOf(Symbol.C_COLON);
+        final String attribute;
+        if (separator >= 0) {
+            if (separator == 0 || separator == value.length() - 1 || !absoluteUri(value.substring(0, separator))) {
+                return false;
+            }
+            attribute = value.substring(separator + 1);
+        } else {
+            attribute = value;
         }
-    }
-
-    /**
-     * Leaves one grouping or valuePath nesting level.
-     */
-    private void exit() {
-        depth--;
+        final int dot = attribute.indexOf(Symbol.C_DOT);
+        if (dot >= 0 && attribute.indexOf(Symbol.C_DOT, dot + 1) >= 0) {
+            return false;
+        }
+        return dot < 0 ? attributeName(attribute)
+                : attributeName(attribute.substring(0, dot)) && attributeName(attribute.substring(dot + 1));
     }
 
 }

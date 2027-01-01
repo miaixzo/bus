@@ -37,45 +37,14 @@ import org.miaixz.bus.core.xyz.ObjectKit;
 public interface TreeEntry<K, V> extends Map.Entry<K, V> {
 
     /**
-     * Retrieves the depth or level of this node within its tree structure. The root node typically has a weight of 0.
+     * Checks if this node has a direct child with the specified key.
      *
-     * @return The integer weight (depth) of the current node from the root.
+     * @param key The key of the child node to check for.
+     * @return {@code true} if a direct child with the given key exists, {@code false} otherwise.
      */
-    int getWeight();
-
-    /**
-     * Retrieves the root node of the tree to which this node belongs. The root node is the topmost node in the
-     * hierarchy, having no parent.
-     *
-     * @return The root {@link TreeEntry} of the tree.
-     */
-    TreeEntry<K, V> getRoot();
-
-    /**
-     * Checks if this node has a directly declared parent.
-     *
-     * @return {@code true} if this node has an immediate parent, {@code false} otherwise (e.g., if it's a root node).
-     */
-    default boolean hasParent() {
-        return ObjectKit.isNotNull(getDeclaredParent());
+    default boolean containsChild(final K key) {
+        return ObjectKit.isNotNull(getChild(key));
     }
-
-    /**
-     * Retrieves the directly declared parent node of this node.
-     *
-     * @return The immediate parent {@link TreeEntry}, or {@code null} if this node is a root node or has no declared
-     *         parent.
-     */
-    TreeEntry<K, V> getDeclaredParent();
-
-    /**
-     * Retrieves a specific ancestor node by its key within the tree structure. This method traverses up the hierarchy
-     * from the current node to find the ancestor.
-     *
-     * @param key The key of the specific parent (ancestor) node to retrieve.
-     * @return The specified parent {@link TreeEntry}, or {@code null} if no such ancestor is found.
-     */
-    TreeEntry<K, V> getParent(K key);
 
     /**
      * Checks if a node with the given key is an ancestor of this node.
@@ -98,11 +67,12 @@ public interface TreeEntry<K, V> extends Map.Entry<K, V> {
     void forEachChild(boolean includeSelf, ConsumerX<TreeEntry<K, V>> nodeConsumer);
 
     /**
-     * Retrieves a map of the direct children of this node, where keys are the children's keys.
+     * Retrieves a specific child node by its key from the direct children of this node.
      *
-     * @return A {@link Map} containing the direct child {@link TreeEntry} objects, keyed by their keys.
+     * @param key The key of the specific child node to retrieve.
+     * @return The specified child {@link TreeEntry}, or {@code null} if no direct child with that key is found.
      */
-    Map<K, TreeEntry<K, V>> getDeclaredChildren();
+    TreeEntry<K, V> getChild(K key);
 
     /**
      * Retrieves a map of all descendant nodes (direct and indirect children) of this node, keyed by their keys.
@@ -110,6 +80,45 @@ public interface TreeEntry<K, V> extends Map.Entry<K, V> {
      * @return A {@link Map} containing all descendant {@link TreeEntry} objects, keyed by their keys.
      */
     Map<K, TreeEntry<K, V>> getChildren();
+
+    /**
+     * Retrieves a map of the direct children of this node, where keys are the children's keys.
+     *
+     * @return A {@link Map} containing the direct child {@link TreeEntry} objects, keyed by their keys.
+     */
+    Map<K, TreeEntry<K, V>> getDeclaredChildren();
+
+    /**
+     * Retrieves the directly declared parent node of this node.
+     *
+     * @return The immediate parent {@link TreeEntry}, or {@code null} if this node is a root node or has no declared
+     *         parent.
+     */
+    TreeEntry<K, V> getDeclaredParent();
+
+    /**
+     * Retrieves a specific ancestor node by its key within the tree structure. This method traverses up the hierarchy
+     * from the current node to find the ancestor.
+     *
+     * @param key The key of the specific parent (ancestor) node to retrieve.
+     * @return The specified parent {@link TreeEntry}, or {@code null} if no such ancestor is found.
+     */
+    TreeEntry<K, V> getParent(K key);
+
+    /**
+     * Retrieves the root node of the tree to which this node belongs. The root node is the topmost node in the
+     * hierarchy, having no parent.
+     *
+     * @return The root {@link TreeEntry} of the tree.
+     */
+    TreeEntry<K, V> getRoot();
+
+    /**
+     * Retrieves the depth or level of this node within its tree structure. The root node typically has a weight of 0.
+     *
+     * @return The integer weight (depth) of the current node from the root.
+     */
+    int getWeight();
 
     /**
      * Checks if this node has any direct child nodes.
@@ -121,21 +130,12 @@ public interface TreeEntry<K, V> extends Map.Entry<K, V> {
     }
 
     /**
-     * Retrieves a specific child node by its key from the direct children of this node.
+     * Checks if this node has a directly declared parent.
      *
-     * @param key The key of the specific child node to retrieve.
-     * @return The specified child {@link TreeEntry}, or {@code null} if no direct child with that key is found.
+     * @return {@code true} if this node has an immediate parent, {@code false} otherwise (e.g., if it's a root node).
      */
-    TreeEntry<K, V> getChild(K key);
-
-    /**
-     * Checks if this node has a direct child with the specified key.
-     *
-     * @param key The key of the child node to check for.
-     * @return {@code true} if a direct child with the given key exists, {@code false} otherwise.
-     */
-    default boolean containsChild(final K key) {
-        return ObjectKit.isNotNull(getChild(key));
+    default boolean hasParent() {
+        return ObjectKit.isNotNull(getDeclaredParent());
     }
 
 }

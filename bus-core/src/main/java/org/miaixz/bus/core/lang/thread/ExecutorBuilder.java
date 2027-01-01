@@ -102,6 +102,26 @@ public class ExecutorBuilder implements Builder<ThreadPoolExecutor> {
     }
 
     /**
+     * Builds and returns a new {@link ThreadPoolExecutor} instance based on the current builder's configuration.
+     *
+     * @return A new {@link ThreadPoolExecutor}.
+     */
+    @Override
+    public ThreadPoolExecutor build() {
+        return build(this);
+    }
+
+    /**
+     * Creates an {@link ExecutorService} that is wrapped by a {@link FinalizableDelegatedExecutorService}. This
+     * provides an {@link ExecutorService} that can be gracefully shut down and has its resources reclaimed.
+     *
+     * @return A new {@link ExecutorService} with finalization capabilities.
+     */
+    public ExecutorService buildFinalizable() {
+        return new FinalizableDelegatedExecutorService(build());
+    }
+
+    /**
      * Creates a new {@code ExecutorBuilder} instance, initiating the build process for a {@link ThreadPoolExecutor}.
      *
      * @return A new {@code ExecutorBuilder} instance.
@@ -111,32 +131,15 @@ public class ExecutorBuilder implements Builder<ThreadPoolExecutor> {
     }
 
     /**
-     * Builds a {@link ThreadPoolExecutor} based on the configurations provided by the given {@code ExecutorBuilder}.
+     * Sets whether core threads are allowed to time out and terminate if they remain idle for the
+     * {@code keepAliveTime}. By default, core threads do not time out.
      *
-     * @param builder The {@code ExecutorBuilder} containing the desired thread pool configurations.
-     * @return A newly constructed {@link ThreadPoolExecutor}.
+     * @param allowCoreThreadTimeOut {@code true} to allow core threads to time out; {@code false} otherwise.
+     * @return This {@code ExecutorBuilder} instance for method chaining.
      */
-    private static ThreadPoolExecutor build(final ExecutorBuilder builder) {
-        final int corePoolSize = builder.corePoolSize;
-        final int maxPoolSize = builder.maxPoolSize;
-        final long keepAliveTime = builder.keepAliveTime;
-        final BlockingQueue<Runnable> workQueue;
-        // If corePoolSize is 0, use SynchronousQueue to avoid infinite blocking.
-        workQueue = Objects.requireNonNullElseGet(
-                builder.workQueue,
-                () -> (corePoolSize <= 0) ? new SynchronousQueue<>()
-                        : new LinkedBlockingQueue<>(DEFAULT_QUEUE_CAPACITY));
-        final ThreadFactory threadFactory = (null != builder.threadFactory) ? builder.threadFactory
-                : Executors.defaultThreadFactory();
-        final RejectedExecutionHandler handler = ObjectKit
-                .defaultIfNull(builder.handler, RejectPolicy.ABORT.getValue());
-
-        final ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(corePoolSize, maxPoolSize, keepAliveTime,
-                TimeUnit.NANOSECONDS, workQueue, threadFactory, handler);
-        if (null != builder.allowCoreThreadTimeOut) {
-            threadPoolExecutor.allowCoreThreadTimeOut(builder.allowCoreThreadTimeOut);
-        }
-        return threadPoolExecutor;
+    public ExecutorBuilder setAllowCoreThreadTimeOut(final boolean allowCoreThreadTimeOut) {
+        this.allowCoreThreadTimeOut = allowCoreThreadTimeOut;
+        return this;
     }
 
     /**
@@ -152,15 +155,16 @@ public class ExecutorBuilder implements Builder<ThreadPoolExecutor> {
     }
 
     /**
-     * Sets the maximum pool size for the thread pool. This is the maximum number of threads that can exist in the pool
-     * at any given time.
+     * Sets the {@link RejectedExecutionHandler} for the thread pool. This handler is invoked when the
+     * {@link ThreadPoolExecutor} cannot accept a new task, typically because the pool is saturated and its work queue
+     * is full.
      *
-     * @param maxPoolSize The maximum number of threads allowed to execute concurrently. Default is
-     *                    {@link Integer#MAX_VALUE}.
+     * @param handler The {@link RejectedExecutionHandler} to use.
      * @return This {@code ExecutorBuilder} instance for method chaining.
+     * @see RejectPolicy
      */
-    public ExecutorBuilder setMaxPoolSize(final int maxPoolSize) {
-        this.maxPoolSize = maxPoolSize;
+    public ExecutorBuilder setHandler(final RejectedExecutionHandler handler) {
+        this.handler = handler;
         return this;
     }
 
@@ -185,6 +189,32 @@ public class ExecutorBuilder implements Builder<ThreadPoolExecutor> {
      */
     public ExecutorBuilder setKeepAliveTime(final long keepAliveTime) {
         this.keepAliveTime = keepAliveTime;
+        return this;
+    }
+
+    /**
+     * Sets the maximum pool size for the thread pool. This is the maximum number of threads that can exist in the pool
+     * at any given time.
+     *
+     * @param maxPoolSize The maximum number of threads allowed to execute concurrently. Default is
+     *                    {@link Integer#MAX_VALUE}.
+     * @return This {@code ExecutorBuilder} instance for method chaining.
+     */
+    public ExecutorBuilder setMaxPoolSize(final int maxPoolSize) {
+        this.maxPoolSize = maxPoolSize;
+        return this;
+    }
+
+    /**
+     * Sets the {@link ThreadFactory} to be used for creating new threads in the pool. This allows for custom thread
+     * naming, daemon status, and priority settings.
+     *
+     * @param threadFactory The {@link ThreadFactory} to use.
+     * @return This {@code ExecutorBuilder} instance for method chaining.
+     * @see ThreadFactoryBuilder
+     */
+    public ExecutorBuilder setThreadFactory(final ThreadFactory threadFactory) {
+        this.threadFactory = threadFactory;
         return this;
     }
 
@@ -222,18 +252,6 @@ public class ExecutorBuilder implements Builder<ThreadPoolExecutor> {
     }
 
     /**
-     * Configures the builder to use a {@link LinkedBlockingQueue} as the waiting queue. When the queue is full, if the
-     * number of active threads is less than {@code maxPoolSize}, a new thread will be created; otherwise, the rejection
-     * policy will be triggered.
-     *
-     * @param capacity The capacity of the {@link LinkedBlockingQueue}.
-     * @return This {@code ExecutorBuilder} instance for method chaining.
-     */
-    public ExecutorBuilder useLinkedBlockingQueue(final int capacity) {
-        return setWorkQueue(new LinkedBlockingQueue<>(capacity));
-    }
-
-    /**
      * Configures the builder to use an {@link ArrayBlockingQueue} as the waiting queue. This is a bounded queue, which
      * limits queue growth. When the queue is full, if the number of active threads is less than {@code maxPoolSize}, a
      * new thread will be created; otherwise, the rejection policy will be triggered.
@@ -243,6 +261,18 @@ public class ExecutorBuilder implements Builder<ThreadPoolExecutor> {
      */
     public ExecutorBuilder useArrayBlockingQueue(final int capacity) {
         return setWorkQueue(new ArrayBlockingQueue<>(capacity));
+    }
+
+    /**
+     * Configures the builder to use a {@link LinkedBlockingQueue} as the waiting queue. When the queue is full, if the
+     * number of active threads is less than {@code maxPoolSize}, a new thread will be created; otherwise, the rejection
+     * policy will be triggered.
+     *
+     * @param capacity The capacity of the {@link LinkedBlockingQueue}.
+     * @return This {@code ExecutorBuilder} instance for method chaining.
+     */
+    public ExecutorBuilder useLinkedBlockingQueue(final int capacity) {
+        return setWorkQueue(new LinkedBlockingQueue<>(capacity));
     }
 
     /**
@@ -269,62 +299,32 @@ public class ExecutorBuilder implements Builder<ThreadPoolExecutor> {
     }
 
     /**
-     * Sets the {@link ThreadFactory} to be used for creating new threads in the pool. This allows for custom thread
-     * naming, daemon status, and priority settings.
+     * Builds a {@link ThreadPoolExecutor} based on the configurations provided by the given {@code ExecutorBuilder}.
      *
-     * @param threadFactory The {@link ThreadFactory} to use.
-     * @return This {@code ExecutorBuilder} instance for method chaining.
-     * @see ThreadFactoryBuilder
+     * @param builder The {@code ExecutorBuilder} containing the desired thread pool configurations.
+     * @return A newly constructed {@link ThreadPoolExecutor}.
      */
-    public ExecutorBuilder setThreadFactory(final ThreadFactory threadFactory) {
-        this.threadFactory = threadFactory;
-        return this;
-    }
+    private static ThreadPoolExecutor build(final ExecutorBuilder builder) {
+        final int corePoolSize = builder.corePoolSize;
+        final int maxPoolSize = builder.maxPoolSize;
+        final long keepAliveTime = builder.keepAliveTime;
+        final BlockingQueue<Runnable> workQueue;
+        // If corePoolSize is 0, use SynchronousQueue to avoid infinite blocking.
+        workQueue = Objects.requireNonNullElseGet(
+                builder.workQueue,
+                () -> (corePoolSize <= 0) ? new SynchronousQueue<>()
+                        : new LinkedBlockingQueue<>(DEFAULT_QUEUE_CAPACITY));
+        final ThreadFactory threadFactory = (null != builder.threadFactory) ? builder.threadFactory
+                : Executors.defaultThreadFactory();
+        final RejectedExecutionHandler handler = ObjectKit
+                .defaultIfNull(builder.handler, RejectPolicy.ABORT.getValue());
 
-    /**
-     * Sets the {@link RejectedExecutionHandler} for the thread pool. This handler is invoked when the
-     * {@link ThreadPoolExecutor} cannot accept a new task, typically because the pool is saturated and its work queue
-     * is full.
-     *
-     * @param handler The {@link RejectedExecutionHandler} to use.
-     * @return This {@code ExecutorBuilder} instance for method chaining.
-     * @see RejectPolicy
-     */
-    public ExecutorBuilder setHandler(final RejectedExecutionHandler handler) {
-        this.handler = handler;
-        return this;
-    }
-
-    /**
-     * Sets whether core threads are allowed to time out and terminate if they remain idle for the
-     * {@code keepAliveTime}. By default, core threads do not time out.
-     *
-     * @param allowCoreThreadTimeOut {@code true} to allow core threads to time out; {@code false} otherwise.
-     * @return This {@code ExecutorBuilder} instance for method chaining.
-     */
-    public ExecutorBuilder setAllowCoreThreadTimeOut(final boolean allowCoreThreadTimeOut) {
-        this.allowCoreThreadTimeOut = allowCoreThreadTimeOut;
-        return this;
-    }
-
-    /**
-     * Builds and returns a new {@link ThreadPoolExecutor} instance based on the current builder's configuration.
-     *
-     * @return A new {@link ThreadPoolExecutor}.
-     */
-    @Override
-    public ThreadPoolExecutor build() {
-        return build(this);
-    }
-
-    /**
-     * Creates an {@link ExecutorService} that is wrapped by a {@link FinalizableDelegatedExecutorService}. This
-     * provides an {@link ExecutorService} that can be gracefully shut down and has its resources reclaimed.
-     *
-     * @return A new {@link ExecutorService} with finalization capabilities.
-     */
-    public ExecutorService buildFinalizable() {
-        return new FinalizableDelegatedExecutorService(build());
+        final ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(corePoolSize, maxPoolSize, keepAliveTime,
+                TimeUnit.NANOSECONDS, workQueue, threadFactory, handler);
+        if (null != builder.allowCoreThreadTimeOut) {
+            threadPoolExecutor.allowCoreThreadTimeOut(builder.allowCoreThreadTimeOut);
+        }
+        return threadPoolExecutor;
     }
 
 }

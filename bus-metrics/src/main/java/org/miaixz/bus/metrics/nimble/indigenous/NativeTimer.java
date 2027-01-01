@@ -104,22 +104,27 @@ public class NativeTimer implements Timer {
      * Counter incremented on each recording; used to throttle violation checks.
      */
     private final AtomicInteger recordsSinceLastCheck = new AtomicInteger();
+
     /**
      * One-minute rolling digest ring with one-second resolution.
      */
     private final DigestBucket[] oneMinuteBuckets = buckets();
+
     /**
      * Five-minute rolling digest ring with five-second resolution.
      */
     private final DigestBucket[] fiveMinuteBuckets = buckets();
+
     /**
      * Monotonic nanosecond source used to assign rolling buckets.
      */
     private final LongSupplier nanoClock;
+
     /**
      * Greatest clock value observed, preventing a custom clock rollback from reviving expired buckets.
      */
     private final AtomicLong lastObservedNanos = new AtomicLong(Long.MIN_VALUE);
+
     /**
      * Maximum recorded duration in nanoseconds.
      */
@@ -155,132 +160,6 @@ public class NativeTimer implements Timer {
     }
 
     /**
-     * Creates an initialized digest bucket ring.
-     *
-     * @return fixed-size bucket ring
-     */
-    private static DigestBucket[] buckets() {
-        DigestBucket[] result = new DigestBucket[WINDOW_BUCKETS];
-        for (int index = 0; index < result.length; index++) {
-            result[index] = new DigestBucket();
-        }
-        return result;
-    }
-
-    /**
-     * Validates a percentile argument.
-     *
-     * @param percentile percentile to validate
-     */
-    private static void validatePercentile(double percentile) {
-        if (!Double.isFinite(percentile) || percentile < 0 || percentile > 1) {
-            throw new IllegalArgumentException("Timer percentile must be between 0 and 1");
-        }
-    }
-
-    /**
-     * Adds a value to the current generation in a digest ring.
-     *
-     * @param ring        digest ring
-     * @param bucketNanos bucket width
-     * @param timestamp   observation timestamp
-     * @param value       observed duration
-     */
-    private static void addRolling(DigestBucket[] ring, long bucketNanos, long timestamp, double value) {
-        long generation = Math.floorDiv(timestamp, bucketNanos);
-        int index = Math.floorMod(generation, ring.length);
-        ring[index].add(generation, value);
-    }
-
-    /**
-     * Merges all live bucket generations into a temporary digest.
-     *
-     * @param ring        digest ring
-     * @param bucketNanos bucket width
-     * @param timestamp   read timestamp
-     * @return merged rolling digest
-     */
-    private static TDigest rolling(DigestBucket[] ring, long bucketNanos, long timestamp) {
-        long currentGeneration = Math.floorDiv(timestamp, bucketNanos);
-        long firstGeneration = currentGeneration - ring.length + 1;
-        TDigest merged = new TDigest();
-        for (DigestBucket bucket : ring) {
-            bucket.mergeInto(merged, firstGeneration, currentGeneration);
-        }
-        return merged;
-    }
-
-    /**
-     * Clears every bucket in a digest ring.
-     *
-     * @param ring digest ring
-     */
-    private static void clear(DigestBucket[] ring) {
-        for (DigestBucket bucket : ring) {
-            bucket.clear();
-        }
-    }
-
-    /**
-     * Returns a non-decreasing clock value.
-     *
-     * @return monotonic nanosecond timestamp
-     */
-    private long now() {
-        return lastObservedNanos.accumulateAndGet(nanoClock.getAsLong(), Math::max);
-    }
-
-    /**
-     * Start timing. Returns a {@link Sample} handle; call {@link Sample#stop()} to record.
-     *
-     * @return a new in-flight timing sample
-     */
-    @Override
-    public Sample start() {
-        long startNs = now();
-        return () -> {
-            long durationNs = now() - startNs;
-            record(durationNs, TimeUnit.NANOSECONDS);
-            return durationNs;
-        };
-    }
-
-    /**
-     * Record a duration directly.
-     *
-     * @param amount duration value
-     * @param unit   time unit of {@code amount}
-     */
-    @Override
-    public void record(long amount, TimeUnit unit) {
-        if (amount < 0) {
-            throw new IllegalArgumentException("Timer duration must be non-negative");
-        }
-        TimeUnit checkedUnit = Objects.requireNonNull(unit, "Timer unit must not be null");
-        long nanos = checkedUnit.toNanos(amount);
-        long timestamp = now();
-        countTotal.incrementAndGet();
-        sumNanos.add(nanos);
-        synchronized (this) {
-            if (nanos > maxNanos) {
-                maxNanos = nanos;
-            }
-        }
-        lifetimeDigest.add(nanos);
-        addRolling(oneMinuteBuckets, ONE_MINUTE_BUCKET_NANOS, timestamp, nanos);
-        addRolling(fiveMinuteBuckets, FIVE_MINUTE_BUCKET_NANOS, timestamp, nanos);
-        double nanosD = nanos;
-        for (int i = 0; i < BUCKET_BOUNDS_SECS.length; i++) {
-            if (nanosD <= BUCKET_BOUNDS_SECS[i] * 1_000_000_000.0) {
-                synchronized (bucketCounts) {
-                    bucketCounts[i]++;
-                }
-            }
-        }
-        checkViolations();
-    }
-
-    /**
      * Returns the total number of recordings.
      *
      * @return number of recorded durations
@@ -288,18 +167,6 @@ public class NativeTimer implements Timer {
     @Override
     public long count() {
         return countTotal.get();
-    }
-
-    /**
-     * Returns the total time accumulated across all recordings.
-     *
-     * @param unit desired time unit
-     * @return total time in the given unit
-     */
-    @Override
-    public double totalTime(TimeUnit unit) {
-        TimeUnit checkedUnit = Objects.requireNonNull(unit, "Timer unit must not be null");
-        return sumNanos.sum() / checkedUnit.toNanos(1);
     }
 
     /**
@@ -312,6 +179,37 @@ public class NativeTimer implements Timer {
     public double max(TimeUnit unit) {
         TimeUnit checkedUnit = Objects.requireNonNull(unit, "Timer unit must not be null");
         return maxNanos / checkedUnit.toNanos(1);
+    }
+
+    /**
+     * Registers an SLA violation callback fired when the rolling-window percentile exceeds the threshold.
+     *
+     * @param percentile 0.0–1.0
+     * @param threshold  threshold value
+     * @param unit       threshold unit
+     * @param checkEvery check once every N recordings
+     * @param callback   invoked when percentile exceeds threshold
+     * @return this timer (fluent)
+     */
+    @Override
+    public Timer onViolation(
+            double percentile,
+            long threshold,
+            TimeUnit unit,
+            int checkEvery,
+            ConsumerX<ViolationEvent> callback) {
+        validatePercentile(percentile);
+        if (threshold < 0) {
+            throw new IllegalArgumentException("Timer violation threshold must be non-negative");
+        }
+        if (checkEvery <= 0) {
+            throw new IllegalArgumentException("Timer violation interval must be positive");
+        }
+        TimeUnit checkedUnit = Objects.requireNonNull(unit, "Timer violation unit must not be null");
+        ConsumerX<ViolationEvent> checkedCallback = Objects
+                .requireNonNull(callback, "Timer violation callback must not be null");
+        violations.add(new ViolationSpec(percentile, checkedUnit.toNanos(threshold), checkEvery, checkedCallback));
+        return this;
     }
 
     /**
@@ -353,34 +251,38 @@ public class NativeTimer implements Timer {
     }
 
     /**
-     * Registers an SLA violation callback fired when the rolling-window percentile exceeds the threshold.
+     * Record a duration directly.
      *
-     * @param percentile 0.0–1.0
-     * @param threshold  threshold value
-     * @param unit       threshold unit
-     * @param checkEvery check once every N recordings
-     * @param callback   invoked when percentile exceeds threshold
-     * @return this timer (fluent)
+     * @param amount duration value
+     * @param unit   time unit of {@code amount}
      */
     @Override
-    public Timer onViolation(
-            double percentile,
-            long threshold,
-            TimeUnit unit,
-            int checkEvery,
-            ConsumerX<ViolationEvent> callback) {
-        validatePercentile(percentile);
-        if (threshold < 0) {
-            throw new IllegalArgumentException("Timer violation threshold must be non-negative");
+    public void record(long amount, TimeUnit unit) {
+        if (amount < 0) {
+            throw new IllegalArgumentException("Timer duration must be non-negative");
         }
-        if (checkEvery <= 0) {
-            throw new IllegalArgumentException("Timer violation interval must be positive");
+        TimeUnit checkedUnit = Objects.requireNonNull(unit, "Timer unit must not be null");
+        long nanos = checkedUnit.toNanos(amount);
+        long timestamp = now();
+        countTotal.incrementAndGet();
+        sumNanos.add(nanos);
+        synchronized (this) {
+            if (nanos > maxNanos) {
+                maxNanos = nanos;
+            }
         }
-        TimeUnit checkedUnit = Objects.requireNonNull(unit, "Timer violation unit must not be null");
-        ConsumerX<ViolationEvent> checkedCallback = Objects
-                .requireNonNull(callback, "Timer violation callback must not be null");
-        violations.add(new ViolationSpec(percentile, checkedUnit.toNanos(threshold), checkEvery, checkedCallback));
-        return this;
+        lifetimeDigest.add(nanos);
+        addRolling(oneMinuteBuckets, ONE_MINUTE_BUCKET_NANOS, timestamp, nanos);
+        addRolling(fiveMinuteBuckets, FIVE_MINUTE_BUCKET_NANOS, timestamp, nanos);
+        double nanosD = nanos;
+        for (int i = 0; i < BUCKET_BOUNDS_SECS.length; i++) {
+            if (nanosD <= BUCKET_BOUNDS_SECS[i] * 1_000_000_000.0) {
+                synchronized (bucketCounts) {
+                    bucketCounts[i]++;
+                }
+            }
+        }
+        checkViolations();
     }
 
     /**
@@ -402,6 +304,33 @@ public class NativeTimer implements Timer {
     }
 
     /**
+     * Start timing. Returns a {@link Sample} handle; call {@link Sample#stop()} to record.
+     *
+     * @return a new in-flight timing sample
+     */
+    @Override
+    public Sample start() {
+        long startNs = now();
+        return () -> {
+            long durationNs = now() - startNs;
+            record(durationNs, TimeUnit.NANOSECONDS);
+            return durationNs;
+        };
+    }
+
+    /**
+     * Returns the total time accumulated across all recordings.
+     *
+     * @param unit desired time unit
+     * @return total time in the given unit
+     */
+    @Override
+    public double totalTime(TimeUnit unit) {
+        TimeUnit checkedUnit = Objects.requireNonNull(unit, "Timer unit must not be null");
+        return sumNanos.sum() / checkedUnit.toNanos(1);
+    }
+
+    /**
      * Explicitly clears the one-minute compatibility window.
      */
     public void rotate1m() {
@@ -413,6 +342,33 @@ public class NativeTimer implements Timer {
      */
     public void rotate5m() {
         clear(fiveMinuteBuckets);
+    }
+
+    /**
+     * Adds a value to the current generation in a digest ring.
+     *
+     * @param ring        digest ring
+     * @param bucketNanos bucket width
+     * @param timestamp   observation timestamp
+     * @param value       observed duration
+     */
+    private static void addRolling(DigestBucket[] ring, long bucketNanos, long timestamp, double value) {
+        long generation = Math.floorDiv(timestamp, bucketNanos);
+        int index = Math.floorMod(generation, ring.length);
+        ring[index].add(generation, value);
+    }
+
+    /**
+     * Creates an initialized digest bucket ring.
+     *
+     * @return fixed-size bucket ring
+     */
+    private static DigestBucket[] buckets() {
+        DigestBucket[] result = new DigestBucket[WINDOW_BUCKETS];
+        for (int index = 0; index < result.length; index++) {
+            result[index] = new DigestBucket();
+        }
+        return result;
     }
 
     /**
@@ -436,13 +392,61 @@ public class NativeTimer implements Timer {
     }
 
     /**
+     * Clears every bucket in a digest ring.
+     *
+     * @param ring digest ring
+     */
+    private static void clear(DigestBucket[] ring) {
+        for (DigestBucket bucket : ring) {
+            bucket.clear();
+        }
+    }
+
+    /**
+     * Returns a non-decreasing clock value.
+     *
+     * @return monotonic nanosecond timestamp
+     */
+    private long now() {
+        return lastObservedNanos.accumulateAndGet(nanoClock.getAsLong(), Math::max);
+    }
+
+    /**
+     * Merges all live bucket generations into a temporary digest.
+     *
+     * @param ring        digest ring
+     * @param bucketNanos bucket width
+     * @param timestamp   read timestamp
+     * @return merged rolling digest
+     */
+    private static TDigest rolling(DigestBucket[] ring, long bucketNanos, long timestamp) {
+        long currentGeneration = Math.floorDiv(timestamp, bucketNanos);
+        long firstGeneration = currentGeneration - ring.length + 1;
+        TDigest merged = new TDigest();
+        for (DigestBucket bucket : ring) {
+            bucket.mergeInto(merged, firstGeneration, currentGeneration);
+        }
+        return merged;
+    }
+
+    /**
+     * Validates a percentile argument.
+     *
+     * @param percentile percentile to validate
+     */
+    private static void validatePercentile(double percentile) {
+        if (!Double.isFinite(percentile) || percentile < 0 || percentile > 1) {
+            throw new IllegalArgumentException("Timer percentile must be between 0 and 1");
+        }
+    }
+
+    /**
      * Holds the configuration for a single SLA violation callback.
      *
      * @param percentile     the percentile to monitor (0.0–1.0)
      * @param thresholdNanos the threshold in nanoseconds above which a violation is fired
      * @param checkEvery     fire the check once every N recordings
      * @param callback       the callback to invoke on violation
-     * @author Kimi Liu
      */
     private record ViolationSpec(double percentile, long thresholdNanos, int checkEvery,
             ConsumerX<ViolationEvent> callback) {
@@ -451,8 +455,6 @@ public class NativeTimer implements Timer {
 
     /**
      * One generation-stamped rolling digest bucket.
-     *
-     * @author Kimi Liu
      */
     private static final class DigestBucket {
 
@@ -481,6 +483,14 @@ public class NativeTimer implements Timer {
         }
 
         /**
+         * Clears this ring slot.
+         */
+        private synchronized void clear() {
+            generation = Long.MIN_VALUE;
+            digest = new TDigest();
+        }
+
+        /**
          * Merges this bucket when its generation is inside the requested range.
          *
          * @param target          destination digest
@@ -491,14 +501,6 @@ public class NativeTimer implements Timer {
             if (generation >= firstGeneration && generation <= lastGeneration && digest.count() > 0) {
                 target.merge(digest);
             }
-        }
-
-        /**
-         * Clears this ring slot.
-         */
-        private synchronized void clear() {
-            generation = Long.MIN_VALUE;
-            digest = new TDigest();
         }
 
     }

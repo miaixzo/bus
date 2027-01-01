@@ -57,6 +57,454 @@ public class PipelineApi extends AbstractApi implements Constants {
     }
 
     /**
+     * Cancel jobs of specified pipelines in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/pipelines/:pipeline_id/cancel</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param pipelineId      the pipeline ID to cancel jobs
+     * @return pipeline instance which just canceled
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pipeline cancelPipelineJobs(Object projectIdOrPath, long pipelineId) throws RelevantException {
+        GitLabApiForm formData = null;
+        Response response = post(
+                Response.Status.OK,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "pipelines",
+                pipelineId,
+                "cancel");
+        return (response.readEntity(Pipeline.class));
+    }
+
+    /**
+     * Create a pipelines in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/pipeline</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param ref             reference to commit
+     * @return a Pipeline instance with the newly created pipeline info
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pipeline createPipeline(Object projectIdOrPath, String ref) throws RelevantException {
+        return (createPipeline(projectIdOrPath, ref, Variable.convertMapToList(null)));
+    }
+
+    /**
+     * Create a pipelines in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/pipeline</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param ref             reference to commit
+     * @param variables       a Map containing the variables available in the pipeline
+     * @return a Pipeline instance with the newly created pipeline info
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pipeline createPipeline(Object projectIdOrPath, String ref, Map<String, String> variables)
+            throws RelevantException {
+        return (createPipeline(projectIdOrPath, ref, Variable.convertMapToList(variables)));
+    }
+
+    /**
+     * Create a pipelines in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/pipeline</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param ref             reference to commit
+     * @param variables       a Map containing the variables available in the pipeline
+     * @return a Pipeline instance with the newly created pipeline info
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pipeline createPipeline(Object projectIdOrPath, String ref, List<Variable> variables)
+            throws RelevantException {
+
+        if (ref == null || ref.trim().isEmpty()) {
+            throw GitLabFailure.exception("ref cannot be null or empty");
+        }
+
+        if (variables == null || variables.isEmpty()) {
+            GitLabApiForm formData = new GitLabApiForm().withParam("ref", ref, true);
+            Response response = post(
+                    Response.Status.CREATED,
+                    formData,
+                    "projects",
+                    getProjectIdOrPath(projectIdOrPath),
+                    "pipeline");
+            return (response.readEntity(Pipeline.class));
+        }
+
+        /**
+         * The create pipeline form class.
+         */
+        class CreatePipelineForm {
+
+            /**
+             * The ref value.
+             */
+
+            public String ref;
+
+            /**
+             * The variables value.
+             */
+            public List<Variable> variables;
+
+            /**
+             * Creates the payload used to start a pipeline.
+             *
+             * @param ref       branch or tag reference
+             * @param variables pipeline variables
+             */
+            CreatePipelineForm(String ref, List<Variable> variables) {
+                this.ref = ref;
+                this.variables = variables;
+            }
+
+        }
+
+        CreatePipelineForm pipelineForm = new CreatePipelineForm(ref, variables);
+        Response response = post(
+                Response.Status.CREATED,
+                pipelineForm,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "pipeline");
+        return (response.readEntity(Pipeline.class));
+    }
+
+    /**
+     * create a pipeline schedule for a project.
+     *
+     * <pre>
+     * <code>POST /projects/:id/pipeline_schedules</code>
+     * </pre>
+     *
+     * @param projectIdOrPath  projectIdOrPath the project in the form of an Long(ID), String(path), or Project
+     *                         instance, required
+     * @param pipelineSchedule a PipelineSchedule instance to create
+     * @return the added PipelineSchedule instance
+     * @throws RelevantException if any exception occurs
+     */
+    public PipelineSchedule createPipelineSchedule(Object projectIdOrPath, PipelineSchedule pipelineSchedule)
+            throws RelevantException {
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("description", pipelineSchedule.getDescription(), true)
+                .withParam("ref", pipelineSchedule.getRef(), true).withParam("cron", pipelineSchedule.getCron(), true)
+                .withParam("cron_timezone", pipelineSchedule.getCronTimezone(), false)
+                .withParam("active", pipelineSchedule.getActive(), false);
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "pipeline_schedules");
+        return (response.readEntity(PipelineSchedule.class));
+    }
+
+    /**
+     * Create a pipeline schedule variable.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/pipeline_schedules/:pipeline_schedule_id/variables</code>
+     * </pre>
+     *
+     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
+     *                           instance, required
+     * @param pipelineScheduleId the pipelineSchedule ID
+     * @param key                the key of a variable; must have no more than 255 characters; only A-Z, a-z, 0-9, and _
+     *                           are allowed
+     * @param value              the value for the variable
+     * @return a Pipeline instance with the newly created pipeline schedule variable
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Variable createPipelineScheduleVariable(
+            Object projectIdOrPath,
+            Long pipelineScheduleId,
+            String key,
+            String value) throws RelevantException {
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("key", key, true).withParam("value", value, true);
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "pipeline_schedules",
+                pipelineScheduleId,
+                "variables");
+        return (response.readEntity(Variable.class));
+    }
+
+    /**
+     * Create a pipeline trigger for a project.
+     *
+     * <pre>
+     * <code>POST /projects/:id/triggers</code>
+     * </pre>
+     *
+     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
+     *                        required
+     * @param description     the trigger description
+     * @return the created Trigger instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Trigger createPipelineTrigger(Object projectIdOrPath, String description) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("description", description, true);
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "triggers");
+        return (response.readEntity(Trigger.class));
+    }
+
+    /**
+     * Delete a pipeline from a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/pipelines/:pipeline_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param pipelineId      the pipeline ID to delete
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public void deletePipeline(Object projectIdOrPath, long pipelineId) throws RelevantException {
+        delete(
+                Response.Status.ACCEPTED,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "pipelines",
+                pipelineId);
+    }
+
+    /**
+     * Deletes a pipeline schedule from the project.
+     *
+     * <pre>
+     * <code>DELETE /projects/:id/pipeline_schedules/:pipeline_schedule_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
+     *                           instance, required
+     * @param pipelineScheduleId the project schedule ID to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deletePipelineSchedule(Object projectIdOrPath, Long pipelineScheduleId) throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "pipeline_schedules",
+                pipelineScheduleId);
+    }
+
+    /**
+     * Deletes a pipeline schedule variable.
+     *
+     * <pre>
+     * <code>DELETE /projects/:id/pipeline_schedules/:pipeline_schedule_id/variables/:key</code>
+     * </pre>
+     *
+     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
+     *                           instance, required
+     * @param pipelineScheduleId the pipeline schedule ID
+     * @param key                the key of an existing pipeline schedule variable
+     * @throws RelevantException if any exception occurs
+     */
+    public void deletePipelineScheduleVariable(Object projectIdOrPath, Long pipelineScheduleId, String key)
+            throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "pipeline_schedules",
+                pipelineScheduleId,
+                "variables",
+                key);
+    }
+
+    /**
+     * Deletes a pipeline trigger from the project.
+     *
+     * <pre>
+     * <code>DELETE /projects/:id/triggers/:trigger_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
+     *                        required
+     * @param triggerId       the project trigger ID to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deletePipelineTrigger(Object projectIdOrPath, Long triggerId) throws RelevantException {
+        delete(
+                Response.Status.NO_CONTENT,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "triggers",
+                triggerId);
+    }
+
+    /**
+     * Get a List of bridges in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/bridges </code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        pipelines for
+     * @param pipelineId      the pipeline ID to get the list of bridges for
+     * @return a list containing the bridges for the specified project ID and pipeline ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public List<Bridge> getBridgesForPipeline(Object projectIdOrPath, long pipelineId) throws RelevantException {
+        return (getBridgesForPipeline(projectIdOrPath, pipelineId, getDefaultPerPage(), null).all());
+    }
+
+    /**
+     * Get a List of bridges in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/bridges </code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        pipelines for
+     * @param pipelineId      the pipeline ID to get the list of bridges for
+     * @param scope           the scope of the jobs to list
+     * @return a list containing the bridges for the specified project ID and pipeline ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public List<Bridge> getBridgesForPipeline(Object projectIdOrPath, long pipelineId, JobScope scope)
+            throws RelevantException {
+        return (getBridgesForPipeline(projectIdOrPath, pipelineId, getDefaultPerPage(), scope).all());
+    }
+
+    /**
+     * Get a Pager of bridges in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/bridges </code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
+     *                        pipelines for
+     * @param pipelineId      the pipeline ID to get the list of bridges for
+     * @param itemsPerPage    the number of Bridge instances that will be fetched per page
+     * @param scope           the scope of the jobs to list
+     * @return a list containing the bridges for the specified project ID and pipeline ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pager<Bridge> getBridgesForPipeline(
+            Object projectIdOrPath,
+            long pipelineId,
+            int itemsPerPage,
+            JobScope scope) throws RelevantException {
+        return (new Pager<>(this, Bridge.class, itemsPerPage, getDefaultPerPageParam(), "projects",
+                getProjectIdOrPath(projectIdOrPath), "pipelines", pipelineId, "bridges", scope));
+    }
+
+    /**
+     * Get a Stream of bridges in a pipeline.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/bridges</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param pipelineId      the pipeline ID to get the list of bridges for
+     * @param scope           the scope value
+     * @return a Stream containing the bridges for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Stream<Bridge> getBridgesStream(Object projectIdOrPath, long pipelineId, JobScope scope)
+            throws RelevantException {
+        return (getBridgesForPipeline(projectIdOrPath, pipelineId, getDefaultPerPage(), scope).stream());
+    }
+
+    /**
+     * Get a specific pipeline schedule for project as an Optional instance.
+     *
+     * <pre>
+     * <code>GET /projects/:id/pipeline_schedules/:pipeline_schedule_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
+     *                           instance, required
+     * @param pipelineScheduleId the ID of the hook to get
+     * @return the project PipelineSchedule as an Optional instance
+     */
+    public Optional<PipelineSchedule> getOptionalPipelineSchedule(Object projectIdOrPath, Long pipelineScheduleId) {
+        try {
+            return (Optional.ofNullable(getPipelineSchedule(projectIdOrPath, pipelineScheduleId)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get a specific pipeline trigger for project as an Optional instance.
+     *
+     * <pre>
+     * <code>GET /projects/:id/triggers/:trigger_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
+     *                        required
+     * @param triggerId       the ID of the trigger to get
+     * @return the project pipeline trigger as an Optional instance
+     */
+    public Optional<Trigger> getOptionalPipelineTrigger(Object projectIdOrPath, Long triggerId) {
+        try {
+            return (Optional.ofNullable(getPipelineTrigger(projectIdOrPath, triggerId)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get single pipelines in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param pipelineId      the pipeline ID to get
+     * @return a single pipelines for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Pipeline getPipeline(Object projectIdOrPath, long pipelineId) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "pipelines",
+                pipelineId);
+        return (response.readEntity(Pipeline.class));
+    }
+
+    /**
      * Get a list of pipelines in a project.
      *
      * <pre>
@@ -113,21 +561,6 @@ public class PipelineApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Get a Stream of pipelines in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a Stream containing the pipelines for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Stream<Pipeline> getPipelinesStream(Object projectIdOrPath) throws RelevantException {
-        return (getPipelines(projectIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
      * Get a list of pipelines in a project filtered with the provided {@link PipelineFilter}.
      *
      * <pre>
@@ -161,22 +594,6 @@ public class PipelineApi extends AbstractApi implements Constants {
         GitLabApiForm formData = (filter != null ? new GitLabApiForm(filter.getQueryParams()) : new GitLabApiForm());
         return (new Pager<Pipeline>(this, Pipeline.class, itemsPerPage, formData.asMap(), "projects",
                 getProjectIdOrPath(projectIdOrPath), "pipelines"));
-    }
-
-    /**
-     * Get a Stream of pipelines in a project filtered with the provided {@link PipelineFilter}.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filter          a PipelineFilter instance used to filter the results
-     * @return a Stream containing the pipelines for the specified project ID and matching the provided filter
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Stream<Pipeline> getPipelinesStream(Object projectIdOrPath, PipelineFilter filter) throws RelevantException {
-        return (getPipelines(projectIdOrPath, filter, getDefaultPerPage()).stream());
     }
 
     /**
@@ -271,49 +688,6 @@ public class PipelineApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Get a Stream of pipelines in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param scope           the scope of pipelines, one of: RUNNING, PENDING, FINISHED, BRANCHES, TAGS
-     * @param status          the status of pipelines, one of: RUNNING, PENDING, SUCCESS, FAILED, CANCELED, SKIPPED
-     * @param ref             the ref of pipelines
-     * @param yamlErrors      returns pipelines with invalid configurations
-     * @param name            the name of the user who triggered pipelines
-     * @param username        the username of the user who triggered pipelines
-     * @param orderBy         order pipelines by ID, STATUS, REF, USER_ID (default: ID)
-     * @param sort            sort pipelines in ASC or DESC order (default: DESC)
-     * @return a Stream containing the pipelines for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Stream<Pipeline> getPipelinesStream(
-            Object projectIdOrPath,
-            PipelineScope scope,
-            PipelineStatus status,
-            String ref,
-            boolean yamlErrors,
-            String name,
-            String username,
-            PipelineOrderBy orderBy,
-            SortOrder sort) throws RelevantException {
-
-        return (getPipelines(
-                projectIdOrPath,
-                scope,
-                status,
-                ref,
-                yamlErrors,
-                name,
-                username,
-                orderBy,
-                sort,
-                getDefaultPerPage()).stream());
-    }
-
-    /**
      * Get a Pager of pipelines in a project.
      *
      * <pre>
@@ -354,203 +728,28 @@ public class PipelineApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Get single pipelines in a project.
+     * Get a specific pipeline schedule for project.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id</code>
+     * <code>GET /projects/:id/pipeline_schedules/:pipeline_schedule_id</code>
      * </pre>
      *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param pipelineId      the pipeline ID to get
-     * @return a single pipelines for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
+     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
+     *                           instance, required
+     * @param pipelineScheduleId the ID of the pipeline schedule to get
+     * @return the project PipelineSchedule
+     * @throws RelevantException if any exception occurs
      */
-    public Pipeline getPipeline(Object projectIdOrPath, long pipelineId) throws RelevantException {
+    public PipelineSchedule getPipelineSchedule(Object projectIdOrPath, Long pipelineScheduleId)
+            throws RelevantException {
         Response response = get(
                 Response.Status.OK,
                 null,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "pipelines",
-                pipelineId);
-        return (response.readEntity(Pipeline.class));
-    }
-
-    /**
-     * Create a pipelines in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/pipeline</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param ref             reference to commit
-     * @return a Pipeline instance with the newly created pipeline info
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pipeline createPipeline(Object projectIdOrPath, String ref) throws RelevantException {
-        return (createPipeline(projectIdOrPath, ref, Variable.convertMapToList(null)));
-    }
-
-    /**
-     * Create a pipelines in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/pipeline</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param ref             reference to commit
-     * @param variables       a Map containing the variables available in the pipeline
-     * @return a Pipeline instance with the newly created pipeline info
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pipeline createPipeline(Object projectIdOrPath, String ref, Map<String, String> variables)
-            throws RelevantException {
-        return (createPipeline(projectIdOrPath, ref, Variable.convertMapToList(variables)));
-    }
-
-    /**
-     * Create a pipelines in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/pipeline</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param ref             reference to commit
-     * @param variables       a Map containing the variables available in the pipeline
-     * @return a Pipeline instance with the newly created pipeline info
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pipeline createPipeline(Object projectIdOrPath, String ref, List<Variable> variables)
-            throws RelevantException {
-
-        if (ref == null || ref.trim().isEmpty()) {
-            throw GitLabFailure.exception("ref cannot be null or empty");
-        }
-
-        if (variables == null || variables.isEmpty()) {
-            GitLabApiForm formData = new GitLabApiForm().withParam("ref", ref, true);
-            Response response = post(
-                    Response.Status.CREATED,
-                    formData,
-                    "projects",
-                    getProjectIdOrPath(projectIdOrPath),
-                    "pipeline");
-            return (response.readEntity(Pipeline.class));
-        }
-
-        /**
-         * The create pipeline form class.
-         *
-         * @author Kimi Liu
-         */
-        class CreatePipelineForm {
-
-            /**
-             * The ref value.
-             */
-
-            public String ref;
-
-            /**
-             * The variables value.
-             */
-            public List<Variable> variables;
-
-            /**
-             * Creates the payload used to start a pipeline.
-             *
-             * @param ref       branch or tag reference
-             * @param variables pipeline variables
-             */
-            CreatePipelineForm(String ref, List<Variable> variables) {
-                this.ref = ref;
-                this.variables = variables;
-            }
-
-        }
-
-        CreatePipelineForm pipelineForm = new CreatePipelineForm(ref, variables);
-        Response response = post(
-                Response.Status.CREATED,
-                pipelineForm,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipeline");
-        return (response.readEntity(Pipeline.class));
-    }
-
-    /**
-     * Delete a pipeline from a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/pipelines/:pipeline_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param pipelineId      the pipeline ID to delete
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public void deletePipeline(Object projectIdOrPath, long pipelineId) throws RelevantException {
-        delete(
-                Response.Status.ACCEPTED,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipelines",
-                pipelineId);
-    }
-
-    /**
-     * Retry a job in specified pipelines in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/pipelines/:pipeline_id/retry</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param pipelineId      the pipeline ID to retry a job from
-     * @return pipeline instance which just retried
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pipeline retryPipelineJob(Object projectIdOrPath, long pipelineId) throws RelevantException {
-        GitLabApiForm formData = null;
-        Response response = post(
-                Response.Status.OK,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipelines",
-                pipelineId,
-                "retry");
-        return (response.readEntity(Pipeline.class));
-    }
-
-    /**
-     * Cancel jobs of specified pipelines in a project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/pipelines/:pipeline_id/cancel</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param pipelineId      the pipeline ID to cancel jobs
-     * @return pipeline instance which just canceled
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pipeline cancelPipelineJobs(Object projectIdOrPath, long pipelineId) throws RelevantException {
-        GitLabApiForm formData = null;
-        Response response = post(
-                Response.Status.OK,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipelines",
-                pipelineId,
-                "cancel");
-        return (response.readEntity(Pipeline.class));
+                "pipeline_schedules",
+                pipelineScheduleId);
+        return (response.readEntity(PipelineSchedule.class));
     }
 
     /**
@@ -631,274 +830,101 @@ public class PipelineApi extends AbstractApi implements Constants {
     }
 
     /**
+     * Get a Stream of pipelines in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a Stream containing the pipelines for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Stream<Pipeline> getPipelinesStream(Object projectIdOrPath) throws RelevantException {
+        return (getPipelines(projectIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of pipelines in a project filtered with the provided {@link PipelineFilter}.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filter          a PipelineFilter instance used to filter the results
+     * @return a Stream containing the pipelines for the specified project ID and matching the provided filter
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Stream<Pipeline> getPipelinesStream(Object projectIdOrPath, PipelineFilter filter) throws RelevantException {
+        return (getPipelines(projectIdOrPath, filter, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of pipelines in a project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/pipelines</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param scope           the scope of pipelines, one of: RUNNING, PENDING, FINISHED, BRANCHES, TAGS
+     * @param status          the status of pipelines, one of: RUNNING, PENDING, SUCCESS, FAILED, CANCELED, SKIPPED
+     * @param ref             the ref of pipelines
+     * @param yamlErrors      returns pipelines with invalid configurations
+     * @param name            the name of the user who triggered pipelines
+     * @param username        the username of the user who triggered pipelines
+     * @param orderBy         order pipelines by ID, STATUS, REF, USER_ID (default: ID)
+     * @param sort            sort pipelines in ASC or DESC order (default: DESC)
+     * @return a Stream containing the pipelines for the specified project ID
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public Stream<Pipeline> getPipelinesStream(
+            Object projectIdOrPath,
+            PipelineScope scope,
+            PipelineStatus status,
+            String ref,
+            boolean yamlErrors,
+            String name,
+            String username,
+            PipelineOrderBy orderBy,
+            SortOrder sort) throws RelevantException {
+
+        return (getPipelines(
+                projectIdOrPath,
+                scope,
+                status,
+                ref,
+                yamlErrors,
+                name,
+                username,
+                orderBy,
+                sort,
+                getDefaultPerPage()).stream());
+    }
+
+    /**
      * Get a specific pipeline schedule for project.
      *
      * <pre>
-     * <code>GET /projects/:id/pipeline_schedules/:pipeline_schedule_id</code>
+     * <code>GET /projects/:id/triggers/:trigger_id</code>
      * </pre>
      *
-     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
-     *                           instance, required
-     * @param pipelineScheduleId the ID of the pipeline schedule to get
-     * @return the project PipelineSchedule
+     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
+     *                        required
+     * @param triggerId       the ID of the trigger to get
+     * @return the project pipeline trigger
      * @throws RelevantException if any exception occurs
      */
-    public PipelineSchedule getPipelineSchedule(Object projectIdOrPath, Long pipelineScheduleId)
-            throws RelevantException {
+    public Trigger getPipelineTrigger(Object projectIdOrPath, Long triggerId) throws RelevantException {
         Response response = get(
                 Response.Status.OK,
                 null,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "pipeline_schedules",
-                pipelineScheduleId);
-        return (response.readEntity(PipelineSchedule.class));
-    }
-
-    /**
-     * Get a specific pipeline schedule for project as an Optional instance.
-     *
-     * <pre>
-     * <code>GET /projects/:id/pipeline_schedules/:pipeline_schedule_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
-     *                           instance, required
-     * @param pipelineScheduleId the ID of the hook to get
-     * @return the project PipelineSchedule as an Optional instance
-     */
-    public Optional<PipelineSchedule> getOptionalPipelineSchedule(Object projectIdOrPath, Long pipelineScheduleId) {
-        try {
-            return (Optional.ofNullable(getPipelineSchedule(projectIdOrPath, pipelineScheduleId)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * create a pipeline schedule for a project.
-     *
-     * <pre>
-     * <code>POST /projects/:id/pipeline_schedules</code>
-     * </pre>
-     *
-     * @param projectIdOrPath  projectIdOrPath the project in the form of an Long(ID), String(path), or Project
-     *                         instance, required
-     * @param pipelineSchedule a PipelineSchedule instance to create
-     * @return the added PipelineSchedule instance
-     * @throws RelevantException if any exception occurs
-     */
-    public PipelineSchedule createPipelineSchedule(Object projectIdOrPath, PipelineSchedule pipelineSchedule)
-            throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("description", pipelineSchedule.getDescription(), true)
-                .withParam("ref", pipelineSchedule.getRef(), true).withParam("cron", pipelineSchedule.getCron(), true)
-                .withParam("cron_timezone", pipelineSchedule.getCronTimezone(), false)
-                .withParam("active", pipelineSchedule.getActive(), false);
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipeline_schedules");
-        return (response.readEntity(PipelineSchedule.class));
-    }
-
-    /**
-     * Deletes a pipeline schedule from the project.
-     *
-     * <pre>
-     * <code>DELETE /projects/:id/pipeline_schedules/:pipeline_schedule_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
-     *                           instance, required
-     * @param pipelineScheduleId the project schedule ID to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deletePipelineSchedule(Object projectIdOrPath, Long pipelineScheduleId) throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipeline_schedules",
-                pipelineScheduleId);
-    }
-
-    /**
-     * Modifies a pipeline schedule for project.
-     *
-     * <pre>
-     * <code>PUT /projects/:id/pipeline_schedules/:pipeline_schedule_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath  projectIdOrPath the project in the form of an Long(ID), String(path), or Project
-     *                         instance, required
-     * @param pipelineSchedule the pipelineSchedule instance that contains the pipelineSchedule info to modify
-     * @return the modified project schedule
-     * @throws RelevantException if any exception occurs
-     */
-    public PipelineSchedule updatePipelineSchedule(Object projectIdOrPath, PipelineSchedule pipelineSchedule)
-            throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("description", pipelineSchedule.getDescription(), false)
-                .withParam("ref", pipelineSchedule.getRef(), false).withParam("cron", pipelineSchedule.getCron(), false)
-                .withParam("cron_timezone", pipelineSchedule.getCronTimezone(), false)
-                .withParam("active", pipelineSchedule.getActive(), false);
-
-        Response response = put(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipeline_schedules",
-                pipelineSchedule.getId());
-        return (response.readEntity(PipelineSchedule.class));
-    }
-
-    /**
-     * Update the owner of the pipeline schedule of a project.
-     *
-     * <pre>
-     * <code>POST /projects/:id/pipeline_schedules/:pipeline_schedule_id/take_ownership</code>
-     * </pre>
-     *
-     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
-     *                           instance, required
-     * @param pipelineScheduleId the pipelineSchedule instance id that ownership has to be taken of
-     * @return the modified project schedule
-     * @throws RelevantException if any exception occurs
-     */
-    public PipelineSchedule takeOwnershipPipelineSchedule(Object projectIdOrPath, Long pipelineScheduleId)
-            throws RelevantException {
-
-        Response response = post(
-                Response.Status.OK,
-                Normal.EMPTY,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipeline_schedules",
-                pipelineScheduleId,
-                "take_ownership");
-        return (response.readEntity(PipelineSchedule.class));
-    }
-
-    /**
-     * Trigger a new scheduled pipeline, which runs immediately.
-     *
-     * <pre>
-     * <code>POST /projects/:id/pipeline_schedules/:pipeline_schedule_id/play</code>
-     * </pre>
-     *
-     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
-     *                           instance, required
-     * @param pipelineScheduleId the pipelineSchedule instance id which should run immediately
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public void playPipelineSchedule(Object projectIdOrPath, Long pipelineScheduleId) throws RelevantException {
-        post(
-                Response.Status.CREATED,
-                (Form) null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipeline_schedules",
-                pipelineScheduleId,
-                "play");
-    }
-
-    /**
-     * Create a pipeline schedule variable.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/pipeline_schedules/:pipeline_schedule_id/variables</code>
-     * </pre>
-     *
-     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
-     *                           instance, required
-     * @param pipelineScheduleId the pipelineSchedule ID
-     * @param key                the key of a variable; must have no more than 255 characters; only A-Z, a-z, 0-9, and _
-     *                           are allowed
-     * @param value              the value for the variable
-     * @return a Pipeline instance with the newly created pipeline schedule variable
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Variable createPipelineScheduleVariable(
-            Object projectIdOrPath,
-            Long pipelineScheduleId,
-            String key,
-            String value) throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("key", key, true).withParam("value", value, true);
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipeline_schedules",
-                pipelineScheduleId,
-                "variables");
-        return (response.readEntity(Variable.class));
-    }
-
-    /**
-     * Update a pipeline schedule variable.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/pipeline_schedules/:pipeline_schedule_id/variables/:key</code>
-     * </pre>
-     *
-     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
-     *                           instance, required
-     * @param pipelineScheduleId the pipelineSchedule ID
-     * @param key                the key of an existing pipeline schedule variable
-     * @param value              the new value for the variable
-     * @return a Pipeline instance with the updated variable
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Variable updatePipelineScheduleVariable(
-            Object projectIdOrPath,
-            Long pipelineScheduleId,
-            String key,
-            String value) throws RelevantException {
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("value", value, true);
-        Response response = this.putWithFormData(
-                Response.Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipeline_schedules",
-                pipelineScheduleId,
-                "variables",
-                key);
-        return (response.readEntity(Variable.class));
-    }
-
-    /**
-     * Deletes a pipeline schedule variable.
-     *
-     * <pre>
-     * <code>DELETE /projects/:id/pipeline_schedules/:pipeline_schedule_id/variables/:key</code>
-     * </pre>
-     *
-     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
-     *                           instance, required
-     * @param pipelineScheduleId the pipeline schedule ID
-     * @param key                the key of an existing pipeline schedule variable
-     * @throws RelevantException if any exception occurs
-     */
-    public void deletePipelineScheduleVariable(Object projectIdOrPath, Long pipelineScheduleId, String key)
-            throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "pipeline_schedules",
-                pipelineScheduleId,
-                "variables",
-                key);
+                "triggers",
+                triggerId);
+        return (response.readEntity(Trigger.class));
     }
 
     /**
@@ -977,120 +1003,133 @@ public class PipelineApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Get a specific pipeline schedule for project.
+     * Get List of variables of a pipeline.
      *
      * <pre>
-     * <code>GET /projects/:id/triggers/:trigger_id</code>
+     * <code>GET /projects/:id/pipelines/:pipeline_id/variables</code>
      * </pre>
      *
      * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
      *                        required
-     * @param triggerId       the ID of the trigger to get
-     * @return the project pipeline trigger
+     * @param pipelineId      the pipeline ID
+     * @return a List of pipeline variables
      * @throws RelevantException if any exception occurs
      */
-    public Trigger getPipelineTrigger(Object projectIdOrPath, Long triggerId) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
+    public List<Variable> getPipelineVariables(Object projectIdOrPath, Long pipelineId) throws RelevantException {
+        return (getPipelineVariables(projectIdOrPath, pipelineId, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of variables of a pipeline.
+     *
+     * <pre>
+     * <code>GET /projects/:id/pipelines/:pipeline_id/variables</code>
+     * </pre>
+     *
+     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
+     *                        required
+     * @param pipelineId      the pipeline ID
+     * @param itemsPerPage    the number of Pipeline instances that will be fetched per page
+     * @return a Pager of pipeline variables
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Variable> getPipelineVariables(Object projectIdOrPath, Long pipelineId, int itemsPerPage)
+            throws RelevantException {
+        return (new Pager<Variable>(this, Variable.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "pipelines", pipelineId, "variables"));
+    }
+
+    /**
+     * Get a Stream of variables of a pipeline as a Stream.
+     *
+     * <pre>
+     * <code>GET /projects/:id/pipelines/:pipeline_id/variables</code>
+     * </pre>
+     *
+     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
+     *                        required
+     * @param pipelineId      the pipeline ID
+     * @return a Stream of pipeline variables
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Variable> getPipelineVariablesStream(Object projectIdOrPath, Long pipelineId)
+            throws RelevantException {
+        return (getPipelineVariables(projectIdOrPath, pipelineId, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Trigger a new scheduled pipeline, which runs immediately.
+     *
+     * <pre>
+     * <code>POST /projects/:id/pipeline_schedules/:pipeline_schedule_id/play</code>
+     * </pre>
+     *
+     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
+     *                           instance, required
+     * @param pipelineScheduleId the pipelineSchedule instance id which should run immediately
+     * @throws RelevantException if any exception occurs during execution
+     */
+    public void playPipelineSchedule(Object projectIdOrPath, Long pipelineScheduleId) throws RelevantException {
+        post(
+                Response.Status.CREATED,
+                (Form) null,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "triggers",
-                triggerId);
-        return (response.readEntity(Trigger.class));
+                "pipeline_schedules",
+                pipelineScheduleId,
+                "play");
     }
 
     /**
-     * Get a specific pipeline trigger for project as an Optional instance.
+     * Retry a job in specified pipelines in a project.
      *
      * <pre>
-     * <code>GET /projects/:id/triggers/:trigger_id</code>
+     * <code>GitLab Endpoint: POST /projects/:id/pipelines/:pipeline_id/retry</code>
      * </pre>
      *
-     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
-     *                        required
-     * @param triggerId       the ID of the trigger to get
-     * @return the project pipeline trigger as an Optional instance
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param pipelineId      the pipeline ID to retry a job from
+     * @return pipeline instance which just retried
+     * @throws RelevantException if any exception occurs during execution
      */
-    public Optional<Trigger> getOptionalPipelineTrigger(Object projectIdOrPath, Long triggerId) {
-        try {
-            return (Optional.ofNullable(getPipelineTrigger(projectIdOrPath, triggerId)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
-    }
-
-    /**
-     * Create a pipeline trigger for a project.
-     *
-     * <pre>
-     * <code>POST /projects/:id/triggers</code>
-     * </pre>
-     *
-     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
-     *                        required
-     * @param description     the trigger description
-     * @return the created Trigger instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Trigger createPipelineTrigger(Object projectIdOrPath, String description) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("description", description, true);
+    public Pipeline retryPipelineJob(Object projectIdOrPath, long pipelineId) throws RelevantException {
+        GitLabApiForm formData = null;
         Response response = post(
-                Response.Status.CREATED,
+                Response.Status.OK,
                 formData,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "triggers");
-        return (response.readEntity(Trigger.class));
+                "pipelines",
+                pipelineId,
+                "retry");
+        return (response.readEntity(Pipeline.class));
     }
 
     /**
-     * Updates a pipeline trigger for project.
+     * Update the owner of the pipeline schedule of a project.
      *
      * <pre>
-     * <code>PUT /projects/:id/triggers/:trigger_id</code>
+     * <code>POST /projects/:id/pipeline_schedules/:pipeline_schedule_id/take_ownership</code>
      * </pre>
      *
-     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
-     *                        required
-     * @param triggerId       the trigger ID to update
-     * @param description     the new trigger description
-     * @return the updated Trigger instance
+     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
+     *                           instance, required
+     * @param pipelineScheduleId the pipelineSchedule instance id that ownership has to be taken of
+     * @return the modified project schedule
      * @throws RelevantException if any exception occurs
      */
-    public Trigger updatePipelineTrigger(Object projectIdOrPath, Long triggerId, String description)
+    public PipelineSchedule takeOwnershipPipelineSchedule(Object projectIdOrPath, Long pipelineScheduleId)
             throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("description", description, false);
-        Response response = put(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "triggers",
-                triggerId);
-        return (response.readEntity(Trigger.class));
-    }
 
-    /**
-     * Deletes a pipeline trigger from the project.
-     *
-     * <pre>
-     * <code>DELETE /projects/:id/triggers/:trigger_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
-     *                        required
-     * @param triggerId       the project trigger ID to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deletePipelineTrigger(Object projectIdOrPath, Long triggerId) throws RelevantException {
-        delete(
-                Response.Status.NO_CONTENT,
-                null,
+        Response response = post(
+                Response.Status.OK,
+                Normal.EMPTY,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "triggers",
-                triggerId);
+                "pipeline_schedules",
+                pipelineScheduleId,
+                "take_ownership");
+        return (response.readEntity(PipelineSchedule.class));
     }
 
     /**
@@ -1173,136 +1212,95 @@ public class PipelineApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Get List of variables of a pipeline.
+     * Modifies a pipeline schedule for project.
      *
      * <pre>
-     * <code>GET /projects/:id/pipelines/:pipeline_id/variables</code>
+     * <code>PUT /projects/:id/pipeline_schedules/:pipeline_schedule_id</code>
      * </pre>
      *
-     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
-     *                        required
-     * @param pipelineId      the pipeline ID
-     * @return a List of pipeline variables
+     * @param projectIdOrPath  projectIdOrPath the project in the form of an Long(ID), String(path), or Project
+     *                         instance, required
+     * @param pipelineSchedule the pipelineSchedule instance that contains the pipelineSchedule info to modify
+     * @return the modified project schedule
      * @throws RelevantException if any exception occurs
      */
-    public List<Variable> getPipelineVariables(Object projectIdOrPath, Long pipelineId) throws RelevantException {
-        return (getPipelineVariables(projectIdOrPath, pipelineId, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of variables of a pipeline.
-     *
-     * <pre>
-     * <code>GET /projects/:id/pipelines/:pipeline_id/variables</code>
-     * </pre>
-     *
-     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
-     *                        required
-     * @param pipelineId      the pipeline ID
-     * @param itemsPerPage    the number of Pipeline instances that will be fetched per page
-     * @return a Pager of pipeline variables
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Variable> getPipelineVariables(Object projectIdOrPath, Long pipelineId, int itemsPerPage)
+    public PipelineSchedule updatePipelineSchedule(Object projectIdOrPath, PipelineSchedule pipelineSchedule)
             throws RelevantException {
-        return (new Pager<Variable>(this, Variable.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "pipelines", pipelineId, "variables"));
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("description", pipelineSchedule.getDescription(), false)
+                .withParam("ref", pipelineSchedule.getRef(), false).withParam("cron", pipelineSchedule.getCron(), false)
+                .withParam("cron_timezone", pipelineSchedule.getCronTimezone(), false)
+                .withParam("active", pipelineSchedule.getActive(), false);
+
+        Response response = put(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "pipeline_schedules",
+                pipelineSchedule.getId());
+        return (response.readEntity(PipelineSchedule.class));
     }
 
     /**
-     * Get a Stream of variables of a pipeline as a Stream.
+     * Update a pipeline schedule variable.
      *
      * <pre>
-     * <code>GET /projects/:id/pipelines/:pipeline_id/variables</code>
+     * <code>GitLab Endpoint: PUT /projects/:id/pipeline_schedules/:pipeline_schedule_id/variables/:key</code>
      * </pre>
      *
-     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
-     *                        required
-     * @param pipelineId      the pipeline ID
-     * @return a Stream of pipeline variables
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Variable> getPipelineVariablesStream(Object projectIdOrPath, Long pipelineId)
-            throws RelevantException {
-        return (getPipelineVariables(projectIdOrPath, pipelineId, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a List of bridges in a pipeline.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/bridges </code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        pipelines for
-     * @param pipelineId      the pipeline ID to get the list of bridges for
-     * @return a list containing the bridges for the specified project ID and pipeline ID
+     * @param projectIdOrPath    projectIdOrPath the project in the form of an Long(ID), String(path), or Project
+     *                           instance, required
+     * @param pipelineScheduleId the pipelineSchedule ID
+     * @param key                the key of an existing pipeline schedule variable
+     * @param value              the new value for the variable
+     * @return a Pipeline instance with the updated variable
      * @throws RelevantException if any exception occurs during execution
      */
-    public List<Bridge> getBridgesForPipeline(Object projectIdOrPath, long pipelineId) throws RelevantException {
-        return (getBridgesForPipeline(projectIdOrPath, pipelineId, getDefaultPerPage(), null).all());
-    }
-
-    /**
-     * Get a List of bridges in a pipeline.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/bridges </code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        pipelines for
-     * @param pipelineId      the pipeline ID to get the list of bridges for
-     * @param scope           the scope of the jobs to list
-     * @return a list containing the bridges for the specified project ID and pipeline ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public List<Bridge> getBridgesForPipeline(Object projectIdOrPath, long pipelineId, JobScope scope)
-            throws RelevantException {
-        return (getBridgesForPipeline(projectIdOrPath, pipelineId, getDefaultPerPage(), scope).all());
-    }
-
-    /**
-     * Get a Pager of bridges in a pipeline.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/bridges </code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path to get the
-     *                        pipelines for
-     * @param pipelineId      the pipeline ID to get the list of bridges for
-     * @param itemsPerPage    the number of Bridge instances that will be fetched per page
-     * @param scope           the scope of the jobs to list
-     * @return a list containing the bridges for the specified project ID and pipeline ID
-     * @throws RelevantException if any exception occurs during execution
-     */
-    public Pager<Bridge> getBridgesForPipeline(
+    public Variable updatePipelineScheduleVariable(
             Object projectIdOrPath,
-            long pipelineId,
-            int itemsPerPage,
-            JobScope scope) throws RelevantException {
-        return (new Pager<>(this, Bridge.class, itemsPerPage, getDefaultPerPageParam(), "projects",
-                getProjectIdOrPath(projectIdOrPath), "pipelines", pipelineId, "bridges", scope));
+            Long pipelineScheduleId,
+            String key,
+            String value) throws RelevantException {
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("value", value, true);
+        Response response = this.putWithFormData(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "pipeline_schedules",
+                pipelineScheduleId,
+                "variables",
+                key);
+        return (response.readEntity(Variable.class));
     }
 
     /**
-     * Get a Stream of bridges in a pipeline.
+     * Updates a pipeline trigger for project.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/pipelines/:pipeline_id/bridges</code>
+     * <code>PUT /projects/:id/triggers/:trigger_id</code>
      * </pre>
      *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param pipelineId      the pipeline ID to get the list of bridges for
-     * @param scope           the scope value
-     * @return a Stream containing the bridges for the specified project ID
-     * @throws RelevantException if any exception occurs during execution
+     * @param projectIdOrPath projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance,
+     *                        required
+     * @param triggerId       the trigger ID to update
+     * @param description     the new trigger description
+     * @return the updated Trigger instance
+     * @throws RelevantException if any exception occurs
      */
-    public Stream<Bridge> getBridgesStream(Object projectIdOrPath, long pipelineId, JobScope scope)
+    public Trigger updatePipelineTrigger(Object projectIdOrPath, Long triggerId, String description)
             throws RelevantException {
-        return (getBridgesForPipeline(projectIdOrPath, pipelineId, getDefaultPerPage(), scope).stream());
+        GitLabApiForm formData = new GitLabApiForm().withParam("description", description, false);
+        Response response = put(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "triggers",
+                triggerId);
+        return (response.readEntity(Trigger.class));
     }
 
 }

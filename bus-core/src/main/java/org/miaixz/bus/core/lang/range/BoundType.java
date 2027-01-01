@@ -81,15 +81,6 @@ public enum BoundType {
     }
 
     /**
-     * Retrieves the symbol associated with this bound type.
-     *
-     * @return the symbol string
-     */
-    public String getSymbol() {
-        return symbol;
-    }
-
-    /**
      * Retrieves the integer code associated with this bound type.
      *
      * @return the integer code
@@ -105,6 +96,24 @@ public enum BoundType {
      */
     public String getOperator() {
         return operator;
+    }
+
+    /**
+     * Retrieves the symbol associated with this bound type.
+     *
+     * @return the symbol string
+     */
+    public String getSymbol() {
+        return symbol;
+    }
+
+    /**
+     * Checks if this bound type represents a closed interval (inclusive).
+     *
+     * @return {@code true} if it is a closed bound, {@code false} otherwise
+     */
+    public boolean isClose() {
+        return (code & 1) == 0;
     }
 
     /**
@@ -128,30 +137,21 @@ public enum BoundType {
     }
 
     /**
-     * Checks if this bound type represents an upper bound.
-     *
-     * @return {@code true} if it is an upper bound, {@code false} otherwise
-     */
-    public boolean isUpperBound() {
-        return code > 0;
-    }
-
-    /**
-     * Checks if this bound type represents a closed interval (inclusive).
-     *
-     * @return {@code true} if it is a closed bound, {@code false} otherwise
-     */
-    public boolean isClose() {
-        return (code & 1) == 0;
-    }
-
-    /**
      * Checks if this bound type represents an open interval (exclusive).
      *
      * @return {@code true} if it is an open bound, {@code false} otherwise
      */
     public boolean isOpen() {
         return (code & 1) == 1;
+    }
+
+    /**
+     * Checks if this bound type represents an upper bound.
+     *
+     * @return {@code true} if it is an upper bound, {@code false} otherwise
+     */
+    public boolean isUpperBound() {
+        return code > 0;
     }
 
     /**

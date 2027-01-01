@@ -64,37 +64,19 @@ final class WebSocketState {
     }
 
     /**
-     * Returns whether inbound frames must be masked.
-     *
-     * @return inbound mask requirement
-     */
-    boolean readerExpectMasked() {
-        return role.readerExpectMasked();
-    }
-
-    /**
-     * Returns whether outbound frames must be masked.
-     *
-     * @return outbound mask requirement
-     */
-    boolean writerMask() {
-        return role.writerMask();
-    }
-
-    /**
-     * Admits the unique close frame.
-     *
-     * @return true only for the first close enqueue
-     */
-    boolean queueClose() {
-        return closeQueued.compareAndSet(false, true);
-    }
-
-    /**
      * Rolls back close admission when enqueueing fails before ownership transfers to the writer.
      */
     void closeEnqueueFailed() {
         closeQueued.set(false);
+    }
+
+    /**
+     * Returns whether the local close frame was flushed.
+     *
+     * @return true when flushed
+     */
+    boolean closeWasWritten() {
+        return closeWritten.get();
     }
 
     /**
@@ -105,12 +87,21 @@ final class WebSocketState {
     }
 
     /**
-     * Returns whether the local close frame was flushed.
+     * Records the first failure that should be delivered after close.
      *
-     * @return true when flushed
+     * @param cause failure cause
      */
-    boolean closeWasWritten() {
-        return closeWritten.get();
+    void failureAfterClose(final Throwable cause) {
+        failureAfterClose.compareAndSet(null, cause);
+    }
+
+    /**
+     * Returns the first deferred close failure.
+     *
+     * @return failure or {@code null}
+     */
+    Throwable failureAfterClose() {
+        return failureAfterClose.get();
     }
 
     /**
@@ -130,21 +121,30 @@ final class WebSocketState {
     }
 
     /**
-     * Records the first failure that should be delivered after close.
+     * Admits the unique close frame.
      *
-     * @param cause failure cause
+     * @return true only for the first close enqueue
      */
-    void failureAfterClose(final Throwable cause) {
-        failureAfterClose.compareAndSet(null, cause);
+    boolean queueClose() {
+        return closeQueued.compareAndSet(false, true);
     }
 
     /**
-     * Returns the first deferred close failure.
+     * Returns whether inbound frames must be masked.
      *
-     * @return failure or {@code null}
+     * @return inbound mask requirement
      */
-    Throwable failureAfterClose() {
-        return failureAfterClose.get();
+    boolean readerExpectMasked() {
+        return role.readerExpectMasked();
+    }
+
+    /**
+     * Returns whether outbound frames must be masked.
+     *
+     * @return outbound mask requirement
+     */
+    boolean writerMask() {
+        return role.writerMask();
     }
 
 }

@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * An axis-aligned rectangle with double-precision coordinates and dimensions.
+ * <p>
+ * The top-left corner is included and the right and bottom boundaries are excluded by contains(). Double coordinates
+ * retain fractional positions; this mutable Java value does not allocate native storage.
+ *
+ * @author Kimi Liu
  */
 public class Rect2d {
 
@@ -51,7 +56,7 @@ public class Rect2d {
      *
      * @param x      horizontal coordinate
      * @param y      vertical coordinate
-     * @param width  width in pixels or the output line-width estimates
+     * @param width  width in the same coordinate units as the other dimensions
      * @param height height of the size or rectangle
      */
     public Rect2d(double x, double y, double width, double height) {
@@ -71,8 +76,8 @@ public class Rect2d {
     /**
      * Creates a configured Rect2d value using the supplied values.
      *
-     * @param p1 p1 coordinates
-     * @param p2 p2 coordinates
+     * @param p1 one corner of the rectangle
+     * @param p2 opposite corner used to determine the bounds
      * @throws NullPointerException if p1, p2 is null
      */
     public Rect2d(Point p1, Point p2) {
@@ -85,8 +90,8 @@ public class Rect2d {
     /**
      * Creates a configured Rect2d value using the supplied values.
      *
-     * @param p p coordinates
-     * @param s channel values used to initialize or update the matrix
+     * @param p top-left corner of the rectangle
+     * @param s width and height of the rectangle
      * @throws NullPointerException if p, s is null
      */
     public Rect2d(Point p, Size s) {
@@ -96,67 +101,11 @@ public class Rect2d {
     /**
      * Creates a configured Rect2d value using the supplied values.
      *
-     * @param vals component values in the order used by {@code Rect2d}; missing array entries are initialized by this
-     *             implementation
+     * @param vals coordinates and dimensions in the order x, y, width, height; null or missing entries are interpreted
+     *             as zero
      */
     public Rect2d(double[] vals) {
         set(vals);
-    }
-
-    /**
-     * Updates this object from the supplied values.
-     *
-     * @param vals component values in the order used by {@code Rect2d}; missing array entries are initialized by this
-     *             implementation
-     */
-    public void set(double[] vals) {
-        if (vals != null) {
-            x = vals.length > 0 ? (double) vals[0] : 0;
-            y = vals.length > 1 ? (double) vals[1] : 0;
-            width = vals.length > 2 ? (double) vals[2] : 0;
-            height = vals.length > 3 ? (double) vals[3] : 0;
-        } else {
-            x = 0;
-            y = 0;
-            width = 0;
-            height = 0;
-        }
-    }
-
-    /**
-     * Returns an independent value copy of this object.
-     *
-     * @return an independent {@code Rect2d} value with copies of this object's components
-     */
-    public Rect2d clone() {
-        return new Rect2d(x, y, width, height);
-    }
-
-    /**
-     * Returns the top-left corner of the rectangle.
-     *
-     * @return the inclusive top-left corner
-     */
-    public Point tl() {
-        return new Point(x, y);
-    }
-
-    /**
-     * Returns the bottom-right corner of the rectangle.
-     *
-     * @return the exclusive bottom-right corner
-     */
-    public Point br() {
-        return new Point(x + width, y + height);
-    }
-
-    /**
-     * Returns the width and height of the rectangle.
-     *
-     * @return a new size with this rectangle's width and height
-     */
-    public Size size() {
-        return new Size(width, height);
     }
 
     /**
@@ -169,6 +118,35 @@ public class Rect2d {
     }
 
     /**
+     * Returns the bottom-right corner of the rectangle.
+     *
+     * @return the exclusive bottom-right corner
+     */
+    public Point br() {
+        return new Point(x + width, y + height);
+    }
+
+    /**
+     * Returns an independent value copy of this object.
+     *
+     * @return an independent {@code Rect2d} value with copies of this object's components
+     */
+    public Rect2d clone() {
+        return new Rect2d(x, y, width, height);
+    }
+
+    /**
+     * Tests whether the supplied point lies within this region.
+     *
+     * @param p point to test against this rectangle's half-open boundaries
+     * @return true if the point lies within the inclusive top/left and exclusive bottom/right rectangle bounds
+     * @throws NullPointerException if p is null
+     */
+    public boolean contains(Point p) {
+        return x <= p.x && p.x < x + width && y <= p.y && p.y < y + height;
+    }
+
+    /**
      * Reports whether this object has no usable contents.
      *
      * @return true if no usable contents are present; false otherwise
@@ -178,14 +156,19 @@ public class Rect2d {
     }
 
     /**
-     * Tests whether the supplied point lies within this region.
+     * Compares this value with another object for value equality.
      *
-     * @param p p coordinates
-     * @return true if the point lies within the inclusive top/left and exclusive bottom/right rectangle bounds
-     * @throws NullPointerException if p is null
+     * @param obj object to compare, including null or a different Java type
+     * @return true if the objects have equal values; false otherwise
      */
-    public boolean contains(Point p) {
-        return x <= p.x && p.x < x + width && y <= p.y && p.y < y + height;
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Rect2d))
+            return false;
+        Rect2d it = (Rect2d) obj;
+        return x == it.x && y == it.y && width == it.width && height == it.height;
     }
 
     /**
@@ -210,19 +193,41 @@ public class Rect2d {
     }
 
     /**
-     * Compares this value with another object for value equality.
+     * Updates this object from the supplied values.
      *
-     * @param obj object to compare, including null or a different Java type
-     * @return true if the objects have equal values; false otherwise
+     * @param vals coordinates and dimensions in the order x, y, width, height; null or missing entries are interpreted
+     *             as zero
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Rect2d))
-            return false;
-        Rect2d it = (Rect2d) obj;
-        return x == it.x && y == it.y && width == it.width && height == it.height;
+    public void set(double[] vals) {
+        if (vals != null) {
+            x = vals.length > 0 ? (double) vals[0] : 0;
+            y = vals.length > 1 ? (double) vals[1] : 0;
+            width = vals.length > 2 ? (double) vals[2] : 0;
+            height = vals.length > 3 ? (double) vals[3] : 0;
+        } else {
+            x = 0;
+            y = 0;
+            width = 0;
+            height = 0;
+        }
+    }
+
+    /**
+     * Returns the width and height of the rectangle.
+     *
+     * @return a new size with this rectangle's width and height
+     */
+    public Size size() {
+        return new Size(width, height);
+    }
+
+    /**
+     * Returns the top-left corner of the rectangle.
+     *
+     * @return the inclusive top-left corner
+     */
+    public Point tl() {
+        return new Point(x, y);
     }
 
     /**

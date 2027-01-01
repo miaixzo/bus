@@ -223,6 +223,136 @@ public class UdpSession implements Session {
     }
 
     /**
+     * Returns whether this session remains active.
+     *
+     * @return {@code true} when both lifecycle scope and owned channel remain open
+     */
+    @Override
+    public boolean active() {
+        return scope.state() == State.RUNNING && channel.active();
+    }
+
+    /**
+     * Returns the session address.
+     *
+     * @return logical remote endpoint represented by this session
+     */
+    @Override
+    public Address address() {
+        return remote;
+    }
+
+    /**
+     * Returns session attributes.
+     *
+     * @return immutable attributes containing the channel's local endpoint and logical remote address
+     */
+    @Override
+    public Map<String, Object> attributes() {
+        return Map.of("local", channel.local(), "remote", remote);
+    }
+
+    /**
+     * Cancels this session.
+     *
+     * @return {@code true} when this invocation performs the terminal cancellation transition
+     */
+    @Override
+    public boolean cancel() {
+        return terminate(true);
+    }
+
+    /**
+     * Closes this session.
+     *
+     * @return {@code true} when this invocation performs the terminal close transition
+     */
+    @Override
+    public boolean close() {
+        return terminate(false);
+    }
+
+    /**
+     * Sends a payload.
+     *
+     * @param payload datagram payload materialized when the returned call executes
+     * @return deferred send call that discards the transmitted byte count
+     */
+    @Override
+    public Call<Void> send(final Payload payload) {
+        final Payload checkedPayload = Assert
+                .notNull(payload, () -> new ValidateException("UDP payload must not be null"));
+        return MonoCall
+                .<Void>create("udp-session-send", "udp:session:send", dispatcher, EventObserver.noop(), null, () -> {
+                    sendPayload(checkedPayload);
+                    return null;
+                }, this::cancel);
+    }
+
+    /**
+     * Returns the lifecycle state.
+     *
+     * @return current lifecycle state
+     */
+    @Override
+    public State state() {
+        return scope.state();
+    }
+
+    /**
+     * Returns the pending send count of the exclusively owned channel.
+     *
+     * @return pending sends
+     */
+    public int pendingSends() {
+        return channel.pendingSends();
+    }
+
+    /**
+     * Receives a message.
+     *
+     * @return deferred call that receives one datagram from the bound remote endpoint
+     */
+    public Call<Message> receive() {
+        return MonoCall.create(
+                "udp-session-receive",
+                "udp:session:receive",
+                dispatcher,
+                EventObserver.noop(),
+                null,
+                this::receiveMessage,
+                this::cancel);
+    }
+
+    /**
+     * Returns the remote address.
+     *
+     * @return logical remote endpoint represented by this session
+     */
+    public Address remote() {
+        return remote;
+    }
+
+    /**
+     * Sends a datagram payload.
+     *
+     * @param payload datagram payload materialized when the returned call executes
+     * @return deferred call completed with the transmitted byte count
+     */
+    public Call<Integer> sendDatagram(final Payload payload) {
+        final Payload checkedPayload = Assert
+                .notNull(payload, () -> new ValidateException("UDP payload must not be null"));
+        return MonoCall.create(
+                "udp-session-send-datagram",
+                "udp:session:send-datagram",
+                dispatcher,
+                EventObserver.noop(),
+                null,
+                () -> sendPayload(checkedPayload),
+                this::cancel);
+    }
+
+    /**
      * Creates a socket address.
      *
      * @param address logical address whose host and port are converted
@@ -230,26 +360,6 @@ public class UdpSession implements Session {
      */
     static InetSocketAddress socket(final Address address) {
         return NetKit.createAddress(address.host(), address.port());
-    }
-
-    /**
-     * Revalidates and normalizes the resolver-selected numeric peer before it becomes session state.
-     *
-     * @param logical logical remote endpoint
-     * @param peer    numeric peer candidate
-     * @param policy  immutable address policy
-     * @return normalized numeric peer pinned to the session
-     */
-    private static Address pinPeer(final Address logical, final Address peer, final AddressPolicy policy) {
-        if (logical.protocol() != Protocol.UDP || peer.protocol() != Protocol.UDP || logical.port() != peer.port()) {
-            throw new ValidateException("UDP validated peer must match the logical protocol and port");
-        }
-        final InetSocketAddress socket = socket(peer);
-        if (socket.isUnresolved() || socket.getAddress() == null) {
-            throw new ValidateException("UDP validated peer must be numeric");
-        }
-        final InetAddress numeric = new AddressGuard(policy).checkTarget(logical, List.of(socket.getAddress()));
-        return new Address(peer.scheme(), numeric.getHostAddress(), peer.port(), peer.path());
     }
 
     /**
@@ -278,142 +388,78 @@ public class UdpSession implements Session {
     }
 
     /**
-     * Returns the session address.
-     *
-     * @return logical remote endpoint represented by this session
-     */
-    @Override
-    public Address address() {
-        return remote;
-    }
-
-    /**
-     * Returns the remote address.
-     *
-     * @return logical remote endpoint represented by this session
-     */
-    public Address remote() {
-        return remote;
-    }
-
-    /**
-     * Sends a payload.
-     *
-     * @param payload datagram payload materialized when the returned call executes
-     * @return deferred send call that discards the transmitted byte count
-     */
-    @Override
-    public Call<Void> send(final Payload payload) {
-        final Payload checkedPayload = Assert
-                .notNull(payload, () -> new ValidateException("UDP payload must not be null"));
-        return MonoCall
-                .<Void>create("udp-session-send", "udp:session:send", dispatcher, EventObserver.noop(), null, () -> {
-                    sendPayload(checkedPayload);
-                    return null;
-                }, this::cancel);
-    }
-
-    /**
-     * Sends a datagram payload.
-     *
-     * @param payload datagram payload materialized when the returned call executes
-     * @return deferred call completed with the transmitted byte count
-     */
-    public Call<Integer> sendDatagram(final Payload payload) {
-        final Payload checkedPayload = Assert
-                .notNull(payload, () -> new ValidateException("UDP payload must not be null"));
-        return MonoCall.create(
-                "udp-session-send-datagram",
-                "udp:session:send-datagram",
-                dispatcher,
-                EventObserver.noop(),
-                null,
-                () -> sendPayload(checkedPayload),
-                this::cancel);
-    }
-
-    /**
-     * Receives a message.
-     *
-     * @return deferred call that receives one datagram from the bound remote endpoint
-     */
-    public Call<Message> receive() {
-        return MonoCall.create(
-                "udp-session-receive",
-                "udp:session:receive",
-                dispatcher,
-                EventObserver.noop(),
-                null,
-                this::receiveMessage,
-                this::cancel);
-    }
-
-    /**
-     * Closes this session.
-     *
-     * @return {@code true} when this invocation performs the terminal close transition
-     */
-    @Override
-    public boolean close() {
-        return terminate(false);
-    }
-
-    /**
-     * Cancels this session.
-     *
-     * @return {@code true} when this invocation performs the terminal cancellation transition
-     */
-    @Override
-    public boolean cancel() {
-        return terminate(true);
-    }
-
-    /**
-     * Returns the lifecycle state.
-     *
-     * @return current lifecycle state
-     */
-    @Override
-    public State state() {
-        return scope.state();
-    }
-
-    /**
-     * Returns whether this session remains active.
-     *
-     * @return {@code true} when both lifecycle scope and owned channel remain open
-     */
-    @Override
-    public boolean active() {
-        return scope.state() == State.RUNNING && channel.active();
-    }
-
-    /**
-     * Returns session attributes.
-     *
-     * @return immutable attributes containing the channel's local endpoint and logical remote address
-     */
-    @Override
-    public Map<String, Object> attributes() {
-        return Map.of("local", channel.local(), "remote", remote);
-    }
-
-    /**
-     * Returns the pending send count of the exclusively owned channel.
-     *
-     * @return pending sends
-     */
-    public int pendingSends() {
-        return channel.pendingSends();
-    }
-
-    /**
      * Ensures this session is open.
      */
     private void ensureOpened() {
         if (!active()) {
             throw new StatefulException("UDP session is closed");
         }
+    }
+
+    /**
+     * Revalidates and normalizes the resolver-selected numeric peer before it becomes session state.
+     *
+     * @param logical logical remote endpoint
+     * @param peer    numeric peer candidate
+     * @param policy  immutable address policy
+     * @return normalized numeric peer pinned to the session
+     */
+    private static Address pinPeer(final Address logical, final Address peer, final AddressPolicy policy) {
+        if (logical.protocol() != Protocol.UDP || peer.protocol() != Protocol.UDP || logical.port() != peer.port()) {
+            throw new ValidateException("UDP validated peer must match the logical protocol and port");
+        }
+        final InetSocketAddress socket = socket(peer);
+        if (socket.isUnresolved() || socket.getAddress() == null) {
+            throw new ValidateException("UDP validated peer must be numeric");
+        }
+        final InetAddress numeric = new AddressGuard(policy).checkTarget(logical, List.of(socket.getAddress()));
+        return new Address(peer.scheme(), numeric.getHostAddress(), peer.port(), peer.path());
+    }
+
+    /**
+     * Receives one message through the channel exactly once.
+     *
+     * @return one datagram message verified to originate from the bound remote endpoint
+     */
+    private Message receiveMessage() {
+        ensureOpened();
+        final Message message = await(channel.receive(), "Unable to receive UDP datagram");
+        if (!socket(transportRemote).equals(socket(message.address()))) {
+            throw new ProtocolException("UDP packet remote does not match session");
+        }
+        if (codec == null) {
+            return message;
+        }
+        return Message.of(
+                message.protocol(),
+                remote,
+                message.headers(),
+                codec.decode(remote, message.payload()),
+                message.tag());
+    }
+
+    /**
+     * Releases the underlying channel and session owner hook.
+     *
+     * @return first channel or cleanup-hook failure with any second failure suppressed, or {@code null}
+     */
+    private RuntimeException release() {
+        RuntimeException failure = null;
+        try {
+            channel.close();
+        } catch (final RuntimeException e) {
+            failure = e;
+        }
+        try {
+            FunctionKit.runUnwrapped(onClose);
+        } catch (final RuntimeException e) {
+            if (failure == null) {
+                failure = e;
+            } else if (failure != e) {
+                failure.addSuppressed(e);
+            }
+        }
+        return failure;
     }
 
     /**
@@ -444,28 +490,6 @@ public class UdpSession implements Session {
     }
 
     /**
-     * Receives one message through the channel exactly once.
-     *
-     * @return one datagram message verified to originate from the bound remote endpoint
-     */
-    private Message receiveMessage() {
-        ensureOpened();
-        final Message message = await(channel.receive(), "Unable to receive UDP datagram");
-        if (!socket(transportRemote).equals(socket(message.address()))) {
-            throw new ProtocolException("UDP packet remote does not match session");
-        }
-        if (codec == null) {
-            return message;
-        }
-        return Message.of(
-                message.protocol(),
-                remote,
-                message.headers(),
-                codec.decode(remote, message.payload()),
-                message.tag());
-    }
-
-    /**
      * Terminates the session after releasing its exclusively owned channel.
      *
      * @param cancelled {@code true} to report cancellation, or {@code false} for an ordinary close
@@ -483,30 +507,6 @@ public class UdpSession implements Session {
             throw failure;
         }
         return changed;
-    }
-
-    /**
-     * Releases the underlying channel and session owner hook.
-     *
-     * @return first channel or cleanup-hook failure with any second failure suppressed, or {@code null}
-     */
-    private RuntimeException release() {
-        RuntimeException failure = null;
-        try {
-            channel.close();
-        } catch (final RuntimeException e) {
-            failure = e;
-        }
-        try {
-            FunctionKit.runUnwrapped(onClose);
-        } catch (final RuntimeException e) {
-            if (failure == null) {
-                failure = e;
-            } else if (failure != e) {
-                failure.addSuppressed(e);
-            }
-        }
-        return failure;
     }
 
 }

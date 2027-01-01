@@ -20,9 +20,9 @@
 package org.miaixz.bus.core.center;
 
 import java.util.Spliterator;
-
 import java.util.function.Consumer;
-import java.util.function.Function;
+
+import org.miaixz.bus.core.center.function.FunctionX;
 
 /**
  * A {@link Spliterator} that provides a transformed view of a source spliterator. This implementation wraps an existing
@@ -43,7 +43,7 @@ public class TransSpliterator<F, T> implements Spliterator<T> {
     /**
      * The function used to transform each element from the source type {@code F} to the target type {@code T}.
      */
-    private final Function<? super F, ? extends T> function;
+    private final FunctionX<? super F, ? extends T> function;
 
     /**
      * Constructs a new transforming spliterator that wraps the given source spliterator.
@@ -51,9 +51,44 @@ public class TransSpliterator<F, T> implements Spliterator<T> {
      * @param from     The source {@link Spliterator} to wrap. Must not be {@code null}.
      * @param function The function to apply to each element for transformation. Must not be {@code null}.
      */
-    public TransSpliterator(final Spliterator<F> from, final Function<? super F, ? extends T> function) {
+    public TransSpliterator(final Spliterator<F> from, final FunctionX<? super F, ? extends T> function) {
         this.from = from;
         this.function = function;
+    }
+
+    /**
+     * Returns the characteristics of this spliterator, which are derived from the source spliterator. This
+     * implementation removes characteristics such as {@code DISTINCT}, {@code NONNULL}, and {@code SORTED} because the
+     * transformation function is not guaranteed to preserve these properties. For example, a function might map
+     * distinct elements to the same value or produce nulls from a non-null source.
+     *
+     * @return a set of characteristics
+     */
+    @Override
+    public int characteristics() {
+        return from.characteristics() & ~(Spliterator.DISTINCT | Spliterator.NONNULL | Spliterator.SORTED);
+    }
+
+    /**
+     * Returns an estimate of the number of elements that would be encountered by a traversal, which is delegated to the
+     * underlying source spliterator.
+     *
+     * @return the estimated number of elements, or {@link Long#MAX_VALUE} if infinite
+     */
+    @Override
+    public long estimateSize() {
+        return from.estimateSize();
+    }
+
+    /**
+     * Applies the transformation function to each remaining element and then performs the given action on each
+     * transformed element.
+     *
+     * @param action The action to perform
+     */
+    @Override
+    public void forEachRemaining(final Consumer<? super T> action) {
+        from.forEachRemaining(fromElement -> action.accept(function.apply(fromElement)));
     }
 
     /**
@@ -69,17 +104,6 @@ public class TransSpliterator<F, T> implements Spliterator<T> {
     }
 
     /**
-     * Applies the transformation function to each remaining element and then performs the given action on each
-     * transformed element.
-     *
-     * @param action The action to perform
-     */
-    @Override
-    public void forEachRemaining(final Consumer<? super T> action) {
-        from.forEachRemaining(fromElement -> action.accept(function.apply(fromElement)));
-    }
-
-    /**
      * If the underlying spliterator can be partitioned, this method returns a new {@code TransSpliterator} covering a
      * portion of the elements. The new spliterator shares the same transformation function.
      *
@@ -89,30 +113,6 @@ public class TransSpliterator<F, T> implements Spliterator<T> {
     public Spliterator<T> trySplit() {
         final Spliterator<F> fromSplit = from.trySplit();
         return (fromSplit != null) ? new TransSpliterator<>(fromSplit, function) : null;
-    }
-
-    /**
-     * Returns an estimate of the number of elements that would be encountered by a traversal, which is delegated to the
-     * underlying source spliterator.
-     *
-     * @return the estimated number of elements, or {@link Long#MAX_VALUE} if infinite
-     */
-    @Override
-    public long estimateSize() {
-        return from.estimateSize();
-    }
-
-    /**
-     * Returns the characteristics of this spliterator, which are derived from the source spliterator. This
-     * implementation removes characteristics such as {@code DISTINCT}, {@code NONNULL}, and {@code SORTED} because the
-     * transformation function is not guaranteed to preserve these properties. For example, a function might map
-     * distinct elements to the same value or produce nulls from a non-null source.
-     *
-     * @return a set of characteristics
-     */
-    @Override
-    public int characteristics() {
-        return from.characteristics() & ~(Spliterator.DISTINCT | Spliterator.NONNULL | Spliterator.SORTED);
     }
 
 }

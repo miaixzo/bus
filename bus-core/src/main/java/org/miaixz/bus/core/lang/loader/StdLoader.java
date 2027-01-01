@@ -92,8 +92,6 @@ public class StdLoader extends ResourceLoader implements Loader {
 
     /**
      * An {@link Enumeration} implementation for iterating over resources found by a {@link StdLoader}.
-     *
-     * @author Kimi Liu
      */
     private static class Enumerator extends ResourceEnumerator implements Enumeration<Resource> {
 
@@ -137,35 +135,6 @@ public class StdLoader extends ResourceLoader implements Loader {
             this.filter = filter;
             this.urls = load(classLoader, path);
             this.resources = Collections.enumeration(Collections.emptySet());
-        }
-
-        /**
-         * Loads URLs for the given path using the specified class loader.
-         *
-         * @param classLoader The class loader to use.
-         * @param path        The path to search for.
-         * @return An enumeration of URLs found.
-         * @throws IOException If an I/O error occurs.
-         */
-        private Enumeration<URL> load(ClassLoader classLoader, String path) throws IOException {
-            if (path.length() > 0) {
-                return classLoader.getResources(path);
-            } else {
-                Set<URL> set = new LinkedHashSet<>();
-                set.add(classLoader.getResource(path));
-                Enumeration<URL> urls = classLoader.getResources(Normal.META_INF + Symbol.C_SLASH);
-                while (urls.hasMoreElements()) {
-                    URL url = urls.nextElement();
-                    if (url.getProtocol().equalsIgnoreCase(Normal.URL_PROTOCOL_JAR)) {
-                        String spec = url.toString();
-                        int index = spec.lastIndexOf(Normal.JAR_URL_SEPARATOR);
-                        if (index < 0)
-                            continue;
-                        set.add(URI.create(spec.substring(0, index + Normal.JAR_URL_SEPARATOR.length())).toURL());
-                    }
-                }
-                return Collections.enumeration(set);
-            }
         }
 
         /**
@@ -213,6 +182,35 @@ public class StdLoader extends ResourceLoader implements Loader {
                 } else {
                     return hasMoreElements();
                 }
+            }
+        }
+
+        /**
+         * Loads URLs for the given path using the specified class loader.
+         *
+         * @param classLoader The class loader to use.
+         * @param path        The path to search for.
+         * @return An enumeration of URLs found.
+         * @throws IOException If an I/O error occurs.
+         */
+        private Enumeration<URL> load(ClassLoader classLoader, String path) throws IOException {
+            if (path.length() > 0) {
+                return classLoader.getResources(path);
+            } else {
+                Set<URL> set = new LinkedHashSet<>();
+                set.add(classLoader.getResource(path));
+                Enumeration<URL> urls = classLoader.getResources(Normal.META_INF + Symbol.C_SLASH);
+                while (urls.hasMoreElements()) {
+                    URL url = urls.nextElement();
+                    if (url.getProtocol().equalsIgnoreCase(Normal.URL_PROTOCOL_JAR)) {
+                        String spec = url.toString();
+                        int index = spec.lastIndexOf(Normal.JAR_URL_SEPARATOR);
+                        if (index < 0)
+                            continue;
+                        set.add(URI.create(spec.substring(0, index + Normal.JAR_URL_SEPARATOR.length())).toURL());
+                    }
+                }
+                return Collections.enumeration(set);
             }
         }
 

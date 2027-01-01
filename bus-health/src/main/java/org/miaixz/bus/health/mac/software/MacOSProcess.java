@@ -20,6 +20,8 @@
 package org.miaixz.bus.health.mac.software;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
 import com.sun.jna.Memory;
@@ -59,6 +61,28 @@ import org.miaixz.bus.logger.Logger;
 public class MacOSProcess extends AbstractOSProcess {
 
     /**
+     * Last reliable marker in the kernel's dynamic linker strings.
+     */
+    private static final String KERNEL_ANCHOR = "main_stack=";
+    /**
+     * Pointer mask immediately preceding the stack marker.
+     */
+    private static final String KERNEL_PTR_MUNGE = "ptr_munge=";
+    /**
+     * Allocator flag that may also appear in the user environment.
+     */
+    private static final String KERNEL_NANO_ZONE = "MallocNanoZone=1";
+    /**
+     * Kernel prefix for the preemption-free zone.
+     */
+    private static final String KERNEL_PFZ = "pfz=0x";
+    /**
+     * Ordered kernel entries that can precede the stack marker.
+     */
+    private static final List<String> KERNEL_STRINGS_BEFORE_ANCHOR = List
+            .of(KERNEL_PFZ, KERNEL_NANO_ZONE, "stack_guard=0x", "malloc_entropy=0x");
+
+    /**
      * The ARGMAX constant.
      */
     private static final int ARGMAX = SysctlKit.sysctl("kern.argmax", 0);
@@ -87,22 +111,27 @@ public class MacOSProcess extends AbstractOSProcess {
      * Sleeping on high priority.
      */
     private static final int SSLEEP = 1;
+
     /**
      * Sleeping on low priority.
      */
     private static final int SWAIT = 2;
+
     /**
      * Running.
      */
     private static final int SRUN = 3;
+
     /**
      * Intermediate state in process creation.
      */
     private static final int SIDL = 4;
+
     /**
      * Intermediate state in process termination.
      */
     private static final int SZOMB = 5;
+
     /**
      * Process being traced.
      */
@@ -172,29 +201,24 @@ public class MacOSProcess extends AbstractOSProcess {
     private volatile String path = Normal.EMPTY;
 
     /**
-     * The currentWorkingDirectory value.
+     * Cached user name and the ID it was resolved for.
      */
-    private volatile String currentWorkingDirectory;
-
-    /**
-     * The user value.
-     */
-    private volatile String user;
+    private final AtomicReference<Pair<String, String>> user = new AtomicReference<>();
 
     /**
      * The userID value.
      */
-    private volatile String userID;
+    private volatile String userID = Normal.EMPTY;
 
     /**
-     * The group value.
+     * Cached group name and the ID it was resolved for.
      */
-    private volatile String group;
+    private final AtomicReference<Pair<String, String>> group = new AtomicReference<>();
 
     /**
      * The groupID value.
      */
-    private volatile String groupID;
+    private volatile String groupID = Normal.EMPTY;
 
     /**
      * The state value.
@@ -313,100 +337,72 @@ public class MacOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Parses the {@code KERN_PROCARGS2} buffer into arguments and environment variables.
+     * Gets the process affinity mask for this process.
+     * <p>
+     * On Windows systems with more than 64 processors, if the threads of the calling process are in a single processor
+     * group, returns the process affinity mask for that group (which may be zero if the specified process is running in
+     * a different group). If the calling process contains threads in multiple groups, returns zero.
+     * <p>
+     * Because macOS does not export interfaces that identify processors or control thread placement, explicit thread to
+     * processor binding is not supported and this method will return a bitmask of all logical processors.
+     * <p>
+     * If the Operating System fails to retrieve an affinity mask (e.g., the process has terminated), returns zero.
      *
-     * @param procargs the raw sysctl buffer
-     * @param size     the number of valid bytes in the buffer
-     * @return a pair containing the argument list and environment map
-     */
-    static Pair<List<String>, Map<String, String>> parseProcArgs(byte[] procargs, int size) {
-        List<String> args = new ArrayList<>();
-        Map<String, String> env = new LinkedHashMap<>();
-        int limit = Math.min(size, procargs.length);
-        if (limit > Integer.BYTES) {
-            int nargs = (int) Parsing.byteArrayToLong(procargs, Integer.BYTES, false);
-            if (nargs > 0 && nargs <= limit - Integer.BYTES) {
-                int offset = nextNull(procargs, Integer.BYTES, limit);
-                while (offset < limit && procargs[offset] == 0) {
-                    offset++;
-                }
-                for (int i = 0; i < nargs && offset < limit; i++) {
-                    int end = nextNull(procargs, offset, limit);
-                    if (end == limit) {
-                        break;
-                    }
-                    args.add(decode(procargs, offset, end));
-                    offset = end + 1;
-                }
-                while (offset < limit) {
-                    while (offset < limit && procargs[offset] == 0) {
-                        offset++;
-                    }
-                    if (offset >= limit) {
-                        break;
-                    }
-                    int end = nextNull(procargs, offset, limit);
-                    if (end == limit) {
-                        break;
-                    }
-                    String entry = decode(procargs, offset, end);
-                    int idx = entry.indexOf(Symbol.C_EQUAL);
-                    if (idx > 0) {
-                        env.put(entry.substring(0, idx), entry.substring(idx + 1));
-                    }
-                    offset = end + 1;
-                }
-            }
-        }
-        return Pair.of(Collections.unmodifiableList(args), Collections.unmodifiableMap(env));
-    }
-
-    /**
-     * Decodes the byte range as UTF-8.
-     *
-     * @param buffer the source buffer
-     * @param from   the inclusive start offset
-     * @param to     the exclusive end offset
-     * @return the decoded string
-     */
-    private static String decode(byte[] buffer, int from, int to) {
-        return new String(buffer, from, to - from, Charset.UTF_8);
-    }
-
-    /**
-     * Finds the next NUL byte.
-     *
-     * @param buffer the source buffer
-     * @param from   the starting offset
-     * @param limit  the exclusive upper bound
-     * @return the NUL byte index, or {@code limit} if none is found
-     */
-    private static int nextNull(byte[] buffer, int from, int limit) {
-        int index = from;
-        while (index < limit && buffer[index] != 0) {
-            index++;
-        }
-        return index;
-    }
-
-    /**
-     * Gets the name of the process, often the executable program.
-     *
-     * @return the process name
+     * @return the processor affinity mask
      */
     @Override
-    public String getName() {
-        return this.name;
+    public long getAffinityMask() {
+        // macOS doesn't do affinity. Return a bitmask of the current processors.
+        int logicalProcessorCount = SysctlKit.sysctl("hw.logicalcpu", 1);
+        return logicalProcessorCount < 64 ? (1L << logicalProcessorCount) - 1 : -1L;
     }
 
     /**
-     * Gets the full filesystem path of the executing process.
+     * Makes a best effort attempt to get a list of the the command-line arguments of the process. Returns the same
+     * information as {@link #getCommandLine()} but parsed to a list. May require elevated permissions or same-user
+     * ownership.
      *
-     * @return the full path of the process executable
+     * @return the list of arguments passed to the process
      */
     @Override
-    public String getPath() {
-        return this.path;
+    public List<String> getArguments() {
+        return argsEnviron.get().getLeft();
+    }
+
+    /**
+     * Attempts to get the bitness (32 or 64) of the process.
+     *
+     * @return the process bitness (32 or 64)
+     */
+    @Override
+    public int getBitness() {
+        return this.bitness;
+    }
+
+    /**
+     * Gets the bytes read by the process. This includes all I/O activity generated by the process to include file,
+     * network, and device I/Os.
+     * <p>
+     * On Solaris, includes both bytes read and written.
+     *
+     * @return the number of bytes read from disk
+     */
+    @Override
+    public long getBytesRead() {
+        return this.bytesRead;
+    }
+
+    /**
+     * Gets the bytes written by the process. This includes all I/O activity generated by the process to include file,
+     * network, and device I/Os.
+     * <p>
+     * On Solaris, all IO bytes are included read bytes so this value is 0.
+     *
+     * @return the number of bytes written to disk
+     */
+    @Override
+    public long getBytesWritten() {
+        return this.bytesWritten;
     }
 
     /**
@@ -441,24 +437,40 @@ public class MacOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Queries the command line.
+     * A snapshot of the context switches the process has done, equal to the sum of
+     * {@link #getVoluntaryContextSwitches()} and {@link #getInvoluntaryContextSwitches()} on platforms that provide the
+     * split.
+     * <p>
+     * On Windows, this may return a total from available counters while the split remains unavailable. On macOS for
+     * non-current processes, this may return the combined total from the kernel while the split remains unavailable.
+     * <p>
+     * Not available on AIX.
      *
-     * @return the query command line result
+     * @return the number of context switches
      */
-    private String queryCommandLine() {
-        return String.join(Symbol.SPACE, getArguments());
+    @Override
+    public long getContextSwitches() {
+        return this.contextSwitches;
     }
 
     /**
-     * Makes a best effort attempt to get a list of the the command-line arguments of the process. Returns the same
-     * information as {@link #getCommandLine()} but parsed to a list. May require elevated permissions or same-user
-     * ownership.
+     * Makes a best effort attempt to obtain the current working directory for the process.
      *
-     * @return the list of arguments passed to the process
+     * @return the current working directory of the process
      */
     @Override
-    public List<String> getArguments() {
-        return argsEnviron.get().getLeft();
+    public String getCurrentWorkingDirectory() {
+        try (Struct.CloseableVnodePathInfo vpi = new Struct.CloseableVnodePathInfo()) {
+            if (SystemB.INSTANCE.proc_pidinfo(
+                    getProcessID(),
+                    SystemB.PROC_PIDVNODEPATHINFO,
+                    Normal._0,
+                    vpi,
+                    vpi.size()) > Normal._0) {
+                return Native.toString(vpi.pvi_cdir.vip_path, Charset.UTF_8);
+            }
+        }
+        return Normal.EMPTY;
     }
 
     /**
@@ -473,71 +485,6 @@ public class MacOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Queries the args and environment.
-     *
-     * @return the query args and environment result
-     */
-    private Pair<List<String>, Map<String, String>> queryArgsAndEnvironment() {
-        int pid = getProcessID();
-        // Get command line via sysctl
-        int[] mib = new int[3];
-        mib[0] = 1; // CTL_KERN
-        mib[1] = 49; // KERN_PROCARGS2
-        mib[2] = pid;
-        // Allocate memory for arguments
-        try (Memory procargs = new Memory(ARGMAX)) {
-            procargs.clear();
-            size_t.ByReference size = new size_t.ByReference(ARGMAX);
-            // Fetch arguments
-            if (0 == SystemB.INSTANCE.sysctl(mib, mib.length, procargs, size, null, size_t.ZERO)) {
-                int length = (int) size.longValue();
-                return parseProcArgs(procargs.getByteArray(0, length), length);
-            } else {
-                // Don't warn for pid 0
-                if (pid > 0 && LOG_MAC_SYSCTL_WARNING) {
-                    Logger.warn(
-                            false,
-                            "Health",
-                            "Failed sysctl call for process arguments (kern.procargs2), process {} may not exist. Error code: {}",
-                            pid,
-                            Native.getLastError());
-                }
-            }
-        }
-        return Pair.of(Collections.emptyList(), Collections.emptyMap());
-    }
-
-    /**
-     * Makes a best effort attempt to obtain the current working directory for the process.
-     *
-     * @return the current working directory of the process
-     */
-    @Override
-    public String getCurrentWorkingDirectory() {
-        return this.currentWorkingDirectory;
-    }
-
-    /**
-     * Gets the user name of the process owner.
-     *
-     * @return the user name who owns the process
-     */
-    @Override
-    public String getUser() {
-        return this.user;
-    }
-
-    /**
-     * Gets the user id of the process owner.
-     *
-     * @return the user ID of the process owner
-     */
-    @Override
-    public String getUserID() {
-        return this.userID;
-    }
-
-    /**
      * Gets the group under which the process is executing.
      * <p>
      * On Windows systems, populating this value for processes other than the current user requires administrative
@@ -549,7 +496,10 @@ public class MacOSProcess extends AbstractOSProcess {
      */
     @Override
     public String getGroup() {
-        return this.group;
+        return nameForId(this.group, this.groupID, gid -> {
+            Group entry = SystemB.INSTANCE.getgrgid(gid);
+            return entry == null ? null : entry.gr_name;
+        });
     }
 
     /**
@@ -568,13 +518,95 @@ public class MacOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Gets the process state.
+     * Gets the hard limit for open file handles (or network connections) that belong to the given process.
+     * <p>
+     * Retrieving the hard limit for processes other than the calling process is only supported on Linux, FreeBsd and
+     * Solaris.
      *
-     * @return the state of the process
+     * @return the hard limit of open files for the current process
      */
     @Override
-    public State getState() {
-        return this.state;
+    public long getHardOpenFileLimit() {
+        if (getProcessID() == this.os.getProcessId()) {
+            final Resource.Rlimit rlimit = new Resource.Rlimit();
+            SystemB.INSTANCE.getrlimit(MAC_RLIMIT_NOFILE, rlimit);
+            return rlimit.rlim_max;
+        } else {
+            return -1L; // not supported
+        }
+    }
+
+    /**
+     * The number of involuntary context switches the process has made. An involuntary context switch occurs when the
+     * scheduler preempts the process.
+     *
+     * @return the number of involuntary context switches
+     */
+    @Override
+    public long getInvoluntaryContextSwitches() {
+        return this.involuntaryContextSwitches;
+    }
+
+    /**
+     * Gets kernel/system (privileged) time used by the process.
+     *
+     * @return the kernel time in milliseconds
+     */
+    @Override
+    public long getKernelTime() {
+        return this.kernelTime;
+    }
+
+    /**
+     * Gets the number of major (hard) faults the process has made which have required loading a memory page from disk.
+     * <p>
+     * Windows does not distinguish major and minor faults at the process level, so this value returns 0 and major
+     * faults are included in {@link #getMinorFaults()}.
+     * <p>
+     * Not available on AIX.
+     *
+     * @return the number of major page faults
+     */
+    @Override
+    public long getMajorFaults() {
+        return this.majorFaults;
+    }
+
+    /**
+     * Gets the number of minor (soft) faults the process has made which have not required loading a memory page from
+     * disk. Sometimes called reclaims.
+     * <p>
+     * On Windows, this includes the total of major and minor faults.
+     * <p>
+     * Not available on AIX.
+     *
+     * @return the number of minor page faults
+     */
+    @Override
+    public long getMinorFaults() {
+        return this.minorFaults;
+    }
+
+    /**
+     * Gets the name of the process, often the executable program.
+     *
+     * @return the process name
+     */
+    @Override
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * Gets the number of open file handles (or network connections) that belongs to the process.
+     * <p>
+     * On FreeBSD and Solaris, this value is only populated if information for a single process id is requested.
+     *
+     * @return the number of open file descriptors
+     */
+    @Override
+    public long getOpenFiles() {
+        return this.openFiles;
     }
 
     /**
@@ -588,32 +620,13 @@ public class MacOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Gets the number of threads being executed by this process. More information is available using
-     * {@link #getThreadDetails()}.
+     * Gets the full filesystem path of the executing process.
      *
-     * @return the number of threads in the process
+     * @return the full path of the process executable
      */
     @Override
-    public int getThreadCount() {
-        return this.threadCount;
-    }
-
-    /**
-     * Retrieves the threads of the process and their details.
-     * <p>
-     * The amount of returned information is operating-system dependent and may incur some latency.
-     *
-     * @return the list of thread details for the process
-     */
-    @Override
-    public List<OSThread> getThreadDetails() {
-        long now = System.currentTimeMillis();
-        return ThreadInfo.queryTaskThreads(getProcessID()).stream().parallel().map(stat -> {
-            // For long running threads the start time calculation can overestimate
-            long start = Math.max(now - stat.getUpTime(), getStartTime());
-            return new MacOSThread(getProcessID(), stat.getThreadId(), stat.getState(), stat.getSystemTime(),
-                    stat.getUserTime(), start, now - start, stat.getPriority());
-        }).collect(Collectors.toList());
+    public String getPath() {
+        return this.path;
     }
 
     /**
@@ -637,27 +650,6 @@ public class MacOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Gets the Virtual Memory Size (VSZ). Includes all memory that the process can access, including memory that is
-     * swapped out and memory that is from shared libraries.
-     *
-     * @return the virtual memory size in bytes
-     */
-    @Override
-    public long getVirtualSize() {
-        return this.virtualSize;
-    }
-
-    /**
-     * Returns the resident memory.
-     *
-     * @return the get resident memory result
-     */
-    @Override
-    public long getResidentMemory() {
-        return this.residentSetSize;
-    }
-
-    /**
      * Returns the private resident memory.
      *
      * @return the get private resident memory result
@@ -668,81 +660,13 @@ public class MacOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Gets kernel/system (privileged) time used by the process.
+     * Returns the resident memory.
      *
-     * @return the kernel time in milliseconds
+     * @return the get resident memory result
      */
     @Override
-    public long getKernelTime() {
-        return this.kernelTime;
-    }
-
-    /**
-     * Gets user time used by the process.
-     *
-     * @return the user time in milliseconds
-     */
-    @Override
-    public long getUserTime() {
-        return this.userTime;
-    }
-
-    /**
-     * Gets up time / elapsed time since the process started.
-     *
-     * @return the process uptime in milliseconds
-     */
-    @Override
-    public long getUpTime() {
-        return this.upTime;
-    }
-
-    /**
-     * Gets the process start time.
-     *
-     * @return the process start time in milliseconds
-     */
-    @Override
-    public long getStartTime() {
-        return this.startTime;
-    }
-
-    /**
-     * Gets the bytes read by the process. This includes all I/O activity generated by the process to include file,
-     * network, and device I/Os.
-     * <p>
-     * On Solaris, includes both bytes read and written.
-     *
-     * @return the number of bytes read from disk
-     */
-    @Override
-    public long getBytesRead() {
-        return this.bytesRead;
-    }
-
-    /**
-     * Gets the bytes written by the process. This includes all I/O activity generated by the process to include file,
-     * network, and device I/Os.
-     * <p>
-     * On Solaris, all IO bytes are included read bytes so this value is 0.
-     *
-     * @return the number of bytes written to disk
-     */
-    @Override
-    public long getBytesWritten() {
-        return this.bytesWritten;
-    }
-
-    /**
-     * Gets the number of open file handles (or network connections) that belongs to the process.
-     * <p>
-     * On FreeBSD and Solaris, this value is only populated if information for a single process id is requested.
-     *
-     * @return the number of open file descriptors
-     */
-    @Override
-    public long getOpenFiles() {
-        return this.openFiles;
+    public long getResidentMemory() {
+        return this.residentSetSize;
     }
 
     /**
@@ -765,100 +689,110 @@ public class MacOSProcess extends AbstractOSProcess {
     }
 
     /**
-     * Gets the hard limit for open file handles (or network connections) that belong to the given process.
-     * <p>
-     * Retrieving the hard limit for processes other than the calling process is only supported on Linux, FreeBsd and
-     * Solaris.
+     * Gets the process start time.
      *
-     * @return the hard limit of open files for the current process
+     * @return the process start time in milliseconds
      */
     @Override
-    public long getHardOpenFileLimit() {
-        if (getProcessID() == this.os.getProcessId()) {
-            final Resource.Rlimit rlimit = new Resource.Rlimit();
-            SystemB.INSTANCE.getrlimit(MAC_RLIMIT_NOFILE, rlimit);
-            return rlimit.rlim_max;
-        } else {
-            return -1L; // not supported
+    public long getStartTime() {
+        return this.startTime;
+    }
+
+    /**
+     * Gets the process state.
+     *
+     * @return the state of the process
+     */
+    @Override
+    public State getState() {
+        return this.state;
+    }
+
+    /**
+     * Gets the number of threads being executed by this process. More information is available using
+     * {@link #getThreadDetails()}.
+     *
+     * @return the number of threads in the process
+     */
+    @Override
+    public int getThreadCount() {
+        return this.threadCount;
+    }
+
+    /**
+     * Retrieves the threads of the process and their details.
+     * <p>
+     * The amount of returned information is operating-system dependent and may incur some latency.
+     *
+     * @return the list of thread details for the process
+     */
+    @Override
+    public List<OSThread> getThreadDetails() {
+        long now = System.currentTimeMillis();
+        List<ThreadInfo.ThreadStats> threads = ThreadInfo.parseThreadInfos(queryThreadInfos());
+        if (threads.isEmpty()) {
+            threads = ThreadInfo.queryTaskThreads(getProcessID());
         }
+        return threads.stream().parallel().map(stat -> {
+            // For long running threads the start time calculation can overestimate
+            long start = Math.max(now - stat.getUpTime(), getStartTime());
+            return new MacOSThread(getProcessID(), stat.getThreadId(), stat.getState(), stat.getSystemTime(),
+                    stat.getUserTime(), start, now - start, stat.getPriority());
+        }).collect(Collectors.toList());
     }
 
     /**
-     * Attempts to get the bitness (32 or 64) of the process.
+     * Gets up time / elapsed time since the process started.
      *
-     * @return the process bitness (32 or 64)
+     * @return the process uptime in milliseconds
      */
     @Override
-    public int getBitness() {
-        return this.bitness;
+    public long getUpTime() {
+        return this.upTime;
     }
 
     /**
-     * Gets the process affinity mask for this process.
-     * <p>
-     * On Windows systems with more than 64 processors, if the threads of the calling process are in a single processor
-     * group, returns the process affinity mask for that group (which may be zero if the specified process is running in
-     * a different group). If the calling process contains threads in multiple groups, returns zero.
-     * <p>
-     * Because macOS does not export interfaces that identify processors or control thread placement, explicit thread to
-     * processor binding is not supported and this method will return a bitmask of all logical processors.
-     * <p>
-     * If the Operating System fails to retrieve an affinity mask (e.g., the process has terminated), returns zero.
+     * Gets the user name of the process owner.
      *
-     * @return the processor affinity mask
+     * @return the user name who owns the process
      */
     @Override
-    public long getAffinityMask() {
-        // macOS doesn't do affinity. Return a bitmask of the current processors.
-        int logicalProcessorCount = SysctlKit.sysctl("hw.logicalcpu", 1);
-        return logicalProcessorCount < 64 ? (1L << logicalProcessorCount) - 1 : -1L;
+    public String getUser() {
+        return nameForId(this.user, this.userID, uid -> {
+            Passwd entry = SystemB.INSTANCE.getpwuid(uid);
+            return entry == null ? null : entry.pw_name;
+        });
     }
 
     /**
-     * Gets the number of minor (soft) faults the process has made which have not required loading a memory page from
-     * disk. Sometimes called reclaims.
-     * <p>
-     * On Windows, this includes the total of major and minor faults.
-     * <p>
-     * Not available on AIX.
+     * Gets the user id of the process owner.
      *
-     * @return the number of minor page faults
+     * @return the user ID of the process owner
      */
     @Override
-    public long getMinorFaults() {
-        return this.minorFaults;
+    public String getUserID() {
+        return this.userID;
     }
 
     /**
-     * Gets the number of major (hard) faults the process has made which have required loading a memory page from disk.
-     * <p>
-     * Windows does not distinguish major and minor faults at the process level, so this value returns 0 and major
-     * faults are included in {@link #getMinorFaults()}.
-     * <p>
-     * Not available on AIX.
+     * Gets user time used by the process.
      *
-     * @return the number of major page faults
+     * @return the user time in milliseconds
      */
     @Override
-    public long getMajorFaults() {
-        return this.majorFaults;
+    public long getUserTime() {
+        return this.userTime;
     }
 
     /**
-     * A snapshot of the context switches the process has done, equal to the sum of
-     * {@link #getVoluntaryContextSwitches()} and {@link #getInvoluntaryContextSwitches()} on platforms that provide the
-     * split.
-     * <p>
-     * On Windows, this may return a total from available counters while the split remains unavailable. On macOS for
-     * non-current processes, this may return the combined total from the kernel while the split remains unavailable.
-     * <p>
-     * Not available on AIX.
+     * Gets the Virtual Memory Size (VSZ). Includes all memory that the process can access, including memory that is
+     * swapped out and memory that is from shared libraries.
      *
-     * @return the number of context switches
+     * @return the virtual memory size in bytes
      */
     @Override
-    public long getContextSwitches() {
-        return this.contextSwitches;
+    public long getVirtualSize() {
+        return this.virtualSize;
     }
 
     /**
@@ -870,17 +804,6 @@ public class MacOSProcess extends AbstractOSProcess {
     @Override
     public long getVoluntaryContextSwitches() {
         return this.voluntaryContextSwitches;
-    }
-
-    /**
-     * The number of involuntary context switches the process has made. An involuntary context switch occurs when the
-     * scheduler preempts the process.
-     *
-     * @return the number of involuntary context switches
-     */
-    @Override
-    public long getInvoluntaryContextSwitches() {
-        return this.involuntaryContextSwitches;
     }
 
     /**
@@ -945,11 +868,7 @@ public class MacOSProcess extends AbstractOSProcess {
             }
             this.parentProcessID = taskAllInfo.pbsd.pbi_ppid;
             this.userID = Integer.toString(taskAllInfo.pbsd.pbi_uid);
-            Passwd pwuid = SystemB.INSTANCE.getpwuid(taskAllInfo.pbsd.pbi_uid);
-            this.user = pwuid == null ? Integer.toString(taskAllInfo.pbsd.pbi_uid) : pwuid.pw_name;
             this.groupID = Integer.toString(taskAllInfo.pbsd.pbi_gid);
-            Group grgid = SystemB.INSTANCE.getgrgid(taskAllInfo.pbsd.pbi_gid);
-            this.group = grgid == null ? Integer.toString(taskAllInfo.pbsd.pbi_gid) : grgid.gr_name;
             this.threadCount = taskAllInfo.ptinfo.pti_threadnum;
             this.priority = taskAllInfo.ptinfo.pti_priority;
             this.virtualSize = taskAllInfo.ptinfo.pti_virtual_size;
@@ -989,12 +908,229 @@ public class MacOSProcess extends AbstractOSProcess {
                 }
             }
         }
-        try (Struct.CloseableVnodePathInfo vpi = new Struct.CloseableVnodePathInfo()) {
-            if (0 < SystemB.INSTANCE.proc_pidinfo(getProcessID(), SystemB.PROC_PIDVNODEPATHINFO, 0, vpi, vpi.size())) {
-                this.currentWorkingDirectory = Native.toString(vpi.pvi_cdir.vip_path, Charset.UTF_8);
+        return true;
+    }
+
+    /**
+     * Parses the {@code KERN_PROCARGS2} buffer into arguments and environment variables.
+     *
+     * @param procargs the raw sysctl buffer
+     * @param size     the number of valid bytes in the buffer
+     * @return a pair containing the argument list and environment map
+     */
+    static Pair<List<String>, Map<String, String>> parseProcArgs(byte[] procargs, int size) {
+        List<String> args = new ArrayList<>();
+        Map<String, String> env = new LinkedHashMap<>();
+        int limit = Math.min(size, procargs.length);
+        if (limit > Integer.BYTES) {
+            int nargs = (int) Parsing.byteArrayToLong(procargs, Integer.BYTES, false);
+            if (nargs > 0 && nargs <= limit - Integer.BYTES) {
+                int offset = nextNull(procargs, Integer.BYTES, limit);
+                while (offset < limit && procargs[offset] == 0) {
+                    offset++;
+                }
+                for (int i = 0; i < nargs && offset < limit; i++) {
+                    int end = nextNull(procargs, offset, limit);
+                    if (end == limit) {
+                        break;
+                    }
+                    args.add(decode(procargs, offset, end));
+                    offset = end + 1;
+                }
+                for (String entry : environmentEntries(procargs, offset, limit)) {
+                    int idx = entry.indexOf(Symbol.C_EQUAL);
+                    if (idx > 0) {
+                        env.put(entry.substring(0, idx), entry.substring(idx + 1));
+                    }
+                }
             }
         }
-        return true;
+        return Pair.of(Collections.unmodifiableList(args), Collections.unmodifiableMap(env));
+    }
+
+    /**
+     * Decodes the byte range as UTF-8.
+     *
+     * @param buffer the source buffer
+     * @param from   the inclusive start offset
+     * @param to     the exclusive end offset
+     * @return the decoded string
+     */
+    private static String decode(byte[] buffer, int from, int to) {
+        return new String(buffer, from, to - from, Charset.UTF_8);
+    }
+
+    /**
+     * Resolves an identity on demand, reusing the answer until its ID changes.
+     *
+     * @param cache  The last ID and name.
+     * @param id     The current identity.
+     * @param lookup The native name lookup.
+     * @return The name, falling back to the numeric ID.
+     */
+    private static String nameForId(
+            AtomicReference<Pair<String, String>> cache,
+            String id,
+            IntFunction<String> lookup) {
+        Pair<String, String> cached = cache.get();
+        if (cached != null && cached.getLeft().equals(id)) {
+            return cached.getRight();
+        }
+        String name = id.isEmpty() ? null : lookup.apply(Parsing.parseIntOrDefault(id, -1));
+        String value = name == null || name.isEmpty() ? id : name;
+        cache.set(Pair.of(id, value));
+        return value;
+    }
+
+    /**
+     * Finds the next NUL byte.
+     *
+     * @param buffer the source buffer
+     * @param from   the starting offset
+     * @param limit  the exclusive upper bound
+     * @return the NUL byte index, or {@code limit} if none is found
+     */
+    private static int nextNull(byte[] buffer, int from, int limit) {
+        int index = from;
+        while (index < limit && buffer[index] != 0) {
+            index++;
+        }
+        return index;
+    }
+
+    /**
+     * Queries the args and environment.
+     *
+     * @return the query args and environment result
+     */
+    private Pair<List<String>, Map<String, String>> queryArgsAndEnvironment() {
+        int pid = getProcessID();
+        // Get command line via sysctl
+        int[] mib = new int[3];
+        mib[0] = 1; // CTL_KERN
+        mib[1] = 49; // KERN_PROCARGS2
+        mib[2] = pid;
+        // Allocate memory for arguments
+        try (Memory procargs = new Memory(ARGMAX)) {
+            procargs.clear();
+            size_t.ByReference size = new size_t.ByReference(ARGMAX);
+            // Fetch arguments
+            if (0 == SystemB.INSTANCE.sysctl(mib, mib.length, procargs, size, null, size_t.ZERO)) {
+                int length = (int) size.longValue();
+                return parseProcArgs(procargs.getByteArray(0, length), length);
+            } else {
+                // Don't warn for pid 0
+                if (pid > 0 && LOG_MAC_SYSCTL_WARNING) {
+                    Logger.warn(
+                            false,
+                            "Health",
+                            "Failed sysctl call for process arguments (kern.procargs2), process {} may not exist. Error code: {}",
+                            pid,
+                            Native.getLastError());
+                }
+            }
+        }
+        return Pair.of(Collections.emptyList(), Collections.emptyMap());
+    }
+
+    /**
+     * Queries the command line.
+     *
+     * @return the query command line result
+     */
+    private String queryCommandLine() {
+        return String.join(Symbol.SPACE, getArguments());
+    }
+
+    /**
+     * Reads per-thread kernel statistics when this process is visible to the native API.
+     *
+     * @return The records in listing order, or an empty list to request the ps fallback.
+     */
+    private List<byte[]> queryThreadInfos() {
+        int maxCapacity = Normal._1 << Normal._20;
+        int capacity = Math.min(maxCapacity, Math.max(Normal._0, getThreadCount()) + Normal._16);
+        while (true) {
+            try (Memory handles = new Memory((long) capacity * Long.BYTES)) {
+                int count = SystemB.INSTANCE
+                        .proc_pidinfo(getProcessID(), Normal._6, Normal._0, handles, (int) handles.size()) / Long.BYTES;
+                if (count <= Normal._0 || count > capacity) {
+                    return Collections.emptyList();
+                }
+                if (count == capacity && capacity < maxCapacity) {
+                    capacity = Math.min(maxCapacity, capacity * Normal._2);
+                    continue;
+                }
+                long[] ids = handles.getLongArray(Normal._0, count);
+                if (!ThreadInfo.handlesAreDistinct(ids)) {
+                    return Collections.emptyList();
+                }
+                try (Memory info = new Memory(ThreadInfo.PROC_THREADINFO_SIZE)) {
+                    List<byte[]> results = new ArrayList<>(count);
+                    for (long id : ids) {
+                        int read = SystemB.INSTANCE
+                                .proc_pidinfo(getProcessID(), Normal._5, id, info, ThreadInfo.PROC_THREADINFO_SIZE);
+                        results.add(
+                                read >= ThreadInfo.PROC_THREADINFO_SIZE
+                                        ? info.getByteArray(Normal._0, ThreadInfo.PROC_THREADINFO_SIZE)
+                                        : null);
+                    }
+                    return results;
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns the null-terminated entries in {@code [from, limit)}, without the kernel's strings at the end.
+     * <p>
+     * The kernel's strings always follow the complete environment, so they are found from the end: a variable that
+     * looks like one of them does not cut off the variables after it.
+     */
+    private static List<String> environmentEntries(byte[] buf, int from, int limit) {
+        List<String> entries = new ArrayList<>();
+        // The number of nulls in front of each entry
+        List<Integer> gaps = new ArrayList<>();
+        int anchor = -1;
+        int offset = from;
+        while (offset < limit) {
+            int start = offset;
+            while (start < limit && buf[start] == 0) {
+                start++;
+            }
+            int end = nextNull(buf, start, limit);
+            if (end == limit) {
+                // Nothing left, or unterminated: a truncated value is worse than a missing one
+                break;
+            }
+            String entry = decode(buf, start, end);
+            if (entry.startsWith(KERNEL_ANCHOR)) {
+                anchor = entries.size();
+            }
+            entries.add(entry);
+            gaps.add(start - offset);
+            offset = end;
+        }
+        if (anchor < 0) {
+            return entries;
+        }
+        int beforeAnchor = Math.max(anchor - 1, 0);
+        int size = entries.get(beforeAnchor).startsWith(KERNEL_PTR_MUNGE) ? beforeAnchor : anchor;
+        // Drop the strings between the environment and the anchor that the process has not cleared, each at most once
+        for (int i = KERNEL_STRINGS_BEFORE_ANCHOR.size() - 1; i >= 0 && size > 0; i--) {
+            String kernelString = KERNEL_STRINGS_BEFORE_ANCHOR.get(i);
+            // The process clears these strings in order, so nothing after one that is still there has been cleared
+            boolean fromKernel = entries.get(size - 1).startsWith(kernelString) && gaps.get(size) == 1;
+            if (KERNEL_NANO_ZONE.equals(kernelString)) {
+                // This one is never cleared. The kernel's own always follows pfz, or the nulls that are left of it.
+                fromKernel = entries.get(size - 1).equals(kernelString) && (gaps.get(size - 1) >= Normal._8
+                        || (fromKernel && size > 1 && entries.get(size - 2).startsWith(KERNEL_PFZ)));
+            }
+            if (fromKernel) {
+                size--;
+            }
+        }
+        return entries.subList(0, size);
     }
 
 }

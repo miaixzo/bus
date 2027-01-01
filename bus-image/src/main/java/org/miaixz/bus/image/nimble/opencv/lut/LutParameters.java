@@ -76,12 +76,48 @@ public record LutParameters(double intercept, double slope, boolean applyPadding
     }
 
     /**
+     * Returns the bits output.
+     *
+     * @return the bits output.
+     */
+    public int getBitsOutput() {
+        return bitsOutput;
+    }
+
+    /**
+     * Returns the bits stored.
+     *
+     * @return the bits stored.
+     */
+    public int getBitsStored() {
+        return bitsStored;
+    }
+
+    /**
      * Returns the intercept.
      *
      * @return the intercept.
      */
     public double getIntercept() {
         return intercept;
+    }
+
+    /**
+     * Returns the padding max value.
+     *
+     * @return the padding max value.
+     */
+    public Integer getPaddingMaxValue() {
+        return paddingMaxValue;
+    }
+
+    /**
+     * Returns the padding min value.
+     *
+     * @return the padding min value.
+     */
+    public Integer getPaddingMinValue() {
+        return paddingMinValue;
     }
 
     /**
@@ -103,39 +139,12 @@ public record LutParameters(double intercept, double slope, boolean applyPadding
     }
 
     /**
-     * Returns the padding min value.
+     * Checks whether the inverse padding mlut condition is true.
      *
-     * @return the padding min value.
+     * @return true if the inverse padding mlut condition is true; otherwise false.
      */
-    public Integer getPaddingMinValue() {
-        return paddingMinValue;
-    }
-
-    /**
-     * Returns the padding max value.
-     *
-     * @return the padding max value.
-     */
-    public Integer getPaddingMaxValue() {
-        return paddingMaxValue;
-    }
-
-    /**
-     * Returns the bits stored.
-     *
-     * @return the bits stored.
-     */
-    public int getBitsStored() {
-        return bitsStored;
-    }
-
-    /**
-     * Checks whether the signed condition is true.
-     *
-     * @return true if the signed condition is true; otherwise false.
-     */
-    public boolean isSigned() {
-        return signed;
+    public boolean isInversePaddingMLUT() {
+        return inversePaddingMLUT;
     }
 
     /**
@@ -148,21 +157,12 @@ public record LutParameters(double intercept, double slope, boolean applyPadding
     }
 
     /**
-     * Returns the bits output.
+     * Checks whether the signed condition is true.
      *
-     * @return the bits output.
+     * @return true if the signed condition is true; otherwise false.
      */
-    public int getBitsOutput() {
-        return bitsOutput;
-    }
-
-    /**
-     * Checks whether the inverse padding mlut condition is true.
-     *
-     * @return true if the inverse padding mlut condition is true; otherwise false.
-     */
-    public boolean isInversePaddingMLUT() {
-        return inversePaddingMLUT;
+    public boolean isSigned() {
+        return signed;
     }
 
 }

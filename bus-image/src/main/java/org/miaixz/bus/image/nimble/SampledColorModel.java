@@ -27,7 +27,7 @@ import java.awt.image.Raster;
 import java.awt.image.SampleModel;
 
 /**
- * Represents the SampledColorModel type.
+ * Java color model for subsampled YBR pixels using a compatible sampled raster layout.
  *
  * @author Kimi Liu
  */
@@ -55,28 +55,6 @@ public class SampledColorModel extends ColorModel {
     }
 
     /**
-     * Determines whether compatible raster.
-     *
-     * @param raster the raster.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isCompatibleRaster(Raster raster) {
-        return isCompatibleSampleModel(raster.getSampleModel());
-    }
-
-    /**
-     * Determines whether compatible sample model.
-     *
-     * @param sm the sm.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean isCompatibleSampleModel(SampleModel sm) {
-        return sm instanceof SampledSampleModel;
-    }
-
-    /**
      * Creates the compatible sample model.
      *
      * @param w the w.
@@ -100,39 +78,6 @@ public class SampledColorModel extends ColorModel {
     }
 
     /**
-     * Gets the blue.
-     *
-     * @param pixel the pixel.
-     * @return the blue.
-     */
-    @Override
-    public int getBlue(int pixel) {
-        return pixel & 0xFF;
-    }
-
-    /**
-     * Gets the green.
-     *
-     * @param pixel the pixel.
-     * @return the green.
-     */
-    @Override
-    public int getGreen(int pixel) {
-        return pixel & 0xFF00;
-    }
-
-    /**
-     * Gets the red.
-     *
-     * @param pixel the pixel.
-     * @return the red.
-     */
-    @Override
-    public int getRed(int pixel) {
-        return pixel & 0xFF0000;
-    }
-
-    /**
      * Gets the alpha.
      *
      * @param inData the in data.
@@ -141,6 +86,17 @@ public class SampledColorModel extends ColorModel {
     @Override
     public int getAlpha(Object inData) {
         return 255;
+    }
+
+    /**
+     * Gets the blue.
+     *
+     * @param pixel the pixel.
+     * @return the blue.
+     */
+    @Override
+    public int getBlue(int pixel) {
+        return pixel & 0xFF;
     }
 
     /**
@@ -157,12 +113,34 @@ public class SampledColorModel extends ColorModel {
     /**
      * Gets the green.
      *
+     * @param pixel the pixel.
+     * @return the green.
+     */
+    @Override
+    public int getGreen(int pixel) {
+        return pixel & 0xFF00;
+    }
+
+    /**
+     * Gets the green.
+     *
      * @param inData the in data.
      * @return the green.
      */
     @Override
     public int getGreen(Object inData) {
         return (getRGB(inData) >> 8) & 0xFF;
+    }
+
+    /**
+     * Gets the red.
+     *
+     * @param pixel the pixel.
+     * @return the red.
+     */
+    @Override
+    public int getRed(int pixel) {
+        return pixel & 0xFF0000;
     }
 
     /**
@@ -190,6 +168,28 @@ public class SampledColorModel extends ColorModel {
         float[] rgb = cs.toRGB(fba);
         int ret = (((int) (rgb[0] * 255)) << 16) | (((int) (rgb[1] * 255)) << 8) | (((int) (rgb[2] * 255)));
         return ret;
+    }
+
+    /**
+     * Determines whether compatible raster.
+     *
+     * @param raster the raster.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isCompatibleRaster(Raster raster) {
+        return isCompatibleSampleModel(raster.getSampleModel());
+    }
+
+    /**
+     * Determines whether compatible sample model.
+     *
+     * @param sm the sm.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean isCompatibleSampleModel(SampleModel sm) {
+        return sm instanceof SampledSampleModel;
     }
 
 }

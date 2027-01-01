@@ -66,58 +66,6 @@ public record DnsResult(String host, List<InetAddress> addresses, Instant resolv
     }
 
     /**
-     * Creates a DNS result.
-     *
-     * @param host       queried host to normalize
-     * @param addresses  resolved addresses to de-duplicate while preserving order
-     * @param resolvedAt wall-clock completion time
-     * @param ttl        non-negative TTL or {@link Duration#ZERO}
-     * @param duration   non-negative backend lookup duration
-     * @return validated immutable DNS result
-     * @throws ValidateException if any component is invalid
-     */
-    public static DnsResult of(
-            final String host,
-            final List<InetAddress> addresses,
-            final Instant resolvedAt,
-            final Duration ttl,
-            final Duration duration) {
-        return new DnsResult(host, addresses, resolvedAt, ttl, duration);
-    }
-
-    /**
-     * Returns a stable, duplicate-free address snapshot.
-     *
-     * @param addresses resolver-ordered address list to validate and copy
-     * @return immutable list containing the first occurrence of each address
-     * @throws ValidateException if the list or any element is {@code null}
-     */
-    private static List<InetAddress> normalizeAddresses(final List<InetAddress> addresses) {
-        final List<InetAddress> checkedAddresses = Assert
-                .notNull(addresses, () -> new ValidateException("DNS addresses must not be null"));
-        final HashSet<InetAddress> seen = new HashSet<>();
-        final ArrayList<InetAddress> normalized = new ArrayList<>(checkedAddresses.size());
-        for (final InetAddress address : checkedAddresses) {
-            final InetAddress checkedAddress = Assert
-                    .notNull(address, () -> new ValidateException("DNS addresses must contain no null elements"));
-            if (seen.add(checkedAddress)) {
-                normalized.add(checkedAddress);
-            }
-        }
-        return List.copyOf(normalized);
-    }
-
-    /**
-     * Returns the host.
-     *
-     * @return normalized queried host
-     */
-    @Override
-    public String host() {
-        return host;
-    }
-
-    /**
      * Returns address snapshot.
      *
      * @return immutable, duplicate-free addresses in original resolver order
@@ -125,26 +73,6 @@ public record DnsResult(String host, List<InetAddress> addresses, Instant resolv
     @Override
     public List<InetAddress> addresses() {
         return addresses;
-    }
-
-    /**
-     * Returns resolution time.
-     *
-     * @return wall-clock time at which the lookup completed
-     */
-    @Override
-    public Instant resolvedAt() {
-        return resolvedAt;
-    }
-
-    /**
-     * Returns ttl metadata.
-     *
-     * @return authoritative non-negative TTL or {@link Duration#ZERO}
-     */
-    @Override
-    public Duration ttl() {
-        return ttl;
     }
 
     /**
@@ -173,6 +101,78 @@ public record DnsResult(String host, List<InetAddress> addresses, Instant resolv
      */
     public boolean hasTtl() {
         return !Duration.ZERO.equals(ttl);
+    }
+
+    /**
+     * Returns the host.
+     *
+     * @return normalized queried host
+     */
+    @Override
+    public String host() {
+        return host;
+    }
+
+    /**
+     * Creates a DNS result.
+     *
+     * @param host       queried host to normalize
+     * @param addresses  resolved addresses to de-duplicate while preserving order
+     * @param resolvedAt wall-clock completion time
+     * @param ttl        non-negative TTL or {@link Duration#ZERO}
+     * @param duration   non-negative backend lookup duration
+     * @return validated immutable DNS result
+     * @throws ValidateException if any component is invalid
+     */
+    public static DnsResult of(
+            final String host,
+            final List<InetAddress> addresses,
+            final Instant resolvedAt,
+            final Duration ttl,
+            final Duration duration) {
+        return new DnsResult(host, addresses, resolvedAt, ttl, duration);
+    }
+
+    /**
+     * Returns resolution time.
+     *
+     * @return wall-clock time at which the lookup completed
+     */
+    @Override
+    public Instant resolvedAt() {
+        return resolvedAt;
+    }
+
+    /**
+     * Returns ttl metadata.
+     *
+     * @return authoritative non-negative TTL or {@link Duration#ZERO}
+     */
+    @Override
+    public Duration ttl() {
+        return ttl;
+    }
+
+    /**
+     * Returns a stable, duplicate-free address snapshot.
+     *
+     * @param addresses resolver-ordered address list to validate and copy
+     * @return immutable list containing the first occurrence of each address
+     * @throws ValidateException if the list or any element is {@code null}
+     */
+    private static List<InetAddress> normalizeAddresses(final List<InetAddress> addresses) {
+        final List<InetAddress> checkedAddresses = Assert
+                .notNull(addresses, () -> new ValidateException("DNS addresses must not be null"));
+        final HashSet<InetAddress> seen = new HashSet<>();
+        final ArrayList<InetAddress> normalized = new ArrayList<>(checkedAddresses.size());
+        for (final InetAddress address : checkedAddresses) {
+            final InetAddress checkedAddress = Assert
+                    .notNull(address, () -> new ValidateException("DNS addresses must contain no null elements"));
+            if (seen.add(checkedAddress)) {
+                normalized.add(checkedAddress);
+            }
+        }
+        return List.copyOf(normalized);
     }
 
 }

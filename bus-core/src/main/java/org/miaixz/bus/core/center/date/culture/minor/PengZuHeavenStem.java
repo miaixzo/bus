@@ -56,13 +56,13 @@ public class PengZuHeavenStem extends Samsara {
     }
 
     /**
-     * Creates a {@code PengZuHeavenStem} instance from its name.
+     * Gets the next {@code PengZuHeavenStem} in the cycle.
      *
-     * @param name The name of the taboo.
-     * @return A new {@code PengZuHeavenStem} instance.
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code PengZuHeavenStem} instance.
      */
-    public static PengZuHeavenStem fromName(String name) {
-        return new PengZuHeavenStem(name);
+    public PengZuHeavenStem next(int n) {
+        return new PengZuHeavenStem(nextIndex(n));
     }
 
     /**
@@ -76,13 +76,13 @@ public class PengZuHeavenStem extends Samsara {
     }
 
     /**
-     * Gets the next {@code PengZuHeavenStem} in the cycle.
+     * Creates a {@code PengZuHeavenStem} instance from its name.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code PengZuHeavenStem} instance.
+     * @param name The name of the taboo.
+     * @return A new {@code PengZuHeavenStem} instance.
      */
-    public PengZuHeavenStem next(int n) {
-        return new PengZuHeavenStem(nextIndex(n));
+    public static PengZuHeavenStem fromName(String name) {
+        return new PengZuHeavenStem(name);
     }
 
 }

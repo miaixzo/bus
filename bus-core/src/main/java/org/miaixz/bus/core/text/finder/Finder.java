@@ -28,14 +28,6 @@ package org.miaixz.bus.core.text.finder;
 public interface Finder {
 
     /**
-     * Returns the starting position (inclusive). Returns -1 if not found.
-     *
-     * @param from The starting position for the search (inclusive).
-     * @return The starting character position, or -1 if not found.
-     */
-    int start(int from);
-
-    /**
      * Returns the ending position (exclusive), which is the position after the last character.
      *
      * @param start The found starting position.
@@ -51,5 +43,13 @@ public interface Finder {
     default Finder reset() {
         return this;
     }
+
+    /**
+     * Returns the starting position (inclusive). Returns -1 if not found.
+     *
+     * @param from The starting position for the search (inclusive).
+     * @return The starting character position, or -1 if not found.
+     */
+    int start(int from);
 
 }

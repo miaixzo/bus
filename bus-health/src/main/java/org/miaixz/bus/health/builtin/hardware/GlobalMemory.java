@@ -33,13 +33,6 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 public interface GlobalMemory {
 
     /**
-     * The amount of actual physical memory, in bytes.
-     *
-     * @return Total number of bytes.
-     */
-    long getTotal();
-
-    /**
      * The amount of physical memory currently available, in bytes.
      *
      * @return Available number of bytes.
@@ -54,13 +47,6 @@ public interface GlobalMemory {
     long getPageSize();
 
     /**
-     * Virtual memory, such as a swap file.
-     *
-     * @return A VirtualMemory object.
-     */
-    VirtualMemory getVirtualMemory();
-
-    /**
      * Physical memory, such as banks of memory.
      * <p>
      * On Linux, requires elevated permissions. On FreeBSD and Solaris, requires installation of dmidecode.
@@ -68,5 +54,19 @@ public interface GlobalMemory {
      * @return A list of PhysicalMemory objects.
      */
     List<PhysicalMemory> getPhysicalMemory();
+
+    /**
+     * The amount of actual physical memory, in bytes.
+     *
+     * @return Total number of bytes.
+     */
+    long getTotal();
+
+    /**
+     * Virtual memory, such as a swap file.
+     *
+     * @return A VirtualMemory object.
+     */
+    VirtualMemory getVirtualMemory();
 
 }

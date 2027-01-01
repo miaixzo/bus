@@ -54,6 +54,27 @@ public class SolarFestival extends AbstractFestival {
     }
 
     /**
+     * Gets the solar day of the festival.
+     *
+     * @return The {@link SolarDay} of the festival.
+     */
+    public SolarDay getDay() {
+        return (SolarDay) super.getDay();
+    }
+
+    /**
+     * Gets the festival that is {@code n} positions away in the ordered solar festival sequence.
+     *
+     * @param n number of festival steps to move
+     * @return target solar festival
+     */
+    public SolarFestival next(int n) {
+        int size = NAMES.length;
+        int i = index + n;
+        return fromIndex((day.getYear() * size + i) / size, indexOf(i, size));
+    }
+
+    /**
      * Creates a solar festival by festival index for a specific year.
      *
      * @param year  target year
@@ -89,33 +110,12 @@ public class SolarFestival extends AbstractFestival {
     }
 
     /**
-     * Gets the festival that is {@code n} positions away in the ordered solar festival sequence.
-     *
-     * @param n number of festival steps to move
-     * @return target solar festival
-     */
-    public SolarFestival next(int n) {
-        int size = NAMES.length;
-        int i = index + n;
-        return fromIndex((day.getYear() * size + i) / size, indexOf(i, size));
-    }
-
-    /**
      * Gets the start year from which this festival is observed.
      *
      * @return The start year.
      */
     public int getStartYear() {
         return event.getStartYear();
-    }
-
-    /**
-     * Gets the solar day of the festival.
-     *
-     * @return The {@link SolarDay} of the festival.
-     */
-    public SolarDay getDay() {
-        return (SolarDay) super.getDay();
     }
 
 }

@@ -18,7 +18,7 @@
  ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 */
 /**
- * Provides utilities for secure encryption and execution of Spring Boot JARs, with support for native JARs.
+ * Encrypts and runs Spring Boot and native JARs.
  *
  * @author Kimi Liu
  */

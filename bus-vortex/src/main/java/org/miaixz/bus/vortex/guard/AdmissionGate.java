@@ -22,6 +22,13 @@ package org.miaixz.bus.vortex.guard;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import org.miaixz.bus.core.center.function.SupplierX;
+
+import reactor.core.publisher.Mono;
+
 /**
  * Provides non-blocking, hierarchical admission for complete requests and long-lived response streams.
  * <p>
@@ -97,12 +104,15 @@ public class AdmissionGate {
     }
 
     /**
-     * Attempts to admit one complete request lifecycle.
+     * Returns a point-in-time view of currently owned permits.
      *
-     * @return an ownership lease, or {@code null} when request capacity is exhausted
+     * @return current admission usage
      */
-    public Lease tryAcquireRequest() {
-        return this.requests.tryAcquire() ? new Lease(this.requests) : null;
+    public Snapshot snapshot() {
+        return new Snapshot(this.maxRequests - this.requests.availablePermits(),
+                this.maxStreams - this.streams.availablePermits(),
+                this.maxDownloads - this.downloads.availablePermits(),
+                this.maxRealtimeStreams - this.realtimeStreams.availablePermits());
     }
 
     /**
@@ -138,15 +148,28 @@ public class AdmissionGate {
     }
 
     /**
-     * Returns a point-in-time view of currently owned permits.
+     * Attempts to admit one complete request lifecycle.
      *
-     * @return current admission usage
+     * @return an ownership lease, or {@code null} when request capacity is exhausted
      */
-    public Snapshot snapshot() {
-        return new Snapshot(this.maxRequests - this.requests.availablePermits(),
-                this.maxStreams - this.streams.availablePermits(),
-                this.maxDownloads - this.downloads.availablePermits(),
-                this.maxRealtimeStreams - this.realtimeStreams.availablePermits());
+    public Lease tryAcquireRequest() {
+        return this.requests.tryAcquire() ? new Lease(this.requests) : null;
+    }
+
+    /**
+     * Acquires a permit on subscription and releases it on completion, failure or cancellation.
+     *
+     * @param permits caller-owned capacity limit
+     * @param action  deferred operation to run with the permit
+     * @return operation completion or a capacity rejection if no permit is available
+     */
+    public static Mono<Void> withPermit(Semaphore permits, SupplierX<Mono<Void>> action) {
+        return Mono.defer(() -> {
+            if (!permits.tryAcquire()) {
+                return Mono.error(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS));
+            }
+            return Mono.defer(action).doFinally(signal -> permits.release());
+        });
     }
 
     /**

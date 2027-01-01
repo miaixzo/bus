@@ -85,6 +85,16 @@ public class HpackCodec {
     }
 
     /**
+     * Decodes and consumes one complete header block.
+     *
+     * @param source encoded block
+     * @return immutable decoded fields
+     */
+    public List<Http2Header> decode(final Buffer source) {
+        return decoder.decode(source);
+    }
+
+    /**
      * Encodes ordered compatibility fields.
      *
      * @param headers ordered fields
@@ -97,56 +107,65 @@ public class HpackCodec {
     }
 
     /**
-     * Encodes request fields directly without creating a complete header list.
+     * Sets the maximum compressed header-block size accepted by the decoder.
      *
-     * @param method    request method
-     * @param scheme    request scheme
-     * @param authority request authority
-     * @param path      request path
-     * @param headers   regular headers
-     * @param target    destination frame batch
+     * @param size positive byte limit
      */
-    void encodeRequest(
-            final String method,
-            final String scheme,
-            final String authority,
-            final String path,
-            final Headers headers,
-            final Buffer target) {
-        encoder.encodeRequest(method, scheme, authority, path, headers, target);
-    }
-
-    /**
-     * Decodes and consumes one complete header block.
-     *
-     * @param source encoded block
-     * @return immutable decoded fields
-     */
-    public List<Http2Header> decode(final Buffer source) {
-        return decoder.decode(source);
-    }
-
-    /**
-     * Sets the effective dynamic-table size in both directions.
-     *
-     * @param size byte size from zero through the configured decoder maximum
-     */
-    public void tableSize(final int size) {
-        if (size < 0 || size > maxTableSize) {
-            throw new ValidateException("HPACK table size must be between 0 and " + maxTableSize);
+    public void maxHeaderBlockBytes(final int size) {
+        if (size <= 0) {
+            throw new ValidateException("HPACK header block limit must be positive");
         }
-        tableSize = size;
-        encoder.tableSize(size);
-        decoder.tableSize(size);
+        maxHeaderBlockBytes = size;
+        decoder.maxHeaderBlockBytes(size);
     }
 
     /**
-     * Returns the effective dynamic-table size.
+     * Sets the maximum number of fields accepted in one decoded block.
      *
-     * @return current byte size applied in both directions
+     * @param count positive field-count limit
      */
-    public int tableSize() {
-        return tableSize;
+    public void maxHeaderCount(final int count) {
+        if (count <= 0) {
+            throw new ValidateException("HPACK header count limit must be positive");
+        }
+        maxHeaderCount = count;
+        decoder.maxHeaderCount(count);
+    }
+
+    /**
+     * Sets the maximum bytes accepted in one decoded field name or value.
+     *
+     * @param size positive per-component byte limit
+     */
+    public void maxHeaderFieldBytes(final int size) {
+        if (size <= 0) {
+            throw new ValidateException("HPACK field limit must be positive");
+        }
+        maxHeaderFieldBytes = size;
+        decoder.maxHeaderFieldBytes(size);
+    }
+
+    /**
+     * Sets the maximum decompressed header-list size in both directions.
+     *
+     * @param size positive byte limit
+     */
+    public void maxHeaderListSize(final int size) {
+        if (size <= 0) {
+            throw new ValidateException("HPACK header list limit must be positive");
+        }
+        maxHeaderListSize = size;
+        encoder.maxHeaderListBytes(size);
+        decoder.maxHeaderListSize(size);
+    }
+
+    /**
+     * Returns the maximum decompressed header-list size.
+     *
+     * @return current byte limit
+     */
+    public int maxHeaderListSize() {
+        return maxHeaderListSize;
     }
 
     /**
@@ -175,72 +194,53 @@ public class HpackCodec {
     }
 
     /**
-     * Sets the maximum compressed header-block size accepted by the decoder.
-     *
-     * @param size positive byte limit
-     */
-    public void maxHeaderBlockBytes(final int size) {
-        if (size <= 0) {
-            throw new ValidateException("HPACK header block limit must be positive");
-        }
-        maxHeaderBlockBytes = size;
-        decoder.maxHeaderBlockBytes(size);
-    }
-
-    /**
-     * Sets the maximum decompressed header-list size in both directions.
-     *
-     * @param size positive byte limit
-     */
-    public void maxHeaderListSize(final int size) {
-        if (size <= 0) {
-            throw new ValidateException("HPACK header list limit must be positive");
-        }
-        maxHeaderListSize = size;
-        encoder.maxHeaderListBytes(size);
-        decoder.maxHeaderListSize(size);
-    }
-
-    /**
-     * Returns the maximum decompressed header-list size.
-     *
-     * @return current byte limit
-     */
-    public int maxHeaderListSize() {
-        return maxHeaderListSize;
-    }
-
-    /**
-     * Sets the maximum bytes accepted in one decoded field name or value.
-     *
-     * @param size positive per-component byte limit
-     */
-    public void maxHeaderFieldBytes(final int size) {
-        if (size <= 0) {
-            throw new ValidateException("HPACK field limit must be positive");
-        }
-        maxHeaderFieldBytes = size;
-        decoder.maxHeaderFieldBytes(size);
-    }
-
-    /**
-     * Sets the maximum number of fields accepted in one decoded block.
-     *
-     * @param count positive field-count limit
-     */
-    public void maxHeaderCount(final int count) {
-        if (count <= 0) {
-            throw new ValidateException("HPACK header count limit must be positive");
-        }
-        maxHeaderCount = count;
-        decoder.maxHeaderCount(count);
-    }
-
-    /**
      * Discards both directional compression contexts and recreates them with every configured limit preserved.
      */
     public void reset() {
         rebuild();
+    }
+
+    /**
+     * Sets the effective dynamic-table size in both directions.
+     *
+     * @param size byte size from zero through the configured decoder maximum
+     */
+    public void tableSize(final int size) {
+        if (size < 0 || size > maxTableSize) {
+            throw new ValidateException("HPACK table size must be between 0 and " + maxTableSize);
+        }
+        tableSize = size;
+        encoder.tableSize(size);
+        decoder.tableSize(size);
+    }
+
+    /**
+     * Returns the effective dynamic-table size.
+     *
+     * @return current byte size applied in both directions
+     */
+    public int tableSize() {
+        return tableSize;
+    }
+
+    /**
+     * Encodes request fields directly without creating a complete header list.
+     *
+     * @param method    request method
+     * @param scheme    request scheme
+     * @param authority request authority
+     * @param path      request path
+     * @param headers   regular headers
+     * @param target    destination frame batch
+     */
+    void encodeRequest(
+            final String method,
+            final String scheme,
+            final String authority,
+            final String path,
+            final Headers headers,
+            final Buffer target) {
+        encoder.encodeRequest(method, scheme, authority, path, headers, target);
     }
 
     /**

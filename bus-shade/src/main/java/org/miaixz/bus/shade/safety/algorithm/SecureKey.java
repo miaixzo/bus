@@ -79,16 +79,6 @@ public abstract class SecureKey implements Key, Serializable {
     }
 
     /**
-     * Retrieves the size of the key in bits.
-     *
-     * @return The key size.
-     */
-    @Override
-    public int getKeysize() {
-        return keysize;
-    }
-
-    /**
      * Retrieves the size of the initialization vector (IV) in bits. This is primarily applicable to symmetric
      * encryption algorithms that use IVs.
      *
@@ -97,6 +87,16 @@ public abstract class SecureKey implements Key, Serializable {
     @Override
     public int getIvsize() {
         return ivsize;
+    }
+
+    /**
+     * Retrieves the size of the key in bits.
+     *
+     * @return The key size.
+     */
+    @Override
+    public int getKeysize() {
+        return keysize;
     }
 
     /**

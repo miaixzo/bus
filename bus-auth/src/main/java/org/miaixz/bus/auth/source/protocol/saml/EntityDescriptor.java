@@ -94,16 +94,53 @@ public record EntityDescriptor(String entityId, Optional<Instant> validUntil, Op
     }
 
     /**
-     * Normalizes a generic optional container.
+     * Returns defensive copies of AdditionalMetadataLocation XML elements.
      *
-     * @param <T>     optional value type
-     * @param value   optional container
-     * @param message null-container diagnostic message
-     * @return normalized optional preserving the contained value
+     * @return immutable ordered metadata-location list whose byte arrays are caller-owned
      */
-    private static <T> Optional<T> optional(final Optional<T> value, final String message) {
-        Assert.notNull(value, message);
-        return Optional.ofNullable(value.getOrNull());
+    @Override
+    public List<byte[]> additionalMetadataLocations() {
+        return elements(additionalMetadataLocations, "SAML AdditionalMetadataLocation");
+    }
+
+    /**
+     * Returns defensive copies of ContactPerson XML elements.
+     *
+     * @return immutable ordered contact list whose byte arrays are caller-owned
+     */
+    @Override
+    public List<byte[]> contacts() {
+        return elements(contacts, "SAML Metadata ContactPerson");
+    }
+
+    /**
+     * Returns defensive copies of Metadata extension elements.
+     *
+     * @return immutable ordered extension list whose byte arrays are caller-owned
+     */
+    @Override
+    public List<byte[]> extensions() {
+        return elements(extensions, "SAML Metadata extension");
+    }
+
+    /**
+     * Returns a defensive copy of optional Organization XML.
+     *
+     * @return optional complete Organization element with caller-owned bytes
+     */
+    @Override
+    public Optional<byte[]> organization() {
+        return copied(organization);
+    }
+
+    /**
+     * Returns a defensive copy of optional Signature XML.
+     *
+     * @return optional complete Signature element with caller-owned bytes
+     */
+    @Override
+    public Optional<byte[]> signature() {
+        return copied(signature);
     }
 
     /**
@@ -126,40 +163,24 @@ public record EntityDescriptor(String entityId, Optional<Instant> validUntil, Op
     }
 
     /**
-     * Normalizes and validates an optional XML Schema duration.
+     * Freezes foreign attributes and requires foreign namespaces.
      *
-     * @param value optional duration lexical value
-     * @param label diagnostic metadata component label
-     * @return normalized optional XML Schema duration
+     * @param source foreign attribute map
+     * @param label  diagnostic metadata element label
+     * @return immutable insertion-ordered foreign attribute map
      */
-    private static Optional<String> duration(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String actual = value.getOrNull();
-        if (actual != null) {
-            try {
-                DatatypeFactory.newInstance().newDuration(Assert.notEmpty(actual, label + " must not be empty"));
-            } catch (DatatypeConfigurationException | IllegalArgumentException exception) {
-                throw new ValidateException(label + " is not a valid XML Schema duration", exception);
+    private static Map<QName, String> attributes(final Map<QName, String> source, final String label) {
+        Assert.notNull(source, label + " foreign attribute map must not be null");
+        final Map<QName, String> result = new LinkedHashMap<>();
+        source.forEach((key, value) -> {
+            Assert.notNull(key, label + " foreign attribute QName must not be null");
+            Assert.notNull(value, label + " foreign attribute value must not be null");
+            if (key.getNamespaceURI().isEmpty()) {
+                throw new ValidateException(label + " wildcard attribute must use a foreign namespace");
             }
-        }
-        return Optional.ofNullable(actual);
-    }
-
-    /**
-     * Normalizes and validates an optional XML NCName ID.
-     *
-     * @param value optional identifier lexical value
-     * @param label diagnostic metadata component label
-     * @return normalized optional XML NCName
-     */
-    private static Optional<String> optionalId(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String actual = value.getOrNull();
-        if (actual != null
-                && !Assert.notBlank(actual, label + " must not be blank").matches("[A-Za-z_][A-Za-z0-9._-]*")) {
-            throw new ValidateException(label + " must be an XML NCName");
-        }
-        return Optional.ofNullable(actual);
+            result.put(key, value);
+        });
+        return Collections.unmodifiableMap(result);
     }
 
     /**
@@ -187,6 +208,26 @@ public record EntityDescriptor(String entityId, Optional<Instant> validUntil, Op
     private static Optional<byte[]> copied(final Optional<byte[]> source) {
         final byte[] value = source.getOrNull();
         return Optional.ofNullable(value == null ? null : value.clone());
+    }
+
+    /**
+     * Normalizes and validates an optional XML Schema duration.
+     *
+     * @param value optional duration lexical value
+     * @param label diagnostic metadata component label
+     * @return normalized optional XML Schema duration
+     */
+    private static Optional<String> duration(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String actual = value.getOrNull();
+        if (actual != null) {
+            try {
+                DatatypeFactory.newInstance().newDuration(Assert.notEmpty(actual, label + " must not be empty"));
+            } catch (DatatypeConfigurationException | IllegalArgumentException exception) {
+                throw new ValidateException(label + " is not a valid XML Schema duration", exception);
+            }
+        }
+        return Optional.ofNullable(actual);
     }
 
     /**
@@ -226,74 +267,33 @@ public record EntityDescriptor(String entityId, Optional<Instant> validUntil, Op
     }
 
     /**
-     * Freezes foreign attributes and requires foreign namespaces.
+     * Normalizes a generic optional container.
      *
-     * @param source foreign attribute map
-     * @param label  diagnostic metadata element label
-     * @return immutable insertion-ordered foreign attribute map
+     * @param <T>     optional value type
+     * @param value   optional container
+     * @param message null-container diagnostic message
+     * @return normalized optional preserving the contained value
      */
-    private static Map<QName, String> attributes(final Map<QName, String> source, final String label) {
-        Assert.notNull(source, label + " foreign attribute map must not be null");
-        final Map<QName, String> result = new LinkedHashMap<>();
-        source.forEach((key, value) -> {
-            Assert.notNull(key, label + " foreign attribute QName must not be null");
-            Assert.notNull(value, label + " foreign attribute value must not be null");
-            if (key.getNamespaceURI().isEmpty()) {
-                throw new ValidateException(label + " wildcard attribute must use a foreign namespace");
-            }
-            result.put(key, value);
-        });
-        return Collections.unmodifiableMap(result);
+    private static <T> Optional<T> optional(final Optional<T> value, final String message) {
+        Assert.notNull(value, message);
+        return Optional.ofNullable(value.getOrNull());
     }
 
     /**
-     * Returns a defensive copy of optional Signature XML.
+     * Normalizes and validates an optional XML NCName ID.
      *
-     * @return optional complete Signature element with caller-owned bytes
+     * @param value optional identifier lexical value
+     * @param label diagnostic metadata component label
+     * @return normalized optional XML NCName
      */
-    @Override
-    public Optional<byte[]> signature() {
-        return copied(signature);
-    }
-
-    /**
-     * Returns defensive copies of Metadata extension elements.
-     *
-     * @return immutable ordered extension list whose byte arrays are caller-owned
-     */
-    @Override
-    public List<byte[]> extensions() {
-        return elements(extensions, "SAML Metadata extension");
-    }
-
-    /**
-     * Returns a defensive copy of optional Organization XML.
-     *
-     * @return optional complete Organization element with caller-owned bytes
-     */
-    @Override
-    public Optional<byte[]> organization() {
-        return copied(organization);
-    }
-
-    /**
-     * Returns defensive copies of ContactPerson XML elements.
-     *
-     * @return immutable ordered contact list whose byte arrays are caller-owned
-     */
-    @Override
-    public List<byte[]> contacts() {
-        return elements(contacts, "SAML Metadata ContactPerson");
-    }
-
-    /**
-     * Returns defensive copies of AdditionalMetadataLocation XML elements.
-     *
-     * @return immutable ordered metadata-location list whose byte arrays are caller-owned
-     */
-    @Override
-    public List<byte[]> additionalMetadataLocations() {
-        return elements(additionalMetadataLocations, "SAML AdditionalMetadataLocation");
+    private static Optional<String> optionalId(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String actual = value.getOrNull();
+        if (actual != null
+                && !Assert.notBlank(actual, label + " must not be blank").matches("[A-Za-z_][A-Za-z0-9._-]*")) {
+            throw new ValidateException(label + " must be an XML NCName");
+        }
+        return Optional.ofNullable(actual);
     }
 
 }

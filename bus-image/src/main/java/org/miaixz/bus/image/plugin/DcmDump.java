@@ -54,48 +54,6 @@ public class DcmDump implements ImageInputHandler {
     }
 
     /**
-     * Gets the current line width for the output.
-     *
-     * @return The line width.
-     */
-    public int getWidth() {
-        return width;
-    }
-
-    /**
-     * Sets the line width for the output.
-     *
-     * @param width The desired line width. Must be at least 40.
-     * @throws IllegalArgumentException if the width is less than 40.
-     */
-    public void setWidth(int width) {
-        if (width < 40)
-            throw new IllegalArgumentException("width must be >= 40");
-        this.width = width;
-    }
-
-    /**
-     * Parses a DICOM input stream and prints its contents to standard output.
-     *
-     * @param dis The DICOM input stream to parse.
-     * @throws IOException if an I/O error occurs.
-     */
-    public void parse(ImageInputStream dis) throws IOException {
-        dis.setDicomInputHandler(this);
-        dis.readDataset();
-    }
-
-    /**
-     * Called at the beginning of a dataset. Prints the preamble if it exists.
-     *
-     * @param dis The DICOM input stream.
-     */
-    @Override
-    public void startDataset(ImageInputStream dis) {
-        promptPreamble(dis.getPreamble());
-    }
-
-    /**
      * Called at the end of a dataset. This implementation does nothing.
      *
      * @param dis The DICOM input stream.
@@ -150,24 +108,6 @@ public class DcmDump implements ImageInputHandler {
     }
 
     /**
-     * Reads a portion of the data element's value for display.
-     *
-     * @param dis The DICOM input stream.
-     * @return A byte array containing the probed value.
-     * @throws IOException if an I/O error occurs.
-     */
-    private byte[] probeValue(ImageInputStream dis) throws IOException {
-        long len = dis.unsignedLength();
-        if (len == 0)
-            return Normal.EMPTY_BYTE_ARRAY;
-        int read = (int) Math.min(len, (width + 7) & ~7);
-        byte[] b = new byte[read];
-        dis.readFully(b);
-        dis.skipFully(len - read);
-        return b;
-    }
-
-    /**
      * Called for each item in a sequence. Formats and prints the item's header.
      *
      * @param dis The DICOM input stream.
@@ -211,16 +151,63 @@ public class DcmDump implements ImageInputHandler {
     }
 
     /**
-     * Appends the prefix to the line, indicating file position and nesting level.
+     * Called at the beginning of a dataset. Prints the preamble if it exists.
      *
-     * @param dis  The DICOM input stream.
-     * @param line The StringBuilder to append to.
+     * @param dis The DICOM input stream.
      */
-    private void appendPrefix(ImageInputStream dis, StringBuilder line) {
-        line.append(dis.getTagPosition()).append(Symbol.COLON).append(Symbol.SPACE);
-        int level = dis.level();
-        while (level-- > 0)
-            line.append(Symbol.C_GT);
+    @Override
+    public void startDataset(ImageInputStream dis) {
+        promptPreamble(dis.getPreamble());
+    }
+
+    /**
+     * Gets the current line width for the output.
+     *
+     * @return The line width.
+     */
+    public int getWidth() {
+        return width;
+    }
+
+    /**
+     * Parses a DICOM input stream and prints its contents to standard output.
+     *
+     * @param dis The DICOM input stream to parse.
+     * @throws IOException if an I/O error occurs.
+     */
+    public void parse(ImageInputStream dis) throws IOException {
+        dis.setDicomInputHandler(this);
+        dis.readDataset();
+    }
+
+    /**
+     * Sets the line width for the output.
+     *
+     * @param width The desired line width. Must be at least 40.
+     * @throws IllegalArgumentException if the width is less than 40.
+     */
+    public void setWidth(int width) {
+        if (width < 40)
+            throw new IllegalArgumentException("width must be >= 40");
+        this.width = width;
+    }
+
+    /**
+     * Appends a formatted representation of a data fragment's value to the line.
+     *
+     * @param line The StringBuilder to append to.
+     * @param dis  The DICOM input stream.
+     * @param vr   The value representation of the fragment.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void appendFragment(StringBuilder line, ImageInputStream dis, VR vr) throws IOException {
+        byte[] b = probeValue(dis);
+        line.append(Symbol.SPACE).append(Symbol.C_BRACKET_LEFT);
+        if (vr.prompt(b, dis.bigEndian(), null, width - line.length() - 1, line)) {
+            line.append(Symbol.C_BRACKET_RIGHT);
+            appendKeyword(dis, null, line);
+        }
+        System.out.println(line);
     }
 
     /**
@@ -269,21 +256,34 @@ public class DcmDump implements ImageInputHandler {
     }
 
     /**
-     * Appends a formatted representation of a data fragment's value to the line.
+     * Appends the prefix to the line, indicating file position and nesting level.
      *
-     * @param line The StringBuilder to append to.
      * @param dis  The DICOM input stream.
-     * @param vr   The value representation of the fragment.
+     * @param line The StringBuilder to append to.
+     */
+    private void appendPrefix(ImageInputStream dis, StringBuilder line) {
+        line.append(dis.getTagPosition()).append(Symbol.COLON).append(Symbol.SPACE);
+        int level = dis.level();
+        while (level-- > 0)
+            line.append(Symbol.C_GT);
+    }
+
+    /**
+     * Reads a portion of the data element's value for display.
+     *
+     * @param dis The DICOM input stream.
+     * @return A byte array containing the probed value.
      * @throws IOException if an I/O error occurs.
      */
-    private void appendFragment(StringBuilder line, ImageInputStream dis, VR vr) throws IOException {
-        byte[] b = probeValue(dis);
-        line.append(Symbol.SPACE).append(Symbol.C_BRACKET_LEFT);
-        if (vr.prompt(b, dis.bigEndian(), null, width - line.length() - 1, line)) {
-            line.append(Symbol.C_BRACKET_RIGHT);
-            appendKeyword(dis, null, line);
-        }
-        System.out.println(line);
+    private byte[] probeValue(ImageInputStream dis) throws IOException {
+        long len = dis.unsignedLength();
+        if (len == 0)
+            return Normal.EMPTY_BYTE_ARRAY;
+        int read = (int) Math.min(len, (width + 7) & ~7);
+        byte[] b = new byte[read];
+        dis.readFully(b);
+        dis.skipFully(len - read);
+        return b;
     }
 
     /**

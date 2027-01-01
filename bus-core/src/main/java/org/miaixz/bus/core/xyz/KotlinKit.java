@@ -56,16 +56,6 @@ public class KotlinKit {
     }
 
     /**
-     * Checks if the given class is a Kotlin class. Kotlin classes are annotated with @kotlin.Metadata.
-     *
-     * @param clazz the class to check
-     * @return {@code true} if it is a Kotlin class, {@code false} otherwise
-     */
-    public static boolean isKotlinClass(final Class<?> clazz) {
-        return IS_KOTLIN_ENABLE && clazz.isAnnotationPresent(META_DATA_CLASS);
-    }
-
-    /**
      * Gets all constructors of a Kotlin class.
      *
      * @param targetType the Kotlin class
@@ -101,6 +91,16 @@ public class KotlinKit {
             args[i] = valueProvider.value(kParameter.getName(), kParameter.getType());
         }
         return args;
+    }
+
+    /**
+     * Checks if the given class is a Kotlin class. Kotlin classes are annotated with @kotlin.Metadata.
+     *
+     * @param clazz the class to check
+     * @return {@code true} if it is a Kotlin class, {@code false} otherwise
+     */
+    public static boolean isKotlinClass(final Class<?> clazz) {
+        return IS_KOTLIN_ENABLE && clazz.isAnnotationPresent(META_DATA_CLASS);
     }
 
     /**

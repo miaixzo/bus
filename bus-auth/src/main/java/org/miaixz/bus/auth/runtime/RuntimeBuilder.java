@@ -94,81 +94,6 @@ public class RuntimeBuilder {
     }
 
     /**
-     * Formats the first structured, non-sensitive startup fault for an actionable build failure.
-     *
-     * @param report rejected initial Roster report containing at least one fault
-     * @return safe startup rejection description
-     */
-    private static String rejection(final Roster.Report report) {
-        final Roster.Fault fault = report.faults().getFirst();
-        final String resource = fault.id().isPresent() ? fault.id().getOrNull() : "snapshot";
-        final String field = fault.field().isPresent() ? fault.field().getOrNull() : "unknown";
-        return "Initial authentication Blueprint snapshot was rejected: " + report.faults().size() + " fault(s); first="
-                + fault.stage().name() + Symbol.SLASH + resource + Symbol.SLASH + field + ": "
-                + fault.safeDescription();
-    }
-
-    /**
-     * Creates an empty one-shot builder for an explicitly selected implementation set.
-     *
-     * @param runtimeServices complete externally owned runtime services
-     * @param blueprintLoader project Blueprint input
-     * @return empty custom builder
-     * @throws IllegalArgumentException if an argument is {@code null}
-     */
-    public static RuntimeBuilder custom(final RuntimeServices runtimeServices, final BlueprintLoader blueprintLoader) {
-        return new RuntimeBuilder(runtimeServices, blueprintLoader);
-    }
-
-    /**
-     * Adds one complete Source module before build.
-     *
-     * @param module Source module
-     * @return this builder
-     * @throws IllegalArgumentException if {@code module} is {@code null}
-     * @throws ValidateException        if build has already begun
-     */
-    public synchronized RuntimeBuilder module(final SourceModule module) {
-        mutable();
-        modules.add(Assert.notNull(module, "Source module must not be null"));
-        Logger.debug(false, "Auth", "Runtime Source module accepted: modules={}", modules.size());
-        return this;
-    }
-
-    /**
-     * Adds complete Source modules in caller-provided deterministic order.
-     *
-     * @param modules Source modules
-     * @return this builder
-     * @throws IllegalArgumentException if the collection or an entry is {@code null}
-     * @throws ValidateException        if build has already begun
-     */
-    public synchronized RuntimeBuilder modules(final Collection<? extends SourceModule> modules) {
-        mutable();
-        Assert.notNull(modules, "Source module collection must not be null");
-        for (SourceModule module : modules) {
-            this.modules.add(Assert.notNull(module, "Source module must not be null"));
-        }
-        Logger.debug(false, "Auth", "Runtime Source modules accepted: modules={}", this.modules.size());
-        return this;
-    }
-
-    /**
-     * Adds one externally implemented Roster commit listener before build.
-     *
-     * @param listener Roster listener
-     * @return this builder
-     * @throws IllegalArgumentException if {@code listener} is {@code null}
-     * @throws ValidateException        if build has already begun
-     */
-    public synchronized RuntimeBuilder listener(final RosterListener listener) {
-        mutable();
-        listeners.add(Assert.notNull(listener, "Roster listener must not be null"));
-        Logger.debug(false, "Auth", "Runtime Roster listener accepted: listeners={}", listeners.size());
-        return this;
-    }
-
-    /**
      * Freezes Source modules, loads the initial project Blueprint, and exposes the runtime only after a successful
      * atomic commit.
      *
@@ -235,6 +160,66 @@ public class RuntimeBuilder {
     }
 
     /**
+     * Creates an empty one-shot builder for an explicitly selected implementation set.
+     *
+     * @param runtimeServices complete externally owned runtime services
+     * @param blueprintLoader project Blueprint input
+     * @return empty custom builder
+     * @throws IllegalArgumentException if an argument is {@code null}
+     */
+    public static RuntimeBuilder custom(final RuntimeServices runtimeServices, final BlueprintLoader blueprintLoader) {
+        return new RuntimeBuilder(runtimeServices, blueprintLoader);
+    }
+
+    /**
+     * Adds one externally implemented Roster commit listener before build.
+     *
+     * @param listener Roster listener
+     * @return this builder
+     * @throws IllegalArgumentException if {@code listener} is {@code null}
+     * @throws ValidateException        if build has already begun
+     */
+    public synchronized RuntimeBuilder listener(final RosterListener listener) {
+        mutable();
+        listeners.add(Assert.notNull(listener, "Roster listener must not be null"));
+        Logger.debug(false, "Auth", "Runtime Roster listener accepted: listeners={}", listeners.size());
+        return this;
+    }
+
+    /**
+     * Adds one complete Source module before build.
+     *
+     * @param module Source module
+     * @return this builder
+     * @throws IllegalArgumentException if {@code module} is {@code null}
+     * @throws ValidateException        if build has already begun
+     */
+    public synchronized RuntimeBuilder module(final SourceModule module) {
+        mutable();
+        modules.add(Assert.notNull(module, "Source module must not be null"));
+        Logger.debug(false, "Auth", "Runtime Source module accepted: modules={}", modules.size());
+        return this;
+    }
+
+    /**
+     * Adds complete Source modules in caller-provided deterministic order.
+     *
+     * @param modules Source modules
+     * @return this builder
+     * @throws IllegalArgumentException if the collection or an entry is {@code null}
+     * @throws ValidateException        if build has already begun
+     */
+    public synchronized RuntimeBuilder modules(final Collection<? extends SourceModule> modules) {
+        mutable();
+        Assert.notNull(modules, "Source module collection must not be null");
+        for (SourceModule module : modules) {
+            this.modules.add(Assert.notNull(module, "Source module must not be null"));
+        }
+        Logger.debug(false, "Auth", "Runtime Source modules accepted: modules={}", this.modules.size());
+        return this;
+    }
+
+    /**
      * Freezes Source modules and assembles the shared revision-zero runtime state.
      *
      * @return assembled runtime awaiting either an initial or later reload
@@ -277,6 +262,21 @@ public class RuntimeBuilder {
         if (built) {
             throw new ValidateException("Runtime builder is already frozen");
         }
+    }
+
+    /**
+     * Formats the first structured, non-sensitive startup fault for an actionable build failure.
+     *
+     * @param report rejected initial Roster report containing at least one fault
+     * @return safe startup rejection description
+     */
+    private static String rejection(final Roster.Report report) {
+        final Roster.Fault fault = report.faults().getFirst();
+        final String resource = fault.id().isPresent() ? fault.id().getOrNull() : "snapshot";
+        final String field = fault.field().isPresent() ? fault.field().getOrNull() : "unknown";
+        return "Initial authentication Blueprint snapshot was rejected: " + report.faults().size() + " fault(s); first="
+                + fault.stage().name() + Symbol.SLASH + resource + Symbol.SLASH + field + ": "
+                + fault.safeDescription();
     }
 
 }

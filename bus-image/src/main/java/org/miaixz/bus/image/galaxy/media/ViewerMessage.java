@@ -71,28 +71,6 @@ public record ViewerMessage(String title, String message, Level level) {
     }
 
     /**
-     * Executes the info operation.
-     *
-     * @param title   the title.
-     * @param message the message.
-     * @return the operation result.
-     */
-    public static ViewerMessage info(String title, String message) {
-        return new ViewerMessage(title, message, Level.INFO);
-    }
-
-    /**
-     * Executes the warn operation.
-     *
-     * @param title   the title.
-     * @param message the message.
-     * @return the operation result.
-     */
-    public static ViewerMessage warn(String title, String message) {
-        return new ViewerMessage(title, message, Level.WARN);
-    }
-
-    /**
      * Executes the error operation.
      *
      * @param title   the title.
@@ -117,30 +95,23 @@ public record ViewerMessage(String title, String message, Level level) {
     }
 
     /**
-     * Determines whether problem.
+     * Gets the display text.
      *
-     * @return true if the condition is met; otherwise false.
+     * @return the display text.
      */
-    public boolean isProblem() {
-        return level.isProblem();
+    public String getDisplayText() {
+        return Symbol.BRACKET_LEFT + level.getDisplayName() + "] " + title + ": " + message;
     }
 
     /**
-     * Determines whether this message is informational.
+     * Executes the info operation.
      *
-     * @return true if the condition is met; otherwise false.
+     * @param title   the title.
+     * @param message the message.
+     * @return the operation result.
      */
-    public boolean isInfo() {
-        return level == Level.INFO;
-    }
-
-    /**
-     * Determines whether this message is a warning.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isWarning() {
-        return level == Level.WARN;
+    public static ViewerMessage info(String title, String message) {
+        return new ViewerMessage(title, message, Level.INFO);
     }
 
     /**
@@ -153,12 +124,30 @@ public record ViewerMessage(String title, String message, Level level) {
     }
 
     /**
-     * Gets the display text.
+     * Determines whether this message is informational.
      *
-     * @return the display text.
+     * @return true if the condition is met; otherwise false.
      */
-    public String getDisplayText() {
-        return Symbol.BRACKET_LEFT + level.getDisplayName() + "] " + title + ": " + message;
+    public boolean isInfo() {
+        return level == Level.INFO;
+    }
+
+    /**
+     * Determines whether problem.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isProblem() {
+        return level.isProblem();
+    }
+
+    /**
+     * Determines whether this message is a warning.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isWarning() {
+        return level == Level.WARN;
     }
 
     /**
@@ -172,9 +161,18 @@ public record ViewerMessage(String title, String message, Level level) {
     }
 
     /**
-     * Defines the Level values.
+     * Executes the warn operation.
      *
-     * @author Kimi Liu
+     * @param title   the title.
+     * @param message the message.
+     * @return the operation result.
+     */
+    public static ViewerMessage warn(String title, String message) {
+        return new ViewerMessage(title, message, Level.WARN);
+    }
+
+    /**
+     * Viewer-message severity levels with display names, XML values and problem-status classification.
      */
     public enum Level {
 

@@ -69,6 +69,48 @@ public class PathCopier extends SrcToDestCopier<Path, PathCopier> {
     }
 
     /**
+     * Copies the source path (file or directory) to the target path. If the source is a directory and the target exists
+     * and is a directory, the source directory's content will be copied into a new subdirectory within the target,
+     * named after the source directory. If the source is a directory and the target does not exist, the source
+     * directory and its content will be copied to the target path.
+     *
+     * @return The target {@link Path} after the copy operation.
+     * @throws InternalException        if an I/O error occurs during the copy operation.
+     * @throws IllegalArgumentException if {@code src} is a directory and {@code target} is an existing file.
+     */
+    @Override
+    public Path copy() throws InternalException {
+        if (PathResolve.isDirectory(src)) {
+            if (PathResolve.exists(target, false)) {
+                if (PathResolve.isDirectory(target)) {
+                    return copyContent(src, target.resolve(src.getFileName()), options);
+                } else {
+                    throw new IllegalArgumentException("Cannot copy a directory to a file!");
+                }
+            } else {
+                return copyContent(src, target, options);
+            }
+        }
+        return copyFile(src, target, options);
+    }
+
+    /**
+     * Copies the content of the source path (file or directory) to the target path. If the source is a directory, its
+     * content (files and subdirectories) will be copied directly into the target directory. If the source is a file, it
+     * will be copied to the target path.
+     *
+     * @return The target {@link Path} after the copy operation.
+     * @throws InternalException        if an I/O error occurs during the copy operation.
+     * @throws IllegalArgumentException if {@code src} is a directory and {@code target} is an existing file.
+     */
+    public Path copyContent() throws InternalException {
+        if (PathResolve.isDirectory(src, false)) {
+            return copyContent(src, target, options);
+        }
+        return copyFile(src, target, options);
+    }
+
+    /**
      * Creates a file or directory copier with the specified source, target, and overwrite option.
      *
      * @param src        The source file or directory to be copied.
@@ -138,48 +180,6 @@ public class PathCopier extends SrcToDestCopier<Path, PathCopier> {
         } catch (final IOException e) {
             throw new InternalException(e);
         }
-    }
-
-    /**
-     * Copies the source path (file or directory) to the target path. If the source is a directory and the target exists
-     * and is a directory, the source directory's content will be copied into a new subdirectory within the target,
-     * named after the source directory. If the source is a directory and the target does not exist, the source
-     * directory and its content will be copied to the target path.
-     *
-     * @return The target {@link Path} after the copy operation.
-     * @throws InternalException        if an I/O error occurs during the copy operation.
-     * @throws IllegalArgumentException if {@code src} is a directory and {@code target} is an existing file.
-     */
-    @Override
-    public Path copy() throws InternalException {
-        if (PathResolve.isDirectory(src)) {
-            if (PathResolve.exists(target, false)) {
-                if (PathResolve.isDirectory(target)) {
-                    return copyContent(src, target.resolve(src.getFileName()), options);
-                } else {
-                    throw new IllegalArgumentException("Cannot copy a directory to a file!");
-                }
-            } else {
-                return copyContent(src, target, options);
-            }
-        }
-        return copyFile(src, target, options);
-    }
-
-    /**
-     * Copies the content of the source path (file or directory) to the target path. If the source is a directory, its
-     * content (files and subdirectories) will be copied directly into the target directory. If the source is a file, it
-     * will be copied to the target path.
-     *
-     * @return The target {@link Path} after the copy operation.
-     * @throws InternalException        if an I/O error occurs during the copy operation.
-     * @throws IllegalArgumentException if {@code src} is a directory and {@code target} is an existing file.
-     */
-    public Path copyContent() throws InternalException {
-        if (PathResolve.isDirectory(src, false)) {
-            return copyContent(src, target, options);
-        }
-        return copyFile(src, target, options);
     }
 
 }

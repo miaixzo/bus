@@ -25,7 +25,7 @@ import java.io.InputStream;
 import javax.imageio.stream.ImageInputStream;
 
 /**
- * Represents the ImageInputStreamAdapter type.
+ * Exposes an image input stream through input-stream reads, skips and seek-backed mark/reset operations.
  *
  * @author Kimi Liu
  */
@@ -56,17 +56,6 @@ public class ImageInputStreamAdapter extends InputStream {
     }
 
     /**
-     * Executes the read operation.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int read() throws IOException {
-        return iis.read();
-    }
-
-    /**
      * Executes the mark operation.
      *
      * @param readlimit the readlimit.
@@ -89,6 +78,17 @@ public class ImageInputStreamAdapter extends InputStream {
     @Override
     public boolean markSupported() {
         return true;
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int read() throws IOException {
+        return iis.read();
     }
 
     /**

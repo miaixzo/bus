@@ -48,31 +48,23 @@ public class ImageFileDetector extends FileTypeDetector {
     }
 
     /**
-     * Checks if the given byte array indicates a DICOM Part 10 file format. A DICOM Part 10 file typically has "DICM"
-     * at offset 128.
+     * Probes the content type of the given file path to determine if it is a DICOM file. It reads the first 134 bytes
+     * and checks for DICOM Part 10 header, Implicit VR Little Endian, or Explicit VR characteristics.
      *
-     * @param b134 The byte array containing the first 134 bytes of the file.
-     * @param rlen The number of bytes read into the array.
-     * @return {@code true} if it's a DICOM Part 10 file, {@code false} otherwise.
+     * @param path The path to the file.
+     * @return The MIME type {@code MediaType.APPLICATION_DICOM} if the file is detected as DICOM, otherwise
+     *         {@code null}.
+     * @throws IOException If an I/O error occurs.
      */
-    private static boolean isPart10(byte[] b134, int rlen) {
-        return rlen == 134 && b134[128] == 'D' && b134[129] == 'I' && b134[130] == 'C' && b134[131] == 'M'
-                && b134[132] == 2 && b134[133] == 0;
-    }
-
-    /**
-     * Checks if the given byte array indicates an Implicit VR Little Endian transfer syntax. This is determined by
-     * checking the tag and value length of the first element.
-     *
-     * @param b134 The byte array containing the first 134 bytes of the file.
-     * @param rlen The number of bytes read into the array.
-     * @return {@code true} if it's Implicit VR Little Endian, {@code false} otherwise.
-     */
-    private static boolean isIVR_LE(byte[] b134, int rlen) {
-        int tag = ByteKit.bytesToTagLE(b134, 0);
-        int vlen = ByteKit.bytesToIntLE(b134, 4);
-        return Tag.isGroupLength(tag) ? vlen == 4
-                : (ElementDictionary.getStandardElementDictionary().vrOf(tag) != VR.UN && (16 + vlen) <= rlen);
+    @Override
+    public String probeContentType(Path path) throws IOException {
+        try (InputStream in = Files.newInputStream(path)) {
+            byte[] b134 = new byte[134];
+            int rlen = StreamKit.readAvailable(in, b134, 0, 134);
+            return rlen >= 8 && (isPart10(b134, rlen) || isIVR_LE(b134, rlen) || isEVR(b134, rlen))
+                    ? MediaType.APPLICATION_DICOM
+                    : null;
+        }
     }
 
     /**
@@ -92,23 +84,31 @@ public class ImageFileDetector extends FileTypeDetector {
     }
 
     /**
-     * Probes the content type of the given file path to determine if it is a DICOM file. It reads the first 134 bytes
-     * and checks for DICOM Part 10 header, Implicit VR Little Endian, or Explicit VR characteristics.
+     * Checks if the given byte array indicates an Implicit VR Little Endian transfer syntax. This is determined by
+     * checking the tag and value length of the first element.
      *
-     * @param path The path to the file.
-     * @return The MIME type {@code MediaType.APPLICATION_DICOM} if the file is detected as DICOM, otherwise
-     *         {@code null}.
-     * @throws IOException If an I/O error occurs.
+     * @param b134 The byte array containing the first 134 bytes of the file.
+     * @param rlen The number of bytes read into the array.
+     * @return {@code true} if it's Implicit VR Little Endian, {@code false} otherwise.
      */
-    @Override
-    public String probeContentType(Path path) throws IOException {
-        try (InputStream in = Files.newInputStream(path)) {
-            byte[] b134 = new byte[134];
-            int rlen = StreamKit.readAvailable(in, b134, 0, 134);
-            return rlen >= 8 && (isPart10(b134, rlen) || isIVR_LE(b134, rlen) || isEVR(b134, rlen))
-                    ? MediaType.APPLICATION_DICOM
-                    : null;
-        }
+    private static boolean isIVR_LE(byte[] b134, int rlen) {
+        int tag = ByteKit.bytesToTagLE(b134, 0);
+        int vlen = ByteKit.bytesToIntLE(b134, 4);
+        return Tag.isGroupLength(tag) ? vlen == 4
+                : (ElementDictionary.getStandardElementDictionary().vrOf(tag) != VR.UN && (16 + vlen) <= rlen);
+    }
+
+    /**
+     * Checks if the given byte array indicates a DICOM Part 10 file format. A DICOM Part 10 file typically has "DICM"
+     * at offset 128.
+     *
+     * @param b134 The byte array containing the first 134 bytes of the file.
+     * @param rlen The number of bytes read into the array.
+     * @return {@code true} if it's a DICOM Part 10 file, {@code false} otherwise.
+     */
+    private static boolean isPart10(byte[] b134, int rlen) {
+        return rlen == 134 && b134[128] == 'D' && b134[129] == 'I' && b134[130] == 'C' && b134[131] == 'M'
+                && b134[132] == 2 && b134[133] == 0;
     }
 
 }

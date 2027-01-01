@@ -24,7 +24,7 @@ import java.io.File;
 import org.miaixz.bus.image.nimble.codec.ImageDescriptor;
 
 /**
- * Represents the FileStreamSegment type.
+ * File-backed encoded-image segments with byte positions, lengths and an image descriptor.
  *
  * @author Kimi Liu
  */

@@ -60,6 +60,33 @@ public class TopicParams implements Serializable {
     }
 
     /**
+     * Get the form params for a group create oir update call.
+     *
+     * @param isCreate set to true for a create group call, false for update
+     * @return a GitLabApiForm instance holding the parameters for the group create or update operation
+     * @throws RuntimeException if required parameters are missing
+     */
+    public GitLabForm getForm(boolean isCreate) {
+
+        GitLabForm form = new GitLabForm().withParam("name", name, isCreate).withParam("title", title, isCreate)
+                .withParam("description", description);
+
+        return (form);
+    }
+
+    /**
+     * Sets the description and returns this instance.
+     *
+     * @param description the description value
+     * @return the result
+     */
+
+    public TopicParams withDescription(String description) {
+        this.description = description;
+        return (this);
+    }
+
+    /**
      * Sets the name and returns this instance.
      *
      * @param name the name value
@@ -81,33 +108,6 @@ public class TopicParams implements Serializable {
     public TopicParams withTitle(String title) {
         this.title = title;
         return (this);
-    }
-
-    /**
-     * Sets the description and returns this instance.
-     *
-     * @param description the description value
-     * @return the result
-     */
-
-    public TopicParams withDescription(String description) {
-        this.description = description;
-        return (this);
-    }
-
-    /**
-     * Get the form params for a group create oir update call.
-     *
-     * @param isCreate set to true for a create group call, false for update
-     * @return a GitLabApiForm instance holding the parameters for the group create or update operation
-     * @throws RuntimeException if required parameters are missing
-     */
-    public GitLabForm getForm(boolean isCreate) {
-
-        GitLabForm form = new GitLabForm().withParam("name", name, isCreate).withParam("title", title, isCreate)
-                .withParam("description", description);
-
-        return (form);
     }
 
 }

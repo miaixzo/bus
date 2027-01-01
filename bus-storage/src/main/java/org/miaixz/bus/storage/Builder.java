@@ -38,6 +38,18 @@ public class Builder {
     }
 
     /**
+     * Builds a normalized prefix path. This method removes redundant slashes and leading/trailing slashes from the
+     * prefix.
+     *
+     * @param prefix The original prefix path.
+     * @return The normalized prefix path.
+     */
+    public static String buildNormalizedPrefix(String prefix) {
+        return StringKit.isBlank(prefix) ? Normal.EMPTY
+                : prefix.replaceAll("/{2,}", Symbol.SLASH).replaceAll("^/|/$", Normal.EMPTY);
+    }
+
+    /**
      * Constructs an object key by concatenating a prefix (if present), path, and file name. The prefix and path are
      * normalized to ensure correct formatting.
      *
@@ -60,18 +72,6 @@ public class Builder {
         } else {
             return normalizedPrefix + Symbol.SLASH + normalizedPath + Symbol.SLASH + fileName;
         }
-    }
-
-    /**
-     * Builds a normalized prefix path. This method removes redundant slashes and leading/trailing slashes from the
-     * prefix.
-     *
-     * @param prefix The original prefix path.
-     * @return The normalized prefix path.
-     */
-    public static String buildNormalizedPrefix(String prefix) {
-        return StringKit.isBlank(prefix) ? Normal.EMPTY
-                : prefix.replaceAll("/{2,}", Symbol.SLASH).replaceAll("^/|/$", Normal.EMPTY);
     }
 
 }

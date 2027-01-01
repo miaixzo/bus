@@ -47,6 +47,16 @@ public class DefaultDatePrinter implements DatePrinter, Serializable {
     }
 
     /**
+     * Gets the locale settings.
+     *
+     * @return The default locale.
+     */
+    @Override
+    public Locale getLocale() {
+        return Locale.getDefault();
+    }
+
+    /**
      * Gets the date format pattern.
      *
      * @return Always returns null.
@@ -64,16 +74,6 @@ public class DefaultDatePrinter implements DatePrinter, Serializable {
     @Override
     public TimeZone getTimeZone() {
         return TimeZone.getDefault();
-    }
-
-    /**
-     * Gets the locale settings.
-     *
-     * @return The default locale.
-     */
-    @Override
-    public Locale getLocale() {
-        return Locale.getDefault();
     }
 
 }

@@ -112,116 +112,6 @@ public class TemplateConfig implements Serializable {
     }
 
     /**
-     * Retrieves the character set used for template files.
-     *
-     * @return The character set.
-     */
-    public java.nio.charset.Charset getCharset() {
-        return charset;
-    }
-
-    /**
-     * Sets the character set for template files.
-     *
-     * @param charset The character set to set.
-     */
-    public void setCharset(final java.nio.charset.Charset charset) {
-        this.charset = charset;
-    }
-
-    /**
-     * Retrieves the character set name as a string.
-     *
-     * @return The name of the character set, or {@code null} if not set.
-     */
-    public String getCharsetString() {
-        if (null == this.charset) {
-            return null;
-        }
-        return this.charset.toString();
-    }
-
-    /**
-     * Retrieves the path to the template files. This can be a relative path depending on the configured
-     * {@link ResourceMode}.
-     *
-     * @return The template path.
-     */
-    public String getPath() {
-        return path;
-    }
-
-    /**
-     * Sets the path to the template files. This can be a relative path if {@link ResourceMode#CLASSPATH} or
-     * {@link ResourceMode#WEB_ROOT} is used.
-     *
-     * @param path The template path to set.
-     */
-    public void setPath(final String path) {
-        this.path = path;
-    }
-
-    /**
-     * Retrieves the resource loading mode for templates.
-     *
-     * @return The resource loading mode.
-     */
-    public ResourceMode getResourceMode() {
-        return resourceMode;
-    }
-
-    /**
-     * Sets the resource loading mode for templates.
-     *
-     * @param resourceMode The resource loading mode to set.
-     */
-    public void setResourceMode(final ResourceMode resourceMode) {
-        this.resourceMode = resourceMode;
-    }
-
-    /**
-     * Retrieves the custom template provider class. If {@code null}, the system will automatically determine the
-     * appropriate engine.
-     *
-     * @return The custom template provider class, or {@code null} for automatic detection.
-     */
-    public Class<? extends TemplateProvider> getProvider() {
-        return provider;
-    }
-
-    /**
-     * Sets the custom template provider class. If {@code null}, the system will automatically determine the appropriate
-     * engine.
-     *
-     * @param provider The custom template provider class to set, or {@code null} for automatic detection.
-     * @return This TemplateConfig instance for method chaining.
-     */
-    public TemplateConfig setProvider(final Class<? extends TemplateProvider> provider) {
-        this.provider = provider;
-        return this;
-    }
-
-    /**
-     * Checks if template caching is enabled.
-     *
-     * @return {@code true} if caching is enabled, {@code false} otherwise.
-     */
-    public boolean isUseCache() {
-        return useCache;
-    }
-
-    /**
-     * Sets whether template caching should be enabled.
-     *
-     * @param useCache {@code true} to enable caching, {@code false} to disable.
-     * @return This TemplateConfig instance for method chaining.
-     */
-    public TemplateConfig setUseCache(boolean useCache) {
-        this.useCache = useCache;
-        return this;
-    }
-
-    /**
      * Checks if this template config is equal to another object. This method is designed to be overridden by subclasses
      * for custom equality logic.
      * <p>
@@ -257,9 +147,117 @@ public class TemplateConfig implements Serializable {
     }
 
     /**
-     * Enumeration defining different modes for loading template resources.
+     * Retrieves the character set used for template files.
      *
-     * @author Kimi Liu
+     * @return The character set.
+     */
+    public java.nio.charset.Charset getCharset() {
+        return charset;
+    }
+
+    /**
+     * Retrieves the character set name as a string.
+     *
+     * @return The name of the character set, or {@code null} if not set.
+     */
+    public String getCharsetString() {
+        if (null == this.charset) {
+            return null;
+        }
+        return this.charset.toString();
+    }
+
+    /**
+     * Retrieves the path to the template files. This can be a relative path depending on the configured
+     * {@link ResourceMode}.
+     *
+     * @return The template path.
+     */
+    public String getPath() {
+        return path;
+    }
+
+    /**
+     * Retrieves the custom template provider class. If {@code null}, the system will automatically determine the
+     * appropriate engine.
+     *
+     * @return The custom template provider class, or {@code null} for automatic detection.
+     */
+    public Class<? extends TemplateProvider> getProvider() {
+        return provider;
+    }
+
+    /**
+     * Retrieves the resource loading mode for templates.
+     *
+     * @return The resource loading mode.
+     */
+    public ResourceMode getResourceMode() {
+        return resourceMode;
+    }
+
+    /**
+     * Checks if template caching is enabled.
+     *
+     * @return {@code true} if caching is enabled, {@code false} otherwise.
+     */
+    public boolean isUseCache() {
+        return useCache;
+    }
+
+    /**
+     * Sets the character set for template files.
+     *
+     * @param charset The character set to set.
+     */
+    public void setCharset(final java.nio.charset.Charset charset) {
+        this.charset = charset;
+    }
+
+    /**
+     * Sets the path to the template files. This can be a relative path if {@link ResourceMode#CLASSPATH} or
+     * {@link ResourceMode#WEB_ROOT} is used.
+     *
+     * @param path The template path to set.
+     */
+    public void setPath(final String path) {
+        this.path = path;
+    }
+
+    /**
+     * Sets the custom template provider class. If {@code null}, the system will automatically determine the appropriate
+     * engine.
+     *
+     * @param provider The custom template provider class to set, or {@code null} for automatic detection.
+     * @return This TemplateConfig instance for method chaining.
+     */
+    public TemplateConfig setProvider(final Class<? extends TemplateProvider> provider) {
+        this.provider = provider;
+        return this;
+    }
+
+    /**
+     * Sets the resource loading mode for templates.
+     *
+     * @param resourceMode The resource loading mode to set.
+     */
+    public void setResourceMode(final ResourceMode resourceMode) {
+        this.resourceMode = resourceMode;
+    }
+
+    /**
+     * Sets whether template caching should be enabled.
+     *
+     * @param useCache {@code true} to enable caching, {@code false} to disable.
+     * @return This TemplateConfig instance for method chaining.
+     */
+    public TemplateConfig setUseCache(boolean useCache) {
+        this.useCache = useCache;
+        return this;
+    }
+
+    /**
+     * Enumeration defining different modes for loading template resources.
      */
     public enum ResourceMode {
         /**

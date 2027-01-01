@@ -99,14 +99,12 @@ final class HpackDynamicTable {
     }
 
     /**
-     * Computes a stable exact header hash.
+     * Returns the total RFC 7541 size of retained entries.
      *
-     * @param name  field name
-     * @param value field value
-     * @return combined hash
+     * @return retained byte count
      */
-    private static int exactHash(final String name, final String value) {
-        return 31 * name.hashCode() + value.hashCode();
+    int bytes() {
+        return bytes;
     }
 
     /**
@@ -132,12 +130,13 @@ final class HpackDynamicTable {
     }
 
     /**
-     * Returns the total RFC 7541 size of retained entries.
-     *
-     * @return retained byte count
+     * Evicts every live entry, clears its aligned metadata, and resets the ring head.
      */
-    int bytes() {
-        return bytes;
+    void clear() {
+        while (count != 0) {
+            removeOldest();
+        }
+        head = 0;
     }
 
     /**
@@ -147,43 +146,6 @@ final class HpackDynamicTable {
      */
     int count() {
         return count;
-    }
-
-    /**
-     * Inserts an entry as the newest dynamic-table value.
-     *
-     * @param header validated immutable header
-     */
-    void insert(final Http2Header header) {
-        if (header == null) {
-            throw new ValidateException("HPACK dynamic table entry must not be null");
-        }
-        final int size = header.hpackSize();
-        if (size > capacityBytes) {
-            clear();
-            return;
-        }
-        evictToFit(size);
-        head = count == 0 ? 0 : decrement(head);
-        entries[head] = header;
-        nameHashes[head] = header.name().hashCode();
-        exactHashes[head] = exactHash(header.name(), header.value());
-        sizes[head] = size;
-        count++;
-        bytes += size;
-    }
-
-    /**
-     * Returns a one-based dynamic entry, where one is newest.
-     *
-     * @param dynamicIndex one-based dynamic index
-     * @return retained header
-     */
-    Http2Header get(final int dynamicIndex) {
-        if (dynamicIndex <= 0 || dynamicIndex > count) {
-            throw new ProtocolException("Invalid HPACK dynamic table index");
-        }
-        return entries[slot(dynamicIndex - 1)];
     }
 
     /**
@@ -223,13 +185,50 @@ final class HpackDynamicTable {
     }
 
     /**
-     * Evicts every live entry, clears its aligned metadata, and resets the ring head.
+     * Returns a one-based dynamic entry, where one is newest.
+     *
+     * @param dynamicIndex one-based dynamic index
+     * @return retained header
      */
-    void clear() {
-        while (count != 0) {
-            removeOldest();
+    Http2Header get(final int dynamicIndex) {
+        if (dynamicIndex <= 0 || dynamicIndex > count) {
+            throw new ProtocolException("Invalid HPACK dynamic table index");
         }
-        head = 0;
+        return entries[slot(dynamicIndex - 1)];
+    }
+
+    /**
+     * Inserts an entry as the newest dynamic-table value.
+     *
+     * @param header validated immutable header
+     */
+    void insert(final Http2Header header) {
+        if (header == null) {
+            throw new ValidateException("HPACK dynamic table entry must not be null");
+        }
+        final int size = header.hpackSize();
+        if (size > capacityBytes) {
+            clear();
+            return;
+        }
+        evictToFit(size);
+        head = count == 0 ? 0 : decrement(head);
+        entries[head] = header;
+        nameHashes[head] = header.name().hashCode();
+        exactHashes[head] = exactHash(header.name(), header.value());
+        sizes[head] = size;
+        count++;
+        bytes += size;
+    }
+
+    /**
+     * Decrements a ring index.
+     *
+     * @param value current slot
+     * @return previous slot with wraparound
+     */
+    private int decrement(final int value) {
+        return value == 0 ? entries.length - 1 : value - 1;
     }
 
     /**
@@ -241,6 +240,17 @@ final class HpackDynamicTable {
         while (count != 0 && (bytes + incomingSize > capacityBytes || count == entries.length)) {
             removeOldest();
         }
+    }
+
+    /**
+     * Computes a stable exact header hash.
+     *
+     * @param name  field name
+     * @param value field value
+     * @return combined hash
+     */
+    private static int exactHash(final String name, final String value) {
+        return 31 * name.hashCode() + value.hashCode();
     }
 
     /**
@@ -265,16 +275,6 @@ final class HpackDynamicTable {
     private int slot(final int offset) {
         final int value = head + offset;
         return value >= entries.length ? value - entries.length : value;
-    }
-
-    /**
-     * Decrements a ring index.
-     *
-     * @param value current slot
-     * @return previous slot with wraparound
-     */
-    private int decrement(final int value) {
-        return value == 0 ? entries.length - 1 : value - 1;
     }
 
 }

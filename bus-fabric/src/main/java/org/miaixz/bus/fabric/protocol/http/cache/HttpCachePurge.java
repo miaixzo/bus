@@ -83,6 +83,18 @@ final class HttpCachePurge {
     }
 
     /**
+     * Validates and returns a required reference.
+     *
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
+     */
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+    }
+
+    /**
      * Returns whether a cache key belongs to the supplied URI regardless of method.
      *
      * @param key serialized cache key containing method and vary separators
@@ -93,18 +105,6 @@ final class HttpCachePurge {
         final int method = key.indexOf(Symbol.C_AT);
         final int vary = key.indexOf(Symbol.C_HASH, method + 1);
         return method >= 0 && vary > method && uri.equals(key.substring(method + 1, vary));
-    }
-
-    /**
-     * Validates and returns a required reference.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
 }

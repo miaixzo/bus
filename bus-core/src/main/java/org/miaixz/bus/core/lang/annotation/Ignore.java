@@ -47,17 +47,17 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface Ignore {
 
     /**
-     * Reason description for ignoring (optional)
-     *
-     * @return Reason for ignoring
-     */
-    String value() default Normal.EMPTY;
-
-    /**
      * Excludes a field and its corresponding accessors and creator arguments from JSON object mapping.
      *
      * @return whether the annotated field must also be excluded from JSON input
      */
     boolean read() default false;
+
+    /**
+     * Reason description for ignoring (optional)
+     *
+     * @return Reason for ignoring
+     */
+    String value() default Normal.EMPTY;
 
 }

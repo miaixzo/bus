@@ -32,7 +32,7 @@ import org.xml.sax.helpers.AttributesImpl;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Represents the HL7Parser type.
+ * Parses delimited HL7 text into SAX events using the separators declared by the message header.
  *
  * @author Kimi Liu
  */
@@ -84,15 +84,6 @@ public class HL7Parser {
      */
     public boolean isIncludeNamespaceDeclaration() {
         return namespace == NAMESPACE;
-    }
-
-    /**
-     * Sets the include namespace declaration.
-     *
-     * @param includeNameSpaceDeclaration the include name space declaration.
-     */
-    public void setIncludeNamespaceDeclaration(boolean includeNameSpaceDeclaration) {
-        this.namespace = includeNameSpaceDeclaration ? NAMESPACE : Normal.EMPTY;
     }
 
     /**
@@ -172,46 +163,12 @@ public class HL7Parser {
     }
 
     /**
-     * Determines whether header segment.
+     * Sets the include namespace declaration.
      *
-     * @param line the line.
-     * @return true if the condition is met; otherwise false.
+     * @param includeNameSpaceDeclaration the include name space declaration.
      */
-    private boolean isHeaderSegment(String line) {
-        return (line.startsWith("MSH") || line.startsWith("BHS") || line.startsWith("FHS"));
-    }
-
-    /**
-     * Executes the start document operation.
-     *
-     * @throws SAXException if the operation cannot be completed.
-     */
-    private void startDocument() throws SAXException {
-        ch.startDocument();
-        addAttribute("xml-space", "preserved");
-        startElement("hl7");
-    }
-
-    /**
-     * Executes the end document operation.
-     *
-     * @throws SAXException if the operation cannot be completed.
-     */
-    private void endDocument() throws SAXException {
-        endElement("hl7");
-        ch.endDocument();
-    }
-
-    /**
-     * Sets the delimiters.
-     *
-     * @param delimiters the delimiters.
-     */
-    private void setDelimiters(String delimiters) {
-        Delimiter[] a = Delimiter.values();
-        for (int i = 0; i < a.length; i++)
-            addAttribute(a[i].attribute(), delimiters.substring(i, i + 1));
-        this.delimiters = delimiters;
+    public void setIncludeNamespaceDeclaration(boolean includeNameSpaceDeclaration) {
+        this.namespace = includeNameSpaceDeclaration ? NAMESPACE : Normal.EMPTY;
     }
 
     /**
@@ -239,6 +196,40 @@ public class HL7Parser {
     }
 
     /**
+     * Executes the end document operation.
+     *
+     * @throws SAXException if the operation cannot be completed.
+     */
+    private void endDocument() throws SAXException {
+        endElement("hl7");
+        ch.endDocument();
+    }
+
+    /**
+     * Executes the end element operation.
+     *
+     * @param delimiter the delimiter.
+     * @throws SAXException if the operation cannot be completed.
+     */
+    private void endElement(Delimiter delimiter) throws SAXException {
+        Delimiter d = Delimiter.escape;
+        do
+            if (open.remove(d = d.parent()))
+                endElement(d.name());
+        while (d != delimiter);
+    }
+
+    /**
+     * Executes the end element operation.
+     *
+     * @param name the name.
+     * @throws SAXException if the operation cannot be completed.
+     */
+    private void endElement(String name) throws SAXException {
+        ch.endElement(namespace, name, name);
+    }
+
+    /**
      * Executes the escape index operation.
      *
      * @param tk the tk.
@@ -249,18 +240,36 @@ public class HL7Parser {
     }
 
     /**
-     * Converts this value to kenize.
+     * Determines whether header segment.
      *
-     * @param s the s.
-     * @return the operation result.
+     * @param line the line.
+     * @return true if the condition is met; otherwise false.
      */
-    private String[] tokenize(String s) {
-        StringTokenizer stk = new StringTokenizer(s, delimiters, true);
-        String[] tks = new String[stk.countTokens()];
-        for (int i = 0; i < tks.length; i++)
-            tks[i] = stk.nextToken();
+    private boolean isHeaderSegment(String line) {
+        return (line.startsWith("MSH") || line.startsWith("BHS") || line.startsWith("FHS"));
+    }
 
-        return tks;
+    /**
+     * Sets the delimiters.
+     *
+     * @param delimiters the delimiters.
+     */
+    private void setDelimiters(String delimiters) {
+        Delimiter[] a = Delimiter.values();
+        for (int i = 0; i < a.length; i++)
+            addAttribute(a[i].attribute(), delimiters.substring(i, i + 1));
+        this.delimiters = delimiters;
+    }
+
+    /**
+     * Executes the start document operation.
+     *
+     * @throws SAXException if the operation cannot be completed.
+     */
+    private void startDocument() throws SAXException {
+        ch.startDocument();
+        addAttribute("xml-space", "preserved");
+        startElement("hl7");
     }
 
     /**
@@ -286,27 +295,18 @@ public class HL7Parser {
     }
 
     /**
-     * Executes the end element operation.
+     * Converts this value to kenize.
      *
-     * @param delimiter the delimiter.
-     * @throws SAXException if the operation cannot be completed.
+     * @param s the s.
+     * @return the operation result.
      */
-    private void endElement(Delimiter delimiter) throws SAXException {
-        Delimiter d = Delimiter.escape;
-        do
-            if (open.remove(d = d.parent()))
-                endElement(d.name());
-        while (d != delimiter);
-    }
+    private String[] tokenize(String s) {
+        StringTokenizer stk = new StringTokenizer(s, delimiters, true);
+        String[] tks = new String[stk.countTokens()];
+        for (int i = 0; i < tks.length; i++)
+            tks[i] = stk.nextToken();
 
-    /**
-     * Executes the end element operation.
-     *
-     * @param name the name.
-     * @throws SAXException if the operation cannot be completed.
-     */
-    private void endElement(String name) throws SAXException {
-        ch.endElement(namespace, name, name);
+        return tks;
     }
 
 }

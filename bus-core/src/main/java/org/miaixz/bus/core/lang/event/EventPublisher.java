@@ -27,15 +27,6 @@ package org.miaixz.bus.core.lang.event;
 public interface EventPublisher {
 
     /**
-     * Registers a subscriber to receive events. Once registered, the subscriber will receive all events published by
-     * this publisher.
-     *
-     * @param subscriber The subscriber to register.
-     * @return This {@code EventPublisher} instance, allowing for method chaining.
-     */
-    EventPublisher register(Subscriber subscriber);
-
-    /**
      * Publishes an event to registered subscribers. The event publisher can define custom publishing strategies, such
      * as:
      * <ul>
@@ -49,5 +40,14 @@ public interface EventPublisher {
      * @param event The event object to publish.
      */
     void publish(Event event);
+
+    /**
+     * Registers a subscriber to receive events. Once registered, the subscriber will receive all events published by
+     * this publisher.
+     *
+     * @param subscriber The subscriber to register.
+     * @return This {@code EventPublisher} instance, allowing for method chaining.
+     */
+    EventPublisher register(Subscriber subscriber);
 
 }

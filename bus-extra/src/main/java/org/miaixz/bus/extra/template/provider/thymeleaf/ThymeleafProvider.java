@@ -79,6 +79,97 @@ public class ThymeleafProvider implements TemplateProvider {
     }
 
     /**
+     * Provides a hook to access the raw Thymeleaf {@link TemplateEngine} engine. This can be used for custom
+     * configurations or accessing specific Thymeleaf functionalities, such as plugins.
+     *
+     * @return The raw {@link TemplateEngine} instance.
+     */
+    @Override
+    public TemplateEngine getRaw() {
+        return this.engine;
+    }
+
+    /**
+     * Gets a template by name. This method is designed to be overridden by subclasses for custom template retrieval.
+     * <p>
+     * into a ThymeleafTemplate. Subclasses may override to add caching or custom loading.
+     *
+     * @param resource The name of the template resource.
+     * @return The template object.
+     */
+    @Override
+    public Template getTemplate(final String resource) {
+        if (null == this.engine) {
+            Logger.debug(true, "Extra", "Thymeleaf provider lazy initialization requested");
+            init(TemplateConfig.DEFAULT);
+        }
+        Logger.debug(
+                true,
+                "Extra",
+                "Thymeleaf template wrapper creation started: resourcePresent={}, resourceLength={}",
+                resource != null,
+                resource == null ? 0 : resource.length());
+        final Template template = ThymeleafTemplate
+                .wrap(this.engine, resource, (null == this.config) ? null : this.config.getCharset());
+        Logger.debug(
+                false,
+                "Extra",
+                "Thymeleaf template wrapper created: resourcePresent={}, resourceLength={}, templatePresent={}",
+                resource != null,
+                resource == null ? 0 : resource.length(),
+                template != null);
+        return template;
+    }
+
+    /**
+     * Initializes the template provider with the given configuration. This method is designed to be overridden by
+     * subclasses for custom initialization.
+     * <p>
+     * from the TemplateConfig and initializes the provider. Subclasses may override to add custom configuration
+     * settings or validation.
+     *
+     * @param config The template configuration, or null to use defaults.
+     * @return This provider instance for method chaining.
+     */
+    @Override
+    public TemplateProvider init(TemplateConfig config) {
+        if (null == config) {
+            config = TemplateConfig.DEFAULT;
+        }
+        Logger.info(
+                true,
+                "Extra",
+                "Thymeleaf provider initialization started: resourceMode={}, charset={}, useCache={}, pathPresent={}",
+                config.getResourceMode(),
+                config.getCharsetString(),
+                config.isUseCache(),
+                config.getPath() != null);
+        this.config = config;
+        init(of(config));
+        Logger.info(false, "Extra", "Thymeleaf provider initialized: rawPresent={}", this.engine != null);
+        return this;
+    }
+
+    /**
+     * Returns the stable Thymeleaf engine name used to identify this template provider.
+     *
+     * @return {@code thymeleaf}
+     */
+    @Override
+    public String type() {
+        return "thymeleaf";
+    }
+
+    /**
+     * Initializes the Thymeleaf engine with a pre-configured {@link TemplateEngine}.
+     *
+     * @param engine The {@link TemplateEngine} instance to use.
+     */
+    private void init(final TemplateEngine engine) {
+        this.engine = engine;
+    }
+
+    /**
      * Creates a new Thymeleaf {@link TemplateEngine} instance based on the provided {@link TemplateConfig}. This method
      * sets up the appropriate {@link ITemplateResolver} based on the resource mode in the config.
      *
@@ -150,97 +241,6 @@ public class ThymeleafProvider implements TemplateProvider {
                 config.isUseCache(),
                 config.getPath() != null);
         return engine;
-    }
-
-    /**
-     * Returns the stable Thymeleaf engine name used to identify this template provider.
-     *
-     * @return {@code thymeleaf}
-     */
-    @Override
-    public String type() {
-        return "thymeleaf";
-    }
-
-    /**
-     * Initializes the template provider with the given configuration. This method is designed to be overridden by
-     * subclasses for custom initialization.
-     * <p>
-     * from the TemplateConfig and initializes the provider. Subclasses may override to add custom configuration
-     * settings or validation.
-     *
-     * @param config The template configuration, or null to use defaults.
-     * @return This provider instance for method chaining.
-     */
-    @Override
-    public TemplateProvider init(TemplateConfig config) {
-        if (null == config) {
-            config = TemplateConfig.DEFAULT;
-        }
-        Logger.info(
-                true,
-                "Extra",
-                "Thymeleaf provider initialization started: resourceMode={}, charset={}, useCache={}, pathPresent={}",
-                config.getResourceMode(),
-                config.getCharsetString(),
-                config.isUseCache(),
-                config.getPath() != null);
-        this.config = config;
-        init(of(config));
-        Logger.info(false, "Extra", "Thymeleaf provider initialized: rawPresent={}", this.engine != null);
-        return this;
-    }
-
-    /**
-     * Initializes the Thymeleaf engine with a pre-configured {@link TemplateEngine}.
-     *
-     * @param engine The {@link TemplateEngine} instance to use.
-     */
-    private void init(final TemplateEngine engine) {
-        this.engine = engine;
-    }
-
-    /**
-     * Gets a template by name. This method is designed to be overridden by subclasses for custom template retrieval.
-     * <p>
-     * into a ThymeleafTemplate. Subclasses may override to add caching or custom loading.
-     *
-     * @param resource The name of the template resource.
-     * @return The template object.
-     */
-    @Override
-    public Template getTemplate(final String resource) {
-        if (null == this.engine) {
-            Logger.debug(true, "Extra", "Thymeleaf provider lazy initialization requested");
-            init(TemplateConfig.DEFAULT);
-        }
-        Logger.debug(
-                true,
-                "Extra",
-                "Thymeleaf template wrapper creation started: resourcePresent={}, resourceLength={}",
-                resource != null,
-                resource == null ? 0 : resource.length());
-        final Template template = ThymeleafTemplate
-                .wrap(this.engine, resource, (null == this.config) ? null : this.config.getCharset());
-        Logger.debug(
-                false,
-                "Extra",
-                "Thymeleaf template wrapper created: resourcePresent={}, resourceLength={}, templatePresent={}",
-                resource != null,
-                resource == null ? 0 : resource.length(),
-                template != null);
-        return template;
-    }
-
-    /**
-     * Provides a hook to access the raw Thymeleaf {@link TemplateEngine} engine. This can be used for custom
-     * configurations or accessing specific Thymeleaf functionalities, such as plugins.
-     *
-     * @return The raw {@link TemplateEngine} instance.
-     */
-    @Override
-    public TemplateEngine getRaw() {
-        return this.engine;
     }
 
 }

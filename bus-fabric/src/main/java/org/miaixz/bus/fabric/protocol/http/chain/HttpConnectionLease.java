@@ -117,31 +117,6 @@ final class HttpConnectionLease {
     }
 
     /**
-     * Requires a non-null value.
-     *
-     * @param value value
-     * @param name  diagnostic name
-     * @param <T>   value type
-     * @return value
-     */
-    private static <T> T require(final T value, final String name) {
-        if (value == null) {
-            throw new ValidateException(name + " must not be null");
-        }
-        return value;
-    }
-
-    /**
-     * Wraps a transport payload with this lease lifecycle.
-     *
-     * @param payload payload to wrap
-     * @return lease-aware payload
-     */
-    Payload wrap(final Payload payload) {
-        return new LeasePayload(require(payload, "Payload"));
-    }
-
-    /**
      * Returns whether this owner belongs to a lease.
      *
      * @param current lease to compare
@@ -194,10 +169,13 @@ final class HttpConnectionLease {
     }
 
     /**
-     * Marks the body complete.
+     * Wraps a transport payload with this lease lifecycle.
+     *
+     * @param payload payload to wrap
+     * @return lease-aware payload
      */
-    private void complete() {
-        STATE.getAndBitwiseOr(this, COMPLETE);
+    Payload wrap(final Payload payload) {
+        return new LeasePayload(require(payload, "Payload"));
     }
 
     /**
@@ -205,6 +183,28 @@ final class HttpConnectionLease {
      */
     private void broken() {
         STATE.getAndBitwiseOr(this, BROKEN);
+    }
+
+    /**
+     * Marks the body complete.
+     */
+    private void complete() {
+        STATE.getAndBitwiseOr(this, COMPLETE);
+    }
+
+    /**
+     * Requires a non-null value.
+     *
+     * @param value value
+     * @param name  diagnostic name
+     * @param <T>   value type
+     * @return value
+     */
+    private static <T> T require(final T value, final String name) {
+        if (value == null) {
+            throw new ValidateException(name + " must not be null");
+        }
+        return value;
     }
 
     /**
@@ -224,35 +224,6 @@ final class HttpConnectionLease {
          */
         private LeasePayload(final Payload delegate) {
             this.delegate = delegate;
-        }
-
-        /**
-         * Returns the owning lease state.
-         *
-         * @return lease owning the response payload
-         */
-        private HttpConnectionLease owner() {
-            return HttpConnectionLease.this;
-        }
-
-        /**
-         * Returns the length reported by the underlying response body.
-         *
-         * @return body length in bytes, or {@code -1} if unknown
-         */
-        @Override
-        public long length() {
-            return delegate.length();
-        }
-
-        /**
-         * Returns a source that releases the connection lease at EOF, on failure, or on close.
-         *
-         * @return lease-aware view of the response body source
-         */
-        @Override
-        public Source source() {
-            return new LeaseSource(delegate.source());
         }
 
         /**
@@ -286,6 +257,55 @@ final class HttpConnectionLease {
         }
 
         /**
+         * Closes the underlying payload if it supports closing and releases its lease.
+         *
+         * @throws Exception if the underlying payload cannot be closed
+         */
+        @Override
+        public void close() throws Exception {
+            try {
+                if (delegate instanceof AutoCloseable closeable) {
+                    closeable.close();
+                }
+            } catch (final Exception e) {
+                broken();
+                release();
+                throw e;
+            }
+            release();
+        }
+
+        /**
+         * Returns the length reported by the underlying response body.
+         *
+         * @return body length in bytes, or {@code -1} if unknown
+         */
+        @Override
+        public long length() {
+            return delegate.length();
+        }
+
+        /**
+         * Reports whether the underlying response payload can be read repeatedly.
+         *
+         * @return {@code true} if the payload is repeatable
+         */
+        @Override
+        public boolean repeatable() {
+            return delegate.repeatable();
+        }
+
+        /**
+         * Returns a source that releases the connection lease at EOF, on failure, or on close.
+         *
+         * @return lease-aware view of the response body source
+         */
+        @Override
+        public Source source() {
+            return new LeaseSource(delegate.source());
+        }
+
+        /**
          * Decodes the body within the default 64 MiB limit and releases the lease.
          *
          * @param charset character encoding used for decoding
@@ -310,32 +330,12 @@ final class HttpConnectionLease {
         }
 
         /**
-         * Reports whether the underlying response payload can be read repeatedly.
+         * Returns the owning lease state.
          *
-         * @return {@code true} if the payload is repeatable
+         * @return lease owning the response payload
          */
-        @Override
-        public boolean repeatable() {
-            return delegate.repeatable();
-        }
-
-        /**
-         * Closes the underlying payload if it supports closing and releases its lease.
-         *
-         * @throws Exception if the underlying payload cannot be closed
-         */
-        @Override
-        public void close() throws Exception {
-            try {
-                if (delegate instanceof AutoCloseable closeable) {
-                    closeable.close();
-                }
-            } catch (final Exception e) {
-                broken();
-                release();
-                throw e;
-            }
-            release();
+        private HttpConnectionLease owner() {
+            return HttpConnectionLease.this;
         }
 
     }
@@ -362,6 +362,26 @@ final class HttpConnectionLease {
          */
         private LeaseSource(final Source delegate) {
             this.delegate = require(delegate, "Source");
+        }
+
+        /**
+         * Closes the response source and releases its connection lease.
+         *
+         * @throws IOException if the underlying source cannot be closed
+         */
+        @Override
+        public void close() throws IOException {
+            if (!closed.compareAndSet(false, true)) {
+                return;
+            }
+            try {
+                delegate.close();
+            } catch (final IOException | RuntimeException e) {
+                broken();
+                release();
+                throw e;
+            }
+            release();
         }
 
         /**
@@ -396,26 +416,6 @@ final class HttpConnectionLease {
         @Override
         public Timeout timeout() {
             return delegate.timeout();
-        }
-
-        /**
-         * Closes the response source and releases its connection lease.
-         *
-         * @throws IOException if the underlying source cannot be closed
-         */
-        @Override
-        public void close() throws IOException {
-            if (!closed.compareAndSet(false, true)) {
-                return;
-            }
-            try {
-                delegate.close();
-            } catch (final IOException | RuntimeException e) {
-                broken();
-                release();
-                throw e;
-            }
-            release();
         }
 
     }

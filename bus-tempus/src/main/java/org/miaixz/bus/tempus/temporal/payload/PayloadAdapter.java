@@ -32,6 +32,18 @@ import java.lang.reflect.Type;
 public interface PayloadAdapter {
 
     /**
+     * Deserializes a byte array to a target object.
+     *
+     * @param bytes      the raw byte array
+     * @param valueClass the target class type
+     * @param valueType  the target generic type
+     * @param <T>        the target type parameter
+     * @return the deserialized result
+     * @throws Exception if deserialization fails
+     */
+    <T> T fromBytes(byte[] bytes, Class<T> valueClass, Type valueType) throws Exception;
+
+    /**
      * Returns the adapter name.
      *
      * @return the adapter name
@@ -46,17 +58,5 @@ public interface PayloadAdapter {
      * @throws Exception if serialization fails
      */
     byte[] toBytes(Object value) throws Exception;
-
-    /**
-     * Deserializes a byte array to a target object.
-     *
-     * @param bytes      the raw byte array
-     * @param valueClass the target class type
-     * @param valueType  the target generic type
-     * @param <T>        the target type parameter
-     * @return the deserialized result
-     * @throws Exception if deserialization fails
-     */
-    <T> T fromBytes(byte[] bytes, Class<T> valueClass, Type valueType) throws Exception;
 
 }

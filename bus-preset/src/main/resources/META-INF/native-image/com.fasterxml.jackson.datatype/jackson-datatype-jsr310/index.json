@@ -4,7 +4,8 @@
     "metadata-version": "2.21.0",
     "source-code-url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-jsr310/$version$/jackson-datatype-jsr310-$version$-sources.jar",
     "repository-url": "https://github.com/FasterXML/jackson-modules-java8",
-    "description": "Add-on module to support JSR-310 (Java 8 Date & Time API) data types.",
+    "documentation-url": "https://repo.maven.apache.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-jsr310/$version$/jackson-datatype-jsr310-$version$-javadoc.jar",
+    "description": "Jackson 2 data binding support for the Java date and time API.",
     "tested-versions": [
       "2.21.0",
       "2.21.5",

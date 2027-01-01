@@ -45,13 +45,13 @@ public interface HttpAuthenticator {
     Options.Key<HttpAuthenticator> OPTION = Options.key("http.authenticator", HttpAuthenticator.class);
 
     /**
-     * Returns an authenticator that always declines to create a follow-up request.
+     * Authenticates a failed request.
      *
-     * @return no-op authenticator
+     * @param request  request that produced the authentication challenge
+     * @param response response containing origin or proxy authentication challenges
+     * @return authenticated request, or null when no follow-up is available
      */
-    static HttpAuthenticator none() {
-        return (request, response) -> null;
-    }
+    HttpRequest authenticate(HttpRequest request, HttpResponse response);
 
     /**
      * Creates a basic authenticator.
@@ -90,6 +90,15 @@ public interface HttpAuthenticator {
     }
 
     /**
+     * Returns an authenticator that always declines to create a follow-up request.
+     *
+     * @return no-op authenticator
+     */
+    static HttpAuthenticator none() {
+        return (request, response) -> null;
+    }
+
+    /**
      * Validates authenticator collaborators before they can create follow-up requests.
      *
      * @param value collaborator reference to validate
@@ -100,14 +109,5 @@ public interface HttpAuthenticator {
     private static <T> T require(final T value, final String name) {
         return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
-
-    /**
-     * Authenticates a failed request.
-     *
-     * @param request  request that produced the authentication challenge
-     * @param response response containing origin or proxy authentication challenges
-     * @return authenticated request, or null when no follow-up is available
-     */
-    HttpRequest authenticate(HttpRequest request, HttpResponse response);
 
 }

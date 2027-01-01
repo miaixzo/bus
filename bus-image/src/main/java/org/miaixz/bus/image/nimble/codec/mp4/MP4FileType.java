@@ -24,7 +24,7 @@ import java.nio.ByteBuffer;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the MP4FileType type.
+ * MP4 file-type box metadata containing the major brand, minor version and compatible brands.
  *
  * @author Kimi Liu
  */
@@ -50,57 +50,14 @@ public class MP4FileType {
     }
 
     /**
-     * Executes the append4 cc operation.
-     *
-     * @param sb    the sb.
-     * @param brand the brand.
-     */
-    private static void append4CC(StringBuilder sb, int brand) {
-        sb.append((char) ((brand >>> 24) & 0xFF));
-        sb.append((char) ((brand >>> 16) & 0xFF));
-        sb.append((char) ((brand >>> 8) & 0xFF));
-        sb.append((char) ((brand >>> 0) & 0xFF));
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        StringBuilder sb = new StringBuilder();
-        append4CC(sb.append("ftyp["), brands[0]);
-        sb.append(Symbol.C_DOT).append(brands[1]);
-        for (int i = 2; i < brands.length; i++) {
-            append4CC(sb.append(Symbol.COMMA).append(Symbol.SPACE), brands[i]);
-        }
-        sb.append(Symbol.C_BRACKET_RIGHT);
-        return sb.toString();
-    }
-
-    /**
-     * Converts this value to bytes.
+     * Executes the compatible brands operation.
      *
      * @return the operation result.
      */
-    public byte[] toBytes() {
-        ByteBuffer bb = ByteBuffer.allocate(size());
-        bb.putInt(bb.remaining());
-        bb.putInt(0x66747970);
-        for (int brand : brands) {
-            bb.putInt(brand);
-        }
-        return bb.array();
-    }
-
-    /**
-     * Executes the size operation.
-     *
-     * @return the operation result.
-     */
-    public int size() {
-        return (2 + brands.length) * 4;
+    public int[] compatibleBrands() {
+        int[] compatibleBrands = new int[brands.length - 2];
+        System.arraycopy(brands, 2, compatibleBrands, 0, compatibleBrands.length);
+        return compatibleBrands;
     }
 
     /**
@@ -122,14 +79,57 @@ public class MP4FileType {
     }
 
     /**
-     * Executes the compatible brands operation.
+     * Executes the size operation.
      *
      * @return the operation result.
      */
-    public int[] compatibleBrands() {
-        int[] compatibleBrands = new int[brands.length - 2];
-        System.arraycopy(brands, 2, compatibleBrands, 0, compatibleBrands.length);
-        return compatibleBrands;
+    public int size() {
+        return (2 + brands.length) * 4;
+    }
+
+    /**
+     * Converts this value to bytes.
+     *
+     * @return the operation result.
+     */
+    public byte[] toBytes() {
+        ByteBuffer bb = ByteBuffer.allocate(size());
+        bb.putInt(bb.remaining());
+        bb.putInt(0x66747970);
+        for (int brand : brands) {
+            bb.putInt(brand);
+        }
+        return bb.array();
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    @Override
+    public String toString() {
+        StringBuilder sb = new StringBuilder();
+        append4CC(sb.append("ftyp["), brands[0]);
+        sb.append(Symbol.C_DOT).append(brands[1]);
+        for (int i = 2; i < brands.length; i++) {
+            append4CC(sb.append(Symbol.COMMA).append(Symbol.SPACE), brands[i]);
+        }
+        sb.append(Symbol.C_BRACKET_RIGHT);
+        return sb.toString();
+    }
+
+    /**
+     * Executes the append4 cc operation.
+     *
+     * @param sb    the sb.
+     * @param brand the brand.
+     */
+    private static void append4CC(StringBuilder sb, int brand) {
+        sb.append((char) ((brand >>> 24) & 0xFF));
+        sb.append((char) ((brand >>> 16) & 0xFF));
+        sb.append((char) ((brand >>> 8) & 0xFF));
+        sb.append((char) ((brand >>> 0) & 0xFF));
     }
 
 }

@@ -53,45 +53,6 @@ public class DecadeFortune extends Loops {
     }
 
     /**
-     * Creates a {@code DecadeFortune} instance from a Child Limit and an index.
-     *
-     * @param childLimit The {@link ChildLimit} instance.
-     * @param index      The index of this Decade Fortune.
-     * @return A new {@code DecadeFortune} instance.
-     */
-    public static DecadeFortune fromChildLimit(ChildLimit childLimit, int index) {
-        return new DecadeFortune(childLimit, index);
-    }
-
-    /**
-     * Gets the starting age for this Decade Fortune.
-     *
-     * @return The starting age.
-     */
-    public int getStartAge() {
-        return childLimit.getEndSixtyCycleYear().getYear() - childLimit.getStartSixtyCycleYear().getYear() + 1
-                + index * 10;
-    }
-
-    /**
-     * Gets the ending age for this Decade Fortune.
-     *
-     * @return The ending age.
-     */
-    public int getEndAge() {
-        return getStartAge() + 9;
-    }
-
-    /**
-     * Gets the Sixty-Year Cycle (干支) for this Decade Fortune.
-     *
-     * @return The {@link SixtyCycle} instance.
-     */
-    public SixtyCycle getSixtyCycle() {
-        return childLimit.getEightChar().getMonth().next(childLimit.isForward() ? index + 1 : -index - 1);
-    }
-
-    /**
      * Gets the name of this Decade Fortune, which is the name of its associated Sixty-Year Cycle.
      *
      * @return The name of the Decade Fortune.
@@ -111,12 +72,23 @@ public class DecadeFortune extends Loops {
     }
 
     /**
-     * Gets the Sixty-Year Cycle Year (干支年) when this Decade Fortune starts.
+     * Creates a {@code DecadeFortune} instance from a Child Limit and an index.
      *
-     * @return The {@link SixtyCycleYear} instance representing the start year.
+     * @param childLimit The {@link ChildLimit} instance.
+     * @param index      The index of this Decade Fortune.
+     * @return A new {@code DecadeFortune} instance.
      */
-    public SixtyCycleYear getStartSixtyCycleYear() {
-        return childLimit.getEndSixtyCycleYear().next(index * 10);
+    public static DecadeFortune fromChildLimit(ChildLimit childLimit, int index) {
+        return new DecadeFortune(childLimit, index);
+    }
+
+    /**
+     * Gets the ending age for this Decade Fortune.
+     *
+     * @return The ending age.
+     */
+    public int getEndAge() {
+        return getStartAge() + 9;
     }
 
     /**
@@ -129,12 +101,40 @@ public class DecadeFortune extends Loops {
     }
 
     /**
+     * Gets the Sixty-Year Cycle (干支) for this Decade Fortune.
+     *
+     * @return The {@link SixtyCycle} instance.
+     */
+    public SixtyCycle getSixtyCycle() {
+        return childLimit.getEightChar().getMonth().next(childLimit.isForward() ? index + 1 : -index - 1);
+    }
+
+    /**
+     * Gets the starting age for this Decade Fortune.
+     *
+     * @return The starting age.
+     */
+    public int getStartAge() {
+        return childLimit.getEndSixtyCycleYear().getYear() - childLimit.getStartSixtyCycleYear().getYear() + 1
+                + index * 10;
+    }
+
+    /**
      * Gets the starting Fortune (小运) for this Decade Fortune.
      *
      * @return The {@link Fortune} instance.
      */
     public Fortune getStartFortune() {
         return Fortune.fromChildLimit(childLimit, index * 10);
+    }
+
+    /**
+     * Gets the Sixty-Year Cycle Year (干支年) when this Decade Fortune starts.
+     *
+     * @return The {@link SixtyCycleYear} instance representing the start year.
+     */
+    public SixtyCycleYear getStartSixtyCycleYear() {
+        return childLimit.getEndSixtyCycleYear().next(index * 10);
     }
 
 }

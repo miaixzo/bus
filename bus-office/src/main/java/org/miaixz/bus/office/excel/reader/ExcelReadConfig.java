@@ -101,63 +101,12 @@ public class ExcelReadConfig extends ExcelConfig {
     }
 
     /**
-     * Gets read mode.
+     * Gets batch size.
      *
-     * @return Read mode.
+     * @return Batch size.
      */
-    public ReadMode getReadMode() {
-        return this.readMode;
-    }
-
-    /**
-     * Sets read mode.
-     *
-     * @param readMode read mode.
-     * @return This {@code ExcelReadConfig} instance, for chaining.
-     */
-    public ExcelReadConfig setReadMode(final ReadMode readMode) {
-        this.readMode = null == readMode ? ReadMode.AUTO : readMode;
-        return this;
-    }
-
-    /**
-     * Checks whether empty rows should be ignored.
-     *
-     * @return {@code true} if empty rows are ignored, {@code false} otherwise.
-     */
-    public boolean isIgnoreEmptyRow() {
-        return this.ignoreEmptyRow;
-    }
-
-    /**
-     * Sets whether empty rows should be ignored.
-     *
-     * @param ignoreEmptyRow {@code true} to ignore empty rows, {@code false} otherwise.
-     * @return This {@code ExcelReadConfig} instance, for chaining.
-     */
-    public ExcelReadConfig setIgnoreEmptyRow(final boolean ignoreEmptyRow) {
-        this.ignoreEmptyRow = ignoreEmptyRow;
-        return this;
-    }
-
-    /**
-     * Gets start row index.
-     *
-     * @return Start row index.
-     */
-    public long getStartRow() {
-        return this.startRow;
-    }
-
-    /**
-     * Sets start row index.
-     *
-     * @param startRow start row index.
-     * @return This {@code ExcelReadConfig} instance, for chaining.
-     */
-    public ExcelReadConfig setStartRow(final long startRow) {
-        this.startRow = Math.max(startRow, 0);
-        return this;
+    public int getBatchSize() {
+        return this.batchSize;
     }
 
     /**
@@ -170,17 +119,6 @@ public class ExcelReadConfig extends ExcelConfig {
     }
 
     /**
-     * Sets end row index.
-     *
-     * @param endRow end row index.
-     * @return This {@code ExcelReadConfig} instance, for chaining.
-     */
-    public ExcelReadConfig setEndRow(final long endRow) {
-        this.endRow = endRow < 0 ? Long.MAX_VALUE : endRow;
-        return this;
-    }
-
-    /**
      * Gets included column indexes.
      *
      * @return Included column indexes.
@@ -190,23 +128,93 @@ public class ExcelReadConfig extends ExcelConfig {
     }
 
     /**
-     * Sets included column indexes for projection.
+     * Gets preview row limit per sheet.
      *
-     * @param includeColumns included column indexes.
-     * @return This {@code ExcelReadConfig} instance, for chaining.
+     * @return preview row limit per sheet.
      */
-    public ExcelReadConfig setIncludeColumns(final int[] includeColumns) {
-        this.includeColumns = includeColumns;
-        return this;
+    public int getPreviewRowsPerSheet() {
+        return this.previewRowsPerSheet;
     }
 
     /**
-     * Gets batch size.
+     * Gets progress report interval.
      *
-     * @return Batch size.
+     * @return progress report interval in rows.
      */
-    public int getBatchSize() {
-        return this.batchSize;
+    public long getProgressReportIntervalRows() {
+        return this.progressReportIntervalRows;
+    }
+
+    /**
+     * Gets streaming read listener.
+     *
+     * @return read listener.
+     */
+    public ExcelReadListener getReadListener() {
+        return this.readListener;
+    }
+
+    /**
+     * Gets read mode.
+     *
+     * @return Read mode.
+     */
+    public ReadMode getReadMode() {
+        return this.readMode;
+    }
+
+    /**
+     * Gets start row index.
+     *
+     * @return Start row index.
+     */
+    public long getStartRow() {
+        return this.startRow;
+    }
+
+    /**
+     * Gets estimated column count for transfer auto tuning.
+     *
+     * @return Estimated column count.
+     */
+    public int getTransferEstimatedColumnCount() {
+        return this.transferEstimatedColumnCount;
+    }
+
+    /**
+     * Gets transfer poll timeout in milliseconds.
+     *
+     * @return Poll timeout in milliseconds.
+     */
+    public long getTransferPollTimeoutMs() {
+        return this.transferPollTimeoutMs;
+    }
+
+    /**
+     * Gets transfer queue capacity.
+     *
+     * @return Queue capacity.
+     */
+    public int getTransferQueueCapacity() {
+        return this.transferQueueCapacity;
+    }
+
+    /**
+     * Checks whether empty rows should be ignored.
+     *
+     * @return {@code true} if empty rows are ignored, {@code false} otherwise.
+     */
+    public boolean isIgnoreEmptyRow() {
+        return this.ignoreEmptyRow;
+    }
+
+    /**
+     * Checks whether trailing empty cells should be padded.
+     *
+     * @return {@code true} if row tail cells should be padded, {@code false} otherwise.
+     */
+    public boolean isPadCellAtEndOfRow() {
+        return this.padCellAtEndOfRow;
     }
 
     /**
@@ -221,72 +229,36 @@ public class ExcelReadConfig extends ExcelConfig {
     }
 
     /**
-     * Gets preview row limit per sheet.
+     * Sets end row index.
      *
-     * @return preview row limit per sheet.
-     */
-    public int getPreviewRowsPerSheet() {
-        return this.previewRowsPerSheet;
-    }
-
-    /**
-     * Sets preview row limit per sheet.
-     *
-     * @param previewRowsPerSheet preview row limit per sheet.
+     * @param endRow end row index.
      * @return This {@code ExcelReadConfig} instance, for chaining.
      */
-    public ExcelReadConfig setPreviewRowsPerSheet(final int previewRowsPerSheet) {
-        this.previewRowsPerSheet = Math.max(previewRowsPerSheet, 0);
+    public ExcelReadConfig setEndRow(final long endRow) {
+        this.endRow = endRow < 0 ? Long.MAX_VALUE : endRow;
         return this;
     }
 
     /**
-     * Gets progress report interval.
+     * Sets whether empty rows should be ignored.
      *
-     * @return progress report interval in rows.
-     */
-    public long getProgressReportIntervalRows() {
-        return this.progressReportIntervalRows;
-    }
-
-    /**
-     * Sets progress report interval.
-     *
-     * @param progressReportIntervalRows progress report interval in rows.
+     * @param ignoreEmptyRow {@code true} to ignore empty rows, {@code false} otherwise.
      * @return This {@code ExcelReadConfig} instance, for chaining.
      */
-    public ExcelReadConfig setProgressReportIntervalRows(final long progressReportIntervalRows) {
-        this.progressReportIntervalRows = Math.max(progressReportIntervalRows, 0L);
+    public ExcelReadConfig setIgnoreEmptyRow(final boolean ignoreEmptyRow) {
+        this.ignoreEmptyRow = ignoreEmptyRow;
         return this;
     }
 
     /**
-     * Gets streaming read listener.
+     * Sets included column indexes for projection.
      *
-     * @return read listener.
-     */
-    public ExcelReadListener getReadListener() {
-        return this.readListener;
-    }
-
-    /**
-     * Sets streaming read listener.
-     *
-     * @param readListener read listener.
+     * @param includeColumns included column indexes.
      * @return This {@code ExcelReadConfig} instance, for chaining.
      */
-    public ExcelReadConfig setReadListener(final ExcelReadListener readListener) {
-        this.readListener = readListener;
+    public ExcelReadConfig setIncludeColumns(final int[] includeColumns) {
+        this.includeColumns = includeColumns;
         return this;
-    }
-
-    /**
-     * Checks whether trailing empty cells should be padded.
-     *
-     * @return {@code true} if row tail cells should be padded, {@code false} otherwise.
-     */
-    public boolean isPadCellAtEndOfRow() {
-        return this.padCellAtEndOfRow;
     }
 
     /**
@@ -301,52 +273,58 @@ public class ExcelReadConfig extends ExcelConfig {
     }
 
     /**
-     * Gets transfer queue capacity.
+     * Sets preview row limit per sheet.
      *
-     * @return Queue capacity.
-     */
-    public int getTransferQueueCapacity() {
-        return this.transferQueueCapacity;
-    }
-
-    /**
-     * Sets transfer queue capacity.
-     *
-     * @param transferQueueCapacity queue capacity, non-positive means auto sizing.
+     * @param previewRowsPerSheet preview row limit per sheet.
      * @return This {@code ExcelReadConfig} instance, for chaining.
      */
-    public ExcelReadConfig setTransferQueueCapacity(final int transferQueueCapacity) {
-        this.transferQueueCapacity = transferQueueCapacity;
+    public ExcelReadConfig setPreviewRowsPerSheet(final int previewRowsPerSheet) {
+        this.previewRowsPerSheet = Math.max(previewRowsPerSheet, 0);
         return this;
     }
 
     /**
-     * Gets transfer poll timeout in milliseconds.
+     * Sets progress report interval.
      *
-     * @return Poll timeout in milliseconds.
-     */
-    public long getTransferPollTimeoutMs() {
-        return this.transferPollTimeoutMs;
-    }
-
-    /**
-     * Sets transfer poll timeout in milliseconds.
-     *
-     * @param transferPollTimeoutMs poll timeout in milliseconds, non-positive means default timeout.
+     * @param progressReportIntervalRows progress report interval in rows.
      * @return This {@code ExcelReadConfig} instance, for chaining.
      */
-    public ExcelReadConfig setTransferPollTimeoutMs(final long transferPollTimeoutMs) {
-        this.transferPollTimeoutMs = transferPollTimeoutMs;
+    public ExcelReadConfig setProgressReportIntervalRows(final long progressReportIntervalRows) {
+        this.progressReportIntervalRows = Math.max(progressReportIntervalRows, 0L);
         return this;
     }
 
     /**
-     * Gets estimated column count for transfer auto tuning.
+     * Sets streaming read listener.
      *
-     * @return Estimated column count.
+     * @param readListener read listener.
+     * @return This {@code ExcelReadConfig} instance, for chaining.
      */
-    public int getTransferEstimatedColumnCount() {
-        return this.transferEstimatedColumnCount;
+    public ExcelReadConfig setReadListener(final ExcelReadListener readListener) {
+        this.readListener = readListener;
+        return this;
+    }
+
+    /**
+     * Sets read mode.
+     *
+     * @param readMode read mode.
+     * @return This {@code ExcelReadConfig} instance, for chaining.
+     */
+    public ExcelReadConfig setReadMode(final ReadMode readMode) {
+        this.readMode = null == readMode ? ReadMode.AUTO : readMode;
+        return this;
+    }
+
+    /**
+     * Sets start row index.
+     *
+     * @param startRow start row index.
+     * @return This {@code ExcelReadConfig} instance, for chaining.
+     */
+    public ExcelReadConfig setStartRow(final long startRow) {
+        this.startRow = Math.max(startRow, 0);
+        return this;
     }
 
     /**
@@ -361,9 +339,29 @@ public class ExcelReadConfig extends ExcelConfig {
     }
 
     /**
-     * Read mode enum.
+     * Sets transfer poll timeout in milliseconds.
      *
-     * @author Kimi Liu
+     * @param transferPollTimeoutMs poll timeout in milliseconds, non-positive means default timeout.
+     * @return This {@code ExcelReadConfig} instance, for chaining.
+     */
+    public ExcelReadConfig setTransferPollTimeoutMs(final long transferPollTimeoutMs) {
+        this.transferPollTimeoutMs = transferPollTimeoutMs;
+        return this;
+    }
+
+    /**
+     * Sets transfer queue capacity.
+     *
+     * @param transferQueueCapacity queue capacity, non-positive means auto sizing.
+     * @return This {@code ExcelReadConfig} instance, for chaining.
+     */
+    public ExcelReadConfig setTransferQueueCapacity(final int transferQueueCapacity) {
+        this.transferQueueCapacity = transferQueueCapacity;
+        return this;
+    }
+
+    /**
+     * Read mode enum.
      */
     public enum ReadMode {
         /**

@@ -20,6 +20,7 @@
 package org.miaixz.bus.core.io.unit;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -86,6 +87,166 @@ public class DataSize implements Comparable<DataSize> {
     }
 
     /**
+     * Compares this {@code DataSize} object with the specified {@code DataSize} object for order.
+     *
+     * @param other The {@code DataSize} object to be compared.
+     * @return A negative integer, zero, or a positive integer as this object is less than, equal to, or greater than
+     *         the specified object.
+     */
+    @Override
+    public int compareTo(final DataSize other) {
+        return Long.compare(this.bytes, other.bytes);
+    }
+
+    /**
+     * Indicates whether some other object is "equal to" this one. Two {@code DataSize} objects are considered equal if
+     * they represent the same number of bytes.
+     *
+     * @param other The reference object with which to compare.
+     * @return {@code true} if this object is the same as the {@code other} argument; {@code false} otherwise.
+     */
+    @Override
+    public boolean equals(final Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (other == null || getClass() != other.getClass()) {
+            return false;
+        }
+        final DataSize otherSize = (DataSize) other;
+        return (this.bytes == otherSize.bytes);
+    }
+
+    /**
+     * Returns a hash code value for the object.
+     *
+     * @return A hash code value for this object.
+     */
+    @Override
+    public int hashCode() {
+        return Long.hashCode(this.bytes);
+    }
+
+    /**
+     * Returns a string representation of this {@code DataSize} object in bytes. The format is "{@code <bytes>B}".
+     *
+     * @return A string representation of the data size.
+     */
+    @Override
+    public String toString() {
+        return String.format("%dB", this.bytes);
+    }
+
+    /**
+     * Formats a given size in bytes into a human-readable string representation. Uses default formatting (2 decimal
+     * places, full unit names). Reference: <a href=
+     * "http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc">http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc</a>
+     *
+     * @param size The size in bytes.
+     * @return A human-readable string representation of the size.
+     */
+    public static String format(final long size) {
+        return format(size, false);
+    }
+
+    /**
+     * Formats a given size in bytes into a human-readable string representation, with an option for simple unit names.
+     * Reference: <a href=
+     * "http://stackoverflow.com/questions/3263892/format-file-as-mb-gb-etc">http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc</a>
+     *
+     * @param size          The size in bytes.
+     * @param useSimpleName {@code true} to use simple unit names (e.g., "K" for Kilobytes), {@code false} for full
+     *                      names (e.g., "KB").
+     * @return A human-readable string representation of the size.
+     */
+    public static String format(final long size, final boolean useSimpleName) {
+        return format(size, 2, useSimpleName ? Normal.CAPACITY_SIMPLE_NAMES : Normal.CAPACITY_NAMES, Symbol.SPACE);
+    }
+
+    /**
+     * Formats a given size in bytes into a human-readable string representation with custom scaling, unit names, and
+     * delimiter. Reference: <a href=
+     * "http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc">http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc</a>
+     *
+     * @param size      The size in bytes.
+     * @param scale     The maximum number of decimal places; negative values are treated as zero.
+     * @param unitNames An array of unit names (e.g., {"B", "KB", "MB"}).
+     * @param delimiter The string to use as a separator between the numeric value and the unit.
+     * @return A human-readable string representation of the size.
+     */
+    public static String format(final long size, final int scale, final String[] unitNames, final String delimiter) {
+        if (size <= 0) {
+            return Symbol.ZERO;
+        }
+        final int decimals = Math.max(0, scale);
+        int digitGroups = Math.min(unitNames.length - 1, (int) (Math.log10(size) / Math.log10(1024)));
+        double value = size / Math.pow(1024, digitGroups);
+        final DecimalFormat format = new DecimalFormat("#,##0." + StringKit.repeat(Symbol.C_HASH, decimals));
+        // Only values near the next unit can round up; keep decimal arithmetic off the normal formatting path.
+        if (digitGroups < unitNames.length - 1 && value >= 1023.5 && new BigDecimal(value)
+                .setScale(decimals, format.getRoundingMode()).compareTo(BigDecimal.valueOf(1024)) >= 0) {
+            value /= 1024;
+            digitGroups++;
+        }
+        return format.format(value) + delimiter + unitNames[digitGroups];
+    }
+
+    /**
+     * Formats a given size in bytes into a string representation using a specific {@link DataUnit}.
+     *
+     * @param size         The size in bytes.
+     * @param fileDataUnit The {@link DataUnit} to convert the size to for display.
+     * @return A string representation of the size in the specified unit.
+     */
+    public static String format(final Long size, final DataUnit fileDataUnit) {
+        if (size <= 0) {
+            return Symbol.ZERO;
+        }
+        final int digitGroups = ArrayKit.indexOf(Normal.CAPACITY_NAMES, fileDataUnit.getSuffix());
+        return new DecimalFormat("##0.##").format(size / Math.pow(1024, digitGroups)) + Symbol.SPACE
+                + Normal.CAPACITY_NAMES[digitGroups];
+    }
+
+    /**
+     * Checks if this data size is negative (less than 0 bytes).
+     *
+     * @return {@code true} if the size is negative, {@code false} otherwise.
+     */
+    public boolean isNegative() {
+        return this.bytes < 0;
+    }
+
+    /**
+     * Creates a {@code DataSize} instance representing the given amount in the specified {@link DataUnit}.
+     *
+     * @param amount The numeric amount of the data size.
+     * @param unit   The {@link DataUnit} of the amount. If {@code null}, {@link DataUnit#BYTES} is used as default.
+     * @return A {@code DataSize} instance representing the specified amount and unit.
+     */
+    public static DataSize of(final long amount, DataUnit unit) {
+        if (null == unit) {
+            unit = DataUnit.BYTES;
+        }
+        return new DataSize(Math.multiplyExact(amount, unit.getSize().toBytes()));
+    }
+
+    /**
+     * Creates a {@code DataSize} instance representing the given amount in the specified {@link DataUnit}.
+     *
+     * @param amount The numeric amount of the data size as a {@link BigDecimal}.
+     * @param unit   The {@link DataUnit} of the amount. If {@code null}, {@link DataUnit#BYTES} is used as default.
+     * @return the whole bytes after truncating any fractional byte towards zero
+     * @throws ArithmeticException if the whole byte count exceeds the range of a {@code long}
+     */
+    public static DataSize of(final BigDecimal amount, DataUnit unit) {
+        if (null == unit) {
+            unit = DataUnit.BYTES;
+        }
+        BigDecimal bytes = amount.multiply(BigDecimal.valueOf(unit.getSize().toBytes()));
+        return new DataSize(bytes.setScale(0, RoundingMode.DOWN).longValueExact());
+    }
+
+    /**
      * Creates a {@code DataSize} instance representing the given number of bytes.
      *
      * @param bytes The size in bytes. Can be positive or negative.
@@ -93,6 +254,16 @@ public class DataSize implements Comparable<DataSize> {
      */
     public static DataSize ofBytes(final long bytes) {
         return new DataSize(bytes);
+    }
+
+    /**
+     * Creates a {@code DataSize} instance representing the given number of gigabytes.
+     *
+     * @param gigabytes The size in gigabytes. Can be positive or negative.
+     * @return A {@code DataSize} instance representing the specified gigabytes.
+     */
+    public static DataSize ofGigabytes(final long gigabytes) {
+        return new DataSize(Math.multiplyExact(gigabytes, BYTES_PER_GB));
     }
 
     /**
@@ -116,16 +287,6 @@ public class DataSize implements Comparable<DataSize> {
     }
 
     /**
-     * Creates a {@code DataSize} instance representing the given number of gigabytes.
-     *
-     * @param gigabytes The size in gigabytes. Can be positive or negative.
-     * @return A {@code DataSize} instance representing the specified gigabytes.
-     */
-    public static DataSize ofGigabytes(final long gigabytes) {
-        return new DataSize(Math.multiplyExact(gigabytes, BYTES_PER_GB));
-    }
-
-    /**
      * Creates a {@code DataSize} instance representing the given number of terabytes.
      *
      * @param terabytes The size in terabytes. Can be positive or negative.
@@ -133,34 +294,6 @@ public class DataSize implements Comparable<DataSize> {
      */
     public static DataSize ofTerabytes(final long terabytes) {
         return new DataSize(Math.multiplyExact(terabytes, BYTES_PER_TB));
-    }
-
-    /**
-     * Creates a {@code DataSize} instance representing the given amount in the specified {@link DataUnit}.
-     *
-     * @param amount The numeric amount of the data size.
-     * @param unit   The {@link DataUnit} of the amount. If {@code null}, {@link DataUnit#BYTES} is used as default.
-     * @return A {@code DataSize} instance representing the specified amount and unit.
-     */
-    public static DataSize of(final long amount, DataUnit unit) {
-        if (null == unit) {
-            unit = DataUnit.BYTES;
-        }
-        return new DataSize(Math.multiplyExact(amount, unit.getSize().toBytes()));
-    }
-
-    /**
-     * Creates a {@code DataSize} instance representing the given amount in the specified {@link DataUnit}.
-     *
-     * @param amount The numeric amount of the data size as a {@link BigDecimal}.
-     * @param unit   The {@link DataUnit} of the amount. If {@code null}, {@link DataUnit#BYTES} is used as default.
-     * @return A {@code DataSize} instance representing the specified amount and unit.
-     */
-    public static DataSize of(final BigDecimal amount, DataUnit unit) {
-        if (null == unit) {
-            unit = DataUnit.BYTES;
-        }
-        return new DataSize(amount.multiply(new BigDecimal(unit.getSize().toBytes())).longValue());
     }
 
     /**
@@ -231,87 +364,29 @@ public class DataSize implements Comparable<DataSize> {
     }
 
     /**
-     * Determines the {@link DataUnit} from a given suffix. If the suffix is not recognized, the {@code defaultUnit} is
-     * used.
+     * Parses a signed integer followed by an optional, case-sensitive {@link DataUnit} suffix. A bare integer
+     * represents bytes. Whitespace is ignored.
      *
-     * @param suffix      The unit suffix string (e.g., "KB", "MB").
-     * @param defaultUnit The default {@link DataUnit} to use if the suffix is empty or unrecognized.
-     * @return The determined {@link DataUnit}.
+     * @param text configured size, such as {@code 10000B} or {@code 1MB}
+     * @return the exact size in bytes
+     * @throws IllegalArgumentException if the syntax, unit or byte count is invalid
      */
-    private static DataUnit determineDataUnit(final String suffix, final DataUnit defaultUnit) {
-        final DataUnit defaultUnitToUse = (defaultUnit != null ? defaultUnit : DataUnit.BYTES);
-        return (StringKit.isNotEmpty(suffix) ? DataUnit.fromSuffix(suffix) : defaultUnitToUse);
-    }
-
-    /**
-     * Formats a given size in bytes into a human-readable string representation. Uses default formatting (2 decimal
-     * places, full unit names). Reference: <a href=
-     * "http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc">http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc</a>
-     *
-     * @param size The size in bytes.
-     * @return A human-readable string representation of the size.
-     */
-    public static String format(final long size) {
-        return format(size, false);
-    }
-
-    /**
-     * Formats a given size in bytes into a human-readable string representation, with an option for simple unit names.
-     * Reference: <a href=
-     * "http://stackoverflow.com/questions/3263892/format-file-as-mb-gb-etc">http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc</a>
-     *
-     * @param size          The size in bytes.
-     * @param useSimpleName {@code true} to use simple unit names (e.g., "K" for Kilobytes), {@code false} for full
-     *                      names (e.g., "KB").
-     * @return A human-readable string representation of the size.
-     */
-    public static String format(final long size, final boolean useSimpleName) {
-        return format(size, 2, useSimpleName ? Normal.CAPACITY_SIMPLE_NAMES : Normal.CAPACITY_NAMES, Symbol.SPACE);
-    }
-
-    /**
-     * Formats a given size in bytes into a human-readable string representation with custom scaling, unit names, and
-     * delimiter. Reference: <a href=
-     * "http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc">http://stackoverflow.com/questions/3263892/format-file-size-as-mb-gb-etc</a>
-     *
-     * @param size      The size in bytes.
-     * @param scale     The number of decimal places to round to.
-     * @param unitNames An array of unit names (e.g., {"B", "KB", "MB"}).
-     * @param delimiter The string to use as a separator between the numeric value and the unit.
-     * @return A human-readable string representation of the size.
-     */
-    public static String format(final long size, final int scale, final String[] unitNames, final String delimiter) {
-        if (size <= 0) {
-            return Symbol.ZERO;
+    public static DataSize parseExact(final String text) {
+        Assert.notNull(text, "Text must not be null");
+        Matcher matcher = PATTERN.matcher(StringKit.cleanBlank(text));
+        if (!matcher.matches() || matcher.group(2) != null) {
+            throw new IllegalArgumentException("Invalid integral data size: " + text);
         }
-        final int digitGroups = Math.min(unitNames.length - 1, (int) (Math.log10(size) / Math.log10(1024)));
-        return new DecimalFormat("#,##0." + StringKit.repeat(Symbol.C_HASH, scale))
-                .format(size / Math.pow(1024, digitGroups)) + delimiter + unitNames[digitGroups];
-    }
-
-    /**
-     * Formats a given size in bytes into a string representation using a specific {@link DataUnit}.
-     *
-     * @param size         The size in bytes.
-     * @param fileDataUnit The {@link DataUnit} to convert the size to for display.
-     * @return A string representation of the size in the specified unit.
-     */
-    public static String format(final Long size, final DataUnit fileDataUnit) {
-        if (size <= 0) {
-            return Symbol.ZERO;
+        String suffix = matcher.group(3);
+        DataUnit unit = determineDataUnit(suffix, DataUnit.BYTES);
+        if (!suffix.isEmpty() && !suffix.equals(unit.getSuffix())) {
+            throw new IllegalArgumentException("Unknown data unit suffix: " + suffix);
         }
-        final int digitGroups = ArrayKit.indexOf(Normal.CAPACITY_NAMES, fileDataUnit.getSuffix());
-        return new DecimalFormat("##0.##").format(size / Math.pow(1024, digitGroups)) + Symbol.SPACE
-                + Normal.CAPACITY_NAMES[digitGroups];
-    }
-
-    /**
-     * Checks if this data size is negative (less than 0 bytes).
-     *
-     * @return {@code true} if the size is negative, {@code false} otherwise.
-     */
-    public boolean isNegative() {
-        return this.bytes < 0;
+        try {
+            return of(Long.parseLong(matcher.group(1)), unit);
+        } catch (ArithmeticException ex) {
+            throw new IllegalArgumentException("Data size exceeds the byte range: " + text, ex);
+        }
     }
 
     /**
@@ -321,6 +396,15 @@ public class DataSize implements Comparable<DataSize> {
      */
     public long toBytes() {
         return this.bytes;
+    }
+
+    /**
+     * Returns the size in gigabytes (GB).
+     *
+     * @return The size in gigabytes.
+     */
+    public long toGigabytes() {
+        return this.bytes / BYTES_PER_GB;
     }
 
     /**
@@ -342,15 +426,6 @@ public class DataSize implements Comparable<DataSize> {
     }
 
     /**
-     * Returns the size in gigabytes (GB).
-     *
-     * @return The size in gigabytes.
-     */
-    public long toGigabytes() {
-        return this.bytes / BYTES_PER_GB;
-    }
-
-    /**
      * Returns the size in terabytes (TB).
      *
      * @return The size in terabytes.
@@ -360,54 +435,16 @@ public class DataSize implements Comparable<DataSize> {
     }
 
     /**
-     * Compares this {@code DataSize} object with the specified {@code DataSize} object for order.
+     * Determines the {@link DataUnit} from a given suffix. If the suffix is not recognized, the {@code defaultUnit} is
+     * used.
      *
-     * @param other The {@code DataSize} object to be compared.
-     * @return A negative integer, zero, or a positive integer as this object is less than, equal to, or greater than
-     *         the specified object.
+     * @param suffix      The unit suffix string (e.g., "KB", "MB").
+     * @param defaultUnit The default {@link DataUnit} to use if the suffix is empty or unrecognized.
+     * @return The determined {@link DataUnit}.
      */
-    @Override
-    public int compareTo(final DataSize other) {
-        return Long.compare(this.bytes, other.bytes);
-    }
-
-    /**
-     * Returns a string representation of this {@code DataSize} object in bytes. The format is "{@code <bytes>B}".
-     *
-     * @return A string representation of the data size.
-     */
-    @Override
-    public String toString() {
-        return String.format("%dB", this.bytes);
-    }
-
-    /**
-     * Indicates whether some other object is "equal to" this one. Two {@code DataSize} objects are considered equal if
-     * they represent the same number of bytes.
-     *
-     * @param other The reference object with which to compare.
-     * @return {@code true} if this object is the same as the {@code other} argument; {@code false} otherwise.
-     */
-    @Override
-    public boolean equals(final Object other) {
-        if (this == other) {
-            return true;
-        }
-        if (other == null || getClass() != other.getClass()) {
-            return false;
-        }
-        final DataSize otherSize = (DataSize) other;
-        return (this.bytes == otherSize.bytes);
-    }
-
-    /**
-     * Returns a hash code value for the object.
-     *
-     * @return A hash code value for this object.
-     */
-    @Override
-    public int hashCode() {
-        return Long.hashCode(this.bytes);
+    private static DataUnit determineDataUnit(final String suffix, final DataUnit defaultUnit) {
+        final DataUnit defaultUnitToUse = (defaultUnit != null ? defaultUnit : DataUnit.BYTES);
+        return (StringKit.isNotEmpty(suffix) ? DataUnit.fromSuffix(suffix) : defaultUnitToUse);
     }
 
 }

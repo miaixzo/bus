@@ -72,66 +72,76 @@ public class ScimSearchRequestCodec {
     }
 
     /**
-     * Tests one exact standard GET query member name.
+     * Decodes one POST SearchRequest JSON body without reading route or query state.
      *
-     * @param name candidate member name
-     * @return whether the member belongs to the RFC 7644 search query
+     * @param body owned SCIM JSON body closed by this method
+     * @return typed POST SearchRequest
      */
-    private static boolean queryMember(final String name) {
-        return switch (name) {
-            case Scim.Attributes.FILTER, Scim.Attributes.ATTRIBUTES, Scim.Attributes.EXCLUDED_ATTRIBUTES, Scim.Attributes.SORT_BY, Scim.Attributes.SORT_ORDER, Scim.Attributes.START_INDEX, Scim.Attributes.COUNT -> true;
-            default -> false;
-        };
+    public SearchRequest decodeBody(final Body body) {
+        final Body encoded = Assert.notNull(body, "SCIM SearchRequest body must not be null");
+        try (encoded) {
+            final JsonValue.ObjectValue object = ScimResourceCodec.object(encoded, maximumBytes, maximumDepth);
+            SEARCH_VERIFIER.validate(object);
+            final List<String> schemas = ScimResourceCodec.strings(
+                    ScimResourceCodec.required(object.values(), Scim.Attributes.SCHEMAS),
+                    Scim.Attributes.SCHEMAS);
+            final SearchParameters parameters = parameters(
+                    ScimResourceCodec.optionalString(object.values(), Scim.Attributes.FILTER),
+                    paths(object.values().get(Scim.Attributes.ATTRIBUTES), Scim.Attributes.ATTRIBUTES),
+                    paths(
+                            object.values().get(Scim.Attributes.EXCLUDED_ATTRIBUTES),
+                            Scim.Attributes.EXCLUDED_ATTRIBUTES),
+                    ScimResourceCodec.optionalString(object.values(), Scim.Attributes.SORT_BY),
+                    ScimResourceCodec.optionalString(object.values(), Scim.Attributes.SORT_ORDER),
+                    optionalInteger(object.values().get(Scim.Attributes.START_INDEX), Scim.Attributes.START_INDEX, 1),
+                    optionalInteger(object.values().get(Scim.Attributes.COUNT), Scim.Attributes.COUNT, 0));
+            return new SearchRequest(schemas, parameters);
+        }
     }
 
     /**
-     * Splits a comma-separated GET attribute path parameter.
+     * Decodes one GET collection query while keeping the route-derived target external to query parsing.
      *
-     * @param value decoded query value
-     * @param name  parameter name
-     * @return immutable path list
+     * @param url    request URL containing only standard search query parameters
+     * @param target route-resolved collection target
+     * @return typed GET search query
      */
-    private static List<String> paths(final String value, final String name) {
-        if (value == null) {
-            return List.of();
+    public SearchQuery decodeQuery(final Url url, final ResourceTarget target) {
+        final Url source = Assert.notNull(url, "SCIM search URL must not be null");
+        if (source.fragment() != null) {
+            throw new ValidateException("SCIM GET search target must not contain a fragment");
         }
-        final String[] parts = value.split(Symbol.COMMA, -1);
-        final List<String> paths = new ArrayList<>(parts.length);
-        for (String part : parts) {
-            if (part.isBlank()) {
-                throw new ValidateException("SCIM " + name + " contains an empty attribute path");
+        for (String name : source.queryParameterNames()) {
+            if (!queryMember(name) || source.queryParameterValues(name).size() != 1) {
+                throw new ValidateException("SCIM GET search contains an unknown or repeated query parameter");
             }
-            paths.add(part);
         }
-        return List.copyOf(paths);
+        final SearchParameters parameters = parameters(
+                source.queryParameter(Scim.Attributes.FILTER),
+                paths(source.queryParameter(Scim.Attributes.ATTRIBUTES), Scim.Attributes.ATTRIBUTES),
+                paths(source.queryParameter(Scim.Attributes.EXCLUDED_ATTRIBUTES), Scim.Attributes.EXCLUDED_ATTRIBUTES),
+                source.queryParameter(Scim.Attributes.SORT_BY),
+                source.queryParameter(Scim.Attributes.SORT_ORDER),
+                optionalInteger(source.queryParameter(Scim.Attributes.START_INDEX), Scim.Attributes.START_INDEX, 1),
+                optionalInteger(source.queryParameter(Scim.Attributes.COUNT), Scim.Attributes.COUNT, 0));
+        return new SearchQuery(target, parameters);
     }
 
     /**
-     * Reads one optional POST attribute-path array.
+     * Parses one bounded RFC 7644 filter expression.
      *
-     * @param value parsed JSON value
-     * @param name  member name
-     * @return immutable path list
+     * @param value decoded filter text
+     * @return parsed filter or {@code null}
      */
-    private static List<String> paths(final JsonValue value, final String name) {
-        return value == null ? List.of() : ScimResourceCodec.strings(value, name);
-    }
-
-    /**
-     * Resolves an optional standard sort direction.
-     *
-     * @param value exact wire value
-     * @return typed direction or {@code null}
-     */
-    private static SearchParameters.SortOrder sortOrder(final String value) {
+    private Filter filter(final String value) {
         if (value == null) {
             return null;
         }
-        return switch (value) {
-            case "ascending" -> SearchParameters.SortOrder.ASCENDING;
-            case "descending" -> SearchParameters.SortOrder.DESCENDING;
-            default -> throw new ValidateException("SCIM sortOrder must be ascending or descending");
-        };
+        if (value.isBlank() || value.getBytes(Charset.UTF_8).length > maximumBytes) {
+            throw new ValidateException("SCIM filter is blank or exceeds the configured size limit");
+        }
+        final int maximumLength = maximumBytes > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) maximumBytes;
+        return new ScimFilterParser(value, maximumLength, maximumDepth).parse();
     }
 
     /**
@@ -187,62 +197,6 @@ public class ScimSearchRequestCodec {
     }
 
     /**
-     * Decodes one GET collection query while keeping the route-derived target external to query parsing.
-     *
-     * @param url    request URL containing only standard search query parameters
-     * @param target route-resolved collection target
-     * @return typed GET search query
-     */
-    public SearchQuery decodeQuery(final Url url, final ResourceTarget target) {
-        final Url source = Assert.notNull(url, "SCIM search URL must not be null");
-        if (source.fragment() != null) {
-            throw new ValidateException("SCIM GET search target must not contain a fragment");
-        }
-        for (String name : source.queryParameterNames()) {
-            if (!queryMember(name) || source.queryParameterValues(name).size() != 1) {
-                throw new ValidateException("SCIM GET search contains an unknown or repeated query parameter");
-            }
-        }
-        final SearchParameters parameters = parameters(
-                source.queryParameter(Scim.Attributes.FILTER),
-                paths(source.queryParameter(Scim.Attributes.ATTRIBUTES), Scim.Attributes.ATTRIBUTES),
-                paths(source.queryParameter(Scim.Attributes.EXCLUDED_ATTRIBUTES), Scim.Attributes.EXCLUDED_ATTRIBUTES),
-                source.queryParameter(Scim.Attributes.SORT_BY),
-                source.queryParameter(Scim.Attributes.SORT_ORDER),
-                optionalInteger(source.queryParameter(Scim.Attributes.START_INDEX), Scim.Attributes.START_INDEX, 1),
-                optionalInteger(source.queryParameter(Scim.Attributes.COUNT), Scim.Attributes.COUNT, 0));
-        return new SearchQuery(target, parameters);
-    }
-
-    /**
-     * Decodes one POST SearchRequest JSON body without reading route or query state.
-     *
-     * @param body owned SCIM JSON body closed by this method
-     * @return typed POST SearchRequest
-     */
-    public SearchRequest decodeBody(final Body body) {
-        final Body encoded = Assert.notNull(body, "SCIM SearchRequest body must not be null");
-        try (encoded) {
-            final JsonValue.ObjectValue object = ScimResourceCodec.object(encoded, maximumBytes, maximumDepth);
-            SEARCH_VERIFIER.validate(object);
-            final List<String> schemas = ScimResourceCodec.strings(
-                    ScimResourceCodec.required(object.values(), Scim.Attributes.SCHEMAS),
-                    Scim.Attributes.SCHEMAS);
-            final SearchParameters parameters = parameters(
-                    ScimResourceCodec.optionalString(object.values(), Scim.Attributes.FILTER),
-                    paths(object.values().get(Scim.Attributes.ATTRIBUTES), Scim.Attributes.ATTRIBUTES),
-                    paths(
-                            object.values().get(Scim.Attributes.EXCLUDED_ATTRIBUTES),
-                            Scim.Attributes.EXCLUDED_ATTRIBUTES),
-                    ScimResourceCodec.optionalString(object.values(), Scim.Attributes.SORT_BY),
-                    ScimResourceCodec.optionalString(object.values(), Scim.Attributes.SORT_ORDER),
-                    optionalInteger(object.values().get(Scim.Attributes.START_INDEX), Scim.Attributes.START_INDEX, 1),
-                    optionalInteger(object.values().get(Scim.Attributes.COUNT), Scim.Attributes.COUNT, 0));
-            return new SearchRequest(schemas, parameters);
-        }
-    }
-
-    /**
      * Constructs parameters shared by GET and POST representations.
      *
      * @param filterText         optional filter expression
@@ -268,20 +222,66 @@ public class ScimSearchRequestCodec {
     }
 
     /**
-     * Parses one bounded RFC 7644 filter expression.
+     * Splits a comma-separated GET attribute path parameter.
      *
-     * @param value decoded filter text
-     * @return parsed filter or {@code null}
+     * @param value decoded query value
+     * @param name  parameter name
+     * @return immutable path list
      */
-    private Filter filter(final String value) {
+    private static List<String> paths(final String value, final String name) {
+        if (value == null) {
+            return List.of();
+        }
+        final String[] parts = value.split(Symbol.COMMA, -1);
+        final List<String> paths = new ArrayList<>(parts.length);
+        for (String part : parts) {
+            if (part.isBlank()) {
+                throw new ValidateException("SCIM " + name + " contains an empty attribute path");
+            }
+            paths.add(part);
+        }
+        return List.copyOf(paths);
+    }
+
+    /**
+     * Reads one optional POST attribute-path array.
+     *
+     * @param value parsed JSON value
+     * @param name  member name
+     * @return immutable path list
+     */
+    private static List<String> paths(final JsonValue value, final String name) {
+        return value == null ? List.of() : ScimResourceCodec.strings(value, name);
+    }
+
+    /**
+     * Tests one exact standard GET query member name.
+     *
+     * @param name candidate member name
+     * @return whether the member belongs to the RFC 7644 search query
+     */
+    private static boolean queryMember(final String name) {
+        return switch (name) {
+            case Scim.Attributes.FILTER, Scim.Attributes.ATTRIBUTES, Scim.Attributes.EXCLUDED_ATTRIBUTES, Scim.Attributes.SORT_BY, Scim.Attributes.SORT_ORDER, Scim.Attributes.START_INDEX, Scim.Attributes.COUNT -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Resolves an optional standard sort direction.
+     *
+     * @param value exact wire value
+     * @return typed direction or {@code null}
+     */
+    private static SearchParameters.SortOrder sortOrder(final String value) {
         if (value == null) {
             return null;
         }
-        if (value.isBlank() || value.getBytes(Charset.UTF_8).length > maximumBytes) {
-            throw new ValidateException("SCIM filter is blank or exceeds the configured size limit");
-        }
-        final int maximumLength = maximumBytes > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) maximumBytes;
-        return new ScimFilterParser(value, maximumLength, maximumDepth).parse();
+        return switch (value) {
+            case "ascending" -> SearchParameters.SortOrder.ASCENDING;
+            case "descending" -> SearchParameters.SortOrder.DESCENDING;
+            default -> throw new ValidateException("SCIM sortOrder must be ascending or descending");
+        };
     }
 
     /**
@@ -295,7 +295,6 @@ public class ScimSearchRequestCodec {
      * @param sortOrder          optional sort direction
      * @param startIndex         optional one-based start index
      * @param count              optional result count
-     * @author Kimi Liu
      */
     private record SearchDocument(JsonValue schemas, Optional<JsonValue> filter, Optional<JsonValue> attributes,
             Optional<JsonValue> excludedAttributes, Optional<JsonValue> sortBy, Optional<JsonValue> sortOrder,

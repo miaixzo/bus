@@ -70,14 +70,10 @@ public class MethodManager {
     }
 
     /**
-     * Retrieves the limiting strategy and annotation information for a given method name.
-     *
-     * @param name The name of the method to retrieve information for.
-     * @return A {@link Pair} containing the {@link StrategyMode} and the {@link Annotation} associated with the method,
-     *         or {@code null} if no information is found.
+     * Clears all registered method metadata.
      */
-    public static Pair<StrategyMode, Annotation> getAnnoInfo(String name) {
-        return map.get(name);
+    public static void clear() {
+        map.clear();
     }
 
     /**
@@ -91,10 +87,14 @@ public class MethodManager {
     }
 
     /**
-     * Clears all registered method metadata.
+     * Retrieves the limiting strategy and annotation information for a given method name.
+     *
+     * @param name The name of the method to retrieve information for.
+     * @return A {@link Pair} containing the {@link StrategyMode} and the {@link Annotation} associated with the method,
+     *         or {@code null} if no information is found.
      */
-    public static void clear() {
-        map.clear();
+    public static Pair<StrategyMode, Annotation> getAnnoInfo(String name) {
+        return map.get(name);
     }
 
 }

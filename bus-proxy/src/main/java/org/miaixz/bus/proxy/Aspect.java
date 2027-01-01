@@ -30,16 +30,6 @@ import java.lang.reflect.Method;
 public interface Aspect {
 
     /**
-     * The "before" advice, executed before the target method is invoked.
-     *
-     * @param target The target object.
-     * @param method The method being invoked.
-     * @param args   The arguments passed to the method.
-     * @return {@code true} to proceed with the method invocation, {@code false} to block it.
-     */
-    boolean before(Object target, Method method, Object[] args);
-
-    /**
      * The "after" advice, executed after the target method returns successfully.
      * <p>
      * This advice will not be executed if the target method throws an exception and
@@ -65,5 +55,15 @@ public interface Aspect {
      *         rethrown.
      */
     boolean afterException(Object target, Method method, Object[] args, Throwable e);
+
+    /**
+     * The "before" advice, executed before the target method is invoked.
+     *
+     * @param target The target object.
+     * @param method The method being invoked.
+     * @param args   The arguments passed to the method.
+     * @return {@code true} to proceed with the method invocation, {@code false} to block it.
+     */
+    boolean before(Object target, Method method, Object[] args);
 
 }

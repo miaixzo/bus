@@ -13,6 +13,114 @@
       "serializable": true
     },
     {
+      "type": "java.lang.annotation.Annotation",
+      "condition": {
+        "typeReached": "org.miaixz.bus.core.lang.annotation.resolve.AnnotationProxy"
+      },
+      "methods": [
+        {
+          "name": "annotationType",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Boolean",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "getBoolean",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Byte",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "byte"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Character",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "char"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Class",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getComponentType",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Double",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "double"
+          ]
+        }
+      ]
+    },
+    {
       "type": "java.lang.Enum",
       "methods": [
         {
@@ -72,6 +180,104 @@
       "serializable": true
     },
     {
+      "type": "java.lang.Exception",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Float",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "float"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Integer",
+      "condition": {
+        "typeReached": "org.miaixz.bus.core.basic.normal.Errors$Entry"
+      },
+      "serializable": true
+    },
+    {
+      "type": "java.lang.Integer",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.invoke.MethodHandles",
+      "methods": [
+        {
+          "name": "privateLookupIn",
+          "parameterTypes": [
+            "java.lang.Class",
+            "java.lang.invoke.MethodHandles$Lookup"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Long",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Number",
+      "condition": {
+        "typeReached": "org.miaixz.bus.core.basic.normal.Errors$Entry"
+      },
+      "serializable": true
+    },
+    {
       "type": "java.lang.Object",
       "methods": [
         {
@@ -120,41 +326,30 @@
       ]
     },
     {
-      "type": "java.lang.StackTraceElement",
-      "serializable": true
-    },
-    {
-      "type": "java.lang.String",
-      "condition": {
-        "typeReached": "org.miaixz.bus.core.center.map.IntHashMap"
-      },
-      "serializable": true
-    },
-    {
-      "type": "java.lang.Throwable",
-      "serializable": true
-    },
-    {
-      "type": "java.lang.annotation.Annotation",
-      "condition": {
-        "typeReached": "org.miaixz.bus.core.lang.annotation.resolve.AnnotationProxy"
-      },
+      "type": "java.lang.Object",
+      "jniAccessible": true,
       "methods": [
         {
-          "name": "annotationType",
+          "name": "toString",
           "parameterTypes": []
         }
       ]
     },
     {
-      "type": "java.lang.invoke.MethodHandles",
+      "type": "java.lang.reflect.Method",
+      "jniAccessible": true,
       "methods": [
         {
-          "name": "privateLookupIn",
-          "parameterTypes": [
-            "java.lang.Class",
-            "java.lang.invoke.MethodHandles$Lookup"
-          ]
+          "name": "getParameterTypes",
+          "parameterTypes": []
+        },
+        {
+          "name": "getReturnType",
+          "parameterTypes": []
+        },
+        {
+          "name": "isDefault",
+          "parameterTypes": []
         }
       ]
     },
@@ -172,27 +367,236 @@
       ]
     },
     {
-      "type": "java.util.HashMap",
-      "condition": {
-        "typeReached": "org.miaixz.bus.core.center.map.MapWrapper"
-      },
+      "type": "java.lang.RuntimeException",
       "serializable": true
     },
     {
-      "type": "java.util.LinkedHashMap",
-      "condition": {
-        "typeReached": "org.miaixz.bus.core.center.map.MapWrapper"
-      },
-      "serializable": true
-    },
-    {
-      "type": "java.util.Properties",
+      "type": "java.lang.Short",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        },
+        {
+          "name": "value"
+        }
+      ],
       "methods": [
         {
           "name": "<init>",
+          "parameterTypes": [
+            "short"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.StackTraceElement",
+      "serializable": true
+    },
+    {
+      "type": "java.lang.StackTraceElement[]",
+      "serializable": true
+    },
+    {
+      "type": "java.lang.String",
+      "condition": {
+        "typeReached": "org.miaixz.bus.core.basic.normal.Errors$Entry"
+      },
+      "serializable": true
+    },
+    {
+      "type": "java.lang.String",
+      "condition": {
+        "typeReached": "org.miaixz.bus.core.center.map.IntHashMap"
+      },
+      "serializable": true
+    },
+    {
+      "type": "java.lang.String",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "byte[]"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "byte[]",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "getBytes",
+          "parameterTypes": []
+        },
+        {
+          "name": "getBytes",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "toCharArray",
           "parameterTypes": []
         }
       ]
+    },
+    {
+      "type": "java.lang.System",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getProperty",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Throwable",
+      "serializable": true
+    },
+    {
+      "type": "java.lang.UnsatisfiedLinkError",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Void",
+      "jniAccessible": true,
+      "fields": [
+        {
+          "name": "TYPE"
+        }
+      ]
+    },
+    {
+      "type": "java.nio.Buffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "position",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.ByteBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.CharBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.DoubleBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.FloatBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.IntBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.LongBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.nio.ShortBuffer",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "array",
+          "parameterTypes": []
+        },
+        {
+          "name": "arrayOffset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.util.Collections$EmptyList",
+      "serializable": true
+    },
+    {
+      "type": "java.util.CollSer",
+      "serializable": true
     },
     {
       "type": "java.util.concurrent.locks.AbstractOwnableSynchronizer",
@@ -251,76 +655,33 @@
       "serializable": true
     },
     {
-      "type": "org.miaixz.bus.core.Binder",
-      "fields": [
-        {
-          "name": "source"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String",
-            "java.lang.String",
-            "boolean"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String",
-            "java.lang.String",
-            "java.lang.String",
-            "boolean"
-          ]
-        }
-      ]
+      "type": "java.util.HashMap",
+      "condition": {
+        "typeReached": "org.miaixz.bus.core.center.map.MapWrapper"
+      },
+      "serializable": true
     },
     {
-      "type": "org.miaixz.bus.core.Context",
+      "type": "java.util.ImmutableCollections$Map1",
+      "serializable": true
+    },
+    {
+      "type": "java.util.ImmutableCollections$MapN",
+      "serializable": true
+    },
+    {
+      "type": "java.util.LinkedHashMap",
+      "condition": {
+        "typeReached": "org.miaixz.bus.core.center.map.MapWrapper"
+      },
+      "serializable": true
+    },
+    {
+      "type": "java.util.Properties",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Properties"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.Lifecycle$State",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.Version",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
         }
       ]
     },
@@ -460,16 +821,16 @@
           "name": "x_duty_id"
         },
         {
-          "name": "x_space_id"
-        },
-        {
-          "name": "x_space_name"
-        },
-        {
           "name": "x_raw_data"
         },
         {
           "name": "x_role_id"
+        },
+        {
+          "name": "x_space_id"
+        },
+        {
+          "name": "x_space_name"
         },
         {
           "name": "x_tenant_id"
@@ -528,19 +889,19 @@
           "parameterTypes": []
         },
         {
-          "name": "getX_space_id",
-          "parameterTypes": []
-        },
-        {
-          "name": "getX_space_name",
-          "parameterTypes": []
-        },
-        {
           "name": "getX_raw_data",
           "parameterTypes": []
         },
         {
           "name": "getX_role_id",
+          "parameterTypes": []
+        },
+        {
+          "name": "getX_space_id",
+          "parameterTypes": []
+        },
+        {
+          "name": "getX_space_name",
           "parameterTypes": []
         },
         {
@@ -600,18 +961,6 @@
           ]
         },
         {
-          "name": "setX_space_id",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setX_space_name",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
           "name": "setX_raw_data",
           "parameterTypes": [
             "java.lang.String"
@@ -619,6 +968,18 @@
         },
         {
           "name": "setX_role_id",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setX_space_id",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "setX_space_name",
           "parameterTypes": [
             "java.lang.String"
           ]
@@ -774,10 +1135,10 @@
       "type": "org.miaixz.bus.core.basic.entity.Message",
       "fields": [
         {
-          "name": "data"
+          "name": "code"
         },
         {
-          "name": "code"
+          "name": "data"
         },
         {
           "name": "desc"
@@ -815,11 +1176,11 @@
           ]
         },
         {
-          "name": "getData",
+          "name": "getCode",
           "parameterTypes": []
         },
         {
-          "name": "getCode",
+          "name": "getData",
           "parameterTypes": []
         },
         {
@@ -827,15 +1188,15 @@
           "parameterTypes": []
         },
         {
-          "name": "setData",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
           "name": "setCode",
           "parameterTypes": [
             "java.lang.String"
+          ]
+        },
+        {
+          "name": "setData",
+          "parameterTypes": [
+            "java.lang.Object"
           ]
         },
         {
@@ -868,13 +1229,11 @@
           "parameterTypes": []
         },
         {
-          "name": "code",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
+          "name": "build",
+          "parameterTypes": []
         },
         {
-          "name": "desc",
+          "name": "code",
           "parameterTypes": [
             "java.lang.String"
           ]
@@ -886,8 +1245,10 @@
           ]
         },
         {
-          "name": "build",
-          "parameterTypes": []
+          "name": "desc",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
         },
         {
           "name": "self",
@@ -899,15 +1260,98 @@
           "name": "code"
         },
         {
-          "name": "desc"
+          "name": "data"
         },
         {
-          "name": "data"
+          "name": "desc"
         }
       ]
     },
     {
       "type": "org.miaixz.bus.core.basic.entity.Message$MessageBuilderImpl",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "build",
+          "parameterTypes": []
+        },
+        {
+          "name": "self",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.basic.entity.Option",
+      "fields": [
+        {
+          "name": "name"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.basic.entity.Option$OptionBuilder"
+          ]
+        },
+        {
+          "name": "builder",
+          "parameterTypes": []
+        },
+        {
+          "name": "getName",
+          "parameterTypes": []
+        },
+        {
+          "name": "setName",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.basic.entity.Option$OptionBuilder",
+      "fields": [
+        {
+          "name": "name"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "build",
+          "parameterTypes": []
+        },
+        {
+          "name": "name",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "self",
+          "parameterTypes": []
+        },
+        {
+          "name": "toString",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.basic.entity.Option$OptionBuilderImpl",
       "methods": [
         {
           "name": "<init>",
@@ -1464,6 +1908,7 @@
     },
     {
       "type": "org.miaixz.bus.core.basic.normal.Errors$Entry",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -1473,6 +1918,10 @@
           ]
         }
       ]
+    },
+    {
+      "type": "org.miaixz.bus.core.basic.normal.Errors$Type",
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.basic.spring.Controller",
@@ -1491,28 +1940,6 @@
           "parameterTypes": [
             "java.lang.String",
             "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.bean.DynaBean",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.bean.NullWrapper",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Class"
           ]
         }
       ]
@@ -1618,20 +2045,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.bean.copier.ValueToBeanCopier",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.bean.copier.ValueProvider",
-            "java.lang.Object",
-            "java.lang.reflect.Type",
-            "org.miaixz.bus.core.bean.copier.CopyOptions"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.bean.copier.provider.BeanValueProvider",
       "methods": [
         {
@@ -1668,6 +2081,20 @@
           "name": "<init>",
           "parameterTypes": [
             "java.util.Map"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.bean.copier.ValueToBeanCopier",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.bean.copier.ValueProvider",
+            "java.lang.Object",
+            "java.lang.reflect.Type",
+            "org.miaixz.bus.core.bean.copier.CopyOptions"
           ]
         }
       ]
@@ -1763,6 +2190,28 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.bean.DynaBean",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.bean.NullWrapper",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.bean.path.BeanPath",
       "methods": [
         {
@@ -1835,6 +2284,42 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.Binder",
+      "fields": [
+        {
+          "name": "source"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "java.lang.String",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.builder.GenericBuilder",
       "methods": [
         {
@@ -1846,34 +2331,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.cache.GlobalPruneTimer",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.cache.SimpleCache",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Map"
-          ]
-        }
-      ],
-      "serializable": true
-    },
-    {
       "type": "org.miaixz.bus.core.cache.file.AbstractFileCache",
       "methods": [
         {
@@ -1883,8 +2340,15 @@
             "int",
             "long"
           ]
+        },
+        {
+          "name": "writeObject",
+          "parameterTypes": [
+            "java.io.ObjectOutputStream"
+          ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.file.LFUFileCache",
@@ -1910,7 +2374,12 @@
             "long"
           ]
         }
-      ]
+      ],
+      "serializable": true
+    },
+    {
+      "type": "org.miaixz.bus.core.cache.file.LFUFileCache$1",
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.file.LRUFileCache",
@@ -1936,6 +2405,23 @@
             "long"
           ]
         }
+      ],
+      "serializable": true
+    },
+    {
+      "type": "org.miaixz.bus.core.cache.file.LRUFileCache$1",
+      "serializable": true
+    },
+    {
+      "type": "org.miaixz.bus.core.cache.GlobalPruneTimer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
       ]
     },
     {
@@ -1944,8 +2430,15 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "readObject",
+          "parameterTypes": [
+            "java.io.ObjectInputStream"
+          ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.CacheObject",
@@ -1958,7 +2451,8 @@
             "long"
           ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.CacheObjectIterator",
@@ -2016,7 +2510,18 @@
             "long"
           ]
         }
-      ]
+      ],
+      "serializable": true
+    },
+    {
+      "type": "org.miaixz.bus.core.cache.provider.LockedCache",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.LRUCache",
@@ -2034,16 +2539,26 @@
             "long"
           ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
-      "type": "org.miaixz.bus.core.cache.provider.LockedCache",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
+      "type": {
+        "lambda": {
+          "declaringClass": "org.miaixz.bus.core.cache.provider.LRUCache",
+          "declaringMethod": {
+            "name": "<init>",
+            "parameterTypes": [
+              "int",
+              "long"
+            ]
+          },
+          "interfaces": [
+            "org.miaixz.bus.core.center.function.ConsumerX"
+          ]
         }
-      ]
+      },
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.NoCache",
@@ -2101,7 +2616,8 @@
             "java.util.Map"
           ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.TimedReentrantCache",
@@ -2119,7 +2635,8 @@
             "java.util.Map"
           ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.cache.provider.WeakCache",
@@ -2129,6 +2646,51 @@
           "parameterTypes": [
             "long"
           ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.cache.SimpleCache",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map"
+          ]
+        }
+      ],
+      "serializable": true
+    },
+    {
+      "type": "org.miaixz.bus.core.center.array.ArrayValidator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.array.ArrayWrapper",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.array.PrimitiveArray",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
         }
       ]
     },
@@ -2154,59 +2716,6 @@
     },
     {
       "type": "org.miaixz.bus.core.center.CollectionValidator",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.TransCollection",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Collection",
-            "java.util.function.Function"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.TransSpliterator",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Spliterator",
-            "java.util.function.Function"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.array.ArrayValidator",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.array.ArrayWrapper",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.array.PrimitiveArray",
       "methods": [
         {
           "name": "<init>",
@@ -2268,6 +2777,15 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.center.date.builder.DateBuilder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.center.date.Calculate",
       "methods": [
         {
@@ -2282,6 +2800,12 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "getTimeInDays",
+          "parameterTypes": [
+            "java.util.Calendar"
+          ]
         }
       ]
     },
@@ -2309,315 +2833,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.center.date.DateTime",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.CharSequence"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.CharSequence",
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.CharSequence",
-            "java.text.DateFormat"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.CharSequence",
-            "java.time.format.DateTimeFormatter"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.CharSequence",
-            "org.miaixz.bus.core.center.date.format.parser.PositionDateParser"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.CharSequence",
-            "org.miaixz.bus.core.center.date.format.parser.PositionDateParser",
-            "boolean"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.time.Instant"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.time.Instant",
-            "java.time.ZoneId"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.time.temporal.TemporalAccessor"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.time.ZonedDateTime"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Calendar"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Date"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Date",
-            "java.util.TimeZone"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.TimeZone"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "long"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "long",
-            "java.util.TimeZone"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.Formatter",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.Galaxy",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.Holiday",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "int",
-            "int",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.Modifier",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.Modify",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.Month",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.NonClock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "long"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.NonClock$InstanceHolder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.Quarter",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.Resolver",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.StopWatch",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "boolean"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.StopWatch$TaskInfo",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "long"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.Various",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.Week",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.Zodiac",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "long",
-            "java.lang.String",
-            "java.time.MonthDay",
-            "java.time.MonthDay"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.builder.DateBuilder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.center.date.culture.Animal",
       "methods": [
         {
@@ -2636,387 +2851,6 @@
     },
     {
       "type": "org.miaixz.bus.core.center.date.culture.Beast",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Direction",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Duty",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Element",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String[]",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.God",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.HiddenStems",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.JulianDay",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "double"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Land",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Loops",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Luck",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Opposite",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Phase",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "int",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Phase$PhaseDay",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.center.date.culture.Phase",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Replenish",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.center.date.culture.Tradition",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Samsara",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String[]",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Sixty",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Sound",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Taboo",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Ten",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Terrain",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Tradition",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Twenty",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Vesta",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Week",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Winds",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.date.culture.Zodiac",
       "methods": [
         {
           "name": "<init>",
@@ -3081,6 +2915,23 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.center.date.culture.Direction",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.center.date.culture.dog.Dog",
       "methods": [
         {
@@ -3105,6 +2956,23 @@
           "parameterTypes": [
             "org.miaixz.bus.core.center.date.culture.dog.Dog",
             "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Duty",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
           ]
         }
       ]
@@ -3249,6 +3117,24 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.center.date.culture.Element",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String[]",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.center.date.culture.festival.AbstractFestival",
       "methods": [
         {
@@ -3350,6 +3236,37 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.center.date.culture.God",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.HiddenStems",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.center.date.culture.hijri.HijriDay",
       "methods": [
         {
@@ -3381,6 +3298,60 @@
           "name": "<init>",
           "parameterTypes": [
             "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.JulianDay",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "double"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Land",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Loops",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Luck",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
           ]
         }
       ]
@@ -3556,6 +3527,20 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.center.date.culture.Opposite",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.center.date.culture.parts.AbstractDay",
       "methods": [
         {
@@ -3715,6 +3700,39 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.center.date.culture.Phase",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Phase$PhaseDay",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.date.culture.Phase",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.center.date.culture.plumrain.PlumRain",
       "methods": [
         {
@@ -3806,6 +3824,47 @@
     },
     {
       "type": "org.miaixz.bus.core.center.date.culture.ren.MinorRen",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Replenish",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.date.culture.Tradition",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Samsara",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String[]",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Sixty",
       "methods": [
         {
           "name": "<init>",
@@ -4119,6 +4178,23 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.center.date.culture.Sound",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.center.date.culture.star.nine.Dipper",
       "methods": [
         {
@@ -4250,6 +4326,259 @@
           "name": "<init>",
           "parameterTypes": [
             "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Taboo",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Ten",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Terrain",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Tradition",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Twenty",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Vesta",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Week",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Winds",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.culture.Zodiac",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.DateTime",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.CharSequence",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.CharSequence",
+            "java.text.DateFormat"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.CharSequence",
+            "java.time.format.DateTimeFormatter"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.CharSequence",
+            "org.miaixz.bus.core.center.date.format.parser.PositionDateParser"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.CharSequence",
+            "org.miaixz.bus.core.center.date.format.parser.PositionDateParser",
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.time.Instant"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.time.Instant",
+            "java.time.ZoneId"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.time.temporal.TemporalAccessor"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.time.ZonedDateTime"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Calendar"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Date"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Date",
+            "java.util.TimeZone"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.TimeZone"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "java.util.TimeZone"
           ]
         }
       ]
@@ -4683,6 +5012,92 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.center.date.Formatter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.Galaxy",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.Holiday",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int",
+            "int",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.Modifier",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.Modify",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.Month",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.NonClock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.NonClock$InstanceHolder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.center.date.printer.DefaultDatePrinter",
       "methods": [
         {
@@ -4713,6 +5128,111 @@
             "java.lang.String",
             "java.util.TimeZone",
             "java.util.Locale"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.Quarter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.Resolver",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.StopWatch",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.StopWatch$TaskInfo",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.Various",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.Week",
+      "fields": [
+        {
+          "name": "name"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.date.Zodiac",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "long",
+            "java.lang.String",
+            "java.time.MonthDay",
+            "java.time.MonthDay"
           ]
         }
       ]
@@ -4890,6 +5410,54 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "name": "hasEmpty",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
+        },
+        {
+          "name": "hasEmpty",
+          "parameterTypes": [
+            "java.util.Iterator"
+          ]
+        },
+        {
+          "name": "hasBlank",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
+        },
+        {
+          "name": "hasBlank",
+          "parameterTypes": [
+            "java.util.Iterator"
+          ]
+        },
+        {
+          "name": "isAllEmpty",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
+        },
+        {
+          "name": "isAllEmpty",
+          "parameterTypes": [
+            "java.util.Iterator"
+          ]
+        },
+        {
+          "name": "isAllBlank",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
+        },
+        {
+          "name": "isAllBlank",
+          "parameterTypes": [
+            "java.util.Iterator"
+          ]
         }
       ]
     },
@@ -5201,335 +5769,6 @@
           "name": "<init>",
           "parameterTypes": [
             "java.util.Map"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.CustomKeyMap",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Map"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.Dictionary",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "boolean"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "boolean"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "float"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "float",
-            "boolean"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Map"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.FixedLinkedHashMap",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.FunctionKeyMap",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Map",
-            "org.miaixz.bus.core.center.function.FunctionX"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.FunctionMap",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Map",
-            "org.miaixz.bus.core.center.function.FunctionX",
-            "org.miaixz.bus.core.center.function.FunctionX"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.center.function.SupplierX",
-            "org.miaixz.bus.core.center.function.FunctionX",
-            "org.miaixz.bus.core.center.function.FunctionX"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.IntHashMap",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        }
-      ],
-      "serializable": true
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.LinkedForestMap",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "boolean"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.LinkedForestMap$EntryNodeWrapper",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.center.map.TreeEntry"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.LinkedForestMap$TreeEntryNode",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.center.map.LinkedForestMap$TreeEntryNode",
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.center.map.LinkedForestMap$TreeEntryNode",
-            "java.lang.Object",
-            "java.lang.Object"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.MapBuilder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Map"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.MapGets",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.MapJoiner",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.text.StringJoiner",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.MapProxy",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Map"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.MapValidator",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.MapWrapper",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.function.Supplier"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Map"
-          ]
-        }
-      ],
-      "serializable": true
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.TableMap",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object[]",
-            "java.lang.Object[]"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.TolerantMap",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "float",
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Map",
-            "java.lang.Object"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.TransMap",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.Map"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.center.function.SupplierX"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.center.map.TripletTable",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.List"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.List",
-            "java.util.List",
-            "java.util.List"
           ]
         }
       ]
@@ -5869,6 +6108,239 @@
       "serializable": true
     },
     {
+      "type": "org.miaixz.bus.core.center.map.CustomKeyMap",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.Dictionary",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "float"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "float",
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.FixedLinkedHashMap",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ],
+      "serializable": true
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.FunctionKeyMap",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map",
+            "org.miaixz.bus.core.center.function.FunctionX"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.FunctionMap",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map",
+            "org.miaixz.bus.core.center.function.FunctionX",
+            "org.miaixz.bus.core.center.function.FunctionX"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.function.SupplierX",
+            "org.miaixz.bus.core.center.function.FunctionX",
+            "org.miaixz.bus.core.center.function.FunctionX"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.IntHashMap",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ],
+      "serializable": true
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.LinkedForestMap",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.LinkedForestMap$EntryNodeWrapper",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.map.TreeEntry"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.LinkedForestMap$TreeEntryNode",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.map.LinkedForestMap$TreeEntryNode",
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.map.LinkedForestMap$TreeEntryNode",
+            "java.lang.Object",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.MapBuilder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.MapGets",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.MapJoiner",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.text.StringJoiner",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.MapProxy",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.MapValidator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.MapWrapper",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.function.SupplierX"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map"
+          ]
+        }
+      ],
+      "serializable": true
+    },
+    {
       "type": "org.miaixz.bus.core.center.map.multiple.AbstractCollValueMap",
       "methods": [
         {
@@ -6180,6 +6652,103 @@
       "serializable": true
     },
     {
+      "type": "org.miaixz.bus.core.center.map.TableMap",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Object[]",
+            "java.lang.Object[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.TolerantMap",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "float",
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Object"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.TransMap",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Map"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.function.SupplierX"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.center.map.TripletTable",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.List",
+            "java.util.List",
+            "java.util.List"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.center.object.ObjectValidator",
       "methods": [
         {
@@ -6463,6 +7032,10 @@
             "org.miaixz.bus.core.center.map.MapBuilder",
             "org.miaixz.bus.core.center.function.FunctionX"
           ]
+        },
+        {
+          "name": "clone",
+          "parameterTypes": []
         }
       ]
     },
@@ -6505,19 +7078,19 @@
         {
           "name": "<init>",
           "parameterTypes": [
-            "java.util.function.Supplier",
-            "java.util.function.BiConsumer",
-            "java.util.function.BinaryOperator",
-            "java.util.function.Function",
+            "org.miaixz.bus.core.center.function.SupplierX",
+            "org.miaixz.bus.core.center.function.BiConsumerX",
+            "org.miaixz.bus.core.center.function.BinaryOperatorX",
+            "org.miaixz.bus.core.center.function.FunctionX",
             "java.util.Set"
           ]
         },
         {
           "name": "<init>",
           "parameterTypes": [
-            "java.util.function.Supplier",
-            "java.util.function.BiConsumer",
-            "java.util.function.BinaryOperator",
+            "org.miaixz.bus.core.center.function.SupplierX",
+            "org.miaixz.bus.core.center.function.BiConsumerX",
+            "org.miaixz.bus.core.center.function.BinaryOperatorX",
             "java.util.Set"
           ]
         }
@@ -6530,7 +7103,7 @@
           "name": "<init>",
           "parameterTypes": [
             "java.util.Spliterator",
-            "java.util.function.Predicate"
+            "org.miaixz.bus.core.center.function.PredicateX"
           ]
         }
       ]
@@ -6542,8 +7115,8 @@
           "name": "<init>",
           "parameterTypes": [
             "java.lang.Object",
-            "java.util.function.Predicate",
-            "java.util.function.UnaryOperator"
+            "org.miaixz.bus.core.center.function.PredicateX",
+            "org.miaixz.bus.core.center.function.UnaryOperatorX"
           ]
         }
       ]
@@ -6555,112 +7128,32 @@
           "name": "<init>",
           "parameterTypes": [
             "java.util.Spliterator",
-            "java.util.function.Predicate"
+            "org.miaixz.bus.core.center.function.PredicateX"
           ]
         }
       ]
     },
     {
-      "type": "org.miaixz.bus.core.codec.Caesar",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.codec.Hashids",
+      "type": "org.miaixz.bus.core.center.TransCollection",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "char[]",
-            "char[]",
-            "int"
+            "java.util.Collection",
+            "org.miaixz.bus.core.center.function.FunctionX"
           ]
         }
       ]
     },
     {
-      "type": "org.miaixz.bus.core.codec.Luhn",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.codec.Morse",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "char",
-            "char",
-            "char"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.codec.No128",
+      "type": "org.miaixz.bus.core.center.TransSpliterator",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "long",
-            "long"
+            "java.util.Spliterator",
+            "org.miaixz.bus.core.center.function.FunctionX"
           ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.codec.PercentCodec",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.BitSet"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.codec.PercentCodec$Builder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.codec.PercentCodec"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.codec.PunyCode",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.codec.RotateN",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
         }
       ]
     },
@@ -6756,24 +7249,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.codec.binary.Hex",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.codec.binary.Z85",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.codec.binary.decoder.Base32Decoder",
       "methods": [
         {
@@ -6850,6 +7325,15 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.codec.binary.Hex",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.codec.binary.provider.Base16Provider",
       "methods": [
         {
@@ -6880,6 +7364,24 @@
     },
     {
       "type": "org.miaixz.bus.core.codec.binary.provider.Base62Provider",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.binary.Z85",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.Caesar",
       "methods": [
         {
           "name": "<init>",
@@ -6926,31 +7428,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.codec.hash.MurmurHash",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.codec.hash.Simhash",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.codec.hash.metro.AbstractMetroHash",
       "methods": [
         {
@@ -6980,6 +7457,126 @@
           "parameterTypes": [
             "long"
           ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.hash.MurmurHash",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.hash.Simhash",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.Hashids",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "char[]",
+            "char[]",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.Luhn",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.Morse",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "char",
+            "char",
+            "char"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.No128",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.PercentCodec",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.BitSet"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.PercentCodec$Builder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.codec.PercentCodec"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.PunyCode",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.codec.RotateN",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
         }
       ]
     },
@@ -7197,6 +7794,7 @@
     },
     {
       "type": "org.miaixz.bus.core.compare.PropertyCompare",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -7218,6 +7816,28 @@
             "boolean",
             "boolean"
           ]
+        },
+        {
+          "name": "writeReplace",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.compare.PropertyCompare$SerializedForm",
+      "serializable": true,
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "boolean",
+            "boolean"
+          ]
+        },
+        {
+          "name": "readResolve",
+          "parameterTypes": []
         }
       ]
     },
@@ -7232,6 +7852,21 @@
           "name": "<init>",
           "parameterTypes": [
             "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.Context",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.Properties"
           ]
         }
       ]
@@ -7643,6 +8278,24 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.convert.stringer.BlobStringer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.convert.stringer.ClobStringer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.convert.TemporalAccessorConverter",
       "methods": [
         {
@@ -7732,24 +8385,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.convert.stringer.BlobStringer",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.convert.stringer.ClobStringer",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.data.CIN",
       "methods": [
         {
@@ -7798,59 +8433,6 @@
         {
           "name": "<init>",
           "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.data.Masking",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.data.Strength",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.data.Strength$CHAR_TYPE",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.data.Strength$PASSWD_LEVEL",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.data.VIN",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
         }
       ]
     },
@@ -7974,6 +8556,33 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.data.Masking",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "macAddress",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
+        },
+        {
+          "name": "passport",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
+        },
+        {
+          "name": "creditCode",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.data.masking.MaskingManager",
       "methods": [
         {
@@ -7987,6 +8596,24 @@
           "parameterTypes": [
             "java.util.Map",
             "char"
+          ]
+        },
+        {
+          "name": "macAddress",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
+        },
+        {
+          "name": "passport",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
+        },
+        {
+          "name": "creditCode",
+          "parameterTypes": [
+            "java.lang.CharSequence"
           ]
         }
       ]
@@ -8044,6 +8671,50 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.data.Strength",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.data.Strength$CHAR_TYPE",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.data.Strength$PASSWD_LEVEL",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.data.VIN",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.instance.InstanceFactory",
       "methods": [
         {
@@ -8091,6 +8762,37 @@
           ]
         }
       ]
+    },
+    {
+      "type": "org.miaixz.bus.core.io.buffer.Buffer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.io.buffer.Buffer$UnsafeCursor",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.io.buffer.ByteBuffer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.io.buffer.Buffer",
+            "int"
+          ]
+        }
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.io.ByteOrderMark",
@@ -8150,106 +8852,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.io.FastCharArrayReader",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "char[]"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "char[]",
-            "int",
-            "int"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.CharSequence"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.io.FastStringWriter",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.io.LineReader",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.io.InputStream",
-            "java.nio.charset.Charset"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.io.Reader"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.io.ReaderWrapper",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.io.Reader"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.io.buffer.Buffer",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.io.buffer.Buffer$UnsafeCursor",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.io.buffer.ByteBuffer",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.io.buffer.Buffer",
-            "int"
-          ]
-        }
-      ],
-      "serializable": true
-    },
-    {
       "type": "org.miaixz.bus.core.io.check.CRC16",
       "methods": [
         {
@@ -8260,18 +8862,6 @@
           "name": "<init>",
           "parameterTypes": [
             "org.miaixz.bus.core.io.check.crc16.CRC16Checksum"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.io.check.CRC8",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "short"
           ]
         }
       ]
@@ -8372,6 +8962,18 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.io.check.CRC8",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "short"
+          ]
         }
       ]
     },
@@ -8665,6 +9267,46 @@
             "int",
             "long",
             "org.miaixz.bus.core.io.TransferObserver"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.io.FastCharArrayReader",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "char[]"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "char[]",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.io.FastStringWriter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
           ]
         }
       ]
@@ -9021,6 +9663,35 @@
             "java.nio.file.Path",
             "java.nio.file.Path",
             "java.nio.file.CopyOption[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.io.LineReader",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.io.InputStream",
+            "java.nio.charset.Charset"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.io.Reader"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.io.ReaderWrapper",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.io.Reader"
           ]
         }
       ]
@@ -9727,6 +10398,24 @@
             "java.lang.String",
             "org.miaixz.bus.core.io.unit.DataSize"
           ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ],
+      "fields": [
+        {
+          "name": "PETABYTES"
+        },
+        {
+          "name": "EXABYTES"
         }
       ]
     },
@@ -9748,6 +10437,17 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.io.watch.WatcherChain",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.io.watch.Watcher[]"
+          ]
         }
       ]
     },
@@ -9796,17 +10496,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.io.watch.WatcherChain",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.io.watch.Watcher[]"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.lang.Algorithm",
       "methods": [
         {
@@ -9845,581 +10534,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.lang.Assert",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.Charset",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.Console",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.Console$Table",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Action",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Align",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Append",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Balance",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Compare",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Format",
-      "fields": [
-        {
-          "name": "TEXT"
-        },
-        {
-          "name": "JSON"
-        },
-        {
-          "name": "YAML"
-        },
-        {
-          "name": "PROPERTIES"
-        },
-        {
-          "name": "$VALUES"
-        }
-      ],
-      "methods": [
-        {
-          "name": "values",
-          "parameterTypes": []
-        },
-        {
-          "name": "valueOf",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "$values",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Gradient",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Masking",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Mode",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Modifier",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Naming",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "long",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Params",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Phase",
-      "fields": [
-        {
-          "name": "DRAFT"
-        },
-        {
-          "name": "ACTIVE"
-        },
-        {
-          "name": "DEPRECATED"
-        },
-        {
-          "name": "DISABLED"
-        },
-        {
-          "name": "key"
-        },
-        {
-          "name": "$VALUES"
-        }
-      ],
-      "methods": [
-        {
-          "name": "values",
-          "parameterTypes": []
-        },
-        {
-          "name": "valueOf",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "key",
-          "parameterTypes": []
-        },
-        {
-          "name": "matches",
-          "parameterTypes": [
-            "java.lang.Integer"
-          ]
-        },
-        {
-          "name": "fromKey",
-          "parameterTypes": [
-            "java.lang.Integer"
-          ]
-        },
-        {
-          "name": "$values",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Probe",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Sort",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Switch",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Thumb",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Track",
-      "fields": [
-        {
-          "name": "STABLE"
-        },
-        {
-          "name": "BETA"
-        },
-        {
-          "name": "CANARY"
-        },
-        {
-          "name": "key"
-        },
-        {
-          "name": "$VALUES"
-        }
-      ],
-      "methods": [
-        {
-          "name": "values",
-          "parameterTypes": []
-        },
-        {
-          "name": "valueOf",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "normalize",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "key",
-          "parameterTypes": []
-        },
-        {
-          "name": "$values",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Type",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Variant",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Visibility",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.EnumValue$Zoom",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.Fields",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.Gender",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "int",
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.I18n",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.Keys",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.Normal",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "parameterTypes": [
-            "java.net.URL"
-          ],
-          "name": "isFileURL"
-        },
-        {
-          "parameterTypes": [
-            "java.net.URL"
-          ],
-          "name": "isVfsURL"
-        },
-        {
-          "parameterTypes": [
-            "java.net.URL"
-          ],
-          "name": "isFileOrVfsURL"
-        },
-        {
-          "parameterTypes": [
-            "java.net.URL"
-          ],
-          "name": "isJarURL"
-        },
-        {
-          "parameterTypes": [
-            "java.net.URL"
-          ],
-          "name": "isJarFileURL"
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.Optional",
-      "fields": [
-        {
-          "name": "value"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.Regex",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.Symbol",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.Validator",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.ZoneId",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.lang.annotation.AfterCommit"
     },
     {
@@ -10451,109 +10565,6 @@
             "java.lang.String",
             "int"
           ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.annotation.Transactional",
-      "methods": [
-        {
-          "name": "transactionManager",
-          "parameterTypes": []
-        },
-        {
-          "name": "propagation",
-          "parameterTypes": []
-        },
-        {
-          "name": "isolation",
-          "parameterTypes": []
-        },
-        {
-          "name": "rollbackFor",
-          "parameterTypes": []
-        },
-        {
-          "name": "noRollbackFor",
-          "parameterTypes": []
-        },
-        {
-          "name": "timeout",
-          "parameterTypes": []
-        },
-        {
-          "name": "readOnly",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.annotation.Transactional$Isolation",
-      "methods": [
-        {
-          "name": "values",
-          "parameterTypes": []
-        },
-        {
-          "name": "valueOf",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ],
-      "fields": [
-        {
-          "name": "DEFAULT"
-        },
-        {
-          "name": "READ_UNCOMMITTED"
-        },
-        {
-          "name": "READ_COMMITTED"
-        },
-        {
-          "name": "REPEATABLE_READ"
-        },
-        {
-          "name": "SERIALIZABLE"
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.annotation.Transactional$Propagation",
-      "methods": [
-        {
-          "name": "values",
-          "parameterTypes": []
-        },
-        {
-          "name": "valueOf",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ],
-      "fields": [
-        {
-          "name": "REQUIRED"
-        },
-        {
-          "name": "SUPPORTS"
-        },
-        {
-          "name": "MANDATORY"
-        },
-        {
-          "name": "REQUIRES_NEW"
-        },
-        {
-          "name": "NOT_SUPPORTED"
-        },
-        {
-          "name": "NEVER"
-        },
-        {
-          "name": "NESTED"
         }
       ]
     },
@@ -10616,90 +10627,6 @@
           "name": "<init>",
           "parameterTypes": [
             "java.lang.annotation.Annotation"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.annotation.resolve.GenericAnnotationMapping",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.annotation.Annotation",
-            "boolean"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.annotation.resolve.RepeatableAnnotationCollector$AbstractCollector",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.annotation.resolve.RepeatableAnnotationCollector$Condition",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.center.function.BiPredicateX"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.annotation.resolve.RepeatableAnnotationCollector$Full",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.annotation.resolve.RepeatableAnnotationCollector$None",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.annotation.resolve.RepeatableAnnotationCollector$Standard",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.annotation.resolve.ResolvedAnnotationMapping",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.lang.annotation.resolve.ResolvedAnnotationMapping",
-            "java.lang.annotation.Annotation",
-            "boolean"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.annotation.resolve.ResolvedAnnotationMapping$AliasSet",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.lang.annotation.resolve.ResolvedAnnotationMapping",
-            "int[]"
           ]
         }
       ]
@@ -10833,6 +10760,18 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.lang.annotation.resolve.GenericAnnotationMapping",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.annotation.Annotation",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.lang.annotation.resolve.processor.AbstractLinkAnnotationPostProcessor",
       "methods": [
         {
@@ -10865,6 +10804,78 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.annotation.resolve.RepeatableAnnotationCollector$AbstractCollector",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.annotation.resolve.RepeatableAnnotationCollector$Condition",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.center.function.BiPredicateX"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.annotation.resolve.RepeatableAnnotationCollector$Full",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.annotation.resolve.RepeatableAnnotationCollector$None",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.annotation.resolve.RepeatableAnnotationCollector$Standard",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.annotation.resolve.ResolvedAnnotationMapping",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.lang.annotation.resolve.ResolvedAnnotationMapping",
+            "java.lang.annotation.Annotation",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.annotation.resolve.ResolvedAnnotationMapping$AliasSet",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.lang.annotation.resolve.ResolvedAnnotationMapping",
+            "int[]"
+          ]
         }
       ]
     },
@@ -11188,6 +11199,109 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.lang.annotation.Transactional",
+      "methods": [
+        {
+          "name": "isolation",
+          "parameterTypes": []
+        },
+        {
+          "name": "noRollbackFor",
+          "parameterTypes": []
+        },
+        {
+          "name": "propagation",
+          "parameterTypes": []
+        },
+        {
+          "name": "readOnly",
+          "parameterTypes": []
+        },
+        {
+          "name": "rollbackFor",
+          "parameterTypes": []
+        },
+        {
+          "name": "timeout",
+          "parameterTypes": []
+        },
+        {
+          "name": "transactionManager",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.annotation.Transactional$Isolation",
+      "methods": [
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
+        }
+      ],
+      "fields": [
+        {
+          "name": "DEFAULT"
+        },
+        {
+          "name": "READ_COMMITTED"
+        },
+        {
+          "name": "READ_UNCOMMITTED"
+        },
+        {
+          "name": "REPEATABLE_READ"
+        },
+        {
+          "name": "SERIALIZABLE"
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.annotation.Transactional$Propagation",
+      "methods": [
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
+        }
+      ],
+      "fields": [
+        {
+          "name": "MANDATORY"
+        },
+        {
+          "name": "NESTED"
+        },
+        {
+          "name": "NEVER"
+        },
+        {
+          "name": "NOT_SUPPORTED"
+        },
+        {
+          "name": "REQUIRED"
+        },
+        {
+          "name": "REQUIRES_NEW"
+        },
+        {
+          "name": "SUPPORTS"
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.lang.ansi.Ansi4BitColor",
       "methods": [
         {
@@ -11266,7 +11380,43 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.lang.Assert",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.lang.caller.StackTraceCaller",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.Charset",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.Console",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.Console$Table",
       "methods": [
         {
           "name": "<init>",
@@ -11280,6 +11430,424 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Action",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Align",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Append",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Balance",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Compare",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Format",
+      "fields": [
+        {
+          "name": "$VALUES"
+        },
+        {
+          "name": "JSON"
+        },
+        {
+          "name": "PROPERTIES"
+        },
+        {
+          "name": "TEXT"
+        },
+        {
+          "name": "YAML"
+        }
+      ],
+      "methods": [
+        {
+          "name": "$values",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Gradient",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Masking",
+      "fields": [
+        {
+          "name": "MAC_ADDRESS"
+        },
+        {
+          "name": "CREDIT_CODE"
+        },
+        {
+          "name": "PASSPORT"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Mode",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Modifier",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Naming",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "long",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Params",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Phase",
+      "fields": [
+        {
+          "name": "$VALUES"
+        },
+        {
+          "name": "ACTIVE"
+        },
+        {
+          "name": "DEPRECATED"
+        },
+        {
+          "name": "DISABLED"
+        },
+        {
+          "name": "DRAFT"
+        },
+        {
+          "name": "key"
+        }
+      ],
+      "methods": [
+        {
+          "name": "$values",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int"
+          ]
+        },
+        {
+          "name": "fromKey",
+          "parameterTypes": [
+            "java.lang.Integer"
+          ]
+        },
+        {
+          "name": "key",
+          "parameterTypes": []
+        },
+        {
+          "name": "matches",
+          "parameterTypes": [
+            "java.lang.Integer"
+          ]
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Probe",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Sort",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Switch",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Thumb",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Track",
+      "fields": [
+        {
+          "name": "$VALUES"
+        },
+        {
+          "name": "BETA"
+        },
+        {
+          "name": "CANARY"
+        },
+        {
+          "name": "key"
+        },
+        {
+          "name": "STABLE"
+        }
+      ],
+      "methods": [
+        {
+          "name": "$values",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "key",
+          "parameterTypes": []
+        },
+        {
+          "name": "normalize",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "valueOf",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Type",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Variant",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Visibility",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.EnumValue$Zoom",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
         }
       ]
     },
@@ -12668,7 +13236,7 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.lang.exception.MQueueException",
+      "type": "org.miaixz.bus.core.lang.exception.MapperException",
       "methods": [
         {
           "name": "<init>",
@@ -12748,7 +13316,7 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.lang.exception.MapperException",
+      "type": "org.miaixz.bus.core.lang.exception.MQueueException",
       "methods": [
         {
           "name": "<init>",
@@ -13389,38 +13957,15 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.exception.RelevantException",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
         },
         {
-          "name": "getCode",
+          "name": "getError",
           "parameterTypes": []
-        },
-        {
-          "name": "getDesc",
-          "parameterTypes": []
-        },
-        {
-          "name": "setCode",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "setDesc",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ],
-      "fields": [
-        {
-          "name": "code"
-        },
-        {
-          "name": "desc"
         }
       ]
     },
@@ -13977,6 +14522,7 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.exception.UncheckedException",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -13988,38 +14534,26 @@
         {
           "name": "<init>",
           "parameterTypes": [
+            "org.miaixz.bus.core.basic.normal.Errors"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
             "org.miaixz.bus.core.basic.normal.Errors",
-            "java.lang.String",
             "java.lang.Throwable"
           ]
         },
         {
-          "name": "getCode",
-          "parameterTypes": []
-        },
-        {
-          "name": "getDesc",
-          "parameterTypes": []
-        },
-        {
-          "name": "setCode",
+          "name": "<init>",
           "parameterTypes": [
+            "java.lang.String",
             "java.lang.String"
           ]
         },
         {
-          "name": "setDesc",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ],
-      "fields": [
-        {
-          "name": "code"
-        },
-        {
-          "name": "desc"
+          "name": "getError",
+          "parameterTypes": []
         }
       ]
     },
@@ -14184,6 +14718,44 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.lang.Fields",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.Gender",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "int",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.I18n",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.lang.intern.StringIntern",
       "methods": [
         {
@@ -14194,6 +14766,15 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.intern.WeakIntern",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.Keys",
       "methods": [
         {
           "name": "<init>",
@@ -14273,6 +14854,40 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.loader.classloader.JarClassLoader",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.net.URL[]"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.net.URL[]",
+            "java.lang.ClassLoader"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.loader.classloader.ResourceClassLoader",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.ClassLoader",
+            "java.util.Map"
+          ]
         }
       ]
     },
@@ -14512,69 +15127,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.lang.loader.StdLoader",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.ClassLoader"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.loader.StdLoader$Enumerator",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.ClassLoader",
-            "java.lang.String",
-            "boolean",
-            "org.miaixz.bus.core.lang.loader.Filter"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.loader.classloader.JarClassLoader",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.net.URL[]"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.net.URL[]",
-            "java.lang.ClassLoader"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.loader.classloader.ResourceClassLoader",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.ClassLoader",
-            "java.util.Map"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.lang.loader.spi.AbstractServiceLoader",
       "methods": [
         {
@@ -14622,6 +15174,35 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.loader.StdLoader",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.ClassLoader"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.loader.StdLoader$Enumerator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.ClassLoader",
+            "java.lang.String",
+            "boolean",
+            "org.miaixz.bus.core.lang.loader.Filter"
+          ]
         }
       ]
     },
@@ -14806,7 +15387,8 @@
             "java.lang.Object"
           ]
         }
-      ]
+      ],
+      "serializable": true
     },
     {
       "type": "org.miaixz.bus.core.lang.mutable.MutablePair",
@@ -14861,16 +15443,51 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.lang.pool.PoolConfig",
+      "type": "org.miaixz.bus.core.lang.Normal",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
+        },
+        {
+          "parameterTypes": [
+            "java.net.URL"
+          ],
+          "name": "isFileOrVfsURL"
+        },
+        {
+          "parameterTypes": [
+            "java.net.URL"
+          ],
+          "name": "isFileURL"
+        },
+        {
+          "parameterTypes": [
+            "java.net.URL"
+          ],
+          "name": "isJarFileURL"
+        },
+        {
+          "parameterTypes": [
+            "java.net.URL"
+          ],
+          "name": "isJarURL"
+        },
+        {
+          "parameterTypes": [
+            "java.net.URL"
+          ],
+          "name": "isVfsURL"
         }
       ]
     },
     {
-      "type": "org.miaixz.bus.core.lang.pool.SimplePoolable",
+      "type": "org.miaixz.bus.core.lang.Optional",
+      "fields": [
+        {
+          "name": "value"
+        }
+      ],
       "methods": [
         {
           "name": "<init>",
@@ -14906,15 +15523,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.lang.pool.partition.PartitionPoolConfig",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.lang.pool.partition.PartitionPoolable",
       "methods": [
         {
@@ -14927,16 +15535,30 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.lang.range.BoundType",
+      "type": "org.miaixz.bus.core.lang.pool.partition.PartitionPoolConfig",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.pool.PoolConfig",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.pool.SimplePoolable",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
-            "java.lang.String",
-            "int",
-            "java.lang.String",
-            "java.lang.String",
-            "int"
+            "java.lang.Object"
           ]
         }
       ]
@@ -14958,6 +15580,21 @@
           "parameterTypes": [
             "org.miaixz.bus.core.lang.range.Bound",
             "org.miaixz.bus.core.lang.range.Bound"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.range.BoundType",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "java.lang.String",
+            "java.lang.String",
+            "int"
           ]
         }
       ]
@@ -15144,46 +15781,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.lang.reflect.JdkProxy",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.reflect.NullType",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.reflect.ParameterizedType",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.reflect.Type[]",
-            "java.lang.reflect.Type",
-            "java.lang.reflect.Type"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.reflect.TypeReference",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.lang.reflect.creator.AdaptiveObjectCreator",
       "methods": [
         {
@@ -15225,6 +15822,15 @@
           "parameterTypes": [
             "java.lang.Class"
           ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.reflect.JdkProxy",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
         }
       ]
     },
@@ -15307,6 +15913,46 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.lang.reflect.NullType",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.reflect.ParameterizedType",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.reflect.Type[]",
+            "java.lang.reflect.Type",
+            "java.lang.reflect.Type"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.reflect.TypeReference",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.Regex",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.lang.selector.IncrementSelector",
       "methods": [
         {
@@ -15338,6 +15984,7 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.selector.SmoothWeightObject",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -15373,6 +16020,7 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.selector.WeightListRandomSelector",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -15388,6 +16036,7 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.selector.WeightObject",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -15400,6 +16049,7 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.selector.WeightRandomSelector",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -15422,6 +16072,15 @@
           "parameterTypes": [
             "org.miaixz.bus.core.lang.selector.WeightObject[]"
           ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.Symbol",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
         }
       ]
     },
@@ -15484,6 +16143,160 @@
     },
     {
       "type": "org.miaixz.bus.core.lang.thread.GlobalThreadPool",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.Lock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.NoLock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "readResolve",
+          "parameterTypes": []
+        }
+      ],
+      "serializable": true
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.NoReadWriteLock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$CompactSegmentLock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "org.miaixz.bus.core.center.function.SupplierX"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$LargeLazySegmentLock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "org.miaixz.bus.core.center.function.SupplierX"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$PaddedLock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$PaddedSemaphore",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$PowerOfTwoSegmentLock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$SmallLazySegmentLock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int",
+            "org.miaixz.bus.core.center.function.SupplierX"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$SmallLazySegmentLock$ArrayReference",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Object",
+            "int",
+            "java.lang.ref.ReferenceQueue"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$WeakSafeCondition",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.concurrent.locks.Condition",
+            "org.miaixz.bus.core.lang.thread.lock.SegmentLock$WeakSafeReadWriteLock"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$WeakSafeLock",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.util.concurrent.locks.Lock",
+            "org.miaixz.bus.core.lang.thread.lock.SegmentLock$WeakSafeReadWriteLock"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$WeakSafeReadWriteLock",
       "methods": [
         {
           "name": "<init>",
@@ -15732,155 +16545,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.lang.thread.lock.Lock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.NoLock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.NoReadWriteLock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$CompactSegmentLock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "org.miaixz.bus.core.center.function.SupplierX"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$LargeLazySegmentLock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "org.miaixz.bus.core.center.function.SupplierX"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$PaddedLock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$PaddedSemaphore",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$PowerOfTwoSegmentLock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$SmallLazySegmentLock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int",
-            "org.miaixz.bus.core.center.function.SupplierX"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$SmallLazySegmentLock$ArrayReference",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Object",
-            "int",
-            "java.lang.ref.ReferenceQueue"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$WeakSafeCondition",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.concurrent.locks.Condition",
-            "org.miaixz.bus.core.lang.thread.lock.SegmentLock$WeakSafeReadWriteLock"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$WeakSafeLock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.util.concurrent.locks.Lock",
-            "org.miaixz.bus.core.lang.thread.lock.SegmentLock$WeakSafeReadWriteLock"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.lang.thread.lock.SegmentLock$WeakSafeReadWriteLock",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.lang.thread.threadlocal.FastThreadLocal",
       "methods": [
         {
@@ -15994,12 +16658,46 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.lang.Validator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.lang.wrapper.SimpleWrapper",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": [
             "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.lang.ZoneId",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.Lifecycle$State",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
           ]
         }
       ]
@@ -16349,6 +17047,24 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.net.ip.IPv4",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.net.ip.IPv6",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.net.MaskBit",
       "methods": [
         {
@@ -16458,6 +17174,146 @@
     },
     {
       "type": "org.miaixz.bus.core.net.Protocol",
+      "fields": [
+        {
+          "name": "AMQP"
+        },
+        {
+          "name": "DICOM"
+        },
+        {
+          "name": "GRPC"
+        },
+        {
+          "name": "H2_PRIOR_KNOWLEDGE"
+        },
+        {
+          "name": "HL7"
+        },
+        {
+          "name": "HTTP"
+        },
+        {
+          "name": "HTTP_1_0"
+        },
+        {
+          "name": "HTTP_1_1"
+        },
+        {
+          "name": "HTTP_2"
+        },
+        {
+          "name": "HTTP_3"
+        },
+        {
+          "name": "HTTPS"
+        },
+        {
+          "name": "KAFKA"
+        },
+        {
+          "name": "LDAP"
+        },
+        {
+          "name": "LDAPS"
+        },
+        {
+          "name": "MCP"
+        },
+        {
+          "name": "MQ"
+        },
+        {
+          "name": "MQTT"
+        },
+        {
+          "name": "OAUTH1"
+        },
+        {
+          "name": "OAUTH2"
+        },
+        {
+          "name": "OIDC"
+        },
+        {
+          "name": "OPENWIRE"
+        },
+        {
+          "name": "PIPE"
+        },
+        {
+          "name": "QUIC"
+        },
+        {
+          "name": "RADIUS"
+        },
+        {
+          "name": "RADIUS_1_0"
+        },
+        {
+          "name": "RADIUS_1_1"
+        },
+        {
+          "name": "RESP"
+        },
+        {
+          "name": "SAML"
+        },
+        {
+          "name": "SCIM"
+        },
+        {
+          "name": "SOAP_1_1"
+        },
+        {
+          "name": "SOAP_1_2"
+        },
+        {
+          "name": "SOCKET"
+        },
+        {
+          "name": "SPDY_3"
+        },
+        {
+          "name": "SSL"
+        },
+        {
+          "name": "SSLv2"
+        },
+        {
+          "name": "SSLv3"
+        },
+        {
+          "name": "STOMP"
+        },
+        {
+          "name": "TCP"
+        },
+        {
+          "name": "TLS"
+        },
+        {
+          "name": "TLSv1"
+        },
+        {
+          "name": "TLSv1_1"
+        },
+        {
+          "name": "TLSv1_2"
+        },
+        {
+          "name": "TLSv1_3"
+        },
+        {
+          "name": "UDP"
+        },
+        {
+          "name": "WS"
+        },
+        {
+          "name": "WSS"
+        }
+      ],
       "methods": [
         {
           "name": "<init>",
@@ -16466,6 +17322,16 @@
             "int",
             "java.lang.String"
           ]
+        },
+        {
+          "name": "get",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "values",
+          "parameterTypes": []
         }
       ]
     },
@@ -16477,24 +17343,6 @@
           "parameterTypes": [
             "java.net.Proxy"
           ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.net.ip.IPv4",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.net.ip.IPv6",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
         }
       ]
     },
@@ -16629,15 +17477,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.text.ASCIIStrCache",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.text.AntPathMatcher",
       "methods": [
         {
@@ -16698,252 +17537,7 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.text.CharArray",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "char[]",
-            "boolean"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.CharsBacker",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.CharsValidator",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.CodePointIter",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.NamingCase",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.OffsetMatcher",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "boolean",
-            "boolean",
-            "boolean"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "boolean",
-            "boolean",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.PooledStringBuilder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.StringBuilder"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.StringBuilderPool",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.StringBuilderPool$PoolConfig",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.StringBuilderPool$PoolConfig$Builder",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.text.StringBuilderPool$PoolConfig"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.StringBuilderPool$PoolStats",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "long",
-            "double",
-            "double"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.StringJoiner",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Appendable",
-            "java.lang.CharSequence"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.Appendable",
-            "java.lang.CharSequence",
-            "java.lang.CharSequence",
-            "java.lang.CharSequence"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.CharSequence"
-          ]
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.CharSequence",
-            "java.lang.CharSequence",
-            "java.lang.CharSequence"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.StringJoiner$NullMode",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.StringRepeater",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.StringSplitter",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.CharSequence",
-            "org.miaixz.bus.core.text.finder.TextFinder",
-            "int",
-            "boolean"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.StringStripper",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.CharSequence",
-            "java.lang.CharSequence",
-            "boolean",
-            "boolean"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.StringTrimer",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.text.StringTrimer$TrimMode",
-            "org.miaixz.bus.core.center.function.PredicateX"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.StringTrimer$TrimMode",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "int"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.TextSimilarity",
+      "type": "org.miaixz.bus.core.text.ASCIIStrCache",
       "methods": [
         {
           "name": "<init>",
@@ -16981,6 +17575,65 @@
           "parameterTypes": [
             "int",
             "java.util.function.ToIntFunction[]"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.CharArray",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "char[]",
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.CharsBacker",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.CharsValidator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "hasBlank",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
+        },
+        {
+          "name": "isAllBlank",
+          "parameterTypes": [
+            "java.lang.Iterable"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.CodePointIter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
           ]
         }
       ]
@@ -17181,6 +17834,7 @@
     },
     {
       "type": "org.miaixz.bus.core.text.finder.StringFinder",
+      "serializable": true,
       "methods": [
         {
           "name": "<init>",
@@ -17197,6 +17851,36 @@
         {
           "name": "<init>",
           "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.NamingCase",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.OffsetMatcher",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean",
+            "boolean",
+            "boolean"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "boolean",
+            "boolean",
+            "int"
+          ]
         }
       ]
     },
@@ -17218,6 +17902,63 @@
             "java.lang.String",
             "java.lang.String",
             "char"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.placeholder.segment.AbstractSegment",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.placeholder.segment.IndexedSegment",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.placeholder.segment.LiteralSegment",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.placeholder.segment.NamedSegment",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.placeholder.segment.SingleSegment",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String"
           ]
         }
       ]
@@ -17284,63 +18025,6 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.text.placeholder.segment.AbstractSegment",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.placeholder.segment.IndexedSegment",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.placeholder.segment.LiteralSegment",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.placeholder.segment.NamedSegment",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String",
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.text.placeholder.segment.SingleSegment",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
       "type": "org.miaixz.bus.core.text.placeholder.template.NamedPlaceholderString",
       "methods": [
         {
@@ -17391,6 +18075,17 @@
           "name": "<init>",
           "parameterTypes": [
             "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.PooledStringBuilder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.StringBuilder"
           ]
         }
       ]
@@ -17522,6 +18217,172 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.text.StringBuilderPool",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.StringBuilderPool$PoolConfig",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.StringBuilderPool$PoolConfig$Builder",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.text.StringBuilderPool$PoolConfig"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.StringBuilderPool$PoolStats",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "long",
+            "double",
+            "double"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.StringJoiner",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Appendable",
+            "java.lang.CharSequence"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Appendable",
+            "java.lang.CharSequence",
+            "java.lang.CharSequence",
+            "java.lang.CharSequence"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.CharSequence"
+          ]
+        },
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.CharSequence",
+            "java.lang.CharSequence",
+            "java.lang.CharSequence"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.StringJoiner$NullMode",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.StringRepeater",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.StringSplitter",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.CharSequence",
+            "org.miaixz.bus.core.text.finder.TextFinder",
+            "int",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.StringStripper",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.CharSequence",
+            "java.lang.CharSequence",
+            "boolean",
+            "boolean"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.StringTrimer",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "org.miaixz.bus.core.text.StringTrimer$TrimMode",
+            "org.miaixz.bus.core.center.function.PredicateX"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.StringTrimer$TrimMode",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.String",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.text.TextSimilarity",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.tree.BeanTree",
       "methods": [
         {
@@ -17610,6 +18471,15 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.tree.parser.DefaultNodeParser",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.tree.TreeBuilder",
       "methods": [
         {
@@ -17646,11 +18516,13 @@
       ]
     },
     {
-      "type": "org.miaixz.bus.core.tree.parser.DefaultNodeParser",
+      "type": "org.miaixz.bus.core.Version",
       "methods": [
         {
           "name": "<init>",
-          "parameterTypes": []
+          "parameterTypes": [
+            "java.lang.String"
+          ]
         }
       ]
     },
@@ -17681,24 +18553,6 @@
             "org.w3c.dom.Node",
             "boolean"
           ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.xml.XPath",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.xml.XXE",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
         }
       ]
     },
@@ -17742,6 +18596,24 @@
           "parameterTypes": [
             "javax.xml.transform.Source"
           ]
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.xml.XPath",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.miaixz.bus.core.xml.XXE",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
         }
       ]
     },
@@ -17872,6 +18744,15 @@
       ]
     },
     {
+      "type": "org.miaixz.bus.core.xyz.CollectorKit",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.miaixz.bus.core.xyz.CollKit",
       "methods": [
         {
@@ -17884,15 +18765,6 @@
             "java.util.Collection",
             "int"
           ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.xyz.CollectorKit",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
         }
       ]
     },
@@ -18378,92 +19250,12 @@
         }
       ],
       "jniAccessible": true
-    },
-    {
-      "type": "org.miaixz.bus.core.basic.entity.Option",
-      "fields": [
-        {
-          "name": "name"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "<init>",
-          "parameterTypes": [
-            "org.miaixz.bus.core.basic.entity.Option$OptionBuilder"
-          ]
-        },
-        {
-          "name": "builder",
-          "parameterTypes": []
-        },
-        {
-          "name": "getName",
-          "parameterTypes": []
-        },
-        {
-          "name": "setName",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.basic.entity.Option$OptionBuilder",
-      "fields": [
-        {
-          "name": "name"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "name",
-          "parameterTypes": [
-            "java.lang.String"
-          ]
-        },
-        {
-          "name": "self",
-          "parameterTypes": []
-        },
-        {
-          "name": "build",
-          "parameterTypes": []
-        },
-        {
-          "name": "toString",
-          "parameterTypes": []
-        }
-      ]
-    },
-    {
-      "type": "org.miaixz.bus.core.basic.entity.Option$OptionBuilderImpl",
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        },
-        {
-          "name": "self",
-          "parameterTypes": []
-        },
-        {
-          "name": "build",
-          "parameterTypes": []
-        }
-      ]
     }
   ],
   "resources": [
+    {
+      "bundle": "messages"
+    },
     {
       "condition": {
         "typeReached": "org.miaixz.bus.core.lang.loader.StdLoader$Enumerator"
@@ -18477,7 +19269,7 @@
       "glob": "META-INF"
     },
     {
-      "bundle": "messages"
+      "glob": "META-INF/services/java.net.spi.InetAddressResolverProvider"
     },
     {
       "condition": {

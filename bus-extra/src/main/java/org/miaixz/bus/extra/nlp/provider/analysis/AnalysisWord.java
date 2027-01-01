@@ -54,13 +54,17 @@ public class AnalysisWord implements NLPWord {
     }
 
     /**
-     * Retrieves the text of the word from the wrapped Lucene {@link Attribute}.
+     * Retrieves the ending character offset of this word within the original text. This method checks if the underlying
+     * attribute is an instance of {@link OffsetAttribute} and returns the end offset if available.
      *
-     * @return The text of the word as a {@link String}.
+     * @return The ending position (exclusive) of the word, or -1 if not available.
      */
     @Override
-    public String getText() {
-        return word.toString();
+    public int getEndOffset() {
+        if (this.word instanceof OffsetAttribute) {
+            return ((OffsetAttribute) this.word).endOffset();
+        }
+        return -1;
     }
 
     /**
@@ -78,17 +82,13 @@ public class AnalysisWord implements NLPWord {
     }
 
     /**
-     * Retrieves the ending character offset of this word within the original text. This method checks if the underlying
-     * attribute is an instance of {@link OffsetAttribute} and returns the end offset if available.
+     * Retrieves the text of the word from the wrapped Lucene {@link Attribute}.
      *
-     * @return The ending position (exclusive) of the word, or -1 if not available.
+     * @return The text of the word as a {@link String}.
      */
     @Override
-    public int getEndOffset() {
-        if (this.word instanceof OffsetAttribute) {
-            return ((OffsetAttribute) this.word).endOffset();
-        }
-        return -1;
+    public String getText() {
+        return word.toString();
     }
 
     /**

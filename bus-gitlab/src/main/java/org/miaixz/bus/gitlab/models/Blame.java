@@ -53,6 +53,17 @@ public class Blame implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the commit.
      *
      * @return the result
@@ -60,16 +71,6 @@ public class Blame implements Serializable {
 
     public Commit getCommit() {
         return commit;
-    }
-
-    /**
-     * Sets the commit.
-     *
-     * @param commit the commit value
-     */
-
-    public void setCommit(Commit commit) {
-        this.commit = commit;
     }
 
     /**
@@ -83,6 +84,16 @@ public class Blame implements Serializable {
     }
 
     /**
+     * Sets the commit.
+     *
+     * @param commit the commit value
+     */
+
+    public void setCommit(Commit commit) {
+        this.commit = commit;
+    }
+
+    /**
      * Sets the lines.
      *
      * @param lines the lines value
@@ -90,17 +101,6 @@ public class Blame implements Serializable {
 
     public void setLines(List<String> lines) {
         this.lines = lines;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

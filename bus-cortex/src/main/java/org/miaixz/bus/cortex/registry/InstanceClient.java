@@ -21,15 +21,18 @@ package org.miaixz.bus.cortex.registry;
 
 import java.time.Duration;
 import java.util.Map;
-import java.util.function.BiFunction;
-import java.util.function.Supplier;
+import java.util.Objects;
 
 import org.miaixz.bus.core.basic.normal.ErrorCode;
+import org.miaixz.bus.core.center.function.BiFunctionX;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.xyz.BeanKit;
 import org.miaixz.bus.core.xyz.DateKit;
 import org.miaixz.bus.cortex.Instance;
+import org.miaixz.bus.cortex.Status;
 import org.miaixz.bus.extra.json.JsonKit;
 import org.miaixz.bus.fabric.Context;
 import org.miaixz.bus.fabric.Fabric;
@@ -60,7 +63,7 @@ public final class InstanceClient {
     /**
      * Sends the lease payload and returns the successful response body.
      */
-    private final BiFunction<String, String, String> transport;
+    private final BiFunctionX<String, String, String> transport;
 
     /**
      * Process-owned instance address and registration metadata.
@@ -83,7 +86,7 @@ public final class InstanceClient {
      * @param credential credential supplier selected by the caller for these endpoints
      */
     public InstanceClient(String endpoint, String retirement, String code, Instance process, Duration timeout,
-            Supplier<String> credential) {
+            SupplierX<String> credential) {
         this((url, json) -> post(url, json, timeout, credential), endpoint, retirement, code, process);
     }
 
@@ -96,8 +99,8 @@ public final class InstanceClient {
      * @param code       application directory code
      * @param process    current process address
      */
-    public InstanceClient(BiFunction<String, String, String> transport, String endpoint, String retirement, String code,
-            Instance process) {
+    public InstanceClient(BiFunctionX<String, String, String> transport, String endpoint, String retirement,
+            String code, Instance process) {
         ServiceRoutes.validate(process);
         this.endpoint = endpoint;
         this.retirement = retirement;
@@ -105,6 +108,31 @@ public final class InstanceClient {
         this.code = code;
         this.process = BeanKit.toBean(process, Instance.class);
         this.process.setPort(ServiceRoutes.address(process).getPort());
+    }
+
+    /**
+     * Withdraws a current listener through its existing lease channel without registering a new process. The server
+     * keeps the session so that earlier announcements cannot claim another process's identity.
+     *
+     * @param current most recent acknowledged lease
+     * @param submit  authenticated lease update using the host's existing registry protocol
+     * @return whether a live listener was withdrawn
+     * @throws IllegalStateException if the reply belongs to another session or did not remove the weight
+     */
+    public static boolean drain(Instance current, FunctionX<Instance, Instance> submit) {
+        if (current == null || !current.isOnline(DateKit.current()) || Integer.valueOf(0).equals(current.getWeight()))
+            return false;
+        Instance request = BeanKit.toBean(current, Instance.class);
+        request.setWeight(0);
+        request.setStatus(Status.Health.MAINTENANCE.getKey());
+        Instance result = submit.apply(request);
+        if (result == null || !Integer.valueOf(0).equals(result.getWeight())
+                || !Objects.equals(current.getId(), result.getId())
+                || !Objects.equals(current.getApp_id(), result.getApp_id())
+                || !Objects.equals(current.healthView().getSession(), result.healthView().getSession())
+                || !ServiceRoutes.address(current).equals(ServiceRoutes.address(result)))
+            throw new IllegalStateException("Registry did not withdraw the acknowledged listener");
+        return true;
     }
 
     /**
@@ -172,7 +200,7 @@ public final class InstanceClient {
      * @return response body from the registry
      * @throws IllegalStateException if the registry returns an unsuccessful status
      */
-    private static String post(String url, String payload, Duration timeout, Supplier<String> credential) {
+    private static String post(String url, String payload, Duration timeout, SupplierX<String> credential) {
         try (Context context = Context.create()) {
             var request = Fabric.http(context).post(url);
             String token = credential.get();

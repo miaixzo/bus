@@ -40,7 +40,7 @@ import org.miaixz.bus.image.metric.hl7.HL7ContentHandler;
 import org.miaixz.bus.image.metric.hl7.HL7Parser;
 
 /**
- * Represents the HL7SAXTransformer type.
+ * Applies XSLT transformations between HL7 message bytes and DICOM attribute datasets.
  *
  * @author Kimi Liu
  */

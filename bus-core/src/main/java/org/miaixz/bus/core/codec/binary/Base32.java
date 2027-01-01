@@ -47,6 +47,69 @@ public class Base32 {
     }
 
     /**
+     * Decodes a Base32 string (standard or hex alphabet) into a byte array. The decoder is case-insensitive and ignores
+     * whitespace.
+     *
+     * @param base32 The Base32 string to decode.
+     * @return The decoded byte array.
+     */
+    public static byte[] decode(final String base32) {
+        return Base32Provider.INSTANCE.decode(base32);
+    }
+
+    /**
+     * Decodes a Base32 string with the "Extended Hex" alphabet into a byte array.
+     *
+     * @param base32 The Base32 string with the hex alphabet to decode.
+     * @return The decoded byte array.
+     */
+    public static byte[] decodeHex(final String base32) {
+        return Base32Provider.INSTANCE.decode(base32, true);
+    }
+
+    /**
+     * Decodes a Base32 string with the "Extended Hex" alphabet into a string using the UTF-8 charset.
+     *
+     * @param source The Base32 string with the hex alphabet to decode.
+     * @return The decoded string.
+     */
+    public static String decodeStrHex(final String source) {
+        return decodeStrHex(source, Charset.UTF_8);
+    }
+
+    /**
+     * Decodes a Base32 string with the "Extended Hex" alphabet into a string using a specified charset.
+     *
+     * @param source  The Base32 string with the hex alphabet to decode.
+     * @param charset The character set to use for the decoded string.
+     * @return The decoded string.
+     */
+    public static String decodeStrHex(final String source, final java.nio.charset.Charset charset) {
+        return StringKit.toString(decodeHex(source), charset);
+    }
+
+    /**
+     * Decodes a Base32 string into a string using the UTF-8 charset.
+     *
+     * @param source The Base32 string to decode.
+     * @return The decoded string.
+     */
+    public static String decodeString(final String source) {
+        return decodeString(source, Charset.UTF_8);
+    }
+
+    /**
+     * Decodes a Base32 string into a string using a specified charset.
+     *
+     * @param source  The Base32 string to decode.
+     * @param charset The character set to use for the decoded string.
+     * @return The decoded string.
+     */
+    public static String decodeString(final String source, final java.nio.charset.Charset charset) {
+        return StringKit.toString(decode(source), charset);
+    }
+
+    /**
      * Encodes a byte array into a Base32 string using the standard alphabet.
      *
      * @param bytes The byte array to encode.
@@ -106,69 +169,6 @@ public class Base32 {
      */
     public static String encodeHex(final String source, final java.nio.charset.Charset charset) {
         return encodeHex(ByteKit.toBytes(source, charset));
-    }
-
-    /**
-     * Decodes a Base32 string (standard or hex alphabet) into a byte array. The decoder is case-insensitive and ignores
-     * whitespace.
-     *
-     * @param base32 The Base32 string to decode.
-     * @return The decoded byte array.
-     */
-    public static byte[] decode(final String base32) {
-        return Base32Provider.INSTANCE.decode(base32);
-    }
-
-    /**
-     * Decodes a Base32 string into a string using the UTF-8 charset.
-     *
-     * @param source The Base32 string to decode.
-     * @return The decoded string.
-     */
-    public static String decodeString(final String source) {
-        return decodeString(source, Charset.UTF_8);
-    }
-
-    /**
-     * Decodes a Base32 string into a string using a specified charset.
-     *
-     * @param source  The Base32 string to decode.
-     * @param charset The character set to use for the decoded string.
-     * @return The decoded string.
-     */
-    public static String decodeString(final String source, final java.nio.charset.Charset charset) {
-        return StringKit.toString(decode(source), charset);
-    }
-
-    /**
-     * Decodes a Base32 string with the "Extended Hex" alphabet into a byte array.
-     *
-     * @param base32 The Base32 string with the hex alphabet to decode.
-     * @return The decoded byte array.
-     */
-    public static byte[] decodeHex(final String base32) {
-        return Base32Provider.INSTANCE.decode(base32, true);
-    }
-
-    /**
-     * Decodes a Base32 string with the "Extended Hex" alphabet into a string using the UTF-8 charset.
-     *
-     * @param source The Base32 string with the hex alphabet to decode.
-     * @return The decoded string.
-     */
-    public static String decodeStrHex(final String source) {
-        return decodeStrHex(source, Charset.UTF_8);
-    }
-
-    /**
-     * Decodes a Base32 string with the "Extended Hex" alphabet into a string using a specified charset.
-     *
-     * @param source  The Base32 string with the hex alphabet to decode.
-     * @param charset The character set to use for the decoded string.
-     * @return The decoded string.
-     */
-    public static String decodeStrHex(final String source, final java.nio.charset.Charset charset) {
-        return StringKit.toString(decodeHex(source), charset);
     }
 
 }

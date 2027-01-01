@@ -127,24 +127,23 @@ public class HttpRetryPolicy implements Policy {
     }
 
     /**
-     * Returns the default retry policy.
+     * Adds this complete policy to an option snapshot.
      *
-     * @return shared default policy
+     * @param options option source
+     * @return updated option snapshot
      */
-    public static HttpRetryPolicy defaults() {
-        return Instances.get(HttpRetryPolicy.class.getName() + ".defaults", () -> builder().build());
+    @Override
+    public Options from(final Options options) {
+        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
     }
 
     /**
-     * Resolves the complete retry policy from options.
+     * Returns the base retry delay.
      *
-     * @param options option source
-     * @return configured policy or shared defaults
+     * @return base retry delay
      */
-    public static HttpRetryPolicy resolve(final Options options) {
-        final Options current = Assert.notNull(options, () -> new ValidateException("Options must not be null"));
-        final HttpRetryPolicy configured = current.get(OPTION);
-        return configured == null ? defaults() : configured;
+    public Duration baseDelay() {
+        return baseDelay;
     }
 
     /**
@@ -157,78 +156,12 @@ public class HttpRetryPolicy implements Policy {
     }
 
     /**
-     * Returns whether a cause is a connection failure.
+     * Returns the default retry policy.
      *
-     * @param cause non-null failure instance to classify without traversing its cause chain
-     * @return true for fabric, JDK socket, connect, or other I/O exceptions
+     * @return shared default policy
      */
-    private static boolean connectionFailure(final Throwable cause) {
-        return cause instanceof SocketException || cause instanceof java.net.SocketException
-                || cause instanceof ConnectException || cause instanceof IOException;
-    }
-
-    /**
-     * Adds this complete policy to an option snapshot.
-     *
-     * @param options option source
-     * @return updated option snapshot
-     */
-    @Override
-    public Options from(final Options options) {
-        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
-    }
-
-    /**
-     * Returns whether an exception is retryable.
-     *
-     * @param cause   non-null failure to classify directly
-     * @param attempt non-negative zero-based retry attempt index
-     * @return true when connection-failure retries are enabled, the total attempt is below the limit, and the cause
-     *         matches
-     */
-    public boolean retry(final Throwable cause, final int attempt) {
-        final Throwable current = Assert.notNull(
-                cause,
-                () -> new ValidateException("Retry cause must be non-null and attempt must not be negative"));
-        Assert.isFalse(
-                attempt < Normal._0,
-                () -> new ValidateException("Retry cause must be non-null and attempt must not be negative"));
-        return retryOnConnectionFailure && attempt < maxAttempts && connectionFailure(current);
-    }
-
-    /**
-     * Returns whether a stale reused connection remains within its recovery sub-limit.
-     *
-     * @param cause   non-null connection failure
-     * @param attempt non-negative stale-recovery attempt index
-     * @return {@code true} when stale recovery is enabled, within its sub-limit, and caused by I/O; the caller must
-     *         also enforce the total retry limit
-     */
-    public boolean retryStaleConnection(final Throwable cause, final int attempt) {
-        final Throwable current = Assert.notNull(
-                cause,
-                () -> new ValidateException("Stale retry cause must be non-null and attempt must not be negative"));
-        Assert.isFalse(
-                attempt < Normal._0,
-                () -> new ValidateException("Stale retry cause must be non-null and attempt must not be negative"));
-        return retryOnConnectionFailure && attempt < maxStaleRetries && connectionFailure(current);
-    }
-
-    /**
-     * Returns whether a status may redirect.
-     *
-     * @param status    HTTP response status code of at least 100
-     * @param followUps non-negative number of follow-ups already considered
-     * @return true when below the limit and the status is one of the six supported redirect codes
-     */
-    public boolean redirect(final int status, final int followUps) {
-        Assert.isFalse(
-                status < Normal._100 || followUps < Normal._0,
-                () -> new ValidateException("Status and follow-up count are invalid"));
-        return followUps < maxRedirects && switch (status) {
-            case Http.Status.MULTIPLE_CHOICES, Http.Status.MOVED_PERMANENTLY, Http.Status.FOUND, Http.Status.SEE_OTHER, Http.Status.TEMPORARY_REDIRECT, Http.Status.PERMANENT_REDIRECT -> true;
-            default -> false;
-        };
+    public static HttpRetryPolicy defaults() {
+        return Instances.get(HttpRetryPolicy.class.getName() + ".defaults", () -> builder().build());
     }
 
     /**
@@ -260,12 +193,12 @@ public class HttpRetryPolicy implements Policy {
     }
 
     /**
-     * Returns the stale reused-connection recovery sub-limit.
+     * Returns the maximum retry delay.
      *
-     * @return maximum stale connection recoveries within the total retry limit
+     * @return maximum backoff or accepted server-requested retry delay
      */
-    public int maxStaleRetries() {
-        return maxStaleRetries;
+    public Duration maxDelay() {
+        return maxDelay;
     }
 
     /**
@@ -278,39 +211,29 @@ public class HttpRetryPolicy implements Policy {
     }
 
     /**
-     * Returns whether connection failures may be retried.
+     * Returns the stale reused-connection recovery sub-limit.
      *
-     * @return connection failure retry flag
+     * @return maximum stale connection recoveries within the total retry limit
      */
-    public boolean retryOnConnectionFailure() {
-        return retryOnConnectionFailure;
+    public int maxStaleRetries() {
+        return maxStaleRetries;
     }
 
     /**
-     * Returns the base retry delay.
+     * Returns whether a status may redirect.
      *
-     * @return base retry delay
+     * @param status    HTTP response status code of at least 100
+     * @param followUps non-negative number of follow-ups already considered
+     * @return true when below the limit and the status is one of the six supported redirect codes
      */
-    public Duration baseDelay() {
-        return baseDelay;
-    }
-
-    /**
-     * Returns the maximum retry delay.
-     *
-     * @return maximum backoff or accepted server-requested retry delay
-     */
-    public Duration maxDelay() {
-        return maxDelay;
-    }
-
-    /**
-     * Returns the explicitly enabled response statuses.
-     *
-     * @return immutable status set, empty by default
-     */
-    public Set<Integer> retryStatuses() {
-        return retryStatuses;
+    public boolean redirect(final int status, final int followUps) {
+        Assert.isFalse(
+                status < Normal._100 || followUps < Normal._0,
+                () -> new ValidateException("Status and follow-up count are invalid"));
+        return followUps < maxRedirects && switch (status) {
+            case Http.Status.MULTIPLE_CHOICES, Http.Status.MOVED_PERMANENTLY, Http.Status.FOUND, Http.Status.SEE_OTHER, Http.Status.TEMPORARY_REDIRECT, Http.Status.PERMANENT_REDIRECT -> true;
+            default -> false;
+        };
     }
 
     /**
@@ -323,9 +246,84 @@ public class HttpRetryPolicy implements Policy {
     }
 
     /**
-     * Builder for retry policies.
+     * Resolves the complete retry policy from options.
      *
-     * @author Kimi Liu
+     * @param options option source
+     * @return configured policy or shared defaults
+     */
+    public static HttpRetryPolicy resolve(final Options options) {
+        final Options current = Assert.notNull(options, () -> new ValidateException("Options must not be null"));
+        final HttpRetryPolicy configured = current.get(OPTION);
+        return configured == null ? defaults() : configured;
+    }
+
+    /**
+     * Returns whether an exception is retryable.
+     *
+     * @param cause   non-null failure to classify directly
+     * @param attempt non-negative zero-based retry attempt index
+     * @return true when connection-failure retries are enabled, the total attempt is below the limit, and the cause
+     *         matches
+     */
+    public boolean retry(final Throwable cause, final int attempt) {
+        final Throwable current = Assert.notNull(
+                cause,
+                () -> new ValidateException("Retry cause must be non-null and attempt must not be negative"));
+        Assert.isFalse(
+                attempt < Normal._0,
+                () -> new ValidateException("Retry cause must be non-null and attempt must not be negative"));
+        return retryOnConnectionFailure && attempt < maxAttempts && connectionFailure(current);
+    }
+
+    /**
+     * Returns whether connection failures may be retried.
+     *
+     * @return connection failure retry flag
+     */
+    public boolean retryOnConnectionFailure() {
+        return retryOnConnectionFailure;
+    }
+
+    /**
+     * Returns whether a stale reused connection remains within its recovery sub-limit.
+     *
+     * @param cause   non-null connection failure
+     * @param attempt non-negative stale-recovery attempt index
+     * @return {@code true} when stale recovery is enabled, within its sub-limit, and caused by I/O; the caller must
+     *         also enforce the total retry limit
+     */
+    public boolean retryStaleConnection(final Throwable cause, final int attempt) {
+        final Throwable current = Assert.notNull(
+                cause,
+                () -> new ValidateException("Stale retry cause must be non-null and attempt must not be negative"));
+        Assert.isFalse(
+                attempt < Normal._0,
+                () -> new ValidateException("Stale retry cause must be non-null and attempt must not be negative"));
+        return retryOnConnectionFailure && attempt < maxStaleRetries && connectionFailure(current);
+    }
+
+    /**
+     * Returns the explicitly enabled response statuses.
+     *
+     * @return immutable status set, empty by default
+     */
+    public Set<Integer> retryStatuses() {
+        return retryStatuses;
+    }
+
+    /**
+     * Returns whether a cause is a connection failure.
+     *
+     * @param cause non-null failure instance to classify without traversing its cause chain
+     * @return true for fabric, JDK socket, connect, or other I/O exceptions
+     */
+    private static boolean connectionFailure(final Throwable cause) {
+        return cause instanceof SocketException || cause instanceof java.net.SocketException
+                || cause instanceof ConnectException || cause instanceof IOException;
+    }
+
+    /**
+     * Builder for retry policies.
      */
     public static class Builder {
 
@@ -377,19 +375,53 @@ public class HttpRetryPolicy implements Policy {
         }
 
         /**
-         * Validates a non-negative delay.
+         * Sets the exponential-backoff base delay, also used when a status retry has no valid Retry-After value. A zero
+         * base retains the one-second status fallback.
          *
-         * @param value delay candidate
-         * @param name  component name
-         * @return validated delay
+         * @param delay non-negative base delay
+         * @return this builder
          */
-        private static Duration duration(final Duration value, final String name) {
-            final Duration checked = Assert
-                    .notNull(value, () -> new ValidateException(name + " must be non-null and non-negative"));
-            Assert.isFalse(
-                    checked.isNegative(),
-                    () -> new ValidateException(name + " must be non-null and non-negative"));
-            return checked;
+        public Builder baseDelay(final Duration delay) {
+            this.baseDelay = duration(delay, "Base delay");
+            return this;
+        }
+
+        /**
+         * Builds an immutable retry policy.
+         *
+         * @return immutable retry policy containing the validated builder state
+         */
+        public HttpRetryPolicy build() {
+            final Duration currentBase = duration(baseDelay, "Base delay");
+            final Duration currentMaximum = duration(maxDelay, "Maximum delay");
+            if (currentMaximum.compareTo(currentBase) < Normal._0) {
+                throw new ValidateException("Maximum delay must not be less than base delay");
+            }
+            return new HttpRetryPolicy(maxAttempts, maxStaleRetries, maxRedirects, retryOnConnectionFailure,
+                    currentBase, currentMaximum, retryStatuses, replaySafe);
+        }
+
+        /**
+         * Sets the total transport retry limit.
+         *
+         * @param max non-negative total transport retry limit
+         * @return this builder
+         */
+        public Builder maxAttempts(final int max) {
+            Assert.isFalse(max < Normal._0, () -> new ValidateException("Max attempts must not be negative"));
+            this.maxAttempts = max;
+            return this;
+        }
+
+        /**
+         * Sets the maximum backoff and accepted response-status retry delay. A longer server delay is not shortened.
+         *
+         * @param delay non-negative maximum delay
+         * @return this builder
+         */
+        public Builder maxDelay(final Duration delay) {
+            this.maxDelay = duration(delay, "Maximum delay");
+            return this;
         }
 
         /**
@@ -406,14 +438,14 @@ public class HttpRetryPolicy implements Policy {
         }
 
         /**
-         * Sets the total transport retry limit.
+         * Sets the redirect-follow-up limit.
          *
-         * @param max non-negative total transport retry limit
+         * @param max non-negative redirect limit
          * @return this builder
          */
-        public Builder maxAttempts(final int max) {
-            Assert.isFalse(max < Normal._0, () -> new ValidateException("Max attempts must not be negative"));
-            this.maxAttempts = max;
+        public Builder maxRedirects(final int max) {
+            Assert.isFalse(max < Normal._0, () -> new ValidateException("Max redirects must not be negative"));
+            this.maxRedirects = max;
             return this;
         }
 
@@ -430,14 +462,13 @@ public class HttpRetryPolicy implements Policy {
         }
 
         /**
-         * Sets the redirect-follow-up limit.
+         * Authorizes response-status replay for this operation; a repeatable body is still required.
          *
-         * @param max non-negative redirect limit
+         * @param safe whether the operation can safely be replayed after a response
          * @return this builder
          */
-        public Builder maxRedirects(final int max) {
-            Assert.isFalse(max < Normal._0, () -> new ValidateException("Max redirects must not be negative"));
-            this.maxRedirects = max;
+        public Builder replaySafe(final boolean safe) {
+            this.replaySafe = safe;
             return this;
         }
 
@@ -449,29 +480,6 @@ public class HttpRetryPolicy implements Policy {
          */
         public Builder retryOnConnectionFailure(final boolean enabled) {
             this.retryOnConnectionFailure = enabled;
-            return this;
-        }
-
-        /**
-         * Sets the exponential-backoff base delay, also used when a status retry has no valid Retry-After value. A zero
-         * base retains the one-second status fallback.
-         *
-         * @param delay non-negative base delay
-         * @return this builder
-         */
-        public Builder baseDelay(final Duration delay) {
-            this.baseDelay = duration(delay, "Base delay");
-            return this;
-        }
-
-        /**
-         * Sets the maximum backoff and accepted response-status retry delay. A longer server delay is not shortened.
-         *
-         * @param delay non-negative maximum delay
-         * @return this builder
-         */
-        public Builder maxDelay(final Duration delay) {
-            this.maxDelay = duration(delay, "Maximum delay");
             return this;
         }
 
@@ -492,29 +500,19 @@ public class HttpRetryPolicy implements Policy {
         }
 
         /**
-         * Authorizes response-status replay for this operation; a repeatable body is still required.
+         * Validates a non-negative delay.
          *
-         * @param safe whether the operation can safely be replayed after a response
-         * @return this builder
+         * @param value delay candidate
+         * @param name  component name
+         * @return validated delay
          */
-        public Builder replaySafe(final boolean safe) {
-            this.replaySafe = safe;
-            return this;
-        }
-
-        /**
-         * Builds an immutable retry policy.
-         *
-         * @return immutable retry policy containing the validated builder state
-         */
-        public HttpRetryPolicy build() {
-            final Duration currentBase = duration(baseDelay, "Base delay");
-            final Duration currentMaximum = duration(maxDelay, "Maximum delay");
-            if (currentMaximum.compareTo(currentBase) < Normal._0) {
-                throw new ValidateException("Maximum delay must not be less than base delay");
-            }
-            return new HttpRetryPolicy(maxAttempts, maxStaleRetries, maxRedirects, retryOnConnectionFailure,
-                    currentBase, currentMaximum, retryStatuses, replaySafe);
+        private static Duration duration(final Duration value, final String name) {
+            final Duration checked = Assert
+                    .notNull(value, () -> new ValidateException(name + " must be non-null and non-negative"));
+            Assert.isFalse(
+                    checked.isNegative(),
+                    () -> new ValidateException(name + " must be non-null and non-negative"));
+            return checked;
         }
 
     }

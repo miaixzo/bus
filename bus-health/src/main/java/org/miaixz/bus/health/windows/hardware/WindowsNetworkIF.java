@@ -139,46 +139,6 @@ public class WindowsNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Gets all network interfaces on this machine
-     *
-     * @param includeLocalInterfaces include local interfaces in the result
-     * @return A list of {@link NetworkIF} objects representing the interfaces
-     */
-    public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
-        return getNetworks(includeLocalInterfaces, WindowsNetworkIF::new);
-    }
-
-    /**
-     * Returns the if type.
-     *
-     * @return the get if type result
-     */
-    @Override
-    public int getIfType() {
-        return this.ifType;
-    }
-
-    /**
-     * Returns the ndis physical medium type.
-     *
-     * @return the get ndis physical medium type result
-     */
-    @Override
-    public int getNdisPhysicalMediumType() {
-        return this.ndisPhysicalMediumType;
-    }
-
-    /**
-     * Returns whether the connector present condition is true.
-     *
-     * @return the is connector present result
-     */
-    @Override
-    public boolean isConnectorPresent() {
-        return this.connectorPresent;
-    }
-
-    /**
      * Returns the bytes recv.
      *
      * @return the get bytes recv result
@@ -196,6 +156,86 @@ public class WindowsNetworkIF extends AbstractNetworkIF {
     @Override
     public long getBytesSent() {
         return this.bytesSent;
+    }
+
+    /**
+     * Returns the collisions.
+     *
+     * @return the get collisions result
+     */
+    @Override
+    public long getCollisions() {
+        return this.collisions;
+    }
+
+    /**
+     * Returns the if alias.
+     *
+     * @return the get if alias result
+     */
+    @Override
+    public String getIfAlias() {
+        return ifAlias;
+    }
+
+    /**
+     * Returns the if oper status.
+     *
+     * @return the get if oper status result
+     */
+    @Override
+    public NetworkIF.IfOperStatus getIfOperStatus() {
+        return ifOperStatus;
+    }
+
+    /**
+     * Returns the if type.
+     *
+     * @return the get if type result
+     */
+    @Override
+    public int getIfType() {
+        return this.ifType;
+    }
+
+    /**
+     * Returns the in drops.
+     *
+     * @return the get in drops result
+     */
+    @Override
+    public long getInDrops() {
+        return this.inDrops;
+    }
+
+    /**
+     * Returns the in errors.
+     *
+     * @return the get in errors result
+     */
+    @Override
+    public long getInErrors() {
+        return this.inErrors;
+    }
+
+    /**
+     * Returns the ndis physical medium type.
+     *
+     * @return the get ndis physical medium type result
+     */
+    @Override
+    public int getNdisPhysicalMediumType() {
+        return this.ndisPhysicalMediumType;
+    }
+
+    /**
+     * Returns the out errors.
+     *
+     * @return the get out errors result
+     */
+    @Override
+    public long getOutErrors() {
+        return this.outErrors;
     }
 
     /**
@@ -219,46 +259,6 @@ public class WindowsNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Returns the in errors.
-     *
-     * @return the get in errors result
-     */
-    @Override
-    public long getInErrors() {
-        return this.inErrors;
-    }
-
-    /**
-     * Returns the out errors.
-     *
-     * @return the get out errors result
-     */
-    @Override
-    public long getOutErrors() {
-        return this.outErrors;
-    }
-
-    /**
-     * Returns the in drops.
-     *
-     * @return the get in drops result
-     */
-    @Override
-    public long getInDrops() {
-        return this.inDrops;
-    }
-
-    /**
-     * Returns the collisions.
-     *
-     * @return the get collisions result
-     */
-    @Override
-    public long getCollisions() {
-        return this.collisions;
-    }
-
-    /**
      * Returns the speed.
      *
      * @return the get speed result
@@ -279,23 +279,13 @@ public class WindowsNetworkIF extends AbstractNetworkIF {
     }
 
     /**
-     * Returns the if alias.
+     * Returns whether the connector present condition is true.
      *
-     * @return the get if alias result
+     * @return the is connector present result
      */
     @Override
-    public String getIfAlias() {
-        return ifAlias;
-    }
-
-    /**
-     * Returns the if oper status.
-     *
-     * @return the get if oper status result
-     */
-    @Override
-    public NetworkIF.IfOperStatus getIfOperStatus() {
-        return ifOperStatus;
+    public boolean isConnectorPresent() {
+        return this.connectorPresent;
     }
 
     /**
@@ -325,8 +315,8 @@ public class WindowsNetworkIF extends AbstractNetworkIF {
                 this.connectorPresent = (ifRow.InterfaceAndOperStatusFlags & CONNECTOR_PRESENT_BIT) > 0;
                 this.bytesSent = ifRow.OutOctets;
                 this.bytesRecv = ifRow.InOctets;
-                this.packetsSent = ifRow.OutUcastPkts;
-                this.packetsRecv = ifRow.InUcastPkts;
+                this.packetsSent = ifRow.OutUcastPkts + ifRow.OutNUcastPkts;
+                this.packetsRecv = ifRow.InUcastPkts + ifRow.InNUcastPkts;
                 this.outErrors = ifRow.OutErrors;
                 this.inErrors = ifRow.InErrors;
                 this.collisions = ifRow.OutDiscards; // closest proxy
@@ -353,8 +343,10 @@ public class WindowsNetworkIF extends AbstractNetworkIF {
                 // These are unsigned ints. Widen them to longs.
                 this.bytesSent = Parsing.unsignedIntToLong(ifRow.dwOutOctets);
                 this.bytesRecv = Parsing.unsignedIntToLong(ifRow.dwInOctets);
-                this.packetsSent = Parsing.unsignedIntToLong(ifRow.dwOutUcastPkts);
-                this.packetsRecv = Parsing.unsignedIntToLong(ifRow.dwInUcastPkts);
+                this.packetsSent = Parsing.unsignedIntToLong(ifRow.dwOutUcastPkts)
+                        + Parsing.unsignedIntToLong(ifRow.dwOutNUcastPkts);
+                this.packetsRecv = Parsing.unsignedIntToLong(ifRow.dwInUcastPkts)
+                        + Parsing.unsignedIntToLong(ifRow.dwInNUcastPkts);
                 this.outErrors = Parsing.unsignedIntToLong(ifRow.dwOutErrors);
                 this.inErrors = Parsing.unsignedIntToLong(ifRow.dwInErrors);
                 this.collisions = Parsing.unsignedIntToLong(ifRow.dwOutDiscards); // closest proxy
@@ -366,6 +358,16 @@ public class WindowsNetworkIF extends AbstractNetworkIF {
         }
         this.timeStamp = System.currentTimeMillis();
         return true;
+    }
+
+    /**
+     * Gets all network interfaces on this machine
+     *
+     * @param includeLocalInterfaces include local interfaces in the result
+     * @return A list of {@link NetworkIF} objects representing the interfaces
+     */
+    public static List<NetworkIF> getNetworks(boolean includeLocalInterfaces) {
+        return getNetworks(includeLocalInterfaces, WindowsNetworkIF::new);
     }
 
 }

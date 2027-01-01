@@ -64,6 +64,16 @@ public class ChannelSource implements Source {
     }
 
     /**
+     * Closes the readable channel.
+     *
+     * @throws IOException if an I/O error occurs
+     */
+    @Override
+    public void close() throws IOException {
+        channel.close();
+    }
+
+    /**
      * Reads bytes from the channel into {@code sink}.
      *
      * @param sink      the destination buffer
@@ -105,16 +115,6 @@ public class ChannelSource implements Source {
         tail.limit += bytesRead;
         sink.size += bytesRead;
         return bytesRead;
-    }
-
-    /**
-     * Closes the readable channel.
-     *
-     * @throws IOException if an I/O error occurs
-     */
-    @Override
-    public void close() throws IOException {
-        channel.close();
     }
 
     /**

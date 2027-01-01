@@ -48,51 +48,6 @@ public class FastThreadLocal<V> {
     }
 
     /**
-     * Returns the number of {@link FastThreadLocal} variables currently bound to the current thread.
-     *
-     * @return The count of bound {@link FastThreadLocal} variables.
-     */
-    public static int size() {
-        ThreadLocalMap threadLocalMap = ThreadLocalMap.getIfSet();
-        if (threadLocalMap == null) {
-            return 0;
-        } else {
-            return threadLocalMap.size();
-        }
-    }
-
-    /**
-     * Removes all {@link FastThreadLocal} variables bound to the current thread. This operation is particularly useful
-     * in container environments where thread-local variables should not be left behind in unmanaged threads (e.g., web
-     * servers).
-     */
-    public static void removeAll() {
-        // 1. Retrieve the ThreadLocalMap for the current thread. If null, there's nothing to remove.
-        ThreadLocalMap threadLocalMap = ThreadLocalMap.getIfSet();
-        if (threadLocalMap == null) {
-            return;
-        }
-
-        try {
-            // 2. Get the set of FastThreadLocal variables that need to be removed from the ThreadLocalMap.
-            // This set is stored at a special index (VARIABLES_TO_REMOVE_INDEX) within the ThreadLocalMap.
-            Object v = threadLocalMap.indexedVariable(ThreadLocalMap.VARIABLES_TO_REMOVE_INDEX);
-            if (v != null && v != ThreadLocalMap.UNSET) {
-                Set<FastThreadLocal<?>> variablesToRemove = (Set<FastThreadLocal<?>>) v;
-                // Convert the set to an array to avoid ConcurrentModificationException during iteration and removal.
-                FastThreadLocal<?>[] variablesToRemoveArray = variablesToRemove
-                        .toArray(new FastThreadLocal[variablesToRemove.size()]);
-                for (FastThreadLocal<?> tlv : variablesToRemoveArray) {
-                    tlv.remove(threadLocalMap);
-                }
-            }
-        } finally {
-            // 3. Finally, remove the entire ThreadLocalMap associated with the current thread.
-            ThreadLocalMap.remove();
-        }
-    }
-
-    /**
      * Destroys the data structure that holds all {@link FastThreadLocal} variables accessed from
      * non-{@link SpecificThread}s. This operation is useful in container environments where thread-local variables
      * should not be left behind in unmanaged threads. Call this method when your application is undeployed from a
@@ -100,45 +55,6 @@ public class FastThreadLocal<V> {
      */
     public static void destroy() {
         ThreadLocalMap.destroy();
-    }
-
-    /**
-     * Adds the current {@link FastThreadLocal} instance to the set of variables to be removed within the
-     * {@link ThreadLocalMap} at {@link ThreadLocalMap#VARIABLES_TO_REMOVE_INDEX}.
-     *
-     * @param threadLocalMap The {@link ThreadLocalMap} for the current thread.
-     * @param variable       The {@link FastThreadLocal} instance to add.
-     */
-    private static void addToVariablesToRemove(ThreadLocalMap threadLocalMap, FastThreadLocal<?> variable) {
-        // 1. Retrieve the Set of FastThreadLocal variables from the ThreadLocalMap. If it doesn't exist, create one.
-        Object v = threadLocalMap.indexedVariable(ThreadLocalMap.VARIABLES_TO_REMOVE_INDEX);
-        Set<FastThreadLocal<?>> variablesToRemove;
-        if (v == ThreadLocalMap.UNSET || v == null) {
-            variablesToRemove = Collections.newSetFromMap(new IdentityHashMap<>());
-            threadLocalMap.setIndexedVariable(ThreadLocalMap.VARIABLES_TO_REMOVE_INDEX, variablesToRemove);
-        } else {
-            variablesToRemove = (Set<FastThreadLocal<?>>) v;
-        }
-
-        variablesToRemove.add(variable);
-    }
-
-    /**
-     * Removes the specified {@link FastThreadLocal} instance from the set of variables to be removed within the
-     * {@link ThreadLocalMap}.
-     *
-     * @param threadLocalMap The {@link ThreadLocalMap} for the current thread.
-     * @param variable       The {@link FastThreadLocal} instance to remove.
-     */
-    private static void removeFromVariablesToRemove(ThreadLocalMap threadLocalMap, FastThreadLocal<?> variable) {
-        Object v = threadLocalMap.indexedVariable(ThreadLocalMap.VARIABLES_TO_REMOVE_INDEX);
-
-        if (v == ThreadLocalMap.UNSET || v == null) {
-            return;
-        }
-
-        Set<FastThreadLocal<?>> variablesToRemove = (Set<FastThreadLocal<?>>) v;
-        variablesToRemove.remove(variable);
     }
 
     /**
@@ -159,26 +75,6 @@ public class FastThreadLocal<V> {
         }
         // 3. If indexedVariable[index] has no valid value, initialize it.
         return initialize(threadLocalMap);
-    }
-
-    /**
-     * Sets the current thread's copy of this thread-local variable to the specified value. If the value is {@code null}
-     * or {@link ThreadLocalMap#UNSET}, the variable is removed.
-     *
-     * @param value The value to be stored in the current thread's copy of this thread-local.
-     */
-    public void set(V value) {
-        // If the value is null or UNSET, it signifies a removal operation.
-        if (value == null || value == ThreadLocalMap.UNSET) {
-            remove();
-        } else {
-            // Otherwise, get the ThreadLocalMap and set the indexed variable.
-            // If a new variable was created (i.e., it was previously UNSET), add it to the set of variables to remove.
-            ThreadLocalMap threadLocalMap = ThreadLocalMap.get();
-            if (threadLocalMap.setIndexedVariable(index, value)) {
-                addToVariablesToRemove(threadLocalMap, this);
-            }
-        }
     }
 
     /**
@@ -215,6 +111,71 @@ public class FastThreadLocal<V> {
     }
 
     /**
+     * Removes all {@link FastThreadLocal} variables bound to the current thread. This operation is particularly useful
+     * in container environments where thread-local variables should not be left behind in unmanaged threads (e.g., web
+     * servers).
+     */
+    public static void removeAll() {
+        // 1. Retrieve the ThreadLocalMap for the current thread. If null, there's nothing to remove.
+        ThreadLocalMap threadLocalMap = ThreadLocalMap.getIfSet();
+        if (threadLocalMap == null) {
+            return;
+        }
+
+        try {
+            // 2. Get the set of FastThreadLocal variables that need to be removed from the ThreadLocalMap.
+            // This set is stored at a special index (VARIABLES_TO_REMOVE_INDEX) within the ThreadLocalMap.
+            Object v = threadLocalMap.indexedVariable(ThreadLocalMap.VARIABLES_TO_REMOVE_INDEX);
+            if (v != null && v != ThreadLocalMap.UNSET) {
+                Set<FastThreadLocal<?>> variablesToRemove = (Set<FastThreadLocal<?>>) v;
+                // Convert the set to an array to avoid ConcurrentModificationException during iteration and removal.
+                FastThreadLocal<?>[] variablesToRemoveArray = variablesToRemove
+                        .toArray(new FastThreadLocal[variablesToRemove.size()]);
+                for (FastThreadLocal<?> tlv : variablesToRemoveArray) {
+                    tlv.remove(threadLocalMap);
+                }
+            }
+        } finally {
+            // 3. Finally, remove the entire ThreadLocalMap associated with the current thread.
+            ThreadLocalMap.remove();
+        }
+    }
+
+    /**
+     * Sets the current thread's copy of this thread-local variable to the specified value. If the value is {@code null}
+     * or {@link ThreadLocalMap#UNSET}, the variable is removed.
+     *
+     * @param value The value to be stored in the current thread's copy of this thread-local.
+     */
+    public void set(V value) {
+        // If the value is null or UNSET, it signifies a removal operation.
+        if (value == null || value == ThreadLocalMap.UNSET) {
+            remove();
+        } else {
+            // Otherwise, get the ThreadLocalMap and set the indexed variable.
+            // If a new variable was created (i.e., it was previously UNSET), add it to the set of variables to remove.
+            ThreadLocalMap threadLocalMap = ThreadLocalMap.get();
+            if (threadLocalMap.setIndexedVariable(index, value)) {
+                addToVariablesToRemove(threadLocalMap, this);
+            }
+        }
+    }
+
+    /**
+     * Returns the number of {@link FastThreadLocal} variables currently bound to the current thread.
+     *
+     * @return The count of bound {@link FastThreadLocal} variables.
+     */
+    public static int size() {
+        ThreadLocalMap threadLocalMap = ThreadLocalMap.getIfSet();
+        if (threadLocalMap == null) {
+            return 0;
+        } else {
+            return threadLocalMap.size();
+        }
+    }
+
+    /**
      * Returns the initial value for this thread-local variable. This method will be invoked the first time a thread
      * accesses the variable with {@link #get()}. Subclasses should override this method to provide their own initial
      * value.
@@ -233,6 +194,27 @@ public class FastThreadLocal<V> {
      */
     protected void onRemoval(V value) {
 
+    }
+
+    /**
+     * Adds the current {@link FastThreadLocal} instance to the set of variables to be removed within the
+     * {@link ThreadLocalMap} at {@link ThreadLocalMap#VARIABLES_TO_REMOVE_INDEX}.
+     *
+     * @param threadLocalMap The {@link ThreadLocalMap} for the current thread.
+     * @param variable       The {@link FastThreadLocal} instance to add.
+     */
+    private static void addToVariablesToRemove(ThreadLocalMap threadLocalMap, FastThreadLocal<?> variable) {
+        // 1. Retrieve the Set of FastThreadLocal variables from the ThreadLocalMap. If it doesn't exist, create one.
+        Object v = threadLocalMap.indexedVariable(ThreadLocalMap.VARIABLES_TO_REMOVE_INDEX);
+        Set<FastThreadLocal<?>> variablesToRemove;
+        if (v == ThreadLocalMap.UNSET || v == null) {
+            variablesToRemove = Collections.newSetFromMap(new IdentityHashMap<>());
+            threadLocalMap.setIndexedVariable(ThreadLocalMap.VARIABLES_TO_REMOVE_INDEX, variablesToRemove);
+        } else {
+            variablesToRemove = (Set<FastThreadLocal<?>>) v;
+        }
+
+        variablesToRemove.add(variable);
     }
 
     /**
@@ -255,6 +237,24 @@ public class FastThreadLocal<V> {
         // 3. Add this FastThreadLocal instance to the set of variables to remove in the ThreadLocalMap.
         addToVariablesToRemove(threadLocalMap, this);
         return v;
+    }
+
+    /**
+     * Removes the specified {@link FastThreadLocal} instance from the set of variables to be removed within the
+     * {@link ThreadLocalMap}.
+     *
+     * @param threadLocalMap The {@link ThreadLocalMap} for the current thread.
+     * @param variable       The {@link FastThreadLocal} instance to remove.
+     */
+    private static void removeFromVariablesToRemove(ThreadLocalMap threadLocalMap, FastThreadLocal<?> variable) {
+        Object v = threadLocalMap.indexedVariable(ThreadLocalMap.VARIABLES_TO_REMOVE_INDEX);
+
+        if (v == ThreadLocalMap.UNSET || v == null) {
+            return;
+        }
+
+        Set<FastThreadLocal<?>> variablesToRemove = (Set<FastThreadLocal<?>>) v;
+        variablesToRemove.remove(variable);
     }
 
 }

@@ -209,6 +209,71 @@ public class KcpNetwork implements AutoCloseable {
     }
 
     /**
+     * Closes this KCP endpoint and releases retained packet windows.
+     */
+    @Override
+    public synchronized void close() {
+        if (closed.compareAndSet(false, true)) {
+            if (DEBUG_ENABLED) {
+                Logger.debug(
+                        false,
+                        "Fabric",
+                        "KCP endpoint closing: pending={}, buffered={}, acknowledged={}, retransmissions={}, "
+                                + "duplicates={}, drops={}, delivered={}",
+                        sendWindow.size(),
+                        buffered(),
+                        acknowledgedPackets,
+                        retransmissions,
+                        duplicatePackets,
+                        droppedPackets,
+                        deliveredPackets);
+            }
+            sendWindow.clear();
+            receiveWindow.clear();
+            outboundQueue.clear();
+            reassemblies.clear();
+            outboundQueueBytes = Normal.LONG_ZERO;
+            reassemblyBytes = Normal.LONG_ZERO;
+            udp.close();
+        }
+    }
+
+    /**
+     * Removes acknowledged packets from the send window.
+     *
+     * @param packet ACK packet
+     * @throws ValidateException if the packet is {@code null} or is not an acknowledgement
+     * @throws StatefulException if the endpoint is closed
+     */
+    public synchronized void acknowledge(final KcpPacket packet) {
+        Assert.notNull(packet, () -> new ValidateException("KCP ACK packet must not be null"));
+        ensureOpen();
+        acknowledgePacket(packet);
+    }
+
+    /**
+     * Returns buffered inbound packet count.
+     *
+     * @return buffered count
+     */
+    public synchronized int buffered() {
+        int fragments = receiveWindow.size();
+        for (final ReassemblyState state : reassemblies.values()) {
+            fragments += state.fragments.size();
+        }
+        return fragments;
+    }
+
+    /**
+     * Returns whether this endpoint is closed.
+     *
+     * @return {@code true} after endpoint resources have been released
+     */
+    public boolean closed() {
+        return closed.get();
+    }
+
+    /**
      * Creates a KCP network.
      *
      * @param udp UDP network transferred to the endpoint
@@ -266,29 +331,22 @@ public class KcpNetwork implements AutoCloseable {
     }
 
     /**
-     * Converts a KCP address to a UDP address for transport.
+     * Decodes a packet payload.
      *
-     * @param address KCP or UDP address to adapt
-     * @return original UDP address or an equivalent address using the UDP scheme
+     * @param packet inbound data or acknowledgement packet
+     * @return packet payload, or an empty payload after processing an acknowledgement
+     * @throws ValidateException if the packet is {@code null} or an invalid acknowledgement
+     * @throws StatefulException if the endpoint is closed
      */
-    private static Address toUdp(final Address address) {
-        if (Transport.UDP.scheme().equals(address.scheme())) {
-            return address;
+    public synchronized Payload decode(final KcpPacket packet) {
+        Assert.notNull(packet, () -> new ValidateException("KCP packet must not be null"));
+        ensureOpen();
+        if (packet.type() == KcpPacket.Type.ACK) {
+            acknowledge(packet);
+            return Payload.empty();
         }
-        return Address.parse(
-                Transport.UDP.scheme() + Symbol.COLON + Symbol.SLASH + Symbol.SLASH + address.host() + Symbol.COLON
-                        + address.port());
-    }
-
-    /**
-     * Computes unsigned 32-bit sequence distance for wrap-around comparisons.
-     *
-     * @param from base sequence
-     * @param to   target sequence
-     * @return distance in the KCP sequence space
-     */
-    private static long sequenceDistance(final long from, final long to) {
-        return (to - from) & Builder.UNSIGNED_INT_MASK;
+        final ByteString bytes = packet.payloadBytes();
+        return bytes.size() == Normal._0 ? Payload.empty() : Payload.of(bytes);
     }
 
     /**
@@ -327,22 +385,38 @@ public class KcpNetwork implements AutoCloseable {
     }
 
     /**
-     * Decodes a packet payload.
+     * Opens the underlying UDP session.
      *
-     * @param packet inbound data or acknowledgement packet
-     * @return packet payload, or an empty payload after processing an acknowledgement
-     * @throws ValidateException if the packet is {@code null} or an invalid acknowledgement
+     * @param address remote KCP or UDP address
+     * @return connected UDP session opened by the owned network
+     * @throws ValidateException if {@code address} is {@code null}
      * @throws StatefulException if the endpoint is closed
      */
-    public synchronized Payload decode(final KcpPacket packet) {
-        Assert.notNull(packet, () -> new ValidateException("KCP packet must not be null"));
+    public UdpSession open(final Address address) {
+        Assert.notNull(address, () -> new ValidateException("KCP address must not be null"));
         ensureOpen();
-        if (packet.type() == KcpPacket.Type.ACK) {
-            acknowledge(packet);
-            return Payload.empty();
-        }
-        final ByteString bytes = packet.payloadBytes();
-        return bytes.size() == Normal._0 ? Payload.empty() : Payload.of(bytes);
+        return udp.connect(toUdp(address));
+    }
+
+    /**
+     * Encodes a packet to datagram bytes.
+     *
+     * @param packet packet to serialize
+     * @return newly allocated KCP datagram bytes
+     * @throws ValidateException if {@code packet} is {@code null}
+     */
+    public byte[] pack(final KcpPacket packet) {
+        Assert.notNull(packet, () -> new ValidateException("KCP packet must not be null"));
+        return packet.datagram();
+    }
+
+    /**
+     * Returns unacknowledged packet count.
+     *
+     * @return pending count
+     */
+    public synchronized int pending() {
+        return sendWindow.size();
     }
 
     /**
@@ -418,43 +492,6 @@ public class KcpNetwork implements AutoCloseable {
     }
 
     /**
-     * Removes acknowledged packets from the send window.
-     *
-     * @param packet ACK packet
-     * @throws ValidateException if the packet is {@code null} or is not an acknowledgement
-     * @throws StatefulException if the endpoint is closed
-     */
-    public synchronized void acknowledge(final KcpPacket packet) {
-        Assert.notNull(packet, () -> new ValidateException("KCP ACK packet must not be null"));
-        ensureOpen();
-        acknowledgePacket(packet);
-    }
-
-    /**
-     * Removes one acknowledged packet without draining queued messages.
-     *
-     * @param packet ACK packet
-     */
-    private void acknowledgePacket(final KcpPacket packet) {
-        if (packet.type() != KcpPacket.Type.ACK) {
-            throw new ValidateException("KCP acknowledgement requires ACK packet");
-        }
-        final SentPacket sent = sendWindow.remove(packet.acknowledgement());
-        if (sent != null) {
-            acknowledgedPackets++;
-            updateRtt(sent.sentAt);
-            congestionWindow = Math.min(policy.sendWindowSize(), Math.max(Normal._1, congestionWindow + Normal._1));
-        } else if (DEBUG_ENABLED) {
-            Logger.debug(
-                    false,
-                    "Fabric",
-                    "KCP acknowledgement ignored: sequence={}, pending={}",
-                    packet.acknowledgement(),
-                    sendWindow.size());
-        }
-    }
-
-    /**
      * Returns due retransmission packets and advances their retry timestamp.
      *
      * @return packets due for retransmission
@@ -505,28 +542,6 @@ public class KcpNetwork implements AutoCloseable {
     }
 
     /**
-     * Returns unacknowledged packet count.
-     *
-     * @return pending count
-     */
-    public synchronized int pending() {
-        return sendWindow.size();
-    }
-
-    /**
-     * Returns buffered inbound packet count.
-     *
-     * @return buffered count
-     */
-    public synchronized int buffered() {
-        int fragments = receiveWindow.size();
-        for (final ReassemblyState state : reassemblies.values()) {
-            fragments += state.fragments.size();
-        }
-        return fragments;
-    }
-
-    /**
      * Returns a KCP state snapshot for pressure tests and runtime telemetry.
      *
      * @return state snapshot
@@ -534,18 +549,6 @@ public class KcpNetwork implements AutoCloseable {
     public synchronized Stats stats() {
         return new Stats(sendWindow.size(), buffered(), acknowledgedPackets, retransmissions, duplicatePackets,
                 droppedPackets, receivedPackets, deliveredPackets, lastRttMillis, smoothedRttMillis, congestionWindow);
-    }
-
-    /**
-     * Encodes a packet to datagram bytes.
-     *
-     * @param packet packet to serialize
-     * @return newly allocated KCP datagram bytes
-     * @throws ValidateException if {@code packet} is {@code null}
-     */
-    public byte[] pack(final KcpPacket packet) {
-        Assert.notNull(packet, () -> new ValidateException("KCP packet must not be null"));
-        return packet.datagram();
     }
 
     /**
@@ -576,94 +579,50 @@ public class KcpNetwork implements AutoCloseable {
     }
 
     /**
-     * Opens the underlying UDP session.
+     * Creates an ACK using the inbound packet version, with legacy data acknowledged as V1.
      *
-     * @param address remote KCP or UDP address
-     * @return connected UDP session opened by the owned network
-     * @throws ValidateException if {@code address} is {@code null}
-     * @throws StatefulException if the endpoint is closed
+     * @param packet inbound data packet
+     * @return ACK packet
      */
-    public UdpSession open(final Address address) {
-        Assert.notNull(address, () -> new ValidateException("KCP address must not be null"));
-        ensureOpen();
-        return udp.connect(toUdp(address));
+    private KcpPacket acknowledgementFor(final KcpPacket packet) {
+        if (packet.version() == Normal._2) {
+            return new KcpPacket(Normal._2, KcpPacket.Type.ACK, Normal._0, packet.sequence(), remainingReceiveWindow(),
+                    now(), Normal._0, Normal._0, Normal._0, ByteString.EMPTY);
+        }
+        return KcpPacket.ack(packet.sequence(), remainingReceiveWindow(), now());
     }
 
     /**
-     * Closes this KCP endpoint and releases retained packet windows.
+     * Removes one acknowledged packet without draining queued messages.
+     *
+     * @param packet ACK packet
      */
-    @Override
-    public synchronized void close() {
-        if (closed.compareAndSet(false, true)) {
-            if (DEBUG_ENABLED) {
-                Logger.debug(
-                        false,
-                        "Fabric",
-                        "KCP endpoint closing: pending={}, buffered={}, acknowledged={}, retransmissions={}, "
-                                + "duplicates={}, drops={}, delivered={}",
-                        sendWindow.size(),
-                        buffered(),
-                        acknowledgedPackets,
-                        retransmissions,
-                        duplicatePackets,
-                        droppedPackets,
-                        deliveredPackets);
-            }
-            sendWindow.clear();
-            receiveWindow.clear();
-            outboundQueue.clear();
-            reassemblies.clear();
-            outboundQueueBytes = Normal.LONG_ZERO;
-            reassemblyBytes = Normal.LONG_ZERO;
-            udp.close();
+    private void acknowledgePacket(final KcpPacket packet) {
+        if (packet.type() != KcpPacket.Type.ACK) {
+            throw new ValidateException("KCP acknowledgement requires ACK packet");
+        }
+        final SentPacket sent = sendWindow.remove(packet.acknowledgement());
+        if (sent != null) {
+            acknowledgedPackets++;
+            updateRtt(sent.sentAt);
+            congestionWindow = Math.min(policy.sendWindowSize(), Math.max(Normal._1, congestionWindow + Normal._1));
+        } else if (DEBUG_ENABLED) {
+            Logger.debug(
+                    false,
+                    "Fabric",
+                    "KCP acknowledgement ignored: sequence={}, pending={}",
+                    packet.acknowledgement(),
+                    sendWindow.size());
         }
     }
 
     /**
-     * Returns whether this endpoint is closed.
+     * Calculates the current outbound limit from the configured send window and congestion window.
      *
-     * @return {@code true} after endpoint resources have been released
+     * @return maximum unacknowledged packets allowed now
      */
-    public boolean closed() {
-        return closed.get();
-    }
-
-    /**
-     * Emits queued fragments until the current send and congestion windows are full.
-     *
-     * @return packets ready for UDP send
-     */
-    private List<KcpPacket> drainOutbound() {
-        final ArrayList<KcpPacket> emitted = new ArrayList<>();
-        final int wireVersion = policy.wireVersion();
-        while (sendWindow.size() < currentSendLimit() && !outboundQueue.isEmpty()) {
-            final OutboundMessage message = outboundQueue.peekFirst();
-            final int maxPayload = wireVersion == Normal._1 ? Builder.KCP_PACKET_V1_MAX_PAYLOAD
-                    : Builder.KCP_PACKET_V2_MAX_PAYLOAD;
-            final int start = message.nextFragment * maxPayload;
-            final int end = Math.min(message.bytes.size(), start + maxPayload);
-            final ByteString fragment = message.bytes.substring(start, end);
-            final long currentSequence = nextSequence();
-            final long currentTime = now();
-            final KcpPacket packet = wireVersion == Normal._1
-                    ? KcpPacket.data(currentSequence, fragment, remainingReceiveWindow(), currentTime)
-                    : KcpPacket.dataV2(
-                            currentSequence,
-                            fragment,
-                            remainingReceiveWindow(),
-                            currentTime,
-                            message.messageId,
-                            message.nextFragment,
-                            message.fragmentCount);
-            sendWindow.put(currentSequence, new SentPacket(packet, currentTime, Normal._0));
-            emitted.add(packet);
-            message.nextFragment++;
-            if (message.nextFragment == message.fragmentCount) {
-                outboundQueue.removeFirst();
-                outboundQueueBytes -= message.bytes.size();
-            }
-        }
-        return List.copyOf(emitted);
+    private int currentSendLimit() {
+        return Math.min(policy.sendWindowSize(), Math.max(Normal._1, congestionWindow));
     }
 
     /**
@@ -756,19 +715,50 @@ public class KcpNetwork implements AutoCloseable {
     }
 
     /**
-     * Returns retained reassembly bytes for one source.
+     * Emits queued fragments until the current send and congestion windows are full.
      *
-     * @param source source identity
-     * @return retained bytes
+     * @return packets ready for UDP send
      */
-    private long sourceReassemblyBytes(final Object source) {
-        long bytes = Normal.LONG_ZERO;
-        for (final Map.Entry<ReassemblyKey, ReassemblyState> entry : reassemblies.entrySet()) {
-            if (entry.getKey().source == source) {
-                bytes += entry.getValue().bytes;
+    private List<KcpPacket> drainOutbound() {
+        final ArrayList<KcpPacket> emitted = new ArrayList<>();
+        final int wireVersion = policy.wireVersion();
+        while (sendWindow.size() < currentSendLimit() && !outboundQueue.isEmpty()) {
+            final OutboundMessage message = outboundQueue.peekFirst();
+            final int maxPayload = wireVersion == Normal._1 ? Builder.KCP_PACKET_V1_MAX_PAYLOAD
+                    : Builder.KCP_PACKET_V2_MAX_PAYLOAD;
+            final int start = message.nextFragment * maxPayload;
+            final int end = Math.min(message.bytes.size(), start + maxPayload);
+            final ByteString fragment = message.bytes.substring(start, end);
+            final long currentSequence = nextSequence();
+            final long currentTime = now();
+            final KcpPacket packet = wireVersion == Normal._1
+                    ? KcpPacket.data(currentSequence, fragment, remainingReceiveWindow(), currentTime)
+                    : KcpPacket.dataV2(
+                            currentSequence,
+                            fragment,
+                            remainingReceiveWindow(),
+                            currentTime,
+                            message.messageId,
+                            message.nextFragment,
+                            message.fragmentCount);
+            sendWindow.put(currentSequence, new SentPacket(packet, currentTime, Normal._0));
+            emitted.add(packet);
+            message.nextFragment++;
+            if (message.nextFragment == message.fragmentCount) {
+                outboundQueue.removeFirst();
+                outboundQueueBytes -= message.bytes.size();
             }
         }
-        return bytes;
+        return List.copyOf(emitted);
+    }
+
+    /**
+     * Guards send and receive operations after the KCP endpoint has been closed.
+     */
+    private void ensureOpen() {
+        if (closed.get()) {
+            throw new StatefulException("KCP network is closed");
+        }
     }
 
     /**
@@ -803,26 +793,13 @@ public class KcpNetwork implements AutoCloseable {
     }
 
     /**
-     * Creates an ACK using the inbound packet version, with legacy data acknowledged as V1.
+     * Returns whether a received sequence has already fallen behind the expected sequence space.
      *
-     * @param packet inbound data packet
-     * @return ACK packet
+     * @param current received sequence
+     * @return {@code true} when the packet is older than the receive window can use
      */
-    private KcpPacket acknowledgementFor(final KcpPacket packet) {
-        if (packet.version() == Normal._2) {
-            return new KcpPacket(Normal._2, KcpPacket.Type.ACK, Normal._0, packet.sequence(), remainingReceiveWindow(),
-                    now(), Normal._0, Normal._0, Normal._0, ByteString.EMPTY);
-        }
-        return KcpPacket.ack(packet.sequence(), remainingReceiveWindow(), now());
-    }
-
-    /**
-     * Returns and advances the unsigned packet sequence.
-     *
-     * @return current sequence
-     */
-    private long nextSequence() {
-        return sequence.getAndUpdate(value -> (value + Normal._1) & Builder.UNSIGNED_INT_MASK);
+    private boolean isBeforeExpected(final long current) {
+        return sequenceDistance(expectedReceiveSequence, current) >= Builder.KCP_NETWORK_HALF_SEQUENCE_SPACE;
     }
 
     /**
@@ -835,21 +812,12 @@ public class KcpNetwork implements AutoCloseable {
     }
 
     /**
-     * Calculates how many sequence slots can still be accepted into the inbound reorder buffer.
+     * Returns and advances the unsigned packet sequence.
      *
-     * @return available receive window slots
+     * @return current sequence
      */
-    private int remainingReceiveWindow() {
-        return Math.max(Normal._0, policy.receiveWindowSize() - receiveWindow.size());
-    }
-
-    /**
-     * Calculates the current outbound limit from the configured send window and congestion window.
-     *
-     * @return maximum unacknowledged packets allowed now
-     */
-    private int currentSendLimit() {
-        return Math.min(policy.sendWindowSize(), Math.max(Normal._1, congestionWindow));
+    private long nextSequence() {
+        return sequence.getAndUpdate(value -> (value + Normal._1) & Builder.UNSIGNED_INT_MASK);
     }
 
     /**
@@ -862,13 +830,54 @@ public class KcpNetwork implements AutoCloseable {
     }
 
     /**
-     * Returns whether a received sequence has already fallen behind the expected sequence space.
+     * Calculates how many sequence slots can still be accepted into the inbound reorder buffer.
      *
-     * @param current received sequence
-     * @return {@code true} when the packet is older than the receive window can use
+     * @return available receive window slots
      */
-    private boolean isBeforeExpected(final long current) {
-        return sequenceDistance(expectedReceiveSequence, current) >= Builder.KCP_NETWORK_HALF_SEQUENCE_SPACE;
+    private int remainingReceiveWindow() {
+        return Math.max(Normal._0, policy.receiveWindowSize() - receiveWindow.size());
+    }
+
+    /**
+     * Computes unsigned 32-bit sequence distance for wrap-around comparisons.
+     *
+     * @param from base sequence
+     * @param to   target sequence
+     * @return distance in the KCP sequence space
+     */
+    private static long sequenceDistance(final long from, final long to) {
+        return (to - from) & Builder.UNSIGNED_INT_MASK;
+    }
+
+    /**
+     * Returns retained reassembly bytes for one source.
+     *
+     * @param source source identity
+     * @return retained bytes
+     */
+    private long sourceReassemblyBytes(final Object source) {
+        long bytes = Normal.LONG_ZERO;
+        for (final Map.Entry<ReassemblyKey, ReassemblyState> entry : reassemblies.entrySet()) {
+            if (entry.getKey().source == source) {
+                bytes += entry.getValue().bytes;
+            }
+        }
+        return bytes;
+    }
+
+    /**
+     * Converts a KCP address to a UDP address for transport.
+     *
+     * @param address KCP or UDP address to adapt
+     * @return original UDP address or an equivalent address using the UDP scheme
+     */
+    private static Address toUdp(final Address address) {
+        if (Transport.UDP.scheme().equals(address.scheme())) {
+            return address;
+        }
+        return Address.parse(
+                Transport.UDP.scheme() + Symbol.COLON + Symbol.SLASH + Symbol.SLASH + address.host() + Symbol.COLON
+                        + address.port());
     }
 
     /**
@@ -881,15 +890,6 @@ public class KcpNetwork implements AutoCloseable {
         lastRttMillis = sample;
         smoothedRttMillis = smoothedRttMillis < Normal._0 ? sample
                 : ((smoothedRttMillis * Normal._7) + sample) / Normal._8;
-    }
-
-    /**
-     * Guards send and receive operations after the KCP endpoint has been closed.
-     */
-    private void ensureOpen() {
-        if (closed.get()) {
-            throw new StatefulException("KCP network is closed");
-        }
     }
 
     /**

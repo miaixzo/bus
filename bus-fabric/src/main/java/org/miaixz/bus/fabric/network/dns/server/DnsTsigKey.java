@@ -121,6 +121,76 @@ public class DnsTsigKey {
     }
 
     /**
+     * Returns the canonical TSIG algorithm DNS name.
+     *
+     * @return TSIG algorithm name ending with a dot
+     */
+    public String algorithmName() {
+        return algorithmName;
+    }
+
+    /**
+     * Creates an HMAC-SHA256 TSIG key from raw shared secret bytes.
+     *
+     * @param name   key owner name
+     * @param secret raw shared secret bytes
+     * @return immutable TSIG key
+     */
+    public static DnsTsigKey hmacSha256(final String name, final byte[] secret) {
+        return of(name, HMAC_SHA256, secret);
+    }
+
+    /**
+     * Creates an HMAC-SHA256 TSIG key from a base64 shared secret.
+     *
+     * @param name         key owner name
+     * @param base64Secret base64-encoded shared secret
+     * @return immutable TSIG key
+     */
+    public static DnsTsigKey hmacSha256Base64(final String name, final String base64Secret) {
+        return ofBase64(name, HMAC_SHA256, base64Secret);
+    }
+
+    /**
+     * Returns the Java Cryptography Architecture MAC algorithm name.
+     *
+     * @return JCA MAC algorithm name
+     */
+    public String macAlgorithm() {
+        return macAlgorithm;
+    }
+
+    /**
+     * Returns the maximum MAC length carried by this TSIG algorithm.
+     *
+     * @return maximum MAC bytes
+     */
+    public int macLengthBytes() {
+        return macLengthBytes;
+    }
+
+    /**
+     * Returns whether this key matches a parsed TSIG owner and algorithm.
+     *
+     * @param candidateName      parsed TSIG owner name
+     * @param candidateAlgorithm parsed TSIG algorithm name
+     * @return true when both names match canonically
+     */
+    public boolean matches(final String candidateName, final String candidateAlgorithm) {
+        return name.equals(DnsName.normalize(candidateName))
+                && algorithmName.equals(DnsName.normalize(candidateAlgorithm));
+    }
+
+    /**
+     * Returns the canonical key owner name.
+     *
+     * @return key owner name ending with a dot
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
      * Creates a TSIG key from a DNS algorithm name and raw shared secret bytes.
      *
      * @param name          key owner name
@@ -149,25 +219,12 @@ public class DnsTsigKey {
     }
 
     /**
-     * Creates an HMAC-SHA256 TSIG key from raw shared secret bytes.
+     * Returns a copy of the raw shared secret bytes.
      *
-     * @param name   key owner name
-     * @param secret raw shared secret bytes
-     * @return immutable TSIG key
+     * @return shared secret copy
      */
-    public static DnsTsigKey hmacSha256(final String name, final byte[] secret) {
-        return of(name, HMAC_SHA256, secret);
-    }
-
-    /**
-     * Creates an HMAC-SHA256 TSIG key from a base64 shared secret.
-     *
-     * @param name         key owner name
-     * @param base64Secret base64-encoded shared secret
-     * @return immutable TSIG key
-     */
-    public static DnsTsigKey hmacSha256Base64(final String name, final String base64Secret) {
-        return ofBase64(name, HMAC_SHA256, base64Secret);
+    public byte[] secret() {
+        return Arrays.copyOf(secret, secret.length);
     }
 
     /**
@@ -190,6 +247,19 @@ public class DnsTsigKey {
             case HMAC_SHA512_256 -> new Algorithm(HMAC_SHA512_256, "HmacSHA512", 32);
             default -> throw new ValidateException("DNS TSIG algorithm is unsupported: " + normalized);
         };
+    }
+
+    /**
+     * Copies and validates shared secret bytes.
+     *
+     * @param value candidate shared secret bytes
+     * @return shared secret copy
+     */
+    private static byte[] copySecret(final byte[] value) {
+        if (value == null || value.length == 0) {
+            throw new ValidateException("DNS TSIG key secret must not be empty");
+        }
+        return Arrays.copyOf(value, value.length);
     }
 
     /**
@@ -219,82 +289,11 @@ public class DnsTsigKey {
     }
 
     /**
-     * Copies and validates shared secret bytes.
-     *
-     * @param value candidate shared secret bytes
-     * @return shared secret copy
-     */
-    private static byte[] copySecret(final byte[] value) {
-        if (value == null || value.length == 0) {
-            throw new ValidateException("DNS TSIG key secret must not be empty");
-        }
-        return Arrays.copyOf(value, value.length);
-    }
-
-    /**
-     * Returns the canonical key owner name.
-     *
-     * @return key owner name ending with a dot
-     */
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Returns the canonical TSIG algorithm DNS name.
-     *
-     * @return TSIG algorithm name ending with a dot
-     */
-    public String algorithmName() {
-        return algorithmName;
-    }
-
-    /**
-     * Returns the Java Cryptography Architecture MAC algorithm name.
-     *
-     * @return JCA MAC algorithm name
-     */
-    public String macAlgorithm() {
-        return macAlgorithm;
-    }
-
-    /**
-     * Returns the maximum MAC length carried by this TSIG algorithm.
-     *
-     * @return maximum MAC bytes
-     */
-    public int macLengthBytes() {
-        return macLengthBytes;
-    }
-
-    /**
-     * Returns a copy of the raw shared secret bytes.
-     *
-     * @return shared secret copy
-     */
-    public byte[] secret() {
-        return Arrays.copyOf(secret, secret.length);
-    }
-
-    /**
-     * Returns whether this key matches a parsed TSIG owner and algorithm.
-     *
-     * @param candidateName      parsed TSIG owner name
-     * @param candidateAlgorithm parsed TSIG algorithm name
-     * @return true when both names match canonically
-     */
-    public boolean matches(final String candidateName, final String candidateAlgorithm) {
-        return name.equals(DnsName.normalize(candidateName))
-                && algorithmName.equals(DnsName.normalize(candidateAlgorithm));
-    }
-
-    /**
      * Algorithm metadata used while creating keys.
      *
      * @param name           canonical TSIG algorithm DNS name
      * @param macAlgorithm   Java Cryptography Architecture MAC algorithm name
      * @param macLengthBytes maximum MAC bytes carried on the wire
-     * @author Kimi Liu
      */
     private record Algorithm(String name, String macAlgorithm, int macLengthBytes) {
     }

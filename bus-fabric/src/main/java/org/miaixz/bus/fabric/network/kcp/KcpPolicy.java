@@ -137,12 +137,14 @@ public class KcpPolicy implements Policy {
     }
 
     /**
-     * Returns the shared default KCP policy.
+     * Adds this complete KCP policy to an immutable option snapshot.
      *
-     * @return default KCP policy
+     * @param options option source
+     * @return updated options containing this policy
      */
-    public static KcpPolicy defaults() {
-        return DEFAULTS;
+    @Override
+    public Options from(final Options options) {
+        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
     }
 
     /**
@@ -155,184 +157,12 @@ public class KcpPolicy implements Policy {
     }
 
     /**
-     * Resolves the KCP policy from an option snapshot.
+     * Returns the shared default KCP policy.
      *
-     * @param options option source
-     * @return configured policy or the shared default policy
+     * @return default KCP policy
      */
-    public static KcpPolicy resolve(final Options options) {
-        final Options current = Assert.notNull(options, () -> new ValidateException("Options must not be null"));
-        final KcpPolicy configured = current.get(OPTION);
-        return configured == null ? defaults() : configured;
-    }
-
-    /**
-     * Validates the supported wire format version.
-     *
-     * @param value wire version candidate
-     * @return validated wire version
-     */
-    private static int wireVersion(final int value) {
-        if (value != Normal._1 && value != Normal._2) {
-            throw new ValidateException("KCP wire version must be 1 or 2");
-        }
-        return value;
-    }
-
-    /**
-     * Validates a KCP packet window size.
-     *
-     * @param value window size candidate
-     * @param name  logical field name used in validation messages
-     * @return validated window size
-     */
-    private static int window(final int value, final String name) {
-        return Assert.checkBetween(
-                value,
-                Normal._1,
-                Normal._65535,
-                () -> new ValidateException(name + " must be between 1 and 65535"));
-    }
-
-    /**
-     * Validates a positive integer limit.
-     *
-     * @param value limit candidate
-     * @param name  logical field name used in validation messages
-     * @return validated positive limit
-     */
-    private static int positive(final int value, final String name) {
-        if (value <= Normal._0) {
-            throw new ValidateException(name + " must be positive");
-        }
-        return value;
-    }
-
-    /**
-     * Validates a positive long limit.
-     *
-     * @param value limit candidate
-     * @param name  logical field name used in validation messages
-     * @return validated positive limit
-     */
-    private static long positive(final long value, final String name) {
-        if (value <= Normal.LONG_ZERO) {
-            throw new ValidateException(name + " must be positive");
-        }
-        return value;
-    }
-
-    /**
-     * Validates a non-negative duration.
-     *
-     * @param value duration candidate
-     * @param name  logical field name used in validation messages
-     * @return validated duration
-     */
-    private static Duration duration(final Duration value, final String name) {
-        final Duration checked = Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-        if (checked.isNegative()) {
-            throw new ValidateException(name + " must not be negative");
-        }
-        return checked;
-    }
-
-    /**
-     * Converts a duration to its exact millisecond representation.
-     *
-     * @param value validated duration
-     * @param name  logical field name used in validation messages
-     * @return duration in milliseconds
-     */
-    private static long millis(final Duration value, final String name) {
-        try {
-            return value.toMillis();
-        } catch (final ArithmeticException e) {
-            throw new ValidateException(name + " is too large", e);
-        }
-    }
-
-    /**
-     * Adds this complete KCP policy to an immutable option snapshot.
-     *
-     * @param options option source
-     * @return updated options containing this policy
-     */
-    @Override
-    public Options from(final Options options) {
-        return Assert.notNull(options, () -> new ValidateException("Options must not be null")).with(OPTION, this);
-    }
-
-    /**
-     * Returns the KCP wire format version.
-     *
-     * @return wire version, either {@code 1} or {@code 2}
-     */
-    public int wireVersion() {
-        return wireVersion;
-    }
-
-    /**
-     * Returns the outbound packet window size.
-     *
-     * @return send window size
-     */
-    public int sendWindowSize() {
-        return sendWindowSize;
-    }
-
-    /**
-     * Returns the inbound packet window size.
-     *
-     * @return receive window size
-     */
-    public int receiveWindowSize() {
-        return receiveWindowSize;
-    }
-
-    /**
-     * Returns the retransmission delay.
-     *
-     * @return non-negative retransmission delay
-     */
-    public Duration retransmitDelay() {
-        return retransmitDelay;
-    }
-
-    /**
-     * Returns the precomputed retransmission delay.
-     *
-     * @return retransmission delay in milliseconds
-     */
-    public long retransmitDelayMillis() {
-        return retransmitDelayMillis;
-    }
-
-    /**
-     * Returns the retransmission attempt limit.
-     *
-     * @return positive maximum retransmission count
-     */
-    public int maxRetransmissions() {
-        return maxRetransmissions;
-    }
-
-    /**
-     * Returns the incomplete-message lifetime.
-     *
-     * @return non-negative reassembly timeout
-     */
-    public Duration reassemblyTimeout() {
-        return reassemblyTimeout;
-    }
-
-    /**
-     * Returns the precomputed incomplete-message lifetime.
-     *
-     * @return reassembly timeout in milliseconds
-     */
-    public long reassemblyTimeoutMillis() {
-        return reassemblyTimeoutMillis;
+    public static KcpPolicy defaults() {
+        return DEFAULTS;
     }
 
     /**
@@ -372,6 +202,15 @@ public class KcpPolicy implements Policy {
     }
 
     /**
+     * Returns the retransmission attempt limit.
+     *
+     * @return positive maximum retransmission count
+     */
+    public int maxRetransmissions() {
+        return maxRetransmissions;
+    }
+
+    /**
      * Returns the per-source reassembly memory limit.
      *
      * @return positive per-source reassembly limit in bytes
@@ -381,9 +220,168 @@ public class KcpPolicy implements Policy {
     }
 
     /**
-     * Builder for immutable KCP policies.
+     * Returns the incomplete-message lifetime.
      *
-     * @author Kimi Liu
+     * @return non-negative reassembly timeout
+     */
+    public Duration reassemblyTimeout() {
+        return reassemblyTimeout;
+    }
+
+    /**
+     * Returns the precomputed incomplete-message lifetime.
+     *
+     * @return reassembly timeout in milliseconds
+     */
+    public long reassemblyTimeoutMillis() {
+        return reassemblyTimeoutMillis;
+    }
+
+    /**
+     * Returns the inbound packet window size.
+     *
+     * @return receive window size
+     */
+    public int receiveWindowSize() {
+        return receiveWindowSize;
+    }
+
+    /**
+     * Resolves the KCP policy from an option snapshot.
+     *
+     * @param options option source
+     * @return configured policy or the shared default policy
+     */
+    public static KcpPolicy resolve(final Options options) {
+        final Options current = Assert.notNull(options, () -> new ValidateException("Options must not be null"));
+        final KcpPolicy configured = current.get(OPTION);
+        return configured == null ? defaults() : configured;
+    }
+
+    /**
+     * Returns the retransmission delay.
+     *
+     * @return non-negative retransmission delay
+     */
+    public Duration retransmitDelay() {
+        return retransmitDelay;
+    }
+
+    /**
+     * Returns the precomputed retransmission delay.
+     *
+     * @return retransmission delay in milliseconds
+     */
+    public long retransmitDelayMillis() {
+        return retransmitDelayMillis;
+    }
+
+    /**
+     * Returns the outbound packet window size.
+     *
+     * @return send window size
+     */
+    public int sendWindowSize() {
+        return sendWindowSize;
+    }
+
+    /**
+     * Returns the KCP wire format version.
+     *
+     * @return wire version, either {@code 1} or {@code 2}
+     */
+    public int wireVersion() {
+        return wireVersion;
+    }
+
+    /**
+     * Validates a non-negative duration.
+     *
+     * @param value duration candidate
+     * @param name  logical field name used in validation messages
+     * @return validated duration
+     */
+    private static Duration duration(final Duration value, final String name) {
+        final Duration checked = Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
+        if (checked.isNegative()) {
+            throw new ValidateException(name + " must not be negative");
+        }
+        return checked;
+    }
+
+    /**
+     * Converts a duration to its exact millisecond representation.
+     *
+     * @param value validated duration
+     * @param name  logical field name used in validation messages
+     * @return duration in milliseconds
+     */
+    private static long millis(final Duration value, final String name) {
+        try {
+            return value.toMillis();
+        } catch (final ArithmeticException e) {
+            throw new ValidateException(name + " is too large", e);
+        }
+    }
+
+    /**
+     * Validates a positive integer limit.
+     *
+     * @param value limit candidate
+     * @param name  logical field name used in validation messages
+     * @return validated positive limit
+     */
+    private static int positive(final int value, final String name) {
+        if (value <= Normal._0) {
+            throw new ValidateException(name + " must be positive");
+        }
+        return value;
+    }
+
+    /**
+     * Validates a positive long limit.
+     *
+     * @param value limit candidate
+     * @param name  logical field name used in validation messages
+     * @return validated positive limit
+     */
+    private static long positive(final long value, final String name) {
+        if (value <= Normal.LONG_ZERO) {
+            throw new ValidateException(name + " must be positive");
+        }
+        return value;
+    }
+
+    /**
+     * Validates a KCP packet window size.
+     *
+     * @param value window size candidate
+     * @param name  logical field name used in validation messages
+     * @return validated window size
+     */
+    private static int window(final int value, final String name) {
+        return Assert.checkBetween(
+                value,
+                Normal._1,
+                Normal._65535,
+                () -> new ValidateException(name + " must be between 1 and 65535"));
+    }
+
+    /**
+     * Validates the supported wire format version.
+     *
+     * @param value wire version candidate
+     * @return validated wire version
+     */
+    private static int wireVersion(final int value) {
+        if (value != Normal._1 && value != Normal._2) {
+            throw new ValidateException("KCP wire version must be 1 or 2");
+        }
+        return value;
+    }
+
+    /**
+     * Builder for immutable KCP policies.
      */
     public static class Builder {
 
@@ -450,69 +448,12 @@ public class KcpPolicy implements Policy {
         }
 
         /**
-         * Sets the KCP wire format version.
+         * Builds and validates an immutable KCP policy.
          *
-         * @param value wire version, either {@code 1} or {@code 2}
-         * @return this builder
+         * @return immutable KCP policy containing the current builder values
          */
-        public Builder wireVersion(final int value) {
-            wireVersion = value;
-            return this;
-        }
-
-        /**
-         * Sets the outbound packet window size.
-         *
-         * @param value window size from 1 through 65535
-         * @return this builder
-         */
-        public Builder sendWindowSize(final int value) {
-            sendWindowSize = value;
-            return this;
-        }
-
-        /**
-         * Sets the inbound packet window size.
-         *
-         * @param value window size from 1 through 65535
-         * @return this builder
-         */
-        public Builder receiveWindowSize(final int value) {
-            receiveWindowSize = value;
-            return this;
-        }
-
-        /**
-         * Sets the retransmission delay.
-         *
-         * @param value non-negative retransmission delay
-         * @return this builder
-         */
-        public Builder retransmitDelay(final Duration value) {
-            retransmitDelay = value;
-            return this;
-        }
-
-        /**
-         * Sets the retransmission attempt limit.
-         *
-         * @param value positive maximum retransmission count
-         * @return this builder
-         */
-        public Builder maxRetransmissions(final int value) {
-            maxRetransmissions = value;
-            return this;
-        }
-
-        /**
-         * Sets the incomplete-message lifetime.
-         *
-         * @param value non-negative reassembly timeout
-         * @return this builder
-         */
-        public Builder reassemblyTimeout(final Duration value) {
-            reassemblyTimeout = value;
-            return this;
+        public KcpPolicy build() {
+            return new KcpPolicy(this);
         }
 
         /**
@@ -560,6 +501,17 @@ public class KcpPolicy implements Policy {
         }
 
         /**
+         * Sets the retransmission attempt limit.
+         *
+         * @param value positive maximum retransmission count
+         * @return this builder
+         */
+        public Builder maxRetransmissions(final int value) {
+            maxRetransmissions = value;
+            return this;
+        }
+
+        /**
          * Sets the per-source reassembly memory limit.
          *
          * @param value positive per-source reassembly limit in bytes
@@ -571,12 +523,58 @@ public class KcpPolicy implements Policy {
         }
 
         /**
-         * Builds and validates an immutable KCP policy.
+         * Sets the incomplete-message lifetime.
          *
-         * @return immutable KCP policy containing the current builder values
+         * @param value non-negative reassembly timeout
+         * @return this builder
          */
-        public KcpPolicy build() {
-            return new KcpPolicy(this);
+        public Builder reassemblyTimeout(final Duration value) {
+            reassemblyTimeout = value;
+            return this;
+        }
+
+        /**
+         * Sets the inbound packet window size.
+         *
+         * @param value window size from 1 through 65535
+         * @return this builder
+         */
+        public Builder receiveWindowSize(final int value) {
+            receiveWindowSize = value;
+            return this;
+        }
+
+        /**
+         * Sets the retransmission delay.
+         *
+         * @param value non-negative retransmission delay
+         * @return this builder
+         */
+        public Builder retransmitDelay(final Duration value) {
+            retransmitDelay = value;
+            return this;
+        }
+
+        /**
+         * Sets the outbound packet window size.
+         *
+         * @param value window size from 1 through 65535
+         * @return this builder
+         */
+        public Builder sendWindowSize(final int value) {
+            sendWindowSize = value;
+            return this;
+        }
+
+        /**
+         * Sets the KCP wire format version.
+         *
+         * @param value wire version, either {@code 1} or {@code 2}
+         * @return this builder
+         */
+        public Builder wireVersion(final int value) {
+            wireVersion = value;
+            return this;
         }
 
     }

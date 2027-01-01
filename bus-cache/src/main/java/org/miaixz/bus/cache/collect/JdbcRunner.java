@@ -26,8 +26,8 @@ import java.util.*;
 
 import javax.sql.DataSource;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -64,6 +64,27 @@ class JdbcRunner {
      */
     private JdbcRunner(DataSource dataSource) {
         this.dataSource = dataSource;
+    }
+
+    /**
+     * Executes a DDL statement (e.g., {@code CREATE TABLE}).
+     *
+     * @param sql the SQL statement to execute
+     */
+    void execute(String sql) {
+        try (Connection conn = dataSource.getConnection(); Statement stmt = conn.createStatement()) {
+            stmt.execute(sql);
+        } catch (SQLException e) {
+            reportSqlFailure(e);
+            Logger.error(
+                    false,
+                    "Cache",
+                    e,
+                    "JDBC cache statement execute failed: operation=execute, sqlPresent={}, exception={}",
+                    sql != null,
+                    e.getClass().getSimpleName());
+            throw new RuntimeException("Failed to execute SQL: " + sql, e);
+        }
     }
 
     /**
@@ -125,54 +146,6 @@ class JdbcRunner {
     }
 
     /**
-     * Executes a DDL statement (e.g., {@code CREATE TABLE}).
-     *
-     * @param sql the SQL statement to execute
-     */
-    void execute(String sql) {
-        try (Connection conn = dataSource.getConnection(); Statement stmt = conn.createStatement()) {
-            stmt.execute(sql);
-        } catch (SQLException e) {
-            reportSqlFailure(e);
-            Logger.error(
-                    false,
-                    "Cache",
-                    e,
-                    "JDBC cache statement execute failed: operation=execute, sqlPresent={}, exception={}",
-                    sql != null,
-                    e.getClass().getSimpleName());
-            throw new RuntimeException("Failed to execute SQL: " + sql, e);
-        }
-    }
-
-    /**
-     * Executes a parameterized DML statement (INSERT, UPDATE, DELETE).
-     *
-     * @param sql    the parameterized SQL string
-     * @param params positional bind parameters
-     * @return the number of affected rows
-     */
-    int update(String sql, Object... params) {
-        try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            for (int i = 0; i < params.length; i++) {
-                ps.setObject(i + 1, params[i]);
-            }
-            return ps.executeUpdate();
-        } catch (SQLException e) {
-            reportSqlFailure(e);
-            Logger.error(
-                    false,
-                    "Cache",
-                    e,
-                    "JDBC cache statement execute failed: operation=update, sqlPresent={}, paramCount={}, exception={}",
-                    sql != null,
-                    params == null ? 0 : params.length,
-                    e.getClass().getSimpleName());
-            throw new RuntimeException("Failed to execute update: " + sql, e);
-        }
-    }
-
-    /**
      * Executes a parameterized SELECT and returns all rows as a list of column-name-to-value maps.
      * <p>
      * Column names are taken from {@link ResultSetMetaData#getColumnLabel(int)} and are returned in the case provided
@@ -216,12 +189,48 @@ class JdbcRunner {
     }
 
     /**
+     * Executes a parameterized DML statement (INSERT, UPDATE, DELETE).
+     *
+     * @param sql    the parameterized SQL string
+     * @param params positional bind parameters
+     * @return the number of affected rows
+     */
+    int update(String sql, Object... params) {
+        try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setObject(i + 1, params[i]);
+            }
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            reportSqlFailure(e);
+            Logger.error(
+                    false,
+                    "Cache",
+                    e,
+                    "JDBC cache statement execute failed: operation=update, sqlPresent={}, paramCount={}, exception={}",
+                    sql != null,
+                    params == null ? 0 : params.length,
+                    e.getClass().getSimpleName());
+            throw new RuntimeException("Failed to execute update: " + sql, e);
+        }
+    }
+
+    /**
+     * Distinguishes JDBC timeouts from other backend failures without changing the SQLException contract.
+     *
+     * @param failure original exception from JDBC
+     */
+    private static void reportSqlFailure(SQLException failure) {
+        FAILURES.failed(
+                failure instanceof SQLTimeoutException ? Errors.Type.TIMEOUT : Errors.Type.DEPENDENCY_UNAVAILABLE,
+                failure);
+    }
+
+    /**
      * Minimal {@link DataSource} implementation backed by a single persistent {@link Connection}.
      * <p>
      * The connection is wrapped via a dynamic proxy that turns {@code close()} into a no-op, so that try-with-resources
      * blocks do not terminate the underlying connection and thereby destroy the in-memory database state (H2, SQLite).
-     *
-     * @author Kimi Liu
      */
     private static final class SingleConnectionSource implements DataSource {
 
@@ -262,6 +271,16 @@ class JdbcRunner {
         }
 
         /**
+         * Returns the login timeout, fixed at {@code 0}.
+         *
+         * @return {@code 0}
+         */
+        @Override
+        public int getLoginTimeout() {
+            return 0;
+        }
+
+        /**
          * Not supported; always throws {@link UnsupportedOperationException}.
          *
          * @return never returns normally
@@ -274,21 +293,22 @@ class JdbcRunner {
         /**
          * Not supported; always throws {@link UnsupportedOperationException}.
          *
-         * @param out ignored
+         * @return never returns normally
          */
         @Override
-        public void setLogWriter(PrintWriter out) {
+        public java.util.logging.Logger getParentLogger() {
             throw new UnsupportedOperationException();
         }
 
         /**
-         * Returns the login timeout, fixed at {@code 0}.
+         * Always returns {@code false}; this class does not wrap any interface.
          *
-         * @return {@code 0}
+         * @param iface ignored
+         * @return {@code false}
          */
         @Override
-        public int getLoginTimeout() {
-            return 0;
+        public boolean isWrapperFor(Class<?> iface) {
+            return false;
         }
 
         /**
@@ -304,10 +324,10 @@ class JdbcRunner {
         /**
          * Not supported; always throws {@link UnsupportedOperationException}.
          *
-         * @return never returns normally
+         * @param out ignored
          */
         @Override
-        public java.util.logging.Logger getParentLogger() {
+        public void setLogWriter(PrintWriter out) {
             throw new UnsupportedOperationException();
         }
 
@@ -324,28 +344,6 @@ class JdbcRunner {
             throw new SQLException("Not a wrapper");
         }
 
-        /**
-         * Always returns {@code false}; this class does not wrap any interface.
-         *
-         * @param iface ignored
-         * @return {@code false}
-         */
-        @Override
-        public boolean isWrapperFor(Class<?> iface) {
-            return false;
-        }
-
-    }
-
-    /**
-     * Distinguishes JDBC timeouts from other backend failures without changing the SQLException contract.
-     *
-     * @param failure original exception from JDBC
-     */
-    private static void reportSqlFailure(SQLException failure) {
-        FAILURES.failed(
-                failure instanceof SQLTimeoutException ? ErrorType.TIMEOUT : ErrorType.DEPENDENCY_UNAVAILABLE,
-                failure);
     }
 
 }

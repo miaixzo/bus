@@ -42,10 +42,12 @@ public class RepositoryFile implements Serializable {
      * File name only, Ex. class.rb.
      */
     private String fileName;
+
     /**
      * Full path to file. Ex. lib/class.rb.
      */
     private String filePath;
+
     /**
      * The size value.
      */
@@ -94,243 +96,14 @@ public class RepositoryFile implements Serializable {
     }
 
     /**
-     * Returns the file name.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getFileName() {
-        return fileName;
-    }
-
-    /**
-     * Sets the file name.
-     *
-     * @param fileName the file name value
-     */
-
-    public void setFileName(String fileName) {
-        this.fileName = fileName;
-    }
-
-    /**
-     * Returns the file path.
-     *
-     * @return the result
-     */
-
-    public String getFilePath() {
-        return filePath;
-    }
-
-    /**
-     * Sets the file path.
-     *
-     * @param filePath the file path value
-     */
-
-    public void setFilePath(String filePath) {
-        this.filePath = filePath;
-    }
-
-    /**
-     * Returns the size.
-     *
-     * @return the result
-     */
-
-    public Integer getSize() {
-        return size;
-    }
-
-    /**
-     * Sets the size.
-     *
-     * @param size the size value
-     */
-
-    public void setSize(Integer size) {
-        this.size = size;
-    }
-
-    /**
-     * Returns the encoding.
-     *
-     * @return the result
-     */
-
-    public Encoding getEncoding() {
-        return encoding;
-    }
-
-    /**
-     * Sets the encoding.
-     *
-     * @param encoding the encoding value
-     */
-
-    public void setEncoding(Encoding encoding) {
-        this.encoding = encoding;
-    }
-
-    /**
-     * Returns the content.
-     *
-     * @return the result
-     */
-
-    public String getContent() {
-        return content;
-    }
-
-    /**
-     * Sets the content.
-     *
-     * @param content the content value
-     */
-
-    public void setContent(String content) {
-        this.content = content;
-    }
-
-    /**
-     * Returns the content sha256.
-     *
-     * @return the result
-     */
-
-    public String getContentSha256() {
-        return contentSha256;
-    }
-
-    /**
-     * Sets the content sha256.
-     *
-     * @param contentSha256 the content sha256 value
-     */
-
-    public void setContentSha256(String contentSha256) {
-        this.contentSha256 = contentSha256;
-    }
-
-    /**
-     * Returns the ref.
-     *
-     * @return the result
-     */
-
-    public String getRef() {
-        return ref;
-    }
-
-    /**
-     * Sets the ref.
-     *
-     * @param ref the ref value
-     */
-
-    public void setRef(String ref) {
-        this.ref = ref;
-    }
-
-    /**
-     * Returns the blob id.
-     *
-     * @return the result
-     */
-
-    public String getBlobId() {
-        return blobId;
-    }
-
-    /**
-     * Sets the blob id.
-     *
-     * @param blobId the blob id value
-     */
-
-    public void setBlobId(String blobId) {
-        this.blobId = blobId;
-    }
-
-    /**
-     * Returns the commit id.
-     *
-     * @return the result
-     */
-
-    public String getCommitId() {
-        return commitId;
-    }
-
-    /**
-     * Sets the commit id.
-     *
-     * @param commitId the commit id value
-     */
-
-    public void setCommitId(String commitId) {
-        this.commitId = commitId;
-    }
-
-    /**
-     * Returns the last commit id.
-     *
-     * @return the result
-     */
-
-    public String getLastCommitId() {
-        return lastCommitId;
-    }
-
-    /**
-     * Sets the last commit id.
-     *
-     * @param lastCommitId the last commit id value
-     */
-
-    public void setLastCommitId(String lastCommitId) {
-        this.lastCommitId = lastCommitId;
-    }
-
-    /**
-     * Returns the content as a String, base64 decoding it if necessary. For binary files it is recommended to use
-     * getDecodedContentAsBytes()
-     *
-     * @return the content as a String, base64 decoding it if necessary
-     */
-    @JsonIgnore
-    public String getDecodedContentAsString() {
-
-        if (content == null) {
-            return (null);
-        }
-
-        if (Encoding.BASE64.equals(encoding)) {
-            return (new String(Base64.getDecoder().decode(content)));
-        }
-
-        return (content);
-    }
-
-    /**
-     * Returns the content as a byte array, decoding from base64 if necessary. For String content it is recommended to
-     * use getDecodedContent().
-     *
-     * @return the content as a byte array, decoding from base64 if necessary
-     */
-    @JsonIgnore
-    public byte[] getDecodedContentAsBytes() {
-
-        if (content == null) {
-            return (null);
-        }
-
-        if (encoding == Encoding.BASE64) {
-            return (Base64.getDecoder().decode(content));
-        }
-
-        return (content.getBytes());
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -363,14 +136,243 @@ public class RepositoryFile implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Returns the blob id.
      *
      * @return the result
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public String getBlobId() {
+        return blobId;
+    }
+
+    /**
+     * Returns the commit id.
+     *
+     * @return the result
+     */
+
+    public String getCommitId() {
+        return commitId;
+    }
+
+    /**
+     * Returns the content.
+     *
+     * @return the result
+     */
+
+    public String getContent() {
+        return content;
+    }
+
+    /**
+     * Returns the content sha256.
+     *
+     * @return the result
+     */
+
+    public String getContentSha256() {
+        return contentSha256;
+    }
+
+    /**
+     * Returns the content as a byte array, decoding from base64 if necessary. For String content it is recommended to
+     * use getDecodedContent().
+     *
+     * @return the content as a byte array, decoding from base64 if necessary
+     */
+    @JsonIgnore
+    public byte[] getDecodedContentAsBytes() {
+
+        if (content == null) {
+            return (null);
+        }
+
+        if (encoding == Encoding.BASE64) {
+            return (Base64.getDecoder().decode(content));
+        }
+
+        return (content.getBytes());
+    }
+
+    /**
+     * Returns the content as a String, base64 decoding it if necessary. For binary files it is recommended to use
+     * getDecodedContentAsBytes()
+     *
+     * @return the content as a String, base64 decoding it if necessary
+     */
+    @JsonIgnore
+    public String getDecodedContentAsString() {
+
+        if (content == null) {
+            return (null);
+        }
+
+        if (Encoding.BASE64.equals(encoding)) {
+            return (new String(Base64.getDecoder().decode(content)));
+        }
+
+        return (content);
+    }
+
+    /**
+     * Returns the encoding.
+     *
+     * @return the result
+     */
+
+    public Encoding getEncoding() {
+        return encoding;
+    }
+
+    /**
+     * Returns the file name.
+     *
+     * @return the result
+     */
+
+    public String getFileName() {
+        return fileName;
+    }
+
+    /**
+     * Returns the file path.
+     *
+     * @return the result
+     */
+
+    public String getFilePath() {
+        return filePath;
+    }
+
+    /**
+     * Returns the last commit id.
+     *
+     * @return the result
+     */
+
+    public String getLastCommitId() {
+        return lastCommitId;
+    }
+
+    /**
+     * Returns the ref.
+     *
+     * @return the result
+     */
+
+    public String getRef() {
+        return ref;
+    }
+
+    /**
+     * Returns the size.
+     *
+     * @return the result
+     */
+
+    public Integer getSize() {
+        return size;
+    }
+
+    /**
+     * Sets the blob id.
+     *
+     * @param blobId the blob id value
+     */
+
+    public void setBlobId(String blobId) {
+        this.blobId = blobId;
+    }
+
+    /**
+     * Sets the commit id.
+     *
+     * @param commitId the commit id value
+     */
+
+    public void setCommitId(String commitId) {
+        this.commitId = commitId;
+    }
+
+    /**
+     * Sets the content.
+     *
+     * @param content the content value
+     */
+
+    public void setContent(String content) {
+        this.content = content;
+    }
+
+    /**
+     * Sets the content sha256.
+     *
+     * @param contentSha256 the content sha256 value
+     */
+
+    public void setContentSha256(String contentSha256) {
+        this.contentSha256 = contentSha256;
+    }
+
+    /**
+     * Sets the encoding.
+     *
+     * @param encoding the encoding value
+     */
+
+    public void setEncoding(Encoding encoding) {
+        this.encoding = encoding;
+    }
+
+    /**
+     * Sets the file name.
+     *
+     * @param fileName the file name value
+     */
+
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
+    }
+
+    /**
+     * Sets the file path.
+     *
+     * @param filePath the file path value
+     */
+
+    public void setFilePath(String filePath) {
+        this.filePath = filePath;
+    }
+
+    /**
+     * Sets the last commit id.
+     *
+     * @param lastCommitId the last commit id value
+     */
+
+    public void setLastCommitId(String lastCommitId) {
+        this.lastCommitId = lastCommitId;
+    }
+
+    /**
+     * Sets the ref.
+     *
+     * @param ref the ref value
+     */
+
+    public void setRef(String ref) {
+        this.ref = ref;
+    }
+
+    /**
+     * Sets the size.
+     *
+     * @param size the size value
+     */
+
+    public void setSize(Integer size) {
+        this.size = size;
     }
 
 }

@@ -92,22 +92,47 @@ public class Modality {
     }
 
     /**
-     * Sends a Storage Commitment request using the provided {@link StgCmtSCU} instance.
+     * Prints a message to the console and waits for the user to press the Enter key.
      *
-     * @param stgcmtscu The configured {@code StgCmtSCU} instance.
-     * @throws IOException              if an I/O error occurs.
-     * @throws InterruptedException     if the operation is interrupted.
-     * @throws InternalException        if a configuration error occurs.
-     * @throws GeneralSecurityException if a security error occurs.
+     * @param message The message to display.
+     * @throws IOException if an I/O error occurs while reading from the console.
      */
-    private static void sendStgCmt(StgCmtSCU stgcmtscu)
-            throws IOException, InterruptedException, InternalException, GeneralSecurityException {
-        printNextStepMessage("Will now send Storage Commitment to " + calledAET);
-        try {
-            stgcmtscu.open();
-            stgcmtscu.sendRequests();
-        } finally {
-            stgcmtscu.close();
+    private static void printNextStepMessage(String message) throws IOException {
+        Logger.info(false, "Image", "===========================================================");
+        Logger.info(false, "Image", message + ". Press <enter> to continue.");
+        Logger.info(false, "Image", "===========================================================");
+        new BufferedReader(new InputStreamReader(System.in)).read();
+    }
+
+    /**
+     * Scans a list of DICOM files, adding the instance information to the MPPS, StoreSCU, and StgCmtSCU handlers.
+     *
+     * @param fnames    A list of file paths to scan.
+     * @param tmpPrefix The prefix for the temporary file name.
+     * @param tmpSuffix The suffix for the temporary file name.
+     * @param tmpDir    The directory for the temporary file.
+     * @param mppsscu   The {@code MppsSCU} handler to add instances to.
+     * @param storescu  The {@code StoreSCU} handler to add files to.
+     * @param stgcmtscu The {@code StgCmtSCU} handler to add instances to.
+     * @throws IOException if an I/O error occurs during file scanning or writing.
+     */
+    private static void scanFiles(
+            List<String> fnames,
+            String tmpPrefix,
+            String tmpSuffix,
+            File tmpDir,
+            final MppsSCU mppsscu,
+            final StoreSCU storescu,
+            final StgCmtSCU stgcmtscu) throws IOException {
+        printNextStepMessage("Will now scan files in " + fnames);
+        File tmpFile = File.createTempFile(tmpPrefix, tmpSuffix, tmpDir);
+        tmpFile.deleteOnExit();
+        try (BufferedWriter fileInfos = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(tmpFile)))) {
+            DicomFiles.scan(
+                    fnames,
+                    (f, fmi, dsPos, ds) -> mppsscu.addInstance(ds) && storescu.addFile(fileInfos, f, dsPos, fmi)
+                            && stgcmtscu.addInstance(ds));
+            storescu.setTmpFile(tmpFile);
         }
     }
 
@@ -157,19 +182,6 @@ public class Modality {
     }
 
     /**
-     * Prints a message to the console and waits for the user to press the Enter key.
-     *
-     * @param message The message to display.
-     * @throws IOException if an I/O error occurs while reading from the console.
-     */
-    private static void printNextStepMessage(String message) throws IOException {
-        Logger.info(false, "Image", "===========================================================");
-        Logger.info(false, "Image", message + ". Press <enter> to continue.");
-        Logger.info(false, "Image", "===========================================================");
-        new BufferedReader(new InputStreamReader(System.in)).read();
-    }
-
-    /**
      * Sends DICOM objects using the provided {@link StoreSCU} instance.
      *
      * @param storescu The configured {@code StoreSCU} instance.
@@ -190,34 +202,22 @@ public class Modality {
     }
 
     /**
-     * Scans a list of DICOM files, adding the instance information to the MPPS, StoreSCU, and StgCmtSCU handlers.
+     * Sends a Storage Commitment request using the provided {@link StgCmtSCU} instance.
      *
-     * @param fnames    A list of file paths to scan.
-     * @param tmpPrefix The prefix for the temporary file name.
-     * @param tmpSuffix The suffix for the temporary file name.
-     * @param tmpDir    The directory for the temporary file.
-     * @param mppsscu   The {@code MppsSCU} handler to add instances to.
-     * @param storescu  The {@code StoreSCU} handler to add files to.
-     * @param stgcmtscu The {@code StgCmtSCU} handler to add instances to.
-     * @throws IOException if an I/O error occurs during file scanning or writing.
+     * @param stgcmtscu The configured {@code StgCmtSCU} instance.
+     * @throws IOException              if an I/O error occurs.
+     * @throws InterruptedException     if the operation is interrupted.
+     * @throws InternalException        if a configuration error occurs.
+     * @throws GeneralSecurityException if a security error occurs.
      */
-    private static void scanFiles(
-            List<String> fnames,
-            String tmpPrefix,
-            String tmpSuffix,
-            File tmpDir,
-            final MppsSCU mppsscu,
-            final StoreSCU storescu,
-            final StgCmtSCU stgcmtscu) throws IOException {
-        printNextStepMessage("Will now scan files in " + fnames);
-        File tmpFile = File.createTempFile(tmpPrefix, tmpSuffix, tmpDir);
-        tmpFile.deleteOnExit();
-        try (BufferedWriter fileInfos = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(tmpFile)))) {
-            DicomFiles.scan(
-                    fnames,
-                    (f, fmi, dsPos, ds) -> mppsscu.addInstance(ds) && storescu.addFile(fileInfos, f, dsPos, fmi)
-                            && stgcmtscu.addInstance(ds));
-            storescu.setTmpFile(tmpFile);
+    private static void sendStgCmt(StgCmtSCU stgcmtscu)
+            throws IOException, InterruptedException, InternalException, GeneralSecurityException {
+        printNextStepMessage("Will now send Storage Commitment to " + calledAET);
+        try {
+            stgcmtscu.open();
+            stgcmtscu.sendRequests();
+        } finally {
+            stgcmtscu.close();
         }
     }
 

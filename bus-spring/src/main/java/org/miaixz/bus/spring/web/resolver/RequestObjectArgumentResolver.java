@@ -20,8 +20,6 @@
 package org.miaixz.bus.spring.web.resolver;
 
 import java.io.IOException;
-import java.lang.annotation.Annotation;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,11 +28,11 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.beans.AbstractNestablePropertyAccessor;
 import org.springframework.beans.MutablePropertyValues;
+import org.springframework.beans.PropertyValue;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.validation.AbstractPropertyBindingResult;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -45,14 +43,18 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import org.miaixz.bus.core.basic.entity.Authorize;
-import org.miaixz.bus.core.bean.copier.CopyOptions;
-import org.miaixz.bus.core.lang.Charset;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.core.net.MediaType;
+import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.BeanKit;
-import org.miaixz.bus.extra.json.JsonKit;
+import org.miaixz.bus.errors.transport.http.RouteFailure;
+import org.miaixz.bus.extra.json.JsonFactory;
+import org.miaixz.bus.extra.json.JsonProvider;
+import org.miaixz.bus.extra.json.JsonReadOptions;
 import org.miaixz.bus.spring.context.ContextBuilder;
+import org.miaixz.bus.spring.web.binding.AutoBindingTypeMatcher;
+import org.miaixz.bus.spring.web.binding.RequestBinding;
+import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
 import org.miaixz.bus.spring.web.wrapper.CachedBodyRequestWrapper;
 
 /**
@@ -68,7 +70,7 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
     /**
      * Request attribute used to share one bounded body across multiple controller parameters.
      */
-    private static final String BODY_ATTRIBUTE = RequestObjectArgumentResolver.class.getName() + ".BODY";
+    private static final String BODY_ATTRIBUTE = RequestObjectArgumentResolver.class.getName() + Symbol.DOT + "BODY";
 
     /**
      * Matcher that determines which parameters support automatic binding.
@@ -81,102 +83,46 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
     private final RequestBindingOptions options;
 
     /**
+     * Provider selected by the application for HTTP request documents.
+     */
+    private final SupplierX<JsonProvider> provider;
+
+    /**
+     * Application type policy shared with explicit request bodies.
+     */
+    private final JsonReadOptions readOptions;
+
+    /**
+     * Effective document size after applying the context and binder limits.
+     */
+    private final int maximum;
+
+    /**
      * Creates the unified request-object resolver.
      *
      * @param matcher matcher for automatically bindable parameters
      * @param options request-object binding options
      */
     public RequestObjectArgumentResolver(AutoBindingTypeMatcher matcher, RequestBindingOptions options) {
+        this(matcher, options, JsonFactory::get, JsonReadOptions.defaults(), options.getMaxRequestBodySize());
+    }
+
+    /**
+     * Configures implicit JSON arguments with the same provider, type policy and byte limit as WebFlux.
+     *
+     * @param matcher     matcher for unclaimed request parameters
+     * @param options     binding options for query and form fields
+     * @param provider    application JSON provider supplier
+     * @param readOptions allowed JSON target types
+     * @param maximum     maximum number of request bytes
+     */
+    public RequestObjectArgumentResolver(AutoBindingTypeMatcher matcher, RequestBindingOptions options,
+            SupplierX<JsonProvider> provider, JsonReadOptions readOptions, int maximum) {
+        this.provider = Objects.requireNonNull(provider, "provider");
+        this.readOptions = Objects.requireNonNull(readOptions, "readOptions");
+        this.maximum = maximum;
         this.matcher = Objects.requireNonNull(matcher, "matcher");
         this.options = Objects.requireNonNull(options, "options");
-    }
-
-    /**
-     * Returns whether this request carries the single JSON source owned by this resolver.
-     *
-     * @param request current HTTP request
-     * @return {@code true} for JSON POST, PUT, or PATCH requests
-     */
-    private static boolean isJsonBodyRequest(HttpServletRequest request) {
-        if (!MediaType.isJson(request.getContentType())) {
-            return false;
-        }
-        String method = request.getMethod();
-        return Http.Method.POST.value().equals(method) || Http.Method.PUT.value().equals(method)
-                || Http.Method.PATCH.value().equals(method);
-    }
-
-    /**
-     * Applies Bean Validation to an object created directly from a JSON body.
-     *
-     * @param parameter     the controller parameter carrying the existing validation annotations
-     * @param target        the object decoded from the original JSON body
-     * @param webRequest    the current native request
-     * @param binderFactory the existing Spring binder factory used for validation
-     * @throws Exception when binder creation or annotated validation fails
-     */
-    private static void validate(
-            MethodParameter parameter,
-            Object target,
-            NativeWebRequest webRequest,
-            WebDataBinderFactory binderFactory) throws Exception {
-        if (!requiresValidation(parameter)) {
-            return;
-        }
-        String name = parameter.getParameterName() == null ? parameter.getParameterType().getSimpleName()
-                : parameter.getParameterName();
-        WebDataBinder binder = binderFactory.createBinder(webRequest, target, name);
-        binder.validate();
-        if (binder.getBindingResult().hasErrors()) {
-            throw new MethodArgumentNotValidException(parameter, binder.getBindingResult());
-        }
-    }
-
-    /**
-     * Adds multipart fields and files to the binding value map.
-     *
-     * @param values           destination binding value map
-     * @param multipartRequest source multipart request
-     */
-    private static void addMultipartValues(MutablePropertyValues values, MultipartHttpServletRequest multipartRequest) {
-        if (multipartRequest == null) {
-            return;
-        }
-        for (Map.Entry<String, List<MultipartFile>> entry : multipartRequest.getMultiFileMap().entrySet()) {
-            List<MultipartFile> files = entry.getValue();
-            if (files.size() == 1) {
-                values.add(entry.getKey(), files.get(0));
-            } else if (!files.isEmpty()) {
-                values.add(entry.getKey(), List.copyOf(files));
-            }
-        }
-    }
-
-    /**
-     * Determines whether the resolved argument requires Bean Validation.
-     *
-     * @param parameter controller method parameter to inspect
-     * @return {@code true} when validation annotations are present
-     */
-    private static boolean requiresValidation(MethodParameter parameter) {
-        for (Annotation annotation : parameter.getParameterAnnotations()) {
-            Class<? extends Annotation> type = annotation.annotationType();
-            if (type == Validated.class || "Valid".equals(type.getSimpleName())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Tests whether a controller parameter is eligible for request-object binding.
-     *
-     * @param parameter controller method parameter
-     * @return {@code true} when this resolver owns the parameter
-     */
-    @Override
-    public boolean supportsParameter(MethodParameter parameter) {
-        return this.matcher.matches(parameter);
     }
 
     /**
@@ -200,7 +146,7 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
         if (request == null) {
             throw new IllegalStateException("No HttpServletRequest available");
         }
-        if (isJsonBodyRequest(request)) {
+        if (RequestBinding.jsonBody(request.getMethod(), request.getContentType())) {
             Object target = resolveJson(parameter, request);
             bindAuthorize(target);
             validate(parameter, target, webRequest, binderFactory);
@@ -210,7 +156,6 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
         Object target = BeanKit.createBean(type);
         String name = parameter.getParameterName() == null ? type.getSimpleName() : parameter.getParameterName();
         WebDataBinder binder = binderFactory.createBinder(webRequest, target, name);
-        // Controller editors may already initialize the binder; retain them and bound its actual property accessor.
         if (binder.getBindingResult() instanceof AbstractPropertyBindingResult bindingResult
                 && bindingResult.getPropertyAccessor() instanceof AbstractNestablePropertyAccessor accessor) {
             accessor.setAutoGrowCollectionLimit(this.options.getAutoGrowCollectionLimit());
@@ -223,19 +168,31 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
         MutablePropertyValues values = new MutablePropertyValues(request.getParameterMap());
         addMultipartValues(values, webRequest.getNativeRequest(MultipartHttpServletRequest.class));
         try {
+            RequestBinding.initializeNestedBuilders(
+                    binder,
+                    values.getPropertyValueList().stream().map(PropertyValue::getName).toList());
             binder.bind(values);
         } catch (RuntimeException failure) {
             binder.getBindingResult().reject("request.binding", "Invalid request object");
             throw new MethodArgumentNotValidException(parameter, binder.getBindingResult());
         }
         bindAuthorize(target);
-        if (requiresValidation(parameter)) {
-            binder.validate();
-        }
+        RequestBinding.validate(parameter, binder);
         if (binder.getBindingResult().hasErrors()) {
             throw new MethodArgumentNotValidException(parameter, binder.getBindingResult());
         }
         return target;
+    }
+
+    /**
+     * Tests whether a controller parameter is eligible for request-object binding.
+     *
+     * @param parameter controller method parameter
+     * @return {@code true} when this resolver owns the parameter
+     */
+    @Override
+    public boolean supportsParameter(MethodParameter parameter) {
+        return this.matcher.matches(parameter);
     }
 
     /**
@@ -249,28 +206,49 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
      * @param target request object, array, or collection to bind; unrelated values are ignored
      */
     public void bindAuthorize(Object target) {
-        Authorize authorize = ContextBuilder.getAuthorize();
-        if (authorize == null) {
-            authorize = new Authorize();
+        RequestBinding.bindAuthorize(target, ContextBuilder.getAuthorize());
+    }
+
+    /**
+     * Adds multipart fields and files to the binding value map.
+     *
+     * @param values           destination binding value map
+     * @param multipartRequest source multipart request
+     */
+    private static void addMultipartValues(MutablePropertyValues values, MultipartHttpServletRequest multipartRequest) {
+        if (multipartRequest == null) {
+            return;
         }
-        CopyOptions copyOptions = CopyOptions.of().setEditable(Authorize.class).setTransientSupport(false)
-                .setIgnoreNullValue(false)
-                .setPropertiesFilter((field, value) -> field.getDeclaringClass() == Authorize.class);
-        if (target instanceof Authorize) {
-            BeanKit.copyProperties(authorize, target, copyOptions);
-        } else if (target instanceof Object[] elements) {
-            for (Object element : elements) {
-                if (element instanceof Authorize) {
-                    BeanKit.copyProperties(authorize, element, copyOptions);
-                }
-            }
-        } else if (target instanceof Collection<?> elements) {
-            for (Object element : elements) {
-                if (element instanceof Authorize) {
-                    BeanKit.copyProperties(authorize, element, copyOptions);
-                }
+        for (Map.Entry<String, List<MultipartFile>> entry : multipartRequest.getMultiFileMap().entrySet()) {
+            List<MultipartFile> files = entry.getValue();
+            if (files.size() == 1) {
+                values.add(entry.getKey(), files.get(0));
+            } else if (!files.isEmpty()) {
+                values.add(entry.getKey(), List.copyOf(files));
             }
         }
+    }
+
+    /**
+     * Reads a bounded body from an existing cache wrapper or directly from the owned request stream.
+     *
+     * @param request current HTTP request
+     * @return request body bytes
+     * @throws IOException when reading fails or the configured boundary is exceeded
+     */
+    private byte[] readBody(HttpServletRequest request) throws IOException {
+        Object cached = request.getAttribute(BODY_ATTRIBUTE);
+        if (cached instanceof byte[] body) {
+            return body;
+        }
+        byte[] body = request instanceof CachedBodyRequestWrapper wrapper ? wrapper.getBody()
+                : request.getInputStream().readNBytes(maximum == Integer.MAX_VALUE ? maximum : maximum + 1);
+        if (body != null && body.length > maximum) {
+            throw RouteFailure.contentTooLarge(null);
+        }
+        byte[] resolved = body == null ? Normal.EMPTY_BYTE_ARRAY : body;
+        request.setAttribute(BODY_ATTRIBUTE, resolved);
+        return resolved;
     }
 
     /**
@@ -287,7 +265,9 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
             return BeanKit.createBean(parameter.getParameterType());
         }
         try {
-            return JsonKit.toPojo(new String(body, Charset.UTF_8), parameter.getParameterType());
+            return Objects.requireNonNull(
+                    provider.get().read(body, parameter.getGenericParameterType(), readOptions),
+                    "A JSON object is required");
         } catch (RuntimeException failure) {
             throw new HttpMessageNotReadableException("Invalid JSON request body", failure,
                     new ServletServerHttpRequest(request));
@@ -295,26 +275,29 @@ public class RequestObjectArgumentResolver implements HandlerMethodArgumentResol
     }
 
     /**
-     * Reads a bounded body from an existing cache wrapper or directly from the owned request stream.
+     * Applies Bean Validation to an object created directly from a JSON body.
      *
-     * @param request current HTTP request
-     * @return request body bytes
-     * @throws IOException when reading fails or the configured boundary is exceeded
+     * @param parameter     the controller parameter carrying the existing validation annotations
+     * @param target        the object decoded from the original JSON body
+     * @param webRequest    the current native request
+     * @param binderFactory the existing Spring binder factory used for validation
+     * @throws Exception when binder creation or annotated validation fails
      */
-    private byte[] readBody(HttpServletRequest request) throws IOException {
-        Object cached = request.getAttribute(BODY_ATTRIBUTE);
-        if (cached instanceof byte[] body) {
-            return body;
+    private static void validate(
+            MethodParameter parameter,
+            Object target,
+            NativeWebRequest webRequest,
+            WebDataBinderFactory binderFactory) throws Exception {
+        if (!RequestBinding.requiresValidation(parameter)) {
+            return;
         }
-        int maximum = this.options.getMaxRequestBodySize();
-        byte[] body = request instanceof CachedBodyRequestWrapper wrapper ? wrapper.getBody()
-                : request.getInputStream().readNBytes(maximum + 1);
-        if (body != null && body.length > maximum) {
-            throw new IOException("JSON request body exceeds the maximum size of " + maximum + " bytes");
+        String name = parameter.getParameterName() == null ? parameter.getParameterType().getSimpleName()
+                : parameter.getParameterName();
+        WebDataBinder binder = binderFactory.createBinder(webRequest, target, name);
+        RequestBinding.validate(parameter, binder);
+        if (binder.getBindingResult().hasErrors()) {
+            throw new MethodArgumentNotValidException(parameter, binder.getBindingResult());
         }
-        byte[] resolved = body == null ? Normal.EMPTY_BYTE_ARRAY : body;
-        request.setAttribute(BODY_ATTRIBUTE, resolved);
-        return resolved;
     }
 
 }

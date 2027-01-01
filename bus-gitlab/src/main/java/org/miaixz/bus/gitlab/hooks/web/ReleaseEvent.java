@@ -119,175 +119,14 @@ public class ReleaseEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the object kind.
-     *
-     * @param objectKind the object kind value
-     */
-
-    public void setObjectKind(String objectKind) {
-        if (!OBJECT_KIND.equals(objectKind))
-            throw new RuntimeException(
-                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
-    }
-
-    /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(final Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public String getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(final String createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(final String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns the name.
-     *
-     * @return the result
-     */
-
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(final String name) {
-        this.name = name;
-    }
-
-    /**
-     * Returns the released at.
-     *
-     * @return the result
-     */
-
-    public String getReleasedAt() {
-        return releasedAt;
-    }
-
-    /**
-     * Sets the released at.
-     *
-     * @param releasedAt the released at value
-     */
-
-    public void setReleasedAt(final String releasedAt) {
-        this.releasedAt = releasedAt;
-    }
-
-    /**
-     * Returns the tag.
-     *
-     * @return the result
-     */
-
-    public String getTag() {
-        return tag;
-    }
-
-    /**
-     * Sets the tag.
-     *
-     * @param tag the tag value
-     */
-
-    public void setTag(final String tag) {
-        this.tag = tag;
-    }
-
-    /**
-     * Returns the project.
-     *
-     * @return the result
-     */
-
-    public EventProject getProject() {
-        return project;
-    }
-
-    /**
-     * Sets the project.
-     *
-     * @param project the project value
-     */
-
-    public void setProject(final EventProject project) {
-        this.project = project;
-    }
-
-    /**
-     * Returns the url.
-     *
-     * @return the result
-     */
-
-    public String getUrl() {
-        return url;
-    }
-
-    /**
-     * Sets the url.
-     *
-     * @param url the url value
-     */
-
-    public void setUrl(final String url) {
-        this.url = url;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -301,16 +140,6 @@ public class ReleaseEvent extends AbstractEvent {
     }
 
     /**
-     * Sets the action.
-     *
-     * @param action the action value
-     */
-
-    public void setAction(final String action) {
-        this.action = action;
-    }
-
-    /**
      * Returns the assets.
      *
      * @return the result
@@ -318,16 +147,6 @@ public class ReleaseEvent extends AbstractEvent {
 
     public EventReleaseAssets getAssets() {
         return assets;
-    }
-
-    /**
-     * Sets the assets.
-     *
-     * @param assets the assets value
-     */
-
-    public void setAssets(final EventReleaseAssets assets) {
-        this.assets = assets;
     }
 
     /**
@@ -341,6 +160,106 @@ public class ReleaseEvent extends AbstractEvent {
     }
 
     /**
+     * Returns the created at.
+     *
+     * @return the result
+     */
+
+    public String getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Returns the description.
+     *
+     * @return the result
+     */
+
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the name.
+     *
+     * @return the result
+     */
+
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the project.
+     *
+     * @return the result
+     */
+
+    public EventProject getProject() {
+        return project;
+    }
+
+    /**
+     * Returns the released at.
+     *
+     * @return the result
+     */
+
+    public String getReleasedAt() {
+        return releasedAt;
+    }
+
+    /**
+     * Returns the tag.
+     *
+     * @return the result
+     */
+
+    public String getTag() {
+        return tag;
+    }
+
+    /**
+     * Returns the url.
+     *
+     * @return the result
+     */
+
+    public String getUrl() {
+        return url;
+    }
+
+    /**
+     * Sets the action.
+     *
+     * @param action the action value
+     */
+
+    public void setAction(final String action) {
+        this.action = action;
+    }
+
+    /**
+     * Sets the assets.
+     *
+     * @param assets the assets value
+     */
+
+    public void setAssets(final EventReleaseAssets assets) {
+        this.assets = assets;
+    }
+
+    /**
      * Sets the commit.
      *
      * @param commit the commit value
@@ -351,14 +270,95 @@ public class ReleaseEvent extends AbstractEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the created at.
      *
-     * @return the result
+     * @param createdAt the created at value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setCreatedAt(final String createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(final String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(final Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(final String name) {
+        this.name = name;
+    }
+
+    /**
+     * Sets the object kind.
+     *
+     * @param objectKind the object kind value
+     */
+
+    public void setObjectKind(String objectKind) {
+        if (!OBJECT_KIND.equals(objectKind))
+            throw new RuntimeException(
+                    "Invalid object_kind (" + objectKind + "), must be '" + OBJECT_KIND + Symbol.SINGLE_QUOTE);
+    }
+
+    /**
+     * Sets the project.
+     *
+     * @param project the project value
+     */
+
+    public void setProject(final EventProject project) {
+        this.project = project;
+    }
+
+    /**
+     * Sets the released at.
+     *
+     * @param releasedAt the released at value
+     */
+
+    public void setReleasedAt(final String releasedAt) {
+        this.releasedAt = releasedAt;
+    }
+
+    /**
+     * Sets the tag.
+     *
+     * @param tag the tag value
+     */
+
+    public void setTag(final String tag) {
+        this.tag = tag;
+    }
+
+    /**
+     * Sets the url.
+     *
+     * @param url the url value
+     */
+
+    public void setUrl(final String url) {
+        this.url = url;
     }
 
 }

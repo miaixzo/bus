@@ -94,50 +94,6 @@ public abstract class LocalizerPoster {
     }
 
     /**
-     * Validates the direction cosines.
-     *
-     * @param row    the row.
-     * @param column the column.
-     */
-    public static void validateDirectionCosines(Vector3 row, Vector3 column) {
-        if (Math.abs(row.magnitudeSquared() - 1) > 0.001) {
-            throw new IllegalArgumentException("Row not a unit vector");
-        }
-        if (Math.abs(column.magnitudeSquared() - 1) > 0.001) {
-            throw new IllegalArgumentException("Column not a unit vector");
-        }
-        if (Math.abs(row.dot(column)) > 0.005) {
-            throw new IllegalArgumentException("Row and column vectors are not orthogonal");
-        }
-    }
-
-    /**
-     * Returns the corners of source rectangle in source space.
-     *
-     * @param row          the row.
-     * @param column       the column.
-     * @param originalTLHC the original tlhc.
-     * @param voxelSpacing the voxel spacing.
-     * @param dimensions   the dimensions.
-     * @return the corners of source rectangle in source space.
-     */
-    public static Vector3[] getCornersOfSourceRectangleInSourceSpace(
-            Vector3 row,
-            Vector3 column,
-            Vector3 originalTLHC,
-            Vector3 voxelSpacing,
-            Vector3 dimensions) {
-        validateDirectionCosines(row, column);
-        Vector3 distanceAlongRow = row.multiply(dimensions.y() * voxelSpacing.y());
-        Vector3 distanceAlongColumn = column.multiply(dimensions.x() * voxelSpacing.x());
-        Vector3 tlhc = originalTLHC;
-        Vector3 trhc = tlhc.add(distanceAlongRow);
-        Vector3 blhc = tlhc.add(distanceAlongColumn);
-        Vector3 brhc = tlhc.add(distanceAlongRow).add(distanceAlongColumn);
-        return new Vector3[] { tlhc, trhc, brhc, blhc };
-    }
-
-    /**
      * Returns the corners of source cube in source space.
      *
      * @param row            the row.
@@ -174,6 +130,85 @@ public abstract class LocalizerPoster {
     }
 
     /**
+     * Returns the corners of source rectangle in source space.
+     *
+     * @param row          the row.
+     * @param column       the column.
+     * @param originalTLHC the original tlhc.
+     * @param voxelSpacing the voxel spacing.
+     * @param dimensions   the dimensions.
+     * @return the corners of source rectangle in source space.
+     */
+    public static Vector3[] getCornersOfSourceRectangleInSourceSpace(
+            Vector3 row,
+            Vector3 column,
+            Vector3 originalTLHC,
+            Vector3 voxelSpacing,
+            Vector3 dimensions) {
+        validateDirectionCosines(row, column);
+        Vector3 distanceAlongRow = row.multiply(dimensions.y() * voxelSpacing.y());
+        Vector3 distanceAlongColumn = column.multiply(dimensions.x() * voxelSpacing.x());
+        Vector3 tlhc = originalTLHC;
+        Vector3 trhc = tlhc.add(distanceAlongRow);
+        Vector3 blhc = tlhc.add(distanceAlongColumn);
+        Vector3 brhc = tlhc.add(distanceAlongRow).add(distanceAlongColumn);
+        return new Vector3[] { tlhc, trhc, brhc, blhc };
+    }
+
+    /**
+     * Returns the outline on localizer for this geometry.
+     *
+     * @param row            the row.
+     * @param column         the column.
+     * @param tlhc           the tlhc.
+     * @param voxelSpacing   the voxel spacing.
+     * @param sliceThickness the slice thickness.
+     * @param dimensions     the dimensions.
+     * @return the outline on localizer for this geometry.
+     */
+    public abstract List<Point2D> getOutlineOnLocalizerForThisGeometry(
+            Vector3 row,
+            Vector3 column,
+            Vector3 tlhc,
+            Vector3 voxelSpacing,
+            double sliceThickness,
+            Vector3 dimensions);
+
+    /**
+     * Returns the outline on localizer for this geometry.
+     *
+     * @param geometry the geometry.
+     * @return the outline on localizer for this geometry.
+     */
+    public List<Point2D> getOutlineOnLocalizerForThisGeometry(GeometryOfSlice geometry) {
+        return getOutlineOnLocalizerForThisGeometry(
+                geometry.getRow(),
+                geometry.getColumn(),
+                geometry.getTLHC(),
+                geometry.getVoxelSpacing(),
+                geometry.getSliceThickness(),
+                geometry.getDimensions());
+    }
+
+    /**
+     * Validates the direction cosines.
+     *
+     * @param row    the row.
+     * @param column the column.
+     */
+    public static void validateDirectionCosines(Vector3 row, Vector3 column) {
+        if (Math.abs(row.magnitudeSquared() - 1) > 0.001) {
+            throw new IllegalArgumentException("Row not a unit vector");
+        }
+        if (Math.abs(column.magnitudeSquared() - 1) > 0.001) {
+            throw new IllegalArgumentException("Column not a unit vector");
+        }
+        if (Math.abs(row.dot(column)) > 0.005) {
+            throw new IllegalArgumentException("Row and column vectors are not orthogonal");
+        }
+    }
+
+    /**
      * Executes the classify corners into edge crossing z plane operation.
      *
      * @param startCorner the start corner.
@@ -187,38 +222,31 @@ public abstract class LocalizerPoster {
     }
 
     /**
-     * Checks whether the equal condition is true.
-     *
-     * @param a the a.
-     * @param b the b.
-     * @return true if the equal condition is true; otherwise false.
+     * Executes the do common constructor stuff operation.
      */
-    private static boolean isEqual(double a, double b) {
-        return Math.abs(a - b) <= EPSILON;
+    protected void doCommonConstructorStuff() {
+        validateDirectionCosines(localizerRow, localizerColumn);
+        localizerNormal = localizerRow.cross(localizerColumn);
     }
 
     /**
-     * Executes the transform point from source space into localizer space operation.
+     * Executes the lines between any points which intersect plane where z is zero operation.
      *
-     * @param point the point.
+     * @param corners the corners.
      * @return the operation result.
      */
-    protected Vector3 transformPointFromSourceSpaceIntoLocalizerSpace(Vector3 point) {
-        Vector3 relative = point.subtract(localizerTLHC);
-        return new Vector3(relative.dot(localizerRow), relative.dot(localizerColumn), relative.dot(localizerNormal));
-    }
-
-    /**
-     * Executes the transform point in localizer plane into image space operation.
-     *
-     * @param point the point.
-     * @return the operation result.
-     */
-    protected Point2D.Double transformPointInLocalizerPlaneIntoImageSpace(Vector3 point) {
-        double scaleSubPixelHeightOfColumn = (localizerDimensions.x() - 1.0) / localizerDimensions.x();
-        double scaleSubPixelWidthOfRow = (localizerDimensions.y() - 1.0) / localizerDimensions.y();
-        return new Point2D.Double(point.x() / localizerVoxelSpacing.y() * scaleSubPixelHeightOfColumn + 0.5,
-                point.y() / localizerVoxelSpacing.x() * scaleSubPixelWidthOfRow + 0.5);
+    protected List<Point2D> drawLinesBetweenAnyPointsWhichIntersectPlaneWhereZIsZero(Vector3[] corners) {
+        int size = corners.length;
+        ArrayList<Vector3> intersections = new ArrayList<>();
+        for (int i = 0; i < size; ++i) {
+            int next = (i == size - 1) ? 0 : i + 1;
+            double thisZ = corners[i].z();
+            double nextZ = corners[next].z();
+            if ((thisZ <= 0 && nextZ >= 0) || (thisZ >= 0 && nextZ <= 0)) {
+                intersections.add(intersectLineBetweenTwoPointsWithPlaneWhereZIsZero(corners[i], corners[next]));
+            }
+        }
+        return intersections.isEmpty() ? null : drawOutlineOnLocalizer(intersections);
     }
 
     /**
@@ -243,39 +271,6 @@ public abstract class LocalizerPoster {
             shapes.add(transformPointInLocalizerPlaneIntoImageSpace(corner));
         }
         return shapes;
-    }
-
-    /**
-     * Executes the intersect line between two points with plane where z is zero operation.
-     *
-     * @param a the a.
-     * @param b the b.
-     * @return the operation result.
-     */
-    protected Vector3 intersectLineBetweenTwoPointsWithPlaneWhereZIsZero(Vector3 a, Vector3 b) {
-        double y = isEqual(b.z(), a.z()) ? a.y() : (b.y() - a.y()) / (b.z() - a.z()) * (0 - a.z()) + a.y();
-        double x = isEqual(b.y(), a.y()) ? a.x() : (b.x() - a.x()) / (b.y() - a.y()) * (y - a.y()) + a.x();
-        return new Vector3(x, y, 0.0);
-    }
-
-    /**
-     * Executes the lines between any points which intersect plane where z is zero operation.
-     *
-     * @param corners the corners.
-     * @return the operation result.
-     */
-    protected List<Point2D> drawLinesBetweenAnyPointsWhichIntersectPlaneWhereZIsZero(Vector3[] corners) {
-        int size = corners.length;
-        ArrayList<Vector3> intersections = new ArrayList<>();
-        for (int i = 0; i < size; ++i) {
-            int next = (i == size - 1) ? 0 : i + 1;
-            double thisZ = corners[i].z();
-            double nextZ = corners[next].z();
-            if ((thisZ <= 0 && nextZ >= 0) || (thisZ >= 0 && nextZ <= 0)) {
-                intersections.add(intersectLineBetweenTwoPointsWithPlaneWhereZIsZero(corners[i], corners[next]));
-            }
-        }
-        return intersections.isEmpty() ? null : drawOutlineOnLocalizer(intersections);
     }
 
     /**
@@ -313,46 +308,51 @@ public abstract class LocalizerPoster {
     }
 
     /**
-     * Executes the do common constructor stuff operation.
+     * Executes the intersect line between two points with plane where z is zero operation.
+     *
+     * @param a the a.
+     * @param b the b.
+     * @return the operation result.
      */
-    protected void doCommonConstructorStuff() {
-        validateDirectionCosines(localizerRow, localizerColumn);
-        localizerNormal = localizerRow.cross(localizerColumn);
+    protected Vector3 intersectLineBetweenTwoPointsWithPlaneWhereZIsZero(Vector3 a, Vector3 b) {
+        double y = isEqual(b.z(), a.z()) ? a.y() : (b.y() - a.y()) / (b.z() - a.z()) * (0 - a.z()) + a.y();
+        double x = isEqual(b.y(), a.y()) ? a.x() : (b.x() - a.x()) / (b.y() - a.y()) * (y - a.y()) + a.x();
+        return new Vector3(x, y, 0.0);
     }
 
     /**
-     * Returns the outline on localizer for this geometry.
+     * Executes the transform point from source space into localizer space operation.
      *
-     * @param row            the row.
-     * @param column         the column.
-     * @param tlhc           the tlhc.
-     * @param voxelSpacing   the voxel spacing.
-     * @param sliceThickness the slice thickness.
-     * @param dimensions     the dimensions.
-     * @return the outline on localizer for this geometry.
+     * @param point the point.
+     * @return the operation result.
      */
-    public abstract List<Point2D> getOutlineOnLocalizerForThisGeometry(
-            Vector3 row,
-            Vector3 column,
-            Vector3 tlhc,
-            Vector3 voxelSpacing,
-            double sliceThickness,
-            Vector3 dimensions);
+    protected Vector3 transformPointFromSourceSpaceIntoLocalizerSpace(Vector3 point) {
+        Vector3 relative = point.subtract(localizerTLHC);
+        return new Vector3(relative.dot(localizerRow), relative.dot(localizerColumn), relative.dot(localizerNormal));
+    }
 
     /**
-     * Returns the outline on localizer for this geometry.
+     * Executes the transform point in localizer plane into image space operation.
      *
-     * @param geometry the geometry.
-     * @return the outline on localizer for this geometry.
+     * @param point the point.
+     * @return the operation result.
      */
-    public List<Point2D> getOutlineOnLocalizerForThisGeometry(GeometryOfSlice geometry) {
-        return getOutlineOnLocalizerForThisGeometry(
-                geometry.getRow(),
-                geometry.getColumn(),
-                geometry.getTLHC(),
-                geometry.getVoxelSpacing(),
-                geometry.getSliceThickness(),
-                geometry.getDimensions());
+    protected Point2D.Double transformPointInLocalizerPlaneIntoImageSpace(Vector3 point) {
+        double scaleSubPixelHeightOfColumn = (localizerDimensions.x() - 1.0) / localizerDimensions.x();
+        double scaleSubPixelWidthOfRow = (localizerDimensions.y() - 1.0) / localizerDimensions.y();
+        return new Point2D.Double(point.x() / localizerVoxelSpacing.y() * scaleSubPixelHeightOfColumn + 0.5,
+                point.y() / localizerVoxelSpacing.x() * scaleSubPixelWidthOfRow + 0.5);
+    }
+
+    /**
+     * Checks whether the equal condition is true.
+     *
+     * @param a the a.
+     * @param b the b.
+     * @return true if the equal condition is true; otherwise false.
+     */
+    private static boolean isEqual(double a, double b) {
+        return Math.abs(a - b) <= EPSILON;
     }
 
 }

@@ -56,7 +56,6 @@ public record Subject(Key key, Reference reference, JsonValue.ObjectValue attrib
      * Wraps the stable internal identifier of a subject.
      *
      * @param value stable internal subject identifier
-     * @author Kimi Liu
      */
     public record Key(String value) {
 
@@ -76,7 +75,6 @@ public record Subject(Key key, Reference reference, JsonValue.ObjectValue attrib
      * Wraps the opaque identifier used by external subject-related loader implementations.
      *
      * @param value opaque external subject reference
-     * @author Kimi Liu
      */
     public record Reference(String value) {
 

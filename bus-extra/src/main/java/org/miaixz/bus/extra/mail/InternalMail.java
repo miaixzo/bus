@@ -51,54 +51,29 @@ public class InternalMail {
     }
 
     /**
-     * Parses an array of email address strings into an array of {@link InternetAddress} objects. Each string in the
-     * input array can contain multiple addresses separated by standard delimiters.
+     * Encodes a string with non-ASCII characters for use in email headers, using MIME encoding. If encoding fails, the
+     * original string is returned.
      *
-     * @param addrStrs An array of email address strings.
-     * @param charset  The character set to use for encoding personal names (e.g., for non-ASCII characters).
-     * @return An array of {@link InternetAddress} objects.
+     * @param text    The text to be encoded.
+     * @param charset The character set to use for encoding.
+     * @return The encoded string.
      */
-    public static InternetAddress[] parseAddressFromStrs(final String[] addrStrs, final Charset charset) {
-        if (ArrayKit.isEmpty(addrStrs)) {
-            return new InternetAddress[0];
-        }
-        final List<InternetAddress> resultList = new ArrayList<>(addrStrs.length);
-        InternetAddress[] addrs;
-        for (final String text : addrStrs) {
-            addrs = parseAddress(text, charset);
-            if (ArrayKit.isNotEmpty(addrs)) {
-                Collections.addAll(resultList, addrs);
-            }
-        }
-        return resultList.toArray(new InternetAddress[0]);
-    }
-
-    /**
-     * Parses an address string and returns the first valid {@link InternetAddress} found.
-     *
-     * @param address The address string to parse.
-     * @param charset The character set to use for encoding the personal name. If null, the system default is used.
-     * @return The first parsed {@link InternetAddress}.
-     * @throws InternalException if parsing fails.
-     */
-    public static InternetAddress parseFirstAddress(final String address, final Charset charset) {
-        final InternetAddress[] internetAddresses = parseAddress(address, charset);
-        if (ArrayKit.isEmpty(internetAddresses)) {
+    public static String encodeText(final String text, final Charset charset) {
+        if (StringKit.isNotBlank(text)) {
             try {
-                return new InternetAddress(address);
-            } catch (final AddressException e) {
-                Logger.warn(
+                return MimeUtility.encodeText(text, charset.name(), null);
+            } catch (final UnsupportedEncodingException e) {
+                Logger.debug(
                         false,
                         "Extra",
-                        e,
-                        "Mail address parse failed: addressChars={}, charsetPresent={}, exception={}",
-                        address == null ? 0 : address.length(),
+                        "Mail header text encoding fallback used: textChars={}, charsetPresent={}, exception={}",
+                        text.length(),
                         charset != null,
                         e.getClass().getSimpleName());
-                throw new InternalException(e);
+                // Ignore and return the original string if encoding fails
             }
         }
-        return internetAddresses[0];
+        return text;
     }
 
     /**
@@ -151,29 +126,54 @@ public class InternalMail {
     }
 
     /**
-     * Encodes a string with non-ASCII characters for use in email headers, using MIME encoding. If encoding fails, the
-     * original string is returned.
+     * Parses an array of email address strings into an array of {@link InternetAddress} objects. Each string in the
+     * input array can contain multiple addresses separated by standard delimiters.
      *
-     * @param text    The text to be encoded.
-     * @param charset The character set to use for encoding.
-     * @return The encoded string.
+     * @param addrStrs An array of email address strings.
+     * @param charset  The character set to use for encoding personal names (e.g., for non-ASCII characters).
+     * @return An array of {@link InternetAddress} objects.
      */
-    public static String encodeText(final String text, final Charset charset) {
-        if (StringKit.isNotBlank(text)) {
-            try {
-                return MimeUtility.encodeText(text, charset.name(), null);
-            } catch (final UnsupportedEncodingException e) {
-                Logger.debug(
-                        false,
-                        "Extra",
-                        "Mail header text encoding fallback used: textChars={}, charsetPresent={}, exception={}",
-                        text.length(),
-                        charset != null,
-                        e.getClass().getSimpleName());
-                // Ignore and return the original string if encoding fails
+    public static InternetAddress[] parseAddressFromStrs(final String[] addrStrs, final Charset charset) {
+        if (ArrayKit.isEmpty(addrStrs)) {
+            return new InternetAddress[0];
+        }
+        final List<InternetAddress> resultList = new ArrayList<>(addrStrs.length);
+        InternetAddress[] addrs;
+        for (final String text : addrStrs) {
+            addrs = parseAddress(text, charset);
+            if (ArrayKit.isNotEmpty(addrs)) {
+                Collections.addAll(resultList, addrs);
             }
         }
-        return text;
+        return resultList.toArray(new InternetAddress[0]);
+    }
+
+    /**
+     * Parses an address string and returns the first valid {@link InternetAddress} found.
+     *
+     * @param address The address string to parse.
+     * @param charset The character set to use for encoding the personal name. If null, the system default is used.
+     * @return The first parsed {@link InternetAddress}.
+     * @throws InternalException if parsing fails.
+     */
+    public static InternetAddress parseFirstAddress(final String address, final Charset charset) {
+        final InternetAddress[] internetAddresses = parseAddress(address, charset);
+        if (ArrayKit.isEmpty(internetAddresses)) {
+            try {
+                return new InternetAddress(address);
+            } catch (final AddressException e) {
+                Logger.warn(
+                        false,
+                        "Extra",
+                        e,
+                        "Mail address parse failed: addressChars={}, charsetPresent={}, exception={}",
+                        address == null ? 0 : address.length(),
+                        charset != null,
+                        e.getClass().getSimpleName());
+                throw new InternalException(e);
+            }
+        }
+        return internetAddresses[0];
     }
 
 }

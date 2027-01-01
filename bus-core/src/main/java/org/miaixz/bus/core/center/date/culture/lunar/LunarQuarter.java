@@ -52,6 +52,16 @@ public class LunarQuarter extends Samsara {
     }
 
     /**
+     * Gets the next lunar quarter after a specified number of quarters.
+     *
+     * @param n The number of quarters to add.
+     * @return The {@link LunarQuarter} after {@code n} quarters.
+     */
+    public LunarQuarter next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a LunarQuarter instance from the given index.
      *
      * @param index The index of the quarter.
@@ -69,16 +79,6 @@ public class LunarQuarter extends Samsara {
      */
     public static LunarQuarter fromName(String name) {
         return new LunarQuarter(name);
-    }
-
-    /**
-     * Gets the next lunar quarter after a specified number of quarters.
-     *
-     * @param n The number of quarters to add.
-     * @return The {@link LunarQuarter} after {@code n} quarters.
-     */
-    public LunarQuarter next(int n) {
-        return fromIndex(nextIndex(n));
     }
 
 }

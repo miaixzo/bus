@@ -57,24 +57,6 @@ public class SopInstanceReferenceAndMac extends SopInstanceReferenceAndPurpose {
     }
 
     /**
-     * Gets the mac parameters.
-     *
-     * @return the mac parameters.
-     */
-    public Collection<MacParameters> getMACParameters() {
-        return MacParameters.fromSequence(dcmItems.getSequence(Tag.MACParametersSequence));
-    }
-
-    /**
-     * Sets the mac parameters.
-     *
-     * @param macParameters the mac parameters.
-     */
-    public void setMACParameters(Collection<MacParameters> macParameters) {
-        updateSequence(Tag.MACParametersSequence, macParameters);
-    }
-
-    /**
      * Gets the digital signatures.
      *
      * @return the digital signatures.
@@ -84,12 +66,30 @@ public class SopInstanceReferenceAndMac extends SopInstanceReferenceAndPurpose {
     }
 
     /**
+     * Gets the mac parameters.
+     *
+     * @return the mac parameters.
+     */
+    public Collection<MacParameters> getMACParameters() {
+        return MacParameters.fromSequence(dcmItems.getSequence(Tag.MACParametersSequence));
+    }
+
+    /**
      * Sets the digital signatures.
      *
      * @param digitalSignatures the digital signatures.
      */
     public void setDigitalSignatures(Collection<DigitalSignature> digitalSignatures) {
         updateSequence(Tag.DigitalSignaturesSequence, digitalSignatures);
+    }
+
+    /**
+     * Sets the mac parameters.
+     *
+     * @param macParameters the mac parameters.
+     */
+    public void setMACParameters(Collection<MacParameters> macParameters) {
+        updateSequence(Tag.MACParametersSequence, macParameters);
     }
 
 }

@@ -41,33 +41,6 @@ import org.miaixz.bus.validate.nimble.SizeMatcher;
 public @interface Size {
 
     /**
-     * The minimum size (inclusive).
-     *
-     * @return the minimum allowed size.
-     */
-    @Filler("min")
-    int min() default Integer.MIN_VALUE;
-
-    /**
-     * The maximum size (inclusive).
-     *
-     * @return the maximum allowed size.
-     */
-    @Filler("max")
-    int max() default Integer.MAX_VALUE;
-
-    /**
-     * Determines whether a value with a length of 0 is considered valid. Defaults to {@code false}.
-     * <ul>
-     * <li>{@code true}: indicates that a value with zero length passes validation by default.</li>
-     * <li>{@code false}: indicates that a value with zero length is still subject to length validation.</li>
-     * </ul>
-     *
-     * @return {@code true} if zero-length values are allowed, {@code false} otherwise.
-     */
-    boolean zeroAble() default false;
-
-    /**
      * The error code to be used when validation fails.
      *
      * @return the error code.
@@ -82,6 +55,13 @@ public @interface Size {
     String desc() default ErrorCode._SIZE_VALUE;
 
     /**
+     * The name of the field being validated.
+     *
+     * @return the field name.
+     */
+    String field() default Builder.DEFAULT_FIELD;
+
+    /**
      * The validation groups this constraint belongs to.
      *
      * @return an array of group names.
@@ -89,10 +69,30 @@ public @interface Size {
     String[] group() default {};
 
     /**
-     * The name of the field being validated.
+     * The maximum size (inclusive).
      *
-     * @return the field name.
+     * @return the maximum allowed size.
      */
-    String field() default Builder.DEFAULT_FIELD;
+    @Filler("max")
+    int max() default Integer.MAX_VALUE;
+
+    /**
+     * The minimum size (inclusive).
+     *
+     * @return the minimum allowed size.
+     */
+    @Filler("min")
+    int min() default Integer.MIN_VALUE;
+
+    /**
+     * Determines whether a value with a length of 0 is considered valid. Defaults to {@code false}.
+     * <ul>
+     * <li>{@code true}: indicates that a value with zero length passes validation by default.</li>
+     * <li>{@code false}: indicates that a value with zero length is still subject to length validation.</li>
+     * </ul>
+     *
+     * @return {@code true} if zero-length values are allowed, {@code false} otherwise.
+     */
+    boolean zeroAble() default false;
 
 }

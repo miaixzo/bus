@@ -20,6 +20,7 @@
 package org.miaixz.bus.mapper.feature.schema;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
 
@@ -63,79 +64,6 @@ public class SchemaDiffer {
     }
 
     /**
-     * Computes risk for a numeric size change.
-     *
-     * @param expected the expected value
-     * @param actual   the actual value
-     * @return the schema risk level
-     */
-    private static Risk risk(Integer expected, Integer actual) {
-        if (expected == null || actual == null) {
-            return Risk.CAUTION;
-        }
-        return expected < actual ? Risk.DANGEROUS : Risk.SAFE;
-    }
-
-    /**
-     * Computes risk for a numeric precision or scale change.
-     *
-     * @param expected the expected SQL type descriptor
-     * @param actual   the actual SQL type descriptor
-     * @return the schema risk level
-     */
-    private static Risk decimalRisk(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
-        if (expected.precision() != null && actual.precision() != null && expected.precision() < actual.precision()) {
-            return Risk.DANGEROUS;
-        }
-        if (expected.scale() != null && actual.scale() != null && expected.scale() < actual.scale()) {
-            return Risk.DANGEROUS;
-        }
-        return Risk.SAFE;
-    }
-
-    /**
-     * Null-safe equality check.
-     *
-     * @param left  the left value
-     * @param right the right value
-     * @return {@code true} when values are equal
-     */
-    private static boolean equals(Object left, Object right) {
-        return left == null ? right == null : left.equals(right);
-    }
-
-    /**
-     * Tests whether an expected comment should be enforced.
-     *
-     * @param comment the expected comment
-     * @return {@code true} when the comment is non-blank
-     */
-    private static boolean hasComment(String comment) {
-        return comment != null && !comment.isBlank();
-    }
-
-    /**
-     * Tests whether expected and actual comments match after trimming metadata padding.
-     *
-     * @param expected the expected comment
-     * @param actual   the actual database comment
-     * @return {@code true} when comments match
-     */
-    private static boolean sameComment(String expected, String actual) {
-        return normalizeComment(expected).equals(normalizeComment(actual));
-    }
-
-    /**
-     * Normalizes a comment for comparison.
-     *
-     * @param comment the comment value
-     * @return the normalized comment
-     */
-    private static String normalizeComment(String comment) {
-        return comment == null ? Normal.EMPTY : comment.trim();
-    }
-
-    /**
      * Computes schema differences between entity table metadata and a database snapshot.
      *
      * @param table    the entity table metadata
@@ -168,102 +96,112 @@ public class SchemaDiffer {
     }
 
     /**
-     * Adds table comment differences when a target comment is declared.
-     *
-     * @param table    the entity table metadata
-     * @param snapshot the database table snapshot
-     * @param diffs    the difference collector
-     * @param created  whether the table is being created in the same schema plan
-     */
-    private void diffTableComment(TableMeta table, TableSnapshot snapshot, List<SchemaDiff> diffs, boolean created) {
-        if (!hasComment(table.comment())) {
-            return;
-        }
-        if (snapshot == null || !sameComment(table.comment(), snapshot.comment())) {
-            diffs.add(
-                    SchemaDiff.of(
-                            Behavior.MODIFY_TABLE_COMMENT,
-                            Risk.SAFE,
-                            table,
-                            "Table comment differs: " + table.tableName()).tableCreated(created));
-        }
-    }
-
-    /**
-     * Adds column comment differences for a table that will be created.
+     * Builds expected index definitions from table and column metadata.
      *
      * @param table the entity table metadata
-     * @param diffs the difference collector
+     * @return the expected index definitions
      */
-    private void diffCreateColumnComments(TableMeta table, List<SchemaDiff> diffs) {
-        for (ColumnMeta column : table.columns()) {
-            if (hasComment(column.comment())) {
-                diffs.add(
-                        SchemaDiff
-                                .of(
-                                        Behavior.MODIFY_COLUMN_COMMENT,
-                                        Risk.SAFE,
-                                        table,
-                                        "Column comment differs: " + column.column())
-                                .columnMeta(column).tableCreated(true).columnCreated(true));
+    public List<IndexMeta> expectedIndexes(TableMeta table) {
+        List<IndexMeta> indexes = new ArrayList<>();
+        for (IndexMeta index : table.indexes()) {
+            boolean supported = index.unique() ? operations.supportsConditionalUniqueIndexes()
+                    : operations.supportsPartialIndexes();
+            if (index.predicate() == null || supported) {
+                addIndex(indexes, index);
+            } else {
+                unknowns.add(
+                        "Dialect cannot enforce the mapped index predicate: " + table.tableName() + Symbol.DOT
+                                + index.name());
             }
         }
+        for (ColumnMeta column : table.columns()) {
+            if (Boolean.TRUE.equals(column.unique())) {
+                addIndex(
+                        indexes,
+                        IndexMeta
+                                .of(table.table() + Symbol.UNDERLINE + column.column() + "_uk", true, column.column()));
+            }
+        }
+        indexes.sort((left, right) -> Boolean.compare(right.unique(), left.unique()));
+        return indexes;
     }
 
     /**
-     * Adds primary key creation differences for a missing table.
+     * Returns an immutable copy of the most recent comparison's incomplete-metadata diagnostics. An empty difference
+     * list alone does not establish consistency when this list is non-empty.
      *
-     * @param table the entity table metadata
-     * @param diffs the difference collector
+     * @return the last comparison's unknown facts, detached from the mutable collector
      */
-    private void diffCreatePrimaryKey(TableMeta table, List<SchemaDiff> diffs) {
-        PrimaryKeyMeta primaryKey = table.primaryKey();
-        if (primaryKey != null && !operations.inlinePrimaryKey()) {
-            diffs.add(
-                    SchemaDiff
-                            .of(
-                                    Behavior.CREATE_PRIMARY_KEY,
-                                    Risk.SAFE,
-                                    table,
-                                    "Primary key does not exist: " + primaryKey.name())
-                            .primaryKey(primaryKey).tableCreated(true));
+    public List<String> unknowns() {
+        return List.copyOf(unknowns);
+    }
+
+    /**
+     * Finds an index by name using the active dialect's identifier comparison.
+     *
+     * @param snapshot the table snapshot
+     * @param expected the mapped index
+     * @return the index using the mapped name, or null when the name is absent
+     */
+    IndexMeta findIndex(TableSnapshot snapshot, IndexMeta expected) {
+        return snapshot.indexes().stream()
+                .filter(actual -> operations.sameIdentifier(snapshot, actual.name(), expected.name())).findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Finds a complete, equivalent index owned by the target table under an undeclared name.
+     *
+     * @param snapshot      the table snapshot
+     * @param expected      the missing index
+     * @param expectedNames physical names already declared on the target table
+     * @return the equivalent index, or null when no explicit rename candidate exists
+     */
+    IndexMeta legacyIndex(TableSnapshot snapshot, IndexMeta expected, Set<String> expectedNames) {
+        String primary = snapshot.primaryKey() == null ? null : snapshot.actualKey(snapshot.primaryKey().name());
+        for (IndexMeta actual : snapshot.indexes()) {
+            String name = snapshot.actualKey(actual.name());
+            if (!name.equals(primary) && !expectedNames.contains(name) && !snapshot.incompleteIndexes().contains(name)
+                    && snapshot.matchesIndexDefinition(actual, expected, operations::column)) {
+                return actual;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Adds an index definition when an equivalent definition is not already present.
+     *
+     * @param indexes the index collector
+     * @param index   the index metadata
+     */
+    private void addIndex(List<IndexMeta> indexes, IndexMeta index) {
+        if (index == null || index.columns() == null || index.columns().isEmpty()) {
+            return;
+        }
+        boolean exists = indexes.stream().anyMatch(
+                current -> current.unique() == index.unique() && Objects.equals(current.predicate(), index.predicate())
+                        && TableSnapshot.sameColumns(current.columns(), index.columns()));
+        if (!exists) {
+            indexes.add(index);
         }
     }
 
     /**
-     * Adds index creation differences for a missing table.
+     * Computes risk for a numeric precision or scale change.
      *
-     * @param table the entity table metadata
-     * @param diffs the difference collector
+     * @param expected the expected SQL type descriptor
+     * @param actual   the actual SQL type descriptor
+     * @return the schema risk level
      */
-    private void diffCreateIndexes(TableMeta table, List<SchemaDiff> diffs) {
-        for (IndexMeta index : expectedIndexes(table)) {
-            diffs.add(
-                    SchemaDiff.of(
-                            index.unique() ? Behavior.CREATE_UNIQUE : Behavior.CREATE_INDEX,
-                            Risk.SAFE,
-                            table,
-                            "Index does not exist: " + index.name()).index(index).tableCreated(true));
+    private static Risk decimalRisk(SqlTypeDescriptor expected, SqlTypeDescriptor actual) {
+        if (expected.precision() != null && actual.precision() != null && expected.precision() < actual.precision()) {
+            return Risk.DANGEROUS;
         }
-    }
-
-    /**
-     * Adds foreign key creation differences for a missing table.
-     *
-     * @param table the entity table metadata
-     * @param diffs the difference collector
-     */
-    private void diffCreateForeignKeys(TableMeta table, List<SchemaDiff> diffs) {
-        for (ForeignKeyMeta foreignKey : table.foreignKeys()) {
-            diffs.add(
-                    SchemaDiff
-                            .of(
-                                    Behavior.CREATE_FOREIGN_KEY,
-                                    Risk.SAFE,
-                                    table,
-                                    "Foreign key does not exist: " + foreignKey.name())
-                            .foreignKey(foreignKey).tableCreated(true));
+        if (expected.scale() != null && actual.scale() != null && expected.scale() < actual.scale()) {
+            return Risk.DANGEROUS;
         }
+        return Risk.SAFE;
     }
 
     /**
@@ -311,11 +249,11 @@ public class SchemaDiffer {
         }
         var actual = snapshot.columns().stream().map(ColumnSnapshot::name).toList();
         var expected = table.columns().stream().map(ColumnMeta::column).toList();
-        if (snapshot.matchesColumns(actual, expected)) {
+        if (snapshot.matchesColumns(actual, expected, operations::column)) {
             return;
         }
-        var actualKeys = actual.stream().map(snapshot::actualKey).collect(java.util.stream.Collectors.toSet());
-        var expectedKeys = expected.stream().map(snapshot::key).collect(java.util.stream.Collectors.toSet());
+        var actualKeys = actual.stream().map(snapshot::actualKey).collect(Collectors.toSet());
+        var expectedKeys = expected.stream().map(operations::column).map(snapshot::key).collect(Collectors.toSet());
         if (actual.size() != expected.size() || !actualKeys.equals(expectedKeys)) {
             unknowns.add("Physical reordering requires identical column coverage: " + table.tableName());
             return;
@@ -339,10 +277,12 @@ public class SchemaDiffer {
         Set<String> expected = new HashSet<>();
         Set<String> renamedActual = new HashSet<>();
         for (ColumnMeta column : table.columns()) {
-            expected.add(snapshot.key(column.column()));
-            ColumnSnapshot actual = findColumn(snapshot, column.column());
+            String mapped = operations.column(column.column());
+            String expectedKey = snapshot.key(mapped);
+            expected.add(expectedKey);
+            ColumnSnapshot actual = findColumn(snapshot, mapped);
             if (actual == null) {
-                ColumnSnapshot renameSource = renameSource(table, snapshot, column);
+                ColumnSnapshot renameSource = renameSource(table, snapshot, expectedKey);
                 if (renameSource != null) {
                     renamedActual.add(snapshot.actualKey(renameSource.name()));
                     diffs.add(
@@ -468,50 +408,134 @@ public class SchemaDiffer {
     }
 
     /**
-     * Finds the configured source column for a rename difference.
+     * Adds column comment differences for a table that will be created.
      *
-     * @param table    the entity table metadata
-     * @param snapshot the database table snapshot
-     * @param column   the target entity column metadata
-     * @return the source column snapshot, or {@code null}
+     * @param table the entity table metadata
+     * @param diffs the difference collector
      */
-    private ColumnSnapshot renameSource(TableMeta table, TableSnapshot snapshot, ColumnMeta column) {
-        if (config == null || config.renameMappings() == null || config.renameMappings().isEmpty()) {
-            return null;
-        }
-        for (Map.Entry<String, String> entry : config.renameMappings().entrySet()) {
-            String source = sourceColumn(entry.getKey(), table);
-            String target = entry.getValue();
-            if (source != null && target != null && snapshot.key(target).equals(snapshot.key(column.column()))) {
-                return findColumn(snapshot, source);
+    private void diffCreateColumnComments(TableMeta table, List<SchemaDiff> diffs) {
+        for (ColumnMeta column : table.columns()) {
+            if (hasComment(column.comment())) {
+                diffs.add(
+                        SchemaDiff
+                                .of(
+                                        Behavior.MODIFY_COLUMN_COMMENT,
+                                        Risk.SAFE,
+                                        table,
+                                        "Column comment differs: " + column.column())
+                                .columnMeta(column).tableCreated(true).columnCreated(true));
             }
         }
-        return null;
     }
 
     /**
-     * Resolves a source column name from a rename mapping key.
+     * Adds foreign key creation differences for a missing table.
      *
-     * @param mappingKey the rename mapping key
-     * @param table      the entity table metadata
-     * @return the source column name, or {@code null}
+     * @param table the entity table metadata
+     * @param diffs the difference collector
      */
-    private String sourceColumn(String mappingKey, TableMeta table) {
-        if (mappingKey == null || mappingKey.isBlank()) {
-            return null;
+    private void diffCreateForeignKeys(TableMeta table, List<SchemaDiff> diffs) {
+        for (ForeignKeyMeta foreignKey : table.foreignKeys()) {
+            diffs.add(
+                    SchemaDiff
+                            .of(
+                                    Behavior.CREATE_FOREIGN_KEY,
+                                    Risk.SAFE,
+                                    table,
+                                    "Foreign key does not exist: " + foreignKey.name())
+                            .foreignKey(foreignKey).tableCreated(true));
         }
-        String key = mappingKey.trim();
-        int dot = key.lastIndexOf(Symbol.C_DOT);
-        if (dot < 0) {
-            return key;
+    }
+
+    /**
+     * Adds index creation differences for a missing table.
+     *
+     * @param table the entity table metadata
+     * @param diffs the difference collector
+     */
+    private void diffCreateIndexes(TableMeta table, List<SchemaDiff> diffs) {
+        for (IndexMeta index : expectedIndexes(table)) {
+            diffs.add(
+                    SchemaDiff.of(
+                            index.unique() ? Behavior.CREATE_UNIQUE : Behavior.CREATE_INDEX,
+                            Risk.SAFE,
+                            table,
+                            "Index does not exist: " + index.name()).index(index).tableCreated(true));
         }
-        String tableName = key.substring(0, dot);
-        if (TableSnapshot.normalizeIdentifier(tableName).equals(TableSnapshot.normalizeIdentifier(table.table()))
-                || TableSnapshot.normalizeIdentifier(tableName)
-                        .equals(TableSnapshot.normalizeIdentifier(table.tableName()))) {
-            return key.substring(dot + 1);
+    }
+
+    /**
+     * Adds primary key creation differences for a missing table.
+     *
+     * @param table the entity table metadata
+     * @param diffs the difference collector
+     */
+    private void diffCreatePrimaryKey(TableMeta table, List<SchemaDiff> diffs) {
+        PrimaryKeyMeta primaryKey = table.primaryKey();
+        if (primaryKey != null && !operations.inlinePrimaryKey()) {
+            diffs.add(
+                    SchemaDiff
+                            .of(
+                                    Behavior.CREATE_PRIMARY_KEY,
+                                    Risk.SAFE,
+                                    table,
+                                    "Primary key does not exist: " + primaryKey.name())
+                            .primaryKey(primaryKey).tableCreated(true));
         }
-        return null;
+    }
+
+    /**
+     * Computes foreign key differences.
+     *
+     * @param table    the entity table metadata
+     * @param snapshot the database table snapshot
+     * @param diffs    the difference collector
+     */
+    private void diffForeignKeys(TableMeta table, TableSnapshot snapshot, List<SchemaDiff> diffs) {
+        List<ForeignKeyMeta> expected = table.foreignKeys();
+        Set<String> expectedNames = new HashSet<>();
+        for (ForeignKeyMeta foreignKey : expected) {
+            expectedNames.add(snapshot.key(foreignKey.name()));
+            ForeignKeyMeta actual = snapshot.foreignKeys().stream()
+                    .filter(item -> operations.sameIdentifier(snapshot, item.name(), foreignKey.name())).findFirst()
+                    .orElse(null);
+            if (actual == null) {
+                diffs.add(
+                        SchemaDiff.of(
+                                Behavior.CREATE_FOREIGN_KEY,
+                                Risk.SAFE,
+                                table,
+                                "Foreign key does not exist: " + foreignKey.name()).foreignKey(foreignKey));
+            } else if (!(snapshot.matchesTable(actual.referencedTable(), foreignKey.referencedTable())
+                    && snapshot.matchesColumns(actual.columns(), foreignKey.columns(), operations::column)
+                    && snapshot.matchesColumns(
+                            actual.referencedColumns(),
+                            foreignKey.referencedColumns(),
+                            operations::column))) {
+                diffs.add(
+                        SchemaDiff.of(
+                                Behavior.DROP_FOREIGN_KEY,
+                                Risk.DANGEROUS,
+                                table,
+                                "Foreign key differs: " + actual.name()).foreignKey(actual));
+                diffs.add(
+                        SchemaDiff.of(
+                                Behavior.CREATE_FOREIGN_KEY,
+                                Risk.DANGEROUS,
+                                table,
+                                "Foreign key differs: " + foreignKey.name()).foreignKey(foreignKey));
+            }
+        }
+        for (ForeignKeyMeta actual : snapshot.foreignKeys()) {
+            if (!expectedNames.contains(snapshot.actualKey(actual.name()))) {
+                diffs.add(
+                        SchemaDiff.of(
+                                Behavior.DROP_FOREIGN_KEY,
+                                Risk.DANGEROUS,
+                                table,
+                                "Database foreign key is not mapped: " + actual.name()).foreignKey(actual));
+            }
+        }
     }
 
     /**
@@ -524,41 +548,38 @@ public class SchemaDiffer {
     private void diffIndexes(TableMeta table, TableSnapshot snapshot, List<SchemaDiff> diffs) {
         List<IndexMeta> expected = expectedIndexes(table);
         Set<String> expectedNames = new HashSet<>();
-        for (IndexMeta index : expected) {
+        Set<String> legacyNames = new HashSet<>();
+        for (IndexMeta index : expected)
             expectedNames.add(snapshot.key(index.name()));
-            IndexMeta actual = snapshot.indexes().stream()
-                    .filter(item -> operations.sameIdentifier(snapshot, item.name(), index.name())).findFirst()
-                    .orElse(null);
+        for (IndexMeta index : expected) {
+            IndexMeta actual = findIndex(snapshot, index);
             if (actual != null && snapshot.incompleteIndexes().contains(snapshot.actualKey(actual.name())))
                 continue;
             if (actual == null) {
+                IndexMeta legacy = legacyIndex(snapshot, index, expectedNames);
+                if (legacy != null) {
+                    legacyNames.add(snapshot.actualKey(legacy.name()));
+                    unknowns.add(
+                            "Equivalent index requires an explicit rename: " + legacy.name() + " -> " + index.name());
+                    continue;
+                }
                 diffs.add(
                         SchemaDiff.of(
                                 index.unique() ? Behavior.CREATE_UNIQUE : Behavior.CREATE_INDEX,
                                 Risk.SAFE,
                                 table,
                                 "Index does not exist: " + index.name()).index(index));
-            } else if (!snapshot.matchesIndex(actual, index)) {
-                diffs.add(
-                        SchemaDiff.of(
-                                actual.unique() ? Behavior.DROP_UNIQUE : Behavior.DROP_INDEX,
-                                Risk.DANGEROUS,
-                                table,
-                                "Index differs: " + actual.name()).index(actual));
-                diffs.add(
-                        SchemaDiff.of(
-                                index.unique() ? Behavior.CREATE_UNIQUE : Behavior.CREATE_INDEX,
-                                Risk.DANGEROUS,
-                                table,
-                                "Index differs: " + index.name()).index(index));
+            } else if (!snapshot.matchesIndex(actual, index, operations::column)) {
+                unknowns.add("Different index definition requires an explicit migration: " + actual.name());
             }
         }
         for (IndexMeta actual : snapshot.indexes()) {
-            if (snapshot.incompleteIndexes().contains(snapshot.actualKey(actual.name()))
-                    || primaryKeyIndex(table, actual)) {
+            String name = snapshot.actualKey(actual.name());
+            if (snapshot.incompleteIndexes().contains(name) || legacyNames.contains(name)
+                    || primaryKeyIndex(table, snapshot, actual)) {
                 continue;
             }
-            if (actual.predicate() == null && !expectedNames.contains(snapshot.actualKey(actual.name()))) {
+            if (actual.predicate() == null && !expectedNames.contains(name)) {
                 diffs.add(
                         SchemaDiff.of(
                                 actual.unique() ? Behavior.DROP_UNIQUE : Behavior.DROP_INDEX,
@@ -597,8 +618,7 @@ public class SchemaDiffer {
                             "Database primary key is not mapped: " + actual.name()).primaryKey(actual));
             return;
         }
-        if (expected != null
-                && !snapshot.matchesColumns(actual == null ? null : actual.columns(), expected.columns())) {
+        if (expected != null && !snapshot.matchesColumns(actual.columns(), expected.columns(), operations::column)) {
             diffs.add(
                     SchemaDiff.of(
                             Behavior.DROP_PRIMARY_KEY,
@@ -615,133 +635,36 @@ public class SchemaDiffer {
     }
 
     /**
-     * Computes foreign key differences.
+     * Adds table comment differences when a target comment is declared.
      *
      * @param table    the entity table metadata
      * @param snapshot the database table snapshot
      * @param diffs    the difference collector
+     * @param created  whether the table is being created in the same schema plan
      */
-    private void diffForeignKeys(TableMeta table, TableSnapshot snapshot, List<SchemaDiff> diffs) {
-        List<ForeignKeyMeta> expected = table.foreignKeys();
-        Set<String> expectedNames = new HashSet<>();
-        for (ForeignKeyMeta foreignKey : expected) {
-            expectedNames.add(snapshot.key(foreignKey.name()));
-            ForeignKeyMeta actual = snapshot.foreignKeys().stream()
-                    .filter(item -> operations.sameIdentifier(snapshot, item.name(), foreignKey.name())).findFirst()
-                    .orElse(null);
-            if (actual == null) {
-                diffs.add(
-                        SchemaDiff.of(
-                                Behavior.CREATE_FOREIGN_KEY,
-                                Risk.SAFE,
-                                table,
-                                "Foreign key does not exist: " + foreignKey.name()).foreignKey(foreignKey));
-            } else if (!(snapshot.matchesTable(actual.referencedTable(), foreignKey.referencedTable())
-                    && snapshot.matchesColumns(actual.columns(), foreignKey.columns())
-                    && snapshot.matchesColumns(actual.referencedColumns(), foreignKey.referencedColumns()))) {
-                diffs.add(
-                        SchemaDiff.of(
-                                Behavior.DROP_FOREIGN_KEY,
-                                Risk.DANGEROUS,
-                                table,
-                                "Foreign key differs: " + actual.name()).foreignKey(actual));
-                diffs.add(
-                        SchemaDiff.of(
-                                Behavior.CREATE_FOREIGN_KEY,
-                                Risk.DANGEROUS,
-                                table,
-                                "Foreign key differs: " + foreignKey.name()).foreignKey(foreignKey));
-            }
-        }
-        for (ForeignKeyMeta actual : snapshot.foreignKeys()) {
-            if (!expectedNames.contains(snapshot.actualKey(actual.name()))) {
-                diffs.add(
-                        SchemaDiff.of(
-                                Behavior.DROP_FOREIGN_KEY,
-                                Risk.DANGEROUS,
-                                table,
-                                "Database foreign key is not mapped: " + actual.name()).foreignKey(actual));
-            }
-        }
-    }
-
-    /**
-     * Tests whether a database index represents the table primary key.
-     *
-     * @param table the table metadata
-     * @param index the database index metadata
-     * @return {@code true} when the index covers the primary key columns
-     */
-    private boolean primaryKeyIndex(TableMeta table, IndexMeta index) {
-        if (index == null || index.columns() == null || index.columns().isEmpty()) {
-            return false;
-        }
-        PrimaryKeyMeta primaryKey = table.primaryKey();
-        if (primaryKey == null) {
-            return false;
-        }
-        List<String> primaryKeys = primaryKey.columns().stream().map(TableSnapshot::normalizeIdentifier).toList();
-        List<String> indexColumns = index.columns().stream().map(TableSnapshot::normalizeIdentifier).toList();
-        return !primaryKeys.isEmpty() && primaryKeys.equals(indexColumns);
-    }
-
-    /**
-     * Builds expected index definitions from table and column metadata.
-     *
-     * @param table the entity table metadata
-     * @return the expected index definitions
-     */
-    public List<IndexMeta> expectedIndexes(TableMeta table) {
-        List<IndexMeta> indexes = new ArrayList<>();
-        for (IndexMeta index : table.indexes()) {
-            boolean supported = index.unique() ? operations.supportsConditionalUniqueIndexes()
-                    : operations.supportsPartialIndexes();
-            if (index.predicate() == null || supported) {
-                addIndex(indexes, index);
-            } else {
-                unknowns.add(
-                        "Dialect cannot enforce the mapped index predicate: " + table.tableName() + Symbol.DOT
-                                + index.name());
-            }
-        }
-        for (ColumnMeta column : table.columns()) {
-            if (Boolean.TRUE.equals(column.unique())) {
-                addIndex(
-                        indexes,
-                        IndexMeta
-                                .of(table.table() + Symbol.UNDERLINE + column.column() + "_uk", true, column.column()));
-            }
-        }
-        indexes.sort((left, right) -> Boolean.compare(right.unique(), left.unique()));
-        return indexes;
-    }
-
-    /**
-     * Returns an immutable copy of the most recent comparison's incomplete-metadata diagnostics. An empty difference
-     * list alone does not establish consistency when this list is non-empty.
-     *
-     * @return the last comparison's unknown facts, detached from the mutable collector
-     */
-    public List<String> unknowns() {
-        return List.copyOf(unknowns);
-    }
-
-    /**
-     * Adds an index definition when an equivalent definition is not already present.
-     *
-     * @param indexes the index collector
-     * @param index   the index metadata
-     */
-    private void addIndex(List<IndexMeta> indexes, IndexMeta index) {
-        if (index == null || index.columns() == null || index.columns().isEmpty()) {
+    private void diffTableComment(TableMeta table, TableSnapshot snapshot, List<SchemaDiff> diffs, boolean created) {
+        if (!hasComment(table.comment())) {
             return;
         }
-        boolean exists = indexes.stream().anyMatch(
-                current -> current.unique() == index.unique() && Objects.equals(current.predicate(), index.predicate())
-                        && TableSnapshot.sameColumns(current.columns(), index.columns()));
-        if (!exists) {
-            indexes.add(index);
+        if (snapshot == null || !sameComment(table.comment(), snapshot.comment())) {
+            diffs.add(
+                    SchemaDiff.of(
+                            Behavior.MODIFY_TABLE_COMMENT,
+                            Risk.SAFE,
+                            table,
+                            "Table comment differs: " + table.tableName()).tableCreated(created));
         }
+    }
+
+    /**
+     * Null-safe equality check.
+     *
+     * @param left  the left value
+     * @param right the right value
+     * @return {@code true} when values are equal
+     */
+    private static boolean equals(Object left, Object right) {
+        return left == null ? right == null : left.equals(right);
     }
 
     /**
@@ -754,6 +677,118 @@ public class SchemaDiffer {
     private ColumnSnapshot findColumn(TableSnapshot snapshot, String name) {
         return snapshot.columns().stream().filter(column -> operations.sameIdentifier(snapshot, column.name(), name))
                 .findFirst().orElse(null);
+    }
+
+    /**
+     * Tests whether an expected comment should be enforced.
+     *
+     * @param comment the expected comment
+     * @return {@code true} when the comment is non-blank
+     */
+    private static boolean hasComment(String comment) {
+        return comment != null && !comment.isBlank();
+    }
+
+    /**
+     * Normalizes a comment for comparison.
+     *
+     * @param comment the comment value
+     * @return the normalized comment
+     */
+    private static String normalizeComment(String comment) {
+        return comment == null ? Normal.EMPTY : comment.trim();
+    }
+
+    /**
+     * Tests whether a database index represents the table primary key.
+     *
+     * @param table    the table metadata
+     * @param snapshot the observed naming context
+     * @param index    the database index metadata
+     * @return {@code true} when the index covers the primary key columns
+     */
+    private boolean primaryKeyIndex(TableMeta table, TableSnapshot snapshot, IndexMeta index) {
+        if (index == null || index.columns() == null || index.columns().isEmpty()) {
+            return false;
+        }
+        PrimaryKeyMeta primaryKey = table.primaryKey();
+        if (primaryKey == null) {
+            return false;
+        }
+        return snapshot.matchesColumns(index.columns(), primaryKey.columns(), operations::column);
+    }
+
+    /**
+     * Finds the configured source column for a rename difference.
+     *
+     * @param table       the entity table metadata
+     * @param snapshot    the database table snapshot
+     * @param expectedKey the key of the dialect-rendered target column
+     * @return the source column snapshot, or {@code null}
+     */
+    private ColumnSnapshot renameSource(TableMeta table, TableSnapshot snapshot, String expectedKey) {
+        if (config == null || config.renameMappings() == null || config.renameMappings().isEmpty()) {
+            return null;
+        }
+        for (Map.Entry<String, String> entry : config.renameMappings().entrySet()) {
+            String source = sourceColumn(entry.getKey(), table);
+            String target = entry.getValue();
+            if (source != null && target != null && expectedKey.equals(snapshot.key(operations.column(target)))) {
+                // A rename source identifies an existing column using the configured spelling and delimiters.
+                return findColumn(snapshot, source);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Computes risk for a numeric size change.
+     *
+     * @param expected the expected value
+     * @param actual   the actual value
+     * @return the schema risk level
+     */
+    private static Risk risk(Integer expected, Integer actual) {
+        if (expected == null || actual == null) {
+            return Risk.CAUTION;
+        }
+        return expected < actual ? Risk.DANGEROUS : Risk.SAFE;
+    }
+
+    /**
+     * Tests whether expected and actual comments match after trimming metadata padding.
+     *
+     * @param expected the expected comment
+     * @param actual   the actual database comment
+     * @return {@code true} when comments match
+     */
+    private static boolean sameComment(String expected, String actual) {
+        return normalizeComment(expected).equals(normalizeComment(actual));
+    }
+
+    /**
+     * Resolves a source column name from a rename mapping key.
+     *
+     * @param mappingKey the rename mapping key
+     * @param table      the entity table metadata
+     * @return the source column name, or {@code null}
+     */
+    private String sourceColumn(String mappingKey, TableMeta table) {
+        if (mappingKey == null || mappingKey.isBlank()) {
+            return null;
+        }
+        String key = mappingKey.trim();
+        int dot = key.lastIndexOf(Symbol.C_DOT);
+        if (dot < 0) {
+            return key;
+        }
+        String tableName = key.substring(0, dot);
+        if (TableSnapshot.normalizeIdentifier(tableName).equals(TableSnapshot.normalizeIdentifier(table.table()))
+                || TableSnapshot.normalizeIdentifier(tableName)
+                        .equals(TableSnapshot.normalizeIdentifier(table.tableName()))) {
+            return key.substring(dot + 1);
+        }
+        return null;
     }
 
 }

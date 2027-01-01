@@ -30,10 +30,10 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.miaixz.bus.auth.FabricX;
 import org.miaixz.bus.auth.FabricX.Clock;
-import org.miaixz.bus.auth.guard.AlgorithmGuard;
-import org.miaixz.bus.auth.guard.AudienceValidator;
-import org.miaixz.bus.auth.guard.IssuerValidator;
-import org.miaixz.bus.auth.guard.TimeGuard;
+import org.miaixz.bus.auth.guard.verify.AlgorithmGuard;
+import org.miaixz.bus.auth.guard.verify.AudienceValidator;
+import org.miaixz.bus.auth.guard.verify.IssuerValidator;
+import org.miaixz.bus.auth.guard.verify.TimeGuard;
 import org.miaixz.bus.auth.shared.jose.JoseHeader;
 import org.miaixz.bus.auth.shared.jose.JwaAlgorithm;
 import org.miaixz.bus.auth.shared.jose.JwsService;
@@ -194,21 +194,6 @@ public class JwtService {
     }
 
     /**
-     * Signs a caller-owned Claims Set without generating or replacing registered claims.
-     *
-     * @param claims validated implementation-neutral Claims Set
-     * @return immutable locally signed JWT
-     */
-    public JWT sign(final JwtClaims claims) {
-        Assert.notNull(claims, "JWT signing claims must not be null");
-        final JoseHeader header = header();
-        final byte[] payload = JsonKit.writeValue(claims.values());
-        final JwsService.Signature signature = jwsService.sign(header, payload, key);
-        final String compact = jwsService.compact(new JwsService.Jws(payload, List.of(signature)));
-        return new JWT(compact, header, claims);
-    }
-
-    /**
      * Issues a JWT after generating issuer, audience, issued-at, expiration, and JWT ID claims.
      *
      * @param claims   subject and application claims that do not replace issuer-generated claims
@@ -222,44 +207,6 @@ public class JwtService {
         final JwtIssuer.Profile profile = new JwtIssuer.Profile(issuer, List.of(audience), lifetime, false);
         final JwtIssuer.Request request = new JwtIssuer.Request(profile, header(), claims.values());
         return this.issuer.issue(request, key);
-    }
-
-    /**
-     * Cryptographically verifies one signed compact JWT against the trusted algorithm and key.
-     *
-     * @param compact signed compact JWT
-     * @return immutable cryptographically verified JWT
-     */
-    public JWT verify(final String compact) {
-        return verifier.verify(compact, new JwtVerifier.Signed(key, Set.of()));
-    }
-
-    /**
-     * Verifies one signed compact JWT and validates every registered temporal claim that is present.
-     *
-     * @param compact signed compact JWT
-     * @return immutable cryptographically and temporally validated JWT
-     */
-    public JWT validate(final String compact) {
-        final JWT jwt = verify(compact);
-        return validator(Duration.ZERO).validate(jwt);
-    }
-
-    /**
-     * Verifies one signed compact JWT and applies explicit common-claim requirements.
-     *
-     * @param compact      signed compact JWT
-     * @param requirements public issuer, audience, temporal, and subject requirements
-     * @return immutable fully validated JWT
-     */
-    public JWT validate(final String compact, final JWT.Requirements requirements) {
-        Assert.notNull(requirements, "JWT validation requirements must not be null");
-        final JWT jwt = verify(compact);
-        final JwtValidator.Requirements internal = new JwtValidator.Requirements(requirements.issuer(),
-                requirements.audiences(), requirements.subjectRequired(), requirements.expirationRequired(),
-                requirements.issuedAtRequired(), false, requirements.maximumAge(), Optional.empty(),
-                new JsonValue.ObjectValue(Map.of()));
-        return validator(requirements.clockSkew()).validate(jwt, internal);
     }
 
     /**
@@ -291,6 +238,59 @@ public class JwtService {
         } catch (IllegalArgumentException | ValidateException ignored) {
             return false;
         }
+    }
+
+    /**
+     * Signs a caller-owned Claims Set without generating or replacing registered claims.
+     *
+     * @param claims validated implementation-neutral Claims Set
+     * @return immutable locally signed JWT
+     */
+    public JWT sign(final JwtClaims claims) {
+        Assert.notNull(claims, "JWT signing claims must not be null");
+        final JoseHeader header = header();
+        final byte[] payload = JsonKit.writeValue(claims.values());
+        final JwsService.Signature signature = jwsService.sign(header, payload, key);
+        final String compact = jwsService.compact(new JwsService.Jws(payload, List.of(signature)));
+        return new JWT(compact, header, claims);
+    }
+
+    /**
+     * Verifies one signed compact JWT and validates every registered temporal claim that is present.
+     *
+     * @param compact signed compact JWT
+     * @return immutable cryptographically and temporally validated JWT
+     */
+    public JWT validate(final String compact) {
+        final JWT jwt = verify(compact);
+        return validator(Duration.ZERO).validate(jwt);
+    }
+
+    /**
+     * Verifies one signed compact JWT and applies explicit common-claim requirements.
+     *
+     * @param compact      signed compact JWT
+     * @param requirements public issuer, audience, temporal, and subject requirements
+     * @return immutable fully validated JWT
+     */
+    public JWT validate(final String compact, final JWT.Requirements requirements) {
+        Assert.notNull(requirements, "JWT validation requirements must not be null");
+        final JWT jwt = verify(compact);
+        final JwtValidator.Requirements internal = new JwtValidator.Requirements(requirements.issuer(),
+                requirements.audiences(), requirements.subjectRequired(), requirements.expirationRequired(),
+                requirements.issuedAtRequired(), false, requirements.maximumAge(), Optional.empty(),
+                new JsonValue.ObjectValue(Map.of()));
+        return validator(requirements.clockSkew()).validate(jwt, internal);
+    }
+
+    /**
+     * Cryptographically verifies one signed compact JWT against the trusted algorithm and key.
+     *
+     * @param compact signed compact JWT
+     * @return immutable cryptographically verified JWT
+     */
+    public JWT verify(final String compact) {
+        return verifier.verify(compact, new JwtVerifier.Signed(key, Set.of()));
     }
 
     /**

@@ -48,6 +48,16 @@ public class Win32Bios {
     }
 
     /**
+     * Queries the BIOS description.
+     *
+     * @return BIOS name, description, and related fields.
+     */
+    public static WmiResult<BiosProperty> queryBiosInfo() {
+        WmiQuery<BiosProperty> biosQuery = new WmiQuery<>(WIN32_BIOS_WHERE_PRIMARY_BIOS_TRUE, BiosProperty.class);
+        return Objects.requireNonNull(WmiQueryHandler.createInstance()).queryWMI(biosQuery);
+    }
+
+    /**
      * Queries the BIOS serial number.
      *
      * @return Assigned serial number of the software element.
@@ -59,19 +69,7 @@ public class Win32Bios {
     }
 
     /**
-     * Queries the BIOS description.
-     *
-     * @return BIOS name, description, and related fields.
-     */
-    public static WmiResult<BiosProperty> queryBiosInfo() {
-        WmiQuery<BiosProperty> biosQuery = new WmiQuery<>(WIN32_BIOS_WHERE_PRIMARY_BIOS_TRUE, BiosProperty.class);
-        return Objects.requireNonNull(WmiQueryHandler.createInstance()).queryWMI(biosQuery);
-    }
-
-    /**
      * Serial number property.
-     *
-     * @author Kimi Liu
      */
     public enum BiosSerialProperty {
         /**
@@ -83,8 +81,6 @@ public class Win32Bios {
 
     /**
      * BIOS description properties.
-     *
-     * @author Kimi Liu
      */
     public enum BiosProperty {
         /**

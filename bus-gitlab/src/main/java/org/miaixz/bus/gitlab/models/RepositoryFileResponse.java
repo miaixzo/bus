@@ -38,6 +38,7 @@ public class RepositoryFileResponse implements Serializable {
      * Full path to file. Ex. lib/class.rb.
      */
     private String filePath;
+
     /**
      * The branch value.
      */
@@ -51,23 +52,14 @@ public class RepositoryFileResponse implements Serializable {
     }
 
     /**
-     * Returns the file path.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public String getFilePath() {
-        return filePath;
-    }
-
-    /**
-     * Sets the file path.
-     *
-     * @param filePath the file path value
-     */
-
-    public void setFilePath(String filePath) {
-        this.filePath = filePath;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -81,6 +73,16 @@ public class RepositoryFileResponse implements Serializable {
     }
 
     /**
+     * Returns the file path.
+     *
+     * @return the result
+     */
+
+    public String getFilePath() {
+        return filePath;
+    }
+
+    /**
      * Sets the branch.
      *
      * @param branch the branch value
@@ -91,14 +93,13 @@ public class RepositoryFileResponse implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the file path.
      *
-     * @return the result
+     * @param filePath the file path value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setFilePath(String filePath) {
+        this.filePath = filePath;
     }
 
 }

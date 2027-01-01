@@ -23,7 +23,13 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A native matrix representation of a vector of integer rectangles, with Java array and list conversion helpers.
+ * Represents integer rectangles in a native matrix and converts them to and from Java arrays and lists.
+ * <p>
+ * Each vector element is encoded with {@code CV_32S} depth and 4 matrix channels. Array and list conversion methods
+ * copy component values, while constructors wrapping a Mat may share its native storage. Release the matrix data when
+ * it is no longer needed.
+ *
+ * @author Kimi Liu
  */
 public class MatOfRect extends Mat {
 
@@ -31,6 +37,7 @@ public class MatOfRect extends Mat {
      * Required element depth of the encoded native vector.
      */
     private static final int _depth = CvType.CV_32S;
+
     /**
      * Number of channels used to encode one native vector element.
      */
@@ -55,19 +62,6 @@ public class MatOfRect extends Mat {
         super(addr);
         if (!empty() && checkVector(_channels, _depth) < 0)
             throw new IllegalArgumentException("Incompatible Mat");
-    }
-
-    /**
-     * Wraps an existing native vector handle as this typed matrix representation.
-     *
-     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
-     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
-     * @throws UnsupportedOperationException if the native binding handle is zero
-     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
-     *                                       continuity requirements
-     */
-    public static MatOfRect fromNativeAddr(long addr) {
-        return new MatOfRect(addr);
     }
 
     /**
@@ -128,6 +122,31 @@ public class MatOfRect extends Mat {
     }
 
     /**
+     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
+     * empty-array behavior.
+     *
+     * @param lr list of rectangle records to encode
+     * @throws NullPointerException if lr is null
+     */
+    public void fromList(List<Rect> lr) {
+        Rect ap[] = lr.toArray(new Rect[0]);
+        fromArray(ap);
+    }
+
+    /**
+     * Wraps an existing native vector handle as this typed matrix representation.
+     *
+     * @param addr native binding handle to retain; must be nonzero and must not be owned by another cleanup wrapper
+     * @return a new Java wrapper that retains the supplied native binding handle for cleanup
+     * @throws UnsupportedOperationException if the native binding handle is zero
+     * @throws IllegalArgumentException      if the nonempty matrix does not satisfy this vector's channel, depth or
+     *                                       continuity requirements
+     */
+    public static MatOfRect fromNativeAddr(long addr) {
+        return new MatOfRect(addr);
+    }
+
+    /**
      * Copies the vector contents into a Java array.
      *
      * @return a new array of integer rectangles in x, y, width, height order
@@ -143,18 +162,6 @@ public class MatOfRect extends Mat {
             a[i] = new Rect(buff[i * _channels], buff[i * _channels + 1], buff[i * _channels + 2],
                     buff[i * _channels + 3]);
         return a;
-    }
-
-    /**
-     * Copies the list entries into this encoded vector through {@code fromArray}. An empty list follows that method's
-     * empty-array behavior.
-     *
-     * @param lr list of rectangle records to encode
-     * @throws NullPointerException if lr is null
-     */
-    public void fromList(List<Rect> lr) {
-        Rect ap[] = lr.toArray(new Rect[0]);
-        fromArray(ap);
     }
 
     /**

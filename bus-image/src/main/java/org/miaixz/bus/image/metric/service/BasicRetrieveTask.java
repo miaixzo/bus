@@ -42,7 +42,7 @@ import org.miaixz.bus.image.metric.pdu.PresentationContext;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the BasicRetrieveTask type.
+ * Runs C-GET or C-MOVE retrieval, tracks C-STORE suboperation outcomes and emits retrieve-status responses.
  *
  * @param <T> the t type.
  * @author Kimi Liu
@@ -165,96 +165,6 @@ public class BasicRetrieveTask<T extends InstanceLocator> implements RetrieveTas
     }
 
     /**
-     * Sets the send pending rsp.
-     *
-     * @param pendingRSP the pending rsp.
-     */
-    public void setSendPendingRSP(boolean pendingRSP) {
-        this.pendingRSP = pendingRSP;
-    }
-
-    /**
-     * Sets the send pending rsp interval.
-     *
-     * @param pendingRSPInterval the pending rsp interval.
-     */
-    public void setSendPendingRSPInterval(int pendingRSPInterval) {
-        this.pendingRSPInterval = pendingRSPInterval;
-    }
-
-    /**
-     * Determines whether c move.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isCMove() {
-        return rq == Dimse.C_MOVE_RQ;
-    }
-
-    /**
-     * Determines whether canceled.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isCanceled() {
-        return canceled;
-    }
-
-    /**
-     * Gets the status.
-     *
-     * @return the status.
-     */
-    public int getStatus() {
-        return status;
-    }
-
-    /**
-     * Gets the request association.
-     *
-     * @return the request association.
-     */
-    public Association getRequestAssociation() {
-        return rqas;
-    }
-
-    /**
-     * Gets the store association.
-     *
-     * @return the store association.
-     */
-    public Association getStoreAssociation() {
-        return storeas;
-    }
-
-    /**
-     * Gets the completed.
-     *
-     * @return the completed.
-     */
-    public List<T> getCompleted() {
-        return completed;
-    }
-
-    /**
-     * Gets the warning.
-     *
-     * @return the warning.
-     */
-    public List<T> getWarning() {
-        return warning;
-    }
-
-    /**
-     * Gets the failed.
-     *
-     * @return the failed.
-     */
-    public List<T> getFailed() {
-        return failed;
-    }
-
-    /**
      * Executes the on cancel rq operation.
      *
      * @param as the as.
@@ -335,6 +245,180 @@ public class BasicRetrieveTask<T extends InstanceLocator> implements RetrieveTas
     }
 
     /**
+     * Gets the completed.
+     *
+     * @return the completed.
+     */
+    public List<T> getCompleted() {
+        return completed;
+    }
+
+    /**
+     * Gets the failed.
+     *
+     * @return the failed.
+     */
+    public List<T> getFailed() {
+        return failed;
+    }
+
+    /**
+     * Gets the request association.
+     *
+     * @return the request association.
+     */
+    public Association getRequestAssociation() {
+        return rqas;
+    }
+
+    /**
+     * Gets the status.
+     *
+     * @return the status.
+     */
+    public int getStatus() {
+        return status;
+    }
+
+    /**
+     * Gets the store association.
+     *
+     * @return the store association.
+     */
+    public Association getStoreAssociation() {
+        return storeas;
+    }
+
+    /**
+     * Gets the warning.
+     *
+     * @return the warning.
+     */
+    public List<T> getWarning() {
+        return warning;
+    }
+
+    /**
+     * Determines whether canceled.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isCanceled() {
+        return canceled;
+    }
+
+    /**
+     * Determines whether c move.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isCMove() {
+        return rq == Dimse.C_MOVE_RQ;
+    }
+
+    /**
+     * Sets the send pending rsp.
+     *
+     * @param pendingRSP the pending rsp.
+     */
+    public void setSendPendingRSP(boolean pendingRSP) {
+        this.pendingRSP = pendingRSP;
+    }
+
+    /**
+     * Sets the send pending rsp interval.
+     *
+     * @param pendingRSPInterval the pending rsp interval.
+     */
+    public void setSendPendingRSPInterval(int pendingRSPInterval) {
+        this.pendingRSPInterval = pendingRSPInterval;
+    }
+
+    /**
+     * Writes the pending rsp.
+     */
+    public void writePendingRSP() {
+        writeRSP(Status.Pending);
+    }
+
+    /**
+     * Executes the close operation.
+     */
+    protected void close() {
+    }
+
+    /**
+     * Creates the data writer.
+     *
+     * @param inst  the inst.
+     * @param tsuid the tsuid.
+     * @return the operation result.
+     * @throws Exception if the operation cannot be completed.
+     */
+    protected DataWriter createDataWriter(T inst, String tsuid) throws Exception {
+        ImageInputStream in = new ImageInputStream(inst.getFile());
+        in.readFileMetaInformation();
+        return new InputStreamDataWriter(in);
+    }
+
+    /**
+     * Executes the cstore operation.
+     *
+     * @param storeas    the storeas.
+     * @param inst       the inst.
+     * @param tsuid      the tsuid.
+     * @param dataWriter the data writer.
+     * @throws IOException          if the operation cannot be completed.
+     * @throws InterruptedException if the operation cannot be completed.
+     */
+    protected void cstore(Association storeas, T inst, String tsuid, DataWriter dataWriter)
+            throws IOException, InterruptedException {
+        DimseRSPHandler rspHandler = new CStoreRSPHandler(storeas.nextMessageID(), inst);
+        if (isCMove())
+            storeas.cstore(inst.cuid, inst.iuid, priority, rqas.getRemoteAET(), msgId, dataWriter, tsuid, rspHandler);
+        else
+            storeas.cstore(inst.cuid, inst.iuid, priority, dataWriter, tsuid, rspHandler);
+        synchronized (outstandingRSPLock) {
+            outstandingRSP++;
+        }
+    }
+
+    /**
+     * Executes the release store association operation.
+     *
+     * @param storeas the storeas.
+     */
+    protected void releaseStoreAssociation(Association storeas) {
+        try {
+            if (storeas.isReadyForDataTransfer())
+                storeas.release();
+        } catch (IOException e) {
+            Logger.warn(false, "Image", "{}: failed to release association to {}", rqas, storeas.getRemoteAET(), e);
+        }
+    }
+
+    /**
+     * Executes the select transfer syntax for operation.
+     *
+     * @param storeas the storeas.
+     * @param inst    the inst.
+     * @return the operation result.
+     * @throws Exception if the operation cannot be completed.
+     */
+    protected String selectTransferSyntaxFor(Association storeas, T inst) throws Exception {
+        return inst.tsuid;
+    }
+
+    /**
+     * Executes the remaining operation.
+     *
+     * @return the operation result.
+     */
+    private int remaining() {
+        return insts.size() - completed.size() - warning.size() - failed.size();
+    }
+
+    /**
      * Executes the start write pending rsp operation.
      */
     private void startWritePendingRSP() {
@@ -373,75 +457,6 @@ public class BasicRetrieveTask<T extends InstanceLocator> implements RetrieveTas
                     storeas.getRemoteAET(),
                     e);
         }
-    }
-
-    /**
-     * Executes the release store association operation.
-     *
-     * @param storeas the storeas.
-     */
-    protected void releaseStoreAssociation(Association storeas) {
-        try {
-            if (storeas.isReadyForDataTransfer())
-                storeas.release();
-        } catch (IOException e) {
-            Logger.warn(false, "Image", "{}: failed to release association to {}", rqas, storeas.getRemoteAET(), e);
-        }
-    }
-
-    /**
-     * Executes the cstore operation.
-     *
-     * @param storeas    the storeas.
-     * @param inst       the inst.
-     * @param tsuid      the tsuid.
-     * @param dataWriter the data writer.
-     * @throws IOException          if the operation cannot be completed.
-     * @throws InterruptedException if the operation cannot be completed.
-     */
-    protected void cstore(Association storeas, T inst, String tsuid, DataWriter dataWriter)
-            throws IOException, InterruptedException {
-        DimseRSPHandler rspHandler = new CStoreRSPHandler(storeas.nextMessageID(), inst);
-        if (isCMove())
-            storeas.cstore(inst.cuid, inst.iuid, priority, rqas.getRemoteAET(), msgId, dataWriter, tsuid, rspHandler);
-        else
-            storeas.cstore(inst.cuid, inst.iuid, priority, dataWriter, tsuid, rspHandler);
-        synchronized (outstandingRSPLock) {
-            outstandingRSP++;
-        }
-    }
-
-    /**
-     * Executes the select transfer syntax for operation.
-     *
-     * @param storeas the storeas.
-     * @param inst    the inst.
-     * @return the operation result.
-     * @throws Exception if the operation cannot be completed.
-     */
-    protected String selectTransferSyntaxFor(Association storeas, T inst) throws Exception {
-        return inst.tsuid;
-    }
-
-    /**
-     * Creates the data writer.
-     *
-     * @param inst  the inst.
-     * @param tsuid the tsuid.
-     * @return the operation result.
-     * @throws Exception if the operation cannot be completed.
-     */
-    protected DataWriter createDataWriter(T inst, String tsuid) throws Exception {
-        ImageInputStream in = new ImageInputStream(inst.getFile());
-        in.readFileMetaInformation();
-        return new InputStreamDataWriter(in);
-    }
-
-    /**
-     * Writes the pending rsp.
-     */
-    public void writePendingRSP() {
-        writeRSP(Status.Pending);
     }
 
     /**
@@ -491,24 +506,7 @@ public class BasicRetrieveTask<T extends InstanceLocator> implements RetrieveTas
     }
 
     /**
-     * Executes the remaining operation.
-     *
-     * @return the operation result.
-     */
-    private int remaining() {
-        return insts.size() - completed.size() - warning.size() - failed.size();
-    }
-
-    /**
-     * Executes the close operation.
-     */
-    protected void close() {
-    }
-
-    /**
-     * Represents the CStoreRSPHandler type.
-     *
-     * @author Kimi Liu
+     * Updates the parent retrieve task when one instance's C-STORE operation responds or its association closes.
      */
     private final class CStoreRSPHandler extends DimseRSPHandler {
 
@@ -526,6 +524,20 @@ public class BasicRetrieveTask<T extends InstanceLocator> implements RetrieveTas
         public CStoreRSPHandler(int msgId, T inst) {
             super(msgId);
             this.inst = inst;
+        }
+
+        /**
+         * Executes the on close operation.
+         *
+         * @param as the as.
+         */
+        @Override
+        public void onClose(Association as) {
+            super.onClose(as);
+            synchronized (outstandingRSPLock) {
+                outstandingRSP = 0;
+                outstandingRSPLock.notify();
+            }
         }
 
         /**
@@ -551,20 +563,6 @@ public class BasicRetrieveTask<T extends InstanceLocator> implements RetrieveTas
             synchronized (outstandingRSPLock) {
                 if (--outstandingRSP == 0)
                     outstandingRSPLock.notify();
-            }
-        }
-
-        /**
-         * Executes the on close operation.
-         *
-         * @param as the as.
-         */
-        @Override
-        public void onClose(Association as) {
-            super.onClose(as);
-            synchronized (outstandingRSPLock) {
-                outstandingRSP = 0;
-                outstandingRSPLock.notify();
             }
         }
 

@@ -60,16 +60,6 @@ public record JsonWriteOptions(String dateFormat, boolean writeNulls, JsonProper
     }
 
     /**
-     * Tests the null policy for a property on the supplied owner.
-     *
-     * @param owner object or map containing the property
-     * @return whether to write the null value
-     */
-    public boolean writesNullProperty(Object owner) {
-        return writeNulls || writeMapNulls && owner instanceof Map<?, ?>;
-    }
-
-    /**
      * Creates compatibility options that preserve provider defaults, apply Bus annotation rules, and impose no
      * additional caller property restrictions.
      *
@@ -86,6 +76,16 @@ public record JsonWriteOptions(String dateFormat, boolean writeNulls, JsonProper
      */
     public boolean hasPropertyFilter() {
         return propertyFilter instanceof JsonAnnotationFilter annotationFilter && annotationFilter.hasDelegateFilter();
+    }
+
+    /**
+     * Tests the null policy for a property on the supplied owner.
+     *
+     * @param owner object or map containing the property
+     * @return whether to write the null value
+     */
+    public boolean writesNullProperty(Object owner) {
+        return writeNulls || writeMapNulls && owner instanceof Map<?, ?>;
     }
 
 }

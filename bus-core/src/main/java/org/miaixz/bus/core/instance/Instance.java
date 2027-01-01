@@ -30,6 +30,15 @@ import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 public interface Instance {
 
     /**
+     * Gets a new instance of the object every time.
+     *
+     * @param <T>   The generic type.
+     * @param clazz The class type.
+     * @return The instantiated object.
+     */
+    <T> T multiple(final Class<T> clazz);
+
+    /**
      * Gets the singleton object of a class. 1. The thread safety of the object needs to be guaranteed. 2. Only objects
      * returned in the same group will be singletons; otherwise, a new instance is returned.
      *
@@ -63,15 +72,6 @@ public interface Instance {
      * @see java.lang.ref.WeakReference
      */
     <T> T threadLocal(final Class<T> clazz);
-
-    /**
-     * Gets a new instance of the object every time.
-     *
-     * @param <T>   The generic type.
-     * @param clazz The class type.
-     * @return The instantiated object.
-     */
-    <T> T multiple(final Class<T> clazz);
 
     /**
      * Gets a thread-safe object. 1. It checks if the current class has the {@link ThreadSafe} annotation. If it does,

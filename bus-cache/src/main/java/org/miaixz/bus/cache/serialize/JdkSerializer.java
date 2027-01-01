@@ -45,28 +45,33 @@ public class JdkSerializer extends AbstractSerializer {
     }
 
     /**
-     * Serializes a {@link Serializable} object to an {@link OutputStream}.
+     * Performs the deserialization of the byte array using Java's native deserialization.
      *
-     * @param object       The object to serialize. Must implement {@link Serializable}.
-     * @param outputStream The stream to write to. Must not be null.
-     * @throws InternalException if an I/O error occurs during serialization.
+     * @param bytes The byte array to be deserialized.
+     * @return The deserialized object.
+     * @throws IllegalArgumentException if the byte array is null.
+     * @throws InternalException        if an error occurs during deserialization.
      */
-    private static void serialize(Serializable object, OutputStream outputStream) {
-        if (null == outputStream) {
-            throw new IllegalArgumentException("The OutputStream must not be null");
+    @Override
+    protected Object doDeserialize(byte[] bytes) {
+        if (null == bytes) {
+            throw new IllegalArgumentException("The byte[] must not be null");
         }
-        try (ObjectOutputStream out = new ObjectOutputStream(outputStream)) {
-            out.writeObject(object);
-        } catch (IOException e) {
-            Logger.error(
-                    false,
-                    "Cache",
-                    e,
-                    "JDK cache serialize stream failed: objectType={}, exception={}",
-                    object == null ? null : object.getClass().getName(),
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
+        return deserialize(new ByteArrayInputStream(bytes));
+    }
+
+    /**
+     * Performs the serialization of the object using Java's native serialization.
+     *
+     * @param object The object to be serialized, which must implement {@link Serializable}.
+     * @return The resulting byte array.
+     * @throws InternalException if an error occurs during serialization.
+     */
+    @Override
+    protected byte[] doSerialize(Object object) {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream(Normal._512);
+        serialize((Serializable) object, baos);
+        return baos.toByteArray();
     }
 
     /**
@@ -94,33 +99,28 @@ public class JdkSerializer extends AbstractSerializer {
     }
 
     /**
-     * Performs the serialization of the object using Java's native serialization.
+     * Serializes a {@link Serializable} object to an {@link OutputStream}.
      *
-     * @param object The object to be serialized, which must implement {@link Serializable}.
-     * @return The resulting byte array.
-     * @throws InternalException if an error occurs during serialization.
+     * @param object       The object to serialize. Must implement {@link Serializable}.
+     * @param outputStream The stream to write to. Must not be null.
+     * @throws InternalException if an I/O error occurs during serialization.
      */
-    @Override
-    protected byte[] doSerialize(Object object) {
-        ByteArrayOutputStream baos = new ByteArrayOutputStream(Normal._512);
-        serialize((Serializable) object, baos);
-        return baos.toByteArray();
-    }
-
-    /**
-     * Performs the deserialization of the byte array using Java's native deserialization.
-     *
-     * @param bytes The byte array to be deserialized.
-     * @return The deserialized object.
-     * @throws IllegalArgumentException if the byte array is null.
-     * @throws InternalException        if an error occurs during deserialization.
-     */
-    @Override
-    protected Object doDeserialize(byte[] bytes) {
-        if (null == bytes) {
-            throw new IllegalArgumentException("The byte[] must not be null");
+    private static void serialize(Serializable object, OutputStream outputStream) {
+        if (null == outputStream) {
+            throw new IllegalArgumentException("The OutputStream must not be null");
         }
-        return deserialize(new ByteArrayInputStream(bytes));
+        try (ObjectOutputStream out = new ObjectOutputStream(outputStream)) {
+            out.writeObject(object);
+        } catch (IOException e) {
+            Logger.error(
+                    false,
+                    "Cache",
+                    e,
+                    "JDK cache serialize stream failed: objectType={}, exception={}",
+                    object == null ? null : object.getClass().getName(),
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
     }
 
 }

@@ -74,6 +74,390 @@ public class IntrospectionCodec {
     }
 
     /**
+     * Decodes a bounded introspection endpoint response and closes it on every path.
+     *
+     * @param response owned Fabric HTTP response
+     * @return discriminated RFC 7662 success or standard OAuth error
+     * @throws IllegalArgumentException if response is {@code null}
+     * @throws ValidateException        if HTTP, media, JSON, or registered-member syntax is invalid
+     */
+    public Decoded decode(final Response response) {
+        final Response encoded = Assert.notNull(response, "OAuth 2.x introspection HTTP response must not be null");
+        try (encoded) {
+            validateResponse(encoded);
+            final JsonValue value = JsonKit.readValue(encoded.bytes(Builder.MAXIMUM_DOCUMENT_BYTES));
+            if (!(value instanceof JsonValue.ObjectValue object)) {
+                throw new ValidateException("OAuth 2.x introspection response JSON root must be an object");
+            }
+            if (encoded.code() == Http.Status.OK) {
+                return success(object);
+            }
+            if (encoded.code() >= Http.Status.BAD_REQUEST && encoded.code() < Http.Status.INTERNAL_SERVER_ERROR + 100) {
+                return error(object, encoded.code());
+            }
+            throw new ValidateException("OAuth 2.x introspection endpoint returned a non-standard HTTP status");
+        }
+    }
+
+    /**
+     * Decodes a buffered standard introspection form request without retaining transport credentials.
+     *
+     * @param request immutable Fabric HTTP request
+     * @return validated RFC 7662 request
+     * @throws IllegalArgumentException if request is {@code null}
+     * @throws ValidateException        if transport, form, multiplicity, or parameter syntax is invalid
+     */
+    public IntrospectionRequest decodeRequest(final Request request) {
+        Assert.notNull(request, "OAuth 2.x introspection HTTP request must not be null");
+        validateRequest(request);
+        final Map<String, String> parameters = unique(formCodec.decode(request.body().bytes(MAXIMUM_FORM_BYTES)));
+        final String token = required(parameters, OAuth2.Parameters.TOKEN);
+        final String hint = parameters.remove(OAuth2.Parameters.TOKEN_TYPE_HINT);
+        parameters.remove(OAuth2.Parameters.CLIENT_ID);
+        parameters.remove(OAuth2.Parameters.CLIENT_SECRET);
+        if (!parameters.isEmpty()) {
+            throw new ValidateException("OAuth 2.x introspection request contains an unsupported parameter");
+        }
+        return new IntrospectionRequest(token, Optional.ofNullable(hint));
+    }
+
+    /**
+     * Encodes the standard introspection form parameters without client authentication fields.
+     *
+     * @param request standard introspection request
+     * @return immutable ordered form parameters
+     * @throws IllegalArgumentException if request is {@code null}
+     */
+    public List<NameValue> encode(final IntrospectionRequest request) {
+        Assert.notNull(request, "OAuth 2.x introspection request must not be null");
+        final List<NameValue> parameters = new ArrayList<>(2);
+        parameters.add(new NameValue(OAuth2.Parameters.TOKEN, request.token()));
+        request.tokenTypeHint()
+                .ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.TOKEN_TYPE_HINT, value)));
+        return List.copyOf(parameters);
+    }
+
+    /**
+     * Encodes one standard RFC 7662 response with mandatory cache prevention.
+     *
+     * @param request  originating introspection HTTP request
+     * @param response standard introspection response
+     * @return complete HTTP 200 JSON response
+     * @throws IllegalArgumentException if an argument is {@code null}
+     * @throws ValidateException        if an extension duplicates a registered member
+     */
+    public Response encodeResponse(final Request request, final IntrospectionResponse response) {
+        Assert.notNull(request, "OAuth 2.x introspection HTTP request must not be null");
+        Assert.notNull(response, "OAuth 2.x introspection response must not be null");
+        final Map<String, JsonValue> members = new LinkedHashMap<>();
+        members.put(OAuth2.Parameters.ACTIVE, new JsonValue.BooleanValue(response.active()));
+        if (response.active()) {
+            final IntrospectionResponse.TokenMetadata metadata = response.metadata().getOrNull();
+            if (metadata != null) {
+                metadata.scope().ifPresent(
+                        value -> members.put(OAuth2.Parameters.SCOPE, new JsonValue.StringValue(value.format())));
+                metadata.clientId()
+                        .ifPresent(value -> members.put(OAuth2.Parameters.CLIENT_ID, new JsonValue.StringValue(value)));
+                metadata.username()
+                        .ifPresent(value -> members.put(OAuth2.Parameters.USERNAME, new JsonValue.StringValue(value)));
+                metadata.tokenType().ifPresent(
+                        value -> members.put(OAuth2.Parameters.TOKEN_TYPE, new JsonValue.StringValue(value.value())));
+                metadata.exp().ifPresent(value -> members.put(JwtClaims.EXPIRATION, number(value)));
+                metadata.iat().ifPresent(value -> members.put(JwtClaims.ISSUED_AT, number(value)));
+                metadata.nbf().ifPresent(value -> members.put(JwtClaims.NOT_BEFORE, number(value)));
+                metadata.subject().ifPresent(value -> members.put(JwtClaims.SUBJECT, new JsonValue.StringValue(value)));
+                if (metadata.audience().size() == 1) {
+                    members.put(JwtClaims.AUDIENCE, new JsonValue.StringValue(metadata.audience().get(0)));
+                } else if (!metadata.audience().isEmpty()) {
+                    members.put(JwtClaims.AUDIENCE, strings(metadata.audience()));
+                }
+                metadata.issuer().ifPresent(value -> members.put(JwtClaims.ISSUER, new JsonValue.StringValue(value)));
+                metadata.jwtId().ifPresent(value -> members.put(JwtClaims.JWT_ID, new JsonValue.StringValue(value)));
+            }
+            response.extensions().values().forEach((name, value) -> extension(members, name, value));
+        }
+        final byte[] body = JsonKit.writeValue(new JsonValue.ObjectValue(members));
+        return Response.builder().request(request).code(Http.Status.OK).headers(
+                Headers.of(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE, Http.Header.PRAGMA, Http.Cache.NO_CACHE))
+                .body(Body.of(body, MediaType.APPLICATION_JSON_TYPE)).build();
+    }
+
+    /**
+     * Decodes a standard OAuth error returned by the protected introspection endpoint.
+     *
+     * @param object parsed error object
+     * @param status original HTTP client or server error status
+     * @return discriminated standard OAuth error
+     * @throws ValidateException if success members are mixed into the error or error fields have invalid types
+     */
+    private static Error error(final JsonValue.ObjectValue object, final int status) {
+        final Map<String, JsonValue> values = object.values();
+        for (String name : values.keySet()) {
+            if (successMember(name)) {
+                throw new ValidateException("OAuth 2.x introspection error must not contain success members");
+            }
+        }
+        return new Error(
+                new OAuth2ErrorResponse(new OAuth2ErrorCode(requiredString(values, OAuth2.Parameters.ERROR)),
+                        Optional.ofNullable(optionalString(values, OAuth2.Parameters.ERROR_DESCRIPTION)),
+                        Optional.ofNullable(optionalString(values, OAuth2.Parameters.ERROR_URI)), Optional.empty()),
+                status);
+    }
+
+    /**
+     * Identifies standard OAuth error members.
+     *
+     * @param name exact JSON member name
+     * @return {@code true} for a standard OAuth error member
+     */
+    private static boolean errorMember(final String name) {
+        return switch (name) {
+            case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION, OAuth2.Parameters.ERROR_URI -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Adds one introspection extension after checking its registered name.
+     *
+     * @param members mutable response members
+     * @param name    extension member name
+     * @param value   immutable implementation-neutral JSON value
+     * @throws ValidateException if name is registered
+     */
+    private static void extension(final Map<String, JsonValue> members, final String name, final JsonValue value) {
+        if (successMember(name)) {
+            throw new ValidateException("OAuth 2.x introspection extension duplicates a registered member");
+        }
+        members.put(name, value);
+    }
+
+    /**
+     * Converts one long value to an exact implementation-neutral JSON number.
+     *
+     * @param value integral value
+     * @return exact JSON number
+     */
+    private static JsonValue.NumberValue number(final long value) {
+        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
+    }
+
+    /**
+     * Reads audience as either one JSON string or an ordered JSON string array.
+     *
+     * @param values object members
+     * @param name   audience member name
+     * @return immutable audience list
+     * @throws ValidateException if the member has another JSON shape or a non-string array element
+     */
+    private static List<String> optionalAudience(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            return List.of();
+        }
+        if (value instanceof JsonValue.StringValue string) {
+            return List.of(string.value());
+        }
+        if (value instanceof JsonValue.ArrayValue array) {
+            final List<String> audience = new ArrayList<>(array.values().size());
+            for (JsonValue element : array.values()) {
+                if (!(element instanceof JsonValue.StringValue string)) {
+                    throw new ValidateException("OAuth 2.x introspection audience array must contain only strings");
+                }
+                audience.add(string.value());
+            }
+            return List.copyOf(audience);
+        }
+        throw new ValidateException("OAuth 2.x introspection audience must be a string or string array");
+    }
+
+    /**
+     * Reads an optional exact integral NumericDate.
+     *
+     * @param values object members
+     * @param name   NumericDate member name
+     * @return decoded long, or {@code null} when absent
+     * @throws ValidateException if a present member is not an exact integral long JSON number
+     */
+    private static Long optionalLong(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("OAuth 2.x introspection NumericDate must be a JSON number: " + name);
+        }
+        try {
+            return number.value().longValueExact();
+        } catch (ArithmeticException exception) {
+            throw new ValidateException("OAuth 2.x introspection NumericDate must be an exact integral long",
+                    exception);
+        }
+    }
+
+    /**
+     * Reads an optional scope string into the standard scope model.
+     *
+     * @param values object members
+     * @param name   scope member name
+     * @return normalized optional scope
+     */
+    private static Optional<Scope> optionalScope(final Map<String, JsonValue> values, final String name) {
+        final String value = optionalString(values, name);
+        return value == null ? Optional.empty() : Optional.of(Scope.parse(value));
+    }
+
+    /**
+     * Reads an optional JSON string while rejecting explicit null and other types.
+     *
+     * @param values object members
+     * @param name   optional member name
+     * @return decoded string, or {@code null} when absent
+     * @throws ValidateException if a present member is not a string
+     */
+    private static String optionalString(final Map<String, JsonValue> values, final String name) {
+        final JsonValue value = values.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof JsonValue.StringValue string) {
+            return string.value();
+        }
+        throw new ValidateException("OAuth 2.x introspection response member must be a string: " + name);
+    }
+
+    /**
+     * Reads an optional access-token type string.
+     *
+     * @param values object members
+     * @param name   token-type member name
+     * @return normalized optional token type
+     */
+    private static Optional<TokenType> optionalTokenType(final Map<String, JsonValue> values, final String name) {
+        final String value = optionalString(values, name);
+        return value == null ? Optional.empty() : Optional.of(new TokenType(value));
+    }
+
+    /**
+     * Removes one required non-empty form parameter.
+     *
+     * @param values mutable form parameters
+     * @param name   required parameter name
+     * @return required decoded value
+     * @throws ValidateException if the parameter is absent or empty
+     */
+    private static String required(final Map<String, String> values, final String name) {
+        final String value = values.remove(name);
+        if (value == null || value.isEmpty()) {
+            throw new ValidateException("OAuth 2.x introspection request requires non-empty " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Reads a required non-empty JSON string member.
+     *
+     * @param values object members
+     * @param name   required member name
+     * @return decoded string value
+     * @throws ValidateException if absent, empty, null, or not a string
+     */
+    private static String requiredString(final Map<String, JsonValue> values, final String name) {
+        final String value = optionalString(values, name);
+        if (value == null || value.isEmpty()) {
+            throw new ValidateException("OAuth 2.x introspection response requires non-empty string member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Converts an ordered audience list to a implementation-neutral JSON string array.
+     *
+     * @param values audience values
+     * @return immutable JSON array
+     */
+    private static JsonValue.ArrayValue strings(final List<String> values) {
+        return new JsonValue.ArrayValue(
+                values.stream().map(JsonValue.StringValue::new).map(JsonValue.class::cast).toList());
+    }
+
+    /**
+     * Decodes a successful RFC 7662 response object.
+     *
+     * @param object parsed response object
+     * @return discriminated introspection response
+     * @throws ValidateException if branch exclusivity or a registered member is invalid
+     */
+    private static Success success(final JsonValue.ObjectValue object) {
+        final Map<String, JsonValue> values = object.values();
+        for (String name : values.keySet()) {
+            if (errorMember(name)) {
+                throw new ValidateException("OAuth 2.x introspection success must not contain error members");
+            }
+        }
+        final JsonValue activeValue = values.get(OAuth2.Parameters.ACTIVE);
+        if (!(activeValue instanceof JsonValue.BooleanValue active)) {
+            throw new ValidateException("OAuth 2.x introspection response requires boolean active");
+        }
+        if (!active.value()) {
+            if (values.size() != 1) {
+                throw new ValidateException("Inactive OAuth 2.x introspection response must contain only active=false");
+            }
+            return new Success(new IntrospectionResponse(false, Optional.empty(), new JsonValue.ObjectValue(Map.of())));
+        }
+        final Map<String, JsonValue> extensions = new LinkedHashMap<>();
+        values.forEach((name, value) -> {
+            if (!successMember(name) && !errorMember(name)) {
+                extensions.put(name, value);
+            }
+        });
+        final IntrospectionResponse.TokenMetadata metadata = new IntrospectionResponse.TokenMetadata(
+                optionalScope(values, OAuth2.Parameters.SCOPE),
+                Optional.ofNullable(optionalString(values, OAuth2.Parameters.CLIENT_ID)),
+                Optional.ofNullable(optionalString(values, OAuth2.Parameters.USERNAME)),
+                optionalTokenType(values, OAuth2.Parameters.TOKEN_TYPE),
+                Optional.ofNullable(optionalLong(values, JwtClaims.EXPIRATION)),
+                Optional.ofNullable(optionalLong(values, JwtClaims.ISSUED_AT)),
+                Optional.ofNullable(optionalLong(values, JwtClaims.NOT_BEFORE)),
+                Optional.ofNullable(optionalString(values, JwtClaims.SUBJECT)),
+                optionalAudience(values, JwtClaims.AUDIENCE),
+                Optional.ofNullable(optionalString(values, JwtClaims.ISSUER)),
+                Optional.ofNullable(optionalString(values, JwtClaims.JWT_ID)));
+        return new Success(
+                new IntrospectionResponse(true, Optional.of(metadata), new JsonValue.ObjectValue(extensions)));
+    }
+
+    /**
+     * Identifies response members represented by the introspection success model.
+     *
+     * @param name exact JSON member name
+     * @return {@code true} for an RFC 7662 success member
+     */
+    private static boolean successMember(final String name) {
+        return switch (name) {
+            case OAuth2.Parameters.ACTIVE, OAuth2.Parameters.SCOPE, OAuth2.Parameters.CLIENT_ID, OAuth2.Parameters.USERNAME, OAuth2.Parameters.TOKEN_TYPE, JwtClaims.EXPIRATION, JwtClaims.ISSUED_AT, JwtClaims.NOT_BEFORE, JwtClaims.SUBJECT, JwtClaims.AUDIENCE, JwtClaims.ISSUER, JwtClaims.JWT_ID -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Copies decoded form parameters into a unique-name map.
+     *
+     * @param decoded ordered decoded form parameters
+     * @return mutable insertion-ordered parameter map
+     * @throws ValidateException if any name occurs more than once
+     */
+    private static Map<String, String> unique(final List<NameValue> decoded) {
+        final Map<String, String> values = new LinkedHashMap<>(decoded.size());
+        for (NameValue parameter : decoded) {
+            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
+                throw new ValidateException("OAuth 2.x introspection parameters must not be repeated");
+            }
+        }
+        return values;
+    }
+
+    /**
      * Validates the introspection request HTTP representation.
      *
      * @param request request to inspect
@@ -124,403 +508,9 @@ public class IntrospectionCodec {
     }
 
     /**
-     * Copies decoded form parameters into a unique-name map.
-     *
-     * @param decoded ordered decoded form parameters
-     * @return mutable insertion-ordered parameter map
-     * @throws ValidateException if any name occurs more than once
-     */
-    private static Map<String, String> unique(final List<NameValue> decoded) {
-        final Map<String, String> values = new LinkedHashMap<>(decoded.size());
-        for (NameValue parameter : decoded) {
-            if (values.putIfAbsent(parameter.name(), parameter.value()) != null) {
-                throw new ValidateException("OAuth 2.x introspection parameters must not be repeated");
-            }
-        }
-        return values;
-    }
-
-    /**
-     * Removes one required non-empty form parameter.
-     *
-     * @param values mutable form parameters
-     * @param name   required parameter name
-     * @return required decoded value
-     * @throws ValidateException if the parameter is absent or empty
-     */
-    private static String required(final Map<String, String> values, final String name) {
-        final String value = values.remove(name);
-        if (value == null || value.isEmpty()) {
-            throw new ValidateException("OAuth 2.x introspection request requires non-empty " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Decodes a successful RFC 7662 response object.
-     *
-     * @param object parsed response object
-     * @return discriminated introspection response
-     * @throws ValidateException if branch exclusivity or a registered member is invalid
-     */
-    private static Success success(final JsonValue.ObjectValue object) {
-        final Map<String, JsonValue> values = object.values();
-        for (String name : values.keySet()) {
-            if (errorMember(name)) {
-                throw new ValidateException("OAuth 2.x introspection success must not contain error members");
-            }
-        }
-        final JsonValue activeValue = values.get(OAuth2.Parameters.ACTIVE);
-        if (!(activeValue instanceof JsonValue.BooleanValue active)) {
-            throw new ValidateException("OAuth 2.x introspection response requires boolean active");
-        }
-        if (!active.value()) {
-            if (values.size() != 1) {
-                throw new ValidateException("Inactive OAuth 2.x introspection response must contain only active=false");
-            }
-            return new Success(new IntrospectionResponse(false, Optional.empty(), new JsonValue.ObjectValue(Map.of())));
-        }
-        final Map<String, JsonValue> extensions = new LinkedHashMap<>();
-        values.forEach((name, value) -> {
-            if (!successMember(name) && !errorMember(name)) {
-                extensions.put(name, value);
-            }
-        });
-        final IntrospectionResponse.TokenMetadata metadata = new IntrospectionResponse.TokenMetadata(
-                optionalScope(values, OAuth2.Parameters.SCOPE),
-                Optional.ofNullable(optionalString(values, OAuth2.Parameters.CLIENT_ID)),
-                Optional.ofNullable(optionalString(values, OAuth2.Parameters.USERNAME)),
-                optionalTokenType(values, OAuth2.Parameters.TOKEN_TYPE),
-                Optional.ofNullable(optionalLong(values, JwtClaims.EXPIRATION)),
-                Optional.ofNullable(optionalLong(values, JwtClaims.ISSUED_AT)),
-                Optional.ofNullable(optionalLong(values, JwtClaims.NOT_BEFORE)),
-                Optional.ofNullable(optionalString(values, JwtClaims.SUBJECT)),
-                optionalAudience(values, JwtClaims.AUDIENCE),
-                Optional.ofNullable(optionalString(values, JwtClaims.ISSUER)),
-                Optional.ofNullable(optionalString(values, JwtClaims.JWT_ID)));
-        return new Success(
-                new IntrospectionResponse(true, Optional.of(metadata), new JsonValue.ObjectValue(extensions)));
-    }
-
-    /**
-     * Decodes a standard OAuth error returned by the protected introspection endpoint.
-     *
-     * @param object parsed error object
-     * @param status original HTTP client or server error status
-     * @return discriminated standard OAuth error
-     * @throws ValidateException if success members are mixed into the error or error fields have invalid types
-     */
-    private static Error error(final JsonValue.ObjectValue object, final int status) {
-        final Map<String, JsonValue> values = object.values();
-        for (String name : values.keySet()) {
-            if (successMember(name)) {
-                throw new ValidateException("OAuth 2.x introspection error must not contain success members");
-            }
-        }
-        return new Error(
-                new OAuth2ErrorResponse(new OAuth2ErrorCode(requiredString(values, OAuth2.Parameters.ERROR)),
-                        Optional.ofNullable(optionalString(values, OAuth2.Parameters.ERROR_DESCRIPTION)),
-                        Optional.ofNullable(optionalString(values, OAuth2.Parameters.ERROR_URI)), Optional.empty()),
-                status);
-    }
-
-    /**
-     * Reads a required non-empty JSON string member.
-     *
-     * @param values object members
-     * @param name   required member name
-     * @return decoded string value
-     * @throws ValidateException if absent, empty, null, or not a string
-     */
-    private static String requiredString(final Map<String, JsonValue> values, final String name) {
-        final String value = optionalString(values, name);
-        if (value == null || value.isEmpty()) {
-            throw new ValidateException("OAuth 2.x introspection response requires non-empty string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads an optional JSON string while rejecting explicit null and other types.
-     *
-     * @param values object members
-     * @param name   optional member name
-     * @return decoded string, or {@code null} when absent
-     * @throws ValidateException if a present member is not a string
-     */
-    private static String optionalString(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof JsonValue.StringValue string) {
-            return string.value();
-        }
-        throw new ValidateException("OAuth 2.x introspection response member must be a string: " + name);
-    }
-
-    /**
-     * Reads an optional exact integral NumericDate.
-     *
-     * @param values object members
-     * @param name   NumericDate member name
-     * @return decoded long, or {@code null} when absent
-     * @throws ValidateException if a present member is not an exact integral long JSON number
-     */
-    private static Long optionalLong(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("OAuth 2.x introspection NumericDate must be a JSON number: " + name);
-        }
-        try {
-            return number.value().longValueExact();
-        } catch (ArithmeticException exception) {
-            throw new ValidateException("OAuth 2.x introspection NumericDate must be an exact integral long",
-                    exception);
-        }
-    }
-
-    /**
-     * Reads an optional scope string into the standard scope model.
-     *
-     * @param values object members
-     * @param name   scope member name
-     * @return normalized optional scope
-     */
-    private static Optional<Scope> optionalScope(final Map<String, JsonValue> values, final String name) {
-        final String value = optionalString(values, name);
-        return value == null ? Optional.empty() : Optional.of(Scope.parse(value));
-    }
-
-    /**
-     * Reads an optional access-token type string.
-     *
-     * @param values object members
-     * @param name   token-type member name
-     * @return normalized optional token type
-     */
-    private static Optional<TokenType> optionalTokenType(final Map<String, JsonValue> values, final String name) {
-        final String value = optionalString(values, name);
-        return value == null ? Optional.empty() : Optional.of(new TokenType(value));
-    }
-
-    /**
-     * Reads audience as either one JSON string or an ordered JSON string array.
-     *
-     * @param values object members
-     * @param name   audience member name
-     * @return immutable audience list
-     * @throws ValidateException if the member has another JSON shape or a non-string array element
-     */
-    private static List<String> optionalAudience(final Map<String, JsonValue> values, final String name) {
-        final JsonValue value = values.get(name);
-        if (value == null) {
-            return List.of();
-        }
-        if (value instanceof JsonValue.StringValue string) {
-            return List.of(string.value());
-        }
-        if (value instanceof JsonValue.ArrayValue array) {
-            final List<String> audience = new ArrayList<>(array.values().size());
-            for (JsonValue element : array.values()) {
-                if (!(element instanceof JsonValue.StringValue string)) {
-                    throw new ValidateException("OAuth 2.x introspection audience array must contain only strings");
-                }
-                audience.add(string.value());
-            }
-            return List.copyOf(audience);
-        }
-        throw new ValidateException("OAuth 2.x introspection audience must be a string or string array");
-    }
-
-    /**
-     * Converts one long value to an exact implementation-neutral JSON number.
-     *
-     * @param value integral value
-     * @return exact JSON number
-     */
-    private static JsonValue.NumberValue number(final long value) {
-        return new JsonValue.NumberValue(BigDecimal.valueOf(value));
-    }
-
-    /**
-     * Converts an ordered audience list to a implementation-neutral JSON string array.
-     *
-     * @param values audience values
-     * @return immutable JSON array
-     */
-    private static JsonValue.ArrayValue strings(final List<String> values) {
-        return new JsonValue.ArrayValue(
-                values.stream().map(JsonValue.StringValue::new).map(JsonValue.class::cast).toList());
-    }
-
-    /**
-     * Adds one introspection extension after checking its registered name.
-     *
-     * @param members mutable response members
-     * @param name    extension member name
-     * @param value   immutable implementation-neutral JSON value
-     * @throws ValidateException if name is registered
-     */
-    private static void extension(final Map<String, JsonValue> members, final String name, final JsonValue value) {
-        if (successMember(name)) {
-            throw new ValidateException("OAuth 2.x introspection extension duplicates a registered member");
-        }
-        members.put(name, value);
-    }
-
-    /**
-     * Identifies response members represented by the introspection success model.
-     *
-     * @param name exact JSON member name
-     * @return {@code true} for an RFC 7662 success member
-     */
-    private static boolean successMember(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.ACTIVE, OAuth2.Parameters.SCOPE, OAuth2.Parameters.CLIENT_ID, OAuth2.Parameters.USERNAME, OAuth2.Parameters.TOKEN_TYPE, JwtClaims.EXPIRATION, JwtClaims.ISSUED_AT, JwtClaims.NOT_BEFORE, JwtClaims.SUBJECT, JwtClaims.AUDIENCE, JwtClaims.ISSUER, JwtClaims.JWT_ID -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Identifies standard OAuth error members.
-     *
-     * @param name exact JSON member name
-     * @return {@code true} for a standard OAuth error member
-     */
-    private static boolean errorMember(final String name) {
-        return switch (name) {
-            case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION, OAuth2.Parameters.ERROR_URI -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Encodes the standard introspection form parameters without client authentication fields.
-     *
-     * @param request standard introspection request
-     * @return immutable ordered form parameters
-     * @throws IllegalArgumentException if request is {@code null}
-     */
-    public List<NameValue> encode(final IntrospectionRequest request) {
-        Assert.notNull(request, "OAuth 2.x introspection request must not be null");
-        final List<NameValue> parameters = new ArrayList<>(2);
-        parameters.add(new NameValue(OAuth2.Parameters.TOKEN, request.token()));
-        request.tokenTypeHint()
-                .ifPresent(value -> parameters.add(new NameValue(OAuth2.Parameters.TOKEN_TYPE_HINT, value)));
-        return List.copyOf(parameters);
-    }
-
-    /**
-     * Decodes a buffered standard introspection form request without retaining transport credentials.
-     *
-     * @param request immutable Fabric HTTP request
-     * @return validated RFC 7662 request
-     * @throws IllegalArgumentException if request is {@code null}
-     * @throws ValidateException        if transport, form, multiplicity, or parameter syntax is invalid
-     */
-    public IntrospectionRequest decodeRequest(final Request request) {
-        Assert.notNull(request, "OAuth 2.x introspection HTTP request must not be null");
-        validateRequest(request);
-        final Map<String, String> parameters = unique(formCodec.decode(request.body().bytes(MAXIMUM_FORM_BYTES)));
-        final String token = required(parameters, OAuth2.Parameters.TOKEN);
-        final String hint = parameters.remove(OAuth2.Parameters.TOKEN_TYPE_HINT);
-        parameters.remove(OAuth2.Parameters.CLIENT_ID);
-        parameters.remove(OAuth2.Parameters.CLIENT_SECRET);
-        if (!parameters.isEmpty()) {
-            throw new ValidateException("OAuth 2.x introspection request contains an unsupported parameter");
-        }
-        return new IntrospectionRequest(token, Optional.ofNullable(hint));
-    }
-
-    /**
-     * Encodes one standard RFC 7662 response with mandatory cache prevention.
-     *
-     * @param request  originating introspection HTTP request
-     * @param response standard introspection response
-     * @return complete HTTP 200 JSON response
-     * @throws IllegalArgumentException if an argument is {@code null}
-     * @throws ValidateException        if an extension duplicates a registered member
-     */
-    public Response encodeResponse(final Request request, final IntrospectionResponse response) {
-        Assert.notNull(request, "OAuth 2.x introspection HTTP request must not be null");
-        Assert.notNull(response, "OAuth 2.x introspection response must not be null");
-        final Map<String, JsonValue> members = new LinkedHashMap<>();
-        members.put(OAuth2.Parameters.ACTIVE, new JsonValue.BooleanValue(response.active()));
-        if (response.active()) {
-            final IntrospectionResponse.TokenMetadata metadata = response.metadata().getOrNull();
-            if (metadata != null) {
-                metadata.scope().ifPresent(
-                        value -> members.put(OAuth2.Parameters.SCOPE, new JsonValue.StringValue(value.format())));
-                metadata.clientId()
-                        .ifPresent(value -> members.put(OAuth2.Parameters.CLIENT_ID, new JsonValue.StringValue(value)));
-                metadata.username()
-                        .ifPresent(value -> members.put(OAuth2.Parameters.USERNAME, new JsonValue.StringValue(value)));
-                metadata.tokenType().ifPresent(
-                        value -> members.put(OAuth2.Parameters.TOKEN_TYPE, new JsonValue.StringValue(value.value())));
-                metadata.exp().ifPresent(value -> members.put(JwtClaims.EXPIRATION, number(value)));
-                metadata.iat().ifPresent(value -> members.put(JwtClaims.ISSUED_AT, number(value)));
-                metadata.nbf().ifPresent(value -> members.put(JwtClaims.NOT_BEFORE, number(value)));
-                metadata.subject().ifPresent(value -> members.put(JwtClaims.SUBJECT, new JsonValue.StringValue(value)));
-                if (metadata.audience().size() == 1) {
-                    members.put(JwtClaims.AUDIENCE, new JsonValue.StringValue(metadata.audience().get(0)));
-                } else if (!metadata.audience().isEmpty()) {
-                    members.put(JwtClaims.AUDIENCE, strings(metadata.audience()));
-                }
-                metadata.issuer().ifPresent(value -> members.put(JwtClaims.ISSUER, new JsonValue.StringValue(value)));
-                metadata.jwtId().ifPresent(value -> members.put(JwtClaims.JWT_ID, new JsonValue.StringValue(value)));
-            }
-            response.extensions().values().forEach((name, value) -> extension(members, name, value));
-        }
-        final byte[] body = JsonKit.writeValue(new JsonValue.ObjectValue(members));
-        return Response.builder().request(request).code(Http.Status.OK).headers(
-                Headers.of(Http.Header.CACHE_CONTROL, Http.Cache.NO_STORE, Http.Header.PRAGMA, Http.Cache.NO_CACHE))
-                .body(Body.of(body, MediaType.APPLICATION_JSON_TYPE)).build();
-    }
-
-    /**
-     * Decodes a bounded introspection endpoint response and closes it on every path.
-     *
-     * @param response owned Fabric HTTP response
-     * @return discriminated RFC 7662 success or standard OAuth error
-     * @throws IllegalArgumentException if response is {@code null}
-     * @throws ValidateException        if HTTP, media, JSON, or registered-member syntax is invalid
-     */
-    public Decoded decode(final Response response) {
-        final Response encoded = Assert.notNull(response, "OAuth 2.x introspection HTTP response must not be null");
-        try (encoded) {
-            validateResponse(encoded);
-            final JsonValue value = JsonKit.readValue(encoded.bytes(Builder.MAXIMUM_DOCUMENT_BYTES));
-            if (!(value instanceof JsonValue.ObjectValue object)) {
-                throw new ValidateException("OAuth 2.x introspection response JSON root must be an object");
-            }
-            if (encoded.code() == Http.Status.OK) {
-                return success(object);
-            }
-            if (encoded.code() >= Http.Status.BAD_REQUEST && encoded.code() < Http.Status.INTERNAL_SERVER_ERROR + 100) {
-                return error(object, encoded.code());
-            }
-            throw new ValidateException("OAuth 2.x introspection endpoint returned a non-standard HTTP status");
-        }
-    }
-
-    /**
-     * Discriminates an RFC 7662 success from a standard OAuth endpoint error.
-     *
-     * @author Kimi Liu
-     */
-    public interface Decoded {
-
-    }
-
-    /**
      * Carries a decoded standard introspection response.
      *
      * @param response RFC 7662 introspection response
-     * @author Kimi Liu
      */
     public record Success(IntrospectionResponse response) implements Decoded {
 
@@ -541,7 +531,6 @@ public class IntrospectionCodec {
      *
      * @param response standard OAuth error response
      * @param status   original HTTP 4xx or 5xx status
-     * @author Kimi Liu
      */
     public record Error(OAuth2ErrorResponse response, int status) implements Decoded {
 
@@ -559,6 +548,13 @@ public class IntrospectionCodec {
                 throw new ValidateException("OAuth 2.x decoded introspection error status must be 4xx or 5xx");
             }
         }
+
+    }
+
+    /**
+     * Discriminates an RFC 7662 success from a standard OAuth endpoint error.
+     */
+    public interface Decoded {
 
     }
 

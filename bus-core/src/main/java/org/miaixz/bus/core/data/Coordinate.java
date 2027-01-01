@@ -71,67 +71,6 @@ public class Coordinate {
     }
 
     /**
-     * Determines if the coordinates are outside of China. The Mars coordinate system (GCJ-02) is only valid within
-     * China; no conversion is needed for foreign countries.
-     *
-     * @param lng The longitude.
-     * @param lat The latitude.
-     * @return {@code true} if the coordinates are outside of China, {@code false} otherwise.
-     */
-    public static boolean outOfChina(final double lng, final double lat) {
-        return (lng < 72.004 || lng > 137.8347) || (lat < 0.8293 || lat > 55.8271);
-    }
-
-    /**
-     * Converts WGS84 to Mars coordinate system (GCJ-02).
-     *
-     * @param lng The longitude.
-     * @param lat The latitude.
-     * @return The Mars coordinates (GCJ-02).
-     */
-    public static Point wgs84ToGcj02(final double lng, final double lat) {
-        return new Point(lng, lat).offset(offset(lng, lat, true));
-    }
-
-    /**
-     * Converts WGS84 coordinates to Baidu coordinate system (BD-09) coordinates.
-     *
-     * @param lng The longitude.
-     * @param lat The latitude.
-     * @return The BD-09 coordinates.
-     */
-    public static Point wgs84ToBd09(final double lng, final double lat) {
-        final Point gcj02 = wgs84ToGcj02(lng, lat);
-        return gcj02ToBd09(gcj02.lng, gcj02.lat);
-    }
-
-    /**
-     * Converts Mars coordinate system (GCJ-02) to WGS84.
-     *
-     * @param lng The longitude.
-     * @param lat The latitude.
-     * @return The WGS84 coordinates.
-     */
-    public static Point gcj02ToWgs84(final double lng, final double lat) {
-        return new Point(lng, lat).offset(offset(lng, lat, false));
-    }
-
-    /**
-     * Converts between Mars coordinate system (GCJ-02) and Baidu coordinate system (BD-09).
-     *
-     * @param lng The longitude.
-     * @param lat The latitude.
-     * @return The BD-09 coordinates.
-     */
-    public static Point gcj02ToBd09(final double lng, final double lat) {
-        final double z = Math.sqrt(lng * lng + lat * lat) + 0.00002 * Math.sin(lat * X_PI);
-        final double theta = Math.atan2(lat, lng) + 0.000003 * Math.cos(lng * X_PI);
-        final double bd_lng = z * Math.cos(theta) + 0.0065;
-        final double bd_lat = z * Math.sin(theta) + 0.006;
-        return new Point(bd_lng, bd_lat);
-    }
-
-    /**
      * Converts between Baidu coordinate system (BD-09) and Mars coordinate system (GCJ-02). i.e., Baidu to
      * Google/Gaode.
      *
@@ -162,17 +101,29 @@ public class Coordinate {
     }
 
     /**
-     * Converts WGS84 coordinates to Mercator projection.
+     * Converts between Mars coordinate system (GCJ-02) and Baidu coordinate system (BD-09).
      *
      * @param lng The longitude.
      * @param lat The latitude.
-     * @return The Mercator projection.
+     * @return The BD-09 coordinates.
      */
-    public static Point wgs84ToMercator(final double lng, final double lat) {
-        final double x = lng * 20037508.342789244 / 180;
-        double y = Math.log(Math.tan((90 + lat) * Math.PI / 360)) / (Math.PI / 180);
-        y = y * 20037508.342789244 / 180;
-        return new Point(x, y);
+    public static Point gcj02ToBd09(final double lng, final double lat) {
+        final double z = Math.sqrt(lng * lng + lat * lat) + 0.00002 * Math.sin(lat * X_PI);
+        final double theta = Math.atan2(lat, lng) + 0.000003 * Math.cos(lng * X_PI);
+        final double bd_lng = z * Math.cos(theta) + 0.0065;
+        final double bd_lat = z * Math.sin(theta) + 0.006;
+        return new Point(bd_lng, bd_lat);
+    }
+
+    /**
+     * Converts Mars coordinate system (GCJ-02) to WGS84.
+     *
+     * @param lng The longitude.
+     * @param lat The latitude.
+     * @return The WGS84 coordinates.
+     */
+    public static Point gcj02ToWgs84(final double lng, final double lat) {
+        return new Point(lng, lat).offset(offset(lng, lat, false));
     }
 
     /**
@@ -186,6 +137,55 @@ public class Coordinate {
         final double x = mercatorX / 20037508.342789244 * 180;
         double y = mercatorY / 20037508.342789244 * 180;
         y = 180 / Math.PI * (2 * Math.atan(Math.exp(y * Math.PI / 180)) - Math.PI / 2);
+        return new Point(x, y);
+    }
+
+    /**
+     * Determines if the coordinates are outside of China. The Mars coordinate system (GCJ-02) is only valid within
+     * China; no conversion is needed for foreign countries.
+     *
+     * @param lng The longitude.
+     * @param lat The latitude.
+     * @return {@code true} if the coordinates are outside of China, {@code false} otherwise.
+     */
+    public static boolean outOfChina(final double lng, final double lat) {
+        return (lng < 72.004 || lng > 137.8347) || (lat < 0.8293 || lat > 55.8271);
+    }
+
+    /**
+     * Converts WGS84 coordinates to Baidu coordinate system (BD-09) coordinates.
+     *
+     * @param lng The longitude.
+     * @param lat The latitude.
+     * @return The BD-09 coordinates.
+     */
+    public static Point wgs84ToBd09(final double lng, final double lat) {
+        final Point gcj02 = wgs84ToGcj02(lng, lat);
+        return gcj02ToBd09(gcj02.lng, gcj02.lat);
+    }
+
+    /**
+     * Converts WGS84 to Mars coordinate system (GCJ-02).
+     *
+     * @param lng The longitude.
+     * @param lat The latitude.
+     * @return The Mars coordinates (GCJ-02).
+     */
+    public static Point wgs84ToGcj02(final double lng, final double lat) {
+        return new Point(lng, lat).offset(offset(lng, lat, true));
+    }
+
+    /**
+     * Converts WGS84 coordinates to Mercator projection.
+     *
+     * @param lng The longitude.
+     * @param lat The latitude.
+     * @return The Mercator projection.
+     */
+    public static Point wgs84ToMercator(final double lng, final double lat) {
+        final double x = lng * 20037508.342789244 / 180;
+        double y = Math.log(Math.tan((90 + lat) * Math.PI / 360)) / (Math.PI / 180);
+        y = y * 20037508.342789244 / 180;
         return new Point(x, y);
     }
 
@@ -217,21 +217,6 @@ public class Coordinate {
     }
 
     /**
-     * Calculates the longitude coordinate.
-     *
-     * @param lng The longitude coordinate.
-     * @param lat The latitude coordinate.
-     * @return The calculated longitude.
-     */
-    private static double transLng(final double lng, final double lat) {
-        double ret = 300.0 + lng + 2.0 * lat + 0.1 * lng * lng + 0.1 * lng * lat + 0.1 * Math.sqrt(Math.abs(lng));
-        ret += (20.0 * Math.sin(6.0 * lng * PI) + 20.0 * Math.sin(2.0 * lng * PI)) * 2.0 / 3.0;
-        ret += (20.0 * Math.sin(lng * PI) + 40.0 * Math.sin(lng / 3.0 * PI)) * 2.0 / 3.0;
-        ret += (150.0 * Math.sin(lng / 12.0 * PI) + 300.0 * Math.sin(lng / 30.0 * PI)) * 2.0 / 3.0;
-        return ret;
-    }
-
-    /**
      * Calculates the latitude coordinate.
      *
      * @param lng The longitude.
@@ -248,9 +233,22 @@ public class Coordinate {
     }
 
     /**
-     * Represents a point with longitude and latitude.
+     * Calculates the longitude coordinate.
      *
-     * @author Kimi Liu
+     * @param lng The longitude coordinate.
+     * @param lat The latitude coordinate.
+     * @return The calculated longitude.
+     */
+    private static double transLng(final double lng, final double lat) {
+        double ret = 300.0 + lng + 2.0 * lat + 0.1 * lng * lng + 0.1 * lng * lat + 0.1 * Math.sqrt(Math.abs(lng));
+        ret += (20.0 * Math.sin(6.0 * lng * PI) + 20.0 * Math.sin(2.0 * lng * PI)) * 2.0 / 3.0;
+        ret += (20.0 * Math.sin(lng * PI) + 40.0 * Math.sin(lng / 3.0 * PI)) * 2.0 / 3.0;
+        ret += (150.0 * Math.sin(lng / 12.0 * PI) + 300.0 * Math.sin(lng / 30.0 * PI)) * 2.0 / 3.0;
+        return ret;
+    }
+
+    /**
+     * Represents a point with longitude and latitude.
      */
     public static class Point implements Serializable {
 
@@ -276,58 +274,6 @@ public class Coordinate {
         public Point(final double lng, final double lat) {
             this.lng = lng;
             this.lat = lat;
-        }
-
-        /**
-         * Gets the longitude.
-         *
-         * @return The longitude.
-         */
-        public double getLng() {
-            return lng;
-        }
-
-        /**
-         * Sets the longitude.
-         *
-         * @param lng The longitude.
-         * @return this
-         */
-        public Point setLng(final double lng) {
-            this.lng = lng;
-            return this;
-        }
-
-        /**
-         * Gets the latitude.
-         *
-         * @return The latitude.
-         */
-        public double getLat() {
-            return lat;
-        }
-
-        /**
-         * Sets the latitude.
-         *
-         * @param lat The latitude.
-         * @return this
-         */
-        public Point setLat(final double lat) {
-            this.lat = lat;
-            return this;
-        }
-
-        /**
-         * Offsets the current coordinates by the specified amount.
-         *
-         * @param offset The offset.
-         * @return this
-         */
-        public Point offset(final Point offset) {
-            this.lng += offset.lng;
-            this.lat += offset.lat;
-            return this;
         }
 
         /**
@@ -366,6 +312,58 @@ public class Coordinate {
         @Override
         public String toString() {
             return "Point{" + "lng=" + lng + ", lat=" + lat + Symbol.C_BRACE_RIGHT;
+        }
+
+        /**
+         * Gets the latitude.
+         *
+         * @return The latitude.
+         */
+        public double getLat() {
+            return lat;
+        }
+
+        /**
+         * Gets the longitude.
+         *
+         * @return The longitude.
+         */
+        public double getLng() {
+            return lng;
+        }
+
+        /**
+         * Offsets the current coordinates by the specified amount.
+         *
+         * @param offset The offset.
+         * @return this
+         */
+        public Point offset(final Point offset) {
+            this.lng += offset.lng;
+            this.lat += offset.lat;
+            return this;
+        }
+
+        /**
+         * Sets the latitude.
+         *
+         * @param lat The latitude.
+         * @return this
+         */
+        public Point setLat(final double lat) {
+            this.lat = lat;
+            return this;
+        }
+
+        /**
+         * Sets the longitude.
+         *
+         * @param lng The longitude.
+         * @return this
+         */
+        public Point setLng(final double lng) {
+            this.lng = lng;
+            return this;
         }
 
     }

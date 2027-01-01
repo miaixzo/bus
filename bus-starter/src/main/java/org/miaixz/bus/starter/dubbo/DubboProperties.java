@@ -71,21 +71,21 @@ public class DubboProperties {
     }
 
     /**
-     * Returns a defensive copy of configured service scan packages.
-     *
-     * @return configured service scan packages
-     */
-    public String[] getBasePackages() {
-        return this.basePackages.clone();
-    }
-
-    /**
      * Returns a defensive copy of configured package marker classes.
      *
      * @return configured package marker classes
      */
     public Class<?>[] getBasePackageClasses() {
         return this.basePackageClasses.clone();
+    }
+
+    /**
+     * Returns a defensive copy of configured service scan packages.
+     *
+     * @return configured service scan packages
+     */
+    public String[] getBasePackages() {
+        return this.basePackages.clone();
     }
 
     /**

@@ -107,29 +107,6 @@ public class Xwininfo {
     }
 
     /**
-     * Parses the z-order stacking from xprop output.
-     *
-     * @param stacking the output lines from xprop
-     * @return a map of window IDs to z-order values
-     */
-    static Map<String, Integer> parseZOrder(List<String> stacking) {
-        // Get visible windows in their Z order. Assign 1 to bottom and increment.
-        // All other non visible windows will be assigned 0.
-        Map<String, Integer> zOrderMap = new HashMap<>();
-        int z = 0;
-        if (!stacking.isEmpty()) {
-            String stack = stacking.get(0);
-            int bottom = stack.indexOf("0x");
-            if (bottom >= 0) {
-                for (String id : stack.substring(bottom).split(", ")) {
-                    zOrderMap.put(id, ++z);
-                }
-            }
-        }
-        return zOrderMap;
-    }
-
-    /**
      * Parses the window tree from xwininfo output.
      *
      * @param tree          the output lines from xwininfo
@@ -170,6 +147,29 @@ public class Xwininfo {
             }
         }
         return windowMap;
+    }
+
+    /**
+     * Parses the z-order stacking from xprop output.
+     *
+     * @param stacking the output lines from xprop
+     * @return a map of window IDs to z-order values
+     */
+    static Map<String, Integer> parseZOrder(List<String> stacking) {
+        // Get visible windows in their Z order. Assign 1 to bottom and increment.
+        // All other non visible windows will be assigned 0.
+        Map<String, Integer> zOrderMap = new HashMap<>();
+        int z = 0;
+        if (!stacking.isEmpty()) {
+            String stack = stacking.get(0);
+            int bottom = stack.indexOf("0x");
+            if (bottom >= 0) {
+                for (String id : stack.substring(bottom).split(", ")) {
+                    zOrderMap.put(id, ++z);
+                }
+            }
+        }
+        return zOrderMap;
     }
 
     /**

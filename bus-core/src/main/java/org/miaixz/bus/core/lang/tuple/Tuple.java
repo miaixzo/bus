@@ -66,123 +66,19 @@ public class Tuple implements Iterable<Object>, Serializable, Cloneable {
     }
 
     /**
-     * Creates a new tuple instance.
+     * Creates and returns a clone of this object.
      *
-     * @param members the elements of the tuple.
-     * @return a new {@code Tuple} instance.
-     */
-    public static Tuple of(final Object... members) {
-        return new Tuple(members);
-    }
-
-    /**
-     * Gets the element at the specified index.
-     *
-     * @param <T>   the type of the element.
-     * @param index the index of the element to retrieve.
-     * @return the element at the specified index.
-     * @throws ArrayIndexOutOfBoundsException if the index is out of range.
-     */
-    public <T> T get(final int index) {
-        return (T) members[index];
-    }
-
-    /**
-     * Gets all elements of this tuple as an array.
-     *
-     * @return an array containing all elements of this tuple.
-     */
-    public Object[] getMembers() {
-        return this.members.clone();
-    }
-
-    /**
-     * Converts this tuple to a {@link List}.
-     *
-     * @return a new {@link List} containing the elements of this tuple.
-     */
-    public List<Object> toList() {
-        return ListKit.of(this.members);
-    }
-
-    /**
-     * Enables or disables hash code caching. When enabled, the hash code is computed only once and cached for future
-     * use. This is useful when the tuple's members are immutable. Note: If caching is enabled and a member object is
-     * mutated, the cached hash code will not be updated.
-     *
-     * @param cacheHash {@code true} to cache the hash code, {@code false} otherwise.
-     * @return this {@code Tuple} instance.
-     */
-    public Tuple setCacheHash(final boolean cacheHash) {
-        this.cacheHash = cacheHash;
-        return this;
-    }
-
-    /**
-     * Returns the number of elements in this tuple.
-     *
-     * @return the size of this tuple.
-     */
-    public int size() {
-        return this.members.length;
-    }
-
-    /**
-     * Checks if this tuple contains the specified element.
-     *
-     * @param value the element to check for.
-     * @return {@code true} if this tuple contains the element, {@code false} otherwise.
-     */
-    public boolean contains(final Object value) {
-        return ArrayKit.contains(this.members, value);
-    }
-
-    /**
-     * Returns a sequential {@link Stream} with this tuple's elements as its source.
-     *
-     * @return a sequential {@link Stream} over the elements in this tuple.
-     */
-    public Stream<Object> stream() {
-        return Arrays.stream(this.members);
-    }
-
-    /**
-     * Returns a parallel {@link Stream} with this tuple's elements as its source.
-     *
-     * @return a parallel {@link Stream} over the elements in this tuple.
-     */
-    public Stream<Object> parallelStream() {
-        return StreamSupport.stream(spliterator(), true);
-    }
-
-    /**
-     * Returns a new tuple containing the specified sub-range of elements from this tuple.
-     *
-     * @param start the starting index (inclusive).
-     * @param end   the ending index (exclusive).
-     * @return a new {@code Tuple} containing the specified sub-range.
-     */
-    public Tuple sub(final int start, final int end) {
-        return new Tuple(ArrayKit.sub(this.members, start, end));
-    }
-
-    /**
-     * Returns the hash code for this tuple. If hash code caching is enabled, this method returns the cached hash code.
-     *
-     * @return the hash code for this tuple.
+     * @return a clone of this instance.
+     * @throws CloneException if the object's class does not support the {@code Cloneable} interface.
      */
     @Override
-    public int hashCode() {
-        if (this.cacheHash && 0 != this.hashCode) {
-            return this.hashCode;
+    public Tuple clone() {
+        try {
+            final Tuple clone = (Tuple) super.clone();
+            return clone;
+        } catch (final CloneNotSupportedException e) {
+            throw new CloneException(e);
         }
-        final int prime = 31;
-        int result = 1;
-        result = prime * result + Arrays.deepHashCode(members);
-        if (this.cacheHash) {
-            this.hashCode = result;
-        }
-        return result;
     }
 
     /**
@@ -208,14 +104,22 @@ public class Tuple implements Iterable<Object>, Serializable, Cloneable {
     }
 
     /**
-     * Returns a string representation of this tuple. The string representation is the result of calling
-     * {@link Arrays#toString(Object[])} on the elements.
+     * Returns the hash code for this tuple. If hash code caching is enabled, this method returns the cached hash code.
      *
-     * @return a string representation of this tuple.
+     * @return the hash code for this tuple.
      */
     @Override
-    public String toString() {
-        return Arrays.toString(members);
+    public int hashCode() {
+        if (this.cacheHash && 0 != this.hashCode) {
+            return this.hashCode;
+        }
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + Arrays.deepHashCode(members);
+        if (this.cacheHash) {
+            this.hashCode = result;
+        }
+        return result;
     }
 
     /**
@@ -239,19 +143,115 @@ public class Tuple implements Iterable<Object>, Serializable, Cloneable {
     }
 
     /**
-     * Creates and returns a clone of this object.
+     * Returns a string representation of this tuple. The string representation is the result of calling
+     * {@link Arrays#toString(Object[])} on the elements.
      *
-     * @return a clone of this instance.
-     * @throws CloneException if the object's class does not support the {@code Cloneable} interface.
+     * @return a string representation of this tuple.
      */
     @Override
-    public Tuple clone() {
-        try {
-            final Tuple clone = (Tuple) super.clone();
-            return clone;
-        } catch (final CloneNotSupportedException e) {
-            throw new CloneException(e);
-        }
+    public String toString() {
+        return Arrays.toString(members);
+    }
+
+    /**
+     * Checks if this tuple contains the specified element.
+     *
+     * @param value the element to check for.
+     * @return {@code true} if this tuple contains the element, {@code false} otherwise.
+     */
+    public boolean contains(final Object value) {
+        return ArrayKit.contains(this.members, value);
+    }
+
+    /**
+     * Gets the element at the specified index.
+     *
+     * @param <T>   the type of the element.
+     * @param index the index of the element to retrieve.
+     * @return the element at the specified index.
+     * @throws ArrayIndexOutOfBoundsException if the index is out of range.
+     */
+    public <T> T get(final int index) {
+        return (T) members[index];
+    }
+
+    /**
+     * Gets all elements of this tuple as an array.
+     *
+     * @return an array containing all elements of this tuple.
+     */
+    public Object[] getMembers() {
+        return this.members.clone();
+    }
+
+    /**
+     * Creates a new tuple instance.
+     *
+     * @param members the elements of the tuple.
+     * @return a new {@code Tuple} instance.
+     */
+    public static Tuple of(final Object... members) {
+        return new Tuple(members);
+    }
+
+    /**
+     * Returns a parallel {@link Stream} with this tuple's elements as its source.
+     *
+     * @return a parallel {@link Stream} over the elements in this tuple.
+     */
+    public Stream<Object> parallelStream() {
+        return StreamSupport.stream(spliterator(), true);
+    }
+
+    /**
+     * Enables or disables hash code caching. When enabled, the hash code is computed only once and cached for future
+     * use. This is useful when the tuple's members are immutable. Note: If caching is enabled and a member object is
+     * mutated, the cached hash code will not be updated.
+     *
+     * @param cacheHash {@code true} to cache the hash code, {@code false} otherwise.
+     * @return this {@code Tuple} instance.
+     */
+    public Tuple setCacheHash(final boolean cacheHash) {
+        this.cacheHash = cacheHash;
+        return this;
+    }
+
+    /**
+     * Returns the number of elements in this tuple.
+     *
+     * @return the size of this tuple.
+     */
+    public int size() {
+        return this.members.length;
+    }
+
+    /**
+     * Returns a sequential {@link Stream} with this tuple's elements as its source.
+     *
+     * @return a sequential {@link Stream} over the elements in this tuple.
+     */
+    public Stream<Object> stream() {
+        return Arrays.stream(this.members);
+    }
+
+    /**
+     * Returns a new tuple containing the specified sub-range of elements from this tuple.
+     *
+     * @param start the starting index (inclusive).
+     * @param end   the ending index (exclusive).
+     * @return a new {@code Tuple} containing the specified sub-range.
+     */
+    public Tuple sub(final int start, final int end) {
+        return new Tuple(ArrayKit.sub(this.members, start, end));
+    }
+
+    /**
+     * Converts this tuple to a {@link List}.
+     *
+     * @return a new {@link List} containing the elements of this tuple.
+     */
+    public List<Object> toList() {
+        return ListKit.of(this.members);
     }
 
 }

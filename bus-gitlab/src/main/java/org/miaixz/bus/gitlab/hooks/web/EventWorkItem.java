@@ -189,503 +189,13 @@ public class EventWorkItem {
     }
 
     /**
-     * Returns the author id.
+     * Returns the action.
      *
      * @return the result
      */
 
-    public Long getAuthorId() {
-        return authorId;
-    }
-
-    /**
-     * Sets the author id.
-     *
-     * @param authorId the author id value
-     */
-
-    public void setAuthorId(Long authorId) {
-        this.authorId = authorId;
-    }
-
-    /**
-     * Returns the closed at.
-     *
-     * @return the result
-     */
-
-    public Date getClosedAt() {
-        return closedAt;
-    }
-
-    /**
-     * Sets the closed at.
-     *
-     * @param closedAt the closed at value
-     */
-
-    public void setClosedAt(Date closedAt) {
-        this.closedAt = closedAt;
-    }
-
-    /**
-     * Returns the confidential.
-     *
-     * @return the result
-     */
-
-    public Boolean getConfidential() {
-        return confidential;
-    }
-
-    /**
-     * Sets the confidential.
-     *
-     * @param confidential the confidential value
-     */
-
-    public void setConfidential(Boolean confidential) {
-        this.confidential = confidential;
-    }
-
-    /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the description.
-     *
-     * @return the result
-     */
-
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Sets the description.
-     *
-     * @param description the description value
-     */
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Returns the due date.
-     *
-     * @return the result
-     */
-
-    public Date getDueDate() {
-        return dueDate;
-    }
-
-    /**
-     * Sets the due date.
-     *
-     * @param dueDate the due date value
-     */
-
-    public void setDueDate(Date dueDate) {
-        this.dueDate = dueDate;
-    }
-
-    /**
-     * Returns the id.
-     *
-     * @return the result
-     */
-
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the iid.
-     *
-     * @return the result
-     */
-
-    public Long getIid() {
-        return iid;
-    }
-
-    /**
-     * Sets the iid.
-     *
-     * @param iid the iid value
-     */
-
-    public void setIid(Long iid) {
-        this.iid = iid;
-    }
-
-    /**
-     * Returns the last edited at.
-     *
-     * @return the result
-     */
-
-    public Date getLastEditedAt() {
-        return lastEditedAt;
-    }
-
-    /**
-     * Sets the last edited at.
-     *
-     * @param lastEditedAt the last edited at value
-     */
-
-    public void setLastEditedAt(Date lastEditedAt) {
-        this.lastEditedAt = lastEditedAt;
-    }
-
-    /**
-     * Returns the last edited by id.
-     *
-     * @return the result
-     */
-
-    public Long getLastEditedById() {
-        return lastEditedById;
-    }
-
-    /**
-     * Sets the last edited by id.
-     *
-     * @param lastEditedById the last edited by id value
-     */
-
-    public void setLastEditedById(Long lastEditedById) {
-        this.lastEditedById = lastEditedById;
-    }
-
-    /**
-     * Returns the milestone id.
-     *
-     * @return the result
-     */
-
-    public Long getMilestoneId() {
-        return milestoneId;
-    }
-
-    /**
-     * Sets the milestone id.
-     *
-     * @param milestoneId the milestone id value
-     */
-
-    public void setMilestoneId(Long milestoneId) {
-        this.milestoneId = milestoneId;
-    }
-
-    /**
-     * Returns the project id.
-     *
-     * @return the result
-     */
-
-    public Long getProjectId() {
-        return projectId;
-    }
-
-    /**
-     * Sets the project id.
-     *
-     * @param projectId the project id value
-     */
-
-    public void setProjectId(Long projectId) {
-        this.projectId = projectId;
-    }
-
-    /**
-     * Returns the relative position.
-     *
-     * @return the result
-     */
-
-    public Long getRelativePosition() {
-        return relativePosition;
-    }
-
-    /**
-     * Sets the relative position.
-     *
-     * @param relativePosition the relative position value
-     */
-
-    public void setRelativePosition(Long relativePosition) {
-        this.relativePosition = relativePosition;
-    }
-
-    /**
-     * Returns the state id.
-     *
-     * @return the result
-     */
-
-    public Long getStateId() {
-        return stateId;
-    }
-
-    /**
-     * Sets the state id.
-     *
-     * @param stateId the state id value
-     */
-
-    public void setStateId(Long stateId) {
-        this.stateId = stateId;
-    }
-
-    /**
-     * Returns the time estimate.
-     *
-     * @return the result
-     */
-
-    public Integer getTimeEstimate() {
-        return timeEstimate;
-    }
-
-    /**
-     * Sets the time estimate.
-     *
-     * @param timeEstimate the time estimate value
-     */
-
-    public void setTimeEstimate(Integer timeEstimate) {
-        this.timeEstimate = timeEstimate;
-    }
-
-    /**
-     * Returns the title.
-     *
-     * @return the result
-     */
-
-    public String getTitle() {
-        return title;
-    }
-
-    /**
-     * Sets the title.
-     *
-     * @param title the title value
-     */
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
-     * Returns the updated by id.
-     *
-     * @return the result
-     */
-
-    public Long getUpdatedById() {
-        return updatedById;
-    }
-
-    /**
-     * Sets the updated by id.
-     *
-     * @param updatedById the updated by id value
-     */
-
-    public void setUpdatedById(Long updatedById) {
-        this.updatedById = updatedById;
-    }
-
-    /**
-     * Returns the weight.
-     *
-     * @return the result
-     */
-
-    public Integer getWeight() {
-        return weight;
-    }
-
-    /**
-     * Sets the weight.
-     *
-     * @param weight the weight value
-     */
-
-    public void setWeight(Integer weight) {
-        this.weight = weight;
-    }
-
-    /**
-     * Returns the health status.
-     *
-     * @return the result
-     */
-
-    public String getHealthStatus() {
-        return healthStatus;
-    }
-
-    /**
-     * Sets the health status.
-     *
-     * @param healthStatus the health status value
-     */
-
-    public void setHealthStatus(String healthStatus) {
-        this.healthStatus = healthStatus;
-    }
-
-    /**
-     * Returns the type.
-     *
-     * @return the result
-     */
-
-    public String getType() {
-        return type;
-    }
-
-    /**
-     * Sets the type.
-     *
-     * @param type the type value
-     */
-
-    public void setType(String type) {
-        this.type = type;
-    }
-
-    /**
-     * Returns the url.
-     *
-     * @return the result
-     */
-
-    public String getUrl() {
-        return url;
-    }
-
-    /**
-     * Sets the url.
-     *
-     * @param url the url value
-     */
-
-    public void setUrl(String url) {
-        this.url = url;
-    }
-
-    /**
-     * Returns the total time spent.
-     *
-     * @return the result
-     */
-
-    public Integer getTotalTimeSpent() {
-        return totalTimeSpent;
-    }
-
-    /**
-     * Sets the total time spent.
-     *
-     * @param totalTimeSpent the total time spent value
-     */
-
-    public void setTotalTimeSpent(Integer totalTimeSpent) {
-        this.totalTimeSpent = totalTimeSpent;
-    }
-
-    /**
-     * Returns the time change.
-     *
-     * @return the result
-     */
-
-    public Integer getTimeChange() {
-        return timeChange;
-    }
-
-    /**
-     * Sets the time change.
-     *
-     * @param timeChange the time change value
-     */
-
-    public void setTimeChange(Integer timeChange) {
-        this.timeChange = timeChange;
-    }
-
-    /**
-     * Returns the assignee ids.
-     *
-     * @return the result
-     */
-
-    public List<Long> getAssigneeIds() {
-        return assigneeIds;
-    }
-
-    /**
-     * Sets the assignee ids.
-     *
-     * @param assigneeIds the assignee ids value
-     */
-
-    public void setAssigneeIds(List<Long> assigneeIds) {
-        this.assigneeIds = assigneeIds;
+    public String getAction() {
+        return action;
     }
 
     /**
@@ -699,13 +209,103 @@ public class EventWorkItem {
     }
 
     /**
-     * Sets the assignee id.
+     * Returns the assignee ids.
      *
-     * @param assigneeId the assignee id value
+     * @return the result
      */
 
-    public void setAssigneeId(Long assigneeId) {
-        this.assigneeId = assigneeId;
+    public List<Long> getAssigneeIds() {
+        return assigneeIds;
+    }
+
+    /**
+     * Returns the author id.
+     *
+     * @return the result
+     */
+
+    public Long getAuthorId() {
+        return authorId;
+    }
+
+    /**
+     * Returns the closed at.
+     *
+     * @return the result
+     */
+
+    public Date getClosedAt() {
+        return closedAt;
+    }
+
+    /**
+     * Returns the confidential.
+     *
+     * @return the result
+     */
+
+    public Boolean getConfidential() {
+        return confidential;
+    }
+
+    /**
+     * Returns the created at.
+     *
+     * @return the result
+     */
+
+    public Date getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Returns the description.
+     *
+     * @return the result
+     */
+
+    public String getDescription() {
+        return description;
+    }
+
+    /**
+     * Returns the due date.
+     *
+     * @return the result
+     */
+
+    public Date getDueDate() {
+        return dueDate;
+    }
+
+    /**
+     * Returns the health status.
+     *
+     * @return the result
+     */
+
+    public String getHealthStatus() {
+        return healthStatus;
+    }
+
+    /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
+     * Returns the iid.
+     *
+     * @return the result
+     */
+
+    public Long getIid() {
+        return iid;
     }
 
     /**
@@ -719,33 +319,53 @@ public class EventWorkItem {
     }
 
     /**
-     * Sets the labels.
-     *
-     * @param labels the labels value
-     */
-
-    public void setLabels(List<EventLabel> labels) {
-        this.labels = labels;
-    }
-
-    /**
-     * Returns the state.
+     * Returns the last edited at.
      *
      * @return the result
      */
 
-    public String getState() {
-        return state;
+    public Date getLastEditedAt() {
+        return lastEditedAt;
     }
 
     /**
-     * Sets the state.
+     * Returns the last edited by id.
      *
-     * @param state the state value
+     * @return the result
      */
 
-    public void setState(String state) {
-        this.state = state;
+    public Long getLastEditedById() {
+        return lastEditedById;
+    }
+
+    /**
+     * Returns the milestone id.
+     *
+     * @return the result
+     */
+
+    public Long getMilestoneId() {
+        return milestoneId;
+    }
+
+    /**
+     * Returns the project id.
+     *
+     * @return the result
+     */
+
+    public Long getProjectId() {
+        return projectId;
+    }
+
+    /**
+     * Returns the relative position.
+     *
+     * @return the result
+     */
+
+    public Long getRelativePosition() {
+        return relativePosition;
     }
 
     /**
@@ -759,23 +379,113 @@ public class EventWorkItem {
     }
 
     /**
-     * Sets the severity.
-     *
-     * @param severity the severity value
-     */
-
-    public void setSeverity(String severity) {
-        this.severity = severity;
-    }
-
-    /**
-     * Returns the action.
+     * Returns the state.
      *
      * @return the result
      */
 
-    public String getAction() {
-        return action;
+    public String getState() {
+        return state;
+    }
+
+    /**
+     * Returns the state id.
+     *
+     * @return the result
+     */
+
+    public Long getStateId() {
+        return stateId;
+    }
+
+    /**
+     * Returns the time change.
+     *
+     * @return the result
+     */
+
+    public Integer getTimeChange() {
+        return timeChange;
+    }
+
+    /**
+     * Returns the time estimate.
+     *
+     * @return the result
+     */
+
+    public Integer getTimeEstimate() {
+        return timeEstimate;
+    }
+
+    /**
+     * Returns the title.
+     *
+     * @return the result
+     */
+
+    public String getTitle() {
+        return title;
+    }
+
+    /**
+     * Returns the total time spent.
+     *
+     * @return the result
+     */
+
+    public Integer getTotalTimeSpent() {
+        return totalTimeSpent;
+    }
+
+    /**
+     * Returns the type.
+     *
+     * @return the result
+     */
+
+    public String getType() {
+        return type;
+    }
+
+    /**
+     * Returns the updated at.
+     *
+     * @return the result
+     */
+
+    public Date getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /**
+     * Returns the updated by id.
+     *
+     * @return the result
+     */
+
+    public Long getUpdatedById() {
+        return updatedById;
+    }
+
+    /**
+     * Returns the url.
+     *
+     * @return the result
+     */
+
+    public String getUrl() {
+        return url;
+    }
+
+    /**
+     * Returns the weight.
+     *
+     * @return the result
+     */
+
+    public Integer getWeight() {
+        return weight;
     }
 
     /**
@@ -786,6 +496,296 @@ public class EventWorkItem {
 
     public void setAction(String action) {
         this.action = action;
+    }
+
+    /**
+     * Sets the assignee id.
+     *
+     * @param assigneeId the assignee id value
+     */
+
+    public void setAssigneeId(Long assigneeId) {
+        this.assigneeId = assigneeId;
+    }
+
+    /**
+     * Sets the assignee ids.
+     *
+     * @param assigneeIds the assignee ids value
+     */
+
+    public void setAssigneeIds(List<Long> assigneeIds) {
+        this.assigneeIds = assigneeIds;
+    }
+
+    /**
+     * Sets the author id.
+     *
+     * @param authorId the author id value
+     */
+
+    public void setAuthorId(Long authorId) {
+        this.authorId = authorId;
+    }
+
+    /**
+     * Sets the closed at.
+     *
+     * @param closedAt the closed at value
+     */
+
+    public void setClosedAt(Date closedAt) {
+        this.closedAt = closedAt;
+    }
+
+    /**
+     * Sets the confidential.
+     *
+     * @param confidential the confidential value
+     */
+
+    public void setConfidential(Boolean confidential) {
+        this.confidential = confidential;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the description.
+     *
+     * @param description the description value
+     */
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * Sets the due date.
+     *
+     * @param dueDate the due date value
+     */
+
+    public void setDueDate(Date dueDate) {
+        this.dueDate = dueDate;
+    }
+
+    /**
+     * Sets the health status.
+     *
+     * @param healthStatus the health status value
+     */
+
+    public void setHealthStatus(String healthStatus) {
+        this.healthStatus = healthStatus;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the iid.
+     *
+     * @param iid the iid value
+     */
+
+    public void setIid(Long iid) {
+        this.iid = iid;
+    }
+
+    /**
+     * Sets the labels.
+     *
+     * @param labels the labels value
+     */
+
+    public void setLabels(List<EventLabel> labels) {
+        this.labels = labels;
+    }
+
+    /**
+     * Sets the last edited at.
+     *
+     * @param lastEditedAt the last edited at value
+     */
+
+    public void setLastEditedAt(Date lastEditedAt) {
+        this.lastEditedAt = lastEditedAt;
+    }
+
+    /**
+     * Sets the last edited by id.
+     *
+     * @param lastEditedById the last edited by id value
+     */
+
+    public void setLastEditedById(Long lastEditedById) {
+        this.lastEditedById = lastEditedById;
+    }
+
+    /**
+     * Sets the milestone id.
+     *
+     * @param milestoneId the milestone id value
+     */
+
+    public void setMilestoneId(Long milestoneId) {
+        this.milestoneId = milestoneId;
+    }
+
+    /**
+     * Sets the project id.
+     *
+     * @param projectId the project id value
+     */
+
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
+    }
+
+    /**
+     * Sets the relative position.
+     *
+     * @param relativePosition the relative position value
+     */
+
+    public void setRelativePosition(Long relativePosition) {
+        this.relativePosition = relativePosition;
+    }
+
+    /**
+     * Sets the severity.
+     *
+     * @param severity the severity value
+     */
+
+    public void setSeverity(String severity) {
+        this.severity = severity;
+    }
+
+    /**
+     * Sets the state.
+     *
+     * @param state the state value
+     */
+
+    public void setState(String state) {
+        this.state = state;
+    }
+
+    /**
+     * Sets the state id.
+     *
+     * @param stateId the state id value
+     */
+
+    public void setStateId(Long stateId) {
+        this.stateId = stateId;
+    }
+
+    /**
+     * Sets the time change.
+     *
+     * @param timeChange the time change value
+     */
+
+    public void setTimeChange(Integer timeChange) {
+        this.timeChange = timeChange;
+    }
+
+    /**
+     * Sets the time estimate.
+     *
+     * @param timeEstimate the time estimate value
+     */
+
+    public void setTimeEstimate(Integer timeEstimate) {
+        this.timeEstimate = timeEstimate;
+    }
+
+    /**
+     * Sets the title.
+     *
+     * @param title the title value
+     */
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    /**
+     * Sets the total time spent.
+     *
+     * @param totalTimeSpent the total time spent value
+     */
+
+    public void setTotalTimeSpent(Integer totalTimeSpent) {
+        this.totalTimeSpent = totalTimeSpent;
+    }
+
+    /**
+     * Sets the type.
+     *
+     * @param type the type value
+     */
+
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Sets the updated by id.
+     *
+     * @param updatedById the updated by id value
+     */
+
+    public void setUpdatedById(Long updatedById) {
+        this.updatedById = updatedById;
+    }
+
+    /**
+     * Sets the url.
+     *
+     * @param url the url value
+     */
+
+    public void setUrl(String url) {
+        this.url = url;
+    }
+
+    /**
+     * Sets the weight.
+     *
+     * @param weight the weight value
+     */
+
+    public void setWeight(Integer weight) {
+        this.weight = weight;
     }
 
     /**

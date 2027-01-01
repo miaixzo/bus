@@ -77,17 +77,58 @@ public class TempusConfiguration {
     }
 
     /**
-     * Creates a {@link WorkflowTransport}.
+     * Creates a {@link Publisher} that starts workflow executions on the Temporal service.
      * <p>
-     * Skipped when the application registers a custom {@code WorkflowTransport} bean.
+     * Skipped when the application registers a custom {@code Publisher} bean.
      *
-     * @param jsonProvider Context-local JSON provider
-     * @return default Temporal workflow transport
+     * @param connector workflow connector
+     * @param factory   workflow options factory
+     * @param binding   publisher binding configuration
+     * @return workflow publisher manager
+     */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnBean({ WorkflowConnector.class, WorkflowOptionsFactory.class, WorkflowPublisherBinding.class })
+    @ConditionalOnMissingBean(Publisher.class)
+    public Publisher publisherManager(
+            WorkflowConnector connector,
+            WorkflowOptionsFactory factory,
+            WorkflowPublisherBinding binding) {
+        return new WorkflowPublisherManager(connector, factory, binding, this.properties);
+    }
+
+    /**
+     * Creates a {@link RetryOptionsFactory}.
+     * <p>
+     * Skipped when the application registers a custom {@code RetryOptionsFactory} bean.
+     *
+     * @return default retry options factory
      */
     @Bean
-    @ConditionalOnMissingBean(WorkflowTransport.class)
-    public WorkflowTransport workflowTransport(JsonProvider jsonProvider) {
-        return new DefaultWorkflowTransport(jsonProvider);
+    @ConditionalOnMissingBean(RetryOptionsFactory.class)
+    public RetryOptionsFactory retryOptionsFactory() {
+        return new DefaultRetryOptionsFactory();
+    }
+
+    /**
+     * Creates a {@link Subscriber} worker that polls Temporal task queues and dispatches workflow and activity tasks.
+     * <p>
+     * Skipped when the application registers a custom {@code Subscriber} bean.
+     * <p>
+     * The worker is started by {@link TempusLifecycle} after the Spring context is ready.
+     *
+     * @param binding   subscriber binding used to register workflow and activity implementations
+     * @param transport workflow transport used to create underlying service stubs
+     * @param factory   Temporal options factory
+     * @return workflow subscriber manager
+     */
+    @Bean(destroyMethod = "shutdown")
+    @ConditionalOnMissingBean(Subscriber.class)
+    @ConditionalOnBean({ WorkflowSubscriberBinding.class, WorkflowTransport.class, WorkflowOptionsFactory.class })
+    public Subscriber subscriberManager(
+            WorkflowSubscriberBinding binding,
+            WorkflowTransport transport,
+            WorkflowOptionsFactory factory) {
+        return new WorkflowSubscriberManager(binding, transport, factory, this.properties);
     }
 
     /**
@@ -120,19 +161,6 @@ public class TempusConfiguration {
     }
 
     /**
-     * Creates a {@link RetryOptionsFactory}.
-     * <p>
-     * Skipped when the application registers a custom {@code RetryOptionsFactory} bean.
-     *
-     * @return default retry options factory
-     */
-    @Bean
-    @ConditionalOnMissingBean(RetryOptionsFactory.class)
-    public RetryOptionsFactory retryOptionsFactory() {
-        return new DefaultRetryOptionsFactory();
-    }
-
-    /**
      * Creates a {@link WorkflowOptionsFactory}.
      * <p>
      * Skipped when the application registers a custom {@code WorkflowOptionsFactory} bean.
@@ -150,45 +178,17 @@ public class TempusConfiguration {
     }
 
     /**
-     * Creates a {@link Publisher} that starts workflow executions on the Temporal service.
+     * Creates a {@link WorkflowTransport}.
      * <p>
-     * Skipped when the application registers a custom {@code Publisher} bean.
+     * Skipped when the application registers a custom {@code WorkflowTransport} bean.
      *
-     * @param connector workflow connector
-     * @param factory   workflow options factory
-     * @param binding   publisher binding configuration
-     * @return workflow publisher manager
+     * @param jsonProvider Context-local JSON provider
+     * @return default Temporal workflow transport
      */
-    @Bean(destroyMethod = "close")
-    @ConditionalOnBean({ WorkflowConnector.class, WorkflowOptionsFactory.class, WorkflowPublisherBinding.class })
-    @ConditionalOnMissingBean(Publisher.class)
-    public Publisher publisherManager(
-            WorkflowConnector connector,
-            WorkflowOptionsFactory factory,
-            WorkflowPublisherBinding binding) {
-        return new WorkflowPublisherManager(connector, factory, binding, this.properties);
-    }
-
-    /**
-     * Creates a {@link Subscriber} worker that polls Temporal task queues and dispatches workflow and activity tasks.
-     * <p>
-     * Skipped when the application registers a custom {@code Subscriber} bean.
-     * <p>
-     * The worker is started by {@link TempusLifecycle} after the Spring context is ready.
-     *
-     * @param binding   subscriber binding used to register workflow and activity implementations
-     * @param transport workflow transport used to create underlying service stubs
-     * @param factory   Temporal options factory
-     * @return workflow subscriber manager
-     */
-    @Bean(destroyMethod = "shutdown")
-    @ConditionalOnMissingBean(Subscriber.class)
-    @ConditionalOnBean({ WorkflowSubscriberBinding.class, WorkflowTransport.class, WorkflowOptionsFactory.class })
-    public Subscriber subscriberManager(
-            WorkflowSubscriberBinding binding,
-            WorkflowTransport transport,
-            WorkflowOptionsFactory factory) {
-        return new WorkflowSubscriberManager(binding, transport, factory, this.properties);
+    @Bean
+    @ConditionalOnMissingBean(WorkflowTransport.class)
+    public WorkflowTransport workflowTransport(JsonProvider jsonProvider) {
+        return new DefaultWorkflowTransport(jsonProvider);
     }
 
     /**

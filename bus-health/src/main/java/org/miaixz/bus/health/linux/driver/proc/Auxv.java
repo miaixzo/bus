@@ -67,6 +67,16 @@ public class Auxv {
     }
 
     /**
+     * Gets the page size from an auxiliary vector.
+     *
+     * @param auxv The auxiliary vector.
+     * @return The page size in bytes.
+     */
+    public static long pageSize(Map<Integer, Long> auxv) {
+        return positiveValue(auxv, AT_PAGESZ, "getconf PAGE_SIZE", Normal._4096);
+    }
+
+    /**
      * Retrieve the auxiliary vector for the current process
      *
      * @return A map of auxiliary vector keys to their respective values
@@ -74,6 +84,16 @@ public class Auxv {
      */
     public static Map<Integer, Long> queryAuxv() {
         return parseAuxv(Builder.readAllBytesAsBuffer(ProcPath.AUXV), Platform.is64Bit());
+    }
+
+    /**
+     * Gets the clock ticks per second from an auxiliary vector.
+     *
+     * @param auxv The auxiliary vector.
+     * @return The clock ticks per second.
+     */
+    public static long userHz(Map<Integer, Long> auxv) {
+        return positiveValue(auxv, AT_CLKTCK, "getconf CLK_TCK", Normal._100);
     }
 
     /**
@@ -96,37 +116,6 @@ public class Auxv {
     }
 
     /**
-     * Gets the clock ticks per second from an auxiliary vector.
-     *
-     * @param auxv The auxiliary vector.
-     * @return The clock ticks per second.
-     */
-    public static long userHz(Map<Integer, Long> auxv) {
-        return positiveValue(auxv, AT_CLKTCK, "getconf CLK_TCK", Normal._100);
-    }
-
-    /**
-     * Gets the page size from an auxiliary vector.
-     *
-     * @param auxv The auxiliary vector.
-     * @return The page size in bytes.
-     */
-    public static long pageSize(Map<Integer, Long> auxv) {
-        return positiveValue(auxv, AT_PAGESZ, "getconf PAGE_SIZE", Normal._4096);
-    }
-
-    /**
-     * Reads a native-width integer from the vector.
-     *
-     * @param buff    The vector buffer.
-     * @param is64Bit Whether the value occupies eight bytes.
-     * @return The value.
-     */
-    private static long readLong(ByteBuffer buff, boolean is64Bit) {
-        return is64Bit ? Parsing.readLongFromBuffer(buff) : Parsing.readIntFromBuffer(buff);
-    }
-
-    /**
      * Resolves a positive auxiliary vector value with a command fallback.
      *
      * @param auxv         The auxiliary vector.
@@ -142,6 +131,17 @@ public class Auxv {
         }
         return value > Normal._0 ? value : defaultValue;
 
+    }
+
+    /**
+     * Reads a native-width integer from the vector.
+     *
+     * @param buff    The vector buffer.
+     * @param is64Bit Whether the value occupies eight bytes.
+     * @return The value.
+     */
+    private static long readLong(ByteBuffer buff, boolean is64Bit) {
+        return is64Bit ? Parsing.readLongFromBuffer(buff) : Parsing.readIntFromBuffer(buff);
     }
 
 }

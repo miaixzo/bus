@@ -59,6 +59,16 @@ public class SixtyCycle extends Samsara {
     }
 
     /**
+     * Gets the next {@code SixtyCycle} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code SixtyCycle} instance.
+     */
+    public SixtyCycle next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
      * Creates a {@code SixtyCycle} instance from its index.
      *
      * @param index The index of the Sixty-Year Cycle.
@@ -79,48 +89,12 @@ public class SixtyCycle extends Samsara {
     }
 
     /**
-     * Gets the Heavenly Stem (天干) component of this Sixty-Year Cycle.
-     *
-     * @return The {@link HeavenStem} instance.
-     */
-    public HeavenStem getHeavenStem() {
-        return HeavenStem.fromIndex(index % HeavenStem.NAMES.length);
-    }
-
-    /**
      * Gets the Earthly Branch (地支) component of this Sixty-Year Cycle.
      *
      * @return The {@link EarthBranch} instance.
      */
     public EarthBranch getEarthBranch() {
         return EarthBranch.fromIndex(index % EarthBranch.NAMES.length);
-    }
-
-    /**
-     * Gets the Na Yin (纳音) element associated with this Sixty-Year Cycle.
-     *
-     * @return The {@link Sound} instance.
-     */
-    public Sound getSound() {
-        return Sound.fromIndex(index / 2);
-    }
-
-    /**
-     * Gets the Peng Zu Bai Ji (彭祖百忌) associated with this Sixty-Year Cycle.
-     *
-     * @return The {@link PengZu} instance.
-     */
-    public PengZu getPengZu() {
-        return PengZu.fromSixtyCycle(this);
-    }
-
-    /**
-     * Gets the Ten-day Cycle (旬) to which this Sixty-Year Cycle belongs.
-     *
-     * @return The {@link Ten} instance.
-     */
-    public Ten getTen() {
-        return Ten.fromIndex((getHeavenStem().getIndex() - getEarthBranch().getIndex()) / 2);
     }
 
     /**
@@ -137,13 +111,39 @@ public class SixtyCycle extends Samsara {
     }
 
     /**
-     * Gets the next {@code SixtyCycle} in the cycle.
+     * Gets the Heavenly Stem (天干) component of this Sixty-Year Cycle.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code SixtyCycle} instance.
+     * @return The {@link HeavenStem} instance.
      */
-    public SixtyCycle next(int n) {
-        return fromIndex(nextIndex(n));
+    public HeavenStem getHeavenStem() {
+        return HeavenStem.fromIndex(index % HeavenStem.NAMES.length);
+    }
+
+    /**
+     * Gets the Peng Zu Bai Ji (彭祖百忌) associated with this Sixty-Year Cycle.
+     *
+     * @return The {@link PengZu} instance.
+     */
+    public PengZu getPengZu() {
+        return PengZu.fromSixtyCycle(this);
+    }
+
+    /**
+     * Gets the Na Yin (纳音) element associated with this Sixty-Year Cycle.
+     *
+     * @return The {@link Sound} instance.
+     */
+    public Sound getSound() {
+        return Sound.fromIndex(index / 2);
+    }
+
+    /**
+     * Gets the Ten-day Cycle (旬) to which this Sixty-Year Cycle belongs.
+     *
+     * @return The {@link Ten} instance.
+     */
+    public Ten getTen() {
+        return Ten.fromIndex((getHeavenStem().getIndex() - getEarthBranch().getIndex()) / 2);
     }
 
 }

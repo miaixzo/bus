@@ -23,7 +23,7 @@ import java.awt.color.ColorSpace;
 import java.io.Serial;
 
 /**
- * Represents the CIELabColorSpace type.
+ * Java color-space implementation for converting CIELab components to and from RGB and CIEXYZ values.
  *
  * @author Kimi Liu
  */
@@ -68,32 +68,30 @@ public class CIELabColorSpace extends ColorSpace {
     }
 
     /**
-     * Gets the instance.
+     * Executes the from ciexyz operation.
      *
-     * @return the instance.
+     * @param colorvalue the colorvalue.
+     * @return the operation result.
      */
-    public static CIELabColorSpace getInstance() {
-        return LazyHolder.INSTANCE;
+    @Override
+    public float[] fromCIEXYZ(float[] colorvalue) {
+        double l = f(colorvalue[1]);
+        double L = 116.0 * l - 16.0;
+        double a = 500.0 * (f(colorvalue[0]) - l);
+        double b = 200.0 * (l - f(colorvalue[2]));
+        return new float[] { (float) L, (float) a, (float) b };
     }
 
     /**
-     * Executes the f operation.
+     * Executes the from rgb operation.
      *
-     * @param t the t.
+     * @param rgbvalue the rgbvalue.
      * @return the operation result.
      */
-    private static double f(double t) {
-        return t > DELTA_3 ? Math.cbrt(t) : t / THREE_DELTA_2 + D;
-    }
-
-    /**
-     * Executes the f inv operation.
-     *
-     * @param t the t.
-     * @return the operation result.
-     */
-    private static double fInv(double t) {
-        return t > DELTA ? t * t * t : THREE_DELTA_2 * (t - D);
+    @Override
+    public float[] fromRGB(float[] rgbvalue) {
+        float[] xyz = CIEXYZ.fromRGB(rgbvalue);
+        return fromCIEXYZ(xyz);
     }
 
     /**
@@ -125,33 +123,6 @@ public class CIELabColorSpace extends ColorSpace {
     }
 
     /**
-     * Executes the from ciexyz operation.
-     *
-     * @param colorvalue the colorvalue.
-     * @return the operation result.
-     */
-    @Override
-    public float[] fromCIEXYZ(float[] colorvalue) {
-        double l = f(colorvalue[1]);
-        double L = 116.0 * l - 16.0;
-        double a = 500.0 * (f(colorvalue[0]) - l);
-        double b = 200.0 * (l - f(colorvalue[2]));
-        return new float[] { (float) L, (float) a, (float) b };
-    }
-
-    /**
-     * Executes the from rgb operation.
-     *
-     * @param rgbvalue the rgbvalue.
-     * @return the operation result.
-     */
-    @Override
-    public float[] fromRGB(float[] rgbvalue) {
-        float[] xyz = CIEXYZ.fromRGB(rgbvalue);
-        return fromCIEXYZ(xyz);
-    }
-
-    /**
      * Converts this value to ciexyz.
      *
      * @param colorvalue the colorvalue.
@@ -179,6 +150,35 @@ public class CIELabColorSpace extends ColorSpace {
     }
 
     /**
+     * Gets the instance.
+     *
+     * @return the instance.
+     */
+    public static CIELabColorSpace getInstance() {
+        return LazyHolder.INSTANCE;
+    }
+
+    /**
+     * Executes the f operation.
+     *
+     * @param t the t.
+     * @return the operation result.
+     */
+    private static double f(double t) {
+        return t > DELTA_3 ? Math.cbrt(t) : t / THREE_DELTA_2 + D;
+    }
+
+    /**
+     * Executes the f inv operation.
+     *
+     * @param t the t.
+     * @return the operation result.
+     */
+    private static double fInv(double t) {
+        return t > DELTA ? t * t * t : THREE_DELTA_2 * (t - D);
+    }
+
+    /**
      * Reads the resolve.
      *
      * @return the operation result.
@@ -188,9 +188,7 @@ public class CIELabColorSpace extends ColorSpace {
     }
 
     /**
-     * Represents the LazyHolder type.
-     *
-     * @author Kimi Liu
+     * Lazily initializes the shared CIELab color-space instance.
      */
     private static class LazyHolder {
 

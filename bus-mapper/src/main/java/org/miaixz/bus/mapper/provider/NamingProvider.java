@@ -68,11 +68,14 @@ import org.miaixz.bus.mapper.parsing.TableMeta;
  *
  * // Transform names
  * String columnName = provider.transform("userName"); // "user_name"
+ *
  * String tableName = provider.tableName(UserEntity.class);
+ *
  * String column = provider.columnName(tableMeta, fieldMeta);
  *
  * // Access underlying enumeration
  * EnumValue.Naming naming = provider.getNaming();
+ *
  * long code = provider.getCode();
  * }</pre>
  *
@@ -96,12 +99,112 @@ public class NamingProvider implements Provider<String> {
     }
 
     /**
+     * Returns the stable lower-case naming strategy key represented by this provider.
+     *
+     * @return naming strategy key used to select this provider
+     */
+    @Override
+    public String type() {
+        return StringKit.toLowerCase(naming.name());
+    }
+
+    /**
+     * Converts a field to a column name.
+     *
+     * @param entityTable The entity table information.
+     * @param field       The entity field information.
+     * @return The corresponding column name.
+     */
+    public String columnName(TableMeta entityTable, FieldMeta field) {
+        if (field == null) {
+            return null;
+        }
+        return transform(field.getName());
+    }
+
+    /**
+     * Creates a naming provider for a specific naming style.
+     *
+     * @param styleName the style name (e.g., "normal", "camel", "camel_underline_lower_case")
+     * @return the naming provider instance
+     */
+    public static NamingProvider forStyle(String styleName) {
+        EnumValue.Naming naming = EnumValue.Naming.fromString(Assert.notBlank(styleName, "Style name cannot be blank"));
+        return new NamingProvider(naming);
+    }
+
+    /**
+     * Gets all available naming style types.
+     *
+     * @return set of available naming style names
+     */
+    public static Set<String> getAvailableStyles() {
+        Set<String> styles = HashSet.newHashSet(EnumValue.Naming.values().length);
+        for (EnumValue.Naming naming : EnumValue.Naming.values()) {
+            styles.add(StringKit.toLowerCase(naming.name()));
+        }
+        return Collections.unmodifiableSet(styles);
+    }
+
+    /**
+     * Gets the code value from the naming enumeration.
+     *
+     * @return the code value
+     */
+    public long getCode() {
+        return naming.getCode();
+    }
+
+    /**
      * Gets the default naming style handler instance.
      *
      * @return The default naming style implementation.
      */
     public static NamingProvider getDefaultStyle() {
         return type(null);
+    }
+
+    /**
+     * Gets the display name from the naming enumeration.
+     *
+     * @return the display name
+     */
+    public String getDisplayName() {
+        return naming.getName();
+    }
+
+    /**
+     * Converts an entity class to a table name.
+     *
+     * @param entityClass The entity class.
+     * @return The corresponding table name.
+     */
+    public String tableName(Class<?> entityClass) {
+        if (entityClass == null) {
+            return null;
+        }
+        return transform(entityClass.getSimpleName());
+    }
+
+    /**
+     * Transforms a name according to the naming convention.
+     *
+     * @param input the input name
+     * @return the transformed name
+     */
+    public String transform(String input) {
+        if (input == null || input.isEmpty()) {
+            return input;
+        }
+
+        return switch (naming) {
+            case LOWER_CASE -> StringKit.toLowerCase(input);
+            case UPPER_CASE -> StringKit.toUpperCase(input);
+            case CAMEL_CASE -> StringKit.toCamelCase(input);
+            case LOWER_SNAKE_CASE -> StringKit.toUnderlineCase(input);
+            case UPPER_SNAKE_CASE -> StringKit.toUpperCase(StringKit.toUnderlineCase(input));
+            default -> input; // NORMAL, BOLD, FAINT, ITALIC - no transformation
+        };
     }
 
     /**
@@ -134,106 +237,6 @@ public class NamingProvider implements Provider<String> {
                     e.getClass().getSimpleName());
             throw new IllegalArgumentException("illegal style：" + style);
         }
-    }
-
-    /**
-     * Creates a naming provider for a specific naming style.
-     *
-     * @param styleName the style name (e.g., "normal", "camel", "camel_underline_lower_case")
-     * @return the naming provider instance
-     */
-    public static NamingProvider forStyle(String styleName) {
-        EnumValue.Naming naming = EnumValue.Naming.fromString(Assert.notBlank(styleName, "Style name cannot be blank"));
-        return new NamingProvider(naming);
-    }
-
-    /**
-     * Gets all available naming style types.
-     *
-     * @return set of available naming style names
-     */
-    public static Set<String> getAvailableStyles() {
-        Set<String> styles = HashSet.newHashSet(EnumValue.Naming.values().length);
-        for (EnumValue.Naming naming : EnumValue.Naming.values()) {
-            styles.add(StringKit.toLowerCase(naming.name()));
-        }
-        return Collections.unmodifiableSet(styles);
-    }
-
-    /**
-     * Returns the stable lower-case naming strategy key represented by this provider.
-     *
-     * @return naming strategy key used to select this provider
-     */
-    @Override
-    public String type() {
-        return StringKit.toLowerCase(naming.name());
-    }
-
-    /**
-     * Transforms a name according to the naming convention.
-     *
-     * @param input the input name
-     * @return the transformed name
-     */
-    public String transform(String input) {
-        if (input == null || input.isEmpty()) {
-            return input;
-        }
-
-        return switch (naming) {
-            case LOWER_CASE -> StringKit.toLowerCase(input);
-            case UPPER_CASE -> StringKit.toUpperCase(input);
-            case CAMEL_CASE -> StringKit.toCamelCase(input);
-            case LOWER_SNAKE_CASE -> StringKit.toUnderlineCase(input);
-            case UPPER_SNAKE_CASE -> StringKit.toUpperCase(StringKit.toUnderlineCase(input));
-            default -> input; // NORMAL, BOLD, FAINT, ITALIC - no transformation
-        };
-    }
-
-    /**
-     * Converts an entity class to a table name.
-     *
-     * @param entityClass The entity class.
-     * @return The corresponding table name.
-     */
-    public String tableName(Class<?> entityClass) {
-        if (entityClass == null) {
-            return null;
-        }
-        return transform(entityClass.getSimpleName());
-    }
-
-    /**
-     * Converts a field to a column name.
-     *
-     * @param entityTable The entity table information.
-     * @param field       The entity field information.
-     * @return The corresponding column name.
-     */
-    public String columnName(TableMeta entityTable, FieldMeta field) {
-        if (field == null) {
-            return null;
-        }
-        return transform(field.getName());
-    }
-
-    /**
-     * Gets the code value from the naming enumeration.
-     *
-     * @return the code value
-     */
-    public long getCode() {
-        return naming.getCode();
-    }
-
-    /**
-     * Gets the display name from the naming enumeration.
-     *
-     * @return the display name
-     */
-    public String getDisplayName() {
-        return naming.getName();
     }
 
 }

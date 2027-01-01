@@ -21,7 +21,7 @@ package org.miaixz.bus.starter.annotation;
 
 import java.lang.annotation.*;
 
-import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import org.miaixz.bus.starter.dubbo.DubboConfiguration;
 
@@ -37,15 +37,8 @@ import org.miaixz.bus.starter.dubbo.DubboConfiguration;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE })
-@Import(DubboConfiguration.class)
+@ImportAutoConfiguration(DubboConfiguration.class)
 public @interface EnableDubbo {
-
-    /**
-     * Base packages to scan for annotated {@code @DubboService} classes.
-     *
-     * @return The base packages to scan.
-     */
-    String[] basePackages() default {};
 
     /**
      * Type-safe alternative to {@link #basePackages()} for specifying the packages to scan. The package of each class
@@ -54,5 +47,12 @@ public @interface EnableDubbo {
      * @return Classes from the base packages to scan.
      */
     Class<?>[] basePackageClasses() default {};
+
+    /**
+     * Base packages to scan for annotated {@code @DubboService} classes.
+     *
+     * @return The base packages to scan.
+     */
+    String[] basePackages() default {};
 
 }

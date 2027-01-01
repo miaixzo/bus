@@ -22,14 +22,15 @@ package org.miaixz.bus.auth;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
+import org.miaixz.bus.core.basic.normal.Consts;
 import org.miaixz.bus.core.basic.normal.ErrorCode;
 import org.miaixz.bus.core.basic.normal.Errors;
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Assert;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.extra.json.JsonValue;
 
 /**
@@ -51,6 +52,53 @@ import org.miaixz.bus.extra.json.JsonValue;
 public interface Outcome<T> {
 
     /**
+     * Creates an operational authentication failure.
+     *
+     * @param failure safe structured operational failure detail
+     * @param <T>     success value type that would have been returned
+     * @return failed internal outcome
+     * @throws IllegalArgumentException if the failure is {@code null}
+     */
+    static <T> Outcome<T> failed(final Failure failure) {
+        return new Failed<>(failure);
+    }
+
+    /**
+     * Maps a successful value to another Outcome while preserving rejection and operational failure outcomes.
+     *
+     * @param mapper successful-value outcome mapper
+     * @param <R>    mapped success type
+     * @return mapped outcome
+     */
+    default <R> Outcome<R> flatMap(final FunctionX<? super T, ? extends Outcome<R>> mapper) {
+        Assert.notNull(mapper, "Outcome mapper must not be null");
+        return switch (this) {
+            case Succeeded<T> success -> Assert
+                    .notNull(FunctionKit.applyUnwrapped(mapper, success.value()), "Outcome mapper returned no outcome");
+            case Rejected<T> rejected -> new Rejected<>(rejected.failure());
+            case Failed<T> failed -> Outcome.failed(failed.failure());
+            default -> operationFailed("Unsupported outcome implementation", null);
+        };
+    }
+
+    /**
+     * Maps a successful value while preserving rejection and operational failure outcomes.
+     *
+     * @param mapper successful-value mapper
+     * @param <R>    mapped success type
+     * @return mapped outcome
+     */
+    default <R> Outcome<R> map(final FunctionX<? super T, ? extends R> mapper) {
+        Assert.notNull(mapper, "Outcome mapper must not be null");
+        return switch (this) {
+            case Succeeded<T> success -> Outcome.succeeded(FunctionKit.applyUnwrapped(mapper, success.value()));
+            case Rejected<T> rejected -> new Rejected<>(rejected.failure());
+            case Failed<T> failed -> Outcome.failed(failed.failure());
+            default -> operationFailed("Unsupported outcome implementation", null);
+        };
+    }
+
+    /**
      * Invokes one asynchronous Outcome operation and maps its successful value while closing ordinary invocation,
      * stage, null-value, and mapper failures into a failed Outcome.
      *
@@ -61,8 +109,8 @@ public interface Outcome<T> {
      * @return asynchronous mapped outcome
      */
     static <S, R> CompletionStage<Outcome<R>> mapStage(
-            final Supplier<CompletionStage<Outcome<S>>> operation,
-            final Function<? super S, ? extends R> mapper) {
+            final SupplierX<CompletionStage<Outcome<S>>> operation,
+            final FunctionX<? super S, ? extends R> mapper) {
         Assert.notNull(operation, "Outcome operation supplier must not be null");
         Assert.notNull(mapper, "Outcome mapper must not be null");
         final CompletionStage<Outcome<S>> stage;
@@ -85,7 +133,8 @@ public interface Outcome<T> {
             try {
                 return outcome.map(
                         value -> Assert.notNull(
-                                mapper.apply(Assert.notNull(value, "Operation returned no value")),
+                                FunctionKit
+                                        .applyUnwrapped(mapper, Assert.notNull(value, "Operation returned no value")),
                                 "Outcome mapper returned no value"));
             } catch (RuntimeException failure) {
                 return operationFailed("Operation result could not be mapped", failure);
@@ -94,16 +143,39 @@ public interface Outcome<T> {
     }
 
     /**
-     * Creates a safe operational failure when outcome transformation itself fails.
+     * Narrows a delegated outcome through the declared capability response type.
      *
-     * @param <R>         expected transformed value type
-     * @param description safe transformation failure description
-     * @param cause       diagnostic cause, or null when the operation returned no result
-     * @return failed transformed outcome
+     * @param stage        delegated outcome stage
+     * @param responseType declared response class
+     * @param <S>          expected successful response type
+     * @return type-safe delegated outcome
      */
-    private static <R> Outcome<R> operationFailed(final String description, final Throwable cause) {
-        new ComponentFailure("bus-auth", "outcome").failed(ErrorType.EXECUTION_FAILURE, cause);
-        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
+    static <S> CompletionStage<Outcome<S>> narrow(
+            final CompletionStage<? extends Outcome<?>> stage,
+            final Class<S> responseType) {
+        return stage.thenApply(outcome -> switch (outcome) {
+            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
+            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
+            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
+            default -> throw new IllegalStateException("Unsupported Outcome implementation");
+        });
+    }
+
+    /**
+     * Creates an expected authentication or protocol rejection and observes it once at creation.
+     *
+     * @param failure safe structured rejection detail
+     * @param <T>     success value type that would have been returned
+     * @return rejected internal outcome
+     * @throws IllegalArgumentException if the failure is {@code null}
+     */
+    static <T> Outcome<T> rejected(final Failure failure) {
+        Outcome<T> rejected = new Rejected<>(failure);
+        String code = failure.error().getKey();
+        Errors.Type type = ErrorCode._401.getKey().equals(code) ? Errors.Type.UNAUTHENTICATED
+                : ErrorCode._403.getKey().equals(code) ? Errors.Type.FORBIDDEN : Errors.Type.INVALID_REQUEST;
+        new ComponentFailure(Consts.BUS_AUTH, "rejection").failed(type, null);
+        return rejected;
     }
 
     /**
@@ -118,69 +190,16 @@ public interface Outcome<T> {
     }
 
     /**
-     * Creates an expected authentication or protocol rejection and observes it once at creation.
+     * Creates a safe operational failure when outcome transformation itself fails.
      *
-     * @param failure safe structured rejection detail
-     * @param <T>     success value type that would have been returned
-     * @return rejected internal outcome
-     * @throws IllegalArgumentException if the failure is {@code null}
+     * @param <R>         expected transformed value type
+     * @param description safe transformation failure description
+     * @param cause       diagnostic cause, or null when the operation returned no result
+     * @return failed transformed outcome
      */
-    static <T> Outcome<T> rejected(final Failure failure) {
-        Outcome<T> rejected = new Rejected<>(failure);
-        ErrorType type = switch (failure.error().getKey()) {
-            case "401" -> ErrorType.UNAUTHENTICATED;
-            case "403" -> ErrorType.FORBIDDEN;
-            case null, default -> ErrorType.INVALID_REQUEST;
-        };
-        new ComponentFailure("bus-auth", "rejection").failed(type, null);
-        return rejected;
-    }
-
-    /**
-     * Creates an operational authentication failure.
-     *
-     * @param failure safe structured operational failure detail
-     * @param <T>     success value type that would have been returned
-     * @return failed internal outcome
-     * @throws IllegalArgumentException if the failure is {@code null}
-     */
-    static <T> Outcome<T> failed(final Failure failure) {
-        return new Failed<>(failure);
-    }
-
-    /**
-     * Maps a successful value while preserving rejection and operational failure outcomes.
-     *
-     * @param mapper successful-value mapper
-     * @param <R>    mapped success type
-     * @return mapped outcome
-     */
-    default <R> Outcome<R> map(final Function<? super T, ? extends R> mapper) {
-        Assert.notNull(mapper, "Outcome mapper must not be null");
-        return switch (this) {
-            case Succeeded<T> success -> Outcome.succeeded(mapper.apply(success.value()));
-            case Rejected<T> rejected -> new Rejected<>(rejected.failure());
-            case Failed<T> failed -> Outcome.failed(failed.failure());
-            default -> operationFailed("Unsupported outcome implementation", null);
-        };
-    }
-
-    /**
-     * Maps a successful value to another Outcome while preserving rejection and operational failure outcomes.
-     *
-     * @param mapper successful-value outcome mapper
-     * @param <R>    mapped success type
-     * @return mapped outcome
-     */
-    default <R> Outcome<R> flatMap(final Function<? super T, ? extends Outcome<R>> mapper) {
-        Assert.notNull(mapper, "Outcome mapper must not be null");
-        return switch (this) {
-            case Succeeded<T> success -> Assert
-                    .notNull(mapper.apply(success.value()), "Outcome mapper returned no outcome");
-            case Rejected<T> rejected -> new Rejected<>(rejected.failure());
-            case Failed<T> failed -> Outcome.failed(failed.failure());
-            default -> operationFailed("Unsupported outcome implementation", null);
-        };
+    private static <R> Outcome<R> operationFailed(final String description, final Throwable cause) {
+        new ComponentFailure(Consts.BUS_AUTH, "outcome").failed(Errors.Type.EXECUTION_FAILURE, cause);
+        return Outcome.failed(new Outcome.Failure(ErrorCode._500, description, new JsonValue.ObjectValue(Map.of())));
     }
 
     /**
@@ -188,7 +207,6 @@ public interface Outcome<T> {
      *
      * @param value success value; {@code null} is permitted for {@link Void} operations
      * @param <T>   success value type
-     * @author Kimi Liu
      */
     record Succeeded<T>(T value) implements Outcome<T> {
 
@@ -199,7 +217,6 @@ public interface Outcome<T> {
      *
      * @param failure safe structured rejection detail
      * @param <T>     success value type that would have been returned
-     * @author Kimi Liu
      */
     record Rejected<T>(Failure failure) implements Outcome<T> {
 
@@ -220,7 +237,6 @@ public interface Outcome<T> {
      *
      * @param failure safe structured operational failure detail
      * @param <T>     success value type that would have been returned
-     * @author Kimi Liu
      */
     record Failed<T>(Failure failure) implements Outcome<T> {
 
@@ -242,7 +258,6 @@ public interface Outcome<T> {
      * @param error           existing Bus error definition
      * @param safeDescription non-sensitive description suitable for framework diagnostics
      * @param details         implementation-neutral non-sensitive structured details
-     * @author Kimi Liu
      */
     record Failure(Errors error, String safeDescription, JsonValue.ObjectValue details) {
 

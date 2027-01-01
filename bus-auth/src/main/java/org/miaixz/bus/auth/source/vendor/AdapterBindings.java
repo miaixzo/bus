@@ -100,29 +100,6 @@ final class AdapterBindings {
     }
 
     /**
-     * Narrows through the type fact declared by the options value itself.
-     * <p>
-     * Java erases the generic relationship retained by the binding map, so one audited cast is unavoidable unless a
-     * second options-class token is added to Factory or Manifest. The framework deliberately keeps
-     * {@link VendorOptions#type()} as the only runtime type fact, validates that it names the concrete value, and keeps
-     * the cast at this single package-private boundary. The typed {@link VendorBinding} and {@link VendorConnector}
-     * factory method references establish the Manifest/Options/Factory relation at assembly time; any dishonest generic
-     * implementation is normalized by {@link #create} as a validation failure.
-     * </p>
-     *
-     * @param <O>     concrete Vendor options type expected by the binding
-     * @param options runtime options value declaring its exact implementation class
-     * @return options narrowed to the binding's concrete type
-     */
-    private static <O extends VendorOptions<?>> O narrow(final VendorOptions<?> options) {
-        final VendorOptions<?> checked = Assert.notNull(options, "Vendor options must not be null");
-        if (checked.type() != checked.getClass()) {
-            throw new ValidateException("Vendor options must declare their exact implementation type");
-        }
-        return (O) checked;
-    }
-
-    /**
      * Returns the immutable exact-key binding index.
      *
      * @return immutable Vendor adapter bindings
@@ -192,9 +169,69 @@ final class AdapterBindings {
     }
 
     /**
-     * Erased, package-private invocation boundary retained inside one checked binding.
+     * Narrows through the type fact declared by the options value itself.
+     * <p>
+     * Java erases the generic relationship retained by the binding map, so one audited cast is unavoidable unless a
+     * second options-class token is added to Factory or Manifest. The framework deliberately keeps
+     * {@link VendorOptions#type()} as the only runtime type fact, validates that it names the concrete value, and keeps
+     * the cast at this single package-private boundary. The typed {@link VendorBinding} and {@link VendorConnector}
+     * factory method references establish the Manifest/Options/Factory relation at assembly time; any dishonest generic
+     * implementation is normalized by {@link #create} as a validation failure.
+     * </p>
      *
-     * @author Kimi Liu
+     * @param <O>     concrete Vendor options type expected by the binding
+     * @param options runtime options value declaring its exact implementation class
+     * @return options narrowed to the binding's concrete type
+     */
+    private static <O extends VendorOptions<?>> O narrow(final VendorOptions<?> options) {
+        final VendorOptions<?> checked = Assert.notNull(options, "Vendor options must not be null");
+        if (checked.type() != checked.getClass()) {
+            throw new ValidateException("Vendor options must declare their exact implementation type");
+        }
+        return (O) checked;
+    }
+
+    /**
+     * Stores one checked erased factory invocation.
+     *
+     * @param invoker factory invocation boundary
+     */
+    record Binding(Invoker invoker) {
+
+        /**
+         * Validates one factory invocation binding.
+         *
+         * @param invoker factory invocation boundary
+         */
+        Binding {
+            Assert.notNull(invoker, "Vendor binding invoker must not be null");
+        }
+
+    }
+
+    /**
+     * Identifies one exact Vendor platform variant.
+     *
+     * @param vendor  Vendor platform identifier
+     * @param variant platform-specific variant identifier
+     */
+    record Key(Vendor.Id vendor, Vendor.Variant variant) {
+
+        /**
+         * Validates one exact Vendor platform variant key.
+         *
+         * @param vendor  Vendor platform identifier
+         * @param variant platform-specific variant identifier
+         */
+        Key {
+            Assert.notNull(vendor, "Vendor adapter key platform must not be null");
+            Assert.notNull(variant, "Vendor adapter key variant must not be null");
+        }
+
+    }
+
+    /**
+     * Erased, package-private invocation boundary retained inside one checked binding.
      */
     @FunctionalInterface
     interface Invoker {
@@ -217,47 +254,6 @@ final class AdapterBindings {
                 VendorManifest.Variant variant,
                 VendorOptions<?> options,
                 SourceServices services);
-
-    }
-
-    /**
-     * Stores one checked erased factory invocation.
-     *
-     * @param invoker factory invocation boundary
-     * @author Kimi Liu
-     */
-    record Binding(Invoker invoker) {
-
-        /**
-         * Validates one factory invocation binding.
-         *
-         * @param invoker factory invocation boundary
-         */
-        Binding {
-            Assert.notNull(invoker, "Vendor binding invoker must not be null");
-        }
-
-    }
-
-    /**
-     * Identifies one exact Vendor platform variant.
-     *
-     * @param vendor  Vendor platform identifier
-     * @param variant platform-specific variant identifier
-     * @author Kimi Liu
-     */
-    record Key(Vendor.Id vendor, Vendor.Variant variant) {
-
-        /**
-         * Validates one exact Vendor platform variant key.
-         *
-         * @param vendor  Vendor platform identifier
-         * @param variant platform-specific variant identifier
-         */
-        Key {
-            Assert.notNull(vendor, "Vendor adapter key platform must not be null");
-            Assert.notNull(variant, "Vendor adapter key variant must not be null");
-        }
 
     }
 

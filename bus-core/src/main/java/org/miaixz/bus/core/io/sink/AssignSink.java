@@ -52,24 +52,13 @@ public abstract class AssignSink implements Sink {
     }
 
     /**
-     * Returns the delegate sink.
+     * Closes the delegate sink and releases any system resources associated with it.
      *
-     * @return The delegate sink.
-     */
-    public Sink delegate() {
-        return delegate;
-    }
-
-    /**
-     * Writes {@code byteCount} bytes from {@code source} to the delegate sink.
-     *
-     * @param source    The buffer containing the data to write.
-     * @param byteCount The number of bytes to write.
-     * @throws IOException If an I/O error occurs during the write operation.
+     * @throws IOException If an I/O error occurs during the close operation.
      */
     @Override
-    public void write(Buffer source, long byteCount) throws IOException {
-        delegate.write(source, byteCount);
+    public void close() throws IOException {
+        delegate.close();
     }
 
     /**
@@ -93,16 +82,6 @@ public abstract class AssignSink implements Sink {
     }
 
     /**
-     * Closes the delegate sink and releases any system resources associated with it.
-     *
-     * @throws IOException If an I/O error occurs during the close operation.
-     */
-    @Override
-    public void close() throws IOException {
-        delegate.close();
-    }
-
-    /**
      * Returns a string representation of this {@code AssignSink}. The string representation includes the simple name of
      * this class and the string representation of the delegate sink.
      *
@@ -111,6 +90,27 @@ public abstract class AssignSink implements Sink {
     @Override
     public String toString() {
         return getClass().getSimpleName() + Symbol.PARENTHESE_LEFT + delegate.toString() + Symbol.PARENTHESE_RIGHT;
+    }
+
+    /**
+     * Writes {@code byteCount} bytes from {@code source} to the delegate sink.
+     *
+     * @param source    The buffer containing the data to write.
+     * @param byteCount The number of bytes to write.
+     * @throws IOException If an I/O error occurs during the write operation.
+     */
+    @Override
+    public void write(Buffer source, long byteCount) throws IOException {
+        delegate.write(source, byteCount);
+    }
+
+    /**
+     * Returns the delegate sink.
+     *
+     * @return The delegate sink.
+     */
+    public Sink delegate() {
+        return delegate;
     }
 
 }

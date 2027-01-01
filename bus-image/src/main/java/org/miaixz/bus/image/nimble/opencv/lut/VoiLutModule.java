@@ -37,7 +37,7 @@ import org.miaixz.bus.image.nimble.opencv.LookupTableCV;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the VoiLutModule type.
+ * DICOM VOI transformation choices, including window/level pairs, explanatory text, LUT sequences and function names.
  *
  * @author Kimi Liu
  */
@@ -91,6 +91,60 @@ public class VoiLutModule {
     }
 
     /**
+     * Gets the lut.
+     *
+     * @return the lut.
+     */
+    public List<LookupTableCV> getLut() {
+        return lut;
+    }
+
+    /**
+     * Gets the lut explanation.
+     *
+     * @return the lut explanation.
+     */
+    public List<String> getLutExplanation() {
+        return lutExplanation;
+    }
+
+    /**
+     * Gets the voi lut function.
+     *
+     * @return the voi lut function.
+     */
+    public Optional<String> getVoiLutFunction() {
+        return Optional.ofNullable(voiLutFunction);
+    }
+
+    /**
+     * Gets the window center.
+     *
+     * @return the window center.
+     */
+    public List<Double> getWindowCenter() {
+        return windowCenter;
+    }
+
+    /**
+     * Gets the window center width explanation.
+     *
+     * @return the window center width explanation.
+     */
+    public List<String> getWindowCenterWidthExplanation() {
+        return windowCenterWidthExplanation;
+    }
+
+    /**
+     * Gets the window width.
+     *
+     * @return the window width.
+     */
+    public List<Double> getWindowWidth() {
+        return windowWidth;
+    }
+
+    /**
      * Executes the init operation.
      *
      * @param dcm the dcm.
@@ -138,60 +192,6 @@ public class VoiLutModule {
                     windowCenter.size(),
                     windowWidth.size());
         }
-    }
-
-    /**
-     * Gets the window center.
-     *
-     * @return the window center.
-     */
-    public List<Double> getWindowCenter() {
-        return windowCenter;
-    }
-
-    /**
-     * Gets the window width.
-     *
-     * @return the window width.
-     */
-    public List<Double> getWindowWidth() {
-        return windowWidth;
-    }
-
-    /**
-     * Gets the lut explanation.
-     *
-     * @return the lut explanation.
-     */
-    public List<String> getLutExplanation() {
-        return lutExplanation;
-    }
-
-    /**
-     * Gets the lut.
-     *
-     * @return the lut.
-     */
-    public List<LookupTableCV> getLut() {
-        return lut;
-    }
-
-    /**
-     * Gets the window center width explanation.
-     *
-     * @return the window center width explanation.
-     */
-    public List<String> getWindowCenterWidthExplanation() {
-        return windowCenterWidthExplanation;
-    }
-
-    /**
-     * Gets the voi lut function.
-     *
-     * @return the voi lut function.
-     */
-    public Optional<String> getVoiLutFunction() {
-        return Optional.ofNullable(voiLutFunction);
     }
 
 }

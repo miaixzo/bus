@@ -98,13 +98,97 @@ public class RowKeyTable<R, C, V> extends AbstractTable<R, C, V> {
     }
 
     /**
-     * Returns the shared row-indexed backing map. Direct modifications are visible to this table.
-     *
-     * @return the shared map from row keys to column maps
+     * Removes every row mapping from the shared backing map.
      */
     @Override
-    public Map<R, Map<C, V>> rowMap() {
-        return raw;
+    public void clear() {
+        this.raw.clear();
+    }
+
+    /**
+     * Collects the column keys from every current row into a new list. Keys occurring in multiple rows appear more than
+     * once; ordering follows the backing row and column maps.
+     *
+     * @return a snapshot list of column-key occurrences
+     */
+    @Override
+    public List<C> columnKeys() {
+        final Collection<Map<C, V>> values = this.raw.values();
+        final List<C> result = new ArrayList<>(values.size() * 16);
+        for (final Map<C, V> map : values) {
+            result.addAll(map.keySet());
+        }
+        return result;
+    }
+
+    /**
+     * Returns a lazily cached view of distinct column keys, discovered by scanning the current rows. The view's
+     * iterator does not support removal.
+     *
+     * @return the distinct column-key view
+     */
+    @Override
+    public Set<C> columnKeySet() {
+        Set<C> result = columnKeySet;
+        return (result == null) ? columnKeySet = new ColumnKeySet() : result;
+    }
+
+    /**
+     * Returns a lazily cached view that discovers column keys from the current row maps. Its values are individual
+     * column views; their entries can update existing row maps, but the outer view does not support general insertion.
+     *
+     * @return a column-indexed view over the shared rows
+     */
+    @Override
+    public Map<C, Map<R, V>> columnMap() {
+        Map<C, Map<R, V>> result = columnMap;
+        return (result == null) ? columnMap = new ColumnMap() : result;
+    }
+
+    /**
+     * Tests whether any non-null row map contains the specified column key. A null column key is reported absent.
+     *
+     * @param columnKey the column key to search for
+     * @return whether any row map contains the non-null key
+     */
+    @Override
+    public boolean containsColumn(final C columnKey) {
+        if (columnKey == null) {
+            return false;
+        }
+        for (final Map<C, V> map : raw.values()) {
+            if (null != map && map.containsKey(columnKey)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Creates a view of one column, mapping row keys to values at that column. Entry value replacements write through
+     * to their existing row maps; general insertion and iterator removal are not provided by this view.
+     *
+     * @param columnKey the column represented by the view
+     * @return a new column view over the shared table data
+     */
+    @Override
+    public Map<R, V> getColumn(final C columnKey) {
+        return new Column(columnKey);
+    }
+
+    /**
+     * Tests whether all row maps contain no cells, ignoring any empty outer row mappings.
+     *
+     * @return whether no row contains a cell
+     */
+    @Override
+    public boolean isEmpty() {
+        for (final Map<C, V> row : raw.values()) {
+            if (!row.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -141,103 +225,17 @@ public class RowKeyTable<R, C, V> extends AbstractTable<R, C, V> {
     }
 
     /**
-     * Tests whether all row maps contain no cells, ignoring any empty outer row mappings.
+     * Returns the shared row-indexed backing map. Direct modifications are visible to this table.
      *
-     * @return whether no row contains a cell
+     * @return the shared map from row keys to column maps
      */
     @Override
-    public boolean isEmpty() {
-        for (final Map<C, V> row : raw.values()) {
-            if (!row.isEmpty()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Removes every row mapping from the shared backing map.
-     */
-    @Override
-    public void clear() {
-        this.raw.clear();
-    }
-
-    /**
-     * Tests whether any non-null row map contains the specified column key. A null column key is reported absent.
-     *
-     * @param columnKey the column key to search for
-     * @return whether any row map contains the non-null key
-     */
-    @Override
-    public boolean containsColumn(final C columnKey) {
-        if (columnKey == null) {
-            return false;
-        }
-        for (final Map<C, V> map : raw.values()) {
-            if (null != map && map.containsKey(columnKey)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Returns a lazily cached view that discovers column keys from the current row maps. Its values are individual
-     * column views; their entries can update existing row maps, but the outer view does not support general insertion.
-     *
-     * @return a column-indexed view over the shared rows
-     */
-    @Override
-    public Map<C, Map<R, V>> columnMap() {
-        Map<C, Map<R, V>> result = columnMap;
-        return (result == null) ? columnMap = new ColumnMap() : result;
-    }
-
-    /**
-     * Returns a lazily cached view of distinct column keys, discovered by scanning the current rows. The view's
-     * iterator does not support removal.
-     *
-     * @return the distinct column-key view
-     */
-    @Override
-    public Set<C> columnKeySet() {
-        Set<C> result = columnKeySet;
-        return (result == null) ? columnKeySet = new ColumnKeySet() : result;
-    }
-
-    /**
-     * Collects the column keys from every current row into a new list. Keys occurring in multiple rows appear more than
-     * once; ordering follows the backing row and column maps.
-     *
-     * @return a snapshot list of column-key occurrences
-     */
-    @Override
-    public List<C> columnKeys() {
-        final Collection<Map<C, V>> values = this.raw.values();
-        final List<C> result = new ArrayList<>(values.size() * 16);
-        for (final Map<C, V> map : values) {
-            result.addAll(map.keySet());
-        }
-        return result;
-    }
-
-    /**
-     * Creates a view of one column, mapping row keys to values at that column. Entry value replacements write through
-     * to their existing row maps; general insertion and iterator removal are not provided by this view.
-     *
-     * @param columnKey the column represented by the view
-     * @return a new column view over the shared table data
-     */
-    @Override
-    public Map<R, V> getColumn(final C columnKey) {
-        return new Column(columnKey);
+    public Map<R, Map<C, V>> rowMap() {
+        return raw;
     }
 
     /**
      * A view of the table as a map from column keys to maps of row keys to values.
-     *
-     * @author Kimi Liu
      */
     private class ColumnMap extends AbstractMap<C, Map<R, V>> {
 
@@ -255,8 +253,6 @@ public class RowKeyTable<R, C, V> extends AbstractTable<R, C, V> {
 
     /**
      * The entry set for the {@link ColumnMap} view.
-     *
-     * @author Kimi Liu
      */
     private class ColumnMapEntrySet extends AbstractSet<Map.Entry<C, Map<R, V>>> {
 
@@ -284,8 +280,6 @@ public class RowKeyTable<R, C, V> extends AbstractTable<R, C, V> {
 
     /**
      * A view of the set of unique column keys.
-     *
-     * @author Kimi Liu
      */
     private class ColumnKeySet extends AbstractSet<C> {
 
@@ -313,8 +307,6 @@ public class RowKeyTable<R, C, V> extends AbstractTable<R, C, V> {
 
     /**
      * An iterator that traverses all unique column keys in the table.
-     *
-     * @author Kimi Liu
      */
     private class ColumnKeyIterator extends ComputeIterator<C> {
 
@@ -359,8 +351,6 @@ public class RowKeyTable<R, C, V> extends AbstractTable<R, C, V> {
 
     /**
      * A view of a single column as a map from row keys to values.
-     *
-     * @author Kimi Liu
      */
     private class Column extends AbstractMap<R, V> {
 
@@ -391,8 +381,6 @@ public class RowKeyTable<R, C, V> extends AbstractTable<R, C, V> {
 
         /**
          * A view of the entry set for a single column.
-         *
-         * @author Kimi Liu
          */
         private class EntrySet extends AbstractSet<Map.Entry<R, V>> {
 
@@ -426,8 +414,6 @@ public class RowKeyTable<R, C, V> extends AbstractTable<R, C, V> {
 
         /**
          * An iterator that traverses all entries in a single column.
-         *
-         * @author Kimi Liu
          */
         private class EntrySetIterator extends ComputeIterator<Entry<R, V>> {
 

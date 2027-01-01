@@ -23,6 +23,11 @@ import org.miaixz.bus.core.lang.Symbol;
 
 /**
  * Runtime exception raised when a native OpenCV operation reports an error.
+ * <p>
+ * JNI exception handlers use this unchecked exception to report native OpenCV failures. Its message contains the native
+ * diagnostic; constructing the exception itself does not require a loaded native library.
+ *
+ * @author Kimi Liu
  */
 public class CvException extends RuntimeException {
 

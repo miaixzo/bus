@@ -38,13 +38,13 @@ public class InternKit {
     }
 
     /**
-     * Creates an interner implemented with `WeakHashMap`.
+     * Creates a string interner.
      *
-     * @param <T> The type of the object to intern.
+     * @param isWeak If `true`, creates an interner implemented with `WeakHashMap`.
      * @return A new {@link Intern} instance.
      */
-    public static <T> Intern<T> ofWeak() {
-        return new WeakIntern<>();
+    public static Intern<String> of(final boolean isWeak) {
+        return isWeak ? ofWeak() : ofString();
     }
 
     /**
@@ -58,13 +58,13 @@ public class InternKit {
     }
 
     /**
-     * Creates a string interner.
+     * Creates an interner implemented with `WeakHashMap`.
      *
-     * @param isWeak If `true`, creates an interner implemented with `WeakHashMap`.
+     * @param <T> The type of the object to intern.
      * @return A new {@link Intern} instance.
      */
-    public static Intern<String> of(final boolean isWeak) {
-        return isWeak ? ofWeak() : ofString();
+    public static <T> Intern<T> ofWeak() {
+        return new WeakIntern<>();
     }
 
 }

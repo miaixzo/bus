@@ -55,8 +55,6 @@ public interface ClassMapper<T> {
 
     /**
      * Caches entity class types.
-     *
-     * @author Kimi Liu
      */
     class CachingEntityClass {
 

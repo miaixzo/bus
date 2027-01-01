@@ -62,16 +62,6 @@ public class StackTraceCaller implements Caller, Serializable {
     }
 
     /**
-     * Retrieves the caller of the immediate caller from the current thread's stack trace.
-     *
-     * @return The {@link Class} object representing the caller's caller, or {@code null} if not found.
-     */
-    @Override
-    public Class<?> getCallers() {
-        return getDeclaringClass(4);
-    }
-
-    /**
      * Retrieves the calling class at a specific depth in the call stack. The depth is relative to the public
      * {@link CallerKit} entry point.
      *
@@ -92,6 +82,16 @@ public class StackTraceCaller implements Caller, Serializable {
     @Override
     public Class<?> getCaller(final int depth) {
         return getDeclaringClass(2L + depth);
+    }
+
+    /**
+     * Retrieves the caller of the immediate caller from the current thread's stack trace.
+     *
+     * @return The {@link Class} object representing the caller's caller, or {@code null} if not found.
+     */
+    @Override
+    public Class<?> getCallers() {
+        return getDeclaringClass(4);
     }
 
     /**

@@ -24,20 +24,19 @@ import java.io.IOException;
 import org.miaixz.bus.image.galaxy.data.Attributes;
 
 /**
- * Defines the DimseRSP contract.
+ * An iterator over DIMSE response commands and optional datasets, with support for cancellation.
  *
  * @author Kimi Liu
  */
 public interface DimseRSP {
 
     /**
-     * Returns the related value.
+     * Provides DICOM processing details.
      *
-     * @return true if the condition is met; otherwise false.
-     * @throws IOException          if the operation cannot be completed.
-     * @throws InterruptedException if the operation cannot be completed.
+     * @param association the association.
+     * @throws IOException if the operation cannot be completed.
      */
-    boolean next() throws IOException, InterruptedException;
+    void cancel(Association association) throws IOException;
 
     /**
      * Gets the related value.
@@ -54,11 +53,12 @@ public interface DimseRSP {
     Attributes getDataset();
 
     /**
-     * Provides DICOM processing details.
+     * Returns the related value.
      *
-     * @param association the association.
-     * @throws IOException if the operation cannot be completed.
+     * @return true if the condition is met; otherwise false.
+     * @throws IOException          if the operation cannot be completed.
+     * @throws InterruptedException if the operation cannot be completed.
      */
-    void cancel(Association association) throws IOException;
+    boolean next() throws IOException, InterruptedException;
 
 }

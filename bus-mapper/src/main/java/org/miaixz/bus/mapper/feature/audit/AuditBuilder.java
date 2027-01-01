@@ -68,41 +68,6 @@ public class AuditBuilder {
     }
 
     /**
-     * Start an audit record without bound SQL details.
-     *
-     * @param mappedStatement Mapper statement
-     * @param parameter       Parameters
-     * @return created audit record
-     */
-    public AuditRecord before(MappedStatement mappedStatement, Object parameter) {
-        AuditRecord record = AuditRecord.of().sqlId(mappedStatement.getId())
-                .sqlType(mappedStatement.getSqlCommandType().name())
-                .parameter(config.isLogParameters() ? parameter : null).context(new HashMap<>(AuditContext.get()))
-                .start();
-
-        AuditContext.setRecord(record);
-        return record;
-    }
-
-    /**
-     * Start audit record (SELECT).
-     *
-     * @param mappedStatement Mapper statement
-     * @param parameter       Parameters
-     * @param boundSql        Bound SQL
-     * @return created audit record
-     */
-    public AuditRecord before(MappedStatement mappedStatement, Object parameter, BoundSql boundSql) {
-        AuditRecord record = AuditRecord.of().sqlId(mappedStatement.getId())
-                .sqlType(mappedStatement.getSqlCommandType().name()).sql(boundSql.getSql())
-                .parameter(config.isLogParameters() ? parameter : null).context(new HashMap<>(AuditContext.get()))
-                .start();
-
-        AuditContext.setRecord(record);
-        return record;
-    }
-
-    /**
      * End audit record.
      *
      * @param result    Execution result
@@ -135,6 +100,41 @@ public class AuditBuilder {
             // Clean up context
             AuditContext.removeRecord();
         }
+    }
+
+    /**
+     * Start an audit record without bound SQL details.
+     *
+     * @param mappedStatement Mapper statement
+     * @param parameter       Parameters
+     * @return created audit record
+     */
+    public AuditRecord before(MappedStatement mappedStatement, Object parameter) {
+        AuditRecord record = AuditRecord.of().sqlId(mappedStatement.getId())
+                .sqlType(mappedStatement.getSqlCommandType().name())
+                .parameter(config.isLogParameters() ? parameter : null).context(new HashMap<>(AuditContext.get()))
+                .start();
+
+        AuditContext.setRecord(record);
+        return record;
+    }
+
+    /**
+     * Start audit record (SELECT).
+     *
+     * @param mappedStatement Mapper statement
+     * @param parameter       Parameters
+     * @param boundSql        Bound SQL
+     * @return created audit record
+     */
+    public AuditRecord before(MappedStatement mappedStatement, Object parameter, BoundSql boundSql) {
+        AuditRecord record = AuditRecord.of().sqlId(mappedStatement.getId())
+                .sqlType(mappedStatement.getSqlCommandType().name()).sql(boundSql.getSql())
+                .parameter(config.isLogParameters() ? parameter : null).context(new HashMap<>(AuditContext.get()))
+                .start();
+
+        AuditContext.setRecord(record);
+        return record;
     }
 
     /**
@@ -198,22 +198,6 @@ public class AuditBuilder {
     }
 
     /**
-     * Record execution result.
-     *
-     * @param record Audit record
-     * @param result Execution result
-     */
-    private void recordResult(AuditRecord record, Object result) {
-        if (result instanceof Integer) {
-            // UPDATE, INSERT, DELETE return affected rows
-            record.affectedRows((Integer) result);
-        } else if (result instanceof Collection<?>) {
-            // SELECT returns result collections, including Page which extends ArrayList.
-            record.resultCount(((Collection<?>) result).size());
-        }
-    }
-
-    /**
      * Output audit log.
      *
      * @param record Audit record
@@ -243,6 +227,22 @@ public class AuditBuilder {
         // Console print
         if (config.isPrintConsole()) {
             System.out.println(record);
+        }
+    }
+
+    /**
+     * Record execution result.
+     *
+     * @param record Audit record
+     * @param result Execution result
+     */
+    private void recordResult(AuditRecord record, Object result) {
+        if (result instanceof Integer) {
+            // UPDATE, INSERT, DELETE return affected rows
+            record.affectedRows((Integer) result);
+        } else if (result instanceof Collection<?>) {
+            // SELECT returns result collections, including Page which extends ArrayList.
+            record.resultCount(((Collection<?>) result).size());
         }
     }
 

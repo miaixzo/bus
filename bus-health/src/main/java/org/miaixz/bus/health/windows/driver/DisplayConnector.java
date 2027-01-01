@@ -77,6 +77,19 @@ public final class DisplayConnector {
     }
 
     /**
+     * Normalizes a monitor device interface path for case-insensitive matching.
+     *
+     * @param devicePath the device interface path
+     * @return the lower-case path, or {@link Normal#UNKNOWN} if the input is blank
+     */
+    public static String normalizePath(String devicePath) {
+        if (StringKit.isBlank(devicePath)) {
+            return Normal.UNKNOWN;
+        }
+        return StringKit.toLowerCase(devicePath);
+    }
+
+    /**
      * Reads an active path's current mode from the buffers filled by {@code QueryDisplayConfig}. Windows desktop
      * coordinates use physical pixels, so the logical and native pixel sizes are equal.
      *
@@ -107,6 +120,20 @@ public final class DisplayConnector {
     }
 
     /**
+     * Converts an unsigned Windows rational refresh rate to hertz.
+     *
+     * @param numerator   the unsigned numerator
+     * @param denominator the unsigned denominator
+     * @return the refresh rate, or 0 when the denominator is zero
+     */
+    private static double refreshRate(int numerator, int denominator) {
+        if (denominator == Normal._0) {
+            return Normal._0;
+        }
+        return (double) Integer.toUnsignedLong(numerator) / Integer.toUnsignedLong(denominator);
+    }
+
+    /**
      * Converts a Windows display rotation value to clockwise degrees.
      *
      * @param rotation the Windows rotation value
@@ -126,20 +153,6 @@ public final class DisplayConnector {
             default:
                 return Normal._0;
         }
-    }
-
-    /**
-     * Converts an unsigned Windows rational refresh rate to hertz.
-     *
-     * @param numerator   the unsigned numerator
-     * @param denominator the unsigned denominator
-     * @return the refresh rate, or 0 when the denominator is zero
-     */
-    private static double refreshRate(int numerator, int denominator) {
-        if (denominator == Normal._0) {
-            return Normal._0;
-        }
-        return (double) Integer.toUnsignedLong(numerator) / Integer.toUnsignedLong(denominator);
     }
 
     /**
@@ -199,19 +212,6 @@ public final class DisplayConnector {
     }
 
     /**
-     * Normalizes a monitor device interface path for case-insensitive matching.
-     *
-     * @param devicePath the device interface path
-     * @return the lower-case path, or {@link Normal#UNKNOWN} if the input is blank
-     */
-    public static String normalizePath(String devicePath) {
-        if (StringKit.isBlank(devicePath)) {
-            return Normal.UNKNOWN;
-        }
-        return StringKit.toLowerCase(devicePath);
-    }
-
-    /**
      * Describes a physical connector and the mode currently driven through it.
      */
     @Immutable
@@ -246,6 +246,15 @@ public final class DisplayConnector {
         }
 
         /**
+         * Gets the current mode.
+         *
+         * @return the current mode, or an empty optional
+         */
+        public Optional<DisplayMode> getMode() {
+            return Optional.ofNullable(this.mode);
+        }
+
+        /**
          * Gets the connector name.
          *
          * @return the connector name
@@ -261,15 +270,6 @@ public final class DisplayConnector {
          */
         public boolean isBuiltIn() {
             return this.builtIn;
-        }
-
-        /**
-         * Gets the current mode.
-         *
-         * @return the current mode, or an empty optional
-         */
-        public Optional<DisplayMode> getMode() {
-            return Optional.ofNullable(this.mode);
         }
 
     }

@@ -52,26 +52,6 @@ public record ExtendedRequest(String requestName, Optional<byte[]> requestValue)
     }
 
     /**
-     * Clones optional extended-operation bytes.
-     *
-     * @param source source optional value
-     * @return independent optional value
-     */
-    private static Optional<byte[]> copy(final Optional<byte[]> source) {
-        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
-    }
-
-    /**
-     * Returns a separately owned optional extended-operation value.
-     *
-     * @return empty option or newly allocated value octets
-     */
-    @Override
-    public Optional<byte[]> requestValue() {
-        return copy(requestValue);
-    }
-
-    /**
      * Compares extended requests using request-value content.
      *
      * @param other candidate object
@@ -101,6 +81,16 @@ public record ExtendedRequest(String requestName, Optional<byte[]> requestValue)
     }
 
     /**
+     * Returns a separately owned optional extended-operation value.
+     *
+     * @return empty option or newly allocated value octets
+     */
+    @Override
+    public Optional<byte[]> requestValue() {
+        return copy(requestValue);
+    }
+
+    /**
      * Returns a structural description without exposing the request value.
      *
      * @return request OID and value-presence description
@@ -109,6 +99,16 @@ public record ExtendedRequest(String requestName, Optional<byte[]> requestValue)
     public String toString() {
         return "ExtendedRequest[requestName=" + requestName + ", requestValuePresent=" + !requestValue.isEmpty()
                 + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Clones optional extended-operation bytes.
+     *
+     * @param source source optional value
+     * @return independent optional value
+     */
+    private static Optional<byte[]> copy(final Optional<byte[]> source) {
+        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
     }
 
 }

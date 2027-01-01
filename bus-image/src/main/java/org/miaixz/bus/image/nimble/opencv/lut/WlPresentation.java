@@ -30,17 +30,17 @@ package org.miaixz.bus.image.nimble.opencv.lut;
 public interface WlPresentation {
 
     /**
-     * Determines whether pixel padding should be applied during image processing.
-     *
-     * @return {@code true} if pixel padding is enabled, {@code false} otherwise
-     */
-    boolean isPixelPadding();
-
-    /**
      * Retrieves the presentation state lookup table configuration.
      *
      * @return the presentation state LUT, or {@code null} if not available
      */
     PresentationStateLut getPresentationState();
+
+    /**
+     * Determines whether pixel padding should be applied during image processing.
+     *
+     * @return {@code true} if pixel padding is enabled, {@code false} otherwise
+     */
+    boolean isPixelPadding();
 
 }

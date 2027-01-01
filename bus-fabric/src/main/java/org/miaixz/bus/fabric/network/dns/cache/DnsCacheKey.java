@@ -87,6 +87,33 @@ public class DnsCacheKey {
     }
 
     /**
+     * Returns ECS scope partition.
+     *
+     * @return ECS scope partition
+     */
+    public String ecsScope() {
+        return ecsScope;
+    }
+
+    /**
+     * Returns whether another object has the same cache key fields.
+     *
+     * @param other object being compared
+     * @return true when all key fields match
+     */
+    @Override
+    public boolean equals(final Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof DnsCacheKey key)) {
+            return false;
+        }
+        return typeCode == key.typeCode && recordClass == key.recordClass && stream == key.stream
+                && name.equals(key.name) && viewName.equals(key.viewName) && ecsScope.equals(key.ecsScope);
+    }
+
+    /**
      * Creates a cache key from a decoded query.
      *
      * @param query    decoded query
@@ -101,6 +128,61 @@ public class DnsCacheKey {
         final DnsQuestion question = query.question();
         return new DnsCacheKey(question.name(), question.typeCode(), question.recordClass(), stream, viewName,
                 query.clientSubnet());
+    }
+
+    /**
+     * Returns stable hash code.
+     *
+     * @return hash code based on key fields
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(name, typeCode, recordClass, stream, viewName, ecsScope);
+    }
+
+    /**
+     * Returns lowercase fully-qualified query name.
+     *
+     * @return query name
+     */
+    public String name() {
+        return name;
+    }
+
+    /**
+     * Returns numeric query class code.
+     *
+     * @return query class code
+     */
+    public int recordClass() {
+        return recordClass;
+    }
+
+    /**
+     * Returns whether the response is stream-safe.
+     *
+     * @return true for TCP-style full responses
+     */
+    public boolean stream() {
+        return stream;
+    }
+
+    /**
+     * Returns numeric query type code.
+     *
+     * @return query type code
+     */
+    public int typeCode() {
+        return typeCode;
+    }
+
+    /**
+     * Returns selected DNS view name.
+     *
+     * @return view name
+     */
+    public String viewName() {
+        return viewName;
     }
 
     /**
@@ -142,88 +224,6 @@ public class DnsCacheKey {
             }
         }
         return copy;
-    }
-
-    /**
-     * Returns lowercase fully-qualified query name.
-     *
-     * @return query name
-     */
-    public String name() {
-        return name;
-    }
-
-    /**
-     * Returns numeric query type code.
-     *
-     * @return query type code
-     */
-    public int typeCode() {
-        return typeCode;
-    }
-
-    /**
-     * Returns numeric query class code.
-     *
-     * @return query class code
-     */
-    public int recordClass() {
-        return recordClass;
-    }
-
-    /**
-     * Returns whether the response is stream-safe.
-     *
-     * @return true for TCP-style full responses
-     */
-    public boolean stream() {
-        return stream;
-    }
-
-    /**
-     * Returns selected DNS view name.
-     *
-     * @return view name
-     */
-    public String viewName() {
-        return viewName;
-    }
-
-    /**
-     * Returns ECS scope partition.
-     *
-     * @return ECS scope partition
-     */
-    public String ecsScope() {
-        return ecsScope;
-    }
-
-    /**
-     * Returns whether another object has the same cache key fields.
-     *
-     * @param other object being compared
-     * @return true when all key fields match
-     */
-    @Override
-    public boolean equals(final Object other) {
-        if (this == other) {
-            return true;
-        }
-        if (!(other instanceof DnsCacheKey key)) {
-            return false;
-        }
-        return typeCode == key.typeCode && recordClass == key.recordClass && stream == key.stream
-                && name.equals(key.name) && viewName.equals(key.viewName) && ecsScope.equals(key.ecsScope);
-    }
-
-    /**
-     * Returns stable hash code.
-     *
-     * @return hash code based on key fields
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(name, typeCode, recordClass, stream, viewName, ecsScope);
     }
 
 }

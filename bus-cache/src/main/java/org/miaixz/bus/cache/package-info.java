@@ -33,7 +33,7 @@
  * </ul>
  *
  * <p>
- * Sub-packages contain supporting elements like annotations, readers, and other utilities.
+ * Sub-packages define cache annotations and read Redis persistence files.
  *
  * @author Kimi Liu
  */

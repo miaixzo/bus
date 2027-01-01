@@ -84,6 +84,16 @@ public final class GrayRuleMatcher {
     }
 
     /**
+     * Uses the existing IPv4 tool after strict input validation.
+     *
+     * @param host address
+     * @return numeric address or -1
+     */
+    private long address(String host) {
+        return host != null && PatternKit.isMatch(Pattern.IPV4_PATTERN, host) ? IPv4.ipv4ToLong(host) : -1;
+    }
+
+    /**
      * Tests an instance address in the validated range.
      *
      * @param range selector
@@ -94,16 +104,6 @@ public final class GrayRuleMatcher {
         String[] parts = range.split(Symbol.MINUS, -1);
         long value = address(host);
         return value >= 0 && value >= address(parts[0].trim()) && value <= address(parts[1].trim());
-    }
-
-    /**
-     * Uses the existing IPv4 tool after strict input validation.
-     *
-     * @param host address
-     * @return numeric address or -1
-     */
-    private long address(String host) {
-        return host != null && PatternKit.isMatch(Pattern.IPV4_PATTERN, host) ? IPv4.ipv4ToLong(host) : -1;
     }
 
 }

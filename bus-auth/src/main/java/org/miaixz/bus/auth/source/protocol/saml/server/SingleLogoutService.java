@@ -95,48 +95,6 @@ public class SingleLogoutService {
     }
 
     /**
-     * Extracts and validates the registered service-provider SingleLogoutService URL.
-     *
-     * @param client registered service provider
-     * @return trusted HTTPS URL or {@code null} when missing or invalid
-     */
-    private static String logoutDestination(final ConsumerMetadata client) {
-        final JsonValue value = client.metadata().values().get(Saml.Parameters.SINGLE_LOGOUT_SERVICE_URL);
-        if (!(value instanceof JsonValue.StringValue string)) {
-            return null;
-        }
-        try {
-            final URI uri = new URI(string.value());
-            return Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
-                    && uri.getRawFragment() == null ? string.value() : null;
-        } catch (URISyntaxException exception) {
-            return null;
-        }
-    }
-
-    /**
-     * Creates a non-sensitive framework failure.
-     *
-     * @param code        shared Bus error code
-     * @param description safe diagnostic description
-     * @return immutable failure value
-     */
-    private static Outcome.Failure failure(final Errors code, final String description) {
-        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
-    }
-
-    /**
-     * Creates a type-inferred completed stage.
-     *
-     * @param outcome completed outcome
-     * @param <T>     success value type
-     * @return completed asynchronous stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
      * Ends the exactly identified framework session and returns a standard LogoutResponse.
      *
      * @param request standard SAML Logout Request validated at the Redirect Binding boundary
@@ -175,41 +133,14 @@ public class SingleLogoutService {
     }
 
     /**
-     * Validates fields needed before trusting a registered response endpoint.
+     * Creates a type-inferred completed stage.
      *
-     * @param request standard Logout Request
-     * @param timeout operation timeout
-     * @return requester entityID or a closed validation failure
+     * @param outcome completed outcome
+     * @param <T>     success value type
+     * @return completed asynchronous stage
      */
-    private Outcome<String> requester(final LogoutRequest request, final Timeout timeout) {
-        final var endpoint = options.singleLogoutServiceEndpoint().getOrNull();
-        if (endpoint == null) {
-            return Outcome.rejected(failure(ErrorCode._404, "SAML Single Logout is not configured"));
-        }
-        if (timeout.expired()) {
-            return Outcome.failed(failure(ErrorCode._408, "SAML Logout Request has no remaining timeout"));
-        }
-        if (!endpoint.url().toString().equals(request.destination().getOrNull())) {
-            return Outcome.rejected(failure(ErrorCode._400, "SAML Logout Request Destination is invalid"));
-        }
-        final Issuer issuer = request.issuer().getOrNull();
-        if (issuer == null || request.sessionIndexes().size() != 1) {
-            return Outcome.rejected(
-                    failure(ErrorCode._400, "SAML Logout Request requires an Issuer and exactly one SessionIndex"));
-        }
-        final NameID issuerName = issuer.nameId();
-        final String format = issuerName.format().getOrNull();
-        if ((format != null && !Saml.NameIdFormats.ENTITY.equals(format)) || issuerName.nameQualifier().isPresent()
-                || issuerName.spNameQualifier().isPresent() || issuerName.spProvidedId().isPresent()) {
-            return Outcome.rejected(failure(ErrorCode._400, "SAML Logout Request Issuer is invalid"));
-        }
-        final Instant now = timeout.clock().now();
-        if (request.issueInstant().isBefore(now.minus(options.clockSkew()))
-                || request.issueInstant().isAfter(now.plus(options.clockSkew())) || (request.notOnOrAfter().isPresent()
-                        && !request.notOnOrAfter().getOrNull().plus(options.clockSkew()).isAfter(now))) {
-            return Outcome.rejected(failure(ErrorCode._400, "SAML Logout Request is outside its validity interval"));
-        }
-        return Outcome.succeeded(issuerName.value());
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
@@ -251,6 +182,75 @@ public class SingleLogoutService {
                     case Outcome.Failed<SessionCoordinator.End> failed -> Outcome.failed(failed.failure());
                     default -> throw new IllegalStateException("Unsupported Outcome implementation");
                 });
+    }
+
+    /**
+     * Creates a non-sensitive framework failure.
+     *
+     * @param code        shared Bus error code
+     * @param description safe diagnostic description
+     * @return immutable failure value
+     */
+    private static Outcome.Failure failure(final Errors code, final String description) {
+        return new Outcome.Failure(code, description, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Extracts and validates the registered service-provider SingleLogoutService URL.
+     *
+     * @param client registered service provider
+     * @return trusted HTTPS URL or {@code null} when missing or invalid
+     */
+    private static String logoutDestination(final ConsumerMetadata client) {
+        final JsonValue value = client.metadata().values().get(Saml.Parameters.SINGLE_LOGOUT_SERVICE_URL);
+        if (!(value instanceof JsonValue.StringValue string)) {
+            return null;
+        }
+        try {
+            final URI uri = new URI(string.value());
+            return Protocol.HTTPS.name.equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
+                    && uri.getRawFragment() == null ? string.value() : null;
+        } catch (URISyntaxException exception) {
+            return null;
+        }
+    }
+
+    /**
+     * Validates fields needed before trusting a registered response endpoint.
+     *
+     * @param request standard Logout Request
+     * @param timeout operation timeout
+     * @return requester entityID or a closed validation failure
+     */
+    private Outcome<String> requester(final LogoutRequest request, final Timeout timeout) {
+        final var endpoint = options.singleLogoutServiceEndpoint().getOrNull();
+        if (endpoint == null) {
+            return Outcome.rejected(failure(ErrorCode._404, "SAML Single Logout is not configured"));
+        }
+        if (timeout.expired()) {
+            return Outcome.failed(failure(ErrorCode._408, "SAML Logout Request has no remaining timeout"));
+        }
+        if (!endpoint.url().toString().equals(request.destination().getOrNull())) {
+            return Outcome.rejected(failure(ErrorCode._400, "SAML Logout Request Destination is invalid"));
+        }
+        final Issuer issuer = request.issuer().getOrNull();
+        if (issuer == null || request.sessionIndexes().size() != 1) {
+            return Outcome.rejected(
+                    failure(ErrorCode._400, "SAML Logout Request requires an Issuer and exactly one SessionIndex"));
+        }
+        final NameID issuerName = issuer.nameId();
+        final String format = issuerName.format().getOrNull();
+        if ((format != null && !Saml.NameIdFormats.ENTITY.equals(format)) || issuerName.nameQualifier().isPresent()
+                || issuerName.spNameQualifier().isPresent() || issuerName.spProvidedId().isPresent()) {
+            return Outcome.rejected(failure(ErrorCode._400, "SAML Logout Request Issuer is invalid"));
+        }
+        final Instant now = timeout.clock().now();
+        if (request.issueInstant().isBefore(now.minus(options.clockSkew()))
+                || request.issueInstant().isAfter(now.plus(options.clockSkew())) || (request.notOnOrAfter().isPresent()
+                        && !request.notOnOrAfter().getOrNull().plus(options.clockSkew()).isAfter(now))) {
+            return Outcome.rejected(failure(ErrorCode._400, "SAML Logout Request is outside its validity interval"));
+        }
+        return Outcome.succeeded(issuerName.value());
     }
 
     /**

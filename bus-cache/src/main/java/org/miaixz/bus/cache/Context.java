@@ -63,6 +63,51 @@ public class Context {
     }
 
     /**
+     * Gets the global cache switch status.
+     *
+     * @return The current status of the global cache switch (ON/OFF).
+     */
+    public EnumValue.Switch getCache() {
+        return cache;
+    }
+
+    /**
+     * Gets the map of cache implementations.
+     *
+     * @return A map where keys are cache names and values are {@link CacheX} instances.
+     */
+    public Map<String, CacheX> getCaches() {
+        return caches;
+    }
+
+    /**
+     * Gets the cache collector component.
+     *
+     * @return The {@link Collector} component, or {@code null} if not configured.
+     */
+    public Collector getCollector() {
+        return collector;
+    }
+
+    /**
+     * Gets the cache penetration prevention switch status.
+     *
+     * @return The current status of the penetration prevention switch (ON/OFF).
+     */
+    public EnumValue.Switch getPrevent() {
+        return prevent;
+    }
+
+    /**
+     * Checks if the cache penetration prevention feature is globally enabled.
+     *
+     * @return {@code true} if penetration prevention is on, otherwise {@code false}.
+     */
+    public boolean isPreventOn() {
+        return null != prevent && prevent == EnumValue.Switch.ON;
+    }
+
+    /**
      * Creates a new {@link Context} instance with default settings.
      * <p>
      * By default, caching is enabled ({@code Switch.ON}), and penetration prevention is disabled ({@code Switch.OFF}).
@@ -81,21 +126,12 @@ public class Context {
     }
 
     /**
-     * Checks if the cache penetration prevention feature is globally enabled.
+     * Sets the global cache switch status.
      *
-     * @return {@code true} if penetration prevention is on, otherwise {@code false}.
+     * @param cache The desired status for the global cache switch (ON/OFF).
      */
-    public boolean isPreventOn() {
-        return null != prevent && prevent == EnumValue.Switch.ON;
-    }
-
-    /**
-     * Gets the map of cache implementations.
-     *
-     * @return A map where keys are cache names and values are {@link CacheX} instances.
-     */
-    public Map<String, CacheX> getCaches() {
-        return caches;
+    public void setCache(EnumValue.Switch cache) {
+        this.cache = cache;
     }
 
     /**
@@ -108,48 +144,12 @@ public class Context {
     }
 
     /**
-     * Gets the cache collector component.
-     *
-     * @return The {@link Collector} component, or {@code null} if not configured.
-     */
-    public Collector getCollector() {
-        return collector;
-    }
-
-    /**
      * Sets the cache collector component.
      *
      * @param collector The {@link Collector} component to be used for tracking statistics.
      */
     public void setCollector(Collector collector) {
         this.collector = collector;
-    }
-
-    /**
-     * Gets the global cache switch status.
-     *
-     * @return The current status of the global cache switch (ON/OFF).
-     */
-    public EnumValue.Switch getCache() {
-        return cache;
-    }
-
-    /**
-     * Sets the global cache switch status.
-     *
-     * @param cache The desired status for the global cache switch (ON/OFF).
-     */
-    public void setCache(EnumValue.Switch cache) {
-        this.cache = cache;
-    }
-
-    /**
-     * Gets the cache penetration prevention switch status.
-     *
-     * @return The current status of the penetration prevention switch (ON/OFF).
-     */
-    public EnumValue.Switch getPrevent() {
-        return prevent;
     }
 
     /**

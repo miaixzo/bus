@@ -41,14 +41,17 @@ public final class ReleasePublisher {
      * Sole formal publication transaction.
      */
     private final PublicationStore publications;
+
     /**
      * Immutable workflow and intent authority.
      */
     private final RolloutStore rollouts;
+
     /**
      * Exact historical release reads for rollback verification.
      */
     private final ReleaseStore releases;
+
     /**
      * Exact historical snapshot reads for rollback verification.
      */

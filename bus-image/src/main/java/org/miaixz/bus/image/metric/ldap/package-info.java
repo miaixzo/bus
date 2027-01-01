@@ -20,8 +20,7 @@
 /**
  * Provides LDAP-related image metrics.
  * <p>
- * This package contains utilities for processing and analyzing images in the context of LDAP (Lightweight Directory
- * Access Protocol) operations, such as user photo management.
+ * Processes and analyzes images used in LDAP (Lightweight Directory Access Protocol), including user photos.
  *
  * @author Kimi Liu
  */

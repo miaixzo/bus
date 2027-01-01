@@ -54,7 +54,9 @@ import lombok.Getter;
  *
  * // Access pagination info
  * int pageNo = pageable.getPageNo(); // 1
+ *
  * int pageSize = pageable.getPageSize(); // 10
+ *
  * long offset = pageable.getOffset(); // 0
  *
  * // Check if unpaged
@@ -62,6 +64,7 @@ import lombok.Getter;
  *
  * // Get next/previous pageable
  * Pageable next = pageable.next(); // page 2, size 10
+ *
  * Pageable previous = pageable.previous(); // throws exception (no previous)
  * }</pre>
  *
@@ -75,13 +78,78 @@ public interface Pageable extends Serializable {
     int UNPAGED_SIZE = Integer.MAX_VALUE;
 
     /**
-     * Creates an unpaged pageable instance.
+     * Gets a pageable for the first page.
      *
-     * @return an unpaged pageable
+     * @return a pageable for the first page
      */
-    static Pageable unpaged() {
-        return PageRequest.unpaged();
+    Pageable first();
+
+    /**
+     * Gets the offset (the starting position) for this pageable.
+     *
+     * @return the offset (0-based)
+     */
+    default long getOffset() {
+        if (isUnpaged()) {
+            return 0;
+        }
+        return (long) (getPageNo() - 1) * (long) getPageSize();
     }
+
+    /**
+     * Gets the page number (1-based).
+     *
+     * @return the page number
+     */
+    int getPageNo();
+
+    /**
+     * Gets the page size.
+     *
+     * @return the page size
+     */
+    int getPageSize();
+
+    /**
+     * Gets the sorting information.
+     *
+     * @return the sorting information
+     */
+    Sort getSort();
+
+    /**
+     * Checks if the current page has a previous page.
+     *
+     * @return true if there is a previous page, false otherwise
+     */
+    default boolean hasPrevious() {
+        return getPageNo() > 1;
+    }
+
+    /**
+     * Checks if this pageable is paged.
+     *
+     * @return true if paged, false otherwise
+     */
+    default boolean isPaged() {
+        return !isUnpaged();
+    }
+
+    /**
+     * Checks if this pageable is unpaged (no pagination).
+     *
+     * @return true if unpaged, false otherwise
+     */
+    default boolean isUnpaged() {
+        return getPageSize() == UNPAGED_SIZE;
+    }
+
+    /**
+     * Gets a pageable for the next page.
+     *
+     * @return a pageable for the next page
+     */
+    Pageable next();
 
     /**
      * Creates a pageable request with the specified page number and size.
@@ -107,66 +175,6 @@ public interface Pageable extends Serializable {
     }
 
     /**
-     * Gets the page number (1-based).
-     *
-     * @return the page number
-     */
-    int getPageNo();
-
-    /**
-     * Gets the page size.
-     *
-     * @return the page size
-     */
-    int getPageSize();
-
-    /**
-     * Gets the sorting information.
-     *
-     * @return the sorting information
-     */
-    Sort getSort();
-
-    /**
-     * Gets the offset (the starting position) for this pageable.
-     *
-     * @return the offset (0-based)
-     */
-    default long getOffset() {
-        if (isUnpaged()) {
-            return 0;
-        }
-        return (long) (getPageNo() - 1) * (long) getPageSize();
-    }
-
-    /**
-     * Checks if this pageable is unpaged (no pagination).
-     *
-     * @return true if unpaged, false otherwise
-     */
-    default boolean isUnpaged() {
-        return getPageSize() == UNPAGED_SIZE;
-    }
-
-    /**
-     * Checks if this pageable is paged.
-     *
-     * @return true if paged, false otherwise
-     */
-    default boolean isPaged() {
-        return !isUnpaged();
-    }
-
-    /**
-     * Checks if the current page has a previous page.
-     *
-     * @return true if there is a previous page, false otherwise
-     */
-    default boolean hasPrevious() {
-        return getPageNo() > 1;
-    }
-
-    /**
      * Gets a pageable for the previous page.
      *
      * @return a pageable for the previous page
@@ -175,18 +183,13 @@ public interface Pageable extends Serializable {
     Pageable previous() throws IllegalStateException;
 
     /**
-     * Gets a pageable for the next page.
+     * Creates an unpaged pageable instance.
      *
-     * @return a pageable for the next page
+     * @return an unpaged pageable
      */
-    Pageable next();
-
-    /**
-     * Gets a pageable for the first page.
-     *
-     * @return a pageable for the first page
-     */
-    Pageable first();
+    static Pageable unpaged() {
+        return PageRequest.unpaged();
+    }
 
     /**
      * Gets a pageable with the specified page number.
@@ -198,8 +201,6 @@ public interface Pageable extends Serializable {
 
     /**
      * Implementation of Pageable interface.
-     *
-     * @author Kimi Liu
      */
     @Getter
     class PageRequest implements Pageable {
@@ -236,6 +237,102 @@ public interface Pageable extends Serializable {
         }
 
         /**
+         * Checks if this object is equal to another.
+         *
+         * @param obj the object to compare
+         * @return true if equal, false otherwise
+         */
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj)
+                return true;
+            if (!(obj instanceof PageRequest))
+                return false;
+
+            PageRequest that = (PageRequest) obj;
+
+            if (pageNo != that.pageNo)
+                return false;
+            if (pageSize != that.pageSize)
+                return false;
+            return sort.equals(that.sort);
+        }
+
+        /**
+         * Gets a pageable for the first page.
+         *
+         * @return a pageable for the first page
+         */
+        @Override
+        public PageRequest first() {
+            return withPage(1);
+        }
+
+        /**
+         * Gets the hash code for this object.
+         *
+         * @return the hash code
+         */
+        @Override
+        public int hashCode() {
+            int result = pageNo;
+            result = 31 * result + pageSize;
+            result = 31 * result + sort.hashCode();
+            return result;
+        }
+
+        /**
+         * Checks if this pageable is unpaged.
+         *
+         * @return true if unpaged, false otherwise
+         */
+        @Override
+        public boolean isUnpaged() {
+            return pageSize == UNPAGED_SIZE;
+        }
+
+        /**
+         * Gets a pageable for the next page.
+         *
+         * @return a pageable for the next page
+         */
+        @Override
+        public PageRequest next() {
+            return withPage(getPageNo() + 1);
+        }
+
+        /**
+         * Gets a pageable for the previous page.
+         *
+         * @return a pageable for the previous page
+         */
+        @Override
+        public PageRequest previous() {
+            return hasPrevious() ? withPage(getPageNo() - 1) : this;
+        }
+
+        /**
+         * Gets the string representation of this pageable.
+         *
+         * @return the string representation
+         */
+        @Override
+        public String toString() {
+            return String.format("Page request [number: %d, size %d, sort: %s]", pageNo, pageSize, sort);
+        }
+
+        /**
+         * Gets a pageable with the specified page number.
+         *
+         * @param pageNo the new page number
+         * @return a pageable with the new page number
+         */
+        @Override
+        public PageRequest withPage(int pageNo) {
+            return new PageRequest(pageNo, getPageSize(), getSort());
+        }
+
+        /**
          * Creates a page request with the specified page number and size.
          *
          * @param pageNo   the page number (1-based)
@@ -268,57 +365,6 @@ public interface Pageable extends Serializable {
         }
 
         /**
-         * Checks if this pageable is unpaged.
-         *
-         * @return true if unpaged, false otherwise
-         */
-        @Override
-        public boolean isUnpaged() {
-            return pageSize == UNPAGED_SIZE;
-        }
-
-        /**
-         * Gets a pageable for the previous page.
-         *
-         * @return a pageable for the previous page
-         */
-        @Override
-        public PageRequest previous() {
-            return hasPrevious() ? withPage(getPageNo() - 1) : this;
-        }
-
-        /**
-         * Gets a pageable for the next page.
-         *
-         * @return a pageable for the next page
-         */
-        @Override
-        public PageRequest next() {
-            return withPage(getPageNo() + 1);
-        }
-
-        /**
-         * Gets a pageable for the first page.
-         *
-         * @return a pageable for the first page
-         */
-        @Override
-        public PageRequest first() {
-            return withPage(1);
-        }
-
-        /**
-         * Gets a pageable with the specified page number.
-         *
-         * @param pageNo the new page number
-         * @return a pageable with the new page number
-         */
-        @Override
-        public PageRequest withPage(int pageNo) {
-            return new PageRequest(pageNo, getPageSize(), getSort());
-        }
-
-        /**
          * Creates a new PageRequest with the specified page size.
          *
          * @param pageSize the new page size
@@ -336,51 +382,6 @@ public interface Pageable extends Serializable {
          */
         public PageRequest withSort(Sort sort) {
             return new PageRequest(getPageNo(), getPageSize(), sort);
-        }
-
-        /**
-         * Checks if this object is equal to another.
-         *
-         * @param obj the object to compare
-         * @return true if equal, false otherwise
-         */
-        @Override
-        public boolean equals(Object obj) {
-            if (this == obj)
-                return true;
-            if (!(obj instanceof PageRequest))
-                return false;
-
-            PageRequest that = (PageRequest) obj;
-
-            if (pageNo != that.pageNo)
-                return false;
-            if (pageSize != that.pageSize)
-                return false;
-            return sort.equals(that.sort);
-        }
-
-        /**
-         * Gets the hash code for this object.
-         *
-         * @return the hash code
-         */
-        @Override
-        public int hashCode() {
-            int result = pageNo;
-            result = 31 * result + pageSize;
-            result = 31 * result + sort.hashCode();
-            return result;
-        }
-
-        /**
-         * Gets the string representation of this pageable.
-         *
-         * @return the string representation
-         */
-        @Override
-        public String toString() {
-            return String.format("Page request [number: %d, size %d, sort: %s]", pageNo, pageSize, sort);
         }
 
     }

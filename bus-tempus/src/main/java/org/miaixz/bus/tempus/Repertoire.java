@@ -79,130 +79,23 @@ public abstract class Repertoire implements Serializable {
     }
 
     /**
-     * Size of the task table, i.e., the number of added tasks.
+     * Returns a string representation of the task table, showing all tasks with their IDs, patterns, and task objects.
      *
-     * @return Size of the task table, i.e., the number of added tasks.
+     * @return a string representation of the task table.
      */
-    public int size() {
-        return this.table.size();
-    }
-
-    /**
-     * Whether the task table is empty.
-     *
-     * @return {@code true} if empty.
-     */
-    public boolean isEmpty() {
-        return size() < 1;
-    }
-
-    /**
-     * Gets all IDs, returns an immutable list, i.e., the list cannot be modified.
-     *
-     * @return List of IDs.
-     */
-    public List<String> getIds() {
-        final Lock readLock = lock.readLock();
-        readLock.lock();
-        try {
-            return this.table.getLefts();
-        } finally {
-            readLock.unlock();
+    @Override
+    public String toString() {
+        final int size = this.size();
+        final StringBuilder builder = StringKit.builder();
+        for (int i = 0; i < size; i++) {
+            builder.append(
+                    StringKit.format(
+                            "[{}] [{}] [{}]\n",
+                            this.table.getLeft(i),
+                            this.table.getMiddle(i),
+                            this.table.getRight(i)));
         }
-    }
-
-    /**
-     * Gets all scheduled tasks, returns an immutable list, i.e., the list cannot be modified.
-     *
-     * @return List of scheduled tasks.
-     */
-    public List<Crontab> getTasks() {
-        final Lock readLock = lock.readLock();
-        readLock.lock();
-        try {
-            return this.table.getRights();
-        } finally {
-            readLock.unlock();
-        }
-    }
-
-    /**
-     * Gets the {@link Crontab} at the specified position.
-     *
-     * @param index Position.
-     * @return {@link Crontab}.
-     */
-    public Crontab getTask(final int index) {
-        final Lock readLock = lock.readLock();
-        readLock.lock();
-        try {
-            return this.table.getRight(index);
-        } finally {
-            readLock.unlock();
-        }
-    }
-
-    /**
-     * Gets the {@link Crontab} with the specified ID.
-     *
-     * @param id ID.
-     * @return {@link Crontab}.
-     */
-    public Crontab getTask(final String id) {
-        final Lock readLock = lock.readLock();
-        readLock.lock();
-        try {
-            return table.getRightByLeft(id);
-        } finally {
-            readLock.unlock();
-        }
-    }
-
-    /**
-     * Gets all cron patterns, returns an immutable list, i.e., the list cannot be modified.
-     *
-     * @return List of cron patterns.
-     */
-    public List<CronPattern> getPatterns() {
-        final Lock readLock = lock.readLock();
-        readLock.lock();
-        try {
-            return this.table.getMiddles();
-        } finally {
-            readLock.unlock();
-        }
-    }
-
-    /**
-     * Gets the {@link CronPattern} with the specified ID.
-     *
-     * @param id ID.
-     * @return {@link CronPattern}.
-     */
-    public CronPattern getPattern(final String id) {
-        final Lock readLock = lock.readLock();
-        readLock.lock();
-        try {
-            return table.getMiddleByLeft(id);
-        } finally {
-            readLock.unlock();
-        }
-    }
-
-    /**
-     * Gets the {@link CronPattern} at the specified position.
-     *
-     * @param index Position.
-     * @return {@link CronPattern}.
-     */
-    public CronPattern getPattern(final int index) {
-        final Lock readLock = lock.readLock();
-        readLock.lock();
-        try {
-            return table.getMiddle(index);
-        } finally {
-            readLock.unlock();
-        }
+        return builder.toString();
     }
 
     /**
@@ -242,6 +135,133 @@ public abstract class Repertoire implements Serializable {
     }
 
     /**
+     * Matches tasks based on the given timestamp, and if a match is successful, executes the corresponding Task using
+     * the scheduler.
+     *
+     * @param scheduler Scheduler.
+     * @param millis    Timestamp.
+     */
+    public abstract void execute(final Scheduler scheduler, final long millis);
+
+    /**
+     * Gets all IDs, returns an immutable list, i.e., the list cannot be modified.
+     *
+     * @return List of IDs.
+     */
+    public List<String> getIds() {
+        final Lock readLock = lock.readLock();
+        readLock.lock();
+        try {
+            return this.table.getLefts();
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
+     * Gets the {@link CronPattern} with the specified ID.
+     *
+     * @param id ID.
+     * @return {@link CronPattern}.
+     */
+    public CronPattern getPattern(final String id) {
+        final Lock readLock = lock.readLock();
+        readLock.lock();
+        try {
+            return table.getMiddleByLeft(id);
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
+     * Gets the {@link CronPattern} at the specified position.
+     *
+     * @param index Position.
+     * @return {@link CronPattern}.
+     */
+    public CronPattern getPattern(final int index) {
+        final Lock readLock = lock.readLock();
+        readLock.lock();
+        try {
+            return table.getMiddle(index);
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
+     * Gets all cron patterns, returns an immutable list, i.e., the list cannot be modified.
+     *
+     * @return List of cron patterns.
+     */
+    public List<CronPattern> getPatterns() {
+        final Lock readLock = lock.readLock();
+        readLock.lock();
+        try {
+            return this.table.getMiddles();
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
+     * Gets the {@link Crontab} at the specified position.
+     *
+     * @param index Position.
+     * @return {@link Crontab}.
+     */
+    public Crontab getTask(final int index) {
+        final Lock readLock = lock.readLock();
+        readLock.lock();
+        try {
+            return this.table.getRight(index);
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
+     * Gets the {@link Crontab} with the specified ID.
+     *
+     * @param id ID.
+     * @return {@link Crontab}.
+     */
+    public Crontab getTask(final String id) {
+        final Lock readLock = lock.readLock();
+        readLock.lock();
+        try {
+            return table.getRightByLeft(id);
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
+     * Gets all scheduled tasks, returns an immutable list, i.e., the list cannot be modified.
+     *
+     * @return List of scheduled tasks.
+     */
+    public List<Crontab> getTasks() {
+        final Lock readLock = lock.readLock();
+        readLock.lock();
+        try {
+            return this.table.getRights();
+        } finally {
+            readLock.unlock();
+        }
+    }
+
+    /**
+     * Whether the task table is empty.
+     *
+     * @return {@code true} if empty.
+     */
+    public boolean isEmpty() {
+        return size() < 1;
+    }
+
+    /**
      * Removes a Task.
      *
      * @param id ID of the Task.
@@ -275,6 +295,15 @@ public abstract class Repertoire implements Serializable {
     }
 
     /**
+     * Size of the task table, i.e., the number of added tasks.
+     *
+     * @return Size of the task table, i.e., the number of added tasks.
+     */
+    public int size() {
+        return this.table.size();
+    }
+
+    /**
      * Updates the cron pattern of a specific Task
      *
      * @param id      ID of the Task
@@ -297,34 +326,5 @@ public abstract class Repertoire implements Serializable {
         }
         return false;
     }
-
-    /**
-     * Returns a string representation of the task table, showing all tasks with their IDs, patterns, and task objects.
-     *
-     * @return a string representation of the task table.
-     */
-    @Override
-    public String toString() {
-        final int size = this.size();
-        final StringBuilder builder = StringKit.builder();
-        for (int i = 0; i < size; i++) {
-            builder.append(
-                    StringKit.format(
-                            "[{}] [{}] [{}]\n",
-                            this.table.getLeft(i),
-                            this.table.getMiddle(i),
-                            this.table.getRight(i)));
-        }
-        return builder.toString();
-    }
-
-    /**
-     * Matches tasks based on the given timestamp, and if a match is successful, executes the corresponding Task using
-     * the scheduler.
-     *
-     * @param scheduler Scheduler.
-     * @param millis    Timestamp.
-     */
-    public abstract void execute(final Scheduler scheduler, final long millis);
 
 }

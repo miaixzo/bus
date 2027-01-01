@@ -165,29 +165,6 @@ public class DisplayInfoImpl implements DisplayInfo {
     }
 
     /**
-     * Sets the serial number while tolerating serial values that are display attributes rather than EDID
-     * round-trippable values.
-     *
-     * @param edid     the EDID byte array to modify
-     * @param serialNo the serial number to set
-     */
-    private static void setSerialNoSafe(byte[] edid, String serialNo) {
-        if (serialNo == null || serialNo.isEmpty()) {
-            return;
-        }
-        try {
-            Edid.setSerialNo(edid, serialNo);
-        } catch (IllegalArgumentException e) {
-            if (serialNo.length() == 8) {
-                long numeric = Parsing.hexStringToLong(serialNo, 0L);
-                if (numeric != 0L) {
-                    Edid.setSerialNo(edid, numeric);
-                }
-            }
-        }
-    }
-
-    /**
      * Returns the EDID bytes.
      *
      * @return a copy of the EDID bytes
@@ -199,25 +176,13 @@ public class DisplayInfoImpl implements DisplayInfo {
     }
 
     /**
-     * Returns the cached EDID, synthesizing it on first use.
+     * Returns the horizontal size in centimeters.
      *
-     * @return the cached EDID
-     */
-    private synchronized byte[] cachedEdid() {
-        if (this.edid == null) {
-            this.edid = synthesizeEdid();
-        }
-        return this.edid;
-    }
-
-    /**
-     * Returns whether the EDID is synthetic.
-     *
-     * @return {@code true} if synthetic, otherwise {@code false}
+     * @return the horizontal size in centimeters
      */
     @Override
-    public boolean isEdidSynthetic() {
-        return this.synthetic;
+    public int getHcm() {
+        return this.synthetic ? this.hcm : Edid.getHcm(this.edid);
     }
 
     /**
@@ -231,6 +196,26 @@ public class DisplayInfoImpl implements DisplayInfo {
     }
 
     /**
+     * Returns the model name.
+     *
+     * @return the model name
+     */
+    @Override
+    public String getModel() {
+        return this.synthetic ? this.model : Edid.getModel(this.edid);
+    }
+
+    /**
+     * Returns the preferred resolution.
+     *
+     * @return the preferred resolution
+     */
+    @Override
+    public String getPreferredResolution() {
+        return this.synthetic ? this.preferredResolution : Edid.getPreferredResolution(this.edid);
+    }
+
+    /**
      * Returns the product ID.
      *
      * @return the product ID
@@ -241,6 +226,16 @@ public class DisplayInfoImpl implements DisplayInfo {
     }
 
     /**
+     * Returns the product serial number descriptor text.
+     *
+     * @return the product serial number descriptor text
+     */
+    @Override
+    public String getProductSerialNumber() {
+        return this.synthetic ? this.productSerialNumber : Edid.getProductSerialNumber(this.edid);
+    }
+
+    /**
      * Returns the serial number.
      *
      * @return the serial number
@@ -248,6 +243,26 @@ public class DisplayInfoImpl implements DisplayInfo {
     @Override
     public String getSerialNo() {
         return this.synthetic ? this.serialNo : Edid.getSerialNo(this.edid);
+    }
+
+    /**
+     * Returns the vertical size in centimeters.
+     *
+     * @return the vertical size in centimeters
+     */
+    @Override
+    public int getVcm() {
+        return this.synthetic ? this.vcm : Edid.getVcm(this.edid);
+    }
+
+    /**
+     * Returns the EDID version.
+     *
+     * @return the EDID version
+     */
+    @Override
+    public String getVersion() {
+        return this.synthetic ? this.version : Edid.getVersion(this.edid);
     }
 
     /**
@@ -271,16 +286,6 @@ public class DisplayInfoImpl implements DisplayInfo {
     }
 
     /**
-     * Returns the EDID version.
-     *
-     * @return the EDID version
-     */
-    @Override
-    public String getVersion() {
-        return this.synthetic ? this.version : Edid.getVersion(this.edid);
-    }
-
-    /**
      * Returns whether the display is digital.
      *
      * @return {@code true} if digital, otherwise {@code false}
@@ -291,78 +296,13 @@ public class DisplayInfoImpl implements DisplayInfo {
     }
 
     /**
-     * Returns the horizontal size in centimeters.
+     * Returns whether the EDID is synthetic.
      *
-     * @return the horizontal size in centimeters
+     * @return {@code true} if synthetic, otherwise {@code false}
      */
     @Override
-    public int getHcm() {
-        return this.synthetic ? this.hcm : Edid.getHcm(this.edid);
-    }
-
-    /**
-     * Returns the vertical size in centimeters.
-     *
-     * @return the vertical size in centimeters
-     */
-    @Override
-    public int getVcm() {
-        return this.synthetic ? this.vcm : Edid.getVcm(this.edid);
-    }
-
-    /**
-     * Returns the preferred resolution.
-     *
-     * @return the preferred resolution
-     */
-    @Override
-    public String getPreferredResolution() {
-        return this.synthetic ? this.preferredResolution : Edid.getPreferredResolution(this.edid);
-    }
-
-    /**
-     * Returns the model name.
-     *
-     * @return the model name
-     */
-    @Override
-    public String getModel() {
-        return this.synthetic ? this.model : Edid.getModel(this.edid);
-    }
-
-    /**
-     * Returns the product serial number descriptor text.
-     *
-     * @return the product serial number descriptor text
-     */
-    @Override
-    public String getProductSerialNumber() {
-        return this.synthetic ? this.productSerialNumber : Edid.getProductSerialNumber(this.edid);
-    }
-
-    /**
-     * Synthesizes an EDID from the decoded fields.
-     *
-     * @return the synthesized EDID
-     */
-    private byte[] synthesizeEdid() {
-        byte[] e = Edid.newEdidTemplate();
-        Edid.setManufacturerID(e, this.manufacturerID);
-        Edid.setProductID(e, this.productID);
-        setSerialNoSafe(e, this.serialNo);
-        Edid.setWeek(e, this.week);
-        Edid.setYear(e, this.year);
-        Edid.setVersion(e, this.version);
-        Edid.setDigital(e, this.digital);
-        Edid.setHcm(e, this.hcm);
-        Edid.setVcm(e, this.vcm);
-        Edid.setPreferredResolution(e, this.preferredResolution);
-        Edid.setModel(e, this.model);
-        if (!this.productSerialNumber.isEmpty()) {
-            Edid.setProductSerialNumber(e, this.productSerialNumber);
-        }
-        Edid.updateChecksum(e);
-        return e;
+    public boolean isEdidSynthetic() {
+        return this.synthetic;
     }
 
     /**
@@ -396,6 +336,66 @@ public class DisplayInfoImpl implements DisplayInfo {
             sb.append(String.format(Locale.ROOT, "%n  Serial Number: %s", this.productSerialNumber));
         }
         return sb.toString();
+    }
+
+    /**
+     * Returns the cached EDID, synthesizing it on first use.
+     *
+     * @return the cached EDID
+     */
+    private synchronized byte[] cachedEdid() {
+        if (this.edid == null) {
+            this.edid = synthesizeEdid();
+        }
+        return this.edid;
+    }
+
+    /**
+     * Sets the serial number while tolerating serial values that are display attributes rather than EDID
+     * round-trippable values.
+     *
+     * @param edid     the EDID byte array to modify
+     * @param serialNo the serial number to set
+     */
+    private static void setSerialNoSafe(byte[] edid, String serialNo) {
+        if (serialNo == null || serialNo.isEmpty()) {
+            return;
+        }
+        try {
+            Edid.setSerialNo(edid, serialNo);
+        } catch (IllegalArgumentException e) {
+            if (serialNo.length() == 8) {
+                long numeric = Parsing.hexStringToLong(serialNo, 0L);
+                if (numeric != 0L) {
+                    Edid.setSerialNo(edid, numeric);
+                }
+            }
+        }
+    }
+
+    /**
+     * Synthesizes an EDID from the decoded fields.
+     *
+     * @return the synthesized EDID
+     */
+    private byte[] synthesizeEdid() {
+        byte[] e = Edid.newEdidTemplate();
+        Edid.setManufacturerID(e, this.manufacturerID);
+        Edid.setProductID(e, this.productID);
+        setSerialNoSafe(e, this.serialNo);
+        Edid.setWeek(e, this.week);
+        Edid.setYear(e, this.year);
+        Edid.setVersion(e, this.version);
+        Edid.setDigital(e, this.digital);
+        Edid.setHcm(e, this.hcm);
+        Edid.setVcm(e, this.vcm);
+        Edid.setPreferredResolution(e, this.preferredResolution);
+        Edid.setModel(e, this.model);
+        if (!this.productSerialNumber.isEmpty()) {
+            Edid.setProductSerialNumber(e, this.productSerialNumber);
+        }
+        Edid.updateChecksum(e);
+        return e;
     }
 
 }

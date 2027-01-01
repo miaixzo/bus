@@ -84,15 +84,6 @@ public interface Order extends Comparable<Order> {
     int MAX_VALUE = Integer.MAX_VALUE;
 
     /**
-     * Gets the order value of this object. A smaller value represents a higher priority.
-     *
-     * @return The order value.
-     */
-    default int order() {
-        return MIN_VALUE;
-    }
-
-    /**
      * Compares this object with the specified object for order. The comparison is based on the value returned by the
      * {@link #order()} method.
      *
@@ -103,6 +94,15 @@ public interface Order extends Comparable<Order> {
     @Override
     default int compareTo(Order o) {
         return Integer.compare(order(), o.order());
+    }
+
+    /**
+     * Gets the order value of this object. A smaller value represents a higher priority.
+     *
+     * @return The order value.
+     */
+    default int order() {
+        return MIN_VALUE;
     }
 
 }

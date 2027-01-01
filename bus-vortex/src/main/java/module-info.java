@@ -31,6 +31,8 @@
  */
 module bus.vortex {
 
+    requires java.net.http;
+
     requires bus.cache;
     requires bus.core;
     requires bus.auth;
@@ -38,14 +40,15 @@ module bus.vortex {
     requires bus.crypto;
     requires bus.errors;
     requires bus.extra;
+    requires bus.fabric;
     requires bus.logger;
 
     requires static io.netty.buffer;
+    requires static io.netty.codec.http;
     requires static io.netty.common;
     requires static io.netty.transport;
     requires static jakarta.annotation;
     requires static lombok;
-    requires static org.reactivestreams;
     requires static reactor.core;
     requires static reactor.netty.core;
     requires static reactor.netty.http;

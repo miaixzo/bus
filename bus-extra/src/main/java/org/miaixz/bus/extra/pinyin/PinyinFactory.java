@@ -61,29 +61,6 @@ public class PinyinFactory {
     }
 
     /**
-     * Creates a new {@link PinyinProvider} instance based on the available Pinyin engine JARs. This method returns a
-     * new engine instance each time it is called.
-     *
-     * @return A new {@link PinyinProvider} instance.
-     * @throws InternalException if no Pinyin library is found or available.
-     */
-    private static PinyinProvider of() {
-        Logger.debug(true, "Extra", "SPI pinyin provider lookup started");
-        final PinyinProvider engine = NormalSpiLoader.loadFirstAvailable(PinyinProvider.class);
-        if (null != engine) {
-            Logger.debug(
-                    false,
-                    "Extra",
-                    "SPI pinyin provider selected: provider={}",
-                    engine.getClass().getSimpleName());
-            return engine;
-        }
-
-        Logger.warn(false, "Extra", "SPI pinyin provider lookup failed: providerPresent={}", false);
-        throw new InternalException("No pinyin jar found !Please add one of it to your project !");
-    }
-
-    /**
      * Creates a custom Pinyin engine by name.
      *
      * @param name The name of the engine (case-insensitive), e.g., `Bopomofo4j`, `Houbb`, `JPinyin`, `Pinyin4j`,
@@ -150,6 +127,29 @@ public class PinyinFactory {
                 requested,
                 list.getServiceNames().size());
         throw new InternalException("No such provider named: " + requested);
+    }
+
+    /**
+     * Creates a new {@link PinyinProvider} instance based on the available Pinyin engine JARs. This method returns a
+     * new engine instance each time it is called.
+     *
+     * @return A new {@link PinyinProvider} instance.
+     * @throws InternalException if no Pinyin library is found or available.
+     */
+    private static PinyinProvider of() {
+        Logger.debug(true, "Extra", "SPI pinyin provider lookup started");
+        final PinyinProvider engine = NormalSpiLoader.loadFirstAvailable(PinyinProvider.class);
+        if (null != engine) {
+            Logger.debug(
+                    false,
+                    "Extra",
+                    "SPI pinyin provider selected: provider={}",
+                    engine.getClass().getSimpleName());
+            return engine;
+        }
+
+        Logger.warn(false, "Extra", "SPI pinyin provider lookup failed: providerPresent={}", false);
+        throw new InternalException("No pinyin jar found !Please add one of it to your project !");
     }
 
 }

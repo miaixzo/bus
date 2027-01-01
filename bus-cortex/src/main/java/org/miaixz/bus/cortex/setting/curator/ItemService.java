@@ -44,10 +44,12 @@ public final class ItemService {
      * Current-state source.
      */
     private final ItemStore store;
+
     /**
      * Published recovery source only.
      */
     private final RevisionStore revisions;
+
     /**
      * Sensitive member editor.
      */
@@ -81,36 +83,6 @@ public final class ItemService {
     }
 
     /**
-     * Queries bounded current management state.
-     *
-     * @param context operation coordinates
-     * @param scope   page and filters
-     * @return protected current entities
-     */
-    public List<Item> query(SettingProvider.Context context, ItemScope scope) {
-        if (!context.tenant().equals(scope.getTenant_id()) || scope.getLimit() < 1 || scope.getLimit() > 1000
-                || scope.getOffset() < 0)
-            throw new IllegalArgumentException("Invalid management scope");
-        List<Item> items = store.query(scope);
-        for (Item item : items)
-            if (!context.tenant().equals(item.getTenant_id()))
-                throw new IllegalStateException("Tenant mismatch");
-        return List.copyOf(items);
-    }
-
-    /**
-     * Returns a safe already-parsed management projection.
-     *
-     * @param context operation coordinates
-     * @param item    exact source
-     * @return safe definition or absent
-     */
-    public ItemCodec.Document view(SettingProvider.Context context, String item) {
-        Item value = find(context, item);
-        return value == null ? null : editor.view(value);
-    }
-
-    /**
      * Prepares only current configuration data.
      *
      * @param context   operation coordinates
@@ -129,6 +101,24 @@ public final class ItemService {
         if (!context.tenant().equals(candidate.getTenant_id()))
             throw new IllegalArgumentException("Tenant mismatch");
         return editor.prepare(expected, candidate, actions, level);
+    }
+
+    /**
+     * Queries bounded current management state.
+     *
+     * @param context operation coordinates
+     * @param scope   page and filters
+     * @return protected current entities
+     */
+    public List<Item> query(SettingProvider.Context context, ItemScope scope) {
+        if (!context.tenant().equals(scope.getTenant_id()) || scope.getLimit() < 1 || scope.getLimit() > 1000
+                || scope.getOffset() < 0)
+            throw new IllegalArgumentException("Invalid management scope");
+        List<Item> items = store.query(scope);
+        for (Item item : items)
+            if (!context.tenant().equals(item.getTenant_id()))
+                throw new IllegalStateException("Tenant mismatch");
+        return List.copyOf(items);
     }
 
     /**
@@ -156,6 +146,18 @@ public final class ItemService {
                 .restore(current, ReleaseCodec.definition(revision).item(context.tenant()));
         return new SettingStore.Change(item, restored.candidate(), edition, restored.actions(),
                 ItemCodec.ValidationLevel.FULL, null);
+    }
+
+    /**
+     * Returns a safe already-parsed management projection.
+     *
+     * @param context operation coordinates
+     * @param item    exact source
+     * @return safe definition or absent
+     */
+    public ItemCodec.Document view(SettingProvider.Context context, String item) {
+        Item value = find(context, item);
+        return value == null ? null : editor.view(value);
     }
 
 }

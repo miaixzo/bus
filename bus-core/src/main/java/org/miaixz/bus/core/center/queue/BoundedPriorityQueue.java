@@ -71,7 +71,7 @@ public class BoundedPriorityQueue<E> extends PriorityQueue<E> implements Bounded
                 cResult = o1c.compareTo(o2);
             }
 
-            return -cResult;
+            return -Integer.signum(cResult);
         });
         this.capacity = capacity;
         this.comparator = comparator;
@@ -85,6 +85,16 @@ public class BoundedPriorityQueue<E> extends PriorityQueue<E> implements Bounded
     @Override
     public boolean isFull() {
         return size() == capacity;
+    }
+
+    /**
+     * Returns an iterator over elements of type T.
+     *
+     * @return an Iterator
+     */
+    @Override
+    public Iterator<E> iterator() {
+        return toList().iterator();
     }
 
     /**
@@ -135,16 +145,6 @@ public class BoundedPriorityQueue<E> extends PriorityQueue<E> implements Bounded
         final ArrayList<E> list = new ArrayList<>(this);
         list.sort(comparator);
         return list;
-    }
-
-    /**
-     * Returns an iterator over elements of type T.
-     *
-     * @return an Iterator
-     */
-    @Override
-    public Iterator<E> iterator() {
-        return toList().iterator();
     }
 
 }

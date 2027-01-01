@@ -45,6 +45,495 @@ public class Jar {
     }
 
     /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src  The source encrypted JAR file path.
+     * @param dest The destination decrypted JAR file path.
+     * @param key  The decryption key.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(String src, String dest, Key key) throws Exception {
+        decrypt(new File(src), new File(dest), key);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src  The source encrypted JAR file.
+     * @param dest The destination decrypted JAR file.
+     * @param key  The decryption key.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(File src, File dest, Key key) throws Exception {
+        try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dest)) {
+            decrypt(in, out, key);
+        }
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param in  The input stream of the encrypted JAR.
+     * @param out The output stream for the decrypted JAR.
+     * @param key The decryption key.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(InputStream in, OutputStream out, Key key) throws Exception {
+        JarDecryptorProvider xJarDecryptor = new JarDecryptorProvider(new JdkDecryptorProvider(key.getAlgorithm()));
+        xJarDecryptor.decrypt(key, in, out);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src    The source encrypted JAR file path.
+     * @param dest   The destination decrypted JAR file path.
+     * @param key    The decryption key.
+     * @param filter The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(String src, String dest, Key key, Complex<JarArchiveEntry> filter) throws Exception {
+        decrypt(new File(src), new File(dest), key, filter);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src    The source encrypted JAR file.
+     * @param dest   The destination decrypted JAR file.
+     * @param key    The decryption key.
+     * @param filter The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(File src, File dest, Key key, Complex<JarArchiveEntry> filter) throws Exception {
+        try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dest)) {
+            decrypt(in, out, key, filter);
+        }
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param in     The input stream of the encrypted JAR.
+     * @param out    The output stream for the decrypted JAR.
+     * @param key    The decryption key.
+     * @param filter The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(InputStream in, OutputStream out, Key key, Complex<JarArchiveEntry> filter)
+            throws Exception {
+        JarDecryptorProvider xJarDecryptor = new JarDecryptorProvider(new JdkDecryptorProvider(key.getAlgorithm()),
+                filter);
+        xJarDecryptor.decrypt(key, in, out);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src      The source encrypted JAR file path.
+     * @param dest     The destination decrypted JAR file path.
+     * @param password The password to use for decryption.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(String src, String dest, String password) throws Exception {
+        decrypt(src, dest, password, Builder.ALGORITHM);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file path.
+     * @param dest      The destination decrypted JAR file path.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(String src, String dest, String password, String algorithm) throws Exception {
+        decrypt(src, dest, password, algorithm, Builder.DEFAULT_KEYSIZE);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file path.
+     * @param dest      The destination decrypted JAR file path.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(String src, String dest, String password, String algorithm, int keysize)
+            throws Exception {
+        decrypt(src, dest, password, algorithm, keysize, Builder.DEFAULT_IVSIZE);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file path.
+     * @param dest      The destination decrypted JAR file path.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @param ivsize    The IV size.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(String src, String dest, String password, String algorithm, int keysize, int ivsize)
+            throws Exception {
+        decrypt(new File(src), new File(dest), password, algorithm, keysize, ivsize);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src      The source encrypted JAR file.
+     * @param dest     The destination decrypted JAR file.
+     * @param password The password to use for decryption.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(File src, File dest, String password) throws Exception {
+        decrypt(src, dest, password, Builder.ALGORITHM);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file.
+     * @param dest      The destination decrypted JAR file.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(File src, File dest, String password, String algorithm) throws Exception {
+        decrypt(src, dest, password, algorithm, Builder.DEFAULT_KEYSIZE);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file.
+     * @param dest      The destination decrypted JAR file.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(File src, File dest, String password, String algorithm, int keysize) throws Exception {
+        decrypt(src, dest, password, algorithm, keysize, Builder.DEFAULT_IVSIZE);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file.
+     * @param dest      The destination decrypted JAR file.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @param ivsize    The IV size.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(File src, File dest, String password, String algorithm, int keysize, int ivsize)
+            throws Exception {
+        try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dest)) {
+            decrypt(in, out, password, algorithm, keysize, ivsize);
+        }
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param in       The input stream of the encrypted JAR.
+     * @param out      The output stream for the decrypted JAR.
+     * @param password The password to use for decryption.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(InputStream in, OutputStream out, String password) throws Exception {
+        decrypt(in, out, password, Builder.ALGORITHM);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param in        The input stream of the encrypted JAR.
+     * @param out       The output stream for the decrypted JAR.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(InputStream in, OutputStream out, String password, String algorithm) throws Exception {
+        decrypt(in, out, password, algorithm, Builder.DEFAULT_KEYSIZE);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param in        The input stream of the encrypted JAR.
+     * @param out       The output stream for the decrypted JAR.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(InputStream in, OutputStream out, String password, String algorithm, int keysize)
+            throws Exception {
+        decrypt(in, out, password, algorithm, keysize, Builder.DEFAULT_IVSIZE);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param in        The input stream of the encrypted JAR.
+     * @param out       The output stream for the decrypted JAR.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @param ivsize    The IV size.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(
+            InputStream in,
+            OutputStream out,
+            String password,
+            String algorithm,
+            int keysize,
+            int ivsize) throws Exception {
+        JarDecryptorProvider xJarDecryptor = new JarDecryptorProvider(new JdkDecryptorProvider(algorithm));
+        Key key = Builder.key(algorithm, keysize, ivsize, password);
+        xJarDecryptor.decrypt(key, in, out);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src      The source encrypted JAR file path.
+     * @param dest     The destination decrypted JAR file path.
+     * @param password The password to use for decryption.
+     * @param filter   The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(String src, String dest, String password, Complex<JarArchiveEntry> filter)
+            throws Exception {
+        decrypt(src, dest, password, Builder.ALGORITHM, filter);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file path.
+     * @param dest      The destination decrypted JAR file path.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param filter    The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(
+            String src,
+            String dest,
+            String password,
+            String algorithm,
+            Complex<JarArchiveEntry> filter) throws Exception {
+        decrypt(src, dest, password, algorithm, Builder.DEFAULT_KEYSIZE, filter);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file path.
+     * @param dest      The destination decrypted JAR file path.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @param filter    The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(
+            String src,
+            String dest,
+            String password,
+            String algorithm,
+            int keysize,
+            Complex<JarArchiveEntry> filter) throws Exception {
+        decrypt(src, dest, password, algorithm, keysize, Builder.DEFAULT_IVSIZE, filter);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file path.
+     * @param dest      The destination decrypted JAR file path.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @param ivsize    The IV size.
+     * @param filter    The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(
+            String src,
+            String dest,
+            String password,
+            String algorithm,
+            int keysize,
+            int ivsize,
+            Complex<JarArchiveEntry> filter) throws Exception {
+        decrypt(new File(src), new File(dest), password, algorithm, keysize, ivsize, filter);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src      The source encrypted JAR file.
+     * @param dest     The destination decrypted JAR file.
+     * @param password The password to use for decryption.
+     * @param filter   The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(File src, File dest, String password, Complex<JarArchiveEntry> filter) throws Exception {
+        decrypt(src, dest, password, Builder.ALGORITHM, filter);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file.
+     * @param dest      The destination decrypted JAR file.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param filter    The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(File src, File dest, String password, String algorithm, Complex<JarArchiveEntry> filter)
+            throws Exception {
+        decrypt(src, dest, password, algorithm, Builder.DEFAULT_KEYSIZE, filter);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file.
+     * @param dest      The destination decrypted JAR file.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @param filter    The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(
+            File src,
+            File dest,
+            String password,
+            String algorithm,
+            int keysize,
+            Complex<JarArchiveEntry> filter) throws Exception {
+        decrypt(src, dest, password, algorithm, keysize, Builder.DEFAULT_IVSIZE, filter);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param src       The source encrypted JAR file.
+     * @param dest      The destination decrypted JAR file.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @param ivsize    The IV size.
+     * @param filter    The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(
+            File src,
+            File dest,
+            String password,
+            String algorithm,
+            int keysize,
+            int ivsize,
+            Complex<JarArchiveEntry> filter) throws Exception {
+        try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dest)) {
+            decrypt(in, out, password, algorithm, keysize, ivsize, filter);
+        }
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param in       The input stream of the encrypted JAR.
+     * @param out      The output stream for the decrypted JAR.
+     * @param password The password to use for decryption.
+     * @param filter   The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(InputStream in, OutputStream out, String password, Complex<JarArchiveEntry> filter)
+            throws Exception {
+        decrypt(in, out, password, Builder.ALGORITHM, filter);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param in        The input stream of the encrypted JAR.
+     * @param out       The output stream for the decrypted JAR.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param filter    The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(
+            InputStream in,
+            OutputStream out,
+            String password,
+            String algorithm,
+            Complex<JarArchiveEntry> filter) throws Exception {
+        decrypt(in, out, password, algorithm, Builder.DEFAULT_KEYSIZE, filter);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param in        The input stream of the encrypted JAR.
+     * @param out       The output stream for the decrypted JAR.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @param filter    The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(
+            InputStream in,
+            OutputStream out,
+            String password,
+            String algorithm,
+            int keysize,
+            Complex<JarArchiveEntry> filter) throws Exception {
+        decrypt(in, out, password, algorithm, keysize, Builder.DEFAULT_IVSIZE, filter);
+    }
+
+    /**
+     * Decrypts a standard JAR package.
+     *
+     * @param in        The input stream of the encrypted JAR.
+     * @param out       The output stream for the decrypted JAR.
+     * @param password  The password to use for decryption.
+     * @param algorithm The decryption algorithm.
+     * @param keysize   The key size.
+     * @param ivsize    The IV size.
+     * @param filter    The filter to apply.
+     * @throws Exception If a decryption error occurs.
+     */
+    public static void decrypt(
+            InputStream in,
+            OutputStream out,
+            String password,
+            String algorithm,
+            int keysize,
+            int ivsize,
+            Complex<JarArchiveEntry> filter) throws Exception {
+        JarDecryptorProvider xJarDecryptor = new JarDecryptorProvider(new JdkDecryptorProvider(algorithm), filter);
+        Key key = Builder.key(algorithm, keysize, ivsize, password);
+        xJarDecryptor.decrypt(key, in, out);
+    }
+
+    /**
      * Encrypts a standard JAR package.
      *
      * @param src  The source JAR file path.
@@ -623,495 +1112,6 @@ public class Jar {
         JarEncryptorProvider xJarEncryptor = new JarEncryptorProvider(new JdkEncryptorProvider(algorithm), filter);
         Key key = Builder.key(algorithm, keysize, ivsize, password);
         xJarEncryptor.encrypt(key, in, out);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src  The source encrypted JAR file path.
-     * @param dest The destination decrypted JAR file path.
-     * @param key  The decryption key.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(String src, String dest, Key key) throws Exception {
-        decrypt(new File(src), new File(dest), key);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src  The source encrypted JAR file.
-     * @param dest The destination decrypted JAR file.
-     * @param key  The decryption key.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(File src, File dest, Key key) throws Exception {
-        try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dest)) {
-            decrypt(in, out, key);
-        }
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param in  The input stream of the encrypted JAR.
-     * @param out The output stream for the decrypted JAR.
-     * @param key The decryption key.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(InputStream in, OutputStream out, Key key) throws Exception {
-        JarDecryptorProvider xJarDecryptor = new JarDecryptorProvider(new JdkDecryptorProvider(key.getAlgorithm()));
-        xJarDecryptor.decrypt(key, in, out);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src    The source encrypted JAR file path.
-     * @param dest   The destination decrypted JAR file path.
-     * @param key    The decryption key.
-     * @param filter The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(String src, String dest, Key key, Complex<JarArchiveEntry> filter) throws Exception {
-        decrypt(new File(src), new File(dest), key, filter);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src    The source encrypted JAR file.
-     * @param dest   The destination decrypted JAR file.
-     * @param key    The decryption key.
-     * @param filter The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(File src, File dest, Key key, Complex<JarArchiveEntry> filter) throws Exception {
-        try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dest)) {
-            decrypt(in, out, key, filter);
-        }
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param in     The input stream of the encrypted JAR.
-     * @param out    The output stream for the decrypted JAR.
-     * @param key    The decryption key.
-     * @param filter The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(InputStream in, OutputStream out, Key key, Complex<JarArchiveEntry> filter)
-            throws Exception {
-        JarDecryptorProvider xJarDecryptor = new JarDecryptorProvider(new JdkDecryptorProvider(key.getAlgorithm()),
-                filter);
-        xJarDecryptor.decrypt(key, in, out);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src      The source encrypted JAR file path.
-     * @param dest     The destination decrypted JAR file path.
-     * @param password The password to use for decryption.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(String src, String dest, String password) throws Exception {
-        decrypt(src, dest, password, Builder.ALGORITHM);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file path.
-     * @param dest      The destination decrypted JAR file path.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(String src, String dest, String password, String algorithm) throws Exception {
-        decrypt(src, dest, password, algorithm, Builder.DEFAULT_KEYSIZE);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file path.
-     * @param dest      The destination decrypted JAR file path.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(String src, String dest, String password, String algorithm, int keysize)
-            throws Exception {
-        decrypt(src, dest, password, algorithm, keysize, Builder.DEFAULT_IVSIZE);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file path.
-     * @param dest      The destination decrypted JAR file path.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @param ivsize    The IV size.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(String src, String dest, String password, String algorithm, int keysize, int ivsize)
-            throws Exception {
-        decrypt(new File(src), new File(dest), password, algorithm, keysize, ivsize);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src      The source encrypted JAR file.
-     * @param dest     The destination decrypted JAR file.
-     * @param password The password to use for decryption.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(File src, File dest, String password) throws Exception {
-        decrypt(src, dest, password, Builder.ALGORITHM);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file.
-     * @param dest      The destination decrypted JAR file.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(File src, File dest, String password, String algorithm) throws Exception {
-        decrypt(src, dest, password, algorithm, Builder.DEFAULT_KEYSIZE);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file.
-     * @param dest      The destination decrypted JAR file.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(File src, File dest, String password, String algorithm, int keysize) throws Exception {
-        decrypt(src, dest, password, algorithm, keysize, Builder.DEFAULT_IVSIZE);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file.
-     * @param dest      The destination decrypted JAR file.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @param ivsize    The IV size.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(File src, File dest, String password, String algorithm, int keysize, int ivsize)
-            throws Exception {
-        try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dest)) {
-            decrypt(in, out, password, algorithm, keysize, ivsize);
-        }
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param in       The input stream of the encrypted JAR.
-     * @param out      The output stream for the decrypted JAR.
-     * @param password The password to use for decryption.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(InputStream in, OutputStream out, String password) throws Exception {
-        decrypt(in, out, password, Builder.ALGORITHM);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param in        The input stream of the encrypted JAR.
-     * @param out       The output stream for the decrypted JAR.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(InputStream in, OutputStream out, String password, String algorithm) throws Exception {
-        decrypt(in, out, password, algorithm, Builder.DEFAULT_KEYSIZE);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param in        The input stream of the encrypted JAR.
-     * @param out       The output stream for the decrypted JAR.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(InputStream in, OutputStream out, String password, String algorithm, int keysize)
-            throws Exception {
-        decrypt(in, out, password, algorithm, keysize, Builder.DEFAULT_IVSIZE);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param in        The input stream of the encrypted JAR.
-     * @param out       The output stream for the decrypted JAR.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @param ivsize    The IV size.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(
-            InputStream in,
-            OutputStream out,
-            String password,
-            String algorithm,
-            int keysize,
-            int ivsize) throws Exception {
-        JarDecryptorProvider xJarDecryptor = new JarDecryptorProvider(new JdkDecryptorProvider(algorithm));
-        Key key = Builder.key(algorithm, keysize, ivsize, password);
-        xJarDecryptor.decrypt(key, in, out);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src      The source encrypted JAR file path.
-     * @param dest     The destination decrypted JAR file path.
-     * @param password The password to use for decryption.
-     * @param filter   The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(String src, String dest, String password, Complex<JarArchiveEntry> filter)
-            throws Exception {
-        decrypt(src, dest, password, Builder.ALGORITHM, filter);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file path.
-     * @param dest      The destination decrypted JAR file path.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param filter    The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(
-            String src,
-            String dest,
-            String password,
-            String algorithm,
-            Complex<JarArchiveEntry> filter) throws Exception {
-        decrypt(src, dest, password, algorithm, Builder.DEFAULT_KEYSIZE, filter);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file path.
-     * @param dest      The destination decrypted JAR file path.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @param filter    The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(
-            String src,
-            String dest,
-            String password,
-            String algorithm,
-            int keysize,
-            Complex<JarArchiveEntry> filter) throws Exception {
-        decrypt(src, dest, password, algorithm, keysize, Builder.DEFAULT_IVSIZE, filter);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file path.
-     * @param dest      The destination decrypted JAR file path.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @param ivsize    The IV size.
-     * @param filter    The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(
-            String src,
-            String dest,
-            String password,
-            String algorithm,
-            int keysize,
-            int ivsize,
-            Complex<JarArchiveEntry> filter) throws Exception {
-        decrypt(new File(src), new File(dest), password, algorithm, keysize, ivsize, filter);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src      The source encrypted JAR file.
-     * @param dest     The destination decrypted JAR file.
-     * @param password The password to use for decryption.
-     * @param filter   The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(File src, File dest, String password, Complex<JarArchiveEntry> filter) throws Exception {
-        decrypt(src, dest, password, Builder.ALGORITHM, filter);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file.
-     * @param dest      The destination decrypted JAR file.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param filter    The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(File src, File dest, String password, String algorithm, Complex<JarArchiveEntry> filter)
-            throws Exception {
-        decrypt(src, dest, password, algorithm, Builder.DEFAULT_KEYSIZE, filter);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file.
-     * @param dest      The destination decrypted JAR file.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @param filter    The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(
-            File src,
-            File dest,
-            String password,
-            String algorithm,
-            int keysize,
-            Complex<JarArchiveEntry> filter) throws Exception {
-        decrypt(src, dest, password, algorithm, keysize, Builder.DEFAULT_IVSIZE, filter);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param src       The source encrypted JAR file.
-     * @param dest      The destination decrypted JAR file.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @param ivsize    The IV size.
-     * @param filter    The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(
-            File src,
-            File dest,
-            String password,
-            String algorithm,
-            int keysize,
-            int ivsize,
-            Complex<JarArchiveEntry> filter) throws Exception {
-        try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dest)) {
-            decrypt(in, out, password, algorithm, keysize, ivsize, filter);
-        }
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param in       The input stream of the encrypted JAR.
-     * @param out      The output stream for the decrypted JAR.
-     * @param password The password to use for decryption.
-     * @param filter   The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(InputStream in, OutputStream out, String password, Complex<JarArchiveEntry> filter)
-            throws Exception {
-        decrypt(in, out, password, Builder.ALGORITHM, filter);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param in        The input stream of the encrypted JAR.
-     * @param out       The output stream for the decrypted JAR.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param filter    The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(
-            InputStream in,
-            OutputStream out,
-            String password,
-            String algorithm,
-            Complex<JarArchiveEntry> filter) throws Exception {
-        decrypt(in, out, password, algorithm, Builder.DEFAULT_KEYSIZE, filter);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param in        The input stream of the encrypted JAR.
-     * @param out       The output stream for the decrypted JAR.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @param filter    The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(
-            InputStream in,
-            OutputStream out,
-            String password,
-            String algorithm,
-            int keysize,
-            Complex<JarArchiveEntry> filter) throws Exception {
-        decrypt(in, out, password, algorithm, keysize, Builder.DEFAULT_IVSIZE, filter);
-    }
-
-    /**
-     * Decrypts a standard JAR package.
-     *
-     * @param in        The input stream of the encrypted JAR.
-     * @param out       The output stream for the decrypted JAR.
-     * @param password  The password to use for decryption.
-     * @param algorithm The decryption algorithm.
-     * @param keysize   The key size.
-     * @param ivsize    The IV size.
-     * @param filter    The filter to apply.
-     * @throws Exception If a decryption error occurs.
-     */
-    public static void decrypt(
-            InputStream in,
-            OutputStream out,
-            String password,
-            String algorithm,
-            int keysize,
-            int ivsize,
-            Complex<JarArchiveEntry> filter) throws Exception {
-        JarDecryptorProvider xJarDecryptor = new JarDecryptorProvider(new JdkDecryptorProvider(algorithm), filter);
-        Key key = Builder.key(algorithm, keysize, ivsize, password);
-        xJarDecryptor.decrypt(key, in, out);
     }
 
 }

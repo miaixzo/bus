@@ -42,25 +42,6 @@ import reactor.core.publisher.Mono;
 public interface Strategy {
 
     /**
-     * Returns the optional protocol this strategy contributes to dynamic route chains.
-     *
-     * @return protocol number, or {@code null} for fixed legacy chains
-     */
-    default Integer protocol() {
-        return null;
-    }
-
-    /**
-     * Returns whether this strategy's dynamic protocol chain supports the current request.
-     *
-     * @param exchange The current server exchange.
-     * @return {@code true} when this strategy can handle the request
-     */
-    default boolean supports(ServerWebExchange exchange) {
-        return false;
-    }
-
-    /**
      * Applies the strategy's logic to the given request and delegates to the next strategy in the chain.
      * <p>
      * An implementation of this method should perform its specific task. To access the request-specific state, it must
@@ -85,13 +66,30 @@ public interface Strategy {
     Mono<Void> apply(ServerWebExchange exchange, Chain chain);
 
     /**
+     * Returns the optional protocol this strategy contributes to dynamic route chains.
+     *
+     * @return protocol number, or {@code null} for fixed legacy chains
+     */
+    default Integer protocol() {
+        return null;
+    }
+
+    /**
+     * Reports whether a fixed gateway chain uses this strategy.
+     *
+     * @param family requested gateway family
+     * @return whether the strategy contributes to the chain
+     */
+    default boolean supports(Family family) {
+        return family.matches(protocol());
+    }
+
+    /**
      * Represents the ongoing execution of the strategy chain, implementing the Chain of Responsibility pattern.
      * <p>
      * An instance of this interface is passed to each {@link Strategy#apply(ServerWebExchange, Chain)} method, allowing
      * a strategy to delegate control to the next strategy in the chain. The final link in the chain, delegates control
      * back to the main Spring WebFlux {@code WebFilterChain}.
-     *
-     * @author Kimi Liu
      */
     interface Chain {
 

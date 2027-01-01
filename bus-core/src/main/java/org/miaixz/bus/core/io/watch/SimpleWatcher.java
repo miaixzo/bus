@@ -54,17 +54,6 @@ public class SimpleWatcher implements Watcher, Serializable {
     }
 
     /**
-     * Called when a file or directory is modified. This default implementation does nothing.
-     *
-     * @param event The {@link WatchEvent} that occurred.
-     * @param key   The {@link WatchKey} on which the event occurred.
-     */
-    @Override
-    public void onModify(final WatchEvent<?> event, final WatchKey key) {
-        // No-op
-    }
-
-    /**
      * Called when a file or directory is deleted. This default implementation does nothing.
      *
      * @param event The {@link WatchEvent} that occurred.
@@ -72,6 +61,17 @@ public class SimpleWatcher implements Watcher, Serializable {
      */
     @Override
     public void onDelete(final WatchEvent<?> event, final WatchKey key) {
+        // No-op
+    }
+
+    /**
+     * Called when a file or directory is modified. This default implementation does nothing.
+     *
+     * @param event The {@link WatchEvent} that occurred.
+     * @param key   The {@link WatchKey} on which the event occurred.
+     */
+    @Override
+    public void onModify(final WatchEvent<?> event, final WatchKey key) {
         // No-op
     }
 

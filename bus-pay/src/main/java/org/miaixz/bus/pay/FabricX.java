@@ -24,23 +24,19 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
-import java.security.SecureRandom;
 import java.util.*;
 
 import javax.net.ssl.KeyManager;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 
-import org.miaixz.bus.core.center.function.BiConsumerX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.lang.Charset;
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.lang.Symbol;
-import org.miaixz.bus.core.lang.exception.ValidateException;
-import org.miaixz.bus.core.net.Http;
 import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.net.Protocol;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.fabric.Context;
 import org.miaixz.bus.fabric.Fabric;
 import org.miaixz.bus.fabric.Payload;
@@ -49,6 +45,7 @@ import org.miaixz.bus.fabric.network.tls.TlsSettings;
 import org.miaixz.bus.fabric.network.tls.context.SslContextFactoryAdapter;
 import org.miaixz.bus.fabric.network.tls.context.TlsContext;
 import org.miaixz.bus.fabric.protocol.http.HttpResponse;
+import org.miaixz.bus.fabric.protocol.http.HttpX;
 import org.miaixz.bus.fabric.protocol.http.body.MultipartBody;
 
 /**
@@ -106,8 +103,8 @@ public abstract class FabricX {
      */
     public static Response get(final String url, final Map<String, ?> query, final Map<String, ?> headers) {
         final var builder = Fabric.http(CONTEXT).get(url);
-        apply(builder::query, query);
-        apply(builder::header, headers);
+        HttpX.applyParameters(builder::query, query);
+        HttpX.applyParameters(builder::header, headers);
         return execute(builder::execute);
     }
 
@@ -143,8 +140,8 @@ public abstract class FabricX {
      */
     public static Response post(final String url, final Map<String, ?> headers, final String data) {
         final var builder = Fabric.http(CONTEXT).post(url)
-                .body(data == null ? Normal.EMPTY : data, media(headers, FORM));
-        apply(builder::header, headers);
+                .body(data == null ? Normal.EMPTY : data, HttpX.contentType(headers, FORM));
+        HttpX.applyParameters(builder::header, headers);
         return execute(builder::execute);
     }
 
@@ -158,11 +155,11 @@ public abstract class FabricX {
      */
     public static Response post(final String url, final Map<String, ?> headers, final Map<String, ?> form) {
         final var builder = Fabric.http(CONTEXT).post(url);
-        apply(builder::header, headers);
+        HttpX.applyParameters(builder::header, headers);
         if (form == null || form.isEmpty()) {
             builder.body(Payload.empty(), FORM);
         } else {
-            apply(builder::form, form);
+            HttpX.applyParameters(builder::form, form);
         }
         return execute(builder::execute);
     }
@@ -182,7 +179,7 @@ public abstract class FabricX {
             final Map<String, ?> form,
             final File file) {
         final var builder = Fabric.http(CONTEXT).post(url).multipart();
-        apply(builder::header, headers);
+        HttpX.applyParameters(builder::header, headers);
         if (form != null && !form.isEmpty()) {
             form.forEach((name, value) -> {
                 if (name != null && value != null) {
@@ -244,8 +241,8 @@ public abstract class FabricX {
      */
     public static Response put(final String url, final Map<String, ?> headers, final String data) {
         final var builder = Fabric.http(CONTEXT).put(url)
-                .body(data == null ? Normal.EMPTY : data, media(headers, FORM));
-        apply(builder::header, headers);
+                .body(data == null ? Normal.EMPTY : data, HttpX.contentType(headers, FORM));
+        HttpX.applyParameters(builder::header, headers);
         return execute(builder::execute);
     }
 
@@ -259,11 +256,11 @@ public abstract class FabricX {
      */
     public static Response put(final String url, final Map<String, ?> headers, final Map<String, ?> form) {
         final var builder = Fabric.http(CONTEXT).put(url);
-        apply(builder::header, headers);
+        HttpX.applyParameters(builder::header, headers);
         if (form == null || form.isEmpty()) {
             builder.body(Payload.empty(), FORM);
         } else {
-            apply(builder::form, form);
+            HttpX.applyParameters(builder::form, form);
         }
         return execute(builder::execute);
     }
@@ -297,6 +294,65 @@ public abstract class FabricX {
     }
 
     /**
+     * Builds a current context carrying certificate TLS settings.
+     *
+     * @param certPath certificate path
+     * @param certFile certificate stream
+     * @param certPass certificate password
+     * @param protocol TLS protocol
+     * @return context
+     */
+    private static Context certificateContext(
+            final String certPath,
+            final InputStream certFile,
+            final String certPass,
+            final String protocol) {
+        final String selected = StringKit.isEmpty(protocol) ? Protocol.TLSv1.name : protocol;
+        final SslContextFactoryAdapter factory = SslContextFactoryAdapter
+                .of(() -> sslContext(certPath, certFile, certPass, selected));
+        final TlsContext tlsContext = factory.tlsContext();
+        final TlsSettings tlsSettings = TlsSettings.builder().versions(List.of(selected)).build();
+        return Context.builder().policy(TlsPolicy.of(tlsContext, tlsSettings)).build();
+    }
+
+    /**
+     * Executes a request and snapshots the closeable response.
+     *
+     * @param executor response executor
+     * @return response snapshot
+     */
+    private static Response execute(final SupplierX<HttpResponse> executor) {
+        try (HttpResponse response = executor.get()) {
+            return new Response(response.code(), response.headers().asMap(), response.text());
+        }
+    }
+
+    /**
+     * Creates key managers from a PKCS12 certificate source.
+     *
+     * @param certPass certificate password
+     * @param certPath certificate path
+     * @param certFile certificate stream
+     * @return key managers
+     * @throws Exception when loading fails
+     */
+    private static KeyManager[] keyManagers(final String certPass, final String certPath, final InputStream certFile)
+            throws Exception {
+        final char[] password = certPass == null ? Normal.EMPTY_CHAR_ARRAY : certPass.toCharArray();
+        final KeyStore clientStore = Holder.getKeyStore("PKCS12", null);
+        if (certFile != null) {
+            clientStore.load(certFile, password);
+        } else {
+            try (InputStream input = Files.newInputStream(Path.of(certPath))) {
+                clientStore.load(input, password);
+            }
+        }
+        final KeyManagerFactory factory = Holder.getKeyManagerFactory(KeyManagerFactory.getDefaultAlgorithm());
+        factory.init(clientStore, password);
+        return factory.getKeyManagers();
+    }
+
+    /**
      * Executes a certificate-backed POST request.
      *
      * @param url      URL
@@ -321,100 +377,6 @@ public abstract class FabricX {
     }
 
     /**
-     * Applies values to a Fabric HTTP builder.
-     *
-     * @param consumer value consumer
-     * @param values   values
-     */
-    private static void apply(final BiConsumerX<String, Object> consumer, final Map<String, ?> values) {
-        if (values != null && !values.isEmpty()) {
-            values.forEach((name, value) -> {
-                if (name != null && value != null) {
-                    consumer.accept(name, value);
-                }
-            });
-        }
-    }
-
-    /**
-     * Resolves request media.
-     *
-     * @param headers  headers
-     * @param fallback fallback media
-     * @return media type
-     */
-    private static MediaType media(final Map<String, ?> headers, final MediaType fallback) {
-        final Object contentType = header(headers, Http.Header.CONTENT_TYPE);
-        return contentType == null ? fallback : media(contentType.toString());
-    }
-
-    /**
-     * Reads a case-insensitive header.
-     *
-     * @param headers headers
-     * @param name    header name
-     * @return header value
-     */
-    private static Object header(final Map<String, ?> headers, final String name) {
-        if (headers == null || headers.isEmpty()) {
-            return null;
-        }
-        for (final Map.Entry<String, ?> entry : headers.entrySet()) {
-            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(name)) {
-                return entry.getValue();
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Parses a valid content type.
-     *
-     * @param contentType content type
-     * @return media type
-     */
-    private static MediaType media(final String contentType) {
-        if (StringKit.isBlank(contentType) || StringKit.containsAny(contentType, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("Content-Type must be non-blank and single-line");
-        }
-        return MediaType.parse(contentType);
-    }
-
-    /**
-     * Executes a request and snapshots the closeable response.
-     *
-     * @param executor response executor
-     * @return response snapshot
-     */
-    private static Response execute(final SupplierX<HttpResponse> executor) {
-        try (HttpResponse response = executor.get()) {
-            return new Response(response.code(), response.headers().asMap(), response.text());
-        }
-    }
-
-    /**
-     * Builds a current context carrying certificate TLS settings.
-     *
-     * @param certPath certificate path
-     * @param certFile certificate stream
-     * @param certPass certificate password
-     * @param protocol TLS protocol
-     * @return context
-     */
-    private static Context certificateContext(
-            final String certPath,
-            final InputStream certFile,
-            final String certPass,
-            final String protocol) {
-        final String selected = StringKit.isEmpty(protocol) ? Protocol.TLSv1.name : protocol;
-        final SslContextFactoryAdapter factory = SslContextFactoryAdapter
-                .of(() -> sslContext(certPath, certFile, certPass, selected));
-        final TlsContext tlsContext = factory.tlsContext();
-        final TlsSettings tlsSettings = TlsSettings.builder().versions(List.of(selected)).build();
-        return Context.builder().policy(TlsPolicy.of(tlsContext, tlsSettings)).build();
-    }
-
-    /**
      * Creates an SSL context from a PKCS12 client certificate.
      *
      * @param certPath certificate path
@@ -429,34 +391,8 @@ public abstract class FabricX {
             final InputStream certFile,
             final String certPass,
             final String protocol) throws Exception {
-        final SSLContext context = SSLContext.getInstance(protocol);
-        context.init(keyManagers(certPass, certPath, certFile), null, new SecureRandom());
-        return context;
-    }
-
-    /**
-     * Creates key managers from a PKCS12 certificate source.
-     *
-     * @param certPass certificate password
-     * @param certPath certificate path
-     * @param certFile certificate stream
-     * @return key managers
-     * @throws Exception when loading fails
-     */
-    private static KeyManager[] keyManagers(final String certPass, final String certPath, final InputStream certFile)
-            throws Exception {
-        final char[] password = certPass == null ? Normal.EMPTY_CHAR_ARRAY : certPass.toCharArray();
-        final KeyStore clientStore = KeyStore.getInstance("PKCS12");
-        if (certFile != null) {
-            clientStore.load(certFile, password);
-        } else {
-            try (InputStream input = Files.newInputStream(Path.of(certPath))) {
-                clientStore.load(input, password);
-            }
-        }
-        final KeyManagerFactory factory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-        factory.init(clientStore, password);
-        return factory.getKeyManagers();
+        return Holder
+                .getSSLContext(protocol, keyManagers(certPass, certPath, certFile), null, Holder.getSecureRandom());
     }
 
     /**
@@ -481,6 +417,15 @@ public abstract class FabricX {
         }
 
         /**
+         * Returns the total header value count.
+         *
+         * @return header value count
+         */
+        public int headerCount() {
+            return headers.values().stream().mapToInt(List::size).sum();
+        }
+
+        /**
          * Copies headers defensively.
          *
          * @param headers headers
@@ -496,15 +441,6 @@ public abstract class FabricX {
                             name,
                             values == null ? List.of() : Collections.unmodifiableList(new ArrayList<>(values))));
             return Collections.unmodifiableMap(copy);
-        }
-
-        /**
-         * Returns the total header value count.
-         *
-         * @return header value count
-         */
-        public int headerCount() {
-            return headers.values().stream().mapToInt(List::size).sum();
         }
 
     }

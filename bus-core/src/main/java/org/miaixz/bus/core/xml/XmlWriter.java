@@ -72,6 +72,17 @@ public class XmlWriter {
     }
 
     /**
+     * Gets the XML content as a string.
+     *
+     * @return The XML string.
+     */
+    public String getString() {
+        final StringWriter writer = StringKit.getWriter();
+        write(writer);
+        return writer.toString();
+    }
+
+    /**
      * Creates a new XmlWriter instance from the given XML node.
      *
      * @param node The XML {@link Node} (document or element).
@@ -124,17 +135,6 @@ public class XmlWriter {
     public XmlWriter setOmitXmlDeclaration(final boolean omitXmlDeclaration) {
         this.omitXmlDeclaration = omitXmlDeclaration;
         return this;
-    }
-
-    /**
-     * Gets the XML content as a string.
-     *
-     * @return The XML string.
-     */
-    public String getString() {
-        final StringWriter writer = StringKit.getWriter();
-        write(writer);
-        return writer.toString();
     }
 
     /**

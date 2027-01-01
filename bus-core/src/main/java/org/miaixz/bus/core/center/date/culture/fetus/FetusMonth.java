@@ -47,16 +47,6 @@ public class FetusMonth extends Samsara {
     }
 
     /**
-     * Creates a {@code FetusMonth} instance from a {@link LunarMonth}.
-     *
-     * @param lunarMonth The LunarMonth.
-     * @return A new {@code FetusMonth} instance, or {@code null} if the month is a leap month.
-     */
-    public static FetusMonth fromLunarMonth(LunarMonth lunarMonth) {
-        return lunarMonth.isLeap() ? null : new FetusMonth(lunarMonth.getMonth() - 1);
-    }
-
-    /**
      * Gets the next {@code FetusMonth} in the cycle.
      *
      * @param n The number of steps to move forward or backward in the cycle.
@@ -64,6 +54,16 @@ public class FetusMonth extends Samsara {
      */
     public FetusMonth next(int n) {
         return new FetusMonth(nextIndex(n));
+    }
+
+    /**
+     * Creates a {@code FetusMonth} instance from a {@link LunarMonth}.
+     *
+     * @param lunarMonth The LunarMonth.
+     * @return A new {@code FetusMonth} instance, or {@code null} if the month is a leap month.
+     */
+    public static FetusMonth fromLunarMonth(LunarMonth lunarMonth) {
+        return lunarMonth.isLeap() ? null : new FetusMonth(lunarMonth.getMonth() - 1);
     }
 
 }

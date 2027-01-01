@@ -76,13 +76,31 @@ public class TemplateContext {
     }
 
     /**
-     * Gets the cell corresponding to the variable name. List variables start with a dot.
+     * Fills the cell pointed to by the variable name.
      *
-     * @param varName The variable name.
-     * @return The {@link Cell} object.
+     * @param rowDataBean The key-value pair of a row of data.
+     * @param isListVar   {@code true} if it is a list fill (automatically points to the next column), {@code false}
+     *                    otherwise (variable is deleted after filling).
      */
-    public Cell getCell(final String varName) {
-        return varMap.get(varName);
+    public void fill(final Object rowDataBean, final boolean isListVar) {
+        final Map<String, Cell> varMap = this.varMap;
+        varMap.forEach((name, cell) -> {
+            if (null == cell) {
+                return;
+            }
+
+            final String templateStr = cell.getStringCellValue();
+            // Fill cell.
+            if (fill(cell, name, rowDataBean)) {
+                // Point to the next cell.
+                putNext(name, cell, templateStr, isListVar);
+            }
+        });
+
+        if (!isListVar) {
+            // Clear variables that have been matched.
+            MapKit.removeNullValue(varMap);
+        }
     }
 
     /**
@@ -112,52 +130,23 @@ public class TemplateContext {
     }
 
     /**
-     * Fills the cell pointed to by the variable name.
+     * Gets the cell corresponding to the variable name. List variables start with a dot.
      *
-     * @param rowDataBean The key-value pair of a row of data.
-     * @param isListVar   {@code true} if it is a list fill (automatically points to the next column), {@code false}
-     *                    otherwise (variable is deleted after filling).
+     * @param varName The variable name.
+     * @return The {@link Cell} object.
      */
-    public void fill(final Object rowDataBean, final boolean isListVar) {
-        final Map<String, Cell> varMap = this.varMap;
-        varMap.forEach((name, cell) -> {
-            if (null == cell) {
-                return;
-            }
-
-            final String templateStr = cell.getStringCellValue();
-            // Fill cell.
-            if (fill(cell, name, rowDataBean)) {
-                // Point to the next cell.
-                putNext(name, cell, templateStr, isListVar);
-            }
-        });
-
-        if (!isListVar) {
-            // Clear variables that have been matched.
-            MapKit.removeNullValue(varMap);
-        }
+    public Cell getCell(final String varName) {
+        return varMap.get(varName);
     }
 
     /**
-     * Points the variable to the cell in the next row. If it is a list, it points to a virtual cell in the next row
-     * (without creating a physical cell). If it is not a list, this variable is cleared.
+     * Returns the string representation of this template context.
      *
-     * @param name        The variable name.
-     * @param currentCell The current cell.
-     * @param templateStr The template string.
-     * @param isListVar   {@code true} if it is a list fill, {@code false} otherwise.
+     * @return A string containing the variable map.
      */
-    private void putNext(final String name, final Cell currentCell, final String templateStr, final boolean isListVar) {
-        if (isListVar) {
-            // Point to the cell in the next column.
-            final Cell next = new VirtualCell(currentCell, currentCell.getColumnIndex(), currentCell.getRowIndex() + 1,
-                    templateStr);
-            varMap.put(name, next);
-        } else {
-            // Not a list, one-time fill, meaning the variable is disassociated from this cell after filling.
-            varMap.put(name, null);
-        }
+    @Override
+    public String toString() {
+        return "TemplateContext{" + "varMap=" + varMap + Symbol.C_BRACE_RIGHT;
     }
 
     /**
@@ -236,13 +225,24 @@ public class TemplateContext {
     }
 
     /**
-     * Returns the string representation of this template context.
+     * Points the variable to the cell in the next row. If it is a list, it points to a virtual cell in the next row
+     * (without creating a physical cell). If it is not a list, this variable is cleared.
      *
-     * @return A string containing the variable map.
+     * @param name        The variable name.
+     * @param currentCell The current cell.
+     * @param templateStr The template string.
+     * @param isListVar   {@code true} if it is a list fill, {@code false} otherwise.
      */
-    @Override
-    public String toString() {
-        return "TemplateContext{" + "varMap=" + varMap + Symbol.C_BRACE_RIGHT;
+    private void putNext(final String name, final Cell currentCell, final String templateStr, final boolean isListVar) {
+        if (isListVar) {
+            // Point to the cell in the next column.
+            final Cell next = new VirtualCell(currentCell, currentCell.getColumnIndex(), currentCell.getRowIndex() + 1,
+                    templateStr);
+            varMap.put(name, next);
+        } else {
+            // Not a list, one-time fill, meaning the variable is disassociated from this cell after filling.
+            varMap.put(name, null);
+        }
     }
 
 }

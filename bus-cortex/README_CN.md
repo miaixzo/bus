@@ -38,12 +38,17 @@ bus:
       url: ""
       max-retries: 3
       source: ""
-    guard:
-      enabled: true
     audit:
       enabled: false
     release:
       enabled: false
+  auth:
+    guard:
+      service:
+        inbound:
+          enabled: false
+        outbound:
+          enabled: false
 ```
 
 ## 配置项
@@ -69,7 +74,7 @@ bus:
 
 Starter 根据宿主提供的 Store 条件装配配置服务。当前定义读写需要 `ItemStore`、`ReferenceStore`、`SettingStore` 等；发布流程需要 `RolloutStore`、`FlowStore`、`PublicationStore`、`ReleaseStore` 和 `RevisionStore`；运行时读取还需要 `WatchStore` 和 `SettingProvider`。具体组合以各 Bean 的 `ConditionalOnBean` 为准。
 
-服务身份通过 `bus.auth.guard` 配置。Auth 提供令牌签发、验签和密钥轮换。需要自定义时，使用 `org.miaixz.bus.auth.guard.token` 下的 `ServiceTokenProvider` 或 `ServiceKeyProvider` 注册 Bean。Cortex 从资产注册信息中提取身份策略元数据，交由 Auth 解释。
+服务身份通过 `bus.auth.guard.service` 配置。Auth 提供令牌签发、验签和密钥轮换。需要自定义时，使用 `org.miaixz.bus.auth.guard.service` 下的 `ServiceTokenProvider` 或 `ServiceKeyProvider` 注册 Bean。Cortex 从资产注册信息中提取身份策略元数据，交由 Auth 解释。
 
 资源和操作权限由应用处理。租户匹配、edition、流程状态、冻结摘要、发布回执和敏感保护在服务执行时校验。幂等写入需要请求编号，记录流程阶段决定还需要操作人。
 

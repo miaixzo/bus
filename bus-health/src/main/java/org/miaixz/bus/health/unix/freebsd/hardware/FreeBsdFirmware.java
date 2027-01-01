@@ -47,6 +47,36 @@ final class FreeBsdFirmware extends AbstractFirmware {
             .memoize(FreeBsdFirmware::readFirmware);
 
     /**
+     * Returns the manufacturer.
+     *
+     * @return the get manufacturer result
+     */
+    @Override
+    public String getManufacturer() {
+        return manufVersRelease.get().getLeft();
+    }
+
+    /**
+     * Returns the release date.
+     *
+     * @return the get release date result
+     */
+    @Override
+    public String getReleaseDate() {
+        return manufVersRelease.get().getRight();
+    }
+
+    /**
+     * Returns the version.
+     *
+     * @return the get version result
+     */
+    @Override
+    public String getVersion() {
+        return manufVersRelease.get().getMiddle();
+    }
+
+    /**
      * Reads firmware values from the kernel environment and fills missing values from {@code dmidecode}.
      *
      * @return the read dmi decode result
@@ -92,36 +122,6 @@ final class FreeBsdFirmware extends AbstractFirmware {
                 StringKit.isBlank(manufacturer) ? Normal.UNKNOWN : manufacturer,
                 StringKit.isBlank(version) ? Normal.UNKNOWN : version,
                 StringKit.isBlank(releaseDate) ? Normal.UNKNOWN : releaseDate);
-    }
-
-    /**
-     * Returns the manufacturer.
-     *
-     * @return the get manufacturer result
-     */
-    @Override
-    public String getManufacturer() {
-        return manufVersRelease.get().getLeft();
-    }
-
-    /**
-     * Returns the version.
-     *
-     * @return the get version result
-     */
-    @Override
-    public String getVersion() {
-        return manufVersRelease.get().getMiddle();
-    }
-
-    /**
-     * Returns the release date.
-     *
-     * @return the get release date result
-     */
-    @Override
-    public String getReleaseDate() {
-        return manufVersRelease.get().getRight();
     }
 
 }

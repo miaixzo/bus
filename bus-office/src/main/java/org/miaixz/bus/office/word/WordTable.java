@@ -75,29 +75,34 @@ public class WordTable {
     }
 
     /**
-     * Populates the given table with data.
+     * Gets an existing cell or creates a new one if it doesn't exist.
      *
-     * @param table The {@link XWPFTable} to populate.
-     * @param data  The data to populate the table with. Can be an {@link Iterable} of rows.
-     * @return The populated {@link XWPFTable}.
-     * @throws NullPointerException if {@code table} is {@code null}.
+     * @param row   The {@link XWPFTableRow} to get or create the cell in.
+     * @param index The index (column number) of the cell, starting from 0.
+     * @return The {@link XWPFTableCell} at the specified index.
      */
-    public static XWPFTable writeTable(final XWPFTable table, final Iterable<?> data) {
-        Assert.notNull(table, "XWPFTable must be not null !");
-        if (IteratorKit.isEmpty(data)) {
-            // If data is empty, return an empty table.
-            return table;
+    public static XWPFTableCell getOrCreateCell(final XWPFTableRow row, final int index) {
+        XWPFTableCell cell = row.getCell(index);
+        if (null == cell) {
+            cell = row.createCell();
+        }
+        return cell;
+    }
+
+    /**
+     * Gets an existing row or creates a new one if it doesn't exist.
+     *
+     * @param table The {@link XWPFTable} to get or create the row in.
+     * @param index The index (row number) of the row, starting from 0.
+     * @return The {@link XWPFTableRow} at the specified index.
+     */
+    public static XWPFTableRow getOrCreateRow(final XWPFTable table, final int index) {
+        XWPFTableRow row = table.getRow(index);
+        if (null == row) {
+            row = table.createRow();
         }
 
-        boolean isFirst = true;
-        for (final Object rowData : data) {
-            writeRow(table.createRow(), rowData, isFirst);
-            if (isFirst) {
-                isFirst = false;
-            }
-        }
-
-        return table;
+        return row;
     }
 
     /**
@@ -164,34 +169,29 @@ public class WordTable {
     }
 
     /**
-     * Gets an existing row or creates a new one if it doesn't exist.
+     * Populates the given table with data.
      *
-     * @param table The {@link XWPFTable} to get or create the row in.
-     * @param index The index (row number) of the row, starting from 0.
-     * @return The {@link XWPFTableRow} at the specified index.
+     * @param table The {@link XWPFTable} to populate.
+     * @param data  The data to populate the table with. Can be an {@link Iterable} of rows.
+     * @return The populated {@link XWPFTable}.
+     * @throws NullPointerException if {@code table} is {@code null}.
      */
-    public static XWPFTableRow getOrCreateRow(final XWPFTable table, final int index) {
-        XWPFTableRow row = table.getRow(index);
-        if (null == row) {
-            row = table.createRow();
+    public static XWPFTable writeTable(final XWPFTable table, final Iterable<?> data) {
+        Assert.notNull(table, "XWPFTable must be not null !");
+        if (IteratorKit.isEmpty(data)) {
+            // If data is empty, return an empty table.
+            return table;
         }
 
-        return row;
-    }
-
-    /**
-     * Gets an existing cell or creates a new one if it doesn't exist.
-     *
-     * @param row   The {@link XWPFTableRow} to get or create the cell in.
-     * @param index The index (column number) of the cell, starting from 0.
-     * @return The {@link XWPFTableCell} at the specified index.
-     */
-    public static XWPFTableCell getOrCreateCell(final XWPFTableRow row, final int index) {
-        XWPFTableCell cell = row.getCell(index);
-        if (null == cell) {
-            cell = row.createCell();
+        boolean isFirst = true;
+        for (final Object rowData : data) {
+            writeRow(table.createRow(), rowData, isFirst);
+            if (isFirst) {
+                isFirst = false;
+            }
         }
-        return cell;
+
+        return table;
     }
 
 }

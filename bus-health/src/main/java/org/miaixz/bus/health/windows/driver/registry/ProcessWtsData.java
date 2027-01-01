@@ -76,6 +76,31 @@ public class ProcessWtsData {
     }
 
     /**
+     * Queries the process wts map from perf mon.
+     *
+     * @param pids the pids
+     * @return the query process wts map from perf mon result
+     */
+    static Map<Integer, WtsInfo> queryProcessWtsMapFromPerfMon(Collection<Integer> pids) {
+        Map<Integer, WtsInfo> wtsMap = new HashMap<>();
+        WmiResult<ProcessXPProperty> processWmiResult = Win32Process.queryProcesses(pids);
+        for (int i = 0; i < processWmiResult.getResultCount(); i++) {
+            wtsMap.put(
+                    WmiKit.getUint32(processWmiResult, ProcessXPProperty.PROCESSID, i),
+                    new WtsInfo(WmiKit.getString(processWmiResult, ProcessXPProperty.NAME, i),
+                            WmiKit.getString(processWmiResult, ProcessXPProperty.EXECUTABLEPATH, i),
+                            WmiKit.getUint32(processWmiResult, ProcessXPProperty.THREADCOUNT, i),
+                            // WMI Pagefile usage is in KB
+                            1024 * (WmiKit.getUint32(processWmiResult, ProcessXPProperty.PAGEFILEUSAGE, i)
+                                    & 0xffff_ffffL),
+                            WmiKit.getUint64(processWmiResult, ProcessXPProperty.KERNELMODETIME, i) / 10_000L,
+                            WmiKit.getUint64(processWmiResult, ProcessXPProperty.USERMODETIME, i) / 10_000L,
+                            WmiKit.getUint32(processWmiResult, ProcessXPProperty.HANDLECOUNT, i)));
+        }
+        return wtsMap;
+    }
+
+    /**
      * Queries the process wts map from wts.
      *
      * @param pids the pids
@@ -103,10 +128,13 @@ public class ProcessWtsData {
             // extract the pointed-to pointer and create array
             Pointer pProcessInfo = ppProcessInfo.getValue();
             try {
-                final WTS_PROCESS_INFO_EX processInfoRef = new WTS_PROCESS_INFO_EX(pProcessInfo);
-                WTS_PROCESS_INFO_EX[] processInfo = (WTS_PROCESS_INFO_EX[]) processInfoRef.toArray(pCount.getValue());
-                for (WTS_PROCESS_INFO_EX info : processInfo) {
-                    if (pids == null || pids.contains(info.ProcessId)) {
+                int count = pCount.getValue();
+                long stride = count > Normal._0 ? new WTS_PROCESS_INFO_EX(pProcessInfo).size() : Normal._0;
+                for (int i = Normal._0; i < count; i++) {
+                    Pointer entry = pProcessInfo.share(i * stride);
+                    // ProcessId is the second DWORD; avoid reading the other fields for unrequested processes.
+                    if (pids == null || pids.contains(entry.getInt(Normal._4))) {
+                        WTS_PROCESS_INFO_EX info = new WTS_PROCESS_INFO_EX(entry);
                         wtsMap.put(
                                 info.ProcessId,
                                 new WtsInfo(info.pProcessName, Normal.EMPTY, info.NumberOfThreads,
@@ -130,34 +158,7 @@ public class ProcessWtsData {
     }
 
     /**
-     * Queries the process wts map from perf mon.
-     *
-     * @param pids the pids
-     * @return the query process wts map from perf mon result
-     */
-    static Map<Integer, WtsInfo> queryProcessWtsMapFromPerfMon(Collection<Integer> pids) {
-        Map<Integer, WtsInfo> wtsMap = new HashMap<>();
-        WmiResult<ProcessXPProperty> processWmiResult = Win32Process.queryProcesses(pids);
-        for (int i = 0; i < processWmiResult.getResultCount(); i++) {
-            wtsMap.put(
-                    WmiKit.getUint32(processWmiResult, ProcessXPProperty.PROCESSID, i),
-                    new WtsInfo(WmiKit.getString(processWmiResult, ProcessXPProperty.NAME, i),
-                            WmiKit.getString(processWmiResult, ProcessXPProperty.EXECUTABLEPATH, i),
-                            WmiKit.getUint32(processWmiResult, ProcessXPProperty.THREADCOUNT, i),
-                            // WMI Pagefile usage is in KB
-                            1024 * (WmiKit.getUint32(processWmiResult, ProcessXPProperty.PAGEFILEUSAGE, i)
-                                    & 0xffff_ffffL),
-                            WmiKit.getUint64(processWmiResult, ProcessXPProperty.KERNELMODETIME, i) / 10_000L,
-                            WmiKit.getUint64(processWmiResult, ProcessXPProperty.USERMODETIME, i) / 10_000L,
-                            WmiKit.getUint32(processWmiResult, ProcessXPProperty.HANDLECOUNT, i)));
-        }
-        return wtsMap;
-    }
-
-    /**
      * Class to encapsulate data from WTS Process Info
-     *
-     * @author Kimi Liu
      */
     @Immutable
     public static class WtsInfo {
@@ -220,12 +221,30 @@ public class ProcessWtsData {
         }
 
         /**
+         * Executes the kernel time operation.
+         *
+         * @return the kernelTime
+         */
+        public long getKernelTime() {
+            return kernelTime;
+        }
+
+        /**
          * Executes the name operation.
          *
          * @return the name
          */
         public String getName() {
             return name;
+        }
+
+        /**
+         * Executes the open files operation.
+         *
+         * @return the openFiles
+         */
+        public long getOpenFiles() {
+            return openFiles;
         }
 
         /**
@@ -247,24 +266,6 @@ public class ProcessWtsData {
         }
 
         /**
-         * Executes the virtual size operation.
-         *
-         * @return the virtualSize
-         */
-        public long getVirtualSize() {
-            return virtualSize;
-        }
-
-        /**
-         * Executes the kernel time operation.
-         *
-         * @return the kernelTime
-         */
-        public long getKernelTime() {
-            return kernelTime;
-        }
-
-        /**
          * Executes the user time operation.
          *
          * @return the userTime
@@ -274,12 +275,12 @@ public class ProcessWtsData {
         }
 
         /**
-         * Executes the open files operation.
+         * Executes the virtual size operation.
          *
-         * @return the openFiles
+         * @return the virtualSize
          */
-        public long getOpenFiles() {
-            return openFiles;
+        public long getVirtualSize() {
+            return virtualSize;
         }
 
     }

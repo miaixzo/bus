@@ -106,63 +106,14 @@ public class Todo implements Serializable {
     }
 
     /**
-     * Returns the id.
+     * Returns the string.
      *
      * @return the result
      */
 
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
-     * Returns the project.
-     *
-     * @return the result
-     */
-
-    public Project getProject() {
-        return project;
-    }
-
-    /**
-     * Sets the project.
-     *
-     * @param project the project value
-     */
-
-    public void setProject(Project project) {
-        this.project = project;
-    }
-
-    /**
-     * Returns the author.
-     *
-     * @return the result
-     */
-
-    public Author getAuthor() {
-        return author;
-    }
-
-    /**
-     * Sets the author.
-     *
-     * @param author the author value
-     */
-
-    public void setAuthor(Author author) {
-        this.author = author;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
     }
 
     /**
@@ -176,73 +127,13 @@ public class Todo implements Serializable {
     }
 
     /**
-     * Sets the action name.
-     *
-     * @param actionName the action name value
-     */
-
-    public void setActionName(TodoAction actionName) {
-        this.actionName = actionName;
-    }
-
-    /**
-     * Returns the target type.
+     * Returns the author.
      *
      * @return the result
      */
 
-    public TodoType getTargetType() {
-        return targetType;
-    }
-
-    /**
-     * Sets the target type.
-     *
-     * @param targetType the target type value
-     */
-
-    public void setTargetType(TodoType targetType) {
-        this.targetType = targetType;
-    }
-
-    /**
-     * Returns the target url.
-     *
-     * @return the result
-     */
-
-    public String getTargetUrl() {
-        return targetUrl;
-    }
-
-    /**
-     * Sets the target url.
-     *
-     * @param targetUrl the target url value
-     */
-
-    public void setTargetUrl(String targetUrl) {
-        this.targetUrl = targetUrl;
-    }
-
-    /**
-     * Returns the target.
-     *
-     * @return the result
-     */
-
-    public Object getTarget() {
-        return target;
-    }
-
-    /**
-     * Sets the target.
-     *
-     * @param target the target value
-     */
-
-    public void setTarget(Object target) {
-        this.target = target;
+    public Author getAuthor() {
+        return author;
     }
 
     /**
@@ -256,36 +147,6 @@ public class Todo implements Serializable {
     }
 
     /**
-     * Sets the body.
-     *
-     * @param body the body value
-     */
-
-    public void setBody(String body) {
-        this.body = body;
-    }
-
-    /**
-     * Returns the state.
-     *
-     * @return the result
-     */
-
-    public TodoState getState() {
-        return state;
-    }
-
-    /**
-     * Sets the state.
-     *
-     * @param state the state value
-     */
-
-    public void setState(TodoState state) {
-        this.state = state;
-    }
-
-    /**
      * Returns the created at.
      *
      * @return the result
@@ -296,13 +157,13 @@ public class Todo implements Serializable {
     }
 
     /**
-     * Sets the created at.
+     * Returns the id.
      *
-     * @param createdAt the created at value
+     * @return the result
      */
 
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -328,6 +189,56 @@ public class Todo implements Serializable {
     }
 
     /**
+     * Returns the project.
+     *
+     * @return the result
+     */
+
+    public Project getProject() {
+        return project;
+    }
+
+    /**
+     * Returns the state.
+     *
+     * @return the result
+     */
+
+    public TodoState getState() {
+        return state;
+    }
+
+    /**
+     * Returns the target.
+     *
+     * @return the result
+     */
+
+    public Object getTarget() {
+        return target;
+    }
+
+    /**
+     * Returns the target type.
+     *
+     * @return the result
+     */
+
+    public TodoType getTargetType() {
+        return targetType;
+    }
+
+    /**
+     * Returns the target url.
+     *
+     * @return the result
+     */
+
+    public String getTargetUrl() {
+        return targetUrl;
+    }
+
+    /**
      * Returns whether the issue todo is enabled.
      *
      * @return the result
@@ -350,20 +261,107 @@ public class Todo implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the action name.
      *
-     * @return the result
+     * @param actionName the action name value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setActionName(TodoAction actionName) {
+        this.actionName = actionName;
+    }
+
+    /**
+     * Sets the author.
+     *
+     * @param author the author value
+     */
+
+    public void setAuthor(Author author) {
+        this.author = author;
+    }
+
+    /**
+     * Sets the body.
+     *
+     * @param body the body value
+     */
+
+    public void setBody(String body) {
+        this.body = body;
+    }
+
+    /**
+     * Sets the created at.
+     *
+     * @param createdAt the created at value
+     */
+
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the project.
+     *
+     * @param project the project value
+     */
+
+    public void setProject(Project project) {
+        this.project = project;
+    }
+
+    /**
+     * Sets the state.
+     *
+     * @param state the state value
+     */
+
+    public void setState(TodoState state) {
+        this.state = state;
+    }
+
+    /**
+     * Sets the target.
+     *
+     * @param target the target value
+     */
+
+    public void setTarget(Object target) {
+        this.target = target;
+    }
+
+    /**
+     * Sets the target type.
+     *
+     * @param targetType the target type value
+     */
+
+    public void setTargetType(TodoType targetType) {
+        this.targetType = targetType;
+    }
+
+    /**
+     * Sets the target url.
+     *
+     * @param targetUrl the target url value
+     */
+
+    public void setTargetUrl(String targetUrl) {
+        this.targetUrl = targetUrl;
     }
 
     /**
      * The target deserializer class.
-     *
-     * @author Kimi Liu
      */
     private static class TargetDeserializer extends ValueDeserializer<Object> {
 

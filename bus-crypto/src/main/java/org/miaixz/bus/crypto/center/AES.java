@@ -24,7 +24,6 @@ import java.security.GeneralSecurityException;
 import java.security.spec.AlgorithmParameterSpec;
 import java.util.Arrays;
 
-import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
@@ -36,6 +35,7 @@ import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.xyz.ArrayKit;
 import org.miaixz.bus.core.xyz.RandomKit;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.crypto.Padding;
 import org.miaixz.bus.crypto.builtin.symmetric.Crypto;
@@ -243,25 +243,6 @@ public class AES extends Crypto {
     }
 
     /**
-     * Encrypts plaintext with AES-GCM using a fresh 96-bit initialization vector and a 128-bit authentication tag.
-     *
-     * @param key       raw AES key of 16, 24, or 32 bytes
-     * @param aad       additional authenticated data, which may be empty
-     * @param plaintext plaintext to encrypt
-     * @return initialization vector followed by ciphertext and authentication tag
-     * @throws IllegalArgumentException if the key is null or empty
-     * @throws GeneralSecurityException if the cipher cannot encrypt the plaintext
-     */
-    public static byte[] sealGcm(final byte[] key, final byte[] aad, final byte[] plaintext)
-            throws GeneralSecurityException {
-        byte[] iv = RandomKit.randomBytes(GCM_IV_BYTES, RandomKit.getSecureRandom());
-        byte[] ciphertext = processGcm(Algorithm.Type.ENCRYPT, key, iv, aad, plaintext, 0);
-        byte[] payload = Arrays.copyOf(iv, iv.length + ciphertext.length);
-        System.arraycopy(ciphertext, 0, payload, iv.length, ciphertext.length);
-        return payload;
-    }
-
-    /**
      * Decrypts and authenticates a payload produced by {@link #sealGcm(byte[], byte[], byte[])}.
      *
      * @param key     raw AES key of 16, 24, or 32 bytes
@@ -286,6 +267,25 @@ public class AES extends Crypto {
     }
 
     /**
+     * Encrypts plaintext with AES-GCM using a fresh 96-bit initialization vector and a 128-bit authentication tag.
+     *
+     * @param key       raw AES key of 16, 24, or 32 bytes
+     * @param aad       additional authenticated data, which may be empty
+     * @param plaintext plaintext to encrypt
+     * @return initialization vector followed by ciphertext and authentication tag
+     * @throws IllegalArgumentException if the key is null or empty
+     * @throws GeneralSecurityException if the cipher cannot encrypt the plaintext
+     */
+    public static byte[] sealGcm(final byte[] key, final byte[] aad, final byte[] plaintext)
+            throws GeneralSecurityException {
+        byte[] iv = RandomKit.randomBytes(GCM_IV_BYTES, Holder.getSecureRandom());
+        byte[] ciphertext = processGcm(Algorithm.Type.ENCRYPT, key, iv, aad, plaintext, 0);
+        byte[] payload = Arrays.copyOf(iv, iv.length + ciphertext.length);
+        System.arraycopy(ciphertext, 0, payload, iv.length, ciphertext.length);
+        return payload;
+    }
+
+    /**
      * Processes one authenticated AES-GCM message using the platform security provider.
      *
      * @param mode   cipher operation mode
@@ -304,7 +304,7 @@ public class AES extends Crypto {
             final byte[] aad,
             final byte[] input,
             final int offset) throws GeneralSecurityException {
-        JceCipher cipher = new JceCipher(Cipher.getInstance("AES/GCM/NoPadding"));
+        JceCipher cipher = new JceCipher(Holder.getCipher("AES/GCM/NoPadding"));
         cipher.init(
                 mode.getValue(),
                 new JceCipher.JceParameters(new SecretKeySpec(key, Algorithm.AES.getValue()),

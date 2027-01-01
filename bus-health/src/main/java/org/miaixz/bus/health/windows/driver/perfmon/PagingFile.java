@@ -57,8 +57,6 @@ public class PagingFile {
 
     /**
      * For swap file usage
-     *
-     * @author Kimi Liu
      */
     public enum PagingPercentProperty implements PerfCounterQuery.PdhCounterProperty {
 
@@ -91,16 +89,6 @@ public class PagingFile {
         }
 
         /**
-         * Returns the instance.
-         *
-         * @return the get instance result
-         */
-        @Override
-        public String getInstance() {
-            return instance;
-        }
-
-        /**
          * Returns the counter.
          *
          * @return the get counter result
@@ -108,6 +96,16 @@ public class PagingFile {
         @Override
         public String getCounter() {
             return counter;
+        }
+
+        /**
+         * Returns the instance.
+         *
+         * @return the get instance result
+         */
+        @Override
+        public String getInstance() {
+            return instance;
         }
 
     }

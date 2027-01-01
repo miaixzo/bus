@@ -54,16 +54,6 @@ public class BeetlTemplate implements Template, Serializable {
     }
 
     /**
-     * Wraps a Beetl template object into a {@code BeetlTemplate} instance.
-     *
-     * @param beetlTemplate The raw Beetl template object ({@link org.beetl.core.Template}).
-     * @return A new {@code BeetlTemplate} instance, or {@code null} if the input {@code beetlTemplate} is {@code null}.
-     */
-    public static BeetlTemplate wrap(final org.beetl.core.Template beetlTemplate) {
-        return (null == beetlTemplate) ? null : new BeetlTemplate(beetlTemplate);
-    }
-
-    /**
      * Renders the template with the given data model to a writer. This method is designed to be overridden by
      * subclasses for custom rendering logic.
      * <p>
@@ -117,6 +107,16 @@ public class BeetlTemplate implements Template, Serializable {
                 "Beetl stream render completed: bindingCount={}, elapsedMs={}",
                 bindingMap == null ? 0 : bindingMap.size(),
                 (System.nanoTime() - startedAt) / 1_000_000L);
+    }
+
+    /**
+     * Wraps a Beetl template object into a {@code BeetlTemplate} instance.
+     *
+     * @param beetlTemplate The raw Beetl template object ({@link org.beetl.core.Template}).
+     * @return A new {@code BeetlTemplate} instance, or {@code null} if the input {@code beetlTemplate} is {@code null}.
+     */
+    public static BeetlTemplate wrap(final org.beetl.core.Template beetlTemplate) {
+        return (null == beetlTemplate) ? null : new BeetlTemplate(beetlTemplate);
     }
 
 }

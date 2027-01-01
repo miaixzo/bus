@@ -53,6 +53,43 @@ public record OpenIdTokenResponse(TokenResponse tokenResponse, IdToken idToken) 
     }
 
     /**
+     * Returns a diagnostic representation without token material.
+     *
+     * @return redacted OpenID Connect token response summary
+     */
+    @Override
+    public String toString() {
+        return "OpenIdTokenResponse[tokenResponse=[REDACTED],idToken=[REDACTED]]";
+    }
+
+    /**
+     * Returns the composed OAuth access token.
+     *
+     * @return sensitive OAuth access token
+     */
+    public String accessToken() {
+        return tokenResponse.accessToken();
+    }
+
+    /**
+     * Returns the composed OAuth access-token lifetime.
+     *
+     * @return optional lifetime in seconds
+     */
+    public Optional<Long> expiresIn() {
+        return tokenResponse.expiresIn();
+    }
+
+    /**
+     * Returns unregistered OAuth response extensions after removal of the OIDC ID Token.
+     *
+     * @return immutable extension object
+     */
+    public JsonValue.ObjectValue extensions() {
+        return tokenResponse.extensions();
+    }
+
+    /**
      * Extracts the registered OpenID Connect {@code id_token} member from an OAuth-decoded response.
      * <p>
      * OAuth codecs preserve protocol extensions while remaining independent of OpenID Connect. This boundary removes
@@ -76,33 +113,6 @@ public record OpenIdTokenResponse(TokenResponse tokenResponse, IdToken idToken) 
     }
 
     /**
-     * Returns the composed OAuth access token.
-     *
-     * @return sensitive OAuth access token
-     */
-    public String accessToken() {
-        return tokenResponse.accessToken();
-    }
-
-    /**
-     * Returns the composed OAuth token type.
-     *
-     * @return registered access-token type
-     */
-    public TokenType tokenType() {
-        return tokenResponse.tokenType();
-    }
-
-    /**
-     * Returns the composed OAuth access-token lifetime.
-     *
-     * @return optional lifetime in seconds
-     */
-    public Optional<Long> expiresIn() {
-        return tokenResponse.expiresIn();
-    }
-
-    /**
      * Returns the composed OAuth refresh token.
      *
      * @return optional sensitive refresh token
@@ -121,22 +131,12 @@ public record OpenIdTokenResponse(TokenResponse tokenResponse, IdToken idToken) 
     }
 
     /**
-     * Returns unregistered OAuth response extensions after removal of the OIDC ID Token.
+     * Returns the composed OAuth token type.
      *
-     * @return immutable extension object
+     * @return registered access-token type
      */
-    public JsonValue.ObjectValue extensions() {
-        return tokenResponse.extensions();
-    }
-
-    /**
-     * Returns a diagnostic representation without token material.
-     *
-     * @return redacted OpenID Connect token response summary
-     */
-    @Override
-    public String toString() {
-        return "OpenIdTokenResponse[tokenResponse=[REDACTED],idToken=[REDACTED]]";
+    public TokenType tokenType() {
+        return tokenResponse.tokenType();
     }
 
 }

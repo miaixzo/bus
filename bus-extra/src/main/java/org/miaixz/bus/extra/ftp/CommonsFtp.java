@@ -92,234 +92,6 @@ public class CommonsFtp extends AbstractFtp {
     }
 
     /**
-     * Creates a CommonsFtp instance with anonymous login.
-     *
-     * @param host The domain name or IP address.
-     * @return A new CommonsFtp instance.
-     */
-    public static CommonsFtp of(final String host) {
-        return of(host, Port._21.getPort());
-    }
-
-    /**
-     * Creates a CommonsFtp instance with anonymous login.
-     *
-     * @param host The domain name or IP address.
-     * @param port The port number.
-     * @return A new CommonsFtp instance.
-     */
-    public static CommonsFtp of(final String host, final int port) {
-        return of(host, port, "anonymous", Normal.EMPTY);
-    }
-
-    /**
-     * Creates a CommonsFtp instance.
-     *
-     * @param host     The domain name or IP address.
-     * @param port     The port number.
-     * @param user     The username.
-     * @param password The password.
-     * @return A new CommonsFtp instance.
-     */
-    public static CommonsFtp of(final String host, final int port, final String user, final String password) {
-        return of(Connector.of(host, port, user, password), DEFAULT_CHARSET);
-    }
-
-    /**
-     * Creates a CommonsFtp instance.
-     *
-     * @param connector The connection information, including host, port, user, password, etc.
-     * @param charset   The character encoding.
-     * @return A new CommonsFtp instance.
-     */
-    public static CommonsFtp of(final Connector connector, final java.nio.charset.Charset charset) {
-        return of(connector, charset, null, null);
-    }
-
-    /**
-     * Creates a CommonsFtp instance.
-     *
-     * @param connector          The connection information, including host, port, user, password, etc.
-     * @param charset            The character encoding.
-     * @param serverLanguageCode The server language code (e.g., "zh").
-     * @param systemKey          The server system key (e.g., org.apache.commons.net.ftp.FTPClientConfig.SYST_NT).
-     * @return A new CommonsFtp instance.
-     */
-    public static CommonsFtp of(
-            final Connector connector,
-            final java.nio.charset.Charset charset,
-            final String serverLanguageCode,
-            final String systemKey) {
-        return of(connector, charset, serverLanguageCode, systemKey, null);
-    }
-
-    /**
-     * Creates a CommonsFtp instance.
-     *
-     * @param connector          The connection information, including host, port, user, password, etc.
-     * @param charset            The character encoding.
-     * @param serverLanguageCode The server language code.
-     * @param systemKey          The system key.
-     * @param mode               The FTP data connection mode.
-     * @return A new CommonsFtp instance.
-     */
-    public static CommonsFtp of(
-            final Connector connector,
-            final java.nio.charset.Charset charset,
-            final String serverLanguageCode,
-            final String systemKey,
-            final FtpMode mode) {
-        return new CommonsFtp(new FtpConfig(connector, charset, serverLanguageCode, systemKey), mode);
-    }
-
-    /**
-     * Initializes the connection.
-     *
-     * @return this
-     */
-    public CommonsFtp init() {
-        return this.init(this.ftpConfig, this.mode);
-    }
-
-    /**
-     * Initializes the connection.
-     *
-     * @param config The FTP configuration.
-     * @param mode   The FTP data connection mode.
-     * @return this
-     */
-    public CommonsFtp init(final FtpConfig config, final FtpMode mode) {
-        final FTPClient client = new FTPClient();
-        client.setRemoteVerificationEnabled(false);
-
-        final java.nio.charset.Charset charset = config.getCharset();
-        if (null != charset) {
-            client.setControlEncoding(charset.toString());
-        }
-        client.setConnectTimeout((int) config.getConnector().getTimeout());
-        final String systemKey = config.getSystemKey();
-        if (StringKit.isNotBlank(systemKey)) {
-            final FTPClientConfig conf = new FTPClientConfig(systemKey);
-            final String serverLanguageCode = config.getServerLanguageCode();
-            if (StringKit.isNotBlank(serverLanguageCode)) {
-                conf.setServerLanguageCode(config.getServerLanguageCode());
-            }
-            client.configure(conf);
-        }
-
-        // connect
-        final Connector connector = config.getConnector();
-        try {
-            // Connect to the FTP server
-            client.connect(connector.getHost(), connector.getPort());
-            client.setSoTimeout((int) config.getSoTimeout());
-            // Log in to the FTP server
-            client.login(connector.getUser(), connector.getPassword());
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-        final int replyCode = client.getReplyCode(); // Check if login was successful
-        if (!FTPReply.isPositiveCompletion(replyCode)) {
-            try {
-                client.disconnect();
-            } catch (final IOException e) {
-                Logger.warn(
-                        false,
-                        "Extra",
-                        e,
-                        "FTP operation failed: provider={}, exception={}",
-                        "CommonsFtp",
-                        e.getClass().getSimpleName());
-                // ignore
-            }
-            throw new InternalException("Login failed for user [{}], reply code is: [{}]", connector.getUser(),
-                    replyCode);
-        }
-        this.client = client;
-        if (mode != null) {
-            // noinspection resource
-            setMode(mode);
-        }
-        return this;
-    }
-
-    /**
-     * Sets the FTP data connection mode.
-     *
-     * @param mode The FTP data connection mode.
-     * @return this
-     */
-    public CommonsFtp setMode(final FtpMode mode) {
-        this.mode = mode;
-        switch (mode) {
-            case ACTIVE:
-                this.client.enterLocalActiveMode();
-                break;
-
-            case PASSIVE:
-                this.client.enterLocalPassiveMode();
-                break;
-        }
-        return this;
-    }
-
-    /**
-     * Gets whether to return to the current directory after an operation.
-     *
-     * @return True if it returns to the current directory, false otherwise.
-     */
-    public boolean isBackToPwd() {
-        return this.backToPwd;
-    }
-
-    /**
-     * Sets whether to return to the current directory after an operation.
-     *
-     * @param backToPwd True to return to the current directory, false otherwise.
-     * @return this
-     */
-    public CommonsFtp setBackToPwd(final boolean backToPwd) {
-        this.backToPwd = backToPwd;
-        return this;
-    }
-
-    /**
-     * Reconnects if the connection has timed out. It has been tested that when the connection times out,
-     * client.isConnected() still returns true, so it is not possible to determine if the connection has timed out.
-     * Therefore, the connection status is checked by sending a PWD command.
-     *
-     * @return this
-     */
-    @Override
-    public CommonsFtp reconnectIfTimeout() {
-        String pwd = null;
-        try {
-            pwd = pwd();
-        } catch (final InternalException fex) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    fex,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    fex.getClass().getSimpleName());
-            // ignore
-        }
-
-        if (pwd == null) {
-            return this.init();
-        }
-        return this;
-    }
-
-    /**
      * Changes the current directory.
      *
      * @param directory The target directory.
@@ -347,306 +119,22 @@ public class CommonsFtp extends AbstractFtp {
     }
 
     /**
-     * Gets the current remote directory.
-     *
-     * @return The current remote directory path.
-     */
-    @Override
-    public String pwd() {
-        try {
-            return client.printWorkingDirectory();
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Lists files and directories in the specified path. This method is designed to be overridden by subclasses for
-     * custom listing logic. When overriding, ensure proper filtering of "." and ".." entries.
+     * Closes the FTP connection and releases all resources. This method is designed to be overridden by subclasses for
+     * custom cleanup logic. When overriding, ensure the method is idempotent and all resources are properly released.
      * <p>
-     * Subclasses may override to add custom filtering, sorting, or enhanced error handling.
+     * Subclasses should call {@code super.close()} to ensure proper cleanup of inherited resources.
      *
-     * @param path The directory path to list.
-     * @return A list of file and directory names, or null if the path is invalid.
-     * @throws InternalException if an I/O error occurs during listing.
+     * @throws IOException if an I/O error occurs during disconnection.
      */
     @Override
-    public List<String> ls(final String path) {
-        return ArrayKit.mapToList(lsFiles(path), FTPFile::getName);
-    }
-
-    /**
-     * Lists all files and directories in a given path without recursion. This method automatically filters out "." and
-     * "..".
-     *
-     * @param path      The directory path.
-     * @param predicate A filter for the files. If null, no filtering is applied (besides removing "." and "..").
-     * @return A list of file or directory names.
-     */
-    public List<String> ls(final String path, final PredicateX<FTPFile> predicate) {
-        return CollKit.map(lsFiles(path, predicate), FTPFile::getName);
-    }
-
-    /**
-     * Lists all files and directories in a given path without recursion. This method automatically filters out "." and
-     * "..".
-     *
-     * @param path      The directory path.
-     * @param predicate A filter for the files. If null, no filtering is applied (besides removing "." and "..").
-     * @return A list of files or directories.
-     */
-    public List<FTPFile> lsFiles(final String path, final PredicateX<FTPFile> predicate) {
-        final FTPFile[] ftpFiles = lsFiles(path);
-        if (ArrayKit.isEmpty(ftpFiles)) {
-            return ListKit.empty();
-        }
-
-        final List<FTPFile> result = new ArrayList<>(ftpFiles.length - 2 <= 0 ? ftpFiles.length : ftpFiles.length - 2);
-        String fileName;
-        for (final FTPFile ftpFile : ftpFiles) {
-            fileName = ftpFile.getName();
-            if (!StringKit.equals(Symbol.DOT, fileName) && !StringKit.equals(Symbol.DOUBLE_DOT, fileName)) {
-                if (null == predicate || predicate.test(ftpFile)) {
-                    result.add(ftpFile);
-                }
+    public void close() throws IOException {
+        if (null != this.client) {
+            this.client.logout();
+            if (this.client.isConnected()) {
+                this.client.disconnect();
             }
+            this.client = null;
         }
-        return result;
-    }
-
-    /**
-     * Lists all files and directories in a given path without recursion.
-     *
-     * @param path The directory path. If the directory does not exist, an exception is thrown.
-     * @return An array of files or directories.
-     * @throws InternalException if an I/O error occurs.
-     */
-    public FTPFile[] lsFiles(final String path) throws InternalException {
-        String pwd = null;
-        if (StringKit.isNotBlank(path)) {
-            pwd = pwd();
-            if (!cd(path)) {
-                throw new InternalException("Change dir to [{}] error, maybe path not exist!", path);
-            }
-        }
-
-        FTPFile[] ftpFiles;
-        try {
-            ftpFiles = this.client.listFiles();
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        } finally {
-            // Return to the original directory
-            cd(pwd);
-        }
-
-        return ftpFiles;
-    }
-
-    /**
-     * Renames a file or directory on the FTP server. This method is designed to be overridden by subclasses for custom
-     * rename logic. When overriding, ensure proper validation of paths and handling of atomic operations.
-     * <p>
-     * Subclasses may override to add validation, logging, or transaction support.
-     *
-     * @param oldPath The current path of the file or directory.
-     * @param newPath The new path for the file or directory.
-     * @return {@code true} if the rename operation was successful.
-     * @throws InternalException if an I/O error occurs during the rename operation.
-     */
-    @Override
-    public boolean rename(String oldPath, String newPath) {
-        try {
-            return this.client.rename(oldPath, newPath);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Creates a directory on the FTP server. This method is designed to be overridden by subclasses for custom
-     * directory creation logic. When overriding, ensure proper path validation and handling of existing directories.
-     * <p>
-     * Subclasses may override to add recursive creation, permission setting, or enhanced error handling.
-     *
-     * @param dir The directory path to create.
-     * @return {@code true} if the directory was created successfully or already exists.
-     * @throws InternalException if an I/O error occurs during directory creation.
-     */
-    @Override
-    public boolean mkdir(final String dir) throws InternalException {
-        try {
-            return this.client.makeDirectory(dir);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Gets the status of a directory on the server.
-     *
-     * @param path The path.
-     * @return An integer status code, which varies by server.
-     * @throws InternalException if an I/O error occurs.
-     */
-    public int stat(final String path) throws InternalException {
-        try {
-            return this.client.stat(path);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Checks if a directory on the FTP server has any sub-elements (directories or files).
-     *
-     * @param path The file path.
-     * @return True if it exists, false otherwise.
-     * @throws InternalException if an I/O error occurs.
-     */
-    public boolean existFile(final String path) throws InternalException {
-        final FTPFile[] ftpFileArr;
-        try {
-            ftpFileArr = client.listFiles(path);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-        return ArrayKit.isNotEmpty(ftpFileArr);
-    }
-
-    /**
-     * Reads metadata for a remote FTP file or directory.
-     *
-     * @param path The remote path to inspect.
-     * @return The neutral remote entry metadata, or {@code null} if the entry does not exist.
-     * @throws InternalException if an I/O error occurs.
-     */
-    @Override
-    public FtpEntry entry(final String path) throws InternalException {
-        if (StringKit.isBlank(path)) {
-            return null;
-        }
-        if (isDir(path)) {
-            return FtpEntry.of(path).setName(FileName.getName(path)).setDirectory(true).setRegularFile(false);
-        }
-
-        final FTPFile[] ftpFiles;
-        try {
-            ftpFiles = client.listFiles(path);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-        if (ArrayKit.isEmpty(ftpFiles)) {
-            return null;
-        }
-
-        FTPFile file = null;
-        final String name = FileName.getName(path);
-        for (final FTPFile ftpFile : ftpFiles) {
-            if (StringKit.equals(name, ftpFile.getName())) {
-                file = ftpFile;
-                break;
-            }
-        }
-        if (file == null && ftpFiles.length == 1 && !ftpFiles[0].isDirectory()) {
-            file = ftpFiles[0];
-        }
-        if (file == null) {
-            return null;
-        }
-
-        return FtpEntry.of(path).setName(StringKit.isBlank(file.getName()) ? name : file.getName())
-                .setSize(file.getSize()).setPermissions(toPermissions(file)).setPermissionsText(file.getRawListing())
-                .setModifiedTime(file.getTimestamp() == null ? 0 : file.getTimestamp().getTimeInMillis())
-                .setDirectory(file.isDirectory()).setRegularFile(file.isFile()).setLink(file.isSymbolicLink());
-    }
-
-    /**
-     * Deletes a file on the FTP server. This method is designed to be overridden by subclasses for custom file deletion
-     * logic. When overriding, ensure proper validation of file paths and handling of permissions.
-     * <p>
-     * and returns to the original directory if backToPwd is enabled. Subclasses may override to add validation,
-     * logging, or undo/redo support.
-     *
-     * @param path The path of the file to delete.
-     * @return {@code true} if the file was deleted successfully.
-     * @throws InternalException if an I/O error occurs during file deletion.
-     */
-    @Override
-    public boolean delFile(final String path) throws InternalException {
-        final String pwd = pwd();
-        final String fileName = FileName.getName(path);
-        final String dir = StringKit.removeSuffix(path, fileName);
-        if (!cd(dir)) {
-            throw new InternalException("Change dir to [{}] error, maybe dir not exist!", path);
-        }
-
-        boolean isSuccess;
-        try {
-            isSuccess = client.deleteFile(fileName);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        } finally {
-            // Return to the original directory
-            cd(pwd);
-        }
-        return isSuccess;
     }
 
     /**
@@ -706,90 +194,28 @@ public class CommonsFtp extends AbstractFtp {
     }
 
     /**
-     * Uploads a file to the specified directory. Options:
+     * Deletes a file on the FTP server. This method is designed to be overridden by subclasses for custom file deletion
+     * logic. When overriding, ensure proper validation of file paths and handling of permissions.
+     * <p>
+     * and returns to the original directory if backToPwd is enabled. Subclasses may override to add validation,
+     * logging, or undo/redo support.
      *
-     * <pre>
-     * 1. If remotePath is null or "", upload to the current path.
-     * 2. If remotePath is a relative path, upload to a sub-path of the current path.
-     * 3. If remotePath is an absolute path, upload to that path.
-     * </pre>
-     *
-     * @param remotePath The server path, which can be {@code null}, a relative path, or an absolute path.
-     * @param file       The file to upload.
-     * @return True if the upload is successful, false otherwise.
+     * @param path The path of the file to delete.
+     * @return {@code true} if the file was deleted successfully.
+     * @throws InternalException if an I/O error occurs during file deletion.
      */
     @Override
-    public boolean uploadFile(final String remotePath, final File file) {
-        Assert.notNull(file, "file to upload is null !");
-        if (!FileKit.isFile(file)) {
-            throw new InternalException("[{}] is not a file!", file);
+    public boolean delFile(final String path) throws InternalException {
+        final String pwd = pwd();
+        final String fileName = FileName.getName(path);
+        final String dir = StringKit.removeSuffix(path, fileName);
+        if (!cd(dir)) {
+            throw new InternalException("Change dir to [{}] error, maybe dir not exist!", path);
         }
-        return uploadFile(remotePath, file.getName(), file);
-    }
 
-    /**
-     * Uploads a file to the specified directory. Options are the same as above.
-     *
-     * @param file       The file to upload.
-     * @param remotePath The server path, which can be {@code null}, a relative path, or an absolute path.
-     * @param fileName   A custom file name to save on the server.
-     * @return True if the upload is successful, false otherwise.
-     * @throws InternalException if an I/O error occurs.
-     */
-    public boolean uploadFile(final String remotePath, final String fileName, final File file)
-            throws InternalException {
-        try (final InputStream in = FileKit.getInputStream(file)) {
-            return uploadFile(remotePath, fileName, in);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Uploads a file to the specified directory. Options are the same as above.
-     *
-     * @param remotePath The server path, which can be {@code null}, a relative path, or an absolute path.
-     * @param fileName   The file name.
-     * @param fileStream The file stream.
-     * @return True if the upload is successful, false otherwise.
-     * @throws InternalException if an I/O error occurs.
-     */
-    public boolean uploadFile(final String remotePath, final String fileName, final InputStream fileStream)
-            throws InternalException {
+        boolean isSuccess;
         try {
-            client.setFileType(FTPClient.BINARY_FILE_TYPE);
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "FTP operation failed: provider={}, exception={}",
-                    "CommonsFtp",
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-
-        String pwd = null;
-        if (this.backToPwd) {
-            pwd = pwd();
-        }
-
-        if (StringKit.isNotBlank(remotePath)) {
-            mkDirs(remotePath);
-            if (!cd(remotePath)) {
-                throw new InternalException("Change dir to [{}] error, maybe dir not exist!", remotePath);
-            }
-        }
-
-        try {
-            return client.storeFile(fileName, fileStream);
+            isSuccess = client.deleteFile(fileName);
         } catch (final IOException e) {
             Logger.warn(
                     false,
@@ -800,45 +226,10 @@ public class CommonsFtp extends AbstractFtp {
                     e.getClass().getSimpleName());
             throw new InternalException(e);
         } finally {
-            if (this.backToPwd) {
-                cd(pwd);
-            }
+            // Return to the original directory
+            cd(pwd);
         }
-    }
-
-    /**
-     * Recursively uploads files (including directories). When uploading, if uploadFile is a directory, only its
-     * contents (subdirectories and files) are copied to the target path, not the directory itself. Parent directories
-     * are created automatically during upload.
-     *
-     * @param remotePath The directory path.
-     * @param uploadFile The file or directory to upload.
-     */
-    public void upload(final String remotePath, final File uploadFile) {
-        if (!FileKit.isDirectory(uploadFile)) {
-            this.uploadFile(remotePath, uploadFile);
-            return;
-        }
-
-        final File[] files = uploadFile.listFiles();
-        if (ArrayKit.isEmpty(files)) {
-            return;
-        }
-
-        final List<File> dirs = new ArrayList<>(files.length);
-        // First, process only files to avoid incorrect directory structures
-        for (final File f : files) {
-            if (f.isDirectory()) {
-                dirs.add(f);
-            } else {
-                this.uploadFile(remotePath, f);
-            }
-        }
-        // Second, process only directories
-        for (final File f : dirs) {
-            final String dir = FileKit.normalize(remotePath + Symbol.SLASH + f.getName());
-            upload(dir, f);
-        }
+        return isSuccess;
     }
 
     /**
@@ -857,6 +248,169 @@ public class CommonsFtp extends AbstractFtp {
         if (!download(dir, fileName, outFile)) {
             throw new InternalException("FTP download did not complete successfully");
         }
+    }
+
+    /**
+     * Reads metadata for a remote FTP file or directory.
+     *
+     * @param path The remote path to inspect.
+     * @return The neutral remote entry metadata, or {@code null} if the entry does not exist.
+     * @throws InternalException if an I/O error occurs.
+     */
+    @Override
+    public FtpEntry entry(final String path) throws InternalException {
+        if (StringKit.isBlank(path)) {
+            return null;
+        }
+        if (isDir(path)) {
+            return FtpEntry.of(path).setName(FileName.getName(path)).setDirectory(true).setRegularFile(false);
+        }
+
+        final FTPFile[] ftpFiles;
+        try {
+            ftpFiles = client.listFiles(path);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+        if (ArrayKit.isEmpty(ftpFiles)) {
+            return null;
+        }
+
+        FTPFile file = null;
+        final String name = FileName.getName(path);
+        for (final FTPFile ftpFile : ftpFiles) {
+            if (StringKit.equals(name, ftpFile.getName())) {
+                file = ftpFile;
+                break;
+            }
+        }
+        if (file == null && ftpFiles.length == 1 && !ftpFiles[0].isDirectory()) {
+            file = ftpFiles[0];
+        }
+        if (file == null) {
+            return null;
+        }
+
+        return FtpEntry.of(path).setName(StringKit.isBlank(file.getName()) ? name : file.getName())
+                .setSize(file.getSize()).setPermissions(toPermissions(file)).setPermissionsText(file.getRawListing())
+                .setModifiedTime(file.getTimestamp() == null ? 0 : file.getTimestamp().getTimeInMillis())
+                .setDirectory(file.isDirectory()).setRegularFile(file.isFile()).setLink(file.isSymbolicLink());
+    }
+
+    /**
+     * Gets an input stream for reading a remote file. This method is designed to be overridden by subclasses for custom
+     * stream handling. When overriding, ensure proper stream management and resource cleanup.
+     * <p>
+     * and returns to the original directory if backToPwd is enabled. Subclasses may override to add buffering, progress
+     * monitoring, or enhanced error handling.
+     *
+     * @param path The path of the remote file to read.
+     * @return An input stream for reading the remote file.
+     * @throws InternalException if an I/O error occurs.
+     */
+    @Override
+    public InputStream getFileStream(final String path) {
+        final String fileName = FileName.getName(path);
+        final String dir = StringKit.removeSuffix(path, fileName);
+        return getFileStream(dir, fileName);
+    }
+
+    /**
+     * Lists files and directories in the specified path. This method is designed to be overridden by subclasses for
+     * custom listing logic. When overriding, ensure proper filtering of "." and ".." entries.
+     * <p>
+     * Subclasses may override to add custom filtering, sorting, or enhanced error handling.
+     *
+     * @param path The directory path to list.
+     * @return A list of file and directory names, or null if the path is invalid.
+     * @throws InternalException if an I/O error occurs during listing.
+     */
+    @Override
+    public List<String> ls(final String path) {
+        return ArrayKit.mapToList(lsFiles(path), FTPFile::getName);
+    }
+
+    /**
+     * Creates a directory on the FTP server. This method is designed to be overridden by subclasses for custom
+     * directory creation logic. When overriding, ensure proper path validation and handling of existing directories.
+     * <p>
+     * Subclasses may override to add recursive creation, permission setting, or enhanced error handling.
+     *
+     * @param dir The directory path to create.
+     * @return {@code true} if the directory was created successfully or already exists.
+     * @throws InternalException if an I/O error occurs during directory creation.
+     */
+    @Override
+    public boolean mkdir(final String dir) throws InternalException {
+        try {
+            return this.client.makeDirectory(dir);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Gets the current remote directory.
+     *
+     * @return The current remote directory path.
+     */
+    @Override
+    public String pwd() {
+        try {
+            return client.printWorkingDirectory();
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Reconnects if the connection has timed out. It has been tested that when the connection times out,
+     * client.isConnected() still returns true, so it is not possible to determine if the connection has timed out.
+     * Therefore, the connection status is checked by sending a PWD command.
+     *
+     * @return this
+     */
+    @Override
+    public CommonsFtp reconnectIfTimeout() {
+        String pwd = null;
+        try {
+            pwd = pwd();
+        } catch (final InternalException fex) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    fex,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    fex.getClass().getSimpleName());
+            // ignore
+        }
+
+        if (pwd == null) {
+            return this.init();
+        }
+        return this;
     }
 
     /**
@@ -886,6 +440,55 @@ public class CommonsFtp extends AbstractFtp {
                 recursiveDownloadFolder(srcFile, destFile);
             }
         }
+    }
+
+    /**
+     * Renames a file or directory on the FTP server. This method is designed to be overridden by subclasses for custom
+     * rename logic. When overriding, ensure proper validation of paths and handling of atomic operations.
+     * <p>
+     * Subclasses may override to add validation, logging, or transaction support.
+     *
+     * @param oldPath The current path of the file or directory.
+     * @param newPath The new path for the file or directory.
+     * @return {@code true} if the rename operation was successful.
+     * @throws InternalException if an I/O error occurs during the rename operation.
+     */
+    @Override
+    public boolean rename(String oldPath, String newPath) {
+        try {
+            return this.client.rename(oldPath, newPath);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Uploads a file to the specified directory. Options:
+     *
+     * <pre>
+     * 1. If remotePath is null or "", upload to the current path.
+     * 2. If remotePath is a relative path, upload to a sub-path of the current path.
+     * 3. If remotePath is an absolute path, upload to that path.
+     * </pre>
+     *
+     * @param remotePath The server path, which can be {@code null}, a relative path, or an absolute path.
+     * @param file       The file to upload.
+     * @return True if the upload is successful, false otherwise.
+     */
+    @Override
+    public boolean uploadFile(final String remotePath, final File file) {
+        Assert.notNull(file, "file to upload is null !");
+        if (!FileKit.isFile(file)) {
+            throw new InternalException("[{}] is not a file!", file);
+        }
+        return uploadFile(remotePath, file.getName(), file);
     }
 
     /**
@@ -996,21 +599,36 @@ public class CommonsFtp extends AbstractFtp {
     }
 
     /**
-     * Gets an input stream for reading a remote file. This method is designed to be overridden by subclasses for custom
-     * stream handling. When overriding, ensure proper stream management and resource cleanup.
-     * <p>
-     * and returns to the original directory if backToPwd is enabled. Subclasses may override to add buffering, progress
-     * monitoring, or enhanced error handling.
+     * Checks if a directory on the FTP server has any sub-elements (directories or files).
      *
-     * @param path The path of the remote file to read.
-     * @return An input stream for reading the remote file.
+     * @param path The file path.
+     * @return True if it exists, false otherwise.
      * @throws InternalException if an I/O error occurs.
      */
-    @Override
-    public InputStream getFileStream(final String path) {
-        final String fileName = FileName.getName(path);
-        final String dir = StringKit.removeSuffix(path, fileName);
-        return getFileStream(dir, fileName);
+    public boolean existFile(final String path) throws InternalException {
+        final FTPFile[] ftpFileArr;
+        try {
+            ftpFileArr = client.listFiles(path);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+        return ArrayKit.isNotEmpty(ftpFileArr);
+    }
+
+    /**
+     * Gets the FTPClient object.
+     *
+     * @return The {@link FTPClient}.
+     */
+    public FTPClient getClient() {
+        return this.client;
     }
 
     /**
@@ -1051,12 +669,413 @@ public class CommonsFtp extends AbstractFtp {
     }
 
     /**
-     * Gets the FTPClient object.
+     * Initializes the connection.
      *
-     * @return The {@link FTPClient}.
+     * @return this
      */
-    public FTPClient getClient() {
-        return this.client;
+    public CommonsFtp init() {
+        return this.init(this.ftpConfig, this.mode);
+    }
+
+    /**
+     * Initializes the connection.
+     *
+     * @param config The FTP configuration.
+     * @param mode   The FTP data connection mode.
+     * @return this
+     */
+    public CommonsFtp init(final FtpConfig config, final FtpMode mode) {
+        final FTPClient client = new FTPClient();
+        client.setRemoteVerificationEnabled(false);
+
+        final java.nio.charset.Charset charset = config.getCharset();
+        if (null != charset) {
+            client.setControlEncoding(charset.toString());
+        }
+        client.setConnectTimeout((int) config.getConnector().getTimeout());
+        final String systemKey = config.getSystemKey();
+        if (StringKit.isNotBlank(systemKey)) {
+            final FTPClientConfig conf = new FTPClientConfig(systemKey);
+            final String serverLanguageCode = config.getServerLanguageCode();
+            if (StringKit.isNotBlank(serverLanguageCode)) {
+                conf.setServerLanguageCode(config.getServerLanguageCode());
+            }
+            client.configure(conf);
+        }
+
+        // connect
+        final Connector connector = config.getConnector();
+        try {
+            // Connect to the FTP server
+            client.connect(connector.getHost(), connector.getPort());
+            client.setSoTimeout((int) config.getSoTimeout());
+            // Log in to the FTP server
+            client.login(connector.getUser(), connector.getPassword());
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+        final int replyCode = client.getReplyCode(); // Check if login was successful
+        if (!FTPReply.isPositiveCompletion(replyCode)) {
+            try {
+                client.disconnect();
+            } catch (final IOException e) {
+                Logger.warn(
+                        false,
+                        "Extra",
+                        e,
+                        "FTP operation failed: provider={}, exception={}",
+                        "CommonsFtp",
+                        e.getClass().getSimpleName());
+                // ignore
+            }
+            throw new InternalException("Login failed for user [{}], reply code is: [{}]", connector.getUser(),
+                    replyCode);
+        }
+        this.client = client;
+        if (mode != null) {
+            // noinspection resource
+            setMode(mode);
+        }
+        return this;
+    }
+
+    /**
+     * Gets whether to return to the current directory after an operation.
+     *
+     * @return True if it returns to the current directory, false otherwise.
+     */
+    public boolean isBackToPwd() {
+        return this.backToPwd;
+    }
+
+    /**
+     * Lists all files and directories in a given path without recursion. This method automatically filters out "." and
+     * "..".
+     *
+     * @param path      The directory path.
+     * @param predicate A filter for the files. If null, no filtering is applied (besides removing "." and "..").
+     * @return A list of file or directory names.
+     */
+    public List<String> ls(final String path, final PredicateX<FTPFile> predicate) {
+        return CollKit.map(lsFiles(path, predicate), FTPFile::getName);
+    }
+
+    /**
+     * Lists all files and directories in a given path without recursion. This method automatically filters out "." and
+     * "..".
+     *
+     * @param path      The directory path.
+     * @param predicate A filter for the files. If null, no filtering is applied (besides removing "." and "..").
+     * @return A list of files or directories.
+     */
+    public List<FTPFile> lsFiles(final String path, final PredicateX<FTPFile> predicate) {
+        final FTPFile[] ftpFiles = lsFiles(path);
+        if (ArrayKit.isEmpty(ftpFiles)) {
+            return ListKit.empty();
+        }
+
+        final List<FTPFile> result = new ArrayList<>(ftpFiles.length - 2 <= 0 ? ftpFiles.length : ftpFiles.length - 2);
+        String fileName;
+        for (final FTPFile ftpFile : ftpFiles) {
+            fileName = ftpFile.getName();
+            if (!StringKit.equals(Symbol.DOT, fileName) && !StringKit.equals(Symbol.DOUBLE_DOT, fileName)) {
+                if (null == predicate || predicate.test(ftpFile)) {
+                    result.add(ftpFile);
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Lists all files and directories in a given path without recursion.
+     *
+     * @param path The directory path. If the directory does not exist, an exception is thrown.
+     * @return An array of files or directories.
+     * @throws InternalException if an I/O error occurs.
+     */
+    public FTPFile[] lsFiles(final String path) throws InternalException {
+        String pwd = null;
+        if (StringKit.isNotBlank(path)) {
+            pwd = pwd();
+            if (!cd(path)) {
+                throw new InternalException("Change dir to [{}] error, maybe path not exist!", path);
+            }
+        }
+
+        FTPFile[] ftpFiles;
+        try {
+            ftpFiles = this.client.listFiles();
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        } finally {
+            // Return to the original directory
+            cd(pwd);
+        }
+
+        return ftpFiles;
+    }
+
+    /**
+     * Creates a CommonsFtp instance with anonymous login.
+     *
+     * @param host The domain name or IP address.
+     * @return A new CommonsFtp instance.
+     */
+    public static CommonsFtp of(final String host) {
+        return of(host, Port._21.getPort());
+    }
+
+    /**
+     * Creates a CommonsFtp instance with anonymous login.
+     *
+     * @param host The domain name or IP address.
+     * @param port The port number.
+     * @return A new CommonsFtp instance.
+     */
+    public static CommonsFtp of(final String host, final int port) {
+        return of(host, port, "anonymous", Normal.EMPTY);
+    }
+
+    /**
+     * Creates a CommonsFtp instance.
+     *
+     * @param host     The domain name or IP address.
+     * @param port     The port number.
+     * @param user     The username.
+     * @param password The password.
+     * @return A new CommonsFtp instance.
+     */
+    public static CommonsFtp of(final String host, final int port, final String user, final String password) {
+        return of(Connector.of(host, port, user, password), DEFAULT_CHARSET);
+    }
+
+    /**
+     * Creates a CommonsFtp instance.
+     *
+     * @param connector The connection information, including host, port, user, password, etc.
+     * @param charset   The character encoding.
+     * @return A new CommonsFtp instance.
+     */
+    public static CommonsFtp of(final Connector connector, final java.nio.charset.Charset charset) {
+        return of(connector, charset, null, null);
+    }
+
+    /**
+     * Creates a CommonsFtp instance.
+     *
+     * @param connector          The connection information, including host, port, user, password, etc.
+     * @param charset            The character encoding.
+     * @param serverLanguageCode The server language code (e.g., "zh").
+     * @param systemKey          The server system key (e.g., org.apache.commons.net.ftp.FTPClientConfig.SYST_NT).
+     * @return A new CommonsFtp instance.
+     */
+    public static CommonsFtp of(
+            final Connector connector,
+            final java.nio.charset.Charset charset,
+            final String serverLanguageCode,
+            final String systemKey) {
+        return of(connector, charset, serverLanguageCode, systemKey, null);
+    }
+
+    /**
+     * Creates a CommonsFtp instance.
+     *
+     * @param connector          The connection information, including host, port, user, password, etc.
+     * @param charset            The character encoding.
+     * @param serverLanguageCode The server language code.
+     * @param systemKey          The system key.
+     * @param mode               The FTP data connection mode.
+     * @return A new CommonsFtp instance.
+     */
+    public static CommonsFtp of(
+            final Connector connector,
+            final java.nio.charset.Charset charset,
+            final String serverLanguageCode,
+            final String systemKey,
+            final FtpMode mode) {
+        return new CommonsFtp(new FtpConfig(connector, charset, serverLanguageCode, systemKey), mode);
+    }
+
+    /**
+     * Sets whether to return to the current directory after an operation.
+     *
+     * @param backToPwd True to return to the current directory, false otherwise.
+     * @return this
+     */
+    public CommonsFtp setBackToPwd(final boolean backToPwd) {
+        this.backToPwd = backToPwd;
+        return this;
+    }
+
+    /**
+     * Sets the FTP data connection mode.
+     *
+     * @param mode The FTP data connection mode.
+     * @return this
+     */
+    public CommonsFtp setMode(final FtpMode mode) {
+        this.mode = mode;
+        switch (mode) {
+            case ACTIVE:
+                this.client.enterLocalActiveMode();
+                break;
+
+            case PASSIVE:
+                this.client.enterLocalPassiveMode();
+                break;
+        }
+        return this;
+    }
+
+    /**
+     * Gets the status of a directory on the server.
+     *
+     * @param path The path.
+     * @return An integer status code, which varies by server.
+     * @throws InternalException if an I/O error occurs.
+     */
+    public int stat(final String path) throws InternalException {
+        try {
+            return this.client.stat(path);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Recursively uploads files (including directories). When uploading, if uploadFile is a directory, only its
+     * contents (subdirectories and files) are copied to the target path, not the directory itself. Parent directories
+     * are created automatically during upload.
+     *
+     * @param remotePath The directory path.
+     * @param uploadFile The file or directory to upload.
+     */
+    public void upload(final String remotePath, final File uploadFile) {
+        if (!FileKit.isDirectory(uploadFile)) {
+            this.uploadFile(remotePath, uploadFile);
+            return;
+        }
+
+        final File[] files = uploadFile.listFiles();
+        if (ArrayKit.isEmpty(files)) {
+            return;
+        }
+
+        final List<File> dirs = new ArrayList<>(files.length);
+        // First, process only files to avoid incorrect directory structures
+        for (final File f : files) {
+            if (f.isDirectory()) {
+                dirs.add(f);
+            } else {
+                this.uploadFile(remotePath, f);
+            }
+        }
+        // Second, process only directories
+        for (final File f : dirs) {
+            final String dir = FileKit.normalize(remotePath + Symbol.SLASH + f.getName());
+            upload(dir, f);
+        }
+    }
+
+    /**
+     * Uploads a file to the specified directory. Options are the same as above.
+     *
+     * @param file       The file to upload.
+     * @param remotePath The server path, which can be {@code null}, a relative path, or an absolute path.
+     * @param fileName   A custom file name to save on the server.
+     * @return True if the upload is successful, false otherwise.
+     * @throws InternalException if an I/O error occurs.
+     */
+    public boolean uploadFile(final String remotePath, final String fileName, final File file)
+            throws InternalException {
+        try (final InputStream in = FileKit.getInputStream(file)) {
+            return uploadFile(remotePath, fileName, in);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Uploads a file to the specified directory. Options are the same as above.
+     *
+     * @param remotePath The server path, which can be {@code null}, a relative path, or an absolute path.
+     * @param fileName   The file name.
+     * @param fileStream The file stream.
+     * @return True if the upload is successful, false otherwise.
+     * @throws InternalException if an I/O error occurs.
+     */
+    public boolean uploadFile(final String remotePath, final String fileName, final InputStream fileStream)
+            throws InternalException {
+        try {
+            client.setFileType(FTPClient.BINARY_FILE_TYPE);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+
+        String pwd = null;
+        if (this.backToPwd) {
+            pwd = pwd();
+        }
+
+        if (StringKit.isNotBlank(remotePath)) {
+            mkDirs(remotePath);
+            if (!cd(remotePath)) {
+                throw new InternalException("Change dir to [{}] error, maybe dir not exist!", remotePath);
+            }
+        }
+
+        try {
+            return client.storeFile(fileName, fileStream);
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "FTP operation failed: provider={}, exception={}",
+                    "CommonsFtp",
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        } finally {
+            if (this.backToPwd) {
+                cd(pwd);
+            }
+        }
     }
 
     /**
@@ -1098,25 +1117,6 @@ public class CommonsFtp extends AbstractFtp {
     }
 
     /**
-     * Closes the FTP connection and releases all resources. This method is designed to be overridden by subclasses for
-     * custom cleanup logic. When overriding, ensure the method is idempotent and all resources are properly released.
-     * <p>
-     * Subclasses should call {@code super.close()} to ensure proper cleanup of inherited resources.
-     *
-     * @throws IOException if an I/O error occurs during disconnection.
-     */
-    @Override
-    public void close() throws IOException {
-        if (null != this.client) {
-            this.client.logout();
-            if (this.client.isConnected()) {
-                this.client.disconnect();
-            }
-            this.client = null;
-        }
-    }
-
-    /**
      * Completes the pending FTP transfer when the returned stream is closed.
      */
     private class PendingCommandInputStream extends FilterInputStream {
@@ -1130,6 +1130,11 @@ public class CommonsFtp extends AbstractFtp {
             super(inputStream);
         }
 
+        /**
+         * Closes this stream and completes the pending FTP transfer, preserving any I/O failure.
+         *
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void close() throws IOException {
             IOException failure = null;

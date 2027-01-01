@@ -118,7 +118,6 @@ public record BulkResponse(List<String> schemas, List<Operation> operations) {
      * @param location absolute URI of the affected resource when supplied
      * @param response standard SCIM Error object for an unsuccessful result
      * @param status   three-digit decimal HTTP status code
-     * @author Kimi Liu
      */
     public record Operation(Http.Method method, Optional<String> bulkId, Optional<String> location,
             Optional<JsonValue.ObjectValue> response, String status) {

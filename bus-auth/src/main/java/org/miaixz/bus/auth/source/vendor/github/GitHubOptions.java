@@ -128,6 +128,37 @@ public record GitHubOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
+     * Returns the Enterprise slug only for constrained management target templates.
+     *
+     * @return Enterprise slug or empty for browser login
+     */
+    @Override
+    public Optional<String> templateTenant() {
+        return GitHubManifest.ENTERPRISE.equals(variant) ? Optional.of(clientId) : Optional.empty();
+    }
+
+    /**
+     * Returns a diagnostic representation without app, credential, or callback values.
+     *
+     * @return redacted options description
+     */
+    @Override
+    public String toString() {
+        return "GitHubOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<GitHubOptions> type() {
+        return GitHubOptions.class;
+    }
+
+    /**
      * Tests one scope against the GitHub identity and refresh permissions accepted by this Source.
      *
      * @param value exact scope value
@@ -156,37 +187,6 @@ public record GitHubOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
         } catch (URISyntaxException cause) {
             throw new ValidateException("GitHub redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns the Enterprise slug only for constrained management target templates.
-     *
-     * @return Enterprise slug or empty for browser login
-     */
-    @Override
-    public Optional<String> templateTenant() {
-        return GitHubManifest.ENTERPRISE.equals(variant) ? Optional.of(clientId) : Optional.empty();
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<GitHubOptions> type() {
-        return GitHubOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic representation without app, credential, or callback values.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "GitHubOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

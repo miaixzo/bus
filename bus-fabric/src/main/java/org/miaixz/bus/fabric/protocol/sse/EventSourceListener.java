@@ -36,12 +36,11 @@ public abstract class EventSourceListener {
     }
 
     /**
-     * Invoked after the SSE response has been accepted.
+     * Invoked when the event stream reaches a normal EOF.
      *
      * @param eventSource event source
-     * @param response    HTTP response metadata with an empty body
      */
-    public void onOpen(final EventSource eventSource, final HttpResponse response) {
+    public void onClosed(final EventSource eventSource) {
         // Default listener intentionally performs no action.
     }
 
@@ -58,15 +57,6 @@ public abstract class EventSourceListener {
     }
 
     /**
-     * Invoked when the event stream reaches a normal EOF.
-     *
-     * @param eventSource event source
-     */
-    public void onClosed(final EventSource eventSource) {
-        // Default listener intentionally performs no action.
-    }
-
-    /**
      * Invoked when open or stream processing fails.
      *
      * @param eventSource event source
@@ -74,6 +64,16 @@ public abstract class EventSourceListener {
      * @param response    response metadata when available
      */
     public void onFailure(final EventSource eventSource, final Throwable throwable, final HttpResponse response) {
+        // Default listener intentionally performs no action.
+    }
+
+    /**
+     * Invoked after the SSE response has been accepted.
+     *
+     * @param eventSource event source
+     * @param response    HTTP response metadata with an empty body
+     */
+    public void onOpen(final EventSource eventSource, final HttpResponse response) {
         // Default listener intentionally performs no action.
     }
 

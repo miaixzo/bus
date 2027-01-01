@@ -59,6 +59,17 @@ final class AixSensors extends AbstractSensors {
     }
 
     /**
+     * Queries the cpu voltage.
+     *
+     * @return the query cpu voltage result
+     */
+    @Override
+    public double queryCpuVoltage() {
+        // Not available in general without specialized software
+        return 0d;
+    }
+
+    /**
      * Queries the fan speeds.
      *
      * @return the query fan speeds result
@@ -74,17 +85,6 @@ final class AixSensors extends AbstractSensors {
             }
         }
         return new int[fans];
-    }
-
-    /**
-     * Queries the cpu voltage.
-     *
-     * @return the query cpu voltage result
-     */
-    @Override
-    public double queryCpuVoltage() {
-        // Not available in general without specialized software
-        return 0d;
     }
 
 }

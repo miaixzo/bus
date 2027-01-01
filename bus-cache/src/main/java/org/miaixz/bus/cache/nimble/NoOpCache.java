@@ -47,6 +47,14 @@ public class NoOpCache<K, V> implements CacheX<K, V> {
     }
 
     /**
+     * Performs no operation.
+     */
+    @Override
+    public void clear() {
+        // No-op
+    }
+
+    /**
      * Performs no operation and always returns {@code null}.
      *
      * @param key The cache key.
@@ -55,18 +63,6 @@ public class NoOpCache<K, V> implements CacheX<K, V> {
     @Override
     public V read(K key) {
         return null;
-    }
-
-    /**
-     * Performs no operation.
-     *
-     * @param key    The cache key.
-     * @param value  The cache value.
-     * @param expire The expiration time in milliseconds.
-     */
-    @Override
-    public void write(K key, V value, long expire) {
-        // No-op
     }
 
     /**
@@ -83,17 +79,6 @@ public class NoOpCache<K, V> implements CacheX<K, V> {
     /**
      * Performs no operation.
      *
-     * @param keyValueMap A map of key-value pairs.
-     * @param expire      The expiration time in milliseconds.
-     */
-    @Override
-    public void write(Map<K, V> keyValueMap, long expire) {
-        // No-op
-    }
-
-    /**
-     * Performs no operation.
-     *
      * @param keys The keys to be removed.
      */
     @Override
@@ -103,9 +88,24 @@ public class NoOpCache<K, V> implements CacheX<K, V> {
 
     /**
      * Performs no operation.
+     *
+     * @param key    The cache key.
+     * @param value  The cache value.
+     * @param expire The expiration time in milliseconds.
      */
     @Override
-    public void clear() {
+    public void write(K key, V value, long expire) {
+        // No-op
+    }
+
+    /**
+     * Performs no operation.
+     *
+     * @param keyValueMap A map of key-value pairs.
+     * @param expire      The expiration time in milliseconds.
+     */
+    @Override
+    public void write(Map<K, V> keyValueMap, long expire) {
         // No-op
     }
 

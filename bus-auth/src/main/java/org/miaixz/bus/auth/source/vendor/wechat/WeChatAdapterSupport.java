@@ -32,7 +32,7 @@ import org.miaixz.bus.auth.FabricX.Response;
 import org.miaixz.bus.auth.FabricX.Url;
 import org.miaixz.bus.auth.FabricX.UrlBuilder;
 import org.miaixz.bus.auth.Identity.Evidence;
-import org.miaixz.bus.auth.guard.ReplayGuard;
+import org.miaixz.bus.auth.guard.verify.ReplayGuard;
 import org.miaixz.bus.auth.shared.SecretLease;
 import org.miaixz.bus.auth.source.SourceServices;
 import org.miaixz.bus.auth.source.SourceWorkflow;
@@ -173,460 +173,6 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
     }
 
     /**
-     * Classifies HTTP or platform errors and returns {@code null} only for an exact success status.
-     *
-     * @param response  owned platform response
-     * @param object    decoded response object
-     * @param operation non-sensitive operation label
-     * @param <T>       expected successful value type
-     * @return rejection/failure, or {@code null} for HTTP 200 with absent/zero errcode
-     */
-    private static <T> Outcome<T> platformError(
-            final Response response,
-            final JsonValue.ObjectValue object,
-            final String operation) {
-        if (response.code() == Http.Status.TOO_MANY_REQUESTS || response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(ErrorCode._502, operation + " is unavailable");
-        }
-        if (response.code() != Http.Status.OK) {
-            return rejected(operation + " rejected the request");
-        }
-        final JsonValue value = object.values().get("errcode");
-        if (value == null || value instanceof JsonValue.NullValue) {
-            if (object.values().containsKey("errmsg")) {
-                throw new ValidateException("WeChat errmsg requires errcode");
-            }
-            return null;
-        }
-        final long code = exactLong(object, "errcode");
-        optionalString(object, "errmsg");
-        return code == 0L ? null : rejected(operation + " returned a platform error");
-    }
-
-    /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required non-blank string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null || value.isBlank()) {
-            throw new ValidateException("WeChat response requires a non-blank string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional non-blank JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return string value or {@code null} when absent or explicit null
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("WeChat response member must be a non-blank JSON string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one required nested JSON object.
-     *
-     * @param object decoded parent object
-     * @param name   exact nested member name
-     * @return required nested object
-     */
-    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.ObjectValue nested)) {
-            throw new ValidateException("WeChat response requires a JSON object member: " + name);
-        }
-        return nested;
-    }
-
-    /**
-     * Validates one optional nested JSON object while deliberately excluding it from identity attributes.
-     *
-     * @param object decoded parent object
-     * @param name   exact optional member name
-     */
-    private static void optionalObject(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value != null && !(value instanceof JsonValue.NullValue) && !(value instanceof JsonValue.ObjectValue)) {
-            throw new ValidateException("WeChat optional response member must be a JSON object: " + name);
-        }
-    }
-
-    /**
-     * Validates one optional nested JSON array while deliberately excluding it from identity attributes.
-     *
-     * @param object decoded parent object
-     * @param name   exact optional member name
-     */
-    private static void optionalArray(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value != null && !(value instanceof JsonValue.NullValue) && !(value instanceof JsonValue.ArrayValue)) {
-            throw new ValidateException("WeChat optional response member must be a JSON array: " + name);
-        }
-    }
-
-    /**
-     * Verifies every member of one selected private WeChat document by semantic document kind.
-     *
-     * @param kind   selected private document kind
-     * @param object decoded platform object
-     * @return whether every decoded member is registered for the selected document
-     */
-    private static boolean members(final WireKind kind, final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            final boolean known = switch (kind) {
-                case WECHAT_TOKEN -> switch (name) {
-                    case "errcode", "errmsg", OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.REFRESH_TOKEN, "openid", OAuth2.Parameters.SCOPE, "unionid", "is_snapshotuser" -> true;
-                    default -> false;
-                };
-                case WECHAT_PROFILE -> switch (name) {
-                    case "errcode", "errmsg", "openid", "nickname", "sex", "province", "city", "country", "headimgurl", "privilege", "unionid" -> true;
-                    default -> false;
-                };
-                case MINI -> switch (name) {
-                    case "errcode", "errmsg", "session_key", "openid", "unionid" -> true;
-                    default -> false;
-                };
-                case WORK_TOKEN -> switch (name) {
-                    case "errcode", "errmsg", OAuth2.Parameters.ACCESS_TOKEN, "provider_access_token", OAuth2.Parameters.EXPIRES_IN -> true;
-                    default -> false;
-                };
-                case EE_IDENTITY -> switch (name) {
-                    case "errcode", "errmsg", "userid", "user_ticket", OAuth2.Parameters.EXPIRES_IN, "open_userid" -> true;
-                    default -> false;
-                };
-                case EE_MEMBER -> switch (name) {
-                    case "errcode", "errmsg", "userid", "name", "department", "order", "position", "mobile", "gender", "email", "biz_mail", "is_leader_in_dept", "direct_leader", "avatar", "thumb_avatar", "telephone", "alias", "address", "open_userid", "main_department", "extattr", "external_position", "external_profile", "status", "qr_code" -> true;
-                    default -> false;
-                };
-                case EE_SENSITIVE -> switch (name) {
-                    case "errcode", "errmsg", "userid", "gender", "avatar", "qr_code", "mobile", "email", "biz_mail", "address" -> true;
-                    default -> false;
-                };
-                case EE_WEB_IDENTITY -> switch (name) {
-                    case "errcode", "errmsg", "UserId", "DeviceId", "OpenId" -> true;
-                    default -> false;
-                };
-                case WORK_THIRD_PARTY -> switch (name) {
-                    case "errcode", "errmsg", "usertype", "corp_info", "user_info", "redirect_login_info", "agent", "auth_info" -> true;
-                    default -> false;
-                };
-                case WORK_CORPORATION -> "corpid".equals(name);
-                case WORK_USER -> switch (name) {
-                    case "userid", "open_userid", "name", "avatar" -> true;
-                    default -> false;
-                };
-            };
-            if (!known) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Reads one exact integral JSON number or decimal string.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return exact long value
-     */
-    private static long exactLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        try {
-            if (value instanceof JsonValue.NumberValue number) {
-                return number.value().longValueExact();
-            }
-            if (value instanceof JsonValue.StringValue string && !string.value().isBlank()) {
-                return Long.parseLong(string.value());
-            }
-        } catch (ArithmeticException | NumberFormatException cause) {
-            throw new ValidateException("WeChat numeric member must be an exact long: " + name, cause);
-        }
-        throw new ValidateException("WeChat response requires an integral member: " + name);
-    }
-
-    /**
-     * Reads and validates one positive integral lifetime.
-     *
-     * @param object decoded response object
-     * @param name   exact lifetime member name
-     * @return positive lifetime in seconds
-     */
-    private static long positiveLong(final JsonValue.ObjectValue object, final String name) {
-        final long value = exactLong(object, name);
-        if (value <= 0L) {
-            throw new ValidateException("WeChat lifetime must be positive: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads an optional numeric zero-or-one platform marker.
-     *
-     * @param object decoded response object
-     * @param name   exact marker member name
-     * @return {@code true} only for marker value one
-     */
-    private static boolean optionalZeroOrOne(final JsonValue.ObjectValue object, final String name) {
-        if (!object.values().containsKey(name) || object.values().get(name) instanceof JsonValue.NullValue) {
-            return false;
-        }
-        final long value = exactLong(object, name);
-        if (value != 0L && value != 1L) {
-            throw new ValidateException("WeChat marker must be zero or one: " + name);
-        }
-        return value == 1L;
-    }
-
-    /**
-     * Copies one optional string member into the identity attribute map.
-     *
-     * @param source decoded response object
-     * @param target mutable map used only during identity construction
-     * @param name   exact attribute name
-     */
-    private static void copyString(
-            final JsonValue.ObjectValue source,
-            final Map<String, JsonValue> target,
-            final String name) {
-        add(target, name, optionalString(source, name));
-    }
-
-    /**
-     * Copies one optional exact integral number into the identity attribute map.
-     *
-     * @param source decoded response object
-     * @param target mutable map used only during identity construction
-     * @param name   exact attribute name
-     */
-    private static void copyNumber(
-            final JsonValue.ObjectValue source,
-            final Map<String, JsonValue> target,
-            final String name) {
-        final JsonValue value = source.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return;
-        }
-        final long number = exactLong(source, name);
-        target.put(name, new JsonValue.NumberValue(BigDecimal.valueOf(number)));
-    }
-
-    /**
-     * Copies one optional immutable JSON array into the identity attribute map.
-     *
-     * @param source decoded response object
-     * @param target mutable map used only during identity construction
-     * @param name   exact attribute name
-     */
-    private static void copyArray(
-            final JsonValue.ObjectValue source,
-            final Map<String, JsonValue> target,
-            final String name) {
-        final JsonValue value = source.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return;
-        }
-        if (!(value instanceof JsonValue.ArrayValue array)) {
-            throw new ValidateException("WeChat response member must be a JSON array: " + name);
-        }
-        for (JsonValue item : array.values()) {
-            if (!(item instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-                throw new ValidateException("WeChat privilege array must contain non-blank strings");
-            }
-        }
-        target.put(name, new JsonValue.ArrayValue(array.values()));
-    }
-
-    /**
-     * Adds one non-null string attribute without admitting sensitive token material.
-     *
-     * @param attributes mutable identity attribute map
-     * @param name       safe attribute name
-     * @param value      optional non-sensitive value
-     */
-    private static void add(final Map<String, JsonValue> attributes, final String name, final String value) {
-        if (value != null) {
-            attributes.put(name, new JsonValue.StringValue(value));
-        }
-    }
-
-    /**
-     * Creates one federated identity evidence item.
-     *
-     * @param claim     exact subject claim name
-     * @param subject   verified subject value
-     * @param authority trusted platform authority
-     * @param timeout   shared clock source
-     * @return immutable evidence item
-     */
-    private static Evidence evidence(
-            final String claim,
-            final String subject,
-            final String authority,
-            final Timeout timeout) {
-        return new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
-                new Evidence.Claim(claim, new JsonValue.StringValue(subject), authority, timeout.clock().now()));
-    }
-
-    /**
-     * Maps one standard OAuth authorization error to a safe rejected outcome.
-     *
-     * @param error decoded standard authorization error branch
-     * @param <T>   expected successful value type
-     * @return rejected outcome retaining only the standard error identifier
-     */
-    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, "WeChat authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(Map.of(
-                                Builder.OAUTH_ERROR,
-                                new JsonValue.StringValue(error.response().error().value())))));
-    }
-
-    /**
-     * Narrows a delegated Source outcome through the declared response class.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared successful response class
-     * @param <S>          expected success type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates an immutable empty JSON object.
-     *
-     * @return implementation-neutral empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Erases an optional temporary request body.
-     *
-     * @param value temporary sensitive bytes, or {@code null}
-     */
-    private static void clear(final byte[] value) {
-        if (value != null) {
-            Arrays.fill(value, (byte) 0);
-        }
-    }
-
-    /**
-     * Materializes one operation-scoped client secret and clears the intermediate character buffer.
-     *
-     * @param lease open secret lease owned by the current operation
-     * @return transient string required by the platform encoder
-     */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            Arrays.fill(material, Symbol.C_NUL);
-        }
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome value
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected request or platform rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using the shared Bus error taxonomy.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Accepts one proprietary callback value only once.
-     *
-     * @param current  previously decoded value
-     * @param incoming newly decoded value
-     * @return incoming value when no value was previously decoded
-     * @throws ValidateException if the parameter occurred more than once
-     */
-    private static String unique(final String current, final String incoming) {
-        if (current != null) {
-            throw new ValidateException("WeCom callback parameter names must be unique");
-        }
-        return incoming;
-    }
-
-    /**
-     * Copies only registered non-error member values into the identity projection.
-     *
-     * @param source     validated member document
-     * @param attributes mutable operation-local identity attributes
-     */
-    private static void copyMemberAttributes(
-            final JsonValue.ObjectValue source,
-            final Map<String, JsonValue> attributes) {
-        source.values().forEach((name, value) -> {
-            if (!"errcode".equals(name) && !"errmsg".equals(name) && !"userid".equals(name)
-                    && !(value instanceof JsonValue.NullValue)) {
-                attributes.put(name, value);
-            }
-        });
-    }
-
-    /**
-     * Returns the exact selected WeChat variant capability manifest.
-     *
-     * @return immutable WeChat capability manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes browser Source authentication, Mini Program direct authentication, or public OAuth authorization.
      *
      * @param capability exact runtime-selected capability
@@ -651,11 +197,13 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
         }
         if (!WeChatManifest.MINI.equals(options.variant()) && capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (!WeChatManifest.MINI.equals(options.variant()) && capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::browserIdentity, context, timeout),
                     capability.responseType());
         }
@@ -665,35 +213,60 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
         if (WeChatManifest.MINI.equals(options.variant()) && capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.OneTimeCode oneTimeCode
                 && sourceId.equals(oneTimeCode.sourceId())) {
-            return narrow(miniProgram(oneTimeCode.code(), context, timeout), capability.responseType());
+            return Outcome.narrow(miniProgram(oneTimeCode.code(), context, timeout), capability.responseType());
         }
         return completed(rejected("WeChat capability request is invalid"));
     }
 
     /**
-     * Builds the selected browser redirect around generated one-time state.
+     * Returns the exact selected WeChat variant capability manifest.
      *
-     * @param initiation generated browser correlation material
-     * @param context    immutable invocation context retained by the uniform operation signature
-     * @param timeout    shared end-to-end timeout
-     * @return prepared authorization redirect
+     * @return immutable WeChat capability manifest
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
-            final Timeout timeout) {
-        Assert.notNull(context, "WeChat authorization context must not be null");
-        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(failed(ErrorCode._500, "WeChat browser material violates the selected manifest"));
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Selects the exact private access operation used by the active browser variant.
+     *
+     * @param code    consumed callback code retained for the following identity request
+     * @param secret  live client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return private access material
+     */
+    private Outcome<PrivateAccess> acquireAccess(final String code, final SecretLease secret, final Timeout timeout) {
+        if (timeout.expired()) {
+            return failed(ErrorCode._408, "WeChat token request has no remaining timeout");
         }
+        return WeChatManifest.EE_QRCODE.equals(options.variant()) ? providerAccess(code, secret, timeout)
+                : queryAccess(code, secret, timeout);
+    }
+
+    /**
+     * Adds one non-null string attribute without admitting sensitive token material.
+     *
+     * @param attributes mutable identity attribute map
+     * @param name       safe attribute name
+     * @param value      optional non-sensitive value
+     */
+    private static void add(final Map<String, JsonValue> attributes, final String name, final String value) {
+        if (value != null) {
+            attributes.put(name, new JsonValue.StringValue(value));
+        }
+    }
+
+    /**
+     * Applies the standard authorization capability contract before encoding registered WeChat deviations.
+     *
+     * @param request standard OAuth authorization request
+     * @return completed authorization URL outcome
+     */
+    private CompletionStage<Outcome<Url>> authorization(final AuthorizationRequest request) {
         try {
-            final String location = oauthVariant()
-                    ? authorize(
-                            new AuthorizationRequest(ResponseType.CODE, options.clientId(), options.redirectUri(),
-                                    Optional.of(new Scope(options.scopes())), Optional.of(initiation.state()),
-                                    Optional.empty(), Optional.empty(), emptyObject())).toString()
-                    : workAuthorization(initiation.state()).toString();
-            return completed(Outcome.succeeded(new RedirectManager.Prepared(location, initiation.state())));
+            return valid(request) ? completed(Outcome.succeeded(authorize(request)))
+                    : completed(rejected("WeChat authorization request does not match the compiled Source"));
         } catch (RuntimeException cause) {
             return completed(rejected("WeChat authorization request is invalid"));
         }
@@ -719,84 +292,6 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
                 .query(OAuth2.Parameters.RESPONSE_TYPE, request.responseType().value())
                 .query(OAuth2.Parameters.SCOPE, String.join(Symbol.COMMA, request.scope().getOrNull().values()))
                 .query(OAuth2.Parameters.STATE, request.state().getOrNull()).fragment("wechat_redirect").build();
-    }
-
-    /**
-     * Applies the standard authorization capability contract before encoding registered WeChat deviations.
-     *
-     * @param request standard OAuth authorization request
-     * @return completed authorization URL outcome
-     */
-    private CompletionStage<Outcome<Url>> authorization(final AuthorizationRequest request) {
-        try {
-            return valid(request) ? completed(Outcome.succeeded(authorize(request)))
-                    : completed(rejected("WeChat authorization request does not match the compiled Source"));
-        } catch (RuntimeException cause) {
-            return completed(rejected("WeChat authorization request is invalid"));
-        }
-    }
-
-    /**
-     * Validates one public standard authorization request against the selected WeChat registration.
-     *
-     * @param request standard OAuth authorization request
-     * @return whether every public request field matches the selected Source
-     */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope scope = request.scope().getOrNull();
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && scope != null
-                && options.scopes().equals(scope.values()) && request.state().isPresent()
-                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
-                && request.extensions().values().isEmpty();
-    }
-
-    /**
-     * Encodes one proprietary WeCom browser authorization URL.
-     *
-     * @param state generated one-time correlation value
-     * @return exact selected WeCom redirect target
-     */
-    private Url workAuthorization(final String state) {
-        final UrlBuilder builder = variant.targets().resolve(options).authorization().getOrNull().url().newBuilder();
-        if (WeChatManifest.EE.equals(options.variant())) {
-            builder.query("login_type", options.loginType()).query("appid", options.clientId());
-            if (!options.agentId().isEmpty()) {
-                builder.query("agentid", options.agentId());
-            }
-            return builder.query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .query(OAuth2.Parameters.STATE, state).query("lang", options.language()).fragment("wechat_redirect")
-                    .build();
-        }
-        if (WeChatManifest.EE_QRCODE.equals(options.variant())) {
-            return builder.query("appid", options.clientId())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .query(OAuth2.Parameters.STATE, state).query("usertype", options.userType()).build();
-        }
-        return builder.query("appid", options.clientId()).query("agentid", options.agentId())
-                .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
-                .query(OAuth2.Parameters.SCOPE, String.join(Symbol.COMMA, options.scopes()))
-                .query(OAuth2.Parameters.STATE, state).fragment("wechat_redirect").build();
-    }
-
-    /**
-     * Extracts the unique state from the selected strict callback branch.
-     *
-     * @param callback raw inbound callback
-     * @return one-time browser correlation value
-     */
-    private String state(final Callback.Inbound callback) {
-        if (oauthVariant()) {
-            return switch (decodeOAuth(callback)) {
-                case AuthorizationResponseDecoder.Success success -> success.response().state()
-                        .orElseThrow(() -> new ValidateException("WeChat OAuth success requires state"));
-                case AuthorizationResponseDecoder.Error error -> error.response().state()
-                        .orElseThrow(() -> new ValidateException("WeChat OAuth error requires state"));
-                default -> throw new IllegalStateException("Unsupported protocol model implementation");
-            };
-        }
-        return callback(callback).state();
     }
 
     /**
@@ -875,78 +370,286 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
     }
 
     /**
-     * Selects the exact private access operation used by the active browser variant.
+     * Validates and indexes one exact proprietary WeCom callback branch.
      *
-     * @param code    consumed callback code retained for the following identity request
-     * @param secret  live client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return private access material
+     * @param callback raw inbound callback
+     * @return immutable typed callback branch
      */
-    private Outcome<PrivateAccess> acquireAccess(final String code, final SecretLease secret, final Timeout timeout) {
-        if (timeout.expired()) {
-            return failed(ErrorCode._408, "WeChat token request has no remaining timeout");
+    private CallbackWire callback(final Callback.Inbound callback) {
+        final Callback.Inbound inbound = Assert.notNull(callback, "WeCom callback must not be null");
+        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
+            throw new ValidateException("WeCom callback transport or target is invalid");
         }
-        return WeChatManifest.EE_QRCODE.equals(options.variant()) ? providerAccess(code, secret, timeout)
-                : queryAccess(code, secret, timeout);
+        String code = null;
+        String state = null;
+        String error = null;
+        String errorDescription = null;
+        for (Callback.Parameter parameter : inbound.parameters()) {
+            final String value = parameter.value();
+            if (value.isBlank()) {
+                throw new ValidateException("WeCom callback parameter values must not be blank");
+            }
+            switch (parameter.name()) {
+                case OAuth2.Parameters.CODE -> code = unique(code, value);
+                case OAuth2.Parameters.STATE -> state = unique(state, value);
+                case OAuth2.Parameters.ERROR -> error = unique(error, value);
+                case OAuth2.Parameters.ERROR_DESCRIPTION -> errorDescription = unique(errorDescription, value);
+                default -> throw new ValidateException("WeCom callback contains an unsupported parameter");
+            }
+        }
+        return new CallbackWire(code, state, error, errorDescription);
     }
 
     /**
-     * Sends the historical query-authenticated token or WeCom application-token request.
+     * Erases an optional temporary request body.
      *
-     * @param code    callback code retained for identity retrieval
-     * @param secret  live App Secret or Corp Secret lease
-     * @param timeout shared end-to-end timeout
-     * @return private access material
+     * @param value temporary sensitive bytes, or {@code null}
      */
-    private Outcome<PrivateAccess> queryAccess(final String code, final SecretLease secret, final Timeout timeout) {
-        try {
-            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
-            final var request = FabricX.http(variant.protocol(), timeout, services.policies()).url(endpoint)
-                    .method(Http.Method.GET);
-            if (oauthVariant()) {
-                request.query(
-                        OAuth2.Parameters.CODE,
-                        Assert.notBlank(code, "WeChat authorization code must not be blank"))
-                        .query("appid", options.clientId()).query("secret", secret(secret))
-                        .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value());
-            } else {
-                request.query("corpid", options.clientId()).query("corpsecret", secret(secret));
-            }
-            try (Response response = request.header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
-                return oauthVariant() ? decodeWeChatAccess(response) : decodeWorkAccess(response, code, false);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "WeChat query credential request failed");
+    private static void clear(final byte[] value) {
+        if (value != null) {
+            Arrays.fill(value, (byte) 0);
         }
     }
 
     /**
-     * Sends the WeCom service-provider JSON credential request.
+     * Sends the exact Mini Program query code-to-session request.
      *
-     * @param code    callback authorization code retained for get_login_info
-     * @param secret  live provider-secret lease
+     * @param code    replay-registered one-time code
+     * @param secret  owned App Secret lease
      * @param timeout shared end-to-end timeout
-     * @return provider access material
+     * @return completed direct Source initiation
      */
-    private Outcome<PrivateAccess> providerAccess(final String code, final SecretLease secret, final Timeout timeout) {
-        byte[] body = null;
-        try {
-            body = JsonKit.writeValue(
-                    new JsonValue.ObjectValue(Map.of(
-                            "corpid",
-                            new JsonValue.StringValue(options.clientId()),
-                            "provider_secret",
-                            new JsonValue.StringValue(secret(secret)))));
-            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
-            try (Response response = FabricX.http(Protocol.HTTPS, timeout, services.policies()).url(endpoint)
-                    .method(Http.Method.POST).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .body(body, MediaType.APPLICATION_JSON_TYPE).execute()) {
-                return decodeWorkAccess(response, code, true);
+    private CompletionStage<Outcome<SourceWorkflow.Stage>> codeSession(
+            final String code,
+            final SecretLease secret,
+            final Timeout timeout) {
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                if (timeout.expired()) {
+                    return WeChatAdapterSupport.<SourceWorkflow.Stage>failed(
+                            ErrorCode._408,
+                            "WeChat Mini Program request has no remaining timeout");
+                }
+                final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
+                try (Response response = FabricX.http(Protocol.HTTPS, timeout, services.policies()).url(endpoint)
+                        .method(Http.Method.GET).query("appid", options.clientId()).query("secret", secret(secret))
+                        .query("js_code", code)
+                        .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
+                        .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
+                    final Outcome<Identity> identity = decodeMiniProgram(response, timeout);
+                    return switch (identity) {
+                        case Outcome.Succeeded<Identity> success -> Outcome
+                                .succeeded(new SourceWorkflow.Stage.Completed(success.value()));
+                        case Outcome.Rejected<Identity> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Identity> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    };
+                }
+            } catch (RuntimeException cause) {
+                return WeChatAdapterSupport.<SourceWorkflow.Stage>failed(
+                        ErrorCode._502,
+                        "WeChat Mini Program request failed");
             }
+        }, services.executor());
+    }
+
+    /**
+     * Creates an already completed asynchronous outcome.
+     *
+     * @param outcome completed outcome value
+     * @param <T>     successful value type
+     * @return completed stage
+     */
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
+    }
+
+    /**
+     * Copies one optional immutable JSON array into the identity attribute map.
+     *
+     * @param source decoded response object
+     * @param target mutable map used only during identity construction
+     * @param name   exact attribute name
+     */
+    private static void copyArray(
+            final JsonValue.ObjectValue source,
+            final Map<String, JsonValue> target,
+            final String name) {
+        final JsonValue value = source.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return;
+        }
+        if (!(value instanceof JsonValue.ArrayValue array)) {
+            throw new ValidateException("WeChat response member must be a JSON array: " + name);
+        }
+        for (JsonValue item : array.values()) {
+            if (!(item instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+                throw new ValidateException("WeChat privilege array must contain non-blank strings");
+            }
+        }
+        target.put(name, new JsonValue.ArrayValue(array.values()));
+    }
+
+    /**
+     * Copies only registered non-error member values into the identity projection.
+     *
+     * @param source     validated member document
+     * @param attributes mutable operation-local identity attributes
+     */
+    private static void copyMemberAttributes(
+            final JsonValue.ObjectValue source,
+            final Map<String, JsonValue> attributes) {
+        source.values().forEach((name, value) -> {
+            if (!"errcode".equals(name) && !"errmsg".equals(name) && !"userid".equals(name)
+                    && !(value instanceof JsonValue.NullValue)) {
+                attributes.put(name, value);
+            }
+        });
+    }
+
+    /**
+     * Copies one optional exact integral number into the identity attribute map.
+     *
+     * @param source decoded response object
+     * @param target mutable map used only during identity construction
+     * @param name   exact attribute name
+     */
+    private static void copyNumber(
+            final JsonValue.ObjectValue source,
+            final Map<String, JsonValue> target,
+            final String name) {
+        final JsonValue value = source.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return;
+        }
+        final long number = exactLong(source, name);
+        target.put(name, new JsonValue.NumberValue(BigDecimal.valueOf(number)));
+    }
+
+    /**
+     * Copies one optional string member into the identity attribute map.
+     *
+     * @param source decoded response object
+     * @param target mutable map used only during identity construction
+     * @param name   exact attribute name
+     */
+    private static void copyString(
+            final JsonValue.ObjectValue source,
+            final Map<String, JsonValue> target,
+            final String name) {
+        add(target, name, optionalString(source, name));
+    }
+
+    /**
+     * Validates the visible member document before entering the optional sensitive-member operation.
+     *
+     * @param response   owned member response
+     * @param token      private application access token
+     * @param subject    verified callback userid
+     * @param userTicket optional one-time member ticket
+     * @param attributes mutable operation-local safe attribute projection
+     * @param timeout    shared end-to-end timeout
+     * @return verified and enriched enterprise identity
+     */
+    private Outcome<Identity> decodeEnterpriseMember(
+            final Response response,
+            final String token,
+            final String subject,
+            final String userTicket,
+            final Map<String, JsonValue> attributes,
+            final Timeout timeout) {
+        final JsonValue.ObjectValue object = object(response);
+        if (!members(WireKind.EE_MEMBER, object)) {
+            return failed(ErrorCode._502, "WeCom member response contains an unknown member");
+        }
+        final Outcome<Identity> error = platformError(response, object, "WeCom member endpoint");
+        if (error != null) {
+            return error;
+        }
+        if (!subject.equals(requiredString(object, "userid"))) {
+            return rejected("WeCom member userid does not match the login identity");
+        }
+        copyMemberAttributes(object, attributes);
+        return userTicket == null ? Outcome.succeeded(external(subject, attributes, "userid", WORK_AUTHORITY, timeout))
+                : sensitiveIdentity(token, subject, userTicket, attributes, timeout);
+    }
+
+    /**
+     * Strictly validates Mini Program code-to-session while discarding the returned session key.
+     *
+     * @param response owned code-to-session response
+     * @param timeout  shared clock used for evidence timestamping
+     * @return verified Mini Program OpenID identity
+     */
+    private Outcome<Identity> decodeMiniProgram(final Response response, final Timeout timeout) {
+        try {
+            final JsonValue.ObjectValue object = object(response);
+            if (!members(WireKind.MINI, object)) {
+                throw new ValidateException("WeChat Mini Program response contains an unknown member");
+            }
+            final Outcome<Identity> error = platformError(response, object, "WeChat Mini Program endpoint");
+            if (error != null) {
+                return error;
+            }
+            requiredString(object, "session_key");
+            final String subject = requiredString(object, "openid");
+            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+            copyString(object, attributes, "unionid");
+            return Outcome.succeeded(external(subject, attributes, "openid", WECHAT_AUTHORITY, timeout));
         } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "WeCom provider credential request failed");
-        } finally {
-            clear(body);
+            return failed(ErrorCode._502, "WeChat Mini Program response is invalid");
+        }
+    }
+
+    /**
+     * Decodes an OAuth callback after enforcing exact Source callback ownership.
+     *
+     * @param callback raw inbound callback
+     * @return discriminated standard authorization response
+     */
+    private AuthorizationResponseDecoder.Decoded decodeOAuth(final Callback.Inbound callback) {
+        final Callback.Inbound inbound = Assert.notNull(callback, "WeChat callback must not be null");
+        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
+            throw new ValidateException("WeChat callback URI or method is invalid");
+        }
+        return callbackDecoder.decode(inbound);
+    }
+
+    /**
+     * Strictly maps service-provider login using {@code user_info.userid} as the Source-local subject.
+     *
+     * @param response owned get_login_info response
+     * @param timeout  shared clock used for evidence timestamping
+     * @return verified service-provider user identity
+     */
+    private Outcome<Identity> decodeThirdPartyIdentity(final Response response, final Timeout timeout) {
+        try {
+            final JsonValue.ObjectValue object = object(response);
+            if (!members(WireKind.WORK_THIRD_PARTY, object)) {
+                throw new ValidateException("WeCom service-provider response contains an unknown member");
+            }
+            final Outcome<Identity> error = platformError(response, object, "WeCom service-provider identity endpoint");
+            if (error != null) {
+                return error;
+            }
+            final JsonValue.ObjectValue corporation = requiredObject(object, "corp_info");
+            final JsonValue.ObjectValue user = requiredObject(object, "user_info");
+            if (!members(WireKind.WORK_CORPORATION, corporation) || !members(WireKind.WORK_USER, user)) {
+                throw new ValidateException("WeCom service-provider nested identity members are invalid");
+            }
+            final String subject = requiredString(user, "userid");
+            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+            attributes.put("corpid", new JsonValue.StringValue(requiredString(corporation, "corpid")));
+            copyString(user, attributes, "open_userid");
+            copyString(user, attributes, "name");
+            copyString(user, attributes, "avatar");
+            copyNumber(object, attributes, "usertype");
+            optionalObject(object, "redirect_login_info");
+            optionalObject(object, "auth_info");
+            optionalArray(object, "agent");
+            return Outcome.succeeded(external(subject, attributes, "user_info.userid", WORK_AUTHORITY, timeout));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "WeCom service-provider identity response is invalid");
         }
     }
 
@@ -977,92 +680,6 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
                             unionId, snapshot));
         } catch (RuntimeException cause) {
             return failed(ErrorCode._502, "WeChat token endpoint returned an invalid response");
-        }
-    }
-
-    /**
-     * Strictly decodes a WeCom application or provider access-token document.
-     *
-     * @param response owned token endpoint response
-     * @param code     callback authorization code retained for identity retrieval
-     * @param provider whether the response must carry {@code provider_access_token}
-     * @return private WeCom access material
-     */
-    private Outcome<PrivateAccess> decodeWorkAccess(
-            final Response response,
-            final String code,
-            final boolean provider) {
-        try {
-            final JsonValue.ObjectValue object = object(response);
-            if (!members(WireKind.WORK_TOKEN, object)) {
-                throw new ValidateException("WeCom token response contains an unknown member");
-            }
-            final Outcome<PrivateAccess> error = platformError(response, object, "WeCom token endpoint");
-            if (error != null) {
-                return error;
-            }
-            positiveLong(object, OAuth2.Parameters.EXPIRES_IN);
-            final String token = requiredString(
-                    object,
-                    provider ? "provider_access_token" : OAuth2.Parameters.ACCESS_TOKEN);
-            if (provider && object.values().containsKey(OAuth2.Parameters.ACCESS_TOKEN)
-                    || !provider && object.values().containsKey("provider_access_token")) {
-                throw new ValidateException("WeCom token response uses the wrong credential member");
-            }
-            return Outcome.succeeded(
-                    new PrivateAccess(token, null, Assert.notBlank(code, "WeCom authorization code must not be blank"),
-                            null, null, false));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "WeCom token endpoint returned an invalid response");
-        }
-    }
-
-    /**
-     * Selects the exact private identity operation after access acquisition.
-     *
-     * @param access  private access material
-     * @param timeout shared end-to-end timeout
-     * @return verified external identity
-     */
-    private Outcome<Identity> identity(final PrivateAccess access, final Timeout timeout) {
-        if (oauthVariant()) {
-            return wechatIdentity(access, timeout);
-        }
-        if (WeChatManifest.EE_QRCODE.equals(options.variant())) {
-            return thirdPartyIdentity(access, timeout);
-        }
-        return workIdentity(access, timeout);
-    }
-
-    /**
-     * Builds a snapshot identity or retrieves and validates the public WeChat profile.
-     *
-     * @param access  private WeChat token result
-     * @param timeout shared end-to-end timeout
-     * @return verified OpenID identity
-     */
-    private Outcome<Identity> wechatIdentity(final PrivateAccess access, final Timeout timeout) {
-        if (WeChatManifest.MP.equals(options.variant()) && (options.scopes().contains("snsapi_base")
-                || "snsapi_base".equals(access.scope()) || access.snapshot())) {
-            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-            attributes.put("snapshot", new JsonValue.BooleanValue(true));
-            add(attributes, OAuth2.Parameters.SCOPE, access.scope());
-            add(attributes, "unionid", access.unionId());
-            return Outcome.succeeded(external(access.subject(), attributes, "openid", WECHAT_AUTHORITY, timeout));
-        }
-        if (timeout.expired()) {
-            return failed(ErrorCode._408, "WeChat profile request has no remaining timeout");
-        }
-        try {
-            final String endpoint = variant.targets().resolve(options).userInfo().getOrNull().url().toString();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
-                    .method(Http.Method.GET).query(OAuth2.Parameters.ACCESS_TOKEN, access.token())
-                    .query("openid", access.subject()).query("lang", PROFILE_LANGUAGE)
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
-                return decodeWeChatProfile(response, access, timeout);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "WeChat profile request failed");
         }
     }
 
@@ -1111,27 +728,39 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
     }
 
     /**
-     * Retrieves and maps a WeCom corporate QR or web identity.
+     * Strictly decodes a WeCom application or provider access-token document.
      *
-     * @param access  private application access and callback code
-     * @param timeout shared end-to-end timeout
-     * @return verified WeCom identity
+     * @param response owned token endpoint response
+     * @param code     callback authorization code retained for identity retrieval
+     * @param provider whether the response must carry {@code provider_access_token}
+     * @return private WeCom access material
      */
-    private Outcome<Identity> workIdentity(final PrivateAccess access, final Timeout timeout) {
-        if (timeout.expired()) {
-            return failed(ErrorCode._408, "WeCom identity request has no remaining timeout");
-        }
+    private Outcome<PrivateAccess> decodeWorkAccess(
+            final Response response,
+            final String code,
+            final boolean provider) {
         try {
-            final String endpoint = variant.targets().resolve(options).userInfo().getOrNull().url().toString();
-            try (Response response = FabricX.http(Protocol.HTTPS, timeout, services.policies()).url(endpoint)
-                    .method(Http.Method.GET).query(OAuth2.Parameters.ACCESS_TOKEN, access.token())
-                    .query(OAuth2.Parameters.CODE, access.code()).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .execute()) {
-                return WeChatManifest.EE.equals(options.variant()) ? decodeWorkQrIdentity(response, access, timeout)
-                        : decodeWorkWebIdentity(response, timeout);
+            final JsonValue.ObjectValue object = object(response);
+            if (!members(WireKind.WORK_TOKEN, object)) {
+                throw new ValidateException("WeCom token response contains an unknown member");
             }
+            final Outcome<PrivateAccess> error = platformError(response, object, "WeCom token endpoint");
+            if (error != null) {
+                return error;
+            }
+            positiveLong(object, OAuth2.Parameters.EXPIRES_IN);
+            final String token = requiredString(
+                    object,
+                    provider ? "provider_access_token" : OAuth2.Parameters.ACCESS_TOKEN);
+            if (provider && object.values().containsKey(OAuth2.Parameters.ACCESS_TOKEN)
+                    || !provider && object.values().containsKey("provider_access_token")) {
+                throw new ValidateException("WeCom token response uses the wrong credential member");
+            }
+            return Outcome.succeeded(
+                    new PrivateAccess(token, null, Assert.notBlank(code, "WeCom authorization code must not be blank"),
+                            null, null, false));
         } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "WeCom identity request failed");
+            return failed(ErrorCode._502, "WeCom token endpoint returned an invalid response");
         }
     }
 
@@ -1172,6 +801,42 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
     }
 
     /**
+     * Strictly maps one WeCom web identity using the official case-sensitive {@code UserId} field.
+     *
+     * @param response owned identity endpoint response
+     * @param timeout  shared clock used for evidence timestamping
+     * @return verified WeCom user identity
+     */
+    private Outcome<Identity> decodeWorkWebIdentity(final Response response, final Timeout timeout) {
+        try {
+            final JsonValue.ObjectValue object = object(response);
+            if (!members(WireKind.EE_WEB_IDENTITY, object)) {
+                throw new ValidateException("WeCom web identity response contains an unknown member");
+            }
+            final Outcome<Identity> error = platformError(response, object, "WeCom web identity endpoint");
+            if (error != null) {
+                return error;
+            }
+            final String subject = requiredString(object, "UserId");
+            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
+            copyString(object, attributes, "DeviceId");
+            copyString(object, attributes, "OpenId");
+            return Outcome.succeeded(external(subject, attributes, "UserId", WORK_AUTHORITY, timeout));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "WeCom web identity response is invalid");
+        }
+    }
+
+    /**
+     * Creates an immutable empty JSON object.
+     *
+     * @return implementation-neutral empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
      * Reads the visible enterprise member and optionally exchanges the callback ticket for authorized sensitive fields.
      *
      * @param token      private application access token
@@ -1209,37 +874,508 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
     }
 
     /**
-     * Validates the visible member document before entering the optional sensitive-member operation.
+     * Creates one federated identity evidence item.
      *
-     * @param response   owned member response
-     * @param token      private application access token
-     * @param subject    verified callback userid
-     * @param userTicket optional one-time member ticket
-     * @param attributes mutable operation-local safe attribute projection
-     * @param timeout    shared end-to-end timeout
-     * @return verified and enriched enterprise identity
+     * @param claim     exact subject claim name
+     * @param subject   verified subject value
+     * @param authority trusted platform authority
+     * @param timeout   shared clock source
+     * @return immutable evidence item
      */
-    private Outcome<Identity> decodeEnterpriseMember(
-            final Response response,
-            final String token,
+    private static Evidence evidence(
+            final String claim,
             final String subject,
-            final String userTicket,
-            final Map<String, JsonValue> attributes,
+            final String authority,
             final Timeout timeout) {
-        final JsonValue.ObjectValue object = object(response);
-        if (!members(WireKind.EE_MEMBER, object)) {
-            return failed(ErrorCode._502, "WeCom member response contains an unknown member");
+        return new Evidence(Evidence.Type.FEDERATED, Evidence.Strength.SINGLE_FACTOR,
+                new Evidence.Claim(claim, new JsonValue.StringValue(subject), authority, timeout.clock().now()));
+    }
+
+    /**
+     * Reads one exact integral JSON number or decimal string.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return exact long value
+     */
+    private static long exactLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        try {
+            if (value instanceof JsonValue.NumberValue number) {
+                return number.value().longValueExact();
+            }
+            if (value instanceof JsonValue.StringValue string && !string.value().isBlank()) {
+                return Long.parseLong(string.value());
+            }
+        } catch (ArithmeticException | NumberFormatException cause) {
+            throw new ValidateException("WeChat numeric member must be an exact long: " + name, cause);
         }
-        final Outcome<Identity> error = platformError(response, object, "WeCom member endpoint");
-        if (error != null) {
-            return error;
+        throw new ValidateException("WeChat response requires an integral member: " + name);
+    }
+
+    /**
+     * Creates one verified external identity and its federated evidence.
+     *
+     * @param subject    verified Source-local subject
+     * @param attributes safe implementation-neutral identity attributes
+     * @param claim      exact verified platform subject field
+     * @param authority  trusted platform authority
+     * @param timeout    shared clock source
+     * @return immutable verified external identity
+     */
+    private Identity external(
+            final String subject,
+            final Map<String, JsonValue> attributes,
+            final String claim,
+            final String authority,
+            final Timeout timeout) {
+        return new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes),
+                List.of(evidence(claim, subject, authority, timeout)));
+    }
+
+    /**
+     * Creates a safe operational failure using the shared Bus error taxonomy.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
+    }
+
+    /**
+     * Selects the exact private identity operation after access acquisition.
+     *
+     * @param access  private access material
+     * @param timeout shared end-to-end timeout
+     * @return verified external identity
+     */
+    private Outcome<Identity> identity(final PrivateAccess access, final Timeout timeout) {
+        if (oauthVariant()) {
+            return wechatIdentity(access, timeout);
         }
-        if (!subject.equals(requiredString(object, "userid"))) {
-            return rejected("WeCom member userid does not match the login identity");
+        if (WeChatManifest.EE_QRCODE.equals(options.variant())) {
+            return thirdPartyIdentity(access, timeout);
         }
-        copyMemberAttributes(object, attributes);
-        return userTicket == null ? Outcome.succeeded(external(subject, attributes, "userid", WORK_AUTHORITY, timeout))
-                : sensitiveIdentity(token, subject, userTicket, attributes, timeout);
+        return workIdentity(access, timeout);
+    }
+
+    /**
+     * Verifies every member of one selected private WeChat document by semantic document kind.
+     *
+     * @param kind   selected private document kind
+     * @param object decoded platform object
+     * @return whether every decoded member is registered for the selected document
+     */
+    private static boolean members(final WireKind kind, final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            final boolean known = switch (kind) {
+                case WECHAT_TOKEN -> switch (name) {
+                    case "errcode", "errmsg", OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.EXPIRES_IN, OAuth2.Parameters.REFRESH_TOKEN, "openid", OAuth2.Parameters.SCOPE, "unionid", "is_snapshotuser" -> true;
+                    default -> false;
+                };
+                case WECHAT_PROFILE -> switch (name) {
+                    case "errcode", "errmsg", "openid", "nickname", "sex", "province", "city", "country", "headimgurl", "privilege", "unionid" -> true;
+                    default -> false;
+                };
+                case MINI -> switch (name) {
+                    case "errcode", "errmsg", "session_key", "openid", "unionid" -> true;
+                    default -> false;
+                };
+                case WORK_TOKEN -> switch (name) {
+                    case "errcode", "errmsg", OAuth2.Parameters.ACCESS_TOKEN, "provider_access_token", OAuth2.Parameters.EXPIRES_IN -> true;
+                    default -> false;
+                };
+                case EE_IDENTITY -> switch (name) {
+                    case "errcode", "errmsg", "userid", "user_ticket", OAuth2.Parameters.EXPIRES_IN, "open_userid" -> true;
+                    default -> false;
+                };
+                case EE_MEMBER -> switch (name) {
+                    case "errcode", "errmsg", "userid", "name", "department", "order", "position", "mobile", "gender", "email", "biz_mail", "is_leader_in_dept", "direct_leader", "avatar", "thumb_avatar", "telephone", "alias", "address", "open_userid", "main_department", "extattr", "external_position", "external_profile", "status", "qr_code" -> true;
+                    default -> false;
+                };
+                case EE_SENSITIVE -> switch (name) {
+                    case "errcode", "errmsg", "userid", "gender", "avatar", "qr_code", "mobile", "email", "biz_mail", "address" -> true;
+                    default -> false;
+                };
+                case EE_WEB_IDENTITY -> switch (name) {
+                    case "errcode", "errmsg", "UserId", "DeviceId", "OpenId" -> true;
+                    default -> false;
+                };
+                case WORK_THIRD_PARTY -> switch (name) {
+                    case "errcode", "errmsg", "usertype", "corp_info", "user_info", "redirect_login_info", "agent", "auth_info" -> true;
+                    default -> false;
+                };
+                case WORK_CORPORATION -> "corpid".equals(name);
+                case WORK_USER -> switch (name) {
+                    case "userid", "open_userid", "name", "avatar" -> true;
+                    default -> false;
+                };
+            };
+            if (!known) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Registers a Mini Program code replay marker before resolving its App Secret.
+     *
+     * @param code    runtime one-time code
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return completed direct Source initiation
+     */
+    private CompletionStage<Outcome<SourceWorkflow.Stage>> miniProgram(
+            final String code,
+            final Context context,
+            final Timeout timeout) {
+        final var rule = services.policies().require(Protocol.HTTPS);
+        return new ReplayGuard(services.replayCache()).register(
+                tenantId,
+                Protocol.HTTPS,
+                WECHAT_AUTHORITY,
+                MINI_CODE_PURPOSE,
+                code,
+                timeout.clock().now().plus(rule.minimumReplayWindow()),
+                timeout).thenCompose(outcome -> switch (outcome) {
+                    case Outcome.Succeeded<Void> ignored -> resolve(context, timeout)
+                            .thenCompose(resolved -> switch (resolved) {
+                                case Outcome.Succeeded<SecretLease> success -> codeSession(
+                                        code,
+                                        success.value(),
+                                        timeout);
+                                case Outcome.Rejected<SecretLease> rejected -> completed(
+                                        Outcome.rejected(rejected.failure()));
+                                case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
+                                default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                            });
+                    case Outcome.Rejected<Void> rejected -> completed(Outcome.rejected(rejected.failure()));
+                    case Outcome.Failed<Void> failed -> completed(Outcome.failed(failed.failure()));
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                });
+    }
+
+    /**
+     * Maps one standard OAuth authorization error to a safe rejected outcome.
+     *
+     * @param error decoded standard authorization error branch
+     * @param <T>   expected successful value type
+     * @return rejected outcome retaining only the standard error identifier
+     */
+    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, "WeChat authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(Map.of(
+                                Builder.OAUTH_ERROR,
+                                new JsonValue.StringValue(error.response().error().value())))));
+    }
+
+    /**
+     * Reports whether the selected variant publicly exposes OAuth authorization.
+     *
+     * @return {@code true} for Open Platform or Official Account
+     */
+    private boolean oauthVariant() {
+        return WeChatManifest.OPEN.equals(options.variant()) || WeChatManifest.MP.equals(options.variant());
+    }
+
+    /**
+     * Reads one bounded duplicate-rejecting WeChat JSON object.
+     *
+     * @param response response whose body remains owned by the caller
+     * @return immutable implementation-neutral JSON object
+     */
+    private JsonValue.ObjectValue object(final Response response) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("WeChat response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._32, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("WeChat response root must be a JSON object");
+        }
+        return object;
+    }
+
+    /**
+     * Validates one optional nested JSON array while deliberately excluding it from identity attributes.
+     *
+     * @param object decoded parent object
+     * @param name   exact optional member name
+     */
+    private static void optionalArray(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value != null && !(value instanceof JsonValue.NullValue) && !(value instanceof JsonValue.ArrayValue)) {
+            throw new ValidateException("WeChat optional response member must be a JSON array: " + name);
+        }
+    }
+
+    /**
+     * Validates one optional nested JSON object while deliberately excluding it from identity attributes.
+     *
+     * @param object decoded parent object
+     * @param name   exact optional member name
+     */
+    private static void optionalObject(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value != null && !(value instanceof JsonValue.NullValue) && !(value instanceof JsonValue.ObjectValue)) {
+            throw new ValidateException("WeChat optional response member must be a JSON object: " + name);
+        }
+    }
+
+    /**
+     * Reads one optional non-blank JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return string value or {@code null} when absent or explicit null
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("WeChat response member must be a non-blank JSON string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Reads an optional numeric zero-or-one platform marker.
+     *
+     * @param object decoded response object
+     * @param name   exact marker member name
+     * @return {@code true} only for marker value one
+     */
+    private static boolean optionalZeroOrOne(final JsonValue.ObjectValue object, final String name) {
+        if (!object.values().containsKey(name) || object.values().get(name) instanceof JsonValue.NullValue) {
+            return false;
+        }
+        final long value = exactLong(object, name);
+        if (value != 0L && value != 1L) {
+            throw new ValidateException("WeChat marker must be zero or one: " + name);
+        }
+        return value == 1L;
+    }
+
+    /**
+     * Classifies HTTP or platform errors and returns {@code null} only for an exact success status.
+     *
+     * @param response  owned platform response
+     * @param object    decoded response object
+     * @param operation non-sensitive operation label
+     * @param <T>       expected successful value type
+     * @return rejection/failure, or {@code null} for HTTP 200 with absent/zero errcode
+     */
+    private static <T> Outcome<T> platformError(
+            final Response response,
+            final JsonValue.ObjectValue object,
+            final String operation) {
+        if (response.code() == Http.Status.TOO_MANY_REQUESTS || response.code() >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(ErrorCode._502, operation + " is unavailable");
+        }
+        if (response.code() != Http.Status.OK) {
+            return rejected(operation + " rejected the request");
+        }
+        final JsonValue value = object.values().get("errcode");
+        if (value == null || value instanceof JsonValue.NullValue) {
+            if (object.values().containsKey("errmsg")) {
+                throw new ValidateException("WeChat errmsg requires errcode");
+            }
+            return null;
+        }
+        final long code = exactLong(object, "errcode");
+        optionalString(object, "errmsg");
+        return code == 0L ? null : rejected(operation + " returned a platform error");
+    }
+
+    /**
+     * Reads and validates one positive integral lifetime.
+     *
+     * @param object decoded response object
+     * @param name   exact lifetime member name
+     * @return positive lifetime in seconds
+     */
+    private static long positiveLong(final JsonValue.ObjectValue object, final String name) {
+        final long value = exactLong(object, name);
+        if (value <= 0L) {
+            throw new ValidateException("WeChat lifetime must be positive: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Builds the selected browser redirect around generated one-time state.
+     *
+     * @param initiation generated browser correlation material
+     * @param context    immutable invocation context retained by the uniform operation signature
+     * @param timeout    shared end-to-end timeout
+     * @return prepared authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "WeChat authorization context must not be null");
+        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(failed(ErrorCode._500, "WeChat browser material violates the selected manifest"));
+        }
+        try {
+            final String location = oauthVariant()
+                    ? authorize(
+                            new AuthorizationRequest(ResponseType.CODE, options.clientId(), options.redirectUri(),
+                                    Optional.of(new Scope(options.scopes())), Optional.of(initiation.state()),
+                                    Optional.empty(), Optional.empty(), emptyObject())).toString()
+                    : workAuthorization(initiation.state()).toString();
+            return completed(Outcome.succeeded(new RedirectManager.Prepared(location, initiation.state())));
+        } catch (RuntimeException cause) {
+            return completed(rejected("WeChat authorization request is invalid"));
+        }
+    }
+
+    /**
+     * Sends the WeCom service-provider JSON credential request.
+     *
+     * @param code    callback authorization code retained for get_login_info
+     * @param secret  live provider-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return provider access material
+     */
+    private Outcome<PrivateAccess> providerAccess(final String code, final SecretLease secret, final Timeout timeout) {
+        byte[] body = null;
+        try {
+            body = JsonKit.writeValue(
+                    new JsonValue.ObjectValue(Map.of(
+                            "corpid",
+                            new JsonValue.StringValue(options.clientId()),
+                            "provider_secret",
+                            new JsonValue.StringValue(secret(secret)))));
+            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
+            try (Response response = FabricX.http(Protocol.HTTPS, timeout, services.policies()).url(endpoint)
+                    .method(Http.Method.POST).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .body(body, MediaType.APPLICATION_JSON_TYPE).execute()) {
+                return decodeWorkAccess(response, code, true);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "WeCom provider credential request failed");
+        } finally {
+            clear(body);
+        }
+    }
+
+    /**
+     * Sends the historical query-authenticated token or WeCom application-token request.
+     *
+     * @param code    callback code retained for identity retrieval
+     * @param secret  live App Secret or Corp Secret lease
+     * @param timeout shared end-to-end timeout
+     * @return private access material
+     */
+    private Outcome<PrivateAccess> queryAccess(final String code, final SecretLease secret, final Timeout timeout) {
+        try {
+            final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
+            final var request = FabricX.http(variant.protocol(), timeout, services.policies()).url(endpoint)
+                    .method(Http.Method.GET);
+            if (oauthVariant()) {
+                request.query(
+                        OAuth2.Parameters.CODE,
+                        Assert.notBlank(code, "WeChat authorization code must not be blank"))
+                        .query("appid", options.clientId()).query("secret", secret(secret))
+                        .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value());
+            } else {
+                request.query("corpid", options.clientId()).query("corpsecret", secret(secret));
+            }
+            try (Response response = request.header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
+                return oauthVariant() ? decodeWeChatAccess(response) : decodeWorkAccess(response, code, false);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "WeChat query credential request failed");
+        }
+    }
+
+    /**
+     * Creates a safe expected request or platform rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Reads one required nested JSON object.
+     *
+     * @param object decoded parent object
+     * @param name   exact nested member name
+     * @return required nested object
+     */
+    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.ObjectValue nested)) {
+            throw new ValidateException("WeChat response requires a JSON object member: " + name);
+        }
+        return nested;
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required non-blank string
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null || value.isBlank()) {
+            throw new ValidateException("WeChat response requires a non-blank string member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Resolves one operation-scoped WeChat client secret with closed exception handling.
+     *
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return secret resolution outcome stage
+     */
+    private CompletionStage<Outcome<SecretLease>> resolve(final Context context, final Timeout timeout) {
+        try {
+            final CompletionStage<Outcome<SecretLease>> stage = Outcome.mapStage(
+                    () -> services.secretLoader()
+                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
+                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
+            if (stage == null) {
+                return completed(failed(ErrorCode._502, "WeChat client-secret loader returned no stage"));
+            }
+            return stage.handle(
+                    (outcome, cause) -> cause == null && outcome != null ? outcome
+                            : WeChatAdapterSupport
+                                    .<SecretLease>failed(ErrorCode._502, "WeChat client-secret resolution failed"));
+        } catch (RuntimeException cause) {
+            return completed(failed(ErrorCode._502, "WeChat client-secret resolution failed"));
+        }
+    }
+
+    /**
+     * Materializes one operation-scoped client secret and clears the intermediate character buffer.
+     *
+     * @param lease open secret lease owned by the current operation
+     * @return transient string required by the platform encoder
+     */
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
+        try {
+            return new String(material);
+        } finally {
+            Arrays.fill(material, Symbol.C_NUL);
+        }
     }
 
     /**
@@ -1292,30 +1428,22 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
     }
 
     /**
-     * Strictly maps one WeCom web identity using the official case-sensitive {@code UserId} field.
+     * Extracts the unique state from the selected strict callback branch.
      *
-     * @param response owned identity endpoint response
-     * @param timeout  shared clock used for evidence timestamping
-     * @return verified WeCom user identity
+     * @param callback raw inbound callback
+     * @return one-time browser correlation value
      */
-    private Outcome<Identity> decodeWorkWebIdentity(final Response response, final Timeout timeout) {
-        try {
-            final JsonValue.ObjectValue object = object(response);
-            if (!members(WireKind.EE_WEB_IDENTITY, object)) {
-                throw new ValidateException("WeCom web identity response contains an unknown member");
-            }
-            final Outcome<Identity> error = platformError(response, object, "WeCom web identity endpoint");
-            if (error != null) {
-                return error;
-            }
-            final String subject = requiredString(object, "UserId");
-            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-            copyString(object, attributes, "DeviceId");
-            copyString(object, attributes, "OpenId");
-            return Outcome.succeeded(external(subject, attributes, "UserId", WORK_AUTHORITY, timeout));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "WeCom web identity response is invalid");
+    private String state(final Callback.Inbound callback) {
+        if (oauthVariant()) {
+            return switch (decodeOAuth(callback)) {
+                case AuthorizationResponseDecoder.Success success -> success.response().state()
+                        .orElseThrow(() -> new ValidateException("WeChat OAuth success requires state"));
+                case AuthorizationResponseDecoder.Error error -> error.response().state()
+                        .orElseThrow(() -> new ValidateException("WeChat OAuth error requires state"));
+                default -> throw new IllegalStateException("Unsupported protocol model implementation");
+            };
         }
+        return callback(callback).state();
     }
 
     /**
@@ -1348,270 +1476,209 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
     }
 
     /**
-     * Strictly maps service-provider login using {@code user_info.userid} as the Source-local subject.
+     * Accepts one proprietary callback value only once.
      *
-     * @param response owned get_login_info response
-     * @param timeout  shared clock used for evidence timestamping
-     * @return verified service-provider user identity
+     * @param current  previously decoded value
+     * @param incoming newly decoded value
+     * @return incoming value when no value was previously decoded
+     * @throws ValidateException if the parameter occurred more than once
      */
-    private Outcome<Identity> decodeThirdPartyIdentity(final Response response, final Timeout timeout) {
-        try {
-            final JsonValue.ObjectValue object = object(response);
-            if (!members(WireKind.WORK_THIRD_PARTY, object)) {
-                throw new ValidateException("WeCom service-provider response contains an unknown member");
-            }
-            final Outcome<Identity> error = platformError(response, object, "WeCom service-provider identity endpoint");
-            if (error != null) {
-                return error;
-            }
-            final JsonValue.ObjectValue corporation = requiredObject(object, "corp_info");
-            final JsonValue.ObjectValue user = requiredObject(object, "user_info");
-            if (!members(WireKind.WORK_CORPORATION, corporation) || !members(WireKind.WORK_USER, user)) {
-                throw new ValidateException("WeCom service-provider nested identity members are invalid");
-            }
-            final String subject = requiredString(user, "userid");
+    private static String unique(final String current, final String incoming) {
+        if (current != null) {
+            throw new ValidateException("WeCom callback parameter names must be unique");
+        }
+        return incoming;
+    }
+
+    /**
+     * Validates one public standard authorization request against the selected WeChat registration.
+     *
+     * @param request standard OAuth authorization request
+     * @return whether every public request field matches the selected Source
+     */
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope scope = request.scope().getOrNull();
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && scope != null
+                && options.scopes().equals(scope.values()) && request.state().isPresent()
+                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
+                && request.extensions().values().isEmpty();
+    }
+
+    /**
+     * Builds a snapshot identity or retrieves and validates the public WeChat profile.
+     *
+     * @param access  private WeChat token result
+     * @param timeout shared end-to-end timeout
+     * @return verified OpenID identity
+     */
+    private Outcome<Identity> wechatIdentity(final PrivateAccess access, final Timeout timeout) {
+        if (WeChatManifest.MP.equals(options.variant()) && (options.scopes().contains("snsapi_base")
+                || "snsapi_base".equals(access.scope()) || access.snapshot())) {
             final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-            attributes.put("corpid", new JsonValue.StringValue(requiredString(corporation, "corpid")));
-            copyString(user, attributes, "open_userid");
-            copyString(user, attributes, "name");
-            copyString(user, attributes, "avatar");
-            copyNumber(object, attributes, "usertype");
-            optionalObject(object, "redirect_login_info");
-            optionalObject(object, "auth_info");
-            optionalArray(object, "agent");
-            return Outcome.succeeded(external(subject, attributes, "user_info.userid", WORK_AUTHORITY, timeout));
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "WeCom service-provider identity response is invalid");
+            attributes.put("snapshot", new JsonValue.BooleanValue(true));
+            add(attributes, OAuth2.Parameters.SCOPE, access.scope());
+            add(attributes, "unionid", access.unionId());
+            return Outcome.succeeded(external(access.subject(), attributes, "openid", WECHAT_AUTHORITY, timeout));
         }
-    }
-
-    /**
-     * Registers a Mini Program code replay marker before resolving its App Secret.
-     *
-     * @param code    runtime one-time code
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return completed direct Source initiation
-     */
-    private CompletionStage<Outcome<SourceWorkflow.Stage>> miniProgram(
-            final String code,
-            final Context context,
-            final Timeout timeout) {
-        final var rule = services.policies().require(Protocol.HTTPS);
-        return new ReplayGuard(services.replayCache()).register(
-                tenantId,
-                Protocol.HTTPS,
-                WECHAT_AUTHORITY,
-                MINI_CODE_PURPOSE,
-                code,
-                timeout.clock().now().plus(rule.minimumReplayWindow()),
-                timeout).thenCompose(outcome -> switch (outcome) {
-                    case Outcome.Succeeded<Void> ignored -> resolve(context, timeout)
-                            .thenCompose(resolved -> switch (resolved) {
-                                case Outcome.Succeeded<SecretLease> success -> codeSession(
-                                        code,
-                                        success.value(),
-                                        timeout);
-                                case Outcome.Rejected<SecretLease> rejected -> completed(
-                                        Outcome.rejected(rejected.failure()));
-                                case Outcome.Failed<SecretLease> failed -> completed(Outcome.failed(failed.failure()));
-                                default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                            });
-                    case Outcome.Rejected<Void> rejected -> completed(Outcome.rejected(rejected.failure()));
-                    case Outcome.Failed<Void> failed -> completed(Outcome.failed(failed.failure()));
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                });
-    }
-
-    /**
-     * Sends the exact Mini Program query code-to-session request.
-     *
-     * @param code    replay-registered one-time code
-     * @param secret  owned App Secret lease
-     * @param timeout shared end-to-end timeout
-     * @return completed direct Source initiation
-     */
-    private CompletionStage<Outcome<SourceWorkflow.Stage>> codeSession(
-            final String code,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                if (timeout.expired()) {
-                    return WeChatAdapterSupport.<SourceWorkflow.Stage>failed(
-                            ErrorCode._408,
-                            "WeChat Mini Program request has no remaining timeout");
-                }
-                final String endpoint = variant.targets().resolve(options).token().getOrNull().url().toString();
-                try (Response response = FabricX.http(Protocol.HTTPS, timeout, services.policies()).url(endpoint)
-                        .method(Http.Method.GET).query("appid", options.clientId()).query("secret", secret(secret))
-                        .query("js_code", code)
-                        .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
-                        .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
-                    final Outcome<Identity> identity = decodeMiniProgram(response, timeout);
-                    return switch (identity) {
-                        case Outcome.Succeeded<Identity> success -> Outcome
-                                .succeeded(new SourceWorkflow.Stage.Completed(success.value()));
-                        case Outcome.Rejected<Identity> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Identity> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    };
-                }
-            } catch (RuntimeException cause) {
-                return WeChatAdapterSupport.<SourceWorkflow.Stage>failed(
-                        ErrorCode._502,
-                        "WeChat Mini Program request failed");
-            }
-        }, services.executor());
-    }
-
-    /**
-     * Strictly validates Mini Program code-to-session while discarding the returned session key.
-     *
-     * @param response owned code-to-session response
-     * @param timeout  shared clock used for evidence timestamping
-     * @return verified Mini Program OpenID identity
-     */
-    private Outcome<Identity> decodeMiniProgram(final Response response, final Timeout timeout) {
+        if (timeout.expired()) {
+            return failed(ErrorCode._408, "WeChat profile request has no remaining timeout");
+        }
         try {
-            final JsonValue.ObjectValue object = object(response);
-            if (!members(WireKind.MINI, object)) {
-                throw new ValidateException("WeChat Mini Program response contains an unknown member");
+            final String endpoint = variant.targets().resolve(options).userInfo().getOrNull().url().toString();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies()).url(endpoint)
+                    .method(Http.Method.GET).query(OAuth2.Parameters.ACCESS_TOKEN, access.token())
+                    .query("openid", access.subject()).query("lang", PROFILE_LANGUAGE)
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON).execute()) {
+                return decodeWeChatProfile(response, access, timeout);
             }
-            final Outcome<Identity> error = platformError(response, object, "WeChat Mini Program endpoint");
-            if (error != null) {
-                return error;
-            }
-            requiredString(object, "session_key");
-            final String subject = requiredString(object, "openid");
-            final Map<String, JsonValue> attributes = new LinkedHashMap<>();
-            copyString(object, attributes, "unionid");
-            return Outcome.succeeded(external(subject, attributes, "openid", WECHAT_AUTHORITY, timeout));
         } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "WeChat Mini Program response is invalid");
+            return failed(ErrorCode._502, "WeChat profile request failed");
         }
     }
 
     /**
-     * Resolves one operation-scoped WeChat client secret with closed exception handling.
+     * Encodes one proprietary WeCom browser authorization URL.
      *
-     * @param context immutable invocation context
+     * @param state generated one-time correlation value
+     * @return exact selected WeCom redirect target
+     */
+    private Url workAuthorization(final String state) {
+        final UrlBuilder builder = variant.targets().resolve(options).authorization().getOrNull().url().newBuilder();
+        if (WeChatManifest.EE.equals(options.variant())) {
+            builder.query("login_type", options.loginType()).query("appid", options.clientId());
+            if (!options.agentId().isEmpty()) {
+                builder.query("agentid", options.agentId());
+            }
+            return builder.query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .query(OAuth2.Parameters.STATE, state).query("lang", options.language()).fragment("wechat_redirect")
+                    .build();
+        }
+        if (WeChatManifest.EE_QRCODE.equals(options.variant())) {
+            return builder.query("appid", options.clientId())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .query(OAuth2.Parameters.STATE, state).query("usertype", options.userType()).build();
+        }
+        return builder.query("appid", options.clientId()).query("agentid", options.agentId())
+                .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                .query(OAuth2.Parameters.RESPONSE_TYPE, ResponseType.CODE.value())
+                .query(OAuth2.Parameters.SCOPE, String.join(Symbol.COMMA, options.scopes()))
+                .query(OAuth2.Parameters.STATE, state).fragment("wechat_redirect").build();
+    }
+
+    /**
+     * Retrieves and maps a WeCom corporate QR or web identity.
+     *
+     * @param access  private application access and callback code
      * @param timeout shared end-to-end timeout
-     * @return secret resolution outcome stage
+     * @return verified WeCom identity
      */
-    private CompletionStage<Outcome<SecretLease>> resolve(final Context context, final Timeout timeout) {
+    private Outcome<Identity> workIdentity(final PrivateAccess access, final Timeout timeout) {
+        if (timeout.expired()) {
+            return failed(ErrorCode._408, "WeCom identity request has no remaining timeout");
+        }
         try {
-            final CompletionStage<Outcome<SecretLease>> stage = Outcome.mapStage(
-                    () -> services.secretLoader()
-                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
-                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
-            if (stage == null) {
-                return completed(failed(ErrorCode._502, "WeChat client-secret loader returned no stage"));
+            final String endpoint = variant.targets().resolve(options).userInfo().getOrNull().url().toString();
+            try (Response response = FabricX.http(Protocol.HTTPS, timeout, services.policies()).url(endpoint)
+                    .method(Http.Method.GET).query(OAuth2.Parameters.ACCESS_TOKEN, access.token())
+                    .query(OAuth2.Parameters.CODE, access.code()).header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .execute()) {
+                return WeChatManifest.EE.equals(options.variant()) ? decodeWorkQrIdentity(response, access, timeout)
+                        : decodeWorkWebIdentity(response, timeout);
             }
-            return stage.handle(
-                    (outcome, cause) -> cause == null && outcome != null ? outcome
-                            : WeChatAdapterSupport
-                                    .<SecretLease>failed(ErrorCode._502, "WeChat client-secret resolution failed"));
         } catch (RuntimeException cause) {
-            return completed(failed(ErrorCode._502, "WeChat client-secret resolution failed"));
+            return failed(ErrorCode._502, "WeCom identity request failed");
         }
     }
 
     /**
-     * Decodes an OAuth callback after enforcing exact Source callback ownership.
+     * Carries one exact proprietary WeCom authorization callback branch.
      *
-     * @param callback raw inbound callback
-     * @return discriminated standard authorization response
+     * @param code             authorization code for success
+     * @param state            mandatory browser correlation value
+     * @param error            platform error for failure
+     * @param errorDescription optional platform error description
      */
-    private AuthorizationResponseDecoder.Decoded decodeOAuth(final Callback.Inbound callback) {
-        final Callback.Inbound inbound = Assert.notNull(callback, "WeChat callback must not be null");
-        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
-            throw new ValidateException("WeChat callback URI or method is invalid");
-        }
-        return callbackDecoder.decode(inbound);
-    }
+    private record CallbackWire(String code, String state, String error, String errorDescription) {
 
-    /**
-     * Validates and indexes one exact proprietary WeCom callback branch.
-     *
-     * @param callback raw inbound callback
-     * @return immutable typed callback branch
-     */
-    private CallbackWire callback(final Callback.Inbound callback) {
-        final Callback.Inbound inbound = Assert.notNull(callback, "WeCom callback must not be null");
-        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
-            throw new ValidateException("WeCom callback transport or target is invalid");
-        }
-        String code = null;
-        String state = null;
-        String error = null;
-        String errorDescription = null;
-        for (Callback.Parameter parameter : inbound.parameters()) {
-            final String value = parameter.value();
-            if (value.isBlank()) {
-                throw new ValidateException("WeCom callback parameter values must not be blank");
-            }
-            switch (parameter.name()) {
-                case OAuth2.Parameters.CODE -> code = unique(code, value);
-                case OAuth2.Parameters.STATE -> state = unique(state, value);
-                case OAuth2.Parameters.ERROR -> error = unique(error, value);
-                case OAuth2.Parameters.ERROR_DESCRIPTION -> errorDescription = unique(errorDescription, value);
-                default -> throw new ValidateException("WeCom callback contains an unsupported parameter");
+        /**
+         * Validates one complete success or failure branch.
+         *
+         * @param code             authorization code for success
+         * @param state            mandatory browser correlation value
+         * @param error            platform error for failure
+         * @param errorDescription optional platform error description
+         * @throws IllegalArgumentException if state is blank
+         * @throws ValidateException        if members do not form one exact branch
+         */
+        private CallbackWire {
+            Assert.notBlank(state, "WeCom callback state must not be blank");
+            final boolean success = code != null && error == null && errorDescription == null;
+            final boolean failure = code == null && error != null;
+            if (!success && !failure) {
+                throw new ValidateException("WeCom callback must contain one exact success or error branch");
             }
         }
-        return new CallbackWire(code, state, error, errorDescription);
-    }
 
-    /**
-     * Reads one bounded duplicate-rejecting WeChat JSON object.
-     *
-     * @param response response whose body remains owned by the caller
-     * @return immutable implementation-neutral JSON object
-     */
-    private JsonValue.ObjectValue object(final Response response) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("WeChat response must use application/json");
+        /**
+         * Reports whether the callback carries a platform error.
+         *
+         * @return {@code true} for the failure branch
+         */
+        private boolean failed() {
+            return error != null;
         }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._32, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("WeChat response root must be a JSON object");
+
+    }
+
+    /**
+     * Holds private WeChat or WeCom access material for one synchronous authentication chain.
+     *
+     * @param token    sensitive access or provider token
+     * @param subject  token-bound OpenID for public WeChat flows, otherwise {@code null}
+     * @param code     consumed callback code for WeCom identity retrieval, otherwise {@code null}
+     * @param scope    optional granted WeChat scope, otherwise {@code null}
+     * @param unionId  optional token-bound UnionID, otherwise {@code null}
+     * @param snapshot Official Account snapshot-user marker
+     */
+    private record PrivateAccess(String token, String subject, String code, String scope, String unionId,
+            boolean snapshot) {
+
+        /**
+         * Validates private access material without copying it into any public result.
+         *
+         * @param token    sensitive access or provider token
+         * @param subject  token-bound OpenID for public WeChat flows, otherwise {@code null}
+         * @param code     consumed callback code for WeCom identity retrieval, otherwise {@code null}
+         * @param scope    optional granted WeChat scope, otherwise {@code null}
+         * @param unionId  optional token-bound UnionID, otherwise {@code null}
+         * @param snapshot Official Account snapshot-user marker
+         * @throws IllegalArgumentException if the token is blank or a present optional string is blank
+         */
+        private PrivateAccess {
+            Assert.notBlank(token, "WeChat private access token must not be blank");
+            present(subject, "WeChat private access subject");
+            present(code, "WeChat private access callback code");
+            present(scope, "WeChat private access scope");
+            present(unionId, "WeChat private access UnionID");
         }
-        return object;
-    }
 
-    /**
-     * Creates one verified external identity and its federated evidence.
-     *
-     * @param subject    verified Source-local subject
-     * @param attributes safe implementation-neutral identity attributes
-     * @param claim      exact verified platform subject field
-     * @param authority  trusted platform authority
-     * @param timeout    shared clock source
-     * @return immutable verified external identity
-     */
-    private Identity external(
-            final String subject,
-            final Map<String, JsonValue> attributes,
-            final String claim,
-            final String authority,
-            final Timeout timeout) {
-        return new Identity(sourceId, subject, new JsonValue.ObjectValue(attributes),
-                List.of(evidence(claim, subject, authority, timeout)));
-    }
+        /**
+         * Validates one nullable private string when present.
+         *
+         * @param value nullable private value
+         * @param label validation label
+         */
+        private static void present(final String value, final String label) {
+            if (value != null) {
+                Assert.notBlank(value, label + " must not be blank when present");
+            }
+        }
 
-    /**
-     * Reports whether the selected variant publicly exposes OAuth authorization.
-     *
-     * @return {@code true} for Open Platform or Official Account
-     */
-    private boolean oauthVariant() {
-        return WeChatManifest.OPEN.equals(options.variant()) || WeChatManifest.MP.equals(options.variant());
     }
 
     /**
      * Identifies each private WeChat or WeCom JSON document with a distinct member contract.
-     *
-     * @author Kimi Liu
      */
     private enum WireKind {
 
@@ -1669,94 +1736,6 @@ public abstract class WeChatAdapterSupport implements VendorAdapter {
          * Nested WeCom user document.
          */
         WORK_USER
-
-    }
-
-    /**
-     * Carries one exact proprietary WeCom authorization callback branch.
-     *
-     * @param code             authorization code for success
-     * @param state            mandatory browser correlation value
-     * @param error            platform error for failure
-     * @param errorDescription optional platform error description
-     * @author Kimi Liu
-     */
-    private record CallbackWire(String code, String state, String error, String errorDescription) {
-
-        /**
-         * Validates one complete success or failure branch.
-         *
-         * @param code             authorization code for success
-         * @param state            mandatory browser correlation value
-         * @param error            platform error for failure
-         * @param errorDescription optional platform error description
-         * @throws IllegalArgumentException if state is blank
-         * @throws ValidateException        if members do not form one exact branch
-         */
-        private CallbackWire {
-            Assert.notBlank(state, "WeCom callback state must not be blank");
-            final boolean success = code != null && error == null && errorDescription == null;
-            final boolean failure = code == null && error != null;
-            if (!success && !failure) {
-                throw new ValidateException("WeCom callback must contain one exact success or error branch");
-            }
-        }
-
-        /**
-         * Reports whether the callback carries a platform error.
-         *
-         * @return {@code true} for the failure branch
-         */
-        private boolean failed() {
-            return error != null;
-        }
-
-    }
-
-    /**
-     * Holds private WeChat or WeCom access material for one synchronous authentication chain.
-     *
-     * @param token    sensitive access or provider token
-     * @param subject  token-bound OpenID for public WeChat flows, otherwise {@code null}
-     * @param code     consumed callback code for WeCom identity retrieval, otherwise {@code null}
-     * @param scope    optional granted WeChat scope, otherwise {@code null}
-     * @param unionId  optional token-bound UnionID, otherwise {@code null}
-     * @param snapshot Official Account snapshot-user marker
-     * @author Kimi Liu
-     */
-    private record PrivateAccess(String token, String subject, String code, String scope, String unionId,
-            boolean snapshot) {
-
-        /**
-         * Validates private access material without copying it into any public result.
-         *
-         * @param token    sensitive access or provider token
-         * @param subject  token-bound OpenID for public WeChat flows, otherwise {@code null}
-         * @param code     consumed callback code for WeCom identity retrieval, otherwise {@code null}
-         * @param scope    optional granted WeChat scope, otherwise {@code null}
-         * @param unionId  optional token-bound UnionID, otherwise {@code null}
-         * @param snapshot Official Account snapshot-user marker
-         * @throws IllegalArgumentException if the token is blank or a present optional string is blank
-         */
-        private PrivateAccess {
-            Assert.notBlank(token, "WeChat private access token must not be blank");
-            present(subject, "WeChat private access subject");
-            present(code, "WeChat private access callback code");
-            present(scope, "WeChat private access scope");
-            present(unionId, "WeChat private access UnionID");
-        }
-
-        /**
-         * Validates one nullable private string when present.
-         *
-         * @param value nullable private value
-         * @param label validation label
-         */
-        private static void present(final String value, final String label) {
-            if (value != null) {
-                Assert.notBlank(value, label + " must not be blank when present");
-            }
-        }
 
     }
 

@@ -41,16 +41,6 @@ public class GiteeConnector implements VendorConnector {
     }
 
     /**
-     * Returns the stable Gitee platform key.
-     *
-     * @return stable Gitee platform key
-     */
-    @Override
-    public Vendor.Id key() {
-        return GiteeManifest.ID;
-    }
-
-    /**
      * Binds the Gitee manifest, Options factory, and all adapter factories as one registration.
      *
      * @param registry active Vendor registry
@@ -61,6 +51,16 @@ public class GiteeConnector implements VendorConnector {
                 new GiteeManifest(),
                 VendorRegistry.options(GiteeOptions::new),
                 List.of(VendorRegistry.adapter(GiteeManifest.class, GiteeSourceAdapter::new, GiteeManifest.DEFAULT)));
+    }
+
+    /**
+     * Returns the stable Gitee platform key.
+     *
+     * @return stable Gitee platform key
+     */
+    @Override
+    public Vendor.Id key() {
+        return GiteeManifest.ID;
     }
 
 }

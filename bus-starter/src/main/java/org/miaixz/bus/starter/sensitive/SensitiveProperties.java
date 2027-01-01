@@ -85,33 +85,10 @@ public class SensitiveProperties {
     }
 
     /**
-     * Supported symmetric algorithms.
-     *
-     * @author Kimi Liu
-     */
-    public enum Type {
-        /**
-         * AES.
-         */
-        AES,
-        /**
-         * DES.
-         */
-        DES,
-        /**
-         * Chinese SM4.
-         */
-        SM4
-
-    }
-
-    /**
      * Encryption configuration; key contains only an external secret reference.
      *
      * @param key  lookup key
      * @param type allowlisted encryption algorithm
-     *
-     * @author Kimi Liu
      */
     public record Encrypt(String key, Type type) {
 
@@ -150,8 +127,6 @@ public class SensitiveProperties {
      *
      * @param key  lookup key
      * @param type allowlisted decryption algorithm
-     *
-     * @author Kimi Liu
      */
     public record Decrypt(String key, Type type) {
 
@@ -182,6 +157,25 @@ public class SensitiveProperties {
         public String toString() {
             return "Decrypt[key=***, type=" + type + Symbol.BRACKET_RIGHT;
         }
+
+    }
+
+    /**
+     * Supported symmetric algorithms.
+     */
+    public enum Type {
+        /**
+         * AES.
+         */
+        AES,
+        /**
+         * DES.
+         */
+        DES,
+        /**
+         * Chinese SM4.
+         */
+        SM4
 
     }
 

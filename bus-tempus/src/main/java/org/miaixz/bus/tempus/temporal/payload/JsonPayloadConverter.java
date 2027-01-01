@@ -83,44 +83,6 @@ public class JsonPayloadConverter implements InvocationHandler {
     }
 
     /**
-     * Loads a required runtime type without introducing a static module dependency.
-     *
-     * @param className fully qualified runtime class name
-     * @return loaded class
-     * @throws IllegalStateException if the required runtime dependency is missing
-     */
-    private static Class<?> load(String className) {
-        try {
-            return Class.forName(className, false, JsonPayloadConverter.class.getClassLoader());
-        } catch (ClassNotFoundException e) {
-            throw new IllegalStateException("Temporal runtime dependency is missing: " + className, e);
-        }
-    }
-
-    /**
-     * Unwraps a reflective invocation failure so Temporal receives the original conversion cause.
-     *
-     * @param throwable caught reflective or runtime failure
-     * @return underlying invocation cause when present; otherwise the supplied failure
-     */
-    private static Throwable unwrap(Throwable throwable) {
-        if (throwable instanceof InvocationTargetException invocation && invocation.getCause() != null) {
-            return invocation.getCause();
-        }
-        return throwable;
-    }
-
-    /**
-     * Returns the Temporal converter proxy.
-     *
-     * @return Temporal payload converter
-     */
-    public PayloadConverter converter() {
-        Class<PayloadConverter> contract = PayloadConverter.class;
-        return (PayloadConverter) Proxy.newProxyInstance(contract.getClassLoader(), new Class<?>[] { contract }, this);
-    }
-
-    /**
      * Dispatches calls from Temporal's {@code PayloadConverter} proxy to the Bus provider-backed implementation.
      *
      * @param proxy     generated Temporal converter proxy
@@ -151,6 +113,50 @@ public class JsonPayloadConverter implements InvocationHandler {
     }
 
     /**
+     * Returns the Temporal converter proxy.
+     *
+     * @return Temporal payload converter
+     */
+    public PayloadConverter converter() {
+        Class<PayloadConverter> contract = PayloadConverter.class;
+        return (PayloadConverter) Proxy.newProxyInstance(contract.getClassLoader(), new Class<?>[] { contract }, this);
+    }
+
+    /**
+     * Extracts JSON bytes from a Temporal payload and deserializes them into the requested Java type.
+     *
+     * @param arguments Temporal {@code fromData} arguments: payload, concrete class, and generic type
+     * @return deserialized value, or {@code null} for an empty payload body
+     * @throws ReflectiveOperationException if the installed Temporal or protobuf runtime is incompatible
+     */
+    private Object fromData(Object[] arguments) throws ReflectiveOperationException {
+        Object payload = payloadType.cast(arguments[0]);
+        Class<?> valueClass = (Class<?>) arguments[1];
+        Type valueType = (Type) arguments[2];
+        Object data = payloadType.getMethod("getData").invoke(payload);
+        byte[] bytes = (byte[]) byteStringType.getMethod("toByteArray").invoke(data);
+        if (bytes.length == 0) {
+            return null;
+        }
+        return provider.read(bytes, valueType == null ? valueClass : valueType);
+    }
+
+    /**
+     * Loads a required runtime type without introducing a static module dependency.
+     *
+     * @param className fully qualified runtime class name
+     * @return loaded class
+     * @throws IllegalStateException if the required runtime dependency is missing
+     */
+    private static Class<?> load(String className) {
+        try {
+            return Class.forName(className, false, JsonPayloadConverter.class.getClassLoader());
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("Temporal runtime dependency is missing: " + className, e);
+        }
+    }
+
+    /**
      * Serializes a Java value and constructs a Temporal payload with encoding and provider metadata.
      *
      * @param value Java value to serialize
@@ -171,22 +177,16 @@ public class JsonPayloadConverter implements InvocationHandler {
     }
 
     /**
-     * Extracts JSON bytes from a Temporal payload and deserializes them into the requested Java type.
+     * Unwraps a reflective invocation failure so Temporal receives the original conversion cause.
      *
-     * @param arguments Temporal {@code fromData} arguments: payload, concrete class, and generic type
-     * @return deserialized value, or {@code null} for an empty payload body
-     * @throws ReflectiveOperationException if the installed Temporal or protobuf runtime is incompatible
+     * @param throwable caught reflective or runtime failure
+     * @return underlying invocation cause when present; otherwise the supplied failure
      */
-    private Object fromData(Object[] arguments) throws ReflectiveOperationException {
-        Object payload = payloadType.cast(arguments[0]);
-        Class<?> valueClass = (Class<?>) arguments[1];
-        Type valueType = (Type) arguments[2];
-        Object data = payloadType.getMethod("getData").invoke(payload);
-        byte[] bytes = (byte[]) byteStringType.getMethod("toByteArray").invoke(data);
-        if (bytes.length == 0) {
-            return null;
+    private static Throwable unwrap(Throwable throwable) {
+        if (throwable instanceof InvocationTargetException invocation && invocation.getCause() != null) {
+            return invocation.getCause();
         }
-        return provider.read(bytes, valueType == null ? valueClass : valueType);
+        return throwable;
     }
 
 }

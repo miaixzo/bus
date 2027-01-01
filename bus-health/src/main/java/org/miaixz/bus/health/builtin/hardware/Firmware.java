@@ -30,6 +30,13 @@ import org.miaixz.bus.core.lang.annotation.Immutable;
 public interface Firmware {
 
     /**
+     * Get the firmware description.
+     *
+     * @return the description
+     */
+    String getDescription();
+
+    /**
      * Get the firmware manufacturer.
      *
      * @return the manufacturer
@@ -44,11 +51,11 @@ public interface Firmware {
     String getName();
 
     /**
-     * Get the firmware description.
+     * Get the firmware release date.
      *
-     * @return the description
+     * @return The release date.
      */
-    String getDescription();
+    String getReleaseDate();
 
     /**
      * Get the firmware version.
@@ -56,12 +63,5 @@ public interface Firmware {
      * @return the version
      */
     String getVersion();
-
-    /**
-     * Get the firmware release date.
-     *
-     * @return The release date.
-     */
-    String getReleaseDate();
 
 }

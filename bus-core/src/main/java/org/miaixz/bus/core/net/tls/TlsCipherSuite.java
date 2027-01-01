@@ -22,9 +22,7 @@ package org.miaixz.bus.core.net.tls;
 import java.util.*;
 
 import org.miaixz.bus.core.lang.Normal;
-import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.exception.ValidateException;
-import org.miaixz.bus.core.xyz.StringKit;
 
 /**
  * TLS cipher suite name mapper using JSSE Java-name semantics.
@@ -164,7 +162,7 @@ public class TlsCipherSuite {
      * @param javaName Java name
      */
     public TlsCipherSuite(final String javaName) {
-        this.javaName = validateName(javaName);
+        this.javaName = TlsParameters.validateToken(javaName, "TLS cipher name");
     }
 
     /**
@@ -174,7 +172,7 @@ public class TlsCipherSuite {
      * @return suite
      */
     public static synchronized TlsCipherSuite forJavaName(final String javaName) {
-        final String name = validateName(javaName);
+        final String name = TlsParameters.validateToken(javaName, "TLS cipher name");
         TlsCipherSuite result = INSTANCES.get(name);
         if (result == null) {
             result = INSTANCES.get(secondaryName(name));
@@ -201,6 +199,15 @@ public class TlsCipherSuite {
             suites.add(forJavaName(javaName));
         }
         return List.copyOf(suites);
+    }
+
+    /**
+     * Returns the Java name.
+     *
+     * @return Java name
+     */
+    public String javaName() {
+        return javaName;
     }
 
     /**
@@ -235,19 +242,8 @@ public class TlsCipherSuite {
         return name;
     }
 
-    /**
-     * Returns an alternate SSL_/TLS_ Java name.
-     *
-     * @param javaName Java name
-     * @return alternate name
-     */
-    private static String secondaryName(final String javaName) {
-        if (javaName.startsWith(TLS_PREFIX)) {
-            return SSL_PREFIX + javaName.substring(PREFIX_LENGTH);
-        }
-        if (javaName.startsWith(SSL_PREFIX)) {
-            return TLS_PREFIX + javaName.substring(PREFIX_LENGTH);
-        }
+    @Override
+    public String toString() {
         return javaName;
     }
 
@@ -264,29 +260,18 @@ public class TlsCipherSuite {
     }
 
     /**
-     * Validates a cipher name.
+     * Returns an alternate SSL_/TLS_ Java name.
      *
      * @param javaName Java name
-     * @return normalized Java name
+     * @return alternate name
      */
-    private static String validateName(final String javaName) {
-        if (StringKit.isBlank(javaName) || StringKit.containsAny(javaName, Symbol.C_CR, Symbol.C_LF)) {
-            throw new ValidateException("TLS cipher name must be non-blank and single-line");
+    private static String secondaryName(final String javaName) {
+        if (javaName.startsWith(TLS_PREFIX)) {
+            return SSL_PREFIX + javaName.substring(PREFIX_LENGTH);
         }
-        return javaName.trim();
-    }
-
-    /**
-     * Returns the Java name.
-     *
-     * @return Java name
-     */
-    public String javaName() {
-        return javaName;
-    }
-
-    @Override
-    public String toString() {
+        if (javaName.startsWith(SSL_PREFIX)) {
+            return TLS_PREFIX + javaName.substring(PREFIX_LENGTH);
+        }
         return javaName;
     }
 

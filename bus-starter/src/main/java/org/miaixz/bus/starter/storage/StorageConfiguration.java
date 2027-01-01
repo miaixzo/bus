@@ -85,24 +85,6 @@ public class StorageConfiguration {
     }
 
     /**
-     * Creates the primary {@link StorageService} bean.
-     *
-     * <p>
-     * This method creates a {@link StorageService} instance, which acts as a factory for managing and creating various
-     * storage service providers. The instance is initialized with the provided cache implementation and configuration
-     * properties.
-     * </p>
-     *
-     * @param cachex The caching implementation, used for storing file metadata and other temporary data.
-     * @return A fully configured {@code StorageService} instance.
-     */
-    @Bean(destroyMethod = "close")
-    @ConditionalOnMissingBean(StorageService.class)
-    StorageService storageService(@Qualifier("storageCache") CacheX<String, Object> cachex) {
-        return new StorageService(this.properties, cachex);
-    }
-
-    /**
      * Creates the storage cache implementation bean.
      * <p>
      * Resolution order:
@@ -121,6 +103,24 @@ public class StorageConfiguration {
             return new Factory().initialize(this.properties.getCache());
         }
         return new MemoryCache<>();
+    }
+
+    /**
+     * Creates the primary {@link StorageService} bean.
+     *
+     * <p>
+     * This method creates a {@link StorageService} instance, which acts as a factory for managing and creating various
+     * storage service providers. The instance is initialized with the provided cache implementation and configuration
+     * properties.
+     * </p>
+     *
+     * @param cachex The caching implementation, used for storing file metadata and other temporary data.
+     * @return A fully configured {@code StorageService} instance.
+     */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean(StorageService.class)
+    StorageService storageService(@Qualifier("storageCache") CacheX<String, Object> cachex) {
+        return new StorageService(this.properties, cachex);
     }
 
     /**

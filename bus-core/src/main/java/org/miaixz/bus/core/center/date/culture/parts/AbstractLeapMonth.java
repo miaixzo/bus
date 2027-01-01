@@ -43,37 +43,21 @@ public abstract class AbstractLeapMonth extends AbstractMonth {
     }
 
     /**
-     * Returns whether this month is leap.
+     * Returns the month value.
      *
-     * @return true if this is a leap month
+     * @return the month value
      */
-    public boolean isLeap() {
-        return leap;
-    }
-
     @Override
     public int getMonthValue() {
         return leap ? -month : month;
     }
 
     /**
-     * Gets the index in the year.
+     * Returns the {@code AbstractLeapMonth} that is the given number of steps from this one.
      *
-     * @return 0-based index in the year
+     * @param n the number of steps
+     * @return the resulting {@code AbstractLeapMonth}
      */
-    public int getIndexInYear() {
-        int index = month - 1;
-        if (leap) {
-            index += 1;
-        } else {
-            final int leapMonth = getAbstractYear().getLeapMonth();
-            if (leapMonth > 0 && month > leapMonth) {
-                index += 1;
-            }
-        }
-        return index;
-    }
-
     @Override
     public AbstractLeapMonth next(final int n) {
         int ty = year;
@@ -109,6 +93,33 @@ public abstract class AbstractLeapMonth extends AbstractMonth {
         }
         return new AbstractLeapMonth(ty, tm) {
         };
+    }
+
+    /**
+     * Gets the index in the year.
+     *
+     * @return 0-based index in the year
+     */
+    public int getIndexInYear() {
+        int index = month - 1;
+        if (leap) {
+            index += 1;
+        } else {
+            final int leapMonth = getAbstractYear().getLeapMonth();
+            if (leapMonth > 0 && month > leapMonth) {
+                index += 1;
+            }
+        }
+        return index;
+    }
+
+    /**
+     * Returns whether this month is leap.
+     *
+     * @return true if this is a leap month
+     */
+    public boolean isLeap() {
+        return leap;
     }
 
 }

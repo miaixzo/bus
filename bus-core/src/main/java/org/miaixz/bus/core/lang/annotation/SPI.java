@@ -51,18 +51,18 @@ import org.miaixz.bus.core.lang.Normal;
 public @interface SPI {
 
     /**
-     * Specifies the name or ID of the default implementation to be used when no specific implementation is requested.
-     *
-     * @return The identifier of the default implementation.
-     */
-    String value() default Normal.EMPTY;
-
-    /**
      * Declares whether a single instance of the service implementation should be created and reused (singleton) or if a
      * new instance should be created for each request (prototype).
      *
      * @return {@code true} for a singleton scope, {@code false} for a prototype scope.
      */
     boolean single() default false;
+
+    /**
+     * Specifies the name or ID of the default implementation to be used when no specific implementation is requested.
+     *
+     * @return The identifier of the default implementation.
+     */
+    String value() default Normal.EMPTY;
 
 }

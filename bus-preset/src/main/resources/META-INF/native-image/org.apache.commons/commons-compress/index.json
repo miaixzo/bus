@@ -2,9 +2,15 @@
   {
     "latest": true,
     "metadata-version": "1.28.0",
-    "description": "Apache Commons Compress defines an API for working with compression and archive formats. These include bzip2, gzip, pack200, LZMA, XZ, Snappy, traditional Unix Compress, DEFLATE, DEFLATE64, LZ4, Brotli, Zstandard and ar, cpio, jar, tar, zip, dump, 7z, arj.",
+    "source-code-url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-compress/$version$/commons-compress-$version$-sources.jar",
+    "repository-url": "https://github.com/apache/commons-compress",
+    "documentation-url": "https://repo.maven.apache.org/maven2/org/apache/commons/commons-compress/$version$/commons-compress-$version$-javadoc.jar",
+    "description": "Apache Commons Compress reads and writes archive and compression formats.",
     "tested-versions": [
       "1.28.0"
+    ],
+    "allowed-packages": [
+      "org.apache.commons.compress"
     ]
   }
 ]

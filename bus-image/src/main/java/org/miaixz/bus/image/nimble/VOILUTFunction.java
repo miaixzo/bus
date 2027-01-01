@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.nimble;
 
 /**
- * Defines the VOILUTFunction values.
+ * DICOM window/level transfer functions: linear, exact linear and sigmoid.
  *
  * @author Kimi Liu
  */

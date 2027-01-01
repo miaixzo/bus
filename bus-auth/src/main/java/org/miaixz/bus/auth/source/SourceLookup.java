@@ -124,6 +124,82 @@ public class SourceLookup {
     }
 
     /**
+     * Finds one exact selection by its stable descriptor identifier.
+     *
+     * @param id exact descriptor identifier
+     * @return optional matching descriptor
+     */
+    public Optional<SourceDescriptor> descriptor(final String id) {
+        Assert.notBlank(id, "Source descriptor id must not be blank");
+        return Optional.ofNullable(descriptorsById.get(id));
+    }
+
+    /**
+     * Resolves the unique descriptor matching a persisted Source routing identity.
+     *
+     * @param source persisted Source
+     * @return matching descriptor or empty when no assembled selection matches
+     * @throws DuplicateException if more than one descriptor matches the Source
+     */
+    public Optional<SourceDescriptor> descriptor(final Source source) {
+        final Source checked = Assert.notNull(source, "Source descriptor lookup value must not be null");
+        SourceDescriptor matched = null;
+        for (SourceDescriptor descriptor : descriptors) {
+            if (descriptor.matches(checked)) {
+                if (matched != null) {
+                    throw new DuplicateException("Ambiguous Source descriptor route: " + checked.getId());
+                }
+                matched = descriptor;
+            }
+        }
+        return Optional.ofNullable(matched);
+    }
+
+    /**
+     * Returns exact Source selections in deterministic assembly order.
+     *
+     * @return immutable descriptor list
+     */
+    public List<SourceDescriptor> descriptors() {
+        return descriptors;
+    }
+
+    /**
+     * Finds the driver registered for an exact scheme identifier.
+     *
+     * @param scheme exact scheme identifier
+     * @return optional matching driver
+     */
+    public Optional<SourceDriver<?>> driver(final String scheme) {
+        Assert.notBlank(scheme, "Source driver scheme must not be blank");
+        return Optional.ofNullable(driversByScheme.get(scheme));
+    }
+
+    /**
+     * Returns drivers in deterministic assembly order.
+     *
+     * @return immutable driver list
+     */
+    public List<SourceDriver<?>> drivers() {
+        return drivers;
+    }
+
+    /**
+     * Requires the driver registered for an exact scheme identifier.
+     *
+     * @param scheme exact scheme identifier
+     * @return matching driver
+     * @throws NotFoundException if no matching driver was assembled
+     */
+    public SourceDriver<?> requireDriver(final String scheme) {
+        final SourceDriver<?> driver = driver(scheme).getOrNull();
+        if (driver == null) {
+            throw new NotFoundException("Source driver not found: " + scheme);
+        }
+        return driver;
+    }
+
+    /**
      * Validates and freezes the flattened lookup indexes exactly once.
      *
      * @param drivers     flattened drivers
@@ -175,89 +251,12 @@ public class SourceLookup {
     }
 
     /**
-     * Returns drivers in deterministic assembly order.
-     *
-     * @return immutable driver list
-     */
-    public List<SourceDriver<?>> drivers() {
-        return drivers;
-    }
-
-    /**
-     * Returns exact Source selections in deterministic assembly order.
-     *
-     * @return immutable descriptor list
-     */
-    public List<SourceDescriptor> descriptors() {
-        return descriptors;
-    }
-
-    /**
-     * Finds the driver registered for an exact scheme identifier.
-     *
-     * @param scheme exact scheme identifier
-     * @return optional matching driver
-     */
-    public Optional<SourceDriver<?>> driver(final String scheme) {
-        Assert.notBlank(scheme, "Source driver scheme must not be blank");
-        return Optional.ofNullable(driversByScheme.get(scheme));
-    }
-
-    /**
-     * Finds one exact selection by its stable descriptor identifier.
-     *
-     * @param id exact descriptor identifier
-     * @return optional matching descriptor
-     */
-    public Optional<SourceDescriptor> descriptor(final String id) {
-        Assert.notBlank(id, "Source descriptor id must not be blank");
-        return Optional.ofNullable(descriptorsById.get(id));
-    }
-
-    /**
-     * Resolves the unique descriptor matching a persisted Source routing identity.
-     *
-     * @param source persisted Source
-     * @return matching descriptor or empty when no assembled selection matches
-     * @throws DuplicateException if more than one descriptor matches the Source
-     */
-    public Optional<SourceDescriptor> descriptor(final Source source) {
-        final Source checked = Assert.notNull(source, "Source descriptor lookup value must not be null");
-        SourceDescriptor matched = null;
-        for (SourceDescriptor descriptor : descriptors) {
-            if (descriptor.matches(checked)) {
-                if (matched != null) {
-                    throw new DuplicateException("Ambiguous Source descriptor route: " + checked.getId());
-                }
-                matched = descriptor;
-            }
-        }
-        return Optional.ofNullable(matched);
-    }
-
-    /**
-     * Requires the driver registered for an exact scheme identifier.
-     *
-     * @param scheme exact scheme identifier
-     * @return matching driver
-     * @throws NotFoundException if no matching driver was assembled
-     */
-    public SourceDriver<?> requireDriver(final String scheme) {
-        final SourceDriver<?> driver = driver(scheme).getOrNull();
-        if (driver == null) {
-            throw new NotFoundException("Source driver not found: " + scheme);
-        }
-        return driver;
-    }
-
-    /**
      * Holds one detached immutable lookup construction result.
      *
      * @param drivers         ordered drivers
      * @param driversByScheme driver type index
      * @param descriptors     ordered descriptors
      * @param descriptorsById descriptor identifier index
-     * @author Kimi Liu
      */
     private record State(List<SourceDriver<?>> drivers, Map<String, SourceDriver<?>> driversByScheme,
             List<SourceDescriptor> descriptors, Map<String, SourceDescriptor> descriptorsById) {

@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.core.lang.thread.lock;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.Lock;
@@ -26,11 +28,19 @@ import java.util.concurrent.locks.Lock;
 /**
  * A no-operation implementation of the {@link Lock} interface. This class provides a "lock" that does not actually
  * perform any locking or synchronization. It can be useful in scenarios where a {@link Lock} interface is required but
- * no actual locking behavior is desired, for example, as a placeholder or in single-threaded contexts.
+ * no actual locking behavior is desired, for example, as a placeholder or in single-threaded contexts. Serializing an
+ * exact NoLock instance restores INSTANCE. Subclasses retain their own serialization identity because the
+ * singleton-resolution hook is private.
  *
  * @author Kimi Liu
  */
-public class NoLock implements Lock {
+public class NoLock implements Lock, Serializable {
+
+    /**
+     * Serialization version for the stateless lock representation.
+     */
+    @Serial
+    private static final long serialVersionUID = 2538109293151L;
 
     /**
      * A singleton instance of {@code NoLock}.
@@ -56,6 +66,17 @@ public class NoLock implements Lock {
      */
     @Override
     public void lockInterruptibly() {
+    }
+
+    /**
+     * This method is not supported and always throws an {@link UnsupportedOperationException}.
+     *
+     * @return (Never returns) A new {@link Condition} instance.
+     * @throws UnsupportedOperationException always.
+     */
+    @Override
+    public Condition newCondition() {
+        throw new UnsupportedOperationException("NoLock`s newCondition method is unsupported");
     }
 
     /**
@@ -89,14 +110,13 @@ public class NoLock implements Lock {
     }
 
     /**
-     * This method is not supported and always throws an {@link UnsupportedOperationException}.
+     * Restores the canonical no-op lock so identity-based cache loading coordination remains enabled.
      *
-     * @return (Never returns) A new {@link Condition} instance.
-     * @throws UnsupportedOperationException always.
+     * @return the current singleton lock
      */
-    @Override
-    public Condition newCondition() {
-        throw new UnsupportedOperationException("NoLock`s newCondition method is unsupported");
+    @Serial
+    private Object readResolve() {
+        return INSTANCE;
     }
 
 }

@@ -120,8 +120,6 @@ public class MongoProperties {
      * @param readTimeout       read timeout
      * @param receiveBufferSize receive buffer size
      * @param sendBufferSize    send buffer size
-     *
-     * @author Kimi Liu
      */
     public record Socket(@DefaultValue("10s") Duration connectTimeout, @DefaultValue("10s") Duration readTimeout,
             @DefaultValue(Symbol.ZERO) int receiveBufferSize, @DefaultValue(Symbol.ZERO) int sendBufferSize) {
@@ -143,21 +141,21 @@ public class MongoProperties {
         }
 
         /**
-         * Exposes the socket read timeout in milliseconds.
-         *
-         * @return read timeout milliseconds
-         */
-        public long getReadTimeoutMilliSeconds() {
-            return readTimeout.toMillis();
-        }
-
-        /**
          * Exposes the socket connection timeout in milliseconds.
          *
          * @return connect timeout milliseconds
          */
         public long getConnectTimeoutMilliSeconds() {
             return connectTimeout.toMillis();
+        }
+
+        /**
+         * Exposes the socket read timeout in milliseconds.
+         *
+         * @return read timeout milliseconds
+         */
+        public long getReadTimeoutMilliSeconds() {
+            return readTimeout.toMillis();
         }
 
         /**
@@ -188,8 +186,6 @@ public class MongoProperties {
      * @param requiredReplicaSetName required replica set name
      * @param localThreshold         local threshold
      * @param serverSelectionTimeout server selection timeout
-     *
-     * @author Kimi Liu
      */
     public record Cluster(ClusterConnectionMode mode, @DefaultValue("UNKNOWN") ClusterType requiredClusterType,
             String requiredReplicaSetName, @DefaultValue("15ms") Duration localThreshold,
@@ -207,6 +203,15 @@ public class MongoProperties {
         public Cluster {
             positive(localThreshold, "cluster.local-threshold", false);
             positive(serverSelectionTimeout, "cluster.server-selection-timeout", false);
+        }
+
+        /**
+         * Exposes the cluster latency threshold in milliseconds.
+         *
+         * @return local threshold milliseconds
+         */
+        public long getLocalThresholdMilliSeconds() {
+            return localThreshold.toMillis();
         }
 
         /**
@@ -237,15 +242,6 @@ public class MongoProperties {
         }
 
         /**
-         * Exposes the cluster latency threshold in milliseconds.
-         *
-         * @return local threshold milliseconds
-         */
-        public long getLocalThresholdMilliSeconds() {
-            return localThreshold.toMillis();
-        }
-
-        /**
          * Exposes the server-selection timeout in milliseconds.
          *
          * @return selection timeout milliseconds
@@ -261,8 +257,6 @@ public class MongoProperties {
      *
      * @param heartbeatFrequency    heartbeat frequency
      * @param minHeartbeatFrequency min heartbeat frequency
-     *
-     * @author Kimi Liu
      */
     public record Server(@DefaultValue("10s") Duration heartbeatFrequency,
             @DefaultValue("500ms") Duration minHeartbeatFrequency) {
@@ -308,8 +302,6 @@ public class MongoProperties {
      * @param maxConnectionIdleTime   max connection idle time
      * @param maintenanceInitialDelay maintenance initial delay
      * @param maintenanceFrequency    maintenance frequency
-     *
-     * @author Kimi Liu
      */
     public record Connection(@DefaultValue("100") int maxSize, @DefaultValue(Symbol.ZERO) int minSize,
             @DefaultValue("2m") Duration maxWaitTime, @DefaultValue(Symbol.ZERO) Duration maxConnectionLifeTime,
@@ -340,48 +332,12 @@ public class MongoProperties {
         }
 
         /**
-         * Exposes the maximum number of connections retained by the pool.
+         * Exposes the connection-pool maintenance interval in milliseconds.
          *
-         * @return maximum pool size
+         * @return maintenance frequency milliseconds
          */
-        public int getMaxSize() {
-            return maxSize;
-        }
-
-        /**
-         * Exposes the minimum number of connections retained by the pool.
-         *
-         * @return minimum pool size
-         */
-        public int getMinSize() {
-            return minSize;
-        }
-
-        /**
-         * Exposes the maximum connection-pool wait time in milliseconds.
-         *
-         * @return wait milliseconds
-         */
-        public long getMaxWaitTimeMilliSeconds() {
-            return maxWaitTime.toMillis();
-        }
-
-        /**
-         * Exposes the maximum pooled-connection lifetime in milliseconds.
-         *
-         * @return lifetime milliseconds
-         */
-        public long getMaxConnectionLifeTimeMilliSeconds() {
-            return maxConnectionLifeTime.toMillis();
-        }
-
-        /**
-         * Exposes the maximum pooled-connection idle time in milliseconds.
-         *
-         * @return idle milliseconds
-         */
-        public long getMaxConnectionIdleTimeMilliSeconds() {
-            return maxConnectionIdleTime.toMillis();
+        public long getMaintenanceFrequencyMilliSeconds() {
+            return maintenanceFrequency.toMillis();
         }
 
         /**
@@ -394,12 +350,48 @@ public class MongoProperties {
         }
 
         /**
-         * Exposes the connection-pool maintenance interval in milliseconds.
+         * Exposes the maximum pooled-connection idle time in milliseconds.
          *
-         * @return maintenance frequency milliseconds
+         * @return idle milliseconds
          */
-        public long getMaintenanceFrequencyMilliSeconds() {
-            return maintenanceFrequency.toMillis();
+        public long getMaxConnectionIdleTimeMilliSeconds() {
+            return maxConnectionIdleTime.toMillis();
+        }
+
+        /**
+         * Exposes the maximum pooled-connection lifetime in milliseconds.
+         *
+         * @return lifetime milliseconds
+         */
+        public long getMaxConnectionLifeTimeMilliSeconds() {
+            return maxConnectionLifeTime.toMillis();
+        }
+
+        /**
+         * Exposes the maximum number of connections retained by the pool.
+         *
+         * @return maximum pool size
+         */
+        public int getMaxSize() {
+            return maxSize;
+        }
+
+        /**
+         * Exposes the maximum connection-pool wait time in milliseconds.
+         *
+         * @return wait milliseconds
+         */
+        public long getMaxWaitTimeMilliSeconds() {
+            return maxWaitTime.toMillis();
+        }
+
+        /**
+         * Exposes the minimum number of connections retained by the pool.
+         *
+         * @return minimum pool size
+         */
+        public int getMinSize() {
+            return minSize;
         }
 
     }
@@ -409,8 +401,6 @@ public class MongoProperties {
      *
      * @param enabled                whether the feature is enabled
      * @param invalidHostNameAllowed invalid host name allowed
-     *
-     * @author Kimi Liu
      */
     public record Ssl(boolean enabled, boolean invalidHostNameAllowed) {
 

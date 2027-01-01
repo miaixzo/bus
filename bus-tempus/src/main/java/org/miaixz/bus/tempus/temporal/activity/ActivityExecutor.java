@@ -31,14 +31,6 @@ package org.miaixz.bus.tempus.temporal.activity;
 public interface ActivityExecutor<R, C> {
 
     /**
-     * Returns whether this executor supports the specified input.
-     *
-     * @param request the activity input
-     * @return {@code true} if this executor supports the input; {@code false} otherwise
-     */
-    boolean supports(R request);
-
-    /**
      * Executes the activity.
      *
      * @param request the activity input
@@ -47,5 +39,13 @@ public interface ActivityExecutor<R, C> {
      * @throws Exception if activity execution fails
      */
     Object execute(R request, C context) throws Exception;
+
+    /**
+     * Returns whether this executor supports the specified input.
+     *
+     * @param request the activity input
+     * @return {@code true} if this executor supports the input; {@code false} otherwise
+     */
+    boolean supports(R request);
 
 }

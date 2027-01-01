@@ -104,11 +104,11 @@ public class ArrayIterator<E> implements IterableIterator<E>, ResettableIterator
      */
     public ArrayIterator(final Object array, final int startIndex, final int endIndex) {
         this.endIndex = Array.getLength(Objects.requireNonNull(array));
-        if (endIndex > 0 && endIndex < this.endIndex) {
+        if (endIndex >= 0 && endIndex < this.endIndex) {
             this.endIndex = endIndex;
         }
 
-        if (startIndex >= 0 && startIndex < this.endIndex) {
+        if (startIndex >= 0 && startIndex <= this.endIndex) {
             this.startIndex = startIndex;
         }
         this.array = array;
@@ -150,20 +150,20 @@ public class ArrayIterator<E> implements IterableIterator<E>, ResettableIterator
     }
 
     /**
+     * Resets the iterator to its initial starting position.
+     */
+    @Override
+    public void reset() {
+        this.index = this.startIndex;
+    }
+
+    /**
      * Returns the original array object.
      *
      * @return the original array object.
      */
     public Object getArray() {
         return array;
-    }
-
-    /**
-     * Resets the iterator to its initial starting position.
-     */
-    @Override
-    public void reset() {
-        this.index = this.startIndex;
     }
 
 }

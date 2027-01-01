@@ -125,27 +125,6 @@ public class WadoParameters extends ArchiveParameters {
     }
 
     /**
-     * Executes the wado uri operation.
-     *
-     * @param wadoURL                   the wado url.
-     * @param requireOnlySOPInstanceUID the require only sop instance uid.
-     * @return the operation result.
-     */
-    public static WadoParameters wadoUri(String wadoURL, boolean requireOnlySOPInstanceUID) {
-        return new WadoParameters(wadoURL, requireOnlySOPInstanceUID, false);
-    }
-
-    /**
-     * Executes the wado rs operation.
-     *
-     * @param wadoURL the wado url.
-     * @return the operation result.
-     */
-    public static Builder wadoRs(String wadoURL) {
-        return new Builder(wadoURL, true);
-    }
-
-    /**
      * Builds the er.
      *
      * @param wadoURL the wado url.
@@ -156,39 +135,16 @@ public class WadoParameters extends ArchiveParameters {
     }
 
     /**
-     * Validates the and normalize url.
+     * Compares this instance with another object for equality.
      *
-     * @param wadoURL the wado url.
-     * @return the operation result.
-     */
-    private static String validateAndNormalizeUrl(String wadoURL) {
-        Objects.requireNonNull(wadoURL, "WADO URL cannot be null");
-        if (wadoURL.isBlank()) {
-            return Normal.EMPTY;
-        }
-        try {
-            return new URI(wadoURL.trim()).toString();
-        } catch (URISyntaxException exception) {
-            throw new IllegalArgumentException("Invalid WADO URI format: " + wadoURL, exception);
-        }
-    }
-
-    /**
-     * Determines whether require only sop instance uid.
-     *
+     * @param object the object.
      * @return true if the condition is met; otherwise false.
      */
-    public boolean isRequireOnlySOPInstanceUID() {
-        return requireOnlySOPInstanceUID;
-    }
-
-    /**
-     * Determines whether wado rs.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isWadoRS() {
-        return wadoRS;
+    @Override
+    public boolean equals(Object object) {
+        return this == object || (object instanceof WadoParameters other && super.equals(other)
+                && requireOnlySOPInstanceUID == other.requireOnlySOPInstanceUID && wadoRS == other.wadoRS
+                && queryMode == other.queryMode);
     }
 
     /**
@@ -210,19 +166,6 @@ public class WadoParameters extends ArchiveParameters {
     }
 
     /**
-     * Compares this instance with another object for equality.
-     *
-     * @param object the object.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean equals(Object object) {
-        return this == object || (object instanceof WadoParameters other && super.equals(other)
-                && requireOnlySOPInstanceUID == other.requireOnlySOPInstanceUID && wadoRS == other.wadoRS
-                && queryMode == other.queryMode);
-    }
-
-    /**
      * Returns the hash code.
      *
      * @return the hash code.
@@ -230,6 +173,24 @@ public class WadoParameters extends ArchiveParameters {
     @Override
     public int hashCode() {
         return Objects.hash(super.hashCode(), requireOnlySOPInstanceUID, wadoRS, queryMode);
+    }
+
+    /**
+     * Determines whether require only sop instance uid.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isRequireOnlySOPInstanceUID() {
+        return requireOnlySOPInstanceUID;
+    }
+
+    /**
+     * Determines whether wado rs.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isWadoRS() {
+        return wadoRS;
     }
 
     /**
@@ -246,9 +207,46 @@ public class WadoParameters extends ArchiveParameters {
     }
 
     /**
-     * Represents the Builder type.
+     * Executes the wado rs operation.
      *
-     * @author Kimi Liu
+     * @param wadoURL the wado url.
+     * @return the operation result.
+     */
+    public static Builder wadoRs(String wadoURL) {
+        return new Builder(wadoURL, true);
+    }
+
+    /**
+     * Executes the wado uri operation.
+     *
+     * @param wadoURL                   the wado url.
+     * @param requireOnlySOPInstanceUID the require only sop instance uid.
+     * @return the operation result.
+     */
+    public static WadoParameters wadoUri(String wadoURL, boolean requireOnlySOPInstanceUID) {
+        return new WadoParameters(wadoURL, requireOnlySOPInstanceUID, false);
+    }
+
+    /**
+     * Validates the and normalize url.
+     *
+     * @param wadoURL the wado url.
+     * @return the operation result.
+     */
+    private static String validateAndNormalizeUrl(String wadoURL) {
+        Objects.requireNonNull(wadoURL, "WADO URL cannot be null");
+        if (wadoURL.isBlank()) {
+            return Normal.EMPTY;
+        }
+        try {
+            return new URI(wadoURL.trim()).toString();
+        } catch (URISyntaxException exception) {
+            throw new IllegalArgumentException("Invalid WADO URI format: " + wadoURL, exception);
+        }
+    }
+
+    /**
+     * Collects WADO endpoint, authentication and query options before creating retrieval parameters.
      */
     public static class Builder {
 
@@ -304,25 +302,13 @@ public class WadoParameters extends ArchiveParameters {
         }
 
         /**
-         * Creates a copy configured with the archive id.
+         * Executes the build operation.
          *
-         * @param archiveID the archive id.
          * @return the operation result.
          */
-        public Builder withArchiveID(String archiveID) {
-            this.archiveID = archiveID == null ? Normal.EMPTY : archiveID;
-            return this;
-        }
-
-        /**
-         * Creates a copy configured with the require only sop instance uid.
-         *
-         * @param requireOnlySOPInstanceUID the require only sop instance uid.
-         * @return the operation result.
-         */
-        public Builder withRequireOnlySOPInstanceUID(boolean requireOnlySOPInstanceUID) {
-            this.requireOnlySOPInstanceUID = requireOnlySOPInstanceUID;
-            return this;
+        public WadoParameters build() {
+            return new WadoParameters(archiveID, wadoURL, requireOnlySOPInstanceUID, additionalParameters,
+                    overrideDicomTagsList, webLogin, wadoRS, queryMode);
         }
 
         /**
@@ -333,6 +319,17 @@ public class WadoParameters extends ArchiveParameters {
          */
         public Builder withAdditionalParameters(String additionalParameters) {
             this.additionalParameters = additionalParameters;
+            return this;
+        }
+
+        /**
+         * Creates a copy configured with the archive id.
+         *
+         * @param archiveID the archive id.
+         * @return the operation result.
+         */
+        public Builder withArchiveID(String archiveID) {
+            this.archiveID = archiveID == null ? Normal.EMPTY : archiveID;
             return this;
         }
 
@@ -348,17 +345,6 @@ public class WadoParameters extends ArchiveParameters {
         }
 
         /**
-         * Creates a copy configured with the web login.
-         *
-         * @param webLogin the web login.
-         * @return the operation result.
-         */
-        public Builder withWebLogin(String webLogin) {
-            this.webLogin = webLogin;
-            return this;
-        }
-
-        /**
          * Creates a copy configured with the query mode.
          *
          * @param queryMode the query mode.
@@ -370,13 +356,25 @@ public class WadoParameters extends ArchiveParameters {
         }
 
         /**
-         * Executes the build operation.
+         * Creates a copy configured with the require only sop instance uid.
          *
+         * @param requireOnlySOPInstanceUID the require only sop instance uid.
          * @return the operation result.
          */
-        public WadoParameters build() {
-            return new WadoParameters(archiveID, wadoURL, requireOnlySOPInstanceUID, additionalParameters,
-                    overrideDicomTagsList, webLogin, wadoRS, queryMode);
+        public Builder withRequireOnlySOPInstanceUID(boolean requireOnlySOPInstanceUID) {
+            this.requireOnlySOPInstanceUID = requireOnlySOPInstanceUID;
+            return this;
+        }
+
+        /**
+         * Creates a copy configured with the web login.
+         *
+         * @param webLogin the web login.
+         * @return the operation result.
+         */
+        public Builder withWebLogin(String webLogin) {
+            this.webLogin = webLogin;
+            return this;
         }
 
     }

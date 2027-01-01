@@ -53,6 +53,20 @@ public interface RatePair {
     }
 
     /**
+     * error.oneMinuteRate() / total.oneMinuteRate(); returns 0 if no events.
+     *
+     * @return error rate
+     */
+    double errorRate();
+
+    /**
+     * Returns the error-only meter.
+     *
+     * @return error meter
+     */
+    Meter errors();
+
+    /**
      * Creates a rate pair from three existing meters.
      *
      * @param total     meter receiving every event
@@ -66,52 +80,78 @@ public interface RatePair {
         Meter checkedSuccesses = Objects.requireNonNull(successes, "Success meter must not be null");
         return new RatePair() {
 
-            @Override
-            public void recordSuccess() {
-                checkedTotal.increment();
-                checkedSuccesses.increment();
-            }
-
-            @Override
-            public void recordError() {
-                checkedTotal.increment();
-                checkedErrors.increment();
-            }
-
+            /**
+             * Returns the ratio of failed operations.
+             *
+             * @return the ratio of failed operations
+             */
             @Override
             public double errorRate() {
                 double totalRate = checkedTotal.oneMinuteRate();
                 return totalRate <= 0 ? 0.0 : checkedErrors.oneMinuteRate() / totalRate;
             }
 
+            /**
+             * Returns the meter counting failed operations.
+             *
+             * @return the meter counting failed operations
+             */
+            @Override
+            public Meter errors() {
+                return checkedErrors;
+            }
+
+            /**
+             * Records one failed operation.
+             */
+            @Override
+            public void recordError() {
+                checkedTotal.increment();
+                checkedErrors.increment();
+            }
+
+            /**
+             * Records one successful operation.
+             */
+            @Override
+            public void recordSuccess() {
+                checkedTotal.increment();
+                checkedSuccesses.increment();
+            }
+
+            /**
+             * Returns the meter counting successful operations.
+             *
+             * @return the meter counting successful operations
+             */
+            @Override
+            public Meter successes() {
+                return checkedSuccesses;
+            }
+
+            /**
+             * Returns the ratio of successful operations.
+             *
+             * @return the ratio of successful operations
+             */
             @Override
             public double successRate() {
                 double totalRate = checkedTotal.oneMinuteRate();
                 return totalRate <= 0 ? 1.0 : checkedSuccesses.oneMinuteRate() / totalRate;
             }
 
+            /**
+             * Returns the meter counting all operations.
+             *
+             * @return the meter counting all operations
+             */
             @Override
             public Meter total() {
                 return checkedTotal;
             }
 
-            @Override
-            public Meter errors() {
-                return checkedErrors;
-            }
-
-            @Override
-            public Meter successes() {
-                return checkedSuccesses;
-            }
-
         };
     }
-
-    /**
-     * Record one successful event into both the total and success meters.
-     */
-    void recordSuccess();
 
     /**
      * Record one failed event into both the total and error meters.
@@ -119,11 +159,16 @@ public interface RatePair {
     void recordError();
 
     /**
-     * error.oneMinuteRate() / total.oneMinuteRate(); returns 0 if no events.
-     *
-     * @return error rate
+     * Record one successful event into both the total and success meters.
      */
-    double errorRate();
+    void recordSuccess();
+
+    /**
+     * Returns the success-only meter.
+     *
+     * @return success meter
+     */
+    Meter successes();
 
     /**
      * success.oneMinuteRate() / total.oneMinuteRate(); returns 1 if no events.
@@ -138,19 +183,5 @@ public interface RatePair {
      * @return total meter
      */
     Meter total();
-
-    /**
-     * Returns the error-only meter.
-     *
-     * @return error meter
-     */
-    Meter errors();
-
-    /**
-     * Returns the success-only meter.
-     *
-     * @return success meter
-     */
-    Meter successes();
 
 }

@@ -100,12 +100,34 @@ public class DnsRetryBudget {
     }
 
     /**
-     * Creates a default recursive retry budget.
+     * Returns already reserved attempt count.
      *
-     * @return recursive retry budget
+     * @return reserved attempts
      */
-    public static DnsRetryBudget recursive() {
-        return start(RECURSIVE_TOTAL_TIMEOUT, PER_QUERY_TIMEOUT, MAX_RETRIES);
+    public int attempts() {
+        return attempts;
+    }
+
+    /**
+     * Computes the timeout for one reserved upstream request.
+     *
+     * @param upstreamTimeout upstream-specific timeout
+     * @return effective timeout
+     */
+    public Duration effectiveTimeout(final Duration upstreamTimeout) {
+        final Duration upstream = validateDuration(upstreamTimeout, "DNS upstream timeout");
+        Duration timeout = min(perQueryTimeout, upstream);
+        timeout = min(timeout, remaining());
+        return timeout.isZero() ? Duration.ofNanos(1L) : timeout;
+    }
+
+    /**
+     * Returns whether no further upstream request may be sent.
+     *
+     * @return true when retry count or total timeout is exhausted
+     */
+    public boolean exhausted() {
+        return attempts >= maxRetries || remaining().isZero();
     }
 
     /**
@@ -115,6 +137,67 @@ public class DnsRetryBudget {
      */
     public static DnsRetryBudget forwarding() {
         return start(FORWARD_TOTAL_TIMEOUT, PER_QUERY_TIMEOUT, MAX_RETRIES);
+    }
+
+    /**
+     * Returns maximum upstream request count.
+     *
+     * @return maximum retries
+     */
+    public int maxRetries() {
+        return maxRetries;
+    }
+
+    /**
+     * Returns per-query timeout.
+     *
+     * @return per-query timeout
+     */
+    public Duration perQueryTimeout() {
+        return perQueryTimeout;
+    }
+
+    /**
+     * Creates a default recursive retry budget.
+     *
+     * @return recursive retry budget
+     */
+    public static DnsRetryBudget recursive() {
+        return start(RECURSIVE_TOTAL_TIMEOUT, PER_QUERY_TIMEOUT, MAX_RETRIES);
+    }
+
+    /**
+     * Returns remaining total time.
+     *
+     * @return non-negative remaining time
+     */
+    public Duration remaining() {
+        final long nanos = deadlineNanos - System.nanoTime();
+        return nanos <= 0L ? Duration.ZERO : Duration.ofNanos(nanos);
+    }
+
+    /**
+     * Returns remaining retry slots.
+     *
+     * @return remaining retry count
+     */
+    public int remainingRetries() {
+        return Math.max(0, maxRetries - attempts);
+    }
+
+    /**
+     * Reserves one upstream request attempt.
+     *
+     * @param upstreamTimeout upstream-specific timeout
+     * @return reserved attempt and remaining immutable budget
+     */
+    public Attempt reserve(final Duration upstreamTimeout) {
+        if (exhausted()) {
+            throw new ValidateException("DNS retry budget is exhausted");
+        }
+        final Duration timeout = effectiveTimeout(upstreamTimeout);
+        return new Attempt(timeout,
+                new DnsRetryBudget(totalTimeout, perQueryTimeout, maxRetries, deadlineNanos, attempts + 1));
     }
 
     /**
@@ -146,6 +229,15 @@ public class DnsRetryBudget {
     }
 
     /**
+     * Returns total timeout.
+     *
+     * @return total timeout
+     */
+    public Duration totalTimeout() {
+        return totalTimeout;
+    }
+
+    /**
      * Returns the smaller duration.
      *
      * @param first  first duration
@@ -154,6 +246,20 @@ public class DnsRetryBudget {
      */
     private static Duration min(final Duration first, final Duration second) {
         return first.compareTo(second) <= 0 ? first : second;
+    }
+
+    /**
+     * Validates an attempt count.
+     *
+     * @param attempts   attempt count
+     * @param maxRetries maximum retry count
+     * @return validated attempt count
+     */
+    private static int validateAttempts(final int attempts, final int maxRetries) {
+        if (attempts < 0 || attempts > maxRetries) {
+            throw new ValidateException("DNS retry attempts are out of range");
+        }
+        return attempts;
     }
 
     /**
@@ -184,115 +290,7 @@ public class DnsRetryBudget {
     }
 
     /**
-     * Validates an attempt count.
-     *
-     * @param attempts   attempt count
-     * @param maxRetries maximum retry count
-     * @return validated attempt count
-     */
-    private static int validateAttempts(final int attempts, final int maxRetries) {
-        if (attempts < 0 || attempts > maxRetries) {
-            throw new ValidateException("DNS retry attempts are out of range");
-        }
-        return attempts;
-    }
-
-    /**
-     * Reserves one upstream request attempt.
-     *
-     * @param upstreamTimeout upstream-specific timeout
-     * @return reserved attempt and remaining immutable budget
-     */
-    public Attempt reserve(final Duration upstreamTimeout) {
-        if (exhausted()) {
-            throw new ValidateException("DNS retry budget is exhausted");
-        }
-        final Duration timeout = effectiveTimeout(upstreamTimeout);
-        return new Attempt(timeout,
-                new DnsRetryBudget(totalTimeout, perQueryTimeout, maxRetries, deadlineNanos, attempts + 1));
-    }
-
-    /**
-     * Returns whether no further upstream request may be sent.
-     *
-     * @return true when retry count or total timeout is exhausted
-     */
-    public boolean exhausted() {
-        return attempts >= maxRetries || remaining().isZero();
-    }
-
-    /**
-     * Returns total timeout.
-     *
-     * @return total timeout
-     */
-    public Duration totalTimeout() {
-        return totalTimeout;
-    }
-
-    /**
-     * Returns per-query timeout.
-     *
-     * @return per-query timeout
-     */
-    public Duration perQueryTimeout() {
-        return perQueryTimeout;
-    }
-
-    /**
-     * Returns maximum upstream request count.
-     *
-     * @return maximum retries
-     */
-    public int maxRetries() {
-        return maxRetries;
-    }
-
-    /**
-     * Returns already reserved attempt count.
-     *
-     * @return reserved attempts
-     */
-    public int attempts() {
-        return attempts;
-    }
-
-    /**
-     * Returns remaining retry slots.
-     *
-     * @return remaining retry count
-     */
-    public int remainingRetries() {
-        return Math.max(0, maxRetries - attempts);
-    }
-
-    /**
-     * Returns remaining total time.
-     *
-     * @return non-negative remaining time
-     */
-    public Duration remaining() {
-        final long nanos = deadlineNanos - System.nanoTime();
-        return nanos <= 0L ? Duration.ZERO : Duration.ofNanos(nanos);
-    }
-
-    /**
-     * Computes the timeout for one reserved upstream request.
-     *
-     * @param upstreamTimeout upstream-specific timeout
-     * @return effective timeout
-     */
-    public Duration effectiveTimeout(final Duration upstreamTimeout) {
-        final Duration upstream = validateDuration(upstreamTimeout, "DNS upstream timeout");
-        Duration timeout = min(perQueryTimeout, upstream);
-        timeout = min(timeout, remaining());
-        return timeout.isZero() ? Duration.ofNanos(1L) : timeout;
-    }
-
-    /**
      * Immutable reserved upstream request attempt.
-     *
-     * @author Kimi Liu
      */
     public static class Attempt {
 
@@ -321,21 +319,21 @@ public class DnsRetryBudget {
         }
 
         /**
-         * Returns effective timeout for the reserved request.
-         *
-         * @return request timeout
-         */
-        public Duration timeout() {
-            return timeout;
-        }
-
-        /**
          * Returns remaining budget after this reservation.
          *
          * @return remaining budget
          */
         public DnsRetryBudget budget() {
             return budget;
+        }
+
+        /**
+         * Returns effective timeout for the reserved request.
+         *
+         * @return request timeout
+         */
+        public Duration timeout() {
+            return timeout;
         }
 
     }

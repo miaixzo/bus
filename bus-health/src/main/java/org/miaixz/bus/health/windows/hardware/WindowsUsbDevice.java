@@ -91,37 +91,6 @@ public class WindowsUsbDevice extends AbstractUsbDevice {
     }
 
     /**
-     * Queries the usb devices.
-     *
-     * @return the query usb devices result
-     */
-    private static List<UsbDevice> queryUsbDevices() {
-        Tuple controllerDevices = DeviceTree.queryDeviceTree(GUID_DEVINTERFACE_USB_HOST_CONTROLLER);
-        Map<Integer, Integer> parentMap = controllerDevices.get(1);
-        Map<Integer, String> nameMap = controllerDevices.get(2);
-        Map<Integer, String> deviceIdMap = controllerDevices.get(3);
-        Map<Integer, String> mfgMap = controllerDevices.get(4);
-
-        List<UsbDevice> usbDevices = new ArrayList<>();
-        // recursively build results
-        for (Integer controllerDevice : (Set<Integer>) controllerDevices.get(0)) {
-            WindowsUsbDevice deviceAndChildren = queryDeviceAndChildren(
-                    controllerDevice,
-                    parentMap,
-                    nameMap,
-                    deviceIdMap,
-                    mfgMap,
-                    "0000",
-                    "0000",
-                    Normal.EMPTY);
-            if (deviceAndChildren != null) {
-                usbDevices.add(deviceAndChildren);
-            }
-        }
-        return usbDevices;
-    }
-
-    /**
      * Queries the device and children.
      *
      * @param device       the device
@@ -189,6 +158,37 @@ public class WindowsUsbDevice extends AbstractUsbDevice {
             return new WindowsUsbDevice(name, mfg, vendorId, productId, serial, deviceId, childDevices);
         }
         return null;
+    }
+
+    /**
+     * Queries the usb devices.
+     *
+     * @return the query usb devices result
+     */
+    private static List<UsbDevice> queryUsbDevices() {
+        Tuple controllerDevices = DeviceTree.queryDeviceTree(GUID_DEVINTERFACE_USB_HOST_CONTROLLER);
+        Map<Integer, Integer> parentMap = controllerDevices.get(1);
+        Map<Integer, String> nameMap = controllerDevices.get(2);
+        Map<Integer, String> deviceIdMap = controllerDevices.get(3);
+        Map<Integer, String> mfgMap = controllerDevices.get(4);
+
+        List<UsbDevice> usbDevices = new ArrayList<>();
+        // recursively build results
+        for (Integer controllerDevice : (Set<Integer>) controllerDevices.get(0)) {
+            WindowsUsbDevice deviceAndChildren = queryDeviceAndChildren(
+                    controllerDevice,
+                    parentMap,
+                    nameMap,
+                    deviceIdMap,
+                    mfgMap,
+                    "0000",
+                    "0000",
+                    Normal.EMPTY);
+            if (deviceAndChildren != null) {
+                usbDevices.add(deviceAndChildren);
+            }
+        }
+        return usbDevices;
     }
 
 }

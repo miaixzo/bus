@@ -37,6 +37,7 @@ import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.hardware.SoundCard;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractHardwareAbstractionLayer;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractSoundCard;
+import org.miaixz.bus.health.mac.Plist;
 
 /**
  * <p>
@@ -98,6 +99,17 @@ final class MacSoundCard extends AbstractSoundCard {
     }
 
     /**
+     * Reads the string value following a key in an XML property list.
+     *
+     * @param plist the property-list lines
+     * @param key   the key whose value to read
+     * @return the value, or an empty string when the key is absent
+     */
+    static String plistValue(List<String> plist, String key) {
+        return Plist.asString(Plist.find(Plist.parse(plist), key)).trim();
+    }
+
+    /**
      * Lists distinct Apple Silicon audio chips from IOKit's I2C device registry.
      *
      * @param kernelVersion the embedded-audio driver version
@@ -136,23 +148,6 @@ final class MacSoundCard extends AbstractSoundCard {
             soundCards.add(new MacSoundCard(kernelVersion, entry.getValue(), entry.getKey()));
         }
         return soundCards;
-    }
-
-    /**
-     * Reads the string value following a key in an XML property list.
-     *
-     * @param plist the property-list lines
-     * @param key   the key whose value to read
-     * @return the value, or an empty string when the key is absent
-     */
-    static String plistValue(List<String> plist, String key) {
-        String marker = "<key>" + key + "</key>";
-        for (int index = Normal._0; index < plist.size() - Normal._1; index++) {
-            if (plist.get(index).contains(marker)) {
-                return Parsing.getTextBetweenStrings(plist.get(index + Normal._1), "<string>", "</string>").trim();
-            }
-        }
-        return Normal.EMPTY;
     }
 
 }

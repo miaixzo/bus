@@ -63,17 +63,6 @@ public class OfficeConfiguration {
     }
 
     /**
-     * Creates the provider registry owned by the current application context.
-     *
-     * @return the context-local Office registry
-     */
-    @Bean(destroyMethod = "close")
-    @ConditionalOnMissingBean(Registry.class)
-    public Registry officeRegistry() {
-        return new Registry();
-    }
-
-    /**
      * Creates the default local conversion provider.
      *
      * @return local conversion provider
@@ -82,6 +71,17 @@ public class OfficeConfiguration {
     @ConditionalOnMissingBean(name = "localOfficeProvider")
     public Provider localOfficeProvider() {
         return new LocalOfficeProvider();
+    }
+
+    /**
+     * Creates the provider registry owned by the current application context.
+     *
+     * @return the context-local Office registry
+     */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnMissingBean(Registry.class)
+    public Registry officeRegistry() {
+        return new Registry();
     }
 
     /**

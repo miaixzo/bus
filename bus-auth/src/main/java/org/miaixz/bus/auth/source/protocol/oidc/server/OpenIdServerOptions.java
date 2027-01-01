@@ -171,6 +171,41 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
     }
 
     /**
+     * Returns this immutable configuration snapshot.
+     *
+     * @return this immutable configuration
+     */
+    @Override
+    public OpenIdServerOptions snapshot() {
+        return this;
+    }
+
+    /**
+     * Returns a diagnostic summary without key identifier, OAuth internals, or endpoint query values.
+     *
+     * @return redacted OpenID Provider options summary
+     */
+    @Override
+    public String toString() {
+        return "OpenIdServerOptions[oauth2Options=[REDACTED], discoveryEndpoint=" + present(discoveryEndpoint)
+                + ", userInfoEndpoint=" + present(userInfoEndpoint) + ", jwkSetEndpoint=" + present(jwkSetEndpoint)
+                + ", endSessionEndpoint=" + present(endSessionEndpoint) + ", subjectTypesSupported="
+                + subjectTypesSupported + ", claimsSupported=" + claimsSupported() + ", idTokenSigningAlgorithm="
+                + idTokenSigningAlgorithm + ", idTokenSigningKeyId=[REDACTED], idTokenLifetime=" + idTokenLifetime
+                + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<OpenIdServerOptions> type() {
+        return OpenIdServerOptions.class;
+    }
+
+    /**
      * Creates a secure-default OpenID Provider builder over one frozen OAuth server.
      *
      * @param oauth2 immutable OAuth authorization-server options
@@ -178,6 +213,46 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
      */
     public static Builder builder(final OAuth2ServerOptions oauth2) {
         return new Builder(oauth2);
+    }
+
+    /**
+     * Derives the published claim set from the single scope-to-claim mapping.
+     *
+     * @return immutable published claim-name set
+     */
+    public Set<String> claimsSupported() {
+        final Set<String> claims = new LinkedHashSet<>();
+        claims.add(JwtClaims.SUBJECT);
+        scopeClaims.values().forEach(claims::addAll);
+        return Set.copyOf(claims);
+    }
+
+    /**
+     * Returns the issuer from the composed OAuth authorization-server options.
+     *
+     * @return exact OpenID Provider issuer
+     */
+    public String issuer() {
+        return oauth2Options.issuer();
+    }
+
+    /**
+     * Validates and freezes algorithms of one required JOSE kind.
+     *
+     * @param values requested algorithm set
+     * @param kind   required JOSE algorithm kind
+     * @param label  safe validation label
+     * @return immutable validated algorithm set
+     */
+    private static Set<JwaAlgorithm> algorithms(
+            final Set<JwaAlgorithm> values,
+            final JwaAlgorithm.Kind kind,
+            final String label) {
+        Assert.notNull(values, label + " algorithm set must not be null");
+        for (JwaAlgorithm value : values) {
+            Assert.notNull(value, label + " algorithm must not be null").require(kind);
+        }
+        return Set.copyOf(values);
     }
 
     /**
@@ -207,25 +282,6 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
     }
 
     /**
-     * Validates and freezes algorithms of one required JOSE kind.
-     *
-     * @param values requested algorithm set
-     * @param kind   required JOSE algorithm kind
-     * @param label  safe validation label
-     * @return immutable validated algorithm set
-     */
-    private static Set<JwaAlgorithm> algorithms(
-            final Set<JwaAlgorithm> values,
-            final JwaAlgorithm.Kind kind,
-            final String label) {
-        Assert.notNull(values, label + " algorithm set must not be null");
-        for (JwaAlgorithm value : values) {
-            Assert.notNull(value, label + " algorithm must not be null").require(kind);
-        }
-        return Set.copyOf(values);
-    }
-
-    /**
      * Normalizes one Bus optional endpoint container.
      *
      * @param value optional endpoint container
@@ -235,6 +291,16 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
     private static Optional<Endpoint> normalize(final Optional<Endpoint> value, final String label) {
         Assert.notNull(value, "OpenID Connect " + label + " container must not be null");
         return Optional.ofNullable(value.getOrNull());
+    }
+
+    /**
+     * Returns only whether an endpoint is configured.
+     *
+     * @param endpoint optional sensitive endpoint
+     * @return stable presence label
+     */
+    private static String present(final Optional<Endpoint> endpoint) {
+        return endpoint.isPresent() ? CONFIGURED_VALUE : ABSENT_VALUE;
     }
 
     /**
@@ -263,76 +329,9 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
     }
 
     /**
-     * Returns only whether an endpoint is configured.
-     *
-     * @param endpoint optional sensitive endpoint
-     * @return stable presence label
-     */
-    private static String present(final Optional<Endpoint> endpoint) {
-        return endpoint.isPresent() ? CONFIGURED_VALUE : ABSENT_VALUE;
-    }
-
-    /**
-     * Derives the published claim set from the single scope-to-claim mapping.
-     *
-     * @return immutable published claim-name set
-     */
-    public Set<String> claimsSupported() {
-        final Set<String> claims = new LinkedHashSet<>();
-        claims.add(JwtClaims.SUBJECT);
-        scopeClaims.values().forEach(claims::addAll);
-        return Set.copyOf(claims);
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<OpenIdServerOptions> type() {
-        return OpenIdServerOptions.class;
-    }
-
-    /**
-     * Returns this immutable configuration snapshot.
-     *
-     * @return this immutable configuration
-     */
-    @Override
-    public OpenIdServerOptions snapshot() {
-        return this;
-    }
-
-    /**
-     * Returns the issuer from the composed OAuth authorization-server options.
-     *
-     * @return exact OpenID Provider issuer
-     */
-    public String issuer() {
-        return oauth2Options.issuer();
-    }
-
-    /**
-     * Returns a diagnostic summary without key identifier, OAuth internals, or endpoint query values.
-     *
-     * @return redacted OpenID Provider options summary
-     */
-    @Override
-    public String toString() {
-        return "OpenIdServerOptions[oauth2Options=[REDACTED], discoveryEndpoint=" + present(discoveryEndpoint)
-                + ", userInfoEndpoint=" + present(userInfoEndpoint) + ", jwkSetEndpoint=" + present(jwkSetEndpoint)
-                + ", endSessionEndpoint=" + present(endSessionEndpoint) + ", subjectTypesSupported="
-                + subjectTypesSupported + ", claimsSupported=" + claimsSupported() + ", idTokenSigningAlgorithm="
-                + idTokenSigningAlgorithm + ", idTokenSigningKeyId=[REDACTED], idTokenLifetime=" + idTokenLifetime
-                + Symbol.BRACKET_RIGHT;
-    }
-
-    /**
      * Stable key identifier for the pairwise subject derivation secret.
      *
      * @param keyId external key identifier used for pairwise subject derivation
-     * @author Kimi Liu
      */
     public record PairwisePolicy(String keyId) {
 
@@ -349,8 +348,6 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
 
     /**
      * Collects OpenID Provider configuration while retaining canonical-constructor validation.
-     *
-     * @author Kimi Liu
      */
     public static class Builder {
 
@@ -429,6 +426,19 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
         }
 
         /**
+         * Builds and validates immutable OpenID Provider options.
+         *
+         * @return validated immutable OpenID Provider options
+         */
+        public OpenIdServerOptions build() {
+            return new OpenIdServerOptions(oauth2, Optional.ofNullable(discoveryEndpoint),
+                    Optional.ofNullable(userInfoEndpoint), Optional.ofNullable(jwkSetEndpoint),
+                    Optional.ofNullable(endSessionEndpoint), subjectTypes, scopeClaims,
+                    Optional.ofNullable(pairwiseKeyId == null ? null : new PairwisePolicy(pairwiseKeyId)),
+                    encryptionAlgorithms, encryptionMethods, signingAlgorithm, signingKeyId, idTokenLifetime);
+        }
+
+        /**
          * Selects the OpenID Provider discovery endpoint.
          *
          * @param value immutable discovery endpoint
@@ -436,17 +446,6 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
          */
         public Builder discoveryEndpoint(final Endpoint value) {
             this.discoveryEndpoint = Assert.notNull(value, "Discovery endpoint must not be null");
-            return this;
-        }
-
-        /**
-         * Selects the UserInfo endpoint.
-         *
-         * @param value immutable UserInfo endpoint
-         * @return this builder
-         */
-        public Builder userInfoEndpoint(final Endpoint value) {
-            this.userInfoEndpoint = Assert.notNull(value, "UserInfo endpoint must not be null");
             return this;
         }
 
@@ -462,26 +461,15 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
         }
 
         /**
-         * Selects the provider JWK Set endpoint.
+         * Replaces the supported ID Token encryption algorithms and methods.
          *
-         * @param value immutable JWK Set endpoint
+         * @param algorithms key-management algorithms
+         * @param methods    content-encryption methods
          * @return this builder
          */
-        public Builder jwkSetEndpoint(final Endpoint value) {
-            this.jwkSetEndpoint = Assert.notNull(value, "JWK Set endpoint must not be null");
-            return this;
-        }
-
-        /**
-         * Selects the ID Token signing key and algorithm.
-         *
-         * @param keyId     external signing-key identifier
-         * @param algorithm ID Token signature algorithm
-         * @return this builder
-         */
-        public Builder signing(final String keyId, final JwaAlgorithm algorithm) {
-            this.signingKeyId = Assert.notBlank(keyId, "ID Token signing key id must not be blank");
-            this.signingAlgorithm = Assert.notNull(algorithm, "ID Token signing algorithm must not be null");
+        public Builder idTokenEncryption(final Set<JwaAlgorithm> algorithms, final Set<JwaAlgorithm> methods) {
+            this.encryptionAlgorithms = Set.copyOf(Assert.notNull(algorithms, "JWE algorithms must not be null"));
+            this.encryptionMethods = Set.copyOf(Assert.notNull(methods, "JWE methods must not be null"));
             return this;
         }
 
@@ -497,13 +485,13 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
         }
 
         /**
-         * Replaces the supported subject-identifier types.
+         * Selects the provider JWK Set endpoint.
          *
-         * @param values supported subject types
+         * @param value immutable JWK Set endpoint
          * @return this builder
          */
-        public Builder subjectTypes(final Set<SubjectType> values) {
-            this.subjectTypes = Set.copyOf(Assert.notNull(values, "Subject types must not be null"));
+        public Builder jwkSetEndpoint(final Endpoint value) {
+            this.jwkSetEndpoint = Assert.notNull(value, "JWK Set endpoint must not be null");
             return this;
         }
 
@@ -530,29 +518,38 @@ public record OpenIdServerOptions(OAuth2ServerOptions oauth2Options, Optional<En
         }
 
         /**
-         * Replaces the supported ID Token encryption algorithms and methods.
+         * Selects the ID Token signing key and algorithm.
          *
-         * @param algorithms key-management algorithms
-         * @param methods    content-encryption methods
+         * @param keyId     external signing-key identifier
+         * @param algorithm ID Token signature algorithm
          * @return this builder
          */
-        public Builder idTokenEncryption(final Set<JwaAlgorithm> algorithms, final Set<JwaAlgorithm> methods) {
-            this.encryptionAlgorithms = Set.copyOf(Assert.notNull(algorithms, "JWE algorithms must not be null"));
-            this.encryptionMethods = Set.copyOf(Assert.notNull(methods, "JWE methods must not be null"));
+        public Builder signing(final String keyId, final JwaAlgorithm algorithm) {
+            this.signingKeyId = Assert.notBlank(keyId, "ID Token signing key id must not be blank");
+            this.signingAlgorithm = Assert.notNull(algorithm, "ID Token signing algorithm must not be null");
             return this;
         }
 
         /**
-         * Builds and validates immutable OpenID Provider options.
+         * Replaces the supported subject-identifier types.
          *
-         * @return validated immutable OpenID Provider options
+         * @param values supported subject types
+         * @return this builder
          */
-        public OpenIdServerOptions build() {
-            return new OpenIdServerOptions(oauth2, Optional.ofNullable(discoveryEndpoint),
-                    Optional.ofNullable(userInfoEndpoint), Optional.ofNullable(jwkSetEndpoint),
-                    Optional.ofNullable(endSessionEndpoint), subjectTypes, scopeClaims,
-                    Optional.ofNullable(pairwiseKeyId == null ? null : new PairwisePolicy(pairwiseKeyId)),
-                    encryptionAlgorithms, encryptionMethods, signingAlgorithm, signingKeyId, idTokenLifetime);
+        public Builder subjectTypes(final Set<SubjectType> values) {
+            this.subjectTypes = Set.copyOf(Assert.notNull(values, "Subject types must not be null"));
+            return this;
+        }
+
+        /**
+         * Selects the UserInfo endpoint.
+         *
+         * @param value immutable UserInfo endpoint
+         * @return this builder
+         */
+        public Builder userInfoEndpoint(final Endpoint value) {
+            this.userInfoEndpoint = Assert.notNull(value, "UserInfo endpoint must not be null");
+            return this;
         }
 
     }

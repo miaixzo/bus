@@ -1,0 +1,17 @@
+[
+  {
+    "latest": true,
+    "metadata-version": "4.0.66",
+    "source-code-url": "https://repo.maven.apache.org/maven2/com/caucho/hessian/$version$/hessian-$version$-sources.jar",
+    "repository-url": "https://github.com/ebourg/hessian",
+    "documentation-url": "https://repo.maven.apache.org/maven2/com/caucho/hessian/$version$/hessian-$version$-javadoc.jar",
+    "description": "Hessian is a compact binary protocol for serializing Java objects and invoking remote services.",
+    "tested-versions": [
+      "4.0.66"
+    ],
+    "allowed-packages": [
+      "com.caucho.hessian",
+      "com.caucho.burlap"
+    ]
+  }
+]

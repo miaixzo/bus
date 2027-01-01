@@ -20,30 +20,28 @@
 package org.miaixz.bus.starter.wrapper.converter;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Supplier;
 
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.lang.Normal;
+import org.miaixz.bus.extra.json.JsonFactory;
 import org.miaixz.bus.extra.json.JsonProvider;
-import org.miaixz.bus.extra.json.JsonTypeFilter;
-import org.miaixz.bus.logger.Logger;
+import org.miaixz.bus.spring.web.binding.RequestBindingOptions;
+import org.miaixz.bus.spring.web.configurer.MessageWebMvcConfigurer;
 import org.miaixz.bus.spring.web.converter.JsonMessageValueConverter;
 import org.miaixz.bus.spring.web.converter.MessageValueConverter;
-import org.miaixz.bus.spring.web.converter.MessageWebMvcConfigurer;
 import org.miaixz.bus.spring.web.converter.TextMessageValueConverter;
 import org.miaixz.bus.starter.GeniusBuilder;
+import org.miaixz.bus.starter.context.WebProperties;
 
 /**
  * Configures application message converters.
@@ -51,8 +49,9 @@ import org.miaixz.bus.starter.GeniusBuilder;
  * @author Kimi Liu
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(MessageConverterProperties.class)
-@ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_MESSAGE_CONVERTERS, name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@EnableConfigurationProperties({ MessageConverterProperties.class, WebProperties.class })
+@ConditionalOnProperty(prefix = GeniusBuilder.WRAPPER_MESSAGE_CONVERTERS, name = Normal.ENABLED, havingValue = Normal.TRUE, matchIfMissing = true)
 public class MessageConverterConfiguration {
 
     /**
@@ -63,8 +62,8 @@ public class MessageConverterConfiguration {
     }
 
     /**
-     * Assembles converters for Servlet MVC. Converter instances are held by the configurer to keep MVC target type
-     * rules scoped to MVC.
+     * Assembles the Servlet converters using the same JSON provider lookup as the reactive reader. A converter supplied
+     * by the application takes precedence over the default converter.
      *
      * @param customConverters application suppliers of MVC converters
      * @param providers        application JSON providers
@@ -85,65 +84,14 @@ public class MessageConverterConfiguration {
             converters.add(new TextMessageValueConverter());
         }
         if (converters.stream().noneMatch(JsonMessageValueConverter.class::isInstance)) {
-            providers.ifAvailable(
-                    provider -> converters.add(
-                            allowsAll(properties) ? new JsonMessageValueConverter(provider, JsonTypeFilter.always())
-                                    : JsonMessageValueConverter.withAllowedTypes(
-                                            provider,
-                                            String.join(Symbol.COMMA, allowedTypeRules(properties, beanFactory)))));
+            var web = beanFactory.getBeanProvider(WebProperties.class).getIfAvailable(WebProperties::new);
+            var options = beanFactory.getBeanProvider(RequestBindingOptions.class)
+                    .getIfAvailable(RequestBindingOptions::new);
+            converters.add(
+                    new JsonMessageValueConverter(providers.getIfAvailable(JsonFactory::get),
+                            properties.typeFilter(beanFactory), web.requestBodyLimit(options)));
         }
         return new MessageWebMvcConfigurer(converters);
-    }
-
-    /**
-     * Resolves the explicit and application-derived type rules while preserving their configured order.
-     *
-     * @param properties  configured type policy and rules
-     * @param beanFactory current Bean factory
-     * @return normalized type rules
-     */
-    static List<String> allowedTypeRules(MessageConverterProperties properties, BeanFactory beanFactory) {
-        Set<String> rules = new LinkedHashSet<>();
-        if (properties.getTypePolicy() == MessageConverterProperties.TypePolicy.APPLICATION) {
-            if (AutoConfigurationPackages.has(beanFactory)) {
-                AutoConfigurationPackages.get(beanFactory).stream().map(packageName -> packageName + ".**")
-                        .forEach(rules::add);
-            } else {
-                Logger.warn(
-                        false,
-                        "Starter",
-                        "Unable to discover Spring Boot application packages for JSON type policy; configure allowed-types explicitly");
-            }
-        }
-        rules.addAll(splitAutoTypes(properties.getAutoType()));
-        rules.addAll(properties.getAllowedTypes());
-        return List.copyOf(rules);
-    }
-
-    /**
-     * Returns whether the effective configuration explicitly allows every JSON target class.
-     *
-     * @param properties configured type policy and rules
-     * @return {@code true} when all target classes are allowed
-     */
-    static boolean allowsAll(MessageConverterProperties properties) {
-        return properties.getTypePolicy() == MessageConverterProperties.TypePolicy.ALL
-                || splitAutoTypes(properties.getAutoType()).stream().anyMatch("**"::equals)
-                || properties.getAllowedTypes().stream().anyMatch("**"::equals);
-    }
-
-    /**
-     * Splits comma-separated and multi-line auto-type rules.
-     *
-     * @param autoType raw auto-type configuration
-     * @return normalized rules
-     */
-    static List<String> splitAutoTypes(String autoType) {
-        if (autoType == null || autoType.isBlank()) {
-            return List.of();
-        }
-        return Arrays.stream(autoType.split("[,\\r\\n]+")).map(String::trim).filter(value -> !value.isEmpty())
-                .distinct().toList();
     }
 
 }

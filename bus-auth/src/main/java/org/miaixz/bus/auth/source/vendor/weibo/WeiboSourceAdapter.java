@@ -141,281 +141,6 @@ public class WeiboSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Reads one required non-blank JSON string.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required non-blank string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null) {
-            throw new ValidateException("Weibo response requires a non-blank string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional non-blank JSON string.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return string value or {@code null} when absent or explicit null
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Weibo response member must be a non-blank string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Verifies every member of one selected private Weibo document by semantic document kind.
-     *
-     * @param kind   selected private document kind
-     * @param object decoded Weibo object
-     * @return whether every member is registered for the selected document
-     */
-    private static boolean members(final WireKind kind, final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            final boolean known = switch (kind) {
-                case TOKEN -> switch (name) {
-                    case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION, "error_code", "request", OAuth2.Parameters.ACCESS_TOKEN, "remind_in", OAuth2.Parameters.EXPIRES_IN, "uid", "isRealName" -> true;
-                    default -> false;
-                };
-                case PROFILE -> switch (name) {
-                    case OAuth2.Parameters.ERROR, "error_code", "request", "id", "idstr", "class", "screen_name", "name", "province", "city", "location", "description", "url", "profile_image_url", "profile_url", "domain", "weihao", "gender", "followers_count", "friends_count", "statuses_count", "favourites_count", "created_at", "following", "allow_all_act_msg", "geo_enabled", "verified", "verified_type", "remark", "status", "allow_all_comment", "avatar_large", "avatar_hd", "verified_reason", "follow_me", "online_status", "bi_followers_count", "lang", "star", "mbtype", "mbrank", "block_word", "block_app", "credit_score", "user_ability", "urank", "story_read_state", "vclub_member" -> true;
-                    default -> false;
-                };
-                case REVOCATION -> switch (name) {
-                    case "result", OAuth2.Parameters.ERROR, "error_code", "request" -> true;
-                    default -> false;
-                };
-            };
-            if (!known) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Reads a positive decimal identity from either JSON string or number form.
-     *
-     * @param object decoded response object
-     * @param name   exact identity member name
-     * @return canonical unpadded decimal identifier
-     */
-    private static String requiredIdentifier(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        final String lexical;
-        if (value instanceof JsonValue.StringValue string) {
-            lexical = string.value();
-        } else if (value instanceof JsonValue.NumberValue number) {
-            try {
-                lexical = number.value().toBigIntegerExact().toString();
-            } catch (ArithmeticException cause) {
-                throw new ValidateException("Weibo identity must be an exact integer", cause);
-            }
-        } else {
-            throw new ValidateException("Weibo response requires a decimal identity member: " + name);
-        }
-        if (!lexical.matches("[1-9][0-9]*")) {
-            throw new ValidateException("Weibo identity must be positive unpadded decimal text");
-        }
-        return lexical;
-    }
-
-    /**
-     * Reads one exact positive integral JSON number or decimal string.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return positive long value
-     */
-    private static long positiveLong(final JsonValue.ObjectValue object, final String name) {
-        final long value = integral(object, name);
-        if (value <= 0L) {
-            throw new ValidateException("Weibo numeric member must be positive: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Validates one optional non-negative integral JSON number or decimal string.
-     *
-     * @param object decoded response object
-     * @param name   exact optional member name
-     */
-    private static void optionalNonNegativeLong(final JsonValue.ObjectValue object, final String name) {
-        if (!object.values().containsKey(name) || object.values().get(name) instanceof JsonValue.NullValue) {
-            return;
-        }
-        if (integral(object, name) < 0L) {
-            throw new ValidateException("Weibo numeric member must not be negative: " + name);
-        }
-    }
-
-    /**
-     * Reads one exact integral JSON number or decimal string.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return exact long value
-     */
-    private static long integral(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        try {
-            if (value instanceof JsonValue.NumberValue number) {
-                return number.value().longValueExact();
-            }
-            if (value instanceof JsonValue.StringValue string && string.value().matches("0|[1-9][0-9]*")) {
-                return Long.parseLong(string.value());
-            }
-        } catch (ArithmeticException | NumberFormatException cause) {
-            throw new ValidateException("Weibo numeric member must be an exact long: " + name, cause);
-        }
-        throw new ValidateException("Weibo response requires an integral member: " + name);
-    }
-
-    /**
-     * Validates one optional platform boolean.
-     *
-     * @param object decoded response object
-     * @param name   exact optional member name
-     */
-    private static void optionalBoolean(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value != null && !(value instanceof JsonValue.NullValue) && !(value instanceof JsonValue.BooleanValue)) {
-            throw new ValidateException("Weibo optional member must be boolean: " + name);
-        }
-    }
-
-    /**
-     * Classifies one HTTP status without exposing upstream response content.
-     *
-     * @param status      HTTP response status
-     * @param description safe operation description
-     * @param <T>         expected success type
-     * @return rejected request or operational failure
-     */
-    private static <T> Outcome<T> status(final int status, final String description) {
-        if (status == Http.Status.TOO_MANY_REQUESTS) {
-            return failed(ErrorCode._429, description);
-        }
-        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(ErrorCode._502, description);
-        }
-        return rejected(description);
-    }
-
-    /**
-     * Maps one standard authorization error to a safe rejected outcome.
-     *
-     * @param error decoded standard authorization error branch
-     * @param <T>   expected success type
-     * @return rejected outcome retaining only the standard error identifier
-     */
-    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, "Weibo authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(Map.of(
-                                Builder.OAUTH_ERROR,
-                                new JsonValue.StringValue(error.response().error().value())))));
-    }
-
-    /**
-     * Narrows a delegated Source outcome through the declared capability response type.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared successful response class
-     * @param <S>          expected success type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates an immutable empty JSON object.
-     *
-     * @return implementation-neutral empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Materializes one operation-scoped App Secret and clears the intermediate character buffer.
-     *
-     * @param lease open secret lease owned by the current operation
-     * @return transient string required by the private query encoder
-     */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            Arrays.fill(material, Symbol.C_NUL);
-        }
-    }
-
-    /**
-     * Creates a safe expected request or platform rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using the shared Bus error taxonomy.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact frozen Weibo capability manifest.
-     *
-     * @return immutable Source authentication, authorization, and revocation capability set
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication, OAuth authorization, or OAuth revocation.
      *
      * @param capability exact runtime-selected capability
@@ -440,11 +165,13 @@ public class WeiboSourceAdapter implements VendorAdapter {
         }
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }
@@ -455,27 +182,53 @@ public class WeiboSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the Weibo redirect around generated one-time state.
+     * Returns the exact frozen Weibo capability manifest.
      *
-     * @param initiation generated browser correlation material
-     * @param context    immutable invocation context retained by the uniform signature
-     * @param timeout    shared end-to-end timeout
-     * @return prepared authorization redirect
+     * @return immutable Source authentication, authorization, and revocation capability set
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Executes private token and profile operations while owning the client-secret lease.
+     *
+     * @param code    consumed authorization code
+     * @param secret  owned client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return verified Weibo identity
+     */
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final String code,
+            final SecretLease secret,
             final Timeout timeout) {
-        Assert.notNull(context, "Weibo authorization context must not be null");
-        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(failed(ErrorCode._500, "Weibo browser material violates the frozen manifest"));
-        }
+        return CompletableFuture.supplyAsync(() -> {
+            final Outcome<Access> token;
+            try (secret) {
+                token = token(code, secret, timeout);
+            } catch (RuntimeException cause) {
+                return WeiboSourceAdapter.<Identity>failed(ErrorCode._502, "Weibo token operation failed");
+            }
+            return switch (token) {
+                case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
+                case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
+                case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
+                default -> throw new IllegalStateException("Unsupported Outcome implementation");
+            };
+        }, services.executor());
+    }
+
+    /**
+     * Applies the public OAuth authorization contract before encoding Weibo's registered scope representation.
+     *
+     * @param request standard OAuth authorization request
+     * @return completed authorization URL outcome
+     */
+    private CompletionStage<Outcome<Url>> authorization(final AuthorizationRequest request) {
         try {
-            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.of(new Scope(options.scopes())), Optional.of(initiation.state()),
-                    Optional.empty(), Optional.empty(), emptyObject());
-            return completed(
-                    Outcome.succeeded(new RedirectManager.Prepared(authorize(request).toString(), initiation.state())));
+            return valid(request) ? completed(Outcome.succeeded(authorize(request)))
+                    : completed(rejected("Weibo authorization request does not match the compiled Source"));
         } catch (RuntimeException cause) {
             return completed(rejected("Weibo authorization request is invalid"));
         }
@@ -498,49 +251,49 @@ public class WeiboSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Applies the public OAuth authorization contract before encoding Weibo's registered scope representation.
+     * Creates an already completed asynchronous outcome.
      *
-     * @param request standard OAuth authorization request
-     * @return completed authorization URL outcome
+     * @param outcome completed outcome
+     * @param <T>     successful value type
+     * @return completed stage
      */
-    private CompletionStage<Outcome<Url>> authorization(final AuthorizationRequest request) {
-        try {
-            return valid(request) ? completed(Outcome.succeeded(authorize(request)))
-                    : completed(rejected("Weibo authorization request does not match the compiled Source"));
-        } catch (RuntimeException cause) {
-            return completed(rejected("Weibo authorization request is invalid"));
-        }
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
-     * Validates one public standard authorization request against the configured Source.
-     *
-     * @param request standard OAuth authorization request
-     * @return whether every public field matches the selected Source
-     */
-    private boolean valid(final AuthorizationRequest request) {
-        final Scope scope = request.scope().getOrNull();
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && scope != null
-                && options.scopes().equals(scope.values()) && request.state().isPresent()
-                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
-                && request.extensions().values().isEmpty();
-    }
-
-    /**
-     * Extracts required state from one strict standard callback branch.
+     * Validates callback ownership before strict standard response decoding.
      *
      * @param callback raw inbound callback
-     * @return unique correlation state
+     * @return discriminated standard authorization response
      */
-    private String state(final Callback.Inbound callback) {
-        return switch (decode(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("Weibo authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("Weibo authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
+        final Callback.Inbound inbound = Assert.notNull(callback, "Weibo callback must not be null");
+        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
+            throw new ValidateException("Weibo callback URI or method is invalid");
+        }
+        return callbackDecoder.decode(inbound);
+    }
+
+    /**
+     * Creates an immutable empty JSON object.
+     *
+     * @return implementation-neutral empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure using the shared Bus error taxonomy.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
     }
 
     /**
@@ -581,93 +334,175 @@ public class WeiboSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes private token and profile operations while owning the client-secret lease.
+     * Reads one exact integral JSON number or decimal string.
      *
-     * @param code    consumed authorization code
-     * @param secret  owned client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return verified Weibo identity
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return exact long value
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final String code,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            final Outcome<Access> token;
-            try (secret) {
-                token = token(code, secret, timeout);
-            } catch (RuntimeException cause) {
-                return WeiboSourceAdapter.<Identity>failed(ErrorCode._502, "Weibo token operation failed");
+    private static long integral(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        try {
+            if (value instanceof JsonValue.NumberValue number) {
+                return number.value().longValueExact();
             }
-            return switch (token) {
-                case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
-                case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
-                case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
-                default -> throw new IllegalStateException("Unsupported Outcome implementation");
+            if (value instanceof JsonValue.StringValue string && string.value().matches("0|[1-9][0-9]*")) {
+                return Long.parseLong(string.value());
+            }
+        } catch (ArithmeticException | NumberFormatException cause) {
+            throw new ValidateException("Weibo numeric member must be an exact long: " + name, cause);
+        }
+        throw new ValidateException("Weibo response requires an integral member: " + name);
+    }
+
+    /**
+     * Verifies every member of one selected private Weibo document by semantic document kind.
+     *
+     * @param kind   selected private document kind
+     * @param object decoded Weibo object
+     * @return whether every member is registered for the selected document
+     */
+    private static boolean members(final WireKind kind, final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            final boolean known = switch (kind) {
+                case TOKEN -> switch (name) {
+                    case OAuth2.Parameters.ERROR, OAuth2.Parameters.ERROR_DESCRIPTION, "error_code", "request", OAuth2.Parameters.ACCESS_TOKEN, "remind_in", OAuth2.Parameters.EXPIRES_IN, "uid", "isRealName" -> true;
+                    default -> false;
+                };
+                case PROFILE -> switch (name) {
+                    case OAuth2.Parameters.ERROR, "error_code", "request", "id", "idstr", "class", "screen_name", "name", "province", "city", "location", "description", "url", "profile_image_url", "profile_url", "domain", "weihao", "gender", "followers_count", "friends_count", "statuses_count", "favourites_count", "created_at", "following", "allow_all_act_msg", "geo_enabled", "verified", "verified_type", "remark", "status", "allow_all_comment", "avatar_large", "avatar_hd", "verified_reason", "follow_me", "online_status", "bi_followers_count", "lang", "star", "mbtype", "mbrank", "block_word", "block_app", "credit_score", "user_ability", "urank", "story_read_state", "vclub_member" -> true;
+                    default -> false;
+                };
+                case REVOCATION -> switch (name) {
+                    case "result", OAuth2.Parameters.ERROR, "error_code", "request" -> true;
+                    default -> false;
+                };
             };
-        }, services.executor());
+            if (!known) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
-     * Sends Weibo's query-bearing token POST with an empty form entity.
+     * Maps one standard authorization error to a safe rejected outcome.
      *
-     * @param code    consumed authorization code
-     * @param secret  live client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return private access result
+     * @param error decoded standard authorization error branch
+     * @param <T>   expected success type
+     * @return rejected outcome retaining only the standard error identifier
      */
-    private Outcome<Access> token(final String code, final SecretLease secret, final Timeout timeout) {
-        if (timeout.expired()) {
-            return failed(ErrorCode._408, "Weibo token request has no remaining timeout");
+    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, "Weibo authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(Map.of(
+                                Builder.OAUTH_ERROR,
+                                new JsonValue.StringValue(error.response().error().value())))));
+    }
+
+    /**
+     * Strictly reads one bounded duplicate-rejecting Weibo JSON object.
+     *
+     * @param response  response whose body remains owned by the caller
+     * @param operation safe operation name used in validation failures
+     * @return immutable implementation-neutral JSON object
+     */
+    private JsonValue.ObjectValue object(final Response response, final String operation) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Weibo " + operation + " response must use application/json");
         }
-        try {
-            final var endpoint = variant.targets().resolve(options).token().getOrNull();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.POST)
-                    .query(OAuth2.Parameters.CODE, Assert.notBlank(code, "Weibo authorization code must not be blank"))
-                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
-                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
-                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
-                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
-                return token(response);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Weibo token request failed");
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._32, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Weibo " + operation + " response root must be an object");
+        }
+        return object;
+    }
+
+    /**
+     * Validates one optional platform boolean.
+     *
+     * @param object decoded response object
+     * @param name   exact optional member name
+     */
+    private static void optionalBoolean(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value != null && !(value instanceof JsonValue.NullValue) && !(value instanceof JsonValue.BooleanValue)) {
+            throw new ValidateException("Weibo optional member must be boolean: " + name);
         }
     }
 
     /**
-     * Strictly decodes the private token document without inventing {@code token_type}.
+     * Validates one optional non-negative integral JSON number or decimal string.
      *
-     * @param response owned token endpoint response
-     * @return private access result or safely classified failure
+     * @param object decoded response object
+     * @param name   exact optional member name
      */
-    private Outcome<Access> token(final Response response) {
-        if (response.code() != Http.Status.OK) {
-            return status(response.code(), "Weibo token endpoint rejected or failed the request");
+    private static void optionalNonNegativeLong(final JsonValue.ObjectValue object, final String name) {
+        if (!object.values().containsKey(name) || object.values().get(name) instanceof JsonValue.NullValue) {
+            return;
+        }
+        if (integral(object, name) < 0L) {
+            throw new ValidateException("Weibo numeric member must not be negative: " + name);
+        }
+    }
+
+    /**
+     * Reads one optional non-blank JSON string.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return string value or {@code null} when absent or explicit null
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Weibo response member must be a non-blank string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Reads one exact positive integral JSON number or decimal string.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return positive long value
+     */
+    private static long positiveLong(final JsonValue.ObjectValue object, final String name) {
+        final long value = integral(object, name);
+        if (value <= 0L) {
+            throw new ValidateException("Weibo numeric member must be positive: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Builds the Weibo redirect around generated one-time state.
+     *
+     * @param initiation generated browser correlation material
+     * @param context    immutable invocation context retained by the uniform signature
+     * @param timeout    shared end-to-end timeout
+     * @return prepared authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "Weibo authorization context must not be null");
+        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(failed(ErrorCode._500, "Weibo browser material violates the frozen manifest"));
         }
         try {
-            final JsonValue.ObjectValue object = object(response, "token");
-            if (!members(WireKind.TOKEN, object)) {
-                throw new ValidateException("Weibo token response contains an unknown member");
-            }
-            if (object.values().containsKey(OAuth2.Parameters.ERROR)) {
-                requiredString(object, OAuth2.Parameters.ERROR);
-                optionalString(object, OAuth2.Parameters.ERROR_DESCRIPTION);
-                optionalNonNegativeLong(object, "error_code");
-                optionalString(object, "request");
-                return rejected("Weibo token endpoint returned a platform error");
-            }
-            positiveLong(object, OAuth2.Parameters.EXPIRES_IN);
-            optionalNonNegativeLong(object, "remind_in");
-            optionalBoolean(object, "isRealName");
-            return Outcome.succeeded(
-                    new Access(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN),
-                            requiredIdentifier(object, "uid")));
+            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.of(new Scope(options.scopes())), Optional.of(initiation.state()),
+                    Optional.empty(), Optional.empty(), emptyObject());
+            return completed(
+                    Outcome.succeeded(new RedirectManager.Prepared(authorize(request).toString(), initiation.state())));
         } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Weibo token endpoint returned an invalid response");
+            return completed(rejected("Weibo authorization request is invalid"));
         }
     }
 
@@ -740,6 +575,84 @@ public class WeiboSourceAdapter implements VendorAdapter {
     }
 
     /**
+     * Creates a safe expected request or platform rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Reads a positive decimal identity from either JSON string or number form.
+     *
+     * @param object decoded response object
+     * @param name   exact identity member name
+     * @return canonical unpadded decimal identifier
+     */
+    private static String requiredIdentifier(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        final String lexical;
+        if (value instanceof JsonValue.StringValue string) {
+            lexical = string.value();
+        } else if (value instanceof JsonValue.NumberValue number) {
+            try {
+                lexical = number.value().toBigIntegerExact().toString();
+            } catch (ArithmeticException cause) {
+                throw new ValidateException("Weibo identity must be an exact integer", cause);
+            }
+        } else {
+            throw new ValidateException("Weibo response requires a decimal identity member: " + name);
+        }
+        if (!lexical.matches("[1-9][0-9]*")) {
+            throw new ValidateException("Weibo identity must be positive unpadded decimal text");
+        }
+        return lexical;
+    }
+
+    /**
+     * Reads one required non-blank JSON string.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required non-blank string
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null) {
+            throw new ValidateException("Weibo response requires a non-blank string member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Resolves one operation-scoped Weibo client secret with closed exception handling.
+     *
+     * @param context immutable invocation context
+     * @param timeout shared end-to-end timeout
+     * @return secret resolution outcome stage
+     */
+    private CompletionStage<Outcome<SecretLease>> resolve(final Context context, final Timeout timeout) {
+        try {
+            final CompletionStage<Outcome<SecretLease>> stage = Outcome.mapStage(
+                    () -> services.secretLoader()
+                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
+                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
+            if (stage == null) {
+                return completed(failed(ErrorCode._502, "Weibo client-secret loader returned no stage"));
+            }
+            return stage.handle(
+                    (outcome, cause) -> cause == null && outcome != null ? outcome
+                            : WeiboSourceAdapter
+                                    .<SecretLease>failed(ErrorCode._502, "Weibo client-secret resolution failed"));
+        } catch (RuntimeException cause) {
+            return completed(failed(ErrorCode._502, "Weibo client-secret resolution failed"));
+        }
+    }
+
+    /**
      * Adapts the standard revocation request to Weibo's GET query and JSON success marker.
      *
      * @param request standard RFC 7009 revocation request
@@ -791,84 +704,130 @@ public class WeiboSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Resolves one operation-scoped Weibo client secret with closed exception handling.
+     * Materializes one operation-scoped App Secret and clears the intermediate character buffer.
      *
-     * @param context immutable invocation context
-     * @param timeout shared end-to-end timeout
-     * @return secret resolution outcome stage
+     * @param lease open secret lease owned by the current operation
+     * @return transient string required by the private query encoder
      */
-    private CompletionStage<Outcome<SecretLease>> resolve(final Context context, final Timeout timeout) {
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
         try {
-            final CompletionStage<Outcome<SecretLease>> stage = Outcome.mapStage(
-                    () -> services.secretLoader()
-                            .load(new SecretLoader.Request(services.entry(), options.credential()), context, timeout),
-                    loaded -> services.secretParser().parse(services.entry(), options.credential(), loaded));
-            if (stage == null) {
-                return completed(failed(ErrorCode._502, "Weibo client-secret loader returned no stage"));
-            }
-            return stage.handle(
-                    (outcome, cause) -> cause == null && outcome != null ? outcome
-                            : WeiboSourceAdapter
-                                    .<SecretLease>failed(ErrorCode._502, "Weibo client-secret resolution failed"));
-        } catch (RuntimeException cause) {
-            return completed(failed(ErrorCode._502, "Weibo client-secret resolution failed"));
+            return new String(material);
+        } finally {
+            Arrays.fill(material, Symbol.C_NUL);
         }
     }
 
     /**
-     * Validates callback ownership before strict standard response decoding.
+     * Extracts required state from one strict standard callback branch.
      *
      * @param callback raw inbound callback
-     * @return discriminated standard authorization response
+     * @return unique correlation state
      */
-    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
-        final Callback.Inbound inbound = Assert.notNull(callback, "Weibo callback must not be null");
-        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
-            throw new ValidateException("Weibo callback URI or method is invalid");
-        }
-        return callbackDecoder.decode(inbound);
+    private String state(final Callback.Inbound callback) {
+        return switch (decode(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("Weibo authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("Weibo authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
     }
 
     /**
-     * Strictly reads one bounded duplicate-rejecting Weibo JSON object.
+     * Classifies one HTTP status without exposing upstream response content.
      *
-     * @param response  response whose body remains owned by the caller
-     * @param operation safe operation name used in validation failures
-     * @return immutable implementation-neutral JSON object
+     * @param status      HTTP response status
+     * @param description safe operation description
+     * @param <T>         expected success type
+     * @return rejected request or operational failure
      */
-    private JsonValue.ObjectValue object(final Response response, final String operation) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Weibo " + operation + " response must use application/json");
+    private static <T> Outcome<T> status(final int status, final String description) {
+        if (status == Http.Status.TOO_MANY_REQUESTS) {
+            return failed(ErrorCode._429, description);
         }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._32, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Weibo " + operation + " response root must be an object");
+        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(ErrorCode._502, description);
         }
-        return object;
+        return rejected(description);
     }
 
     /**
-     * Identifies each private Weibo JSON document with a distinct member contract.
+     * Sends Weibo's query-bearing token POST with an empty form entity.
      *
-     * @author Kimi Liu
+     * @param code    consumed authorization code
+     * @param secret  live client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return private access result
      */
-    private enum WireKind {
+    private Outcome<Access> token(final String code, final SecretLease secret, final Timeout timeout) {
+        if (timeout.expired()) {
+            return failed(ErrorCode._408, "Weibo token request has no remaining timeout");
+        }
+        try {
+            final var endpoint = variant.targets().resolve(options).token().getOrNull();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.POST)
+                    .query(OAuth2.Parameters.CODE, Assert.notBlank(code, "Weibo authorization code must not be blank"))
+                    .query(OAuth2.Parameters.CLIENT_ID, options.clientId())
+                    .query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
+                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
+                    .query(OAuth2.Parameters.REDIRECT_URI, options.redirectUri().getOrNull())
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
+                return token(response);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Weibo token request failed");
+        }
+    }
 
-        /**
-         * Private access-token document.
-         */
-        TOKEN,
+    /**
+     * Strictly decodes the private token document without inventing {@code token_type}.
+     *
+     * @param response owned token endpoint response
+     * @return private access result or safely classified failure
+     */
+    private Outcome<Access> token(final Response response) {
+        if (response.code() != Http.Status.OK) {
+            return status(response.code(), "Weibo token endpoint rejected or failed the request");
+        }
+        try {
+            final JsonValue.ObjectValue object = object(response, "token");
+            if (!members(WireKind.TOKEN, object)) {
+                throw new ValidateException("Weibo token response contains an unknown member");
+            }
+            if (object.values().containsKey(OAuth2.Parameters.ERROR)) {
+                requiredString(object, OAuth2.Parameters.ERROR);
+                optionalString(object, OAuth2.Parameters.ERROR_DESCRIPTION);
+                optionalNonNegativeLong(object, "error_code");
+                optionalString(object, "request");
+                return rejected("Weibo token endpoint returned a platform error");
+            }
+            positiveLong(object, OAuth2.Parameters.EXPIRES_IN);
+            optionalNonNegativeLong(object, "remind_in");
+            optionalBoolean(object, "isRealName");
+            return Outcome.succeeded(
+                    new Access(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN),
+                            requiredIdentifier(object, "uid")));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Weibo token endpoint returned an invalid response");
+        }
+    }
 
-        /**
-         * User resource document.
-         */
-        PROFILE,
-
-        /**
-         * Revocation result document.
-         */
-        REVOCATION
-
+    /**
+     * Validates one public standard authorization request against the configured Source.
+     *
+     * @param request standard OAuth authorization request
+     * @return whether every public field matches the selected Source
+     */
+    private boolean valid(final AuthorizationRequest request) {
+        final Scope scope = request.scope().getOrNull();
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && scope != null
+                && options.scopes().equals(scope.values()) && request.state().isPresent()
+                && request.codeChallenge().isEmpty() && request.codeChallengeMethod().isEmpty()
+                && request.extensions().values().isEmpty();
     }
 
     /**
@@ -882,10 +841,25 @@ public class WeiboSourceAdapter implements VendorAdapter {
      * @param location     optional location text
      * @param description  optional profile description
      * @param gender       optional platform gender code
-     * @author Kimi Liu
      */
     private record ProfileWire(String name, String profileImage, String url, String profileUrl, String screenName,
             String location, String description, String gender) {
+
+        /**
+         * Copies present profile attributes using their exact Weibo wire names.
+         *
+         * @param attributes mutable destination owned by the identity mapper
+         */
+        private void copyAttributes(final Map<String, JsonValue> attributes) {
+            put(attributes, "name", name);
+            put(attributes, "profile_image_url", profileImage);
+            put(attributes, "url", url);
+            put(attributes, "profile_url", profileUrl);
+            put(attributes, "screen_name", screenName);
+            put(attributes, "location", location);
+            put(attributes, "description", description);
+            put(attributes, "gender", gender);
+        }
 
         /**
          * Decodes one member-validated Weibo profile object.
@@ -913,22 +887,6 @@ public class WeiboSourceAdapter implements VendorAdapter {
             }
         }
 
-        /**
-         * Copies present profile attributes using their exact Weibo wire names.
-         *
-         * @param attributes mutable destination owned by the identity mapper
-         */
-        private void copyAttributes(final Map<String, JsonValue> attributes) {
-            put(attributes, "name", name);
-            put(attributes, "profile_image_url", profileImage);
-            put(attributes, "url", url);
-            put(attributes, "profile_url", profileUrl);
-            put(attributes, "screen_name", screenName);
-            put(attributes, "location", location);
-            put(attributes, "description", description);
-            put(attributes, "gender", gender);
-        }
-
     }
 
     /**
@@ -936,7 +894,6 @@ public class WeiboSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param userId      token-bound Weibo UID
-     * @author Kimi Liu
      */
     private record Access(String accessToken, String userId) {
 
@@ -951,6 +908,28 @@ public class WeiboSourceAdapter implements VendorAdapter {
             Assert.notBlank(accessToken, "Weibo access token must not be blank");
             Assert.notBlank(userId, "Weibo token UID must not be blank");
         }
+
+    }
+
+    /**
+     * Identifies each private Weibo JSON document with a distinct member contract.
+     */
+    private enum WireKind {
+
+        /**
+         * Private access-token document.
+         */
+        TOKEN,
+
+        /**
+         * User resource document.
+         */
+        PROFILE,
+
+        /**
+         * Revocation result document.
+         */
+        REVOCATION
 
     }
 

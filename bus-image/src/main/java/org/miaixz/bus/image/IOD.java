@@ -73,6 +73,33 @@ public class IOD extends ArrayList<IOD.DataElement> {
     }
 
     /**
+     * Gets the condition under which this IOD is required.
+     *
+     * @return The condition.
+     */
+    public Condition getCondition() {
+        return condition;
+    }
+
+    /**
+     * Gets the line number from the source XML definition.
+     *
+     * @return The line number, or -1 if not available.
+     */
+    public int getLineNumber() {
+        return lineNumber;
+    }
+
+    /**
+     * Gets the data element type of this IOD, relevant when it represents a sequence item.
+     *
+     * @return The data element type.
+     */
+    public DataElementType getType() {
+        return type;
+    }
+
+    /**
      * Loads an IOD from an XML definition file specified by a URI. The URI can be a file path, a URL, or a classpath
      * resource (prefixed with "resource:").
      *
@@ -97,6 +124,50 @@ public class IOD extends ArrayList<IOD.DataElement> {
     }
 
     /**
+     * Parses an XML IOD definition from a given URI and populates this IOD instance.
+     *
+     * @param uri The URI of the XML definition file.
+     * @throws IOException if a parsing error occurs.
+     */
+    public void parse(String uri) throws IOException {
+        try {
+            SAXParser parser = SAXParserFactoryHolder.factory.newSAXParser();
+            parser.parse(uri, new SAXHandler(this));
+        } catch (SAXException e) {
+            throw new IOException("Failed to parse " + uri, e);
+        } catch (ParserConfigurationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Sets the condition for this IOD.
+     *
+     * @param condition The condition.
+     */
+    public void setCondition(Condition condition) {
+        this.condition = condition;
+    }
+
+    /**
+     * Sets the line number from the source XML definition.
+     *
+     * @param lineNumber The line number.
+     */
+    public void setLineNumber(int lineNumber) {
+        this.lineNumber = lineNumber;
+    }
+
+    /**
+     * Sets the data element type for this IOD.
+     *
+     * @param type The data element type.
+     */
+    public void setType(DataElementType type) {
+        this.type = type;
+    }
+
+    /**
      * Creates a simple IOD for a {@link Code} sequence item.
      *
      * @param code The code to represent as an IOD.
@@ -118,80 +189,7 @@ public class IOD extends ArrayList<IOD.DataElement> {
     }
 
     /**
-     * Gets the data element type of this IOD, relevant when it represents a sequence item.
-     *
-     * @return The data element type.
-     */
-    public DataElementType getType() {
-        return type;
-    }
-
-    /**
-     * Sets the data element type for this IOD.
-     *
-     * @param type The data element type.
-     */
-    public void setType(DataElementType type) {
-        this.type = type;
-    }
-
-    /**
-     * Gets the condition under which this IOD is required.
-     *
-     * @return The condition.
-     */
-    public Condition getCondition() {
-        return condition;
-    }
-
-    /**
-     * Sets the condition for this IOD.
-     *
-     * @param condition The condition.
-     */
-    public void setCondition(Condition condition) {
-        this.condition = condition;
-    }
-
-    /**
-     * Gets the line number from the source XML definition.
-     *
-     * @return The line number, or -1 if not available.
-     */
-    public int getLineNumber() {
-        return lineNumber;
-    }
-
-    /**
-     * Sets the line number from the source XML definition.
-     *
-     * @param lineNumber The line number.
-     */
-    public void setLineNumber(int lineNumber) {
-        this.lineNumber = lineNumber;
-    }
-
-    /**
-     * Parses an XML IOD definition from a given URI and populates this IOD instance.
-     *
-     * @param uri The URI of the XML definition file.
-     * @throws IOException if a parsing error occurs.
-     */
-    public void parse(String uri) throws IOException {
-        try {
-            SAXParser parser = SAXParserFactoryHolder.factory.newSAXParser();
-            parser.parse(uri, new SAXHandler(this));
-        } catch (SAXException e) {
-            throw new IOException("Failed to parse " + uri, e);
-        } catch (ParserConfigurationException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
      * Defines the DICOM data element types, which specify the requirement level for an attribute in an IOD.
-     *
-     * @author Kimi Liu
      */
     public enum DataElementType {
         /**
@@ -216,8 +214,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
     /**
      * Represents a single data element definition within an IOD, including its tag, VR, type, value multiplicity (VM),
      * and any conditions for its inclusion.
-     *
-     * @author Kimi Liu
      */
     public static class DataElement implements Serializable {
 
@@ -289,35 +285,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
         }
 
         /**
-         * Gets the condition for this data element.
-         *
-         * @return The condition.
-         */
-        public Condition getCondition() {
-            return condition;
-        }
-
-        /**
-         * Sets the condition for this data element.
-         *
-         * @param condition The condition to set.
-         * @return This {@code DataElement} instance for chaining.
-         */
-        public DataElement setCondition(Condition condition) {
-            this.condition = condition;
-            return this;
-        }
-
-        /**
-         * Gets the value index for this definition.
-         *
-         * @return The value number.
-         */
-        public int getValueNumber() {
-            return valueNumber;
-        }
-
-        /**
          * Adds an IOD for a sequence item to this data element (if VR is SQ).
          *
          * @param iod The IOD of the sequence item.
@@ -336,12 +303,61 @@ public class IOD extends ArrayList<IOD.DataElement> {
         }
 
         /**
+         * Gets the condition for this data element.
+         *
+         * @return The condition.
+         */
+        public Condition getCondition() {
+            return condition;
+        }
+
+        /**
+         * Gets the line number from the source XML definition.
+         *
+         * @return The line number.
+         */
+        public int getLineNumber() {
+            return lineNumber;
+        }
+
+        /**
+         * Gets the value index for this definition.
+         *
+         * @return The value number.
+         */
+        public int getValueNumber() {
+            return valueNumber;
+        }
+
+        /**
          * Gets the defined values for this element (e.g., standard values, item IODs).
          *
          * @return The values object.
          */
         public Object getValues() {
             return values;
+        }
+
+        /**
+         * Sets the condition for this data element.
+         *
+         * @param condition The condition to set.
+         * @return This {@code DataElement} instance for chaining.
+         */
+        public DataElement setCondition(Condition condition) {
+            this.condition = condition;
+            return this;
+        }
+
+        /**
+         * Sets the line number from the source XML definition.
+         *
+         * @param lineNumber The line number.
+         * @return This {@code DataElement} instance for chaining.
+         */
+        public DataElement setLineNumber(int lineNumber) {
+            this.lineNumber = lineNumber;
+            return this;
         }
 
         /**
@@ -386,33 +402,11 @@ public class IOD extends ArrayList<IOD.DataElement> {
             return this;
         }
 
-        /**
-         * Gets the line number from the source XML definition.
-         *
-         * @return The line number.
-         */
-        public int getLineNumber() {
-            return lineNumber;
-        }
-
-        /**
-         * Sets the line number from the source XML definition.
-         *
-         * @param lineNumber The line number.
-         * @return This {@code DataElement} instance for chaining.
-         */
-        public DataElement setLineNumber(int lineNumber) {
-            this.lineNumber = lineNumber;
-            return this;
-        }
-
     }
 
     /**
      * Abstract base class for defining conditions under which a data element or sequence item is mandatory. This is
      * used to model conditional DICOM types like 1C and 2C.
-     *
-     * @author Kimi Liu
      */
     public abstract static class Condition {
 
@@ -431,6 +425,16 @@ public class IOD extends ArrayList<IOD.DataElement> {
          */
         public Condition() {
             // No initialization required.
+        }
+
+        /**
+         * Adds a child condition to this condition (for composite conditions).
+         *
+         * @param child The child condition to add.
+         * @throws UnsupportedOperationException if the condition is not composite.
+         */
+        public void addChild(Condition child) {
+            throw new UnsupportedOperationException();
         }
 
         /**
@@ -454,13 +458,12 @@ public class IOD extends ArrayList<IOD.DataElement> {
         }
 
         /**
-         * Inverts the logic of this condition (e.g., from 'is present' to 'is not present').
+         * Checks if the condition is empty (e.g., a composite condition with no children).
          *
-         * @return This {@code Condition} instance for chaining.
+         * @return {@code true} if empty, {@code false} otherwise.
          */
-        public Condition not() {
-            this.not = !not;
-            return this;
+        public boolean isEmpty() {
+            return false;
         }
 
         /**
@@ -472,13 +475,13 @@ public class IOD extends ArrayList<IOD.DataElement> {
         public abstract boolean match(Attributes attrs);
 
         /**
-         * Adds a child condition to this condition (for composite conditions).
+         * Inverts the logic of this condition (e.g., from 'is present' to 'is not present').
          *
-         * @param child The child condition to add.
-         * @throws UnsupportedOperationException if the condition is not composite.
+         * @return This {@code Condition} instance for chaining.
          */
-        public void addChild(Condition child) {
-            throw new UnsupportedOperationException();
+        public Condition not() {
+            this.not = !not;
+            return this;
         }
 
         /**
@@ -490,21 +493,10 @@ public class IOD extends ArrayList<IOD.DataElement> {
             return this;
         }
 
-        /**
-         * Checks if the condition is empty (e.g., a composite condition with no children).
-         *
-         * @return {@code true} if empty, {@code false} otherwise.
-         */
-        public boolean isEmpty() {
-            return false;
-        }
-
     }
 
     /**
      * Abstract base class for conditions that are composed of multiple child conditions (e.g., AND, OR).
-     *
-     * @author Kimi Liu
      */
     abstract static class CompositeCondition extends Condition {
 
@@ -512,14 +504,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
          * The list of child conditions.
          */
         protected final ArrayList<Condition> childs = new ArrayList<>();
-
-        /**
-         * Tests whether the attributes satisfy this composite condition.
-         *
-         * @param attrs the child condition to add
-         * @return whether the supplied attributes satisfy this composite condition
-         */
-        public abstract boolean match(Attributes attrs);
 
         /**
          * Adds a child condition to this composite condition.
@@ -530,6 +514,24 @@ public class IOD extends ArrayList<IOD.DataElement> {
         public void addChild(Condition child) {
             childs.add(child);
         }
+
+        /**
+         * Checks if the condition is empty (e.g., a composite condition with no children).
+         *
+         * @return {@code true} if empty, {@code false} otherwise.
+         */
+        @Override
+        public boolean isEmpty() {
+            return childs.isEmpty();
+        }
+
+        /**
+         * Tests whether the attributes satisfy this composite condition.
+         *
+         * @param attrs the child condition to add
+         * @return whether the supplied attributes satisfy this composite condition
+         */
+        public abstract boolean match(Attributes attrs);
 
         /**
          * Trims the condition tree and returns an optimized version.
@@ -547,22 +549,10 @@ public class IOD extends ArrayList<IOD.DataElement> {
             return this;
         }
 
-        /**
-         * Checks if the condition is empty (e.g., a composite condition with no children).
-         *
-         * @return {@code true} if empty, {@code false} otherwise.
-         */
-        @Override
-        public boolean isEmpty() {
-            return childs.isEmpty();
-        }
-
     }
 
     /**
      * A composite condition that is met if all its child conditions are met (logical AND).
-     *
-     * @author Kimi Liu
      */
     public static class And extends CompositeCondition {
 
@@ -591,8 +581,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
 
     /**
      * A composite condition that is met if at least one of its child conditions is met (logical OR).
-     *
-     * @author Kimi Liu
      */
     public static class Or extends CompositeCondition {
 
@@ -621,8 +609,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
 
     /**
      * A condition that checks for the presence of a specific DICOM tag.
-     *
-     * @author Kimi Liu
      */
     public static class Present extends Condition {
 
@@ -674,8 +660,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
 
     /**
      * A condition that checks if the value of an attribute is a member of a specified set of values.
-     *
-     * @author Kimi Liu
      */
     public static class MemberOf extends Present {
 
@@ -716,12 +700,25 @@ public class IOD extends ArrayList<IOD.DataElement> {
         }
 
         /**
-         * Gets the VR of the attribute.
+         * Checks if the condition matches the given attributes.
          *
-         * @return The VR.
+         * @param attrs the attributes to check
+         * @return true if the condition matches, false otherwise
          */
-        public VR vr() {
-            return vr;
+        @Override
+        public boolean match(Attributes attrs) {
+            if (values == null)
+                throw new IllegalStateException("values not initialized");
+            Attributes item = item(attrs);
+            if (item == null)
+                return matchNotPresent;
+
+            if (values instanceof int[])
+                return not != match(item, ((int[]) values));
+            else if (values instanceof Code[])
+                return not != match(item, ((Code[]) values));
+            else
+                return not != match(item, ((String[]) values));
         }
 
         /**
@@ -764,25 +761,12 @@ public class IOD extends ArrayList<IOD.DataElement> {
         }
 
         /**
-         * Checks if the condition matches the given attributes.
+         * Gets the VR of the attribute.
          *
-         * @param attrs the attributes to check
-         * @return true if the condition matches, false otherwise
+         * @return The VR.
          */
-        @Override
-        public boolean match(Attributes attrs) {
-            if (values == null)
-                throw new IllegalStateException("values not initialized");
-            Attributes item = item(attrs);
-            if (item == null)
-                return matchNotPresent;
-
-            if (values instanceof int[])
-                return not != match(item, ((int[]) values));
-            else if (values instanceof Code[])
-                return not != match(item, ((Code[]) values));
-            else
-                return not != match(item, ((String[]) values));
+        public VR vr() {
+            return vr;
         }
 
         /**
@@ -852,8 +836,6 @@ public class IOD extends ArrayList<IOD.DataElement> {
      * A private SAX handler for parsing XML-based IOD definitions into an {@link IOD} object. It processes elements
      * like {@code <DataElement>}, {@code <Item>}, and various condition types like {@code <And>}, {@code <Present>},
      * and {@code <MemberOf>}.
-     *
-     * @author Kimi Liu
      */
     private static class SAXHandler extends DefaultHandler {
 
@@ -924,6 +906,58 @@ public class IOD extends ArrayList<IOD.DataElement> {
          */
         public SAXHandler(IOD iod) {
             iodStack.add(iod);
+        }
+
+        /**
+         * Executes the characters operation.
+         *
+         * @param ch     the ch.
+         * @param start  the start.
+         * @param length the length.
+         */
+        @Override
+        public void characters(char[] ch, int start, int length) {
+            if (processCharacters)
+                sb.append(ch, start, length);
+        }
+
+        /**
+         * Executes the end element operation.
+         *
+         * @param uri       the uri.
+         * @param localName the local name.
+         * @param qName     the q name.
+         * @throws SAXException if the operation cannot be completed.
+         */
+        @Override
+        public void endElement(String uri, String localName, String qName) throws SAXException {
+            switch (qName) {
+                case "DataElement":
+                    endDataElement();
+                    break;
+
+                case "Item":
+                    endItem();
+                    break;
+
+                case "Value":
+                    endValue();
+                    break;
+
+                case "And":
+                case "If":
+                case "MemberOf":
+                case "NotAnd":
+                case "NotMemberOf":
+                case "NotOr":
+                case "NotPresent":
+                case "Or":
+                case "Present":
+                    endCondition(qName);
+                    break;
+            }
+            processCharacters = false;
+            idref = null;
         }
 
         /**
@@ -1014,16 +1048,111 @@ public class IOD extends ArrayList<IOD.DataElement> {
         }
 
         /**
-         * Creates a {@link Present} condition from SAX attributes.
+         * Handles the end of a condition element.
          *
-         * @param atts The XML element attributes.
-         * @return A new {@link Present} condition.
-         * @throws SAXException if attributes are invalid.
+         * @param name name of the SDK field to read
+         * @throws SAXException if the IOD element or attribute is invalid for the supported schema
          */
-        private Present present(org.xml.sax.Attributes atts) throws SAXException {
-            int[] tagPath = tagPathOf(atts.getValue("tag"));
-            int lastIndex = tagPath.length - 1;
-            return new Present(tagPath[lastIndex], lastIndex > 0 ? Arrays.copyOf(tagPath, lastIndex) : new int[] {});
+        private void endCondition(String name) throws SAXException {
+            Condition cond = conditionStack.removeLast();
+            if (cond.isEmpty())
+                throw new SAXException(Symbol.C_LT + name + "> must not be empty");
+
+            if (!values.isEmpty()) {
+                try {
+                    MemberOf memberOf = (MemberOf) cond;
+                    if (memberOf.vr.isIntType())
+                        memberOf.setValues(parseInts(values));
+                    else
+                        memberOf.setValues(values.toArray(new String[values.size()]));
+                } catch (Exception e) {
+                    throw new SAXException("unexpected <Value> contained by <" + name + Symbol.GT);
+                }
+                values.clear();
+            }
+
+            if (!codes.isEmpty()) {
+                try {
+                    ((MemberOf) cond).setValues(codes.toArray(new Code[codes.size()]));
+                } catch (Exception e) {
+                    throw new SAXException("unexpected <Code> contained by <" + name + Symbol.GT);
+                }
+                codes.clear();
+            }
+
+            if (conditionStack.isEmpty()) {
+                if (elementConditions)
+                    getLastDataElement().setCondition(cond.trim());
+                else
+                    iodStack.getLast().setCondition(cond.trim());
+                elementConditions = false;
+                itemConditions = false;
+            } else
+                conditionStack.getLast().addChild(cond.trim());
+        }
+
+        /**
+         * Handles the end of a {@code <DataElement>} element.
+         *
+         * @throws SAXException if the IOD element or attribute is invalid for the supported schema
+         */
+        private void endDataElement() throws SAXException {
+            DataElement el = getLastDataElement();
+            if (!values.isEmpty()) {
+                try {
+                    if (el.vr.isIntType())
+                        el.setValues(parseInts(values));
+                    else
+                        el.setValues(values.toArray(new String[values.size()]));
+                } catch (IllegalStateException e) {
+                    throw new SAXException("unexpected <Value>");
+                }
+                values.clear();
+            }
+            if (!codes.isEmpty()) {
+                try {
+                    el.setValues(codes.toArray(new Code[codes.size()]));
+                } catch (IllegalStateException e) {
+                    throw new SAXException("unexpected <Code>");
+                }
+                codes.clear();
+            }
+            elementConditions = false;
+        }
+
+        /**
+         * Handles the end of an {@code <Item>} element.
+         */
+        private void endItem() {
+            iodStack.removeLast().trimToSize();
+            itemConditions = false;
+        }
+
+        /**
+         * Handles the end of a {@code <Value>} element.
+         */
+        private void endValue() {
+            values.add(sb.toString());
+        }
+
+        /**
+         * Gets the most recently added DataElement.
+         *
+         * @return most recently added data-element definition
+         */
+        private DataElement getLastDataElement() {
+            IOD iod = iodStack.getLast();
+            return iod.get(iod.size() - 1);
+        }
+
+        /**
+         * Parses the matchNotPresent boolean flag from a string.
+         *
+         * @param s XML attribute text to parse
+         * @return whether an absent attribute should satisfy the condition
+         */
+        private boolean matchNotPresentOf(String s) {
+            return s != null && s.equalsIgnoreCase("true");
         }
 
         /**
@@ -1040,6 +1169,32 @@ public class IOD extends ArrayList<IOD.DataElement> {
                     valueNumberOf(atts.getValue("valueNumber"), 1) - 1,
                     matchNotPresentOf(atts.getValue("matchNotPresent")),
                     lastIndex > 0 ? Arrays.copyOf(tagPath, lastIndex) : new int[] {});
+        }
+
+        /**
+         * Parses a list of strings into an int array.
+         *
+         * @param list integer strings to parse
+         * @return integer values parsed from the list
+         */
+        private int[] parseInts(List<String> list) {
+            int[] is = new int[list.size()];
+            for (int i = 0; i < is.length; i++)
+                is[i] = Integer.parseInt(list.get(i));
+            return is;
+        }
+
+        /**
+         * Creates a {@link Present} condition from SAX attributes.
+         *
+         * @param atts The XML element attributes.
+         * @return A new {@link Present} condition.
+         * @throws SAXException if attributes are invalid.
+         */
+        private Present present(org.xml.sax.Attributes atts) throws SAXException {
+            int[] tagPath = tagPathOf(atts.getValue("tag"));
+            int lastIndex = tagPath.length - 1;
+            return new Present(tagPath[lastIndex], lastIndex > 0 ? Arrays.copyOf(tagPath, lastIndex) : new int[] {});
         }
 
         /**
@@ -1066,55 +1221,17 @@ public class IOD extends ArrayList<IOD.DataElement> {
         }
 
         /**
-         * Executes the end element operation.
+         * Handles the start of a condition element (e.g., {@code <And>}, {@code <Present>}).
          *
-         * @param uri       the uri.
-         * @param localName the local name.
-         * @param qName     the q name.
-         * @throws SAXException if the operation cannot be completed.
+         * @param name name of the SDK field to read
+         * @param cond condition node to push onto the condition stack
+         * @throws SAXException if the IOD element or attribute is invalid for the supported schema
          */
-        @Override
-        public void endElement(String uri, String localName, String qName) throws SAXException {
-            switch (qName) {
-                case "DataElement":
-                    endDataElement();
-                    break;
+        private void startCondition(String name, Condition cond) throws SAXException {
+            if (!(elementConditions || itemConditions))
+                throw new SAXException("unexpected <" + name + Symbol.C_GT);
 
-                case "Item":
-                    endItem();
-                    break;
-
-                case "Value":
-                    endValue();
-                    break;
-
-                case "And":
-                case "If":
-                case "MemberOf":
-                case "NotAnd":
-                case "NotMemberOf":
-                case "NotOr":
-                case "NotPresent":
-                case "Or":
-                case "Present":
-                    endCondition(qName);
-                    break;
-            }
-            processCharacters = false;
-            idref = null;
-        }
-
-        /**
-         * Executes the characters operation.
-         *
-         * @param ch     the ch.
-         * @param start  the start.
-         * @param length the length.
-         */
-        @Override
-        public void characters(char[] ch, int start, int length) {
-            if (processCharacters)
-                sb.append(ch, start, length);
+            conditionStack.add(cond);
         }
 
         /**
@@ -1172,37 +1289,70 @@ public class IOD extends ArrayList<IOD.DataElement> {
         }
 
         /**
-         * Parses the DataElementType from a string.
+         * Handles the start of an {@code <If>} element.
          *
-         * @param s XML attribute text to parse
-         * @return IOD requirement type represented by the attribute text
+         * @param id    identifier assigned to this IOD definition
+         * @param idref identifier of an existing IOD definition to reference
          * @throws SAXException if the IOD element or attribute is invalid for the supported schema
          */
-        private DataElementType typeOf(String s) throws SAXException {
-            if (s == null)
-                throw new SAXException("missing type attribute");
-            try {
-                return DataElementType.valueOf("TYPE_" + s);
-            } catch (IllegalArgumentException e) {
-                throw new SAXException("unrecognized type=\"" + s + Symbol.C_DOUBLE_QUOTES);
+        private void startIf(String id, String idref) throws SAXException {
+            if (!conditionStack.isEmpty())
+                throw new SAXException("unexpected <If>");
+
+            Condition cond;
+            if (idref != null) {
+                cond = id2cond.get(idref);
+                if (cond == null)
+                    throw new SAXException("could not resolve <If idref:\"" + idref + "\"/>");
+            } else {
+                cond = new And().id(id);
             }
+            conditionStack.add(cond);
+            if (id != null)
+                id2cond.put(id, cond);
+            this.idref = idref;
         }
 
         /**
-         * Parses the VR from a string.
+         * Handles the start of an {@code <Item>} element.
          *
-         * @param s XML attribute text to parse
-         * @return DICOM value representation represented by the attribute text
+         * @param id    identifier assigned to this IOD definition
+         * @param idref identifier of an existing IOD definition to reference
+         * @param type  IOD sequence-item requirement type
          * @throws SAXException if the IOD element or attribute is invalid for the supported schema
          */
-        private VR vrOf(String s) throws SAXException {
-            try {
-                return VR.valueOf(s);
-            } catch (NullPointerException e) {
-                throw new SAXException("missing vr attribute");
-            } catch (IllegalArgumentException e) {
-                throw new SAXException("unrecognized vr=\"" + s + Symbol.C_DOUBLE_QUOTES);
+        private void startItem(String id, String idref, String type) throws SAXException {
+            IOD iod;
+            if (idref != null) {
+                if (type != null)
+                    throw new SAXException("<Item> with idref must not specify type");
+
+                iod = id2iod.get(idref);
+                if (iod == null)
+                    throw new SAXException("could not resolve <Item idref:\"" + idref + "\"/>");
+            } else {
+                iod = new IOD();
+                if (type != null)
+                    iod.setType(typeOf(type));
+                if (locator != null)
+                    iod.setLineNumber(locator.getLineNumber());
             }
+            getLastDataElement().addItemIOD(iod);
+            iodStack.add(iod);
+            if (id != null)
+                id2iod.put(id, iod);
+
+            this.idref = idref;
+            itemConditions = true;
+            elementConditions = false;
+        }
+
+        /**
+         * Handles the start of a {@code <Value>} element.
+         */
+        private void startValue() {
+            sb.setLength(0);
+            processCharacters = true;
         }
 
         /**
@@ -1245,6 +1395,23 @@ public class IOD extends ArrayList<IOD.DataElement> {
         }
 
         /**
+         * Parses the DataElementType from a string.
+         *
+         * @param s XML attribute text to parse
+         * @return IOD requirement type represented by the attribute text
+         * @throws SAXException if the IOD element or attribute is invalid for the supported schema
+         */
+        private DataElementType typeOf(String s) throws SAXException {
+            if (s == null)
+                throw new SAXException("missing type attribute");
+            try {
+                return DataElementType.valueOf("TYPE_" + s);
+            } catch (IllegalArgumentException e) {
+                throw new SAXException("unrecognized type=\"" + s + Symbol.C_DOUBLE_QUOTES);
+            }
+        }
+
+        /**
          * Parses the value number from a string.
          *
          * @param s   XML attribute text to parse
@@ -1261,205 +1428,20 @@ public class IOD extends ArrayList<IOD.DataElement> {
         }
 
         /**
-         * Parses the matchNotPresent boolean flag from a string.
+         * Parses the VR from a string.
          *
          * @param s XML attribute text to parse
-         * @return whether an absent attribute should satisfy the condition
-         */
-        private boolean matchNotPresentOf(String s) {
-            return s != null && s.equalsIgnoreCase("true");
-        }
-
-        /**
-         * Gets the most recently added DataElement.
-         *
-         * @return most recently added data-element definition
-         */
-        private DataElement getLastDataElement() {
-            IOD iod = iodStack.getLast();
-            return iod.get(iod.size() - 1);
-        }
-
-        /**
-         * Handles the end of a {@code <DataElement>} element.
-         *
+         * @return DICOM value representation represented by the attribute text
          * @throws SAXException if the IOD element or attribute is invalid for the supported schema
          */
-        private void endDataElement() throws SAXException {
-            DataElement el = getLastDataElement();
-            if (!values.isEmpty()) {
-                try {
-                    if (el.vr.isIntType())
-                        el.setValues(parseInts(values));
-                    else
-                        el.setValues(values.toArray(new String[values.size()]));
-                } catch (IllegalStateException e) {
-                    throw new SAXException("unexpected <Value>");
-                }
-                values.clear();
+        private VR vrOf(String s) throws SAXException {
+            try {
+                return VR.valueOf(s);
+            } catch (NullPointerException e) {
+                throw new SAXException("missing vr attribute");
+            } catch (IllegalArgumentException e) {
+                throw new SAXException("unrecognized vr=\"" + s + Symbol.C_DOUBLE_QUOTES);
             }
-            if (!codes.isEmpty()) {
-                try {
-                    el.setValues(codes.toArray(new Code[codes.size()]));
-                } catch (IllegalStateException e) {
-                    throw new SAXException("unexpected <Code>");
-                }
-                codes.clear();
-            }
-            elementConditions = false;
-        }
-
-        /**
-         * Parses a list of strings into an int array.
-         *
-         * @param list integer strings to parse
-         * @return integer values parsed from the list
-         */
-        private int[] parseInts(List<String> list) {
-            int[] is = new int[list.size()];
-            for (int i = 0; i < is.length; i++)
-                is[i] = Integer.parseInt(list.get(i));
-            return is;
-        }
-
-        /**
-         * Handles the start of a {@code <Value>} element.
-         */
-        private void startValue() {
-            sb.setLength(0);
-            processCharacters = true;
-        }
-
-        /**
-         * Handles the end of a {@code <Value>} element.
-         */
-        private void endValue() {
-            values.add(sb.toString());
-        }
-
-        /**
-         * Handles the start of an {@code <Item>} element.
-         *
-         * @param id    identifier assigned to this IOD definition
-         * @param idref identifier of an existing IOD definition to reference
-         * @param type  IOD sequence-item requirement type
-         * @throws SAXException if the IOD element or attribute is invalid for the supported schema
-         */
-        private void startItem(String id, String idref, String type) throws SAXException {
-            IOD iod;
-            if (idref != null) {
-                if (type != null)
-                    throw new SAXException("<Item> with idref must not specify type");
-
-                iod = id2iod.get(idref);
-                if (iod == null)
-                    throw new SAXException("could not resolve <Item idref:\"" + idref + "\"/>");
-            } else {
-                iod = new IOD();
-                if (type != null)
-                    iod.setType(typeOf(type));
-                if (locator != null)
-                    iod.setLineNumber(locator.getLineNumber());
-            }
-            getLastDataElement().addItemIOD(iod);
-            iodStack.add(iod);
-            if (id != null)
-                id2iod.put(id, iod);
-
-            this.idref = idref;
-            itemConditions = true;
-            elementConditions = false;
-        }
-
-        /**
-         * Handles the end of an {@code <Item>} element.
-         */
-        private void endItem() {
-            iodStack.removeLast().trimToSize();
-            itemConditions = false;
-        }
-
-        /**
-         * Handles the start of an {@code <If>} element.
-         *
-         * @param id    identifier assigned to this IOD definition
-         * @param idref identifier of an existing IOD definition to reference
-         * @throws SAXException if the IOD element or attribute is invalid for the supported schema
-         */
-        private void startIf(String id, String idref) throws SAXException {
-            if (!conditionStack.isEmpty())
-                throw new SAXException("unexpected <If>");
-
-            Condition cond;
-            if (idref != null) {
-                cond = id2cond.get(idref);
-                if (cond == null)
-                    throw new SAXException("could not resolve <If idref:\"" + idref + "\"/>");
-            } else {
-                cond = new And().id(id);
-            }
-            conditionStack.add(cond);
-            if (id != null)
-                id2cond.put(id, cond);
-            this.idref = idref;
-        }
-
-        /**
-         * Handles the start of a condition element (e.g., {@code <And>}, {@code <Present>}).
-         *
-         * @param name name of the SDK field to read
-         * @param cond condition node to push onto the condition stack
-         * @throws SAXException if the IOD element or attribute is invalid for the supported schema
-         */
-        private void startCondition(String name, Condition cond) throws SAXException {
-            if (!(elementConditions || itemConditions))
-                throw new SAXException("unexpected <" + name + Symbol.C_GT);
-
-            conditionStack.add(cond);
-        }
-
-        /**
-         * Handles the end of a condition element.
-         *
-         * @param name name of the SDK field to read
-         * @throws SAXException if the IOD element or attribute is invalid for the supported schema
-         */
-        private void endCondition(String name) throws SAXException {
-            Condition cond = conditionStack.removeLast();
-            if (cond.isEmpty())
-                throw new SAXException(Symbol.C_LT + name + "> must not be empty");
-
-            if (!values.isEmpty()) {
-                try {
-                    MemberOf memberOf = (MemberOf) cond;
-                    if (memberOf.vr.isIntType())
-                        memberOf.setValues(parseInts(values));
-                    else
-                        memberOf.setValues(values.toArray(new String[values.size()]));
-                } catch (Exception e) {
-                    throw new SAXException("unexpected <Value> contained by <" + name + Symbol.GT);
-                }
-                values.clear();
-            }
-
-            if (!codes.isEmpty()) {
-                try {
-                    ((MemberOf) cond).setValues(codes.toArray(new Code[codes.size()]));
-                } catch (Exception e) {
-                    throw new SAXException("unexpected <Code> contained by <" + name + Symbol.GT);
-                }
-                codes.clear();
-            }
-
-            if (conditionStack.isEmpty()) {
-                if (elementConditions)
-                    getLastDataElement().setCondition(cond.trim());
-                else
-                    iodStack.getLast().setCondition(cond.trim());
-                elementConditions = false;
-                itemConditions = false;
-            } else
-                conditionStack.getLast().addChild(cond.trim());
         }
 
     }

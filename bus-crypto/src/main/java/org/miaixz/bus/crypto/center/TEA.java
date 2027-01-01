@@ -63,32 +63,57 @@ public class TEA implements Encryptor, Decryptor, Serializable {
     }
 
     /**
-     * Encrypts a block of data using the TEA algorithm.
+     * Decrypts the given byte array.
      *
-     * @param v The data block to encrypt, represented as an array of integers.
-     * @param k The key, represented as an array of integers.
-     * @return The encrypted data block.
+     * @param data The byte array to be decrypted.
+     * @return The decrypted byte array.
      */
-    private static int[] encrypt(final int[] v, final int[] k) {
-        final int n = v.length - 1;
-
-        if (n < 1) {
-            return v;
+    @Override
+    public byte[] decrypt(final byte[] data) {
+        if (data.length == 0) {
+            return data;
         }
-        int p, q = 6 + 52 / (n + 1);
-        int z = v[n], y, sum = 0, e;
+        return toByteArray(decrypt(toIntArray(data, false), toIntArray(fixKey(key), false)), true);
+    }
 
-        while (q-- > 0) {
-            sum = sum + DELTA;
-            e = sum >>> 2 & 3;
-            for (p = 0; p < n; p++) {
-                y = v[p + 1];
-                z = v[p] += mx(sum, y, z, p, e, k);
-            }
-            y = v[0];
-            z = v[n] += mx(sum, y, z, p, e, k);
+    /**
+     * Decrypts data from an input stream and writes it to an output stream. This method is designed for large amounts
+     * of data and does not close the streams upon completion.
+     *
+     * @param data    input stream containing the source bytes
+     * @param out     output stream receiving the transformed bytes
+     * @param isClose whether to close the output stream after writing
+     */
+    @Override
+    public void decrypt(final InputStream data, final OutputStream out, final boolean isClose) {
+        IoKit.write(out, isClose, decrypt(IoKit.readBytes(data)));
+    }
+
+    /**
+     * Encrypts the given byte array.
+     *
+     * @param data The byte array to be encrypted.
+     * @return The encrypted content as a byte array.
+     */
+    @Override
+    public byte[] encrypt(final byte[] data) {
+        if (data.length == 0) {
+            return data;
         }
-        return v;
+        return toByteArray(encrypt(toIntArray(data, true), toIntArray(fixKey(key), false)), false);
+    }
+
+    /**
+     * Encrypts data from an input stream and writes it to an output stream. This method is suitable for large amounts
+     * of data. The option to close streams after operation is provided.
+     *
+     * @param data    input stream containing the source bytes
+     * @param out     output stream receiving the transformed bytes
+     * @param isClose whether to close the output stream after writing
+     */
+    @Override
+    public void encrypt(final InputStream data, final OutputStream out, final boolean isClose) {
+        IoKit.write(out, isClose, encrypt(IoKit.readBytes(data)));
     }
 
     /**
@@ -122,18 +147,32 @@ public class TEA implements Encryptor, Decryptor, Serializable {
     }
 
     /**
-     * The mixing function used in the TEA algorithm.
+     * Encrypts a block of data using the TEA algorithm.
      *
-     * @param sum The current sum in the TEA round.
-     * @param y   The previous word.
-     * @param z   The current word.
-     * @param p   The current block index.
-     * @param e   A derived value from the sum.
-     * @param k   The key array.
-     * @return The result of the mixing operation.
+     * @param v The data block to encrypt, represented as an array of integers.
+     * @param k The key, represented as an array of integers.
+     * @return The encrypted data block.
      */
-    private static int mx(final int sum, final int y, final int z, final int p, final int e, final int[] k) {
-        return (z >>> 5 ^ y << 2) + (y >>> 3 ^ z << 4) ^ (sum ^ y) + (k[p & 3 ^ e] ^ z);
+    private static int[] encrypt(final int[] v, final int[] k) {
+        final int n = v.length - 1;
+
+        if (n < 1) {
+            return v;
+        }
+        int p, q = 6 + 52 / (n + 1);
+        int z = v[n], y, sum = 0, e;
+
+        while (q-- > 0) {
+            sum = sum + DELTA;
+            e = sum >>> 2 & 3;
+            for (p = 0; p < n; p++) {
+                y = v[p + 1];
+                z = v[p] += mx(sum, y, z, p, e, k);
+            }
+            y = v[0];
+            z = v[n] += mx(sum, y, z, p, e, k);
+        }
+        return v;
     }
 
     /**
@@ -153,28 +192,18 @@ public class TEA implements Encryptor, Decryptor, Serializable {
     }
 
     /**
-     * Converts a byte array to an integer array for TEA processing.
+     * The mixing function used in the TEA algorithm.
      *
-     * @param data          The byte array to convert.
-     * @param includeLength If {@code true}, the last element of the integer array will store the original byte array
-     *                      length.
-     * @return The converted integer array.
+     * @param sum The current sum in the TEA round.
+     * @param y   The previous word.
+     * @param z   The current word.
+     * @param p   The current block index.
+     * @param e   A derived value from the sum.
+     * @param k   The key array.
+     * @return The result of the mixing operation.
      */
-    private static int[] toIntArray(final byte[] data, final boolean includeLength) {
-        int n = (((data.length & 3) == 0) ? (data.length >>> 2) : ((data.length >>> 2) + 1));
-        final int[] result;
-
-        if (includeLength) {
-            result = new int[n + 1];
-            result[n] = data.length;
-        } else {
-            result = new int[n];
-        }
-        n = data.length;
-        for (int i = 0; i < n; ++i) {
-            result[i >>> 2] |= (0x000000ff & data[i]) << ((i & 3) << 3);
-        }
-        return result;
+    private static int mx(final int sum, final int y, final int z, final int p, final int e, final int[] k) {
+        return (z >>> 5 ^ y << 2) + (y >>> 3 ^ z << 4) ^ (sum ^ y) + (k[p & 3 ^ e] ^ z);
     }
 
     /**
@@ -205,57 +234,28 @@ public class TEA implements Encryptor, Decryptor, Serializable {
     }
 
     /**
-     * Encrypts the given byte array.
+     * Converts a byte array to an integer array for TEA processing.
      *
-     * @param data The byte array to be encrypted.
-     * @return The encrypted content as a byte array.
+     * @param data          The byte array to convert.
+     * @param includeLength If {@code true}, the last element of the integer array will store the original byte array
+     *                      length.
+     * @return The converted integer array.
      */
-    @Override
-    public byte[] encrypt(final byte[] data) {
-        if (data.length == 0) {
-            return data;
+    private static int[] toIntArray(final byte[] data, final boolean includeLength) {
+        int n = (((data.length & 3) == 0) ? (data.length >>> 2) : ((data.length >>> 2) + 1));
+        final int[] result;
+
+        if (includeLength) {
+            result = new int[n + 1];
+            result[n] = data.length;
+        } else {
+            result = new int[n];
         }
-        return toByteArray(encrypt(toIntArray(data, true), toIntArray(fixKey(key), false)), false);
-    }
-
-    /**
-     * Encrypts data from an input stream and writes it to an output stream. This method is suitable for large amounts
-     * of data. The option to close streams after operation is provided.
-     *
-     * @param data    input stream containing the source bytes
-     * @param out     output stream receiving the transformed bytes
-     * @param isClose whether the stream helper closes the output stream after writing
-     */
-    @Override
-    public void encrypt(final InputStream data, final OutputStream out, final boolean isClose) {
-        IoKit.write(out, isClose, encrypt(IoKit.readBytes(data)));
-    }
-
-    /**
-     * Decrypts the given byte array.
-     *
-     * @param data The byte array to be decrypted.
-     * @return The decrypted byte array.
-     */
-    @Override
-    public byte[] decrypt(final byte[] data) {
-        if (data.length == 0) {
-            return data;
+        n = data.length;
+        for (int i = 0; i < n; ++i) {
+            result[i >>> 2] |= (0x000000ff & data[i]) << ((i & 3) << 3);
         }
-        return toByteArray(decrypt(toIntArray(data, false), toIntArray(fixKey(key), false)), true);
-    }
-
-    /**
-     * Decrypts data from an input stream and writes it to an output stream. This method is designed for large amounts
-     * of data and does not close the streams upon completion.
-     *
-     * @param data    input stream containing the source bytes
-     * @param out     output stream receiving the transformed bytes
-     * @param isClose whether the stream helper closes the output stream after writing
-     */
-    @Override
-    public void decrypt(final InputStream data, final OutputStream out, final boolean isClose) {
-        IoKit.write(out, isClose, decrypt(IoKit.readBytes(data)));
+        return result;
     }
 
 }

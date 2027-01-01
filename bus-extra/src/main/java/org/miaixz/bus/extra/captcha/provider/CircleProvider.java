@@ -127,20 +127,6 @@ public class CircleProvider extends AbstractProvider {
     }
 
     /**
-     * Draws the string.
-     *
-     * @param g    The {@link Graphics2D} object.
-     * @param code The CAPTCHA code.
-     */
-    private void drawString(final Graphics2D g, final String code) {
-        // Specify transparency
-        if (null != this.textAlpha) {
-            g.setComposite(this.textAlpha);
-        }
-        ImageKit.drawStringColourful(g, code, this.font, this.width, this.height);
-    }
-
-    /**
      * Draws random interference.
      *
      * @param g The {@link Graphics2D} object.
@@ -156,6 +142,20 @@ public class CircleProvider extends AbstractProvider {
                     random.nextInt(height >> 1),
                     random.nextInt(height >> 1));
         }
+    }
+
+    /**
+     * Draws the string.
+     *
+     * @param g    The {@link Graphics2D} object.
+     * @param code The CAPTCHA code.
+     */
+    private void drawString(final Graphics2D g, final String code) {
+        // Specify transparency
+        if (null != this.textAlpha) {
+            g.setComposite(this.textAlpha);
+        }
+        ImageKit.drawStringColourful(g, code, this.font, this.width, this.height);
     }
 
 }

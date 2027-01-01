@@ -104,6 +104,60 @@ public class UnixDisplay extends AbstractDisplay {
     }
 
     /**
+     * Reads the current mode of the xrandr output matched by connector identity and EDID.
+     *
+     * @return the matched output's mode, or an empty optional when the output or mode is unavailable
+     */
+    @Override
+    public Optional<DisplayMode> getCurrentMode() {
+        return findOutput().flatMap(Output::getMode);
+    }
+
+    /**
+     * Gets the platform-specific device port name.
+     *
+     * @return the platform-specific device port name
+     */
+    @Override
+    public String getDevicePort() {
+        return this.devicePort;
+    }
+
+    /**
+     * Gets the X11 output name for this display.
+     *
+     * @return the X11 output name, or an empty optional if unavailable
+     */
+    @Override
+    public Optional<String> getOutputName() {
+        return findOutput().map(Output::getName);
+    }
+
+    /**
+     * Classifies a known device-port name as built-in or external, falling back to the matched xrandr output name only
+     * when the device-port name is unknown.
+     *
+     * @return the connector classification, or an empty optional when the name is unavailable or ambiguous
+     */
+    @Override
+    public Optional<Boolean> isBuiltIn() {
+        if (!Normal.UNKNOWN.equals(this.devicePort)) {
+            return isBuiltInConnector(this.devicePort);
+        }
+        return getOutputName().flatMap(UnixDisplay::isBuiltInConnector);
+    }
+
+    /**
+     * Reads the primary-output flag of the xrandr output matched to this display.
+     *
+     * @return the matched output's primary flag, or an empty optional when no output matches
+     */
+    @Override
+    public Optional<Boolean> isPrimary() {
+        return findOutput().map(Output::isPrimary);
+    }
+
+    /**
      * Gets display information.
      *
      * @return A list of {@link Display} objects representing monitors and other display devices.
@@ -142,69 +196,6 @@ public class UnixDisplay extends AbstractDisplay {
     }
 
     /**
-     * Gets the platform-specific device port name.
-     *
-     * @return the platform-specific device port name
-     */
-    @Override
-    public String getDevicePort() {
-        return this.devicePort;
-    }
-
-    /**
-     * Gets the X11 output name for this display.
-     *
-     * @return the X11 output name, or an empty optional if unavailable
-     */
-    @Override
-    public Optional<String> getOutputName() {
-        return findOutput().map(Output::getName);
-    }
-
-    /**
-     * Reads the current mode of the xrandr output matched by connector identity and EDID.
-     *
-     * @return the matched output's mode, or an empty optional when the output or mode is unavailable
-     */
-    @Override
-    public Optional<DisplayMode> getCurrentMode() {
-        return findOutput().flatMap(Output::getMode);
-    }
-
-    /**
-     * Classifies a known device-port name as built-in or external, falling back to the matched xrandr output name only
-     * when the device-port name is unknown.
-     *
-     * @return the connector classification, or an empty optional when the name is unavailable or ambiguous
-     */
-    @Override
-    public Optional<Boolean> isBuiltIn() {
-        if (!Normal.UNKNOWN.equals(this.devicePort)) {
-            return isBuiltInConnector(this.devicePort);
-        }
-        return getOutputName().flatMap(UnixDisplay::isBuiltInConnector);
-    }
-
-    /**
-     * Reads the primary-output flag of the xrandr output matched to this display.
-     *
-     * @return the matched output's primary flag, or an empty optional when no output matches
-     */
-    @Override
-    public Optional<Boolean> isPrimary() {
-        return findOutput().map(Output::isPrimary);
-    }
-
-    /**
-     * Finds the xrandr output matching this display.
-     *
-     * @return the matching output, or an empty optional
-     */
-    private Optional<Output> findOutput() {
-        return Xrandr.findOutput(this.xrandrData.get(), this.connectorId, this.getDisplayInfo().getEdid());
-    }
-
-    /**
      * Classifies a connector by its standard DRM or X11 prefix.
      *
      * @param connector the connector or output name
@@ -225,6 +216,15 @@ public class UnixDisplay extends AbstractDisplay {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Finds the xrandr output matching this display.
+     *
+     * @return the matching output, or an empty optional
+     */
+    private Optional<Output> findOutput() {
+        return Xrandr.findOutput(this.xrandrData.get(), this.connectorId, this.getDisplayInfo().getEdid());
     }
 
 }

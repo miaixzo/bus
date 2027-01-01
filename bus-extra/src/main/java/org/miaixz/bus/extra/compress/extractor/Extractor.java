@@ -36,6 +36,12 @@ import org.miaixz.bus.core.xyz.StringKit;
 public interface Extractor extends Closeable {
 
     /**
+     * Closes without throwing an exception.
+     */
+    @Override
+    void close();
+
+    /**
      * Extracts (decompresses) to the specified directory. The stream is automatically closed after completion. This
      * method can only be called once.
      *
@@ -74,11 +80,5 @@ public interface Extractor extends Closeable {
      *         found.
      */
     InputStream getFirst(final PredicateX<ArchiveEntry> predicate);
-
-    /**
-     * Closes without throwing an exception.
-     */
-    @Override
-    void close();
 
 }

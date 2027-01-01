@@ -29,9 +29,9 @@ package org.miaixz.bus.core.io;
 public interface TransferObserver {
 
     /**
-     * Called when the transfer starts.
+     * Called when the transfer finishes.
      */
-    void start();
+    void finish();
 
     /**
      * Called during the transfer process.
@@ -42,8 +42,8 @@ public interface TransferObserver {
     void progress(long total, long transferred);
 
     /**
-     * Called when the transfer finishes.
+     * Called when the transfer starts.
      */
-    void finish();
+    void start();
 
 }

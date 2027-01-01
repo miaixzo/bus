@@ -81,59 +81,6 @@ public class Fragments extends ArrayList<Object> implements Value {
     }
 
     /**
-     * Determines whether read only.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isReadOnly() {
-        return readOnly;
-    }
-
-    /**
-     * Sets the read only.
-     */
-    public void setReadOnly() {
-        this.readOnly = true;
-    }
-
-    /**
-     * Executes the ensure modifiable operation.
-     */
-    private void ensureModifiable() {
-        if (readOnly) {
-            throw new UnsupportedOperationException("read-only");
-        }
-    }
-
-    /**
-     * Executes the vr operation.
-     *
-     * @return the operation result.
-     */
-    public VR vr() {
-        return vr;
-    }
-
-    /**
-     * Executes the big endian operation.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean bigEndian() {
-        return bigEndian;
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        return size() + " Fragments";
-    }
-
-    /**
      * Executes the add operation.
      *
      * @param frag the frag.
@@ -184,19 +131,6 @@ public class Fragments extends ArrayList<Object> implements Value {
     }
 
     /**
-     * Writes the to.
-     *
-     * @param out the out.
-     * @param vr  the vr.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void writeTo(ImageOutputStream out, VR vr) throws IOException {
-        for (Object frag : this)
-            out.writeAttribute(Tag.Item, vr, frag, null);
-    }
-
-    /**
      * Executes the calc length operation.
      *
      * @param encOpts    the enc opts.
@@ -215,32 +149,6 @@ public class Fragments extends ArrayList<Object> implements Value {
                 len += (((byte[]) frag).length + 1) & ~1;
         }
         return len;
-    }
-
-    /**
-     * Gets the encoded length.
-     *
-     * @param encOpts    the enc opts.
-     * @param explicitVR the explicit vr.
-     * @param vr         the vr.
-     * @return the encoded length.
-     */
-    @Override
-    public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
-        return -1;
-    }
-
-    /**
-     * Converts this value to bytes.
-     *
-     * @param vr        the vr.
-     * @param bigEndian the big endian.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public byte[] toBytes(VR vr, boolean bigEndian) throws IOException {
-        throw new UnsupportedOperationException();
     }
 
     /**
@@ -276,6 +184,19 @@ public class Fragments extends ArrayList<Object> implements Value {
     }
 
     /**
+     * Gets the encoded length.
+     *
+     * @param encOpts    the enc opts.
+     * @param explicitVR the explicit vr.
+     * @param vr         the vr.
+     * @return the encoded length.
+     */
+    @Override
+    public int getEncodedLength(ImageEncodingOptions encOpts, boolean explicitVR, VR vr) {
+        return -1;
+    }
+
+    /**
      * Returns the hash code.
      *
      * @return true if the condition is met; otherwise false.
@@ -291,6 +212,102 @@ public class Fragments extends ArrayList<Object> implements Value {
         hashCode = prime * hashCode + (bigEndian ? 1231 : 1237);
         hashCode = prime * hashCode + ((vr == null) ? 0 : vr.hashCode());
         return hashCode;
+    }
+
+    /**
+     * Converts this value to bytes.
+     *
+     * @param vr        the vr.
+     * @param bigEndian the big endian.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public byte[] toBytes(VR vr, boolean bigEndian) throws IOException {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Returns the string representation.
+     *
+     * @return the string representation.
+     */
+    @Override
+    public String toString() {
+        return size() + " Fragments";
+    }
+
+    /**
+     * Writes the to.
+     *
+     * @param out the out.
+     * @param vr  the vr.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void writeTo(ImageOutputStream out, VR vr) throws IOException {
+        for (Object frag : this)
+            out.writeAttribute(Tag.Item, vr, frag, null);
+    }
+
+    /**
+     * Executes the big endian operation.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean bigEndian() {
+        return bigEndian;
+    }
+
+    /**
+     * Determines whether read only.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isReadOnly() {
+        return readOnly;
+    }
+
+    /**
+     * Sets the read only.
+     */
+    public void setReadOnly() {
+        this.readOnly = true;
+    }
+
+    /**
+     * Executes the vr operation.
+     *
+     * @return the operation result.
+     */
+    public VR vr() {
+        return vr;
+    }
+
+    /**
+     * Executes the ensure modifiable operation.
+     */
+    private void ensureModifiable() {
+        if (readOnly) {
+            throw new UnsupportedOperationException("read-only");
+        }
+    }
+
+    /**
+     * Executes the item hash code operation.
+     *
+     * @param e the e.
+     * @return the operation result.
+     */
+    private int itemHashCode(Object e) {
+        if (e == null) {
+            return 0;
+        } else {
+            if (e instanceof byte[])
+                return Arrays.hashCode((byte[]) e);
+            else
+                return e.hashCode();
+        }
     }
 
     /**
@@ -314,23 +331,6 @@ public class Fragments extends ArrayList<Object> implements Value {
             } else {
                 return o1.equals(o2);
             }
-        }
-    }
-
-    /**
-     * Executes the item hash code operation.
-     *
-     * @param e the e.
-     * @return the operation result.
-     */
-    private int itemHashCode(Object e) {
-        if (e == null) {
-            return 0;
-        } else {
-            if (e instanceof byte[])
-                return Arrays.hashCode((byte[]) e);
-            else
-                return e.hashCode();
         }
     }
 

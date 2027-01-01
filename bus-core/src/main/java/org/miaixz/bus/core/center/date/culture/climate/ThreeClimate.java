@@ -53,13 +53,13 @@ public class ThreeClimate extends Samsara {
     }
 
     /**
-     * Creates a {@code ThreeClimate} instance from its name.
+     * Gets the next {@code ThreeClimate} in the cycle.
      *
-     * @param name The name of the Climate.
-     * @return A new {@code ThreeClimate} instance.
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code ThreeClimate} instance.
      */
-    public static ThreeClimate fromName(String name) {
-        return new ThreeClimate(name);
+    public ThreeClimate next(int n) {
+        return fromIndex(nextIndex(n));
     }
 
     /**
@@ -73,13 +73,13 @@ public class ThreeClimate extends Samsara {
     }
 
     /**
-     * Gets the next {@code ThreeClimate} in the cycle.
+     * Creates a {@code ThreeClimate} instance from its name.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code ThreeClimate} instance.
+     * @param name The name of the Climate.
+     * @return A new {@code ThreeClimate} instance.
      */
-    public ThreeClimate next(int n) {
-        return fromIndex(nextIndex(n));
+    public static ThreeClimate fromName(String name) {
+        return new ThreeClimate(name);
     }
 
 }

@@ -90,29 +90,13 @@ public class FormatPeriod implements Serializable {
     }
 
     /**
-     * Creates a {@link FormatPeriod} instance.
+     * Returns the string representation of this object.
      *
-     * @param betweenMs The duration in milliseconds.
-     * @param chrono    The level, divided into 5 levels: day, hour, minute, second, millisecond. Formats to the
-     *                  corresponding level based on the input level.
-     * @return A new {@link FormatPeriod} instance.
+     * @return the string representation
      */
-    public static FormatPeriod of(final long betweenMs, final Chrono chrono) {
-        return of(betweenMs, chrono, 0);
-    }
-
-    /**
-     * Creates a {@link FormatPeriod} instance.
-     *
-     * @param betweenMs     The duration in milliseconds.
-     * @param chrono        The level, divided into 5 levels: day, hour, minute, second, millisecond. Formats to the
-     *                      corresponding level based on the input level.
-     * @param levelMaxCount The maximum number of formatting levels. If the number of levels is 1, but the level is up
-     *                      to seconds, only one level will be displayed.
-     * @return A new {@link FormatPeriod} instance.
-     */
-    public static FormatPeriod of(final long betweenMs, final Chrono chrono, final int levelMaxCount) {
-        return new FormatPeriod(betweenMs, chrono, levelMaxCount);
+    @Override
+    public String toString() {
+        return format();
     }
 
     /**
@@ -189,6 +173,41 @@ public class FormatPeriod implements Serializable {
     }
 
     /**
+     * Gets the formatting level.
+     *
+     * @return The {@link Chrono} of formatting.
+     */
+    public Chrono getChrono() {
+        return chrono;
+    }
+
+    /**
+     * Creates a {@link FormatPeriod} instance.
+     *
+     * @param betweenMs The duration in milliseconds.
+     * @param chrono    The level, divided into 5 levels: day, hour, minute, second, millisecond. Formats to the
+     *                  corresponding level based on the input level.
+     * @return A new {@link FormatPeriod} instance.
+     */
+    public static FormatPeriod of(final long betweenMs, final Chrono chrono) {
+        return of(betweenMs, chrono, 0);
+    }
+
+    /**
+     * Creates a {@link FormatPeriod} instance.
+     *
+     * @param betweenMs     The duration in milliseconds.
+     * @param chrono        The level, divided into 5 levels: day, hour, minute, second, millisecond. Formats to the
+     *                      corresponding level based on the input level.
+     * @param levelMaxCount The maximum number of formatting levels. If the number of levels is 1, but the level is up
+     *                      to seconds, only one level will be displayed.
+     * @return A new {@link FormatPeriod} instance.
+     */
+    public static FormatPeriod of(final long betweenMs, final Chrono chrono, final int levelMaxCount) {
+        return new FormatPeriod(betweenMs, chrono, levelMaxCount);
+    }
+
+    /**
      * Sets the duration in milliseconds.
      *
      * @param betweenMs The duration in milliseconds.
@@ -200,15 +219,6 @@ public class FormatPeriod implements Serializable {
     }
 
     /**
-     * Gets the formatting level.
-     *
-     * @return The {@link Chrono} of formatting.
-     */
-    public Chrono getChrono() {
-        return chrono;
-    }
-
-    /**
      * Sets the formatting level.
      *
      * @param chrono The {@link Chrono} of formatting.
@@ -216,18 +226,6 @@ public class FormatPeriod implements Serializable {
      */
     public FormatPeriod setChrono(final Chrono chrono) {
         this.chrono = chrono;
-        return this;
-    }
-
-    /**
-     * Sets whether to use simple mode. This flag is used to customize whether to output parts with 0 in between. If
-     * {@code true}, outputs "1 hour 3 seconds"; if {@code false}, outputs "1 hour 0 minutes 3 seconds".
-     *
-     * @param simpleMode {@code true} for simple mode, {@code false} otherwise.
-     * @return This {@code FormatPeriod} instance.
-     */
-    public FormatPeriod setSimpleMode(final boolean simpleMode) {
-        this.simpleMode = simpleMode;
         return this;
     }
 
@@ -254,13 +252,15 @@ public class FormatPeriod implements Serializable {
     }
 
     /**
-     * Returns the string representation of this object.
+     * Sets whether to use simple mode. This flag is used to customize whether to output parts with 0 in between. If
+     * {@code true}, outputs "1 hour 3 seconds"; if {@code false}, outputs "1 hour 0 minutes 3 seconds".
      *
-     * @return the string representation
+     * @param simpleMode {@code true} for simple mode, {@code false} otherwise.
+     * @return This {@code FormatPeriod} instance.
      */
-    @Override
-    public String toString() {
-        return format();
+    public FormatPeriod setSimpleMode(final boolean simpleMode) {
+        this.simpleMode = simpleMode;
+        return this;
     }
 
     /**

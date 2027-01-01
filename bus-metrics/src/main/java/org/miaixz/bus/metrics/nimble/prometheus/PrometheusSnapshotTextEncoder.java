@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.List;
 
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.xyz.MathKit;
 
 import io.prometheus.metrics.model.snapshots.*;
 
@@ -39,6 +40,22 @@ public final class PrometheusSnapshotTextEncoder {
      */
     public PrometheusSnapshotTextEncoder() {
         // No initialization required.
+    }
+
+    /**
+     * Encodes registry snapshots using stable family, point, and label ordering.
+     *
+     * @param snapshots Prometheus model snapshots
+     * @return text exposition
+     */
+    public String encode(MetricSnapshots snapshots) {
+        List<MetricSnapshot> families = snapshots.stream()
+                .sorted(Comparator.comparing(value -> value.getMetadata().getPrometheusName())).toList();
+        StringBuilder output = new StringBuilder();
+        for (MetricSnapshot family : families) {
+            appendFamily(output, family);
+        }
+        return output.toString();
     }
 
     /**
@@ -105,7 +122,7 @@ public final class PrometheusSnapshotTextEncoder {
         long cumulative = 0;
         if (point.hasClassicHistogramData()) {
             for (ClassicHistogramBucket bucket : point.getClassicBuckets()) {
-                cumulative = saturatedAdd(cumulative, bucket.getCount());
+                cumulative = MathKit.saturatedAdd(cumulative, bucket.getCount());
                 String bound = bucket.getUpperBound() == Double.POSITIVE_INFINITY ? "+Inf"
                         : NativePrometheusTextEncoder.formatDouble(bucket.getUpperBound());
                 appendSample(
@@ -119,38 +136,6 @@ public final class PrometheusSnapshotTextEncoder {
         }
         if (!infinity) {
             appendSample(output, name + "_bucket", point.getLabels(), "le=\"+Inf\"", Long.toString(point.getCount()));
-        }
-        appendSample(
-                output,
-                name + "_sum",
-                point.getLabels(),
-                null,
-                NativePrometheusTextEncoder.formatDouble(point.getSum()));
-        appendSample(output, name + "_count", point.getLabels(), null, Long.toString(point.getCount()));
-    }
-
-    /**
-     * Appends ordered summary quantiles, sum, and count.
-     *
-     * @param output destination buffer
-     * @param name   exported family name
-     * @param point  summary point
-     */
-    private static void appendSummary(
-            StringBuilder output,
-            String name,
-            SummarySnapshot.SummaryDataPointSnapshot point) {
-        List<Quantile> quantiles = new ArrayList<>();
-        point.getQuantiles().forEach(quantiles::add);
-        quantiles.sort(Comparator.comparingDouble(Quantile::getQuantile));
-        for (Quantile quantile : quantiles) {
-            appendSample(
-                    output,
-                    name,
-                    point.getLabels(),
-                    "quantile=\"" + NativePrometheusTextEncoder.formatDouble(quantile.getQuantile())
-                            + Symbol.DOUBLE_QUOTES,
-                    NativePrometheusTextEncoder.formatDouble(quantile.getValue()));
         }
         appendSample(
                 output,
@@ -206,6 +191,38 @@ public final class PrometheusSnapshotTextEncoder {
     }
 
     /**
+     * Appends ordered summary quantiles, sum, and count.
+     *
+     * @param output destination buffer
+     * @param name   exported family name
+     * @param point  summary point
+     */
+    private static void appendSummary(
+            StringBuilder output,
+            String name,
+            SummarySnapshot.SummaryDataPointSnapshot point) {
+        List<Quantile> quantiles = new ArrayList<>();
+        point.getQuantiles().forEach(quantiles::add);
+        quantiles.sort(Comparator.comparingDouble(Quantile::getQuantile));
+        for (Quantile quantile : quantiles) {
+            appendSample(
+                    output,
+                    name,
+                    point.getLabels(),
+                    "quantile=\"" + NativePrometheusTextEncoder.formatDouble(quantile.getQuantile())
+                            + Symbol.DOUBLE_QUOTES,
+                    NativePrometheusTextEncoder.formatDouble(quantile.getValue()));
+        }
+        appendSample(
+                output,
+                name + "_sum",
+                point.getLabels(),
+                null,
+                NativePrometheusTextEncoder.formatDouble(point.getSum()));
+        appendSample(output, name + "_count", point.getLabels(), null, Long.toString(point.getCount()));
+    }
+
+    /**
      * Sorts data points by their stable label representation.
      *
      * @param points points to order
@@ -242,33 +259,6 @@ public final class PrometheusSnapshotTextEncoder {
             return "stateset";
         }
         throw new IllegalArgumentException("Unsupported Prometheus snapshot type: " + snapshot.getClass().getName());
-    }
-
-    /**
-     * Adds bucket counts without overflowing.
-     *
-     * @param left  cumulative count
-     * @param right bucket count
-     * @return saturated sum
-     */
-    private static long saturatedAdd(long left, long right) {
-        return left > Long.MAX_VALUE - right ? Long.MAX_VALUE : left + right;
-    }
-
-    /**
-     * Encodes registry snapshots using stable family, point, and label ordering.
-     *
-     * @param snapshots Prometheus model snapshots
-     * @return text exposition
-     */
-    public String encode(MetricSnapshots snapshots) {
-        List<MetricSnapshot> families = snapshots.stream()
-                .sorted(Comparator.comparing(value -> value.getMetadata().getPrometheusName())).toList();
-        StringBuilder output = new StringBuilder();
-        for (MetricSnapshot family : families) {
-            appendFamily(output, family);
-        }
-        return output.toString();
     }
 
 }

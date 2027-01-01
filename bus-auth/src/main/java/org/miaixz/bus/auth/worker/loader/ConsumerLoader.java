@@ -41,7 +41,6 @@ public interface ConsumerLoader extends Loader<ConsumerLoader.Request, ConsumerL
      *
      * @param source     exact Source Blueprint entry requesting the data
      * @param consumerId exact external consumer identifier
-     * @author Kimi Liu
      */
     record Request(Blueprint.SourceEntry source, String consumerId) {
 
@@ -78,7 +77,6 @@ public interface ConsumerLoader extends Loader<ConsumerLoader.Request, ConsumerL
      * @param idTokenEncryptionAlgorithm optional ID Token JWE key-management algorithm
      * @param idTokenEncryptionMethod    optional ID Token JWE content-encryption method
      * @param metadata                   protocol-specific non-secret consumer registration metadata
-     * @author Kimi Liu
      */
     record Record(String sourceId, String id, String name, Optional<String> applicationType, List<String> redirectUris,
             List<String> postLogoutRedirectUris, Set<String> grantTypes, Set<String> responseTypes, Set<String> scopes,

@@ -43,7 +43,7 @@ import org.miaixz.bus.image.nimble.stream.ImageDescriptor;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the PresetWindowLevel type.
+ * Defines named window, level, and LUT-shape presets for individual images and modality defaults.
  *
  * @author Kimi Liu
  */
@@ -125,24 +125,6 @@ public class PresetWindowLevel {
     }
 
     /**
-     * Builds a collection of window/level presets from DICOM image data.
-     *
-     * @param adapter the DICOM image adapter containing the data
-     * @param type    the type identifier to append to preset names
-     * @param wl      the window/level presentation state
-     * @return list of presets extracted from the image data
-     * @throws IllegalArgumentException if adapter or wl is null
-     */
-    public static List<PresetWindowLevel> getPresetCollection(ImageAdapter adapter, String type, WlPresentation wl) {
-        if (adapter == null || wl == null) {
-            throw new IllegalArgumentException("Image adapter and presentation must not be null");
-        }
-
-        var presetBuilder = new PresetCollectionBuilder(adapter, type, wl);
-        return presetBuilder.buildPresets();
-    }
-
-    /**
      * Creates a preset from LUT data by calculating equivalent window/level values.
      *
      * @param adapter     the image adapter providing frame-specific pixel and LUT metadata
@@ -169,6 +151,141 @@ public class PresetWindowLevel {
         var newLutShape = new LutShape(voiLUTsData, explanation);
 
         return new PresetWindowLevel(newLutShape.toString(), windowLevel[0], windowLevel[1], newLutShape);
+    }
+
+    /**
+     * Compares this instance with another object for equality.
+     *
+     * @param o the o.
+     * @return true if the condition is met; otherwise false.
+     */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o)
+            return true;
+        if (o == null || getClass() != o.getClass())
+            return false;
+
+        var that = (PresetWindowLevel) o;
+        return Double.compare(that.window, window) == 0 && Double.compare(that.level, level) == 0
+                && name.equals(that.name) && shape.equals(that.shape);
+    }
+
+    /**
+     * Stable identifier of a configured preset; null for presets built from the image.
+     *
+     * @return stable configured preset identifier, or null for image-derived presets
+     */
+    public String getId() {
+        return id;
+    }
+
+    /**
+     * Gets the integer tag attribute.
+     *
+     * @param xmler        the xmler.
+     * @param attribute    the attribute.
+     * @param defaultValue the default value.
+     * @return the integer tag attribute.
+     */
+    public static Integer getIntegerTagAttribute(XMLStreamReader xmler, String attribute, Integer defaultValue) {
+        if (attribute != null) {
+            String val = xmler.getAttributeValue(null, attribute);
+            try {
+                if (val != null) {
+                    return Integer.valueOf(val);
+                }
+            } catch (NumberFormatException e) {
+                Logger.error(false, "Image", "Cannot parse integer {} of {}", val, attribute);
+            }
+        }
+        return defaultValue;
+    }
+
+    /**
+     * Gets the key code.
+     *
+     * @return the key code.
+     */
+    public int getKeyCode() {
+        return keyCode;
+    }
+
+    /**
+     * Gets the level.
+     *
+     * @return the level.
+     */
+    public double getLevel() {
+        return level;
+    }
+
+    /**
+     * Gets the lut shape.
+     *
+     * @return the lut shape.
+     */
+    public LutShape getLutShape() {
+        return shape;
+    }
+
+    /**
+     * Gets the max box.
+     *
+     * @return the max box.
+     */
+    public double getMaxBox() {
+        return level + window / 2.0;
+    }
+
+    /**
+     * Gets the min box.
+     *
+     * @return the min box.
+     */
+    public double getMinBox() {
+        return level - window / 2.0;
+    }
+
+    /**
+     * Returns optional application provider overriding the module XML preset configuration.
+     *
+     * @return optional application provider overriding the module XML preset configuration
+     */
+    public static ModalityPresetProvider getModalityPresetProvider() {
+        ModalityPresetProvider provider = modalityPresetProvider.get();
+        return provider == null
+                ? (adapter, wl) -> adapter.getBitsStored() > 8 && adapter.getImageDescriptor().getModality() != null
+                        ? presetListByModality.getOrDefault(adapter.getImageDescriptor().getModality(), List.of())
+                        : List.of()
+                : provider;
+    }
+
+    /**
+     * Gets the name.
+     *
+     * @return the name.
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Builds a collection of window/level presets from DICOM image data.
+     *
+     * @param adapter the DICOM image adapter containing the data
+     * @param type    the type identifier to append to preset names
+     * @param wl      the window/level presentation state
+     * @return list of presets extracted from the image data
+     * @throws IllegalArgumentException if adapter or wl is null
+     */
+    public static List<PresetWindowLevel> getPresetCollection(ImageAdapter adapter, String type, WlPresentation wl) {
+        if (adapter == null || wl == null) {
+            throw new IllegalArgumentException("Image adapter and presentation must not be null");
+        }
+
+        var presetBuilder = new PresetCollectionBuilder(adapter, type, wl);
+        return presetBuilder.buildPresets();
     }
 
     /**
@@ -220,170 +337,12 @@ public class PresetWindowLevel {
     }
 
     /**
-     * Gets the integer tag attribute.
-     *
-     * @param xmler        the xmler.
-     * @param attribute    the attribute.
-     * @param defaultValue the default value.
-     * @return the integer tag attribute.
-     */
-    public static Integer getIntegerTagAttribute(XMLStreamReader xmler, String attribute, Integer defaultValue) {
-        if (attribute != null) {
-            String val = xmler.getAttributeValue(null, attribute);
-            try {
-                if (val != null) {
-                    return Integer.valueOf(val);
-                }
-            } catch (NumberFormatException e) {
-                Logger.error(false, "Image", "Cannot parse integer {} of {}", val, attribute);
-            }
-        }
-        return defaultValue;
-    }
-
-    /**
-     * Reads the preset list by modality.
-     *
-     * @param xmler   the reader positioned in the presets document
-     * @param presets the map receiving presets grouped by DICOM modality
-     * @throws XMLStreamException if the XML cannot be read
-     */
-    private static void readPresetListByModality(XMLStreamReader xmler, Map<String, List<PresetWindowLevel>> presets)
-            throws XMLStreamException {
-        int eventType = xmler.next();
-        String key;
-        if (eventType == XMLStreamConstants.START_ELEMENT) {
-            key = xmler.getName().getLocalPart();
-            if ("preset".equals(key) && xmler.getAttributeCount() >= 4) {
-                String name = xmler.getAttributeValue(null, "name");
-                try {
-                    String modality = xmler.getAttributeValue(null, "modality");
-                    double window = Double.parseDouble(xmler.getAttributeValue(null, "window"));
-                    double level = Double.parseDouble(xmler.getAttributeValue(null, "level"));
-                    String shape = xmler.getAttributeValue(null, "shape");
-                    Integer keyCode = getIntegerTagAttribute(xmler, "key", null);
-                    LutShape lutShape = LutShape.getLutShape(shape);
-                    PresetWindowLevel preset = new PresetWindowLevel(name, window, level,
-                            lutShape == null ? LutShape.LINEAR : lutShape);
-                    if (keyCode != null) {
-                        preset.setKeyCode(keyCode);
-                    }
-                    List<PresetWindowLevel> presetList = presets.computeIfAbsent(modality, k -> new ArrayList<>());
-                    presetList.add(preset);
-                } catch (Exception e) {
-                    Logger.error(false, "Image", "Preset {} cannot be read from xml file", name, e);
-                }
-            }
-        }
-    }
-
-    /**
-     * Gets the name.
-     *
-     * @return the name.
-     */
-    public String getName() {
-        return name;
-    }
-
-    /**
      * Gets the window.
      *
      * @return the window.
      */
     public double getWindow() {
         return window;
-    }
-
-    /**
-     * Gets the level.
-     *
-     * @return the level.
-     */
-    public double getLevel() {
-        return level;
-    }
-
-    /**
-     * Gets the lut shape.
-     *
-     * @return the lut shape.
-     */
-    public LutShape getLutShape() {
-        return shape;
-    }
-
-    /**
-     * Gets the key code.
-     *
-     * @return the key code.
-     */
-    public int getKeyCode() {
-        return keyCode;
-    }
-
-    /**
-     * Sets the key code.
-     *
-     * @param keyCode the key code.
-     */
-    public void setKeyCode(int keyCode) {
-        this.keyCode = keyCode;
-    }
-
-    /**
-     * Gets the min box.
-     *
-     * @return the min box.
-     */
-    public double getMinBox() {
-        return level - window / 2.0;
-    }
-
-    /**
-     * Gets the max box.
-     *
-     * @return the max box.
-     */
-    public double getMaxBox() {
-        return level + window / 2.0;
-    }
-
-    /**
-     * Determines whether auto level.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isAutoLevel() {
-        return keyCode == AUTO_LEVEL_KEY;
-    }
-
-    /**
-     * Returns the string representation.
-     *
-     * @return the string representation.
-     */
-    @Override
-    public String toString() {
-        return name;
-    }
-
-    /**
-     * Compares this instance with another object for equality.
-     *
-     * @param o the o.
-     * @return true if the condition is met; otherwise false.
-     */
-    @Override
-    public boolean equals(Object o) {
-        if (this == o)
-            return true;
-        if (o == null || getClass() != o.getClass())
-            return false;
-
-        var that = (PresetWindowLevel) o;
-        return Double.compare(that.window, window) == 0 && Double.compare(that.level, level) == 0
-                && name.equals(that.name) && shape.equals(that.shape);
     }
 
     /**
@@ -397,21 +356,12 @@ public class PresetWindowLevel {
     }
 
     /**
-     * Stable identifier of a configured preset; null for presets built from the image.
+     * Determines whether auto level.
      *
-     * @return stable configured preset identifier, or null for image-derived presets
+     * @return true if the condition is met; otherwise false.
      */
-    public String getId() {
-        return id;
-    }
-
-    /**
-     * Assigns the stable identifier used to match configured presets across images.
-     *
-     * @param id the stable configured preset identifier, or null for an image-derived preset
-     */
-    public void setId(String id) {
-        this.id = id;
+    public boolean isAutoLevel() {
+        return keyCode == AUTO_LEVEL_KEY;
     }
 
     /**
@@ -422,15 +372,6 @@ public class PresetWindowLevel {
      */
     public boolean isFallbackDefault() {
         return fallbackDefault;
-    }
-
-    /**
-     * Marks whether this preset is preferred when image-derived VOI values are absent.
-     *
-     * @param fallbackDefault whether this preset becomes the fallback when image VOI values are absent
-     */
-    public void setFallbackDefault(boolean fallbackDefault) {
-        this.fallbackDefault = fallbackDefault;
     }
 
     /**
@@ -452,6 +393,33 @@ public class PresetWindowLevel {
     }
 
     /**
+     * Marks whether this preset is preferred when image-derived VOI values are absent.
+     *
+     * @param fallbackDefault whether this preset becomes the fallback when image VOI values are absent
+     */
+    public void setFallbackDefault(boolean fallbackDefault) {
+        this.fallbackDefault = fallbackDefault;
+    }
+
+    /**
+     * Assigns the stable identifier used to match configured presets across images.
+     *
+     * @param id the stable configured preset identifier, or null for an image-derived preset
+     */
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the key code.
+     *
+     * @param keyCode the key code.
+     */
+    public void setKeyCode(int keyCode) {
+        this.keyCode = keyCode;
+    }
+
+    /**
      * Sets the configured preset provider. Passing {@code null} restores the built-in or externally configured XML
      * presets.
      *
@@ -462,31 +430,13 @@ public class PresetWindowLevel {
     }
 
     /**
-     * Returns optional application provider overriding the module XML preset configuration.
+     * Returns the string representation.
      *
-     * @return optional application provider overriding the module XML preset configuration
+     * @return the string representation.
      */
-    public static ModalityPresetProvider getModalityPresetProvider() {
-        ModalityPresetProvider provider = modalityPresetProvider.get();
-        return provider == null
-                ? (adapter, wl) -> adapter.getBitsStored() > 8 && adapter.getImageDescriptor().getModality() != null
-                        ? presetListByModality.getOrDefault(adapter.getImageDescriptor().getModality(), List.of())
-                        : List.of()
-                : provider;
-    }
-
-    /**
-     * Extracts the first component of a byte or short VOI lookup table.
-     *
-     * @param voiLUTsData the source VOI lookup table
-     * @return the underlying primitive array, or null for unsupported LUT types
-     */
-    private static Object extractLutData(LookupTableCV voiLUTsData) {
-        return switch (voiLUTsData.getDataType()) {
-            case DataBuffer.TYPE_BYTE -> voiLUTsData.getByteData(0);
-            case DataBuffer.TYPE_SHORT, DataBuffer.TYPE_USHORT -> voiLUTsData.getShortData(0);
-            default -> null;
-        };
+    @Override
+    public String toString() {
+        return name;
     }
 
     /**
@@ -526,9 +476,57 @@ public class PresetWindowLevel {
     }
 
     /**
-     * Helper class to build preset collections from DICOM data.
+     * Extracts the first component of a byte or short VOI lookup table.
      *
-     * @author Kimi Liu
+     * @param voiLUTsData the source VOI lookup table
+     * @return the underlying primitive array, or null for unsupported LUT types
+     */
+    private static Object extractLutData(LookupTableCV voiLUTsData) {
+        return switch (voiLUTsData.getDataType()) {
+            case DataBuffer.TYPE_BYTE -> voiLUTsData.getByteData(0);
+            case DataBuffer.TYPE_SHORT, DataBuffer.TYPE_USHORT -> voiLUTsData.getShortData(0);
+            default -> null;
+        };
+    }
+
+    /**
+     * Reads the preset list by modality.
+     *
+     * @param xmler   the reader positioned in the presets document
+     * @param presets the map receiving presets grouped by DICOM modality
+     * @throws XMLStreamException if the XML cannot be read
+     */
+    private static void readPresetListByModality(XMLStreamReader xmler, Map<String, List<PresetWindowLevel>> presets)
+            throws XMLStreamException {
+        int eventType = xmler.next();
+        String key;
+        if (eventType == XMLStreamConstants.START_ELEMENT) {
+            key = xmler.getName().getLocalPart();
+            if ("preset".equals(key) && xmler.getAttributeCount() >= 4) {
+                String name = xmler.getAttributeValue(null, "name");
+                try {
+                    String modality = xmler.getAttributeValue(null, "modality");
+                    double window = Double.parseDouble(xmler.getAttributeValue(null, "window"));
+                    double level = Double.parseDouble(xmler.getAttributeValue(null, "level"));
+                    String shape = xmler.getAttributeValue(null, "shape");
+                    Integer keyCode = getIntegerTagAttribute(xmler, "key", null);
+                    LutShape lutShape = LutShape.getLutShape(shape);
+                    PresetWindowLevel preset = new PresetWindowLevel(name, window, level,
+                            lutShape == null ? LutShape.LINEAR : lutShape);
+                    if (keyCode != null) {
+                        preset.setKeyCode(keyCode);
+                    }
+                    List<PresetWindowLevel> presetList = presets.computeIfAbsent(modality, k -> new ArrayList<>());
+                    presetList.add(preset);
+                } catch (Exception e) {
+                    Logger.error(false, "Image", "Preset {} cannot be read from xml file", name, e);
+                }
+            }
+        }
+    }
+
+    /**
+     * Collects window, level, and LUT-shape presets from DICOM data.
      */
     private static class PresetCollectionBuilder {
 
@@ -536,18 +534,22 @@ public class PresetWindowLevel {
          * Image and frame metadata used to derive rendering values.
          */
         private final ImageAdapter adapter;
+
         /**
          * Source label appended to image and presentation-state preset names.
          */
         private final String dicomKeyWord;
+
         /**
          * Presentation-state and pixel-padding settings used to calculate dynamic ranges.
          */
         private final WlPresentation wl;
+
         /**
          * Ordered presets accumulated for the current image and frame.
          */
         private final List<PresetWindowLevel> presetList;
+
         /**
          * Image VOI module for the selected frame.
          */
@@ -592,40 +594,47 @@ public class PresetWindowLevel {
         }
 
         /**
-         * Adds presentation-state windows before image windows, retaining each source LUT function.
-         * <p>
-         * The presentation state windows come first, each source with its own explanations and VOI LUT Function (PS3.3
-         * C.11.2 for the image, C.11.8 for the presentation state).
+         * Adds a full-range preset using LINEAR_EXACT for the default linear function.
+         *
+         * @return the newly added automatic preset
          */
-        private void buildPresetsFromWindowLevel() {
-            int presetCounter = 1;
-            VoiLutModule prVoi = effectiveVoi();
-            if (prVoi != vLut) {
-                presetCounter = addWindowPresets(prVoi, presetCounter);
+        private PresetWindowLevel addAutoLevelPreset() {
+            // The window covers exactly the range of the image: LINEAR_EXACT (PS3.3 C.11.2.1.3.2) maps
+            // [c - w / 2, c + w / 2], where LINEAR would end one unit short and turn a range of a
+            // single value into a threshold.
+            LutShape shape = getLutShape(effectiveVoi());
+            if (shape.getFunctionType() == Function.LINEAR) {
+                shape = LutShape.LINEAR_EXACT;
             }
-            addWindowPresets(vLut, presetCounter);
+            var autoLevel = new PresetWindowLevel("Auto Level [Image]", adapter.getFullDynamicWidth(wl),
+                    adapter.getFullDynamicCenter(wl), shape);
+            autoLevel.setKeyCode(AUTO_LEVEL_KEY);
+            presetList.add(autoLevel);
+            return autoLevel;
         }
 
         /**
-         * Selects the applicable presentation-state VOI or the image VOI fallback.
+         * Adds configured modality presets and promotes a fallback only when the image has no default VOI.
          *
-         * @return the effective VOI module
+         * @param carriedByImage whether image or presentation-state values already supply the default VOI
          */
-        private VoiLutModule effectiveVoi() {
-            return prVoi().orElse(vLut);
-        }
-
-        /**
-         * Finds the presentation-state VOI item referencing the selected image and frame.
-         *
-         * @return the applicable presentation-state VOI, if any
-         */
-        private Optional<VoiLutModule> prVoi() {
-            if (wl.getPresentationState() instanceof PresentationLutObject pr) {
-                ImageDescriptor desc = adapter.getImageDescriptor();
-                return pr.getVoiLUT(desc.getSopInstanceUID(), adapter.getFrameIndex() + 1);
+        private void addModalityPresets(boolean carriedByImage) {
+            List<PresetWindowLevel> modPresets;
+            try {
+                modPresets = getModalityPresetProvider().getPresets(adapter, wl);
+            } catch (RuntimeException e) {
+                Logger.error("Cannot get the configured presets", e);
+                return;
             }
-            return Optional.empty();
+            if (modPresets == null) {
+                return;
+            }
+            PresetWindowLevel fallback = carriedByImage ? null
+                    : modPresets.stream().filter(PresetWindowLevel::isFallbackDefault).findFirst().orElse(null);
+            if (fallback != null) {
+                presetList.add(0, fallback);
+            }
+            modPresets.stream().filter(p -> p != fallback).forEach(presetList::add);
         }
 
         /**
@@ -679,71 +688,27 @@ public class PresetWindowLevel {
         }
 
         /**
-         * Adds a full-range preset using LINEAR_EXACT for the default linear function.
-         *
-         * @return the newly added automatic preset
+         * Adds presentation-state windows before image windows, retaining each source LUT function.
+         * <p>
+         * The presentation state windows come first, each source with its own explanations and VOI LUT Function (PS3.3
+         * C.11.2 for the image, C.11.8 for the presentation state).
          */
-        private PresetWindowLevel addAutoLevelPreset() {
-            // The window covers exactly the range of the image: LINEAR_EXACT (PS3.3 C.11.2.1.3.2) maps
-            // [c - w / 2, c + w / 2], where LINEAR would end one unit short and turn a range of a
-            // single value into a threshold.
-            LutShape shape = getLutShape(effectiveVoi());
-            if (shape.getFunctionType() == Function.LINEAR) {
-                shape = LutShape.LINEAR_EXACT;
+        private void buildPresetsFromWindowLevel() {
+            int presetCounter = 1;
+            VoiLutModule prVoi = effectiveVoi();
+            if (prVoi != vLut) {
+                presetCounter = addWindowPresets(prVoi, presetCounter);
             }
-            var autoLevel = new PresetWindowLevel("Auto Level [Image]", adapter.getFullDynamicWidth(wl),
-                    adapter.getFullDynamicCenter(wl), shape);
-            autoLevel.setKeyCode(AUTO_LEVEL_KEY);
-            presetList.add(autoLevel);
-            return autoLevel;
+            addWindowPresets(vLut, presetCounter);
         }
 
         /**
-         * Adds configured modality presets and promotes a fallback only when the image has no default VOI.
+         * Selects the applicable presentation-state VOI or the image VOI fallback.
          *
-         * @param carriedByImage whether image or presentation-state values already supply the default VOI
+         * @return the effective VOI module
          */
-        private void addModalityPresets(boolean carriedByImage) {
-            List<PresetWindowLevel> modPresets;
-            try {
-                modPresets = getModalityPresetProvider().getPresets(adapter, wl);
-            } catch (RuntimeException e) {
-                Logger.error("Cannot get the configured presets", e);
-                return;
-            }
-            if (modPresets == null) {
-                return;
-            }
-            PresetWindowLevel fallback = carriedByImage ? null
-                    : modPresets.stream().filter(PresetWindowLevel::isFallbackDefault).findFirst().orElse(null);
-            if (fallback != null) {
-                presetList.add(0, fallback);
-            }
-            modPresets.stream().filter(p -> p != fallback).forEach(presetList::add);
-        }
-
-        /**
-         * Collects presentation-state lookup tables before image lookup tables.
-         *
-         * @return the ordered VOI lookup tables
-         */
-        private List<LookupTableCV> getVoiLutData() {
-            var luts = new ArrayList<LookupTableCV>();
-            prVoi().ifPresent(voiLutModule -> luts.addAll(voiLutModule.getLut()));
-            luts.addAll(vLut.getLut());
-            return luts;
-        }
-
-        /**
-         * Collects explanations in the same order as the presentation-state and image lookup tables.
-         *
-         * @return the ordered lookup-table explanations
-         */
-        private List<String> getVoiLUTExplanation() {
-            var explanations = new ArrayList<String>();
-            prVoi().ifPresent(voiLutModule -> explanations.addAll(voiLutModule.getLutExplanation()));
-            explanations.addAll(vLut.getLutExplanation());
-            return explanations;
+        private VoiLutModule effectiveVoi() {
+            return prVoi().orElse(vLut);
         }
 
         /**
@@ -783,6 +748,43 @@ public class PresetWindowLevel {
                 }
             }
             return defaultExplanation;
+        }
+
+        /**
+         * Collects presentation-state lookup tables before image lookup tables.
+         *
+         * @return the ordered VOI lookup tables
+         */
+        private List<LookupTableCV> getVoiLutData() {
+            var luts = new ArrayList<LookupTableCV>();
+            prVoi().ifPresent(voiLutModule -> luts.addAll(voiLutModule.getLut()));
+            luts.addAll(vLut.getLut());
+            return luts;
+        }
+
+        /**
+         * Collects explanations in the same order as the presentation-state and image lookup tables.
+         *
+         * @return the ordered lookup-table explanations
+         */
+        private List<String> getVoiLUTExplanation() {
+            var explanations = new ArrayList<String>();
+            prVoi().ifPresent(voiLutModule -> explanations.addAll(voiLutModule.getLutExplanation()));
+            explanations.addAll(vLut.getLutExplanation());
+            return explanations;
+        }
+
+        /**
+         * Finds the presentation-state VOI item referencing the selected image and frame.
+         *
+         * @return the applicable presentation-state VOI, if any
+         */
+        private Optional<VoiLutModule> prVoi() {
+            if (wl.getPresentationState() instanceof PresentationLutObject pr) {
+                ImageDescriptor desc = adapter.getImageDescriptor();
+                return pr.getVoiLUT(desc.getSopInstanceUID(), adapter.getFrameIndex() + 1);
+            }
+            return Optional.empty();
         }
 
         /**

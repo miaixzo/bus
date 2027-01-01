@@ -45,33 +45,13 @@ final class CurrentProcessStub extends AbstractOSProcess {
     }
 
     /**
-     * Returns the process name.
+     * Returns the affinity mask.
      *
-     * @return an empty process name
+     * @return zero
      */
     @Override
-    public String getName() {
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Returns the process path.
-     *
-     * @return an empty process path
-     */
-    @Override
-    public String getPath() {
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Returns the command line.
-     *
-     * @return an empty command line
-     */
-    @Override
-    public String getCommandLine() {
-        return Normal.EMPTY;
+    public long getAffinityMask() {
+        return 0L;
     }
 
     /**
@@ -85,163 +65,13 @@ final class CurrentProcessStub extends AbstractOSProcess {
     }
 
     /**
-     * Returns the environment variables.
-     *
-     * @return an empty environment map
-     */
-    @Override
-    public Map<String, String> getEnvironmentVariables() {
-        return Collections.emptyMap();
-    }
-
-    /**
-     * Returns the current working directory.
-     *
-     * @return an empty current working directory
-     */
-    @Override
-    public String getCurrentWorkingDirectory() {
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Returns the user name.
-     *
-     * @return unknown user
-     */
-    @Override
-    public String getUser() {
-        return Normal.UNKNOWN;
-    }
-
-    /**
-     * Returns the user ID.
-     *
-     * @return unknown user ID
-     */
-    @Override
-    public String getUserID() {
-        return Normal.UNKNOWN;
-    }
-
-    /**
-     * Returns the group name.
-     *
-     * @return unknown group
-     */
-    @Override
-    public String getGroup() {
-        return Normal.UNKNOWN;
-    }
-
-    /**
-     * Returns the group ID.
-     *
-     * @return unknown group ID
-     */
-    @Override
-    public String getGroupID() {
-        return Normal.UNKNOWN;
-    }
-
-    /**
-     * Returns the process state.
-     *
-     * @return the running state
-     */
-    @Override
-    public State getState() {
-        return State.RUNNING;
-    }
-
-    /**
-     * Returns the parent process ID.
+     * Returns the bitness.
      *
      * @return zero
      */
     @Override
-    public int getParentProcessID() {
+    public int getBitness() {
         return 0;
-    }
-
-    /**
-     * Returns the thread count.
-     *
-     * @return zero
-     */
-    @Override
-    public int getThreadCount() {
-        return 0;
-    }
-
-    /**
-     * Returns the priority.
-     *
-     * @return zero
-     */
-    @Override
-    public int getPriority() {
-        return 0;
-    }
-
-    /**
-     * Returns the virtual size.
-     *
-     * @return zero
-     */
-    @Override
-    public long getVirtualSize() {
-        return 0L;
-    }
-
-    /**
-     * Returns the resident memory.
-     *
-     * @return zero
-     */
-    @Override
-    public long getResidentMemory() {
-        return 0L;
-    }
-
-    /**
-     * Returns the kernel time.
-     *
-     * @return zero
-     */
-    @Override
-    public long getKernelTime() {
-        return 0L;
-    }
-
-    /**
-     * Returns the user time.
-     *
-     * @return zero
-     */
-    @Override
-    public long getUserTime() {
-        return 0L;
-    }
-
-    /**
-     * Returns the up time.
-     *
-     * @return zero
-     */
-    @Override
-    public long getUpTime() {
-        return 0L;
-    }
-
-    /**
-     * Returns the start time.
-     *
-     * @return zero
-     */
-    @Override
-    public long getStartTime() {
-        return 0L;
     }
 
     /**
@@ -265,12 +95,132 @@ final class CurrentProcessStub extends AbstractOSProcess {
     }
 
     /**
+     * Returns the command line.
+     *
+     * @return an empty command line
+     */
+    @Override
+    public String getCommandLine() {
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Returns the current working directory.
+     *
+     * @return an empty current working directory
+     */
+    @Override
+    public String getCurrentWorkingDirectory() {
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Returns the environment variables.
+     *
+     * @return an empty environment map
+     */
+    @Override
+    public Map<String, String> getEnvironmentVariables() {
+        return Collections.emptyMap();
+    }
+
+    /**
+     * Returns the group name.
+     *
+     * @return unknown group
+     */
+    @Override
+    public String getGroup() {
+        return Normal.UNKNOWN;
+    }
+
+    /**
+     * Returns the group ID.
+     *
+     * @return unknown group ID
+     */
+    @Override
+    public String getGroupID() {
+        return Normal.UNKNOWN;
+    }
+
+    /**
+     * Returns the hard open file limit.
+     *
+     * @return {@code -1}
+     */
+    @Override
+    public long getHardOpenFileLimit() {
+        return -1L;
+    }
+
+    /**
+     * Returns the kernel time.
+     *
+     * @return zero
+     */
+    @Override
+    public long getKernelTime() {
+        return 0L;
+    }
+
+    /**
+     * Returns the process name.
+     *
+     * @return an empty process name
+     */
+    @Override
+    public String getName() {
+        return Normal.EMPTY;
+    }
+
+    /**
      * Returns open files.
      *
      * @return zero
      */
     @Override
     public long getOpenFiles() {
+        return 0L;
+    }
+
+    /**
+     * Returns the parent process ID.
+     *
+     * @return zero
+     */
+    @Override
+    public int getParentProcessID() {
+        return 0;
+    }
+
+    /**
+     * Returns the process path.
+     *
+     * @return an empty process path
+     */
+    @Override
+    public String getPath() {
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Returns the priority.
+     *
+     * @return zero
+     */
+    @Override
+    public int getPriority() {
+        return 0;
+    }
+
+    /**
+     * Returns the resident memory.
+     *
+     * @return zero
+     */
+    @Override
+    public long getResidentMemory() {
         return 0L;
     }
 
@@ -285,32 +235,92 @@ final class CurrentProcessStub extends AbstractOSProcess {
     }
 
     /**
-     * Returns the hard open file limit.
-     *
-     * @return {@code -1}
-     */
-    @Override
-    public long getHardOpenFileLimit() {
-        return -1L;
-    }
-
-    /**
-     * Returns the bitness.
+     * Returns the start time.
      *
      * @return zero
      */
     @Override
-    public int getBitness() {
+    public long getStartTime() {
+        return 0L;
+    }
+
+    /**
+     * Returns the process state.
+     *
+     * @return the running state
+     */
+    @Override
+    public State getState() {
+        return State.RUNNING;
+    }
+
+    /**
+     * Returns the thread count.
+     *
+     * @return zero
+     */
+    @Override
+    public int getThreadCount() {
         return 0;
     }
 
     /**
-     * Returns the affinity mask.
+     * Returns the thread details.
+     *
+     * @return an empty thread list
+     */
+    @Override
+    public List<OSThread> getThreadDetails() {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Returns the up time.
      *
      * @return zero
      */
     @Override
-    public long getAffinityMask() {
+    public long getUpTime() {
+        return 0L;
+    }
+
+    /**
+     * Returns the user name.
+     *
+     * @return unknown user
+     */
+    @Override
+    public String getUser() {
+        return Normal.UNKNOWN;
+    }
+
+    /**
+     * Returns the user ID.
+     *
+     * @return unknown user ID
+     */
+    @Override
+    public String getUserID() {
+        return Normal.UNKNOWN;
+    }
+
+    /**
+     * Returns the user time.
+     *
+     * @return zero
+     */
+    @Override
+    public long getUserTime() {
+        return 0L;
+    }
+
+    /**
+     * Returns the virtual size.
+     *
+     * @return zero
+     */
+    @Override
+    public long getVirtualSize() {
         return 0L;
     }
 
@@ -322,16 +332,6 @@ final class CurrentProcessStub extends AbstractOSProcess {
     @Override
     public boolean updateAttributes() {
         return false;
-    }
-
-    /**
-     * Returns the thread details.
-     *
-     * @return an empty thread list
-     */
-    @Override
-    public List<OSThread> getThreadDetails() {
-        return Collections.emptyList();
     }
 
 }

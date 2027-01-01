@@ -63,6 +63,7 @@ import org.miaixz.bus.mapper.Order;
  *
  * // Check sort properties
  * boolean sorted = sort.isSorted(); // true
+ *
  * boolean unsorted = Sort.unsorted().isSorted(); // false
  * }</pre>
  *
@@ -96,6 +97,76 @@ public class Sort implements Serializable, Iterable<Order> {
      */
     private Sort(List<Order> orders) {
         this.orders = Collections.unmodifiableList(orders);
+    }
+
+    /**
+     * Compares this sort definition with another object.
+     *
+     * @param obj the object to compare with this instance
+     * @return {@code true} when both objects are equal
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (!(obj instanceof Sort))
+            return false;
+
+        Sort sort = (Sort) obj;
+
+        return orders.equals(sort.orders);
+    }
+
+    /**
+     * Returns the hash code for this sort definition.
+     *
+     * @return the hash code value
+     */
+    @Override
+    public int hashCode() {
+        return orders.hashCode();
+    }
+
+    /**
+     * Returns an iterator over the sort orders.
+     *
+     * @return an iterator over the sort orders
+     */
+    @Override
+    public Iterator<Order> iterator() {
+        return orders.iterator();
+    }
+
+    /**
+     * Returns a readable representation of this sort definition.
+     *
+     * @return the string representation
+     */
+    @Override
+    public String toString() {
+        return orders.isEmpty() ? "UNSORTED" : orders.toString();
+    }
+
+    /**
+     * Creates a new Sort by combining this Sort with the specified Sort.
+     * <p>
+     * Returns a new instance containing orders from both this instance and the provided argument.
+     * </p>
+     *
+     * @param sort the Sort to combine with
+     * @return a new Sort with combined orders
+     */
+    public Sort and(Sort sort) {
+        if (sort == null || !sort.isSorted()) {
+            return this;
+        }
+        if (!this.isSorted()) {
+            return sort;
+        }
+
+        List<Order> combined = new ArrayList<>(this.orders);
+        combined.addAll(sort.orders);
+        return new Sort(combined);
     }
 
     /**
@@ -136,15 +207,6 @@ public class Sort implements Serializable, Iterable<Order> {
     }
 
     /**
-     * Creates an unsorted Sort instance.
-     *
-     * @return an unsorted Sort instance
-     */
-    public static Sort unsorted() {
-        return new Sort();
-    }
-
-    /**
      * Checks if this sort is sorted (has at least one order).
      *
      * @return true if sorted, false otherwise
@@ -154,79 +216,16 @@ public class Sort implements Serializable, Iterable<Order> {
     }
 
     /**
-     * Creates a new Sort by combining this Sort with the specified Sort.
-     * <p>
-     * Returns a new instance containing orders from both this instance and the provided argument.
-     * </p>
+     * Creates an unsorted Sort instance.
      *
-     * @param sort the Sort to combine with
-     * @return a new Sort with combined orders
+     * @return an unsorted Sort instance
      */
-    public Sort and(Sort sort) {
-        if (sort == null || !sort.isSorted()) {
-            return this;
-        }
-        if (!this.isSorted()) {
-            return sort;
-        }
-
-        List<Order> combined = new ArrayList<>(this.orders);
-        combined.addAll(sort.orders);
-        return new Sort(combined);
-    }
-
-    /**
-     * Returns an iterator over the sort orders.
-     *
-     * @return an iterator over the sort orders
-     */
-    @Override
-    public Iterator<Order> iterator() {
-        return orders.iterator();
-    }
-
-    /**
-     * Compares this sort definition with another object.
-     *
-     * @param obj the object to compare with this instance
-     * @return {@code true} when both objects are equal
-     */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (!(obj instanceof Sort))
-            return false;
-
-        Sort sort = (Sort) obj;
-
-        return orders.equals(sort.orders);
-    }
-
-    /**
-     * Returns the hash code for this sort definition.
-     *
-     * @return the hash code value
-     */
-    @Override
-    public int hashCode() {
-        return orders.hashCode();
-    }
-
-    /**
-     * Returns a readable representation of this sort definition.
-     *
-     * @return the string representation
-     */
-    @Override
-    public String toString() {
-        return orders.isEmpty() ? "UNSORTED" : orders.toString();
+    public static Sort unsorted() {
+        return new Sort();
     }
 
     /**
      * Builder for creating Sort instances with a fluent API.
-     *
-     * @author Kimi Liu
      */
     public static class SortBuilder {
 

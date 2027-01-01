@@ -79,27 +79,128 @@ public class ImageBanner {
     }
 
     /**
-     * Calculates the luminance of a color.
+     * Generates an ASCII art banner from the image.
      *
-     * @param color   The color to calculate luminance for.
-     * @param inverse If {@code true}, calculates inverse luminance.
-     * @return The luminance value (0-100).
+     * @param maxWidth    The maximum width of the generated banner.
+     * @param aspectRatio The aspect ratio to use for resizing the image.
+     * @param invert      If {@code true}, inverts the colors for the ASCII conversion.
+     * @param cie94       If {@code true}, uses CIE94 color distance for color matching; otherwise, uses Euclidean
+     *                    distance.
+     * @return The ASCII art representation of the image, or an empty string if an error occurs.
      */
-    private static int getLuminance(Color color, boolean inverse) {
-        double red = color.getRed();
-        double green = color.getGreen();
-        double blue = color.getBlue();
+    public String printBanner(Integer maxWidth, Double aspectRatio, boolean invert, boolean cie94) {
+        if (this.image == null || !this.image.isFile() || maxWidth == null || maxWidth <= 0 || aspectRatio == null
+                || !Double.isFinite(aspectRatio) || aspectRatio <= 0) {
+            return Normal.EMPTY;
+        }
+        try {
+            BufferedImage sourceImage = ImageIO.read(this.image);
+            if (sourceImage == null) {
+                return Normal.EMPTY;
+            }
+            BufferedImage resizedImage = resizeImage(sourceImage, maxWidth, aspectRatio);
+            return imageToBanner(resizedImage, invert, cie94);
+        } catch (Exception ex) {
+            Logger.warn(
+                    false,
+                    "Starter",
+                    "Image banner not printable: imagePresent={}, exception={}",
+                    this.image != null,
+                    ex.getClass().getSimpleName());
+            return Normal.EMPTY;
+        }
+    }
 
-        double luminance;
+    /**
+     * Gets the formatted ANSI string for a given color.
+     *
+     * @param color The color to format.
+     * @param dark  If {@code true}, uses a dark background.
+     * @param cie94 If {@code true}, uses CIE94 color distance for matching.
+     * @return The ANSI formatted string with the closest color and ASCII character.
+     */
+    protected String getFormatString(Color color, boolean dark, boolean cie94) {
+        String matchedColorName = null;
+        Double minColorDistance = null;
 
-        if (inverse) {
-            luminance = (RED_WEIGHT * (255.0d - red)) + (GREEN_WEIGHT * (255.0d - green))
-                    + (BLUE_WEIGHT * (255.0d - blue));
-        } else {
-            luminance = (RED_WEIGHT * red) + (GREEN_WEIGHT * green) + (BLUE_WEIGHT * blue);
+        for (Entry<String, Color> colorOption : this.colors.entrySet()) {
+            double distance;
+            if (cie94) {
+                distance = getColorDistanceCIE94(color, colorOption.getValue());
+            } else {
+                distance = getColorDistance(color, colorOption.getValue());
+            }
+
+            if (null == minColorDistance || distance < minColorDistance) {
+                minColorDistance = distance;
+                matchedColorName = colorOption.getKey();
+            }
         }
 
-        return (int) Math.ceil((luminance / 255.0d) * 100);
+        return "${Ansi.Color." + matchedColorName + Symbol.BRACE_RIGHT + getAsciiCharacter(color, dark);
+    }
+
+    /**
+     * Converts a {@link Color} to its CIE L*a*b* values.
+     *
+     * @param color The color to convert.
+     * @return An array of float representing L*a*b* values.
+     */
+    static float[] toLab(Color color) {
+        float[] xyz = color.getColorComponents(ColorSpace.getInstance(ColorSpace.CS_CIEXYZ), null);
+
+        return xyzToLab(xyz);
+    }
+
+    /**
+     * Converts CIE XYZ values to CIE L*a*b* values.
+     *
+     * @param colorvalue An array of float representing XYZ values.
+     * @return An array of float representing L*a*b* values.
+     */
+    static float[] xyzToLab(float[] colorvalue) {
+        double l = f(colorvalue[1]);
+        double L = 116.0 * l - 16.0;
+        double a = 500.0 * (f(colorvalue[0]) - l);
+        double b = 200.0 * (l - f(colorvalue[2]));
+        return new float[] { (float) L, (float) a, (float) b };
+    }
+
+    /**
+     * Initializes the map of ANSI color names to their RGB color values.
+     */
+    private void colorsInit() {
+        this.colors.put("BLACK", new Color(0, 0, 0));
+        this.colors.put("RED", new Color(170, 0, 0));
+        this.colors.put("GREEN", new Color(0, 170, 0));
+        this.colors.put("YELLOW", new Color(170, 85, 0));
+        this.colors.put("BLUE", new Color(0, 0, 170));
+        this.colors.put("MAGENTA", new Color(170, 0, 170));
+        this.colors.put("CYAN", new Color(0, 170, 170));
+        this.colors.put("WHITE", new Color(170, 170, 170));
+
+        this.colors.put("BRIGHT_BLACK", new Color(85, 85, 85));
+        this.colors.put("BRIGHT_RED", new Color(255, 85, 85));
+        this.colors.put("BRIGHT_GREEN", new Color(85, 255, 85));
+        this.colors.put("BRIGHT_YELLOW", new Color(255, 255, 85));
+        this.colors.put("BRIGHT_BLUE", new Color(85, 85, 255));
+        this.colors.put("BRIGHT_MAGENTA", new Color(255, 85, 255));
+        this.colors.put("BRIGHT_CYAN", new Color(85, 255, 255));
+        this.colors.put("BRIGHT_WHITE", new Color(255, 255, 255));
+    }
+
+    /**
+     * Applies the piecewise CIE transfer function used while converting XYZ coordinates to L*a*b*.
+     *
+     * @param t normalized XYZ coordinate
+     * @return cube-root or linearized coordinate required by the CIE conversion
+     */
+    private static double f(double t) {
+        if (t > 216.0 / 24389.0) {
+            return Math.cbrt(t);
+        } else {
+            return (1.0 / 3.0) * Math.pow(29.0 / 6.0, 2) * t + (4.0 / 29.0);
+        }
     }
 
     /**
@@ -149,35 +250,6 @@ public class ImageBanner {
     }
 
     /**
-     * Resizes a {@link BufferedImage} to fit within a maximum width while maintaining aspect ratio.
-     *
-     * @param sourceImage The image to resize.
-     * @param maxWidth    The maximum width for the resized image.
-     * @param aspectRatio The aspect ratio to apply during resizing.
-     * @return The resized {@link BufferedImage}.
-     */
-    private static BufferedImage resizeImage(BufferedImage sourceImage, int maxWidth, double aspectRatio) {
-        int width;
-        double resizeRatio;
-        if (sourceImage.getWidth() > maxWidth) {
-            resizeRatio = (double) maxWidth / (double) sourceImage.getWidth();
-            width = maxWidth;
-        } else {
-            resizeRatio = 1.0d;
-            width = sourceImage.getWidth();
-        }
-
-        int height = (int) (Math.ceil(resizeRatio * aspectRatio * (double) sourceImage.getHeight()));
-        Image image = sourceImage.getScaledInstance(width, height, Image.SCALE_DEFAULT);
-
-        BufferedImage resizedImage = new BufferedImage(image.getWidth(null), image.getHeight(null),
-                BufferedImage.TYPE_INT_RGB);
-
-        resizedImage.getGraphics().drawImage(image, 0, 0, null);
-        return resizedImage;
-    }
-
-    /**
      * Calculates the CIE94 color distance between two colors.
      *
      * @param color1 The first color.
@@ -220,99 +292,27 @@ public class ImageBanner {
     }
 
     /**
-     * Converts a {@link Color} to its CIE L*a*b* values.
+     * Calculates the luminance of a color.
      *
-     * @param color The color to convert.
-     * @return An array of float representing L*a*b* values.
+     * @param color   The color to calculate luminance for.
+     * @param inverse If {@code true}, calculates inverse luminance.
+     * @return The luminance value (0-100).
      */
-    static float[] toLab(Color color) {
-        float[] xyz = color.getColorComponents(ColorSpace.getInstance(ColorSpace.CS_CIEXYZ), null);
+    private static int getLuminance(Color color, boolean inverse) {
+        double red = color.getRed();
+        double green = color.getGreen();
+        double blue = color.getBlue();
 
-        return xyzToLab(xyz);
-    }
+        double luminance;
 
-    /**
-     * Converts CIE XYZ values to CIE L*a*b* values.
-     *
-     * @param colorvalue An array of float representing XYZ values.
-     * @return An array of float representing L*a*b* values.
-     */
-    static float[] xyzToLab(float[] colorvalue) {
-        double l = f(colorvalue[1]);
-        double L = 116.0 * l - 16.0;
-        double a = 500.0 * (f(colorvalue[0]) - l);
-        double b = 200.0 * (l - f(colorvalue[2]));
-        return new float[] { (float) L, (float) a, (float) b };
-    }
-
-    /**
-     * Applies the piecewise CIE transfer function used while converting XYZ coordinates to L*a*b*.
-     *
-     * @param t normalized XYZ coordinate
-     * @return cube-root or linearized coordinate required by the CIE conversion
-     */
-    private static double f(double t) {
-        if (t > 216.0 / 24389.0) {
-            return Math.cbrt(t);
+        if (inverse) {
+            luminance = (RED_WEIGHT * (255.0d - red)) + (GREEN_WEIGHT * (255.0d - green))
+                    + (BLUE_WEIGHT * (255.0d - blue));
         } else {
-            return (1.0 / 3.0) * Math.pow(29.0 / 6.0, 2) * t + (4.0 / 29.0);
+            luminance = (RED_WEIGHT * red) + (GREEN_WEIGHT * green) + (BLUE_WEIGHT * blue);
         }
-    }
 
-    /**
-     * Initializes the map of ANSI color names to their RGB color values.
-     */
-    private void colorsInit() {
-        this.colors.put("BLACK", new Color(0, 0, 0));
-        this.colors.put("RED", new Color(170, 0, 0));
-        this.colors.put("GREEN", new Color(0, 170, 0));
-        this.colors.put("YELLOW", new Color(170, 85, 0));
-        this.colors.put("BLUE", new Color(0, 0, 170));
-        this.colors.put("MAGENTA", new Color(170, 0, 170));
-        this.colors.put("CYAN", new Color(0, 170, 170));
-        this.colors.put("WHITE", new Color(170, 170, 170));
-
-        this.colors.put("BRIGHT_BLACK", new Color(85, 85, 85));
-        this.colors.put("BRIGHT_RED", new Color(255, 85, 85));
-        this.colors.put("BRIGHT_GREEN", new Color(85, 255, 85));
-        this.colors.put("BRIGHT_YELLOW", new Color(255, 255, 85));
-        this.colors.put("BRIGHT_BLUE", new Color(85, 85, 255));
-        this.colors.put("BRIGHT_MAGENTA", new Color(255, 85, 255));
-        this.colors.put("BRIGHT_CYAN", new Color(85, 255, 255));
-        this.colors.put("BRIGHT_WHITE", new Color(255, 255, 255));
-    }
-
-    /**
-     * Generates an ASCII art banner from the image.
-     *
-     * @param maxWidth    The maximum width of the generated banner.
-     * @param aspectRatio The aspect ratio to use for resizing the image.
-     * @param invert      If {@code true}, inverts the colors for the ASCII conversion.
-     * @param cie94       If {@code true}, uses CIE94 color distance for color matching; otherwise, uses Euclidean
-     *                    distance.
-     * @return The ASCII art representation of the image, or an empty string if an error occurs.
-     */
-    public String printBanner(Integer maxWidth, Double aspectRatio, boolean invert, boolean cie94) {
-        if (this.image == null || !this.image.isFile() || maxWidth == null || maxWidth <= 0 || aspectRatio == null
-                || !Double.isFinite(aspectRatio) || aspectRatio <= 0) {
-            return Normal.EMPTY;
-        }
-        try {
-            BufferedImage sourceImage = ImageIO.read(this.image);
-            if (sourceImage == null) {
-                return Normal.EMPTY;
-            }
-            BufferedImage resizedImage = resizeImage(sourceImage, maxWidth, aspectRatio);
-            return imageToBanner(resizedImage, invert, cie94);
-        } catch (Exception ex) {
-            Logger.warn(
-                    false,
-                    "Starter",
-                    "Image banner not printable: imagePresent={}, exception={}",
-                    this.image != null,
-                    ex.getClass().getSimpleName());
-            return Normal.EMPTY;
-        }
+        return (int) Math.ceil((luminance / 255.0d) * 100);
     }
 
     /**
@@ -346,32 +346,32 @@ public class ImageBanner {
     }
 
     /**
-     * Gets the formatted ANSI string for a given color.
+     * Resizes a {@link BufferedImage} to fit within a maximum width while maintaining aspect ratio.
      *
-     * @param color The color to format.
-     * @param dark  If {@code true}, uses a dark background.
-     * @param cie94 If {@code true}, uses CIE94 color distance for matching.
-     * @return The ANSI formatted string with the closest color and ASCII character.
+     * @param sourceImage The image to resize.
+     * @param maxWidth    The maximum width for the resized image.
+     * @param aspectRatio The aspect ratio to apply during resizing.
+     * @return The resized {@link BufferedImage}.
      */
-    protected String getFormatString(Color color, boolean dark, boolean cie94) {
-        String matchedColorName = null;
-        Double minColorDistance = null;
-
-        for (Entry<String, Color> colorOption : this.colors.entrySet()) {
-            double distance;
-            if (cie94) {
-                distance = getColorDistanceCIE94(color, colorOption.getValue());
-            } else {
-                distance = getColorDistance(color, colorOption.getValue());
-            }
-
-            if (null == minColorDistance || distance < minColorDistance) {
-                minColorDistance = distance;
-                matchedColorName = colorOption.getKey();
-            }
+    private static BufferedImage resizeImage(BufferedImage sourceImage, int maxWidth, double aspectRatio) {
+        int width;
+        double resizeRatio;
+        if (sourceImage.getWidth() > maxWidth) {
+            resizeRatio = (double) maxWidth / (double) sourceImage.getWidth();
+            width = maxWidth;
+        } else {
+            resizeRatio = 1.0d;
+            width = sourceImage.getWidth();
         }
 
-        return "${Ansi.Color." + matchedColorName + Symbol.BRACE_RIGHT + getAsciiCharacter(color, dark);
+        int height = (int) (Math.ceil(resizeRatio * aspectRatio * (double) sourceImage.getHeight()));
+        Image image = sourceImage.getScaledInstance(width, height, Image.SCALE_DEFAULT);
+
+        BufferedImage resizedImage = new BufferedImage(image.getWidth(null), image.getHeight(null),
+                BufferedImage.TYPE_INT_RGB);
+
+        resizedImage.getGraphics().drawImage(image, 0, 0, null);
+        return resizedImage;
     }
 
 }

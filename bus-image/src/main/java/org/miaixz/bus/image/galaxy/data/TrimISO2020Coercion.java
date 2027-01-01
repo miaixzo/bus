@@ -23,7 +23,7 @@ import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.logger.Logger;
 
 /**
- * Represents the TrimISO2020Coercion type.
+ * Removes unnecessary ISO 2022 character-set declarations and delegates to an optional next coercion.
  *
  * @author Kimi Liu
  */
@@ -44,17 +44,6 @@ public class TrimISO2020Coercion implements AttributesCoercion {
     }
 
     /**
-     * Executes the remap uid operation.
-     *
-     * @param uid the uid.
-     * @return the operation result.
-     */
-    @Override
-    public String remapUID(String uid) {
-        return next != null ? next.remapUID(uid) : uid;
-    }
-
-    /**
      * Executes the coerce operation.
      *
      * @param attrs    the attrs.
@@ -72,6 +61,17 @@ public class TrimISO2020Coercion implements AttributesCoercion {
         }
         if (next != null)
             next.coerce(attrs, modified);
+    }
+
+    /**
+     * Executes the remap uid operation.
+     *
+     * @param uid the uid.
+     * @return the operation result.
+     */
+    @Override
+    public String remapUID(String uid) {
+        return next != null ? next.remapUID(uid) : uid;
     }
 
 }

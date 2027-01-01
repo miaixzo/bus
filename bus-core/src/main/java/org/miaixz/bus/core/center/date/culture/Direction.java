@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.core.center.date.culture;
 
+import org.miaixz.bus.core.center.date.culture.sixty.SixtyCycle;
+
 /**
  * Represents a cardinal or intercardinal direction (方位) in Chinese traditional culture. This class extends
  * {@link Samsara} to manage a cyclical list of these entities.
@@ -52,6 +54,28 @@ public class Direction extends Samsara {
     }
 
     /**
+     * Gets the next {@code Direction} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code Direction} instance.
+     */
+    public Direction next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
+     * Gets the Jupiter direction for a day's sixty cycle.
+     *
+     * @param yearJupiter the year's Jupiter direction
+     * @param day         the day's sixty cycle
+     * @return the Jupiter direction
+     */
+    public static Direction dayJupiter(Direction yearJupiter, SixtyCycle day) {
+        int index = day.getIndex();
+        return index % 12 < 6 ? Element.fromIndex(index / 12).getDirection() : yearJupiter;
+    }
+
+    /**
      * Creates a {@code Direction} instance from its index.
      *
      * @param index The index of the direction.
@@ -72,13 +96,12 @@ public class Direction extends Samsara {
     }
 
     /**
-     * Gets the next {@code Direction} in the cycle.
+     * Gets the corresponding {@link Element} (五行) for this Direction.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code Direction} instance.
+     * @return The {@link Element} associated with this Direction.
      */
-    public Direction next(int n) {
-        return fromIndex(nextIndex(n));
+    public Element getElement() {
+        return Element.fromIndex(new int[] { 4, 2, 0, 0, 2, 3, 3, 2, 1 }[index]);
     }
 
     /**
@@ -91,12 +114,14 @@ public class Direction extends Samsara {
     }
 
     /**
-     * Gets the corresponding {@link Element} (五行) for this Direction.
+     * Gets the Jupiter direction for a month's sixty cycle.
      *
-     * @return The {@link Element} associated with this Direction.
+     * @param month the month's sixty cycle
+     * @return the Jupiter direction
      */
-    public Element getElement() {
-        return Element.fromIndex(new int[] { 4, 2, 0, 0, 2, 3, 3, 2, 1 }[index]);
+    public static Direction monthJupiter(SixtyCycle month) {
+        int index = new int[] { 7, -1, 1, 3 }[month.getEarthBranch().next(-2).getIndex() % 4];
+        return index == -1 ? month.getHeavenStem().getDirection() : fromIndex(index);
     }
 
 }

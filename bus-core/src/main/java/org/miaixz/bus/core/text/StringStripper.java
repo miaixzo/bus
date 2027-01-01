@@ -85,52 +85,25 @@ public class StringStripper implements UnaryOperatorX<CharSequence>, Serializabl
     }
 
     /**
-     * Strips the specified prefix and suffix from both ends of a string, removing them only once. If characters exist
-     * on both sides, they are removed; otherwise, no action is taken.
+     * Checks if the string ends with the specified suffix.
      *
-     * <pre>{@code
-     * "aaa_STRIPPED_bbb", "a", "b"  -> "aa_STRIPPED_bb"
-     * "aaa_STRIPPED_bbb", null, null  -> "aaa_STRIPPED_bbb"
-     * "aaa_STRIPPED_bbb", "", ""  -> "aaa_STRIPPED_bbb"
-     * "aaa_STRIPPED_bbb", "", "b"  -> "aaa_STRIPPED_bb"
-     * "aaa_STRIPPED_bbb", null, "b"  -> "aaa_STRIPPED_bb"
-     * "aaa_STRIPPED_bbb", "a", ""  -> "aa_STRIPPED_bbb"
-     * "aaa_STRIPPED_bbb", "a", null  -> "aa_STRIPPED_bbb"
-     *
-     * "a", "a", "a"  -> ""
-     * }</pre>
-     *
-     * @param charSequence The string to process.
-     * @return The processed string.
+     * @param charSequence The string to check.
+     * @return {@code true} if the string ends with the suffix, {@code false} otherwise.
      */
-    private String stripOnce(final CharSequence charSequence) {
-        if (StringKit.isEmpty(charSequence)) {
-            return StringKit.toStringOrNull(charSequence);
-        }
+    private boolean endWithSuffix(final CharSequence charSequence) {
+        return StringKit.isNotEmpty(suffix) && StringKit.endWith(charSequence, suffix, ignoreCase);
+    }
 
-        final String str = charSequence.toString();
-        int from = 0;
-        int to = str.length();
-
-        if (StringKit.isNotEmpty(this.prefix) && startWith(str, this.prefix, 0)) {
-            from = this.prefix.length();
-            if (from == to) {
-                // "a", "a", "a" -> ""
-                return Normal.EMPTY;
-            }
-        }
-        if (endWithSuffix(str)) {
-            to -= this.suffix.length();
-            if (from == to) {
-                // "a", "a", "a" -> ""
-                return Normal.EMPTY;
-            } else if (to < from) {
-                // If prefix removal overlaps with suffix, e.g., ("aba", "ab", "ba") -> "a"
-                to += this.suffix.length();
-            }
-        }
-
-        return str.substring(from, to);
+    /**
+     * Checks if the string starts with the specified prefix from a given position.
+     *
+     * @param charSequence The string to check.
+     * @param strToCheck   The prefix string to check for.
+     * @param from         The starting position in the string to check.
+     * @return {@code true} if the string starts with the prefix at the specified position, {@code false} otherwise.
+     */
+    private boolean startWith(final CharSequence charSequence, final CharSequence strToCheck, final int from) {
+        return new OffsetMatcher(this.ignoreCase, false, from).test(charSequence, strToCheck);
     }
 
     /**
@@ -193,25 +166,52 @@ public class StringStripper implements UnaryOperatorX<CharSequence>, Serializabl
     }
 
     /**
-     * Checks if the string starts with the specified prefix from a given position.
+     * Strips the specified prefix and suffix from both ends of a string, removing them only once. If characters exist
+     * on both sides, they are removed; otherwise, no action is taken.
      *
-     * @param charSequence The string to check.
-     * @param strToCheck   The prefix string to check for.
-     * @param from         The starting position in the string to check.
-     * @return {@code true} if the string starts with the prefix at the specified position, {@code false} otherwise.
+     * <pre>{@code
+     * "aaa_STRIPPED_bbb", "a", "b"  -> "aa_STRIPPED_bb"
+     * "aaa_STRIPPED_bbb", null, null  -> "aaa_STRIPPED_bbb"
+     * "aaa_STRIPPED_bbb", "", ""  -> "aaa_STRIPPED_bbb"
+     * "aaa_STRIPPED_bbb", "", "b"  -> "aaa_STRIPPED_bb"
+     * "aaa_STRIPPED_bbb", null, "b"  -> "aaa_STRIPPED_bb"
+     * "aaa_STRIPPED_bbb", "a", ""  -> "aa_STRIPPED_bbb"
+     * "aaa_STRIPPED_bbb", "a", null  -> "aa_STRIPPED_bbb"
+     *
+     * "a", "a", "a"  -> ""
+     * }</pre>
+     *
+     * @param charSequence The string to process.
+     * @return The processed string.
      */
-    private boolean startWith(final CharSequence charSequence, final CharSequence strToCheck, final int from) {
-        return new OffsetMatcher(this.ignoreCase, false, from).test(charSequence, strToCheck);
-    }
+    private String stripOnce(final CharSequence charSequence) {
+        if (StringKit.isEmpty(charSequence)) {
+            return StringKit.toStringOrNull(charSequence);
+        }
 
-    /**
-     * Checks if the string ends with the specified suffix.
-     *
-     * @param charSequence The string to check.
-     * @return {@code true} if the string ends with the suffix, {@code false} otherwise.
-     */
-    private boolean endWithSuffix(final CharSequence charSequence) {
-        return StringKit.isNotEmpty(suffix) && StringKit.endWith(charSequence, suffix, ignoreCase);
+        final String str = charSequence.toString();
+        int from = 0;
+        int to = str.length();
+
+        if (StringKit.isNotEmpty(this.prefix) && startWith(str, this.prefix, 0)) {
+            from = this.prefix.length();
+            if (from == to) {
+                // "a", "a", "a" -> ""
+                return Normal.EMPTY;
+            }
+        }
+        if (endWithSuffix(str)) {
+            to -= this.suffix.length();
+            if (from == to) {
+                // "a", "a", "a" -> ""
+                return Normal.EMPTY;
+            } else if (to < from) {
+                // If prefix removal overlaps with suffix, e.g., ("aba", "ab", "ba") -> "a"
+                to += this.suffix.length();
+            }
+        }
+
+        return str.substring(from, to);
     }
 
 }

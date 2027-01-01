@@ -145,215 +145,6 @@ public class TlsEngine implements AutoCloseable {
     }
 
     /**
-     * Creates a TLS engine adapter.
-     *
-     * @param context  non-null context that creates the client engine
-     * @param address  non-null target address used for SNI and certificate checks
-     * @param settings non-null client TLS configuration
-     * @return new client-side engine adapter
-     */
-    public static TlsEngine create(final TlsContext context, final Address address, final TlsSettings settings) {
-        return new TlsEngine(context, address, settings, true);
-    }
-
-    /**
-     * Creates a server TLS engine adapter.
-     *
-     * @param context  TLS context
-     * @param address  peer address used as engine metadata
-     * @param settings TLS settings
-     * @return server TLS engine
-     */
-    public static TlsEngine createServer(final TlsContext context, final Address address, final TlsSettings settings) {
-        return new TlsEngine(context, address, settings, false);
-    }
-
-    /**
-     * Bounds provider size hints before they reach buffer allocators.
-     *
-     * @param providerHint buffer size reported by the TLS provider
-     * @return validated allocation size
-     */
-    private static int bufferHint(final int providerHint) {
-        if (providerHint <= 0) {
-            throw new SocketException("TLS provider returned an invalid buffer size");
-        }
-        return Math.min(providerHint, (int) Normal.MEBI);
-    }
-
-    /**
-     * Returns peer certificates or an empty chain.
-     *
-     * @param session SSL session
-     * @return peer certificates
-     */
-    private static List<Certificate> peerCertificates(final SSLSession session) {
-        try {
-            return Arrays.asList(session.getPeerCertificates());
-        } catch (final SSLPeerUnverifiedException e) {
-            return List.of();
-        }
-    }
-
-    /**
-     * Returns the wrapped engine.
-     *
-     * @return wrapped JDK engine
-     */
-    public SSLEngine engine() {
-        return engine;
-    }
-
-    /**
-     * Wraps plain bytes into TLS records.
-     *
-     * @param source non-null plaintext or handshake source buffer
-     * @param target non-null destination for produced TLS records
-     * @return JDK engine result after updating stable-handshake metadata
-     */
-    public SSLEngineResult wrap(final ByteBuffer source, final ByteBuffer target) {
-        Assert.notNull(source, () -> new ValidateException("TLS wrap buffers must not be null"));
-        Assert.notNull(target, () -> new ValidateException("TLS wrap buffers must not be null"));
-        wrapSources[0] = source;
-        try {
-            final SSLEngineResult result = engine.wrap(wrapSources, 0, 1, target);
-            observe(result);
-            return result;
-        } catch (final SSLException e) {
-            throw new SocketException("TLS wrap failed", e);
-        } finally {
-            wrapSources[0] = null;
-        }
-    }
-
-    /**
-     * Unwraps TLS records into plain bytes.
-     *
-     * @param source non-null source containing TLS records
-     * @param target non-null destination for produced plaintext or handshake bytes
-     * @return JDK engine result after updating stable-handshake metadata
-     */
-    public SSLEngineResult unwrap(final ByteBuffer source, final ByteBuffer target) {
-        Assert.notNull(source, () -> new ValidateException("TLS unwrap buffers must not be null"));
-        Assert.notNull(target, () -> new ValidateException("TLS unwrap buffers must not be null"));
-        unwrapTargets[0] = target;
-        try {
-            final SSLEngineResult result = engine.unwrap(source, unwrapTargets, 0, 1);
-            observe(result);
-            return result;
-        } catch (final SSLException e) {
-            throw new SocketException("TLS unwrap failed", e);
-        } finally {
-            unwrapTargets[0] = null;
-        }
-    }
-
-    /**
-     * Returns the delegated task runner.
-     *
-     * @return reusable action that drains all currently delegated JDK engine tasks
-     */
-    public Runnable task() {
-        return task;
-    }
-
-    /**
-     * Returns the engine's current handshake status without materializing a result object.
-     *
-     * @return handshake status
-     */
-    public SSLEngineResult.HandshakeStatus handshakeStatus() {
-        return engine.getHandshakeStatus();
-    }
-
-    /**
-     * Returns the protocol actually negotiated by the engine.
-     *
-     * @return negotiated ALPN value, or an empty string when none was negotiated
-     */
-    public String applicationProtocol() {
-        if (stable) {
-            return stableApplicationProtocol;
-        }
-        final String protocol = engine.getApplicationProtocol();
-        return protocol == null ? Normal.EMPTY : protocol;
-    }
-
-    /**
-     * Classifies portable TLS 1.2 session reuse without treating a non-empty session as proof.
-     *
-     * @return reuse classification
-     */
-    public SessionReuse sessionReuse() {
-        final SSLSession session = engine.getSession();
-        if (!client || !"TLSv1.2".equals(session.getProtocol())) {
-            return SessionReuse.UNKNOWN;
-        }
-        // Portable JSSE exposes no pre-handshake session provenance. Do not turn a non-empty ID into a false hit.
-        return SessionReuse.UNKNOWN;
-    }
-
-    /**
-     * Returns current handshake metadata.
-     *
-     * @return handshake metadata
-     */
-    public TlsHandshake handshake() {
-        final SSLSession session = stable ? stableSession : engine.getSession();
-        final CertificateChain peer = CertificateChain.of(peerCertificates(session));
-        if (client && !peer.empty()
-                && (settings.certificate().chainCleaner() != null || !settings.certificate().pins().isEmpty())) {
-            settings.certificate().checkPeer(address.host(), peer);
-        }
-        return TlsHandshake.of(session.getProtocol(), session.getCipherSuite(), peer);
-    }
-
-    /**
-     * Starts outbound TLS closure.
-     */
-    public void closeOutbound() {
-        engine.closeOutbound();
-    }
-
-    /**
-     * Acknowledges inbound TLS closure.
-     */
-    public void closeInbound() {
-        try {
-            engine.closeInbound();
-        } catch (final SSLException e) {
-            throw new SocketException("TLS inbound close failed", e);
-        }
-    }
-
-    /**
-     * Returns the current TLS packet buffer size.
-     *
-     * @return positive provider packet-buffer hint capped by the fabric allocation limit
-     */
-    public int packetBufferSize() {
-        return stable ? stablePacketBufferSize : bufferHint(engine.getSession().getPacketBufferSize());
-    }
-
-    /**
-     * Returns the current TLS application buffer size.
-     *
-     * @return positive provider application-buffer hint capped by the fabric allocation limit
-     */
-    public int applicationBufferSize() {
-        return stable ? stableApplicationBufferSize : bufferHint(engine.getSession().getApplicationBufferSize());
-    }
-
-    /**
-     * Returns whether a completed handshake currently activates cached application-data metadata.
-     *
-     * @return true while the engine remains in its stable post-handshake state
-     */
-    public boolean stable() {
-        return stable;
-    }
-
-    /**
      * Closes this engine.
      */
     @Override
@@ -379,14 +170,198 @@ public class TlsEngine implements AutoCloseable {
     }
 
     /**
-     * Runs pending delegated tasks.
+     * Returns the current TLS application buffer size.
+     *
+     * @return positive provider application-buffer hint capped by the fabric allocation limit
      */
-    private void runDelegatedTasks() {
-        Runnable delegated = engine.getDelegatedTask();
-        while (delegated != null) {
-            delegated.run();
-            delegated = engine.getDelegatedTask();
+    public int applicationBufferSize() {
+        return stable ? stableApplicationBufferSize : bufferHint(engine.getSession().getApplicationBufferSize());
+    }
+
+    /**
+     * Returns the protocol actually negotiated by the engine.
+     *
+     * @return negotiated ALPN value, or an empty string when none was negotiated
+     */
+    public String applicationProtocol() {
+        if (stable) {
+            return stableApplicationProtocol;
         }
+        final String protocol = engine.getApplicationProtocol();
+        return protocol == null ? Normal.EMPTY : protocol;
+    }
+
+    /**
+     * Acknowledges inbound TLS closure.
+     */
+    public void closeInbound() {
+        try {
+            engine.closeInbound();
+        } catch (final SSLException e) {
+            throw new SocketException("TLS inbound close failed", e);
+        }
+    }
+
+    /**
+     * Starts outbound TLS closure.
+     */
+    public void closeOutbound() {
+        engine.closeOutbound();
+    }
+
+    /**
+     * Creates a TLS engine adapter.
+     *
+     * @param context  non-null context that creates the client engine
+     * @param address  non-null target address used for SNI and certificate checks
+     * @param settings non-null client TLS configuration
+     * @return new client-side engine adapter
+     */
+    public static TlsEngine create(final TlsContext context, final Address address, final TlsSettings settings) {
+        return new TlsEngine(context, address, settings, true);
+    }
+
+    /**
+     * Creates a server TLS engine adapter.
+     *
+     * @param context  TLS context
+     * @param address  peer address used as engine metadata
+     * @param settings TLS settings
+     * @return server TLS engine
+     */
+    public static TlsEngine createServer(final TlsContext context, final Address address, final TlsSettings settings) {
+        return new TlsEngine(context, address, settings, false);
+    }
+
+    /**
+     * Returns the wrapped engine.
+     *
+     * @return wrapped JDK engine
+     */
+    public SSLEngine engine() {
+        return engine;
+    }
+
+    /**
+     * Returns current handshake metadata.
+     *
+     * @return handshake metadata
+     */
+    public TlsHandshake handshake() {
+        final SSLSession session = stable ? stableSession : engine.getSession();
+        final CertificateChain peer = CertificateChain.of(peerCertificates(session));
+        if (client && !peer.empty()
+                && (settings.certificate().chainCleaner() != null || !settings.certificate().pins().isEmpty())) {
+            settings.certificate().checkPeer(address.host(), peer);
+        }
+        return TlsHandshake.of(session.getProtocol(), session.getCipherSuite(), peer);
+    }
+
+    /**
+     * Returns the engine's current handshake status without materializing a result object.
+     *
+     * @return handshake status
+     */
+    public SSLEngineResult.HandshakeStatus handshakeStatus() {
+        return engine.getHandshakeStatus();
+    }
+
+    /**
+     * Returns the current TLS packet buffer size.
+     *
+     * @return positive provider packet-buffer hint capped by the fabric allocation limit
+     */
+    public int packetBufferSize() {
+        return stable ? stablePacketBufferSize : bufferHint(engine.getSession().getPacketBufferSize());
+    }
+
+    /**
+     * Classifies portable TLS 1.2 session reuse without treating a non-empty session as proof.
+     *
+     * @return reuse classification
+     */
+    public SessionReuse sessionReuse() {
+        final SSLSession session = engine.getSession();
+        if (!client || !"TLSv1.2".equals(session.getProtocol())) {
+            return SessionReuse.UNKNOWN;
+        }
+        // Portable JSSE exposes no pre-handshake session provenance. Do not turn a non-empty ID into a false hit.
+        return SessionReuse.UNKNOWN;
+    }
+
+    /**
+     * Returns whether a completed handshake currently activates cached application-data metadata.
+     *
+     * @return true while the engine remains in its stable post-handshake state
+     */
+    public boolean stable() {
+        return stable;
+    }
+
+    /**
+     * Returns the delegated task runner.
+     *
+     * @return reusable action that drains all currently delegated JDK engine tasks
+     */
+    public Runnable task() {
+        return task;
+    }
+
+    /**
+     * Unwraps TLS records into plain bytes.
+     *
+     * @param source non-null source containing TLS records
+     * @param target non-null destination for produced plaintext or handshake bytes
+     * @return JDK engine result after updating stable-handshake metadata
+     */
+    public SSLEngineResult unwrap(final ByteBuffer source, final ByteBuffer target) {
+        Assert.notNull(source, () -> new ValidateException("TLS unwrap buffers must not be null"));
+        Assert.notNull(target, () -> new ValidateException("TLS unwrap buffers must not be null"));
+        unwrapTargets[0] = target;
+        try {
+            final SSLEngineResult result = engine.unwrap(source, unwrapTargets, 0, 1);
+            observe(result);
+            return result;
+        } catch (final SSLException e) {
+            throw new SocketException("TLS unwrap failed", e);
+        } finally {
+            unwrapTargets[0] = null;
+        }
+    }
+
+    /**
+     * Wraps plain bytes into TLS records.
+     *
+     * @param source non-null plaintext or handshake source buffer
+     * @param target non-null destination for produced TLS records
+     * @return JDK engine result after updating stable-handshake metadata
+     */
+    public SSLEngineResult wrap(final ByteBuffer source, final ByteBuffer target) {
+        Assert.notNull(source, () -> new ValidateException("TLS wrap buffers must not be null"));
+        Assert.notNull(target, () -> new ValidateException("TLS wrap buffers must not be null"));
+        wrapSources[0] = source;
+        try {
+            final SSLEngineResult result = engine.wrap(wrapSources, 0, 1, target);
+            observe(result);
+            return result;
+        } catch (final SSLException e) {
+            throw new SocketException("TLS wrap failed", e);
+        } finally {
+            wrapSources[0] = null;
+        }
+    }
+
+    /**
+     * Bounds provider size hints before they reach buffer allocators.
+     *
+     * @param providerHint buffer size reported by the TLS provider
+     * @return validated allocation size
+     */
+    private static int bufferHint(final int providerHint) {
+        if (providerHint <= 0) {
+            throw new SocketException("TLS provider returned an invalid buffer size");
+        }
+        return Math.min(providerHint, (int) Normal.MEBI);
     }
 
     /**
@@ -406,6 +381,31 @@ public class TlsEngine implements AutoCloseable {
         } else if (stable && result.getHandshakeStatus() != SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING
                 && result.getHandshakeStatus() != SSLEngineResult.HandshakeStatus.FINISHED) {
             stable = false;
+        }
+    }
+
+    /**
+     * Returns peer certificates or an empty chain.
+     *
+     * @param session SSL session
+     * @return peer certificates
+     */
+    private static List<Certificate> peerCertificates(final SSLSession session) {
+        try {
+            return Arrays.asList(session.getPeerCertificates());
+        } catch (final SSLPeerUnverifiedException e) {
+            return List.of();
+        }
+    }
+
+    /**
+     * Runs pending delegated tasks.
+     */
+    private void runDelegatedTasks() {
+        Runnable delegated = engine.getDelegatedTask();
+        while (delegated != null) {
+            delegated.run();
+            delegated = engine.getDelegatedTask();
         }
     }
 

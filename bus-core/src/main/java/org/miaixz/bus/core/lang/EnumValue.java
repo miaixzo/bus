@@ -40,8 +40,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for action types.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Action {
@@ -87,8 +85,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for text alignment options.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Align {
@@ -109,8 +105,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for append modes.
-     *
-     * @author Kimi Liu
      */
     enum Append {
 
@@ -128,8 +122,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for load balancing strategies.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Balance {
@@ -150,8 +142,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for comparison operators.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Compare {
@@ -204,8 +194,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for request credential types.
-     *
-     * @author Kimi Liu
      */
     enum Credential {
         /**
@@ -247,8 +235,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
     /**
      * Content formats shared by configuration, serialization and import/export APIs. This enumeration identifies
      * formats only; parsing and rendering belong to their respective modules.
-     *
-     * @author Kimi Liu
      */
     enum Format {
 
@@ -276,8 +262,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for gradient directions.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Gradient {
@@ -302,8 +286,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration of desensitization types.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Masking {
@@ -403,14 +385,24 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
         /**
          * Clears the value to an empty string ("").
          */
-        CLEAR_TO_EMPTY
+        CLEAR_TO_EMPTY,
+        /**
+         * For MAC addresses, retaining the first three octets.
+         */
+        MAC_ADDRESS,
+        /**
+         * For unified social credit codes, retaining the first and last four characters.
+         */
+        CREDIT_CODE,
+        /**
+         * For passport numbers, retaining the first and last two characters.
+         */
+        PASSPORT
 
     }
 
     /**
      * Defines the masking mode for desensitization.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Mode {
@@ -431,8 +423,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for Java reflection modifiers.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Modifier {
@@ -542,8 +532,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
      * formatting options (e.g., Bold, Italic). These constants can be used to specify a target style for text
      * transformation.
      * </p>
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Naming {
@@ -690,8 +678,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for parameter sources in a request.
-     *
-     * @author Kimi Liu
      */
     enum Params {
         /**
@@ -732,8 +718,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for probe statuses, often used in health checks or traffic management.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Probe {
@@ -773,8 +757,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Shared lifecycle phases for resources managed by independent components.
-     *
-     * @author Kimi Liu
      */
     enum Phase {
 
@@ -810,6 +792,22 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
         }
 
         /**
+         * Resolves one lifecycle state from its stable key.
+         *
+         * @param key persisted lifecycle key
+         * @return matching lifecycle state
+         * @throws IllegalArgumentException when the key is null or unknown
+         */
+        public static Phase fromKey(Integer key) {
+            for (Phase state : values()) {
+                if (state.matches(key)) {
+                    return state;
+                }
+            }
+            throw new IllegalArgumentException("Unknown lifecycle phase key: " + key);
+        }
+
+        /**
          * Returns the permanent lifecycle key for persistence and API transport.
          *
          * @return stable numeric key
@@ -828,28 +826,10 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
             return key != null && this.key == key;
         }
 
-        /**
-         * Resolves one lifecycle state from its stable key.
-         *
-         * @param key persisted lifecycle key
-         * @return matching lifecycle state
-         * @throws IllegalArgumentException when the key is null or unknown
-         */
-        public static Phase fromKey(Integer key) {
-            for (Phase state : values()) {
-                if (state.matches(key)) {
-                    return state;
-                }
-            }
-            throw new IllegalArgumentException("Unknown lifecycle phase key: " + key);
-        }
-
     }
 
     /**
      * Enumeration for sorting orders.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Sort {
@@ -915,8 +895,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for switch states.
-     *
-     * @author Kimi Liu
      */
     enum Switch {
         /**
@@ -933,8 +911,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for image thumbnail scaling methods.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Thumb {
@@ -978,8 +954,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Built-in publication tracks with normalized string keys and custom-track support.
-     *
-     * @author Kimi Liu
      */
     enum Track {
 
@@ -1011,6 +985,15 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
         }
 
         /**
+         * Returns the normalized storage key.
+         *
+         * @return normalized track key
+         */
+        public String key() {
+            return key;
+        }
+
+        /**
          * Normalizes a raw release track, using the stable track when no value is supplied.
          *
          * @param track raw release track
@@ -1020,21 +1003,10 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
             return track == null || track.isBlank() ? STABLE.key : StringKit.toLowerCase(track.trim());
         }
 
-        /**
-         * Returns the normalized storage key.
-         *
-         * @return normalized track key
-         */
-        public String key() {
-            return key;
-        }
-
     }
 
     /**
      * Enum of basic variable types. Basic type enums include primitive types and wrapper types.
-     *
-     * @author Kimi Liu
      */
     enum Type {
 
@@ -1107,6 +1079,52 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
                 short.class));
 
         /**
+         * Returns a set of all primitive types (e.g., {@code int.class}, {@code boolean.class}).
+         *
+         * @return A {@link Set} containing all primitive types.
+         */
+        public static Set<Class<?>> getPrimitiveSet() {
+            return PRIMITIVE_MAP.getInverse().keySet();
+        }
+
+        /**
+         * Returns a set of all wrapper types (e.g., {@code Integer.class}, {@code Boolean.class}).
+         *
+         * @return A {@link Set} containing all wrapper types.
+         */
+        public static Set<Class<?>> getWrapperSet() {
+            return PRIMITIVE_MAP.keySet();
+        }
+
+        /**
+         * Checks if the given class is a primitive wrapper type (e.g., {@code Integer.class}, {@code Boolean.class}).
+         *
+         * @param clazz The class to check.
+         * @return {@code true} if the class is a primitive wrapper type, {@code false} otherwise.
+         */
+        public static boolean isPrimitiveWrapper(final Class<?> clazz) {
+            if (null == clazz) {
+                return false;
+            }
+            return PRIMITIVE_MAP.containsKey(clazz);
+        }
+
+        /**
+         * Converts a wrapper class to its corresponding primitive class. If the provided class is not a wrapper type,
+         * the original class is returned.
+         *
+         * @param clazz The wrapper class to unwrap.
+         * @return The primitive class.
+         */
+        public static Class<?> unWrap(final Class<?> clazz) {
+            if (null == clazz || clazz.isPrimitive()) {
+                return clazz;
+            }
+            final Class<?> result = PRIMITIVE_MAP.get(clazz);
+            return (null == result) ? clazz : result;
+        }
+
+        /**
          * Converts a primitive class to its corresponding wrapper class. If the provided class is not a primitive type,
          * the original class is returned.
          *
@@ -1135,58 +1153,10 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
             return (null == result) ? errorReturnNull ? null : clazz : result;
         }
 
-        /**
-         * Converts a wrapper class to its corresponding primitive class. If the provided class is not a wrapper type,
-         * the original class is returned.
-         *
-         * @param clazz The wrapper class to unwrap.
-         * @return The primitive class.
-         */
-        public static Class<?> unWrap(final Class<?> clazz) {
-            if (null == clazz || clazz.isPrimitive()) {
-                return clazz;
-            }
-            final Class<?> result = PRIMITIVE_MAP.get(clazz);
-            return (null == result) ? clazz : result;
-        }
-
-        /**
-         * Checks if the given class is a primitive wrapper type (e.g., {@code Integer.class}, {@code Boolean.class}).
-         *
-         * @param clazz The class to check.
-         * @return {@code true} if the class is a primitive wrapper type, {@code false} otherwise.
-         */
-        public static boolean isPrimitiveWrapper(final Class<?> clazz) {
-            if (null == clazz) {
-                return false;
-            }
-            return PRIMITIVE_MAP.containsKey(clazz);
-        }
-
-        /**
-         * Returns a set of all primitive types (e.g., {@code int.class}, {@code boolean.class}).
-         *
-         * @return A {@link Set} containing all primitive types.
-         */
-        public static Set<Class<?>> getPrimitiveSet() {
-            return PRIMITIVE_MAP.getInverse().keySet();
-        }
-
-        /**
-         * Returns a set of all wrapper types (e.g., {@code Integer.class}, {@code Boolean.class}).
-         *
-         * @return A {@link Set} containing all wrapper types.
-         */
-        public static Set<Class<?>> getWrapperSet() {
-            return PRIMITIVE_MAP.keySet();
-        }
-
     }
 
     /**
      * Enumeration for logical space variants.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Variant {
@@ -1219,8 +1189,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for resource visibility boundaries.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Visibility {
@@ -1258,8 +1226,6 @@ public interface EnumValue<E extends EnumValue<E>> extends Enumers {
 
     /**
      * Enumeration for image zooming/scaling modes.
-     *
-     * @author Kimi Liu
      */
     @Getter
     enum Zoom {

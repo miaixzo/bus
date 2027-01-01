@@ -40,58 +40,6 @@ import org.miaixz.bus.sensitive.nimble.StrategyProvider;
 public @interface Shield {
 
     /**
-     * The key name within a JSON string to which this rule applies. This is only used when this annotation is part of
-     * an {@link NShield} annotation.
-     *
-     * @return The JSON key name.
-     */
-    String key() default Normal.EMPTY;
-
-    /**
-     * The built-in type of desensitization to apply (e.g., CHINESE_NAME, ID_CARD). Different types have different
-     * masking rules.
-     *
-     * @return The desensitization type.
-     */
-    EnumValue.Masking type() default EnumValue.Masking.NONE;
-
-    /**
-     * The masking mode, which determines which part of the string to mask.
-     *
-     * @return The desensitization mode.
-     */
-    EnumValue.Mode mode() default EnumValue.Mode.MIDDLE;
-
-    /**
-     * The name of the field from which to get the value for desensitization. This is useful if the value to be
-     * desensitized is in a different field than the one being annotated.
-     *
-     * @return The source field name.
-     */
-    String field() default Normal.EMPTY;
-
-    /**
-     * The character to use for masking sensitive information.
-     *
-     * @return The masking character.
-     */
-    String shadow() default Symbol.STAR;
-
-    /**
-     * The fixed number of characters to keep unmasked at the beginning of the string.
-     *
-     * @return The size of the unmasked header.
-     */
-    int fixedHeaderSize() default 0;
-
-    /**
-     * The fixed number of characters to keep unmasked at the end of the string.
-     *
-     * @return The size of the unmasked trailer.
-     */
-    int fixedTailorSize() default 3;
-
-    /**
      * Whether to automatically determine the unmasked parts based on the specified {@link #type()}. If true,
      * {@link #fixedHeaderSize()} and {@link #fixedTailorSize()} may be ignored.
      *
@@ -108,10 +56,62 @@ public @interface Shield {
     Class<? extends ConditionProvider> condition() default ConditionProvider.class;
 
     /**
+     * The name of the field from which to get the value for desensitization. This is useful if the value to be
+     * desensitized is in a different field than the one being annotated.
+     *
+     * @return The source field name.
+     */
+    String field() default Normal.EMPTY;
+
+    /**
+     * The fixed number of characters to keep unmasked at the beginning of the string.
+     *
+     * @return The size of the unmasked header.
+     */
+    int fixedHeaderSize() default 0;
+
+    /**
+     * The fixed number of characters to keep unmasked at the end of the string.
+     *
+     * @return The size of the unmasked trailer.
+     */
+    int fixedTailorSize() default 3;
+
+    /**
+     * The key name within a JSON string to which this rule applies. This is only used when this annotation is part of
+     * an {@link NShield} annotation.
+     *
+     * @return The JSON key name.
+     */
+    String key() default Normal.EMPTY;
+
+    /**
+     * The masking mode, which determines which part of the string to mask.
+     *
+     * @return The desensitization mode.
+     */
+    EnumValue.Mode mode() default EnumValue.Mode.MIDDLE;
+
+    /**
+     * The character to use for masking sensitive information.
+     *
+     * @return The masking character.
+     */
+    String shadow() default Symbol.STAR;
+
+    /**
      * A custom strategy class that defines the desensitization logic. This overrides the built-in {@link #type()}.
      *
      * @return The strategy provider class.
      */
     Class<? extends StrategyProvider> strategy() default DafaultProvider.class;
+
+    /**
+     * The built-in type of desensitization to apply (e.g., CHINESE_NAME, ID_CARD). Different types have different
+     * masking rules.
+     *
+     * @return The desensitization type.
+     */
+    EnumValue.Masking type() default EnumValue.Masking.NONE;
 
 }

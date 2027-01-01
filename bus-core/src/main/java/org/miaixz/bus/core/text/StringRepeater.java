@@ -119,6 +119,39 @@ public class StringRepeater {
     }
 
     /**
+     * Repeats a string and joins the repetitions with a delimiter.
+     *
+     * <pre>
+     * repeatAndJoin("?", 5, ",")   = "?,?,?,?,?"
+     * repeatAndJoin("?", 0, ",")   = ""
+     * repeatAndJoin("?", 5, null) = "?????"
+     * </pre>
+     *
+     * @param text      The string to repeat.
+     * @param delimiter The delimiter to use between repetitions.
+     * @return The joined string.
+     */
+    public String repeatAndJoin(final CharSequence text, final CharSequence delimiter) {
+        int count = this.countOrLength;
+        if (count <= 0) {
+            return Normal.EMPTY;
+        }
+        if (StringKit.isEmpty(delimiter)) {
+            return repeat(text);
+        }
+
+        // Initial size = total length of all repeated strings + total length of delimiters
+        final StringBuilder builder = new StringBuilder(text.length() * count + delimiter.length() * (count - 1));
+        builder.append(text);
+        count--;
+
+        while (count-- > 0) {
+            builder.append(delimiter).append(text);
+        }
+        return builder.toString();
+    }
+
+    /**
      * Repeats a string to a specified total length.
      * <ul>
      * <li>If the specified length is not an integer multiple of the string's length, it is truncated to the fixed
@@ -151,39 +184,6 @@ public class StringRepeater {
             padding[i] = text.charAt(i % strLen);
         }
         return new String(padding);
-    }
-
-    /**
-     * Repeats a string and joins the repetitions with a delimiter.
-     *
-     * <pre>
-     * repeatAndJoin("?", 5, ",")   = "?,?,?,?,?"
-     * repeatAndJoin("?", 0, ",")   = ""
-     * repeatAndJoin("?", 5, null) = "?????"
-     * </pre>
-     *
-     * @param text      The string to repeat.
-     * @param delimiter The delimiter to use between repetitions.
-     * @return The joined string.
-     */
-    public String repeatAndJoin(final CharSequence text, final CharSequence delimiter) {
-        int count = this.countOrLength;
-        if (count <= 0) {
-            return Normal.EMPTY;
-        }
-        if (StringKit.isEmpty(delimiter)) {
-            return repeat(text);
-        }
-
-        // Initial size = total length of all repeated strings + total length of delimiters
-        final StringBuilder builder = new StringBuilder(text.length() * count + delimiter.length() * (count - 1));
-        builder.append(text);
-        count--;
-
-        while (count-- > 0) {
-            builder.append(delimiter).append(text);
-        }
-        return builder.toString();
     }
 
 }

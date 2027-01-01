@@ -58,21 +58,14 @@ public abstract class AbstractBeanDesc implements BeanDesc {
     }
 
     /**
-     * Gets the fully qualified name of the bean class.
+     * Gets the property map.
      *
-     * @return The bean's class name.
+     * @param ignoreCase whether to ignore case when comparing keys
+     * @return the property map
      */
-    public String getName() {
-        return this.beanClass.getName();
-    }
-
-    /**
-     * Gets the simple name of the bean class.
-     *
-     * @return The bean's simple class name.
-     */
-    public String getSimpleName() {
-        return this.beanClass.getSimpleName();
+    @Override
+    public Map<String, PropDesc> getPropMap(final boolean ignoreCase) {
+        return ignoreCase ? new CaseInsensitiveMap<>(1, this.propMap) : this.propMap;
     }
 
     /**
@@ -96,14 +89,21 @@ public abstract class AbstractBeanDesc implements BeanDesc {
     }
 
     /**
-     * Gets the property map.
+     * Gets the fully qualified name of the bean class.
      *
-     * @param ignoreCase whether to ignore case when comparing keys
-     * @return the property map
+     * @return The bean's class name.
      */
-    @Override
-    public Map<String, PropDesc> getPropMap(final boolean ignoreCase) {
-        return ignoreCase ? new CaseInsensitiveMap<>(1, this.propMap) : this.propMap;
+    public String getName() {
+        return this.beanClass.getName();
+    }
+
+    /**
+     * Gets the simple name of the bean class.
+     *
+     * @return The bean's simple class name.
+     */
+    public String getSimpleName() {
+        return this.beanClass.getSimpleName();
     }
 
 }

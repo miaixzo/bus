@@ -102,6 +102,27 @@ public record HuaweiOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
+     * Returns a diagnostic summary without client, credential, or callback material.
+     *
+     * @return redacted immutable options summary
+     */
+    @Override
+    public String toString() {
+        return "HuaweiOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + Symbol.C_BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<HuaweiOptions> type() {
+        return HuaweiOptions.class;
+    }
+
+    /**
      * Tests one value against the exact Huawei OpenID Connect identity scopes.
      *
      * @param value exact scope value
@@ -130,27 +151,6 @@ public record HuaweiOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
         } catch (URISyntaxException cause) {
             throw new ValidateException("Huawei redirect URI is invalid", cause);
         }
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<HuaweiOptions> type() {
-        return HuaweiOptions.class;
-    }
-
-    /**
-     * Returns a diagnostic summary without client, credential, or callback material.
-     *
-     * @return redacted immutable options summary
-     */
-    @Override
-    public String toString() {
-        return "HuaweiOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + Symbol.C_BRACKET_RIGHT;
     }
 
 }

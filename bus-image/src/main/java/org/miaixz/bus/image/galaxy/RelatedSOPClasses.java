@@ -28,7 +28,7 @@ import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.metric.pdu.CommonExtended;
 
 /**
- * Represents the RelatedSOPClasses type.
+ * Loads related SOP Class mappings used to construct common extended negotiation items.
  *
  * @author Kimi Liu
  */
@@ -47,6 +47,17 @@ public class RelatedSOPClasses {
     }
 
     /**
+     * Gets the common extended.
+     *
+     * @param cuid the cuid.
+     * @return the common extended.
+     */
+    public CommonExtended getCommonExtended(String cuid) {
+        CommonExtended commonExtNeg = commonExtNegs.get(cuid);
+        return commonExtNeg != null ? commonExtNeg : new CommonExtended(cuid, UID.Storage.uid);
+    }
+
+    /**
      * Executes the init operation.
      *
      * @param props the props.
@@ -58,17 +69,6 @@ public class RelatedSOPClasses {
                     new CommonExtended(cuid, UID.Storage.uid,
                             StringKit.splitToArray(props.getProperty(cuid), Symbol.COMMA)));
         }
-    }
-
-    /**
-     * Gets the common extended.
-     *
-     * @param cuid the cuid.
-     * @return the common extended.
-     */
-    public CommonExtended getCommonExtended(String cuid) {
-        CommonExtended commonExtNeg = commonExtNegs.get(cuid);
-        return commonExtNeg != null ? commonExtNeg : new CommonExtended(cuid, UID.Storage.uid);
     }
 
 }

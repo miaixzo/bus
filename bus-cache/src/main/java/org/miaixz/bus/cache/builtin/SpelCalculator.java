@@ -115,23 +115,25 @@ public class SpelCalculator {
     }
 
     /**
-     * Evaluates an expression using the supplied variable bindings.
+     * Resolves one property or no-argument method segment.
      *
-     * @param expr expression to evaluate
-     * @param vars named variables available to the expression
-     * @return evaluated value
+     * @param obj     object that owns the segment
+     * @param segment field, bean property, or method segment
+     * @return resolved segment value
      */
-    private static Object evaluate(String expr, Map<String, Object> vars) {
-        List<String> parts = splitOnPlus(expr);
-        if (parts.size() > 1) {
-            StringBuilder sb = new StringBuilder();
-            for (String part : parts) {
-                Object val = evalSingle(part.trim(), vars);
-                sb.append(val == null ? Normal.EMPTY : val);
-            }
-            return sb.toString();
+    private static Object accessSegment(Object obj, String segment) {
+        if (obj == null) {
+            return null;
         }
-        return evalSingle(expr, vars);
+        if (segment.endsWith("()")) {
+            return invokeMethod(obj, segment.substring(0, segment.length() - 2));
+        }
+        Object val = getField(obj, segment);
+        if (val != null) {
+            return val;
+        }
+        String getter = "get" + Character.toUpperCase(segment.charAt(0)) + segment.substring(1);
+        return invokeMethod(obj, getter);
     }
 
     /**
@@ -196,43 +198,23 @@ public class SpelCalculator {
     }
 
     /**
-     * Traverses a dot-separated property path from a root object.
+     * Evaluates an expression using the supplied variable bindings.
      *
-     * @param obj  current object
-     * @param path remaining property path
-     * @return resolved property value, or {@code null} when traversal reaches {@code null}
+     * @param expr expression to evaluate
+     * @param vars named variables available to the expression
+     * @return evaluated value
      */
-    private static Object navigatePath(Object obj, String path) {
-        if (obj == null || path.isEmpty()) {
-            return obj;
+    private static Object evaluate(String expr, Map<String, Object> vars) {
+        List<String> parts = splitOnPlus(expr);
+        if (parts.size() > 1) {
+            StringBuilder sb = new StringBuilder();
+            for (String part : parts) {
+                Object val = evalSingle(part.trim(), vars);
+                sb.append(val == null ? Normal.EMPTY : val);
+            }
+            return sb.toString();
         }
-        int dot = path.indexOf(Symbol.C_DOT);
-        String segment = dot < 0 ? path : path.substring(0, dot);
-        String remainder = dot < 0 ? Normal.EMPTY : path.substring(dot + 1);
-        Object next = accessSegment(obj, segment);
-        return remainder.isEmpty() ? next : navigatePath(next, remainder);
-    }
-
-    /**
-     * Resolves one property or no-argument method segment.
-     *
-     * @param obj     object that owns the segment
-     * @param segment field, bean property, or method segment
-     * @return resolved segment value
-     */
-    private static Object accessSegment(Object obj, String segment) {
-        if (obj == null) {
-            return null;
-        }
-        if (segment.endsWith("()")) {
-            return invokeMethod(obj, segment.substring(0, segment.length() - 2));
-        }
-        Object val = getField(obj, segment);
-        if (val != null) {
-            return val;
-        }
-        String getter = "get" + Character.toUpperCase(segment.charAt(0)) + segment.substring(1);
-        return invokeMethod(obj, getter);
+        return evalSingle(expr, vars);
     }
 
     /**
@@ -261,6 +243,31 @@ public class SpelCalculator {
     }
 
     /**
+     * Locate an operator string outside string literals. Returns -1 if not found.
+     *
+     * @param expr expression to inspect without treating quoted text as operators
+     * @param op   operator token to locate outside quoted strings
+     * @return index of the unquoted operator, or {@code -1} if it is absent
+     */
+    private static int indexOfOperator(String expr, String op) {
+        boolean inStr = false;
+        char strChar = 0;
+        int end = expr.length() - op.length() + 1;
+        for (int i = 0; i < end; i++) {
+            char c = expr.charAt(i);
+            if (!inStr && (c == Symbol.C_SINGLE_QUOTE || c == Symbol.C_DOUBLE_QUOTES)) {
+                inStr = true;
+                strChar = c;
+            } else if (inStr && c == strChar) {
+                inStr = false;
+            } else if (!inStr && expr.startsWith(op, i)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
      * Invokes a no-argument method declared by an object or one of its superclasses.
      *
      * @param obj        invocation target
@@ -286,28 +293,21 @@ public class SpelCalculator {
     }
 
     /**
-     * Locate an operator string outside string literals. Returns -1 if not found.
+     * Traverses a dot-separated property path from a root object.
      *
-     * @param expr expression to inspect without treating quoted text as operators
-     * @param op   operator token to locate outside quoted strings
-     * @return index of the unquoted operator, or {@code -1} if it is absent
+     * @param obj  current object
+     * @param path remaining property path
+     * @return resolved property value, or {@code null} when traversal reaches {@code null}
      */
-    private static int indexOfOperator(String expr, String op) {
-        boolean inStr = false;
-        char strChar = 0;
-        int end = expr.length() - op.length() + 1;
-        for (int i = 0; i < end; i++) {
-            char c = expr.charAt(i);
-            if (!inStr && (c == Symbol.C_SINGLE_QUOTE || c == Symbol.C_DOUBLE_QUOTES)) {
-                inStr = true;
-                strChar = c;
-            } else if (inStr && c == strChar) {
-                inStr = false;
-            } else if (!inStr && expr.startsWith(op, i)) {
-                return i;
-            }
+    private static Object navigatePath(Object obj, String path) {
+        if (obj == null || path.isEmpty()) {
+            return obj;
         }
-        return -1;
+        int dot = path.indexOf(Symbol.C_DOT);
+        String segment = dot < 0 ? path : path.substring(0, dot);
+        String remainder = dot < 0 ? Normal.EMPTY : path.substring(dot + 1);
+        Object next = accessSegment(obj, segment);
+        return remainder.isEmpty() ? next : navigatePath(next, remainder);
     }
 
     /**

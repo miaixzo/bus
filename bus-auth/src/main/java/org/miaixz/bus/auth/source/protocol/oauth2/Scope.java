@@ -61,6 +61,15 @@ public record Scope(List<String> values) {
     }
 
     /**
+     * Formats this scope with the single ASCII space delimiter required by RFC 6749.
+     *
+     * @return canonical scope parameter value
+     */
+    public String format() {
+        return String.join(Symbol.SPACE, values);
+    }
+
+    /**
      * Parses the standard space-delimited scope wire value.
      *
      * @param value complete scope parameter value
@@ -89,15 +98,6 @@ public record Scope(List<String> values) {
                 throw new ValidateException("OAuth 2.x scope token contains a character outside RFC 6749 scope-token");
             }
         }
-    }
-
-    /**
-     * Formats this scope with the single ASCII space delimiter required by RFC 6749.
-     *
-     * @return canonical scope parameter value
-     */
-    public String format() {
-        return String.join(Symbol.SPACE, values);
     }
 
 }

@@ -24,7 +24,6 @@ import java.util.List;
 
 import com.sun.jna.platform.win32.Advapi32Util;
 import com.sun.jna.platform.win32.Win32Exception;
-import com.sun.jna.platform.win32.WinError;
 import com.sun.jna.platform.win32.WinReg;
 
 import org.miaixz.bus.core.lang.Normal;
@@ -32,6 +31,7 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.Immutable;
 import org.miaixz.bus.health.builtin.hardware.SoundCard;
 import org.miaixz.bus.health.builtin.hardware.common.AbstractSoundCard;
+import org.miaixz.bus.logger.Logger;
 
 /**
  * Sound Card data obtained from registry
@@ -67,7 +67,13 @@ final class WindowsSoundCard extends AbstractSoundCard {
      */
     public static List<SoundCard> getSoundCards() {
         List<SoundCard> soundCards = new ArrayList<>();
-        String[] keys = Advapi32Util.registryGetKeys(WinReg.HKEY_LOCAL_MACHINE, REGISTRY_SOUNDCARDS);
+        String[] keys;
+        try {
+            keys = Advapi32Util.registryGetKeys(WinReg.HKEY_LOCAL_MACHINE, REGISTRY_SOUNDCARDS);
+        } catch (Win32Exception e) {
+            Logger.debug(false, "Health", "Failed to enumerate sound card registry keys", e);
+            return soundCards;
+        }
         for (String key : keys) {
             String fullKey = REGISTRY_SOUNDCARDS + key;
             try {
@@ -81,10 +87,7 @@ final class WindowsSoundCard extends AbstractSoundCard {
                                     getRegString(fullKey, "DriverDesc")));
                 }
             } catch (Win32Exception e) {
-                if (e.getErrorCode() != WinError.ERROR_ACCESS_DENIED) {
-                    // Ignore access denied errors, re-throw others
-                    throw e;
-                }
+                Logger.debug(false, "Health", "Failed to read sound card registry key {}", key, e);
             }
         }
         return soundCards;

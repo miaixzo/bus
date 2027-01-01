@@ -22,6 +22,11 @@ package org.miaixz.bus.opencv.core;
 /**
  * Base class for native algorithm implementations exposed through the Java API. State management and serialization
  * behavior depend on the concrete algorithm.
+ * <p>
+ * The wrapper owns its native binding handle through the shared matrix cleaner. Concrete algorithms define which state
+ * can be cleared or saved; callers must load the matching native library before using JNI operations.
+ *
+ * @author Kimi Liu
  */
 public class Algorithm {
 
@@ -39,15 +44,6 @@ public class Algorithm {
         nativeObj = addr;
         long nativeObjCopy = nativeObj;
         org.miaixz.bus.opencv.core.Mat.cleaner.register(this, () -> delete(nativeObjCopy));
-    }
-
-    /**
-     * Returns the opaque native handle associated with this Java wrapper.
-     *
-     * @return the opaque native handle
-     */
-    public long getNativeObjAddr() {
-        return nativeObj;
     }
 
     /**
@@ -70,21 +66,12 @@ public class Algorithm {
     }
 
     /**
-     * Returns true if the Algorithm is empty (e.g. in the very beginning or after unsuccessful read.
+     * Tests whether the native algorithm is empty, for example before successful initialization or after a failed read.
      *
      * @return true if no usable contents are present; false otherwise
      */
     public boolean empty() {
         return empty_0(nativeObj);
-    }
-
-    /**
-     * Serializes the algorithm state to a file. The concrete native algorithm must support serialization.
-     *
-     * @param filename path of the input or output file
-     */
-    public void save(String filename) {
-        save_0(nativeObj, filename);
     }
 
     /**
@@ -97,11 +84,36 @@ public class Algorithm {
     }
 
     /**
+     * Returns the opaque native handle associated with this Java wrapper.
+     *
+     * @return the opaque native handle
+     */
+    public long getNativeObjAddr() {
+        return nativeObj;
+    }
+
+    /**
+     * Serializes the algorithm state to a file. The concrete native algorithm must support serialization.
+     *
+     * @param filename destination file to receive the serialized algorithm state
+     */
+    public void save(String filename) {
+        save_0(nativeObj, filename);
+    }
+
+    /**
      * Native implementation of {@link org.miaixz.bus.opencv.core.Algorithm#clear()}.
      *
      * @param nativeObj native binding handle of this {@code Algorithm} instance
      */
     private static native void clear_0(long nativeObj);
+
+    /**
+     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
+     *
+     * @param nativeObj native binding handle of this {@code Algorithm} instance
+     */
+    private static native void delete(long nativeObj);
 
     /**
      * Native implementation of {@link org.miaixz.bus.opencv.core.Algorithm#empty()}.
@@ -112,14 +124,6 @@ public class Algorithm {
     private static native boolean empty_0(long nativeObj);
 
     /**
-     * Native implementation of {@link org.miaixz.bus.opencv.core.Algorithm#save(String)}.
-     *
-     * @param nativeObj native binding handle of this {@code Algorithm} instance
-     * @param filename  path of the input or output file
-     */
-    private static native void save_0(long nativeObj, String filename);
-
-    /**
      * Native implementation of {@link org.miaixz.bus.opencv.core.Algorithm#getDefaultName()}.
      *
      * @param nativeObj native binding handle of this {@code Algorithm} instance
@@ -128,10 +132,11 @@ public class Algorithm {
     private static native String getDefaultName_0(long nativeObj);
 
     /**
-     * Deletes the native binding handle after the owning Java wrapper becomes unreachable.
+     * Native implementation of {@link org.miaixz.bus.opencv.core.Algorithm#save(String)}.
      *
      * @param nativeObj native binding handle of this {@code Algorithm} instance
+     * @param filename  destination file to receive the serialized algorithm state
      */
-    private static native void delete(long nativeObj);
+    private static native void save_0(long nativeObj, String filename);
 
 }

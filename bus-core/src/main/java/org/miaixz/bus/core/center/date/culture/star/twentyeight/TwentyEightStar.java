@@ -20,6 +20,7 @@
 package org.miaixz.bus.core.center.date.culture.star.twentyeight;
 
 import org.miaixz.bus.core.center.date.culture.*;
+import org.miaixz.bus.core.center.date.culture.sixty.SixtyCycle;
 import org.miaixz.bus.core.center.date.culture.star.seven.SevenStar;
 import org.miaixz.bus.core.lang.Symbol;
 
@@ -56,6 +57,27 @@ public class TwentyEightStar extends Samsara {
     }
 
     /**
+     * Gets the next {@code TwentyEightStar} in the cycle.
+     *
+     * @param n The number of steps to move forward or backward in the cycle.
+     * @return The next {@code TwentyEightStar} instance.
+     */
+    public TwentyEightStar next(int n) {
+        return fromIndex(nextIndex(n));
+    }
+
+    /**
+     * Gets the mansion for a day's sixty cycle and weekday.
+     *
+     * @param day  the day's sixty cycle
+     * @param week the weekday
+     * @return the day's mansion
+     */
+    public static TwentyEightStar fromDay(SixtyCycle day, Week week) {
+        return fromIndex(10 + 8 * week.getIndex() - 7 * day.getEarthBranch().getIndex());
+    }
+
+    /**
      * Creates a {@code TwentyEightStar} instance from its index.
      *
      * @param index The index of the mansion.
@@ -76,22 +98,12 @@ public class TwentyEightStar extends Samsara {
     }
 
     /**
-     * Gets the next {@code TwentyEightStar} in the cycle.
+     * Gets the corresponding {@link Animal} (动物) for this Twenty-Eight Mansion.
      *
-     * @param n The number of steps to move forward or backward in the cycle.
-     * @return The next {@code TwentyEightStar} instance.
+     * @return The {@link Animal} associated with this mansion.
      */
-    public TwentyEightStar next(int n) {
-        return fromIndex(nextIndex(n));
-    }
-
-    /**
-     * Gets the corresponding {@link SevenStar} (七曜) for this Twenty-Eight Mansion.
-     *
-     * @return The {@link SevenStar} associated with this mansion.
-     */
-    public SevenStar getSevenStar() {
-        return SevenStar.fromIndex(index % 7 + 4);
+    public Animal getAnimal() {
+        return Animal.fromIndex(index);
     }
 
     /**
@@ -106,24 +118,6 @@ public class TwentyEightStar extends Samsara {
     }
 
     /**
-     * Gets the corresponding {@link Winds} (宫) for this Twenty-Eight Mansion.
-     *
-     * @return The {@link Winds} associated with this mansion.
-     */
-    public Winds getZone() {
-        return Winds.fromIndex(index / 7);
-    }
-
-    /**
-     * Gets the corresponding {@link Animal} (动物) for this Twenty-Eight Mansion.
-     *
-     * @return The {@link Animal} associated with this mansion.
-     */
-    public Animal getAnimal() {
-        return Animal.fromIndex(index);
-    }
-
-    /**
      * Determines the auspiciousness (luck) of the current Twenty-Eight Mansion.
      *
      * @return The {@link Luck} associated with this mansion.
@@ -132,6 +126,24 @@ public class TwentyEightStar extends Samsara {
         return Luck.fromIndex(
                 new int[] { 0, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 0, 1,
                         0 }[index]);
+    }
+
+    /**
+     * Gets the corresponding {@link SevenStar} (七曜) for this Twenty-Eight Mansion.
+     *
+     * @return The {@link SevenStar} associated with this mansion.
+     */
+    public SevenStar getSevenStar() {
+        return SevenStar.fromIndex(index % 7 + 4);
+    }
+
+    /**
+     * Gets the corresponding {@link Winds} (宫) for this Twenty-Eight Mansion.
+     *
+     * @return The {@link Winds} associated with this mansion.
+     */
+    public Winds getZone() {
+        return Winds.fromIndex(index / 7);
     }
 
 }

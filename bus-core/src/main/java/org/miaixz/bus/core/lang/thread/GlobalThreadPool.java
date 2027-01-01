@@ -51,6 +51,29 @@ public class GlobalThreadPool {
     }
 
     /**
+     * Executes the given command in the global thread pool.
+     *
+     * @param runnable The {@link Runnable} task to execute.
+     * @throws InternalException if an exception occurs during task submission.
+     */
+    public static void execute(final Runnable runnable) {
+        try {
+            executor.execute(runnable);
+        } catch (final Exception e) {
+            throw new InternalException(e, "Exception when running task!");
+        }
+    }
+
+    /**
+     * Retrieves the {@link ExecutorService} instance of the global thread pool.
+     *
+     * @return The {@link ExecutorService} used by the global thread pool.
+     */
+    public static ExecutorService getExecutor() {
+        return executor;
+    }
+
+    /**
      * Initializes or re-initializes the global thread pool. If an existing executor is present, it will be shut down
      * immediately before creating a new one. The new executor uses a {@link SynchronousQueue} to ensure immediate
      * execution of tasks.
@@ -76,29 +99,6 @@ public class GlobalThreadPool {
             } else {
                 executor.shutdown();
             }
-        }
-    }
-
-    /**
-     * Retrieves the {@link ExecutorService} instance of the global thread pool.
-     *
-     * @return The {@link ExecutorService} used by the global thread pool.
-     */
-    public static ExecutorService getExecutor() {
-        return executor;
-    }
-
-    /**
-     * Executes the given command in the global thread pool.
-     *
-     * @param runnable The {@link Runnable} task to execute.
-     * @throws InternalException if an exception occurs during task submission.
-     */
-    public static void execute(final Runnable runnable) {
-        try {
-            executor.execute(runnable);
-        } catch (final Exception e) {
-            throw new InternalException(e, "Exception when running task!");
         }
     }
 

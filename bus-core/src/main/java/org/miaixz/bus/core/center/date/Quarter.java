@@ -78,6 +78,76 @@ public enum Quarter {
     }
 
     /**
+     * Gets the first month of this quarter.
+     *
+     * @return The first month of this quarter.
+     */
+    public Month firstMonth() {
+        return Month.of(this.code * 3 - 3);
+    }
+
+    /**
+     * Returns the corresponding quarter based on the given month value.
+     *
+     * @param monthValue The month value, ranging from 1 to 12.
+     * @return The corresponding quarter.
+     * @throws IllegalArgumentException If the month value is not within the valid range (1 to 12).
+     */
+    public static Quarter fromMonth(final int monthValue) {
+        ChronoField.MONTH_OF_YEAR.checkValidValue(monthValue);
+        return of(computeQuarterValueInternal(monthValue));
+    }
+
+    /**
+     * Returns the corresponding quarter based on the given {@link Month}.
+     *
+     * @param month The {@link Month}.
+     * @return The corresponding quarter.
+     */
+    public static Quarter fromMonth(final Month month) {
+        Assert.notNull(month);
+        final int monthValue = month.getIsoValue();
+        return of(computeQuarterValueInternal(monthValue));
+    }
+
+    /**
+     * Gets the code of the quarter.
+     *
+     * @return The code of the quarter.
+     */
+    public int getCode() {
+        return this.code;
+    }
+
+    /**
+     * Gets the name of the quarter.
+     *
+     * @param code The code of the quarter.
+     * @return The name of the quarter.
+     */
+    public static String getName(int code) {
+        return ENUMS[code].name;
+    }
+
+    /**
+     * Gets the name of the quarter.
+     *
+     * @return The name of the quarter.
+     */
+    public String getName() {
+        return this.name;
+    }
+
+    /**
+     * Gets the last month of this quarter.
+     *
+     * @return The last month of this quarter.
+     */
+    public Month lastMonth() {
+        return Month.of(this.code * 3 - 1);
+    }
+
+    /**
      * Converts an int value representing a quarter to a {@link Quarter} enum object.
      *
      * @param intValue The int value representing the quarter.
@@ -107,40 +177,6 @@ public enum Quarter {
     }
 
     /**
-     * Gets the name of the quarter.
-     *
-     * @param code The code of the quarter.
-     * @return The name of the quarter.
-     */
-    public static String getName(int code) {
-        return ENUMS[code].name;
-    }
-
-    /**
-     * Returns the corresponding quarter based on the given month value.
-     *
-     * @param monthValue The month value, ranging from 1 to 12.
-     * @return The corresponding quarter.
-     * @throws IllegalArgumentException If the month value is not within the valid range (1 to 12).
-     */
-    public static Quarter fromMonth(final int monthValue) {
-        ChronoField.MONTH_OF_YEAR.checkValidValue(monthValue);
-        return of(computeQuarterValueInternal(monthValue));
-    }
-
-    /**
-     * Returns the corresponding quarter based on the given {@link Month}.
-     *
-     * @param month The {@link Month}.
-     * @return The corresponding quarter.
-     */
-    public static Quarter fromMonth(final Month month) {
-        Assert.notNull(month);
-        final int monthValue = month.getIsoValue();
-        return of(computeQuarterValueInternal(monthValue));
-    }
-
-    /**
      * Computes the quarter value corresponding to the given month value.
      *
      * @param monthValue The month value, ranging from 1 to 12.
@@ -148,42 +184,6 @@ public enum Quarter {
      */
     private static int computeQuarterValueInternal(final int monthValue) {
         return (monthValue - 1) / 3 + 1;
-    }
-
-    /**
-     * Gets the code of the quarter.
-     *
-     * @return The code of the quarter.
-     */
-    public int getCode() {
-        return this.code;
-    }
-
-    /**
-     * Gets the name of the quarter.
-     *
-     * @return The name of the quarter.
-     */
-    public String getName() {
-        return this.name;
-    }
-
-    /**
-     * Gets the first month of this quarter.
-     *
-     * @return The first month of this quarter.
-     */
-    public Month firstMonth() {
-        return Month.of(this.code * 3 - 3);
-    }
-
-    /**
-     * Gets the last month of this quarter.
-     *
-     * @return The last month of this quarter.
-     */
-    public Month lastMonth() {
-        return Month.of(this.code * 3 - 1);
     }
 
 }

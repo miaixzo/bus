@@ -39,6 +39,19 @@ public class MapValidator {
     }
 
     /**
+     * Returns an unmodifiable empty map if the provided map is {@code null}, otherwise returns the original map. This
+     * is useful for safely handling potentially {@code null} map inputs without creating new empty maps unnecessarily.
+     *
+     * @param <K> The type of keys in the map.
+     * @param <V> The type of values in the map.
+     * @param map The map to check, may be {@code null}.
+     * @return The original map if it's not {@code null}, or an unmodifiable empty map if it is {@code null}.
+     */
+    public static <K, V> Map<K, V> emptyIfNull(final Map<K, V> map) {
+        return (null == map) ? Collections.emptyMap() : map;
+    }
+
+    /**
      * Checks if the given {@link Map} is empty.
      *
      * @param map The map to check.
@@ -57,19 +70,6 @@ public class MapValidator {
      */
     public static boolean isNotEmpty(final Map<?, ?> map) {
         return !isEmpty(map);
-    }
-
-    /**
-     * Returns an unmodifiable empty map if the provided map is {@code null}, otherwise returns the original map. This
-     * is useful for safely handling potentially {@code null} map inputs without creating new empty maps unnecessarily.
-     *
-     * @param <K> The type of keys in the map.
-     * @param <V> The type of values in the map.
-     * @param map The map to check, may be {@code null}.
-     * @return The original map if it's not {@code null}, or an unmodifiable empty map if it is {@code null}.
-     */
-    public static <K, V> Map<K, V> emptyIfNull(final Map<K, V> map) {
-        return (null == map) ? Collections.emptyMap() : map;
     }
 
 }

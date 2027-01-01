@@ -55,6 +55,18 @@ public class Supervisor implements Serializable {
     }
 
     /**
+     * Called by a {@link Launcher} to notify the supervisor that it has completed its work. The completed launcher is
+     * then removed from the list of active launchers.
+     *
+     * @param launcher The {@link Launcher} that has completed.
+     */
+    protected void notifyLauncherCompleted(final Launcher launcher) {
+        synchronized (launchers) {
+            launchers.remove(launcher);
+        }
+    }
+
+    /**
      * Spawns and executes a new {@link Launcher}.
      *
      * @param millis The timestamp for the trigger event in milliseconds.
@@ -67,18 +79,6 @@ public class Supervisor implements Serializable {
         }
         this.scheduler.threadExecutor.execute(launcher);
         return launcher;
-    }
-
-    /**
-     * Called by a {@link Launcher} to notify the supervisor that it has completed its work. The completed launcher is
-     * then removed from the list of active launchers.
-     *
-     * @param launcher The {@link Launcher} that has completed.
-     */
-    protected void notifyLauncherCompleted(final Launcher launcher) {
-        synchronized (launchers) {
-            launchers.remove(launcher);
-        }
     }
 
 }

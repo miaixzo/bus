@@ -24,7 +24,7 @@ import java.io.OutputStream;
 import java.io.RandomAccessFile;
 
 /**
- * Represents the RAFOutputStreamAdapter type.
+ * Exposes writes to a random-access file through the output-stream interface.
  *
  * @author Kimi Liu
  */

@@ -44,18 +44,11 @@ public class BlackholeSink implements Sink {
     }
 
     /**
-     * Discards bytes from {@code source}.
-     *
-     * @param source    the source buffer
-     * @param byteCount the number of bytes to discard
-     * @throws IOException if the source cannot skip the requested bytes
+     * Closes this sink. Nothing is owned.
      */
     @Override
-    public void write(Buffer source, long byteCount) throws IOException {
-        if (source == null) {
-            throw new IllegalArgumentException("source == null");
-        }
-        source.skip(byteCount);
+    public void close() {
+        // Nothing to close.
     }
 
     /**
@@ -77,11 +70,18 @@ public class BlackholeSink implements Sink {
     }
 
     /**
-     * Closes this sink. Nothing is owned.
+     * Discards bytes from {@code source}.
+     *
+     * @param source    the source buffer
+     * @param byteCount the number of bytes to discard
+     * @throws IOException if the source cannot skip the requested bytes
      */
     @Override
-    public void close() {
-        // Nothing to close.
+    public void write(Buffer source, long byteCount) throws IOException {
+        if (source == null) {
+            throw new IllegalArgumentException("source == null");
+        }
+        source.skip(byteCount);
     }
 
 }

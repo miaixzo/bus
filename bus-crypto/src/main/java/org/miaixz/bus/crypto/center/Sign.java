@@ -37,6 +37,7 @@ import org.miaixz.bus.core.lang.exception.CryptoException;
 import org.miaixz.bus.core.xyz.CollKit;
 import org.miaixz.bus.core.xyz.HexKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.crypto.Keeper;
 import org.miaixz.bus.crypto.builtin.asymmetric.Asymmetric;
 import org.miaixz.bus.logger.Logger;
@@ -164,8 +165,47 @@ public class Sign extends Asymmetric<Sign> {
      */
     @Override
     public Sign init(final String algorithm, final KeyPair keyPair) {
-        signature = Builder.createSignature(algorithm);
+        signature = Holder.createSignature(algorithm);
         super.init(algorithm, keyPair);
+        return this;
+    }
+
+    /**
+     * Retrieves the underlying {@link Signature} object.
+     *
+     * @return The {@link Signature} instance.
+     */
+    public Signature getSignature() {
+        return signature;
+    }
+
+    /**
+     * Sets the public key from a {@link Certificate}. If the certificate is an {@link X509Certificate}, it checks for
+     * critical Key Usage extensions.
+     *
+     * @param certificate The {@link Certificate} containing the public key.
+     * @return This {@code Sign} instance.
+     * @throws CryptoException if the certificate has a critical Key Usage extension that disallows digital signatures.
+     */
+    public Sign setCertificate(final Certificate certificate) {
+        // If the certificate is of type X509Certificate,
+        // we should check whether it has a Key Usage
+        // extension marked as critical.
+        if (certificate instanceof X509Certificate cert) {
+            // Check whether the cert has a key usage extension
+            // marked as a critical extension.
+            // The OID for KeyUsage extension is 2.5.29.15.
+            final Set<String> critSet = cert.getCriticalExtensionOIDs();
+
+            if (CollKit.isNotEmpty(critSet) && critSet.contains("2.5.29.15")) {
+                final boolean[] keyUsageInfo = cert.getKeyUsage();
+                // keyUsageInfo[0] is for digitalSignature.
+                if ((keyUsageInfo != null) && (!keyUsageInfo[0])) {
+                    throw new CryptoException("Wrong key usage");
+                }
+            }
+        }
+        this.publicKey = certificate.getPublicKey();
         return this;
     }
 
@@ -194,36 +234,14 @@ public class Sign extends Asymmetric<Sign> {
     }
 
     /**
-     * Generates a digital signature for the given data and returns it as a hexadecimal string.
+     * Sets the {@link Signature} object to be used.
      *
-     * @param data The data to be signed.
-     * @return The generated signature as a hexadecimal string.
+     * @param signature The {@link Signature} object.
+     * @return This {@code Sign} instance.
      */
-    public String signHex(final byte[] data) {
-        return HexKit.encodeString(sign(data));
-    }
-
-    /**
-     * Generates a digital signature for the data from an input stream and returns it as a hexadecimal string. Uses a
-     * default buffer size of {@link Normal#_8192}.
-     *
-     * @param data The input stream containing the data to be signed.
-     * @return The generated signature as a hexadecimal string.
-     */
-    public String signHex(final InputStream data) {
-        return signHex(data, -1);
-    }
-
-    /**
-     * Generates a digital signature for the data from an input stream with a specified buffer length and returns it as
-     * a hexadecimal string. If {@code bufferLength} is less than 1, {@link Normal#_8192} is used as default.
-     *
-     * @param data         The input stream containing the data to be signed.
-     * @param bufferLength The buffer length to use for reading the stream.
-     * @return The generated signature as a hexadecimal string.
-     */
-    public String signHex(final InputStream data, final int bufferLength) {
-        return HexKit.encodeString(sign(data, bufferLength));
+    public Sign setSignature(final Signature signature) {
+        this.signature = signature;
+        return this;
     }
 
     /**
@@ -301,6 +319,39 @@ public class Sign extends Asymmetric<Sign> {
     }
 
     /**
+     * Generates a digital signature for the given data and returns it as a hexadecimal string.
+     *
+     * @param data The data to be signed.
+     * @return The generated signature as a hexadecimal string.
+     */
+    public String signHex(final byte[] data) {
+        return HexKit.encodeString(sign(data));
+    }
+
+    /**
+     * Generates a digital signature for the data from an input stream and returns it as a hexadecimal string. Uses a
+     * default buffer size of {@link Normal#_8192}.
+     *
+     * @param data The input stream containing the data to be signed.
+     * @return The generated signature as a hexadecimal string.
+     */
+    public String signHex(final InputStream data) {
+        return signHex(data, -1);
+    }
+
+    /**
+     * Generates a digital signature for the data from an input stream with a specified buffer length and returns it as
+     * a hexadecimal string. If {@code bufferLength} is less than 1, {@link Normal#_8192} is used as default.
+     *
+     * @param data         The input stream containing the data to be signed.
+     * @param bufferLength The buffer length to use for reading the stream.
+     * @return The generated signature as a hexadecimal string.
+     */
+    public String signHex(final InputStream data, final int bufferLength) {
+        return HexKit.encodeString(sign(data, bufferLength));
+    }
+
+    /**
      * Verifies the digital signature of the given data using the public key.
      *
      * @param data The original data that was signed.
@@ -327,56 +378,6 @@ public class Sign extends Asymmetric<Sign> {
         } finally {
             lock.unlock();
         }
-    }
-
-    /**
-     * Retrieves the underlying {@link Signature} object.
-     *
-     * @return The {@link Signature} instance.
-     */
-    public Signature getSignature() {
-        return signature;
-    }
-
-    /**
-     * Sets the {@link Signature} object to be used.
-     *
-     * @param signature The {@link Signature} object.
-     * @return This {@code Sign} instance.
-     */
-    public Sign setSignature(final Signature signature) {
-        this.signature = signature;
-        return this;
-    }
-
-    /**
-     * Sets the public key from a {@link Certificate}. If the certificate is an {@link X509Certificate}, it checks for
-     * critical Key Usage extensions.
-     *
-     * @param certificate The {@link Certificate} containing the public key.
-     * @return This {@code Sign} instance.
-     * @throws CryptoException if the certificate has a critical Key Usage extension that disallows digital signatures.
-     */
-    public Sign setCertificate(final Certificate certificate) {
-        // If the certificate is of type X509Certificate,
-        // we should check whether it has a Key Usage
-        // extension marked as critical.
-        if (certificate instanceof X509Certificate cert) {
-            // Check whether the cert has a key usage extension
-            // marked as a critical extension.
-            // The OID for KeyUsage extension is 2.5.29.15.
-            final Set<String> critSet = cert.getCriticalExtensionOIDs();
-
-            if (CollKit.isNotEmpty(critSet) && critSet.contains("2.5.29.15")) {
-                final boolean[] keyUsageInfo = cert.getKeyUsage();
-                // keyUsageInfo[0] is for digitalSignature.
-                if ((keyUsageInfo != null) && (!keyUsageInfo[0])) {
-                    throw new CryptoException("Wrong key usage");
-                }
-            }
-        }
-        this.publicKey = certificate.getPublicKey();
-        return this;
     }
 
 }

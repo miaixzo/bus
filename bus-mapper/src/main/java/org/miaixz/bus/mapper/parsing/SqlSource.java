@@ -174,7 +174,7 @@ public class SqlSource implements org.apache.ibatis.mapping.SqlSource {
         if (cache != null && cache.isDynamic()) {
             // Get dialect for current datasource and generate SQL dynamically
             Dialect dialect = resolveDialect();
-            String dynamicSql = cache.getSqlScript(dialect);
+            String dynamicSql = ColumnMeta.render(dialect, () -> cache.getSqlScript(dialect));
             Class<?> parameterType = parameterObject == null ? Object.class : parameterObject.getClass();
             DynamicSqlSourceKey key = new DynamicSqlSourceKey(configuration, cacheKey,
                     dialect == null ? "Unknown" : dialect.getDatabase(), parameterType,
@@ -187,7 +187,7 @@ public class SqlSource implements org.apache.ibatis.mapping.SqlSource {
                     });
 
             // Get BoundSql from the dynamically created SqlSource
-            return dynamicSqlSource.getBoundSql(parameterObject);
+            return ColumnMeta.render(dialect, () -> dynamicSqlSource.getBoundSql(parameterObject));
         }
 
         // For static SQL, use the actual SQL with parameter mappings from original
@@ -202,6 +202,16 @@ public class SqlSource implements org.apache.ibatis.mapping.SqlSource {
         boundSql.getAdditionalParameters().forEach(newBoundSql::setAdditionalParameter);
 
         return newBoundSql;
+    }
+
+    /**
+     * Tests whether the dialect represents a concrete database implementation.
+     *
+     * @param dialect the dialect to test
+     * @return {@code true} when the dialect is concrete
+     */
+    private boolean isResolvedDialect(Dialect dialect) {
+        return dialect != null && !"Unknown".equalsIgnoreCase(dialect.getDatabase());
     }
 
     /**
@@ -226,19 +236,7 @@ public class SqlSource implements org.apache.ibatis.mapping.SqlSource {
     }
 
     /**
-     * Tests whether the dialect represents a concrete database implementation.
-     *
-     * @param dialect the dialect to test
-     * @return {@code true} when the dialect is concrete
-     */
-    private boolean isResolvedDialect(Dialect dialect) {
-        return dialect != null && !"Unknown".equalsIgnoreCase(dialect.getDatabase());
-    }
-
-    /**
      * Cache key for parsed dynamic MyBatis SQL sources.
-     *
-     * @author Kimi Liu
      */
     private static final class DynamicSqlSourceKey {
 

@@ -98,26 +98,33 @@ public class RadiusServerScheme implements ProtocolScheme<RadiusServerOptions> {
     }
 
     /**
-     * Creates one official specification citation.
+     * Returns the formal RADIUS conformance declaration.
      *
-     * @param url     official RFC URL
-     * @param section implemented subject description
-     * @return immutable citation
+     * @return present RADIUS conformance
      */
-    private static Conformance.Citation citation(final String url, final String section) {
-        return new Conformance.Citation(url, section);
+    @Override
+    public Optional<Conformance> conformance() {
+        return Optional.of(CONFORMANCE);
     }
 
     /**
-     * Creates one required non-secret management field.
+     * Returns no defaults because accepted versions and security policy are deployment decisions.
      *
-     * @param key   stable options key
-     * @param label human-readable field label
-     * @param type  management presentation type
-     * @return immutable field declaration
+     * @return empty options defaults
      */
-    private static Form.Field field(final String key, final String label, final Form.Type type) {
-        return new Form.Field(key, label, type, true, Optional.empty(), List.of());
+    @Override
+    public Optional<RadiusServerOptions> defaults() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the exact external management form.
+     *
+     * @return immutable RADIUS options form
+     */
+    @Override
+    public Form form() {
+        return FORM;
     }
 
     /**
@@ -128,6 +135,16 @@ public class RadiusServerScheme implements ProtocolScheme<RadiusServerOptions> {
     @Override
     public String id() {
         return ID;
+    }
+
+    /**
+     * Returns the Access and Accounting capability manifest.
+     *
+     * @return immutable two-operation manifest
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return MANIFEST;
     }
 
     /**
@@ -152,43 +169,26 @@ public class RadiusServerScheme implements ProtocolScheme<RadiusServerOptions> {
     }
 
     /**
-     * Returns the Access and Accounting capability manifest.
+     * Creates one official specification citation.
      *
-     * @return immutable two-operation manifest
+     * @param url     official RFC URL
+     * @param section implemented subject description
+     * @return immutable citation
      */
-    @Override
-    public Capability.Manifest manifest() {
-        return MANIFEST;
+    private static Conformance.Citation citation(final String url, final String section) {
+        return new Conformance.Citation(url, section);
     }
 
     /**
-     * Returns the formal RADIUS conformance declaration.
+     * Creates one required non-secret management field.
      *
-     * @return present RADIUS conformance
+     * @param key   stable options key
+     * @param label human-readable field label
+     * @param type  management presentation type
+     * @return immutable field declaration
      */
-    @Override
-    public Optional<Conformance> conformance() {
-        return Optional.of(CONFORMANCE);
-    }
-
-    /**
-     * Returns the exact external management form.
-     *
-     * @return immutable RADIUS options form
-     */
-    @Override
-    public Form form() {
-        return FORM;
-    }
-
-    /**
-     * Returns no defaults because accepted versions and security policy are deployment decisions.
-     *
-     * @return empty options defaults
-     */
-    @Override
-    public Optional<RadiusServerOptions> defaults() {
-        return Optional.empty();
+    private static Form.Field field(final String key, final String label, final Form.Type type) {
+        return new Form.Field(key, label, type, true, Optional.empty(), List.of());
     }
 
 }

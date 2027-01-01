@@ -81,6 +81,25 @@ public abstract class AbstractCollValueMap<K, V> extends MapWrapper<K, Collectio
     }
 
     /**
+     * Filters this map in place using a key-value predicate. Each collection is replaced by a collection of this
+     * instance's default type containing only the retained values; keys with no retained values remain present.
+     *
+     * @param filter The predicate to apply to each key-value pair. Values for which the predicate returns {@code true}
+     *               are retained.
+     * @return This map after filtering.
+     */
+    @Override
+    public MultipleValueMap<K, V> filterAllValues(final BiPredicateX<K, V> filter) {
+        entrySet().forEach(e -> {
+            final K k = e.getKey();
+            final Collection<V> coll = e.getValue().stream().filter(v -> filter.test(k, v))
+                    .collect(Collectors.toCollection(this::createCollection));
+            e.setValue(coll);
+        });
+        return this;
+    }
+
+    /**
      * Appends all elements from the given collection to the collection of values associated with the specified key. If
      * no collection is associated with the key, a new one is created using {@link #createCollection()}. A null input is
      * ignored; an empty input can still create and retain an empty collection mapping.
@@ -111,19 +130,6 @@ public abstract class AbstractCollValueMap<K, V> extends MapWrapper<K, Collectio
     }
 
     /**
-     * Removes a single occurrence of the specified value from the collection associated with the given key. The key
-     * remains mapped to an empty collection when the final value is removed.
-     *
-     * @param key   The key from which the value is to be removed.
-     * @param value The value to remove.
-     * @return {@code true} if the value was removed, {@code false} otherwise.
-     */
-    @Override
-    public boolean removeValue(final K key, final V value) {
-        return Optional.ofNullable(super.get(key)).map(t -> t.remove(value)).orElse(false);
-    }
-
-    /**
      * Removes all occurrences of the specified values from the collection associated with the given key. The key
      * remains mapped to an empty collection when the final value is removed.
      *
@@ -141,22 +147,16 @@ public abstract class AbstractCollValueMap<K, V> extends MapWrapper<K, Collectio
     }
 
     /**
-     * Filters this map in place using a key-value predicate. Each collection is replaced by a collection of this
-     * instance's default type containing only the retained values; keys with no retained values remain present.
+     * Removes a single occurrence of the specified value from the collection associated with the given key. The key
+     * remains mapped to an empty collection when the final value is removed.
      *
-     * @param filter The predicate to apply to each key-value pair. Values for which the predicate returns {@code true}
-     *               are retained.
-     * @return This map after filtering.
+     * @param key   The key from which the value is to be removed.
+     * @param value The value to remove.
+     * @return {@code true} if the value was removed, {@code false} otherwise.
      */
     @Override
-    public MultipleValueMap<K, V> filterAllValues(final BiPredicateX<K, V> filter) {
-        entrySet().forEach(e -> {
-            final K k = e.getKey();
-            final Collection<V> coll = e.getValue().stream().filter(v -> filter.test(k, v))
-                    .collect(Collectors.toCollection(this::createCollection));
-            e.setValue(coll);
-        });
-        return this;
+    public boolean removeValue(final K key, final V value) {
+        return Optional.ofNullable(super.get(key)).map(t -> t.remove(value)).orElse(false);
     }
 
     /**

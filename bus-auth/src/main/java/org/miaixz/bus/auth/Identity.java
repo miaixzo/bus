@@ -77,7 +77,6 @@ public record Identity(String sourceId, String subject, JsonValue.ObjectValue at
      * @param type     verified evidence category
      * @param strength achieved authentication strength
      * @param claim    verified derived claim and provenance
-     * @author Kimi Liu
      */
     public record Evidence(Type type, Strength strength, Claim claim) {
 
@@ -96,9 +95,35 @@ public record Identity(String sourceId, String subject, JsonValue.ObjectValue at
         }
 
         /**
-         * Enumerates verified authentication evidence categories.
+         * Carries one safe verified claim together with its issuer and verification time.
          *
-         * @author Kimi Liu
+         * @param name       stable claim name
+         * @param value      immutable implementation-neutral verified value
+         * @param issuer     trusted issuer or verifier identifier
+         * @param verifiedAt instant at which the value was verified
+         */
+        public record Claim(String name, JsonValue value, String issuer, Instant verifiedAt) {
+
+            /**
+             * Creates a verified claim with explicit provenance.
+             *
+             * @param name       non-blank stable claim name
+             * @param value      implementation-neutral verified value
+             * @param issuer     non-blank trusted issuer or verifier identifier
+             * @param verifiedAt verification instant
+             * @throws IllegalArgumentException if text is blank or another component is {@code null}
+             */
+            public Claim {
+                Assert.notBlank(name, "Evidence claim name must not be blank");
+                Assert.notNull(value, "Evidence claim value must not be null");
+                Assert.notBlank(issuer, "Evidence claim issuer must not be blank");
+                Assert.notNull(verifiedAt, "Evidence claim verification time must not be null");
+            }
+
+        }
+
+        /**
+         * Enumerates verified authentication evidence categories.
          */
         public enum Type {
 
@@ -131,8 +156,6 @@ public record Identity(String sourceId, String subject, JsonValue.ObjectValue at
 
         /**
          * Enumerates the assurance strength established by verified authentication evidence.
-         *
-         * @author Kimi Liu
          */
         public enum Strength {
 
@@ -150,35 +173,6 @@ public record Identity(String sourceId, String subject, JsonValue.ObjectValue at
              * Verified authentication uses a phishing-resistant mechanism.
              */
             PHISHING_RESISTANT
-
-        }
-
-        /**
-         * Carries one safe verified claim together with its issuer and verification time.
-         *
-         * @param name       stable claim name
-         * @param value      immutable implementation-neutral verified value
-         * @param issuer     trusted issuer or verifier identifier
-         * @param verifiedAt instant at which the value was verified
-         * @author Kimi Liu
-         */
-        public record Claim(String name, JsonValue value, String issuer, Instant verifiedAt) {
-
-            /**
-             * Creates a verified claim with explicit provenance.
-             *
-             * @param name       non-blank stable claim name
-             * @param value      implementation-neutral verified value
-             * @param issuer     non-blank trusted issuer or verifier identifier
-             * @param verifiedAt verification instant
-             * @throws IllegalArgumentException if text is blank or another component is {@code null}
-             */
-            public Claim {
-                Assert.notBlank(name, "Evidence claim name must not be blank");
-                Assert.notNull(value, "Evidence claim value must not be null");
-                Assert.notBlank(issuer, "Evidence claim issuer must not be blank");
-                Assert.notNull(verifiedAt, "Evidence claim verification time must not be null");
-            }
 
         }
 

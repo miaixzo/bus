@@ -75,6 +75,51 @@ public class SseCall extends MonoCall<SseSession> {
     }
 
     /**
+     * Cancels the opened session when present.
+     */
+    @Override
+    protected void cancelRunning() {
+        final SseSession current = session.get();
+        if (current != null) {
+            current.cancel();
+        }
+    }
+
+    /**
+     * Cancels a session produced after cancellation.
+     *
+     * @param value session produced after cancellation, or {@code null}
+     */
+    @Override
+    protected void closeAfterCancelled(final SseSession value) {
+        if (value != null) {
+            value.cancel();
+        }
+    }
+
+    /**
+     * Returns the dispatch key.
+     *
+     * @return configured asynchronous dispatch key
+     */
+    @Override
+    protected String dispatchKey() {
+        return key;
+    }
+
+    /**
+     * Performs the SSE open operation.
+     *
+     * @return result returned by the SSE-open function
+     */
+    @Override
+    protected SseSession perform() {
+        final SseSession opened = operation.apply(cancellation());
+        session.set(opened);
+        return opened;
+    }
+
+    /**
      * Creates a call with the shared default timeout policy.
      *
      * @param dispatcher dispatcher used by no-argument {@code enqueue()}
@@ -118,18 +163,6 @@ public class SseCall extends MonoCall<SseSession> {
     }
 
     /**
-     * Validates and returns a required reference.
-     *
-     * @param value reference to validate
-     * @param name  logical reference name used in the validation message
-     * @param <T>   reference type
-     * @return the validated non-null reference
-     */
-    private static <T> T require(final T value, final String name) {
-        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
-    }
-
-    /**
      * Claims the call's single submission path and opens the SSE session synchronously.
      *
      * @return session returned by the configured operation, which may be {@code null}
@@ -139,48 +172,15 @@ public class SseCall extends MonoCall<SseSession> {
     }
 
     /**
-     * Performs the SSE open operation.
+     * Validates and returns a required reference.
      *
-     * @return result returned by the SSE-open function
+     * @param value reference to validate
+     * @param name  logical reference name used in the validation message
+     * @param <T>   reference type
+     * @return the validated non-null reference
      */
-    @Override
-    protected SseSession perform() {
-        final SseSession opened = operation.apply(cancellation());
-        session.set(opened);
-        return opened;
-    }
-
-    /**
-     * Cancels the opened session when present.
-     */
-    @Override
-    protected void cancelRunning() {
-        final SseSession current = session.get();
-        if (current != null) {
-            current.cancel();
-        }
-    }
-
-    /**
-     * Cancels a session produced after cancellation.
-     *
-     * @param value session produced after cancellation, or {@code null}
-     */
-    @Override
-    protected void closeAfterCancelled(final SseSession value) {
-        if (value != null) {
-            value.cancel();
-        }
-    }
-
-    /**
-     * Returns the dispatch key.
-     *
-     * @return configured asynchronous dispatch key
-     */
-    @Override
-    protected String dispatchKey() {
-        return key;
+    private static <T> T require(final T value, final String name) {
+        return Assert.notNull(value, () -> new ValidateException(name + " must not be null"));
     }
 
 }

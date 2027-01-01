@@ -86,24 +86,6 @@ public class KParameter {
     }
 
     /**
-     * Retrieves the name of the parameter.
-     *
-     * @return The parameter name as a {@code String}.
-     */
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Retrieves the Java {@link Class} representing the type of the parameter.
-     *
-     * @return The parameter type as a {@link Class} object.
-     */
-    public Class<?> getType() {
-        return type;
-    }
-
-    /**
      * Compares this {@code KParameter} to the specified object. The result is {@code true} if and only if the argument
      * is not {@code null} and is a {@code KParameter} object that has the same name and type as this object.
      *
@@ -121,6 +103,24 @@ public class KParameter {
         }
         final KParameter that = (KParameter) o;
         return Objects.equals(name, that.name) && Objects.equals(type, that.type);
+    }
+
+    /**
+     * Retrieves the name of the parameter.
+     *
+     * @return The parameter name as a {@code String}.
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Retrieves the Java {@link Class} representing the type of the parameter.
+     *
+     * @return The parameter type as a {@link Class} object.
+     */
+    public Class<?> getType() {
+        return type;
     }
 
     /**

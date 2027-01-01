@@ -76,6 +76,26 @@ public class Phase extends Samsara {
     }
 
     /**
+     * Gets the moon phase {@code n} positions away from this one.
+     *
+     * @param n The number of positions to move (positive for next, negative for previous).
+     * @return The new {@link Phase} instance.
+     */
+    public Phase next(int n) {
+        int size = getSize();
+        int i = index + n;
+        if (i < 0) {
+            i -= size;
+        }
+        i /= size;
+        LunarMonth m = LunarMonth.fromYm(lunarYear, lunarMonth);
+        if (i != 0) {
+            m = m.next(i);
+        }
+        return fromIndex(m.getYear(), m.getMonthValue(), nextIndex(n));
+    }
+
+    /**
      * Creates a {@code Phase} instance from a lunar year, month, and phase index.
      *
      * @param lunarYear  The lunar year.
@@ -100,23 +120,23 @@ public class Phase extends Samsara {
     }
 
     /**
-     * Gets the moon phase {@code n} positions away from this one.
+     * Gets the Gregorian (Solar) day of this phase.
      *
-     * @param n The number of positions to move (positive for next, negative for previous).
-     * @return The new {@link Phase} instance.
+     * @return The {@link SolarDay}.
      */
-    public Phase next(int n) {
-        int size = getSize();
-        int i = index + n;
-        if (i < 0) {
-            i -= size;
-        }
-        i /= size;
-        LunarMonth m = LunarMonth.fromYm(lunarYear, lunarMonth);
-        if (i != 0) {
-            m = m.next(i);
-        }
-        return fromIndex(m.getYear(), m.getMonthValue(), nextIndex(n));
+    public SolarDay getSolarDay() {
+        SolarDay d = getStartSolarTime().getSolarDay();
+        return index % 2 == 1 ? d.next(1) : d;
+    }
+
+    /**
+     * Gets the Gregorian (Solar) time of this phase.
+     *
+     * @return The {@link SolarTime}.
+     */
+    public SolarTime getSolarTime() {
+        SolarTime t = getStartSolarTime();
+        return index % 2 == 1 ? t.next(1) : t;
     }
 
     /**
@@ -142,29 +162,7 @@ public class Phase extends Samsara {
     }
 
     /**
-     * Gets the Gregorian (Solar) time of this phase.
-     *
-     * @return The {@link SolarTime}.
-     */
-    public SolarTime getSolarTime() {
-        SolarTime t = getStartSolarTime();
-        return index % 2 == 1 ? t.next(1) : t;
-    }
-
-    /**
-     * Gets the Gregorian (Solar) day of this phase.
-     *
-     * @return The {@link SolarDay}.
-     */
-    public SolarDay getSolarDay() {
-        SolarDay d = getStartSolarTime().getSolarDay();
-        return index % 2 == 1 ? d.next(1) : d;
-    }
-
-    /**
      * Represents a specific day within a moon phase.
-     *
-     * @author Kimi Liu
      */
     public static class PhaseDay extends Replenish {
 

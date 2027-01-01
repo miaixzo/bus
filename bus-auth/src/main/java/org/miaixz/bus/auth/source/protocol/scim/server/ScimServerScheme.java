@@ -179,6 +179,77 @@ public class ScimServerScheme implements ProtocolScheme<ScimServerOptions> {
     }
 
     /**
+     * Returns the formal SCIM 2.0 conformance declaration.
+     *
+     * @return present SCIM conformance
+     */
+    @Override
+    public Optional<Conformance> conformance() {
+        return Optional.of(CONFORMANCE);
+    }
+
+    /**
+     * Returns no defaults because endpoint and limits are external deployment decisions.
+     *
+     * @return empty options defaults
+     */
+    @Override
+    public Optional<ScimServerOptions> defaults() {
+        return Optional.empty();
+    }
+
+    /**
+     * Returns the external management form for SCIM deployment options.
+     *
+     * @return immutable SCIM Service Provider form
+     */
+    @Override
+    public Form form() {
+        return FORM;
+    }
+
+    /**
+     * Returns the stable SCIM server scheme identifier.
+     *
+     * @return {@value #ID}
+     */
+    @Override
+    public String id() {
+        return ID;
+    }
+
+    /**
+     * Returns every potential SCIM capability before compiler narrowing.
+     *
+     * @return immutable SCIM capability manifest
+     */
+    @Override
+    public Capability.Manifest manifest() {
+        return MANIFEST;
+    }
+
+    /**
+     * Returns management presentation metadata for a SCIM Service Provider.
+     *
+     * @return immutable SCIM server metadata
+     */
+    @Override
+    public Metadata metadata() {
+        return new Metadata("SCIM Server", "Exposes standards-based identity provisioning resources through SCIM.",
+                "scim");
+    }
+
+    /**
+     * Returns the SCIM Service Provider category.
+     *
+     * @return SCIM Service Provider type
+     */
+    @Override
+    public Protocol protocol() {
+        return Protocol.SCIM;
+    }
+
+    /**
      * Creates one direct SCIM Service Provider capability requiring authenticated client access.
      *
      * @param key          direction-neutral SCIM operation key
@@ -211,77 +282,6 @@ public class ScimServerScheme implements ProtocolScheme<ScimServerOptions> {
             final Form.Type type,
             final boolean required) {
         return new Form.Field(key, label, type, required, Optional.empty(), List.of());
-    }
-
-    /**
-     * Returns the stable SCIM server scheme identifier.
-     *
-     * @return {@value #ID}
-     */
-    @Override
-    public String id() {
-        return ID;
-    }
-
-    /**
-     * Returns management presentation metadata for a SCIM Service Provider.
-     *
-     * @return immutable SCIM server metadata
-     */
-    @Override
-    public Metadata metadata() {
-        return new Metadata("SCIM Server", "Exposes standards-based identity provisioning resources through SCIM.",
-                "scim");
-    }
-
-    /**
-     * Returns the SCIM Service Provider category.
-     *
-     * @return SCIM Service Provider type
-     */
-    @Override
-    public Protocol protocol() {
-        return Protocol.SCIM;
-    }
-
-    /**
-     * Returns every potential SCIM capability before compiler narrowing.
-     *
-     * @return immutable SCIM capability manifest
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return MANIFEST;
-    }
-
-    /**
-     * Returns the formal SCIM 2.0 conformance declaration.
-     *
-     * @return present SCIM conformance
-     */
-    @Override
-    public Optional<Conformance> conformance() {
-        return Optional.of(CONFORMANCE);
-    }
-
-    /**
-     * Returns the external management form for SCIM deployment options.
-     *
-     * @return immutable SCIM Service Provider form
-     */
-    @Override
-    public Form form() {
-        return FORM;
-    }
-
-    /**
-     * Returns no defaults because endpoint and limits are external deployment decisions.
-     *
-     * @return empty options defaults
-     */
-    @Override
-    public Optional<ScimServerOptions> defaults() {
-        return Optional.empty();
     }
 
 }

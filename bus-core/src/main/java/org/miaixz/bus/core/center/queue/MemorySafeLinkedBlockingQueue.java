@@ -86,7 +86,6 @@ public class MemorySafeLinkedBlockingQueue<E> extends CheckedLinkedBlockingQueue
      * A `PredicateX` that checks if there is sufficient free memory.
      *
      * @param <E> The element type.
-     * @author Kimi Liu
      */
     private static class MemoryChecker<E> implements PredicateX<E> {
 
@@ -123,8 +122,6 @@ public class MemorySafeLinkedBlockingQueue<E> extends CheckedLinkedBlockingQueue
     /**
      * A scheduled task that periodically calculates the available free memory. This avoids calling
      * `Runtime.getRuntime().freeMemory()` on every single queue operation.
-     *
-     * @author Kimi Liu
      */
     private static class FreeMemoryCalculator extends SimpleScheduler<Long> {
 

@@ -53,31 +53,6 @@ public class TripletConverter extends ConverterWithRoot implements Serializable 
     }
 
     /**
-     * Converts Map to Triplet
-     *
-     * @param leftType   the key type
-     * @param rightType  the value type
-     * @param map        the map to convert
-     * @param middleType target middle-element type
-     * @return the Triplet
-     */
-    private Triplet<?, ?, ?> mapToTriple(
-            final Type leftType,
-            final Type middleType,
-            final Type rightType,
-            final Map map) {
-
-        final Object left = map.get("left");
-        final Object middle = map.get("middle");
-        final Object right = map.get("right");
-
-        return Triplet.of(
-                TypeKit.isUnknown(leftType) ? left : converter.convert(leftType, left),
-                TypeKit.isUnknown(middleType) ? middle : converter.convert(middleType, middle),
-                TypeKit.isUnknown(rightType) ? right : converter.convert(rightType, right));
-    }
-
-    /**
      * Convert method.
      *
      * @param targetType The target type to convert to.
@@ -125,6 +100,31 @@ public class TripletConverter extends ConverterWithRoot implements Serializable 
         }
 
         throw new ConvertException("Unsupported to map from [{}] of type: {}", value, value.getClass().getName());
+    }
+
+    /**
+     * Converts Map to Triplet
+     *
+     * @param leftType   the key type
+     * @param rightType  the value type
+     * @param map        the map to convert
+     * @param middleType target middle-element type
+     * @return the Triplet
+     */
+    private Triplet<?, ?, ?> mapToTriple(
+            final Type leftType,
+            final Type middleType,
+            final Type rightType,
+            final Map map) {
+
+        final Object left = map.get("left");
+        final Object middle = map.get("middle");
+        final Object right = map.get("right");
+
+        return Triplet.of(
+                TypeKit.isUnknown(leftType) ? left : converter.convert(leftType, left),
+                TypeKit.isUnknown(middleType) ? middle : converter.convert(middleType, middle),
+                TypeKit.isUnknown(rightType) ? right : converter.convert(rightType, right));
     }
 
 }

@@ -24,7 +24,9 @@ import org.miaixz.bus.opencv.core.Mat;
 import org.miaixz.bus.opencv.core.Rect;
 
 /**
- * Not an API. This class is under development and can be changed or removed at any moment.
+ * Experimental traversal scaffold for copying padded image tiles into and out of processing buffers. The per-tile
+ * operation is not implemented, so this class does not currently provide a working processing algorithm. This is not a
+ * stable API and may change or be removed.
  *
  * @author Kimi Liu
  */
@@ -89,6 +91,17 @@ public class TiledAlgorithm {
     }
 
     /**
+     * Copies the source tile.
+     *
+     * @param sourceImage the source image.
+     * @param tileInput   the tile input.
+     * @param tile        the tile.
+     */
+    private void copySourceTile(Mat sourceImage, Mat tileInput, Rect tile) {
+        TiledProcessor.copyTileFromSource(sourceImage, tileInput, tile, mBorderType, tile.x, tile.y);
+    }
+
+    /**
      * Copies the tile to result image.
      *
      * @param tileOutput  the tile output.
@@ -128,17 +141,6 @@ public class TiledAlgorithm {
      */
     private void processTileImpl(Mat tileInput, Mat tileOutput) {
         // No tile processing is currently implemented.
-    }
-
-    /**
-     * Copies the source tile.
-     *
-     * @param sourceImage the source image.
-     * @param tileInput   the tile input.
-     * @param tile        the tile.
-     */
-    private void copySourceTile(Mat sourceImage, Mat tileInput, Rect tile) {
-        TiledProcessor.copyTileFromSource(sourceImage, tileInput, tile, mBorderType, tile.x, tile.y);
     }
 
 }

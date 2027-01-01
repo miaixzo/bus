@@ -44,20 +44,6 @@ public abstract class AbstractEntry<K, V> implements Map.Entry<K, V> {
     }
 
     /**
-     * Sets the value associated with this entry. This default implementation throws an
-     * {@link UnsupportedOperationException}, indicating that the entry is read-only. Subclasses can override this
-     * method to provide mutable entry behavior.
-     *
-     * @param value The new value to be stored in this entry.
-     * @return (Never returns, as an exception is always thrown).
-     * @throws UnsupportedOperationException always, unless overridden by a subclass.
-     */
-    @Override
-    public V setValue(final V value) {
-        throw new UnsupportedOperationException("Entry is read only.");
-    }
-
-    /**
      * Compares the specified object with this entry for equality. Returns {@code true} if the given object is also a
      * map entry and the two entries represent the same mapping. More formally, two entries {@code e1} and {@code e2}
      * represent the same mapping if {@code (e1.getKey()==null ? e2.getKey()==null : e1.getKey().equals(e2.getKey()))}
@@ -85,6 +71,20 @@ public abstract class AbstractEntry<K, V> implements Map.Entry<K, V> {
         final K k = getKey();
         final V v = getValue();
         return ((k == null) ? 0 : k.hashCode()) ^ ((v == null) ? 0 : v.hashCode());
+    }
+
+    /**
+     * Sets the value associated with this entry. This default implementation throws an
+     * {@link UnsupportedOperationException}, indicating that the entry is read-only. Subclasses can override this
+     * method to provide mutable entry behavior.
+     *
+     * @param value The new value to be stored in this entry.
+     * @return (Never returns, as an exception is always thrown).
+     * @throws UnsupportedOperationException always, unless overridden by a subclass.
+     */
+    @Override
+    public V setValue(final V value) {
+        throw new UnsupportedOperationException("Entry is read only.");
     }
 
     /**

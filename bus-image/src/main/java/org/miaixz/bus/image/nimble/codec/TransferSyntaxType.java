@@ -25,7 +25,7 @@ import org.miaixz.bus.image.galaxy.data.Attributes;
 import org.miaixz.bus.image.galaxy.data.VR;
 
 /**
- * Defines the TransferSyntaxType values.
+ * Classifies transfer syntaxes and exposes pixel/waveform encapsulation behavior and codec sample-layout limits.
  *
  * @author Kimi Liu
  */
@@ -35,6 +35,10 @@ public enum TransferSyntaxType {
      * Constant for the native value.
      */
     NATIVE(false, false, true, 16, 0),
+    /**
+     * Native pixels encapsulated in one uncompressed or individually deflated item per frame.
+     */
+    ENCAPSULATED_NATIVE(true, true, true, 32, 0),
     /**
      * Constant for the jpeg baseline value.
      */
@@ -84,6 +88,10 @@ public enum TransferSyntaxType {
      */
     DEFLATED(false, false, true, 16, 0),
     /**
+     * T.261 encapsulates waveform data rather than pixel data and supports up to 24 stored bits.
+     */
+    T261(false, false, true, 24, 0, true),
+    /**
      * Constant for the unknown value.
      */
     UNKNOWN(false, false, true, 16, 0);
@@ -114,6 +122,11 @@ public enum TransferSyntaxType {
     private final int planarConfiguration;
 
     /**
+     * Whether waveform data is encapsulated.
+     */
+    private final boolean waveformDataEncapsulated;
+
+    /**
      * Creates a new instance.
      *
      * @param pixeldataEncapsulated      the pixeldata encapsulated.
@@ -124,11 +137,55 @@ public enum TransferSyntaxType {
      */
     TransferSyntaxType(boolean pixeldataEncapsulated, boolean frameSpanMultipleFragments, boolean encodeSigned,
             int maxBitsStored, int planarConfiguration) {
+        this(pixeldataEncapsulated, frameSpanMultipleFragments, encodeSigned, maxBitsStored, planarConfiguration,
+                false);
+    }
+
+    /**
+     * Creates a transfer syntax with an explicit waveform encapsulation flag.
+     *
+     * @param pixeldataEncapsulated      whether pixel data is encapsulated
+     * @param frameSpanMultipleFragments whether frames may span fragments
+     * @param encodeSigned               whether signed samples can be encoded
+     * @param maxBitsStored              the maximum stored bits
+     * @param planarConfiguration        the planar configuration
+     * @param waveformDataEncapsulated   whether waveform data is encapsulated
+     */
+    TransferSyntaxType(boolean pixeldataEncapsulated, boolean frameSpanMultipleFragments, boolean encodeSigned,
+            int maxBitsStored, int planarConfiguration, boolean waveformDataEncapsulated) {
         this.pixeldataEncapsulated = pixeldataEncapsulated;
         this.frameSpanMultipleFragments = frameSpanMultipleFragments;
         this.encodeSigned = encodeSigned;
         this.maxBitsStored = maxBitsStored;
         this.planarConfiguration = planarConfiguration;
+        this.waveformDataEncapsulated = waveformDataEncapsulated;
+    }
+
+    /**
+     * Executes the adjust bits stored to12 operation.
+     *
+     * @param attrs the attrs.
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean adjustBitsStoredTo12(Attributes attrs) {
+        if (maxBitsStored == 12) {
+            int bitsStored = attrs.getInt(Tag.BitsStored, 8);
+            if (bitsStored > 8 && bitsStored < 12) {
+                attrs.setInt(Tag.BitsStored, VR.US, 12);
+                attrs.setInt(Tag.HighBit, VR.US, 11);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Determines whether encode signed.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean canEncodeSigned() {
+        return encodeSigned;
     }
 
     /**
@@ -143,6 +200,10 @@ public enum TransferSyntaxType {
             case UID.ExplicitVRLittleEndian:
             case UID.ExplicitVRBigEndian:
                 return NATIVE;
+
+            case UID.EncapsulatedUncompressedExplicitVRLittleEndian:
+            case UID.DeflatedImageFrameCompression:
+                return ENCAPSULATED_NATIVE;
 
             case UID.DeflatedExplicitVRLittleEndian:
                 return DEFLATED;
@@ -208,9 +269,31 @@ public enum TransferSyntaxType {
             case UID.RLELossless:
                 return RLE;
 
+            case UID.T261Lossless:
+            case UID.T261Lossy:
+                return T261;
+
             default:
                 return UNKNOWN;
         }
+    }
+
+    /**
+     * Gets the max bits stored.
+     *
+     * @return the max bits stored.
+     */
+    public int getMaxBitsStored() {
+        return maxBitsStored;
+    }
+
+    /**
+     * Gets the planar configuration.
+     *
+     * @return the planar configuration.
+     */
+    public int getPlanarConfiguration() {
+        return planarConfiguration;
     }
 
     /**
@@ -247,11 +330,30 @@ public enum TransferSyntaxType {
             case UID.MPEG4HP42STEREOF:
             case UID.HEVCMP51:
             case UID.HEVCM10P51:
+            case UID.T261Lossy:
                 return true;
 
             default:
                 return false;
         }
+    }
+
+    /**
+     * Determines whether pixeldata encapsulated.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isPixeldataEncapsulated() {
+        return pixeldataEncapsulated;
+    }
+
+    /**
+     * Determines whether this transfer syntax encapsulates waveform data.
+     *
+     * @return true if waveform data is encapsulated
+     */
+    public boolean isWaveformDataEncapsulated() {
+        return waveformDataEncapsulated;
     }
 
     /**
@@ -280,66 +382,12 @@ public enum TransferSyntaxType {
     }
 
     /**
-     * Determines whether pixeldata encapsulated.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isPixeldataEncapsulated() {
-        return pixeldataEncapsulated;
-    }
-
-    /**
-     * Determines whether encode signed.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean canEncodeSigned() {
-        return encodeSigned;
-    }
-
-    /**
      * Executes the may frame span multiple fragments operation.
      *
      * @return true if the condition is met; otherwise false.
      */
     public boolean mayFrameSpanMultipleFragments() {
         return frameSpanMultipleFragments;
-    }
-
-    /**
-     * Gets the planar configuration.
-     *
-     * @return the planar configuration.
-     */
-    public int getPlanarConfiguration() {
-        return planarConfiguration;
-    }
-
-    /**
-     * Gets the max bits stored.
-     *
-     * @return the max bits stored.
-     */
-    public int getMaxBitsStored() {
-        return maxBitsStored;
-    }
-
-    /**
-     * Executes the adjust bits stored to12 operation.
-     *
-     * @param attrs the attrs.
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean adjustBitsStoredTo12(Attributes attrs) {
-        if (maxBitsStored == 12) {
-            int bitsStored = attrs.getInt(Tag.BitsStored, 8);
-            if (bitsStored > 8 && bitsStored < 12) {
-                attrs.setInt(Tag.BitsStored, VR.US, 12);
-                attrs.setInt(Tag.HighBit, VR.US, 11);
-                return true;
-            }
-        }
-        return false;
     }
 
 }

@@ -44,16 +44,6 @@ public class AddressProvider extends AbstractProvider {
     }
 
     /**
-     * Returns the masking strategy used to register this address provider.
-     *
-     * @return {@link EnumValue.Masking#ADDRESS}
-     */
-    @Override
-    public EnumValue.Masking type() {
-        return EnumValue.Masking.ADDRESS;
-    }
-
-    /**
      * Applies address-specific desensitization logic to the provided value.
      *
      * @param object  The object containing the address string to be desensitized.
@@ -83,6 +73,16 @@ public class AddressProvider extends AbstractProvider {
         } else {
             return value.substring(0, LEFT + 1).concat(StringKit.fill(5, shield.shadow()));
         }
+    }
+
+    /**
+     * Returns the masking strategy used to register this address provider.
+     *
+     * @return {@link EnumValue.Masking#ADDRESS}
+     */
+    @Override
+    public EnumValue.Masking type() {
+        return EnumValue.Masking.ADDRESS;
     }
 
 }

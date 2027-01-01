@@ -80,26 +80,6 @@ public class NativeHistogram implements Histogram {
     }
 
     /**
-     * Record a single observed value.
-     *
-     * @param value the observed value (e.g. response size in bytes)
-     */
-    @Override
-    public void record(double value) {
-        if (!Double.isFinite(value)) {
-            throw new IllegalArgumentException("Histogram value must be finite");
-        }
-        countTotal.incrementAndGet();
-        sumTotal.add(value);
-        digest.add(value);
-        synchronized (this) {
-            if (value > maxValue) {
-                maxValue = value;
-            }
-        }
-    }
-
-    /**
      * Returns the total number of recorded values.
      *
      * @return number of recorded observations
@@ -107,16 +87,6 @@ public class NativeHistogram implements Histogram {
     @Override
     public long count() {
         return countTotal.get();
-    }
-
-    /**
-     * Returns the sum of all recorded values.
-     *
-     * @return sum of all recorded observations
-     */
-    @Override
-    public double totalAmount() {
-        return sumTotal.sum();
     }
 
     /**
@@ -144,6 +114,26 @@ public class NativeHistogram implements Histogram {
     }
 
     /**
+     * Record a single observed value.
+     *
+     * @param value the observed value (e.g. response size in bytes)
+     */
+    @Override
+    public void record(double value) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException("Histogram value must be finite");
+        }
+        countTotal.incrementAndGet();
+        sumTotal.add(value);
+        digest.add(value);
+        synchronized (this) {
+            if (value > maxValue) {
+                maxValue = value;
+            }
+        }
+    }
+
+    /**
      * Returns an atomic snapshot for cross-instance aggregation.
      *
      * @return atomic snapshot of the histogram state
@@ -152,6 +142,16 @@ public class NativeHistogram implements Histogram {
     public TimerSnapshot snapshot() {
         return new TimerSnapshot(name, tags.clone(), countTotal.get(), sumTotal.sum(), max(), Normal.EMPTY_LONG_ARRAY,
                 Normal.EMPTY_DOUBLE_ARRAY);
+    }
+
+    /**
+     * Returns the sum of all recorded values.
+     *
+     * @return sum of all recorded observations
+     */
+    @Override
+    public double totalAmount() {
+        return sumTotal.sum();
     }
 
 }

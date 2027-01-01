@@ -65,6 +65,16 @@ public class DialectListener implements DataSourceListener, AutoCloseable {
     }
 
     /**
+     * Removes all MyBatis configuration bindings owned by this application context.
+     */
+    @Override
+    public void close() {
+        this.configurations.forEach(DialectRegistry::removeDialectProvider);
+        this.configurations.clear();
+        this.dialects.clear();
+    }
+
+    /**
      * Detects and registers the dialect for an available datasource route.
      *
      * @param key        routing key
@@ -96,16 +106,6 @@ public class DialectListener implements DataSourceListener, AutoCloseable {
         Configuration value = Objects.requireNonNull(configuration, "configuration");
         this.configurations.add(value);
         DialectRegistry.setDialectProvider(value, this::currentDialect);
-    }
-
-    /**
-     * Removes all MyBatis configuration bindings owned by this application context.
-     */
-    @Override
-    public void close() {
-        this.configurations.forEach(DialectRegistry::removeDialectProvider);
-        this.configurations.clear();
-        this.dialects.clear();
     }
 
     /**

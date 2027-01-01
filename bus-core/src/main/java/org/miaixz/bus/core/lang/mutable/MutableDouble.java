@@ -75,126 +75,15 @@ public class MutableDouble extends Number implements Comparable<MutableDouble>, 
     }
 
     /**
-     * Gets the value.
+     * Compares this {@code MutableDouble} object with the specified {@code MutableDouble} object.
      *
-     * @return the value
+     * @param other The other {@code MutableDouble} object to compare against.
+     * @return 0 if the values are equal, a negative integer if this value is less than the other value, or a positive
+     *         integer if this value is greater than the other value.
      */
     @Override
-    public Double get() {
-        return this.value;
-    }
-
-    /**
-     * Sets the value.
-     *
-     * @param value The new value.
-     */
-    public void set(final double value) {
-        this.value = value;
-    }
-
-    /**
-     * Set method.
-     *
-     * @param value replacement value
-     */
-    @Override
-    public void set(final Number value) {
-        this.value = value.doubleValue();
-    }
-
-    /**
-     * Increments the value by one.
-     *
-     * @return This MutableDouble instance.
-     */
-    public MutableDouble increment() {
-        value++;
-        return this;
-    }
-
-    /**
-     * Decrements the value by one.
-     *
-     * @return This MutableDouble instance.
-     */
-    public MutableDouble decrement() {
-        value--;
-        return this;
-    }
-
-    /**
-     * Adds the specified value to this MutableDouble.
-     *
-     * @param operand The value to add.
-     * @return This MutableDouble instance.
-     */
-    public MutableDouble add(final double operand) {
-        this.value += operand;
-        return this;
-    }
-
-    /**
-     * Adds the value of the specified Number to this MutableDouble.
-     *
-     * @param operand The value to add, must not be null.
-     * @return This MutableDouble instance.
-     */
-    public MutableDouble add(final Number operand) {
-        this.value += operand.doubleValue();
-        return this;
-    }
-
-    /**
-     * Subtracts the specified value from this MutableDouble.
-     *
-     * @param operand The value to subtract.
-     * @return This MutableDouble instance.
-     */
-    public MutableDouble subtract(final double operand) {
-        this.value -= operand;
-        return this;
-    }
-
-    /**
-     * Subtracts the value of the specified Number from this MutableDouble.
-     *
-     * @param operand The value to subtract, must not be null.
-     * @return This MutableDouble instance.
-     */
-    public MutableDouble subtract(final Number operand) {
-        this.value -= operand.doubleValue();
-        return this;
-    }
-
-    /**
-     * Returns the value of this MutableDouble as an {@code int}.
-     *
-     * @return The numeric value represented by this object after conversion to type {@code int}.
-     */
-    @Override
-    public int intValue() {
-        return (int) value;
-    }
-
-    /**
-     * Returns the value of this MutableDouble as a {@code long}.
-     *
-     * @return The numeric value represented by this object after conversion to type {@code long}.
-     */
-    @Override
-    public long longValue() {
-        return (long) value;
-    }
-
-    /**
-     * Returns the value of this MutableDouble as a {@code float}.
-     *
-     * @return The numeric value represented by this object after conversion to type {@code float}.
-     */
-    @Override
-    public float floatValue() {
-        return (float) value;
+    public int compareTo(final MutableDouble other) {
+        return CompareKit.compare(this.value, other.value);
     }
 
     /**
@@ -228,6 +117,26 @@ public class MutableDouble extends Number implements Comparable<MutableDouble>, 
     }
 
     /**
+     * Returns the value of this MutableDouble as a {@code float}.
+     *
+     * @return The numeric value represented by this object after conversion to type {@code float}.
+     */
+    @Override
+    public float floatValue() {
+        return (float) value;
+    }
+
+    /**
+     * Gets the value.
+     *
+     * @return the value
+     */
+    @Override
+    public Double get() {
+        return this.value;
+    }
+
+    /**
      * Returns the hash code for this MutableDouble.
      *
      * @return The hash code based on the current value.
@@ -238,15 +147,33 @@ public class MutableDouble extends Number implements Comparable<MutableDouble>, 
     }
 
     /**
-     * Compares this {@code MutableDouble} object with the specified {@code MutableDouble} object.
+     * Returns the value of this MutableDouble as an {@code int}.
      *
-     * @param other The other {@code MutableDouble} object to compare against.
-     * @return 0 if the values are equal, a negative integer if this value is less than the other value, or a positive
-     *         integer if this value is greater than the other value.
+     * @return The numeric value represented by this object after conversion to type {@code int}.
      */
     @Override
-    public int compareTo(final MutableDouble other) {
-        return CompareKit.compare(this.value, other.value);
+    public int intValue() {
+        return (int) value;
+    }
+
+    /**
+     * Returns the value of this MutableDouble as a {@code long}.
+     *
+     * @return The numeric value represented by this object after conversion to type {@code long}.
+     */
+    @Override
+    public long longValue() {
+        return (long) value;
+    }
+
+    /**
+     * Set method.
+     *
+     * @param value replacement value
+     */
+    @Override
+    public void set(final Number value) {
+        this.value = value.doubleValue();
     }
 
     /**
@@ -257,6 +184,79 @@ public class MutableDouble extends Number implements Comparable<MutableDouble>, 
     @Override
     public String toString() {
         return String.valueOf(value);
+    }
+
+    /**
+     * Adds the specified value to this MutableDouble.
+     *
+     * @param operand The value to add.
+     * @return This MutableDouble instance.
+     */
+    public MutableDouble add(final double operand) {
+        this.value += operand;
+        return this;
+    }
+
+    /**
+     * Adds the value of the specified Number to this MutableDouble.
+     *
+     * @param operand The value to add, must not be null.
+     * @return This MutableDouble instance.
+     */
+    public MutableDouble add(final Number operand) {
+        this.value += operand.doubleValue();
+        return this;
+    }
+
+    /**
+     * Decrements the value by one.
+     *
+     * @return This MutableDouble instance.
+     */
+    public MutableDouble decrement() {
+        value--;
+        return this;
+    }
+
+    /**
+     * Increments the value by one.
+     *
+     * @return This MutableDouble instance.
+     */
+    public MutableDouble increment() {
+        value++;
+        return this;
+    }
+
+    /**
+     * Sets the value.
+     *
+     * @param value The new value.
+     */
+    public void set(final double value) {
+        this.value = value;
+    }
+
+    /**
+     * Subtracts the specified value from this MutableDouble.
+     *
+     * @param operand The value to subtract.
+     * @return This MutableDouble instance.
+     */
+    public MutableDouble subtract(final double operand) {
+        this.value -= operand;
+        return this;
+    }
+
+    /**
+     * Subtracts the value of the specified Number from this MutableDouble.
+     *
+     * @param operand The value to subtract, must not be null.
+     * @return This MutableDouble instance.
+     */
+    public MutableDouble subtract(final Number operand) {
+        this.value -= operand.doubleValue();
+        return this;
     }
 
 }

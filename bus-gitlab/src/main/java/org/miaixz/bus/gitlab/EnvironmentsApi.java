@@ -47,50 +47,76 @@ public class EnvironmentsApi extends AbstractApi {
     }
 
     /**
-     * Get all environments for a given project.
+     * Create a new environment with the given name, external_url and tier.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/environments</code>
+     * <code>GitLab Endpoint:POST /projects/:id/environments</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @return a List of Environment instances
+     * @param name            the name of the environment
+     * @param externalUrl     the place to link to for this environment
+     * @param tier            the tier of the environment
+     * @return the created Environment instance
      * @throws RelevantException if any exception occurs
      */
-    public List<Environment> getEnvironments(Object projectIdOrPath) throws RelevantException {
-        return (getEnvironments(projectIdOrPath, getDefaultPerPage()).all());
+    public Environment createEnvironment(Object projectIdOrPath, String name, String externalUrl, String tier)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm().withParam("name", name, true)
+                .withParam("external_url", externalUrl).withParam("tier", tier);
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "environments");
+        return (response.readEntity(Environment.class));
     }
 
     /**
-     * Get a Stream of all environments for a given project.
+     * Stop an environment.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/environments</code>
+     * <code>GitLab Endpoint:POST /projects/:id/environments/:environment_id/stop</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @return a Stream of Environment instances
+     * @param environmentId   the ID of the environment to stop
+     * @return the Environment instance of the stopped environment
      * @throws RelevantException if any exception occurs
      */
-    public Stream<Environment> getEnvironmentsStream(Object projectIdOrPath) throws RelevantException {
-        return (getEnvironments(projectIdOrPath, getDefaultPerPage()).stream());
+    public Environment createEnvironment(Object projectIdOrPath, Long environmentId) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm();
+        Response response = post(
+                Response.Status.CREATED,
+                formData,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "environments",
+                environmentId,
+                "stop");
+        return (response.readEntity(Environment.class));
     }
 
     /**
-     * Get a Pager of all environments for a given project.
+     * Delete an environment.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/environments</code>
+     * <code>GitLab Endpoint: DELETE /projects/:id/environments/:environment_id</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param itemsPerPage    the number of Environment instances that will be fetched per page
-     * @return a Pager of Environment instances
+     * @param environmentId   the ID of the environment to delete
      * @throws RelevantException if any exception occurs
      */
-    public Pager<Environment> getEnvironments(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<Environment>(this, Environment.class, itemsPerPage, null, "projects",
-                getProjectIdOrPath(projectIdOrPath), "environments"));
+    public void deleteEnvironment(Object projectIdOrPath, Long environmentId) throws RelevantException {
+        delete(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "environments",
+                environmentId);
     }
 
     /**
@@ -117,6 +143,53 @@ public class EnvironmentsApi extends AbstractApi {
     }
 
     /**
+     * Get all environments for a given project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/environments</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @return a List of Environment instances
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Environment> getEnvironments(Object projectIdOrPath) throws RelevantException {
+        return (getEnvironments(projectIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of all environments for a given project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/environments</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param itemsPerPage    the number of Environment instances that will be fetched per page
+     * @return a Pager of Environment instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Environment> getEnvironments(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<Environment>(this, Environment.class, itemsPerPage, null, "projects",
+                getProjectIdOrPath(projectIdOrPath), "environments"));
+    }
+
+    /**
+     * Get a Stream of all environments for a given project.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/environments</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @return a Stream of Environment instances
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Environment> getEnvironmentsStream(Object projectIdOrPath) throws RelevantException {
+        return (getEnvironments(projectIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
      * Get a specific environment. as an Optional instance.
      *
      * <pre>
@@ -136,29 +209,26 @@ public class EnvironmentsApi extends AbstractApi {
     }
 
     /**
-     * Create a new environment with the given name, external_url and tier.
+     * Stop an environment.
      *
      * <pre>
-     * <code>GitLab Endpoint:POST /projects/:id/environments</code>
+     * <code>GitLab Endpoint: POST /projects/:id/environments/:environment_id/stop</code>
      * </pre>
      *
      * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param name            the name of the environment
-     * @param externalUrl     the place to link to for this environment
-     * @param tier            the tier of the environment
-     * @return the created Environment instance
+     * @param environmentId   the ID of the environment to stop
+     * @return the stopped Environment instance
      * @throws RelevantException if any exception occurs
      */
-    public Environment createEnvironment(Object projectIdOrPath, String name, String externalUrl, String tier)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm().withParam("name", name, true)
-                .withParam("external_url", externalUrl).withParam("tier", tier);
+    public Environment stopEnvironment(Object projectIdOrPath, Long environmentId) throws RelevantException {
         Response response = post(
-                Response.Status.CREATED,
-                formData,
+                Response.Status.OK,
+                (GitLabApiForm) null,
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "environments");
+                "environments",
+                environmentId,
+                "stop");
         return (response.readEntity(Environment.class));
     }
 
@@ -193,76 +263,6 @@ public class EnvironmentsApi extends AbstractApi {
                 getProjectIdOrPath(projectIdOrPath),
                 "environments",
                 environmentId);
-        return (response.readEntity(Environment.class));
-    }
-
-    /**
-     * Stop an environment.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/environments/:environment_id/stop</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param environmentId   the ID of the environment to stop
-     * @return the stopped Environment instance
-     * @throws RelevantException if any exception occurs
-     */
-    public Environment stopEnvironment(Object projectIdOrPath, Long environmentId) throws RelevantException {
-        Response response = post(
-                Response.Status.OK,
-                (GitLabApiForm) null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "environments",
-                environmentId,
-                "stop");
-        return (response.readEntity(Environment.class));
-    }
-
-    /**
-     * Delete an environment.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/environments/:environment_id</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param environmentId   the ID of the environment to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteEnvironment(Object projectIdOrPath, Long environmentId) throws RelevantException {
-        delete(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "environments",
-                environmentId);
-    }
-
-    /**
-     * Stop an environment.
-     *
-     * <pre>
-     * <code>GitLab Endpoint:POST /projects/:id/environments/:environment_id/stop</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param environmentId   the ID of the environment to stop
-     * @return the Environment instance of the stopped environment
-     * @throws RelevantException if any exception occurs
-     */
-    public Environment createEnvironment(Object projectIdOrPath, Long environmentId) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm();
-        Response response = post(
-                Response.Status.CREATED,
-                formData,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "environments",
-                environmentId,
-                "stop");
         return (response.readEntity(Environment.class));
     }
 

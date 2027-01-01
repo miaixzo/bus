@@ -2,11 +2,17 @@
   {
     "latest": true,
     "metadata-version": "4.35.0",
-    "description": "Core Protocol Buffers library. Protocol Buffers are a way of encoding structured data in an efficient yet extensible format.",
+    "source-code-url": "https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-java/$version$/protobuf-java-$version$-sources.jar",
+    "repository-url": "https://github.com/protocolbuffers/protobuf",
+    "documentation-url": "https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-java/$version$/protobuf-java-$version$-javadoc.jar",
+    "description": "The Java runtime for Protocol Buffers message serialization and parsing.",
     "tested-versions": [
       "4.35.0",
       "4.35.1",
       "4.36.2"
+    ],
+    "allowed-packages": [
+      "com.google.protobuf"
     ]
   }
 ]

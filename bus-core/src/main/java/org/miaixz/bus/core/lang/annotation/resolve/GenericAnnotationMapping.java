@@ -65,24 +65,22 @@ public class GenericAnnotationMapping implements AnnotationMapping<Annotation> {
     }
 
     /**
-     * Creates a new {@code GenericAnnotationMapping} instance.
+     * Compares this instance with the specified object for equality. Two {@code GenericAnnotationMapping} instances are
+     * considered equal if their wrapped annotations and root status are equal.
      *
-     * @param annotation The annotation object to wrap.
-     * @param isRoot     {@code true} if this is a root annotation, {@code false} otherwise.
-     * @return A new {@code GenericAnnotationMapping} instance.
-     */
-    public static GenericAnnotationMapping of(final Annotation annotation, final boolean isRoot) {
-        return new GenericAnnotationMapping(annotation, isRoot);
-    }
-
-    /**
-     * Checks whether the current annotation is a root annotation.
-     *
-     * @return {@code true} if the annotation is a root annotation, {@code false} otherwise.
+     * @param o The object to compare with.
+     * @return {@code true} if the objects are equal, {@code false} otherwise.
      */
     @Override
-    public boolean isRoot() {
-        return isRoot;
+    public boolean equals(final Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        final GenericAnnotationMapping that = (GenericAnnotationMapping) o;
+        return isRoot == that.isRoot && annotation.equals(that.annotation);
     }
 
     /**
@@ -93,27 +91,6 @@ public class GenericAnnotationMapping implements AnnotationMapping<Annotation> {
     @Override
     public Annotation getAnnotation() {
         return annotation;
-    }
-
-    /**
-     * Returns the original annotation object, as this mapping does not perform resolution. This method is equivalent to
-     * {@link #getAnnotation()}.
-     *
-     * @return The original annotation object.
-     */
-    @Override
-    public Annotation getResolvedAnnotation() {
-        return getAnnotation();
-    }
-
-    /**
-     * Always returns {@code false} as this mapping does not perform attribute resolution.
-     *
-     * @return {@code false}.
-     */
-    @Override
-    public boolean isResolved() {
-        return false;
     }
 
     /**
@@ -142,6 +119,17 @@ public class GenericAnnotationMapping implements AnnotationMapping<Annotation> {
     }
 
     /**
+     * Returns the original annotation object, as this mapping does not perform resolution. This method is equivalent to
+     * {@link #getAnnotation()}.
+     *
+     * @return The original annotation object.
+     */
+    @Override
+    public Annotation getResolvedAnnotation() {
+        return getAnnotation();
+    }
+
+    /**
      * Retrieves the resolved attribute value. For {@code GenericAnnotationMapping}, this is the same as
      * {@link #getAttributeValue(String, Class)} as no resolution is performed.
      *
@@ -156,25 +144,6 @@ public class GenericAnnotationMapping implements AnnotationMapping<Annotation> {
     }
 
     /**
-     * Compares this instance with the specified object for equality. Two {@code GenericAnnotationMapping} instances are
-     * considered equal if their wrapped annotations and root status are equal.
-     *
-     * @param o The object to compare with.
-     * @return {@code true} if the objects are equal, {@code false} otherwise.
-     */
-    @Override
-    public boolean equals(final Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (o == null || getClass() != o.getClass()) {
-            return false;
-        }
-        final GenericAnnotationMapping that = (GenericAnnotationMapping) o;
-        return isRoot == that.isRoot && annotation.equals(that.annotation);
-    }
-
-    /**
      * Returns a hash code value for the object.
      *
      * @return A hash code value for this object.
@@ -182,6 +151,37 @@ public class GenericAnnotationMapping implements AnnotationMapping<Annotation> {
     @Override
     public int hashCode() {
         return Objects.hash(annotation, isRoot);
+    }
+
+    /**
+     * Always returns {@code false} as this mapping does not perform attribute resolution.
+     *
+     * @return {@code false}.
+     */
+    @Override
+    public boolean isResolved() {
+        return false;
+    }
+
+    /**
+     * Checks whether the current annotation is a root annotation.
+     *
+     * @return {@code true} if the annotation is a root annotation, {@code false} otherwise.
+     */
+    @Override
+    public boolean isRoot() {
+        return isRoot;
+    }
+
+    /**
+     * Creates a new {@code GenericAnnotationMapping} instance.
+     *
+     * @param annotation The annotation object to wrap.
+     * @param isRoot     {@code true} if this is a root annotation, {@code false} otherwise.
+     * @return A new {@code GenericAnnotationMapping} instance.
+     */
+    public static GenericAnnotationMapping of(final Annotation annotation, final boolean isRoot) {
+        return new GenericAnnotationMapping(annotation, isRoot);
     }
 
 }

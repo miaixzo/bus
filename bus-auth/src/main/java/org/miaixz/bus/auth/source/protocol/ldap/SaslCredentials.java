@@ -56,16 +56,6 @@ public record SaslCredentials(String mechanism, Optional<byte[]> credentials) {
     }
 
     /**
-     * Clones an optional SASL response while retaining present-empty semantics.
-     *
-     * @param source source optional bytes
-     * @return independent optional bytes
-     */
-    private static Optional<byte[]> copy(final Optional<byte[]> source) {
-        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
-    }
-
-    /**
      * Returns a separately owned optional SASL response.
      *
      * @return empty option or newly allocated credentials
@@ -113,6 +103,16 @@ public record SaslCredentials(String mechanism, Optional<byte[]> credentials) {
     public String toString() {
         return "SaslCredentials[mechanism=" + mechanism + ", credentialsPresent=" + !credentials.isEmpty()
                 + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Clones an optional SASL response while retaining present-empty semantics.
+     *
+     * @param source source optional bytes
+     * @return independent optional bytes
+     */
+    private static Optional<byte[]> copy(final Optional<byte[]> source) {
+        return source.isEmpty() ? Optional.empty() : Optional.of(source.getOrThrow().clone());
     }
 
 }

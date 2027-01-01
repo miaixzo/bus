@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 import com.sun.jna.Native;
 import com.sun.jna.platform.win32.COM.WbemcliUtil.WmiResult;
 import com.sun.jna.platform.win32.Kernel32;
+import com.sun.jna.platform.win32.Psapi;
 import com.sun.jna.platform.win32.WinBase;
 import com.sun.jna.platform.win32.WinNT;
 
@@ -34,13 +35,13 @@ import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.lang.annotation.ThreadSafe;
 import org.miaixz.bus.health.Parsing;
 import org.miaixz.bus.health.builtin.jna.ByRef;
+import org.miaixz.bus.health.builtin.jna.Struct;
 import org.miaixz.bus.health.builtin.software.OSFileStore;
 import org.miaixz.bus.health.builtin.software.common.AbstractFileSystem;
 import org.miaixz.bus.health.windows.WmiKit;
-import org.miaixz.bus.health.windows.driver.perfmon.ProcessInformation;
-import org.miaixz.bus.health.windows.driver.perfmon.ProcessInformation.HandleCountProperty;
 import org.miaixz.bus.health.windows.driver.wmi.Win32LogicalDisk;
 import org.miaixz.bus.health.windows.driver.wmi.Win32LogicalDisk.LogicalDiskProperty;
+import org.miaixz.bus.logger.Logger;
 
 /**
  * The Windows File System contains {@link OSFileStore}s which are a storage pool, device, partition, volume, concrete
@@ -155,7 +156,7 @@ public class WindowsFileSystem extends AbstractFileSystem {
     /**
      * The OPTIONS_MAP constant.
      */
-    private static final Map<Integer, String> OPTIONS_MAP = new HashMap<>();
+    private static final Map<Integer, String> OPTIONS_MAP = new LinkedHashMap<>();
 
     static {
         OPTIONS_MAP.put(FILE_CASE_PRESERVED_NAMES, "casepn");
@@ -195,6 +196,88 @@ public class WindowsFileSystem extends AbstractFileSystem {
     public WindowsFileSystem() {
         // Set error mode to fail rather than prompt for FLoppy/CD-Rom
         Kernel32.INSTANCE.SetErrorMode(SEM_FAILCRITICALERRORS);
+    }
+
+    /**
+     * Returns the file stores.
+     *
+     * @param localOnly the local only
+     * @return the get file stores result
+     */
+    @Override
+    public List<OSFileStore> getFileStores(boolean localOnly) {
+        // Create list to hold results
+        ArrayList<OSFileStore> result;
+
+        // Begin with all the local volumes
+        result = getLocalVolumes(null);
+
+        // Build a map of existing mount point to OSFileStore
+        Map<String, OSFileStore> volumeMap = new HashMap<>();
+        for (OSFileStore volume : result) {
+            volumeMap.put(volume.getMount(), volume);
+        }
+
+        // Iterate through volumes in WMI and update description (if it exists)
+        // or add new if it doesn't (expected for network drives)
+        for (OSFileStore wmiVolume : getWmiVolumes(null, localOnly)) {
+            if (volumeMap.containsKey(wmiVolume.getMount())) {
+                // If the volume is already in our list, update the name field
+                // using WMI's more verbose name and update label if needed
+                OSFileStore volume = volumeMap.get(wmiVolume.getMount());
+                result.remove(volume);
+                result.add(
+                        new WindowsOSFileStore(wmiVolume.getName(), volume.getVolume(),
+                                volume.getLabel().isEmpty() ? wmiVolume.getLabel() : volume.getLabel(),
+                                volume.getMount(), volume.getOptions(), volume.getUUID(), volume.isLocal(),
+                                Normal.EMPTY, volume.getDescription(), volume.getType(), volume.getFreeSpace(),
+                                volume.getUsableSpace(), volume.getTotalSpace(), 0, 0));
+            } else if (!localOnly) {
+                // Otherwise add the new volume in its entirety
+                result.add(wmiVolume);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Returns the max file descriptors.
+     *
+     * @return the get max file descriptors result
+     */
+    @Override
+    public long getMaxFileDescriptors() {
+        return MAX_WINDOWS_HANDLES;
+    }
+
+    /**
+     * Returns the max file descriptors per process.
+     *
+     * @return the get max file descriptors per process result
+     */
+    @Override
+    public long getMaxFileDescriptorsPerProcess() {
+        return MAX_WINDOWS_HANDLES;
+    }
+
+    /**
+     * Returns the open file descriptors.
+     *
+     * @return the get open file descriptors result
+     */
+    @Override
+    public long getOpenFileDescriptors() {
+        try (Struct.CloseablePerformanceInformation info = new Struct.CloseablePerformanceInformation()) {
+            if (!Psapi.INSTANCE.GetPerformanceInfo(info, info.size())) {
+                Logger.error(
+                        false,
+                        "Health",
+                        "Failed to get Performance Info. Error code: {}",
+                        Kernel32.INSTANCE.GetLastError());
+                return 0L;
+            }
+            return Integer.toUnsignedLong(info.HandleCount.intValue());
+        }
     }
 
     /**
@@ -342,78 +425,6 @@ public class WindowsFileSystem extends AbstractFileSystem {
             default:
                 return "Unknown drive type";
         }
-    }
-
-    /**
-     * Returns the file stores.
-     *
-     * @param localOnly the local only
-     * @return the get file stores result
-     */
-    @Override
-    public List<OSFileStore> getFileStores(boolean localOnly) {
-        // Create list to hold results
-        ArrayList<OSFileStore> result;
-
-        // Begin with all the local volumes
-        result = getLocalVolumes(null);
-
-        // Build a map of existing mount point to OSFileStore
-        Map<String, OSFileStore> volumeMap = new HashMap<>();
-        for (OSFileStore volume : result) {
-            volumeMap.put(volume.getMount(), volume);
-        }
-
-        // Iterate through volumes in WMI and update description (if it exists)
-        // or add new if it doesn't (expected for network drives)
-        for (OSFileStore wmiVolume : getWmiVolumes(null, localOnly)) {
-            if (volumeMap.containsKey(wmiVolume.getMount())) {
-                // If the volume is already in our list, update the name field
-                // using WMI's more verbose name and update label if needed
-                OSFileStore volume = volumeMap.get(wmiVolume.getMount());
-                result.remove(volume);
-                result.add(
-                        new WindowsOSFileStore(wmiVolume.getName(), volume.getVolume(),
-                                volume.getLabel().isEmpty() ? wmiVolume.getLabel() : volume.getLabel(),
-                                volume.getMount(), volume.getOptions(), volume.getUUID(), volume.isLocal(),
-                                Normal.EMPTY, volume.getDescription(), volume.getType(), volume.getFreeSpace(),
-                                volume.getUsableSpace(), volume.getTotalSpace(), 0, 0));
-            } else if (!localOnly) {
-                // Otherwise add the new volume in its entirety
-                result.add(wmiVolume);
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Returns the open file descriptors.
-     *
-     * @return the get open file descriptors result
-     */
-    @Override
-    public long getOpenFileDescriptors() {
-        return ProcessInformation.queryHandles().getOrDefault(HandleCountProperty.HANDLECOUNT, 0L);
-    }
-
-    /**
-     * Returns the max file descriptors.
-     *
-     * @return the get max file descriptors result
-     */
-    @Override
-    public long getMaxFileDescriptors() {
-        return MAX_WINDOWS_HANDLES;
-    }
-
-    /**
-     * Returns the max file descriptors per process.
-     *
-     * @return the get max file descriptors per process result
-     */
-    @Override
-    public long getMaxFileDescriptorsPerProcess() {
-        return MAX_WINDOWS_HANDLES;
     }
 
 }

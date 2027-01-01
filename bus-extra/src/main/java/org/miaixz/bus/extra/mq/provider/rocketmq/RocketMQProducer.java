@@ -52,6 +52,37 @@ public class RocketMQProducer implements Producer {
     }
 
     /**
+     * Closes the underlying RocketMQ producer and releases all associated resources. This method ensures that the
+     * producer is properly shut down.
+     *
+     * @throws IOException if an I/O error occurs during closing (though RocketMQ shutdown typically handles this
+     *                     internally).
+     */
+    @Override
+    public void close() throws IOException {
+        final long startedAt = System.nanoTime();
+        Logger.debug(true, "Extra", "RocketMQ producer close requested");
+        if (null != this.producer) {
+            this.producer.shutdown();
+        }
+        Logger.debug(
+                false,
+                "Extra",
+                "RocketMQ producer closed: elapsedMs={}",
+                (System.nanoTime() - startedAt) / 1_000_000L);
+    }
+
+    /**
+     * Reports support for native message headers.
+     *
+     * @return true because this adapter maps headers to broker metadata
+     */
+    @Override
+    public boolean headers() {
+        return true;
+    }
+
+    /**
      * Sends a {@link Message} to the specified RocketMQ topic. The message's topic and content are used to create a
      * RocketMQ {@link org.apache.rocketmq.common.message.Message} which is then sent by the underlying RocketMQ
      * producer.
@@ -72,6 +103,7 @@ public class RocketMQProducer implements Producer {
         final org.apache.rocketmq.common.message.Message rocketMessage = new org.apache.rocketmq.common.message.Message(
                 message.topic(), content);
         try {
+            message.headers().forEach(rocketMessage::putUserProperty);
             this.producer.send(rocketMessage);
             Logger.debug(
                     false,
@@ -92,27 +124,6 @@ public class RocketMQProducer implements Producer {
                     (System.nanoTime() - startedAt) / 1_000_000L);
             throw new MQueueException(e);
         }
-    }
-
-    /**
-     * Closes the underlying RocketMQ producer and releases all associated resources. This method ensures that the
-     * producer is properly shut down.
-     *
-     * @throws IOException if an I/O error occurs during closing (though RocketMQ shutdown typically handles this
-     *                     internally).
-     */
-    @Override
-    public void close() throws IOException {
-        final long startedAt = System.nanoTime();
-        Logger.debug(true, "Extra", "RocketMQ producer close requested");
-        if (null != this.producer) {
-            this.producer.shutdown();
-        }
-        Logger.debug(
-                false,
-                "Extra",
-                "RocketMQ producer closed: elapsedMs={}",
-                (System.nanoTime() - startedAt) / 1_000_000L);
     }
 
 }

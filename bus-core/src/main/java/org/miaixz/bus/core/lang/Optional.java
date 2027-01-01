@@ -29,9 +29,11 @@ import java.util.stream.Stream;
 import org.miaixz.bus.core.center.function.ConsumerX;
 import org.miaixz.bus.core.center.function.FunctionX;
 import org.miaixz.bus.core.center.function.PredicateX;
+import org.miaixz.bus.core.center.function.RunnableX;
 import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.core.center.stream.EasyStream;
 import org.miaixz.bus.core.lang.annotation.Ignore;
+import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.core.xyz.ObjectKit;
 import org.miaixz.bus.core.xyz.StringKit;
 
@@ -75,6 +77,53 @@ public class Optional<T> implements Serializable {
     }
 
     /**
+     * Indicates whether some other object is "equal to" this {@code Optional}. An {@code Optional} is equal to another
+     * {@code Optional} if:
+     * <ul>
+     * <li>It is also an {@code Optional} and</li>
+     * <li>Both are empty, or</li>
+     * <li>The values held by both are {@code equals()} to each other.</li>
+     * </ul>
+     *
+     * @param object The reference object with which to compare.
+     * @return {@code true} if this object is the same as the object argument; {@code false} otherwise.
+     */
+    @Override
+    public boolean equals(final Object object) {
+        if (this == object) {
+            return true;
+        }
+
+        if (!(object instanceof Optional<?> other)) {
+            return false;
+        }
+
+        return Objects.equals(value, other.value);
+    }
+
+    /**
+     * Returns the hash code value for this {@code Optional}. If a value is present, the hash code is derived from the
+     * value. Otherwise, the hash code is 0.
+     *
+     * @return The hash code value for this {@code Optional}.
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(value);
+    }
+
+    /**
+     * Returns a string representation of the value held by this {@code Optional}. If no value is present, returns
+     * {@code null}.
+     *
+     * @return The result of calling {@code toString()} on the held value, or {@code null} if absent.
+     */
+    @Override
+    public String toString() {
+        return StringKit.toStringOrNull(value);
+    }
+
+    /**
      * Returns an empty {@code Optional} instance.
      *
      * @param <T> The type of the value.
@@ -85,85 +134,39 @@ public class Optional<T> implements Serializable {
     }
 
     /**
-     * Returns an {@code Optional} with the specified non-null value.
+     * If an exception occurred during an operation, returns {@code other}. Otherwise, returns the value held by this
+     * {@code Optional}.
      *
-     * @param value The non-null value to be present.
-     * @param <T>   The type of the value.
-     * @return An {@code Optional} with the present value.
-     * @throws NullPointerException if the value is {@code null}.
+     * @param other The value to be returned if an exception occurred.
+     * @return The value if no exception occurred, otherwise {@code other}.
      */
-    public static <T> Optional<T> of(final T value) {
-        return new Optional<>(Objects.requireNonNull(value));
+    public T exceptionOrElse(final T other) {
+        return isFail() ? other : value;
     }
 
     /**
-     * Returns an {@code Optional} describing the specified value, with an empty {@code Optional} if the value is
-     * {@code null}.
+     * If a value is present, and the value matches the given predicate, returns an {@code Optional} describing the
+     * value. Otherwise, returns an empty {@code Optional}. If the predicate throws an exception, an empty
+     * {@code Optional} with the exception stored is returned.
      *
-     * @param value The value to be present or {@code null}.
-     * @param <T>   The type of the value.
-     * @return An {@code Optional} with the present value if non-null, otherwise an empty {@code Optional}.
-     */
-    public static <T> Optional<T> ofNullable(final T value) {
-        return value == null ? empty() : new Optional<>(value);
-    }
-
-    /**
-     * Returns an {@code Optional} describing the specified character sequence, with an empty {@code Optional} if the
-     * value is {@code null} or blank.
-     *
-     * @param <T>   The type of the character sequence.
-     * @param value The character sequence to be present or {@code null}/blank.
-     * @return An {@code Optional} with the present value if non-null and non-blank, otherwise an empty
+     * @param predicate The predicate to apply to the value, if present.
+     * @return An {@code Optional} describing the value if present and matching the predicate, otherwise an empty
      *         {@code Optional}.
+     * @throws NullPointerException if the predicate is {@code null}.
      */
-    public static <T extends CharSequence> Optional<T> ofBlankAble(final T value) {
-        return StringKit.isBlank(value) ? empty() : new Optional<>(value);
-    }
-
-    /**
-     * Returns an {@code Optional} describing the specified collection, with an empty {@code Optional} if the collection
-     * is {@code null} or empty.
-     *
-     * @param <T>   The type of elements in the collection.
-     * @param <R>   The type of the collection.
-     * @param value The collection to be present or {@code null}/empty. Supports CharSequence, Map, Iterable, Iterator,
-     *              and Array types.
-     * @return An {@code Optional} with the present collection if non-null and non-empty, otherwise an empty
-     *         {@code Optional}.
-     */
-    public static <T, R extends Collection<T>> Optional<R> ofEmptyAble(final R value) {
-        return ObjectKit.isEmpty(value) ? empty() : new Optional<>(value);
-    }
-
-    /**
-     * Executes a {@link SupplierX} operation and returns an {@code Optional} containing its result. If the operation
-     * throws an exception, an empty {@code Optional} is returned, and the exception is stored internally.
-     *
-     * @param supplier The operation to execute.
-     * @param <T>      The type of the result.
-     * @return An {@code Optional} containing the result of the operation, or an empty {@code Optional} if an exception
-     *         occurs.
-     */
-    public static <T> Optional<T> ofTry(final SupplierX<T> supplier) {
-        try {
-            return ofNullable(supplier.getting());
-        } catch (final Throwable e) {
-            final Optional<T> empty = new Optional<>(null);
-            empty.throwable = e;
-            return empty;
+    public Optional<T> filter(final PredicateX<? super T> predicate) {
+        Objects.requireNonNull(predicate);
+        if (isEmpty() || isFail()) {
+            return this;
         }
-    }
 
-    /**
-     * Constructs an {@code Optional} from a {@link java.util.Optional} instance.
-     *
-     * @param optional The {@link java.util.Optional} instance.
-     * @param <T>      The type of the value.
-     * @return An {@code Optional} with the value from the provided {@link java.util.Optional}.
-     */
-    public static <T> Optional<T> of(final java.util.Optional<? extends T> optional) {
-        return ofNullable(optional.orElse(null));
+        try {
+            return predicate.testing(value) ? this : empty();
+        } catch (final Throwable e) {
+            final Optional<T> emptyWithError = new Optional<>(null);
+            emptyWithError.throwable = e;
+            return emptyWithError;
+        }
     }
 
     /**
@@ -185,6 +188,37 @@ public class Optional<T> implements Serializable {
             }
         }
         return empty();
+    }
+
+    /**
+     * If a value is present, applies the given {@code FunctionX} to the value, and returns the result of the function.
+     * Otherwise, returns an empty {@code Optional}. This method is similar to {@link #map}, but the mapping function
+     * must return an {@link java.util.Optional}.
+     *
+     * @param mapper The mapping function to apply to a value, if present.
+     * @param <U>    The type of the value returned from the mapping function.
+     * @return The result of applying the mapping function to the value of this {@code Optional}, if a value is present,
+     *         otherwise an empty {@code Optional}.
+     * @throws NullPointerException if the mapping function is {@code null} or returns a {@code null} {@code Optional}.
+     * @see java.util.Optional#flatMap(java.util.function.Function)
+     */
+    public <U> Optional<U> flattedMap(final FunctionX<? super T, ? extends java.util.Optional<? extends U>> mapper) {
+        Objects.requireNonNull(mapper);
+        if (isFail()) {
+            return (Optional<U>) this;
+        } else if (isEmpty()) {
+            return empty();
+        } else {
+            final java.util.Optional<? extends U> optional;
+            try {
+                optional = mapper.applying(value);
+            } catch (final Throwable e) {
+                final Optional<U> emptyWithError = new Optional<>(null);
+                emptyWithError.throwable = throwable;
+                return emptyWithError;
+            }
+            return of(optional);
+        }
     }
 
     /**
@@ -213,15 +247,6 @@ public class Optional<T> implements Serializable {
     }
 
     /**
-     * Returns {@code true} if a value is not present, otherwise {@code false}.
-     *
-     * @return {@code true} if a value is not present, otherwise {@code false}.
-     */
-    public boolean isEmpty() {
-        return value == null;
-    }
-
-    /**
      * Returns the {@link Throwable} that occurred during an operation if {@link #ofTry(SupplierX)} was used and an
      * exception was caught.
      *
@@ -229,15 +254,6 @@ public class Optional<T> implements Serializable {
      */
     public Throwable getThrowable() {
         return this.throwable;
-    }
-
-    /**
-     * Indicates whether an operation failed (i.e., an exception was caught during {@link #ofTry(SupplierX)}).
-     *
-     * @return {@code true} if an operation failed, {@code false} otherwise.
-     */
-    public boolean isFail() {
-        return null != this.throwable;
     }
 
     /**
@@ -286,15 +302,6 @@ public class Optional<T> implements Serializable {
     }
 
     /**
-     * Returns {@code true} if a value is present, otherwise {@code false}.
-     *
-     * @return {@code true} if a value is present, otherwise {@code false}.
-     */
-    public boolean isPresent() {
-        return value != null;
-    }
-
-    /**
      * If a value is present, performs the given action with the value.
      *
      * <pre>{@code
@@ -326,28 +333,30 @@ public class Optional<T> implements Serializable {
     }
 
     /**
-     * If a value is present, and the value matches the given predicate, returns an {@code Optional} describing the
-     * value. Otherwise, returns an empty {@code Optional}. If the predicate throws an exception, an empty
-     * {@code Optional} with the exception stored is returned.
+     * Returns {@code true} if a value is not present, otherwise {@code false}.
      *
-     * @param predicate The predicate to apply to the value, if present.
-     * @return An {@code Optional} describing the value if present and matching the predicate, otherwise an empty
-     *         {@code Optional}.
-     * @throws NullPointerException if the predicate is {@code null}.
+     * @return {@code true} if a value is not present, otherwise {@code false}.
      */
-    public Optional<T> filter(final PredicateX<? super T> predicate) {
-        Objects.requireNonNull(predicate);
-        if (isEmpty() || isFail()) {
-            return this;
-        }
+    public boolean isEmpty() {
+        return value == null;
+    }
 
-        try {
-            return predicate.testing(value) ? this : empty();
-        } catch (final Throwable e) {
-            final Optional<T> emptyWithError = new Optional<>(null);
-            emptyWithError.throwable = e;
-            return emptyWithError;
-        }
+    /**
+     * Indicates whether an operation failed (i.e., an exception was caught during {@link #ofTry(SupplierX)}).
+     *
+     * @return {@code true} if an operation failed, {@code false} otherwise.
+     */
+    public boolean isFail() {
+        return null != this.throwable;
+    }
+
+    /**
+     * Returns {@code true} if a value is present, otherwise {@code false}.
+     *
+     * @return {@code true} if a value is present, otherwise {@code false}.
+     */
+    public boolean isPresent() {
+        return value != null;
     }
 
     /**
@@ -371,52 +380,84 @@ public class Optional<T> implements Serializable {
     }
 
     /**
-     * If a value is present, applies the given {@code FunctionX} to the value, and returns the result of the function.
-     * Otherwise, returns an empty {@code Optional}. This method is similar to {@link #map}, but the mapping function
-     * must return an {@link java.util.Optional}.
+     * Returns an {@code Optional} with the specified non-null value.
      *
-     * @param mapper The mapping function to apply to a value, if present.
-     * @param <U>    The type of the value returned from the mapping function.
-     * @return The result of applying the mapping function to the value of this {@code Optional}, if a value is present,
-     *         otherwise an empty {@code Optional}.
-     * @throws NullPointerException if the mapping function is {@code null} or returns a {@code null} {@code Optional}.
-     * @see java.util.Optional#flatMap(java.util.function.Function)
+     * @param value The non-null value to be present.
+     * @param <T>   The type of the value.
+     * @return An {@code Optional} with the present value.
+     * @throws NullPointerException if the value is {@code null}.
      */
-    public <U> Optional<U> flattedMap(final FunctionX<? super T, ? extends java.util.Optional<? extends U>> mapper) {
-        Objects.requireNonNull(mapper);
-        if (isFail()) {
-            return (Optional<U>) this;
-        } else if (isEmpty()) {
-            return empty();
-        } else {
-            final java.util.Optional<? extends U> optional;
-            try {
-                optional = mapper.applying(value);
-            } catch (final Throwable e) {
-                final Optional<U> emptyWithError = new Optional<>(null);
-                emptyWithError.throwable = throwable;
-                return emptyWithError;
-            }
-            return of(optional);
-        }
+    public static <T> Optional<T> of(final T value) {
+        return new Optional<>(Objects.requireNonNull(value));
     }
 
     /**
-     * If a value is present, returns a sequential {@link Stream} containing only that value. Otherwise, returns an
-     * empty {@link Stream}. This method allows passing the value from an {@code Optional} to a {@link Stream}.
+     * Constructs an {@code Optional} from a {@link java.util.Optional} instance.
      *
-     * <pre>{@code
-     *     Stream<Optional<T>> os = ..
-     *     Stream<T> s = os.flatMap(Optional::stream)
-     * }</pre>
-     *
-     * @return A {@link Stream} containing the value if present, otherwise an empty {@link Stream}.
+     * @param optional The {@link java.util.Optional} instance.
+     * @param <T>      The type of the value.
+     * @return An {@code Optional} with the value from the provided {@link java.util.Optional}.
      */
-    public Stream<T> stream() {
-        if (isEmpty()) {
-            return Stream.empty();
-        } else {
-            return Stream.of(value);
+    public static <T> Optional<T> of(final java.util.Optional<? extends T> optional) {
+        return ofNullable(optional.orElse(null));
+    }
+
+    /**
+     * Returns an {@code Optional} describing the specified character sequence, with an empty {@code Optional} if the
+     * value is {@code null} or blank.
+     *
+     * @param <T>   The type of the character sequence.
+     * @param value The character sequence to be present or {@code null}/blank.
+     * @return An {@code Optional} with the present value if non-null and non-blank, otherwise an empty
+     *         {@code Optional}.
+     */
+    public static <T extends CharSequence> Optional<T> ofBlankAble(final T value) {
+        return StringKit.isBlank(value) ? empty() : new Optional<>(value);
+    }
+
+    /**
+     * Returns an {@code Optional} describing the specified collection, with an empty {@code Optional} if the collection
+     * is {@code null} or empty.
+     *
+     * @param <T>   The type of elements in the collection.
+     * @param <R>   The type of the collection.
+     * @param value The collection to be present or {@code null}/empty. Supports CharSequence, Map, Iterable, Iterator,
+     *              and Array types.
+     * @return An {@code Optional} with the present collection if non-null and non-empty, otherwise an empty
+     *         {@code Optional}.
+     */
+    public static <T, R extends Collection<T>> Optional<R> ofEmptyAble(final R value) {
+        return ObjectKit.isEmpty(value) ? empty() : new Optional<>(value);
+    }
+
+    /**
+     * Returns an {@code Optional} describing the specified value, with an empty {@code Optional} if the value is
+     * {@code null}.
+     *
+     * @param value The value to be present or {@code null}.
+     * @param <T>   The type of the value.
+     * @return An {@code Optional} with the present value if non-null, otherwise an empty {@code Optional}.
+     */
+    public static <T> Optional<T> ofNullable(final T value) {
+        return value == null ? empty() : new Optional<>(value);
+    }
+
+    /**
+     * Executes a {@link SupplierX} operation and returns an {@code Optional} containing its result. If the operation
+     * throws an exception, an empty {@code Optional} is returned, and the exception is stored internally.
+     *
+     * @param supplier The operation to execute.
+     * @param <T>      The type of the result.
+     * @return An {@code Optional} containing the result of the operation, or an empty {@code Optional} if an exception
+     *         occurs.
+     */
+    public static <T> Optional<T> ofTry(final SupplierX<T> supplier) {
+        try {
+            return ofNullable(supplier.getting());
+        } catch (final Throwable e) {
+            final Optional<T> empty = new Optional<>(null);
+            empty.throwable = e;
+            return empty;
         }
     }
 
@@ -451,17 +492,6 @@ public class Optional<T> implements Serializable {
     }
 
     /**
-     * If an exception occurred during an operation, returns {@code other}. Otherwise, returns the value held by this
-     * {@code Optional}.
-     *
-     * @param other The value to be returned if an exception occurred.
-     * @return The value if no exception occurred, otherwise {@code other}.
-     */
-    public T exceptionOrElse(final T other) {
-        return isFail() ? other : value;
-    }
-
-    /**
      * If a value is present, returns the value, otherwise returns the result produced by the supplying function.
      *
      * @param supplier The supplying function that produces a value to be returned.
@@ -491,11 +521,11 @@ public class Optional<T> implements Serializable {
      * @return The value, if present, otherwise {@code null}.
      * @throws NullPointerException if no value is present and the action is {@code null}.
      */
-    public T orElseRun(final Runnable action) {
+    public T orElseRun(final RunnableX action) {
         if (isPresent()) {
             return value;
         } else {
-            action.run();
+            FunctionKit.runUnwrapped(action);
             return null;
         }
     }
@@ -529,12 +559,22 @@ public class Optional<T> implements Serializable {
     }
 
     /**
-     * Converts this {@code Optional} to a {@link java.util.Optional} object.
+     * If a value is present, returns a sequential {@link Stream} containing only that value. Otherwise, returns an
+     * empty {@link Stream}. This method allows passing the value from an {@code Optional} to a {@link Stream}.
      *
-     * @return A {@link java.util.Optional} object representing this {@code Optional}.
+     * <pre>{@code
+     *     Stream<Optional<T>> os = ..
+     *     Stream<T> s = os.flatMap(Optional::stream)
+     * }</pre>
+     *
+     * @return A {@link Stream} containing the value if present, otherwise an empty {@link Stream}.
      */
-    public java.util.Optional<T> toOptional() {
-        return java.util.Optional.ofNullable(value);
+    public Stream<T> stream() {
+        if (isEmpty()) {
+            return Stream.empty();
+        } else {
+            return Stream.of(value);
+        }
     }
 
     /**
@@ -547,50 +587,12 @@ public class Optional<T> implements Serializable {
     }
 
     /**
-     * Indicates whether some other object is "equal to" this {@code Optional}. An {@code Optional} is equal to another
-     * {@code Optional} if:
-     * <ul>
-     * <li>It is also an {@code Optional} and</li>
-     * <li>Both are empty, or</li>
-     * <li>The values held by both are {@code equals()} to each other.</li>
-     * </ul>
+     * Converts this {@code Optional} to a {@link java.util.Optional} object.
      *
-     * @param object The reference object with which to compare.
-     * @return {@code true} if this object is the same as the object argument; {@code false} otherwise.
+     * @return A {@link java.util.Optional} object representing this {@code Optional}.
      */
-    @Override
-    public boolean equals(final Object object) {
-        if (this == object) {
-            return true;
-        }
-
-        if (!(object instanceof Optional<?> other)) {
-            return false;
-        }
-
-        return Objects.equals(value, other.value);
-    }
-
-    /**
-     * Returns the hash code value for this {@code Optional}. If a value is present, the hash code is derived from the
-     * value. Otherwise, the hash code is 0.
-     *
-     * @return The hash code value for this {@code Optional}.
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hashCode(value);
-    }
-
-    /**
-     * Returns a string representation of the value held by this {@code Optional}. If no value is present, returns
-     * {@code null}.
-     *
-     * @return The result of calling {@code toString()} on the held value, or {@code null} if absent.
-     */
-    @Override
-    public String toString() {
-        return StringKit.toStringOrNull(value);
+    public java.util.Optional<T> toOptional() {
+        return java.util.Optional.ofNullable(value);
     }
 
 }

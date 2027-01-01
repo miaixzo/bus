@@ -19,6 +19,8 @@
 */
 package org.miaixz.bus.core.math;
 
+import java.math.BigDecimal;
+
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.MathKit;
@@ -46,7 +48,12 @@ public class EnglishNumberFormatter {
      * @return The English expression.
      */
     public static String format(final Object x) {
-        if (x != null) {
+        if (x instanceof Number) {
+            final String number = x.toString();
+            return format(
+                    number.indexOf('E') >= 0 || number.indexOf('e') >= 0 ? new BigDecimal(number).toPlainString()
+                            : number);
+        } else if (x != null) {
             return format(x.toString());
         } else {
             return Normal.EMPTY;
@@ -121,20 +128,22 @@ public class EnglishNumberFormatter {
      * @param x The Arabic numeral string.
      * @return The English expression.
      */
-    private static String format(final String x) {
-        final int z = x.indexOf(Symbol.DOT); // Get the position of the decimal point.
+    private static String format(String x) {
+        final boolean negative = x.length() > 1 && x.charAt(0) == '-';
+        if (negative) {
+            x = x.substring(1);
+        }
+        final int z = x.indexOf(Symbol.DOT);
         final String lstr;
         String rstr = Normal.EMPTY;
-        if (z > -1) { // Check for a decimal part.
+        if (z > -1) {
             lstr = x.substring(0, z);
             rstr = x.substring(z + 1);
         } else {
-            // No decimal part.
             lstr = x;
         }
 
-        String lstrrev = StringKit.reverse(lstr); // Reverse the integer part string.
-        final String[] a = new String[5]; // Array to store three-digit groups.
+        String lstrrev = StringKit.reverse(lstr);
 
         switch (lstrrev.length() % 3) {
             case 1:
@@ -145,27 +154,46 @@ public class EnglishNumberFormatter {
                 lstrrev += Symbol.ZERO;
                 break;
         }
-        StringBuilder lm = new StringBuilder(); // Stores the converted integer part.
+        StringBuilder lm = new StringBuilder();
         for (int i = 0; i < lstrrev.length() / 3; i++) {
-            a[i] = StringKit.reverse(lstrrev.substring(3 * i, 3 * i + 3)); // Get a three-digit group.
-            if (!"000".equals(a[i])) {
+            final String three = StringKit.reverse(lstrrev.substring(3 * i, 3 * i + 3));
+            if (!"000".equals(three)) {
                 if (i != 0) {
-                    lm.insert(0, transThree(a[i]) + Symbol.SPACE + parseMore(i) + Symbol.SPACE); // Add thousand,
-                    // million, billion.
+                    lm.insert(0, transThree(three) + Symbol.SPACE + parseMore(i) + Symbol.SPACE);
                 } else {
-                    lm = new StringBuilder(transThree(a[i]));
+                    lm = new StringBuilder(transThree(three));
                 }
             } else {
-                lm.append(transThree(a[i]));
+                lm.append(transThree(three));
             }
         }
 
-        String xs = lm.isEmpty() ? "ZERO " : Symbol.SPACE; // Stores the converted decimal part.
+        String xs = lm.isEmpty() ? "ZERO " : Symbol.SPACE;
         if (z > -1) {
-            xs += "AND CENTS " + transTwo(rstr) + Symbol.SPACE; // Convert the decimal part if it exists.
+            xs += "AND CENTS " + transTwo(rstr) + Symbol.SPACE;
         }
 
-        return lm.toString().trim() + xs + "ONLY";
+        return (negative ? "MINUS " : "") + lm.toString().trim() + xs + "ONLY";
+    }
+
+    /**
+     * Parses the last digit of a number string.
+     *
+     * @param s The number string.
+     * @return The English word for the last digit.
+     */
+    private static String parseLast(final String s) {
+        return Normal.EN_NUMBER[Integer.parseInt(s.substring(s.length() - 1))];
+    }
+
+    /**
+     * Parses the scale of the number (thousand, million, etc.).
+     *
+     * @param i The index of the scale.
+     * @return The English word for the scale.
+     */
+    private static String parseMore(final int i) {
+        return Normal.EN_NUMBER_MORE[i];
     }
 
     /**
@@ -189,13 +217,21 @@ public class EnglishNumberFormatter {
     }
 
     /**
-     * Parses the scale of the number (thousand, million, etc.).
+     * Converts a three-digit number string to its English representation.
      *
-     * @param i The index of the scale.
-     * @return The English word for the scale.
+     * @param x The three-digit string.
+     * @return The English representation.
      */
-    private static String parseMore(final int i) {
-        return Normal.EN_NUMBER_MORE[i];
+    private static String transThree(final String x) {
+        final String value;
+        if (x.startsWith(Symbol.ZERO)) { // Less than 100.
+            value = transTwo(x.substring(1));
+        } else if ("00".equals(x.substring(1))) { // Divisible by 100.
+            value = parseLast(x.substring(0, 1)) + " HUNDRED";
+        } else {
+            value = parseLast(x.substring(0, 1)) + " HUNDRED AND " + transTwo(x.substring(1));
+        }
+        return value;
     }
 
     /**
@@ -224,34 +260,6 @@ public class EnglishNumberFormatter {
             value = parseTen(x) + Symbol.SPACE + parseLast(x);
         }
         return value;
-    }
-
-    /**
-     * Converts a three-digit number string to its English representation.
-     *
-     * @param x The three-digit string.
-     * @return The English representation.
-     */
-    private static String transThree(final String x) {
-        final String value;
-        if (x.startsWith(Symbol.ZERO)) { // Less than 100.
-            value = transTwo(x.substring(1));
-        } else if ("00".equals(x.substring(1))) { // Divisible by 100.
-            value = parseLast(x.substring(0, 1)) + " HUNDRED";
-        } else {
-            value = parseLast(x.substring(0, 1)) + " HUNDRED AND " + transTwo(x.substring(1));
-        }
-        return value;
-    }
-
-    /**
-     * Parses the last digit of a number string.
-     *
-     * @param s The number string.
-     * @return The English word for the last digit.
-     */
-    private static String parseLast(final String s) {
-        return Normal.EN_NUMBER[Integer.parseInt(s.substring(s.length() - 1))];
     }
 
 }

@@ -20,7 +20,7 @@
 package org.miaixz.bus.image.metric.hl7;
 
 /**
- * Defines the Delimiter values.
+ * HL7 field, component, repetition, escape and subcomponent delimiters and their XML attribute names.
  *
  * @author Kimi Liu
  */
@@ -31,6 +31,11 @@ public enum Delimiter {
      */
     field {
 
+        /**
+         * Returns the enclosing delimiter in the HL7 delimiter hierarchy.
+         *
+         * @return the enclosing delimiter, or {@code null} when this delimiter has no parent
+         */
         @Override
         Delimiter parent() {
             return null;
@@ -42,6 +47,11 @@ public enum Delimiter {
      */
     component {
 
+        /**
+         * Returns the enclosing delimiter in the HL7 delimiter hierarchy.
+         *
+         * @return the enclosing delimiter, or {@code null} when this delimiter has no parent
+         */
         @Override
         Delimiter parent() {
             return repeat;
@@ -53,6 +63,11 @@ public enum Delimiter {
      */
     repeat {
 
+        /**
+         * Returns the enclosing delimiter in the HL7 delimiter hierarchy.
+         *
+         * @return the enclosing delimiter, or {@code null} when this delimiter has no parent
+         */
         @Override
         Delimiter parent() {
             return field;
@@ -64,6 +79,11 @@ public enum Delimiter {
      */
     escape {
 
+        /**
+         * Returns the enclosing delimiter in the HL7 delimiter hierarchy.
+         *
+         * @return the enclosing delimiter, or {@code null} when this delimiter has no parent
+         */
         @Override
         Delimiter parent() {
             return subcomponent;
@@ -75,6 +95,11 @@ public enum Delimiter {
      */
     subcomponent {
 
+        /**
+         * Returns the enclosing delimiter in the HL7 delimiter hierarchy.
+         *
+         * @return the enclosing delimiter, or {@code null} when this delimiter has no parent
+         */
         @Override
         Delimiter parent() {
             return component;

@@ -52,21 +52,22 @@ public class ProjectTemplate implements Serializable {
     }
 
     /**
+     * Returns this project template as a JSON string.
+     *
+     * @return this project template serialized as JSON
+     */
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Gets the unique template key.
      *
      * @return the template key
      */
     public String getKey() {
         return key;
-    }
-
-    /**
-     * Sets the unique template key.
-     *
-     * @param key the template key
-     */
-    public void setKey(String key) {
-        this.key = key;
     }
 
     /**
@@ -79,22 +80,21 @@ public class ProjectTemplate implements Serializable {
     }
 
     /**
+     * Sets the unique template key.
+     *
+     * @param key the template key
+     */
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    /**
      * Sets the human-readable template name.
      *
      * @param name the template name
      */
     public void setName(String name) {
         this.name = name;
-    }
-
-    /**
-     * Returns this project template as a JSON string.
-     *
-     * @return this project template serialized as JSON
-     */
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

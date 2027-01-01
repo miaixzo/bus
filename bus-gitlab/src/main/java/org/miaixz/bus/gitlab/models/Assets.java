@@ -64,6 +64,17 @@ public class Assets implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the count.
      *
      * @return the result
@@ -71,56 +82,6 @@ public class Assets implements Serializable {
 
     public Integer getCount() {
         return count;
-    }
-
-    /**
-     * Sets the count.
-     *
-     * @param count the count value
-     */
-
-    public void setCount(Integer count) {
-        this.count = count;
-    }
-
-    /**
-     * Returns the sources.
-     *
-     * @return the result
-     */
-
-    public List<Source> getSources() {
-        return sources;
-    }
-
-    /**
-     * Sets the sources.
-     *
-     * @param sources the sources value
-     */
-
-    public void setSources(List<Source> sources) {
-        this.sources = sources;
-    }
-
-    /**
-     * Returns the links.
-     *
-     * @return the result
-     */
-
-    public List<Link> getLinks() {
-        return links;
-    }
-
-    /**
-     * Sets the links.
-     *
-     * @param links the links value
-     */
-
-    public void setLinks(List<Link> links) {
-        this.links = links;
     }
 
     /**
@@ -134,6 +95,36 @@ public class Assets implements Serializable {
     }
 
     /**
+     * Returns the links.
+     *
+     * @return the result
+     */
+
+    public List<Link> getLinks() {
+        return links;
+    }
+
+    /**
+     * Returns the sources.
+     *
+     * @return the result
+     */
+
+    public List<Source> getSources() {
+        return sources;
+    }
+
+    /**
+     * Sets the count.
+     *
+     * @param count the count value
+     */
+
+    public void setCount(Integer count) {
+        this.count = count;
+    }
+
+    /**
      * Sets the evidence file path.
      *
      * @param evidenceFilePath the evidence file path value
@@ -144,20 +135,27 @@ public class Assets implements Serializable {
     }
 
     /**
-     * Returns the string.
+     * Sets the links.
      *
-     * @return the result
+     * @param links the links value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setLinks(List<Link> links) {
+        this.links = links;
     }
 
     /**
-     * The source class.
+     * Sets the sources.
      *
-     * @author Kimi Liu
+     * @param sources the sources value
+     */
+
+    public void setSources(List<Source> sources) {
+        this.sources = sources;
+    }
+
+    /**
+     * Identifies a downloadable source archive and its format.
      */
     public static class Source implements Serializable {
 
@@ -182,6 +180,17 @@ public class Assets implements Serializable {
         }
 
         /**
+         * Returns the string.
+         *
+         * @return the result
+         */
+
+        @Override
+        public String toString() {
+            return (JacksonJson.toJsonString(this));
+        }
+
+        /**
          * Returns the format.
          *
          * @return the result
@@ -189,16 +198,6 @@ public class Assets implements Serializable {
 
         public ArchiveFormat getFormat() {
             return format;
-        }
-
-        /**
-         * Sets the format.
-         *
-         * @param format the format value
-         */
-
-        public void setFormat(ArchiveFormat format) {
-            this.format = format;
         }
 
         /**
@@ -212,6 +211,16 @@ public class Assets implements Serializable {
         }
 
         /**
+         * Sets the format.
+         *
+         * @param format the format value
+         */
+
+        public void setFormat(ArchiveFormat format) {
+            this.format = format;
+        }
+
+        /**
          * Sets the url.
          *
          * @param url the url value
@@ -221,23 +230,10 @@ public class Assets implements Serializable {
             this.url = url;
         }
 
-        /**
-         * Returns the string.
-         *
-         * @return the result
-         */
-
-        @Override
-        public String toString() {
-            return (JacksonJson.toJsonString(this));
-        }
-
     }
 
     /**
-     * The link class.
-     *
-     * @author Kimi Liu
+     * Describes a link attached to a GitLab release asset.
      */
     public static class Link implements Serializable {
 
@@ -272,63 +268,14 @@ public class Assets implements Serializable {
         }
 
         /**
-         * Returns the id.
+         * Returns the string.
          *
          * @return the result
          */
 
-        public Long getId() {
-            return id;
-        }
-
-        /**
-         * Sets the id.
-         *
-         * @param id the id value
-         */
-
-        public void setId(Long id) {
-            this.id = id;
-        }
-
-        /**
-         * Returns the name.
-         *
-         * @return the result
-         */
-
-        public String getName() {
-            return name;
-        }
-
-        /**
-         * Sets the name.
-         *
-         * @param name the name value
-         */
-
-        public void setName(String name) {
-            this.name = name;
-        }
-
-        /**
-         * Returns the url.
-         *
-         * @return the result
-         */
-
-        public String getUrl() {
-            return url;
-        }
-
-        /**
-         * Sets the url.
-         *
-         * @param url the url value
-         */
-
-        public void setUrl(String url) {
-            this.url = url;
+        @Override
+        public String toString() {
+            return (JacksonJson.toJsonString(this));
         }
 
         /**
@@ -342,6 +289,36 @@ public class Assets implements Serializable {
         }
 
         /**
+         * Returns the id.
+         *
+         * @return the result
+         */
+
+        public Long getId() {
+            return id;
+        }
+
+        /**
+         * Returns the name.
+         *
+         * @return the result
+         */
+
+        public String getName() {
+            return name;
+        }
+
+        /**
+         * Returns the url.
+         *
+         * @return the result
+         */
+
+        public String getUrl() {
+            return url;
+        }
+
+        /**
          * Sets the external.
          *
          * @param external the external value
@@ -352,14 +329,33 @@ public class Assets implements Serializable {
         }
 
         /**
-         * Returns the string.
+         * Sets the id.
          *
-         * @return the result
+         * @param id the id value
          */
 
-        @Override
-        public String toString() {
-            return (JacksonJson.toJsonString(this));
+        public void setId(Long id) {
+            this.id = id;
+        }
+
+        /**
+         * Sets the name.
+         *
+         * @param name the name value
+         */
+
+        public void setName(String name) {
+            this.name = name;
+        }
+
+        /**
+         * Sets the url.
+         *
+         * @param url the url value
+         */
+
+        public void setUrl(String url) {
+            this.url = url;
         }
 
     }

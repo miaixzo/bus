@@ -71,6 +71,17 @@ public class BeanValueProvider implements ValueProvider<String> {
     }
 
     /**
+     * Checks if the bean contains a property with the specified key (field name).
+     *
+     * @param key The name of the property (field name) in the Bean object.
+     * @return {@code true} if the bean contains the property, {@code false} otherwise.
+     */
+    @Override
+    public boolean containsKey(final String key) {
+        return null != beanDesc.getProp(key);
+    }
+
+    /**
      * Retrieves the value of a property from the bean based on its key (field name). The value is converted to the
      * specified {@code valueType} if necessary.
      *
@@ -86,17 +97,6 @@ public class BeanValueProvider implements ValueProvider<String> {
             return Convert.convert(valueType, prop.getValue(bean, false));
         }
         return null;
-    }
-
-    /**
-     * Checks if the bean contains a property with the specified key (field name).
-     *
-     * @param key The name of the property (field name) in the Bean object.
-     * @return {@code true} if the bean contains the property, {@code false} otherwise.
-     */
-    @Override
-    public boolean containsKey(final String key) {
-        return null != beanDesc.getProp(key);
     }
 
 }

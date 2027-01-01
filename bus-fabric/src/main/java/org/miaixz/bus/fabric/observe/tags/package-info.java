@@ -21,7 +21,7 @@
  * Defines normalized tag names and sanitization rules for observation events.
  *
  * <p>
- * Tag utilities keep observer metadata stable and safe by redacting sensitive values, normalizing key/value text and
+ * Tag processing keeps observer metadata stable and safe by redacting sensitive values, normalizing key/value text and
  * avoiding unnecessary allocation for common tags. They must not inspect payload bytes or decide event severity.
  * </p>
  *

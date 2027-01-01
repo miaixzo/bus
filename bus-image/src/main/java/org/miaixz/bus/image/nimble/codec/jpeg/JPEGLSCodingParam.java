@@ -22,7 +22,7 @@ package org.miaixz.bus.image.nimble.codec.jpeg;
 import org.miaixz.bus.core.lang.Symbol;
 
 /**
- * Represents the JPEGLSCodingParam type.
+ * JPEG-LS coding thresholds and reset parameters, with default-parameter calculation and preset-segment serialization.
  *
  * @author Kimi Liu
  */
@@ -77,25 +77,14 @@ public class JPEGLSCodingParam {
     }
 
     /**
-     * Gets the default jpegls encoding param.
+     * Gets the bytes.
      *
-     * @param maxVal        the max val.
-     * @param clampedMaxVal the clamped max val.
-     * @param near          the near.
-     * @return the default jpegls encoding param.
+     * @return the bytes.
      */
-    private static JPEGLSCodingParam getDefaultJPEGLSEncodingParam(int maxVal, int clampedMaxVal, int near) {
-        int factor = (clampedMaxVal + 128) >> 8;
-        int t1 = factor + 2 + 3 * near;
-        if (t1 > maxVal || t1 < near + 1)
-            t1 = near + 1;
-        int t2 = factor * 4 + 3 + 5 * near;
-        if (t2 > maxVal || t2 < t1)
-            t2 = t1;
-        int t3 = factor * 17 + 4 + 7 * near;
-        if (t3 > maxVal || t3 < t2)
-            t3 = t2;
-        return new JPEGLSCodingParam(maxVal, t1, t2, t3, 64);
+    public byte[] getBytes() {
+        return new byte[] { -1, (byte) JPEG.LSE, 0, 13, 1, (byte) (maxVal >> 8), (byte) (maxVal), (byte) (t1 >> 8),
+                (byte) (t1), (byte) (t2 >> 8), (byte) (t2), (byte) (t3 >> 8), (byte) (t3), (byte) (reset >> 8),
+                (byte) (reset) };
     }
 
     /**
@@ -122,6 +111,15 @@ public class JPEGLSCodingParam {
     }
 
     /**
+     * Gets the max val.
+     *
+     * @return the max val.
+     */
+    public int getMaxVal() {
+        return maxVal;
+    }
+
+    /**
      * Gets the offset.
      *
      * @return the offset.
@@ -131,21 +129,12 @@ public class JPEGLSCodingParam {
     }
 
     /**
-     * Sets the offset.
+     * Gets the reset.
      *
-     * @param offset the offset.
+     * @return the reset.
      */
-    public void setOffset(int offset) {
-        this.offset = offset;
-    }
-
-    /**
-     * Gets the max val.
-     *
-     * @return the max val.
-     */
-    public int getMaxVal() {
-        return maxVal;
+    public int getReset() {
+        return reset;
     }
 
     /**
@@ -176,23 +165,12 @@ public class JPEGLSCodingParam {
     }
 
     /**
-     * Gets the reset.
+     * Sets the offset.
      *
-     * @return the reset.
+     * @param offset the offset.
      */
-    public int getReset() {
-        return reset;
-    }
-
-    /**
-     * Gets the bytes.
-     *
-     * @return the bytes.
-     */
-    public byte[] getBytes() {
-        return new byte[] { -1, (byte) JPEG.LSE, 0, 13, 1, (byte) (maxVal >> 8), (byte) (maxVal), (byte) (t1 >> 8),
-                (byte) (t1), (byte) (t2 >> 8), (byte) (t2), (byte) (t3 >> 8), (byte) (t3), (byte) (reset >> 8),
-                (byte) (reset) };
+    public void setOffset(int offset) {
+        this.offset = offset;
     }
 
     /**
@@ -204,6 +182,28 @@ public class JPEGLSCodingParam {
     public String toString() {
         return "JPEGLSCodingParam[MAXVAL=" + maxVal + ", T1=" + t1 + ", T2=" + t2 + ", T3=" + t3 + ", RESET=" + reset
                 + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Gets the default jpegls encoding param.
+     *
+     * @param maxVal        the max val.
+     * @param clampedMaxVal the clamped max val.
+     * @param near          the near.
+     * @return the default jpegls encoding param.
+     */
+    private static JPEGLSCodingParam getDefaultJPEGLSEncodingParam(int maxVal, int clampedMaxVal, int near) {
+        int factor = (clampedMaxVal + 128) >> 8;
+        int t1 = factor + 2 + 3 * near;
+        if (t1 > maxVal || t1 < near + 1)
+            t1 = near + 1;
+        int t2 = factor * 4 + 3 + 5 * near;
+        if (t2 > maxVal || t2 < t1)
+            t2 = t1;
+        int t3 = factor * 17 + 4 + 7 * near;
+        if (t3 > maxVal || t3 < t2)
+            t3 = t2;
+        return new JPEGLSCodingParam(maxVal, t1, t2, t3, 64);
     }
 
 }

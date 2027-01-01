@@ -43,6 +43,16 @@ public class NativeCounter implements Counter {
     }
 
     /**
+     * Returns the cumulative count since creation.
+     *
+     * @return cumulative count since creation
+     */
+    @Override
+    public long count() {
+        return adder.sum();
+    }
+
+    /**
      * Increment by one.
      */
     @Override
@@ -61,16 +71,6 @@ public class NativeCounter implements Counter {
             throw new IllegalArgumentException("Counter increment must be non-negative");
         }
         adder.add(amount);
-    }
-
-    /**
-     * Returns the cumulative count since creation.
-     *
-     * @return cumulative count since creation
-     */
-    @Override
-    public long count() {
-        return adder.sum();
     }
 
 }

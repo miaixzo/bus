@@ -25,20 +25,11 @@ import org.miaixz.bus.image.metric.Connection;
 import org.miaixz.bus.image.metric.hl7.HL7Exception;
 
 /**
- * Defines the HL7ConnectionMonitor contract.
+ * Observes incoming and outgoing HL7 messages, processing results and transport failures.
  *
  * @author Kimi Liu
  */
 public interface HL7ConnectionMonitor {
-
-    /**
-     * Executes the on message received operation.
-     *
-     * @param conn the conn.
-     * @param s    the s.
-     * @param msg  the msg.
-     */
-    void onMessageReceived(Connection conn, Socket s, UnparsedHL7Message msg);
 
     /**
      * Executes the on message processed operation.
@@ -52,14 +43,13 @@ public interface HL7ConnectionMonitor {
     void onMessageProcessed(Connection conn, Socket s, UnparsedHL7Message msg, UnparsedHL7Message rsp, HL7Exception ex);
 
     /**
-     * Executes the on message sent operation.
+     * Executes the on message received operation.
      *
-     * @param hl7App the hl7 app.
-     * @param s      the s.
-     * @param msg    the msg.
-     * @param ex     the ex.
+     * @param conn the conn.
+     * @param s    the s.
+     * @param msg  the msg.
      */
-    void onMessageSent(HL7Application hl7App, Socket s, UnparsedHL7Message msg, Exception ex);
+    void onMessageReceived(Connection conn, Socket s, UnparsedHL7Message msg);
 
     /**
      * Executes the on message response operation.
@@ -76,5 +66,15 @@ public interface HL7ConnectionMonitor {
             UnparsedHL7Message msg,
             UnparsedHL7Message rsp,
             Exception ex);
+
+    /**
+     * Executes the on message sent operation.
+     *
+     * @param hl7App the hl7 app.
+     * @param s      the s.
+     * @param msg    the msg.
+     * @param ex     the ex.
+     */
+    void onMessageSent(HL7Application hl7App, Socket s, UnparsedHL7Message msg, Exception ex);
 
 }

@@ -29,7 +29,7 @@ import org.miaixz.bus.image.galaxy.io.ImageInputStream;
 import org.miaixz.bus.image.nimble.ImageMetaData;
 
 /**
- * Represents the ImageFileInputStream type.
+ * File-backed image input retaining its source path and exposing DICOM metadata and the image descriptor.
  *
  * @author Kimi Liu
  */
@@ -67,12 +67,18 @@ public class ImageFileInputStream extends ImageInputStream implements ImageReade
     }
 
     /**
-     * Gets the path.
+     * Gets the image descriptor.
      *
-     * @return the path.
+     * @return the image descriptor.
      */
-    public Path getPath() {
-        return path;
+    @Override
+    public ImageDescriptor getImageDescriptor() {
+        try {
+            getMetadata();
+        } catch (IOException e) {
+            return null;
+        }
+        return metadata.getImageDescriptor();
     }
 
     /**
@@ -89,18 +95,23 @@ public class ImageFileInputStream extends ImageInputStream implements ImageReade
     }
 
     /**
-     * Gets the image descriptor.
+     * Builds a bulk-data URI that can be reopened as a file, including a Windows network share.
      *
-     * @return the image descriptor.
+     * @param path source dataset or spool path
+     * @return a file URI without a server authority, or the provider URI outside the default file system
      */
-    @Override
-    public ImageDescriptor getImageDescriptor() {
-        try {
-            getMetadata();
-        } catch (IOException e) {
-            return null;
-        }
-        return metadata.getImageDescriptor();
+    public static String toBulkDataUri(Path path) {
+        return path.getFileSystem() == FileSystems.getDefault() ? path.toFile().toURI().toString()
+                : path.toUri().toString();
+    }
+
+    /**
+     * Gets the path.
+     *
+     * @return the path.
+     */
+    public Path getPath() {
+        return path;
     }
 
 }

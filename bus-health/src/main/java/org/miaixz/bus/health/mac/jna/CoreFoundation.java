@@ -35,17 +35,6 @@ public interface CoreFoundation extends com.sun.jna.platform.mac.CoreFoundation 
     CoreFoundation INSTANCE = Native.load("CoreFoundation", CoreFoundation.class);
 
     /**
-     * Returns a copy of the logical locale for the current user.
-     *
-     * @return The logical locale for the current user that is formed from the settings for the current user’s chosen
-     *         system locale overlaid with any custom settings the user has specified in System Preferences. May return
-     *         a retained cached object, not a new object.
-     *         <p>
-     *         This reference must be released with {@link #CFRelease} to avoid leaking references.
-     */
-    CFLocale CFLocaleCopyCurrent();
-
-    /**
      * Creates a new CFDateFormatter object, localized to the given locale, which will format dates to the given date
      * and time styles.
      *
@@ -75,10 +64,19 @@ public interface CoreFoundation extends com.sun.jna.platform.mac.CoreFoundation 
     CFStringRef CFDateFormatterGetFormat(CFDateFormatter formatter);
 
     /**
+     * Returns a copy of the logical locale for the current user.
+     *
+     * @return The logical locale for the current user that is formed from the settings for the current user’s chosen
+     *         system locale overlaid with any custom settings the user has specified in System Preferences. May return
+     *         a retained cached object, not a new object.
+     *         <p>
+     *         This reference must be released with {@link #CFRelease} to avoid leaking references.
+     */
+    CFLocale CFLocaleCopyCurrent();
+
+    /**
      * Enum of values used for {@link CFDateFormatterStyle} in {@link #CFDateFormatterCreate}. Use
      * {@link CFDateFormatterStyle#index} for the expected integer value corresponding to the C-style enum.
-     *
-     * @author Kimi Liu
      */
     enum CFDateFormatterStyle {
 

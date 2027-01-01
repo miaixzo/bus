@@ -72,26 +72,6 @@ public class PushData {
     }
 
     /**
-     * Returns the commit count.
-     *
-     * @return the result
-     */
-
-    public Integer getCommitCount() {
-        return commitCount;
-    }
-
-    /**
-     * Sets the commit count.
-     *
-     * @param commit_count the commit count value
-     */
-
-    public void setCommitCount(Integer commit_count) {
-        this.commitCount = commit_count;
-    }
-
-    /**
      * Returns the action.
      *
      * @return the result
@@ -102,33 +82,13 @@ public class PushData {
     }
 
     /**
-     * Sets the action.
-     *
-     * @param action the action value
-     */
-
-    public void setAction(ActionType action) {
-        this.action = action;
-    }
-
-    /**
-     * Returns the ref type.
+     * Returns the commit count.
      *
      * @return the result
      */
 
-    public String getRefType() {
-        return refType;
-    }
-
-    /**
-     * Sets the ref type.
-     *
-     * @param refType the ref type value
-     */
-
-    public void setRefType(String refType) {
-        this.refType = refType;
+    public Integer getCommitCount() {
+        return commitCount;
     }
 
     /**
@@ -142,13 +102,13 @@ public class PushData {
     }
 
     /**
-     * Sets the commit from.
+     * Returns the commit title.
      *
-     * @param commitFrom the commit from value
+     * @return the result
      */
 
-    public void setCommitFrom(String commitFrom) {
-        this.commitFrom = commitFrom;
+    public String getCommitTitle() {
+        return commitTitle;
     }
 
     /**
@@ -162,16 +122,6 @@ public class PushData {
     }
 
     /**
-     * Sets the commit to.
-     *
-     * @param commitTo the commit to value
-     */
-
-    public void setCommitTo(String commitTo) {
-        this.commitTo = commitTo;
-    }
-
-    /**
      * Returns the ref.
      *
      * @return the result
@@ -179,6 +129,66 @@ public class PushData {
 
     public String getRef() {
         return ref;
+    }
+
+    /**
+     * Returns the ref type.
+     *
+     * @return the result
+     */
+
+    public String getRefType() {
+        return refType;
+    }
+
+    /**
+     * Sets the action.
+     *
+     * @param action the action value
+     */
+
+    public void setAction(ActionType action) {
+        this.action = action;
+    }
+
+    /**
+     * Sets the commit count.
+     *
+     * @param commit_count the commit count value
+     */
+
+    public void setCommitCount(Integer commit_count) {
+        this.commitCount = commit_count;
+    }
+
+    /**
+     * Sets the commit from.
+     *
+     * @param commitFrom the commit from value
+     */
+
+    public void setCommitFrom(String commitFrom) {
+        this.commitFrom = commitFrom;
+    }
+
+    /**
+     * Sets the commit title.
+     *
+     * @param commitTitle the commit title value
+     */
+
+    public void setCommitTitle(String commitTitle) {
+        this.commitTitle = commitTitle;
+    }
+
+    /**
+     * Sets the commit to.
+     *
+     * @param commitTo the commit to value
+     */
+
+    public void setCommitTo(String commitTo) {
+        this.commitTo = commitTo;
     }
 
     /**
@@ -192,23 +202,13 @@ public class PushData {
     }
 
     /**
-     * Returns the commit title.
+     * Sets the ref type.
      *
-     * @return the result
+     * @param refType the ref type value
      */
 
-    public String getCommitTitle() {
-        return commitTitle;
-    }
-
-    /**
-     * Sets the commit title.
-     *
-     * @param commitTitle the commit title value
-     */
-
-    public void setCommitTitle(String commitTitle) {
-        this.commitTitle = commitTitle;
+    public void setRefType(String refType) {
+        this.refType = refType;
     }
 
     /**

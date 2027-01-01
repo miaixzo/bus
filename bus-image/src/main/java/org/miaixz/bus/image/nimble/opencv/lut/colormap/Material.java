@@ -49,19 +49,6 @@ public record Material(float ambient, float diffuse, float specular) {
     }
 
     /**
-     * Validates one material coefficient.
-     *
-     * @param value coefficient value
-     * @param label coefficient name used in error messages
-     * @throws IllegalArgumentException if the coefficient is outside {@code [0, 1]} or is NaN
-     */
-    private static void validate(float value, String label) {
-        if (Float.isNaN(value) || value < 0f || value > 1f) {
-            throw new IllegalArgumentException(label + " must be in [0, 1]: " + value);
-        }
-    }
-
-    /**
      * Linearly interpolates each coefficient toward another material.
      *
      * @param other target material
@@ -72,6 +59,19 @@ public record Material(float ambient, float diffuse, float specular) {
         float f = (float) t;
         return new Material(ambient + (other.ambient - ambient) * f, diffuse + (other.diffuse - diffuse) * f,
                 specular + (other.specular - specular) * f);
+    }
+
+    /**
+     * Validates one material coefficient.
+     *
+     * @param value coefficient value
+     * @param label coefficient name used in error messages
+     * @throws IllegalArgumentException if the coefficient is outside {@code [0, 1]} or is NaN
+     */
+    private static void validate(float value, String label) {
+        if (Float.isNaN(value) || value < 0f || value > 1f) {
+            throw new IllegalArgumentException(label + " must be in [0, 1]: " + value);
+        }
     }
 
 }

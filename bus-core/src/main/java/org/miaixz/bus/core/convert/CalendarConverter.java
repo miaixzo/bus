@@ -60,24 +60,6 @@ public class CalendarConverter extends AbstractConverter {
     }
 
     /**
-     * Gets the date format pattern.
-     *
-     * @return The date format pattern.
-     */
-    public String getFormat() {
-        return format;
-    }
-
-    /**
-     * Sets the date format pattern.
-     *
-     * @param format The date format pattern.
-     */
-    public void setFormat(final String format) {
-        this.format = format;
-    }
-
-    /**
      * Internally converts the given value to a {@link java.util.Calendar}.
      *
      * @param targetClass The target class, which should be {@link java.util.Calendar}.
@@ -101,6 +83,24 @@ public class CalendarConverter extends AbstractConverter {
         final String valueStr = convertToString(value);
         return Calendar
                 .calendar(StringKit.isBlank(format) ? Resolver.parse(valueStr) : Resolver.parse(valueStr, format));
+    }
+
+    /**
+     * Gets the date format pattern.
+     *
+     * @return The date format pattern.
+     */
+    public String getFormat() {
+        return format;
+    }
+
+    /**
+     * Sets the date format pattern.
+     *
+     * @param format The date format pattern.
+     */
+    public void setFormat(final String format) {
+        this.format = format;
     }
 
 }

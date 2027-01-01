@@ -50,26 +50,6 @@ public class Email implements Serializable {
     }
 
     /**
-     * Returns the id.
-     *
-     * @return the result
-     */
-
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    /**
      * Returns the email.
      *
      * @return the result
@@ -80,6 +60,16 @@ public class Email implements Serializable {
     }
 
     /**
+     * Returns the id.
+     *
+     * @return the result
+     */
+
+    public Long getId() {
+        return id;
+    }
+
+    /**
      * Sets the email.
      *
      * @param email the email value
@@ -87,6 +77,16 @@ public class Email implements Serializable {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
 }

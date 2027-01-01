@@ -61,26 +61,6 @@ public class EventReleaseLink {
     }
 
     /**
-     * Returns the id.
-     *
-     * @return the result
-     */
-
-    public Long getId() {
-        return id;
-    }
-
-    /**
-     * Sets the id.
-     *
-     * @param id the id value
-     */
-
-    public void setId(final Long id) {
-        this.id = id;
-    }
-
-    /**
      * Returns the external.
      *
      * @return the result
@@ -91,13 +71,13 @@ public class EventReleaseLink {
     }
 
     /**
-     * Sets the external.
+     * Returns the id.
      *
-     * @param external the external value
+     * @return the result
      */
 
-    public void setExternal(final Boolean external) {
-        this.external = external;
+    public Long getId() {
+        return id;
     }
 
     /**
@@ -111,16 +91,6 @@ public class EventReleaseLink {
     }
 
     /**
-     * Sets the link type.
-     *
-     * @param linkType the link type value
-     */
-
-    public void setLinkType(final String linkType) {
-        this.linkType = linkType;
-    }
-
-    /**
      * Returns the name.
      *
      * @return the result
@@ -131,16 +101,6 @@ public class EventReleaseLink {
     }
 
     /**
-     * Sets the name.
-     *
-     * @param name the name value
-     */
-
-    public void setName(final String name) {
-        this.name = name;
-    }
-
-    /**
      * Returns the url.
      *
      * @return the result
@@ -148,6 +108,46 @@ public class EventReleaseLink {
 
     public String getUrl() {
         return url;
+    }
+
+    /**
+     * Sets the external.
+     *
+     * @param external the external value
+     */
+
+    public void setExternal(final Boolean external) {
+        this.external = external;
+    }
+
+    /**
+     * Sets the id.
+     *
+     * @param id the id value
+     */
+
+    public void setId(final Long id) {
+        this.id = id;
+    }
+
+    /**
+     * Sets the link type.
+     *
+     * @param linkType the link type value
+     */
+
+    public void setLinkType(final String linkType) {
+        this.linkType = linkType;
+    }
+
+    /**
+     * Sets the name.
+     *
+     * @param name the name value
+     */
+
+    public void setName(final String name) {
+        this.name = name;
     }
 
     /**

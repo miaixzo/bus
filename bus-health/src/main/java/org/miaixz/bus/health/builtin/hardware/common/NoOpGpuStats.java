@@ -59,13 +59,25 @@ public class NoOpGpuStats implements GpuStats {
     }
 
     /**
-     * Returns whether the closed condition is true.
+     * Returns the core clock mhz.
      *
-     * @return the is closed result
+     * @return the get core clock mhz result
      */
     @Override
-    public boolean isClosed() {
-        return closed.get();
+    public long getCoreClockMhz() {
+        checkOpen();
+        return -1L;
+    }
+
+    /**
+     * Returns the fan speed percent.
+     *
+     * @return the get fan speed percent result
+     */
+    @Override
+    public double getFanSpeedPercent() {
+        checkOpen();
+        return -1d;
     }
 
     /**
@@ -91,14 +103,25 @@ public class NoOpGpuStats implements GpuStats {
     }
 
     /**
-     * Returns the vram used.
+     * Returns the memory clock mhz.
      *
-     * @return the get vram used result
+     * @return the get memory clock mhz result
      */
     @Override
-    public long getVramUsed() {
+    public long getMemoryClockMhz() {
         checkOpen();
         return -1L;
+    }
+
+    /**
+     * Returns the power draw.
+     *
+     * @return the get power draw result
+     */
+    @Override
+    public double getPowerDraw() {
+        checkOpen();
+        return -1d;
     }
 
     /**
@@ -124,47 +147,24 @@ public class NoOpGpuStats implements GpuStats {
     }
 
     /**
-     * Returns the power draw.
+     * Returns the vram used.
      *
-     * @return the get power draw result
+     * @return the get vram used result
      */
     @Override
-    public double getPowerDraw() {
-        checkOpen();
-        return -1d;
-    }
-
-    /**
-     * Returns the core clock mhz.
-     *
-     * @return the get core clock mhz result
-     */
-    @Override
-    public long getCoreClockMhz() {
+    public long getVramUsed() {
         checkOpen();
         return -1L;
     }
 
     /**
-     * Returns the memory clock mhz.
+     * Returns whether the closed condition is true.
      *
-     * @return the get memory clock mhz result
+     * @return the is closed result
      */
     @Override
-    public long getMemoryClockMhz() {
-        checkOpen();
-        return -1L;
-    }
-
-    /**
-     * Returns the fan speed percent.
-     *
-     * @return the get fan speed percent result
-     */
-    @Override
-    public double getFanSpeedPercent() {
-        checkOpen();
-        return -1d;
+    public boolean isClosed() {
+        return closed.get();
     }
 
     /**

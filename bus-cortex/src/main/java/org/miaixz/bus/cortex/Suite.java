@@ -54,6 +54,21 @@ public class Suite {
     }
 
     /**
+     * Returns a legacy string-key map for compatibility.
+     *
+     * @return immutable trait map
+     */
+    public Map<String, Boolean> asMap() {
+        Map<String, Boolean> result = new LinkedHashMap<>();
+        for (Trait trait : Trait.values()) {
+            if (declared.contains(trait)) {
+                result.put(trait.key(), supported.contains(trait));
+            }
+        }
+        return Map.copyOf(result);
+    }
+
+    /**
      * Creates an empty trait set.
      *
      * @return empty traits
@@ -80,6 +95,33 @@ public class Suite {
     }
 
     /**
+     * Ensures a trait is available before taking a trait-specific path.
+     *
+     * @param store  logical store name
+     * @param domain logical domain name
+     * @param trait  required trait
+     * @return this trait set for fluent usage
+     * @throws UnsupportedOperationException when the trait is absent
+     */
+    public Suite require(String store, String domain, Trait trait) {
+        if (supports(trait)) {
+            return this;
+        }
+        throw new UnsupportedOperationException("Store trait required: domain=" + value(domain) + ", store="
+                + value(store) + ", trait=" + (trait == null ? Normal.NULL : trait.key()));
+    }
+
+    /**
+     * Returns whether the trait is supported.
+     *
+     * @param trait trait key
+     * @return {@code true} when supported
+     */
+    public boolean supports(Trait trait) {
+        return trait != null && supported.contains(trait);
+    }
+
+    /**
      * Returns a copy with one declared trait value.
      *
      * @param trait   trait key
@@ -102,33 +144,6 @@ public class Suite {
     }
 
     /**
-     * Returns whether the trait is supported.
-     *
-     * @param trait trait key
-     * @return {@code true} when supported
-     */
-    public boolean supports(Trait trait) {
-        return trait != null && supported.contains(trait);
-    }
-
-    /**
-     * Ensures a trait is available before taking a trait-specific path.
-     *
-     * @param store  logical store name
-     * @param domain logical domain name
-     * @param trait  required trait
-     * @return this trait set for fluent usage
-     * @throws UnsupportedOperationException when the trait is absent
-     */
-    public Suite require(String store, String domain, Trait trait) {
-        if (supports(trait)) {
-            return this;
-        }
-        throw new UnsupportedOperationException("Store trait required: domain=" + value(domain) + ", store="
-                + value(store) + ", trait=" + (trait == null ? Normal.NULL : trait.key()));
-    }
-
-    /**
      * Normalizes a diagnostic text value.
      *
      * @param value raw value
@@ -136,21 +151,6 @@ public class Suite {
      */
     private String value(String value) {
         return value == null || value.isBlank() ? Normal.UNKNOWN : value;
-    }
-
-    /**
-     * Returns a legacy string-key map for compatibility.
-     *
-     * @return immutable trait map
-     */
-    public Map<String, Boolean> asMap() {
-        Map<String, Boolean> result = new LinkedHashMap<>();
-        for (Trait trait : Trait.values()) {
-            if (declared.contains(trait)) {
-                result.put(trait.key(), supported.contains(trait));
-            }
-        }
-        return Map.copyOf(result);
     }
 
 }

@@ -26,7 +26,7 @@ import org.miaixz.bus.core.lang.exception.InternalException;
 import org.miaixz.bus.core.lang.exception.NotFoundException;
 
 /**
- * Represents the ConfigurationCache type.
+ * Caches configuration lookups by key and refreshes entries after their configured stale timeout.
  *
  * @param <C> the configuration type
  * @param <T> the cached value type
@@ -61,24 +61,6 @@ public abstract class ConfigurationCache<C, T> {
     }
 
     /**
-     * Gets the stale timeout.
-     *
-     * @return the stale timeout.
-     */
-    public int getStaleTimeout() {
-        return (int) (staleTimeout / 1000);
-    }
-
-    /**
-     * Sets the stale timeout.
-     *
-     * @param staleTimeout the stale timeout.
-     */
-    public void setStaleTimeout(int staleTimeout) {
-        this.staleTimeout = staleTimeout * 1000L;
-    }
-
-    /**
      * Executes the clear operation.
      */
     public void clear() {
@@ -108,6 +90,24 @@ public abstract class ConfigurationCache<C, T> {
     }
 
     /**
+     * Gets the stale timeout.
+     *
+     * @return the stale timeout.
+     */
+    public int getStaleTimeout() {
+        return (int) (staleTimeout / 1000);
+    }
+
+    /**
+     * Sets the stale timeout.
+     *
+     * @param staleTimeout the stale timeout.
+     */
+    public void setStaleTimeout(int staleTimeout) {
+        this.staleTimeout = staleTimeout * 1000L;
+    }
+
+    /**
      * Executes the find operation.
      *
      * @param conf the conf.
@@ -118,10 +118,9 @@ public abstract class ConfigurationCache<C, T> {
     protected abstract T find(C conf, String key) throws InternalException;
 
     /**
-     * Represents the CacheEntry type.
+     * A cached configuration value and the timestamp at which it was fetched.
      *
      * @param <T> the t type.
-     * @author Kimi Liu
      */
     private static final class CacheEntry<T> {
 

@@ -2,11 +2,17 @@
   {
     "latest": true,
     "metadata-version": "7.0.0",
-    "description": "Spring Context",
+    "source-code-url": "https://repo.maven.apache.org/maven2/org/springframework/spring-context/$version$/spring-context-$version$-sources.jar",
+    "repository-url": "https://github.com/spring-projects/spring-framework",
+    "documentation-url": "https://repo.maven.apache.org/maven2/org/springframework/spring-context/$version$/spring-context-$version$-javadoc.jar",
+    "description": "Spring application contexts, events and component lifecycle management.",
     "tested-versions": [
       "7.0.0",
       "7.0.9",
       "7.1.0"
+    ],
+    "allowed-packages": [
+      "org.springframework.context"
     ]
   }
 ]

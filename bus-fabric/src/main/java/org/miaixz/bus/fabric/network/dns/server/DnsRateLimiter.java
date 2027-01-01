@@ -57,15 +57,6 @@ final class DnsRateLimiter {
     }
 
     /**
-     * Returns a disabled rate limiter.
-     *
-     * @return disabled rate limiter
-     */
-    static DnsRateLimiter disabled() {
-        return DISABLED;
-    }
-
-    /**
      * Returns whether a query is allowed for a client.
      *
      * @param clientAddress client address, or {@code null} when unavailable
@@ -87,9 +78,16 @@ final class DnsRateLimiter {
     }
 
     /**
-     * Per-client fixed-window counter.
+     * Returns a disabled rate limiter.
      *
-     * @author Kimi Liu
+     * @return disabled rate limiter
+     */
+    static DnsRateLimiter disabled() {
+        return DISABLED;
+    }
+
+    /**
+     * Per-client fixed-window counter.
      */
     private static final class Counter {
 

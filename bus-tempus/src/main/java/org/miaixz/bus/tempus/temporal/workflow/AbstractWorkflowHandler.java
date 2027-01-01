@@ -19,9 +19,9 @@
 */
 package org.miaixz.bus.tempus.temporal.workflow;
 
+import org.miaixz.bus.core.basic.normal.Errors;
 import org.miaixz.bus.core.lang.Assert;
 import org.miaixz.bus.errors.ComponentFailure;
-import org.miaixz.bus.errors.ErrorType;
 import org.miaixz.bus.logger.Logger;
 
 import io.temporal.activity.ActivityOptions;
@@ -143,10 +143,29 @@ public abstract class AbstractWorkflowHandler<A, R> {
                     request == null ? null : request.getClass().getName(),
                     e.getClass().getSimpleName());
             if (!WorkflowUnsafe.isWorkflowThread() || !WorkflowUnsafe.isReplaying()) {
-                FAILURES.failed(ErrorType.EXECUTION_FAILURE, e);
+                FAILURES.failed(Errors.Type.EXECUTION_FAILURE, e);
             }
             throw e;
         }
+    }
+
+    /**
+     * Returns the activity interface class used to create request-specific stubs.
+     *
+     * @return the activity interface class
+     */
+    protected Class<A> getActivityClass() {
+        return activityClass;
+    }
+
+    /**
+     * Resolves the logical activity name used by option factories.
+     *
+     * @param activityClass the activity interface class
+     * @return the logical activity name
+     */
+    protected String getActivityName(Class<A> activityClass) {
+        return activityClass.getSimpleName();
     }
 
     /**
@@ -162,16 +181,6 @@ public abstract class AbstractWorkflowHandler<A, R> {
     }
 
     /**
-     * Resolves the logical activity name used by option factories.
-     *
-     * @param activityClass the activity interface class
-     * @return the logical activity name
-     */
-    protected String getActivityName(Class<A> activityClass) {
-        return activityClass.getSimpleName();
-    }
-
-    /**
      * Invokes the target activity for the specified request.
      *
      * @param activity the activity stub to invoke
@@ -179,14 +188,5 @@ public abstract class AbstractWorkflowHandler<A, R> {
      * @return the activity result
      */
     protected abstract String invokeActivity(A activity, R request);
-
-    /**
-     * Returns the activity interface class used to create request-specific stubs.
-     *
-     * @return the activity interface class
-     */
-    protected Class<A> getActivityClass() {
-        return activityClass;
-    }
 
 }

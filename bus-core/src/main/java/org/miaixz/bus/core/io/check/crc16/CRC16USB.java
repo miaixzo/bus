@@ -46,16 +46,21 @@ public class CRC16USB extends CRC16Checksum {
     }
 
     /**
+     * Returns the computed CRC value.
+     *
+     * @return the CRC value
+     */
+    @Override
+    public long getValue() {
+        return (wCRCin ^ 0xffff) & 0xffff;
+    }
+
+    /**
      * Resets the CRC16-USB calculation to its initial state (0xFFFF).
      */
     @Override
     public void reset() {
         this.wCRCin = 0xFFFF;
-    }
-
-    @Override
-    public long getValue() {
-        return (wCRCin ^ 0xffff) & 0xffff;
     }
 
     /**

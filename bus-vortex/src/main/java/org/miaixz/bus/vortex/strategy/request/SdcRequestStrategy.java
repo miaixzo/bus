@@ -19,16 +19,14 @@
 */
 package org.miaixz.bus.vortex.strategy.request;
 
-import java.util.LinkedHashMap;
-
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.server.ServerWebExchange;
 
 import org.miaixz.bus.core.Order;
 import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.net.Http;
-import org.miaixz.bus.vortex.Args;
 import org.miaixz.bus.vortex.Context;
+import org.miaixz.bus.vortex.Family;
 import org.miaixz.bus.vortex.strategy.RequestStrategy;
 
 import reactor.core.publisher.Mono;
@@ -42,13 +40,10 @@ import reactor.core.publisher.Mono;
 public class SdcRequestStrategy extends RequestStrategy {
 
     /**
-     * Identifies this stage as part of the SDC strategy chain.
-     *
-     * @return the SDC route identifier
+     * Creates the request stage that preserves service discovery selectors.
      */
-    @Override
-    public Integer protocol() {
-        return Args.ROUTE_SDC;
+    public SdcRequestStrategy() {
+        // No initialization required.
     }
 
     /**
@@ -68,19 +63,23 @@ public class SdcRequestStrategy extends RequestStrategy {
             boolean body = contentLength > 0 || request.getHeaders().getFirst(Http.Header.TRANSFER_ENCODING) != null
                     || contentLength < 0 && request.getHeaders().getContentType() != null
                             && context.getHttpMethod().permitsBody();
-            var query = new LinkedHashMap<String, String>();
-            request.getQueryParams().forEach((name, values) -> {
-                String value = values.isEmpty() ? null : values.getFirst();
-                query.put(name, value == null ? Normal.EMPTY : value);
-            });
             ServerWebExchange prepared = prepare(exchange, context, false);
-            context.setQuery(query);
-            context.getParameters().putAll(context.getQuery());
+            context.getParameters().putAll(context.getQueryValues());
             if (body) {
-                prepared.getAttributes().put(Context.RAW_BODY_PASSTHROUGH_ATTRIBUTE, Boolean.TRUE);
+                return passthrough(prepared, chain, context);
             }
             return chain.apply(prepared);
         });
+    }
+
+    /**
+     * Identifies this stage as part of the SDC strategy chain.
+     *
+     * @return the SDC route identifier
+     */
+    @Override
+    public Integer protocol() {
+        return Family.SDC.code();
     }
 
     /**

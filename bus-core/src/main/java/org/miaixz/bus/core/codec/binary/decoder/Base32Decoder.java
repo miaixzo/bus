@@ -124,7 +124,7 @@ public class Base32Decoder implements Decoder<CharSequence, byte[]> {
                 bytes[offset] |= digit << (8 - index);
             }
         }
-        return bytes;
+        return offset == bytes.length ? bytes : Arrays.copyOf(bytes, offset);
     }
 
 }

@@ -60,13 +60,61 @@ public class CsvRow extends ListWrapper<String> {
     }
 
     /**
-     * Gets the original line number of this row in the CSV file. For multi-line rows, this is the line number of the
-     * first line. Comment lines are ignored.
+     * Returns whether this {@code CsvRow} contains all elements of the given collection.
      *
-     * @return The original line number.
+     * @param c the collection
+     * @return {@code true} if all elements are present
      */
-    public long getOriginalLineNumber() {
-        return originalLineNumber;
+    @Override
+    public boolean containsAll(final Collection<?> c) {
+        return new HashSet<>(this.raw).containsAll(c);
+    }
+
+    /**
+     * Returns the value at the given column index.
+     *
+     * @param index the index
+     * @return the value at the given column index
+     */
+    @Override
+    public String get(final int index) {
+        return index < 0 || index >= size() ? null : super.get(index);
+    }
+
+    /**
+     * Returns a string representation of this {@code CsvRow}.
+     *
+     * @return a string representation of this {@code CsvRow}
+     */
+    @Override
+    public String toString() {
+        final StringBuilder sb = new StringBuilder("CsvRow{");
+        sb.append("originalLineNumber=");
+        sb.append(originalLineNumber);
+        sb.append(Symbol.COMMA).append(Symbol.SPACE);
+
+        sb.append("fields=");
+        if (headerMap != null) {
+            sb.append(Symbol.C_BRACE_LEFT);
+            for (final Iterator<Map.Entry<String, String>> it = getFieldMap().entrySet().iterator(); it.hasNext();) {
+
+                final Map.Entry<String, String> entry = it.next();
+                sb.append(entry.getKey());
+                sb.append(Symbol.C_EQUAL);
+                if (entry.getValue() != null) {
+                    sb.append(entry.getValue());
+                }
+                if (it.hasNext()) {
+                    sb.append(Symbol.COMMA).append(Symbol.SPACE);
+                }
+            }
+            sb.append(Symbol.C_BRACE_RIGHT);
+        } else {
+            sb.append(this.raw.toString());
+        }
+
+        sb.append(Symbol.C_BRACE_RIGHT);
+        return sb.toString();
     }
 
     /**
@@ -112,6 +160,16 @@ public class CsvRow extends ListWrapper<String> {
     }
 
     /**
+     * Gets the original line number of this row in the CSV file. For multi-line rows, this is the line number of the
+     * first line. Comment lines are ignored.
+     *
+     * @return The original line number.
+     */
+    public long getOriginalLineNumber() {
+        return originalLineNumber;
+    }
+
+    /**
      * Converts this row's data into a Bean object, ignoring conversion errors.
      *
      * @param <T>   The type of the Bean.
@@ -120,47 +178,6 @@ public class CsvRow extends ListWrapper<String> {
      */
     public <T> T toBean(final Class<T> clazz) {
         return BeanKit.toBean(getFieldMap(), clazz, CopyOptions.of().setIgnoreError(true));
-    }
-
-    @Override
-    public boolean containsAll(final Collection<?> c) {
-        return new HashSet<>(this.raw).containsAll(c);
-    }
-
-    @Override
-    public String get(final int index) {
-        return index < 0 || index >= size() ? null : super.get(index);
-    }
-
-    @Override
-    public String toString() {
-        final StringBuilder sb = new StringBuilder("CsvRow{");
-        sb.append("originalLineNumber=");
-        sb.append(originalLineNumber);
-        sb.append(Symbol.COMMA).append(Symbol.SPACE);
-
-        sb.append("fields=");
-        if (headerMap != null) {
-            sb.append(Symbol.C_BRACE_LEFT);
-            for (final Iterator<Map.Entry<String, String>> it = getFieldMap().entrySet().iterator(); it.hasNext();) {
-
-                final Map.Entry<String, String> entry = it.next();
-                sb.append(entry.getKey());
-                sb.append(Symbol.C_EQUAL);
-                if (entry.getValue() != null) {
-                    sb.append(entry.getValue());
-                }
-                if (it.hasNext()) {
-                    sb.append(Symbol.COMMA).append(Symbol.SPACE);
-                }
-            }
-            sb.append(Symbol.C_BRACE_RIGHT);
-        } else {
-            sb.append(this.raw.toString());
-        }
-
-        sb.append(Symbol.C_BRACE_RIGHT);
-        return sb.toString();
     }
 
 }

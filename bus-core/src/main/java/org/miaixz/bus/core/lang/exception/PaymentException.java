@@ -74,7 +74,7 @@ public class PaymentException extends UncheckedException {
      * @param desc   The detail message.
      */
     public PaymentException(final Errors errors, final String desc) {
-        super(errors, desc);
+        super(errors.getKey(), desc);
     }
 
     /**

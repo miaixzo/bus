@@ -111,6 +111,78 @@ public class LambdaX {
     }
 
     /**
+     * Gets the class where the method or constructor is declared.
+     *
+     * @return The declaring {@link Class}.
+     */
+    public Class<?> getClazz() {
+        return clazz;
+    }
+
+    /**
+     * Gets the method or constructor object.
+     *
+     * @return The {@link Executable} object (method or constructor).
+     */
+    public Executable getExecutable() {
+        return executable;
+    }
+
+    /**
+     * Gets the field name, mainly used for method name truncation. The method name must be getXXX, isXXX, or setXXX.
+     *
+     * @return The field name corresponding to the getter or setter.
+     */
+    public String getFieldName() {
+        return BeanKit.getFieldName(getName());
+    }
+
+    /**
+     * Gets the instantiated method parameter types.
+     *
+     * @return An array of {@link Type} objects representing the instantiated method parameter types.
+     */
+    public Type[] getInstantiatedMethodParameterTypes() {
+        return instantiatedMethodParameterTypes;
+    }
+
+    /**
+     * Gets the serialized lambda expression object.
+     *
+     * @return The {@link SerializedLambda} object.
+     */
+    public SerializedLambda getLambda() {
+        return lambda;
+    }
+
+    /**
+     * Gets the name of the method or constructor.
+     *
+     * @return The name of the method or constructor.
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Gets the parameter types of the constructor or method.
+     *
+     * @return An array of {@link Type} objects representing the parameter types.
+     */
+    public Type[] getParameterTypes() {
+        return parameterTypes;
+    }
+
+    /**
+     * Gets the return type (for method references).
+     *
+     * @return The return type.
+     */
+    public Type getReturnType() {
+        return returnType;
+    }
+
+    /**
      * Parses the actual parameter types based on the method signature information of the lambda object.
      *
      * @param className The class name string from the lambda's instantiated method type.
@@ -138,78 +210,6 @@ public class LambdaX {
             types[i] = ClassKit.loadClass(instantiatedTypeNames[i]);
         }
         return types;
-    }
-
-    /**
-     * Gets the instantiated method parameter types.
-     *
-     * @return An array of {@link Type} objects representing the instantiated method parameter types.
-     */
-    public Type[] getInstantiatedMethodParameterTypes() {
-        return instantiatedMethodParameterTypes;
-    }
-
-    /**
-     * Gets the parameter types of the constructor or method.
-     *
-     * @return An array of {@link Type} objects representing the parameter types.
-     */
-    public Type[] getParameterTypes() {
-        return parameterTypes;
-    }
-
-    /**
-     * Gets the return type (for method references).
-     *
-     * @return The return type.
-     */
-    public Type getReturnType() {
-        return returnType;
-    }
-
-    /**
-     * Gets the name of the method or constructor.
-     *
-     * @return The name of the method or constructor.
-     */
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Gets the field name, mainly used for method name truncation. The method name must be getXXX, isXXX, or setXXX.
-     *
-     * @return The field name corresponding to the getter or setter.
-     */
-    public String getFieldName() {
-        return BeanKit.getFieldName(getName());
-    }
-
-    /**
-     * Gets the method or constructor object.
-     *
-     * @return The {@link Executable} object (method or constructor).
-     */
-    public Executable getExecutable() {
-        return executable;
-    }
-
-    /**
-     * Gets the class where the method or constructor is declared.
-     *
-     * @return The declaring {@link Class}.
-     */
-    public Class<?> getClazz() {
-        return clazz;
-    }
-
-    /**
-     * Gets the serialized lambda expression object.
-     *
-     * @return The {@link SerializedLambda} object.
-     */
-    public SerializedLambda getLambda() {
-        return lambda;
     }
 
 }

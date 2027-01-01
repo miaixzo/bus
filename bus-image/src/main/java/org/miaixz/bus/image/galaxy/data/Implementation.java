@@ -22,7 +22,7 @@ package org.miaixz.bus.image.galaxy.data;
 import org.miaixz.bus.core.lang.Normal;
 
 /**
- * Provides DICOM processing details.
+ * Implementation class UID and version name used in DICOM file metadata and association negotiation.
  *
  * @author Kimi Liu
  */
@@ -46,18 +46,6 @@ public class Implementation {
     }
 
     /**
-     * Provides DICOM processing details.
-     *
-     * @return the result.
-     */
-    private static String versionName() {
-        StringBuilder sb = new StringBuilder(Normal._16);
-        sb.append("miaixz-");
-        sb.append(Implementation.class.getPackage().getImplementationVersion());
-        return sb.substring(0, Math.min(16, sb.length()));
-    }
-
-    /**
      * Gets the related value.
      *
      * @return the result.
@@ -73,6 +61,18 @@ public class Implementation {
      */
     public static String getVersionName() {
         return IMPL_VERS_NAME;
+    }
+
+    /**
+     * Provides DICOM processing details.
+     *
+     * @return the result.
+     */
+    private static String versionName() {
+        StringBuilder sb = new StringBuilder(Normal._16);
+        sb.append("miaixz-");
+        sb.append(Implementation.class.getPackage().getImplementationVersion());
+        return sb.substring(0, Math.min(16, sb.length()));
     }
 
 }

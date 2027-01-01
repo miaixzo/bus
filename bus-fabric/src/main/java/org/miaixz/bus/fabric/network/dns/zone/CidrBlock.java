@@ -76,24 +76,17 @@ public class CidrBlock {
     }
 
     /**
-     * Parses CIDR notation.
+     * Returns whether an address is contained in this CIDR block.
      *
-     * @param notation CIDR notation such as {@code 10.0.0.0/8}
-     * @return CIDR block
+     * @param address client address
+     * @return true when the address is inside this CIDR block
      */
-    public static CidrBlock parse(final String notation) {
-        if (notation == null || notation.isBlank()) {
-            throw new ValidateException("CIDR notation must be non-blank");
+    public boolean contains(final InetAddress address) {
+        if (address == null) {
+            return false;
         }
-        final String[] parts = notation.trim().split(Symbol.SLASH, -1);
-        if (parts.length != 2) {
-            throw new ValidateException("CIDR notation must contain one prefix separator");
-        }
-        try {
-            return new CidrBlock(InetAddress.getByName(parts[0]), Integer.parseInt(parts[1]));
-        } catch (final UnknownHostException | NumberFormatException e) {
-            throw new ValidateException("CIDR notation is invalid", e);
-        }
+        final byte[] candidate = address.getAddress();
+        return candidate.length == network.length && Arrays.equals(masked(candidate, prefixLength), network);
     }
 
     /**
@@ -115,19 +108,61 @@ public class CidrBlock {
     }
 
     /**
-     * Validates a prefix length against an address family.
+     * Returns the network address.
      *
-     * @param addressBytes address byte length
-     * @param prefixLength prefix length in bits
+     * @return defensive copy of network address bytes
      */
-    private static void validatePrefix(final int addressBytes, final int prefixLength) {
-        final int maximum = addressBytes == IPV4_BYTES ? IPV4_BYTES * 8 : IPV6_BYTES * 8;
-        if (addressBytes != IPV4_BYTES && addressBytes != IPV6_BYTES) {
-            throw new ValidateException("CIDR address family is unsupported");
+    public byte[] network() {
+        return Arrays.copyOf(network, network.length);
+    }
+
+    /**
+     * Returns the textual CIDR notation.
+     *
+     * @return CIDR notation
+     */
+    public String notation() {
+        return notation;
+    }
+
+    /**
+     * Parses CIDR notation.
+     *
+     * @param notation CIDR notation such as {@code 10.0.0.0/8}
+     * @return CIDR block
+     */
+    public static CidrBlock parse(final String notation) {
+        if (notation == null || notation.isBlank()) {
+            throw new ValidateException("CIDR notation must be non-blank");
         }
-        if (prefixLength < 0 || prefixLength > maximum) {
-            throw new ValidateException("CIDR prefix length is out of range");
+        final String[] parts = notation.trim().split(Symbol.SLASH, -1);
+        if (parts.length != 2) {
+            throw new ValidateException("CIDR notation must contain one prefix separator");
         }
+        try {
+            return new CidrBlock(InetAddress.getByName(parts[0]), Integer.parseInt(parts[1]));
+        } catch (final UnknownHostException | NumberFormatException e) {
+            throw new ValidateException("CIDR notation is invalid", e);
+        }
+    }
+
+    /**
+     * Returns the prefix length.
+     *
+     * @return prefix length in bits
+     */
+    public int prefixLength() {
+        return prefixLength;
+    }
+
+    /**
+     * Returns the textual CIDR notation.
+     *
+     * @return CIDR notation
+     */
+    @Override
+    public String toString() {
+        return notation;
     }
 
     /**
@@ -156,54 +191,19 @@ public class CidrBlock {
     }
 
     /**
-     * Returns whether an address is contained in this CIDR block.
+     * Validates a prefix length against an address family.
      *
-     * @param address client address
-     * @return true when the address is inside this CIDR block
+     * @param addressBytes address byte length
+     * @param prefixLength prefix length in bits
      */
-    public boolean contains(final InetAddress address) {
-        if (address == null) {
-            return false;
+    private static void validatePrefix(final int addressBytes, final int prefixLength) {
+        final int maximum = addressBytes == IPV4_BYTES ? IPV4_BYTES * 8 : IPV6_BYTES * 8;
+        if (addressBytes != IPV4_BYTES && addressBytes != IPV6_BYTES) {
+            throw new ValidateException("CIDR address family is unsupported");
         }
-        final byte[] candidate = address.getAddress();
-        return candidate.length == network.length && Arrays.equals(masked(candidate, prefixLength), network);
-    }
-
-    /**
-     * Returns the network address.
-     *
-     * @return defensive copy of network address bytes
-     */
-    public byte[] network() {
-        return Arrays.copyOf(network, network.length);
-    }
-
-    /**
-     * Returns the prefix length.
-     *
-     * @return prefix length in bits
-     */
-    public int prefixLength() {
-        return prefixLength;
-    }
-
-    /**
-     * Returns the textual CIDR notation.
-     *
-     * @return CIDR notation
-     */
-    public String notation() {
-        return notation;
-    }
-
-    /**
-     * Returns the textual CIDR notation.
-     *
-     * @return CIDR notation
-     */
-    @Override
-    public String toString() {
-        return notation;
+        if (prefixLength < 0 || prefixLength > maximum) {
+            throw new ValidateException("CIDR prefix length is out of range");
+        }
     }
 
 }

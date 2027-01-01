@@ -54,6 +54,17 @@ public class CommentFormatter extends AbstractFormatter<IniComment> {
     }
 
     /**
+     * Checks if the given string value is a comment.
+     *
+     * @param value The string to check.
+     * @return {@code true} if the string starts with the configured comment character.
+     */
+    @Override
+    public boolean check(String value) {
+        return !value.isEmpty() && value.charAt(0) == start;
+    }
+
+    /**
      * Formats a comment string into an {@link IniComment} object.
      *
      * @param value The raw string line, including the starting comment character.
@@ -63,17 +74,6 @@ public class CommentFormatter extends AbstractFormatter<IniComment> {
     @Override
     public IniComment format(String value, int line) {
         return new IniCommentService(value.substring(1), value, line);
-    }
-
-    /**
-     * Checks if the given string value is a comment.
-     *
-     * @param value The string to check.
-     * @return {@code true} if the string starts with the configured comment character.
-     */
-    @Override
-    public boolean check(String value) {
-        return !value.isEmpty() && value.charAt(0) == start;
     }
 
 }

@@ -75,15 +75,6 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Queries the perfstat.
-     *
-     * @return the query perfstat result
-     */
-    private static perfstat_memory_total_t queryPerfstat() {
-        return PerfstatMemory.queryMemoryTotal();
-    }
-
-    /**
      * Returns the available.
      *
      * @return the get available result
@@ -94,16 +85,6 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
     }
 
     /**
-     * Returns the total.
-     *
-     * @return the get total result
-     */
-    @Override
-    public long getTotal() {
-        return perfstatMem.get().real_total * PAGESIZE;
-    }
-
-    /**
      * Returns the page size.
      *
      * @return the get page size result
@@ -111,16 +92,6 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
     @Override
     public long getPageSize() {
         return PAGESIZE;
-    }
-
-    /**
-     * Returns the virtual memory.
-     *
-     * @return the get virtual memory result
-     */
-    @Override
-    public VirtualMemory getVirtualMemory() {
-        return vm.get();
     }
 
     /**
@@ -139,11 +110,21 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
         long capacity = 0L;
         for (String line : lscfg.get()) {
             String s = line.trim();
-            if (s.endsWith("memory-module")) {
-                isMemModule = true;
-            } else if (s.startsWith("Memory DIMM")) {
-                isMemoryDIMM = true;
-            } else if (isMemModule) {
+            boolean moduleHeader = s.endsWith("memory-module");
+            boolean dimmHeader = s.startsWith("Memory DIMM");
+            if (moduleHeader || dimmHeader || (s.endsWith(Symbol.COLON) && !s.contains(".."))) {
+                if (isMemoryDIMM) {
+                    addDimm(pmList, locator, capacity, partNumber);
+                }
+                bankLabel = Normal.UNKNOWN;
+                locator = Normal.EMPTY;
+                partNumber = Normal.UNKNOWN;
+                capacity = Normal._0;
+                isMemModule = moduleHeader;
+                isMemoryDIMM = dimmHeader;
+                continue;
+            }
+            if (isMemModule) {
                 if (s.startsWith("Node:")) {
                     bankLabel = s.substring(5).trim();
                     if (bankLabel.startsWith("IBM,")) {
@@ -173,12 +154,7 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
                 } else if (s.startsWith("Part Number") || s.startsWith("FRU Number")) {
                     partNumber = Parsing.removeLeadingDots(s.substring(11).trim());
                 } else if (s.startsWith("Physical Location:")) {
-                    // Save previous bank
-                    if (capacity > 0) {
-                        pmList.add(
-                                new PhysicalMemory(locator, capacity, 0L, "IBM", Normal.UNKNOWN, partNumber,
-                                        Normal.UNKNOWN));
-                    }
+                    addDimm(pmList, locator, capacity, partNumber);
                     partNumber = Normal.UNKNOWN;
                     locator = Normal.EMPTY;
                     capacity = 0L;
@@ -186,7 +162,46 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
                 }
             }
         }
+        if (isMemoryDIMM) {
+            addDimm(pmList, locator, capacity, partNumber);
+        }
         return pmList;
+    }
+
+    /**
+     * Returns the total.
+     *
+     * @return the get total result
+     */
+    @Override
+    public long getTotal() {
+        return perfstatMem.get().real_total * PAGESIZE;
+    }
+
+    /**
+     * Returns the virtual memory.
+     *
+     * @return the get virtual memory result
+     */
+    @Override
+    public VirtualMemory getVirtualMemory() {
+        return vm.get();
+    }
+
+    /**
+     * Adds an installed DIMM after its record has been read.
+     *
+     * @param modules    the destination list
+     * @param locator    the hardware location
+     * @param capacity   the module capacity in bytes
+     * @param partNumber the part number
+     */
+    private static void addDimm(List<PhysicalMemory> modules, String locator, long capacity, String partNumber) {
+        if (capacity > Normal._0) {
+            modules.add(
+                    new PhysicalMemory(locator, capacity, Normal._0, "IBM", Normal.UNKNOWN, partNumber,
+                            Normal.UNKNOWN));
+        }
     }
 
     /**
@@ -196,6 +211,15 @@ final class AixGlobalMemory extends AbstractGlobalMemory {
      */
     private VirtualMemory createVirtualMemory() {
         return new AixVirtualMemory(perfstatMem);
+    }
+
+    /**
+     * Queries the perfstat.
+     *
+     * @return the query perfstat result
+     */
+    private static perfstat_memory_total_t queryPerfstat() {
+        return PerfstatMemory.queryMemoryTotal();
     }
 
 }

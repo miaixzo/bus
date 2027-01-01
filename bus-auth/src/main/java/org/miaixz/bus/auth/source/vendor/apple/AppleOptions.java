@@ -95,16 +95,14 @@ public record AppleOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
     }
 
     /**
-     * Tests one value against Apple's exact authorization scope vocabulary.
+     * Returns a diagnostic representation without client, credential, callback, team, or key identifiers.
      *
-     * @param value scope value
-     * @return whether Sign in with Apple accepts the scope
+     * @return redacted options description
      */
-    private static boolean scope(final String value) {
-        return switch (value) {
-            case "name", "email" -> true;
-            default -> false;
-        };
+    @Override
+    public String toString() {
+        return "AppleOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + ", teamId=[REDACTED], keyId=[REDACTED]]";
     }
 
     /**
@@ -118,14 +116,16 @@ public record AppleOptions(Vendor.Id vendor, Vendor.Variant variant, String clie
     }
 
     /**
-     * Returns a diagnostic representation without client, credential, callback, team, or key identifiers.
+     * Tests one value against Apple's exact authorization scope vocabulary.
      *
-     * @return redacted options description
+     * @param value scope value
+     * @return whether Sign in with Apple accepts the scope
      */
-    @Override
-    public String toString() {
-        return "AppleOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + ", teamId=[REDACTED], keyId=[REDACTED]]";
+    private static boolean scope(final String value) {
+        return switch (value) {
+            case "name", "email" -> true;
+            default -> false;
+        };
     }
 
 }

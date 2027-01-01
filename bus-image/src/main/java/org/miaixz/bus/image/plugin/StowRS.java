@@ -26,7 +26,6 @@ import java.nio.channels.SeekableByteChannel;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -56,6 +55,8 @@ import org.miaixz.bus.core.net.MediaType;
 import org.miaixz.bus.core.xyz.FunctionKit;
 import org.miaixz.bus.core.xyz.IoKit;
 import org.miaixz.bus.core.xyz.StringKit;
+import org.miaixz.bus.core.xyz.UrlKit;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.image.Tag;
 import org.miaixz.bus.image.UID;
 import org.miaixz.bus.image.galaxy.data.Attributes;
@@ -273,49 +274,173 @@ public class StowRS {
     }
 
     /**
-     * Logs performance metrics for a single sent chunk.
+     * Sets custom HTTP request properties.
      *
-     * @param stowChunk The chunk that was sent.
-     * @param t1        The start time of the operation.
+     * @param requestProperties A map of header names to values.
      */
-    private static void logSentPerChunk(StowChunk stowChunk, long t1) {
-        if (stowChunk.sent == 0)
-            return;
-
-        long t2 = System.currentTimeMillis();
-        float s = (t2 - t1) / 1000F;
-        float mb = stowChunk.getSize() / 1048576F;
-        Logger.info(
-                false,
-                "Image",
-                "Sent {} files, total size {:.2f} MB in {:.2f}s ({:.2f} MB/s)",
-                stowChunk.sent,
-                mb,
-                s,
-                mb / s);
+    public void setRequestProperties(Map<String, String> requestProperties) {
+        this.requestProperties = requestProperties;
     }
 
     /**
-     * Logs the overall performance metrics for the entire STOW-RS operation.
+     * Sets the directory for temporary files.
      *
-     * @param stowRS The {@code StowRS} instance.
-     * @param t1     The start time of the operation.
+     * @param tmpDir The temporary directory.
      */
-    private static void logSent(StowRS stowRS, long t1) {
-        if (stowRS.filesSent == 0 || limit == 0)
+    public void setTmpFileDirectory(File tmpDir) {
+        this.tmpDir = tmpDir;
+    }
+
+    /**
+     * Sets the prefix for temporary file names.
+     *
+     * @param prefix The file prefix.
+     */
+    public void setTmpFilePrefix(String prefix) {
+        this.tmpPrefix = prefix;
+    }
+
+    /**
+     * Sets the suffix for temporary file names.
+     *
+     * @param suffix The file suffix.
+     */
+    public void setTmpFileSuffix(String suffix) {
+        this.tmpSuffix = suffix;
+    }
+
+    /**
+     * Creates an SSLContext that trusts all certificates.
+     *
+     * @return The configured SSLContext.
+     * @throws GeneralSecurityException if a security error occurs.
+     */
+    SSLContext sslContext() throws GeneralSecurityException {
+        return Holder.getSSLContext(null, trustManagers());
+    }
+
+    /**
+     * Creates an array of TrustManagers that do not validate certificate chains.
+     *
+     * @return An array containing a permissive X509TrustManager.
+     */
+    TrustManager[] trustManagers() {
+        return new TrustManager[] { new X509TrustManager() {
+
+            /**
+             * Accepts the supplied client chain without validation in the legacy permissive TLS configuration.
+             *
+             * @param certs    the certificate chain accepted without validation
+             * @param authType the authentication type ignored by this permissive trust manager
+             */
+            public void checkClientTrusted(X509Certificate[] certs, String authType) {
+            }
+
+            /**
+             * Accepts the supplied server chain without validation in the legacy permissive TLS configuration.
+             *
+             * @param certs    the certificate chain accepted without validation
+             * @param authType the authentication type ignored by this permissive trust manager
+             */
+            public void checkServerTrusted(X509Certificate[] certs, String authType) {
+            }
+
+            /**
+             * Reports no issuer restrictions for the legacy permissive TLS trust configuration.
+             *
+             * @return an empty certificate array
+             */
+            public X509Certificate[] getAcceptedIssuers() {
+                return new X509Certificate[0];
+            }
+
+        } };
+    }
+
+    /**
+     * Adds attributes from a specified metadata file to the given dataset.
+     *
+     * @param metadata The dataset to which attributes will be added.
+     * @throws Exception if an error occurs while parsing the metadata file.
+     */
+    private static void addAttributesFromFile(Attributes metadata) throws Exception {
+        if (metadataFilePathStr == null)
             return;
 
-        long t2 = System.currentTimeMillis();
-        float s = (t2 - t1) / 1000F;
-        float mb = stowRS.totalSize / 1048576F;
-        Logger.info(
-                false,
-                "Image",
-                "Sent {} files, total size {:.2f} MB in {:.2f}s ({:.2f} MB/s)",
-                stowRS.filesSent,
-                mb,
-                s,
-                mb / s);
+        metadata.addAll(SAXReader.parse(metadataFilePathStr, metadata));
+    }
+
+    /**
+     * Creates a Basic Authentication header value.
+     *
+     * @param user The username and password in "username:password" format.
+     * @return The Base64 encoded "Basic" authorization string.
+     */
+    private String basicAuth(String user) {
+        byte[] userPswdBytes = user.getBytes();
+        return "Basic " + Base64.getEncoder().encodeToString(userPswdBytes);
+    }
+
+    /**
+     * Creates a new metadata dataset, populating it with static metadata and supplementing missing values.
+     *
+     * @param staticMetadata The static metadata to include.
+     * @return The new metadata dataset.
+     */
+    private Attributes createMetadata(Attributes staticMetadata) {
+        Attributes metadata = new Attributes(staticMetadata);
+        supplementMissingUID(metadata, Tag.SOPInstanceUID);
+        supplementType2Tags(metadata);
+        return metadata;
+    }
+
+    /**
+     * Creates the initial static metadata by loading a template and merging command-line attributes.
+     *
+     * @return The static metadata dataset.
+     * @throws Exception if an error occurs.
+     */
+    private Attributes createStaticMetadata() throws Exception {
+        Logger.info(true, "Image", "Creating static metadata. Set defaults, if essential attributes are not present.");
+        Attributes metadata;
+        metadata = SAXReader.parse(IoKit.openFileOrURL(firstBulkdataFileContentType.getSampleMetadataResourceURL()));
+        addAttributesFromFile(metadata);
+        supplementSOPClass(metadata, firstBulkdataFileContentType.getSOPClassUID());
+        metadata.addAll(attrs);
+        if (!url.endsWith("studies"))
+            metadata.setString(Tag.StudyInstanceUID, VR.UI, url.substring(url.lastIndexOf(Symbol.SLASH) + 1));
+        supplementMissingUIDs(metadata);
+        return metadata;
+    }
+
+    /**
+     * Extracts failed SOP instance identifiers and failure reasons from a Native DICOM XML response. Empty or
+     * unreadable bodies retain the existing unknown-failure behavior; unreadable XML is logged without resolving
+     * external resources.
+     *
+     * @param responseBody the Native DICOM XML response body
+     * @return comma-separated failure details, or null when no failures can be decoded
+     */
+    private static String failedInstances(String responseBody) {
+        if (responseBody == null || responseBody.isBlank()) {
+            return null;
+        }
+        Attributes response;
+        try {
+            response = parseStoreResponse(responseBody);
+        } catch (Exception e) {
+            Logger.warn("Cannot read the STOW-RS response, the failed instances are unknown", e);
+            return null;
+        }
+        Sequence failed = response.getSequence(Tag.FailedSOPSequence);
+        if (failed == null || failed.isEmpty()) {
+            return null;
+        }
+        return failed.stream()
+                .map(
+                        item -> item.getString(Tag.ReferencedSOPInstanceUID, "unknown SOP Instance UID")
+                                + " (failure reason " + item.getInt(Tag.FailureReason, -1) + Symbol.PARENTHESE_RIGHT)
+                .collect(Collectors.joining(", "));
     }
 
     /**
@@ -416,200 +541,123 @@ public class StowRS {
     }
 
     /**
-     * Adds attributes from a specified metadata file to the given dataset.
+     * Checks if a file's content type should be ignored based on the first file's type.
      *
-     * @param metadata The dataset to which attributes will be added.
-     * @throws Exception if an error occurs while parsing the metadata file.
-     */
-    private static void addAttributesFromFile(Attributes metadata) throws Exception {
-        if (metadataFilePathStr == null)
-            return;
-
-        metadata.addAll(SAXReader.parse(metadataFilePathStr, metadata));
-    }
-
-    /**
-     * Supplements the metadata with UIDs for Study and Series if they are missing.
-     *
-     * @param metadata The attributes to supplement.
-     */
-    private static void supplementMissingUIDs(Attributes metadata) {
-        for (int tag : IUIDS_TAGS)
-            if (!metadata.containsValue(tag))
-                metadata.setString(tag, VR.UI, UID.createUID());
-    }
-
-    /**
-     * Supplements a missing UID in the metadata.
-     *
-     * @param metadata The attributes to supplement.
-     * @param tag      The tag of the UID attribute.
-     */
-    private static void supplementMissingUID(Attributes metadata, int tag) {
-        if (!metadata.containsValue(tag))
-            metadata.setString(tag, VR.UI, UID.createUID());
-    }
-
-    /**
-     * Supplements the SOP Class UID if it is missing.
-     *
-     * @param metadata The attributes to supplement.
-     * @param value    The SOP Class UID to set.
-     */
-    private static void supplementSOPClass(Attributes metadata, String value) {
-        if (!metadata.containsValue(Tag.SOPClassUID))
-            metadata.setString(Tag.SOPClassUID, VR.UI, value);
-    }
-
-    /**
-     * Ensures that all Type 2 tags are present in the metadata, setting them to null if absent.
-     *
-     * @param metadata The attributes to supplement.
-     */
-    private static void supplementType2Tags(Attributes metadata) {
-        for (int tag : TYPE2_TAGS)
-            if (!metadata.contains(tag))
-                metadata.setNull(tag, DICT.vrOf(tag));
-    }
-
-    /**
-     * Supplements attributes specific to encapsulated documents.
-     *
-     * @param metadata       The attributes to supplement.
-     * @param stowRSBulkdata The bulk data object containing file information.
-     */
-    private static void supplementEncapsulatedDocAttrs(Attributes metadata, StowRSBulkdata stowRSBulkdata) {
-        if (!metadata.contains(Tag.AcquisitionDateTime))
-            metadata.setNull(Tag.AcquisitionDateTime, VR.DT);
-        if (encapsulatedDocLength)
-            metadata.setLong(Tag.EncapsulatedDocumentLength, VR.UL, stowRSBulkdata.getFileLength());
-    }
-
-    /**
-     * Writes the headers for a new part in a multipart message.
-     *
-     * @param out             The output stream.
-     * @param contentType     The Content-Type of the part.
-     * @param contentLocation The Content-Location of the part.
+     * @param path The path to the file.
+     * @return {@code true} if the file should be ignored.
      * @throws IOException if an I/O error occurs.
      */
-    private static void writePartHeaders(OutputStream out, String contentType, String contentLocation)
-            throws IOException {
-        out.write(("\r\n--" + boundary + Symbol.CRLF).getBytes());
-        out.write(("Content-Type: " + contentType + Symbol.CRLF).getBytes());
-        if (contentLocation != null)
-            out.write(("Content-Location: " + contentLocation + Symbol.CRLF).getBytes());
-        out.write(Symbol.CRLF.getBytes());
-    }
-
-    /**
-     * Reads the HTTP response body without interrupting the main STOW workflow.
-     *
-     * @param connection   the HTTP connection.
-     * @param responseCode the HTTP response code.
-     * @return the response body, or {@code null} when no readable body is available.
-     */
-    private static String readBodyQuietly(HttpURLConnection connection, int responseCode) {
-        try (InputStream inputStream = responseBodyStream(connection, responseCode)) {
-            if (inputStream == null) {
-                return null;
-            }
-            byte[] bytes = inputStream.readNBytes(MAX_BODY_LOG);
-            return bytes.length == 0 ? null : new String(bytes, Charset.UTF_8);
-        } catch (IOException e) {
-            Logger.debug(false, "Image", "Cannot read STOW-RS response body", e);
-            return null;
+    private boolean ignoreNonMatchingFileContentTypes(Path path) throws IOException {
+        if (fileCount.incrementAndGet() > 1) {
+            if (fileContentTypeFromCL == null) {
+                bulkdataFileContentType = FileContentType.valueOf(Files.probeContentType(path), path);
+                return !firstBulkdataFileContentType.equals(bulkdataFileContentType);
+            } else
+                Logger.info(false, "Image", "Ignoring checking of content type of subsequent file {}", path);
         }
+        return false;
     }
 
     /**
-     * Selects the HTTP response stream for the response code.
+     * Logs the incoming HTTP response.
      *
-     * @param connection   the HTTP connection.
-     * @param responseCode the HTTP response code.
-     * @return the response body stream.
-     * @throws IOException if the response stream cannot be opened.
+     * @param respCode     The HTTP response code.
+     * @param respMsg      The HTTP response message.
+     * @param headerFields The map of response headers.
+     * @param responseBody The response body.
      */
-    private static InputStream responseBodyStream(HttpURLConnection connection, int responseCode) throws IOException {
-        if (responseCode >= HttpURLConnection.HTTP_BAD_REQUEST) {
-            return connection.getErrorStream();
-        }
-        return connection.getInputStream();
+    private void logIncoming(
+            int respCode,
+            String respMsg,
+            Map<String, List<String>> headerFields,
+            String responseBody) {
+        Logger.info(false, "Image", "< HTTP/1.1 Response: " + respCode + Symbol.SPACE + respMsg);
+        for (Map.Entry<String, List<String>> header : headerFields.entrySet())
+            if (header.getKey() != null)
+                Logger.info(
+                        false,
+                        "Image",
+                        "< " + header.getKey() + " : " + String.join(Symbol.SEMICOLON, header.getValue()));
+        Logger.info(false, "Image", "< Response content captured");
+        int length = responseBody == null ? 0 : responseBody.length();
+        Logger.debug(false, "Image", "Response content captured: chars={}", length);
     }
 
     /**
-     * Verifies storage confirmation without following redirects. HTTP 202 is accepted when the response contains
-     * warnings only; a nonempty Failed SOP Sequence is rejected. HTTP errors retain their status message and a bounded
-     * response-body excerpt.
+     * Logs the outgoing HTTP request headers.
      *
-     * @param responseCode    the HTTP response code.
-     * @param responseMessage the HTTP response message.
-     * @param responseBody    the response body.
-     * @throws IOException if the request was redirected, the server reported failed instances or the HTTP status
-     *                     represents an error.
+     * @param url          The request URL.
+     * @param headerFields The map of request headers.
      */
-    private static void verifySuccessfulResponse(int responseCode, String responseMessage, String responseBody)
-            throws IOException {
-        if (responseCode < HttpURLConnection.HTTP_BAD_REQUEST) {
-            try {
-                if (responseCode >= HttpURLConnection.HTTP_MULT_CHOICE) {
-                    throw new ProtocolException(Integer.toString(responseCode),
-                            "STOW-RS request not completed: " + responseBody);
-                }
-                if (responseCode == HttpURLConnection.HTTP_ACCEPTED) {
-                    String failures = failedInstances(responseBody);
-                    if (failures != null) {
-                        throw new ProtocolException(Integer.toString(responseCode),
-                                "STOW-RS failed to store: " + failures + ": " + responseBody);
-                    }
-                }
-            } catch (ProtocolException e) {
-                throw new IOException(e.getMessage(), e);
-            }
+    private void logOutgoing(URL url, Map<String, List<String>> headerFields) {
+        Logger.info(false, "Image", "> POST " + url.toString());
+        headerFields.forEach((k, v) -> Logger.info(false, "Image", "> " + k + " : " + String.join(Symbol.COMMA, v)));
+    }
+
+    /**
+     * Logs the overall performance metrics for the entire STOW-RS operation.
+     *
+     * @param stowRS The {@code StowRS} instance.
+     * @param t1     The start time of the operation.
+     */
+    private static void logSent(StowRS stowRS, long t1) {
+        if (stowRS.filesSent == 0 || limit == 0)
             return;
-        }
 
-        String header = String.format(
-                "STOW-RS server response message: HTTP Status-Code %d: %s",
-                responseCode,
-                responseMessage == null ? Normal.EMPTY : responseMessage);
-        if (responseBody != null && !responseBody.isBlank()) {
-            Logger.error(false, "Image", "{} - body: {}", header, responseBody);
-            throw new IOException(header + " - " + truncate(responseBody, MAX_BODY_MESSAGE));
-        }
-
-        Logger.error(false, "Image", header);
-        throw new IOException(header);
+        long t2 = System.currentTimeMillis();
+        float s = (t2 - t1) / 1000F;
+        float mb = stowRS.totalSize / 1048576F;
+        Logger.info(
+                false,
+                "Image",
+                "Sent {} files, total size {:.2f} MB in {:.2f}s ({:.2f} MB/s)",
+                stowRS.filesSent,
+                mb,
+                s,
+                mb / s);
     }
 
     /**
-     * Extracts failed SOP instance identifiers and failure reasons from a Native DICOM XML response. Empty or
-     * unreadable bodies retain the existing unknown-failure behavior; unreadable XML is logged without resolving
-     * external resources.
+     * Logs performance metrics for a single sent chunk.
      *
-     * @param responseBody the Native DICOM XML response body
-     * @return comma-separated failure details, or null when no failures can be decoded
+     * @param stowChunk The chunk that was sent.
+     * @param t1        The start time of the operation.
      */
-    private static String failedInstances(String responseBody) {
-        if (responseBody == null || responseBody.isBlank()) {
-            return null;
-        }
-        Attributes response;
-        try {
-            response = parseStoreResponse(responseBody);
-        } catch (Exception e) {
-            Logger.warn("Cannot read the STOW-RS response, the failed instances are unknown", e);
-            return null;
-        }
-        Sequence failed = response.getSequence(Tag.FailedSOPSequence);
-        if (failed == null || failed.isEmpty()) {
-            return null;
-        }
-        return failed.stream()
-                .map(
-                        item -> item.getString(Tag.ReferencedSOPInstanceUID, "unknown SOP Instance UID")
-                                + " (failure reason " + item.getInt(Tag.FailureReason, -1) + Symbol.PARENTHESE_RIGHT)
-                .collect(Collectors.joining(", "));
+    private static void logSentPerChunk(StowChunk stowChunk, long t1) {
+        if (stowChunk.sent == 0)
+            return;
+
+        long t2 = System.currentTimeMillis();
+        float s = (t2 - t1) / 1000F;
+        float mb = stowChunk.getSize() / 1048576F;
+        Logger.info(
+                false,
+                "Image",
+                "Sent {} files, total size {:.2f} MB in {:.2f}s ({:.2f} MB/s)",
+                stowChunk.sent,
+                mb,
+                s,
+                mb / s);
+    }
+
+    /**
+     * Opens a standard HTTP connection.
+     *
+     * @return The opened HttpURLConnection.
+     * @throws Exception if an error occurs.
+     */
+    private HttpURLConnection open() throws Exception {
+        return (HttpURLConnection) UrlKit.parseURL(url).openConnection();
+    }
+
+    /**
+     * Opens an HTTPS connection.
+     *
+     * @return The opened HttpsURLConnection.
+     * @throws Exception if an error occurs.
+     */
+    private HttpsURLConnection openTLS() throws Exception {
+        return (HttpsURLConnection) UrlKit.parseURL(url).openConnection();
     }
 
     /**
@@ -638,122 +686,6 @@ public class StowRS {
                 new ByteArrayInputStream(responseBody.getBytes(Charset.UTF_8)),
                 new ContentHandlerAdapter(response));
         return response;
-    }
-
-    /**
-     * Truncates a response body to a display-safe length.
-     *
-     * @param value the response body.
-     * @param max   the maximum length.
-     * @return the truncated response body.
-     */
-    private static String truncate(String value, int max) {
-        String stripped = value.replaceAll("\\s+", Symbol.SPACE).strip();
-        return stripped.length() <= max ? stripped : stripped.substring(0, max) + "...";
-    }
-
-    /**
-     * Sets custom HTTP request properties.
-     *
-     * @param requestProperties A map of header names to values.
-     */
-    public void setRequestProperties(Map<String, String> requestProperties) {
-        this.requestProperties = requestProperties;
-    }
-
-    /**
-     * Sets the prefix for temporary file names.
-     *
-     * @param prefix The file prefix.
-     */
-    public void setTmpFilePrefix(String prefix) {
-        this.tmpPrefix = prefix;
-    }
-
-    /**
-     * Sets the suffix for temporary file names.
-     *
-     * @param suffix The file suffix.
-     */
-    public void setTmpFileSuffix(String suffix) {
-        this.tmpSuffix = suffix;
-    }
-
-    /**
-     * Sets the directory for temporary files.
-     *
-     * @param tmpDir The temporary directory.
-     */
-    public void setTmpFileDirectory(File tmpDir) {
-        this.tmpDir = tmpDir;
-    }
-
-    /**
-     * Scans a list of files and prepares them for sending.
-     *
-     * @param files A list of file paths.
-     */
-    private void scan(List<String> files) {
-        long t1 = System.currentTimeMillis();
-        scanFiles(files);
-        long t2 = System.currentTimeMillis();
-        Logger.info(true, "Image", "Scanned {} files in {}s", filesScanned, (t2 - t1) / 1000f);
-    }
-
-    /**
-     * Creates a new metadata dataset, populating it with static metadata and supplementing missing values.
-     *
-     * @param staticMetadata The static metadata to include.
-     * @return The new metadata dataset.
-     */
-    private Attributes createMetadata(Attributes staticMetadata) {
-        Attributes metadata = new Attributes(staticMetadata);
-        supplementMissingUID(metadata, Tag.SOPInstanceUID);
-        supplementType2Tags(metadata);
-        return metadata;
-    }
-
-    /**
-     * Supplements a metadata dataset with information derived from a bulk data file.
-     *
-     * @param bulkdataFilePath The path to the bulk data file.
-     * @param metadata         The metadata to supplement.
-     * @return The supplemented metadata.
-     */
-    private Attributes supplementMetadataFromFile(Path bulkdataFilePath, Attributes metadata) {
-        String contentLoc = "bulk" + UID.createUID();
-        metadata.setValue(bulkdataFileContentType.getBulkdataTypeTag(), VR.OB, new BulkData(null, contentLoc, false));
-        StowRSBulkdata stowRSBulkdata = new StowRSBulkdata(bulkdataFilePath);
-        switch (bulkdataFileContentType) {
-            case SLA:
-            case STL:
-            case STL_BINARY:
-            case OBJ:
-                supplementMissingUID(metadata, Tag.FrameOfReferenceUID);
-            case PDF:
-            case CDA:
-            case MTL:
-            case GENOZIP:
-            case VCF_BZIP2:
-            case DOC_BZIP2:
-                supplementEncapsulatedDocAttrs(metadata, stowRSBulkdata);
-                contentLocBulkdata.put(contentLoc, stowRSBulkdata);
-                break;
-
-            case JPH:
-            case JPHC:
-            case JPEG:
-            case JP2:
-            case J2C:
-            case PNG:
-            case GIF:
-            case MPEG:
-            case MP4:
-            case QUICKTIME:
-                pixelMetadata(contentLoc, stowRSBulkdata, metadata);
-                break;
-        }
-        return metadata;
     }
 
     /**
@@ -787,22 +719,119 @@ public class StowRS {
     }
 
     /**
-     * Creates the initial static metadata by loading a template and merging command-line attributes.
+     * Processes a list of files intended for a single STOW-RS request.
      *
-     * @return The static metadata dataset.
-     * @throws Exception if an error occurs.
+     * @param fPR A list of file paths for one request.
      */
-    private Attributes createStaticMetadata() throws Exception {
-        Logger.info(true, "Image", "Creating static metadata. Set defaults, if essential attributes are not present.");
-        Attributes metadata;
-        metadata = SAXReader.parse(IoKit.openFileOrURL(firstBulkdataFileContentType.getSampleMetadataResourceURL()));
-        addAttributesFromFile(metadata);
-        supplementSOPClass(metadata, firstBulkdataFileContentType.getSOPClassUID());
-        metadata.addAll(attrs);
-        if (!url.endsWith("studies"))
-            metadata.setString(Tag.StudyInstanceUID, VR.UI, url.substring(url.lastIndexOf(Symbol.SLASH) + 1));
-        supplementMissingUIDs(metadata);
-        return metadata;
+    private void processFilesPerRequest(List<String> fPR) {
+        if (fPR.isEmpty())
+            return;
+
+        try {
+            File tmpFile = File.createTempFile(tmpPrefix, tmpSuffix, tmpDir);
+            tmpFile.deleteOnExit();
+            StowChunk stowChunk = new StowChunk(tmpFile);
+            try (FileOutputStream out = new FileOutputStream(tmpFile)) {
+                if (requestContentType.equals(MediaType.APPLICATION_DICOM))
+                    fPR.forEach(f -> {
+                        try {
+                            visitFiles(f, true, path -> writeDicomFile(out, path, stowChunk));
+                        } catch (Exception e) {
+                            Logger.warn(
+                                    false,
+                                    "Image",
+                                    e,
+                                    "STOW file scan failed: filePresent={}, requestContentType={}, exception={}",
+                                    f != null,
+                                    requestContentType,
+                                    e.getClass().getSimpleName());
+                        }
+                    });
+                else
+                    writeMetadataAndBulkData(out, fPR, createStaticMetadata(), stowChunk);
+            }
+            filesScanned += stowChunk.getScanned().get();
+            stowChunks.add(stowChunk);
+        } catch (Exception e) {
+            Logger.warn(
+                    false,
+                    "Image",
+                    e,
+                    "STOW chunk scan failed: fileCount={}, requestContentType={}, exception={}",
+                    fPR == null ? 0 : fPR.size(),
+                    requestContentType,
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Reads the HTTP response body without interrupting the main STOW workflow.
+     *
+     * @param connection   the HTTP connection.
+     * @param responseCode the HTTP response code.
+     * @return the response body, or {@code null} when no readable body is available.
+     */
+    private static String readBodyQuietly(HttpURLConnection connection, int responseCode) {
+        try (InputStream inputStream = responseBodyStream(connection, responseCode)) {
+            if (inputStream == null) {
+                return null;
+            }
+            byte[] bytes = inputStream.readNBytes(MAX_BODY_LOG);
+            return bytes.length == 0 ? null : new String(bytes, Charset.UTF_8);
+        } catch (IOException e) {
+            Logger.debug(false, "Image", "Cannot read STOW-RS response body", e);
+            return null;
+        }
+    }
+
+    /**
+     * Creates a map of HTTP request properties (headers).
+     *
+     * @param httpHeaders An array of custom headers in "Name:Value" format.
+     * @return A map of request properties.
+     */
+    private Map<String, String> requestProperties(String[] httpHeaders) {
+        Map<String, String> requestProperties = new HashMap<>();
+        requestProperties.put(
+                Http.Header.CONTENT_TYPE,
+                MediaType.MULTIPART_RELATED + "; type=\"" + requestContentType + "\"; boundary=" + boundary);
+        requestProperties.put(Http.Header.ACCEPT, requestAccept);
+        requestProperties.put(Http.Header.CONNECTION, "keep-alive");
+        if (authorization != null)
+            requestProperties.put(Http.Header.AUTHORIZATION, authorization);
+        if (httpHeaders != null)
+            for (String httpHeader : httpHeaders) {
+                int delim = httpHeader.indexOf(Symbol.C_COLON);
+                requestProperties.put(httpHeader.substring(0, delim), httpHeader.substring(delim + 1).trim());
+            }
+        return requestProperties;
+    }
+
+    /**
+     * Selects the HTTP response stream for the response code.
+     *
+     * @param connection   the HTTP connection.
+     * @param responseCode the HTTP response code.
+     * @return the response body stream.
+     * @throws IOException if the response stream cannot be opened.
+     */
+    private static InputStream responseBodyStream(HttpURLConnection connection, int responseCode) throws IOException {
+        if (responseCode >= HttpURLConnection.HTTP_BAD_REQUEST) {
+            return connection.getErrorStream();
+        }
+        return connection.getInputStream();
+    }
+
+    /**
+     * Scans a list of files and prepares them for sending.
+     *
+     * @param files A list of file paths.
+     */
+    private void scan(List<String> files) {
+        long t1 = System.currentTimeMillis();
+        scanFiles(files);
+        long t2 = System.currentTimeMillis();
+        Logger.info(true, "Image", "Scanned {} files in {}s", filesScanned, (t2 - t1) / 1000f);
     }
 
     /**
@@ -872,75 +901,6 @@ public class StowRS {
     }
 
     /**
-     * Processes a list of files intended for a single STOW-RS request.
-     *
-     * @param fPR A list of file paths for one request.
-     */
-    private void processFilesPerRequest(List<String> fPR) {
-        if (fPR.isEmpty())
-            return;
-
-        try {
-            File tmpFile = File.createTempFile(tmpPrefix, tmpSuffix, tmpDir);
-            tmpFile.deleteOnExit();
-            StowChunk stowChunk = new StowChunk(tmpFile);
-            try (FileOutputStream out = new FileOutputStream(tmpFile)) {
-                if (requestContentType.equals(MediaType.APPLICATION_DICOM))
-                    fPR.forEach(f -> {
-                        try {
-                            visitFiles(f, true, path -> writeDicomFile(out, path, stowChunk));
-                        } catch (Exception e) {
-                            Logger.warn(
-                                    false,
-                                    "Image",
-                                    e,
-                                    "STOW file scan failed: filePresent={}, requestContentType={}, exception={}",
-                                    f != null,
-                                    requestContentType,
-                                    e.getClass().getSimpleName());
-                        }
-                    });
-                else
-                    writeMetadataAndBulkData(out, fPR, createStaticMetadata(), stowChunk);
-            }
-            filesScanned += stowChunk.getScanned().get();
-            stowChunks.add(stowChunk);
-        } catch (Exception e) {
-            Logger.warn(
-                    false,
-                    "Image",
-                    e,
-                    "STOW chunk scan failed: fileCount={}, requestContentType={}, exception={}",
-                    fPR == null ? 0 : fPR.size(),
-                    requestContentType,
-                    e.getClass().getSimpleName());
-        }
-    }
-
-    /**
-     * Creates a map of HTTP request properties (headers).
-     *
-     * @param httpHeaders An array of custom headers in "Name:Value" format.
-     * @return A map of request properties.
-     */
-    private Map<String, String> requestProperties(String[] httpHeaders) {
-        Map<String, String> requestProperties = new HashMap<>();
-        requestProperties.put(
-                Http.Header.CONTENT_TYPE,
-                MediaType.MULTIPART_RELATED + "; type=\"" + requestContentType + "\"; boundary=" + boundary);
-        requestProperties.put(Http.Header.ACCEPT, requestAccept);
-        requestProperties.put(Http.Header.CONNECTION, "keep-alive");
-        if (authorization != null)
-            requestProperties.put(Http.Header.AUTHORIZATION, authorization);
-        if (httpHeaders != null)
-            for (String httpHeader : httpHeaders) {
-                int delim = httpHeader.indexOf(Symbol.C_COLON);
-                requestProperties.put(httpHeader.substring(0, delim), httpHeader.substring(delim + 1).trim());
-            }
-        return requestProperties;
-    }
-
-    /**
      * Sends a STOW-RS request over a standard HTTP connection.
      *
      * @param connection The HTTP connection.
@@ -970,26 +930,6 @@ public class StowRS {
         } finally {
             connection.disconnect();
         }
-    }
-
-    /**
-     * Opens a standard HTTP connection.
-     *
-     * @return The opened HttpURLConnection.
-     * @throws Exception if an error occurs.
-     */
-    private HttpURLConnection open() throws Exception {
-        return (HttpURLConnection) new URL(url).openConnection();
-    }
-
-    /**
-     * Opens an HTTPS connection.
-     *
-     * @return The opened HttpsURLConnection.
-     * @throws Exception if an error occurs.
-     */
-    private HttpsURLConnection openTLS() throws Exception {
-        return (HttpsURLConnection) new URL(url).openConnection();
     }
 
     /**
@@ -1028,117 +968,115 @@ public class StowRS {
     }
 
     /**
-     * Creates an SSLContext that trusts all certificates.
+     * Supplements attributes specific to encapsulated documents.
      *
-     * @return The configured SSLContext.
-     * @throws GeneralSecurityException if a security error occurs.
+     * @param metadata       The attributes to supplement.
+     * @param stowRSBulkdata The bulk data object containing file information.
      */
-    SSLContext sslContext() throws GeneralSecurityException {
-        SSLContext ctx = SSLContext.getInstance("TLS");
-        ctx.init(null, trustManagers(), new SecureRandom());
-        return ctx;
+    private static void supplementEncapsulatedDocAttrs(Attributes metadata, StowRSBulkdata stowRSBulkdata) {
+        if (!metadata.contains(Tag.AcquisitionDateTime))
+            metadata.setNull(Tag.AcquisitionDateTime, VR.DT);
+        if (encapsulatedDocLength)
+            metadata.setLong(Tag.EncapsulatedDocumentLength, VR.UL, stowRSBulkdata.getFileLength());
     }
 
     /**
-     * Creates an array of TrustManagers that do not validate certificate chains.
+     * Supplements a metadata dataset with information derived from a bulk data file.
      *
-     * @return An array containing a permissive X509TrustManager.
+     * @param bulkdataFilePath The path to the bulk data file.
+     * @param metadata         The metadata to supplement.
+     * @return The supplemented metadata.
      */
-    TrustManager[] trustManagers() {
-        return new TrustManager[] { new X509TrustManager() {
+    private Attributes supplementMetadataFromFile(Path bulkdataFilePath, Attributes metadata) {
+        String contentLoc = "bulk" + UID.createUID();
+        metadata.setValue(bulkdataFileContentType.getBulkdataTypeTag(), VR.OB, new BulkData(null, contentLoc, false));
+        StowRSBulkdata stowRSBulkdata = new StowRSBulkdata(bulkdataFilePath);
+        switch (bulkdataFileContentType) {
+            case SLA:
+            case STL:
+            case STL_BINARY:
+            case OBJ:
+                supplementMissingUID(metadata, Tag.FrameOfReferenceUID);
+            case PDF:
+            case CDA:
+            case MTL:
+            case GENOZIP:
+            case VCF_BZIP2:
+            case DOC_BZIP2:
+                supplementEncapsulatedDocAttrs(metadata, stowRSBulkdata);
+                contentLocBulkdata.put(contentLoc, stowRSBulkdata);
+                break;
 
-            /**
-             * Reports no issuer restrictions for the legacy permissive TLS trust configuration.
-             *
-             * @return an empty certificate array
-             */
-            public X509Certificate[] getAcceptedIssuers() {
-                return new X509Certificate[0];
-            }
-
-            /**
-             * Accepts the supplied client chain without validation in the legacy permissive TLS configuration.
-             *
-             * @param certs    the certificate chain accepted without validation
-             * @param authType the authentication type ignored by this permissive trust manager
-             */
-            public void checkClientTrusted(X509Certificate[] certs, String authType) {
-            }
-
-            /**
-             * Accepts the supplied server chain without validation in the legacy permissive TLS configuration.
-             *
-             * @param certs    the certificate chain accepted without validation
-             * @param authType the authentication type ignored by this permissive trust manager
-             */
-            public void checkServerTrusted(X509Certificate[] certs, String authType) {
-            }
-
-        } };
-    }
-
-    /**
-     * Creates a Basic Authentication header value.
-     *
-     * @param user The username and password in "username:password" format.
-     * @return The Base64 encoded "Basic" authorization string.
-     */
-    private String basicAuth(String user) {
-        byte[] userPswdBytes = user.getBytes();
-        return "Basic " + Base64.getEncoder().encodeToString(userPswdBytes);
-    }
-
-    /**
-     * Logs the outgoing HTTP request headers.
-     *
-     * @param url          The request URL.
-     * @param headerFields The map of request headers.
-     */
-    private void logOutgoing(URL url, Map<String, List<String>> headerFields) {
-        Logger.info(false, "Image", "> POST " + url.toString());
-        headerFields.forEach((k, v) -> Logger.info(false, "Image", "> " + k + " : " + String.join(Symbol.COMMA, v)));
-    }
-
-    /**
-     * Logs the incoming HTTP response.
-     *
-     * @param respCode     The HTTP response code.
-     * @param respMsg      The HTTP response message.
-     * @param headerFields The map of response headers.
-     * @param responseBody The response body.
-     */
-    private void logIncoming(
-            int respCode,
-            String respMsg,
-            Map<String, List<String>> headerFields,
-            String responseBody) {
-        Logger.info(false, "Image", "< HTTP/1.1 Response: " + respCode + Symbol.SPACE + respMsg);
-        for (Map.Entry<String, List<String>> header : headerFields.entrySet())
-            if (header.getKey() != null)
-                Logger.info(
-                        false,
-                        "Image",
-                        "< " + header.getKey() + " : " + String.join(Symbol.SEMICOLON, header.getValue()));
-        Logger.info(false, "Image", "< Response content captured");
-        int length = responseBody == null ? 0 : responseBody.length();
-        Logger.debug(false, "Image", "Response content captured: chars={}", length);
-    }
-
-    /**
-     * Writes a DICOM file to the multipart output stream.
-     *
-     * @param out       The output stream.
-     * @param path      The path to the DICOM file.
-     * @param stowChunk The current data chunk.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void writeDicomFile(OutputStream out, Path path, StowChunk stowChunk) throws IOException {
-        if (Files.probeContentType(path) == null) {
-            return;
+            case JPH:
+            case JPHC:
+            case JPEG:
+            case JP2:
+            case J2C:
+            case PNG:
+            case GIF:
+            case MPEG:
+            case MP4:
+            case QUICKTIME:
+                pixelMetadata(contentLoc, stowRSBulkdata, metadata);
+                break;
         }
-        writePartHeaders(out, requestContentType, null);
-        Files.copy(updateAttrs(path), out);
-        stowChunk.setAttributes(path.toFile().length());
+        return metadata;
+    }
+
+    /**
+     * Supplements a missing UID in the metadata.
+     *
+     * @param metadata The attributes to supplement.
+     * @param tag      The tag of the UID attribute.
+     */
+    private static void supplementMissingUID(Attributes metadata, int tag) {
+        if (!metadata.containsValue(tag))
+            metadata.setString(tag, VR.UI, UID.createUID());
+    }
+
+    /**
+     * Supplements the metadata with UIDs for Study and Series if they are missing.
+     *
+     * @param metadata The attributes to supplement.
+     */
+    private static void supplementMissingUIDs(Attributes metadata) {
+        for (int tag : IUIDS_TAGS)
+            if (!metadata.containsValue(tag))
+                metadata.setString(tag, VR.UI, UID.createUID());
+    }
+
+    /**
+     * Supplements the SOP Class UID if it is missing.
+     *
+     * @param metadata The attributes to supplement.
+     * @param value    The SOP Class UID to set.
+     */
+    private static void supplementSOPClass(Attributes metadata, String value) {
+        if (!metadata.containsValue(Tag.SOPClassUID))
+            metadata.setString(Tag.SOPClassUID, VR.UI, value);
+    }
+
+    /**
+     * Ensures that all Type 2 tags are present in the metadata, setting them to null if absent.
+     *
+     * @param metadata The attributes to supplement.
+     */
+    private static void supplementType2Tags(Attributes metadata) {
+        for (int tag : TYPE2_TAGS)
+            if (!metadata.contains(tag))
+                metadata.setNull(tag, DICT.vrOf(tag));
+    }
+
+    /**
+     * Truncates a response body to a display-safe length.
+     *
+     * @param value the response body.
+     * @param max   the maximum length.
+     * @return the truncated response body.
+     */
+    private static String truncate(String value, int max) {
+        String stripped = value.replaceAll("\\s+", Symbol.SPACE).strip();
+        return stripped.length() <= max ? stripped : stripped.substring(0, max) + "...";
     }
 
     /**
@@ -1169,6 +1107,138 @@ public class StowRS {
             Logger.info(false, "Image", "Failed to update attributes for file {}\n", path, e);
         }
         return path;
+    }
+
+    /**
+     * Verifies storage confirmation without following redirects. HTTP 202 is accepted when the response contains
+     * warnings only; a nonempty Failed SOP Sequence is rejected. HTTP errors retain their status message and a bounded
+     * response-body excerpt.
+     *
+     * @param responseCode    the HTTP response code.
+     * @param responseMessage the HTTP response message.
+     * @param responseBody    the response body.
+     * @throws IOException if the request was redirected, the server reported failed instances or the HTTP status
+     *                     represents an error.
+     */
+    private static void verifySuccessfulResponse(int responseCode, String responseMessage, String responseBody)
+            throws IOException {
+        if (responseCode < HttpURLConnection.HTTP_BAD_REQUEST) {
+            try {
+                if (responseCode >= HttpURLConnection.HTTP_MULT_CHOICE) {
+                    throw new ProtocolException(Integer.toString(responseCode),
+                            "STOW-RS request not completed: " + responseBody);
+                }
+                if (responseCode == HttpURLConnection.HTTP_ACCEPTED) {
+                    String failures = failedInstances(responseBody);
+                    if (failures != null) {
+                        throw new ProtocolException(Integer.toString(responseCode),
+                                "STOW-RS failed to store: " + failures + ": " + responseBody);
+                    }
+                }
+            } catch (ProtocolException e) {
+                throw new IOException(e.getMessage(), e);
+            }
+            return;
+        }
+
+        String header = String.format(
+                "STOW-RS server response message: HTTP Status-Code %d: %s",
+                responseCode,
+                responseMessage == null ? Normal.EMPTY : responseMessage);
+        if (responseBody != null && !responseBody.isBlank()) {
+            Logger.error(false, "Image", "{} - body: {}", header, responseBody);
+            throw new IOException(header + " - " + truncate(responseBody, MAX_BODY_MESSAGE));
+        }
+
+        Logger.error(false, "Image", header);
+        throw new IOException(header);
+    }
+
+    /**
+     * Invokes a consumer for a file or for the files visited in a directory.
+     *
+     * @param file          The file or directory path.
+     * @param continueVisit Whether to continue after visiting the first file in a directory.
+     * @param consumer      The consumer to invoke for each file.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void visitFiles(String file, boolean continueVisit, final ConsumerX<Path> consumer) throws IOException {
+        Path path = Paths.get(file);
+        if (Files.isDirectory(path)) {
+            Files.walkFileTree(path, new StowRSFileVisitor(consumer, continueVisit));
+        } else
+            FunctionKit.acceptUnwrapped(consumer, path);
+    }
+
+    /**
+     * Writes a DICOM file to the multipart output stream.
+     *
+     * @param out       The output stream.
+     * @param path      The path to the DICOM file.
+     * @param stowChunk The current data chunk.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void writeDicomFile(OutputStream out, Path path, StowChunk stowChunk) throws IOException {
+        if (Files.probeContentType(path) == null) {
+            return;
+        }
+        writePartHeaders(out, requestContentType, null);
+        Files.copy(updateAttrs(path), out);
+        stowChunk.setAttributes(path.toFile().length());
+    }
+
+    /**
+     * Writes a bulk data file to the multipart output stream.
+     *
+     * @param contentLocation The content location identifier.
+     * @param out             The output stream.
+     * @param stowChunk       The current data chunk.
+     * @throws Exception if an error occurs.
+     */
+    private void writeFile(String contentLocation, OutputStream out, StowChunk stowChunk) throws Exception {
+        String bulkdataContentType1 = bulkdataFileContentType.getMediaType();
+        StowRSBulkdata stowRSBulkdata = contentLocBulkdata.get(contentLocation);
+        XPEGParser parser = stowRSBulkdata.getParser();
+        if (bulkdataFileContentType.getBulkdataTypeTag() == Tag.PixelData && tsuid)
+            bulkdataContentType1 = bulkdataContentType1 + "; transfer-syntax=" + parser.getTransferSyntaxUID(false);
+        Logger.info(false, "Image", "> Bulkdata Content Type: " + bulkdataContentType1);
+        writePartHeaders(out, bulkdataContentType1, contentLocation);
+
+        int offset = 0;
+        int length = (int) stowRSBulkdata.getFileLength();
+        long positionAfterAPPSegments = parser != null ? parser.getPositionAfterAPPSegments() : -1L;
+        if (noApp && positionAfterAPPSegments != -1L) {
+            offset = (int) positionAfterAPPSegments;
+            out.write(-1);
+            out.write((byte) JPEG.SOI);
+        }
+        length -= offset;
+        out.write(Files.readAllBytes(stowRSBulkdata.getBulkdataFilePath()), offset, length);
+        stowChunk.setAttributes(stowRSBulkdata.bulkdataFile.length());
+    }
+
+    /**
+     * Writes the metadata part to the multipart output stream.
+     *
+     * @param out  The main output stream.
+     * @param bOut A stream containing the metadata content.
+     * @throws IOException if an I/O error occurs.
+     */
+    private void writeMetadata(OutputStream out, ByteArrayOutputStream bOut) throws IOException {
+        Logger.info(
+                true,
+                "Image",
+                "Metadata part write started: contentType={}, bytes={}",
+                requestContentType,
+                bOut.size());
+        writePartHeaders(out, requestContentType, null);
+        Logger.debug(
+                false,
+                "Image",
+                "Metadata part prepared: contentType={}, bytes={}",
+                requestContentType,
+                bOut.size());
+        out.write(bOut.toByteArray());
     }
 
     /**
@@ -1212,6 +1282,39 @@ public class StowRS {
             }
         }
         contentLocBulkdata.clear();
+    }
+
+    /**
+     * Writes the headers for a new part in a multipart message.
+     *
+     * @param out             The output stream.
+     * @param contentType     The Content-Type of the part.
+     * @param contentLocation The Content-Location of the part.
+     * @throws IOException if an I/O error occurs.
+     */
+    private static void writePartHeaders(OutputStream out, String contentType, String contentLocation)
+            throws IOException {
+        out.write(("\r\n--" + boundary + Symbol.CRLF).getBytes());
+        out.write(("Content-Type: " + contentType + Symbol.CRLF).getBytes());
+        if (contentLocation != null)
+            out.write(("Content-Location: " + contentLocation + Symbol.CRLF).getBytes());
+        out.write(Symbol.CRLF.getBytes());
+    }
+
+    /**
+     * Writes XML metadata to the output stream.
+     *
+     * @param out            The output stream.
+     * @param staticMetadata The static metadata.
+     */
+    private void writeXMLMetadata(OutputStream out, Attributes staticMetadata) {
+        Attributes metadata = createMetadata(staticMetadata);
+        try (ByteArrayOutputStream bOut = new ByteArrayOutputStream()) {
+            SAXTransformer.getSAXWriter(new StreamResult(bOut)).write(metadata);
+            writeMetadata(out, bOut);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     /**
@@ -1269,113 +1372,7 @@ public class StowRS {
     }
 
     /**
-     * Checks if a file's content type should be ignored based on the first file's type.
-     *
-     * @param path The path to the file.
-     * @return {@code true} if the file should be ignored.
-     * @throws IOException if an I/O error occurs.
-     */
-    private boolean ignoreNonMatchingFileContentTypes(Path path) throws IOException {
-        if (fileCount.incrementAndGet() > 1) {
-            if (fileContentTypeFromCL == null) {
-                bulkdataFileContentType = FileContentType.valueOf(Files.probeContentType(path), path);
-                return !firstBulkdataFileContentType.equals(bulkdataFileContentType);
-            } else
-                Logger.info(false, "Image", "Ignoring checking of content type of subsequent file {}", path);
-        }
-        return false;
-    }
-
-    /**
-     * Writes XML metadata to the output stream.
-     *
-     * @param out            The output stream.
-     * @param staticMetadata The static metadata.
-     */
-    private void writeXMLMetadata(OutputStream out, Attributes staticMetadata) {
-        Attributes metadata = createMetadata(staticMetadata);
-        try (ByteArrayOutputStream bOut = new ByteArrayOutputStream()) {
-            SAXTransformer.getSAXWriter(new StreamResult(bOut)).write(metadata);
-            writeMetadata(out, bOut);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
-     * Writes the metadata part to the multipart output stream.
-     *
-     * @param out  The main output stream.
-     * @param bOut A stream containing the metadata content.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void writeMetadata(OutputStream out, ByteArrayOutputStream bOut) throws IOException {
-        Logger.info(
-                true,
-                "Image",
-                "Metadata part write started: contentType={}, bytes={}",
-                requestContentType,
-                bOut.size());
-        writePartHeaders(out, requestContentType, null);
-        Logger.debug(
-                false,
-                "Image",
-                "Metadata part prepared: contentType={}, bytes={}",
-                requestContentType,
-                bOut.size());
-        out.write(bOut.toByteArray());
-    }
-
-    /**
-     * Writes a bulk data file to the multipart output stream.
-     *
-     * @param contentLocation The content location identifier.
-     * @param out             The output stream.
-     * @param stowChunk       The current data chunk.
-     * @throws Exception if an error occurs.
-     */
-    private void writeFile(String contentLocation, OutputStream out, StowChunk stowChunk) throws Exception {
-        String bulkdataContentType1 = bulkdataFileContentType.getMediaType();
-        StowRSBulkdata stowRSBulkdata = contentLocBulkdata.get(contentLocation);
-        XPEGParser parser = stowRSBulkdata.getParser();
-        if (bulkdataFileContentType.getBulkdataTypeTag() == Tag.PixelData && tsuid)
-            bulkdataContentType1 = bulkdataContentType1 + "; transfer-syntax=" + parser.getTransferSyntaxUID(false);
-        Logger.info(false, "Image", "> Bulkdata Content Type: " + bulkdataContentType1);
-        writePartHeaders(out, bulkdataContentType1, contentLocation);
-
-        int offset = 0;
-        int length = (int) stowRSBulkdata.getFileLength();
-        long positionAfterAPPSegments = parser != null ? parser.getPositionAfterAPPSegments() : -1L;
-        if (noApp && positionAfterAPPSegments != -1L) {
-            offset = (int) positionAfterAPPSegments;
-            out.write(-1);
-            out.write((byte) JPEG.SOI);
-        }
-        length -= offset;
-        out.write(Files.readAllBytes(stowRSBulkdata.getBulkdataFilePath()), offset, length);
-        stowChunk.setAttributes(stowRSBulkdata.bulkdataFile.length());
-    }
-
-    /**
-     * Invokes a consumer for a file or for the files visited in a directory.
-     *
-     * @param file          The file or directory path.
-     * @param continueVisit Whether to continue after visiting the first file in a directory.
-     * @param consumer      The consumer to invoke for each file.
-     * @throws IOException if an I/O error occurs.
-     */
-    private void visitFiles(String file, boolean continueVisit, final ConsumerX<Path> consumer) throws IOException {
-        Path path = Paths.get(file);
-        if (Files.isDirectory(path)) {
-            Files.walkFileTree(path, new StowRSFileVisitor(consumer, continueVisit));
-        } else
-            FunctionKit.acceptUnwrapped(consumer, path);
-    }
-
-    /**
      * An enumeration of supported file content types for encapsulation.
-     *
-     * @author Kimi Liu
      */
     enum FileContentType {
 
@@ -1525,37 +1522,6 @@ public class StowRS {
         }
 
         /**
-         * Executes the value of operation.
-         *
-         * @param contentType the content type.
-         * @param path        the path.
-         * @return the operation result.
-         */
-        static FileContentType valueOf(String contentType, Path path) {
-            String fileName = path.toFile().getName();
-            String ext = fileName.substring(fileName.lastIndexOf(Symbol.C_DOT) + 1);
-            return fileContentType(contentType != null ? contentType : ext);
-        }
-
-        /**
-         * Gets the sop class uid.
-         *
-         * @return the sop class uid.
-         */
-        public String getSOPClassUID() {
-            return cuid;
-        }
-
-        /**
-         * Gets the sample metadata resource url.
-         *
-         * @return the sample metadata resource url.
-         */
-        public String getSampleMetadataResourceURL() {
-            return "resource:" + sampleMetadataFile;
-        }
-
-        /**
          * Gets the bulkdata type tag.
          *
          * @return the bulkdata type tag.
@@ -1573,12 +1539,41 @@ public class StowRS {
             return mediaType;
         }
 
+        /**
+         * Gets the sample metadata resource url.
+         *
+         * @return the sample metadata resource url.
+         */
+        public String getSampleMetadataResourceURL() {
+            return "resource:" + sampleMetadataFile;
+        }
+
+        /**
+         * Gets the sop class uid.
+         *
+         * @return the sop class uid.
+         */
+        public String getSOPClassUID() {
+            return cuid;
+        }
+
+        /**
+         * Executes the value of operation.
+         *
+         * @param contentType the content type.
+         * @param path        the path.
+         * @return the operation result.
+         */
+        static FileContentType valueOf(String contentType, Path path) {
+            String fileName = path.toFile().getName();
+            String ext = fileName.substring(fileName.lastIndexOf(Symbol.C_DOT) + 1);
+            return fileContentType(contentType != null ? contentType : ext);
+        }
+
     }
 
     /**
      * An enumeration to handle parsing of different compressed pixel data formats.
-     *
-     * @author Kimi Liu
      */
     private enum CompressedPixelData {
 
@@ -1588,7 +1583,10 @@ public class StowRS {
         JPEG {
 
             /**
-             * {@inheritDoc}
+             * Parses the compressed pixel data from the given channel.
+             *
+             * @param channel the channel
+             * @throws IOException if an I/O error occurs
              */
             @Override
             void parse(SeekableByteChannel channel) throws IOException {
@@ -1602,7 +1600,10 @@ public class StowRS {
         MPEG {
 
             /**
-             * {@inheritDoc}
+             * Parses the compressed pixel data from the given channel.
+             *
+             * @param channel the channel
+             * @throws IOException if an I/O error occurs
              */
             @Override
             void parse(SeekableByteChannel channel) throws IOException {
@@ -1616,7 +1617,10 @@ public class StowRS {
         MP4 {
 
             /**
-             * {@inheritDoc}
+             * Parses the compressed pixel data from the given channel.
+             *
+             * @param channel the channel
+             * @throws IOException if an I/O error occurs
              */
             @Override
             void parse(SeekableByteChannel channel) throws IOException {
@@ -1631,6 +1635,32 @@ public class StowRS {
         private XPEGParser parser;
 
         /**
+         * Gets the parser.
+         *
+         * @return the parser.
+         */
+        public XPEGParser getParser() {
+            return parser;
+        }
+
+        /**
+         * Executes the parse operation.
+         *
+         * @param channel the channel.
+         * @throws IOException if the operation cannot be completed.
+         */
+        abstract void parse(SeekableByteChannel channel) throws IOException;
+
+        /**
+         * Sets the parser.
+         *
+         * @param parser the parser.
+         */
+        void setParser(XPEGParser parser) {
+            this.parser = parser;
+        }
+
+        /**
          * Executes the value of operation.
          *
          * @return the operation result.
@@ -1643,38 +1673,10 @@ public class StowRS {
                                     : valueOf(bulkdataFileContentType.name());
         }
 
-        /**
-         * Executes the parse operation.
-         *
-         * @param channel the channel.
-         * @throws IOException if the operation cannot be completed.
-         */
-        abstract void parse(SeekableByteChannel channel) throws IOException;
-
-        /**
-         * Gets the parser.
-         *
-         * @return the parser.
-         */
-        public XPEGParser getParser() {
-            return parser;
-        }
-
-        /**
-         * Sets the parser.
-         *
-         * @param parser the parser.
-         */
-        void setParser(XPEGParser parser) {
-            this.parser = parser;
-        }
-
     }
 
     /**
      * A container class representing a chunk of data to be sent in a single STOW-RS request.
-     *
-     * @author Kimi Liu
      */
     static class StowChunk {
 
@@ -1708,31 +1710,12 @@ public class StowRS {
         }
 
         /**
-         * Sets the attributes.
-         *
-         * @param length the length.
-         */
-        void setAttributes(long length) {
-            scanned.getAndIncrement();
-            this.size += length;
-        }
-
-        /**
          * Gets the scanned.
          *
          * @return the scanned.
          */
         AtomicInteger getScanned() {
             return scanned;
-        }
-
-        /**
-         * Gets the tmp file.
-         *
-         * @return the tmp file.
-         */
-        File getTmpFile() {
-            return tmpFile;
         }
 
         /**
@@ -1745,6 +1728,15 @@ public class StowRS {
         }
 
         /**
+         * Gets the tmp file.
+         *
+         * @return the tmp file.
+         */
+        File getTmpFile() {
+            return tmpFile;
+        }
+
+        /**
          * Executes the sent operation.
          *
          * @return the operation result.
@@ -1754,12 +1746,20 @@ public class StowRS {
             return sent;
         }
 
+        /**
+         * Sets the attributes.
+         *
+         * @param length the length.
+         */
+        void setAttributes(long length) {
+            scanned.getAndIncrement();
+            this.size += length;
+        }
+
     }
 
     /**
      * A container class for information about a bulk data file.
-     *
-     * @author Kimi Liu
      */
     static class StowRSBulkdata {
 
@@ -1795,21 +1795,21 @@ public class StowRS {
         }
 
         /**
-         * Gets the bulkdata file path.
-         *
-         * @return the bulkdata file path.
-         */
-        Path getBulkdataFilePath() {
-            return bulkdataFilePath;
-        }
-
-        /**
          * Gets the bulkdata file.
          *
          * @return the bulkdata file.
          */
         File getBulkdataFile() {
             return bulkdataFile;
+        }
+
+        /**
+         * Gets the bulkdata file path.
+         *
+         * @return the bulkdata file path.
+         */
+        Path getBulkdataFilePath() {
+            return bulkdataFilePath;
         }
 
         /**
@@ -1843,8 +1843,6 @@ public class StowRS {
 
     /**
      * A file visitor for traversing directories and applying a function to each file.
-     *
-     * @author Kimi Liu
      */
     static class StowRSFileVisitor extends SimpleFileVisitor<Path> {
 

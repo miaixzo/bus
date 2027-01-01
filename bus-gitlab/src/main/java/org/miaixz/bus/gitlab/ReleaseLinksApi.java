@@ -48,6 +48,98 @@ public class ReleaseLinksApi extends AbstractApi {
     }
 
     /**
+     * Create a Link. You need push access to the repository to create a Link.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/releases/:tagName/assets/links</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param params          a ReleaseLinksParams instance holding the parameters for the link
+     * @return a Link instance containing the newly created Link info
+     * @throws RelevantException if any exception occurs
+     */
+    public Link createLink(Object projectIdOrPath, ReleaseLinkParams params) throws RelevantException {
+        String tagName = params.getTagName();
+        if (tagName == null || tagName.trim().isEmpty()) {
+            throw new RuntimeException("params.tagName cannot be null or empty");
+        }
+
+        String name = params.getName();
+        if (name == null || name.trim().isEmpty()) {
+            throw new RuntimeException("params.name cannot be null or empty");
+        }
+
+        String url = params.getUrl();
+        if (url == null || url.trim().isEmpty()) {
+            throw new RuntimeException("params.url cannot be null or empty");
+        }
+
+        Response response = post(
+                Response.Status.CREATED,
+                params,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "releases",
+                urlEncode(tagName),
+                "assets",
+                "links");
+        return (response.readEntity(Link.class));
+    }
+
+    /**
+     * Delete a Link.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: DELETE /projects/:id/releases/:tagName/assets/links/:linkId</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Integer(ID), String(path), or Project instance
+     * @param tagName         the tag name that the link was created from
+     * @param linkId          the id of the Link to delete
+     * @throws RelevantException if any exception occurs
+     */
+    public void deleteLink(Object projectIdOrPath, String tagName, Integer linkId) throws RelevantException {
+        delete(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "releases",
+                urlEncode(tagName),
+                "assets",
+                "links",
+                linkId);
+    }
+
+    /**
+     * Get a Link for the given tag name and link id.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/releases/:tagName/assets/links/:linkId</code>
+     * </pre>
+     *
+     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
+     * @param tagName         the name of the tag to fetch the Link for
+     * @param linkId          the id of the Link to fetch for
+     * @return a Link instance with info on the specified tag and id
+     * @throws RelevantException if any exception occurs
+     */
+    public Link getLink(Object projectIdOrPath, String tagName, Integer linkId) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "releases",
+                urlEncode(tagName),
+                "assets",
+                "links",
+                linkId);
+        return (response.readEntity(Link.class));
+    }
+
+    /**
      * Get assets as Links from a Release.
      *
      * <pre>
@@ -98,33 +190,6 @@ public class ReleaseLinksApi extends AbstractApi {
     }
 
     /**
-     * Get a Link for the given tag name and link id.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/releases/:tagName/assets/links/:linkId</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param tagName         the name of the tag to fetch the Link for
-     * @param linkId          the id of the Link to fetch for
-     * @return a Link instance with info on the specified tag and id
-     * @throws RelevantException if any exception occurs
-     */
-    public Link getLink(Object projectIdOrPath, String tagName, Integer linkId) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "releases",
-                urlEncode(tagName),
-                "assets",
-                "links",
-                linkId);
-        return (response.readEntity(Link.class));
-    }
-
-    /**
      * Get an Optional instance holding a Link instance for the specific tag name and link id.
      *
      * <pre>
@@ -144,46 +209,6 @@ public class ReleaseLinksApi extends AbstractApi {
         } catch (RelevantException glae) {
             return (GitLabApi.createOptionalFromException(glae));
         }
-    }
-
-    /**
-     * Create a Link. You need push access to the repository to create a Link.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/releases/:tagName/assets/links</code>
-     * </pre>
-     *
-     * @param projectIdOrPath id, path of the project, or a Project instance holding the project ID or path
-     * @param params          a ReleaseLinksParams instance holding the parameters for the link
-     * @return a Link instance containing the newly created Link info
-     * @throws RelevantException if any exception occurs
-     */
-    public Link createLink(Object projectIdOrPath, ReleaseLinkParams params) throws RelevantException {
-        String tagName = params.getTagName();
-        if (tagName == null || tagName.trim().isEmpty()) {
-            throw new RuntimeException("params.tagName cannot be null or empty");
-        }
-
-        String name = params.getName();
-        if (name == null || name.trim().isEmpty()) {
-            throw new RuntimeException("params.name cannot be null or empty");
-        }
-
-        String url = params.getUrl();
-        if (url == null || url.trim().isEmpty()) {
-            throw new RuntimeException("params.url cannot be null or empty");
-        }
-
-        Response response = post(
-                Response.Status.CREATED,
-                params,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "releases",
-                urlEncode(tagName),
-                "assets",
-                "links");
-        return (response.readEntity(Link.class));
     }
 
     /**
@@ -220,31 +245,6 @@ public class ReleaseLinksApi extends AbstractApi {
                 "links",
                 linkId);
         return (response.readEntity(Link.class));
-    }
-
-    /**
-     * Delete a Link.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: DELETE /projects/:id/releases/:tagName/assets/links/:linkId</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Integer(ID), String(path), or Project instance
-     * @param tagName         the tag name that the link was created from
-     * @param linkId          the id of the Link to delete
-     * @throws RelevantException if any exception occurs
-     */
-    public void deleteLink(Object projectIdOrPath, String tagName, Integer linkId) throws RelevantException {
-        delete(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "releases",
-                urlEncode(tagName),
-                "assets",
-                "links",
-                linkId);
     }
 
 }

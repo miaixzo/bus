@@ -22,7 +22,7 @@ package org.miaixz.bus.image.metric.service;
 import org.miaixz.bus.image.metric.DimseRQHandler;
 
 /**
- * Defines the ImageService contract.
+ * A DIMSE request handler that declares the SOP Classes it serves.
  *
  * @author Kimi Liu
  */

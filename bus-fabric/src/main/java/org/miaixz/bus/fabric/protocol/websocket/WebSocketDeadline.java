@@ -93,6 +93,17 @@ final class WebSocketDeadline implements AutoCloseable {
     }
 
     /**
+     * Cancels the close deadline.
+     */
+    @Override
+    public void close() {
+        final DispatchHandle current = handle.getAndSet(null);
+        if (current != null) {
+            current.cancel();
+        }
+    }
+
+    /**
      * Arms or replaces the close-handshake deadline.
      */
     void schedule() {
@@ -109,17 +120,6 @@ final class WebSocketDeadline implements AutoCloseable {
         final DispatchHandle previous = handle.getAndSet(next);
         if (previous != null && previous != next) {
             previous.cancel();
-        }
-    }
-
-    /**
-     * Cancels the close deadline.
-     */
-    @Override
-    public void close() {
-        final DispatchHandle current = handle.getAndSet(null);
-        if (current != null) {
-            current.cancel();
         }
     }
 

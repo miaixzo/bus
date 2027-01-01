@@ -36,6 +36,7 @@ import org.miaixz.bus.core.lang.Normal;
 import org.miaixz.bus.core.lang.Symbol;
 import org.miaixz.bus.core.xyz.StringKit;
 import org.miaixz.bus.crypto.Builder;
+import org.miaixz.bus.crypto.Holder;
 import org.miaixz.bus.logger.Logger;
 
 /**
@@ -109,6 +110,26 @@ public class AliPayBuilder {
     }
 
     /**
+     * Sorts all elements of the array.
+     *
+     * @param params The parameter group to be sorted and involved in character splicing.
+     * @return The spliced string.
+     */
+    public static String createLinkString(Map<String, String> params) {
+        List<String> keys = new ArrayList<>(params.keySet());
+        Collections.sort(keys);
+        StringBuilder content = new StringBuilder();
+        for (String key : keys) {
+            String value = params.get(key);
+            content.append(key).append(Symbol.EQUAL).append(value).append(Symbol.AND);
+        }
+        if (content.lastIndexOf(Symbol.AND) == content.length() - 1) {
+            content.deleteCharAt(content.length() - 1);
+        }
+        return content.toString();
+    }
+
+    /**
      * Removes empty values and signature parameters from the array.
      *
      * @param params The signature parameter group.
@@ -134,26 +155,6 @@ public class AliPayBuilder {
     }
 
     /**
-     * Sorts all elements of the array.
-     *
-     * @param params The parameter group to be sorted and involved in character splicing.
-     * @return The spliced string.
-     */
-    public static String createLinkString(Map<String, String> params) {
-        List<String> keys = new ArrayList<>(params.keySet());
-        Collections.sort(keys);
-        StringBuilder content = new StringBuilder();
-        for (String key : keys) {
-            String value = params.get(key);
-            content.append(key).append(Symbol.EQUAL).append(value).append(Symbol.AND);
-        }
-        if (content.lastIndexOf(Symbol.AND) == content.length() - 1) {
-            content.deleteCharAt(content.length() - 1);
-        }
-        return content.toString();
-    }
-
-    /**
      * Verifies the signature from the certificate content.
      *
      * @param params                  The parameter map to be verified.
@@ -169,7 +170,7 @@ public class AliPayBuilder {
             String signType) {
         try {
             // Extract public key from certificate content
-            CertificateFactory cf = CertificateFactory.getInstance("X.509");
+            CertificateFactory cf = Holder.getCertificateFactory("X.509", null);
             Certificate cert = cf.generateCertificate(new ByteArrayInputStream(alipayPublicCertContent.getBytes()));
             PublicKey publicKey = cert.getPublicKey();
 
@@ -182,7 +183,7 @@ public class AliPayBuilder {
 
             // Verify signature
             String algorithm = Algorithm.RSA2.getValue().equals(signType) ? "SHA256withRSA" : "SHA1withRSA";
-            Signature signature = Signature.getInstance(algorithm);
+            Signature signature = Holder.createSignature(algorithm, null);
             signature.initVerify(publicKey);
             signature.update(content.getBytes(charset != null ? charset : CHARSET_UTF8));
             return signature.verify(Base64.decode(sign));
@@ -211,9 +212,9 @@ public class AliPayBuilder {
         try {
             byte[] keyBytes = Base64.decode(privateKey);
             PKCS8EncodedKeySpec keySpec = new PKCS8EncodedKeySpec(keyBytes);
-            KeyFactory keyFactory = KeyFactory.getInstance("RSA");
+            KeyFactory keyFactory = Holder.getKeyFactory("RSA", null);
             PrivateKey priKey = keyFactory.generatePrivate(keySpec);
-            Signature signature = Signature.getInstance(algorithm);
+            Signature signature = Holder.createSignature(algorithm, null);
             signature.initSign(priKey);
             signature.update(content.getBytes(CHARSET_UTF8));
             return Base64.encode(signature.sign());

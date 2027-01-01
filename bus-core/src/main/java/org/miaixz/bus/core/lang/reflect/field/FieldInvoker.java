@@ -71,25 +71,6 @@ public class FieldInvoker implements Invoker {
     }
 
     /**
-     * Creates a new {@code FieldInvoker} instance for the given field.
-     *
-     * @param field The field to be invoked.
-     * @return A new {@code FieldInvoker} instance, or {@code null} if the provided field is {@code null}.
-     */
-    public static FieldInvoker of(final Field field) {
-        return null == field ? null : new FieldInvoker(field);
-    }
-
-    /**
-     * Retrieves the underlying {@link Field} object.
-     *
-     * @return The {@link Field} object associated with this invoker.
-     */
-    public Field getField() {
-        return this.field;
-    }
-
-    /**
      * Gets the name of this object.
      *
      * @return the name
@@ -120,17 +101,6 @@ public class FieldInvoker implements Invoker {
     }
 
     /**
-     * Sets the converter for field values.
-     *
-     * @param converter The converter to use for value conversion. If {@code null}, no conversion will be performed.
-     * @return This {@code FieldInvoker} instance for method chaining.
-     */
-    public FieldInvoker setConverter(final Converter converter) {
-        this.converter = converter;
-        return this;
-    }
-
-    /**
      * Invokes the field operation (get or set) on the specified target object.
      * <ul>
      * <li>If {@code args} is empty, it attempts to read the field's value.</li>
@@ -156,6 +126,15 @@ public class FieldInvoker implements Invoker {
         }
 
         throw new InternalException("Field [{}] cannot be set with [{}] args", field.getName(), args.length);
+    }
+
+    /**
+     * Retrieves the underlying {@link Field} object.
+     *
+     * @return The {@link Field} object associated with this invoker.
+     */
+    public Field getField() {
+        return this.field;
     }
 
     /**
@@ -202,6 +181,27 @@ public class FieldInvoker implements Invoker {
             throw new InternalException(e, "IllegalAccess for [{}.{}]",
                     null == object ? field.getDeclaringClass() : object, field.getName());
         }
+    }
+
+    /**
+     * Creates a new {@code FieldInvoker} instance for the given field.
+     *
+     * @param field The field to be invoked.
+     * @return A new {@code FieldInvoker} instance, or {@code null} if the provided field is {@code null}.
+     */
+    public static FieldInvoker of(final Field field) {
+        return null == field ? null : new FieldInvoker(field);
+    }
+
+    /**
+     * Sets the converter for field values.
+     *
+     * @param converter The converter to use for value conversion. If {@code null}, no conversion will be performed.
+     * @return This {@code FieldInvoker} instance for method chaining.
+     */
+    public FieldInvoker setConverter(final Converter converter) {
+        this.converter = converter;
+        return this;
     }
 
     /**

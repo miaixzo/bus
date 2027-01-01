@@ -54,6 +54,16 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
     private static final String PURPOSE = "authorization-code";
 
     /**
+     * Separate cache purpose for successful authorization-code exchanges.
+     */
+    public static final String REDEMPTION = PURPOSE + "-redemption";
+
+    /**
+     * Separate purpose on the existing cache backend. Unscoped legacy caches have no redemption view.
+     */
+    private final AuthCache<Redemption> redemptions;
+
+    /**
      * Creates an authorization-code cache view backed entirely by bus-cache.
      *
      * @param cache      shared bus-cache backend
@@ -62,6 +72,7 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
      */
     public AuthorizationCodeCache(final CacheX<String, Object> cache, final String deployment, final Clock clock) {
         super(cache, deployment, PURPOSE, Entry.class, clock);
+        redemptions = null;
     }
 
     /**
@@ -76,6 +87,19 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
     public AuthorizationCodeCache(final CacheX<String, Object> cache, final String deployment, final String sourceId,
             final long epoch, final Clock clock) {
         super(cache, deployment, PURPOSE, Entry.class, sourceId, epoch, clock);
+        redemptions = sourceId == null ? null
+                : new AuthCache<>(cache, deployment, REDEMPTION, Redemption.class, sourceId, epoch, clock) {
+                };
+    }
+
+    /**
+     * Atomically consumes an authorization-code binding for one-time redemption.
+     *
+     * @param key purpose-local irreversible code digest
+     * @return stage containing the consumed binding or {@code null}
+     */
+    public CompletionStage<ExpiringValue<Entry>> consume(final String key) {
+        return super.doConsume(key);
     }
 
     /**
@@ -90,13 +114,71 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
     }
 
     /**
-     * Atomically consumes an authorization-code binding for one-time redemption.
+     * Records a successful exchange once, using the consumed code's local key and absolute deadline.
      *
-     * @param key purpose-local irreversible code digest
-     * @return stage containing the consumed binding or {@code null}
+     * @param key   Source-bound lookup key already computed for the consumed code
+     * @param value minimal exchange binding with the consumed code expiration
+     * @return a stage yielding {@code true} if created or {@code false} on a conflicting key
+     * @throws IllegalArgumentException if the cache has no Source and epoch binding or an argument is invalid
      */
-    public CompletionStage<ExpiringValue<Entry>> consume(final String key) {
-        return super.doConsume(key);
+    public CompletionStage<Boolean> record(final String key, final ExpiringValue<Redemption> value) {
+        return Assert.notNull(redemptions, "Redemption requires a source-scoped cache").doIssue(key, value);
+    }
+
+    /**
+     * Looks up proof material without claiming a second code or altering the binding.
+     *
+     * @param key Source-bound lookup key already computed for the consumed code
+     * @return the stored proof and expiration, or a stage yielding {@code null} on a cache miss
+     * @throws IllegalArgumentException if the cache has no Source and epoch binding or an argument is invalid
+     */
+    public CompletionStage<ExpiringValue<Redemption>> redemption(final String key) {
+        return Assert.notNull(redemptions, "Redemption requires a source-scoped cache").doFind(key);
+    }
+
+    /**
+     * Minimal proof of exchange. Never contains a raw code, callback, verifier or bearer token.
+     *
+     * @param sourceId        identifier of the Source that issued the credential
+     * @param clientId        identifier of the authenticated client
+     * @param redirectDigest  digest of the exact redirect URI selected during authorization
+     * @param challenge       PKCE challenge recorded at authorization
+     * @param method          registered PKCE method for the challenge
+     * @param authorizationId identifier of the authorization family created by this exchange
+     */
+    public record Redemption(String sourceId, String clientId, String redirectDigest, String challenge, String method,
+            String authorizationId) implements Serializable {
+
+        /**
+         * Validates the minimum binding needed to distinguish a verified replay from an unrelated failed exchange.
+         *
+         * @param sourceId        identifier of the Source that issued the credential
+         * @param clientId        identifier of the authenticated client
+         * @param redirectDigest  digest of the exact redirect URI selected during authorization
+         * @param challenge       PKCE challenge recorded at authorization
+         * @param method          registered PKCE method for the challenge
+         * @param authorizationId identifier of the authorization family created by this exchange
+         * @throws IllegalArgumentException if a binding component is blank
+         */
+        public Redemption {
+            Assert.notBlank(sourceId, "Missing source");
+            Assert.notBlank(clientId, "Missing client");
+            Assert.notBlank(redirectDigest, "Missing redirect digest");
+            Assert.notBlank(challenge, "Missing challenge");
+            Assert.notBlank(method, "Missing challenge method");
+            Assert.notBlank(authorizationId, "Missing authorization");
+        }
+
+        /**
+         * Omits all proof and family binding values from diagnostics.
+         *
+         * @return a redacted summary
+         */
+        @Override
+        public String toString() {
+            return "Redemption" + org.miaixz.bus.auth.Builder.REDACTED_VALUE;
+        }
+
     }
 
     /**
@@ -112,7 +194,6 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
      * @param codeChallenge       optional PKCE code challenge
      * @param codeChallengeMethod optional PKCE method; it may be absent when the challenge uses the protocol default
      * @param openIdBinding       optional OpenID Connect authorization context atomically bound to this code
-     * @author Kimi Liu
      */
     public record Entry(String sourceId, String clientId, String subjectId, String redirectUri,
             boolean redirectUriRequired, List<String> scope, List<String> resource, Optional<String> codeChallenge,
@@ -188,7 +269,6 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
      * @param sessionKey                 stable root Session key represented by the eventual {@code sid} claim
      * @param requestedClaims            optional OIDC claims request object
      * @param subject                    optional final public or pairwise wire subject
-     * @author Kimi Liu
      */
     public record OpenIdBinding(Optional<String> nonce, Instant authenticatedAt,
             Optional<String> authenticationContextClass, List<String> authenticationMethods, Session.Key sessionKey,
@@ -241,6 +321,17 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
         }
 
         /**
+         * Returns a binding completed with its final public or pairwise wire subject.
+         *
+         * @param value validated final wire subject
+         * @return immutable binding containing the final subject
+         */
+        public OpenIdBinding withSubject(final String value) {
+            return new OpenIdBinding(nonce, authenticatedAt, authenticationContextClass, authenticationMethods,
+                    sessionKey, requestedClaims, Optional.of(Assert.notBlank(value, "Wire subject must not be blank")));
+        }
+
+        /**
          * Validates a non-blank JWT StringOrURI without rewriting its lexical value.
          *
          * @param value candidate value
@@ -257,17 +348,6 @@ public class AuthorizationCodeCache extends AuthCache<AuthorizationCodeCache.Ent
             } catch (URISyntaxException exception) {
                 throw new IllegalArgumentException(label + " must satisfy JWT StringOrURI syntax", exception);
             }
-        }
-
-        /**
-         * Returns a binding completed with its final public or pairwise wire subject.
-         *
-         * @param value validated final wire subject
-         * @return immutable binding containing the final subject
-         */
-        public OpenIdBinding withSubject(final String value) {
-            return new OpenIdBinding(nonce, authenticatedAt, authenticationContextClass, authenticationMethods,
-                    sessionKey, requestedClaims, Optional.of(Assert.notBlank(value, "Wire subject must not be blank")));
         }
 
     }

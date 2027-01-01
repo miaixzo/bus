@@ -32,14 +32,6 @@ import org.miaixz.bus.core.codec.Encoder;
 public interface Hash64<T> extends Encoder<T, Number> {
 
     /**
-     * Computes the 64-bit hash value for the given object.
-     *
-     * @param t The object for which to compute the hash.
-     * @return The 64-bit hash value.
-     */
-    long hash64(T t);
-
-    /**
      * Encodes the given object by computing its 64-bit hash value. This is a default method that delegates to
      * {@link #hash64(Object)}.
      *
@@ -50,5 +42,13 @@ public interface Hash64<T> extends Encoder<T, Number> {
     default Number encode(final T t) {
         return hash64(t);
     }
+
+    /**
+     * Computes the 64-bit hash value for the given object.
+     *
+     * @param t The object for which to compute the hash.
+     * @return The 64-bit hash value.
+     */
+    long hash64(T t);
 
 }

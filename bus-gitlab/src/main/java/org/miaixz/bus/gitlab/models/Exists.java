@@ -47,6 +47,17 @@ public class Exists implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Returns the exists.
      *
      * @return the result
@@ -64,17 +75,6 @@ public class Exists implements Serializable {
 
     public void setExists(Boolean exists) {
         this.exists = exists;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

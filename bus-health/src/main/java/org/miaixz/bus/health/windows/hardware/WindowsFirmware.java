@@ -47,29 +47,13 @@ final class WindowsFirmware extends AbstractFirmware {
             .memoize(WindowsFirmware::queryManufNameDescVersRelease);
 
     /**
-     * Queries the manuf name desc vers release.
+     * Returns the description.
      *
-     * @return the query manuf name desc vers release result
+     * @return the get description result
      */
-    private static Tuple queryManufNameDescVersRelease() {
-        String manufacturer = null;
-        String name = null;
-        String description = null;
-        String version = null;
-        String releaseDate = null;
-        WmiResult<BiosProperty> win32BIOS = Win32Bios.queryBiosInfo();
-        if (win32BIOS.getResultCount() > 0) {
-            manufacturer = WmiKit.getString(win32BIOS, BiosProperty.MANUFACTURER, 0);
-            name = WmiKit.getString(win32BIOS, BiosProperty.NAME, 0);
-            description = WmiKit.getString(win32BIOS, BiosProperty.DESCRIPTION, 0);
-            version = WmiKit.getString(win32BIOS, BiosProperty.VERSION, 0);
-            releaseDate = WmiKit.getDateString(win32BIOS, BiosProperty.RELEASEDATE, 0);
-        }
-        return new Tuple(StringKit.isBlank(manufacturer) ? Normal.UNKNOWN : manufacturer,
-                StringKit.isBlank(name) ? Normal.UNKNOWN : name,
-                StringKit.isBlank(description) ? Normal.UNKNOWN : description,
-                StringKit.isBlank(version) ? Normal.UNKNOWN : version,
-                StringKit.isBlank(releaseDate) ? Normal.UNKNOWN : releaseDate);
+    @Override
+    public String getDescription() {
+        return manufNameDescVersRelease.get().get(2);
     }
 
     /**
@@ -93,13 +77,13 @@ final class WindowsFirmware extends AbstractFirmware {
     }
 
     /**
-     * Returns the description.
+     * Returns the release date.
      *
-     * @return the get description result
+     * @return the get release date result
      */
     @Override
-    public String getDescription() {
-        return manufNameDescVersRelease.get().get(2);
+    public String getReleaseDate() {
+        return manufNameDescVersRelease.get().get(4);
     }
 
     /**
@@ -113,13 +97,29 @@ final class WindowsFirmware extends AbstractFirmware {
     }
 
     /**
-     * Returns the release date.
+     * Queries the manuf name desc vers release.
      *
-     * @return the get release date result
+     * @return the query manuf name desc vers release result
      */
-    @Override
-    public String getReleaseDate() {
-        return manufNameDescVersRelease.get().get(4);
+    private static Tuple queryManufNameDescVersRelease() {
+        String manufacturer = null;
+        String name = null;
+        String description = null;
+        String version = null;
+        String releaseDate = null;
+        WmiResult<BiosProperty> win32BIOS = Win32Bios.queryBiosInfo();
+        if (win32BIOS.getResultCount() > 0) {
+            manufacturer = WmiKit.getString(win32BIOS, BiosProperty.MANUFACTURER, 0);
+            name = WmiKit.getString(win32BIOS, BiosProperty.NAME, 0);
+            description = WmiKit.getString(win32BIOS, BiosProperty.DESCRIPTION, 0);
+            version = WmiKit.getString(win32BIOS, BiosProperty.VERSION, 0);
+            releaseDate = WmiKit.getDateString(win32BIOS, BiosProperty.RELEASEDATE, 0);
+        }
+        return new Tuple(StringKit.isBlank(manufacturer) ? Normal.UNKNOWN : manufacturer,
+                StringKit.isBlank(name) ? Normal.UNKNOWN : name,
+                StringKit.isBlank(description) ? Normal.UNKNOWN : description,
+                StringKit.isBlank(version) ? Normal.UNKNOWN : version,
+                StringKit.isBlank(releaseDate) ? Normal.UNKNOWN : releaseDate);
     }
 
 }

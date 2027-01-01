@@ -21,6 +21,7 @@ package org.miaixz.bus.health.windows;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeoutException;
@@ -112,12 +113,74 @@ public class WmiQueryHandler {
     }
 
     /**
-     * Define a subclass to be instantiated by {@link #createInstance()}. The class must extend {@link WmiQueryHandler}.
+     * Returns the current threading model for COM initialization, is required to match if an external program has COM
+     * initialized already.
      *
-     * @param instanceClass The class to instantiate with {@link #createInstance()}.
+     * @return The current threading model
      */
-    public static synchronized void setInstanceClass(Class<? extends WmiQueryHandler> instanceClass) {
-        customClass = instanceClass;
+    public synchronized int getComThreading() {
+        return comThreading;
+    }
+
+    /**
+     * Gets the current WMI timeout. WMI queries will fail if they take longer than this number of milliseconds. A value
+     * of -1 is infinite (no timeout).
+     *
+     * @return Returns the current value of wmiTimeout.
+     */
+    public int getWmiTimeout() {
+        return wmiTimeout;
+    }
+
+    /**
+     * Initializes COM library and sets security to impersonate the local user
+     *
+     * @return True if COM was initialized and needs to be uninitialized, false otherwise
+     */
+    public boolean initCOM() {
+        boolean comInit;
+        // Step 1: --------------------------------------------------
+        // Initialize COM. ------------------------------------------
+        int threading = getComThreading();
+        comInit = initCOM(threading);
+        if (!comInit) {
+            // Only switch if another thread hasn't already switched away from our value
+            int switched = switchComThreadingFrom(threading);
+            if (switched != threading) {
+                comInit = initCOM(switched);
+            }
+        }
+        // Step 2: --------------------------------------------------
+        // Set general COM security levels --------------------------
+        if (comInit && !isSecurityInitialized()) {
+            WinNT.HRESULT hres = Ole32.INSTANCE.CoInitializeSecurity(
+                    null,
+                    -1,
+                    null,
+                    null,
+                    Ole32.RPC_C_AUTHN_LEVEL_DEFAULT,
+                    Ole32.RPC_C_IMP_LEVEL_IMPERSONATE,
+                    null,
+                    Ole32.EOAC_NONE,
+                    null);
+            // If security already initialized we get RPC_E_TOO_LATE
+            // This can be safely ignored
+            if (COMUtils.FAILED(hres) && hres.intValue() != WinError.RPC_E_TOO_LATE) {
+                Ole32.INSTANCE.CoUninitialize();
+                throw new COMException("Failed to initialize security.", hres);
+            }
+            securityInitialized = true;
+        }
+        return comInit;
+    }
+
+    /**
+     * Security only needs to be initialized once. This boolean identifies whether that has happened.
+     *
+     * @return Returns the securityInitialized.
+     */
+    public boolean isSecurityInitialized() {
+        return securityInitialized;
     }
 
     /**
@@ -194,105 +257,21 @@ public class WmiQueryHandler {
     }
 
     /**
-     * COM Exception handler. Logs at debug level for known-optional classes, otherwise warns.
+     * Define a subclass to be instantiated by {@link #createInstance()}. The class must extend {@link WmiQueryHandler}.
      *
-     * @param query a {@link com.sun.jna.platform.win32.COM.WbemcliUtil.WmiQuery} object.
-     * @param ex    a {@link com.sun.jna.platform.win32.COM.COMException} object.
+     * @param instanceClass The class to instantiate with {@link #createInstance()}.
      */
-    protected void handleComException(WbemcliUtil.WmiQuery<?> query, COMException ex) {
-        String msg = "COM exception querying {}, which might not be on your system."
-                + " Will not attempt to query it again. Error was {}: {}";
-        Object[] args = { query.getWmiClassName(), ex.getHresult() == null ? null : ex.getHresult().intValue(),
-                ex.getMessage() };
-        if ("MSAcpi_ThermalZoneTemperature".equals(query.getWmiClassName())) {
-            Logger.debug(false, "Health", msg, args);
-        } else {
-            Logger.warn(false, "Health", msg, args);
-        }
+    public static synchronized void setInstanceClass(Class<? extends WmiQueryHandler> instanceClass) {
+        customClass = instanceClass;
     }
 
     /**
-     * Initializes COM library and sets security to impersonate the local user
+     * Sets the WMI timeout. WMI queries will fail if they take longer than this number of milliseconds.
      *
-     * @return True if COM was initialized and needs to be uninitialized, false otherwise
+     * @param wmiTimeout The wmiTimeout to set, in milliseconds. To disable timeouts, set timeout as -1 (infinite).
      */
-    public boolean initCOM() {
-        boolean comInit;
-        // Step 1: --------------------------------------------------
-        // Initialize COM. ------------------------------------------
-        int threading = getComThreading();
-        comInit = initCOM(threading);
-        if (!comInit) {
-            // Only switch if another thread hasn't already switched away from our value
-            int switched = switchComThreadingFrom(threading);
-            if (switched != threading) {
-                comInit = initCOM(switched);
-            }
-        }
-        // Step 2: --------------------------------------------------
-        // Set general COM security levels --------------------------
-        if (comInit && !isSecurityInitialized()) {
-            WinNT.HRESULT hres = Ole32.INSTANCE.CoInitializeSecurity(
-                    null,
-                    -1,
-                    null,
-                    null,
-                    Ole32.RPC_C_AUTHN_LEVEL_DEFAULT,
-                    Ole32.RPC_C_IMP_LEVEL_IMPERSONATE,
-                    null,
-                    Ole32.EOAC_NONE,
-                    null);
-            // If security already initialized we get RPC_E_TOO_LATE
-            // This can be safely ignored
-            if (COMUtils.FAILED(hres) && hres.intValue() != WinError.RPC_E_TOO_LATE) {
-                Ole32.INSTANCE.CoUninitialize();
-                throw new COMException("Failed to initialize security.", hres);
-            }
-            securityInitialized = true;
-        }
-        return comInit;
-    }
-
-    /**
-     * Initializes COM with a specific threading model
-     *
-     * @param coInitThreading The threading model
-     * @return True if COM was initialized and needs to be uninitialized, false otherwise
-     */
-    protected boolean initCOM(int coInitThreading) {
-        WinNT.HRESULT hres = Ole32.INSTANCE.CoInitializeEx(null, coInitThreading);
-        switch (hres.intValue()) {
-            // Successful local initialization (S_OK) or was already initialized
-            // (S_FALSE) but still needs uninit
-            case COMUtils.S_OK:
-            case COMUtils.S_FALSE:
-                return true;
-
-            // COM was already initialized with a different threading model
-            case WinError.RPC_E_CHANGED_MODE:
-                return false;
-
-            // Any other results is impossible
-            default:
-                throw new COMException("Failed to initialize COM library.", hres);
-        }
-    }
-
-    /**
-     * UnInitializes COM library. This should be called once for every successful call to initCOM.
-     */
-    public void unInitCOM() {
-        Ole32.INSTANCE.CoUninitialize();
-    }
-
-    /**
-     * Returns the current threading model for COM initialization, is required to match if an external program has COM
-     * initialized already.
-     *
-     * @return The current threading model
-     */
-    public synchronized int getComThreading() {
-        return comThreading;
+    public void setWmiTimeout(int wmiTimeout) {
+        this.wmiTimeout = wmiTimeout;
     }
 
     /**
@@ -326,31 +305,54 @@ public class WmiQueryHandler {
     }
 
     /**
-     * Security only needs to be initialized once. This boolean identifies whether that has happened.
-     *
-     * @return Returns the securityInitialized.
+     * UnInitializes COM library. This should be called once for every successful call to initCOM.
      */
-    public boolean isSecurityInitialized() {
-        return securityInitialized;
+    public void unInitCOM() {
+        Ole32.INSTANCE.CoUninitialize();
     }
 
     /**
-     * Gets the current WMI timeout. WMI queries will fail if they take longer than this number of milliseconds. A value
-     * of -1 is infinite (no timeout).
+     * COM Exception handler. Logs at debug level for known-optional classes, otherwise warns.
      *
-     * @return Returns the current value of wmiTimeout.
+     * @param query a {@link com.sun.jna.platform.win32.COM.WbemcliUtil.WmiQuery} object.
+     * @param ex    a {@link com.sun.jna.platform.win32.COM.COMException} object.
      */
-    public int getWmiTimeout() {
-        return wmiTimeout;
+    protected void handleComException(WbemcliUtil.WmiQuery<?> query, COMException ex) {
+        String msg = "COM exception querying {}, which might not be on your system."
+                + " Will not attempt to query it again. Error was {}: {}";
+        Object[] args = { query.getWmiClassName(), ex.getHresult() == null ? Normal.UNKNOWN
+                : String.format(Locale.ROOT, "0x%08X", ex.getHresult().intValue()), ex.getMessage() };
+        if ("MSAcpi_ThermalZoneTemperature".equals(query.getWmiClassName())) {
+            Logger.debug(false, "Health", "COM exception querying optional class {}, error {}", args[0], args[1], ex);
+        } else {
+            Logger.warn(false, "Health", msg, args);
+            Logger.debug(false, "Health", "COM exception querying {}", args[0], ex);
+        }
     }
 
     /**
-     * Sets the WMI timeout. WMI queries will fail if they take longer than this number of milliseconds.
+     * Initializes COM with a specific threading model
      *
-     * @param wmiTimeout The wmiTimeout to set, in milliseconds. To disable timeouts, set timeout as -1 (infinite).
+     * @param coInitThreading The threading model
+     * @return True if COM was initialized and needs to be uninitialized, false otherwise
      */
-    public void setWmiTimeout(int wmiTimeout) {
-        this.wmiTimeout = wmiTimeout;
+    protected boolean initCOM(int coInitThreading) {
+        WinNT.HRESULT hres = Ole32.INSTANCE.CoInitializeEx(null, coInitThreading);
+        switch (hres.intValue()) {
+            // Successful local initialization (S_OK) or was already initialized
+            // (S_FALSE) but still needs uninit
+            case COMUtils.S_OK:
+            case COMUtils.S_FALSE:
+                return true;
+
+            // COM was already initialized with a different threading model
+            case WinError.RPC_E_CHANGED_MODE:
+                return false;
+
+            // Any other results is impossible
+            default:
+                throw new COMException("Failed to initialize COM library.", hres);
+        }
     }
 
 }

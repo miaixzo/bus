@@ -143,193 +143,35 @@ public class SmbFileProvider extends AbstractProvider {
     }
 
     /**
-     * Reads metadata for a file in the default SMB share.
-     *
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing storage metadata.
+     * Releases SMB resources held by this provider.
      */
     @Override
-    public Message<Blob> stat(String fileName) {
-        return stat(Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Reads metadata for a file using the provider's normal SMB path-building rules.
-     *
-     * @param bucket   The logical bucket/path segment.
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> stat(String bucket, String fileName) {
-        return statKey(this.context.getBucket(), getAbsolutePath(bucket, Normal.EMPTY, fileName));
-    }
-
-    /**
-     * Reads metadata for an exact SMB object path inside the connected share.
-     *
-     * @param bucket    The SMB share name.
-     * @param objectKey The exact path inside the SMB share.
-     * @return A {@link Message} containing storage metadata.
-     */
-    @Override
-    public Message<Blob> statKey(String bucket, String objectKey) {
-        try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
+    public void close() {
+        if (this.share != null) {
+            try {
+                this.share.close();
+            } catch (Exception e) {
+                // Ignore close-time failures.
             }
-            if (!share.fileExists(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
-                        .build();
-            }
-
-            FileAllInformation information = share.getFileInformation(objectKey);
-            String name = objectKey;
-            int index = objectKey.lastIndexOf(Symbol.SLASH);
-            if (index >= 0) {
-                name = objectKey.substring(index + 1);
-            }
-
-            Map<String, Object> extend = new HashMap<>();
-            extend.put("creationTime", information.getBasicInformation().getCreationTime().toEpochMillis());
-            extend.put("lastAccessTime", information.getBasicInformation().getLastAccessTime().toEpochMillis());
-            extend.put("lastWriteTime", information.getBasicInformation().getLastWriteTime().toEpochMillis());
-            extend.put("changeTime", information.getBasicInformation().getChangeTime().toEpochMillis());
-            extend.put("fileAttributes", information.getBasicInformation().getFileAttributes());
-            extend.put("allocationSize", information.getStandardInformation().getAllocationSize());
-            extend.put("numberOfLinks", information.getStandardInformation().getNumberOfLinks());
-            extend.put("deletePending", information.getStandardInformation().isDeletePending());
-            extend.put("directory", information.getStandardInformation().isDirectory());
-            extend.put("indexNumber", information.getInternalInformation().getIndexNumber());
-
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(
-                            Blob.builder().bucket(this.context.getBucket()).key(objectKey).name(name).path(objectKey)
-                                    .size(StringKit.toString(information.getStandardInformation().getEndOfFile()))
-                                    .extend(extend).build())
-                    .build();
-        } catch (Exception e) {
-            Errors error = e instanceof IllegalArgumentException ? ErrorCode._113006 : ErrorCode._113010;
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
         }
-    }
-
-    /**
-     * Opens a stream for a file in the default SMB share.
-     *
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String fileName) {
-        return stream(Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Opens a stream for a file using the provider's normal SMB path-building rules.
-     *
-     * @param bucket   The logical bucket/path segment.
-     * @param fileName The file name to read.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> stream(String bucket, String fileName) {
-        return streamKey(this.context.getBucket(), getAbsolutePath(bucket, Normal.EMPTY, fileName));
-    }
-
-    /**
-     * Opens a stream for an exact SMB object path inside the connected share.
-     *
-     * @param bucket    The SMB share name.
-     * @param objectKey The exact path inside the SMB share.
-     * @return A {@link Message} containing a storage resource.
-     */
-    @Override
-    public Message<Blob> streamKey(String bucket, String objectKey) {
-        com.hierynomus.smbj.share.File smbFile = null;
+        if (this.session != null) {
+            try {
+                this.session.close();
+            } catch (Exception e) {
+                // Ignore close-time failures.
+            }
+        }
+        if (this.connection != null) {
+            try {
+                this.connection.close();
+            } catch (Exception e) {
+                // Ignore close-time failures.
+            }
+        }
         try {
-            if (StringKit.isBlank(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
-                        .build();
-            }
-            if (!share.fileExists(objectKey)) {
-                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
-                        .build();
-            }
-
-            smbFile = share.openFile(
-                    objectKey,
-                    EnumSet.of(AccessMask.GENERIC_READ),
-                    null,
-                    SMB2ShareAccess.ALL,
-                    SMB2CreateDisposition.FILE_OPEN,
-                    null);
-
-            FileAllInformation information = smbFile.getFileInformation();
-            String name = objectKey;
-            int index = objectKey.lastIndexOf(Symbol.SLASH);
-            if (index >= 0) {
-                name = objectKey.substring(index + 1);
-            }
-
-            Map<String, Object> extend = new HashMap<>();
-            extend.put("creationTime", information.getBasicInformation().getCreationTime().toEpochMillis());
-            extend.put("lastAccessTime", information.getBasicInformation().getLastAccessTime().toEpochMillis());
-            extend.put("lastWriteTime", information.getBasicInformation().getLastWriteTime().toEpochMillis());
-            extend.put("changeTime", information.getBasicInformation().getChangeTime().toEpochMillis());
-            extend.put("fileAttributes", information.getBasicInformation().getFileAttributes());
-            extend.put("allocationSize", information.getStandardInformation().getAllocationSize());
-            extend.put("numberOfLinks", information.getStandardInformation().getNumberOfLinks());
-            extend.put("deletePending", information.getStandardInformation().isDeletePending());
-            extend.put("directory", information.getStandardInformation().isDirectory());
-            extend.put("indexNumber", information.getInternalInformation().getIndexNumber());
-
-            InputStream inputStream = new SmbFileInputStream(smbFile.getInputStream(), smbFile);
-            smbFile = null;
-            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .data(
-                            Blob.builder().inputStream(inputStream).bucket(this.context.getBucket()).key(objectKey)
-                                    .name(name).path(objectKey)
-                                    .size(StringKit.toString(information.getStandardInformation().getEndOfFile()))
-                                    .extend(extend).build())
-                    .build();
+            this.client.close();
         } catch (Exception e) {
-            Errors error = e instanceof IllegalArgumentException ? ErrorCode._113006 : ErrorCode._113010;
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    objectKey,
-                    error.getKey(),
-                    e.getMessage(),
-                    e);
-            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
-        } finally {
-            if (smbFile != null) {
-                try {
-                    smbFile.close();
-                } catch (Exception e) {
-                    Logger.warn(
-                            false,
-                            "Storage",
-                            "Storage resource close failed; provider={}, resource=smb-file, status=failure, error={}",
-                            this.getClass().getSimpleName(),
-                            e.getMessage());
-                }
-            }
+            // Ignore close-time failures.
         }
     }
 
@@ -534,6 +376,74 @@ public class SmbFileProvider extends AbstractProvider {
     }
 
     /**
+     * Removes a file from the default storage bucket.
+     *
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String fileName) {
+        return remove(Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Removes a file from a specified path in the default storage bucket.
+     *
+     * @param path     The storage path where the file is located.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String path, String fileName) {
+        return remove(Normal.EMPTY, path, fileName);
+    }
+
+    /**
+     * Removes a file from the specified storage bucket and path.
+     *
+     * @param bucket   The name of the storage bucket.
+     * @param path     The storage path where the file is located.
+     * @param fileName The name of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, String path, String fileName) {
+        try {
+            String objectKey = getAbsolutePath(bucket, path, fileName);
+            if (share.fileExists(objectKey)) {
+                share.rm(objectKey);
+            }
+            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .build();
+        } catch (Exception e) {
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    path,
+                    fileName,
+                    e.getMessage(),
+                    e);
+            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
+                    .build();
+        }
+    }
+
+    /**
+     * Removes a file from the specified storage bucket based on its path.
+     *
+     * @param bucket The name of the storage bucket.
+     * @param path   The target path of the file to remove.
+     * @return A {@link Message} containing the result of the operation.
+     */
+    @Override
+    public Message<Void> remove(String bucket, Path path) {
+        return remove(bucket, path.toString(), Normal.EMPTY);
+    }
+
+    /**
      * Renames a file in the default storage bucket.
      *
      * @param oldName The current name of the file.
@@ -617,6 +527,197 @@ public class SmbFileProvider extends AbstractProvider {
                     e);
             return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
                     .build();
+        }
+    }
+
+    /**
+     * Reads metadata for a file in the default SMB share.
+     *
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String fileName) {
+        return stat(Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Reads metadata for a file using the provider's normal SMB path-building rules.
+     *
+     * @param bucket   The logical bucket/path segment.
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> stat(String bucket, String fileName) {
+        return statKey(this.context.getBucket(), getAbsolutePath(bucket, Normal.EMPTY, fileName));
+    }
+
+    /**
+     * Reads metadata for an exact SMB object path inside the connected share.
+     *
+     * @param bucket    The SMB share name.
+     * @param objectKey The exact path inside the SMB share.
+     * @return A {@link Message} containing storage metadata.
+     */
+    @Override
+    public Message<Blob> statKey(String bucket, String objectKey) {
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+            if (!share.fileExists(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
+                        .build();
+            }
+
+            FileAllInformation information = share.getFileInformation(objectKey);
+            String name = objectKey;
+            int index = objectKey.lastIndexOf(Symbol.SLASH);
+            if (index >= 0) {
+                name = objectKey.substring(index + 1);
+            }
+
+            Map<String, Object> extend = new HashMap<>();
+            extend.put("creationTime", information.getBasicInformation().getCreationTime().toEpochMillis());
+            extend.put("lastAccessTime", information.getBasicInformation().getLastAccessTime().toEpochMillis());
+            extend.put("lastWriteTime", information.getBasicInformation().getLastWriteTime().toEpochMillis());
+            extend.put("changeTime", information.getBasicInformation().getChangeTime().toEpochMillis());
+            extend.put("fileAttributes", information.getBasicInformation().getFileAttributes());
+            extend.put("allocationSize", information.getStandardInformation().getAllocationSize());
+            extend.put("numberOfLinks", information.getStandardInformation().getNumberOfLinks());
+            extend.put("deletePending", information.getStandardInformation().isDeletePending());
+            extend.put("directory", information.getStandardInformation().isDirectory());
+            extend.put("indexNumber", information.getInternalInformation().getIndexNumber());
+
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(
+                            Blob.builder().bucket(this.context.getBucket()).key(objectKey).name(name).path(objectKey)
+                                    .size(StringKit.toString(information.getStandardInformation().getEndOfFile()))
+                                    .extend(extend).build())
+                    .build();
+        } catch (Exception e) {
+            Errors error = e instanceof IllegalArgumentException ? ErrorCode._113006 : ErrorCode._113010;
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stat failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+        }
+    }
+
+    /**
+     * Opens a stream for a file in the default SMB share.
+     *
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String fileName) {
+        return stream(Normal.EMPTY, fileName);
+    }
+
+    /**
+     * Opens a stream for a file using the provider's normal SMB path-building rules.
+     *
+     * @param bucket   The logical bucket/path segment.
+     * @param fileName The file name to read.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> stream(String bucket, String fileName) {
+        return streamKey(this.context.getBucket(), getAbsolutePath(bucket, Normal.EMPTY, fileName));
+    }
+
+    /**
+     * Opens a stream for an exact SMB object path inside the connected share.
+     *
+     * @param bucket    The SMB share name.
+     * @param objectKey The exact path inside the SMB share.
+     * @return A {@link Message} containing a storage resource.
+     */
+    @Override
+    public Message<Blob> streamKey(String bucket, String objectKey) {
+        com.hierynomus.smbj.share.File smbFile = null;
+        try {
+            if (StringKit.isBlank(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113006.getKey()).desc(ErrorCode._113006.getValue())
+                        .build();
+            }
+            if (!share.fileExists(objectKey)) {
+                return Message.<Blob>builder().code(ErrorCode._113008.getKey()).desc(ErrorCode._113008.getValue())
+                        .build();
+            }
+
+            smbFile = share.openFile(
+                    objectKey,
+                    EnumSet.of(AccessMask.GENERIC_READ),
+                    null,
+                    SMB2ShareAccess.ALL,
+                    SMB2CreateDisposition.FILE_OPEN,
+                    null);
+
+            FileAllInformation information = smbFile.getFileInformation();
+            String name = objectKey;
+            int index = objectKey.lastIndexOf(Symbol.SLASH);
+            if (index >= 0) {
+                name = objectKey.substring(index + 1);
+            }
+
+            Map<String, Object> extend = new HashMap<>();
+            extend.put("creationTime", information.getBasicInformation().getCreationTime().toEpochMillis());
+            extend.put("lastAccessTime", information.getBasicInformation().getLastAccessTime().toEpochMillis());
+            extend.put("lastWriteTime", information.getBasicInformation().getLastWriteTime().toEpochMillis());
+            extend.put("changeTime", information.getBasicInformation().getChangeTime().toEpochMillis());
+            extend.put("fileAttributes", information.getBasicInformation().getFileAttributes());
+            extend.put("allocationSize", information.getStandardInformation().getAllocationSize());
+            extend.put("numberOfLinks", information.getStandardInformation().getNumberOfLinks());
+            extend.put("deletePending", information.getStandardInformation().isDeletePending());
+            extend.put("directory", information.getStandardInformation().isDirectory());
+            extend.put("indexNumber", information.getInternalInformation().getIndexNumber());
+
+            InputStream inputStream = new SmbFileInputStream(smbFile.getInputStream(), smbFile);
+            smbFile = null;
+            return Message.<Blob>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
+                    .data(
+                            Blob.builder().inputStream(inputStream).bucket(this.context.getBucket()).key(objectKey)
+                                    .name(name).path(objectKey)
+                                    .size(StringKit.toString(information.getStandardInformation().getEndOfFile()))
+                                    .extend(extend).build())
+                    .build();
+        } catch (Exception e) {
+            Errors error = e instanceof IllegalArgumentException ? ErrorCode._113006 : ErrorCode._113010;
+            Logger.error(
+                    false,
+                    "Storage",
+                    "Storage stream failed; provider={}, bucket={}, object={}, code={}, status=failure, error={}",
+                    this.getClass().getSimpleName(),
+                    bucket,
+                    objectKey,
+                    error.getKey(),
+                    e.getMessage(),
+                    e);
+            return Message.<Blob>builder().code(error.getKey()).desc(error.getValue()).build();
+        } finally {
+            if (smbFile != null) {
+                try {
+                    smbFile.close();
+                } catch (Exception e) {
+                    Logger.warn(
+                            false,
+                            "Storage",
+                            "Storage resource close failed; provider={}, resource=smb-file, status=failure, error={}",
+                            this.getClass().getSimpleName(),
+                            e.getMessage());
+                }
+            }
         }
     }
 
@@ -748,198 +849,6 @@ public class SmbFileProvider extends AbstractProvider {
     }
 
     /**
-     * Removes a file from the default storage bucket.
-     *
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String fileName) {
-        return remove(Normal.EMPTY, fileName);
-    }
-
-    /**
-     * Removes a file from a specified path in the default storage bucket.
-     *
-     * @param path     The storage path where the file is located.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String path, String fileName) {
-        return remove(Normal.EMPTY, path, fileName);
-    }
-
-    /**
-     * Removes a file from the specified storage bucket and path.
-     *
-     * @param bucket   The name of the storage bucket.
-     * @param path     The storage path where the file is located.
-     * @param fileName The name of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, String path, String fileName) {
-        try {
-            String objectKey = getAbsolutePath(bucket, path, fileName);
-            if (share.fileExists(objectKey)) {
-                share.rm(objectKey);
-            }
-            return Message.<Void>builder().code(ErrorCode._SUCCESS.getKey()).desc(ErrorCode._SUCCESS.getValue())
-                    .build();
-        } catch (Exception e) {
-            Logger.error(
-                    false,
-                    "Storage",
-                    "Storage remove failed; provider={}, bucket={}, path={}, object={}, status=failure, error={}",
-                    this.getClass().getSimpleName(),
-                    bucket,
-                    path,
-                    fileName,
-                    e.getMessage(),
-                    e);
-            return Message.<Void>builder().code(ErrorCode._FAILURE.getKey()).desc(ErrorCode._FAILURE.getValue())
-                    .build();
-        }
-    }
-
-    /**
-     * Removes a file from the specified storage bucket based on its path.
-     *
-     * @param bucket The name of the storage bucket.
-     * @param path   The target path of the file to remove.
-     * @return A {@link Message} containing the result of the operation.
-     */
-    @Override
-    public Message<Void> remove(String bucket, Path path) {
-        return remove(bucket, path.toString(), Normal.EMPTY);
-    }
-
-    /**
-     * Releases SMB resources held by this provider.
-     */
-    @Override
-    public void close() {
-        if (this.share != null) {
-            try {
-                this.share.close();
-            } catch (Exception e) {
-                // Ignore close-time failures.
-            }
-        }
-        if (this.session != null) {
-            try {
-                this.session.close();
-            } catch (Exception e) {
-                // Ignore close-time failures.
-            }
-        }
-        if (this.connection != null) {
-            try {
-                this.connection.close();
-            } catch (Exception e) {
-                // Ignore close-time failures.
-            }
-        }
-        try {
-            this.client.close();
-        } catch (Exception e) {
-            // Ignore close-time failures.
-        }
-    }
-
-    /**
-     * Parses the server address from the given endpoint string, ensuring no port information is included.
-     *
-     * @param endpoint The SMB server address, e.g., {@code smb://hostname:port/share} or {@code hostname/share}.
-     * @return The server address.
-     */
-    private String parseServerFromEndpoint(String endpoint) {
-        if (StringKit.isBlank(endpoint)) {
-            return Normal.EMPTY;
-        }
-        // Remove protocol header (e.g., smb://, cifs://)
-        String server = endpoint.replaceFirst("^(smb|cifs)://", Normal.EMPTY);
-        // Remove share name and path
-        int slashIndex = server.indexOf(Symbol.C_SLASH);
-        if (slashIndex != -1) {
-            server = server.substring(0, slashIndex);
-        }
-        // Remove port information
-        int colonIndex = server.indexOf(Symbol.C_COLON);
-        if (colonIndex != -1) {
-            server = server.substring(0, colonIndex);
-        }
-        return server;
-    }
-
-    /**
-     * Parses the port from the given endpoint string.
-     *
-     * @param endpoint The SMB server address, e.g., {@code smb://hostname:port/share} or {@code hostname/share}.
-     * @return The port number, defaulting to 445 if not specified or invalid.
-     */
-    private int parsePortFromEndpoint(String endpoint) {
-        if (StringKit.isBlank(endpoint)) {
-            return 445; // Default SMB port
-        }
-        try {
-            // Remove protocol header (e.g., smb://, cifs://)
-            String server = endpoint.replaceFirst("^(smb|cifs)://", Normal.EMPTY);
-            // Extract the port part
-            int colonIndex = server.indexOf(Symbol.C_COLON);
-            int slashIndex = server.indexOf(Symbol.C_SLASH);
-
-            if (colonIndex != -1) {
-                String portStr = server.substring(colonIndex + 1, slashIndex != -1 ? slashIndex : server.length());
-                return Integer.parseInt(portStr);
-            }
-        } catch (NumberFormatException e) {
-            Logger.warn(
-                    false,
-                    "Storage",
-                    "Storage endpoint port invalid; provider={}, defaultPort=445, endpointProvided={}, status=fallback",
-                    this.getClass().getSimpleName(),
-                    StringKit.isNotBlank(endpoint));
-        }
-        return 445; // Default SMB port
-    }
-
-    /**
-     * Parses the domain from the given endpoint string.
-     *
-     * @param endpoint The SMB server address, e.g., {@code smb://domain;hostname/share} or {@code hostname/share}.
-     * @return The domain, or an empty string if not specified.
-     */
-    private String parseDomainFromEndpoint(String endpoint) {
-        if (StringKit.isBlank(endpoint)) {
-            return Normal.EMPTY;
-        }
-        // Remove protocol header (e.g., smb://, cifs://)
-        String server = endpoint.replaceFirst("^(smb|cifs)://", Normal.EMPTY);
-        // Check if domain is present
-        int semicolonIndex = server.indexOf(Symbol.C_SEMICOLON);
-        if (semicolonIndex != -1) {
-            return server.substring(0, semicolonIndex);
-        }
-        return Normal.EMPTY;
-    }
-
-    /**
-     * Constructs the absolute path for a file on the SMB share.
-     *
-     * @param bucket   The name of the storage bucket (share), can be empty.
-     * @param path     The path within the share, can be empty.
-     * @param fileName The name of the file.
-     * @return The normalized absolute path for the file.
-     */
-    private String getAbsolutePath(String bucket, String path, String fileName) {
-        String prefix = StringKit.isBlank(bucket) ? Builder.buildNormalizedPrefix(context.getPrefix())
-                : Builder.buildNormalizedPrefix(context.getPrefix() + bucket);
-        return Builder.buildObjectKey(prefix, path, fileName);
-    }
-
-    /**
      * Ensures that the specified directory path exists on the SMB share, creating it if necessary.
      *
      * @param dirPath The directory path to ensure existence.
@@ -975,6 +884,97 @@ public class SmbFileProvider extends AbstractProvider {
     }
 
     /**
+     * Constructs the absolute path for a file on the SMB share.
+     *
+     * @param bucket   The name of the storage bucket (share), can be empty.
+     * @param path     The path within the share, can be empty.
+     * @param fileName The name of the file.
+     * @return The normalized absolute path for the file.
+     */
+    private String getAbsolutePath(String bucket, String path, String fileName) {
+        String prefix = StringKit.isBlank(bucket) ? Builder.buildNormalizedPrefix(context.getPrefix())
+                : Builder.buildNormalizedPrefix(context.getPrefix() + bucket);
+        return Builder.buildObjectKey(prefix, path, fileName);
+    }
+
+    /**
+     * Parses the domain from the given endpoint string.
+     *
+     * @param endpoint The SMB server address, e.g., {@code smb://domain;hostname/share} or {@code hostname/share}.
+     * @return The domain, or an empty string if not specified.
+     */
+    private String parseDomainFromEndpoint(String endpoint) {
+        if (StringKit.isBlank(endpoint)) {
+            return Normal.EMPTY;
+        }
+        // Remove protocol header (e.g., smb://, cifs://)
+        String server = endpoint.replaceFirst("^(smb|cifs)://", Normal.EMPTY);
+        // Check if domain is present
+        int semicolonIndex = server.indexOf(Symbol.C_SEMICOLON);
+        if (semicolonIndex != -1) {
+            return server.substring(0, semicolonIndex);
+        }
+        return Normal.EMPTY;
+    }
+
+    /**
+     * Parses the port from the given endpoint string.
+     *
+     * @param endpoint The SMB server address, e.g., {@code smb://hostname:port/share} or {@code hostname/share}.
+     * @return The port number, defaulting to 445 if not specified or invalid.
+     */
+    private int parsePortFromEndpoint(String endpoint) {
+        if (StringKit.isBlank(endpoint)) {
+            return 445; // Default SMB port
+        }
+        try {
+            // Remove protocol header (e.g., smb://, cifs://)
+            String server = endpoint.replaceFirst("^(smb|cifs)://", Normal.EMPTY);
+            // Extract the port part
+            int colonIndex = server.indexOf(Symbol.C_COLON);
+            int slashIndex = server.indexOf(Symbol.C_SLASH);
+
+            if (colonIndex != -1) {
+                String portStr = server.substring(colonIndex + 1, slashIndex != -1 ? slashIndex : server.length());
+                return Integer.parseInt(portStr);
+            }
+        } catch (NumberFormatException e) {
+            Logger.warn(
+                    false,
+                    "Storage",
+                    "Storage endpoint port invalid; provider={}, defaultPort=445, endpointProvided={}, status=fallback",
+                    this.getClass().getSimpleName(),
+                    StringKit.isNotBlank(endpoint));
+        }
+        return 445; // Default SMB port
+    }
+
+    /**
+     * Parses the server address from the given endpoint string, ensuring no port information is included.
+     *
+     * @param endpoint The SMB server address, e.g., {@code smb://hostname:port/share} or {@code hostname/share}.
+     * @return The server address.
+     */
+    private String parseServerFromEndpoint(String endpoint) {
+        if (StringKit.isBlank(endpoint)) {
+            return Normal.EMPTY;
+        }
+        // Remove protocol header (e.g., smb://, cifs://)
+        String server = endpoint.replaceFirst("^(smb|cifs)://", Normal.EMPTY);
+        // Remove share name and path
+        int slashIndex = server.indexOf(Symbol.C_SLASH);
+        if (slashIndex != -1) {
+            server = server.substring(0, slashIndex);
+        }
+        // Remove port information
+        int colonIndex = server.indexOf(Symbol.C_COLON);
+        if (colonIndex != -1) {
+            server = server.substring(0, colonIndex);
+        }
+        return server;
+    }
+
+    /**
      * Closes the SMB file handle together with the returned stream.
      */
     private static class SmbFileInputStream extends FilterInputStream {
@@ -995,6 +995,11 @@ public class SmbFileProvider extends AbstractProvider {
             this.file = file;
         }
 
+        /**
+         * Closes this {@code SmbFileInputStream} and releases any resources it holds.
+         *
+         * @throws IOException if an I/O error occurs
+         */
         @Override
         public void close() throws IOException {
             IOException failure = null;

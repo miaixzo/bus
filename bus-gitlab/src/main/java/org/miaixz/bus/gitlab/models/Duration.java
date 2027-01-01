@@ -91,6 +91,18 @@ public class Duration implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @JsonValue
+    @Override
+    public String toString() {
+        return (durationString);
+    }
+
+    /**
      * Returns the value.
      *
      * @param value the value value
@@ -100,6 +112,79 @@ public class Duration implements Serializable {
     @JsonCreator
     public static Duration forValue(String value) {
         return new Duration(value);
+    }
+
+    /**
+     * Get the number of seconds this duration represents.
+     *
+     * @return the number of seconds this duration represents
+     */
+    public int getSeconds() {
+        return (seconds);
+    }
+
+    /**
+     * Parses a human readable duration string and calculates the number of seconds it represents.
+     *
+     * @param durationString the human readable duration
+     * @return the total number of seconds in the duration
+     */
+    public static int parse(String durationString) {
+
+        durationString = StringKit.toLowerCase(durationString);
+        Matcher matcher = durationPattern.matcher(durationString);
+
+        int currentUnitIndex = -1;
+        int seconds = 0;
+        Boolean validDuration = null;
+
+        while (matcher.find() && validDuration != Boolean.FALSE) {
+
+            validDuration = true;
+
+            int numGroups = matcher.groupCount();
+            if (numGroups == 3) {
+
+                String unit = matcher.group(3);
+                int nextUnitIndex = getUnitIndex(unit);
+                if (nextUnitIndex > currentUnitIndex) {
+
+                    currentUnitIndex = nextUnitIndex;
+                    try {
+                        seconds += Long.parseLong(matcher.group(2)) * TIME_UNIT_MULTIPLIERS[nextUnitIndex];
+                    } catch (NumberFormatException nfe) {
+                        Logger.debug(
+                                false,
+                                "GitLab",
+                                "GitLab duration segment parsing failed: unit={}, valueLength={}, exception={}",
+                                unit,
+                                matcher.group(2) == null ? -1 : matcher.group(2).length(),
+                                nfe.getClass().getSimpleName());
+                        validDuration = false;
+                    }
+                } else {
+                    validDuration = false;
+                }
+
+            } else {
+                validDuration = false;
+            }
+        }
+
+        if (validDuration != Boolean.TRUE) {
+            throw new IllegalArgumentException(String.format("'%s' is not a valid duration", durationString));
+        }
+
+        return (seconds);
+    }
+
+    /**
+     * Set the number of seconds this duration represents.
+     *
+     * @param seconds the number of seconds this duration represents
+     */
+    public void setSeconds(int seconds) {
+        this.seconds = seconds;
     }
 
     /**
@@ -191,61 +276,6 @@ public class Duration implements Serializable {
     }
 
     /**
-     * Parses a human readable duration string and calculates the number of seconds it represents.
-     *
-     * @param durationString the human readable duration
-     * @return the total number of seconds in the duration
-     */
-    public static int parse(String durationString) {
-
-        durationString = StringKit.toLowerCase(durationString);
-        Matcher matcher = durationPattern.matcher(durationString);
-
-        int currentUnitIndex = -1;
-        int seconds = 0;
-        Boolean validDuration = null;
-
-        while (matcher.find() && validDuration != Boolean.FALSE) {
-
-            validDuration = true;
-
-            int numGroups = matcher.groupCount();
-            if (numGroups == 3) {
-
-                String unit = matcher.group(3);
-                int nextUnitIndex = getUnitIndex(unit);
-                if (nextUnitIndex > currentUnitIndex) {
-
-                    currentUnitIndex = nextUnitIndex;
-                    try {
-                        seconds += Long.parseLong(matcher.group(2)) * TIME_UNIT_MULTIPLIERS[nextUnitIndex];
-                    } catch (NumberFormatException nfe) {
-                        Logger.debug(
-                                false,
-                                "GitLab",
-                                "GitLab duration segment parsing failed: unit={}, valueLength={}, exception={}",
-                                unit,
-                                matcher.group(2) == null ? -1 : matcher.group(2).length(),
-                                nfe.getClass().getSimpleName());
-                        validDuration = false;
-                    }
-                } else {
-                    validDuration = false;
-                }
-
-            } else {
-                validDuration = false;
-            }
-        }
-
-        if (validDuration != Boolean.TRUE) {
-            throw new IllegalArgumentException(String.format("'%s' is not a valid duration", durationString));
-        }
-
-        return (seconds);
-    }
-
-    /**
      * Locates a duration unit in the supported-unit table.
      *
      * @param unit duration unit text
@@ -259,36 +289,6 @@ public class Duration implements Serializable {
         }
 
         return (-1);
-    }
-
-    /**
-     * Get the number of seconds this duration represents.
-     *
-     * @return the number of seconds this duration represents
-     */
-    public int getSeconds() {
-        return (seconds);
-    }
-
-    /**
-     * Set the number of seconds this duration represents.
-     *
-     * @param seconds the number of seconds this duration represents
-     */
-    public void setSeconds(int seconds) {
-        this.seconds = seconds;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @JsonValue
-    @Override
-    public String toString() {
-        return (durationString);
     }
 
 }

@@ -23,7 +23,7 @@ import org.miaixz.bus.image.Builder;
 import org.miaixz.bus.image.UID;
 
 /**
- * Represents the RoleSelection type.
+ * SCU/SCP role-selection negotiation item for a specific SOP Class.
  *
  * @author Kimi Liu
  */
@@ -70,21 +70,21 @@ public class RoleSelection {
     }
 
     /**
-     * Determines whether scu.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isSCU() {
-        return scu;
-    }
-
-    /**
      * Determines whether scp.
      *
      * @return true if the condition is met; otherwise false.
      */
     public boolean isSCP() {
         return scp;
+    }
+
+    /**
+     * Determines whether scu.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean isSCU() {
+        return scu;
     }
 
     /**

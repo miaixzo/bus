@@ -118,6 +118,77 @@ public record IdTokenClaims(String issuer, String subject, List<String> audience
     }
 
     /**
+     * Returns a diagnostic summary without nonce, hashes, or extension claim values.
+     *
+     * @return redacted ID Token claim summary
+     */
+    @Override
+    public String toString() {
+        return "IdTokenClaims[issuer=" + issuer + ", subject=" + subject + ", audience=" + audience + ", expiration="
+                + expiration + ", issuedAt=" + issuedAt + ", authenticatedAt=" + authenticatedAt
+                + ", nonce=[REDACTED], authenticationContextClass=" + authenticationContextClass
+                + ", authenticationMethods=" + authenticationMethods + ", authorizedParty=" + authorizedParty
+                + ", accessTokenHash=[REDACTED], codeHash=[REDACTED], stateHash=[REDACTED]"
+                + ", sessionId=[REDACTED], extensions=[REDACTED]]";
+    }
+
+    /**
+     * Normalizes and validates an optional OIDC hash claim.
+     *
+     * @param value optional source container
+     * @param label safe diagnostic label
+     * @return normalized Bus optional
+     */
+    private static Optional<String> optionalHash(final Optional<String> value, final String label) {
+        final Optional<String> normalized = optionalText(value, label);
+        final String present = normalized.getOrNull();
+        if (present != null) {
+            for (int index = 0; index < present.length(); index++) {
+                final char character = present.charAt(index);
+                if (!((character >= Symbol.C_UPPER_A && character <= Symbol.C_UPPER_Z)
+                        || (character >= Symbol.C_LOWER_A && character <= Symbol.C_LOWER_Z)
+                        || (character >= Symbol.C_ZERO && character <= Symbol.C_NINE) || character == Symbol.C_MINUS
+                        || character == Symbol.C_UNDERLINE)) {
+                    throw new ValidateException(label + " must use unpadded base64url encoding");
+                }
+            }
+        }
+        return normalized;
+    }
+
+    /**
+     * Normalizes an optional JWT StringOrURI value.
+     *
+     * @param value optional source container
+     * @param label safe diagnostic label
+     * @return normalized Bus optional
+     */
+    private static Optional<String> optionalStringOrUri(final Optional<String> value, final String label) {
+        final Optional<String> normalized = optionalText(value, label);
+        final String present = normalized.getOrNull();
+        if (present != null) {
+            stringOrUri(present, label);
+        }
+        return normalized;
+    }
+
+    /**
+     * Normalizes an optional non-blank OIDC string.
+     *
+     * @param value optional source container
+     * @param label safe diagnostic label
+     * @return normalized Bus optional
+     */
+    private static Optional<String> optionalText(final Optional<String> value, final String label) {
+        Assert.notNull(value, label + " container must not be null");
+        final String present = value.getOrNull();
+        if (present != null) {
+            Assert.notBlank(present, label + " must not be blank");
+        }
+        return Optional.ofNullable(present);
+    }
+
+    /**
      * Identifies ID Token claims represented by explicit model components.
      *
      * @param name exact claim name
@@ -131,25 +202,21 @@ public record IdTokenClaims(String issuer, String subject, List<String> audience
     }
 
     /**
-     * Validates the OpenID Provider issuer URL.
+     * Validates a JWT StringOrURI value.
      *
-     * @param value issuer wire value
-     * @return unchanged issuer
-     * @throws ValidateException if the value is not an HTTPS URL without userinfo, query, or fragment
+     * @param value candidate string
+     * @param label safe diagnostic label
+     * @return unchanged value
+     * @throws ValidateException if a value containing a colon is not a valid URI
      */
-    private static String validateIssuer(final String value) {
-        Assert.notBlank(value, "OpenID Connect ID Token issuer must not be blank");
-        final Url url;
-        try {
-            url = Url.parse(value);
-        } catch (RuntimeException cause) {
-            throw new ValidateException("OpenID Connect ID Token issuer must be a valid URL", cause);
-        }
-        if (!Protocol.HTTPS.name.equals(url.scheme()) || url.host().isEmpty() || !url.username().isEmpty()
-                || !url.password().isEmpty() || !url.query().isEmpty() || url.fragment() != null
-                || !value.equals(value.trim())) {
-            throw new ValidateException(
-                    "OpenID Connect ID Token issuer must be an HTTPS URL without userinfo, query, or fragment");
+    private static String stringOrUri(final String value, final String label) {
+        Assert.notBlank(value, label + " must not be blank");
+        if (value.indexOf(Symbol.C_COLON) >= 0) {
+            try {
+                new URI(value);
+            } catch (URISyntaxException cause) {
+                throw new ValidateException(label + " must satisfy JWT StringOrURI syntax", cause);
+            }
         }
         return value;
     }
@@ -187,94 +254,27 @@ public record IdTokenClaims(String issuer, String subject, List<String> audience
     }
 
     /**
-     * Normalizes an optional non-blank OIDC string.
+     * Validates the OpenID Provider issuer URL.
      *
-     * @param value optional source container
-     * @param label safe diagnostic label
-     * @return normalized Bus optional
+     * @param value issuer wire value
+     * @return unchanged issuer
+     * @throws ValidateException if the value is not an HTTPS URL without userinfo, query, or fragment
      */
-    private static Optional<String> optionalText(final Optional<String> value, final String label) {
-        Assert.notNull(value, label + " container must not be null");
-        final String present = value.getOrNull();
-        if (present != null) {
-            Assert.notBlank(present, label + " must not be blank");
+    private static String validateIssuer(final String value) {
+        Assert.notBlank(value, "OpenID Connect ID Token issuer must not be blank");
+        final Url url;
+        try {
+            url = Url.parse(value);
+        } catch (RuntimeException cause) {
+            throw new ValidateException("OpenID Connect ID Token issuer must be a valid URL", cause);
         }
-        return Optional.ofNullable(present);
-    }
-
-    /**
-     * Normalizes an optional JWT StringOrURI value.
-     *
-     * @param value optional source container
-     * @param label safe diagnostic label
-     * @return normalized Bus optional
-     */
-    private static Optional<String> optionalStringOrUri(final Optional<String> value, final String label) {
-        final Optional<String> normalized = optionalText(value, label);
-        final String present = normalized.getOrNull();
-        if (present != null) {
-            stringOrUri(present, label);
-        }
-        return normalized;
-    }
-
-    /**
-     * Normalizes and validates an optional OIDC hash claim.
-     *
-     * @param value optional source container
-     * @param label safe diagnostic label
-     * @return normalized Bus optional
-     */
-    private static Optional<String> optionalHash(final Optional<String> value, final String label) {
-        final Optional<String> normalized = optionalText(value, label);
-        final String present = normalized.getOrNull();
-        if (present != null) {
-            for (int index = 0; index < present.length(); index++) {
-                final char character = present.charAt(index);
-                if (!((character >= Symbol.C_UPPER_A && character <= Symbol.C_UPPER_Z)
-                        || (character >= Symbol.C_LOWER_A && character <= Symbol.C_LOWER_Z)
-                        || (character >= Symbol.C_ZERO && character <= Symbol.C_NINE) || character == Symbol.C_MINUS
-                        || character == Symbol.C_UNDERLINE)) {
-                    throw new ValidateException(label + " must use unpadded base64url encoding");
-                }
-            }
-        }
-        return normalized;
-    }
-
-    /**
-     * Validates a JWT StringOrURI value.
-     *
-     * @param value candidate string
-     * @param label safe diagnostic label
-     * @return unchanged value
-     * @throws ValidateException if a value containing a colon is not a valid URI
-     */
-    private static String stringOrUri(final String value, final String label) {
-        Assert.notBlank(value, label + " must not be blank");
-        if (value.indexOf(Symbol.C_COLON) >= 0) {
-            try {
-                new URI(value);
-            } catch (URISyntaxException cause) {
-                throw new ValidateException(label + " must satisfy JWT StringOrURI syntax", cause);
-            }
+        if (!Protocol.HTTPS.name.equals(url.scheme()) || url.host().isEmpty() || !url.username().isEmpty()
+                || !url.password().isEmpty() || !url.query().isEmpty() || url.fragment() != null
+                || !value.equals(value.trim())) {
+            throw new ValidateException(
+                    "OpenID Connect ID Token issuer must be an HTTPS URL without userinfo, query, or fragment");
         }
         return value;
-    }
-
-    /**
-     * Returns a diagnostic summary without nonce, hashes, or extension claim values.
-     *
-     * @return redacted ID Token claim summary
-     */
-    @Override
-    public String toString() {
-        return "IdTokenClaims[issuer=" + issuer + ", subject=" + subject + ", audience=" + audience + ", expiration="
-                + expiration + ", issuedAt=" + issuedAt + ", authenticatedAt=" + authenticatedAt
-                + ", nonce=[REDACTED], authenticationContextClass=" + authenticationContextClass
-                + ", authenticationMethods=" + authenticationMethods + ", authorizedParty=" + authorizedParty
-                + ", accessTokenHash=[REDACTED], codeHash=[REDACTED], stateHash=[REDACTED]"
-                + ", sessionId=[REDACTED], extensions=[REDACTED]]";
     }
 
 }

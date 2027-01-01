@@ -75,81 +75,6 @@ final class SnapshotCompiler {
     }
 
     /**
-     * Retains an explicitly safe validation description while hiding operational exception details.
-     *
-     * @param cause Source compilation failure
-     * @return non-sensitive structured fault description
-     */
-    private static String compilationDescription(final RuntimeException cause) {
-        if (cause instanceof ValidateException && StringKit.isNotBlank(cause.getMessage())) {
-            return "Enabled Source worker could not be compiled: " + cause.getMessage();
-        }
-        return "Enabled Source worker could not be compiled";
-    }
-
-    /**
-     * Indexes enabled complete Library resources in stable snapshot order.
-     *
-     * @param snapshot  validated complete snapshot
-     * @param libraries mutable local Library index
-     */
-    private static void compileLibraries(final Roster.Snapshot snapshot, final Map<String, Library> libraries) {
-        for (Blueprint.Entry entry : snapshot.entries()) {
-            if (entry.kind() == Blueprint.Kind.LIBRARY && entry.enabled()) {
-                final Library library = (Library) entry.resource();
-                libraries.put(library.getId(), library);
-            }
-        }
-    }
-
-    /**
-     * Indexes enabled protocol-neutral Provider resources after resolving their required Library.
-     *
-     * @param snapshot        validated complete snapshot
-     * @param libraries       resolved enabled Library index
-     * @param providerEntries mutable enabled Provider Blueprint index
-     */
-    private static void indexProviders(
-            final Roster.Snapshot snapshot,
-            final Map<String, Library> libraries,
-            final Map<String, Blueprint.ProviderEntry> providerEntries) {
-        for (Blueprint.Entry candidate : snapshot.entries()) {
-            if (candidate.kind() != Blueprint.Kind.PROVIDER || !candidate.enabled()) {
-                continue;
-            }
-            final Blueprint.ProviderEntry entry = (Blueprint.ProviderEntry) candidate;
-            final Provider provider = entry.resource();
-            final Library library = libraries.get(provider.getLibrary_id());
-            if (library == null) {
-                throw new CompilationFailure(Blueprint.Kind.PROVIDER, provider.getId(), "library_id",
-                        "Enabled Provider could not resolve its Library");
-            }
-            providerEntries.put(provider.getId(), entry);
-        }
-    }
-
-    /**
-     * Best-effort closes workers already created before compilation failed.
-     *
-     * @param workers partially compiled worker index
-     */
-    private static void close(final Map<Roster.Reference, SourceWorker> workers) {
-        for (SourceWorker worker : workers.values()) {
-            try {
-                worker.close();
-            } catch (RuntimeException cause) {
-                Logger.warn(
-                        false,
-                        "Auth",
-                        cause,
-                        "Partially compiled Source worker close failed: worker={}, exception={}",
-                        worker.getClass().getName(),
-                        cause.getClass().getSimpleName());
-            }
-        }
-    }
-
-    /**
      * Compiles every enabled entry in a previously validated snapshot.
      *
      * @param snapshot complete snapshot that has passed {@code SnapshotValidator}
@@ -194,6 +119,82 @@ final class SnapshotCompiler {
                     failure.getClass().getSimpleName());
             close(workers);
             throw failure;
+        }
+    }
+
+    /**
+     * Best-effort closes workers already created before compilation failed.
+     *
+     * @param workers partially compiled worker index
+     */
+    private static void close(final Map<Roster.Reference, SourceWorker> workers) {
+        for (SourceWorker worker : workers.values()) {
+            try {
+                worker.close();
+            } catch (RuntimeException cause) {
+                Logger.warn(
+                        false,
+                        "Auth",
+                        cause,
+                        "Partially compiled Source worker close failed: worker={}, exception={}",
+                        worker.getClass().getName(),
+                        cause.getClass().getSimpleName());
+            }
+        }
+    }
+
+    /**
+     * Retains an explicitly safe validation description while hiding operational exception details.
+     *
+     * @param cause Source compilation failure
+     * @return non-sensitive structured fault description
+     */
+    private static String compilationDescription(final RuntimeException cause) {
+        if (cause instanceof ValidateException && StringKit.isNotBlank(cause.getMessage())) {
+            return "Enabled Source worker could not be compiled: " + cause.getMessage();
+        }
+        return "Enabled Source worker could not be compiled";
+    }
+
+    /**
+     * Captures a wildcard driver and compiles from one exact preparation and its matching scoped services.
+     *
+     * @param <O>      concrete Source options type
+     * @param driver   exact typed Source driver
+     * @param entry    Source Blueprint entry
+     * @param provider resolved Provider
+     * @param library  resolved Library
+     * @param epoch    complete snapshot revision used as the Source security-state epoch
+     * @return compiled Source worker
+     */
+    private <O extends Options<?>> SourceWorker compile(
+            final SourceDriver<O> driver,
+            final Blueprint.SourceEntry entry,
+            final Provider provider,
+            final Library library,
+            final long epoch) {
+        final SourceDriver.Prepared<O> prepared = driver.prepare(entry, provider, library);
+        return Assert
+                .notNull(
+                        driver.compile(
+                                prepared,
+                                runtimeServices
+                                        .scope(prepared.entry(), prepared.slots(), prepared.dependencies(), epoch)),
+                        "Source driver result must not be null");
+    }
+
+    /**
+     * Indexes enabled complete Library resources in stable snapshot order.
+     *
+     * @param snapshot  validated complete snapshot
+     * @param libraries mutable local Library index
+     */
+    private static void compileLibraries(final Roster.Snapshot snapshot, final Map<String, Library> libraries) {
+        for (Blueprint.Entry entry : snapshot.entries()) {
+            if (entry.kind() == Blueprint.Kind.LIBRARY && entry.enabled()) {
+                final Library library = (Library) entry.resource();
+                libraries.put(library.getId(), library);
+            }
         }
     }
 
@@ -254,36 +255,33 @@ final class SnapshotCompiler {
     }
 
     /**
-     * Captures a wildcard driver and compiles from one exact preparation and its matching scoped services.
+     * Indexes enabled protocol-neutral Provider resources after resolving their required Library.
      *
-     * @param <O>      concrete Source options type
-     * @param driver   exact typed Source driver
-     * @param entry    Source Blueprint entry
-     * @param provider resolved Provider
-     * @param library  resolved Library
-     * @param epoch    complete snapshot revision used as the Source security-state epoch
-     * @return compiled Source worker
+     * @param snapshot        validated complete snapshot
+     * @param libraries       resolved enabled Library index
+     * @param providerEntries mutable enabled Provider Blueprint index
      */
-    private <O extends Options<?>> SourceWorker compile(
-            final SourceDriver<O> driver,
-            final Blueprint.SourceEntry entry,
-            final Provider provider,
-            final Library library,
-            final long epoch) {
-        final SourceDriver.Prepared<O> prepared = driver.prepare(entry, provider, library);
-        return Assert
-                .notNull(
-                        driver.compile(
-                                prepared,
-                                runtimeServices
-                                        .scope(prepared.entry(), prepared.slots(), prepared.dependencies(), epoch)),
-                        "Source driver result must not be null");
+    private static void indexProviders(
+            final Roster.Snapshot snapshot,
+            final Map<String, Library> libraries,
+            final Map<String, Blueprint.ProviderEntry> providerEntries) {
+        for (Blueprint.Entry candidate : snapshot.entries()) {
+            if (candidate.kind() != Blueprint.Kind.PROVIDER || !candidate.enabled()) {
+                continue;
+            }
+            final Blueprint.ProviderEntry entry = (Blueprint.ProviderEntry) candidate;
+            final Provider provider = entry.resource();
+            final Library library = libraries.get(provider.getLibrary_id());
+            if (library == null) {
+                throw new CompilationFailure(Blueprint.Kind.PROVIDER, provider.getId(), "library_id",
+                        "Enabled Provider could not resolve its Library");
+            }
+            providerEntries.put(provider.getId(), entry);
+        }
     }
 
     /**
      * Carries safe entry coordinates from local compilation to the reload report boundary.
-     *
-     * @author Kimi Liu
      */
     static final class CompilationFailure extends RuntimeException {
 

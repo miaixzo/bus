@@ -112,6 +112,7 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
      * 64MiB.
      */
     private static final int DEF_ALLOCATE_LIMIT = 0x4000000;
+
     /**
      * The default preamble length value.
      */
@@ -349,18 +350,243 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Parses the un sequence.
+     * Executes the close operation.
      *
-     * @param buf   the buf.
-     * @param attrs the attrs.
-     * @param sqtag the sqtag.
      * @throws IOException if the operation cannot be completed.
      */
-    public static void parseUNSequence(byte[] buf, Attributes attrs, int sqtag) throws IOException {
-        ImageInputStream dis = new ImageInputStream(new ByteArrayInputStream(buf),
-                attrs.bigEndian() ? UID.ExplicitVRBigEndian.uid : UID.ExplicitVRLittleEndian.uid);
-        dis.encodedVR = 0x554e;
-        dis.readSequence(buf.length, attrs, sqtag);
+    @Override
+    public void close() throws IOException {
+        IoKit.close(blkOut);
+        if (inflater != null) {
+            inflater.end();
+        }
+        super.close();
+    }
+
+    /**
+     * Creates the bulk data.
+     *
+     * @param dis the dis.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public BulkData createBulkData(ImageInputStream dis) throws IOException {
+        BulkData bulkData;
+        if (uri != null && !(super.in instanceof InflaterInputStream)) {
+            bulkData = new BulkData(uri, pos, length, bigEndian);
+            skipFully(length);
+        } else {
+            if (blkOut == null) {
+                File blkfile = File.createTempFile(blkFilePrefix, blkFileSuffix, blkDirectory);
+                if (blkFiles == null)
+                    blkFiles = new ArrayList<>();
+                blkFiles.add(blkfile);
+                blkURI = blkfile.toURI().toString();
+                blkOut = new FileOutputStream(blkfile);
+                blkOutPos = 0L;
+            }
+            try {
+                IoKit.copy(this, blkOut, length);
+            } finally {
+                if (!catBlkFiles) {
+                    IoKit.close(blkOut);
+                    blkOut = null;
+                }
+            }
+            bulkData = new BulkData(blkURI, blkOutPos, length, bigEndian);
+            blkOutPos += length;
+        }
+        return bulkData;
+    }
+
+    /**
+     * Executes the end dataset operation.
+     *
+     * @param dis the dis.
+     */
+    @Override
+    public void endDataset(ImageInputStream dis) {
+    }
+
+    /**
+     * Executes the mark operation.
+     *
+     * @param readlimit the readlimit.
+     */
+    @Override
+    public synchronized void mark(int readlimit) {
+        super.mark(readlimit);
+        markPos = pos;
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int read() throws IOException {
+        int read = super.read();
+        if (read >= 0)
+            pos++;
+        return read;
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @param b   the b.
+     * @param off the off.
+     * @param len the len.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int read(byte[] b, int off, int len) throws IOException {
+        int read = super.read(b, off, len);
+        if (read > 0)
+            pos += read;
+        return read;
+    }
+
+    /**
+     * Executes the read operation.
+     *
+     * @param b the b.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public int read(byte[] b) throws IOException {
+        return read(b, 0, b.length);
+    }
+
+    /**
+     * Reads the value.
+     *
+     * @param dis   the dis.
+     * @param attrs the attrs.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void readValue(ImageInputStream dis, Attributes attrs) throws IOException {
+        checkIsThis(dis);
+        if (excludeBulkData) {
+            if (length == UNDEFINED_LENGTH) {
+                skipSequence();
+            } else {
+                skipFully(length);
+            }
+        } else if (length == 0) {
+            attrs.setNull(tag, vr);
+        } else if (vr == VR.SQ) {
+            readSequence(length, attrs, tag);
+        } else if (length == UNDEFINED_LENGTH) {
+            readFragments(attrs, tag, vr);
+        } else if (length == BulkData.MAGIC_LEN && super.in instanceof ObjectInputStream) {
+            attrs.setValue(tag, vr, deserializeBulkData((ObjectInputStream) super.in));
+        } else if (includeBulkDataURI) {
+            attrs.setValue(tag, vr, bulkDataCreator.createBulkData(this));
+        } else {
+            byte[] b = readValue();
+            if (!Tag.isGroupLength(tag)) {
+                if (bigEndian != attrs.bigEndian())
+                    vr.toggleEndian(b, false);
+                attrs.setBytes(tag, vr, b);
+            } else if (tag == Tag.FileMetaInformationGroupLength)
+                setFileMetaInformationGroupLength(b);
+        }
+    }
+
+    /**
+     * Reads the value.
+     *
+     * @param dis the dis.
+     * @param seq the seq.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void readValue(ImageInputStream dis, Sequence seq) throws IOException {
+        checkIsThis(dis);
+        if (length == 0) {
+            seq.add(new Attributes(seq.getParent().bigEndian(), 0));
+            return;
+        }
+        Attributes attrs = new Attributes(seq.getParent().bigEndian());
+        seq.add(attrs);
+        readItemValue(attrs, length);
+        attrs.trimToSize();
+    }
+
+    /**
+     * Reads the value.
+     *
+     * @param dis   the dis.
+     * @param frags the frags.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public void readValue(ImageInputStream dis, Fragments frags) throws IOException {
+        checkIsThis(dis);
+        if (excludeBulkData) {
+            skipFully(length);
+        } else if (length == 0) {
+            frags.add(new byte[] {});
+        } else if (length == BulkData.MAGIC_LEN && super.in instanceof ObjectInputStream) {
+            frags.add(deserializeBulkData((ObjectInputStream) super.in));
+        } else if (includeBulkDataURI) {
+            frags.add(bulkDataCreator.createBulkData(this));
+        } else {
+            byte[] b = readValue();
+            if (bigEndian != frags.bigEndian())
+                frags.vr().toggleEndian(b, false);
+            frags.add(b);
+        }
+    }
+
+    /**
+     * Executes the reset operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public synchronized void reset() throws IOException {
+        super.reset();
+        pos = markPos;
+    }
+
+    /**
+     * Executes the skip operation.
+     *
+     * @param n the n.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    @Override
+    public long skip(long n) throws IOException {
+        long skip = super.skip(n);
+        pos += skip;
+        return skip;
+    }
+
+    /**
+     * Executes the start dataset operation.
+     *
+     * @param dis the dis.
+     */
+    @Override
+    public void startDataset(ImageInputStream dis) {
+    }
+
+    /**
+     * Executes the big endian operation.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    public boolean bigEndian() {
+        return bigEndian;
     }
 
     /**
@@ -423,70 +649,12 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Executes the ensure mark supported operation.
+     * Executes the explicit vr operation.
      *
-     * @param in the in.
-     * @return the operation result.
+     * @return true if the condition is met; otherwise false.
      */
-    private static InputStream ensureMarkSupported(InputStream in) {
-        return in.markSupported() ? in : new BufferedInputStream(in);
-    }
-
-    /**
-     * Executes the limited operation.
-     *
-     * @param in    the in.
-     * @param limit the limit.
-     * @return the operation result.
-     */
-    private static LimitedInputStream limited(InputStream in, long limit) {
-        return new LimitedInputStream(in, limit, true);
-    }
-
-    /**
-     * Converts this value to attribute path.
-     *
-     * @param itemPointers the item pointers.
-     * @param tag          the tag.
-     * @return the operation result.
-     */
-    public static String toAttributePath(List<ItemPointer> itemPointers, int tag) {
-        StringBuilder sb = new StringBuilder();
-        for (ItemPointer itemPointer : itemPointers) {
-            sb.append(Symbol.C_SLASH).append(Tag.toHexString(itemPointer.sequenceTag)).append(Symbol.C_SLASH)
-                    .append(itemPointer.itemIndex);
-        }
-        sb.append(Symbol.C_SLASH).append(Tag.toHexString(tag));
-        return sb.toString();
-    }
-
-    /**
-     * Converts this value to long or undefined.
-     *
-     * @param length the length.
-     * @return the operation result.
-     */
-    static long toLongOrUndefined(int length) {
-        return length == UNDEFINED_LENGTH ? length : length & 0xffffffffL;
-    }
-
-    /**
-     * Executes the tag equal or greater operation.
-     *
-     * @param stopTag the stop tag.
-     * @return the operation result.
-     */
-    private static PredicateX<ImageInputStream> tagEqualOrGreater(int stopTag) {
-        return stopTag != -1 ? o -> Integer.compareUnsigned(o.tag, stopTag) >= 0 : o -> false;
-    }
-
-    /**
-     * Gets the transfer syntax.
-     *
-     * @return the transfer syntax.
-     */
-    public String getTransferSyntax() {
-        return tsuid;
+    public boolean explicitVR() {
+        return explicitVR;
     }
 
     /**
@@ -502,67 +670,12 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Sets the limit of initial allocated memory for element values. If the value length exceeds the limit, a byte
-     * array with the specified size is allocated. If the array can filled with bytes read from this
-     * <code>DicomInputStream</code>, the byte array is reallocated with twice the previous length and filled again.
-     * That continues until the twice of the previous length exceeds the actual value length. Then the byte array is
-     * reallocated with actual value length and filled with the remaining bytes for the value from this
-     * <code>DicomInputStream</code>.
-     * <p>
-     * The rational of the incrementing allocation of byte arrays is to avoid OutOfMemoryErrors on parsing corrupted
-     * DICOM streams.
-     * <p>
-     * By default, the limit is set to 67108864 (64 MiB).
-     * <p>
-     * Note: If a limit is given using {@link #createWithLimit} or {@link #createWithLimitFromFileLength} or by
-     * supplying a {@link LimitedInputStream}, then this allocateLimit will be ignored (except for deflated data) and no
-     * temporary arrays need to be created.
+     * Gets the attribute path.
      *
-     * @param allocateLimit limit of initial allocated memory or -1 for no limit
+     * @return the attribute path.
      */
-    public void setAllocateLimit(int allocateLimit) {
-        if (!(allocateLimit > 0 || allocateLimit == -1))
-            throw new IllegalArgumentException("allocateLimit must be a positive number or -1");
-
-        this.allocateLimit = allocateLimit;
-    }
-
-    /**
-     * Gets the uri.
-     *
-     * @return the uri.
-     */
-    public String getURI() {
-        return uri;
-    }
-
-    /**
-     * Sets the uri.
-     *
-     * @param uri the uri.
-     */
-    public void setURI(String uri) {
-        this.uri = uri;
-    }
-
-    /**
-     * Gets the include bulk data.
-     *
-     * @return the include bulk data.
-     */
-    public IncludeBulkData getIncludeBulkData() {
-        return includeBulkData;
-    }
-
-    /**
-     * Sets the include bulk data.
-     *
-     * @param includeBulkData the include bulk data.
-     */
-    public void setIncludeBulkData(IncludeBulkData includeBulkData) {
-        if (includeBulkData == null)
-            throw new NullPointerException();
-        this.includeBulkData = includeBulkData;
+    public String getAttributePath() {
+        return toAttributePath(itemPointers, tag);
     }
 
     /**
@@ -575,51 +688,6 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Sets the bulk data descriptor.
-     *
-     * @param bulkDataDescriptor the bulk data descriptor.
-     */
-    public void setBulkDataDescriptor(BulkDataDescriptor bulkDataDescriptor) {
-        this.bulkDataDescriptor = bulkDataDescriptor;
-    }
-
-    /**
-     * Gets the bulk data file prefix.
-     *
-     * @return the bulk data file prefix.
-     */
-    public String getBulkDataFilePrefix() {
-        return blkFilePrefix;
-    }
-
-    /**
-     * Sets the bulk data file prefix.
-     *
-     * @param blkFilePrefix the blk file prefix.
-     */
-    public void setBulkDataFilePrefix(String blkFilePrefix) {
-        this.blkFilePrefix = blkFilePrefix;
-    }
-
-    /**
-     * Gets the bulk data file suffix.
-     *
-     * @return the bulk data file suffix.
-     */
-    public String getBulkDataFileSuffix() {
-        return blkFileSuffix;
-    }
-
-    /**
-     * Sets the bulk data file suffix.
-     *
-     * @param blkFileSuffix the blk file suffix.
-     */
-    public void setBulkDataFileSuffix(String blkFileSuffix) {
-        this.blkFileSuffix = blkFileSuffix;
-    }
-
-    /**
      * Gets the bulk data directory.
      *
      * @return the bulk data directory.
@@ -629,30 +697,12 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Sets the bulk data directory.
+     * Gets the bulk data file prefix.
      *
-     * @param blkDirectory the blk directory.
+     * @return the bulk data file prefix.
      */
-    public void setBulkDataDirectory(File blkDirectory) {
-        this.blkDirectory = blkDirectory;
-    }
-
-    /**
-     * Determines whether concatenate bulk data files.
-     *
-     * @return true if the condition is met; otherwise false.
-     */
-    public boolean isConcatenateBulkDataFiles() {
-        return catBlkFiles;
-    }
-
-    /**
-     * Sets the concatenate bulk data files.
-     *
-     * @param catBlkFiles the cat blk files.
-     */
-    public void setConcatenateBulkDataFiles(boolean catBlkFiles) {
-        this.catBlkFiles = catBlkFiles;
+    public String getBulkDataFilePrefix() {
+        return blkFilePrefix;
     }
 
     /**
@@ -668,81 +718,12 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Sets the dicom input handler.
+     * Gets the bulk data file suffix.
      *
-     * @param handler the handler.
+     * @return the bulk data file suffix.
      */
-    public void setDicomInputHandler(ImageInputHandler handler) {
-        if (handler == null)
-            throw new NullPointerException("handler");
-        this.handler = handler;
-    }
-
-    /**
-     * Set {@code DicomInputHandler} to parse Datasets without accumulating read attributes in {@code Attributes}.
-     */
-    public void setSkipAllDicomInputHandler() {
-        this.handler = new ImageInputHandler() {
-
-            @Override
-            public void readValue(ImageInputStream dis, Attributes attrs) throws IOException {
-                if (dis.length() == -1) {
-                    dis.skipSequence();
-                } else {
-                    long n = dis.unsignedLength();
-                    StreamKit.skipFully(dis, n);
-                }
-            }
-
-            @Override
-            public void readValue(ImageInputStream dis, Sequence seq) throws IOException {
-                dis.readValue(dis, seq);
-            }
-
-            @Override
-            public void readValue(ImageInputStream dis, Fragments frags) throws IOException {
-                long n = dis.unsignedLength();
-                StreamKit.skipFully(dis, n);
-            }
-
-            @Override
-            public void startDataset(ImageInputStream dis) {
-            }
-
-            @Override
-            public void endDataset(ImageInputStream dis) {
-            }
-
-        };
-    }
-
-    /**
-     * Sets the bulk data creator.
-     *
-     * @param bulkDataCreator the bulk data creator.
-     */
-    public void setBulkDataCreator(BulkDataCreator bulkDataCreator) {
-        if (bulkDataCreator == null)
-            throw new NullPointerException("bulkDataCreator");
-        this.bulkDataCreator = bulkDataCreator;
-    }
-
-    /**
-     * Sets the file meta information group length.
-     *
-     * @param val the val.
-     */
-    public void setFileMetaInformationGroupLength(byte[] val) {
-        fmiEndPos = pos + ByteKit.bytesToInt(val, 0, bigEndian);
-    }
-
-    /**
-     * Gets the preamble.
-     *
-     * @return the preamble.
-     */
-    public byte[] getPreamble() {
-        return preamble;
+    public String getBulkDataFileSuffix() {
+        return blkFileSuffix;
     }
 
     /**
@@ -757,49 +738,12 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Executes the level operation.
+     * Gets the include bulk data.
      *
-     * @return the operation result.
+     * @return the include bulk data.
      */
-    public int level() {
-        return itemPointers.size();
-    }
-
-    /**
-     * Executes the tag operation.
-     *
-     * @return the operation result.
-     */
-    public int tag() {
-        return tag;
-    }
-
-    /**
-     * Executes the vr operation.
-     *
-     * @return the operation result.
-     */
-    public VR vr() {
-        return vr;
-    }
-
-    /**
-     * Returns value length of last parsed data element header. May be negative for value length >= 2^31. -1 indicates
-     * an Undefined Length.
-     *
-     * @return value length of last parsed data element header.
-     */
-    public int length() {
-        return (int) length;
-    }
-
-    /**
-     * Returns value length of last parsed data element header. -1 indicates an Undefined Length.
-     *
-     * @return value length of last parsed data element header.
-     */
-    public long unsignedLength() {
-        return length;
+    public IncludeBulkData getIncludeBulkData() {
+        return includeBulkData;
     }
 
     /**
@@ -812,12 +756,12 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Sets the position.
+     * Gets the preamble.
      *
-     * @param pos the pos.
+     * @return the preamble.
      */
-    public void setPosition(long pos) {
-        this.pos = pos;
+    public byte[] getPreamble() {
+        return preamble;
     }
 
     /**
@@ -830,21 +774,30 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Executes the big endian operation.
+     * Gets the transfer syntax.
      *
-     * @return true if the condition is met; otherwise false.
+     * @return the transfer syntax.
      */
-    public boolean bigEndian() {
-        return bigEndian;
+    public String getTransferSyntax() {
+        return tsuid;
     }
 
     /**
-     * Executes the explicit vr operation.
+     * Gets the uri.
+     *
+     * @return the uri.
+     */
+    public String getURI() {
+        return uri;
+    }
+
+    /**
+     * Determines whether concatenate bulk data files.
      *
      * @return true if the condition is met; otherwise false.
      */
-    public boolean explicitVR() {
-        return explicitVR;
+    public boolean isConcatenateBulkDataFiles() {
+        return catBlkFiles;
     }
 
     /**
@@ -866,260 +819,37 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Gets the attribute path.
+     * Returns value length of last parsed data element header. May be negative for value length >= 2^31. -1 indicates
+     * an Undefined Length.
      *
-     * @return the attribute path.
+     * @return value length of last parsed data element header.
      */
-    public String getAttributePath() {
-        return toAttributePath(itemPointers, tag);
+    public int length() {
+        return (int) length;
     }
 
     /**
-     * Executes the close operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void close() throws IOException {
-        IoKit.close(blkOut);
-        if (inflater != null) {
-            inflater.end();
-        }
-        super.close();
-    }
-
-    /**
-     * Executes the mark operation.
-     *
-     * @param readlimit the readlimit.
-     */
-    @Override
-    public synchronized void mark(int readlimit) {
-        super.mark(readlimit);
-        markPos = pos;
-    }
-
-    /**
-     * Executes the reset operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public synchronized void reset() throws IOException {
-        super.reset();
-        pos = markPos;
-    }
-
-    /**
-     * Executes the read operation.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int read() throws IOException {
-        int read = super.read();
-        if (read >= 0)
-            pos++;
-        return read;
-    }
-
-    /**
-     * Executes the read operation.
-     *
-     * @param b   the b.
-     * @param off the off.
-     * @param len the len.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int read(byte[] b, int off, int len) throws IOException {
-        int read = super.read(b, off, len);
-        if (read > 0)
-            pos += read;
-        return read;
-    }
-
-    /**
-     * Executes the read operation.
-     *
-     * @param b the b.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public int read(byte[] b) throws IOException {
-        return read(b, 0, b.length);
-    }
-
-    /**
-     * Executes the skip operation.
-     *
-     * @param n the n.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public long skip(long n) throws IOException {
-        long skip = super.skip(n);
-        pos += skip;
-        return skip;
-    }
-
-    /**
-     * Executes the skip fully operation.
-     *
-     * @param n the n.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void skipFully(long n) throws IOException {
-        StreamKit.skipFully(this, n);
-    }
-
-    /**
-     * Reads the fully.
-     *
-     * @param b the b.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void readFully(byte[] b) throws IOException {
-        readFully(b, 0, b.length);
-    }
-
-    /**
-     * Reads the fully.
-     *
-     * @param b   the b.
-     * @param off the off.
-     * @param len the len.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void readFully(byte[] b, int off, int len) throws IOException {
-        StreamKit.readFully(this, b, off, len);
-    }
-
-    /**
-     * Reads the fully.
-     *
-     * @param s   the s.
-     * @param off the off.
-     * @param len the len.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void readFully(short[] s, int off, int len) throws IOException {
-        if (off < 0 || len < 0 || off + len > s.length || off + len < 0) {
-            throw new IndexOutOfBoundsException("off < 0 || len < 0 || off + len > s.length!");
-        }
-
-        if (byteBuf == null)
-            byteBuf = new byte[BYTE_BUF_LENGTH];
-
-        while (len > 0) {
-            int nelts = Math.min(len, byteBuf.length / 2);
-            readFully(byteBuf, 0, nelts * 2);
-            ByteKit.bytesToShort(byteBuf, s, off, nelts, bigEndian);
-            off += nelts;
-            len -= nelts;
-        }
-    }
-
-    /**
-     * Executes the tag value too large exception operation.
+     * Executes the level operation.
      *
      * @return the operation result.
      */
-    private IOException tagValueTooLargeException() {
-        return new IOException(String.format("0x%s %s", Tag.toHexString(tag), VALUE_TOO_LARGE));
+    public int level() {
+        return itemPointers.size();
     }
 
     /**
-     * Reads the header.
+     * Parses the un sequence.
      *
+     * @param buf   the buf.
+     * @param attrs the attrs.
+     * @param sqtag the sqtag.
      * @throws IOException if the operation cannot be completed.
      */
-    public void readHeader() throws IOException {
-        readHeader(dis -> false);
-    }
-
-    /**
-     * Reads the header.
-     *
-     * @param stopPredicate the stop predicate.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void readHeader(PredicateX<ImageInputStream> stopPredicate) throws IOException {
-        byte[] buf = buffer;
-        tagPos = pos;
-        readFully(buf, 0, 8);
-        encodedVR = 0;
-        switch (tag = ByteKit.bytesToTag(buf, 0, bigEndian)) {
-            case Tag.Item:
-            case Tag.ItemDelimitationItem:
-            case Tag.SequenceDelimitationItem:
-                vr = null;
-                break;
-
-            default:
-                if (explicitVR) {
-                    vr = VR.valueOf(encodedVR = ByteKit.bytesToVR(buf, 4));
-                    if (vr == null) {
-                        vr = ElementDictionary.getStandardElementDictionary().vrOf(tag);
-                        if (!stopPredicate.test(this))
-                            Logger.warn(
-                                    false,
-                                    "Image",
-                                    "Unrecognized VR code: vrCode={}H for {} - treat as {}",
-                                    Tag.shortToHexString(encodedVR),
-                                    Tag.toString(tag),
-                                    vr);
-                    }
-                    if (vr.headerLength() == 8) {
-                        // This length can't overflow since length field is only 16 bits in this case.
-                        length = ByteKit.bytesToUShort(buf, 6, bigEndian);
-                        return;
-                    }
-                    readFully(buf, 4, 4);
-                } else {
-                    vr = VR.UN;
-                }
-        }
-        length = toLongOrUndefined(ByteKit.bytesToInt(buf, 4, bigEndian));
-    }
-
-    /**
-     * Reads the item header.
-     *
-     * @return true if the condition is met; otherwise false.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public boolean readItemHeader() throws IOException {
-        String methodName = "readItemHeader()";
-        for (;;) {
-            readHeader();
-            if (tag == Tag.Item)
-                return true;
-            if (tag == Tag.SequenceDelimitationItem) {
-                if (length != 0)
-                    skipAttribute(UNEXPECTED_NON_ZERO_ITEM_LENGTH, methodName);
-                return false;
-            }
-            skipAttribute(UNEXPECTED_ATTRIBUTE, methodName);
-        }
-    }
-
-    /**
-     * Reads the command.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public Attributes readCommand() throws IOException {
-        if (bigEndian || explicitVR)
-            throw new IllegalStateException("bigEndian=" + bigEndian + ", explicitVR=" + explicitVR);
-        Attributes attrs = new Attributes(9);
-        readAllAttributes(attrs);
-        return attrs;
+    public static void parseUNSequence(byte[] buf, Attributes attrs, int sqtag) throws IOException {
+        ImageInputStream dis = new ImageInputStream(new ByteArrayInputStream(buf),
+                attrs.bigEndian() ? UID.ExplicitVRBigEndian.uid : UID.ExplicitVRLittleEndian.uid);
+        dis.encodedVR = 0x554e;
+        dis.readSequence(buf.length, attrs, sqtag);
     }
 
     /**
@@ -1130,119 +860,6 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
      */
     public void readAllAttributes(Attributes attrs) throws IOException {
         readAttributes(attrs, UNDEFINED_LENGTH, o -> false);
-    }
-
-    /**
-     * Reads the dataset.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public Attributes readDataset() throws IOException {
-        return readDataset(o -> false);
-    }
-
-    /**
-     * Reads the dataset until pixel data.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public Attributes readDatasetUntilPixelData() throws IOException {
-        return readDataset(o -> o.tag == Tag.PixelData);
-    }
-
-    /**
-     * Use one of the other {@link #readDataset()} methods instead. If you want to specify a length limit, you may
-     * supply a {@link LimitedInputStream} or use {@link #createWithLimit} or {@link #createWithLimitFromFileLength}.
-     *
-     * @param len     the encoded length limit
-     * @param stopTag the tag at which reading should stop
-     * @return the read dataset attributes
-     * @throws IOException if the operation cannot be completed
-     */
-    public Attributes readDataset(int len, int stopTag) throws IOException {
-        return readDataset(len, tagEqualOrGreater(stopTag));
-    }
-
-    /**
-     * Reads the dataset.
-     *
-     * @param stopTag the stop tag.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public Attributes readDataset(int stopTag) throws IOException {
-        return readDataset(tagEqualOrGreater(stopTag));
-    }
-
-    /**
-     * Reads the dataset.
-     *
-     * @param stopPredicate the stop predicate.
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public Attributes readDataset(PredicateX<ImageInputStream> stopPredicate) throws IOException {
-        return readDataset(UNDEFINED_LENGTH, stopPredicate);
-    }
-
-    /**
-     * Use one of the other {@link #readDataset()} methods instead. If you want to specify a length limit, you may
-     * supply a {@link LimitedInputStream} or use {@link #createWithLimit} or {@link #createWithLimitFromFileLength}.
-     *
-     * @param len           the encoded length limit
-     * @param stopPredicate the predicate that decides when reading should stop
-     * @return the read dataset attributes
-     * @throws IOException if the operation cannot be completed
-     */
-    public Attributes readDataset(long len, PredicateX<ImageInputStream> stopPredicate) throws IOException {
-        handler.startDataset(this);
-        readFileMetaInformation();
-        Attributes attrs = new Attributes(bigEndian, 64);
-        readAttributes(attrs, len, stopPredicate);
-        attrs.trimToSize();
-        handler.endDataset(this);
-        return attrs;
-    }
-
-    /**
-     * Reads the file meta information.
-     *
-     * @return the operation result.
-     * @throws IOException if the operation cannot be completed.
-     */
-    public Attributes readFileMetaInformation() throws IOException {
-        if (!hasfmi)
-            return null; // No File Meta Information
-        if (fileMetaInformation != null)
-            return fileMetaInformation; // already read
-
-        Attributes attrs = new Attributes(bigEndian, 9);
-        while (pos != fmiEndPos) {
-            mark(12);
-            readHeader();
-            if (Tag.groupNumber(tag) != 2) {
-                Logger.warn(false, "Image", MISSING_FMI_LENGTH);
-                reset();
-                break;
-            }
-            if (vr != null) {
-                if (vr == VR.UN)
-                    vr = ElementDictionary.getStandardElementDictionary().vrOf(tag);
-                handler.readValue(this, attrs);
-            } else
-                skipAttribute(UNEXPECTED_ATTRIBUTE, "readFileMetaInformation()");
-        }
-        fileMetaInformation = attrs;
-
-        String tsuid = attrs.getString(Tag.TransferSyntaxUID, null);
-        if (tsuid == null) {
-            Logger.warn(false, "Image", MISSING_TRANSFER_SYNTAX);
-            tsuid = UID.ExplicitVRLittleEndian.uid;
-        }
-        switchTransferSyntax(tsuid);
-        return attrs;
     }
 
     /**
@@ -1327,318 +944,231 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Executes the probe observation class operation.
+     * Reads the command.
      *
-     * @return true if the condition is met; otherwise false.
-     */
-    private boolean probeObservationClass() {
-        return !itemPointers.isEmpty() && itemPointers.get(0).sequenceTag == Tag.FindingsSequenceTrial;
-    }
-
-    /**
-     * Reads the value.
-     *
-     * @param dis   the dis.
-     * @param attrs the attrs.
-     * @throws IOException if the operation cannot be completed.
-     */
-    @Override
-    public void readValue(ImageInputStream dis, Attributes attrs) throws IOException {
-        checkIsThis(dis);
-        if (excludeBulkData) {
-            if (length == UNDEFINED_LENGTH) {
-                skipSequence();
-            } else {
-                skipFully(length);
-            }
-        } else if (length == 0) {
-            attrs.setNull(tag, vr);
-        } else if (vr == VR.SQ) {
-            readSequence(length, attrs, tag);
-        } else if (length == UNDEFINED_LENGTH) {
-            readFragments(attrs, tag, vr);
-        } else if (length == BulkData.MAGIC_LEN && super.in instanceof ObjectInputStream) {
-            attrs.setValue(tag, vr, deserializeBulkData((ObjectInputStream) super.in));
-        } else if (includeBulkDataURI) {
-            attrs.setValue(tag, vr, bulkDataCreator.createBulkData(this));
-        } else {
-            byte[] b = readValue();
-            if (!Tag.isGroupLength(tag)) {
-                if (bigEndian != attrs.bigEndian())
-                    vr.toggleEndian(b, false);
-                attrs.setBytes(tag, vr, b);
-            } else if (tag == Tag.FileMetaInformationGroupLength)
-                setFileMetaInformationGroupLength(b);
-        }
-    }
-
-    /**
-     * Executes the deserialize bulk data operation.
-     *
-     * @param ois the ois.
      * @return the operation result.
      * @throws IOException if the operation cannot be completed.
      */
-    private Object deserializeBulkData(ObjectInputStream ois) throws IOException {
-        try {
-            return ois.readObject();
-        } catch (ClassNotFoundException e) {
-            throw new IOException(e);
-        }
+    public Attributes readCommand() throws IOException {
+        if (bigEndian || explicitVR)
+            throw new IllegalStateException("bigEndian=" + bigEndian + ", explicitVR=" + explicitVR);
+        Attributes attrs = new Attributes(9);
+        readAllAttributes(attrs);
+        return attrs;
     }
 
     /**
-     * Executes the skip sequence operation.
+     * Reads the dataset.
      *
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void skipSequence() throws IOException {
-        while (readItemHeader())
-            skipItem();
-    }
-
-    /**
-     * Executes the skip item operation.
-     *
-     * @throws IOException if the operation cannot be completed.
-     */
-    public void skipItem() throws IOException {
-        if (length == UNDEFINED_LENGTH) {
-            for (;;) {
-                readHeader();
-                if (length == UNDEFINED_LENGTH) {
-                    skipSequence();
-                } else {
-                    skipFully(length);
-                    if (tag == Tag.ItemDelimitationItem)
-                        break;
-                }
-            }
-        } else {
-            skipFully(length);
-        }
-    }
-
-    /**
-     * Creates the bulk data.
-     *
-     * @param dis the dis.
      * @return the operation result.
      * @throws IOException if the operation cannot be completed.
      */
-    @Override
-    public BulkData createBulkData(ImageInputStream dis) throws IOException {
-        BulkData bulkData;
-        if (uri != null && !(super.in instanceof InflaterInputStream)) {
-            bulkData = new BulkData(uri, pos, length, bigEndian);
-            skipFully(length);
-        } else {
-            if (blkOut == null) {
-                File blkfile = File.createTempFile(blkFilePrefix, blkFileSuffix, blkDirectory);
-                if (blkFiles == null)
-                    blkFiles = new ArrayList<>();
-                blkFiles.add(blkfile);
-                blkURI = blkfile.toURI().toString();
-                blkOut = new FileOutputStream(blkfile);
-                blkOutPos = 0L;
-            }
-            try {
-                IoKit.copy(this, blkOut, length);
-            } finally {
-                if (!catBlkFiles) {
-                    IoKit.close(blkOut);
-                    blkOut = null;
-                }
-            }
-            bulkData = new BulkData(blkURI, blkOutPos, length, bigEndian);
-            blkOutPos += length;
-        }
-        return bulkData;
+    public Attributes readDataset() throws IOException {
+        return readDataset(o -> false);
     }
 
     /**
-     * Determines whether bulk data.
+     * Use one of the other {@link #readDataset()} methods instead. If you want to specify a length limit, you may
+     * supply a {@link LimitedInputStream} or use {@link #createWithLimit} or {@link #createWithLimitFromFileLength}.
      *
-     * @param attrs the attrs.
-     * @return true if the condition is met; otherwise false.
+     * @param len     the encoded length limit
+     * @param stopTag the tag at which reading should stop
+     * @return the read dataset attributes
+     * @throws IOException if the operation cannot be completed
      */
-    private boolean isBulkData(Attributes attrs) {
-        return bulkDataDescriptor.isBulkData(itemPointers, attrs.getPrivateCreator(tag), tag, vr, (int) length);
+    public Attributes readDataset(int len, int stopTag) throws IOException {
+        return readDataset(len, tagEqualOrGreater(stopTag));
     }
 
     /**
-     * Reads the value.
+     * Reads the dataset.
      *
-     * @param dis the dis.
-     * @param seq the seq.
+     * @param stopTag the stop tag.
+     * @return the operation result.
      * @throws IOException if the operation cannot be completed.
      */
-    @Override
-    public void readValue(ImageInputStream dis, Sequence seq) throws IOException {
-        checkIsThis(dis);
-        if (length == 0) {
-            seq.add(new Attributes(seq.getParent().bigEndian(), 0));
-            return;
-        }
-        Attributes attrs = new Attributes(seq.getParent().bigEndian());
-        seq.add(attrs);
-        readItemValue(attrs, length);
+    public Attributes readDataset(int stopTag) throws IOException {
+        return readDataset(tagEqualOrGreater(stopTag));
+    }
+
+    /**
+     * Reads the dataset.
+     *
+     * @param stopPredicate the stop predicate.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public Attributes readDataset(PredicateX<ImageInputStream> stopPredicate) throws IOException {
+        return readDataset(UNDEFINED_LENGTH, stopPredicate);
+    }
+
+    /**
+     * Use one of the other {@link #readDataset()} methods instead. If you want to specify a length limit, you may
+     * supply a {@link LimitedInputStream} or use {@link #createWithLimit} or {@link #createWithLimitFromFileLength}.
+     *
+     * @param len           the encoded length limit
+     * @param stopPredicate the predicate that decides when reading should stop
+     * @return the read dataset attributes
+     * @throws IOException if the operation cannot be completed
+     */
+    public Attributes readDataset(long len, PredicateX<ImageInputStream> stopPredicate) throws IOException {
+        handler.startDataset(this);
+        readFileMetaInformation();
+        Attributes attrs = new Attributes(bigEndian, 64);
+        readAttributes(attrs, len, stopPredicate);
         attrs.trimToSize();
+        handler.endDataset(this);
+        return attrs;
     }
 
     /**
-     * Reads the value.
+     * Reads the dataset until pixel data.
      *
-     * @param dis   the dis.
-     * @param frags the frags.
+     * @return the operation result.
      * @throws IOException if the operation cannot be completed.
      */
-    @Override
-    public void readValue(ImageInputStream dis, Fragments frags) throws IOException {
-        checkIsThis(dis);
-        if (excludeBulkData) {
-            skipFully(length);
-        } else if (length == 0) {
-            frags.add(new byte[] {});
-        } else if (length == BulkData.MAGIC_LEN && super.in instanceof ObjectInputStream) {
-            frags.add(deserializeBulkData((ObjectInputStream) super.in));
-        } else if (includeBulkDataURI) {
-            frags.add(bulkDataCreator.createBulkData(this));
-        } else {
-            byte[] b = readValue();
-            if (bigEndian != frags.bigEndian())
-                frags.vr().toggleEndian(b, false);
-            frags.add(b);
-        }
+    public Attributes readDatasetUntilPixelData() throws IOException {
+        return readDataset(o -> o.tag == Tag.PixelData);
     }
 
     /**
-     * Executes the start dataset operation.
+     * Reads the file meta information.
      *
-     * @param dis the dis.
-     */
-    @Override
-    public void startDataset(ImageInputStream dis) {
-    }
-
-    /**
-     * Executes the end dataset operation.
-     *
-     * @param dis the dis.
-     */
-    @Override
-    public void endDataset(ImageInputStream dis) {
-    }
-
-    /**
-     * Executes the check is this operation.
-     *
-     * @param dis the dis.
-     */
-    private void checkIsThis(ImageInputStream dis) {
-        if (dis != this)
-            throw new IllegalArgumentException("dis != this");
-    }
-
-    /**
-     * Skips the current DICOM attribute and logs the supplied warning context.
-     *
-     * @param message    the message to use in the warning log message
-     * @param methodName the name of the method that is skipping the attribute
-     * @throws IOException potentially thrown when performing the 'skip' operation
-     */
-    private void skipAttribute(String message, String methodName) throws IOException {
-        String tagAsString = Tag.toString(this.tag);
-        Logger.warn(false, "Image", message, tagAsString, length, tagPos, methodName);
-        skipFully(length);
-    }
-
-    /**
-     * Reads the sequence.
-     *
-     * @param len   the len.
-     * @param attrs the attrs.
-     * @param sqtag the sqtag.
+     * @return the operation result.
      * @throws IOException if the operation cannot be completed.
      */
-    private void readSequence(long len, Attributes attrs, int sqtag) throws IOException {
-        if (len == 0) {
-            attrs.setNull(sqtag, VR.SQ);
-            return;
+    public Attributes readFileMetaInformation() throws IOException {
+        if (!hasfmi)
+            return null; // No File Meta Information
+        if (fileMetaInformation != null)
+            return fileMetaInformation; // already read
+
+        Attributes attrs = new Attributes(bigEndian, 9);
+        while (pos != fmiEndPos) {
+            mark(12);
+            readHeader();
+            if (Tag.groupNumber(tag) != 2) {
+                Logger.warn(false, "Image", MISSING_FMI_LENGTH);
+                reset();
+                break;
+            }
+            if (vr != null) {
+                if (vr == VR.UN)
+                    vr = ElementDictionary.getStandardElementDictionary().vrOf(tag);
+                handler.readValue(this, attrs);
+            } else
+                skipAttribute(UNEXPECTED_ATTRIBUTE, "readFileMetaInformation()");
         }
-        Sequence seq = attrs.newSequence(sqtag, 10);
-        String privateCreator = attrs.getPrivateCreator(sqtag);
-        boolean undefLen = len == UNDEFINED_LENGTH;
-        long endPos = pos + (len & 0xffffffffL);
-        boolean explicitVR0 = explicitVR;
-        boolean bigEndian0 = bigEndian;
-        if (encodedVR == 0x554e // UN
-                && !probeExplicitVR()) {
-            explicitVR = false;
-            bigEndian = false;
+        fileMetaInformation = attrs;
+
+        String tsuid = attrs.getString(Tag.TransferSyntaxUID, null);
+        if (tsuid == null) {
+            Logger.warn(false, "Image", MISSING_TRANSFER_SYNTAX);
+            tsuid = UID.ExplicitVRLittleEndian.uid;
         }
-        boolean recoverSequenceExceedsEncodedLength = !undefLen && markSupported() && len < allocateLimit;
-        if (recoverSequenceExceedsEncodedLength)
-            mark((int) len + TREAT_SQ_AS_UN_MAX_EXCEED_LENGTH);
-        for (int i = 0; (undefLen || pos < endPos) && readItemHeader(); ++i) {
-            addItemPointer(sqtag, privateCreator, i);
-            handler.readValue(this, seq);
-            removeItemPointer();
-        }
-        explicitVR = explicitVR0;
-        bigEndian = bigEndian0;
-        if (seq.isEmpty())
-            attrs.setNull(sqtag, VR.SQ);
-        else if (!undefLen && pos != endPos) {
-            if (!recoverSequenceExceedsEncodedLength || (pos - endPos) > TREAT_SQ_AS_UN_MAX_EXCEED_LENGTH)
-                throw new IOException(String.format(SEQUENCE_EXCEED_ENCODED_LENGTH, Tag.toString(sqtag), len));
-            Logger.info(false, "Image", TREAT_SQ_AS_UN, Tag.toString(sqtag), len);
-            reset();
-            tag = sqtag;
-            vr = VR.UN;
-            length = len;
-            handler.readValue(this, attrs);
-        } else
-            seq.trimToSize();
+        switchTransferSyntax(tsuid);
+        return attrs;
     }
 
     /**
-     * Executes the probe explicit vr operation.
+     * Reads the fully.
      *
-     * @return true if the condition is met; otherwise false.
+     * @param b the b.
      * @throws IOException if the operation cannot be completed.
      */
-    private boolean probeExplicitVR() throws IOException {
-        byte[] buf = new byte[14];
-        if (in.markSupported()) {
-            in.mark(14);
-            in.read(buf);
-            in.reset();
-        } else {
-            if (!(in instanceof PushbackInputStream))
-                in = new PushbackInputStream(in, 14);
-            int len = in.read(buf);
-            ((PushbackInputStream) in).unread(buf, 0, len);
-        }
-        return VR.valueOf(ByteKit.bytesToVR(buf, 12)) != null;
+    public void readFully(byte[] b) throws IOException {
+        readFully(b, 0, b.length);
     }
 
     /**
-     * Adds the item pointer.
+     * Reads the fully.
      *
-     * @param sqtag          the sqtag.
-     * @param privateCreator the private creator.
-     * @param itemIndex      the item index.
+     * @param b   the b.
+     * @param off the off.
+     * @param len the len.
+     * @throws IOException if the operation cannot be completed.
      */
-    private void addItemPointer(int sqtag, String privateCreator, int itemIndex) {
-        itemPointers.add(new ItemPointer(privateCreator, sqtag, itemIndex));
+    public void readFully(byte[] b, int off, int len) throws IOException {
+        StreamKit.readFully(this, b, off, len);
     }
 
     /**
-     * Removes the item pointer.
+     * Reads the fully.
+     *
+     * @param s   the s.
+     * @param off the off.
+     * @param len the len.
+     * @throws IOException if the operation cannot be completed.
      */
-    private void removeItemPointer() {
-        itemPointers.remove(itemPointers.size() - 1);
+    public void readFully(short[] s, int off, int len) throws IOException {
+        if (off < 0 || len < 0 || off + len > s.length || off + len < 0) {
+            throw new IndexOutOfBoundsException("off < 0 || len < 0 || off + len > s.length!");
+        }
+
+        if (byteBuf == null)
+            byteBuf = new byte[BYTE_BUF_LENGTH];
+
+        while (len > 0) {
+            int nelts = Math.min(len, byteBuf.length / 2);
+            readFully(byteBuf, 0, nelts * 2);
+            ByteKit.bytesToShort(byteBuf, s, off, nelts, bigEndian);
+            off += nelts;
+            len -= nelts;
+        }
+    }
+
+    /**
+     * Reads the header.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void readHeader() throws IOException {
+        readHeader(dis -> false);
+    }
+
+    /**
+     * Reads the header.
+     *
+     * @param stopPredicate the stop predicate.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void readHeader(PredicateX<ImageInputStream> stopPredicate) throws IOException {
+        byte[] buf = buffer;
+        tagPos = pos;
+        readFully(buf, 0, 8);
+        encodedVR = 0;
+        switch (tag = ByteKit.bytesToTag(buf, 0, bigEndian)) {
+            case Tag.Item:
+            case Tag.ItemDelimitationItem:
+            case Tag.SequenceDelimitationItem:
+                vr = null;
+                break;
+
+            default:
+                if (explicitVR) {
+                    vr = VR.valueOf(encodedVR = ByteKit.bytesToVR(buf, 4));
+                    if (vr == null) {
+                        vr = ElementDictionary.getStandardElementDictionary().vrOf(tag);
+                        if (!stopPredicate.test(this))
+                            Logger.warn(
+                                    false,
+                                    "Image",
+                                    "Unrecognized VR code: vrCode={}H for {} - treat as {}",
+                                    Tag.shortToHexString(encodedVR),
+                                    Tag.toString(tag),
+                                    vr);
+                    }
+                    if (vr.headerLength() == 8) {
+                        // This length can't overflow since length field is only 16 bits in this case.
+                        length = ByteKit.bytesToUShort(buf, 6, bigEndian);
+                        return;
+                    }
+                    readFully(buf, 4, 4);
+                } else {
+                    vr = VR.UN;
+                }
+        }
+        length = toLongOrUndefined(ByteKit.bytesToInt(buf, 4, bigEndian));
     }
 
     /**
@@ -1659,6 +1189,27 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
+     * Reads the item header.
+     *
+     * @return true if the condition is met; otherwise false.
+     * @throws IOException if the operation cannot be completed.
+     */
+    public boolean readItemHeader() throws IOException {
+        String methodName = "readItemHeader()";
+        for (;;) {
+            readHeader();
+            if (tag == Tag.Item)
+                return true;
+            if (tag == Tag.SequenceDelimitationItem) {
+                if (length != 0)
+                    skipAttribute(UNEXPECTED_NON_ZERO_ITEM_LENGTH, methodName);
+                return false;
+            }
+            skipAttribute(UNEXPECTED_ATTRIBUTE, methodName);
+        }
+    }
+
+    /**
      * Reads the item value.
      *
      * @param attrs  the attrs.
@@ -1667,30 +1218,6 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
      */
     public void readItemValue(Attributes attrs, long length) throws IOException {
         readAttributes(attrs, length, dis -> dis.tag == Tag.ItemDelimitationItem);
-    }
-
-    /**
-     * Reads the fragments.
-     *
-     * @param attrs    the attrs.
-     * @param fragsTag the frags tag.
-     * @param vr       the vr.
-     * @throws IOException if the operation cannot be completed.
-     */
-    private void readFragments(Attributes attrs, int fragsTag, VR vr) throws IOException {
-        Fragments frags = new Fragments(vr, attrs.bigEndian(), 10);
-        String privateCreator = attrs.getPrivateCreator(fragsTag);
-        for (int i = 0; readItemHeader(); ++i) {
-            addItemPointer(fragsTag, privateCreator, i);
-            handler.readValue(this, frags);
-            removeItemPointer();
-        }
-        if (frags.isEmpty())
-            attrs.setNull(fragsTag, vr);
-        else {
-            frags.trimToSize();
-            attrs.setValue(fragsTag, vr, frags);
-        }
     }
 
     /**
@@ -1732,40 +1259,345 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Executes the switch transfer syntax operation.
+     * Sets the limit of initial allocated memory for element values. If the value length exceeds the limit, a byte
+     * array with the specified size is allocated. If the array can filled with bytes read from this
+     * <code>DicomInputStream</code>, the byte array is reallocated with twice the previous length and filled again.
+     * That continues until the twice of the previous length exceeds the actual value length. Then the byte array is
+     * reallocated with actual value length and filled with the remaining bytes for the value from this
+     * <code>DicomInputStream</code>.
+     * <p>
+     * The rational of the incrementing allocation of byte arrays is to avoid OutOfMemoryErrors on parsing corrupted
+     * DICOM streams.
+     * <p>
+     * By default, the limit is set to 67108864 (64 MiB).
+     * <p>
+     * Note: If a limit is given using {@link #createWithLimit} or {@link #createWithLimitFromFileLength} or by
+     * supplying a {@link LimitedInputStream}, then this allocateLimit will be ignored (except for deflated data) and no
+     * temporary arrays need to be created.
      *
-     * @param tsuid the tsuid.
+     * @param allocateLimit limit of initial allocated memory or -1 for no limit
+     */
+    public void setAllocateLimit(int allocateLimit) {
+        if (!(allocateLimit > 0 || allocateLimit == -1))
+            throw new IllegalArgumentException("allocateLimit must be a positive number or -1");
+
+        this.allocateLimit = allocateLimit;
+    }
+
+    /**
+     * Sets the bulk data creator.
+     *
+     * @param bulkDataCreator the bulk data creator.
+     */
+    public void setBulkDataCreator(BulkDataCreator bulkDataCreator) {
+        if (bulkDataCreator == null)
+            throw new NullPointerException("bulkDataCreator");
+        this.bulkDataCreator = bulkDataCreator;
+    }
+
+    /**
+     * Sets the bulk data descriptor.
+     *
+     * @param bulkDataDescriptor the bulk data descriptor.
+     */
+    public void setBulkDataDescriptor(BulkDataDescriptor bulkDataDescriptor) {
+        this.bulkDataDescriptor = bulkDataDescriptor;
+    }
+
+    /**
+     * Sets the bulk data directory.
+     *
+     * @param blkDirectory the blk directory.
+     */
+    public void setBulkDataDirectory(File blkDirectory) {
+        this.blkDirectory = blkDirectory;
+    }
+
+    /**
+     * Sets the bulk data file prefix.
+     *
+     * @param blkFilePrefix the blk file prefix.
+     */
+    public void setBulkDataFilePrefix(String blkFilePrefix) {
+        this.blkFilePrefix = blkFilePrefix;
+    }
+
+    /**
+     * Sets the bulk data file suffix.
+     *
+     * @param blkFileSuffix the blk file suffix.
+     */
+    public void setBulkDataFileSuffix(String blkFileSuffix) {
+        this.blkFileSuffix = blkFileSuffix;
+    }
+
+    /**
+     * Sets the concatenate bulk data files.
+     *
+     * @param catBlkFiles the cat blk files.
+     */
+    public void setConcatenateBulkDataFiles(boolean catBlkFiles) {
+        this.catBlkFiles = catBlkFiles;
+    }
+
+    /**
+     * Sets the dicom input handler.
+     *
+     * @param handler the handler.
+     */
+    public void setDicomInputHandler(ImageInputHandler handler) {
+        if (handler == null)
+            throw new NullPointerException("handler");
+        this.handler = handler;
+    }
+
+    /**
+     * Sets the file meta information group length.
+     *
+     * @param val the val.
+     */
+    public void setFileMetaInformationGroupLength(byte[] val) {
+        fmiEndPos = pos + ByteKit.bytesToInt(val, 0, bigEndian);
+    }
+
+    /**
+     * Sets the include bulk data.
+     *
+     * @param includeBulkData the include bulk data.
+     */
+    public void setIncludeBulkData(IncludeBulkData includeBulkData) {
+        if (includeBulkData == null)
+            throw new NullPointerException();
+        this.includeBulkData = includeBulkData;
+    }
+
+    /**
+     * Sets the position.
+     *
+     * @param pos the pos.
+     */
+    public void setPosition(long pos) {
+        this.pos = pos;
+    }
+
+    /**
+     * Set {@code DicomInputHandler} to parse Datasets without accumulating read attributes in {@code Attributes}.
+     */
+    public void setSkipAllDicomInputHandler() {
+        this.handler = new ImageInputHandler() {
+
+            /**
+             * Notifies this value that a data set has ended.
+             *
+             * @param dis the input stream
+             */
+            @Override
+            public void endDataset(ImageInputStream dis) {
+            }
+
+            /**
+             * Reads the value from the input stream.
+             *
+             * @param dis   the input stream
+             * @param attrs the attributes
+             * @throws IOException if an I/O error occurs
+             */
+            @Override
+            public void readValue(ImageInputStream dis, Attributes attrs) throws IOException {
+                if (dis.length() == -1) {
+                    dis.skipSequence();
+                } else {
+                    long n = dis.unsignedLength();
+                    StreamKit.skipFully(dis, n);
+                }
+            }
+
+            /**
+             * Reads the value from the input stream.
+             *
+             * @param dis the input stream
+             * @param seq the sequence
+             * @throws IOException if an I/O error occurs
+             */
+            @Override
+            public void readValue(ImageInputStream dis, Sequence seq) throws IOException {
+                dis.readValue(dis, seq);
+            }
+
+            /**
+             * Reads the value from the input stream.
+             *
+             * @param dis   the input stream
+             * @param frags the fragments
+             * @throws IOException if an I/O error occurs
+             */
+            @Override
+            public void readValue(ImageInputStream dis, Fragments frags) throws IOException {
+                long n = dis.unsignedLength();
+                StreamKit.skipFully(dis, n);
+            }
+
+            /**
+             * Notifies this value that a data set has started.
+             *
+             * @param dis the input stream
+             */
+            @Override
+            public void startDataset(ImageInputStream dis) {
+            }
+
+        };
+    }
+
+    /**
+     * Sets the uri.
+     *
+     * @param uri the uri.
+     */
+    public void setURI(String uri) {
+        this.uri = uri;
+    }
+
+    /**
+     * Executes the skip fully operation.
+     *
+     * @param n the n.
      * @throws IOException if the operation cannot be completed.
      */
-    private void switchTransferSyntax(String tsuid) throws IOException {
-        this.tsuid = tsuid;
-        bigEndian = tsuid.equals(UID.ExplicitVRBigEndian.uid);
-        explicitVR = !tsuid.equals(UID.ImplicitVRLittleEndian.uid);
-        if (tsuid.equals(UID.DeflatedExplicitVRLittleEndian.uid) || tsuid.equals(UID.JPIPReferencedDeflate.uid)
-                || tsuid.equals(UID.JPIPHTJ2KReferencedDeflate.uid)) {
-            if (hasZLIBHeader()) {
-                Logger.warn(false, "Image", DEFLATED_WITH_ZLIB_HEADER);
-                super.in = new InflaterInputStream(super.in);
-            } else {
-                super.in = new InflaterInputStream(super.in, inflater = new Inflater(true));
+    public void skipFully(long n) throws IOException {
+        StreamKit.skipFully(this, n);
+    }
+
+    /**
+     * Executes the skip item operation.
+     *
+     * @throws IOException if the operation cannot be completed.
+     */
+    public void skipItem() throws IOException {
+        if (length == UNDEFINED_LENGTH) {
+            for (;;) {
+                readHeader();
+                if (length == UNDEFINED_LENGTH) {
+                    skipSequence();
+                } else {
+                    skipFully(length);
+                    if (tag == Tag.ItemDelimitationItem)
+                        break;
+                }
             }
+        } else {
+            skipFully(length);
         }
     }
 
     /**
-     * Determines whether zlib header.
+     * Executes the skip sequence operation.
      *
-     * @return true if the condition is met; otherwise false.
      * @throws IOException if the operation cannot be completed.
      */
-    private boolean hasZLIBHeader() throws IOException {
-        if (!markSupported())
-            return false;
-        byte[] buf = buffer;
-        mark(2);
-        read(buf, 0, 2);
-        reset();
-        return ByteKit.bytesToUShortBE(buf, 0) == ZLIB_HEADER;
+    public void skipSequence() throws IOException {
+        while (readItemHeader())
+            skipItem();
+    }
+
+    /**
+     * Executes the tag operation.
+     *
+     * @return the operation result.
+     */
+    public int tag() {
+        return tag;
+    }
+
+    /**
+     * Converts this value to attribute path.
+     *
+     * @param itemPointers the item pointers.
+     * @param tag          the tag.
+     * @return the operation result.
+     */
+    public static String toAttributePath(List<ItemPointer> itemPointers, int tag) {
+        StringBuilder sb = new StringBuilder();
+        for (ItemPointer itemPointer : itemPointers) {
+            sb.append(Symbol.C_SLASH).append(Tag.toHexString(itemPointer.sequenceTag)).append(Symbol.C_SLASH)
+                    .append(itemPointer.itemIndex);
+        }
+        sb.append(Symbol.C_SLASH).append(Tag.toHexString(tag));
+        return sb.toString();
+    }
+
+    /**
+     * Returns value length of last parsed data element header. -1 indicates an Undefined Length.
+     *
+     * @return value length of last parsed data element header.
+     */
+    public long unsignedLength() {
+        return length;
+    }
+
+    /**
+     * Executes the vr operation.
+     *
+     * @return the operation result.
+     */
+    public VR vr() {
+        return vr;
+    }
+
+    /**
+     * Converts this value to long or undefined.
+     *
+     * @param length the length.
+     * @return the operation result.
+     */
+    static long toLongOrUndefined(int length) {
+        return length == UNDEFINED_LENGTH ? length : length & 0xffffffffL;
+    }
+
+    /**
+     * Adds the item pointer.
+     *
+     * @param sqtag          the sqtag.
+     * @param privateCreator the private creator.
+     * @param itemIndex      the item index.
+     */
+    private void addItemPointer(int sqtag, String privateCreator, int itemIndex) {
+        itemPointers.add(new ItemPointer(privateCreator, sqtag, itemIndex));
+    }
+
+    /**
+     * Executes the check is this operation.
+     *
+     * @param dis the dis.
+     */
+    private void checkIsThis(ImageInputStream dis) {
+        if (dis != this)
+            throw new IllegalArgumentException("dis != this");
+    }
+
+    /**
+     * Executes the deserialize bulk data operation.
+     *
+     * @param ois the ois.
+     * @return the operation result.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private Object deserializeBulkData(ObjectInputStream ois) throws IOException {
+        try {
+            return ois.readObject();
+        } catch (ClassNotFoundException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /**
+     * Executes the ensure mark supported operation.
+     *
+     * @param in the in.
+     * @return the operation result.
+     */
+    private static InputStream ensureMarkSupported(InputStream in) {
+        return in.markSupported() ? in : new BufferedInputStream(in);
     }
 
     /**
@@ -1840,9 +1672,207 @@ public class ImageInputStream extends FilterInputStream implements ImageInputHan
     }
 
     /**
-     * Defines the IncludeBulkData values.
+     * Determines whether zlib header.
      *
-     * @author Kimi Liu
+     * @return true if the condition is met; otherwise false.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private boolean hasZLIBHeader() throws IOException {
+        if (!markSupported())
+            return false;
+        byte[] buf = buffer;
+        mark(2);
+        read(buf, 0, 2);
+        reset();
+        return ByteKit.bytesToUShortBE(buf, 0) == ZLIB_HEADER;
+    }
+
+    /**
+     * Determines whether bulk data.
+     *
+     * @param attrs the attrs.
+     * @return true if the condition is met; otherwise false.
+     */
+    private boolean isBulkData(Attributes attrs) {
+        return bulkDataDescriptor.isBulkData(itemPointers, attrs.getPrivateCreator(tag), tag, vr, (int) length);
+    }
+
+    /**
+     * Executes the limited operation.
+     *
+     * @param in    the in.
+     * @param limit the limit.
+     * @return the operation result.
+     */
+    private static LimitedInputStream limited(InputStream in, long limit) {
+        return new LimitedInputStream(in, limit, true);
+    }
+
+    /**
+     * Executes the probe explicit vr operation.
+     *
+     * @return true if the condition is met; otherwise false.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private boolean probeExplicitVR() throws IOException {
+        byte[] buf = new byte[14];
+        if (in.markSupported()) {
+            in.mark(14);
+            in.read(buf);
+            in.reset();
+        } else {
+            if (!(in instanceof PushbackInputStream))
+                in = new PushbackInputStream(in, 14);
+            int len = in.read(buf);
+            ((PushbackInputStream) in).unread(buf, 0, len);
+        }
+        return VR.valueOf(ByteKit.bytesToVR(buf, 12)) != null;
+    }
+
+    /**
+     * Executes the probe observation class operation.
+     *
+     * @return true if the condition is met; otherwise false.
+     */
+    private boolean probeObservationClass() {
+        return !itemPointers.isEmpty() && itemPointers.get(0).sequenceTag == Tag.FindingsSequenceTrial;
+    }
+
+    /**
+     * Reads the fragments.
+     *
+     * @param attrs    the attrs.
+     * @param fragsTag the frags tag.
+     * @param vr       the vr.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void readFragments(Attributes attrs, int fragsTag, VR vr) throws IOException {
+        Fragments frags = new Fragments(vr, attrs.bigEndian(), 10);
+        String privateCreator = attrs.getPrivateCreator(fragsTag);
+        for (int i = 0; readItemHeader(); ++i) {
+            addItemPointer(fragsTag, privateCreator, i);
+            handler.readValue(this, frags);
+            removeItemPointer();
+        }
+        if (frags.isEmpty())
+            attrs.setNull(fragsTag, vr);
+        else {
+            frags.trimToSize();
+            attrs.setValue(fragsTag, vr, frags);
+        }
+    }
+
+    /**
+     * Reads the sequence.
+     *
+     * @param len   the len.
+     * @param attrs the attrs.
+     * @param sqtag the sqtag.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void readSequence(long len, Attributes attrs, int sqtag) throws IOException {
+        if (len == 0) {
+            attrs.setNull(sqtag, VR.SQ);
+            return;
+        }
+        Sequence seq = attrs.newSequence(sqtag, 10);
+        String privateCreator = attrs.getPrivateCreator(sqtag);
+        boolean undefLen = len == UNDEFINED_LENGTH;
+        long endPos = pos + (len & 0xffffffffL);
+        boolean explicitVR0 = explicitVR;
+        boolean bigEndian0 = bigEndian;
+        if (encodedVR == 0x554e // UN
+                && !probeExplicitVR()) {
+            explicitVR = false;
+            bigEndian = false;
+        }
+        boolean recoverSequenceExceedsEncodedLength = !undefLen && markSupported() && len < allocateLimit;
+        if (recoverSequenceExceedsEncodedLength)
+            mark((int) len + TREAT_SQ_AS_UN_MAX_EXCEED_LENGTH);
+        for (int i = 0; (undefLen || pos < endPos) && readItemHeader(); ++i) {
+            addItemPointer(sqtag, privateCreator, i);
+            handler.readValue(this, seq);
+            removeItemPointer();
+        }
+        explicitVR = explicitVR0;
+        bigEndian = bigEndian0;
+        if (seq.isEmpty())
+            attrs.setNull(sqtag, VR.SQ);
+        else if (!undefLen && pos != endPos) {
+            if (!recoverSequenceExceedsEncodedLength || (pos - endPos) > TREAT_SQ_AS_UN_MAX_EXCEED_LENGTH)
+                throw new IOException(String.format(SEQUENCE_EXCEED_ENCODED_LENGTH, Tag.toString(sqtag), len));
+            Logger.info(false, "Image", TREAT_SQ_AS_UN, Tag.toString(sqtag), len);
+            reset();
+            tag = sqtag;
+            vr = VR.UN;
+            length = len;
+            handler.readValue(this, attrs);
+        } else
+            seq.trimToSize();
+    }
+
+    /**
+     * Removes the item pointer.
+     */
+    private void removeItemPointer() {
+        itemPointers.remove(itemPointers.size() - 1);
+    }
+
+    /**
+     * Skips the current DICOM attribute and logs the supplied warning context.
+     *
+     * @param message    the message to use in the warning log message
+     * @param methodName the name of the method that is skipping the attribute
+     * @throws IOException potentially thrown when performing the 'skip' operation
+     */
+    private void skipAttribute(String message, String methodName) throws IOException {
+        String tagAsString = Tag.toString(this.tag);
+        Logger.warn(false, "Image", message, tagAsString, length, tagPos, methodName);
+        skipFully(length);
+    }
+
+    /**
+     * Executes the switch transfer syntax operation.
+     *
+     * @param tsuid the tsuid.
+     * @throws IOException if the operation cannot be completed.
+     */
+    private void switchTransferSyntax(String tsuid) throws IOException {
+        this.tsuid = tsuid;
+        bigEndian = tsuid.equals(UID.ExplicitVRBigEndian.uid);
+        explicitVR = !tsuid.equals(UID.ImplicitVRLittleEndian.uid);
+        if (tsuid.equals(UID.DeflatedExplicitVRLittleEndian.uid) || tsuid.equals(UID.JPIPReferencedDeflate.uid)
+                || tsuid.equals(UID.JPIPHTJ2KReferencedDeflate.uid)) {
+            if (hasZLIBHeader()) {
+                Logger.warn(false, "Image", DEFLATED_WITH_ZLIB_HEADER);
+                super.in = new InflaterInputStream(super.in);
+            } else {
+                super.in = new InflaterInputStream(super.in, inflater = new Inflater(true));
+            }
+        }
+    }
+
+    /**
+     * Executes the tag equal or greater operation.
+     *
+     * @param stopTag the stop tag.
+     * @return the operation result.
+     */
+    private static PredicateX<ImageInputStream> tagEqualOrGreater(int stopTag) {
+        return stopTag != -1 ? o -> Integer.compareUnsigned(o.tag, stopTag) >= 0 : o -> false;
+    }
+
+    /**
+     * Executes the tag value too large exception operation.
+     *
+     * @return the operation result.
+     */
+    private IOException tagValueTooLargeException() {
+        return new IOException(String.format("0x%s %s", Tag.toHexString(tag), VALUE_TOO_LARGE));
+    }
+
+    /**
+     * Controls whether bulk values are omitted, read into memory or represented by URI-backed bulk-data references.
      */
     public enum IncludeBulkData {
         /**

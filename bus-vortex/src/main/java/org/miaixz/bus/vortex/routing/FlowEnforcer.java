@@ -27,6 +27,8 @@ import org.springframework.core.io.buffer.PooledDataBuffer;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import org.miaixz.bus.core.center.function.FunctionX;
+import org.miaixz.bus.core.center.function.SupplierX;
 import org.miaixz.bus.vortex.Delivery;
 import org.miaixz.bus.vortex.Holder;
 import org.miaixz.bus.vortex.Octets;
@@ -66,40 +68,9 @@ public class FlowEnforcer {
         if (source == null) {
             return Flux.empty();
         }
-        return Flux.using(() -> acquire(delivery), lease -> protect(source, delivery), AdmissionGate.Lease::close)
+        FunctionX<AdmissionGate.Lease, Flux<DataBuffer>> relay = lease -> protect(source, delivery);
+        return Flux.using(() -> acquire(delivery), relay, AdmissionGate.Lease::close)
                 .doOnDiscard(PooledDataBuffer.class, Octets::release);
-    }
-
-    /**
-     * Adds download progress checks while preserving the source publisher for realtime streams.
-     *
-     * @param source   downstream response buffers
-     * @param delivery realtime-stream or download delivery
-     * @return source publisher with mode-specific progress protection
-     */
-    private static Flux<DataBuffer> protect(Flux<DataBuffer> source, Delivery delivery) {
-        Flux<DataBuffer> protectedSource = source.doOnDiscard(PooledDataBuffer.class, Octets::release);
-        if (delivery == Delivery.DOWNLOAD) {
-            Duration progressTimeout = Duration.ofSeconds(Holder.get().getDownloadNoProgressTimeoutSeconds());
-            return Flux.defer(() -> {
-                long started = System.nanoTime();
-                long[] bytes = new long[1];
-                return protectedSource.<DataBuffer>handle((buffer, sink) -> {
-                    bytes[0] += buffer.readableByteCount();
-                    long elapsedNanos = System.nanoTime() - started;
-                    if (elapsedNanos >= progressTimeout.toNanos()) {
-                        long bytesPerSecond = (long) (bytes[0] / (elapsedNanos / 1_000_000_000.0d));
-                        if (bytesPerSecond < Holder.get().getDownloadMinimumBytesPerSecond()) {
-                            Octets.release(buffer);
-                            sink.error(new TimeoutException("Download rate below configured minimum"));
-                            return;
-                        }
-                    }
-                    sink.next(buffer);
-                });
-            }).timeout(progressTimeout);
-        }
-        return protectedSource;
     }
 
     /**
@@ -121,6 +92,39 @@ public class FlowEnforcer {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Streaming capacity exhausted");
         }
         return lease;
+    }
+
+    /**
+     * Adds download progress checks while preserving the source publisher for realtime streams.
+     *
+     * @param source   downstream response buffers
+     * @param delivery realtime-stream or download delivery
+     * @return source publisher with mode-specific progress protection
+     */
+    private static Flux<DataBuffer> protect(Flux<DataBuffer> source, Delivery delivery) {
+        Flux<DataBuffer> protectedSource = source.doOnDiscard(PooledDataBuffer.class, Octets::release);
+        if (delivery == Delivery.DOWNLOAD) {
+            Duration progressTimeout = Duration.ofSeconds(Holder.get().getDownloadNoProgressTimeoutSeconds());
+            SupplierX<Flux<DataBuffer>> monitored = () -> {
+                long started = System.nanoTime();
+                long[] bytes = new long[1];
+                return protectedSource.<DataBuffer>handle((buffer, sink) -> {
+                    bytes[0] += buffer.readableByteCount();
+                    long elapsedNanos = System.nanoTime() - started;
+                    if (elapsedNanos >= progressTimeout.toNanos()) {
+                        long bytesPerSecond = (long) (bytes[0] / (elapsedNanos / 1_000_000_000.0d));
+                        if (bytesPerSecond < Holder.get().getDownloadMinimumBytesPerSecond()) {
+                            Octets.release(buffer);
+                            sink.error(new TimeoutException("Download rate below configured minimum"));
+                            return;
+                        }
+                    }
+                    sink.next(buffer);
+                });
+            };
+            return Flux.defer(monitored).timeout(progressTimeout);
+        }
+        return protectedSource;
     }
 
 }

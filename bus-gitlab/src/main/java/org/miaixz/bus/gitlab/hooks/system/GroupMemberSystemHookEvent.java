@@ -108,46 +108,6 @@ public class GroupMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the created at.
-     *
-     * @return the result
-     */
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Sets the created at.
-     *
-     * @param createdAt the created at value
-     */
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    /**
-     * Returns the updated at.
-     *
-     * @return the result
-     */
-
-    public Date getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Sets the updated at.
-     *
-     * @param updatedAt the updated at value
-     */
-
-    public void setUpdatedAt(Date updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    /**
      * Returns the event name.
      *
      * @return the result
@@ -159,13 +119,24 @@ public class GroupMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the event name.
+     * Returns the string.
      *
-     * @param eventName the event name value
+     * @return the result
      */
 
-    public void setEventName(String eventName) {
-        this.eventName = eventName;
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
+     * Returns the created at.
+     *
+     * @return the result
+     */
+
+    public Date getCreatedAt() {
+        return createdAt;
     }
 
     /**
@@ -179,13 +150,13 @@ public class GroupMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the group access.
+     * Returns the group id.
      *
-     * @param groupAccess the group access value
+     * @return the result
      */
 
-    public void setGroupAccess(String groupAccess) {
-        this.groupAccess = groupAccess;
+    public Long getGroupId() {
+        return groupId;
     }
 
     /**
@@ -199,16 +170,6 @@ public class GroupMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the group name.
-     *
-     * @param groupName the group name value
-     */
-
-    public void setGroupName(String groupName) {
-        this.groupName = groupName;
-    }
-
-    /**
      * Returns the group path.
      *
      * @return the result
@@ -219,33 +180,13 @@ public class GroupMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the group path.
-     *
-     * @param groupPath the group path value
-     */
-
-    public void setGroupPath(String groupPath) {
-        this.groupPath = groupPath;
-    }
-
-    /**
-     * Returns the group id.
+     * Returns the updated at.
      *
      * @return the result
      */
 
-    public Long getGroupId() {
-        return groupId;
-    }
-
-    /**
-     * Sets the group id.
-     *
-     * @param groupId the group id value
-     */
-
-    public void setGroupId(Long groupId) {
-        this.groupId = groupId;
+    public Date getUpdatedAt() {
+        return updatedAt;
     }
 
     /**
@@ -259,13 +200,13 @@ public class GroupMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the user email.
+     * Returns the user id.
      *
-     * @param userEmail the user email value
+     * @return the result
      */
 
-    public void setUserEmail(String userEmail) {
-        this.userEmail = userEmail;
+    public Long getUserId() {
+        return userId;
     }
 
     /**
@@ -279,16 +220,6 @@ public class GroupMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the user name.
-     *
-     * @param userName the user name value
-     */
-
-    public void setUserName(String userName) {
-        this.userName = userName;
-    }
-
-    /**
      * Returns the user username.
      *
      * @return the result
@@ -299,23 +230,83 @@ public class GroupMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Sets the user username.
+     * Sets the created at.
      *
-     * @param userUsername the user username value
+     * @param createdAt the created at value
      */
 
-    public void setUserUsername(String userUsername) {
-        this.userUsername = userUsername;
+    public void setCreatedAt(Date createdAt) {
+        this.createdAt = createdAt;
     }
 
     /**
-     * Returns the user id.
+     * Sets the event name.
      *
-     * @return the result
+     * @param eventName the event name value
      */
 
-    public Long getUserId() {
-        return userId;
+    public void setEventName(String eventName) {
+        this.eventName = eventName;
+    }
+
+    /**
+     * Sets the group access.
+     *
+     * @param groupAccess the group access value
+     */
+
+    public void setGroupAccess(String groupAccess) {
+        this.groupAccess = groupAccess;
+    }
+
+    /**
+     * Sets the group id.
+     *
+     * @param groupId the group id value
+     */
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
+    }
+
+    /**
+     * Sets the group name.
+     *
+     * @param groupName the group name value
+     */
+
+    public void setGroupName(String groupName) {
+        this.groupName = groupName;
+    }
+
+    /**
+     * Sets the group path.
+     *
+     * @param groupPath the group path value
+     */
+
+    public void setGroupPath(String groupPath) {
+        this.groupPath = groupPath;
+    }
+
+    /**
+     * Sets the updated at.
+     *
+     * @param updatedAt the updated at value
+     */
+
+    public void setUpdatedAt(Date updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Sets the user email.
+     *
+     * @param userEmail the user email value
+     */
+
+    public void setUserEmail(String userEmail) {
+        this.userEmail = userEmail;
     }
 
     /**
@@ -329,14 +320,23 @@ public class GroupMemberSystemHookEvent extends AbstractSystemHookEvent {
     }
 
     /**
-     * Returns the string.
+     * Sets the user name.
      *
-     * @return the result
+     * @param userName the user name value
      */
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    public void setUserName(String userName) {
+        this.userName = userName;
+    }
+
+    /**
+     * Sets the user username.
+     *
+     * @param userUsername the user username value
+     */
+
+    public void setUserUsername(String userUsername) {
+        this.userUsername = userUsername;
     }
 
 }

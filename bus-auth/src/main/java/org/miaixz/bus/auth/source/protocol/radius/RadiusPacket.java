@@ -23,8 +23,8 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.miaixz.bus.core.lang.Assert;
-import org.miaixz.bus.core.lang.Enumers;
 import org.miaixz.bus.core.lang.Symbol;
+import org.miaixz.bus.core.net.Protocol;
 
 /**
  * Defines the common contract of the six typed RADIUS packets implemented by the packet codecs.
@@ -36,6 +36,13 @@ import org.miaixz.bus.core.lang.Symbol;
  * @author Kimi Liu
  */
 public interface RadiusPacket {
+
+    /**
+     * Returns raw Attributes in wire order.
+     *
+     * @return immutable ordered Attribute list
+     */
+    List<RadiusAttribute> attributes();
 
     /**
      * Returns the Code fixed by the concrete packet type.
@@ -52,77 +59,10 @@ public interface RadiusPacket {
     Header header();
 
     /**
-     * Returns raw Attributes in wire order.
-     *
-     * @return immutable ordered Attribute list
-     */
-    List<RadiusAttribute> attributes();
-
-    /**
-     * Identifies the header semantics selected by the trusted transport boundary.
-     *
-     * @author Kimi Liu
-     */
-    enum Version implements Enumers<Version> {
-
-        /**
-         * Historic RADIUS header semantics used by UDP, TCP, and historic RADIUS/TLS.
-         */
-        RADIUS_1_0(10),
-
-        /**
-         * RFC 9765 Token header semantics negotiated with ALPN {@code radius/1.1}.
-         */
-        RADIUS_1_1(11);
-
-        /**
-         * Stable persistence code independent of declaration order.
-         */
-        private final int code;
-
-        /**
-         * Creates a RADIUS wire version.
-         *
-         * @param code stable persistence code
-         */
-        Version(final int code) {
-            this.code = code;
-        }
-
-        /**
-         * Returns the stable persistence code.
-         *
-         * @return version persistence code
-         */
-        @Override
-        public int code() {
-            return code;
-        }
-
-    }
-
-    /**
-     * Marks the mutually exclusive historic and RADIUS/1.1 header representations.
-     *
-     * @author Kimi Liu
-     */
-    interface Header {
-
-        /**
-         * Returns the wire semantics represented by this header.
-         *
-         * @return exact RADIUS version
-         */
-        Version version();
-
-    }
-
-    /**
      * Carries the RFC 2865/2866 Identifier and 16-octet Authenticator.
      *
      * @param identifier    unsigned one-octet request correlation identifier
      * @param authenticator exact 16-octet Request or Response Authenticator
-     * @author Kimi Liu
      */
     record LegacyHeader(int identifier, byte[] authenticator) implements Header {
 
@@ -138,16 +78,6 @@ public interface RadiusPacket {
             Assert.notNull(authenticator, "RADIUS Authenticator must not be null");
             Assert.isTrue(authenticator.length == 16, "RADIUS Authenticator must contain exactly 16 octets");
             authenticator = authenticator.clone();
-        }
-
-        /**
-         * Returns the historic RADIUS header version.
-         *
-         * @return RADIUS 1.0 header semantics
-         */
-        @Override
-        public Version version() {
-            return Version.RADIUS_1_0;
         }
 
         /**
@@ -193,13 +123,22 @@ public interface RadiusPacket {
                     + Symbol.BRACKET_RIGHT;
         }
 
+        /**
+         * Returns the historic RADIUS header version.
+         *
+         * @return RADIUS 1.0 header semantics
+         */
+        @Override
+        public Protocol version() {
+            return Protocol.RADIUS_1_0;
+        }
+
     }
 
     /**
      * Carries the RFC 9765 four-octet opaque request/response correlation Token.
      *
      * @param token exact four-octet opaque Token
-     * @author Kimi Liu
      */
     record Radius11Header(byte[] token) implements Header {
 
@@ -213,26 +152,6 @@ public interface RadiusPacket {
             Assert.notNull(token, "RADIUS/1.1 Token must not be null");
             Assert.isTrue(token.length == 4, "RADIUS/1.1 Token must contain exactly four octets");
             token = token.clone();
-        }
-
-        /**
-         * Returns the RADIUS/1.1 header version.
-         *
-         * @return RADIUS 1.1 header semantics
-         */
-        @Override
-        public Version version() {
-            return Version.RADIUS_1_1;
-        }
-
-        /**
-         * Returns a detached opaque Token copy.
-         *
-         * @return copied four Token octets
-         */
-        @Override
-        public byte[] token() {
-            return token.clone();
         }
 
         /**
@@ -257,6 +176,16 @@ public interface RadiusPacket {
         }
 
         /**
+         * Returns a detached opaque Token copy.
+         *
+         * @return copied four Token octets
+         */
+        @Override
+        public byte[] token() {
+            return token.clone();
+        }
+
+        /**
          * Returns structural diagnostics without rendering Token octets.
          *
          * @return safe RADIUS/1.1 header text
@@ -265,6 +194,30 @@ public interface RadiusPacket {
         public String toString() {
             return "Radius11Header[tokenLength=" + token.length + Symbol.BRACKET_RIGHT;
         }
+
+        /**
+         * Returns the RADIUS/1.1 header version.
+         *
+         * @return RADIUS 1.1 header semantics
+         */
+        @Override
+        public Protocol version() {
+            return Protocol.RADIUS_1_1;
+        }
+
+    }
+
+    /**
+     * Marks the mutually exclusive historic and RADIUS/1.1 header representations.
+     */
+    interface Header {
+
+        /**
+         * Returns the wire semantics represented by this header.
+         *
+         * @return exact RADIUS version
+         */
+        Protocol version();
 
     }
 

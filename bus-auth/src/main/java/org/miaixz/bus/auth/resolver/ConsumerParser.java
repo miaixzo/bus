@@ -46,28 +46,6 @@ public class ConsumerParser {
     }
 
     /**
-     * Validates and freezes exact absolute redirect URI lexical values.
-     *
-     * @param values external redirect URI values
-     * @param label  safe semantic label used in validation messages
-     * @return immutable validated URI list
-     */
-    private static List<String> uris(final List<String> values, final String label) {
-        Assert.notNull(values, label + " list must not be null");
-        for (String value : values) {
-            try {
-                final URI uri = new URI(Assert.notBlank(value, label + " must not be blank"));
-                if (!uri.isAbsolute() || uri.getFragment() != null) {
-                    throw new ValidateException(label + " must be absolute and must not contain a fragment");
-                }
-            } catch (URISyntaxException cause) {
-                throw new ValidateException(label + " is invalid", cause);
-            }
-        }
-        return List.copyOf(values);
-    }
-
-    /**
      * Validates Source and consumer ownership without performing data access.
      *
      * @param source     exact Source Blueprint entry that requested the data
@@ -100,6 +78,28 @@ public class ConsumerParser {
                 authenticationMethods, loaded.clientAssertionKeyId(), loaded.subjectType(), loaded.sectorIdentifier(),
                 loaded.idTokenEncryptionKeyId(), loaded.idTokenEncryptionAlgorithm(), loaded.idTokenEncryptionMethod(),
                 loaded.metadata());
+    }
+
+    /**
+     * Validates and freezes exact absolute redirect URI lexical values.
+     *
+     * @param values external redirect URI values
+     * @param label  safe semantic label used in validation messages
+     * @return immutable validated URI list
+     */
+    private static List<String> uris(final List<String> values, final String label) {
+        Assert.notNull(values, label + " list must not be null");
+        for (String value : values) {
+            try {
+                final URI uri = new URI(Assert.notBlank(value, label + " must not be blank"));
+                if (!uri.isAbsolute() || uri.getFragment() != null) {
+                    throw new ValidateException(label + " must be absolute and must not contain a fragment");
+                }
+            } catch (URISyntaxException cause) {
+                throw new ValidateException(label + " is invalid", cause);
+            }
+        }
+        return List.copyOf(values);
     }
 
 }

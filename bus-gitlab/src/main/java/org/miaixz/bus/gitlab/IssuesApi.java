@@ -52,404 +52,117 @@ public class IssuesApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Get all issues the authenticated user has access to. Only returns issues created by the current user.
+     * Adds spent time for this issue
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /issues</code>
-     * </pre>
-     *
-     * @return a list of user's issues
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getIssues() throws RelevantException {
-        return (getIssues(getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get all issues the authenticated user has access to using the specified page and per page setting. Only returns
-     * issues created by the current user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /issues</code>
-     * </pre>
-     *
-     * @param page    the page to get
-     * @param perPage the number of issues per page
-     * @return the list of issues in the specified range
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getIssues(int page, int perPage) throws RelevantException {
-        Response response = get(Response.Status.OK, getPageQueryParams(page, perPage), "issues");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a Pager of all issues the authenticated user has access to. Only returns issues created by the current user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /issues</code>
-     * </pre>
-     * <p>
-     * r
-     *
-     * @param itemsPerPage the number of issues per page
-     * @return the Pager of issues in the specified range
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Issue> getIssues(int itemsPerPage) throws RelevantException {
-        return (new Pager<>(this, Issue.class, itemsPerPage, null, "issues"));
-    }
-
-    /**
-     * Get all issues the authenticated user has access to as a Stream. Only returns issues created by the current user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /issues</code>
-     * </pre>
-     *
-     * @return a Stream of user's issues
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Issue> getIssuesStream() throws RelevantException {
-        return (getIssues(getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of project's issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a list of project's issues
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getIssues(Object projectIdOrPath) throws RelevantException {
-        return (getIssues(projectIdOrPath, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of project's issues using the specified page and per page settings.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param page            the page to get
-     * @param perPage         the number of issues per page
-     * @return the list of issues in the specified range
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getIssues(Object projectIdOrPath, int page, int perPage) throws RelevantException {
-        Response response = get(
-                Response.Status.OK,
-                getPageQueryParams(page, perPage),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a Pager of project's issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param itemsPerPage    the number of issues per page
-     * @return the Pager of issues in the specified range
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Issue> getIssues(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
-        return (new Pager<>(this, Issue.class, itemsPerPage, null, "projects", getProjectIdOrPath(projectIdOrPath),
-                "issues"));
-    }
-
-    /**
-     * Get a Stream of project's issues. Only returns the first page
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @return a Stream of project's issues
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Issue> getIssuesStream(Object projectIdOrPath) throws RelevantException {
-        return (getIssues(projectIdOrPath, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of project's issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filter          {@link IssueFilter} a IssueFilter instance with the filter settings
-     * @return the list of issues in the specified range.
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getIssues(Object projectIdOrPath, IssueFilter filter) throws RelevantException {
-        return (getIssues(projectIdOrPath, filter, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of project's issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filter          {@link IssueFilter} a IssueFilter instance with the filter settings.
-     * @param page            the page to get.
-     * @param perPage         the number of projects per page.
-     * @return the list of issues in the specified range.
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getIssues(Object projectIdOrPath, IssueFilter filter, int page, int perPage)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams(page, perPage));
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get a list of project's issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filter          {@link IssueFilter} a IssueFilter instance with the filter settings.
-     * @param itemsPerPage    the number of Project instances that will be fetched per page.
-     * @return the Pager of issues in the specified range.
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Issue> getIssues(Object projectIdOrPath, IssueFilter filter, int itemsPerPage)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
-        return (new Pager<>(this, Issue.class, itemsPerPage, formData.asMap(), "projects",
-                getProjectIdOrPath(projectIdOrPath), "issues"));
-    }
-
-    /**
-     * Get a Stream of project's issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param filter          {@link IssueFilter} a IssueFilter instance with the filter settings
-     * @return a Stream of issues in the specified range.
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Issue> getIssuesStream(Object projectIdOrPath, IssueFilter filter) throws RelevantException {
-        return (getIssues(projectIdOrPath, filter, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get all issues the authenticated user has access to. By default it returns only issues created by the current
-     * user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /issues</code>
-     * </pre>
-     *
-     * @param filter {@link IssueFilter} a IssueFilter instance with the filter settings
-     * @return the list of issues in the specified range.
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getIssues(IssueFilter filter) throws RelevantException {
-        return (getIssues(filter, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get all issues the authenticated user has access to. By default it returns only issues created by the current
-     * user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /issues</code>
-     * </pre>
-     *
-     * @param filter  {@link IssueFilter} a IssueFilter instance with the filter settings.
-     * @param page    the page to get.
-     * @param perPage the number of projects per page.
-     * @return the list of issues in the specified range.
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getIssues(IssueFilter filter, int page, int perPage) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams(page, perPage));
-        Response response = get(Response.Status.OK, formData.asMap(), "issues");
-        return (response.readEntity(new GenericType<>() {
-        }));
-    }
-
-    /**
-     * Get all issues the authenticated user has access to. By default it returns only issues created by the current
-     * user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /issues</code>
-     * </pre>
-     *
-     * @param filter       {@link IssueFilter} a IssueFilter instance with the filter settings.
-     * @param itemsPerPage the number of Project instances that will be fetched per page.
-     * @return the Pager of issues in the specified range.
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Issue> getIssues(IssueFilter filter, int itemsPerPage) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
-        return (new Pager<>(this, Issue.class, itemsPerPage, formData.asMap(), "issues"));
-    }
-
-    /**
-     * Get all issues the authenticated user has access to. By default it returns only issues created by the current
-     * user.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /issues</code>
-     * </pre>
-     *
-     * @param filter {@link IssueFilter} a IssueFilter instance with the filter settings
-     * @return the Stream of issues in the specified range.
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Issue> getIssuesStream(IssueFilter filter) throws RelevantException {
-        return (getIssues(filter, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of a group’s issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @return a List of issues for the specified group
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getGroupIssues(Object groupIdOrPath) throws RelevantException {
-        return (getGroupIssues(groupIdOrPath, null, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a Pager of groups's issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param itemsPerPage  the number of Issue instances that will be fetched per page.
-     * @return the Pager of issues for the specified group
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Issue> getGroupIssues(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
-        return (getGroupIssues(groupIdOrPath, null, itemsPerPage));
-    }
-
-    /**
-     * Get a Stream of a group’s issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @return a Stream of issues for the specified group and filter
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Issue> getGroupIssuesStream(Object groupIdOrPath) throws RelevantException {
-        return (getGroupIssues(groupIdOrPath, null, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a list of a group’s issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param filter        {@link IssueFilter} a IssueFilter instance with the filter settings.
-     * @return a List of issues for the specified group and filter
-     * @throws RelevantException if any exception occurs
-     */
-    public List<Issue> getGroupIssues(Object groupIdOrPath, IssueFilter filter) throws RelevantException {
-        return (getGroupIssues(groupIdOrPath, filter, getDefaultPerPage()).all());
-    }
-
-    /**
-     * Get a list of groups's issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param filter        {@link IssueFilter} a IssueFilter instance with the filter settings.
-     * @param itemsPerPage  the number of Issue instances that will be fetched per page.
-     * @return the Pager of issues for the specified group and filter
-     * @throws RelevantException if any exception occurs
-     */
-    public Pager<Issue> getGroupIssues(Object groupIdOrPath, IssueFilter filter, int itemsPerPage)
-            throws RelevantException {
-        GitLabApiForm formData = (filter != null ? new GitLabApiForm(filter.getQueryParams()) : new GitLabApiForm());
-        return (new Pager<>(this, Issue.class, itemsPerPage, formData.asMap(), "groups",
-                getGroupIdOrPath(groupIdOrPath), "issues"));
-    }
-
-    /**
-     * Get a Stream of a group’s issues.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
-     * @param filter        {@link IssueFilter} a IssueFilter instance with the filter settings.
-     * @return a Stream of issues for the specified group and filter
-     * @throws RelevantException if any exception occurs
-     */
-    public Stream<Issue> getGroupIssuesStream(Object groupIdOrPath, IssueFilter filter) throws RelevantException {
-        return (getGroupIssues(groupIdOrPath, filter, getDefaultPerPage()).stream());
-    }
-
-    /**
-     * Get a single project issue.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid</code>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/add_spent_time</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
      * @param issueIid        the internal ID of a project's issue
-     * @return the specified Issue instance
+     * @param duration        the duration in seconds
+     * @return a TimeSTats instance
      * @throws RelevantException if any exception occurs
      */
-    public Issue getIssue(Object projectIdOrPath, Long issueIid) throws RelevantException {
-        Response response = get(
+    public TimeStats addSpentTime(Object projectIdOrPath, Long issueIid, int duration) throws RelevantException {
+        return (addSpentTime(projectIdOrPath, issueIid, new Duration(duration)));
+    }
+
+    /**
+     * Adds spent time for this issue
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/add_spent_time</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the internal ID of a project's issue
+     * @param duration        Human readable format, e.g. 3h30m
+     * @return a TimeSTats instance
+     * @throws RelevantException if any exception occurs
+     */
+    public TimeStats addSpentTime(Object projectIdOrPath, Long issueIid, String duration) throws RelevantException {
+        return (addSpentTime(projectIdOrPath, issueIid, new Duration(duration)));
+    }
+
+    /**
+     * Adds spent time for this issue
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/add_spent_time</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the internal ID of a project's issue
+     * @param duration        the duration of time spent
+     * @return a TimeSTats instance
+     * @throws RelevantException if any exception occurs
+     */
+    public TimeStats addSpentTime(Object projectIdOrPath, Long issueIid, Duration duration) throws RelevantException {
+
+        if (issueIid == null) {
+            throw new RuntimeException("issue IID cannot be null");
+        }
+
+        String durationString = (duration != null ? Duration.toString(duration.getSeconds(), false) : null);
+        GitLabApiForm formData = new GitLabApiForm().withParam("duration", durationString, true);
+
+        Response response = post(
+                Response.Status.CREATED,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "add_spent_time");
+        return (response.readEntity(TimeStats.class));
+    }
+
+    /**
+     * Updates an existing project issue to change the assignee.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
+     * @param issueIid        the issue IID to update, required
+     * @param assigneeId      the ID of the user to assign issue to, required
+     * @return an instance of the updated Issue
+     * @throws RelevantException if any exception occurs
+     */
+    public Issue assignIssue(Object projectIdOrPath, Long issueIid, Long assigneeId) throws RelevantException {
+        return assignIssue(projectIdOrPath, issueIid, Collections.singletonList(assigneeId));
+    }
+
+    /**
+     * Updates an existing project issue to change the assignees.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
+     * @param issueIid        the issue IID to update, required
+     * @param assigneeIds     the IDs of the user to assign issue to, required, use an empty list to clear the assignees
+     * @return an instance of the updated Issue
+     * @throws RelevantException if any exception occurs
+     */
+    public Issue assignIssue(Object projectIdOrPath, Long issueIid, List<Long> assigneeIds) throws RelevantException {
+
+        if (issueIid == null) {
+            throw new RuntimeException("issue IID cannot be null");
+        }
+
+        // replace empty list with an invalid userId (clears the assignees in gitlab)
+        if (assigneeIds.isEmpty()) {
+            assigneeIds = Collections.singletonList(0L);
+        }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("assignee_ids", assigneeIds);
+        Response response = put(
                 Response.Status.OK,
-                getDefaultPerPageParam(),
+                formData.asMap(),
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "issues",
@@ -458,22 +171,32 @@ public class IssuesApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Get a single project issue as an Optional instance.
+     * Closes an existing project issue.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid</code>
+     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid</code>
      * </pre>
      *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the internal ID of a project's issue
-     * @return the specified Issue as an Optional instance
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
+     * @param issueIid        the issue IID to update, required
+     * @return an instance of the updated Issue
+     * @throws RelevantException if any exception occurs
      */
-    public Optional<Issue> getOptionalIssue(Object projectIdOrPath, Long issueIid) {
-        try {
-            return (Optional.ofNullable(getIssue(projectIdOrPath, issueIid)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
+    public Issue closeIssue(Object projectIdOrPath, Long issueIid) throws RelevantException {
+
+        if (issueIid == null) {
+            throw new RuntimeException("issue IID cannot be null");
         }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", StateEvent.CLOSE);
+        Response response = put(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid);
+        return (response.readEntity(Issue.class));
     }
 
     /**
@@ -604,166 +327,72 @@ public class IssuesApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Closes an existing project issue.
+     * Creates a two-way relation between two issues. User must be allowed to update both issues in order to succeed.
+     *
+     * <p>
+     * NOTE: Only available in GitLab Starter, GitLab Bronze, and higher tiers.
+     * </p>
      *
      * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid</code>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/links</code>
      * </pre>
      *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
-     * @param issueIid        the issue IID to update, required
-     * @return an instance of the updated Issue
+     * @param projectIdOrPath       the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid              the internal ID of a project's issue
+     * @param targetProjectIdOrPath the project in the form of an Long(ID), String(path), or Project instance of the
+     *                              target project
+     * @param targetIssueIid        the internal ID of a target project’s issue
+     * @return an instance of IssueLink holding the link relationship
      * @throws RelevantException if any exception occurs
      */
-    public Issue closeIssue(Object projectIdOrPath, Long issueIid) throws RelevantException {
-
-        if (issueIid == null) {
-            throw new RuntimeException("issue IID cannot be null");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", StateEvent.CLOSE);
-        Response response = put(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid);
-        return (response.readEntity(Issue.class));
-    }
-
-    /**
-     * Reopens an existing project issue.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
-     * @param issueIid        the issue IID to update, required
-     * @return an instance of the updated Issue
-     * @throws RelevantException if any exception occurs
-     */
-    public Issue reopenIssue(Object projectIdOrPath, Long issueIid) throws RelevantException {
-
-        if (issueIid == null) {
-            throw new RuntimeException("issue IID cannot be null");
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", StateEvent.REOPEN);
-        Response response = put(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid);
-        return (response.readEntity(Issue.class));
-    }
-
-    /**
-     * Updates an existing project issue. This call can also be used to mark an issue as closed.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
-     * @param issueIid        the issue IID to update, required
-     * @param title           the title of an issue, optional
-     * @param description     the description of an issue, optional
-     * @param confidential    set the issue to be confidential, default is false, optional
-     * @param assigneeIds     the IDs of the users to assign issue, optional
-     * @param milestoneId     the ID of a milestone to assign issue, optional
-     * @param labels          comma-separated label names for an issue, optional
-     * @param stateEvent      the state event of an issue. Set close to close the issue and reopen to reopen it,
-     *                        optional
-     * @param updatedAt       sets the updated date, requires admin or project owner rights, optional
-     * @param dueDate         the due date, optional
-     * @return an instance of the updated Issue
-     * @throws RelevantException if any exception occurs
-     */
-    public Issue updateIssue(
+    public IssueLink createIssueLink(
             Object projectIdOrPath,
             Long issueIid,
-            String title,
-            String description,
-            Boolean confidential,
-            List<Long> assigneeIds,
-            Long milestoneId,
-            String labels,
-            StateEvent stateEvent,
-            Date updatedAt,
-            Date dueDate) throws RelevantException {
+            Object targetProjectIdOrPath,
+            Long targetIssueIid) throws RelevantException {
+        return createIssueLink(projectIdOrPath, issueIid, targetProjectIdOrPath, targetIssueIid, null);
+    }
 
-        if (issueIid == null) {
-            throw new RuntimeException("issue IID cannot be null");
-        }
+    /**
+     * Creates a two-way relation between two issues. User must be allowed to update both issues in order to succeed.
+     *
+     * <p>
+     * NOTE: Only available in GitLab Starter, GitLab Bronze, and higher tiers.
+     * </p>
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/links</code>
+     * </pre>
+     *
+     * @param projectIdOrPath       the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid              the internal ID of a project's issue
+     * @param targetProjectIdOrPath the project in the form of an Long(ID), String(path), or Project instance of the
+     *                              target project
+     * @param targetIssueIid        the internal ID of a target project’s issue
+     * @param linkType              the type of the relation (optional), defaults to {@link LinkType#RELATES_TO}.
+     * @return an instance of IssueLink holding the link relationship
+     * @throws RelevantException if any exception occurs
+     */
+    public IssueLink createIssueLink(
+            Object projectIdOrPath,
+            Long issueIid,
+            Object targetProjectIdOrPath,
+            Long targetIssueIid,
+            LinkType linkType) throws RelevantException {
 
-        GitLabApiForm formData = new GitLabApiForm().withParam("title", title).withParam("description", description)
-                .withParam("confidential", confidential).withParam("assignee_ids", assigneeIds)
-                .withParam("milestone_id", milestoneId).withParam("labels", labels).withParam("state_event", stateEvent)
-                .withParam("updated_at", updatedAt).withParam("due_date", dueDate);
-        Response response = put(
+        GitLabApiForm formData = new GitLabApiForm()
+                .withParam("target_project_id", getProjectIdOrPath(targetProjectIdOrPath), true)
+                .withParam("target_issue_iid", targetIssueIid, true).withParam("link_type", linkType, false);
+
+        Response response = post(
                 Response.Status.OK,
                 formData.asMap(),
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
                 "issues",
-                issueIid);
-        return (response.readEntity(Issue.class));
-    }
-
-    /**
-     * Updates an existing project issue to change the assignee.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
-     * @param issueIid        the issue IID to update, required
-     * @param assigneeId      the ID of the user to assign issue to, required
-     * @return an instance of the updated Issue
-     * @throws RelevantException if any exception occurs
-     */
-    public Issue assignIssue(Object projectIdOrPath, Long issueIid, Long assigneeId) throws RelevantException {
-        return assignIssue(projectIdOrPath, issueIid, Collections.singletonList(assigneeId));
-    }
-
-    /**
-     * Updates an existing project issue to change the assignees.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
-     * @param issueIid        the issue IID to update, required
-     * @param assigneeIds     the IDs of the user to assign issue to, required, use an empty list to clear the assignees
-     * @return an instance of the updated Issue
-     * @throws RelevantException if any exception occurs
-     */
-    public Issue assignIssue(Object projectIdOrPath, Long issueIid, List<Long> assigneeIds) throws RelevantException {
-
-        if (issueIid == null) {
-            throw new RuntimeException("issue IID cannot be null");
-        }
-
-        // replace empty list with an invalid userId (clears the assignees in gitlab)
-        if (assigneeIds.isEmpty()) {
-            assigneeIds = Collections.singletonList(0L);
-        }
-
-        GitLabApiForm formData = new GitLabApiForm().withParam("assignee_ids", assigneeIds);
-        Response response = put(
-                Response.Status.OK,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid);
-        return (response.readEntity(Issue.class));
+                issueIid,
+                "links");
+        return (response.readEntity(IssueLink.class));
     }
 
     /**
@@ -790,6 +419,36 @@ public class IssuesApi extends AbstractApi implements Constants {
                 getProjectIdOrPath(projectIdOrPath),
                 "issues",
                 issueIid);
+    }
+
+    /**
+     * Deletes an issue link, thus removes the two-way relationship.
+     *
+     * <p>
+     * NOTE: Only available in GitLab Starter, GitLab Bronze, and higher tiers.
+     * </p>
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/links/:issue_link_id</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the internal ID of a project's issue, required
+     * @param issueLinkId     the ID of an issue relationship, required
+     * @return an instance of IssueLink holding the deleted link relationship
+     * @throws RelevantException if any exception occurs
+     */
+    public IssueLink deleteIssueLink(Object projectIdOrPath, Long issueIid, Long issueLinkId) throws RelevantException {
+        Response response = delete(
+                Response.Status.OK,
+                null,
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "links",
+                issueLinkId);
+        return (response.readEntity(IssueLink.class));
     }
 
     /**
@@ -860,176 +519,27 @@ public class IssuesApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Resets the estimated time for this issue to 0 seconds.
+     * Gets issues count statistics for given project.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/reset_time_estimate</code>
+     * <code>GitLab Endpoint: GET /projects/:projectId/issues_statistics</code>
      * </pre>
      *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the internal ID of a project's issue
-     * @return a TimeSTats instance
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
+     * @param filter          {@link IssuesStatisticsFilter} a IssuesStatisticsFilter instance with the filter settings.
+     * @return an IssuesStatistics instance with the statistics for the matched issues
      * @throws RelevantException if any exception occurs
      */
-    public TimeStats resetEstimatedTime(Object projectIdOrPath, Long issueIid) throws RelevantException {
-
-        if (issueIid == null) {
-            throw new RuntimeException("issue IID cannot be null");
-        }
-
-        Response response = post(
-                Response.Status.OK,
-                new GitLabApiForm().asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "reset_time_estimate");
-        return (response.readEntity(TimeStats.class));
-    }
-
-    /**
-     * Adds spent time for this issue
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/add_spent_time</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the internal ID of a project's issue
-     * @param duration        the duration in seconds
-     * @return a TimeSTats instance
-     * @throws RelevantException if any exception occurs
-     */
-    public TimeStats addSpentTime(Object projectIdOrPath, Long issueIid, int duration) throws RelevantException {
-        return (addSpentTime(projectIdOrPath, issueIid, new Duration(duration)));
-    }
-
-    /**
-     * Adds spent time for this issue
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/add_spent_time</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the internal ID of a project's issue
-     * @param duration        Human readable format, e.g. 3h30m
-     * @return a TimeSTats instance
-     * @throws RelevantException if any exception occurs
-     */
-    public TimeStats addSpentTime(Object projectIdOrPath, Long issueIid, String duration) throws RelevantException {
-        return (addSpentTime(projectIdOrPath, issueIid, new Duration(duration)));
-    }
-
-    /**
-     * Adds spent time for this issue
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/add_spent_time</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the internal ID of a project's issue
-     * @param duration        the duration of time spent
-     * @return a TimeSTats instance
-     * @throws RelevantException if any exception occurs
-     */
-    public TimeStats addSpentTime(Object projectIdOrPath, Long issueIid, Duration duration) throws RelevantException {
-
-        if (issueIid == null) {
-            throw new RuntimeException("issue IID cannot be null");
-        }
-
-        String durationString = (duration != null ? Duration.toString(duration.getSeconds(), false) : null);
-        GitLabApiForm formData = new GitLabApiForm().withParam("duration", durationString, true);
-
-        Response response = post(
-                Response.Status.CREATED,
-                formData.asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "add_spent_time");
-        return (response.readEntity(TimeStats.class));
-    }
-
-    /**
-     * Resets the total spent time for this issue to 0 seconds.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/reset_spent_time</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the internal ID of a project's issue
-     * @return a TimeSTats instance
-     * @throws RelevantException if any exception occurs
-     */
-    public TimeStats resetSpentTime(Object projectIdOrPath, Long issueIid) throws RelevantException {
-
-        if (issueIid == null) {
-            throw new RuntimeException("issue IID cannot be null");
-        }
-
-        Response response = post(
-                Response.Status.OK,
-                new GitLabApiForm().asMap(),
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "reset_spent_time");
-        return (response.readEntity(TimeStats.class));
-    }
-
-    /**
-     * Get time tracking stats.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/time_stats</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the internal ID of a project's issue
-     * @return a TimeStats instance
-     * @throws RelevantException if any exception occurs
-     */
-    public TimeStats getTimeTrackingStats(Object projectIdOrPath, Long issueIid) throws RelevantException {
-
-        if (issueIid == null) {
-            throw new RuntimeException("issue IID cannot be null");
-        }
-
+    public IssuesStatistics geProjectIssuesStatistics(Object projectIdOrPath, IssuesStatisticsFilter filter)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
         Response response = get(
                 Response.Status.OK,
-                new GitLabApiForm().asMap(),
+                formData.asMap(),
                 "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "time_stats");
-        return (response.readEntity(TimeStats.class));
-    }
-
-    /**
-     * Get time tracking stats as an Optional instance
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/time_stats</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the internal ID of a project's issue
-     * @return a TimeStats as an Optional instance
-     */
-    public Optional<TimeStats> getOptionalTimeTrackingStats(Object projectIdOrPath, Long issueIid) {
-        try {
-            return (Optional.ofNullable(getTimeTrackingStats(projectIdOrPath, issueIid)));
-        } catch (RelevantException glae) {
-            return (GitLabApi.createOptionalFromException(glae));
-        }
+                this.getProjectIdOrPath(projectIdOrPath),
+                "issues_statistics");
+        return (response.readEntity(IssuesStatistics.class));
     }
 
     /**
@@ -1113,6 +623,151 @@ public class IssuesApi extends AbstractApi implements Constants {
     }
 
     /**
+     * Get a list of a group’s issues.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @return a List of issues for the specified group
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Issue> getGroupIssues(Object groupIdOrPath) throws RelevantException {
+        return (getGroupIssues(groupIdOrPath, null, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a Pager of groups's issues.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param itemsPerPage  the number of Issue instances that will be fetched per page.
+     * @return the Pager of issues for the specified group
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Issue> getGroupIssues(Object groupIdOrPath, int itemsPerPage) throws RelevantException {
+        return (getGroupIssues(groupIdOrPath, null, itemsPerPage));
+    }
+
+    /**
+     * Get a list of a group’s issues.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param filter        {@link IssueFilter} a IssueFilter instance with the filter settings.
+     * @return a List of issues for the specified group and filter
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Issue> getGroupIssues(Object groupIdOrPath, IssueFilter filter) throws RelevantException {
+        return (getGroupIssues(groupIdOrPath, filter, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of groups's issues.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param filter        {@link IssueFilter} a IssueFilter instance with the filter settings.
+     * @param itemsPerPage  the number of Issue instances that will be fetched per page.
+     * @return the Pager of issues for the specified group and filter
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Issue> getGroupIssues(Object groupIdOrPath, IssueFilter filter, int itemsPerPage)
+            throws RelevantException {
+        GitLabApiForm formData = (filter != null ? new GitLabApiForm(filter.getQueryParams()) : new GitLabApiForm());
+        return (new Pager<>(this, Issue.class, itemsPerPage, formData.asMap(), "groups",
+                getGroupIdOrPath(groupIdOrPath), "issues"));
+    }
+
+    /**
+     * Gets issues count statistics for given group.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:groupId/issues_statistics</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
+     * @param filter        {@link IssuesStatisticsFilter} a IssuesStatisticsFilter instance with the filter settings
+     * @return an IssuesStatistics instance with the statistics for the matched issues
+     * @throws RelevantException if any exception occurs
+     */
+    public IssuesStatistics getGroupIssuesStatistics(Object groupIdOrPath, IssuesStatisticsFilter filter)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
+        Response response = get(
+                Response.Status.OK,
+                formData.asMap(),
+                "groups",
+                this.getGroupIdOrPath(groupIdOrPath),
+                "issues_statistics");
+        return (response.readEntity(IssuesStatistics.class));
+    }
+
+    /**
+     * Get a Stream of a group’s issues.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @return a Stream of issues for the specified group and filter
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Issue> getGroupIssuesStream(Object groupIdOrPath) throws RelevantException {
+        return (getGroupIssues(groupIdOrPath, null, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of a group’s issues.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /groups/:id/issues</code>
+     * </pre>
+     *
+     * @param groupIdOrPath the group in the form of an Long(ID), String(path), or Group instance
+     * @param filter        {@link IssueFilter} a IssueFilter instance with the filter settings.
+     * @return a Stream of issues for the specified group and filter
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Issue> getGroupIssuesStream(Object groupIdOrPath, IssueFilter filter) throws RelevantException {
+        return (getGroupIssues(groupIdOrPath, filter, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a single project issue.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the internal ID of a project's issue
+     * @return the specified Issue instance
+     * @throws RelevantException if any exception occurs
+     */
+    public Issue getIssue(Object projectIdOrPath, Long issueIid) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getDefaultPerPageParam(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid);
+        return (response.readEntity(Issue.class));
+    }
+
+    /**
      * Get a list of related issues of a given issue, sorted by the relationship creation datetime (ascending). Issues
      * will be filtered according to the user authorizations.
      *
@@ -1179,102 +834,344 @@ public class IssuesApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Creates a two-way relation between two issues. User must be allowed to update both issues in order to succeed.
-     *
-     * <p>
-     * NOTE: Only available in GitLab Starter, GitLab Bronze, and higher tiers.
-     * </p>
+     * Get all issues the authenticated user has access to. Only returns issues created by the current user.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/links</code>
+     * <code>GitLab Endpoint: GET /issues</code>
      * </pre>
      *
-     * @param projectIdOrPath       the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid              the internal ID of a project's issue
-     * @param targetProjectIdOrPath the project in the form of an Long(ID), String(path), or Project instance of the
-     *                              target project
-     * @param targetIssueIid        the internal ID of a target project’s issue
-     * @return an instance of IssueLink holding the link relationship
+     * @return a list of user's issues
      * @throws RelevantException if any exception occurs
      */
-    public IssueLink createIssueLink(
-            Object projectIdOrPath,
-            Long issueIid,
-            Object targetProjectIdOrPath,
-            Long targetIssueIid) throws RelevantException {
-        return createIssueLink(projectIdOrPath, issueIid, targetProjectIdOrPath, targetIssueIid, null);
+    public List<Issue> getIssues() throws RelevantException {
+        return (getIssues(getDefaultPerPage()).all());
     }
 
     /**
-     * Creates a two-way relation between two issues. User must be allowed to update both issues in order to succeed.
-     *
-     * <p>
-     * NOTE: Only available in GitLab Starter, GitLab Bronze, and higher tiers.
-     * </p>
+     * Get all issues the authenticated user has access to using the specified page and per page setting. Only returns
+     * issues created by the current user.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/links</code>
+     * <code>GitLab Endpoint: GET /issues</code>
      * </pre>
      *
-     * @param projectIdOrPath       the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid              the internal ID of a project's issue
-     * @param targetProjectIdOrPath the project in the form of an Long(ID), String(path), or Project instance of the
-     *                              target project
-     * @param targetIssueIid        the internal ID of a target project’s issue
-     * @param linkType              the type of the relation (optional), defaults to {@link LinkType#RELATES_TO}.
-     * @return an instance of IssueLink holding the link relationship
+     * @param page    the page to get
+     * @param perPage the number of issues per page
+     * @return the list of issues in the specified range
      * @throws RelevantException if any exception occurs
      */
-    public IssueLink createIssueLink(
-            Object projectIdOrPath,
-            Long issueIid,
-            Object targetProjectIdOrPath,
-            Long targetIssueIid,
-            LinkType linkType) throws RelevantException {
+    public List<Issue> getIssues(int page, int perPage) throws RelevantException {
+        Response response = get(Response.Status.OK, getPageQueryParams(page, perPage), "issues");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
 
-        GitLabApiForm formData = new GitLabApiForm()
-                .withParam("target_project_id", getProjectIdOrPath(targetProjectIdOrPath), true)
-                .withParam("target_issue_iid", targetIssueIid, true).withParam("link_type", linkType, false);
+    /**
+     * Get a Pager of all issues the authenticated user has access to. Only returns issues created by the current user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /issues</code>
+     * </pre>
+     * <p>
+     * r
+     *
+     * @param itemsPerPage the number of issues per page
+     * @return the Pager of issues in the specified range
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Issue> getIssues(int itemsPerPage) throws RelevantException {
+        return (new Pager<>(this, Issue.class, itemsPerPage, null, "issues"));
+    }
 
-        Response response = post(
+    /**
+     * Get a list of project's issues.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a list of project's issues
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Issue> getIssues(Object projectIdOrPath) throws RelevantException {
+        return (getIssues(projectIdOrPath, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of project's issues using the specified page and per page settings.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param page            the page to get
+     * @param perPage         the number of issues per page
+     * @return the list of issues in the specified range
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Issue> getIssues(Object projectIdOrPath, int page, int perPage) throws RelevantException {
+        Response response = get(
+                Response.Status.OK,
+                getPageQueryParams(page, perPage),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get a Pager of project's issues.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param itemsPerPage    the number of issues per page
+     * @return the Pager of issues in the specified range
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Issue> getIssues(Object projectIdOrPath, int itemsPerPage) throws RelevantException {
+        return (new Pager<>(this, Issue.class, itemsPerPage, null, "projects", getProjectIdOrPath(projectIdOrPath),
+                "issues"));
+    }
+
+    /**
+     * Get a list of project's issues.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filter          {@link IssueFilter} a IssueFilter instance with the filter settings
+     * @return the list of issues in the specified range.
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Issue> getIssues(Object projectIdOrPath, IssueFilter filter) throws RelevantException {
+        return (getIssues(projectIdOrPath, filter, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get a list of project's issues.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filter          {@link IssueFilter} a IssueFilter instance with the filter settings.
+     * @param page            the page to get.
+     * @param perPage         the number of projects per page.
+     * @return the list of issues in the specified range.
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Issue> getIssues(Object projectIdOrPath, IssueFilter filter, int page, int perPage)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams(page, perPage));
+        Response response = get(
                 Response.Status.OK,
                 formData.asMap(),
                 "projects",
                 getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "links");
-        return (response.readEntity(IssueLink.class));
+                "issues");
+        return (response.readEntity(new GenericType<>() {
+        }));
     }
 
     /**
-     * Deletes an issue link, thus removes the two-way relationship.
-     *
-     * <p>
-     * NOTE: Only available in GitLab Starter, GitLab Bronze, and higher tiers.
-     * </p>
+     * Get a list of project's issues.
      *
      * <pre>
-     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/links/:issue_link_id</code>
+     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
      * </pre>
      *
      * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
-     * @param issueIid        the internal ID of a project's issue, required
-     * @param issueLinkId     the ID of an issue relationship, required
-     * @return an instance of IssueLink holding the deleted link relationship
+     * @param filter          {@link IssueFilter} a IssueFilter instance with the filter settings.
+     * @param itemsPerPage    the number of Project instances that will be fetched per page.
+     * @return the Pager of issues in the specified range.
      * @throws RelevantException if any exception occurs
      */
-    public IssueLink deleteIssueLink(Object projectIdOrPath, Long issueIid, Long issueLinkId) throws RelevantException {
-        Response response = delete(
-                Response.Status.OK,
-                null,
-                "projects",
-                getProjectIdOrPath(projectIdOrPath),
-                "issues",
-                issueIid,
-                "links",
-                issueLinkId);
-        return (response.readEntity(IssueLink.class));
+    public Pager<Issue> getIssues(Object projectIdOrPath, IssueFilter filter, int itemsPerPage)
+            throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
+        return (new Pager<>(this, Issue.class, itemsPerPage, formData.asMap(), "projects",
+                getProjectIdOrPath(projectIdOrPath), "issues"));
+    }
+
+    /**
+     * Get all issues the authenticated user has access to. By default it returns only issues created by the current
+     * user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /issues</code>
+     * </pre>
+     *
+     * @param filter {@link IssueFilter} a IssueFilter instance with the filter settings
+     * @return the list of issues in the specified range.
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Issue> getIssues(IssueFilter filter) throws RelevantException {
+        return (getIssues(filter, getDefaultPerPage()).all());
+    }
+
+    /**
+     * Get all issues the authenticated user has access to. By default it returns only issues created by the current
+     * user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /issues</code>
+     * </pre>
+     *
+     * @param filter  {@link IssueFilter} a IssueFilter instance with the filter settings.
+     * @param page    the page to get.
+     * @param perPage the number of projects per page.
+     * @return the list of issues in the specified range.
+     * @throws RelevantException if any exception occurs
+     */
+    public List<Issue> getIssues(IssueFilter filter, int page, int perPage) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams(page, perPage));
+        Response response = get(Response.Status.OK, formData.asMap(), "issues");
+        return (response.readEntity(new GenericType<>() {
+        }));
+    }
+
+    /**
+     * Get all issues the authenticated user has access to. By default it returns only issues created by the current
+     * user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /issues</code>
+     * </pre>
+     *
+     * @param filter       {@link IssueFilter} a IssueFilter instance with the filter settings.
+     * @param itemsPerPage the number of Project instances that will be fetched per page.
+     * @return the Pager of issues in the specified range.
+     * @throws RelevantException if any exception occurs
+     */
+    public Pager<Issue> getIssues(IssueFilter filter, int itemsPerPage) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
+        return (new Pager<>(this, Issue.class, itemsPerPage, formData.asMap(), "issues"));
+    }
+
+    /**
+     * Gets issues count statistics on all issues the authenticated user has access to. By default it returns only
+     * issues created by the current user. To get all issues, use parameter scope=all.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /issues_statistics</code>
+     * </pre>
+     *
+     * @param filter {@link IssuesStatisticsFilter} a IssuesStatisticsFilter instance with the filter settings.
+     * @return an IssuesStatistics instance with the statistics for the matched issues.
+     * @throws RelevantException if any exception occurs
+     */
+    public IssuesStatistics getIssuesStatistics(IssuesStatisticsFilter filter) throws RelevantException {
+        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
+        Response response = get(Response.Status.OK, formData.asMap(), "issues_statistics");
+        return (response.readEntity(IssuesStatistics.class));
+    }
+
+    /**
+     * Get all issues the authenticated user has access to as a Stream. Only returns issues created by the current user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /issues</code>
+     * </pre>
+     *
+     * @return a Stream of user's issues
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Issue> getIssuesStream() throws RelevantException {
+        return (getIssues(getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of project's issues. Only returns the first page
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @return a Stream of project's issues
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Issue> getIssuesStream(Object projectIdOrPath) throws RelevantException {
+        return (getIssues(projectIdOrPath, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a Stream of project's issues.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param filter          {@link IssueFilter} a IssueFilter instance with the filter settings
+     * @return a Stream of issues in the specified range.
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Issue> getIssuesStream(Object projectIdOrPath, IssueFilter filter) throws RelevantException {
+        return (getIssues(projectIdOrPath, filter, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get all issues the authenticated user has access to. By default it returns only issues created by the current
+     * user.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /issues</code>
+     * </pre>
+     *
+     * @param filter {@link IssueFilter} a IssueFilter instance with the filter settings
+     * @return the Stream of issues in the specified range.
+     * @throws RelevantException if any exception occurs
+     */
+    public Stream<Issue> getIssuesStream(IssueFilter filter) throws RelevantException {
+        return (getIssues(filter, getDefaultPerPage()).stream());
+    }
+
+    /**
+     * Get a single project issue as an Optional instance.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the internal ID of a project's issue
+     * @return the specified Issue as an Optional instance
+     */
+    public Optional<Issue> getOptionalIssue(Object projectIdOrPath, Long issueIid) {
+        try {
+            return (Optional.ofNullable(getIssue(projectIdOrPath, issueIid)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
+    }
+
+    /**
+     * Get time tracking stats as an Optional instance
+     *
+     * <pre>
+     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/time_stats</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the internal ID of a project's issue
+     * @return a TimeStats as an Optional instance
+     */
+    public Optional<TimeStats> getOptionalTimeTrackingStats(Object projectIdOrPath, Long issueIid) {
+        try {
+            return (Optional.ofNullable(getTimeTrackingStats(projectIdOrPath, issueIid)));
+        } catch (RelevantException glae) {
+            return (GitLabApi.createOptionalFromException(glae));
+        }
     }
 
     /**
@@ -1357,69 +1254,32 @@ public class IssuesApi extends AbstractApi implements Constants {
     }
 
     /**
-     * Gets issues count statistics on all issues the authenticated user has access to. By default it returns only
-     * issues created by the current user. To get all issues, use parameter scope=all.
+     * Get time tracking stats.
      *
      * <pre>
-     * <code>GitLab Endpoint: GET /issues_statistics</code>
+     * <code>GitLab Endpoint: GET /projects/:id/issues/:issue_iid/time_stats</code>
      * </pre>
      *
-     * @param filter {@link IssuesStatisticsFilter} a IssuesStatisticsFilter instance with the filter settings.
-     * @return an IssuesStatistics instance with the statistics for the matched issues.
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the internal ID of a project's issue
+     * @return a TimeStats instance
      * @throws RelevantException if any exception occurs
      */
-    public IssuesStatistics getIssuesStatistics(IssuesStatisticsFilter filter) throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
-        Response response = get(Response.Status.OK, formData.asMap(), "issues_statistics");
-        return (response.readEntity(IssuesStatistics.class));
-    }
+    public TimeStats getTimeTrackingStats(Object projectIdOrPath, Long issueIid) throws RelevantException {
 
-    /**
-     * Gets issues count statistics for given group.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /groups/:groupId/issues_statistics</code>
-     * </pre>
-     *
-     * @param groupIdOrPath the group ID, path of the group, or a Group instance holding the group ID or path, required
-     * @param filter        {@link IssuesStatisticsFilter} a IssuesStatisticsFilter instance with the filter settings
-     * @return an IssuesStatistics instance with the statistics for the matched issues
-     * @throws RelevantException if any exception occurs
-     */
-    public IssuesStatistics getGroupIssuesStatistics(Object groupIdOrPath, IssuesStatisticsFilter filter)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
+        if (issueIid == null) {
+            throw new RuntimeException("issue IID cannot be null");
+        }
+
         Response response = get(
                 Response.Status.OK,
-                formData.asMap(),
-                "groups",
-                this.getGroupIdOrPath(groupIdOrPath),
-                "issues_statistics");
-        return (response.readEntity(IssuesStatistics.class));
-    }
-
-    /**
-     * Gets issues count statistics for given project.
-     *
-     * <pre>
-     * <code>GitLab Endpoint: GET /projects/:projectId/issues_statistics</code>
-     * </pre>
-     *
-     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
-     * @param filter          {@link IssuesStatisticsFilter} a IssuesStatisticsFilter instance with the filter settings.
-     * @return an IssuesStatistics instance with the statistics for the matched issues
-     * @throws RelevantException if any exception occurs
-     */
-    public IssuesStatistics geProjectIssuesStatistics(Object projectIdOrPath, IssuesStatisticsFilter filter)
-            throws RelevantException {
-        GitLabApiForm formData = new GitLabApiForm(filter.getQueryParams());
-        Response response = get(
-                Response.Status.OK,
-                formData.asMap(),
+                new GitLabApiForm().asMap(),
                 "projects",
-                this.getProjectIdOrPath(projectIdOrPath),
-                "issues_statistics");
-        return (response.readEntity(IssuesStatistics.class));
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "time_stats");
+        return (response.readEntity(TimeStats.class));
     }
 
     /**
@@ -1453,6 +1313,146 @@ public class IssuesApi extends AbstractApi implements Constants {
                 "issues",
                 issueIid,
                 "move");
+        return (response.readEntity(Issue.class));
+    }
+
+    /**
+     * Reopens an existing project issue.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
+     * @param issueIid        the issue IID to update, required
+     * @return an instance of the updated Issue
+     * @throws RelevantException if any exception occurs
+     */
+    public Issue reopenIssue(Object projectIdOrPath, Long issueIid) throws RelevantException {
+
+        if (issueIid == null) {
+            throw new RuntimeException("issue IID cannot be null");
+        }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("state_event", StateEvent.REOPEN);
+        Response response = put(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid);
+        return (response.readEntity(Issue.class));
+    }
+
+    /**
+     * Resets the estimated time for this issue to 0 seconds.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/reset_time_estimate</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the internal ID of a project's issue
+     * @return a TimeSTats instance
+     * @throws RelevantException if any exception occurs
+     */
+    public TimeStats resetEstimatedTime(Object projectIdOrPath, Long issueIid) throws RelevantException {
+
+        if (issueIid == null) {
+            throw new RuntimeException("issue IID cannot be null");
+        }
+
+        Response response = post(
+                Response.Status.OK,
+                new GitLabApiForm().asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "reset_time_estimate");
+        return (response.readEntity(TimeStats.class));
+    }
+
+    /**
+     * Resets the total spent time for this issue to 0 seconds.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: POST /projects/:id/issues/:issue_iid/reset_spent_time</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance
+     * @param issueIid        the internal ID of a project's issue
+     * @return a TimeSTats instance
+     * @throws RelevantException if any exception occurs
+     */
+    public TimeStats resetSpentTime(Object projectIdOrPath, Long issueIid) throws RelevantException {
+
+        if (issueIid == null) {
+            throw new RuntimeException("issue IID cannot be null");
+        }
+
+        Response response = post(
+                Response.Status.OK,
+                new GitLabApiForm().asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid,
+                "reset_spent_time");
+        return (response.readEntity(TimeStats.class));
+    }
+
+    /**
+     * Updates an existing project issue. This call can also be used to mark an issue as closed.
+     *
+     * <pre>
+     * <code>GitLab Endpoint: PUT /projects/:id/issues/:issue_iid</code>
+     * </pre>
+     *
+     * @param projectIdOrPath the project in the form of an Long(ID), String(path), or Project instance, required
+     * @param issueIid        the issue IID to update, required
+     * @param title           the title of an issue, optional
+     * @param description     the description of an issue, optional
+     * @param confidential    set the issue to be confidential, default is false, optional
+     * @param assigneeIds     the IDs of the users to assign issue, optional
+     * @param milestoneId     the ID of a milestone to assign issue, optional
+     * @param labels          comma-separated label names for an issue, optional
+     * @param stateEvent      the state event of an issue. Set close to close the issue and reopen to reopen it,
+     *                        optional
+     * @param updatedAt       sets the updated date, requires admin or project owner rights, optional
+     * @param dueDate         the due date, optional
+     * @return an instance of the updated Issue
+     * @throws RelevantException if any exception occurs
+     */
+    public Issue updateIssue(
+            Object projectIdOrPath,
+            Long issueIid,
+            String title,
+            String description,
+            Boolean confidential,
+            List<Long> assigneeIds,
+            Long milestoneId,
+            String labels,
+            StateEvent stateEvent,
+            Date updatedAt,
+            Date dueDate) throws RelevantException {
+
+        if (issueIid == null) {
+            throw new RuntimeException("issue IID cannot be null");
+        }
+
+        GitLabApiForm formData = new GitLabApiForm().withParam("title", title).withParam("description", description)
+                .withParam("confidential", confidential).withParam("assignee_ids", assigneeIds)
+                .withParam("milestone_id", milestoneId).withParam("labels", labels).withParam("state_event", stateEvent)
+                .withParam("updated_at", updatedAt).withParam("due_date", dueDate);
+        Response response = put(
+                Response.Status.OK,
+                formData.asMap(),
+                "projects",
+                getProjectIdOrPath(projectIdOrPath),
+                "issues",
+                issueIid);
         return (response.readEntity(Issue.class));
     }
 

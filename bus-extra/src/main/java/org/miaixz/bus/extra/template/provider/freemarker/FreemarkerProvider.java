@@ -76,6 +76,107 @@ public class FreemarkerProvider implements TemplateProvider {
     }
 
     /**
+     * Provides a hook to access the raw FreeMarker {@link Configuration} engine. This can be used for custom
+     * configurations or accessing specific FreeMarker functionalities, such as plugins.
+     *
+     * @return The raw {@link Configuration} instance.
+     */
+    @Override
+    public Configuration getRaw() {
+        return this.cfg;
+    }
+
+    /**
+     * Gets a template by name. This method is designed to be overridden by subclasses for custom template retrieval.
+     * <p>
+     * Subclasses may override to add caching, custom loading, or error handling.
+     *
+     * @param resource The name of the template resource.
+     * @return The template object.
+     * @throws InternalException if the template cannot be loaded.
+     */
+    @Override
+    public Template getTemplate(final String resource) {
+        if (null == this.cfg) {
+            Logger.debug(true, "Extra", "Freemarker provider lazy initialization requested");
+            init(TemplateConfig.DEFAULT);
+        }
+        Logger.debug(
+                true,
+                "Extra",
+                "Freemarker template loading started: resourcePresent={}, resourceLength={}",
+                resource != null,
+                resource == null ? 0 : resource.length());
+        try {
+            final Template template = FreemarkerTemplate.wrap(this.cfg.getTemplate(resource));
+            Logger.debug(
+                    false,
+                    "Extra",
+                    "Freemarker template loaded: resourcePresent={}, resourceLength={}, templatePresent={}",
+                    resource != null,
+                    resource == null ? 0 : resource.length(),
+                    template != null);
+            return template;
+        } catch (final IOException e) {
+            Logger.warn(
+                    false,
+                    "Extra",
+                    e,
+                    "Freemarker template loading failed: resourcePresent={}, resourceLength={}, exception={}",
+                    resource != null,
+                    resource == null ? 0 : resource.length(),
+                    e.getClass().getSimpleName());
+            throw new InternalException(e);
+        }
+    }
+
+    /**
+     * Initializes the template provider with the given configuration. This method is designed to be overridden by
+     * subclasses for custom initialization.
+     * <p>
+     * from the TemplateConfig and initializes the provider. Subclasses may override to add custom configuration
+     * settings or validation.
+     *
+     * @param config The template configuration, or null to use defaults.
+     * @return This provider instance for method chaining.
+     */
+    @Override
+    public TemplateProvider init(TemplateConfig config) {
+        if (null == config) {
+            config = TemplateConfig.DEFAULT;
+        }
+        Logger.info(
+                true,
+                "Extra",
+                "Freemarker provider initialization started: resourceMode={}, charset={}, pathPresent={}",
+                config.getResourceMode(),
+                config.getCharsetString(),
+                config.getPath() != null);
+        init(of(config));
+        Logger.info(false, "Extra", "Freemarker provider initialized: rawPresent={}", this.cfg != null);
+        return this;
+    }
+
+    /**
+     * Returns the stable FreeMarker engine name used to identify this template provider.
+     *
+     * @return {@code freemarker}
+     */
+    @Override
+    public String type() {
+        return "freemarker";
+    }
+
+    /**
+     * Initializes the FreeMarker engine with a pre-configured {@link Configuration}.
+     *
+     * @param freemarkerCfg The {@link Configuration} instance to use.
+     */
+    private void init(final Configuration freemarkerCfg) {
+        this.cfg = freemarkerCfg;
+    }
+
+    /**
      * Creates a new FreeMarker {@link Configuration} instance based on the provided {@link TemplateConfig}. This method
      * sets up the template loader and default encoding according to the configuration.
      *
@@ -152,107 +253,6 @@ public class FreemarkerProvider implements TemplateProvider {
                 config.getCharsetString(),
                 config.getPath() != null);
         return cfg;
-    }
-
-    /**
-     * Returns the stable FreeMarker engine name used to identify this template provider.
-     *
-     * @return {@code freemarker}
-     */
-    @Override
-    public String type() {
-        return "freemarker";
-    }
-
-    /**
-     * Initializes the template provider with the given configuration. This method is designed to be overridden by
-     * subclasses for custom initialization.
-     * <p>
-     * from the TemplateConfig and initializes the provider. Subclasses may override to add custom configuration
-     * settings or validation.
-     *
-     * @param config The template configuration, or null to use defaults.
-     * @return This provider instance for method chaining.
-     */
-    @Override
-    public TemplateProvider init(TemplateConfig config) {
-        if (null == config) {
-            config = TemplateConfig.DEFAULT;
-        }
-        Logger.info(
-                true,
-                "Extra",
-                "Freemarker provider initialization started: resourceMode={}, charset={}, pathPresent={}",
-                config.getResourceMode(),
-                config.getCharsetString(),
-                config.getPath() != null);
-        init(of(config));
-        Logger.info(false, "Extra", "Freemarker provider initialized: rawPresent={}", this.cfg != null);
-        return this;
-    }
-
-    /**
-     * Initializes the FreeMarker engine with a pre-configured {@link Configuration}.
-     *
-     * @param freemarkerCfg The {@link Configuration} instance to use.
-     */
-    private void init(final Configuration freemarkerCfg) {
-        this.cfg = freemarkerCfg;
-    }
-
-    /**
-     * Gets a template by name. This method is designed to be overridden by subclasses for custom template retrieval.
-     * <p>
-     * Subclasses may override to add caching, custom loading, or error handling.
-     *
-     * @param resource The name of the template resource.
-     * @return The template object.
-     * @throws InternalException if the template cannot be loaded.
-     */
-    @Override
-    public Template getTemplate(final String resource) {
-        if (null == this.cfg) {
-            Logger.debug(true, "Extra", "Freemarker provider lazy initialization requested");
-            init(TemplateConfig.DEFAULT);
-        }
-        Logger.debug(
-                true,
-                "Extra",
-                "Freemarker template loading started: resourcePresent={}, resourceLength={}",
-                resource != null,
-                resource == null ? 0 : resource.length());
-        try {
-            final Template template = FreemarkerTemplate.wrap(this.cfg.getTemplate(resource));
-            Logger.debug(
-                    false,
-                    "Extra",
-                    "Freemarker template loaded: resourcePresent={}, resourceLength={}, templatePresent={}",
-                    resource != null,
-                    resource == null ? 0 : resource.length(),
-                    template != null);
-            return template;
-        } catch (final IOException e) {
-            Logger.warn(
-                    false,
-                    "Extra",
-                    e,
-                    "Freemarker template loading failed: resourcePresent={}, resourceLength={}, exception={}",
-                    resource != null,
-                    resource == null ? 0 : resource.length(),
-                    e.getClass().getSimpleName());
-            throw new InternalException(e);
-        }
-    }
-
-    /**
-     * Provides a hook to access the raw FreeMarker {@link Configuration} engine. This can be used for custom
-     * configurations or accessing specific FreeMarker functionalities, such as plugins.
-     *
-     * @return The raw {@link Configuration} instance.
-     */
-    @Override
-    public Configuration getRaw() {
-        return this.cfg;
     }
 
 }

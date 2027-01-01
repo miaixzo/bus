@@ -42,12 +42,6 @@ import org.miaixz.bus.logger.Logger;
 public class HkeyPerformanceDataKit {
 
     /**
-     * Do a one-time lookup of the HKEY_PERFORMANCE_TEXT counter indices and store in a map for efficient lookups
-     * on-demand.
-     */
-    private static final String HKEY_PERFORMANCE_TEXT = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Perflib\\009";
-
-    /**
      * The COUNTER constant.
      */
     private static final String COUNTER = "Counter";
@@ -239,6 +233,35 @@ public class HkeyPerformanceDataKit {
     }
 
     /**
+     * Registry entries subordinate to HKEY_PERFORMANCE_TEXT key reference the text strings that describe counters in US
+     * English. Not supported in Windows 2000. With the "Counter" value, the resulting array contains alternating
+     * index/name pairs "1", "1847", "2", "System", "4", "Memory", ... These pairs are translated to a map for later
+     * lookup.
+     *
+     * @return An unmodifiable map containing counter name strings as keys and indices as integer values if the key is
+     *         read successfully; an empty map otherwise.
+     */
+    private static Map<String, Integer> mapCounterIndicesFromRegistry() {
+        HashMap<String, Integer> indexMap = new HashMap<>();
+        try {
+            String[] counterText = Advapi32Util.registryGetStringArray(WinReg.HKEY_PERFORMANCE_TEXT, COUNTER);
+            for (int i = 1; i < counterText.length; i += 2) {
+                int idx = Parsing.parseIntOrDefault(counterText[i - 1], 0);
+                if (idx > 0) {
+                    indexMap.putIfAbsent(counterText[i], idx);
+                }
+            }
+        } catch (Win32Exception we) {
+            Logger.error(
+                    false,
+                    "Health",
+                    "Unable to read English performance counter names. Counters may need to be rebuilt (lodctr /r): ",
+                    we);
+        }
+        return Collections.unmodifiableMap(indexMap);
+    }
+
+    /**
      * Read the performance data for a counter object from the registry.
      *
      * @param objectName The counter object for which to fetch data. It is the user's responsibility to ensure this key
@@ -262,7 +285,7 @@ public class HkeyPerformanceDataKit {
             }
             // Grow buffer as needed to fit the data
             while (ret == WinError.ERROR_MORE_DATA) {
-                maxPerfBufferSize += 8192;
+                maxPerfBufferSize = Math.multiplyExact(maxPerfBufferSize, 2);
                 lpcbData.setValue(maxPerfBufferSize);
                 pPerfData.close();
                 pPerfData = new Memory(maxPerfBufferSize);
@@ -276,36 +299,6 @@ public class HkeyPerformanceDataKit {
             }
             return pPerfData;
         }
-    }
-
-    /**
-     * Registry entries subordinate to HKEY_PERFORMANCE_TEXT key reference the text strings that describe counters in US
-     * English. Not supported in Windows 2000. With the "Counter" value, the resulting array contains alternating
-     * index/name pairs "1", "1847", "2", "System", "4", "Memory", ... These pairs are translated to a map for later
-     * lookup.
-     *
-     * @return An unmodifiable map containing counter name strings as keys and indices as integer values if the key is
-     *         read successfully; an empty map otherwise.
-     */
-    private static Map<String, Integer> mapCounterIndicesFromRegistry() {
-        HashMap<String, Integer> indexMap = new HashMap<>();
-        try {
-            String[] counterText = Advapi32Util
-                    .registryGetStringArray(WinReg.HKEY_LOCAL_MACHINE, HKEY_PERFORMANCE_TEXT, COUNTER);
-            for (int i = 1; i < counterText.length; i += 2) {
-                int idx = Parsing.parseIntOrDefault(counterText[i - 1], 0);
-                if (idx > 0) {
-                    indexMap.putIfAbsent(counterText[i], idx);
-                }
-            }
-        } catch (Win32Exception we) {
-            Logger.error(
-                    false,
-                    "Health",
-                    "Unable to locate English counter names in registry Perflib 009. Counters may need to be rebuilt: ",
-                    we);
-        }
-        return Collections.unmodifiableMap(indexMap);
     }
 
 }

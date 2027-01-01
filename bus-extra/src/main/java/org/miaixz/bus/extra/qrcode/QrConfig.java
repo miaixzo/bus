@@ -134,6 +134,115 @@ public class QrConfig {
     }
 
     /**
+     * Gets the background color.
+     *
+     * @return The background color.
+     */
+    public Integer getBackColor() {
+        return backColor;
+    }
+
+    /**
+     * Gets the character encoding.
+     *
+     * @return The character encoding.
+     */
+    public java.nio.charset.Charset getCharset() {
+        return charset;
+    }
+
+    /**
+     * Gets the error correction level.
+     *
+     * @return The error correction level.
+     */
+    public ErrorCorrectionLevel getErrorCorrection() {
+        return errorCorrection;
+    }
+
+    /**
+     * Gets the foreground color.
+     *
+     * @return The foreground color.
+     */
+    public Integer getForeColor() {
+        return foreColor;
+    }
+
+    /**
+     * Gets the code format.
+     *
+     * @return The code format, defaults to QR code.
+     */
+    public BarcodeFormat getFormat() {
+        return format;
+    }
+
+    /**
+     * Gets the height.
+     *
+     * @return The height.
+     */
+    public int getHeight() {
+        return height;
+    }
+
+    /**
+     * Gets the logo in the QR code.
+     *
+     * @return The logo image.
+     */
+    public Image getImg() {
+        return img;
+    }
+
+    /**
+     * Gets the corner radius of the QR code logo, from 0 to 1, as a ratio of width/height.
+     *
+     * @return The corner radius of the QR code logo.
+     */
+    public double getImgRound() {
+        return imgRound;
+    }
+
+    /**
+     * Gets the margin.
+     *
+     * @return The margin.
+     */
+    public Integer getMargin() {
+        return margin;
+    }
+
+    /**
+     * Gets the amount of information in the QR code. Can be an integer from 0-40. The QR code image will also change
+     * based on the qrVersion. 0 means it changes automatically based on the input information.
+     *
+     * @return The amount of information in the QR code.
+     */
+    public Integer getQrVersion() {
+        return qrVersion;
+    }
+
+    /**
+     * Gets the scaling ratio of the logo in the QR code, e.g., 5 means 1/5 of the smaller dimension (width or height).
+     *
+     * @return The scaling ratio of the logo in the QR code.
+     */
+    public int getRatio() {
+        return this.ratio;
+    }
+
+    /**
+     * Gets the width.
+     *
+     * @return The width.
+     */
+    public int getWidth() {
+        return width;
+    }
+
+    /**
      * Creates a QrConfig.
      *
      * @return A new QrConfig instance.
@@ -154,79 +263,6 @@ public class QrConfig {
     }
 
     /**
-     * Gets the width.
-     *
-     * @return The width.
-     */
-    public int getWidth() {
-        return width;
-    }
-
-    /**
-     * Sets the width.
-     *
-     * @param width The width.
-     * @return this
-     */
-    public QrConfig setWidth(final int width) {
-        this.width = width;
-        return this;
-    }
-
-    /**
-     * Gets the height.
-     *
-     * @return The height.
-     */
-    public int getHeight() {
-        return height;
-    }
-
-    /**
-     * Sets the height.
-     *
-     * @param height The height.
-     * @return this
-     */
-    public QrConfig setHeight(final int height) {
-        this.height = height;
-        return this;
-    }
-
-    /**
-     * Gets the foreground color.
-     *
-     * @return The foreground color.
-     */
-    public Integer getForeColor() {
-        return foreColor;
-    }
-
-    /**
-     * Sets the foreground color, e.g., Color.BLUE.getRGB().
-     *
-     * @param foreColor The foreground color.
-     * @return this
-     */
-    public QrConfig setForeColor(final Color foreColor) {
-        if (null == foreColor) {
-            this.foreColor = null;
-        } else {
-            this.foreColor = foreColor.getRGB();
-        }
-        return this;
-    }
-
-    /**
-     * Gets the background color.
-     *
-     * @return The background color.
-     */
-    public Integer getBackColor() {
-        return backColor;
-    }
-
-    /**
      * Sets the background color, e.g., Color.BLUE. Null means transparent background.
      *
      * @param backColor The background color.
@@ -242,64 +278,13 @@ public class QrConfig {
     }
 
     /**
-     * Gets the margin.
+     * Sets the character encoding.
      *
-     * @return The margin.
-     */
-    public Integer getMargin() {
-        return margin;
-    }
-
-    /**
-     * Sets the margin.
-     *
-     * @param margin The margin.
+     * @param charset The character encoding.
      * @return this
      */
-    public QrConfig setMargin(final Integer margin) {
-        this.margin = margin;
-        return this;
-    }
-
-    /**
-     * Gets the amount of information in the QR code. Can be an integer from 0-40. The QR code image will also change
-     * based on the qrVersion. 0 means it changes automatically based on the input information.
-     *
-     * @return The amount of information in the QR code.
-     */
-    public Integer getQrVersion() {
-        return qrVersion;
-    }
-
-    /**
-     * Sets the amount of information in the QR code. Can be an integer from 0-40. The QR code image will also change
-     * based on the qrVersion. 0 means it changes automatically based on the input information.
-     *
-     * @param qrVersion The amount of information in the QR code.
-     * @return this
-     */
-    public QrConfig setQrVersion(final Integer qrVersion) {
-        this.qrVersion = qrVersion;
-        return this;
-    }
-
-    /**
-     * Gets the error correction level.
-     *
-     * @return The error correction level.
-     */
-    public ErrorCorrectionLevel getErrorCorrection() {
-        return errorCorrection;
-    }
-
-    /**
-     * Sets the error correction level.
-     *
-     * @param errorCorrection The error correction level.
-     * @return this
-     */
-    public QrConfig setErrorCorrection(final ErrorCorrectionLevel errorCorrection) {
-        this.errorCorrection = errorCorrection;
+    public QrConfig setCharset(final java.nio.charset.Charset charset) {
+        this.charset = charset;
         return this;
     }
 
@@ -349,32 +334,51 @@ public class QrConfig {
     }
 
     /**
-     * Gets the character encoding.
+     * Sets the error correction level.
      *
-     * @return The character encoding.
-     */
-    public java.nio.charset.Charset getCharset() {
-        return charset;
-    }
-
-    /**
-     * Sets the character encoding.
-     *
-     * @param charset The character encoding.
+     * @param errorCorrection The error correction level.
      * @return this
      */
-    public QrConfig setCharset(final java.nio.charset.Charset charset) {
-        this.charset = charset;
+    public QrConfig setErrorCorrection(final ErrorCorrectionLevel errorCorrection) {
+        this.errorCorrection = errorCorrection;
         return this;
     }
 
     /**
-     * Gets the logo in the QR code.
+     * Sets the foreground color, e.g., Color.BLUE.getRGB().
      *
-     * @return The logo image.
+     * @param foreColor The foreground color.
+     * @return this
      */
-    public Image getImg() {
-        return img;
+    public QrConfig setForeColor(final Color foreColor) {
+        if (null == foreColor) {
+            this.foreColor = null;
+        } else {
+            this.foreColor = foreColor.getRGB();
+        }
+        return this;
+    }
+
+    /**
+     * Sets the code format, defaults to QR code.
+     *
+     * @param format The code format.
+     * @return this
+     */
+    public QrConfig setFormat(final BarcodeFormat format) {
+        this.format = format;
+        return this;
+    }
+
+    /**
+     * Sets the height.
+     *
+     * @param height The height.
+     * @return this
+     */
+    public QrConfig setHeight(final int height) {
+        this.height = height;
+        return this;
     }
 
     /**
@@ -419,15 +423,6 @@ public class QrConfig {
     }
 
     /**
-     * Gets the corner radius of the QR code logo, from 0 to 1, as a ratio of width/height.
-     *
-     * @return The corner radius of the QR code logo.
-     */
-    public double getImgRound() {
-        return imgRound;
-    }
-
-    /**
      * Sets the corner radius of the QR code logo, from 0 to 1, as a ratio of width/height.
      *
      * @param imgRound The corner radius of the QR code logo.
@@ -439,12 +434,26 @@ public class QrConfig {
     }
 
     /**
-     * Gets the scaling ratio of the logo in the QR code, e.g., 5 means 1/5 of the smaller dimension (width or height).
+     * Sets the margin.
      *
-     * @return The scaling ratio of the logo in the QR code.
+     * @param margin The margin.
+     * @return this
      */
-    public int getRatio() {
-        return this.ratio;
+    public QrConfig setMargin(final Integer margin) {
+        this.margin = margin;
+        return this;
+    }
+
+    /**
+     * Sets the amount of information in the QR code. Can be an integer from 0-40. The QR code image will also change
+     * based on the qrVersion. 0 means it changes automatically based on the input information.
+     *
+     * @param qrVersion The amount of information in the QR code.
+     * @return this
+     */
+    public QrConfig setQrVersion(final Integer qrVersion) {
+        this.qrVersion = qrVersion;
+        return this;
     }
 
     /**
@@ -470,22 +479,13 @@ public class QrConfig {
     }
 
     /**
-     * Gets the code format.
+     * Sets the width.
      *
-     * @return The code format, defaults to QR code.
-     */
-    public BarcodeFormat getFormat() {
-        return format;
-    }
-
-    /**
-     * Sets the code format, defaults to QR code.
-     *
-     * @param format The code format.
+     * @param width The width.
      * @return this
      */
-    public QrConfig setFormat(final BarcodeFormat format) {
-        this.format = format;
+    public QrConfig setWidth(final int width) {
+        this.width = width;
         return this;
     }
 

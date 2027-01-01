@@ -56,16 +56,6 @@ public class EventReleaseSource {
     }
 
     /**
-     * Sets the format.
-     *
-     * @param format the format value
-     */
-
-    public void setFormat(final String format) {
-        this.format = format;
-    }
-
-    /**
      * Returns the url.
      *
      * @return the result
@@ -73,6 +63,16 @@ public class EventReleaseSource {
 
     public String getUrl() {
         return url;
+    }
+
+    /**
+     * Sets the format.
+     *
+     * @param format the format value
+     */
+
+    public void setFormat(final String format) {
+        this.format = format;
     }
 
     /**

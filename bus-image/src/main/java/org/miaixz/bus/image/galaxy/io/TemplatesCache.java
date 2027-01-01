@@ -26,7 +26,7 @@ import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.stream.StreamSource;
 
 /**
- * Represents the TemplatesCache type.
+ * Caches compiled XSLT templates by URI and exposes a configurable shared default cache.
  *
  * @author Kimi Liu
  */
@@ -47,6 +47,27 @@ public class TemplatesCache {
      */
     public TemplatesCache() {
         // No initialization required.
+    }
+
+    /**
+     * Executes the clear operation.
+     */
+    public void clear() {
+        map.clear();
+    }
+
+    /**
+     * Executes the get operation.
+     *
+     * @param uri the uri.
+     * @return the operation result.
+     * @throws TransformerConfigurationException if the operation cannot be completed.
+     */
+    public Templates get(String uri) throws TransformerConfigurationException {
+        Templates tpl = map.get(uri);
+        if (tpl == null)
+            map.put(uri, tpl = SAXTransformer.newTemplates(new StreamSource(uri)));
+        return tpl;
     }
 
     /**
@@ -71,27 +92,6 @@ public class TemplatesCache {
             throw new NullPointerException();
         }
         defaultCache = cache;
-    }
-
-    /**
-     * Executes the clear operation.
-     */
-    public void clear() {
-        map.clear();
-    }
-
-    /**
-     * Executes the get operation.
-     *
-     * @param uri the uri.
-     * @return the operation result.
-     * @throws TransformerConfigurationException if the operation cannot be completed.
-     */
-    public Templates get(String uri) throws TransformerConfigurationException {
-        Templates tpl = map.get(uri);
-        if (tpl == null)
-            map.put(uri, tpl = SAXTransformer.newTemplates(new StreamSource(uri)));
-        return tpl;
     }
 
 }

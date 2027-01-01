@@ -149,271 +149,6 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
-     *
-     * @param lease open secret lease owned by the caller
-     * @return transient string required by the private query encoder
-     */
-    private static String secret(final SecretLease lease) {
-        final char[] material = lease.material();
-        try {
-            return new String(material);
-        } finally {
-            Arrays.fill(material, Symbol.C_NUL);
-        }
-    }
-
-    /**
-     * Verifies every decoded member of one selected private Toutiao document.
-     *
-     * @param kind   selected document kind
-     * @param object decoded response object
-     * @return whether every member has registered semantics
-     */
-    private static boolean members(final WireKind kind, final JsonValue.ObjectValue object) {
-        for (String name : object.values().keySet()) {
-            final boolean known = switch (kind) {
-                case TOKEN -> switch (name) {
-                    case "error_code", OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.EXPIRES_IN, "open_id" -> true;
-                    default -> false;
-                };
-                case PROFILE_RESPONSE -> switch (name) {
-                    case "error_code", "data" -> true;
-                    default -> false;
-                };
-                case PROFILE -> switch (name) {
-                    case "uid", "uid_type", "screen_name", "avatar_url", "description", "gender" -> true;
-                    default -> false;
-                };
-            };
-            if (!known) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Maps one exact historical Toutiao numeric error using only shared Bus error categories.
-     *
-     * @param errorCode   remote numeric error identifier
-     * @param description safe operation description
-     * @param <T>         expected success type
-     * @return rejected client/platform request or failed remote operation
-     */
-    private static <T> Outcome<T> platformFailure(final String errorCode, final String description) {
-        final Map<String, JsonValue> details = Map.of("toutiao_error_code", new JsonValue.StringValue(errorCode));
-        if (Symbol.NINE.equals(errorCode) || "999".equals(errorCode)) {
-            return Outcome.failed(new Outcome.Failure(ErrorCode._502, description, new JsonValue.ObjectValue(details)));
-        }
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
-    }
-
-    /**
-     * Reads one required JSON object member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required object value
-     */
-    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.ObjectValue nested)) {
-            throw new ValidateException("Toutiao response requires an object member: " + name);
-        }
-        return nested;
-    }
-
-    /**
-     * Reads one required non-blank JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return required non-blank string
-     */
-    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
-        final String value = optionalString(object, name);
-        if (value == null) {
-            throw new ValidateException("Toutiao response requires a non-blank string member: " + name);
-        }
-        return value;
-    }
-
-    /**
-     * Reads one optional non-blank JSON string member.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return string value or {@code null} when absent or explicit null
-     */
-    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
-            throw new ValidateException("Toutiao response member must be a non-blank string: " + name);
-        }
-        return string.value();
-    }
-
-    /**
-     * Reads one optional Toutiao numeric error identifier from its historical string or JSON-number forms.
-     *
-     * @param object decoded response object
-     * @param name   exact error member name
-     * @return canonical decimal error identifier or {@code null} when absent or explicit null
-     */
-    private static String optionalCode(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (value == null || value instanceof JsonValue.NullValue) {
-            return null;
-        }
-        if (value instanceof JsonValue.StringValue string && string.value().matches("0|[1-9][0-9]*")) {
-            return string.value();
-        }
-        if (value instanceof JsonValue.NumberValue number) {
-            try {
-                final long code = number.value().longValueExact();
-                if (code >= 0L) {
-                    return Long.toString(code);
-                }
-            } catch (ArithmeticException cause) {
-                throw new ValidateException("Toutiao error code must be an exact non-negative integer", cause);
-            }
-        }
-        throw new ValidateException("Toutiao error code must be a non-negative decimal value");
-    }
-
-    /**
-     * Reads one exact positive integral JSON number.
-     *
-     * @param object decoded response object
-     * @param name   exact member name
-     * @return positive long value
-     */
-    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
-        final JsonValue value = object.values().get(name);
-        if (!(value instanceof JsonValue.NumberValue number)) {
-            throw new ValidateException("Toutiao response requires a numeric member: " + name);
-        }
-        try {
-            final long exact = number.value().longValueExact();
-            if (exact <= 0L) {
-                throw new ValidateException("Toutiao numeric member must be positive: " + name);
-            }
-            return exact;
-        } catch (ArithmeticException cause) {
-            throw new ValidateException("Toutiao numeric member must be an exact long: " + name, cause);
-        }
-    }
-
-    /**
-     * Classifies one HTTP status without exposing upstream response content.
-     *
-     * @param status      HTTP response status
-     * @param description safe operation description
-     * @param <T>         expected success type
-     * @return rejected request or operational failure
-     */
-    private static <T> Outcome<T> status(final int status, final String description) {
-        if (status == Http.Status.TOO_MANY_REQUESTS) {
-            return failed(ErrorCode._429, description);
-        }
-        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
-            return failed(ErrorCode._502, description);
-        }
-        return rejected(description);
-    }
-
-    /**
-     * Maps one standard authorization error to a safe rejected outcome.
-     *
-     * @param error decoded standard authorization error branch
-     * @param <T>   expected success type
-     * @return rejected outcome retaining only the standard error identifier
-     */
-    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
-        return Outcome.rejected(
-                new Outcome.Failure(ErrorCode._400, "Toutiao authorization endpoint returned a standard error",
-                        new JsonValue.ObjectValue(Map.of(
-                                Builder.OAUTH_ERROR,
-                                new JsonValue.StringValue(error.response().error().value())))));
-    }
-
-    /**
-     * Narrows a delegated outcome through the declared capability response type.
-     *
-     * @param stage        delegated outcome stage
-     * @param responseType declared response class
-     * @param <S>          expected successful response type
-     * @return type-safe delegated outcome
-     */
-    private static <S> CompletionStage<Outcome<S>> narrow(
-            final CompletionStage<? extends Outcome<?>> stage,
-            final Class<S> responseType) {
-        return stage.thenApply(outcome -> switch (outcome) {
-            case Outcome.Succeeded<?> success -> Outcome.succeeded(responseType.cast(success.value()));
-            case Outcome.Rejected<?> rejected -> Outcome.rejected(rejected.failure());
-            case Outcome.Failed<?> failed -> Outcome.failed(failed.failure());
-            default -> throw new IllegalStateException("Unsupported Outcome implementation");
-        });
-    }
-
-    /**
-     * Creates an immutable empty JSON object.
-     *
-     * @return implementation-neutral empty object
-     */
-    private static JsonValue.ObjectValue emptyObject() {
-        return new JsonValue.ObjectValue(Map.of());
-    }
-
-    /**
-     * Creates an already completed asynchronous outcome.
-     *
-     * @param outcome completed outcome
-     * @param <T>     successful value type
-     * @return completed stage
-     */
-    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
-        return CompletableFuture.completedFuture(outcome);
-    }
-
-    /**
-     * Creates a safe expected request or platform rejection.
-     *
-     * @param description non-sensitive rejection description
-     * @param <T>         expected successful value type
-     * @return rejected outcome
-     */
-    private static <T> Outcome<T> rejected(final String description) {
-        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
-    }
-
-    /**
-     * Creates a safe operational failure using the shared Bus error taxonomy.
-     *
-     * @param code        shared Bus error code
-     * @param description non-sensitive failure description
-     * @param <T>         expected successful value type
-     * @return failed outcome
-     */
-    private static <T> Outcome<T> failed(final Errors code, final String description) {
-        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
-    }
-
-    /**
-     * Returns the exact frozen Toutiao capability manifest.
-     *
-     * @return immutable Source authentication and OAuth authorization capability set
-     */
-    @Override
-    public Capability.Manifest manifest() {
-        return variant.capabilityManifest();
-    }
-
-    /**
      * Routes Source authentication and the standard OAuth authorization operation.
      *
      * @param capability exact runtime-selected capability
@@ -438,11 +173,13 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
         }
         if (capability.key().equals(SourceWorkflow.INITIATE.key())
                 && request instanceof SourceWorkflow.Request.BrowserStart start) {
-            return narrow(redirectManager.initiate(start, this::prepare, context, timeout), capability.responseType());
+            return Outcome.narrow(
+                    redirectManager.initiate(start, this::prepare, context, timeout),
+                    capability.responseType());
         }
         if (capability.key().equals(SourceWorkflow.COMPLETE.key())
                 && request instanceof SourceWorkflow.Request.BrowserCallback callback) {
-            return narrow(
+            return Outcome.narrow(
                     redirectManager.complete(callback, this::state, this::identity, context, timeout),
                     capability.responseType());
         }
@@ -453,36 +190,39 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Builds the Toutiao redirect around generated one-time state.
+     * Returns the exact frozen Toutiao capability manifest.
      *
-     * @param initiation generated browser correlation material
-     * @param context    immutable invocation context retained by the uniform signature
-     * @param timeout    shared end-to-end timeout
-     * @return prepared authorization redirect
+     * @return immutable Source authentication and OAuth authorization capability set
      */
-    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
-            final RedirectManager.Initiation initiation,
-            final Context context,
+    @Override
+    public Capability.Manifest manifest() {
+        return variant.capabilityManifest();
+    }
+
+    /**
+     * Executes private token and profile operations while owning the client-secret lease.
+     *
+     * @param code    consumed authorization code
+     * @param secret  owned client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return verified Toutiao identity
+     */
+    private CompletionStage<Outcome<Identity>> authenticate(
+            final String code,
+            final SecretLease secret,
             final Timeout timeout) {
-        Assert.notNull(context, "Toutiao authorization context must not be null");
-        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
-            return completed(failed(ErrorCode._500, "Toutiao browser material violates the frozen manifest"));
-        }
-        try {
-            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
-                    options.redirectUri(), Optional.empty(), Optional.of(initiation.state()), Optional.empty(),
-                    Optional.empty(), emptyObject());
-            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
-                    .thenApply(outcome -> switch (outcome) {
-                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
-                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
-                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
-                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
-                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
-                    });
-        } catch (RuntimeException cause) {
-            return completed(rejected("Toutiao authorization request is invalid"));
-        }
+        return CompletableFuture.supplyAsync(() -> {
+            try (secret) {
+                return switch (token(code, secret, timeout)) {
+                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
+                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
+                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
+                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                };
+            } catch (RuntimeException cause) {
+                return failed(ErrorCode._502, "Toutiao authentication completion failed");
+            }
+        }, services.executor());
     }
 
     /**
@@ -510,32 +250,49 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates one public standard authorization request against the configured Source.
+     * Creates an already completed asynchronous outcome.
      *
-     * @param request standard OAuth authorization request
-     * @return whether every public field matches the selected Source
+     * @param outcome completed outcome
+     * @param <T>     successful value type
+     * @return completed stage
      */
-    private boolean valid(final AuthorizationRequest request) {
-        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
-                && options.redirectUri().equals(request.redirectUri()) && request.scope().isEmpty()
-                && request.state().isPresent() && request.codeChallenge().isEmpty()
-                && request.codeChallengeMethod().isEmpty() && request.extensions().values().isEmpty();
+    private static <T> CompletionStage<Outcome<T>> completed(final Outcome<T> outcome) {
+        return CompletableFuture.completedFuture(outcome);
     }
 
     /**
-     * Extracts required state from one strict standard callback branch.
+     * Validates callback ownership before strict standard response decoding.
      *
      * @param callback raw inbound callback
-     * @return unique correlation state
+     * @return discriminated standard authorization response
      */
-    private String state(final Callback.Inbound callback) {
-        return switch (decode(callback)) {
-            case AuthorizationResponseDecoder.Success success -> success.response().state()
-                    .orElseThrow(() -> new ValidateException("Toutiao authorization success requires state"));
-            case AuthorizationResponseDecoder.Error error -> error.response().state()
-                    .orElseThrow(() -> new ValidateException("Toutiao authorization error requires state"));
-            default -> throw new IllegalStateException("Unsupported protocol model implementation");
-        };
+    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
+        final Callback.Inbound inbound = Assert.notNull(callback, "Toutiao callback must not be null");
+        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
+            throw new ValidateException("Toutiao callback URI or method is invalid");
+        }
+        return callbackDecoder.decode(inbound);
+    }
+
+    /**
+     * Creates an immutable empty JSON object.
+     *
+     * @return implementation-neutral empty object
+     */
+    private static JsonValue.ObjectValue emptyObject() {
+        return new JsonValue.ObjectValue(Map.of());
+    }
+
+    /**
+     * Creates a safe operational failure using the shared Bus error taxonomy.
+     *
+     * @param code        shared Bus error code
+     * @param description non-sensitive failure description
+     * @param <T>         expected successful value type
+     * @return failed outcome
+     */
+    private static <T> Outcome<T> failed(final Errors code, final String description) {
+        return Outcome.failed(new Outcome.Failure(code, description, emptyObject()));
     }
 
     /**
@@ -591,86 +348,160 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Executes private token and profile operations while owning the client-secret lease.
+     * Verifies every decoded member of one selected private Toutiao document.
      *
-     * @param code    consumed authorization code
-     * @param secret  owned client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return verified Toutiao identity
+     * @param kind   selected document kind
+     * @param object decoded response object
+     * @return whether every member has registered semantics
      */
-    private CompletionStage<Outcome<Identity>> authenticate(
-            final String code,
-            final SecretLease secret,
-            final Timeout timeout) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (secret) {
-                return switch (token(code, secret, timeout)) {
-                    case Outcome.Succeeded<Access> success -> profile(success.value(), timeout);
-                    case Outcome.Rejected<Access> rejected -> Outcome.rejected(rejected.failure());
-                    case Outcome.Failed<Access> failed -> Outcome.failed(failed.failure());
-                    default -> throw new IllegalStateException("Unsupported Outcome implementation");
+    private static boolean members(final WireKind kind, final JsonValue.ObjectValue object) {
+        for (String name : object.values().keySet()) {
+            final boolean known = switch (kind) {
+                case TOKEN -> switch (name) {
+                    case "error_code", OAuth2.Parameters.ACCESS_TOKEN, OAuth2.Parameters.EXPIRES_IN, "open_id" -> true;
+                    default -> false;
                 };
-            } catch (RuntimeException cause) {
-                return failed(ErrorCode._502, "Toutiao authentication completion failed");
+                case PROFILE_RESPONSE -> switch (name) {
+                    case "error_code", "data" -> true;
+                    default -> false;
+                };
+                case PROFILE -> switch (name) {
+                    case "uid", "uid_type", "screen_name", "avatar_url", "description", "gender" -> true;
+                    default -> false;
+                };
+            };
+            if (!known) {
+                return false;
             }
-        }, services.executor());
+        }
+        return true;
     }
 
     /**
-     * Sends Toutiao's private credential-bearing query POST with an empty form body.
+     * Maps one standard authorization error to a safe rejected outcome.
      *
-     * @param code    consumed authorization code
-     * @param secret  open client-secret lease
-     * @param timeout shared end-to-end timeout
-     * @return private access result or safely classified failure
+     * @param error decoded standard authorization error branch
+     * @param <T>   expected success type
+     * @return rejected outcome retaining only the standard error identifier
      */
-    private Outcome<Access> token(final String code, final SecretLease secret, final Timeout timeout) {
-        try {
-            if (timeout.expired()) {
-                return failed(ErrorCode._408, "Toutiao token request has no remaining timeout");
-            }
-            final var endpoint = variant.targets().resolve(options).token().getOrNull();
-            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
-                    .url(endpoint.url().toString()).method(Http.Method.POST)
-                    .query(
-                            OAuth2.Parameters.CODE,
-                            Assert.notBlank(code, "Toutiao authorization code must not be blank"))
-                    .query("client_key", options.clientId()).query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
-                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
-                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
-                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
-                return token(response);
-            }
-        } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Toutiao token request failed");
-        }
+    private static <T> Outcome<T> oauthError(final AuthorizationResponseDecoder.Error error) {
+        return Outcome.rejected(
+                new Outcome.Failure(ErrorCode._400, "Toutiao authorization endpoint returned a standard error",
+                        new JsonValue.ObjectValue(Map.of(
+                                Builder.OAUTH_ERROR,
+                                new JsonValue.StringValue(error.response().error().value())))));
     }
 
     /**
-     * Strictly decodes a private Toutiao token response without inventing {@code token_type}.
+     * Strictly reads one bounded Toutiao JSON object.
      *
-     * @param response owned token endpoint response
-     * @return private access result or safely classified failure
+     * @param response  response whose body remains owned by the caller
+     * @param operation safe operation name used in validation failures
+     * @return immutable implementation-neutral JSON object
      */
-    private Outcome<Access> token(final Response response) {
-        if (response.code() < Http.Status.OK || response.code() >= Http.Status.MULTIPLE_CHOICES) {
-            return status(response.code(), "Toutiao token endpoint rejected or failed the request");
+    private JsonValue.ObjectValue object(final Response response, final String operation) {
+        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
+            throw new ValidateException("Toutiao " + operation + " response must use application/json");
+        }
+        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("Toutiao " + operation + " response root must be an object");
+        }
+        return object;
+    }
+
+    /**
+     * Reads one optional Toutiao numeric error identifier from its historical string or JSON-number forms.
+     *
+     * @param object decoded response object
+     * @param name   exact error member name
+     * @return canonical decimal error identifier or {@code null} when absent or explicit null
+     */
+    private static String optionalCode(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (value instanceof JsonValue.StringValue string && string.value().matches("0|[1-9][0-9]*")) {
+            return string.value();
+        }
+        if (value instanceof JsonValue.NumberValue number) {
+            try {
+                final long code = number.value().longValueExact();
+                if (code >= 0L) {
+                    return Long.toString(code);
+                }
+            } catch (ArithmeticException cause) {
+                throw new ValidateException("Toutiao error code must be an exact non-negative integer", cause);
+            }
+        }
+        throw new ValidateException("Toutiao error code must be a non-negative decimal value");
+    }
+
+    /**
+     * Reads one optional non-blank JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return string value or {@code null} when absent or explicit null
+     */
+    private static String optionalString(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (value == null || value instanceof JsonValue.NullValue) {
+            return null;
+        }
+        if (!(value instanceof JsonValue.StringValue string) || string.value().isBlank()) {
+            throw new ValidateException("Toutiao response member must be a non-blank string: " + name);
+        }
+        return string.value();
+    }
+
+    /**
+     * Maps one exact historical Toutiao numeric error using only shared Bus error categories.
+     *
+     * @param errorCode   remote numeric error identifier
+     * @param description safe operation description
+     * @param <T>         expected success type
+     * @return rejected client/platform request or failed remote operation
+     */
+    private static <T> Outcome<T> platformFailure(final String errorCode, final String description) {
+        final Map<String, JsonValue> details = Map.of("toutiao_error_code", new JsonValue.StringValue(errorCode));
+        if (Symbol.NINE.equals(errorCode) || "999".equals(errorCode)) {
+            return Outcome.failed(new Outcome.Failure(ErrorCode._502, description, new JsonValue.ObjectValue(details)));
+        }
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, new JsonValue.ObjectValue(details)));
+    }
+
+    /**
+     * Builds the Toutiao redirect around generated one-time state.
+     *
+     * @param initiation generated browser correlation material
+     * @param context    immutable invocation context retained by the uniform signature
+     * @param timeout    shared end-to-end timeout
+     * @return prepared authorization redirect
+     */
+    private CompletionStage<Outcome<RedirectManager.Prepared>> prepare(
+            final RedirectManager.Initiation initiation,
+            final Context context,
+            final Timeout timeout) {
+        Assert.notNull(context, "Toutiao authorization context must not be null");
+        if (timeout.expired() || initiation.nonce().isPresent() || initiation.codeChallenge().isPresent()) {
+            return completed(failed(ErrorCode._500, "Toutiao browser material violates the frozen manifest"));
         }
         try {
-            final JsonValue.ObjectValue object = object(response, "token");
-            if (!members(WireKind.TOKEN, object)) {
-                return failed(ErrorCode._502, "Toutiao token response contains an unknown member");
-            }
-            final String errorCode = optionalCode(object, "error_code");
-            if (errorCode != null && !Symbol.ZERO.equals(errorCode)) {
-                return platformFailure(errorCode, "Toutiao token endpoint rejected the request");
-            }
-            optionalString(object, "open_id");
-            return Outcome.succeeded(
-                    new Access(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN),
-                            requiredPositiveLong(object, OAuth2.Parameters.EXPIRES_IN)));
+            final AuthorizationRequest request = new AuthorizationRequest(ResponseType.CODE, options.clientId(),
+                    options.redirectUri(), Optional.empty(), Optional.of(initiation.state()), Optional.empty(),
+                    Optional.empty(), emptyObject());
+            return standardAdapter.invoke(OAuth2ClientScheme.AUTHORIZATION, request, context, timeout)
+                    .thenApply(outcome -> switch (outcome) {
+                        case Outcome.Succeeded<Url> success -> Outcome.succeeded(
+                                new RedirectManager.Prepared(success.value().toString(), initiation.state()));
+                        case Outcome.Rejected<Url> rejected -> Outcome.rejected(rejected.failure());
+                        case Outcome.Failed<Url> failed -> Outcome.failed(failed.failure());
+                        default -> throw new IllegalStateException("Unsupported Outcome implementation");
+                    });
         } catch (RuntimeException cause) {
-            return failed(ErrorCode._502, "Toutiao token endpoint returned an invalid response");
+            return completed(rejected("Toutiao authorization request is invalid"));
         }
     }
 
@@ -745,59 +576,187 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
     }
 
     /**
-     * Validates callback ownership before strict standard response decoding.
+     * Creates a safe expected request or platform rejection.
+     *
+     * @param description non-sensitive rejection description
+     * @param <T>         expected successful value type
+     * @return rejected outcome
+     */
+    private static <T> Outcome<T> rejected(final String description) {
+        return Outcome.rejected(new Outcome.Failure(ErrorCode._400, description, emptyObject()));
+    }
+
+    /**
+     * Reads one required JSON object member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required object value
+     */
+    private static JsonValue.ObjectValue requiredObject(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.ObjectValue nested)) {
+            throw new ValidateException("Toutiao response requires an object member: " + name);
+        }
+        return nested;
+    }
+
+    /**
+     * Reads one exact positive integral JSON number.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return positive long value
+     */
+    private static long requiredPositiveLong(final JsonValue.ObjectValue object, final String name) {
+        final JsonValue value = object.values().get(name);
+        if (!(value instanceof JsonValue.NumberValue number)) {
+            throw new ValidateException("Toutiao response requires a numeric member: " + name);
+        }
+        try {
+            final long exact = number.value().longValueExact();
+            if (exact <= 0L) {
+                throw new ValidateException("Toutiao numeric member must be positive: " + name);
+            }
+            return exact;
+        } catch (ArithmeticException cause) {
+            throw new ValidateException("Toutiao numeric member must be an exact long: " + name, cause);
+        }
+    }
+
+    /**
+     * Reads one required non-blank JSON string member.
+     *
+     * @param object decoded response object
+     * @param name   exact member name
+     * @return required non-blank string
+     */
+    private static String requiredString(final JsonValue.ObjectValue object, final String name) {
+        final String value = optionalString(object, name);
+        if (value == null) {
+            throw new ValidateException("Toutiao response requires a non-blank string member: " + name);
+        }
+        return value;
+    }
+
+    /**
+     * Materializes an operation-scoped client secret and clears the intermediate character buffer.
+     *
+     * @param lease open secret lease owned by the caller
+     * @return transient string required by the private query encoder
+     */
+    private static String secret(final SecretLease lease) {
+        final char[] material = lease.material();
+        try {
+            return new String(material);
+        } finally {
+            Arrays.fill(material, Symbol.C_NUL);
+        }
+    }
+
+    /**
+     * Extracts required state from one strict standard callback branch.
      *
      * @param callback raw inbound callback
-     * @return discriminated standard authorization response
+     * @return unique correlation state
      */
-    private AuthorizationResponseDecoder.Decoded decode(final Callback.Inbound callback) {
-        final Callback.Inbound inbound = Assert.notNull(callback, "Toutiao callback must not be null");
-        if (inbound.method() != Http.Method.GET || !options.redirectUri().getOrNull().equals(inbound.requestUri())) {
-            throw new ValidateException("Toutiao callback URI or method is invalid");
-        }
-        return callbackDecoder.decode(inbound);
+    private String state(final Callback.Inbound callback) {
+        return switch (decode(callback)) {
+            case AuthorizationResponseDecoder.Success success -> success.response().state()
+                    .orElseThrow(() -> new ValidateException("Toutiao authorization success requires state"));
+            case AuthorizationResponseDecoder.Error error -> error.response().state()
+                    .orElseThrow(() -> new ValidateException("Toutiao authorization error requires state"));
+            default -> throw new IllegalStateException("Unsupported protocol model implementation");
+        };
     }
 
     /**
-     * Strictly reads one bounded Toutiao JSON object.
+     * Classifies one HTTP status without exposing upstream response content.
      *
-     * @param response  response whose body remains owned by the caller
-     * @param operation safe operation name used in validation failures
-     * @return immutable implementation-neutral JSON object
+     * @param status      HTTP response status
+     * @param description safe operation description
+     * @param <T>         expected success type
+     * @return rejected request or operational failure
      */
-    private JsonValue.ObjectValue object(final Response response, final String operation) {
-        if (!MediaType.APPLICATION_JSON_TYPE.isCompatible(response.body().media())) {
-            throw new ValidateException("Toutiao " + operation + " response must use application/json");
+    private static <T> Outcome<T> status(final int status, final String description) {
+        if (status == Http.Status.TOO_MANY_REQUESTS) {
+            return failed(ErrorCode._429, description);
         }
-        final JsonValue value = JsonKit.readValue(response.bytes(Builder.MAXIMUM_DOCUMENT_BYTES), Normal._64, true);
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("Toutiao " + operation + " response root must be an object");
+        if (status >= Http.Status.INTERNAL_SERVER_ERROR) {
+            return failed(ErrorCode._502, description);
         }
-        return object;
+        return rejected(description);
     }
 
     /**
-     * Identifies each private Toutiao response document validated by this adapter.
+     * Sends Toutiao's private credential-bearing query POST with an empty form body.
      *
-     * @author Kimi Liu
+     * @param code    consumed authorization code
+     * @param secret  open client-secret lease
+     * @param timeout shared end-to-end timeout
+     * @return private access result or safely classified failure
      */
-    private enum WireKind {
+    private Outcome<Access> token(final String code, final SecretLease secret, final Timeout timeout) {
+        try {
+            if (timeout.expired()) {
+                return failed(ErrorCode._408, "Toutiao token request has no remaining timeout");
+            }
+            final var endpoint = variant.targets().resolve(options).token().getOrNull();
+            try (Response response = FabricX.http(Protocol.OAUTH2, timeout, services.policies())
+                    .url(endpoint.url().toString()).method(Http.Method.POST)
+                    .query(
+                            OAuth2.Parameters.CODE,
+                            Assert.notBlank(code, "Toutiao authorization code must not be blank"))
+                    .query("client_key", options.clientId()).query(OAuth2.Parameters.CLIENT_SECRET, secret(secret))
+                    .query(OAuth2.Parameters.GRANT_TYPE, GrantType.AUTHORIZATION_CODE.value())
+                    .header(Http.Header.ACCEPT, MediaType.APPLICATION_JSON)
+                    .body(Normal.EMPTY_BYTE_ARRAY, MediaType.APPLICATION_FORM_URLENCODED_TYPE).execute()) {
+                return token(response);
+            }
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Toutiao token request failed");
+        }
+    }
 
-        /**
-         * Private token response document.
-         */
-        TOKEN,
+    /**
+     * Strictly decodes a private Toutiao token response without inventing {@code token_type}.
+     *
+     * @param response owned token endpoint response
+     * @return private access result or safely classified failure
+     */
+    private Outcome<Access> token(final Response response) {
+        if (response.code() < Http.Status.OK || response.code() >= Http.Status.MULTIPLE_CHOICES) {
+            return status(response.code(), "Toutiao token endpoint rejected or failed the request");
+        }
+        try {
+            final JsonValue.ObjectValue object = object(response, "token");
+            if (!members(WireKind.TOKEN, object)) {
+                return failed(ErrorCode._502, "Toutiao token response contains an unknown member");
+            }
+            final String errorCode = optionalCode(object, "error_code");
+            if (errorCode != null && !Symbol.ZERO.equals(errorCode)) {
+                return platformFailure(errorCode, "Toutiao token endpoint rejected the request");
+            }
+            optionalString(object, "open_id");
+            return Outcome.succeeded(
+                    new Access(requiredString(object, OAuth2.Parameters.ACCESS_TOKEN),
+                            requiredPositiveLong(object, OAuth2.Parameters.EXPIRES_IN)));
+        } catch (RuntimeException cause) {
+            return failed(ErrorCode._502, "Toutiao token endpoint returned an invalid response");
+        }
+    }
 
-        /**
-         * Top-level profile response envelope.
-         */
-        PROFILE_RESPONSE,
-
-        /**
-         * Nested Toutiao profile object.
-         */
-        PROFILE
-
+    /**
+     * Validates one public standard authorization request against the configured Source.
+     *
+     * @param request standard OAuth authorization request
+     * @return whether every public field matches the selected Source
+     */
+    private boolean valid(final AuthorizationRequest request) {
+        return ResponseType.CODE.equals(request.responseType()) && options.clientId().equals(request.clientId())
+                && options.redirectUri().equals(request.redirectUri()) && request.scope().isEmpty()
+                && request.state().isPresent() && request.codeChallenge().isEmpty()
+                && request.codeChallengeMethod().isEmpty() && request.extensions().values().isEmpty();
     }
 
     /**
@@ -809,10 +768,20 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
      * @param avatarUrl   optional avatar URL
      * @param description optional profile description
      * @param gender      optional gender text
-     * @author Kimi Liu
      */
     private record ProfileWire(String uid, String uidType, String screenName, String avatarUrl, String description,
             String gender) {
+
+        /**
+         * Copies optional non-display profile attributes using exact Toutiao wire names.
+         *
+         * @param attributes mutable destination owned by the identity mapper
+         */
+        private void copyAttributes(final Map<String, JsonValue> attributes) {
+            put(attributes, "avatar_url", avatarUrl);
+            put(attributes, "description", description);
+            put(attributes, "gender", gender);
+        }
 
         /**
          * Decodes one already member-validated Toutiao profile object.
@@ -839,17 +808,6 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
             }
         }
 
-        /**
-         * Copies optional non-display profile attributes using exact Toutiao wire names.
-         *
-         * @param attributes mutable destination owned by the identity mapper
-         */
-        private void copyAttributes(final Map<String, JsonValue> attributes) {
-            put(attributes, "avatar_url", avatarUrl);
-            put(attributes, "description", description);
-            put(attributes, "gender", gender);
-        }
-
     }
 
     /**
@@ -857,7 +815,6 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
      *
      * @param accessToken sensitive access token
      * @param expiresIn   positive access-token lifetime in seconds
-     * @author Kimi Liu
      */
     private record Access(String accessToken, long expiresIn) {
 
@@ -885,6 +842,28 @@ public class ToutiaoSourceAdapter implements VendorAdapter {
         public String toString() {
             return Builder.REDACTED_ACCESS_TOKEN + expiresIn + Symbol.C_BRACKET_RIGHT;
         }
+
+    }
+
+    /**
+     * Identifies each private Toutiao response document validated by this adapter.
+     */
+    private enum WireKind {
+
+        /**
+         * Private token response document.
+         */
+        TOKEN,
+
+        /**
+         * Top-level profile response envelope.
+         */
+        PROFILE_RESPONSE,
+
+        /**
+         * Nested Toutiao profile object.
+         */
+        PROFILE
 
     }
 

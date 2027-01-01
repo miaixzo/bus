@@ -82,30 +82,6 @@ public class CacheMetricsAdapter implements Collector {
     }
 
     /**
-     * Increments the total request count for a cache pattern and publishes to the metrics backend.
-     *
-     * @param pattern the cache pattern name (derived from {@code @Cached} prefix + key SpEL expressions)
-     * @param count   the number of requests to add; should be positive
-     */
-    @Override
-    public void reqIncr(String pattern, int count) {
-        getOrCreate(pattern)[1].add(count);
-        Metrics.counter("cache.requests", "pattern", pattern).increment(count);
-    }
-
-    /**
-     * Increments the hit count for a cache pattern and publishes to the metrics backend.
-     *
-     * @param pattern the cache pattern name
-     * @param count   the number of hits to add; should be positive
-     */
-    @Override
-    public void hitIncr(String pattern, int count) {
-        getOrCreate(pattern)[0].add(count);
-        Metrics.counter("cache.hits", "pattern", pattern).increment(count);
-    }
-
-    /**
      * Returns a snapshot of current hit-rate statistics for all observed patterns, plus a global summary entry.
      * <p>
      * The returned map uses insertion order ({@link LinkedHashMap}), with per-pattern entries first and the
@@ -127,6 +103,30 @@ public class CacheMetricsAdapter implements Collector {
         }
         result.put(summaryName(), Snapshot.newInstance(totalHit, totalReq));
         return result;
+    }
+
+    /**
+     * Increments the hit count for a cache pattern and publishes to the metrics backend.
+     *
+     * @param pattern the cache pattern name
+     * @param count   the number of hits to add; should be positive
+     */
+    @Override
+    public void hitIncr(String pattern, int count) {
+        getOrCreate(pattern)[0].add(count);
+        Metrics.counter("cache.hits", "pattern", pattern).increment(count);
+    }
+
+    /**
+     * Increments the total request count for a cache pattern and publishes to the metrics backend.
+     *
+     * @param pattern the cache pattern name (derived from {@code @Cached} prefix + key SpEL expressions)
+     * @param count   the number of requests to add; should be positive
+     */
+    @Override
+    public void reqIncr(String pattern, int count) {
+        getOrCreate(pattern)[1].add(count);
+        Metrics.counter("cache.requests", "pattern", pattern).increment(count);
     }
 
     /**

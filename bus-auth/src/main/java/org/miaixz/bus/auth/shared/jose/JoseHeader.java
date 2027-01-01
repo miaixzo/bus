@@ -163,13 +163,62 @@ public class JoseHeader {
     }
 
     /**
-     * Creates a JOSE Header whose complete wire parameter object is integrity protected.
+     * Returns the mandatory case-sensitive JOSE algorithm identifier.
      *
-     * @param parameters integrity-protected header members
-     * @return immutable protected-only JOSE Header
+     * @return exact algorithm wire identifier
      */
-    public static JoseHeader protectedOnly(final JsonValue.ObjectValue parameters) {
-        return new JoseHeader(parameters, new JsonValue.ObjectValue(Map.of()));
+    public String algorithm() {
+        return protectedSection.algorithm().or(() -> unprotectedSection.algorithm())
+                .orElseThrow(() -> new ValidateException("Required JOSE alg parameter is absent")).name();
+    }
+
+    /**
+     * Returns the optional media type of the secured content.
+     *
+     * @return secured-content media type when present
+     */
+    public Optional<String> contentType() {
+        return protectedSection.contentType().or(() -> unprotectedSection.contentType());
+    }
+
+    /**
+     * Returns the ordered critical extension names declared in the protected section.
+     *
+     * @return immutable critical extension names
+     */
+    public List<String> critical() {
+        return protectedSection.critical();
+    }
+
+    /**
+     * Returns the optional JWE content-encryption algorithm identifier.
+     *
+     * @return exact encryption wire identifier when present
+     */
+    public Optional<String> encryption() {
+        return protectedSection.encryption().or(() -> unprotectedSection.encryption()).map(JwaAlgorithm::name);
+    }
+
+    /**
+     * Compares both typed parameter sections without exposing their internal representation.
+     *
+     * @param other comparison value
+     * @return {@code true} when both JOSE sections are equal
+     */
+    @Override
+    public boolean equals(final Object other) {
+        return this == other || other instanceof JoseHeader header && protectedSection.equals(header.protectedSection)
+                && unprotectedSection.equals(header.unprotectedSection);
+    }
+
+    /**
+     * Returns a hash derived from both typed parameter sections.
+     *
+     * @return stable value hash
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(protectedSection, unprotectedSection);
     }
 
     /**
@@ -193,6 +242,155 @@ public class JoseHeader {
                 Assert.notNull(keyId, "JWS key-id container must not be null"), Optional.empty(), List.of(),
                 Optional.empty(), Optional.empty(), Assert.notNull(type, "JWS type container must not be null"),
                 Optional.empty(), List.of(), Optional.empty(), Optional.empty(), extensions), EMPTY);
+    }
+
+    /**
+     * Returns the optional key identifier hint without changing case.
+     *
+     * @return key identifier when present
+     */
+    public Optional<String> keyId() {
+        return protectedSection.keyId().or(() -> unprotectedSection.keyId());
+    }
+
+    /**
+     * Looks up one complete JOSE Header wire member without applying extension value coercion.
+     *
+     * @param name exact case-sensitive member name
+     * @return registered or extension JSON value when present
+     */
+    public Optional<JsonValue> parameter(final String name) {
+        Assert.notBlank(name, "JOSE header parameter name must not be blank");
+        final JsonValue.ObjectValue protectedValues = protectedParameters();
+        return Optional.ofNullable(
+                protectedValues.values().containsKey(name) ? protectedValues.values().get(name)
+                        : unprotectedParameters().values().get(name));
+    }
+
+    /**
+     * Returns the ordered encoded union of protected and unprotected parameters.
+     *
+     * @return detached immutable complete JOSE Header object
+     */
+    public JsonValue.ObjectValue parameters() {
+        return new JsonValue.ObjectValue(combine(protectedParameters(), unprotectedParameters()));
+    }
+
+    /**
+     * Creates a JOSE Header whose complete wire parameter object is integrity protected.
+     *
+     * @param parameters integrity-protected header members
+     * @return immutable protected-only JOSE Header
+     */
+    public static JoseHeader protectedOnly(final JsonValue.ObjectValue parameters) {
+        return new JoseHeader(parameters, new JsonValue.ObjectValue(Map.of()));
+    }
+
+    /**
+     * Returns the encoded integrity-protected parameter object required by JOSE serializers.
+     *
+     * @return detached immutable protected parameter object
+     */
+    public JsonValue.ObjectValue protectedParameters() {
+        return encode(protectedSection);
+    }
+
+    /**
+     * Requires selected members to occur in the integrity-protected section when present.
+     *
+     * @param names exact case-sensitive member names requiring integrity protection
+     * @throws IllegalArgumentException if {@code names} is {@code null}
+     * @throws ValidateException        if a selected member occurs only in the unprotected section
+     */
+    public void requireProtected(final Set<String> names) {
+        Assert.notNull(names, "Required protected JOSE parameter names must not be null");
+        final JsonValue.ObjectValue unprotectedValues = unprotectedParameters();
+        for (String name : names) {
+            Assert.notBlank(name, "Required protected JOSE parameter name must not be blank");
+            if (unprotectedValues.values().containsKey(name)) {
+                throw new ValidateException("JOSE header parameter must be integrity protected");
+            }
+        }
+    }
+
+    /**
+     * Returns a structural summary without rendering extension or certificate values.
+     *
+     * @return non-sensitive JOSE Header summary
+     */
+    @Override
+    public String toString() {
+        return "JoseHeader[algorithm=" + algorithm() + ",protected=" + protectedParameters().values().keySet()
+                + ",unprotected=" + unprotectedParameters().values().keySet() + Symbol.BRACKET_RIGHT;
+    }
+
+    /**
+     * Returns the optional media type of the complete JOSE object.
+     *
+     * @return complete-object media type when present
+     */
+    public Optional<String> type() {
+        return protectedSection.type().or(() -> unprotectedSection.type());
+    }
+
+    /**
+     * Returns the encoded unprotected parameter object required by JOSE serializers.
+     *
+     * @return detached immutable unprotected parameter object
+     */
+    public JsonValue.ObjectValue unprotectedParameters() {
+        return encode(unprotectedSection);
+    }
+
+    /**
+     * Confirms that every declared critical extension is implemented by the current consumer.
+     *
+     * @param understood exact case-sensitive extension names understood and processed by the consumer
+     * @throws IllegalArgumentException if {@code understood} is {@code null}
+     * @throws ValidateException        if a declared critical extension is not understood
+     */
+    public void validateCritical(final Set<String> understood) {
+        Assert.notNull(understood, "Understood JOSE critical parameters must not be null");
+        for (String name : critical()) {
+            if (!understood.contains(name)) {
+                throw new ValidateException("JOSE critical header parameter is not understood");
+            }
+        }
+    }
+
+    /**
+     * Converts and validates an absolute registered URI value.
+     *
+     * @param value exact URI text
+     * @return absolute immutable URI
+     */
+    private static URI absoluteUri(final String value) {
+        try {
+            final URI uri = new URI(value);
+            if (!uri.isAbsolute()) {
+                throw new ValidateException("JOSE URL parameter must be an absolute URI");
+            }
+            return uri;
+        } catch (URISyntaxException cause) {
+            throw new ValidateException("JOSE URL parameter syntax is invalid", cause);
+        }
+    }
+
+    /**
+     * Combines two parameter objects while preserving protected members before unprotected members.
+     *
+     * @param protectedValues   encoded protected section
+     * @param unprotectedValues encoded unprotected section
+     * @return mutable ordered union used only for validation or detached output
+     */
+    private static Map<String, JsonValue> combine(
+            final JsonValue.ObjectValue protectedValues,
+            final JsonValue.ObjectValue unprotectedValues) {
+        final Map<String, JsonValue> combined = new LinkedHashMap<>(
+                protectedValues.values().size() + unprotectedValues.values().size());
+        combined.putAll(protectedValues.values());
+        combined.putAll(unprotectedValues.values());
+        return combined;
     }
 
     /**
@@ -253,6 +451,26 @@ public class JoseHeader {
     }
 
     /**
+     * Returns a validated optional JSON object without applying type coercion.
+     *
+     * @param values source parameter object
+     * @param name   exact registered member name
+     * @return object value when present
+     */
+    private static Optional<JsonValue.ObjectValue> optionalObject(
+            final JsonValue.ObjectValue values,
+            final String name) {
+        final JsonValue value = values.values().get(name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (!(value instanceof JsonValue.ObjectValue object)) {
+            throw new ValidateException("JOSE registered object parameter must contain a JSON object");
+        }
+        return Optional.of(object);
+    }
+
+    /**
      * Returns a validated optional JSON string without applying type coercion.
      *
      * @param values source parameter object
@@ -271,23 +489,42 @@ public class JoseHeader {
     }
 
     /**
-     * Returns a validated optional JSON object without applying type coercion.
+     * Adds a non-empty string-array parameter to a JSON output object.
      *
-     * @param values source parameter object
+     * @param target destination JSON members
      * @param name   exact registered member name
-     * @return object value when present
+     * @param values validated component values
      */
-    private static Optional<JsonValue.ObjectValue> optionalObject(
-            final JsonValue.ObjectValue values,
-            final String name) {
-        final JsonValue value = values.values().get(name);
-        if (value == null) {
-            return Optional.empty();
+    private static void putStrings(final Map<String, JsonValue> target, final String name, final List<String> values) {
+        if (values.isEmpty()) {
+            return;
         }
-        if (!(value instanceof JsonValue.ObjectValue object)) {
-            throw new ValidateException("JOSE registered object parameter must contain a JSON object");
-        }
-        return Optional.of(object);
+        final List<JsonValue> encoded = values.stream().map(JsonValue.StringValue::new).map(JsonValue.class::cast)
+                .toList();
+        target.put(name, new JsonValue.ArrayValue(encoded));
+    }
+
+    /**
+     * Identifies names registered by the JOSE Header and JWA specifications without maintaining a parallel field set.
+     *
+     * @param name exact case-sensitive member name
+     * @return {@code true} when the name belongs to an explicit component
+     */
+    private static boolean registered(final String name) {
+        return switch (name) {
+            case ALGORITHM, JWK_SET_URL, JSON_WEB_KEY, KEY_ID, CERTIFICATE_URL, CERTIFICATE_CHAIN, CERTIFICATE_THUMBPRINT, CERTIFICATE_THUMBPRINT_SHA256, TYPE, CONTENT_TYPE, CRITICAL, ENCRYPTION, COMPRESSION -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Creates one JSON string value.
+     *
+     * @param value validated component text
+     * @return JSON string value
+     */
+    private static JsonValue.StringValue string(final String value) {
+        return new JsonValue.StringValue(value);
     }
 
     /**
@@ -314,80 +551,6 @@ public class JoseHeader {
             result.add(string.value());
         }
         return List.copyOf(result);
-    }
-
-    /**
-     * Converts and validates an absolute registered URI value.
-     *
-     * @param value exact URI text
-     * @return absolute immutable URI
-     */
-    private static URI absoluteUri(final String value) {
-        try {
-            final URI uri = new URI(value);
-            if (!uri.isAbsolute()) {
-                throw new ValidateException("JOSE URL parameter must be an absolute URI");
-            }
-            return uri;
-        } catch (URISyntaxException cause) {
-            throw new ValidateException("JOSE URL parameter syntax is invalid", cause);
-        }
-    }
-
-    /**
-     * Adds a non-empty string-array parameter to a JSON output object.
-     *
-     * @param target destination JSON members
-     * @param name   exact registered member name
-     * @param values validated component values
-     */
-    private static void putStrings(final Map<String, JsonValue> target, final String name, final List<String> values) {
-        if (values.isEmpty()) {
-            return;
-        }
-        final List<JsonValue> encoded = values.stream().map(JsonValue.StringValue::new).map(JsonValue.class::cast)
-                .toList();
-        target.put(name, new JsonValue.ArrayValue(encoded));
-    }
-
-    /**
-     * Creates one JSON string value.
-     *
-     * @param value validated component text
-     * @return JSON string value
-     */
-    private static JsonValue.StringValue string(final String value) {
-        return new JsonValue.StringValue(value);
-    }
-
-    /**
-     * Identifies names registered by the JOSE Header and JWA specifications without maintaining a parallel field set.
-     *
-     * @param name exact case-sensitive member name
-     * @return {@code true} when the name belongs to an explicit component
-     */
-    private static boolean registered(final String name) {
-        return switch (name) {
-            case ALGORITHM, JWK_SET_URL, JSON_WEB_KEY, KEY_ID, CERTIFICATE_URL, CERTIFICATE_CHAIN, CERTIFICATE_THUMBPRINT, CERTIFICATE_THUMBPRINT_SHA256, TYPE, CONTENT_TYPE, CRITICAL, ENCRYPTION, COMPRESSION -> true;
-            default -> false;
-        };
-    }
-
-    /**
-     * Combines two parameter objects while preserving protected members before unprotected members.
-     *
-     * @param protectedValues   encoded protected section
-     * @param unprotectedValues encoded unprotected section
-     * @return mutable ordered union used only for validation or detached output
-     */
-    private static Map<String, JsonValue> combine(
-            final JsonValue.ObjectValue protectedValues,
-            final JsonValue.ObjectValue unprotectedValues) {
-        final Map<String, JsonValue> combined = new LinkedHashMap<>(
-                protectedValues.values().size() + unprotectedValues.values().size());
-        combined.putAll(protectedValues.values());
-        combined.putAll(unprotectedValues.values());
-        return combined;
     }
 
     /**
@@ -422,169 +585,6 @@ public class JoseHeader {
     }
 
     /**
-     * Returns the encoded integrity-protected parameter object required by JOSE serializers.
-     *
-     * @return detached immutable protected parameter object
-     */
-    public JsonValue.ObjectValue protectedParameters() {
-        return encode(protectedSection);
-    }
-
-    /**
-     * Returns the encoded unprotected parameter object required by JOSE serializers.
-     *
-     * @return detached immutable unprotected parameter object
-     */
-    public JsonValue.ObjectValue unprotectedParameters() {
-        return encode(unprotectedSection);
-    }
-
-    /**
-     * Returns the ordered encoded union of protected and unprotected parameters.
-     *
-     * @return detached immutable complete JOSE Header object
-     */
-    public JsonValue.ObjectValue parameters() {
-        return new JsonValue.ObjectValue(combine(protectedParameters(), unprotectedParameters()));
-    }
-
-    /**
-     * Looks up one complete JOSE Header wire member without applying extension value coercion.
-     *
-     * @param name exact case-sensitive member name
-     * @return registered or extension JSON value when present
-     */
-    public Optional<JsonValue> parameter(final String name) {
-        Assert.notBlank(name, "JOSE header parameter name must not be blank");
-        final JsonValue.ObjectValue protectedValues = protectedParameters();
-        return Optional.ofNullable(
-                protectedValues.values().containsKey(name) ? protectedValues.values().get(name)
-                        : unprotectedParameters().values().get(name));
-    }
-
-    /**
-     * Returns the mandatory case-sensitive JOSE algorithm identifier.
-     *
-     * @return exact algorithm wire identifier
-     */
-    public String algorithm() {
-        return protectedSection.algorithm().or(() -> unprotectedSection.algorithm())
-                .orElseThrow(() -> new ValidateException("Required JOSE alg parameter is absent")).name();
-    }
-
-    /**
-     * Returns the optional JWE content-encryption algorithm identifier.
-     *
-     * @return exact encryption wire identifier when present
-     */
-    public Optional<String> encryption() {
-        return protectedSection.encryption().or(() -> unprotectedSection.encryption()).map(JwaAlgorithm::name);
-    }
-
-    /**
-     * Returns the optional key identifier hint without changing case.
-     *
-     * @return key identifier when present
-     */
-    public Optional<String> keyId() {
-        return protectedSection.keyId().or(() -> unprotectedSection.keyId());
-    }
-
-    /**
-     * Returns the optional media type of the complete JOSE object.
-     *
-     * @return complete-object media type when present
-     */
-    public Optional<String> type() {
-        return protectedSection.type().or(() -> unprotectedSection.type());
-    }
-
-    /**
-     * Returns the optional media type of the secured content.
-     *
-     * @return secured-content media type when present
-     */
-    public Optional<String> contentType() {
-        return protectedSection.contentType().or(() -> unprotectedSection.contentType());
-    }
-
-    /**
-     * Returns the ordered critical extension names declared in the protected section.
-     *
-     * @return immutable critical extension names
-     */
-    public List<String> critical() {
-        return protectedSection.critical();
-    }
-
-    /**
-     * Confirms that every declared critical extension is implemented by the current consumer.
-     *
-     * @param understood exact case-sensitive extension names understood and processed by the consumer
-     * @throws IllegalArgumentException if {@code understood} is {@code null}
-     * @throws ValidateException        if a declared critical extension is not understood
-     */
-    public void validateCritical(final Set<String> understood) {
-        Assert.notNull(understood, "Understood JOSE critical parameters must not be null");
-        for (String name : critical()) {
-            if (!understood.contains(name)) {
-                throw new ValidateException("JOSE critical header parameter is not understood");
-            }
-        }
-    }
-
-    /**
-     * Requires selected members to occur in the integrity-protected section when present.
-     *
-     * @param names exact case-sensitive member names requiring integrity protection
-     * @throws IllegalArgumentException if {@code names} is {@code null}
-     * @throws ValidateException        if a selected member occurs only in the unprotected section
-     */
-    public void requireProtected(final Set<String> names) {
-        Assert.notNull(names, "Required protected JOSE parameter names must not be null");
-        final JsonValue.ObjectValue unprotectedValues = unprotectedParameters();
-        for (String name : names) {
-            Assert.notBlank(name, "Required protected JOSE parameter name must not be blank");
-            if (unprotectedValues.values().containsKey(name)) {
-                throw new ValidateException("JOSE header parameter must be integrity protected");
-            }
-        }
-    }
-
-    /**
-     * Compares both typed parameter sections without exposing their internal representation.
-     *
-     * @param other comparison value
-     * @return {@code true} when both JOSE sections are equal
-     */
-    @Override
-    public boolean equals(final Object other) {
-        return this == other || other instanceof JoseHeader header && protectedSection.equals(header.protectedSection)
-                && unprotectedSection.equals(header.unprotectedSection);
-    }
-
-    /**
-     * Returns a hash derived from both typed parameter sections.
-     *
-     * @return stable value hash
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(protectedSection, unprotectedSection);
-    }
-
-    /**
-     * Returns a structural summary without rendering extension or certificate values.
-     *
-     * @return non-sensitive JOSE Header summary
-     */
-    @Override
-    public String toString() {
-        return "JoseHeader[algorithm=" + algorithm() + ",protected=" + protectedParameters().values().keySet()
-                + ",unprotected=" + unprotectedParameters().values().keySet() + Symbol.BRACKET_RIGHT;
-    }
-
-    /**
      * Holds the registered JOSE parameters and unregistered extension values from one serialization section.
      *
      * @param algorithm                   optional JOSE algorithm identifier
@@ -601,7 +601,6 @@ public class JoseHeader {
      * @param encryption                  optional JWE content-encryption algorithm
      * @param compression                 optional JWE compression algorithm
      * @param extensions                  unregistered extension parameters
-     * @author Kimi Liu
      */
     public record Parameters(Optional<JwaAlgorithm> algorithm, Optional<URI> jwkSetUrl, Optional<Jwk> jsonWebKey,
             Optional<String> keyId, Optional<URI> certificateUrl, List<String> certificateChain,

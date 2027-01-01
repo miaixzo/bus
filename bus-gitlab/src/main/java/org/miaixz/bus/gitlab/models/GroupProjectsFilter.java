@@ -109,6 +109,32 @@ public class GroupProjectsFilter implements Serializable {
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
+     * Get the query params specified by this filter.
+     *
+     * @return a GitLabApiForm instance holding the query parameters for this ProjectFilter instance
+     */
+    public GitLabForm getQueryParams() {
+        return (new GitLabForm().withParam("archived", archived).withParam("visibility", visibility)
+                .withParam("order_by", orderBy).withParam("sort", sort).withParam("search", search)
+                .withParam("simple", simple).withParam("owned", owned).withParam("starred", starred)
+                .withParam("with_custom_attributes", withCustomAttributes)
+                .withParam("with_issues_enabled", withIssuesEnabled)
+                .withParam("with_merge_requests_enabled ", withMergeRequestsEnabled)
+                .withParam("with_shared", withShared).withParam("include_subgroups", includeSubGroups));
+    }
+
+    /**
      * Limit by archived status.
      *
      * @param archived if true will only return archived projects
@@ -120,85 +146,6 @@ public class GroupProjectsFilter implements Serializable {
     }
 
     /**
-     * Limit by visibility public, internal, or private.
-     *
-     * @param visibility the visibility to match
-     * @return the reference to this ProjectFilter instance
-     */
-    public GroupProjectsFilter withVisibility(Visibility visibility) {
-        this.visibility = visibility;
-        return (this);
-    }
-
-    /**
-     * Return projects ordered by id, name, path, created_at, updated_at, or last_activity_at fields. Default is
-     * created_at.
-     *
-     * @param orderBy specifies what field to order by
-     * @return the reference to this ProjectFilter instance
-     */
-    public GroupProjectsFilter withOrderBy(ProjectOrderBy orderBy) {
-        this.orderBy = orderBy;
-        return (this);
-    }
-
-    /**
-     * Return projects sorted in asc or desc order. Default is desc.
-     *
-     * @param sort sort direction, ASC or DESC
-     * @return the reference to this ProjectFilter instance
-     */
-    public GroupProjectsFilter withSortOder(SortOrder sort) {
-        this.sort = sort;
-        return (this);
-    }
-
-    /**
-     * Return list of projects matching the search criteria.
-     *
-     * @param search the search criteria
-     * @return the reference to this ProjectFilter instance
-     */
-    public GroupProjectsFilter withSearch(String search) {
-        this.search = search;
-        return (this);
-    }
-
-    /**
-     * Return only limited fields for each project. This is a no-op without authentication as then only simple fields
-     * are returned.
-     *
-     * @param simple if true, return only limited fields for each project
-     * @return the reference to this ProjectFilter instance
-     */
-    public GroupProjectsFilter withSimple(Boolean simple) {
-        this.simple = simple;
-        return (this);
-    }
-
-    /**
-     * Limit by projects explicitly owned by the current user
-     *
-     * @param owned if true, limit to projects explicitly owned by the current user
-     * @return the reference to this ProjectFilter instance
-     */
-    public GroupProjectsFilter withOwned(Boolean owned) {
-        this.owned = owned;
-        return (this);
-    }
-
-    /**
-     * Limit by projects starred by the current user.
-     *
-     * @param starred if true, limit by projects starred by the current user
-     * @return the reference to this ProjectFilter instance
-     */
-    public GroupProjectsFilter withStarred(Boolean starred) {
-        this.starred = starred;
-        return (this);
-    }
-
-    /**
      * Include custom attributes in response (admins only).
      *
      * @param withCustomAttributes if true, include custom attributes in the repsonse
@@ -206,6 +153,17 @@ public class GroupProjectsFilter implements Serializable {
      */
     public GroupProjectsFilter withCustomAttributes(Boolean withCustomAttributes) {
         this.withCustomAttributes = withCustomAttributes;
+        return (this);
+    }
+
+    /**
+     * Include projects that are located in subgroups
+     *
+     * @param includeSubGroups if true, projects from subgroups will be included
+     * @return the reference to this ProjectFilter instance
+     */
+    public GroupProjectsFilter withIncludeSubGroups(Boolean includeSubGroups) {
+        this.includeSubGroups = includeSubGroups;
         return (this);
     }
 
@@ -232,13 +190,36 @@ public class GroupProjectsFilter implements Serializable {
     }
 
     /**
-     * Include projects that are located in subgroups
+     * Return projects ordered by id, name, path, created_at, updated_at, or last_activity_at fields. Default is
+     * created_at.
      *
-     * @param includeSubGroups if true, projects from subgroups will be included
+     * @param orderBy specifies what field to order by
      * @return the reference to this ProjectFilter instance
      */
-    public GroupProjectsFilter withIncludeSubGroups(Boolean includeSubGroups) {
-        this.includeSubGroups = includeSubGroups;
+    public GroupProjectsFilter withOrderBy(ProjectOrderBy orderBy) {
+        this.orderBy = orderBy;
+        return (this);
+    }
+
+    /**
+     * Limit by projects explicitly owned by the current user
+     *
+     * @param owned if true, limit to projects explicitly owned by the current user
+     * @return the reference to this ProjectFilter instance
+     */
+    public GroupProjectsFilter withOwned(Boolean owned) {
+        this.owned = owned;
+        return (this);
+    }
+
+    /**
+     * Return list of projects matching the search criteria.
+     *
+     * @param search the search criteria
+     * @return the reference to this ProjectFilter instance
+     */
+    public GroupProjectsFilter withSearch(String search) {
+        this.search = search;
         return (this);
     }
 
@@ -254,29 +235,48 @@ public class GroupProjectsFilter implements Serializable {
     }
 
     /**
-     * Get the query params specified by this filter.
+     * Return only limited fields for each project. This is a no-op without authentication as then only simple fields
+     * are returned.
      *
-     * @return a GitLabApiForm instance holding the query parameters for this ProjectFilter instance
+     * @param simple if true, return only limited fields for each project
+     * @return the reference to this ProjectFilter instance
      */
-    public GitLabForm getQueryParams() {
-        return (new GitLabForm().withParam("archived", archived).withParam("visibility", visibility)
-                .withParam("order_by", orderBy).withParam("sort", sort).withParam("search", search)
-                .withParam("simple", simple).withParam("owned", owned).withParam("starred", starred)
-                .withParam("with_custom_attributes", withCustomAttributes)
-                .withParam("with_issues_enabled", withIssuesEnabled)
-                .withParam("with_merge_requests_enabled ", withMergeRequestsEnabled)
-                .withParam("with_shared", withShared).withParam("include_subgroups", includeSubGroups));
+    public GroupProjectsFilter withSimple(Boolean simple) {
+        this.simple = simple;
+        return (this);
     }
 
     /**
-     * Returns the string.
+     * Return projects sorted in asc or desc order. Default is desc.
      *
-     * @return the result
+     * @param sort sort direction, ASC or DESC
+     * @return the reference to this ProjectFilter instance
      */
+    public GroupProjectsFilter withSortOder(SortOrder sort) {
+        this.sort = sort;
+        return (this);
+    }
 
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
+    /**
+     * Limit by projects starred by the current user.
+     *
+     * @param starred if true, limit by projects starred by the current user
+     * @return the reference to this ProjectFilter instance
+     */
+    public GroupProjectsFilter withStarred(Boolean starred) {
+        this.starred = starred;
+        return (this);
+    }
+
+    /**
+     * Limit by visibility public, internal, or private.
+     *
+     * @param visibility the visibility to match
+     * @return the reference to this ProjectFilter instance
+     */
+    public GroupProjectsFilter withVisibility(Visibility visibility) {
+        this.visibility = visibility;
+        return (this);
     }
 
 }

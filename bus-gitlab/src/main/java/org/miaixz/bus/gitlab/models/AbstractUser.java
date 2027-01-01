@@ -97,6 +97,17 @@ public abstract class AbstractUser<U extends AbstractUser<U>> implements Seriali
     }
 
     /**
+     * Returns the string.
+     *
+     * @return the result
+     */
+
+    @Override
+    public String toString() {
+        return (JacksonJson.toJsonString(this));
+    }
+
+    /**
      * Sets the avatar URL and returns this user model.
      *
      * @param avatarUrl the avatar URL
@@ -182,17 +193,6 @@ public abstract class AbstractUser<U extends AbstractUser<U>> implements Seriali
     public U withWebUrl(String webUrl) {
         this.webUrl = webUrl;
         return (U) this;
-    }
-
-    /**
-     * Returns the string.
-     *
-     * @return the result
-     */
-
-    @Override
-    public String toString() {
-        return (JacksonJson.toJsonString(this));
     }
 
 }

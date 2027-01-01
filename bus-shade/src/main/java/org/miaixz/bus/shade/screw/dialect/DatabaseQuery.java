@@ -43,12 +43,21 @@ public interface DatabaseQuery {
     Database getDataBase() throws InternalException;
 
     /**
-     * Retrieves information for all tables in the database.
+     * Retrieves primary key information for a specific table.
      *
-     * @return A list of {@link Table} objects, each representing a table.
+     * @param table The name of the table.
+     * @return A list of {@link PrimaryKey} objects for the specified table.
      * @throws InternalException if an error occurs during the query.
      */
-    List<? extends Table> getTables() throws InternalException;
+    List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException;
+
+    /**
+     * Retrieves primary key information for all tables in the database.
+     *
+     * @return A list of {@link PrimaryKey} objects for all tables.
+     * @throws InternalException if an error occurs during the query.
+     */
+    List<? extends PrimaryKey> getPrimaryKeys() throws InternalException;
 
     /**
      * Retrieves column information for a specific table.
@@ -68,20 +77,11 @@ public interface DatabaseQuery {
     List<? extends Column> getTableColumns() throws InternalException;
 
     /**
-     * Retrieves primary key information for a specific table.
+     * Retrieves information for all tables in the database.
      *
-     * @param table The name of the table.
-     * @return A list of {@link PrimaryKey} objects for the specified table.
+     * @return A list of {@link Table} objects, each representing a table.
      * @throws InternalException if an error occurs during the query.
      */
-    List<? extends PrimaryKey> getPrimaryKeys(String table) throws InternalException;
-
-    /**
-     * Retrieves primary key information for all tables in the database.
-     *
-     * @return A list of {@link PrimaryKey} objects for all tables.
-     * @throws InternalException if an error occurs during the query.
-     */
-    List<? extends PrimaryKey> getPrimaryKeys() throws InternalException;
+    List<? extends Table> getTables() throws InternalException;
 
 }

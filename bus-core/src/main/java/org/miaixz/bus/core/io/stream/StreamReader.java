@@ -69,31 +69,6 @@ public class StreamReader {
     }
 
     /**
-     * Reads all bytes from the input stream.
-     *
-     * @return An array of bytes containing the entire content of the stream.
-     * @throws InternalException If an I/O error occurs.
-     */
-    public byte[] readBytes() throws InternalException {
-        return readBytes(-1);
-    }
-
-    /**
-     * Reads a specified number of bytes from the input stream.
-     *
-     * @param length The maximum number of bytes to read. If less than 0, all available bytes will be read.
-     * @return An array of bytes containing the read content.
-     * @throws InternalException If an I/O error occurs.
-     */
-    public byte[] readBytes(final int length) throws InternalException {
-        final InputStream in = this.in;
-        if (null == in || length == 0) {
-            return Normal.EMPTY_BYTE_ARRAY;
-        }
-        return read(length).toByteArrayZeroCopyIfPossible();
-    }
-
-    /**
      * Reads the entire content of the input stream into a {@link FastByteArrayOutputStream}. The input stream may be
      * closed after reading, depending on the {@code closeAfterRead} flag.
      *
@@ -126,27 +101,28 @@ public class StreamReader {
     }
 
     /**
-     * Reads content from the input stream until a given token satisfies the provided {@link PredicateX}.
+     * Reads all bytes from the input stream.
      *
-     * @param predicate The predicate to test each read byte. Reading stops when the predicate returns {@code true}.
-     * @return A {@link FastByteArrayOutputStream} containing the content read until the predicate was satisfied.
+     * @return An array of bytes containing the entire content of the stream.
      * @throws InternalException If an I/O error occurs.
      */
-    public FastByteArrayOutputStream readTo(final PredicateX<Integer> predicate) throws InternalException {
+    public byte[] readBytes() throws InternalException {
+        return readBytes(-1);
+    }
+
+    /**
+     * Reads a specified number of bytes from the input stream.
+     *
+     * @param length The maximum number of bytes to read. If less than 0, all available bytes will be read.
+     * @return An array of bytes containing the read content.
+     * @throws InternalException If an I/O error occurs.
+     */
+    public byte[] readBytes(final int length) throws InternalException {
         final InputStream in = this.in;
-        final FastByteArrayOutputStream out = FastByteArrayOutputStream.of(in, -1);
-        int read;
-        try {
-            while ((read = in.read()) > 0) {
-                if (null != predicate && predicate.test(read)) {
-                    break;
-                }
-                out.write(read);
-            }
-        } catch (final IOException e) {
-            throw new InternalException(e);
+        if (null == in || length == 0) {
+            return Normal.EMPTY_BYTE_ARRAY;
         }
-        return out;
+        return read(length).toByteArrayZeroCopyIfPossible();
     }
 
     /**
@@ -195,6 +171,30 @@ public class StreamReader {
         } catch (final ClassNotFoundException e) {
             throw new InternalException(e);
         }
+    }
+
+    /**
+     * Reads content from the input stream until a given token satisfies the provided {@link PredicateX}.
+     *
+     * @param predicate The predicate to test each read byte. Reading stops when the predicate returns {@code true}.
+     * @return A {@link FastByteArrayOutputStream} containing the content read until the predicate was satisfied.
+     * @throws InternalException If an I/O error occurs.
+     */
+    public FastByteArrayOutputStream readTo(final PredicateX<Integer> predicate) throws InternalException {
+        final InputStream in = this.in;
+        final FastByteArrayOutputStream out = FastByteArrayOutputStream.of(in, -1);
+        int read;
+        try {
+            while ((read = in.read()) > 0) {
+                if (null != predicate && predicate.test(read)) {
+                    break;
+                }
+                out.write(read);
+            }
+        } catch (final IOException e) {
+            throw new InternalException(e);
+        }
+        return out;
     }
 
 }

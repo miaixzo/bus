@@ -95,6 +95,37 @@ public record CodingOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
     }
 
     /**
+     * Returns the constrained team label consumed by manifest-owned endpoint templates.
+     *
+     * @return present canonical CODING team label
+     */
+    @Override
+    public Optional<String> templateInstance() {
+        return Optional.of(team);
+    }
+
+    /**
+     * Returns a diagnostic representation without client, credential, callback, or tenant data.
+     *
+     * @return redacted options description
+     */
+    @Override
+    public String toString() {
+        return "CodingOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
+                + ", team=[REDACTED]]";
+    }
+
+    /**
+     * Returns this immutable configuration implementation type.
+     *
+     * @return exact Options implementation class
+     */
+    @Override
+    public Class<CodingOptions> type() {
+        return CodingOptions.class;
+    }
+
+    /**
      * Normalizes one team value to a canonical single-label ASCII DNS form.
      *
      * @param value externally loaded team label
@@ -114,37 +145,6 @@ public record CodingOptions(Vendor.Id vendor, Vendor.Variant variant, String cli
             throw new ValidateException("CODING team must be one canonical DNS label");
         }
         return StringKit.toLowerCase(ascii);
-    }
-
-    /**
-     * Returns this immutable configuration implementation type.
-     *
-     * @return exact Options implementation class
-     */
-    @Override
-    public Class<CodingOptions> type() {
-        return CodingOptions.class;
-    }
-
-    /**
-     * Returns the constrained team label consumed by manifest-owned endpoint templates.
-     *
-     * @return present canonical CODING team label
-     */
-    @Override
-    public Optional<String> templateInstance() {
-        return Optional.of(team);
-    }
-
-    /**
-     * Returns a diagnostic representation without client, credential, callback, or tenant data.
-     *
-     * @return redacted options description
-     */
-    @Override
-    public String toString() {
-        return "CodingOptions[vendor=" + vendor + Builder.VARIANT + variant + Builder.REDACTED_SOURCE_OPTIONS + scopes
-                + ", team=[REDACTED]]";
     }
 
 }
